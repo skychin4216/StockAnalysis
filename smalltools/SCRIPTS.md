@@ -217,3 +217,22 @@ python _year_backtest.py > out_year.txt
 - \_macro_oil_gold_review.py\ 油价/黄金事件复盘 → A股利好利空板块 + 趋势校验（内盘SC0/AU0 + 池内20日动量 + 东财当日/主力双源）；`--push` 推微信群；产出 `docs/油价黄金复盘.md`
 - \tasks/rc_daemon.bat\ / \auto_sell_daemon.bat\ / \flow_save.bat\ 守护启动器
 - 计划任务：`StockAnalysis_FlowSave`（工作日 15:10）；两个常驻守护走**启动文件夹**（onlogon 需管理员权限，实测 Access denied 后改用 Startup）
+
+## 自动化层诊断 / 消息应答（2026-09-22）
+- `_msg_responder.py`  APK 消息**常驻应答器**（无 GUI，注册为 `_daemon_ctl` 的 responder 守护）：
+  秒级 ACK + `agent_loop` 真 AI 分析 + 结论/过程分流 + 单实例锁。
+  实测：收到消息 **6 秒**回 ACK、**26 秒**出 AI 结论且成功调用工具。
+  取代了原先只在 GUI 面板里工作的 `gui/msg_consumer_tab.py`（exe 一关就无人应答）。
+- `_automations_ctl.py`  自动化运行库管理（`%APPDATA%\CodeBuddy CN\automations\automations.db`）：
+  ```python smalltools/_automations_ctl.py```            查看全部自动化状态
+  ```python smalltools/_automations_ctl.py --apply```    备份后暂停全部 ACTIVE（保留 automation-8 诊断）
+  ```python smalltools/_automations_ctl.py --restore <备份>```  从备份恢复
+  - **背景**：自动化层累计 **200 次运行、0 次成功**，190/200 次耗满 90 分钟上限报 `Run timed out`，
+    且**产出为零**（agent 被启动后从不结束）。18 天无一成功 → 判定运行时层面不可用。
+  - 已暂停 7 个 recurring 自动化，**仅留 automation-8**（07:00 单命令鉴别诊断）。
+  - 注：`automation_update` 工具不暴露 `mode`（权限模式）与 `modelId`，无法从 API 侧修复；
+    这两个开关只能在 IDE 自动化界面改。详见 `docs/` 相关记录。
+- ★ 修复 `AutoQuant/autoquant/agent_tools.py` 的 `get_tools_schema()`：原返回**扁平**结构，
+  而兼容接口要求 **OpenAI 嵌套**结构 `{type:function,function:{...}}`，导致所有 AI 调用报
+  `MissingParameter: missing tools.function` —— 即 GUI 的「AI 自动回复」**从未真正工作过**。
+  同时新增 4 个执行类工具（7→11）：run_pc_task / trade_order / query_account / push_notify。
