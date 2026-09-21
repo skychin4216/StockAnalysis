@@ -209,3 +209,8 @@ data/_sector_flow_daily.json
 # 一次性探针/导出（本轮排查产生）
 smalltools/_apk_today.log
 smalltools/_tmp_fetch_apklog.py
+
+# ===== 2026-09-22 补充：守护/应答器运行时锁（进程相关，不入库） =====
+smalltools/_msg_responder.lock
+smalltools/*.lock
+smalltools/_daemon_*.pid
