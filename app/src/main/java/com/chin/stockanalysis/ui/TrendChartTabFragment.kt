@@ -11,6 +11,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -72,6 +73,14 @@ class TrendChartTabFragment : Fragment() {
     private lateinit var inputEt: EditText
     private lateinit var pager: ViewPager2
 
+    // 2026-09-22：「🔄 轮动」从「热门行情」迁入本页，与「趋势图」并列。
+    // 轮动是 Fragment（SectorRotationChartFragment），而本页 ViewPager2 用的是
+    // **预构建 View**（含 WebView），无法直接塞进 FragmentStateAdapter ——
+    // 故用「容器 + childFragmentManager 挂载 + 显隐切换」实现，交互上仍是并列子页。
+    private var rotationToggle: TextView? = null
+    private var rotationHost: FrameLayout? = null
+    private var rotationAdded = false
+
     private var webView: WebView? = null
     private var webReady = false
     private var lastFocusEn: String? = null
@@ -107,10 +116,12 @@ class TrendChartTabFragment : Fragment() {
             gravity = Gravity.CENTER
             setPadding(8, 2, 8, 0)
         }
-        scanToggle = createToggle("📡 扫描股票池", selected = true) { pager.setCurrentItem(0, true) }
-        trendToggle = createToggle("📈 趋势图", selected = false) { pager.setCurrentItem(1, true) }
+        scanToggle = createToggle("📡 扫描股票池", selected = true) { showPage(0) }
+        trendToggle = createToggle("📈 趋势图", selected = false) { showPage(1) }
+        rotationToggle = createToggle("🔄 轮动", selected = false) { showRotation() }
         toggleRow.addView(scanToggle)
         toggleRow.addView(trendToggle)
+        toggleRow.addView(rotationToggle)
         root.addView(toggleRow)
 
         // ── 工具行：▶扫描 | 📷截图 | [名称/代码 搜索框 + 🔍]（整行统一高度 dp(34)，搜索框圆角并垂直居中） ──
@@ -222,7 +233,38 @@ class TrendChartTabFragment : Fragment() {
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
 
+        // 「轮动」容器：与 pager 同占内容区，二者互斥显隐
+        rotationHost = FrameLayout(ctx).apply {
+            id = View.generateViewId()
+            visibility = View.GONE
+        }
+        root.addView(rotationHost, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+
         return root
+    }
+
+    /** 切到 ViewPager2 的某个子页（并隐藏「轮动」容器）。 */
+    private fun showPage(pos: Int) {
+        rotationHost?.visibility = View.GONE
+        pager.visibility = View.VISIBLE
+        pager.setCurrentItem(pos, true)
+        syncToggle(pos == 0, pos == 1)
+    }
+
+    /** 切到「🔄 轮动」：首次访问时把 SectorRotationChartFragment 挂进容器。 */
+    private fun showRotation() {
+        pager.visibility = View.GONE
+        rotationHost?.visibility = View.VISIBLE
+        if (!rotationAdded) {
+            rotationAdded = true
+            val hostId = rotationHost?.id ?: return
+            childFragmentManager.beginTransaction()
+                .replace(hostId, SectorRotationChartFragment())
+                .commitAllowingStateLoss()
+        }
+        syncToggle(false, false)
     }
 
     // ═══════════════════════════ 子页构建 ═══════════════════════════
@@ -380,6 +422,13 @@ class TrendChartTabFragment : Fragment() {
         val trendBg = trendToggle.background as GradientDrawable
         updateToggleStyle(scanToggle, scanBg, scanSel)
         updateToggleStyle(trendToggle, trendBg, trendSel)
+        // 「轮动」不是 ViewPager2 的页，选中态单独维护：
+        // 两个 pager 页都没选中时（即 showRotation 调用本函数）→ 轮动高亮
+        val rt = rotationToggle
+        if (rt != null) {
+            val rBg = rt.background as GradientDrawable
+            updateToggleStyle(rt, rBg, !scanSel && !trendSel)
+        }
     }
 
     private fun status(s: String) {
