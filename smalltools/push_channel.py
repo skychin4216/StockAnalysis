@@ -60,31 +60,50 @@ CLOUD_ENC = CLOUD_CONFIG + ".enc"
 _ASSET_CONFIG = os.path.join(_ROOT, "app", "src", "main", "assets", "data", "app_config.json")
 _NOTIFY_CACHE = {}
 
-# ── ★ 微信群屏蔽开关（2026-09-22 用户微信群被封）────────────────────────────
+# ── ★ 企业微信屏蔽开关（2026-09-22 用户企业微信被封）─────────────────────────
 #
-# 屏蔽后**只走 PC→APK 中继箱**，完全不碰 企微/pushplus/serverchan，
-# 也不再往「失败排队」里写（否则队列会无限堆积永远发不出去的消息，
-# 且哪天解除屏蔽会被一次性补发刷屏）。
+# ⚠️ 粒度澄清（2026-09-22 第一次实现**过度屏蔽**，已修正）：
+#   用户原话是「**企业微信**群被封」→ 只该封**企业微信机器人**这一路，
+#   **pushplus 与 serverchan 要继续可用**（它们是独立服务，不依赖企业微信）。
+#   第一次误把三路一起封了，等于把可用通道也砍了。
 #
-# 三种开启方式（任一为真即屏蔽），按运维便利性排序：
-#   1. 放一个标记文件：`data/_no_wechat.flag`   ← 推荐，不用改代码/不用重启配置
-#   2. 环境变量：STOCK_NO_WECHAT=1
-#   3. 配置：app_config.json 的 notify.wechat_enabled = false
-_NO_WECHAT_ENV = "STOCK_NO_WECHAT"
-_NO_WECHAT_FLAG = os.path.join(_ROOT, "data", "_no_wechat.flag")
-_WECHAT_DISABLED_WARNED = []          # 只提示一次，避免刷屏
+# 屏蔽后：企微机器人不推、图片/文件不推（图片/文件只有企微支持），
+#         但 **pushplus / serverchan / PC→APK 中继箱 照常**。
+#
+# 开启方式（任一为真即屏蔽，按运维便利性排序）：
+#   1. 标记文件：`data/_no_wecom.flag`（推荐）；兼容旧名 `data/_no_wechat.flag`
+#   2. 环境变量：STOCK_NO_WECOM=1；兼容旧名 STOCK_NO_WECHAT=1
+#   3. 配置：app_config.json 的 notify.wecom_enabled = false
+#      （兼容旧名 wechat_enabled = false）
+_NO_WECOM_ENV = "STOCK_NO_WECOM"
+_NO_WECOM_ENV_LEGACY = "STOCK_NO_WECHAT"
+_NO_WECOM_FLAG = os.path.join(_ROOT, "data", "_no_wecom.flag")
+_NO_WECOM_FLAG_LEGACY = os.path.join(_ROOT, "data", "_no_wechat.flag")
+_WECOM_DISABLED_WARNED = []          # 只提示一次，避免刷屏
 
 
-def wechat_disabled(cfg=None) -> bool:
-    """微信群通道是否被屏蔽（企微 / pushplus / serverchan 全部）。"""
-    if os.path.exists(_NO_WECHAT_FLAG):
+def wecom_disabled(cfg=None) -> bool:
+    """**企业微信机器人**是否被屏蔽。
+
+    注意：只影响企微这一路。pushplus / serverchan / APK 中继箱**不受影响**。
+    """
+    if os.path.exists(_NO_WECOM_FLAG) or os.path.exists(_NO_WECOM_FLAG_LEGACY):
         return True
-    v = (os.environ.get(_NO_WECHAT_ENV) or "").strip().lower()
-    if v in ("1", "true", "yes", "on"):
-        return True
-    if isinstance(cfg, dict) and cfg.get("wechat_enabled") is False:
-        return True
+    for var in (_NO_WECOM_ENV, _NO_WECOM_ENV_LEGACY):
+        v = (os.environ.get(var) or "").strip().lower()
+        if v in ("1", "true", "yes", "on"):
+            return True
+    if isinstance(cfg, dict):
+        if cfg.get("wecom_enabled") is False:
+            return True
+        if cfg.get("wechat_enabled") is False:      # 兼容旧配置键
+            return True
     return False
+
+
+# 向后兼容旧名（上一版实现叫 wechat_disabled，语义是"全封"；
+# 现在语义收窄为"只封企微"，保留别名避免调用方报错）
+wechat_disabled = wecom_disabled
 
 
 def _warn_once(tag: str, msg: str) -> None:
@@ -276,11 +295,13 @@ def send_image(png_path, cfg):
 
     返回是否成功。图片必须 ≤2MB、jpg/png。
 
-    ★ 2026-09-22：微信群屏蔽期间直接返回 False（图片只能走企微，
-    没有 APK 替代通道 —— 选股数据已由 relay_push 的 payload 进「股票」Tab）。
+    ★ 2026-09-22：企业微信屏蔽期间直接返回 False。
+    原因：**图片只有企微机器人支持**（pushplus/serverchan 都没有），
+    所以企微一封，图片就没有替代通道 —— 但这不影响文字与数据：
+    文字走 pushplus/serverchan，选股数据由 relay_push 的 payload 进 APK「股票」Tab。
     """
-    if wechat_disabled(cfg):
-        _warn_once("image", "微信通道已关闭，跳过图片推送（数据改走 APK 中继箱）")
+    if wecom_disabled(cfg):
+        _warn_once("image", "企业微信已屏蔽，跳过图片推送（文字走 pushplus，数据走 APK 中继箱）")
         return False
     key = (cfg.get("wecom_key") or "").strip()
     if not key:
@@ -323,10 +344,10 @@ def send_file(file_path, cfg):
 
     返回是否成功。CSV/Excel 等原始表格文件经此推送后，微信里可直接下载。
 
-    ★ 2026-09-22：微信群屏蔽期间直接返回 False（文件只能走企微）。
+    ★ 2026-09-22：企业微信屏蔽期间直接返回 False（**文件只有企微机器人支持**）。
     """
-    if wechat_disabled(cfg):
-        _warn_once("file", "微信通道已关闭，跳过文件推送")
+    if wecom_disabled(cfg):
+        _warn_once("file", "企业微信已屏蔽，跳过文件推送")
         return False
     key = (cfg.get("wecom_key") or "").strip()
     if not key:
@@ -427,26 +448,29 @@ def push(title, content, cfg, kind="notice", relay=True, payload=None):
     （_records/_push_queue.jsonl，同 title 去重），之后任一次推送成功自动补发
     积压 —— 密钥迁移/网络抖动/企微限流期间消息不丢，恢复即送达。
     """
-    # ★ 微信群屏蔽（2026-09-22）：屏蔽时**跳过三个微信通道**，也不入失败队列，
-    #   但仍然写中继箱（下面的 relay_push），即「只推 APK」。
-    if wechat_disabled(cfg):
-        _warn_once("push", "微信通道已关闭，本消息只投递到 APK 中继箱")
-        sent = False
+    # ★ 企业微信屏蔽（2026-09-22）：**只跳过企微这一路**，
+    #   pushplus / serverchan 继续按原优先级回落 —— 它们是独立服务，
+    #   不依赖企业微信，没有理由一起封掉（第一版误封三路，已修正）。
+    if wecom_disabled(cfg):
+        _warn_once("wecom", "企业微信机器人已屏蔽，回落到 pushplus/serverchan + APK 中继箱")
+        sent = _push_pushplus(title, content, cfg)
+        if not sent:
+            sent = _push_serverchan(title, content, cfg)
     else:
         sent = push_wecom(title, content, cfg)
         if not sent:
             sent = _push_pushplus(title, content, cfg)
         if not sent:
             sent = _push_serverchan(title, content, cfg)
-        if not sent:
-            print("未配置推送(notify.wecom_key / pushplus_token / serverchan_key)或通道故障，"
-                  "已落盘排队待补发：\n%s\n%s" % (title, content))
-            _enqueue_failed(title, content, kind, payload)
-        else:
-            try:
-                flush_pending()
-            except Exception as e:  # noqa: BLE001
-                print("积压补发异常:", type(e).__name__, e)
+    if not sent:
+        print("未配置推送(notify.wecom_key / pushplus_token / serverchan_key)或通道故障，"
+              "已落盘排队待补发：\n%s\n%s" % (title, content))
+        _enqueue_failed(title, content, kind, payload)
+    else:
+        try:
+            flush_pending()
+        except Exception as e:  # noqa: BLE001
+            print("积压补发异常:", type(e).__name__, e)
     # P3：并联中继箱。**无论企微成功与否都要写** —— 两者是互补通道，
     # 企微失败（限流/未配置）时 APK 更要能拿到消息。
     if relay:

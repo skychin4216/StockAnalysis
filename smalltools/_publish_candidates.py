@@ -4895,7 +4895,21 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
         push_channel.flush_pending()
     except Exception as e:  # noqa: BLE001
         log("启动冲刷积压异常: %s %s" % (type(e).__name__, e))
+    # ★ 2026-09-22 代码新鲜度守卫（见 _codeguard 模块头）
+    #   起因：改了推送表头但推送没变 —— 进程 09-20 启动，改动在 09-22，
+    #   Python 只在 import 那一刻读磁盘，长驻进程不会热重载。
+    #   危害不止表头：若改的是风控/止损而守护没重启，跑的还是旧规则。
+    try:
+        import _codeguard
+        _codeguard.snapshot("publish")      # 记下"我加载了哪些文件、当时 mtime"
+    except Exception as e:  # noqa: BLE001
+        log("代码守卫初始化失败（不影响运行）: %s" % e)
     while stop_check is None or not stop_check():
+        # 每轮开头：所加载的代码若被改动 → 原地自重启（os.execv，PID 不变）
+        try:
+            _codeguard.maybe_restart("publish", log=log)
+        except Exception:  # noqa: BLE001
+            pass
         now = datetime.datetime.now()
         # ── 非交易日（周末/节假日）：全天睡眠，醒在下一交易日 08:00 ──
         try:
