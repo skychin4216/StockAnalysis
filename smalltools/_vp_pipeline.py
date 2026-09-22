@@ -163,6 +163,82 @@ def evaluate(snaps: List[dict], pf: Optional[Dict] = None,
     }
 
 
+# ══════════════════════════ 候选策略：底部反转 × 主力已走 ══════════════════════════
+
+def bottom_reversal_setup(snaps: List[dict], chip: Optional[Dict] = None,
+                          period: str = DEFAULT_PERIOD,
+                          min_pattern_score: float = 0.0) -> Dict:
+    """★ 候选策略（2026-09-22）：**底部反转形态 + 主力已走**。
+
+    ## 为什么是这两个组合
+
+    两条独立线索指向同一处：
+    - `_backtest_mainforce`（9.3万样本）：「主力已走」有正超额但**幅度很小**
+      （T+5 仅 +0.05%~+0.31%）—— 因为绝大部分"已走"的票还会继续跌（**接飞刀**）。
+    - `_pick_attribution`：涨幅榜漏选股起点前 20 日中位数 -9.4%，即**超跌后反弹**。
+
+    ⇒ 单用「已走」是接飞刀；加上「底部反转形态」才是 **跌完了 + 确认掉头**。
+
+    ## 回测结论（`_backtest_bottom_reversal.py`，2020 起，39985 个形态样本）
+
+    | 组 | T+5 | T+10 | T+10 胜率 |
+    |---|---|---|---|
+    | 仅形态 | 1.23% | 2.13% | 51.9% |
+    | **形态 + 主力已走** | **1.77%** | **3.08%** | **56.9%** |
+    | 形态 + 主力在场 | 0.90% | 1.52% | 47.3% |
+
+    ⇒ **主力维度确实有增量**（T+10 超额 +0.95%，胜率 +5pp），且方向是
+    **已走好、在场差**。分年看「已走」7 年中 6 年为正超额，稳健。
+
+    ⚠️ **反直觉但被数据支持**：不要因为"主力在场"听起来更安全就选它 ——
+    回测里它是最差的一组（T+10 超额 -0.61%）。本质是 A 股短周期均值回归强于动量。
+
+    @return {"signal": bool, "pattern": 形态label, "pattern_score", "main_state", "reasons"}
+    """
+    if len(snaps or []) < 60:
+        return {"signal": False, "pattern": "", "pattern_score": 0.0,
+                "main_state": "", "reasons": ["日线不足60根"]}
+
+    reasons: List[str] = []
+    import _reversal_patterns as RP
+    try:
+        rp = RP.detect(snaps)
+    except Exception as e:  # noqa: BLE001
+        return {"signal": False, "pattern": "", "pattern_score": 0.0,
+                "main_state": "", "reasons": ["形态检测异常: %s" % e]}
+
+    pats = rp.get("patterns") or []
+    p_score = float(rp.get("score") or 0.0)
+    label = str(rp.get("label") or "")
+
+    if not pats:
+        return {"signal": False, "pattern": "", "pattern_score": 0.0,
+                "main_state": "", "reasons": ["无底部反转形态"]}
+    if p_score < min_pattern_score:
+        return {"signal": False, "pattern": label, "pattern_score": p_score,
+                "main_state": "", "reasons": ["形态分 %.1f < 门槛 %.1f" % (p_score, min_pattern_score)]}
+
+    # 主力状态（慢，放在形态命中之后）
+    v = evaluate(snaps, chip=chip, period=period, include_quality=False)
+    main = (v.get("dims") or {}).get("main_force") or {}
+    state = main.get("verdict") or ""
+    key = "主力已走" if state == "主力已走" else (
+        "主力在场" if state == "主力在场" else (
+            "疑似撤退" if state.startswith("疑似撤退") else state))
+
+    reasons.append("形态：%s（分 %.1f）" % (label, p_score))
+    reasons.append("主力：%s（%d分）" % (state, main.get("score", 0)))
+
+    if key != "主力已走":
+        return {"signal": False, "pattern": label, "pattern_score": p_score,
+                "main_state": key, "reasons": reasons +
+                ["⇒ 主力非「已走」（%s），本策略不成立（回测显示该组更差）" % key]}
+
+    reasons.append("⇒ 跌透 + 形态确认掉头，符合策略")
+    return {"signal": True, "pattern": label, "pattern_score": p_score,
+            "main_state": "主力已走", "reasons": reasons}
+
+
 # ══════════════════════════ usecase 节点接口 ══════════════════════════
 
 def run(ctx, node, inputs):
