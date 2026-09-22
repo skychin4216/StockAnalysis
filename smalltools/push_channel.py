@@ -290,6 +290,96 @@ def _push_serverchan(title, content, cfg, opener=None):
         return False
 
 
+# ── ★ QQ 邮箱通道（2026-09-22 用户方案C：文件旁路 COS）───────────────────────
+#
+# ## 为什么需要它
+# 企业微信被屏蔽后，**图片 / 文件没有合规的替代通道**：
+#   - pushplus / serverchan：纯文本，**没有文件上传接口**
+#   - 个人 QQ 第三方机器人（NapCat / go-cqhttp）：违反腾讯协议，**有封号风险**
+#     —— 用户刚被微信教训过一次，不该再赌一个
+#   - QQ 群官方机器人：需申请且腾讯近年持续收紧，附件能力不稳
+#
+# **QQ 邮箱走 SMTP，是唯一合规且支持附件**的旁路：
+# 附件由**邮件服务器**承载，**不占我们的 COS**，也不消耗手机流量。
+#
+# ## 配置（app_config.json 的 notify 段）
+#   qqmail_user  发件邮箱（如 123456@qq.com）
+#   qqmail_auth  **授权码**（不是登录密码！在 QQ邮箱→设置→账户→SMTP 里生成）
+#   qqmail_to    收件邮箱（可逗号分隔多个；缺省=发件人自己）
+#
+# ⚠️ 用授权码而非密码：QQ 邮箱 SMTP 只认授权码，且密码泄露风险高。
+QQMAIL_HOST = "smtp.qq.com"
+QQMAIL_PORT_SSL = 465
+
+
+def qqmail_ready(cfg=None) -> bool:
+    """是否配置了 QQ 邮箱（缺 user/auth 即视为未启用，静默跳过）。"""
+    c = cfg or {}
+    return bool((c.get("qqmail_user") or "").strip() and
+                (c.get("qqmail_auth") or "").strip())
+
+
+def _push_qqmail(title, content, cfg, attachments=None):
+    """QQ 邮箱发送（SMTP_SSL 465）。
+
+    @param attachments 本地文件路径列表 —— **这是它相对 pushplus/serverchan
+                       的唯一关键优势：能带附件**（附件走邮件服务器，不占 COS）。
+    @return 是否成功（失败打印原因，不抛异常）
+    """
+    user = (cfg.get("qqmail_user") or "").strip()
+    auth = (cfg.get("qqmail_auth") or "").strip()
+    to = (cfg.get("qqmail_to") or user).strip()
+    if not (user and auth and to):
+        print("QQ邮箱未配置（notify.qqmail_user / qqmail_auth），跳过")
+        return False
+    try:
+        import smtplib
+        from email.header import Header
+        from email.mime.application import MIMEApplication
+        from email.mime.multipart import MIMEMultipart
+        from email.mime.text import MIMEText
+        from email.utils import formataddr, formatdate
+
+        msg = MIMEMultipart()
+        msg["Subject"] = Header(str(title)[:120], "utf-8")
+        msg["From"] = formataddr(("StockAnalysis", user))
+        msg["To"] = to
+        msg["Date"] = formatdate(localtime=True)
+        msg.attach(MIMEText(str(content or ""), "plain", "utf-8"))
+        for p in (attachments or []):
+            if not p or not os.path.isfile(p):
+                continue
+            with open(p, "rb") as f:
+                part = MIMEApplication(f.read())
+            # 中文文件名要用 RFC2231 形式，否则收件端显示乱码
+            part.add_header("Content-Disposition", "attachment",
+                            filename=("utf-8", "", os.path.basename(p)))
+            msg.attach(part)
+        with smtplib.SMTP_SSL(QQMAIL_HOST, QQMAIL_PORT_SSL, timeout=25) as s:
+            s.login(user, auth)
+            s.sendmail(user, [x.strip() for x in to.split(",") if x.strip()],
+                       msg.as_string())
+        return True
+    except Exception as e:  # noqa: BLE001
+        print("QQ邮箱发送失败: %s: %s" % (type(e).__name__, e))
+        return False
+
+
+def send_file_mail(file_path, cfg, title=None):
+    """把单个文件以邮件附件发出（文件旁路 COS 的入口）。
+
+    与 `send_file`（企微）是并列关系：企微可用走企微，企微被屏蔽、
+    而你又需要把文件留档/发给自己时，走这里。
+    """
+    if not qqmail_ready(cfg) or not os.path.isfile(file_path):
+        return False
+    name = os.path.basename(file_path)
+    kb = os.path.getsize(file_path) / 1024.0
+    return _push_qqmail(
+        title or "StockAnalysis 文件 · %s" % name,
+        "附件：%s（%.1f KB）" % (name, kb), cfg, attachments=[file_path])
+
+
 def send_image(png_path, cfg):
     """发送图片（仅企业微信群机器人 image 消息，pushplus/serverchan 不支持）。
 
@@ -451,17 +541,20 @@ def push(title, content, cfg, kind="notice", relay=True, payload=None):
     # ★ 企业微信屏蔽（2026-09-22）：**只跳过企微这一路**，
     #   pushplus / serverchan 继续按原优先级回落 —— 它们是独立服务，
     #   不依赖企业微信，没有理由一起封掉（第一版误封三路，已修正）。
+    # 渠道顺序：企业微信 > pushplus > serverchan > **QQ邮箱**（2026-09-22 新增）。
+    # QQ 邮箱放最后：SMTP 比 webhook 慢，只作兜底；但它**能带附件**，
+    # 是企微被屏蔽后唯一合规的文件通道。
+    sent = False
     if wecom_disabled(cfg):
-        _warn_once("wecom", "企业微信机器人已屏蔽，回落到 pushplus/serverchan + APK 中继箱")
-        sent = _push_pushplus(title, content, cfg)
-        if not sent:
-            sent = _push_serverchan(title, content, cfg)
+        _warn_once("wecom", "企业微信机器人已屏蔽，回落到 pushplus/serverchan/QQ邮箱 + APK 中继箱")
     else:
         sent = push_wecom(title, content, cfg)
-        if not sent:
-            sent = _push_pushplus(title, content, cfg)
-        if not sent:
-            sent = _push_serverchan(title, content, cfg)
+    if not sent:
+        sent = _push_pushplus(title, content, cfg)
+    if not sent:
+        sent = _push_serverchan(title, content, cfg)
+    if not sent:
+        sent = _push_qqmail(title, content, cfg)
     if not sent:
         print("未配置推送(notify.wecom_key / pushplus_token / serverchan_key)或通道故障，"
               "已落盘排队待补发：\n%s\n%s" % (title, content))

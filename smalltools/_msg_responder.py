@@ -122,6 +122,72 @@ class Responder:
             self.run_agent_plan = None
             _log("⚠️ agent_loop 不可用：%s（将只回 ACK 与错误提示）" % e)
 
+    # ── 按需导出 XLSX（2026-09-22 用户方案A）──
+    def _handle_export(self, msg_id: str, content: str) -> None:
+        """把**最近一轮**的 XLSX 上传到 COS，并把 key 回传 APK。
+
+        ## 为什么改成按需
+        用户方案A：长图不传、XLSX 也**不随每轮推送上传**（省流量）。
+        只有 APK 点「导出 XLSX」时才由这里上传一次。
+        实测结构化表格 payload 才 12.2 KB，而 XLSX + 长图是 MB 级 ——
+        每轮都传纯属浪费（COS 入流量虽免费，但手机下载要花用户流量）。
+
+        ## 为什么走确定性逻辑而不是 LLM
+        结果必须可预期：模型可能选错文件、也可能编造一个不存在的路径。
+        """
+        import glob
+        import hashlib
+        import os as _os
+        import re as _re
+        try:
+            root = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+            d = _os.path.join(root, "smalltools", "data", "round_tables")
+            xs = sorted(glob.glob(_os.path.join(d, "*.xlsx")),
+                        key=_os.path.getmtime, reverse=True)
+            if not xs:
+                self.svc.reply_msg(msg_id, "⚠️ 没有找到 XLSX（本轮未生成？）")
+                return
+            path = xs[0]
+            aq = _os.path.join(root, "AutoQuant", "autoquant")
+            if _os.path.isdir(aq) and aq not in sys.path:
+                sys.path.insert(0, aq)
+            import cos_relay as R
+            conf = R.load_cfg()
+
+            base = _os.path.basename(path)
+            stem, ext = _os.path.splitext(base)
+            # ★ COS key 必须 ASCII（中文名会在签名/URL 阶段报 'ascii' codec 失败，已实测）
+            slug = _re.sub(r"[^A-Za-z0-9]+", "", stem.encode("ascii", "ignore").decode() or "")
+            if not slug:
+                slug = "x" + hashlib.md5(stem.encode("utf-8")).hexdigest()[:10]
+            key = "stockanalysis/bridge/files/%s%s" % (slug, ext)
+            body = open(path, "rb").read()
+            R.put_bytes(conf, key, body, content_type=
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+            # 以 kind=candidates 回传：APK 的 appendStockFiles 直接消费，
+            # 复用已有附件逻辑，不再新增一套消息类型。
+            try:
+                import push_channel as PC
+                PC.relay_push("XLSX 已就绪（按需导出）",
+                              "文件：%s\n大小 %.1f KB\n请在 APK「股票」Tab 点击下载。" %
+                              (base, len(body) / 1024.0),
+                              {}, kind="candidates",
+                              payload={"files": [{"name": base, "key": key,
+                                                  "type": "xlsx", "size": len(body)}]})
+            except Exception as e:  # noqa: BLE001
+                _log("   ↳ 中继回传失败: %s" % e)
+            self.svc.reply_msg(msg_id,
+                               "✅ 已上传 %s（%.1f KB）→ APK「股票」Tab 可下载" %
+                               (base, len(body) / 1024.0))
+            _log("   ↳ 按需导出完成: %s (%.1f KB)" % (key, len(body) / 1024.0))
+        except Exception as e:  # noqa: BLE001
+            try:
+                self.svc.reply_msg(msg_id, "⚠️ 导出失败: %s" % e)
+            except Exception:
+                pass
+            _log("   ↳ 导出失败: %s" % e)
+
     # ── 对话上下文（2026-09-22 新增）──
     def _recent_context(self, exclude_id: str, n: int = 6) -> str:
         """取最近 n 轮「我 / 你」问答，拼给本次提问当上下文。
@@ -167,6 +233,12 @@ class Responder:
                 self.svc.done_msg(msg_id)
             except Exception:
                 pass
+            return
+
+        # ── 确定性指令（**不进 LLM**）：省 token，且结果必须可预期 ──
+        # 「上传哪个文件」这种事不该让模型决定 —— 模型可能选错、也可能编造路径。
+        if content.lower().startswith("/export"):
+            self._handle_export(msg_id, content)
             return
 
         # ① 秒级 ACK —— 先让人知道收到了（reply_msg 可重复调用，见模块文档）

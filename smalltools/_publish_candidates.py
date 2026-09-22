@@ -3300,7 +3300,7 @@ def _file_tag(scene):
 def round_pages(data, ctx, cfg, old_secids=None, pos_advice=True,
                 scene=None, dag=None, cache=None, lowbuy_offline=None,
                 note_offline=None, table_img_dir=None, merge_pages=True,
-                file_tag=None):
+                file_tag=None, out_sections=None):
     """整轮消息的纯拼装（不改文件、不推送），实时推送与历史回放共用同一排版。
 
     - 页1 选股摘要：⭐ 主线·XML DAG 当日选股 + 📋 smalltool 当日选股（超短+短线合并
@@ -3459,6 +3459,12 @@ def round_pages(data, ctx, cfg, old_secids=None, pos_advice=True,
         _annotate_contracts(img_secs)
         # 2026-09-17 用户需求：基本面 6 列（PE静/PB/营收%/净利%/ROE%/PEG）统一回填
         _annotate_fundamentals(img_secs)
+        # ★ 2026-09-22：把「统一表段」回传给调用方，供 APK「股票」Tab **原生渲染**。
+        #   此处是唯一合适的时机 —— 候选段与实仓段都已拼好、且基本面/合同列已回填，
+        #   rows 是完整的。回传引用即可（后续只读）。
+        if out_sections is not None:
+            out_sections.clear()
+            out_sections.extend(img_secs)
 
     # ── 统一渲染：各段先填充到「一份 CSV」，再由该 CSV 出「一张长图」（2026-09-12 用户方案）──
     #  页1/页2/页3 的所有表都进同一份 CSV + 同一张长图（各表标题+表头各自保留）；正文只留
@@ -3568,6 +3574,52 @@ def _ascii_file_key(basename):
     return "%s_%s%s" % (slug, safe, ext)
 
 
+def _relay_rows_payload(sections):
+    """把统一表段转成 APK 可**原生渲染**的结构化 payload（2026-09-22 用户方案 A）。
+
+    ## 为什么不传长图
+
+    长图是当初为「**微信比例字体**」做的妥协 —— 文本表在微信里会错乱，所以改发图片。
+    但 **APK 没有这个约束**：它能用原生控件画出真正对齐的表格。
+
+    | 维度 | 长图 PNG | 结构化行 |
+    |---|---|---|
+    | 体积 | ~1.5 MB | ~30 KB（**降约 50 倍**）|
+    | 复制 | ❌ | ✅ |
+    | 搜索 | ❌ | ✅ |
+    | 手机阅读 | 反复放大缩小 | 原生滚动 |
+    | 点开看详情 | ❌ | ✅ |
+
+    所以**默认只推结构化数据**；XLSX 改为**按需导出**（APK 点按钮 → PC 再上传 COS）。
+
+    归一用现成的 `_table_csv.normalize` —— 它已正确处理统一段（`rows`，cells 对齐
+    `_TABLE_HEAD`）与自定义段（`header`+`body`）两种形态，不重写一遍。
+    """
+    try:
+        import _table_csv as tcsv
+        secs = tcsv.normalize(sections or [], _TABLE_HEAD)
+    except Exception as e:  # noqa: BLE001
+        print("  → 表格段归一失败（回退原始 rows）: %s" % e)
+        secs = []
+        for s in (sections or []):
+            rows = s.get("rows") or []
+            if rows:
+                secs.append((s.get("title") or "",
+                             list(s.get("header") or _TABLE_HEAD),
+                             [list(r) for r in rows]))
+
+    out = []
+    for title, header, rows in secs:
+        if not rows:
+            continue
+        out.append({
+            "title": title,
+            "header": [str(h) for h in (header or [])],
+            "rows": [[str(c) if c is not None else "" for c in r] for r in rows],
+        })
+    return {"header": list(_TABLE_HEAD), "sections": out}
+
+
 def _relay_round_files(imgs, cfg, stem=""):
     """把本轮的长图 / XLSX 上传到 COS，返回给 APK「股票」Tab 的文件清单。
 
@@ -3643,9 +3695,11 @@ def send_wechat_round(data, ctx, cfg, old_secids=None, pos_advice=True,
     # 2026-09-08：候选表默认渲染成图片推送（微信文本表非等宽 → 错乱），文本给占位提示。
     if table_img_dir is None:
         table_img_dir = TABLE_IMG_DIR
+    sections_holder = []
     pages, imgs = round_pages(data, ctx, cfg, old_secids=old_secids,
                               pos_advice=pos_advice, table_img_dir=table_img_dir,
-                              **kw)
+                              out_sections=sections_holder, **kw)
+    # 注：img_secs（统一表段）已通过 out_sections 带回 —— 供下面推给 APK 原生渲染。
     ok = False
     for title, content in pages:
         ok = _push_wechat(title, content, cfg) or ok
@@ -3656,25 +3710,33 @@ def send_wechat_round(data, ctx, cfg, old_secids=None, pos_advice=True,
         else:
             ok = push_channel.send_image(path, cfg) or ok
 
-    # ★ 2026-09-22：同时把表 / 图送到 APK「股票」Tab（用户需求）。
-    #   注意：企业微信已被屏蔽（用户微信被封），而图片/文件**只有企微机器人支持**
-    #   —— 所以上面那两行现在实际上是空转，**APK 这条通道才是主通道**，不是备份。
+    # ★ 2026-09-22（用户方案 A）：**推结构化行，不传图**。
+    #
+    # 为什么不再传长图：
+    #   长图是当初为「微信比例字体」做的妥协（文本表在微信里会错乱）。
+    #   但 **APK 没有这个约束** —— 它能用原生控件画出真正对齐的表。
+    #   结构化数据约 30KB，长图 1.5MB，**流量降约 50 倍**；
+    #   而且原生表格文字**可复制、可点开看详情**，图片只能放大缩小。
+    #
+    # XLSX 也不再默认上传 —— 用户要导出时，APK 点「导出」再由 PC 上传（按需）。
     try:
-        files = _relay_round_files(imgs, cfg)
-        if files:
-            names = ", ".join(f["name"] for f in files)
-            total_kb = sum(f["size"] for f in files) / 1024.0
+        payload = _relay_rows_payload(sections_holder)
+        n_sec = len(payload.get("sections") or [])
+        n_row = sum(len(s.get("rows") or []) for s in (payload.get("sections") or []))
+        if n_sec:
             head_title = pages[0][0] if pages else "当日选股"
             push_channel.push(
-                "%s · 表格已就绪（%d 个文件）" % (head_title, len(files)),
-                "文件：%s\n合计 %.1f KB\n请在 APK「股票」Tab 查看。" % (names, total_kb),
-                cfg, kind="candidates", payload={"files": files})
-            print("  → APK「股票」Tab 已投递 %d 个文件（%.1f KB）: %s"
-                  % (len(files), total_kb, names))
+                head_title, "表格数据已推送（%d 段 / %d 行），可在 APK「股票」Tab 直接查看，"
+                            "长按可复制。" % (n_sec, n_row),
+                cfg, kind="candidates", payload=payload)
+            kb = len(json.dumps(payload, ensure_ascii=False).encode("utf-8")) / 1024.0
+            print("  → APK「股票」Tab 已推送结构化表格：%d 段 / %d 行（%.1f KB，"
+                  "较长图 ~1.5MB 降约 %.0f 倍）"
+                  % (n_sec, n_row, kb, 1536.0 / max(kb, 0.1)))
         else:
-            print("  → 本轮无可投递给 APK 的文件（长图/XLSX 均未生成或上传失败）")
+            print("  → 本轮无可推送给 APK 的表格段")
     except Exception as e:  # noqa: BLE001
-        print("  → APK 文件投递异常（不影响企微推送）: %s" % e)
+        print("  → APK 表格推送异常（不影响企微/微信推送）: %s" % e)
     return ok
 
 

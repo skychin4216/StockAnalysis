@@ -138,6 +138,17 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         const val STOCK_MAX = 500        // 「股票」Tab 最多保留的条数
 
         /**
+         * 手机上**内联显示**的关键列（按名在表头里定位）。
+         *
+         * 完整表有 29 列，手机上横着放会滚到看不见「股票名称」。
+         * 所以内联只放最常扫的几列，**点行**再看全部字段。
+         * 兜底：若 PC 改了表头导致这些列都找不到，则用前 8 列。
+         */
+        val TABLE_INLINE_COLS = listOf(
+            "股票名称", "代码", "主力成本", "机构股", "国家队", "PE静", "距60日高", "今日", "备注"
+        )
+
+        /**
          * Tab 展示顺序（2026-09-22 精简为 3 个）。
          *
          * ## 为什么从 5 个减到 3 个
@@ -602,6 +613,16 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             return
         }
 
+        // ★★ 2026-09-22 用户方案A：**结构化表格段**（APK 原生渲染，不传图）。
+        //   体积 12.2 KB vs 长图 1517 KB（**降约 124 倍**），且文字可复制、可搜索、
+        //   点行看全字段。长图是当初为「微信比例字体」做的妥协，APK 没有这个约束。
+        val sections = payload?.optJSONArray("sections")
+        if (sections != null && sections.length() > 0) {
+            addStockTable(sections, ts, title)
+            appendStockFiles(payload, ts)      // 兼容：若同时带了附件（按需导出场景）
+            return
+        }
+
         // ① 优先用结构化清单（payload.list / codes / items）
         val list = payload?.optJSONArray("list")
             ?: payload?.optJSONArray("codes")
@@ -802,6 +823,161 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
      * PC 端每轮选股会产出「合并长图 PNG + XLSX」，上传到
      * `stockanalysis/bridge/files/<ascii_key>`，payload 只带 key + 元信息。
      */
+    /**
+     * 「股票」Tab 的**原生表格**（2026-09-22 用户方案A）。
+     *
+     * ## 为什么不再显示长图
+     *
+     * 长图是当初为「**微信比例字体**」做的妥协（文本表在微信里会错乱），
+     * 但 **APK 没有这个约束** —— 它可以画出真正对齐的表。
+     * 实测结构化 payload **12.2 KB vs 长图 1517 KB（降约 124 倍）**。
+     *
+     * ## 手机上的取舍
+     *
+     * 完整表 29 列，手机上横向铺开会滚到看不见「股票名称」。
+     * 所以**内联只放关键列**（`TABLE_INLINE_COLS`），**点行**再看全部字段。
+     * 兜底：若 PC 改表头导致这些列都找不到，退化为前 8 列。
+     */
+    private fun addStockTable(sections: JSONArray, ts: String, title: String) {
+        val box = chatBoxes[CAT_STOCK] ?: return
+        for (si in 0 until sections.length()) {
+            val sec = sections.optJSONObject(si) ?: continue
+            val headArr = sec.optJSONArray("header") ?: continue
+            val rowsArr = sec.optJSONArray("rows") ?: continue
+            if (rowsArr.length() == 0) continue
+            val head = (0 until headArr.length()).map { headArr.optString(it) }
+
+            // 内联列：按名定位；一个都没命中就用前 8 列
+            var cols = TABLE_INLINE_COLS.mapNotNull { w -> head.indexOf(w).takeIf { it >= 0 } }
+            if (cols.isEmpty()) cols = (0 until minOf(head.size, 8)).toList()
+
+            val card = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(8.dp(), 8.dp(), 8.dp(), 8.dp())
+                background = rnd(0xFFE3F2FD.toInt(), 8.dp())
+            }
+            card.addView(TextView(context).apply {
+                text = "📊 ${sec.optString("title").ifBlank { title }}（${rowsArr.length()} 行）"
+                textSize = 13f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(0xFF0D47A1.toInt())
+                enableCopy()
+            })
+
+            // 表体：横向滚动（列多时必然超宽）
+            val hsv = HorizontalScrollView(context).apply { setPadding(0, 4.dp(), 0, 0) }
+            val table = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            table.addView(buildTableRow(cols.map { head.getOrElse(it) { "" } }, isHead = true))
+            for (r in 0 until rowsArr.length()) {
+                val cells = rowsArr.optJSONArray(r) ?: continue
+                val vals = cols.map { i -> if (i < cells.length()) cells.optString(i) else "" }
+                val rowView = buildTableRow(vals, isHead = false)
+                rowView.setOnClickListener { showRowDetail(sec.optString("title"), head, cells) }
+                table.addView(rowView)
+            }
+            hsv.addView(table)
+            card.addView(hsv, LinearLayout.LayoutParams(
+                MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            card.addView(TextView(context).apply {
+                text = "点击任意行 → 查看全部 ${head.size} 个字段（长按可复制）"
+                textSize = 10f
+                setTextColor(0xFF78909C.toInt())
+                setPadding(0, 4.dp(), 0, 0)
+            })
+            // ★ 按需导出 XLSX：默认**不上传**（用户方案A 省流量），点这里才让 PC 上传。
+            card.addView(TextView(context).apply {
+                text = "📥 导出 XLSX（按需上传）"
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setPadding(0, 7.dp(), 0, 7.dp())
+                background = rnd(0xFF1565C0.toInt(), 6.dp())
+                setOnClickListener { requestXlsxExport() }
+            }, LinearLayout.LayoutParams(
+                MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = 6.dp() })
+            card.addView(TextView(context).apply {
+                text = ts
+                textSize = 10f
+                setTextColor(0xFF90A4AE.toInt())
+                setPadding(0, 2.dp(), 0, 0)
+            })
+            box.addView(card, LinearLayout.LayoutParams(
+                MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 6.dp() })
+        }
+        bump(CAT_STOCK)
+        renderTabs()
+        autoScroll()
+    }
+
+    /**
+     * 请求 PC 上传本轮 XLSX（**按需**，不是每轮都传）。
+     *
+     * 用户方案A：长图不传、XLSX 也不随每轮推送上传 —— 只有点这里才让 PC 上传一次
+     * 到 COS，再把 key 以 `kind=candidates` 回传；APK 的 `appendStockFiles`
+     * 会接到并给出下载按钮。
+     *
+     * 走 `/export` 这类**确定性指令**（PC 侧 `_msg_responder` 直接处理，不进 LLM）：
+     * 省 token，且结果可预期 —— 不该让 LLM 决定"上传哪个文件"。
+     */
+    private fun requestXlsxExport() {
+        Toast.makeText(context, "已请求导出，上传完成后会自动出现下载项…", Toast.LENGTH_SHORT).show()
+        scope.launch {
+            try {
+                val r = PcBridgeClient.sendMsg(content = "/export xlsx")
+                val j = JSONObject(r)
+                if (!j.optBoolean("ok", false)) {
+                    Toast.makeText(context,
+                        "请求失败: ${j.optString("error", "未知")}", Toast.LENGTH_LONG).show()
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, "请求失败: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    /** 表格的一行（表头加粗灰底；数据行白底）。单元格可长按复制。 */
+    private fun buildTableRow(vals: List<String>, isHead: Boolean): View =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(5.dp(), 5.dp(), 5.dp(), 5.dp())
+            background = rnd(if (isHead) 0xFFD6E4F0.toInt() else 0xFFFFFFFF.toInt(), 4.dp())
+            for (v in vals) {
+                addView(TextView(context).apply {
+                    text = v.ifBlank { "—" }
+                    textSize = 11f
+                    if (isHead) setTypeface(null, Typeface.BOLD)
+                    setTextColor(if (isHead) 0xFF37474F.toInt() else 0xFF263238.toInt())
+                    setSingleLine(true)
+                    setHorizontallyScrolling(true)
+                    enableCopy()
+                    setPadding(5.dp(), 0, 5.dp(), 0)
+                }, LinearLayout.LayoutParams(
+                    if (v.length > 6) 98.dp() else 74.dp(),
+                    ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+        }
+
+    /** 点行 → 弹出全部字段（隐藏空值/占位），可长按复制。 */
+    private fun showRowDetail(title: String, head: List<String>, cells: JSONArray) {
+        val lines = ArrayList<String>()
+        for (i in head.indices) {
+            val v = if (i < cells.length()) cells.optString(i) else ""
+            if (v.isNotBlank() && v != "—") lines.add("${head[i]}: $v")
+        }
+        val tv = TextView(context).apply {
+            text = lines.joinToString("\n").ifBlank { "（无有效字段）" }
+            textSize = 12f
+            setTextColor(0xFF263238.toInt())
+            setPadding(20.dp(), 16.dp(), 20.dp(), 16.dp())
+            setTextIsSelectable(true)
+        }
+        android.app.AlertDialog.Builder(context)
+            .setTitle(title.ifBlank { "标的详情" })
+            .setView(ScrollView(context).apply { addView(tv) })
+            .setPositiveButton("关闭", null)
+            .show()
+    }
+
     private fun appendStockFiles(payload: JSONObject?, ts: String) {
         val files = payload?.optJSONArray("files") ?: return
         for (i in 0 until files.length()) {
