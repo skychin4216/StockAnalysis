@@ -455,6 +455,130 @@ def fundamental_gate(pf: Dict, fund: Optional[Dict] = None) -> Dict:
     return {"verdict": verdict, "reasons": reasons, "detail": {"profit": pt}}
 
 
+# ══════════════════════════ 「主力还在不在」判定 ══════════════════════════
+
+def main_force_presence(snaps: List[dict], chip: Optional[Dict] = None,
+                        main_cost: float = 0.0, lookback: int = 20) -> Dict:
+    """判断**主力资金是否还在场**（用户第 1 问）。
+
+    ## 思路：三个维度交叉，不靠单一信号
+
+    单看"主力成本"会误判 —— 主力成本是**历史**大成交日的加权价，
+    它只说明"主力当初在哪儿进的"，不说明"现在还在不在"。
+    所以必须叠加**量能结构**与**资金流**来交叉验证：
+
+    | # | 维度 | 在场的证据 | 离场的证据 |
+    |---|---|---|---|
+    | ① | **价格 vs 主力成本** | 现价在成本上方（主力浮盈，没理由走）| 现价远低于成本（深套，多半已撤或躺平）|
+    | ② | **近期大成交日的量价配合** | 仍有放量日且**收在成本上方**（主力在运作）| 有放量但**收在成本下方**（放量出货嫌疑）|
+    | ③ | **资金流方向（CMF）** | CMF > 0.05 净流入 | CMF < -0.05 净流出 |
+    | ④ | **OBV 趋势** | OBV 中期上行 | OBV 下行 |
+    | ⑤ | **量能活跃度** | 相对量比正常（有人玩）| 极度缩量（没人管了）|
+
+    @param chip `_chip_dist.summary()` 的结果；不传时可用 main_cost 直接给
+    @return {"score":0~100, "verdict":在场/观察/已走, "reasons":[...], "detail":{...}}
+    """
+    if not snaps:
+        return {"score": 0, "verdict": "无数据", "reasons": ["无日线数据"], "detail": {}}
+    if not main_cost and chip:
+        main_cost = _f((chip or {}).get("main_cost"))
+    last = _f(snaps[-1].get("close"))
+    score = 0
+    reasons: List[str] = []
+
+    # ① 价格 vs 主力成本（30）
+    if main_cost > 0 and last > 0:
+        dev = (last / main_cost - 1.0) * 100.0
+        if dev >= 0:
+            score += 30
+            reasons.append("现价在主力成本上方 %+.1f%%（主力浮盈）" % dev)
+        elif dev >= -5:
+            score += 18
+            reasons.append("现价略低于主力成本 %+.1f%%（成本区附近）" % dev)
+        else:
+            score += 8
+            reasons.append("现价低于主力成本 %+.1f%%（主力深套/可能已撤）" % dev)
+    else:
+        score += 10
+        reasons.append("无主力成本数据（该项按中性计）")
+
+    # ② 近期大成交日的量价配合（25）
+    seg = snaps[-lookback:] if lookback > 0 else snaps
+    vols = [_f(s.get("volume")) for s in seg]
+    vol_ma = _ma(vols, len(vols)) if vols else 0.0
+    big_days = []
+    for s in seg:
+        v = _f(s.get("volume"))
+        c = _f(s.get("close"))
+        if vol_ma > 0 and v >= vol_ma * 1.5 and c > 0:
+            big_days.append((v, c))
+    if big_days:
+        above = sum(1 for _v, c in big_days if (main_cost <= 0 or c >= main_cost))
+        if above:
+            score += 25
+            reasons.append("近%d日 %d 个放量日，其中 %d 个收在主力成本上方（主力在运作）"
+                           % (len(seg), len(big_days), above))
+        else:
+            score += 10
+            reasons.append("近%d日 %d 个放量日但**均收在主力成本下方**（放量出货嫌疑）"
+                           % (len(seg), len(big_days)))
+    else:
+        score += 5
+        reasons.append("近%d日无放量日（主力活跃度低）" % len(seg))
+
+    # ③ CMF（20）
+    c_mf = cmf(snaps, 20)
+    if c_mf > 0.05:
+        score += 20
+        reasons.append("CMF %.3f 资金净流入" % c_mf)
+    elif c_mf > 0:
+        score += 10
+        reasons.append("CMF %.3f 略偏流入" % c_mf)
+    elif c_mf > -0.05:
+        score += 4
+        reasons.append("CMF %.3f 略偏流出" % c_mf)
+    else:
+        reasons.append("CMF %.3f 资金净流出" % c_mf)
+
+    # ④ OBV 趋势（15）
+    obv = obv_series(snaps)
+    if len(obv) >= 30:
+        if obv[-1] > _ma(obv, 10) and _ma(obv, 10) > _ma(obv, 30):
+            score += 15
+            reasons.append("OBV 短中期均上行（资金持续进场）")
+        elif obv[-1] > _ma(obv, 30):
+            score += 8
+            reasons.append("OBV 在中期均线上（偏多但未加速）")
+        else:
+            reasons.append("OBV 下行（资金在撤）")
+
+    # ⑤ 量能活跃度（10）
+    rv = rel_volume(snaps, 20)
+    if rv >= 1.0:
+        score += 10
+        reasons.append("相对量比 %.2f（活跃）" % rv)
+    elif rv >= 0.6:
+        score += 6
+        reasons.append("相对量比 %.2f（正常偏缩）" % rv)
+    else:
+        score += 2
+        reasons.append("相对量比 %.2f（极度缩量）" % rv)
+
+    score = int(max(0, min(100, score)))
+    if score >= 70:
+        verdict = "主力在场"
+    elif score >= 45:
+        verdict = "疑似撤退·观察"
+    else:
+        verdict = "主力已走"
+    return {
+        "score": score, "verdict": verdict, "reasons": reasons,
+        "detail": {"main_cost": round(main_cost, 3), "close": round(last, 3),
+                   "cmf": round(c_mf, 4), "rel_vol": round(rv, 2),
+                   "big_days": len(big_days), "lookback": len(seg)},
+    }
+
+
 # ══════════════════════════ 「买入后能否顺利抛出」统计 ══════════════════════════
 
 def suggest_buy_price(snaps: List[dict], main_cost: float = 0.0) -> Dict:
