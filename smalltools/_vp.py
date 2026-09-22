@@ -579,6 +579,143 @@ def main_force_presence(snaps: List[dict], chip: Optional[Dict] = None,
     }
 
 
+# ══════════════════════════ 机构扫货（吸筹）检测 ══════════════════════════
+
+def clv_series(snaps: List[dict]) -> List[float]:
+    """CLV 序列（收盘在高位→+1，低位→-1）。吸筹判据之一。"""
+    return [clv(s) for s in (snaps or [])]
+
+
+def institutional_accumulation(snaps: List[dict], lookback: int = 20) -> Dict:
+    """检测**机构是否在扫货（吸筹）**。
+
+    ## 有算法吗 —— 有，而且是成熟且互相印证的四个
+
+    | 算法 | 干什么 | 本项目 |
+    |---|---|---|
+    | **A/D 线**（Chaikin 累积/派发）| 把收盘位置加权到成交量上，**专门用来识别吸筹/派发** | 本函数主判据 |
+    | **CMF**（蔡金资金流）| A/D 的归一化滚动版，跨票可比 | 已实现 `cmf()` |
+    | **OBV** | 收盘方向加权成交量，看趋势与背离 | 已实现 |
+    | **VWAP 偏离** | 机构执行基准；价在 VWAP 上方=日内强势 | 已实现 `vwap()` |
+
+    再加上 **Wyckoff 吸筹阶段**的量价特征（低位、温和放量、缩量回调、
+    收盘持续在高位）作为结构确认。
+
+    ## ★ 核心难点：吸筹与派发**长得几乎一样**，唯一区别是位置
+
+    同样是"放量 + 收盘在高位"：
+    - **低位** → 吸筹（机构在收）
+    - **高位** → 派发（机构在倒）
+
+    所以**位置必须作为第一判据**，且权重最高；高位时本函数会直接反向
+    判定为 `distribution`（派发），而不是给一个"中性"分让人误读。
+
+    @return {"score","phase"(accumulation/distribution/neutral),"reasons","detail"}
+    """
+    if len(snaps or []) < max(25, lookback + 5):
+        return {"score": 0, "phase": "无数据", "reasons": ["样本不足"], "detail": {}}
+
+    score = 0
+    reasons: List[str] = []
+    pos = position_of(snaps, 60)
+
+    # ① 位置（25）—— 第一判据，权重最高
+    if pos == "low":
+        score += 25
+        reasons.append("位置：低位（吸筹只发生在低位）")
+    elif pos == "mid":
+        score += 12
+        reasons.append("位置：中部（非典型吸筹区）")
+    else:
+        score += 3
+        reasons.append("位置：高位 —— 此处的放量更可能是**派发**而非吸筹")
+
+    # ② A/D 线上行（20）
+    ad = ad_line(snaps)
+    if len(ad) >= 20:
+        ad5, ad20 = _ma(ad, 5), _ma(ad, 20)
+        if ad[-1] > ad5 > ad20:
+            score += 20
+            reasons.append("A/D 线短中期均上行（累积中）")
+        elif ad[-1] > ad20:
+            score += 10
+            reasons.append("A/D 在中期均线上（偏累积）")
+        else:
+            reasons.append("A/D 线走平/下行（未见累积）")
+
+    # ③ CMF（15）
+    c_mf = cmf(snaps, 20)
+    if c_mf > 0.05:
+        score += 15
+        reasons.append("CMF %.3f 资金净流入" % c_mf)
+    elif c_mf > 0:
+        score += 8
+        reasons.append("CMF %.3f 略偏流入" % c_mf)
+    else:
+        reasons.append("CMF %.3f 净流出（不支持吸筹）" % c_mf)
+
+    # ④ 收盘位置 CLV 持续偏正（15）—— 机构收筹的典型痕迹：
+    #    盘中压着买、尾盘收上来，收盘常在全日偏高位置
+    cl = clv_series(snaps[-5:])
+    avg_clv = sum(cl) / len(cl) if cl else 0.0
+    if avg_clv > 0.2:
+        score += 15
+        reasons.append("近5日收盘平均在当日高位（CLV %+.2f，尾盘承接明显）" % avg_clv)
+    elif avg_clv > 0:
+        score += 7
+        reasons.append("近5日收盘略偏高（CLV %+.2f）" % avg_clv)
+    else:
+        reasons.append("近5日收盘偏低（CLV %+.2f，抛压占优）" % avg_clv)
+
+    # ⑤ 缩量回调（15）—— 上涨放量、回调缩量 = 没人愿意卖
+    seg = snaps[-lookback:]
+    up_v, dn_v = [], []
+    for i in range(1, len(seg)):
+        c0 = _f(seg[i - 1].get("close"))
+        c1 = _f(seg[i].get("close"))
+        v = _f(seg[i].get("volume"))
+        if c0 <= 0:
+            continue
+        (up_v if c1 > c0 else dn_v).append(v)
+    if up_v and dn_v:
+        if _ma(dn_v, len(dn_v)) < _ma(up_v, len(up_v)):
+            score += 15
+            reasons.append("回调缩量、上涨放量（卖压枯竭）")
+        else:
+            reasons.append("回调量能不小于上涨量（卖压仍在）")
+
+    # ⑥ 温和放量非天量（10）—— 机构收筹要"不惊动市场"；天量多是派发或情绪盘
+    rv = rel_volume(snaps, 20)
+    if 1.2 <= rv <= 2.5:
+        score += 10
+        reasons.append("温和放量（量比 %.2f，符合机构慢慢收）" % rv)
+    elif rv < 1.2:
+        score += 4
+        reasons.append("量能未放大（量比 %.2f）" % rv)
+    else:
+        reasons.append("量能过大（量比 %.2f，天量更像派发/情绪盘）" % rv)
+
+    score = int(max(0, min(100, score)))
+
+    # ★ 高位 + 资金流出/收盘偏低 → 直接判派发，而不是给中性分
+    if pos == "high" and (c_mf < 0 or avg_clv < 0):
+        phase = "distribution"
+        reasons.append("⇒ 高位 + 资金流出/收盘偏低：**判定为派发（出货）**，非吸筹")
+    elif score >= 65:
+        phase = "accumulation"
+    elif score >= 40:
+        phase = "watch"
+    else:
+        phase = "neutral"
+
+    return {
+        "score": score, "phase": phase, "reasons": reasons,
+        "detail": {"pos": pos, "cmf": round(c_mf, 4), "avg_clv": round(avg_clv, 3),
+                   "rel_vol": round(rv, 2),
+                   "ad_up": (len(ad) >= 20 and ad[-1] > _ma(ad, 20))},
+    }
+
+
 # ══════════════════════════ 「买入后能否顺利抛出」统计 ══════════════════════════
 
 def suggest_buy_price(snaps: List[dict], main_cost: float = 0.0) -> Dict:

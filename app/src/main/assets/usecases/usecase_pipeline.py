@@ -6476,6 +6476,38 @@ def _n_t_trade_import(ctx, node, inputs):
     return out
 
 
+# ══════════════════════════════════════════════════════════════════════════
+# vp_quality_gate —— 统一量价/资金评估门控（2026-09-22 新增）
+#
+# ## 为什么注册成节点而不是各链路自己拼
+#
+# `NODE_IMPLS` 是「module -> fn(ctx, node, inputs)」注册表，**任何 usecase XML
+# 只要在 `<Node module="vp_quality_gate"/>` 就能引用**，不必改执行引擎。
+# 这样「主力在场 / 机构扫货 / 量价 / 基本面」四个维度在超短/短/中/长四类
+# usecase 里是**同一套口径**，不会出现同一只票在两个 usecase 里结论相反。
+#
+# ## 可选参数（写在 XML 的 Node config 里）
+#   period      周期，决定权重（超短/短/中/长，见 _vp_pipeline.WEIGHTS）
+#   min_score   最低综合分（默认 50）
+#   keep_blocked 是否保留被否决项（默认否）
+#
+# ⚠️ 导入失败时**静默跳过**（不注册），保证新增能力不会拖垮既有引擎 ——
+#    节点未注册时 XML 引用它会被记为「未实现 module」并降级透传，而非崩溃。
+# ══════════════════════════════════════════════════════════════════════════
+
+
+def _register_vp_gate():
+    try:
+        import _vp_pipeline
+        NODE_IMPLS["vp_quality_gate"] = _vp_pipeline.run
+        return True
+    except Exception as _e:  # noqa: BLE001
+        return False
+
+
+VP_GATE_REGISTERED = _register_vp_gate()
+
+
 if __name__ == "__main__":
     # 自检样例：python app/src/main/assets/usecases/usecase_pipeline.py
     import json
