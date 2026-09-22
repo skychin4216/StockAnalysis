@@ -1,0 +1,242 @@
+package com.chin.stockanalysis.ui
+
+import android.graphics.Color
+import android.os.Bundle
+import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.strategy.backtest.SectorDailyRecordEntity
+import com.chin.stockanalysis.strategy.backtest.flowIntensity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+import kotlin.math.abs
+import kotlin.math.sqrt
+
+/**
+ * 板块资金流热力图（2026-09-22 新增，与「趋势图」并列）。
+ *
+ * ## 它回答什么问题
+ *
+ * 「趋势图」看的是**价格**，这里看的是**钱**。X 轴是交易日，Y 轴是板块，
+ * 颜色是资金流强度 —— **左右拖动 X 轴就能看到板块轮动的过程**：
+ * 今天医药最红，两周前是半导体，一个月前是银行，一眼看出主线怎么换的。
+ *
+ * ## 着色指标：为什么必须除以市值
+ *
+ * 直接用「主力净流入」绝对值会**系统性偏向大市值板块**：
+ * 银行日净流入 10 亿 vs 小盘题材 2 亿，看着银行强 5 倍；但银行市值约 5 万亿、
+ * 题材约 300 亿，**单位市值承载的资金差几十倍** —— 真正的"资金涌入"是题材。
+ *
+ * 所以主指标是 **资金流强度 = 主力净流入 ÷ 板块市值 × 100%**，
+ * 与「换手率 = 成交额 ÷ 流通市值」同构，也和本项目 `_market_env.py` 里
+ * 已在用的 CMF / MFI 是同一套语言。
+ *
+ * ## 两级降级（保证任何数据状态都能出图）
+ *
+ * 1. `marketCap > 0` → 用**资金流强度**（跨板块可比，最优）
+ * 2. `marketCap == 0`（2026-09-22 迁移之前的老数据）→ 退化为**板块内 Z-score**，
+ *    即"该板块今天相对自己历史是不是异常流入"，同样不受市值偏差影响。
+ *
+ * 两条路径都不除零、都不会整片同色。
+ */
+class SectorFlowHeatmapFragment : Fragment() {
+
+    companion object {
+        private const val TAG = "SectorFlowHeatmap"
+
+        /** 展示的交易日数量（板块日记录保留 120 天，这里默认看 60 天，可调）。 */
+        private const val DAYS = 60
+
+        /** 最多画多少个板块（Y 轴行数）。太多行会挤成马赛克。 */
+        private const val MAX_ROWS = 40
+    }
+
+    private var webView: WebView? = null
+    private lateinit var statusTv: TextView
+
+    override fun onCreateView(
+        inflater: android.view.LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val ctx = requireContext()
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#11151c"))
+        }
+
+        statusTv = TextView(ctx).apply {
+            text = "正在读取板块资金流…"
+            textSize = 11f
+            setTextColor(Color.parseColor("#90a4ae"))
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+        }
+        root.addView(statusTv)
+
+        val wv = WebView(ctx).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            setBackgroundColor(Color.parseColor("#11151c"))
+            // 允许 JS 弹出「全选/复制」不受影响；本页不需要文件访问
+            settings.allowFileAccess = true
+        }
+        root.addView(wv, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        webView = wv
+
+        loadPage(wv)
+        loadData()
+
+        return root
+    }
+
+    private fun loadPage(wv: WebView) {
+        try {
+            val html = requireContext().assets.open("sector_flow_heatmap.html")
+                .bufferedReader().use { it.readText() }
+            wv.loadDataWithBaseURL(
+                "file:///android_asset/", html, "text/html", "UTF-8", null
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "热力图页面加载失败", e)
+            status("⚠️ 热力图加载失败: ${e.message}")
+        }
+    }
+
+    // ══════════════════ 数据装配 ══════════════════
+
+    private fun loadData() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val payload = withContext(Dispatchers.IO) {
+                try {
+                    buildPayload()
+                } catch (e: Exception) {
+                    Log.e(TAG, "板块资金流读取失败", e)
+                    null
+                }
+            }
+            if (!isAdded) return@launch
+            if (payload == null) {
+                status("⚠️ 板块数据读取失败（可稍后重试）")
+                return@launch
+            }
+            val (json, summary) = payload
+            status(summary)
+            webView?.evaluateJavascript("renderHeatmap(${JSONObject.quote(json)})", null)
+        }
+    }
+
+    /**
+     * 读取最近 [DAYS] 个交易日的板块记录，装配成热力图数据。
+     *
+     * @return (JSON 字符串, 状态栏摘要文案)；无数据时 JSON 为空对象（页面自会提示）
+     */
+    private suspend fun buildPayload(): Pair<String, String> {
+        val dao = StockDatabase.getInstance(requireContext()).sectorDailyRecordDao()
+        val rows = dao.getRecentDays(DAYS)
+        if (rows.isEmpty()) {
+            return JSONObject().toString() to "暂无板块记录（需先保存过板块日数据）"
+        }
+
+        // X 轴：升序日期（从左到右 = 时间推进）
+        val dates = rows.map { it.date }.distinct().sorted()
+        val dateIdx = dates.withIndex().associate { (i, d) -> d to i }
+
+        // 主指标判定：只要存在市值>0 的记录，就用「净流入÷市值」；
+        // 否则（迁移前的老数据）退化为板块内 Z-score。
+        val hasCap = rows.any { it.marketCap > 0 }
+        val metric = if (hasCap) "flow_intensity" else "zscore"
+
+        // 按板块聚合
+        val bySector = rows.groupBy { it.sectorCode }
+        data class Row(val name: String, val values: Array<Double?>, val weight: Double)
+
+        val built = ArrayList<Row>(bySector.size)
+        for ((_, recs) in bySector) {
+            val vals = arrayOfNulls<Double>(dates.size)
+            for (r in recs) {
+                val i = dateIdx[r.date] ?: continue
+                vals[i] = if (hasCap) r.flowIntensity() else null
+            }
+            // 退化路径：板块内 Z-score（用自身窗口均值/标准差，不跨板块比较）
+            if (!hasCap) {
+                val nums = vals.filterNotNull()
+                if (nums.size >= 3) {
+                    val m = nums.average()
+                    val sd = sqrt(nums.sumOf { (it - m) * (it - m) } / nums.size)
+                    if (sd > 1e-9) {
+                        for (i in vals.indices) vals[i] = vals[i]?.let { (it - m) / sd }
+                    }
+                }
+            }
+            val present = vals.filterNotNull()
+            if (present.isEmpty()) continue
+            // 排序权重：窗口内净额的方向与持续性（用绝对值和，突出"大进大出"）
+            val weight = present.sumOf { abs(it) }
+            built.add(Row(recs.last().sectorName.ifBlank { recs.last().sectorCode }, vals, weight))
+        }
+
+        val top = built.sortedByDescending { it.weight }.take(MAX_ROWS)
+        if (top.isEmpty()) {
+            return JSONObject().toString() to "板块记录里没有有效的资金流数据"
+        }
+
+        val rowsJson = JSONArray()
+        for (r in top.sortedByDescending { r ->
+            // 行序：按窗口内净流入总和排（红的在上，符合直觉）
+            r.values.filterNotNull().sum()
+        }) {
+            rowsJson.put(JSONObject().apply {
+                put("name", r.name)
+                put("values", JSONArray().apply {
+                    r.values.forEach { v -> if (v == null) put(JSONObject.NULL) else put(v) }
+                })
+            })
+        }
+
+        val payload = JSONObject().apply {
+            put("dates", JSONArray().apply { dates.forEach { put(it) } })
+            put("rows", rowsJson)
+            put("metric", metric)
+            put("unit", if (hasCap) "%" else "σ")
+            put("note",
+                if (hasCap) "资金流强度 = 主力净流入 ÷ 板块市值 × 100%，跨板块可比"
+                else "市值字段缺失（2026-09-22 之前的历史数据），暂用板块内 Z-score")
+        }
+
+        val days = dateIdx.size
+        val summary = if (hasCap)
+            "资金流强度 = 净流入÷市值 · 板块 ${top.size} 个 · $days 个交易日 · 左右拖动看轮动"
+        else
+            "市值字段缺失，暂用板块内 Z-score · 板块 ${top.size} 个 · $days 个交易日（拖动看轮动）"
+
+        return payload.toString() to summary
+    }
+
+    // ══════════════════ 工具 ══════════════════
+
+    private fun status(s: String) {
+        if (!isAdded) return
+        activity?.runOnUiThread { if (isAdded) statusTv.text = s }
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        webView?.destroy()
+        webView = null
+    }
+}

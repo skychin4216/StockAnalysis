@@ -73,13 +73,17 @@ class TrendChartTabFragment : Fragment() {
     private lateinit var inputEt: EditText
     private lateinit var pager: ViewPager2
 
-    // 2026-09-22：「🔄 轮动」从「热门行情」迁入本页，与「趋势图」并列。
-    // 轮动是 Fragment（SectorRotationChartFragment），而本页 ViewPager2 用的是
-    // **预构建 View**（含 WebView），无法直接塞进 FragmentStateAdapter ——
-    // 故用「容器 + childFragmentManager 挂载 + 显隐切换」实现，交互上仍是并列子页。
+    // 2026-09-22：「🔄 轮动」从「热门行情」迁入本页，与「趋势图」并列；
+    // 同日再增「🔥 热力图」（板块资金流热力图）。
+    //
+    // 这两个都是 **Fragment**，而本页 ViewPager2 用的是**预构建 View**（含 WebView），
+    // 无法塞进 FragmentStateAdapter —— 故用「容器 + childFragmentManager 挂载 + 显隐切换」，
+    // 交互上仍是并列子页。容器泛化成 featureHost，用 featureShown 记住当前挂的是哪一个，
+    // 避免来回切换时反复重建 Fragment（WebView 重建代价高）。
     private var rotationToggle: TextView? = null
-    private var rotationHost: FrameLayout? = null
-    private var rotationAdded = false
+    private var heatToggle: TextView? = null
+    private var featureHost: FrameLayout? = null
+    private var featureShown: String? = null      // null / "rotation" / "heatmap"
 
     private var webView: WebView? = null
     private var webReady = false
@@ -118,10 +122,12 @@ class TrendChartTabFragment : Fragment() {
         }
         scanToggle = createToggle("📡 扫描股票池", selected = true) { showPage(0) }
         trendToggle = createToggle("📈 趋势图", selected = false) { showPage(1) }
-        rotationToggle = createToggle("🔄 轮动", selected = false) { showRotation() }
+        rotationToggle = createToggle("🔄 轮动", selected = false) { showFeature("rotation") { SectorRotationChartFragment() } }
+        heatToggle = createToggle("🔥 热力图", selected = false) { showFeature("heatmap") { SectorFlowHeatmapFragment() } }
         toggleRow.addView(scanToggle)
         toggleRow.addView(trendToggle)
         toggleRow.addView(rotationToggle)
+        toggleRow.addView(heatToggle)
         root.addView(toggleRow)
 
         // ── 工具行：▶扫描 | 📷截图 | [名称/代码 搜索框 + 🔍]（整行统一高度 dp(34)，搜索框圆角并垂直居中） ──
@@ -233,38 +239,43 @@ class TrendChartTabFragment : Fragment() {
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
 
-        // 「轮动」容器：与 pager 同占内容区，二者互斥显隐
-        rotationHost = FrameLayout(ctx).apply {
+        // 功能页容器（轮动 / 热力图）：与 pager 同占内容区，互斥显隐
+        featureHost = FrameLayout(ctx).apply {
             id = View.generateViewId()
             visibility = View.GONE
         }
-        root.addView(rotationHost, LinearLayout.LayoutParams(
+        root.addView(featureHost, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
 
         return root
     }
 
-    /** 切到 ViewPager2 的某个子页（并隐藏「轮动」容器）。 */
+    /** 切到 ViewPager2 的某个子页（并隐藏功能页容器）。 */
     private fun showPage(pos: Int) {
-        rotationHost?.visibility = View.GONE
+        featureHost?.visibility = View.GONE
         pager.visibility = View.VISIBLE
         pager.setCurrentItem(pos, true)
         syncToggle(pos == 0, pos == 1)
     }
 
-    /** 切到「🔄 轮动」：首次访问时把 SectorRotationChartFragment 挂进容器。 */
-    private fun showRotation() {
+    /**
+     * 切到某个功能页（`rotation` 轮动 / `heatmap` 热力图）。
+     *
+     * 只在目标变化时才 replace —— 两个页面都含 WebView，重建代价高，
+     * 来回点击时保持已挂载的实例。
+     */
+    private fun showFeature(which: String, factory: () -> Fragment) {
         pager.visibility = View.GONE
-        rotationHost?.visibility = View.VISIBLE
-        if (!rotationAdded) {
-            rotationAdded = true
-            val hostId = rotationHost?.id ?: return
+        val host = featureHost ?: return
+        host.visibility = View.VISIBLE
+        if (featureShown != which) {
+            featureShown = which
             childFragmentManager.beginTransaction()
-                .replace(hostId, SectorRotationChartFragment())
+                .replace(host.id, factory())
                 .commitAllowingStateLoss()
         }
-        syncToggle(false, false)
+        syncToggle(false, false, which)
     }
 
     // ═══════════════════════════ 子页构建 ═══════════════════════════
@@ -417,17 +428,23 @@ class TrendChartTabFragment : Fragment() {
         }
     }
 
-    private fun syncToggle(scanSel: Boolean, trendSel: Boolean) {
+    /**
+     * 同步 4 个切换按钮的选中态。
+     *
+     * @param feature 当前展示的功能页：null / "rotation" / "heatmap"。
+     *   功能页不是 ViewPager2 的页，故单独按 key 高亮（不再靠"两个 pager 都没选中"推断，
+     *   否则加了第二个功能页后会同时点亮两个）。
+     */
+    private fun syncToggle(scanSel: Boolean, trendSel: Boolean, feature: String? = null) {
         val scanBg = scanToggle.background as GradientDrawable
         val trendBg = trendToggle.background as GradientDrawable
         updateToggleStyle(scanToggle, scanBg, scanSel)
         updateToggleStyle(trendToggle, trendBg, trendSel)
-        // 「轮动」不是 ViewPager2 的页，选中态单独维护：
-        // 两个 pager 页都没选中时（即 showRotation 调用本函数）→ 轮动高亮
-        val rt = rotationToggle
-        if (rt != null) {
-            val rBg = rt.background as GradientDrawable
-            updateToggleStyle(rt, rBg, !scanSel && !trendSel)
+        rotationToggle?.let {
+            updateToggleStyle(it, it.background as GradientDrawable, feature == "rotation")
+        }
+        heatToggle?.let {
+            updateToggleStyle(it, it.background as GradientDrawable, feature == "heatmap")
         }
     }
 

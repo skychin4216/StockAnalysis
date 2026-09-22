@@ -73,6 +73,13 @@ class EastMoneyHotSectorSource {
         val code: String, val name: String, val changePercent: Double,
         val sectorIndex: Double, val hotScore: Double = 0.0,
         val turnoverRate: Double = 0.0, val mainNetInflow: Double = 0.0,
+        /**
+         * 板块**市值**（亿元，优先取东财 `f21` 流通市值，缺失时回退 `f20` 总市值）。
+         * 2026-09-22 新增：资金流热力图用它把绝对净流入归一化成可比强度
+         * （净流入 ÷ 市值）。取流通市值而非总市值，是因为要跟「换手率」同口径 ——
+         * 换手率的分母就是流通市值。
+         */
+        val marketCap: Double = 0.0,
         val top1StockName: String = "", val top1StockCode: String = "",
         val top1ChangePercent: Double = 0.0, val compositeScore: Double = 0.0,
         val sectorType: Int = 2,
@@ -135,7 +142,7 @@ class EastMoneyHotSectorSource {
                 val url = "${DataConfig.eastmoneyPush2}/clist/get?" +
                     "pn=1&pz=50&po=1&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281" +
                     "&fltt=2&invt=2&fid=f3&fs=m:90+t:${type}+f:!50" +
-                    "&fields=f2,f3,f5,f8,f12,f14,f62,f109,f185,f186,f128,f140,f124&_=$timestamp"
+                    "&fields=f2,f3,f5,f8,f12,f14,f20,f21,f62,f109,f185,f186,f128,f140,f124&_=$timestamp"
                 val req = Request.Builder()
                     .url(url)
                     .addHeader("User-Agent", "Mozilla/5.0")
@@ -151,10 +158,13 @@ class EastMoneyHotSectorSource {
                     val c = item.optDouble("f3", 0.0); val t = item.optDouble("f8", 0.0)
                     val inflow = item.optDouble("f62", 0.0) / 1_0000_0000; val top = item.optDouble("f124", 0.0)
                     val c5 = item.optDouble("f109", 0.0); val c10 = item.optDouble("f185", 0.0); val c20 = item.optDouble("f186", 0.0)
+                    // 市值（亿元）：优先流通市值 f21，缺失/为 0 时回退总市值 f20。
+                    // 与 turnoverRate(f8) 同口径 —— 换手率的分母就是流通市值。
+                    val mc = item.optDouble("f21", 0.0).let { if (it > 0) it else item.optDouble("f20", 0.0) } / 1_0000_0000
                     all.add(HotSector(code = item.optString("f12", ""), name = item.optString("f14", ""),
                         changePercent = c, sectorIndex = item.optDouble("f2", 0.0),
                         hotScore = Math.abs(c) + t * 0.5 + (inflow / 10.0).coerceIn(0.0, 5.0),
-                        turnoverRate = t, mainNetInflow = inflow,
+                        turnoverRate = t, mainNetInflow = inflow, marketCap = mc,
                         top1StockName = item.optString("f128", ""),
                         top1StockCode = item.optString("f140", "").ifEmpty { item.optString("f136", "") },
                         top1ChangePercent = top, compositeScore = computeScore(c, t, inflow, top), sectorType = type,

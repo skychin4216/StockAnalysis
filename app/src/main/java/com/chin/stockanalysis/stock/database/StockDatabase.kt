@@ -149,7 +149,7 @@ interface AiSelectedStockDao {
         DailyIntelEntity::class,
         PushRecordEntity::class
     ],
-    version = 27,
+    version = 28,
     exportSchema = false
 )
 abstract class StockDatabase : RoomDatabase() {
@@ -547,6 +547,21 @@ abstract class StockDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v27 → v28 迁移：`sector_daily_record` 增加「板块市值 / 换手率」两列。
+         *
+         * 用途：板块资金流热力图需要把**绝对净流入**归一化成跨板块可比的强度
+         * （净流入 ÷ 总市值）。老数据补默认 0，上层检测到市值<=0 时自动退化到
+         * 板块内 Z-score 归一化，不会出现除零或整片同色。
+         */
+        private val MIGRATION_27_28 = object : androidx.room.migration.Migration(27, 28) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `sector_daily_record` ADD COLUMN `market_cap` REAL NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `sector_daily_record` ADD COLUMN `turnover_rate` REAL NOT NULL DEFAULT 0")
+                Log.i(TAG, "✅ v27→v28 迁移完成：sector_daily_record 增加 market_cap / turnover_rate（资金流热力图归一化用）")
+            }
+        }
+
         fun getInstance(context: Context): StockDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -554,7 +569,7 @@ abstract class StockDatabase : RoomDatabase() {
                     StockDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27)
+                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28)
                     .fallbackToDestructiveMigration()
                     .addCallback(destructiveCallback)
                     .build()
