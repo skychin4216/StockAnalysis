@@ -71,6 +71,8 @@ def main():
     ap = argparse.ArgumentParser(description="实时虚拟交易（securities 框架）",
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--list", action="store_true", help="列出已注册的行情源/交易通道")
+    ap.add_argument("--contract", action="store_true",
+                    help="导出三端共用契约 JSON 到 assets（APK/PC 同读一份）")
     ap.add_argument("--status", action="store_true", help="虚拟账户状态")
     ap.add_argument("--quote", default="", help="拉行情，逗号分隔代码")
     ap.add_argument("--buy", action="append", help="买入 代码:数量@价格（可多次）")
@@ -89,6 +91,12 @@ def main():
 
     if args.list:
         print(render_table())
+        return 0
+
+    # 契约导出不需要行情/账户，也不该建 trader（避免无谓的网络与状态文件）
+    if args.contract:
+        from securities.contract import export
+        export()
         return 0
 
     # 需要行情/账户的命令才建 trader；纯 --list 不建，避免无谓的导入与网络

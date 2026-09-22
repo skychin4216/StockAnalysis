@@ -1,0 +1,586 @@
+{
+ "_comment": "由 smalltools/securities/contract.py 生成，请勿手改；改契约请改代码后重跑 `python _vpaper.py --contract`",
+ "version": 1,
+ "generated_at": "2026-09-22 22:12:46",
+ "conventions": {
+  "price_unit": "元",
+  "qty_unit": "股",
+  "amount_unit": "元",
+  "pct_unit": "%（-1.25 表示 -1.25%）",
+  "ts_unit": "秒级 Unix 时间戳",
+  "code_format": "6 位数字（600111），不带 sh/sz 前缀",
+  "board_limit_ratio": {
+   "创业板/科创板(300/301/302/688/689)": 0.2,
+   "北交所(83/87/43/92)": 0.3,
+   "主板(其余)": 0.1
+  }
+ },
+ "models": {
+  "Quote": [
+   {
+    "name": "code",
+    "type": "string",
+    "required": true,
+    "default": null
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "required": false,
+    "default": ""
+   },
+   {
+    "name": "price",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "prev_close",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "open",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "high",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "low",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "volume",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "amount",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "change_pct",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "turnover",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "pe",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "pb",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "market_cap",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "ts",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "stale",
+    "type": "bool",
+    "required": false,
+    "default": false
+   },
+   {
+    "name": "source",
+    "type": "string",
+    "required": false,
+    "default": ""
+   }
+  ],
+  "Order": [
+   {
+    "name": "code",
+    "type": "string",
+    "required": true,
+    "default": null
+   },
+   {
+    "name": "side",
+    "type": "string",
+    "required": true,
+    "default": null
+   },
+   {
+    "name": "qty",
+    "type": "int",
+    "required": true,
+    "default": null
+   },
+   {
+    "name": "price",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "order_type",
+    "type": "string",
+    "required": false,
+    "default": "limit"
+   },
+   {
+    "name": "reason",
+    "type": "string",
+    "required": false,
+    "default": ""
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "required": false,
+    "default": ""
+   },
+   {
+    "name": "ts",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   }
+  ],
+  "Fill": [
+   {
+    "name": "code",
+    "type": "string",
+    "required": true,
+    "default": null
+   },
+   {
+    "name": "side",
+    "type": "string",
+    "required": true,
+    "default": null
+   },
+   {
+    "name": "qty",
+    "type": "int",
+    "required": true,
+    "default": null
+   },
+   {
+    "name": "price",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "amount",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "fee",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "status",
+    "type": "string",
+    "required": false,
+    "default": "filled"
+   },
+   {
+    "name": "error",
+    "type": "string",
+    "required": false,
+    "default": ""
+   },
+   {
+    "name": "order_ref",
+    "type": "string",
+    "required": false,
+    "default": ""
+   },
+   {
+    "name": "reason",
+    "type": "string",
+    "required": false,
+    "default": ""
+   },
+   {
+    "name": "ts",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "dry_run",
+    "type": "bool",
+    "required": false,
+    "default": false
+   }
+  ],
+  "Position": [
+   {
+    "name": "code",
+    "type": "string",
+    "required": true,
+    "default": null
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "required": false,
+    "default": ""
+   },
+   {
+    "name": "qty",
+    "type": "int",
+    "required": false,
+    "default": 0
+   },
+   {
+    "name": "available",
+    "type": "int",
+    "required": false,
+    "default": 0
+   },
+   {
+    "name": "avg_cost",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "last",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "market_value",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "pnl",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "pnl_pct",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   }
+  ],
+  "Account": [
+   {
+    "name": "cash",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "frozen",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "market_value",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "total",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "pnl",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "ts",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "gateway",
+    "type": "string",
+    "required": false,
+    "default": ""
+   }
+  ],
+  "TradeRecord": [
+   {
+    "name": "ts",
+    "type": "number",
+    "required": true,
+    "default": null
+   },
+   {
+    "name": "code",
+    "type": "string",
+    "required": true,
+    "default": null
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "required": true,
+    "default": null
+   },
+   {
+    "name": "side",
+    "type": "string",
+    "required": true,
+    "default": null
+   },
+   {
+    "name": "qty",
+    "type": "int",
+    "required": true,
+    "default": null
+   },
+   {
+    "name": "price",
+    "type": "number",
+    "required": true,
+    "default": null
+   },
+   {
+    "name": "amount",
+    "type": "number",
+    "required": true,
+    "default": null
+   },
+   {
+    "name": "fee",
+    "type": "number",
+    "required": true,
+    "default": null
+   },
+   {
+    "name": "pnl",
+    "type": "number",
+    "required": false,
+    "default": 0.0
+   },
+   {
+    "name": "reason",
+    "type": "string",
+    "required": false,
+    "default": ""
+   },
+   {
+    "name": "gateway",
+    "type": "string",
+    "required": false,
+    "default": ""
+   },
+   {
+    "name": "dry_run",
+    "type": "bool",
+    "required": false,
+    "default": true
+   }
+  ]
+ },
+ "status_enums": {
+  "Fill.status": [
+   "filled",
+   "rejected",
+   "pending",
+   "cancelled"
+  ],
+  "Order.side": [
+   "buy",
+   "sell"
+  ],
+  "Order.order_type": [
+   "limit",
+   "market"
+  ]
+ },
+ "capabilities": {
+  "groups": {
+   "quote": [
+    "history",
+    "level2",
+    "realtime",
+    "snapshot",
+    "tick"
+   ],
+   "channel": [
+    "cancel",
+    "live",
+    "query_account",
+    "query_position",
+    "submit"
+   ]
+  },
+  "desc": {
+   "snapshot": "支持批量快照（最基本）",
+   "tick": "支持逐笔/推送订阅",
+   "level2": "支持 Level-2 盘口",
+   "realtime": "真·实时（**未声明即视为延迟行情，虚拟交易拒绝用它撮合**）",
+   "history": "支持历史K线",
+   "submit": "支持报单",
+   "cancel": "支持撤单",
+   "query_position": "支持查持仓",
+   "query_account": "支持查账户",
+   "live": "支持真实报单（未声明 = 仅虚拟/模拟）"
+  }
+ },
+ "registry": [
+  {
+   "kind": "quote",
+   "name": "eastmoney",
+   "caps": [
+    "snapshot"
+   ],
+   "ready": true,
+   "tier": "core",
+   "note": "东财 push2delay（**延迟行情**，stale=True，不可用于精确撮合）"
+  },
+  {
+   "kind": "quote",
+   "name": "sina",
+   "caps": [
+    "realtime",
+    "snapshot"
+   ],
+   "ready": true,
+   "tier": "core",
+   "note": "新浪 hq.sinajs.cn（腾讯失败时回落；需 Referer；无 52 周高低）"
+  },
+  {
+   "kind": "quote",
+   "name": "tencent",
+   "caps": [
+    "realtime",
+    "snapshot"
+   ],
+   "ready": true,
+   "tier": "core",
+   "note": "腾讯 qt.gtimg.cn 批量行情（项目主力源，含 52 周高低）"
+  },
+  {
+   "kind": "quote",
+   "name": "xtquant",
+   "caps": [
+    "history",
+    "realtime",
+    "snapshot"
+   ],
+   "ready": false,
+   "tier": "alpha",
+   "note": "迅投 QMT xtdata（真 tick + 五档 + 历史K）—— 真实实现在 alpha"
+  },
+  {
+   "kind": "channel",
+   "name": "live_broker",
+   "caps": [
+    "cancel",
+    "live",
+    "query_account",
+    "query_position",
+    "submit"
+   ],
+   "ready": false,
+   "tier": "alpha",
+   "note": "券商柜台直连（CTP / 券商 API，含撤单）—— 真实实现在 alpha"
+  },
+  {
+   "kind": "channel",
+   "name": "paper",
+   "caps": [
+    "query_account",
+    "query_position",
+    "submit"
+   ],
+   "ready": true,
+   "tier": "core",
+   "note": "虚拟盘（适配 _trade_gateway.PaperGateway，风控/落盘沿用原有逻辑）"
+  },
+  {
+   "kind": "channel",
+   "name": "qmt",
+   "caps": [
+    "live",
+    "query_account",
+    "query_position",
+    "submit"
+   ],
+   "ready": false,
+   "tier": "alpha",
+   "note": "迅投 QMT 实盘（本机需 QMT 客户端；真实实现在 alpha）"
+  }
+ ],
+ "endpoints": {
+  "quote_source": {
+   "class": "QuoteSource",
+   "required": [
+    "snapshot(codes) -> {code: Quote}"
+   ],
+   "optional": [
+    "connect()",
+    "close()",
+    "subscribe(codes, on_quote)",
+    "history(code, start, end, period)"
+   ]
+  },
+  "trade_channel": {
+   "class": "TradeChannel",
+   "required": [
+    "submit(orders, reason) -> [Fill]"
+   ],
+   "optional": [
+    "cancel(order_ref) -> Fill",
+    "positions() -> [Position]",
+    "account() -> Account"
+   ]
+  }
+ },
+ "apk_integration": {
+  "mode": "relay_only",
+  "desc": "APK **不直连券商**，经 PC→APK 中继箱消费归一化 JSON。本契约用于字段校验、能力展示与错误提示对齐。",
+  "relay": {
+   "push_box": "stockanalysis/bridge/pc/push/{deviceId}/",
+   "reply_box": "stockanalysis/bridge/pc/replies/{deviceId}/"
+  }
+ }
+}
