@@ -1368,7 +1368,7 @@ def _find_item_by_secid(data, secid):
 # ⚠️ 改这里的顺序**必须同时改 `_unified_cells()` 的单元格拼装顺序**（它按位置对齐
 #   `_TABLE_HEAD[2:]`）。好在所有下标（_I_INST/_I_NAT/_I_CON/_I_FUND0/_N_CELLS）
 #   都是 `.index()` 派生的，会自动跟随，无需手工调数值。
-_TABLE_HEAD = ["股票名称", "代码", "主力成本", "机构股", "国家队", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
+_TABLE_HEAD = ["股票名称", "代码", "主力", "机构股", "国家队", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
                "距60日高", "今日", "所属ETF",
                "趋势图谱", "星后形态", "RSI", "SAR", "MACD", "OBV",
                "KDJ", "BOLL", "均线粘合", "换手", "量比", "VOL",
@@ -2077,6 +2077,69 @@ def _write_inst_pool(secs, asof=""):
         return None
 
 
+def _main_force_cell(snaps, period="short"):
+    """主力格（★ 2026-09-22 用户需求：由「主力成本」改为「主力」+ Pipeline 精准判定）。
+
+    ## 为什么改
+
+    原「主力成本」列只显示一个成本价（如 `172.0↑+4%`），**默认主力还在**。
+    但主力很可能早就走了 —— 现价低于成本 -33% 时，成本价反而误导：
+    它看着像"支撑位"，实际是主力**已经撤退**留下的套牢盘（那才是阻力）。
+
+    改由统一 Pipeline（`_vp_pipeline`，四维度交叉）判定**真实状态**：
+
+    | 显示 | 含义 | 判据 |
+    |---|---|---|
+    | `机构吸筹` | 机构正在低位收筹 | `institutional_accumulation` → accumulation |
+    | `主力在场 8.52` | 主力仍在，数字 = 主力成本价 | `main_force_presence` ≥ 70 |
+    | `疑似撤退` | 分数 45~70，需观察 | 同上 |
+    | `主力已走` | 分数 < 45 | 同上 |
+
+    **优先级**：机构吸筹 > 主力在场 > 疑似撤退 > 主力已走。
+    理由：吸筹是最强的新信息 —— 「主力已走 + 机构吸筹」意味着**旧主力撤退、
+    新资金正在接手**（如华友钴业：主力 23 分 / 机构吸筹 65 分），这是单独看
+    成本价永远看不出来的换手过程，恰恰是最有价值的信号。
+
+    久期参数 `period` 影响权重（见 `_vp_pipeline.WEIGHTS`）；这里只用
+    主力/机构/量价三维度，`include_quality=False`（基本面另有独立列，不重复计入）。
+    """
+    try:
+        if not snaps or len(snaps) < 60:
+            return "—"
+        import _vp_pipeline as VP
+        # 主力成本需显式传入（evaluate 不会自己算筹码分布）。
+        # 第一版漏传 → detail.main_cost=0 → 「主力在场」显示不出价格。
+        chip = None
+        try:
+            import _chip_dist
+            chip = {"main_cost": float(_chip_dist.compute(snaps, window=120).get("main_cost") or 0.0)}
+        except Exception:  # noqa: BLE001
+            chip = None
+        v = VP.evaluate(snaps, chip=chip, period=period, include_quality=False)
+        dims = v.get("dims") or {}
+        acc = dims.get("accumulation") or {}
+        main = dims.get("main_force") or {}
+        verdict = main.get("verdict") or ""
+        # 注意：本模块没有 `_vp` 的 `_f()` 辅助函数，这里单独做安全转换
+        # （第一版误用 `_f` 会 NameError → 被 except 吞掉 → 整列变「—」）
+        try:
+            cost = float((main.get("detail") or {}).get("main_cost") or 0.0)
+        except (TypeError, ValueError):
+            cost = 0.0
+
+        if acc.get("phase") == "accumulation":
+            return "机构吸筹"
+        if verdict == "主力在场":
+            return ("主力在场 %.2f" % cost) if cost > 0 else "主力在场"
+        if verdict.startswith("疑似撤退"):
+            return "疑似撤退"
+        if verdict == "主力已走":
+            return "主力已走"
+        return "—"
+    except Exception:  # noqa: BLE001
+        return "—"
+
+
 def _chip_cell(snaps):
     """主力成本格（2026-09-16 用户需求：「代码」列后新增一列显示主力成本价）。
 
@@ -2106,12 +2169,14 @@ def _unified_cells(snaps, tech="", etf_tag="", note="", tech_cells=None,
                    p60=None, day=None, note_cap=26, inst=None, nat=None):
     """统一表单元格（五段选股 / 实仓镜像共用同一口径），对齐 _TABLE_HEAD[2:]。
 
-    主力成本 / **机构股 / 国家队** / PE静 / PB / 营收% / 净利% / ROE% / PEG /
+    **主力** / 机构股 / 国家队 / PE静 / PB / 营收% / 净利% / ROE% / PEG /
     距60日高 / 今日 / 所属ETF / 趋势图谱 / 星后形态 / RSI / SAR / MACD / OBV /
     KDJ / BOLL / 均线粘合 / 换手 / 量比 / VOL / 趋势图 / 合同/市值 / 备注。
 
-    ★ 2026-09-22：「机构股 / 国家队」由表尾移到「主力成本」之后、「PE静」之前
-    （主力成本与机构/国家队同属「资金与筹码」，放一起更连贯）。
+    ★ 2026-09-22：「机构股 / 国家队」由表尾移到「主力」之后、「PE静」之前
+    （主力与机构/国家队同属「资金与筹码」，放一起更连贯）。
+    ★ 同日：「主力成本」列改为「主力」—— 不再显示成本价，改由 `_vp_pipeline`
+    判定真实状态（机构吸筹 / 主力在场+价 / 疑似撤退 / 主力已走），见 `_main_force_cell`。
     **顺序必须与 `_TABLE_HEAD[2:]` 逐位一致**，改动时两者要一起改。
     （合同/市值 列 2026-09-15 起由 _annotate_contracts 在导出前回填，
      此处先占位「—」，回填时替换 _I_CON 位。）
@@ -2144,10 +2209,11 @@ def _unified_cells(snaps, tech="", etf_tag="", note="", tech_cells=None,
     # _annotate_fundamentals 在表格导出前统一回填（此处占位「—」，ETF/缺数据自然为 —）。
     fund_ph = ["—"] * len(_FUND_COLS)
     # ★ 2026-09-22：单元格顺序必须与 `_TABLE_HEAD[2:]` **逐位一致**。
-    #   本次把「机构股 / 国家队」从表尾移到「主力成本」之后（紧接 fund_ph 之前），
-    #   即：主力成本 → 机构股 → 国家队 → 基本面6列 → 距今60日高 → …
+    #   本次把「机构股 / 国家队」从表尾移到「主力」之后（紧接 fund_ph 之前），
+    #   即：主力 → 机构股 → 国家队 → 基本面6列 → 距今60日高 → …
     #   若只改 _TABLE_HEAD 而不改这里，整张表会**从第 4 列起全部错位**。
-    return ([_chip_cell(snaps), inst if inst else "—", nat if nat else "—"] + fund_ph
+    #   同日「主力成本」→「主力」：`_chip_cell` 换 `_main_force_cell`（Pipeline 判定）。
+    return ([_main_force_cell(snaps), inst if inst else "—", nat if nat else "—"] + fund_ph
             + [p60_s, day_s, str(etf_tag or ""), graph, after] + mid
             + [_trend_chart_cell(snaps), "—", note_s])
 
