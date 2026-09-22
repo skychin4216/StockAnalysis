@@ -236,3 +236,24 @@ python _year_backtest.py > out_year.txt
   而兼容接口要求 **OpenAI 嵌套**结构 `{type:function,function:{...}}`，导致所有 AI 调用报
   `MissingParameter: missing tools.function` —— 即 GUI 的「AI 自动回复」**从未真正工作过**。
   同时新增 4 个执行类工具（7→11）：run_pc_task / trade_order / query_account / push_notify。
+
+## 定时通道迁出自动化层（2026-09-22）
+- `_premkt_brief.py`  早盘策略简报（**可复用**）：宏观哨兵 + WTI 日线 + 隔夜美股 → 规则式利好/利空映射
+  → 微信推送 + 归档 `docs/premkt/<日期>.md`。`--dry` 只生成不推送，`--no-archive` 不归档。
+  （取代原先手工写死的 `data/_premkt_brief_<日期>.md`，那样计划任务无法复用）
+- `tasks\premkt_brief.bat` / `tasks\weekly_refit.bat`  计划任务包装（照 `tasks\flow_save.bat` 写法）
+- **Windows 计划任务（已实测 Last Result=0）**：
+  - `StockAnalysis_PremktBrief`  工作日 08:00  → `tasks\premkt_brief.bat`
+  - `StockAnalysis_WeeklyRefit`  每周一 16:00  → `tasks\weekly_refit.bat`
+    ★ **修复**：原任务定义是坏的 —— `<Command>` 为空串 `""`、整条命令塞进 `<Arguments>`，
+      导致 `Last Result = -2147024809`（0x80070057 参数错误），**从未真正执行过**。
+      2026-09-22 用 `/F` 重建为调用 bat，实测通过。
+  - 为什么迁出自动化：IDE 自动化层累计 200 次运行 **0 次成功**（含"只执行 1 条命令"的最小
+    诊断任务也耗满 90 分钟上限），运行时在本机无法完成任何 run；计划任务不依赖 IDE、无审批弹窗。
+
+## 守护心跳修正（2026-09-22）
+- `_bridge_daemon.py`  补 600 秒周期心跳（`[bridge][心跳] 监管中 · datasvc=UP relay=UP`）。
+  该守护是**监管进程**，原先只在子进程崩溃/重启时写日志 → 手机端不轮询时长时间无输出，
+  被 `_daemon_ctl.py status` 按日志心跳**误判为 stale**（实测进程健康）。
+- `_msg_responder.py`  同样补 600 秒心跳（`[心跳] 运行中 · 连续空转 n 次`）。
+- ⚠️ 遗留：`_holdings_flow_daemon.py` 仍会在"静默无触发"时被判 stale（同类误报），待同样处理。
