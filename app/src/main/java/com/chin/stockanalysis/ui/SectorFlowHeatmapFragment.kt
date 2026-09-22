@@ -154,9 +154,17 @@ class SectorFlowHeatmapFragment : Fragment() {
         val dates = rows.map { it.date }.distinct().sorted()
         val dateIdx = dates.withIndex().associate { (i, d) -> d to i }
 
-        // 主指标判定：只要存在市值>0 的记录，就用「净流入÷市值」；
-        // 否则（迁移前的老数据）退化为板块内 Z-score。
-        val hasCap = rows.any { it.marketCap > 0 }
+        // ── 主指标判定：按**市值覆盖率**而非"任意一条有市值" ──
+        //
+        // 为什么不能用 `any{}`：市值字段是 2026-09-22 才随本次改动开始记录的。
+        // 若今天存了一批带市值的数据就切成「净流入÷市值」，那**之前 59 天的格子
+        // 全是 null，整个热力图会几乎全黑**，要等 60 天才能看清 —— 体验很差。
+        //
+        // 所以要求覆盖率达到 30% 才切换主指标；未达标期间用板块内 Z-score
+        // （同样不受市值偏差影响，且历史数据是完整的）。
+        val capRows = rows.count { it.marketCap > 0 }
+        val capRatio = if (rows.isEmpty()) 0.0 else capRows.toDouble() / rows.size
+        val hasCap = capRatio >= 0.30
         val metric = if (hasCap) "flow_intensity" else "zscore"
 
         // 按板块聚合
@@ -217,10 +225,11 @@ class SectorFlowHeatmapFragment : Fragment() {
         }
 
         val days = dateIdx.size
+        val pct = (capRatio * 100).toInt()
         val summary = if (hasCap)
-            "资金流强度 = 净流入÷市值 · 板块 ${top.size} 个 · $days 个交易日 · 左右拖动看轮动"
+            "净流入÷市值 · 板块 ${top.size} 个 · $days 个交易日 · 市值覆盖 $pct% · 拖动看轮动"
         else
-            "市值字段缺失，暂用板块内 Z-score · 板块 ${top.size} 个 · $days 个交易日（拖动看轮动）"
+            "板块内 Z-score（市值覆盖仅 $pct%，需 ≥30% 才切到「净流入÷市值」）· ${top.size} 个板块 · $days 个交易日"
 
         return payload.toString() to summary
     }
