@@ -30,7 +30,9 @@
 - `collect_deps()`       从 `sys.modules` 精确收集**本进程实际加载**的仓库内模块
 - `snapshot(tag)`        进程启动时落盘依赖快照（精确模式，噪音最低）
 - `stale(tag)`           对比快照 → 精确判断"我加载的代码被人改了吗"
-- `maybe_restart(tag)`   守护循环里调用：陈旧就 `os.execv` **自重启**（PID 不变）
+- `maybe_restart(tag)`   守护循环里调用：陈旧就重启（**用 subprocess，非 os.execv**
+                         —— 后者在 Windows 上遇到含空格的 `sys.executable` 会直接崩，
+                         详见函数注释里的实测记录）
 
 ## 两种用法
 
@@ -164,12 +166,26 @@ def stale(tag: str) -> List[Tuple[str, float]]:
 
 
 def maybe_restart(tag: str, log=print, enabled: bool = True) -> bool:
-    """守护循环里调用：加载过的代码被改了就**自重启**（`os.execv`，PID 不变）。
+    """守护循环里调用：加载过的代码被改了就**重启自己**。
 
-    为什么用自重启而不是 `importlib.reload`：
-    reload 对**跨模块的类身份/单例/线程**极易出诡异问题（`isinstance` 失效、
-    旧线程仍持有旧函数引用）。重启是把整个解释器状态重建一遍，
-    **确定性远高于 reload**，代价只是几百毫秒。
+    ## 为什么不用 `importlib.reload`
+    reload 对**跨模块的类身份 / 单例 / 已启动的线程**极易出诡异问题
+    （`isinstance` 失效、旧线程仍持有旧函数引用）。重启是把解释器状态整个重建，
+    确定性远高于 reload，代价只是几百毫秒。
+
+    ## ⚠️ 为什么不用 `os.execv`（第一版踩过坑）
+
+    `os.execv(sys.executable, ...)` 在 Windows 上会把 argv **重新拼成命令行且不加引号**。
+    `sys.executable` 常见为 `C:\\Program Files\\Python313\\python.exe`（**含空格**）→
+    实际执行变成「程序 = `C:\\Program`、脚本 = `Files\\...`」：
+    ```
+    C:\\Program: can't open file '...\\smalltools\\Files\\Python313\\python.exe'
+    ```
+    **结果不是重启失败日志，而是守护直接没了**（2026-09-22 实测，publish 因此连死两次）。
+    故改用 `subprocess.Popen` 拉起新进程（它自己会正确加引号），旧进程随即退出。
+
+    代价：PID 会变 → 因此这里**顺手更新 pid 文件**，
+    否则 `_daemon_ctl status` 会一直显示那个已经死掉的旧 pid。
     """
     if not enabled:
         return False
@@ -178,19 +194,43 @@ def maybe_restart(tag: str, log=print, enabled: bool = True) -> bool:
         return False
     names = ", ".join(os.path.basename(p) for p, _ in changed[:3])
     more = (" 等 %d 个" % len(changed)) if len(changed) > 3 else ""
-    log("⏰ 检测到所加载的代码已更新（%s%s）→ 自重启以生效" % (names, more))
+    log("⏰ 检测到所加载的代码已更新（%s%s）→ 重启以生效" % (names, more))
     try:
         sys.stdout.flush()
         sys.stderr.flush()
     except Exception:                                            # noqa: BLE001
         pass
     try:
-        # 用 execv 原地替换进程镜像：PID 不变（外部 pid 文件/看护逻辑无需改动）
-        os.execv(sys.executable, [sys.executable] + sys.argv)
+        import subprocess
+        p = subprocess.Popen([sys.executable, "-u"] + list(sys.argv),
+                             cwd=HERE, env=dict(os.environ))
+        # PID 变了 → 必须更新 pid 文件，否则 _daemon_ctl status 仍指向旧进程
+        try:
+            with open(os.path.join(HERE, "_daemon_%s.pid" % tag), "w",
+                      encoding="utf-8") as f:
+                f.write(str(p.pid))
+        except Exception:                                        # noqa: BLE001
+            pass
+        # 同时更新 meta 的 started_at —— 否则 _daemon_ctl 的**粗判**
+        # 还会拿旧启动时间去比，重启完了仍报「代码陈旧」（已实测）。
+        try:
+            mp = os.path.join(HERE, "_daemon_%s.meta.json" % tag)
+            meta = {}
+            if os.path.exists(mp):
+                with open(mp, encoding="utf-8") as f:
+                    meta = json.load(f) or {}
+            meta.update({"pid": p.pid, "started_at": time.time(),
+                         "started_str": time.strftime("%Y-%m-%d %H:%M:%S"),
+                         "restarted_by": "codeguard"})
+            with open(mp, "w", encoding="utf-8") as f:
+                json.dump(meta, f, ensure_ascii=False)
+        except Exception:                                        # noqa: BLE001
+            pass
+        log("   ↳ 新进程 pid=%d，旧进程退出" % p.pid)
+        os._exit(0)          # 立刻结束旧进程（不跑 finally / atexit，避免双跑）
     except Exception as e:                                       # noqa: BLE001
         log("自重启失败（%s），请手动 `python _daemon_ctl.py restart`" % e)
         return False
-    return True
 
 
 def describe(tag: str, started_at: Optional[float] = None) -> Dict:
