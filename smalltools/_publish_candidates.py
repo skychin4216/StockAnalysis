@@ -1356,17 +1356,23 @@ def _find_item_by_secid(data, secid):
 #   告▲基 04-24（公告级：增减持/定增获配，T+1，最新最及时）/ 锁基 06-30（锁定持股=十大股东
 #   可见而流通榜不可见的限售部分）/ ▲国 06-30（季报十大流通股东，原口径）/ 史▼基 25-09
 #   （超 365 天窗口的公告历史，仅给时间点、不计分）。对应资产侧新增 blk/ann 两条通道。
-# 列口径 = [股票名称, 代码] + 19 格 cells
-#          （距60日高/今日/所属ETF 3 + 趋势图谱/星后形态 2 + _tech_cells 10
-#            + 趋势图 1 + 机构股 1 + 国家队 1 + 备注 1）。
+# 列口径 = [股票名称, 代码] + 27 格 cells
+#          （主力成本 1 + 机构股 1 + 国家队 1 + 基本面 6 + 距60日高/今日/所属ETF 3
+#            + 趋势图谱/星后形态 2 + _tech_cells 10 + 趋势图 1 + 合同/市值 1 + 备注 1）。
 # 2026-09-16 用户需求：技术列从 7 扩到 10，新增 KDJ(短线择时) / BOLL(布林位置) / VOL(成交额)
 # 2026-09-16 用户需求：技术列 7→10（KDJ/BOLL/VOL）后，「代码」列后再加「主力成本」列
 # （_chip_dist 移动筹码分布，成交量前 30% 大成交日加权，见 _chip_cell）。
-_TABLE_HEAD = ["股票名称", "代码", "主力成本", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
+# ★ 2026-09-22 用户需求：把「机构股」「国家队」两列从**表尾**移到**「主力成本」之后、
+#   「PE静」之前** —— 主力成本 + 机构/国家队 都属于「资金与筹码」，放一起更连贯。
+#
+# ⚠️ 改这里的顺序**必须同时改 `_unified_cells()` 的单元格拼装顺序**（它按位置对齐
+#   `_TABLE_HEAD[2:]`）。好在所有下标（_I_INST/_I_NAT/_I_CON/_I_FUND0/_N_CELLS）
+#   都是 `.index()` 派生的，会自动跟随，无需手工调数值。
+_TABLE_HEAD = ["股票名称", "代码", "主力成本", "机构股", "国家队", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
                "距60日高", "今日", "所属ETF",
                "趋势图谱", "星后形态", "RSI", "SAR", "MACD", "OBV",
                "KDJ", "BOLL", "均线粘合", "换手", "量比", "VOL",
-               "趋势图", "机构股", "国家队", "合同/市值", "备注"]
+               "趋势图", "合同/市值", "备注"]
 _N_CELLS = len(_TABLE_HEAD) - 2          # 27：主力成本 … 备注
 _I_INST = _TABLE_HEAD.index("机构股") - 2     # cells 下标（随 _TABLE_HEAD 自动位移）
 _I_NAT = _TABLE_HEAD.index("国家队") - 2
@@ -2100,9 +2106,13 @@ def _unified_cells(snaps, tech="", etf_tag="", note="", tech_cells=None,
                    p60=None, day=None, note_cap=26, inst=None, nat=None):
     """统一表单元格（五段选股 / 实仓镜像共用同一口径），对齐 _TABLE_HEAD[2:]。
 
-    主力成本 / 距60日高 / 今日 / 所属ETF / 趋势图谱 / 星后形态 / RSI / SAR / MACD /
-    OBV / KDJ / BOLL / 均线粘合 / 换手 / 量比 / VOL / 趋势图 / 机构股 / 国家队 /
-    合同/市值 / 备注。
+    主力成本 / **机构股 / 国家队** / PE静 / PB / 营收% / 净利% / ROE% / PEG /
+    距60日高 / 今日 / 所属ETF / 趋势图谱 / 星后形态 / RSI / SAR / MACD / OBV /
+    KDJ / BOLL / 均线粘合 / 换手 / 量比 / VOL / 趋势图 / 合同/市值 / 备注。
+
+    ★ 2026-09-22：「机构股 / 国家队」由表尾移到「主力成本」之后、「PE静」之前
+    （主力成本与机构/国家队同属「资金与筹码」，放一起更连贯）。
+    **顺序必须与 `_TABLE_HEAD[2:]` 逐位一致**，改动时两者要一起改。
     （合同/市值 列 2026-09-15 起由 _annotate_contracts 在导出前回填，
      此处先占位「—」，回填时替换 _I_CON 位。）
 
@@ -2133,9 +2143,13 @@ def _unified_cells(snaps, tech="", etf_tag="", note="", tech_cells=None,
     # 2026-09-17：基本面 6 列（PE静/PB/营收%/净利%/ROE%/PEG）插在「主力成本」后成组，
     # _annotate_fundamentals 在表格导出前统一回填（此处占位「—」，ETF/缺数据自然为 —）。
     fund_ph = ["—"] * len(_FUND_COLS)
-    return ([_chip_cell(snaps)] + fund_ph + [p60_s, day_s, str(etf_tag or ""), graph, after] + mid
-            + [_trend_chart_cell(snaps), inst if inst else "—",
-               nat if nat else "—", "—", note_s])
+    # ★ 2026-09-22：单元格顺序必须与 `_TABLE_HEAD[2:]` **逐位一致**。
+    #   本次把「机构股 / 国家队」从表尾移到「主力成本」之后（紧接 fund_ph 之前），
+    #   即：主力成本 → 机构股 → 国家队 → 基本面6列 → 距今60日高 → …
+    #   若只改 _TABLE_HEAD 而不改这里，整张表会**从第 4 列起全部错位**。
+    return ([_chip_cell(snaps), inst if inst else "—", nat if nat else "—"] + fund_ph
+            + [p60_s, day_s, str(etf_tag or ""), graph, after] + mid
+            + [_trend_chart_cell(snaps), "—", note_s])
 
 
 def _annotate_contracts(img_secs):
