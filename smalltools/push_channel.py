@@ -107,9 +107,9 @@ wechat_disabled = wecom_disabled
 
 
 def _warn_once(tag: str, msg: str) -> None:
-    if tag not in _WECHAT_DISABLED_WARNED:
-        _WECHAT_DISABLED_WARNED.append(tag)
-        print("[微信群已屏蔽] %s" % msg)
+    if tag not in _WECOM_DISABLED_WARNED:
+        _WECOM_DISABLED_WARNED.append(tag)
+        print("[企业微信已屏蔽] %s" % msg)
 
 
 def _decrypt_cloud_notify():

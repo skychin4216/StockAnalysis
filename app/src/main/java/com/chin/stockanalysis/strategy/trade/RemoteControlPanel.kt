@@ -1,6 +1,7 @@
 package com.chin.stockanalysis.strategy.trade
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -11,6 +12,7 @@ import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.EditText
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -563,16 +565,24 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     /**
      * 消费一条 PC 主动推送（`pc/push/{deviceId}/`）。
      *
-     * 信封结构（`cos_relay.make_envelope`，method="push"）：
-     * `{kind, params:{title, content, payload}, seq, ts}`。
+     * ## ⚠️ 信封字段：消息类型在 `method` 而不是 `kind`（2026-09-22 修复）
      *
-     * **分流原则 —— 「股票」Tab 只放选股结果**：
-     * - kind ∈ STOCK_KINDS（candidates / stock / picks）→ 逐条进「股票」Tab
-     * - 其余（notice / intel / signal…）→ 进「对话」一行摘要
-     * 否则情报、信号会和系统通知一起把选出来的票淹没。
+     * `cos_relay.make_envelope(kind, method, params, ...)` 的信封是：
+     * ```
+     * {v, msgId, deviceId, seq, ts, kind, method, params, replyTo, ok, data, err, sig}
+     *                     ↑      ↑
+     *                  'push'   'candidates' / 'notice' / 'intel'   ← 真正的消息类型
+     * ```
+     * 即 **`kind` 恒为字符串 `"push"`（信封类型），业务类型在 `method`**。
+     *
+     * 本方法原先读的是 `p.optString("kind")` → 永远拿到 `"push"`，
+     * 永远不等于 `candidates` → **「股票」Tab 从上线起一条都收不到**
+     * （正是用户反馈的"股票 tab 没有收到推送"）。
+     * 现已改为优先读 `method`，并保留 `kind` 兜底以防 PC 侧后续改口径。
      */
     private fun consumePush(p: JSONObject) {
-        val kind = p.optString("kind")
+        // 优先 method（正确字段）；kind 仅作兜底（老格式 / 未来改动）
+        val kind = p.optString("method").ifBlank { p.optString("kind") }
         val params = p.optJSONObject("params") ?: return
         val title = params.optString("title")
         val content = params.optString("content")
@@ -617,8 +627,14 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 addMsgRow("$title（${list.length()} 只）→ 见「股票」Tab", prefix = STOCK_PREFIX,
                     category = CAT_LOG, fromApk = false)
             }
+            // ★ 2026-09-22：附件（合并长图 PNG / XLSX）—— 这是本轮新增的主通道。
+            //   企业微信被屏蔽后，图片/文件**只有企微支持**，所以 APK 这条才是主通道。
+            appendStockFiles(payload, ts)
             return
         }
+
+        // 无结构化清单时也要处理附件（有些推送只带文件不带 list）
+        appendStockFiles(payload, ts)
 
         // ② 没有结构化清单 → 正文按行退化解析，至少不让选股结果丢掉
         val lines = content.split("\n").map { it.trim() }.filter { it.isNotBlank() }
@@ -778,6 +794,163 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         if (persist) appendStock(code, name, price, pct, reason, t)
         renderTabs()
         autoScroll()
+    }
+
+    /**
+     * 处理推送里的附件清单（`payload.files`）。
+     *
+     * PC 端每轮选股会产出「合并长图 PNG + XLSX」，上传到
+     * `stockanalysis/bridge/files/<ascii_key>`，payload 只带 key + 元信息。
+     */
+    private fun appendStockFiles(payload: JSONObject?, ts: String) {
+        val files = payload?.optJSONArray("files") ?: return
+        for (i in 0 until files.length()) {
+            val f = files.optJSONObject(i) ?: continue
+            addStockFile(
+                name = f.optString("name"),
+                key = f.optString("key"),
+                type = f.optString("type"),
+                size = f.optLong("size"),
+                ts = ts,
+            )
+        }
+    }
+
+    /**
+     * 「股票」Tab 的附件卡（合并长图 / XLSX）。
+     *
+     * ## 为什么按需下载而不是随推送下发
+     *
+     * 长图几百 KB、XLSX 可达几 MB，而中继箱是给**几十 KB 的小 JSON** 用的，
+     * APK 每 3 秒轮询一次 —— 塞大文件会同时压垮 COS 流量与内存。
+     * 所以 payload 只给 key，**要看再下载**（原则：推送轻、拉取重）。
+     *
+     * 图片自动加载（一眼看到成果）；表格类手动点，避免无谓流量与误触。
+     */
+    private fun addStockFile(name: String, key: String, type: String, size: Long, ts: String) {
+        if (key.isBlank()) return
+        val box = chatBoxes[CAT_STOCK] ?: return
+
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(10.dp(), 8.dp(), 10.dp(), 8.dp())
+            background = rnd(0xFFE8F5E9.toInt(), 8.dp())
+        }
+        val szTxt = if (size > 0) "  (%.0f KB)".format(size / 1024.0) else ""
+        card.addView(TextView(context).apply {
+            text = "📎 $name$szTxt"
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(0xFF1B5E20.toInt())
+            enableCopy()
+        })
+        val status = TextView(context).apply {
+            text = if (type == "image") "⏳ 正在加载长图…" else "⏳ 未下载（点下方按钮）"
+            textSize = 11f
+            setTextColor(0xFF607D8B.toInt())
+            setPadding(0, 3.dp(), 0, 0)
+        }
+        card.addView(status)
+
+        val load: () -> Unit = {
+            status.text = "⏳ 下载中…"
+            scope.launch {
+                val bytes = try {
+                    CosRelayClient.downloadObject(context, key)
+                } catch (_: Exception) {
+                    null
+                }
+                when {
+                    bytes == null || bytes.isEmpty() ->
+                        status.text = "❌ 下载失败（中继不可用 / 对象不存在）"
+
+                    type == "image" -> {
+                        val bmp = android.graphics.BitmapFactory
+                            .decodeByteArray(bytes, 0, bytes.size)
+                        if (bmp == null) {
+                            status.text = "❌ 图片解码失败"
+                        } else {
+                            card.addView(ImageView(context).apply {
+                                setImageBitmap(bmp)
+                                adjustViewBounds = true
+                                setPadding(0, 6.dp(), 0, 0)
+                            }, LinearLayout.LayoutParams(
+                                MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                            status.text = "🖼 长图已加载（%.0f KB）".format(bytes.size / 1024.0)
+                        }
+                    }
+
+                    else -> {
+                        // 表格类：落盘到 cacheDir；能开就交给系统应用，不能开则给出路径
+                        val safe = name.ifBlank { "picks.xlsx" }
+                        val f = java.io.File(context.cacheDir, safe)
+                        try {
+                            f.writeBytes(bytes)
+                            status.text = "✅ 已保存 ${f.name}（%.0f KB）".format(bytes.size / 1024.0)
+                            tryOpenFile(f)
+                        } catch (e: Exception) {
+                            status.text = "❌ 保存失败：${e.message}"
+                        }
+                    }
+                }
+            }
+        }
+
+        if (type == "image") {
+            load()          // 图片自动加载
+        } else {
+            card.addView(TextView(context).apply {
+                text = "📥 下载并打开"
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setPadding(0, 7.dp(), 0, 7.dp())
+                background = rnd(0xFF2E7D32.toInt(), 6.dp())
+                setOnClickListener { load() }
+            }, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = 6.dp() })
+        }
+        card.addView(TextView(context).apply {
+            text = ts
+            textSize = 10f
+            setTextColor(0xFF90A4AE.toInt())
+            setPadding(0, 3.dp(), 0, 0)
+        })
+
+        box.addView(card, LinearLayout.LayoutParams(
+            MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 4.dp() })
+        bump(CAT_STOCK)
+        renderTabs()
+        autoScroll()
+    }
+
+    /**
+     * 尝试用系统应用打开已落盘的表格。
+     *
+     * 走 FileProvider 是正路，但**需要 manifest 声明 + paths 资源**；
+     * 若未配置会抛异常 —— 这里**不静默失败**，而是明确提示文件路径，
+     * 用户仍可在文件管理器里打开。避免为了"能打开"而在清单里加权限。
+     */
+    private fun tryOpenFile(f: java.io.File) {
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                context, context.packageName + ".fileprovider", f)
+            val mime = when {
+                f.name.endsWith(".xlsx") ->
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                f.name.endsWith(".csv") -> "text/csv"
+                else -> "*/*"
+            }
+            val it = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mime)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(it, "打开表格"))
+        } catch (e: Exception) {
+            Toast.makeText(context,
+                "已存到 ${f.absolutePath}\n（未配置 FileProvider，无法直接打开，可从文件管理器打开）",
+                Toast.LENGTH_LONG).show()
+        }
     }
 
     /** 选股卡片：代码·名称 / 价格·涨幅 / 理由 / 时间。 */

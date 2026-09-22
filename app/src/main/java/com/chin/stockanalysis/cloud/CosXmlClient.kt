@@ -5,6 +5,7 @@ import com.tencent.cos.xml.CosXmlService
 import com.tencent.cos.xml.CosXmlServiceConfig
 // ⚠️ `object` 是 Kotlin 硬关键字 → 包路径中的 object 段必须用反引号转义，
 //    否则报 "Qualified name must be a '.'-separated identifier"。
+import com.tencent.cos.xml.model.`object`.GetObjectRequest
 import com.tencent.cos.xml.model.`object`.PutObjectRequest
 import com.tencent.qcloud.core.auth.ShortTimeCredentialProvider
 
@@ -72,6 +73,34 @@ class CosXmlClient(
     /** 上传字符串（便利方法）。 */
     fun putText(key: String, text: String): Triple<Boolean, Int, String> =
         put(key, text.toByteArray(Charsets.UTF_8))
+
+    /**
+     * 下载（GET Object）→ 字节。失败返回 null（不抛异常，调用方按"取不到"处理）。
+     *
+     * ★ 2026-09-22 新增：为了让 APK「股票」Tab 能拿到 PC 端产出的**长图 / XLSX**。
+     *
+     * 为什么走独立对象而不是中继 payload：
+     * 长图几百 KB~几 MB，而中继箱是给几十 KB 的小 JSON 用的（APK 每 3 秒轮询一次）。
+     * 把文件塞进 payload 会同时压垮 COS 流量、APK 内存与轮询延迟。
+     * 所以 payload 里只带 key + 元信息，**要看再下载**。
+     */
+    fun get(key: String): ByteArray? = try {
+        // ★ 该 SDK 版本没有 `GetObjectRequest(bucket, key)` 两参构造
+        // （实测只提供 3/4 参，且第 2 个 String 是**本地保存路径**），
+        // 也没有 OutputStream 版同步 `getObject` —— 所以：请求里带 cacheDir 临时路径，
+        // 下载完读回字节、立刻删文件（不占手机存储）。
+        val tmp = java.io.File(appContext.cacheDir, "cos_get_%d.bin".format(key.hashCode()))
+        val req = GetObjectRequest(bucket, key, tmp.absolutePath)
+        try {
+            svc().getObject(req)
+            if (!tmp.isFile) null else tmp.readBytes()
+        } finally {
+            runCatching { tmp.delete() }
+        }
+    } catch (e: Exception) {
+        android.util.Log.w(TAG, "get 失败 $key: ${e.javaClass.simpleName}: ${e.message}")
+        null
+    }
 
     companion object {
         private const val TAG = "CosXmlClient"

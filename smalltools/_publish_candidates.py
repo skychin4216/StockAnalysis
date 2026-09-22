@@ -3529,6 +3529,106 @@ def round_pages(data, ctx, cfg, old_secids=None, pos_advice=True,
     return pages, imgs
 
 
+# 场景中文名 → ASCII slug（COS key **不能含非 ASCII**：实测
+# `'ascii' codec can't encode characters in position 32-35`，因为 key 要进 HTTP 签名串）。
+_SCENE_SLUG = {
+    "盘中选股": "intraday", "盘外选股": "offhour", "收盘复盘": "review",
+    "盘前情报": "premarket", "亚太情报": "asia", "收盘总结": "eod",
+    "午间总结": "noon", "盘前速览": "preopen", "ETF低吸": "etfdip",
+}
+
+
+def _ascii_file_key(basename):
+    """中文文件名 → ASCII 安全的 COS key。
+
+    COS 的 key 会被放进 HTTP 签名与 URL，**非 ASCII 会直接编码失败**
+    （2026-09-22 实测 `'ascii' codec can't encode characters`）。
+    而产出的文件名是「场景_时间戳」（如 `盘外选股_20260922_225108.png`），
+    中文场景名必须转成 ASCII。
+
+    保留可读性：`盘外选股_20260922_225108.png` → `offhour_20260922_225108.png`。
+    中文原名不放 key、只放 payload 的 `name` 字段供 APK 显示。
+    """
+    import hashlib
+    import re as _re
+    stem, ext = os.path.splitext(str(basename))
+    stem, ext = stem or "file", (ext or "").lower()
+    parts = stem.split("_")
+    scene = parts[0] if parts else ""
+    rest = "_".join(parts[1:])
+    slug = _SCENE_SLUG.get(scene)
+    if not slug:
+        # 非映射场景：先尝试 ASCII 化，仍为空则用 md5 短码（保证唯一且稳定）
+        slug = _re.sub(r"[^A-Za-z0-9]+", "", scene.encode("ascii", "ignore").decode() or "")
+        if not slug:
+            slug = "s" + hashlib.md5(scene.encode("utf-8")).hexdigest()[:8]
+    safe = _re.sub(r"[^A-Za-z0-9_\-]", "", rest)
+    if not safe:
+        safe = hashlib.md5(stem.encode("utf-8")).hexdigest()[:12]
+    return "%s_%s%s" % (slug, safe, ext)
+
+
+def _relay_round_files(imgs, cfg, stem=""):
+    """把本轮的长图 / XLSX 上传到 COS，返回给 APK「股票」Tab 的文件清单。
+
+    ## 为什么文件走 COS 而不是塞进中继 payload
+
+    中继箱（`pc/push/{deviceId}/`）是给**几十 KB 的小 JSON** 用的：
+    APK 每 3 秒轮询一次，而长图动辄几百 KB、XLSX 可到几 MB ——
+    塞进 payload 会把 COS 流量、APK 内存和轮询延迟一起压垮。
+
+    所以：**文件走独立对象（key 稳定可寻址），payload 里只带 key + 元信息**，
+    APK 想看图再按需下载。这与"推送轻、拉取重"的整体设计一致。
+
+    @return [{"name","key","type","size"}]（上传失败/无文件的跳过，绝不抛异常）
+    """
+    out = []
+    if not imgs:
+        return out
+    try:
+        root = os.path.dirname(HERE)
+        rp = os.path.join(root, "AutoQuant", "autoquant")
+        if os.path.isdir(rp) and rp not in sys.path:
+            sys.path.insert(0, rp)
+        import cos_relay as R
+        conf = R.load_cfg()
+    except Exception as e:  # noqa: BLE001
+        print("  → APK 文件投递跳过（COS 不可用）: %s" % e)
+        return out
+
+    ctypes = {
+        ".png": "image/png",
+        ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ".csv": "text/csv",
+    }
+    kind = {".png": "image", ".xlsx": "xlsx", ".csv": "csv"}
+    for p in imgs:
+        try:
+            if not p or not os.path.isfile(p):
+                continue
+            ext = os.path.splitext(p)[1].lower()
+            if ext not in ctypes:
+                continue
+            path = os.path.abspath(p)
+            # key 必须是 **ASCII**（中文名放进 key 会在签名/URL 阶段编码失败，已实测）；
+            # 中文原名保留在 payload 的 name 字段供 APK 显示。
+            # key 用「场景_时间戳」而非随机名：APK 可覆盖式缓存，人工也能在
+            # COS 控制台按名找（如 offhour_20260922_2251.png）。
+            base = os.path.basename(path)
+            key = "stockanalysis/bridge/files/%s" % _ascii_file_key(base)
+            body = open(path, "rb").read()
+            # 单对象超过 8MB 就不上传（COS 中继读取会超时，APK 也吃不消）
+            if len(body) > 8 * 1024 * 1024:
+                print("  → %s 超过 8MB，跳过 APK 投递" % os.path.basename(path))
+                continue
+            R.put_bytes(conf, key, body, content_type=ctypes[ext])
+            out.append({"name": os.path.basename(path), "key": key,
+                        "type": kind[ext], "size": len(body)})
+        except Exception as e:  # noqa: BLE001
+            print("  → 上传 %s 失败: %s" % (os.path.basename(str(p)), e))
+    return out
+
+
 def send_wechat_round(data, ctx, cfg, old_secids=None, pos_advice=True,
                       table_img_dir=None, **kw):
     """整轮三段独立消息推送（排版见 round_pages，2026-09-05 新版消息结构）。
@@ -3555,6 +3655,26 @@ def send_wechat_round(data, ctx, cfg, old_secids=None, pos_advice=True,
             ok = push_channel.send_file(path, cfg) or ok
         else:
             ok = push_channel.send_image(path, cfg) or ok
+
+    # ★ 2026-09-22：同时把表 / 图送到 APK「股票」Tab（用户需求）。
+    #   注意：企业微信已被屏蔽（用户微信被封），而图片/文件**只有企微机器人支持**
+    #   —— 所以上面那两行现在实际上是空转，**APK 这条通道才是主通道**，不是备份。
+    try:
+        files = _relay_round_files(imgs, cfg)
+        if files:
+            names = ", ".join(f["name"] for f in files)
+            total_kb = sum(f["size"] for f in files) / 1024.0
+            head_title = pages[0][0] if pages else "当日选股"
+            push_channel.push(
+                "%s · 表格已就绪（%d 个文件）" % (head_title, len(files)),
+                "文件：%s\n合计 %.1f KB\n请在 APK「股票」Tab 查看。" % (names, total_kb),
+                cfg, kind="candidates", payload={"files": files})
+            print("  → APK「股票」Tab 已投递 %d 个文件（%.1f KB）: %s"
+                  % (len(files), total_kb, names))
+        else:
+            print("  → 本轮无可投递给 APK 的文件（长图/XLSX 均未生成或上传失败）")
+    except Exception as e:  # noqa: BLE001
+        print("  → APK 文件投递异常（不影响企微推送）: %s" % e)
     return ok
 
 

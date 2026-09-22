@@ -378,6 +378,32 @@ object CosRelayClient {
      *
      * @param onEach 每命中一条且**验签通过**就回调一次，便于边拉边展示
      */
+    /**
+     * 下载 COS 对象的**原始字节**（2026-09-22 新增）。
+     *
+     * ## 用途
+     * PC 端每轮选股会产出「合并长图 PNG + XLSX」，上传到
+     * `stockanalysis/bridge/files/<ascii_key>`，并在推送 payload 里只放 **key + 元信息**。
+     * APK 在「股票」Tab 里点开时才真正下载。
+     *
+     * ## 为什么不在 payload 里塞文件
+     * 长图几百 KB、XLSX 可达几 MB，而中继箱是给**几十 KB 的小 JSON** 用的，
+     * 且 APK 每 3 秒轮询一次 —— 塞大文件会同时压垮 COS 流量与内存。
+     * 原则：**推送轻、拉取重**。
+     *
+     * @return 字节；失败返回 null（调用方降级为"取不到"，不抛异常）
+     */
+    suspend fun downloadObject(context: Context, key: String): ByteArray? =
+        withContext(Dispatchers.IO) {
+            try {
+                val cfg = requireCfg(context)
+                sdkClient(cfg)?.get(key)
+            } catch (e: Exception) {
+                android.util.Log.w("CosRelayClient", "downloadObject 失败 $key: ${e.message}")
+                null
+            }
+        }
+
     suspend fun fetchPushes(
         context: Context,
         limit: Int = 30,
