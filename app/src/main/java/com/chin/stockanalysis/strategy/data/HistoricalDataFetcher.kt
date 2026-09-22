@@ -397,6 +397,7 @@ class HistoricalDataFetcher(private val context: Context) {
                         id = p.id,
                         currentPrice = q.price,
                         pe = q.pe,
+                        pb = q.pb,      // 2026-09-22：此前漏传，PB 永远写不进实仓表
                         turnoverRate = q.turnoverRate
                     )
                 }

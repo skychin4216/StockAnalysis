@@ -1676,9 +1676,11 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                                 db.realPositionDao().updateQuantity(
                                     existing.id, p.quantity, p.avgBuyPrice
                                 )
-                                if (p.currentPrice > 0 || p.pe > 0 || p.turnoverRate > 0) {
+                                if (p.currentPrice > 0 || p.pe > 0 || p.pb > 0 || p.turnoverRate > 0) {
+                                    // 2026-09-22：补 p.pb（此前漏传 → 从 COS 镜像导入实仓时
+                                    // PB 永远写不进去，是"实仓 PE/PB 空"的第三条链路）
                                     db.realPositionDao().updateMarketData(
-                                        existing.id, p.currentPrice, p.pe, p.turnoverRate
+                                        existing.id, p.currentPrice, p.pe, p.pb, p.turnoverRate
                                     )
                                 }
                                 updatedCount++

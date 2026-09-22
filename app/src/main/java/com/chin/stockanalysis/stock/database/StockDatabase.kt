@@ -558,7 +558,10 @@ abstract class StockDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `sector_daily_record` ADD COLUMN `market_cap` REAL NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE `sector_daily_record` ADD COLUMN `turnover_rate` REAL NOT NULL DEFAULT 0")
-                Log.i(TAG, "✅ v27→v28 迁移完成：sector_daily_record 增加 market_cap / turnover_rate（资金流热力图归一化用）")
+                // 实仓市净率：实体原先**根本没这列**，导致 PB 无论数据源有没有都存不进来
+                // （用户反馈"实仓 PE/PB 是空的"）。
+                db.execSQL("ALTER TABLE `real_positions` ADD COLUMN `pb` REAL NOT NULL DEFAULT 0")
+                Log.i(TAG, "✅ v27→v28 迁移完成：sector_daily_record +market_cap/turnover_rate（热力图）；real_positions +pb（实仓估值）")
             }
         }
 

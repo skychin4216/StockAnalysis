@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -37,19 +38,24 @@ import org.json.JSONObject
  * - RemoteControlDialog（全屏）：AI 对话框「📡 远程」按钮等打开，含任务列表
  * - StrategyImportFragment「🎛 远程」卡片（compact=true）：数据→PC参数 页
  *
- * ## 布局（2026-09-22 用户指定）
+ * ## 布局（2026-09-22 精简版）
  * 1. `🌐 远程控制` 标题 + 中继状态（`设备ID · 同步时间 MM-dd HH:mm:ss`）+ 测试中继连接
  * 2. 快捷任务（预设控件，一键与 PC 端 exe 沟通）
- * 3. **五个 Tab**（各一套独立滚动容器，内容完全隔离）：`对话 股票 任务 日志 全部`，
+ * 3. **三个 Tab**（各一套独立滚动容器，内容完全隔离）：`对话 股票 日志`，
  *    行尾是 `🗑 清空`（二次点击确认；与 Tab 同基线对齐）
  * 4. 输入框 + 发送（置于会话区**下方**）
+ * 5. 任务区块（**底部常驻，默认隐藏**，仅在真有任务时显示）
+ *
+ * > ⚠️ 2026-09-22 由 5 个 Tab 减到 3 个：行内是固定高度横向 LinearLayout，
+ * > 5 个 Tab 的总宽已超常见屏宽，把行尾 `weight=1f` 的柔性间距压成 0，
+ * > **「清空」被挤出屏幕右侧**（用户反馈"清空控件没有显示"）。
  *
  * ## Tab 职责（各司其职）
  * - **对话** = 结论：`我 ↔ CodeBuddy` 的双向问答，一行摘要
  * - **股票** = ★ 选到的股票：PC 推送的选股结果，本地持久化（2026-09-22 新增）
- * - **任务** = 原底部任务区块（状态 + 取消）
  * - **日志** = 过程：仅 PC 端 exe 任务输出（`🖥`）
- * - **全部** = 完整时间线：对话 + 日志 + 选股按发生顺序穿插
+ * - ~~**任务**~~ = 移出 Tab，改**底部按需显示**（含「取消」，不能删）
+ * - ~~**全部**~~ = 移出 Tab；容器仍保留并照常累积（内部排查用时间线），只是不显示
  *
  * ## 消息来源（刻意区分）
  * - `我:` —— 本机发出（右对齐绿气泡）
@@ -74,6 +80,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
 
     private var statusTv: TextView? = null
     private var taskListBox: LinearLayout? = null
+    // 2026-09-22：任务区块从「任务」Tab 回归底部。默认 GONE，只在真有任务时显示。
+    private var taskBlock: ScrollView? = null
     private var syncTv: TextView? = null
 
     // 会话区（对话 / 日志 / 全部 / 任务 —— 四个 Tab 各自一套独立滚动容器）
@@ -116,6 +124,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         const val CHAT_SUMMARY_MAX = 60
 
         // ── 聊天记录持久化（跨 Dialog 开关 / 跨进程重启保留）──
+        private const val TAG = "RemoteControlPanel"
+
         const val PREF_FILE = "remote_control"
         const val PREF_HISTORY = "history"
         const val PREF_SEQ = "reply_seq"
@@ -125,8 +135,27 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         const val HISTORY_MAX = 300      // 超过则丢弃最旧的，避免无限膨胀
         const val STOCK_MAX = 500        // 「股票」Tab 最多保留的条数
 
-        /** Tab 展示顺序（2026-09-22 用户指定）：对话 → 股票 → 任务 → 日志 → 全部 */
-        val TAB_ORDER = listOf(CAT_CHAT, CAT_STOCK, CAT_TASK, CAT_LOG, CAT_ALL)
+        /**
+         * Tab 展示顺序（2026-09-22 精简为 3 个）。
+         *
+         * ## 为什么从 5 个减到 3 个
+         * Tab 行是**固定高度、横向 LinearLayout**，各 Tab 均为 `WRAP_CONTENT`。
+         * 5 个 Tab 的总宽已超过常见手机屏宽，行尾那个 `weight=1f` 的柔性间距被压成 0，
+         * **「🗑 清空」被挤出屏幕右侧 → 用户反馈"清空控件没有显示"**。
+         * 减到 3 个后留白充足，清空稳定可见（这是本次改动的直接目的）。
+         *
+         * - 「任务」→ 移出 Tab，改为**底部常驻区块**（`taskBlock`）。注意它**不能直接删**：
+         *   里面有「取消任务」按钮，关系到真金白银的撤单/止损。为不浪费空间，
+         *   该区块**只在真有任务时才显示**（见 `refreshTasks`）。
+         * - 「全部」→ 容器保留并照常累积（完整时间线，内部排查用），只是不再显示。
+         */
+        val TAB_ORDER = listOf(CAT_CHAT, CAT_STOCK, CAT_LOG)
+
+        /**
+         * 不占 Tab 位、但容器必须存在以承接写入的分类。
+         * 若容器不存在，`addTo(CAT_ALL, …)` 的时间线会静默丢失（后续排查无据可查）。
+         */
+        val HIDDEN_CATS = listOf(CAT_ALL)
     }
 
     private fun prefs() =
@@ -238,12 +267,14 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setPadding(8.dp(), 6.dp(), 8.dp(), 6.dp())
             setBackgroundColor(0xFFF2F3F5.toInt())
         }
-        // ── 五个 Tab：各司其职、内容**完全隔离**（不再是一个列表做可见性过滤） ──
-        //   对话 = 仅「我 ↔ CodeBuddy」的双向问答（结论，一行摘要）
-        //   股票 = ★ 选到的股票（PC 推送的选股结果，本地持久化，2026-09-22 新增）
-        //   任务 = 原底部任务区块（状态行 + 任务卡）
+        // ── 三个 Tab（2026-09-22 精简）：内容**完全隔离**，各自一套容器 ──
+        //   对话 = 我 ↔ CodeBuddy 的双向问答（结论，一行摘要）
+        //   股票 = ★ 选到的股票（PC 推送的选股结果，本地持久化）
         //   日志 = 仅 PC 端 exe 任务输出（🖥），不含聊天
-        //   全部 = 完整时间线：对话 + 日志按发生顺序穿插，排查问题看这里
+        //
+        // 「任务」「全部」已移出 Tab 行（见 TAB_ORDER 注释：5 个 Tab 会把行尾
+        // 「清空」挤出屏幕）。Tab 内边距同时从 14dp 收到 11dp，进一步留出余量，
+        // 保证窄屏（320dp）下「清空」也完整可见。
         val tabs = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -251,15 +282,13 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         listOf(
             "对话" to CAT_CHAT,
             "股票" to CAT_STOCK,
-            "任务" to CAT_TASK,
             "日志" to CAT_LOG,
-            "全部" to CAT_ALL,
         ).forEach { (label, cat) ->
             tabs.addView(TextView(context).apply {
                 text = "$label 0"
                 textSize = 12f
                 gravity = Gravity.CENTER
-                setPadding(14.dp(), 4.dp(), 14.dp(), 4.dp())
+                setPadding(11.dp(), 4.dp(), 11.dp(), 4.dp())
                 background = rnd(0xFFDDDDDD.toInt(), 12.dp())
                 tabLabels[cat] = label
                 tabCounts[cat] = 0
@@ -270,7 +299,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 bottomMargin = 4.dp()
             })
         }
-        // ── 🗑 清空：放在 Tab 行末尾（仅清空会话历史，不影响「任务」列表）──
+        // ── 🗑 清空：放在 Tab 行末尾（清空会话+选股记录，不动「任务」）──
         tabs.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))   // 柔性间距，把它推到最右
         var clearArmed = false
         tabs.addView(TextView(context).apply {
@@ -318,26 +347,15 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 orientation = LinearLayout.VERTICAL
                 setPadding(6.dp(), 6.dp(), 6.dp(), 6.dp())
             }
-            // 「任务」Tab 的内容 = 原底部区块（状态行 + 任务卡片）
-            if (cat == CAT_TASK) {
-                statusTv = TextView(context).apply {
-                    setPadding(4.dp(), 4.dp(), 4.dp(), 4.dp())
-                    textSize = 12f
-                    setTextColor(0xFF546E7A.toInt())
-                    text = "连接中…"
-                }
-                box.addView(statusTv)
-                taskListBox = LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(6.dp(), 4.dp(), 6.dp(), 4.dp())
-                }
-                box.addView(taskListBox, LinearLayout.LayoutParams(
-                    MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            }
             sv.addView(box, ViewGroup.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             chatScrolls[cat] = sv
             chatBoxes[cat] = box
             bodyHost.addView(sv, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        }
+        // 隐藏容器：不进 bodyHost（不占显示），但必须存在以承接写入 —— 否则
+        // 「全部」时间线会在 addTo 时静默丢弃，出问题时无从追溯。
+        HIDDEN_CATS.forEach { cat ->
+            chatBoxes[cat] = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         }
         msgPanel.addView(
             bodyHost,
@@ -370,9 +388,35 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         })
         root.addView(msgPanel, LinearLayout.LayoutParams(MATCH_PARENT, 0, if (compact) 1f else 2f))
 
+        // ── 任务区块（2026-09-22 从「任务」Tab 回归底部）──
+        // 移出 Tab 的原因见 TAB_ORDER 注释（5 个 Tab 会把行尾「清空」挤出屏幕）。
+        // **不能直接删除** —— 这里有「取消任务」按钮，关系到真金白银的撤单/止损。
+        // 为不白占空间，默认 GONE，**只在真有任务时才显示**（见 refreshTasks）。
+        statusTv = TextView(context).apply {
+            setPadding(4.dp(), 3.dp(), 4.dp(), 3.dp())
+            textSize = 11f
+            setTextColor(0xFF546E7A.toInt())
+            text = "连接中…"
+        }
+        taskListBox = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(6.dp(), 2.dp(), 6.dp(), 4.dp())
+        }
+        taskBlock = ScrollView(context).apply {
+            isFillViewport = true
+            visibility = View.GONE
+            setBackgroundColor(0xFFFAFAFA.toInt())
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(statusTv)
+                addView(taskListBox, LinearLayout.LayoutParams(
+                    MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }, ViewGroup.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        root.addView(taskBlock, LinearLayout.LayoutParams(MATCH_PARENT, 92.dp()))
+
         // 注1：原先这里还有一个独立的深色「日志区」—— 已并入会话区，成为「日志」Tab。
-        // 注2：原先底部还有「状态行 + 任务列表」两个 view —— 2026-09-21 已收编为
-        //      「任务」Tab（见上方 TAB_ORDER），底部不再单独占位。
+        // 注2：「任务」原收编为 Tab，2026-09-22 因 Tab 行溢出而回归底部，改为按需显示。
         return root
     }
 
@@ -472,6 +516,13 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         msgPollJob?.cancel()
         msgPollJob = scope.launch {
             while (isActive) {
+                // ── ① 拉 AI 回复（outbox）与 ② 拉 PC 主动推送，**必须各自独立 try** ──
+                //
+                // ★ 2026-09-22 修复：原先 fetchPushes 嵌在回复轮询的 try 里面
+                //   （内层还有一个自己的 catch，但**外层一抛就整段跳过**）。
+                //   后果：只要回复接口有任何一次失败（网络抖动 / 中继超时 / 返回非 JSON），
+                //   当轮的「选股推送」就完全不消费 —— 表现就是用户反馈的
+                //   **「股票 Tab 一直没有收到推送」**。两个通道本无依赖，不该互相拖累。
                 try {
                     val r = PcBridgeClient.fetchMsgReplies(after = lastReplySeq)
                     val j = JSONObject(r)
@@ -491,17 +542,18 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     lastReplySeq = j.optInt("after", lastReplySeq)
                     // 持久化已读游标 → 重开面板不会把历史回复再灌一遍
                     prefs().edit().putInt(PREF_SEQ, lastReplySeq).apply()
+                } catch (e: Exception) {
+                    // 未连接 / 网络不可达 / 返回非 JSON：只记日志，**不阻断下面的推送轮询**
+                    Log.w(TAG, "拉取回复失败（不影响推送轮询）: ${e.message}")
+                }
 
-                    // ★ PC 主动推送（选股结果 / 情报 / 信号）。
-                    //   fetchPushes 内部自带 seq 游标（CosRelayClient.KEY_PUSH_SEQ），
-                    //   已消费的不会重复回来，重启也不会漏。
-                    try {
-                        for (p in PcBridgeClient.fetchPushes(limit = 30)) consumePush(p)
-                    } catch (_: Exception) {
-                        // 中继不可用/未登记设备 → 静默
-                    }
-                } catch (_: Exception) {
-                    // 未连接或网络不可达，静默继续
+                // ── ② PC 主动推送（选股结果 / 情报 / 信号）──
+                // fetchPushes 内部自带 seq 游标（CosRelayClient.KEY_PUSH_SEQ），
+                // 已消费的不会重复回来，重启也不会漏。
+                try {
+                    for (p in PcBridgeClient.fetchPushes(limit = 30)) consumePush(p)
+                } catch (e: Exception) {
+                    Log.w(TAG, "拉取推送失败: ${e.message}")
                 }
                 delay(3000)
             }
@@ -1021,7 +1073,10 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     taskListBox?.addView(taskCard(tasks.getJSONObject(i)))
                 }
                 statusTv?.text = "共 ${tasks.length()} 个任务（最近） | 中继"
-                tabCounts[CAT_TASK] = tasks.length()   // 任务数显示在「任务」Tab 上
+                tabCounts[CAT_TASK] = tasks.length()
+                // 2026-09-22：任务区块已移出 Tab、常驻底部 —— **只在真有任务时才占位**，
+                // 平时完全隐藏（不白占 92dp），但「取消任务」在任何时刻都能找到。
+                taskBlock?.visibility = if (tasks.length() > 0) View.VISIBLE else View.GONE
                 renderTabs()
             } catch (e: Exception) {
                 statusTv?.text = "⚠ 获取任务列表失败: ${e.message}"

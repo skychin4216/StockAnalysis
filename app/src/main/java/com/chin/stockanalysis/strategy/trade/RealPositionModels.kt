@@ -33,7 +33,10 @@ data class RealPositionEntity(
     val notes: String = "",           // 备注
     val isActive: Boolean = true,     // 是否仍持有（false=已清仓）
     val currentPrice: Double = 0.0,   // 最新价（网络API获取）
-    val pe: Double = 0.0,             // 市盈率
+    val pe: Double = 0.0,             // 市盈率（PE-TTM，实时行情 f9）
+    // 2026-09-22 补：此前**实体里根本没有 pb 列**，所以市净率无论数据源有没有都写不进来
+    // （用户反馈"实仓 PE/PB 是空的"）。与 pe 同源（东财 f23）。
+    val pb: Double = 0.0,             // 市净率
     val turnoverRate: Double = 0.0,   // 换手率
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
@@ -89,6 +92,31 @@ interface RealPositionDao {
     @Query("SELECT COALESCE(MAX(id), 0) FROM real_positions")
     suspend fun getMaxId(): Long
 
-    @Query("UPDATE real_positions SET currentPrice = :currentPrice, pe = :pe, turnoverRate = :turnoverRate, updatedAt = :updatedAt WHERE id = :id")
-    suspend fun updateMarketData(id: Long, currentPrice: Double, pe: Double, turnoverRate: Double, updatedAt: Long = System.currentTimeMillis())
+    /**
+     * 回写实仓的行情价与估值。
+     *
+     * ## ★ 2026-09-22 两处修正（用户反馈"实仓 PE/PB 是空的"）
+     *
+     * **1. 补 `pb`** —— 旧签名**根本没有这个参数**，所以市净率无论数据源有没有
+     *    都写不进实仓表。这是"PB 永远为空"的直接原因。
+     *
+     * **2. `pe` / `pb` / `turnoverRate` 改为「仅在 > 0 时才覆盖」**
+     *    实仓日K补拉走的是东财**日K接口**，该接口**不含基本面**（没有 f9/f23），
+     *    返回的 pe/pb 恒为 0。旧写法无条件覆盖，会把 `FundamentalsProvider`
+     *    辛苦填好的 PE **反向清零** —— 这比"数据缺失"更糟：本来有值，同步一次变空。
+     *    `currentPrice` 仍然无条件覆盖（价格必须来自刚拉的 K 线，调用处已校验 > 0）。
+     */
+    @Query(
+        """UPDATE real_positions SET
+             currentPrice = :currentPrice,
+             pe = CASE WHEN :pe > 0 THEN :pe ELSE pe END,
+             pb = CASE WHEN :pb > 0 THEN :pb ELSE pb END,
+             turnoverRate = CASE WHEN :turnoverRate > 0 THEN :turnoverRate ELSE turnoverRate END,
+             updatedAt = :updatedAt
+           WHERE id = :id"""
+    )
+    suspend fun updateMarketData(
+        id: Long, currentPrice: Double, pe: Double, pb: Double,
+        turnoverRate: Double, updatedAt: Long = System.currentTimeMillis()
+    )
 }
