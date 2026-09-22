@@ -580,10 +580,14 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         val stamp = p.optLong("ts", System.currentTimeMillis() / 1000) * 1000
         val ts = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(stamp))
 
+        // ★ 2026-09-22：非选股类推送（情报 / 信号 / 复盘 / 盘中总结…）改投**日志 Tab**。
+        //   原先一律进「对话」，而盘中每 10 分钟一轮选股/情报，把对话刷得看不见真正问答
+        //   —— 用户要求「对话 Tab 只显示我输入的指令和 AI 的响应」。
+        //   日志 Tab 本来就是「PC 端 exe 输出」，这些节奏性推送正属此类。
         if (kind !in STOCK_KINDS) {
             val one = listOf(title, content).filter { it.isNotBlank() }.joinToString(" — ")
             if (one.isNotBlank()) {
-                addMsgRow(one, prefix = "🔔", category = CAT_CHAT, fromApk = false)
+                addMsgRow(one, prefix = "🔔", category = CAT_LOG, fromApk = false)
             }
             return
         }
@@ -608,9 +612,10 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     addStockPick(code = it.toString(), ts = ts)
                 }
             }
+            // 一行摘要也进**日志**（不进对话）—— 让「对话」只剩真正的问答。
             if (title.isNotBlank()) {
-                addMsgRow("$title（${list.length()} 只）", prefix = STOCK_PREFIX,
-                    category = CAT_CHAT, fromApk = false)
+                addMsgRow("$title（${list.length()} 只）→ 见「股票」Tab", prefix = STOCK_PREFIX,
+                    category = CAT_LOG, fromApk = false)
             }
             return
         }
@@ -620,8 +625,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         if (lines.isEmpty()) return
         for (line in lines) addStockPick(code = line, ts = ts)
         if (title.isNotBlank()) {
-            addMsgRow("$title（${lines.size} 只）", prefix = STOCK_PREFIX,
-                category = CAT_CHAT, fromApk = false)
+            addMsgRow("$title（${lines.size} 只）→ 见「股票」Tab", prefix = STOCK_PREFIX,
+                category = CAT_LOG, fromApk = false)
         }
     }
 

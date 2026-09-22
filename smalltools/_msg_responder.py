@@ -122,6 +122,37 @@ class Responder:
             self.run_agent_plan = None
             _log("⚠️ agent_loop 不可用：%s（将只回 ACK 与错误提示）" % e)
 
+    # ── 对话上下文（2026-09-22 新增）──
+    def _recent_context(self, exclude_id: str, n: int = 6) -> str:
+        """取最近 n 轮「我 / 你」问答，拼给本次提问当上下文。
+
+        ## 为什么必须有
+
+        用户实测：连问几句后收到「我目前还未收到你提出的具体量化交易相关需求哦」。
+        查下来不是 AI 能力问题，而是**交互缺陷** ——
+        原先 `handle()` 把**单条消息**直接丢给 `agent_loop`，
+        每次都是全新会话，AI **确实看不到**前面的问答，于是老实回答"没收到"。
+
+        这条链路（APK → inbox → agent_loop）天然无状态，
+        所以上下文必须在**这一层**补，而不是指望模型记住。
+        """
+        try:
+            inbox = self.svc.get_inbox(state="replied", limit=max(4, n * 3)).get("messages") or []
+        except Exception:                                        # noqa: BLE001
+            return ""
+        lines = []
+        for m in inbox:
+            if (m.get("id") or "") == exclude_id:
+                continue
+            q = (m.get("content") or "").strip().replace("\n", " ")
+            a = (m.get("reply") or "").strip().replace("\n", " ")
+            if not q:
+                continue
+            lines.append("我: %s" % q[:120])
+            if a:
+                lines.append("你: %s" % a[:160])
+        return "\n".join(lines[-n * 2:])
+
     # ── 单条消息 ──
     def handle(self, m: dict) -> None:
         msg_id = (m.get("id") or "")
@@ -153,9 +184,25 @@ class Responder:
         if self.run_agent_plan is None:
             self.svc.reply_msg(msg_id, "⚠️ agent_loop 不可用，无法自动分析，请稍后在 PC 侧处理。")
             return
+
+        # ★ 2026-09-22 补对话上下文。
+        #   起因：用户连问几句后收到「我目前还未收到你提出的具体量化交易相关需求哦」
+        #   —— 因为原先每次提问都把**单条消息**当全新会话丢给 agent_loop，
+        #   AI 看不到前文，自然答"没收到你的问题"。
+        #   这里把最近几轮问答拼进 goal。注明"勿逐条复述"，避免 AI 把历史又念一遍。
+        goal = content
+        try:
+            ctx = self._recent_context(exclude_id=msg_id)
+            if ctx:
+                goal = ("【最近对话（仅供你理解上下文，回答时**不要**逐条复述）】\n"
+                        "%s\n\n【本次问题】\n%s" % (ctx, content))
+                _log("   ↳ 已附带 %d 行历史上下文" % ctx.count("\n"))
+        except Exception as e:  # noqa: BLE001
+            _log("   ↳ 上下文构建失败（按单条处理）: %s" % e)
+
         try:
             result = self.run_agent_plan(
-                goal=content,
+                goal=goal,
                 provider_id=self.provider_id,
                 progress=lambda s: _log("   · %s" % str(s)[:120]),
                 max_turns=self.max_turns,

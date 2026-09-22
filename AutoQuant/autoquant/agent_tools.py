@@ -459,7 +459,92 @@ def tool_push_notify(args: dict) -> str:
     return "推送%s：%s" % ("成功" if ok else "失败（已落盘排队待补发）", title)
 
 
+def tool_daemon_status(args: dict) -> str:
+    """查询后台守护进程状态。
+
+    ## 为什么补这个工具（2026-09-22）
+
+    用户问「后台有在执行么？」，Agent 回的是
+    **「当前可用工具无后台任务运行状态查询能力」** ——
+    这个能力其实一直存在（`_daemon_ctl.py status`），
+    只是**没有暴露成工具**，于是 AI 只能诚实地说"我查不了"。
+
+    这类"能力有、但没接线"的缺口，会让 AI 显得很笨，
+    而补起来往往只是几行 —— 属于性价比最高的一类改进。
+
+    顺带把「代码陈旧」告警也带出来（见 `_codeguard`），
+    这样"改了代码但守护没重启"也能被问出来。
+    """
+    import subprocess
+    path = os.path.join(_SMALLTOOLS, "_daemon_ctl.py")
+    if not os.path.isfile(path):
+        return "找不到 _daemon_ctl.py（路径: %s）" % path
+    target = (args.get("target") or "all").strip() or "all"
+    try:
+        p = subprocess.run(
+            [sys.executable, "-u", "_daemon_ctl.py", "status", target],
+            cwd=_SMALLTOOLS, timeout=int(args.get("timeout") or 60),
+            capture_output=True, text=True, encoding="utf-8", errors="replace")
+    except subprocess.TimeoutExpired:
+        return "查询后台状态超时"
+    except Exception as e:  # noqa: BLE001
+        return "查询失败: %s" % e
+    out = (p.stdout or "").strip() or (p.stderr or "").strip()
+    return out[-3000:] if out else "(无输出)"
+
+
+def tool_msg_backlog(args: dict) -> str:
+    """查看 APK→PC 消息队列积压情况。
+
+    与 `daemon_status` 配套：用户问「你有没有收到我的消息」时，
+    AI 可以真的去查 inbox/outbox，而不是回一句"我没收到"。
+    """
+    try:
+        import json
+        inbox_p = os.path.join(os.path.dirname(_SMALLTOOLS), "AutoQuant", "data", "cb_inbox.json")
+        outbox_p = os.path.join(os.path.dirname(_SMALLTOOLS), "AutoQuant", "data", "cb_outbox.json")
+        lines = []
+        for label, p in (("inbox", inbox_p), ("outbox", outbox_p)):
+            if not os.path.exists(p):
+                lines.append("%s: 文件不存在" % label)
+                continue
+            d = json.load(open(p, encoding="utf-8"))
+            # 只有 inbox 有"待处理"语义；outbox 条目本就没有 status 字段，
+            # 若一并按空值算 pending，会得到"outbox 待处理 42 条"这种误导性结论。
+            if label == "inbox":
+                pend = [m for m in d if (m.get("status") or "") in ("pending", "")]
+                lines.append("%s: 共 %d 条，待处理 %d 条" % (label, len(d), len(pend)))
+            else:
+                lines.append("%s: 共 %d 条（已回复总数）" % (label, len(d)))
+            for m in d[-3:]:
+                lines.append("  [%s] %s%s" % (
+                    str(m.get("ts") or "")[:19],
+                    (m.get("content") or "")[:60].replace("\n", " "),
+                    ("  → " + (m.get("reply") or "")[:60].replace("\n", " ")) if m.get("reply") else ""))
+        return "\n".join(lines)
+    except Exception as e:  # noqa: BLE001
+        return "查询失败: %s" % e
+
+
 TOOL_REGISTRY = {
+    "daemon_status": {
+        "name": "daemon_status",
+        "description": "查询后台守护进程状态（publish/scan/bridge/responder/holdings_flow 的 pid、心跳、以及「代码陈旧」告警）。用户问『后台有在执行么/守护还在跑么』时用它。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "target": {"type": "string",
+                           "description": "守护名（publish/scan/bridge/responder/holdings_flow），默认 all"},
+            },
+        },
+        "handler": tool_daemon_status,
+    },
+    "msg_backlog": {
+        "name": "msg_backlog",
+        "description": "查看 APK→PC 消息队列积压（inbox/outbox 最近几条与待处理数）。用户问『你收到我的消息了么/有没有漏掉』时用它。",
+        "parameters": {"type": "object", "properties": {}},
+        "handler": tool_msg_backlog,
+    },
     "run_pc_task": {
         "name": "run_pc_task",
         "description": "执行 PC 端任务（白名单）。task 可选：select(当日选股) / patrol(最近5日选股巡诊) / walk(滚动回测) / refit(每周参数保鲜)。可选 timeout 秒，默认600。",
