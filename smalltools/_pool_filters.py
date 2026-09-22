@@ -24,7 +24,24 @@ import os
 import threading
 
 ST_FILTER = True
-MAIN_BOARD = True
+
+# ── 主板开关：排除 科创板(688/689) / 创业板(300/301) / 北交所(bj8) / ETF ──
+#
+# ★ 2026-09-22 改为**环境变量可覆盖**（原来是硬编码 True），原因见下。
+#
+# 归因发现（`_pick_attribution.py`，asof 2026-09-15~09-21）：
+#   涨幅榜前 18 只 **100% 漏选**，且板块分布严重错配 ——
+#     选股：沪主板 50% + 深主板 26% = **76% 来自 10% 涨跌幅的主板**
+#     涨幅榜：创业板 61% + 科创板 33% = **94% 来自 20% 涨跌幅的双创**
+#   本条 `MAIN_BOARD` 就是那个口径来源。
+#
+# 所以并非"闸门调参调坏了"，而是**这个开关从一开始就把弹性最大的板块
+# 整块排除在外**。放开它 = 选股范围从"10% 涨跌幅池"扩到"含 20% 涨跌幅池"。
+#
+# 用法（不改成默认值，避免静默改变历史行为）：
+#   MAIN_BOARD_ONLY=0   → 放开双创/北交所（ST 排除保留）
+#   MAIN_BOARD_ONLY=1   → 维持原口径（默认）
+MAIN_BOARD = os.environ.get("MAIN_BOARD_ONLY", "1").strip().lower() not in ("0", "false", "no")
 SECTOR_FILTER = True
 SECTOR_THRESHOLD = float(os.environ.get("SECTOR_THRESHOLD", "-3.0"))  # 行业近20日平均涨幅低于此值→弱板块
 SECTOR_LOOKBACK = 20
