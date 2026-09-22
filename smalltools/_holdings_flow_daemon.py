@@ -597,6 +597,28 @@ def run_once(force_push=False, dry=False):
 
 
 # ── 守护主循环 ──────────────────────────────────────────────────────
+
+# 2026-09-22：睡眠分片与周期心跳。
+# 本守护每小时才跑一轮，一轮只在结束时打一行日志（「[静默] 无触发…」）。
+# 而 `_daemon_ctl.py status` 的 stale 判定在**盘中阈值只有 20 分钟** →
+# 每轮间隔 60 分钟必然超阈值，**盘中会被长期误判为假死**（实测进程健康）。
+# 故把整段 sleep 拆成 5 分钟一片，每片补一条心跳：既不改「一小时一轮」的业务
+# 节奏，又让健康探测有信号可依。
+HB_INTERVAL = 300
+
+
+def _sleep_with_heartbeat(total, hb=HB_INTERVAL):
+    """分片睡眠，每 hb 秒打一条心跳（不改变一轮的周期）。"""
+    elapsed = 0
+    while elapsed < total:
+        step = min(hb, total - elapsed)
+        time.sleep(step)
+        elapsed += step
+        if elapsed < total:
+            print("[心跳] 监控守护运行中 · 本轮已等 %d 分钟，约 %d 分钟后做下次检查"
+                  % (elapsed // 60, (total - elapsed) // 60), flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description="持仓+板块资金流联合监控守护")
     ap.add_argument("--once", action="store_true", help="跑一次退出")
@@ -608,13 +630,14 @@ def main():
     args = ap.parse_args()
 
     if args.daemon:
-        print("持仓/板块监控守护启动：每 %d 秒一轮（默认）" % args.interval)
+        print("持仓/板块监控守护启动：每 %d 秒一轮（默认），心跳每 %d 秒"
+              % (args.interval, HB_INTERVAL))
         while True:
             try:
                 run_once(force_push=args.force, dry=args.dry)
             except Exception as e:
                 print("轮询异常:", type(e).__name__, e)
-            time.sleep(args.interval)
+            _sleep_with_heartbeat(args.interval)
     else:
         return run_once(force_push=args.force, dry=args.dry)
 
