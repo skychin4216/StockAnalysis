@@ -214,3 +214,14 @@ smalltools/_tmp_fetch_apklog.py
 smalltools/_msg_responder.lock
 smalltools/*.lock
 smalltools/_daemon_*.pid
+
+# ── 2026-09-22 新增：运行时产出 / 回测中间物（不入库，各端本地重新生成即可）──
+# 说明：data/*.json 与 app/src/main/assets/data/*.json 是**同一份共用数据**的两个
+# 位置（PC 生成 → 同步到 APK 资产），已入库、无需下载；下面这些则是运行时生成物。
+smalltools/market_data.db
+smalltools/market_data.db.bak
+data/_intraday_*.json
+smalltools/_records/selected_*.json
+smalltools/_records/_news_accum_*.jsonl
+smalltools/_daemon_*.meta.json
+smalltools/_daemon_*.deps.json
