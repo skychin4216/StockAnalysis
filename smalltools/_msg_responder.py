@@ -182,9 +182,14 @@ class Responder:
             _log("❌ 回复失败: %s" % e)
 
     # ── 主循环 ──
-    def run(self, poll: float, once: bool = False) -> None:
+    def run(self, poll: float, once: bool = False, hb: float = 600.0) -> None:
         _log("应答器已启动 · 轮询 %.1fs · max_turns=%d · ack=%s"
              % (poll, self.max_turns, self.ack))
+        # 2026-09-22：原先只在"有消息可处理"时才写日志，导致长时间无消息时
+        # `_daemon_ctl.py status` 按日志心跳判定为 stale（假死误报）——
+        # 实测进程其实活着（PID/CPU 正常）。故补一个**周期心跳**，让健康探测准。
+        last_hb = time.time()
+        idle_rounds = 0
         while True:
             try:
                 inbox = self.svc.get_inbox(state="pending", limit=50)
@@ -192,6 +197,10 @@ class Responder:
             except Exception as e:  # noqa: BLE001
                 _log("读取消息桥失败: %s" % e)
                 msgs = []
+            if msgs:
+                idle_rounds = 0
+            else:
+                idle_rounds += 1
             for m in msgs:
                 try:
                     self.handle(m)
@@ -200,6 +209,11 @@ class Responder:
             if once:
                 _log("--once：处理完毕，退出")
                 return
+            now = time.time()
+            if now - last_hb >= hb:
+                _log("[心跳] 运行中 · 轮询 %.1fs · 连续空转 %d 次 · 待处理已清空"
+                     % (poll, idle_rounds))
+                last_hb = now
             time.sleep(poll)
 
 
