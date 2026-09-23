@@ -69,7 +69,8 @@ class CloudSyncManager(private val context: Context) {
         val paramsKey: String,
         val dbKey: String,
         val candidatesKey: String,
-        val focusKey: String
+        val focusKey: String,
+        val quantKey: String
     )
 
     /** 读取 cloud_sync 配置 */
@@ -83,7 +84,8 @@ class CloudSyncManager(private val context: Context) {
         paramsKey = DataConfig.get("cloud_sync.params_key", "stockanalysis/params/backtest_params.json"),
         dbKey = DataConfig.get("cloud_sync.db_key", "stockanalysis/db/market_data.db"),
         candidatesKey = DataConfig.get("cloud_sync.candidates_key", "stockanalysis/quant/candidates.json"),
-        focusKey = DataConfig.get("cloud_sync.focus_key", "stockanalysis/focus/user_focus_sectors.json")
+        focusKey = DataConfig.get("cloud_sync.focus_key", "stockanalysis/focus/user_focus_sectors.json"),
+        quantKey = DataConfig.get("cloud_sync.quant_key", "stockanalysis/quant/quant_holdings.json")
     )
 
     fun isConfigured(cfg: CloudConfig): Boolean =
@@ -506,6 +508,91 @@ class CloudSyncManager(private val context: Context) {
                 Result.failure(e)
             }
         }
+
+    // ═══════════════════════════════════════════════════════════
+    // 5. PC 自动量化持仓：下载 quant_holdings.json 并入 real_positions(main)
+    // ═══════════════════════════════════════════════════════════
+
+    /** 从 COS 下载自动量化持仓（quant_key），并入 real_positions（账户 main）。 */
+    suspend fun downloadQuantHoldings(cfg: CloudConfig, onStatus: (String) -> Unit = {}): Result<String> =
+        withContext(Dispatchers.IO) {
+            if (cfg.bucket.isBlank() || cfg.quantKey.isBlank()) {
+                return@withContext Result.failure(IllegalStateException("量化持仓同步未配置（bucket/quant_key 缺失）"))
+            }
+            onStatus("正在下载自动量化持仓…")
+            try {
+                val url = "https://${cfg.bucket}.cos.${cfg.region}.myqcloud.com/${cfg.quantKey}"
+                val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
+                val now = System.currentTimeMillis() / 1000
+                val end = now + 600
+                val auth = CosSigner.sign(
+                    secretId = cfg.secretId, secretKey = cfg.secretKey, method = "get",
+                    uriPathname = "/${cfg.quantKey}", httpParameters = emptyMap(),
+                    httpHeaders = mapOf("host" to host), startTime = now, endTime = end
+                )
+                val request = Request.Builder().url(url).get()
+                    .header("Authorization", auth).header("Host", host).build()
+                client.newCall(request).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        onStatus("量化持仓下载失败: HTTP ${resp.code}")
+                        return@withContext Result.failure(RuntimeException("下载量化持仓失败 HTTP ${resp.code}"))
+                    }
+                    val jsonText = resp.body?.string() ?: ""
+                    if (jsonText.isBlank()) {
+                        onStatus("量化持仓文件为空")
+                        return@withContext Result.failure(RuntimeException("量化持仓文件为空"))
+                    }
+                    val msg = importQuantHoldings(jsonText)
+                    onStatus("量化持仓同步完成 ✓")
+                    Result.success(msg)
+                }
+            } catch (e: Exception) {
+                onStatus("量化持仓下载失败: ${e.message}")
+                Result.failure(e)
+            }
+        }
+
+    /** 把 PC 自动量化持仓 JSON 并入本地 real_positions（账户 main，自动买卖仓库）。
+     *  按 (accountId, stockCode) upsert；auto_trader 当前只买不卖，故仅新增/更新、不删除。 */
+    private suspend fun importQuantHoldings(jsonText: String): String {
+        val root = try { JSONObject(jsonText) } catch (e: Exception) { return "量化持仓 JSON 解析失败" }
+        val arr = root.optJSONArray("positions") ?: return "无 positions"
+        var upserted = 0
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val code = o.optString("stockCode")
+            val name = o.optString("stockName", code)
+            val qty = o.optInt("quantity", 0)
+            val price = o.optDouble("avgBuyPrice", 0.0)
+            val buyDate = o.optString("buyDate", todayDate())
+            val period = mapQuantPeriod(o.optString("periodType", ""))
+            val accountId = o.optString("accountId", "main")
+            if (code.isBlank() || qty <= 0) continue
+            val dao = db.realPositionDao()
+            val existing = dao.getByAccountAndCode(accountId, code)
+            if (existing != null) {
+                dao.updatePosition(existing.id, qty, price, name, "", "", System.currentTimeMillis())
+            } else {
+                dao.insert(RealPositionEntity(
+                    stockCode = code, stockName = name, quantity = qty, avgBuyPrice = price,
+                    buyDate = buyDate, periodType = period, accountId = accountId,
+                    isActive = true, sector = "", notes = "自动量化买入",
+                    createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis()
+                ))
+            }
+            upserted++
+        }
+        return "量化持仓并入 $upserted 只（账户 $accountId）"
+    }
+
+    /** PC 周期口径 → APK periodType。 */
+    private fun mapQuantPeriod(p: String): String = when (p) {
+        "短线" -> "ShortTermQuant"
+        "中线" -> "MidTermQuant"
+        "长线" -> "LongTermQuant"
+        "超短" -> "UltraShortQuant"
+        else -> "ShortTermQuant"
+    }
 
     /**
      * 把下载的市场库（表 kline: secid/date/open/high/low/close/volume/change_pct/turnover/name）

@@ -423,6 +423,8 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 checkRealPositionTSignals()
                 // 自愈：老持仓若日K不足，补拉一次（技术指标表/做T需要），避免只有 OCR 新建的才补
                 maybeBackfillMissingSnapshots()
+                // PC 自动量化持仓 → 本机 real_positions(main) 云同步（auto_trader 仓库）
+                syncQuantHoldingsFromCloud(ctx)
                 android.util.Log.i(TAG, "🔄 refreshPositions DONE")
             }
         }
@@ -519,6 +521,23 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
      * 往往不在系统扫描池内、没有历史快照 → 该行返回 null → 整张「技术指标」表空白
      * （用户反馈「实仓没有技术假设表格」）。这里对快照不足的代码补拉 60 日，补完再刷新。
      */
+    /**
+     * 量化持仓云同步：PC 自动买卖仓库（auto_trader）经 COS 下发，并入本机 real_positions(main)。
+     * 静默后台执行：云未配置/失败仅 Log，不打扰 UI。
+     */
+    private fun syncQuantHoldingsFromCloud(ctx: android.content.Context) {
+        val mgr = com.chin.stockanalysis.cloud.CloudSyncManager(ctx)
+        val cfg = mgr.loadConfig()
+        if (!mgr.isConfigured(cfg)) return
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                mgr.downloadQuantHoldings(cfg) { }
+            } catch (e: Exception) {
+                android.util.Log.w(TAG, "☁️ 量化持仓云同步异常(忽略): ${e.message}")
+            }
+        }
+    }
+
     private fun backfillRealPositionDaily(list: List<Pair<String, String>>) {
         if (list.isEmpty() || !isAdded) return
         val ctx = requireContext().applicationContext

@@ -85,6 +85,9 @@ interface RealPositionDao {
     @Query("SELECT * FROM real_positions WHERE stockCode = :code AND isActive = 1 LIMIT 1")
     suspend fun getByCode(code: String): RealPositionEntity?
 
+    @Query("SELECT * FROM real_positions WHERE accountId = :accountId AND stockCode = :code AND isActive = 1 LIMIT 1")
+    suspend fun getByAccountAndCode(accountId: String, code: String): RealPositionEntity?
+
     @Query("SELECT COUNT(*) FROM real_positions WHERE isActive = 1")
     suspend fun getActiveCount(): Int
 
