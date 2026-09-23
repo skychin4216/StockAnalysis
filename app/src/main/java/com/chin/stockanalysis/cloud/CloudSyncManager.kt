@@ -510,10 +510,10 @@ class CloudSyncManager(private val context: Context) {
         }
 
     // ═══════════════════════════════════════════════════════════
-    // 5. PC 自动量化持仓：下载 quant_holdings.json 并入 real_positions(main)
+    // 5. PC 自动量化持仓：下载 quant_holdings.json 并入 real_positions(quant_auto)
     // ═══════════════════════════════════════════════════════════
 
-    /** 从 COS 下载自动量化持仓（quant_key），并入 real_positions（账户 main）。 */
+    /** 从 COS 下载自动量化持仓（quant_key），并入 real_positions（账户 quant_auto，独立于 实仓镜像 main/ID1/ID2）。 */
     suspend fun downloadQuantHoldings(cfg: CloudConfig, onStatus: (String) -> Unit = {}): Result<String> =
         withContext(Dispatchers.IO) {
             if (cfg.bucket.isBlank() || cfg.quantKey.isBlank()) {
@@ -552,8 +552,9 @@ class CloudSyncManager(private val context: Context) {
             }
         }
 
-    /** 把 PC 自动量化持仓 JSON 并入本地 real_positions（账户 main，自动买卖仓库）。
-     *  按 (accountId, stockCode) upsert；auto_trader 当前只买不卖，故仅新增/更新、不删除。 */
+    /** 把 PC 自动量化持仓 JSON 并入本地 real_positions（账户 quant_auto，自动买卖测试仓库）。
+     *  与 实仓镜像（main/ID1/ID2 人工账户）严格分离；按 (accountId, stockCode) upsert；
+     *  auto_trader 当前只买不卖，故仅新增/更新、不删除。 */
     private suspend fun importQuantHoldings(jsonText: String): String {
         val root = try { JSONObject(jsonText) } catch (e: Exception) { return "量化持仓 JSON 解析失败" }
         val arr = root.optJSONArray("positions") ?: return "无 positions"
@@ -566,7 +567,7 @@ class CloudSyncManager(private val context: Context) {
             val price = o.optDouble("avgBuyPrice", 0.0)
             val buyDate = o.optString("buyDate", todayDate())
             val period = mapQuantPeriod(o.optString("periodType", ""))
-            val accountId = o.optString("accountId", "main")
+            val accountId = "quant_auto"   // 自动买卖测试仓独立账户，绝不并入 实仓镜像 main/ID1/ID2
             if (code.isBlank() || qty <= 0) continue
             val dao = db.realPositionDao()
             val existing = dao.getByAccountAndCode(accountId, code)

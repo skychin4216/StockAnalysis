@@ -43,7 +43,7 @@
     <string name="tab_short">短线</string>
     <string name="tab_mid">中线</string>
     <string name="tab_long">长线</string>
-    <string name="tab_real">量化持仓</string>
+    <string name="tab_real">持仓</string>
     <string name="tab_stock_picking">量化</string>
     <string name="tab_strategy">策略</string>
     <string name="tab_data">数据</string>
@@ -51,7 +51,7 @@
     <string name="tab_ai_analysis">AI 分析</string>
 
     <!-- 实仓 -->
-    <string name="real_holding_title">📌 量化持仓</string>
+    <string name="real_holding_title">📌 持仓</string>
     <string name="real_holding_build_title">量化持仓建仓</string>
     <string name="real_holding_pipeline">📊 执行量化持仓分析 Pipeline</string>
     <string name="real_holding_manual_add">✏️ 手动添加持仓</string>

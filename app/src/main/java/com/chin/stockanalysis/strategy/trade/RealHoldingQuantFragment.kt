@@ -58,7 +58,11 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         accountId = arguments?.getString(ARG_ACCOUNT_ID) ?: "main"
-        accountLabel = arguments?.getString(ARG_ACCOUNT_LABEL) ?: if (accountId == "main") "量化持仓" else accountId
+        accountLabel = arguments?.getString(ARG_ACCOUNT_LABEL) ?: when (accountId) {
+            "main" -> "量化持仓"
+            "quant_auto" -> "量化持仓(auto)"
+            else -> accountId
+        }
     }
 
     /** 截图选择器（用于 OCR 导入） */
@@ -423,7 +427,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 checkRealPositionTSignals()
                 // 自愈：老持仓若日K不足，补拉一次（技术指标表/做T需要），避免只有 OCR 新建的才补
                 maybeBackfillMissingSnapshots()
-                // PC 自动量化持仓 → 本机 real_positions(main) 云同步（auto_trader 仓库）
+                // PC 自动量化持仓 → 本机 real_positions(quant_auto) 云同步（auto_trader 测试仓，独立于实仓镜像）
                 syncQuantHoldingsFromCloud(ctx)
                 android.util.Log.i(TAG, "🔄 refreshPositions DONE")
             }
