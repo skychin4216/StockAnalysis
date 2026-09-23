@@ -134,32 +134,155 @@ def apply_orders(orders, live: bool = False):
     return gw, res
 
 
-def snapshot_holdings(res, buy_list):
-    """把模拟盘成交写成「量化持仓」仓库（主账户），供 APK 量化持仓 tab 消费。"""
-    name_map = {o["symbol"]: o["name"] for o in buy_list}
-    period_map = {o["symbol"]: o["period"] for o in buy_list}
-    rows = []
-    for rec in (res.get("ok") or []):
-        o = rec["order"]
-        rows.append({
-            "accountId": "quant_auto",
-            "stockCode": o["symbol"],
-            "stockName": name_map.get(o["symbol"], ""),
-            "quantity": int(o["qty"]),
-            "avgBuyPrice": float(o["price"]),
-            "buyDate": time.strftime("%Y-%m-%d"),
-            "periodType": period_map.get(o["symbol"], "短线"),
-            "source": "auto_trader",
-        })
+def load_holdings():
+    if not os.path.exists(HOLDINGS_FILE):
+        return []
+    try:
+        with open(HOLDINGS_FILE, encoding="utf-8") as f:
+            return (json.load(f).get("positions") or [])
+    except Exception:
+        return []
+
+
+def write_holdings(positions):
     snap = {
-        "schema": 1, "account": "main",
+        "schema": 1, "account": "quant_auto",
         "updated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "virtual_capital": VIRTUAL_CAPITAL,
-        "positions": rows,
+        "positions": positions,
     }
     with open(HOLDINGS_FILE, "w", encoding="utf-8") as f:
         json.dump(snap, f, ensure_ascii=False, indent=2)
     return snap
+
+
+def merge_buys(res, buy_list):
+    """把模拟盘成交并入「量化持仓」仓库（quant_auto 账户），供 APK 量化持仓(auto) 分组消费。"""
+    name_map = {o["symbol"]: o["name"] for o in buy_list}
+    period_map = {o["symbol"]: o["period"] for o in buy_list}
+    positions = load_holdings()
+    by_sym = {p["stockCode"]: p for p in positions}
+    for rec in (res.get("ok") or []):
+        o = rec["order"]
+        sym = o["symbol"]
+        if sym in by_sym:
+            by_sym[sym]["quantity"] = int(o["qty"])
+            by_sym[sym]["avgBuyPrice"] = float(o["price"])
+            by_sym[sym]["t_phase"] = "hold"
+        else:
+            positions.append({
+                "accountId": "quant_auto", "stockCode": sym,
+                "stockName": name_map.get(sym, ""), "quantity": int(o["qty"]),
+                "avgBuyPrice": float(o["price"]), "buyDate": time.strftime("%Y-%m-%d"),
+                "periodType": period_map.get(sym, "短线"), "source": "auto_trader",
+                "t_phase": "hold",
+            })
+    return write_holdings(positions)
+
+
+WIN_LEDGER = os.path.join(_ROOT, "data", "_quant_winrate.jsonl")
+
+
+def _main_proxy(snaps):
+    """主力净流入代理：近5日 上涨日量/下跌日量；>1.2 视为流入，<0.9 视为流出。"""
+    if not snaps or len(snaps) < 6:
+        return 0.5, 0.0
+    rec = snaps[-6:]
+    upv = dnv = 0.0
+    for i in range(1, len(rec)):
+        if rec[i]["close"] > rec[i - 1]["close"]:
+            upv += float(rec[i].get("volume") or 0)
+        else:
+            dnv += float(rec[i].get("volume") or 0)
+    return (upv / dnv) if dnv > 0 else (2.0 if upv > 0 else 0.3), 0.0
+
+
+def _cur_price(store, secid):
+    ent = store.get(secid)
+    if ent and ent.get("snaps"):
+        return float(ent["snaps"][-1]["close"])
+    return 0.0
+
+
+def _trading_days(buy_date):
+    try:
+        from datetime import datetime, date
+        d0 = datetime.strptime(buy_date, "%Y-%m-%d").date()
+        return max(0, (date.today() - d0).days)
+    except Exception:
+        return 0
+
+
+def _log_win(rec):
+    try:
+        with open(WIN_LEDGER, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
+def manage_positions(store, live=False):
+    """管理既有持仓：5日到期平仓结算盈率 + 做T(资金流出拉高卖出 / 回踩买回)。
+
+    - 5日到期：强制平仓，结算盈利率（写 _quant_winrate.jsonl）。
+    - 做T卖出：主力净流出(ratio<0.9) + 当日拉高(涨幅>1.5% 且近5日高点) → 卖出（派发确认，如晋控煤业）。
+    - 做T买回：已卖 + 回踩(较卖价跌≥3%) + 资金回流(ratio≥1.1) → 自动买回（用户决策：自动执行）。
+    """
+    positions = load_holdings()
+    if not positions:
+        return ""
+    import _trade_gateway as tg
+    gw = tg.build("paper", dry_run=not live)
+    msgs = []
+    remain = []
+    for p in positions:
+        sym = p["stockCode"]
+        snaps = (store.get(sym, {}) or {}).get("snaps") or []
+        snaps = snaps[-120:]
+        buy_date = p.get("buyDate", "")
+        hold_days = _trading_days(buy_date)
+        cur = _cur_price(store, sym)
+        t_phase = p.get("t_phase", "hold")
+        if hold_days >= 5:  # 5日到期平仓
+            if cur > 0:
+                gw.place([tg.Order(symbol=sym, side="sell", qty=int(p["quantity"]),
+                                  price=cur, order_type="limit", reason="5日到期平仓")],
+                         reason="auto_trader 结算")
+                pnl = (cur / float(p["avgBuyPrice"]) - 1) * 100 if float(p["avgBuyPrice"]) > 0 else 0
+                _log_win({"symbol": sym, "name": p.get("stockName", ""), "buy_date": buy_date,
+                          "buy_price": float(p["avgBuyPrice"]), "sell_date": time.strftime("%Y-%m-%d"),
+                          "sell_price": cur, "pnl_pct": round(pnl, 2), "hold_days": hold_days,
+                          "reason": "5日到期"})
+                msgs.append("%s 5日平仓%.2f%%" % (sym, pnl))
+            continue
+        if t_phase == "hold" and len(snaps) >= 6:  # 做T卖出
+            ratio, _ = _main_proxy(snaps)
+            c = float(snaps[-1]["close"]); o = float(snaps[-1]["open"])
+            day_chg = (c / o - 1) * 100 if o > 0 else 0
+            hi = max(float(s["high"]) for s in snaps[-5:])
+            near_high = c >= hi * 0.97
+            if ratio < 0.9 and day_chg > 1.5 and near_high and cur > 0:
+                gw.place([tg.Order(symbol=sym, side="sell", qty=int(p["quantity"]),
+                                  price=cur, order_type="limit", reason="做T:资金流出拉高卖出")],
+                         reason="auto_trader 做T卖出")
+                p["t_phase"] = "sold"
+                p["t_sell_price"] = cur
+                msgs.append("%s 做T卖@%.2f(流出+拉高)" % (sym, cur))
+        elif t_phase == "sold" and len(snaps) >= 6:  # 做T买回
+            ratio, _ = _main_proxy(snaps)
+            cur2 = _cur_price(store, sym)
+            sell_px = float(p.get("t_sell_price") or cur2)
+            pullback = (cur2 / sell_px - 1) * 100 if sell_px > 0 else 0
+            if cur2 > 0 and pullback <= -3.0 and ratio >= 1.1:
+                gw.place([tg.Order(symbol=sym, side="buy", qty=int(p["quantity"]),
+                                  price=cur2, order_type="limit", reason="做T:回踩买回")],
+                         reason="auto_trader 做T买回")
+                p["t_phase"] = "hold"
+                p["avgBuyPrice"] = cur2
+                msgs.append("%s 做T买回@%.2f" % (sym, cur2))
+        remain.append(p)
+    write_holdings(remain)
+    return "；持仓管理:" + " ".join(msgs) if msgs else ""
 
 
 def push_to_panel(buy_list):
@@ -209,18 +332,21 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
         pass
 
     sc = _data_scenario()
+    # 0) 先管理既有持仓：5日到期平仓结算盈率 + 做T(资金流出拉高卖出 / 回踩买回)
+    mgr = manage_positions(store, live=live)
     elig = pick_buy_list(picks)
     if not elig:
-        return "本轮无符合买入条件的候选（pass/ratio 不足）"
-    ranked = rank_buy_list(elig, store, market_state, ev_map)
+        return "本轮无符合买入条件的候选（pass/ratio 不足）" + (mgr and ("；" + mgr) or "")
+    from core.algorithms.quant_pick import pick as _quant_pick
+    ranked = _quant_pick(elig, store, market_state, ev_map, max_per_round=3)["picks"]
     if not ranked:
-        return "因子评分后无候选"
+        return "六层闸门后无候选（强制空仓：宁可不动，不将就弱票）" + (mgr and ("；" + mgr) or "")
     price_map = _price_map([p["secid"] for p in ranked])
     orders = build_orders(ranked, price_map)
     if not orders:
-        return "候选均无有效收盘价，无法下单"
+        return "候选均无有效收盘价，无法下单" + (mgr and ("；" + mgr) or "")
     gw, res = apply_orders(orders, live=live)
-    snapshot_holdings(res, orders)
+    merge_buys(res, orders)
     push_to_panel(orders)
 
     msg_up = ""
