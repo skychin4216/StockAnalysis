@@ -39,6 +39,9 @@ class RealHoldingAnalysisNode : BaseNode<Any, RealHoldingAnalysisResult>(
 ) {
     companion object {
         private const val TAG = "RealHoldingEval"
+        // 2026-09-24 多账号：分析前由 RealHoldingQuantFragment.runRealHoldingPipeline 设置为当前账号
+        // （main=量化持仓主账户；其余为其他券商/账号）。节点据此只读该账号的持仓做评估。
+        @Volatile var currentAccountId: String = "main"
     }
 
     override suspend fun execute(context: PipelineContext, input: Any): RealHoldingAnalysisResult {
@@ -64,7 +67,7 @@ class RealHoldingAnalysisNode : BaseNode<Any, RealHoldingAnalysisResult>(
         // 2. 读取持仓数据
         val db = StockDatabase.getInstance(context.androidContext)
         val realPositions = withContext(Dispatchers.IO) {
-            try { db.realPositionDao().getAllActive() } catch (_: Exception) { emptyList<RealPositionEntity>() }
+            try { db.realPositionDao().getAllActiveByAccount(currentAccountId) } catch (_: Exception) { emptyList<RealPositionEntity>() }
         }
         val orders = withContext(Dispatchers.IO) {
             try {

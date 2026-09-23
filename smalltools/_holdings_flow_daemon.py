@@ -13,6 +13,8 @@
 监控维度：
   A. 持仓阈值（PB / 价格 / ROE / 营收% / 净利% / 分红率 / MACD / 行业景气）
   B. 板块资金流（单板块净流入/流出阈值 + 持仓票板块联动）
+  C. 主力进离场（_main_force 建仓/拉升/洗盘/出货）+ 机构参与（国家队/社保）
+     → 反T/持有提示（2026-09-23 用户需求，kline_store + 本地 JSON，零网络）
 
 用法：
   python _holdings_flow_daemon.py --once             # 跑一次
@@ -46,6 +48,9 @@ STATE_FILE = os.path.join(HERE, "_records", "_holdings_flow_state.json")
 LAST_REPORT = os.path.join(HERE, "_records", "_holdings_flow_last.json")
 EVENT_LIBRARY = os.path.normpath(os.path.join(
     ROOT, "app", "src", "main", "assets", "macro_events", "event_library.json"))
+# 国家队/社保历史（本地 JSON，零网络）：snap[code].{natState,ssState,ssNames,flowLabel}
+NAT_FLOW_JSON = os.path.normpath(os.path.join(
+    ROOT, "app", "src", "main", "assets", "data", "_national_flow_hist.json"))
 
 # 默认阈值
 DEFAULT_INTERVAL = 3600              # 守护间隔（1h，与 _market_scan 对齐）
@@ -178,11 +183,13 @@ def _em_perf_map(codes):
 
 # ── 持仓维度：MACD（基于 _kline_store） ───────────────────────────────
 def _macd_of(secid):
-    """拉日 K → 算 MACD 柱值（hist = DIF - DEA × 2）。"""
+    """拉日 K → 算 MACD 柱值（hist = DIF - DEA × 2）。
+    修既有**双重 bug**（2026-09-23）：① 键格式 "1.600188" vs store "sh600188" 永远查不到；
+    ② store 每票是 {name, snaps[]} 包装 dict，原代码当裸 list 迭代必 AttributeError。
+    即 MACD 阈值维度自上线以来从未生效过。另走 _store() 缓存：每轮只解析一次。"""
     try:
-        import _kline_store as ks
-        snap = ks.load_store()
-        bars = snap.get(secid) or []
+        ent = _store().get(_store_key(secid)) or {}
+        bars = (ent.get("snaps") or []) if isinstance(ent, dict) else (ent or [])
         if len(bars) < 26:
             return None
         closes = [float(b.get("close") or 0) for b in bars if b.get("close")]
@@ -205,6 +212,130 @@ def _macd_of(secid):
     except Exception as e:
         print("MACD 计算失败 %s: %s" % (secid, type(e).__name__, e))
         return None
+
+
+# ── 主力进离场 + 机构参与 → 反T提示（2026-09-23 用户需求 ①）──────────
+_STORE_CACHE = {"ts": 0.0, "store": None}
+
+
+def _store():
+    """kline_store 全量（10 分钟模块缓存）。
+
+    ⚠️ _kline_store.load_store() 无内部缓存，全量解析 ~208MB JSON；
+    此前 _macd_of 每票调用一次 = 每轮 5 次全量解析（每轮多耗时数十秒）。
+    统一走这里：每轮只解析 1 次。"""
+    now = time.time()
+    if _STORE_CACHE["store"] is None or now - _STORE_CACHE["ts"] > 600:
+        import _kline_store as ks
+        _STORE_CACHE["store"] = ks.load_store()
+        _STORE_CACHE["ts"] = now
+    return _STORE_CACHE["store"]
+
+
+def _store_key(key):
+    """把 secid("1.600188")/裸码("600188") 归一到 kline_store 键格式("sh600188")。
+
+    ⚠️ 既有 bug 修复（2026-09-23）：_macd_of 一直用 "1."+code 查 store，
+    而 store 键是 sh/sz 前缀（实测 688 键全部如此）→ MACD 阈值维度
+    自上线以来从未命中过。统一走这里归一。
+    """
+    if not key:
+        return ""
+    st = _store()
+    k = str(key)
+    if k in st:
+        return k
+    code6 = k.split(".")[-1] if "." in k else k
+    if code6 in st:
+        return code6
+    prefix = "sh" if code6.startswith(("6", "9", "5")) else "sz"
+    full = prefix + code6
+    return full if full in st else ""
+
+
+def _snaps_of(secid, n=120):
+    """某票最近 n 根日 K。store 每票 = {name, snaps[], src} 包装 dict（非裸 list）。
+    不在 688 池时返回 [] 并打日志（静默跳过会误以为没信号）。"""
+    k = _store_key(secid)
+    ent = _store().get(k) or {}
+    bars = (ent.get("snaps") or []) if isinstance(ent, dict) else (ent or [])
+    if not bars:
+        print("  [主力] %s 不在 kline_store 池中，主力阶段跳过（扩池: python _cybc_pool.py --history）" % secid)
+    return bars[-n:]
+
+
+def _check_mainforce(h, state, force_push=False):
+    """主力生命周期（_main_force.detect）+ 机构参与（国家队/社保）→ 反T/持有提示。
+
+    反T口径：
+      · DUMP(出货 conf≥0.65)      → 🔻 反T先卖（逢高减、回落接回）
+      · PULL 且 5日涨幅>15%（过热）→ 🟠 反T兑现部分
+      · WASH(洗盘：缩量不破MA20)   → 🟡 反T窗口：低吸高抛
+      · BUILD(建仓)               → 🟢 持有待涨
+      · 社保=流入                 → 🟢 中期底仓可持有（反T只动部分，7 天去重）
+      · 国家队/社保=退出          → 🟠 机构撤离，反T不留仓
+    返回 (msgs, marks)，走持仓去重（HOLDING_DEDUP_HOURS）。
+    """
+    code = h.get("code") or ""
+    if not code:
+        return [], []
+    name = h.get("name") or code
+    secid = h.get("secid") or ("1." + code)
+    msgs, marks = [], []
+
+    # ① 主力生命周期（kline_store 本地数据，零网络）
+    try:
+        import _main_force as mf
+        snaps = _snaps_of(secid)
+        if snaps and len(snaps) >= 25:
+            r = mf.detect(snaps)
+            stage = r.get("stage") or "NONE"
+            conf = r.get("conf") or 0.0
+            cn = {"BUILD": "建仓", "PULL": "拉升", "WASH": "洗盘",
+                  "DUMP": "出货"}.get(stage, stage)
+            tip = None
+            emoji = "🎯"
+            if stage == "DUMP" and conf >= 0.65:
+                tip, emoji = "反T先卖（逢高减、回落接回）", "🔻"
+            elif stage == "PULL" and (r.get("chg5") or 0) > 15:
+                tip, emoji = "拉升过热，反T兑现部分", "🟠"
+            elif stage == "WASH":
+                tip, emoji = "反T窗口：低吸高抛", "🟡"
+            elif stage == "BUILD":
+                tip, emoji = "建仓迹象，持有待涨", "🟢"
+            if tip:
+                key = "holding:%s:mainforce:%s" % (code, stage)
+                if force_push or _dedup_ok(state["holdings"], key, HOLDING_DEDUP_HOURS):
+                    msgs.append("%s %s(%s) 主力%s(conf%.2f · %s) → %s" % (
+                        emoji, name, code, cn, conf,
+                        " / ".join((r.get("reasons") or [])[:2]), tip))
+                    marks.append(key)
+    except Exception as e:  # noqa: BLE001
+        print("主力阶段判定失败 %s: %s: %s" % (code, type(e).__name__, e))
+
+    # ② 机构参与（本地 JSON，零网络）
+    try:
+        if os.path.isfile(NAT_FLOW_JSON):
+            with open(NAT_FLOW_JSON, encoding="utf-8") as f:
+                snap = (json.load(f).get("snap") or {})
+            e = snap.get(code) or {}
+            ss, nat = e.get("ssState") or "", e.get("natState") or ""
+            if ss == "流入":
+                # 机构行为低频 → 7 天去重，不刷屏
+                key = "holding:%s:inst:ssin" % code
+                if force_push or _dedup_ok(state["holdings"], key, HOLDING_DEDUP_HOURS * 7):
+                    msgs.append("🟢 %s(%s) 社保在加仓（%s）→ 中期底仓可持有，反T只动部分" % (
+                        name, code, (e.get("ssNames") or "")[:24]))
+                    marks.append(key)
+            elif "退出" in (nat + ss) or "减持" in (nat + ss):
+                key = "holding:%s:inst:out" % code
+                if force_push or _dedup_ok(state["holdings"], key, HOLDING_DEDUP_HOURS):
+                    msgs.append("🟠 %s(%s) 机构最新期减持/退出（%s）→ 反T不留仓" % (
+                        name, code, (e.get("flowLabel") or "")[:32]))
+                    marks.append(key)
+    except Exception as e:  # noqa: BLE001
+        print("机构参与判定失败 %s: %s" % (code, type(e).__name__, e))
+    return msgs, marks
 
 
 # ── 加息周期阶段判定（2026-09-17 用户需求 ③）──────────────────────
@@ -468,8 +599,9 @@ def run_once(force_push=False, dry=False):
 
     state = _read_state()
     if force_push:
-        # 强制模式：临时清空去重，让所有阈值都触发一次（手动测试用）
-        print("[force] 清空去重 state，全部阈值重新触发")
+        # 强制模式：各检查点以 `force_push or _dedup_ok(...)` 绕过去重直接触发
+        #（state 并不清空，本轮 marks 仍照常写入）——手动测试用。
+        print("[force] 绕过去重，全部阈值重新触发")
     h_msgs = []           # 持仓阈值消息（任何时间推）
     h_marks = []          # 持仓阈值触发的去重 key
     s_msgs = []           # 板块资金流消息（仅交易时段推）
@@ -503,6 +635,12 @@ def run_once(force_push=False, dry=False):
                 print("  [持仓触发] %s: %d 条" % (h.get("name"), len(msgs)))
             h_msgs.extend(msgs)
             h_marks.extend(marks)
+            # 2026-09-23：主力进离场 + 机构参与 → 反T/持有提示（走同一去重）
+            mf_msgs, mf_marks = _check_mainforce(h, state, force_push=force_push)
+            if mf_msgs:
+                print("  [主力/机构触发] %s: %d 条" % (h.get("name"), len(mf_msgs)))
+            h_msgs.extend(mf_msgs)
+            h_marks.extend(mf_marks)
 
     # ── A2. 加息周期杀估值闸（2026-09-17 用户需求 ③）─────────────────
     # 处于 fed_rate_hike 首加息后 10~60 日（实证杀估值期）时，

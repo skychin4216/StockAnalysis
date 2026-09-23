@@ -149,7 +149,7 @@ interface AiSelectedStockDao {
         DailyIntelEntity::class,
         PushRecordEntity::class
     ],
-    version = 28,
+    version = 29,
     exportSchema = false
 )
 abstract class StockDatabase : RoomDatabase() {
@@ -565,6 +565,13 @@ abstract class StockDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_28_29 = object : androidx.room.migration.Migration(28, 29) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `real_positions` ADD COLUMN `accountId` TEXT NOT NULL DEFAULT 'main'")
+                Log.i(TAG, "✅ v28→v29 迁移完成：real_positions +accountId（多账号持仓：量化持仓/华宝/同花顺…）")
+            }
+        }
+
         fun getInstance(context: Context): StockDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -572,7 +579,7 @@ abstract class StockDatabase : RoomDatabase() {
                     StockDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28)
+                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29)
                     .fallbackToDestructiveMigration()
                     .addCallback(destructiveCallback)
                     .build()

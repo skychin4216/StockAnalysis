@@ -64,7 +64,9 @@ def main() -> int:
     title = "📊 Pipeline 回测结论（9.3万样本，反向）"
     content = "\n".join(lines)
     cfg = DI.load_notify_cfg()
-    n = P.push(title, content, cfg, kind="candidates")
+    # 2026-09-23 用户口径：股票 Tab 只收「选股结果 + 表格 + 按需 xlsx」，
+    # 回测结论属分析噪音 → relay=False 只走 push+，不进 APK 股票 Tab。
+    n = P.push(title, content, cfg, kind="notice", relay=False)
     print("★ 回测结论推送返回（成功设备数）: %d" % n)
     print("（0 表示未送达，检查中继；>0 表示已写入股票 Tab）")
     return 0

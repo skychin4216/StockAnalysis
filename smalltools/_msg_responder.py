@@ -39,6 +39,7 @@ import os
 import sys
 import time
 import datetime
+import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCK = os.path.join(HERE, "_msg_responder.lock")
@@ -92,6 +93,17 @@ def _release_lock() -> None:
                     os.remove(LOCK)
     except Exception:
         pass
+
+
+def _strip_md_headers(s: str) -> str:
+    """去掉「### 分析结论」这类 Markdown 标题与开头分隔线（2026-09-23 用户口径：
+    对话里不需要标题装饰，直接给结论文本）。"""
+    if not s:
+        return s
+    lines = [l for l in s.splitlines()
+             if not l.strip().startswith("#") and l.strip() not in ("---", "***", "___")]
+    out = "\n".join(lines).strip()
+    return out or s.strip()
 
 
 def _detail_of(result: dict) -> str:
@@ -226,29 +238,76 @@ class Responder:
             body = open(path, "rb").read()
             R.put_bytes(conf, key, body, content_type=
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            files = [{"name": base, "key": key, "type": "xlsx", "size": len(body)}]
+            up_kb = len(body) / 1024.0
+
+            # 2026-09-23 用户口径：长图与 XLSX 同改**按需**——顺带上传同一轮的分段 PNG
+            #（文件名含同一时间戳 _YYYYMMDD_HHMMSS，按它配对）。股票 Tab 平时只收
+            # 结构化表格（~13KB 压缩数据），点「导出」才花流量拉图。
+            ts_m = _re.search(r"(\d{8}_\d{6})", stem)
+            if ts_m:
+                pngs = sorted(glob.glob(_os.path.join(d, "*%s*.png" % ts_m.group(1))),
+                              key=_os.path.getmtime)
+                for pp in pngs:
+                    try:
+                        pb = _os.path.basename(pp)
+                        pk = "stockanalysis/bridge/files/%s" % pb  # 文件名本身 ASCII
+                        img = open(pp, "rb").read()
+                        if len(img) > 8 * 1024 * 1024:
+                            continue
+                        R.put_bytes(conf, pk, img, content_type="image/png")
+                        files.append({"name": pb, "key": pk,
+                                      "type": "image", "size": len(img)})
+                        up_kb += len(img) / 1024.0
+                    except Exception as e:  # noqa: BLE001
+                        _log("   ↳ PNG 上传失败 %s: %s" % (pp, e))
 
             # 以 kind=candidates 回传：APK 的 appendStockFiles 直接消费，
             # 复用已有附件逻辑，不再新增一套消息类型。
             try:
                 import push_channel as PC
-                PC.relay_push("XLSX 已就绪（按需导出）",
-                              "文件：%s\n大小 %.1f KB\n请在 APK「股票」Tab 点击下载。" %
-                              (base, len(body) / 1024.0),
-                              {}, kind="candidates",
-                              payload={"files": [{"name": base, "key": key,
-                                                  "type": "xlsx", "size": len(body)}]})
+                PC.relay_push("XLSX + 分段长图已就绪（按需导出）",
+                              "共 %d 个文件（XLSX×1 + 长图×%d），%.0f KB\n"
+                              "请在 APK「股票」Tab 点击下载，点图可缩放。" %
+                              (len(files), len(files) - 1, up_kb),
+                              {}, kind="candidates", payload={"files": files})
             except Exception as e:  # noqa: BLE001
                 _log("   ↳ 中继回传失败: %s" % e)
             self.svc.reply_msg(msg_id,
-                               "✅ 已上传 %s（%.1f KB）→ APK「股票」Tab 可下载" %
-                               (base, len(body) / 1024.0))
-            _log("   ↳ 按需导出完成: %s (%.1f KB)" % (key, len(body) / 1024.0))
+                               "✅ 已上传 %d 个文件（%.0f KB）→ APK「股票」Tab 可下载" %
+                               (len(files), up_kb))
+            _log("   ↳ 按需导出完成: %d 个文件 (%.0f KB)" % (len(files), up_kb))
         except Exception as e:  # noqa: BLE001
             try:
                 self.svc.reply_msg(msg_id, "⚠️ 导出失败: %s" % e)
             except Exception:
                 pass
             _log("   ↳ 导出失败: %s" % e)
+
+    # ── 实仓一键推送（2026-09-23 用户需求 ③）──
+    def _handle_push_holdings(self, msg_id: str) -> None:
+        """读 data/_holdings.json → 与选股**同一套列**推送到 APK「股票」Tab。
+
+        为什么走确定性逻辑而不是 LLM：结果必须可预期（模型可能编造路径/结果）。
+        列口径完全复用 `_push_holdings.py`（内部复用 _publish_candidates 的统一表）。
+        """
+        import subprocess
+        try:
+            p = subprocess.run(
+                [sys.executable, os.path.join(HERE, "_push_holdings.py")],
+                capture_output=True, text=True, timeout=240, cwd=HERE)
+            out = [l for l in (p.stdout or "").strip().splitlines() if l.strip()]
+            ok = (p.returncode == 0)
+            last = out[-1] if out else ("exit=%d" % p.returncode)
+            # 脚本自身已带 ✓/✗ 前缀，这里不再叠加 ✅（避免「✅ ✓ …」重复）
+            self.svc.reply_msg(msg_id, last if ok else ("⚠️ " + last))
+            _log("   ↳ 实仓推送: %s" % last)
+        except Exception as e:  # noqa: BLE001
+            try:
+                self.svc.reply_msg(msg_id, "⚠️ 实仓推送失败：%s" % e)
+            except Exception:  # noqa: BLE001
+                pass
+            _log("   ↳ 实仓推送失败: %s" % e)
 
     # ── 对话上下文（2026-09-22 新增）──
     def _recent_context(self, exclude_id: str, n: int = 6) -> str:
@@ -282,6 +341,26 @@ class Responder:
         return "\n".join(lines[-n * 2:])
 
     # ── 单条消息 ──
+    # 并发上限：agent 分析是重 IO（LLM 多轮），同时最多 2 条，防 provider 打满
+    _INFLIGHT = threading.Semaphore(2)
+
+    def _handle_safe(self, m: dict) -> None:
+        """线程包装：异常兜底并告知用户（2026-09-23 异步化）。
+
+        背景：原先单线程逐条处理，实测一条 agent 卡死（LLM 无超时）把轮询线程
+        阻塞 2 小时+，期间所有 APK 指令零响应 —— 用户反馈「没反应/很久才反应」。
+        现拉到消息先 done_msg 占位（防重复拉取），再丢线程处理。
+        """
+        try:
+            with Responder._INFLIGHT:
+                self.handle(m)
+        except Exception as e:  # noqa: BLE001
+            _log("单条处理失败: %s" % e)
+            try:
+                self.svc.reply_msg(m.get("id") or "", "⚠️ 处理异常：%s" % e)
+            except Exception:  # noqa: BLE001
+                pass
+
     def handle(self, m: dict) -> None:
         msg_id = (m.get("id") or "")
         content = (m.get("content") or "").strip()
@@ -296,6 +375,18 @@ class Responder:
             except Exception:
                 pass
             return
+
+        # ① 统一秒级 ACK —— **所有指令（含确定性指令）**先回「正在分析 ...」。
+        #   ★ 2026-09-24 用户反馈：/pushholdings、/export 这类确定性指令原先在 ACK
+        #   之前 return，要跑 1~3 分钟（跑脚本/上传 COS）才有结果 → 用户以为没响应。
+        #   现统一先占位；APK 端在结果到达时**原地更新**该行（见 RemoteControlPanel
+        #   pendingAnalysisRefs），所以不会多出一条噪音。
+        if self.ack:
+            try:
+                self.svc.reply_msg(msg_id, "正在分析 ...")
+                _log("   ↳ ACK 已回")
+            except Exception as e:  # noqa: BLE001
+                _log("   ↳ ACK 失败（不影响后续）: %s" % e)
 
         # ── 确定性指令（**不进 LLM**）：省 token，且结果必须可预期 ──
         # 「上传哪个文件」这种事不该让模型决定 —— 模型可能选错、也可能编造路径。
@@ -313,18 +404,13 @@ class Responder:
             self._handle_review(msg_id, content)
             return
 
-        # ① 秒级 ACK —— 先让人知道收到了（reply_msg 可重复调用，见模块文档）
-        if self.ack:
-            try:
-                self.svc.reply_msg(
-                    msg_id,
-                    "⏳ 已收到「%s」\n正在分析，请稍候…" % short,
-                )
-                _log("   ↳ ACK 已回")
-            except Exception as e:  # noqa: BLE001
-                _log("   ↳ ACK 失败（不影响后续）: %s" % e)
+        # ★ 2026-09-23：实仓一键推送（确定性指令，不进 LLM）。
+        #   用户需求 ③：实仓也要推送到 APK「股票」Tab，且填全主力/PE/PEG 等列。
+        if content.lower().startswith("/pushholdings") or content.strip() in ("推送实仓", "推送实仓到股票"):
+            self._handle_push_holdings(msg_id)
+            return
 
-        # ② 真 AI 分析
+        # ② 真 AI 分析（ACK 已在上方统一发出）
         if self.run_agent_plan is None:
             self.svc.reply_msg(msg_id, "⚠️ agent_loop 不可用，无法自动分析，请稍后在 PC 侧处理。")
             return
@@ -360,7 +446,8 @@ class Responder:
             return
 
         if result.get("ok"):
-            reply = (result.get("conclusion") or "").strip()
+            # 2026-09-23 用户口径：剥掉「### 分析结论」等 Markdown 标题装饰
+            reply = _strip_md_headers((result.get("conclusion") or "").strip())
             if not reply:
                 reply = "（已执行完毕，无文本结论，详见日志 Tab）"
         else:
@@ -393,10 +480,15 @@ class Responder:
             else:
                 idle_rounds += 1
             for m in msgs:
+                # ★ 2026-09-23：先标记 done 再异步处理 —— 单条 agent 卡死不再阻塞
+                # 轮询线程。reply_msg 只按 id 查找、不检查状态（data_service.py），
+                # 先 done 不影响回复写回。
                 try:
-                    self.handle(m)
-                except Exception as e:  # noqa: BLE001
-                    _log("单条处理失败: %s" % e)
+                    self.svc.done_msg(m.get("id") or "")
+                except Exception:  # noqa: BLE001
+                    pass
+                threading.Thread(target=self._handle_safe, args=(m,),
+                                 daemon=True).start()
             if once:
                 _log("--once：处理完毕，退出")
                 return

@@ -38,6 +38,8 @@ data class RealPositionEntity(
     // （用户反馈"实仓 PE/PB 是空的"）。与 pe 同源（东财 f23）。
     val pb: Double = 0.0,             // 市净率
     val turnoverRate: Double = 0.0,   // 换手率
+    // 2026-09-24 多账号持仓：main=量化持仓（主账户）；其余为其他券商/账号（华宝/同花顺…）
+    val accountId: String = "main",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
@@ -88,6 +90,12 @@ interface RealPositionDao {
 
     @Query("SELECT * FROM real_positions ORDER BY updatedAt DESC")
     suspend fun getAll(): List<RealPositionEntity>
+
+    @Query("SELECT * FROM real_positions WHERE isActive = 1 AND accountId = :accountId ORDER BY updatedAt DESC")
+    suspend fun getAllActiveByAccount(accountId: String): List<RealPositionEntity>
+
+    @Query("SELECT COUNT(*) FROM real_positions WHERE isActive = 1 AND accountId = :accountId")
+    suspend fun getActiveCountByAccount(accountId: String): Int
 
     @Query("SELECT COALESCE(MAX(id), 0) FROM real_positions")
     suspend fun getMaxId(): Long

@@ -102,6 +102,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     /** 回放历史时置位：此期间的 addMsgRow 不再重复落盘（否则会自我叠加） */
     private var restoring = false
 
+    /** 「正在分析 ...」占位行的 view 引用（结果到达时原地更新，不新增一条）。 */
+    private var pendingAnalysisRefs: MutableList<TextView>? = null
+
     private companion object {
         const val CAT_CHAT = "chat"   // 对话（我 / CodeBuddy）
         const val CAT_LOG = "log"     // PC 端 exe 任务日志
@@ -113,6 +116,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         const val PC_LOG_PREFIX = "🖥"
 
         /** 「股票」Tab 的来源标签；PC 推送的选股结果用它标记。 */
+
+        /** PC 端「正在分析」占位文案（与 _msg_responder.py 的 ACK 保持一致）。 */
+        const val PC_ANALYZING = "正在分析 ..."
         const val STOCK_PREFIX = "🎯"
 
         /**
@@ -294,7 +300,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         }
         listOf(
             "对话" to CAT_CHAT,
-            "股票" to CAT_STOCK,
+            "量化精选" to CAT_STOCK,
             "日志" to CAT_LOG,
         ).forEach { (label, cat) ->
             tabs.addView(TextView(context).apply {
@@ -379,7 +385,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // 输入行：放在会话区**下方**，与微信/QQ 一致
         val inputRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         msgInput = EditText(context).apply {
-            hint = "输入指令…（发送后由 PC 端 CodeBuddy 处理并回复）"
+            hint = "输入指令…（发送后由 PC 处理并回复）"
             textSize = 13f
             setSingleLine(false)
             maxLines = 3
@@ -511,7 +517,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 if (j.optBoolean("ok", false)) {
                     // 已送达后淡出（4 秒），不长期占用视觉
                     setStatus(refs, "✅ 已送达", 0xFF7CB342.toInt(), clearAfterMs = 4000)
-                    Toast.makeText(context, "已发送给 CodeBuddy", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "已发送", Toast.LENGTH_SHORT).show()
                 } else {
                     val err = j.optString("error", "未知错误")
                     setStatus(refs, "❌ 失败：$err", 0xFFC62828.toInt())
@@ -543,8 +549,29 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     for (i in 0 until msgs.length()) {
                         val m = msgs.getJSONObject(i)
                         // content = 结论 → 对话（一行摘要）；detail = 过程 → 日志（逐行）
-                        addMsgRow(m.optString("content"), prefix = "CodeBuddy:",
-                            category = CAT_CHAT, fromApk = false)
+                        // ★ 2026-09-23 用户口径：去掉「CodeBuddy:」前缀；PC 的
+                        //   「正在分析 ...」占位行在结果到达时**原地更新**（微信式）。
+                        val text = m.optString("content")
+                        if (text == PC_ANALYZING && pendingAnalysisRefs != null) {
+                            // 重复占位，忽略
+                        } else if (text == PC_ANALYZING) {
+                            // 占位行：不持久化（结果到达时原地更新并另行落历史）
+                            pendingAnalysisRefs = addMsgRow(text, prefix = "",
+                                category = CAT_CHAT, fromApk = false, persist = false)
+                        } else if (pendingAnalysisRefs != null) {
+                            val refs = pendingAnalysisRefs!!
+                            if (refs.size >= 2) {
+                                refs[0].text = text                 // 时间线：完整
+                                refs[1].text = summarize(text, "")  // 对话：一行摘要
+                            } else {
+                                refs.forEach { it.text = text }
+                            }
+                            pendingAnalysisRefs = null
+                            appendHistory(text, "", CAT_CHAT, fromApk = false)
+                        } else {
+                            addMsgRow(text, prefix = "",
+                                category = CAT_CHAT, fromApk = false)
+                        }
                         val detail = m.optString("detail")
                         if (detail.isNotBlank()) {
                             detail.split("\n").filter { it.isNotBlank() }.forEach { line ->
@@ -645,7 +672,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             }
             // 一行摘要也进**日志**（不进对话）—— 让「对话」只剩真正的问答。
             if (title.isNotBlank()) {
-                addMsgRow("$title（${list.length()} 只）→ 见「股票」Tab", prefix = STOCK_PREFIX,
+                addMsgRow("$title（${list.length()} 只）→ 见「量化精选」Tab", prefix = STOCK_PREFIX,
                     category = CAT_LOG, fromApk = false)
             }
             // ★ 2026-09-22：附件（合并长图 PNG / XLSX）—— 这是本轮新增的主通道。
@@ -662,7 +689,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         if (lines.isEmpty()) return
         for (line in lines) addStockPick(code = line, ts = ts)
         if (title.isNotBlank()) {
-            addMsgRow("$title（${lines.size} 只）→ 见「股票」Tab", prefix = STOCK_PREFIX,
+            addMsgRow("$title（${lines.size} 只）→ 见「量化精选」Tab", prefix = STOCK_PREFIX,
                 category = CAT_LOG, fromApk = false)
         }
     }
@@ -942,17 +969,24 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setPadding(5.dp(), 5.dp(), 5.dp(), 5.dp())
             background = rnd(if (isHead) 0xFFD6E4F0.toInt() else 0xFFFFFFFF.toInt(), 4.dp())
             for (v in vals) {
+                val multi = v.contains("\n")
                 addView(TextView(context).apply {
                     text = v.ifBlank { "—" }
                     textSize = 11f
                     if (isHead) setTypeface(null, Typeface.BOLD)
                     setTextColor(if (isHead) 0xFF37474F.toInt() else 0xFF263238.toInt())
-                    setSingleLine(true)
-                    setHorizontallyScrolling(true)
+                    if (multi) {
+                        // 国家队列（国/基/社/北）用 \n 分行 → 允许换行，避免被单行截断
+                        setHorizontallyScrolling(false)
+                        maxLines = 6
+                    } else {
+                        setSingleLine(true)
+                        setHorizontallyScrolling(true)
+                    }
                     enableCopy()
                     setPadding(5.dp(), 0, 5.dp(), 0)
                 }, LinearLayout.LayoutParams(
-                    if (v.length > 6) 98.dp() else 74.dp(),
+                    if (multi) 120.dp() else (if (v.length > 6) 98.dp() else 74.dp()),
                     ViewGroup.LayoutParams.WRAP_CONTENT))
             }
         }
@@ -1046,13 +1080,16 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                         if (bmp == null) {
                             status.text = "❌ 图片解码失败"
                         } else {
-                            card.addView(ImageView(context).apply {
+                            val iv = ImageView(context).apply {
                                 setImageBitmap(bmp)
                                 adjustViewBounds = true
                                 setPadding(0, 6.dp(), 0, 0)
-                            }, LinearLayout.LayoutParams(
+                                isClickable = true
+                                setOnClickListener { showZoomDialog(bmp) }
+                            }
+                            card.addView(iv, LinearLayout.LayoutParams(
                                 MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-                            status.text = "🖼 长图已加载（%.0f KB）".format(bytes.size / 1024.0)
+                            status.text = "🖼 长图已加载（%.0f KB，点图放大）".format(bytes.size / 1024.0)
                         }
                     }
 
@@ -1098,6 +1135,17 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         bump(CAT_STOCK)
         renderTabs()
         autoScroll()
+    }
+
+    /** 全屏看图（pinch 缩放 / 双击放大 / 单击关闭）—— 微信式体验。 */
+    private fun showZoomDialog(bmp: android.graphics.Bitmap) {
+        val dialog = android.app.Dialog(context, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val iv = ZoomImageView(context).apply {
+            setImageBitmap(bmp)
+            onTap = { dialog.dismiss() }
+        }
+        dialog.setContentView(iv, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        dialog.show()
     }
 
     /**
@@ -1197,7 +1245,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             val arr = loadStocks()
             if (arr.length() == 0) {
                 chatBoxes[CAT_STOCK]?.addView(TextView(context).apply {
-                    text = "暂无选股记录。\nPC 端推送选股结果（kind=candidates）后会自动出现在这里，并保留在本地。"
+                    text = "暂无量化精选记录。\nPC 端推送选股结果（kind=candidates）后会自动出现在这里，并保留在本地。"
                     textSize = 11f
                     setTextColor(0xFF90A4AE.toInt())
                     setPadding(8.dp(), 14.dp(), 8.dp(), 14.dp())

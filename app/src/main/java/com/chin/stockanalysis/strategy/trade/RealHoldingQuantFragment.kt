@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import android.webkit.WebView
+import android.os.Bundle
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
@@ -40,6 +41,24 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
 
     companion object {
         private const val TAG = "RealHolding"
+        const val ARG_ACCOUNT_ID = "account_id"
+        const val ARG_ACCOUNT_LABEL = "account_label"
+        fun newInstance(accountId: String, label: String) = RealHoldingQuantFragment().apply {
+            arguments = Bundle().apply {
+                putString(ARG_ACCOUNT_ID, accountId)
+                putString(ARG_ACCOUNT_LABEL, label)
+            }
+        }
+    }
+
+    /** 多账号：当前持仓所属账户（main=量化持仓主账户；其余为其他券商/账号 ID1/ID2…） */
+    private var accountId: String = "main"
+    private var accountLabel: String = "量化持仓"
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        accountId = arguments?.getString(ARG_ACCOUNT_ID) ?: "main"
+        accountLabel = arguments?.getString(ARG_ACCOUNT_LABEL) ?: if (accountId == "main") "量化持仓" else accountId
     }
 
     /** 截图选择器（用于 OCR 导入） */
@@ -221,8 +240,8 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
     /** 清空真实持仓（从 realPositionDao 删除，而非 strategyTradeOrderDao） */
     private fun confirmClearRealPositions() {
         AlertDialog.Builder(requireContext())
-            .setTitle("🧹 清空真实持仓")
-            .setMessage("确定要清空所有真实持仓记录吗？此操作不可撤销。")
+            .setTitle("🧹 清空 $accountLabel")
+            .setMessage("确定要清空当前账号（${accountLabel}）的全部持仓记录吗？此操作不可撤销。")
             .setPositiveButton("确定") { _, _ ->
                 viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                     try {
@@ -233,8 +252,8 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                         }
                         withContext(Dispatchers.Main) {
                             refreshPositions()
-                            statusTv.text = "✅ 真实持仓已清空 (${positions.size} 只)"
-                            Toast.makeText(requireContext(), "真实持仓已清空", Toast.LENGTH_SHORT).show()
+                            statusTv.text = "✅ ${accountLabel} 已清空 (${positions.size} 只)"
+                            Toast.makeText(requireContext(), "${accountLabel} 已清空", Toast.LENGTH_SHORT).show()
                         }
                         // 清空属于重大持仓变更 → 自动 force 上传云端（PC 盘中守护 ≤10 分钟感知）
                         try {
@@ -254,8 +273,10 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
     override fun confirmAndClearPositions() = confirmClearRealPositions()
 
     override fun buildUI() {
-        addTitleRow(getString(com.chin.stockanalysis.R.string.real_holding_title), textSize = 18f)
-        rootLayout.addView(createProgressRow())
+        // 2026-09-23 用户要求：与三周期用**同一套 UI API** —— 标题字号 / 日志面板 /
+        // 按钮行 / 内容滚动区 全部对齐（此前实仓用 18f 标题 + createProgressRow，样式不一致）。
+        addTitleRow("📌 $accountLabel")
+        rootLayout.addView(createExecLogPanel())
         rootLayout.addView(createButtonRow())
         addSeparator()
         rootLayout.addView(createContentScrollArea())
@@ -283,6 +304,8 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
 
     /** 执行实仓分析 Pipeline */
     private fun runRealHoldingPipeline() {
+        // 2026-09-24 多账号：分析前锁定当前账号，RealHoldingAnalysisNode 据此只读该账号持仓
+        com.chin.stockanalysis.strategy.topology.nodes.RealHoldingAnalysisNode.currentAccountId = accountId
         runDagPipeline(
             holdingPeriod = HoldingPeriod.MID,
             useCaseId = "real_holding",
@@ -419,11 +442,13 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             db.strategyTradeOrderDao().getRecent(500)
         }.filter { it.status == "BUYING" || it.status == "PENDING" || it.status == "HOLDING" }
         val realPositions = withContext(Dispatchers.IO) {
-            db.realPositionDao().getAllActive()
+            db.realPositionDao().getAllActiveByAccount(accountId)
         }
         val pickDate = TradingDayPickerView.recentTradingDay(browsingDate).format(DATE_FMT)
+        // 2026-09-24 多账号：选股（Pipeline 结果）仅主账户「量化持仓」展示；子账号靠 PC 推送
         val picks = withContext(Dispatchers.IO) {
-            db.userWatchlistDao().getBySourceAndDate("RealHolding", pickDate)
+            if (accountId == "main") db.userWatchlistDao().getBySourceAndDate("RealHolding", pickDate)
+            else emptyList()
         }
         var h = 17
         for (o in orders) { h = h * 31 + o.id.hashCode(); h = h * 31 + (o.stockCode ?: "").hashCode() }
@@ -539,8 +564,10 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
 
         // 读取选股（Pipeline 选出的股票存在 user_watchlist）
         val pickDate = TradingDayPickerView.recentTradingDay(browsingDate).format(DATE_FMT)
+        // 2026-09-24 多账号：选股（Pipeline 结果）仅主账户「量化持仓」展示；子账号靠 PC 推送
         val picks = withContext(Dispatchers.IO) {
-            db.userWatchlistDao().getBySourceAndDate("RealHolding", pickDate)
+            if (accountId == "main") db.userWatchlistDao().getBySourceAndDate("RealHolding", pickDate)
+            else emptyList()
         }
 
         if (realPositions.isEmpty() && picks.isEmpty()) {
@@ -621,10 +648,42 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         if (orders.isNotEmpty()) {
             addPortfolioDisciplineCard(container, ctx, orders, priceMap, dates)
         }
-        // ── 真实持仓区（表格格式，参考其他周期） ──
+        // ── 真实持仓区（统一持仓明细表，与三周期 100% 同 UI） ──
         if (orders.isNotEmpty()) {
             android.util.Log.i(TAG, "📋 buildRealHoldingReport: rendering ${orders.size} real positions as table")
-            buildOrderTableView(container, ctx, orders, dates, priceMap, "真实持仓", "#1565C0")
+            val rhRows = orders.map { o ->
+                QuantFragmentBase.Companion.HoldingRow(o.stockCode, o.stockName, o.tradeDate, o.buyPrice, o.quantity, ref = o)
+            }
+            val rhTable = buildHoldingTable(
+                ctx = ctx,
+                orders = rhRows,
+                dates = dates,
+                priceMap = priceMap,
+                sellAction = { row ->
+                    val code6 = row.stockCode.takeLast(6)
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        val pos = try {
+                            StockDatabase.getInstance(ctx).realPositionDao()
+                                .getAllActiveByAccount(accountId)
+                                .firstOrNull { it.stockCode.takeLast(6) == code6 }
+                        } catch (_: Exception) { null }
+                        withContext(Dispatchers.Main) {
+                            if (pos != null) showSellRealPositionForm(pos)
+                            else Toast.makeText(ctx, "未找到该实仓记录（可能未登记）", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+                clearAction = { confirmClearRealPositions() },
+                refreshAction = { refreshPositions() },
+                titleColor = "#1565C0",
+                sectionTitle = accountLabel,
+                onNameClick = { row ->
+                    com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
+                        this@RealHoldingQuantFragment, row.stockCode, row.stockName, price = row.buyPrice
+                    )
+                }
+            )
+            container.addView(rhTable)
         }
 
         // ── 选股区（Pipeline 选出的股票） ──
@@ -674,156 +733,9 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
     }
 
     /**
-     * 构建持仓表格视图（参考 QuantFragmentBase.renderOrderTable 格式）
-     * 显示：标题行（总持仓 X 只 + 总盈亏）+ 多日价格表格
+     * 真实持仓明细表已统一走基类共享 [QuantFragmentBase.buildHoldingTable]（见 [buildRealHoldingReport]），
+     * 与三周期 100% 同 UI，本类不再维护重复实现。
      */
-    private fun buildOrderTableView(
-        container: LinearLayout,
-        ctx: android.content.Context,
-        orders: List<StrategyTradeOrderEntity>,
-        dates: List<String>,
-        priceMap: Map<String, Map<String, Double>>,
-        sectionTitle: String,
-        titleColor: String
-    ) {
-        val lastDate = dates.lastOrNull() ?: browsingDate.format(DATE_FMT)
-        var totalCost = 0.0; var totalValue = 0.0
-        for (order in orders) {
-            totalCost += order.buyPrice * order.quantity
-            val lastPrice = priceMap[order.stockCode]?.get(lastDate) ?: order.buyPrice
-            totalValue += lastPrice * order.quantity
-        }
-        val totalPnl = totalValue - totalCost
-        val totalPnlPct = if (totalCost > 0) (totalPnl / totalCost * 100) else 0.0
-        val pnlColor = if (totalPnl >= 0) "#D32F2F" else "#2E7D32"
-        val pnlStr = "${if (totalPnl >= 0) "+" else ""}¥${"%.0f".format(totalPnl)} (${"%.2f".format(totalPnlPct)}%)"
-
-        // 标题行
-        val titleRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding(0, 2, 0, 2)
-        }
-        titleRow.addView(TextView(ctx).apply {
-            text = "📌 $sectionTitle"
-            textSize = 12f; setTextColor(Color.parseColor(titleColor))
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        titleRow.addView(TextView(ctx).apply {
-            text = "总持仓 ${orders.size} 只"
-            textSize = 10f; setTextColor(Color.parseColor("#666666"))
-            setPadding(0, 0, 6, 0)
-        })
-        titleRow.addView(TextView(ctx).apply {
-            text = "清空"
-            textSize = 10f; setTextColor(Color.parseColor("#C62828"))
-            setPadding(0, 0, 6, 0)
-            isClickable = true
-            setOnClickListener { confirmClearRealPositions() }
-        })
-        titleRow.addView(TextView(ctx).apply {
-            text = "总盈亏 $pnlStr"
-            textSize = 10f; setTextColor(Color.parseColor(pnlColor))
-            setPadding(0, 0, 4, 0)
-        })
-        titleRow.addView(TextView(ctx).apply {
-            text = "🔄"; textSize = 14f
-            setTextColor(Color.parseColor("#1976D2"))
-            isClickable = true; setOnClickListener { refreshPositions() }
-        })
-        container.addView(titleRow)
-
-        // 多日价格表格
-        val scroll = android.widget.HorizontalScrollView(ctx).apply {
-            isHorizontalScrollBarEnabled = true
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        }
-        val table = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-
-        // 表头
-        val headerRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; setPadding(0, 2, 0, 4)
-            setBackgroundColor(Color.parseColor("#EEEEEE"))
-        }
-        for (header in listOf("股票", "买入日", "成本"))
-            headerRow.addView(makeCell(ctx, header, 60, "#666666", 10f, bold = true))
-        headerRow.addView(makeCell(ctx, "持仓", 45, "#666666", 9f, bold = true))
-        for (date in dates)
-            headerRow.addView(makeCell(ctx, date.takeLast(5), 72, "#666666", 10f, bold = true))
-        table.addView(headerRow)
-
-        // 每只股票一行
-        for (order in orders) {
-            val row = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL; setPadding(0, 2, 0, 2)
-            }
-            // 股票名/代码
-            val nameCell = LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(dpToPx(60), LinearLayout.LayoutParams.WRAP_CONTENT)
-            }
-            nameCell.addView(TextView(ctx).apply {
-                text = order.stockName; textSize = 9f
-                setTextColor(Color.parseColor("#1A1A2E"))
-                maxLines = 1; isSingleLine = true
-            })
-            nameCell.addView(TextView(ctx).apply {
-                // order.stockCode 现为带前缀口径（与 priceMap 对齐），展示时只取 6 位数字
-                text = order.stockCode.takeLast(6); textSize = 8f
-                setTextColor(Color.parseColor("#999999"))
-            })
-            row.addView(nameCell)
-            // 买入日
-            row.addView(makeCell(ctx, order.tradeDate.takeLast(5), 60, "#333333", 9f))
-            // 成本
-            row.addView(makeCell(ctx, "¥${"%.1f".format(order.buyPrice)}", 60, "#333333", 9f))
-            // 持仓天数
-            val buyDate = try { java.time.LocalDate.parse(order.tradeDate) } catch (_: Exception) { java.time.LocalDate.now() }
-            val daysHeld = java.time.temporal.ChronoUnit.DAYS.between(buyDate, java.time.LocalDate.now()).toInt().coerceAtLeast(0)
-            row.addView(makeCell(ctx, "${daysHeld}天", 45, "#333333", 9f))
-            // 每日价格
-            for (date in dates) {
-                val price = priceMap[order.stockCode]?.get(date)
-                val prevIdx = dates.indexOf(date) - 1
-                val prevPrice = if (prevIdx >= 0) priceMap[order.stockCode]?.get(dates[prevIdx]) else null
-                val changeStr = if (price != null && prevPrice != null && prevPrice > 0) {
-                    val chg = (price - prevPrice) / prevPrice * 100
-                    "${if (chg >= 0) "+" else ""}${"%.1f".format(chg)}%"
-                } else if (price != null) {
-                    "¥${"%.1f".format(price)}"
-                } else { "-" }
-                val chgColor = when {
-                    price == null -> "#999999"
-                    prevPrice == null -> "#333333"
-                    price > prevPrice -> "#D32F2F"
-                    price < prevPrice -> "#2E7D32"
-                    else -> "#333333"
-                }
-                row.addView(makeCell(ctx, changeStr, 72, chgColor, 9f))
-            }
-            table.addView(row)
-        }
-        scroll.addView(table)
-        container.addView(scroll)
-    }
-
-    /** 构建表格单元格 */
-    private fun makeCell(
-        ctx: android.content.Context, text: String, widthDp: Int,
-        color: String, textSize: Float, bold: Boolean = false
-    ): TextView {
-        return TextView(ctx).apply {
-            this.text = text; this.textSize = textSize
-            setTextColor(Color.parseColor(color))
-            if (bold) setTypeface(null, android.graphics.Typeface.BOLD)
-            val w = (widthDp * ctx.resources.displayMetrics.density).toInt()
-            layoutParams = LinearLayout.LayoutParams(w, LinearLayout.LayoutParams.WRAP_CONTENT)
-        }
-    }
 
     /**
      * 按持仓天数归类周期，边界与 [HoldingPeriod.holdingDays] 保持一致：
@@ -1033,7 +945,8 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 val entity = RealPositionEntity(
                     id = nextId,
                     stockCode = code, stockName = name, quantity = qty,
-                    avgBuyPrice = price, buyDate = date, periodType = period
+                    avgBuyPrice = price, buyDate = date, periodType = period,
+                    accountId = this@RealHoldingQuantFragment.accountId
                 )
                 db.realPositionDao().insert(entity)
                 android.util.Log.i(TAG, "📥 saveRealPosition: insert() returned, verifying...")
@@ -1699,7 +1612,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                             val uniquePositions = newPositions.mapIndexed { i, p ->
                                 val newId = baseId + i + 1
                                 android.util.Log.i(TAG, "   → insert[$i]: id=$newId ${p.stockName}(${p.stockCode}) qty=${p.quantity}")
-                                p.copy(id = newId)
+                                p.copy(id = newId, accountId = this@RealHoldingQuantFragment.accountId)
                             }
                             db.realPositionDao().insertAll(uniquePositions)
                             android.util.Log.i(TAG, "📥 insertAll: insertAll() returned, verifying...")

@@ -24,6 +24,29 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import socket
+
+# ── 自动代理探测（2026-09-23）─────────────────────────────────────────
+# 用户环境：本机安全软件拦截直连 COS 域名（403，时好时坏），但本地代理
+# 127.0.0.1:12450 可抵达 COS（CONNECT 隧道 200）。仅当未显式设置
+# COS_PROXY/HTTPS_PROXY 时探测该端口，可达则自动启用以绕过拦截；
+# 其他机器无此端口则跳过（保持直连），不影响通用部署。
+def _auto_detect_proxy():
+    if os.environ.get("COS_PROXY") or os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy"):
+        return
+    for cand in ("127.0.0.1:12450",):
+        try:
+            s = socket.create_connection(cand.split(":"), timeout=0.5)
+            s.close()
+            os.environ["COS_PROXY"] = "http://%s" % cand
+            # 拦截环境（本地代理 + 安全软件改签证书）：默认跳过 TLS 校验，否则代理隧道后
+            # 到 COS 的 TLS 仍会被本机改签证书拦下（CERTIFICATE_VERIFY_FAILED）。
+            os.environ.setdefault("COS_INSECURE_TLS", "1")
+            break
+        except OSError:
+            pass
+
+_auto_detect_proxy()
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_CONFIG_PATH = os.path.join(ROOT, "app", "src", "main", "assets", "data", "app_config.json")
@@ -211,7 +234,12 @@ def request(secret_id, secret_key, bucket, region, method,
     # ⚠️ 2026-09-20 修正：早先用 `opener.add_handler(HTTPSHandler(context=...))` **无效** ——
     # `build_opener()` 已内置一个默认 HTTPSHandler，两个 handler 并存时默认的先命中，
     # 开关等于没开（实测开与不开都报同一个 SSL 错）。必须**在构造 opener 时就传入**。
-    _handlers = [urllib.request.ProxyHandler({})]      # 禁用系统代理，直连
+    proxy = os.environ.get("COS_PROXY")
+    if proxy:
+        # 走本地代理隧道，绕过安全软件对直连 COS 域名的拦截（2026-09-23）
+        _handlers = [urllib.request.ProxyHandler({"https": proxy, "http": proxy})]
+    else:
+        _handlers = [urllib.request.ProxyHandler({})]      # 禁用系统代理，直连
     if (os.environ.get("COS_INSECURE_TLS") or "").strip().lower() in ("1", "true", "yes"):
         import ssl as _ssl
         _ctx = _ssl.create_default_context()

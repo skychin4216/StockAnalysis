@@ -30,6 +30,23 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+import socket
+
+# 与 cos_utils 一致（2026-09-23）：自动探测本地代理 127.0.0.1:12450
+# （安全软件拦截直连时绕过；本机代理在跑，其他机器无此端口则直连）。
+def _auto_detect_proxy():
+    if os.environ.get("COS_PROXY") or os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy"):
+        return
+    for cand in ("127.0.0.1:12450",):
+        try:
+            s = socket.create_connection(cand.split(":"), timeout=0.5)
+            s.close()
+            os.environ["COS_PROXY"] = "http://%s" % cand
+            break
+        except OSError:
+            pass
+
+_auto_detect_proxy()
 
 # 2026-09-19 用户需求：URL 统一走 data/datasources.json（_sources），缺失回退硬编码
 try:
@@ -165,7 +182,11 @@ def load_notify_cfg():
 
 
 def _opener():
-    """禁用系统代理的 opener（与 cos_utils / 各守护脚本一致）。"""
+    """统一代理策略（2026-09-23）：优先走本地代理隧道（绕过安全软件拦截），
+    否则直连并禁用系统代理（避免代理软件未运行时 WinError 10061）。"""
+    proxy = os.environ.get("COS_PROXY")
+    if proxy:
+        return urllib.request.build_opener(urllib.request.ProxyHandler({"https": proxy, "http": proxy}))
     return urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 

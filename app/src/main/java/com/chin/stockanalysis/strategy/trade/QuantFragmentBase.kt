@@ -1,5 +1,6 @@
 package com.chin.stockanalysis.strategy.trade
 
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
@@ -39,6 +40,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 /**
  * ## 量化交易 Fragment 基类
@@ -178,6 +180,189 @@ abstract class QuantFragmentBase : Fragment() {
     companion object {
         val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
         private const val TAG = "QuantFragmentBase"
+
+        /**
+         * 统一「持仓明细」数据载体（三周期 / 实仓 / ETF 共用同一套表格渲染）。
+         * stockCode 统一「带前缀」口径（sh/sz/bj），与 priceMap / getRealtime 全链路对齐。
+         * ref 透传原始实体（StrategyTradeOrderEntity / RealPositionEntity），供 sellAction 区分处理。
+         */
+        data class HoldingRow(
+            val stockCode: String,
+            val stockName: String,
+            val buyDate: String,
+            val buyPrice: Double,
+            val quantity: Int,
+            val ref: Any? = null
+        )
+
+        private fun mkHoldingCell(
+            ctx: Context, text: String, widthDp: Int, colorHex: String,
+            fontSize: Float, bold: Boolean = false
+        ): TextView = TextView(ctx).apply {
+            this.text = text
+            textSize = fontSize
+            setTextColor(Color.parseColor(colorHex))
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                (widthDp * ctx.resources.displayMetrics.density + 0.5f).toInt(),
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            setPadding(2, 4, 2, 4)
+            if (bold) setTypeface(null, Typeface.BOLD)
+        }
+
+        /**
+         * 统一持仓明细表（与实仓「真实持仓」表 100% 同 UI：股票/买入日/成本/持仓[X股/Y天]/操作[卖出]/逐日涨跌幅）。
+         * 三周期 + 实仓 + ETF 全部走这里，杜绝并行两套实现导致观感割裂。
+         *
+         * @param orders   持仓行（HoldingRow）
+         * @param dates    逐日列（升序，最多展示末 10 个交易日）
+         * @param priceMap code → date → 收盘价
+         * @param sellAction 点击「卖出」单元回调（三周期→showSellConfirmDialog；实仓/ETF→各自编辑清仓表单）
+         * @param clearAction 点击「清空」回调
+         * @param refreshAction 点击「🔄」回调
+         * @param showClear 是否显示「清空」（ETF 弹窗无整体清空，置 false）
+         * @param onNameClick 点击股票名回调（默认 null 不可点）
+         */
+        fun buildHoldingTable(
+            ctx: Context,
+            orders: List<HoldingRow>,
+            dates: List<String>,
+            priceMap: Map<String, Map<String, Double>>,
+            sellAction: (HoldingRow) -> Unit,
+            clearAction: () -> Unit,
+            refreshAction: () -> Unit,
+            titleColor: String = "#1A1A2E",
+            sectionTitle: String = "持仓",
+            showClear: Boolean = true,
+            onNameClick: ((HoldingRow) -> Unit)? = null
+        ): View {
+            val container = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+
+            // ── 总盈亏（末日收盘价计） ──
+            val lastDate = dates.lastOrNull() ?: LocalDate.now().format(DATE_FMT)
+            var totalCost = 0.0; var totalValue = 0.0
+            for (o in orders) {
+                totalCost += o.buyPrice * o.quantity
+                val lastPrice = priceMap[o.stockCode]?.get(lastDate) ?: o.buyPrice
+                totalValue += lastPrice * o.quantity
+            }
+            val totalPnl = totalValue - totalCost
+            val totalPnlPct = if (totalCost > 0) totalPnl / totalCost * 100 else 0.0
+            val pnlColor = if (totalPnl >= 0) "#D32F2F" else "#2E7D32"
+            val pnlStr = "${if (totalPnl >= 0) "+" else ""}¥${"%.0f".format(totalPnl)} (${"%.2f".format(totalPnlPct)}%)"
+
+            // ── 标题行 ──
+            val titleRow = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 2, 0, 2)
+            }
+            titleRow.addView(TextView(ctx).apply {
+                text = "📌 $sectionTitle"
+                textSize = 12f; setTextColor(Color.parseColor(titleColor))
+                setTypeface(null, Typeface.BOLD)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            titleRow.addView(TextView(ctx).apply {
+                text = "总持仓 ${orders.size} 只"; textSize = 10f
+                setTextColor(Color.parseColor("#666666")); setPadding(0, 0, 6, 0)
+            })
+            if (showClear) {
+                titleRow.addView(TextView(ctx).apply {
+                    text = "清空"; textSize = 10f; setTextColor(Color.parseColor("#C62828"))
+                    setPadding(0, 0, 6, 0); isClickable = true; setOnClickListener { clearAction() }
+                })
+            }
+            titleRow.addView(TextView(ctx).apply {
+                text = "总盈亏 $pnlStr"; textSize = 10f
+                setTextColor(Color.parseColor(pnlColor)); setPadding(0, 0, 4, 0)
+            })
+            titleRow.addView(TextView(ctx).apply {
+                text = "🔄"; textSize = 14f; setTextColor(Color.parseColor("#1976D2"))
+                isClickable = true; setOnClickListener { refreshAction() }
+            })
+            container.addView(titleRow)
+
+            // ── 表格 ──
+            val scroll = HorizontalScrollView(ctx).apply {
+                isHorizontalScrollBarEnabled = true
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            }
+            val table = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            val headerRow = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL; setPadding(0, 2, 0, 4)
+                setBackgroundColor(Color.parseColor("#EEEEEE"))
+            }
+            headerRow.addView(mkHoldingCell(ctx, "股票", 60, "#666666", 10f, bold = true))
+            headerRow.addView(mkHoldingCell(ctx, "买入日", 60, "#666666", 10f, bold = true))
+            headerRow.addView(mkHoldingCell(ctx, "成本", 60, "#666666", 10f, bold = true))
+            headerRow.addView(mkHoldingCell(ctx, "持仓", 58, "#666666", 9f, bold = true))
+            headerRow.addView(mkHoldingCell(ctx, "操作", 45, "#666666", 9f, bold = true))
+            for (date in dates) headerRow.addView(mkHoldingCell(ctx, date.takeLast(5), 72, "#666666", 10f, bold = true))
+            table.addView(headerRow)
+
+            for (o in orders) {
+                val row = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL; setPadding(0, 2, 0, 2)
+                }
+                // 股票名/代码
+                val nameCell = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        (60 * ctx.resources.displayMetrics.density + 0.5f).toInt(),
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
+                    gravity = Gravity.CENTER
+                }
+                nameCell.addView(TextView(ctx).apply {
+                    text = o.stockName; textSize = 9f; setTextColor(Color.parseColor("#1A1A2E"))
+                    maxLines = 1; isSingleLine = true
+                })
+                nameCell.addView(TextView(ctx).apply {
+                    text = o.stockCode.takeLast(6); textSize = 8f; setTextColor(Color.parseColor("#999999"))
+                })
+                if (onNameClick != null) {
+                    nameCell.isClickable = true
+                    nameCell.setOnClickListener { onNameClick(o) }
+                }
+                row.addView(nameCell)
+                // 买入日
+                row.addView(mkHoldingCell(ctx, o.buyDate.takeLast(5), 60, "#333333", 9f))
+                // 成本
+                row.addView(mkHoldingCell(ctx, "¥${"%.1f".format(o.buyPrice)}", 60, "#333333", 9f))
+                // 持仓：数量 + 天数
+                val buyDate = try { LocalDate.parse(o.buyDate) } catch (_: Exception) { LocalDate.now() }
+                val daysHeld = ChronoUnit.DAYS.between(buyDate, LocalDate.now()).toInt().coerceAtLeast(0)
+                row.addView(mkHoldingCell(ctx, "${o.quantity}股/${daysHeld}天", 58, "#333333", 9f))
+                // 操作：卖出
+                row.addView(mkHoldingCell(ctx, "卖出", 45, "#C62828", 9f).apply {
+                    isClickable = true; setOnClickListener { sellAction(o) }
+                })
+                // 逐日涨跌幅（首列显示收盘价，其余显示相对前一日涨跌）
+                for (date in dates) {
+                    val price = priceMap[o.stockCode]?.get(date)
+                    val prevIdx = dates.indexOf(date) - 1
+                    val prevPrice = if (prevIdx >= 0) priceMap[o.stockCode]?.get(dates[prevIdx]) else null
+                    val (txt, color) = if (price == null) {
+                        "-" to "#999999"
+                    } else if (prevPrice == null) {
+                        "¥${"%.1f".format(price)}" to "#333333"
+                    } else {
+                        val chg = (price - prevPrice) / prevPrice * 100
+                        "${if (chg >= 0) "+" else ""}${"%.1f".format(chg)}%" to
+                            (if (price > prevPrice) "#D32F2F" else "#2E7D32")
+                    }
+                    row.addView(mkHoldingCell(ctx, txt, 72, color, 9f))
+                }
+                table.addView(row)
+            }
+            scroll.addView(table)
+            container.addView(scroll)
+            return container
+        }
     }
 
     // ═══════════════════════════════════════════════════
@@ -2789,8 +2974,8 @@ abstract class QuantFragmentBase : Fragment() {
         }
     }
 
-    /** 编辑真实持仓表单（预填现有数据） */
-    private fun showEditRealPositionForm(position: RealPositionEntity) {
+    /** 编辑真实持仓表单（预填现有数据）。protected：实仓页行内「编辑」按钮复用（2026-09-23）。 */
+    protected fun showEditRealPositionForm(position: RealPositionEntity) {
         val ctx = requireContext()
         val container = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -2926,8 +3111,8 @@ abstract class QuantFragmentBase : Fragment() {
         }
     }
 
-    /** 卖出/减仓表单（输入卖出数量和卖出价格） */
-    private fun showSellRealPositionForm(position: RealPositionEntity) {
+    /** 卖出/减仓表单（输入卖出数量和卖出价格）。protected：实仓页行内「卖出」按钮复用（2026-09-23）。 */
+    protected fun showSellRealPositionForm(position: RealPositionEntity) {
         val ctx = requireContext()
         val container = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -4684,29 +4869,38 @@ abstract class QuantFragmentBase : Fragment() {
         dates: List<String>,
         priceMap: Map<String, Map<String, Double>>,
         sectionTitle: String,
-        titleColor: String = "#1A1A2E"
+        titleColor: String = "#1A1A2E",
+        sellAction: (HoldingRow) -> Unit = { row ->
+            val o = row.ref as? StrategyTradeOrderEntity
+            if (o != null) {
+                val lastDate = dates.lastOrNull() ?: browsingDate.format(DATE_FMT)
+                val lastPrice = priceMap[o.stockCode]?.get(lastDate) ?: o.buyPrice
+                showSellConfirmDialog(o, lastPrice)
+            }
+        },
+        clearAction: () -> Unit = { confirmAndClearPositions() },
+        onNameClick: ((HoldingRow) -> Unit)? = { row ->
+            val o = row.ref as? StrategyTradeOrderEntity
+            if (o != null) {
+                com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
+                    this@QuantFragmentBase, o.stockCode, o.stockName, price = o.buyPrice
+                )
+            }
+        }
     ) {
         val quantType = getQuantType()
-        val titlePrefix = if (positionTitlePrefix.isNotEmpty()) positionTitlePrefix else quantType
-        // 选股区标题简化：xxx量化选股
-        val displayTitle = if (sectionTitle == "选股") "选股" else sectionTitle
-        val fullTitle = if (titlePrefix.contains("量化")) "${titlePrefix}${displayTitle}" else "${titlePrefix}量化${displayTitle}"
-
-        // 计算总盈亏
-        val lastDate = dates.lastOrNull() ?: browsingDate.format(DATE_FMT)
-        var totalCost = 0.0; var totalValue = 0.0
-        for (order in orders) {
-            totalCost += order.buyPrice * order.quantity
-            val lastPrice = priceMap[order.stockCode]?.get(lastDate) ?: order.buyPrice
-            totalValue += lastPrice * order.quantity
-        }
-        val totalPnl = totalValue - totalCost
-        val totalPnlPct = if (totalCost > 0) (totalPnl / totalCost * 100) else 0.0
-        val pnlColor = if (totalPnl >= 0) "#D32F2F" else "#2E7D32"
-        val pnlStr = "${if (totalPnl >= 0) "+" else ""}¥${"%.0f".format(totalPnl)} (${"%.2f".format(totalPnlPct)}%)"
 
         // 固化持有收益（仅持仓区）
         if (sectionTitle == "持仓") {
+            val lastDate = dates.lastOrNull() ?: browsingDate.format(DATE_FMT)
+            var totalCost = 0.0; var totalValue = 0.0
+            for (order in orders) {
+                totalCost += order.buyPrice * order.quantity
+                val lastPrice = priceMap[order.stockCode]?.get(lastDate) ?: order.buyPrice
+                totalValue += lastPrice * order.quantity
+            }
+            val totalPnl = totalValue - totalCost
+            val totalPnlPct = if (totalCost > 0) totalPnl / totalCost * 100 else 0.0
             val tradeDateStr = browsingDate.format(DATE_FMT)
             val stockCodes = orders.joinToString(",") { it.stockCode }
             val appCtx = requireContext().applicationContext
@@ -4722,163 +4916,25 @@ abstract class QuantFragmentBase : Fragment() {
             }
         }
 
-        // 标题行
-        val titleRow = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, if (sectionTitle == "选股") 12 else 2, 0, 2)
+        // 显示日期：非多日模式（超短）只展示末一日，与统一表一致
+        val displayDates = if (showMultiDayPrices) dates else dates.takeLast(1)
+        val rows = orders.map { o ->
+            HoldingRow(o.stockCode, o.stockName, o.tradeDate, o.buyPrice, o.quantity, ref = o)
         }
-        titleRow.addView(TextView(requireContext()).apply {
-            text = "📌 $fullTitle"
-            textSize = 12f; setTextColor(Color.parseColor(titleColor))
-            setTypeface(null, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        // 总持仓/总选股 X 只
-        val countLabel = if (sectionTitle == "选股") "总选股" else "总持仓"
-        titleRow.addView(TextView(requireContext()).apply {
-            text = "$countLabel ${orders.size} 只"
-            textSize = 10f; setTextColor(Color.parseColor("#666666"))
-            setPadding(0, 0, 6, 0)
-        })
-        // 清空按钮
-        titleRow.addView(TextView(requireContext()).apply {
-            text = "清空"
-            textSize = 10f; setTextColor(Color.parseColor("#C62828"))
-            setPadding(0, 0, 6, 0)
-            isClickable = true
-            setOnClickListener {
-                if (sectionTitle == "选股") confirmAndClearPicks()
-                else confirmAndClearPositions()
-            }
-        })
-        // 总盈亏
-        titleRow.addView(TextView(requireContext()).apply {
-            text = "总盈亏 $pnlStr"
-            textSize = 10f; setTextColor(Color.parseColor(pnlColor))
-            setPadding(0, 0, 4, 0)
-        })
-        // 刷新
-        titleRow.addView(TextView(requireContext()).apply {
-            text = "🔄"; textSize = 14f
-            setTextColor(Color.parseColor("#1976D2"))
-            isClickable = true; setOnClickListener { refreshPositions() }
-        })
-        positionContainer.addView(titleRow)
-
-        // 多日涨跌表格
-        val scroll = HorizontalScrollView(requireContext()).apply {
-            isHorizontalScrollBarEnabled = true
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+        positionContainer.addView(
+            buildHoldingTable(
+                ctx = requireContext(),
+                orders = rows,
+                dates = displayDates,
+                priceMap = priceMap,
+                sellAction = sellAction,
+                clearAction = clearAction,
+                refreshAction = { refreshPositions() },
+                titleColor = titleColor,
+                sectionTitle = sectionTitle,
+                onNameClick = onNameClick
             )
-        }
-        val table = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
-        val headerRow = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.HORIZONTAL; setPadding(0, 2, 0, 4)
-            setBackgroundColor(Color.parseColor("#EEEEEE"))
-        }
-        // 列头宽度必须与下方数据行单元格宽度一一对应，否则垂直方向错位
-        headerRow.addView(createCell("股票", 84, "#666666", 10f, bold = true))
-        headerRow.addView(createCell("建仓日", 72, "#666666", 10f, bold = true))
-        headerRow.addView(createCell("成本", 60, "#666666", 10f, bold = true))
-        headerRow.addView(createCell(sectionTitle, 45, "#666666", 9f, bold = true))
-        if (showMultiDayPrices) {
-            for (date in dates) {
-                headerRow.addView(createCell(date.takeLast(5), 60, "#666666", 10f, bold = true))
-            }
-        } else if (dates.isNotEmpty()) {
-            headerRow.addView(createCell("今日", 60, "#666666", 10f, bold = true))
-        }
-        headerRow.addView(createCell("卖出", 50, "#666666", 9f, bold = true))
-        table.addView(headerRow)
-
-        for (order in orders) {
-            val row = LinearLayout(requireContext()).apply {
-                orientation = LinearLayout.HORIZONTAL; setPadding(0, 2, 0, 2)
-            }
-            // 股票名/代码
-            val nameCell = LinearLayout(requireContext()).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(dpToPx(84), LinearLayout.LayoutParams.WRAP_CONTENT)
-                gravity = Gravity.CENTER
-            }
-            nameCell.addView(TextView(requireContext()).apply {
-                text = order.stockName.ifBlank { "—" }.take(6); textSize = 11f
-                setTextColor(Color.parseColor("#222222")); gravity = Gravity.CENTER
-                setTypeface(null, Typeface.BOLD)
-            })
-            nameCell.addView(TextView(requireContext()).apply {
-                text = order.stockCode.takeLast(6); textSize = 8f
-                setTextColor(Color.parseColor("#AAAAAA")); gravity = Gravity.CENTER
-            })
-            nameCell.setOnClickListener {
-                com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
-                    this@QuantFragmentBase, order.stockCode, order.stockName, price = order.buyPrice
-                )
-            }
-            nameCell.isClickable = true
-            nameCell.foreground = android.graphics.drawable.GradientDrawable().apply { setColor(0); setCornerRadius(8f) }
-            row.addView(nameCell)
-
-            // 建仓日：日期 + 具体时分（buyTime 形如 "HH:mm:ss"，取前 5 位）
-            val buyTimeShort = order.buyTime.takeIf { !it.isNullOrBlank() }
-                ?.let { if (it.length >= 5) it.take(5) else it } ?: ""
-            row.addView(createCell(order.tradeDate.takeLast(5) + "\n" + buyTimeShort, 72, "#333333", 10f))
-            row.addView(createCell("¥${"%.2f".format(order.buyPrice)}", 60, "#333333", 10f))
-            row.addView(createCell("${order.quantity}", 45, "#1565C0", 9f))
-
-            // 多日价格列
-            if (showMultiDayPrices) {
-                for (date in dates) {
-                    val price = priceMap[order.stockCode]?.get(date)
-                    val cellText: String; val cellColor: String
-                    if (price == null) { cellText = "—"; cellColor = "#999999" }
-                    else if (date < order.tradeDate) { cellText = "¥${"%.2f".format(price)}"; cellColor = "#000000" }
-                    else if (date == order.tradeDate) { cellText = "¥${"%.2f".format(price)}\n0.00%"; cellColor = "#999999" }
-                    else {
-                        val pnl = if (order.buyPrice > 0) (price - order.buyPrice) / order.buyPrice * 100 else 0.0
-                        cellText = "¥${"%.2f".format(price)}\n${if (pnl >= 0) "+" else ""}${"%.2f".format(pnl)}%"
-                        cellColor = if (pnl >= 0) "#D32F2F" else "#2E7D32"
-                    }
-                    row.addView(TextView(requireContext()).apply {
-                        text = cellText; textSize = 9f
-                        setTextColor(Color.parseColor(cellColor)); gravity = Gravity.CENTER
-                        layoutParams = LinearLayout.LayoutParams(dpToPx(60), LinearLayout.LayoutParams.WRAP_CONTENT)
-                        setPadding(2, 4, 2, 4); setLineSpacing(2f, 1f)
-                    })
-                }
-            } else if (dates.isNotEmpty()) {
-                val todayPrice = priceMap[order.stockCode]?.get(dates.last())
-                val cellText: String; val cellColor: String
-                if (todayPrice == null) { cellText = "—"; cellColor = "#999999" }
-                else {
-                    val pnl = if (order.buyPrice > 0) (todayPrice - order.buyPrice) / order.buyPrice * 100 else 0.0
-                    cellText = "¥${"%.2f".format(todayPrice)}\n${if (pnl >= 0) "+" else ""}${"%.2f".format(pnl)}%"
-                    cellColor = if (pnl >= 0) "#D32F2F" else "#2E7D32"
-                }
-                row.addView(TextView(requireContext()).apply {
-                    text = cellText; textSize = 9f
-                    setTextColor(Color.parseColor(cellColor)); gravity = Gravity.CENTER
-                    layoutParams = LinearLayout.LayoutParams(dpToPx(60), LinearLayout.LayoutParams.WRAP_CONTENT)
-                    setPadding(2, 4, 2, 4); setLineSpacing(2f, 1f)
-                })
-            }
-
-            // 卖出按钮（持仓和选股都可以卖出）
-            val lastPrice = priceMap[order.stockCode]?.get(dates.lastOrNull())
-            val sellBtn = Button(requireContext()).apply {
-                text = "卖"; textSize = 9f; setTextColor(Color.WHITE)
-                setBackgroundColor(Color.parseColor("#C62828"))
-                layoutParams = LinearLayout.LayoutParams(dpToPx(50), dpToPx(28)); setPadding(2, 0, 2, 0)
-                isEnabled = lastPrice != null
-                setOnClickListener { showSellConfirmDialog(order, lastPrice ?: order.buyPrice) }
-            }
-            row.addView(sellBtn)
-            table.addView(row)
-        }
-        scroll.addView(table)
-        positionContainer.addView(scroll)
+        )
     }
 
     /** 一键建仓：将选股区的股票写入 DB 作为正式持仓（含去重/价格校验/持仓上限/腾笼换鸟） */

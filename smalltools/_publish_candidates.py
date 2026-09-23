@@ -871,7 +871,7 @@ def send_wechat(new_data, old_data, cfg):
     return _push_wechat(title, content, cfg)
 
 
-def _push_wechat(title, content, cfg):
+def _push_wechat(title, content, cfg, relay=True):
     """推送微信。渠道顺序：企业微信机器人(wecom_key) > pushplus > serverchan。
 
     统一实现见 push_channel.py：企微机器人为本机 POST 直推（零审核，
@@ -883,7 +883,9 @@ def _push_wechat(title, content, cfg):
     err = ""
     ok = False
     try:
-        ok = push_channel.push(title, content, cfg)
+        # 2026-09-23 用户口径：relay 由调用方控制 —— 股票 Tab 每轮只收 1 条正文，
+        # 其余段落只走 push+（APK 股票 Tab 看结构化表格 + 按需导出的图/XLSX）。
+        ok = push_channel.push(title, content, cfg, relay=relay)
     except Exception as e:  # noqa: BLE001
         err = "%s: %s" % (type(e).__name__, e)
         raise
@@ -3532,56 +3534,60 @@ def round_pages(data, ctx, cfg, old_secids=None, pos_advice=True,
             out_sections.clear()
             out_sections.extend(img_secs)
 
-    # ── 统一渲染：各段先填充到「一份 CSV」，再由该 CSV 出「一张长图」（2026-09-12 用户方案）──
-    #  页1/页2/页3 的所有表都进同一份 CSV + 同一张长图（各表标题+表头各自保留）；正文只留
-    #  标题占位，渲染失败则逐段回退文本表（内容不丢）。imgs = [长图, 原始 CSV]。
-    csv_path = png_path = xlsx_path = None
+    # ── 统一渲染：CSV 合并落盘（程序/脚本可消费）；**每段独立出一张 PNG**（2026-09-23 用户需求）──
+    #  此前把 5 段候选 + 实仓镜像压成「一张合并长图」，手机宽度缩放后列被挤压、看不清
+    #  （用户反馈「少了很多列」）。改为每段一张独立 PNG：① 列不再被长图宽度挤压；② 股票 Tab
+    #  里每段各自成卡，可单独点开 pinch 缩放（微信式）。CSV/XLSX 仍合并落盘供下载。
+    csv_path = xlsx_path = None
+    png_list = []                                   # 每段一张独立 PNG（分开推送）
     if table_img_dir and img_secs:
         ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-        # 2026-09-13 用户要求：产出用「场景_时间」命名（如 盘中选股_20260913_152033.csv），
-        # 三类场景同扩展名同基名（csv/png/xlsx 一组），目录里可直接辨认与配对。
         stem = "%s_%s" % (tag, ts)
         csv_path = os.path.join(table_img_dir, stem + ".csv")
-        png_path = os.path.join(table_img_dir, stem + ".png")
         xlsx_path = os.path.join(table_img_dir, stem + ".xlsx")
         try:
             import _table_csv as tcsv
-            csv_path, png_path = tcsv.export(
-                csv_path, png_path,
-                "%s·合并表（候选5段 / 实仓镜像 ｜ 统一长图 + 原始 CSV）" % tag,
-                img_secs, _TABLE_HEAD,
-                note=img_note + " ｜ 各表标题与表头各自保留，明细以图 / CSV 为准")
+            # CSV 合并落盘（原始数据，程序/脚本消费）；长图改为逐段渲染（见下方 png_list）
+            csv_path = tcsv.write_csv(csv_path, img_secs, _TABLE_HEAD)
+            # ★ 每段独立 PNG（顺序即推送顺序：DAG→smalltool→ETF当日→全行业扫描→ETF top5→实仓镜像）
+            for _i, _s in enumerate(img_secs):
+                _rows = _s.get("rows") or []
+                if not _rows:
+                    continue
+                _p = _rows_to_png(table_img_dir, _s.get("title") or ("段%d" % (_i + 1)),
+                                 _rows, _i,
+                                 note=" ｜ 与合并 CSV / XLSX 同源，字段逐列一致")
+                if _p:
+                    png_list.append(_p)
         except Exception as e:  # noqa: BLE001
-            ops_note("round_csv_fail", "%s: %s" % (type(e).__name__, e))
-            print("合并表格 CSV/长图失败(回退文本表):", type(e).__name__, e)
-            csv_path = png_path = None
+            ops_note("round_img_fail", "%s: %s" % (type(e).__name__, e))
+            print("分段表格 PNG/CSV 失败(回退文本表):", type(e).__name__, e)
+            csv_path = None
         try:
-            # XLSX（2026-09-12 用户反馈 CSV 在表格软件里数字列右对齐）→ 全左对齐 + 文本写入
             import _table_xlsx as txlsx
-            txlsx.write_xlsx(xlsx_path, img_secs, _TABLE_HEAD)
+            if png_list:
+                txlsx.write_xlsx(xlsx_path, img_secs, _TABLE_HEAD)
+            else:
+                xlsx_path = None
         except Exception as e:  # noqa: BLE001
             ops_note("round_xlsx_fail", "%s: %s" % (type(e).__name__, e))
             xlsx_path = None
         tgt = {"p1": p1, "p2": p2, "p3": p3}
         for s in img_secs:
             tg = tgt.get(s.get("target"), p1)
-            # 2026-09-12 用户要求：正文必须带出完整表格信息（股票名/形态/技术指标/备注），
-            # 不能只放「见长图」占位——图片 / CSV / XLSX 仍随消息附带，文本与图表同源互为备份。
             tg.append("")
             tg.extend(_readable_sec_lines(s))
             if s.get("target") == "p2":
                 p2_extra = True
-        if png_path:
-            imgs.append(png_path)
+        if png_list:
+            imgs.extend(png_list)                # 每段独立 PNG → 股票 Tab 各自成卡、可单独放大
             if xlsx_path and os.path.isfile(xlsx_path):
                 imgs.append(xlsx_path)          # 全左对齐、可直接看（Excel/WPS 打开）
-            # 2026-09-15 用户要求：XLSX 与 CSV 内容一致，只发 XLSX——
-            # CSV 不再随消息推送，但仍落盘（长图由它渲染、程序/脚本仍可消费）。
             hit = set(s.get("target") for s in img_secs)
             for t in ("p1", "p2", "p3"):
                 if t in hit:
                     tgt[t].append(
-                        "  （以上文本与随附合并长图 / XLSX / 原始 CSV 同源，字段逐列一致）")
+                        "  （以上文本与随附分段长图 / XLSX / 原始 CSV 同源，字段逐列一致）")
 
     # ── 整轮消息：默认合并为「1 条正文 + 1 张合并图」（2026-09-11，Item4）──
     body_p2 = "\n".join(p2).strip("\n") if p2_extra else ""
@@ -3640,7 +3646,7 @@ def _ascii_file_key(basename):
     return "%s_%s%s" % (slug, safe, ext)
 
 
-def _relay_rows_payload(sections):
+def _relay_rows_payload(sections, files=None):
     """把统一表段转成 APK 可**原生渲染**的结构化 payload（2026-09-22 用户方案 A）。
 
     ## 为什么不传长图
@@ -3683,7 +3689,7 @@ def _relay_rows_payload(sections):
             "header": [str(h) for h in (header or [])],
             "rows": [[str(c) if c is not None else "" for c in r] for r in rows],
         })
-    return {"header": list(_TABLE_HEAD), "sections": out}
+    return {"header": list(_TABLE_HEAD), "sections": out, "files": files or []}
 
 
 def _relay_round_files(imgs, cfg, stem=""):
@@ -3766,9 +3772,16 @@ def send_wechat_round(data, ctx, cfg, old_secids=None, pos_advice=True,
                               pos_advice=pos_advice, table_img_dir=table_img_dir,
                               out_sections=sections_holder, **kw)
     # 注：img_secs（统一表段）已通过 out_sections 带回 —— 供下面推给 APK 原生渲染。
+    # 2026-09-23 用户口径（流量优化）：分段长图**不再每轮上传 COS**——结构化表格
+    # （~13KB 压缩数据）已完整承载选股结果；长图与 XLSX 同改「按需」：APK 点「导出」
+    # → _msg_responder._handle_export 才上传最新一轮的分段 PNG / XLSX。
+    # 本地 PNG 仍逐段生成（round_tables/），按需上传时零额外计算。
+    _apk_files = []
     ok = False
-    for title, content in pages:
-        ok = _push_wechat(title, content, cfg) or ok
+    for _pi, (title, content) in enumerate(pages):
+        # 2026-09-23 用户口径：股票 Tab 每轮只收 1 条正文（首段=选股主表），
+        # 资金流/情报/实仓详情正文只走 push+，减少股票 Tab 噪音。
+        ok = _push_wechat(title, content, cfg, relay=(_pi == 0)) or ok
     for path in imgs:
         # 2026-09-12：imgs = [长图png, 表格xlsx, 原始csv] → 按后缀分派
         if str(path).lower().endswith((".csv", ".xlsx")):
@@ -3786,7 +3799,7 @@ def send_wechat_round(data, ctx, cfg, old_secids=None, pos_advice=True,
     #
     # XLSX 也不再默认上传 —— 用户要导出时，APK 点「导出」再由 PC 上传（按需）。
     try:
-        payload = _relay_rows_payload(sections_holder)
+        payload = _relay_rows_payload(sections_holder, files=_apk_files)
         n_sec = len(payload.get("sections") or [])
         n_row = sum(len(s.get("rows") or []) for s in (payload.get("sections") or []))
         if n_sec:
@@ -3803,6 +3816,26 @@ def send_wechat_round(data, ctx, cfg, old_secids=None, pos_advice=True,
             print("  → 本轮无可推送给 APK 的表格段")
     except Exception as e:  # noqa: BLE001
         print("  → APK 表格推送异常（不影响企微/微信推送）: %s" % e)
+
+    # ★ 2026-09-24 用户需求③：选股之后，自动把「分析里的实仓信息」（含主力成本/PE/PEG
+    #   同款 29 列表）也推到 APK 远程控制面板的「量化精选」Tab（原「股票」Tab，已改名）。
+    #   完全复用 _push_holdings.build_sections（与选股同一套列），失败不影响选股推送。
+    try:
+        import _push_holdings as PH
+        hold_secs = PH.build_sections()
+        if hold_secs:
+            hold_payload = _relay_rows_payload(hold_secs)
+            hn = sum(len(s.get("rows") or []) for s in hold_secs)
+            push_channel.push(
+                "💼 实仓（%d 只 · 主力/PE/PEG 全列）" % hn,
+                "实仓已推送到「量化精选」Tab（与选股同一套列，点行看详情）。",
+                cfg, kind="candidates", payload=hold_payload)
+            print("  → APK「量化精选」Tab 已推送实仓表：%d 行（%.1f KB）" % (
+                hn, len(json.dumps(hold_payload, ensure_ascii=False).encode("utf-8")) / 1024.0))
+        else:
+            print("  → 无实仓数据（data/_holdings.json 为空），跳过实仓推送")
+    except Exception as e:  # noqa: BLE001
+        print("  → 实仓表推送异常（不影响选股推送）: %s" % e)
     return ok
 
 
@@ -5318,6 +5351,14 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                 continue
             # 15:20：收盘复盘（表格化）a 板块判定对错 / b 当日选股 / c 近5日巡诊 / d 实仓镜像
             if rhythm_need_flag("rev"):
+                # ★ 2026-09-23 加一道独立于 rhythm 的当日防重发 flag：rhythm 文件被删/
+                # 重置后同日会重复推送复盘（实测 09-23 收盘后连发）。当日永不重发。
+                _rev_flag = os.path.join(HERE, "_records", "_review_pushed_%s.flag"
+                                         % datetime.date.today().strftime("%Y%m%d"))
+                if not dry and os.path.isfile(_rev_flag):
+                    rhythm_mark_flag("rev")
+                    log("✓ 15:20 复盘当日已推送过（防重发 flag），跳过")
+                    continue
                 if hm < 15 * 60 + 20:
                     _sleep_until(_today_at(15, 20), stop_check)
                     continue
@@ -5325,6 +5366,13 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                     import _daily_intel
                     _rev_ok = _daily_intel.push_review(dry=dry, log=log)
                     if _rev_ok or dry:
+                        if not dry:
+                            try:
+                                os.makedirs(os.path.dirname(_rev_flag), exist_ok=True)
+                                with open(_rev_flag, "w", encoding="utf-8") as _rf:
+                                    _rf.write(datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+                            except OSError:
+                                pass
                         rhythm_mark_flag("rev")
                         log("✓ 15:20 表格化复盘完成")
                     else:
