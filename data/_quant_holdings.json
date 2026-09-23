@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "account": "main",
+  "updated_at": "2026-09-24 01:44:38",
+  "virtual_capital": 100000.0,
+  "positions": [
+    {
+      "accountId": "main",
+      "stockCode": "sz300277",
+      "stockName": "汽轮科技",
+      "quantity": 1500,
+      "avgBuyPrice": 13.19,
+      "buyDate": "2026-09-24",
+      "periodType": "短线",
+      "source": "auto_trader"
+    },
+    {
+      "accountId": "main",
+      "stockCode": "sz000002",
+      "stockName": "万  科Ａ",
+      "quantity": 5200,
+      "avgBuyPrice": 3.81,
+      "buyDate": "2026-09-24",
+      "periodType": "短线",
+      "source": "auto_trader"
+    },
+    {
+      "accountId": "main",
+      "stockCode": "sz000538",
+      "stockName": "云南白药",
+      "quantity": 300,
+      "avgBuyPrice": 51.32,
+      "buyDate": "2026-09-24",
+      "periodType": "中线",
+      "source": "auto_trader"
+    },
+    {
+      "accountId": "main",
+      "stockCode": "sz301606",
+      "stockName": "绿联科技",
+      "quantity": 300,
+      "avgBuyPrice": 57.15,
+      "buyDate": "2026-09-24",
+      "periodType": "短线",
+      "source": "auto_trader"
+    },
+    {
+      "accountId": "main",
+      "stockCode": "sz301025",
+      "stockName": "读客文化",
+      "quantity": 1900,
+      "avgBuyPrice": 10.52,
+      "buyDate": "2026-09-24",
+      "periodType": "短线",
+      "source": "auto_trader"
+    }
+  ]
+}
