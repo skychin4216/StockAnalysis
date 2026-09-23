@@ -22,6 +22,7 @@ notify 配置（app_config.json）：
   push_channel.send_file(csv_path, cfg)            # 文件（企微 file，5B~20MB，如原始 CSV / 全左对齐 XLSX）
 """
 import base64
+import datetime as _dt
 import hashlib
 import json
 import os
@@ -518,10 +519,60 @@ def relay_push(title, content, cfg, kind="notice", payload=None):
         if os.path.isdir(rp_dir) and rp_dir not in sys.path:
             sys.path.insert(0, rp_dir)
         import relay_push as _rp  # 延迟导入：无 COS 依赖时不影响企微推送
-        return _rp.push(title, content, kind=kind, payload=payload)
+        n = int(_rp.push(title, content, kind=kind, payload=payload) or 0)
+        # ⚠️ 判据必须是**投递数 > 0**，不能靠"有没有抛异常" ——
+        #    `relay_push.push` 内部把异常吞掉（print 后 return 0），
+        #    所以 try 根本捕获不到。第一版写成 True 会**把失败记成成功**，
+        #    反而让这个诊断机制失去意义（实测已踩到）。
+        _record_relay(n > 0, n,
+                      "" if n > 0 else "delivered=0（中继不可用或无已登记设备）")
+        return n
     except Exception as e:  # noqa: BLE001
         print("中继推送跳过:", type(e).__name__, e)
+        _record_relay(False, 0, repr(e))
         return 0
+
+
+def _record_relay(ok: bool, delivered: int, err: str) -> None:
+    """把**中继通道健康状态**落盘（2026-09-23 新增）。
+
+    ## 为什么必须记录
+
+    `relay_push` 是 best-effort：失败**静默返回 0**，而且 `push()` 的返回值
+    （写进 `push_record.ok`）**只反映微信通道**，不含中继。后果是：
+    微信推到 → `ok=1` → 看着"推送成功"，但 **APK 一条都没收到**，
+    且没有任何地方能看出中继挂了 —— 用户反馈"只推到 plus+、没到 APK"
+    时无从下手（本次排查就是靠手工实测才发现）。
+
+    这里把最近一次结果落盘到 `_records/_relay_status.json`，
+    并保留连续失败计数，便于一眼判断"是不是中继这条腿断了"。
+    """
+    try:
+        path = os.path.join(_ROOT, "smalltools", "_records", "_relay_status.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        prev = {}
+        if os.path.isfile(path):
+            try:
+                with open(path, "r", encoding="utf-8") as fh:
+                    prev = json.load(fh) or {}
+            except Exception:  # noqa: BLE001
+                prev = {}
+        fails = int(prev.get("consecutive_failures") or 0)
+        fails = 0 if ok else fails + 1
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({
+                "last_ok": ok, "last_delivered": delivered, "last_error": err[:400],
+                "consecutive_failures": fails,
+                "last_time": _dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "hint": ("正常" if ok else
+                         "中继不可用：若错误含 CERTIFICATE_VERIFY_FAILED，"
+                         "属本机 TLS 被改签（企业代理/安全软件），"
+                         "可设环境变量 COS_INSECURE_TLS=1；"
+                         "若为 403/404，多为代理拦截或密钥权限。"
+                         "注意：微信通道可能同时是成功的，故 push_record.ok 看不出问题。"),
+            }, fh, ensure_ascii=False, indent=1)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def push(title, content, cfg, kind="notice", relay=True, payload=None):

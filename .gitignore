@@ -225,3 +225,4 @@ smalltools/_records/selected_*.json
 smalltools/_records/_news_accum_*.jsonl
 smalltools/_daemon_*.meta.json
 smalltools/_daemon_*.deps.json
+smalltools/_records/_relay_status.json

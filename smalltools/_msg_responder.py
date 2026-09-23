@@ -108,6 +108,25 @@ def _detail_of(result: dict) -> str:
     return "\n".join(lines)
 
 
+def _is_review_cmd(content: str) -> bool:
+    """是否为「要求生成/推送收盘复盘」的指令（2026-09-23 新增）。
+
+    ## 为什么用「关键词 + 动作词」双条件
+
+    只匹配「复盘」太宽：用户说「复盘一下今天亏在哪」是**开放式讨论**，
+    应当交给 LLM 分析；而「帮我推送今天复盘结果」是**要求执行具体动作**，
+    必须走确定性路由（否则 LLM 可能编造执行结果 —— 实际就发生过）。
+
+    所以要求同时出现「复盘」+ 动作词（推送/发/生成…）。
+    """
+    c = (content or "").strip()
+    if not c or "复盘" not in c:
+        return False
+    acts = ("推送", "发我", "发一份", "发给", "给我", "生成", "来一份",
+            "出一份", "做一份", "发下", "发个", "看看复盘", "要复盘")
+    return any(a in c for a in acts)
+
+
 class Responder:
     def __init__(self, provider_id=None, max_turns=10, ack=True):
         self.provider_id = provider_id
@@ -121,6 +140,49 @@ class Responder:
         except Exception as e:  # noqa: BLE001
             self.run_agent_plan = None
             _log("⚠️ agent_loop 不可用：%s（将只回 ACK 与错误提示）" % e)
+
+    # ── 收盘复盘（2026-09-23 新增）──
+    def _handle_review(self, msg_id: str, content: str) -> None:
+        """执行收盘复盘，并以**表格**推送到 APK「股票」Tab。
+
+        ## 为什么要子进程而不是直接 import 调用
+
+        复盘要生成 CSV → 合并长图 → XLSX，耗时可达 1~2 分钟。
+        responder 是**常驻进程**，同步调用会把消息轮询整段卡住（期间其它消息
+        收不到 ACK）。子进程隔离后，主循环继续工作。
+
+        ## 为什么要 kind="candidates"
+
+        见 `_daily_intel.push_review`：APK 的「股票」Tab 只消费
+        `kind="candidates"`，默认 `notice` 会落到别的分类 → 用户看不到表格。
+        """
+        import os as _os
+        import subprocess
+        try:
+            self.svc.reply_msg(msg_id, "⏳ 正在生成收盘复盘表格（约 1~2 分钟），完成后自动推送到「股票」Tab…")
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            here = _os.path.dirname(_os.path.abspath(__file__))
+            proc = subprocess.run(
+                [sys.executable, "_daily_intel.py", "--slot", "review"],
+                cwd=here, capture_output=True, text=True,
+                timeout=900, encoding="utf-8", errors="replace")
+            out = ((proc.stdout or "") + (proc.stderr or "")).strip()
+            tail = [ln for ln in out.splitlines() if ln.strip()][-10:]
+            if proc.returncode == 0 and "复盘完成" in out:
+                head = "✅ 收盘复盘已生成并推送，请到「股票」Tab 查看表格。"
+            elif proc.returncode == 0:
+                head = "⚠️ 复盘脚本已执行，但未检测到「复盘完成」标记，请核对日志。"
+            else:
+                head = "⚠️ 复盘执行失败（返回码 %s）。" % proc.returncode
+            self.svc.reply_msg(msg_id, head + ("\n\n" + "\n".join(tail) if tail else ""))
+            _log("   ↳ 复盘执行完毕 rc=%s" % proc.returncode)
+        except subprocess.TimeoutExpired:
+            self.svc.reply_msg(msg_id, "⚠️ 复盘超时（>15 分钟），已放弃。请查看 PC 日志。")
+        except Exception as e:  # noqa: BLE001
+            self.svc.reply_msg(msg_id, "⚠️ 复盘执行异常：%r" % e)
+            _log("   ↳ 复盘异常: %r" % e)
 
     # ── 按需导出 XLSX（2026-09-22 用户方案A）──
     def _handle_export(self, msg_id: str, content: str) -> None:
@@ -239,6 +301,16 @@ class Responder:
         # 「上传哪个文件」这种事不该让模型决定 —— 模型可能选错、也可能编造路径。
         if content.lower().startswith("/export"):
             self._handle_export(msg_id, content)
+            return
+
+        # ★ 2026-09-23 新增：「复盘」指令路由。
+        #   起因：用户在 APK 发「帮我推送今天复盘结果」，但 responder **只有 /export
+        #   一条确定性指令**，其余一律丢给 LLM 当普通问答 —— 于是 AI 自己编了一段
+        #   「因 AKShare 数据源连接异常，无法生成复盘」的回复（实测复盘脚本可正常跑，
+        #   该说法不可信），而**真正的复盘从未被执行**。
+        #   这类「明确要求执行某个动作」的指令必须走确定性路由，结果才可预期。
+        if _is_review_cmd(content):
+            self._handle_review(msg_id, content)
             return
 
         # ① 秒级 ACK —— 先让人知道收到了（reply_msg 可重复调用，见模块文档）

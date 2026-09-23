@@ -1527,7 +1527,12 @@ def push_review(dry=False, log=print):
     else:
         cfg = load_notify_cfg()
         try:
-            pushed = bool(push_channel.push(title, content, cfg))
+            # ★ 2026-09-23：显式用 kind="candidates"。
+            #   原因：push() 默认 kind="notice"，而 APK 远程控制「股票」Tab 只消费
+            #   kind="candidates"（见 _msg_responder 注释「APK 的 appendStockFiles
+            #   直接消费」）。此前复盘走默认 notice → **表格推不进股票 Tab**，
+            #   用户反馈「发送『推送今天复盘结果』但股票 Tab 没收到」。
+            pushed = bool(push_channel.push(title, content, cfg, kind="candidates"))
             if png:
                 pushed = bool(push_channel.send_image(png, cfg)) and pushed
             # 2026-09-15 用户要求：XLSX 与 CSV 内容一致，只发 XLSX（CSV 仍落盘，供程序消费）
