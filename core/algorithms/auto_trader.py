@@ -142,7 +142,7 @@ def snapshot_holdings(res, buy_list):
     for rec in (res.get("ok") or []):
         o = rec["order"]
         rows.append({
-            "accountId": "main",
+            "accountId": "quant_auto",
             "stockCode": o["symbol"],
             "stockName": name_map.get(o["symbol"], ""),
             "quantity": int(o["qty"]),
