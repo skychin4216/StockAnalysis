@@ -700,4 +700,10 @@ def main():
 
 
 if __name__ == "__main__":
+    # ★ 2026-09-23：接入代码守卫（见 _msg_responder 注释）。
+    try:
+        import _codeguard
+        _codeguard.snapshot("market_scan")
+    except Exception:  # noqa: BLE001
+        pass
     main()

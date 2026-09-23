@@ -434,4 +434,12 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # ★ 2026-09-23：接入代码守卫（与 publish 一致）。记录本进程加载的模块与 mtime，
+    # 供 _daemon_ctl status 检测「代码陈旧」—— 之前只有 publish 接了 _codeguard，
+    # 其余守护改了代码/配置却不会提示重启（用户痛点：改了配置但没重启）。
+    try:
+        import _codeguard
+        _codeguard.snapshot("msg_responder")
+    except Exception:  # noqa: BLE001
+        pass
     sys.exit(main())

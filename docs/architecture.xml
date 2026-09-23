@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="2.0" xmlns="http://www.xmind.net/xmap/1.0/">
+  <node TEXT="StockAnalysis 代码架构（2026-09-23 审计）">
+    <node TEXT="PC侧 smalltools/ (Python, 运行时热读配置)">
+      <node TEXT="数据层">
+        <node TEXT="_kline_store.py — 日K存储/加载（688只票，增量）"/>
+        <node TEXT="_chip_dist.py — 筹码分布/主力成本（window=120）"/>
+        <node TEXT="_market_db.py — 增量行情库（161MB，gitignore）"/>
+        <node TEXT="_intraday.py / _intraday_tencent.py — 分钟K（真·盘中）"/>
+        <node TEXT="_data_root.py — 数据根目录"/>
+      </node>
+      <node TEXT="算法层">
+        <node TEXT="_vp.py — 四维度算法：主力在场 / 机构扫货(吸筹) / 量价结构 / 基本面"/>
+        <node TEXT="_vp_pipeline.py — 统一Pipeline evaluate() + bottom_reversal_setup()"/>
+        <node TEXT="_reversal_patterns.py — 底部反转形态检测（6类，detect/snaps）"/>
+        <node TEXT="_backtest_mainforce.py — 主力状态列回测(9.3万样本, 反向)"/>
+        <node TEXT="_backtest_pipeline.py — Pipeline综合分回测(9.3万, 反向)"/>
+        <node TEXT="_backtest_bottom_reversal.py — 组合策略回测(T+10 56.9%)"/>
+        <node TEXT="_backtest5d.py — 早期小样本回测(n=126, 已被推翻)"/>
+      </node>
+      <node TEXT="推送层">
+        <node TEXT="push_channel.py — 企微/pushplus/serverchan/QQ邮箱 + 并联中继箱"/>
+        <node TEXT="  [已修] relay失败落盘 _records/_relay_status.json"/>
+        <node TEXT="relay_push.py — COS中继 PC→APK（[BUG] 静默失败返回0）"/>
+        <node TEXT="_msg_responder.py — APK消息常驻应答(秒级ACK)"/>
+        <node TEXT="  [已修] 新增复盘指令路由 _is_review_cmd/_handle_review"/>
+      </node>
+      <node TEXT="守护层 (5个, subprocess子进程)">
+        <node TEXT="_daemon_ctl.py — 统一控制(start/stop/restart/status)"/>
+        <node TEXT="  启动注入 COS_INSECURE_TLS=1 应对本机TLS改签"/>
+        <node TEXT="_codeguard.py — 代码新鲜度检测"/>
+        <node TEXT="  [BUG-A] 仅 publish 守护调 snapshot()，其余4个不接入"/>
+        <node TEXT="守护清单: publish / scan / bridge / responder / holdings_flow"/>
+        <node TEXT="  [反人类] 守护只在启动时读一次磁盘，改代码需restart生效"/>
+      </node>
+      <node TEXT="业务层">
+        <node TEXT="_daily_intel.py — 板块情报/选股/收盘复盘推送"/>
+        <node TEXT="  [已修] push_review 用 kind=candidates 进股票Tab"/>
+        <node TEXT="_publish_candidates.py — 选股表格推送"/>
+        <node TEXT="  [已修] _main_force_cell 列(主力在场/已走/机构吸筹)"/>
+        <node TEXT="_market_scan.py — 盘中情报扫描（快讯/研报）"/>
+        <node TEXT="_bridge_daemon.py — 手机桥（与scan强依赖）"/>
+        <node TEXT="_holdings_flow_daemon.py — 持仓+板块资金流监控"/>
+      </node>
+    </node>
+    <node TEXT="AutoQuant/ (Python, 打包进 APK assets/usecases/)">
+      <node TEXT="cos_relay.py — COS读写 / make_envelope / secret_enc解密(AES-GCM)"/>
+      <node TEXT="  信封: kind恒为'push'(信封类型)，业务类型在 method"/>
+      <node TEXT="relay_push.py — PC→APK中继写入(pc/push/{deviceId}/)"/>
+      <node TEXT="usecase_pipeline.py — NODE_IMPLS注册表 + 引擎指纹fp">
+        <node TEXT="[BUG-G] vp_quality_gate 条件注册，死变量 VP_GATE_REGISTERED 未使用"/>
+        <node TEXT="[反人类-F] 改本文件使历史归档判'过期'(fp含自身sha1)"/>
+        <node TEXT="[BUG-I] 双端同构：Kotlin默认+XML param+Python需三处一致"/>
+      </node>
+    </node>
+    <node TEXT="APK侧 (Kotlin, 配置打包assets无热加载)">
+      <node TEXT="引擎: NodeRegistry.kt + PipelineXmlParser.kt + Pipeline.kt/DagPipeline.kt">
+        <node TEXT="[注] 无 TopologyEngine 类；usecases/ 实际含63个XML(topologies/空)"/>
+      </node>
+      <node TEXT="推送消费: PcBridgeClient.kt + RemoteControlPanel.consumePush">
+        <node TEXT="[已修-D] 优先读 method 分类股票/对话Tab（旧读kind永远'push'）"/>
+        <node TEXT="[反人类] 两端vocab分裂: PC叫kind参数→信封变method，APK须读method"/>
+      </node>
+      <node TEXT="配置: DataConfig.kt — 打包assets, if(loaded)return只读一次">
+        <node TEXT="[反人类-E] 改配置/XML需重打包APK（PC侧是磁盘热读）"/>
+      </node>
+    </node>
+    <node TEXT="数据流">
+      <node TEXT="K线 → 算法(_vp_pipeline/_reversal) → 推送(push_channel)"/>
+      <node TEXT="→ COS中继箱(stockanalysis/bridge/pc/push/{deviceId}/)"/>
+      <node TEXT="→ APK fetchPushes(60s游标) → consumePush(method) → 股票Tab"/>
+      <node TEXT="配置流: PC运行时读json+解密secret_enc / APK打包assets(无热加载)"/>
+    </node>
+    <node TEXT="⚠️ 隐藏Bug / 反人类设计 (13条)">
+      <node TEXT="A. [P0] _codeguard仅publish接入 — 改4/5守护代码不报陈旧(用户痛点根因)">
+        <node TEXT="修复: 各守护 __main__ 加 _codeguard.snapshot(name)"/>
+      </node>
+      <node TEXT="B. [P0] relay_push.push 静默失败返回0(旁路吞异常)">
+        <node TEXT="已部分修: push_channel 落盘 _relay_status.json，但调用方仍看不到"/>
+      </node>
+      <node TEXT="C. [P1] _relay_status.json 无锁read-modify-write竞争(publish/scan/responder并发写)"/>
+      <node TEXT="D. [已修] consumePush 读kind而非method(两端vocab分裂残留)"/>
+      <node TEXT="E. [P1] APK配置无热加载 — 改配置需重打包APK"/>
+      <node TEXT="F. [P2] 改usecase_pipeline.py 使历史归档判过期(长期回放负担)"/>
+      <node TEXT="G. [P1] vp_quality_gate 条件注册+死变量VP_GATE_REGISTERED(缺失无告警)"/>
+      <node TEXT="H. [P1] BackTestEngine 同bar close 未来函数(autoquant/backtest.py:147)"/>
+      <node TEXT="I. [P2] NodeRegistry 硬编码默认+三处维护(口径漂移难察觉)"/>
+      <node TEXT="J. [P1] APK网络异常静默吞(PcBridgeClient/RemoteControlPanel无Toast)"/>
+      <node TEXT="K. [已修] sendMsg 历史'发送失败'误报(改用deliver)"/>
+      <node TEXT="L. [P2] 多进程pid/游标并发写(_codeguard自重启 vs start_one)"/>
+      <node TEXT="M. [P3] 目录语义混淆(topologies/空, usecases/塞Python源码)"/>
+    </node>
+    <node TEXT="本次会话修复记录 (commits)">
+      <node TEXT="c1765b0 机构扫货检测+统一Pipeline+usecase节点"/>
+      <node TEXT="1103913 主力成本→主力列(机构吸筹/已走)"/>
+      <node TEXT="c04893f/18320b4/091b942/ec1e628 回测(9.3万样本, 反向)"/>
+      <node TEXT="a3a2f97/65efb8f/f0b1854/05024b6 推送修复+复盘路由+回测推送"/>
+    </node>
+  </node>
+</map>
