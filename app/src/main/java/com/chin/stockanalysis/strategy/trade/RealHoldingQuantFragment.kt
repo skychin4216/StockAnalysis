@@ -43,21 +43,26 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         private const val TAG = "RealHolding"
         const val ARG_ACCOUNT_ID = "account_id"
         const val ARG_ACCOUNT_LABEL = "account_label"
-        fun newInstance(accountId: String, label: String) = RealHoldingQuantFragment().apply {
-            arguments = Bundle().apply {
-                putString(ARG_ACCOUNT_ID, accountId)
-                putString(ARG_ACCOUNT_LABEL, label)
+        const val ARG_HIDE_ACCOUNT_TITLE = "hide_account_title"
+        fun newInstance(accountId: String, label: String, hideTitle: Boolean = false) =
+            RealHoldingQuantFragment().apply {
+                arguments = Bundle().apply {
+                    putString(ARG_ACCOUNT_ID, accountId)
+                    putString(ARG_ACCOUNT_LABEL, label)
+                    putBoolean(ARG_HIDE_ACCOUNT_TITLE, hideTitle)
+                }
             }
-        }
     }
 
     /** 多账号：当前持仓所属账户（main=量化持仓主账户；其余为其他券商/账号 ID1/ID2…） */
     private var accountId: String = "main"
     private var accountLabel: String = "量化持仓"
+    private var hideTitle: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         accountId = arguments?.getString(ARG_ACCOUNT_ID) ?: "main"
+        hideTitle = arguments?.getBoolean(ARG_HIDE_ACCOUNT_TITLE, false) ?: false
         accountLabel = arguments?.getString(ARG_ACCOUNT_LABEL) ?: when (accountId) {
             "main" -> "量化持仓"
             "quant_auto" -> "量化持仓(auto)"
@@ -279,7 +284,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
     override fun buildUI() {
         // 2026-09-23 用户要求：与三周期用**同一套 UI API** —— 标题字号 / 日志面板 /
         // 按钮行 / 内容滚动区 全部对齐（此前实仓用 18f 标题 + createProgressRow，样式不一致）。
-        addTitleRow("📌 $accountLabel")
+        if (!hideTitle) addTitleRow("📌 $accountLabel")
         rootLayout.addView(createExecLogPanel())
         rootLayout.addView(createButtonRow())
         addSeparator()
@@ -699,7 +704,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 clearAction = { confirmClearRealPositions() },
                 refreshAction = { refreshPositions() },
                 titleColor = "#1565C0",
-                sectionTitle = accountLabel,
+                sectionTitle = if (hideTitle) "" else accountLabel,
                 onNameClick = { row ->
                     com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
                         this@RealHoldingQuantFragment, row.stockCode, row.stockName, price = row.buyPrice

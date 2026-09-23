@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ## 量化精选 Pipeline（六层闸门 · 自动买卖 refinement）
+
+  作用：消费候选池(candidates_quant.json：三周期/ETF全行业/top5 已通过基础技术闸)，
+  精筛 ≤3 只、5日内上涨概率高的票（测试期每只100手，5日平仓统计盈率）。
+
+  设计哲学（用户诉求 2026-09-24）：
+    · 不是"严格不严格"，是没选到会涨的 → 多层闸门 + 综合打分 + 强制空仓开关。
+    · 涨的概率 = 真金白银流入(量价齐升) + 大盘环境配合 + 主力没在跑 + 有催化剂预期。
+    · 拓普教训：缩量十字星/无量反弹/趋势走平 → L1 量能闸门坚决淘汰。
+    · 晋控教训：资金流出+拉高=派发 → 做T卖出（manage_positions）。
+
+  六层闸门（与 core/algorithms/quant_pick.py 一一对应）：
+    L1 量能确认：拒绝缩量十字星 / 无量反弹(涨量<跌量*1.2) / 流动性不足(换手<1%或额<0.5亿) / 趋势走平。
+    L2 资金流入：STRONG_BUY/BUY 通过；SKIP/净流出 通常淘汰，但「水下低吸例外」(阴线+多头水下) 降权放行、待回溯。
+    L3 大盘环境：CRASH 全场跳过；BEARISH 仅允许 强资金+非投机。
+    L4 抱团vs投机：投机票降权x0.5（防接飞刀泵筹）；抱团票超跌弹性加成。
+    L5 季节/事件：event_library eff_map 命中加分（仅未priced-in）。
+    L6 综合打分 + 排名 + 强制空仓：无候选通过则空仓（宁可不动）。
+
+  双端：APK UseCaseLoader / AutoQuant usecase_pipeline.py 解析同一份 XML；
+  PC 侧由 core.algorithms.auto_trader 调用 core.algorithms.quant_pick.pick 执行等价逻辑（单一事实源）。
+-->
+<DagPipeline id="quant_pick_dag" name="量化精选Pipeline"
+    description="量能确认(L1) → 资金流入(L2,含水下低吸) → 大盘环境(L3) → 抱团(L4) → 事件(L5) → 综合打分排名+强制空仓(L6)">
+
+  <NodeList>
+    <!-- 阶段0：数据导入（保证 ≥120 日K） -->
+    <Node id="n_qp_import" name="数据导入检查" module="data_import">
+      <config>
+        <param name="days" value="120" />
+        <param name="minSnapshots" value="120" />
+      </config>
+    </Node>
+
+    <!-- 阶段1：L1 量能确认闸门（拓普教训，最高优先） -->
+    <Node id="n_qp_vol" name="量能确认闸门" module="quant_volume">
+      <config>
+        <param name="dojiBody" value="1.5" />
+        <param name="upDnVol" value="1.4" />
+        <param name="minTurnover" value="1.5" />
+        <param name="minAmount" value="80000000" />
+        <param name="pullbackDd" value="0.04" />
+      </config>
+    </Node>
+
+    <!-- 阶段2：L2 资金流入闸门（+水下低吸例外） -->
+    <Node id="n_qp_flow" name="资金流入闸门" module="quant_flow">
+      <config>
+        <param name="underwaterDip" value="true" />
+      </config>
+    </Node>
+
+    <!-- 阶段3：L4 主力抱团 vs 投机 -->
+    <Node id="n_qp_herd" name="抱团判别" module="quant_herding">
+      <config>
+        <param name="speculativePenalty" value="0.5" />
+      </config>
+    </Node>
+
+    <!-- 阶段4：L3/L5/L6 环境+事件+综合打分排名+强制空仓 -->
+    <Node id="n_qp_score" name="综合打分排名" module="quant_score">
+      <config>
+        <param name="wEnv" value="0.20" />
+        <param name="wFlow" value="0.30" />
+        <param name="wVol" value="0.20" />
+        <param name="wHerd" value="0.15" />
+        <param name="wEvt" value="0.10" />
+        <param name="wMom" value="0.05" />
+        <param name="maxPerRound" value="3" />
+        <param name="forceEmpty" value="true" />
+      </config>
+    </Node>
+
+    <!-- 阶段5：生成订单（≤3只, 每只100手, 持有≤5日） -->
+    <Node id="n_qp_orders" name="生成买入订单" module="generate_orders">
+      <config>
+        <param name="maxHoldings" value="3" />
+        <param name="qtyPerTrade" value="100" />
+        <param name="holdingDays" value="5" />
+      </config>
+    </Node>
+  </NodeList>
+
+  <Links>
+    <Link from="n_qp_import" to="n_qp_vol" />
+    <Link from="n_qp_vol" to="n_qp_flow" />
+    <Link from="n_qp_flow" to="n_qp_herd" />
+    <Link from="n_qp_herd" to="n_qp_score" />
+    <Link from="n_qp_score" to="n_qp_orders" />
+  </Links>
+</DagPipeline>

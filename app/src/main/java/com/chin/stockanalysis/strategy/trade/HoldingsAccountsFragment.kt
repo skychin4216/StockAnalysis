@@ -187,7 +187,7 @@ class HoldingsAccountsFragment : Fragment() {
         override fun getItemCount() = accounts.size
         override fun createFragment(position: Int): Fragment {
             val a = accounts[position]
-            return RealHoldingQuantFragment.newInstance(a.id, a.label)
+            return RealHoldingQuantFragment.newInstance(a.id, a.label, true)
         }
         override fun getItemId(position: Int) = accounts[position].id.hashCode().toLong()
         override fun containsItem(itemId: Long) =
