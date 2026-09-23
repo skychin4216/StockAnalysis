@@ -1,57 +1,57 @@
 {
   "schema": 1,
   "account": "main",
-  "updated_at": "2026-09-24 01:44:38",
+  "updated_at": "2026-09-24 02:02:01",
   "virtual_capital": 100000.0,
   "positions": [
     {
       "accountId": "main",
-      "stockCode": "sz300277",
-      "stockName": "汽轮科技",
-      "quantity": 1500,
-      "avgBuyPrice": 13.19,
-      "buyDate": "2026-09-24",
-      "periodType": "短线",
-      "source": "auto_trader"
-    },
-    {
-      "accountId": "main",
-      "stockCode": "sz000002",
-      "stockName": "万  科Ａ",
-      "quantity": 5200,
-      "avgBuyPrice": 3.81,
-      "buyDate": "2026-09-24",
-      "periodType": "短线",
-      "source": "auto_trader"
-    },
-    {
-      "accountId": "main",
-      "stockCode": "sz000538",
-      "stockName": "云南白药",
+      "stockCode": "sh688432",
+      "stockName": "有研硅",
       "quantity": 300,
-      "avgBuyPrice": 51.32,
+      "avgBuyPrice": 52.56,
+      "buyDate": "2026-09-24",
+      "periodType": "长线",
+      "source": "auto_trader"
+    },
+    {
+      "accountId": "main",
+      "stockCode": "sz301589",
+      "stockName": "诺瓦星云",
+      "quantity": 100,
+      "avgBuyPrice": 162.51,
       "buyDate": "2026-09-24",
       "periodType": "中线",
       "source": "auto_trader"
     },
     {
       "accountId": "main",
-      "stockCode": "sz301606",
-      "stockName": "绿联科技",
-      "quantity": 300,
-      "avgBuyPrice": 57.15,
+      "stockCode": "sh688293",
+      "stockName": "奥浦迈",
+      "quantity": 200,
+      "avgBuyPrice": 75.43,
+      "buyDate": "2026-09-24",
+      "periodType": "长线",
+      "source": "auto_trader"
+    },
+    {
+      "accountId": "main",
+      "stockCode": "sz301555",
+      "stockName": "惠柏新材",
+      "quantity": 500,
+      "avgBuyPrice": 36.79,
       "buyDate": "2026-09-24",
       "periodType": "短线",
       "source": "auto_trader"
     },
     {
       "accountId": "main",
-      "stockCode": "sz301025",
-      "stockName": "读客文化",
-      "quantity": 1900,
-      "avgBuyPrice": 10.52,
+      "stockCode": "sz301529",
+      "stockName": "福赛科技",
+      "quantity": 100,
+      "avgBuyPrice": 135.34,
       "buyDate": "2026-09-24",
-      "periodType": "短线",
+      "periodType": "中线",
       "source": "auto_trader"
     }
   ]

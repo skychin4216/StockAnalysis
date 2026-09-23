@@ -20,8 +20,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import socket
 import sys
 import time
+
+from core.data_source import scenario as _data_scenario
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # .../core/algorithms -> repo root
 _SMALL = os.path.join(_ROOT, "smalltools")
@@ -56,10 +59,41 @@ def load_candidates(path: str = CAND_FILE):
 
 
 def pick_buy_list(picks, max_per_round: int = MAX_PER_ROUND, min_pass: int = 5):
-    """各周期 ratio 最高票，单轮上限 max_per_round；pass<min_pass 不买。"""
-    elig = [p for p in picks if p["ratio"] >= 0.5 and p["pass"] >= min_pass]
-    elig.sort(key=lambda p: -p["ratio"])
-    return elig[:max_per_round]
+    """过滤门槛：ratio 与 pass。返回入围候选（后续 rank 叠加多因子）。"""
+    return [p for p in picks if p["ratio"] >= 0.5 and p["pass"] >= min_pass]
+
+
+def rank_buy_list(picks, store, market_state: str = "OSCILLATION",
+                  ev_map: dict = None, max_per_round: int = MAX_PER_ROUND):
+    """在候选上叠加 短线多因子 + 主力抱团弹性，排序选 top-N。
+
+    - 短线因子（环境+动量+资金流+事件催化）：core.algorithms.short_term_factors
+    - 主力抱团：core.algorithms.herding（超跌弹性加成——抱团票深套后自救弹性大）
+    综合分 = 短线因子分 + 超跌弹性×30。
+    """
+    from core.algorithms.herding import batch as herding_batch
+    from core.algorithms.short_term_factors import short_term_score
+    secids = [p["secid"] for p in picks]
+    herd = herding_batch(secids, store or {})
+    scored = []
+    for p in picks:
+        snaps = (store.get(p["secid"], {}).get("snaps") or [])[-120:]
+        sts = short_term_score(p["secid"], snaps, asof=None,
+                               market_state=market_state, ev_map=ev_map, name=p["name"])
+        h = herd.get(p["secid"], {})
+        elasticity = h.get("oversold_elasticity", 0.0) or 0.0
+        final = sts["score"] + elasticity * 30   # 弹性 0~0.45 → 加成 0~13.5
+        p2 = dict(p)
+        p2["sts"] = sts["score"]
+        p2["flow_signal"] = sts["flow_signal"]
+        p2["herding"] = h.get("herding_score")
+        p2["herding_label"] = h.get("label")
+        p2["elasticity"] = round(elasticity, 3)
+        p2["final"] = round(final, 1)
+        p2["sts_reasons"] = sts["reasons"]
+        scored.append(p2)
+    scored.sort(key=lambda x: -x["final"])
+    return scored[:max_per_round]
 
 
 def _price_map(secids):
@@ -142,7 +176,8 @@ def push_to_panel(buy_list):
         return "推送跳过: %s" % e
 
 
-def run(reselect: bool = False, live: bool = False):
+def run(reselect: bool = False, live: bool = False, upload: bool = True):
+    socket.setdefaulttimeout(8)   # 资金流等网络调用超时保护，避免干跑卡死
     if reselect:
         try:
             import _publish_candidates as pc
@@ -153,21 +188,57 @@ def run(reselect: bool = False, live: bool = False):
     picks, err = load_candidates()
     if err:
         return err
-    buy = pick_buy_list(picks)
-    if not buy:
+    # 环境 + 事件催化（离线可用）
+    store = {}
+    market_state = "OSCILLATION"
+    ev_map = {}
+    try:
+        from _kline_store import load_store
+        store = load_store()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from _full_cycle_backtest import market_state_trend
+        market_state = (market_state_trend(store) or "OSCILLATION")
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from core.algorithms.short_term_factors import event_map
+        ev_map = event_map()
+    except Exception:  # noqa: BLE001
+        pass
+
+    sc = _data_scenario()
+    elig = pick_buy_list(picks)
+    if not elig:
         return "本轮无符合买入条件的候选（pass/ratio 不足）"
-    price_map = _price_map([p["secid"] for p in buy])
-    orders = build_orders(buy, price_map)
+    ranked = rank_buy_list(elig, store, market_state, ev_map)
+    if not ranked:
+        return "因子评分后无候选"
+    price_map = _price_map([p["secid"] for p in ranked])
+    orders = build_orders(ranked, price_map)
     if not orders:
         return "候选均无有效收盘价，无法下单"
     gw, res = apply_orders(orders, live=live)
-    snap = snapshot_holdings(res, orders)
-    push = push_to_panel(orders)
+    snapshot_holdings(res, orders)
+    push_to_panel(orders)
+
+    msg_up = ""
+    if upload:
+        try:
+            from core.records.upload_quant_holdings import upload_quant_holdings
+            ok, m = upload_quant_holdings()
+            msg_up = "；COS上传：" + m
+        except Exception as e:  # noqa: BLE001
+            msg_up = "；COS上传跳过:%s" % e
+
     n_ok = len(res.get("ok") or [])
     n_rej = len(res.get("rejected") or [])
-    return ("自动买入完成（dry_run=%s）：成交 %d / 拒单 %d\n持仓已写入 %s\n%s\n%s"
-            % (getattr(gw, "dry_run", True), n_ok, n_rej, HOLDINGS_FILE,
-               json.dumps([o["symbol"] for o in orders], ensure_ascii=False), push))
+    ranked_s = "; ".join("%s(%s 综合%.1f 抱团%s)" % (p["secid"], p["name"], p["final"], p["herding_label"])
+                         for p in ranked)
+    return ("自动买入完成（场景=%s, dry_run=%s, 环境=%s）：成交 %d / 拒单 %d\n%s\n持仓已写 %s%s"
+            % (sc, getattr(gw, "dry_run", True), market_state, n_ok, n_rej,
+               ranked_s, HOLDINGS_FILE, msg_up))
 
 
 def install_task():

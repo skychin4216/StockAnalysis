@@ -35,3 +35,15 @@ def auto_trader():
     """自动选股买卖引擎（委托 core.algorithms.auto_trader）。"""
     from core.algorithms.auto_trader import run, load_candidates, pick_buy_list
     return {"run": run, "load_candidates": load_candidates, "pick_buy_list": pick_buy_list}
+
+
+def herding():
+    """主力抱团判别 + 超跌弹性（委托 core.algorithms.herding）。"""
+    from core.algorithms.herding import analyze, batch
+    return {"analyze": analyze, "batch": batch}
+
+
+def short_term_factors():
+    """短线多因子（环境+动量+资金流+事件催化，委托 core.algorithms.short_term_factors）。"""
+    from core.algorithms.short_term_factors import short_term_score, event_map
+    return {"short_term_score": short_term_score, "event_map": event_map}
