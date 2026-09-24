@@ -213,8 +213,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     private fun buildView(): View {
         val root = this
 
-        // ── 顶部头部：标题 + 「测试中继连接」按钮 同一水平行 ──
-        // 2026-09-24：原「测试中继连接」独占一行（右侧挂设备·同步时间文本）已删除，
+        // ── 顶部头部：标题「🌐 远程控制  🔗 中继连接」──
+        // 2026-09-24 用户：标题含双连接标识；「测试中继连接」按钮按用户要求删除（连接状态改由下方 syncTv 常驻显示）。
         // 测试按钮上提到标题行；设备/同步文本「没必要」单独显示（连接结果走 Toast + 任务区 statusTv）。
         val cfgBox = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -227,25 +227,15 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         }
         if (compact) {
             headRow.addView(TextView(context).apply {
-                text = "远程控制"
+                text = "🌐 远程控制   🔗 中继连接"
                 textSize = 15f
                 setTextColor(0xFF4527A0.toInt())
                 setTypeface(null, Typeface.BOLD)
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                rightMargin = 8.dp()
-            })
-        }
-        headRow.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))   // 柔性间距：把按钮推到右侧
-        headRow.addView(TextView(context).apply {
-            text = "测试中继连接"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setPadding(10.dp(), 6.dp(), 10.dp(), 6.dp())
-            background = rnd(0xFF00838F.toInt(), 6.dp())
-            setOnClickListener { saveAndTest() }
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        cfgBox.addView(headRow)
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    rightMargin = 8.dp()
+                })
+            }
+            cfgBox.addView(headRow)
         root.addView(cfgBox)
 
         // ── 快捷任务按钮 ──

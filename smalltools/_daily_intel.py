@@ -1527,15 +1527,24 @@ def push_review(dry=False, log=print):
     else:
         cfg = load_notify_cfg()
         try:
-            # 2026-09-23 用户口径（晚间更新）：股票 Tab 只收 盘中选股/盘中总结/盘外选股
-            # 三个场景 —— 复盘不再中继进 APK（relay=False 只走 push+）。
+            # 2026-09-23 原口径：股票 Tab 只收 盘中选股/盘中总结/盘外选股，复盘 relay=False 仅 push+。
+            # 2026-09-24 用户：收盘总结也要推到 APK「股票」Tab（与 push+ 同看）→ 改 relay=True。
             # 表格图 / XLSX 由 APK 点「导出」按需获取（_msg_responder._handle_export）。
-            pushed = bool(push_channel.push(title, content, cfg, relay=False))
+            # 主推送（正文，含 relay 到 APK「股票」Tab）决定成功与否；
+            # 图片/XLSX 为附件，被 _no_attach.flag 跳过或发送失败时仅告警，
+            # 不因附件未发就把整条复盘判失败而触发无限重试（2026-09-24 修复）。
+            pushed = bool(push_channel.push(title, content, cfg, relay=True))
             if png:
-                pushed = bool(push_channel.send_image(png, cfg)) and pushed
+                try:
+                    push_channel.send_image(png, cfg)
+                except Exception as e:  # noqa: BLE001
+                    log("复盘图片推送失败（不影响正文）：%s" % e)
             # 2026-09-15 用户要求：XLSX 与 CSV 内容一致，只发 XLSX（CSV 仍落盘，供程序消费）
             if xlsx_out and os.path.isfile(xlsx_out):
-                pushed = bool(push_channel.send_file(xlsx_out, cfg)) and pushed
+                try:
+                    push_channel.send_file(xlsx_out, cfg)
+                except Exception as e:  # noqa: BLE001
+                    log("复盘文件推送失败（不影响正文）：%s" % e)
         except Exception as e:  # noqa: BLE001
             err = repr(e)
             log("复盘推送失败：%s" % e)

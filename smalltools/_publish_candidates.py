@@ -5413,8 +5413,35 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                         rhythm_mark_flag("rev")
                         log("✓ 15:20 表格化复盘完成")
                     else:
-                        log("15:20 复盘推送失败，2 分钟后重试（不置位 rev）")
-                        _interruptible_sleep(120, stop_check)
+                        # 2026-09-24 修复：复盘推送失败加次数上限，避免非交易时段无限重试刷屏
+                        _rev_retry_flag = os.path.join(
+                            HERE, "_records",
+                            "_review_retry_%s.count" % datetime.date.today().strftime("%Y%m%d"))
+                        _rc = 0
+                        try:
+                            with open(_rev_retry_flag, "r", encoding="utf-8") as _f:
+                                _rc = int((_f.read() or "0").strip() or "0")
+                        except (OSError, ValueError):
+                            _rc = 0
+                        _rc += 1
+                        try:
+                            with open(_rev_retry_flag, "w", encoding="utf-8") as _f:
+                                _f.write(str(_rc))
+                        except OSError:
+                            pass
+                        if _rc >= 5:
+                            if not dry:
+                                try:
+                                    os.makedirs(os.path.dirname(_rev_flag), exist_ok=True)
+                                    with open(_rev_flag, "w", encoding="utf-8") as _rf:
+                                        _rf.write("retry-giveup " + datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+                                except OSError:
+                                    pass
+                            rhythm_mark_flag("rev")
+                            log("15:20 复盘连续 %d 次推送失败，今日放弃（置位防重发）" % _rc)
+                        else:
+                            log("15:20 复盘推送失败，2 分钟后重试（%d/5，不置位 rev）" % _rc)
+                            _interruptible_sleep(120, stop_check)
                 except Exception as e:  # noqa: BLE001
                     log("15:20 复盘失败：%s（2 分钟后重试）" % e)
                     _interruptible_sleep(120, stop_check)
