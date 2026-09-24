@@ -41,6 +41,7 @@
         <param name="upDnVol" value="1.4" />
         <param name="minTurnover" value="1.5" />
         <param name="minAmount" value="80000000" />
+        <param name="maxAmount" value="1000000000" />
         <param name="pullbackDd" value="0.04" />
       </config>
     </Node>
