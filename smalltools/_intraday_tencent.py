@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """腾讯分时数据确认今日下午跳水时点"""
 import sys
-sys.path.insert(0, "e:/Android/work/dev/StockAnalysis/smalltools")
+sys.path.insert(0, "e:/Android/StockAnalysis/smalltools")
 import requests
 
 HEADERS = {"User-Agent": "Mozilla/5.0"}

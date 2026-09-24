@@ -1,6 +1,6 @@
 # AutoQuant — PC 端量化引擎（Windows exe）完整架构地图
 
-> **工程位置：`e:/Android/work/dev/StockAnalysis/AutoQuant/`（独立 git 仓库，主仓库 .gitignore 排除）**
+> **工程位置：`e:/Android/StockAnalysis/AutoQuant/`（独立 git 仓库，主仓库 .gitignore 排除）**
 > 语言：Python + PyQt5 + matplotlib；APK 对应 Kotlin（`app/`）。
 > 双端总览拓扑：见 `docs/architecture/dual-end-overview.md`（mermaid）。
 > 接任务先看本文件定位入口，再进入具体模块——不要每次重新遍历整个工程。

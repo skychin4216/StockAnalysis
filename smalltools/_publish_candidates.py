@@ -69,7 +69,7 @@ def _resolve_app_config():
     for cand in (
         os.path.join(os.path.dirname(sys.executable), "..", "..", "..",
                      "app", "src", "main", "assets", "data", "app_config.json"),
-        r"E:\Android\work\dev\StockAnalysis\app\src\main\assets\data\app_config.json",
+        r"E:\Android\StockAnalysis\app\src\main\assets\data\app_config.json",
     ):
         cand = os.path.abspath(cand)
         if os.path.exists(cand):

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """今日(2026-08-13)大盘/微盘跳水诊断 + 回测验证"""
 import sys, time, random, math
-sys.path.insert(0, "e:/Android/work/dev/StockAnalysis/smalltools")
+sys.path.insert(0, "e:/Android/StockAnalysis/smalltools")
 import requests
 from backtest_guangmo import fetch_kline, get_index_dir, triple_vote
 

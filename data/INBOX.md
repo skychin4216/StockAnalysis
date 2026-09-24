@@ -22,7 +22,7 @@ cat > data/_inbox/选股问题.txt << 'EOF'
 今天中际旭创为什么没入选？是不是美元加息影响光模块？
 EOF
 ```
-PC 本地：直接拖文件到 `E:\Android\work\dev\StockAnalysis\data\_inbox\`
+PC 本地：直接拖文件到 `E:\Android\StockAnalysis\data\_inbox\`
 
 ### 2. 自动分析（无需你手动触发）
 PC 后台 daemon **每 60 秒**扫一次 `_inbox/`，自动：
