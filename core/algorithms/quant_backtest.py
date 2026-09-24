@@ -96,6 +96,7 @@ def precompute(store, step=20, fwd=5):
             spec = (h.get("label") == "投机")
             peak20 = max(sc[-20:]) if len(sc) >= 20 else sc[-1]
             rdd = (sc[-1] / peak20 - 1) if peak20 > 0 else 0.0
+            regime = "bull" if (ma_ok and slope > 0) else ("bear" if bear else "osc")
             # 未来 fwd 日最大涨幅
             base = sc[-1]
             if base <= 0:
@@ -104,48 +105,62 @@ def precompute(store, step=20, fwd=5):
             mx = max(fut) if fut else -1.0
             recs.append({"udr": udr, "doji": doji, "at": at, "amt": amt, "ma_ok": ma_ok,
                          "bear": bear, "underwater": underwater, "day_down": day_down,
-                         "spec": spec, "rdd": rdd, "win0": mx > 0, "win1": mx > 0.01})
+                         "spec": spec, "rdd": rdd, "regime": regime,
+                         "win0": mx > 0, "win1": mx > 0.01})
     return recs
 
 
-def evaluate(recs, p):
-    """用参数 p 过滤 recs，返回 (accuracy1pct, accuracy0, coverage)。"""
+def evaluate(recs, p, collect=False):
+    """用参数 p 过滤 recs；返回 (acc1, acc0, coverage, kills{原因:次数}, passes[选入记录])。"""
     tot = w1 = w0 = 0
+    kills = {}
+    passes = []
     for r in recs:
-        # L1
         if r["doji"] >= 2:
-            continue
+            kills["L1:缩量十字星(假反弹)"] = kills.get("L1:缩量十字星(假反弹)", 0) + 1; continue
         if r["udr"] < p["up_dn_vol"]:
-            continue
+            if not (p["underwater_dip"] and r["day_down"] and (not r["bear"]) and r["underwater"]):
+                kills["L2:资金流出/净跳过"] = kills.get("L2:资金流出/净跳过", 0) + 1; continue
         if r["at"] < p["min_turnover"]:
-            continue
+            kills["L1:换手不足"] = kills.get("L1:换手不足", 0) + 1; continue
         if r["amt"] < p["min_amount"]:
-            continue
+            kills["L1:成交额不足"] = kills.get("L1:成交额不足", 0) + 1; continue
+        mx = p.get("max_amount", 0) or 0
+        if mx and r["amt"] > mx:
+            kills["L1:超大盘(纯机构>%.0f亿)" % (mx / 1e8)] = kills.get("L1:超大盘(纯机构>%.0f亿)" % (mx / 1e8), 0) + 1; continue
         if not r["ma_ok"]:
-            continue
-        # L2
+            kills["L1:趋势走平(MA5<=MA20)"] = kills.get("L1:趋势走平(MA5<=MA20)", 0) + 1; continue
         flow_pass = (r["udr"] >= p["up_dn_vol"])
         if not flow_pass:
             if p["underwater_dip"] and r["day_down"] and (not r["bear"]) and r["underwater"]:
                 pass  # 水下低吸例外
             else:
                 continue
-        # L3 bear restrict
         if r["bear"] and not (flow_pass and not r["spec"]):
-            continue
-        # 回踩反弹闸门：上升趋势中近期出现回撤(>=pullback_dd)才作为放量回拉候选（抱团超跌弹性）
+            kills["L3:熊市限(仅强资金非投机)"] = kills.get("L3:熊市限(仅强资金非投机)", 0) + 1; continue
         pb = p.get("pullback_dd", 0.0)
         if pb > 0 and r["rdd"] > -pb:
-            continue
-        # L4 投机降权不影响硬入选；此处计为候选
+            kills["L1:无回踩(非反弹)"] = kills.get("L1:无回踩(非反弹)", 0) + 1; continue
         tot += 1
         if r["win1"]:
             w1 += 1
         if r["win0"]:
             w0 += 1
+        if collect:
+            passes.append(r)
     if tot == 0:
-        return 0.0, 0.0, 0
-    return w1 / tot, w0 / tot, tot
+        return 0.0, 0.0, 0, kills, passes
+    return w1 / tot, w0 / tot, tot, kills, passes
+
+
+def _amt_bucket(a):
+    if a < 3e7:
+        return "小票(<0.3亿)"
+    if a < 3e8:
+        return "中小(0.3-3亿)"
+    if a < 1e9:
+        return "中大盘(3-10亿)"
+    return "机构大盘(>10亿)"
 
 
 def grid_search(recs, min_coverage=300):
@@ -155,14 +170,15 @@ def grid_search(recs, min_coverage=300):
     grid = []
     for udr in (1.1, 1.2, 1.3, 1.5, 1.8):
         for mt in (0.8, 1.0, 1.5, 2.0):
-            for ma in (3e7, 5e7, 1e8, 2e8):
-                for dip in (True, False):
-                    for pb in (0.0, 0.03, 0.05, 0.08):
-                        grid.append({"up_dn_vol": udr, "min_turnover": mt,
-                                     "min_amount": ma, "underwater_dip": dip,
-                                     "pullback_dd": pb})
+            for ma in (3e7, 5e7, 8e7, 1e8):
+                for mx in (0, 5e8, 1e9, 2e9):
+                    for dip in (True, False):
+                        for pb in (0.0, 0.03, 0.05, 0.08):
+                            grid.append({"up_dn_vol": udr, "min_turnover": mt,
+                                         "min_amount": ma, "max_amount": mx,
+                                         "underwater_dip": dip, "pullback_dd": pb})
     for p in grid:
-        a1, a0, cov = evaluate(recs, p)
+        a1, a0, cov, _, _ = evaluate(recs, p)
         if cov < min_coverage:
             continue
         score = a1 - 0.0005 * max(0, 2000 - cov) / 2000.0  # 轻微偏好覆盖
@@ -173,11 +189,12 @@ def grid_search(recs, min_coverage=300):
 
 def main():
     from _kline_store import load_store
+    from collections import defaultdict
     store = load_store()
     print("[backtest] 预计算历史样本(步长20交易日)...")
     recs = precompute(store, step=20)
     print("[backtest] 样本数=%d" % len(recs))
-    # 基线：无闸门（全样本上涨比例）
+    # 基线：无闸门（全样本上涨比例）按 regime / 市值桶拆分
     b1 = sum(r["win1"] for r in recs) / max(1, len(recs))
     b0 = sum(r["win0"] for r in recs) / max(1, len(recs))
     print("[backtest] 基线(无闸门) 5日涨>1%%=%.2f%%  涨>0=%.2f%%" % (b1 * 100, b0 * 100))
@@ -186,9 +203,46 @@ def main():
         print("[backtest] 无参数组合达到最小覆盖度")
         return
     _, p, a1, a0, cov = best
+    a1b, a0b, covb, kills, passes = evaluate(recs, p, collect=True)
     print("[backtest] 最优参数: %s" % json.dumps(p))
-    print("[backtest] 可达正确率: 5日涨>1%%=%.2f%%  涨>0=%.2f%%  覆盖样本=%d" % (a1 * 100, a0 * 100, cov))
-    print("[backtest] 较基线提升(涨>1%%): +%.2f pp" % ((a1 - b1) * 100))
+    print("[backtest] 可达正确率: 5日涨>1%%=%.2f%%  涨>0=%.2f%%  覆盖样本=%d" % (a1b * 100, a0b * 100, covb))
+    print("[backtest] 较基线提升(涨>1%%): +%.2f pp" % ((a1b - b1) * 100))
+
+    # ── 诊断1：失败是不是"输入都失败"？淘汰原因分布 ──
+    print("\n[诊断1] 淘汰原因分布（全样本 %d，按次数降序）：" % len(recs))
+    for k, v in sorted(kills.items(), key=lambda x: -x[1]):
+        print("   %-32s %7d  (%4.1f%%)" % (k, v, 100.0 * v / len(recs)))
+
+    # ── 诊断2：亏损发生在什么行情？选入票按 regime 胜率 ──
+    print("\n[诊断2] 选入票 按行情 regime 胜率：")
+    reg = defaultdict(lambda: [0, 0, 0])  # 数, win1, win0
+    for r in passes:
+        reg[r["regime"]][0] += 1
+        if r["win1"]:
+            reg[r["regime"]][1] += 1
+        if r["win0"]:
+            reg[r["regime"]][2] += 1
+    for k in ("bull", "osc", "bear"):
+        n, w1c, w0c = reg[k]
+        if n:
+            print("   %-5s 选入%5d  5日涨>1%%=%5.1f%%  涨>0=%5.1f%%" % (
+                k, n, 100.0 * w1c / n, 100.0 * w0c / n))
+
+    # ── 诊断3：什么市值区间最适合量化？按成交额桶胜率 ──
+    print("\n[诊断3] 选入票 按市值代理(日均成交额)胜率（避免小票/纯机构大盘）：")
+    buck = defaultdict(lambda: [0, 0, 0])
+    for r in passes:
+        b = _amt_bucket(r["amt"])
+        buck[b][0] += 1
+        if r["win1"]:
+            buck[b][1] += 1
+        if r["win0"]:
+            buck[b][2] += 1
+    for k in ("小票(<0.3亿)", "中小(0.3-3亿)", "中大盘(3-10亿)", "机构大盘(>10亿)"):
+        n, w1c, w0c = buck[k]
+        if n:
+            print("   %-16s 选入%5d  5日涨>1%%=%5.1f%%  涨>0=%5.1f%%" % (
+                k, n, 100.0 * w1c / n, 100.0 * w0c / n))
 
 
 if __name__ == "__main__":

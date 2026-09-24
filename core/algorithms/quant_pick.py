@@ -52,6 +52,7 @@ DEFAULT_PARAMS = {
     "up_dn_vol": 1.4,        # 上涨日量/下跌日量下限（回测调优）
     "min_turnover": 1.5,     # 20日均换手下限(%)（回测调优）
     "min_amount": 8e7,       # 20日均成交额下限(元, 0.8亿)（回测调优）
+    "max_amount": 1e9,       # 20日均成交额上限(元, 10亿)：剔除纯机构大盘(弹性差、难超额)
     "pullback_dd": 0.04,     # 回踩反弹闸门：要求近20日曾回撤≥4%（抱团超跌弹性，非追高）
     "w_env": 0.20, "w_flow": 0.30, "w_vol": 0.20,
     "w_herd": 0.15, "w_evt": 0.10, "w_mom": 0.05,
@@ -105,6 +106,9 @@ def volume_confirm_gate(snaps, params):
     avg_amt = _avg(amt, 20)
     if avg_amt < params["min_amount"]:
         return False, "成交额%.2f亿<%.2f亿" % (avg_amt / 1e8, params["min_amount"] / 1e8), 0.0
+    mx = params.get("max_amount", 0) or 0
+    if mx and avg_amt > mx:
+        return False, "成交额%.2f亿>%.2f亿(纯机构大盘,弹性差)" % (avg_amt / 1e8, mx / 1e8), 0.0
 
     # 趋势非走平：MA5>MA20 且 MA5斜率>0
     ma5 = _ma(closes, 5); ma20 = _ma(closes, 20)
