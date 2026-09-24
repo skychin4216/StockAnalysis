@@ -12,7 +12,8 @@
 统计依据（见 _sl_tune.py 2026-09-24）：
 - 超短/短线（5 日近随机池）应紧止损 -3~-5；
 - 中线/长线（已精选 walk-forward 池，胜率 75%+）应松止损 -12，紧止损反而砍赢家。
-→ BASE_STOP 按周期分层；动态计划主要服务超短/短线，中线/长线仅给 -12 兜底 + 高位了结。
+→ 超短/短线硬止损：优先 ATR×3 波动率止损（_atr_stop_backtest 实证优于固定-3），夹在[-15%,-2%]；
+  中线/长线给 -12 兜底 + 高位了结。
 
 用法：
   python _dynamic_sell.py plan --entry 10.0 --period 短线 --day 0 --lots 3 \
@@ -40,12 +41,36 @@ DAY_TABLE_SHORT = {0: (-3.0, 0.5, 1.0), 1: (-1.5, 0.5, 1.5),
 DAY_TABLE_LONG = {0: (-12.0, 3.0, 6.0), 1: (-8.0, 3.0, 6.0),
                   2: (-9.0, 4.0, 8.0), 3: (-10.0, 4.0, 8.0), 4: (-11.0, 5.0, 10.0)}
 
+# ATR 波动率止损（2026-09-24 ③，来自 _atr_stop_backtest 实证）：
+#   超短/短线（5日近随机池）固定-3% 胜率仅41%、累计+158950%；
+#   ATR×k 越长越好（让赢家跑），ATR×3 累计+359592%、胜率51.3%、均值+6.92% 最优。
+#   → 硬止损改用 -ATR_MULT×ATR%（波动越大止损越宽，避免切赢家），并夹在 [MIN,MAX]。
+ATR_MULT = 3.0
+ATR_STOP_MIN = -15.0     # 波动止损下限（最负，防高波动票过松，超短仍可控）
+ATR_STOP_MAX = -2.0      # 波动止损上限（最紧，防低波动票被切太狠）
+# 夹紧公式：atr_stop = max(ATR_STOP_MIN, min(ATR_STOP_MAX, -ATR_MULT*atr))
 
-def _day_params(period, day, severe):
-    """返回 (硬止损%, 反弹低%, 反弹高%, severe)。"""
+
+def atr14(snaps, idx):
+    """入场前 ATR(14)，返回 ATR 绝对值（与原 close 同量纲）；idx<14 返回 None。"""
+    if idx is None or idx < 14:
+        return None
+    trs = []
+    for j in range(idx - 13, idx + 1):
+        h, l, c = snaps[j]["high"], snaps[j]["low"], snaps[j]["close"]
+        pc = snaps[j - 1]["close"]
+        trs.append(max(h - l, abs(h - pc), abs(l - pc)))
+    return sum(trs) / len(trs)
+
+
+def _day_params(period, day, severe, atr=None):
+    """返回 (硬止损%, 反弹低%, 反弹高%, severe)。atr=入场 ATR（绝对值）时超短/短线用波动率止损。"""
     d = min(int(day), 4)
     if period in ("ULTRA_SHORT", "SHORT"):
         stop, tp_lo, tp_hi = DAY_TABLE_SHORT[d]
+        if atr is not None and atr > 0:
+            atr_stop = max(ATR_STOP_MIN, min(ATR_STOP_MAX, -ATR_MULT * atr))
+            stop = atr_stop
     else:
         stop, tp_lo, tp_hi = DAY_TABLE_LONG[d]
     if severe:                       # 重大利空 / 大盘+板块双杀 → 收紧
@@ -85,7 +110,7 @@ def _ladder(period, day, stop, tp_lo, tp_hi, severe, last_day):
 
 
 def build_plan(entry, period="SHORT", day=0, lots=1,
-               mkt_open_chg=0.0, sector_open_chg=None, bad_news=False):
+               mkt_open_chg=0.0, sector_open_chg=None, bad_news=False, atr=None):
     """核心：生成动态卖出计划。
 
     entry         买入价（计划入场价）
@@ -101,7 +126,7 @@ def build_plan(entry, period="SHORT", day=0, lots=1,
     mkt_bad = mkt_open_chg <= MAJOR_BAD_MARKET
     sec_bad = (sector_open_chg is not None) and (sector_open_chg <= MAJOR_BAD_SECTOR)
     severe = bool(bad_news) or (mkt_bad and sec_bad)
-    stop, tp_lo, tp_hi = _day_params(period, day, severe)
+    stop, tp_lo, tp_hi = _day_params(period, day, severe, atr)
     last_day = (int(day) >= 4)
     lad = _ladder(period, day, stop, tp_lo, tp_hi, severe, last_day)
 
@@ -163,12 +188,14 @@ def main():
     p.add_argument("--mkt", type=float, default=0.0)
     p.add_argument("--sector", type=float, default=None)
     p.add_argument("--bad", action="store_true")
+    p.add_argument("--atr", type=float, default=None,
+                   help="入场 ATR(14) 绝对值；提供则超短/短线硬止损改用 -ATR_MULT×ATR%（波动率止损）")
     p.add_argument("--json", action="store_true")
     d = sub.add_parser("demo")
     args = ap.parse_args()
     if args.cmd == "plan":
         plan = build_plan(args.entry, args.period, args.day, args.lots,
-                          args.mkt, args.sector, args.bad)
+                          args.mkt, args.sector, args.bad, args.atr)
         print(json.dumps(plan, ensure_ascii=False) if args.json else _fmt_plan(plan))
     elif args.cmd == "demo":
         scenarios = [

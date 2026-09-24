@@ -585,6 +585,14 @@ def build_candidates(cache, industry, ctx=None):
                  _fg["profit_down"], _fg["kept"]))
     except Exception as e:  # noqa: BLE001
         print("[基本面闸门] 跳过(数据缺失): %s" % e)
+    # 2026-09-24 技术因子闸门：距60高深度破位 + 量比巨量异动（阈值来自 _factor_gate_backtest 实证）
+    try:
+        from _factor_guard import apply_factor_guards as _apply_fg
+        score, _tg = _apply_fg(score, cache)
+        print("[技术因子闸门] 距60高破位剔 %d / 量比异动剔 %d / 保留 %d"
+              % (_tg["dropped_dd60"], _tg["dropped_vratio"], _tg["kept"]))
+    except Exception as e:  # noqa: BLE001
+        print("[技术因子闸门] 跳过: %s" % e)
     groups = {p: [] for p in DISPLAY_PERIODS}
     for code, s in score.items():
         # v9: 低位埋伏（中长线：均线粘合+三日不新低）直接放行，不再依赖 ratio 阈值

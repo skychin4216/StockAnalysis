@@ -2859,8 +2859,10 @@ def _generate_orders(ctx, node, inputs):
             _c = o.get("secid")
             _sn = (cache.get(_c) or {}).get("snaps") or []
             if _sn:
+                # 2026-09-24 ③：超短/短线硬止损改 ATR×3 波动率止损（atr 缺失时回退固定%）
+                _atr = _ds.atr14(_sn, len(_sn) - 1)
                 o["sellPlan"] = _ds.build_plan(_sn[-1].get("close", 0.0), _period,
-                                               day=0, lots=1, mkt_open_chg=_mkt)
+                                               day=0, lots=1, mkt_open_chg=_mkt, atr=_atr)
         ctx.notes.append("[%s] 💡 已为 %d 只订单附动态卖出计划（sellPlan）"
                          % (node.id, len(orders)))
     except Exception as e:  # noqa: BLE001
