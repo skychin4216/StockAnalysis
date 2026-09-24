@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.chin.stockanalysis.config.DataConfig
 import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.strategy.trade.RealPositionEntity
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
@@ -559,6 +560,7 @@ class CloudSyncManager(private val context: Context) {
         val root = try { JSONObject(jsonText) } catch (e: Exception) { return "量化持仓 JSON 解析失败" }
         val arr = root.optJSONArray("positions") ?: return "无 positions"
         var upserted = 0
+        val accountId = "quant_auto"   // 自动买卖测试仓独立账户，绝不并入 实仓镜像 main/ID1/ID2
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
             val code = o.optString("stockCode")
@@ -567,19 +569,28 @@ class CloudSyncManager(private val context: Context) {
             val price = o.optDouble("avgBuyPrice", 0.0)
             val buyDate = o.optString("buyDate", todayDate())
             val period = mapQuantPeriod(o.optString("periodType", ""))
-            val accountId = "quant_auto"   // 自动买卖测试仓独立账户，绝不并入 实仓镜像 main/ID1/ID2
             if (code.isBlank() || qty <= 0) continue
             val dao = db.realPositionDao()
             val existing = dao.getByAccountAndCode(accountId, code)
             if (existing != null) {
                 dao.updatePosition(existing.id, qty, price, name, "", "", System.currentTimeMillis())
             } else {
-                dao.insert(RealPositionEntity(
-                    stockCode = code, stockName = name, quantity = qty, avgBuyPrice = price,
-                    buyDate = buyDate, periodType = period, accountId = accountId,
-                    isActive = true, sector = "", notes = "自动量化买入",
-                    createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis()
-                ))
+                dao.insert(
+                    RealPositionEntity(
+                        stockCode = code,
+                        stockName = name,
+                        quantity = qty,
+                        avgBuyPrice = price,
+                        buyDate = buyDate,
+                        periodType = period,
+                        accountId = accountId,
+                        isActive = true,
+                        sector = "",
+                        notes = "自动量化买入",
+                        createdAt = System.currentTimeMillis(),
+                        updatedAt = System.currentTimeMillis()
+                    )
+                )
             }
             upserted++
         }

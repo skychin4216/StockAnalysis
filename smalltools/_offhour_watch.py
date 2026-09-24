@@ -184,7 +184,7 @@ def _light_push(lines, dry=False):
         if dry:
             print("[dry] 轻量快照推送：\n" + title + "\n" + content)
         else:
-            push_channel.push(title, content, cfg, kind="notice")
+            push_channel.push(title, content, cfg, kind="news")
     except Exception as e:  # noqa: BLE001
         _log_default("轻量推送失败: %s %s" % (type(e).__name__, e))
 

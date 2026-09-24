@@ -2846,6 +2846,25 @@ def _generate_orders(ctx, node, inputs):
         if len(orders) >= max_hold:
             break
     ctx.orders = orders
+    # 2026-09-24 ② 动态卖出价：给每个订单附 sellPlan（替代静态 -3% 止损）。
+    # 大盘代理 = 上证最近两收涨跌%；实盘 APK 用次日真实开盘重算。APK 端无此模块时优雅跳过。
+    try:
+        import _dynamic_sell as _ds
+        _period = node.config.get("period") or "SHORT"
+        _bench = (cache.get("sh000001") or cache.get("sh000300") or {}).get("snaps") or []
+        _mkt = 0.0
+        if len(_bench) >= 2 and _bench[-2].get("close"):
+            _mkt = (_bench[-1]["close"] / _bench[-2]["close"] - 1) * 100
+        for o in orders:
+            _c = o.get("secid")
+            _sn = (cache.get(_c) or {}).get("snaps") or []
+            if _sn:
+                o["sellPlan"] = _ds.build_plan(_sn[-1].get("close", 0.0), _period,
+                                               day=0, lots=1, mkt_open_chg=_mkt)
+        ctx.notes.append("[%s] 💡 已为 %d 只订单附动态卖出计划（sellPlan）"
+                         % (node.id, len(orders)))
+    except Exception as e:  # noqa: BLE001
+        ctx.notes.append("[%s] 动态卖出价不可用（按原逻辑执行）：%s" % (node.id, e))
     return ctx.orders
 
 

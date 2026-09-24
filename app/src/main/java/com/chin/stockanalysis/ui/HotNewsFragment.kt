@@ -35,9 +35,21 @@ class HotNewsFragment : Fragment() {
     private lateinit var subtitleTv: TextView
     private lateinit var tabSectorTv: TextView
     private lateinit var tabNewsTv: TextView
+    private lateinit var tabGlobalTv: TextView
     private lateinit var refreshBtn: Button
     private lateinit var sectorContainer: LinearLayout
+    private lateinit var globalRecyclerView: RecyclerView
+    private lateinit var globalEmptyTv: TextView
     private var showingSectors = true
+    private var showingGlobal = false
+
+    /** 国际视野关键词：美股研报机构 + 国际名人 + 经济政治（复用现有 news_factors 的 tags 过滤） */
+    private val GLOBAL_KEYWORDS = listOf(
+        "机构研报", "高盛", "摩根", "桥水", "美银", "瑞银", "野村", "花旗", "摩根士丹利",
+        "英伟达", "黄仁勋", "特斯拉", "马斯克", "苹果", "库克", "谷歌", "微软", "亚马逊",
+        "巴菲特", "索罗斯", "达利欧", "贝索斯", "拜登", "特朗普", "美联储", "白宫", "关税",
+        "央行", "经济", "政治", "财政", "通胀", "加息", "降息", "利率", "GDP", "就业", "地缘"
+    )
 
     /** 当前选中项 */
     private var selectedLabel = "当日热门"
@@ -89,21 +101,33 @@ class HotNewsFragment : Fragment() {
             setOnClickListener { switchToNews() }
         }; header.addView(tabNewsTv)
 
+        tabGlobalTv = TextView(ctx).apply {
+            text = "国际视野"; textSize = 14f
+            setTextColor(Color.parseColor("#999999")); setTypeface(null, Typeface.BOLD)
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setBackgroundColor(Color.TRANSPARENT)
+            setOnClickListener { switchToGlobal() }
+        }; header.addView(tabGlobalTv)
+
         header.addView(View(ctx).apply { layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f) })
 
         hotSectorDropBtn = Button(ctx).apply {
             text = "当日热门 ▼"; textSize = 11f; setTextColor(Color.parseColor("#1565C0"))
             setBackgroundColor(Color.parseColor("#E3F2FD"))
-            setPadding(dp(8), dp(2), dp(8), dp(2)); setMinWidth(0); setMinimumWidth(0)
+            setPadding(dp(6), 0, dp(6), 0); setMinWidth(0); setMinimumWidth(0); setMinHeight(0); setMinimumHeight(0)
             setOnClickListener { showSectorDropdown() }
         }; header.addView(hotSectorDropBtn)
 
         refreshBtn = Button(ctx).apply {
-            text = "🔄 刷新"; textSize = 12f; setTextColor(Color.WHITE)
+            text = "⟳"; textSize = 18f; setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#1565C0"))
-            setPadding(dp(10), dp(4), dp(10), dp(4)); setMinWidth(0); setMinimumWidth(0)
+            setPadding(dp(12), dp(2), dp(12), dp(2)); setMinWidth(0); setMinimumWidth(0); setMinHeight(0); setMinimumHeight(0)
             setOnClickListener {
-                if (showingSectors) loadAndPopulateDropdown() else loadNews(forceRefresh = true)
+                when {
+                    showingGlobal -> loadGlobalNews(forceRefresh = true)
+                    showingSectors -> loadAndPopulateDropdown()
+                    else -> loadNews(forceRefresh = true)
+                }
             }
         }; header.addView(refreshBtn)
         inner.addView(header)
@@ -155,14 +179,26 @@ class HotNewsFragment : Fragment() {
         }
         contentFrame.addView(recyclerView)
 
+        globalEmptyTv = TextView(ctx).apply {
+            text = "暂无国际视野新闻"; textSize = 14f; setTextColor(Color.parseColor("#AAAAAA"))
+            gravity = Gravity.CENTER; setPadding(32, 64, 32, 64); visibility = View.GONE
+        }
+        contentFrame.addView(globalEmptyTv)
+        globalRecyclerView = RecyclerView(ctx).apply {
+            layoutManager = LinearLayoutManager(ctx)
+            adapter = NewsAdapter(emptyList(), ::onNewsClick, ::onRelatedStocks)
+            visibility = View.GONE
+        }
+        contentFrame.addView(globalRecyclerView)
+
         inner.addView(contentFrame)
 
         updateTabUI()
-        loadNews(); loadAndPopulateDropdown(); startHotSectorRefresh()
+        loadNews(); loadAndPopulateDropdown(); startHotSectorRefresh(); loadGlobalNews()
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density + 0.5f).toInt()
-    override fun onResume() { super.onResume(); loadAndPopulateDropdown() }
+    override fun onResume() { super.onResume(); loadAndPopulateDropdown(); loadGlobalNews() }
 
     // ─── Tab 切换 ───
 
@@ -180,21 +216,51 @@ class HotNewsFragment : Fragment() {
 
     private fun updateTabUI() {
         if (!isAdded) return
-        if (showingSectors) {
-            tabSectorTv.setTextColor(Color.parseColor("#1565C0"))
-            tabSectorTv.setBackgroundColor(Color.parseColor("#E3F2FD"))
-            tabNewsTv.setTextColor(Color.parseColor("#999999"))
-            tabNewsTv.setBackgroundColor(Color.TRANSPARENT)
-            sectorContainer.visibility = View.VISIBLE
-            loadingTv.visibility = View.GONE
-            emptyTv.visibility = View.GONE
-            recyclerView.visibility = View.GONE
-        } else {
-            tabNewsTv.setTextColor(Color.parseColor("#1565C0"))
-            tabNewsTv.setBackgroundColor(Color.parseColor("#E3F2FD"))
-            tabSectorTv.setTextColor(Color.parseColor("#999999"))
-            tabSectorTv.setBackgroundColor(Color.TRANSPARENT)
-            sectorContainer.visibility = View.GONE
+        fun pick(tv: TextView, sel: Boolean) {
+            tv.setTextColor(if (sel) Color.parseColor("#1565C0") else Color.parseColor("#999999"))
+            tv.setBackgroundColor(if (sel) Color.parseColor("#E3F2FD") else Color.TRANSPARENT)
+        }
+        pick(tabSectorTv, showingSectors)
+        pick(tabNewsTv, !showingSectors && !showingGlobal)
+        pick(tabGlobalTv, showingGlobal)
+        sectorContainer.visibility = if (showingSectors) View.VISIBLE else View.GONE
+        recyclerView.visibility = if (!showingSectors && !showingGlobal) View.VISIBLE else View.GONE
+        globalRecyclerView.visibility = if (showingGlobal) View.VISIBLE else View.GONE
+        if (!showingSectors) { loadingTv.visibility = View.GONE; emptyTv.visibility = View.GONE }
+        if (!showingGlobal) { globalEmptyTv.visibility = View.GONE }
+    }
+
+    private fun switchToGlobal() {
+        showingGlobal = true
+        showingSectors = false
+        updateTabUI()
+        loadGlobalNews()
+    }
+
+    /** 国际视野：美股研报机构 + 国际名人 + 经济政治（复用现有 news_factors，按 tags 过滤；
+     *  刷新时调用既有的 TopInstitutionNewsCollector 拉取美股研报，国际名人/经济政治由 PC 守护盘中推送入库）。 */
+    private fun loadGlobalNews(forceRefresh: Boolean = false) {
+        if (showingGlobal) { globalEmptyTv.text = "加载中..."; globalEmptyTv.visibility = View.VISIBLE; globalRecyclerView.visibility = View.GONE }
+        viewLifecycleOwner.lifecycleScope.launch {
+            if (forceRefresh) {
+                try { com.chin.stockanalysis.news.TopInstitutionNewsCollector(requireContext()).updateIfNeeded(forceRefresh = true) } catch (_: Exception) {}
+            }
+            val all = withContext(Dispatchers.IO) {
+                try { StockDatabase.getInstance(requireContext()).newsFactorDao().getAllActive(300) } catch (_: Exception) { emptyList() }
+            }
+            val kw = GLOBAL_KEYWORDS
+            val filtered = all.filter { nf ->
+                kw.any { k -> nf.tags.contains(k, ignoreCase = true) || nf.sector.contains(k, ignoreCase = true) || nf.title.contains(k, ignoreCase = true) }
+            }.sortedByDescending { it.newsDate }
+            withContext(Dispatchers.Main) {
+                if (!showingGlobal) return@withContext
+                if (filtered.isEmpty()) {
+                    globalEmptyTv.text = "暂无国际视野新闻"; globalEmptyTv.visibility = View.VISIBLE; globalRecyclerView.visibility = View.GONE
+                } else {
+                    globalEmptyTv.visibility = View.GONE; globalRecyclerView.visibility = View.VISIBLE
+                    (globalRecyclerView.adapter as? NewsAdapter)?.update(filtered)
+                }
+            }
         }
     }
 

@@ -1,0 +1,198 @@
+# -*- coding: utf-8 -*-
+"""好/差票历史台账（用户 2026-09-24 ③）
+把历史上选到的「好票 / 差票」连同 入选日 + 股票 + 大盘参数 + usecase + 卖出参数 + T+5 实际收益
+沉淀到 data/pick_history/ledger.jsonl，供复盘与未来选股思路积累。
+
+用法：
+  python _pick_history.py auto [--since 2026-01-01] [--good 2.0] [--bad -2.0]
+       # 遍历 selected_*.json，按 T+5 收益打 good/bad 标签，去重写入台账
+  python _pick_history.py record --date 2026-09-23 --code 002568 --name 百润股份 \
+       --period 短线 --verdict good --usecase short_pipeline --params "tp=3 sl=-3 hold=5" \
+       --note "大盘下跌逆势涨"
+  python _pick_history.py review [--period 短线] [--verdict good] [--top 20]
+"""
+import bisect
+import json
+import os
+import sys
+import argparse
+from collections import Counter
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _full_cycle_backtest import load_cache  # noqa: E402
+
+RECORD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_records")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # StockAnalysis/
+LEDGER_DIR = os.path.join(ROOT, "data", "pick_history")
+LEDGER = os.path.join(LEDGER_DIR, "ledger.jsonl")
+HORIZON = 5
+
+
+def ensure_dir():
+    os.makedirs(LEDGER_DIR, exist_ok=True)
+
+
+def sh_snapshot(cache, asof):
+    for key in ("sh000001", "000001"):
+        snaps = cache.get(key, {}).get("snaps") or []
+        if snaps:
+            dates = [s["date"] for s in snaps]
+            i = bisect.bisect_right(dates, asof) - 1
+            if i >= 0:
+                s = snaps[i]
+                return {"date": s["date"], "close": s.get("close"), "chg": s.get("changePct")}
+    return None
+
+
+def compute_fwd5(cache, code, asof):
+    snaps = cache.get(code, {}).get("snaps") or []
+    if len(snaps) < HORIZON + 1:
+        return None
+    dates = [s["date"] for s in snaps]
+    i = bisect.bisect_right(dates, asof) - 1
+    if i < 0 or i + HORIZON >= len(snaps):
+        return None
+    entry = snaps[i]["close"]
+    if not entry:
+        return None
+    nx = snaps[i + 1: i + HORIZON + 1]
+    return nx[-1]["close"] / entry - 1.0
+
+
+def load_ledger():
+    if not os.path.exists(LEDGER):
+        return []
+    out = []
+    for line in open(LEDGER, encoding="utf-8"):
+        line = line.strip()
+        if line:
+            out.append(json.loads(line))
+    return out
+
+
+def seen_keys(ledger):
+    return {(r["date"], r["code"], r["period"]) for r in ledger}
+
+
+def cmd_auto(args):
+    ensure_dir()
+    cache = load_cache()
+    ledger = load_ledger()
+    seen = seen_keys(ledger)
+    good_t = args.good / 100.0
+    bad_t = args.bad / 100.0
+    added = 0
+    for f in sorted(os.listdir(RECORD_DIR)):
+        if not (f.startswith("selected_") and f.endswith(".json")):
+            continue
+        date = f[len("selected_"):-len(".json")]
+        if args.since and date < args.since:
+            continue
+        rec = json.load(open(os.path.join(RECORD_DIR, f), encoding="utf-8"))
+        pu = rec.get("params_used") or {}
+        mkt = rec.get("market_state") or rec.get("n_market_direction") or {}
+        mkt_dir = mkt.get("direction") if isinstance(mkt, dict) else None
+        for period, sigs in (rec.get("signals") or {}).items():
+            for sig in sigs:
+                code, name, asof = sig[0], sig[1], sig[2]
+                key = (date, code, period)
+                if key in seen:
+                    continue
+                fwd = compute_fwd5(cache, code, asof)
+                if fwd is None:
+                    continue
+                verdict = ("good" if fwd >= good_t else
+                           "bad" if fwd <= bad_t else "unknown")
+                sh = sh_snapshot(cache, asof)
+                entry = {
+                    "date": date, "code": code, "name": name, "period": period,
+                    "usecase": pu.get("usecase", ""),
+                    "params": json.dumps(pu.get("sell", pu), ensure_ascii=False),
+                    "market": {"direction": mkt_dir,
+                               "sh_close": sh["close"] if sh else None,
+                               "sh_chg": sh["chg"] if sh else None},
+                    "fwd5": round(fwd * 100, 2),
+                    "verdict": verdict, "src": "auto", "note": "",
+                }
+                with open(LEDGER, "a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+                seen.add(key)
+                added += 1
+    print("auto 补录 %d 条 → %s" % (added, LEDGER))
+    cmd_review(None)
+
+
+def cmd_record(args):
+    ensure_dir()
+    entry = {"date": args.date, "code": args.code, "name": args.name,
+             "period": args.period, "usecase": args.usecase, "params": args.params,
+             "market": {}, "fwd5": args.fwd5, "verdict": args.verdict,
+             "src": "manual", "note": args.note}
+    with open(LEDGER, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    print("已记录:", entry["date"], entry["code"], entry["name"], entry["verdict"])
+
+
+def cmd_review(args):
+    ledger = load_ledger()
+    if not ledger:
+        print("台账为空（先跑 auto 或 record）")
+        return
+    sub = ledger
+    if args and args.period:
+        sub = [r for r in sub if r["period"] == args.period]
+    if args and args.verdict:
+        sub = [r for r in sub if r["verdict"] == args.verdict]
+    good = [r for r in sub if r["verdict"] == "good"]
+    bad = [r for r in sub if r["verdict"] == "bad"]
+    unk = [r for r in sub if r["verdict"] == "unknown"]
+    fg = [r["fwd5"] for r in good if r.get("fwd5") is not None]
+    fb = [r["fwd5"] for r in bad if r.get("fwd5") is not None]
+    print("总 %d | 好 %d(均fwd5 %.2f%%) | 差 %d(均fwd5 %.2f%%) | 未知 %d"
+          % (len(sub), len(good), np.mean(fg) if fg else 0,
+             len(bad), np.mean(fb) if fb else 0, len(unk)))
+    print("按周期:", dict(Counter(r["period"] for r in sub)))
+    if args and args.top:
+        rows = sorted(sub, key=lambda r: (r["verdict"] != "good", -(r.get("fwd5") or 0)))
+        for r in rows[:args.top]:
+            print("  %s %s %s %s fwd5=%s%% %s"
+                  % (r["date"], r["code"], r["name"], r["period"],
+                     r.get("fwd5"), r.get("note", "")))
+
+
+def main():
+    ap = argparse.ArgumentParser(description="好/差票历史台账")
+    sub = ap.add_subparsers(dest="cmd")
+    a = sub.add_parser("auto")
+    a.add_argument("--since", default="")
+    a.add_argument("--good", type=float, default=2.0)
+    a.add_argument("--bad", type=float, default=-2.0)
+    r = sub.add_parser("record")
+    r.add_argument("--date", required=True)
+    r.add_argument("--code", required=True)
+    r.add_argument("--name", default="")
+    r.add_argument("--period", default="")
+    r.add_argument("--verdict", default="good")
+    r.add_argument("--usecase", default="")
+    r.add_argument("--params", default="")
+    r.add_argument("--fwd5", type=float, default=None)
+    r.add_argument("--note", default="")
+    v = sub.add_parser("review")
+    v.add_argument("--period", default="")
+    v.add_argument("--verdict", default="")
+    v.add_argument("--top", type=int, default=0)
+    args = ap.parse_args()
+    if args.cmd == "auto":
+        cmd_auto(args)
+    elif args.cmd == "record":
+        cmd_record(args)
+    elif args.cmd == "review":
+        cmd_review(args)
+    else:
+        ap.print_help()
+
+
+if __name__ == "__main__":
+    main()

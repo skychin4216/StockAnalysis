@@ -80,8 +80,8 @@ class MarketHotFragment : Fragment() {
         root.addView(viewPager, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         TabLayoutMediator(tabLayout, viewPager) { tab, pos ->
             // 2026-09-22：「🔄 轮动」已迁到「股票 → K线趋势」页，与趋势图并列（用户要求）。
-            // 此处由 5 个子 Tab 变为 4 个。
-            tab.text = when(pos) { 0 -> "🏭 行业" 1 -> "💡 概念" 2 -> "📈 指数" 3 -> "🏆 龙头图谱" else -> "" }
+            // 2026-09-24：热力图由「K线趋势」迁回本页，与「龙头」并列（用户要求）。
+            tab.text = when(pos) { 0 -> "行业" 1 -> "概念" 2 -> "指数" 3 -> "龙头" 4 -> "热力图" else -> "" }
         }.attach()
 
         startPoolScheduler(lifecycleScope)
@@ -90,12 +90,13 @@ class MarketHotFragment : Fragment() {
     }
 
     private class SectorTabAdapter(f: Fragment) : FragmentStateAdapter(f) {
-        override fun getItemCount() = 4      // 轮动已迁至「K线趋势」页
+        override fun getItemCount() = 5      // 轮动已迁至「K线趋势」页；热力图并入本页（与龙头并列）
         override fun createFragment(pos: Int) = when(pos) {
             0 -> SectorTabFragment.newInstance(2)
             1 -> SectorTabFragment.newInstance(3)
             2 -> SectorTabFragment.newInstance(1)
             3 -> SectorLeaderMapFragment()
+            4 -> SectorFlowHeatmapFragment()
             else -> SectorTabFragment.newInstance(2)
         }
     }

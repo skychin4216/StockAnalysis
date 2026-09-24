@@ -99,7 +99,7 @@
     <Node id="n_merge_pos" name="持仓合并" module="position_merge" />
     <Node id="n_t1sell" name="T+1自动卖出" module="t1_auto_sell">
       <config>
-        <param name="stopLossPct" value="-5.0" />
+        <param name="stopLossPct" value="-3.0" />
         <param name="takeProfitPct" value="3.0" />
       </config>
     </Node>

@@ -124,6 +124,33 @@ def wecom_disabled(cfg=None) -> bool:
 wechat_disabled = wecom_disabled
 
 
+# ── ★ 附件屏蔽开关（2026-09-24 用户需求：pushplus 只收文本，xlsx/图片打不开）──
+# 开启后：send_image / send_file / send_file_mail（QQ邮箱兜底附件）**全部跳过**，
+# 所有推送只剩纯文本（pushplus/serverchan 本就文本；企微早已屏蔽）。
+# 盘前(_daily_intel intel) / 盘中选股(_publish_candidates candidates) /
+# 盘后总结(_review_tools) 的**文字部分照常推送**，仅去掉图与表。
+# 开启方式：标记文件 data/_no_attach.flag
+_NO_ATTACH_FLAG = os.path.join(_ROOT, "data", "_no_attach.flag")
+
+
+def attach_disabled() -> bool:
+    """是否屏蔽所有附件（图片/文件/xlsx）。仅影响 send_image/send_file/send_file_mail。"""
+    return os.path.exists(_NO_ATTACH_FLAG)
+
+
+# ── ★ 新闻推送屏蔽开关（2026-09-24 用户需求：只推 选股/总结/盘前，不推各种新闻）──
+# 开启后：push(kind="news") 的整条消息**跳过**（含 APK 中继箱）。
+# 标记新闻的调用点：_offhour_watch._light_push（非交易宏观快照）、
+# _market_scan._push_wechat（盘中快讯/研报/亚太）。
+# 盘前 / 盘中选股 / 盘后总结 / 实仓 / PEG早报 均非 news，照常。
+_NO_NEWS_FLAG = os.path.join(_ROOT, "data", "_no_news_push.flag")
+
+
+def news_disabled() -> bool:
+    """是否屏蔽 news 类推送（盘中快讯/研报、非交易宏观快照等）。"""
+    return os.path.exists(_NO_NEWS_FLAG)
+
+
 def _warn_once(tag: str, msg: str) -> None:
     if tag not in _WECOM_DISABLED_WARNED:
         _WECOM_DISABLED_WARNED.append(tag)
@@ -348,6 +375,9 @@ def _push_qqmail(title, content, cfg, attachments=None):
                        的唯一关键优势：能带附件**（附件走邮件服务器，不占 COS）。
     @return 是否成功（失败打印原因，不抛异常）
     """
+    if attach_disabled():
+        print("[附件已屏蔽] 跳过 QQ邮箱附件（_no_attach.flag）")
+        return False
     user = (cfg.get("qqmail_user") or "").strip()
     auth = (cfg.get("qqmail_auth") or "").strip()
     to = (cfg.get("qqmail_to") or user).strip()
@@ -412,6 +442,9 @@ def send_image(png_path, cfg):
     所以企微一封，图片就没有替代通道 —— 但这不影响文字与数据：
     文字走 pushplus/serverchan，选股数据由 relay_push 的 payload 进 APK「股票」Tab。
     """
+    if attach_disabled():
+        print("[附件已屏蔽] 跳过图片推送（_no_attach.flag）")
+        return False
     if wecom_disabled(cfg):
         _warn_once("image", "企业微信已屏蔽，跳过图片推送（文字走 pushplus，数据走 APK 中继箱）")
         return False
@@ -458,6 +491,9 @@ def send_file(file_path, cfg):
 
     ★ 2026-09-22：企业微信屏蔽期间直接返回 False（**文件只有企微机器人支持**）。
     """
+    if attach_disabled():
+        print("[附件已屏蔽] 跳过文件推送（_no_attach.flag）")
+        return False
     if wecom_disabled(cfg):
         _warn_once("file", "企业微信已屏蔽，跳过文件推送")
         return False
@@ -616,6 +652,10 @@ def push(title, content, cfg, kind="notice", relay=True, payload=None):
     # 渠道顺序：企业微信 > pushplus > serverchan > **QQ邮箱**（2026-09-22 新增）。
     # QQ 邮箱放最后：SMTP 比 webhook 慢，只作兜底；但它**能带附件**，
     # 是企微被屏蔽后唯一合规的文件通道。
+    # ★ 新闻屏蔽（2026-09-24）：news 类推送整条跳过（含 APK 中继箱），不落盘排队
+    if news_disabled() and kind == "news":
+        print("[新闻已屏蔽] 跳过 news 类推送：%s" % title)
+        return False
     sent = False
     if wecom_disabled(cfg):
         _warn_once("wecom", "企业微信机器人已屏蔽，回落到 pushplus/serverchan/QQ邮箱 + APK 中继箱")

@@ -197,9 +197,20 @@ def score_pool(cache, asof, trend):
             if best is None or ratio > best[1]:
                 best = (period, ratio, r["passCount"], r["totalChecks"])
         if best:
-            score[code] = {"period": best[0], "ratio": round(best[1], 2),
-                           "pass": best[2], "total": best[3],
-                           "ambush": ambush}
+            rec = {"period": best[0], "ratio": round(best[1], 2),
+                   "pass": best[2], "total": best[3],
+                   "ambush": ambush}
+            # L5 舆情因子（2026-09-24）：近期新闻情绪微调命中率（±0.12，封顶1.0），
+            # 仅作软加权，不替代硬闸门；无舆情数据时不改动。
+            try:
+                from _sentiment_factor import sentiment_boost
+                _s = sentiment_boost(code, asof)
+                if _s:
+                    rec["sentiment"] = round(_s, 3)
+                    rec["ratio"] = round(min(1.0, best[1] + 0.12 * _s), 2)
+            except Exception:  # noqa: BLE001
+                pass
+            score[code] = rec
     return score
 
 
@@ -562,6 +573,18 @@ def build_candidates(cache, industry, ctx=None):
     apk_rotation = load_apk_rotation()
     cache = enrich_cache_from_db(cache, apk_rotation)
     score = score_pool(cache, asof, trend)
+    # 2026-09-24 基本面闸门：剔除总市值<100亿小票 + 板块龙头加权 + 利润正增长加权
+    # （下游 quant_pick 精选消费 candidates_quant，继承此加权；数据缺失则跳过）
+    try:
+        from _fund_guard import (load_market_cap_map, load_profit_map, apply_fund_guards)
+        _cap = load_market_cap_map(list(score.keys()))
+        _prof = load_profit_map(list(score.keys()))
+        score, _fg = apply_fund_guards(score, _cap, _prof, industry)
+        print("[基本面闸门] 剔小票 %d / 龙头+%d / 利润↑+%d ↓-%d / 保留 %d"
+              % (_fg["dropped_cap"], _fg["leader_boost"], _fg["profit_up"],
+                 _fg["profit_down"], _fg["kept"]))
+    except Exception as e:  # noqa: BLE001
+        print("[基本面闸门] 跳过(数据缺失): %s" % e)
     groups = {p: [] for p in DISPLAY_PERIODS}
     for code, s in score.items():
         # v9: 低位埋伏（中长线：均线粘合+三日不新低）直接放行，不再依赖 ratio 阈值
@@ -4108,6 +4131,12 @@ def _parse_last_push_at(rhythm):
 # 无变化不推送（仍上传 COS）。守护/选股过程错误写入 _daemon_ops.jsonl。
 OPS_LOG = os.path.join(HERE, "_daemon_ops.jsonl")
 
+# 2026-09-24 用户：收盘后只发一次收盘总结。原本 15:10 有独立「收盘总结」(eod) +
+# 15:20 有「收盘复盘」(review)，收盘附近连发两条。现停用 15:10 独立收盘总结，
+# 仅保留 15:20 收盘复盘（表格化，含当日选股/板块判定/近5日巡诊/实仓镜像）作为
+# 唯一收盘推送。置 False 可恢复 15:10 收盘总结（与 15:20 复盘并存）。
+CLOSE_ONLY_REVIEW = True
+
 
 def ops_note(kind, msg):
     """守护/选股过程错误留痕（追加 JSONL，供后续矫正）。"""
@@ -5326,7 +5355,7 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                 if not run_self_review(log=log, stop_check=stop_check):
                     _interruptible_sleep(30, stop_check)
                 continue
-            if rhythm_need_flag("sum"):
+            if (not CLOSE_ONLY_REVIEW) and rhythm_need_flag("sum"):
                 if hm < 15 * 60 + 10:
                     _sleep_until(_today_at(15, 10), stop_check)
                     continue

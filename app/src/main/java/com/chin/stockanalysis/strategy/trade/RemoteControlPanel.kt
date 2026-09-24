@@ -82,9 +82,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
 
     private var statusTv: TextView? = null
     private var taskListBox: LinearLayout? = null
+    private var syncTv: TextView? = null   // 设备·同步时间文本（2026-09-24 起作为「快捷任务」区标题常驻显示）
     // 2026-09-22：任务区块从「任务」Tab 回归底部。默认 GONE，只在真有任务时显示。
     private var taskBlock: ScrollView? = null
-    private var syncTv: TextView? = null
 
     // 会话区（对话 / 日志 / 全部 / 任务 —— 四个 Tab 各自一套独立滚动容器）
     private var msgInput: EditText? = null
@@ -213,30 +213,31 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     private fun buildView(): View {
         val root = this
 
-        // ── 中继单行头部：左侧「测试中继连接」按钮 + **右侧**并入的设备/同步信息 ──
-        //
-        // ★ 面板本身**不再**无条件渲染「🌐 远程控制」标题 —— RemoteControlDialog 顶部
-        //   已有标题栏，两处都画会重复；只有 compact（StrategyImportFragment 卡片）
-        //   没有外层标题时才补一个。
+        // ── 顶部头部：标题 + 「测试中继连接」按钮 同一水平行 ──
+        // 2026-09-24：原「测试中继连接」独占一行（右侧挂设备·同步时间文本）已删除，
+        // 测试按钮上提到标题行；设备/同步文本「没必要」单独显示（连接结果走 Toast + 任务区 statusTv）。
         val cfgBox = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(12.dp(), 6.dp(), 12.dp(), 6.dp())
             setBackgroundColor(0xFFEDE7F6.toInt())
         }
-        if (compact) {
-            cfgBox.addView(TextView(context).apply {
-                text = "🌐 远程控制"
-                textSize = 15f
-                setTextColor(0xFF4527A0.toInt())
-                setTypeface(null, Typeface.BOLD)
-            })
-        }
         val headRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        if (compact) {
+            headRow.addView(TextView(context).apply {
+                text = "远程控制"
+                textSize = 15f
+                setTextColor(0xFF4527A0.toInt())
+                setTypeface(null, Typeface.BOLD)
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                rightMargin = 8.dp()
+            })
+        }
+        headRow.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))   // 柔性间距：把按钮推到右侧
         headRow.addView(TextView(context).apply {
-            text = "🔗 测试中继连接"
+            text = "测试中继连接"
             textSize = 12f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -244,18 +245,6 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             background = rnd(0xFF00838F.toInt(), 6.dp())
             setOnClickListener { saveAndTest() }
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        // 设备 ID + **具体同步时间点**：CosRelayClient.statusText() 只给相对时间
-        // （「X 分钟前」），这里改成绝对时间；已并入按钮右侧，不再单独占一行。
-        syncTv = TextView(context).apply {
-            text = syncStatusText()
-            textSize = 10f
-            setTextColor(0xFF7B1FA2.toInt())
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            maxLines = 2
-        }
-        headRow.addView(syncTv, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-            leftMargin = 8.dp()
-        })
         cfgBox.addView(headRow)
         root.addView(cfgBox)
 
@@ -264,12 +253,15 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             orientation = LinearLayout.VERTICAL
             setPadding(12.dp(), 8.dp(), 12.dp(), 8.dp())
         }
-        quick.addView(TextView(context).apply {
-            text = "▶ 快捷任务（预设控件，一键与 exe 沟通）"
+        // 2026-09-24：原「快捷任务（预设控件，一键与 exe 沟通）」标题，按用户要求改为
+        // 「常驻的设备·同步时间」文本（syncTv）——连接状态随时可见；下方按钮仍是一键与 exe 沟通。
+        syncTv = TextView(context).apply {
+            text = syncStatusText()
             textSize = 13f
             setTextColor(0xFF4527A0.toInt())
             setTypeface(null, Typeface.BOLD)
-        })
+        }
+        quick.addView(syncTv)
         quick.addView(flowRow(arrayOf(
             "📊 每日选股+发布" to "select.run",
             "📈 滚动回测" to "backtest.walk",
@@ -486,6 +478,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 val j = PcBridgeClient.ping()
                 statusTv?.text = "✅ 中继已连通 ${j.optString("server", "PC")}"
                 syncTv?.text = syncStatusText()      // 刷新「设备 · 同步时间」
+                Toast.makeText(context, "✅ 中继已连通", Toast.LENGTH_SHORT).show()
                 refreshTasks()
                 startMsgPolling()
             } catch (e: Exception) {
