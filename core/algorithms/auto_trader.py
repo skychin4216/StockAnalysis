@@ -337,8 +337,11 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
     elig = pick_buy_list(picks)
     if not elig:
         return "本轮无符合买入条件的候选（pass/ratio 不足）" + (mgr and ("；" + mgr) or "")
-    from core.algorithms.quant_pick import pick as _quant_pick
-    ranked = _quant_pick(elig, store, market_state, ev_map, max_per_round=3)["picks"]
+    from core.algorithms.quant_pick import pick as _quant_pick, print_diagnosis
+    res = _quant_pick(elig, store, market_state, ev_map, max_per_round=1, diagnose=True)
+    ranked = res["picks"]
+    if "diagnosis" in res:
+        print_diagnosis(res["diagnosis"])
     if not ranked:
         return "六层闸门后无候选（强制空仓：宁可不动，不将就弱票）" + (mgr and ("；" + mgr) or "")
     price_map = _price_map([p["secid"] for p in ranked])

@@ -1,6 +1,6 @@
 """quant_pick：自动量化精选（core.algorithms）。
 
-在候选池(candidates_quant.json 已通过基础技术闸)之上叠加六层闸门，精筛 ≤3 只、
+在候选池(candidates_quant.json 已通过基础技术闸)之上叠加六层闸门，精筛 ≤1 只、
 5 日内上涨概率高的票（测试阶段每只 100 手，持有 ≤5 日统计盈率）。
 
 设计哲学（用户诉求）：
@@ -44,6 +44,65 @@ def _slope(closes, n=5):
     if den == 0 or my <= 0:
         return 0.0
     return (num / den) / my * 100
+
+
+def _avg_amt(snaps):
+    sub = snaps[-20:]
+    if not sub:
+        return 0.0
+    return sum(float(s.get("volume") or 0) * float(s["close"]) * 100 for s in sub) / len(sub)
+
+
+def regime_of(snaps):
+    """局部行情：bull=多头加速 / bear=趋势向下 / osc=震荡。与 quant_backtest 口径一致。"""
+    closes = [float(s["close"]) for s in snaps[-30:]]
+    ma5 = _ma(closes, 5)
+    ma20 = _ma(closes, 20)
+    if ma5 is None or ma20 is None:
+        return "osc"
+    slope = _slope(closes, 20)
+    ma_ok = ma5 > ma20
+    if ma_ok and slope > 0:
+        return "bull"
+    if slope < 0:
+        return "bear"
+    return "osc"
+
+
+def _amt_bucket(a):
+    """市值代理（日均成交额，元）→ 桶。避免小票(<0.3亿)与纯机构大盘(>10亿)。"""
+    if a < 3e7:
+        return "小票(<0.3亿)"
+    if a < 3e8:
+        return "中小(0.3-3亿)"
+    if a < 1e9:
+        return "中大盘(3-10亿)"
+    return "机构大盘(>10亿)"
+
+
+def _build_diagnosis(out):
+    """对 pick() 的全量结果(含 killed)做自我诊断：淘汰原因 + 选入行情 + 选入市值桶。"""
+    total = len(out)
+    kills = {}
+    reg = {"bull": 0, "osc": 0, "bear": 0}
+    buck = {"小票(<0.3亿)": 0, "中小(0.3-3亿)": 0, "中大盘(3-10亿)": 0, "机构大盘(>10亿)": 0}
+    for r in out:
+        k = r.get("killed")
+        if k:
+            head = k.split(":", 1)[0]
+            kills[head] = kills.get(head, 0) + 1
+        else:
+            reg[r.get("regime", "osc")] = reg.get(r.get("regime", "osc"), 0) + 1
+            buck[r.get("amt_bucket", "中小(0.3-3亿)")] = buck.get(r.get("amt_bucket", "中小(0.3-3亿)"), 0) + 1
+    return {"total": total, "kills": kills, "regime": reg, "buckets": buck}
+
+
+def print_diagnosis(diag):
+    """正式代码自诊断输出：淘汰原因 + 选入行情 + 选入市值桶。"""
+    print("[quant_pick 自诊断] 候选 %d" % diag["total"])
+    print("  淘汰原因: " + ", ".join("%s=%d" % (k, v) for k, v in sorted(diag["kills"].items(), key=lambda x: -x[1])))
+    print("  选入行情: " + ", ".join("%s=%d" % (k, v) for k, v in diag["regime"].items()))
+    print("  选入市值桶: " + ", ".join("%s=%d" % (k, v) for k, v in diag["buckets"].items()))
 
 
 # ───────────────────────── 默认参数（回测调优） ─────────────────────────
@@ -159,9 +218,10 @@ def env_gate(market_state, params):
 
 # ───────────────────────── L6 综合打分 + 排名 + 强制空仓 ─────────────────────────
 def pick(picks, store, market_state="OSCILLATION", ev_map=None,
-         params=None, max_per_round=3, flow_override=None):
+         params=None, max_per_round=1, flow_override=None, diagnose=False):
     """picks: 候选(含 secid/name/period/ratio/pass)。
     flow_override: {secid: signal} 离线回测时提供（避免网络）；否则实时调用 short_term_score。
+    diagnose=True 时结果额外带 diagnosis(淘汰原因/选入行情/选入市值桶)，供正式代码自诊断。
     返回 {picks: 入围(≤max_per_round, 按 final 降序), all: 全量(含 killed 原因)}。"""
     params = dict(DEFAULT_PARAMS) if params is None else dict(params)
     ev_map = ev_map or {}
@@ -173,10 +233,12 @@ def pick(picks, store, market_state="OSCILLATION", ev_map=None,
     out = []
     for p in picks:
         snaps = (store.get(p["secid"], {}).get("snaps") or [])[-120:]
+        regime = regime_of(snaps)
+        amt_bucket = _amt_bucket(_avg_amt(snaps))
         # L1
         vp, vmsg, vscore = volume_confirm_gate(snaps, params)
         if not vp:
-            out.append(dict(p, killed="L1:" + vmsg)); continue
+            out.append(dict(p, killed="L1:" + vmsg, regime=regime, amt_bucket=amt_bucket)); continue
         # L2（资金流）
         if p["secid"] in flow_override:
             sig = flow_override[p["secid"]]
@@ -188,11 +250,11 @@ def pick(picks, store, market_state="OSCILLATION", ev_map=None,
             sig = sts["flow_signal"]; reasons = list(sts["reasons"])
         fp, fscore = flow_gate(sig, snaps, reasons, params)
         if not fp:
-            out.append(dict(p, killed="L2:资金%s(净流出/跳过)" % sig)); continue
+            out.append(dict(p, killed="L2:资金%s(净流出/跳过)" % sig, regime=regime, amt_bucket=amt_bucket)); continue
         # L3 环境
         eg = env_gate(market_state, params)
         if eg is False:
-            out.append(dict(p, killed="L3:大盘CRASH")); continue
+            out.append(dict(p, killed="L3:大盘CRASH", regime=regime, amt_bucket=amt_bucket)); continue
         restrict = (eg == "BEARISH_RESTRICT")
         # L4 抱团
         h = herd.get(p["secid"], {})
@@ -217,12 +279,16 @@ def pick(picks, store, market_state="OSCILLATION", ev_map=None,
             score *= 0.5
             reasons.append("投机票降权x0.5")
         if restrict and not (sig in ("STRONG_BUY", "BUY") and label != "投机"):
-            out.append(dict(p, killed="L3:熊市仅允许强资金+非投机")); continue
+            out.append(dict(p, killed="L3:熊市仅允许强资金+非投机", regime=regime, amt_bucket=amt_bucket)); continue
         out.append(dict(p, final=round(score, 4), reasons=reasons, flow_signal=sig,
-                        herding_label=label, elasticity=round(elasticity, 3), vol_score=vscore))
+                        herding_label=label, elasticity=round(elasticity, 3), vol_score=vscore,
+                        regime=regime, amt_bucket=amt_bucket))
     survived = [r for r in out if "killed" not in r]
     survived.sort(key=lambda x: -x["final"])
-    return {"picks": survived[:max_per_round], "all": out}
+    result = {"picks": survived[:max_per_round], "all": out}
+    if diagnose:
+        result["diagnosis"] = _build_diagnosis(out)
+    return result
 
 
 if __name__ == "__main__":
@@ -251,8 +317,10 @@ if __name__ == "__main__":
             except Exception:
                 pass
             res = pick([x for x in picks if x["ratio"] >= 0.5 and x["pass"] >= 5],
-                       store, "OSCILLATION", ev_map)
+                       store, "OSCILLATION", ev_map, diagnose=True)
             print("入围 %d / 候选 %d" % (len(res["picks"]), len(res["all"])))
+            if "diagnosis" in res:
+                print_diagnosis(res["diagnosis"])
             for p in res["picks"]:
                 print("  %s %s 综合%.3f 资金%s 抱团%s" % (
                     p["secid"], p["name"], p["final"], p["flow_signal"], p["herding_label"]))
