@@ -3,7 +3,7 @@
   ## 量化精选 Pipeline（六层闸门 · 自动买卖 refinement）
 
   作用：消费候选池(candidates_quant.json：三周期/ETF全行业/top5 已通过基础技术闸)，
-  精筛 ≤3 只、5日内上涨概率高的票（测试期每只100手，5日平仓统计盈率）。
+  精筛 ≤1 只、5日内上涨概率高的票（测试期每只100手，5日平仓统计盈率）。
 
   设计哲学（用户诉求 2026-09-24）：
     · 不是"严格不严格"，是没选到会涨的 → 多层闸门 + 综合打分 + 强制空仓开关。
@@ -69,12 +69,12 @@
         <param name="wHerd" value="0.15" />
         <param name="wEvt" value="0.10" />
         <param name="wMom" value="0.05" />
-        <param name="maxPerRound" value="3" />
+        <param name="maxPerRound" value="1" />
         <param name="forceEmpty" value="true" />
       </config>
     </Node>
 
-    <!-- 阶段5：生成订单（≤3只, 每只100手, 持有≤5日） -->
+    <!-- 阶段5：生成订单（≤1只, 每只100手, 持有≤5日） -->
     <Node id="n_qp_orders" name="生成买入订单" module="generate_orders">
       <config>
         <param name="maxHoldings" value="3" />

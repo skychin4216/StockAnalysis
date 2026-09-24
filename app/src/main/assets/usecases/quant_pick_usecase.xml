@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <usecase id="quant_pick" version="1.0" env="pc">
     <name>量化精选(六层闸门)</name>
-    <description>消费候选池(candidates_quant.json) → L1量能确认 → L2资金流入(含水下低吸) → L3大盘环境 → L4抱团判别 → L5事件催化 → L6综合打分排名+强制空仓，精筛≤3只、5日内上涨概率高的票；每只100手测试，5日平仓统计盈率；做T(资金流出拉高卖出/回踩买回)自动执行。PC侧由 core.algorithms.auto_trader 调用 core.algorithms.quant_pick 执行。</description>
+    <description>消费候选池(candidates_quant.json) → L1量能确认 → L2资金流入(含水下低吸) → L3大盘环境 → L4抱团判别 → L5事件催化 → L6综合打分排名+强制空仓，精筛≤1只、5日内上涨概率高的票；每只100手测试，5日平仓统计盈率；做T(资金流出拉高卖出/回踩买回)自动执行。PC侧由 core.algorithms.auto_trader 调用 core.algorithms.quant_pick 执行。</description>
     <steps>
         <pipeline ref="usecases/quant_pick_pipeline.xml" name="quant_pick_dag"/>
     </steps>
     <config>
         <param name="orderType" value="QuantPick"/>
-        <param name="maxHoldings" value="3"/>
+        <param name="maxHoldings" value="1"/>
         <param name="holdingPeriod" value="短"/>
         <param name="stopLoss" value="5"/>
         <param name="holdDays" value="5"/>
