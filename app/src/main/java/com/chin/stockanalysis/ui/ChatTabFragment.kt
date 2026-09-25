@@ -363,6 +363,11 @@ class ChatTabFragment : Fragment() {
         binding.btnModeRemote.setOnClickListener {
             com.chin.stockanalysis.strategy.trade.RemoteControlDialog(requireContext()).show()
         }
+        // 🤖 智能体（2026-09-26）：底栏放不下（Material 上限 5 项，6 项直接 FATAL 打不开 App），
+        // 按用户方案移到「🧠 专家」旁边，点开 AgentHostDialog 全屏弹窗
+        binding.btnAgent.setOnClickListener {
+            AgentHostDialog().show(parentFragmentManager, "agent_host")
+        }
 
         // ⚡ AI增强按钮
         binding.btnAiBoost.setOnClickListener {

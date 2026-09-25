@@ -212,6 +212,20 @@
                 android:background="@drawable/bg_mode_inactive"
                 android:layout_marginEnd="6dp" />
 
+            <!-- 2026-09-26：智能体从底栏移到这里（Material 底栏上限 5 项，6 项会 FATAL）。
+                 点击 → AgentHostDialog（全屏弹窗承载原 AgentTabFragment） -->
+            <TextView
+                android:id="@+id/btnAgent"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:gravity="center"
+                android:paddingHorizontal="10dp"
+                android:text="🤖 智能体"
+                android:textSize="11sp"
+                android:textColor="#666666"
+                android:background="@drawable/bg_mode_inactive"
+                android:layout_marginEnd="6dp" />
+
             <TextView
                 android:id="@+id/btnModeRemote"
                 android:layout_width="wrap_content"

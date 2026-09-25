@@ -44,14 +44,15 @@ class MainActivity : AppCompatActivity() {
         private const val REQUEST_BACKUP_FOLDER = 9001
     }
 
+    // 2026-09-26：Material BottomNavigationView **硬上限 5 项**（6 项 → FATAL 打不开 App）。
+    // 因此「智能体」不进底栏，改为对话页「🧠 专家」旁的 🤖 按钮（AgentHostDialog 全屏弹窗）。
     private val tabFragments: List<Fragment> by lazy {
         listOf(
             ChatTabFragment(),     // 0 - 对话
-            RemoteTabFragment(),   // 1 - 远程（2026-09-26 用户需求：插在对话与智能体之间）
-            AgentTabFragment(),    // 2 - 智能体
-            StockTabFragment(),    // 3 - 股票
-            StrategyFragment(),    // 4 - 策略
-            SettingsFragment()     // 5 - 我的
+            RemoteTabFragment(),   // 1 - 远程
+            StockTabFragment(),    // 2 - 股票
+            StrategyFragment(),    // 3 - 策略
+            SettingsFragment()     // 4 - 我的
         )
     }
 
@@ -329,18 +330,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupBottomNavigation() {
         bottomNav = binding.bottomNav
-        bottomNav.itemIconTintList = resources.getColorStateList(com.chin.stockanalysis.R.color.nav_item_tint)
-        bottomNav.itemTextColor = resources.getColorStateList(com.chin.stockanalysis.R.color.nav_item_tint)
+        // 服务端/布局已用 app:menu 注入菜单；Material 底栏**硬上限 5 项**，
+        // 故菜单里不放「智能体」（它已移到对话页 🤖 按钮 → AgentHostDialog）
         bottomNav.selectedItemId = R.id.nav_chat
 
         bottomNav.setOnItemSelectedListener { item ->
             val pageIndex = when (item.itemId) {
                 R.id.nav_chat     -> 0
                 R.id.nav_remote   -> 1
-                R.id.nav_agent    -> 2
-                R.id.nav_stock    -> 3
-                R.id.nav_strategy -> 4
-                R.id.nav_mine     -> 5
+                R.id.nav_stock    -> 2
+                R.id.nav_strategy -> 3
+                R.id.nav_mine     -> 4
                 else -> -1
             }
             if (pageIndex >= 0) {
@@ -354,10 +354,9 @@ class MainActivity : AppCompatActivity() {
                 val itemId = when (position) {
                     0 -> R.id.nav_chat
                     1 -> R.id.nav_remote
-                    2 -> R.id.nav_agent
-                    3 -> R.id.nav_stock
-                    4 -> R.id.nav_strategy
-                    5 -> R.id.nav_mine
+                    2 -> R.id.nav_stock
+                    3 -> R.id.nav_strategy
+                    4 -> R.id.nav_mine
                     else -> R.id.nav_chat
                 }
                 if (bottomNav.selectedItemId != itemId) {

@@ -12,11 +12,8 @@
         android:icon="@drawable/ic_nav_remote"
         android:title="@string/nav_remote" />
 
-    <item
-        android:id="@+id/nav_agent"
-        android:icon="@drawable/ic_nav_agent"
-        android:title="@string/nav_agent" />
-
+    <!-- 2026-09-26：Material BottomNavigationView 硬上限 5 项，加「远程」后 6 项直接 FATAL。
+         「智能体」从底栏移到对话页「🧠 专家」旁的 🤖 按钮（AgentHostDialog 全屏弹窗）。 -->
     <item
         android:id="@+id/nav_stock"
         android:icon="@drawable/ic_nav_stock"
