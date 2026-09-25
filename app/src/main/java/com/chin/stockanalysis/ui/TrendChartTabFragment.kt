@@ -137,10 +137,10 @@ class TrendChartTabFragment : Fragment() {
         }
         // 2026-09-26 用户需求：「扫描 / 截图 / 搜索」三个文字按钮 → 三个小圆形控件
         // （📡 扫描股票池 · 📷 截图识别 · 🔍 搜索个股；直径与持仓表操作列的圆钮同款）
-        fun toolCircle(glyph: String, color: String, tip: String, onClick: () -> Unit): TextView =
-            CircleIconButton.create(ctx, glyph, color, 34, 16f, onClick).apply {
+        fun toolCircle(glyph: String, color: String, tip: String, onClick: () -> Unit): View =
+            CircleIconButton.create(ctx, glyph, color, 16, 9f, 30, onClick).apply {
                 contentDescription = tip
-                (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(8)
+                (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(4)
             }
         toolRow.addView(toolCircle("📡", "#E65100", "扫描股票池") { scanPoolsAndUpdateTrends() })
         toolRow.addView(toolCircle("📷", "#6200EA", "截图识别 K 线形态") { ocrPicker.launch("image/*") })

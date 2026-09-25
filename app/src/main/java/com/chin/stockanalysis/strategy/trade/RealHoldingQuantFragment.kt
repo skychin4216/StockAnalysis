@@ -402,11 +402,26 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         }
         val ctx = requireContext().applicationContext
         viewLifecycleOwner.lifecycleScope.launch {
-            // ── 数据哈希比对：未变化则跳过重新渲染 ──
+            // ── ① 秒开（2026-09-26 用户反馈「打开 App 持仓信息要很久才显示」）──
+            //    本页原来必须等「哈希(含实时行情请求) → 完整渲染(再一次行情请求)」串行跑完才上屏，
+            //    首屏被两次网络请求阻塞。这里先在容器为空时用**本地数据**渲染一版立刻上屏，
+            //    随后下面的正式流程再取实时价覆盖。
+            val firstPaint = positionContainer.childCount == 0
+            if (firstPaint) {
+                val quick = withContext(Dispatchers.Default) {
+                    buildRealHoldingReport(ctx, skipRealtime = true)
+                }
+                if (isAdded && positionContainer.childCount == 0) {
+                    positionContainer.addView(quick)
+                    android.util.Log.i(TAG, "⚡ 秒开：本地数据先上屏（不等实时行情）")
+                }
+            }
+
+            // ── ② 数据哈希比对：未变化则跳过重新渲染 ──
             val dataHash = withContext(Dispatchers.IO) {
                 computeRealHoldingHash(ctx)
             }
-            if (dataHash == lastRefreshHash) {
+            if (dataHash == lastRefreshHash && !firstPaint) {
                 android.util.Log.d(TAG, "⏭️ refreshPositions: 数据未变化，跳过重新渲染 (hash=$dataHash)")
                 return@launch
             }
@@ -453,7 +468,10 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             db.strategyTradeOrderDao().getRecent(500)
         }.filter { it.status == "BUYING" || it.status == "PENDING" || it.status == "HOLDING" }
         val realPositions = withContext(Dispatchers.IO) {
-            db.realPositionDao().getAllActiveByAccount(accountId)
+            // 2026-09-26：与 buildRealHoldingReport 同口径（getAllActive）。
+            // 若这里按 accountId 过滤，而云端同步下来的记录 accountId 为空 → 哈希看不到实仓，
+            // 清仓/加仓后哈希不变 → 命中「数据未变化」短路 → 股票不消失。
+            db.realPositionDao().getAllActive()
         }
         val pickDate = TradingDayPickerView.recentTradingDay(browsingDate).format(DATE_FMT)
         // 2026-09-24 多账号：选股（Pipeline 结果）仅主账户「量化持仓」展示；子账号靠 PC 推送
@@ -462,8 +480,17 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             else emptyList()
         }
         var h = 17
-        for (o in orders) { h = h * 31 + o.id.hashCode(); h = h * 31 + (o.stockCode ?: "").hashCode() }
-        for (rp in realPositions) { h = h * 31 + rp.id.hashCode(); h = h * 31 + (rp.stockCode ?: "").hashCode() }
+        // 2026-09-26：把 quantity / isActive 纳入哈希 —— 否则「加仓 / 清仓」后结构哈希不变，
+        // 会命中「数据未变化，跳过重新渲染」（用户看到「点了清仓，股票没有立即消失」）。
+        for (o in orders) {
+            h = h * 31 + o.id.hashCode(); h = h * 31 + (o.stockCode ?: "").hashCode()
+            h = h * 31 + o.quantity
+        }
+        for (rp in realPositions) {
+            h = h * 31 + rp.id.hashCode(); h = h * 31 + (rp.stockCode ?: "").hashCode()
+            h = h * 31 + rp.quantity
+            h = h * 31 + (if (rp.isActive) 1 else 0)
+        }
         for (p in picks) { h = h * 31 + (p.stockCode ?: "").hashCode(); h = h * 31 + (p.addedDate ?: "").hashCode() }
 
         // 实时价并入哈希（统一「带前缀」口径；getRealtime 返回的 key 也是带前缀）。
@@ -564,7 +591,15 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         }
     }
 
-    private suspend fun buildRealHoldingReport(ctx: android.content.Context): LinearLayout {
+    /**
+     * @param skipRealtime true = **跳过实时行情请求**，只用本地 K 线/成本价渲染。
+     *   2026-09-26 用于「秒开」：打开 App 时先渲染一版本地数据（毫秒级上屏），
+     *   随后 refreshPositions 再取实时行情做正式渲染 —— 解决「持仓信息要很久才显示」。
+     */
+    private suspend fun buildRealHoldingReport(
+        ctx: android.content.Context,
+        skipRealtime: Boolean = false
+    ): LinearLayout {
         android.util.Log.i(TAG, "📋 buildRealHoldingReport START")
         val container = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -652,13 +687,20 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             }
         }
 
-        // 实时行情补充
+        // 实时行情补充（skipRealtime=true 时不请求，直接给空 —— 见函数注释「秒开」）
         val todayStr = browsingDate.format(DATE_FMT)
-        val realtimeMap = try {
-            com.chin.stockanalysis.stock.data.StockDataSourceFactory
-                .createDefaultRepository(ctx)
-                .getRealtime(orders.map { it.stockCode })
-        } catch (_: Exception) { emptyMap() }
+        val realtimeMap: Map<String, com.chin.stockanalysis.stock.StockRealtime> =
+            if (skipRealtime) {
+                emptyMap()
+            } else {
+                try {
+                    com.chin.stockanalysis.stock.data.StockDataSourceFactory
+                        .createDefaultRepository(ctx)
+                        .getRealtime(orders.map { it.stockCode })
+                } catch (_: Exception) {
+                    emptyMap()
+                }
+            }
         if (realtimeMap.isNotEmpty()) {
             for ((code, rt) in realtimeMap) {
                 if (rt.price > 0) {
@@ -679,8 +721,15 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         // ── 真实持仓区（统一持仓明细表，与三周期 100% 同 UI） ──
         if (orders.isNotEmpty()) {
             android.util.Log.i(TAG, "📋 buildRealHoldingReport: rendering ${orders.size} real positions as table")
-            val rhRows = orders.map { o ->
-                QuantFragmentBase.Companion.HoldingRow(o.stockCode, o.stockName, o.tradeDate, o.buyPrice, o.quantity, ref = o)
+            // 2026-09-26 修复（用户反馈「点 － 报未找到该实仓记录」）：
+            //   ① ref 必须保留 **RealPositionEntity**，否则 ＋/× 会去写 strategy_trade_orders（错表）；
+            //   ② 「－」原实现按 accountId 反查 DB —— 云端同步下来的记录 accountId 为空，
+            //      当前账号是 main → 恒查不到 → 恒报「未找到该实仓记录」。改为直接用行内 ref。
+            val rhRows = orders.mapIndexed { idx, o ->
+                QuantFragmentBase.Companion.HoldingRow(
+                    o.stockCode, o.stockName, o.tradeDate, o.buyPrice, o.quantity,
+                    ref = realPositions.getOrNull(idx) ?: o
+                )
             }
             val rhTable = buildHoldingTable(
                 ctx = ctx,
@@ -688,18 +737,9 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 dates = dates,
                 priceMap = priceMap,
                 sellAction = { row ->
-                    val code6 = row.stockCode.takeLast(6)
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        val pos = try {
-                            StockDatabase.getInstance(ctx).realPositionDao()
-                                .getAllActiveByAccount(accountId)
-                                .firstOrNull { it.stockCode.takeLast(6) == code6 }
-                        } catch (_: Exception) { null }
-                        withContext(Dispatchers.Main) {
-                            if (pos != null) showSellRealPositionForm(pos)
-                            else Toast.makeText(ctx, "未找到该实仓记录（可能未登记）", Toast.LENGTH_SHORT).show()
-                        }
-                    }
+                    val pos = row.ref as? RealPositionEntity
+                    if (pos != null) showSellRealPositionForm(pos)
+                    else Toast.makeText(ctx, "该行不是实仓记录", Toast.LENGTH_SHORT).show()
                 },
                 clearAction = { confirmClearRealPositions() },
                 refreshAction = { refreshPositions() },

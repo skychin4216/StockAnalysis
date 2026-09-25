@@ -302,7 +302,7 @@ abstract class QuantFragmentBase : Fragment() {
             headerRow.addView(mkHoldingCell(ctx, "买入日", 60, "#666666", 10f, bold = true))
             headerRow.addView(mkHoldingCell(ctx, "成本", 60, "#666666", 10f, bold = true))
             headerRow.addView(mkHoldingCell(ctx, "持仓", 58, "#666666", 9f, bold = true))
-            headerRow.addView(mkHoldingCell(ctx, "操作", 82, "#666666", 9f, bold = true))
+            headerRow.addView(mkHoldingCell(ctx, "操作", 76, "#666666", 9f, bold = true))
             for (date in dates) headerRow.addView(mkHoldingCell(ctx, date.takeLast(5), 72, "#666666", 10f, bold = true))
             table.addView(headerRow)
 
@@ -345,25 +345,25 @@ abstract class QuantFragmentBase : Fragment() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER
                     layoutParams = LinearLayout.LayoutParams(
-                        (82 * ctx.resources.displayMetrics.density + 0.5f).toInt(),
+                        (76 * ctx.resources.displayMetrics.density + 0.5f).toInt(),
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     )
                 }
                 val gap = com.chin.stockanalysis.ui.CircleIconButton.gap(ctx)
                 if (buyAction != null) {
                     opCell.addView(com.chin.stockanalysis.ui.CircleIconButton.create(
-                        ctx, "＋", "#2E7D32", 20, 11f
+                        ctx, "＋", "#2E7D32", 10, 7f
                     ) { buyAction(o) })
                 }
                 opCell.addView(com.chin.stockanalysis.ui.CircleIconButton.create(
-                    ctx, "－", "#C62828", 20, 11f
+                    ctx, "－", "#C62828", 10, 7f
                 ) { sellAction(o) }.apply {
                     (layoutParams as LinearLayout.LayoutParams).marginStart =
                         if (opCell.childCount > 0) gap else 0
                 })
                 if (clearOneAction != null) {
                     opCell.addView(com.chin.stockanalysis.ui.CircleIconButton.create(
-                        ctx, "×", "#616161", 20, 11f
+                        ctx, "×", "#616161", 10, 7f
                     ) { clearOneAction(o) }.apply {
                         (layoutParams as LinearLayout.LayoutParams).marginStart = gap
                     })
