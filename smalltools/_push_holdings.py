@@ -67,6 +67,12 @@ def build_sections():
         code6 = str(h.get("code") or "")[-6:]
         if not code6 or not code6.isdigit():
             continue
+        # 2026-09-25：跳过 qty=0 的僵尸条目（历史观察名单遗留，并非真实持仓）
+        try:
+            if float(h.get("qty") or 0) <= 0:
+                continue
+        except (TypeError, ValueError):
+            continue
         snaps = _snaps_of(store, code6)
         # 备注格：持仓数量 + 成本（用户要「成本 / 持仓」信息在表内可见）
         # 字段名兼容：_holdings.json 用 qty/avg；APK 侧镜像可能用 quantity/avg_buy_price

@@ -343,6 +343,17 @@ python _year_backtest.py > out_year.txt
   · 股息率：<1% 最弱 -0.66%；**1%~3% 短期最优** T+20 +1.45%；**>3% 长期最优** T+60 +2.41%
   · → **不要把除息日当择时信号**；只有放到 T+60 维度高股息才显出微弱优势
 
+- `_holdings_sync.py`  **实仓同步：APK 云端镜像 `real_positions` → `data/_holdings.json`**（2026-09-25）。
+  起因踩坑：`data/_holdings.json` 是 PC 手工维护的名单，09-16 录入后一直没更新，
+  5 只里 4 只 `qty=0`（隆平高科/海南橡胶/兖矿/晋控），且缺 APK 上真实持有的 4 只票；
+  所有按「持仓」口径跑的东西（`_t_range --batch`、`_holdings_flow_daemon`、
+  `_push_holdings`）都把 qty=0 的票当持仓 → 用户看到不持有的隆平高科出现在持仓与板块监控。
+  单一事实源 = **APK 的 real_positions**（COS → `smalltools/_records/cloud/phone_*/data.json`）。
+  规则：数量/成本以镜像覆盖；`note`/`thresholds`/`sector` 按代码保留；镜像里没有的旧条目移出；
+  新票 sector 从 kline_store 的 industry 带出。用法 `--apply`（默认预览）+ `--no-backup`。
+  ⚠️ 三个消费点已加 `qty>0` 硬过滤；`_t_range --batch` 落盘改为**全量覆盖**
+  （原 merge 会让已清仓票的计划永远留在 `data/t_plans/YYYY-MM-DD.json`）。
+
 - `_mf_dump_backtest.py`  **DUMP（主力出货）信号回测 —— 回答「见 DUMP 该不该全抛」**（2026-09-25）。
   口径复用 `_main_force.detect()`（与 APK MainForceStageNode 同源），样本= kline_store 全池，
   无未来函数（t 日只用 t 及之前 K 线，收益用 t 之后收盘价）；前向窗口内出现单日 |涨跌|>11%

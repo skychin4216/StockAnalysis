@@ -83,16 +83,38 @@ PX = {"http": None, "https": None}
 
 # ── 持仓清单加载 ─────────────────────────────────────────────────────
 def load_holdings():
-    """读 data/_holdings.json。失败返回 []。"""
+    """读 data/_holdings.json，**只保留 qty>0 的真实持仓**。失败返回 []。
+
+    2026-09-25 踩坑：文件里存在 qty=0 的**僵尸条目**（隆平高科/海南橡胶，
+    09-16 记的观察名单，数量一直没填），却被当成持仓参与板块资金流监控与推送
+    → 用户看到「持仓、板块监控里有隆平高科」。故一律按 qty>0 过滤。
+    """
     if not os.path.isfile(HOLDINGS_JSON):
         return []
     try:
         with open(HOLDINGS_JSON, encoding="utf-8") as f:
             data = json.load(f)
-        return data if isinstance(data, list) else []
     except (OSError, ValueError) as e:
         print("读取持仓清单失败:", type(e).__name__, e)
         return []
+    if not isinstance(data, list):
+        return []
+    out, dropped = [], []
+    for h in data:
+        if not isinstance(h, dict):
+            continue
+        qty = h.get("qty") if h.get("qty") is not None else h.get("quantity")
+        try:
+            qty = float(qty or 0)
+        except (TypeError, ValueError):
+            qty = 0.0
+        if qty > 0:
+            out.append(h)
+        else:
+            dropped.append("%s(%s)" % (h.get("name") or "?", h.get("code") or "?"))
+    if dropped:
+        print("⚠️ 持仓清单跳过 %d 个 qty=0 的僵尸条目: %s" % (len(dropped), "、".join(dropped)))
+    return out
 
 
 # ── 状态文件（推送去重） ─────────────────────────────────────────────
