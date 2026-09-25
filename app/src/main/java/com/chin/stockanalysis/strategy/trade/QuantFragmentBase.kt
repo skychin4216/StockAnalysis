@@ -746,11 +746,10 @@ abstract class QuantFragmentBase : Fragment() {
 
     /** 根据 A 股交易时段更新建仓按钮文字（交易时间=建仓，非交易时间=选股） */
     protected fun updateBuildButtonText() {
-        val isTrading = com.chin.stockanalysis.stock.database.ChinaMarketTradingHours.a股是否交易中()
-        buildBtn?.text = if (isTrading)
-            getString(com.chin.stockanalysis.R.string.btn_build_position)
-        else
-            getString(com.chin.stockanalysis.R.string.btn_stock_picking)
+        // 2026-09-26 用户需求：原先「交易中=📈建仓 / 非交易=📈选股」双文案，
+        // 现统一为「📈建仓」（非交易时间点它同样走 DAG pipeline，只是 saveAsAiOnly 跳过下单落库）。
+        // 对应地，工作台顶部那颗同位置按钮由「建仓」改名为「选股」，两处语义区分开。
+        buildBtn?.text = getString(com.chin.stockanalysis.R.string.btn_build_position)
     }
 
     override fun onResume() {

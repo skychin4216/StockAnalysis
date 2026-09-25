@@ -131,7 +131,8 @@ class QuantWorkbenchFragment : Fragment() {
             setPadding(dp(10), dp(2), dp(10), dp(2))
             setBackgroundColor(Color.WHITE)
             addView(TextView(requireContext()).apply {
-                text = "建仓"
+                // 2026-09-26 用户需求：工作台顶部这颗改名为「选股」（页面内的那颗已统一叫「建仓」）
+                text = "选股"
                 textSize = 10f
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER

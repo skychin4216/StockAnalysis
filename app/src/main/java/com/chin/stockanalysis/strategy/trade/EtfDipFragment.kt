@@ -702,7 +702,7 @@ class EtfDipFragment : Fragment() {
                 layoutParams = LinearLayout.LayoutParams(0, dp(22), weight).apply { marginEnd = dp(1) }
                 setOnClickListener { onClick() }
             }
-        row.addView(mk("📈选股", "#E65100", 4f) { refresh() })              // 重跑本地 etf_dip 引擎（含行情自同步）
+        row.addView(mk("📈建仓", "#E65100", 4f) { refresh() })              // 重跑本地 etf_dip 引擎（含行情自同步）
         row.addView(mk("🔀Pipeline", "#6A1B9A", 5f) { openEtfPipeline() })  // etf_dip XML 流程图/拓扑编辑器
         row.addView(mk("💰买卖评估 ▾", "#BF360C", 5f) { showTradeEvalMenu() })
         row.addView(mk("📦持仓", "#1565C0", 4f) { showEtfHoldings() })
