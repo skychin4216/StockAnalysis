@@ -61,6 +61,13 @@
       <config><param name="bullBoost" value="0.6" /><param name="bearPenalty" value="1.2" /><param name="veto" value="false" /><param name="vetoStrength" value="4" /><param name="minBars" value="30" /><param name="period" value="ULTRA_SHORT" /></config>
     </Node>
     <Node id="n_inst_tips" name="机构线索加分" module="inst_tips" />
+    <!-- v6：先判方向（短/超短只剔除 DOWNTREND：震荡票是反弹与做T的标的，不剔除 OSCILLATION） -->
+    <Node id="n_direction" name="个股方向标签" module="direction_label">
+      <config>
+        <param name="exclude" value="DOWNTREND" />
+        <param name="penalty" value="25" />
+      </config>
+    </Node>
 
     
     <Node id="n_finance" name="财务健康筛选" module="financial_health" />
@@ -181,6 +188,12 @@
     
     <Link>
       <SourceNodeId>n_inst_tips</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_direction</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_direction</SourceNodeId>
       <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_smart</TargetNodeId>
       <TargetPortId>0</TargetPortId>

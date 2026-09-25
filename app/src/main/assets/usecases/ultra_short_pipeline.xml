@@ -70,6 +70,13 @@
       <config><param name="holdingPeriod" value="ULTRA_SHORT" /></config>
     </Node>
     <Node id="n_inst_tips" name="机构线索加分" module="inst_tips" />
+    <!-- v6：先判方向（短/超短只剔除 DOWNTREND：震荡票是反弹与做T的标的，不剔除 OSCILLATION） -->
+    <Node id="n_direction" name="个股方向标签" module="direction_label">
+      <config>
+        <param name="exclude" value="DOWNTREND" />
+        <param name="penalty" value="25" />
+      </config>
+    </Node>
 
     <!-- AI+过滤 Layer 4-5 -->
     <Node id="n_ai" name="AI精选" module="ai_predict" />
@@ -172,6 +179,12 @@
     <!-- Layer 3.6 → 4: 机构线索加分 → 主力资金过滤（先过滤再AI精选） -->
     <Link>
       <SourceNodeId>n_inst_tips</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_direction</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_direction</SourceNodeId>
       <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_smart</TargetNodeId>
       <TargetPortId>0</TargetPortId>
