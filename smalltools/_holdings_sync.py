@@ -37,6 +37,26 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
 CLOUD_DIR = os.path.join(ROOT, "smalltools", "_records", "cloud")
+# 本地排除清单：已在 APK 卖出、但云端镜像还是旧快照时，避免被同步"复活"
+EXCLUDE = os.path.join(ROOT, "data", "_holdings_exclude.json")
+
+
+def load_exclude():
+    try:
+        with open(EXCLUDE, encoding="utf-8") as f:
+            d = json.load(f)
+        return set(code6(c) for c in (d.get("codes") or []))
+    except (OSError, ValueError):
+        return set()
+
+
+def save_exclude(codes):
+    cur = load_exclude() | set(code6(c) for c in codes)
+    with open(EXCLUDE, "w", encoding="utf-8") as f:
+        json.dump({"codes": sorted(cur),
+                   "updated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")},
+                  f, ensure_ascii=False, indent=2)
+    return sorted(cur)
 
 
 def code6(code):
@@ -107,11 +127,55 @@ def industry_map():
     return m
 
 
+def fill_kline(codes, min_bars=60, log=print):
+    """持仓票 K 线不足 → 强制补拉全历史（2026-09-26 用户需求）。
+
+    典型场景：次新股/池外票（如招金黄金 sz000506）在 kline_store 里只有几根甚至没有，
+    做T计划会报「K线不足（需 22+ 日）」。这里统一按 `_cybc_pool.fetch_pool_history(
+    codes=..., force=True)` 补拉（腾讯 ifzq fqkline 分段到 2008 年）。
+    """
+    try:
+        import _kline_store as ks
+        store = ks.load_store()
+    except Exception as e:  # noqa: BLE001
+        log("kline_store 不可用，跳过补拉: %s" % e)
+        return []
+    need = []
+    for c in codes:
+        sec = ("sh" if c[0] in "69" else "sz") + c
+        n = len(((store.get(sec) or {}).get("snaps")) or [])
+        if n < min_bars:
+            need.append(c)
+    if not need:
+        log("K线齐全（均 ≥ %d 根），无需补拉" % min_bars)
+        return []
+    log("\n⚠️ K线不足(< %d 根) %d 只 → 强制补拉全历史: %s" % (min_bars, len(need), "、".join(need)))
+    try:
+        import _cybc_pool
+        _cybc_pool.fetch_pool_history(codes=need, force=True)
+    except Exception as e:  # noqa: BLE001
+        log("补拉失败: %s" % e)
+        return need
+    return need
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--apply", action="store_true", help="写盘（默认只预览）")
     ap.add_argument("--no-backup", action="store_true")
+    ap.add_argument("--min-bars", type=int, default=60,
+                    help="同步后检查持仓票 K 线根数，少于此值强制补拉全历史（默认60）")
+    ap.add_argument("--exclude", default="",
+                    help="加入本地排除清单（逗号分隔代码）：已卖出但云端镜像还是旧快照时用")
+    ap.add_argument("--clear-exclude", action="store_true", help="清空排除清单")
     a = ap.parse_args()
+
+    if a.clear_exclude and os.path.isfile(EXCLUDE):
+        os.remove(EXCLUDE)
+        print("已清空排除清单")
+    if a.exclude:
+        codes = [c for c in a.exclude.replace(" ", "").split(",") if c]
+        print("已加入排除清单: %s" % save_exclude(codes))
 
     mir = latest_mirror()
     if not mir:
@@ -132,6 +196,13 @@ def main():
     if not rows:
         print("❌ 镜像里没有 qty>0 的持仓，放弃同步（避免把持仓清成空）")
         return 2
+    ex = load_exclude()
+    if ex:
+        skipped = [r for r in rows if r[0] in ex]
+        rows = [r for r in rows if r[0] not in ex]
+        if skipped:
+            print(" 本地排除（已卖出/不再跟踪）: %s"
+                  % "、".join("%s %s" % (c, n) for c, n, _, _ in skipped))
 
     inds = industry_map()
     out = []
@@ -179,6 +250,7 @@ def main():
     with open(HOLDINGS, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
     print("✅ 已写入 %s（%d 只）" % (os.path.relpath(HOLDINGS, ROOT), len(out)))
+    fill_kline([i["code"] for i in out], min_bars=a.min_bars)
     return 0
 
 

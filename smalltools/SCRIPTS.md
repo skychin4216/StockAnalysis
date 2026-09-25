@@ -343,6 +343,12 @@ python _year_backtest.py > out_year.txt
   · 股息率：<1% 最弱 -0.66%；**1%~3% 短期最优** T+20 +1.45%；**>3% 长期最优** T+60 +2.41%
   · → **不要把除息日当择时信号**；只有放到 T+60 维度高股息才显出微弱优势
 
+- `_cybc_pool.py --history --codes 000506 --force`  **指定代码强制拉全历史 K 线**（2026-09-26）。
+  原 `--history` 只拉池内票 + 创业板指/科创50；加 `--codes`（逗号分隔，**支持池外票**，
+  名称走腾讯 qt.gtimg 补）+ `--force`（忽略「末日已新」的增量跳过）后，
+  任何单票都能补进 `data/kline_store.json`（腾讯 ifzq fqkline 640根/段循环到 2008）。
+  实测：招金黄金 sz000506 从无数据 → 3822 根（2009-06-05~2026-09-24）。
+
 - `_holdings_sync.py`  **实仓同步：APK 云端镜像 `real_positions` → `data/_holdings.json`**（2026-09-25）。
   起因踩坑：`data/_holdings.json` 是 PC 手工维护的名单，09-16 录入后一直没更新，
   5 只里 4 只 `qty=0`（隆平高科/海南橡胶/兖矿/晋控），且缺 APK 上真实持有的 4 只票；
@@ -351,6 +357,12 @@ python _year_backtest.py > out_year.txt
   单一事实源 = **APK 的 real_positions**（COS → `smalltools/_records/cloud/phone_*/data.json`）。
   规则：数量/成本以镜像覆盖；`note`/`thresholds`/`sector` 按代码保留；镜像里没有的旧条目移出；
   新票 sector 从 kline_store 的 industry 带出。用法 `--apply`（默认预览）+ `--no-backup`。
+  · `--exclude 000506` 本地排除清单（`data/_holdings_exclude.json`）：**当天卖出、云端镜像
+    还是旧快照**时用，否则下次同步会把已清仓的票"复活"（招金黄金 09-26 卖出即此场景）。
+    `--clear-exclude` 清空（APK 上传新镜像后就没必要了）。
+  · `--min-bars 60`（默认）：同步后检查每只持仓的 K 线根数，不足则调
+    `_cybc_pool.fetch_pool_history(codes=…, force=True)` **强制补拉全历史**
+    （应对次新股/池外票「K线不足 22+ 日」；实测兴发集团即被自动补齐）。
   ⚠️ 三个消费点已加 `qty>0` 硬过滤；`_t_range --batch` 落盘改为**全量覆盖**
   （原 merge 会让已清仓票的计划永远留在 `data/t_plans/YYYY-MM-DD.json`）。
 
