@@ -39,6 +39,8 @@ _LAN_HOST = os.environ.get("SA_LOCAL_API", "127.0.0.1:8888")
 _STATE_FILE = os.path.join(os.path.dirname(_HERE), "data", "bridge_state.json")
 _IDEMPOTENT_KEEP = 500
 _DEFAULT_INTERVAL = 5.0
+# deviceId -> 已跑轮数（用于每 12 轮做一次 seq 回退兜底扫描，见 scan_recent）
+_scan_round: Dict[str, int] = {}
 
 # method → (HTTP 动词, 本机路径, 允许从信封 params 透传的键；None=全透传)
 METHODS: Dict[str, Tuple[str, str, Optional[Tuple[str, ...]]]] = {
@@ -154,6 +156,41 @@ def _devices_with_inbox(cfg: Dict) -> List[str]:
     return sorted(devs)
 
 
+def scan_recent(cfg: Dict, st: Dict, dev: str, n: int = 30,
+                fresh_sec: int = 86400) -> List[Dict]:
+    """兜底扫描：捞回「seq 回退」导致被游标跳过的新鲜消息。
+
+    2026-09-26 排障：COS 上 `pc/inbox/{dev}/` 存在 **18 个重复 seq**，说明 APK 端
+    `nextSeq`（SharedPreferences 计数）曾回退过。而 `drain_box` 的规则是
+    `seq <= cursor` 直接跳过 —— 回退后发出的消息 seq 小于游标，会被**静默忽略**，
+    APK 显示已发送、PC 永远收不到（对象还留在桶里，肉眼看不到"失败"）。
+
+    故每隔一段时间把**最后 n 个对象**读回来，凡是 msgId 不在幂等表、
+    且 ts 在 `fresh_sec` 内的，视为新消息补处理。
+    """
+    prefix = "%s/pc/inbox/%s/" % (R.bridge_prefix(cfg), dev)
+    try:
+        keys = sorted(R.list_keys(cfg, prefix), key=R.parse_seq)[-n:]
+    except Exception:                                    # noqa: BLE001
+        return []
+    now, out = time.time(), []
+    for k in keys:
+        try:
+            obj = R.get_json(cfg, k)
+        except Exception:                                # noqa: BLE001
+            continue
+        if not obj:
+            continue
+        mid = obj.get("msgId") or ""
+        if mid and mid in (st.get("processed") or {}):
+            continue
+        ts = int(obj.get("ts") or 0)
+        if ts and (now - ts) > fresh_sec:
+            continue                                     # 太旧：正常历史消息，不补处理
+        out.append(obj)
+    return out
+
+
 def run_once(cfg: Dict, token: str, st: Dict, verbose: bool = True,
              devices: Optional[List[str]] = None) -> int:
     """处理一轮 inbox；返回本轮处理的消息数。"""
@@ -165,6 +202,15 @@ def run_once(cfg: Dict, token: str, st: Dict, verbose: bool = True,
             if verbose:
                 print("  ⚠ 丢弃非法消息 %s" % k)
             R.delete_key(cfg, k)
+        # ── 兜底：seq 回退的新消息（每 12 轮 ≈ 60s 扫一次，避免每轮全读开销）──
+        _scan_round[dev] = _scan_round.get(dev, 0) + 1
+        if _scan_round[dev] % 12 == 1:
+            extra = scan_recent(cfg, st, dev)
+            if extra:
+                if verbose:
+                    print("  ↩ 兜底扫描补回 %d 条（seq 回退）" % len(extra))
+                msgs = list(msgs) + extra
+
         for env in msgs:
             mid = env.get("msgId") or ""
             if mid and mid in (st["processed"] or {}):
