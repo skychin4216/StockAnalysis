@@ -15,6 +15,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.chin.stockanalysis.cloud.CloudSyncManager
+import com.chin.stockanalysis.notification.TradeNotifier
 import com.chin.stockanalysis.stock.data.CosRelayClient
 import com.chin.stockanalysis.stock.data.PcBridgeClient
 import com.chin.stockanalysis.stock.database.AiSelectedStockEntity
@@ -283,7 +284,10 @@ class PcCandidatesDialog(context: Context) : Dialog(context) {
             scope.launch {
                 runCatching {
                     com.chin.stockanalysis.notification.TradeNotifier
-                        .sendSystemOnly(context, "📨 $title", content.take(300), tag = "pc_push")
+                        .sendSystemOnly(
+                            context, "📨 $title", content.take(300),
+                            tag = "pc_push", kind = TradeNotifier.KIND_PC_PUSH
+                        )
                 }
             }
         }

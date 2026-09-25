@@ -189,7 +189,11 @@ object AutoQuantAgentRunner {
         // 有实质动作才推送通知
         if (emergency || stopCount > 0 || profitCount > 0 || addCount > 0 || tCount > 0) {
             try {
-                TradeNotifier.send(context, "🤖 AutoQuant 决策", report, "AUTOQUANT_AGENT")
+                // kind=autoquant：通知中心里按「AutoQuant」分类，便于事后回看决策明细
+                TradeNotifier.send(
+                    context, "🤖 AutoQuant 决策", report, "AUTOQUANT_AGENT",
+                    TradeNotifier.KIND_AUTOQUANT
+                )
             } catch (_: Exception) {}
         }
 

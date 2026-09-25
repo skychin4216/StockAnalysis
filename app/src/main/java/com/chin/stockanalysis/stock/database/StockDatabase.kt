@@ -147,9 +147,10 @@ interface AiSelectedStockDao {
         BacktestMetaEntity::class,
         BacktestSelectedStockEntity::class,
         DailyIntelEntity::class,
-        PushRecordEntity::class
+        PushRecordEntity::class,
+        com.chin.stockanalysis.notification.NotifEntity::class
     ],
-    version = 29,
+    version = 30,
     exportSchema = false
 )
 abstract class StockDatabase : RoomDatabase() {
@@ -185,6 +186,9 @@ abstract class StockDatabase : RoomDatabase() {
     // 每日节奏（08:00 盘前情报 / 09:00 亚太情报 / 15:20 表格化复盘）
     abstract fun dailyIntelDao(): DailyIntelDao
     abstract fun pushRecordDao(): PushRecordDao
+
+    // 通知中心（2026-09-25：通知历史落库，点击通知可看详情）
+    abstract fun notifDao(): com.chin.stockanalysis.notification.NotifDao
 
     companion object {
         const val DATABASE_NAME = "stock_analysis.db"
@@ -572,6 +576,24 @@ abstract class StockDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_29_30 = object : androidx.room.migration.Migration(29, 30) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `notif_record` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`ts` INTEGER NOT NULL, " +
+                        "`kind` TEXT NOT NULL, " +
+                        "`title` TEXT NOT NULL, " +
+                        "`content` TEXT NOT NULL, " +
+                        "`tag` TEXT NOT NULL, " +
+                        "`read` INTEGER NOT NULL)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_notif_record_ts` ON `notif_record` (`ts`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_notif_record_tag` ON `notif_record` (`tag`)")
+                Log.i(TAG, "✅ v29→v30 迁移完成：notif_record（通知中心历史，点击通知可看详情）")
+            }
+        }
+
         fun getInstance(context: Context): StockDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -579,7 +601,7 @@ abstract class StockDatabase : RoomDatabase() {
                     StockDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29)
+                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30)
                     .fallbackToDestructiveMigration()
                     .addCallback(destructiveCallback)
                     .build()
