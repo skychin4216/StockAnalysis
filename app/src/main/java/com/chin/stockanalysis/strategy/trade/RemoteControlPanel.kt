@@ -259,6 +259,12 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             "🗄 刷新K线缓存" to "data.refresh",
             "☁ 上传到COS" to "cloud.upload",
             "📋 季度复盘" to "backtest.quarter",
+            // 2026-09-26 新增（用户需求③）：对应 PC 侧 TASK_TYPES 的 data.backfill /
+            //   backtest.dump / holdings.sync / tplan.batch
+            "🗂 强制拉全历史" to "data.backfill",
+            "🚦 DUMP出货回测" to "backtest.dump",
+            "📥 同步APK持仓" to "holdings.sync",
+            "🎯 生成做T计划" to "tplan.batch",
         )) { submit(it) })
         root.addView(quick)
 

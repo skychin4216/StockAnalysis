@@ -4,6 +4,7 @@
 
     <!-- 底部导航 -->
     <string name="nav_chat">对话</string>
+    <string name="nav_remote">远程</string>
     <string name="nav_agent">智能体</string>
     <string name="nav_stock">股票</string>
     <string name="nav_strategy">量化选股</string>

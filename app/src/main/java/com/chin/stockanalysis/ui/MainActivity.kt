@@ -46,11 +46,12 @@ class MainActivity : AppCompatActivity() {
 
     private val tabFragments: List<Fragment> by lazy {
         listOf(
-            ChatTabFragment(),    // 0 - 对话
-            AgentTabFragment(),   // 1 - 智能体
-            StockTabFragment(),   // 2 - 股票
-            StrategyFragment(),   // 3 - 策略
-            SettingsFragment()    // 4 - 我的
+            ChatTabFragment(),     // 0 - 对话
+            RemoteTabFragment(),   // 1 - 远程（2026-09-26 用户需求：插在对话与智能体之间）
+            AgentTabFragment(),    // 2 - 智能体
+            StockTabFragment(),    // 3 - 股票
+            StrategyFragment(),    // 4 - 策略
+            SettingsFragment()     // 5 - 我的
         )
     }
 
@@ -335,10 +336,11 @@ class MainActivity : AppCompatActivity() {
         bottomNav.setOnItemSelectedListener { item ->
             val pageIndex = when (item.itemId) {
                 R.id.nav_chat     -> 0
-                R.id.nav_agent    -> 1
-                R.id.nav_stock    -> 2
-                R.id.nav_strategy -> 3
-                R.id.nav_mine     -> 4
+                R.id.nav_remote   -> 1
+                R.id.nav_agent    -> 2
+                R.id.nav_stock    -> 3
+                R.id.nav_strategy -> 4
+                R.id.nav_mine     -> 5
                 else -> -1
             }
             if (pageIndex >= 0) {
@@ -351,10 +353,11 @@ class MainActivity : AppCompatActivity() {
             override fun onPageSelected(position: Int) {
                 val itemId = when (position) {
                     0 -> R.id.nav_chat
-                    1 -> R.id.nav_agent
-                    2 -> R.id.nav_stock
-                    3 -> R.id.nav_strategy
-                    4 -> R.id.nav_mine
+                    1 -> R.id.nav_remote
+                    2 -> R.id.nav_agent
+                    3 -> R.id.nav_stock
+                    4 -> R.id.nav_strategy
+                    5 -> R.id.nav_mine
                     else -> R.id.nav_chat
                 }
                 if (bottomNav.selectedItemId != itemId) {
@@ -365,12 +368,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun switchToStrategyTab() {
-        viewPager.setCurrentItem(3, false)
+        viewPager.setCurrentItem(4, false)     // 2026-09-26：插入「远程」tab 后索引整体 +1
         bottomNav.selectedItemId = R.id.nav_strategy
     }
 
     fun switchToStockTab() {
-        viewPager.setCurrentItem(2, false)
+        viewPager.setCurrentItem(3, false)     // 2026-09-26：插入「远程」tab 后索引 +1
         bottomNav.selectedItemId = R.id.nav_stock
     }
 

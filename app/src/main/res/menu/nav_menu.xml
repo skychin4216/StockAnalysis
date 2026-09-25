@@ -6,6 +6,12 @@
         android:icon="@drawable/ic_nav_chat"
         android:title="@string/nav_chat" />
 
+    <!-- 2026-09-26 用户需求：远程控制提到「对话」与「智能体」之间，便于随时跟 CodeBuddy 对话 -->
+    <item
+        android:id="@+id/nav_remote"
+        android:icon="@drawable/ic_nav_remote"
+        android:title="@string/nav_remote" />
+
     <item
         android:id="@+id/nav_agent"
         android:icon="@drawable/ic_nav_agent"
