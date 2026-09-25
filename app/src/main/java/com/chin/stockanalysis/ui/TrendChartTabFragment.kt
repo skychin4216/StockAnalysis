@@ -135,45 +135,16 @@ class TrendChartTabFragment : Fragment() {
             setPadding(8, 4, 8, 4)
             setBackgroundColor(Color.WHITE)
         }
-        val toolH = dp(34)
-        val scanBtn = Button(ctx).apply {
-            text = "扫描"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#E65100"))
-            setPadding(dp(14), 0, dp(14), 0)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, toolH
-            ).apply { marginEnd = dp(6) }
-            setOnClickListener { scanPoolsAndUpdateTrends() }
-        }
-        toolRow.addView(scanBtn)
-
-        val ocrBtn = Button(ctx).apply {
-            text = "截图"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#6200EA"))
-            setPadding(dp(14), 0, dp(14), 0)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, toolH
-            ).apply { marginEnd = dp(6) }
-            setOnClickListener { ocrPicker.launch("image/*") }
-        }
-        toolRow.addView(ocrBtn)
-
-        val searchBtn = Button(ctx).apply {
-            text = "搜索"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#E65100"))
-            setPadding(dp(14), 0, dp(14), 0)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, toolH
-            )
-            setOnClickListener { openSearchDialog() }
-        }
-        toolRow.addView(searchBtn)
+        // 2026-09-26 用户需求：「扫描 / 截图 / 搜索」三个文字按钮 → 三个小圆形控件
+        // （📡 扫描股票池 · 📷 截图识别 · 🔍 搜索个股；直径与持仓表操作列的圆钮同款）
+        fun toolCircle(glyph: String, color: String, tip: String, onClick: () -> Unit): TextView =
+            CircleIconButton.create(ctx, glyph, color, 34, 16f, onClick).apply {
+                contentDescription = tip
+                (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(8)
+            }
+        toolRow.addView(toolCircle("📡", "#E65100", "扫描股票池") { scanPoolsAndUpdateTrends() })
+        toolRow.addView(toolCircle("📷", "#6200EA", "截图识别 K 线形态") { ocrPicker.launch("image/*") })
+        toolRow.addView(toolCircle("🔍", "#1976D2", "搜索股票（名称/代码）") { openSearchDialog() })
         scanToolRow = toolRow
         root.addView(toolRow)
 

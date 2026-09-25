@@ -705,6 +705,13 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 refreshAction = { refreshPositions() },
                 titleColor = "#1565C0",
                 sectionTitle = if (hideTitle) "" else accountLabel,
+                // 2026-09-26：操作列三个小圆钮（＋加仓 / －编辑卖出 / ×清仓该只）
+                buyAction = { r -> showAddMorePositionDialog(r) },
+                clearOneAction = { r ->
+                    confirmClearOnePosition(
+                        r, priceMap[r.stockCode]?.get(dates.lastOrNull() ?: "") ?: r.buyPrice
+                    )
+                },
                 onNameClick = { row ->
                     com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
                         this@RealHoldingQuantFragment, row.stockCode, row.stockName, price = row.buyPrice

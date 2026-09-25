@@ -235,7 +235,9 @@ abstract class QuantFragmentBase : Fragment() {
             titleColor: String = "#1A1A2E",
             sectionTitle: String = "持仓",
             showClear: Boolean = true,
-            onNameClick: ((HoldingRow) -> Unit)? = null
+            onNameClick: ((HoldingRow) -> Unit)? = null,
+            buyAction: ((HoldingRow) -> Unit)? = null,
+            clearOneAction: ((HoldingRow) -> Unit)? = null
         ): View {
             val container = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
 
@@ -300,7 +302,7 @@ abstract class QuantFragmentBase : Fragment() {
             headerRow.addView(mkHoldingCell(ctx, "买入日", 60, "#666666", 10f, bold = true))
             headerRow.addView(mkHoldingCell(ctx, "成本", 60, "#666666", 10f, bold = true))
             headerRow.addView(mkHoldingCell(ctx, "持仓", 58, "#666666", 9f, bold = true))
-            headerRow.addView(mkHoldingCell(ctx, "操作", 45, "#666666", 9f, bold = true))
+            headerRow.addView(mkHoldingCell(ctx, "操作", 82, "#666666", 9f, bold = true))
             for (date in dates) headerRow.addView(mkHoldingCell(ctx, date.takeLast(5), 72, "#666666", 10f, bold = true))
             table.addView(headerRow)
 
@@ -337,10 +339,36 @@ abstract class QuantFragmentBase : Fragment() {
                 val buyDate = try { LocalDate.parse(o.buyDate) } catch (_: Exception) { LocalDate.now() }
                 val daysHeld = ChronoUnit.DAYS.between(buyDate, LocalDate.now()).toInt().coerceAtLeast(0)
                 row.addView(mkHoldingCell(ctx, "${o.quantity}股/${daysHeld}天", 58, "#333333", 9f))
-                // 操作：卖出
-                row.addView(mkHoldingCell(ctx, "卖出", 45, "#C62828", 9f).apply {
-                    isClickable = true; setOnClickListener { sellAction(o) }
+                // 操作（2026-09-26 用户需求）：＋ 买入/加仓 · － 卖出/减仓 · × 清仓
+                // 三个小圆形控件，比原来的单个「卖出」文字格好点也好按
+                val opCell = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER
+                    layoutParams = LinearLayout.LayoutParams(
+                        (82 * ctx.resources.displayMetrics.density + 0.5f).toInt(),
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
+                }
+                val gap = com.chin.stockanalysis.ui.CircleIconButton.gap(ctx)
+                if (buyAction != null) {
+                    opCell.addView(com.chin.stockanalysis.ui.CircleIconButton.create(
+                        ctx, "＋", "#2E7D32", 20, 11f
+                    ) { buyAction(o) })
+                }
+                opCell.addView(com.chin.stockanalysis.ui.CircleIconButton.create(
+                    ctx, "－", "#C62828", 20, 11f
+                ) { sellAction(o) }.apply {
+                    (layoutParams as LinearLayout.LayoutParams).marginStart =
+                        if (opCell.childCount > 0) gap else 0
                 })
+                if (clearOneAction != null) {
+                    opCell.addView(com.chin.stockanalysis.ui.CircleIconButton.create(
+                        ctx, "×", "#616161", 20, 11f
+                    ) { clearOneAction(o) }.apply {
+                        (layoutParams as LinearLayout.LayoutParams).marginStart = gap
+                    })
+                }
+                row.addView(opCell)
                 // 逐日涨跌幅（首列显示收盘价，其余显示相对前一日涨跌）
                 for (date in dates) {
                     val price = priceMap[o.stockCode]?.get(date)
@@ -4932,7 +4960,15 @@ abstract class QuantFragmentBase : Fragment() {
                 refreshAction = { refreshPositions() },
                 titleColor = titleColor,
                 sectionTitle = sectionTitle,
-                onNameClick = onNameClick
+                onNameClick = onNameClick,
+                // 2026-09-26：操作列三个小圆钮（＋加仓 / －卖出 / ×清仓）
+                buyAction = { r -> showAddMorePositionDialog(r) },
+                clearOneAction = { r ->
+                    confirmClearOnePosition(
+                        r,
+                        priceMap[r.stockCode]?.get(displayDates.lastOrNull() ?: "") ?: r.buyPrice
+                    )
+                }
             )
         )
     }
@@ -5067,6 +5103,137 @@ abstract class QuantFragmentBase : Fragment() {
     }
 
     /** 显示单笔卖出确认对话框 */
+    /**
+     * 持仓「＋」买入/加仓（2026-09-26 用户需求）。
+     *
+     * 弹小表单输入加仓数量与价格，按**加权平均**更新数量与成本。
+     * 策略持仓（strategy_trade_orders）与实仓（real_positions）都走这里 —— 三周期/实仓/ETF 表同款。
+     */
+    protected fun showAddMorePositionDialog(row: HoldingRow) {
+        val ctx = requireContext()
+        val d = ctx.resources.displayMetrics.density
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((20 * d).toInt(), (6 * d).toInt(), (20 * d).toInt(), 0)
+        }
+        box.addView(TextView(ctx).apply {
+            text = "${row.stockName}(${row.stockCode.takeLast(6)}) 现持 ${row.quantity} 股 " +
+                "@ ¥${"%.3f".format(row.buyPrice)}"
+            textSize = 12f
+            setTextColor(android.graphics.Color.parseColor("#666666"))
+        })
+        val qtyEt = android.widget.EditText(ctx).apply {
+            hint = "加仓数量（股）"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            textSize = 14f
+        }
+        val priceEt = android.widget.EditText(ctx).apply {
+            hint = "加仓价（默认 ¥%.3f）".format(row.buyPrice)
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+                android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            textSize = 14f
+        }
+        box.addView(qtyEt)
+        box.addView(priceEt)
+        AlertDialog.Builder(ctx)
+            .setTitle("＋ 加仓 / 买入")
+            .setView(box)
+            .setPositiveButton("确认") { _, _ ->
+                val addQty = qtyEt.text.toString().trim().toIntOrNull() ?: 0
+                val px = priceEt.text.toString().trim().toDoubleOrNull() ?: row.buyPrice
+                if (addQty <= 0 || px <= 0) {
+                    Toast.makeText(ctx, "数量/价格不合法", Toast.LENGTH_SHORT).show()
+                } else {
+                    applyPositionChange(row, addQty, px, clear = false)
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    /** 持仓「×」清仓（2026-09-26 用户需求）：单只清掉 —— 策略持仓记 SOLD、实仓置 inactive。 */
+    protected fun confirmClearOnePosition(row: HoldingRow, lastPrice: Double) {
+        val ctx = requireContext()
+        val px = if (lastPrice > 0) lastPrice else row.buyPrice
+        AlertDialog.Builder(ctx)
+            .setTitle("× 清仓")
+            .setMessage(
+                "确认清仓 ${row.stockName}(${row.stockCode.takeLast(6)})？\n" +
+                    "持仓 ${row.quantity} 股 @ ¥${"%.3f".format(row.buyPrice)}　现价 ¥${"%.3f".format(px)}"
+            )
+            .setPositiveButton("清仓") { _, _ -> applyPositionChange(row, 0, px, clear = true) }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    /** 加仓 / 清仓的统一落库（策略持仓 + 实仓），成功后刷新持仓区。 */
+    private fun applyPositionChange(row: HoldingRow, addQty: Int, price: Double, clear: Boolean) {
+        val dbCtx = requireContext().applicationContext
+        lifecycleScope.launch(Dispatchers.IO) {
+            var msg = "无可执行的操作"
+            try {
+                val db = StockDatabase.getInstance(dbCtx)
+                val ref = row.ref
+                if (clear) {
+                    when (ref) {
+                        is StrategyTradeOrderEntity -> {
+                            val profit = if (ref.buyPrice > 0)
+                                (price - ref.buyPrice) / ref.buyPrice * 100 else 0.0
+                            db.strategyTradeOrderDao().updateSellInfo(
+                                id = ref.id, status = "SOLD", sellPrice = price,
+                                sellTime = LocalDate.now().toString() + " " +
+                                    java.time.LocalTime.now().toString().take(8),
+                                profitPct = profit
+                            )
+                            msg = "× ${row.stockName} 已清仓 ¥${"%.3f".format(price)}" +
+                                "（${"%+.2f".format(profit)}%）"
+                        }
+                        is RealPositionEntity -> {
+                            db.realPositionDao().markInactive(ref.id)
+                            msg = "× ${row.stockName} 已清仓（实仓置为不活跃）"
+                        }
+                        else -> { }
+                    }
+                } else {
+                    val oldQty: Double
+                    val oldCost: Double
+                    when (ref) {
+                        is StrategyTradeOrderEntity -> {
+                            oldQty = ref.quantity.toDouble(); oldCost = ref.buyPrice
+                        }
+                        is RealPositionEntity -> {
+                            oldQty = ref.quantity.toDouble(); oldCost = ref.avgBuyPrice
+                        }
+                        else -> {
+                            oldQty = 0.0; oldCost = 0.0
+                        }
+                    }
+                    val newQty = (oldQty + addQty).toInt()
+                    val newCost = if (newQty > 0)
+                        (oldQty * oldCost + addQty * price) / newQty else price
+                    when (ref) {
+                        is StrategyTradeOrderEntity ->
+                            db.strategyTradeOrderDao()
+                                .updateQuantityAndPrice(ref.id, newQty, newCost)
+                        is RealPositionEntity ->
+                            db.realPositionDao().updateQuantity(ref.id, newQty, newCost)
+                        else -> { }
+                    }
+                    msg = "＋ ${row.stockName} 加仓 $addQty 股 @ ¥${"%.3f".format(price)}" +
+                        " → 持仓 $newQty 股 / 成本 ¥${"%.3f".format(newCost)}"
+                }
+            } catch (e: Exception) {
+                msg = "操作失败：${e.message}"
+            }
+            withContext(Dispatchers.Main) {
+                if (isAdded) {
+                    Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
+                    refreshPositions()
+                }
+            }
+        }
+    }
+
     protected fun showSellConfirmDialog(order: StrategyTradeOrderEntity, currentPrice: Double) {
         val profitPct = if (order.buyPrice > 0) (currentPrice - order.buyPrice) / order.buyPrice * 100 else 0.0
         val profitStr = if (profitPct >= 0) "+${"%.2f".format(profitPct)}%" else "${"%.2f".format(profitPct)}%"

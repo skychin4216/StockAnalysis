@@ -852,6 +852,10 @@ class EtfDipFragment : Fragment() {
                         },
                         clearAction = { },
                         refreshAction = { if (isAdded) showEtfHoldings() },
+                        // 2026-09-26：三个小圆钮（＋加仓 / －编辑·卖出 / ×清仓该只）
+                        // 注：EtfDipFragment 不是 QuantFragmentBase 子类，故走本页自己的实现
+                        buyAction = { row -> (row.ref as? RealPositionEntity)?.let { editOrSellDialog(it) } },
+                        clearOneAction = { row -> (row.ref as? RealPositionEntity)?.let { confirmClearOneEtf(it) } },
                         titleColor = "#1565C0",
                         sectionTitle = "ETF 持仓",
                         showClear = false,
@@ -866,7 +870,7 @@ class EtfDipFragment : Fragment() {
             val scroll = ScrollView(ctx).apply { isFillViewport = true }
             scroll.addView(box)
             AlertDialog.Builder(ctx)
-                .setTitle("📦 ETF 持仓（点「卖出」可编辑/清仓）")
+                .setTitle("📦 ETF 持仓（操作列：＋ 加仓 / － 编辑·卖出 / × 清仓）")
                 .setView(scroll)
                 .setNeutralButton("➕ 添加持仓") { _, _ -> addEtfPositionDialog(null) }
                 .setPositiveButton("关闭", null)
@@ -875,6 +879,28 @@ class EtfDipFragment : Fragment() {
     }
 
     /** 持仓行操作：编辑数量/成本 或 卖出清仓（保留历史，标记 inactive） */
+    /** 2026-09-26：持仓表「×」清仓该只（ETF 页专用，EtfDipFragment 非 QuantFragmentBase 子类）。 */
+    private fun confirmClearOneEtf(pos: RealPositionEntity) {
+        AlertDialog.Builder(requireContext())
+            .setTitle("× 清仓")
+            .setMessage(
+                "确认清仓 ${pos.stockName}(${pos.stockCode.takeLast(6)})？\n" +
+                    "持仓 ${pos.quantity} 股 @ ¥${"%.3f".format(pos.avgBuyPrice)}"
+            )
+            .setPositiveButton("清仓") { _, _ ->
+                lifecycleScope.launch(Dispatchers.IO) {
+                    try {
+                        StockDatabase.getInstance(requireContext().applicationContext)
+                            .realPositionDao().markInactive(pos.id)
+                    } catch (_: Exception) {
+                    }
+                    kotlinx.coroutines.withContext(Dispatchers.Main) { if (isAdded) showEtfHoldings() }
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
     private fun editOrSellDialog(pos: RealPositionEntity) {
         val ctx = requireContext()
         AlertDialog.Builder(ctx)
