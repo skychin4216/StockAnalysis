@@ -69,6 +69,50 @@ SINK_MODULES = {"generate_orders", "position_merge", "crosstab_publish",
 PC_ONLY_PIPELINES = {"quant_pick_pipeline.xml"}
 
 
+# ── 代码引用自动定位（2026-09-26 用户连续问「这些配置真的没被引用吗」）──
+# 对每个可疑 param 名 / module id，在源码里搜 `"xxx"` 出现处（Kotlin config["x"] / Python cfg.get("x")）
+SRC_DIRS = [
+    os.path.join(ROOT, "app", "src", "main", "java"),
+    os.path.join(ROOT, "smalltools"),
+    os.path.join(ROOT, "app", "src", "main", "assets", "usecases"),
+    os.path.join(ROOT, "AutoQuant", "autoquant"),
+]
+_REF_CACHE = {}
+
+
+def code_refs(token, limit=4):
+    """在源码里定位 token（参数名/module id）的引用，返回 [相对路径:行]（最多 limit 条）。"""
+    if not token:
+        return []
+    if token in _REF_CACHE:
+        return _REF_CACHE[token]
+    pat = re.compile(r'["\']' + re.escape(token) + r'["\']')
+    hits = []
+    for base in SRC_DIRS:
+        if not os.path.isdir(base) or len(hits) >= limit:
+            continue
+        for cur, _dirs, files in os.walk(base):
+            if len(hits) >= limit:
+                break
+            for fn in sorted(files):
+                if not fn.endswith((".kt", ".py")):
+                    continue
+                p = os.path.join(cur, fn)
+                try:
+                    with open(p, encoding="utf-8", errors="ignore") as fh:
+                        for i, line in enumerate(fh, 1):
+                            if pat.search(line):
+                                hits.append("%s:%d" % (
+                                    os.path.relpath(p, ROOT).replace("\\", "/"), i))
+                                break          # 每个文件只记首个命中，避免刷屏
+                except OSError:
+                    continue
+                if len(hits) >= limit:
+                    break
+    _REF_CACHE[token] = hits
+    return hits
+
+
 def registered_modules():
     """从 NodeRegistry.kt 抽 register("xxx") 的 module id 全集。"""
     if not os.path.exists(REG_KT):
@@ -235,7 +279,17 @@ def main():
             print("    ✅ 无")
             continue
         for r in rows:
-            print("    " + "  ".join(str(x) for x in r))
+            line = "    " + "  ".join(str(x) for x in r)
+            # 附「代码引用」：param 名 / module id 在源码里的落点，证明它到底有没有被用
+            tok = None
+            if key in ("disabled", "relaxed"):
+                tok = str(r[2]).split("=")[0]
+            elif key == "orphan":
+                tok = r[3] if len(r) > 3 else None
+            if tok:
+                refs = code_refs(tok)
+                line += ("   →引用: " + "、".join(refs)) if refs else "   →引用: ⚠️ 源码未见"
+            print(line)
 
     # 只有「★真孤儿(需接线)」计入致命；L0并行/自述兜底属设计如此，不计
     real_orphan = sum(1 for r in report.get("orphan") or [] if "真孤儿" in str(r[-1]))
