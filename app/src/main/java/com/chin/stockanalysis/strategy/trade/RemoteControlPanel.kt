@@ -268,6 +268,11 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         )) { submit(it) })
         root.addView(quick)
 
+        // ── 🛡 交易风控闸门（2026-09-26 用户需求）──
+        //    单一事实源在 PC（data/trade_guard.json，smalltools/_trade_guard.py），
+        //    这里只是遥控器：改完保存即写 PC，PC/APK 执行层下次读取即生效。
+        root.addView(buildGuardBox())
+
         // ── 💬 会话区（微信/QQ 气泡式：对话记录 + PC 端 exe 日志；输入框在下方） ──
         val msgPanel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -425,6 +430,136 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // 注1：原先这里还有一个独立的深色「日志区」—— 已并入会话区，成为「日志」Tab。
         // 注2：「任务」原收编为 Tab，2026-09-22 因 Tab 行溢出而回归底部，改为按需显示。
         return root
+    }
+
+    /**
+     * 🛡 交易风控闸门控件区（2026-09-26 用户需求）。
+     *
+     * 用户要能在手机上随时改：要不要自动买卖 / 单笔最多多少股 / 单价不超过多少。
+     * 配置**不放 APK**（换手机、重装就丢），而是写 PC 的 `data/trade_guard.json`；
+     * PC 与 APK 的执行层（`_trade_gateway.place()` 等）下单前统一读它。
+     */
+    private fun buildGuardBox(): LinearLayout {
+        val box = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12.dp(), 6.dp(), 12.dp(), 8.dp())
+            setBackgroundColor(0xFFFFF8E1.toInt())
+        }
+        box.addView(TextView(context).apply {
+            text = "🛡 交易风控闸门（自动买卖 · 单笔股数/单价上限）"
+            textSize = 12f
+            setTextColor(0xFF6D4C41.toInt())
+            setTypeface(null, Typeface.BOLD)
+        })
+
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val swAuto = android.widget.Switch(context).apply {
+            text = "自动买卖"; textSize = 12f
+            setTextColor(0xFF4E342E.toInt())
+        }
+        val etQty = EditText(context).apply {
+            hint = "最大股数"; textSize = 12f; isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val etPrice = EditText(context).apply {
+            hint = "最高单价"; textSize = 12f; isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+                android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        row.addView(swAuto)
+        row.addView(etQty)
+        row.addView(etPrice)
+        box.addView(row)
+
+        val status = TextView(context).apply {
+            text = "…读取中"; textSize = 11f
+            setTextColor(0xFF795548.toInt())
+            setPadding(0, 4.dp(), 0, 0)
+        }
+        val btnRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+
+        btnRow.addView(TextView(context).apply {
+            text = "💾 保存到 PC"
+            textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(14.dp(), 8.dp(), 14.dp(), 8.dp())
+            background = rnd(0xFF00897B.toInt(), 6.dp())
+            setOnClickListener {
+                val patch = JSONObject()
+                    .put("enabled", swAuto.isChecked)
+                    .put("maxOrderQty",
+                        etQty.text.toString().trim().toIntOrNull() ?: 500)
+                    .put("maxOrderPrice",
+                        etPrice.text.toString().trim().toDoubleOrNull() ?: 0.0)
+                status.text = "保存中…"
+                scope.launch {
+                    try {
+                        val j = JSONObject(PcBridgeClient.guardSet(patch))
+                        status.text = if (j.optBoolean("ok"))
+                            "✅ 已写入 PC：" + describeGuard(j.optJSONObject("guard"))
+                        else "❌ " + j.optString("error", "保存失败")
+                    } catch (e: Exception) {
+                        status.text = "❌ 保存失败：${e.message}"
+                    }
+                }
+            }
+        })
+        btnRow.addView(TextView(context).apply {
+            text = "🔄 读取"
+            textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(14.dp(), 8.dp(), 14.dp(), 8.dp())
+            background = rnd(0xFF5C6BC0.toInt(), 6.dp())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = 6.dp() }
+            setOnClickListener { loadGuard(swAuto, etQty, etPrice, status) }
+        })
+        box.addView(btnRow)
+        box.addView(status)
+        loadGuard(swAuto, etQty, etPrice, status)
+        return box
+    }
+
+    /** 读 PC 风控闸门并回填控件。 */
+    private fun loadGuard(
+        swAuto: android.widget.Switch,
+        etQty: EditText,
+        etPrice: EditText,
+        status: TextView
+    ) {
+        scope.launch {
+            try {
+                val j = JSONObject(PcBridgeClient.guardGet())
+                val g = j.optJSONObject("guard")
+                if (j.optBoolean("ok") && g != null) {
+                    swAuto.isChecked = g.optBoolean("enabled", false)
+                    etQty.setText(g.optInt("maxOrderQty", 500).toString())
+                    etPrice.setText(g.optDouble("maxOrderPrice", 0.0).toString())
+                    status.text = "PC 当前：" + describeGuard(g)
+                } else {
+                    status.text = "❌ " + j.optString("error", "读取失败")
+                }
+            } catch (e: Exception) {
+                status.text = "❌ 读取失败（中继不可达）：${e.message}"
+            }
+        }
+    }
+
+    /** 把闸门 JSON 压成一行人话。 */
+    private fun describeGuard(g: JSONObject?): String {
+        if (g == null) return "—"
+        return "%s · 影子模式%s · 单笔≤%d股 · 单价≤%.2f · 每日≤%d笔（%s）".format(
+            if (g.optBoolean("enabled", false)) "自动买卖：开" else "自动买卖：关",
+            if (g.optBoolean("dryRun", true)) "开" else "关",
+            g.optInt("maxOrderQty", 0),
+            g.optDouble("maxOrderPrice", 0.0),
+            g.optInt("dailyMaxOrders", 0),
+            g.optString("updatedAt", "未更新"),
+        )
     }
 
     private fun flowRow(pairs: Array<Pair<String, String>>, onClick: (String) -> Unit): LinearLayout {

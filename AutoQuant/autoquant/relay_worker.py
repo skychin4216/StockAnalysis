@@ -55,6 +55,9 @@ METHODS: Dict[str, Tuple[str, str, Optional[Tuple[str, ...]]]] = {
     #   （多 APK 共用一台 PC 时靠它隔离各自的问答，防止串台）
     "msg.send":         ("POST", "remote/msg", ("content", "sender", "device_id")),
     "msg.replies":      ("GET",  "remote/msg", ("after", "device_id")),
+    # ★ 2026-09-26 交易风控闸门（手机「远程」面板改 PC 单一事实源 data/trade_guard.json）
+    "guard.get":        ("GET",  "guard", None),
+    "guard.set":        ("POST", "guard/set", None),
     "candidates.fetch": ("GET",  "candidates", None),
     "rotation.fetch":   ("GET",  "rotation", None),
     "etf.live":         ("GET",  "etf_live", None),

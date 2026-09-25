@@ -110,6 +110,15 @@ def risk_check(orders, positions, account):
     return ok, rejects
 
 
+def _load_guard():
+    """懒加载交易风控闸门（smalltools/_trade_guard.py）；不可用返回 None（不阻断交易）。"""
+    try:
+        import _trade_guard as g  # noqa: PLC0415
+        return g
+    except Exception:                                        # noqa: BLE001
+        return None
+
+
 class TradeGateway(object):
     """交易网关抽象基类。子类实现 _do_* 系列即可。"""
 
@@ -132,9 +141,25 @@ class TradeGateway(object):
 
     # ── 对外统一接口 ──────────────────────────────────────
     def place(self, orders, reason=""):
-        """批量下单（含风控）。返回 {"ok":[...], "rejected":[...], "dry_run":bool}。"""
+        """批量下单（含风控 + 交易闸门）。返回 {"ok":[...], "rejected":[...], "dry_run":bool}。
+
+        2026-09-26：**真实报单（dry_run=False）时逐笔过「交易风控闸门」**
+        （`data/trade_guard.json`，由手机「远程」面板可改）：总开关 / 买卖分闸 /
+        单笔最大股数与最高单价 / 每日最多笔数。任一条不过 → 拒单并写明理由。
+        dry_run 只落盘，不受闸门拦截（保证回测与模拟测试可跑）。
+        """
         pos, acc = self._do_query_positions(), self._do_query_account()
         ok, rej = risk_check(orders, pos, acc)
+        if not self.dry_run and ok:
+            guard = _load_guard()
+            if guard is not None:
+                passed, blocked = [], []
+                for o in ok:
+                    g = guard.check_order(int(o.qty), float(o.price or 0), kind=o.side)
+                    (passed if g.get("ok") else blocked).append(
+                        o if g.get("ok") else (o, "🛡 交易闸门拒单：%s" % g.get("reason")))
+                ok = passed
+                rej = list(rej) + blocked
         filled = []
         for o in ok:
             rec = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "gateway": self.name,

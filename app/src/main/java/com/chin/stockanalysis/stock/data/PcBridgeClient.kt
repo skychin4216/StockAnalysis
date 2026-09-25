@@ -134,6 +134,16 @@ object PcBridgeClient {
     /** 拉取候选清单，返回 JSON 文本；失败抛异常。 */
     suspend fun fetchCandidates(): String = cmd("candidates.fetch").toString()
 
+    // ───────────────────────── 交易风控闸门（2026-09-26）─────────────────────────
+    // 单一事实源在 PC（data/trade_guard.json），APK 只是遥控器：
+    // 手机改开关/单笔股数/单价上限 → 写 PC → PC 与 APK 的执行层下次读取即生效。
+
+    /** 读取当前风控闸门配置，返回 `{ok, guard:{enabled,dryRun,maxOrderQty,maxOrderPrice,…}}`。 */
+    suspend fun guardGet(): String = cmd("guard.get").toString()
+
+    /** 局部更新风控闸门（只传要改的键），返回更新后的完整配置。 */
+    suspend fun guardSet(patch: JSONObject): String = cmd("guard.set", patch).toString()
+
     /** 拉取板块轮动清单，返回 JSON 文本；失败抛异常。 */
     suspend fun fetchRotation(): String = cmd("rotation.fetch").toString()
 

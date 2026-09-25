@@ -343,6 +343,26 @@ python _year_backtest.py > out_year.txt
   · 股息率：<1% 最弱 -0.66%；**1%~3% 短期最优** T+20 +1.45%；**>3% 长期最优** T+60 +2.41%
   · → **不要把除息日当择时信号**；只有放到 T+60 维度高股息才显出微弱优势
 
+- `_trade_guard.py`  **交易风控闸门（PC 侧单一事实源）**（2026-09-26）。
+  配置 `data/trade_guard.json`：`enabled`(自动买卖总开关) / `dryRun`(影子模式) /
+  `allowBuy` / `allowSell` / `maxOrderQty`(单笔最大股数) / `maxOrderPrice`(单笔最高单价) /
+  `maxPositions` / `maxSingleRatio` / `dailyMaxOrders`。
+  · 写入路径：手机「远程」面板（`guard.get` / `guard.set`，经 relay 白名单 →
+  data_service `/guard` 与 `/guard/set`）；或 CLI `--set enabled=true maxOrderQty=300`。
+  · 消费路径：`_trade_gateway.TradeGateway.place()` 在 **真实报单（dry_run=False）** 前
+    逐笔 `check_order()`，任一不过即拒单并写明理由；dry_run 不受拦（模拟/回测可跑）。
+  · 安全默认：`enabled=false` → 真钱下单必须先手动开闸；`TRADE_LIVE=1` 仍是第二道锁。
+
+- `core/broker_api/qmt.py`  **QMT（迅投 xtquant）券商通道**（2026-09-26，用户券商支持 QMT）。
+  落在 `core/README.md` 约定的位置（真实券商实现放 core.broker_api，入口
+  `core.broker_api.get_trade_channel("qmt")`）。复用 `_trade_gateway.QmtGateway`（xtquant
+  已接：connect/subscribe/order_stock/query_stock_positions/query_stock_asset），
+  本模块负责**依赖与配置自检**（xtquant 是否可导入 / QMT_PATH 是否存在 / QMT_ACCOUNT 是否配置）
+  与**明确报错指引**，并统一经交易风控闸门。
+  · 一次性准备：券商开通 QMT → 登录 QMT 客户端 → `pip install xtquant` →
+    设 `QMT_PATH`（userdata_mini）、`QMT_ACCOUNT`，真交易再加 `TRADE_LIVE=1`。
+  · 自检 `python -m core.broker_api.qmt --selftest`（逐项 ✅/❌ + 失败排查指引）。
+
 - `_cybc_pool.py --history --codes 000506 --force`  **指定代码强制拉全历史 K 线**（2026-09-26）。
   原 `--history` 只拉池内票 + 创业板指/科创50；加 `--codes`（逗号分隔，**支持池外票**，
   名称走腾讯 qt.gtimg 补）+ `--force`（忽略「末日已新」的增量跳过）后，

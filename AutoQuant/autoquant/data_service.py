@@ -176,6 +176,37 @@ class DataService:
         _save_msgs(MSG_INBOX_FILE, inbox)
         return {'ok': True, 'msg_id': msg_id}
 
+    # ───────────────────────── 交易风控闸门（2026-09-26）─────────────────────────
+    def _guard(self):
+        """懒加载 smalltools/_trade_guard.py（单一事实源 data/trade_guard.json）。"""
+        try:
+            import _trade_guard as g                            # noqa: PLC0415
+            return g
+        except Exception:                                        # noqa: BLE001
+            import sys as _sys
+            here = os.path.dirname(os.path.abspath(__file__))
+            small = os.path.join(os.path.dirname(os.path.dirname(here)), 'smalltools')
+            if small not in _sys.path:
+                _sys.path.insert(0, small)
+            import _trade_guard as g                            # noqa: PLC0415
+            return g
+
+    def get_guard(self) -> Dict:
+        """读取风控闸门（手机「远程」面板显示用）。"""
+        try:
+            return {'ok': True, 'guard': self._guard().load()}
+        except Exception as e:                                   # noqa: BLE001
+            return {'ok': False, 'error': '读取风控闸门失败: %s' % e}
+
+    def set_guard(self, patch: Dict) -> Dict:
+        """局部更新风控闸门（开关 / 单笔股数 / 单价上限 / 每日笔数…），返回新值。"""
+        try:
+            cfg = self._guard().update(patch or {}, by='apk')
+            self.logger.info('交易风控闸门已更新(来自APK): %s' % cfg)
+            return {'ok': True, 'guard': cfg}
+        except Exception as e:                                   # noqa: BLE001
+            return {'ok': False, 'error': '写入风控闸门失败: %s' % e}
+
     def get_outbox(self, after: int = 0, limit: int = 50, device_id: str = None) -> Dict:
         """APK 拉取 CodeBuddy 回复：after 为已读的最后一条序号(0 起)。
 
@@ -432,6 +463,9 @@ class DataService:
                             payload.get('detail'))   # detail=过程明细，APK 侧进「日志」Tab
                     if path == 'remote/msg/done':
                         return service.done_msg(payload.get('msg_id', ''))
+                    if path == 'guard/set':
+                        # 交易风控闸门写入（2026-09-26）：手机改开关/股数/单价上限
+                        return service.set_guard(payload)
                     return {'ok': False, 'error': f'未知POST路径: {path}'}
                 
                 def _handle_request(self, path: str, params: Dict) -> Dict:
@@ -450,6 +484,12 @@ class DataService:
                         'etf_live': self._handle_etf_live,
                     }
                     
+                    # 交易风控闸门（2026-09-26）——独立只读端点。
+                    # ⚠️ 必须放在下面 `task/|remote` 守卫**之外**：guard 不匹配那两个前缀，
+                    #    放进去会直接落到 handlers → 返回「未知路径: guard」（踩过一次）
+                    if path == 'guard':
+                        return service.get_guard()
+
                     # 远程任务查询类端点（GET 只读，do_GET 已做鉴权）
                     if path.startswith('task/') or path.startswith('remote'):
                         remote = service._ensure_remote()
