@@ -200,7 +200,9 @@ class HotSectorNewsUpdater(private val context: Context) {
     /** 三级优先级搜索指定板块最新新闻（搜索与解析分离） */
     private suspend fun searchSectorNews(sector: String, ignoreQuantPause: Boolean = false): List<NewsFactorEntity> {
         // 量化选股运行时暂停新闻搜索（除非是量化主动调用）
-        if (!ignoreQuantPause && com.chin.stockanalysis.stock.database.AppBackgroundRunner.isQuantRunning) {
+        // 2026-09-25：改读 isQuantPaused（带30分钟超时兜底），
+        // 避免 bg_manager 只暂停、无人 resume 时新闻搜索被永久跳过
+        if (!ignoreQuantPause && com.chin.stockanalysis.stock.database.AppBackgroundRunner.isQuantPaused) {
             Log.i(TAG, "⏸️ 量化选股运行中，跳过新闻搜索: $sector")
             return emptyList()
         }

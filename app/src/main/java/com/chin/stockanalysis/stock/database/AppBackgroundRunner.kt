@@ -29,10 +29,42 @@ object AppBackgroundRunner {
     @Volatile
     var isQuantRunning = false
 
+    /** 暂停起始时刻（用于超时兜底） */
+    @Volatile
+    private var quantPauseAt = 0L
+
+    /** 单次暂停最长 30 分钟：即使没人调用 resume/clear（pipeline 异常提前 return），也自动恢复 */
+    private const val QUANT_PAUSE_MAX_MS = 30 * 60 * 1000L
+
+    /**
+     * 是否**当前**应暂停后台 AI 任务（2026-09-25）。
+     *
+     * 背景：DAG 的 `bg_manager` 节点（`BackgroundManagerNode`）只负责调用 [pauseForQuant]，
+     * 而 `resumeAfterQuant()` 全项目**没有调用点** —— 一旦跑过量化，标志永久为 true，
+     * 新闻搜索（HotSectorNewsUpdater）会被无限跳过。故读取一律走本属性：
+     * 带 30 分钟超时兜底，正常路径由 `DagTradeExecutor` 收尾时 [clearQuantFlag] 立即复位。
+     */
+    val isQuantPaused: Boolean
+        get() = isQuantRunning &&
+            (quantPauseAt <= 0 || System.currentTimeMillis() - quantPauseAt < QUANT_PAUSE_MAX_MS)
+
     /** 暂停后台 AI 任务（量化选股开始时调用） */
     fun pauseForQuant() {
         isQuantRunning = true
+        quantPauseAt = System.currentTimeMillis()
         Log.i(TAG, "⏸️ 量化选股开始，暂停后台 AI 任务")
+    }
+
+    /**
+     * 仅复位「量化运行中」标志（不重启监控任务）。
+     * 供 DAG 执行器收尾调用：执行器可能就在后台任务里跑，
+     * 直接调 [resumeAfterQuant] 会 cancel 掉自己的 monitorJob。
+     */
+    fun clearQuantFlag() {
+        if (isQuantRunning) {
+            isQuantRunning = false
+            Log.i(TAG, "▶️ 量化选股结束，后台 AI 任务已恢复")
+        }
     }
 
     /** 量化开始前，先确保新闻因子是最新的，然后再暂停后台 */
@@ -45,6 +77,7 @@ object AppBackgroundRunner {
             Log.w(TAG, "新闻刷新失败（不阻塞量化）: ${e.message}")
         }
         isQuantRunning = true
+        quantPauseAt = System.currentTimeMillis()
     }
 
     /** 恢复后台 AI 任务并立即触发一次（量化选股结束时调用） */
