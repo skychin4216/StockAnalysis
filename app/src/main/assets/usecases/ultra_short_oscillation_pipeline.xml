@@ -245,5 +245,20 @@
       <TargetNodeId>n_t1sell</TargetNodeId>
       <TargetPortId>0</TargetPortId>
     </Link>
-  </Links>
+      <!-- 修复（2026-09-25 _xml_graph_audit.py 检出）：n_news_str 原为孤儿节点，
+         声明了却从未连线 → 新闻力度从不参与打分，smart_money_filter 静默丢失该维度。
+         对齐 short_term_* 系列接法：n_boost → n_news_str → n_smart -->
+    <Link>
+      <SourceNodeId>n_boost</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_news_str</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_news_str</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_smart</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+</Links>
 </DagPipeline>
