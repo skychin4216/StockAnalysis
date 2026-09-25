@@ -208,14 +208,29 @@ class MainForceScoreNode(
 
     companion object {
         private const val TAG = "MainForceScore"
-        /** 与 Python 侧 MF_BASE_SCORE 一一对应（回测标定值） */
+        /**
+         * 与 Python 侧 MF_BASE_SCORE 一一对应（回测标定值）。
+         * ⚠️ 2026-09-25 修订（`smalltools/_mf_dump_backtest.py`，近5年 39.9 万采样点）：
+         *    DUMP 整体**并不预示下跌**——fwd5 均值 +0.81%、下跌概率 49.4%，
+         *    反而优于全样本基线（+0.03% / 52.3%），其中「低位缓跌放量(祖训11)」更是
+         *    fwd5 +1.08%、fwd10 +1.41%（超跌反弹前兆，抛了就卖飞）。
+         *    → DUMP 一律 -100（一票否决）是错的，改为**普通扣分 -8**；
+         *      只有真正危险的子集才硬剔除，见 [HARD_DUMP_CHG20] / [HARD_DUMP_CONF]。
+         */
         private val DELTA = mapOf(
-            "DUMP" to -100.0,
+            "DUMP" to -8.0,
             "PULL" to 0.0,
             "WASH" to 9.0,
             "BUILD" to 5.0,
             "NONE" to 0.0
         )
+        /**
+         * 硬剔除（一票否决）判据：高位 + 放量滞涨。
+         * 回测里唯一显著为负的 DUMP 子集：chg20>=20 且 conf>=0.8（Volume Climax）
+         * n=105，下跌概率 68.6%，fwd3 -2.16% / fwd5 -3.12% / fwd10 -2.92%。
+         */
+        private const val HARD_DUMP_CHG20 = 20.0
+        private const val HARD_DUMP_CONF = 0.8
         private const val CHASE_PENALTY = -3.0
         private val ENV_MULT = mapOf(
             "bullish" to mapOf("PULL" to 1.0, "WASH" to 0.9, "BUILD" to 0.8),
@@ -235,7 +250,7 @@ class MainForceScoreNode(
 
         // ── 读取并行的 main_force_stage 结果（缺了就安全透传，绝不猜） ──
         val jo = context.stageOutputs["main_force_stage"] as? org.json.JSONObject
-        val stages = HashMap<String, Triple<String, Double, MutableList<String>>>()
+        val stages = HashMap<String, MfRow>()
         if (jo != null) {
             val rows = jo.optJSONArray("rows")
             if (rows != null) {
@@ -247,7 +262,10 @@ class MainForceScoreNode(
                     val arr = o.optJSONArray("mfReasons")
                     if (arr != null) for (k in 0 until arr.length()) reasons.add(arr.optString(k))
                     val conf = o.optDouble("mfConf", 0.0)
-                    stages[code] = Triple(o.optString("mfStage", "NONE"), conf, reasons)
+                    // 位置（20日涨幅）：区分「高位真出货」与「低位超跌」，来自上游 row
+                    val chg20 = if (o.has("chg20")) o.optDouble("chg20", 0.0)
+                    else o.optDouble("chg20d", 0.0)
+                    stages[code] = MfRow(o.optString("mfStage", "NONE"), conf, chg20, reasons)
                 }
             }
         }
@@ -257,7 +275,8 @@ class MainForceScoreNode(
         }
 
         val mults = ENV_MULT[env] ?: ENV_MULT.getValue("oscillation")
-        var nDump = 0
+        var nDump = 0          // 硬剔除：高位放量滞涨
+        var nDumpSoft = 0      // 其余 DUMP：只扣分不剔除
         var nAdj = 0
         val out = ArrayList<StrategySignal>()
         for (sig in pool.boostedSignals) {
@@ -266,11 +285,13 @@ class MainForceScoreNode(
                 out.add(sig)
                 continue
             }
-            val (stage, conf, reasons) = tagged
-            if (dropDump && stage == "DUMP") {         // 祖训级风控：出货一票否决
+            val (stage, conf, chg20, reasons) = tagged
+            // 祖训级风控收紧为「高位 + 放量滞涨」才一票否决（回测依据见 DELTA 注释）
+            if (dropDump && stage == "DUMP" && conf >= HARD_DUMP_CONF && chg20 >= HARD_DUMP_CHG20) {
                 nDump++
                 continue
             }
+            if (stage == "DUMP") nDumpSoft++
             val base = DELTA[stage] ?: 0.0
             // conf 过低时不给足分（与 Python 侧 max(conf, 0.35) 同口径）
             val delta = base * (mults[stage] ?: 1.0) * kotlin.math.max(conf, 0.35)
@@ -288,9 +309,21 @@ class MainForceScoreNode(
             out.add(sig.copy(signalStrength = newStrength, reason = "${sig.reason} · $why"))
         }
 
-        context.log(nodeId, "📤 $nodeName(env=$env): 候选 ${pool.boostedSignals.size}，出货剔除 $nDump，调分 $nAdj")
+        context.log(
+            nodeId,
+            "📤 $nodeName(env=$env): 候选 ${pool.boostedSignals.size}，" +
+                "高位出货硬剔除 $nDump，其余DUMP扣分 $nDumpSoft，调分 $nAdj"
+        )
         return pool.copy(boostedSignals = out)
     }
+
+    /** main_force_stage 的一行标注（含位置 chg20，用于区分高位真出货/低位超跌） */
+    private data class MfRow(
+        val stage: String,
+        val conf: Double,
+        val chg20: Double,
+        val reasons: List<String>
+    )
 }
 
 /** 主力阶段中文名（避免与 MainForceStageNode 的 companion 形成循环依赖而重复定义） */

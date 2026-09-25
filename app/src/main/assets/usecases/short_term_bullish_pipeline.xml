@@ -142,7 +142,10 @@
     <!-- B 主力阶段打分（2026-09-25 用户需求 B）：把 main_force_stage 的结果接进主链。
          它是**桥**：main_force_stage 吐 JSONObject(rows)，主链跑的是 MergedSignalPool，
          两者不能直接 Link 串，故由本节点消费 stageOutputs["main_force_stage"] 后
-         调整 StrategySignal 强度。分数为回测标定（DUMP 剔除/WASH +9/BUILD +5/PULL 0 追高 -3）。
+         调整 StrategySignal 强度。分数为回测标定（2026-09-25 修订：DUMP -8 只扣分，
+         仅高位 chg20>=20 + 放量滞涨 conf>=0.8 才硬剔除；WASH +9/BUILD +5/PULL 0 追高 -3）。
+         依据 _mf_dump_backtest.py：DUMP 整体 fwd5 +0.81% 优于基线（抛了就卖飞），
+         高位放量滞涨子集 fwd5 -3.12%、下跌概率 68.6%。
          未挂 main_force_stage 时安全透传，不改变输出。 -->
     <Node id="n_mf_score" name="主力阶段打分" module="main_force_score">
       <config>

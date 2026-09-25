@@ -413,7 +413,10 @@ object NodeRegistry {
         //   MainForceStageNode 输出 JSONObject(rows)，而 12 条主链走 MergedSignalPool，
         //   两者类型不通、不能直接 Link 串接 —— 本节点消费 stageOutputs["main_force_stage"]
         //   后调整 StrategySignal.strength 并把理由写进 reason。
-        //   分数为回测标定值（DUMP 剔除 / WASH +9 / BUILD +5 / PULL 0 且追高 -3）。
+        //   分数为回测标定值（2026-09-25 修订：DUMP -8 只扣分，
+        //   仅「高位 chg20>=20 + 放量滞涨 conf>=0.8」才硬剔除；WASH +9 / BUILD +5 / PULL 0 且追高 -3）。
+        //   依据 smalltools/_mf_dump_backtest.py：DUMP 整体 fwd5 +0.81%（优于基线），
+        //   只有高位放量滞涨子集 fwd5 -3.12%、下跌概率 68.6%。
         register("main_force_score") { _, config ->
             com.chin.stockanalysis.strategy.topology.nodes.MainForceScoreNode(
                 env = config["env"] ?: "oscillation",
