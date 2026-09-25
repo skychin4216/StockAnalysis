@@ -7,8 +7,19 @@
   A. orphan      节点声明了但**没有任何 Link 引用**（既非 source 也非 target）
   B. unreachable 虽然有边，但从 DAG 根节点**不可达**（孤岛/纯下游环）
   C. unregistered 引用了 NodeRegistry 里没注册的 module id（运行时才会炸）
-  D. disabled    config 参数使其**恒空转**（bypass / veto=false / penalty=0 / dropDump=0 ...）
+  D. disabled    config 使其空转或降档，分两档：
+       D1 显式关闭/跳过  bypass=xxx / enabled=false / penalty=0 / dropDump=0 / minScore=0
+           → 节点这道闸**恒定不生效**，须确认有实验依据（如 bypass=idiom 有注释）
+       D2 有意放宽      veto=false / useMA60=false / requireAboveAllMAs=false
+           → 只是**少一道条件**，节点仍打分，属调档不是失效，仅提示不告警
   E. no_sink     没有任何通往终局动作节点（订单/持仓）的路径 → 选了股但不出单
+
+关于 A 孤儿的重要事实（2026-09-25 核实 DagPipeline.topologicalSort）：
+  执行器用 **Kahn 入度分层**，孤儿节点入度=0 → 落在 **Layer 0 照常执行**，
+  并不会"静默不执行"。真正的风险是：孤儿若**依赖上游 stageOutputs**，
+  会在 Layer 0 早于上游跑，读到空值。故孤儿按「是否依赖上游」分级：
+  - L0并行(可忽略)：无输入依赖的控制/环境类节点（bg_manager/adaptive_params/…）
+  - ★真孤儿(需接线)：需要上游数据、却没连边 → 会在 Layer0 空跑
 
 用法：
   python smalltools/_xml_graph_audit.py                 # 全量
@@ -26,17 +37,27 @@ US_DIR = os.path.join(ROOT, "app", "src", "main", "assets", "usecases")
 REG_KT = os.path.join(ROOT, "app", "src", "main", "java", "com", "chin",
                       "stockanalysis", "strategy", "topology", "xml", "NodeRegistry.kt")
 
-# ── 使其「恒失效/恒跳过」的可疑配置：param 名 -> 使其失效的值集合（None=任何非空值都可疑）──
+# ── D1：使该道闸「恒不生效」的可疑配置：param 名 -> 失效值集合（None=任何非空值都算）──
 DISABLE_HINTS = {
     "bypass": None,          # 任何非空值都表示"跳过某道过滤"
-    "veto": {"false", "0"},
-    "dropDump": {"0", "false"},
+    "enabled": {"false", "0"},
     "penalty": {"0"},
-    "exclude": {""},
+    "dropDump": {"0", "false"},
     "minScore": {"0"},
-    "enabled": {"0", "false"},
+    "exclude": {""},
+}
+
+# ── D2：只是「少一道条件」的调档（节点仍在工作），仅提示不告警 ──
+RELAX_HINTS = {
+    "veto": {"false", "0"},
     "useMA60": {"false"},
     "requireAboveAllMAs": {"false"},
+}
+
+# ── 无输入依赖的控制/环境类节点：作为孤儿也安全（Layer0 并行执行）──
+NO_INPUT_MODULES = {
+    "bg_manager", "adaptive_params", "data_import", "market_context",
+    "news_strength", "a_market_analysis", "fitting_save", "data_export_sync",
 }
 
 # 终局动作节点（选股管线最终必须能走到这些之一，否则"选了股但不出单"）
@@ -115,10 +136,15 @@ def audit(path, mods, report):
     # ── A. 孤儿：完全没有被 Link 引用 ──
     for n in nodes:
         if n["id"] not in touched:
-            # 数据源类节点靠 stageOutputs 兜底是设计如此，但仍要报出来
+            # 无输入依赖（控制/环境类）或自述 stageOutputs 兜底 → Layer0 并行执行，安全
+            if n["module"] in NO_INPUT_MODULES:
+                tag = "L0并行(可忽略)"
+            elif has_context_fallback(raw, n["line"]):
+                tag = "自述兜底(可忽略)"
+            else:
+                tag = "★真孤儿(需接线)"
             report["orphan"].append(
-                (fname, n["id"], n["name"], n["module"],
-                 "自述兜底(可忽略)" if has_context_fallback(raw, n["line"]) else "★真孤儿"))
+                (fname, n["id"], n["name"], n["module"], tag))
 
     # ── B. 不可达：不是孤儿，但从根走不到 ──
     out = defaultdict(list)
@@ -143,19 +169,20 @@ def audit(path, mods, report):
         if n["module"] and n["module"] not in mods and fname not in PC_ONLY_PIPELINES:
             report["unregistered"].append((fname, n["id"], n["module"]))
 
-    # ── D. 恒失效配置（只检查登记过的可疑参数，未登记的一律跳过，
+    # ── D. 空转/降档配置（只检查登记过的参数，未登记的一律跳过，
     #      否则 dict.get() 返回 None 会被误当成「任何非空都可疑」→ 全量误报）──
     for n in nodes:
         for k, v in n["config"].items():
-            if k not in DISABLE_HINTS:
-                continue
-            bad = DISABLE_HINTS[k]
             vv = v.strip().lower()
-            if bad is None:
-                if vv:
-                    report["disabled"].append((fname, n["id"], "%s=%s" % (k, v), "非空即跳过"))
-            elif vv in bad:
-                report["disabled"].append((fname, n["id"], "%s=%s" % (k, v), "失效值"))
+            hint = DISABLE_HINTS.get(k, "__NOT_D1__")
+            if hint != "__NOT_D1__":
+                if hint is None:
+                    if vv:
+                        report["disabled"].append((fname, n["id"], "%s=%s" % (k, v), "显式跳过"))
+                elif vv in hint:
+                    report["disabled"].append((fname, n["id"], "%s=%s" % (k, v), "失效值"))
+            elif k in RELAX_HINTS and vv in RELAX_HINTS[k]:
+                report["relaxed"].append((fname, n["id"], "%s=%s" % (k, v), "降档(仍在工作)"))
 
     # ── E. 无出口：到不了任何终局动作节点 ──
     def reach(start):
@@ -168,12 +195,16 @@ def audit(path, mods, report):
                     q.append(nx)
         return s
     has_sink = False
+    declares_sink = any(module_of.get(i) in SINK_MODULES for i in ids)
     for i in ids:
         if module_of.get(i) in SINK_MODULES and indeg[i] > 0:
             has_sink = True
             break
     if not has_sink and len(ids) > 3:
-        report["no_sink"].append((fname, len(ids)))
+        # 压根没声明出单节点 = 分析/公共层（ETF扫描、实仓诊断、L0/L1公共层），设计如此；
+        # 声明了却没有任何 Link 指向它 = 真「选了股但不出单」
+        tag = "★真无出口(出单节点没接线)" if declares_sink else "分析/公共层(可忽略)"
+        report["no_sink"].append((fname, len(ids), tag))
 
 
 def main():
@@ -196,7 +227,8 @@ def main():
                        ("orphan", "⚠️  A 孤儿节点（无 Link 引用）"),
                        ("unreachable", "⚠️  B 不可达节点（根节点走不到）"),
                        ("no_sink", "⚠️  E 无终局动作节点（选了股但不出单）"),
-                       ("disabled", "ℹ️  D 被配置恒置为无效的参数")]:
+                       ("disabled", "ℹ️  D1 显式关闭/跳过（须有实验依据）"),
+                       ("relaxed", "ℹ️  D2 有意放宽（少一道条件，节点仍工作）")]:
         rows = report.get(key) or []
         print("\n%s：%d" % (title, len(rows)))
         if not rows:
@@ -205,8 +237,11 @@ def main():
         for r in rows:
             print("    " + "  ".join(str(x) for x in r))
 
+    # 只有「★真孤儿(需接线)」计入致命；L0并行/自述兜底属设计如此，不计
+    real_orphan = sum(1 for r in report.get("orphan") or [] if "真孤儿" in str(r[-1]))
+    real_nosink = sum(1 for r in report.get("no_sink") or [] if "真无出口" in str(r[-1]))
     bad = sum(len(report[k]) for k in ("parse_error", "unregistered",
-                                       "orphan", "unreachable", "no_sink"))
+                                       "unreachable")) + real_orphan + real_nosink
     print("\n" + "=" * 72)
     print("结论：%s" % ("✅ 无致命结构问题" if bad == 0 else "⛔ 发现 %d 项需处理" % bad))
     return 0 if bad == 0 else 1
