@@ -292,7 +292,8 @@ class QuantWorkbenchFragment : Fragment() {
                 1 -> getString(com.chin.stockanalysis.R.string.tab_mid)
                 2 -> getString(com.chin.stockanalysis.R.string.tab_long)
                 // 2026-09-09：去掉 💰/🧲 前缀图标（用户反馈难看），页签保持纯文字
-                3 -> "量化持仓"
+                // 2026-09-25 用户需求：页签「量化持仓」→「持仓」
+                3 -> "持仓"
                 4 -> "ETF"
                 5 -> "埋伏"
                 else -> throw IllegalStateException("period tab count mismatch: $position")
