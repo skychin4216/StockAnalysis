@@ -2294,7 +2294,7 @@ abstract class QuantFragmentBase : Fragment() {
                         .filter { it.action == com.chin.stockanalysis.strategy.models.SignalAction.BUY }
                 }
 
-                val sorted = allSignals.sortedByDescending { it.strength }
+                val sorted = allSignals.sortedByDescending { it.signalStrength }
 
                 // ── 统一口径：每个候选再过一次本周期拟合严选管线（select_params 为 PC 拟合参数）──
                 // 与建仓 DAG ①链的 StockEvaluationNode 同源（同一 StockCheckPipeline + applySelectOverrides）
@@ -2355,12 +2355,12 @@ abstract class QuantFragmentBase : Fragment() {
             sb.appendLine()
             for ((i, sig) in signals.withIndex()) {
                 val emoji = when {
-                    sig.strength >= 80 -> "🔥"
-                    sig.strength >= 65 -> "⭐"
+                    sig.signalStrength >= 80 -> "🔥"
+                    sig.signalStrength >= 65 -> "⭐"
                     else -> "👀"
                 }
                 sb.appendLine("  ${i + 1}. $emoji ${sig.stockName}(${sig.stockCode.takeLast(6)})")
-                sb.appendLine("    强度: ${sig.strength} | 现价: ¥${"%.2f".format(sig.currentPrice)} | 涨幅: ${"%.2f".format(sig.changePercent)}%")
+                sb.appendLine("    强度: ${sig.signalStrength} | 现价: ¥${"%.2f".format(sig.currentPrice)} | 涨幅: ${"%.2f".format(sig.changePercent)}%")
                 sb.appendLine("    原因: ${sig.reason.take(100)}")
                 if (sig.details.isNotEmpty()) {
                     val topDetails = sig.details.entries.take(4).joinToString(" ") { "${it.key}=${it.value}" }

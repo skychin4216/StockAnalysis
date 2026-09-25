@@ -106,13 +106,13 @@ class KlineIdiomNode(
                 kept.add(
                     if (delta == 0.0) signal
                     else signal.copy(
-                        strength = (signal.strength + delta).toInt().coerceIn(0, 100),
+                        signalStrength = (signal.signalStrength + delta).toInt().coerceIn(0, 100),
                         details = signal.details + ("kline_idiom" to r.summary)
                     )
                 )
             }
 
-            val sorted = kept.sortedByDescending { it.strength }
+            val sorted = kept.sortedByDescending { it.signalStrength }
             context.log(
                 nodeId,
                 "🕯 K线口诀: 看涨$nBull 看跌$nBear 否决$nVeto / ${pool.boostedSignals.size} 只"

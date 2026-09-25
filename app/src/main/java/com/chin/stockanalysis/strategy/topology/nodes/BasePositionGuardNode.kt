@@ -51,43 +51,43 @@ class BasePositionGuardNode(
                     signal
                 } else {
                     val analysis = BasePositionAnalyzer.analyze(snaps)
-                    val isBuy = signal.strength > 50
+                    val isBuy = signal.signalStrength > 50
 
                     when {
                         // 抄底/打底仓：条件不满足 → 大幅削弱买入信号
                         isBuy && !analysis.basePositionReady -> {
                             val penalty = if (holdingPeriod == "LONG") -30 else -20
-                            val newStrength = (signal.strength + penalty).coerceIn(0, 100)
+                            val newStrength = (signal.signalStrength + penalty).coerceIn(0, 100)
                             adjustedCount++
                             signal.copy(
-                                strength = newStrength,
+                                signalStrength = newStrength,
                                 details = signal.details + ("basePosition" to "打底仓未就绪: ${analysis.hint}")
                             )
                         }
                         // 打底仓条件满足 → 加分
                         isBuy && analysis.maConvergedAndUp -> {
                             val bonus = if (holdingPeriod == "LONG") 20 else 12
-                            val newStrength = (signal.strength + bonus).coerceIn(0, 100)
+                            val newStrength = (signal.signalStrength + bonus).coerceIn(0, 100)
                             adjustedCount++
                             signal.copy(
-                                strength = newStrength,
+                                signalStrength = newStrength,
                                 details = signal.details + ("basePosition" to "✅打底仓就绪: ${analysis.hint}")
                             )
                         }
                         // 逃顶要快：卖出信号 + 急跌/破低
                         !isBuy && analysis.escapeUrgent -> {
                             val boost = if (holdingPeriod == "LONG") 18 else 12
-                            val newStrength = (signal.strength + boost).coerceIn(0, 100)
+                            val newStrength = (signal.signalStrength + boost).coerceIn(0, 100)
                             adjustedCount++
                             signal.copy(
-                                strength = newStrength,
+                                signalStrength = newStrength,
                                 details = signal.details + ("escapeTop" to "⚡逃顶要快: ${analysis.hint}")
                             )
                         }
                         else -> signal
                     }
                 }
-            }.sortedByDescending { it.strength }
+            }.sortedByDescending { it.signalStrength }
 
             context.log(nodeId, "🛡️ $nodeName: ${adjustedCount}/${pool.boostedSignals.size} 只触发守门规则")
 

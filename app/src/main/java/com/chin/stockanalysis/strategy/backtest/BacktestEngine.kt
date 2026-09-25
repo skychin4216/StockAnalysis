@@ -51,7 +51,7 @@ class BacktestEngine(private val context: Context) {
             StrategyPredictionEntity(
                 strategyId = strategyId, strategyName = strategyName, date = today,
                 stockCode = signal.stockCode, stockName = signal.stockName,
-                predictedScore = signal.strength, predictedAction = signal.action.name
+                predictedScore = signal.signalStrength, predictedAction = signal.action.name
             )
         }
         predictionDao.insertAll(entities)

@@ -586,14 +586,14 @@ object DagTradeExecutor {
 
                 val byStrategy = mergedPool.boostedSignals.groupBy { it.strategyId }
                 for ((sid, signals) in byStrategy) {
-                    val top3 = signals.sortedByDescending { it.strength }.take(3)
+                    val top3 = signals.sortedByDescending { it.signalStrength }.take(3)
                     val picksArr = JSONArray()
                     for ((rank, sig) in top3.withIndex()) {
                         picksArr.put(JSONObject().apply {
                             put("rank", rank + 1)
                             put("code", sig.stockCode)
                             put("name", sig.stockName)
-                            put("strength", sig.strength)
+                            put("signalStrength", sig.signalStrength)
                             put("reason", sig.reason.take(100))
                         })
                     }

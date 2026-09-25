@@ -135,7 +135,7 @@ class VolumeBreakStrategy(
 
                 signals.add(StrategySignal(
                     stockCode = stock.code, stockName = stock.name, strategyId = id, category = category,
-                    strength = strength,
+                    signalStrength = strength,
                     action = when { strength >= 75 -> SignalAction.BUY; strength >= 55 -> SignalAction.WATCH; else -> SignalAction.HOLD },
                     reason = "量比${"%.1f".format(volumeRatio)} 涨${"%.1f".format(stock.changePercent)}% 突破${"%.1f".format(breakPercent)}%",
                     currentPrice = stock.price, changePercent = stock.changePercent
@@ -143,7 +143,7 @@ class VolumeBreakStrategy(
             } catch (_: Exception) { continue }
         }
 
-        val result = signals.sortedByDescending { it.strength }.take(config.maxResults)
+        val result = signals.sortedByDescending { it.signalStrength }.take(config.maxResults)
         Log.i("VB_Strategy", "计算完成: ${candidates.size} 候选 → ${result.size} 信号")
         return Result.success(ScreeningResult(
             strategyId = id, strategyName = name, category = category,

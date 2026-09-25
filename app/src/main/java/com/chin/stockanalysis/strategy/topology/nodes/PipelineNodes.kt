@@ -258,7 +258,7 @@ class SignalMergeNode : BaseNode<Any, MergedSignalPool>("signal_merge", "多策�
                 for (signal in pack.signals) {
                     // 聚合命中记录
                     stockHits.getOrPut(signal.stockCode) { mutableListOf() }
-                        .add(pack.strategyId to signal.strength)
+                        .add(pack.strategyId to signal.signalStrength)
                     // 记录股票名称
                     if (!stockNames.containsKey(signal.stockCode)) {
                         stockNames[signal.stockCode] = signal.stockName
@@ -270,7 +270,7 @@ class SignalMergeNode : BaseNode<Any, MergedSignalPool>("signal_merge", "多策�
 
             // 按强度降序排序 + 去重（同一股票只保留最强信号）
             val boostedSignals = allSignals
-                .sortedByDescending { it.strength }
+                .sortedByDescending { it.signalStrength }
                 .distinctBy { it.stockCode }
 
             val merged = MergedSignalPool(
@@ -367,7 +367,7 @@ class SectorBoostNode : BaseNode<Any, MergedSignalPool>("sector_boost", "板块�
                 }
 
                 if (boost > 0) {
-                    signal.copy(strength = (signal.strength + boost).coerceAtMost(100))
+                    signal.copy(signalStrength = (signal.signalStrength + boost).coerceAtMost(100))
                 } else {
                     signal
                 }
@@ -377,7 +377,7 @@ class SectorBoostNode : BaseNode<Any, MergedSignalPool>("sector_boost", "板块�
 
             val boostedCount = boosted.boostedSignals.count { newSignal ->
                 val original = signalPool.boostedSignals.find { it.stockCode == newSignal.stockCode && it.strategyId == newSignal.strategyId }
-                original != null && newSignal.strength != original.strength
+                original != null && newSignal.signalStrength != original.signalStrength
             }
 
             val heatInfo = if (heatScores.isNotEmpty()) "热度=${heatScores.size}只" else ""
@@ -419,14 +419,14 @@ class SmartMoneyFilterNode(
                         stockName = pick.stockName,
                         strategyId = "ai_predict",
                         category = com.chin.stockanalysis.strategy.StrategyCategory.MOMENTUM,
-                        strength = pick.compositeScore,
+                        signalStrength = pick.compositeScore,
                         action = com.chin.stockanalysis.strategy.models.SignalAction.BUY,
                         reason = pick.reason
                     )
                 }
                 MergedSignalPool(
                     stockHits = signals.groupBy { it.stockCode }.mapValues { (_, sigs) ->
-                        sigs.map { "ai_predict" to it.strength }
+                        sigs.map { "ai_predict" to it.signalStrength }
                     },
                     stockNames = signals.associate { it.stockCode to it.stockName },
                     boostedSignals = signals
@@ -744,15 +744,15 @@ class AIPredictNode(
         signals: List<StrategySignal>,
         takeN: Int = 5
     ): List<AIPredictionEngine.AIPick> =
-        signals.sortedByDescending { it.strength }
+        signals.sortedByDescending { it.signalStrength }
             .take(takeN)
             .mapIndexed { index, signal ->
                 AIPredictionEngine.AIPick(
                     stockCode = signal.stockCode,
                     stockName = signal.stockName,
                     rank = index + 1,
-                    compositeScore = signal.strength,
-                    upProbability = signal.strength,
+                    compositeScore = signal.signalStrength,
+                    upProbability = signal.signalStrength,
                     reason = signal.reason,
                     actionSuggestion = signal.action.label
                 )

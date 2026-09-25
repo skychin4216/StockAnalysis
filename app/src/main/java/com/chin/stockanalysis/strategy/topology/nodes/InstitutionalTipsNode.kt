@@ -62,13 +62,13 @@ class InstitutionalTipsNode : BaseNode<Any, MergedSignalPool>("inst_tips", "机�
                     val boost = (tips.size * POINTS_PER_TIP).coerceAtMost(MAX_BOOST)
                     val summary = tips.first().summary.ifEmpty { tips.first().tipType }
                     signal.copy(
-                        strength = (signal.strength + boost).coerceAtMost(100),
+                        signalStrength = (signal.signalStrength + boost).coerceAtMost(100),
                         details = signal.details + ("inst_tip" to "机构线索×${tips.size}+$boost | $summary")
                     )
                 } else {
                     signal
                 }
-            }.sortedByDescending { it.strength }
+            }.sortedByDescending { it.signalStrength }
 
             context.log(nodeId, "✅ $nodeName: $boostedCount 只候选获机构加分")
             context.recordStockFlow(nodeId, nodeName, pool.boostedSignals.size, boostedSignals.size, 0)

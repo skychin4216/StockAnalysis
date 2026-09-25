@@ -116,7 +116,7 @@ class CandlePatternStrategy(
                         stockName = nameMap[code] ?: code,
                         strategyId = id,
                         category = category,
-                        strength = strength,
+                        signalStrength = strength,
                         action = if (strength >= 70) SignalAction.BUY else SignalAction.WATCH,
                         reason = "K线形态: $patternNames (强度$totalStrength)",
                         details = details,
@@ -131,7 +131,7 @@ class CandlePatternStrategy(
                     strategyId = id,
                     strategyName = name,
                     category = category,
-                    signals = signals.sortedByDescending { it.strength },
+                    signals = signals.sortedByDescending { it.signalStrength },
                     totalScanned = candidates.size,
                     scanTimeMs = System.currentTimeMillis() - startTime
                 )

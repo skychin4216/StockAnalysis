@@ -188,8 +188,8 @@ class StrategyResultDialogFragment : BottomSheetDialogFragment() {
             row.addView(cell("${idx + 1}", weights[0], Color.GRAY))
             row.addView(cell(s.stockName, weights[1], Color.parseColor("#333333")))
             row.addView(cell(s.stockCode.takeLast(6), weights[2], Color.parseColor("#666666")))
-            row.addView(cell("${s.strength}%", weights[3],
-                if (s.strength >= 70) Color.parseColor("#E53935") else Color.parseColor("#FF9800")))
+            row.addView(cell("${s.signalStrength}%", weights[3],
+                if (s.signalStrength >= 70) Color.parseColor("#E53935") else Color.parseColor("#FF9800")))
             row.addView(cell(
                 if (s.changePercent != 0.0)
                     "${if (s.changePercent > 0) "+" else ""}${"%.2f".format(s.changePercent)}%"
@@ -197,7 +197,7 @@ class StrategyResultDialogFragment : BottomSheetDialogFragment() {
                 weights[4],
                 if (s.changePercent > 0) Color.parseColor("#E53935") else Color.parseColor("#43A047")
             ))
-            val score = (s.strength * (1.0 + s.changePercent / 100.0).coerceAtLeast(0.0) / 10.0)
+            val score = (s.signalStrength * (1.0 + s.changePercent / 100.0).coerceAtLeast(0.0) / 10.0)
             row.addView(cell("${"%.1f".format(score)}", weights[5], Color.parseColor("#1565C0")))
             table.addView(row)
         }

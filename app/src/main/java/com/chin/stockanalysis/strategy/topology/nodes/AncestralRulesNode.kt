@@ -95,16 +95,16 @@ class AncestralRulesNode(
                     val result = evaluateRules(sorted, signal.changePercent)
                     if (result.totalAdjustment != 0) {
                         adjustedCount++
-                        val newStrength = (signal.strength + result.totalAdjustment).coerceIn(0, 100)
+                        val newStrength = (signal.signalStrength + result.totalAdjustment).coerceIn(0, 100)
                         signal.copy(
-                            strength = newStrength,
+                            signalStrength = newStrength,
                             details = signal.details + ("ancestral" to result.summary)
                         )
                     } else {
                         signal
                     }
                 }
-            }.sortedByDescending { it.strength }
+            }.sortedByDescending { it.signalStrength }
 
             context.log(nodeId, "📜 $nodeName: ${adjustedCount}/${pool.boostedSignals.size} 只触发祖训规则")
 

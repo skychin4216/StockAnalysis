@@ -276,7 +276,7 @@ class MainForceScoreNode(
             val delta = base * (mults[stage] ?: 1.0) * kotlin.math.max(conf, 0.35)
             val chase = reasons.any { it.contains("追高") || it.contains("涨幅过大") }
             val totalDelta = delta + (if (stage == "PULL" && chase) CHASE_PENALTY else 0.0)
-            val newStrength = (sig.strength + totalDelta.toInt()).coerceIn(0, 100)
+            val newStrength = (sig.signalStrength + totalDelta.toInt()).coerceIn(0, 100)
             val cn = StageCn.cn(stage)
             val why = buildString {
                 append("主力:")
@@ -285,7 +285,7 @@ class MainForceScoreNode(
                 if (reasons.isNotEmpty()) append("/").append(reasons.first())
             }
             nAdj++
-            out.add(sig.copy(strength = newStrength, reason = "${sig.reason} · $why"))
+            out.add(sig.copy(signalStrength = newStrength, reason = "${sig.reason} · $why"))
         }
 
         context.log(nodeId, "📤 $nodeName(env=$env): 候选 ${pool.boostedSignals.size}，出货剔除 $nDump，调分 $nAdj")

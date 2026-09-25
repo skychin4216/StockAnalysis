@@ -733,7 +733,7 @@ class RotationPenaltyNode(
             }
 
             // ── 5. 龙头豁免（v3）：受罚板块内信号强度前 N 只惩罚减半 ──
-            val strengthByCode = pool.boostedSignals.associate { it.stockCode to it.strength }
+            val strengthByCode = pool.boostedSignals.associate { it.stockCode to it.signalStrength }
             val sectorLeaders = mutableMapOf<String, List<String>>()
             if (leaderExempt > 0 && scaledSectorPenalties.isNotEmpty()) {
                 for (sector in scaledSectorPenalties.keys) {
@@ -1639,8 +1639,8 @@ class GenerateOrdersNode(
                         stockCode = signal.stockCode,
                         stockName = signal.stockName,
                         rank = index + 1,
-                        compositeScore = signal.strength,
-                        upProbability = signal.strength,
+                        compositeScore = signal.signalStrength,
+                        upProbability = signal.signalStrength,
                         reason = signal.reason,
                         actionSuggestion = signal.action.label
                     )
@@ -1654,8 +1654,8 @@ class GenerateOrdersNode(
                         stockCode = signal.stockCode,
                         stockName = signal.stockName,
                         rank = index + 1,
-                        compositeScore = signal.strength,
-                        upProbability = signal.strength,
+                        compositeScore = signal.signalStrength,
+                        upProbability = signal.signalStrength,
                         reason = signal.reason,
                         actionSuggestion = signal.action.label
                     )

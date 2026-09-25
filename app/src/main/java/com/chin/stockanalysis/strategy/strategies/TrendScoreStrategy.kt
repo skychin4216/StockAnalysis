@@ -185,7 +185,7 @@ class TrendScoreStrategy(
                 signals.add(StrategySignal(
                     strategyId = id, category = category,
                     stockCode = stock.code, stockName = stock.name,
-                    strength = strength, action = action, reason = reason,
+                    signalStrength = strength, action = action, reason = reason,
                     currentPrice = stock.price, changePercent = stock.changePercent,
                     details = mapOf(
                         "alignment" to "%.1f".format(alignmentScore),
@@ -203,7 +203,7 @@ class TrendScoreStrategy(
         }
 
         // 按评分排序（高分在前，低分在后方便查看卖出参考）
-        val result = signals.sortedByDescending { it.strength }
+        val result = signals.sortedByDescending { it.signalStrength }
         Log.i("TrendScore", "完成: ${candidates.size}标的 → 多${bullishCount} 空${bearishCount} 中性${neutralCount}")
 
         return Result.success(ScreeningResult(
@@ -413,7 +413,7 @@ class TrendScoreStrategy(
         return StrategySignal(
             strategyId = id, category = category,
             stockCode = stock.code, stockName = stock.name,
-            strength = 50, action = SignalAction.HOLD, reason = reason,
+            signalStrength = 50, action = SignalAction.HOLD, reason = reason,
             currentPrice = stock.price, changePercent = stock.changePercent,
             details = mapOf("trend_dir" to "NEUTRAL")
         )

@@ -177,8 +177,8 @@ class CyclicalLowPositionStrategy(
 
         // ── 4. 综合评分 ──
         val signals = lowPositionCandidates.map { calculateSignal(it) }
-            .filter { it.strength >= STRENGTH_THRESHOLD }
-            .sortedByDescending { it.strength }
+            .filter { it.signalStrength >= STRENGTH_THRESHOLD }
+            .sortedByDescending { it.signalStrength }
             .take(config.maxResults)
 
         Log.i(TAG, "评分后 strength>=$STRENGTH_THRESHOLD: ${signals.size}")
@@ -264,7 +264,7 @@ class CyclicalLowPositionStrategy(
 
         return StrategySignal(
             stockCode = stock.code, stockName = stock.name, strategyId = id, category = category,
-            strength = strength,
+            signalStrength = strength,
             action = when { strength >= 70 -> SignalAction.BUY; strength >= 55 -> SignalAction.WATCH; else -> SignalAction.HOLD },
             reason = reason,
             currentPrice = stock.price, changePercent = stock.changePercent

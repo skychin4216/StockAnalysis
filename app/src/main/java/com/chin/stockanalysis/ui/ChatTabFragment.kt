@@ -1638,7 +1638,7 @@ $memory
                 val r = strategy.screenWithData(stocks)
                 r.getOrNull()?.signals?.firstOrNull()?.let { sig ->
                     hits.add(strategy.name)
-                    if (sig.strength > maxScore) maxScore = sig.strength
+                    if (sig.signalStrength > maxScore) maxScore = sig.signalStrength
                 }
             } catch (_: Exception) {}
         }

@@ -87,7 +87,7 @@ object CrossTabBus {
             for (r in results) {
                 appendLine("${r.strategyName}: ${r.hitCount}只命中")
                 for (s in r.signals.distinctBy { it.stockCode }.take(5)) {
-                    appendLine("  ${s.stockName}(${s.stockCode.takeLast(6)}) 强度:${s.strength}% ¥${"%.2f".format(s.currentPrice)} ${if(s.changePercent>=0)"+" else ""}${"%.2f".format(s.changePercent)}%")
+                    appendLine("  ${s.stockName}(${s.stockCode.takeLast(6)}) 强度:${s.signalStrength}% ¥${"%.2f".format(s.currentPrice)} ${if(s.changePercent>=0)"+" else ""}${"%.2f".format(s.changePercent)}%")
                 }
             }
         }

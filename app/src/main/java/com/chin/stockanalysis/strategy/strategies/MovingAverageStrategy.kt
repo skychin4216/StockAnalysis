@@ -125,13 +125,13 @@ class MovingAverageStrategy(
 
         // Step 3: 打分
         val step3 = goldenCrossStocks.map { calculateSignal(it) }
-        val step4 = step3.filter { it.strength >= dynamicStrengthThreshold }
+        val step4 = step3.filter { it.signalStrength >= dynamicStrengthThreshold }
         Log.i("MA_Strategy", "打分后 strength≥$dynamicStrengthThreshold: ${step4.size}")
         if (step3.isNotEmpty()) {
-            val top = step3.sortedByDescending { it.strength }.take(3)
-            Log.i("MA_Strategy", "  Top3: ${top.joinToString { "${it.stockName}=${it.strength}" }}")
+            val top = step3.sortedByDescending { it.signalStrength }.take(3)
+            Log.i("MA_Strategy", "  Top3: ${top.joinToString { "${it.stockName}=${it.signalStrength}" }}")
         }
-        val signals = step4.sortedByDescending { it.strength }.take(config.maxResults)
+        val signals = step4.sortedByDescending { it.signalStrength }.take(config.maxResults)
         return Result.success(ScreeningResult(
             strategyId = id, strategyName = name, category = category,
             signals = signals, totalScanned = pool.size, scanTimeMs = System.currentTimeMillis() - startTime
@@ -172,7 +172,7 @@ class MovingAverageStrategy(
         val strength = minOf(rawStrength, 100)
         return StrategySignal(
             stockCode = stock.code, stockName = stock.name, strategyId = id, category = category,
-            strength = strength,
+            signalStrength = strength,
             action = when { strength >= 80 -> SignalAction.BUY; strength >= 60 -> SignalAction.WATCH; else -> SignalAction.HOLD },
             reason = "均线金叉确认：MA5上穿MA20，涨${String.format("%.2f", stock.changePercent)}%",
             currentPrice = stock.price, changePercent = stock.changePercent

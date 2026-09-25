@@ -31,7 +31,7 @@ data class ScreeningResult(
     val hitRate: Float get() = if (totalScanned > 0) hitCount.toFloat() / totalScanned else 0f
 
     /** 按信号强度排序的结果 */
-    val sortedByStrength: List<StrategySignal> get() = signals.sortedByDescending { it.strength }
+    val sortedByStrength: List<StrategySignal> get() = signals.sortedByDescending { it.signalStrength }
 
     /** Top N 结果 */
     fun topN(n: Int): List<StrategySignal> = sortedByStrength.take(n)
@@ -55,7 +55,7 @@ data class ScreeningResult(
         if (signals.isNotEmpty()) {
             appendLine("   Top 5:")
             for (signal in topN(5)) {
-                appendLine("     ${signal.emoji} ${signal.stockName}(${signal.stockCode}) 强度:${signal.strength}%")
+                appendLine("     ${signal.emoji} ${signal.stockName}(${signal.stockCode}) 强度:${signal.signalStrength}%")
             }
         }
     }

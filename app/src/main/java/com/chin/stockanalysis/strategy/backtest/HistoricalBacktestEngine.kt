@@ -172,7 +172,7 @@ class HistoricalBacktestEngine(private val context: Context) {
                             strategyId = strategy.id, strategyName = strategy.name,
                             date = today, stockCode = signal.stockCode,
                             stockName = signal.stockName,
-                            predictedScore = signal.strength,
+                            predictedScore = signal.signalStrength,
                             predictedAction = signal.action.name,
                             actualNextDayPct = actualPct,
                             wasCorrect = isCorrect,

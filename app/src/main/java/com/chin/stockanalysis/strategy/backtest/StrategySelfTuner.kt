@@ -398,7 +398,7 @@ class StrategySelfTuner(private val context: Context) {
                     val signals = result.getOrNull()?.signals ?: emptyList()
                     strategyLogs.add("  今日($todayValidateDate) 选中 ${signals.size} 只股票")
                     signals.take(10).forEach { sig ->
-                        strategyLogs.add("    ${sig.stockName}(${sig.stockCode.takeLast(6)}): score=${sig.strength} action=${sig.action} chg=${"%.2f".format(sig.changePercent)}% | ${sig.reason.take(60)}")
+                        strategyLogs.add("    ${sig.stockName}(${sig.stockCode.takeLast(6)}): score=${sig.signalStrength} action=${sig.action} chg=${"%.2f".format(sig.changePercent)}% | ${sig.reason.take(60)}")
                     }
                     allLogs.add("  今日开盘选股: ${signals.size} 只 (前10只已记录)")
                 } catch (e: Exception) {
