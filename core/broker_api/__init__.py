@@ -53,6 +53,15 @@ def get_trade_channel(name: str = "paper", **kw):
     if name in ("paper", "sim", "simulate"):
         live = bool(kw.get("live"))
         return tg.build("paper", dry_run=not live)
+    if name in ("qmt", "xtquant"):
+        # 2026-09-26：QMT 真实通道落地（用户券商支持 QMT）。
+        # 依赖/配置自检与「明确报错指引」在 core/broker_api/qmt.py；实际报单复用
+        # smalltools/_trade_gateway.QmtGateway（xtquant），并在真实下单前过交易风控闸门。
+        from . import qmt as _qmt                            # noqa: PLC0415
+        return _qmt.get_gateway(
+            account_id=kw.get("account_id", "") or "",
+            path=kw.get("path", "") or "",
+            dry_run=not bool(kw.get("live")))
     raise NotReadyError(
         "真实券商通道 '%s' 尚未接入（场景2）。接入方式：在 core.broker_api 实现继承 "
         "TradeChannel 的网关并 tg.register；当前可用 paper 模拟盘。" % name)
