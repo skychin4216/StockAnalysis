@@ -1528,11 +1528,11 @@ object TrendClassGate {
         var bull: String? = null
         var bear: String? = null
         try {
-            val pats = CandlePatternDetector.detect(candles.takeLast(6)).filter { it.strength >= 3 }
+            val pats = CandlePatternDetector.detect(candles.takeLast(6)).filter { it.kStrength >= 3 }
             pats.filter { it.direction == CandlePatternDetector.Direction.BULLISH }
-                .maxByOrNull { it.strength }?.let { bull = it.patternName; up += it.strength }
+                .maxByOrNull { it.kStrength }?.let { bull = it.patternName; up += it.kStrength }
             pats.filter { it.direction == CandlePatternDetector.Direction.BEARISH }
-                .maxByOrNull { it.strength }?.let { bear = it.patternName; down += it.strength }
+                .maxByOrNull { it.kStrength }?.let { bear = it.patternName; down += it.kStrength }
         } catch (_: Exception) {
             // 形态检测异常不影响主流程
         }
@@ -1908,7 +1908,7 @@ class GenerateOrdersNode(
                         // 只看近端(最近≤6根K收口)，与 Python 引擎 usecase_pipeline._candle_veto_bearish 同口径
                         CandlePatternDetector.detect(candles60.takeLast(6))
                             .firstOrNull {
-                                it.strength >= 3 &&
+                                it.kStrength >= 3 &&
                                     it.direction ==
                                     com.chin.stockanalysis.strategy.analysis.CandlePatternDetector.Direction.BEARISH
                             }

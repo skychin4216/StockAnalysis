@@ -267,12 +267,12 @@ class KlineIdiomNode(
 
         // ⑯ 并入 CandlePatternDetector 的近端经典形态（强度 ≥3）
         runCatching { CandlePatternDetector.detect(snaps) }.getOrDefault(emptyList())
-            .filter { it.strength >= 3 }
+            .filter { it.kStrength >= 3 }
             .forEach { m ->
                 if (m.direction == CandlePatternDetector.Direction.BULLISH) {
-                    r.bull.add(m.patternName to m.strength)
+                    r.bull.add(m.patternName to m.kStrength)
                 } else {
-                    r.bear.add(m.patternName to m.strength)
+                    r.bear.add(m.patternName to m.kStrength)
                 }
             }
         return r

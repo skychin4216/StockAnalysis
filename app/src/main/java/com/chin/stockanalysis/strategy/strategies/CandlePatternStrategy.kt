@@ -97,7 +97,7 @@ class CandlePatternStrategy(
                 val bullish = patterns.filter { it.direction == CandlePatternDetector.Direction.BULLISH }
                 if (bullish.isEmpty()) continue
 
-                val totalStrength = bullish.sumOf { it.strength }
+                val totalStrength = bullish.sumOf { it.kStrength }
                 val patternNames = bullish.joinToString("/") { it.patternName }
 
                 // 评分：形态强度加总 * 15，上限 100

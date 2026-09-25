@@ -276,8 +276,8 @@ object NodeRegistry {
 
         // 过滤（主力资金）
         register("smart_money_filter") { ctx, config ->
-            val minScore = config["minScore"]?.toIntOrNull() ?: 55
-            SmartMoneyFilterNode(minScore)
+            val minSignalStrength = config["minSignalStrength"]?.toIntOrNull() ?: 55
+            SmartMoneyFilterNode(minSignalStrength)
         }
 
         // K线形态侦测（非关键，透传输入）

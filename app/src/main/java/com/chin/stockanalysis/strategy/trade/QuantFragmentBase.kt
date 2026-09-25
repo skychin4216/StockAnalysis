@@ -996,7 +996,7 @@ abstract class QuantFragmentBase : Fragment() {
                     val candles = dao.getByCode(code, 60)
                     if (candles.size < 30) continue
                     val pats = com.chin.stockanalysis.strategy.analysis.CandlePatternDetector.detect(candles)
-                    pats.filter { it.strength >= 3 }.forEach { p ->
+                    pats.filter { it.kStrength >= 3 }.forEach { p ->
                         hitCount++
                         appendLog("🚨 形态匹配 [${p.patternName}·${p.direction.label}] $name($code): ${p.description}")
                     }

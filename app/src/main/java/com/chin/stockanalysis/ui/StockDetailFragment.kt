@@ -2019,7 +2019,7 @@ class StockDetailFragment : Fragment() {
         if (patterns.isNotEmpty()) {
             sb.append("\n\n📋 K线形态:")
             for (p in patterns) {
-                val stars = "★".repeat(p.strength) + "☆".repeat(5 - p.strength)
+                val stars = "★".repeat(p.kStrength) + "☆".repeat(5 - p.kStrength)
                 val emoji = if (p.direction == CandlePatternDetector.Direction.BULLISH) "🔴" else "🟢"
                 sb.append("\n  $emoji ${p.patternName} $stars (${p.direction.label})")
                 sb.append("\n     ${p.description}")

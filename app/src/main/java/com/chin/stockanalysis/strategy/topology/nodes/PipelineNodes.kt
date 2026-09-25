@@ -404,7 +404,7 @@ class SectorBoostNode : BaseNode<Any, MergedSignalPool>("sector_boost", "板块�
  * @property minScore 最低通过分数（默认 55）
  */
 class SmartMoneyFilterNode(
-    private val minScore: Int = 55
+    private val minSignalStrength: Int = 55
 ) : BaseNode<Any, MergedSignalPool>("smart_money_filter", "主力资金过滤", NodeType.FILTER) {
 
     override suspend fun execute(context: PipelineContext, input: Any): MergedSignalPool {
@@ -472,8 +472,8 @@ class SmartMoneyFilterNode(
                     }
                 }
                 // 2026-09-04 用户决策：不再对防守高息股(银行/电力等)故意降阈放行——
-                // 资金面差的票同样影响防御表现，防守候选也按正常 minScore 过滤
-                if (score >= minScore) {
+                // 资金面差的票同样影响防御表现，防守候选也按正常 minSignalStrength 过滤
+                if (score >= minSignalStrength) {
                     passed.add(signal)
                 } else {
                     rejectCount++
