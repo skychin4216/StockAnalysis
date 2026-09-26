@@ -171,7 +171,7 @@ class Responder:
         import os as _os
         import subprocess
         try:
-            self.svc.reply_msg(msg_id, "⏳ 正在生成收盘复盘表格（约 1~2 分钟），完成后自动推送到「股票」Tab…")
+            self.svc.reply_msg(msg_id, "收到，正在生成收盘复盘表格（约 1~2 分钟），完成后自动推送到「股票」Tab…")
         except Exception:  # noqa: BLE001
             pass
         try:
@@ -383,7 +383,7 @@ class Responder:
         #   pendingAnalysisRefs），所以不会多出一条噪音。
         if self.ack:
             try:
-                self.svc.reply_msg(msg_id, "正在分析 ...")
+                self.svc.reply_msg(msg_id, "收到，正在执行…")
                 _log("   ↳ ACK 已回")
             except Exception as e:  # noqa: BLE001
                 _log("   ↳ ACK 失败（不影响后续）: %s" % e)

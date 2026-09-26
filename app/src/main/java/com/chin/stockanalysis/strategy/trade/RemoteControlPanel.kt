@@ -118,7 +118,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         /** 「股票」Tab 的来源标签；PC 推送的选股结果用它标记。 */
 
         /** PC 端「正在分析」占位文案（与 _msg_responder.py 的 ACK 保持一致）。 */
-        const val PC_ANALYZING = "正在分析 ..."
+        const val PC_ANALYZING = "收到，正在执行…"
         const val STOCK_PREFIX = "🎯"
 
         /**
@@ -676,7 +676,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                         val m = msgs.getJSONObject(i)
                         // content = 结论 → 对话（一行摘要）；detail = 过程 → 日志（逐行）
                         // ★ 2026-09-23 用户口径：去掉「CodeBuddy:」前缀；PC 的
-                        //   「正在分析 ...」占位行在结果到达时**原地更新**（微信式）。
+                        //   「收到，正在执行…」占位行在结果到达时**原地更新**（微信式）。
                         val text = m.optString("content")
                         if (text == PC_ANALYZING && pendingAnalysisRefs != null) {
                             // 重复占位，忽略
