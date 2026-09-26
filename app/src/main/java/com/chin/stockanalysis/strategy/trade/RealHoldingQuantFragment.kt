@@ -64,8 +64,8 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         accountId = arguments?.getString(ARG_ACCOUNT_ID) ?: "main"
         hideTitle = arguments?.getBoolean(ARG_HIDE_ACCOUNT_TITLE, false) ?: false
         accountLabel = arguments?.getString(ARG_ACCOUNT_LABEL) ?: when (accountId) {
-            "main" -> "量化持仓"
-            "quant_auto" -> "量化持仓(auto)"
+            "main" -> "apk 精选"
+            "quant_auto" -> "pc 精选"
             else -> accountId
         }
     }

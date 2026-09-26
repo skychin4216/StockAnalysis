@@ -23,7 +23,7 @@ import org.json.JSONObject
  * ## 量化持仓（多账号）容器
  *
  * 2026-09-24 用户需求③+④：
- * - 主账号固定为「量化持仓」（id=main），后期主要由 PC 端选股生成持仓并推送到 APP；
+ * - 主账号固定为「apk 精选」（id=main，由 APK 侧管理）；第二位固定「pc 精选」（id=quant_auto，由 PC 自动量化持仓云同步）；
  * - 右侧可动态新增账号标签页 ID1 / ID2 / …（点「＋」），每个标签承载一个
  *   [RealHoldingQuantFragment] 实例，UI 与量化持仓完全一致，用于记录 OTHER 券商/账号
  *   （华宝证券、同花顺…）的真实持仓，由 APP 帮忙监控分析；
@@ -96,10 +96,11 @@ class HoldingsAccountsFragment : Fragment() {
         return root
     }
 
-    /** 读取持久化的账号列表（main 永远第一位） */
+    /** 读取持久化的账号列表（固定：main=apk精选 第一位；quant_auto=pc精选 第二位；动态 IDx 其后） */
     private fun loadAccounts() {
         accounts.clear()
-        accounts.add(Account("main", "量化持仓"))
+        accounts.add(Account("main", "apk 精选"))
+        accounts.add(Account("quant_auto", "pc 精选"))
         val sp = requireContext().getSharedPreferences(prefsName, Context.MODE_PRIVATE)
         val json = sp.getString("accounts", "[]") ?: "[]"
         try {
@@ -108,17 +109,19 @@ class HoldingsAccountsFragment : Fragment() {
                 val o = arr.optJSONObject(i) ?: continue
                 val id = o.optString("id")
                 val label = o.optString("label")
-                if (id.isNotEmpty()) accounts.add(Account(id, if (label.isEmpty()) id else label))
+                // 固定账户不重复加入（避免与持久化的旧数据冲突）
+                if (id.isEmpty() || id == "main" || id == "quant_auto") continue
+                accounts.add(Account(id, if (label.isEmpty()) id else label))
             }
         } catch (_: Exception) {
-            // 损坏的 JSON 忽略，保留 main
+            // 损坏的 JSON 忽略，保留固定账号
         }
     }
 
     /** 持久化「除 main 外」的账号 */
     private fun saveAccounts() {
         val arr = JSONArray()
-        accounts.filter { it.id != "main" }.forEach {
+        accounts.filter { it.id != "main" && it.id != "quant_auto" }.forEach {
             arr.put(JSONObject().put("id", it.id).put("label", it.label))
         }
         requireContext().getSharedPreferences(prefsName, Context.MODE_PRIVATE)
