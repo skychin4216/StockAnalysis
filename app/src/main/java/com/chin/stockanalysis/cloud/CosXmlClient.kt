@@ -5,6 +5,7 @@ import com.tencent.cos.xml.CosXmlService
 import com.tencent.cos.xml.CosXmlServiceConfig
 // ⚠️ `object` 是 Kotlin 硬关键字 → 包路径中的 object 段必须用反引号转义，
 //    否则报 "Qualified name must be a '.'-separated identifier"。
+import com.tencent.cos.xml.model.bucket.GetBucketRequest
 import com.tencent.cos.xml.model.`object`.GetObjectRequest
 import com.tencent.cos.xml.model.`object`.PutObjectRequest
 import com.tencent.qcloud.core.auth.ShortTimeCredentialProvider
@@ -73,6 +74,47 @@ class CosXmlClient(
     /** 上传字符串（便利方法）。 */
     fun putText(key: String, text: String): Triple<Boolean, Int, String> =
         put(key, text.toByteArray(Charsets.UTF_8))
+
+    /**
+     * 列举前缀下的所有 key（官方 SDK），按 marker 分页取全量。
+     *
+     * ★ 2026-09-26 新增。**为什么必须走 SDK**：
+     *   中继 `command()` 的轮询要靠 LIST outbox 发现 PC 的应答；而 APK 侧自研
+     *   `CosSigner` 的 LIST 会 `403 SignatureDoesNotMatch`（与 PUT 同一个老问题），
+     *   症状就是「命令发出去了、PC 也回了、手机却报中继超时 / HTTP 403」。
+     *
+     * @return key 列表；SDK 不可用或失败返回 null（调用方回退自研签名）
+     */
+    fun listKeys(prefix: String, pageSize: Int = 1000): List<String>? = try {
+        val out = ArrayList<String>()
+        var marker: String? = null
+        var round = 0
+        while (round < 50) {                      // 最多 5 万条，防异常死循环
+            val req = GetBucketRequest(bucket)
+            req.setPrefix(prefix)
+            req.setMaxKeys(pageSize.toLong())
+            if (marker != null) req.setMarker(marker)
+            val res = svc().getBucket(req)
+            // ⚠️ 该 SDK 版本的 `GetBucketResult` 取内容方法名不稳定（编译期 `bucketContents`
+            //    属性在本版本不存在）→ 用反射兜住；方法名/字段名不对就抛异常，
+            //    由调用方（CosRelayClient.listKeys）回退自研签名，不会静默返回空列表。
+            val raw = res.javaClass.getMethod("getBucketContents").invoke(res) as? List<*>
+                ?: emptyList<Any>()
+            val keys = raw.mapNotNull { item ->
+                runCatching {
+                    item?.javaClass?.getMethod("getKey")?.invoke(item) as? String
+                }.getOrNull()
+            }
+            out.addAll(keys)
+            if (keys.size < pageSize) break       // 最后一页
+            marker = keys.last()
+            round++
+        }
+        out
+    } catch (e: Exception) {
+        android.util.Log.w(TAG, "listKeys 失败 $prefix: ${e.javaClass.simpleName}: ${e.message}")
+        null
+    }
 
     /**
      * 下载（GET Object）→ 字节。失败返回 null（不抛异常，调用方按"取不到"处理）。

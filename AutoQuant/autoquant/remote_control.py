@@ -104,9 +104,15 @@ TASK_TYPES: Dict[str, Dict] = {
         'long_running': True,
     },
     'cloud.upload': {
-        'name': '上传数据到COS',
-        'desc': '运行 cloudsync/cloud_upload_params.py 上传候选/参数',
-        'cmd': [sys.executable, os.path.join(AUTOQUANT_DIR, 'cloudsync', 'cloud_upload_params.py')],
+        # ★ 2026-09-26 修正：原路径 AUTOQUANT_DIR/cloudsync/cloud_upload_params.py 在本仓库
+        #   并不存在（真实文件 = smalltools/cloud_upload_params.py），点了只会报文件找不到。
+        #   该脚本上传的是**拟合参数** backtest_params.json（→ stockanalysis/params/），
+        #   与 'select.run'（选股+推送+顺带传候选）不是一回事，故名称也改成不会误解的说法。
+        'name': '上传拟合参数到COS',
+        'desc': '运行 smalltools/cloud_upload_params.py（上传 backtest_params.json 到 COS，'
+                '供手机「设置→云端同步→下载最新拟合参数」导入）',
+        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 'cloud_upload_params.py')],
+        'cwd': SMALLTOOLS_DIR,
         'cwd': AUTOQUANT_DIR,
         'long_running': False,
     },

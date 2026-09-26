@@ -257,7 +257,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             "📈 滚动回测" to "backtest.walk",
             "⚙ 自动拟合参数" to "fit.auto",
             "🗄 刷新K线缓存" to "data.refresh",
-            "☁ 上传到COS" to "cloud.upload",
+            // 2026-09-26 更名：传的是「拟合参数 backtest_params.json」，
+            // 与「📊 每日选股+发布」（选股+推送+顺带传候选）不是一回事
+            "☁ 上传拟合参数" to "cloud.upload",
             "📋 季度复盘" to "backtest.quarter",
             // 2026-09-26 新增（用户需求③）：对应 PC 侧 TASK_TYPES 的 data.backfill /
             //   backtest.dump / holdings.sync / tplan.batch

@@ -265,6 +265,9 @@ object CosRelayClient {
     }
 
     private fun getText(cfg: CloudSyncManager.CloudConfig, key: String): String? {
+        // 2026-09-26：优先官方 SDK —— 自研 CosSigner 在 APK 侧读路径（GET/LIST）会
+        // 403 SignatureDoesNotMatch，导致 command() 轮询读不到 PC 应答（症状：中继超时 / HTTP 403）
+        sdkClient(cfg)?.get(key)?.let { return String(it, Charsets.UTF_8) }
         val h = host(cfg)
         val now = System.currentTimeMillis() / 1000
         val auth = CosSigner.sign(cfg.secretId, cfg.secretKey, "get", "/$key",
@@ -284,6 +287,8 @@ object CosRelayClient {
     }
 
     private fun listKeys(cfg: CloudSyncManager.CloudConfig, prefix: String): List<String> {
+        // 2026-09-26：优先官方 SDK（自研 LIST 在 APK 侧 403 → 轮询永远发现不了 PC 的新应答）
+        sdkClient(cfg)?.listKeys(prefix)?.let { return it }
         val h = host(cfg)
         val now = System.currentTimeMillis() / 1000
         val params = mapOf("prefix" to prefix, "max-keys" to "1000")
