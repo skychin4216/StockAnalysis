@@ -508,7 +508,9 @@ def main() -> int:
     ap.add_argument("--once", action="store_true", help="处理完当前积压即退出")
     ap.add_argument("--poll", type=float, default=1.5, help="轮询间隔秒（默认 1.5）")
     ap.add_argument("--max-turns", type=int, default=10, help="Agent 最大轮数（默认 10）")
-    ap.add_argument("--provider", default=None, help="指定 AI Provider id（默认自动）")
+    ap.add_argument("--provider", default=os.environ.get("RESPONDER_PROVIDER"),
+                    help="指定 AI Provider id（默认自动；可用环境变量 RESPONDER_PROVIDER 覆盖，"
+                         "如 RESPONDER_PROVIDER=codebuddy 切到 CodeBuddy 大脑）")
     ap.add_argument("--no-ack", action="store_true", help="关闭秒级 ACK")
     a = ap.parse_args()
 

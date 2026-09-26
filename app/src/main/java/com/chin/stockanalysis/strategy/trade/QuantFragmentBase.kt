@@ -3157,13 +3157,38 @@ abstract class QuantFragmentBase : Fragment() {
             hint = "卖出数量 (股，最多 ${position.quantity})"
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
             setSingleLine()
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        // 全仓开关：开启即把卖出数量置为全部持仓（卖出=清仓，与「清空」等效）
+        val allInSwitch = android.widget.Switch(ctx).apply {
+            text = "全仓"
+            textSize = 12f
+            setSingleLine()
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { leftMargin = 12 }
+        }
+        allInSwitch.setOnCheckedChangeListener { _, checked ->
+            if (checked) {
+                qtyEt.setText(position.quantity.toString())
+                qtyEt.isEnabled = false
+            } else {
+                qtyEt.setText("")
+                qtyEt.isEnabled = true
+            }
+        }
+        val qtyRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(qtyEt)
+            addView(allInSwitch)
         }
         val priceEt = android.widget.EditText(ctx).apply {
             hint = "卖出价格"
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
             setSingleLine()
         }
-        container.addView(qtyEt)
+        container.addView(qtyRow)
         container.addView(priceEt)
 
         android.app.AlertDialog.Builder(ctx)
