@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ## 周期股低位 + 主力悄咪咪建仓 埋伏 Pipeline（2026-09-27 用户需求）
+  复用 sector_ambush_signal 节点，仅 universe=cyclical：
+    · 周期性板块（煤炭/银行/有色/钢铁/化工/航运/建材/地产/证券/工程机械/资源…）
+       ∩ 主力资金净流入 > 0 → 取成分股中【低位(距60高回撤≥18%) + 有成交量但股价不涨
+      （放量不涨 / OBV上行）】的悄咪咪建仓票。
+  下游 n_ambush_exit 离场打包与热门板块埋伏同构（中线持有）。
+  双端共用：APK SectorAmbushSignalNode(universe=cyclical→executeCyclical) /
+  Python usecase_pipeline.py 解析同一份 XML。
+-->
+<DagPipeline id="cyclical_ambush_dag" name="周期股埋伏Pipeline"
+    description="周期性板块(资金流入) → 低位+放量不涨/吸筹 扫描 → 离场参数打包">
+
+  <NodeList>
+    <!-- ── 阶段0：数据导入检查（保证后续节点有足够日K） ── -->
+    <Node id="n_amb_import" name="数据导入检查" module="data_import">
+      <config>
+        <param name="days" value="60" />
+        <param name="minSnapshots" value="60" />
+      </config>
+    </Node>
+
+    <!-- ── 阶段1：周期股埋伏信号扫描（universe=cyclical → 低位+吸筹） ── -->
+    <Node id="n_ambush_signal" name="周期股埋伏信号扫描" module="sector_ambush_signal">
+      <config>
+        <param name="lookbackDays" value="20" />
+        <param name="topSectors" value="10" />
+        <param name="inflowSectors" value="12" />
+        <param name="maShort" value="5" />
+        <param name="maMid" value="10" />
+        <param name="maLong" value="20" />
+        <param name="ddWin" value="60" />
+        <param name="dd60Lo" value="-45" />
+        <param name="dd60Hi" value="-1" />
+        <param name="minSnapshots" value="60" />
+        <param name="scanCap" value="500" />
+        <param name="topN" value="12" />
+        <param name="universe" value="cyclical" />
+      </config>
+    </Node>
+
+    <!-- ── 阶段2：离场参数 + 发布打包（埋伏型，中线持有） ── -->
+    <Node id="n_ambush_exit" name="埋伏离场打包" module="ambush_exit_policy">
+      <config>
+        <param name="tp" value="10.0" />
+        <param name="sl" value="-6.0" />
+        <param name="hold" value="15" />
+        <param name="strategyText" value="周期股埋伏(多信号共振): 周期性板块(主力净流入>0) → 成分股低位(距60高回撤≥18%) 硬闸 + 还没拉硬闸(5日≤+6%/10日≤+12%/20日≤+18%)；采用 Wyckoff/VPA/Chaikin CMF/O'Neil 吸筹日：要求真实资金流入(CMF>0 / 涨日量能占比>0.55 / OBV↑) 且 ≥3 项共振(温和放量RVOL1.3~3 / CMF吸筹 / VPA量价偏多 / OBV↑/底背离 / 吸筹相位 / 重心抬高 / 波幅收窄磨底 / 弹簧震仓 / 吸筹日净额 / 主力成本贴近)；周期股铁律买在PE高/利润低、卖在PE低/利润爆表，中线持有≤15日 tp+10%/sl-6%" />
+      </config>
+    </Node>
+  </NodeList>
+
+  <Links>
+    <Link>
+      <SourceNodeId>n_amb_import</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_ambush_signal</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_ambush_signal</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_ambush_exit</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+  </Links>
+</DagPipeline>

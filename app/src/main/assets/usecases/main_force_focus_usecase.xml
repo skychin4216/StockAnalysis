@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<usecase id="main_force_focus" version="1.0" env="all">
+    <name>主力建仓+机构资金精选</name>
+    <description>聚合机构增持/超级权限/资金流/ETF大阳线四类直达命中，按未来5交易日正增长(fwd5>0)概率重排，精选≤3。权重 super&gt;instBuy&gt;ffDirect&gt;efDirect，同源自按就近优先；机构增持不按增持幅度堆权。</description>
+    <steps>
+        <pipeline ref="usecases/main_force_focus_pipeline.xml" name="main_force_focus_dag"/>
+    </steps>
+    <config>
+        <param name="orderType" value="MainForceFocus"/>
+        <param name="maxHoldings" value="3"/>
+        <param name="holdingPeriod" value="短"/>
+    </config>
+</usecase>

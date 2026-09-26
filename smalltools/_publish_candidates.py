@@ -902,13 +902,11 @@ def _push_wechat(title, content, cfg):
 
 
 # ── 4. COS 上传 ────────────────────────────────────────────────────────
-def upload_candidates(data, candidates_key=None):
-    cfg = cos_utils.load_cloud_config()
-    if not cos_utils.configured(cfg):
-        print("跳过上传：cloud_sync 未配置（bucket/secret_id/secret_key）")
-        return False
-    key = candidates_key or os.environ.get("COS_CANDIDATES_KEY") or DEFAULT_CANDIDATES_KEY
-    body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+SECTOR_FLOW_KEY = "stockanalysis/quant/sector_flow_daily.json"
+
+
+def _cos_put_json(cfg, key, obj):
+    body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
     uri = "/" + key.lstrip("/")
     status, headers, resp = cos_utils.request(
         cfg["secret_id"], cfg["secret_key"], cfg["bucket"], cfg["region"],
@@ -920,6 +918,37 @@ def upload_candidates(data, candidates_key=None):
     if not ok:
         print("  resp:", resp.decode("utf-8", "replace")[:300])
     return ok
+
+
+def upload_candidates(data, candidates_key=None):
+    cfg = cos_utils.load_cloud_config()
+    if not cos_utils.configured(cfg):
+        print("跳过上传：cloud_sync 未配置（bucket/secret_id/secret_key）")
+        return False
+    key = candidates_key or os.environ.get("COS_CANDIDATES_KEY") or DEFAULT_CANDIDATES_KEY
+    ok = _cos_put_json(cfg, key, data)
+    # 2026-09-27 顺带固化「板块资金流」时序：与候选同步上传，APK cloud_sync 一并拉取
+    upload_sector_flow(cfg)
+    return ok
+
+
+def upload_sector_flow(cfg=None):
+    """上传 data/_sector_flow_daily.json（板块资金流纵向时序）到 COS，供 APK cloud_sync 拉取。"""
+    cfg = cfg or cos_utils.load_cloud_config()
+    if not cos_utils.configured(cfg):
+        return False
+    here = os.path.dirname(os.path.abspath(__file__))
+    fp = os.path.join(os.path.dirname(here), "data", "_sector_flow_daily.json")
+    if not os.path.exists(fp):
+        print("跳过板块资金流上传：%s 不存在（守护尚未固化）" % fp)
+        return False
+    try:
+        with open(fp, "r", encoding="utf-8") as f:
+            obj = json.load(f)
+    except Exception as e:
+        print("板块资金流读取失败：%s" % e)
+        return False
+    return _cos_put_json(cfg, SECTOR_FLOW_KEY, obj)
 
 
 # ── 4.5 交易时间与定时推送 ─────────────────────────────────────────────
@@ -3155,8 +3184,8 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
                 continue
             seen_code.add(key)
             uniq.append((period, it, flowout))
-        keep = ([x for x in uniq if not x[1].get("limit_up")][:3]
-                + [x for x in uniq if x[1].get("limit_up")][:3])[:3]
+        # 2026-09-27：原「按 ratio 取前3」替换为「主力建仓+机构资金 直达命中」重排(fwd5>0 优先)
+        keep = mf_focus_keep(data, ctx, cache)
         st_tags = _etf_tags([(x[1].get("secid") or "")[-6:] for x in keep])
         for period, it, flowout in keep:
             lu = bool(it.get("limit_up"))
@@ -3527,6 +3556,85 @@ def round_pages(data, ctx, cfg, old_secids=None, pos_advice=True,
         if body_p3:
             pages.append(("💼 实仓建议与做T | %s" % asof, body_p3))
     return pages, imgs
+
+
+def _inst_buy_recent_cache(asof):
+    """读取当日 inst_buy_recent 缓存(若有)，返回 {code6: hit}。"""
+    if not asof:
+        return {}
+    d = str(asof).replace("-", "")[:8]
+    f = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                     "data", "_inst_buy_recent_%s.json" % d)
+    if not os.path.isfile(f):
+        return {}
+    try:
+        import json as _json
+        rec = _json.load(open(f, encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {}
+    m = {}
+    for h in (rec.get("instBuyHits") or []):
+        c = str(h.get("code") or "")
+        if c:
+            m[c] = h
+    return m
+
+
+def mf_focus_keep(data, ctx, cache):
+    """替换对照参考「精选前3」：以主力建仓+机构资金 直达命中 按 fwd5>0 概率重排。
+
+    依据近一年回溯(2025-08~2026-08)：机构增持 fwd5胜53%>>基线49%；
+    大阳线/WASH 是噪声→不单独立项；BUILD 51%(略胜)作次选。
+    运行期 PC 可得信号：当日 inst_buy_recent 缓存 + _main_force.detect(BUILD)。
+    返回 [(period, it, flowout)]，与下游 keep 同形。"""
+    asof = data.get("asof")
+    ref_rows = []
+    for period in DISPLAY_PERIODS:
+        for it in (data.get("groups") or {}).get(period) or []:
+            sid = it.get("secid") or ""
+            if not sid:
+                continue
+            tags = (it.get("reso") or {}).get("tags") or []
+            flowout = any(str(t).startswith("资金流出") for t in tags)
+            ref_rows.append((period, it, flowout))
+    inst_map = _inst_buy_recent_cache(asof)
+    hits = []
+    for period, it, flowout in ref_rows:
+        sid = it.get("secid") or ""
+        code6 = sid[2:] if sid[:2].lower() in ("sh", "sz", "bj") else sid
+        h = {"code": code6, "name": it.get("name", ""), "source": None,
+             "score": 0.0, "days_ago": None, "period": period, "flowout": flowout}
+        if code6 in inst_map:
+            ih = inst_map[code6]
+            h["source"] = "instBuy"
+            h["days_ago"] = ih.get("days_ago")
+            h["score"] = float(ih.get("score") or 0.0)
+        else:
+            snaps = _find_cache_snaps(cache, sid)
+            if snaps and len(snaps) >= 25:
+                try:
+                    import _main_force as MF
+                    r = MF.detect(snaps[-120:])
+                    if r["stage"] == "BUILD":   # 建仓(51%胜率, 略胜基线)；WASH 噪声排除
+                        h["source"] = "efDirect"
+                        h["score"] = float(r.get("conf") or 0.0)
+                except Exception:  # noqa: BLE001
+                    pass
+        if h["source"]:
+            hits.append(h)
+    up = _up_module()
+    ranked = up._mf_focus_rank(hits)
+    out = []
+    for r in ranked[:3]:
+        code6 = str(r.get("code") or "")
+        if len(code6) != 6 or not code6.isdigit():
+            continue
+        secid = ("sh" if code6[0] in "569" else "sz") + code6
+        out.append((r.get("period", ""),
+                    {"secid": secid, "name": r.get("name", ""),
+                     "limit_up": False, "tech": ""},
+                    bool(r.get("flowout"))))
+    return out
 
 
 def send_wechat_round(data, ctx, cfg, old_secids=None, pos_advice=True,
@@ -5091,6 +5199,14 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                                 log("✓ 次日做T范围已生成 %d 只 → data/t_plans/" % len(_tout))
                         except Exception as e:  # noqa: BLE001
                             log("做T计划生成失败（不阻塞）：%s %s" % (type(e).__name__, e))
+                        # 2026-09-27：收盘后固化「板块资金流」时序（data/_sector_flow_daily.json
+                        # 按日 key 追加固化，攒够天数后即可做「资金流入后还有多少次流入」纵向统计）
+                        try:
+                            import _sector_heatmap
+                            _n = _sector_heatmap.save_flow_daily()
+                            log("✓ 板块资金流已固化 %d 个板块 → data/_sector_flow_daily.json" % _n)
+                        except Exception as e:  # noqa: BLE001
+                            log("板块资金流固化跳过（不阻塞）：%s %s" % (type(e).__name__, e))
                     else:
                         # 2026-09-24 修复：复盘推送失败加次数上限，避免非交易时段无限重试刷屏
                         _rev_retry_flag = os.path.join(

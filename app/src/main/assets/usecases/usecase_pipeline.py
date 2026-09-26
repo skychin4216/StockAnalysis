@@ -2060,8 +2060,22 @@ def _ai_predict(ctx, node, inputs):
     """AI 精选（回测近似，与 APK AIPredictNode 同语义）：
     仅当过滤后候选 >3 才收敛 top take（真实 APK 在此对 >3 候选调 LLM 精选取 top5）；
     ≤3 只全保留，不调用 AI。"""
-    scored = (ctx.get("n_smart") or ctx.get("n_idiom")
-              or ctx.get("n_ancestral") or ctx.get("n_boost") or [])
+    # 2026-09-27 重排：n_ai 改为「参数驱动读上游」——sourceNode（重排后 = n_mf_consol）
+    # 指向加权后的 scored；上游节点输出为 dict 时取其 "scored" 字段。
+    # 现有输入参数全部保留为兜底：n_mf_consol.scored → n_smart → n_idiom →
+    # n_ancestral → n_boost；take 仍生效（默认 5）。
+    src = node.config.get("sourceNode")
+    scored = None
+    if src and ctx.get(src):
+        _s = ctx.get(src)
+        scored = _s["scored"] if isinstance(_s, dict) and "scored" in _s else _s
+    if not scored:
+        _mf = ctx.get("n_mf_consol")
+        if isinstance(_mf, dict) and _mf.get("scored"):
+            scored = _mf["scored"]
+    if not scored:
+        scored = (ctx.get("n_smart") or ctx.get("n_idiom")
+                  or ctx.get("n_ancestral") or ctx.get("n_boost") or [])
     take = int(node.config.get("take", 5))
     top = scored if len(scored) <= 3 else scored[:take]
     ctx.stage("n_ai", top)
@@ -2885,7 +2899,9 @@ def _generate_orders(ctx, node, inputs):
 # ══════════════════════════════════════════════════════════════════════════
 
 _IBR_KINDS = (
-    ("国家队", ("汇金", "证金", "国新投资", "梧桐树投资", "中央汇金资产管理", "国家队基金")),
+    # 2026-09-27 用户校正：国家队家族含 汇金/证金/国新投资/梧桐树/中央汇金资管/国家队基金/宽基ETF；
+    # 社保养老亦属国家队（与 国家队 并列、同权重）。
+    ("国家队", ("汇金", "证金", "国新投资", "梧桐树投资", "中央汇金资产管理", "国家队基金", "宽基ETF")),
     ("社保养老", ("社保", "养老")),
     ("大基金", ("国家集成电路", "国家制造业", "国家大基金", "先进制造产业投资基金")),
     ("公募基金", ("基金", "易方达", "华夏", "嘉实", "富国", "中欧", "广发", "南方", "博时",
@@ -2896,7 +2912,7 @@ _IBR_KINDS = (
                  "新加坡政府投资", "巴克莱", "施罗德", "科威特政府")),
     ("北向", ("香港中央结算",)),
 )
-_IBR_KIND_SCORE = {"国家队": 95, "社保养老": 90, "大基金": 88, "公募基金": 78,
+_IBR_KIND_SCORE = {"国家队": 95, "社保养老": 95, "大基金": 88, "公募基金": 78,
                    "险资": 76, "QFII外资": 74, "北向": 72}
 
 
@@ -3758,6 +3774,181 @@ def _inst_buy_recent_node(ctx, node, inputs):
     else:
         ctx.notes.append("[%s] 月内机构买入检测: 0 命中（检测 %d 只，noticeDays=%d）"
                          % (node.id, len(queue), notice_days))
+    return out
+
+
+# ──────────────────────────────────────────────────────────────────────────
+# 主力建仓 + 机构资金 直达命中 精选（2026-09-27 用户需求）
+#   聚合 instBuyHits / ffDirectHits / efDirectHits / superDirectHits，
+#   按「未来5交易日正增长(fwd5>0)概率」重排，掐 ≤maxHoldings。
+#   依据近一年回溯(2025-08~2026-08, 无未来函数)：
+#     机构增持 fwd5胜53%(基线49%) >> 大阳线45%(噪声) ≈ WASH47%；BUILD 51%(略胜)
+#   → 权重 super>instBuy>ffDirect>efDirect；同源自按 recency(就近优先)，
+#     机构增持不按增持幅度堆权(实测幅度与收益反向)。
+# ──────────────────────────────────────────────────────────────────────────
+_MF_FOCUS_W = {"super": 1000, "instBuy": 900, "ffDirect": 800, "efDirect": 500, "cyc": 700}
+
+
+def _mf_focus_raw(h):
+    """单条直达命中 → 原始权重分（与 _mf_focus_rank 同口径，供归一化/聚合用）。"""
+    src = h.get("source")
+    w = _MF_FOCUS_W.get(src, 300)
+    d = h.get("days_ago")
+    rec = 0.0
+    if d is not None:
+        try:
+            rec = max(0.0, 30.0 - float(d)) / 30.0
+        except (TypeError, ValueError):
+            rec = 0.0
+    # 机构增持不按增持幅度堆权(幅度与收益反向)；其余源保留 score 作微调
+    extra = 0.0 if src == "instBuy" else float(h.get("score") or 0.0)
+    return w + rec * 50.0 + extra
+
+
+def _mf_focus_rank(hits):
+    """hits: [{code,name,source,score,days_ago,...}] → 按 fwd5>0 概率降序。"""
+    scored = []
+    for h in hits:
+        src = h.get("source")
+        w = _MF_FOCUS_W.get(src, 300)
+        d = h.get("days_ago")
+        rec = 0.0
+        if d is not None:
+            try:
+                rec = max(0.0, 30.0 - float(d)) / 30.0
+            except (TypeError, ValueError):
+                rec = 0.0
+        # 机构增持不按增持幅度堆权(幅度与收益反向)；其余源保留 score 作微调
+        extra = 0.0 if src == "instBuy" else float(h.get("score") or 0.0)
+        s = w + rec * 50.0 + extra
+        scored.append((s, h))
+    scored.sort(key=lambda x: -x[0])
+    return [h for _, h in scored]
+
+
+@register("mf_focus_consolidate")
+def _mf_focus_consolidate_node(ctx, node, inputs):
+    """主力建仓+机构资金 加权节点（2026-09-27 重构：由「捷径 gate」改为「权重叠加」）。
+
+    设计（用户需求）：不单独掐 top3 保送，而是把主力建仓/机构资金信号折算成
+    mfFocusScore(0~100)，**叠加**到上游 composite scored 上，流进所有下游 node
+    （趋势/形态/VPA/祖训/smart…）与最终 generate_orders，让既有排序自然吸收。
+    命中率是否更好见 smalltools/_mf_weight_backtest.py 对照。
+
+    config：maxHoldings=3(仅展示段用)、lambda=20(权重强度)、
+            sourceNode=n_merge(上游 composite scored 来源)。
+    聚合：n_inst_buy→instBuyHits、n_super→superDirectHits、
+          n_ff_level→ffDirectHits、n_etf_flow→efDirectHits；并扫描所有 stageOutputs 兜底。
+    输出：scored[(secid, score)]（boosted，供下游）、mfFocusScore{secid:0~100}、
+          hits/mfFocusHits（按 mfFocusScore 排序的 topN，仅供 UI「主力建仓精选」展示）。"""
+    cfg = dict(node.config or {})
+    topn = int(cfg.get("maxHoldings", 3) or 3)
+    lam = float(cfg.get("lambda", 20) or 20)
+    up = cfg.get("sourceNode") or "n_merge"
+
+    src_map = {
+        "n_inst_buy": ("instBuyHits", "instBuy"),
+        "n_super": ("superDirectHits", "super"),
+        "n_ff_level": ("ffDirectHits", "ffDirect"),
+        "n_etf_flow": ("efDirectHits", "efDirect"),
+    }
+    hits = []
+    raw_by = {}      # secid -> 原始权重分（取该票最佳信号）
+
+    def add_from(stage_key, field, source):
+        s = ctx.get(stage_key)
+        if not isinstance(s, dict):
+            return
+        for h in (s.get(field) or []):
+            h = dict(h)
+            h["source"] = source
+            hits.append(h)
+            raw = _mf_focus_raw(h)
+            code = str(h.get("code") or "")
+            sid = h.get("secid") or (("sh" if code[:1] in "569" else "sz") + code if code else "")
+            if sid:
+                raw_by[sid] = max(raw_by.get(sid, 0.0), raw)
+
+    for sk, (fld, src) in src_map.items():
+        add_from(sk, fld, src)
+    if hasattr(ctx, "stages"):
+        for sk, s in (getattr(ctx, "stages") or {}).items():
+            if not isinstance(s, dict) or sk in src_map:
+                continue
+            for fld, src in (("instBuyHits", "instBuy"), ("superDirectHits", "super"),
+                             ("ffDirectHits", "ffDirect"), ("efDirectHits", "efDirect")):
+                if fld in s:
+                    add_from(sk, fld, src)
+
+    # 2026-09-27 周期股低位+吸筹 埋伏：并入直达信号（boost）+ 进精选主流
+    try:
+        _cyc = _cyc_ambush_core(ctx)
+        for h in (_cyc.get("cycHits") or []):
+            h = dict(h)
+            h["source"] = "cyc"
+            hits.append(h)
+            raw = _mf_focus_raw(h)
+            sid = h.get("secid") or (("sh" if str(h.get("code") or "")[:1] in "569" else "sz") + str(h.get("code") or ""))
+            if sid:
+                raw_by[sid] = max(raw_by.get(sid, 0.0), raw)
+        _cyc_scored = _cyc.get("scored") or []
+    except Exception as e:  # noqa: BLE001
+        ctx.notes.append("[%s] ⚠️ 周期埋伏并入失败：%s" % (node.id, e))
+        _cyc_scored = []
+
+    # 归一化到 0~100（raw 约 500~1100，避免压过其他信号）
+    mf_score = {sid: max(0.0, min(100.0, (raw - 500.0) / 6.0)) for sid, raw in raw_by.items()}
+
+    # 上游 composite；存在则加权叠加，否则以 mf_score 自构 scored
+    up_scored = None
+    if up and up != node.id:
+        v = ctx.get(up)
+        if isinstance(v, list):
+            up_scored = v
+        elif isinstance(v, dict):
+            up_scored = v.get("scored") or v.get("hits")
+    # 周期埋伏候选折入精选主流（让未进入 n_merge 的周期股也获得精选机会）
+    if up_scored is None:
+        up_scored = []
+    _seen = set()
+    for it in up_scored:
+        if isinstance(it, (list, tuple)) and len(it) >= 1:
+            _seen.add(str(it[0]))
+        elif isinstance(it, dict) and "secid" in it:
+            _seen.add(str(it["secid"]))
+    for c, s in _cyc_scored:
+        if str(c) not in _seen:
+            up_scored.append((str(c), float(s)))
+            _seen.add(str(c))
+    if up_scored:
+        scored = []
+        for item in up_scored:
+            if isinstance(item, (list, tuple)) and len(item) >= 2:
+                cid, sc = item[0], float(item[1] or 0)
+            elif isinstance(item, dict) and "secid" in item:
+                cid, sc = item["secid"], float(item.get("score") or 0)
+            else:
+                continue
+            scored.append((cid, sc + lam * mf_score.get(cid, 0.0)))
+    else:
+        scored = [(sid, 100.0 + m) for sid, m in mf_score.items()]
+
+    ranked = _mf_focus_rank(hits)
+    top = ranked[:topn]
+    out = {
+        "n": len(hits), "n_ranked": len(ranked),
+        "scored": scored, "mfFocusScore": mf_score,
+        "hits": top, "mfFocusHits": top,
+        "lambda": lam, "sourceNode": up,
+        "source": "主力建仓+机构资金 加权叠加(λ=%.0f)→流进所有下游 node" % lam,
+    }
+    ctx.stage(node.id, out)
+    if top:
+        ctx.notes.append("[%s] 🎯 主力建仓+机构资金加权命中 %d 只(展示top%d): %s" % (
+            node.id, len(hits), len(top),
+            "、".join("%s(%s)" % (h.get("name", ""), h.get("source")) for h in top)))
+    else:
+        ctx.notes.append("[%s] 主力建仓+机构资金: 0 命中（无直达信号）" % node.id)
     return out
 
 
@@ -4859,6 +5050,259 @@ def _etf_ambush_scan(ctx, node, p, cfg, cache, top_sectors, scan_cap, top_n, loo
                      % (node.id, len(cand), len(theme_codes), hot_txt or "—", scanned, len(top)))
     return {"as_of": asof, "rows": top, "scanned": scanned,
             "hotSectors": [t for t, _r in hot], "universe": len(cand)}
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# 周期股低位 + 资金流入 + 主力悄咪咪建仓 埋伏（2026-09-27 用户需求）
+#   周期性板块（煤炭/银行/有色/钢铁/化工/航运/建材/地产/证券/工程机械/资源…）
+#   处低位（距60高回撤≥18%）且有主力资金净流入 → 取成分股中「有成交量但股价不涨」
+#   的悄咪咪建仓票：
+#     · _vp.institutional_accumulation phase==accumulation（吸筹相位）
+#     · _vp.obv_divergence=="bottom"（OBV 底背离）
+#     · 近5日均量较前5日放量>20% 但 近5日涨幅|<6%（放量不涨）
+#     · _chip_dist 主力成本贴近现价 且 套牢盘<60%（建仓中未被套）
+#   输出 cycHits（供 n_mf_consol 保送/直达、UI「主力建仓精选」）+ scored（进精选主流）。
+#   数据：板块资金流(_sector_fundflow) / 板块成分(_board_index) / 个股K线(kline_store，本地)。
+#   ⚠️ 全本地计算、无 LLM；按日缓存避免多周期重复扫描。
+# ══════════════════════════════════════════════════════════════════════════
+CYCLICAL_KEYWORDS = ["煤炭", "银行", "有色", "钢铁", "化工", "化肥", "航运", "港口", "水泥", "建材",
+    "房地产", "地产", "证券", "券商", "工程机械", "专用设备", "石油", "石化", "电力", "燃气",
+    "机场", "船舶", "锂", "矿", "稀土", "铜", "铝", "钴", "镍", "黄金", "资源", "能源", "运输", "基建", "采掘"]
+
+_CYC_CACHE = {}
+
+
+def _cyc_ambush_core(ctx):
+    """周期埋伏核心（无 stage，供 mf_focus_consolidate 与 cyc_ambush 节点复用）。按日缓存。"""
+    import datetime as _dt
+    today = _dt.date.today().isoformat()
+    if today in _CYC_CACHE:
+        return _CYC_CACHE[today]
+    cfg = (dict(getattr(ctx, "node_configs", {}) or {}).get("cyc_ambush", {})) or {}
+    enabled = str(cfg.get("enabled", "true")).lower() != "false"
+    out = {"as_of": today, "cycHits": [], "scored": [], "rows": [], "n": 0, "sectors": []}
+    if enabled:
+        try:
+            out = _cyc_ambush_compute(ctx, cfg)
+        except Exception as e:  # noqa: BLE001
+            ctx.notes.append("[cyc_ambush] ⚠️ 计算异常：%s" % e)
+    _CYC_CACHE[today] = out
+    return out
+
+
+def _cyc_ambush_compute(ctx, cfg):
+    import datetime as _dt
+    today = _dt.date.today().isoformat()
+    take = int(cfg.get("take", 12))
+    max_sectors = int(cfg.get("maxSectors", 12))
+    per_sector = int(cfg.get("perSector", 25))
+    # 板块资金流（当日）
+    try:
+        board = _st("_sector_fundflow").fetch_board_flow() or {}
+    except Exception as e:  # noqa: BLE001
+        ctx.notes.append("[cyc_ambush] ⚠️ 板块资金流失败：%s" % e)
+        board = {}
+    # 板块→成分股
+    try:
+        bidx = _st("_board_index")._board_index() or {}
+    except Exception:  # noqa: BLE001
+        bidx = {}
+    all_names = set(board)
+    for _cat, m in (bidx or {}).items():
+        all_names |= set(m)
+    cyc_set = {n for n in all_names if any(k in n for k in CYCLICAL_KEYWORDS)}
+    # 有净流入的周期性板块优先
+    inflow = {s: (board.get(s, {}) or {}).get("main_yi", 0.0) for s in cyc_set}
+    cyc_sectors = sorted([s for s in cyc_set if inflow.get(s, 0) > 0],
+                         key=lambda s: -inflow.get(s, 0))[:max_sectors]
+    if not cyc_sectors:
+        cyc_sectors = sorted(cyc_set)[:max_sectors]
+    # 成分股扁平化（限每板块 per_sector 只，控扫描量）
+    secs_of = {}
+    for s in cyc_sectors:
+        lst = []
+        for _cat, m in (bidx or {}).items():
+            if s in m:
+                lst += [x for x in (m.get(s) or []) if x not in lst]
+        secs_of[s] = lst[:per_sector]
+    # 本地 K 线（避免网络）
+    try:
+        ks = _st("_kline_store").load_store()
+    except Exception:  # noqa: BLE001
+        ks = {}
+    vp = _st("_vp")
+    cd = _st("_chip_dist")
+    rows, hits = [], []
+    for s in cyc_sectors:
+        inflow_yi = inflow.get(s, 0.0)
+        for secid in secs_of[s]:
+            code = secid[2:] if isinstance(secid, str) and secid[:2].lower() in ("sh", "sz", "bj") else str(secid)
+            snaps = (ks.get(code) if isinstance(ks, dict) else None) or []
+            if not snaps or len(snaps) < 40:
+                continue
+            close = snaps[-1].get("close") or 0
+            hi60 = max((x.get("high") or 0) for x in snaps[-60:])
+            dd60 = (close / hi60 - 1.0) * 100 if hi60 else 0
+            # 硬闸①：位置在低位（距60高回撤≥18%）—— 吸筹只发生在低位，高位放量=派发（解决放量不涨的歧义）
+            if dd60 > -18:
+                continue
+            closes = [x.get("close") or 0 for x in snaps]
+            highs = [x.get("high") or 0 for x in snaps]
+            lows = [x.get("low") or 0 for x in snaps]
+            vols = [x.get("volume") or 0 for x in snaps]
+            n = len(snaps)
+            # 近期涨幅（还没拉硬闸）
+            def _pct(i):
+                return (close / closes[n - 1 - i] - 1.0) * 100 if n - 1 - i >= 0 and closes[n - 1 - i] else 0.0
+            chg5 = _pct(5)
+            chg10 = _pct(10)
+            chg20 = _pct(20)
+            # 硬闸②：还没拉（主力悄咪咪建仓只小幅震荡，绝不会突然暴涨；已拉完=派发末端，剔除避免追高接盘）
+            if chg5 > 6.0 or chg10 > 12.0 or chg20 > 18.0:
+                continue
+            # ── 量能：RVOL 温和放量（20日均量 1.3~3.0 倍阶梯式放大，剔除单日爆量>4倍=消息/climax 非吸筹）──
+            v20 = sum(vols[-20:]) / 20.0
+            v5 = sum(vols[-5:]) / 5.0
+            rvol_ratio = (v5 / v20) if v20 else 0.0
+            vol_up = (rvol_ratio - 1.0) * 100.0  # 兼容旧字段（对20日均量的百分比提升）
+            max_rvol1 = (max(vols[-20:]) / v20) if v20 else 0.0
+            gentle = (1.3 <= rvol_ratio <= 3.0) and (max_rvol1 <= 4.0)
+            # ── CMF(20) 蔡金货币流量：>0 表示资金在上涨交易日净流入（吸筹的标准量化指标）──
+            cmf = 0.0
+            if n >= 21:
+                num = den = 0.0
+                for x in snaps[-20:]:
+                    hi = x.get("high") or 0
+                    lo = x.get("low") or 0
+                    cl = x.get("close") or 0
+                    vv = x.get("volume") or 0
+                    clv = ((cl - lo) - (hi - cl)) / (hi - lo) if hi > lo else 0.0
+                    num += clv * vv
+                    den += vv
+                cmf = (num / den) if den else 0.0
+            # ── VPA 量价偏多（Effort vs Result）：上涨日量能占比，跌时无量/涨时带量=吸筹 ──
+            up_v = dn_v = 0.0
+            for i in range(max(1, n - 20), n):
+                if closes[i] >= closes[i - 1]:
+                    up_v += vols[i]
+                else:
+                    dn_v += vols[i]
+            vol_skew = (up_v / (up_v + dn_v)) if (up_v + dn_v) else 0.5
+            # ── O'Neil 吸筹日净额：近20日 (涨且放量) - (跌且放量) ──
+            net_acc = 0
+            for i in range(max(1, n - 20), n):
+                vup = vols[i] > vols[i - 1]
+                if closes[i] > closes[i - 1] and vup:
+                    net_acc += 1
+                elif closes[i] < closes[i - 1] and vup:
+                    net_acc -= 1
+            # ── OBV 上行 / 底背离（近20日）──
+            try:
+                obv_div = vp.obv_divergence(snaps, lookback=20)
+            except Exception:  # noqa: BLE001
+                obv_div = "none"
+            obv_up = False
+            if n >= 21:
+                o = 0.0
+                for i in range(max(1, n - 20), n):
+                    o += (1 if closes[i] > closes[i - 1] else (-1 if closes[i] < closes[i - 1] else 0)) * vols[i]
+                obv_up = o > 0
+            # ── 机构吸筹相位 ──
+            try:
+                acc = vp.institutional_accumulation(snaps, lookback=20) or {}
+            except Exception:  # noqa: BLE001
+                acc = {}
+            phase = acc.get("phase")
+            # ── 结构：波幅收窄磨底 + 重心抬高(更高低点) + 弹簧震仓(Wyckoff spring) ──
+            atr20 = (sum((highs[i] - lows[i]) for i in range(n - 20, n)) / 20.0) / close if n >= 20 and close else 0
+            atr60 = (sum((highs[i] - lows[i]) for i in range(max(0, n - 60), n)) / 60.0) / close if n >= 60 and close else 0
+            contract = (atr20 > 0 and atr60 > 0 and atr20 < atr60 * 0.85)
+            recent_low = min(lows[-10:]) if n >= 10 else 0
+            prior_low = min(lows[-30:-10]) if n >= 30 else 0
+            higher_low = prior_low > 0 and recent_low > prior_low * 0.995
+            # 弹簧：近20日内曾假破位创20日新低(low20)，但当根收盘回收至上半部，且现已站回该低上方
+            spring = False
+            if n >= 25:
+                low20 = min(lows[-25:-5])
+                if any(lows[i] < low20 for i in range(max(0, n - 20), n - 5)):
+                    bday = max(i for i in range(max(0, n - 20), n - 5) if lows[i] < low20)
+                    hr = ((closes[bday] - lows[bday]) / (highs[bday] - lows[bday])) if highs[bday] > lows[bday] else 0
+                    spring = (hr > 0.5 and close > low20 * 1.01)
+            # ── 筹码：主力成本贴近 + 套牢<60%（低位单峰密集）──
+            try:
+                chip = cd.compute(snaps[-120:], window=120) or {}
+            except Exception:  # noqa: BLE001
+                chip = {}
+            main_cost = chip.get("main_cost") or 0
+            trapped = chip.get("trapped_ratio") or 0
+            cost_near = (abs(close - main_cost) / close * 100 < 12) if main_cost else False
+            # ── 多信号共振评分（业界共识：单一信号不可靠，需共振；纯 churn 骗线需有真实资金流入方向）──
+            factors = []  # (label, score)
+            if cmf > 0.05:
+                factors.append(("CMF吸筹", 12))
+            if vol_skew > 0.55:
+                factors.append(("量价偏多", 10))
+            if gentle:
+                factors.append(("温和放量", 12))
+            if obv_up or obv_div == "bottom":
+                factors.append(("OBV↑/底背离", 10))
+            if phase == "accumulation":
+                factors.append(("吸筹相位", 12))
+            if higher_low:
+                factors.append(("重心抬高", 8))
+            if contract:
+                factors.append(("波幅收窄磨底", 6))
+            if spring:
+                factors.append(("弹簧震仓", 10))
+            if net_acc > 0:
+                factors.append(("吸筹日+%d" % net_acc, 8))
+            if cost_near and trapped < 0.6:
+                factors.append(("主力成本贴近", 8))
+            # 必须有真实资金流入方向之一（否则只是放量震荡 / 对倒吸引注意力，非真吸筹）
+            has_flow = (cmf > 0.05) or (vol_skew > 0.55) or (phase == "accumulation") or obv_up or (obv_div == "bottom")
+            if not has_flow:
+                continue
+            # 至少 3 项共振（位置低位 + 还没拉 两道硬闸已通过）
+            if len(factors) < 3:
+                continue
+            score = 50.0 + min(20.0, -dd60) + sum(f[1] for f in factors)
+            score = min(100.0, score)
+            sid = ("sh" if code[:1] in "569" else "sz") + code
+            name = snaps[-1].get("name") or ""
+            reasons = [f[0] for f in factors]
+            h = {"code": code, "secid": sid, "name": name, "score": round(score, 1),
+                 "sector": s, "dd60": round(dd60, 1), "inflow_yi": round(inflow_yi, 2),
+                 "vol_up": round(vol_up, 1), "rvol": round(rvol_ratio, 2), "cmf": round(cmf, 3),
+                 "vol_skew": round(vol_skew, 3), "net_acc": net_acc,
+                 "chg5": round(chg5, 1), "chg10": round(chg10, 1), "chg20": round(chg20, 1),
+                 "spring": spring, "contract": contract, "higher_low": higher_low,
+                 "reasons": reasons, "days_ago": 0}
+            hits.append(h)
+            rows.append({"code": code, "name": name, "sector": s, "score": round(score, 1),
+                         "dd60": round(dd60, 1), "inflow_yi": round(inflow_yi, 2),
+                         "vol_up": round(vol_up, 1), "rvol": round(rvol_ratio, 2), "cmf": round(cmf, 3),
+                         "vol_skew": round(vol_skew, 3), "net_acc": net_acc,
+                         "chg5": round(chg5, 1), "chg10": round(chg10, 1), "chg20": round(chg20, 1),
+                         "reasons": "、".join(reasons)})
+    hits.sort(key=lambda h: -h["score"])
+    scored = [(h["secid"], h["score"]) for h in hits]
+    top = hits[:take]
+    return {"as_of": today, "cycHits": top, "scored": scored, "rows": rows,
+            "n": len(hits), "sectors": cyc_sectors,
+            "source": "周期股低位+资金流入+主力悄咪咪建仓 埋伏"}
+
+
+@register("cyc_ambush")
+def _cyc_ambush_scan(ctx, node, inputs):
+    out = _cyc_ambush_core(ctx)
+    ctx.stage(node.id, out)
+    if out.get("cycHits"):
+        ctx.notes.append("[%s] 🔄 周期埋伏命中 %d 只（板块%s）：%s" % (
+            node.id, out["n"], "、".join(out.get("sectors", [])[:6]),
+            "、".join("%s(%s)" % (h["name"], h["sector"]) for h in out["cycHits"][:8])))
+    else:
+        ctx.notes.append("[%s] 周期埋伏：0 命中（无低位+吸筹的周期股）" % node.id)
+    return out
 
 
 # ══════════════════════════════════════════════════════════════════════════

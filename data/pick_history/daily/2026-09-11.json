@@ -1,0 +1,486 @@
+{
+ "date": "2026-09-11",
+ "n": 32,
+ "picks": [
+  {
+   "date": "2026-09-11",
+   "code": "sh600378",
+   "name": "昊华科技",
+   "period": "超短",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": 5.75,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=45.39"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh600416",
+   "name": "湘电股份",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": -3.18,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=8.8"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh600497",
+   "name": "驰宏锌锗",
+   "period": "超短",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": -2.55,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=9.81"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh601139",
+   "name": "深圳燃气",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": -1.55,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=6.44"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sz000960",
+   "name": "锡业股份",
+   "period": "超短",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": 0.69,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=33.37"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh600378",
+   "name": "昊华科技",
+   "period": "短线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": 5.75,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=45.39"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh600416",
+   "name": "湘电股份",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": -3.18,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=8.8"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh600497",
+   "name": "驰宏锌锗",
+   "period": "短线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": -2.55,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=9.81"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh601139",
+   "name": "深圳燃气",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": -1.55,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=6.44"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh601866",
+   "name": "中远海发",
+   "period": "短线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": -1.2,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=2.5"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sz000960",
+   "name": "锡业股份",
+   "period": "短线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": 0.69,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=33.37"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sz002267",
+   "name": "陕天然气",
+   "period": "短线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": -2.73,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=7.32"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sz002902",
+   "name": "铭普光磁",
+   "period": "短线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": 1.1,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=30.86"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh600016",
+   "name": "民生银行",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": -3.41,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=3.58"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh600025",
+   "name": "华能水电",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": -1.53,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=9.83"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh600150",
+   "name": "中国船舶",
+   "period": "中线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": -0.7,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=39.75"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh600259",
+   "name": "中稀有色",
+   "period": "中线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": 7.21,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=75.9"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh600378",
+   "name": "昊华科技",
+   "period": "中线",
+   "usecase": "dag+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": 5.75,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=45.39"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh601872",
+   "name": "招商轮船",
+   "period": "中线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": 11.8,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=20.0"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh601899",
+   "name": "紫金矿业",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": -2.63,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=32.26"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sz000960",
+   "name": "锡业股份",
+   "period": "中线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": 0.69,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=33.37"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sz002902",
+   "name": "铭普光磁",
+   "period": "中线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": 1.1,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=30.86"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh600025",
+   "name": "华能水电",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": -1.53,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=9.83"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh600026",
+   "name": "中远海能",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": 5.8,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=20.86"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh600256",
+   "name": "广汇能源",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": -4.27,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=7.02"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh600259",
+   "name": "中稀有色",
+   "period": "长线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": 7.21,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=75.9"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh600378",
+   "name": "昊华科技",
+   "period": "长线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": 5.75,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=45.39"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh600497",
+   "name": "驰宏锌锗",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": -2.55,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=9.81"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh601899",
+   "name": "紫金矿业",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": -2.63,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=32.26"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sh601975",
+   "name": "招商南油",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": -0.22,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=4.65"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sz000960",
+   "name": "锡业股份",
+   "period": "长线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": 0.69,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=33.37"
+  },
+  {
+   "date": "2026-09-11",
+   "code": "sz002902",
+   "name": "铭普光磁",
+   "period": "长线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": 1.1,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=30.86"
+  }
+ ]
+}

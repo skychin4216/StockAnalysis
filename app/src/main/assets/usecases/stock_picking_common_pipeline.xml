@@ -54,6 +54,49 @@
 
     <!-- Layer 1（并行）: 持仓风控 — 每次必跑，评估止损/止盈/策略退出 -->
     <Node id="n_guard" name="持仓风控" module="holding_guard" />
+
+    <!-- ═══ 主力建仓+机构资金 直达命中上游（2026-09-27 接入主链）：产出 instBuyHits/superDirectHits/
+         ffDirectHits/efDirectHits 写入共享 context，供各周期 pipeline 的 n_mf_consol 加权叠加。
+         下游 n_mf_consol 若无 hits 则透传，不会破坏既有选股。 ═══ -->
+    <Node id="n_inst_buy" name="机构增持检测" module="inst_buy_recent">
+      <config>
+        <param name="sourceNode" value="n_pool" />
+        <param name="topN" value="80" />
+        <param name="noticeDays" value="35" />
+      </config>
+    </Node>
+    <Node id="n_super" name="超级权限闸" module="super_holder_gate">
+      <config>
+        <param name="sourceNode" value="n_inst_buy" />
+        <param name="noticeDays" value="7" />
+        <param name="requireBoth" value="true" />
+      </config>
+    </Node>
+    <Node id="n_ff_sector" name="板块资金流榜" module="fund_flow_sector">
+      <config><param name="topN" value="15" /></config>
+    </Node>
+    <Node id="n_ff_screen" name="个股资金流评分" module="fund_flow_screen">
+      <config>
+        <param name="sourceNode" value="n_ff_sector" />
+        <param name="topN" value="20" />
+        <param name="minScore" value="4.0" />
+        <param name="scanCap" value="600" />
+      </config>
+    </Node>
+    <Node id="n_ff_level" name="资金流级别闸" module="fund_flow_level">
+      <config>
+        <param name="sourceNode" value="n_ff_screen" />
+        <param name="level" value="4" />
+      </config>
+    </Node>
+    <Node id="n_etf_flow" name="ETF资金流大阳线" module="etf_flow_leader">
+      <config>
+        <param name="bigYangPct" value="5" />
+        <param name="volRatio" value="1.8" />
+        <param name="lowPos" value="10" />
+        <param name="topN" value="10" />
+      </config>
+    </Node>
   </NodeList>
 
   <!-- ══════════ Links ══════════ -->
@@ -103,6 +146,32 @@
       <SourceNodeId>n_ctx</SourceNodeId>
       <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_guard</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+
+    <!-- 主力建仓+机构资金 上游链路（产出 hits 入共享 context） -->
+    <Link>
+      <SourceNodeId>n_pool</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_inst_buy</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_inst_buy</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_super</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_ff_sector</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_ff_screen</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_ff_screen</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_ff_level</TargetNodeId>
       <TargetPortId>0</TargetPortId>
     </Link>
   </Links>

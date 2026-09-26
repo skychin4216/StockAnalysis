@@ -618,7 +618,7 @@ class AIPredictNode(
         // 兼容多种上游：
         // - MergedSignalPool（超短线，无 n_newsguard）：直接使用
         // - NewsGuardResult（短/中/长线）：从 context 读取 smart_money_filter 输出，按 passedCodes 过滤
-        val signalPool: MergedSignalPool = when (input) {
+        var signalPool: MergedSignalPool = when (input) {
             is MergedSignalPool -> input
             is NewsGuardResult -> {
                 // 从 context 读取主力资金过滤后的信号池，按新闻拦截通过的代码过滤
@@ -642,6 +642,23 @@ class AIPredictNode(
                     ?: context.getStageOutput<MergedSignalPool>("sector_boost")
                     ?: context.getStageOutput<MergedSignalPool>("n_boost")
                     ?: MergedSignalPool(emptyMap(), emptyMap(), emptyList())
+            }
+        }
+
+        // 2026-09-27 重排：n_mf_consol 已在 n_ai 之前加权；将 mfFocusScore 叠加进 boostedSignals
+        // 的信号强度（不截断上限，保留排序区分度），使 AI 精选在加权信号上收敛。
+        // n_mf_consol 未产出（旧顺序/无直达信号）时跳过，兼容既有行为。
+        val mfObj = context.getStageOutput<org.json.JSONObject>("n_mf_consol")
+        if (mfObj != null) {
+            val lambda = mfObj.optDouble("lambda", 25.0)
+            val mfScore = mfObj.optJSONObject("mfFocusScore")
+            if (mfScore != null && mfScore.length() > 0) {
+                val boosted = signalPool.boostedSignals.map { sig ->
+                    val add = lambda * mfScore.optDouble(sig.stockCode, 0.0)
+                    if (add != 0.0) sig.copy(signalStrength = (sig.signalStrength + add).toInt()) else sig
+                }
+                signalPool = signalPool.copy(boostedSignals = boosted)
+                context.log(nodeId, "🎯 主力建仓+机构资金加权已并入 AI 精选信号池(λ=$lambda)")
             }
         }
 

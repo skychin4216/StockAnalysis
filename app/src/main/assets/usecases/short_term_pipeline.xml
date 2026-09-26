@@ -98,7 +98,11 @@
     </Node>
 
     <!-- AI+过滤 Layer 4-5 -->
-    <Node id="n_ai" name="AI精选" module="ai_predict" />
+    <Node id="n_ai" name="AI精选" module="ai_predict">
+      <config>
+        <param name="sourceNode" value="n_mf_consol" />
+      </config>
+    </Node>
     <Node id="n_smart" name="主力资金过滤" module="smart_money_filter">
       <config>
         <param name="minScore" value="55" />
@@ -114,9 +118,10 @@
       </config>
     </Node>
 
-    <!-- 订单生成 Layer 7 -->
+    <!-- 订单生成 Layer 7（重排后：读 n_ai 最终加权精选） -->
     <Node id="n_orders" name="买入订单生成" module="generate_orders">
       <config>
+        <param name="sourceNode" value="n_ai" />
         <!-- 2026-09-19 实验优化（_bypass_lab.py）：距60日高过近=追高，实验高位组 T+3 胜率仅 17% -->
         <param name="maxPos60" value="-5" />
         <!-- bypass=idiom：放开口诀否决（实验显示当日急拉>5%组 T+5 胜率 93%、均+8.37%，口诀在误杀） -->
@@ -134,6 +139,17 @@
     <Node id="n_swap" name="腾龙换鸟" module="swap_weak">
       <config>
         <param name="maxHoldings" value="5" />
+      </config>
+    </Node>
+
+    <!-- 主力建仓+机构资金 加权叠加（2026-09-27 重排：置于 n_ai 之前，读 n_smart 最终
+         composite 叠加 mfFocusScore(0~100)，让 AI 精选在加权信号上做最终截取；
+         无 hits 时透传 n_smart（不破坏既有选股）。 -->
+    <Node id="n_mf_consol" name="主力建仓+机构资金加权" module="mf_focus_consolidate">
+      <config>
+        <param name="sourceNode" value="n_smart" />
+        <param name="lambda" value="25" />
+        <param name="maxHoldings" value="3" />
       </config>
     </Node>
   </NodeList>
@@ -284,19 +300,19 @@
       <TargetPortId>0</TargetPortId>
     </Link>
 
-    <!-- Layer 5 → 6: 新闻拦截 → AI精选（最终裁切 take 5） -->
+    <!-- Layer 5 → 6: 新闻拦截 → 主力建仓+机构资金加权（先加权，信号流进 AI 精选） -->
     <Link>
       <SourceNodeId>n_newsguard</SourceNodeId>
       <SourcePortId>0</SourcePortId>
-      <TargetNodeId>n_ai</TargetNodeId>
+      <TargetNodeId>n_mf_consol</TargetNodeId>
       <TargetPortId>0</TargetPortId>
     </Link>
 
-    <!-- Layer 6 → 7: AI精选 → 买入订单生成 -->
+    <!-- Layer 6 → 7: 主力建仓+机构资金加权 → AI精选（加权信号上做最终裁切 take 5） -->
     <Link>
-      <SourceNodeId>n_ai</SourceNodeId>
+      <SourceNodeId>n_mf_consol</SourceNodeId>
       <SourcePortId>0</SourcePortId>
-      <TargetNodeId>n_orders</TargetNodeId>
+      <TargetNodeId>n_ai</TargetNodeId>
       <TargetPortId>0</TargetPortId>
     </Link>
 
@@ -321,6 +337,14 @@
       <SourceNodeId>n_merge_pos</SourceNodeId>
       <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_crosstab</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+
+    <!-- 主线加权：n_ai → n_orders（加权+AI精选后生成订单） -->
+    <Link>
+      <SourceNodeId>n_ai</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_orders</TargetNodeId>
       <TargetPortId>0</TargetPortId>
     </Link>
   </Links>

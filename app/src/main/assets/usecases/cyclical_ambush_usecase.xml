@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ## 周期股低位 + 主力悄咪咪建仓 埋伏 UseCase（2026-09-27 用户需求）
+  入口 usecase → 引用 cyclical_ambush_pipeline.xml。
+  与热门板块埋伏(sector_ambush) / ETF全景埋伏(etf_ambush) 同构，仅 universe 不同。
+  双端共用：APK SectorAmbushFragment 三态切换(universeMode=2) / Python usecase_pipeline.py。
+  操作：量化选股 → 埋伏 页，点左上角「🔥热门板块 / 🌐ETF全景 / 🔄周期埋伏」切换。
+-->
+<usecase id="cyclical_ambush" name="周期股埋伏">
+  <description>周期性板块(资金流入) → 低位+放量不涨/吸筹 扫描 → 离场参数打包</description>
+  <steps>
+    <pipeline ref="usecases/cyclical_ambush_pipeline.xml" name="cyclical_ambush_dag" />
+  </steps>
+  <config>
+    <param name="orderType" value="SectorAmbush" />
+    <param name="maxHoldings" value="0" />
+    <param name="holdingPeriod" value="swing" />
+  </config>
+</usecase>

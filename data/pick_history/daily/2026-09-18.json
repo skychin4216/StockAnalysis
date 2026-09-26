@@ -1,0 +1,666 @@
+{
+ "date": "2026-09-18",
+ "n": 44,
+ "picks": [
+  {
+   "date": "2026-09-18",
+   "code": "sh600246",
+   "name": "万通发展",
+   "period": "超短",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=13.7"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sh603019",
+   "name": "中科曙光",
+   "period": "超短",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=84.3"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sh603986",
+   "name": "兆易创新",
+   "period": "超短",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=388.18"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz002008",
+   "name": "大族激光",
+   "period": "超短",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=99.6"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz002339",
+   "name": "积成电子",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=8.04"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz300401",
+   "name": "花园生物",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=16.45"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz300570",
+   "name": "太辰光",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=229.35"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz300690",
+   "name": "双一科技",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=24.51"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz300776",
+   "name": "帝尔激光",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=124.65"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz300907",
+   "name": "康平科技",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=53.53"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz301607",
+   "name": "富特科技",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=44.47"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sh600246",
+   "name": "万通发展",
+   "period": "短线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=13.7"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sh600392",
+   "name": "盛和资源",
+   "period": "短线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=21.54"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sh603986",
+   "name": "兆易创新",
+   "period": "短线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=388.18"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz000538",
+   "name": "云南白药",
+   "period": "短线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=50.01"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz002008",
+   "name": "大族激光",
+   "period": "短线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=99.6"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz002339",
+   "name": "积成电子",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=8.04"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz300401",
+   "name": "花园生物",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=16.45"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz300570",
+   "name": "太辰光",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=229.35"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz300690",
+   "name": "双一科技",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=24.51"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz300776",
+   "name": "帝尔激光",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=124.65"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz300907",
+   "name": "康平科技",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=53.53"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz301607",
+   "name": "富特科技",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=44.47"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sh601398",
+   "name": "工商银行",
+   "period": "中线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=8.07"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sh603019",
+   "name": "中科曙光",
+   "period": "中线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=84.3"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sh603986",
+   "name": "兆易创新",
+   "period": "中线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=388.18"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sh688029",
+   "name": "南微医学",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=80.78"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz300708",
+   "name": "聚灿光电",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=8.75"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz300788",
+   "name": "中信出版",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=36.66"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz300850",
+   "name": "新强联",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=28.85"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz301061",
+   "name": "匠心家居",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=41.92"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz301183",
+   "name": "东田微",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=303.13"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz301281",
+   "name": "科源制药",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=50.51"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz301366",
+   "name": "一博科技",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=74.42"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sh600025",
+   "name": "华能水电",
+   "period": "长线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=9.68"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sh600584",
+   "name": "长电科技",
+   "period": "长线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=72.95"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sh603019",
+   "name": "中科曙光",
+   "period": "长线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=84.3"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sh603986",
+   "name": "兆易创新",
+   "period": "长线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=388.18"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sh688331",
+   "name": "荣昌生物",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=114.84"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sh688498",
+   "name": "源杰科技",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=1834.0"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz300142",
+   "name": "沃森生物",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=13.31"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz300759",
+   "name": "康龙化成",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=43.3"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz301108",
+   "name": "洁雅股份",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=46.26"
+  },
+  {
+   "date": "2026-09-18",
+   "code": "sz301345",
+   "name": "涛涛车业",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=240.69"
+  }
+ ]
+}

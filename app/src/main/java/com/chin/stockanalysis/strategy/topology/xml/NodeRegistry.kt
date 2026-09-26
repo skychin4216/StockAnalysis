@@ -498,6 +498,17 @@ object NodeRegistry {
             )
         }
 
+        // 主力建仓 + 机构资金 直达命中 精选（2026-09-27 用户需求）：
+        // 聚合 instBuyHits/superDirectHits/ffDirectHits/efDirectHits，按 fwd5>0 概率重排，掐 ≤maxHoldings。
+        // 与 Python usecase_pipeline.py:mf_focus_consolidate 同口径（main_force_focus_pipeline.xml 的 n_mf_consol）。
+        register("mf_focus_consolidate") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.MfFocusConsolidateNode(
+                maxHoldings = config["maxHoldings"]?.toIntOrNull() ?: 3,
+                lambda = config["lambda"]?.toDoubleOrNull() ?: 20.0,
+                sourceNode = config["sourceNode"] ?: "n_merge"
+            )
+        }
+
         // ══════════ Hardcode 补齐 Node（HardcodeCompatNodes.kt） ══════════
 
         // 候选池过滤（所有周期共用）

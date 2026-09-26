@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ## 主力建仓 + 机构资金 直达命中 精选 Pipeline（V1 · 2026-09-27）
+
+  设计：聚合四类「主力建仓 / 机构资金」直达命中信号，按「未来5交易日正增长(fwd5>0)
+  概率」重排，掐 ≤maxHoldings(默认3)。
+    · 机构增持(instBuyHits) : inst_buy_recent 月内十大流通股东增持（国家队/社保/公募/北向…）
+    · 超级权限(superDirectHits): super_holder_gate 国家队+社保同买（level=0）
+    · 资金流(ffDirectHits)   : fund_flow_level(level=4) 板块→个股资金流 v2.1 ≥8 分
+    · ETF大阳线(efDirectHits) : etf_flow_leader ETF资金流+板块+放量大阳线(主力建仓)
+
+  权重依据近一年离线回溯(2025-08~2026-08, 无未来函数)：
+    机构增持 fwd5 胜53% >> 基线49%；大阳线45%(噪声) ≈ WASH47%；BUILD 51%(略胜)
+    → 权重 super>instBuy>ffDirect>efDirect；同源自按 recency(就近优先)，
+      机构增持不按增持幅度堆权(实测幅度与收益反向)。
+  双端共用：APK UseCaseLoader / PC usecase_pipeline.py 解析同一份 XML（单一事实源）。
+-->
+<DagPipeline id="main_force_focus_dag" name="主力建仓+机构资金精选Pipeline"
+    description="机构增持+超级权限+资金流+ETF大阳线 四类直达命中 → mf_focus_consolidate 按fwd5>0概率重排 → 精选≤3">
+
+  <NodeList>
+    <!-- 宇宙池：全量(排除指数) + 黑名单 -->
+    <Node id="n_mf_pool" name="股票池" module="stock_pool"/>
+
+    <!-- ① 机构增持检测（主力建仓/机构资金 核心信号） -->
+    <Node id="n_inst_buy" name="机构增持检测" module="inst_buy_recent">
+      <config>
+        <param name="sourceNode" value="n_mf_pool"/>
+        <param name="topN" value="80"/>
+        <param name="noticeDays" value="35"/>
+      </config>
+    </Node>
+
+    <!-- ② 超级权限闸（国家队+社保同买，level=0，最高置信） -->
+    <Node id="n_super" name="超级权限闸" module="super_holder_gate">
+      <config>
+        <param name="sourceNode" value="n_inst_buy"/>
+        <param name="noticeDays" value="7"/>
+        <param name="requireBoth" value="true"/>
+      </config>
+    </Node>
+
+    <!-- ③ ETF资金流 + 板块 + 放量大阳线（主力建仓信号） -->
+    <Node id="n_etf_flow" name="ETF资金流大阳线" module="etf_flow_leader">
+      <config>
+        <param name="bigYangPct" value="5"/>
+        <param name="volRatio" value="1.8"/>
+        <param name="lowPos" value="10"/>
+        <param name="topN" value="10"/>
+      </config>
+    </Node>
+
+    <!-- ④ 资金流 v2.1 双层评分 → level=4 直达（机构资金流向） -->
+    <Node id="n_ff_sector" name="板块资金流榜" module="fund_flow_sector">
+      <config><param name="topN" value="15"/></config>
+    </Node>
+    <Node id="n_ff_screen" name="个股资金流评分" module="fund_flow_screen">
+      <config>
+        <param name="sourceNode" value="n_ff_sector"/>
+        <param name="topN" value="20"/>
+        <param name="minScore" value="4.0"/>
+        <param name="scanCap" value="600"/>
+      </config>
+    </Node>
+    <Node id="n_ff_level" name="资金流级别闸" module="fund_flow_level">
+      <config>
+        <param name="sourceNode" value="n_ff_screen"/>
+        <param name="level" value="4"/>
+      </config>
+    </Node>
+
+    <!-- ⑤ 汇总直达命中 → 按 fwd5>0 概率重排 → 掐 ≤3 -->
+    <Node id="n_mf_consol" name="主力建仓+机构资金精选" module="mf_focus_consolidate">
+      <config>
+        <param name="maxHoldings" value="3"/>
+      </config>
+    </Node>
+  </NodeList>
+
+  <Links>
+    <Link><SourceNodeId>n_mf_pool</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_inst_buy</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_inst_buy</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_super</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_ff_sector</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_ff_screen</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_ff_screen</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_ff_level</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_ff_level</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_mf_consol</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_etf_flow</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_mf_consol</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_super</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_mf_consol</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+  </Links>
+</DagPipeline>

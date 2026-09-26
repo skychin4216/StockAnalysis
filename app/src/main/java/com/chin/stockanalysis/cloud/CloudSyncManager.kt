@@ -71,7 +71,8 @@ class CloudSyncManager(private val context: Context) {
         val dbKey: String,
         val candidatesKey: String,
         val focusKey: String,
-        val quantKey: String
+        val quantKey: String,
+        val sectorFlowKey: String
     )
 
     /** 读取 cloud_sync 配置 */
@@ -86,7 +87,8 @@ class CloudSyncManager(private val context: Context) {
         dbKey = DataConfig.get("cloud_sync.db_key", "stockanalysis/db/market_data.db"),
         candidatesKey = DataConfig.get("cloud_sync.candidates_key", "stockanalysis/quant/candidates.json"),
         focusKey = DataConfig.get("cloud_sync.focus_key", "stockanalysis/focus/user_focus_sectors.json"),
-        quantKey = DataConfig.get("cloud_sync.quant_key", "stockanalysis/quant/quant_holdings.json")
+        quantKey = DataConfig.get("cloud_sync.quant_key", "stockanalysis/quant/quant_holdings.json"),
+        sectorFlowKey = DataConfig.get("cloud_sync.sector_flow_key", "stockanalysis/quant/sector_flow_daily.json")
     )
 
     fun isConfigured(cfg: CloudConfig): Boolean =
@@ -502,6 +504,8 @@ class CloudSyncManager(private val context: Context) {
                     context.getSharedPreferences("cloud_sync", Context.MODE_PRIVATE)
                         .edit().putLong("last_candidates_fetched_at", System.currentTimeMillis()).apply()
                     onStatus("PC 候选下载成功 ✓")
+                    // 2026-09-27 顺带拉取 PC 固化的板块资金流时序（与候选同源，piggyback，失败不阻断）
+                    try { downloadSectorFlowFile(cfg, onStatus) } catch (e: Exception) { onStatus("板块资金流同步跳过: ${e.message}") }
                     Result.success(jsonText)
                 }
             } catch (e: Exception) {
@@ -509,6 +513,28 @@ class CloudSyncManager(private val context: Context) {
                 Result.failure(e)
             }
         }
+
+    /** 2026-09-27：顺带拉取 PC 固化的板块资金流时序（stockanalysis/quant/sector_flow_daily.json），落盘供 SectorAmbushFragment 展示。失败不阻断主流程。 */
+    private fun downloadSectorFlowFile(cfg: CloudConfig, onStatus: (String) -> Unit) {
+        if (cfg.sectorFlowKey.isBlank()) return
+        val url = "https://${cfg.bucket}.cos.${cfg.region}.myqcloud.com/${cfg.sectorFlowKey}"
+        val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
+        val now = System.currentTimeMillis() / 1000
+        val auth = CosSigner.sign(
+            secretId = cfg.secretId, secretKey = cfg.secretKey, method = "get",
+            uriPathname = "/${cfg.sectorFlowKey}", httpParameters = emptyMap(),
+            httpHeaders = mapOf("host" to host), startTime = now, endTime = now + 600
+        )
+        val request = Request.Builder().url(url).get()
+            .header("Authorization", auth).header("Host", host).build()
+        client.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) { onStatus("板块资金流拉取失败: HTTP ${resp.code}"); return }
+            val txt = resp.body?.string() ?: ""
+            if (txt.isBlank()) { onStatus("板块资金流文件为空"); return }
+            java.io.File(context.filesDir, "sector_flow_daily.json").writeText(txt)
+            onStatus("板块资金流已同步 ✓")
+        }
+    }
 
     // ═══════════════════════════════════════════════════════════
     // 5. PC 自动量化持仓：下载 quant_holdings.json 并入 real_positions(quant_auto)
