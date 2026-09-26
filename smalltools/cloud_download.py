@@ -225,6 +225,14 @@ def sync_holdings_if_changed(log=print):
             return "same", "镜像已最新(%s)" % local
         old = {str(p.get("stock_code")): p for p in _positions_of(local)}
         save_one(cfg, objs[0], None)          # 下载最新包 → _records/cloud/<remote>/
+        # 2026-09-25 用户需求：APK 选股/做T记录一并归档到 data/apk_picks/，
+        # 否则「手机选出来的票」永远进不了 PC 复盘。
+        pick_stat = {}
+        try:
+            from _apk_picks import sync as _sync_picks
+            pick_stat = _sync_picks() or {}
+        except Exception:  # noqa: BLE001
+            pick_stat = {}
         new = {str(p.get("stock_code")): p for p in _positions_of(remote)}
         added = [(new[k].get("stock_name") or k) for k in new if k not in old]
         removed = [(old[k].get("stock_name") or k) for k in old if k not in new]
@@ -241,7 +249,13 @@ def sync_holdings_if_changed(log=print):
             parts.append("清仓 " + "、".join(removed))
         if changed:
             parts.append("调仓 " + "、".join(changed))
-        msg = "实仓镜像已同步 → %s（%s）" % (remote, "；".join(parts) or "持仓未变(其他表更新)")
+        tail = "；".join(parts) or "持仓未变(其他表更新)"
+        if pick_stat and not pick_stat.get("error"):
+            n_o = pick_stat.get("strategy_trade_orders", 0)
+            n_t = pick_stat.get("t_trade_records", 0)
+            if n_o or n_t:
+                tail += "；APK记录归档 选股+%d 做T+%d" % (n_o, n_t)
+        msg = "实仓镜像已同步 → %s（%s）" % (remote, tail)
         return "synced", msg
     except Exception as e:  # noqa: BLE001
         return "fail", "%s: %s" % (type(e).__name__, e)

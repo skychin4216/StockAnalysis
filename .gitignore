@@ -164,6 +164,7 @@ _apk_build*.log
 smalltools/_bs_import.log
 smalltools/_maintain.log
 smalltools/_wf_2008.log
+smalltools/_wf_2020.log
 smalltools/_wf_report.log
 
 # 参数与记录备份（跑前快照，不入库）

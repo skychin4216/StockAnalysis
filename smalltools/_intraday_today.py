@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """获取今日分时(5分钟)K线，确认下午跳水时点"""
 import sys, time, random
-sys.path.insert(0, "e:/Android/StockAnalysis/smalltools")
+sys.path.insert(0, "e:/Android/alpha-quant-trading-system/smalltools")
 import requests
 
 HEADERS = {"User-Agent": "Mozilla/5.0"}

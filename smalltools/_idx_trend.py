@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import sys, traceback
-sys.path.insert(0, "e:/Android/StockAnalysis/smalltools")
+sys.path.insert(0, "e:/Android/alpha-quant-trading-system/smalltools")
 from backtest_guangmo import fetch_tencent, get_index_dir
 
 

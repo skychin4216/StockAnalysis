@@ -16,6 +16,7 @@ APK 启动时由 BacktestParamsLoader 读取，覆盖默认配置 ——
   python _export_params.py --fit-cache   # 从 _refit_experiment.py 的全量拟合缓存导出
 """
 import argparse
+import datetime
 import json
 import os
 import sys
@@ -25,7 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from backtest_guangmo import PARAMS
 from _full_cycle_backtest import SELL_RULES
-from _walk_forward import PERIODS, RULES_KEY, STATES, RECORD_DIR
+from _walk_forward import PERIODS, RULES_KEY, STATES, RECORD_DIR, START, END
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_OUT = os.path.join(ROOT, "app", "src", "main", "assets", "backtest_params.json")
@@ -74,6 +75,23 @@ def load_rank_factors():
         if factors:
             out[period] = factors
     return out
+
+
+def load_t_trade():
+    """做T参数：优先取 _ttrade_walk_forward.py 的拟合结果（_records/ttrade_params.json）。
+
+    2026-09-25 修复断点：`backtest_params.json` 一直没有 t_trade 区块，
+    APK `BacktestParamsLoader.tTradeParams()` 读不到 → 静默回退 `TTradeParams.DEFAULT`，
+    等于「拟合了但没生效」。这里在导出时自动带上，保证拟合一次三端生效。
+    """
+    path = os.path.join(RECORD_DIR, "ttrade_params.json")
+    if not os.path.exists(path):
+        return {}
+    try:
+        rec = json.load(open(path, encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return rec.get("params") or {}
 
 
 def load_fitted_history(use_cache=False):
@@ -127,6 +145,27 @@ def majority_rules(history):
     return out
 
 
+def actual_period():
+    """实际拟合区间：从 _records/selected_*.json 的 window 字段取并集（比 START/END 常量真实）。"""
+    try:
+        files = sorted(f for f in os.listdir(RECORD_DIR)
+                       if f.startswith("selected_") and f.endswith(".json"))
+    except OSError:
+        return None
+    lo, hi = None, None
+    for f in files:
+        try:
+            with open(os.path.join(RECORD_DIR, f), encoding="utf-8") as fh:
+                w = json.load(fh).get("window") or []
+        except (OSError, ValueError):
+            continue
+        if len(w) != 2:
+            continue
+        lo = w[0] if lo is None or w[0] < lo else lo
+        hi = w[1] if hi is None or w[1] > hi else hi
+    return "%s ~ %s" % (lo, hi) if lo else None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=DEFAULT_OUT)
@@ -142,9 +181,12 @@ def main():
 
     payload = {
         "version": 3,
-        "generated": "2026-08-16",
-        "source": "smalltools/_walk_forward.py (三年 walk-forward) + _factor_ic.py (IC 排序器)",
-        "period": "2023-08-15 ~ 2026-08-15",
+        "generated": datetime.date.today().isoformat(),
+        "source": "smalltools/_walk_forward.py (walk-forward) + _factor_ic.py (IC 排序器) "
+                  "+ _ttrade_walk_forward.py (做T拟合)",
+        # 实际拟合区间取 selected_*.json 并集：_walk_forward 支持 WF_START/WF_END 覆盖，
+        # 常量 START/END 只是默认值，写进文件会误导（2026-09-25 修）
+        "period": actual_period() or "%s ~ %s" % (START.isoformat(), END.isoformat()),
         "select_params": {p: PARAMS[p] for p in PERIODS},
         "rank_factors": rank_factors,
         "sell_rules": sell_rules,
@@ -154,6 +196,13 @@ def main():
                     "rank_factors 为 IC/ICIR 全量检验的排序权重（负=值越小越优先）",
         },
     }
+    t_trade = load_t_trade()
+    if t_trade:
+        payload["t_trade"] = t_trade
+        print("  做T参数(t_trade)：已并入 %d 项（来自 %s）"
+              % (len(t_trade), os.path.join(RECORD_DIR, "ttrade_params.json")))
+    else:
+        print("  做T参数(t_trade)：无拟合记录，跳过（APK 将用内置默认）")
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=1)

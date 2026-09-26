@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """调试：打印光模块个股 8/12 前后 K 线明细与 MA，验证复刻逻辑"""
 import sys
-sys.path.insert(0, "e:/Android/StockAnalysis/smalltools")
+sys.path.insert(0, "e:/Android/alpha-quant-trading-system/smalltools")
 from backtest_guangmo import fetch_kline, avg, find_swing_high_index
 
 for secid in ["sz300308", "sz300394"]:

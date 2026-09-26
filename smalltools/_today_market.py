@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """今日大盘综合分析：实时涨跌 + 分时走势 + 日线技术指标(MA/MACD/RSI/量能)"""
 import sys, json, datetime
-sys.path.insert(0, "e:/Android/StockAnalysis/smalltools")
+sys.path.insert(0, "e:/Android/alpha-quant-trading-system/smalltools")
 import requests
 import _kline_store
 

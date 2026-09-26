@@ -18,6 +18,7 @@
 import json
 import os
 import sys
+from bisect import bisect_left
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -280,8 +281,42 @@ def collect_signals(cache, all_dates, date_to_idx, period):
     return sigs, state_counter
 
 
+# ── 日K「日期→下标」索引（2026-09-25 提速，语义不变）─────────────────────
+# get_day 原实现是对整段 snaps 做 O(n) 线性扫描。walk-forward 拟合每窗口要对
+# 「全部历史信号 × 候选规则」逐笔回放（2020 起点实测单窗口 54 万次调用），
+# 单窗口 2500s、80 个窗口 ≈ 66 小时，瓶颈就在这里。
+# 这里按 snaps 列表 id 缓存一份日期序列，用二分定位；日期非升序（脏数据）时
+# 自动回退原线性扫描，保证结果与原实现完全一致。
+_SNAP_IX = {}
+
+
+def _snap_dates(snaps):
+    """返回 (dates, sorted_ok)。sorted_ok=False 时调用方须回退线性扫描。"""
+    ix = _SNAP_IX.get(id(snaps))
+    if ix is None:
+        dates = [s.get("date") for s in snaps]
+        ok = all(a is not None and b is not None and a <= b
+                 for a, b in zip(dates, dates[1:]))
+        ix = (dates, ok)
+        _SNAP_IX[id(snaps)] = ix
+    return ix
+
+
 def get_day(snaps, d):
-    return next((s for s in snaps if s["date"] == d), None)
+    dates, ok = _snap_dates(snaps)
+    if not ok:
+        return next((s for s in snaps if s["date"] == d), None)
+    i = bisect_left(dates, d)
+    return snaps[i] if i < len(snaps) and dates[i] == d else None
+
+
+def _days_before(snaps, d, n):
+    """取 d 之前（不含 d）的最后 n 根 K 线 —— 原 [s for s in snaps if s.date < d][-n:]"""
+    dates, ok = _snap_dates(snaps)
+    if not ok:
+        return [s for s in snaps if s["date"] < d][-n:]
+    j = bisect_left(dates, d)
+    return snaps[max(0, j - n):j]
 
 
 def simulate_trade(cache, all_dates, sig, rule):
@@ -332,7 +367,7 @@ def simulate_trade(cache, all_dates, sig, rule):
                             sell=d, entry=entry, exit=day["close"], ret=ret,
                             reason=f"连跌{streak}日卖", state=state)
             # 跌破 5 日均线 → 卖（近似：收盘 < 前5日均值）
-            hist = [s for s in snaps if s["date"] < d][-rule["maBreak"]:]
+            hist = _days_before(snaps, d, rule["maBreak"])
             if len(hist) >= rule["maBreak"]:
                 ma = sum(s["close"] for s in hist) / len(hist)
                 if day["close"] < ma:

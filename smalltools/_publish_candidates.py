@@ -69,7 +69,7 @@ def _resolve_app_config():
     for cand in (
         os.path.join(os.path.dirname(sys.executable), "..", "..", "..",
                      "app", "src", "main", "assets", "data", "app_config.json"),
-        r"E:\Android\StockAnalysis\app\src\main\assets\data\app_config.json",
+        r"E:\Android\alpha-quant-trading-system\app\src\main\assets\data\app_config.json",
     ):
         cand = os.path.abspath(cand)
         if os.path.exists(cand):
@@ -197,20 +197,9 @@ def score_pool(cache, asof, trend):
             if best is None or ratio > best[1]:
                 best = (period, ratio, r["passCount"], r["totalChecks"])
         if best:
-            rec = {"period": best[0], "ratio": round(best[1], 2),
-                   "pass": best[2], "total": best[3],
-                   "ambush": ambush}
-            # L5 舆情因子（2026-09-24）：近期新闻情绪微调命中率（±0.12，封顶1.0），
-            # 仅作软加权，不替代硬闸门；无舆情数据时不改动。
-            try:
-                from _sentiment_factor import sentiment_boost
-                _s = sentiment_boost(code, asof)
-                if _s:
-                    rec["sentiment"] = round(_s, 3)
-                    rec["ratio"] = round(min(1.0, best[1] + 0.12 * _s), 2)
-            except Exception:  # noqa: BLE001
-                pass
-            score[code] = rec
+            score[code] = {"period": best[0], "ratio": round(best[1], 2),
+                           "pass": best[2], "total": best[3],
+                           "ambush": ambush}
     return score
 
 
@@ -573,26 +562,6 @@ def build_candidates(cache, industry, ctx=None):
     apk_rotation = load_apk_rotation()
     cache = enrich_cache_from_db(cache, apk_rotation)
     score = score_pool(cache, asof, trend)
-    # 2026-09-24 基本面闸门：剔除总市值<100亿小票 + 板块龙头加权 + 利润正增长加权
-    # （下游 quant_pick 精选消费 candidates_quant，继承此加权；数据缺失则跳过）
-    try:
-        from _fund_guard import (load_market_cap_map, load_profit_map, apply_fund_guards)
-        _cap = load_market_cap_map(list(score.keys()))
-        _prof = load_profit_map(list(score.keys()))
-        score, _fg = apply_fund_guards(score, _cap, _prof, industry)
-        print("[基本面闸门] 剔小票 %d / 龙头+%d / 利润↑+%d ↓-%d / 保留 %d"
-              % (_fg["dropped_cap"], _fg["leader_boost"], _fg["profit_up"],
-                 _fg["profit_down"], _fg["kept"]))
-    except Exception as e:  # noqa: BLE001
-        print("[基本面闸门] 跳过(数据缺失): %s" % e)
-    # 2026-09-24 技术因子闸门：距60高深度破位 + 量比巨量异动（阈值来自 _factor_gate_backtest 实证）
-    try:
-        from _factor_guard import apply_factor_guards as _apply_fg
-        score, _tg = _apply_fg(score, cache)
-        print("[技术因子闸门] 距60高破位剔 %d / 量比异动剔 %d / 保留 %d"
-              % (_tg["dropped_dd60"], _tg["dropped_vratio"], _tg["kept"]))
-    except Exception as e:  # noqa: BLE001
-        print("[技术因子闸门] 跳过: %s" % e)
     groups = {p: [] for p in DISPLAY_PERIODS}
     for code, s in score.items():
         # v9: 低位埋伏（中长线：均线粘合+三日不新低）直接放行，不再依赖 ratio 阈值
@@ -902,7 +871,7 @@ def send_wechat(new_data, old_data, cfg):
     return _push_wechat(title, content, cfg)
 
 
-def _push_wechat(title, content, cfg, relay=True):
+def _push_wechat(title, content, cfg):
     """推送微信。渠道顺序：企业微信机器人(wecom_key) > pushplus > serverchan。
 
     统一实现见 push_channel.py：企微机器人为本机 POST 直推（零审核，
@@ -914,9 +883,7 @@ def _push_wechat(title, content, cfg, relay=True):
     err = ""
     ok = False
     try:
-        # 2026-09-23 用户口径：relay 由调用方控制 —— 股票 Tab 每轮只收 1 条正文，
-        # 其余段落只走 push+（APK 股票 Tab 看结构化表格 + 按需导出的图/XLSX）。
-        ok = push_channel.push(title, content, cfg, relay=relay)
+        ok = push_channel.push(title, content, cfg)
     except Exception as e:  # noqa: BLE001
         err = "%s: %s" % (type(e).__name__, e)
         raise
@@ -1401,7 +1368,7 @@ def _find_item_by_secid(data, secid):
 # ⚠️ 改这里的顺序**必须同时改 `_unified_cells()` 的单元格拼装顺序**（它按位置对齐
 #   `_TABLE_HEAD[2:]`）。好在所有下标（_I_INST/_I_NAT/_I_CON/_I_FUND0/_N_CELLS）
 #   都是 `.index()` 派生的，会自动跟随，无需手工调数值。
-_TABLE_HEAD = ["股票名称", "代码", "主力", "机构股", "国家队", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
+_TABLE_HEAD = ["股票名称", "代码", "主力成本", "机构股", "国家队", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
                "距60日高", "今日", "所属ETF",
                "趋势图谱", "星后形态", "RSI", "SAR", "MACD", "OBV",
                "KDJ", "BOLL", "均线粘合", "换手", "量比", "VOL",
@@ -2110,69 +2077,6 @@ def _write_inst_pool(secs, asof=""):
         return None
 
 
-def _main_force_cell(snaps, period="short"):
-    """主力格（★ 2026-09-22 用户需求：由「主力成本」改为「主力」+ Pipeline 精准判定）。
-
-    ## 为什么改
-
-    原「主力成本」列只显示一个成本价（如 `172.0↑+4%`），**默认主力还在**。
-    但主力很可能早就走了 —— 现价低于成本 -33% 时，成本价反而误导：
-    它看着像"支撑位"，实际是主力**已经撤退**留下的套牢盘（那才是阻力）。
-
-    改由统一 Pipeline（`_vp_pipeline`，四维度交叉）判定**真实状态**：
-
-    | 显示 | 含义 | 判据 |
-    |---|---|---|
-    | `机构吸筹` | 机构正在低位收筹 | `institutional_accumulation` → accumulation |
-    | `主力在场 8.52` | 主力仍在，数字 = 主力成本价 | `main_force_presence` ≥ 70 |
-    | `疑似撤退` | 分数 45~70，需观察 | 同上 |
-    | `主力已走` | 分数 < 45 | 同上 |
-
-    **优先级**：机构吸筹 > 主力在场 > 疑似撤退 > 主力已走。
-    理由：吸筹是最强的新信息 —— 「主力已走 + 机构吸筹」意味着**旧主力撤退、
-    新资金正在接手**（如华友钴业：主力 23 分 / 机构吸筹 65 分），这是单独看
-    成本价永远看不出来的换手过程，恰恰是最有价值的信号。
-
-    久期参数 `period` 影响权重（见 `_vp_pipeline.WEIGHTS`）；这里只用
-    主力/机构/量价三维度，`include_quality=False`（基本面另有独立列，不重复计入）。
-    """
-    try:
-        if not snaps or len(snaps) < 60:
-            return "—"
-        import _vp_pipeline as VP
-        # 主力成本需显式传入（evaluate 不会自己算筹码分布）。
-        # 第一版漏传 → detail.main_cost=0 → 「主力在场」显示不出价格。
-        chip = None
-        try:
-            import _chip_dist
-            chip = {"main_cost": float(_chip_dist.compute(snaps, window=120).get("main_cost") or 0.0)}
-        except Exception:  # noqa: BLE001
-            chip = None
-        v = VP.evaluate(snaps, chip=chip, period=period, include_quality=False)
-        dims = v.get("dims") or {}
-        acc = dims.get("accumulation") or {}
-        main = dims.get("main_force") or {}
-        verdict = main.get("verdict") or ""
-        # 注意：本模块没有 `_vp` 的 `_f()` 辅助函数，这里单独做安全转换
-        # （第一版误用 `_f` 会 NameError → 被 except 吞掉 → 整列变「—」）
-        try:
-            cost = float((main.get("detail") or {}).get("main_cost") or 0.0)
-        except (TypeError, ValueError):
-            cost = 0.0
-
-        if acc.get("phase") == "accumulation":
-            return "机构吸筹"
-        if verdict == "主力在场":
-            return ("主力在场 %.2f" % cost) if cost > 0 else "主力在场"
-        if verdict.startswith("疑似撤退"):
-            return "疑似撤退"
-        if verdict == "主力已走":
-            return "主力已走"
-        return "—"
-    except Exception:  # noqa: BLE001
-        return "—"
-
-
 def _chip_cell(snaps):
     """主力成本格（2026-09-16 用户需求：「代码」列后新增一列显示主力成本价）。
 
@@ -2202,14 +2106,12 @@ def _unified_cells(snaps, tech="", etf_tag="", note="", tech_cells=None,
                    p60=None, day=None, note_cap=26, inst=None, nat=None):
     """统一表单元格（五段选股 / 实仓镜像共用同一口径），对齐 _TABLE_HEAD[2:]。
 
-    **主力** / 机构股 / 国家队 / PE静 / PB / 营收% / 净利% / ROE% / PEG /
+    主力成本 / **机构股 / 国家队** / PE静 / PB / 营收% / 净利% / ROE% / PEG /
     距60日高 / 今日 / 所属ETF / 趋势图谱 / 星后形态 / RSI / SAR / MACD / OBV /
     KDJ / BOLL / 均线粘合 / 换手 / 量比 / VOL / 趋势图 / 合同/市值 / 备注。
 
-    ★ 2026-09-22：「机构股 / 国家队」由表尾移到「主力」之后、「PE静」之前
-    （主力与机构/国家队同属「资金与筹码」，放一起更连贯）。
-    ★ 同日：「主力成本」列改为「主力」—— 不再显示成本价，改由 `_vp_pipeline`
-    判定真实状态（机构吸筹 / 主力在场+价 / 疑似撤退 / 主力已走），见 `_main_force_cell`。
+    ★ 2026-09-22：「机构股 / 国家队」由表尾移到「主力成本」之后、「PE静」之前
+    （主力成本与机构/国家队同属「资金与筹码」，放一起更连贯）。
     **顺序必须与 `_TABLE_HEAD[2:]` 逐位一致**，改动时两者要一起改。
     （合同/市值 列 2026-09-15 起由 _annotate_contracts 在导出前回填，
      此处先占位「—」，回填时替换 _I_CON 位。）
@@ -2242,11 +2144,10 @@ def _unified_cells(snaps, tech="", etf_tag="", note="", tech_cells=None,
     # _annotate_fundamentals 在表格导出前统一回填（此处占位「—」，ETF/缺数据自然为 —）。
     fund_ph = ["—"] * len(_FUND_COLS)
     # ★ 2026-09-22：单元格顺序必须与 `_TABLE_HEAD[2:]` **逐位一致**。
-    #   本次把「机构股 / 国家队」从表尾移到「主力」之后（紧接 fund_ph 之前），
-    #   即：主力 → 机构股 → 国家队 → 基本面6列 → 距今60日高 → …
+    #   本次把「机构股 / 国家队」从表尾移到「主力成本」之后（紧接 fund_ph 之前），
+    #   即：主力成本 → 机构股 → 国家队 → 基本面6列 → 距今60日高 → …
     #   若只改 _TABLE_HEAD 而不改这里，整张表会**从第 4 列起全部错位**。
-    #   同日「主力成本」→「主力」：`_chip_cell` 换 `_main_force_cell`（Pipeline 判定）。
-    return ([_main_force_cell(snaps), inst if inst else "—", nat if nat else "—"] + fund_ph
+    return ([_chip_cell(snaps), inst if inst else "—", nat if nat else "—"] + fund_ph
             + [p60_s, day_s, str(etf_tag or ""), graph, after] + mid
             + [_trend_chart_cell(snaps), "—", note_s])
 
@@ -3399,7 +3300,7 @@ def _file_tag(scene):
 def round_pages(data, ctx, cfg, old_secids=None, pos_advice=True,
                 scene=None, dag=None, cache=None, lowbuy_offline=None,
                 note_offline=None, table_img_dir=None, merge_pages=True,
-                file_tag=None, out_sections=None):
+                file_tag=None):
     """整轮消息的纯拼装（不改文件、不推送），实时推送与历史回放共用同一排版。
 
     - 页1 选股摘要：⭐ 主线·XML DAG 当日选股 + 📋 smalltool 当日选股（超短+短线合并
@@ -3558,67 +3459,57 @@ def round_pages(data, ctx, cfg, old_secids=None, pos_advice=True,
         _annotate_contracts(img_secs)
         # 2026-09-17 用户需求：基本面 6 列（PE静/PB/营收%/净利%/ROE%/PEG）统一回填
         _annotate_fundamentals(img_secs)
-        # ★ 2026-09-22：把「统一表段」回传给调用方，供 APK「股票」Tab **原生渲染**。
-        #   此处是唯一合适的时机 —— 候选段与实仓段都已拼好、且基本面/合同列已回填，
-        #   rows 是完整的。回传引用即可（后续只读）。
-        if out_sections is not None:
-            out_sections.clear()
-            out_sections.extend(img_secs)
 
-    # ── 统一渲染：CSV 合并落盘（程序/脚本可消费）；**每段独立出一张 PNG**（2026-09-23 用户需求）──
-    #  此前把 5 段候选 + 实仓镜像压成「一张合并长图」，手机宽度缩放后列被挤压、看不清
-    #  （用户反馈「少了很多列」）。改为每段一张独立 PNG：① 列不再被长图宽度挤压；② 股票 Tab
-    #  里每段各自成卡，可单独点开 pinch 缩放（微信式）。CSV/XLSX 仍合并落盘供下载。
-    csv_path = xlsx_path = None
-    png_list = []                                   # 每段一张独立 PNG（分开推送）
+    # ── 统一渲染：各段先填充到「一份 CSV」，再由该 CSV 出「一张长图」（2026-09-12 用户方案）──
+    #  页1/页2/页3 的所有表都进同一份 CSV + 同一张长图（各表标题+表头各自保留）；正文只留
+    #  标题占位，渲染失败则逐段回退文本表（内容不丢）。imgs = [长图, 原始 CSV]。
+    csv_path = png_path = xlsx_path = None
     if table_img_dir and img_secs:
         ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        # 2026-09-13 用户要求：产出用「场景_时间」命名（如 盘中选股_20260913_152033.csv），
+        # 三类场景同扩展名同基名（csv/png/xlsx 一组），目录里可直接辨认与配对。
         stem = "%s_%s" % (tag, ts)
         csv_path = os.path.join(table_img_dir, stem + ".csv")
+        png_path = os.path.join(table_img_dir, stem + ".png")
         xlsx_path = os.path.join(table_img_dir, stem + ".xlsx")
         try:
             import _table_csv as tcsv
-            # CSV 合并落盘（原始数据，程序/脚本消费）；长图改为逐段渲染（见下方 png_list）
-            csv_path = tcsv.write_csv(csv_path, img_secs, _TABLE_HEAD)
-            # ★ 每段独立 PNG（顺序即推送顺序：DAG→smalltool→ETF当日→全行业扫描→ETF top5→实仓镜像）
-            for _i, _s in enumerate(img_secs):
-                _rows = _s.get("rows") or []
-                if not _rows:
-                    continue
-                _p = _rows_to_png(table_img_dir, _s.get("title") or ("段%d" % (_i + 1)),
-                                 _rows, _i,
-                                 note=" ｜ 与合并 CSV / XLSX 同源，字段逐列一致")
-                if _p:
-                    png_list.append(_p)
+            csv_path, png_path = tcsv.export(
+                csv_path, png_path,
+                "%s·合并表（候选5段 / 实仓镜像 ｜ 统一长图 + 原始 CSV）" % tag,
+                img_secs, _TABLE_HEAD,
+                note=img_note + " ｜ 各表标题与表头各自保留，明细以图 / CSV 为准")
         except Exception as e:  # noqa: BLE001
-            ops_note("round_img_fail", "%s: %s" % (type(e).__name__, e))
-            print("分段表格 PNG/CSV 失败(回退文本表):", type(e).__name__, e)
-            csv_path = None
+            ops_note("round_csv_fail", "%s: %s" % (type(e).__name__, e))
+            print("合并表格 CSV/长图失败(回退文本表):", type(e).__name__, e)
+            csv_path = png_path = None
         try:
+            # XLSX（2026-09-12 用户反馈 CSV 在表格软件里数字列右对齐）→ 全左对齐 + 文本写入
             import _table_xlsx as txlsx
-            if png_list:
-                txlsx.write_xlsx(xlsx_path, img_secs, _TABLE_HEAD)
-            else:
-                xlsx_path = None
+            txlsx.write_xlsx(xlsx_path, img_secs, _TABLE_HEAD)
         except Exception as e:  # noqa: BLE001
             ops_note("round_xlsx_fail", "%s: %s" % (type(e).__name__, e))
             xlsx_path = None
         tgt = {"p1": p1, "p2": p2, "p3": p3}
         for s in img_secs:
             tg = tgt.get(s.get("target"), p1)
+            # 2026-09-12 用户要求：正文必须带出完整表格信息（股票名/形态/技术指标/备注），
+            # 不能只放「见长图」占位——图片 / CSV / XLSX 仍随消息附带，文本与图表同源互为备份。
             tg.append("")
             tg.extend(_readable_sec_lines(s))
             if s.get("target") == "p2":
                 p2_extra = True
-        if png_list:
-            imgs.extend(png_list)                # 每段独立 PNG → 股票 Tab 各自成卡、可单独放大
+        if png_path:
+            imgs.append(png_path)
             if xlsx_path and os.path.isfile(xlsx_path):
                 imgs.append(xlsx_path)          # 全左对齐、可直接看（Excel/WPS 打开）
+            # 2026-09-15 用户要求：XLSX 与 CSV 内容一致，只发 XLSX——
+            # CSV 不再随消息推送，但仍落盘（长图由它渲染、程序/脚本仍可消费）。
             hit = set(s.get("target") for s in img_secs)
             for t in ("p1", "p2", "p3"):
                 if t in hit:
                     tgt[t].append(
-                        "  （以上文本与随附分段长图 / XLSX / 原始 CSV 同源，字段逐列一致）")
+                        "  （以上文本与随附合并长图 / XLSX / 原始 CSV 同源，字段逐列一致）")
 
     # ── 整轮消息：默认合并为「1 条正文 + 1 张合并图」（2026-09-11，Item4）──
     body_p2 = "\n".join(p2).strip("\n") if p2_extra else ""
@@ -3638,152 +3529,6 @@ def round_pages(data, ctx, cfg, old_secids=None, pos_advice=True,
     return pages, imgs
 
 
-# 场景中文名 → ASCII slug（COS key **不能含非 ASCII**：实测
-# `'ascii' codec can't encode characters in position 32-35`，因为 key 要进 HTTP 签名串）。
-_SCENE_SLUG = {
-    "盘中选股": "intraday", "盘外选股": "offhour", "收盘复盘": "review",
-    "盘前情报": "premarket", "亚太情报": "asia", "收盘总结": "eod",
-    "午间总结": "noon", "盘前速览": "preopen", "ETF低吸": "etfdip",
-}
-
-
-def _ascii_file_key(basename):
-    """中文文件名 → ASCII 安全的 COS key。
-
-    COS 的 key 会被放进 HTTP 签名与 URL，**非 ASCII 会直接编码失败**
-    （2026-09-22 实测 `'ascii' codec can't encode characters`）。
-    而产出的文件名是「场景_时间戳」（如 `盘外选股_20260922_225108.png`），
-    中文场景名必须转成 ASCII。
-
-    保留可读性：`盘外选股_20260922_225108.png` → `offhour_20260922_225108.png`。
-    中文原名不放 key、只放 payload 的 `name` 字段供 APK 显示。
-    """
-    import hashlib
-    import re as _re
-    stem, ext = os.path.splitext(str(basename))
-    stem, ext = stem or "file", (ext or "").lower()
-    parts = stem.split("_")
-    scene = parts[0] if parts else ""
-    rest = "_".join(parts[1:])
-    slug = _SCENE_SLUG.get(scene)
-    if not slug:
-        # 非映射场景：先尝试 ASCII 化，仍为空则用 md5 短码（保证唯一且稳定）
-        slug = _re.sub(r"[^A-Za-z0-9]+", "", scene.encode("ascii", "ignore").decode() or "")
-        if not slug:
-            slug = "s" + hashlib.md5(scene.encode("utf-8")).hexdigest()[:8]
-    safe = _re.sub(r"[^A-Za-z0-9_\-]", "", rest)
-    if not safe:
-        safe = hashlib.md5(stem.encode("utf-8")).hexdigest()[:12]
-    return "%s_%s%s" % (slug, safe, ext)
-
-
-def _relay_rows_payload(sections, files=None):
-    """把统一表段转成 APK 可**原生渲染**的结构化 payload（2026-09-22 用户方案 A）。
-
-    ## 为什么不传长图
-
-    长图是当初为「**微信比例字体**」做的妥协 —— 文本表在微信里会错乱，所以改发图片。
-    但 **APK 没有这个约束**：它能用原生控件画出真正对齐的表格。
-
-    | 维度 | 长图 PNG | 结构化行 |
-    |---|---|---|
-    | 体积 | ~1.5 MB | ~30 KB（**降约 50 倍**）|
-    | 复制 | ❌ | ✅ |
-    | 搜索 | ❌ | ✅ |
-    | 手机阅读 | 反复放大缩小 | 原生滚动 |
-    | 点开看详情 | ❌ | ✅ |
-
-    所以**默认只推结构化数据**；XLSX 改为**按需导出**（APK 点按钮 → PC 再上传 COS）。
-
-    归一用现成的 `_table_csv.normalize` —— 它已正确处理统一段（`rows`，cells 对齐
-    `_TABLE_HEAD`）与自定义段（`header`+`body`）两种形态，不重写一遍。
-    """
-    try:
-        import _table_csv as tcsv
-        secs = tcsv.normalize(sections or [], _TABLE_HEAD)
-    except Exception as e:  # noqa: BLE001
-        print("  → 表格段归一失败（回退原始 rows）: %s" % e)
-        secs = []
-        for s in (sections or []):
-            rows = s.get("rows") or []
-            if rows:
-                secs.append((s.get("title") or "",
-                             list(s.get("header") or _TABLE_HEAD),
-                             [list(r) for r in rows]))
-
-    out = []
-    for title, header, rows in secs:
-        if not rows:
-            continue
-        out.append({
-            "title": title,
-            "header": [str(h) for h in (header or [])],
-            "rows": [[str(c) if c is not None else "" for c in r] for r in rows],
-        })
-    return {"header": list(_TABLE_HEAD), "sections": out, "files": files or []}
-
-
-def _relay_round_files(imgs, cfg, stem=""):
-    """把本轮的长图 / XLSX 上传到 COS，返回给 APK「股票」Tab 的文件清单。
-
-    ## 为什么文件走 COS 而不是塞进中继 payload
-
-    中继箱（`pc/push/{deviceId}/`）是给**几十 KB 的小 JSON** 用的：
-    APK 每 3 秒轮询一次，而长图动辄几百 KB、XLSX 可到几 MB ——
-    塞进 payload 会把 COS 流量、APK 内存和轮询延迟一起压垮。
-
-    所以：**文件走独立对象（key 稳定可寻址），payload 里只带 key + 元信息**，
-    APK 想看图再按需下载。这与"推送轻、拉取重"的整体设计一致。
-
-    @return [{"name","key","type","size"}]（上传失败/无文件的跳过，绝不抛异常）
-    """
-    out = []
-    if not imgs:
-        return out
-    try:
-        root = os.path.dirname(HERE)
-        rp = os.path.join(root, "AutoQuant", "autoquant")
-        if os.path.isdir(rp) and rp not in sys.path:
-            sys.path.insert(0, rp)
-        import cos_relay as R
-        conf = R.load_cfg()
-    except Exception as e:  # noqa: BLE001
-        print("  → APK 文件投递跳过（COS 不可用）: %s" % e)
-        return out
-
-    ctypes = {
-        ".png": "image/png",
-        ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        ".csv": "text/csv",
-    }
-    kind = {".png": "image", ".xlsx": "xlsx", ".csv": "csv"}
-    for p in imgs:
-        try:
-            if not p or not os.path.isfile(p):
-                continue
-            ext = os.path.splitext(p)[1].lower()
-            if ext not in ctypes:
-                continue
-            path = os.path.abspath(p)
-            # key 必须是 **ASCII**（中文名放进 key 会在签名/URL 阶段编码失败，已实测）；
-            # 中文原名保留在 payload 的 name 字段供 APK 显示。
-            # key 用「场景_时间戳」而非随机名：APK 可覆盖式缓存，人工也能在
-            # COS 控制台按名找（如 offhour_20260922_2251.png）。
-            base = os.path.basename(path)
-            key = "stockanalysis/bridge/files/%s" % _ascii_file_key(base)
-            body = open(path, "rb").read()
-            # 单对象超过 8MB 就不上传（COS 中继读取会超时，APK 也吃不消）
-            if len(body) > 8 * 1024 * 1024:
-                print("  → %s 超过 8MB，跳过 APK 投递" % os.path.basename(path))
-                continue
-            R.put_bytes(conf, key, body, content_type=ctypes[ext])
-            out.append({"name": os.path.basename(path), "key": key,
-                        "type": kind[ext], "size": len(body)})
-        except Exception as e:  # noqa: BLE001
-            print("  → 上传 %s 失败: %s" % (os.path.basename(str(p)), e))
-    return out
-
-
 def send_wechat_round(data, ctx, cfg, old_secids=None, pos_advice=True,
                       table_img_dir=None, **kw):
     """整轮三段独立消息推送（排版见 round_pages，2026-09-05 新版消息结构）。
@@ -3798,75 +3543,18 @@ def send_wechat_round(data, ctx, cfg, old_secids=None, pos_advice=True,
     # 2026-09-08：候选表默认渲染成图片推送（微信文本表非等宽 → 错乱），文本给占位提示。
     if table_img_dir is None:
         table_img_dir = TABLE_IMG_DIR
-    sections_holder = []
     pages, imgs = round_pages(data, ctx, cfg, old_secids=old_secids,
                               pos_advice=pos_advice, table_img_dir=table_img_dir,
-                              out_sections=sections_holder, **kw)
-    # 注：img_secs（统一表段）已通过 out_sections 带回 —— 供下面推给 APK 原生渲染。
-    # 2026-09-23 用户口径（流量优化）：分段长图**不再每轮上传 COS**——结构化表格
-    # （~13KB 压缩数据）已完整承载选股结果；长图与 XLSX 同改「按需」：APK 点「导出」
-    # → _msg_responder._handle_export 才上传最新一轮的分段 PNG / XLSX。
-    # 本地 PNG 仍逐段生成（round_tables/），按需上传时零额外计算。
-    _apk_files = []
+                              **kw)
     ok = False
-    for _pi, (title, content) in enumerate(pages):
-        # 2026-09-23 用户口径：股票 Tab 每轮只收 1 条正文（首段=选股主表），
-        # 资金流/情报/实仓详情正文只走 push+，减少股票 Tab 噪音。
-        ok = _push_wechat(title, content, cfg, relay=(_pi == 0)) or ok
+    for title, content in pages:
+        ok = _push_wechat(title, content, cfg) or ok
     for path in imgs:
         # 2026-09-12：imgs = [长图png, 表格xlsx, 原始csv] → 按后缀分派
         if str(path).lower().endswith((".csv", ".xlsx")):
             ok = push_channel.send_file(path, cfg) or ok
         else:
             ok = push_channel.send_image(path, cfg) or ok
-
-    # ★ 2026-09-22（用户方案 A）：**推结构化行，不传图**。
-    #
-    # 为什么不再传长图：
-    #   长图是当初为「微信比例字体」做的妥协（文本表在微信里会错乱）。
-    #   但 **APK 没有这个约束** —— 它能用原生控件画出真正对齐的表。
-    #   结构化数据约 30KB，长图 1.5MB，**流量降约 50 倍**；
-    #   而且原生表格文字**可复制、可点开看详情**，图片只能放大缩小。
-    #
-    # XLSX 也不再默认上传 —— 用户要导出时，APK 点「导出」再由 PC 上传（按需）。
-    try:
-        payload = _relay_rows_payload(sections_holder, files=_apk_files)
-        n_sec = len(payload.get("sections") or [])
-        n_row = sum(len(s.get("rows") or []) for s in (payload.get("sections") or []))
-        if n_sec:
-            head_title = pages[0][0] if pages else "当日选股"
-            push_channel.push(
-                head_title, "表格数据已推送（%d 段 / %d 行），可在 APK「股票」Tab 直接查看，"
-                            "长按可复制。" % (n_sec, n_row),
-                cfg, kind="candidates", payload=payload)
-            kb = len(json.dumps(payload, ensure_ascii=False).encode("utf-8")) / 1024.0
-            print("  → APK「股票」Tab 已推送结构化表格：%d 段 / %d 行（%.1f KB，"
-                  "较长图 ~1.5MB 降约 %.0f 倍）"
-                  % (n_sec, n_row, kb, 1536.0 / max(kb, 0.1)))
-        else:
-            print("  → 本轮无可推送给 APK 的表格段")
-    except Exception as e:  # noqa: BLE001
-        print("  → APK 表格推送异常（不影响企微/微信推送）: %s" % e)
-
-    # ★ 2026-09-24 用户需求③：选股之后，自动把「分析里的实仓信息」（含主力成本/PE/PEG
-    #   同款 29 列表）也推到 APK 远程控制面板的「量化精选」Tab（原「股票」Tab，已改名）。
-    #   完全复用 _push_holdings.build_sections（与选股同一套列），失败不影响选股推送。
-    try:
-        import _push_holdings as PH
-        hold_secs = PH.build_sections()
-        if hold_secs:
-            hold_payload = _relay_rows_payload(hold_secs)
-            hn = sum(len(s.get("rows") or []) for s in hold_secs)
-            push_channel.push(
-                "💼 实仓（%d 只 · 主力/PE/PEG 全列）" % hn,
-                "实仓已推送到「量化精选」Tab（与选股同一套列，点行看详情）。",
-                cfg, kind="candidates", payload=hold_payload)
-            print("  → APK「量化精选」Tab 已推送实仓表：%d 行（%.1f KB）" % (
-                hn, len(json.dumps(hold_payload, ensure_ascii=False).encode("utf-8")) / 1024.0))
-        else:
-            print("  → 无实仓数据（data/_holdings.json 为空），跳过实仓推送")
-    except Exception as e:  # noqa: BLE001
-        print("  → 实仓表推送异常（不影响选股推送）: %s" % e)
     return ok
 
 
@@ -4138,12 +3826,6 @@ def _parse_last_push_at(rhythm):
 # 盘中轮推送策略：候选构成/实仓建议有变化才推且完整推（含与上轮重复入选的标的），
 # 无变化不推送（仍上传 COS）。守护/选股过程错误写入 _daemon_ops.jsonl。
 OPS_LOG = os.path.join(HERE, "_daemon_ops.jsonl")
-
-# 2026-09-24 用户：收盘后只发一次收盘总结。原本 15:10 有独立「收盘总结」(eod) +
-# 15:20 有「收盘复盘」(review)，收盘附近连发两条。现停用 15:10 独立收盘总结，
-# 仅保留 15:20 收盘复盘（表格化，含当日选股/板块判定/近5日巡诊/实仓镜像）作为
-# 唯一收盘推送。置 False 可恢复 15:10 收盘总结（与 15:20 复盘并存）。
-CLOSE_ONLY_REVIEW = True
 
 
 def ops_note(kind, msg):
@@ -5213,21 +4895,7 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
         push_channel.flush_pending()
     except Exception as e:  # noqa: BLE001
         log("启动冲刷积压异常: %s %s" % (type(e).__name__, e))
-    # ★ 2026-09-22 代码新鲜度守卫（见 _codeguard 模块头）
-    #   起因：改了推送表头但推送没变 —— 进程 09-20 启动，改动在 09-22，
-    #   Python 只在 import 那一刻读磁盘，长驻进程不会热重载。
-    #   危害不止表头：若改的是风控/止损而守护没重启，跑的还是旧规则。
-    try:
-        import _codeguard
-        _codeguard.snapshot("publish")      # 记下"我加载了哪些文件、当时 mtime"
-    except Exception as e:  # noqa: BLE001
-        log("代码守卫初始化失败（不影响运行）: %s" % e)
     while stop_check is None or not stop_check():
-        # 每轮开头：所加载的代码若被改动 → 原地自重启（os.execv，PID 不变）
-        try:
-            _codeguard.maybe_restart("publish", log=log)
-        except Exception:  # noqa: BLE001
-            pass
         now = datetime.datetime.now()
         # ── 非交易日（周末/节假日）：全天睡眠，醒在下一交易日 08:00 ──
         try:
@@ -5363,7 +5031,7 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                 if not run_self_review(log=log, stop_check=stop_check):
                     _interruptible_sleep(30, stop_check)
                 continue
-            if (not CLOSE_ONLY_REVIEW) and rhythm_need_flag("sum"):
+            if rhythm_need_flag("sum"):
                 if hm < 15 * 60 + 10:
                     _sleep_until(_today_at(15, 10), stop_check)
                     continue
@@ -5388,14 +5056,6 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                 continue
             # 15:20：收盘复盘（表格化）a 板块判定对错 / b 当日选股 / c 近5日巡诊 / d 实仓镜像
             if rhythm_need_flag("rev"):
-                # ★ 2026-09-23 加一道独立于 rhythm 的当日防重发 flag：rhythm 文件被删/
-                # 重置后同日会重复推送复盘（实测 09-23 收盘后连发）。当日永不重发。
-                _rev_flag = os.path.join(HERE, "_records", "_review_pushed_%s.flag"
-                                         % datetime.date.today().strftime("%Y%m%d"))
-                if not dry and os.path.isfile(_rev_flag):
-                    rhythm_mark_flag("rev")
-                    log("✓ 15:20 复盘当日已推送过（防重发 flag），跳过")
-                    continue
                 if hm < 15 * 60 + 20:
                     _sleep_until(_today_at(15, 20), stop_check)
                     continue
@@ -5403,15 +5063,20 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                     import _daily_intel
                     _rev_ok = _daily_intel.push_review(dry=dry, log=log)
                     if _rev_ok or dry:
-                        if not dry:
-                            try:
-                                os.makedirs(os.path.dirname(_rev_flag), exist_ok=True)
-                                with open(_rev_flag, "w", encoding="utf-8") as _rf:
-                                    _rf.write(datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
-                            except OSError:
-                                pass
                         rhythm_mark_flag("rev")
                         log("✓ 15:20 表格化复盘完成")
+                        # 2026-09-25 用户需求：收盘后为持仓票生成「次日做T交易范围」
+                        # （T-1 预测；次日开盘前用大盘缺口/板块情绪修正 = _t_range.refine）
+                        try:
+                            import _t_range
+                            _tout = _t_range.batch(save=True,
+                                                   log=lambda s: log("  做T计划" + s))
+                            if _tout.get("error"):
+                                log("做T计划生成跳过：%s" % _tout["error"])
+                            else:
+                                log("✓ 次日做T范围已生成 %d 只 → data/t_plans/" % len(_tout))
+                        except Exception as e:  # noqa: BLE001
+                            log("做T计划生成失败（不阻塞）：%s %s" % (type(e).__name__, e))
                     else:
                         # 2026-09-24 修复：复盘推送失败加次数上限，避免非交易时段无限重试刷屏
                         _rev_retry_flag = os.path.join(

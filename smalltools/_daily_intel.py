@@ -1527,13 +1527,9 @@ def push_review(dry=False, log=print):
     else:
         cfg = load_notify_cfg()
         try:
-            # 2026-09-23 原口径：股票 Tab 只收 盘中选股/盘中总结/盘外选股，复盘 relay=False 仅 push+。
-            # 2026-09-24 用户：收盘总结也要推到 APK「股票」Tab（与 push+ 同看）→ 改 relay=True。
-            # 表格图 / XLSX 由 APK 点「导出」按需获取（_msg_responder._handle_export）。
-            # 主推送（正文，含 relay 到 APK「股票」Tab）决定成功与否；
-            # 图片/XLSX 为附件，被 _no_attach.flag 跳过或发送失败时仅告警，
-            # 不因附件未发就把整条复盘判失败而触发无限重试（2026-09-24 修复）。
-            pushed = bool(push_channel.push(title, content, cfg, relay=True))
+            # 主推送（正文）决定成功与否；图片/XLSX 为附件，被 _no_attach.flag 跳过或
+            # 发送失败时仅告警，不因附件未发就把整条复盘判失败而触发无限重试（2026-09-24 修复）。
+            pushed = bool(push_channel.push(title, content, cfg))
             if png:
                 try:
                     push_channel.send_image(png, cfg)

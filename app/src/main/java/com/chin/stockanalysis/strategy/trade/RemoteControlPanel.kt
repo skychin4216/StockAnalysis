@@ -467,33 +467,16 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
-        val etPrice = EditText(context).apply {
-            hint = "最高单价"; textSize = 12f; isSingleLine = true
+        val etAmount = EditText(context).apply {
+            hint = "限制总价（0=不限制）"; textSize = 12f; isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or
                 android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         row.addView(swAuto)
         row.addView(etQty)
-        row.addView(etPrice)
+        row.addView(etAmount)
         box.addView(row)
-
-        // 第二行：单笔总价上限（股数×单价，0/空 = 不限制）
-        val row2 = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 6.dp(), 0, 0)
-        }
-        val etAmount = EditText(context).apply {
-            hint = "限制总价（0=不限制）"; textSize = 12f; isSingleLine = true
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
-                android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        }
-        row2.addView(etAmount)
-        box.addView(row2)
 
         val status = TextView(context).apply {
             text = "…读取中"; textSize = 11f
@@ -512,8 +495,6 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     .put("enabled", swAuto.isChecked)
                     .put("maxOrderQty",
                         etQty.text.toString().trim().toIntOrNull() ?: 500)
-                    .put("maxOrderPrice",
-                        etPrice.text.toString().trim().toDoubleOrNull() ?: 0.0)
                     .put("maxOrderAmount",
                         etAmount.text.toString().trim().toDoubleOrNull() ?: 0.0)
                 status.text = "保存中…"
@@ -537,11 +518,11 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { marginStart = 6.dp() }
-            setOnClickListener { loadGuard(swAuto, etQty, etPrice, etAmount, status) }
+            setOnClickListener { loadGuard(swAuto, etQty, etAmount, status) }
         })
         box.addView(btnRow)
         box.addView(status)
-        loadGuard(swAuto, etQty, etPrice, etAmount, status)
+        loadGuard(swAuto, etQty, etAmount, status)
         return box
     }
 
@@ -549,7 +530,6 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     private fun loadGuard(
         swAuto: android.widget.Switch,
         etQty: EditText,
-        etPrice: EditText,
         etAmount: EditText,
         status: TextView
     ) {
@@ -560,7 +540,6 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 if (j.optBoolean("ok") && g != null) {
                     swAuto.isChecked = g.optBoolean("enabled", false)
                     etQty.setText(g.optInt("maxOrderQty", 500).toString())
-                    etPrice.setText(g.optDouble("maxOrderPrice", 0.0).toString())
                     etAmount.setText(g.optDouble("maxOrderAmount", 0.0).toString())
                     status.text = "PC 当前：" + describeGuard(g)
                 } else {
@@ -575,11 +554,10 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     /** 把闸门 JSON 压成一行人话。 */
     private fun describeGuard(g: JSONObject?): String {
         if (g == null) return "—"
-        return "%s · 影子模式%s · 单笔≤%d股 · 单价≤%.2f · 总价≤%.0f · 每日≤%d笔（%s）".format(
+        return "%s · 影子模式%s · 单笔≤%d股 · 总价≤%.0f · 每日≤%d笔（%s）".format(
             if (g.optBoolean("enabled", false)) "自动买卖：开" else "自动买卖：关",
             if (g.optBoolean("dryRun", true)) "开" else "关",
             g.optInt("maxOrderQty", 0),
-            g.optDouble("maxOrderPrice", 0.0),
             g.optDouble("maxOrderAmount", 0.0),
             g.optInt("dailyMaxOrders", 0),
             g.optString("updatedAt", "未更新"),

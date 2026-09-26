@@ -14,7 +14,6 @@
 | `enabled` | 自动买卖总开关（关 = 任何自动下单都只记录） | false |
 | `dryRun` | 影子模式：仍走全流程但不真下单（先看几天信号质量） | true |
 | `maxOrderQty` | 单笔最大股数 | 500 |
-| `maxOrderPrice` | 单笔最高单价（防追高/防误填） | 50.0 |
 | `maxOrderAmount` | 单笔**总价**上限（股数×单价，0=不限制） | 0.0 |
 | `maxPositions` | 最多同时持仓只数 | 8 |
 | `maxSingleRatio` | 单票占总仓位上限 % | 20.0 |
@@ -43,7 +42,6 @@ DEFAULTS = {
     "allowBuy": True,
     "allowSell": True,
     "maxOrderQty": 500,        # 单笔最大股数
-    "maxOrderPrice": 50.0,     # 单笔最高单价
     "maxOrderAmount": 0.0,     # 单笔总价上限（0=不限制）
     "maxPositions": 8,         # 最多持仓只数
     "maxSingleRatio": 20.0,    # 单票占总仓位上限 %
@@ -52,7 +50,7 @@ DEFAULTS = {
 
 _BOOL_KEYS = {"enabled", "dryRun", "allowBuy", "allowSell"}
 _INT_KEYS = {"maxOrderQty", "maxPositions", "dailyMaxOrders"}
-_FLOAT_KEYS = {"maxOrderPrice", "maxOrderAmount", "maxSingleRatio"}
+_FLOAT_KEYS = {"maxOrderAmount", "maxSingleRatio"}
 
 
 def _coerce(key: str, raw):
@@ -102,11 +100,8 @@ def update(pairs: dict, by: str = "") -> dict:
         if k in ("updatedAt", "updatedBy"):
             continue
         cfg[k] = _coerce(k, v) if k in DEFAULTS else v
-    # 2026-09-26 保护：面板上把「单笔最高单价 / 最大股数」清空或填 0 时，
-    # `price > 0` 恒真 → **真实下单会被全部拒掉**（实测踩到 maxOrderPrice=0.0）。
-    # 0 / 负数一律视为"未设置"，回落到默认值。
-    if float(cfg.get("maxOrderPrice") or 0) <= 0:
-        cfg["maxOrderPrice"] = DEFAULTS["maxOrderPrice"]
+    # 2026-09-26 保护：面板上把「最大股数」清空或填 0 时，
+    # 一律视为"未设置"，回落到默认值。
     if int(cfg.get("maxOrderQty") or 0) <= 0:
         cfg["maxOrderQty"] = DEFAULTS["maxOrderQty"]
     return save(cfg, by=by)
@@ -133,9 +128,6 @@ def check_order(qty: int, price: float, kind: str = "buy") -> dict:
     if qty > cfg.get("maxOrderQty", 0):
         return {"ok": False, "reason": "超过单笔最大股数 %s（本次 %s）"
                 % (cfg.get("maxOrderQty"), qty), "dryRun": False}
-    if price > cfg.get("maxOrderPrice", 0):
-        return {"ok": False, "reason": "超过单笔最高单价 %s（本次 %.3f）"
-                % (cfg.get("maxOrderPrice"), price), "dryRun": False}
     max_amount = float(cfg.get("maxOrderAmount") or 0)
     if max_amount > 0 and qty * price > max_amount:
         return {"ok": False, "reason": "超过单笔总价上限 %s（本次 %.2f = %s×%.3f）"
