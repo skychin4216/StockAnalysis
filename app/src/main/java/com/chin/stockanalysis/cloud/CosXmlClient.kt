@@ -95,21 +95,20 @@ class CosXmlClient(
             req.setMaxKeys(pageSize.toLong())
             if (marker != null) req.setMarker(marker)
             val res = svc().getBucket(req)
-            // ⚠️ 该 SDK 版本的 `GetBucketResult` 取内容方法名不稳定（编译期 `bucketContents`
-            //    属性在本版本不存在）→ 用反射兜住；方法名/字段名不对就抛异常，
-            //    由调用方（CosRelayClient.listKeys）回退自研签名，不会静默返回空列表。
-            val raw = res.javaClass.getMethod("getBucketContents").invoke(res) as? List<*>
-                ?: emptyList<Any>()
-            val keys = raw.mapNotNull { item ->
-                runCatching {
-                    item?.javaClass?.getMethod("getKey")?.invoke(item) as? String
-                }.getOrNull()
-            }
-            out.addAll(keys)
-            if (keys.size < pageSize) break       // 最后一页
-            marker = keys.last()
+            // 该 SDK 的取数方式是**公开字段**（已核对 5.9.52 sources.jar）：
+            //   GetBucketResult.listBucket: ListBucket
+            //   ListBucket.contentsList: List<Contents>，Contents.key / lastModified / size
+            val lb = res?.listBucket ?: break
+            val items = lb.contentsList
+            if (items.isNullOrEmpty()) break
+            for (c in items) c?.key?.let { out.add(it) }
+            if (!lb.isTruncated) break            // 已到最后一页
+            val next = lb.nextMarker
+            if (next.isNullOrBlank() || next == marker) break
+            marker = next
             round++
         }
+        android.util.Log.d(TAG, "listKeys 成功(官方 SDK): $prefix → ${out.size} 个对象")
         out
     } catch (e: Exception) {
         android.util.Log.w(TAG, "listKeys 失败 $prefix: ${e.javaClass.simpleName}: ${e.message}")
@@ -165,6 +164,7 @@ class CosXmlClient(
             }
             return if (cfg.bucket.isBlank() || cfg.region.isBlank() ||
                 cfg.secretId.isBlank() || cfg.secretKey.isBlank()) {
+                android.util.Log.w(TAG, "of(): bucket/region/密钥为空 → 官方 SDK 不可用（回退自研签名）")
                 null
             } else {
                 CosXmlClient(ctx, cfg.bucket, cfg.region,

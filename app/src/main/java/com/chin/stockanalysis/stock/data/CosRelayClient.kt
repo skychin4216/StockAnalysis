@@ -157,18 +157,41 @@ object CosRelayClient {
     @Volatile
     private var sdkInitTried = false
 
+    /** 「SDK 不可用，全部回退自研」只提示一次，避免每次轮询刷屏。 */
+    @Volatile
+    private var sdkFallbackWarned = false
+
     private fun sdkClient(cfg: CloudSyncManager.CloudConfig): CosXmlClient? {
         sdkCli?.let { return it }
-        if (sdkInitTried) return null
         synchronized(this) {
-            if (sdkCli == null && !sdkInitTried) {
-                sdkInitTried = true
-                sdkCli = try {
-                    CosXmlClient.of(cfg)
-                } catch (e: Throwable) {
-                    android.util.Log.w("CosRelayClient", "CosXmlClient 初始化失败: ${e.message}")
-                    null
+            // ★ 2026-09-26 修并发竞态：原来 `if (sdkInitTried) return null` 在**锁外**，
+            //   于是 App 启动瞬间的多条协程里，线程 A 正在锁内构造 SDK 时，
+            //   线程 B 看到「sdkInitTried=true 且 sdkCli==null」就**静默返回 null → 回退自研
+            //   → 必然 403 SignatureDoesNotMatch**（日志特征：一次 403 + 紧接着多条 SDK put 成功）。
+            //   现在整个判断都在锁内，且先复查 sdkCli，初始化中的并发调用会**等锁**而不是误判。
+            sdkCli?.let { return it }
+            if (sdkInitTried) {
+                if (!sdkFallbackWarned) {
+                    sdkFallbackWarned = true
+                    android.util.Log.w(
+                        "CosRelayClient",
+                        "⚠ 官方 SDK 不可用 → 全部回退自研签名（该路径在 APK 侧会 403）"
+                    )
                 }
+                return null
+            }
+            sdkInitTried = true
+            sdkCli = try {
+                CosXmlClient.of(cfg)
+            } catch (e: Throwable) {
+                android.util.Log.w("CosRelayClient", "CosXmlClient 初始化失败: ${e.message}")
+                null
+            }
+            if (sdkCli == null) {
+                android.util.Log.w(
+                    "CosRelayClient",
+                    "⚠ CosXmlClient.of() 返回 null（context 未注入或 bucket/密钥为空）→ 回退自研签名"
+                )
             }
         }
         return sdkCli
@@ -289,6 +312,10 @@ object CosRelayClient {
     private fun listKeys(cfg: CloudSyncManager.CloudConfig, prefix: String): List<String> {
         // 2026-09-26：优先官方 SDK（自研 LIST 在 APK 侧 403 → 轮询永远发现不了 PC 的新应答）
         sdkClient(cfg)?.listKeys(prefix)?.let { return it }
+        android.util.Log.w(
+            "CosRelayClient",
+            "⚠ listKeys 回退自研签名（官方 SDK 不可用/失败）: $prefix —— 这条路会 403"
+        )
         val h = host(cfg)
         val now = System.currentTimeMillis() / 1000
         val params = mapOf("prefix" to prefix, "max-keys" to "1000")
