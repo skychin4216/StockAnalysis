@@ -15,6 +15,7 @@
 | `dryRun` | 影子模式：仍走全流程但不真下单（先看几天信号质量） | true |
 | `maxOrderQty` | 单笔最大股数 | 500 |
 | `maxOrderPrice` | 单笔最高单价（防追高/防误填） | 50.0 |
+| `maxOrderAmount` | 单笔**总价**上限（股数×单价，0=不限制） | 0.0 |
 | `maxPositions` | 最多同时持仓只数 | 8 |
 | `maxSingleRatio` | 单票占总仓位上限 % | 20.0 |
 | `dailyMaxOrders` | 每日最多下单笔数 | 5 |
@@ -43,6 +44,7 @@ DEFAULTS = {
     "allowSell": True,
     "maxOrderQty": 500,        # 单笔最大股数
     "maxOrderPrice": 50.0,     # 单笔最高单价
+    "maxOrderAmount": 0.0,     # 单笔总价上限（0=不限制）
     "maxPositions": 8,         # 最多持仓只数
     "maxSingleRatio": 20.0,    # 单票占总仓位上限 %
     "dailyMaxOrders": 5,       # 每日最多下单笔数
@@ -50,7 +52,7 @@ DEFAULTS = {
 
 _BOOL_KEYS = {"enabled", "dryRun", "allowBuy", "allowSell"}
 _INT_KEYS = {"maxOrderQty", "maxPositions", "dailyMaxOrders"}
-_FLOAT_KEYS = {"maxOrderPrice", "maxSingleRatio"}
+_FLOAT_KEYS = {"maxOrderPrice", "maxOrderAmount", "maxSingleRatio"}
 
 
 def _coerce(key: str, raw):
@@ -134,6 +136,10 @@ def check_order(qty: int, price: float, kind: str = "buy") -> dict:
     if price > cfg.get("maxOrderPrice", 0):
         return {"ok": False, "reason": "超过单笔最高单价 %s（本次 %.3f）"
                 % (cfg.get("maxOrderPrice"), price), "dryRun": False}
+    max_amount = float(cfg.get("maxOrderAmount") or 0)
+    if max_amount > 0 and qty * price > max_amount:
+        return {"ok": False, "reason": "超过单笔总价上限 %s（本次 %.2f = %s×%.3f）"
+                % (max_amount, qty * price, qty, price), "dryRun": False}
     return {"ok": True, "reason": "", "dryRun": bool(cfg.get("dryRun", True))}
 
 
