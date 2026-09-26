@@ -159,6 +159,22 @@ def _devices_with_inbox(cfg: Dict) -> List[str]:
     return sorted(devs)
 
 
+def _devices_with_box(cfg: Dict, box: str) -> List[str]:
+    """某箱体下出现过的设备。
+
+    清理 outbox 时要用：inbox 被清空后该设备就不再出现在 `_devices_with_inbox`
+    里了，只按 inbox 列设备会导致 outbox 永远清不到。
+    """
+    prefix = "%s/%s/" % (R.bridge_prefix(cfg), box.strip("/"))
+    devs = set()
+    for k in R.list_keys(cfg, prefix):
+        rest = k[len(prefix):] if k.startswith(prefix) else ""
+        parts = rest.split("/")
+        if len(parts) >= 2 and parts[0]:
+            devs.add(parts[0])
+    return sorted(devs)
+
+
 def scan_recent(cfg: Dict, st: Dict, dev: str, n: int = 30,
                 fresh_sec: int = 86400) -> List[Dict]:
     """兜底扫描：捞回「seq 回退」导致被游标跳过的新鲜消息。
@@ -198,7 +214,11 @@ def run_once(cfg: Dict, token: str, st: Dict, verbose: bool = True,
              devices: Optional[List[str]] = None) -> int:
     """处理一轮 inbox；返回本轮处理的消息数。"""
     handled = 0
-    for dev in (devices or _devices_with_inbox(cfg)):
+    # 设备集合 = inbox 里有消息的 ∪ outbox 里有应答的
+    # （后者用于清理：inbox 清空后设备就"消失"了，否则 outbox 永远清不到）
+    devs = devices or sorted(set(_devices_with_inbox(cfg))
+                             | set(_devices_with_box(cfg, "pc/outbox")))
+    for dev in devs:
         cur = int((st["cursors"] or {}).get(dev, -1))
         msgs, newcur, bad = R.drain_box(cfg, token, "pc/inbox", dev, cur)
         for k in bad:                      # 验签失败/损坏 → 隔离删除，防堆积
@@ -235,6 +255,19 @@ def run_once(cfg: Dict, token: str, st: Dict, verbose: bool = True,
                       % (env.get("method"), "OK" if ok else "FAIL",
                          time.time() - t0, "" if ok else "  " + str(err)[:80]))
         st["cursors"][dev] = max(cur, newcur)
+
+        # ── 滚动清理（2026-09-26 用户要求）──
+        # 保留「最近 3 天」+ 至少「最近 100 条」，总量硬上限 500 条，其余**批量删**。
+        # inbox 额外限制：只删 seq ≤ 已处理游标的（未处理的一条都不动，绝不丢命令）。
+        # 起因：中继箱从不清理，实测 pc/inbox/ 堆到 1001 条 → COS LIST 单次上限 1000
+        #       → 最新那条被截断漏掉，relay「本轮处理 0 条」、APK 等不到应答。
+        try:
+            R.prune_box(cfg, "pc/inbox", dev,
+                        after_seq=int(st["cursors"][dev]), verbose=verbose)
+            R.prune_box(cfg, "pc/outbox", dev, verbose=verbose)
+        except Exception as e:                               # noqa: BLE001
+            if verbose:
+                print("  ⚠ 清理 %s 失败(忽略本轮): %s" % (dev, e))
     if handled:
         save_state(st)
     return handled

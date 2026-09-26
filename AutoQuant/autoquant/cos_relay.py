@@ -22,6 +22,7 @@
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import json
@@ -31,6 +32,7 @@ import sys
 import re
 import time
 import uuid
+from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -268,6 +270,149 @@ def drain_box(cfg: Dict, token: str, box: str, device_id: str,
         msgs.append(obj)
         cursor = max(cursor, seq)
     return msgs, cursor, bad
+
+
+# ─────────────────────── 滚动清理（2026-09-26 用户要求）───────────────────────
+# 策略：**只保留「最近 N 天」+ 至少「最近 M 条」**，其余**批量删**。
+# 起因：中继箱从不清理，实测 pc/inbox/ 已堆到 1001 条，而 COS 单次 LIST 上限 1000
+#      → 最新那条被截断漏掉（relay「本轮处理 0 条」、APK 等不到应答）。
+PRUNE_KEEP_DAYS = 3          # 保留最近 3 天写入的
+PRUNE_KEEP_MIN = 100         # 且至少保留最近 100 条（3 天内不足时兜底，防误删在用的）
+PRUNE_MAX_KEEP = 500         # 总量硬上限：即使都在 3 天内，也只留最新 500 条（用户口径）
+PRUNE_BATCH = 1000           # COS DeleteMultipleObjects 单次上限
+
+
+def _parse_iso(s: str) -> float:
+    """`2026-09-26T10:38:33.000Z` → epoch 秒；解析失败返回 0.0（调用方按"不可判定"处理）。"""
+    txt = (s or "").strip()
+    for fmt in ("%Y-%m-%dT%H:%M:%S.%fZ", "%Y-%m-%dT%H:%M:%SZ"):
+        try:
+            return datetime.strptime(txt, fmt).timestamp()
+        except Exception:                                    # noqa: BLE001
+            continue
+    return 0.0
+
+
+def list_objects(cfg: Dict, prefix: str, max_keys: int = 1000,
+                 hard_limit: int = 20000) -> List[Tuple[str, float]]:
+    """列举 `(key, 最后修改时间 epoch)` —— 与 [list_keys] 同款 marker 分页。
+
+    多解析 `<LastModified>`：滚动清理要按「最近 N 天」判断，不能只看 key 序号。
+    """
+    out: List[Tuple[str, float]] = []
+    marker = None
+    guard = 0
+    while guard < 50:
+        params = {"prefix": prefix, "max-keys": str(max_keys)}
+        if marker:
+            params["marker"] = marker
+        status, _h, body = cos_utils.request(
+            cfg["secret_id"], cfg["secret_key"], cfg["bucket"], cfg["region"],
+            "get", "/", http_params=params, http_headers={"host": _host(cfg)})
+        if status != 200:
+            raise RuntimeError("COS LIST %s 失败 HTTP %s: %s" % (prefix, status, body[:200]))
+        text = body.decode("utf-8", "ignore")
+        chunks = re.findall(r"<Contents>(.*?)</Contents>", text, re.S)
+        for chunk in chunks:
+            mk = re.search(r"<Key>(.*?)</Key>", chunk)
+            if not mk:
+                continue
+            mt = re.search(r"<LastModified>(.*?)</LastModified>", chunk)
+            out.append((mk.group(1), _parse_iso(mt.group(1)) if mt else 0.0))
+        if len(chunks) < max_keys or len(out) >= hard_limit or not out:
+            break
+        marker = out[-1][0]
+        guard += 1
+    return out
+
+
+def delete_keys_batch(cfg: Dict, keys: List[str]) -> int:
+    """批量删除对象（COS DeleteMultipleObjects，单次 ≤1000 个），返回提交删除条数。
+
+    为什么不用逐条 DELETE：清理几百条要几百次请求（每次 ~100ms，会把 5 秒一轮的
+    轮询堵住）；批量接口一次提交，Quiet 模式只回失败项。
+    """
+    if not keys:
+        return 0
+    total = 0
+    for i in range(0, len(keys), PRUNE_BATCH):
+        chunk = keys[i:i + PRUNE_BATCH]
+        xml = ("<Delete><Quiet>true</Quiet>"
+               + "".join("<Object><Key>%s</Key></Object>" % k for k in chunk)
+               + "</Delete>").encode("utf-8")
+        headers = {
+            "host": _host(cfg),
+            "content-type": "application/xml",
+            "content-md5": base64.b64encode(hashlib.md5(xml).digest()).decode(),
+        }
+        status, _h, resp = cos_utils.request(
+            cfg["secret_id"], cfg["secret_key"], cfg["bucket"], cfg["region"],
+            "post", "/", http_params={"delete": ""},
+            http_headers=headers, body=xml)
+        if status not in (200, 204):
+            raise RuntimeError("COS 批量删除失败 HTTP %s: %s" % (status, resp[:200]))
+        total += len(chunk)
+    return total
+
+
+def prune_box(cfg: Dict, box: str, device_id: str,
+              keep_days: int = PRUNE_KEEP_DAYS, keep_min: int = PRUNE_KEEP_MIN,
+              max_keep: int = PRUNE_MAX_KEEP,
+              after_seq: Optional[int] = None, verbose: bool = False) -> int:
+    """滚动清理某箱体，保留规则 = **最近 keep_days 天 ∩ 最多 max_keep 条**，下限 keep_min 条。
+
+    即用户两条诉求合并：
+    - 「只保留最近 3 天 / 最近 100 条，其余批量删」
+    - 「超过 500 就清」→ 即使都还在 3 天内，总量也不超过 500 条（彻底避开 COS LIST 1000 上限）
+
+    安全边界：
+    - 最新 keep_min 条**永不删**（哪怕很旧）——覆盖 APK 90 秒等待窗口 + 兜底扫描窗口；
+    - `after_seq`（inbox 场景传"已处理游标"）：**只删 seq ≤ 该值的已处理消息**，
+      未处理的一条都不动，绝不丢命令；
+    - `LastModified` 解析失败的（0.0）按"不可判定"处理 → **不删**（保守优先）——
+      但如果是"总量超限"触发的补删，可能轮到它（因为此时优先保证不撞上限）。
+
+    @return 删除条数（0 = 没到阈值或无可删）
+    """
+    prefix = "%s/%s/%s/" % (bridge_prefix(cfg), box.strip("/"), device_id)
+    try:
+        objs = list_objects(cfg, prefix)
+    except Exception as e:                                   # noqa: BLE001
+        if verbose:
+            print("  ⚠ 清理 %s 列目录失败(忽略本轮): %s" % (box, e))
+        return 0
+    keep_min = max(int(keep_min), 1)
+    if len(objs) <= keep_min:
+        return 0
+    objs.sort(key=lambda t: parse_seq(t[0]))                 # 老 → 新
+    tail = objs[-keep_min:]                                  # 保底窗口（永不删）
+    protect = {k for k, _ in tail}
+    cutoff = time.time() - keep_days * 86400
+    victims = [k for k, mt in objs[:-keep_min]
+               if mt > 0 and mt < cutoff and k not in protect]
+    # ① 先按「超过 keep_days 天」挑出
+    # ② 再按「总量不超过 max_keep」补删：从剩下的最老者补，保证不撞 LIST 1000 上限
+    if max_keep and max_keep > keep_min:
+        remain = len(objs) - len(victims)
+        if remain > max_keep:
+            need = remain - max_keep
+            extra = [k for k, _ in objs[:-keep_min]
+                     if k not in victims and k not in protect][:need]
+            victims += extra
+    if after_seq is not None:
+        victims = [k for k in victims if parse_seq(k) <= after_seq]
+    if not victims:
+        return 0
+    try:
+        deleted = delete_keys_batch(cfg, victims)
+    except Exception as e:                                   # noqa: BLE001
+        if verbose:
+            print("  ⚠ 清理 %s 批量删除失败(忽略本轮): %s" % (box, e))
+        return 0
+    if verbose:
+        print("  🧹 清理 %s/%s：删 %d 条（保留最近 %d 天 + 至少 %d 条，原有 %d）"
+              % (box, device_id, deleted, keep_days, keep_min, len(objs)))
+    return deleted
 
 
 def send_msg(cfg: Dict, token: str, box: str, payload: Dict) -> str:
