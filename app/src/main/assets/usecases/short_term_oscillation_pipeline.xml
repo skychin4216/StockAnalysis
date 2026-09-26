@@ -47,17 +47,17 @@
     <Node id="n_bounce" name="跌后反弹加分" module="bounce_reversal" />
         <Node id="n_strict" name="均线粘合严选" module="strict_selection">
       <config>
-        <param name="useMA60" value="true" />
-        <param name="convergenceDurationDays" value="10" />
-        <param name="convergenceDurationRatio" value="0.8" />
-        <param name="requireChangePct" value="true" />
-        <param name="requireAboveAllMAs" value="true" />
-        <param name="swingLeftN" value="5" />
-        <param name="swingRightN" value="2" />
+        <param name="useMA60" value="false" />
+        <param name="convergenceDurationDays" value="5" />
+        <param name="convergenceDurationRatio" value="0.7" />
+        <param name="requireChangePct" value="false" />
+        <param name="requireAboveAllMAs" value="false" />
+        <param name="swingLeftN" value="7" />
+        <param name="swingRightN" value="3" />
         <param name="lookbackDays" value="60" />
-        <param name="quietVolumeRatio" value="1.0" />
+        <param name="quietVolumeRatio" value="0.8" />
         <param name="period" value="short" />
-      <param name="convergenceThreshold" value="4.0" /><param name="volumeBreakoutRatio" value="2.0" /><param name="minChangePct" value="1.0" /><param name="minDrawdownPct" value="10.0" /><param name="minPassCount" value="5" /><param name="requireThreeDayConfirm" value="false" /><param name="requireOpenBelowMAs" value="false" /><param name="requireCloseAboveConvergenceTop" value="true" /><param name="allowQuietRise" value="false" /><!-- v11: 企稳低吸旁路(连跌后3日不新低+低点抬高→免均线粘合, 2026-09-08, _stabilize_dip_stat.py) --><param name="allowStableDip" value="true" /><!-- v12: 强势延续旁路(多头排列+近20日高回撤≤nearHigh+量比≥volRatio+RSI6∈[lo,hi]→免粘合严选, 2026-09-10 改进B；PC 引擎 usecase_pipeline._strong_continuation 实现) --><param name="strongEnable" value="true" /><param name="strongRsiLo" value="55" /><param name="strongRsiHi" value="70" /><param name="strongNearHigh" value="3.0" /><param name="strongVolRatio" value="1.5" /><param name="strongScore" value="70" /></config>
+      <param name="convergenceThreshold" value="2.0" /><param name="volumeBreakoutRatio" value="2.0" /><param name="minChangePct" value="1.0" /><param name="minDrawdownPct" value="10.0" /><param name="minPassCount" value="5" /><param name="requireThreeDayConfirm" value="true" /><param name="requireOpenBelowMAs" value="false" /><param name="requireCloseAboveConvergenceTop" value="true" /><param name="allowQuietRise" value="false" /><!-- v11: 企稳低吸旁路(连跌后3日不新低+低点抬高→免均线粘合, 2026-09-08, _stabilize_dip_stat.py) --><param name="allowStableDip" value="false" /><!-- v12: 强势延续旁路(多头排列+近20日高回撤≤nearHigh+量比≥volRatio+RSI6∈[lo,hi]→免粘合严选, 2026-09-10 改进B；PC 引擎 usecase_pipeline._strong_continuation 实现) --><param name="strongEnable" value="true" /><param name="strongRsiLo" value="55" /><param name="strongRsiHi" value="70" /><param name="strongNearHigh" value="3.0" /><param name="strongVolRatio" value="1.5" /><param name="strongScore" value="70" /></config>
     </Node>
     <Node id="n_ancestral" name="大A祖训" module="ancestral_rules">
       <config><param name="holdingPeriod" value="SHORT" /></config>
