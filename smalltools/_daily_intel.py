@@ -1541,6 +1541,21 @@ def push_review(dry=False, log=print):
                     push_channel.send_file(xlsx_out, cfg)
                 except Exception as e:  # noqa: BLE001
                     log("复盘文件推送失败（不影响正文）：%s" % e)
+            # 2026-09-26 用户需求：收盘复盘长图之后再附「大盘4指数图」两张
+            # （① 起点归一化涨跌幅折线 ② 同轴真实点位日K蜡烛，Y 轴动态起点）
+            try:
+                import _index_market_chart as _imc
+                _idata = _imc.refresh()
+                for _pct in (True, False):
+                    try:
+                        _ok, _ipng = (_imc.render_pct_png(data=_idata)
+                                      if _pct else _imc.render_png(data=_idata))
+                        if _ok and os.path.isfile(_ipng):
+                            push_channel.send_image(_ipng, cfg)
+                    except Exception as _ie:  # noqa: BLE001
+                        log("复盘指数图(%s)推送失败: %s" % ("归一" if _pct else "日K", _ie))
+            except Exception as _ie:  # noqa: BLE001
+                log("复盘指数图刷新失败（不阻塞）: %s" % _ie)
         except Exception as e:  # noqa: BLE001
             err = repr(e)
             log("复盘推送失败：%s" % e)

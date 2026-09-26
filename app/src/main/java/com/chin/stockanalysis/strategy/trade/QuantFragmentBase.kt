@@ -160,6 +160,12 @@ abstract class QuantFragmentBase : Fragment() {
 
     /** 最近一次 Pipeline 选股结果（用于非交易时间显示「选股」区块） */
     protected var lastPickStocks: List<Triple<String, String, Int>> = emptyList()
+
+    /** 2026-09-26：把本周期 / ETF 选股结果转成模拟精选候选（按选股得分排序） */
+    protected fun getLastPickCandidates(): List<SimulatedPickEngine.SimCandidate> =
+        lastPickStocks.map { (code, name, score) ->
+            SimulatedPickEngine.SimCandidate(code = code, name = name, score = score)
+        }
     /**
      * 最近一次选股的「技术假设」11 列表数据（与工作台·ETF 页共用同一公共组件 [PickTechTable]）。
      * Pipeline 完成后取 [OrderGenerationResult.pickTechRows]；重启 App 后从 user_watchlist 恢复
@@ -333,8 +339,8 @@ abstract class QuantFragmentBase : Fragment() {
                 row.addView(nameCell)
                 // 买入日
                 row.addView(mkHoldingCell(ctx, o.buyDate.takeLast(5), 60, "#333333", 9f))
-                // 成本
-                row.addView(mkHoldingCell(ctx, "¥${"%.1f".format(o.buyPrice)}", 60, "#333333", 9f))
+                // 成本（2026-09-26 用户需求：股票价格保留 3 位小数）
+                row.addView(mkHoldingCell(ctx, "¥${"%.3f".format(o.buyPrice)}", 64, "#333333", 9f))
                 // 持仓：数量 + 天数
                 val buyDate = try { LocalDate.parse(o.buyDate) } catch (_: Exception) { LocalDate.now() }
                 val daysHeld = ChronoUnit.DAYS.between(buyDate, LocalDate.now()).toInt().coerceAtLeast(0)
@@ -1441,6 +1447,18 @@ abstract class QuantFragmentBase : Fragment() {
                     if (!isAdded) return@withContext
                     android.util.Log.i("QuantFragmentBase", "Pipeline 完成: selectedStocks=${r.selectedStocks.size} 只")
                     lastPickStocks = r.selectedStocks
+                    // 2026-09-26：APK 选股完成 → 自动精炼写入「apk 精选」(main) 账户
+                    // （三周期 + ETF全行业 + ETF top10 的并集，按得分取前 3 / 最多 5 日 / 同票不重复）
+                    try {
+                        val cands = getLastPickCandidates()
+                        if (cands.isNotEmpty()) {
+                            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                                SimulatedPickEngine.refine(requireContext(), "main", "apk", cands)
+                            }
+                        }
+                    } catch (e: Exception) {
+                        android.util.Log.w("QuantFragmentBase", "apk 精选精炼失败: ${e.message}")
+                    }
                     // 结果区「技术假设」表数据（Pipeline 已算好，UI 直接用；重启后按 DB 重建）
                     lastPickTechRows = r.pickTechRows
                     pickStockCodes = if (r.selectedStocks.isNotEmpty())

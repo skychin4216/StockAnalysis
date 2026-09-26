@@ -1,0 +1,5 @@
+node_modules/
+bridge.log
+bridge.err
+*.bak
+test_req.json

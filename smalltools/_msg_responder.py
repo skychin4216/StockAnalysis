@@ -40,6 +40,7 @@ import sys
 import time
 import datetime
 import threading
+import queue
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCK = os.path.join(HERE, "_msg_responder.lock")
@@ -148,6 +149,7 @@ class Responder:
         self.ack = ack
         from data_service import DataService  # noqa: PLC0415
         self.svc = DataService()
+        self._longq = LongTaskQueue(self)  # 后台长任务队列（回溯拟合等）
         try:
             from agent_loop import run_agent_plan  # noqa: PLC0415
             self.run_agent_plan = run_agent_plan
@@ -346,16 +348,33 @@ class Responder:
     # 并发上限：agent 分析是重 IO（LLM 多轮），同时最多 2 条，防 provider 打满
     _INFLIGHT = threading.Semaphore(2)
 
-    def _handle_safe(self, m: dict) -> None:
-        """线程包装：异常兜底并告知用户（2026-09-23 异步化）。
+    # ───────────────────────────────────────────────────────────────
+    # 命令分类：
+    #   quick —— 秒级~分钟级（确定性指令 / LLM 对话），走既有路径
+    #           （LLM 占 _INFLIGHT 槽，最多 2 并发）
+    #   long  —— 分钟~数十分钟（回溯拟合等重任务），进后台长任务队列：
+    #           不占 LLM 槽、串行执行（避免多任务压垮 PC）、结果回写 outbox
+    #           （APK 占位气泡原地更新）+ 顺带 relay 推「股票」Tab
+    # 设计目标：① 长任务先回"收到，正在执行…"占位，绝不卡 90s 轮询；
+    #          ② 长任务不占 _INFLIGHT，新来的快命令优先返回（互不影响）；
+    #          ③ 长任务串行，避免 PC 同时跑多个重任务。
+    # ───────────────────────────────────────────────────────────────
+    def classify(self, content: str):
+        c = (content or "").strip().lower()
+        # 长任务：回溯拟合 / 自拟合 / 回测 / walk-forward 等
+        if any(k in c for k in ("回溯拟合", "自拟合", "拟合", "回测", "selffit",
+                                "backtest", "walkforward", "walk forward", "滚动拟合")):
+            return "long", "selffit"
+        # 确定性指令（秒级，不进 LLM）
+        if c.startswith("/export") or _is_review_cmd(content) \
+           or c.startswith("/pushholdings") or content.strip() in ("推送实仓", "推送实仓到股票"):
+            return "quick", "deterministic"
+        return "quick", "llm"
 
-        背景：原先单线程逐条处理，实测一条 agent 卡死（LLM 无超时）把轮询线程
-        阻塞 2 小时+，期间所有 APK 指令零响应 —— 用户反馈「没反应/很久才反应」。
-        现拉到消息先 done_msg 占位（防重复拉取），再丢线程处理。
-        """
+    def _safe_handle(self, m: dict) -> None:
+        """线程包装：异常兜底并告知用户（2026-09-23 异步化）。"""
         try:
-            with Responder._INFLIGHT:
-                self.handle(m)
+            self.handle(m)
         except Exception as e:  # noqa: BLE001
             _log("单条处理失败: %s" % e)
             try:
@@ -378,11 +397,11 @@ class Responder:
                 pass
             return
 
-        # ① 统一秒级 ACK —— **所有指令（含确定性指令）**先回「正在分析 ...」。
-        #   ★ 2026-09-24 用户反馈：/pushholdings、/export 这类确定性指令原先在 ACK
-        #   之前 return，要跑 1~3 分钟（跑脚本/上传 COS）才有结果 → 用户以为没响应。
-        #   现统一先占位；APK 端在结果到达时**原地更新**该行（见 RemoteControlPanel
-        #   pendingAnalysisRefs），所以不会多出一条噪音。
+        # ① 分类（纯文本判断，无 IO）
+        ctype, kind = self.classify(content)
+
+        # ② 统一秒级 ACK —— 文本严格等于 APK 的 PC_ANALYZING 常量
+        #   （"收到，正在执行…"），APK 会把它当占位气泡、结果到达时原地替换。
         if self.ack:
             try:
                 self.svc.reply_msg(msg_id, "收到，正在执行…")
@@ -390,38 +409,27 @@ class Responder:
             except Exception as e:  # noqa: BLE001
                 _log("   ↳ ACK 失败（不影响后续）: %s" % e)
 
-        # ── 确定性指令（**不进 LLM**）：省 token，且结果必须可预期 ──
-        # 「上传哪个文件」这种事不该让模型决定 —— 模型可能选错、也可能编造路径。
+        # ③ 长任务 → 后台队列（不占 LLM 槽），由 worker 回写终态
+        if ctype == "long":
+            self._longq.submit(msg_id, content, kind)
+            return
+
+        # ── 确定性指令（不进 LLM）──
         if content.lower().startswith("/export"):
             self._handle_export(msg_id, content)
             return
-
-        # ★ 2026-09-23 新增：「复盘」指令路由。
-        #   起因：用户在 APK 发「帮我推送今天复盘结果」，但 responder **只有 /export
-        #   一条确定性指令**，其余一律丢给 LLM 当普通问答 —— 于是 AI 自己编了一段
-        #   「因 AKShare 数据源连接异常，无法生成复盘」的回复（实测复盘脚本可正常跑，
-        #   该说法不可信），而**真正的复盘从未被执行**。
-        #   这类「明确要求执行某个动作」的指令必须走确定性路由，结果才可预期。
         if _is_review_cmd(content):
             self._handle_review(msg_id, content)
             return
-
-        # ★ 2026-09-23：实仓一键推送（确定性指令，不进 LLM）。
-        #   用户需求 ③：实仓也要推送到 APK「股票」Tab，且填全主力/PE/PEG 等列。
         if content.lower().startswith("/pushholdings") or content.strip() in ("推送实仓", "推送实仓到股票"):
             self._handle_push_holdings(msg_id)
             return
 
-        # ② 真 AI 分析（ACK 已在上方统一发出）
+        # ④ 真 AI 分析（ACK 已发）
         if self.run_agent_plan is None:
             self.svc.reply_msg(msg_id, "⚠️ agent_loop 不可用，无法自动分析，请稍后在 PC 侧处理。")
             return
 
-        # ★ 2026-09-22 补对话上下文。
-        #   起因：用户连问几句后收到「我目前还未收到你提出的具体量化交易相关需求哦」
-        #   —— 因为原先每次提问都把**单条消息**当全新会话丢给 agent_loop，
-        #   AI 看不到前文，自然答"没收到你的问题"。
-        #   这里把最近几轮问答拼进 goal。注明"勿逐条复述"，避免 AI 把历史又念一遍。
         goal = content
         try:
             ctx = self._recent_context(exclude_id=msg_id)
@@ -433,12 +441,13 @@ class Responder:
             _log("   ↳ 上下文构建失败（按单条处理）: %s" % e)
 
         try:
-            result = self.run_agent_plan(
-                goal=goal,
-                provider_id=self.provider_id,
-                progress=lambda s: _log("   · %s" % str(s)[:120]),
-                max_turns=self.max_turns,
-            )
+            with Responder._INFLIGHT:
+                result = self.run_agent_plan(
+                    goal=goal,
+                    provider_id=self.provider_id,
+                    progress=lambda s: _log("   · %s" % str(s)[:120]),
+                    max_turns=self.max_turns,
+                )
         except Exception as e:  # noqa: BLE001
             try:
                 self.svc.reply_msg(msg_id, "⚠️ 处理异常：%s" % e)
@@ -460,6 +469,84 @@ class Responder:
             _log("💬 已回复 [%s]：%s" % (msg_id[:12], reply[:120].replace("\n", " ")))
         except Exception as e:  # noqa: BLE001
             _log("❌ 回复失败: %s" % e)
+
+    # ── 长任务：回溯拟合 ──
+    def _selffit_summary(self, out: str) -> str:
+        """从 _self_fit_pipeline 日志抠各阶段胜率/累计，拼摘要。"""
+        import re as _re
+        rows = []
+        period = ""
+        for ln in (out or "").splitlines():
+            hm = _re.search(r"\[(ultra_short|short)\]", ln)
+            if hm:
+                period = {"ultra_short": "超短", "short": "短线"}.get(hm.group(1), "")
+            m = _re.search(
+                r"(震荡|牛市|熊市)\s+--\s*订单=\s*(\d+)\s*模拟=\s*(\d+)\s*"
+                r"胜率=\s*([\d.]+)%\s*平均=\s*([+-]?[\d.]+)%\s*累计=\s*([+-]?[\d.]+)%", ln)
+            if m:
+                phase, _od, _sim, wr, avg, cum = m.groups()
+                rows.append("%s·%s 胜率%s%% 均%s%% 累计%s%%" % (period, phase, wr, avg, cum))
+        if rows:
+            return "\n".join(rows)
+        tail = [l for l in (out or "").splitlines() if l.strip()][-12:]
+        return ("（详情见 PC 日志）\n" + "\n".join(tail)) if tail else "（无输出）"
+
+    def _handle_selffit(self, msg_id: str, content: str) -> None:
+        """回溯拟合（长任务）：跑 _self_fit_pipeline.py --write，结果写回 XML 并推 APK。"""
+        import re as _re
+        import subprocess
+        months = None
+        mm = _re.search(r"(\d+)\s*个?月", content)
+        if mm:
+            months = int(mm.group(1))
+        bars = 125 if months is None else max(40, int(months * 21))
+        iters = int(os.environ.get("SELFFIT_ITERS_APK", "20"))
+        here = os.path.dirname(os.path.abspath(__file__))
+        aq = os.path.join(os.path.dirname(here), "AutoQuant")
+        save = os.path.join(here, "data", "_selffit_apk.json")
+        try:
+            self.svc.reply_msg(msg_id,
+                "🟡 回溯拟合已启动：窗口≈%s、迭代 %d 轮。处理中（预计数分钟~数十分钟），"
+                "结果会回到这条对话并更新「股票」Tab。" %
+                (("%d 个月" % months) if months else "默认", iters))
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-X", "utf8", "_self_fit_pipeline.py",
+                 "--write", "--recent-bars", str(bars), "--save", save, "--iters", str(iters)],
+                cwd=aq, capture_output=True, text=True, timeout=3600,
+                encoding="utf-8", errors="replace")
+            out = ((proc.stdout or "") + (proc.stderr or "")).strip()
+            summary = self._selffit_summary(out)
+            ok = proc.returncode == 0 and ("已写" in out or "最优" in out)
+            head = ("✅ 回溯拟合完成（窗口≈%d 交易日），参数已写回 XML：\n" % bars) if ok \
+                   else ("⚠️ 拟合脚本返回码 %s，请核对 PC 日志：\n" % proc.returncode)
+            final = head + summary
+            self.svc.reply_msg(msg_id, final)
+            # 顺带推「股票」Tab
+            try:
+                import push_channel as PC
+                try:
+                    from _daily_intel import load_notify_cfg
+                    cfg = load_notify_cfg()
+                except Exception:  # noqa: BLE001
+                    cfg = {}
+                PC.relay_push("【回溯拟合】选股参数已更新", summary, cfg,
+                              kind="candidates",
+                              payload={"type": "selffit", "window_bars": bars, "iters": iters})
+                _log("   ↳ selffit 结果已 relay 推送 APK")
+            except Exception as e:  # noqa: BLE001
+                _log("   ↳ selffit relay 推送失败: %s" % e)
+            _log("   ↳ 回溯拟合完毕 rc=%s" % proc.returncode)
+        except subprocess.TimeoutExpired:
+            self.svc.reply_msg(msg_id, "⚠️ 回溯拟合超时（>60 分钟），已放弃。")
+        except Exception as e:  # noqa: BLE001
+            try:
+                self.svc.reply_msg(msg_id, "⚠️ 回溯拟合异常：%r" % e)
+            except Exception:  # noqa: BLE001
+                pass
+            _log("   ↳ 回溯拟合异常: %r" % e)
 
     # ── 主循环 ──
     def run(self, poll: float, once: bool = False, hb: float = 600.0) -> None:
@@ -500,6 +587,42 @@ class Responder:
                      % (poll, idle_rounds))
                 last_hb = now
             time.sleep(poll)
+
+
+class LongTaskQueue:
+    """后台长任务队列：单 worker 串行执行，结果经 responder 回写 outbox。
+
+    APK 端把"收到，正在执行…"当占位气泡，结果到达时原地替换 —— 所以这里只需
+    保证：① 立即 ACK 占位（handle() 已发）② 后台跑、不阻塞快命令 ③ 终态回写 outbox。
+    """
+
+    def __init__(self, responder):
+        self.r = responder
+        self._q = queue.Queue()
+        self._worker = threading.Thread(target=self._loop, daemon=True)
+        self._worker.start()
+
+    def submit(self, msg_id, content, kind):
+        # ACK 已由 handle() 统一发出（"收到，正在执行…"），此处只入队
+        self._q.put((msg_id, content, kind))
+
+    def _loop(self):
+        while True:
+            msg_id, content, kind = self._q.get()
+            try:
+                _log("▶ 长任务开始: %s / %s" % (kind, (content or "")[:30]))
+                if kind == "selffit":
+                    self.r._handle_selffit(msg_id, content)
+                else:
+                    self.r.svc.reply_msg(msg_id, "⚠️ 未知长任务类型：%s" % kind)
+            except Exception as e:  # noqa: BLE001
+                try:
+                    self.r.svc.reply_msg(msg_id, "⚠️ 长任务执行异常：%r" % e)
+                except Exception:  # noqa: BLE001
+                    pass
+                _log("   ↳ 长任务异常: %r" % e)
+            finally:
+                self._q.task_done()
 
 
 def main() -> int:

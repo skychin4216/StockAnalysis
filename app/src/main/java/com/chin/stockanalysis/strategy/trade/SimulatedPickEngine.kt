@@ -1,0 +1,265 @@
+package com.chin.stockanalysis.strategy.trade
+
+import android.content.Context
+import android.util.Log
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import com.chin.stockanalysis.stock.database.StockDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+/**
+ * ## 模拟精选引擎（2026-09-26 用户需求 #2/#3）
+ *
+ * 「apk 精选」(main) 与「pc 精选」(quant_auto) 两个账户由本引擎自动管理，
+ * 不再手动重复录入（避免三个账户出现一模一样的数据）：
+ *
+ * - **写入**：每次选股完成后，把候选票按「选股得分」排序，**最多保留 3 只**；
+ * - **最多持有 5 个交易日**：超过 5 个交易日自动「清仓」并记录 5 日涨跌；
+ * - **同票不重复买入**：T+5 窗口内（含仍持有的）同代码不再入选，避免反复进出；
+ * - **5 日统计**：记录每只模拟票的买入价 / 卖出价 / 5 日涨跌幅，供账户页汇总展示。
+ *
+ * ### 设计取舍（规避 Room 迁移清库风险）
+ * 模拟精选的元数据（来源 / 得分 / 买入价 / 卖出价 / 盈亏）**不新增表字段**，
+ * 直接打包进 `real_positions.notes`（前缀 `SIMJSON::` 的 JSON）。
+ * `confirmClearRealPositions` 已改为按 `accountId` 清空，所以手动清掉这两个账户也安全。
+ *
+ * ### 数据源
+ * - apk 精选：APK 三周期 + ETF全行业 + ETF top10 选股结果的并集（[QuantFragmentBase] 选股完成时调用 [refine]）；
+ * - pc 精选：PC 端 `smalltools/_refine_picks.py` 产出 `pc_refined.json`，手机经 [consumePcRefined] 消费后写入。
+ */
+object SimulatedPickEngine {
+
+    private const val TAG = "SimulatedPickEngine"
+    const val MAX_HOLD = 3            // 单账户最多持有只数
+    const val MAX_HOLD_DAYS = 5       // 最多持有交易日
+    private const val SIM_QTY = 100   // 模拟买入股数（仅用于展示，非真实下单）
+    private const val SIM_PREFIX = "SIMJSON::"
+
+    /** 一只候选票 */
+    data class SimCandidate(
+        val code: String,
+        val name: String,
+        val score: Int,
+        val price: Double = 0.0
+    )
+
+    /** notes 中打包的模拟元数据 */
+    private data class SimMeta(
+        val src: String,
+        val score: Int,
+        val entry: Double,
+        val exit: Double = 0.0,
+        val pnl: Double? = null,
+        val exitDate: String? = null
+    )
+
+    // ── 工具 ──────────────────────────────────────────
+
+    private val DATE_FMT = DateTimeFormatter.ISO_LOCAL_DATE
+
+    private fun bare(code: String): String =
+        code.replace("sh", "", true).replace("sz", "", true).replace("bj", "", true)
+
+    private fun parseDate(s: String): LocalDate = try {
+        LocalDate.parse(s, DATE_FMT)
+    } catch (_: Exception) {
+        LocalDate.of(2000, 1, 1)
+    }
+
+    /** 区间内的交易日数量（跳过周末，近似；节假日未排除） */
+    private fun tradingDaysBetween(start: LocalDate, end: LocalDate): Int {
+        if (end.isBefore(start)) return 0
+        var cnt = 0
+        var d = start
+        while (!d.isAfter(end)) {
+            if (d.dayOfWeek != DayOfWeek.SATURDAY && d.dayOfWeek != DayOfWeek.SUNDAY) cnt++
+            d = d.plusDays(1)
+        }
+        return cnt
+    }
+
+    private suspend fun lastClose(db: StockDatabase, code: String): Double = try {
+        db.dailySnapshotDao().getByCode(code, 1).lastOrNull()?.close ?: 0.0
+    } catch (_: Exception) {
+        0.0
+    }
+
+    private fun packNotes(m: SimMeta): String =
+        SIM_PREFIX + JSONObject().apply {
+            put("src", m.src); put("score", m.score)
+            put("entry", m.entry); put("exit", m.exit)
+            if (m.pnl != null) put("pnl", m.pnl) else put("pnl", JSONObject.NULL)
+            put("exitDate", m.exitDate ?: "")
+        }.toString()
+
+    private fun parseSim(notes: String): SimMeta? {
+        if (!notes.startsWith(SIM_PREFIX)) return null
+        return try {
+            val j = JSONObject(notes.removePrefix(SIM_PREFIX))
+            SimMeta(
+                src = j.optString("src", "?"),
+                score = j.optInt("score", 0),
+                entry = j.optDouble("entry", 0.0),
+                exit = j.optDouble("exit", 0.0),
+                pnl = if (j.isNull("pnl")) null else j.optDouble("pnl"),
+                exitDate = j.optString("exitDate").ifEmpty { null }
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun isSim(notes: String) = notes.startsWith(SIM_PREFIX)
+
+    // ── 主流程 ────────────────────────────────────────
+
+    /**
+     * 把候选票精炼写入指定账户（apk精选=main / pc精选=quant_auto）。
+     * 规则：先处理到期清仓；账户已满（≥3 只持有）则跳过；否则按得分取前 N 只补足，
+     * 排除「5 交易日窗口内已持/已选」的同票。
+     */
+    suspend fun refine(
+        ctx: Context,
+        accountId: String,
+        source: String,
+        candidates: List<SimCandidate>
+    ) = withContext(Dispatchers.IO) {
+        if (candidates.isEmpty()) return@withContext
+        processExits(ctx, accountId)
+        val db = StockDatabase.getInstance(ctx)
+        val all = db.realPositionDao().getAllByAccount(accountId)
+        val today = LocalDate.now()
+        // 5 交易日窗口内出现过的代码（含仍持有 / 刚清仓）→ 不重复买入
+        val recentCodes = all.filter { tradingDaysBetween(parseDate(it.buyDate), today) <= MAX_HOLD_DAYS }
+            .map { bare(it.stockCode) }.toSet()
+        val activeCodes = all.filter { it.isActive }.map { bare(it.stockCode) }.toSet()
+        val activeCount = all.count { it.isActive }
+        if (activeCount >= MAX_HOLD) {
+            Log.i(TAG, "💡 $accountId 已满仓($activeCount/${MAX_HOLD})，跳过本次精炼")
+            return@withContext
+        }
+        val picks = candidates.filter { !recentCodes.contains(bare(it.code)) }
+            .sortedByDescending { it.score }
+            .take(MAX_HOLD - activeCount)
+        var added = 0
+        for (p in picks) {
+            val b = bare(p.code)
+            if (b in activeCodes) continue
+            val entry = if (p.price > 0) p.price else lastClose(db, p.code)
+            db.realPositionDao().insert(
+                RealPositionEntity(
+                    stockCode = p.code,
+                    stockName = p.name,
+                    quantity = SIM_QTY,
+                    avgBuyPrice = entry,
+                    buyDate = today.format(DATE_FMT),
+                    notes = packNotes(SimMeta(src = source, score = p.score, entry = entry)),
+                    isActive = true,
+                    accountId = accountId
+                )
+            )
+            added++
+            Log.i(TAG, "✅ $accountId 模拟买入 ${p.name}(${p.code}) 得分${p.score} 价${"%.3f".format(entry)}")
+        }
+        if (added > 0) Log.i(TAG, "📥 $accountId 本轮新增 $added 只，当前持有 ${activeCount + added} 只")
+    }
+
+    /** 处理到期：持有 >5 交易日的模拟票自动清仓并记录 5 日涨跌 */
+    suspend fun processExits(ctx: Context, accountId: String) = withContext(Dispatchers.IO) {
+        val db = StockDatabase.getInstance(ctx)
+        val today = LocalDate.now()
+        val todayStr = today.format(DATE_FMT)
+        for (p in db.realPositionDao().getAllByAccount(accountId)) {
+            if (!p.isActive || !isSim(p.notes)) continue
+            val held = tradingDaysBetween(parseDate(p.buyDate), today)
+            if (held <= MAX_HOLD_DAYS) continue
+            val exit = if (p.currentPrice > 0) p.currentPrice else p.avgBuyPrice
+            val entry = p.avgBuyPrice
+            val pnl = if (entry > 0) (exit - entry) / entry * 100 else 0.0
+            val meta = parseSim(p.notes)?.copy(exit = exit, pnl = pnl, exitDate = todayStr)
+                ?: SimMeta(src = "?", score = 0, entry = entry, exit = exit, pnl = pnl, exitDate = todayStr)
+            db.realPositionDao().updatePosition(
+                p.id, p.quantity, p.avgBuyPrice, p.stockName, p.sector, packNotes(meta), System.currentTimeMillis()
+            )
+            db.realPositionDao().markInactive(p.id)
+            Log.i(TAG, "🔚 $accountId ${p.stockName}(${p.stockCode}) 持有${held}日到期清仓 5日${"%+.2f".format(pnl)}%")
+        }
+    }
+
+    /** 账户页展示用：5 日模拟精选统计 */
+    suspend fun simStats(ctx: Context, accountId: String): String = withContext(Dispatchers.IO) {
+        val db = StockDatabase.getInstance(ctx)
+        val exited = db.realPositionDao().getAllByAccount(accountId)
+            .mapNotNull { if (isSim(it.notes)) parseSim(it.notes) else null }
+            .filter { it.exit > 0 && it.pnl != null }
+        if (exited.isEmpty()) return@withContext "📈 模拟精选：暂无到期记录"
+        val avg = exited.mapNotNull { it.pnl }.average()
+        val win = exited.count { (it.pnl ?: 0.0) > 0 }
+        val src = exited.first().src
+        "📈 模拟精选($src) 累计${exited.size}只 · 5日均${"%+.2f".format(avg)}% · 胜率${win * 100 / exited.size}%"
+    }
+
+    /**
+     * 消费 PC 端 [_refine_picks.py] 产出的 `pc_refined.json`（JSON 数组：
+     * [{code,name,score,price}, ...]），精炼写入 pc 精选(quant_auto)。
+     * @return 消费到的只数（0 表示无有效数据）
+     */
+    suspend fun consumePcRefined(ctx: Context, jsonText: String): Int = withContext(Dispatchers.IO) {
+        val arr = try {
+            JSONArray(jsonText)
+        } catch (_: Exception) {
+            Log.w(TAG, "pc_refined.json 解析失败")
+            return@withContext 0
+        }
+        val cands = mutableListOf<SimCandidate>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val code = o.optString("code")
+            if (code.isEmpty()) continue
+            cands.add(
+                SimCandidate(
+                    code = code,
+                    name = o.optString("name", code),
+                    score = o.optInt("score", 0),
+                    price = o.optDouble("price", 0.0)
+                )
+            )
+        }
+        if (cands.isEmpty()) return@withContext 0
+        refine(ctx, "quant_auto", "pc", cands)
+        cands.size
+    }
+
+    /**
+     * 从手机外部文件目录读取 PC 端产出的 `pc_refined.json` 并消费（消费后删除，避免重复）。
+     * 放置方式：PC 跑完 [_refine_picks.py] 后，把 `data/sim_picks/pc_refined.json`
+     * 通过 adb push 到 `Android/data/<pkg>/files/pc_refined.json`（生产环境改走云同步即可）。
+     * @return 消费到的只数
+     */
+    suspend fun consumePcRefinedFile(ctx: Context): Int = withContext(Dispatchers.IO) {
+        val candidates = listOf(
+            java.io.File(ctx.getExternalFilesDir(null), "pc_refined.json"),
+            java.io.File(ctx.filesDir, "sim_picks/pc_refined.json")
+        )
+        for (f in candidates) {
+            if (!f.exists() || f.length() == 0L) continue
+            return@withContext try {
+                val text = f.readText(Charsets.UTF_8)
+                f.delete()
+                val n = consumePcRefined(ctx, text)
+                Log.i(TAG, "📥 消费 pc_refined.json: $n 只已写入 pc 精选")
+                n
+            } catch (e: Exception) {
+                Log.w(TAG, "pc_refined.json 消费失败: ${e.message}")
+                0
+            }
+        }
+        0
+    }
+}

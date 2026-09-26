@@ -255,10 +255,10 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                     try {
                         val db = StockDatabase.getInstance(requireContext())
-                        val positions = db.realPositionDao().getAllActive()
-                        for (p in positions) {
-                            db.realPositionDao().delete(p)
-                        }
+                        // 2026-09-26 修复：原 getAllActive() 会清空【所有账户】，
+                        // 改为只清当前账号（accountId），避免误删 ID1 等其它券商持仓。
+                        val positions = db.realPositionDao().getAllActiveByAccount(accountId)
+                        db.realPositionDao().deleteByAccount(accountId)
                         withContext(Dispatchers.Main) {
                             refreshPositions()
                             statusTv.text = "✅ ${accountLabel} 已清空 (${positions.size} 只)"
@@ -592,6 +592,166 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
     }
 
     /**
+     * 📊 统一技术/基本面表（2026-09-26 用户需求 #4，列口径与盘中推送 `_publish_candidates` 统一表一致）
+     *
+     * 完整 29 列：名称/代码/主力成本/国家队/机构股/PE静/PB/营收%/净利%/ROE%/PEG/距60日高/今日/
+     * 所属ETF/趋势图谱/星后形态/RSI/MACD/OBV/KDJ/BOLL/均线粘合/换手/量比/VOL/趋势/合同/市值/备注。
+     *
+     * 数据来源（APK 端可算的优先；暂缺的以「—」占位）：
+     * - 技术列（RSI/MACD/OBV/KDJ/BOLL/均线粘合/距60日高/今日/趋势）：[PickTechTable] 由日K快照纯计算；
+     * - 国家队/机构股：复用 [PickTechTable] 的 `inst`（机构加仓/参与/散户）；
+     * - PE静/PB/换手/今日：real_positions 实仓同步字段；
+     * - ROE%：FundamentalsProvider 财务批量（报告期最新一期）；
+     * - 主力成本/营收%/净利%/PEG/市值/量比/VOL/所属ETF：APK 端暂以「—」占位（需芯片分布/财报/实时市值，下一轮接云推送补齐）。
+     */
+    private suspend fun renderUnifiedHoldingSection(
+        container: LinearLayout,
+        realPositions: List<RealPositionEntity>,
+        picks: List<com.chin.stockanalysis.stock.database.UserWatchlistEntity>,
+        db: StockDatabase,
+        skipRealtime: Boolean = false
+    ) {
+        val ctx = requireContext()
+        val seen = mutableSetOf<String>()
+        val rows = mutableListOf<UnifiedRow>()
+        for (rp in realPositions) {
+            val code = toPrefixedCode(rp.stockCode)
+            if (!seen.add(code)) continue
+            rows.add(UnifiedRow(code, rp.stockName, "持仓", rp))
+        }
+        for (pick in picks) {
+            val code = toPrefixedCode(pick.stockCode)
+            if (!seen.add(code)) continue
+            rows.add(UnifiedRow(code, pick.stockName, "入选", null))
+        }
+        if (rows.isEmpty()) return
+
+        // ROE 批量（best-effort，秒开模式跳过）
+        val roeMap = mutableMapOf<String, Double>()
+        if (!skipRealtime) {
+            try {
+                val codes = rows.map { it.code.replace("sh", "", true).replace("sz", "", true).replace("bj", "", true) }
+                val fin = com.chin.stockanalysis.strategy.data.FundamentalsProvider
+                    .fetchBulkFinance(codes.toSet(), maxPages = 2)
+                fin.forEach { (c, r) -> roeMap[c] = r.roe }
+            } catch (_: Exception) {
+            }
+        }
+
+        val head = listOf(
+            "名称", "代码", "主力成本", "国家队", "机构股", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
+            "距60高", "今日", "所属ETF", "趋势图谱", "星后形态", "RSI", "MACD", "OBV", "KDJ", "BOLL",
+            "均线粘合", "换手", "量比", "VOL", "趋势", "合同", "市值", "备注"
+        )
+        val w = intArrayOf(72, 60, 70, 84, 84, 52, 48, 52, 52, 50, 46, 58, 58, 70, 104, 76, 44, 76, 64, 84, 52, 58, 52, 48, 56, 104, 70, 70, 120)
+
+        val scroll = HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = true }
+        val table = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val hr = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 2, 0, 4)
+            setBackgroundColor(Color.parseColor("#E8EAF6"))
+        }
+        head.forEachIndexed { i, t -> hr.addView(mkUCell(ctx, t, w[i], "#283593", 9f, true)) }
+        table.addView(hr)
+
+        val U_UP = 0xFFFF5A5A.toInt()
+        val U_DOWN = 0xFF34C759.toInt()
+        val U_FLAT = 0xFF1A1A2E.toInt()
+        fun colorOf(idx: Int, v: String): Int = when (idx) {
+            3, 4 -> when { // 国家队 / 机构股
+                v == "✔" || v.startsWith("A") || v == "机构" -> U_UP
+                v.startsWith("C") -> U_DOWN
+                else -> U_FLAT
+            }
+            10 -> v.toDoubleOrNull()?.let { if (it > 15) U_UP else U_FLAT } ?: U_FLAT   // ROE%
+            11 -> if (v.startsWith("-")) U_UP else U_DOWN   // 距60高：高于高点=红(超买)，低于=绿
+            16 -> v.toDoubleOrNull()?.let { if (it < 30) U_DOWN else if (it > 70) U_UP else U_FLAT } ?: U_FLAT // RSI
+            17 -> if (v.contains("金叉") || v.contains("红柱")) U_UP
+            else if (v.contains("死叉") || v.contains("绿柱")) U_DOWN else U_FLAT          // MACD
+            19 -> { // KDJ：看 J
+                val j = "J(-?\\d+)".toRegex().find(v)?.groupValues?.get(1)?.toIntOrNull()
+                when { j != null && j > 100 -> U_UP; j != null && j < 0 -> U_DOWN; else -> U_FLAT }
+            }
+            20 -> v.removeSuffix("%").toDoubleOrNull()?.let { if (it > 100) U_UP else if (it < 0) U_DOWN else U_FLAT } ?: U_FLAT // BOLL %b
+            21 -> if (v == "粘合") U_UP else U_FLAT   // 均线粘合
+            25 -> if (v.contains("↑") || v.contains("上涨")) U_UP
+            else if (v.contains("↓") || v.contains("下跌")) U_DOWN else U_FLAT            // 趋势
+            else -> U_FLAT
+        }
+
+        for (r in rows) {
+            val tech = try { PickTechTable.buildRow(db, r.code, r.name, r.status, ctx) } catch (_: Exception) { null }
+            val inst = tech?.inst ?: "—"
+            val guojia = if (inst.contains("国家")) "✔" else if (inst.startsWith("A")) "机构" else "—"
+            val pe = r.pos?.pe ?: 0.0
+            val pb = r.pos?.pb ?: 0.0
+            val turnover = r.pos?.turnoverRate ?: 0.0
+            val cur = r.pos?.currentPrice ?: 0.0
+            val bare = r.code.replace("sh", "", true).replace("sz", "", true).replace("bj", "", true)
+            val roe = roeMap[bare] ?: 0.0
+            val note = (r.pos?.notes ?: "").let {
+                if (it.startsWith("SIMJSON::")) "模拟" else it.take(8)
+            }
+            val contract = (r.pos?.periodType ?: "").ifBlank { "—" }
+            val vals = listOf(
+                r.name, r.code.takeLast(6), "—", guojia, inst,
+                if (pe > 0) "%.1f".format(pe) else "—",
+                if (pb > 0) "%.2f".format(pb) else "—",
+                "—", "—",
+                if (roe > 0) "%.1f".format(roe) else "—",
+                "—",
+                "%.1f".format(tech?.dd60 ?: 0.0),
+                if (cur > 0) "%.3f".format(cur) else "%.3f".format(tech?.close ?: 0.0),
+                "—",
+                tech?.trend ?: "—",
+                tech?.kline ?: "—",
+                "%.0f".format(tech?.rsi6 ?: 50.0),
+                tech?.macd ?: "—",
+                tech?.obv ?: "—",
+                tech?.kdj ?: "—",
+                tech?.boll ?: "—",
+                tech?.maConv ?: "—",
+                if (turnover > 0) "%.2f".format(turnover) else "—",
+                "—", "—",
+                tech?.dir ?: "—",
+                contract, "—", note
+            )
+            val tr = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, 2, 0, 2)
+            }
+            vals.forEachIndexed { i, t -> tr.addView(mkUCell(ctx, t, w[i], "#%06X".format(0xFFFFFF and colorOf(i, t)), 8.5f, false)) }
+            table.addView(tr)
+        }
+        scroll.addView(table)
+        container.addView(TextView(ctx).apply {
+            text = "📊 统一技术/基本面（${rows.size} 只 · 持仓+选股，与盘中推送同口径）"
+            textSize = 12f; setTextColor(Color.parseColor("#283593"))
+            setPadding(0, 10, 0, 4)
+        })
+        container.addView(scroll)
+    }
+
+    private data class UnifiedRow(
+        val code: String, val name: String, val status: String, val pos: RealPositionEntity?
+    )
+
+    private fun mkUCell(ctx: android.content.Context, text: String, w: Int, color: String, size: Float, bold: Boolean): TextView {
+        return TextView(ctx).apply {
+            this.text = text
+            textSize = size
+            setTextColor(Color.parseColor(color))
+            if (bold) setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding((3 * ctx.resources.displayMetrics.density + 0.5f).toInt(), 2, (3 * ctx.resources.displayMetrics.density + 0.5f).toInt(), 2)
+            layoutParams = LinearLayout.LayoutParams(
+                (w * ctx.resources.displayMetrics.density + 0.5f).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            maxLines = 1
+        }
+    }
+
+    /**
      * @param skipRealtime true = **跳过实时行情请求**，只用本地 K 线/成本价渲染。
      *   2026-09-26 用于「秒开」：打开 App 时先渲染一版本地数据（毫秒级上屏），
      *   随后 refreshPositions 再取实时行情做正式渲染 —— 解决「持仓信息要很久才显示」。
@@ -761,6 +921,20 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             container.addView(rhTable)
         }
 
+        // ── 模拟精选 5 日统计（apk精选 / pc精选 账户）──
+        if (accountId == "main" || accountId == "quant_auto") {
+            try {
+                val statLine = SimulatedPickEngine.simStats(ctx, accountId)
+                container.addView(TextView(ctx).apply {
+                    text = statLine
+                    textSize = 11f
+                    setTextColor(Color.parseColor("#1565C0"))
+                    setPadding(0, 6, 0, 4)
+                })
+            } catch (_: Exception) {
+            }
+        }
+
         // ── 选股区（Pipeline 选出的股票） ──
         if (picks.isNotEmpty()) {
             container.addView(TextView(ctx).apply {
@@ -783,25 +957,10 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             }
         }
 
-        // ── 📊 技术指标（11 列，与三周期「当日选股·技术假设」、ETF 页同一公共组件 PickTechTable）──
-        // 2026-09-11 新增：实仓页同样给这张技术表，标题按用户口径统一叫「技术指标」。
-        // 数据 = 当前真实持仓（状态列「持仓」）+ 本次 Pipeline 选股（状态列「入选」），按代码去重、持仓优先。
-        val techRows = mutableListOf<PickTechRow>()
-        val seenCodes = mutableSetOf<String>()
-        for (rp in realPositions) {
-            val code = toPrefixedCode(rp.stockCode)   // PickTechTable 内部按带前缀 code 查 daily_snapshot
-            if (!seenCodes.add(code)) continue
-            PickTechTable.buildRow(db, code, rp.stockName, "持仓")?.let { techRows.add(it) }
-        }
-        for (pick in picks) {
-            val code = toPrefixedCode(pick.stockCode)
-            if (!seenCodes.add(code)) continue
-            PickTechTable.buildRow(db, code, pick.stockName, "入选")?.let { techRows.add(it) }
-        }
-        if (techRows.isNotEmpty()) {
-            android.util.Log.i(TAG, "📊 技术指标表: ${techRows.size} 行（持仓${realPositions.size} + 选股${picks.size}）")
-            renderPickTechSection(container, techRows, "📊 技术指标", "（${techRows.size} 只 · 持仓+选股）")
-        }
+        // ── 📊 统一技术/基本面表（2026-09-26 用户需求 #4：换成盘中推送那种格式）──
+        // 列：名称/代码/主力成本/国家队/PE静/PB/营收%/净利%/ROE%/PEG/市值/备注
+        // 数据 = 当前真实持仓 + 本次 Pipeline 选股，按代码去重、持仓优先。
+        renderUnifiedHoldingSection(container, realPositions, picks, db, skipRealtime)
 
         android.util.Log.i(TAG, "📋 buildRealHoldingReport DONE, childCount=${container.childCount}")
         return container

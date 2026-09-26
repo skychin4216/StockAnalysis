@@ -4600,9 +4600,15 @@ def _push_eod_summary(dry, use_ctx, log):
         cfg = load_notify_cfg()
         ok_txt = _push_wechat("📅 收盘总结 %s" % asof, content, cfg)
         if ok_txt:
-            # 收盘后附带「大盘4指数 起点归一化涨跌幅折线图」（图片单独一条，
-            # 企微机器人支持；失败仅留痕，不影响总结本体）
-            _push_market_image(log=log)
+            # 收盘后附带「大盘4指数图」两张：① 起点归一化涨跌幅折线 ② 同轴真实点位日K蜡烛
+            # （图片单独一条，企微机器人支持；失败仅留痕，不影响总结本体）
+            try:
+                import _index_market_chart as _imc
+                _idata = _imc.refresh()
+            except Exception:  # noqa: BLE001
+                _idata = None
+            _push_market_image(log=log, data=_idata, pct=True)
+            _push_market_image(log=log, data=_idata, pct=False)
         return ok_txt
     except Exception as e:  # noqa: BLE001
         log("收盘总结 推送失败：%s" % e)
@@ -4950,6 +4956,14 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                     _board_peg_report.run(dry=dry, log=log)
                 except Exception as e:  # noqa: BLE001
                     log("板块 PEG 早报失败（不阻塞后续盘段）：%s" % e)
+                # 2026-09-26 用户需求：盘前(08:00)推送也附带大盘4指数图（归一化 + 同轴日K）
+                try:
+                    import _index_market_chart as _imc
+                    _idata = _imc.refresh()
+                    _push_market_image(log=log, data=_idata, pct=True)
+                    _push_market_image(log=log, data=_idata, pct=False)
+                except Exception as _e:  # noqa: BLE001
+                    log("盘前指数图推送失败（不阻塞）: %s" % _e)
                 continue
             _sleep_until(_today_at(9, 0), stop_check)
             continue

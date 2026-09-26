@@ -97,6 +97,14 @@ interface RealPositionDao {
     @Query("SELECT * FROM real_positions WHERE isActive = 1 AND accountId = :accountId ORDER BY updatedAt DESC")
     suspend fun getAllActiveByAccount(accountId: String): List<RealPositionEntity>
 
+    /** 某账户全部记录（含已清仓），用于模拟精选的「5 日内不重复买入」与 5 日统计 */
+    @Query("SELECT * FROM real_positions WHERE accountId = :accountId ORDER BY updatedAt DESC")
+    suspend fun getAllByAccount(accountId: String): List<RealPositionEntity>
+
+    /** 删除某账户全部持仓（2026-09-26 修复：原 getAllActive() 会清掉所有账户） */
+    @Query("DELETE FROM real_positions WHERE accountId = :accountId")
+    suspend fun deleteByAccount(accountId: String)
+
     @Query("SELECT COUNT(*) FROM real_positions WHERE isActive = 1 AND accountId = :accountId")
     suspend fun getActiveCountByAccount(accountId: String): Int
 
