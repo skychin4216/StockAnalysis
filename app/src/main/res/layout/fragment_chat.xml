@@ -226,16 +226,8 @@
                 android:background="@drawable/bg_mode_inactive"
                 android:layout_marginEnd="6dp" />
 
-            <TextView
-                android:id="@+id/btnModeRemote"
-                android:layout_width="wrap_content"
-                android:layout_height="26dp"
-                android:gravity="center"
-                android:paddingHorizontal="10dp"
-                android:text="📡 远程"
-                android:textSize="11sp"
-                android:textColor="#666666"
-                android:background="@drawable/bg_mode_inactive" />
+            <!-- 2026-09-26：删除「📡 远程」按钮 —— 底栏已有独立「远程」Tab，
+                 对话页再放一个是重复入口（用户要求）。 -->
         </LinearLayout>
 
         <!-- 输入行：⚡ | 输入框 | 🎤 | +/↑ -->

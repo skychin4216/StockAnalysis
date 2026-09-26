@@ -153,8 +153,14 @@ def msg_key(prefix: str, box: str, device_id: str, seq: int, msg_id: str) -> str
 
 
 def parse_seq(key: str) -> int:
-    """从对象键尾部 `00000123-<msgId>.json` 解析 seq；失败返回 -1（供排序用）。"""
-    m = re.search(r"/(\d{8})-([0-9a-zA-Z]+)\.json$", key or "")
+    """从对象键尾部 `<seq>-<msgId>.json` 解析 seq；失败返回 -1（供排序用）。
+
+    ★ 2026-09-26 修：原来写死 `\\d{8}`（8 位零填充）。而 APK 侧 seq 已改为
+    **秒级时间戳（10 位）**，于是所有新命令都解析成 -1 → 在 `drain_box` 里
+    `-1 <= 游标` 恒成立 → **被当旧消息静默跳过**（PC 显示"本轮处理 0 条"、
+    手机一直等不到应答）。改为**任意位数**，与 msg_key 的 `%08d` 向后兼容。
+    """
+    m = re.search(r"/(\d+)-([0-9a-zA-Z]+)\.json$", key or "")
     return int(m.group(1)) if m else -1
 
 

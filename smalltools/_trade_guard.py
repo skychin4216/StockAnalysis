@@ -100,6 +100,13 @@ def update(pairs: dict, by: str = "") -> dict:
         if k in ("updatedAt", "updatedBy"):
             continue
         cfg[k] = _coerce(k, v) if k in DEFAULTS else v
+    # 2026-09-26 保护：面板上把「单笔最高单价 / 最大股数」清空或填 0 时，
+    # `price > 0` 恒真 → **真实下单会被全部拒掉**（实测踩到 maxOrderPrice=0.0）。
+    # 0 / 负数一律视为"未设置"，回落到默认值。
+    if float(cfg.get("maxOrderPrice") or 0) <= 0:
+        cfg["maxOrderPrice"] = DEFAULTS["maxOrderPrice"]
+    if int(cfg.get("maxOrderQty") or 0) <= 0:
+        cfg["maxOrderQty"] = DEFAULTS["maxOrderQty"]
     return save(cfg, by=by)
 
 

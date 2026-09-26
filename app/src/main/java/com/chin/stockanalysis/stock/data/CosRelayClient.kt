@@ -7,6 +7,7 @@ import com.chin.stockanalysis.cloud.CosXmlClient   // 2026-09-20：官方 COS SD
 import com.chin.stockanalysis.cloud.CosSigner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -54,6 +55,24 @@ object CosRelayClient {
     private const val KEY_LAST_OK = "last_ok_at"
     private const val KEY_PUSH_SEQ = "push_seq"
     private const val TOKEN_SALT = "sa-bridge-v1"
+
+    /** nextSeq 的进程内互斥（防同一秒内并发取到同一个计数）。 */
+    private val SEQ_LOCK = Any()
+
+    /** 等应答时"直读确定性应答键"的轮询间隔（O(1) 单次 GET，可以比旧通道快）。 */
+    private const val REPLY_POLL_MS = 500L
+
+    /** 兼容旧 PC 的 LIST-outbox 轮数上限（约前 3 秒）；新版 PC 上线后可删。 */
+    private const val LEGACY_OUTBOX_ROUNDS = 6
+
+    /**
+     * 推送游标的**进程级互斥**（2026-09-26 根治）。
+     *
+     * 面板的 3 秒循环与 `PcCandidatesDialog` 的 60 秒循环都会调 [fetchPushes]，
+     * 二者共用同一个 `push_seq` 游标 —— 并发拉取时谁先跑谁把游标推过，
+     * **另一方永远看不到那批消息**（"重复安全调用"在多消费者下不成立）。
+     */
+    private val pushMutex = kotlinx.coroutines.sync.Mutex()
 
     /** 签名覆盖字段及顺序 —— 与 Python `cos_relay.SIGN_FIELDS` 严格一致。 */
     private val SIGN_FIELDS = arrayOf(
@@ -103,11 +122,29 @@ object CosRelayClient {
         return "中继设备 ${deviceId(context)} · 上次通信 $when_"
     }
 
+    /**
+     * 命令序号（整套中继的基石：PC 侧靠它判「这条我处理过没有」）。
+     *
+     * ★ 2026-09-26 根治。原来是 SharedPreferences 自增计数，有两个致命缺陷：
+     *   ① 清 App 数据 / 重装 / 换机 → 计数归零 → **seq 回退**，而 PC 侧 `drain_box`
+     *      的规则是 `seq <= 游标 就跳过` → 回退后的新消息被**静默忽略**，
+     *      随后还会被 prune 当垃圾删掉（实测桶里出现过 18 个重复 seq）；
+     *   ② `getInt + putInt` 非原子，多协程并发会读到同一个值 → 重复 seq。
+     *
+     * 现改为「**持久化计数 + 当前秒级时间戳**取大者」：
+     *   - 时间戳天然单调、永不回退 → 彻底消灭"回退丢消息"；
+     *   - 同一秒内的多条命令靠持久化计数继续递增 → 不重复；
+     *   - 跨重启也单调（计数落盘；时间只会前进）。
+     * ⚠️ 仍为 Int（对齐 key 的 `%08d` 与 PC 的 parse_seq）；秒级时间戳 2038 年前安全。
+     */
     private fun nextSeq(context: Context): Int {
         val sp = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-        val n = sp.getInt(KEY_SEQ, 0) + 1
-        sp.edit().putInt(KEY_SEQ, n).apply()
-        return n
+        synchronized(SEQ_LOCK) {
+            val nowSec = (System.currentTimeMillis() / 1000).toInt()
+            val n = maxOf(sp.getInt(KEY_SEQ, 0) + 1, nowSec)
+            sp.edit().putInt(KEY_SEQ, n).apply()
+            return n
+        }
     }
 
     // ───────────────────────── 签名 ─────────────────────────
@@ -370,30 +407,64 @@ object CosRelayClient {
 
         putText(cfg, "$prefix/pc/inbox/$dev/${"%08d".format(seq)}-$msgId.json", env.toString())
 
+        // ───────────────────── 等应答（2026-09-26 根治）─────────────────────
+        // ① **首选：直读确定性应答键** `pc/reply/{dev}/{msgId}.json`
+        //    O(1) 单次 GET —— 不依赖 LIST、不受 COS 单次 1000 上限影响、
+        //    不与其它消费者抢游标（原来要 LIST 整个 outbox 再逐条 GET 找 replyTo）。
+        // ② **兼容旧 PC**（尚未写该键）：前 [LEGACY_OUTBOX_ROUNDS] 轮退回旧通道。
+        //    等新版 PC 全面上线后，这段可删。
+        val replyKey = "$prefix/pc/reply/$dev/$msgId.json"
         val outPrefix = "$prefix/pc/outbox/$dev/"
         val deadline = System.currentTimeMillis() + timeoutMs
+        var legacyRounds = LEGACY_OUTBOX_ROUNDS
         while (System.currentTimeMillis() < deadline) {
-            for (k in listKeys(cfg, outPrefix).sorted()) {
-                val txt = getText(cfg, k) ?: continue
-                val obj = try {
-                    JSONObject(txt)
-                } catch (_: Exception) {
-                    continue
-                }
-                if (obj.optString("replyTo") != msgId) continue
-                if (!obj.optBoolean("ok", false)) {
-                    throw RuntimeException(obj.optString("err").ifBlank { "PC 端执行失败" })
-                }
-                context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-                    .edit().putLong(KEY_LAST_OK, System.currentTimeMillis()).apply()
-                // 顺带上报心跳：PC 侧 relay_push 靠它把「选股完成」广播到本机
-                runCatching { beat(context) }
-                return@withContext obj.optJSONObject("data") ?: JSONObject()
+            val direct = runCatching { getText(cfg, replyKey) }.getOrNull()
+            if (direct != null) {
+                val obj = runCatching { JSONObject(direct) }.getOrNull()
+                if (obj != null) return@withContext finishReply(context, obj)
             }
-            delay(1200)
+            if (legacyRounds > 0) {
+                legacyRounds--
+                scanOutboxForReply(cfg, outPrefix, msgId)?.let {
+                    return@withContext finishReply(context, it)
+                }
+            }
+            delay(REPLY_POLL_MS)
         }
         throw RuntimeException("中继超时（${timeoutMs / 1000}s）：PC 端 relay_worker 未运行？")
     }
+
+    /**
+     * 消费一条应答（两条通道共用）：`ok=false` 抛错，成功则记 last_ok 并上报心跳。
+     * 心跳的意义：PC 侧 `relay_push` 靠它把「选股完成」广播到本机。
+     */
+    private suspend fun finishReply(context: Context, obj: JSONObject): JSONObject {
+        if (!obj.optBoolean("ok", false)) {
+            throw RuntimeException(obj.optString("err").ifBlank { "PC 端执行失败" })
+        }
+        context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+            .edit().putLong(KEY_LAST_OK, System.currentTimeMillis()).apply()
+        runCatching { beat(context) }
+        return obj.optJSONObject("data") ?: JSONObject()
+    }
+
+    /**
+     * 兼容通道：LIST outbox 逐条找 `replyTo == msgId`（旧版 PC 没有确定性应答键时用）。
+     *
+     * 这是"历史包袱"——O(n) 请求、会撞 COS 单次 LIST 1000 上限，故只在等待初期试有限几轮。
+     */
+    private fun scanOutboxForReply(
+        cfg: CloudSyncManager.CloudConfig,
+        outPrefix: String,
+        msgId: String
+    ): JSONObject? = runCatching {
+        for (k in listKeys(cfg, outPrefix).sorted()) {
+            val txt = getText(cfg, k) ?: continue
+            val obj = runCatching { JSONObject(txt) }.getOrNull() ?: continue
+            if (obj.optString("replyTo") == msgId) return obj
+        }
+        null
+    }.getOrNull()
 
     // ───────────────────────── 主动推送（P3） ─────────────────────────
 
@@ -440,7 +511,8 @@ object CosRelayClient {
         context: Context,
         limit: Int = 30,
         onEach: ((JSONObject) -> Unit)? = null,
-    ): List<JSONObject> = withContext(Dispatchers.IO) {
+    ): List<JSONObject> = pushMutex.withLock {
+        withContext(Dispatchers.IO) {
         val cfg = requireCfg(context)
         val dev = deviceId(context)
         val tok = token(cfg.secretKey)
@@ -477,6 +549,7 @@ object CosRelayClient {
             sp.edit().putLong(KEY_LAST_OK, System.currentTimeMillis()).apply()
         }
         out
+        }
     }
 
     /** 已消费到的最大推送 seq（-1 = 从未消费过）。 */

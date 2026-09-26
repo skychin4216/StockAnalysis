@@ -33,6 +33,25 @@ object PcBridgeClient {
     @Volatile
     private var appCtx: Context? = null
 
+    @Volatile
+    private var lastWarnAt = 0L
+
+    /**
+     * 限频告警（同一分钟内只打一次）。
+     *
+     * 2026-09-26：两个轮询循环原先都是 `catch (_: Exception) {}` **完全静默** ——
+     * 出问题（403/超时/COS 不可达）时界面上只看到"没反应"，日志里也什么都没有，
+     * 这正是之前"远程读取失败"查了很久的间接原因。现在至少留一行可检索的 W。
+     */
+    private fun warnThrottled(what: String, e: Throwable) {
+        val now = System.currentTimeMillis()
+        if (now - lastWarnAt < 60_000) return
+        lastWarnAt = now
+        android.util.Log.w(TAG_BRIDGE, "$what: ${e.javaClass.simpleName}: ${e.message}")
+    }
+
+    private const val TAG_BRIDGE = "PcBridgeClient"
+
     /** 绑定 Application Context（幂等；任意入口调用一次即可）。 */
     fun init(context: Context) {
         if (appCtx == null) appCtx = context.applicationContext
@@ -165,8 +184,10 @@ object PcBridgeClient {
                         last = json
                         onNew(json)
                     }
-                } catch (_: Exception) {
-                    // 联网不可达时静默，等待下个周期
+                } catch (e: Exception) {
+                    // 2026-09-26：不再完全静默 —— 静默会把真因藏住（用户报"远程读取失败"时
+                    // 这里曾把 403/超时全吞掉）。改成限频一行，便于排障又不刷屏。
+                    warnThrottled("候选轮询失败", e)
                 }
                 delay(WATCH_INTERVAL_MS)
             }
@@ -208,8 +229,8 @@ object PcBridgeClient {
                 try {
                     val list = fetchPushes()
                     if (list.isNotEmpty()) onPush(list)
-                } catch (_: Exception) {
-                    // 联网不可达时静默，等下个周期
+                } catch (e: Exception) {
+                    warnThrottled("推送轮询失败", e)
                 }
                 delay(PUSH_INTERVAL_MS)
             }

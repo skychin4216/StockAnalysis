@@ -217,7 +217,8 @@ def run_once(cfg: Dict, token: str, st: Dict, verbose: bool = True,
     # 设备集合 = inbox 里有消息的 ∪ outbox 里有应答的
     # （后者用于清理：inbox 清空后设备就"消失"了，否则 outbox 永远清不到）
     devs = devices or sorted(set(_devices_with_inbox(cfg))
-                             | set(_devices_with_box(cfg, "pc/outbox")))
+                             | set(_devices_with_box(cfg, "pc/outbox"))
+                             | set(_devices_with_box(cfg, "pc/reply")))
     for dev in devs:
         cur = int((st["cursors"] or {}).get(dev, -1))
         msgs, newcur, bad = R.drain_box(cfg, token, "pc/inbox", dev, cur)
@@ -240,12 +241,28 @@ def run_once(cfg: Dict, token: str, st: Dict, verbose: bool = True,
                 continue                   # 幂等：重复投递不重复执行
             t0 = time.time()
             ok, data, err = execute(env)
-            oseq = int((st["outSeq"] or {}).get(dev, -1)) + 1
+            # ★ 与 APK 侧的 seq 空间保持一致：APK 已改用秒级时间戳，若 PC 还从 1 递增，
+            #   会出现 `00001024-…` 排在 `1790393664-…` **之前** → seq 序/字典序错乱、
+            #   推送游标判断也会乱。故同样取「本端上一个 +1」与「当前秒级时间戳」的较大者。
+            oseq = max(int((st["outSeq"] or {}).get(dev, -1)) + 1, int(time.time()))
             resp = R.make_envelope(
                 "resp", env.get("method") or "", device_id=dev, seq=oseq,
                 reply_to=mid, ok=ok, data=data if isinstance(data, dict) else {"raw": data},
                 err=err)
             R.send_msg(cfg, token, "pc/outbox", resp)
+            # ★ 2026-09-26 根治（用户要求"一次性完整解决 APK↔PC 通信"）：
+            #   再写一份**确定性应答键** `{prefix}/pc/reply/{dev}/{msgId}.json`。
+            #   新版 APK 直接 GET「自己 msgId 那一个对象」即可拿到结果 —— 不再需要
+            #   「LIST 整个 outbox + 逐条 GET + 客户端匹配 replyTo」（那是 O(n) 请求、
+            #   会撞 COS LIST 单次 1000 上限、还要与其它消费者抢游标）。
+            #   outbox 保留双写，仅为兼容旧版 APK（下个版本可移除）。
+            if mid:
+                try:
+                    R.put_json(cfg, "%s/pc/reply/%s/%s.json"
+                               % (R.bridge_prefix(cfg), dev, mid), resp)
+                except Exception as e:                       # noqa: BLE001
+                    if verbose:
+                        print("  ⚠ 写确定性应答键失败(不影响 outbox 通道): %s" % e)
             st["outSeq"][dev] = oseq
             if mid:
                 st["processed"][mid] = time.time()
@@ -265,6 +282,8 @@ def run_once(cfg: Dict, token: str, st: Dict, verbose: bool = True,
             R.prune_box(cfg, "pc/inbox", dev,
                         after_seq=int(st["cursors"][dev]), verbose=verbose)
             R.prune_box(cfg, "pc/outbox", dev, verbose=verbose)
+            # 确定性应答键：每条命令只被读一次（读完即弃），同样按 3 天/100/500 滚动清理
+            R.prune_box(cfg, "pc/reply", dev, verbose=verbose)
         except Exception as e:                               # noqa: BLE001
             if verbose:
                 print("  ⚠ 清理 %s 失败(忽略本轮): %s" % (dev, e))

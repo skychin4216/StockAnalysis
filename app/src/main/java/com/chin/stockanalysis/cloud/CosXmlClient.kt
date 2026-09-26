@@ -139,7 +139,13 @@ class CosXmlClient(
             runCatching { tmp.delete() }
         }
     } catch (e: Exception) {
-        android.util.Log.w(TAG, "get 失败 $key: ${e.javaClass.simpleName}: ${e.message}")
+        // 2026-09-26：404（NoSuchKey）是**确定性应答键轮询期的正常情况**（PC 还没写完），
+        // 不当错误打 W —— 否则每 500ms 一条会刷满日志。真错误才留痕。
+        val msg = e.message ?: ""
+        val notFound = msg.contains("NoSuchKey") || msg.contains("404")
+        if (!notFound) {
+            android.util.Log.w(TAG, "get 失败 $key: ${e.javaClass.simpleName}: $msg")
+        }
         null
     }
 
