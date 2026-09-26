@@ -204,21 +204,13 @@ object TradeNotifier {
 
         // 逐条发送系统通知
         for ((idx, signal) in signals.withIndex()) {
-            val title = "${signal.signalType.label} — ${signal.stockName}(${signal.stockCode.takeLast(4)})"
-            val body = buildString {
-                appendLine("周期: $periodLabel")
-                appendLine("价格: ${"%.2f".format(signal.suggestedPrice)} → 目标 ${"%.2f".format(signal.targetPrice)}")
-                appendLine("数量: ${signal.quantity}股 | 预期: ${"%.2f%%".format(signal.expectedProfitPct)}")
-                // v5: 低吸/高抛区间（指导高弹性股票做T的执行区间）
-                if (signal.inLowZone && signal.lowZoneHigh > 0) {
-                    appendLine("🎯 低吸区: ${"%.2f".format(signal.lowZoneLow)}~${"%.2f".format(signal.lowZoneHigh)} 可大胆买")
-                } else if (signal.inHighZone && signal.highZoneLow > 0) {
-                    appendLine("🎯 高抛区: ${"%.2f".format(signal.highZoneLow)}~${"%.2f".format(signal.highZoneHigh)} 可大胆卖")
-                } else if (signal.lowZoneHigh > 0 || signal.highZoneLow > 0) {
-                    appendLine("区间: 低${"%.2f".format(signal.lowZoneLow)}~${"%.2f".format(signal.lowZoneHigh)} / 高${"%.2f".format(signal.highZoneLow)}~${"%.2f".format(signal.highZoneHigh)}")
-                }
-                append("原因: ${signal.reason}")
-            }
+            val title = "${signal.signalType.label} — ${signal.stockName}(${signal.stockCode.takeLast(6)})"
+            // 2026-09-26 用户需求：正文由 TTradeNotifyCard 组装成「富卡片」——
+            // 除原有的价格/数量/区间/原因外，补齐 股票名称+代码 / 趋势图 / RSI/SAR/MACD/OBV /
+            // VOL(量比·成交额) / 主力成本(20日VWAP) / 主力净流入 / 机构股 / 所属ETF，
+            // 口径与「盘中选股推送表」一致（见 TTradeNotifyCard 注释表格）。
+            val body = com.chin.stockanalysis.strategy.trade.TTradeNotifyCard
+                .build(appCtx, signal, periodLabel)
             val tag = "T_${signal.signalType.name}_${signal.stockCode}_${System.currentTimeMillis()}"
             send(appCtx, title, body.trim(), tag, KIND_T_TRADE)
             // 系统通知限流：避免短时间内大量推送
