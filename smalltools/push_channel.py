@@ -375,9 +375,11 @@ def _push_qqmail(title, content, cfg, attachments=None):
                        的唯一关键优势：能带附件**（附件走邮件服务器，不占 COS）。
     @return 是否成功（失败打印原因，不抛异常）
     """
-    if attach_disabled():
-        print("[附件已屏蔽] 跳过 QQ邮箱附件（_no_attach.flag）")
-        return False
+    # 2026-09-27 修正：附件屏蔽开关只该屏蔽【附件】，不该连带把纯文本邮件也掐掉。
+    # 此前只要 data/_no_attach.flag 存在，QQ邮箱整条通道（含纯文本兜底）都不可用。
+    if attachments and attach_disabled():
+        print("[附件已屏蔽] 跳过 QQ邮箱附件（_no_attach.flag），仅发正文")
+        attachments = None
     user = (cfg.get("qqmail_user") or "").strip()
     auth = (cfg.get("qqmail_auth") or "").strip()
     to = (cfg.get("qqmail_to") or user).strip()
