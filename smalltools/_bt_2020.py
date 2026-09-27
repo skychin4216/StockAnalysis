@@ -93,8 +93,9 @@ def build_asof_cache(cache, asof):
 class _Ctx:
     """最小化 PipelineContext mock，供扫描函数复用。"""
 
-    def __init__(self, cache):
+    def __init__(self, cache, asof=None):
         self.cache = cache
+        self.asof = asof
         self.notes = []
         self.stage_outputs = {}
         self.stages = {}
@@ -142,8 +143,11 @@ def collect_etf(asof_cache, asof, etf_type):
                topN=20, lookbackDays=20, industryOnly="true",
                baseThemes="宽基", excludeStar="true", minETF=1)
     node = type("N", (), {"id": "etf", "config": cfg})()
-    ctx = _Ctx(asof_cache)
-    out = up._etf_ambush_scan(ctx, node, {}, cfg, asof_cache,
+    ctx = _Ctx(asof_cache, asof)
+    p = dict(bull_min=2, bull_max=3, ma_s=5, ma_m=10, ma_l=20,
+             vol_expand=1.2, vol_expand_max=3.0, require_obv=True,
+             require_wash=True, dd_win=60, dd_lo=-25.0, dd_hi=-1.0, min_snaps=60)
+    out = up._etf_ambush_scan(ctx, node, p, cfg, asof_cache,
                               10, 3000, 20, 20)
     rows = out.get("rows") or []
     return [(_row_to_sig(r, asof), float(r.get("score") or 0.0)) for r in rows]
@@ -151,13 +155,15 @@ def collect_etf(asof_cache, asof, etf_type):
 
 def collect_ambush_hot(asof_cache, asof):
     """埋伏(热门板块)：_sector_ambush_signal(universe=hot_sector, 关资金流榜→纯动量历史可回测)。"""
+    if not _ensure_ambush_shims():
+        return []
     cfg = dict(universe="hot_sector", topSectors=10, inflowSectors=0, scanCap=600,
                topN=20, lookbackDays=20, bullMin=2, bullMax=3,
                maShort=5, maMid=10, maLong=20, volExpand=1.2, volExpandMax=3.0,
                requireObvUp="true", requireWash="true", ddWin=60,
                dd60Lo=-25, dd60Hi=-1, minSnapshots=60)
     node = type("N", (), {"id": "ambush", "config": cfg})()
-    ctx = _Ctx(asof_cache)
+    ctx = _Ctx(asof_cache, asof)
     out = up._sector_ambush_signal(ctx, node, None)
     rows = out.get("rows") or []
     return [(_row_to_sig(r, asof), float(r.get("score") or 0.0)) for r in rows]
@@ -165,34 +171,81 @@ def collect_ambush_hot(asof_cache, asof):
 
 # 周期股埋伏：需 shim _kline_store.load_store(切片) + board_index(当前成员近似) + 板块资金流(置空→全周期板块)
 import _kline_store as _KLINE  # noqa: E402
-_board_index_mod = None
-_board_index_cache = None
-try:
-    import _board_index as _board_index_mod  # noqa: E402
-except Exception:  # noqa: BLE401
-    _board_index_mod = None
+import types  # noqa: E402
+
+BOARD_JSON = os.path.normpath(os.path.join(
+    os.path.dirname(_HERE), "data", "board_index.json"))
+_ambush_injected = False
+
+
+def _ensure_ambush_shims():
+    """内存注入 hot_sector_config / _board_index 模块（派生自 data/board_index.json），
+    使生产扫描函数 _sector_ambush_signal / _cyc_ambush_compute 在缺静态配置时仍可回测。
+    不写仓库文件，仅注入 sys.modules。"""
+    global _ambush_injected
+    if _ambush_injected:
+        return True
+    if not os.path.exists(BOARD_JSON):
+        print(f"⚠ 缺 {BOARD_JSON}，埋伏(热门/周期) 跳过；请先 `python _build_board_index.py`")
+        return False
+    bj = json.load(open(BOARD_JSON, encoding="utf-8"))
+    bi = types.ModuleType("_board_index")
+    bi._board_index = lambda: bj
+    sys.modules["_board_index"] = bi
+    hsc = {}
+    for cat in ("industry", "concept", "subindustry"):
+        for sec, codes in (bj.get(cat) or {}).items():
+            hsc[sec] = {"sub_sectors": {sec: {"leaders": list(codes)}}}
+    hm = types.ModuleType("hot_sector_config")
+    hm.HOT_SECTOR_CONFIG = hsc
+    sys.modules["hot_sector_config"] = hm
+    _ambush_injected = True
+    return True
+
+
+def _proxy_board_flow(asof_cache):
+    """板块主力净流入历史代理：成分股近5日涨幅合计（方向一致、量级近似）。
+    历史板块资金流不可得，用此代理让 _cyc_ambush_compute 按本意选「有净流入的周期性板块」。
+    返回 {板块名: {"main_yi": float}}，键对齐 board_index.json 的板块名。"""
+    if not os.path.exists(BOARD_JSON):
+        return {}
+    bj = json.load(open(BOARD_JSON, encoding="utf-8"))
+    out = {}
+    for cat in ("industry", "concept", "subindustry"):
+        for sec, codes in (bj.get(cat) or {}).items():
+            yi = 0.0
+            for c in codes:
+                ent = asof_cache.get(c)
+                if not ent:
+                    continue
+                snaps = ent.get("snaps") or []
+                if len(snaps) < 6:
+                    continue
+                prev = snaps[-6]["close"] or 0
+                cur = snaps[-1]["close"] or 0
+                if prev:
+                    yi += (cur / prev - 1.0) * 100  # 近5日涨幅% 累加
+            if yi:
+                out[sec] = {"main_yi": yi}
+    return out
 
 
 def collect_ambush_cyc(asof_cache, asof):
     """埋伏(周期股)：_cyc_ambush_compute。
-    ⚠ 近似：板块资金流无历史→置空(退化为全周期性板块)；板块成分用当前 _board_index 近似。
+    ⚠ 近似：板块资金流无历史→用成分股近5日涨幅合计代理（方向一致）；板块成分用 _board_index 近似。
     kline 已切片(date<=asof)，CMF/VPA/OBV/筹码均为历史口径。"""
-    global _board_index_cache
-    if _board_index_mod is not None and _board_index_cache is None:
-        try:
-            _board_index_cache = _board_index_mod._board_index() or {}
-        except Exception:
-            _board_index_cache = {}
+    if not _ensure_ambush_shims():
+        return []
     cfg = dict(take=12, maxSectors=12, perSector=25)
     node = type("N", (), {"id": "cyc", "config": cfg})()
-    ctx = _Ctx(asof_cache)
-    # 临时 shim：kline_store 切片 + 板块资金流置空
+    ctx = _Ctx(asof_cache, asof)
+    # 临时 shim：kline_store 切片 + 板块资金流代理
     orig_load = _KLINE.load_store
     orig_ff = None
     try:
         _sff = __import__("_sector_fundflow")
         orig_ff = _sff.fetch_board_flow
-        _sff.fetch_board_flow = lambda: {}
+        _sff.fetch_board_flow = lambda: _proxy_board_flow(asof_cache)
     except Exception:
         _sff = None
     _KLINE.load_store = lambda: asof_cache
@@ -292,42 +345,56 @@ def main():
     if args.months > 0:
         wins = wins[:args.months]
 
+    # 锚点：4 周期用月度（信号频繁，月度代表性足）；ETF/埋伏用周度（稀有信号，月度易漏）
+    monthly_anchors = []
+    for wi, (ws, we) in enumerate(wins):
+        a = anchor_of(all_dates, ws, we)
+        if a and (wi % args.sample) == 0:
+            monthly_anchors.append(a)
+    WEEKLY_STEP = 5
+    weekly_anchors = [d for i, d in enumerate(all_dates)
+                      if _START <= date.fromisoformat(d) <= _END and (i % WEEKLY_STEP) == 0]
+    if args.sample > 1:
+        weekly_anchors = weekly_anchors[::args.sample]
+    monthly_set = set(monthly_anchors)
+
     # 结果聚合：res[type][mode] = list of rets
     res = {t: {m: [] for m in ("det", "raw", "llm")} for t in types}
     llm_skipped = False
     done = 0
-    for wi, (ws, we) in enumerate(wins):
-        asof = anchor_of(all_dates, ws, we)
-        if asof is None:
-            continue
-        if (wi % args.sample) != 0:
+    all_anchors = sorted(set(monthly_anchors) | set(weekly_anchors))
+    for asof in all_anchors:
+        is_monthly = asof in monthly_set
+        # 4 周期只在月度锚点跑；ETF/埋伏只在周度锚点跑
+        types_this = [t for t in types if (t in PERIODS_4) == is_monthly]
+        if not types_this:
             continue
         state = market_state(idx_snaps, asof, all_dates, date_to_idx)
         a_cache = build_asof_cache(cache, asof)
-        print(f"\n[{ws}~{we}] 锚点 {asof} 大盘 {state}")
+        cad = "M" if is_monthly else "W"
+        print(f"\n[{cad}] 锚点 {asof} 大盘 {state} | 类型 {','.join(types_this)}")
 
         # 1) 收集各类型信号
         typed = {}
-        if "超短" in types or "短线" in types or "中线" in types or "长线" in types:
-            for t in PERIODS_4:
-                if t in types:
-                    typed[t] = fix_buy_idx(
-                        collect_four(cache, all_dates, date_to_idx, t, asof, idx_snaps, state),
-                        date_to_idx)
-        if "ETF全景" in types or "全行业ETF" in types:
-            # _etf_ambush_scan 不分全景/全行业(同源)，一次扫描两份
+        four_types = [t for t in types_this if t in PERIODS_4]
+        if four_types:
+            for t in four_types:
+                typed[t] = fix_buy_idx(
+                    collect_four(cache, all_dates, date_to_idx, t, asof, idx_snaps, state),
+                    date_to_idx)
+        if "ETF全景" in types_this or "全行业ETF" in types_this:
             etf_pairs = fix_buy_idx(collect_etf(a_cache, asof, "ETF全景"), date_to_idx)
-            if "ETF全景" in types:
+            if "ETF全景" in types_this:
                 typed["ETF全景"] = etf_pairs
-            if "全行业ETF" in types:
+            if "全行业ETF" in types_this:
                 typed["全行业ETF"] = etf_pairs
-        if "埋伏热门" in types:
+        if "埋伏热门" in types_this:
             typed["埋伏热门"] = fix_buy_idx(collect_ambush_hot(a_cache, asof), date_to_idx)
-        if "埋伏周期" in types:
+        if "埋伏周期" in types_this:
             typed["埋伏周期"] = fix_buy_idx(collect_ambush_cyc(a_cache, asof), date_to_idx)
 
         # 2) 三口径 AI精选 + 生成订单 + 计收益
-        for t in types:
+        for t in types_this:
             pairs = typed.get(t, [])
             if not pairs:
                 continue
