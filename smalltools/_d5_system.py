@@ -46,8 +46,14 @@ DEF = dict(
     tp1=3.0,              # ⑤ 止盈减半(%)
     tp2=5.0,              # ⑤ 止盈清仓(%)
     maxHold=5,            # ⑤ 最多持有交易日（超短=3 / 短线=5；不是必须持有满，是上限）
-    winPct=0.2,           # 成功口径（用户 2026-09-27 定）：卖出价/买入价 ≥ 1.002（即 +0.2%）即算成功
-                          #   语义：这是**最低要求**（扣完摩擦后基本等于"不亏"）；口径越高越严格。
+    winPct=1.0,           # 成功口径（用户 2026-09-27 定）：卖出价/买入价 ≥ 1.01 算成功
+                          #   用户口径：首选 1.02 倍（1万赚200）；若胜率过低则放宽到 1.01 倍。
+                          #   实测（全历史 1819 笔，较高位卖）：1.02 倍仅 31.8%，1.01 倍 59.6%
+                          #   → 按用户授权取 1.01 倍。改 --win-pct 2 可回到 1.02 倍。
+    exitAt="close",       # 卖出价模型（用于到期清仓 / 时间止损等主动卖出）：
+                          #   close=收盘价（保守基准）
+                          #   mid  =(最高+收盘)/2（用户实际：预测后提前挂单，卖在当日较高位置）
+                          #   high =当日最高（乐观上限，需预测极准才成立）
 )
 
 
@@ -82,6 +88,21 @@ def _c(s):
 
 def _v(s):
     return float(s.get("volume") or 0)
+
+
+def exit_price(day, mode="close"):
+    """主动卖出价的成交价模型。
+
+    close = 收盘价（保守基准，不依赖任何预测能力）
+    mid   = (最高 + 收盘)/2 —— 对应"预测次日波动区间后提前挂单，卖在当日较高位置"
+    high  = 当日最高（乐观上限，只有预测极准时才成立，仅作敏感度参考）
+    """
+    c, h = _c(day), _h(day)
+    if mode == "high":
+        return h
+    if mode == "mid":
+        return (h + c) / 2.0
+    return c
 
 
 # ══════════════════ ① 大盘环境闸 ══════════════════
@@ -255,6 +276,7 @@ def simulate_d5(snaps, entry_idx, entry, p=None, start_k=1):
     """
     p = p or DEF
     mh = int(p.get("maxHold", 5))      # 最多持有交易日（超短3 / 短线5）
+    em = str(p.get("exitAt") or "close")   # 卖出价模型 close/mid/high
     qty = 1.0
     realized = 0.0
     halved = False
@@ -284,7 +306,7 @@ def simulate_d5(snaps, entry_idx, entry, p=None, start_k=1):
             stop_px = entry          # §4.5：+3% 减半后，剩余仓位止损上移至成本价
         # ③ 时间止损 / 止损上移（按当日收盘判定）
         if qty > 0:
-            pnl = (_c(d) / entry - 1) * 100
+            pnl = (exit_price(d, em) / entry - 1) * 100
             # §4.5：D+2 已盈利 → 止损上移至成本价，锁定不亏
             if k == 2 and pnl > 0:
                 stop_px = max(stop_px, entry)
@@ -296,10 +318,10 @@ def simulate_d5(snaps, entry_idx, entry, p=None, start_k=1):
                 return dict(ret=realized - COST, days=k, reason="时间止损D+3")
         # ④ 到期无条件清仓（超短 D+3 / 短线 D+5）
         if k == mh and qty > 0:
-            realized += qty * ((_c(d) / entry - 1) * 100)
+            realized += qty * ((exit_price(d, em) / entry - 1) * 100)
             return dict(ret=realized - COST, days=k, reason="D+%d清仓" % mh)
     if qty > 0:
         j = min(entry_idx + mh, len(snaps) - 1)
-        realized += qty * ((_c(snaps[j]) / entry - 1) * 100)
+        realized += qty * ((exit_price(snaps[j], em) / entry - 1) * 100)
         return dict(ret=realized - COST, days=last_k or mh, reason="D+%d清仓" % mh)
     return dict(ret=realized - COST, days=last_k or mh, reason="已平仓")

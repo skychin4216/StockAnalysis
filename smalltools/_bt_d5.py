@@ -363,7 +363,7 @@ def run(args):
                 q["stopLoss"] = sl
                 q["tp2"] = tp
                 q["tp1"] = min(tp, p["tp1"])
-                st = evaluate(signals, q)
+                st = evaluate(signals, q, win_pct=args.win_pct)
                 if st and st["n"] >= 20:
                     rows.append((sl, tp, st))
         if not rows:
@@ -386,7 +386,7 @@ def run(args):
                   (sl, tp, st["n"], st["win_rate"], st["avg"], st["pf"], st["hold"]))
         return
 
-    st = evaluate(signals, p)
+    st = evaluate(signals, p, win_pct=args.win_pct)
     if args.json:
         print(json.dumps({k: v for k, v in st.items() if k != "trades"}, ensure_ascii=False))
         return
