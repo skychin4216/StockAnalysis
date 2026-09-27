@@ -57,6 +57,8 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
     /** 多账号：当前持仓所属账户（main=量化持仓主账户；其余为其他券商/账号 ID1/ID2…） */
     private var accountId: String = "main"
     private var accountLabel: String = "量化持仓"
+    /** 最近一次保存是否命中「同票合并加仓」（用于提示文案） */
+    private var _lastMerged: Boolean = false
     private var hideTitle: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -460,6 +462,16 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             .show()
     }
 
+    /** 当前账号可见的持仓：严格按 accountId 过滤。
+     *
+     * 云端同步下来的历史记录 accountId 为空串 → 归入主账号(main)，否则主账号会看不到自己的票。
+     *
+     * 2026-09-27 修复：此前所有标签页都用 getAllActive()（**全账号**）取数，
+     * 导致 ID1 / ID2 / pc精选 / apk精选 显示的都是同一份全量持仓（用户反馈"三个都变成跟ID2一样"）。
+     */
+    private fun positionsOfAccount(all: List<RealPositionEntity>): List<RealPositionEntity> =
+        all.filter { it.accountId == accountId || (it.accountId.isBlank() && accountId == "main") }
+
     override fun refreshPositions() {
         android.util.Log.i(TAG, "🔄 refreshPositions START, isAdded=$isAdded")
         if (!isAdded) {
@@ -534,10 +546,9 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             db.strategyTradeOrderDao().getRecent(500)
         }.filter { it.status == "BUYING" || it.status == "PENDING" || it.status == "HOLDING" }
         val realPositions = withContext(Dispatchers.IO) {
-            // 2026-09-26：与 buildRealHoldingReport 同口径（getAllActive）。
-            // 若这里按 accountId 过滤，而云端同步下来的记录 accountId 为空 → 哈希看不到实仓，
-            // 清仓/加仓后哈希不变 → 命中「数据未变化」短路 → 股票不消失。
-            db.realPositionDao().getAllActive()
+            // 2026-09-27：改为按当前账号过滤（空 accountId 归主账号，见 positionsOfAccount）。
+            // 原 getAllActive() 取全账号 → 每个标签页都显示同一份数据。
+            positionsOfAccount(db.realPositionDao().getAllActive())
         }
         val pickDate = TradingDayPickerView.recentTradingDay(browsingDate).format(DATE_FMT)
         // 2026-09-24 多账号：选股（Pipeline 结果）仅主账户「量化持仓」展示；子账号靠 PC 推送
@@ -836,7 +847,8 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
 
         // 只读取真实持仓（去重：同一 stockCode 只保留最新一笔）
         val allRealPositions = withContext(Dispatchers.IO) {
-            db.realPositionDao().getAllActive()
+            // 2026-09-27：按当前账号取（原 getAllActive 取全账号 → 各标签页数据串成一样）
+            positionsOfAccount(db.realPositionDao().getAllActive())
         }
         android.util.Log.i(TAG, "📋 buildRealHoldingReport: DB raw — allRealPositions=${allRealPositions.size}")
         if (allRealPositions.isNotEmpty()) {
@@ -1262,16 +1274,39 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val db = StockDatabase.getInstance(ctx)
-                // 分配唯一 ID：避免 REPLACE 策略下 id=0 覆盖已有记录
-                val nextId = db.realPositionDao().getMaxId() + 1
-                android.util.Log.i(TAG, "📥 saveRealPosition: nextId=$nextId, inserting...")
-                val entity = RealPositionEntity(
-                    id = nextId,
-                    stockCode = code, stockName = name, quantity = qty,
-                    avgBuyPrice = price, buyDate = date, periodType = period,
-                    accountId = this@RealHoldingQuantFragment.accountId
-                )
-                db.realPositionDao().insert(entity)
+                // 2026-09-27：同账号同票**去重合并**（加仓语义）——
+                // 原实现无条件 insert，同一只票加两次会产生两行独立记录（数量/成本各算各的）。
+                // 现改为：数量相加，成本按成交金额加权平均。
+                val bare = code.replace(Regex("^(sh|sz|bj)"), "")
+                val same = db.realPositionDao().getAllActive().firstOrNull {
+                    it.stockCode.replace(Regex("^(sh|sz|bj)"), "") == bare &&
+                        (it.accountId == accountId || (it.accountId.isBlank() && accountId == "main"))
+                }
+                var merged = false
+                if (same != null) {
+                    val newQty = same.quantity + qty
+                    val newAvg = if (newQty > 0)
+                        (same.quantity * same.avgBuyPrice + qty * price) / newQty else price
+                    db.realPositionDao().updateQuantity(same.id, newQty, newAvg)
+                    if (name.isNotBlank() && name != same.stockName) {
+                        db.realPositionDao().updateStockName(same.id, name)
+                    }
+                    merged = true
+                    android.util.Log.i(TAG, "📥 saveRealPosition: 合并加仓 id=${same.id} " +
+                        "${same.quantity}@${same.avgBuyPrice} + $qty@$price → $newQty@$newAvg")
+                } else {
+                    // 分配唯一 ID：避免 REPLACE 策略下 id=0 覆盖已有记录
+                    val nextId = db.realPositionDao().getMaxId() + 1
+                    android.util.Log.i(TAG, "📥 saveRealPosition: nextId=$nextId, inserting...")
+                    val entity = RealPositionEntity(
+                        id = nextId,
+                        stockCode = code, stockName = name, quantity = qty,
+                        avgBuyPrice = price, buyDate = date, periodType = period,
+                        accountId = this@RealHoldingQuantFragment.accountId
+                    )
+                    db.realPositionDao().insert(entity)
+                }
+                _lastMerged = merged
                 android.util.Log.i(TAG, "📥 saveRealPosition: insert() returned, verifying...")
                 val afterInsert = db.realPositionDao().getAllActive()
                 android.util.Log.i(TAG, "📥 saveRealPosition: verify — DB now has ${afterInsert.size} active positions")
@@ -1280,7 +1315,12 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                         android.util.Log.w(TAG, "⚠️ saveRealPosition: fragment detached, skip refresh")
                         return@withContext
                     }
-                    Toast.makeText(ctx, "✅ 已添加 $name($code)", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        ctx,
+                        if (_lastMerged) "✅ 已合并加仓 $name($code)（数量相加、成本加权平均）"
+                        else "✅ 已添加 $name($code)",
+                        Toast.LENGTH_SHORT
+                    ).show()
                     if (qty < 100) {
                         Toast.makeText(ctx, "⚠️ 底仓不足 100 股，做T引擎可能无信号", Toast.LENGTH_SHORT).show()
                     }
@@ -1900,9 +1940,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                         // 2026-09-27 再修：云端同步下来的历史记录 accountId 为空字符串，
                         // 若严格按 accountId 过滤，主账号(main)导入时会看不到这些遗留记录
                         // → 走 insert 分支产生重复行。故空 accountId 视为归属主账号。
-                        val existingAll = db.realPositionDao().getAllActive().filter {
-                            it.accountId == accountId || (it.accountId.isBlank() && accountId == "main")
-                        }
+                        val existingAll = positionsOfAccount(db.realPositionDao().getAllActive())
                         android.util.Log.i(TAG, "📥 insertAll: account=$accountId existing active positions=${existingAll.size}")
                         val existingMap = existingAll
                             .groupBy { it.stockCode.replace(Regex("^(sh|sz|bj)"), "") }

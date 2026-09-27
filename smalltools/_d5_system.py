@@ -45,6 +45,8 @@ DEF = dict(
     stopLoss=-3.0,        # ⑤ 价格止损(%)
     tp1=3.0,              # ⑤ 止盈减半(%)
     tp2=5.0,              # ⑤ 止盈清仓(%)
+    maxHold=5,            # ⑤ 最多持有交易日（超短=3 / 短线=5；不是必须持有满，是上限）
+    winPct=2.0,           # 成功口径：卖出价/买入价 ≥ 1.02（即 +2%）即算成功
 )
 
 
@@ -251,6 +253,7 @@ def simulate_d5(snaps, entry_idx, entry, p=None, start_k=1):
     优先级：价格止损 > 时间止损 > 止盈；D+5 无条件清仓。
     """
     p = p or DEF
+    mh = int(p.get("maxHold", 5))      # 最多持有交易日（超短3 / 短线5）
     qty = 1.0
     realized = 0.0
     halved = False
@@ -258,7 +261,7 @@ def simulate_d5(snaps, entry_idx, entry, p=None, start_k=1):
     tp1_px = entry * (1 + p["tp1"] / 100.0)
     tp2_px = entry * (1 + p["tp2"] / 100.0)
     last_k = 0
-    for k in range(start_k, 6):
+    for k in range(start_k, mh + 1):
         j = entry_idx + k
         if j >= len(snaps):
             break
@@ -290,12 +293,12 @@ def simulate_d5(snaps, entry_idx, entry, p=None, start_k=1):
             if k == 3 and qty > 0 and pnl < 0:
                 realized += qty * pnl            # D+3 仍亏 → 清仓
                 return dict(ret=realized - COST, days=k, reason="时间止损D+3")
-        # ④ D+5 无条件清仓
-        if k == 5 and qty > 0:
+        # ④ 到期无条件清仓（超短 D+3 / 短线 D+5）
+        if k == mh and qty > 0:
             realized += qty * ((_c(d) / entry - 1) * 100)
-            return dict(ret=realized - COST, days=k, reason="D+5清仓")
+            return dict(ret=realized - COST, days=k, reason="D+%d清仓" % mh)
     if qty > 0:
-        j = min(entry_idx + 5, len(snaps) - 1)
+        j = min(entry_idx + mh, len(snaps) - 1)
         realized += qty * ((_c(snaps[j]) / entry - 1) * 100)
-        return dict(ret=realized - COST, days=last_k or 5, reason="D+5清仓")
-    return dict(ret=realized - COST, days=last_k or 5, reason="已平仓")
+        return dict(ret=realized - COST, days=last_k or mh, reason="D+%d清仓" % mh)
+    return dict(ret=realized - COST, days=last_k or mh, reason="已平仓")

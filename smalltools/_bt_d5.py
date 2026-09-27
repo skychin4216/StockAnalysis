@@ -163,8 +163,10 @@ def collect_from_ledger(cache, cdates, use_gates=True, periods=None, dip_pct=Non
         if open_px <= 0:
             continue
         nm = cache[c].get("name") or c
+        # 最多持有：超短 3 个交易日 / 短线 5 个交易日（不是必须持有满，是上限）
+        mh = 3 if r.get("period") == "超短" else 5
         if dip_pct is None:
-            signals.append((c, nm, cdates[c][ei], sn, ei, open_px, 0, 1.0))
+            signals.append((c, nm, cdates[c][ei], sn, ei, open_px, 0, 1.0, mh))
             continue
         # 水下低吸：以前一日收盘为水面，挂在 -dip 的限价单
         prev_close = d5._c(sn[i])
@@ -174,13 +176,13 @@ def collect_from_ledger(cache, cdates, use_gates=True, periods=None, dip_pct=Non
         filled = d5._l(sn[ei]) <= limit
         if split:
             # 分批建仓：一半开盘买（保证不踏空赢家）+ 一半挂低吸（拉低均价）
-            signals.append((c, nm, cdates[c][ei], sn, ei, open_px, 0, 0.5))
+            signals.append((c, nm, cdates[c][ei], sn, ei, open_px, 0, 0.5, mh))
             if filled:
-                signals.append((c, nm, cdates[c][ei], sn, ei, limit, 0, 0.5))
+                signals.append((c, nm, cdates[c][ei], sn, ei, limit, 0, 0.5, mh))
         else:
             if not filled:
                 continue                      # 没砸到挂单价 → 踏空，不成交
-            signals.append((c, nm, cdates[c][ei], sn, ei, limit, 0, 1.0))
+            signals.append((c, nm, cdates[c][ei], sn, ei, limit, 0, 1.0, mh))
     return signals, total
 
 
@@ -255,26 +257,36 @@ def collect_signals(cache, anchors, pool, cdates, sec2codes, p, mode):
                 ei, entry = i + 1, d5._c(sn[i + 1])
             if entry <= 0:
                 continue
-            # 与 ledger 口径一致：末位为资金权重 w（自生成信号全仓=1.0）
-            signals.append((c, cache[c].get("name") or c, dts[ei], sn, ei, entry, sk, 1.0))
+            # 与 ledger 口径一致：末两位为资金权重 w（自生成信号全仓=1.0）与 maxHold
+            signals.append((c, cache[c].get("name") or c, dts[ei], sn, ei, entry, sk, 1.0,
+                            int(p.get("maxHold", 5))))
     return signals, skipped
 
 
-def evaluate(signals, p):
-    """按给定出场参数模拟全部信号，返回统计 dict。"""
+def evaluate(signals, p, win_pct=None):
+    """按给定出场参数模拟全部信号，返回统计 dict。
+
+    win_pct：成功口径（%）。None 时取 p["winPct"]，默认 2.0 = 卖出价/买入价 ≥ 1.02。
+    用**毛收益**（ret+COST）比较，因为用户口径是"价格达到买入价的 1.02 倍"。
+    """
+    win_pct = float(p.get("winPct", 2.0)) if win_pct is None else float(win_pct)
     trades = []
-    for (code, name, buy, sn, ei, entry, sk, w) in signals:
-        r = d5.simulate_d5(sn, ei, entry, p=p, start_k=sk)
+    for (code, name, buy, sn, ei, entry, sk, w, mh) in signals:
+        q = dict(p)
+        q["maxHold"] = mh                      # 超短=3 / 短线=5（最多持有交易日）
+        r = d5.simulate_d5(sn, ei, entry, p=q, start_k=sk)
+        r["gross"] = r["ret"] + d5.COST        # 毛收益（未扣摩擦）
         trades.append(dict(code=code, name=name, buy=buy, ret=r["ret"],
-                           days=r["days"], reason=r["reason"], w=w))
+                           gross=r["gross"], days=r["days"], reason=r["reason"], w=w))
     n = len(trades)
     tw = sum(t["w"] for t in trades)
     if n == 0 or tw <= 0:
         return None
-    wins = [t for t in trades if t["ret"] > 1.0]           # 文档口径：净收益 > +1%
-    loss = [t for t in trades if t["ret"] <= 1.0]
-    ww = sum(t["w"] for t in trades if t["ret"] > 1.0)
-    wl = sum(t["w"] for t in trades if t["ret"] <= 1.0)
+    # 成功口径：毛收益 ≥ win_pct%（默认 2.0% = 价格达买入价 1.02 倍）
+    wins = [t for t in trades if t["gross"] >= win_pct]
+    loss = [t for t in trades if t["gross"] < win_pct]
+    ww = sum(t["w"] for t in wins)
+    wl = sum(t["w"] for t in loss)
     # 按【投入资金加权】（分批建仓时每笔权重不同）
     aw = sum(t["w"] * t["ret"] for t in wins) / ww if ww else 0.0
     al = abs(sum(t["w"] * t["ret"] for t in loss) / wl) if wl else 0.0
@@ -407,6 +419,10 @@ def main():
                     help="用生产真实选股台账(_pick_history)作信号源，而非自生成信号")
     ap.add_argument("--gates", default="on", choices=["on", "off"], help="是否启用挖掘出的闸门")
     ap.add_argument("--period", default="", help="台账周期过滤，如 超短,短线")
+    ap.add_argument("--win-pct", type=float, default=2.0,
+                    help="成功口径%%：卖出价/买入价 ≥ 1+winPct/100 算成功（默认2.0=1.02倍）")
+    ap.add_argument("--maxhold", type=int, default=5,
+                    help="自生成信号模式的最多持有交易日（ledger 模式自动按周期：超短3/短线5）")
     ap.add_argument("--dip", type=float, default=None,
                     help="水下低吸：以前收为水面挂在 -X%% 的限价单（如 -2 = 挂低2%%），仅砸到才成交")
     ap.add_argument("--belowcost", default=None, choices=["avg", "main"],
