@@ -1897,7 +1897,12 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                         // 若同 bareCode 已存在于 apk精选/pc精选/ID1，会命中 update 分支去
                         // updateQuantity(别的账号那一行) → 其它账号的数量/成本价被替换，且该票没进当前账号。
                         // 改为只取当前 accountId，账号之间互不影响。
-                        val existingAll = db.realPositionDao().getAllActiveByAccount(accountId)
+                        // 2026-09-27 再修：云端同步下来的历史记录 accountId 为空字符串，
+                        // 若严格按 accountId 过滤，主账号(main)导入时会看不到这些遗留记录
+                        // → 走 insert 分支产生重复行。故空 accountId 视为归属主账号。
+                        val existingAll = db.realPositionDao().getAllActive().filter {
+                            it.accountId == accountId || (it.accountId.isBlank() && accountId == "main")
+                        }
                         android.util.Log.i(TAG, "📥 insertAll: account=$accountId existing active positions=${existingAll.size}")
                         val existingMap = existingAll
                             .groupBy { it.stockCode.replace(Regex("^(sh|sz|bj)"), "") }

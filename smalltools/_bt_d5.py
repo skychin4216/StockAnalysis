@@ -112,7 +112,7 @@ def apply_gates(upto):
 
 
 def collect_from_ledger(cache, cdates, use_gates=True, periods=None, dip_pct=None,
-                        split=False, belowcost=None):
+                        split=False, belowcost=None, d0=None, d1=None):
     """用生产真实选股台账（_pick_history ledger，含真实入选日）做信号源。
 
     买入方式：
@@ -125,6 +125,11 @@ def collect_from_ledger(cache, cdates, use_gates=True, periods=None, dip_pct=Non
     total = 0                                    # 通过闸门、但未必成交的信号数（算成交率）
     for r in ph.load_ledger():
         if periods and r.get("period") not in periods:
+            continue
+        rd = str(r.get("date") or "")
+        if d0 and rd < d0:
+            continue                      # 只回溯指定区间（如"近一个月"）
+        if d1 and rd > d1:
             continue
         code = str(r.get("code") or "")
         nb = code[2:] if code[:2] in ("sh", "sz") else code
@@ -250,7 +255,8 @@ def collect_signals(cache, anchors, pool, cdates, sec2codes, p, mode):
                 ei, entry = i + 1, d5._c(sn[i + 1])
             if entry <= 0:
                 continue
-            signals.append((c, cache[c].get("name") or c, dts[ei], sn, ei, entry, sk))
+            # 与 ledger 口径一致：末位为资金权重 w（自生成信号全仓=1.0）
+            signals.append((c, cache[c].get("name") or c, dts[ei], sn, ei, entry, sk, 1.0))
     return signals, skipped
 
 
@@ -323,7 +329,8 @@ def run(args):
         periods = set(args.period.split(",")) if args.period else None
         signals, _total = collect_from_ledger(
             cache, cdates_all, use_gates=(args.gates == "on"), periods=periods,
-            dip_pct=args.dip, split=args.split, belowcost=args.belowcost)
+            dip_pct=args.dip, split=args.split, belowcost=args.belowcost,
+            d0=args.start, d1=args.end)
         skipped = 0
         if args.dip is not None and _total:
             print("💧 水下低吸 挂单 %.1f%%：挂出 %d 笔，成交 %d 笔（成交率 %.0f%%，踏空 %d 笔）"

@@ -40,7 +40,9 @@ class D5GateNode(
 
     companion object {
         private const val TAG = "D5GateNode"
-        private const val LOOKBACK = 70
+        // 2026-09-27 修正：必须 ≥120，否则 avgCost 的 takeLast(120) 只能拿到 70 根，
+        // 与 Python 端 _d5_avg_cost(window=120) 口径不一致 → 双端闸门判定结果不同。
+        private const val LOOKBACK = 125
     }
 
     private data class F(
