@@ -1893,8 +1893,12 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                     try {
                         val db = StockDatabase.getInstance(ctx)
                         // 读取现有持仓，建立 bareCode → entity 映射
-                        val existingAll = db.realPositionDao().getAllActive()
-                        android.util.Log.i(TAG, "📥 insertAll: existing active positions=${existingAll.size}")
+                        // 2026-09-27 修复：原 getAllActive() 取【全部账号】，导致在 ID2 导入他人持股时，
+                        // 若同 bareCode 已存在于 apk精选/pc精选/ID1，会命中 update 分支去
+                        // updateQuantity(别的账号那一行) → 其它账号的数量/成本价被替换，且该票没进当前账号。
+                        // 改为只取当前 accountId，账号之间互不影响。
+                        val existingAll = db.realPositionDao().getAllActiveByAccount(accountId)
+                        android.util.Log.i(TAG, "📥 insertAll: account=$accountId existing active positions=${existingAll.size}")
                         val existingMap = existingAll
                             .groupBy { it.stockCode.replace(Regex("^(sh|sz|bj)"), "") }
                             .mapValues { (_, list) -> list.maxByOrNull { it.id }!! }
@@ -1940,9 +1944,9 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                             db.realPositionDao().insertAll(uniquePositions)
                             android.util.Log.i(TAG, "📥 insertAll: insertAll() returned, verifying...")
 
-                            // 验证写入是否成功
-                            val afterInsert = db.realPositionDao().getAllActive()
-                            android.util.Log.i(TAG, "📥 insertAll: verify — DB now has ${afterInsert.size} active positions (was ${existingAll.size})")
+                            // 验证写入是否成功（同账号口径，避免被其它账号数量干扰判断）
+                            val afterInsert = db.realPositionDao().getAllActiveByAccount(accountId)
+                            android.util.Log.i(TAG, "📥 insertAll: verify — account=$accountId now has ${afterInsert.size} active positions (was ${existingAll.size})")
                         }
 
                         android.util.Log.i(TAG, "✅ DB write complete: updated=${updatedCount}, inserted=${insertedCount}, calling refreshPositions()")
