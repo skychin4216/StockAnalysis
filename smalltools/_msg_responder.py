@@ -548,6 +548,25 @@ class Responder:
                 pass
             _log("   ↳ 回溯拟合异常: %r" % e)
 
+    # ── 线程安全包装（2026-09-27 修复）──
+    def _handle_safe(self, m: dict) -> None:
+        """在工作线程内执行 handle()，捕获一切异常并记日志/回执。
+
+        2026-09-27 修复：run() 一直以 threading.Thread(target=self._handle_safe) 起线程，
+        但本方法**从未定义** —— 每条消息都抛 AttributeError，常驻应答被打挂，
+        APK/远程消息（如「你在干嘛」）无人应答且无任何提示。这里补上：
+        异常不再沉默，同时给对端回一条错误提示。
+        """
+        msg_id = (m.get("id") or "")
+        try:
+            self.handle(m)
+        except Exception as e:  # noqa: BLE001
+            _log("❌ 处理消息 %s 异常: %r" % (msg_id[:12], e))
+            try:
+                self.svc.reply_msg(msg_id, "⚠️ PC 处理该消息时出错：%r" % e)
+            except Exception:  # noqa: BLE001
+                _log("   ↳ 且回执也失败（消息桥不可用？）")
+
     # ── 主循环 ──
     def run(self, poll: float, once: bool = False, hb: float = 600.0) -> None:
         _log("应答器已启动 · 轮询 %.1fs · max_turns=%d · ack=%s"
