@@ -77,6 +77,70 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         uri?.let { processScreenshotOcr(it) }
     }
 
+    /** 表格(CSV)导入选择器（任务5：批量录入持仓） */
+    private val importTableLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri -> uri?.let { parseAndInsertHoldingsFromCsv(it) } }
+
+    /**
+     * 任务5：从 CSV 表格批量导入真实持仓。
+     * 约定列：代码,名称,数量,买入均价,买入日期(可空→最近交易日)
+     * 复用 RealPositionEntity + insertAll 链路（与 OCR 入库一致）。
+     */
+    private fun parseAndInsertHoldingsFromCsv(uri: android.net.Uri) {
+        val ctx = requireContext()
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val raw = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.readText() ?: ""
+                val lines = raw.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                if (lines.isEmpty()) {
+                    withContext(Dispatchers.Main) { Toast.makeText(ctx, "表格为空", Toast.LENGTH_SHORT).show() }
+                    return@launch
+                }
+                // 跳过表头（首行含「代码/名称/code」等非数字列）
+                val first = lines.first()
+                val dataLines = if (first.contains("代码") || first.contains("名称")
+                    || first.contains("code", true)) lines.drop(1) else lines
+                val db = StockDatabase.getInstance(ctx)
+                val baseId = db.realPositionDao().getMaxId()
+                val positions = mutableListOf<RealPositionEntity>()
+                var skipped = 0
+                dataLines.forEachIndexed { i, line ->
+                    val cols = line.split(",", "\t", ";").map { it.trim() }
+                    if (cols.size < 3) { skipped++; return@forEachIndexed }
+                    val codeRaw = cols[0]
+                    val name = if (cols.size >= 2) cols[1] else ""
+                    val qty = cols.getOrNull(2)?.toIntOrNull() ?: 0
+                    val price = cols.getOrNull(3)?.toDoubleOrNull() ?: 0.0
+                    if (codeRaw.isEmpty() || qty <= 0 || price <= 0.0) { skipped++; return@forEachIndexed }
+                    val date = cols.getOrNull(4)?.takeIf { it.matches(Regex("""\d{4}-\d{2}-\d{2}""")) } ?: TradingDayPickerView.recentTradingDay().toString()
+                    positions.add(RealPositionEntity(
+                        id = baseId + i + 1,
+                        stockCode = toPrefixedCode(codeRaw),
+                        stockName = name,
+                        quantity = qty,
+                        avgBuyPrice = price,
+                        buyDate = date,
+                        periodType = "",
+                        accountId = this@RealHoldingQuantFragment.accountId
+                    ))
+                }
+                if (positions.isNotEmpty()) db.realPositionDao().insertAll(positions)
+                withContext(Dispatchers.Main) {
+                    if (!isAdded) return@withContext
+                    Toast.makeText(
+                        ctx, "✅ 导入 ${positions.size} 只（跳过 $skipped 行）", Toast.LENGTH_SHORT
+                    ).show()
+                    refreshPositions()
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(ctx, "导入失败：${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
     override fun getQuantType() = "RealHolding"
 
     override fun onFittingClick() {
@@ -297,7 +361,8 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         val items = arrayOf(
             getString(com.chin.stockanalysis.R.string.real_holding_pipeline),
             getString(com.chin.stockanalysis.R.string.real_holding_manual_add),
-            getString(com.chin.stockanalysis.R.string.real_holding_ocr_import)
+            getString(com.chin.stockanalysis.R.string.real_holding_ocr_import),
+            "📋 导入表格(CSV)"
         )
         android.app.AlertDialog.Builder(requireContext())
             .setTitle(com.chin.stockanalysis.R.string.real_holding_build_title)
@@ -306,6 +371,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                     0 -> runRealHoldingPipeline()
                     1 -> showManualAddDialog()
                     2 -> screenshotPicker.launch("image/*")
+                    3 -> importTableLauncher.launch("*/*")
                 }
             }
             .show()
@@ -912,6 +978,28 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                         r, priceMap[r.stockCode]?.get(dates.lastOrNull() ?: "") ?: r.buyPrice
                     )
                 },
+                // 2026-09-27 用户需求：逐行刷新钮（↻）↔ 重新执行做T pipeline
+                refreshTAction = { r ->
+                    val pos = r.ref as? RealPositionEntity
+                    val code = pos?.stockCode ?: r.stockCode
+                    val qty = pos?.quantity ?: r.quantity
+                    android.util.Log.i(TAG, "🔄 refreshTAction: 重新生成做T信号 $code x$qty")
+                    viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                        try {
+                            val sigs = TTradeEngine(requireContext())
+                                .generateSignals(code, qty, "RealPosition")
+                            if (sigs.isNotEmpty()) {
+                                TTradeEngine(requireContext()).saveRecommendations(sigs, "REAL")
+                            }
+                            android.util.Log.i(TAG, "🔄 refreshTAction: 生成 ${sigs.size} 个做T信号")
+                        } catch (e: Exception) {
+                            android.util.Log.e(TAG, "🔄 refreshTAction failed: ${e.message}")
+                        }
+                        withContext(Dispatchers.Main) {
+                            if (isAdded) refreshPositions()
+                        }
+                    }
+                },
                 onNameClick = { row ->
                     com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
                         this@RealHoldingQuantFragment, row.stockCode, row.stockName, price = row.buyPrice
@@ -1091,7 +1179,8 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         }
         val dateInput = EditText(ctx).apply {
             hint = "买入日期（yyyy-MM-dd）"; inputType = android.text.InputType.TYPE_CLASS_TEXT
-            setText(LocalDate.now().toString())
+            // 2026-09-27 用户需求：默认显示「最近的交易日」而非当天
+            setText(TradingDayPickerView.recentTradingDay().toString())
             setPadding(8, 8, 8, 8)
         }
         val periodSpinner = Spinner(ctx).apply {

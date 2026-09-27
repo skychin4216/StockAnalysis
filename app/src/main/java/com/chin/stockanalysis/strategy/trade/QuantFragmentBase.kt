@@ -243,7 +243,8 @@ abstract class QuantFragmentBase : Fragment() {
             showClear: Boolean = true,
             onNameClick: ((HoldingRow) -> Unit)? = null,
             buyAction: ((HoldingRow) -> Unit)? = null,
-            clearOneAction: ((HoldingRow) -> Unit)? = null
+            clearOneAction: ((HoldingRow) -> Unit)? = null,
+            refreshTAction: ((HoldingRow) -> Unit)? = null
         ): View {
             val container = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
 
@@ -308,7 +309,7 @@ abstract class QuantFragmentBase : Fragment() {
             headerRow.addView(mkHoldingCell(ctx, "买入日", 60, "#666666", 10f, bold = true))
             headerRow.addView(mkHoldingCell(ctx, "成本", 60, "#666666", 10f, bold = true))
             headerRow.addView(mkHoldingCell(ctx, "持仓", 58, "#666666", 9f, bold = true))
-            headerRow.addView(mkHoldingCell(ctx, "操作", 76, "#666666", 9f, bold = true))
+            headerRow.addView(mkHoldingCell(ctx, "操作", 100, "#666666", 9f, bold = true))
             for (date in dates) headerRow.addView(mkHoldingCell(ctx, date.takeLast(5), 72, "#666666", 10f, bold = true))
             table.addView(headerRow)
 
@@ -351,7 +352,7 @@ abstract class QuantFragmentBase : Fragment() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER
                     layoutParams = LinearLayout.LayoutParams(
-                        (76 * ctx.resources.displayMetrics.density + 0.5f).toInt(),
+                        (100 * ctx.resources.displayMetrics.density + 0.5f).toInt(),
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     )
                 }
@@ -371,6 +372,14 @@ abstract class QuantFragmentBase : Fragment() {
                     opCell.addView(com.chin.stockanalysis.ui.CircleIconButton.create(
                         ctx, "×", "#616161", 10, 7f
                     ) { clearOneAction(o) }.apply {
+                        (layoutParams as LinearLayout.LayoutParams).marginStart = gap
+                    })
+                }
+                // 2026-09-27 用户需求：逐行「刷新」钮（↻），点击重新执行做T pipeline
+                if (refreshTAction != null) {
+                    opCell.addView(com.chin.stockanalysis.ui.CircleIconButton.create(
+                        ctx, "↻", "#1976D2", 10, 7f
+                    ) { refreshTAction(o) }.apply {
                         (layoutParams as LinearLayout.LayoutParams).marginStart = gap
                     })
                 }
@@ -2879,8 +2888,8 @@ abstract class QuantFragmentBase : Fragment() {
         val dateEt = android.widget.EditText(ctx).apply {
             hint = "买入日期 (yyyy-MM-dd)"
             setSingleLine()
-            val today = java.time.LocalDate.now().toString()
-            setText(today)
+            // 2026-09-27 用户需求：默认显示「最近的交易日」而非当天
+            setText(com.chin.stockanalysis.ui.TradingDayPickerView.recentTradingDay().format(DATE_FMT))
         }
 
         val periodSpinner = android.widget.ArrayAdapter<String>(

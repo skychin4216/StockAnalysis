@@ -33,6 +33,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.time.format.DateTimeFormatter
+import com.chin.stockanalysis.ui.TradingDayPickerView
 import java.util.Date
 import java.util.Locale
 
@@ -943,7 +945,9 @@ class EtfDipFragment : Fragment() {
         val costEt = field(costText)
         costEt.inputType = android.text.InputType.TYPE_CLASS_NUMBER or
             android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        // 2026-09-27 用户需求：默认显示「最近的交易日」而非当天
+        val today = TradingDayPickerView.recentTradingDay()
+            .format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
         val dateEt = field(existing?.buyDate ?: today)
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL

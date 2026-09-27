@@ -511,7 +511,7 @@ class SectorAmbushSignalNode(
         val hasFlow = cmf > 0.05 || volSkew > 0.55 || obvUp
         if (!hasFlow) return null
         if (factors.size < 3) return null
-        val score = 50.0 + kotlin.math.minOf(20.0, -dd) + factors.sumOf { it.second }
+        val score = 50.0 + minOf(20.0, -dd) + factors.sumOf { it.second }
         val reasons = factors.map { it.first }
         return JSONObject().put("code", code).put("name", name).put("sector", sectorName)
             .put("date", hist[last].date).put("close", round2(closes[last]))
