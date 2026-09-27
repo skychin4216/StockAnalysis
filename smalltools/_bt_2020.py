@@ -43,9 +43,125 @@ from _full_cycle_backtest import (load_cache, market_state, simulate_trade,  # n
                                   stats, sell_rule_for)
 from _pool_filters import extra_filter  # noqa: E402
 import usecase_pipeline as up  # noqa: E402
+# 维持口径（超短/短线 成功判定）：T+1~T+N 内 ≥1.02@10min 或 ≥1.01@30min 可兑现空间
+from _maintain_caliber import caliber_check, fetch_m5, _shift, DUAL_TIERS  # noqa: E402
 
 # 三口径 AI精选 的 take（与 APK AIPredictNode 默认一致）
 AI_TAKE = 5
+
+# ── 维持口径（超短/短线 成功判定，2026-09-27）─────────────────────────────
+# 判定：T+1~T+N（N=持有上限交易日）内，存在某价位「连续维持」可成交：
+#   A 档：连续 2 根 5 分钟K（=10 分钟）high ≥ base × 1.02
+#   B 档：连续 6 根 5 分钟K（=30 分钟）high ≥ base × 1.01
+# 任一档命中即记「可兑现空间成功」（base = 次日开盘，与实际买入价一致）。
+# 该口径只检验「选股是否给得出来空间」，与卖出时机无关，用于评估选股方案本身。
+CALIBER_WIN = {"超短": 3, "短线": 5}   # 维持窗口天数（= 持有上限交易日）
+_BS_SESSION = [None]                   # baostock 登录态（懒加载，单例）
+_CALIBER_CACHE = {}                    # (code, asof, win_days) → 判定结果
+_STORE_CACHE = [None]                  # 日K 代理用 store 缓存
+
+
+def _bs_login():
+    """懒登录 baostock（单例）；不可达返回 None 触发日K代理。"""
+    if _BS_SESSION[0] is not None:
+        return _BS_SESSION[0] or None
+    try:
+        import baostock as bs  # noqa: PLC0415
+    except ImportError:
+        print("⚠ 未安装 baostock（pip install baostock），维持口径回退日K代理")
+        _BS_SESSION[0] = False
+        return None
+    try:
+        lg = bs.login()
+    except Exception as e:  # noqa: BLE001
+        print("⚠ baostock 登录异常：%s，维持口径回退日K代理" % str(e)[:60])
+        _BS_SESSION[0] = False
+        return None
+    if lg.error_code != "0":
+        print("⚠ baostock 登录失败：%s，维持口径回退日K代理" % lg.error_msg)
+        _BS_SESSION[0] = False
+        return None
+    _BS_SESSION[0] = bs
+    return bs
+
+
+def caliber_eval(code, asof, base, win_days):
+    """双档维持口径判定（带缓存）。返回 dict(hit, ret, max_chg, first_day, note)。
+    ret = 100 命中 / 0 未命中（供 stats 直接算成功率）。"""
+    key = (code, asof, win_days)
+    c = _CALIBER_CACHE.get(key)
+    if c is not None:
+        return c
+    bs = _bs_login()
+    if bs is None:
+        res = _caliber_daily_proxy(code, asof, base, win_days)
+    else:
+        try:
+            by_day = fetch_m5(bs, code, _shift(asof, -3), _shift(asof, 10))
+        except Exception as e:  # noqa: BLE001
+            print("  ⚠ %s %s 5min 拉取异常: %s" % (code, asof, str(e)[:40]))
+            by_day = {}
+        if not by_day:
+            res = dict(hit=False, ret=0.0, max_chg=0.0, first_day=None, note="no_m5")
+        else:
+            r = caliber_check(by_day, asof, base, win_days=win_days)
+            if r is None:
+                res = dict(hit=False, ret=0.0, max_chg=0.0, first_day=None, note="asof_missing")
+            else:
+                res = dict(hit=r["hit"], ret=100.0 if r["hit"] else 0.0,
+                           max_chg=r["max_chg"], first_day=r["first_day"], note="ok")
+    _CALIBER_CACHE[key] = res
+    return res
+
+
+def _caliber_daily_proxy(code, asof, base, win_days):
+    """baostock 不可达时的日K 代理：D+1~D+N 任一日 high ≥ 1.02×base 即记命中
+    （代理较易的 A 档；仅无分钟数据时给趋势性估计，结论偏乐观需标注）。"""
+    global _STORE_CACHE
+    if _STORE_CACHE[0] is None:
+        from _kline_store import load_store  # noqa: PLC0415
+        _STORE_CACHE[0] = load_store()
+    snaps = (_STORE_CACHE[0].get(code) or {}).get("snaps") or []
+    dates = [s["date"] for s in snaps]
+    try:
+        i0 = dates.index(asof)
+    except ValueError:
+        return dict(hit=False, ret=0.0, max_chg=0.0, first_day=None, note="proxy_noasof")
+    win = snaps[i0 + 1: i0 + 1 + win_days]
+    hit, first, top = False, None, 0.0
+    for off, s in enumerate(win, 1):
+        h = s.get("high") or 0
+        if h > top:
+            top = h
+        if h >= base * 1.02:
+            hit = True
+            if first is None:
+                first = off
+    max_chg = (top / base - 1) * 100 if base else 0.0
+    return dict(hit=hit, ret=100.0 if hit else 0.0, max_chg=max_chg,
+                first_day=first, note="daily_proxy")
+
+
+def _caliber_trade(cache, all_dates, sig, win_days):
+    """维持口径版 simulate_trade：返回与 simulate_trade 同构 dict（ret=100/0），
+    额外带 caliber 明细。base = 次日开盘（与实际买入价一致）。"""
+    code, name, asof, buy_idx, state = sig
+    if buy_idx >= len(all_dates):
+        return None
+    bdate = all_dates[buy_idx]
+    snaps = cache.get(code, {}).get("snaps") or []
+    base = None
+    for s in snaps:
+        if s["date"] == bdate:
+            base = s.get("open")
+            break
+    if not base or base <= 0:
+        return None
+    r = caliber_eval(code, asof, base, win_days)
+    return dict(code=code, name=name, sig=asof, buy=bdate, sell=bdate,
+                entry=base, exit=base, ret=r["ret"], reason="维持口径",
+                state=state, caliber=r)
+
 
 PERIODS_4 = ["超短", "短线", "中线", "长线"]
 ETF_TYPES = ["ETF全景", "全行业ETF"]
@@ -55,7 +171,7 @@ ALL_TYPES = PERIODS_4 + ETF_TYPES + AMBUSH_TYPES
 # 各类型回测用的卖出规则（对齐 ambush_exit_policy / 周期网格）
 RULES = {
     "超短": dict(style="nextday", maxHold=3, tp=0.0, sl=-3.0),
-    "短线": dict(style="streak", streakDays=3, maBreak=8, maxHold=8, tp=0.0, sl=-5.0),
+    "短线": dict(style="streak", streakDays=3, maBreak=8, maxHold=5, tp=0.0, sl=-5.0),
     "中线": dict(style="hold", maxHold=12, tp=20.0, sl=-10.0, tRatio=0.4),
     "长线": dict(style="hold", maxHold=25, tp=30.0, sl=-12.0, tRatio=0.4),
     "ETF全景": dict(style="hold", maxHold=10, tp=8.0, sl=-5.0, tRatio=0.4),
@@ -557,6 +673,9 @@ def main():
     ap.add_argument("--ambush-mode", default="prod", choices=("prod", "native"),
                     help="埋伏扫描器：prod=生产函数 / native=实用化(板块轮动/均值回归,参考网上算法)")
     ap.add_argument("--per-signal", action="store_true", help="逐笔落盘(每只票每笔信号盈亏)")
+    ap.add_argument("--caliber", action="store_true",
+                    help="超短/短线改用『维持口径』判定成功：T+1~T+N 内 ≥1.02@10min 或 "
+                         "≥1.01@30min 可兑现空间命中即记成功（胜率=空间命中率，与卖出时机无关）")
     args = ap.parse_args()
 
     global LLM_MODE
@@ -612,6 +731,9 @@ def main():
 
     # 结果聚合：res[type][mode] = list of rets
     res = {t: {m: [] for m in ("det", "raw", "llm")} for t in types}
+    # 维持口径明细：caliber_summary[type][mode] = {n, hit, sum_max, sum_first}
+    caliber_summary = {t: {m: dict(n=0, hit=0, sum_max=0.0, sum_first=0.0)
+                           for m in ("det", "raw", "llm")} for t in types}
     llm_skipped = False
     done = 0
     per_sig = [] if args.per_signal else None
@@ -684,7 +806,10 @@ def main():
                     continue
                 rets = []
                 for sig, _sc in sel:
-                    tr = simulate_trade(cache, all_dates, tuple(sig), rule)
+                    if args.caliber and t in CALIBER_WIN:
+                        tr = _caliber_trade(cache, all_dates, sig, CALIBER_WIN[t])
+                    else:
+                        tr = simulate_trade(cache, all_dates, tuple(sig), rule)
                     if tr:
                         rets.append(tr["ret"])
                         if per_sig is not None:
@@ -693,6 +818,13 @@ def main():
                                                 ret=round(tr["ret"], 2),
                                                 score=(round(_sc, 3) if _sc is not None else None),
                                                 sector=sector_of(sig[0])))
+                        if args.caliber and tr.get("caliber"):
+                            cs = caliber_summary[t][mode]
+                            cs["n"] += 1
+                            cs["hit"] += 1 if tr["caliber"]["hit"] else 0
+                            cs["sum_max"] += tr["caliber"]["max_chg"]
+                            if tr["caliber"]["first_day"]:
+                                cs["sum_first"] += tr["caliber"]["first_day"]
                 res[t][mode].extend(rets)
         done += 1
 
@@ -721,6 +853,30 @@ def main():
     if llm_skipped:
         print("\n⚠ LLM 口径(c)未启用：--use-llm stub 用确定性伪LLM精排可比；"
               "on 需 BT_LLM=1 并接入 _bt_2020_llm_hook.call_llm 端点。")
+
+    # 维持口径汇总（超短/短线成功 = T+1~T+N 内可兑现空间命中）
+    if args.caliber:
+        print("\n" + "=" * 96)
+        print("维持口径胜率（超短/短线）：T+1~T+N 内 ≥1.02@10min 或 ≥1.01@30min 可兑现空间")
+        print("  （base=次日开盘；成功=选股给得出来空间，与卖出时机无关，专测选股方案本身）")
+        print("=" * 96)
+        any_cs = False
+        for t in types:
+            if t not in CALIBER_WIN:
+                continue
+            for mode in ("det", "raw", "llm"):
+                cs = caliber_summary[t][mode]
+                if not cs["n"]:
+                    continue
+                any_cs = True
+                n = cs["n"]
+                print(f"\n  【{t} / {mode}】样本 {n} | 空间命中率 {cs['hit'] / n * 100:.1f}% "
+                      f"| 均最高涨幅 {cs['sum_max'] / n:.2f}% "
+                      f"| 均首中 T+{cs['sum_first'] / max(1, cs['hit']):.2f}")
+        if not any_cs:
+            print("  （超短/短线无样本）")
+        print("\n  说明：上表『正确率』即空间命中率；日常回测的 close-to-close 胜率请去掉 --caliber 复跑。")
+
     os.makedirs(RECORD_DIR, exist_ok=True)
     with open(OUT_JSON, "w", encoding="utf-8") as f:
         json.dump(summary, f, ensure_ascii=False, indent=1)

@@ -1,39 +1,36 @@
 # -*- coding: utf-8 -*-
-"""「维持口径」胜率统计（2026-09-20 用户需求）。
+"""「维持口径」胜率统计（2026-09-27 升级为双档规则）。
 
-## 两套口径（用户 2026-09-20 拍板）
-
-    超短 / 短线  →  口径 B（本脚本）：T+1~T+N 内出现「≥ 买入价×1.05 且维持 30 分钟」
+## 两套口径
+    超短 / 短线  →  口径 B（本脚本）：T+1~T+N 内出现「价格维持在阈值之上 ≥ 指定分钟数」
     中线 / 长线  →  口径 A（沿用）：日K + tp/sl/maxHold 结算（`_walk_forward` 已有）
 
 **为什么超短/短线要用口径 B**：口径 A 的"失败"里混着「盘中摸到 +6% 但收盘回落触发
 止损/到期」——那是**选对了没卖好**，却和"选错票一路跌"记成同一笔，导致**加再多因子
-指标也看不出提升**。口径 B 只问一件事：**这只票在 T+1~T+5 有没有给出可兑现的 5% 空间**。
+指标也看不出提升**。口径 B 只问一件事：**这只票在 T+1~T+N 有没有给出可兑现的空间**。
 
-## 判定定义（严格按用户口径）
-
+## 判定定义（双档，用户 2026-09-27 拍板）
     买入价 base = 入选日(asof) 收盘价
-    阈值   thr  = base × 1.05
-    命中   = T+1~T+N 内，存在**连续 6 根 5 分钟K 的 high 都 ≥ thr**
-             （6 根 × 5 分钟 = **30 分钟**；用 high 表示"该价挂单能成交"，
-               若要求"全程站稳"应改用 low，会更严 —— 本脚本用 high，偏宽松一档）
+    命中 = T+1~T+N 内，存在**连续 N 根 5 分钟K 的 high 都 ≥ thr**
+            （用 high 表示"该价挂单能成交"；若要求"全程站稳"应改用 low，会更严）
+    双档（任一满足即命中）：
+        A 档：连续 2 根 5 分钟K（=10 分钟）high ≥ base × 1.02
+        B 档：连续 6 根 5 分钟K（=30 分钟）high ≥ base × 1.01
 
-    N 分层：T+1（隔日即给空间）/ T+1~T+3（**短线主力评价窗口**）/ T+1~T+5（完整）
+    N 分层：T+1（隔日即给空间）/ T+1~T+3 / T+1~T+5（完整，短线主力窗口）
 
 ## 数据源
-
-`baostock` 5 分钟线（免费/免装软件，实测覆盖 **2020-01-02 ~ 2026-09-18**）。
-故本口径的**样本区间 = 2020-01 起**（2008~2020 段缺分钟数据，只能用日K近似，另行标注）。
+    `baostock` 5 分钟线（免费/免装软件，实测覆盖 **2020-01-02 ~ 2026-09-18**）。
+    故本口径的**样本区间 = 2020-01 起**（2008~2020 段缺分钟数据，只能用日K近似）。
 
 ## 用法
-
     python _maintain_caliber.py --stat                 # 看信号量/可算量（不拉数据）
     python _maintain_caliber.py --limit 20             # 先试 20 只票
-    python _maintain_caliber.py                        # 全量（建议后台跑，每票约 3~8 秒）
-    python _maintain_caliber.py --start 2020-01-01     # 指定信号起点
+    python _maintain_caliber.py                        # 全量（建议后台跑，每票约 1~2 秒）
+    python _maintain_caliber.py --start 2026-01-01     # 指定信号起点
     python _maintain_caliber.py --json data/_maintain_caliber.json   # 落盘供报告消费
 
-输出：{period: {n, t1, t3, t5, t1_pct, t3_pct, t5_pct, avg_max}}
+输出：{period: {n, hit, hit_pct, a_pct, b_pct, avg_max, ...}}
 """
 import argparse
 import glob
@@ -48,7 +45,11 @@ ROOT = os.path.dirname(HERE)
 RECORD_DIR = os.path.join(HERE, "_records")
 OUT_JSON = os.path.join(ROOT, "data", "_maintain_caliber.json")
 BS_START = "2020-01-01"      # baostock 分钟数据边界（实测）
-RUN_LEN = 6                  # 连续 N 根 5 分钟K = 30 分钟
+
+# 双档规则：(连续 5 分钟K 根数, base 倍数)
+#   A 档：2 根 = 10 分钟，倍数 1.02
+#   B 档：6 根 = 30 分钟，倍数 1.01
+DUAL_TIERS = [(2, 1.02), (6, 1.01)]
 
 
 def _shift(date_s, days):
@@ -119,47 +120,67 @@ def fetch_m5(bs, secid, start=BS_START, end=None):
     return by_day
 
 
-def check(by_day, asof, base, run_len=RUN_LEN):
-    """返回 (hit1, hit3, hit5, max_chg%)。"""
+def caliber_check(by_day, asof, base, win_days=5, tiers=DUAL_TIERS):
+    """双档维持口径判定。
+
+    返回 dict：{
+      hit:       bool  (任一档命中即 True)
+      tiers:     list[bool]  各档是否命中
+      first_day: int|None    首次命中发生在 T+第几天（1 起）
+      max_chg:   float        T+1~T+N 内最高 high 相对 base 的涨幅%
+    }
+    数据不足（asof 不在窗口内）返回 None。
+    """
     days = sorted(by_day)
     idx = {d: i for i, d in enumerate(days)}
     i0 = idx.get(asof)
     if i0 is None:
         return None
-    thr = base * 1.05
-    hits, max_chg = {}, 0.0
-    for n in (1, 3, 5):
-        win = days[i0 + 1: i0 + 1 + n]
-        ok = False
-        for d in win:
+    win = days[i0 + 1: i0 + 1 + win_days]
+    tier_flags = [False] * len(tiers)
+    first_day = None
+    top = 0.0
+    for off, d in enumerate(win, 1):
+        bars = by_day[d]
+        for b in bars:
+            if b["high"] > top:
+                top = b["high"]
+        for ti, (need, mult) in enumerate(tiers):
+            if tier_flags[ti]:
+                continue  # 该档已命中，跳过
+            thr = base * mult
             run = 0
-            for b in by_day[d]:
-                if b["high"] > max_chg * base / 100:      # 记录最大涨幅（%）
-                    pass
+            for b in bars:
                 if b["high"] >= thr:
                     run += 1
-                    if run >= run_len:
-                        ok = True
+                    if run >= need:
+                        tier_flags[ti] = True
+                        if first_day is None:
+                            first_day = off
                         break
                 else:
                     run = 0
-            if ok:
-                break
-        hits[n] = ok
-    # 最大涨幅（T+1~T+5 内最高 high 相对 base）
-    top = 0.0
-    for d in days[i0 + 1: i0 + 6]:
-        for b in by_day[d]:
-            top = max(top, b["high"])
     max_chg = (top / base - 1) * 100 if base else 0.0
-    return hits[1], hits[3], hits[5], max_chg
+    return dict(hit=any(tier_flags), tiers=tier_flags,
+                first_day=first_day, max_chg=max_chg)
+
+
+# 向后兼容别名（旧调用 check(by_day, asof, base) → 等价于单档 30 分钟@1.05）
+def check(by_day, asof, base, run_len=6, thr_mult=1.05):
+    r = caliber_check(by_day, asof, base, win_days=5,
+                      tiers=[(run_len, thr_mult)])
+    if r is None:
+        return None
+    return r["tiers"][0], r["tiers"][0], r["tiers"][0], r["max_chg"]
 
 
 def main():
-    ap = argparse.ArgumentParser(description="维持口径胜率（超短/短线，T+1~T+5 ≥1.05 且维持30分钟）")
+    ap = argparse.ArgumentParser(
+        description="维持口径胜率（超短/短线，T+1~T+N 内 ≥1.02@10min 或 ≥1.01@30min）")
     ap.add_argument("--start", default="2020-01-01", help="信号起点（分钟数据边界）")
     ap.add_argument("--limit", type=int, default=0, help="只算前 N 只票（0=全部）")
     ap.add_argument("--stat", action="store_true", help="只统计信号量，不拉数据")
+    ap.add_argument("--days", type=int, default=5, help="维持窗口天数（默认 5=T+1~T+5）")
     ap.add_argument("--json", default=OUT_JSON)
     a = ap.parse_args()
 
@@ -183,17 +204,16 @@ def main():
         print("❌ 登录失败:", lg.error_msg)
         return 1
 
+    win_days = a.days
     codes = sorted(sig)
     if a.limit:
         codes = codes[:a.limit]
-    stat = {p: {"n": 0, "t1": 0, "t3": 0, "t5": 0, "sum_max": 0.0} for p in ("超短", "短线")}
+    stat = {p: {"n": 0, "hit": 0, "a": 0, "b": 0, "sum_max": 0.0, "sum_first": 0.0}
+            for p in ("超短", "短线")}
     t0, done, skipped = time.time(), 0, 0
     for i, secid in enumerate(codes, 1):
         items = sig[secid]
         for it in items:
-            # 2026-09-20 性能优化：原先「每票一次拉 6.7 年全量」（≈78k 根 / 170 秒，
-            # 102 只票要 5 小时）。改为**只拉该信号日附近的小窗口**
-            # （前 3 天 ~ 后 10 天，≈400 根 / 1~2 秒），总耗时降到十几分钟。
             try:
                 by_day = fetch_m5(bs, secid, _shift(it["asof"], -3), _shift(it["asof"], 10))
             except Exception as e:  # noqa: BLE001
@@ -202,16 +222,17 @@ def main():
             if not by_day:
                 skipped += 1
                 continue
-            r = check(by_day, it["asof"], it["base"])
+            r = caliber_check(by_day, it["asof"], it["base"], win_days=win_days)
             if r is None:
                 continue
-            h1, h3, h5, mx = r
             s = stat[it["period"]]
             s["n"] += 1
-            s["t1"] += 1 if h1 else 0
-            s["t3"] += 1 if h3 else 0
-            s["t5"] += 1 if h5 else 0
-            s["sum_max"] += mx
+            s["hit"] += 1 if r["hit"] else 0
+            s["a"] += 1 if r["tiers"][0] else 0
+            s["b"] += 1 if r["tiers"][1] else 0
+            s["sum_max"] += r["max_chg"]
+            if r["first_day"]:
+                s["sum_first"] += r["first_day"]
         done += 1
         if i <= 3 or i % 20 == 0:
             print("  [%d/%d] %-10s 累计信号 %d （%.0fs）"
@@ -220,23 +241,25 @@ def main():
 
     out = {}
     print()
-    print("=== 维持口径胜率（T+1~T+N 内 ≥买入价×1.05 且连续 %d 根5分钟K 站上） ===" % RUN_LEN)
-    print("  %-6s %6s %10s %10s %10s %10s" % ("周期", "样本", "T+1命中", "T+1~3命中", "T+1~5命中", "均最高%"))
+    print("=== 维持口径胜率（T+1~T+%d 内 双档：≥1.02@10min 或 ≥1.01@30min） ===" % win_days)
+    print("  %-6s %6s %10s %10s %10s %10s %10s" %
+          ("周期", "样本", "命中率", "A档10m@1.02", "B档30m@1.01", "均最高%", "均首中(T+日)"))
     for per in ("超短", "短线"):
         s = stat[per]
         n = s["n"] or 1
-        row = {"n": s["n"], "t1": s["t1"], "t3": s["t3"], "t5": s["t5"],
-               "t1_pct": round(s["t1"] / n * 100, 1),
-               "t3_pct": round(s["t3"] / n * 100, 1),
-               "t5_pct": round(s["t5"] / n * 100, 1),
+        row = {"n": s["n"], "hit": s["hit"], "hit_pct": round(s["hit"] / n * 100, 1),
+               "a_pct": round(s["a"] / n * 100, 1), "b_pct": round(s["b"] / n * 100, 1),
                "avg_max": round(s["sum_max"] / n, 2),
-               "start": a.start, "run_len": RUN_LEN}
+               "avg_first": round(s["sum_first"] / max(1, s["hit"]), 2),
+               "start": a.start, "win_days": win_days}
         out[per] = row
-        print("  %-6s %6d %9.1f%% %9.1f%% %9.1f%% %9.2f" % (
-            per, s["n"], row["t1_pct"], row["t3_pct"], row["t5_pct"], row["avg_max"]))
-    out["_meta"] = {"source": "baostock 5min", "start": a.start, "run_len": RUN_LEN,
+        print("  %-6s %6d %9.1f%% %9.1f%% %9.1f%% %9.2f %9.2f"
+              % (per, s["n"], row["hit_pct"], row["a_pct"], row["b_pct"],
+                 row["avg_max"], row["avg_first"]))
+    out["_meta"] = {"source": "baostock 5min", "start": a.start, "win_days": win_days,
+                    "tiers": DUAL_TIERS,
                     "generated": time.strftime("%Y-%m-%d %H:%M:%S"),
-                    "note": "命中=该价位连续30分钟可成交(high≥thr)；2008~2020无分钟数据不可算"}
+                    "note": "命中=该价位连续维持可成交(high≥thr)；2008~2020无分钟数据不可算"}
     os.makedirs(os.path.dirname(a.json), exist_ok=True)
     with open(a.json, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
