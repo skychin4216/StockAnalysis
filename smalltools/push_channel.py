@@ -435,7 +435,7 @@ def send_file_mail(file_path, cfg, title=None):
 
 
 def send_image(png_path, cfg):
-    """发送图片（仅企业微信群机器人 image 消息，pushplus/serverchan 不支持）。
+    """发送图片（企微信群机器人 image 消息；2026-09-27 起**优先走 QQ 群机器人**）。
 
     返回是否成功。图片必须 ≤2MB、jpg/png。
 
@@ -443,7 +443,27 @@ def send_image(png_path, cfg):
     原因：**图片只有企微机器人支持**（pushplus/serverchan 都没有），
     所以企微一封，图片就没有替代通道 —— 但这不影响文字与数据：
     文字走 pushplus/serverchan，选股数据由 relay_push 的 payload 进 APK「股票」Tab。
+
+    ★ 2026-09-27：用户选型接 QQ 群官方机器人（合规），故先尝试 QQ 机器人上传
+    （file_type=1 图片），成功即返回；未配置/失败再回落原有企微逻辑。
     """
+    # ① QQ 群机器人（合规通道，用户 2026-09-27 选型）
+    if qqbot_ready(cfg) and os.path.isfile(png_path) and not attach_disabled():
+        try:
+            ok = False
+            for g in [x.strip() for x in (cfg.get("qqbot_group_openid") or "").split(",") if x.strip()]:
+                info = _qqbot_upload_file(g, cfg, png_path, 1)
+                fi = info.get("file_info") or info.get("FileInfo")
+                if not fi:
+                    continue
+                _qqbot_post("/v2/groups/%s/messages" % g, cfg,
+                            {"content": "", "msg_type": 7, "media": {"file_info": fi}})
+                ok = True
+            if ok:
+                print("QQ群机器人图片已发送: %s" % os.path.basename(png_path))
+                return True
+        except Exception as e:  # noqa: BLE001
+            print("QQ群机器人发图失败: %s: %s" % (type(e).__name__, e))
     if attach_disabled():
         print("[附件已屏蔽] 跳过图片推送（_no_attach.flag）")
         return False
@@ -483,6 +503,31 @@ def send_image(png_path, cfg):
 
 
 def send_file(file_path, cfg):
+    """发送文件（企微 file 消息；2026-09-27 起**优先走 QQ 群机器人** file_type=4）。
+
+    ★ xlsx/zip/csv 等表格文件：QQ 机器人上传后以富媒体消息发出，
+      群成员可直接下载 —— 这是用户 2026-09-27「选股结果+表格文件推到 QQ」的落地路径。
+    """
+    if qqbot_ready(cfg) and os.path.isfile(file_path) and not attach_disabled():
+        try:
+            ok = False
+            for g in [x.strip() for x in (cfg.get("qqbot_group_openid") or "").split(",") if x.strip()]:
+                info = _qqbot_upload_file(g, cfg, file_path, 4)
+                fi = info.get("file_info") or info.get("FileInfo")
+                if not fi:
+                    continue
+                _qqbot_post("/v2/groups/%s/messages" % g, cfg,
+                            {"content": "", "msg_type": 7, "media": {"file_info": fi}})
+                ok = True
+            if ok:
+                print("QQ群机器人文件已发送: %s" % os.path.basename(file_path))
+                return True
+        except Exception as e:  # noqa: BLE001
+            print("QQ群机器人发文件失败: %s: %s" % (type(e).__name__, e))
+    return _send_file_wecom(file_path, cfg)
+
+
+def _send_file_wecom(file_path, cfg):
     """发送文件（仅企业微信群机器人 file 消息，pushplus/serverchan 不支持）。
 
     流程：① 用 webhook key 上传「临时素材」换 media_id
@@ -634,6 +679,153 @@ def _record_relay(ok: bool, delivered: int, err: str) -> None:
         pass
 
 
+# ── ★ QQ 群官方机器人（2026-09-27 用户选型：合规优先）────────────────────
+#
+# ## 为什么是它
+# 用户要求推到 QQ，且**不愿走第三方协议破解**（NapCat / go-cqhttp 违反腾讯
+# 用户协议、有封号风险 —— 微信已被封过一次）。故走**腾讯开放平台 QQ 机器人
+# 官方 API**，合规、不封号。
+#
+# ## 局限（选型前已知）
+#   · 只支持**群**，不支持给 QQ 号码私聊
+#   · 需先申请资质/创建机器人，并拿到群的 group_openid
+#   · 主动消息需机器人具备「主动消息」权限；附件走 /files 上传，能力弱于邮件
+#
+# ## 配置（AutoQuant/cloud_config.json 的 notify 段）
+#   qqbot_appid         机器人 AppID（开放平台创建后获得）
+#   qqbot_secret        机器人 AppSecret（**不要提交到仓库**）
+#   qqbot_group_openid  目标群 openid（逗号分隔可多群）
+#                       获取方式：机器人被拉进群后，平台事件推送里带 group_openid；
+#                       也可在开放平台「机器人-群管理」处查看。
+#
+# 官方文档：https://bot.q.qq.com/wiki/develop/api-v2/
+QQBOT_TOKEN_URL = "https://bots.qq.com/app/getAppAccessToken"
+QQBOT_API = "https://api.s.qq.com"
+_QQBOT_TOKEN = {"token": "", "exp": 0.0}
+
+
+def qqbot_ready(cfg=None) -> bool:
+    """是否配置了 QQ 群机器人（缺 appid/secret/群openid 即视为未启用，静默跳过）。"""
+    c = cfg or {}
+    return bool((c.get("qqbot_appid") or "").strip()
+                and (c.get("qqbot_secret") or "").strip()
+                and (c.get("qqbot_group_openid") or "").strip())
+
+
+def _qqbot_token(cfg):
+    """取/续 access_token（内存缓存，提前 60s 续期）。失败返回 ''。"""
+    import time as _t
+    now = _t.time()
+    if _QQBOT_TOKEN["token"] and _QQBOT_TOKEN["exp"] - now > 60:
+        return _QQBOT_TOKEN["token"]
+    body = json.dumps({
+        "appId": (cfg.get("qqbot_appid") or "").strip(),
+        "clientSecret": (cfg.get("qqbot_secret") or "").strip(),
+    }).encode("utf-8")
+    req = urllib.request.Request(QQBOT_TOKEN_URL, data=body,
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        d = json.loads(r.read().decode("utf-8") or "{}")
+    tok = (d.get("access_token") or "").strip()
+    try:
+        exp = float(d.get("expires_in") or 7200)
+    except (TypeError, ValueError):
+        exp = 7200.0
+    if tok:
+        _QQBOT_TOKEN["token"] = tok
+        _QQBOT_TOKEN["exp"] = now + exp
+    return tok
+
+
+def _qqbot_post(path, cfg, payload, timeout=20):
+    """调 QQ 机器人 API（JSON）。失败抛异常由调用方兜住。"""
+    tok = _qqbot_token(cfg)
+    if not tok:
+        raise RuntimeError("QQ机器人 token 获取失败")
+    req = urllib.request.Request(
+        QQBOT_API + path, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json",
+                 "Authorization": "QQBot " + tok,
+                 "X-Union-Appid": (cfg.get("qqbot_appid") or "").strip()})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8") or "{}")
+
+
+def _qqbot_upload_file(openid, cfg, file_path, file_type=4):
+    """上传群文件/图片，返回 file_info（用于 msg_type=7 富媒体消息）。
+
+    file_type: 1=图片 2=视频 3=音频 4=文件
+    """
+    tok = _qqbot_token(cfg)
+    if not tok:
+        raise RuntimeError("QQ机器人 token 获取失败")
+    boundary = "----SAFormBoundary%s" % int(time.time() * 1000)
+    name = os.path.basename(file_path)
+    with open(file_path, "rb") as f:
+        data = f.read()
+    parts = []
+    parts.append(("--%s\r\nContent-Disposition: form-data; name=\"file_type\"\r\n\r\n%d\r\n"
+                  % (boundary, file_type)).encode("utf-8"))
+    parts.append(("--%s\r\nContent-Disposition: form-data; name=\"srv_send_msg\"\r\n\r\nfalse\r\n"
+                  % boundary).encode("utf-8"))
+    parts.append(("--%s\r\nContent-Disposition: form-data; name=\"file_data\"; filename=\"%s\"\r\n"
+                  "Content-Type: application/octet-stream\r\n\r\n" % (boundary, name)
+                  ).encode("utf-8"))
+    parts.append(data)
+    parts.append(("\r\n--%s--\r\n" % boundary).encode("utf-8"))
+    body = b"".join(parts)
+    req = urllib.request.Request(
+        "%s/v2/groups/%s/files" % (QQBOT_API, openid), data=body,
+        headers={"Content-Type": "multipart/form-data; boundary=%s" % boundary,
+                 "Authorization": "QQBot " + tok,
+                 "X-Union-Appid": (cfg.get("qqbot_appid") or "").strip()})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read().decode("utf-8") or "{}")
+
+
+def _push_qqbot(title, content, cfg, attachments=None):
+    """推送到 QQ 群（官方机器人）。
+
+    attachments 非空时先 /files 上传，再以 msg_type=7 富媒体消息发出；
+    xlsx/zip→file_type=4，png/jpg→file_type=1。
+    @return 至少一个群成功即 True
+    """
+    if not qqbot_ready(cfg):
+        print("QQ群机器人未配置（notify.qqbot_appid / qqbot_secret / qqbot_group_openid），跳过")
+        return False
+    if attachments and attach_disabled():
+        print("[附件已屏蔽] 跳过 QQ群机器人附件（_no_attach.flag），仅发正文")
+        attachments = None
+    groups = [x.strip() for x in (cfg.get("qqbot_group_openid") or "").split(",") if x.strip()]
+    text = (title + "\n\n" + content) if title else content
+    ok = False
+    for g in groups:
+        try:
+            _qqbot_post("/v2/groups/%s/messages" % g, cfg,
+                        {"content": text[:2000], "msg_type": 0})
+            ok = True
+        except Exception as e:  # noqa: BLE001
+            print("QQ群机器人发消息失败(%s): %s: %s" % (g[:8], type(e).__name__, e))
+        for p in (attachments or []):
+            if not (p and os.path.isfile(p)):
+                continue
+            ext = os.path.splitext(p)[1].lower()
+            ftype = 1 if ext in (".png", ".jpg", ".jpeg", ".gif") else 4
+            try:
+                info = _qqbot_upload_file(g, cfg, p, ftype)
+                if not (info.get("file_info") or info.get("FileInfo")):
+                    print("QQ群机器人上传无 file_info: %s" % str(info)[:120])
+                    continue
+                _qqbot_post("/v2/groups/%s/messages" % g, cfg,
+                            {"content": "", "msg_type": 7,
+                             "media": {"file_info": info.get("file_info") or info.get("FileInfo")}})
+            except Exception as e:  # noqa: BLE001
+                print("QQ群机器人上传附件失败(%s): %s: %s" % (os.path.basename(p), type(e).__name__, e))
+    if ok:
+        print("QQ群机器人通知 成功（%d 群）" % len(groups))
+    return ok
+
+
 def push(title, content, cfg, kind="notice", relay=True, payload=None):
     """统一微信推送入口。渠道顺序：企业微信机器人 > pushplus > serverchan。
 
@@ -669,6 +861,14 @@ def push(title, content, cfg, kind="notice", relay=True, payload=None):
         sent = _push_serverchan(title, content, cfg)
     if not sent:
         sent = _push_qqmail(title, content, cfg)
+    # ★ QQ 群官方机器人（2026-09-27 用户选型）：**并行**发送，不参与上面的兜底链。
+    #   原因是兜底链里 pushplus 一旦成功，排在后面的 QQ 就永远不会触发；
+    #   而用户要的是"推到 QQ"，故只要配置就绪就单独发一路（失败不影响其它通道）。
+    if qqbot_ready(cfg):
+        try:
+            _push_qqbot(title, content, cfg)
+        except Exception as e:  # noqa: BLE001
+            print("QQ群机器人推送异常: %s: %s" % (type(e).__name__, e))
     if not sent:
         print("未配置推送(notify.wecom_key / pushplus_token / serverchan_key)或通道故障，"
               "已落盘排队待补发：\n%s\n%s" % (title, content))

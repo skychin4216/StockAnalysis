@@ -32,9 +32,24 @@ if _HERE not in sys.path:
 import push_channel as P                                  # noqa: E402
 
 
-def push_qq(title: str, content: str, file_path: str | None = None) -> bool:
-    """直达 QQ 邮箱。file_path 非空则以附件发送。返回是否成功。"""
+def push_qq(title: str, content: str, file_path: str | None = None,
+            use_bot: bool = True) -> bool:
+    """推到 QQ。默认走**群机器人**（合规）；未配置机器人时回落 QQ 邮箱。
+
+    file_path 非空则以附件发送（xlsx/zip/PNG 均可）。返回是否成功。
+    """
     cfg = P.load_notify_cfg() or {}
+    # 优先 QQ 群官方机器人（用户 2026-09-27 选型：合规、不封号）
+    if use_bot and P.qqbot_ready(cfg):
+        ok = P._push_qqbot(title, content, cfg,
+                           attachments=[file_path] if file_path else None)
+        print("✅ QQ群机器人已发送" if ok else "❌ QQ群机器人发送失败（见上方错误）")
+        return ok
+    if use_bot and not P.qqmail_ready(cfg):
+        print("❌ 未配置任何 QQ 通道：\n"
+              "   · 群机器人 → notify.qqbot_appid / qqbot_secret / qqbot_group_openid\n"
+              "   · QQ邮箱   → notify.qqmail_user / qqmail_auth（授权码）")
+        return False
     if not P.qqmail_ready(cfg):
         print("❌ QQ邮箱未配置：请在 AutoQuant/cloud_config.json 的 notify 段填 "
               "qqmail_user / qqmail_auth（授权码）")
@@ -64,6 +79,12 @@ def main() -> int:
 
     cfg = P.load_notify_cfg() or {}
     if a.check:
+        print("── QQ群机器人（推荐，合规）──")
+        print("qqbot_ready    :", P.qqbot_ready(cfg))
+        print("qqbot_appid    :", (cfg.get("qqbot_appid") or "未配置"))
+        print("qqbot_secret   :", ("已配置" if cfg.get("qqbot_secret") else "未配置"))
+        print("qqbot_group_openid:", (cfg.get("qqbot_group_openid") or "未配置"))
+        print("── QQ邮箱（兜底）──")
         print("qqmail_ready:", P.qqmail_ready(cfg))
         print("qqmail_user :", (cfg.get("qqmail_user") or "未配置"))
         print("qqmail_auth :", ("已配置" if cfg.get("qqmail_auth") else "未配置"))
