@@ -364,7 +364,7 @@ class SectorAmbushSignalNode(
         ranked.filter { it.inflow > 0 }.sortedByDescending { it.inflow }
             .take(inflowSectors).forEach { uniq.putIfAbsent(it.code, it) }
         if (uniq.isEmpty()) {
-            ranked.sortedBy { it.comp }.take(topSectors).forEach { uniq.putIfAbsent(it.code, it) }
+            ranked.sortedBy { it.score }.take(topSectors).forEach { uniq.putIfAbsent(it.code, it) }
         }
         val sectors = uniq.values.toList()
         if (sectors.isEmpty()) {
