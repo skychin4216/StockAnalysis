@@ -54,8 +54,8 @@ ALL_TYPES = PERIODS_4 + ETF_TYPES + AMBUSH_TYPES
 
 # 各类型回测用的卖出规则（对齐 ambush_exit_policy / 周期网格）
 RULES = {
-    "超短": dict(style="nextday", maxHold=3, tp=0.0, sl=0.0),
-    "短线": dict(style="streak", streakDays=3, maBreak=8, maxHold=8, tp=0.0, sl=0.0),
+    "超短": dict(style="nextday", maxHold=3, tp=0.0, sl=-3.0),
+    "短线": dict(style="streak", streakDays=3, maBreak=8, maxHold=8, tp=0.0, sl=-5.0),
     "中线": dict(style="hold", maxHold=12, tp=20.0, sl=-10.0, tRatio=0.4),
     "长线": dict(style="hold", maxHold=25, tp=30.0, sl=-12.0, tRatio=0.4),
     "ETF全景": dict(style="hold", maxHold=10, tp=8.0, sl=-5.0, tRatio=0.4),

@@ -332,8 +332,11 @@ def simulate_trade(cache, all_dates, sig, rule):
     entry = buy_snap["open"]
     style = rule["style"]
 
-    # ---------- 超短线：隔日卖 ----------
+    # ---------- 超短线：持有 maxHold 日（隔日卖语义扩展，参考网上算法：让利润奔跑+截断亏损） ----------
     if style == "nextday":
+        sl = rule.get("sl", 0.0)
+        tp = rule.get("tp", 0.0)
+        last_day = None
         for k in range(1, rule["maxHold"] + 1):
             di = buy_idx + k
             if di >= len(all_dates):
@@ -342,14 +345,35 @@ def simulate_trade(cache, all_dates, sig, rule):
             day = get_day(snaps, d)
             if not day:
                 continue
-            ret = (day["close"] / entry - 1) * 100
+            last_day = (d, day)
+            # 止损：当日最低触及 entry*(1+sl/100) → 按止损价退出（跳空低开则按开盘，更保守）
+            if sl < 0 and day.get("low", 1e9) <= entry * (1 + sl / 100.0):
+                stop_px = entry * (1 + sl / 100.0)
+                exit_px = day["open"] if day["open"] <= stop_px else stop_px
+                ret = (exit_px / entry - 1) * 100
+                return dict(code=code, name=name, sig=sig_date, buy=buy_date,
+                            sell=d, entry=entry, exit=exit_px, ret=ret, reason="止损", state=state)
+            # 止盈：当日最高触及 entry*(1+tp/100)
+            if tp > 0 and day.get("high", 0) >= entry * (1 + tp / 100.0):
+                tp_px = entry * (1 + tp / 100.0)
+                exit_px = day["open"] if day["open"] >= tp_px else tp_px
+                ret = (exit_px / entry - 1) * 100
+                return dict(code=code, name=name, sig=sig_date, buy=buy_date,
+                            sell=d, entry=entry, exit=exit_px, ret=ret, reason="止盈", state=state)
+        # 持有到期 → 末根收盘卖
+        if last_day:
+            ret = (last_day[1]["close"] / entry - 1) * 100
             return dict(code=code, name=name, sig=sig_date, buy=buy_date,
-                        sell=d, entry=entry, exit=day["close"], ret=ret, reason="隔日卖", state=state)
+                        sell=last_day[0], entry=entry, exit=last_day[1]["close"],
+                        ret=ret, reason="持有到期", state=state)
+        return None
 
-    # ---------- 短线：连续下跌就卖 ----------
+    # ---------- 短线：连续下跌就卖（纪律化止损/止盈，截断亏损） ----------
     if style == "streak":
         streak = 0
         prev_close = entry
+        sl = rule.get("sl", 0.0)
+        tp = rule.get("tp", 0.0)
         for k in range(1, rule["maxHold"] + 1):
             di = buy_idx + k
             if di >= len(all_dates):
@@ -358,6 +382,19 @@ def simulate_trade(cache, all_dates, sig, rule):
             day = get_day(snaps, d)
             if not day:
                 continue
+            # 止损/止盈优先于形态卖点（网上算法：先保命）
+            if sl < 0 and day.get("low", 1e9) <= entry * (1 + sl / 100.0):
+                stop_px = entry * (1 + sl / 100.0)
+                exit_px = day["open"] if day["open"] <= stop_px else stop_px
+                ret = (exit_px / entry - 1) * 100
+                return dict(code=code, name=name, sig=sig_date, buy=buy_date,
+                            sell=d, entry=entry, exit=exit_px, ret=ret, reason="止损", state=state)
+            if tp > 0 and day.get("high", 0) >= entry * (1 + tp / 100.0):
+                tp_px = entry * (1 + tp / 100.0)
+                exit_px = day["open"] if day["open"] >= tp_px else tp_px
+                ret = (exit_px / entry - 1) * 100
+                return dict(code=code, name=name, sig=sig_date, buy=buy_date,
+                            sell=d, entry=entry, exit=exit_px, ret=ret, reason="止盈", state=state)
             streak = streak + 1 if day["close"] < prev_close else 0
             prev_close = day["close"]
             # 连跌 streakDays 日 → 卖
