@@ -1207,6 +1207,36 @@ def _d5_features(snaps):
     )
 
 
+def _d5_avg_cost(snaps, window=120, half_life=60):
+    """市场加权平均买入成本（与 smalltools/_chip_dist.compute 同口径，内联以免 assets 依赖 smalltools）。
+
+    典型价 =(H+L+C)/3；权重按半衰期 60 日指数衰减（近期筹码权重高）。
+    返回 (avg_cost, main_cost)，数据不足返回 (None, None)。
+    """
+    sub = snaps[-window:] if len(snaps) > window else snaps
+    n = len(sub)
+    if n < 20:
+        return None, None
+    typical, vols = [], []
+    for s in sub:
+        h = float(s.get("high") or 0)
+        lo = float(s.get("low") or 0)
+        c = float(s.get("close") or 0)
+        if c <= 0:
+            return None, None
+        typical.append((h + lo + c) / 3.0)
+        vols.append(float(s.get("volume") or 0))
+    w = [0.5 ** ((n - 1 - i) / float(half_life)) for i in range(n)]
+    sw = sum(w) or 1.0
+    w = [x / sw for x in w]
+    avg_cost = sum(p * x for p, x in zip(typical, w))
+    k = max(1, int(n * 0.3))                      # 成交量前 30% 大成交日
+    big = sorted(zip(vols, typical), key=lambda x: x[0], reverse=True)[:k]
+    v_sum = sum(v for v, _ in big)
+    main_cost = (sum(t * v for v, t in big) / v_sum) if v_sum > 0 else avg_cost
+    return avg_cost, main_cost
+
+
 @register("d5_gate")
 def _d5_gate(ctx, node, inputs):
     """D+5 数据修正版买点闸门（2026-09-27 新增，超短/短线专用）。
@@ -1228,6 +1258,9 @@ def _d5_gate(ctx, node, inputs):
     gain20_min = float(cfg.get("gain20Min") or -11.0)
     gap_max = float(cfg.get("gapMax") or 0.50)
     bonus = float(cfg.get("bonus") or 12)
+    # 「水下」= 现价低于市场加权平均买入价(avg) / 主力成本(main)；空=不限
+    # 实测（_bt_d5 --ledger --belowcost）：水下<avg成本 期望 +1.34%→+2.25%、盈亏比 1.73→3.48
+    below_cost = str(cfg.get("belowCost") or "").strip().lower()
     src = cfg.get("sourceNode")
     pool = (ctx.get(src) if src else None) or ctx.get("n_smart") \
         or ctx.get("n_direction") or ctx.get("n_inst_tips") \
@@ -1243,6 +1276,14 @@ def _d5_gate(ctx, node, inputs):
         f = _d5_features(snaps)
         if f is None:
             continue
+        if below_cost in ("avg", "main"):
+            ac, mc = _d5_avg_cost(snaps)
+            if ac is None:
+                continue
+            cost = mc if below_cost == "main" else ac
+            if float(snaps[-1].get("close") or 0) >= cost:
+                dropped += 1
+                continue                      # 现价在成本线之上（水上）→ 不买
         if (f["amp20"] < amp20_min or f["gain5"] < gain5_min or f["volr"] < volr_min
                 or f["pull20"] > pull20_max or f["gain20"] < gain20_min
                 or f["gap"] > gap_max):
@@ -1262,8 +1303,12 @@ def _d5_gate(ctx, node, inputs):
         out.append((cid, max(0.0, min(100.0, float(sc) + b))))
     out.sort(key=lambda x: -x[1])
     ctx.stage(node.id, out)
-    ctx.notes.append("[%s] 🚦 D5数据闸门 %d/%d 通过（否决 %d 只：低波动/无动量/缩量/深回调/大跌/高开）"
-                     % (node.id, len(out), len(pool), dropped))
+    ctx.notes.append("[%s] 🚦 D5数据闸门 %d/%d 通过（否决 %d 只：%s）"
+                     % (node.id, len(out), len(pool), dropped,
+                        "水上(高于%s成本)/低波动/无动量/缩量/深回调/大跌/高开"
+                        % ("平均" if below_cost == "avg" else "主力")
+                        if below_cost in ("avg", "main")
+                        else "低波动/无动量/缩量/深回调/大跌/高开"))
     return out
 
 

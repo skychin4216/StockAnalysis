@@ -100,7 +100,7 @@
     <!-- AI+过滤 Layer 4-5 -->
     <Node id="n_ai" name="AI精选" module="ai_predict">
       <config>
-        <param name="sourceNode" value="n_mf_consol" />
+        <param name="sourceNode" value="n_d5gate" />
       </config>
     </Node>
     <Node id="n_smart" name="主力资金过滤" module="smart_money_filter">
@@ -109,11 +109,15 @@
       </config>
     </Node>
     <Node id="n_candle" name="K线形态侦测" module="candle_pattern" />
-    <!-- D+5 数据修正版买点闸门（Python 端已实现 module=d5_gate，待 APK 补节点后启用）
-         放量+强动量+浅回调+低开；否决 低波动/无动量/缩量/深回调/大跌票
+    <!-- D+5 数据修正版买点闸门（2026-09-27）
+         ① 水下：现价 < 主力成本（实测期望 +1.34%→+1.69%、盈亏比 1.73→2.92；
+            改 belowCost=avg 期望更高 +2.25%/盈亏比3.48，但通过率仅约 7%）
+         ② 否决：低波动/无动量/缩量/深回调/20日大跌/高开过多
+         ③ 加分：放量/强动量/贴新高/连涨/小幅低开 -->
     <Node id="n_d5gate" name="D5数据闸门" module="d5_gate">
       <config>
         <param name="sourceNode" value="n_mf_consol" />
+        <param name="belowCost" value="main" />
         <param name="amp20Min" value="2.46" />
         <param name="gain5Min" value="0.30" />
         <param name="volrMin" value="1.00" />
@@ -123,7 +127,6 @@
         <param name="bonus" value="12" />
       </config>
     </Node>
-    -->
 
     <!-- 新闻拦截 Layer 6 -->
     <Node id="n_newsguard" name="新闻拦截+技术过滤" module="news_guard">
@@ -323,10 +326,17 @@
       <TargetPortId>0</TargetPortId>
     </Link>
 
-    <!-- Layer 6 → 7: 主力建仓+机构资金加权 → AI精选（加权信号上做最终裁切 take 5）
-         注：D5数据闸门(d5_gate) Python 端已实现，待 APK 补 D5GateNode.kt 后再接线 -->
+    <!-- Layer 6 → 6.5: 主力建仓+机构资金加权 → D5数据闸门（水下成本线 + 六项否决 + 加分） -->
     <Link>
       <SourceNodeId>n_mf_consol</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_d5gate</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+
+    <!-- Layer 6.5 → 7: D5数据闸门 → AI精选（加权信号上做最终裁切 take 5） -->
+    <Link>
+      <SourceNodeId>n_d5gate</SourceNodeId>
       <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_ai</TargetNodeId>
       <TargetPortId>0</TargetPortId>

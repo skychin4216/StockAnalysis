@@ -72,6 +72,22 @@ object NodeRegistry {
             val period = config["holdingPeriod"] ?: "SHORT"
             com.chin.stockanalysis.strategy.topology.nodes.AncestralRulesNode(holdingPeriod = period)
         }
+        // 2026-09-27 D+5 数据修正版买点闸门（Python 端 usecase_pipeline._d5_gate 同构）
+        //   ① 水下：现价 < 市场加权平均买入价(avg)/主力成本(main)  ← 实测期望 +1.34%→+2.25%
+        //   ② 否决：低波动/无动量/缩量/深回调/20日大跌/高开过多
+        //   ③ 加分：放量/强动量/贴新高/连涨/小幅低开
+        register("d5_gate") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.D5GateNode(
+                amp20Min = config["amp20Min"]?.toDoubleOrNull() ?: 2.46,
+                gain5Min = config["gain5Min"]?.toDoubleOrNull() ?: 0.30,
+                volrMin = config["volrMin"]?.toDoubleOrNull() ?: 1.00,
+                pull20Max = config["pull20Max"]?.toDoubleOrNull() ?: 10.0,
+                gain20Min = config["gain20Min"]?.toDoubleOrNull() ?: -11.0,
+                gapMax = config["gapMax"]?.toDoubleOrNull() ?: 0.50,
+                bonus = config["bonus"]?.toDoubleOrNull() ?: 12.0,
+                belowCost = config["belowCost"] ?: ""
+            )
+        }
         // 2026-09-12 K 线口诀（《常见K线图.txt》口诀五条 + 经典/大型形态；Python 端 kline_idiom 同构）
         register("kline_idiom") { _, config ->
             com.chin.stockanalysis.strategy.topology.nodes.KlineIdiomNode(
