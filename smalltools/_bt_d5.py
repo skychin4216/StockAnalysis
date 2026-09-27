@@ -111,13 +111,18 @@ def apply_gates(upto):
     return True
 
 
-def collect_from_ledger(cache, cdates, use_gates=True, periods=None):
+def collect_from_ledger(cache, cdates, use_gates=True, periods=None, dip_pct=None,
+                        split=False, belowcost=None):
     """用生产真实选股台账（_pick_history ledger，含真实入选日）做信号源。
 
-    买入 = 入选日次日开盘（T+1 可执行），start_k=0（当日剩余时间即可触发止损）。
+    买入方式：
+      dip_pct=None → 入选日次日**开盘价**买入（基线）
+      dip_pct=-2.0 → **水下低吸**：以前一日收盘（≈市场平均成本）为水面，
+                     挂在 -2% 的限价单，仅当日最低价砸到该价位才成交；没砸到=踏空不成交。
     """
     import _pick_history as ph
     signals = []
+    total = 0                                    # 通过闸门、但未必成交的信号数（算成交率）
     for r in ph.load_ledger():
         if periods and r.get("period") not in periods:
             continue
@@ -135,12 +140,43 @@ def collect_from_ledger(cache, cdates, use_gates=True, periods=None):
             continue
         if use_gates and not apply_gates(sn[:i + 1]):
             continue
+        if belowcost:
+            # 「水下」= 现价低于市场加权平均买入价(avg) / 主力成本(main)
+            try:
+                import _chip_dist as chip
+                res = chip.compute(sn[:i + 1], window=120)
+            except Exception:                                # noqa: BLE001
+                res = {"error": "import"}
+            if res.get("error"):
+                continue
+            cost = res.get("main_cost") if belowcost == "main" else res.get("avg_cost")
+            if not cost or d5._c(sn[i]) >= float(cost):
+                continue                      # 现价在成本线之上（水上）→ 不买
+        total += 1
         ei = i + 1
-        entry = d5._o(sn[ei])
-        if entry <= 0:
+        open_px = d5._o(sn[ei])
+        if open_px <= 0:
             continue
-        signals.append((c, cache[c].get("name") or c, cdates[c][ei], sn, ei, entry, 0))
-    return signals
+        nm = cache[c].get("name") or c
+        if dip_pct is None:
+            signals.append((c, nm, cdates[c][ei], sn, ei, open_px, 0, 1.0))
+            continue
+        # 水下低吸：以前一日收盘为水面，挂在 -dip 的限价单
+        prev_close = d5._c(sn[i])
+        if prev_close <= 0:
+            continue
+        limit = prev_close * (1 + dip_pct / 100.0)
+        filled = d5._l(sn[ei]) <= limit
+        if split:
+            # 分批建仓：一半开盘买（保证不踏空赢家）+ 一半挂低吸（拉低均价）
+            signals.append((c, nm, cdates[c][ei], sn, ei, open_px, 0, 0.5))
+            if filled:
+                signals.append((c, nm, cdates[c][ei], sn, ei, limit, 0, 0.5))
+        else:
+            if not filled:
+                continue                      # 没砸到挂单价 → 踏空，不成交
+            signals.append((c, nm, cdates[c][ei], sn, ei, limit, 0, 1.0))
+    return signals, total
 
 
 def collect_signals(cache, anchors, pool, cdates, sec2codes, p, mode):
@@ -221,25 +257,29 @@ def collect_signals(cache, anchors, pool, cdates, sec2codes, p, mode):
 def evaluate(signals, p):
     """按给定出场参数模拟全部信号，返回统计 dict。"""
     trades = []
-    for (code, name, buy, sn, ei, entry, sk) in signals:
+    for (code, name, buy, sn, ei, entry, sk, w) in signals:
         r = d5.simulate_d5(sn, ei, entry, p=p, start_k=sk)
         trades.append(dict(code=code, name=name, buy=buy, ret=r["ret"],
-                           days=r["days"], reason=r["reason"]))
+                           days=r["days"], reason=r["reason"], w=w))
     n = len(trades)
-    if n == 0:
+    tw = sum(t["w"] for t in trades)
+    if n == 0 or tw <= 0:
         return None
     wins = [t for t in trades if t["ret"] > 1.0]           # 文档口径：净收益 > +1%
     loss = [t for t in trades if t["ret"] <= 1.0]
-    aw = sum(t["ret"] for t in wins) / len(wins) if wins else 0.0
-    al = abs(sum(t["ret"] for t in loss) / len(loss)) if loss else 0.0
+    ww = sum(t["w"] for t in trades if t["ret"] > 1.0)
+    wl = sum(t["w"] for t in trades if t["ret"] <= 1.0)
+    # 按【投入资金加权】（分批建仓时每笔权重不同）
+    aw = sum(t["w"] * t["ret"] for t in wins) / ww if ww else 0.0
+    al = abs(sum(t["w"] * t["ret"] for t in loss) / wl) if wl else 0.0
     reasons = {}
     for t in trades:
         reasons[t["reason"]] = reasons.get(t["reason"], 0) + 1
-    return dict(n=n, win_rate=round(len(wins) / n * 100, 1),
-                avg=round(sum(t["ret"] for t in trades) / n, 2),
+    return dict(n=n, win_rate=round(ww / tw * 100, 1),
+                avg=round(sum(t["w"] * t["ret"] for t in trades) / tw, 2),
                 aw=round(aw, 2), al=round(-al, 2),
                 pf=round(aw / al, 2) if al else 99.0,
-                hold=round(sum(t["days"] for t in trades) / n, 1),
+                hold=round(sum(t["days"] * t["w"] for t in trades) / tw, 1),
                 reasons=reasons, trades=trades)
 
 
@@ -281,9 +321,14 @@ def run(args):
         # 生产真实选股池（_pick_history 台账），用于衡量「生产池 + 闸门 + 纪律出场」的期望
         cdates_all = {c: [s["date"] for s in (cache[c].get("snaps") or [])] for c in cache}
         periods = set(args.period.split(",")) if args.period else None
-        signals = collect_from_ledger(cache, cdates_all,
-                                      use_gates=(args.gates == "on"), periods=periods)
+        signals, _total = collect_from_ledger(
+            cache, cdates_all, use_gates=(args.gates == "on"), periods=periods,
+            dip_pct=args.dip, split=args.split, belowcost=args.belowcost)
         skipped = 0
+        if args.dip is not None and _total:
+            print("💧 水下低吸 挂单 %.1f%%：挂出 %d 笔，成交 %d 笔（成交率 %.0f%%，踏空 %d 笔）"
+                  % (args.dip, _total, len(signals), len(signals) / _total * 100,
+                     _total - len(signals)))
     else:
         signals, skipped = collect_signals(cache, anchors, pool, cdates,
                                            sec2codes, p, args.mode)
@@ -355,6 +400,12 @@ def main():
                     help="用生产真实选股台账(_pick_history)作信号源，而非自生成信号")
     ap.add_argument("--gates", default="on", choices=["on", "off"], help="是否启用挖掘出的闸门")
     ap.add_argument("--period", default="", help="台账周期过滤，如 超短,短线")
+    ap.add_argument("--dip", type=float, default=None,
+                    help="水下低吸：以前收为水面挂在 -X%% 的限价单（如 -2 = 挂低2%%），仅砸到才成交")
+    ap.add_argument("--belowcost", default=None, choices=["avg", "main"],
+                    help="只在「水下」买：现价低于市场加权平均买入价(avg)/主力成本(main)")
+    ap.add_argument("--split", action="store_true",
+                    help="分批建仓：一半开盘买(防踏空) + 一半挂低吸(降成本)，需配合 --dip")
     ap.add_argument("--anchor", default="weekly", choices=["weekly", "monthly"])
     ap.add_argument("--start", default="2020-01-01")
     ap.add_argument("--end", default="2026-09-27")
