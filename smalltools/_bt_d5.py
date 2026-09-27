@@ -1,15 +1,18 @@
 # -*- coding: utf-8 -*-
-"""D+5 正增长短线交易体系 —— 全覆盖 walk-forward 回测（2020 → 今）。
+"""D+5 短线体系回测（含「数据修正版」买点）—— 一次载入、可扫参数网格。
 
-口径严格对齐 `E:\\Android\\选股思路\\D5正增长短线交易体系.md`：
-  · 成功 = D+5 收盘**净收益 > +1%**（扣 0.2% 摩擦，文档 §1.1）
-  · 分层：大盘闸 → 板块(前10取前3) → 个股(趋势+缩量回调) → 买点(止跌K+次日放量阳) → D+5 纪律卖出
-  · 大盘闸不合格当日**不新开仓**（文档 §4.1 空仓触发）
+两种买点模式：
+  --mode data（默认）：数据修正版 —— 放量 + 强动量 + 贴新高/浅回调 + 小幅低开
+       阈值来自 _feature_mining.py 在 24435 笔历史台账的挖掘结果
+  --mode d5        ：文档原版 —— 缩量回调低吸 + 止跌K线 + 次日放量阳线确认
+
+成功口径：D+5 收盘**净收益 > +1%**（扣 0.2% 摩擦，文档 §1.1）
 
 用法：
-  python smalltools/_bt_d5.py                      # 周度锚点，2020→今
-  python smalltools/_bt_d5.py --anchor monthly
-  python smalltools/_bt_d5.py --set maxPullbackRatio=0.4 --set breadthMin=0.45
+  python smalltools/_bt_d5.py                       # 数据修正版，默认出场参数
+  python smalltools/_bt_d5.py --sweep               # 扫 出场参数网格，按【期望收益】排序
+  python smalltools/_bt_d5.py --mode d5 --sweep
+  python smalltools/_bt_d5.py --gate volr_min=1.3 --set stopLoss=-5
   python smalltools/_bt_d5.py --json
 """
 import os
@@ -23,7 +26,23 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 import _d5_system as d5                                  # noqa: E402
+import _feature_mining as fm                             # noqa: E402
 from _kline_store import load_store                      # noqa: E402
+
+# ── 数据修正版闸门（阈值来自 _feature_mining.py 在 24435 笔历史台账上的挖掘结果）──
+# 否决：低波动死股 / 无动量 / 缩量 / 深回调 / 大跌票 / 高开过多
+GATES = dict(
+    amp20_min=2.46,      # 日均振幅下限（低于此=死股，胜率30.1%）
+    gain5_min=0.30,      # 近5日涨幅下限（无动量，胜率33.0%）
+    volr_min=1.00,       # 量比下限（缩量期望+0.39%最差；放量1.38~4为+1.69%最好）
+    pull20_max=10.0,     # 自60日高回调上限（回调10~14%仅+0.47%；浅回调0~1.5%为+1.42%）
+    gain20_min=-11.0,    # 20日涨幅下限（大跌票+0.27%，不接飞刀）
+    gap_max=0.50,        # 当日高开上限%（小幅低开-0.45~-0.15 期望+1.09%最优）
+)
+
+# 扫网格用（止损%, 止盈清仓%）
+SWEEP_SL = [-3.0, -5.0, -8.0, -12.0, -20.0, -100.0]
+SWEEP_TP = [3.0, 5.0, 8.0, 12.0, 20.0]
 
 
 def _is_stock(code):
@@ -47,7 +66,6 @@ def _load_sector_maps():
 
 
 def _anchors(dates, mode):
-    """从交易日历里挑锚点：weekly=每周首个交易日，monthly=每月首个交易日。"""
     out, seen = [], set()
     for d in dates:
         y, m, _ = [int(x) for x in d.split("-")]
@@ -73,61 +91,84 @@ def _bisect_right(dates, x):
     return lo
 
 
-def run(args):
-    p = dict(d5.DEF)
-    for kv in args.set or []:
-        if "=" in kv:
-            k, v = kv.split("=", 1)
-            if k not in p:
-                print("[warn] 未知参数 %s" % k)
-                continue
-            if isinstance(p[k], str):
-                p[k] = v
-            elif isinstance(p[k], float):
-                p[k] = float(v)
-            else:
-                p[k] = int(float(v))
+def apply_gates(upto):
+    """数据修正版闸门：True=通过。"""
+    f = fm.features(upto)
+    if not f or not fm._sane(f, 0.0):
+        return False
+    if f["amp20"] < GATES["amp20_min"]:
+        return False                              # 低波动死股
+    if f["gain5"] < GATES["gain5_min"]:
+        return False                              # 无动量
+    if f["volr"] < GATES["volr_min"]:
+        return False                              # 缩量（挖出的最差特征）
+    if f["pull20"] > GATES["pull20_max"]:
+        return False                              # 回调过深（D5 回调低吸被证伪）
+    if f["gain20"] < GATES["gain20_min"]:
+        return False                              # 大跌票，不接飞刀
+    if f["gap"] > GATES["gap_max"]:
+        return False                              # 高开过多不追
+    return True
 
-    cache = load_store()
-    idx_snaps = (cache.get(d5.IDX_CODE) or {}).get("snaps") or []
-    if not idx_snaps:
-        print("指数数据缺失，无法回测")
-        return
-    dates = [s["date"] for s in idx_snaps]
-    dates = [d for d in dates if args.start <= d <= args.end]
-    anchors = _anchors(dates, args.anchor)
 
-    code2sec, sec2codes = _load_sector_maps()
-    pool = [c for c in cache if _is_stock(c)]
-    # 预取每个代码的日期序列，便于二分定位锚点下标
-    cdates = {c: [s["date"] for s in (cache[c].get("snaps") or [])] for c in pool}
+def collect_from_ledger(cache, cdates, use_gates=True, periods=None):
+    """用生产真实选股台账（_pick_history ledger，含真实入选日）做信号源。
 
-    trades, skipped_days = [], 0
+    买入 = 入选日次日开盘（T+1 可执行），start_k=0（当日剩余时间即可触发止损）。
+    """
+    import _pick_history as ph
+    signals = []
+    for r in ph.load_ledger():
+        if periods and r.get("period") not in periods:
+            continue
+        code = str(r.get("code") or "")
+        nb = code[2:] if code[:2] in ("sh", "sz") else code
+        cands = [code, "sh" + nb, "sz" + nb]
+        sn = c = None
+        for cc in cands:
+            if cc in cdates and cdates[cc]:
+                i = _bisect_right(cdates[cc], r["date"]) - 1
+                if i >= 65 and i + 7 < len(cdates[cc]):
+                    sn, c = cache[cc]["snaps"], cc
+                    break
+        if sn is None:
+            continue
+        if use_gates and not apply_gates(sn[:i + 1]):
+            continue
+        ei = i + 1
+        entry = d5._o(sn[ei])
+        if entry <= 0:
+            continue
+        signals.append((c, cache[c].get("name") or c, cdates[c][ei], sn, ei, entry, 0))
+    return signals
+
+
+def collect_signals(cache, anchors, pool, cdates, sec2codes, p, mode):
+    """返回 (signals, skipped)。signals 元素 = (code, name, buy_date, sn, entry_idx, entry)。"""
+    signals, skipped = [], 0
     for a in anchors:
         ok, _ = d5.market_env(cache, a, breadth_codes=pool, p=p)
         if not ok:
-            skipped_days += 1
+            skipped += 1
             continue
         ranked = d5.sector_rank(cache, a, sec2codes, p=p) if sec2codes else []
         hot = set()
         for sec, _m in ranked[:p["maxSectors"]]:
             hot.update(d5.norm(c) for c in sec2codes.get(sec, []))
 
-        # 20日涨幅分位阈值（全池）
-        gains = []
-        for c in pool:
-            dts = cdates[c]
-            i = _bisect_right(dts, a) - 1
-            if i < 25:
-                continue
-            sn = cache[c]["snaps"][:i + 1]
-            g = d5.gain20(sn)
-            if g is not None:
-                gains.append(g)
-        if len(gains) < 20:
-            continue
-        gains.sort()
-        thr = gains[int(len(gains) * (1 - p["gainPercentile"]))]
+        thr = None
+        if mode != "data":
+            gains = []
+            for c in pool:
+                i = _bisect_right(cdates[c], a) - 1
+                if i < 25:
+                    continue
+                g = d5.gain20(cache[c]["snaps"][:i + 1])
+                if g is not None:
+                    gains.append(g)
+            if len(gains) >= 20:
+                gains.sort()
+                thr = gains[int(len(gains) * (1 - p["gainPercentile"]))]
 
         for c in pool:
             if hot and d5.norm(c) not in hot:
@@ -139,85 +180,184 @@ def run(args):
             sn = cache[c]["snaps"]
             upto = sn[:i + 1]
             g = d5.gain20(upto)
-            if g is None or g < thr or g > p["maxGain20"]:
+            if g is None or g > p["maxGain20"]:
                 continue
             # 流动性：成交额 = close × volume(手) × 100
             if d5._c(upto[-1]) * d5._v(upto[-1]) * 100 < p["minAmount"]:
                 continue
-            if not d5.trend_ok(upto, p=p):
-                continue
-            if not d5.pullback_ok(upto, p=p):
-                continue
-            # ④ 止跌K线（锚点日 T）
-            if not d5.is_stop_fall_kline(sn[i - 1], sn[i]):
-                continue
-            mode = p.get("entryMode", "t1_close")
-            if mode == "t_close":
-                # 止跌K线日尾盘低吸（买在回调低点，不追确认阳线）
-                entry_idx, entry = i, d5._c(sn[i])
-            elif mode == "t1_open":
-                # 次日不高开就买（§6 简化版）：开盘价买入，仅要求高开 ≤ maxGapUp
+            if mode == "data":
+                # ── 数据修正版买点：放量 + 强动量 + 贴新高/浅回调 + 小幅低开 ──
+                if not apply_gates(upto):
+                    continue
+            else:
+                if thr is None or g < thr:
+                    continue
+                if not d5.trend_ok(upto, p=p):
+                    continue
+                if not d5.pullback_ok(upto, p=p):
+                    continue
+                if not d5.is_stop_fall_kline(sn[i - 1], sn[i]):
+                    continue
+
+            em = p.get("entryMode", "t1_close")
+            sk = 1
+            if em == "t_close":
+                ei, entry = i, d5._c(sn[i])
+            elif em == "t1_open":
                 nxt = sn[i + 1]
                 if d5._c(sn[i]) > 0 and d5._o(nxt) > d5._c(sn[i]) * (1 + p["maxGapUp"] / 100.0):
                     continue
-                entry_idx, entry = i + 1, d5._o(nxt)
+                ei, entry, sk = i + 1, d5._o(nxt), 0      # 开盘买入 → 当日即可止损
             else:
-                # 次日放量阳线确认 → 收盘买入（§4.4）
                 if not d5.confirm_day(sn[i], sn[i + 1], p=p):
                     continue
-                entry_idx, entry = i + 1, d5._c(sn[i + 1])
+                ei, entry = i + 1, d5._c(sn[i + 1])
             if entry <= 0:
                 continue
-            r = d5.simulate_d5(sn, entry_idx, entry, p=p)
-            trades.append(dict(code=c, name=cache[c].get("name") or c,
-                               sig=a, buy=dts[entry_idx], entry=entry,
-                               ret=r["ret"], days=r["days"], reason=r["reason"]))
+            signals.append((c, cache[c].get("name") or c, dts[ei], sn, ei, entry, sk))
+    return signals, skipped
 
+
+def evaluate(signals, p):
+    """按给定出场参数模拟全部信号，返回统计 dict。"""
+    trades = []
+    for (code, name, buy, sn, ei, entry, sk) in signals:
+        r = d5.simulate_d5(sn, ei, entry, p=p, start_k=sk)
+        trades.append(dict(code=code, name=name, buy=buy, ret=r["ret"],
+                           days=r["days"], reason=r["reason"]))
     n = len(trades)
     if n == 0:
-        print("无信号（大盘闸跳过 %d 个锚点 / 共 %d 锚点）" % (skipped_days, len(anchors)))
-        return
+        return None
     wins = [t for t in trades if t["ret"] > 1.0]           # 文档口径：净收益 > +1%
-    wr = len(wins) / n * 100
-    avg = sum(t["ret"] for t in trades) / n
-    aw = sum(t["ret"] for t in wins) / len(wins) if wins else 0.0
     loss = [t for t in trades if t["ret"] <= 1.0]
+    aw = sum(t["ret"] for t in wins) / len(wins) if wins else 0.0
     al = abs(sum(t["ret"] for t in loss) / len(loss)) if loss else 0.0
-    pf = aw / al if al else float("inf")
-    hold = sum(t["days"] for t in trades) / n
     reasons = {}
     for t in trades:
         reasons[t["reason"]] = reasons.get(t["reason"], 0) + 1
+    return dict(n=n, win_rate=round(len(wins) / n * 100, 1),
+                avg=round(sum(t["ret"] for t in trades) / n, 2),
+                aw=round(aw, 2), al=round(-al, 2),
+                pf=round(aw / al, 2) if al else 99.0,
+                hold=round(sum(t["days"] for t in trades) / n, 1),
+                reasons=reasons, trades=trades)
 
-    res = dict(anchors=len(anchors), skipped=skipped_days, n=n, win_rate=round(wr, 1),
-               avg=round(avg, 2), avg_win=round(aw, 2), avg_loss=round(-al, 2),
-               pf=round(pf, 2), hold_days=round(hold, 1), reasons=reasons, params=p)
+
+def run(args):
+    p = dict(d5.DEF)
+    for kv in args.set or []:
+        if "=" not in kv:
+            continue
+        k, v = kv.split("=", 1)
+        if k not in p:
+            print("[warn] 未知参数 %s" % k)
+            continue
+        if isinstance(p[k], str):
+            p[k] = v
+        elif isinstance(p[k], float):
+            p[k] = float(v)
+        else:
+            p[k] = int(float(v))
+    for kv in args.gate or []:
+        if "=" in kv:
+            k, v = kv.split("=", 1)
+            if k in GATES:
+                GATES[k] = float(v)
+            else:
+                print("[warn] 未知闸门 %s" % k)
+
+    cache = load_store()
+    idx_snaps = (cache.get(d5.IDX_CODE) or {}).get("snaps") or []
+    if not idx_snaps:
+        print("指数数据缺失，无法回测")
+        return
+    dates = [s["date"] for s in idx_snaps if args.start <= s["date"] <= args.end]
+    anchors = _anchors(dates, args.anchor)
+    _code2sec, sec2codes = _load_sector_maps()
+    pool = [c for c in cache if _is_stock(c)]
+    cdates = {c: [s["date"] for s in (cache[c].get("snaps") or [])] for c in pool}
+
+    if args.ledger:
+        # 生产真实选股池（_pick_history 台账），用于衡量「生产池 + 闸门 + 纪律出场」的期望
+        cdates_all = {c: [s["date"] for s in (cache[c].get("snaps") or [])] for c in cache}
+        periods = set(args.period.split(",")) if args.period else None
+        signals = collect_from_ledger(cache, cdates_all,
+                                      use_gates=(args.gates == "on"), periods=periods)
+        skipped = 0
+    else:
+        signals, skipped = collect_signals(cache, anchors, pool, cdates,
+                                           sec2codes, p, args.mode)
+    if not signals:
+        print("无信号（大盘闸跳过 %d / %d 锚点）" % (skipped, len(anchors)))
+        return
+
+    if args.sweep:
+        rows = []
+        for sl in SWEEP_SL:
+            for tp in SWEEP_TP:
+                q = dict(p)
+                q["stopLoss"] = sl
+                q["tp2"] = tp
+                q["tp1"] = min(tp, p["tp1"])
+                st = evaluate(signals, q)
+                if st and st["n"] >= 20:
+                    rows.append((sl, tp, st))
+        if not rows:
+            print("无有效组合")
+            return
+        if args.json:
+            print(json.dumps([dict(sl=r[0], tp=r[1], **{k: v for k, v in r[2].items()
+                                                        if k != "trades"}) for r in rows],
+                             ensure_ascii=False))
+            return
+        rows.sort(key=lambda r: -r[2]["avg"])             # 以【期望收益】最大化为目标
+        print("=" * 84)
+        print("出场参数扫描（%s 买点）信号 %d 笔，按【平均净收益=期望】降序"
+              % ("数据修正版" if args.mode == "data" else "D5文档版", len(signals)))
+        print("=" * 84)
+        print("%6s %6s %6s %8s %9s %8s %8s" %
+              ("止损%", "止盈%", "笔数", "胜率", "期望收益", "盈亏比", "持仓天"))
+        for sl, tp, st in rows[:15]:
+            print("%6.0f %6.0f %6d %7.1f%% %+8.2f%% %8.2f %8.1f" %
+                  (sl, tp, st["n"], st["win_rate"], st["avg"], st["pf"], st["hold"]))
+        return
+
+    st = evaluate(signals, p)
     if args.json:
-        print(json.dumps(res, ensure_ascii=False))
+        print(json.dumps({k: v for k, v in st.items() if k != "trades"}, ensure_ascii=False))
         return
     print("=" * 78)
-    print("D+5 短线体系回测  %s → %s  锚点=%s" % (args.start, args.end, args.anchor))
+    print("D+5 短线体系回测 %s → %s  锚点=%s  买点=%s"
+          % (args.start, args.end, args.anchor,
+             "数据修正版" if args.mode == "data" else "D5文档版"))
     print("=" * 78)
-    print("大盘闸跳过锚点   %d / %d" % (skipped_days, len(anchors)))
-    print("交易笔数         %d" % n)
-    print("胜率(净>+1%%)     %.1f%%   ← 目标 ≥60%%" % wr)
-    print("平均净收益       %+.2f%%" % avg)
-    print("平均盈利/亏损    %+.2f%% / %.2f%%" % (aw, -al))
-    print("盈亏比           %.2f" % pf)
-    print("平均持仓天数     %.1f" % hold)
-    print("离场原因分布     %s" % json.dumps(reasons, ensure_ascii=False))
+    print("大盘闸跳过锚点   %d / %d   信号 %d 笔" % (skipped, len(anchors), st["n"]))
+    print("胜率(净>+1%%)     %.1f%%" % st["win_rate"])
+    print("平均净收益(期望) %+.2f%%" % st["avg"])
+    print("平均盈利/亏损    %+.2f%% / %.2f%%" % (st["aw"], st["al"]))
+    print("盈亏比           %.2f" % st["pf"])
+    print("平均持仓天数     %.1f" % st["hold"])
+    print("离场原因分布     %s" % json.dumps(st["reasons"], ensure_ascii=False))
     print("-" * 78)
-    for k in ("breadthMin", "maxSectors", "gainPercentile", "maxGain20",
-              "maxPullbackRatio", "volShrink", "stopLoss", "tp1", "tp2", "maxGapUp"):
+    for k in ("entryMode", "stopLoss", "tp1", "tp2", "maxGapUp"):
         print("  %-18s %s" % (k, p[k]))
+    print("  数据闸门           %s" % json.dumps(GATES, ensure_ascii=False))
 
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--mode", default="data", choices=["data", "d5"],
+                    help="data=数据修正版买点(放量+强动量+浅回调)；d5=文档原版缩量回调低吸")
+    ap.add_argument("--gate", action="append", help="覆盖闸门，如 --gate volr_min=1.3")
+    ap.add_argument("--set", action="append", help="覆盖出场参数，如 --set stopLoss=-5")
+    ap.add_argument("--sweep", action="store_true", help="扫出场参数网格，按期望收益排序")
+    ap.add_argument("--ledger", action="store_true",
+                    help="用生产真实选股台账(_pick_history)作信号源，而非自生成信号")
+    ap.add_argument("--gates", default="on", choices=["on", "off"], help="是否启用挖掘出的闸门")
+    ap.add_argument("--period", default="", help="台账周期过滤，如 超短,短线")
     ap.add_argument("--anchor", default="weekly", choices=["weekly", "monthly"])
     ap.add_argument("--start", default="2020-01-01")
     ap.add_argument("--end", default="2026-09-27")
-    ap.add_argument("--set", action="append", help="覆盖参数，如 --set maxPullbackRatio=0.4")
     ap.add_argument("--json", action="store_true")
     run(ap.parse_args())
 

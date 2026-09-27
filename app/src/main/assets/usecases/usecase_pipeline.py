@@ -1172,6 +1172,101 @@ def _direction_of(snaps, price=None):
     return "OSCILLATION"
 
 
+def _d5_features(snaps):
+    """D+5 数据修正版特征（与 smalltools/_feature_mining.features 同口径，无未来函数）。
+
+    snaps 按日期升序；返回 None 表示数据不足。
+    """
+    if len(snaps) < 65:
+        return None
+    cl = [float(s.get("close") or 0) for s in snaps]
+    hi60, lo60 = max(cl[-60:]), min(cl[-60:])
+    cur = cl[-1]
+    if cur <= 0 or hi60 <= 0:
+        return None
+    rng = hi60 - lo60
+    cu = 0
+    for k in range(len(cl) - 1, 0, -1):
+        if cl[k] > cl[k - 1]:
+            cu += 1
+        else:
+            break
+    amp = sum((float(s.get("high") or 0) - float(s.get("low") or 0)) / float(s.get("close") or 1) * 100
+              for s in snaps[-20:]) / 20.0
+    vol5 = sum(float(s.get("volume") or 0) for s in snaps[-5:]) / 5.0
+    prev = cl[-2]
+    return dict(
+        amp20=amp,
+        gain5=(cur / cl[-6] - 1) * 100 if len(cl) >= 6 and cl[-6] else 0.0,
+        gain20=(cur / cl[-21] - 1) * 100 if len(cl) >= 21 and cl[-21] else 0.0,
+        pull20=(hi60 - cur) / hi60 * 100,
+        pos60=(cur - lo60) / rng * 100 if rng else 50.0,
+        volr=(float(snaps[-1].get("volume") or 0) / vol5) if vol5 else 1.0,
+        consec_up=min(cu, 5),
+        gap=(float(snaps[-1].get("open") or 0) / prev - 1) * 100 if prev else 0.0,
+    )
+
+
+@register("d5_gate")
+def _d5_gate(ctx, node, inputs):
+    """D+5 数据修正版买点闸门（2026-09-27 新增，超短/短线专用）。
+
+    依据 smalltools/_feature_mining.py 在 24435 笔历史台账上的挖掘结果：
+      · 硬否决：低波动死股 / 无动量 / 缩量 / 深回调 / 大跌票 / 高开过多
+      · 加分  ：放量 / 强动量 / 贴新高 / 连涨 / 小幅低开
+
+    ⚠️ 与 D5 文档「缩量回调低吸」相反：我们数据上【放量+强动量+浅回调】期望显著更高
+       （缩量桶 +0.39% vs 放量桶 +1.69%；回调10~14% 桶 +0.47% vs 浅回调桶 +1.42%）。
+
+    config：amp20Min / gain5Min / volrMin / pull20Max / gain20Min / gapMax / bonus
+    """
+    cfg = node.config or {}
+    amp20_min = float(cfg.get("amp20Min") or 2.46)
+    gain5_min = float(cfg.get("gain5Min") or 0.30)
+    volr_min = float(cfg.get("volrMin") or 1.00)
+    pull20_max = float(cfg.get("pull20Max") or 10.0)
+    gain20_min = float(cfg.get("gain20Min") or -11.0)
+    gap_max = float(cfg.get("gapMax") or 0.50)
+    bonus = float(cfg.get("bonus") or 12)
+    src = cfg.get("sourceNode")
+    pool = (ctx.get(src) if src else None) or ctx.get("n_smart") \
+        or ctx.get("n_direction") or ctx.get("n_inst_tips") \
+        or ctx.get("n_ancestral") or ctx.get("n_boost") or ctx.get("n_merge") or []
+    if not pool:
+        ctx.stage(node.id, pool)
+        return pool
+    cache = ctx.cache or {}
+    out, dropped = [], 0
+    for cid, sc in pool:
+        snaps = sorted((cache.get(cid) or {}).get("snaps") or [],
+                       key=lambda s: s["date"])
+        f = _d5_features(snaps)
+        if f is None:
+            continue
+        if (f["amp20"] < amp20_min or f["gain5"] < gain5_min or f["volr"] < volr_min
+                or f["pull20"] > pull20_max or f["gain20"] < gain20_min
+                or f["gap"] > gap_max):
+            dropped += 1
+            continue
+        b = 0.0
+        if f["volr"] >= 1.38:
+            b += bonus * 0.35                     # 放量（期望最高桶）
+        if f["gain5"] >= 4.28:
+            b += bonus * 0.25                     # 强动量
+        if f["pos60"] >= 80:
+            b += bonus * 0.20                     # 贴新高
+        if f["consec_up"] >= 3:
+            b += bonus * 0.10                     # 连涨
+        if f["gap"] <= -0.15:
+            b += bonus * 0.10                     # 小幅低开（优于高开）
+        out.append((cid, max(0.0, min(100.0, float(sc) + b))))
+    out.sort(key=lambda x: -x[1])
+    ctx.stage(node.id, out)
+    ctx.notes.append("[%s] 🚦 D5数据闸门 %d/%d 通过（否决 %d 只：低波动/无动量/缩量/深回调/大跌/高开）"
+                     % (node.id, len(out), len(pool), dropped))
+    return out
+
+
 @register("direction_label")
 def _direction_label(ctx, node, inputs):
     """个股方向标签（先判方向，再定周期，2026-09-12 新增：APK DirectionLabelNode 同构移植）。

@@ -242,9 +242,11 @@ def confirm_day(prev, s, p=None):
 
 
 # ══════════════════ ⑤ D+5 卖出纪律 ══════════════════
-def simulate_d5(snaps, entry_idx, entry, p=None):
-    """买入日 entry_idx（收盘价 entry 买入），按文档纪律模拟 D+1..D+5。
+def simulate_d5(snaps, entry_idx, entry, p=None, start_k=1):
+    """按文档纪律模拟出场。
 
+    entry_idx=买入日下标，entry=买入价。
+    start_k=1 → 收盘价买入（D+1 从次日起算）；start_k=0 → 开盘价买入（当日剩余时间即可触发止损）。
     返回 dict(ret=净收益%, days=持仓天数, reason=离场原因)。
     优先级：价格止损 > 时间止损 > 止盈；D+5 无条件清仓。
     """
@@ -256,7 +258,7 @@ def simulate_d5(snaps, entry_idx, entry, p=None):
     tp1_px = entry * (1 + p["tp1"] / 100.0)
     tp2_px = entry * (1 + p["tp2"] / 100.0)
     last_k = 0
-    for k in range(1, 6):
+    for k in range(start_k, 6):
         j = entry_idx + k
         if j >= len(snaps):
             break

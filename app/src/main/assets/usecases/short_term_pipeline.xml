@@ -109,6 +109,21 @@
       </config>
     </Node>
     <Node id="n_candle" name="K线形态侦测" module="candle_pattern" />
+    <!-- D+5 数据修正版买点闸门（Python 端已实现 module=d5_gate，待 APK 补节点后启用）
+         放量+强动量+浅回调+低开；否决 低波动/无动量/缩量/深回调/大跌票
+    <Node id="n_d5gate" name="D5数据闸门" module="d5_gate">
+      <config>
+        <param name="sourceNode" value="n_mf_consol" />
+        <param name="amp20Min" value="2.46" />
+        <param name="gain5Min" value="0.30" />
+        <param name="volrMin" value="1.00" />
+        <param name="pull20Max" value="10.0" />
+        <param name="gain20Min" value="-11.0" />
+        <param name="gapMax" value="0.50" />
+        <param name="bonus" value="12" />
+      </config>
+    </Node>
+    -->
 
     <!-- 新闻拦截 Layer 6 -->
     <Node id="n_newsguard" name="新闻拦截+技术过滤" module="news_guard">
@@ -308,7 +323,8 @@
       <TargetPortId>0</TargetPortId>
     </Link>
 
-    <!-- Layer 6 → 7: 主力建仓+机构资金加权 → AI精选（加权信号上做最终裁切 take 5） -->
+    <!-- Layer 6 → 7: 主力建仓+机构资金加权 → AI精选（加权信号上做最终裁切 take 5）
+         注：D5数据闸门(d5_gate) Python 端已实现，待 APK 补 D5GateNode.kt 后再接线 -->
     <Link>
       <SourceNodeId>n_mf_consol</SourceNodeId>
       <SourcePortId>0</SourcePortId>
