@@ -419,8 +419,8 @@ def main():
                     help="用生产真实选股台账(_pick_history)作信号源，而非自生成信号")
     ap.add_argument("--gates", default="on", choices=["on", "off"], help="是否启用挖掘出的闸门")
     ap.add_argument("--period", default="", help="台账周期过滤，如 超短,短线")
-    ap.add_argument("--win-pct", type=float, default=2.0,
-                    help="成功口径%%：卖出价/买入价 ≥ 1+winPct/100 算成功（默认2.0=1.02倍）")
+    ap.add_argument("--win-pct", type=float, default=0.2,
+                    help="成功口径%%：卖出价/买入价 ≥ 1+winPct/100 算成功（默认0.2=1.002倍，最低要求）")
     ap.add_argument("--maxhold", type=int, default=5,
                     help="自生成信号模式的最多持有交易日（ledger 模式自动按周期：超短3/短线5）")
     ap.add_argument("--dip", type=float, default=None,

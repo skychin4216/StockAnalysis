@@ -1287,10 +1287,19 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                     val newQty = same.quantity + qty
                     val newAvg = if (newQty > 0)
                         (same.quantity * same.avgBuyPrice + qty * price) / newQty else price
-                    db.realPositionDao().updateQuantity(same.id, newQty, newAvg)
-                    if (name.isNotBlank() && name != same.stockName) {
-                        db.realPositionDao().updateStockName(same.id, name)
-                    }
+                    // ★ 记录原始买入价（做T 备查）：做T引擎读 avgBuyPrice 作为成本基准，
+                    //   合并后 avgBuyPrice 会变成加权均价，原始价会被覆盖 —— 故把
+                    //   「加仓前成本 / 本次加仓价 / 合并后均价」追加进 notes，逐笔可追溯。
+                    val fmt = { v: Double -> "%.2f".format(java.util.Locale.US, v) }
+                    val addNote = "加仓${if (date.isNotBlank()) " $date" else ""} " +
+                        "${qty}@${fmt(price)}（加仓前 ${same.quantity}@${fmt(same.avgBuyPrice)}" +
+                        " → 合并 ${newQty}@${fmt(newAvg)}）"
+                    val newNotes = if (same.notes.isBlank()) addNote else same.notes + " | " + addNote
+                    db.realPositionDao().updatePosition(
+                        same.id, newQty, newAvg,
+                        if (name.isNotBlank()) name else same.stockName,
+                        same.sector, newNotes
+                    )
                     merged = true
                     android.util.Log.i(TAG, "📥 saveRealPosition: 合并加仓 id=${same.id} " +
                         "${same.quantity}@${same.avgBuyPrice} + $qty@$price → $newQty@$newAvg")
