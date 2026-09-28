@@ -1,0 +1,8 @@
+# AutoQuant 最小核心依赖
+# 安装后可运行：本地 CSV 数据、策略引擎、回测、风险指标、命令行基础功能。
+click>=8.0.0
+numpy>=1.24.0
+pandas>=1.5.0
+
+# 密钥加密解密（secrets_util，AES-256-GCM；云同步/agent 功能需要）
+cryptography>=42.0.0

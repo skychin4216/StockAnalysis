@@ -1,0 +1,161 @@
+# -*- coding: utf-8 -*-
+"""ETF 低位选股工作台（v0.3 dip_buy 引擎）。
+
+数据源: smalltools 生成的 data/_etf_live_picks.json
+（引擎 = _etf_buy.py v0.3: 距60日高回撤-25%~-12% + RSI6<30 + 年线上方 +
+ 收阳/RSI拐头 + 非5日新低 + 沪深300结构多头门控, 离场 +2%/-6%/30日, OOS 11/11 全胜）
+
+提供:
+- 今日可低吸名单(signal_today) / 接近低位观察池(approach)
+- 大盘门控状态卡片
+- 一键刷新: 子进程运行 python _etf_buy.py --live 重新生成后载入
+"""
+import json
+import os
+import subprocess
+import sys
+
+from PyQt5.QtCore import Qt, QThread, pyqtSignal
+from PyQt5.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QPushButton,
+                             QTableWidget, QTableWidgetItem, QVBoxLayout,
+                             QWidget)
+
+_SMALLTOOLS = os.path.abspath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
+                 "smalltools"))
+_LIVE_JSON = os.path.join(_SMALLTOOLS, "data", "_etf_live_picks.json")
+
+
+class EtfRefreshWorker(QThread):
+    """后台刷新：跑 _etf_buy.py --live 并重新读盘。"""
+    done_signal = pyqtSignal(object)
+    error_signal = pyqtSignal(str)
+
+    def run(self):
+        try:
+            cmd = [sys.executable, os.path.join(_SMALLTOOLS, "_etf_buy.py"), "--live"]
+            proc = subprocess.run(cmd, cwd=_SMALLTOOLS, capture_output=True,
+                                  text=True, encoding="utf-8", timeout=120)
+            if proc.returncode != 0:
+                raise RuntimeError((proc.stderr or proc.stdout or "exit != 0")[-500:])
+            with open(_LIVE_JSON, encoding="utf-8") as f:
+                self.done_signal.emit(json.load(f))
+        except Exception as e:  # noqa: BLE001
+            self.error_signal.emit(str(e))
+
+
+class EtfTab(QWidget):
+    """ETF 低位选股页签。"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.worker = None
+        self._init_ui()
+        self.refresh()
+
+    def _init_ui(self):
+        layout = QVBoxLayout(self)
+        top = QHBoxLayout()
+        self.status = QLabel("状态: —")
+        top.addWidget(self.status)
+        self.gate_label = QLabel("大盘门控: —")
+        self.gate_label.setStyleSheet(
+            "font-size:14px;font-weight:bold;padding:2px 8px;")
+        top.addWidget(self.gate_label)
+        top.addStretch()
+        self.refresh_btn = QPushButton("🔄 刷新名单(重新扫描)")
+        self.refresh_btn.clicked.connect(self.refresh)
+        top.addWidget(self.refresh_btn)
+        # 🧪 选股思路实验室（与 APK ETF 页「🧪思路」同源；引擎 smalltools/_etf_strategy_lab.py）
+        self.lab_btn = QPushButton("🧪 思路实验室")
+        self.lab_btn.clicked.connect(self.open_lab)
+        top.addWidget(self.lab_btn)
+        layout.addLayout(top)
+
+        layout.addWidget(QLabel("⚡ 今日可低吸（dip_buy v0.3 信号，次日开盘可买，止盈+2%/止损-6%/30日）"))
+        self.sig_table = self._make_table()
+        layout.addWidget(self.sig_table, 3)
+
+        layout.addWidget(QLabel("👀 接近低吸区观察池（dd60≤-8% 且 RSI6<45，供提前跟踪）"))
+        self.watch_table = self._make_table()
+        layout.addWidget(self.watch_table, 2)
+
+        self.foot = QLabel("")
+        self.foot.setWordWrap(True)
+        layout.addWidget(self.foot)
+
+    def _make_table(self) -> QTableWidget:
+        t = QTableWidget(0, 7)
+        t.setHorizontalHeaderLabels(["名称", "代码", "信号日", "收盘", "回撤60日%",
+                                     "RSI6", "状态"])
+        t.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        t.verticalHeader().setVisible(False)
+        t.setEditTriggers(QTableWidget.NoEditTriggers)
+        return t
+
+    def _fill(self, table: QTableWidget, rows, sig=True):
+        table.setRowCount(0)
+        for r in rows:
+            i = table.rowCount()
+            table.insertRow(i)
+            name = r.get("name") or r.get("code", "")
+            vals = [name, r.get("code", ""), r.get("date", ""),
+                    f'{r.get("close", 0):.3f}', f'{r.get("dd60", 0):.1f}',
+                    f'{r.get("rsi6", 0):.1f}']
+            ok = bool(r.get("dip")) if sig else True
+            vals.append("🟢 信号" if ok else "观察")
+            for c, v in enumerate(vals):
+                item = QTableWidgetItem(str(v))
+                item.setTextAlignment(Qt.AlignCenter)
+                table.setItem(i, c, item)
+
+    def refresh(self):
+        if self.worker is not None and self.worker.isRunning():
+            return
+        if os.path.exists(_LIVE_JSON):
+            try:
+                with open(_LIVE_JSON, encoding="utf-8") as f:
+                    self._render(json.load(f))
+                return
+            except Exception:  # noqa: BLE001
+                pass
+        # 不存在或解析失败：尝试一键生成
+        self.status.setText("状态: 正在运行 smalltools/_etf_buy.py --live 生成名单…")
+        self.refresh_btn.setEnabled(False)
+        self.worker = EtfRefreshWorker()
+        self.worker.done_signal.connect(self._on_done)
+        self.worker.error_signal.connect(self._on_error)
+        self.worker.start()
+
+    def _render(self, data):
+        gate = data.get("gate") or {}
+        ok = bool(gate.get("ok"))
+        self.gate_label.setText(
+            f"大盘门控: {'✅ 结构多头（可低吸）' if ok else '⛔ 空头（暂停低吸）'}  {gate.get('date', '')}")
+        self.gate_label.setStyleSheet(
+            "font-size:14px;font-weight:bold;padding:2px 8px;background:%s;"
+            % ("#1d3a1d" if ok else "#3a1d1d"))
+        self.status.setText(f"状态: 数据截至 {data.get('as_of', '-')} "
+                            f"({data.get('generated_at', '')} 生成)")
+        self._fill(self.sig_table, data.get("signal_today") or [], sig=True)
+        self._fill(self.watch_table, data.get("approach") or [], sig=False)
+        self.foot.setText("引擎: " + data.get("strategy", "") + "   |   离场: "
+                          + json.dumps(data.get("exit", {}), ensure_ascii=False))
+
+    def _on_done(self, data):
+        self.refresh_btn.setEnabled(True)
+        self._render(data)
+
+    def _on_error(self, msg):
+        self.refresh_btn.setEnabled(True)
+        self.status.setText("状态: ⚠ 生成失败")
+        self.foot.setText(f"错误: {msg}\n提示: 请先确认 smalltools 缓存可用 "
+                          "(python smalltools/_etf_buy.py --fetch-only 拉数据一次)")
+
+    def open_lab(self):
+        """打开「ETF 选股思路实验室」（五条件选股 + 买卖/做T + 回测 + 网格拟合）。"""
+        try:
+            from autoquant.gui.etf_lab_dialog import EtfLabDialog
+        except ImportError:  # 独立运行时兜底
+            from etf_lab_dialog import EtfLabDialog  # type: ignore
+        EtfLabDialog(self).exec_()

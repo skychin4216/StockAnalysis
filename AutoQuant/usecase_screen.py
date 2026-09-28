@@ -1,0 +1,446 @@
+# -*- coding: utf-8 -*-
+"""
+XML DAG 当日选股（exe/APK 共用 XML 的 Python 引擎接口，供 codebuddy 盘段守护调用）。
+
+背景：codebuddy PC 守护原先盘段首刷跑 smalltools/_full_cycle_backtest.py
+（回溯+拟合）。用户决策（2026-09-04）：codebuddy 不再调用 smalltools 的回溯与拟合，
+改由本接口直接跑 APK/exe 共用的 assets/usecases XML DAG（usecase_pipeline.py），
+选股结果与 App/PC DAG 完全同源。
+
+逻辑：
+  1. 读 data/kline_store.json（与回测同源数据，只作行情输入，不做回溯/拟合）；
+  2. 按 usecase XML（ultra_short/short/mid/long）依次跑 UseCaseRunner(asof=当日)；
+  3. 每周期取 DAG 订单（generate_orders 输出，已含各过滤环节）→ 当日 DAG 候选；
+  4. 写 AutoQuant/data/dag_screen_latest.json，供 codebuddy 整轮推送读取展示。
+
+两段式提速（2026-09-10 加入，默认行为不变）：
+  - 全池 224 只若每段都拉当日数据很慢（逐只日K接口 network 抖动时 17min）。
+  - 新增 --prescreen：只用缓存截至 asof(=T-1) 的历史做「单调判死」过滤（ST/退市/
+    历史<30日/均线深度空头/收盘远低于MA20/年线下深跌），输出幸存 secid 名单。
+    这些项 T-1 不满足则 T 盘中也不可能翻盘，可安全前置、零下载、零误杀当日订单。
+    注意：不能用「把 T-1 整跑一遍 DAG」当预筛——analyze_snaps/trend_follow_scan
+    的当日动量确认项（当日涨幅/放量/站上均线/贴新高）会把「今天才启动」的票误杀
+    （实测 9/8→9/9：通鼎互联 sz002491 会被误杀）。
+  - 新增 --codes：只对指定候选精筛，当日仅需给这些票拉数据。
+    过滤个股时始终保留指数键（sh000001/sz399001/sz399006…），供引擎大盘研判兜底。
+    警告(实测 2026-09-10)：XML DAG 收敛节点(smart_money_filter top50 / ai_predict takeN)
+    是【全池级排序】——裁池会改变竞争边界，输出订单与全池精筛不一致（9/8→9/9 实测：
+    超短订单从 华新/长飞/景旺 漂成 石化/生益/江铜）。因此 --codes 仅用于降级探查/离线
+    对比，正式盘段流程请用全池精筛（下载瓶颈已被批量实时快路径消除：224只≈8请求~20s）。
+
+用法：
+  python usecase_screen.py                                  # 全池精筛 asof=缓存最新
+  python usecase_screen.py --prescreen --asof 2026-09-08    # T-1 预筛输出幸存名单
+  python usecase_screen.py --codes data/prescreen_2026-09-08.json --asof 2026-09-09
+  python usecase_screen.py --codes sh600801,sh601869,...    # 内联候选
+  python usecase_screen.py --snapshot 20260910 --out data/dag_screen_lunch.json
+      # 盘中实时快照层(2026-09-10)：qtg 批量实时拉全池当日价(20s, 不写历史缓存)
+      # → 内存叠当日记根(asof=今日) → 全池 DAG 当日盘中选股。仅供 11:30/午间推送，
+      # 收盘定格仍以 15:00 后固化日K + --asof 今日 的全池精筛为准。
+"""
+import argparse
+import json
+import os
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+_AUTOQUANT = HERE
+_SMALLTOOLS = os.path.normpath(os.path.join(HERE, "..", "smalltools"))
+_USECASES = os.path.normpath(os.path.join(HERE, "..", "app", "src", "main", "assets", "usecases"))
+for _p in (_AUTOQUANT, _SMALLTOOLS, _USECASES):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+from _full_cycle_backtest import limit_up_flag, load_cache  # noqa: E402
+from usecase_pipeline import NODE_IMPLS, UseCaseRunner, engine_fingerprint  # noqa: E402
+
+# 周期: usecase id -> 中文标签
+PERIODS = [("ultra_short", "超短"), ("short", "短线"), ("mid", "中线"), ("long", "长线")]
+DEFAULT_OUT = os.path.join(_AUTOQUANT, "data", "dag_screen_latest.json")
+INDEX_PREFIX = ("sh000", "sz399")  # 引擎大盘研判/市场MA所需的指数键，过滤时始终保留
+
+# ───────────────────────── 单调判死预筛 ─────────────────────────
+_STOP_WORDS = ("ST", "退", "PT")
+
+
+def _avg(x):
+    return sum(x) / len(x) if x else 0.0
+
+
+def prescreen_reasons(snaps, name):
+    """宽松单调判死：asof 前不满足 -> asof+1 几乎不可能满足。宁放过、不漏杀。"""
+    reasons = []
+    if len(snaps) < 30:
+        reasons.append("历史<30日")
+    if any(w in name for w in _STOP_WORDS):
+        reasons.append("ST/退市")
+    if reasons:
+        return reasons
+    closes = [s["close"] for s in snaps]
+    latest = snaps[-1]
+    ma5 = _avg(closes[-5:])
+    ma10 = _avg(closes[-10:])
+    ma20 = _avg(closes[-20:])
+    ma60 = _avg(closes[-60:]) if len(closes) >= 60 else None
+    ma250 = _avg(closes[-250:]) if len(closes) >= 250 else None
+    if ma20 and ma5 < ma20 * 0.95 and ma10 < ma20 * 0.97:
+        reasons.append("均线深度空头 ma5<ma20*0.95")
+    if ma60 and ma20 < ma60 * 0.97 and latest["close"] < ma20:
+        reasons.append("MA20<MA60*0.97 且收于MA20下")
+    if ma20 and latest["close"] < ma20 * 0.92:
+        reasons.append("收盘远低于MA20(>8%)")
+    if ma250 and ma20 < ma250 * 0.95 and latest["close"] < ma250:
+        reasons.append("MA20<MA250*0.95 且收于年线下")
+    return reasons
+
+
+def prescreen(cache, asof):
+    """跑单调判死，返回 (survivors 列表, dead dict: secid -> {name, reason})。"""
+    survivors, dead = [], {}
+    for secid, ent in cache.items():
+        name = ent.get("name") or secid
+        snaps = [s for s in ent.get("snaps", []) if s["date"] <= asof]
+        reasons = prescreen_reasons(snaps, name)
+        if reasons:
+            dead[secid] = {"name": name, "reason": ";".join(reasons)}
+        else:
+            survivors.append(secid)
+    return survivors, dead
+
+
+def _parse_codes(codes_arg):
+    """--codes 支持内联逗号列表 / json(取 survivors 键) / txt(逐行)。"""
+    if not codes_arg:
+        return None
+    if os.path.isfile(codes_arg):
+        try:
+            with open(codes_arg, "r", encoding="utf-8") as f:
+                obj = json.load(f)
+            if isinstance(obj, dict) and obj.get("survivors"):
+                return obj["survivors"]
+            if isinstance(obj, dict) and obj.get("result"):
+                # dag_screen_latest.json 兼容：取全周期订单并集
+                codes = set()
+                for v in obj["result"].values():
+                    if isinstance(v, list):
+                        codes.update(i["code"] for i in v if isinstance(i, dict))
+                return sorted(codes)
+            return None
+        except Exception:
+            with open(codes_arg, "r", encoding="utf-8") as f:
+                return [ln.strip() for ln in f if ln.strip()]
+    return [c.strip() for c in codes_arg.split(",") if c.strip()]
+
+
+def _restrict_cache(cache, codes):
+    """保留指数键 + codes 命中的个股；其余剔除（个股间无跨股统计依赖）。"""
+    codes = set(codes)
+    keep = set(codes) | {k for k in cache if k.startswith(INDEX_PREFIX)}
+    return {k: v for k, v in cache.items() if k in keep}
+
+
+def _nat_etf_banner(cache, asof):
+    """国家队（汇金）宽基 ETF 份额动向（市场级横幅，无订单；2026-09-13 新增）。
+
+    跑 `national_etf_share` usecase（与 APK 共用同一份 XML DAG），把 `n_nat_etf` 阶段输出
+    收敛成推送/展示用的瘦身字典。**只贴市场级标签，不产生个股订单**，失败不影响主线选股。
+    回答两件事：① 国家队（汇金）在买还是在卖；② 拐点发生在什么时间点。
+    判定算法单一事实源 = smalltools/_etf_share_flow.py（本处只读资产，不重算）。
+    """
+    try:
+        runner = UseCaseRunner("national_etf_share", cache=cache, asof=asof, period="mid")
+        runner.run()
+        s = runner.ctx.stage_outputs.get("n_nat_etf") or {}
+    except Exception as e:  # noqa: BLE001
+        print("[国家队ETF份额] 执行失败: %s" % e, file=sys.stderr)
+        return {}
+    if not s:
+        return {}
+    return {
+        "as_of": s.get("as_of"),
+        "available": s.get("available"),
+        "updated": s.get("updated"),
+        "verdict": s.get("verdict"),
+        "level": s.get("level"),
+        "lines": s.get("lines") or [],
+        "lastTurn": s.get("lastTurn"),
+        "huijin": s.get("huijin"),
+        "attr": s.get("attr"),
+        "push": s.get("push"),
+        "why": s.get("why") or [],
+        "funds": (s.get("funds") or [])[:10],
+        "rule": s.get("rule"),
+        "note": s.get("note"),
+    }
+
+
+def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
+               cache=None, snapshot_meta=None):
+    cache = load_cache() if cache is None else cache
+    if not cache:
+        print("缓存为空", file=sys.stderr)
+        return 2
+    all_dates = sorted({d for e in cache.values() for s in e.get("snaps", []) for d in [s["date"]]})
+    asof = asof or all_dates[-1]
+    if asof not in all_dates:
+        prev = [d for d in all_dates if d <= asof]
+        if not prev:
+            print("asof=%s 早于全部数据" % asof, file=sys.stderr)
+            return 2
+        asof = prev[-1]
+        print("[提示] asof 取最近交易日 %s" % asof)
+
+    # ── 两段式第一段：T-1 单调判死预筛（零下载，本地秒级） ──
+    if prescreen_only:
+        survivors, dead = prescreen(cache, asof)
+        payload = {
+            "asof": asof,
+            "engine": "xml_dag_prescreen",
+            "mode": "monotonic_dead_screen (T-1 可判死项, 不含当日动量确认)",
+            "pool_total": len(cache),
+            "survivors": survivors,
+            "survivor_count": len(survivors),
+            "dead": dead,
+            "dead_count": len(dead),
+        }
+        os.makedirs(os.path.dirname(os.path.abspath(out)) or ".", exist_ok=True)
+        with open(out, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=1)
+        print("预筛完成: asof=%s 全池 %d -> 幸存 %d (判死 %d, 压缩 %.0f%%) -> %s"
+              % (asof, len(cache), len(survivors), len(dead),
+                 (1 - len(survivors) / len(cache)) * 100 if cache else 0, out))
+        return 0
+
+    # ── 两段式第二段：仅对幸存候选精筛（当日已拉好这些票的数据） ──
+    if codes:
+        cache = _restrict_cache(cache, codes)
+        print("[提示] --codes 精筛: 池 %d 只 (含指数), asof=%s" % (len(cache), asof))
+
+    # 恐慌日抄底 dip_buy（仅大盘恐慌窗口触发，不影响三周期主线）
+    def _dip_items():
+        try:
+            runner = UseCaseRunner("dip_buy", cache=cache, asof=asof, period="ultra_short")
+            runner.run()
+            ex = runner.ctx.stage_outputs.get("n_dip_exit") or {}
+            gate = ex.get("gate") or {}
+            items = []
+            for row in ex.get("signal_today") or []:
+                ent = cache.get(row.get("code", ""), {}) or {}
+                ret = row.get("ret60") or 0
+                drop = row.get("drop_pct") or 0
+                items.append({
+                    "code": row.get("code"),
+                    "name": row.get("name") or ent.get("name") or row.get("code"),
+                    "score": round(ret + abs(drop), 1),
+                    "reason": "恐慌日抄底: 热门+连跌%d(跌%.1f%%) 缩量vr=%s" % (
+                        row.get("streak"), drop, row.get("vr")),
+                    "extra": dict(row),
+                    "limit_up": False,
+                })
+            return items, gate
+        except Exception as e:  # noqa: BLE001
+            print("[抄底] dip_buy 执行失败: %s" % e, file=sys.stderr)
+            return [], {}
+
+    result = {}
+    notes_all = []
+    for pkey, label in PERIODS:
+        try:
+            runner = UseCaseRunner(pkey, cache=cache, asof=asof, period=pkey)
+            res = runner.run()
+            items = []
+            for o in res.get("orders") or []:
+                sid = o["secid"]
+                ent = cache.get(sid, {}) or {}
+                items.append({
+                    "code": sid,
+                    "name": ent.get("name") or sid,
+                    "score": o.get("score", 0),
+                    "reason": o.get("reason", "pipeline"),
+                    "extra": o.get("extra") or {},
+                    "limit_up": limit_up_flag(
+                        ent.get("snaps"), sid, ent.get("name") or "", asof),
+                })
+            result[label] = items
+            notes_all.extend(res.get("notes") or [])
+            print("[%s] DAG 订单 %d 只" % (label, len(items)))
+        except Exception as e:  # noqa: BLE001
+            print("[%s] XML DAG 执行失败: %s" % (label, e), file=sys.stderr)
+            result[label] = []
+
+    # 恐慌日抄底并入当日选股（gate 关闭时返回空，不影响日常）
+    dip_items, dip_gate = _dip_items()
+    if dip_items:
+        result["抄底"] = dip_items
+        notes_all.append("[dip_buy] %s 恐慌日抄底命中 %d 只: %s" %
+                         (asof, len(dip_items), dip_gate.get("note", "")))
+        print("[抄底] 恐慌日命中 %d 只 → 并入选股" % len(dip_items))
+
+    # 国家队（汇金）宽基 ETF 份额动向：市场级横幅（买/卖 + 时间点），不并入订单
+    nat_etf = _nat_etf_banner(cache, asof)
+    if nat_etf.get("available"):
+        notes_all.append("[national_etf_share] 🏛️ %s（置信 %s）｜%s" % (
+            nat_etf.get("verdict"), nat_etf.get("level"),
+            (nat_etf.get("lines") or [""])[0]))
+        print("[国家队ETF份额] %s（置信 %s）" % (nat_etf.get("verdict"), nat_etf.get("level")))
+    elif nat_etf:
+        print("[国家队ETF份额] 资产缺失/未启动: %s" % nat_etf.get("note"), file=sys.stderr)
+
+    # 降级管线指纹：区分「未实现 module」(功能缺失→告警) 与「无回测数据透传」(非关键)
+    _missing = set()
+    _pt = set()
+    for _n in notes_all:
+        if "未实现 module" in _n:
+            _missing.add(_n.split("]")[0].lstrip("["))
+        elif "降级为透传" in _n:
+            _pt.add(_n.split("]")[0].lstrip("["))
+    payload = {
+        "asof": asof,
+        "engine": "xml_dag",
+        "source": "assets/usecases/*.xml via usecase_pipeline.py",
+        "result": result,
+        # 2026-09-13：归档新鲜度指纹 —— 防止「旧归档被当当日结果」再次发生。
+        # 事故复盘：dag_screen_latest.json(生成于 09-12 12:05) 被当作 9.11 盘后结果推送，
+        # 而它其实是「趋势下跌拦截」门控上线(09-12 19:19)之前的产物，选出了 9.11 大跌
+        # -5% 的票（驰宏锌锗/昊华科技/锡业股份）。consumers 读归档前先比对 built_at /
+        # cache_last，与当前 cache 不一致即视为过期，必须重跑而非直接展示。
+        "built_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "cache_last": all_dates[-1],
+        # 2026-09-13：引擎版本指纹 —— built_at/cache_last 只保证「数据新鲜」，管不住
+        # 「引擎版本」。改过 XML/usecase_pipeline.py 却没重跑，归档就会是旧引擎产物
+        # （事故：09-13 12:40 归档缺 6 个 P1 节点 degraded=true，14:15 补齐后同 asof
+        # 重跑订单已漂移）。consumers 比对不一致即告警并重跑。
+        "engine_fingerprint": engine_fingerprint(),
+        "engine_modules": len(NODE_IMPLS),
+        # 市场级横幅（不产生订单）：供推送显示「国家队在买还是在卖 + 时间点 + 汇金点名」
+        "nat_etf": nat_etf,
+        # 2026-09-12：落库 DAG 执行 notes（含「未实现 module=」=真 bypass 节点、
+        # 「已降级为透传」= 空跑节点、各节点自我降级提示），供复盘核对哪些 node 没执行。
+        "notes": notes_all,
+        # ─── 降级管线指纹（2026-09-13）── 事故复盘：09-12 12:05 的 dag_screen_latest.json
+        # 把 n_direction(下跌趋势剔除)/n_base_guard 静默透传，导致 9.11 -5% 大跌票被选上。
+        # 归档里区分两类：bypass_missing=未实现 module（必须告警 degraded）、
+        # bypass_passthrough=无回测数据透传（非关键提示）。
+        "bypassed": sorted(_missing | _pt),
+        "bypass_missing": sorted(_missing),
+        "bypass_passthrough": sorted(_pt),
+        "degraded": bool(_missing),  # ← 推送侧读取时若 True 必须显式告警
+        "notes_count": len(notes_all),
+    }
+    if snapshot_meta:
+        payload["mode"] = "snapshot_intraday"
+        payload["snapshot"] = snapshot_meta
+    out = out or DEFAULT_OUT
+    os.makedirs(os.path.dirname(os.path.abspath(out)) or ".", exist_ok=True)
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=1)
+    total = sum(len(v) for v in result.values())
+    print("XML DAG 当日选股完成：asof=%s 共 %d 只 → %s" % (asof, total, out))
+    return 0
+
+
+def snapshot_screen_dag(end_ymd, out=None):
+    """盘中实时快照选股（11:30 午间 / 15:00 收盘触发）。
+
+    实时拉取全池当日价（qtg 批量 20s + sina 兜底），在【内存】把当日记根叠到
+    asof=今日 → 全池 XML DAG 当日盘中选股。绝不写 data/kline_store.json 历史缓存
+    （当日未收盘前固化 = 污染；收盘定格改走固化日K + --asof 精筛）。
+    XD/除权票（实时昨收与缓存前收偏差>0.5%）剔除，避免实际价混入 qfq 序列失真。
+    """
+    import datetime as _dt
+    import time as _t
+    import json as _json
+
+    end_iso = "%s-%s-%s" % (end_ymd[:4], end_ymd[4:6], end_ymd[6:])
+    cache = load_cache()
+    if not cache:
+        print("缓存为空，无法快照选股", file=sys.stderr)
+        return 2
+    codes = list(cache.keys())
+    t0 = _t.time()
+    try:
+        from _update_cache_inc import batch_quote_day  # noqa: E402
+        from _multi_source import fetch_sina_realtime  # noqa: E402
+    except Exception as e:  # noqa: BLE001
+        print("导入实时抓取失败: %s" % e, file=sys.stderr)
+        return 2
+    nows = batch_quote_day(codes, end_ymd)
+    miss = [c for c in codes if c not in nows]
+    if miss:
+        for sid, s in fetch_sina_realtime(miss).items():
+            if (s.get("date") or "")[:10] == end_iso:
+                s = dict(s)
+                s.setdefault("src", "sina")
+                nows.setdefault(sid, s)
+    # XD/除权票剔除 + 覆盖统计
+    drop = []
+    for c in codes:
+        s = nows.get(c)
+        if s is None:
+            continue
+        snaps = cache[c].get("snaps") or []
+        prev = None
+        for x in reversed(snaps):
+            if x["date"] < end_iso:
+                prev = x["close"]
+                break
+        if (prev and s.get("prev_close") and not c.startswith(INDEX_PREFIX)
+                and abs(s["prev_close"] - prev) / prev > 0.005):
+            nows.pop(c)
+            drop.append(c)
+            continue
+        snap = {k: v for k, v in s.items() if k != "prev_close"}
+        snap.setdefault("src", s.get("src", "tqb"))
+        old = {x["date"]: x for x in snaps}
+        old[end_iso] = snap
+        cache[c]["snaps"] = sorted(old.values(), key=lambda x: x["date"])
+        if not cache[c].get("name") and snap.get("name"):
+            cache[c]["name"] = snap["name"]
+    indiv = [c for c in codes if not c.startswith(INDEX_PREFIX)]
+    covered = [c for c in indiv if c in nows]
+    meta = {
+        "asof": end_iso,
+        "pull_ms": int((_t.time() - t0) * 1000),
+        "pool_total": len(indiv),
+        "covered": len(covered),
+        "xd_dropped": len(drop),
+        "sources": "qtg_batch+sina_fallback",
+        "note": "盘中实时快照层: 不写历史缓存, 收盘定格以固化日K+--asof 为准",
+    }
+    if not covered or len(covered) < max(20, int(len(indiv) * 0.3)):
+        print("实时快照覆盖不足 %d/%d → 放弃当日盘中选股" % (len(covered), len(indiv)),
+              file=sys.stderr)
+        return 3
+    print("快照覆盖 %d/%d 只(XD剔除%d) 拉取%.1fs → 全池 DAG asof=%s"
+          % (len(covered), len(indiv), len(drop), (meta["pull_ms"] / 1000.0), end_iso))
+    return screen_dag(cache=cache, asof=end_iso, out=out, snapshot_meta=meta)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="XML DAG 当日选股（exe/APK 共用 XML 引擎）")
+    ap.add_argument("--asof", default=None, help="选股日期 YYYY-MM-DD（默认缓存最新交易日）")
+    ap.add_argument("--out", default=None, help="输出 json 路径")
+    ap.add_argument("--prescreen", action="store_true",
+                    help="只跑单调判死预筛（用 asof 前数据判死，零下载），输出幸存名单")
+    ap.add_argument("--codes", default=None,
+                    help="只精筛指定候选：逗号列表 / prescreen json / txt 文件")
+    ap.add_argument("--snapshot", default=None,
+                    help="YYYYMMDD 盘中实时快照选股（qtg批量+sina兜底，不写历史缓存）")
+    args = ap.parse_args()
+    out = args.out
+    if args.prescreen:
+        out = out or os.path.join(_AUTOQUANT, "data", "prescreen_%s.json" % (args.asof or "latest"))
+    if args.snapshot:
+        return snapshot_screen_dag(args.snapshot, out=out)
+    return screen_dag(asof=args.asof, out=out, prescreen_only=args.prescreen,
+                      codes=_parse_codes(args.codes))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
