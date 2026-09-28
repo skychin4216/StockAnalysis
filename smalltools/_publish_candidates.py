@@ -5151,6 +5151,17 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                     _push_market_image(log=log, data=_idata, pct=False)
                 except Exception as _e:  # noqa: BLE001
                     log("盘前指数图推送失败（不阻塞）: %s" % _e)
+                # 2026-09-28 用户需求：选股纳入「历史时间点规律」→ 日历季节律卡
+                # （节假日效应实证：节前/节后窗口涨跌 + 黄金坑验证，见 _calendar_season）
+                try:
+                    import _calendar_season as _cs
+                    _clines = _cs.card()
+                    if _clines:
+                        _push_wechat("📅 日历季节律 %s" % datetime.date.today().strftime("%m-%d"),
+                                     "\n".join(_clines), load_notify_cfg())
+                        log("✓ 日历季节律卡已推送")
+                except Exception as _e:  # noqa: BLE001
+                    log("日历季节律卡推送失败（不阻塞）: %s" % _e)
                 continue
             _sleep_until(_today_at(9, 0), stop_check)
             continue
