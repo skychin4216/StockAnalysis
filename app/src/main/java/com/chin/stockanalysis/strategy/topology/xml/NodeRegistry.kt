@@ -85,6 +85,10 @@ object NodeRegistry {
                 gain20Min = config["gain20Min"]?.toDoubleOrNull() ?: -11.0,
                 gapMax = config["gapMax"]?.toDoubleOrNull() ?: 0.50,
                 bonus = config["bonus"]?.toDoubleOrNull() ?: 12.0,
+                // 2026-09-29：veto/penalty 必须透传，否则 XML 写 veto=false（只加分不硬否决）
+                // 在 APK 端不生效 → 双端行为不一致（APK 仍是硬否决）。
+                penalty = config["penalty"]?.toDoubleOrNull() ?: 0.0,
+                veto = (config["veto"] ?: "true").lowercase() !in listOf("0", "false", "no", "off"),
                 belowCost = config["belowCost"] ?: ""
             )
         }
@@ -624,6 +628,18 @@ object NodeRegistry {
         register("market_direction") { _, _ ->
             com.chin.stockanalysis.strategy.topology.nodes.MarketDirectionNode()
         }
+        // 2026-09-29 四指数起点归一化偏离检测（Python 端 usecase_pipeline._index_deviation 同构）
+        //   科创50/创业板 相对上证累计偏离 → 科技仓位倾斜（REDUCE 降仓 / ADD 加仓 / NEUTRAL）
+        //   APK 本地无指数日K时该节点优雅降级返回 NEUTRAL，不阻塞主链。
+        register("index_deviation") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.IndexDeviationNode(
+                base = config["base"] ?: "sh000001",
+                tech = config["tech"] ?: "sh000688,sz399006",
+                thrHot = config["thrHot"]?.toDoubleOrNull() ?: 10.0,
+                thrCold = config["thrCold"]?.toDoubleOrNull() ?: -8.0,
+                slopeDays = config["slopeDays"]?.toIntOrNull() ?: 20
+            )
+        }
         register("stock_deep_analysis") { _, _ ->
             com.chin.stockanalysis.strategy.topology.nodes.StockDeepAnalysisNode()
         }
@@ -632,6 +648,11 @@ object NodeRegistry {
         register("holding_prediction") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HoldingPredictionNode() }
         register("sector_leader_analysis") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SectorLeaderAnalysisNode() }
         register("market_sector_leaders") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.MarketSectorLeadersNode() }
+
+        // ══════════ 涨停/跌停密度变盘信号（2026-09-28；与 Python usecase_pipeline._limit_stats_node 同构）══════════
+        // 运行期用 Room daily_snapshot 算 tradeDate 当日涨跌停占比 → regime/bias/adjust；
+        // 同时由 UseCaseLoader.run() eager 注入，保证每个 usecase 都吃到（无需逐个 XML 加节点）。
+        register("limit_stats") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.LimitStatsNode() }
 
         // ══════════ ETF 低位低吸（etf_dip usecase · 与三周期同构的 XML 单一源） ══════════
         // 规则/参数在 assets/usecases/etf_dip_pipeline.xml，APK 与 AutoQuant Python 引擎共用同一 XML
