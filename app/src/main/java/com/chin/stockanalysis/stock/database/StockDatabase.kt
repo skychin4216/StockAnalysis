@@ -108,6 +108,8 @@ interface AiSelectedStockDao {
     @Query("DELETE FROM ai_selected_stock WHERE selected_date < :minDate") suspend fun deleteBeforeDate(minDate: String)
     @Query("SELECT * FROM ai_selected_stock WHERE selected_date >= :minDate ORDER BY created_at DESC")
     suspend fun getRecentDays(minDate: String): List<AiSelectedStockEntity>
+    @Query("SELECT * FROM ai_selected_stock WHERE selected_date = (SELECT MAX(selected_date) FROM ai_selected_stock) ORDER BY created_at DESC")
+    suspend fun getLatestBatch(): List<AiSelectedStockEntity>
     @Query("DELETE FROM ai_selected_stock") suspend fun clearAll()
     @Query("DELETE FROM ai_selected_stock WHERE selected_date = :date") suspend fun deleteByDate(date: String)
     @Query("DELETE FROM ai_selected_stock WHERE selected_date = :date AND source LIKE :prefix") suspend fun deleteByDateAndSourcePrefix(date: String, prefix: String)

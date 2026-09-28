@@ -3492,7 +3492,10 @@ abstract class QuantFragmentBase : Fragment() {
 
                     if (totalSignals > 0) {
                         Log.i(TAG, "真仓做T信号: 共 $totalSignals 个\n${details.joinToString("\n")}")
-                        statusTv.text = "做T信号: $totalSignals 个"
+                        statusTv.text = "做T信号: $totalSignals 个 ▾"
+                        statusTv.setTextColor(Color.parseColor("#FFB300"))
+                        statusTv.setClickable(true)
+                        statusTv.setOnClickListener { showRealPositionTSignals() }
                     }
                 }
             } catch (_: Exception) {}

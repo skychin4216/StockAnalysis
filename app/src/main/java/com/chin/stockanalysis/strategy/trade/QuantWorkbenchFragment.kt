@@ -563,13 +563,9 @@ class QuantWorkbenchFragment : Fragment() {
     private fun pushApkSelection() {
         viewLifecycleOwner.lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val ctx = requireContext().applicationContext
-            val minDate = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
-                .format(java.util.Calendar.getInstance().apply {
-                    add(java.util.Calendar.DAY_OF_MONTH, -5)
-                }.time)
             val list = try {
                 com.chin.stockanalysis.stock.database.StockDatabase.getInstance(ctx)
-                    .aiSelectedStockDao().getRecentDays(minDate)
+                    .aiSelectedStockDao().getLatestBatch()
             } catch (e: Exception) { emptyList() }
             if (list.isEmpty()) {
                 withContext(kotlinx.coroutines.Dispatchers.Main) {
@@ -590,7 +586,7 @@ class QuantWorkbenchFragment : Fragment() {
                         if (s.buyPrice > 0) " | 价${s.buyPrice}" else "")
                     if (s.reason.isNotBlank()) appendLine("   ↳ ${s.reason.take(60)}")
                 }
-                appendLine("\n（来源：APK 本地 ai_selected_stock，近5天）")
+                appendLine("\n（来源：APK 本地 ai_selected_stock，最新执行批次）")
             }
             TradeNotifier.send(ctx, title, body.toString(),
                 "apk_pick_${System.currentTimeMillis()}", TradeNotifier.KIND_PC_PUSH)
