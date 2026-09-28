@@ -1325,15 +1325,15 @@ def review_sections(log=print, trade_date=None):
                 if len(after) >= k:
                     _d = kmap[after[k - 1]]
                     _t = (_tx.get(after[k - 1]) or {}).get("tx") or _d["hi"]
-                    # 2026-09-28 用户需求：区间按**买入价**切成两段并标注分界——
-                    #   [小于买入] 绿 / [大于买入] 红：`lo~[买入价]~hi`
-                    #   （例 81.18~[85.00]~88.48：85 以下为「小于买入」段，以上为「大于买入」段）
-                    #   未跨越买入价时保持 `lo~hi`（整段同色：全在下方=绿，全在上方=红）
-                    if base and _d["lo"] < base < _t:
-                        dcells.append("%s~[%s]~%s"
-                                      % (_fmt_num(_d["lo"]), _fmt_num(base), _fmt_num(_t)))
-                    else:
-                        dcells.append("%s~%s" % (_fmt_num(_d["lo"]), _fmt_num(_t)))
+                    # 2026-09-28 用户需求：区间按**入选价**切两段，用「双色条」图形表述——
+                    #   左绿(<入选价) 右红(>入选价)；_table_img 在格内画水平色带，
+                    #   分界=入选价(base)。cell 传结构化 {text, bar}；bar=None 时退回纯文本。
+                    _lo_v, _hi_v = _d["lo"], _t
+                    dcells.append({
+                        "text": "%s~%s" % (_fmt_num(_lo_v), _fmt_num(_hi_v)),
+                        "bar": ({"lo": _lo_v, "hi": _hi_v, "split": base}
+                                if base else None),
+                    })
                     if base:
                         _p = (_t / base - 1) * 100
                         if _p > _best_pct:
