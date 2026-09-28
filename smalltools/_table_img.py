@@ -113,7 +113,7 @@ def render_multi_table(title, sections, out_path, note=None, dpi=110):
             w = _disp(hdr[i]) if i < len(hdr) else 0
             for r in rows:
                 if i < len(r):
-                    w = max(w, _disp(r[i]))
+                    w = max(w, _disp(_cell_str(r[i])))
             cws.append(int((w + extra_unit) * px_per_unit) + 2 * text_pad)
         grid = sum(cws) + (nc - 1) * int(cell_gap) + cell_gap
         return nc, cws, grid
@@ -217,8 +217,11 @@ def render_multi_table(title, sections, out_path, note=None, dpi=110):
             bg = ZEBRA if ri % 2 else "#FFFFFF"
             x = x0
             for ci in range(nc):
-                v = (r[ci] if ci < len(r) else "") or "—"
+                v = _cell_str(r[ci] if ci < len(r) else "") or "—"
                 _box(x, y, cws[ci] + cell_gap, rh, bg)
+                _bar = _cell_bar(r[ci] if ci < len(r) else None)
+                if _bar:
+                    _draw_split_bar(ax, x, y, cws[ci] + cell_gap, rh, _bar)
                 _cell_text(x, y, cws[ci], rh, v, size=body_pt, multiline=mx > 1)
                 x += cws[ci] + cell_gap
             y -= rh
@@ -232,6 +235,37 @@ def render_multi_table(title, sections, out_path, note=None, dpi=110):
     fig.savefig(out_path, dpi=dpi)
     plt.close(fig)
     return out_path
+
+
+def _cell_str(v):
+    """巡诊双色条：cell 可能是 dict(带 text/bar)，取展示文本；否则原样。"""
+    return v["text"] if isinstance(v, dict) else v
+
+
+def _cell_bar(v):
+    """取双色条参数 dict；非 dict 或字段非法返回 None。"""
+    if isinstance(v, dict):
+        b = v.get("bar")
+        if isinstance(b, dict) and b.get("lo") is not None \
+                and b.get("hi") is not None and b.get("split") is not None:
+            return b
+    return None
+
+
+def _draw_split_bar(ax, x, y, w, h, bar):
+    """2026-09-28 巡诊双色条：cell 内一条水平色带，左绿(<split)右红(>split)，\n    分界 split = 买入价（入选价）；比例按 split 在 [lo,hi] 的位置；退化→纯绿/纯红。\n    色带贴 cell 底部，不遮文本。模块级版（供 render_multi_table 调用；ax 为参数）。\n    """
+    from matplotlib.patches import Rectangle
+    lo, hi, split = bar["lo"], bar["hi"], bar["split"]
+    if hi <= lo:
+        return
+    t = max(0.0, min(1.0, (split - lo) / (hi - lo)))
+    GREEN, RED = "#1B7A3D", "#C62828"
+    by = y + 4
+    bh = max(6, int(h * 0.20))
+    iw = max(1, w - 4)
+    ax.add_patch(Rectangle((x + 2, by), iw * t, bh, facecolor=GREEN, edgecolor="none"))
+    ax.add_patch(Rectangle((x + 2 + iw * t, by), iw * (1 - t), bh,
+                           facecolor=RED, edgecolor="none"))
 
 
 def render_table(title, header, rows, out_path, note=None, dpi=110,
@@ -263,7 +297,7 @@ def render_table(title, header, rows, out_path, note=None, dpi=110,
     for i in range(n_col):
         w = _disp(header[i])
         for r in rows:
-            v = r[i] if i < len(r) else ""
+            v = _cell_str(r[i] if i < len(r) else "")
             w = max(w, _disp(v))
         col_w.append(int((w + extra_unit) * px_per_unit) + 2 * text_pad)
 
@@ -333,9 +367,13 @@ def render_table(title, header, rows, out_path, note=None, dpi=110,
         x = M
         rc = (cell_colors[ri] if cell_colors and ri < len(cell_colors) else None)
         for ci in range(n_col):
-            v = (r[ci] if ci < len(r) else "") or "—"
+            v = _cell_str(r[ci] if ci < len(r) else "") or "—"
             cc = (rc[ci] if rc and ci < len(rc) else None)
             _box(x, y, col_w[ci] + cell_gap, rh, bg)
+            # 2026-09-28 巡诊双色条（D+x 区间）：左绿(<入选价) 右红(>入选价)
+            _bar = _cell_bar(r[ci] if ci < len(r) else None)
+            if _bar:
+                _draw_split_bar(x, y, col_w[ci] + cell_gap, rh, _bar)
             _cell_text(x, y, col_w[ci], rh, v,
                        size=body_pt if ri % 2 == 0 else body_pt,
                        color=cc or "#1A1A1A", multiline=mx > 1)
