@@ -510,6 +510,9 @@ def assess_positions(ctx, cache, data):
             "ma20": round(ma20, 3) if ma20 else None,
             "ma60": round(ma60, 3) if ma60 else None,
             "soft": bool(soft), "verdict": verdict, "note": note,
+            # 2026-09-28：账户归属（APK real_positions 的 account_id；
+            # main=apk精选 / quant_auto=pc精选 / IDx），老包无该字段兜底 main
+            "account": str(p.get("account_id") or p.get("account") or "main").strip() or "main",
         })
     return out
 
@@ -1385,9 +1388,9 @@ def _find_item_by_secid(data, secid):
 #   告▲基 04-24（公告级：增减持/定增获配，T+1，最新最及时）/ 锁基 06-30（锁定持股=十大股东
 #   可见而流通榜不可见的限售部分）/ ▲国 06-30（季报十大流通股东，原口径）/ 史▼基 25-09
 #   （超 365 天窗口的公告历史，仅给时间点、不计分）。对应资产侧新增 blk/ann 两条通道。
-# 列口径 = [股票名称, 代码] + 27 格 cells
-#          （主力成本 1 + 机构股 1 + 国家队 1 + 基本面 6 + 距60日高/今日/所属ETF 3
-#            + 趋势图谱/星后形态 2 + _tech_cells 10 + 趋势图 1 + 合同/市值 1 + 备注 1）。
+# 列口径 = [股票名称, 代码] + 29 格 cells
+#          （周期/做T 1 + 主力成本 1 + 机构股 1 + 国家队 1 + 基本面 6 + 距60日高/今日/所属ETF 3
+#            + 趋势图谱/星后形态 2 + _tech_cells 10 + 趋势图 1 + 合同(亿)/市值(亿)/周期做T 3 + 备注 1）。
 # 2026-09-16 用户需求：技术列从 7 扩到 10，新增 KDJ(短线择时) / BOLL(布林位置) / VOL(成交额)
 # 2026-09-16 用户需求：技术列 7→10（KDJ/BOLL/VOL）后，「代码」列后再加「主力成本」列
 # （_chip_dist 移动筹码分布，成交量前 30% 大成交日加权，见 _chip_cell）。
@@ -1397,25 +1400,28 @@ def _find_item_by_secid(data, secid):
 # ⚠️ 改这里的顺序**必须同时改 `_unified_cells()` 的单元格拼装顺序**（它按位置对齐
 #   `_TABLE_HEAD[2:]`）。好在所有下标（_I_INST/_I_NAT/_I_CON/_I_FUND0/_N_CELLS）
 #   都是 `.index()` 派生的，会自动跟随，无需手工调数值。
-_TABLE_HEAD = ["股票名称", "代码", "主力成本", "机构股", "国家队", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
+_TABLE_HEAD = ["股票名称", "代码", "周期/做T", "主力成本", "机构股", "国家队", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
                "距60日高", "今日", "所属ETF",
                "趋势图谱", "星后形态", "RSI", "SAR", "MACD", "OBV",
                "KDJ", "BOLL", "均线粘合", "换手", "量比", "VOL",
-               "趋势图", "合同/市值", "备注"]
-_N_CELLS = len(_TABLE_HEAD) - 2          # 27：主力成本 … 备注
+               "趋势图", "合同(亿)", "市值(亿)", "备注"]
+_N_CELLS = len(_TABLE_HEAD) - 2          # 29：主力成本 … 备注
 _I_INST = _TABLE_HEAD.index("机构股") - 2     # cells 下标（随 _TABLE_HEAD 自动位移）
 _I_NAT = _TABLE_HEAD.index("国家队") - 2
-_I_CON = _TABLE_HEAD.index("合同/市值") - 2
+_I_CON = _TABLE_HEAD.index("合同(亿)") - 2
+_I_MCAP = _TABLE_HEAD.index("市值(亿)") - 2
+_I_PERIOD = _TABLE_HEAD.index("周期/做T") - 2
 #   2026-09-17 用户需求「PE/PB/营收%/净利%/ROE%/PEG 加入推送表，指标相关放靠近的列」——
 #   基本面 6 列紧跟「主力成本」成组（_annotate_fundamentals 在表格导出前统一回填）：
 #   PE静/PB ← 腾讯 qt.gtimg；营收%/净利%/ROE% ← 东财 RPT_LICO_FN_CPD（当日缓存）；
 #   PEG = 静态PE ÷ 营收增速%（口径同 选股思路/PEG_营收增速_超跌反转.txt）。
 _FUND_COLS = ("PE静", "PB", "营收%", "净利%", "ROE%", "PEG")
 _I_FUND0 = _TABLE_HEAD.index(_FUND_COLS[0]) - 2   # cells 下标：基本面块首列
-#   2026-09-15 用户需求「通过合同分析前景，同板块对比，按市值归一」——
-#   近 90 天 订单类合同额/借款发债额 ÷ 总市值（_contract_scan.scan），
-#   cell 如「订+12%」「借3%」「订9.2%借19.7%」/「—」。经 _annotate_contracts
-#   在表格导出前统一回填（只补统一 17 列 rows 段，自定义 body 段不受影响）。
+#   2026-09-15 用户需求「通过合同分析前景，同板块对比」，2026-09-27 按用户口径拆分：
+#   合同(亿)=近90天订单类合同绝对额（亿元）、市值(亿)=总市值（亿元），均来自
+#   _contract_scan.scan_detailed；周期/做T=该票被哪个周期选出 / 用户做T指示。
+#   经 _annotate_contracts / _annotate_period 在表格导出前统一回填
+#   （只补统一 _N_CELLS 列 rows 段，自定义 body 段不受影响）。
 
 # ── v11b 趋势图谱列（2026-09-08）：识别「连跌x天→十字星→星后大/小阴阳」K线形态 ──
 # 口径与 dip_crossstar_stat.py（十字星分歧四形态·18年市场库）完全一致：
@@ -2137,13 +2143,14 @@ def _unified_cells(snaps, tech="", etf_tag="", note="", tech_cells=None,
 
     主力成本 / **机构股 / 国家队** / PE静 / PB / 营收% / 净利% / ROE% / PEG /
     距60日高 / 今日 / 所属ETF / 趋势图谱 / 星后形态 / RSI / SAR / MACD / OBV /
-    KDJ / BOLL / 均线粘合 / 换手 / 量比 / VOL / 趋势图 / 合同/市值 / 备注。
+    KDJ / BOLL / 均线粘合 / 换手 / 量比 / VOL / 趋势图 / 合同(亿) / 市值(亿) /
+    周期/做T / 备注。
 
     ★ 2026-09-22：「机构股 / 国家队」由表尾移到「主力成本」之后、「PE静」之前
     （主力成本与机构/国家队同属「资金与筹码」，放一起更连贯）。
     **顺序必须与 `_TABLE_HEAD[2:]` 逐位一致**，改动时两者要一起改。
-    （合同/市值 列 2026-09-15 起由 _annotate_contracts 在导出前回填，
-     此处先占位「—」，回填时替换 _I_CON 位。）
+    （合同(亿)/市值(亿) 列 2026-09-27 起由 _annotate_contracts 在导出前回填，
+     此处先占位「—」，回填时替换 _I_CON/_I_MCAP 位；周期/做T 由 _annotate_period 回填。）
 
     - tech_cells：外部已算好的 10 格技术列（如 _etf_holdings._pk_tech_cells），优先；
     - p60 / day：外部已持有的原始数值（ETF 段来自持仓覆盖 + 实时行情），优先于 snaps 重算；
@@ -2166,8 +2173,9 @@ def _unified_cells(snaps, tech="", etf_tag="", note="", tech_cells=None,
     mid = list(tech_cells) if tech_cells else _tech_cells(tech, snaps)
     note_s = str(note or "").replace("\r", " ").replace("\n", " ").strip()[:note_cap]
     graph, after = _trend_cells(snaps)
-    # 合同/市值 列（_I_CON 位）2026-09-15 新增：此处先占位「—」，
-    # _annotate_contracts 在表格导出前替换为扫描结果（构建期不抓公告、不阻塞）。
+    # 合同(亿)/市值(亿)/周期做T 三列（_I_CON/_I_MCAP/_I_PERIOD 位）2026-09-27 新增：
+    # 此处先占位「—」，_annotate_contracts / _annotate_period 在表格导出前回填
+    # （构建期不抓公告、不阻塞）。
     # 2026-09-16：「主力成本」列插在「今日」之后（_TABLE_HEAD[3] 位）。
     # 2026-09-17：基本面 6 列（PE静/PB/营收%/净利%/ROE%/PEG）插在「主力成本」后成组，
     # _annotate_fundamentals 在表格导出前统一回填（此处占位「—」，ETF/缺数据自然为 —）。
@@ -2176,19 +2184,20 @@ def _unified_cells(snaps, tech="", etf_tag="", note="", tech_cells=None,
     #   本次把「机构股 / 国家队」从表尾移到「主力成本」之后（紧接 fund_ph 之前），
     #   即：主力成本 → 机构股 → 国家队 → 基本面6列 → 距今60日高 → …
     #   若只改 _TABLE_HEAD 而不改这里，整张表会**从第 4 列起全部错位**。
-    return ([_chip_cell(snaps), inst if inst else "—", nat if nat else "—"] + fund_ph
+    return (["—", _chip_cell(snaps), inst if inst else "—", nat if nat else "—"] + fund_ph
             + [p60_s, day_s, str(etf_tag or ""), graph, after] + mid
-            + [_trend_chart_cell(snaps), "—", note_s])
+            + [_trend_chart_cell(snaps), "—", "—", note_s])
 
 
 def _annotate_contracts(img_secs):
-    """统一表「合同/市值」列回填（2026-09-15 用户需求）。
+    """统一表「合同(亿) / 市值(亿)」两列回填（2026-09-27 用户需求重构）。
 
-    近 90 天 订单类合同额 / 借款发债额 ÷ 总市值（_contract_scan.scan，
-    正文按 art_code 永久缓存，列表页每轮实时拉）。只处理「rows 段且 cells 数
-    = _N_CELLS（17，含占位）」的统一表行（五段候选 + 实仓镜像）——替换
-    _I_CON 位的占位「—」；自定义 body 段（低吸表/绿转红表等自带表头）
-    不受影响；失败静默 → 整列「—」不阻塞推送。
+    旧版「合同/市值」= 近90天订单类合同额÷总市值（比值）。2026-09-27 按用户口径拆分：
+      · 合同(亿)：近90天**订单类合同绝对额**（亿元，如「订85亿」；并列借款发债标「借12亿」）；
+      · 市值(亿)：该公司总市值（亿元，腾讯实时，_contract_scan 同时取回）。
+    数据链路：_contract_scan.scan_detailed（正文按 art_code 永久缓存）。
+    只处理「rows 段且 cells 数 = _N_CELLS」的统一表行（五段候选 + 实仓镜像）；
+    自定义 body 段（低吸表/绿转红表等自带表头）不受影响；失败静默 → 整列「—」不阻塞推送。
     """
     try:
         import _contract_scan
@@ -2199,38 +2208,63 @@ def _annotate_contracts(img_secs):
                  if c and not c.startswith(("—", "8", "4")) and len(c) == 6]
         if not codes:
             return
-        cmap = _contract_scan.scan(codes)
-        # 2026-09-16 用户需求：合同/市值列加情绪标识
-        # 订+>10% → 利好 ↑；借+>5% → 利空 ↓；兼有 → 中性 →；单一小额 → →
-        import re as _re
-        def _con_mood(v):
-            if v in ("", "—", None):
-                return v or "—"
-            bull = bear = 0.0
-            m = _re.search(r"订\+(\d+\.?\d*)%", v)
-            if m:
-                pct = float(m.group(1))
-                bull = pct
-            m = _re.search(r"借\+(\d+\.?\d*)%", v)
-            if m:
-                pct = float(m.group(1))
-                bear = pct
-            mood = ""
-            if bull >= 10 and bear == 0:
-                mood = " ↑"
-            elif bear >= 5 and bull == 0:
-                mood = " ↓"
-            elif bull > 0 or bear > 0:
-                mood = " →"
-            return v + mood
+        det = _contract_scan.scan_detailed(codes)
         for s in img_secs:
             for r in (s.get("rows") or []):
                 cells = r.get("cells")
-                if cells is not None and len(cells) == _N_CELLS:
-                    cells[_I_CON] = _con_mood(cmap.get(str(r.get("code") or ""), "—"))
+                if cells is None or len(cells) != _N_CELLS:
+                    continue
+                d = det.get(str(r.get("code") or "")) or {}
+                order_yi = d.get("order_yi") or 0.0
+                debt_yi = d.get("debt_yi") or 0.0
+                mcap = d.get("mcap") or 0.0
+                # 合同(亿)：订单类绝对额（亿元）；并列借款发债一并标注
+                con = ""
+                if order_yi > 0:
+                    con += "订%.0f亿" % order_yi
+                if debt_yi > 0:
+                    con += ("借%.0f亿" % debt_yi)
+                cells[_I_CON] = con if con else "—"
+                # 市值(亿)
+                cells[_I_MCAP] = ("%.0f亿" % mcap) if mcap else "—"
     except Exception as e:  # noqa: BLE001
         ops_note("contract_col_fail", "%s: %s" % (type(e).__name__, e))
         print("合同/市值列回填失败(整列显示—):", type(e).__name__, e)
+
+
+def _annotate_period(img_secs):
+    """统一表「周期/做T」列回填（2026-09-27 用户需求）。
+
+    展示该票**被哪个周期选出**（超短/短线/中线/长线，取自候选记录的 period），
+    便于区分「周期股选股」与「做T 标的」。用户可在添加/编辑时手工覆盖为做T 指示
+    （短线/中线），覆盖存于 data/_period_override.json {code: "短线"|"中线"|"超短"|"长线"}，
+    CodeBuddy AI 据此设计做T 方案。覆盖优先级高于自动周期；覆盖项前缀「★」。
+    """
+    try:
+        ov = {}
+        try:
+            with open(os.path.join(ROOT, "data", "_period_override.json"),
+                      encoding="utf-8") as f:
+                ov = json.load(f) or {}
+        except (OSError, ValueError):
+            ov = {}
+        label = {"ultra_short": "超短", "short": "短线", "mid": "中线", "long": "长线",
+                 "超短": "超短", "短线": "短线", "中线": "中线", "长线": "长线",
+                 "ultra": "超短"}
+        for s in img_secs:
+            for r in (s.get("rows") or []):
+                cells = r.get("cells")
+                if cells is None or len(cells) != _N_CELLS:
+                    continue
+                code = str(r.get("code") or "")
+                user = ov.get(code)
+                if user in ("短线", "中线", "超短", "长线"):
+                    cells[_I_PERIOD] = "★" + user
+                    continue
+                p = r.get("period") or r.get("signal_period") or ""
+                cells[_I_PERIOD] = label.get(str(p).lower(), "—") if p else "—"
+    except Exception as e:  # noqa: BLE001
+        ops_note("period_col_fail", "%s: %s" % (type(e).__name__, e))
 
 
 def _annotate_fundamentals(img_secs):
@@ -2317,7 +2351,7 @@ def _table_lines(rows):
     """rows: [{name, code, cells(17)}] → 对齐文本表行(含表头/分隔线)。空列以 — 占位。
     17 = 距60日高/今日/所属ETF 3 + 趋势图谱/星后形态 2
         + 技术 7(RSI/SAR/MACD/OBV/粘合/换手/量比) + 趋势图 1 + 机构股 1 + 国家队 1
-        + 合同/市值 1（_annotate_contracts 回填）+ 备注 1。"""
+        + 合同(亿)/市值(亿)/周期做T 3（_annotate_contracts / _annotate_period 回填）+ 备注 1。"""
     if not rows:
         return []
     body = []
@@ -2580,8 +2614,35 @@ def _pos_advice_lines(data):
     return lines
 
 
+# 2026-09-28：账户（「工作台-持仓」各 tab）显示名；未登记的直接用 id（ID1 / D2…）
+ACCOUNT_LABEL = {"main": "apk 精选", "quant_auto": "pc 精选"}
+
+
+def _acct_pnl(gpos):
+    """单账户整体盈亏%（按持仓市值加权；成本/现价缺失的票跳过）。"""
+    cost_mv = cur_mv = 0.0
+    for p in gpos:
+        try:
+            q = float(p.get("qty") or 0)
+            c = float(p.get("avg_buy_price") or 0)
+            cur = float(p.get("current_price") or 0)
+        except (TypeError, ValueError):
+            continue
+        if q > 0 and c > 0 and cur > 0:
+            cost_mv += q * c
+            cur_mv += q * cur
+    if cost_mv <= 0:
+        return None
+    return (cur_mv / cost_mv - 1) * 100
+
+
 def _pos_img_sections(data, cache):
-    """实仓镜像 → 合并图分段（逐笔建议表 + 组合纪律表）。2026-09-11 Item4 用户确认。
+    """实仓镜像 → 合并图分段（**按账户分批**的逐笔建议表 + 组合纪律表）。2026-09-11 Item4。
+
+    2026-09-28 用户需求（分批）：「工作台-持仓」各 tab（apk精选=main / pc精选=quant_auto /
+    ID1…）是**各自独立的实仓镜像**，不再混成一池——按 account 分组各出一段，
+    段标题带账户名 + 该账户整体盈亏。账户来自 APK 上传的 real_positions.account_id，
+    老包无该字段时统一归 main（单段，行为与改造前完全一致）。
 
     2026-09-12 三次定稿（用户确认）：逐笔表与五段候选**完全同一套 16 列表头**
     （名称/代码 / 距60日高 / 今日 / 所属ETF / 趋势图谱 / 星后形态 / 技术7列 / 趋势图 / 备注），
@@ -2594,27 +2655,41 @@ def _pos_img_sections(data, cache):
     if not pos:
         return []
     pf = data.get("portfolio") or {}
-    tagmap = _etf_tags([(p.get("code") or "")[-6:] for p in pos[:12]])
-    rows = []
-    for p in pos[:12]:
-        sid = p.get("secid") or p.get("code") or ""
-        snaps = _find_cache_snaps(cache, sid) if cache else []
-        tag = p.get("verdict") or "-"
-        if p.get("sar_warn"):
-            tag += "·SAR绿%d日" % p["sar_warn"]
-        pnl = ("%+.1f%%" % p["pnl_pct"]) if p.get("pnl_pct") is not None else "-"
-        # 「建议 / 盈亏%」并入备注格（2026-09-12 三次定稿：不再单开两列，保列口径统一）
-        note = "建议:%s 盈亏:%s" % (tag, pnl)
-        if (p.get("note") or "").strip():
-            note += " " + str(p["note"]).strip()
-        cells = _unified_cells(snaps, tech=p.get("tech") or "", note=note,
-                               etf_tag=tagmap.get((p.get("code") or "")[-6:], ""),
-                               note_cap=48, inst=_inst_cell(p.get("code")),
-                               nat=_nat_cell(p.get("code")))
-        rows.append([p.get("name") or "", p.get("code") or ""] + cells)
-    secs = [{"title": "💼 实仓镜像·逐笔建议（与候选同一套 17 列，建议/盈亏在备注格）",
-             "header": _TABLE_HEAD, "body": rows, "target": "p3",
-             "fallback": ["💼 实仓·建议变化 ↓"] + _pos_advice_lines(data)}]
+    shown = pos[:12]
+    tagmap = _etf_tags([(p.get("code") or "")[-6:] for p in shown])
+    # 按账户分批（「工作台-持仓」各 tab = 各自独立的实仓镜像，组内保持镜像原顺序）
+    groups = {}
+    for p in shown:
+        groups.setdefault(p.get("account") or "main", []).append(p)
+    secs = []
+    for acct, gpos in groups.items():
+        label = ACCOUNT_LABEL.get(acct, acct)
+        grp_pnl = _acct_pnl(gpos)
+        rows = []
+        for p in gpos:
+            sid = p.get("secid") or p.get("code") or ""
+            snaps = _find_cache_snaps(cache, sid) if cache else []
+            tag = p.get("verdict") or "-"
+            if p.get("sar_warn"):
+                tag += "·SAR绿%d日" % p["sar_warn"]
+            pnl = ("%+.1f%%" % p["pnl_pct"]) if p.get("pnl_pct") is not None else "-"
+            # 「建议 / 盈亏%」并入备注格（2026-09-12 三次定稿：不再单开两列，保列口径统一）
+            note = "建议:%s 盈亏:%s" % (tag, pnl)
+            if (p.get("note") or "").strip():
+                note += " " + str(p["note"]).strip()
+            cells = _unified_cells(snaps, tech=p.get("tech") or "", note=note,
+                                   etf_tag=tagmap.get((p.get("code") or "")[-6:], ""),
+                                   note_cap=48, inst=_inst_cell(p.get("code")),
+                                   nat=_nat_cell(p.get("code")))
+            rows.append([p.get("name") or "", p.get("code") or ""] + cells)
+        secs.append({
+            "title": "💼 实仓镜像·%s（%d只%s）逐笔建议（17 列，建议/盈亏在备注格）" % (
+                label, len(gpos),
+                (" 整体%+.1f%%" % grp_pnl) if grp_pnl is not None else ""),
+            "header": _TABLE_HEAD, "body": rows, "target": "p3",
+            "fallback": ["💼 实仓·%s 建议变化 ↓" % label] +
+                        ["  %s(%s) %s" % (p.get("name") or "", p.get("code") or "",
+                                          p.get("verdict") or "") for p in gpos]})
     disc = []
     if pf.get("pnl_pct") is not None:
         disc.append(["组合整体", "持仓%d只 整体%+.1f%%" % (
@@ -3482,10 +3557,11 @@ def round_pages(data, ctx, cfg, old_secids=None, pos_advice=True,
     if img_secs:
         _write_inst_pool(img_secs, asof)
 
-    # ── 合同/市值 列回填（2026-09-15 用户需求，_contract_scan）──
+    # ── 合同(亿)/市值(亿) 列回填（_contract_scan.scan_detailed）──
     #  近90天 订单类合同额/借款发债额 ÷ 总市值；失败静默 → 整列「—」不阻塞推送。
     if img_secs:
         _annotate_contracts(img_secs)
+        _annotate_period(img_secs)
         # 2026-09-17 用户需求：基本面 6 列（PE静/PB/营收%/净利%/ROE%/PEG）统一回填
         _annotate_fundamentals(img_secs)
 
@@ -3655,8 +3731,11 @@ def send_wechat_round(data, ctx, cfg, old_secids=None, pos_advice=True,
                               pos_advice=pos_advice, table_img_dir=table_img_dir,
                               **kw)
     ok = False
+    xlsx_in_imgs = next((p for p in imgs if str(p).lower().endswith(".xlsx")), None)
     for title, content in pages:
         ok = _push_wechat(title, content, cfg) or ok
+        # 2026-09-27 用户需求：盘中选股/复盘文本同步进 QQ 邮箱正文（含 XLSX 附件）
+        push_channel.push_email_mirror(title, content, xlsx_in_imgs, cfg)
     for path in imgs:
         # 2026-09-12：imgs = [长图png, 表格xlsx, 原始csv] → 按后缀分派
         if str(path).lower().endswith((".csv", ".xlsx")):
@@ -5091,6 +5170,16 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                     log("✓ 09:00 亚太情报完成")
                 except Exception as e:  # noqa: BLE001
                     log("09:00 亚太情报失败：%s（不阻塞开盘）" % e)
+            # 2026-09-28 用户需求：09:00 亚太情报推送也附带大盘4指数图（归一化 + 同轴日K）
+            if rhythm_need_flag("pre9_img"):
+                try:
+                    import _index_market_chart as _imc
+                    _idata = _imc.refresh()
+                    _push_market_image(log=log, data=_idata, pct=True)
+                    _push_market_image(log=log, data=_idata, pct=False)
+                    rhythm_mark_flag("pre9_img")
+                except Exception as _e:  # noqa: BLE001
+                    log("亚太情报指数图推送失败（不阻塞）: %s" % _e)
             # 09:20 开盘前大盘速览（每日一次）：4指数同轴叠加图 + 强弱结论 + 期货库存
             if rhythm_need_flag("pre_msg"):
                 if now.hour * 60 + now.minute < 9 * 60 + 20:
@@ -5135,6 +5224,14 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
             if _push_lunch_summary(dry, use_ctx, log):
                 rhythm_mark_flag("lunch")
                 log("✓ 午间盘中总结完成")
+                # 2026-09-28 用户需求：午间收盘总结也附带大盘4指数图（归一化 + 同轴日K）
+                try:
+                    import _index_market_chart as _imc
+                    _idata = _imc.refresh()
+                    _push_market_image(log=log, data=_idata, pct=True)
+                    _push_market_image(log=log, data=_idata, pct=False)
+                except Exception as _e:  # noqa: BLE001
+                    log("午间指数图推送失败（不阻塞）: %s" % _e)
             else:
                 log("午间盘中总结失败，2 分钟后重试")
                 _interruptible_sleep(120, stop_check)
@@ -5187,6 +5284,14 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                     if _rev_ok or dry:
                         rhythm_mark_flag("rev")
                         log("✓ 15:20 表格化复盘完成")
+                        # 2026-09-28 用户需求：下午收盘总结（复盘）也附带大盘4指数图两张
+                        try:
+                            import _index_market_chart as _imc
+                            _idata = _imc.refresh()
+                            _push_market_image(log=log, data=_idata, pct=True)
+                            _push_market_image(log=log, data=_idata, pct=False)
+                        except Exception as _e:  # noqa: BLE001
+                            log("复盘指数图推送失败（不阻塞）: %s" % _e)
                         # 2026-09-25 用户需求：收盘后为持仓票生成「次日做T交易范围」
                         # （T-1 预测；次日开盘前用大盘缺口/板块情绪修正 = _t_range.refine）
                         try:

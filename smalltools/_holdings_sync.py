@@ -36,6 +36,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
+# 2026-09-28：按账户（「工作台-持仓」各 tab）分组的持仓，供分批分析
+ACCOUNTS = os.path.join(ROOT, "data", "_holdings_accounts.json")
+ACCOUNT_LABELS = {"main": "apk 精选", "quant_auto": "pc 精选"}
 CLOUD_DIR = os.path.join(ROOT, "smalltools", "_records", "cloud")
 # 本地排除清单：已在 APK 卖出、但云端镜像还是旧快照时，避免被同步"复活"
 EXCLUDE = os.path.join(ROOT, "data", "_holdings_exclude.json")
@@ -81,7 +84,12 @@ def latest_mirror():
 
 
 def read_mirror(path):
-    """→ [(code6, name, qty, avg)]"""
+    """→ [(code6, name, qty, avg, account)]
+
+    2026-09-28：APK `CloudSyncManager.queryRealPositions()` 已带 `account_id`
+    （main=apk精选 / quant_auto=pc精选 / ID1…）。老镜像无该字段时兜底归 "main"，
+    旧包仍能正常同步（只是先归到 apk 精选，APK 重打包上传后即自动分组）。
+    """
     try:
         with open(path, encoding="utf-8") as f:
             j = json.load(f)
@@ -108,7 +116,8 @@ def read_mirror(path):
             avg = 0.0
         if qty <= 0:
             continue
-        out.append((c6, r.get("stock_name") or "", qty, avg))
+        acct = str(r.get("account_id") or r.get("account") or "main").strip() or "main"
+        out.append((c6, r.get("stock_name") or "", qty, avg, acct))
     return out
 
 
@@ -202,11 +211,11 @@ def main():
         rows = [r for r in rows if r[0] not in ex]
         if skipped:
             print(" 本地排除（已卖出/不再跟踪）: %s"
-                  % "、".join("%s %s" % (c, n) for c, n, _, _ in skipped))
+                  % "、".join("%s %s" % (c, n) for c, n, _, _, _ in skipped))
 
     inds = industry_map()
     out = []
-    for c6, name, qty, avg in rows:
+    for c6, name, qty, avg, acct in rows:
         old = by_code.get(c6) or {}
         item = {
             "code": c6,
@@ -218,8 +227,21 @@ def main():
             "sector": old.get("sector") or inds.get(c6) or "",
             "note": old.get("note") or "",
             "thresholds": old.get("thresholds") or [],
+            # 2026-09-28：账户归属（apk精选=main / pc精选=quant_auto / IDx），
+            # 消费端不识该字段时忽略即可，不影响原有平铺口径
+            "account": acct,
         }
         out.append(item)
+
+    # ── 按账户分组（2026-09-28 用户需求：各 tab 是不同实仓镜像，须分批分析）──
+    groups = {}
+    for c6, name, qty, avg, acct in rows:
+        g = groups.setdefault(acct, {"label": ACCOUNT_LABELS.get(acct, acct),
+                                     "positions": []})
+        g["positions"].append({"code": c6, "name": name, "qty": qty, "avg": avg})
+    acc_doc = {"updated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+               "mirror": os.path.basename(os.path.dirname(mir)),
+               "accounts": groups}
 
     # ── 差异报告 ──
     old_codes = {code6(h.get("code")) for h in cur if isinstance(h, dict)}
@@ -239,6 +261,12 @@ def main():
             print("  ✗ %s %s  qty=%s  ← %s" % (c, h.get("name") or "?", h.get("qty"),
                                                 (h.get("note") or "")[:40]))
 
+    print("\n账户分组（工作台-持仓各 tab）:")
+    for k, g in groups.items():
+        print("  [%s] %-8s %d 只: %s" % (
+            k, g["label"], len(g["positions"]),
+            "、".join("%s(%s)" % (p["name"] or p["code"], p["code"])
+                      for p in g["positions"])))
     if not a.apply:
         print("\n（预览模式，未写盘。加 --apply 生效）")
         return 0
@@ -250,6 +278,9 @@ def main():
     with open(HOLDINGS, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
     print("✅ 已写入 %s（%d 只）" % (os.path.relpath(HOLDINGS, ROOT), len(out)))
+    with open(ACCOUNTS, "w", encoding="utf-8") as f:
+        json.dump(acc_doc, f, ensure_ascii=False, indent=2)
+    print("✅ 已写入 %s（%d 个账户）" % (os.path.relpath(ACCOUNTS, ROOT), len(groups)))
     fill_kline([i["code"] for i in out], min_bars=a.min_bars)
     return 0
 

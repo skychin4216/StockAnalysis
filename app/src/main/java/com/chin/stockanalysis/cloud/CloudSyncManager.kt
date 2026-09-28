@@ -885,6 +885,9 @@ class CloudSyncManager(private val context: Context) {
                     put("buy_date", p.buyDate)
                     put("current_price", p.currentPrice)
                     put("sector", p.sector)
+                    // 2026-09-28 用户需求：带上账户归属（apk精选=main / pc精选=quant_auto / ID1 / D2…），
+                    // 供 PC 侧按「工作台-持仓」各 tab 分批分析（老包无此字段时 PC 侧兜底为 main）
+                    put("account_id", p.accountId)
                 })
             }
         } catch (e: Exception) { Log.w(TAG, "queryRealPositions: ${e.message}") }
