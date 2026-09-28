@@ -445,6 +445,9 @@ abstract class QuantFragmentBase : Fragment() {
     // ═══════════════════════════════════════════════════
 
     /** 返回量化类型："ShortTermQuant" 或 "MidTermQuant" */
+    /** 多账号：当前片段所属账户（持仓页按账户过滤做T信号；选股页为空=全局） */
+    protected open var accountId: String = ""
+
     abstract fun getQuantType(): String
 
     /** 返回 watchlist 中的 source 值（与 runDagPipeline 的 orderType 参数一致） */
@@ -3305,7 +3308,9 @@ abstract class QuantFragmentBase : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val db = StockDatabase.getInstance(requireContext().applicationContext)
-                val positions = db.realPositionDao().getAllActive()
+                val positions = if (accountId.isNotEmpty())
+                    db.realPositionDao().getAllActiveByAccount(accountId)
+                else db.realPositionDao().getAllActive()
 
                 if (positions.isEmpty()) {
                     withContext(Dispatchers.Main) {
@@ -3440,7 +3445,9 @@ abstract class QuantFragmentBase : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val db = StockDatabase.getInstance(requireContext().applicationContext)
-                val positions = db.realPositionDao().getAllActive()
+                val positions = if (accountId.isNotEmpty())
+                    db.realPositionDao().getAllActiveByAccount(accountId)
+                else db.realPositionDao().getAllActive()
                 if (positions.isEmpty()) return@launch
 
                 val tEngine = TTradeEngine(requireContext().applicationContext)
@@ -3485,7 +3492,7 @@ abstract class QuantFragmentBase : Fragment() {
 
                     if (totalSignals > 0) {
                         Log.i(TAG, "真仓做T信号: 共 $totalSignals 个\n${details.joinToString("\n")}")
-                        statusTv.text = "真仓有 $totalSignals 个做T信号"
+                        statusTv.text = "做T信号: $totalSignals 个"
                     }
                 }
             } catch (_: Exception) {}

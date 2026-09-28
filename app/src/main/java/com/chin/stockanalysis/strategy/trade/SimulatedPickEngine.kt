@@ -170,6 +170,42 @@ object SimulatedPickEngine {
         if (added > 0) Log.i(TAG, "📥 $accountId 本轮新增 $added 只，当前持有 ${activeCount + added} 只")
     }
 
+    /**
+     * 把 APK 本地 AI 精选（`QuantWorkbenchFragment`「推送」钮触发）写入「apk 精选」(main) 账户。
+     * 与 [refine] 区别：不复用 3 只上限 / 5 日去重，每只默认 200 股（2 手），按 (accountId, stockCode) 去重重写；
+     * 调用前先 [processExits] 清理 >5 交易日的旧模拟票，保持该账户为「最新精选」。
+     */
+    suspend fun pushApkPicks(ctx: Context, picks: List<SimCandidate>, qty: Int = 200) =
+        withContext(Dispatchers.IO) {
+            if (picks.isEmpty()) return@withContext
+            processExits(ctx, "main")
+            val db = StockDatabase.getInstance(ctx)
+            for (p in picks) {
+                val price = if (p.price > 0) p.price else lastClose(db, p.code)
+                val notes = packNotes(SimMeta(src = "apk", score = p.score, entry = price))
+                val existing = db.realPositionDao().getByAccountAndCode("main", p.code)
+                if (existing != null) {
+                    db.realPositionDao().updatePosition(
+                        existing.id, qty, price, p.name, existing.sector, notes, System.currentTimeMillis()
+                    )
+                } else {
+                    db.realPositionDao().insert(
+                        RealPositionEntity(
+                            stockCode = p.code,
+                            stockName = p.name,
+                            quantity = qty,
+                            avgBuyPrice = price,
+                            buyDate = LocalDate.now().format(DATE_FMT),
+                            notes = notes,
+                            isActive = true,
+                            accountId = "main"
+                        )
+                    )
+                }
+            }
+            Log.i(TAG, "📥 apk 精选(推送) 写入 ${picks.size} 只，每只 ${qty} 股")
+        }
+
     /** 处理到期：持有 >5 交易日的模拟票自动清仓并记录 5 日涨跌 */
     suspend fun processExits(ctx: Context, accountId: String) = withContext(Dispatchers.IO) {
         val db = StockDatabase.getInstance(ctx)

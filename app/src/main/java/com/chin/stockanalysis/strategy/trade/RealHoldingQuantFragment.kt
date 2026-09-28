@@ -55,7 +55,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
     }
 
     /** 多账号：当前持仓所属账户（main=量化持仓主账户；其余为其他券商/账号 ID1/ID2…） */
-    private var accountId: String = "main"
+    override var accountId: String = "main"
     private var accountLabel: String = "量化持仓"
     /** 最近一次保存是否命中「同票合并加仓」（用于提示文案） */
     private var _lastMerged: Boolean = false
@@ -998,10 +998,14 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                     android.util.Log.i(TAG, "🔄 refreshTAction: 重新生成做T信号 $code x$qty")
                     viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                         try {
-                            val sigs = TTradeEngine(requireContext())
-                                .generateSignals(code, qty, "RealPosition")
+                            val engine = TTradeEngine(requireContext())
+                            val sigs = engine.generateSignals(code, qty, "RealPosition")
                             if (sigs.isNotEmpty()) {
-                                TTradeEngine(requireContext()).saveRecommendations(sigs, "REAL")
+                                engine.saveRecommendations(sigs, "REAL")
+                                // 自动执行：达到置信度阈值则自动落库本地做T台账并推送
+                                for (s in sigs) {
+                                    try { engine.autoExecuteIfEnabled(requireContext(), s, "RealPosition") } catch (_: Exception) {}
+                                }
                             }
                             android.util.Log.i(TAG, "🔄 refreshTAction: 生成 ${sigs.size} 个做T信号")
                         } catch (e: Exception) {

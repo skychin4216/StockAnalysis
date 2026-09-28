@@ -31,6 +31,9 @@ import com.chin.stockanalysis.ui.TradingDayPickerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.content.Intent
+import android.text.InputType
+import com.chin.stockanalysis.notification.TradeNotifier
 import java.time.DayOfWeek
 
 /**
@@ -143,8 +146,8 @@ class QuantWorkbenchFragment : Fragment() {
                 isClickable = true
                 setOnClickListener { runQuickBuild() }
             }, LinearLayout.LayoutParams(dp(32), dp(32)))
-            // 2026-09-15 用户需求：建仓右侧新增「推送」圆钮 —— 选股完成后一键让 PC
-            // 推送最新候选完整轮到微信群（经 COS 中继提交 push.round 任务，见 pushRoundToPc）。
+            // 2026-09-28 改：建仓右侧「推送」圆钮 —— 不再触发 PC→微信群（微信群当前不可用），
+            // 改为把 APK 本地 AI 精选（近5天）经 ServerChan+PushPlus+系统通知发给我本人（见 pushApkSelection）。
             addView(TextView(requireContext()).apply {
                 text = "推送"
                 textSize = 10f
@@ -350,6 +353,11 @@ class QuantWorkbenchFragment : Fragment() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
 
+    /**
+     * 「做T 通知 & 自动执行」折叠卡片：把 通知中心 / 微信推送(ServerChan+PushPlus) / 自动执行
+     * 收进同一个框，集中管理做T相关通知与自动化记账开关。
+     */
+
     /** 根据当前 Tab 刷新公共「交易日」行提示 + 公共「周期」行选项/选中态（选项/选中态均来自共享状态） */
     private fun updateCommonRowsForTab(position: Int, frag: QuantFragmentBase?) {
         // 2026-09-16：只显示周期特征词（"💎 持仓6月-1年+ | 最多8只 | 深度基本面" 的最后一段），
@@ -533,46 +541,65 @@ class QuantWorkbenchFragment : Fragment() {
     }
 
     /**
-     * 📤 推送确认（2026-09-15 新增，「建仓」右侧圆钮）：
-     * 选股/建仓完成后，一键让 PC 推送最新候选完整轮（正文 + 长图 + XLSX）到微信群。
-     * 密钥只存在 PC 侧（assets 已清理敏感凭证），APK 仅经 COS 中继提交任务。
+     * 📤 推送 APK 本地精选（2026-09-28 改）：
+     * 点「推送」不再让 PC 发微信群（微信群当前不可用），而是把 **APK 自己选的** 结果
+     * （ai_selected_stock，近 5 天 AI 精选）经系统通知 + ServerChan + PushPlus 双通道发给我本人。
      */
     private fun confirmPushRound() {
         AlertDialog.Builder(requireContext())
-            .setTitle("推送最新候选到微信群")
+            .setTitle("推送 APK 本地精选")
             .setMessage(
-                "向 PC 提交 push.round 任务：强制推送最新一轮选股候选" +
-                    "（正文 + 长图 + XLSX，只发 XLSX 不再重复发 CSV）到微信群。\n\n" +
-                    "· 需 PC 端守护 / AutoQuant 在线（COS 中继可达）\n" +
-                    "· 推送的是 PC 侧最新候选清单（守护每盘段自动刷新）"
+                "把本机「AI 精选」（近 5 天）经 系统通知 + ServerChan + PushPlus 发给你本人" +
+                "（不再触发 PC → 微信群，微信群当前不可用）。\n\n" +
+                "· 推送内容 = 本机已选股票（代码/名称/周期/评分/建议价/原因）\n" +
+                "· 接收端 = 你配置的 ServerChan / PushPlus 通道（需在「我的→设置」开启微信推送并填 Key/Token）"
             )
-            .setPositiveButton("推送") { _, _ -> submitPushRoundTask() }
+            .setPositiveButton("推送") { _, _ -> pushApkSelection() }
             .setNegativeButton("取消", null)
             .show()
     }
 
-    /** 提交 push.round 任务到 PC（IO 线程），结果 Toast 反馈。 */
-    private fun submitPushRoundTask() {
-        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-            var msg: String
-            try {
-                val resp = com.chin.stockanalysis.stock.data.PcBridgeClient
-                    .submitTask("push.round")
-                val jo = org.json.JSONObject(resp)
-                msg = if (jo.optBoolean("ok")) {
-                    "已提交推送任务到 PC（task ${jo.optString("task_id")}），完成后微信群可见"
-                } else {
-                    "PC 返回失败：${jo.optString("error").ifBlank { "未知错误" }.take(80)}"
+    /** 读 APK 本地 AI 精选（近 5 天）→ 经 ServerChan + PushPlus + 系统通知发给我本人。 */
+    private fun pushApkSelection() {
+        viewLifecycleOwner.lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val ctx = requireContext().applicationContext
+            val minDate = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+                .format(java.util.Calendar.getInstance().apply {
+                    add(java.util.Calendar.DAY_OF_MONTH, -5)
+                }.time)
+            val list = try {
+                com.chin.stockanalysis.stock.database.StockDatabase.getInstance(ctx)
+                    .aiSelectedStockDao().getRecentDays(minDate)
+            } catch (e: Exception) { emptyList() }
+            if (list.isEmpty()) {
+                withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    Toast.makeText(ctx, "暂无本地精选，先点『选股』跑一轮", Toast.LENGTH_LONG).show()
                 }
-            } catch (e: Exception) {
-                Log.w(TAG, "提交 push.round 失败: ${e.message}")
-                msg = "提交失败：${e.message?.take(80) ?: "PC 不可达"}（需守护在线）"
+                return@launch
             }
-            withContext(Dispatchers.Main) {
-                Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show()
+            // 把最新 AI 精选写入「apk 精选」(main) 账户：每只 200 股，记录当时价
+            val cands = list.map {
+                SimulatedPickEngine.SimCandidate(code = it.stockCode, name = it.stockName, score = it.score, price = it.buyPrice)
+            }
+            SimulatedPickEngine.pushApkPicks(ctx, cands)
+
+            val title = "📤 APK 本地精选（${list.size} 只）"
+            val body = buildString {
+                for (s in list) {
+                    appendLine("${s.stockCode} ${s.stockName} | ${s.source} | 评分${s.score}" +
+                        if (s.buyPrice > 0) " | 价${s.buyPrice}" else "")
+                    if (s.reason.isNotBlank()) appendLine("   ↳ ${s.reason.take(60)}")
+                }
+                appendLine("\n（来源：APK 本地 ai_selected_stock，近5天）")
+            }
+            TradeNotifier.send(ctx, title, body.toString(),
+                "apk_pick_${System.currentTimeMillis()}", TradeNotifier.KIND_PC_PUSH)
+            withContext(kotlinx.coroutines.Dispatchers.Main) {
+                Toast.makeText(ctx, "已写入 apk 精选 ${list.size} 只（各200股）+ 已通知 ServerChan/PushPlus/系统", Toast.LENGTH_LONG).show()
             }
         }
     }
+
 
     /**
      * 供 StrategyFragment 转发跨 Tab 指令（周期操作已集成到工作台内部）：

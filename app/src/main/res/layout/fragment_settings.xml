@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@android:color/white">
@@ -245,92 +246,105 @@
             android:textSize="13sp"
             android:layout_marginBottom="24dp" />
 
-        <!-- 做T 微信通知 & 自动执行（可折叠） -->
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="@android:color/darker_gray"
-            android:layout_marginBottom="16dp" />
-
-        <TextView
-            android:id="@+id/tvWechatSectionHeader"
+        <!-- 做T 微信通知 & 自动执行（可折叠，用框框装起来） -->
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="▶ 做T 微信通知 &amp; 自动执行"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            android:padding="8dp"
-            android:background="#F5F5F5"
-            android:layout_marginBottom="4dp" />
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:layout_marginBottom="16dp"
+            app:cardElevation="2dp"
+            app:cardCornerRadius="10dp"
+            app:contentPadding="10dp"
+            app:strokeColor="#E0E0E0"
+            app:strokeWidth="1dp">
 
-        <LinearLayout
-            android:id="@+id/layoutWechatContent"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <TextView
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="做T信号出现时推送微信，置信度超阈值可自动执行买卖"
-                android:textSize="12sp"
-                android:textColor="@android:color/darker_gray"
-                android:layout_marginBottom="12dp" />
+                android:orientation="vertical">
 
-            <Switch
-                android:id="@+id/swWechatEnabled"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:text="ServerChan 微信通知"
-                android:textSize="14sp"
-                android:layout_marginBottom="4dp" />
+                <TextView
+                    android:id="@+id/tvWechatSectionHeader"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="▶ 做T 微信通知 &amp; 自动执行"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:padding="8dp"
+                    android:background="#F5F5F5"
+                    android:layout_marginBottom="4dp" />
 
-            <EditText
-                android:id="@+id/etServerChanKey"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:hint="ServerChan SendKey（https://sct.ftqq.com 获取）"
-                android:textSize="12sp"
-                android:inputType="text"
-                android:padding="8dp"
-                android:layout_marginBottom="8dp" />
+                <LinearLayout
+                    android:id="@+id/layoutWechatContent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
 
-            <Switch
-                android:id="@+id/swPushPlusEnabled"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:text="PushPlus 微信通知"
-                android:textSize="14sp"
-                android:layout_marginBottom="4dp" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="做T信号出现时推送微信，置信度超阈值可自动执行买卖"
+                        android:textSize="12sp"
+                        android:textColor="@android:color/darker_gray"
+                        android:layout_marginBottom="12dp" />
 
-            <EditText
-                android:id="@+id/etPushPlusToken"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:hint="PushPlus Token（https://www.pushplus.plus 获取）"
-                android:textSize="12sp"
-                android:inputType="text"
-                android:padding="8dp"
-                android:layout_marginBottom="8dp" />
+                    <Switch
+                        android:id="@+id/swWechatEnabled"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:text="ServerChan 微信通知"
+                        android:textSize="14sp"
+                        android:layout_marginBottom="4dp" />
 
-            <Switch
-                android:id="@+id/swAutoExecute"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:text="自动执行（置信度超阈值自动买卖）"
-                android:textSize="14sp"
-                android:layout_marginBottom="4dp" />
+                    <EditText
+                        android:id="@+id/etServerChanKey"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:hint="ServerChan SendKey（https://sct.ftqq.com 获取）"
+                        android:textSize="12sp"
+                        android:inputType="text"
+                        android:padding="8dp"
+                        android:layout_marginBottom="8dp" />
 
-            <EditText
-                android:id="@+id/etAutoExecThreshold"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:hint="自动执行置信度阈值（默认 0.7，范围 0~1）"
-                android:textSize="12sp"
-                android:inputType="numberDecimal"
-                android:padding="8dp"
-                android:layout_marginBottom="24dp" />
-        </LinearLayout>
+                    <Switch
+                        android:id="@+id/swPushPlusEnabled"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:text="PushPlus 微信通知"
+                        android:textSize="14sp"
+                        android:layout_marginBottom="4dp" />
+
+                    <EditText
+                        android:id="@+id/etPushPlusToken"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:hint="PushPlus Token（https://www.pushplus.plus 获取）"
+                        android:textSize="12sp"
+                        android:inputType="text"
+                        android:padding="8dp"
+                        android:layout_marginBottom="8dp" />
+
+                    <Switch
+                        android:id="@+id/swAutoExecute"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:text="自动执行（置信度超阈值自动买卖）"
+                        android:textSize="14sp"
+                        android:layout_marginBottom="4dp" />
+
+                    <EditText
+                        android:id="@+id/etAutoExecThreshold"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:hint="自动执行置信度阈值（默认 0.7，范围 0~1）"
+                        android:textSize="12sp"
+                        android:inputType="numberDecimal"
+                        android:padding="8dp"
+                        android:layout_marginBottom="24dp" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <!-- 语言设置 -->
         <View
