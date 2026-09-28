@@ -1070,6 +1070,8 @@ def run_slot(slot, dry=False, log=print, prefetched=None):
             if png_pick:
                 ok = bool(push_channel.send_image(png_pick, cfg)) and ok
             pushed = ok
+            # 2026-09-27 用户需求：盘前情报文本同步进 QQ 邮箱正文（含候选图附件）
+            push_channel.push_email_mirror(title, content, png_pick or png_board, cfg)
         except Exception as e:  # noqa: BLE001
             err = repr(e)
             log("推送失败：%s" % e)
@@ -1323,7 +1325,15 @@ def review_sections(log=print, trade_date=None):
                 if len(after) >= k:
                     _d = kmap[after[k - 1]]
                     _t = (_tx.get(after[k - 1]) or {}).get("tx") or _d["hi"]
-                    dcells.append("%s~%s" % (_fmt_num(_d["lo"]), _fmt_num(_t)))
+                    # 2026-09-28 用户需求：区间按**买入价**切成两段并标注分界——
+                    #   [小于买入] 绿 / [大于买入] 红：`lo~[买入价]~hi`
+                    #   （例 81.18~[85.00]~88.48：85 以下为「小于买入」段，以上为「大于买入」段）
+                    #   未跨越买入价时保持 `lo~hi`（整段同色：全在下方=绿，全在上方=红）
+                    if base and _d["lo"] < base < _t:
+                        dcells.append("%s~[%s]~%s"
+                                      % (_fmt_num(_d["lo"]), _fmt_num(base), _fmt_num(_t)))
+                    else:
+                        dcells.append("%s~%s" % (_fmt_num(_d["lo"]), _fmt_num(_t)))
                     if base:
                         _p = (_t / base - 1) * 100
                         if _p > _best_pct:
@@ -1378,8 +1388,8 @@ def review_sections(log=print, trade_date=None):
                                   "%s"
                          % ("·K线截至%s" % _klast if _klast else "", _stat),
                          "header": ["名称", "代码", "周期", "入选日", "入选价",
-                                    "D+1低~可成交高", "D+2低~可成交高", "D+3低~可成交高",
-                                    "D+4低~可成交高", "D+5低~可成交高",
+                                    "D+1低~高", "D+2低~高", "D+3低~高",
+                                    "D+4低~高", "D+5低~高",
                                     "5日最高可成交收益", "判定", "来源"],
                          "body": rows_d[:20]})
     else:
@@ -1530,6 +1540,10 @@ def push_review(dry=False, log=print):
             # 主推送（正文）决定成功与否；图片/XLSX 为附件，被 _no_attach.flag 跳过或
             # 发送失败时仅告警，不因附件未发就把整条复盘判失败而触发无限重试（2026-09-24 修复）。
             pushed = bool(push_channel.push(title, content, cfg))
+            # 2026-09-27 用户需求：复盘文本同步进 QQ 邮箱正文（含 XLSX/图附件）
+            push_channel.push_email_mirror(
+                title, content,
+                xlsx_out if (xlsx_out and os.path.isfile(xlsx_out)) else png, cfg)
             if png:
                 try:
                     push_channel.send_image(png, cfg)

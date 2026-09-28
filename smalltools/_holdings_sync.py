@@ -39,6 +39,27 @@ HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
 # 2026-09-28：按账户（「工作台-持仓」各 tab）分组的持仓，供分批分析
 ACCOUNTS = os.path.join(ROOT, "data", "_holdings_accounts.json")
 ACCOUNT_LABELS = {"main": "apk 精选", "quant_auto": "pc 精选"}
+
+
+def acct_key(account_id, account_name=""):
+    """稳定账户标识（2026-09-28 用户建议：名字多、ID 多时用 hash，别用顺序编号）。
+
+    - 有真实显示名（`account_name`，APK 后续打包会带）→ 直接用它；
+    - 没有 → 对 account_id 取 md5 前 6 位：**同一账户跨日/跨包恒定不变**，
+      既比原始 `acc_1790186079061` 短，也不会像「账户1/账户2」那样随出现顺序乱跳。
+    """
+    name = (account_name or "").strip()
+    if name:
+        return name
+    known = ACCOUNT_LABELS.get(str(account_id or "").strip())
+    if known:
+        return known
+    try:
+        import hashlib
+        return "账户%s" % hashlib.md5(
+            str(account_id or "").encode("utf-8")).hexdigest()[:6].upper()
+    except Exception:  # noqa: BLE001
+        return str(account_id or "main")
 CLOUD_DIR = os.path.join(ROOT, "smalltools", "_records", "cloud")
 # 本地排除清单：已在 APK 卖出、但云端镜像还是旧快照时，避免被同步"复活"
 EXCLUDE = os.path.join(ROOT, "data", "_holdings_exclude.json")
@@ -236,8 +257,7 @@ def main():
     # ── 按账户分组（2026-09-28 用户需求：各 tab 是不同实仓镜像，须分批分析）──
     groups = {}
     for c6, name, qty, avg, acct in rows:
-        g = groups.setdefault(acct, {"label": ACCOUNT_LABELS.get(acct, acct),
-                                     "positions": []})
+        g = groups.setdefault(acct, {"label": acct_key(acct), "positions": []})
         g["positions"].append({"code": c6, "name": name, "qty": qty, "avg": avg})
     acc_doc = {"updated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                "mirror": os.path.basename(os.path.dirname(mir)),
