@@ -2942,6 +2942,56 @@ def _generate_orders(ctx, node, inputs):
                        _mp0, max_pos60, sorted(_bp0), sorted(bypass)))
         except Exception as e:  # noqa: BLE001
             ctx.notes.append("[%s] 环境层不可用（按原配置执行）：%s" % (node.id, e))
+    # 2026-09-28 用户需求：「选股也要看大盘和周期规律 / 历史时间点规律」。
+    # 日历季节律闸门（实证来自 smalltools/_calendar_season.py --backtest，全池 689 只 / 2008-2026）：
+    #   ① 节前历史偏弱（均值<-0.5%）→ pos_scale<1，压低单轮买入只数；
+    #   ② 国庆「黄金坑」成立（节前跌深的票节后 edge +0.78pp，四节唯一为正）→ 深跌票加分重排。
+    # calendarGate=false 可关闭；APK(Kotlin) 无本模块 → 静默跳过，不影响双端一致。
+    if str(node.config.get("calendarGate", "true")).lower() != "false":
+        try:
+            import _calendar_season as _cs
+
+            def _chg_n(snaps, n):
+                """近 n 个交易日累计涨跌%（数据不足返回 None）。"""
+                if len(snaps) < n + 1:
+                    return None
+                c0 = (snaps[-1 - n] or {}).get("close")
+                c1 = (snaps[-1] or {}).get("close")
+                if not c0 or not c1:
+                    return None
+                return (c1 / c0 - 1) * 100
+
+            _cg = _cs.gate() or {}
+            _ps = float(_cg.get("pos_scale") or 1.0)
+            if _ps < 1.0 and _cg.get("phase") == "pre":
+                _mh0 = max_hold
+                max_hold = max(1, int(round(max_hold * _ps)))
+                ctx.notes.append(
+                    "[%s] 📅 日历闸门：%s节前（历史偏弱）→ 单轮上限 %d→%d"
+                    % (node.id, _cg.get("festival"), _mh0, max_hold))
+            # ② 黄金坑加分：仅当该节日实证 edge 为正（如国庆 +0.78pp）
+            _emp = _cs.load_empirical() or {}
+            _pit = (((_emp.get("festivals") or {}).get(_cg.get("festival") or "")) or {}).get("pit") or {}
+            _edge = _pit.get("edge")
+            if _cg.get("phase") == "pre" and _edge is not None and float(_edge) > 0.3:
+                _bonus = float(node.config.get("calendarDipBonus", 5) or 5)
+                _dip_th = float(_pit.get("dip_th") or -5.0)
+
+                def _cal_key(item):
+                    _cid, _sc = item
+                    _d = _chg_n((cache.get(_cid) or {}).get("snaps") or [], 5)
+                    return (_sc + _bonus) if (_d is not None and _d <= _dip_th) else _sc
+
+                _before = [c for c, _ in scored[:max_hold]]
+                scored = sorted(scored, key=_cal_key, reverse=True)
+                _after = [c for c, _ in scored[:max_hold]]
+                if _before != _after:
+                    ctx.notes.append(
+                        "[%s] 🕳 日历黄金坑（%s，edge +%.2fpp）：节前5日跌超%.0f%%的票 +%.0f 分重排"
+                        % (node.id, _cg.get("festival"), float(_edge), _dip_th, _bonus))
+        except Exception as e:  # noqa: BLE001
+            ctx.notes.append("[%s] 日历闸门不可用（按原配置执行）：%s" % (node.id, e))
+
     orders = []
     for cid, sc in scored:
         snaps = (cache.get(cid) or {}).get("snaps") or []

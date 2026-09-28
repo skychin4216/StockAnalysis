@@ -162,9 +162,53 @@ class DataService:
             entry['detail'] = detail
         outbox.append(entry)
         _save_msgs(MSG_OUTBOX_FILE, outbox)
+        # ── 2026-09-28 ★「本地 outbox → COS」同步（补齐缺失的一环）──
+        # APK 是从 COS `pc/outbox/{device}/` 拉回复的；此前 reply_msg 只写本地
+        # cb_outbox.json，导致手机上只看到 relay_worker 的「已收到」占位（356B），
+        # responder 真正生成的 AI 答案永远传不上去（用户反馈"点了读取没响应"）。
+        try:
+            self._push_outbox_cos(entry)
+        except Exception as e:  # noqa: BLE001
+            self.logger.warning("outbox→COS 同步失败（本地已存，不影响 PC 侧）: %s" % e)
         self.logger.info(f"CodeBuddy 已回复消息: {msg_id}"
                          + (f"（含过程明细 {len(detail.splitlines())} 行）" if detail else ""))
         return {'ok': True, 'msg_id': msg_id}
+
+    def _push_outbox_cos(self, entry: Dict) -> None:
+        """把一条本地 outbox 回复同步到 COS（pc/outbox/{device}/），供 APK 拉取。
+
+        2026-09-28：补齐「本地 outbox → COS」缺失环节。信封与 relay_worker 的 resp
+        同构（kind=resp / method=msg.reply），APK 侧无需改动即可拉到。
+
+        失败只记 warning —— 本地 cb_outbox.json 已落盘，PC 侧（GUI/日志）不受影响。
+        """
+        dev = (entry.get("device_id") or "").strip()
+        if not dev:
+            return
+        try:
+            try:
+                from autoquant.cos_relay import (  # type: ignore
+                    load_cfg, device_token, make_envelope, send_msg)
+            except ImportError:
+                from cos_relay import (  # type: ignore
+                    load_cfg, device_token, make_envelope, send_msg)
+        except Exception:  # noqa: BLE001
+            return
+        cfg = load_cfg()
+        if not cfg or not cfg.get("secret_key"):
+            return
+        token = device_token(cfg["secret_key"])
+        env = make_envelope(
+            "resp", "msg.reply", device_id=dev,
+            seq=max(int(time.time()), 1),
+            reply_to=entry.get("in_reply_to") or "",
+            ok=True,
+            data={"content": entry.get("content") or "",
+                  "detail": entry.get("detail") or "",
+                  "id": entry.get("id") or "",
+                  "ts": entry.get("ts") or ""},
+            err=None)
+        send_msg(cfg, token, "pc/outbox", env)
 
     def done_msg(self, msg_id: str) -> Dict:
         """CodeBuddy 标记消息已处理（无回复，如只是执行任务）。"""
