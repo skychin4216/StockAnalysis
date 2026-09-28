@@ -2617,6 +2617,10 @@ def _pos_advice_lines(data):
 # 2026-09-28：账户（「工作台-持仓」各 tab）显示名；未登记的直接用 id（ID1 / D2…）
 ACCOUNT_LABEL = {"main": "apk 精选", "quant_auto": "pc 精选"}
 
+# 2026-09-28：本轮「ETF 全行业扫描」命中票（SAR 绿转红低吸口径），
+# 供 _push_etf_scan_quant() 同步到 APK「量化精选」Tab（此前该 Tab 只有主线选出的票）。
+_LAST_ETF_SCAN = []
+
 
 def _acct_pnl(gpos):
     """单账户整体盈亏%（按持仓市值加权；成本/现价缺失的票跳过）。"""
@@ -3330,6 +3334,12 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
                         p60=pk.get("pos60"), day=pk.get("pct"),
                         inst=_inst_cell(code6), nat=_nat_cell(code6))})
             fu_real = len(fu_rows)
+            # 2026-09-28：留一份给「量化精选」Tab（APK 远程面板 kind=candidates）
+            try:
+                _LAST_ETF_SCAN[:] = [r for r in fu_rows
+                                     if str(r.get("code") or "").isdigit()]
+            except Exception:  # noqa: BLE001
+                pass
             if not fu_rows:
                 fu_rows = [{"name": "·今日无命中", "code": "—", "cells": [""] * _N_CELLS}]
             sections.append(_tag_section({
@@ -3742,7 +3752,49 @@ def send_wechat_round(data, ctx, cfg, old_secids=None, pos_advice=True,
             ok = push_channel.send_file(path, cfg) or ok
         else:
             ok = push_channel.send_image(path, cfg) or ok
+    # 2026-09-28 用户需求：ETF 全行业扫描的票也要进 APK「量化精选」Tab
+    # （此前该 Tab 只有主线选出的股票；ETF 段虽在推送长图里，却没进「股票」Tab）
+    try:
+        _push_etf_scan_quant(cfg, log=print)
+    except Exception as e:  # noqa: BLE001
+        print("ETF扫描→量化精选 失败（不阻塞）:", e)
     return ok
+
+
+def _push_etf_scan_quant(cfg, log=print):
+    """把本轮 ETF 全行业扫描命中票以 kind="candidates" 推到 APK「量化精选」Tab。
+
+    2026-09-28 用户需求：量化精选此前只有主线（XML DAG）选出的股票，ETF 全行业扫描
+    （SAR 绿转红低吸口径）的票没进去。APK 的「股票」Tab 按 kind="candidates" +
+    payload.list 建卡片（见 _pick_card.push_wechat）。每日只推一次（flag 防刷屏）。
+    """
+    rows = [r for r in (_LAST_ETF_SCAN or []) if str(r.get("code") or "").isdigit()]
+    if not rows:
+        return False
+    flag = os.path.join(HERE, "_records",
+                        "_etf_scan_quant_%s.flag" % datetime.date.today().strftime("%Y%m%d"))
+    if os.path.exists(flag):
+        return False
+    payload = {"list": [{"code": str(r.get("code") or ""),
+                         "name": str(r.get("name") or ""),
+                         "secid": secid_of(str(r.get("code") or ""))} for r in rows]}
+    try:
+        ok = push_channel.relay_push(
+            "🌐 ETF 全行业扫描（%d只 · 低吸）" % len(rows),
+            "\n".join("%s(%s)" % (r.get("name") or "", r.get("code") or "") for r in rows),
+            cfg or load_notify_cfg(), kind="candidates", payload=payload)
+    except Exception as e:  # noqa: BLE001
+        log("ETF扫描→量化精选 推送异常: %s" % e)
+        return False
+    try:
+        os.makedirs(os.path.dirname(flag), exist_ok=True)
+        with open(flag, "w", encoding="utf-8") as f:
+            f.write(datetime.datetime.now().isoformat())
+    except OSError:
+        pass
+    if ok:
+        log("✓ ETF 全行业扫描 %d 只已推「量化精选」Tab" % len(rows))
+    return bool(ok)
 
 
 def run_once(dry=False, candidates_key=None, timed_push=False, use_ctx=True, pos_advice=True):

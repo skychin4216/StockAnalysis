@@ -275,6 +275,91 @@ def backtest(years=None, dip_th=-5.0, log=print):
     return doc
 
 
+DIP_BINS = [(-999.0, -10.0), (-10.0, -5.0), (-5.0, -2.0), (-2.0, 0.0), (0.0, 999.0)]
+
+
+def dip_bins(festival="国庆", years=None, log=print):
+    """节前5日跌幅**分档** → 节后各窗口表现（回答「节前大跌能不能入手 / 风险多大」）。
+
+    2026-09-28 用户问：「过节之前大跌是不是可以入手热门板块（今天科技大跌10%）」。
+    单看「跌超5%」的平均 edge 不够——深跌（-10% 以上）与浅跌的风险收益完全不同，
+    故按节前5日跌幅分档统计节后 1/3/5/10/20 日的均值与上涨占比。
+    另附「节前最后一日单日跌超5%」这一更极端的子集（对应"节前最后时刻恐慌盘"）。
+    """
+    tdays = _all_trading_days()
+    if not tdays:
+        log("❌ 交易日历不可用")
+        return {}
+    today = datetime.date.today()
+    years = years or list(range(2008, today.year + 1))
+    prices = _load_prices()
+    rows = []
+    for y in years:
+        for name, start in festival_starts(y):
+            if name != festival:
+                continue
+            i, j = _locate(tdays, start)
+            if i is None or j is None:
+                continue
+            d_pre1, d_pre6 = tdays[i], tdays[i - 5]
+            posts = {n: tdays[j + n - 1] for n in POST_NS if j + n - 1 < len(tdays)}
+            d_last1, d_last2 = tdays[i], tdays[i - 1]
+            for _sec, m in prices.items():
+                c1 = m.get(d_pre1)
+                c0 = m.get(d_pre6)
+                if not c1 or not c0:
+                    continue
+                rec = {"pre5": (c1 / c0 - 1) * 100, "y": y}
+                ca, cb = m.get(d_last1), m.get(d_last2)
+                rec["lastday"] = ((ca / cb - 1) * 100) if (ca and cb) else None
+                for n, d in posts.items():
+                    cn = m.get(d)
+                    rec["post%d" % n] = ((cn / c1 - 1) * 100) if cn else None
+                rows.append(rec)
+
+    def _sum(sub):
+        """★ 稳健统计：先剔除不可能的极端值（跌幅>-95% 必为复权/退市/停牌复牌的数据错），
+        再同时给**中位数**（主口径，抗异常）与均值（参考）。
+
+        教训：未清洗时「节前跌超10%」档出现「上涨占比70% 但均值-4.58%」、
+        「节后20日 -137%」这类自相矛盾的数字——少数退市/复权异常股把均值拉崩，
+        直接拿来决策会得出完全错误的结论。
+        """
+        item = {"n": len(sub)}
+        for n in POST_NS:
+            vs = [r["post%d" % n] for r in sub if r.get("post%d" % n) is not None]
+            vs = [v for v in vs if v > -95.0]
+            if not vs:
+                continue
+            s = sorted(vs)
+            mid = len(s) // 2
+            med = s[mid] if len(s) % 2 else (s[mid - 1] + s[mid]) / 2
+            item["post%d" % n] = {"mean": round(sum(vs) / len(vs), 2),
+                                  "median": round(med, 2),
+                                  "up_ratio": round(
+                                      sum(1 for v in vs if v > 0) * 100 / len(vs), 1),
+                                  "n": len(vs)}
+        return item
+
+    out = {"_meta": {"festival": festival, "years": [years[0], years[-1]],
+                     "n_stocks": len(prices), "n_samples": len(rows)}}
+    for lo, hi in DIP_BINS:
+        sub = [r for r in rows if lo <= r["pre5"] < hi]
+        if not sub:
+            continue
+        lab = ("≤%.0f%%" % hi) if lo <= -999 else (">=%.0f%%" % lo if hi >= 999 else
+                                                   "%.0f~%.0f%%" % (lo, hi))
+        it = _sum(sub)
+        it["label"] = lab
+        out[lab] = it
+    ld = [r for r in rows if r.get("lastday") is not None and r["lastday"] <= -5]
+    if ld:
+        it = _sum(ld)
+        it["label"] = "节前最后一日单日≤-5%"
+        out["lastday_le_-5"] = it
+    return out
+
+
 def load_empirical():
     try:
         with open(OUT_JSON, encoding="utf-8") as f:
@@ -392,7 +477,26 @@ def main():
     ap.add_argument("--dip", type=float, default=-5.0, help="黄金坑阈值（节前5日跌幅%%）")
     ap.add_argument("--today", action="store_true", help="今天所处窗口 + 闸门建议")
     ap.add_argument("--card", action="store_true", help="推送卡片文本")
+    ap.add_argument("--dipbins", action="store_true",
+                    help="节前5日跌幅分档 → 节后表现（回答「节前大跌能不能入手」）")
+    ap.add_argument("--festival", default="国庆",
+                    help="--dipbins 针对的节日（默认国庆）")
     a = ap.parse_args()
+
+    if a.dipbins:
+        doc = dip_bins(festival=a.festival)
+        meta = doc.pop("_meta", {})
+        print("【%s】节前5日跌幅分档 → 节后表现（%s 年，%d 只，%d 样本）"
+              % (meta.get("festival"), meta.get("years"),
+                 meta.get("n_stocks", 0), meta.get("n_samples", 0)))
+        for k, it in doc.items():
+            print("\n  档位 %s（n=%d）" % (it.get("label", k), it.get("n", 0)))
+            for n in POST_NS:
+                s = it.get("post%d" % n)
+                if s:
+                    print("     节后%2d日: 中位%+.2f%% (均值%+.2f%%)  上涨占比%5.1f%%  n=%d"
+                          % (n, s["median"], s["mean"], s["up_ratio"], s["n"]))
+        return 0
 
     if a.backtest:
         years = None
