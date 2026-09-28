@@ -209,6 +209,7 @@ class Ctx:
         self.candidates = []          # 候选池（带评分）
         self.node_configs = {}        # module -> config（pipeline 内聚合，供 signal_merge 覆盖参数）
         self.event_state = None       # 事件状态（懒计算缓存：active 列表/关键词效应）
+        self.limit_stats = None       # 2026-09-28 涨停/跌停密度信号（不被 market_context 重赋值冲掉）
 
     def stage(self, nid, val):
         self.stage_outputs[nid] = val
@@ -373,6 +374,25 @@ def _market_direction(ctx, node, inputs):
     return ctx.market
 
 
+@register("limit_stats")
+def _limit_stats_node(ctx, node, inputs):
+    """涨停/跌停密度 + 变盘信号（2026-09-28 新增）：运行期从 ctx.cache 算 asof 当日密度。
+
+    写入 ctx.market['limit_stats'] 与 stage 'n_limit_stats'，所有下游节点 / usecase 可读。
+    不依赖 _limit_stats.json；limitStats=false 可关闭主动选股参与。
+    """
+    sig = _st("_limit_stats").signal_from_cache(ctx.cache, ctx.asof)
+    if sig:
+        ctx.limit_stats = sig
+        ctx.market["limit_stats"] = sig
+        ctx.stage("n_limit_stats", sig)
+        if str(node.config.get("verbose", "false")).lower() == "true":
+            ctx.notes.append("[%s] 🔶 变盘信号：%s 涨停%.1f%%/跌停%.1f%% → %s"
+                             % (node.id, sig["date"], sig["up_pct"],
+                                sig["dn_pct"], sig["bias"]))
+    return sig
+
+
 @register("adaptive_params")
 def _adaptive_params(ctx, node, inputs):
     """大盘分析+自适应参数：按方向给周期参数。"""
@@ -415,6 +435,84 @@ def _market_ma_unified(ctx, node, inputs):
         return snaps[-1]["close"] >= ma20
     ok = above_ma20("sh000001") and above_ma20("sz399001")
     return {"above_ma20": ok}
+
+
+@register("index_deviation")
+def _index_deviation(ctx, node, inputs):
+    """四指数起点归一化偏离检测（2026-09-29 新增，变盘/风格轮动信号）。
+
+    计算 上证/深证/创业板/科创50（沪深300 若存在也纳入）各自从起点归一化到 100，
+    比较 科创50 / 创业板 相对 上证 的累计偏离：
+      · 科创50 累计跑赢上证过多（> +thrHot）→ 科技过热 → 降/清仓科技（REDUCE）
+      · 科创50 累计跑输上证过多（< -thrCold）→ 科技超跌 → 加仓科技（ADD）
+      · 中间 → NEUTRAL
+    同时给近 slopeDays 日 divergence 斜率，判断是否正在加速偏离（变盘前兆）。
+    输出 stage：{techSignal, pairs{cid:{dev,rel,slope20,signal}}, text}
+    下游（style_rotation / orders）可消费 techSignal 做科技仓位倾斜。
+    """
+    cfg = node.config or {}
+    thr_hot = float(cfg.get("thrHot") or 10.0)
+    thr_cold = float(cfg.get("thrCold") or -8.0)
+    slope_days = int(cfg.get("slopeDays") or 20)
+    base = str(cfg.get("base") or "sh000001")
+    tech_idx = [c.strip() for c in (cfg.get("tech") or "sh000688,sz399006").split(",") if c.strip()]
+    cache = ctx.cache or {}
+    names = {cid: (cache.get(cid, {}).get("name") or cid) for cid in [base] + tech_idx}
+
+    series, common = {}, None
+    for cid in [base] + tech_idx:
+        snaps = cache.get(cid, {}).get("snaps") or []
+        if not snaps:
+            continue
+        dmap = {s["date"]: s["close"] for s in snaps if s.get("close")}
+        series[cid] = dmap
+        common = set(dmap.keys()) if common is None else (common & set(dmap.keys()))
+    if not series or base not in series or not common:
+        out = {"techSignal": "NEUTRAL", "text": "指数数据不足，跳过"}
+        ctx.stage(node.id, out)
+        return out
+
+    dates = sorted(common)
+    norm = {}
+    for cid, dmap in series.items():
+        c0 = dmap[dates[0]]
+        if not c0:
+            continue
+        norm[cid] = [dmap[d] / c0 * 100.0 for d in dates]
+    base_n = norm.get(base)
+    if not base_n:
+        out = {"techSignal": "NEUTRAL", "text": "基准指数缺失，跳过"}
+        ctx.stage(node.id, out)
+        return out
+
+    out = {"base": base, "baseName": names.get(base), "asof": dates[-1], "pairs": {}}
+    for cid in tech_idx:
+        if cid not in norm:
+            continue
+        tn = norm[cid]
+        dev = tn[-1] - base_n[-1]                       # 累计偏离（百分点，起点均为100）
+        rel = (tn[-1] / base_n[-1] - 1) * 100.0
+        slope = 0.0
+        if len(dates) > slope_days:
+            slope = (tn[-1] - base_n[-1]) - (tn[-1 - slope_days] - base_n[-1 - slope_days])
+        signal = "NEUTRAL"
+        if dev > thr_hot:
+            signal = "REDUCE"
+        elif dev < thr_cold:
+            signal = "ADD"
+        out["pairs"][cid] = {"name": names.get(cid), "dev": round(dev, 2),
+                             "rel": round(rel, 2), "slope20": round(slope, 2), "signal": signal}
+    primary = out["pairs"].get("sh000688") or out["pairs"].get("sz399006")
+    out["techSignal"] = primary["signal"] if primary else "NEUTRAL"
+    parts = []
+    for cid, p in out["pairs"].items():
+        parts.append("%s %+.1f%%(20日斜率%+.1f)→%s" % (
+            p["name"], p["dev"], p["slope20"],
+            "降仓科技" if p["signal"] == "REDUCE" else ("加仓科技" if p["signal"] == "ADD" else "中性")))
+    out["text"] = "四指数归一化偏离：" + "；".join(parts)
+    ctx.stage(node.id, out)
+    ctx.notes.append("[%s] 📐 指数偏离 %s：%s" % (node.id, out["techSignal"], out["text"]))
+    return out
 
 
 @register("holding_guard")
@@ -1258,6 +1356,12 @@ def _d5_gate(ctx, node, inputs):
     gain20_min = float(cfg.get("gain20Min") or -11.0)
     gap_max = float(cfg.get("gapMax") or 0.50)
     bonus = float(cfg.get("bonus") or 12)
+    penalty = float(cfg.get("penalty") or 0.0)
+    # veto=true（默认）：不通过→硬否决（旧行为，直接丢弃该候选，下游 n_ai 看不到）
+    # veto=false：只加分不硬否决——通过者 +bonus，未通过者 -penalty（默认 0=仅加分），全部保留
+    #   2026-09-29：干净隔离证明被硬否决的票(FAIL)前向收益优于通过的票(PASS)，
+    #   硬否决=把更好候选丢给 n_ai 之外；改软模式后 n_ai 仍能看到全部，仅给水下+动量票加权。
+    veto = str(cfg.get("veto") or "true").strip().lower() not in ("0", "false", "no", "off")
     # 「水下」= 现价低于市场加权平均买入价(avg) / 主力成本(main)；空=不限
     # 实测（_bt_d5 --ledger --belowcost）：水下<avg成本 期望 +1.34%→+2.25%、盈亏比 1.73→3.48
     below_cost = str(cfg.get("belowCost") or "").strip().lower()
@@ -1275,19 +1379,28 @@ def _d5_gate(ctx, node, inputs):
                        key=lambda s: s["date"])
         f = _d5_features(snaps)
         if f is None:
+            if veto:
+                continue
+            out.append((cid, max(0.0, min(100.0, float(sc)))))   # 无特征：保留不加权
             continue
+        passed = True
         if below_cost in ("avg", "main"):
             ac, mc = _d5_avg_cost(snaps)
             if ac is None:
-                continue
-            cost = mc if below_cost == "main" else ac
-            if float(snaps[-1].get("close") or 0) >= cost:
+                passed = False
+            else:
+                cost = mc if below_cost == "main" else ac
+                if float(snaps[-1].get("close") or 0) >= cost:
+                    passed = False                      # 水上→不买
+        if passed and (f["amp20"] < amp20_min or f["gain5"] < gain5_min or f["volr"] < volr_min
+                       or f["pull20"] > pull20_max or f["gain20"] < gain20_min
+                       or f["gap"] > gap_max):
+            passed = False
+        if not passed:
+            if veto:
                 dropped += 1
-                continue                      # 现价在成本线之上（水上）→ 不买
-        if (f["amp20"] < amp20_min or f["gain5"] < gain5_min or f["volr"] < volr_min
-                or f["pull20"] > pull20_max or f["gain20"] < gain20_min
-                or f["gap"] > gap_max):
-            dropped += 1
+                continue
+            out.append((cid, max(0.0, min(100.0, float(sc) - penalty))))   # 软模式：扣分保留
             continue
         b = 0.0
         if f["volr"] >= 1.38:
@@ -1302,13 +1415,10 @@ def _d5_gate(ctx, node, inputs):
             b += bonus * 0.10                     # 小幅低开（优于高开）
         out.append((cid, max(0.0, min(100.0, float(sc) + b))))
     out.sort(key=lambda x: -x[1])
+    mode = "硬否决" if veto else "只加分(软)"
     ctx.stage(node.id, out)
-    ctx.notes.append("[%s] 🚦 D5数据闸门 %d/%d 通过（否决 %d 只：%s）"
-                     % (node.id, len(out), len(pool), dropped,
-                        "水上(高于%s成本)/低波动/无动量/缩量/深回调/大跌/高开"
-                        % ("平均" if below_cost == "avg" else "主力")
-                        if below_cost in ("avg", "main")
-                        else "低波动/无动量/缩量/深回调/大跌/高开"))
+    ctx.notes.append("[%s] 🚦 D5数据闸门[%s] %d/%d（否决 %d 只）"
+                     % (node.id, mode, len(out), len(pool), dropped))
     return out
 
 
@@ -2992,6 +3102,24 @@ def _generate_orders(ctx, node, inputs):
         except Exception as e:  # noqa: BLE001
             ctx.notes.append("[%s] 日历闸门不可用（按原配置执行）：%s" % (node.id, e))
 
+    # 2026-09-28 涨停/跌停密度「变盘信号」主动参与选股（与日历闸门同位置）：
+    #   数据来自 smalltools/_limit_stats.py --sweep 分档回测（4555 交易日）：
+    #     panic(跌停密集)   → 未来大盘反弹概率高（fwd5中位最高+1.70%）→ 超跌票加分、放松；
+    #     euphoria(涨停密集)→ 回测显示动量延续（fwd5中位仍为正、极端档+2.47%）→ 不逆向减仓，中性。
+    #   故为**非对称主动**：只在恐慌侧参与，过热侧仅标注不干预（证伪「过热减仓」）。
+    #   只调分数/标注，不改任何既有选股规则；limitStats=false 可关闭。
+    _ls = ctx.limit_stats or ctx.market.get("limit_stats")
+    _ls_on = bool(_ls) and str(node.config.get("limitStats", "true")).lower() != "false"
+    _ls_bias = (_ls or {}).get("bias")
+    if _ls_on and _ls_bias == "buy_dip":
+        ctx.notes.append(
+            "[%s] 🔻 变盘信号（跌停恐慌 %s只/%.1f%%）：偏向超跌反弹，放松"
+            % (node.id, _ls.get("dn"), _ls.get("dn_pct")))
+    elif _ls_on and _ls_bias == "euphoria":
+        ctx.notes.append(
+            "[%s] 🔺 变盘信号（涨停亢奋 %s只/%.1f%%）：动量延续，保持中性不逆向减仓"
+            % (node.id, _ls.get("up"), _ls.get("up_pct")))
+
     orders = []
     for cid, sc in scored:
         snaps = (cache.get(cid) or {}).get("snaps") or []
@@ -3046,7 +3174,14 @@ def _generate_orders(ctx, node, inputs):
                                  "（全 usecase 统一；vetoTopDiv=false 可关闭）"
                                  % (node.id, name, cid, _td))
                 continue
-        orders.append({"secid": cid, "score": sc, "reason": "pipeline"})
+        # 2026-09-28 变盘信号分数微调（仅 buy_dip 侧，数据支持）：
+        #   恐慌 → 超跌票(pos60≤-8%) 加分（反弹概率高）；过热侧不干预。
+        sc_use = sc
+        if _ls_on and _ls_bias == "buy_dip":
+            _p60 = _pos60_pct(snaps)
+            if _p60 is not None and _p60 <= -8.0:
+                sc_use = sc + 3.0
+        orders.append({"secid": cid, "score": sc_use, "reason": "pipeline"})
         if len(orders) >= max_hold:
             break
     ctx.orders = orders
@@ -4943,6 +5078,17 @@ class UseCaseRunner:
     def run(self, usecase=None, with_stages=False):
         u = usecase or load_usecase(self.usecase_id)
         self.ctx.adaptive["period"] = self.period
+        # 2026-09-28 涨停/跌停密度「变盘信号」：每条 usecase 启动即算一次，写入共享 ctx，
+        # 因此**每一个 *.xml pipeline 都自动吃到**（无需逐个 XML 加节点）。limit_stats 节点
+        # 也存在（供 APK / 显式引用），此处 eager 计算保证覆盖面绝对完整。
+        try:
+            _ls = _st("_limit_stats").signal_from_cache(self.ctx.cache, self.ctx.asof)
+            if _ls:
+                self.ctx.limit_stats = _ls
+                self.ctx.market.setdefault("limit_stats", _ls)
+                self.ctx.stage("n_limit_stats", _ls)
+        except Exception as _e:  # noqa: BLE001
+            self.ctx.notes.append("limit_stats 计算失败: %s" % type(_e).__name__)
         for ref, cond, name in u["steps"]:
             if not _eval_if(cond, self.ctx):
                 continue

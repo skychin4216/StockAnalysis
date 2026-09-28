@@ -35,6 +35,8 @@ class D5GateNode(
     private val gain20Min: Double = -11.0,
     private val gapMax: Double = 0.50,
     private val bonus: Double = 12.0,
+    private val penalty: Double = 0.0,
+    private val veto: Boolean = true,
     private val belowCost: String = ""
 ) : BaseNode<Any, MergedSignalPool>("d5_gate", "D5数据闸门", NodeType.ENRICHMENT) {
 
@@ -65,30 +67,52 @@ class D5GateNode(
             var dropped = 0
             val out = pool.boostedSignals.mapNotNull { signal ->
                 val snaps = dao.getByCode(signal.stockCode, LOOKBACK).sortedBy { it.date }
-                if (snaps.size < 65) return@mapNotNull null
+                if (snaps.size < 65) {
+                    if (veto) return@mapNotNull null
+                    return@mapNotNull signal
+                }
                 val cur = snaps.last().close
-                if (cur <= 0.0) return@mapNotNull null
+                if (cur <= 0.0) {
+                    if (veto) return@mapNotNull null
+                    return@mapNotNull signal
+                }
 
                 // ① 水下：现价必须低于筹码成本线
+                var passed = true
                 if (belowCost == "avg" || belowCost == "main") {
-                    val costs = avgCost(snaps) ?: return@mapNotNull null
-                    val cost = if (belowCost == "main") costs.second else costs.first
-                    if (cur >= cost) {
-                        dropped++
-                        return@mapNotNull null
+                    val costs = avgCost(snaps)
+                    if (costs == null) {
+                        passed = false
+                    } else {
+                        val cost = if (belowCost == "main") costs.second else costs.first
+                        if (cur >= cost) passed = false
                     }
                 }
 
                 // ② 六项否决
-                val f = features(snaps) ?: return@mapNotNull null
-                if (f.amp20 < amp20Min || f.gain5 < gain5Min || f.volr < volrMin ||
-                    f.pull20 > pull20Max || f.gain20 < gain20Min || f.gap > gapMax
+                val f = features(snaps)
+                if (f == null) {
+                    if (veto) return@mapNotNull null
+                    return@mapNotNull signal
+                }
+                if (passed && (f.amp20 < amp20Min || f.gain5 < gain5Min || f.volr < volrMin ||
+                    f.pull20 > pull20Max || f.gain20 < gain20Min || f.gap > gapMax)
                 ) {
-                    dropped++
-                    return@mapNotNull null
+                    passed = false
                 }
 
-                // ③ 加分
+                if (!passed) {
+                    if (veto) {
+                        dropped++
+                        return@mapNotNull null
+                    }
+                    return@mapNotNull signal.copy(
+                        signalStrength = (signal.signalStrength - penalty).coerceIn(0.0, 100.0).toInt(),
+                        details = signal.details + ("d5" to "未过闸·软保留")
+                    )
+                }
+
+                // ③ 加分（通过者）
                 var b = 0.0
                 if (f.volr >= 1.38) b += bonus * 0.35
                 if (f.gain5 >= 4.28) b += bonus * 0.25
@@ -101,8 +125,9 @@ class D5GateNode(
                 )
             }.sortedByDescending { it.signalStrength }
 
+            val mode = if (veto) "硬否决" else "只加分(软)"
             val water = if (belowCost == "avg") "水下<平均成本" else if (belowCost == "main") "水下<主力成本" else "不限水位"
-            context.log(nodeId, "🚦 $nodeName($water): ${out.size}/${pool.boostedSignals.size} 通过（否决 $dropped 只）")
+            context.log(nodeId, "🚦 $nodeName[$mode]($water): ${out.size}/${pool.boostedSignals.size}（否决 $dropped 只）")
             MergedSignalPool(pool.stockHits, pool.stockNames, out)
         } catch (e: Exception) {
             Log.e(TAG, "D5闸门异常: ${e.message}", e)

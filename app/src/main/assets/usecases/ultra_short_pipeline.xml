@@ -102,6 +102,8 @@
         <param name="gain20Min" value="-11.0" />
         <param name="gapMax" value="0.50" />
         <param name="bonus" value="12" />
+        <param name="veto" value="false" />
+        <param name="penalty" value="0" />
       </config>
     </Node>
 
