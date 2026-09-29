@@ -1997,7 +1997,22 @@ class GenerateOrdersNode(
                     pick
                 }
 
-                candidates.add(sectorAdjustedPick)
+                // 4.6 2026-09-28 变盘信号「buy_dip」主动参与（与 Python usecase_pipeline._generate_orders 同构）：
+                //    panic(跌停密集) → 未来反弹概率高（fwd5中位最高+1.70%）→ 超跌票(p60≤-8%) 加分（反弹概率高）；
+                //    过热侧(euphoria)经分档回测证伪「过热减仓」，保持中性不干预。
+                val lsSignal = context.stageOutputs["limit_stats"] as? Map<String, Any?>
+                val lsBias = lsSignal?.get("bias") as? String
+                val lsAdjustedPick = if (lsBias == "buy_dip" && candles60.isNotEmpty()) {
+                    val hi = candles60.maxOf { it.high }
+                    val last = candles60.last().close
+                    val p60 = if (hi > 0 && last > 0) (last / hi - 1.0) * 100 else 0.0
+                    if (p60 <= -8.0) {
+                        context.log(nodeId, "🔻 ${pick.stockName}(${pick.stockCode}) 变盘信号buy_dip 超跌(p60${"%.1f".format(p60)}%) 加分+3")
+                        sectorAdjustedPick.copy(compositeScore = sectorAdjustedPick.compositeScore + 3)
+                    } else sectorAdjustedPick
+                } else sectorAdjustedPick
+
+                candidates.add(lsAdjustedPick)
             }
 
             // ── 宁缺勿滥：不放松选股条件 ──

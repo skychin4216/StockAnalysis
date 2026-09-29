@@ -303,7 +303,7 @@ object TradeNotifier {
      * 用户在 https://sct.ftqq.com 注册获取 SendKey，
      * 关注「ServerChan」公众号即可收到微信推送。
      */
-    private suspend fun sendServerChan(sendKey: String, title: String, body: String) = withContext(Dispatchers.IO) {
+    private suspend fun sendServerChan(sendKey: String, title: String, body: String): Boolean = withContext(Dispatchers.IO) {
         try {
             val url = URL("${DataConfig.notifyServerchanUrl}/$sendKey.send")
             val conn = url.openConnection() as HttpURLConnection
@@ -324,12 +324,22 @@ object TradeNotifier {
 
             if (code == 200 && resp.contains("\"code\":0")) {
                 Log.i(TAG, "ServerChan 推送成功: $title")
+                true
             } else {
                 Log.w(TAG, "ServerChan 推送失败: $code $resp")
+                false
             }
         } catch (e: Exception) {
             Log.w(TAG, "ServerChan 推送异常: ${e.message}")
+            false
         }
+    }
+
+    /** 测试 ServerChan 推送（不依赖微信总开关，便于校验 SendKey）。返回是否发送成功。 */
+    suspend fun testServerChan(ctx: Context): Boolean {
+        val key = getServerChanKey(ctx.applicationContext)
+        if (key.isBlank()) return false
+        return sendServerChan(key, "✅ 测试推送", "ServerChan 微信推送配置成功（${System.currentTimeMillis()}）")
     }
 
     // ═══════════════════════════════════════
@@ -342,7 +352,7 @@ object TradeNotifier {
      * 用户在 PushPlus 注册获取 Token，
      * 关注「pushplus推送助手」公众号即可收到微信推送。
      */
-    private suspend fun sendPushPlus(token: String, title: String, body: String) = withContext(Dispatchers.IO) {
+    private suspend fun sendPushPlus(token: String, title: String, body: String): Boolean = withContext(Dispatchers.IO) {
         try {
             val url = URL(DataConfig.notifyPushplusUrl)
             val conn = url.openConnection() as HttpURLConnection
@@ -363,12 +373,24 @@ object TradeNotifier {
 
             if (code == 200 && resp.contains("\"code\":200")) {
                 Log.i(TAG, "PushPlus 推送成功: $title")
+                true
             } else {
                 Log.w(TAG, "PushPlus 推送失败: $code $resp")
+                false
             }
         } catch (e: Exception) {
             Log.w(TAG, "PushPlus 推送异常: ${e.message}")
+            false
         }
+    }
+
+    /** 测试 PushPlus 推送（需先开启 PushPlus 开关并填 Token）。返回是否发送成功。 */
+    suspend fun testPushPlus(ctx: Context): Boolean {
+        val appCtx = ctx.applicationContext
+        if (!isPushPlusEnabled(appCtx)) return false
+        val token = getPushPlusToken(appCtx)
+        if (token.isBlank()) return false
+        return sendPushPlus(token, "✅ 测试推送", "PushPlus 微信推送配置成功（${System.currentTimeMillis()}）")
     }
 
     /**

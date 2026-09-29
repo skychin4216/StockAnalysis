@@ -218,6 +218,16 @@ object UseCaseLoader {
                 seedStageOutputs.forEach { (k, v) -> context.stageOutputs[k] = v }
             }
 
+            // 3.2 2026-09-28 涨停/跌停密度变盘信号：每条 usecase 启动即算一次并写入共享 context，
+            //      **每一个 *.xml pipeline 都自动吃到**（无需逐个 XML 加节点），与 Python
+            //      UseCaseRunner.run() 的 eager 注入一致。limit_stats 节点也已注册（供显式引用）。
+            try {
+                com.chin.stockanalysis.strategy.topology.nodes.LimitStatsNode()
+                    .execute(context, Unit)
+            } catch (e: Exception) {
+                context.log("UseCaseLoader", "limit_stats 预计算失败: ${e.message}")
+            }
+
             // 4. 将策略列表存入 context，供 DAG Node 使用
             val allStrategies = NodeRegistry.listModules()
                 .filter { it.startsWith("strategy:") }

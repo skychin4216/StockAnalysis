@@ -157,6 +157,10 @@ object AutoQuantAgentRunner {
                         val signals = if (intraday.isNotEmpty()) intraday else {
                             tEngine.generateSignals(pos.stockCode, qty, period)
                         }
+                        // 自动执行：达到置信度阈值则自动落库本地做T台账并推送（无券商接口，自动化记账）
+                        for (s in signals) {
+                            try { tEngine.autoExecuteIfEnabled(context, s, period) } catch (_: Exception) {}
+                        }
                         signals.firstOrNull()?.let {
                             "做T[${it.signalType}] ${"%.2f".format(it.suggestedPrice)}→目标${"%.2f".format(it.targetPrice)} ${"%.0f".format(it.expectedProfitPct)}%（${it.reason}）"
                         }

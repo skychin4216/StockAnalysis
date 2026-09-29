@@ -3,6 +3,7 @@ package com.chin.stockanalysis.strategy.trade
 import android.content.Context
 import android.util.Log
 import com.chin.stockanalysis.stock.StockRealtime
+import com.chin.stockanalysis.notification.TradeNotifier
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.backtest.BacktestParamsLoader
 import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
@@ -694,6 +695,42 @@ class TTradeEngine(private val context: Context) {
             basePositionQty = 0
         )
         return db.tTradeRecordDao().insert(record)
+    }
+
+    /**
+     * 自动执行：当「自动执行」开关打开且信号置信度 ≥ 阈值时，自动落库到本地做T台账并推送通知。
+     * 项目无券商下单接口，故为「自动化记账」（非真实委托）。
+     *
+     * @return 是否实际写入台账（true=已执行；false=开关关/未达阈值/去重跳过）
+     */
+    suspend fun autoExecuteIfEnabled(
+        ctx: Context,
+        signal: TTradeSignal,
+        periodType: String
+    ): Boolean {
+        if (!TradeNotifier.isAutoExecuteEnabled(ctx)) return false
+        val threshold = TradeNotifier.getAutoExecuteThreshold(ctx)
+        if (signal.confidence < (threshold * 100).toInt()) return false
+        val id = executeTTrade(signal, periodType)
+        if (id > 0) {
+            val periodLabel = when (periodType) {
+                "UltraShortQuant" -> "超短线"
+                "ShortTermQuant" -> "短线"
+                "MidTermQuant" -> "中线"
+                "LongTermQuant" -> "长线"
+                "RealPosition" -> "真实持仓"
+                else -> periodType
+            }
+            val body = TTradeNotifyCard.build(ctx, signal, periodLabel)
+            TradeNotifier.send(
+                ctx,
+                "✅ 自动执行做T: ${signal.stockName}(${signal.stockCode.takeLast(6)})",
+                body,
+                "AUTOEXEC_${signal.stockCode}_${System.currentTimeMillis()}",
+                TradeNotifier.KIND_T_TRADE
+            )
+        }
+        return id > 0
     }
 
     /**
