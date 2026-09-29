@@ -208,7 +208,8 @@ class HistoricalBacktestEngine(private val context: Context) {
                 if (daySignals > 0) {
                     dayDetails.add(DayBacktestDetail(
                         date = today, buys = daySignals, correct = daySignalCorrect,
-                        avgReturn = if (totalBuys > 0) totalReturn / totalBuys else actualReturnForDay(dayBuys, dayCorrect, signals, tomorrowSnapshots)
+                        avgReturn = if (totalBuys > 0) totalReturn / totalBuys else actualReturnForDay(dayBuys, dayCorrect, signals, tomorrowSnapshots),
+                        stocks = signals.map { "${it.stockCode} ${it.stockName}" }
                     ))
                 }
             } catch (e: Exception) {
@@ -315,5 +316,6 @@ data class DayBacktestDetail(
     val date: String,
     val buys: Int,
     val correct: Int,
-    val avgReturn: Double
+    val avgReturn: Double,
+    val stocks: List<String> = emptyList()
 )

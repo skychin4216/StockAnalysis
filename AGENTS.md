@@ -94,5 +94,6 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 - 表格化复盘（review slot）= PNG 文件 `data/review_tables/`。
 - **选股/板块「思路」在哪查**：用户提到 思路 / 选股思路 / 板块思路 等，优先去 `docs/` 下找——
   `docs/选股思路/` 子目录（原始笔记归集，`README.md` 为索引，按 `01_板块与资金流 / 02_量化模型与系统 / 03_技术形态与量价 / 04_板块专题 / 05_风控与运维` 五类，已统一为 .md）；
-  顶层综合文档 `docs/选股思路.md` / `docs/板块分析思路.md` / `docs/策略体系完整分析.md`；
+  顶层综合文档已并入选股思路目录：`docs/选股思路/选股思路.md` / `docs/选股思路/板块分析思路.md` / `docs/选股思路/02_量化模型与系统/策略体系完整分析.md`（`docs/选股思路/选股口诀.md` 为口诀总集）；
+  另：`docs/大盘环境与节日统计手册.md`、`docs/战争油价黄金美元加息统计.md`、`docs/油价黄金每日复盘.md`、`docs/分红填权贴权统计.md`、`docs/复盘记录.md` 为统计/复盘脚本的**硬编码写入目标**，须留在 `docs/` 根目录（勿移走，否则脚本写不进）。
   相关 agent skill：`.codebuddy/skills/sector-picks`、`sector-hunter`。

@@ -1628,6 +1628,15 @@ abstract class QuantFragmentBase : Fragment() {
                     sb.appendLine("  买入准确率: ${"%.1f".format(r.buyAccuracy * 100)}% (${r.correctBuys}/${r.totalBuys})")
                     sb.appendLine("  平均净收益: ${"%.2f".format(r.avgReturn)}%（已扣交易成本0.3%）")
                     sb.appendLine("  最大盈利: ${"%.2f".format(r.maxGain)}% | 最大亏损: ${"%.2f".format(r.maxLoss)}%")
+                    val distinct = r.dayDetails.flatMap { it.stocks }.toSet()
+                    if (distinct.isNotEmpty()) {
+                        sb.appendLine("  精选个股(去重 ${distinct.size} 只): ${distinct.joinToString(" / ")}")
+                        sb.appendLine("  逐日明细:")
+                        for (d in r.dayDetails) {
+                            if (d.stocks.isNotEmpty())
+                                sb.appendLine("    ${d.date}: ${d.stocks.joinToString(" ")}")
+                        }
+                    }
                     sb.appendLine()
                 }
 

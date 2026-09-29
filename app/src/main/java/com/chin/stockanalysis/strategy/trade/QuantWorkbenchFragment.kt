@@ -126,7 +126,7 @@ class QuantWorkbenchFragment : Fragment() {
     // ═══════════════════════════════════════════════════
 
     private fun buildUI() {
-        // ── 行1：建仓 + 推送 + 交易日 + 仅主板（2026-09-16 用户需求：共占一行，行数从 4 收敛到 2）──
+        // ── 行1：选股 + 同步 + 交易日 + 仅主板（2026-09-16 用户需求：共占一行，行数从 4 收敛到 2）──
         // 2026-09-11：按钮由整行填充的「🚀 一键建仓」改为固定 32dp 圆形「建仓」。
         rootLayout.addView(LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -146,10 +146,12 @@ class QuantWorkbenchFragment : Fragment() {
                 isClickable = true
                 setOnClickListener { runQuickBuild() }
             }, LinearLayout.LayoutParams(dp(32), dp(32)))
-            // 2026-09-28 改：建仓右侧「推送」圆钮 —— 不再触发 PC→微信群（微信群当前不可用），
-            // 改为把 APK 本地 AI 精选（近5天）经 ServerChan+PushPlus+系统通知发给我本人（见 pushApkSelection）。
+            // 2026-09-30 改：原「推送」+「实仓」合并为一颗「同步」圆钮。
+            // 点一次 = APK 本地 AI 精选(最新一次运行)写入「apk 精选」(main, 各200股)
+            // + ServerChan/PushPlus/系统通知发我本人 + 消费 pc_refined.json 刷新「pc 精选」(quant_auto)
+            // + 经 /pushholdings 把 exe 实仓推送到远程面板「量化精选」Tab。
             addView(TextView(requireContext()).apply {
-                text = "推送"
+                text = "同步"
                 textSize = 10f
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
@@ -159,24 +161,7 @@ class QuantWorkbenchFragment : Fragment() {
                     setColor(Color.parseColor("#1565C0"))
                 }
                 isClickable = true
-                setOnClickListener { confirmPushRound() }
-            }, LinearLayout.LayoutParams(dp(32), dp(32)).apply {
-                leftMargin = dp(6)
-            })
-            // 2026-09-24 用户需求②：把「推送实仓」从实仓 tab 移到此处（选股上下文），
-            // 点击经 PC 确定性指令 /pushholdings 推送到远程面板「量化精选」Tab。
-            addView(TextView(requireContext()).apply {
-                text = "实仓"
-                textSize = 10f
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
-                setPadding(dp(0), dp(0), dp(0), dp(0))
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.parseColor("#6A1B9A"))
-                }
-                isClickable = true
-                setOnClickListener { pushRealHoldingsToStock() }
+                setOnClickListener { syncAll() }
             }, LinearLayout.LayoutParams(dp(32), dp(32)).apply {
                 leftMargin = dp(6)
             })
@@ -341,6 +326,63 @@ class QuantWorkbenchFragment : Fragment() {
                 Toast.makeText(requireContext(),
                     "$pcPart；远程面板量化精选 ${if (ok) "已请求推送" else "发送失败"}",
                     Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    /**
+     * 2026-09-30：把原「推送」+「实仓」合并为一颗「同步」钮，一次点击完成两件事：
+     * ① APK 本地 AI 精选（最新一次运行，ai_selected_stock）写入「apk 精选」(main) 账户（各200股）
+     *    + 经 ServerChan/PushPlus/系统通知发我本人；
+     * ② 消费 PC 端 pc_refined.json 刷新「pc 精选」(quant_auto) 账号
+     *    + 经 /pushholdings 请求 PC 把 exe 实仓推送到远程面板「量化精选」Tab。
+     */
+    private fun syncAll() {
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val ctx = requireContext().applicationContext
+            // ① apk 精选：本地 AI 精选 → apk精选 账户
+            val list = try {
+                com.chin.stockanalysis.stock.database.StockDatabase.getInstance(ctx)
+                    .aiSelectedStockDao().getLatestBatch()
+            } catch (_: Exception) {
+                emptyList<com.chin.stockanalysis.stock.database.AiSelectedStockEntity>()
+            }
+            var apkMsg = "无本地精选，先点『选股』"
+            if (list.isNotEmpty()) {
+                val cands = list.map {
+                    SimulatedPickEngine.SimCandidate(code = it.stockCode, name = it.stockName, score = it.score, price = it.buyPrice)
+                }
+                SimulatedPickEngine.pushApkPicks(ctx, cands)
+                val title = "📤 APK 本地精选（${list.size} 只）"
+                val body = buildString {
+                    for (s in list) {
+                        appendLine("${s.stockCode} ${s.stockName} | ${s.source} | 评分${s.score}" +
+                            if (s.buyPrice > 0) " | 价${s.buyPrice}" else "")
+                        if (s.reason.isNotBlank()) appendLine("   ↳ ${s.reason.take(60)}")
+                    }
+                    appendLine("\n（来源：APK 本地 ai_selected_stock，最新执行批次）")
+                }
+                TradeNotifier.send(ctx, title, body.toString(),
+                    "apk_pick_${System.currentTimeMillis()}", TradeNotifier.KIND_PC_PUSH)
+                apkMsg = "apk精选 已写入 ${list.size} 只(各200股)"
+            }
+            // ② pc 精选：消费 pc_refined.json 刷新 + 推送 exe 实仓到远程面板
+            val pcCount = try {
+                com.chin.stockanalysis.strategy.trade.SimulatedPickEngine.consumePcRefinedFile(ctx)
+            } catch (_: Exception) { -1 }
+            val ok = try {
+                val r = com.chin.stockanalysis.stock.data.PcBridgeClient.sendMsg("/pushholdings")
+                r.contains("\"ok\":true") || r.contains("\"ok\": true")
+            } catch (_: Exception) { false }
+            val pcPart = when {
+                pcCount > 0 -> "持仓→pc精选 已刷新 $pcCount 只"
+                pcCount == 0 -> "持仓→pc精选 无新数据"
+                else -> "持仓→pc精选 刷新失败(本地无 pc_refined.json？)"
+            }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                Toast.makeText(ctx,
+                    "$apkMsg；$pcPart；远程量化精选 ${if (ok) "已请求推送" else "发送失败"}",
+                    Toast.LENGTH_LONG).show()
             }
         }
     }
