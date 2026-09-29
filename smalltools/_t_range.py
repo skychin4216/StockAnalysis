@@ -83,14 +83,19 @@ def _median(xs):
     return xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2.0
 
 
-def predict_range(snaps, lookback=20):
+def predict_range(snaps, lookback=20, ex_div_gap=None):
     """T-1 预测次日交易范围（纯历史统计，无未来函数）。
 
     返回 dict：base(昨收) / pred_low / pred_high / amp_pct / up_share / enough
+
+    ex_div_gap：除权除息日的机械缺口（= 实时今开/kline_store末根昨收 - 1，负值）。
+        提供时，最后一根 bar 的前收是被除权抬高的价，改用今开作基准去失真，
+        避免除权日振幅被虚假放大、range 失真。
     """
     if len(snaps) < lookback + 2:
         return None
     amps, ups = [], []
+    last_i = len(snaps) - 1
     for i in range(len(snaps) - lookback, len(snaps)):
         b, p = snaps[i], snaps[i - 1]
         try:
@@ -102,7 +107,8 @@ def predict_range(snaps, lookback=20):
             continue
         if not (hi and lo and pc) or hi <= lo:
             continue
-        amps.append((hi - lo) / pc * 100)
+        pc_use = op if (ex_div_gap is not None and i == last_i) else pc
+        amps.append((hi - lo) / pc_use * 100)
         ups.append((hi - op) / (hi - lo) if op else 0.5)
     if not amps:
         return None
@@ -199,8 +205,15 @@ def refine(rng, stock_open, market_gap=0.0, sector_chg=0.0, breadth=None,
     out = dict(mood, **adj)
     try:
         from _t_decision import decide
+        ex_div = False
+        try:
+            from _dividend_drift import ex_div_check
+            ctx = ex_div_check(full_code(code), snaps)
+            ex_div = bool(ctx.get("is_ex_div"))
+        except Exception:
+            pass
         d = decide(rng["base"], stock_open, state=state, slot=slot,
-                   amplitude_ok=adj["amp_pct"] >= COST_PCT * 2)
+                   amplitude_ok=adj["amp_pct"] >= COST_PCT * 2, ex_div=ex_div)
         out["decision"] = d
     except Exception as e:  # noqa: BLE001
         out["decision"] = {"error": "%s: %s" % (type(e).__name__, e)}
@@ -209,7 +222,7 @@ def refine(rng, stock_open, market_gap=0.0, sector_chg=0.0, breadth=None,
 
 
 def build_plan(code, lookback=20):
-    """T-1 生成次日做T计划（预测范围 + 分档）。"""
+    """T-1 生成次日做T计划（预测范围 + 分档 + 除权提示）。"""
     snaps = snaps_of(code)
     rng = predict_range(snaps, lookback)
     if not rng:
@@ -219,6 +232,22 @@ def build_plan(code, lookback=20):
     plan["code"] = full_code(code)
     plan["name"] = (snaps[-1].get("name") if snaps else "") or ""
     plan["created_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    # 除权除息检测（2026-09-29）：除权日机械下杀非真跌，不恐慌止损；做T摊成本为主
+    try:
+        from _dividend_drift import ex_div_check
+        ctx = ex_div_check(full_code(code), snaps) if snaps else {}
+        if ctx.get("is_ex_div"):
+            g = ctx.get("gap_pct")
+            gstr = ("机械下杀 %.2f%%" % g) if g is not None else "机械下杀(分红除权)"
+            plan["ex_div"] = {k: ctx[k] for k in ("gap_pct", "env", "holiday_tight", "holiday")}
+            plan["ex_div_note"] = (
+                "⚠️ 今日除权除息(%s)：%s（昨收已被交易所下调，非真跌）—"
+                "不恐慌止损/反T；做T以高抛低吸摊成本为主（填权率≈43%%非稳赚%s），%s"
+                % (ctx.get("name", "XD"), gstr,
+                   "·节前资金紧控仓" if ctx["holiday_tight"] else "",
+                   "弱势市等企稳再加" if ctx["env"] == "DOWN" else "大盘转强可低吸等填权"))
+    except Exception:
+        pass
     return plan
 
 

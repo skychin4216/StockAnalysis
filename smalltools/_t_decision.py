@@ -127,7 +127,8 @@ def _match(gap, state):
     return RULES[-1]
 
 
-def decide(prev_close, open_, state="OSCILLATION", slot="", amplitude_ok=True):
+def decide(prev_close, open_, state="OSCILLATION", slot="", amplitude_ok=True,
+           ex_div=False):
     """做T开盘决策。
 
     参数：
@@ -136,6 +137,7 @@ def decide(prev_close, open_, state="OSCILLATION", slot="", amplitude_ok=True):
       state       大盘状态 BULLISH/OSCILLATION/BEARISH/CRASH
       slot        时段标签（见 SLOT_ADJUST，空串=不修正）
       amplitude_ok 日内振幅是否足够覆盖成本（由调用方按 ATR/近期振幅判断）
+      ex_div      True=今日除权除息（开盘下杀是机械除权，非真跌）
 
     返回 dict：
       action      T_BUY / RT_SELL / HOLD
@@ -147,6 +149,18 @@ def decide(prev_close, open_, state="OSCILLATION", slot="", amplitude_ok=True):
       note        依据
     """
     g = gap_pct(prev_close, open_)
+    if ex_div:
+        # 除权日机械下杀 ≠ 真跌：抑制止损/反T，避免把除权缺口当破位。
+        out = dict(
+            action="HOLD", gap_pct=round(g, 2),
+            entry="观察，不按缺口下单", confidence=0.3,
+            note=("今日除权除息：开盘下杀=机械除权(昨收已被下调)，非真跌，"
+                  "不触发止损/反T；做T以高抛低吸摊成本为主（填权率≈43%%非稳赚，"
+                  "节前/弱势控仓）"),
+            slot_note="除权日", cost_pct=COST_PCT, data_ref=DATA_REF,
+            buy_zone=None, sell_zone=None,
+        )
+        return out
     r = _match(g, state)
     conf = float(r["conf"])
 

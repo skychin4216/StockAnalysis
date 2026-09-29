@@ -162,6 +162,72 @@ def sweep(log=print):
     return res
 
 
+def signal_from_cache(cache, asof):
+    """运行期：用 ctx.cache(=kline_store) 对 asof 当日算涨停/跌停密度 + 变盘信号。
+
+    不依赖 _limit_stats.json，永远用最新行情；O(池) 遍历，成本低。
+    变盘 bias 由分档回测(--sweep, 4555 交易日)得出：
+      · 跌停密集(panic)  → 未来大盘反弹概率高 → buy_dip（偏向低吸/超跌反弹、放松止损）
+      · 涨停密集(euphoria)→ 未来大盘回落概率高 → sell_rally（收紧追高、减仓）
+    """
+    if not cache or not asof:
+        return None
+    up = dn = n = 0
+    for code, v in cache.items():
+        if code in ("sh000001", "sz399001", "sz399006", "sh000300"):
+            continue  # 指数不计入个股涨跌停
+        snaps = (v or {}).get("snaps") or []
+        rec = None
+        for s in snaps:
+            if s.get("date") == asof:
+                rec = s
+                break
+        if rec is None:
+            continue
+        chg = rec.get("changePct")
+        if chg is None:
+            continue
+        try:
+            chg = float(chg)
+        except (TypeError, ValueError):
+            continue
+        n += 1
+        lim = limit_of(code)
+        if chg >= lim * 98.0:
+            up += 1
+        elif chg <= -lim * 98.0:
+            dn += 1
+    if n == 0:
+        return None
+    up_pct = round(up * 100.0 / n, 2)
+    dn_pct = round(dn * 100.0 / n, 2)
+    if dn_pct >= 4.0:
+        regime = "panic"
+    elif up_pct >= 4.0:
+        regime = "euphoria"
+    elif dn_pct >= 2.0 or up_pct >= 2.0:
+        regime = "caution"
+    else:
+        regime = "normal"
+    bias = "neutral"
+    adj = {"bounce_boost": 1.0, "momentum_penalty": 1.0,
+           "stop_relax": False, "max_hold_mult": 1.0, "score_bias": 0.0}
+    if regime == "panic":
+        bias = "buy_dip"
+        adj.update(bounce_boost=1.08, stop_relax=True, score_bias=0.03,
+                   note="恐慌跌停密集→未来反弹概率高（分档回测fwd5中位最高+1.70%），"
+                        "偏向低吸/超跌反弹，放松止损")
+    elif regime == "euphoria":
+        # 数据证伪「过热减仓」：涨停密集档(7-100%) fwd5 中位 +2.47%（各档最高），
+        # 1~10 日平均仍涨 → 过热=动量延续，不逆向收紧。保持中性，仅标注。
+        bias = "euphoria"
+        adj.update(note="涨停亢奋→分档回测显示动量延续（fwd5 中位仍为正、极端档 +2.47%），"
+                        "不逆向减仓，保持中性")
+    return {"date": asof, "up": up, "dn": dn, "n": n,
+            "up_pct": up_pct, "dn_pct": dn_pct,
+            "regime": regime, "bias": bias, "adjust": adj}
+
+
 def main():
     ap = argparse.ArgumentParser(description="涨停/跌停家数统计与变盘阈值回测")
     ap.add_argument("--build", action="store_true", help="统计每日涨跌停家数并落盘")

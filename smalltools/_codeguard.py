@@ -102,6 +102,20 @@ def _deps_file(tag: str) -> str:
     return os.path.join(HERE, "_daemon_%s.deps.json" % tag)
 
 
+def _meta_started_at(tag: str) -> float:
+    """守护真实启动时间（restart 一定会刷新 meta.json，比 deps 快照可靠）。
+
+    用此值而非 deps 快照里的 started_at：历史快照可能多日未重写，
+    其 started_at 远早于当前文件，会把「启动前就改好的文件」误判为陈旧。
+    """
+    try:
+        with open(os.path.join(HERE, "_daemon_%s.meta.json" % tag),
+                  encoding="utf-8") as f:
+            return float(json.load(f).get("started_at") or 0)
+    except Exception:                                            # noqa: BLE001
+        return 0.0
+
+
 def collect_deps() -> Dict[str, float]:
     """从 `sys.modules` 精确收集**本进程实际加载过**的仓库内模块 → {path: mtime}。"""
     out: Dict[str, float] = {}
@@ -153,11 +167,19 @@ def stale(tag: str) -> List[Tuple[str, float]]:
             d = json.load(f)
     except Exception:                                            # noqa: BLE001
         return []
+    # 进程启动时间：守护只在启动那一刻读一次磁盘，故「文件被改动」应相对于
+    # 进程启动时间判断，而非快照里记录的 mtime。快照 mtime 可能因历史快照未刷新
+    # （restart 只更新 meta.started_at、未重写 deps 快照）而远早于当前文件，
+    # 导致把「进程启动前就改好的文件」误判为陈旧。
+    started_at = _meta_started_at(tag) or float(d.get("started_at") or 0)
     out: List[Tuple[str, float]] = []
     for path, old_m in (d.get("deps") or {}).items():
         try:
             new_m = os.path.getmtime(path)
         except OSError:
+            continue
+        # 文件 mtime 不晚于进程启动时间 → 进程启动时已加载最新版，跳过（消除误报）
+        if started_at and new_m <= started_at + 0.5:
             continue
         if new_m > float(old_m) + 0.5:      # 0.5s 容差：躲开文件系统时间精度抖动
             out.append((path, new_m))

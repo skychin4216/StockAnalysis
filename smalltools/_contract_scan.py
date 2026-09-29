@@ -224,6 +224,31 @@ def scan(codes, mcaps=None, days=DAYS):
     return out
 
 
+def scan_detailed(codes, mcaps=None, days=DAYS):
+    """codes → {code: {"cell","order_yi","debt_yi","mcap","hits"}}。
+
+    与 scan() 同链路，但保留**绝对金额（亿元）**，供统一表「合同(亿) / 市值(亿)」
+    两列分别展示（旧版只给 合同额÷市值 的比值，2026-09-27 重构拆分）。
+    """
+    codes = [c for c in dict.fromkeys(codes) if c]
+    if not codes:
+        return {}
+    global DAYS
+    DAYS = days
+    cache = _load_cache()
+    mc = mcaps or _mcaps(codes)
+    out = {}
+    for c in codes:
+        try:
+            _, det = scan_one(c, cache, mc.get(c) or 0)
+            out[c] = det
+        except Exception as e:  # noqa: BLE001
+            print("  合同明细扫描失败 %s: %s" % (c, e))
+            out[c] = {"code": c, "hits": 0}
+    _save_cache(cache)
+    return out
+
+
 if __name__ == "__main__":
     import sys
     cs = sys.argv[1:]

@@ -501,6 +501,23 @@ def assess_positions(ctx, cache, data):
                 elif fund_in and pnl is not None and pnl > 0:
                     verdict = "持有"
                     note = "行业资金流入 浮盈%.1f%%" % pnl
+        # 除权除息提示（2026-09-29）：开盘机械下杀≠真跌，抑制恐慌止损，附做T参考
+        try:
+            from _dividend_drift import ex_div_check as _exd
+            _ec = _exd(sid, snaps) if snaps else {}
+            if _ec.get("is_ex_div"):
+                _g = _ec.get("gap_pct")
+                _extra = ("⚠️今日除权(%s)%s：开盘下杀=机械除权非真跌，不恐慌止损；"
+                          "做T摊成本为主（填权率≈43%%非稳赚%s）" % (
+                              _ec.get("name", "XD"),
+                              (" -%.2f%%" % -_g) if _g is not None else "",
+                              "·节前控仓" if _ec.get("holiday_tight") else ""))
+                note = (_extra + " " + note).strip()
+                # 除权日把机械缺口当破位→降级为持有观察（避免误止损）
+                if verdict == "止损警戒":
+                    verdict = "持有观察"
+        except Exception:
+            pass
         out.append({
             "secid": sid, "name": name, "code": code6, "qty": qty,
             "avg_buy_price": round(cost, 3), "current_price": round(cur, 3),
@@ -3177,6 +3194,50 @@ def _load_intraday_dag(expect=None):
     return candidates[0][1]
 
 
+def _panic_dip_section(cache, asof, ctx=None):
+    """恐慌日抄底 dip_buy：大盘门控触发时跑 dip_buy usecase 取热门跌透龙头，渲染成推送段。
+    非恐慌日门控关闭 → 返回 None（不影响三周期主线）。与 APK usecase_screen.py 同源(UseCaseRunner)。
+    统计支撑：2015→今 恐慌/连跌后反弹概率抬升（龙头子集 H2/H3 胜率 60-68%）。"""
+    if not cache:
+        return None
+    try:
+        up = _up_module()
+        runner = up.UseCaseRunner("dip_buy", cache=cache, asof=asof, period="ultra_short")
+        res = runner.run(with_stages=True)
+    except Exception:  # noqa: BLE001
+        return None
+    stages = res.get("stages") or {}
+    gate = stages.get("n_dip_gate") or {}
+    if not gate.get("ok"):
+        return None
+    sig = stages.get("n_dip_signal") or {}
+    rows = sig.get("rows") or []
+    if not rows:
+        return None
+    exitp = stages.get("n_dip_exit") or {}
+    exit_info = exitp.get("exit") or {}
+    out_rows = []
+    for r in rows:
+        code = r.get("code", "")
+        snaps = _find_cache_snaps(cache, code)
+        dip_note = ("恐慌抄底·连跌%d天·今日%+.1f%%·近期动量%s%.1f%%·距峰值回撤%.1f%%"
+                    % (r.get("streak", 0), r.get("today_drop", 0) or 0,
+                       "强+" if (r.get("mom20", 0) or 0) >= 0 else "弱", r.get("mom20", 0) or 0,
+                       r.get("dd_peak", 0) or 0))
+        out_rows.append({
+            "name": "🔻" + (r.get("name") or code),
+            "code": code[2:] if code[:2].lower() in ("sh", "sz", "bj") else code,
+            "cells": _unified_cells(snaps, tech="", note=dip_note,
+                                    etf_tag="", inst=_inst_cell(code), nat=_nat_cell(code))})
+    strat = exitp.get("strategy") or "恐慌日抄底 dip_buy"
+    tp = exit_info.get("tp"); sl = exit_info.get("sl"); hold = exit_info.get("hold")
+    if tp is not None:
+        strat += "（止盈+%.1f%%/止损%.1f%%/持有≤%s日）" % (tp, sl, hold)
+    return _tag_section({
+        "title": "🔻 恐慌日抄底（%d只·%s）" % (len(out_rows), gate.get("note", "")),
+        "rows": out_rows, "note": strat}, "p1")
+
+
 def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=True):
     """构建盘中选股 5 个模式段（2026-09-12 用户确认结构）。
 
@@ -3422,6 +3483,11 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
     sections.append(_tag_section({
         "title": "ETF 当日选股（%d只 ETF）%s（形态匹配仅标注，看涨才买入）" % (etf_real, _rt),
         "rows": etf_rows}, "p1"))
+
+    # 恐慌日抄底 dip_buy（run_once 已算好；非恐慌日 panic_dip_section=None 不追加）
+    _pd = data.get("panic_dip_section")
+    if _pd:
+        sections.append(_pd)
 
     return sections, dag_all
 
@@ -3845,6 +3911,14 @@ def run_once(dry=False, candidates_key=None, timed_push=False, use_ctx=True, pos
     os.makedirs(os.path.dirname(OUT_DEFAULT), exist_ok=True)
     with open(OUT_DEFAULT, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
+    # 恐慌日抄底 dip_buy：大盘门控触发才出段（自 2026-09-29 接线，此前整条链在 PC 端是死的）。
+    # 仅挂入内存 data 供本轮推送/上传，不写 OUT_DEFAULT（避免污染回放/自检用的归档）。
+    try:
+        data["panic_dip_section"] = _panic_dip_section(cache, data.get("asof", ""), ctx)
+    except Exception:  # noqa: BLE001
+        data["panic_dip_section"] = None
+    _pd = data.get("panic_dip_section")
+    data["panic_dip_secs"] = [r.get("code", "") for r in (_pd or {}).get("rows", [])] if _pd else []
     n_cand = sum(len(v) for v in data["groups"].values())
     print("候选清单 %d 只 → %s" % (n_cand, OUT_DEFAULT))
     print("大盘 %s | asof %s | 池 %d" % (data["market_state"], data["asof"], data["pool_total"]))
@@ -3921,6 +3995,10 @@ def _cand_sig(data):
     pos = data.get("positions") or []
     parts.append("仓[%s]" % "|".join(
         "%s:%s" % (p.get("code", ""), p.get("verdict", "")) for p in pos))
+    # 恐慌日抄底（2026-09-29 接线）：门控触发日抄底票出现 → 候选指纹变化 → 触发完整推送
+    pd = data.get("panic_dip_secs") or []
+    if pd:
+        parts.append("抄[%s]" % ",".join(pd))
     return "\n".join(parts)
 
 
