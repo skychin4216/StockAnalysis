@@ -92,3 +92,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 - 用户每次"全部优化"代表**全部推进并验证**，不要只挑部分。
 - 用户希望守护进程**始终在跑**——守护停掉后立刻重启。
 - 表格化复盘（review slot）= PNG 文件 `data/review_tables/`。
+- **选股/板块「思路」在哪查**：用户提到 思路 / 选股思路 / 板块思路 等，优先去 `docs/` 下找——
+  `docs/选股思路/` 子目录（原始笔记归集，`README.md` 为索引，按 `01_板块与资金流 / 02_量化模型与系统 / 03_技术形态与量价 / 04_板块专题 / 05_风控与运维` 五类，已统一为 .md）；
+  顶层综合文档 `docs/选股思路.md` / `docs/板块分析思路.md` / `docs/策略体系完整分析.md`；
+  相关 agent skill：`.codebuddy/skills/sector-picks`、`sector-hunter`。

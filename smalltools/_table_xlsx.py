@@ -17,8 +17,12 @@ def _col_width(s):
     return sum(2 if ord(c) > 127 else 1 for c in str(s or ""))
 
 
-def write_xlsx(path, sections, default_head=None, sheet_name="选股"):
-    """sections（与 `_table_csv` 同一入参）→ 全左对齐 XLSX。返回 path。"""
+def write_xlsx(path, sections, default_head=None, sheet_name="选股", extra_sheets=None):
+    """sections（与 `_table_csv` 同一入参）→ 全左对齐 XLSX（默认单 sheet）。
+
+    extra_sheets: {sheet_name: sections} 额外工作表（如把「近五日巡诊」独立成 sheet，
+    与主表 a/b/c 分开）。返回 path。
+    """
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
@@ -32,38 +36,45 @@ def write_xlsx(path, sections, default_head=None, sheet_name="选股"):
 
     wb = Workbook()
     ws = wb.active
-    ws.title = sheet_name
-    widths = {}
+    ws.title = sheet_name[:31]
 
-    def _put(row, values, font=None, fill=None, track=True):
-        for i, v in enumerate(values):
-            c = ws.cell(row=row, column=i + 1, value="" if v is None else str(v))
-            c.alignment = left
-            c.number_format = "@"      # 强制文本：左对齐 + 保留股票代码前导 0
-            if font:
-                c.font = font
-            if fill:
-                c.fill = fill
-            if track:
-                widths[i] = max(widths.get(i, 8), _col_width(v))
+    def _write_sheet(ws, sections, default_head):
+        widths = {}
 
-    r = 1
-    for title, header, rows in _tc.normalize(sections, default_head):
-        ncol = max([len(header)] + [len(x) for x in rows] + [1])
-        _put(r, [title], font=seg_font, fill=seg_fill, track=False)
-        if ncol > 1:
-            ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=ncol)
-        r += 1
-        if header:
-            _put(r, header, font=head_font, fill=head_fill)
+        def _put(row, values, font=None, fill=None, track=True):
+            for i, v in enumerate(values):
+                c = ws.cell(row=row, column=i + 1, value="" if v is None else str(v))
+                c.alignment = left
+                c.number_format = "@"      # 强制文本：左对齐 + 保留股票代码前导 0
+                if font:
+                    c.font = font
+                if fill:
+                    c.fill = fill
+                if track:
+                    widths[i] = max(widths.get(i, 8), _col_width(v))
+
+        r = 1
+        for title, header, rows in _tc.normalize(sections, default_head):
+            ncol = max([len(header)] + [len(x) for x in rows] + [1])
+            _put(r, [title], font=seg_font, fill=seg_fill, track=False)
+            if ncol > 1:
+                ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=ncol)
             r += 1
-        for row in rows:
-            _put(r, row)
-            r += 1
+            if header:
+                _put(r, header, font=head_font, fill=head_fill)
+                r += 1
+            for row in rows:
+                _put(r, row)
+                r += 1
 
-    for i, w in widths.items():
-        ws.column_dimensions[get_column_letter(i + 1)].width = min(40, max(9, w + 2))
-    ws.freeze_panes = "A2"
+        for i, w in widths.items():
+            ws.column_dimensions[get_column_letter(i + 1)].width = min(40, max(9, w + 2))
+        ws.freeze_panes = "A2"
+
+    _write_sheet(ws, sections, default_head)
+    if extra_sheets:
+        for sname, secs in extra_sheets.items():
+            _write_sheet(wb.create_sheet(title=sname[:31]), secs, default_head)
 
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     wb.save(path)

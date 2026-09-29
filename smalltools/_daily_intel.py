@@ -1516,7 +1516,16 @@ def push_review(dry=False, log=print):
     try:
         import _table_xlsx as txlsx
         import _publish_candidates as pc
-        xlsx_out = txlsx.write_xlsx(xlsx_path, sections, pc._TABLE_HEAD)
+        # 2026-09-30：近5日信号票巡诊（d 段）独立成 sheet——其列数/口径与 a/b/c 不同，
+        # 拆出后主表只保留 a/b/c，巡诊单独占一个「近五日巡诊」sheet，便于在 Excel/WPS 里分看。
+        _xlsx_sections, _xlsx_extra = [], {}
+        for _s in sections:
+            if "巡诊" in ((_s.get("title") or "") + (str(_s.get("header") or ""))):
+                _xlsx_extra["近五日巡诊"] = [_s]
+            else:
+                _xlsx_sections.append(_s)
+        xlsx_out = txlsx.write_xlsx(
+            xlsx_path, _xlsx_sections, pc._TABLE_HEAD, extra_sheets=_xlsx_extra)
     except Exception as e:  # noqa: BLE001
         log("复盘 XLSX 生成失败：%s" % e)
 

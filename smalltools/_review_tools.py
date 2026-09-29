@@ -506,7 +506,7 @@ def _ledger_days(days):
     return {d: by_day[d] for d in sorted(by_day)[-days:] if by_day[d]}
 
 
-def cmd_signal(days=5, push=False):
+def cmd_signal(days=5, push=False, xlsx=False):
     """近 N 日信号票巡诊：逐票统一表基本面 + 主力成本 + 入选后 1~5日/至今涨跌（涨红跌绿）。"""
     sel = _ledger_days(days)
     if not sel:
@@ -564,7 +564,18 @@ def cmd_signal(days=5, push=False):
             "营收/净利/ROE=东财最新报告期；1~5日=该交易日最低~最高价区间（非收盘价）；"
             "至今=最新收盘相对入选价；红=涨 绿=跌。"
             % (days, len(rows), (" %d 只" % _st_drop) if _st_drop else ""))
-    return _emit("信号票巡诊（近%d日 %d 只）" % (days, len(rows)), header, rows,
+    _title = "信号票巡诊（近%d日 %d 只）" % (days, len(rows))
+    if xlsx:
+        try:
+            import _table_xlsx as _txl
+            _xp = os.path.join(TABLE_DIR,
+                               "近五日巡诊_%s.xlsx" % datetime.now().strftime("%Y%m%d_%H%M%S"))
+            _txl.write_xlsx(_xp, [{"title": _title, "header": header, "rows": rows}],
+                            default_head=header, sheet_name="近五日巡诊")
+            print("巡诊 XLSX 已生成:", _xp)
+        except Exception as _e:  # noqa: BLE001
+            log("巡诊 XLSX 生成失败: %r" % _e)
+    return _emit(_title, header, rows,
                  "信号票巡诊_%s.png" % datetime.now().strftime("%Y%m%d_%H%M%S"),
                  note, push=push, cell_colors=colors, color_cols=color_cols)
 
@@ -722,6 +733,7 @@ def main():
                     help="pick=6 signal=5")
     ap.add_argument("--universe", default="etf", choices=["etf", "hot_sector"])
     ap.add_argument("--push", action="store_true")
+    ap.add_argument("--xlsx", action="store_true", help="巡诊额外导出独立 sheet 的 XLSX")
     ap.add_argument("--no-json", action="store_true", help="人类可读输出")
     a = ap.parse_args()
     if a.days is None:
@@ -730,7 +742,7 @@ def main():
     if a.cmd == "pick":
         res = cmd_pick(days=a.days, push=a.push)
     elif a.cmd == "signal":
-        res = cmd_signal(days=a.days, push=a.push)
+        res = cmd_signal(days=a.days, push=a.push, xlsx=a.xlsx)
     elif a.cmd == "holdings":
         res = cmd_holdings(push=a.push)
     elif a.cmd == "fedhike":
