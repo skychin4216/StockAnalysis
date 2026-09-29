@@ -3114,6 +3114,27 @@ def _big_board_lines(cache, asof):
         lines.append("   ↳ 注：科创50 已 20日%+.1f%%，上述反弹统计不适用该指数"
                      "（回测 5/10/20日胜率47/45/36%%，负超额），需放量收复5日线再谈"
                      % (kc[0]["p20"] or 0))
+    # 2026-09-28 变盘信号（涨停/跌停密度，与 usecase_pipeline._limit_stats_node 同构）：
+    #   运行期实时算 asof 当日密度（永远最新行情）；bias 由 _limit_stats.py --sweep
+    #   4555 交易日分档回测得出（panic→未来反弹概率高；euphoria→动量延续不逆向减仓）。
+    try:
+        from _limit_stats import signal_from_cache
+        _ls = signal_from_cache(cache, asof)
+        if _ls:
+            _up, _dn = _ls.get("up"), _ls.get("dn")
+            _up_pct, _dn_pct = _ls.get("up_pct"), _ls.get("dn_pct")
+            _bias = _ls.get("bias")
+            if _bias == "buy_dip":
+                lines.append("   🔻 变盘信号：跌停 %s只(%.1f%%) 恐慌 → 未来反弹概率高，"
+                             "偏向低吸/超跌反弹（放松止损）" % (_dn, _dn_pct))
+            elif _bias == "euphoria":
+                lines.append("   🔺 变盘信号：涨停 %s只(%.1f%%) 亢奋 → 动量延续，"
+                             "保持中性不逆向减仓" % (_up, _up_pct))
+            else:
+                lines.append("   🔶 变盘信号：涨停 %.1f%% / 跌停 %.1f%% → 常态，无极端信号"
+                             % (_up_pct, _dn_pct))
+    except Exception:
+        pass
     return lines
 
 
@@ -4213,11 +4234,14 @@ def _run_script(script, log=print, stop_check=None, extra=None):
         return False
 
 
-def _push_market_image(log=print, days=55, data=None, pct=True):
+def _push_market_image(log=print, days=55, data=None, pct=True, text=None):
     """生成并推送「大盘4指数图」（企微 image；失败仅留痕，不影响文本推送）。
 
     pct=True（2026-09-09 用户选定）推起点归一化涨跌幅折线图——0% 对齐看四指数
     相对强弱/背离，比真实点位蜡烛更清晰；data 传现成刷新结果时图与正文用同一快照。
+    text：随图发送的文本说明（大盘四指数强弱结论等）。None 且 data 非空时，自动用
+    _index_market_chart.verdict_text 生成（**与微信群正文同源**）——保证图片走 QQ邮箱
+    兜底时，邮件正文也带文本（2026-09-29 用户要求：推送图片进 QQ邮箱 要同时粘贴文本）。
     """
     try:
         import _index_market_chart as imc
@@ -4228,7 +4252,13 @@ def _push_market_image(log=print, days=55, data=None, pct=True):
         if not ok:
             log("大盘图生成失败，跳过图片推送")
             return False
-        sent = push_channel.send_image(png, load_notify_cfg())
+        # 随图文本：显式传入优先；否则用四指数结论文本（与微信群正文同源）
+        if text is None and data is not None:
+            try:
+                text = imc.verdict_text(table=False, data=data)
+            except Exception:  # noqa: BLE001
+                text = None
+        sent = push_channel.send_image(png, load_notify_cfg(), body=text)
         if sent:
             log("✓ 大盘4指数图已推送: %s" % os.path.basename(png))
         else:
@@ -4297,8 +4327,8 @@ def _push_pre_market(dry, log=print):
             return True
         sent_txt = _push_wechat(title, text, load_notify_cfg())
         # 2026-09-09 用户选定：开盘前两张图都发——归一化折线(相对强弱) + 同轴蜡烛(均线纠缠/形态)
-        sent_img1 = _push_market_image(log=log, data=data, pct=True)
-        sent_img2 = _push_market_image(log=log, data=data, pct=False)
+        sent_img1 = _push_market_image(log=log, data=data, pct=True, text=text)
+        sent_img2 = _push_market_image(log=log, data=data, pct=False, text=text)
         sent_pick = False
         if png_pick:
             try:

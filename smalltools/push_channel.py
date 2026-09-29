@@ -437,23 +437,30 @@ def push_email_mirror(title, content, file_path=None, cfg=None):
         return False
 
 
-def send_file_mail(file_path, cfg, title=None):
+def send_file_mail(file_path, cfg, title=None, body=None):
     """把单个文件以邮件附件发出（文件旁路 COS 的入口）。
 
     与 `send_file`（企微）是并列关系：企微可用走企微，企微被屏蔽、
     而你又需要把文件留档/发给自己时，走这里。
+    body：邮件正文（图片/文件随附的文本说明，如大盘四指数强弱结论）。
     """
     if not qqmail_ready(cfg) or not os.path.isfile(file_path):
         return False
     name = os.path.basename(file_path)
     kb = os.path.getsize(file_path) / 1024.0
+    content = "附件：%s（%.1f KB）" % (name, kb)
+    if body:
+        content += "\n\n" + body
     return _push_qqmail(
         title or "StockAnalysis 文件 · %s" % name,
-        "附件：%s（%.1f KB）" % (name, kb), cfg, attachments=[file_path])
+        content, cfg, attachments=[file_path])
 
 
-def send_image(png_path, cfg):
+def send_image(png_path, cfg, body=None):
     """发送图片（企微信群机器人 image 消息；2026-09-27 起**优先走 QQ 群机器人**）。
+
+    body：随图发送的文本内容（仅 QQ邮箱兜底通道会写入邮件正文；企微/QQ群为纯 image 消息）。
+    2026-09-29 用户要求：图片推到 QQ邮箱时要同时粘贴文本说明（与微信群正文同源）。
 
     返回是否成功。图片必须 ≤2MB、jpg/png。
 
@@ -531,7 +538,8 @@ def send_image(png_path, cfg):
     if qqmail_ready(cfg) and os.path.isfile(png_path) and not attach_disabled():
         try:
             if send_file_mail(png_path, cfg,
-                              title="📊 大盘指数图 · %s" % os.path.basename(png_path)):
+                              title="📊 大盘指数图 · %s" % os.path.basename(png_path),
+                              body=body):
                 print("QQ邮箱 图片附件已发送: %s" % os.path.basename(png_path))
                 return True
         except Exception as e:  # noqa: BLE001
