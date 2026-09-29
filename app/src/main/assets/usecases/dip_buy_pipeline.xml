@@ -19,8 +19,6 @@
         <param name="streakDown" value="3" />
         <param name="p5Drop" value="-6.0" />
         <param name="dayDrop" value="-1.5" />
-        <!-- 2026-09-29：单日暴跌直接触发门控（"突然的大跌之后反弹"，捕捉光迅类急跌妖股） -->
-        <param name="dayPanic" value="-2.5" />
       </config>
     </Node>
 
@@ -29,19 +27,10 @@
         <param name="ret60Days" value="60" />
         <param name="hotRatio" value="0.35" />
         <param name="streakDown" value="3" />
-        <!-- 2026-09-29：恐慌日连跌要求放宽到1（捕捉单日下杀的热门票） -->
-        <param name="streakPanic" value="1" />
         <param name="deepDrop" value="-6.0" />
-        <!-- 2026-09-29：恐慌日主信号=单日暴跌；longFloor 剔除长期下跌通道废票 -->
-        <param name="sharpDay" value="-6.0" />
-        <param name="longFloor" value="-35.0" />
-        <param name="peakCap" value="30.0" />
-        <param name="peakWin" value="20" />
-        <param name="momWin" value="20" />
-        <param name="momFloor" value="-100.0" />
         <param name="volShrink" value="0.9" />
         <param name="minSnapshots" value="120" />
-        <param name="topN" value="20" />
+        <param name="topN" value="6" />
       </config>
     </Node>
 

@@ -1,0 +1,30 @@
+华泰-条件选股金融标的条件选股。根据自然语言筛选条件查询符合条件的股票/ETF/基金等金融标的。
+TRIGGER when: 用户想要按条件筛选股票/ETF/基金等金融标的，包括：行业/板块筛选、财务指标筛选、技术指标筛选、行情数据筛选、业绩超预期筛选、组合多条件筛选、主观推荐类。
+DO NOT TRIGGER when: 个股分析（应使用 financial-analysis 等 Skill）。安装状态Disabled版本1.0.0分类research-analysis安装次数456灵犀-智能选股国泰海通
+智能选股skill，通过自然语言按财务指标、技术指标、自定义策略等条件筛选A股股票。安装状态Disabled版本1.0.0分类research-analysis安装次数203同花顺问财股票数据获取
+技能使用 pywencai 库无缝访问同花顺问财 API，支持实时行情、财务指标、资金流向及个股/板块检索，返回结构化 pandas DataFrame。适用于快速获取 A 股市场数据的场景。
+安装状态Disabled版本1.0.0分类research-analysis安装次数178股票策略回测工具基于历史 OHLCV 数据回测股票交易策略，计算胜率、收益率、CAGR、最大回撤及夏普比率等
+关键指标，支持多种策略逻辑（如 SMA 金叉、RSI 均值回归、突破策略），并生成详细的交易日志与性能摘要。安装状态Disabled版本1.0.0分类research-analysis安装次数123
+A股量化数据分析工具基于AkShare库获取A股行情、财务数据、板块信息等，支持实时行情查询、历史K线、财务分析、资金流向、龙虎榜等功能，用于股票查询与量化分析。
+安装状态Disabled版本1.0.0分类research-analysis
+安装次数122PythonA股量化A股量化一站式：选股 + 持仓策略 + 个股分析（代码/名称查询，返回行情+日K+15分钟K+资金面+板块+公告）。Python 出数据+hint，
+LLM 按 [TASK] 推导决策。安装状态Disabled版本1.0.0分类productivity安装次数110给我一只股票全面的 A 股股票分析工具，
+提供 7 大核心模块（核心财务、技术指标、估值分析、股东持股、市场热度、券商盈利预测、K 线图表）+ 财报、公告、新闻资讯和交易所互动问答的多维度分析。
+安装状态Disabled版本1.0.0分类research-analysis安装次数94A股市场收盘复盘工具A 股市场收盘复盘工具，总结当日大盘指数、热门板块、龙头股及创新高股票。
+使用东方财富 API，无需 API Key。安装状态Disabled版本1.0.0分类research-analysis安装次数71股票估值查询A 股/港股股票估值查询工具，支持 PE、PB、PS、股东价值折现、
+自由现金流折现等多维度估值，提供合理股价、安全边际与估值判断（低估/合理/高估）。访问「柿子估值」微信小程序，了解机构持仓榜单、ETF 估值等更多功能。
+安装状态Disabled版本1.0.0分类research-analysis安装次数60
+
+yileiwang-stockquant (id: official_YQTb12aX, folderName: yileiwang-stockquant)
+stock-strategy-backtester (id: official_MDKkfFpt, folderName: stock-strategy-backtester)
+new-akshare-stock (id: official_R7wHZeLG, folderName: new-akshare-stock)
+
+1. apk 里的 量化选股 -> 一键建仓 和 AI 选股， 其中 AI 选股 这个功能好像选不到什么好股票， 这是什么方案 ？
+你看看是不是只保留 一键建仓 就行 ? 在一键建仓的时候 在交易时间内，我们跑 买入订单的 pipeline (也要可能是腾笼换鸟), 
+如果非交易时间，应该直接保存到  股票 tab  -> 精选股票 ->  AI 精选  ， 需要在 四周期选股的 选股每个ipeline 的详细结果中显示， [DAG] xxx DAG 流程
+
+2.E:\test.log 下载拟合参数 失败， 请查看log 是不是服务器没有文件 (你在执行回溯拟合后也可以上传参数，不需要完全等 exe 执行)
+
+3.E:\Android\work\dev\StockAnalysis\AutoQuant\build 和 build2 是不是重复
+
+4. 参考这个 在执行一键建仓的时候按这个流程 E:\Android\work\dev\全流程闭环：大盘多周期研判→风格轮动判断→板块强弱监测→四分周期流水线筛选→交易入库决策.txt

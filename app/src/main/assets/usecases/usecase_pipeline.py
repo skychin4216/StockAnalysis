@@ -5043,10 +5043,9 @@ def _dip_market_gate(ctx, node, inputs):
     streak_req = int(cfg.get("streakDown", 3))
     p5_drop = float(cfg.get("p5Drop", -6.0))
     day_drop = float(cfg.get("dayDrop", -1.5))
-    day_panic = float(cfg.get("dayPanic", -2.5))   # 单日暴跌直接触发（"突然的大跌之后反弹"）
     cache = ctx.cache or {}
     note, asof, streak_max = [], None, 0
-    fired, panic_fired = [], False
+    fired = []
     for code in idx_codes:
         snaps = (cache.get(code) or {}).get("snaps") or []
         i = _dip_row_at(ctx, snaps)
@@ -5068,17 +5067,13 @@ def _dip_market_gate(ctx, node, inputs):
         p5 = (s["close"] / c5 - 1) * 100 if c5 else 0.0
         tag = "上证" if code == "sh000001" else "科创50"
         hit = (streak >= streak_req and p5 <= -4.0) or p5 <= p5_drop \
-            or (day <= day_drop and streak >= max(1, streak_req - 1)) \
-            or day <= day_panic
-        if hit and day <= day_panic and streak < streak_req:
-            panic_fired = True
+            or (day <= day_drop and streak >= max(1, streak_req - 1))
         note.append("%s连跌%d天/5日%+.1f%%/当日%+.1f%%→%s" % (tag, streak, p5, day, "触发" if hit else "未触发"))
         if hit:
             fired.append(tag)
     ok = len(fired) > 0
     ctx.notes.append("[%s] 大盘恐慌门控: %s" % (node.id, " | ".join(note)))
-    return {"ok": ok, "date": asof, "streak": streak_max, "fired": fired,
-            "panic_single": panic_fired, "note": " | ".join(note)}
+    return {"ok": ok, "date": asof, "streak": streak_max, "fired": fired, "note": " | ".join(note)}
 
 
 @register("dip_stock_signal")
@@ -5091,13 +5086,9 @@ def _dip_stock_signal(ctx, node, inputs):
     if not gate.get("ok"):
         ctx.notes.append("[%s] 大盘无恐慌/深度回调信号(门控关闭)，跳过抄底扫描" % node.id)
         return {"as_of": gate.get("date", ""), "gate": gate, "rows": [], "scanned": 0}
-    # 大盘门控一旦触发（连跌/深跌/单日暴跌任一）= 市场已进入回调，
-    # 个股扫描放宽连跌要求到 streakPanic，捕捉光迅这类"单日下杀的热热门跌透票"
-    streak_req = int(cfg.get("streakDown", 3))
-    streak_panic = int(cfg.get("streakPanic", 1))    # 恐慌日放宽为1（捕捉单日下杀的热门票）
-    streak_req_use = streak_panic if gate.get("ok") else streak_req
     hot_days = int(cfg.get("ret60Days", 60))
     hot_ratio = float(cfg.get("hotRatio", 0.35))
+    streak_req = int(cfg.get("streakDown", 3))
     deep = float(cfg.get("deepDrop", -6.0))          # deepDrop 为负
     vol_shrink = float(cfg.get("volShrink", 0.9))
     min_snaps = int(cfg.get("minSnapshots", 120))
@@ -5126,32 +5117,8 @@ def _dip_stock_signal(ctx, node, inputs):
         return {"as_of": asof, "gate": gate, "rows": [], "scanned": 0}
     scan.sort(key=lambda x: x[4], reverse=True)      # 热门优先
     n_hot = max(1, int(len(scan) * hot_ratio))
-    hot_thr = scan[n_hot - 1][4] if n_hot <= len(scan) else float("-inf")
-    sharp_day = float(cfg.get("sharpDay", -6.0))     # 单日暴跌阈值（恐慌日主信号，捕捉光迅类急跌妖股）
-    long_floor = float(cfg.get("longFloor", -35.0))  # 60日跌幅地板：剔除长期下跌通道的废票
-    peak_cap = float(cfg.get("peakCap", 30.0))       # 距60日峰值回撤上限：超过=持续阴跌废票，不参与抄底
-    mom_win = int(cfg.get("momWin", 20))             # 近期动量窗口（默认20日）：偏好"这个月涨的好的板块"
-    mom_floor = float(cfg.get("momFloor", -100.0))   # 近期动量地板（默认关）：低于=长期冷票，不参与抄底
     rows = []
-    for code, ent, snaps, i, ret60 in scan:
-        # 「近期曾是强势股」：距近60日峰值回撤（比 ret60 更能捕捉光迅类急跌妖股——
-        # 光迅9月初连拉两涨停到195、9-28暴跌-10%到163.8，ret60=-24.6% 看似"不热"，
-        # 但距峰值仅回撤-16%，正是"前期强势股急跌"的抄底原型）
-        seg60 = snaps[max(0, i - hot_days):i + 1]
-        # 距"近期峰值"天数与回撤：统一用 peakWin(默认20日)窗口，捕捉"近期刚创新高后急跌"。
-        # 光迅60日前曾到238，若 dd_peak 用60日窗口=31%>peakCap 会被误杀；20日窗口(09-18见顶195)=16% 正确。
-        peak_win = int(cfg.get("peakWin", 20))
-        _lo = max(0, i - peak_win)
-        seg_pk = snaps[_lo:i + 1]
-        peak_r = max((x.get("close") or 0) for x in seg_pk) or snaps[i]["close"]
-        peak_idx = max(range(_lo, i + 1), key=lambda k: snaps[k].get("close") or 0)
-        peak_age = i - peak_idx
-        dd_peak = (peak_r - snaps[i]["close"]) / peak_r * 100.0 if peak_r else 0.0
-        # 近期动量（momWin 窗口）：光迅类"这个月涨的好的板块"急跌才是好抄底，
-        # 长期冷票即使单日暴跌也不参与——用 mom20 作次级排序/过滤。
-        c_m = snaps[max(0, i - mom_win)]["close"]
-        mom20 = (snaps[i]["close"] / c_m - 1) * 100.0 if c_m else 0.0
-        today_drop = snaps[i].get("changePct") or 0.0
+    for code, ent, snaps, i, ret60 in scan[:n_hot]:
         chgs = [x.get("changePct") for x in snaps[max(0, i - 14):i + 1]]
         chgs = [c for c in chgs if c is not None]
         streak = 0
@@ -5160,18 +5127,7 @@ def _dip_stock_signal(ctx, node, inputs):
                 streak += 1
             else:
                 break
-        if streak < streak_req_use:
-            continue
-        # 主信号：恐慌日单日暴跌；次信号：前期热门(原 ret60 前 hotRatio 口径)
-        sharp_crash = today_drop <= sharp_day
-        is_hot = ret60 >= hot_thr
-        if not (sharp_crash or is_hot):
-            continue
-        if ret60 < long_floor:        # 长期下跌通道废票（如一年腰斩股），不参与抄底
-            continue
-        if dd_peak > peak_cap:        # 距近期峰值回撤过大=持续阴跌，非"强势股急跌"
-            continue
-        if mom20 < mom_floor:          # 近期动量过冷=长期阴跌废票（默认关）
+        if streak < streak_req:
             continue
         ck = snaps[i]["close"]
         ck0 = snaps[i - streak]["close"]
@@ -5180,7 +5136,7 @@ def _dip_stock_signal(ctx, node, inputs):
         drop_pct = (ck0 / ck - 1.0) * 100.0          # 连跌段累计跌幅(正=跌了多少)
         if drop_pct < -deep:                         # 跌得不够深，继续观察
             continue
-        # 缩量检查：连跌期均量 vs 更早基线均量（恐慌日普遍放量，跳过缩量过滤）
+        # 缩量检查：连跌期均量 vs 更早基线均量（无量能字段时放行）
         def _avg_vol(lo, hi):
             vs = [snaps[j].get("volume") or 0 for j in range(max(0, lo), min(hi, len(snaps)))]
             vs = [v for v in vs if v]
@@ -5191,23 +5147,17 @@ def _dip_stock_signal(ctx, node, inputs):
         v_base = _avg_vol(base_lo, base_hi)
         if v_rec and v_base:
             vr = v_rec / v_base
-            # 大盘崩溃日(门控触发)不要求缩量——恐慌日普遍放量，缩量条件会错杀所有反弹候选
-            if vr > vol_shrink and not gate.get("ok"):
+            if vr > vol_shrink:
                 continue
         row = {"code": code, "name": ent.get("name", code),
                "date": snaps[i]["date"], "close": round(ck, 2),
                "ret60": round(ret60, 2), "streak": streak,
-               "drop_pct": round(drop_pct, 2), "vr": round(vr, 2) if vr else None,
-               "today_drop": round(today_drop, 2), "dd_peak": round(dd_peak, 2),
-               "peak_age": peak_age, "mom20": round(mom20, 2)}
+               "drop_pct": round(drop_pct, 2), "vr": round(vr, 2) if vr else None}
         rows.append(row)
-    # 排序：恐慌日抄底以"单日暴跌深度"为主信号（用户原话：突然大跌后反弹），
-    # 近期动量(mom20)作次级——同跌幅下"这个月涨的好的板块(近期强势)"优先，剔除长期冷票。
-    rows.sort(key=lambda r: (r["today_drop"], -r["mom20"]))
+    rows.sort(key=lambda r: (-r["ret60"], -r["drop_pct"]))
     top = rows[:top_n]
-    ctx.notes.append("[%s] 热门池%d只(前%.0f%%%d只) 筛出%d只跌透龙头 → top%d（sharpDay=%.1f 路径命中%d）" %
-                     (node.id, len(scan), hot_ratio * 100, n_hot, len(rows), len(top), sharp_day,
-                      sum(1 for r in rows if r["today_drop"] <= sharp_day)))
+    ctx.notes.append("[%s] 热门池%d只(前%.0f%%%d只) 筛出%d只跌透龙头 → top%d" %
+                     (node.id, len(scan), hot_ratio * 100, n_hot, len(rows), len(top)))
     return {"as_of": asof, "gate": gate, "rows": top, "scanned": n_hot}
 
 
