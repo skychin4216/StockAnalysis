@@ -322,14 +322,24 @@ class QuantWorkbenchFragment : Fragment() {
      */
     private fun pushRealHoldingsToStock() {
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            // 2026-09-30：实仓按钮先即时消费 PC 端 pc_refined.json → 刷新「持仓 → pc 精选」(quant_auto) 账号，
+            // 再按原逻辑请求 PC 把本机实仓推送到远程面板「量化精选」Tab（两件事，不冲突）。
+            val pcCount = try {
+                com.chin.stockanalysis.strategy.trade.SimulatedPickEngine
+                    .consumePcRefinedFile(requireContext().applicationContext)
+            } catch (_: Exception) { -1 }
             val ok = try {
                 val r = com.chin.stockanalysis.stock.data.PcBridgeClient.sendMsg("/pushholdings")
                 r.contains("\"ok\":true") || r.contains("\"ok\": true")
             } catch (_: Exception) { false }
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                val pcPart = when {
+                    pcCount > 0 -> "持仓→pc精选 已刷新 $pcCount 只"
+                    pcCount == 0 -> "持仓→pc精选 无新数据"
+                    else -> "持仓→pc精选 刷新失败(本地无 pc_refined.json？)"
+                }
                 Toast.makeText(requireContext(),
-                    if (ok) "已请求 PC 推送实仓到「量化精选」Tab"
-                    else "发送失败（PC 中继不可达？）",
+                    "$pcPart；远程面板量化精选 ${if (ok) "已请求推送" else "发送失败"}",
                     Toast.LENGTH_SHORT).show()
             }
         }

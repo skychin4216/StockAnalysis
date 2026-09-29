@@ -150,8 +150,8 @@ class SectorFlowHeatmapFragment : Fragment() {
             return JSONObject().toString() to "暂无板块记录（需先保存过板块日数据）"
         }
 
-        // X 轴：升序日期（从左到右 = 时间推进）
-        val dates = rows.map { it.date }.distinct().sorted()
+        // X 轴：降序日期（从左到右 = 时间倒推，最新交易日放在最前面，符合「最新在前」的查看习惯）
+        val dates = rows.map { it.date }.distinct().sortedDescending()
         val dateIdx = dates.withIndex().associate { (i, d) -> d to i }
 
         // ── 主指标判定：按**市值覆盖率**而非"任意一条有市值" ──

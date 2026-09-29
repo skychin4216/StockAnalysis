@@ -2999,11 +2999,20 @@ abstract class QuantFragmentBase : Fragment() {
     }
 
     /** 编辑真实持仓（先列出活跃真仓供选择，再弹出编辑表单） */
+    /** 按当前 accountId 过滤真实持仓：仅展示本账号的票（accountId 为空=周期页等则不过滤）。
+     *  与 RealHoldingQuantFragment.positionsOfAccount 同口径：accountId 为空串归入 main。 */
+    protected fun accountScopedPositions(
+        all: List<RealPositionEntity>
+    ): List<RealPositionEntity> {
+        if (accountId.isEmpty()) return all
+        return all.filter { it.accountId == accountId || (it.accountId.isBlank() && accountId == "main") }
+    }
+
     protected fun showEditRealPositionDialog() {
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val db = StockDatabase.getInstance(requireContext().applicationContext)
-                val positions = db.realPositionDao().getAllActive()
+                val positions = accountScopedPositions(db.realPositionDao().getAllActive())
                 withContext(Dispatchers.Main) {
                     if (positions.isEmpty()) {
                         showDialog("编辑持仓", "暂无真实持仓可编辑\n\n请先添加真实持仓")
@@ -3140,7 +3149,7 @@ abstract class QuantFragmentBase : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val db = StockDatabase.getInstance(requireContext().applicationContext)
-                val positions = db.realPositionDao().getAllActive()
+                val positions = accountScopedPositions(db.realPositionDao().getAllActive())
                 withContext(Dispatchers.Main) {
                     if (positions.isEmpty()) {
                         showDialog("卖出/减仓", "暂无真实持仓可卖出\n\n请先添加真实持仓")
