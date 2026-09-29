@@ -325,7 +325,9 @@ def _inputs(ctx, node):
           #    入参全部来自 Room 持仓库(strategyTradeOrderDao/tTradeRecordDao/
           #    realPositionDao) + 实时行情 + 分时 + 墙上时钟时段，PC 回测均无此数据源，
           #    故按既有约定声明式透传（原因见 _PASSTHROUGH_WHY）。
-          "t_trade_eval", "sector_leader_analysis", "t1_auto_sell",
+          # 2026-09-29：t1_auto_sell **已移植到 Python**（见下方 _t1_auto_sell），
+          # 不再降级透传 —— PC/exe 的超短 T+1 自动卖出此前是空的。
+          "t_trade_eval", "sector_leader_analysis",
           "t_holdings_load", "t_inst_intent", "t_signal_synthesize", "t_recommend_save")
 def _passthrough(ctx, node, inputs):
     """回测中无对应数据的 node：透传，记录降级。"""
@@ -342,7 +344,6 @@ _PASSTHROUGH_WHY = {
     "t_recommend_save": "需写入 Android Room t_trade_recommendations 表并推送微信，PC 无此表",
     "t_trade_eval": "需真实持仓（Android Room realPositionDao）+ TTradeEngine 实时快照",
     "sector_leader_analysis": "需 SectorSignalStore（Android 盘中每 10 分钟刷新的板块龙头状态）",
-    "t1_auto_sell": "需超短线持仓库(strategyTradeOrderDao) + 实时价格，PC 无持仓库",
 }
 
 
@@ -1436,6 +1437,112 @@ def _d5_gate(ctx, node, inputs):
     return out
 
 
+@register("t1_auto_sell")
+def _t1_auto_sell(ctx, node, inputs):
+    """T+1 自动卖出（超短线）——2026-09-29 移植到 Python（PC/exe 端此前是透传空实现）。
+
+    Kotlin T1AutoSellNode 依赖 Android Room 持仓库(strategyTradeOrderDao)，PC 无该库，
+    故此前本节点在 PC/exe 端**什么都不做**（超短 T+1 自动卖出实际不生效）。
+    PC 侧改用 `data/apk_picks/orders.jsonl` —— APK 上传的 strategy_trade_orders 归档
+    （由 smalltools/_apk_picks.py 增量同步），字段含 trade_date(建仓日)/buy_price/
+    quantity/order_type/status，足以判定 T+1 到期与止盈止损。
+
+    规则（与 APK T1AutoSellNode 同）：
+      · T+1 到期（建仓日早于当前交易日，即已持有 >=1 个交易日）→ 无论盈亏强制卖出
+      · 当日建仓 → 仅止损(stopLossPct) / 止盈(takeProfitPct) 触发
+
+    config：stopLossPct(默认-3) / takeProfitPct(默认3) / ordersFile / orderType /
+            forceT1(默认true)
+    输出：{"asof", "scanned", "sells":[{code,name,buy,price,pnl,qty,held,reason}], "count"}
+    """
+    import json as _json
+    cfg = node.config or {}
+    sl = float(cfg.get("stopLossPct") or -3.0)
+    tp = float(cfg.get("takeProfitPct") or 3.0)
+    type_kw = str(cfg.get("orderType") or "UltraShort")
+    force_t1 = str(cfg.get("forceT1") or "true").strip().lower() not in ("0", "false", "no", "off")
+    asof = getattr(ctx, "asof", "") or ""
+
+    _root = os.path.normpath(os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", ".."))
+    f = cfg.get("ordersFile") or os.path.join(_root, "data", "apk_picks", "orders.jsonl")
+
+    dates = list(getattr(ctx, "all_dates", None) or [])
+    if not dates:
+        dates = [s["date"] for s in (ctx.cache or {}).get("sh000001", {}).get("snaps", [])]
+
+    sells, scanned = [], 0
+    try:
+        if not os.path.isfile(f):
+            ctx.notes.append("[%s] ⏭ T+1自动卖出：无订单文件 %s，跳过" % (node.id, f))
+            ctx.stage(node.id, {"asof": asof, "scanned": 0, "sells": [], "count": 0})
+            return {"asof": asof, "scanned": 0, "sells": [], "count": 0}
+        with open(f, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    o = _json.loads(line)
+                except ValueError:
+                    continue
+                if o.get("sell_price"):                       # 已卖出
+                    continue
+                if str(o.get("status") or "").lower() in ("closed", "sold", "已卖"):
+                    continue
+                if type_kw and type_kw.lower() not in str(o.get("order_type") or "").lower():
+                    continue
+                code = o.get("stock_code") or ""
+                if not code:
+                    continue
+                scanned += 1
+                buy = float(o.get("buy_price") or 0)
+                td = str(o.get("trade_date") or "")
+                snaps = (ctx.cache or {}).get(code, {}).get("snaps") or []
+                if asof:
+                    snaps = [s for s in snaps if s["date"] <= asof] or snaps
+                if not snaps or buy <= 0:
+                    continue
+                price = float(snaps[-1].get("close") or 0)
+                if price <= 0:
+                    continue
+                pnl = (price / buy - 1.0) * 100.0
+                held = 0
+                if td and dates:
+                    if asof:
+                        held = sum(1 for d in dates if td < d <= asof)
+                    else:
+                        held = sum(1 for d in dates if d > td)
+                reason = ""
+                if force_t1 and held >= 1:
+                    reason = "T+1到期强制清仓(持有%d日)" % held
+                elif pnl <= sl:
+                    reason = "止损 %.2f%% ≤ %.1f%%" % (pnl, sl)
+                elif pnl >= tp:
+                    reason = "止盈 %.2f%% ≥ %.1f%%" % (pnl, tp)
+                if reason:
+                    sells.append({"code": code, "name": o.get("stock_name") or code,
+                                  "buy": buy, "price": price, "pnl": round(pnl, 2),
+                                  "qty": o.get("quantity") or 0, "held": held,
+                                  "reason": reason})
+    except Exception as e:  # noqa: BLE001
+        ctx.notes.append("[%s] T+1自动卖出异常：%s" % (node.id, e))
+        ctx.stage(node.id, {"asof": asof, "scanned": scanned, "sells": [], "count": 0})
+        return {"asof": asof, "scanned": scanned, "sells": [], "count": 0}
+
+    out = {"asof": asof, "scanned": scanned, "sells": sells, "count": len(sells)}
+    ctx.stage(node.id, out)
+    if sells:
+        ctx.notes.append("[%s] 💰 T+1自动卖出 %d/%d 只触发：%s"
+                         % (node.id, len(sells), scanned,
+                            "；".join("%s(%s) %+.2f%% %s"
+                                      % (s["name"], s["code"], s["pnl"], s["reason"])
+                                      for s in sells[:5])))
+    else:
+        ctx.notes.append("[%s] ⏭ T+1自动卖出：扫描 %d 只未平仓，无触发" % (node.id, scanned))
+    return out
+
+
 @register("direction_label")
 def _direction_label(ctx, node, inputs):
     """个股方向标签（先判方向，再定周期，2026-09-12 新增：APK DirectionLabelNode 同构移植）。
@@ -2309,6 +2416,33 @@ def _smart_money_filter(ctx, node, inputs):
         scored = adj
         ctx.notes.append("[%s] 🧊 轮动惩罚施加：%d 只降分（龙头豁免减半 %d 只）"
                          % (node.id, n_pen, n_half))
+    # 2026-09-29：minScore 阈值（对齐 APK SmartMoneyFilter）。
+    #   此前 PC 端只取前 50 名、**完全忽略 XML 的 minScore** → 配置意图 ≠ 实际行为。
+    #   veto=false 软模式：低于阈值者不剔除，只 -penalty 降权保留（与 d5_gate /
+    #   financial_health 同一类：紧贴 n_ai 的硬过滤会误杀）。
+    cfg = node.config or {}
+    _ms = cfg.get("minScore")
+    if _ms is None:
+        _ms = cfg.get("minSignalStrength")
+    min_sc = float(_ms) if _ms not in (None, "") else None
+    veto = str(cfg.get("veto") or "true").strip().lower() not in ("0", "false", "no", "off")
+    penalty = float(cfg.get("penalty") or 0.0)
+    if min_sc is not None and scored:
+        if veto:
+            _b = len(scored)
+            scored = [(c, s) for c, s in scored if float(s) >= min_sc]
+            if len(scored) != _b:
+                ctx.notes.append("[%s] 🧊 主力资金过滤：剔除 %d 只 < %.0f 分"
+                                 % (node.id, _b - len(scored), min_sc))
+        else:
+            _low = sum(1 for _c, s in scored if float(s) < min_sc)
+            scored = [(c, (max(0.0, min(100.0, float(s) - penalty))
+                           if float(s) < min_sc else float(s))) for c, s in scored]
+            scored.sort(key=lambda x: -x[1])
+            if _low:
+                ctx.notes.append("[%s] 🧊 主力资金过滤[软]：%d 只 <%.0f 分降权 -%.0f（保留不剔除）"
+                                 % (node.id, _low, min_sc, penalty))
+
     # 防守高息候选兜底保留（APK SmartMoneyFilter 防守模式放宽 minScore）
     have = {c for c, _s in scored}
     kept = [c for c in (ctx.get("defensive_codes") or []) if c not in have]

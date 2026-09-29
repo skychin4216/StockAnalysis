@@ -404,7 +404,12 @@ class SectorBoostNode : BaseNode<Any, MergedSignalPool>("sector_boost", "板块�
  * @property minScore 最低通过分数（默认 55）
  */
 class SmartMoneyFilterNode(
-    private val minSignalStrength: Int = 55
+    private val minSignalStrength: Int = 55,
+    // 2026-09-29 新增：veto=false → 软模式。资金分低于阈值者**不剔除**，只 -penalty 降权保留。
+    // 依据：与 d5_gate / financial_health 同一类问题——紧贴 n_ai 的硬过滤会误杀
+    // （干净隔离已证明硬否决丢掉的票前向收益反而更好）。
+    private val penalty: Double = 0.0,
+    private val veto: Boolean = true
 ) : BaseNode<Any, MergedSignalPool>("smart_money_filter", "主力资金过滤", NodeType.FILTER) {
 
     override suspend fun execute(context: PipelineContext, input: Any): MergedSignalPool {
@@ -447,6 +452,7 @@ class SmartMoneyFilterNode(
 
             val passed = mutableListOf<StrategySignal>()
             var rejectCount = 0
+            var softLow = 0       // 软模式：低于阈值但降权保留的只数
 
             // 读取板块轮动惩罚结果（v2）：命中受罚板块的股票在主力资金评分上降分，
             // 使轮动惩罚真正影响选股（闭环），而非仅写入报表字段
@@ -475,6 +481,14 @@ class SmartMoneyFilterNode(
                 // 资金面差的票同样影响防御表现，防守候选也按正常 minSignalStrength 过滤
                 if (score >= minSignalStrength) {
                     passed.add(signal)
+                } else if (!veto) {
+                    // 软模式：不剔除，只降权保留，交给下游 n_ai 排序
+                    passed.add(
+                        signal.copy(
+                            signalStrength = (signal.signalStrength - penalty).coerceIn(0.0, 100.0).toInt()
+                        )
+                    )
+                    softLow++
                 } else {
                     rejectCount++
                 }
@@ -513,6 +527,7 @@ class SmartMoneyFilterNode(
                 nodeId,
                 "主力资金过滤完成: 通过 ${passed.size} 只, " +
                     "淘汰 $rejectCount 只, 通过率 ${"%.1f".format(if (pool.boostedSignals.isEmpty()) 100.0 else passed.size * 100.0 / pool.boostedSignals.size)}%" +
+                    (if (softLow > 0) ", 软保留降权 $softLow 只(-${penalty.toInt()})" else "") +
                     rotationInfo
             )
             result

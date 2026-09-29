@@ -43,4 +43,25 @@
       </config>
     </Node>
   </NodeList>
+
+  <!-- ══════════ Links ══════════ -->
+  <!-- 2026-09-29 接线（此前整条链是死的）：
+       原文件**完全没有 <Links> 段** → 三个节点均为孤儿，按 Kahn 入度分层
+       全部落在 Layer0 并行执行：n_dip_signal 拿不到 n_dip_gate 的门控结果、
+       n_dip_exit 也拿不到扫描出的标的 → 实际产出为空（"选了股但不出单"）。
+       现按设计意图串联：大盘恐慌门控 → 热门跌透龙头扫描 → 抄底离场打包。 -->
+  <Links>
+    <Link>
+      <SourceNodeId>n_dip_gate</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_dip_signal</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_dip_signal</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_dip_exit</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+  </Links>
 </DagPipeline>

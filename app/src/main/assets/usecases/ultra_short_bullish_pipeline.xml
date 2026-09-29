@@ -112,7 +112,27 @@
         <param name="penalty" value="0" />
       </config>
     </Node>
-    <Node id="n_ai" name="AI精选" module="ai_predict" />
+        <!-- D5 数据闸门（2026-09-29 从 legacy 基线链搬到三态链）
+         legacy 链(ultra_short/short_term_pipeline.xml)无任何 usecase 引用 → 永不调用，
+         此前 D5 对生产零影响。本节点为**软模式** veto=false：不硬否决，
+         通过者 +bonus、未通过者 -penalty(0) 全部保留，交给下游 n_ai 排序。
+         依据：干净隔离证明硬否决丢掉的票(FAIL)前向收益反而优于通过的(PASS)。 -->
+    <Node id="n_d5gate" name="D5数据闸门" module="d5_gate">
+      <config>
+        <param name="sourceNode" value="n_finance" />
+        <param name="belowCost" value="main" />
+        <param name="amp20Min" value="2.46" />
+        <param name="gain5Min" value="0.30" />
+        <param name="volrMin" value="1.00" />
+        <param name="pull20Max" value="10.0" />
+        <param name="gain20Min" value="-11.0" />
+        <param name="gapMax" value="0.50" />
+        <param name="bonus" value="12" />
+        <param name="veto" value="false" />
+        <param name="penalty" value="0" />
+      </config>
+    </Node>
+<Node id="n_ai" name="AI精选" module="ai_predict" />
     <Node id="n_smart" name="主力资金过滤" module="smart_money_filter">
       <config>
         <param name="minScore" value="30" />
@@ -273,6 +293,12 @@
     </Link>
     <Link>
       <SourceNodeId>n_finance</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_d5gate</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_d5gate</SourceNodeId>
       <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_ai</TargetNodeId>
       <TargetPortId>0</TargetPortId>

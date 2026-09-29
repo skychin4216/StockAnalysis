@@ -300,7 +300,11 @@ object NodeRegistry {
             // 导致所有周期的 minScore 从未生效、实际阈值恒为 55 —— 超短想放宽到 30、
             // 中线/长线想收紧到 60 全部落空（配置意图 ≠ 实际行为）。现两个键名都认。
             val minSignalStrength = (config["minSignalStrength"] ?: config["minScore"])?.toIntOrNull() ?: 55
-            SmartMoneyFilterNode(minSignalStrength)
+            SmartMoneyFilterNode(
+                minSignalStrength = minSignalStrength,
+                penalty = config["penalty"]?.toDoubleOrNull() ?: 0.0,
+                veto = (config["veto"] ?: "true").lowercase() !in listOf("0", "false", "no", "off")
+            )
         }
 
         // K线形态侦测（非关键，透传输入）
