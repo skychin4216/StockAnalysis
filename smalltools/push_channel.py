@@ -419,6 +419,24 @@ def _push_qqmail(title, content, cfg, attachments=None):
         return False
 
 
+def push_email_mirror(title, content, file_path=None, cfg=None):
+    """把已推送的选股/复盘文本同步进 QQ 邮箱正文（2026-09-27 用户需求）。
+
+    仅当 notify.qqmail 已配置才生效；失败时静默（不影响主推送链路）。
+    file_path 非空则以附件发出（xlsx/zip/png 均可）—— 与「直接推送原生 xlsx 表格」
+    的需求配套。附件被 _no_attach.flag 屏蔽时仍保证纯文本正文送达（_push_qqmail 内已处理）。
+    """
+    cfg = cfg or load_notify_cfg() or {}
+    if not qqmail_ready(cfg):
+        return False
+    try:
+        return _push_qqmail(title, content, cfg,
+                            attachments=[file_path] if file_path else None)
+    except Exception as e:  # noqa: BLE001
+        print("QQ邮箱镜像失败(不影响主推送):", type(e).__name__, e)
+        return False
+
+
 def send_file_mail(file_path, cfg, title=None):
     """把单个文件以邮件附件发出（文件旁路 COS 的入口）。
 
@@ -439,13 +457,16 @@ def send_image(png_path, cfg):
 
     返回是否成功。图片必须 ≤2MB、jpg/png。
 
-    ★ 2026-09-22：企业微信屏蔽期间直接返回 False。
-    原因：**图片只有企微机器人支持**（pushplus/serverchan 都没有），
-    所以企微一封，图片就没有替代通道 —— 但这不影响文字与数据：
-    文字走 pushplus/serverchan，选股数据由 relay_push 的 payload 进 APK「股票」Tab。
-
     ★ 2026-09-27：用户选型接 QQ 群官方机器人（合规），故先尝试 QQ 机器人上传
     （file_type=1 图片），成功即返回；未配置/失败再回落原有企微逻辑。
+
+    ★ 2026-09-29 修（重要）：此前「企微屏蔽 → 直接 return False」，而 QQ 机器人
+    三密钥从未配置 → **两路皆断**，大盘四指数图在 08:00/09:00/09:20/11:31/收盘
+    各时段都生成成功（3060x1620）却恒推不出去，日志只有
+    「大盘图未推送（渠道不支持 / 未配置企微机器人）」。
+    现改为三段式：① QQ群机器人 → ② 企微机器人 → ③ **QQ邮箱附件兜底**。
+    因 QQ 邮箱 SMTP 是**唯一合规且支持附件**的通道（pushplus/serverchan 都无附件能力），
+    只要 qqmail 配好，图片必定送达；三路全无才返回 False。
     """
     # ① QQ 群机器人（合规通道，用户 2026-09-27 选型）
     if qqbot_ready(cfg) and os.path.isfile(png_path) and not attach_disabled():
@@ -467,39 +488,55 @@ def send_image(png_path, cfg):
     if attach_disabled():
         print("[附件已屏蔽] 跳过图片推送（_no_attach.flag）")
         return False
+    # ② 企微机器人（历史通道）。屏蔽/未配置时**不再直接 return**，继续往下走 ③ 邮箱兜底。
+    #    2026-09-29 修：企微屏蔽(_no_wecom.flag) + QQ机器人三密钥从未配置 → 两路皆断，
+    #    大盘四指数图在 08:00/09:00/09:20/11:31/收盘 都生成成功，却恒被判
+    #    "大盘图未推送（渠道不支持 / 未配置企微机器人）"。
     if wecom_disabled(cfg):
-        _warn_once("image", "企业微信已屏蔽，跳过图片推送（文字走 pushplus，数据走 APK 中继箱）")
-        return False
-    key = (cfg.get("wecom_key") or "").strip()
-    if not key:
-        print("未配置 wecom_key，跳过图片推送（图片仅企微机器人支持）")
-        return False
-    if not os.path.isfile(png_path):
-        print("图片文件不存在：%s" % png_path)
-        return False
-    raw = open(png_path, "rb").read()
-    if len(raw) > WECOM_IMAGE_LIMIT:
-        print("图片 %.1f MB 超过 2MB，企微 image 消息限制" % (len(raw) / 1024 / 1024))
-        return False
-    base = os.path.basename(png_path)
-    b64 = base64.b64encode(raw).decode()
-    md5 = hashlib.md5(raw).hexdigest()
-    opener = _opener()
-    base = (cfg.get("wecom_url") or WECOM_BASE).rstrip("/")
-    url = "%s?key=%s" % (base, urllib.parse.quote(key, safe=""))
-    body = json.dumps({"msgtype": "image", "image": {"base64": b64, "md5": md5}},
-                      ensure_ascii=False).encode("utf-8")
-    try:
-        req = urllib.request.Request(url, data=body, headers=PUSH_HEADERS, method="POST")
-        with opener.open(req, timeout=20) as r:
-            resp = json.loads(r.read().decode("utf-8"))
-            ok = resp.get("errcode") in (0, "0")
-        print("企微机器人 图片(%s) %s" % (
-            base, "成功" if ok else "失败:%s" % resp.get("errmsg")))
-        return ok
-    except Exception as e:  # noqa: BLE001
-        print("企微机器人 图片发送失败:", type(e).__name__, e)
-        return False
+        _warn_once("image", "企业微信已屏蔽，图片改走 QQ邮箱附件兜底")
+    else:
+        key = (cfg.get("wecom_key") or "").strip()
+        if not key:
+            print("未配置 wecom_key，图片改走 QQ邮箱附件兜底")
+        elif not os.path.isfile(png_path):
+            print("图片文件不存在：%s" % png_path)
+        else:
+            raw = open(png_path, "rb").read()
+            if len(raw) > WECOM_IMAGE_LIMIT:
+                print("图片 %.1f MB 超过 2MB 企微限制，改走 QQ邮箱附件兜底"
+                      % (len(raw) / 1024 / 1024))
+            else:
+                base = os.path.basename(png_path)
+                b64 = base64.b64encode(raw).decode()
+                md5 = hashlib.md5(raw).hexdigest()
+                opener = _opener()
+                wbase = (cfg.get("wecom_url") or WECOM_BASE).rstrip("/")
+                url = "%s?key=%s" % (wbase, urllib.parse.quote(key, safe=""))
+                body = json.dumps({"msgtype": "image", "image": {"base64": b64, "md5": md5}},
+                                  ensure_ascii=False).encode("utf-8")
+                try:
+                    req = urllib.request.Request(url, data=body,
+                                                 headers=PUSH_HEADERS, method="POST")
+                    with opener.open(req, timeout=20) as r:
+                        resp = json.loads(r.read().decode("utf-8"))
+                    ok = resp.get("errcode") in (0, "0")
+                    print("企微机器人 图片(%s) %s" % (
+                        base, "成功" if ok else "失败:%s" % resp.get("errmsg")))
+                    if ok:
+                        return True
+                except Exception as e:  # noqa: BLE001
+                    print("企微机器人 图片发送失败:", type(e).__name__, e)
+    # ③ QQ 邮箱附件兜底：企微屏蔽 + QQ机器人未配置时，唯一合规且支持附件的可用通道
+    #    （附件走邮件服务器，不占 COS、不耗手机流量）。
+    if qqmail_ready(cfg) and os.path.isfile(png_path) and not attach_disabled():
+        try:
+            if send_file_mail(png_path, cfg,
+                              title="📊 大盘指数图 · %s" % os.path.basename(png_path)):
+                print("QQ邮箱 图片附件已发送: %s" % os.path.basename(png_path))
+                return True
+        except Exception as e:  # noqa: BLE001
+            print("QQ邮箱 图片附件失败: %s: %s" % (type(e).__name__, e))
+    return False
 
 
 def send_file(file_path, cfg):

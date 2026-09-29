@@ -296,7 +296,10 @@ object NodeRegistry {
 
         // 过滤（主力资金）
         register("smart_money_filter") { ctx, config ->
-            val minSignalStrength = config["minSignalStrength"]?.toIntOrNull() ?: 55
+            // 2026-09-29 修（死键）：XML 里写的键名是 minScore，而这里只读 minSignalStrength，
+            // 导致所有周期的 minScore 从未生效、实际阈值恒为 55 —— 超短想放宽到 30、
+            // 中线/长线想收紧到 60 全部落空（配置意图 ≠ 实际行为）。现两个键名都认。
+            val minSignalStrength = (config["minSignalStrength"] ?: config["minScore"])?.toIntOrNull() ?: 55
             SmartMoneyFilterNode(minSignalStrength)
         }
 

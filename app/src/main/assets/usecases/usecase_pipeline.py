@@ -455,13 +455,27 @@ def _index_deviation(ctx, node, inputs):
     thr_cold = float(cfg.get("thrCold") or -8.0)
     slope_days = int(cfg.get("slopeDays") or 20)
     base = str(cfg.get("base") or "sh000001")
-    tech_idx = [c.strip() for c in (cfg.get("tech") or "sh000688,sz399006").split(",") if c.strip()]
+    tech_idx = [c.strip() for c in
+                (cfg.get("tech") or "sh000688,sz399006,sh000300").split(",") if c.strip()]
     cache = ctx.cache or {}
-    names = {cid: (cache.get(cid, {}).get("name") or cid) for cid in [base] + tech_idx}
+    # 数据源优先级：① data/_index_market.json（四指数在线缓存，与「大盘4指数图」同源，
+    #   含 sh000300 沪深300）② ctx.cache（kline_store）——kline_store 无 sh000300，
+    #   故必须走 ① 才能凑齐四指数（2026-09-29：沪深300 已在 _index_market.json，无需补库）。
+    imc_cache = {}
+    try:
+        import _index_market_chart as _imc
+        imc_cache = (_imc._load_cache() or {}).get("codes") or {}
+    except Exception:  # noqa: BLE001
+        imc_cache = {}
+
+    def _ent(cid):
+        return (imc_cache.get(cid) or cache.get(cid) or {})
+
+    names = {cid: (_ent(cid).get("name") or cid) for cid in [base] + tech_idx}
 
     series, common = {}, None
     for cid in [base] + tech_idx:
-        snaps = cache.get(cid, {}).get("snaps") or []
+        snaps = _ent(cid).get("snaps") or []
         if not snaps:
             continue
         dmap = {s["date"]: s["close"] for s in snaps if s.get("close")}

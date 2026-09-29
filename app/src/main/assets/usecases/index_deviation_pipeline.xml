@@ -13,7 +13,7 @@
     <Node id="n_idx_dev" name="指数偏离检测" module="index_deviation">
       <config>
         <param name="base" value="sh000001" />
-        <param name="tech" value="sh000688,sz399006" />
+        <param name="tech" value="sh000688,sz399006,sh000300" />
         <param name="thrHot" value="10.0" />
         <param name="thrCold" value="-8.0" />
         <param name="slopeDays" value="20" />
