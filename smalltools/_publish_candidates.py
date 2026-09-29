@@ -4315,7 +4315,8 @@ def _run_script(script, log=print, stop_check=None, extra=None):
 def _push_market_image(log=print, days=125, data=None, pct=True, text=None):
     """生成并推送「大盘4指数图」（企微 image；失败仅留痕，不影响文本推送）。
 
-    days=125（2026-09-29 用户要求：6 个月 ≈ 125 交易日，此前仅 55≈3 个月）。
+    窗起点默认锚定到数据最新年份的 3 月 1 日（2026-09-30 用户要求：从 3 月份开始统计、
+    周期 6 个月）；由 _index_market_chart 内部 _season_start 控制，days 仅作兜底。
     pct=True（2026-09-09 用户选定）推起点归一化涨跌幅折线图——0% 对齐看四指数
     相对强弱/背离，比真实点位蜡烛更清晰；data 传现成刷新结果时图与正文用同一快照。
     text：随图发送的文本说明（大盘四指数强弱结论等）。None 且 data 非空时，自动用
@@ -4325,9 +4326,9 @@ def _push_market_image(log=print, days=125, data=None, pct=True, text=None):
     try:
         import _index_market_chart as imc
         if pct:
-            ok, png = imc.render_pct_png(days=days, data=data)
+            ok, png = imc.render_pct_png(data=data)
         else:
-            ok, png = imc.render_png(days=days, data=data)
+            ok, png = imc.render_png(data=data)
         if not ok:
             log("大盘图生成失败，跳过图片推送")
             return False
@@ -4358,8 +4359,8 @@ def _email_index_charts(title, cfg, data=None, days=125):
         import _index_market_chart as imc
         if data is None:
             data = imc.refresh()
-        ok1, png_pct = imc.render_pct_png(days=days, data=data)
-        ok2, png = imc.render_png(days=days, data=data)
+        ok1, png_pct = imc.render_pct_png(data=data)
+        ok2, png = imc.render_png(data=data)
         if not (ok1 and ok2):
             return False
         body = "大盘四指数图（① 起点归一化涨跌幅折线 ② 同轴真实点位日K蜡烛）见附件。\n\n"

@@ -51,7 +51,25 @@ RET_NATURAL_DAYS = 620   # 每次在线拉取的自然日跨度（≈250+ 个交
 # K线蜡烛配色（中国习惯：红涨 绿跌）
 UP_COLOR = "#E53935"
 DOWN_COLOR = "#2E7D32"
-DEFAULT_DAYS = 60        # 默认 3 个月（60 个交易日）
+DEFAULT_DAYS = 60        # 兜底窗口（交易日数）；实际主图窗改由 _season_start 锚定到 3 月 1 日
+SEASON_START_MD = "03-01"  # 窗口起点月日：用户要求从 3 月份开始统计（≈6 个月窗口）
+
+
+def _season_start(out):
+    """窗口起点：数据最新日期所在年份的 3 月 1 日（用户要求：从 3 月份开始统计）。
+
+    返回 '<YYYY>-03-01' 字符串；无数据时返回 None（退化为按 days 兜底）。
+    """
+    last = None
+    for d in out.values():
+        s = (d.get("snaps") or [])
+        if s:
+            cd = s[-1].get("date")
+            if cd and (last is None or cd > last):
+                last = cd
+    if not last:
+        return None
+    return "%s-%s" % (last[:4], SEASON_START_MD)
 
 
 def _load_cache():
@@ -153,7 +171,7 @@ def _patch_realtime(out):
         pass   # 实时补丁失败不影响主链路（仍用日线缓存）
 
 
-def _build_series(out, days=60):
+def _build_series(out, days=60, start=None):
     """取4指数公共交易日窗口，返回原始 OHLC 蜡烛数据（真实点位）。
 
     返回 (common_dates, series)：
@@ -162,6 +180,9 @@ def _build_series(out, days=60):
               snaps 为窗口内 {date,open,high,low,close} 全量（真实点位，供画蜡烛）；
               last_close 最新实际点位；p5/p10 为 5/10 日涨跌%。
     公共日期不足 10 根时返回 (None, [])。
+
+    start：窗起点（'YYYY-MM-DD'）。指定时取 common 中 >= start 的部分（用户要求从
+    3 月份开始统计）；若不足 10 根则退化为近 days 日兜底。start 为 None 时用近 days 日。
     """
     by_code = {c: d["snaps"] for c, d in out.items()}
     date_sets = [set(s["date"] for s in by_code[c]) for c, _ in INDEXES if by_code[c]]
@@ -170,7 +191,12 @@ def _build_series(out, days=60):
     common = sorted(set.intersection(*date_sets))
     if len(common) < 10:
         return None, []
-    window = common[-days:]
+    if start:
+        window = [d for d in common if d >= start]
+        if len(window) < 10:
+            window = common[-days:]
+    else:
+        window = common[-days:]
     win_set = set(window)
     series = []
     for code, name in INDEXES:
@@ -381,43 +407,48 @@ def _render_artifacts(window, series, out):
     return ok, out
 
 
-def render_png(out=None, days=DEFAULT_DAYS, data=None):
+def render_png(out=None, days=DEFAULT_DAYS, data=None, start=None):
     """刷新数据并绘制 data/_index_market.png。返回 (ok, png_path)。
 
     data 传现成 refresh() 结果时不再联网（文本/图共用同一份数据快照，口径一致）。
+    start=None 时窗起点默认锚定到数据最新年份的 3 月 1 日（用户要求从 3 月份开始统计，
+    ≈6 个月窗口）；传具体日期串可自定义起点。
     """
     out = out or PNG_PATH
     days = min(max(days, 30), 250)
     try:
         if data is None:
             data = refresh()
-        window, series = _build_series(data, days)
+        if start is None:
+            start = _season_start(data)
+        window, series = _build_series(data, days, start)
         return _render_artifacts(window, series, out)
     except Exception as e:  # noqa: BLE001
         print("大盘图生成失败:", type(e).__name__, e)
         return False, out
 
 
-def render_from_snaps(index_map, out=None, days=DEFAULT_DAYS):
+def render_from_snaps(index_map, out=None, days=DEFAULT_DAYS, start=None):
     """离线渲染：直接给 {code: {"name","snaps"}}（snaps 已按日期截断到目标日），
-    不联网。回放/历史推图用；口径与 render_png 完全一致。返回 (ok, png_path)。"""
+    不联网。回放/历史推图用；口径与 render_png 完全一致。返回 (ok, png_path)。
+    start 可指定窗起点（默认 None=按 days 兜底，保持历史回放旧行为）。"""
     out = out or PNG_PATH
     days = min(max(days, 30), 250)
     try:
-        window, series = _build_series(index_map, days)
+        window, series = _build_series(index_map, days, start)
         return _render_artifacts(window, series, out)
     except Exception as e:  # noqa: BLE001
         print("大盘图生成失败:", type(e).__name__, e)
         return False, out
 
 
-def render_pct_from_snaps(index_map, out=None, days=DEFAULT_DAYS):
+def render_pct_from_snaps(index_map, out=None, days=DEFAULT_DAYS, start=None):
     """离线渲染「起点归一化涨跌幅折线图」（不联网），口径与 render_pct_png 一致。
-    历史回放推图用。返回 (ok, png_path)。"""
+    历史回放推图用。返回 (ok, png_path)。start 可指定窗起点（默认 None=按 days 兜底）。"""
     out = out or PCT_PNG_PATH
     days = min(max(days, 30), 250)
     try:
-        window, series = _build_series(index_map, days)
+        window, series = _build_series(index_map, days, start)
         if not window or not series:
             print("指数数据不足，跳过绘图")
             return False, out
@@ -490,17 +521,20 @@ def _draw_pct_png(window, series, out):
     return True
 
 
-def render_pct_png(out=None, days=DEFAULT_DAYS, data=None):
+def render_pct_png(out=None, days=DEFAULT_DAYS, data=None, start=None):
     """生成「起点归一化涨跌幅折线图」data/_index_market_pct.png。返回 (ok, png_path)。
 
     data 传现成 refresh() 结果时不再联网（与正文结论共用同一快照）。
+    start=None 时窗起点默认锚定到数据最新年份的 3 月 1 日（用户要求从 3 月份开始统计）。
     """
     out = out or PCT_PNG_PATH
     days = min(max(days, 30), 250)
     try:
         if data is None:
             data = refresh()
-        window, series = _build_series(data, days)
+        if start is None:
+            start = _season_start(data)
+        window, series = _build_series(data, days, start)
         if not window or not series:
             print("指数数据不足，跳过绘图")
             return False, out
