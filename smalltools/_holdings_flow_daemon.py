@@ -691,6 +691,33 @@ def run_once(force_push=False, dry=False):
                                           h.get("name") or code, code, risk))
                         h_marks.append(key)
 
+    # ── A3. 大盘变盘「提前止损」闸（2026-09-29：全自动，无需人工判断）─────
+    # 口径 = _regime_exit_bt.py 19 万样本验证的形态：
+    #   ✅【变盘转折点】触发 + 仅当持仓【已亏损】时才了结 → 盈亏比 1.24→1.67，期望不降反升
+    #   ❌ 证伪形态：变盘就砍（不论盈亏）→ 触发率54%、把赢家也砍、期望 0.40→0.27，切勿采用
+    if holdings and quotes:
+        try:
+            import _regime_exit_monitor as _rem
+            _st = _rem.regime_state()
+            if _st:
+                print("  [A3.变盘闸] %s 背离%s(前%s) 大盘%s(前%s) 科创50偏离斜率%s 恐慌=%s"
+                      % (_st.get("date"), _st.get("div"), _st.get("prev_div"),
+                         _st.get("rgm"), _st.get("prev_rgm"),
+                         _st.get("dev_slope"), _st.get("panic")))
+                for _r in _rem.evaluate(holdings, quotes, _st):
+                    if not _r.get("exit"):
+                        continue
+                    _key = "regimeexit:%s:%s" % (_r.get("code"), _st.get("date"))
+                    if force_push or _dedup_ok(state["holdings"], _key, HOLDING_DEDUP_HOURS):
+                        h_msgs.append(
+                            "⚠️ 大盘变盘·提前止损：%s(%s) 现价%s 成本%s 盈亏%.2f%% → %s"
+                            "（口径：转折点+仅亏损时了结，19万样本盈亏比1.24→1.67）"
+                            % (_r.get("name"), _r.get("code"), _r.get("price"),
+                               _r.get("cost"), _r.get("pnl") or 0.0, _r.get("reason")))
+                        h_marks.append(_key)
+        except Exception as e:  # noqa: BLE001
+            print("  [A3.变盘闸] 异常（不影响其它检查）：%s" % e)
+
     # ── B. 板块资金流维度检查 ────────────────────────────────────────
     print("[B.板块] 拉全行业资金流 ...")
     flow = _board_flow()

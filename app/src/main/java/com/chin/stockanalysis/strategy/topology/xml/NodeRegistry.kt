@@ -315,8 +315,11 @@ object NodeRegistry {
         register("financial_health") { _, config ->
             val minScore = config["minScore"]?.toIntOrNull() ?: 60
             val maxDebt = config["maxDebtRatio"]?.toDoubleOrNull() ?: 70.0
+            // 2026-09-29：透传 veto/penalty，否则 XML 写 veto=false（超短/短线放宽到45且不剔除）不生效
             com.chin.stockanalysis.strategy.topology.nodes.FinancialHealthNode(
-                minScore = minScore, maxDebtRatio = maxDebt
+                minScore = minScore, maxDebtRatio = maxDebt,
+                penalty = config["penalty"]?.toDoubleOrNull() ?: 0.0,
+                veto = (config["veto"] ?: "true").lowercase() !in listOf("0", "false", "no", "off")
             )
         }
 

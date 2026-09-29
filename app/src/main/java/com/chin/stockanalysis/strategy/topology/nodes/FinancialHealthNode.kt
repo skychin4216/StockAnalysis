@@ -30,7 +30,12 @@ import com.chin.stockanalysis.stock.database.StockDatabase
  */
 class FinancialHealthNode(
     private val minScore: Int = 60,
-    private val maxDebtRatio: Double = 70.0
+    private val maxDebtRatio: Double = 70.0,
+    // 2026-09-29 新增：veto=false → 软模式。未过闸者**不剔除**，只 -penalty 降权保留，
+    // 让下游 n_ai 自行排序。原因：本节点紧贴 n_ai 前一跳，硬排雷在超短/短线周期里
+    // 基本面几乎无预测力却会误杀（与 d5_gate 同一类问题：硬否决丢掉的反而更好）。
+    private val penalty: Double = 0.0,
+    private val veto: Boolean = true
 ) : BaseNode<Any, MergedSignalPool>("financial_health", "财务健康筛选", NodeType.ENRICHMENT) {
 
     companion object {
@@ -43,6 +48,21 @@ class FinancialHealthNode(
     override suspend fun execute(context: PipelineContext, input: Any): MergedSignalPool {
         val pool: MergedSignalPool = when (input) {
             is MergedSignalPool -> input
+            is com.chin.stockanalysis.strategy.topology.pipelines.NewsGuardResult -> {
+                // 2026-09-29 修（死配置）：news_guard 输出的是 NewsGuardResult 而非 MergedSignalPool。
+                // 此前落到 else 分支直接回读 n_smart（未经新闻拦截）→ **news_guard 这道闸门在
+                // 12 条三态链（n_smart → n_newsguard → n_finance → n_ai）上被完全架空**：
+                // 被利空/技术规则拦下的票又从 n_smart 原样回流进 n_ai。
+                // 与 AIPredictNode（PipelineNodes.kt:623）同款处理：取上游主力资金池，按 passedCodes 过滤。
+                val up = context.getStageOutput<MergedSignalPool>("smart_money_filter")
+                    ?: context.getStageOutput<MergedSignalPool>("n_smart")
+                    ?: return MergedSignalPool(emptyMap(), emptyMap(), emptyList())
+                MergedSignalPool(
+                    stockHits = up.stockHits.filterKeys { it in input.passedCodes },
+                    stockNames = up.stockNames.filterKeys { it in input.passedCodes },
+                    boostedSignals = up.boostedSignals.filter { it.stockCode in input.passedCodes }
+                )
+            }
             else -> context.getStageOutput<MergedSignalPool>("smart_money_filter")
                 ?: context.getStageOutput<MergedSignalPool>("n_smart")
                 ?: return MergedSignalPool(emptyMap(), emptyMap(), emptyList())
@@ -66,6 +86,7 @@ class FinancialHealthNode(
 
             val kept = mutableListOf<StrategySignal>()
             val dropped = mutableListOf<String>()
+            var softLow = 0       // 软模式：未过闸但保留（仅降权）的只数
             for (sig in pool.boostedSignals) {
                 val snap = snaps[sig.stockCode]
                 if (snap == null ||
@@ -84,12 +105,21 @@ class FinancialHealthNode(
                 )
                 if (score >= minScore) {
                     kept.add(sig.copy(reason = "${sig.reason} · 财务${score}分${if (roeMissing) "(ROE数据缺失)" else ""}"))
+                } else if (!veto) {
+                    // 软模式：不剔除，只降权保留（紧贴 n_ai 的硬排雷易误杀）
+                    kept.add(
+                        sig.copy(
+                            signalStrength = (sig.signalStrength - penalty).coerceIn(0.0, 100.0).toInt(),
+                            reason = "${sig.reason} · 财务${score}分(<$minScore,软保留-${penalty.toInt()})"
+                        )
+                    )
+                    softLow++
                 } else {
                     dropped.add("${sig.stockName}财务${score}分(<$minScore)")
                 }
             }
 
-            if (dropped.isEmpty()) {
+            if (dropped.isEmpty() && softLow == 0) {
                 context.log(nodeId, "📤 $nodeName: ${pool.boostedSignals.size} 只候选全部通过财务健康筛选")
                 return pool
             }
@@ -101,7 +131,13 @@ class FinancialHealthNode(
                 boostedSignals = kept
             )
 
-            context.log(nodeId, "📤 $nodeName: ${pool.boostedSignals.size} → ${kept.size}（剔除 ${dropped.joinToString("; ") { it }}）")
+            val mode = if (veto) "硬剔除" else "软降权"
+            context.log(
+                nodeId,
+                "📤 $nodeName[$mode]: ${pool.boostedSignals.size} → ${kept.size}" +
+                    (if (dropped.isNotEmpty()) "（剔除 ${dropped.joinToString("; ") { it }}）" else "") +
+                    (if (softLow > 0) "（软保留降权 $softLow 只 -${penalty.toInt()}）" else "")
+            )
             context.recordStockFlow(
                 nodeId = nodeId, nodeName = nodeName,
                 inputCount = pool.boostedSignals.size, outputCount = kept.size,
