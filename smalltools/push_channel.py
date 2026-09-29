@@ -456,7 +456,7 @@ def send_file_mail(file_path, cfg, title=None, body=None):
         content, cfg, attachments=[file_path])
 
 
-def send_image(png_path, cfg, body=None):
+def send_image(png_path, cfg, body=None, title=None):
     """发送图片（企微信群机器人 image 消息；2026-09-27 起**优先走 QQ 群机器人**）。
 
     body：随图发送的文本内容（仅 QQ邮箱兜底通道会写入邮件正文；企微/QQ群为纯 image 消息）。
@@ -538,7 +538,7 @@ def send_image(png_path, cfg, body=None):
     if qqmail_ready(cfg) and os.path.isfile(png_path) and not attach_disabled():
         try:
             if send_file_mail(png_path, cfg,
-                              title="📊 大盘指数图 · %s" % os.path.basename(png_path),
+                              title=title or "📊 图片 · %s" % os.path.basename(png_path),
                               body=body):
                 print("QQ邮箱 图片附件已发送: %s" % os.path.basename(png_path))
                 return True

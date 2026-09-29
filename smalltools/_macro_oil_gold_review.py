@@ -31,7 +31,7 @@ sys.path.insert(0, HERE)
 
 PROXIES = {"http": None, "https": None}
 HEADERS = {"Referer": "https://finance.sina.com.cn", "User-Agent": "Mozilla/5.0"}
-DOC = os.path.join(ROOT, "docs", "油价黄金复盘.md")
+DOC = os.path.join(ROOT, "docs", "油价黄金每日复盘.md")
 
 # 内盘期货字段（对齐 _macro_futures.py 文档：idx8=最新价 idx10=昨结算 idx2=今开 idx17=日期）
 NF = {"SC0": "上海原油", "AU0": "沪金", "AG0": "沪银", "PG0": "LPG", "FU0": "燃油"}

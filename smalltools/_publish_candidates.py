@@ -4234,9 +4234,10 @@ def _run_script(script, log=print, stop_check=None, extra=None):
         return False
 
 
-def _push_market_image(log=print, days=55, data=None, pct=True, text=None):
+def _push_market_image(log=print, days=125, data=None, pct=True, text=None):
     """生成并推送「大盘4指数图」（企微 image；失败仅留痕，不影响文本推送）。
 
+    days=125（2026-09-29 用户要求：6 个月 ≈ 125 交易日，此前仅 55≈3 个月）。
     pct=True（2026-09-09 用户选定）推起点归一化涨跌幅折线图——0% 对齐看四指数
     相对强弱/背离，比真实点位蜡烛更清晰；data 传现成刷新结果时图与正文用同一快照。
     text：随图发送的文本说明（大盘四指数强弱结论等）。None 且 data 非空时，自动用
@@ -4258,7 +4259,8 @@ def _push_market_image(log=print, days=55, data=None, pct=True, text=None):
                 text = imc.verdict_text(table=False, data=data)
             except Exception:  # noqa: BLE001
                 text = None
-        sent = push_channel.send_image(png, load_notify_cfg(), body=text)
+        sent = push_channel.send_image(png, load_notify_cfg(), body=text,
+                                   title="📊 大盘指数图 · " + os.path.basename(png))
         if sent:
             log("✓ 大盘4指数图已推送: %s" % os.path.basename(png))
         else:
@@ -4298,7 +4300,7 @@ def _push_pre_market(dry, log=print):
     try:
         import _index_market_chart as imc
         data = imc.refresh()
-        text = ("📊 四指数图 ×2 见下方：\n"
+        text = ("📊 四指数强弱结论（指数图见 09:00 亚太情报 / 午盘 / 收盘推送）：\n"
                 "① 起点归一化涨跌幅折线——0% 对齐看相对强弱/背离\n"
                 "② 同轴真实点位日K蜡烛——看均线纠缠与形态\n\n"
                 + imc.verdict_text(table=False, data=data))
@@ -4326,16 +4328,16 @@ def _push_pre_market(dry, log=print):
             log("[dry] 开盘前大盘速览（不推送）：\n" + text)
             return True
         sent_txt = _push_wechat(title, text, load_notify_cfg())
-        # 2026-09-09 用户选定：开盘前两张图都发——归一化折线(相对强弱) + 同轴蜡烛(均线纠缠/形态)
-        sent_img1 = _push_market_image(log=log, data=data, pct=True, text=text)
-        sent_img2 = _push_market_image(log=log, data=data, pct=False, text=text)
+        # 2026-09-29：开盘前指数图不再单独发（已并入 09:00 亚太情报 / 午盘 / 收盘推送）
         sent_pick = False
         if png_pick:
             try:
-                sent_pick = bool(push_channel.send_image(png_pick, load_notify_cfg()))
+                sent_pick = bool(push_channel.send_image(
+                png_pick, load_notify_cfg(),
+                title="📊 盘外选股 · " + os.path.basename(png_pick)))
             except Exception as e:  # noqa: BLE001
                 log("候选表推送失败：%s" % e)
-        return sent_txt or sent_img1 or sent_img2 or sent_pick
+        return sent_txt or sent_pick
     except Exception as e:  # noqa: BLE001
         log("开盘前大盘速览失败：%s" % e)
         ops_note("pre_msg_error", repr(e))
@@ -5235,14 +5237,7 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                     _board_peg_report.run(dry=dry, log=log)
                 except Exception as e:  # noqa: BLE001
                     log("板块 PEG 早报失败（不阻塞后续盘段）：%s" % e)
-                # 2026-09-26 用户需求：盘前(08:00)推送也附带大盘4指数图（归一化 + 同轴日K）
-                try:
-                    import _index_market_chart as _imc
-                    _idata = _imc.refresh()
-                    _push_market_image(log=log, data=_idata, pct=True)
-                    _push_market_image(log=log, data=_idata, pct=False)
-                except Exception as _e:  # noqa: BLE001
-                    log("盘前指数图推送失败（不阻塞）: %s" % _e)
+                # 2026-09-29：08:00 不再单独发指数图（已并入 09:00 亚太情报 / 午盘 / 收盘推送）
                 # 2026-09-28 用户需求：选股纳入「历史时间点规律」→ 日历季节律卡
                 # （节假日效应实证：节前/节后窗口涨跌 + 黄金坑验证，见 _calendar_season）
                 try:
@@ -5387,14 +5382,7 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                     if _rev_ok or dry:
                         rhythm_mark_flag("rev")
                         log("✓ 15:20 表格化复盘完成")
-                        # 2026-09-28 用户需求：下午收盘总结（复盘）也附带大盘4指数图两张
-                        try:
-                            import _index_market_chart as _imc
-                            _idata = _imc.refresh()
-                            _push_market_image(log=log, data=_idata, pct=True)
-                            _push_market_image(log=log, data=_idata, pct=False)
-                        except Exception as _e:  # noqa: BLE001
-                            log("复盘指数图推送失败（不阻塞）: %s" % _e)
+                        # 2026-09-29：收盘复盘不再单独发指数图（收盘总结已含），避免重复
                         # 2026-09-25 用户需求：收盘后为持仓票生成「次日做T交易范围」
                         # （T-1 预测；次日开盘前用大盘缺口/板块情绪修正 = _t_range.refine）
                         try:
