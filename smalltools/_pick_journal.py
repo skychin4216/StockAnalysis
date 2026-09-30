@@ -90,6 +90,126 @@ def fwd_ret(bars, sel_date, n):
     return bars[idx + n]['close'] / bars[idx]['close'] - 1.0
 
 
+def _fmt_pct(x):
+    return '—' if x is None else '%.2f%%' % (x * 100)
+
+
+def _pct_color(v):
+    """涨红(#C62828) 跌绿(#1B7A3D)；— / None / 0 返回 None。"""
+    if v is None or v == '—':
+        return None
+    try:
+        x = float(str(v).replace('%', ''))
+    except Exception:
+        return None
+    if x > 0:
+        return '#C62828'
+    if x < 0:
+        return '#1B7A3D'
+    return None
+
+
+def _rsi(closes, n=14):
+    if not closes or len(closes) < n + 1:
+        return None
+    gains, losses = [], []
+    for i in range(1, len(closes)):
+        d = closes[i] - closes[i - 1]
+        gains.append(max(d, 0.0))
+        losses.append(max(-d, 0.0))
+    ag = sum(gains[:n]) / n
+    al = sum(losses[:n]) / n
+    for i in range(n, len(gains)):
+        ag = (ag * (n - 1) + gains[i]) / n
+        al = (al * (n - 1) + losses[i]) / n
+    if al == 0:
+        return 100.0 if ag > 0 else 50.0
+    rs = ag / al
+    return 100.0 - 100.0 / (1.0 + rs)
+
+
+def _drawdown(bars, sel_date):
+    """返回 (距60高%_入选日, 距60高%_当前, 当前价)。"""
+    bars = sorted(bars, key=lambda b: b['date'])
+    highs = [b['high'] for b in bars]
+    idx = None
+    for i, b in enumerate(bars):
+        if b['date'] >= sel_date:
+            idx = i
+            break
+    if idx is None:
+        idx = len(bars) - 1
+    lo = max(0, idx - 59)
+    win = highs[lo:idx + 1]
+    hh_e = max(win) if win else 0
+    dd_e = (1 - bars[idx]['close'] / hh_e) if hh_e > 0 else 0.0
+    cur = bars[-1]['close']
+    hh_n = max(highs[-60:]) if highs[-60:] else 0
+    dd_n = (1 - cur / hh_n) if hh_n > 0 else 0.0
+    return dd_e, dd_n, cur
+
+
+def _leftside_metrics(code, sel_date, entry_price, stop, target):
+    bars = bars_of(code)
+    if not bars or len(bars) < 2:
+        return None
+    closes = [b['close'] for b in bars]
+    cur = bars[-1]['close']
+    dd_e, dd_n, _ = _drawdown(bars, sel_date)
+    rsi = _rsi(closes)
+    avg_cost = None
+    try:
+        snaps = [{'date': b['date'], 'close': b['close'], 'high': b['high'],
+                  'low': b['low'], 'volume': b['vol']} for b in bars]
+        from _chip_dist import compute
+        res = compute(snaps)
+        avg_cost = res.get('avg_cost') if not res.get('error') else None
+    except Exception:
+        avg_cost = None
+    below = (avg_cost is not None and cur < avg_cost)
+    fwd1 = fwd_ret(bars, sel_date, 1)
+    fwd3 = fwd_ret(bars, sel_date, 3)
+    fwd5 = fwd_ret(bars, sel_date, 5)
+    float_pct = (cur / entry_price - 1.0) if entry_price else None
+    stop_pct = (cur / stop - 1.0) if (stop and stop > 0) else None
+    tgt_pct = (target / cur - 1.0) if (target and cur > 0) else None
+    return dict(cur=cur, dd_e=dd_e, dd_n=dd_n, rsi=rsi, below=below,
+                fwd1=fwd1, fwd3=fwd3, fwd5=fwd5, float_pct=float_pct,
+                stop_pct=stop_pct, tgt_pct=tgt_pct)
+
+
+def _quality_score(m):
+    """左侧低吸质量综合评分(0-100)：深跌 + 超卖 + 水下 + 兑现 + 止损未破。"""
+    s = 0
+    dd = m['dd_e']
+    s += 25 if dd >= 0.20 else 18 if dd >= 0.12 else 10 if dd >= 0.06 else 4
+    rsi = m['rsi']
+    if rsi is not None:
+        s += 20 if rsi <= 30 else 14 if rsi <= 38 else 8 if rsi <= 48 else 3
+    else:
+        s += 3
+    s += 20 if m['below'] else 6
+    f5, fp = m['fwd5'], m['float_pct']
+    if f5 is not None and f5 > 0 and fp is not None and fp > 0:
+        s += 20
+    elif f5 is not None and f5 > 0:
+        s += 12
+    sp = m['stop_pct']
+    s += 12 if (sp is not None and sp >= -0.5) else (6 if sp is None else 0)
+    return min(100, s)
+
+
+def _push_png(png):
+    try:
+        import push_channel
+        cfg = push_channel.load_notify_cfg()
+        if cfg:
+            return bool(push_channel.send_image(png, cfg))
+    except Exception as e:
+        print('push 失败: %s' % e)
+    return False
+
+
 def load_records():
     if not os.path.exists(RECORDS):
         return []
@@ -148,16 +268,20 @@ def cmd_list(args):
 
 
 def cmd_review(args):
+    """选股复盘：T+1/3/5 收益率（kline_store，缺失走新浪），以上证为基准。
+    默认输出 MD；--png 额外渲染带色块 PNG（T+1/3/5 涨红跌绿）；--merge-daemon
+    把 daemon 引擎当日精选并入（74 台账 + 6 引擎 ≈ 80 行）。"""
     recs = load_records()
     if args.theme:
         recs = [r for r in recs if r['theme'] == args.theme]
-    recs.sort(key=lambda r: (r['date'], r['theme']))
     bench = bars_of('sh000001')
-    rows = []
+    header = ["日期", "主题", "代码", "名称", "入选价", "T+1", "T+3", "T+5", "上证T+1", "上证T+3", "上证T+5"]
+    table_rows = []
     for r in recs:
         bars = bars_of(r['code'])
         if not bars:
-            rows.append((r, None, None, None, None))
+            table_rows.append([r['date'], r['theme'], r['code'], r['name'],
+                               '%.2f' % r['price'], '—', '—', '—', '—', '—', '—'])
             continue
         r1 = fwd_ret(bars, r['date'], 1)
         r3 = fwd_ret(bars, r['date'], 3)
@@ -165,14 +289,17 @@ def cmd_review(args):
         b1 = fwd_ret(bench, r['date'], 1) if bench else None
         b3 = fwd_ret(bench, r['date'], 3) if bench else None
         b5 = fwd_ret(bench, r['date'], 5) if bench else None
-        rows.append((r, (r1, b1), (r3, b3), (r5, b5)))
-
-    # 合并 daemon 引擎选股（可选）
+        table_rows.append([r['date'], r['theme'], r['code'], r['name'],
+                           '%.2f' % r['price'], _fmt_pct(r1), _fmt_pct(r3), _fmt_pct(r5),
+                           _fmt_pct(b1), _fmt_pct(b3), _fmt_pct(b5)])
+    # 合并 daemon 引擎选股（可选）：只并入**最近一个交易日**的 picks（避免 496 只历史全量并入），
+    # 形成「74 台账 + 6 引擎最新 ≈ 80 行」的当日对照视图。
     if args.merge_daemon and os.path.exists(DAEMON_LEDGER):
         dl = [json.loads(l) for l in open(DAEMON_LEDGER, encoding='utf-8') if l.strip()]
-        for day in dl:
-            d = day.get('asof')
-            for p in day.get('picks', []):
+        latest = max(dl, key=lambda d: d.get('asof', '')) if dl else None
+        if latest:
+            d = latest.get('asof')
+            for p in latest.get('picks', []):
                 code = p.get('secid')
                 if not code:
                     continue
@@ -183,33 +310,32 @@ def cmd_review(args):
                 b1 = fwd_ret(bench, d, 1) if bench else None
                 b3 = fwd_ret(bench, d, 3) if bench else None
                 b5 = fwd_ret(bench, d, 5) if bench else None
-                recs.append({'date': d, 'theme': 'DAEMON引擎', 'src': 'dag',
-                             'code': code, 'name': p.get('name', ''),
-                             'price': float(p.get('close', 0) or 0),
-                             'period': p.get('period', ''), 'reason': 'engine'})
-                rows.append((recs[-1], (r1, b1), (r3, b3), (r5, b5)))
-
+                table_rows.append([d, 'DAEMON引擎', code, p.get('name', ''),
+                                   '%.2f' % float(p.get('close', 0) or 0),
+                                   _fmt_pct(r1), _fmt_pct(r3), _fmt_pct(r5),
+                                   _fmt_pct(b1), _fmt_pct(b3), _fmt_pct(b5)])
     today = datetime.date.today().strftime('%Y-%m-%d')
-    out = []
-    out.append('# 选股复盘 %s' % today)
-    out.append('')
-    out.append('| 日期 | 主题 | 代码 | 名称 | 入选价 | T+1 | T+3 | T+5 | 上证T+1 | 上证T+3 | 上证T+5 |')
-    out.append('|---|---|---|---|---|---|---|---|---|---|---|')
-    for r, a, b, c in rows:
-        def fmt(x):
-            return '—' if x is None else '%.2f%%' % (x * 100)
-        def bp(x):
-            return '—' if x is None else '%.2f%%' % (x * 100)
-        out.append('| %s | %s | %s | %s | %.2f | %s | %s | %s | %s | %s | %s |' % (
-            r['date'], r['theme'], r['code'], r['name'], r['price'],
-            fmt(a[0]) if a else '—', fmt(b[0]) if b else '—', fmt(c[0]) if c else '—',
-            bp(a[1]) if a else '—', bp(b[1]) if b else '—', bp(c[1]) if c else '—'))
+    cell_colors = [[_pct_color(row[ci]) if ci in (5, 6, 7, 8, 9, 10) else None
+                    for ci in range(len(row))] for row in table_rows]
+    out = ['# 选股复盘 %s' % today, '',
+           '| ' + ' | '.join(header) + ' |',
+           '|' + '---|' * len(header)]
+    for row in table_rows:
+        out.append('| ' + ' | '.join(row) + ' |')
     md = '\n'.join(out) + '\n'
     os.makedirs(DOCS, exist_ok=True)
     mp = os.path.join(DOCS, 'review_%s.md' % today)
     open(mp, 'w', encoding='utf-8').write(md)
     print(md)
     print('复盘 -> %s' % mp)
+    if args.png:
+        from _table_img import render_table
+        png = os.path.join(ROOT, "data", "选股记录与回溯", "复盘", "review_%s.png" % today)
+        render_table("选股复盘 %s（T+1/3/5 涨红跌绿）" % today, header, table_rows, png,
+                     cell_colors=cell_colors, note="涨红跌绿；— 暂无未来K线或数据缺失")
+        print('复盘PNG -> %s' % png)
+        if args.push:
+            _push_png(png)
 
 
 def cmd_refine(args):
@@ -257,12 +383,76 @@ def cmd_refine(args):
         print('精选子集 -> %s' % args.out)
 
 
+def cmd_quality(args):
+    """CodeBuddy 74 只（人工板块/左侧低吸台账）的左侧低吸质量专表。
+
+    评估每只"左侧低吸"质量：深跌程度(入选日距60高%)、超卖(RSI)、是否水下
+    (低于筹码均成本)、是否兑现(T+1/3/5 与浮盈亏)。输出 MD + 带色块 PNG 到
+    data/选股记录与回溯/复盘/，按质量分降序。
+    """
+    recs = load_records()
+    if args.theme:
+        recs = [r for r in recs if r['theme'] == args.theme]
+    today = datetime.date.today().strftime('%Y-%m-%d')
+    header = ["主题", "代码", "名称", "入选价", "周期", "当前价", "浮盈亏%",
+              "距60高%(入)", "距60高%(现)", "RSI", "水下", "T+1", "T+3", "T+5",
+              "距止损%", "距目标%", "质量"]
+    rows, colors, scored = [], [], []
+    for r in recs:
+        m = _leftside_metrics(r['code'], r['date'], r['price'], r.get('stop'), r.get('target'))
+        if not m:
+            rows.append([r['theme'], r['code'], r['name'], '%.2f' % r['price'],
+                         r.get('period', ''), '—', '—', '—', '—', '—', '—', '—', '—', '—', '—', '—', '数据缺失'])
+            colors.append([None] * len(header))
+            scored.append((-1, len(rows) - 1))
+            continue
+        score = _quality_score(m)
+        rating = '高' if score >= 70 else ('中' if score >= 45 else '低')
+        row = [r['theme'], r['code'], r['name'], '%.2f' % r['price'], r.get('period', ''),
+               '%.2f' % m['cur'], _fmt_pct(m['float_pct']), '%.1f%%' % (m['dd_e'] * 100),
+               '%.1f%%' % (m['dd_n'] * 100), ('%.1f' % m['rsi']) if m['rsi'] is not None else '—',
+               '是' if m['below'] else '否', _fmt_pct(m['fwd1']), _fmt_pct(m['fwd3']),
+               _fmt_pct(m['fwd5']), _fmt_pct(m['stop_pct']), _fmt_pct(m['tgt_pct']),
+               '%s(%d)' % (rating, score)]
+        rows.append(row)
+        scored.append((score, len(rows) - 1))
+        cc = [None] * len(header)
+        cc[6] = _pct_color(row[6])
+        for ci in (11, 12, 13):
+            cc[ci] = _pct_color(row[ci])
+        cc[16] = {'高': '#C62828', '中': '#E08600', '低': '#1B7A3D'}.get(rating)
+        colors.append(cc)
+    order = [i for _, i in sorted(scored, key=lambda x: x[0], reverse=True)]
+    rows = [rows[i] for i in order]
+    colors = [colors[i] for i in order]
+    md = '# 左侧低吸质量专表 %s\n\n' % today
+    md += '| ' + ' | '.join(header) + ' |\n'
+    md += '|' + '---|' * len(header) + '\n'
+    for row in rows:
+        md += '| ' + ' | '.join(row) + ' |\n'
+    out_dir = os.path.join(ROOT, "data", "选股记录与回溯", "复盘")
+    os.makedirs(out_dir, exist_ok=True)
+    mp = os.path.join(out_dir, '左侧低吸质量_%s.md' % today)
+    open(mp, 'w', encoding='utf-8').write(md)
+    print(md)
+    print('专表 -> %s' % mp)
+    if args.png:
+        from _table_img import render_table
+        png = os.path.join(out_dir, '左侧低吸质量_%s.png' % today)
+        render_table('CodeBuddy 左侧低吸质量专表（%d只·红=好 绿=差）' % len(rows), header, rows, png,
+                     cell_colors=colors, note='红涨绿跌；质量=深跌+超卖+水下+兑现 综合评分；— 数据缺失')
+        print('专表PNG -> %s' % png)
+        if args.push:
+            _push_png(png)
+
+
 def main():
     ap = argparse.ArgumentParser(description='CodeBuddy 人工板块筛选台账')
     sub = ap.add_subparsers(dest='cmd')
     a = sub.add_parser('add'); a.add_argument('--file', required=True); a.set_defaults(func=cmd_add)
     l = sub.add_parser('list'); l.add_argument('--theme'); l.add_argument('--date'); l.set_defaults(func=cmd_list)
-    rv = sub.add_parser('review'); rv.add_argument('--theme'); rv.add_argument('--days', type=int, default=6); rv.add_argument('--merge-daemon', action='store_true'); rv.set_defaults(func=cmd_review)
+    rv = sub.add_parser('review'); rv.add_argument('--theme'); rv.add_argument('--days', type=int, default=6); rv.add_argument('--merge-daemon', action='store_true'); rv.add_argument('--png', dest='png', action='store_true', default=True); rv.add_argument('--no-png', dest='png', action='store_false'); rv.add_argument('--push', action='store_true'); rv.set_defaults(func=cmd_review)
+    q = sub.add_parser('quality'); q.add_argument('--theme'); q.add_argument('--png', dest='png', action='store_true', default=True); q.add_argument('--no-png', dest='png', action='store_false'); q.add_argument('--push', action='store_true'); q.set_defaults(func=cmd_quality)
     rf = sub.add_parser('refine'); rf.add_argument('--theme'); rf.add_argument('--out'); rf.set_defaults(func=cmd_refine)
     args = ap.parse_args()
     if not getattr(args, 'cmd', None):
