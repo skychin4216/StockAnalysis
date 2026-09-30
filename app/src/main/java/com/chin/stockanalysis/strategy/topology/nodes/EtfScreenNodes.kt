@@ -543,6 +543,9 @@ class EtfIndustryScanNode(
     private val oscScoreAdd: Double = 1.0,
     private val oscPos60Max: Double = -12.0,
     private val bearishPause: Boolean = true,
+    // 个股趋势闸（2026-09-30 用户需求）：现价 ≥ MA(trendGateMA) 且 20 日动量 ≥ trendGateMinMom20%
+    private val trendGateMA: Int = 60,
+    private val trendGateMinMom20: Double = -6.0,
     private val strategyText: String = ""
 ) : BaseNode<Any, JSONObject>("etf_industry_scan", "ETF全行业低吸扫描", NodeType.FACTOR_COMPUTE) {
 
@@ -600,6 +603,13 @@ class EtfIndustryScanNode(
                 val ser = EtfScreenMath.series(snaps)
                 val closes = ser["closes"]!!; val opens = ser["opens"]!!
                 val highs = ser["highs"]!!; val lows = ser["lows"]!!; val vols = ser["vols"]!!
+                // 个股趋势闸（2026-09-30 用户需求）：剔除无动量的笨重 ETF 重仓（如格力），降级观察行同样剔除
+                if (trendGateMA > 0 && closes.size >= trendGateMA) {
+                    val maG = closes.takeLast(trendGateMA).sum() / trendGateMA
+                    val base = closes[closes.size - trendGateMA]
+                    val momG = if (base != 0.0) (closes.last() / base - 1.0) * 100.0 else 0.0
+                    if (closes.last() < maG || momG < trendGateMinMom20) { skipped++; continue }
+                }
                 val pos60 = if (closes.size >= 21) {
                     val hi = closes.takeLast(ddWin).max()
                     if (hi > 0) EtfScreenMath.round((closes.last() / hi - 1) * 100, 2) else null

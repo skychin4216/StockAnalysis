@@ -207,6 +207,8 @@ object NodeRegistry {
                 oscScoreAdd = config["oscScoreAdd"]?.toDoubleOrNull() ?: 1.0,
                 oscPos60Max = config["oscPos60Max"]?.toDoubleOrNull() ?: -12.0,
                 bearishPause = config["bearishPause"]?.toBooleanStrictOrNull() ?: true,
+                trendGateMA = config["trendGateMA"]?.toIntOrNull() ?: 60,
+                trendGateMinMom20 = config["trendGateMinMom20"]?.toDoubleOrNull() ?: -6.0,
                 strategyText = config["strategyText"] ?: ""
             )
         }
@@ -739,7 +741,9 @@ object NodeRegistry {
                 industryOnly = config["industryOnly"]?.toBoolean() ?: true,
                 baseThemes = config["baseThemes"] ?: "宽基",
                 excludeStar = config["excludeStar"]?.toBoolean() ?: true,
-                minETF = config["minETF"]?.toIntOrNull() ?: 1
+                minETF = config["minETF"]?.toIntOrNull() ?: 1,
+                trendGateMA = config["trendGateMA"]?.toIntOrNull() ?: 60,
+                trendGateMinMom20 = config["trendGateMinMom20"]?.toDoubleOrNull() ?: -6.0
             )
         }
         register("ambush_exit_policy") { _, config ->

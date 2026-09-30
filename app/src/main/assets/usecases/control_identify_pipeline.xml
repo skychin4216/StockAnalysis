@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<DagPipeline id="control_identify_pipeline" name="控盘识别" period="all">
+  <NodeList>
+    <Node id="n_control_identify" module="control_identify" name="控盘识别">
+      <!-- 仅识别并输出 controlHits（label + score_delta），不拦截任何候选 -->
+      <param name="topN" value="0" />
+    </Node>
+  </NodeList>
+  <Links></Links>
+</DagPipeline>

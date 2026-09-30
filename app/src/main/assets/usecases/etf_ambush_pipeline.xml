@@ -61,6 +61,9 @@
         <param name="dd60Lo" value="-25" />
         <param name="dd60Hi" value="-1" />
         <param name="minSnapshots" value="60" />
+        <!-- 个股趋势闸（2026-09-30 用户需求）：现价 ≥ MA(trendGateMA) 且 20 日动量 ≥ trendGateMinMom20%；0=关闭 -->
+        <param name="trendGateMA" value="60" />
+        <param name="trendGateMinMom20" value="-6" />
         <!-- 扫描上限（全部 ETF 重仓股合并去重后的最大扫描只数） -->
         <param name="scanCap" value="600" />
       </config>

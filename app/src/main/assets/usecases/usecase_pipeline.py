@@ -5514,6 +5514,20 @@ def _etf_ambush_scan(ctx, node, p, cfg, cache, top_sectors, scan_cap, top_n, loo
         if i < p["min_snaps"] + p["ma_l"]:
             continue
         scanned += 1
+        # 个股趋势闸（2026-09-30 用户需求）：要求 现价 ≥ MA(trendGateMA) 且 20 日动量 ≥ 阈值，
+        # 避免把无动量的笨重 ETF 重仓（如格力）当埋伏标的。（注：评估函数本已要求多头排列，
+        # 此闸是更早的粗筛，成本更低。）
+        _tg_ma = int(cfg.get("trendGateMA", 60) or 0)
+        _tg_mom = float(cfg.get("trendGateMinMom20", -6.0))
+        if _tg_ma > 0 and i + 1 >= _tg_ma:
+            _cl = [snaps[j].get("close") or 0.0 for j in range(i - _tg_ma + 1, i + 1)]
+            if all(_cl):
+                _ma_g = sum(_cl) / _tg_ma
+                _mom_g = (_cl[-1] / _cl[0] - 1) * 100
+                if _cl[-1] < _ma_g or _mom_g < _tg_mom:
+                    ctx.notes.append("[%s] ⏭️ %s 个股趋势闸未过（现价%.2f<MA%d%.2f 或 20日动量%+.1f%%）"
+                                     % (node.id, meta["name"] or c6, _cl[-1], _tg_ma, _ma_g, _mom_g))
+                    continue
         best = min((rank_of.get(t, top_sectors + 1) for t in meta["themes"]),
                    default=top_sectors + 1)
         sec_name = "/".join(meta["themes"][:2]) or "/".join(meta["etfs"][:2])[:12]
@@ -7111,6 +7125,34 @@ def _etf_holdings_rank_node(ctx, node, inputs):
     return out
 
 
+@register("control_identify")
+def _control_identify_node(ctx, node, inputs):
+    """控盘识别（2026-09-30）：对「四周期+ETF全行业+ETFtop5」选股并集逐只标注控盘性质
+    （游资主导 / 单主力控盘 / 多机构·多主力共持 / 无控盘），输出 controlHits 供下游
+    generate_orders 加减分（不拦截）。详见 docs/选股思路/如何识别高控盘.md。"""
+    try:
+        import _control_identify as ci
+    except Exception as e:  # noqa
+        ctx.notes.append("[%s] 控盘识别模块导入失败：%s" % (node.id, e))
+        out = {"available": False, "controlHits": {}, "note": str(e)}
+        ctx.stage(node.id, out)
+        return out
+    store, snap, inst, pool = ci._load()
+    codes = ci._union_codes()
+    hits = {}
+    for c in codes:
+        r = ci.classify(c, store, snap, inst)
+        if r:
+            hits[c] = {"name": r["name"], "label": r["label"],
+                       "score_delta": r["score_delta"], "reasons": r["reasons"]}
+    out = {"available": True, "controlHits": hits, "n": len(hits)}
+    ctx.stage(node.id, out)
+    ctx.notes.append("[%s] 控盘识别 %d 只：%s" % (
+        node.id, len(hits),
+        ", ".join("%s=%s(%+d)" % (h["name"], h["label"], h["score_delta"]) for h in hits.values())))
+    return out
+
+
 @register("etf_industry_scan")
 def _etf_industry_scan_node(ctx, node, inputs):
     """ETF 全行业扫描：行业/主题 ETF → 前五重仓 → 逐股低吸打分 → topN。
@@ -7189,6 +7231,16 @@ def _etf_industry_scan_node(ctx, node, inputs):
         except (TypeError, ValueError):
             skipped.append(c6)
             continue
+        # 个股趋势闸（2026-09-30 用户需求）：避免把「无动量/破位的大市值 ETF 重仓」（如格力）
+        # 当低吸标的输出（含降级观察行 → 会被推送）。要求 收盘 ≥ MA(trendGateMA) 且 20 日动量 ≥ 阈值。
+        tg_ma = int(cfg.get("trendGateMA", 60) or 0)
+        tg_mom = float(cfg.get("trendGateMinMom20", -6.0))
+        if tg_ma > 0 and len(closes) >= tg_ma:
+            _ma_g = sum(closes[-tg_ma:]) / tg_ma
+            _mom_g = (closes[-1] / closes[-tg_ma] - 1) * 100 if closes[-tg_ma] else 0.0
+            if closes[-1] < _ma_g or _mom_g < tg_mom:
+                skipped.append(c6)
+                continue
         pos60 = None
         if len(closes) >= 21:
             hi = max(closes[-dd_win:])

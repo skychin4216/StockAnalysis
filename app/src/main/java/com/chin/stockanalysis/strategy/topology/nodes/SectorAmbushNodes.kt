@@ -62,7 +62,10 @@ class SectorAmbushSignalNode(
     private val industryOnly: Boolean = true,
     private val baseThemes: String = "宽基",
     private val excludeStar: Boolean = true,
-    private val minETF: Int = 1
+    private val minETF: Int = 1,
+    // 个股趋势闸（2026-09-30 用户需求）：现价 ≥ MA(trendGateMA) 且 20 日动量 ≥ trendGateMinMom20%
+    private val trendGateMA: Int = 60,
+    private val trendGateMinMom20: Double = -6.0
 ) : BaseNode<Any, JSONObject>("sector_ambush_signal", "热门板块埋伏信号扫描", NodeType.FACTOR_COMPUTE) {
 
     private val CYCLICAL_KEYWORDS = listOf("煤炭", "银行", "有色", "钢铁", "化工", "化肥", "航运", "港口", "水泥", "建材",
@@ -275,6 +278,14 @@ class SectorAmbushSignalNode(
             val hist = histOf[c6] ?: continue
             if (hist.size < minSnapshots + maLong) continue
             scanned++
+            // 个股趋势闸（2026-09-30 用户需求）：剔除无动量的笨重 ETF 重仓（如格力）
+            if (trendGateMA > 0 && hist.size >= trendGateMA) {
+                val closesG = hist.map { it.close }
+                val maG = closesG.takeLast(trendGateMA).sum() / trendGateMA
+                val baseG = closesG[closesG.size - trendGateMA]
+                val momG = if (baseG > 0) (closesG.last() / baseG - 1.0) * 100.0 else 0.0
+                if (closesG.last() < maG || momG < trendGateMinMom20) continue
+            }
             if (meta.name.contains("ST") || meta.name.contains("退")) continue
             val bestRank = meta.themes.minOfOrNull { rankOf[it] ?: (topSectors + 1) }
                 ?: (topSectors + 1)

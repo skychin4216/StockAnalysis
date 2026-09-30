@@ -69,6 +69,10 @@
         <param name="excludeStar" value="true" />
         <param name="embedBars" value="true" />
         <param name="barsLimit" value="140" />
+        <!-- 个股趋势闸（2026-09-30 用户需求）：现价 ≥ MA(trendGateMA) 且 20 日动量 ≥ trendGateMinMom20%
+             才入选（降级观察行同样剔除），用于剔除无动量的笨重 ETF 重仓（如格力电器）。0=关闭 -->
+        <param name="trendGateMA" value="60" />
+        <param name="trendGateMinMom20" value="-6" />
         <!-- 大盘三态自适应 -->
         <param name="marketAdapt" value="true" />
         <param name="indexCode" value="sh000300" />

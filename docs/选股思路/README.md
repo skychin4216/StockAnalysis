@@ -82,6 +82,7 @@ XML DAG 单一事实源（`app/src/main/assets/usecases/*.xml`）。口诀类经
 | 文件 | 核心思路 | 项目对应实现 |
 |---|---|---|
 | `根据大盘环境设置止损并动态调仓.md` | 大盘自适应 + 止损纪律（动态调仓→止损价算法） | `_market_context` / `adaptive_params` / `_dynamic_sell.py`（动态卖出价引擎）/ `_sl_tune` 结论 |
+| `如何识别高控盘.md` | 游资/单主力/多机构控盘识别（仅加减分不拦截） | `smalltools/_control_identify.py` / `_control_chart.py` / `_chip_dist`（筹码）/ `_inst_holdings`（机构数）/ `control_identify_pipeline.xml` |
 | `上市公司财务健康完整核查思路.md` | 财务健康核查 | `_fund_guard`（PE/PB/营收/净利/ROE/PEG） |
 | `Alpha智投_配置与运维_部署监控手册.md` | 部署运维 | `daemon_ctl` / `tasks/` / CloudStudio 部署 |
 | `institutional_breakout_guide.md` / `institutional_breakout.py` | 机构突破 | 机构突破策略（待接入 `usecase_pipeline`） |
