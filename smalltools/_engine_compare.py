@@ -2,8 +2,8 @@
 """三引擎 2020→今 回溯对比 + 统一 34 列填表。
 
 DAG 引擎   = smalltools/_bt_2020.py walk-forward（已外部跑，解析 data/_bt2020_dag.log）
-smalltools = data/选股记录与回溯/引擎实盘/pick_history_ledger.jsonl 实盘台账（2020+ 真实成交 + T+5 标签）
-CodeBuddy = data/选股记录与回溯/台账/records.jsonl（人工台账，当前仅 2026-09-30 建，无 2020 历史）
+smalltools = data/selection_records/engine_live/pick_history_ledger.jsonl 实盘台账（2020+ 真实成交 + T+5 标签）
+CodeBuddy = data/selection_records/ledger/records.jsonl（人工台账，当前仅 2026-09-30 建，无 2020 历史）
 
 输出：
   data/_engine_compare_summary.md   对比结论
@@ -248,13 +248,13 @@ def build_rows(codes_meta, quotes_cache, perf_cache, etf_map, inst_set):
 
 
 def main():
-    dag = parse_dag_log(os.path.join(ROOT, "data", "选股记录与回溯", "回溯", "bt2020_dag.log"))
-    led, nled = ledger_stats(os.path.join(ROOT, "data", "选股记录与回溯", "引擎实盘", "pick_history_ledger.jsonl"))
+    dag = parse_dag_log(os.path.join(ROOT, "data", "selection_records", "backtests", "bt2020_dag.log"))
+    led, nled = ledger_stats(os.path.join(ROOT, "data", "selection_records", "engine_live", "pick_history_ledger.jsonl"))
     etf_map = load_etf_map()
     inst_set = load_inst_set()
 
     # ── 候选池收集 ──
-    cb = [json.loads(l) for l in open(os.path.join(ROOT, "data", "选股记录与回溯", "台账", "records.jsonl"), encoding="utf-8") if l.strip()]
+    cb = [json.loads(l) for l in open(os.path.join(ROOT, "data", "selection_records", "ledger", "records.jsonl"), encoding="utf-8") if l.strip()]
     cb_meta = [dict(code=r["code"], name=r["name"], period=r.get("period", "低吸"),
                    src="CodeBuddy", note=r.get("reason", "")) for r in cb]
     # CodeBuddy T+5 回溯（数据就绪后自动生效；当前均为今日故返回 None）
@@ -294,7 +294,7 @@ def main():
 
     # ── 写 CSV ──
     import csv
-    out_csv = os.path.join(ROOT, "data", "选股记录与回溯", "回溯", "engine_compare_table.csv")
+    out_csv = os.path.join(ROOT, "data", "selection_records", "backtests", "engine_compare_table.csv")
     with open(out_csv, "w", encoding="utf-8-sig", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=COLS)
         w.writeheader()
@@ -325,7 +325,7 @@ def main():
             n, wr, pl, avg = led[p]
             L.append("| %s | %d | %.1f%% | %.2f | %.2f%% |" % (p if p != "__all__" else "全部", n, wr, pl, avg))
     L.append("")
-    L.append("## 三、CodeBuddy 人工台账（data/选股记录与回溯/台账/records.jsonl）")
+    L.append("## 三、CodeBuddy 人工台账（data/selection_records/ledger/records.jsonl）")
     L.append("")
     L.append("- 当前台账共 **%d 只**，但**日期全部为 2026-09-30（今日新建）**，无 2020 起历史成交记录。" % len(cb))
     L.append("- 因此**无法对其做\"从 2020 回溯\"**；首笔 T+5 结果需等到 2026-10-13 之后才能回填。")
@@ -350,7 +350,7 @@ def main():
     L.append("> 「趋势图」列标注可生成 PNG（逐票渲染需额外脚本）。KDJ 已给 K/D/J 三值。")
 
     md = "\n".join(L) + "\n"
-    out_md = os.path.join(ROOT, "data", "选股记录与回溯", "回溯", "engine_compare_summary.md")
+    out_md = os.path.join(ROOT, "data", "selection_records", "backtests", "engine_compare_summary.md")
     open(out_md, "w", encoding="utf-8").write(md)
     print(md)
     print("\nCSV -> %s" % out_csv)

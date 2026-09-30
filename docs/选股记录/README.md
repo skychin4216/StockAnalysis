@@ -7,8 +7,8 @@
 
 | 来源 | 存储位置 | 复盘工具 |
 |---|---|---|
-| **daemon 引擎自动选股** | `data/选股记录与回溯/引擎实盘/_pick_ledger.jsonl`（每天一条，含 picks） + 归档 `data/选股记录与回溯/引擎实盘/pick_history_ledger.jsonl` | `python smalltools/_review_tools.py pick` |
-| **CodeBuddy 人工板块筛选**（本台账） | `data/选股记录与回溯/台账/records.jsonl` | `python smalltools/_pick_journal.py review` |
+| **daemon 引擎自动选股** | `data/selection_records/engine_live/_pick_ledger.jsonl`（每天一条，含 picks） + 归档 `data/selection_records/engine_live/pick_history_ledger.jsonl` | `python smalltools/_review_tools.py pick` |
+| **CodeBuddy 人工板块筛选**（本台账） | `data/selection_records/ledger/records.jsonl` | `python smalltools/_pick_journal.py review` |
 
 - daemon 存的是**引擎按 XML DAG 自动跑出的精选**；本台账存的是**我按你指令临时做的板块扫描**（多走新浪日K回退 + 量价/缩量/距高 人工打分），两者性质不同，互不覆盖。
 - `review --merge-daemon` 可把两边合并成一张统一复盘表。
@@ -27,7 +27,7 @@
    python smalltools/_pick_journal.py review            # 全部
    python smalltools/_pick_journal.py review --merge-daemon   # 合并引擎选股
    ```
-   复盘结果写 `data/选股记录与回溯/复盘/review_YYYY-MM-DD.md`。
+   复盘结果写 `data/selection_records/reviews/review_YYYY-MM-DD.md`。
 
 ## records.jsonl 字段
 

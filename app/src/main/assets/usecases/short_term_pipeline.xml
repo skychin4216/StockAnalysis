@@ -114,7 +114,7 @@
             改 belowCost=avg 期望更高 +2.25%/盈亏比3.48，但通过率仅约 7%）
          ② 否决：低波动/无动量/缩量/深回调/20日大跌/高开过多
          ③ 加分：放量/强动量/贴新高/连涨/小幅低开 -->
-    <Node id="n_d5gate" name="D5数据闸门" module="d5_gate">
+    <Node id="n_d5gate" name="短线买点质量闸门" module="d5_gate">
       <config>
         <param name="sourceNode" value="n_mf_consol" />
         <param name="belowCost" value="main" />
@@ -328,7 +328,7 @@
       <TargetPortId>0</TargetPortId>
     </Link>
 
-    <!-- Layer 6 → 6.5: 主力建仓+机构资金加权 → D5数据闸门（水下成本线 + 六项否决 + 加分） -->
+    <!-- Layer 6 → 6.5: 主力建仓+机构资金加权 → 短线买点质量闸门（水下成本线 + 六项否决 + 加分） -->
     <Link>
       <SourceNodeId>n_mf_consol</SourceNodeId>
       <SourcePortId>0</SourcePortId>
@@ -336,7 +336,7 @@
       <TargetPortId>0</TargetPortId>
     </Link>
 
-    <!-- Layer 6.5 → 7: D5数据闸门 → AI精选（加权信号上做最终裁切 take 5） -->
+    <!-- Layer 6.5 → 7: 短线买点质量闸门 → AI精选（加权信号上做最终裁切 take 5） -->
     <Link>
       <SourceNodeId>n_d5gate</SourceNodeId>
       <SourcePortId>0</SourcePortId>

@@ -107,7 +107,7 @@
          此前 D5 对生产零影响。本节点为**软模式** veto=false：不硬否决，
          通过者 +bonus、未通过者 -penalty(0) 全部保留，交给下游 n_ai 排序。
          依据：干净隔离证明硬否决丢掉的票(FAIL)前向收益反而优于通过的(PASS)。 -->
-    <Node id="n_d5gate" name="D5数据闸门" module="d5_gate">
+    <Node id="n_d5gate" name="短线买点质量闸门" module="d5_gate">
       <config>
         <param name="sourceNode" value="n_finance" />
         <param name="belowCost" value="main" />

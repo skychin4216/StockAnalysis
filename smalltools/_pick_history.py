@@ -25,7 +25,7 @@ from _full_cycle_backtest import load_cache  # noqa: E402
 
 RECORD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_records")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # StockAnalysis/
-LEDGER_DIR = os.path.join(ROOT, "data", "选股记录与回溯", "引擎实盘")
+LEDGER_DIR = os.path.join(ROOT, "data", "selection_records", "engine_live")
 LEDGER = os.path.join(LEDGER_DIR, "pick_history_ledger.jsonl")
 HORIZON = 5
 

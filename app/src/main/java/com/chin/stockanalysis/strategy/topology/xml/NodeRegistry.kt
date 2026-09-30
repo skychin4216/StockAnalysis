@@ -72,7 +72,7 @@ object NodeRegistry {
             val period = config["holdingPeriod"] ?: "SHORT"
             com.chin.stockanalysis.strategy.topology.nodes.AncestralRulesNode(holdingPeriod = period)
         }
-        // 2026-09-27 D+5 数据修正版买点闸门（Python 端 usecase_pipeline._d5_gate 同构）
+        // 2026-09-27 短线买点质量闸门（d5_gate，即 D+5 数据修正版买点闸门；Python 端 usecase_pipeline._d5_gate 同构）
         //   ① 水下：现价 < 市场加权平均买入价(avg)/主力成本(main)  ← 实测期望 +1.34%→+2.25%
         //   ② 否决：低波动/无动量/缩量/深回调/20日大跌/高开过多
         //   ③ 加分：放量/强动量/贴新高/连涨/小幅低开

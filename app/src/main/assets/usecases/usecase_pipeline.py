@@ -1379,7 +1379,7 @@ def _d5_avg_cost(snaps, window=120, half_life=60):
 
 @register("d5_gate")
 def _d5_gate(ctx, node, inputs):
-    """D+5 数据修正版买点闸门（2026-09-27 新增，超短/短线专用）。
+    """短线买点质量闸门（d5_gate，即 D+5 数据修正版买点闸门，2026-09-27 新增，超短/短线专用）。
 
     依据 smalltools/_feature_mining.py 在 24435 笔历史台账上的挖掘结果：
       · 硬否决：低波动死股 / 无动量 / 缩量 / 深回调 / 大跌票 / 高开过多
@@ -1473,7 +1473,7 @@ def _d5_gate(ctx, node, inputs):
     ctx.stage(node.id, out)
     _rg = (" · 熊市闸门[开·压制中]" if (regime_guard and mkt_down)
            else (" · 熊市闸门[开·平稳]" if regime_guard else ""))
-    ctx.notes.append("[%s] 🚦 D5数据闸门[%s] %d/%d（否决 %d 只）%s"
+    ctx.notes.append("[%s] 🚦 短线买点质量闸门[%s] %d/%d（否决 %d 只）%s"
                      % (node.id, mode, len(out), len(pool), dropped, _rg))
     return out
 
@@ -3867,7 +3867,7 @@ def _etf_flow_leader(ctx, node, inputs):
     try:
         import os as _os
         import _daily_intel as _di
-        # _di.LEDGER = data/选股记录与回溯/引擎实盘/_pick_ledger.jsonl → 上溯到项目根 data/
+        # _di.LEDGER = data/selection_records/engine_live/_pick_ledger.jsonl → 上溯到项目根 data/
         _root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_di.LEDGER)))
         with open(_os.path.join(_root, "data", "board_index.json"),
                   encoding="utf-8") as _f:

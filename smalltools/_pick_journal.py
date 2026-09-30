@@ -2,8 +2,8 @@
 """CodeBuddy 人工板块筛选台账（ad-hoc 选股记录 + 复盘）。
 
 与 daemon 引擎选股互补、不冲突：
-  - daemon 自动选股  -> data/选股记录与回溯/引擎实盘/_pick_ledger.jsonl + data/选股记录与回溯/引擎实盘/pick_history_ledger.jsonl（_review_tools.cmd_pick 复盘）
-  - 本台账(人工筛选) -> data/选股记录与回溯/台账/records.jsonl（CodeBuddy 对某板块做左侧/主题筛选时落档）
+  - daemon 自动选股  -> data/selection_records/engine_live/_pick_ledger.jsonl + data/selection_records/engine_live/pick_history_ledger.jsonl（_review_tools.cmd_pick 复盘）
+  - 本台账(人工筛选) -> data/selection_records/ledger/records.jsonl（CodeBuddy 对某板块做左侧/主题筛选时落档）
 
 用法：
   python smalltools/_pick_journal.py add   --file data/_tmp_cb_picks.json
@@ -22,11 +22,11 @@ import os, sys, json, time, argparse, datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-DOCS = os.path.join(ROOT, "data", "选股记录与回溯", "台账")
+DOCS = os.path.join(ROOT, "data", "selection_records", "ledger")
 RECORDS = os.path.join(DOCS, 'records.jsonl')
 STORE = os.path.join(ROOT, 'data', 'kline_store.json')
 SNAP = os.path.join(ROOT, 'data', '_market_snapshot.json')
-DAEMON_LEDGER = os.path.join(HERE, "..", "data", "选股记录与回溯", "引擎实盘", "_pick_ledger.jsonl")
+DAEMON_LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
 
 _store = None
 _snap = None
@@ -330,7 +330,7 @@ def cmd_review(args):
     print('复盘 -> %s' % mp)
     if args.png:
         from _table_img import render_table
-        png = os.path.join(ROOT, "data", "选股记录与回溯", "复盘", "review_%s.png" % today)
+        png = os.path.join(ROOT, "data", "selection_records", "reviews", "review_%s.png" % today)
         render_table("选股复盘 %s（T+1/3/5 涨红跌绿）" % today, header, table_rows, png,
                      cell_colors=cell_colors, note="涨红跌绿；— 暂无未来K线或数据缺失")
         print('复盘PNG -> %s' % png)
@@ -388,7 +388,7 @@ def cmd_quality(args):
 
     评估每只"左侧低吸"质量：深跌程度(入选日距60高%)、超卖(RSI)、是否水下
     (低于筹码均成本)、是否兑现(T+1/3/5 与浮盈亏)。输出 MD + 带色块 PNG 到
-    data/选股记录与回溯/复盘/，按质量分降序。
+    data/selection_records/reviews/，按质量分降序。
     """
     recs = load_records()
     if args.theme:
@@ -430,7 +430,7 @@ def cmd_quality(args):
     md += '|' + '---|' * len(header) + '\n'
     for row in rows:
         md += '| ' + ' | '.join(row) + ' |\n'
-    out_dir = os.path.join(ROOT, "data", "选股记录与回溯", "复盘")
+    out_dir = os.path.join(ROOT, "data", "selection_records", "reviews")
     os.makedirs(out_dir, exist_ok=True)
     mp = os.path.join(out_dir, '左侧低吸质量_%s.md' % today)
     open(mp, 'w', encoding='utf-8').write(md)

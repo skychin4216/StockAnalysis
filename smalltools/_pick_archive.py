@@ -40,7 +40,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)                      # 仓库根
 RECORD_DIR = os.path.join(HERE, "_records")
-PICK_LEDGER = os.path.join(HERE, "..", "data", "选股记录与回溯", "引擎实盘", "_pick_ledger.jsonl")
+PICK_LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
 LEDGER_DIR = os.path.join(ROOT, "data", "pick_history")
 LEDGER = os.path.join(LEDGER_DIR, "ledger.jsonl")
 LOG_DIR = os.path.join(ROOT, "data", "logs")
