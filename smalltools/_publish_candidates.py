@@ -5529,6 +5529,33 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                             log("✓ 板块资金流已固化 %d 个板块 → data/_sector_flow_daily.json" % _n)
                         except Exception as e:  # noqa: BLE001
                             log("板块资金流固化跳过（不阻塞）：%s %s" % (type(e).__name__, e))
+                        # 2026-09-30：收盘复盘后自动算「台账∩引擎」交集（refine），随总结推微信+邮件
+                        try:
+                            import subprocess as _sp
+                            _rd = _sp.run([sys.executable, os.path.join(HERE, "_pick_journal.py"),
+                                           "refine"], cwd=HERE, capture_output=True,
+                                          text=True, encoding="utf-8", errors="replace")
+                            _refine_txt = (_rd.stdout or "").strip()
+                            if _rd.returncode != 0:
+                                log("refine 退出码=%d：%s" % (_rd.returncode, (_rd.stderr or "").strip()[:200]))
+                            if _refine_txt:
+                                _rtitle = "📒 台账∩引擎(refine) %s" % datetime.date.today().strftime("%Y-%m-%d")
+                                log("✓ 台账∩引擎(refine) 完成：")
+                                for _l in _refine_txt.splitlines():
+                                    log("    " + _l)
+                                _rcfg = load_notify_cfg()
+                                try:
+                                    _push_wechat(_rtitle, _refine_txt, _rcfg)
+                                except Exception as _e1:  # noqa: BLE001
+                                    log("refine 微信推送失败（不阻塞）：%s" % _e1)
+                                try:
+                                    push_channel.push_email_mirror(_rtitle, _refine_txt, None, _rcfg)
+                                except Exception as _e2:  # noqa: BLE001
+                                    log("refine 邮件镜像失败（不阻塞）：%s" % _e2)
+                            else:
+                                log("refine 无输出（跳过推送）")
+                        except Exception as e:  # noqa: BLE001
+                            log("refine 执行失败（不阻塞）：%s %s" % (type(e).__name__, e))
                     else:
                         # 2026-09-24 修复：复盘推送失败加次数上限，避免非交易时段无限重试刷屏
                         _rev_retry_flag = os.path.join(
