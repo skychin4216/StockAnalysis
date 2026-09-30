@@ -19,7 +19,7 @@ docs/选股思路/
 
 | 文件 | 核心思路 | 项目对应实现 |
 |---|---|---|
-| `板块舆情评分智能体.md` | 板块情绪/舆情打分 | `_sentiment_factor.py` / `sector_ambush` 热度 |
+| `板块分析思路.md` §3.4 | 板块热度/舆情评分（原板块舆情评分智能体已并入） | `_sentiment_factor.py` / `sector_ambush` 热度 |
 | `主力資金動向判斷.md` | 主力资金流向判定 | `_main_force.py` / `_stock_fundflow.py` |
 | `国家队资金.md` | 国家队/汇金动向 | `national_etf_share`（国家队 ETF 份额节点） |
 | `机构持续加仓自动选股池.md` | 机构增持保送 | `inst_buy_recent`（`InstBuyRecentNode` + `_inst_buy_recent.py`） |
