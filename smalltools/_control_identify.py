@@ -3,20 +3,27 @@
 控盘识别（2026-09-30）
 ================================================================================
 用途：对「四周期(三周期)+ETF全行业扫描+ETFtop5」选股方案产出的股票并集，
-      逐只识别其参与性质 —— 游资主导 / 单主力控盘 / 多机构·多主力共持 / 无控盘(分散)，
+      逐只识别其参与性质（据 如何识别高控盘.txt 思路）：
+        高控盘(单主力)      —— 小盘/微盘 + 筹码高度集中，单一主力能左右股价（我们想找的）
+        机构票(多资金分散)  —— 大盘股，多家机构各自为战，按 txt 不算"控盘"
+        游资主导            —— 小市值 + 高换手/涨停，快进快出（非控盘）
+        多主力博弈(非控盘)  —— 高换手对峙+套牢重，两主力互掐
+        无控盘(分散)
       并给出**加减分（不拦截）**，供下游 generate_orders 在总分上微调。
 
 数据来源：
   - 候选并集：data/_inst_pool.json（五段选股产物，含三周期/ETF全行业/ETFtop5）
+              + smalltools/_last_publish.json（prepared/groups/etf_holdings.top）
   - K线/量价：data/kline_store.json
   - 实时市值/换手：data/_market_snapshot.json
-  - 机构持仓：data/_inst_holdings.json（十大流通股东，按 type 计机构数）
+  - 机构持仓：data/_inst_holdings.json（pool[].n_funds，机构类股东数）
   - 筹码分布：smalltools/_chip_dist.compute（获利盘/套牢盘/主力成本）
 
 识别逻辑（见 docs/选股思路/如何识别高控盘.md）：
-  游资   = 小市值(<120亿) + 高换手(>5%)或近60日≥2涨停或宽振幅(>12%) → 快进快出小资金
-  机构   = _inst_holdings 中机构类股东数；>=3 → 多机构共持；1~2 → 单主力/机构控盘
-  控盘度 = 低换手+窄幅+OBV上扬+获利盘高+套牢低+主力成本在现价下方(获利持仓)
+  高控盘 = 小盘/微盘(<150亿) + 低换手+窄幅+OBV上扬+获利盘高+套牢低+主力成本在现价下方(筹码集中)
+  机构票 = 市值≥1000亿 → 多家资金各自为战，非单一主力，按 txt 不算"控盘"
+  游资   = 小市值(<150亿) + 高换手(>5%)/近60日≥2涨停/宽振幅(>12%) → 快进快出
+  两主力互掐 = 高换手(>4%)但对峙(近5日|涨|<3%) + 套牢重(>40%) → 非控盘
 输出：data/_control_identify.jsonl（code,name,label,score_delta,features,reasons）
 """
 import json
@@ -88,7 +95,7 @@ def classify(code, store, snap, inst):
     n_fund, _ = _inst_count(code)
 
     reasons = []
-    # 控盘度
+    # 控盘度（筹码集中度，0~6）
     ctrl = 0
     if avg_turn < 2.5:
         ctrl += 1; reasons.append("低换手(筹码锁定)")
@@ -103,21 +110,36 @@ def classify(code, store, snap, inst):
     if main_above is False:
         ctrl += 1; reasons.append("主力成本在现价下方(获利持仓)")
 
-    # 游资判定
-    is_retail = (mc and mc < 120) and (avg_turn > 5 or up_lim >= 2 or amp20 > 12)
+    # 近5日走势（判断是否两主力互掐/对峙）
+    chg5 = (closes[-1] / closes[-6] - 1) * 100 if len(closes) >= 6 else 0.0
 
-    if is_retail:
+    # 三类边界（据 如何识别高控盘.txt 思路）
+    # 游资：小市值 + 高波动快进快出
+    is_retail = (mc and mc < 150) and (avg_turn > 5 or up_lim >= 2 or amp20 > 12)
+    # 两主力互掐：高换手但对峙（价格不动）+ 套牢重/筹码散 → 非控盘
+    two_fight = (avg_turn > 4) and (abs(chg5) < 3) and (trapped is not None and trapped > 0.4)
+    SMALL_CAP = 150  # 小盘/微盘阈值（高控盘通常在此区间，单一主力能左右股价）
+
+    if mc and mc >= 1000:
+        # 大盘/中大 = 机构票（多家资金各自为战），按 txt 不算"控盘"
+        label, delta = "机构票(多资金分散)", +1
+        reasons.append("大盘股=机构票，多家资金各自为战，非单一主力控盘")
+    elif is_retail:
         label, delta = "游资主导", -2
-        reasons.append("小市值+高波动→游资快进快出")
-    elif n_fund >= 3:
-        label, delta = "多机构·多主力共持", +3
-        reasons.append("机构类股东≥3（北向/公募/社保/险资等共持）")
-    elif n_fund in (1, 2):
-        label, delta = "单主力/机构控盘", +2
-        reasons.append("机构类股东%d只" % n_fund)
-    elif ctrl >= 4:
-        label, delta = "单主力控盘(筹码集中)", +2
-        reasons.append("筹码高度集中(控盘度%d/6)" % ctrl)
+        reasons.append("小市值+高波动→游资快进快出（非控盘）")
+    elif two_fight:
+        label, delta = "多主力博弈(非控盘)", 0
+        reasons.append("高换手对峙+套牢重→两主力互掐，非控盘")
+    elif mc and mc < SMALL_CAP and ctrl >= 4:
+        # 小盘/微盘 + 筹码高度集中 = 单一主力吃货/锁仓（高控盘）
+        label, delta = "高控盘(单主力)", +3
+        reasons.append("小盘/微盘+筹码集中(控盘度%d/6)→单一主力能左右股价" % ctrl)
+    elif ctrl >= 5 and (not mc or mc < 600):
+        label, delta = "高控盘(单主力)", +3
+        reasons.append("筹码高度集中(控盘度%d/6)→单一主力控盘" % ctrl)
+    elif mc and mc < SMALL_CAP:
+        label, delta = "无控盘(分散)", 0
+        reasons.append("小盘但控盘度%d/6→游资/散户博弈，非控盘" % ctrl)
     else:
         label, delta = "无控盘(分散)", 0
         reasons.append("控盘度%d/6，无机构背书" % ctrl)
@@ -182,7 +204,14 @@ def _union_codes():
 
 def main():
     store, snap, inst, pool = _load()
-    codes = _union_codes()
+    if "--small" in sys.argv:
+        # 全小盘(<150亿)扫描：专门猎「高控盘(单主力)」小票（四周期/ETF 选股方案偏大盘，并集里多无此类的）
+        codes = [c for c in store
+                 if isinstance(store[c], dict) and store[c].get("snaps")
+                 and (snap.get(c, {}).get("mv_total_yi") or 0) < 150]
+        print("== 全小盘(<150亿)扫描模式 ==")
+    else:
+        codes = _union_codes()
     rows = []
     for c in codes:
         r = classify(c, store, snap, inst)
