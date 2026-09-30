@@ -4312,7 +4312,7 @@ def _run_script(script, log=print, stop_check=None, extra=None):
         return False
 
 
-def _push_market_image(log=print, days=125, data=None, pct=True, text=None):
+def _push_market_image(log=print, days=125, data=None, pct=True, dev=False, text=None):
     """生成并推送「大盘4指数图」（企微 image；失败仅留痕，不影响文本推送）。
 
     窗起点默认锚定到数据最新年份的 3 月 1 日（2026-09-30 用户要求：从 3 月份开始统计、
@@ -4325,7 +4325,9 @@ def _push_market_image(log=print, days=125, data=None, pct=True, text=None):
     """
     try:
         import _index_market_chart as imc
-        if pct:
+        if dev:
+            ok, png = imc.render_deviation_png(data=data)
+        elif pct:
             ok, png = imc.render_pct_png(data=data)
         else:
             ok, png = imc.render_png(data=data)
@@ -4351,7 +4353,7 @@ def _push_market_image(log=print, days=125, data=None, pct=True, text=None):
         return False
 
 
-def _email_index_charts(title, cfg, data=None, days=125):
+def _email_index_charts(title, cfg, data=None, days=125, dev=True):
     """把「大盘4指数图」两张（归一化涨跌幅折线 + 同轴真实点位日K蜡烛）作为 QQ 邮箱附件发出，
     正文贴四指数强弱结论（与微信群同源）。失败仅留痕，不影响文本推送。
     2026-09-29 用户需求：盘前前瞻 / 盘中总结 / 收盘总结 均附带该图（与收盘复盘邮件一致）。"""
@@ -4361,14 +4363,19 @@ def _email_index_charts(title, cfg, data=None, days=125):
             data = imc.refresh()
         ok1, png_pct = imc.render_pct_png(data=data)
         ok2, png = imc.render_png(data=data)
+        attachments = [png_pct, png]
+        if dev:
+            ok3, png_dev = imc.render_deviation_png(data=data)
+            if ok3:
+                attachments.append(png_dev)
         if not (ok1 and ok2):
             return False
-        body = "大盘四指数图（① 起点归一化涨跌幅折线 ② 同轴真实点位日K蜡烛）见附件。\n\n"
+        body = "大盘四指数图（① 起点归一化涨跌幅折线 ② 同轴真实点位日K蜡烛 ③ 科创50/创业板 vs 上证相对偏离）见附件。\n\n"
         try:
             body += imc.verdict_text(table=False, data=data)
         except Exception:  # noqa: BLE001
             pass
-        return push_channel._push_qqmail(title, body, cfg, attachments=[png_pct, png])
+        return push_channel._push_qqmail(title, body, cfg, attachments=attachments)
     except Exception as e:  # noqa: BLE001
         ops_note("index_email_error", repr(e))
         return False
@@ -4997,9 +5004,10 @@ def _push_eod_summary(dry, use_ctx, log):
                 _idata = None
             _push_market_image(log=log, data=_idata, pct=True)
             _push_market_image(log=log, data=_idata, pct=False)
+            _push_market_image(log=log, data=_idata, dev=True)
             # 2026-09-29 用户需求：收盘总结邮件也附两张大盘指数图（与盘前/盘中一致）
             try:
-                _email_index_charts("📅 收盘总结 %s" % asof, cfg, data=_idata)
+                _email_index_charts("📅 收盘总结 %s" % asof, cfg, data=_idata, dev=True)
             except Exception as _e:  # noqa: BLE001
                 log("收盘指数图邮件发送失败（不阻塞）: %s" % _e)
         return ok_txt
@@ -5098,7 +5106,7 @@ def _push_lunch_summary(dry, use_ctx, log):
         ok_txt = _push_wechat("☀️ 盘中总结 %s" % asof, content, load_notify_cfg())
         # 2026-09-29 用户需求：盘中总结邮件也附两张大盘指数图（归一化 + 同轴日K）
         try:
-            _email_index_charts("☀️ 盘中总结 %s" % asof, load_notify_cfg())
+            _email_index_charts("☀️ 盘中总结 %s" % asof, load_notify_cfg(), dev=True)
         except Exception as _e:  # noqa: BLE001
             log("盘中指数图邮件发送失败（不阻塞）: %s" % _e)
         return ok_txt

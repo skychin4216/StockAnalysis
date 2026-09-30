@@ -44,6 +44,7 @@ COLORS = {
 }
 PNG_PATH = os.path.join(HERE, "data", "大盘指数图_真实点位日K蜡烛.png")
 PCT_PNG_PATH = os.path.join(HERE, "data", "大盘指数图_归一化涨跌幅.png")
+DEV_PNG_PATH = os.path.join(HERE, "data", "大盘指数图_相对偏离.png")
 CACHE_PATH = os.path.join(HERE, "data", "_index_market.json")
 MAX_KEEP = 600           # 本地缓存每指数最多保留根数（支持 1 年 K 线 250 根）
 RET_NATURAL_DAYS = 620   # 每次在线拉取的自然日跨度（≈250+ 个交易日，满足 --days 250）
@@ -541,6 +542,109 @@ def render_pct_png(out=None, days=DEFAULT_DAYS, data=None, start=None):
         return _draw_pct_png(window, series, out), out
     except Exception as e:  # noqa: BLE001
         print("归一化折线图生成失败:", type(e).__name__, e)
+        return False, out
+
+
+def _draw_deviation_png(window, series, out):
+    """把 (window, series) 画成「科创50/创业板/沪深300 相对上证累计偏离」折线 PNG。
+
+    series 中每项含 devs（已算好的每日相对上证累计偏离%，起点均为 0）。
+    > +10% 红线(REDUCE 科技超买)，< -8% 绿线(ADD 科技超卖)，直接看风格背离。
+    与 usecase_pipeline._index_deviation 节点同源（窗口=全量公共日、起点归一化到100），此图为其可视化。
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei"]
+    plt.rcParams["axes.unicode_minus"] = False
+
+    n = len(window)
+    if n < 10:
+        print("指数数据不足，跳过偏离图")
+        return False
+    fig, ax = plt.subplots(figsize=(17, 9), dpi=180)
+    xs = list(range(n))
+    # 阈值线（与 index_deviation 节点 thrHot=+10 / thrCold=-8 一致）
+    ax.axhline(10, color="#E53935", lw=1.2, ls="--", alpha=0.7, zorder=2)
+    ax.axhline(-8, color="#2E7D32", lw=1.2, ls="--", alpha=0.7, zorder=2)
+    ax.text(0, 10.5, "REDUCE 科技超买 (+10%)", color="#E53935", fontsize=12, fontweight="bold")
+    ax.text(0, -8.8, "ADD 科技超卖 (-8%)", color="#2E7D32", fontsize=12, fontweight="bold")
+    for ser in series:
+        devs = ser.get("devs") or []
+        if len(devs) != n:
+            continue
+        col = ser["color"]
+        ax.plot(xs, devs, color=col, lw=2.0, zorder=3)
+        last = devs[-1]
+        ax.plot([n - 1], [last], "o", color=col, ms=6, zorder=5)
+        ax.annotate("  %s %+.2f%%" % (ser["label"], last),
+                    xy=(n - 1, last), xytext=(10, 0), textcoords="offset points",
+                    color=col, fontsize=13.5, fontweight="bold",
+                    va="center", ha="left", zorder=6)
+    ax.axhline(0, color="#616161", lw=1.2, ls=":", alpha=0.6, zorder=1)
+    ax.set_xlim(-1.5, n + 13)
+    ax.set_xlabel("交易日（自 %s 起，共 %d 日）" % (window[0], n), fontsize=12)
+    ax.yaxis.set_major_formatter(
+        matplotlib.ticker.FuncFormatter(lambda v, _p: "%+.1f%%" % v))
+    ax.set_ylabel("相对上证累计偏离（百分点）", fontsize=13)
+    ax.set_title("科创50/创业板/沪深300 vs 上证 相对强弱偏离（风格背离）截至 %s"
+                 % window[-1], fontsize=16, loc="left")
+    ax.grid(alpha=0.3, lw=0.7, ls=":")
+    tick_step = max(1, n // 9)
+    ax.set_xticks(list(range(0, n, tick_step)))
+    ax.set_xticklabels([window[i][5:] for i in range(0, n, tick_step)], fontsize=11)
+    fig.tight_layout(rect=(0, 0.02, 1, 1))
+    fig.savefig(out, dpi=fig.dpi)
+    plt.close(fig)
+    print("相对偏离图已生成: %s (%d 日, %s)" % (out, n, window[-1]))
+    return True
+
+
+def render_deviation_png(out=None, data=None):
+    """生成「科创50/创业板/沪深300 vs 上证 相对强弱偏离」折线图。
+
+    与 usecase_pipeline._index_deviation 节点同源口径：取四指数全量公共交易日窗口，
+    各指数自最早公共日归一化到 100，偏离 = 科技指数归一值 − 上证归一值（百分点）。
+    data 传现成 refresh() 结果时不再联网（与正文同源）。返回 (ok, png_path)。
+    """
+    out = out or DEV_PNG_PATH
+    try:
+        if data is None:
+            data = refresh()
+        base, tech_idx = "sh000001", ["sh000688", "sz399006", "sh000300"]
+        sers, common = {}, None
+        for cid in [base] + tech_idx:
+            snaps = (data.get(cid) or {}).get("snaps") or []
+            if not snaps:
+                continue
+            dmap = {s["date"]: s["close"] for s in snaps if s.get("close")}
+            sers[cid] = dmap
+            common = set(dmap) if common is None else (common & set(dmap))
+        if not sers or base not in sers or not common:
+            print("指数数据不足，跳过偏离图")
+            return False, out
+        dates = sorted(common)
+        norm = {}
+        for cid, dmap in sers.items():
+            c0 = dmap[dates[0]]
+            if not c0:
+                continue
+            norm[cid] = [dmap[d] / c0 * 100.0 for d in dates]
+        base_n = norm.get(base)
+        if not base_n:
+            return False, out
+        plot = []
+        for cid in tech_idx:
+            if cid not in norm:
+                continue
+            name = next((nm for c, nm in INDEXES if c == cid), cid)
+            devs = [norm[cid][i] - base_n[i] for i in range(len(dates))]
+            plot.append({"label": name, "color": COLORS.get(name, "#1976D2"), "devs": devs})
+        if not plot:
+            return False, out
+        return _draw_deviation_png(dates, plot, out), out
+    except Exception as e:  # noqa: BLE001
+        print("相对偏离图生成失败:", type(e).__name__, e)
         return False, out
 
 
