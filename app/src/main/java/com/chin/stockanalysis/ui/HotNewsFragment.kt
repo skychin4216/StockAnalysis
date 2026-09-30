@@ -43,12 +43,26 @@ class HotNewsFragment : Fragment() {
     private var showingSectors = true
     private var showingGlobal = false
 
-    /** 国际视野关键词：美股研报机构 + 国际名人 + 经济政治（复用现有 news_factors 的 tags 过滤） */
+    /** 国际视野关键词：美股研报机构 + 国际名人 + 经济政治（复用 news_factors 的 tags/sector/title 过滤）。
+     *  覆盖「政经 + 名人（可能影响经济与股市的言论）」；末尾的 政经/名人/国际 是 GlobalNewsCollector 打的标签，
+     *  确保该类新闻稳定进入国际视野 Tab。 */
     private val GLOBAL_KEYWORDS = listOf(
+        // 美股研报机构
         "机构研报", "高盛", "摩根", "桥水", "美银", "瑞银", "野村", "花旗", "摩根士丹利",
+        "摩根大通", "德意志", "巴克莱", "汇丰", "瑞信", "大摩", "小摩",
+        // 科技名人 / 大行
         "英伟达", "黄仁勋", "特斯拉", "马斯克", "苹果", "库克", "谷歌", "微软", "亚马逊",
-        "巴菲特", "索罗斯", "达利欧", "贝索斯", "拜登", "特朗普", "美联储", "白宫", "关税",
-        "央行", "经济", "政治", "财政", "通胀", "加息", "降息", "利率", "GDP", "就业", "地缘"
+        "Meta", "脸书", "OpenAI", "Anthropic", "软银", "孙正义", "巴菲特", "索罗斯",
+        "达利欧", "贝索斯", "段永平",
+        // 政经人物
+        "拜登", "特朗普", "白宫", "美联储", "鲍威尔", "耶伦", "财政部", "国务院", "央行",
+        "欧央行", "拉加德", "日本央行", "植田", "普京", "泽连斯基",
+        // 宏观 / 政经主题
+        "经济", "政治", "财政", "通胀", "加息", "降息", "利率", "GDP", "就业", "地缘",
+        "关税", "贸易战", "制裁", "汇率", "美元", "人民币", "非农", "议息", "衰退",
+        "危机", "战争", "冲突", "原油", "黄金", "避险",
+        // GlobalNewsCollector 打的标签（保底命中）
+        "政经", "名人", "国际"
     )
 
     /** 当前选中项 */
@@ -244,6 +258,8 @@ class HotNewsFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             if (forceRefresh) {
                 try { com.chin.stockanalysis.news.TopInstitutionNewsCollector(requireContext()).updateIfNeeded(forceRefresh = true) } catch (_: Exception) {}
+                // 国际视野补政经 + 名人（新浪 7x24，PC 沙箱网络被墙，改由手机端直拉；PC 离线也能看）
+                try { com.chin.stockanalysis.news.GlobalNewsCollector(requireContext()).updateIfNeeded() } catch (_: Exception) {}
             }
             val all = withContext(Dispatchers.IO) {
                 try { StockDatabase.getInstance(requireContext()).newsFactorDao().getAllActive(300) } catch (_: Exception) { emptyList() }
