@@ -40,7 +40,7 @@ docs/选股思路/
 | `五智能体协作完整版.md` | 多智能体协作 | `usecase_pipeline` DAG 节点编排 |
 | `全流程闭环 周期性规律和趋势图判断.md` | 周期规律/趋势图 | `_market_context` / `_session_factor` |
 | `核心股池和龍頭股更新方案.md` | 股池/龙头维护 | `data/_inst_pool.json` + `_cybc_pool.py` |
-| `选股参考.md` / `精准优选策略.md` | 选股后处理/提纯 | `signal_merge` / `_pick_archive` |
+| `精准优选策略.md` | 选股后处理/提纯 | `signal_merge` / `_pick_archive` |
 | `docs/选股思路/选股口诀.md` | 经验口诀（硬否决/加分） | `d5_gate`（`veto=false` 软模式）、`idiom` 节点 |
 
 **整合要点**：所有「筛选系统 / 决策框架 / 智能体编排」本质都是 DAG 节点组合，已统一为
