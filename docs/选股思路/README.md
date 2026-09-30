@@ -38,6 +38,7 @@ docs/选股思路/
 | `三层分级筛选系统.md` | 初筛→精选→终审 | `usecase_pipeline.py` 三态变体链（bullish/oscillation/bearish） |
 | `全周期投研交易决策系统V2.md` | 全周期决策框架 | 四周期（超短/短/中/长）× 三态路由 |
 | `五智能体协作完整版.md` | 多智能体协作 | `usecase_pipeline` DAG 节点编排 |
+| `策略体系完整分析.md` | 系统架构/引擎实现剖析（唯一维护文件） | `QuantFragmentBase`/`StockCheckPipeline`/`AutoSellEngine`/`TTradeEngine` + `usecases/*.xml` |
 | `全流程闭环 周期性规律和趋势图判断.md` | 周期规律/趋势图 | `_market_context` / `_session_factor` |
 | `核心股池和龍頭股更新方案.md` | 股池/龙头维护 | `data/_inst_pool.json` + `_cybc_pool.py` |
 | `选股思路.md` §2/§3.2/§6 | 精选/提纯方法论（财务排雷·PE失真拆解·顶背离规避·仓位纪律） | `signal_merge` / `_pick_archive` |
