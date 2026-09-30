@@ -3263,7 +3263,7 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
     if dag and (dag.get("result") or {}):
         res = dag.get("result") or {}
         bucket = {"短线": [], "中线": [], "长线": []}
-        for period in ("超短", "短线", "中线", "长线"):
+        for period in ("超短", "短线", "中线", "长线", "抄底"):
             disp, _ = fold_period(period)
             for it in res.get(period) or []:
                 raw = (it.get("code") or "").strip()
@@ -3385,7 +3385,7 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
     # ③④⑤ ETF 相关三段
     dag_codes = set()
     if dag and (dag.get("result") or {}):
-        for period in ("超短", "短线", "中线", "长线"):
+        for period in ("超短", "短线", "中线", "长线", "抄底"):
             for it in (dag.get("result") or {}).get(period) or []:
                 raw = (it.get("code") or "").strip()
                 c6 = raw[2:] if raw[:2].lower() in ("sh", "sz", "bj") else raw
@@ -4855,7 +4855,7 @@ def _push_eod_summary(dry, use_ctx, log):
                      % _eng)
     if dag and (dag.get("result") or {}):
         rows = []
-        for period in ("超短", "短线", "中线", "长线"):
+        for period in ("超短", "短线", "中线", "长线", "抄底"):
             its = (dag.get("result") or {}).get(period) or []
             if not its:
                 continue
@@ -5035,7 +5035,7 @@ def _push_lunch_summary(dry, use_ctx, log):
     if dag and (dag.get("result") or {}):
         rows = []
         is_snap = dag.get("mode") == "snapshot_intraday"
-        for period in ("超短", "短线", "中线", "长线"):
+        for period in ("超短", "短线", "中线", "长线", "抄底"):
             its = (dag.get("result") or {}).get(period) or []
             if not its:
                 continue
