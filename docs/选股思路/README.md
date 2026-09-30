@@ -53,17 +53,16 @@ XML DAG 单一事实源（`app/src/main/assets/usecases/*.xml`）。口诀类经
 | 文件 | 核心思路 | 项目对应实现 |
 |---|---|---|
 | `常见K线图.md` | K 线形态库 | `_reversal_patterns.py` |
-| `量价关系操作手册.md` | 量价配合规则 | `_main_force.detect()`（DUMP 回测 `_mf_dump_backtest`） |
+| `量价关系操作手册.md` | **通用量价方法论**（低吸/突破/派发/做T/震荡期龙头共用，非做T 专属） | `_main_force.detect()` + OBV/VWAP 类指标（DUMP 回测 `_mf_dump_backtest`） |
 | `均线多头粘合选股.md` | 均线粘合突破 | `n_strict`（`useMA60` 放宽档） |
 | `D5正增长短线交易体系.md` | D5 缩量回调低吸 | `d5_gate`（已改 `veto=false` 软模式，详见记忆 ID 67688404） |
-| `震荡期热门板块龙头低吸.md` | 振荡期板块龙头低吸 | `sector_ambush` 埋伏热门 |
-| `尾盘超短线思路.md` | 尾盘超短 | 超短三态链 / 守护盘中扫描 |
+| `震荡期热门板块龙头低吸.md` | 震荡期龙头**双态**（缩量超跌低吸 + 放量顺势选强势龙头） | `sector_ambush` 埋伏热门 / 顺势跟强 |
 | `PEG_营收增速_超跌反转.md` | PEG/营收增速超跌反转 | `_fund_guard`（基本面闸门） |
 | `docs/选股思路/03_技术形态与量价/缩量中等市值反弹分析.md` | 缩量中等市值反弹 | 见 `docs/选股思路/03_技术形态与量价/缩量中等市值反弹分析.md` |
 
 **整合要点**：量价/形态类已沉淀为 `_main_force`、`_reversal_patterns`、`d5_gate` 三个节点；
 「低吸」策略（D5/振荡期/超跌反转）必须 **regime-conditional**（联动 `limit_stats` 恐慌信号 /
-`index_deviation` 节点），不应每日静态硬滤（见 ID 67688404 实证：硬否决在丢好票）。
+`index_deviation` 节点），不应每日静态硬滤（见 ID 67688404 实证：硬否决在丢好票）；`尾盘超短线思路.md` 已并入 `选股思路.md` §9（隔日超短战术），`量价关系操作手册.md` 为多策略共用基础，不在做T 文档范围内。
 
 ## ④ 板块专题（`04_板块专题/`）
 
