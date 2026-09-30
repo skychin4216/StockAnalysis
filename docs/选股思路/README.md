@@ -41,7 +41,7 @@ docs/选股思路/
 | `全流程闭环 周期性规律和趋势图判断.md` | 周期规律/趋势图 | `_market_context` / `_session_factor` |
 | `核心股池和龍頭股更新方案.md` | 股池/龙头维护 | `data/_inst_pool.json` + `_cybc_pool.py` |
 | `选股参考.md` / `精准优选策略.md` | 选股后处理/提纯 | `signal_merge` / `_pick_archive` |
-| `docs/选股口诀.md` | 经验口诀（硬否决/加分） | `d5_gate`（`veto=false` 软模式）、`idiom` 节点 |
+| `docs/选股思路/选股口诀.md` | 经验口诀（硬否决/加分） | `d5_gate`（`veto=false` 软模式）、`idiom` 节点 |
 
 **整合要点**：所有「筛选系统 / 决策框架 / 智能体编排」本质都是 DAG 节点组合，已统一为
 XML DAG 单一事实源（`app/src/main/assets/usecases/*.xml`）。口诀类经验应转化为节点 `penalty/bonus`
@@ -58,7 +58,7 @@ XML DAG 单一事实源（`app/src/main/assets/usecases/*.xml`）。口诀类经
 | `震荡期热门板块龙头低吸.md` | 振荡期板块龙头低吸 | `sector_ambush` 埋伏热门 |
 | `尾盘超短线思路.md` | 尾盘超短 | 超短三态链 / 守护盘中扫描 |
 | `PEG_营收增速_超跌反转.md` | PEG/营收增速超跌反转 | `_fund_guard`（基本面闸门） |
-| `docs/缩量中等市值反弹分析.md` | 缩量中等市值反弹 | 见 `docs/缩量中等市值反弹分析.md` |
+| `docs/选股思路/03_技术形态与量价/缩量中等市值反弹分析.md` | 缩量中等市值反弹 | 见 `docs/选股思路/03_技术形态与量价/缩量中等市值反弹分析.md` |
 
 **整合要点**：量价/形态类已沉淀为 `_main_force`、`_reversal_patterns`、`d5_gate` 三个节点；
 「低吸」策略（D5/振荡期/超跌反转）必须 **regime-conditional**（联动 `limit_stats` 恐慌信号 /

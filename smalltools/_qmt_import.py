@@ -3,7 +3,7 @@
 
 ## 为什么预留它
 
-现有分钟数据源的能力边界（详见 `docs/分钟数据获取计划.md`）：
+现有分钟数据源的能力边界（详见 `docs/选股思路/05_风控与运维/分钟数据获取计划.md`）：
 
 | 源 | 深度 | 缺点 |
 |---|---|---|
@@ -96,7 +96,7 @@ def main():
         print("❌ 未检测到 xtquant —— 需先开通 QMT 并安装其客户端自带的 Python 包")
         print("   券商开通后，把客户端目录下的 `xtquant` 目录拷到本机 site-packages，")
         print("   或在 QMT 自带的 Python 环境里运行本脚本。")
-        print("   （开户指引：见 docs/分钟数据获取计划.md §4 QMT 一行，国金/华鑫门槛 10 万起）")
+        print("   （开户指引：见 docs/选股思路/05_风控与运维/分钟数据获取计划.md §4 QMT 一行，国金/华鑫门槛 10 万起）")
         return 1
 
     period_cn = PERIOD_MAP[a.period]

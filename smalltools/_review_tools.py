@@ -726,6 +726,53 @@ def cmd_ambush(universe="etf", push=False):
 
 # ─────────────────────────── main ───────────────────────────
 
+def _archive_review(cmd, res):
+    """把本次复盘（任一子命令）追加到 docs/复盘记录.md，按时间倒序，便于回看历史复盘。
+
+    与 _macro_oil_gold_review.py 的 archive() 同款格式（'## 标题' + '---' 分隔 + 倒序 + 上限40），
+    两处写入互不冲突、可共存于同一文件。失败仅留痕，不影响主流程。
+    """
+    try:
+        import datetime as dt
+        ts = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
+        skip = {"ok", "elapsed_s", "table", "rows", "data", "img", "png", "csv",
+                "xlsx", "json", "html", "fig", "plots", "pairs"}
+        kv = []
+        for k, v in res.items():
+            if k in skip or isinstance(v, bool):
+                continue
+            if isinstance(v, (int, float, str)):
+                s = str(v)
+                if len(s) > 60:
+                    continue
+                kv.append("%s=%s" % (k, s))
+            elif isinstance(v, list) and len(v) <= 8:
+                kv.append("%s[%d]" % (k, len(v)))
+            elif isinstance(v, dict) and len(v) <= 8:
+                kv.append("%s{%d}" % (k, len(v)))
+        summary = "  ".join(kv) if kv else ("OK" if res.get("ok") else "FAIL")
+        head = "## %s ｜ %s" % (ts, cmd)
+        body = "\n\n> 复盘归档：%s\n" % summary
+        ARCHIVE = os.path.join(ROOT, "docs", "复盘记录.md")
+        header = "# 复盘记录（按时间倒序，最新在最前）\n"
+        old = ""
+        if os.path.exists(ARCHIVE):
+            try:
+                old = open(ARCHIVE, encoding="utf-8").read()
+            except Exception:
+                old = ""
+        if old.startswith(header):
+            old = old[len(header):]
+        parts = [p for p in old.split("\n---\n") if p.strip()]
+        parts = [head + body] + parts
+        parts = parts[:40]
+        os.makedirs(os.path.dirname(ARCHIVE), exist_ok=True)
+        with open(ARCHIVE, "w", encoding="utf-8") as f:
+            f.write(header + "\n---\n".join(parts))
+    except Exception as e:  # noqa: BLE001
+        print("复盘归档失败(不影响主流程): %s" % e)
+
+
 def main():
     ap = argparse.ArgumentParser(description="复盘工具台（GUI/CLI 共用）")
     ap.add_argument("cmd", choices=["pick", "signal", "holdings", "fedhike", "ambush"])
@@ -735,6 +782,8 @@ def main():
     ap.add_argument("--push", action="store_true")
     ap.add_argument("--xlsx", action="store_true", help="巡诊额外导出独立 sheet 的 XLSX")
     ap.add_argument("--no-json", action="store_true", help="人类可读输出")
+    ap.add_argument("--no-archive", action="store_true",
+                    help="不写入 docs/复盘记录.md（默认每次复盘都归档）")
     a = ap.parse_args()
     if a.days is None:
         a.days = 5 if a.cmd == "signal" else 6
@@ -750,6 +799,8 @@ def main():
     else:
         res = cmd_ambush(universe=a.universe, push=a.push)
     res["elapsed_s"] = round(time.time() - t0, 1)
+    if not a.no_archive:
+        _archive_review(a.cmd, res)
     if a.no_json or not res.get("ok", True):
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:

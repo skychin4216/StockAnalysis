@@ -61,7 +61,7 @@ PC 侧两个长驻 Python 守护（候选盘段守护按 **v4** 时刻表自动�
 - **实仓数据源与 COS 刷新（重要）**：PC 实仓 = `smalltools/_records/cloud/phone_<时间戳>/data.json` 的 **COS phone zip 本地镜像**，`_market_context.py::load_real_positions()` 取目录名倒序最新者读 `real_positions`。镜像由 **APK 端 CloudSyncManager** 上传 COS `stockanalysis/phone/` 后，PC 跑 `python smalltools/cloud_download.py`（无参=下载最新 1 包，解压到 `_records/cloud/<zip名>/data.json`）刷新。用户用 APK 更新实仓后说"需要刷新"=执行 cloud_download.py（10 秒级），下一轮选股的实仓建议自动用新镜像。
 - 推送渠道（`push_channel.py`，顺序）：企业微信机器人 `notify.wecom_key` > pushplus > serverchan。
 - 守护状态持久化在 `smalltools/_daemon_rhythm.json`（当天 pre/am/pm prep、tail、sum、各段轮数、逐轮命中累计），跨日自动重置，**重启守护不会重复 prep**。
-- **纠错留痕**：守护/选股过程错误追加写入 `smalltools/_daemon_ops.jsonl`（ts/kind/msg），供后续矫正；人工决策记录见 `docs/守护操作与纠错记录.md`。
+- **纠错留痕**：守护/选股过程错误追加写入 `smalltools/_daemon_ops.jsonl`（ts/kind/msg），供后续矫正；人工决策记录见 `docs/选股思路/05_风控与运维/守护操作与纠错记录.md`。
 
 ## 关键路径
 
