@@ -59,6 +59,7 @@ XML DAG 单一事实源（`app/src/main/assets/usecases/*.xml`）。口诀类经
 | `震荡期热门板块龙头低吸.md` | 震荡期龙头**双态**（缩量超跌低吸 + 放量顺势选强势龙头） | `sector_ambush` 埋伏热门 / 顺势跟强 |
 | `PEG_营收增速_超跌反转.md` | PEG/营收增速超跌反转 | `_fund_guard`（基本面闸门） |
 | `docs/选股思路/03_技术形态与量价/缩量中等市值反弹分析.md` | 缩量中等市值反弹 | 见 `docs/选股思路/03_技术形态与量价/缩量中等市值反弹分析.md` |
+| `分时图数据获取方案.md` | 分时图/分钟级数据获取（支撑「维持」口径回溯） | `_intraday.py` / `_tdx_import.py` / `_baostock_import.py`（待建） / `_wf_2008_report.py` |
 
 **整合要点**：量价/形态类已沉淀为 `_main_force`、`_reversal_patterns`、`d5_gate` 三个节点；
 「低吸」策略（D5/振荡期/超跌反转）必须 **regime-conditional**（联动 `limit_stats` 恐慌信号 /
