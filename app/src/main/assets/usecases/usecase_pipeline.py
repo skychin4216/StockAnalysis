@@ -1285,6 +1285,32 @@ def _direction_of(snaps, price=None):
     return "OSCILLATION"
 
 
+def _d5_rsi(closes, n=14):
+    """Wilder 风格 RSI（无未来函数，仅用入选日及之前收盘价）。"""
+    if len(closes) < n + 1:
+        return None
+    g = l = 0.0
+    for i in range(1, len(closes)):
+        d = closes[i] - closes[i - 1]
+        g += d if d > 0 else 0.0
+        l += -d if d < 0 else 0.0
+    g /= n; l /= n
+    if l == 0:
+        return 100.0 if g > 0 else 50.0
+    return 100.0 - 100.0 / (1.0 + g / l)
+
+
+def _d5_mkt_down(cache):
+    """上证(sh000001) 是否运行在 MA20 之下（熊市均线压制判定）。"""
+    d = (cache or {}).get("sh000001") or {}
+    snaps = d.get("snaps") or []
+    if len(snaps) < 20:
+        return False
+    cl = [float(s.get("close") or 0) for s in snaps]
+    ma20 = sum(cl[-20:]) / 20.0
+    return cl[-1] < ma20
+
+
 def _d5_features(snaps):
     """D+5 数据修正版特征（与 smalltools/_feature_mining.features 同口径，无未来函数）。
 
@@ -1317,6 +1343,7 @@ def _d5_features(snaps):
         volr=(float(snaps[-1].get("volume") or 0) / vol5) if vol5 else 1.0,
         consec_up=min(cu, 5),
         gap=(float(snaps[-1].get("open") or 0) / prev - 1) * 100 if prev else 0.0,
+        rsi=_d5_rsi(cl),
     )
 
 
@@ -1362,6 +1389,7 @@ def _d5_gate(ctx, node, inputs):
        （缩量桶 +0.39% vs 放量桶 +1.69%；回调10~14% 桶 +0.47% vs 浅回调桶 +1.42%）。
 
     config：amp20Min / gain5Min / volrMin / pull20Max / gain20Min / gapMax / bonus
+            / belowCost(水下水位 avg|main) / regimeGuard(熊市sh破MA20时仅留水下票)
     """
     cfg = node.config or {}
     amp20_min = float(cfg.get("amp20Min") or 2.46)
@@ -1380,6 +1408,10 @@ def _d5_gate(ctx, node, inputs):
     # 「水下」= 现价低于市场加权平均买入价(avg) / 主力成本(main)；空=不限
     # 实测（_bt_d5 --ledger --belowcost）：水下<avg成本 期望 +1.34%→+2.25%、盈亏比 1.73→3.48
     below_cost = str(cfg.get("belowCost") or "").strip().lower()
+    # regimeGuard=true：熊市均线压制（sh 破 MA20）时，仅保留「水下」票，其余否决
+    #   —— 2026-10-01：软模式+纪律止损提升的是盈亏比而非胜率；D+5 失败率(57%)近随机，
+    #      唯一可操作尾部是熊市段（强空月失败率 63% vs 强多 47%）。开此闸规避熊市非水下票接刀。默认关。
+    regime_guard = str(cfg.get("regimeGuard") or "").strip().lower() in ("1", "true", "yes", "on")
     src = cfg.get("sourceNode")
     pool = (ctx.get(src) if src else None) or ctx.get("n_smart") \
         or ctx.get("n_direction") or ctx.get("n_inst_tips") \
@@ -1388,6 +1420,7 @@ def _d5_gate(ctx, node, inputs):
         ctx.stage(node.id, pool)
         return pool
     cache = ctx.cache or {}
+    mkt_down = _d5_mkt_down(cache)
     out, dropped = [], 0
     for cid, sc in pool:
         snaps = sorted((cache.get(cid) or {}).get("snaps") or [],
@@ -1399,17 +1432,23 @@ def _d5_gate(ctx, node, inputs):
             out.append((cid, max(0.0, min(100.0, float(sc)))))   # 无特征：保留不加权
             continue
         passed = True
+        water_ok = True
         if below_cost in ("avg", "main"):
             ac, mc = _d5_avg_cost(snaps)
             if ac is None:
                 passed = False
+                water_ok = False
             else:
                 cost = mc if below_cost == "main" else ac
                 if float(snaps[-1].get("close") or 0) >= cost:
                     passed = False                      # 水上→不买
+                    water_ok = False
         if passed and (f["amp20"] < amp20_min or f["gain5"] < gain5_min or f["volr"] < volr_min
                        or f["pull20"] > pull20_max or f["gain20"] < gain20_min
                        or f["gap"] > gap_max):
+            passed = False
+        # 熊市均线压制：非水下票接刀风险高 → 否决（水下票保留作均值回归）
+        if passed and regime_guard and mkt_down and not water_ok:
             passed = False
         if not passed:
             if veto:
@@ -1432,8 +1471,10 @@ def _d5_gate(ctx, node, inputs):
     out.sort(key=lambda x: -x[1])
     mode = "硬否决" if veto else "只加分(软)"
     ctx.stage(node.id, out)
-    ctx.notes.append("[%s] 🚦 D5数据闸门[%s] %d/%d（否决 %d 只）"
-                     % (node.id, mode, len(out), len(pool), dropped))
+    _rg = (" · 熊市闸门[开·压制中]" if (regime_guard and mkt_down)
+           else (" · 熊市闸门[开·平稳]" if regime_guard else ""))
+    ctx.notes.append("[%s] 🚦 D5数据闸门[%s] %d/%d（否决 %d 只）%s"
+                     % (node.id, mode, len(out), len(pool), dropped, _rg))
     return out
 
 

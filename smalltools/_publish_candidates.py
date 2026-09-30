@@ -5556,6 +5556,19 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                                 log("refine 无输出（跳过推送）")
                         except Exception as e:  # noqa: BLE001
                             log("refine 执行失败（不阻塞）：%s %s" % (type(e).__name__, e))
+                        # 2026-10-01：收盘复盘后自动出「左侧低吸质量」专表 PNG（CodeBuddy 74只台账）
+                        # 深跌+超卖(RSI)+水下(筹码成本下)+兑现(T+) 综合评分，红=好绿=差，随微信+邮件推送
+                        try:
+                            import subprocess as _spq
+                            _qd = _spq.run([sys.executable, os.path.join(HERE, "_pick_journal.py"),
+                                            "quality", "--push"], cwd=HERE, capture_output=True,
+                                           text=True, encoding="utf-8", errors="replace")
+                            if _qd.returncode != 0:
+                                log("左侧低吸质量专表 退出码=%d：%s" % (_qd.returncode, (_qd.stderr or "").strip()[:200]))
+                            else:
+                                log("✓ 左侧低吸质量专表已生成并推送（74只）")
+                        except Exception as e:  # noqa: BLE001
+                            log("左侧低吸质量专表生成失败（不阻塞）：%s" % e)
                     else:
                         # 2026-09-24 修复：复盘推送失败加次数上限，避免非交易时段无限重试刷屏
                         _rev_retry_flag = os.path.join(
