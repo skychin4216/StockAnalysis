@@ -2,8 +2,8 @@
 """CodeBuddy 人工板块筛选台账（ad-hoc 选股记录 + 复盘）。
 
 与 daemon 引擎选股互补、不冲突：
-  - daemon 自动选股  -> smalltools/_records/_pick_ledger.jsonl + data/pick_history/（_review_tools.cmd_pick 复盘）
-  - 本台账(人工筛选) -> docs/选股记录/records.jsonl（CodeBuddy 对某板块做左侧/主题筛选时落档）
+  - daemon 自动选股  -> data/选股记录与回溯/引擎实盘/_pick_ledger.jsonl + data/选股记录与回溯/引擎实盘/pick_history_ledger.jsonl（_review_tools.cmd_pick 复盘）
+  - 本台账(人工筛选) -> data/选股记录与回溯/台账/records.jsonl（CodeBuddy 对某板块做左侧/主题筛选时落档）
 
 用法：
   python smalltools/_pick_journal.py add   --file data/_tmp_cb_picks.json
@@ -22,11 +22,11 @@ import os, sys, json, time, argparse, datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-DOCS = os.path.join(ROOT, 'docs', '选股记录')
+DOCS = os.path.join(ROOT, "data", "选股记录与回溯", "台账")
 RECORDS = os.path.join(DOCS, 'records.jsonl')
 STORE = os.path.join(ROOT, 'data', 'kline_store.json')
 SNAP = os.path.join(ROOT, 'data', '_market_snapshot.json')
-DAEMON_LEDGER = os.path.join(HERE, '_records', '_pick_ledger.jsonl')
+DAEMON_LEDGER = os.path.join(HERE, "..", "data", "选股记录与回溯", "引擎实盘", "_pick_ledger.jsonl")
 
 _store = None
 _snap = None

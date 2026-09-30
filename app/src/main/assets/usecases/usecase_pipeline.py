@@ -3826,7 +3826,7 @@ def _etf_flow_leader(ctx, node, inputs):
     try:
         import os as _os
         import _daily_intel as _di
-        # _di.LEDGER = smalltools/_records/_pick_ledger.jsonl → 上溯 3 层到项目根
+        # _di.LEDGER = data/选股记录与回溯/引擎实盘/_pick_ledger.jsonl → 上溯到项目根 data/
         _root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_di.LEDGER)))
         with open(_os.path.join(_root, "data", "board_index.json"),
                   encoding="utf-8") as _f:

@@ -27,7 +27,7 @@ core/
 
 ### `core.records`（记录）
 - 实盘交易流水：`data/_trade_orders.jsonl(.enc)`（加密落盘，密钥在本地）。
-- 选股记忆/复盘账本：`smalltools/_records/`（`_pick_ledger.jsonl` / `_pick_reviews.json` / `_selfreview_report.json`）。
+- 选股记忆/复盘账本：`smalltools/_records/`（`_pick_reviews.json` / `_selfreview_report.json`）；`_pick_ledger.jsonl` 已迁移至 `data/选股记录与回溯/引擎实盘/`。
 - 本层给统一读取入口，供 `core.review` 与 `exe` 直接调用。
 
 ### `core.algorithms`（算法）

@@ -30,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 DATA = os.path.join(ROOT, "data")
 TABLE_DIR = os.path.join(DATA, "review_tables")
-LEDGER = os.path.join(HERE, "_records", "_pick_ledger.jsonl")
+LEDGER = os.path.join(HERE, "..", "data", "选股记录与回溯", "引擎实盘", "_pick_ledger.jsonl")
 HOLDINGS = os.path.join(DATA, "_holdings.json")
 
 sys.path.insert(0, HERE)

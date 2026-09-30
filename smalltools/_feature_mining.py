@@ -4,7 +4,7 @@
   任务②：亏损票独有特征 → 作为【否决闸门】（这些特征只在差票里明显富集）
   任务③：高盈亏比特征   → 作为【选股加分项】（这些桶的盈亏比/期望显著更高）
 
-数据源：`data/pick_history/ledger.jsonl`（_pick_history.py 沉淀，含真实 T+5 收益 fwd5）
+数据源：`data/选股记录与回溯/引擎实盘/pick_history_ledger.jsonl`（_pick_history.py 沉淀，含真实 T+5 收益 fwd5）
 特征：全部用 **入选日及之前** 的 K 线计算（snaps[:i+1]），无未来函数。
 
 用法：

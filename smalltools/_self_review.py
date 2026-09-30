@@ -53,7 +53,7 @@ import push_channel  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 RECORDS = os.path.join(HERE, "_records")
-LEDGER = os.path.join(RECORDS, "_pick_ledger.jsonl")
+LEDGER = os.path.join(HERE, "..", "data", "选股记录与回溯", "引擎实盘", "_pick_ledger.jsonl")
 REVIEW_DB = os.path.join(RECORDS, "_pick_reviews.json")
 REPORT_FILE = os.path.join(RECORDS, "_selfreview_report.json")
 STATE_FILE = os.path.join(RECORDS, "_selflearn_state.json")
