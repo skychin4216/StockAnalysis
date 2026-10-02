@@ -29,7 +29,8 @@ REG_KT = os.path.join(ROOT, "app", "src", "main", "java", "com", "chin", "stocka
 
 # 已知「设计如此」：PC 侧专属管线由 Python 实现，不经 App 的 NodeRegistry
 PC_ONLY_PIPELINES = {"etf_dip_pipeline.xml", "etf_industry_scan_pipeline.xml",
-                     "etf_holdings_top5_pipeline.xml", "main_force_focus_pipeline.xml"}
+                     "etf_holdings_top5_pipeline.xml", "main_force_focus_pipeline.xml",
+                     "quant_pick_pipeline.xml"}
 # 无输入依赖的控制/环境类节点：作为孤儿也安全（Layer0 并行执行）
 NO_INPUT_MODULES = {"bg_manager", "adaptive_params", "data_import", "market_context",
                     "news_strength", "a_market_analysis", "fitting_save", "data_export_sync"}
