@@ -93,6 +93,12 @@ object NodeRegistry {
             )
         }
         // 2026-09-12 K 线口诀（《常见K线图.txt》口诀五条 + 经典/大型形态；Python 端 kline_idiom 同构）
+        register("control_identify") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.ControlIdentifyNode(
+                sourceNode = config["sourceNode"] ?: "n_pool",
+                topN = config["topN"]?.toIntOrNull() ?: 0
+            )
+        }
         register("kline_idiom") { _, config ->
             com.chin.stockanalysis.strategy.topology.nodes.KlineIdiomNode(
                 bullBoost = config["bullBoost"]?.toDoubleOrNull() ?: 0.6,
