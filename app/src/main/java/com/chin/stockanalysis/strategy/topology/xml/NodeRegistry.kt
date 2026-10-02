@@ -99,6 +99,41 @@ object NodeRegistry {
                 topN = config["topN"]?.toIntOrNull() ?: 0
             )
         }
+        register("quant_volume") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.QuantVolumeGateNode(
+                sourceNode = config["sourceNode"] ?: "n_pool",
+                dojiBody = config["dojiBody"]?.toDoubleOrNull() ?: 1.5,
+                upDnVol = config["upDnVol"]?.toDoubleOrNull() ?: 1.4,
+                minTurnover = config["minTurnover"]?.toDoubleOrNull() ?: 1.5,
+                minAmount = config["minAmount"]?.toDoubleOrNull() ?: 8.0e7,
+                maxAmount = config["maxAmount"]?.toDoubleOrNull() ?: 1.0e9,
+                pullbackDd = config["pullbackDd"]?.toDoubleOrNull() ?: 0.04
+            )
+        }
+        register("quant_flow") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.QuantFlowGateNode(
+                sourceNode = config["sourceNode"] ?: "n_qp_vol",
+                underwaterDip = (config["underwaterDip"] ?: "true") != "false"
+            )
+        }
+        register("quant_herding") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.QuantHerdingNode(
+                sourceNode = config["sourceNode"] ?: "n_qp_flow",
+                speculativePenalty = config["speculativePenalty"]?.toDoubleOrNull() ?: 0.5
+            )
+        }
+        register("quant_score") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.QuantScoreNode(
+                sourceNode = config["sourceNode"] ?: "n_qp_herd",
+                wEnv = config["wEnv"]?.toDoubleOrNull() ?: 0.20,
+                wFlow = config["wFlow"]?.toDoubleOrNull() ?: 0.30,
+                wVol = config["wVol"]?.toDoubleOrNull() ?: 0.20,
+                wHerd = config["wHerd"]?.toDoubleOrNull() ?: 0.15,
+                wEvt = config["wEvt"]?.toDoubleOrNull() ?: 0.10,
+                wMom = config["wMom"]?.toDoubleOrNull() ?: 0.05,
+                maxPerRound = config["maxPerRound"]?.toIntOrNull() ?: 1
+            )
+        }
         register("kline_idiom") { _, config ->
             com.chin.stockanalysis.strategy.topology.nodes.KlineIdiomNode(
                 bullBoost = config["bullBoost"]?.toDoubleOrNull() ?: 0.6,

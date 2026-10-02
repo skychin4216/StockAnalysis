@@ -26,13 +26,8 @@
     description="量能确认(L1) → 资金流入(L2,含水下低吸) → 大盘环境(L3) → 抱团(L4) → 事件(L5) → 综合打分排名+强制空仓(L6)">
 
   <NodeList>
-    <!-- 阶段0：数据导入（保证 ≥120 日K） -->
-    <Node id="n_qp_import" name="数据导入检查" module="data_import">
-      <config>
-        <param name="days" value="120" />
-        <param name="minSnapshots" value="120" />
-      </config>
-    </Node>
+    <!-- 阶段0：股票池数据源（APK 端用 stock_pool 提供候选 Universe；device 端各 gate 自行校验 ≥120 日） -->
+    <Node id="n_pool" name="股票池" module="stock_pool"/>
 
     <!-- 阶段1：L1 量能确认闸门（拓普教训，最高优先） -->
     <Node id="n_qp_vol" name="量能确认闸门" module="quant_volume">
@@ -85,7 +80,7 @@
   </NodeList>
 
   <Links>
-    <Link from="n_qp_import" to="n_qp_vol" />
+    <Link from="n_pool" to="n_qp_vol" />
     <Link from="n_qp_vol" to="n_qp_flow" />
     <Link from="n_qp_flow" to="n_qp_herd" />
     <Link from="n_qp_herd" to="n_qp_score" />
