@@ -24,9 +24,10 @@
     python _weekly_refit.py --dry            # 只打印将要执行什么（安全）
     python _weekly_refit.py                  # 真跑一轮完整流水线
     python _weekly_refit.py --months 3       # 只回溯最近 3 个窗口（快速验证）
-    python _weekly_refit.py --install-task   # 注册 Windows 计划任务（每周一 16:00）
+    python _weekly_refit.py --install-task   # 注册计划任务：每周日 16:00 拟合 + 登录时超 7 天补跑
     python _weekly_refit.py --remove-task    # 注销计划任务
     python _weekly_refit.py --status         # 看计划任务是否已注册
+    python _weekly_refit.py --catch-up       # 每日补跑检查：距上次拟合>7天则立即重跑
 
 ⚠️ 需要 `TRADE_LIVE` 之类无关；本脚本只做数据与参数，不涉及交易。
 """
@@ -43,6 +44,8 @@ sys.path.insert(0, HERE)
 TASK_NAME = "StockAnalysis_WeeklyRefit"
 WF_START = "2008-08-15"      # 与 2026-09-19 那次全量回溯保持同一窗口起点
 PY = sys.executable
+CATCHUP_MAX_AGE_DAYS = 7     # 登录补跑阈值：距上次拟合超过该天数则立即补跑
+LAST_REFIT_MARKER = os.path.join(ROOT, "data", "_records", "_last_refit.json")
 
 
 def _run(tag, args, env_extra=None, timeout=7200):
@@ -75,6 +78,46 @@ def _notify(title, text):
         return False
 
 
+def _last_refit_ts():
+    """上次成功拟合的时间戳（秒）；优先读标记文件，回退 backtest_params.json mtime。"""
+    try:
+        import json
+        if os.path.exists(LAST_REFIT_MARKER):
+            with open(LAST_REFIT_MARKER, encoding="utf-8") as f:
+                return float(json.load(f).get("ts", 0))
+    except Exception:
+        pass
+    bp = os.path.join(ROOT, "app", "src", "main", "assets", "backtest_params.json")
+    if os.path.exists(bp):
+        return os.path.getmtime(bp)
+    return 0.0
+
+
+def _mark_refit():
+    try:
+        import json, datetime
+        os.makedirs(os.path.dirname(LAST_REFIT_MARKER), exist_ok=True)
+        with open(LAST_REFIT_MARKER, "w", encoding="utf-8") as f:
+            json.dump({"ts": time.time(),
+                       "iso": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")}, f)
+    except Exception as e:  # noqa: BLE001
+        print("写 refit 标记失败:", e)
+
+
+def _maybe_catch_up():
+    """登录补跑：距上次拟合 > CATCHUP_MAX_AGE_DAYS 天则立即重跑一轮。"""
+    last = _last_refit_ts()
+    age = (time.time() - last) / 86400.0
+    if last == 0:
+        print("⏳ 未找到上次拟合记录，立即补跑一次")
+        return refit()
+    if age >= CATCHUP_MAX_AGE_DAYS:
+        print("⏳ 距上次拟合已 %.1f 天（>%d天），立即补跑" % (age, CATCHUP_MAX_AGE_DAYS))
+        return refit()
+    print("✅ 距上次拟合 %.1f 天（<%d天），无需补跑" % (age, CATCHUP_MAX_AGE_DAYS))
+    return True
+
+
 def refit(months=0, dry=False, notify=True):
     steps = []
     wf = [PY, "-u", os.path.join(HERE, "_walk_forward.py")]
@@ -100,6 +143,10 @@ def refit(months=0, dry=False, notify=True):
         if not ok:
             print("⚠️ 步骤失败，后续步骤仍会继续（导出可能用旧记录）")
 
+    # 参数导出成功则记录「上次拟合时间」（供登录补跑判断）
+    if any(tag.startswith("②") and ok for tag, ok, _ in results):
+        _mark_refit()
+
     el = time.time() - t0
     lines = ["📈 参数保鲜（每周回溯拟合）", "耗时 %.0f 分 %.0f 秒" % (el // 60, el % 60), ""]
     for tag, ok, out in results:
@@ -115,15 +162,22 @@ def refit(months=0, dry=False, notify=True):
 
 
 def _task_cmd(action):
+    weekly = [PY, os.path.join(HERE, "_weekly_refit.py")]
+    catchup = [PY, os.path.join(HERE, "_weekly_refit.py"), "--catch-up"]
     if action == "install":
-        # 每周一 16:00（收盘后，避开盘中推送）
-        cmd = [PY, os.path.join(HERE, "_weekly_refit.py")]
-        return ["schtasks", "/Create", "/TN", TASK_NAME, "/SC", "WEEKLY",
-                "/D", "MON", "/ST", "16:00", "/TR", '"%s"' % " ".join('"%s"' % c for c in cmd),
-                "/F"]
+        # 每周日 16:00 跑正式拟合；每日 09:00 检查，若超 7 天未拟合则补跑
+        return [
+            ["schtasks", "/Create", "/TN", TASK_NAME, "/SC", "WEEKLY",
+             "/D", "SUN", "/ST", "16:00", "/TR", '"%s"' % " ".join('"%s"' % c for c in weekly),
+             "/F"],
+            ["schtasks", "/Create", "/TN", TASK_NAME + "_CatchUp", "/SC", "DAILY", "/ST", "09:00",
+             "/TR", '"%s"' % " ".join('"%s"' % c for c in catchup), "/F"],
+        ]
     if action == "remove":
-        return ["schtasks", "/Delete", "/TN", TASK_NAME, "/F"]
-    return ["schtasks", "/Query", "/TN", TASK_NAME]
+        return [["schtasks", "/Delete", "/TN", TASK_NAME, "/F"],
+                ["schtasks", "/Delete", "/TN", TASK_NAME + "_CatchUp", "/F"]]
+    return [["schtasks", "/Query", "/TN", TASK_NAME],
+            ["schtasks", "/Query", "/TN", TASK_NAME + "_CatchUp"]]
 
 
 def main():
@@ -134,22 +188,28 @@ def main():
     ap.add_argument("--install-task", action="store_true")
     ap.add_argument("--remove-task", action="store_true")
     ap.add_argument("--status", action="store_true")
+    ap.add_argument("--catch-up", action="store_true",
+                    help="每日补跑检查：距上次拟合>%d天则立即重跑" % CATCHUP_MAX_AGE_DAYS)
     a = ap.parse_args()
 
     if a.install_task or a.remove_task or a.status:
         action = "install" if a.install_task else ("remove" if a.remove_task else "status")
-        cmd = _task_cmd(action)
-        print("执行:", " ".join(cmd))
-        if action == "status":
+        cmds = _task_cmd(action)
+        rc = 0
+        for cmd in cmds:
+            print("执行:", " ".join(cmd))
             r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
-            print(r.stdout or r.stderr)
-            return r.returncode
-        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        print(r.stdout or "", r.stderr or "")
-        if r.returncode == 0 and action == "install":
-            print("✅ 已注册：每周一 16:00 自动跑「回溯→导出→上传→推送」")
+            print(r.stdout or "", r.stderr or "")
+            rc = rc or r.returncode
+        if action == "install" and rc == 0:
+            print("✅ 已注册：")
+            print("   • %s     每周日 16:00 自动跑「回溯→导出→上传→推送」" % TASK_NAME)
+            print("   • %s_CatchUp  每日 09:00 检查，超 %d 天未拟合则立即补跑" % (TASK_NAME, CATCHUP_MAX_AGE_DAYS))
             print("   查看: python _weekly_refit.py --status ｜ 注销: --remove-task")
-        return r.returncode
+        return rc
+
+    if a.catch_up:
+        return 0 if _maybe_catch_up() else 1
 
     return 0 if refit(months=a.months, dry=a.dry, notify=not a.no_notify) else 1
 
