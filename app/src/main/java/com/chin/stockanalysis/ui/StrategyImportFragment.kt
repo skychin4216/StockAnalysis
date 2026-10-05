@@ -807,14 +807,14 @@ class StrategyImportFragment : Fragment() {
     }
 
     // ═══════════════ ⑨ 📐 状态矩阵拟合（自工作台迁移） ═══════════════
-    /** 按大盘状态对中/长线网格拟合卖出参数，产出状态参数矩阵并落库（HoldingGuardNode 自动应用） */
+    /** 按大盘状态对四周期网格拟合卖出参数（超短=隔日/短线=连跌破线/中线长线=持有止盈止损），产出状态参数矩阵并落库（HoldingGuardNode 自动应用） */
     private fun runStateFit() {
         setBusy(true, "📐 状态矩阵拟合中...")
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val ctx = requireContext()
                 val sb = StringBuilder()
-                for (period in listOf("中线", "长线")) {
+                for (period in listOf("超短", "短线", "中线", "长线")) {
                     try {
                         val res = FullCycleBacktestEngine.fitByState(ctx, period) { msg ->
                             withContext(Dispatchers.Main) { statusTv.text = msg.take(60) }

@@ -1,0 +1,115 @@
+{
+ "短线": [],
+ "中线": [],
+ "长线": [
+  {
+   "secid": "sh688428",
+   "name": "诺诚健华",
+   "total": 0.56,
+   "ratio": 0.56,
+   "mf": {
+    "score_delta": 0.0,
+    "verdict": "中性",
+    "reasons": []
+   },
+   "tag": "中性"
+  }
+ ],
+ "板块轮动": [
+  {
+   "secid": "sh688835",
+   "name": "高凯技术",
+   "total": null,
+   "ratio": null,
+   "mf": null,
+   "tag": null
+  },
+  {
+   "secid": "sh688428",
+   "name": "诺诚健华",
+   "total": null,
+   "ratio": null,
+   "mf": null,
+   "tag": null
+  }
+ ],
+ "__prepared__": [
+  {
+   "secid": "sh688428",
+   "name": "诺诚健华",
+   "total": 0.56,
+   "mf": {
+    "score_delta": 0.0,
+    "verdict": "中性",
+    "reasons": []
+   },
+   "tag": "中性"
+  },
+  {
+   "secid": "sh688235",
+   "name": "百济神州",
+   "total": 0.44,
+   "mf": {
+    "score_delta": 0.0,
+    "verdict": "中性",
+    "reasons": []
+   },
+   "tag": "中性"
+  },
+  {
+   "secid": "sh688835",
+   "name": "高凯技术",
+   "total": 0.33,
+   "mf": {
+    "score_delta": 0.0,
+    "verdict": "中性",
+    "reasons": []
+   },
+   "tag": "中性"
+  },
+  {
+   "secid": "sh688826",
+   "name": "频准激光",
+   "total": 0.33,
+   "mf": {
+    "score_delta": 0.0,
+    "verdict": "中性",
+    "reasons": []
+   },
+   "tag": "中性"
+  },
+  {
+   "secid": "sh688331",
+   "name": "荣昌生物",
+   "total": 0.22,
+   "mf": {
+    "score_delta": 0.0,
+    "verdict": "中性",
+    "reasons": []
+   },
+   "tag": "中性"
+  },
+  {
+   "secid": "sz301688",
+   "name": "格林生物",
+   "total": 0.22,
+   "mf": {
+    "score_delta": 0.0,
+    "verdict": "中性",
+    "reasons": []
+   },
+   "tag": "中性"
+  },
+  {
+   "secid": "sh688836",
+   "name": "宇树科技-W",
+   "total": 0.22,
+   "mf": {
+    "score_delta": 0.0,
+    "verdict": "中性",
+    "reasons": []
+   },
+   "tag": "中性"
+  }
+ ]
+}

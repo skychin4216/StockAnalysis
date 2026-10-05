@@ -695,15 +695,17 @@ def run_once(force_push=False, dry=False):
     # 口径 = _regime_exit_bt.py 19 万样本验证的形态：
     #   ✅【变盘转折点】触发 + 仅当持仓【已亏损】时才了结 → 盈亏比 1.24→1.67，期望不降反升
     #   ❌ 证伪形态：变盘就砍（不论盈亏）→ 触发率54%、把赢家也砍、期望 0.40→0.27，切勿采用
+    #   2026-10-03 修：按板块路由信号——主板(其余)用上证regime(顶背离/转空)，688/689用科创50偏离，
+    #                   300/301用创业板偏离；不再拿科技信号误砍主板周期/资源/化工票。
     if holdings and quotes:
         try:
             import _regime_exit_monitor as _rem
             _st = _rem.regime_state()
             if _st:
-                print("  [A3.变盘闸] %s 背离%s(前%s) 大盘%s(前%s) 科创50偏离斜率%s 恐慌=%s"
+                print("  [A3.变盘闸] %s 背离%s(前%s) 大盘%s(前%s) 科创50斜率%s 创业板斜率%s 恐慌=%s"
                       % (_st.get("date"), _st.get("div"), _st.get("prev_div"),
                          _st.get("rgm"), _st.get("prev_rgm"),
-                         _st.get("dev_slope"), _st.get("panic")))
+                         _st.get("dev_slope"), _st.get("dev_slope_cyb"), _st.get("panic")))
                 for _r in _rem.evaluate(holdings, quotes, _st):
                     if not _r.get("exit"):
                         continue

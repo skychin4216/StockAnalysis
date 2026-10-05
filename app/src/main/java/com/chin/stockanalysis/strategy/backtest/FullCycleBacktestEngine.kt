@@ -157,10 +157,12 @@ object FullCycleBacktestEngine {
         else -> StockCheckPipeline.midTermParams(marketTrend)
     }
 
-    /** 拟合网格（中线/长线） */
-    private val FIT_GRIDS: Map<String, Triple<IntArray, DoubleArray, DoubleArray>> = mapOf(
-        "中线" to Triple(intArrayOf(8, 10, 12, 15, 20), doubleArrayOf(15.0, 20.0, 25.0), doubleArrayOf(-6.0, -8.0, -10.0)),
-        "长线" to Triple(intArrayOf(15, 20, 25, 30, 40), doubleArrayOf(25.0, 30.0, 40.0, 50.0), doubleArrayOf(-8.0, -10.0, -12.0))
+    /** 拟合网格（按周期/卖出风格）：超短=隔日, 短线=连跌/破线, 中线/长线=持有+止盈止损 */
+    private val FIT_GRIDS: Map<String, List<Cand>> = mapOf(
+        "超短" to listOf(1, 2, 3).map { Cand(nextdayHold = it) },
+        "短线" to listOf(3, 5).flatMap { s -> listOf(5, 8).flatMap { m -> listOf(5, 8, 10).map { h -> Cand(streakDays = s, maBreak = m, streakHold = h) } } },
+        "中线" to listOf(8, 10, 12, 15, 20).flatMap { h -> listOf(15.0, 20.0, 25.0).flatMap { tp -> listOf(-6.0, -8.0, -10.0).map { sl -> Cand(hold = h, tp = tp, sl = sl) } } },
+        "长线" to listOf(15, 20, 25, 30, 40).flatMap { h -> listOf(25.0, 30.0, 40.0, 50.0).flatMap { tp -> listOf(-8.0, -10.0, -12.0).map { sl -> Cand(hold = h, tp = tp, sl = sl) } } }
     )
 
     private fun metaKeyLastBacktest(period: String) = "last_backtest_$period"
@@ -302,7 +304,7 @@ object FullCycleBacktestEngine {
         val baseParams = PERIOD_SELL_PARAMS[period] ?: return@withContext FitResult(period, emptyMap(), "{}", "周期不支持")
 
         // 收集所有可用信号（含买入日后的前瞻行情，最多 maxHoldMax 天）
-        val maxHoldMax = grid.first.max()
+        val maxHoldMax = grid.maxOf { c -> if (period == "超短") c.nextdayHold else if (period == "短线") c.streakHold else c.hold }
         val startIdx = allDates.size - (maxHoldMax + 2)
         val sigs = mutableListOf<ForwardSignal>()
         val seen = HashSet<String>()
@@ -315,7 +317,7 @@ object FullCycleBacktestEngine {
                 val key = "${sig.code}_$asof"
                 if (!seen.add(key)) continue
                 val fwd = forwardSeries(stockSnaps, allDates, sig.code, di + 1, maxHoldMax) ?: continue
-                sigs.add(ForwardSignal(sig, fwd))
+                sigs.add(ForwardSignal(sig, fwd, stockSnaps[sig.code] ?: emptyList(), di + 1))
             }
         }
         progress("[$period] 共 ${sigs.size} 个信号，开始网格拟合…")
@@ -332,19 +334,22 @@ object FullCycleBacktestEngine {
                 continue
             }
             var best: FittedParams? = null
-            for (hold in grid.first) {
-                for (tp in grid.second) {
-                    for (sl in grid.third) {
-                        val rets = group.mapNotNull {
-                            simulateHold(it.fwd, it.sig.buyPrice, hold, tp, sl, baseParams.tRatio)?.retPct
-                        }
-                        if (rets.isEmpty()) continue
-                        val s = statsOf(rets)
-                        val avg = s[0]; val wr = s[1]
-                        if (best == null || avg > best!!.avgRet || (avg == best!!.avgRet && wr > best!!.winRate)) {
-                            best = FittedParams(period, st, hold, tp, sl, avg, wr, rets.size)
-                        }
+            for (cand in grid) {
+                val rets = group.mapNotNull { fs ->
+                    when (period) {
+                        "超短" -> simulateNextday(fs.fwd, fs.sig.buyPrice, cand.nextdayHold)?.retPct
+                        "短线" -> simulateStreak(fs.fwd, fs.sig.buyPrice, streakParams(period, cand), fs.snaps, allDates, fs.buyIdx)?.retPct
+                        else -> simulateHold(fs.fwd, fs.sig.buyPrice, cand.hold, cand.tp, cand.sl, baseParams.tRatio)?.retPct
                     }
+                }
+                if (rets.isEmpty()) continue
+                val s = statsOf(rets)
+                val avg = s[0]; val wr = s[1]
+                if (best == null || avg > best!!.avgRet || (avg == best!!.avgRet && wr > best!!.winRate)) {
+                    val maxHold = if (period == "超短") cand.nextdayHold else if (period == "短线") cand.streakHold else cand.hold
+                    val tp = if (period == "中线" || period == "长线") cand.tp else 0.0
+                    val sl = if (period == "中线" || period == "长线") cand.sl else 0.0
+                    best = FittedParams(period, st, maxHold, tp, sl, avg, wr, rets.size)
                 }
             }
             if (best != null) {
@@ -404,7 +409,10 @@ object FullCycleBacktestEngine {
     // ═══════════════════════════════════════════════════════════
 
     private data class Day(val date: String, val open: Double, val high: Double, val low: Double, val close: Double)
-    private data class ForwardSignal(val sig: Signal, val fwd: List<Day>)
+    private data class ForwardSignal(val sig: Signal, val fwd: List<Day>, val snaps: List<DailySnapshotEntity>, val buyIdx: Int)
+    private data class Cand(val hold: Int = 0, val tp: Double = 0.0, val sl: Double = 0.0, val nextdayHold: Int = 0, val streakDays: Int = 0, val maBreak: Int = 0, val streakHold: Int = 0)
+    private fun streakParams(period: String, cand: Cand): SellParams =
+        SellParams(period = period, style = SellStyle.STREAK, maxHoldDays = cand.streakHold, streakSellDays = cand.streakDays, maBreakDays = cand.maBreak)
 
     private fun loadUniverse(context: Context): Set<String> {
         val indexes = HistoricalDataFetcher.getDefaultIndexCodes()

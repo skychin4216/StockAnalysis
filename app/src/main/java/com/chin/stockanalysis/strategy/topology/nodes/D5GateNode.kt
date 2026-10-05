@@ -6,7 +6,7 @@ import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
 import com.chin.stockanalysis.strategy.topology.core.*
 
 /**
- * ## D+5 数据修正版买点闸门（超短/短线专用）
+ * ## 短线买点质量闸门（d5_gate，即 D+5 数据修正版买点闸门，超短/短线专用）
  *
  * 与 Python 端 `usecase_pipeline._d5_gate` 同构（参数全部在 pipeline XML，双端同源）。
  * 依据 smalltools/_feature_mining.py 在 24435 笔历史台账上的挖掘结果：
@@ -38,7 +38,7 @@ class D5GateNode(
     private val penalty: Double = 0.0,
     private val veto: Boolean = true,
     private val belowCost: String = ""
-) : BaseNode<Any, MergedSignalPool>("d5_gate", "D5数据闸门", NodeType.ENRICHMENT) {
+) : BaseNode<Any, MergedSignalPool>("d5_gate", "短线买点质量闸门", NodeType.ENRICHMENT) {
 
     companion object {
         private const val TAG = "D5GateNode"

@@ -1,0 +1,52 @@
+{
+ "prepared0": {
+  "secid": "sh688428",
+  "name": "诺诚健华",
+  "industry": "其他",
+  "board": "科创板",
+  "period": "长线",
+  "pass": 5,
+  "total": 0.56,
+  "ratio": 0.56,
+  "ambush": false,
+  "limit_up": false,
+  "reso": {
+   "score": 0.0,
+   "level": "",
+   "tags": []
+  },
+  "mainforce": {
+   "score_delta": 0.0,
+   "verdict": "中性",
+   "reasons": []
+  },
+  "mf_tag": "中性",
+  "tech": "RSI49 SAR红↑7 MACD死叉 OBV上行 换手5.2% 量比0.7"
+ },
+ "长线0": {
+  "secid": "sh688428",
+  "name": "诺诚健华",
+  "industry": "其他",
+  "board": "科创板",
+  "pass": 5,
+  "total": 0.56,
+  "ratio": 0.56,
+  "ambush": false,
+  "flash": false,
+  "signal_period": "长线",
+  "limit_up": false,
+  "reso": {
+   "score": 0.0,
+   "level": "",
+   "tags": []
+  },
+  "mainforce": {
+   "score_delta": 0.0,
+   "verdict": "中性",
+   "reasons": []
+  },
+  "mf_tag": "中性",
+  "tech": "RSI49 SAR红↑7 MACD死叉 OBV上行 换手5.2% 量比0.7"
+ },
+ "market_state": "BEARISH"
+}

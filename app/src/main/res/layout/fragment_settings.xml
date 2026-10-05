@@ -487,6 +487,48 @@
                 android:layout_marginBottom="24dp" />
         </LinearLayout>
 
+        <!-- 产业链打分标注（Agent 2 卖水人，可折叠） -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@android:color/darker_gray"
+            android:layout_marginBottom="16dp"
+            android:layout_marginTop="16dp" />
+
+        <TextView
+            android:id="@+id/tvAgent2SectionHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="▶ 产业链打分标注（Agent 2 卖水人）"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:padding="8dp"
+            android:background="#F5F5F5"
+            android:layout_marginBottom="4dp" />
+
+        <LinearLayout
+            android:id="@+id/layoutAgent2Content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="开启后，DAG 生成订单前调用 Agent 2 给候选票打「产业链卖水人」分（0-100），仅标注到订单 reason 做可解释性展示，不修改排序。校准显示该分 20 日维度为负 alpha，故仅展示、默认关；开启会消耗 LLM 配额。"
+                android:textSize="12sp"
+                android:textColor="@android:color/darker_gray"
+                android:layout_marginBottom="12dp" />
+
+            <Switch
+                android:id="@+id/swAgent2Explain"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:text="启用 Agent 2 产业链分标注"
+                android:textSize="14sp"
+                android:layout_marginBottom="4dp" />
+        </LinearLayout>
+
         <!-- About -->
         <TextView
             android:layout_width="match_parent"

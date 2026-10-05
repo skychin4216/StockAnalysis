@@ -340,6 +340,142 @@ def merge_apk_rotation(pc_rotation, apk_rotation, cache, min_mom=APK_MIN_SEC_MOM
 RESO_WEIGHT = 0.06  # 共振分最多折算成 ratio 加成 0.06（技术买点仍为主排序）
 
 
+MF_WEIGHT = 0.06  # 与 RESO_WEIGHT 同量级：主力画像分最多折算成 ratio 加成 0.06
+_MF_CACHE = {}  # 控盘时机列回填缓存：(secid, period)->(phase,timing,wait_flag)，(secid,None) 为兜底
+
+def _load_mainforce_maps():
+    """加载主力画像相关产物（缺失则降级，不阻塞选股）。"""
+    base = os.path.join(ROOT, "data")
+    maps = {"profile": {}, "control": {}, "holder": None, "lhb": {}}
+    pj = os.path.join(base, "_main_force_profile.jsonl")
+    if os.path.exists(pj):
+        try:
+            for ln in open(pj, encoding="utf-8"):
+                ln = ln.strip()
+                if not ln:
+                    continue
+                r = json.loads(ln)
+                maps["profile"][r["code"]] = r
+        except Exception:
+            pass
+    cj = os.path.join(base, "_control_identify.jsonl")
+    if os.path.exists(cj):
+        try:
+            for ln in open(cj, encoding="utf-8"):
+                ln = ln.strip()
+                if not ln:
+                    continue
+                r = json.loads(ln)
+                maps["control"][r["code"]] = r
+        except Exception:
+            pass
+    hj = os.path.join(base, "_holder_signals.json")
+    if os.path.exists(hj):
+        try:
+            maps["holder"] = json.load(open(hj, encoding="utf-8"))
+        except Exception:
+            maps["holder"] = None
+    lj = os.path.join(base, "_lhb.json")
+    if os.path.exists(lj):
+        try:
+            maps["lhb"] = json.load(open(lj, encoding="utf-8")).get("rows", {})
+        except Exception:
+            maps["lhb"] = {}
+    return maps
+
+
+def _holder_rec_pub(bare, hsig):
+    types = []
+    states = {}
+    build_time = None
+    ss = (hsig.get("social_security") or {}).get(bare)
+    if ss:
+        types.append("社保")
+        acts = ss.get("actions") or []
+        st = next((a.get("state") for a in acts
+                   if a.get("state") in ("新进", "加仓", "增持", "减持", "不变")), "") or ""
+        states["社保"] = st
+        bes = [a.get("end") for a in acts
+               if a.get("state") in ("新进", "加仓", "增持") and a.get("end")]
+        build_time = min(bes) if bes else None
+    nat = (hsig.get("national") or {}).get(bare)
+    if nat:
+        types.append("国家队")
+        rows = nat.get("rows") or []
+        states["国家队"] = (rows[0].get("HOLDER_STATE") or "") if rows else ""
+    nb = (hsig.get("north_quarter") or {}).get(bare)
+    if nb:
+        types.append("北向")
+        states["北向"] = nb.get("trend") or ""
+    return {"types": types, "states": states, "build_time": build_time}
+
+
+def _pseudo_profile(sid, maps):
+    """画像文件缺失时，用分散 map 现场拼一份（同样喂给 profile_adjust）。"""
+    bare = sid[2:] if sid[:2] in ("sh", "sz", "bj") else sid
+    ctrl = maps["control"].get(sid) or maps["control"].get(bare)
+    if not ctrl and not maps["holder"] and not maps["lhb"]:
+        return None
+    holder = _holder_rec_pub(bare, maps["holder"]) if maps["holder"] else {}
+    lhb = maps["lhb"].get(bare) or maps["lhb"].get(sid) or {}
+    return {"code": sid, "control": ctrl or {}, "main_force": {}, "holder": holder, "lhb": lhb or {}}
+
+
+def _apply_mainforce(it, maps, env, period=None):
+    try:
+        from _review_nodes import profile_adjust, classify_mainforce_phase
+        sid = it.get("secid") or ""
+        prof = (maps["profile"].get(sid) or maps["profile"].get(sid[2:])
+                or _pseudo_profile(sid, maps))
+        if not prof:
+            return
+        adj = profile_adjust(prof, env)
+        sd = adj.get("score_delta", 0.0) or 0.0
+        phase, timing, wait_flag = classify_mainforce_phase(prof, env, period)
+        it["mainforce"] = {"score_delta": sd, "verdict": adj["verdict"],
+                           "reasons": adj["reasons"][:3], "parts": adj.get("parts")}
+        it["mainforce_phase"] = phase
+        it["timing"] = timing
+        it["wait_flag"] = wait_flag
+        it["mf_tag"] = phase
+        # 短周期「仅惩罚」过滤器：已涨控盘/机构(sd>0)是反向有害方向，轻降权等待回调，不加分
+        if period in ("超短", "短线") and sd > 0:
+            mf_norm = max(-1.0, min(1.0, sd / 10.0))
+            it["total"] = round(it["total"] - mf_norm * MF_WEIGHT, 3)
+            it["mf_penalty"] = round(mf_norm * MF_WEIGHT, 4)
+        # 推前填表缓存：控盘时机列按 (secid, period) 回填
+        if sid and period:
+            _MF_CACHE[(sid, period)] = (phase, timing, wait_flag)
+            _MF_CACHE[(sid, None)] = (phase, timing, wait_flag)
+    except Exception:
+        pass
+
+
+def ensure_mainforce_data(asof, max_age_h=6):
+    """选股前尽力预刷新 龙虎榜(_lhb) + 主力画像(_main_force_profile)，新鲜则跳过。
+
+    降级：网络/超时失败仅告警，沿用旧数据；设 MF_AUTO=0 可完全关闭自动刷新。
+    """
+    if os.environ.get("MF_AUTO") == "0":
+        return
+    base = os.path.join(ROOT, "data")
+    prof = os.path.join(base, "_main_force_profile.jsonl")
+    lhb = os.path.join(base, "_lhb.json")
+
+    def fresh(p):
+        return os.path.exists(p) and (time.time() - os.path.getmtime(p)) < max_age_h * 3600
+
+    try:
+        if not fresh(lhb):
+            subprocess.run([sys.executable, os.path.join(HERE, "_lhb.py")],
+                           timeout=120, capture_output=True)
+        if not fresh(prof):
+            subprocess.run([sys.executable, os.path.join(HERE, "_main_force_profile.py")],
+                           timeout=600, capture_output=True)
+    except Exception as e:
+        print("[mainforce] 预刷新失败(降级，沿用旧数据):", e)
+
+
 def decorate_with_ctx(data, ctx):
     """给候选清单叠加市场上下文共振分，并按综合分重排。
 
@@ -349,6 +485,9 @@ def decorate_with_ctx(data, ctx):
     if not ctx:
         return data
     groups = data.get("groups") or {}
+    _mf_maps = _load_mainforce_maps()
+    _env = {"BULLISH": "bullish", "OSCILLATION": "oscillation", "BEARISH": "bearish"}.get(
+        data.get("market_state"), "oscillation")
     for pname, items in groups.items():
         if pname == "板块轮动":
             continue  # 板块轮动组保持板块动量排序，不重排
@@ -356,6 +495,7 @@ def decorate_with_ctx(data, ctx):
             reso = resonance_for(it["secid"], it.get("industry") or "", ctx)
             it["reso"] = reso
             it["total"] = round(it["ratio"] + min(reso["score"] / 8.0, 1.0) * RESO_WEIGHT, 3)
+            _apply_mainforce(it, _mf_maps, _env, period=pname)
         items.sort(key=lambda r: (r["total"], r["ratio"], r["pass"]), reverse=True)
         items[:] = items[:GROUP_SIZE]
     prep = data.get("prepared") or []
@@ -363,6 +503,7 @@ def decorate_with_ctx(data, ctx):
         reso = resonance_for(it["secid"], it.get("industry") or "", ctx)
         it["reso"] = reso
         it["total"] = round(it["ratio"] + min(reso["score"] / 8.0, 1.0) * RESO_WEIGHT, 3)
+        _apply_mainforce(it, _mf_maps, _env, period=it.get("period"))
     prep.sort(key=lambda r: (r["total"], r["ratio"], r["pass"]), reverse=True)
     data["prepared"] = prep[:PREPARED_SIZE]
     return data
@@ -578,6 +719,7 @@ def build_candidates(cache, industry, ctx=None):
     asof, trend, _ = market_state_trend(cache)
     if not asof:
         return None
+    ensure_mainforce_data(asof)  # ABC：选股前尽力预刷新龙虎榜+主力画像（降级不阻塞）
     # ① 外部板块信号：动态补池（池外龙头 K 线并入）
     apk_rotation = load_apk_rotation()
     cache = enrich_cache_from_db(cache, apk_rotation)
@@ -1417,7 +1559,7 @@ def _find_item_by_secid(data, secid):
 # ⚠️ 改这里的顺序**必须同时改 `_unified_cells()` 的单元格拼装顺序**（它按位置对齐
 #   `_TABLE_HEAD[2:]`）。好在所有下标（_I_INST/_I_NAT/_I_CON/_I_FUND0/_N_CELLS）
 #   都是 `.index()` 派生的，会自动跟随，无需手工调数值。
-_TABLE_HEAD = ["股票名称", "代码", "周期/做T", "主力成本", "机构股", "国家队", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
+_TABLE_HEAD = ["股票名称", "代码", "周期/做T", "主力成本", "机构股", "国家队", "控盘时机", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
                "距60日高", "今日", "所属ETF",
                "趋势图谱", "星后形态", "RSI", "SAR", "MACD", "OBV",
                "KDJ", "BOLL", "均线粘合", "换手", "量比", "VOL",
@@ -1428,6 +1570,7 @@ _I_NAT = _TABLE_HEAD.index("国家队") - 2
 _I_CON = _TABLE_HEAD.index("合同(亿)") - 2
 _I_MCAP = _TABLE_HEAD.index("市值(亿)") - 2
 _I_PERIOD = _TABLE_HEAD.index("周期/做T") - 2
+_I_MF = _TABLE_HEAD.index("控盘时机") - 2
 #   2026-09-17 用户需求「PE/PB/营收%/净利%/ROE%/PEG 加入推送表，指标相关放靠近的列」——
 #   基本面 6 列紧跟「主力成本」成组（_annotate_fundamentals 在表格导出前统一回填）：
 #   PE静/PB ← 腾讯 qt.gtimg；营收%/净利%/ROE% ← 东财 RPT_LICO_FN_CPD（当日缓存）；
@@ -2211,7 +2354,7 @@ def _unified_cells(snaps, tech="", etf_tag="", note="", tech_cells=None,
     #   本次把「机构股 / 国家队」从表尾移到「主力成本」之后（紧接 fund_ph 之前），
     #   即：主力成本 → 机构股 → 国家队 → 基本面6列 → 距今60日高 → …
     #   若只改 _TABLE_HEAD 而不改这里，整张表会**从第 4 列起全部错位**。
-    return (["—", _chip_cell(snaps), inst if inst else "—", nat if nat else "—"] + fund_ph
+    return (["—", _chip_cell(snaps), inst if inst else "—", nat if nat else "—", "—"] + fund_ph
             + [p60_s, day_s, str(etf_tag or ""), graph, after] + mid
             + [_trend_chart_cell(snaps), "—", "—", note_s])
 
@@ -2292,6 +2435,34 @@ def _annotate_period(img_secs):
                 cells[_I_PERIOD] = label.get(str(p).lower(), "—") if p else "—"
     except Exception as e:  # noqa: BLE001
         ops_note("period_col_fail", "%s: %s" % (type(e).__name__, e))
+
+
+def _annotate_mainforce(img_secs):
+    """统一表「控盘时机」列回填（2026-10-01：控盘用于等待时机，不加分）。
+    展示主力控盘相位 + 等待时机提示；数据来自 _apply_mainforce 写入的 _MF_CACHE。
+    无控盘候选 / 无缓存显示「—」。"""
+    flag = {"avoid": "⛔", "wait": "⏳", "entry": "🟢", "hold": "🔵"}
+    for s in img_secs:
+        for r in (s.get("rows") or []):
+            cells = r.get("cells")
+            if cells is None or len(cells) != _N_CELLS:
+                continue
+            code = str(r.get("code") or "")
+            if not code or code == "—":
+                cells[_I_MF] = "—"
+                continue
+            sid = ("sh" if code[0] in ("5", "6") else "sz") + code
+            period = r.get("period") or r.get("signal_period") or ""
+            rec = _MF_CACHE.get((sid, period)) or _MF_CACHE.get((sid, None))
+            if not rec:
+                cells[_I_MF] = "—"
+                continue
+            phase, timing, wait_flag = rec
+            if not timing and not phase:
+                cells[_I_MF] = "—"
+                continue
+            txt = timing or phase
+            cells[_I_MF] = (flag.get(wait_flag, "") + txt) if wait_flag else txt
 
 
 def _annotate_fundamentals(img_secs):
@@ -3669,6 +3840,7 @@ def round_pages(data, ctx, cfg, old_secids=None, pos_advice=True,
     if img_secs:
         _annotate_contracts(img_secs)
         _annotate_period(img_secs)
+        _annotate_mainforce(img_secs)
         # 2026-09-17 用户需求：基本面 6 列（PE静/PB/营收%/净利%/ROE%/PEG）统一回填
         _annotate_fundamentals(img_secs)
 
@@ -5529,46 +5701,7 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                             log("✓ 板块资金流已固化 %d 个板块 → data/_sector_flow_daily.json" % _n)
                         except Exception as e:  # noqa: BLE001
                             log("板块资金流固化跳过（不阻塞）：%s %s" % (type(e).__name__, e))
-                        # 2026-09-30：收盘复盘后自动算「台账∩引擎」交集（refine），随总结推微信+邮件
-                        try:
-                            import subprocess as _sp
-                            _rd = _sp.run([sys.executable, os.path.join(HERE, "_pick_journal.py"),
-                                           "refine"], cwd=HERE, capture_output=True,
-                                          text=True, encoding="utf-8", errors="replace")
-                            _refine_txt = (_rd.stdout or "").strip()
-                            if _rd.returncode != 0:
-                                log("refine 退出码=%d：%s" % (_rd.returncode, (_rd.stderr or "").strip()[:200]))
-                            if _refine_txt:
-                                _rtitle = "📒 台账∩引擎(refine) %s" % datetime.date.today().strftime("%Y-%m-%d")
-                                log("✓ 台账∩引擎(refine) 完成：")
-                                for _l in _refine_txt.splitlines():
-                                    log("    " + _l)
-                                _rcfg = load_notify_cfg()
-                                try:
-                                    _push_wechat(_rtitle, _refine_txt, _rcfg)
-                                except Exception as _e1:  # noqa: BLE001
-                                    log("refine 微信推送失败（不阻塞）：%s" % _e1)
-                                try:
-                                    push_channel.push_email_mirror(_rtitle, _refine_txt, None, _rcfg)
-                                except Exception as _e2:  # noqa: BLE001
-                                    log("refine 邮件镜像失败（不阻塞）：%s" % _e2)
-                            else:
-                                log("refine 无输出（跳过推送）")
-                        except Exception as e:  # noqa: BLE001
-                            log("refine 执行失败（不阻塞）：%s %s" % (type(e).__name__, e))
-                        # 2026-10-01：收盘复盘后自动出「左侧低吸质量」专表 PNG（CodeBuddy 74只台账）
-                        # 深跌+超卖(RSI)+水下(筹码成本下)+兑现(T+) 综合评分，红=好绿=差，随微信+邮件推送
-                        try:
-                            import subprocess as _spq
-                            _qd = _spq.run([sys.executable, os.path.join(HERE, "_pick_journal.py"),
-                                            "quality", "--push"], cwd=HERE, capture_output=True,
-                                           text=True, encoding="utf-8", errors="replace")
-                            if _qd.returncode != 0:
-                                log("左侧低吸质量专表 退出码=%d：%s" % (_qd.returncode, (_qd.stderr or "").strip()[:200]))
-                            else:
-                                log("✓ 左侧低吸质量专表已生成并推送（74只）")
-                        except Exception as e:  # noqa: BLE001
-                            log("左侧低吸质量专表生成失败（不阻塞）：%s" % e)
+                        
                     else:
                         # 2026-09-24 修复：复盘推送失败加次数上限，避免非交易时段无限重试刷屏
                         _rev_retry_flag = os.path.join(

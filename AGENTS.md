@@ -19,7 +19,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 | 后台进程有没有在跑 | `powershell -File .codebuddy/skills/stock-daemon/daemon_status.ps1` |
 | 守护日志尾巴 | `Get-Content smalltools\_daemon_publish.log -Tail 80` |
 | 收件箱/outbox 清单 | `Get-ChildItem data\_inbox, data\_outbox` |
-| 当日推送记录 | `Get-Content data\选股记录与回溯\引擎实盘\_pick_ledger.jsonl -Tail 20` |
+| 当日推送记录 | `Get-Content data\selection_records\引擎实盘\_pick_ledger.jsonl -Tail 20` |
 | 事件库活跃实例 | `python smalltools\_event_kb.py 2026-09-17` |
 | 非交易时段新闻池 | `python smalltools\_offhour_watch.py --drain` |
 | 六类权威新闻 | `Get-Content smalltools\_news_authoritative.json \| ConvertFrom-Json` |

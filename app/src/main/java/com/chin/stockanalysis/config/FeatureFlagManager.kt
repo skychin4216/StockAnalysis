@@ -161,6 +161,20 @@ object FeatureFlagManager {
             Log.i(TAG, "通用 DAG Pipeline 开关: $value")
         }
 
+    /**
+     * Agent 2（产业链卖水人）打分桥接开关（默认 false）。
+     * 开启后，DAG 在生成订单前对 finalCandidates 调用 Agent 2 打产业链分，
+     * 仅【标注】到订单 reason（可解释性），不修改 compositeScore 排序权重。
+     * 依据：smalltools/_score_layer_bt.py 校准显示该打分 20 日维度为负 alpha，
+     * 故禁止作为正权重；仅作解释性展示。
+     */
+    var enableAgent2Explain: Boolean
+        get() = prefs.getBoolean("agent2_explain_enabled", false)
+        set(value) {
+            prefs.edit().putBoolean("agent2_explain_enabled", value).apply()
+            Log.i(TAG, "Agent2 产业链分标注开关: $value")
+        }
+
     // ═══════════════════════════════════════════════════════════════
     // 按周期的路线开关（Phase 8 新增）
     // ═══════════════════════════════════════════════════════════════

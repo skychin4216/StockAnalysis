@@ -1,0 +1,3 @@
+rn_import=True
+sid=sh688428 env=bearish holder=True ctrl=42 lhb=0
+after apply: mainforce={'score_delta': 0.0, 'verdict': '中性', 'reasons': []} tag=中性

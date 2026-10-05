@@ -53,11 +53,67 @@ def _idx_snaps(code):
         return []
 
 
-def regime_state(asof=None, slope_days=20, base="sh000001", tech="sh000688"):
+def _dev_slope_vs(sh, tc, slope_days):
+    """tech 相对 base 的累计偏离 20 日斜率（起点归一化，单位：百分点）。"""
+    dsh = {s["date"]: s["close"] for s in sh if s.get("close")}
+    dtc = {s["date"]: s["close"] for s in tc if s.get("close")}
+    common = sorted(set(dsh) & set(dtc))
+    if len(common) <= slope_days:
+        return 0.0
+    b0, k0 = dsh[common[0]], dtc[common[0]]
+    def dev(d):
+        return dtc[d] / k0 * 100.0 - dsh[d] / b0 * 100.0
+    try:
+        return dev(common[-1]) - dev(common[-1 - slope_days])
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
+# 科技判定（行业 + 名称双口径，互为补充）：主板科技股改跟科创50 变盘信号。
+# 回测（19万样本，科技子集 26661）：主板科技由「跟上证」改「跟科创50」后
+#   盈亏比 1.41→1.61、期望 +0.03，代价是提前了结率 10.5%→18.5%（更多震荡假信号）。
+TECH_IND_KW = ["半导体", "消费电子", "元件", "光学光电子", "其他电子", "电子",
+               "计算机", "通信", "软件", "集成电路", "芯片", "LED", "面板",
+               "PCB", "MLCC", "功率", "电子化学品"]
+TECH_NAME_KW = ["半导体", "微电", "芯片", "集成", "光模块", "存储", "封测",
+                "算力", "IDC", "信息", "兆易", "士兰", "英维克"]
+
+
+def is_tech(industry, name):
+    ind = industry or ""
+    nm = name or ""
+    if any(k in ind for k in TECH_IND_KW):
+        return True
+    if any(k in nm for k in TECH_NAME_KW):
+        return True
+    return False
+
+
+def board_of(code, industry="", name=""):
+    """按 代码前缀 + 行业/名称双口径 判定所属板块，决定跟随哪类指数 regime。
+
+    688/689→科创板(跟科创50)；300/301→创业板(跟创业板指)；
+    其余主板：科技行业/科技名称 → 跟科创50(科创50 相对上证偏离斜率)，
+             非科技           → 跟上证(顶背离/转空)。
+
+    2026-10-04 升级：主板科技股改跟随科技变盘（此前一律跟上证，会漏砍科技顶）。
+    """
+    c = (code or "").replace(".", "")
+    if c.startswith("688") or c.startswith("689"):
+        return "kc"
+    if c.startswith("300") or c.startswith("301"):
+        return "cyb"
+    # 主板：科技 → 跟科创50
+    if is_tech(industry, name):
+        return "kc"
+    return "main"
+
+
+def regime_state(asof=None, slope_days=20, base="sh000001", tech="sh000688", cyb="sz399006"):
     """当日大盘变盘状态（只用当日及之前数据）。
 
-    返回 dict：date / div / prev_div / rgm / prev_rgm / dev_slope / panic /
-              turn_topdiv / turn_bear / turn_any
+    返回 dict：date / div / prev_div / rgm / prev_rgm / dev_slope(科创50) /
+              dev_slope_cyb(创业板) / panic / turn_topdiv / turn_bear / turn_any
     """
     sh = _idx_snaps(base)
     if not sh:
@@ -75,21 +131,8 @@ def regime_state(asof=None, slope_days=20, base="sh000001", tech="sh000688"):
     turn_topdiv = (div == "TOP" and prev_div != "TOP")
     turn_bear = (rgm == "BEAR" and prev_rgm != "BEAR")
 
-    # 指数偏离 20 日斜率（科创50 vs 上证，起点归一化）
-    dev_slope = 0.0
-    try:
-        tc = _idx_snaps(tech)
-        if sh and tc:
-            dsh = {s["date"]: s["close"] for s in sh if s.get("close")}
-            dtc = {s["date"]: s["close"] for s in tc if s.get("close")}
-            common = sorted(set(dsh) & set(dtc))
-            if len(common) > slope_days:
-                b0, k0 = dsh[common[0]], dtc[common[0]]
-                def dev(d):
-                    return dtc[d] / k0 * 100.0 - dsh[d] / b0 * 100.0
-                dev_slope = dev(common[-1]) - dev(common[-1 - slope_days])
-    except Exception:  # noqa: BLE001
-        dev_slope = 0.0
+    dev_slope = _dev_slope_vs(sh, _idx_snaps(tech), slope_days)
+    dev_slope_cyb = _dev_slope_vs(sh, _idx_snaps(cyb), slope_days)
 
     # 涨跌停密度（恐慌判定）
     panic = False
@@ -105,18 +148,23 @@ def regime_state(asof=None, slope_days=20, base="sh000001", tech="sh000688"):
     return {
         "date": sh[-1]["date"],
         "div": div, "prev_div": prev_div, "rgm": rgm, "prev_rgm": prev_rgm,
-        "dev_slope": round(dev_slope, 2), "panic": panic,
+        "dev_slope": round(dev_slope, 2), "dev_slope_cyb": round(dev_slope_cyb, 2),
+        "panic": panic,
         "turn_topdiv": bool(turn_topdiv), "turn_bear": bool(turn_bear),
         "turn_any": bool(turn_topdiv or turn_bear),
     }
 
 
-def should_exit(pnl_pct, st, use_topdiv=True, use_bear=True,
+def should_exit(pnl_pct, st, board="main", use_topdiv=True, use_bear=True,
                 dev_slope_thr=6.0, panic_hold=True):
     """是否应提前了结。返回 (bool, reason)。
 
     核心：① 必须持仓已亏损才砍（赢家让利润奔跑）；② 只在转折点触发；
-          ③ 恐慌日不砍在地板上。
+          ③ 恐慌日不砍在地板上；④ 按板块选信号（2026-10-03 修，2026-10-04 扩）：
+             主板科技(半导体/消费电子/计算机/通信/…) → 科创50 相对上证偏离斜率；
+             科创板(688/689)   → 科创50 相对上证偏离斜率；
+             创业板(300/301)   → 创业板 相对上证偏离斜率；
+             主板非科技(其余)  → 上证 regime（顶背离/转空），不用科技偏离。
     """
     if not st:
         return False, "大盘数据不足"
@@ -127,12 +175,17 @@ def should_exit(pnl_pct, st, use_topdiv=True, use_bear=True,
     if panic_hold and st.get("panic"):
         return False, "恐慌日不砍在地板上（数据：panic→未来反弹概率高）"
     reasons = []
-    if use_topdiv and st.get("turn_topdiv"):
-        reasons.append("顶背离刚出现")
-    if use_bear and st.get("turn_bear"):
-        reasons.append("大盘刚转空头")
-    if dev_slope_thr and st.get("dev_slope", 0.0) <= -dev_slope_thr:
-        reasons.append("科创50偏离快速收敛(%.1f)" % st["dev_slope"])
+    if board == "kc":
+        if dev_slope_thr and st.get("dev_slope", 0.0) <= -dev_slope_thr:
+            reasons.append("科创50偏离快速收敛(%.1f)" % st["dev_slope"])
+    elif board == "cyb":
+        if dev_slope_thr and st.get("dev_slope_cyb", 0.0) <= -dev_slope_thr:
+            reasons.append("创业板偏离快速收敛(%.1f)" % st["dev_slope_cyb"])
+    else:  # 主板：仅用上证 regime 转折点（顶背离/转空），科技偏离不砍主板票
+        if use_topdiv and st.get("turn_topdiv"):
+            reasons.append("顶背离刚出现")
+        if use_bear and st.get("turn_bear"):
+            reasons.append("大盘刚转空头")
     if not reasons:
         return False, "无变盘转折点信号"
     return True, "；".join(reasons)
@@ -168,7 +221,9 @@ def evaluate(holdings, quotes, st=None, dev_slope_thr=6.0):
         pnl = None
         if cost and price:
             pnl = (price / cost - 1.0) * 100.0
-        ex, reason = should_exit(pnl, st, dev_slope_thr=dev_slope_thr)
+        ex, reason = should_exit(pnl, st,
+                                 board=board_of(code, h.get("sector"), h.get("name")),
+                                 dev_slope_thr=dev_slope_thr)
         out.append({
             "code": code, "name": h.get("name") or h.get("stock_name") or code,
             "price": price, "cost": cost, "pnl": (round(pnl, 2) if pnl is not None else None),

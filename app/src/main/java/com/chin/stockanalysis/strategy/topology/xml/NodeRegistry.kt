@@ -72,7 +72,7 @@ object NodeRegistry {
             val period = config["holdingPeriod"] ?: "SHORT"
             com.chin.stockanalysis.strategy.topology.nodes.AncestralRulesNode(holdingPeriod = period)
         }
-        // 2026-09-27 D+5 数据修正版买点闸门（Python 端 usecase_pipeline._d5_gate 同构）
+        // 2026-09-27 短线买点质量闸门（d5_gate，即 D+5 数据修正版买点闸门；Python 端 usecase_pipeline._d5_gate 同构）
         //   ① 水下：现价 < 市场加权平均买入价(avg)/主力成本(main)  ← 实测期望 +1.34%→+2.25%
         //   ② 否决：低波动/无动量/缩量/深回调/20日大跌/高开过多
         //   ③ 加分：放量/强动量/贴新高/连涨/小幅低开
@@ -93,6 +93,47 @@ object NodeRegistry {
             )
         }
         // 2026-09-12 K 线口诀（《常见K线图.txt》口诀五条 + 经典/大型形态；Python 端 kline_idiom 同构）
+        register("control_identify") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.ControlIdentifyNode(
+                sourceNode = config["sourceNode"] ?: "n_pool",
+                topN = config["topN"]?.toIntOrNull() ?: 0
+            )
+        }
+        register("quant_volume") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.QuantVolumeGateNode(
+                sourceNode = config["sourceNode"] ?: "n_pool",
+                dojiBody = config["dojiBody"]?.toDoubleOrNull() ?: 1.5,
+                upDnVol = config["upDnVol"]?.toDoubleOrNull() ?: 1.4,
+                minTurnover = config["minTurnover"]?.toDoubleOrNull() ?: 1.5,
+                minAmount = config["minAmount"]?.toDoubleOrNull() ?: 8.0e7,
+                maxAmount = config["maxAmount"]?.toDoubleOrNull() ?: 1.0e9,
+                pullbackDd = config["pullbackDd"]?.toDoubleOrNull() ?: 0.04
+            )
+        }
+        register("quant_flow") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.QuantFlowGateNode(
+                sourceNode = config["sourceNode"] ?: "n_qp_vol",
+                underwaterDip = (config["underwaterDip"] ?: "true") != "false"
+            )
+        }
+        register("quant_herding") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.QuantHerdingNode(
+                sourceNode = config["sourceNode"] ?: "n_qp_flow",
+                speculativePenalty = config["speculativePenalty"]?.toDoubleOrNull() ?: 0.5
+            )
+        }
+        register("quant_score") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.QuantScoreNode(
+                sourceNode = config["sourceNode"] ?: "n_qp_herd",
+                wEnv = config["wEnv"]?.toDoubleOrNull() ?: 0.20,
+                wFlow = config["wFlow"]?.toDoubleOrNull() ?: 0.30,
+                wVol = config["wVol"]?.toDoubleOrNull() ?: 0.20,
+                wHerd = config["wHerd"]?.toDoubleOrNull() ?: 0.15,
+                wEvt = config["wEvt"]?.toDoubleOrNull() ?: 0.10,
+                wMom = config["wMom"]?.toDoubleOrNull() ?: 0.05,
+                maxPerRound = config["maxPerRound"]?.toIntOrNull() ?: 1
+            )
+        }
         register("kline_idiom") { _, config ->
             com.chin.stockanalysis.strategy.topology.nodes.KlineIdiomNode(
                 bullBoost = config["bullBoost"]?.toDoubleOrNull() ?: 0.6,

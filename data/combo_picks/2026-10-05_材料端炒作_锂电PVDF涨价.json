@@ -1,0 +1,249 @@
+{
+ "tool": "agent_score_layer",
+ "theme": "材料端炒作(锂电PVDF涨价)",
+ "generated_at": "2026-10-05T01:17:09",
+ "source": "auto-scan",
+ "use_llm": "auto",
+ "ranked": [
+  {
+   "code": "sz300398",
+   "name": "飞凯材料",
+   "industry": "电子化学品Ⅱ",
+   "total": 5.85,
+   "breakdown": {
+    "shovel": 8.0,
+    "hidden_champion": 3.0,
+    "moat": 7.0,
+    "earnings": 4.0,
+    "mainforce": 7.0
+   },
+   "evidence": {
+    "shovel": "飞凯材料公开披露已建成1000吨/年锂电级PVDF产能，产品归属锂电上游原材料环节",
+    "hidden_champion": "飞凯材料锂电级PVDF当前市占率不足5%，国内已有东岳集团、巨化股份、联创股份等多家企业实现规模化量产供货，仅少量进入头部动力电池厂商供应链",
+    "moat": "锂电级PVDF扩产需通过严格能评环评，下游锂电客户认证周期12-18个月，聚合工艺参数控制壁垒高",
+    "earnings": "飞凯材料锂电级PVDF仍处于客户验证阶段，已披露定期财报未体现相关业务规模化利润贡献",
+    "mainforce": "近60日累计下跌28.2%，量比0.85呈缩量状态，60日振幅达85.1%"
+   }
+  },
+  {
+   "code": "sz300285",
+   "name": "国瓷材料",
+   "industry": "电子化学品Ⅱ",
+   "total": 5.15,
+   "breakdown": {
+    "shovel": 6.0,
+    "hidden_champion": 2.0,
+    "moat": 7.0,
+    "earnings": 4.0,
+    "mainforce": 8.0
+   },
+   "evidence": {
+    "shovel": "国瓷材料2023年年报披露已建成5000吨/年锂电级PVDF产能，可用于锂电池粘结剂领域",
+    "hidden_champion": "国瓷材料锂电PVDF产能尚处爬坡阶段，市占率不足5%，国内锂电PVDF赛道参与者众多，竞争充分",
+    "moat": "锂电级PVDF能评审批严格，下游电池客户认证周期1.5-2年，公司具备相关聚合工艺技术储备",
+    "earnings": "公司锂电PVDF产能尚处爬坡及客户认证阶段，涨价相关业绩增量暂未在定期财报中体现。",
+    "mainforce": "近60日累计下跌26.4%，量比0.72呈缩量状态，60日振幅达91%存在资金前期运作痕迹"
+   }
+  },
+  {
+   "code": "sh603799",
+   "name": "华友钴业",
+   "industry": "",
+   "total": 3.45,
+   "breakdown": {
+    "shovel": 5.0,
+    "hidden_champion": 0.0,
+    "moat": 2.0,
+    "earnings": 4.0,
+    "mainforce": 7.0
+   },
+   "evidence": {
+    "shovel": "华友钴业公开年报显示主营钴锂镍等锂电上游金属材料、三元前驱体及正极材料，合资规划的PVDF产能尚未规模化量产贡献营收",
+    "hidden_champion": "华友钴业主营钴锂镍资源、三元前驱体及正极材料，无锂电PVDF相关产能，未布局PVDF产业链环节",
+    "moat": "华友钴业主营钴镍锂及锂电正极材料，锂电PVDF业务占比极低，规划合资PVDF产能尚处建设前期，暂无成熟量产产能",
+    "earnings": "华友钴业核心营收来自钴锂镍及三元前驱体，PVDF产能尚处爬坡阶段，锂电PVDF涨价带来的利润增量未进入已披露财报。",
+    "mainforce": "近60日累计下跌24.2%，量比0.73呈缩量状态，60日振幅为38.7%"
+   }
+  },
+  {
+   "code": "sz300821",
+   "name": "东岳硅材",
+   "industry": "化学制品",
+   "total": 2.6,
+   "breakdown": {
+    "shovel": 0.0,
+    "hidden_champion": 2.0,
+    "moat": 3.0,
+    "earnings": 4.0,
+    "mainforce": 7.0
+   },
+   "evidence": {
+    "shovel": "东岳硅材2023年报及公开互动披露主营有机硅材料研发生产，无锂电PVDF及配套上游氟化工产品产能",
+    "hidden_champion": "东岳硅材主营有机硅系列产品，无锂电PVDF相关产能，有机硅国内市占率约7%，行业竞争充分",
+    "moat": "东岳硅材主营有机硅产品，暂未实现锂电级PVDF量产，拟建PVDF项目仍处于前期审批阶段，无锂电端客户认证储备。",
+    "earnings": "东岳硅材锂电PVDF项目尚处规划建设阶段，未产生相关营收，涨价收益未体现在已披露财报中",
+    "mainforce": "近60日累计下跌38%，量比仅0.63呈缩量态势，60日振幅达124.8%有前期资金运作痕迹"
+   }
+  },
+  {
+   "code": "sz301090",
+   "name": "华润材料",
+   "industry": "塑料",
+   "total": 2.45,
+   "breakdown": {
+    "shovel": 0.0,
+    "hidden_champion": 2.0,
+    "moat": 1.0,
+    "earnings": 4.0,
+    "mainforce": 8.0
+   },
+   "evidence": {
+    "shovel": "华润材料2023年年报披露主营为瓶级PET、高性能PET薄膜等聚酯类材料，无锂电PVDF相关业务及产能布局",
+    "hidden_champion": "公开信息显示华润材料未布局锂电级PVDF产能，主营通用聚酯类产品，无锂电PVDF领域市占率数据",
+    "moat": "公司未布局锂电PVDF业务，无相关产能、扩产计划及技术储备公开披露，主营聚酯塑料产能同质化较高",
+    "earnings": "华润材料锂电PVDF尚未量产，相关涨价收益未体现在已披露财报中",
+    "mainforce": "近60日涨幅7.6%、振幅19.7%，量比0.68呈缩量状态"
+   }
+  },
+  {
+   "code": "sz300014",
+   "name": "亿纬锂能",
+   "industry": "电池",
+   "total": 2.3,
+   "breakdown": {
+    "shovel": 0.0,
+    "hidden_champion": 2.0,
+    "moat": 2.0,
+    "earnings": 2.0,
+    "mainforce": 8.0
+   },
+   "evidence": {
+    "shovel": "亿纬锂能公开披露主营业务为锂离子电池研发、生产及销售，属于锂电产业链中游电池制造环节，生产需向上游采购PVDF锂电粘结剂。",
+    "hidden_champion": "亿纬锂能主营锂离子电池制造，无PVDF相关产能，未进入PVDF供应环节，无该领域市占率",
+    "moat": "亿纬锂能为动力电池生产商，未规模化布局锂电PVDF产能，无该材料领域的扩产、工艺积累及相关审批资质",
+    "earnings": "亿纬锂能为锂电下游电池厂商，无PVDF产能，PVDF涨价仅抬升其生产成本，无对应收益逻辑",
+    "mainforce": "近60日累计下跌16.6%，量比1.08温和，区间振幅29.1%"
+   }
+  },
+  {
+   "code": "sh603399",
+   "name": "永杉锂业",
+   "industry": "",
+   "total": 1.95,
+   "breakdown": {
+    "shovel": 1.0,
+    "hidden_champion": 0.0,
+    "moat": 2.0,
+    "earnings": 2.0,
+    "mainforce": 7.0
+   },
+   "evidence": {
+    "shovel": "永杉锂业(603399)公开披露主营为电池级碳酸锂、氢氧化锂，未布局PVDF及相关氟化工产品线",
+    "hidden_champion": "603399永杉锂业主营电池级锂盐产品，未布局锂电PVDF相关业务，不属于PVDF产业链环节",
+    "moat": "公司主营锂盐加工，无锂电PVDF相关产能，与本次PVDF涨价炒作题材不匹配",
+    "earnings": "公司主营锂盐产品，无PVDF相关产能布局，锂电PVDF涨价未在财报中体现任何业绩贡献",
+    "mainforce": "近60日累计跌幅33.2%，量比1.09温和，区间振幅达98.9%处于阶段低位"
+   }
+  },
+  {
+   "code": "sz300618",
+   "name": "寒锐钴业",
+   "industry": "能源金属",
+   "total": 1.85,
+   "breakdown": {
+    "shovel": 1.0,
+    "hidden_champion": 2.0,
+    "moat": 0.0,
+    "earnings": 2.0,
+    "mainforce": 5.0
+   },
+   "evidence": {
+    "shovel": "据公开年报，寒锐钴业主营钴、铜能源金属产品，无PVDF相关业务布局",
+    "hidden_champion": "寒锐钴业未涉及PVDF相关业务，其主营钴产品国内市占率不足8%，行业内存在华友钴业等多家头部竞争对手，竞争充分",
+    "moat": "寒锐钴业主营钴、铜等能源金属业务，未布局锂电PVDF相关产能，与本次PVDF涨价炒作题材无业务关联。",
+    "earnings": "寒锐钴业主营钴、铜能源金属，无PVDF相关业务布局，锂电PVDF涨价不构成其业绩增量来源",
+    "mainforce": "近60日累计下跌14.2%，量比仅0.57呈缩量态势，无显著放量建仓或放量拉升特征"
+   }
+  },
+  {
+   "code": "sz301219",
+   "name": "腾远钴业",
+   "industry": "能源金属",
+   "total": 1.6,
+   "breakdown": {
+    "shovel": 0.0,
+    "hidden_champion": 1.0,
+    "moat": 1.0,
+    "earnings": 3.0,
+    "mainforce": 5.0
+   },
+   "evidence": {
+    "shovel": "2023年年报显示腾远钴业主营钴、铜、镍等能源金属产品，无PVDF及相关氟化工业务布局",
+    "hidden_champion": "腾远钴业主营钴、铜等能源金属，未布局锂电PVDF相关业务，不属于PVDF物料清单节点范畴",
+    "moat": "腾远钴业主营钴镍能源金属冶炼，无锂电PVDF相关产能、技术储备及公开扩产规划",
+    "earnings": "腾远钴业主营钴、铜等能源金属，无PVDF相关业务，锂电PVDF涨价未体现在其财报中",
+    "mainforce": "近60日累计跌幅25.2%，量比仅0.66呈缩量状态，无明确放量建仓或拉升特征"
+   }
+  },
+  {
+   "code": "sz002149",
+   "name": "西部材料",
+   "industry": "",
+   "total": 1.35,
+   "breakdown": {
+    "shovel": 0.0,
+    "hidden_champion": 0.0,
+    "moat": 0.0,
+    "earnings": 4.0,
+    "mainforce": 5.0
+   },
+   "evidence": {
+    "shovel": "西部材料2023年年报披露主营为稀有金属复合材料、钛材、贵金属材料等，未布局锂电PVDF相关业务，无公开供货PVDF产业链的记录",
+    "hidden_champion": "西部材料历年年报披露主营稀有金属加工业务，无锂电PVDF及相关核心上游材料产能，未进入锂电PVDF供应链",
+    "moat": "西部材料无锂电PVDF相关产能及技术储备，主营业务未涉及氟化工PVDF赛道",
+    "earnings": "公司已披露定期报告未体现锂电PVDF业务对应的营收及利润增量，涨价收益暂未进入财报",
+    "mainforce": "近60日累计下跌26.3%，成交量比率0.74呈缩量状态，无明确放量异动信号"
+   }
+  },
+  {
+   "code": "sh600111",
+   "name": "北方稀土",
+   "industry": "",
+   "total": 1.05,
+   "breakdown": {
+    "shovel": 0.0,
+    "hidden_champion": 0.0,
+    "moat": 0.0,
+    "earnings": 2.0,
+    "mainforce": 5.0
+   },
+   "evidence": {
+    "shovel": "北方稀土公开年报显示其主营为稀土精矿、稀土功能材料等稀土类产品，未涉及PVDF及上游核心原料产能",
+    "hidden_champion": "北方稀土主营稀土冶炼分离及稀土功能材料，未进入锂电PVDF产业链物料清单",
+    "moat": "公司主营稀土冶炼与稀土功能材料业务，未布局锂电PVDF相关产能，与本次炒作题材无关联",
+    "earnings": "北方稀土主营稀土相关产品，与锂电PVDF产业链无业务关联，PVDF涨价收益未体现在其财报中",
+    "mainforce": "近60日累计下跌25.4%，量比0.65呈缩量状态，个股与锂电PVDF涨价题材无强关联"
+   }
+  },
+  {
+   "code": "sh688432",
+   "name": "有研硅",
+   "industry": "半导体",
+   "total": 0.75,
+   "breakdown": {
+    "shovel": 0.0,
+    "hidden_champion": 0.0,
+    "moat": 0.0,
+    "earnings": 2.0,
+    "mainforce": 3.0
+   },
+   "evidence": {
+    "shovel": "有研硅公开年报显示主营为半导体硅抛光片、刻蚀设备用硅材料等半导体硅类产品，无锂电PVDF相关业务布局",
+    "hidden_champion": "有研硅主营半导体硅材料，无锂电PVDF相关业务布局，不属于PVDF产业链BOM环节",
+    "moat": "有研硅主营半导体硅材料，未布局锂电PVDF相关产能，与本次炒作题材无关联",
+    "earnings": "公司主营半导体硅材料，无锂电PVDF相关业务布局，PVDF涨价对其业绩无任何贡献",
+    "mainforce": "近60日累计涨幅达103.1%实现翻倍，所属半导体行业与本次锂电PVDF涨价炒作题材不匹配，量比0.86呈略缩量状态"
+   }
+  }
+ ]
+}

@@ -32,9 +32,48 @@ from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from backtest_guangmo import analyze_snaps, PARAMS
-from _full_cycle_backtest import load_cache, market_state, simulate_trade, stats, SELL_RULES, sell_rule_for
+from _full_cycle_backtest import load_cache, market_state, simulate_trade, stats, SELL_RULES, sell_rule_for, APK_PARAMS_JSON
 from _pool_filters import extra_filter
 import _market_db  # noqa: E402  公共数据库：拟合参数归档
+
+# ── 选股矩阵参数：从 backtest_params.json 的 select_params 加载（与卖出参数同款单一事实源）──
+# 之前 collect_signals_window 只用硬编码 PARAMS，导致 JSON 里拟合的
+# bullishConvergenceMul / bearishConvergenceMul / hotSectorRelax 等从未生效，
+# 这正是「拟合没有作用 / 选股矩阵从未被真正拟合」的根因。
+# 现在统一：运行时把 JSON select_params[period] 合并进 PARAMS 参与 analyze_snaps。
+_SELECT_CACHE = {}
+
+
+def load_select_params_from_json():
+    """读取 backtest_params.json 的 select_params（牛市/熊市收敛倍率 + 热门板块松弛）。
+    缺失/损坏时返回 {}，安全回退硬编码 PARAMS。"""
+    try:
+        with open(APK_PARAMS_JSON, "r", encoding="utf-8") as f:
+            root = json.load(f)
+        sp = root.get("select_params")
+        if isinstance(sp, dict):
+            return sp
+    except Exception:
+        pass
+    return {}
+
+
+def select_params_for(period):
+    """该周期生效的选股参数：代码默认 PARAMS[period] 被 JSON select_params[period] 覆盖。"""
+    if period not in _SELECT_CACHE:
+        base = dict(PARAMS.get(period, {}))
+        try:
+            sp = load_select_params_from_json().get(period, {})
+            if isinstance(sp, dict):
+                base.update(sp)
+        except Exception:
+            pass
+        _SELECT_CACHE[period] = base
+    return _SELECT_CACHE[period]
+
+
+def clear_select_params_cache():
+    _SELECT_CACHE.clear()
 
 # 2026-09-19 用户需求：支持「从 2008 年起」全历史回溯拟合。
 # data/kline_store.json 本就含 688 只、2008-01-02 起全历史，故只需放开窗口——
@@ -112,9 +151,13 @@ def month_windows(cache_last=None):
     return wins
 
 
-def collect_signals_window(cache, all_dates, date_to_idx, period, w_start, w_end, verbose=False):
-    """扫描 [w_start, w_end) 内的四周期选股信号"""
-    p = PARAMS[period]
+def collect_signals_window(cache, all_dates, date_to_idx, period, w_start, w_end, verbose=False, params_override=None):
+    """扫描 [w_start, w_end) 内的四周期选股信号。
+
+    params_override: 拟合脚本传候选参数用；为 None 时走 select_params_for(period)
+    （代码默认 + backtest_params.json select_params 合并），使线上拟合的选股矩阵真正生效。
+    """
+    p = params_override if params_override is not None else select_params_for(period)
     idx_snaps = {s: cache.get(s, {}).get("snaps", []) for s in INDEXES}
     scan_dates = [d for d in all_dates if w_start <= d < w_end]
     sigs, state_counter = [], Counter()
@@ -133,7 +176,8 @@ def collect_signals_window(cache, all_dates, date_to_idx, period, w_start, w_end
             sub[-1]["name"] = name
             sel_trend = st if st in ("BULLISH", "BEARISH") else ("BEARISH" if st == "CRASH" else "OSCILLATION")
             try:
-                r = analyze_snaps(sub, p, sel_trend)
+                hot = (sub[-1]["close"]/sub[-21]["close"]-1)*100 if len(sub) >= 21 else None
+                r = analyze_snaps(sub, p, sel_trend, hotness=hot)
                 ok = bool(r.get("passed"))
             except Exception:
                 continue

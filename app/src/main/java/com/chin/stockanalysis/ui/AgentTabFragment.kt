@@ -1,6 +1,8 @@
 package com.chin.stockanalysis.ui
 
 import android.app.AlertDialog
+import android.content.Context
+import android.content.SharedPreferences
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -22,6 +24,7 @@ import kotlinx.coroutines.launch
 import com.chin.stockanalysis.agent.Agent
 import com.chin.stockanalysis.agent.AgentManager
 import com.chin.stockanalysis.databinding.FragmentAgentTabBinding
+import com.chin.stockanalysis.ui.AgentComboChatFragment
 
 class AgentTabFragment : Fragment() {
 
@@ -32,6 +35,16 @@ class AgentTabFragment : Fragment() {
     private lateinit var adapter: AgentListAdapter
     private var allAgents: List<Agent> = emptyList()
     private var searchQuery: String = ""
+
+    // ── 组合多选模式 ──
+    private var isComboMode = false
+    private val selectedIds = mutableSetOf<String>()
+    private var comboPrefs: SharedPreferences? = null
+    /** 默认组合：1-5 + D + F（卖水人=Agent2，已含在 Agent2 中，不重复） */
+    private val DEFAULT_COMBO_IDS = listOf(
+        "pipeline_agent_1", "pipeline_agent_2", "pipeline_agent_3",
+        "pipeline_agent_4", "pipeline_agent_5", "pipeline_agent_d", "pipeline_agent_f"
+    )
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentAgentTabBinding.inflate(inflater, container, false)
@@ -44,6 +57,7 @@ class AgentTabFragment : Fragment() {
         setupRecyclerView()
         setupSearch()
         setupAddButton()
+        setupComboBar()
     }
 
     override fun onResume() { super.onResume(); refreshList() }
@@ -52,7 +66,8 @@ class AgentTabFragment : Fragment() {
     private fun setupRecyclerView() {
         adapter = AgentListAdapter(
             onAgentClick = { openAgentChat(it) },
-            onAgentMoreClick = { agent, anchor -> showAgentPopupMenu(agent, anchor) }
+            onAgentMoreClick = { agent, anchor -> showAgentPopupMenu(agent, anchor) },
+            onAgentToggle = { toggleAgentSelection(it) }
         )
         binding.rvAgentList.layoutManager = LinearLayoutManager(requireContext())
         binding.rvAgentList.adapter = adapter
@@ -82,7 +97,86 @@ class AgentTabFragment : Fragment() {
             val q = searchQuery.lowercase()
             allAgents.filter { a -> a.name.lowercase().contains(q) || a.description.lowercase().contains(q) || a.triggerKeywords.any { it.lowercase().contains(q) } }
         }
+        adapter.selectionMode = isComboMode
+        adapter.selectedIds = selectedIds
         adapter.submitList(filtered)
+    }
+
+    // ── 组合多选模式 ──
+
+    private fun setupComboBar() {
+        comboPrefs = requireContext().getSharedPreferences("agent_combo_prefs", Context.MODE_PRIVATE)
+        binding.btnComboMode.setOnClickListener { toggleComboMode() }
+        binding.btnComboDefault.setOnClickListener { selectDefaultCombo() }
+        binding.btnComboClear.setOnClickListener { clearComboSelection() }
+        binding.btnComboRun.setOnClickListener { openComboChat() }
+        binding.layoutComboBar.visibility = View.GONE
+    }
+
+    private fun toggleComboMode() {
+        isComboMode = !isComboMode
+        if (isComboMode) {
+            if (selectedIds.isEmpty()) loadComboSelection()
+            binding.btnComboMode.setBackgroundColor(0xFF4A90D9.toInt())
+            binding.btnComboMode.setTextColor(0xFFFFFFFF.toInt())
+            binding.layoutComboBar.visibility = View.VISIBLE
+        } else {
+            binding.btnComboMode.setBackgroundResource(com.chin.stockanalysis.R.drawable.bg_btn_circle)
+            binding.btnComboMode.setTextColor(0xFF4A90D9.toInt())
+            binding.layoutComboBar.visibility = View.GONE
+        }
+        refreshSelectionUI()
+    }
+
+    private fun toggleAgentSelection(agent: Agent) {
+        if (selectedIds.contains(agent.id)) selectedIds.remove(agent.id) else selectedIds.add(agent.id)
+        saveComboSelection()
+        refreshSelectionUI()
+    }
+
+    private fun selectDefaultCombo() {
+        selectedIds.clear()
+        selectedIds.addAll(DEFAULT_COMBO_IDS)
+        saveComboSelection()
+        refreshSelectionUI()
+        Toast.makeText(requireContext(), "已选默认组合（1-5+D+F/卖水人）", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun clearComboSelection() {
+        selectedIds.clear()
+        saveComboSelection()
+        refreshSelectionUI()
+    }
+
+    private fun refreshSelectionUI() {
+        adapter.selectionMode = isComboMode
+        adapter.selectedIds = selectedIds
+        adapter.notifyItemRangeChanged(0, adapter.itemCount)
+        binding.tvComboCount.text = "已选 ${selectedIds.size} 个智能体"
+    }
+
+    private fun saveComboSelection() {
+        comboPrefs?.edit()?.putString("combo_selection", selectedIds.joinToString(","))?.apply()
+    }
+
+    private fun loadComboSelection() {
+        val saved = comboPrefs?.getString("combo_selection", null)
+        selectedIds.clear()
+        if (saved.isNullOrBlank()) selectedIds.addAll(DEFAULT_COMBO_IDS)
+        else selectedIds.addAll(saved.split(",").filter { it.isNotBlank() })
+    }
+
+    private fun openComboChat() {
+        if (selectedIds.isEmpty()) {
+            Toast.makeText(requireContext(), "请至少选择一个智能体", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val f = AgentComboChatFragment.newInstance(selectedIds.toList())
+        f.onBackClick = { closeAgentChat() }
+        parentFragmentManager.beginTransaction()
+            .replace(com.chin.stockanalysis.R.id.layoutAgentChat, f, "agent_combo_chat").commit()
+        binding.layoutAgentList.visibility = View.GONE
+        binding.layoutAgentChat.visibility = View.VISIBLE
     }
 
     // ── 打开/关闭智能体对话 ──
@@ -104,8 +198,10 @@ class AgentTabFragment : Fragment() {
 
     internal fun closeAgentChat() {
         parentFragmentManager.findFragmentByTag("agent_chat")?.let { parentFragmentManager.beginTransaction().remove(it).commit() }
+        parentFragmentManager.findFragmentByTag("agent_combo_chat")?.let { parentFragmentManager.beginTransaction().remove(it).commit() }
         binding.layoutAgentChat.visibility = View.GONE
         binding.layoutAgentList.visibility = View.VISIBLE
+        binding.layoutComboBar.visibility = if (isComboMode) View.VISIBLE else View.GONE
         refreshList()
     }
 

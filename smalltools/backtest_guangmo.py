@@ -271,7 +271,18 @@ def _is_stable_dip(snaps):
     return down3 and rising and no_new
 
 
-def analyze_snaps(snaps, p, market_trend, market_vol_ratio=None):
+def compute_hotness(snaps):
+    """热门板块代理：个股近20日收益% 作为强势度（本地无板块数据源时的代理；
+    接入东财 push2delay 板块动量后可替换为真实板块热度）。返回 None 表示数据不足。"""
+    if not snaps or len(snaps) < 21:
+        return None
+    try:
+        return (snaps[-1]["close"] / snaps[-21]["close"] - 1) * 100
+    except Exception:
+        return None
+
+
+def analyze_snaps(snaps, p, market_trend, market_vol_ratio=None, hotness=None):
     """复刻 analyzeSnaps，p 为参数 dict，market_trend 为 tripleVote 字符串。
     market_vol_ratio: 大盘当日量/前5日均量（<1 表示大盘缩量）。大盘缩量时个股缩量是市场
     整体行为，量能阈值应动态下调（个股相对大盘仍放量即可），避免误杀液冷/煤炭等缩量缓涨股。"""
@@ -293,6 +304,11 @@ def analyze_snaps(snaps, p, market_trend, market_vol_ratio=None):
         effective_convergence = max(p["convergenceThreshold"] * _bem, 1.0)  # 熊市收紧(可拟合)
     else:
         effective_convergence = p["convergenceThreshold"]
+    # 热门板块维度（可拟合，默认关闭）：hotness(近20日收益%)>=阈值 的强势股放宽收敛阈值，
+    # 让其更容易入选——板块动量溢价为其支付更宽松的粘合要求
+    _hsr = p.get("hotSectorRelax", 0.0)
+    if hotness is not None and _hsr and hotness >= p.get("hotSectorThreshold", 5.0):
+        effective_convergence += _hsr
 
     ma5 = avg(closes[-5:])
     ma10 = avg(closes[-10:]) if len(closes) >= 10 else ma5

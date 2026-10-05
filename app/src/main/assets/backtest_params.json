@@ -37,8 +37,10 @@
       "quietVolumeRatio": 1.0,
       "allowLowAmbush": false,
       "allowStableDip": true,
-      "bullishConvergenceMul": 1.5,
-      "bearishConvergenceMul": 0.8
+      "bullishConvergenceMul": 1.0,
+      "bearishConvergenceMul": 0.8,
+      "hotSectorRelax": 0.0,
+      "hotSectorThreshold": 5.0
     },
     "短线": {
       "convergenceThreshold": 3.0,
@@ -67,8 +69,10 @@
       "quietVolumeRatio": 1.0,
       "allowLowAmbush": false,
       "allowStableDip": true,
-      "bullishConvergenceMul": 1.5,
-      "bearishConvergenceMul": 0.8
+      "bullishConvergenceMul": 1.0,
+      "bearishConvergenceMul": 0.8,
+      "hotSectorRelax": 0.0,
+      "hotSectorThreshold": 5.0
     },
     "中线": {
       "convergenceThreshold": 2.5,
@@ -94,8 +98,10 @@
       "requireOpenBelowMAs": false,
       "requireVolumeShrink": false,
       "volumeBreakoutRatio": 0.0,
-      "bullishConvergenceMul": 1.5,
-      "bearishConvergenceMul": 0.8
+      "bullishConvergenceMul": 1.0,
+      "bearishConvergenceMul": 0.8,
+      "hotSectorRelax": 0.0,
+      "hotSectorThreshold": 5.0
     },
     "长线": {
       "convergenceThreshold": 2.5,
@@ -122,8 +128,10 @@
       "volumeBreakoutRatio": 0.0,
       "allowLowAmbush": true,
       "allowQuietRise": false,
-      "bullishConvergenceMul": 1.5,
-      "bearishConvergenceMul": 0.8
+      "bullishConvergenceMul": 1.0,
+      "bearishConvergenceMul": 0.8,
+      "hotSectorRelax": 0.0,
+      "hotSectorThreshold": 5.0
     }
   },
   "rank_factors": {

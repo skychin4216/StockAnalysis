@@ -31,6 +31,37 @@ import _publish_candidates as P  # noqa: E402
 HOLDINGS_JSON = os.path.join(ROOT, "data", "_holdings.json")
 
 
+def _relay_rows_payload(sections, files=None):
+    """把统一表段转成 APK 原生渲染的结构化 payload。
+
+    原实现在 `_publish_candidates._relay_rows_payload`，随 _publish_candidates 重构被移除；
+    这里本地恢复（self-contained），避免 _push_holdings 依赖已删除的符号。
+    归一用 `_table_csv.normalize`（统一段 rows + 自定义段 header/body 两种形态都处理）。
+    """
+    try:
+        import _table_csv as tcsv
+        secs = tcsv.normalize(sections or [], P._TABLE_HEAD)
+    except Exception as e:  # noqa: BLE001
+        print("  → 表格段归一失败（回退原始 rows）: %s" % e)
+        secs = []
+        for s in (sections or []):
+            rows = s.get("rows") or []
+            if rows:
+                secs.append((s.get("title") or "",
+                             list(s.get("header") or P._TABLE_HEAD),
+                             [list(r) for r in rows]))
+    out = []
+    for title, header, rows in secs:
+        if not rows:
+            continue
+        out.append({
+            "title": title,
+            "header": [str(h) for h in (header or [])],
+            "rows": [[str(c) if c is not None else "" for c in r] for r in rows],
+        })
+    return {"header": list(P._TABLE_HEAD), "sections": out, "files": files or []}
+
+
 def _store_key(code6):
     return ("sh" if code6[:1] in ("5", "6", "9") else "sz") + code6
 
@@ -126,7 +157,7 @@ def main():
                                          " | ".join(str(c) for c in (r.get("cells") or []))))
         return 0
 
-    payload = P._relay_rows_payload(secs)
+    payload = _relay_rows_payload(secs)
     try:
         import push_channel as PC
         PC.relay_push("💼 实仓推送（%d 只 · 主力/PE/PEG 全列）" % n,

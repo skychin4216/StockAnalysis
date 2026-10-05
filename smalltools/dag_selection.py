@@ -157,7 +157,8 @@ def select(period, cache, asof, engine, top=10, gated_feed=None):
         if feed is not None and feed.get("finScore", 100) < D.NODE_PARAMS["financial_health"]["minScore"]:
             continue  # financial_health 排雷
         # ── strict_selection 粘合严选 ──
-        r = analyze_snaps(sub, params, trend)
+        hot = (sub[-1]["close"]/sub[-21]["close"]-1)*100 if len(sub) >= 21 else None
+        r = analyze_snaps(sub, params, trend, hotness=hot)
         if r.get("error") or not r.get("passed"):
             continue
         score = 100.0 - r["convergenceDegree"]

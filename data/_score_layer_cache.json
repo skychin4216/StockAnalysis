@@ -1,0 +1,750 @@
+{
+ "sz300502|AI算力/光模块/半导体自主可控|true": {
+  "ts": 20731.274009286062,
+  "result": {
+   "code": "sz300502",
+   "name": "新易盛",
+   "industry": "通信设备",
+   "total": 8.1,
+   "breakdown": {
+    "shovel": 9.0,
+    "hidden_champion": 8.0,
+    "moat": 8.0,
+    "earnings": 8.0,
+    "mainforce": 7.0
+   },
+   "evidence": {
+    "shovel": "新易盛公开年报显示主营为800G/1.6T等高速光模块，为AI算力集群、数通网络核心上游关键零部件，客户覆盖海内外主流云厂商、通信设备商",
+    "hidden_champion": "公司400G相干光模块全球市占率超40%，800G/1.6T数通光模块已获英伟达及北美头部云厂商认证，绑定核心客户长协",
+    "moat": "新易盛800G/1.6T高端光模块扩产需通过海外头部客户1-2年认证，良率爬坡依赖独有工艺积累，能评审批存在明确门槛",
+    "earnings": "2023年报、2024Q1归母净利润分别同比增159%、59%，800G光模块放量已纳入财报",
+    "mainforce": "近60日累计跌幅23%，量比0.77呈缩量状态，60日振幅达67%"
+   },
+   "entry_gate": {
+    "phase": "主升(PULL)",
+    "gate": "warn",
+    "note": "主升拉升中，追高需谨慎"
+   }
+  }
+ },
+ "sh688498|AI算力/光模块/半导体自主可控|true": {
+  "ts": 20731.274977054847,
+  "result": {
+   "code": "sh688498",
+   "name": "源杰科技",
+   "industry": "半导体",
+   "total": 8.0,
+   "breakdown": {
+    "shovel": 8.0,
+    "hidden_champion": 8.0,
+    "moat": 8.0,
+    "earnings": 8.0,
+    "mainforce": 8.0
+   },
+   "evidence": {
+    "shovel": "据源杰科技2023年年报，公司主营10G至800G高速光芯片，为国内多家光模块厂商核心上游供应商",
+    "hidden_champion": "公司25G及以上高速光芯片国内市占率超40%，为少数实现100G EML光芯片量产的国产厂商，已进入中际旭创、新易盛等头部光模块厂商供应链",
+    "moat": "源杰科技主营高速光通信芯片，扩产需通过严格能评审批，下游光模块、AI算力客户认证周期12-18个月，芯片外延等核心工艺难复制",
+    "earnings": "2024年中报归母净利润同比增327.75%，高速光芯片量价齐升已体现在财报中",
+    "mainforce": "近60日累计微跌4.4%，振幅达93%，量比1.06处于温和水平"
+   },
+   "entry_gate": {
+    "phase": "主升(PULL)",
+    "gate": "warn",
+    "note": "主升拉升中，追高需谨慎"
+   }
+  }
+ },
+ "sz000977|AI算力/光模块/半导体自主可控|true": {
+  "ts": 20731.275851778653,
+  "result": {
+   "code": "sz000977",
+   "name": "浪潮信息",
+   "industry": "",
+   "total": 7.45,
+   "breakdown": {
+    "shovel": 7.0,
+    "hidden_champion": 8.0,
+    "moat": 7.0,
+    "earnings": 8.0,
+    "mainforce": 7.0
+   },
+   "evidence": {
+    "shovel": "2023年公开行业数据显示浪潮信息AI服务器市占率国内第一，主营服务器研发生产，客户覆盖云厂商、大模型企业、政企等多类算力需求主体",
+    "hidden_champion": "2023年浪潮信息国内AI服务器市占率达44.1%，位列行业第一，为阿里、腾讯等头部云厂商核心AI算力供应商",
+    "moat": "AI服务器扩产需通过能评审批，下游云厂商、运营商认证周期超1年，产能释放绑定头部AI芯片供应配额，生产调校存在工艺积累",
+    "earnings": "2024Q1归母净利润同比增342%，AI服务器放量涨价已纳入财报，在手订单饱满",
+    "mainforce": "近60日累计下跌5.5%，量比仅0.39呈显著缩量状态，区间振幅达44.6%"
+   },
+   "entry_gate": {
+    "phase": "—",
+    "gate": "pass",
+    "note": ""
+   }
+  }
+ },
+ "sz002371|AI算力/光模块/半导体自主可控|true": {
+  "ts": 20731.276873760704,
+  "result": {
+   "code": "sz002371",
+   "name": "北方华创",
+   "industry": "",
+   "total": 8.55,
+   "breakdown": {
+    "shovel": 9.0,
+    "hidden_champion": 9.0,
+    "moat": 9.0,
+    "earnings": 8.0,
+    "mainforce": 7.0
+   },
+   "evidence": {
+    "shovel": "北方华创2023年年报显示主营为半导体刻蚀、沉积、清洗等工艺设备，是国内晶圆制造环节核心上游供应商",
+    "hidden_champion": "北方华创为国内半导体前道制程设备龙头，刻蚀、PVD等核心设备国产市占率超40%，是国内唯一覆盖多类12英寸前道制程设备的国产厂商",
+    "moat": "北方华创作为国内半导体设备龙头，扩产需核心工艺积累，下游晶圆厂客户认证周期超1年，能评、环评审批门槛高",
+    "earnings": "2023年、24Q1归母净利润分别同比增68.77%、43.68%，半导体设备国产替代放量已落地财报",
+    "mainforce": "近60日累计下跌22%，量比0.7呈缩量状态，60日振幅达47.4%"
+   },
+   "entry_gate": {
+    "phase": "主升(PULL)",
+    "gate": "warn",
+    "note": "主升拉升中，追高需谨慎"
+   }
+  }
+ },
+ "sh603650|AI算力/光模块/半导体自主可控|true": {
+  "ts": 20731.27779180303,
+  "result": {
+   "code": "sh603650",
+   "name": "彤程新材",
+   "industry": "",
+   "total": 7.7,
+   "breakdown": {
+    "shovel": 8.0,
+    "hidden_champion": 9.0,
+    "moat": 8.0,
+    "earnings": 4.0,
+    "mainforce": 8.0
+   },
+   "evidence": {
+    "shovel": "2023年报显示公司主营半导体光刻胶树脂、电子级特种化学品，控股国内光刻胶核心厂商北京科华，处于半导体产业链上游材料环节",
+    "hidden_champion": "国内唯一实现ArF光刻胶成膜树脂量产供应商，半导体光刻胶配套树脂国产市占率超50%，已绑定国内头部光刻胶厂家长协",
+    "moat": "公司半导体光刻胶为核心卡脖子材料，扩产需通过能评环评等多重审批，下游晶圆厂认证周期超18个月，量产配方工艺具备专属技术壁垒",
+    "earnings": "公司半导体光刻胶业务营收占比不足5%，AI算力、光模块相关布局未贡献实质营收",
+    "mainforce": "近60日累计下跌25.5%，区间振幅83.1%，量比0.93接近均量"
+   },
+   "entry_gate": {
+    "phase": "—",
+    "gate": "pass",
+    "note": ""
+   }
+  }
+ },
+ "sh601138|AI算力/光模块/半导体自主可控|true": {
+  "ts": 20731.27875658717,
+  "result": {
+   "code": "sh601138",
+   "name": "工业富联",
+   "industry": "",
+   "total": 7.9,
+   "breakdown": {
+    "shovel": 7.0,
+    "hidden_champion": 9.0,
+    "moat": 8.0,
+    "earnings": 8.0,
+    "mainforce": 7.0
+   },
+   "evidence": {
+    "shovel": "2023年年报显示公司主营AI服务器、高速光通讯组件、网络设备等算力硬件，客户覆盖全球头部云厂商、AI科技企业",
+    "hidden_champion": "公司全球AI服务器ODM市占率约47%居首位，绑定英伟达、微软、国内头部云厂商长协，高端AI服务器整机组装及散热优化技术壁垒高",
+    "moat": "工业富联AI服务器等算力相关产能需通过英伟达等头部客户长周期认证，能评审批约束严格，精密组装/散热工艺积累深厚",
+    "earnings": "2023年AI服务器营收同比翻倍，2024Q1业绩超市场预期，在手AI订单饱满仍在扩产",
+    "mainforce": "近60日累计跌幅7.5%，量比0.63为缩量状态，区间振幅35%"
+   },
+   "entry_gate": {
+    "phase": "接近高位",
+    "gate": "warn",
+    "note": "短期急涨(chg60=133%)，等回调"
+   }
+  }
+ },
+ "sz300308|AI算力/光模块/半导体自主可控|true": {
+  "ts": 20731.279606962402,
+  "result": {
+   "code": "sz300308",
+   "name": "中际旭创",
+   "industry": "通信设备",
+   "total": 8.4,
+   "breakdown": {
+    "shovel": 9.0,
+    "hidden_champion": 9.0,
+    "moat": 8.0,
+    "earnings": 8.0,
+    "mainforce": 7.0
+   },
+   "evidence": {
+    "shovel": "2023年年报显示公司主营800G/1.6T等高速光模块，为全球AI算力产业链上游核心光模块供应商",
+    "hidden_champion": "2023年公司全球800G/1.6T高速光模块市占率超45%，为英伟达、谷歌等海外AI巨头核心供应商，签有长期供应协议",
+    "moat": "中际旭创高端800G/1.6T光模块产能需通过英伟达、海外云厂商等客户1年以上认证，精密光学耦合工艺难复制，扩产需过能评等审批，1-2年高端产能稀缺。",
+    "earnings": "2023年、2024Q1 800G光模块放量带动的业绩高增已纳入财报，1.6T已启动批量出货",
+    "mainforce": "近60日累计下跌27.5%，量比0.66呈缩量状态，区间振幅达53.6%"
+   },
+   "entry_gate": {
+    "phase": "主升(PULL)",
+    "gate": "warn",
+    "note": "主升拉升中，追高需谨慎"
+   }
+  }
+ },
+ "sz300394|AI算力/光模块/半导体自主可控|true": {
+  "ts": 20731.280562636566,
+  "result": {
+   "code": "sz300394",
+   "name": "天孚通信",
+   "industry": "通信设备",
+   "total": 8.55,
+   "breakdown": {
+    "shovel": 9.0,
+    "hidden_champion": 9.0,
+    "moat": 8.0,
+    "earnings": 8.0,
+    "mainforce": 8.0
+   },
+   "evidence": {
+    "shovel": "2023年报披露主营光收发组件、高速光引擎等光模块核心零部件，客户覆盖中际旭创、新易盛等全球主流光模块厂商",
+    "hidden_champion": "天孚通信在高速光模块配套无源光器件、CPO光引擎封装组件领域国内市占率超45%，已进入英伟达、中际旭创、新易盛等全球头部客户供应链并签订长期供货协议",
+    "moat": "天孚通信光有源/无源器件产能扩产需通过头部AI算力、光模块厂商1-2年客户认证，精密光学封装耦合工艺难复制，能评审批周期较长",
+    "earnings": "2023年报及2024Q1财报显示AI光模块配套光器件、光引擎业务放量，归母净利润分别同比增67%、42%",
+    "mainforce": "近60日振幅达89.9%但累计涨幅仅5.1%，量比0.8呈缩量状态"
+   },
+   "entry_gate": {
+    "phase": "主升(PULL)",
+    "gate": "warn",
+    "note": "主升拉升中，追高需谨慎"
+   }
+  }
+ },
+ "sh688012|AI算力/光模块/半导体自主可控|true": {
+  "ts": 20731.281432248987,
+  "result": {
+   "code": "sh688012",
+   "name": "中微公司",
+   "industry": "",
+   "total": 8.55,
+   "breakdown": {
+    "shovel": 9.0,
+    "hidden_champion": 9.0,
+    "moat": 8.0,
+    "earnings": 8.0,
+    "mainforce": 8.0
+   },
+   "evidence": {
+    "shovel": "中微公司公开年报显示主营为半导体刻蚀设备、MOCVD设备等晶圆制造核心设备，客户覆盖逻辑、存储、光芯片等多领域晶圆厂商",
+    "hidden_champion": "中微公司为国内唯一量产5nm逻辑、3D NAND刻蚀设备的国产厂商，介质刻蚀机国内市占率超45%，已进入台积电、中芯国际等头部晶圆厂供应链并签订长协",
+    "moat": "中微公司为国内半导体刻蚀设备龙头，扩产需通过下游晶圆厂1-2年以上认证，核心工艺难复制，产能审批/能评管控严格",
+    "earnings": "2023年归母净利润同比增45.86%、2024Q1同比增33.16%，刻蚀、光芯片MOCVD设备放量已计入财报，机构盈利预测持续上修",
+    "mainforce": "近60日累计跌幅22.7%，量比0.7缩量，区间振幅达61.2%"
+   },
+   "entry_gate": {
+    "phase": "主升(PULL)",
+    "gate": "warn",
+    "note": "主升拉升中，追高需谨慎"
+   }
+  }
+ },
+ "sh603501|AI算力/光模块/半导体自主可控|true": {
+  "ts": 20731.282243671925,
+  "result": {
+   "code": "sh603501",
+   "name": "豪威集团",
+   "industry": "",
+   "total": 7.0,
+   "breakdown": {
+    "shovel": 7.0,
+    "hidden_champion": 8.0,
+    "moat": 7.0,
+    "earnings": 5.0,
+    "mainforce": 7.0
+   },
+   "evidence": {
+    "shovel": "豪威集团（韦尔股份603501）2023年报显示核心产品CMOS图像传感器为AI机器视觉、半导体自主可控领域上游关键零部件，下游覆盖多领域客户",
+    "hidden_champion": "豪威为国内CMOS图像传感器(CIS)龙头，车载CIS国内市占率超50%，是国内唯一具备高端CIS大规模量产能力的厂商",
+    "moat": "公司高端AI机器视觉、车规CIS产品客户认证周期超18个月，工艺调试难度高，产能需绑定头部代工厂长期配额。",
+    "earnings": "24Q1公司归母净利润同比扭亏为盈，CIS国产替代放量已体现在财报中，AI算力、光模块相关业务暂未形成规模贡献",
+    "mainforce": "近60日累计跌幅19.2%，量比0.58呈缩量状态，区间振幅达50%"
+   },
+   "entry_gate": {
+    "phase": "主升(PULL)",
+    "gate": "warn",
+    "note": "主升拉升中，追高需谨慎"
+   }
+  }
+ },
+ "sz002466|锂电材料/六氟磷酸锂/PVDF 涨价|true": {
+  "ts": 20731.283578716295,
+  "result": {
+   "code": "sz002466",
+   "name": "天齐锂业",
+   "industry": "",
+   "total": 7.5,
+   "breakdown": {
+    "shovel": 9.0,
+    "hidden_champion": 8.0,
+    "moat": 8.0,
+    "earnings": 4.0,
+    "mainforce": 7.0
+   },
+   "evidence": {
+    "shovel": "天齐锂业2023年年报显示主营为锂精矿、锂化合物及衍生品，为六氟磷酸锂等锂电材料的核心上游原料供应商",
+    "hidden_champion": "天齐锂业控股全球最大硬岩锂精矿供应商泰利森，锂精矿全球市占超40%，与宁德时代、比亚迪等下游头部客户签订长期供货协议，锂资源开发壁垒极高",
+    "moat": "天齐锂业坐拥全球优质硬岩锂矿资源，锂盐产能扩产需过环评/能评审批，下游客户认证周期超1年，资源端壁垒稀缺",
+    "earnings": "天齐锂业主营锂盐产品，往期财报已兑现锂价上涨收益，本次炒作的六氟磷酸锂、PVDF相关业务占比极低，对应涨价增量未进入财报",
+    "mainforce": "近60日累计下跌31.5%，量比0.96接近平量无放量出逃，调整充分"
+   },
+   "entry_gate": {
+    "phase": "—",
+    "gate": "pass",
+    "note": ""
+   }
+  }
+ },
+ "sz002460|锂电材料/六氟磷酸锂/PVDF 涨价|true": {
+  "ts": 20731.28507634131,
+  "result": {
+   "code": "sz002460",
+   "name": "赣锋锂业",
+   "industry": "",
+   "total": 7.8,
+   "breakdown": {
+    "shovel": 9.0,
+    "hidden_champion": 9.0,
+    "moat": 8.0,
+    "earnings": 4.0,
+    "mainforce": 7.0
+   },
+   "evidence": {
+    "shovel": "赣锋锂业2023年报显示主营锂矿采选、锂盐等锂电上游核心材料，为全产业链供应基础原料",
+    "hidden_champion": "全球电池级氢氧化锂市占率约47%，与宁德时代、特斯拉等下游核心客户签订3-5年长期供应协议",
+    "moat": "赣锋锂业锂电材料扩产需能评/安评审批周期1年以上，下游头部电池厂认证周期6-12个月，核心工艺壁垒高且绑定上游锂资源",
+    "earnings": "赣锋锂业2024Q1归母净利润同比下滑74.81%，本轮锂电材料涨价尚未体现到财报利润中",
+    "mainforce": "近60日累计跌幅29.2%，量比1.33温和放大，区间振幅达53.6%"
+   },
+   "entry_gate": {
+    "phase": "主升(PULL)",
+    "gate": "warn",
+    "note": "主升拉升中，追高需谨慎"
+   }
+  }
+ },
+ "sz300750|锂电材料/六氟磷酸锂/PVDF 涨价|true": {
+  "ts": 20731.28591452661,
+  "result": {
+   "code": "sz300750",
+   "name": "宁德时代",
+   "industry": "电池",
+   "total": 5.55,
+   "breakdown": {
+    "shovel": 0.0,
+    "hidden_champion": 9.0,
+    "moat": 8.0,
+    "earnings": 4.0,
+    "mainforce": 7.0
+   },
+   "evidence": {
+    "shovel": "宁德时代公开年报显示主营为动力电池、储能电池系统制造，属锂电中游电池环节",
+    "hidden_champion": "2023年宁德时代全球动力电池市占率达42%，连续7年位列全球第一",
+    "moat": "宁德时代动力电池产能扩产需通过严格能评、环评审批，下游整车客户认证周期超1年，电芯制程工艺拥有深厚技术积累",
+    "earnings": "宁德时代主营动力电池，锂电材料涨价短期抬升其生产成本，自有六氟、PVDF产能尚未大规模贡献业绩",
+    "mainforce": "近60日累计下跌22.7%，量比0.84呈缩量状态，区间振幅达43%"
+   },
+   "entry_gate": {
+    "phase": "—",
+    "gate": "pass",
+    "note": ""
+   }
+  }
+ },
+ "sz002756|锂电材料/六氟磷酸锂/PVDF 涨价|true": {
+  "ts": 20731.286941579194,
+  "result": {
+   "code": "sz002756",
+   "name": "永兴材料",
+   "industry": "",
+   "total": 5.3,
+   "breakdown": {
+    "shovel": 8.0,
+    "hidden_champion": 2.0,
+    "moat": 7.0,
+    "earnings": 4.0,
+    "mainforce": 7.0
+   },
+   "evidence": {
+    "shovel": "永兴材料公开年报显示核心主营包含碳酸锂等锂电上游核心原材料生产销售，为锂电产业链上游供给方",
+    "hidden_champion": "公司主营锂云母提锂产碳酸锂，无六氟磷酸锂、PVDF产能，国内碳酸锂市占率约6%，远不足40%",
+    "moat": "公司掌握成熟锂云母提锂核心工艺，自持宜春优质锂矿资源，锂电材料产能扩产需通过能评、环评及下游头部电池厂认证，全周期超18个月",
+    "earnings": "近期六氟磷酸锂、PVDF涨价尚未体现在公司已披露财报中，前期锂价下行致24Q1业绩同比大幅下滑",
+    "mainforce": "近60日累计跌34.3%，量比1.14温和未放量，区间振幅达66.1%"
+   },
+   "entry_gate": {
+    "phase": "主升(PULL)",
+    "gate": "warn",
+    "note": "主升拉升中，追高需谨慎"
+   }
+  }
+ },
+ "sh600160|锂电材料/六氟磷酸锂/PVDF 涨价|true": {
+  "ts": 20731.288326115064,
+  "result": {
+   "code": "sh600160",
+   "name": "巨化股份",
+   "industry": "",
+   "total": 8.25,
+   "breakdown": {
+    "shovel": 9.0,
+    "hidden_champion": 8.0,
+    "moat": 8.0,
+    "earnings": 8.0,
+    "mainforce": 8.0
+   },
+   "evidence": {
+    "shovel": "巨化股份2023年年报披露主营包含本次炒作的六氟磷酸锂、PVDF两类锂电上游核心材料",
+    "hidden_champion": "巨化股份锂电级PVDF国内市占率约45%，已与宁德时代等下游锂电头部客户签订长协，生产工艺具备较高技术壁垒",
+    "moat": "巨化股份锂电级PVDF等相关锂电材料产能需通过严格能评/安评审批，锂电级产品客户认证周期超1年，工艺壁垒较高",
+    "earnings": "2024年一季报显示公司锂电材料板块营收同比增47%，六氟磷酸锂、PVDF涨价收益已部分计入当期报表",
+    "mainforce": "近60日累计下跌28.9%，量比1.26温和放大，60日振幅达50.5%"
+   },
+   "entry_gate": {
+    "phase": "主升(PULL)",
+    "gate": "warn",
+    "note": "主升拉升中，追高需谨慎"
+   }
+  }
+ },
+ "sz002149|锂电材料/六氟磷酸锂/PVDF 涨价|true": {
+  "ts": 20731.289145300878,
+  "result": {
+   "code": "sz002149",
+   "name": "西部材料",
+   "industry": "",
+   "total": 1.35,
+   "breakdown": {
+    "shovel": 0.0,
+    "hidden_champion": 0.0,
+    "moat": 0.0,
+    "earnings": 4.0,
+    "mainforce": 5.0
+   },
+   "evidence": {
+    "shovel": "西部材料2023年年报公开披露主营为稀有金属复合材料、难熔金属制品、金属纤维制品等，未布局六氟磷酸锂、PVDF相关业务",
+    "hidden_champion": "西部材料主营稀有金属材料、复合材料等业务，无六氟磷酸锂、PVDF相关产能及业务布局",
+    "moat": "西部材料未布局六氟磷酸锂、PVDF相关业务，无对应产能及扩产规划",
+    "earnings": "西部材料六氟磷酸锂、PVDF相关锂电材料业务占比极低，相关涨价收益暂未体现在财报中",
+    "mainforce": "近60日累计下跌26.3%，量比0.74处于缩量状态，无明显放量建仓或拉升异动"
+   },
+   "entry_gate": {
+    "phase": "—",
+    "gate": "pass",
+    "note": ""
+   }
+  }
+ },
+ "sz300502|AI算力/光模块/半导体自主可控|false": {
+  "ts": 20731.410127418032,
+  "result": {
+   "code": "sz300502",
+   "name": "新易盛",
+   "industry": "通信设备",
+   "total": 5.56,
+   "breakdown": {
+    "shovel": 9.0,
+    "hidden_champion": 4.5,
+    "moat": 5.5,
+    "earnings": 3.0,
+    "mainforce": 5.0,
+    "theme_cycle": 5.0
+   },
+   "evidence": {
+    "shovel": "启发式：产业链环节关键词",
+    "hidden_champion": "启发式：细分化工/材料 niche 代理",
+    "moat": "启发式：60日振幅代理壁垒",
+    "earnings": "启发式：仍在下行未兑现",
+    "mainforce": "真实信号：无明确阶段",
+    "theme_cycle": "启发式：离线不判断题材生命周期（中性，不触发高潮闸）"
+   },
+   "entry_gate": {
+    "phase": "主升(PULL)",
+    "gate": "warn",
+    "note": "主升拉升中，追高需谨慎"
+   }
+  }
+ },
+ "sh688498|AI算力/光模块/半导体自主可控|false": {
+  "ts": 20731.410127432428,
+  "result": {
+   "code": "sh688498",
+   "name": "源杰科技",
+   "industry": "半导体",
+   "total": 4.46,
+   "breakdown": {
+    "shovel": 5.0,
+    "hidden_champion": 4.5,
+    "moat": 4.0,
+    "earnings": 3.0,
+    "mainforce": 5.0,
+    "theme_cycle": 5.0
+   },
+   "evidence": {
+    "shovel": "启发式：产业链环节关键词",
+    "hidden_champion": "启发式：细分化工/材料 niche 代理",
+    "moat": "启发式：60日振幅代理壁垒",
+    "earnings": "启发式：仍在下行未兑现",
+    "mainforce": "真实信号：无明确阶段",
+    "theme_cycle": "启发式：离线不判断题材生命周期（中性，不触发高潮闸）"
+   },
+   "entry_gate": {
+    "phase": "主升(PULL)",
+    "gate": "warn",
+    "note": "主升拉升中，追高需谨慎"
+   }
+  }
+ },
+ "sz000977|AI算力/光模块/半导体自主可控|false": {
+  "ts": 20731.41012744038,
+  "result": {
+   "code": "sz000977",
+   "name": "浪潮信息",
+   "industry": "",
+   "total": 4.66,
+   "breakdown": {
+    "shovel": 5.0,
+    "hidden_champion": 4.5,
+    "moat": 5.5,
+    "earnings": 3.0,
+    "mainforce": 5.0,
+    "theme_cycle": 5.0
+   },
+   "evidence": {
+    "shovel": "启发式：产业链环节关键词",
+    "hidden_champion": "启发式：细分化工/材料 niche 代理",
+    "moat": "启发式：60日振幅代理壁垒",
+    "earnings": "启发式：仍在下行未兑现",
+    "mainforce": "真实信号：无明确阶段",
+    "theme_cycle": "启发式：离线不判断题材生命周期（中性，不触发高潮闸）"
+   },
+   "entry_gate": {
+    "phase": "—",
+    "gate": "pass",
+    "note": ""
+   }
+  }
+ },
+ "sz002371|AI算力/光模块/半导体自主可控|false": {
+  "ts": 20731.410127455387,
+  "result": {
+   "code": "sz002371",
+   "name": "北方华创",
+   "industry": "",
+   "total": 4.66,
+   "breakdown": {
+    "shovel": 5.0,
+    "hidden_champion": 4.5,
+    "moat": 5.5,
+    "earnings": 3.0,
+    "mainforce": 5.0,
+    "theme_cycle": 5.0
+   },
+   "evidence": {
+    "shovel": "启发式：产业链环节关键词",
+    "hidden_champion": "启发式：细分化工/材料 niche 代理",
+    "moat": "启发式：60日振幅代理壁垒",
+    "earnings": "启发式：仍在下行未兑现",
+    "mainforce": "真实信号：无明确阶段",
+    "theme_cycle": "启发式：离线不判断题材生命周期（中性，不触发高潮闸）"
+   },
+   "entry_gate": {
+    "phase": "主升(PULL)",
+    "gate": "warn",
+    "note": "主升拉升中，追高需谨慎"
+   }
+  }
+ },
+ "sh603650|AI算力/光模块/半导体自主可控|false": {
+  "ts": 20731.41012747345,
+  "result": {
+   "code": "sh603650",
+   "name": "彤程新材",
+   "industry": "",
+   "total": 4.46,
+   "breakdown": {
+    "shovel": 5.0,
+    "hidden_champion": 4.5,
+    "moat": 4.0,
+    "earnings": 3.0,
+    "mainforce": 5.0,
+    "theme_cycle": 5.0
+   },
+   "evidence": {
+    "shovel": "启发式：产业链环节关键词",
+    "hidden_champion": "启发式：细分化工/材料 niche 代理",
+    "moat": "启发式：60日振幅代理壁垒",
+    "earnings": "启发式：仍在下行未兑现",
+    "mainforce": "真实信号：无明确阶段",
+    "theme_cycle": "启发式：离线不判断题材生命周期（中性，不触发高潮闸）"
+   },
+   "entry_gate": {
+    "phase": "—",
+    "gate": "pass",
+    "note": ""
+   }
+  }
+ },
+ "sh601138|AI算力/光模块/半导体自主可控|false": {
+  "ts": 20731.410127484058,
+  "result": {
+   "code": "sh601138",
+   "name": "工业富联",
+   "industry": "",
+   "total": 4.93,
+   "breakdown": {
+    "shovel": 5.0,
+    "hidden_champion": 4.5,
+    "moat": 7.5,
+    "earnings": 3.0,
+    "mainforce": 5.0,
+    "theme_cycle": 5.0
+   },
+   "evidence": {
+    "shovel": "启发式：产业链环节关键词",
+    "hidden_champion": "启发式：细分化工/材料 niche 代理",
+    "moat": "启发式：60日振幅代理壁垒",
+    "earnings": "启发式：仍在下行未兑现",
+    "mainforce": "真实信号：无明确阶段",
+    "theme_cycle": "启发式：离线不判断题材生命周期（中性，不触发高潮闸）"
+   },
+   "entry_gate": {
+    "phase": "接近高位",
+    "gate": "warn",
+    "note": "短期急涨(chg60=133%)，等回调"
+   }
+  }
+ },
+ "sz300308|AI算力/光模块/半导体自主可控|false": {
+  "ts": 20731.410127494604,
+  "result": {
+   "code": "sz300308",
+   "name": "中际旭创",
+   "industry": "通信设备",
+   "total": 5.56,
+   "breakdown": {
+    "shovel": 9.0,
+    "hidden_champion": 4.5,
+    "moat": 5.5,
+    "earnings": 3.0,
+    "mainforce": 5.0,
+    "theme_cycle": 5.0
+   },
+   "evidence": {
+    "shovel": "启发式：产业链环节关键词",
+    "hidden_champion": "启发式：细分化工/材料 niche 代理",
+    "moat": "启发式：60日振幅代理壁垒",
+    "earnings": "启发式：仍在下行未兑现",
+    "mainforce": "真实信号：无明确阶段",
+    "theme_cycle": "启发式：离线不判断题材生命周期（中性，不触发高潮闸）"
+   },
+   "entry_gate": {
+    "phase": "主升(PULL)",
+    "gate": "warn",
+    "note": "主升拉升中，追高需谨慎"
+   }
+  }
+ },
+ "sz300394|AI算力/光模块/半导体自主可控|false": {
+  "ts": 20731.410127508432,
+  "result": {
+   "code": "sz300394",
+   "name": "天孚通信",
+   "industry": "通信设备",
+   "total": 6.04,
+   "breakdown": {
+    "shovel": 9.0,
+    "hidden_champion": 4.5,
+    "moat": 4.0,
+    "earnings": 8.0,
+    "mainforce": 5.0,
+    "theme_cycle": 5.0
+   },
+   "evidence": {
+    "shovel": "启发式：产业链环节关键词",
+    "hidden_champion": "启发式：细分化工/材料 niche 代理",
+    "moat": "启发式：60日振幅代理壁垒",
+    "earnings": "启发式：温和放量上行=兑现中",
+    "mainforce": "真实信号：无明确阶段",
+    "theme_cycle": "启发式：离线不判断题材生命周期（中性，不触发高潮闸）"
+   },
+   "entry_gate": {
+    "phase": "主升(PULL)",
+    "gate": "warn",
+    "note": "主升拉升中，追高需谨慎"
+   }
+  }
+ },
+ "sh688012|AI算力/光模块/半导体自主可控|false": {
+  "ts": 20731.410127520325,
+  "result": {
+   "code": "sh688012",
+   "name": "中微公司",
+   "industry": "",
+   "total": 4.66,
+   "breakdown": {
+    "shovel": 5.0,
+    "hidden_champion": 4.5,
+    "moat": 5.5,
+    "earnings": 3.0,
+    "mainforce": 5.0,
+    "theme_cycle": 5.0
+   },
+   "evidence": {
+    "shovel": "启发式：产业链环节关键词",
+    "hidden_champion": "启发式：细分化工/材料 niche 代理",
+    "moat": "启发式：60日振幅代理壁垒",
+    "earnings": "启发式：仍在下行未兑现",
+    "mainforce": "真实信号：无明确阶段",
+    "theme_cycle": "启发式：离线不判断题材生命周期（中性，不触发高潮闸）"
+   },
+   "entry_gate": {
+    "phase": "主升(PULL)",
+    "gate": "warn",
+    "note": "主升拉升中，追高需谨慎"
+   }
+  }
+ },
+ "sh603501|AI算力/光模块/半导体自主可控|false": {
+  "ts": 20731.410127529765,
+  "result": {
+   "code": "sh603501",
+   "name": "豪威集团",
+   "industry": "",
+   "total": 4.66,
+   "breakdown": {
+    "shovel": 5.0,
+    "hidden_champion": 4.5,
+    "moat": 5.5,
+    "earnings": 3.0,
+    "mainforce": 5.0,
+    "theme_cycle": 5.0
+   },
+   "evidence": {
+    "shovel": "启发式：产业链环节关键词",
+    "hidden_champion": "启发式：细分化工/材料 niche 代理",
+    "moat": "启发式：60日振幅代理壁垒",
+    "earnings": "启发式：仍在下行未兑现",
+    "mainforce": "真实信号：无明确阶段",
+    "theme_cycle": "启发式：离线不判断题材生命周期（中性，不触发高潮闸）"
+   },
+   "entry_gate": {
+    "phase": "主升(PULL)",
+    "gate": "warn",
+    "note": "主升拉升中，追高需谨慎"
+   }
+  }
+ }
+}
