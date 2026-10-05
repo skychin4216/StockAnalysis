@@ -29,7 +29,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from backtest_guangmo import analyze_snaps, get_index_dir  # noqa: E402
+from backtest_guangmo import analyze_snaps, get_index_dir, compute_hotness, ensure_sector_context  # noqa: E402
 from _full_cycle_backtest import INDEXES, load_cache       # noqa: E402
 import _dag_node_params as D                               # noqa: E402
 
@@ -138,6 +138,8 @@ def select(period, cache, asof, engine, top=10, gated_feed=None):
                 if e.get("snaps") and is_pool_eligible(c, e.get("name", ""))]
 
     hits = []
+    # 注入板块热度上下文（compute_hotness 优先返回个股所属行业在 asof 当日的近20日动量中位数）
+    ensure_sector_context(cache)
     for code in pool:
         e = cache[code]
         sub = [dict(x) for x in filter_asof(e["snaps"], asof)]
@@ -157,7 +159,7 @@ def select(period, cache, asof, engine, top=10, gated_feed=None):
         if feed is not None and feed.get("finScore", 100) < D.NODE_PARAMS["financial_health"]["minScore"]:
             continue  # financial_health 排雷
         # ── strict_selection 粘合严选 ──
-        hot = (sub[-1]["close"]/sub[-21]["close"]-1)*100 if len(sub) >= 21 else None
+        hot = compute_hotness(sub, code=code)
         r = analyze_snaps(sub, params, trend, hotness=hot)
         if r.get("error") or not r.get("passed"):
             continue

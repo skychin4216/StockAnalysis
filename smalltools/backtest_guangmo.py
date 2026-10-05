@@ -271,9 +271,95 @@ def _is_stable_dip(snaps):
     return down3 and rising and no_new
 
 
-def compute_hotness(snaps):
-    """热门板块代理：个股近20日收益% 作为强势度（本地无板块数据源时的代理；
-    接入东财 push2delay 板块动量后可替换为真实板块热度）。返回 None 表示数据不足。"""
+# 热门板块热度上下文（由 build_sector_momentum 预计算后通过 set_sector_context 注入，
+# 避免每次调用都重扫缓存；未注入时 compute_hotness 回退个股20日收益代理）
+# sector_series: {行业: {日期: 该行业当日近20日动量%中位数}}（按 asof 时间变化，非全样本固定）
+_SECTOR_SERIES = None
+_IND_MAP = None
+
+
+def set_sector_context(sector_series, ind_map):
+    """注入 {行业: {日期: 动量%}} 与 {代码: 行业} 表，供 compute_hotness 按 asof 取板块热度。"""
+    global _SECTOR_SERIES, _IND_MAP
+    _SECTOR_SERIES = sector_series
+    _IND_MAP = ind_map
+
+
+def build_sector_momentum(cache, all_dates):
+    """构建 {行业: {日期: 近20日动量%中位数}} 板块动量时序（按 asof 时间变化）。
+
+    用本地 industry map(kline_store 个股→东财行业)聚合同行业个股近20日收益，取中位数作为
+    该行业「板块动量」——无需联网即可获得比个股20日收益更稳健的热门板块信号，且随 asof 变化。
+    无行业信息/无缓存时安全降级返回 (空表, 空表)，compute_hotness 回退个股代理。"""
+    try:
+        from _industry_map import build_industry
+        ind_map = build_industry()
+    except Exception:
+        return {}, {}
+    if not cache:
+        try:
+            from _kline_store import load_store
+            cache = load_store()
+        except Exception:
+            return {}, ind_map
+    # 按行业归集成员个股的日线
+    by_ind = {}
+    for code, ent in cache.items():
+        if code.startswith("sh000") or code.startswith("sz399"):
+            continue
+        raw = code[2:] if code[:2] in ("sh", "sz") else code
+        ind = ind_map.get(raw)
+        if not ind or ind == "未知":
+            continue
+        snaps = ent.get("snaps") or []
+        if len(snaps) < 21:
+            continue
+        by_ind.setdefault(ind, []).append(snaps)
+    # 每个行业：逐成员算 {日期:近20日收益%}，再按 asof 取成员中位数
+    sector_series = {}
+    for ind, members in by_ind.items():
+        ret_maps = []
+        for snaps in members:
+            d2c = {s["date"]: s["close"] for s in snaps}
+            ds = sorted(d2c)
+            rm = {}
+            for i in range(21, len(ds)):
+                prev = ds[i - 21]
+                if d2c[prev] > 0:
+                    rm[ds[i]] = (d2c[ds[i]] / d2c[prev] - 1) * 100
+            if rm:
+                ret_maps.append(rm)
+        if not ret_maps:
+            continue
+        series = {}
+        for d in all_dates:
+            vals = [rm[d] for rm in ret_maps if d in rm]
+            if len(vals) >= 3:
+                series[d] = sorted(vals)[len(vals) // 2]
+        if series:
+            sector_series[ind] = series
+    return sector_series, ind_map
+
+
+def ensure_sector_context(cache, all_dates=None):
+    """惰性构建并注入板块热度上下文（已构建则跳过，避免重复扫描）。"""
+    global _SECTOR_SERIES
+    if _SECTOR_SERIES is None:
+        if all_dates is None:
+            all_dates = sorted({d for e in cache.values()
+                                for s in e.get("snaps", []) for d in [s["date"]]})
+        set_sector_context(*build_sector_momentum(cache, all_dates))
+
+
+def compute_hotness(snaps, code=None):
+    """热门板块热度：优先返回个股所属东财行业在 asof(=snaps 末根日期)当日的近20日动量中位数
+    （板块动量，随 asof 变化），缺失时回退个股近20日收益% 代理。"""
+    if code and _SECTOR_SERIES is not None and snaps:
+        asof = snaps[-1].get("date")
+        raw = code[2:] if code[:2] in ("sh", "sz") else code
+        ind = (_IND_MAP or {}).get(raw)
+        if ind and asof is not None and ind in _SECTOR_SERIES and asof in _SECTOR_SERIES[ind]:
+            return _SECTOR_SERIES[ind][asof]
     if not snaps or len(snaps) < 21:
         return None
     try:

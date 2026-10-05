@@ -32,7 +32,7 @@ from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from backtest_guangmo import analyze_snaps, PARAMS
+from backtest_guangmo import analyze_snaps, PARAMS, compute_hotness, ensure_sector_context
 from _full_cycle_backtest import load_cache, market_state, simulate_trade, stats, SELL_RULES, sell_rule_for, APK_PARAMS_JSON
 from _pool_filters import extra_filter
 import _market_db  # noqa: E402  公共数据库：拟合参数归档
@@ -153,7 +153,7 @@ def _probe_select(cache, all_dates, date_to_idx, period, w_start, w_end):
             sub = [dict(s) for s in sub]
             sub[-1]["name"] = name
             try:
-                hot = (sub[-1]["close"] / sub[-21]["close"] - 1) * 100 if len(sub) >= 21 else None
+                hot = compute_hotness(sub, code=code)
                 r = analyze_snaps(sub, p_probe, sel_trend, hotness=hot)
             except Exception:
                 continue
@@ -314,7 +314,7 @@ def collect_signals_window(cache, all_dates, date_to_idx, period, w_start, w_end
             sub[-1]["name"] = name
             sel_trend = st if st in ("BULLISH", "BEARISH") else ("BEARISH" if st == "CRASH" else "OSCILLATION")
             try:
-                hot = (sub[-1]["close"]/sub[-21]["close"]-1)*100 if len(sub) >= 21 else None
+                hot = compute_hotness(sub, code=code)
                 r = analyze_snaps(sub, p, sel_trend, hotness=hot)
                 ok = bool(r.get("passed"))
             except Exception:
@@ -465,6 +465,8 @@ def main():
     cache = load_cache()
     all_dates = sorted({d for e in cache.values() for s in e.get("snaps", []) for d in [s["date"]]})
     date_to_idx = {d: i for i, d in enumerate(all_dates)}
+    # 注入板块热度上下文（compute_hotness 优先返回个股所属行业在 asof 当日的近20日动量中位数）
+    ensure_sector_context(cache, all_dates)
     print(f"缓存 {len(cache)} 只 | 交易日 {all_dates[0]} ~ {all_dates[-1]} 共 {len(all_dates)} 根")
 
     cache_last = date.fromisoformat(all_dates[-1])
