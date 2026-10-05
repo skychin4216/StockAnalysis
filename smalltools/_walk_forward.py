@@ -24,6 +24,7 @@
 """
 import argparse
 import json
+import math
 import os
 import sys
 from collections import Counter, defaultdict
@@ -74,6 +75,143 @@ def select_params_for(period):
 
 def clear_select_params_cache():
     _SELECT_CACHE.clear()
+
+
+def save_select_params_to_json(period, params):
+    """把该周期拟合出的选股矩阵参数写回 backtest_params.json 的 select_params[period]，
+    并清缓存让后续窗口的 collect_signals_window 立即生效（滚动拟合关键点）。"""
+    try:
+        with open(APK_PARAMS_JSON, "r", encoding="utf-8") as f:
+            root = json.load(f)
+        root.setdefault("select_params", {})[period].update(params)
+        with open(APK_PARAMS_JSON, "w", encoding="utf-8") as f:
+            json.dump(root, f, ensure_ascii=False, indent=2)
+        clear_select_params_cache()
+    except Exception as e:
+        print(f"    [warn] 写回 select_params 失败: {e}")
+
+
+# ── 选股矩阵滚动拟合（与 fit_sell 同款月度滚动）──
+# 选股参数只影响「收敛阈值」这一道闸门（牛市放宽/熊市收紧/热门板块再放宽），
+# 其余 12 项检查与参数无关。因此用 conv_threshold=极大值 的探针把「其余检查是否通过」
+# + convergence_degree / 每日粘合度序列 / 大盘状态 / hotness 一次性算出来，
+# 再对每个候选参数只重算 effective_convergence 决定该 (code,asof) 是否入选——
+# 成本≈1 次全扫描/月（而非 grid×扫描），且结果与逐候选重跑 analyze_snaps 完全一致。
+SELECT_FIT_DAYS = {"超短": 180, "短线": 180, "中线": 250, "长线": 365}
+# 选股矩阵拟合只在子集上扫描（拟合在子集、部署在全量缓存），控运行时间
+SELECT_FIT_SUBSET = 6
+
+
+def _sel_trend_of(st):
+    if st == "BULLISH":
+        return "BULLISH"
+    if st in ("BEARISH", "CRASH"):
+        return "BEARISH"
+    return "OSCILLATION"
+
+
+def _effective_conv(sel_trend, conv_base, bull, bear, hot_relax, hotness, hot_thr):
+    if sel_trend == "BULLISH":
+        ec = conv_base * bull
+    elif sel_trend == "BEARISH":
+        ec = max(conv_base * bear, 1.0)
+    else:
+        ec = conv_base
+    if hotness is not None and hot_relax and hotness >= hot_thr:
+        ec += hot_relax
+    return ec
+
+
+def _probe_select(cache, all_dates, date_to_idx, period, w_start, w_end):
+    """返回 in-sample 窗口内、除收敛闸门外其余检查全部通过的候选探针列表。
+    元素: (code, name, asof, entry_idx, st, convergence_degree, conv_base, hotness, degree_series, required_days)"""
+    p = select_params_for(period)
+    conv_base = p.get("convergenceThreshold", PARAMS[period]["convergenceThreshold"])
+    duration_days = p.get("convergenceDurationDays", PARAMS[period]["convergenceDurationDays"])
+    duration_ratio = p.get("convergenceDurationRatio", PARAMS[period]["convergenceDurationRatio"])
+    required_days = max(math.ceil(max(duration_days, 5) * duration_ratio), 1)
+    p_probe = dict(p)
+    p_probe["convergenceThreshold"] = 1e9   # 收敛闸门强制开启，仅验证其余检查
+    idx_snaps = {s: cache.get(s, {}).get("snaps", []) for s in INDEXES}
+    scan_dates = [d for d in all_dates if w_start <= d < w_end]
+    sub_codes = list(cache.keys())[::SELECT_FIT_SUBSET]
+    probes = []
+    for asof in scan_dates:
+        st = market_state(idx_snaps, asof, all_dates, date_to_idx)
+        sel_trend = _sel_trend_of(st)
+        for code in sub_codes:
+            if code.startswith("sh000") or code.startswith("sz399"):
+                continue
+            ent = cache.get(code)
+            if not ent:
+                continue
+            snaps = ent.get("snaps") or []
+            sub = [s for s in snaps if s["date"] <= asof]
+            if len(sub) < 20:
+                continue
+            name = ent.get("name") or code
+            sub = [dict(s) for s in sub]
+            sub[-1]["name"] = name
+            try:
+                hot = (sub[-1]["close"] / sub[-21]["close"] - 1) * 100 if len(sub) >= 21 else None
+                r = analyze_snaps(sub, p_probe, sel_trend, hotness=hot)
+            except Exception:
+                continue
+            if not r.get("passed"):            # 其余检查未过 → 任何候选参数都选不中
+                continue
+            if not extra_filter(code, name, r, period, cache, all_dates, date_to_idx, asof):
+                continue
+            cd = r.get("convergenceDegree")
+            ds = r.get("degreeSeries")
+            if cd is None or not ds:
+                continue
+            probes.append((code, name, asof, date_to_idx.get(asof, 0) + 1, st,
+                           cd, conv_base, hot, ds, required_days))
+    return probes
+
+
+def fit_select(cache, all_dates, date_to_idx, period, w_start, w_end, min_samples=8):
+    """滚动拟合选股矩阵参数（大盘牛熊倍率 + 热门板块松弛）。
+    返回最优参数 dict（含 bullishConvergenceMul/bearishConvergenceMul/hotSectorRelax/hotSectorThreshold）；
+    若相对基线无正向增益则返回 {}（不写入，避免噪声过拟合）。"""
+    probes = _probe_select(cache, all_dates, date_to_idx, period, w_start, w_end)
+    if len(probes) < min_samples:
+        return {}
+    key = RULES_KEY[period]
+    base = select_params_for(period)
+    bull0 = base.get("bullishConvergenceMul", 1.0)
+    bear0 = base.get("bearishConvergenceMul", 0.8)
+    hot0 = base.get("hotSectorRelax", 0.0)
+    hot_thr = base.get("hotSectorThreshold", 5.0)
+    grid = [(b, e, h) for b in sorted({bull0, 1.3, 1.6})
+                     for e in sorted({bear0, 0.7})
+                     for h in sorted({hot0, 0.5, 1.0, 1.5})]
+
+    def evaluate(bull, bear, hot):
+        rets = []
+        for (code, name, asof, ei, st, cd, cb, hotness, ds, rd) in probes:
+            sel_trend = _sel_trend_of(st)
+            ec = _effective_conv(sel_trend, cb, bull, bear, hot, hotness, hot_thr)
+            if cd > ec:
+                continue
+            if sum(1 for d in ds if d <= ec + 0.5) < rd:   # 粘合需持续满足
+                continue
+            t = simulate_trade(cache, all_dates, (code, name, asof, ei, st), sell_rule_for(key, st))
+            if t:
+                rets.append(t["ret"])
+        return stats(rets) if rets else (0, 0.0, 0.0, 0.0, 0.0, 0.0)
+
+    dn, davg, dwr, _, _, _ = evaluate(bull0, bear0, hot0)
+    best = None
+    for b, e, h in grid:
+        n, avg, wr, cum, pf, mdd = evaluate(b, e, h)
+        if best is None or avg > best[4]:
+            best = (b, e, h, n, avg, wr)
+    bbest, ebest, hbest, bn, bavg, bwr = best
+    if (bbest, ebest, hbest) != (bull0, bear0, hot0) and bn >= min_samples and (bavg - davg) >= 0.2:
+        return {"bullishConvergenceMul": bbest, "bearishConvergenceMul": ebest,
+                "hotSectorRelax": hbest, "hotSectorThreshold": hot_thr}
+    return {}
 
 # 2026-09-19 用户需求：支持「从 2008 年起」全历史回溯拟合。
 # data/kline_store.json 本就含 688 只、2008-01-02 起全历史，故只需放开窗口——
@@ -351,7 +489,7 @@ def main():
             continue
         print(f"\n{'#' * 92}\n# [{tag}] 窗口 {ws} ~ {we}  ({i + 1}/{len(wins)})\n{'#' * 92}")
         rec = {"window": [ws, we], "signals": {}, "trades": {}, "state_dist": {},
-               "params_used": {}, "fitted": {}}
+               "params_used": {}, "fitted": {}, "fitted_select": {}}
         for period in PERIODS:
             sigs, dist = collect_signals_window(cache, all_dates, date_to_idx,
                                                 period, ws, we, args.verbose)
@@ -380,6 +518,14 @@ def main():
             rec["fitted"][period] = fitted
             brief = {st: r["rule"] for st, r in fitted.items()}
             print(f"    拟合矩阵 {json.dumps(brief, ensure_ascii=False)}")
+            # 2b) 选股矩阵滚动拟合（大盘牛熊倍率 + 热门板块松弛），写回 backtest_params.json
+            fw = SELECT_FIT_DAYS[period]
+            fit_w_start = all_dates[max(0, len(all_dates) - 1 - fw)]
+            fitted_sel = fit_select(cache, all_dates, date_to_idx, period, fit_w_start, we)
+            rec["fitted_select"][period] = fitted_sel
+            if fitted_sel:
+                save_select_params_to_json(period, fitted_sel)
+                print(f"    选股矩阵拟合 {json.dumps(fitted_sel, ensure_ascii=False)}")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(rec, f, ensure_ascii=False, indent=1)
         fitted_prev = rec["fitted"]
@@ -398,6 +544,7 @@ def main():
             _market_db.save_params(
                 conn, "walk_forward", tag,
                 {"window": rec.get("window"), "fitted": rec["fitted"],
+                 "fitted_select": rec.get("fitted_select", {}),
                  "params_used": rec.get("params_used", {})})
             archived += 1
     conn.close()

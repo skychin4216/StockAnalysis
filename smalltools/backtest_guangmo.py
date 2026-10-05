@@ -338,6 +338,7 @@ def analyze_snaps(snaps, p, market_trend, market_vol_ratio=None, hotness=None):
     required_days = max(math.ceil(duration_window * p["convergenceDurationRatio"]), 1)
     loose_threshold = effective_convergence + 0.5
     convergence_days = 0
+    degree_series = []  # 暴露给 fit_select 探针：每个交易日粘合度，供候选参数重算持续天数
     window_start = max(len(closes) - duration_window, 19)
     for i in range(window_start, len(closes)):
         w = closes[:i + 1]
@@ -349,6 +350,7 @@ def analyze_snaps(snaps, p, market_trend, market_vol_ratio=None, hotness=None):
             w_mas.append(avg(w[-60:]))
         w_max, w_min = max(w_mas), min(w_mas)
         w_deg = (w_max - w_min) / w_min * 100 if w_min > 0 else 999.0
+        degree_series.append(w_deg)
         if w_deg <= loose_threshold:
             convergence_days += 1
     convergence_duration_ok = convergence_days >= required_days
@@ -511,6 +513,7 @@ def analyze_snaps(snaps, p, market_trend, market_vol_ratio=None, hotness=None):
         "drawdownPct": drawdown_pct, "swingHigh": swing_high,
         "volumeRatio": volume_ratio, "convergenceDays": convergence_days,
         "effectiveLookback": effective_lookback, "effectiveConvergence": effective_convergence,
+        "degreeSeries": degree_series, "requiredDays": required_days,
         "close": latest["close"], "changePctReal": latest["changePct"], "turnover": latest["turnover"],
         "date": latest["date"], "regime": regime,
         "stableDipBypass": stable_dip_bypass,
