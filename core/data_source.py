@@ -4,8 +4,11 @@
 这样切换数据源只需改本文件一处。
 
 - scenario1(kline)：读 data/kline_store.json（日 K），离线可用。
-- scenario2(broker)：券商实时行情（待接入）。接入后 get_quote_source("live_broker")
-  返回实时 QuoteSource，本层即可产出与 load_store() 同形的 {secid:{snaps:[...]}}。
+- scenario2(broker)：实时行情。两种来源：
+  (a) LIVE_QUOTE=1 时，走 smalltools._review_tools._Bars（kline_store 离线底 + 新浪
+      CN_MarketDataService 实时日K 兜底合并），无需券商账户即可拿到真实行情；
+  (b) 否则尝试 core.broker_api.get_quote_source("live_broker")（真实券商，需账户+SDK），
+      未接入→NotReadyError。
 
 两分支返回**同形结构**，喂给 XML DAG / 算法完全一致（这是适配层的核心约束）。
 """
@@ -15,38 +18,53 @@ import os
 import sys
 
 _SMALL = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "smalltools")
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "smalltools")
 if _SMALL not in sys.path:
     sys.path.insert(0, _SMALL)
 
+# 置 LIVE_QUOTE=1 启用「真实行情选股」分支（新浪实时日K 兜底，无需券商账户）
+LIVE_QUOTE = os.environ.get("LIVE_QUOTE") == "1"
+
+
+def _live_snaps(secid):
+    """实时行情分支：kline_store 离线底 + 新浪实时日K 合并（同形结构）。"""
+    from _review_tools import _Bars
+    return _Bars().snaps(secid)
+
 
 def scenario():
-    """当前生效的数据场景：broker 实时源可用返回 'broker'，否则回退 'kline'。"""
+    """当前生效的数据场景：broker 实时源可用返回 broker，否则回退 kline。"""
+    if LIVE_QUOTE:
+        try:
+            _live_snaps("sh600000")
+            return "broker"
+        except Exception as e:  # noqa: BLE001
+            print("LIVE_QUOTE 实时行情探活失败，回退离线K线: %s" % e)
+            return "kline"
     from core.broker_api import get_quote_source, NotReadyError
     try:
-        get_quote_source("live_broker")   # 真实券商实时源未接入 → NotReadyError
+        get_quote_source("live_broker")
         return "broker"
     except NotReadyError:
         return "kline"
 
 
-def get_bars(secid, n=120, scenario=None):
+def get_bars(secid, n=120, force_sc=None):
     """返回 secid 近 n 根日线 [{date,open,high,low,close,volume,changePct,...}]，升序。
 
-    scenario=None 时按 scenario() 自动选择。场景2 待接入，当前恒回退 K线。
-    两分支返回同形结构，直接喂给选股 DAG / 算法。
+    force_sc=None 时按 scenario() 自动选择。broker 场景返回真实行情（LIVE_QUOTE=1 走新浪，
+    否则真实券商）；两分支返回同形结构，直接喂给选股 DAG / 算法。
     """
-    sc = scenario or scenario()
+    sc = force_sc or scenario()
     if sc == "broker":
-        from core.broker_api import NotReadyError
-        raise NotReadyError("场景2 券商实时 bars 尚未接入；当前回退 K线")
+        try:
+            snaps = _live_snaps(secid)
+            if snaps:
+                return snaps[-n:]
+        except Exception as e:  # noqa: BLE001
+            print("实时行情分支失败，回退离线K线: %s" % e)
     from _kline_store import load_store
     ent = load_store().get(secid)
     if not ent:
         return []
     return (ent.get("snaps") or [])[-n:]
-
-
-def list_secids():
-    from _kline_store import load_store
-    return list(load_store().keys())
