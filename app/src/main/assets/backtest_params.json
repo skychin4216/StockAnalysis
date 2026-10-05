@@ -3,6 +3,12 @@
   "generated": "2026-09-27 00:00",
   "source": "smalltools/_walk_forward.py (三年 walk-forward) + _factor_ic.py (IC 排序器)",
   "period": "2025-12-23 ~ 2026-09-24",
+  "fee": {
+    "commission_rate": 0.0001,
+    "commission_min": 0.0,
+    "stamp_tax": 0.001,
+    "note": "真实账户费率：佣金万1、免5（无最低消费）、印花税千1（仅卖出）"
+  },
   "select_params": {
     "超短": {
       "convergenceThreshold": 3.0,
@@ -30,7 +36,9 @@
       "allowQuietRise": true,
       "quietVolumeRatio": 1.0,
       "allowLowAmbush": false,
-      "allowStableDip": true
+      "allowStableDip": true,
+      "bullishConvergenceMul": 1.5,
+      "bearishConvergenceMul": 0.8
     },
     "短线": {
       "convergenceThreshold": 3.0,
@@ -58,7 +66,9 @@
       "allowQuietRise": true,
       "quietVolumeRatio": 1.0,
       "allowLowAmbush": false,
-      "allowStableDip": true
+      "allowStableDip": true,
+      "bullishConvergenceMul": 1.5,
+      "bearishConvergenceMul": 0.8
     },
     "中线": {
       "convergenceThreshold": 2.5,
@@ -83,7 +93,9 @@
       "requireCloseAboveConvergenceTop": false,
       "requireOpenBelowMAs": false,
       "requireVolumeShrink": false,
-      "volumeBreakoutRatio": 0.0
+      "volumeBreakoutRatio": 0.0,
+      "bullishConvergenceMul": 1.5,
+      "bearishConvergenceMul": 0.8
     },
     "长线": {
       "convergenceThreshold": 2.5,
@@ -109,7 +121,9 @@
       "moderateVolumeUpper": 0.0,
       "volumeBreakoutRatio": 0.0,
       "allowLowAmbush": true,
-      "allowQuietRise": false
+      "allowQuietRise": false,
+      "bullishConvergenceMul": 1.5,
+      "bearishConvergenceMul": 0.8
     }
   },
   "rank_factors": {
@@ -191,7 +205,7 @@
         "maBreak": 13,
         "maxHold": 10,
         "tp": 0.0,
-        "sl": 0.0,
+        "sl": -8.0,
         "avg": 0.0,
         "wr": 0.0,
         "n": 0
@@ -200,7 +214,7 @@
         "BULLISH": {
           "maBreak": 13,
           "maxHold": 6,
-          "sl": 0.0,
+          "sl": -8.0,
           "streakDays": 4,
           "style": "streak",
           "tp": 0.0
@@ -208,7 +222,7 @@
         "OSCILLATION": {
           "maBreak": 13,
           "maxHold": 10,
-          "sl": 0.0,
+          "sl": -8.0,
           "streakDays": 4,
           "style": "streak",
           "tp": 0.0
@@ -216,7 +230,7 @@
         "BEARISH": {
           "maBreak": 13,
           "maxHold": 10,
-          "sl": 0.0,
+          "sl": -8.0,
           "streakDays": 3,
           "style": "streak",
           "tp": 0.0
@@ -224,7 +238,7 @@
         "CRASH": {
           "maBreak": 5,
           "maxHold": 8,
-          "sl": 0.0,
+          "sl": -8.0,
           "streakDays": 2,
           "style": "streak",
           "tp": 0.0

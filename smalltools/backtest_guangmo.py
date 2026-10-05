@@ -285,10 +285,12 @@ def analyze_snaps(snaps, p, market_trend, market_vol_ratio=None):
     cyc_mul = 1.3 if (cyclical and p["lookbackDays"] >= 60) else 1.0
     effective_lookback = int(p["lookbackDays"] * market_lookback_multiplier(regime) * cyc_mul)
     effective_lookback = max(20, min(effective_lookback, len(snaps)))
+    _bmu = p.get("bullishConvergenceMul", 1.5)
+    _bem = p.get("bearishConvergenceMul", 0.8)
     if regime == "BULLISH":
-        effective_convergence = p["convergenceThreshold"] * 1.5  # 牛市均线自然发散，阈值放宽 50%
+        effective_convergence = p["convergenceThreshold"] * _bmu  # 牛市均线自然发散，阈值放宽(可拟合)
     elif regime == "BEARISH":
-        effective_convergence = max(p["convergenceThreshold"] * 0.8, 1.0)  # 熊市收紧 20%
+        effective_convergence = max(p["convergenceThreshold"] * _bem, 1.0)  # 熊市收紧(可拟合)
     else:
         effective_convergence = p["convergenceThreshold"]
 

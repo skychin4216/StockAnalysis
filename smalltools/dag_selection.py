@@ -140,9 +140,18 @@ def select(period, cache, asof, engine, top=10, gated_feed=None):
     hits = []
     for code in pool:
         e = cache[code]
-        sub = filter_asof(e["snaps"], asof)
+        sub = [dict(x) for x in filter_asof(e["snaps"], asof)]
         if len(sub) < 20:
             continue
+        # 对齐生产缓存：裸 kline_store 约一半 snaps 缺 changePct/turnover，注入兜底
+        if sub[0].get("changePct") is None:
+            sub[0]["changePct"] = 0.0
+            for i in range(1, len(sub)):
+                prev = sub[i-1]["close"]
+                sub[i]["changePct"] = (sub[i]["close"] / prev - 1) * 100 if prev > 0 else 0.0
+        if "turnover" not in sub[-1]:
+            for x in sub:
+                x.setdefault("turnover", 0.0)
         # ── 数据敏感节点（默认跳过）──
         feed = (gated_feed or {}).get(code)
         if feed is not None and feed.get("finScore", 100) < D.NODE_PARAMS["financial_health"]["minScore"]:
