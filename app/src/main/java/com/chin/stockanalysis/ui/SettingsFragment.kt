@@ -1,6 +1,7 @@
 package com.chin.stockanalysis.ui
 
 import android.content.Context
+import android.util.Log
 import android.graphics.Color
 import android.os.Bundle
 import android.text.Editable
@@ -71,6 +72,7 @@ class SettingsFragment : Fragment() {
         setupNotificationCenterEntry()
         setupAppUpdate()
         setupCloudSync()
+        setupAgent2Explain()
     }
 
     /**
@@ -183,6 +185,28 @@ class SettingsFragment : Fragment() {
     }
 
     /** 云端数据同步（腾讯云 COS，可折叠）：显示状态、上传今日数据、下载最新拟合参数 */
+    private fun maybeAutoPullParams() {
+        val ctx = requireContext()
+        val prefs = ctx.getSharedPreferences("autoquant", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong("last_param_autopull", 0L) < 12 * 3600_000L) return
+        lifecycleScope.launch {
+            try {
+                val mgr = CloudSyncManager(ctx)
+                val cfg = mgr.loadConfig()
+                if (cfg.bucket.isBlank() || cfg.paramsKey.isBlank()) return@launch
+                mgr.downloadParams(cfg) { /* 静默：不弹 toast */ }
+                    .onSuccess {
+                        prefs.edit().putLong("last_param_autopull", System.currentTimeMillis()).apply()
+                        Log.i("SettingsFragment", "静默自动拉取 PC 拟合参数成功")
+                    }
+                    .onFailure { Log.w("SettingsFragment", "静默自动拉取参数失败: ${it.message}") }
+            } catch (e: Exception) {
+                Log.w("SettingsFragment", "静默自动拉取参数异常: ${e.message}")
+            }
+        }
+    }
+
     private fun setupCloudSync() {
         setupCollapsible(binding.tvCloudSectionHeader, binding.layoutCloudContent)
         refreshCloudStatus()
@@ -247,6 +271,26 @@ class SettingsFragment : Fragment() {
                     Toast.makeText(requireContext(), "下载失败: ${e.message}", Toast.LENGTH_LONG).show()
                 }
             }
+        }
+        maybeAutoPullParams()
+    }
+
+    /**
+     * Agent 2（产业链卖水人）打分标注开关（2026-10-05）：
+     * 绑定 FeatureFlagManager.enableAgent2Explain，仅做订单 reason 可解释性标注，
+     * 不修改 compositeScore 排序。默认关，开启会消耗 LLM 配额。
+     */
+    private fun setupAgent2Explain() {
+        setupCollapsible(binding.tvAgent2SectionHeader, binding.layoutAgent2Content)
+        binding.swAgent2Explain.isChecked = FeatureFlagManager.enableAgent2Explain
+        binding.swAgent2Explain.setOnCheckedChangeListener { _, isChecked ->
+            FeatureFlagManager.enableAgent2Explain = isChecked
+            val msg = if (isChecked) {
+                "已启用：订单 reason 将带「｜产业链分=X」（不修改排序，仅标注）"
+            } else {
+                "已关闭 Agent 2 产业链分标注"
+            }
+            Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
         }
     }
 

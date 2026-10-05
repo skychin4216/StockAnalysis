@@ -49,10 +49,9 @@ class StrategyImportFragment : Fragment() {
     private lateinit var layout: LinearLayout
     private lateinit var tabBar: LinearLayout
     private lateinit var pageData: LinearLayout
-    private lateinit var pageFit: LinearLayout
     private lateinit var pageParams: LinearLayout
     private lateinit var pageBacktest: LinearLayout
-    private val pages: List<LinearLayout> get() = listOf(pageData, pageFit, pageParams, pageBacktest)
+    private val pages: List<LinearLayout> get() = listOf(pageData, pageParams, pageBacktest)
     private lateinit var importBtn: Button
     private lateinit var progressBar: ProgressBar
     private lateinit var statusTv: TextView
@@ -134,12 +133,11 @@ class StrategyImportFragment : Fragment() {
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     private fun buildUI() {
-        // 4 个 tab 页面容器：数据 / 拟合 / PC参数 / 回溯
+        // 3 个 tab 页面容器：数据 / PC参数(含拟合) / 回溯
         pageData = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
-        pageFit = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
         pageParams = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
         pageBacktest = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
-        listOf(pageData, pageFit, pageParams, pageBacktest).forEach { p ->
+        listOf(pageData, pageParams, pageBacktest).forEach { p ->
             layout.addView(p, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
         buildTabBar()
@@ -204,7 +202,7 @@ class StrategyImportFragment : Fragment() {
         fitCard.addView(buildActionRow(actionButton("📥 增量拉取历史", "#1565C0") { fetchBacktestHistory() }))
         // 行3：JSON 数据导入（全量）
         fitCard.addView(buildActionRow(actionButton("📦 JSON 数据导入", "#2E7D32") { importPicker.launch("application/json") }))
-        pageFit.addView(fitCard)
+        pageParams.addView(fitCard)
 
         // ── 📌 PC 拟合参数（选股/排序/卖出联动，自工作台迁移） ──
         val paramsCard = LinearLayout(requireContext()).apply {
@@ -231,23 +229,6 @@ class StrategyImportFragment : Fragment() {
         }
         paramsCard.addView(paramsStatusTv)
         pageParams.addView(paramsCard)
-
-        // ── 🎛 远程（与 PC 拟合参数同级；C/S 连接信息 + 快捷任务 + CodeBuddy 消息） ──
-        val remoteCard = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(8), dp(12), dp(12))
-            setBackgroundColor(Color.WHITE)
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
-        }
-        remoteCard.addView(TextView(requireContext()).apply {
-            text = "🎛 远程（PC · CodeBuddy）"
-            textSize = 13f
-            setTextColor(Color.parseColor("#1A1A2E"))
-            setTypeface(null, Typeface.BOLD)
-            setPadding(0, dp(4), 0, dp(6))
-        })
-        remoteCard.addView(com.chin.stockanalysis.strategy.trade.RemoteControlPanel(requireContext(), compact = true))
-        pageParams.addView(remoteCard)
 
         // ── 📌 回溯 & 分析（自工作台迁移） ──
         val backCard = LinearLayout(requireContext()).apply {
@@ -354,9 +335,8 @@ class StrategyImportFragment : Fragment() {
     private fun buildTabBar() {
         val tabs = listOf(
             "📥 数据" to 0,
-            "🎯 拟合" to 1,
-            "📌 PC参数" to 2,
-            "📈 回溯" to 3
+            "📌 PC参数" to 1,
+            "📈 回溯" to 2
         )
         tabs.forEach { (title, idx) ->
             val tab = TextView(requireContext()).apply {
