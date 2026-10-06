@@ -1178,13 +1178,68 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         }
 
         val codeInput = EditText(ctx).apply {
-            hint = "股票代码（如 sh600519）"; inputType = android.text.InputType.TYPE_CLASS_TEXT
+            hint = "股票代码（仅数字 / sh·sz·bj 前缀，如 sh600519）"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            // 只允许代码字符：数字 + sh/sz/bj 前缀字母 + 点；中文名称会被即时过滤掉
+            filters = arrayOf(android.text.InputFilter { src, _, _, _, _, _ ->
+                (src ?: "").filter { it.isDigit() || it in "shszbjSHSZBJ." }
+            })
             setPadding(8, 8, 8, 8)
         }
         val nameInput = EditText(ctx).apply {
-            hint = "股票名称（如 贵州茅台）"; inputType = android.text.InputType.TYPE_CLASS_TEXT
+            hint = "股票名称（可只填名称，自动补全代码）"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
             setPadding(8, 8, 8, 8)
         }
+        // 代码 ↔ 名称 单向编辑、另一项自动补全（避免误把名称填进代码框卡死）
+        var suppressAutoFill = false
+        val basicDao = StockDatabase.getInstance(ctx.applicationContext).stockBasicDao()
+        suspend fun resolveNameByCode(raw: String): String {
+            val bare = raw.replace(Regex("^(sh|sz|bj)"), "")
+            if (bare.length < 4 || !bare.all { it.isDigit() }) return ""
+            return basicDao.getByCode(toPrefixedCode(raw))?.name
+                ?: basicDao.getByCode(raw)?.name
+                ?: basicDao.getByCode("sh$bare")?.name
+                ?: basicDao.getByCode("sz$bare")?.name
+                ?: ""
+        }
+        codeInput.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                if (suppressAutoFill) return
+                val code = s?.toString()?.trim() ?: return
+                viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                    val want = resolveNameByCode(code)
+                    withContext(Dispatchers.Main) {
+                        if (suppressAutoFill) return@withContext
+                        if (want.isNotBlank() && nameInput.text.toString().trim() != want) {
+                            suppressAutoFill = true
+                            nameInput.setText(want)
+                            nameInput.setSelection(want.length)
+                            suppressAutoFill = false
+                        }
+                    }
+                }
+            }
+        })
+        nameInput.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                if (suppressAutoFill) return
+                val name = s?.toString()?.trim() ?: return
+                if (name.isNotEmpty() && codeInput.text.toString().trim().isEmpty()) {
+                    val code = StockEntityExtractor.resolveSync(name)
+                    if (!code.isNullOrBlank()) {
+                        suppressAutoFill = true
+                        codeInput.setText(code)
+                        codeInput.setSelection(code.length)
+                        suppressAutoFill = false
+                    }
+                }
+            }
+        })
         val qtyInput = EditText(ctx).apply {
             hint = "持有数量（股）"; inputType = android.text.InputType.TYPE_CLASS_NUMBER
             setPadding(8, 8, 8, 8)
@@ -1217,7 +1272,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         form.addView(fieldLabel("持仓周期", required = false))
         form.addView(periodSpinner)
         form.addView(TextView(ctx).apply {
-            text = "带 * 为必填项；仅填名称时自动匹配代码，匹配不到需手动填写代码"
+            text = "带 * 为必填项；股票代码框仅允许代码（数字 / sh·sz·bj），输中文会被过滤；只填代码或只填名称，另一项自动补全"
             textSize = 10f
             setTextColor(Color.parseColor("#999999"))
             setPadding(0, 8, 0, 0)

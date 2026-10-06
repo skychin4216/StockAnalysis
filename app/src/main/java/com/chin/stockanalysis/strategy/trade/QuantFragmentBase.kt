@@ -984,6 +984,17 @@ abstract class QuantFragmentBase : Fragment() {
         execLogContent.addView(logScroll)
         panel.addView(execLogContent)
 
+        // 预载本机历史执行日志（跨页面持久化）：持仓页等未跑 pipeline 时面板不再空白，
+        // 显示本机近期建仓/选股/拟合等执行步骤（PC 守护端日志不在设备端，不在此显示）。
+        if (logBuffer.isEmpty()) {
+            try {
+                val f = java.io.File(requireContext().filesDir, "exec_log.txt")
+                if (f.exists()) {
+                    f.readLines().takeLast(LOG_BUFFER_MAX).forEach { logBuffer.addLast(it) }
+                    refreshLogView()
+                }
+            } catch (_: Exception) {}
+        }
         execLogPanel = panel
         refreshLogPanelVisibility()
         return panel
@@ -1019,6 +1030,10 @@ abstract class QuantFragmentBase : Fragment() {
         val ts = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
         logBuffer.addLast("[$ts] $text")
         while (logBuffer.size > LOG_BUFFER_MAX) logBuffer.removeFirst()
+        // 持久化到本机文件：跨页面/跨会话保留执行日志，避免持仓页等未跑 pipeline 时面板空白
+        try {
+            java.io.File(requireContext().filesDir, "exec_log.txt").appendText("[$ts] $text\n")
+        } catch (_: Exception) {}
         lifecycleScope.launch(Dispatchers.Main) {
             if (!isAdded || !::pipelineLogView.isInitialized) return@launch
             ensureLogExpanded()
