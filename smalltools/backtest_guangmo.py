@@ -13,6 +13,8 @@
 import math
 import random
 import time
+import os
+import json
 
 import requests
 
@@ -271,18 +273,25 @@ def _is_stable_dip(snaps):
     return down3 and rising and no_new
 
 
-# 热门板块热度上下文（由 build_sector_momentum 预计算后通过 set_sector_context 注入，
+# 热门板块热度上下文（由 build_sector_momentum / build_theme_momentum 预计算后注入，
 # 避免每次调用都重扫缓存；未注入时 compute_hotness 回退个股20日收益代理）
 # sector_series: {行业: {日期: 该行业当日近20日动量%中位数}}（按 asof 时间变化，非全样本固定）
+# theme_series: {ETF: {日期: 该ETF成分近20日动量%中位数}}；stock_themes: {6位代码: [ETF...]}
 _SECTOR_SERIES = None
 _IND_MAP = None
+_THEME_SERIES = None
+_STOCK_THEMES = None
 
 
-def set_sector_context(sector_series, ind_map):
-    """注入 {行业: {日期: 动量%}} 与 {代码: 行业} 表，供 compute_hotness 按 asof 取板块热度。"""
-    global _SECTOR_SERIES, _IND_MAP
+def set_sector_context(sector_series, ind_map, theme_series=None, stock_themes=None):
+    """注入行业动量/行业映射/主题ETF动量/个股→主题表，供 compute_hotness 按 asof 取板块热度。"""
+    global _SECTOR_SERIES, _IND_MAP, _THEME_SERIES, _STOCK_THEMES
     _SECTOR_SERIES = sector_series
     _IND_MAP = ind_map
+    if theme_series is not None:
+        _THEME_SERIES = theme_series
+    if stock_themes is not None:
+        _STOCK_THEMES = stock_themes
 
 
 def build_sector_momentum(cache, all_dates):
@@ -341,25 +350,115 @@ def build_sector_momentum(cache, all_dates):
     return sector_series, ind_map
 
 
+def build_theme_momentum(cache, all_dates):
+    """构建 {ETF: {日期: 近20日动量%中位数}} 主题动量时序与 {个股: [ETF]} 反查表（按 asof 变化）。
+
+    用本地 data/_etf_holdings.json（ETF→前十大重仓）把每只主题 ETF 的成分股近20日收益聚合，
+    取中位数作为「主题 ETF 动量」——覆盖比东财行业更广（所有 ETF 成分股都能吃到板块热度，
+    无需联网）。无持仓文件/无缓存时安全降级返回 (空表, 空表)。"""
+    try:
+        HERE = os.path.dirname(os.path.abspath(__file__))
+        ROOT = os.path.dirname(HERE)
+        p = os.path.join(ROOT, "data", "_etf_holdings.json")
+        if not os.path.exists(p):
+            p = os.path.join(ROOT, "app", "src", "main", "assets", "data", "_etf_holdings.json")
+        with open(p, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        funds = data.get("funds") or []
+    except Exception:
+        return {}, {}
+    if not cache:
+        try:
+            from _kline_store import load_store
+            cache = load_store()
+        except Exception:
+            return {}, {}
+    # 预构建每个成分股的 {asof: 近20日收益%}（仅取缓存中存在的成分）
+    comp_ret = {}
+    for fund in funds:
+        for h in fund.get("top", []):
+            c = h.get("code")
+            if not c:
+                continue
+            raw = c[2:] if c[:2] in ("sh", "sz") else c
+            if raw in comp_ret:
+                continue
+            ent = cache.get("sh" + raw) or cache.get("sz" + raw)
+            if not ent:
+                continue
+            snaps = ent.get("snaps") or []
+            if len(snaps) < 21:
+                continue
+            d2c = {s["date"]: s["close"] for s in snaps}
+            ds = sorted(d2c)
+            rm = {}
+            for i in range(21, len(ds)):
+                prev = ds[i - 21]
+                if d2c[prev] > 0:
+                    rm[ds[i]] = (d2c[ds[i]] / d2c[prev] - 1) * 100
+            if rm:
+                comp_ret[raw] = rm
+    # 逐 ETF 按 asof 取成分中位数；同时反查 个股→ETF
+    theme_series = {}
+    stock_themes = {}
+    for fund in funds:
+        etf = fund.get("code")
+        comps = []
+        for h in fund.get("top", []):
+            c = h.get("code")
+            if not c:
+                continue
+            comps.append(c[2:] if c[:2] in ("sh", "sz") else c)
+        has = [raw for raw in comps if raw in comp_ret]
+        if len(has) < 3:
+            continue
+        series = {}
+        for d in all_dates:
+            vals = [comp_ret[raw][d] for raw in has if d in comp_ret[raw]]
+            if len(vals) >= 3:
+                series[d] = sorted(vals)[len(vals) // 2]
+        if series:
+            theme_series[etf] = series
+            for raw in has:
+                stock_themes.setdefault(raw, []).append(etf)
+    return theme_series, stock_themes
+
+
 def ensure_sector_context(cache, all_dates=None):
-    """惰性构建并注入板块热度上下文（已构建则跳过，避免重复扫描）。"""
-    global _SECTOR_SERIES
-    if _SECTOR_SERIES is None:
-        if all_dates is None:
-            all_dates = sorted({d for e in cache.values()
-                                for s in e.get("snaps", []) for d in [s["date"]]})
-        set_sector_context(*build_sector_momentum(cache, all_dates))
+    """惰性构建并注入板块热度上下文（行业 + 主题ETF，已构建则跳过，避免重复扫描）。"""
+    global _SECTOR_SERIES, _IND_MAP, _THEME_SERIES, _STOCK_THEMES
+    if _SECTOR_SERIES is not None and _THEME_SERIES is not None:
+        return
+    if all_dates is None:
+        all_dates = sorted({d for e in cache.values()
+                            for s in e.get("snaps", []) for d in [s["date"]]})
+    sector_series, ind_map = build_sector_momentum(cache, all_dates)
+    theme_series, stock_themes = build_theme_momentum(cache, all_dates)
+    _SECTOR_SERIES = sector_series
+    _IND_MAP = ind_map
+    _THEME_SERIES = theme_series
+    _STOCK_THEMES = stock_themes
 
 
 def compute_hotness(snaps, code=None):
-    """热门板块热度：优先返回个股所属东财行业在 asof(=snaps 末根日期)当日的近20日动量中位数
-    （板块动量，随 asof 变化），缺失时回退个股近20日收益% 代理。"""
-    if code and _SECTOR_SERIES is not None and snaps:
+    """热门板块热度（按 asof 变化）：
+    ① 优先个股所属东财行业当日近20日动量中位数（最细粒度板块）；
+    ② 否则取个股所属最热主题 ETF 当日近20日动量中位数（覆盖更广）；
+    ③ 否则回退个股近20日收益% 代理。"""
+    if code and snaps:
         asof = snaps[-1].get("date")
         raw = code[2:] if code[:2] in ("sh", "sz") else code
-        ind = (_IND_MAP or {}).get(raw)
-        if ind and asof is not None and ind in _SECTOR_SERIES and asof in _SECTOR_SERIES[ind]:
-            return _SECTOR_SERIES[ind][asof]
+        if asof is not None and _SECTOR_SERIES is not None and _IND_MAP is not None:
+            ind = _IND_MAP.get(raw)
+            if ind and ind in _SECTOR_SERIES and asof in _SECTOR_SERIES[ind]:
+                return _SECTOR_SERIES[ind][asof]
+        if asof is not None and _THEME_SERIES is not None and _STOCK_THEMES is not None:
+            etfs = _STOCK_THEMES.get(raw)
+            if etfs:
+                vals = [_THEME_SERIES[e][asof] for e in etfs
+                        if e in _THEME_SERIES and asof in _THEME_SERIES[e]]
+                if vals:
+                    return max(vals)   # 取最热主题
     if not snaps or len(snaps) < 21:
         return None
     try:
