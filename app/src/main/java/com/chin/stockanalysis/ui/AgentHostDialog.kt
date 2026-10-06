@@ -38,8 +38,13 @@ class AgentHostDialog : DialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         if (childFragmentManager.findFragmentById(view.id) == null) {
+            // 长摁智能体 → 直接进多组合选择模式（start_combo=true）
+            val f = AgentTabFragment()
+            if (arguments?.getBoolean(ARG_START_COMBO, false) == true) {
+                f.arguments = Bundle().apply { putBoolean(ARG_START_COMBO, true) }
+            }
             childFragmentManager.beginTransaction()
-                .replace(view.id, AgentTabFragment())
+                .replace(view.id, f)
                 .commit()
         }
     }
@@ -50,5 +55,15 @@ class AgentHostDialog : DialogFragment() {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         )
+    }
+
+    companion object {
+        const val ARG_START_COMBO = "start_combo"
+        /** @param startCombo true=打开即进入多组合选择模式（对应长摁智能体控件） */
+        fun newInstance(startCombo: Boolean = false): AgentHostDialog {
+            val d = AgentHostDialog()
+            if (startCombo) d.arguments = Bundle().apply { putBoolean(ARG_START_COMBO, true) }
+            return d
+        }
     }
 }

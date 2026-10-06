@@ -108,6 +108,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     private companion object {
         const val CAT_CHAT = "chat"   // 对话（我 / CodeBuddy）
         const val CAT_LOG = "log"     // PC 端 exe 任务日志
+        const val CAT_DAEMON_LOG = "daemon_log"  // ★ PC 守护 stdout（经中继下发，独立 Tab）
         const val CAT_ALL = "all"     // 全部（对话+日志的完整时间线）
         const val CAT_TASK = "task"   // 任务列表（原底部区块，已收编为 Tab）
         const val CAT_STOCK = "stock" // ★ 选到的股票（2026-09-22 新增，持久化保存选股结果）
@@ -168,7 +169,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
          *   该区块**只在真有任务时才显示**（见 `refreshTasks`）。
          * - 「全部」→ 容器保留并照常累积（完整时间线，内部排查用），只是不再显示。
          */
-        val TAB_ORDER = listOf(CAT_CHAT, CAT_STOCK, CAT_LOG)
+        val TAB_ORDER = listOf(CAT_CHAT, CAT_STOCK, CAT_LOG, CAT_DAEMON_LOG)
 
         /**
          * 不占 Tab 位、但容器必须存在以承接写入的分类。
@@ -284,7 +285,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // ── 三个 Tab（2026-09-22 精简）：内容**完全隔离**，各自一套容器 ──
         //   对话 = 我 ↔ CodeBuddy 的双向问答（结论，一行摘要）
         //   股票 = ★ 选到的股票（PC 推送的选股结果，本地持久化）
-        //   日志 = 仅 PC 端 exe 任务输出（🖥），不含聊天
+        //   推送明细 = 仅 PC 端推送明细（选股/情报/复盘等，🖥），不含聊天
+        //   守护日志 = PC 守护 stdout（独立中继下发，不进推送明细/全部）
         //
         // 「任务」「全部」已移出 Tab 行（见 TAB_ORDER 注释：5 个 Tab 会把行尾
         // 「清空」挤出屏幕）。Tab 内边距同时从 14dp 收到 11dp，进一步留出余量，
@@ -296,7 +298,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         listOf(
             "对话" to CAT_CHAT,
             "量化精选" to CAT_STOCK,
-            "日志" to CAT_LOG,
+            "推送明细" to CAT_LOG,
+            "守护日志" to CAT_DAEMON_LOG,
         ).forEach { (label, cat) ->
             tabs.addView(TextView(context).apply {
                 text = "$label 0"
@@ -754,6 +757,32 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         val stamp = p.optLong("ts", System.currentTimeMillis() / 1000) * 1000
         val ts = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(stamp))
 
+        // ★ 守护日志（PC 端 _daemon_*.log 经中继实时下发的 stdout）：
+        //   逐行进「日志」Tab，并标守护名，便于在远程 tab 直接看 PC 守护在干嘛。
+        if (kind == "daemon_log") {
+            // ★ 落到独立「守护日志」Tab（不进「日志」、不进「全部」、不持久化，纯实时监视）
+            val daemon = payload?.optString("daemon") ?: ""
+            val dname = if (daemon.isNotBlank()) " · $daemon" else ""
+            addMsgRow("—— 守护日志$dname $ts ——", prefix = PC_LOG_PREFIX,
+                category = CAT_DAEMON_LOG, fromApk = false, persist = false)
+            val linesArr = payload?.optJSONArray("lines")
+            if (linesArr != null) {
+                for (i in 0 until linesArr.length()) {
+                    val ln = linesArr.optString(i)
+                    if (ln.isNotBlank()) {
+                        addMsgRow(ln, prefix = PC_LOG_PREFIX,
+                            category = CAT_DAEMON_LOG, fromApk = false, persist = false)
+                    }
+                }
+            } else if (content.isNotBlank()) {
+                content.split("\n").filter { it.isNotBlank() }.forEach { line ->
+                    addMsgRow(line, prefix = PC_LOG_PREFIX,
+                        category = CAT_DAEMON_LOG, fromApk = false, persist = false)
+                }
+            }
+            return
+        }
+
         // ★ 2026-09-22：非选股类推送（情报 / 信号 / 复盘 / 盘中总结…）改投**日志 Tab**。
         //   原先一律进「对话」，而盘中每 10 分钟一轮选股/情报，把对话刷得看不见真正问答
         //   —— 用户要求「对话 Tab 只显示我输入的指令和 AI 的响应」。
@@ -854,6 +883,10 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             add(CAT_ALL, text, prefix, CAT_LOG)                 // 时间线：完整
             add(CAT_LOG, text, prefix, CAT_LOG)                 // 日志：完整过程
             bump(CAT_ALL); bump(CAT_LOG)
+        } else if (category == CAT_DAEMON_LOG) {
+            // ★ PC 守护日志：独立 Tab，只进「守护日志」，不污染对话/日志/全部时间线
+            add(CAT_DAEMON_LOG, text, prefix, CAT_DAEMON_LOG)
+            bump(CAT_DAEMON_LOG)
         } else if (card) {
             // 结构化卡片（如选股清单）：多行直接进「对话」，**不折叠**、不转日志
             add(CAT_ALL, text, prefix, CAT_CHAT)

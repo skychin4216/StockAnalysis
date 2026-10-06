@@ -1,6 +1,6 @@
 # 智能体 TAB 架构
 
-> 最后更新：2026-08-13 | 代码位置：`ui/AgentTabFragment.kt`、`ui/AgentChatFragment.kt`、`ui/AgentListAdapter.kt`、`agent/`
+> 最后更新：2026-10-06 | 代码位置：`ui/AgentTabFragment.kt`、`ui/AgentChatFragment.kt`、`ui/AgentListAdapter.kt`、`agent/`
 
 ---
 
@@ -37,6 +37,21 @@ MainActivity Tab[1] 智能体
 - `AgentChatFragment.newInstance(agent)` 携带 Agent 打开对话。
 - `onBackClick` → `closeAgentChat()`（MainActivity 返回键同样会优先关闭智能体对话页而非退出 App）。
 - `onSettingsClick` → 编辑 Agent。
+
+### 2.3 组合多选模式（🔗 组合）
+
+点「🔗 组合」进入多选：每个智能体左侧出现勾选框，可多选后「运行组合 ▶」并行分析（见 `AgentComboChatFragment`）。
+
+底部操作栏 `layoutComboBar`：
+
+| 元素 | 说明 |
+|------|------|
+| `tvComboCount` | 已选 N 个智能体 |
+| `btnComboDefault` | **默认组合**按钮（toggle 语义）：点击即填入 `DEFAULT_COMBO_IDS`（1-5 + D + F/卖水人）；**再次点击则清空**（替代原独立「清空」按钮，避免重复控件） |
+| `btnComboRun` | 运行组合 ▶，进入 `AgentComboChatFragment` |
+
+> ⚠️ 原「清空」按钮已移除（2026-10-06）：取消选择 = 再点一次「默认组合」即可，或手动逐个取消勾选。
+> 进入方式：对话页**长摁** 🤖 智能体 → `AgentHostDialog(startCombo=true)` → 直接进本多选模式。
 
 ## 三、与 Agent 框架的联动
 

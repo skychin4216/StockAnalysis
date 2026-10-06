@@ -230,6 +230,21 @@ class ChatTabFragment : Fragment() {
     private fun cancelApiCall() { currentStreamingJob?.cancel(); currentStreamingJob = null; apiProvider?.cancel() }
 
     /** 设置分析模式并更新UI */
+    /** 长摁 深度/专家 控件：弹出模式功能说明（不切换；点"切换此模式"才切）。智能体长摁走组合视图，不在此处理。 */
+    private fun showModeInfo(mode: AnalysisMode) {
+        val (title, desc) = when (mode) {
+            AnalysisMode.DEEP -> "🔍 深度模式" to "多 agent 流水线深度分析：对个股/板块并行跑多个智能体流水线，输出深度报告与买入建议（适合需要深挖时）。"
+            AnalysisMode.EXPERT -> "🧠 专家模式" to "板块多周期全面深度分析：优先常规解析输入（代码/名称/板块），解析不出再用 LLM 兜底，给出四周期全面评估（最省力）。"
+            else -> "⚡ 快速模式" to "常规解析：个股走本地四周期深度分析、板块走板块多周期分析，不额外消耗 LLM。"
+        }
+        AlertDialog.Builder(requireContext())
+            .setTitle(title)
+            .setMessage(desc)
+            .setPositiveButton("切换到此模式") { _, _ -> setAnalysisMode(mode) }
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
     private fun setAnalysisMode(mode: AnalysisMode) {
         analysisMode = mode
         val activeColor = "#1565C0"
@@ -363,9 +378,21 @@ class ChatTabFragment : Fragment() {
         // （原按钮打开 RemoteControlDialog，与 Tab 内容重复）
         // 🤖 智能体（2026-09-26）：底栏放不下（Material 上限 5 项，6 项直接 FATAL 打不开 App），
         // 按用户方案移到「🧠 专家」旁边，点开 AgentHostDialog 全屏弹窗
-        binding.btnAgent.setOnClickListener {
-            AgentHostDialog().show(parentFragmentManager, "agent_host")
+        // 🤖 智能体：单击=切换到智能体功能（选单个智能体去分析个股/板块）；
+        // 长摁=直接进入多组合选择流程（选多个智能体做共识）
+        binding.btnAgent.isLongClickable = true
+        binding.btnAgent.setOnLongClickListener {
+            AgentHostDialog.newInstance(startCombo = true).show(parentFragmentManager, "agent_host")
+            true
         }
+        binding.btnAgent.setOnClickListener {
+            AgentHostDialog.newInstance(startCombo = false).show(parentFragmentManager, "agent_host")
+        }
+        // 长摁 深度/专家 = 显示该模式功能说明（单击才是切换到对应功能）
+        binding.btnModeDeep.isLongClickable = true
+        binding.btnModeExpert.isLongClickable = true
+        binding.btnModeDeep.setOnLongClickListener { showModeInfo(AnalysisMode.DEEP); true }
+        binding.btnModeExpert.setOnLongClickListener { showModeInfo(AnalysisMode.EXPERT); true }
 
         // ⚡ AI增强按钮
         binding.btnAiBoost.setOnClickListener {

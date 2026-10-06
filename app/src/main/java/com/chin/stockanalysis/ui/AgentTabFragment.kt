@@ -58,6 +58,10 @@ class AgentTabFragment : Fragment() {
         setupSearch()
         setupAddButton()
         setupComboBar()
+        // 长摁智能体控件进入 → 打开即进入多组合选择模式
+        if (arguments?.getBoolean(ARG_START_COMBO, false) == true) {
+            toggleComboMode()
+        }
     }
 
     override fun onResume() { super.onResume(); refreshList() }
@@ -108,7 +112,6 @@ class AgentTabFragment : Fragment() {
         comboPrefs = requireContext().getSharedPreferences("agent_combo_prefs", Context.MODE_PRIVATE)
         binding.btnComboMode.setOnClickListener { toggleComboMode() }
         binding.btnComboDefault.setOnClickListener { selectDefaultCombo() }
-        binding.btnComboClear.setOnClickListener { clearComboSelection() }
         binding.btnComboRun.setOnClickListener { openComboChat() }
         binding.layoutComboBar.visibility = View.GONE
     }
@@ -135,17 +138,21 @@ class AgentTabFragment : Fragment() {
     }
 
     private fun selectDefaultCombo() {
-        selectedIds.clear()
-        selectedIds.addAll(DEFAULT_COMBO_IDS)
-        saveComboSelection()
-        refreshSelectionUI()
-        Toast.makeText(requireContext(), "已选默认组合（1-5+D+F/卖水人）", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun clearComboSelection() {
-        selectedIds.clear()
-        saveComboSelection()
-        refreshSelectionUI()
+        // 已是默认组合 → 再点一次 = 清空（去掉独立的"清空"按钮，避免重复控件）
+        val isAlreadyDefault = selectedIds.size == DEFAULT_COMBO_IDS.size &&
+            DEFAULT_COMBO_IDS.all { selectedIds.contains(it) }
+        if (isAlreadyDefault) {
+            selectedIds.clear()
+            saveComboSelection()
+            refreshSelectionUI()
+            Toast.makeText(requireContext(), "已清空组合", Toast.LENGTH_SHORT).show()
+        } else {
+            selectedIds.clear()
+            selectedIds.addAll(DEFAULT_COMBO_IDS)
+            saveComboSelection()
+            refreshSelectionUI()
+            Toast.makeText(requireContext(), "已选默认组合（1-5+D+F/卖水人）", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun refreshSelectionUI() {
@@ -438,6 +445,7 @@ class AgentTabFragment : Fragment() {
     }
 
     companion object {
+        const val ARG_START_COMBO = "start_combo"
         private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
         private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
     }

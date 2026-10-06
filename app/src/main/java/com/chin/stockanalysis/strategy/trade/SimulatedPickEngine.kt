@@ -186,7 +186,7 @@ object SimulatedPickEngine {
                 val existing = db.realPositionDao().getByAccountAndCode("main", p.code)
                 if (existing != null) {
                     db.realPositionDao().updatePosition(
-                        existing.id, qty, price, p.name, existing.sector, notes, System.currentTimeMillis()
+                        existing.id, qty, price, p.name, existing.sector, notes, existing.isCore, System.currentTimeMillis()
                     )
                 } else {
                     db.realPositionDao().insert(
@@ -221,7 +221,7 @@ object SimulatedPickEngine {
             val meta = parseSim(p.notes)?.copy(exit = exit, pnl = pnl, exitDate = todayStr)
                 ?: SimMeta(src = "?", score = 0, entry = entry, exit = exit, pnl = pnl, exitDate = todayStr)
             db.realPositionDao().updatePosition(
-                p.id, p.quantity, p.avgBuyPrice, p.stockName, p.sector, packNotes(meta), System.currentTimeMillis()
+                p.id, p.quantity, p.avgBuyPrice, p.stockName, p.sector, packNotes(meta), p.isCore, System.currentTimeMillis()
             )
             db.realPositionDao().markInactive(p.id)
             Log.i(TAG, "🔚 $accountId ${p.stockName}(${p.stockCode}) 持有${held}日到期清仓 5日${"%+.2f".format(pnl)}%")

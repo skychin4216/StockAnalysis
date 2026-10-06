@@ -44,6 +44,10 @@ CodeBuddy（AI IDE / CLI Agent）本质是一个 **Agent Loop（感知→规划�
   - 其它 → `react(userMessage, maxSteps=4)` 工具 ReAct
 - `agent/stock/StockAnalysisAgent`、`StockPickingAgent`、`agent/chat/PlanAgent.kt`、`DeepPipelineTail`、`QuickBuildExpertRunner`（DAG 一键构建专家）
 - UI：`ChatTabFragment.kt`(98KB！) 新一代快捷对话页（AnalysisMode 快速/深度/专家切换）
+- 对话页模式栏控件交互（2026-10-06 重设计：**单击=切换功能，长摁=显示功能**）：
+  - 🔍 **深度**：单击=切换深度模式（再点一次回 ⚡快速）；长摁=弹窗显示模式功能说明（不切换）。
+  - 🧠 **专家**：单击=切换专家模式（再点一次回 ⚡快速）；长摁=弹窗显示模式功能说明。
+  - 🤖 **智能体**：单击=打开智能体对话（切换功能）；长摁=打开组合选择视图（`AgentHostDialog(startCombo=true)` → `AgentTabFragment` 多选模式，提供各种默认/自定义组合）。
 
 ### 2.3 深度编排层
 - `agent/core/AgentOrchestrator`：QUICK→DEEP(多 agent 流水线)→EXPERT 模式；`core/DeepAnalystEngine` 多子 agent（价值/趋势/风险…）

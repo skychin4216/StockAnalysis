@@ -152,7 +152,7 @@ interface AiSelectedStockDao {
         PushRecordEntity::class,
         com.chin.stockanalysis.notification.NotifEntity::class
     ],
-    version = 30,
+    version = 31,
     exportSchema = false
 )
 abstract class StockDatabase : RoomDatabase() {
@@ -596,6 +596,22 @@ abstract class StockDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v30→v31：实仓增加「核心仓」标记 `is_core`（组合纪律个性化上限用）。
+         * 默认 0（否），不破坏老数据。
+         */
+        private val MIGRATION_30_31 = object : androidx.room.migration.Migration(30, 31) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // 包 try/catch：兼容上次崩溃残留的半迁移库（is_core 列已存在），避免 "duplicate column" 二次崩溃
+                try {
+                    db.execSQL("ALTER TABLE `real_positions` ADD COLUMN `is_core` INTEGER NOT NULL DEFAULT 0")
+                } catch (_: Exception) {
+                    Log.w(TAG, "⚠️ v30→v31 迁移：is_core 列已存在（半迁移残留），跳过 ADD COLUMN")
+                }
+                Log.i(TAG, "✅ v30→v31 迁移完成：real_positions +is_core（核心仓标记→组合纪律个性化单票上限）")
+            }
+        }
+
         fun getInstance(context: Context): StockDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -603,7 +619,7 @@ abstract class StockDatabase : RoomDatabase() {
                     StockDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30)
+                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31)
                     .fallbackToDestructiveMigration()
                     .addCallback(destructiveCallback)
                     .build()

@@ -75,6 +75,16 @@ class HoldingDiagnosticNode : BaseNode<Any, HoldingDiagnosticResult>(
 ) {
     companion object {
         private const val TAG = "HoldingDiag"
+
+        /**
+         * 复用持仓诊断的单股健康分算法（0~100），供「组合纪律」卡片做个性化单票上限。
+         * 计算失败（如缺K线）时回落到中性分 50，避免卡片因异常而失效。
+         */
+        suspend fun healthScoreFor(db: StockDatabase, pos: RealPositionEntity): Int = try {
+            HoldingDiagnosticNode().analyzeSingleHolding(db, pos, LocalDate.now()).healthScore
+        } catch (_: Exception) {
+            50
+        }
     }
 
     override suspend fun execute(context: PipelineContext, input: Any): HoldingDiagnosticResult {

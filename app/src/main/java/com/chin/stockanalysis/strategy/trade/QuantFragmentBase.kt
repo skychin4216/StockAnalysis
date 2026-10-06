@@ -3112,6 +3112,13 @@ abstract class QuantFragmentBase : Fragment() {
         addLabel("均价:"); container.addView(priceEt)
         addLabel("板块:"); container.addView(sectorEt)
         addLabel("备注:"); container.addView(notesEt)
+        val coreCheck = android.widget.CheckBox(ctx).apply {
+            text = "★ 核心仓（预期好，单票上限放宽至 50%）"
+            isChecked = position.isCore
+            textSize = 12f
+            setTextColor(android.graphics.Color.parseColor("#B26A00"))
+        }
+        container.addView(coreCheck)
 
         android.app.AlertDialog.Builder(ctx)
             .setTitle("✏️ 编辑持仓")
@@ -3134,7 +3141,8 @@ abstract class QuantFragmentBase : Fragment() {
                             avgBuyPrice = price,
                             name = name,
                             sector = sector,
-                            notes = notes
+                            notes = notes,
+                            isCore = coreCheck.isChecked
                         )
                         // 若原名称为空、现在仍未填，则异步补全；若已补全也一并写入
                         if (name.isEmpty()) {

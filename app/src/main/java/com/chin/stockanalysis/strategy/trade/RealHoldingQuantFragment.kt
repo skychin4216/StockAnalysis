@@ -952,9 +952,20 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             }
         }
 
-        // ── 组合纪律卡片（机构化一期：单票上限/集中度/整体止损）──
+        // ── 组合纪律卡片（个性化单票上限：核心仓/健康分 → 30%~50%）──
         if (orders.isNotEmpty()) {
-            addPortfolioDisciplineCard(container, ctx, orders, priceMap, dates)
+            // 复用持仓诊断的健康分（0~100）作为「预期好」的代理，免于重复实现评分逻辑
+            val disciplineHealthMap = withContext(Dispatchers.IO) {
+                realPositions.associate { pos ->
+                    pos.stockCode to try {
+                        com.chin.stockanalysis.strategy.topology.nodes.HoldingDiagnosticNode
+                            .healthScoreFor(db, pos)
+                    } catch (_: Exception) { 50 }
+                }
+            }
+            addPortfolioDisciplineCard(
+                container, ctx, orders, priceMap, dates, realPositions, disciplineHealthMap
+            )
         }
         // ── 真实持仓区（统一持仓明细表，与三周期 100% 同 UI） ──
         if (orders.isNotEmpty()) {
@@ -1093,16 +1104,40 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
      * 单票≤30%(占总持仓市值) / 前2大≤55% / 整体止损-8%。
      * 现价口径与表格一致：dates.lastDate 价（实时行情已并入 priceMap）。
      */
+    /**
+     * 组合纪律卡片（机构化一期升级：单票上限个性化）。
+     *
+     * ## 2026-10-06 改：单票上限不再拍平 30%
+     * - **核心仓**（real_positions.is_core=1）：直接允许到硬上限 50%；
+     * - **其余**：按持仓诊断健康分 healthScore(0~100) 线性放宽：
+     *     0.30 + max(0,(hs-50)/50)*0.20，封顶 0.50。
+     *   即健康分 50 维持 30%、75→40%、100→50%；差票不会被迫超过 30%。
+     * - 前2大集中度(55%)与整体止损(-8%)保持原逻辑。
+     * 这样「预期好 / 我看好的票」可以占比高一点，不再一刀切减到 30%。
+     */
     private fun addPortfolioDisciplineCard(
         container: LinearLayout,
         ctx: android.content.Context,
         orders: List<StrategyTradeOrderEntity>,
         priceMap: Map<String, Map<String, Double>>,
-        dates: List<String>
+        dates: List<String>,
+        realPositions: List<RealPositionEntity>,
+        healthMap: Map<String, Int>
     ) {
-        val maxSingle = 0.30
+        val hardCap = 0.50
+        val baseCap = 0.30
         val top2Max = 0.55
         val stopPct = -8.0
+        val strip = { c: String -> c.replace(Regex("^(sh|sz|bj)"), "") }
+        val coreMap = realPositions.associateBy({ strip(it.stockCode) }, { it.isCore })
+        val hMap = healthMap.mapKeys { (k, _) -> strip(k) }
+        // 个性化单票上限：核心仓=50%；其余按健康分 30%~50%
+        val capFor: (String) -> Double = { code ->
+            val bare = strip(code)
+            val hs = hMap[bare] ?: 50
+            val uplift = if (hs > 50) (hs - 50) / 50.0 * 0.20 else 0.0
+            (baseCap + if (coreMap[bare] == true) 0.20 else uplift).coerceAtMost(hardCap)
+        }
         val lastDate = dates.lastOrNull() ?: return
         val valid = orders.filter { it.quantity > 0 && it.buyPrice > 0 }
         if (valid.isEmpty()) return
@@ -1115,12 +1150,15 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         val pnlPct = (curMv / costMv - 1) * 100
         val ranked = valid.sortedByDescending { curOf(it) * it.quantity }
         val alerts = mutableListOf<String>()
-        ranked.filter { curOf(it) * it.quantity / curMv > maxSingle }.take(3)
+        ranked.filter { curOf(it) * it.quantity / curMv > capFor(it.stockCode) }.take(3)
             .forEach {
                 val ratio = curOf(it) * it.quantity / curMv * 100
-                alerts.add("  🔴 %s(%s) 占持仓%.0f%% 超上限%d%% → 建议减至≤%d%%".format(
-                    it.stockName, it.stockCode.takeLast(6), ratio,
-                    (maxSingle * 100).toInt(), (maxSingle * 100).toInt()))
+                val cap = (capFor(it.stockCode) * 100).toInt()
+                val bare = strip(it.stockCode)
+                val tag = if (coreMap[bare] == true) "（核心仓）"
+                else "（预期分${hMap[bare] ?: 50}）"
+                alerts.add("  🔴 %s(%s) 占持仓%.0f%% 超个性化上限%d%% %s→ 建议减至≤%d%%".format(
+                    it.stockName, it.stockCode.takeLast(6), ratio, cap, tag, cap))
             }
         if (valid.size >= 3) {
             val top2 = ranked.take(2).sumOf { curOf(it) * it.quantity }
@@ -1134,8 +1172,8 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 pnlPct, (-stopPct).toInt()))
         }
         if (alerts.isEmpty()) {
-            alerts.add("  ✅ 持仓%d只 整体%+.1f%% 无超限（单票≤%d%%/前2≤%d%%）".format(
-                valid.size, pnlPct, (maxSingle * 100).toInt(), (top2Max * 100).toInt()))
+            alerts.add("  ✅ 持仓%d只 整体%+.1f%% 无超限（核心仓≤%d%%/其余按预期分30~%d%%/前2≤%d%%）".format(
+                valid.size, pnlPct, (hardCap * 100).toInt(), (hardCap * 100).toInt(), (top2Max * 100).toInt()))
         }
         val pnlColor = if (pnlPct >= 0) "#D32F2F" else "#2E7D32"
         container.addView(TextView(ctx).apply {
@@ -1271,6 +1309,12 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         form.addView(dateInput)
         form.addView(fieldLabel("持仓周期", required = false))
         form.addView(periodSpinner)
+        val coreCheck = android.widget.CheckBox(ctx).apply {
+            text = "★ 核心仓（预期好，组合纪律单票上限放宽至 50%）"
+            textSize = 12f
+            setTextColor(android.graphics.Color.parseColor("#B26A00"))
+        }
+        form.addView(coreCheck)
         form.addView(TextView(ctx).apply {
             text = "带 * 为必填项；股票代码框仅允许代码（数字 / sh·sz·bj），输中文会被过滤；只填代码或只填名称，另一项自动补全"
             textSize = 10f
@@ -1298,6 +1342,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                     1 -> "ShortTermQuant"; 2 -> "MidTermQuant"
                     3 -> "LongTermQuant"; else -> ""
                 }
+                val isCore = coreCheck.isChecked
 
                 // 代码为空时尝试按名称自动解析
                 if (code.isEmpty() && name.isNotEmpty()) {
@@ -1317,14 +1362,14 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 }
 
                 dialog.dismiss()
-                saveRealPosition(code, name, qty, price, date, period)
+                saveRealPosition(code, name, qty, price, date, period, isCore)
             }
         }
         dialog.show()
     }
 
     /** 保存真实持仓到数据库 */
-    private fun saveRealPosition(rawCode: String, name: String, qty: Int, price: Double, date: String, period: String) {
+    private fun saveRealPosition(rawCode: String, name: String, qty: Int, price: Double, date: String, period: String, isCore: Boolean = false) {
         val ctx = requireContext().applicationContext
         // 入库即统一「带前缀」口径（daily_snapshot / getRealtime 全链路同 key），
         // 避免 DB 里混存 bare/prefixed 导致查价、查K线互相 miss（2026-09-12 修复）。
@@ -1357,7 +1402,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                     db.realPositionDao().updatePosition(
                         same.id, newQty, newAvg,
                         if (name.isNotBlank()) name else same.stockName,
-                        same.sector, newNotes
+                        same.sector, newNotes, same.isCore
                     )
                     merged = true
                     android.util.Log.i(TAG, "📥 saveRealPosition: 合并加仓 id=${same.id} " +
@@ -1370,7 +1415,8 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                         id = nextId,
                         stockCode = code, stockName = name, quantity = qty,
                         avgBuyPrice = price, buyDate = date, periodType = period,
-                        accountId = this@RealHoldingQuantFragment.accountId
+                        accountId = this@RealHoldingQuantFragment.accountId,
+                        isCore = isCore
                     )
                     db.realPositionDao().insert(entity)
                 }
