@@ -24,6 +24,8 @@ if _SMALL not in sys.path:
 
 # 置 LIVE_QUOTE=1 启用「真实行情选股」分支（新浪实时日K 兜底，无需券商账户）
 LIVE_QUOTE = os.environ.get("LIVE_QUOTE") == "1"
+# 置 REALTIME_BROKER=1 启用「券商实时行情」分支（QMT/xtquant 真实 bars，需券商账户+SDK）
+REALTIME_BROKER = os.environ.get("REALTIME_BROKER") == "1"
 
 
 def _live_snaps(secid):
@@ -34,6 +36,13 @@ def _live_snaps(secid):
 
 def scenario():
     """当前生效的数据场景：broker 实时源可用返回 broker，否则回退 kline。"""
+    if REALTIME_BROKER:
+        try:
+            from core.broker_api.qmt_quote import realtime_bars
+            if realtime_bars("sh600000", 5):
+                return "broker"
+        except Exception as e:  # noqa: BLE001
+            print("REALTIME_BROKER 实时行情探活失败，回退: %s" % e)
     if LIVE_QUOTE:
         try:
             _live_snaps("sh600000")
@@ -57,6 +66,14 @@ def get_bars(secid, n=120, force_sc=None):
     """
     sc = force_sc or scenario()
     if sc == "broker":
+        if REALTIME_BROKER:
+            try:
+                from core.broker_api.qmt_quote import realtime_bars
+                rb = realtime_bars(secid, n)
+                if rb:
+                    return rb
+            except Exception as e:  # noqa: BLE001
+                print("REALTIME_BROKER 实时行情失败，回退新浪/离线: %s" % e)
         try:
             snaps = _live_snaps(secid)
             if snaps:

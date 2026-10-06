@@ -41,3 +41,25 @@ def diagnose_losses(**kw):
     return subprocess.run(
         [sys.executable, os.path.join(_small, "_loss_diagnose.py")] + ["--help"],
         capture_output=True, text=True)
+
+
+def attribution(asof=None):
+    """选股归因（委托 _pick_attribution）。"""
+    _small = _smalltools()
+    if _small not in sys.path:
+        sys.path.insert(0, _small)
+    cmd = [sys.executable, os.path.join(_small, "_pick_attribution.py")]
+    if asof:
+        cmd += ["--asof", asof]
+    return subprocess.run(cmd, capture_output=True, text=True)
+
+
+def six_month(asof=None):
+    """区间复盘（委托 _six_month_review）。"""
+    _small = _smalltools()
+    if _small not in sys.path:
+        sys.path.insert(0, _small)
+    cmd = [sys.executable, os.path.join(_small, "_six_month_review.py")]
+    if asof:
+        cmd += ["--asof", asof]
+    return subprocess.run(cmd, capture_output=True, text=True)

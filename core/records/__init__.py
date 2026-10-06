@@ -47,3 +47,36 @@ def read_trade_ledger(encrypted: bool = False, master_key=None):
                 except Exception:  # noqa: BLE001
                     pass
     return (rows, "ok")
+
+
+# ── 对齐 auto_trader 真实产物（量化持仓仓库 / 模拟盘账户）──
+def quant_holdings_path():
+    """auto_trader 量化持仓仓库（主账户等价物）。"""
+    return os.path.join(_ROOT, "data", "_quant_holdings.json")
+
+
+def read_quant_holdings():
+    p = quant_holdings_path()
+    if not os.path.exists(p):
+        return ([], "missing")
+    try:
+        with open(p, encoding="utf-8") as f:
+            data = json.load(f)
+        return (data, "ok")
+    except Exception as e:  # noqa: BLE001
+        return (None, "error:%s" % e)
+
+
+def paper_account_path():
+    return os.path.join(_ROOT, "data", "_paper_account.json")
+
+
+def read_paper_account():
+    p = paper_account_path()
+    if not os.path.exists(p):
+        return ({}, "missing")
+    try:
+        with open(p, encoding="utf-8") as f:
+            return (json.load(f), "ok")
+    except Exception as e:  # noqa: BLE001
+        return ({}, "error:%s" % e)
