@@ -752,9 +752,9 @@ class ChatTabFragment : Fragment() {
             return
         }
 
-        // 🧭 专家模式：常规解析优先（不花 token），解析不出再用 LLM 兜底解析用户输入
+        // 🧭 专家模式：统一解析（代码/名称/板块 → 识别不出用 LLM 兜底），再按结果路由
         if (analysisMode == AnalysisMode.EXPERT) {
-            handleExpertModeInput(userText, provider)
+            runResolvedAnalysis(userText, provider, skipStockContext)
             return
         }
 
@@ -764,11 +764,10 @@ class ChatTabFragment : Fragment() {
             return
         }
 
-        // [深度] 2026-10-07 改：跑「完整闭环交易系统（豆包体系）」纯 DAG 规则引擎，零 LLM。
-        // 此前深度与专家底层都走 runDeepAnalysis（只差 HoldingPeriod.SHORT/MID），名不副实；
-        // 现彻底分工：深度 = 豆包体系 DAG（确定性、可复现、三端同源）；专家 = LLM 多子 Agent。
+        // [深度] 跑「完整闭环交易系统（豆包体系）」纯 DAG；但个股输入走本地四周期深度分析。
+        // 统一解析：代码/名称/板块先常规识别，识别不出用 LLM 兜底（满足"识别不出先用大模型解析"）。
         if (analysisMode == AnalysisMode.DEEP) {
-            runDeepClosedLoop(userText)
+            runResolvedAnalysis(userText, provider, skipStockContext)
             return
         }
 
@@ -835,51 +834,56 @@ class ChatTabFragment : Fragment() {
     }
 
     // ════════════════════════════════════════════════════════════
-    //  🧭 专家模式（常规解析优先，LLM 兜底解析输入）
+    //  🧭 统一输入解析 + 路由（深度/专家共用，满足"识别是不是股票，识别不出用大模型解析"）
     // ════════════════════════════════════════════════════════════
 
-    /** 🧭 专家模式：常规解析（代码/名称/板块）优先，解析不出才用 LLM 解析用户输入（省 token） */
-    private fun handleExpertModeInput(userText: String, provider: ApiProvider) {
-        val loadingMsg = Message(content = "", isUser = false, isStreaming = true,
-            loadingStatus = "🔎 正在识别你的输入..."
-        )
-        addMessage(loadingMsg)
-        val loadingIndex = messages.size - 1
+    /** 解析结果：个股 / 板块 / 通用 */
+    private sealed class ResolvedTarget {
+        data class Stock(val code: String) : ResolvedTarget()
+        data class Sector(val sectors: List<String>, val codes: List<String>) : ResolvedTarget()
+        object General : ResolvedTarget()
+    }
+
+    /**
+     * 统一输入解析：先常规（代码/名称/板块），识别不出再用 LLM 兜底解析（单次调用）。
+     * - 命中 6 位代码/已知名称 → 个股；命中板块 → 板块；都失败 → LLM 识别（股票/板块/无关）。
+     */
+    private suspend fun resolveTarget(userText: String, provider: ApiProvider): ResolvedTarget {
+        val stockCode = extractStockCodeFromText(userText)
+        if (stockCode != null) return ResolvedTarget.Stock(stockCode)
+        val parsed = withContext(Dispatchers.IO) {
+            com.chin.stockanalysis.agent.chat.QuickBuildExpertRunner.parseFocus(requireContext(), userText)
+        }
+        if (parsed.first.isNotEmpty() || parsed.second.isNotEmpty()) {
+            return ResolvedTarget.Sector(parsed.first, parsed.second)
+        }
+        val llm = withContext(Dispatchers.IO) { resolveFocusWithLlm(userText, provider) }
+        if (llm != null) {
+            if (llm.second.isNotEmpty()) return ResolvedTarget.Stock(llm.second.first())
+            if (llm.first.isNotEmpty()) return ResolvedTarget.Sector(llm.first, emptyList())
+        }
+        return ResolvedTarget.General
+    }
+
+    /** 按解析结果路由：个股→个股深度分析；板块→板块多周期（深度走闭环/专家走多周期）；通用→通用问答 */
+    private fun runResolvedAnalysis(userText: String, provider: ApiProvider, skipStockContext: Boolean = false) {
         currentStreamingJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val ctx = requireContext()
-                // 1. 常规解析（优先，不消耗 token）
-                var sectors = emptyList<String>()
-                var codes = emptyList<String>()
-                val stockCode = extractStockCodeFromText(userText)
-                if (stockCode != null) {
-                    codes = listOf(stockCode)
-                } else {
-                    val parsed = withContext(Dispatchers.IO) {
-                        com.chin.stockanalysis.agent.chat.QuickBuildExpertRunner.parseFocus(ctx, userText)
-                    }
-                    sectors = parsed.first; codes = parsed.second
-                }
-                // 2. 常规解析失败 → LLM 兜底解析（单次调用）
-                if (sectors.isEmpty() && codes.isEmpty()) {
-                    val llm = withContext(Dispatchers.IO) { resolveFocusWithLlm(userText, provider) }
-                    if (llm != null) { sectors = llm.first; codes = llm.second }
-                }
-                if (isAdded) requireActivity().runOnUiThread {
-                    messages.removeAt(loadingIndex)
-                    adapter.notifyItemRemoved(loadingIndex)
-                    if (sectors.isEmpty() && codes.isEmpty()) {
-                        addBotMessage("🔍 未识别到板块或个股，请输入：板块名称（如 半导体）/ 个股代码（如 300308）/ 个股名称（如 兆易创新）")
-                    } else {
-                        runSectorDeepAnalysis(userText, preParsed = sectors to codes)
+                val target = withContext(Dispatchers.IO) { resolveTarget(userText, provider) }
+                if (!isAdded) return@launch
+                requireActivity().runOnUiThread {
+                    when (target) {
+                        is ResolvedTarget.Stock -> runQuickStockAnalysis(userText, target.code)
+                        is ResolvedTarget.Sector ->
+                            if (analysisMode == AnalysisMode.DEEP) runDeepClosedLoop(userText)
+                            else runSectorDeepAnalysis(userText, preParsed = target.sectors to target.codes)
+                        ResolvedTarget.General -> runGeneralChat(userText, provider, skipStockContext = skipStockContext)
                     }
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "handleExpertModeInput", e)
+                Log.e(TAG, "runResolvedAnalysis", e)
                 if (isAdded) requireActivity().runOnUiThread {
-                    messages.removeAt(loadingIndex)
-                    adapter.notifyItemRemoved(loadingIndex)
-                    addBotMessage("⚠️ 专家分析异常：${e.message?.take(60)}")
+                    addBotMessage("⚠️ 输入解析异常：${e.message?.take(60)}")
                 }
             }
         }
