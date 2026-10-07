@@ -1,6 +1,7 @@
 package com.chin.stockanalysis.strategy.trade
 
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.BitmapFactory
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
@@ -833,6 +834,41 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
      *   2026-09-26 用于「秒开」：打开 App 时先渲染一版本地数据（毫秒级上屏），
      *   随后 refreshPositions 再取实时行情做正式渲染 —— 解决「持仓信息要很久才显示」。
      */
+    /**
+     * ③ APK 内联渲染：为单只持仓构建「减仓/做T建议」卡片（浅黄底，紧跟持仓表下方）。
+     */
+    private fun buildTrimAdviceCard(
+        ctx: android.content.Context,
+        name: String,
+        code: String,
+        advice: String
+    ): LinearLayout {
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12, 8, 12, 8)
+            setBackgroundColor(0xFFFBE9C7.toInt())
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            lp.setMargins(0, 6, 0, 6)
+            layoutParams = lp
+        }
+        card.addView(TextView(ctx).apply {
+            text = "📋 减仓/做T建议 · $name($code)"
+            textSize = 12f
+            setTextColor(0xFFB26A00.toInt())
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, 0, 0, 4)
+        })
+        card.addView(TextView(ctx).apply {
+            text = advice
+            textSize = 11f
+            setTextColor(0xFF5D4037.toInt())
+            setLineSpacing(2f, 1.0f)
+        })
+        return card
+    }
+
     private suspend fun buildRealHoldingReport(
         ctx: android.content.Context,
         skipRealtime: Boolean = false
@@ -1034,6 +1070,18 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 }
             )
             container.addView(rhTable)
+        }
+
+        // ── ③ APK 内联渲染：PC 减仓决策推送的逐标的建议（缓存自 RemoteControlPanel.consumePush）──
+        try {
+            TrimAdviceCache.load(ctx)
+            for (rp in realPositions) {
+                val advice = TrimAdviceCache.adviceFor(rp.stockCode)
+                if (!advice.isNullOrBlank()) {
+                    container.addView(buildTrimAdviceCard(ctx, rp.stockName, rp.stockCode, advice))
+                }
+            }
+        } catch (_: Exception) {
         }
 
         // ── 模拟精选 5 日统计（apk精选 / pc精选 账户）──

@@ -783,6 +783,12 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         val params = p.optJSONObject("params") ?: return
         val title = params.optString("title")
         val content = params.optString("content")
+        // ③ APK 内联渲染：PC 减仓决策推送 → 解析逐标的建议并缓存（供持仓页展示）
+        try {
+            val trimText = title + "\n" + content
+            if (trimText.contains("持仓减仓决策")) TrimAdviceCache.ingest(trimText, context)
+        } catch (_: Exception) {
+        }
         val payload = params.optJSONObject("payload")
         val stamp = p.optLong("ts", System.currentTimeMillis() / 1000) * 1000
         val ts = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(stamp))
