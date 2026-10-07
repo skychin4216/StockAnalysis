@@ -493,7 +493,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
             setPadding(14.dp(), 8.dp(), 14.dp(), 8.dp())
             background = rnd(0xFF00897B.toInt(), 6.dp())
-            setOnClickListener {
+            setOnClickListener { self ->
                 val patch = JSONObject()
                     .put("enabled", swAuto.isChecked)
                     .put("maxOrderQty",
@@ -501,6 +501,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     .put("maxOrderAmount",
                         etAmount.text.toString().trim().toDoubleOrNull() ?: 0.0)
                 status.text = "保存中…"
+                self.isEnabled = false
+                self.background = rnd(0xFF26A69A.toInt(), 6.dp())
                 scope.launch {
                     try {
                         val j = JSONObject(PcBridgeClient.guardSet(patch))
@@ -509,6 +511,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                         else "❌ " + j.optString("error", "保存失败")
                     } catch (e: Exception) {
                         status.text = "❌ 保存失败：${e.message}"
+                    } finally {
+                        self.isEnabled = true
+                        self.background = rnd(0xFF00897B.toInt(), 6.dp())
                     }
                 }
             }
@@ -521,7 +526,16 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { marginStart = 6.dp() }
-            setOnClickListener { loadGuard(swAuto, etQty, etAmount, status) }
+            setOnClickListener { v ->
+                val tv = v as TextView
+                tv.isEnabled = false
+                tv.background = rnd(0xFF9FA8DA.toInt(), 6.dp())
+                tv.postDelayed({
+                    tv.isEnabled = true
+                    tv.background = rnd(0xFF5C6BC0.toInt(), 6.dp())
+                }, 1500)
+                loadGuard(swAuto, etQty, etAmount, status)
+            }
         })
         box.addView(btnRow)
         box.addView(status)
@@ -579,8 +593,20 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
                 setPadding(0, 9.dp(), 0, 9.dp())
-                background = rnd(if (type.contains("select")) 0xFF00838F.toInt() else 0xFF4527A0.toInt(), 6.dp())
-                setOnClickListener { onClick(type) }
+                val baseColor = if (type.contains("select")) 0xFF00838F.toInt() else 0xFF4527A0.toInt()
+                background = rnd(baseColor, 6.dp())
+                setOnClickListener { v ->
+                    // 即时视觉反馈：变灰+禁用 1.5s + toast，避免“点了没反应”
+                    val tv = v as TextView
+                    tv.isEnabled = false
+                    tv.background = rnd(0xFF90A4AE.toInt(), 6.dp())
+                    Toast.makeText(context, "已提交：$label", Toast.LENGTH_SHORT).show()
+                    tv.postDelayed({
+                        tv.isEnabled = true
+                        tv.background = rnd(baseColor, 6.dp())
+                    }, 1500)
+                    onClick(type)
+                }
             }
             val box = if (i < half) left else right
             box.addView(btn, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {

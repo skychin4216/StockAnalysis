@@ -16,8 +16,9 @@
 ## 〇.五、外部后端（external/）
 
 > 2026-10-06 起：三个独立的「外部后端 / 桥接服务」纯源码迁入 `external/`（纳入 git 版本控制，
-> 排除 `node_modules/`、密钥、日志），作为**唯一权威来源**；顶层 `E:\Android\ai_backend` /
-> `codebuddy_backend` / `codebuddy_bridge` 为带 `node_modules` 的废弃开发副本（非 git 仓库）。
+> 排除 `node_modules/`、密钥、日志），作为**唯一权威来源**。顶层 `E:\Android\ai_backend` /
+> `codebuddy_backend` / `codebuddy_bridge` 的废弃开发副本已于 **2026-10-07 删除**（非 git 仓库，
+> 仅含 `node_modules`，可从 `external/` 重新 `npm install` 重建）。
 
 | 目录 | 类型 | 作用 | 运行方式 |
 |------|------|------|----------|
@@ -32,11 +33,13 @@
 - 因此把源码从 `E:\Android\codebuddy_bridge` 等顶层目录移到 `external/` **不影响运行**——
   只要从 `external/` 启动同端口的服务即可。
 
-### ⚠️ 删除顶层副本前须知
-- 顶层目录**不是 git 仓库**，只是带 `node_modules` 的开发副本（如 `codebuddy_bridge` 含 ~166MB node_modules），
-  与 `external/` 同源，可随时从 `external/` 重新 `npm install` 重建。
-- 删除前：先停掉从顶层目录启动的 node/python 进程（避免误杀运行中的服务），并确认服务改从 `external/` 拉起。
-- 删除后验证（以 bridge 为例）：从 `external/codebuddy_bridge` 启动 →
+### ✅ 顶层副本已删除（2026-10-07）
+- 顶层 `E:\Android\{ai_backend, codebuddy_backend, codebuddy_bridge}` 已于 2026-10-07 删除；
+  它们不是 git 仓库，仅含 `node_modules`，与 `external/` 同源，可随时从 `external/` 重建。
+- 运行中的服务已改从 `external/` 拉起：`codebuddy_bridge` 现由 `smalltools/_bridge_daemon.py`
+  监管的 `bridge` 守护以 `external/codebuddy_bridge/openai_bridge.mjs` 启动（监听 127.0.0.1:8787），
+  删除不影响运行。
+- 迁移验证（bridge 为例）：从 `external/codebuddy_bridge` 启动 →
   `curl http://127.0.0.1:8787/v1/models` 返回正常 → App 选 `codebuddy` provider 对话正常 = 迁移成功。
 
 ## 一、文档导航（点击进入子文档）

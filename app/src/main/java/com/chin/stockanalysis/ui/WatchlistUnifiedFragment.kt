@@ -438,6 +438,9 @@ class WatchlistUnifiedFragment : Fragment() {
         }
     }
 
+    /** AI 精选是否因近 5 天无数据而回退到最近一个交易日批次（用于状态栏提示） */
+    private var aiShowLatestBatch = false
+
     private fun loadWatchlistAndAiData() {
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             try {
@@ -449,9 +452,11 @@ class WatchlistUnifiedFragment : Fragment() {
                 // 加载来源列表
                 availableSources = db.userWatchlistDao().getDistinctSources()
 
-                // 加载 AI 精选（近 5 天）
+                // 加载 AI 精选（近 5 天；空则回退到最近一个交易日批次，避免长假/非交易日整页空白）
                 val minDate = LocalDate.now().minusDays(5).format(DATE_FMT)
-                aiStocksData = db.aiSelectedStockDao().getRecentDays(minDate)
+                val recentAi = db.aiSelectedStockDao().getRecentDays(minDate)
+                aiStocksData = if (recentAi.isEmpty()) db.aiSelectedStockDao().getLatestBatch() else recentAi
+                aiShowLatestBatch = recentAi.isEmpty() && aiStocksData.isNotEmpty()
 
                 // 本地最新交易日快照（不依赖网络，供秒开/失败回退展示）
                 val allCodes = (watchlistData.map { it.stockCode } + aiStocksData.map { it.stockCode }).distinct()
@@ -841,7 +846,7 @@ class WatchlistUnifiedFragment : Fragment() {
             withContext(Dispatchers.Main) {
                 if (!isAdded || gen != displayGen || currentMode != mode) return@withContext
                 showWatchlistOrAiTable(localItems, mode)
-                statusTv.text = "📄 本地 ${localItems.size} 只（最近交易日），实时行情更新中…"
+                statusTv.text = "📄 本地 ${localItems.size} 只（最近交易日）${if (mode == ViewMode.AI && aiShowLatestBatch) " ·显示最新批次" else ""}，实时行情更新中…"
             }
             // 第二遍：联网补全实时行情；失败保留第一遍的本地列表
             try {
