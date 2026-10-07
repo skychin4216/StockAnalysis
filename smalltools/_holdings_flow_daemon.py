@@ -724,7 +724,9 @@ def _check_trim_advice(h, quote, perf, macd, state, force_push=False):
     # 加息杀估值期高估值/亏损 → 标注（并入强力减仓依据）
     if in_kill and pe is not None and (pe <= 0 or pe > 50):
         user_rule = (user_rule + " · " if user_rule else "") + "加息杀估值高估值"
-    t_ok = (amp is not None and amp >= 2.5 and mf_stage in ("WASH", "BUILD", "PULL"))
+    # 做T可行性以「日内振幅」为主判据（能否低吸高抛），主力量化相位仅作风险提示
+    t_ok = (amp is not None and amp >= 2.5)
+    t_caution = (mf_stage == "DUMP")  # 高位派发期做T慎接飞刀
 
     if liq:
         keep_ratio = 0.0
@@ -765,8 +767,10 @@ def _check_trim_advice(h, quote, perf, macd, state, force_push=False):
         why.append("基本面偏弱")
     if t_ok:
         why.append("振幅%.1f%%够做T摊成本" % amp)
+        if t_caution:
+            why.append("⚠高位派发期做T慎接飞刀")
     else:
-        why.append("振幅不足暂不做T")
+        why.append("振幅%.1f%%不足暂不做T" % amp if amp is not None else "无K线数据暂不做T")
     inst_note = _inst_recency(code)
     if inst_note:
         why.append(inst_note)
@@ -777,8 +781,10 @@ def _check_trim_advice(h, quote, perf, macd, state, force_push=False):
     emoji = "🔻" if keep_ratio == 0 else ("🟠" if keep_ratio < 0.5 else "🟡")
     why_label = "清仓依据" if keep_ratio == 0 else "为何保留"
     lines = []
+    _phase_txt = {"NONE": "相位未知", "WASH": "洗盘", "BUILD": "建仓",
+                  "PULL": "主升", "DUMP": "派发"}.get(mf_stage, mf_stage)
     lines.append("%s %s(%s) 浮亏%.1f%% | 现价%.2f 成本%.2f | 主力%s(conf%.2f)"
-                 % (emoji, name, code, pnl, price, avg, mf_stage, mf_conf))
+                 % (emoji, name, code, pnl, price, avg, _phase_txt, mf_conf))
     if keep <= 0:
         lines.append("   ➤ 清仓（%s）" % decision)
     elif keep >= qty_total:

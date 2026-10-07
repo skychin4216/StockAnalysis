@@ -122,7 +122,34 @@ class DataService:
         })
         _save_msgs(MSG_INBOX_FILE, inbox)
         self.logger.info(f"收到来自APK的消息: {msg_id} ({content[:40]}...)")
+        # ★ 2026-10-07：减仓决策关键词触发（发"减仓/trim/持仓建议/T计划"即推，零新增命令）
+        self._maybe_trigger_trim(content)
         return {'ok': True, 'msg_id': msg_id, 'status': 'pending'}
+
+    def _maybe_trigger_trim(self, content: str):
+        """减仓决策关键词触发：命中即后台触发持仓减仓决策推送（零新增命令，发句话就推）。"""
+        keys = ("减仓决策", "减仓", "trim", "持仓决策", "持仓建议", "t计划", "做t计划")
+        low = (content or "").lower()
+        if not any(k.lower() in low for k in keys):
+            return
+        now = time.time()
+        if getattr(self, "_trim_last", 0) and now - self._trim_last < 300:
+            return  # 5 分钟冷却防抖
+        self._trim_last = now
+        try:
+            import subprocess, threading, sys
+            root = os.path.dirname(os.path.dirname(
+                os.path.dirname(os.path.abspath(__file__))))
+            script = os.path.join(root, "smalltools", "_holdings_flow_daemon.py")
+            threading.Thread(
+                target=lambda: subprocess.Popen(
+                    [sys.executable, script, "--trim"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    creationflags=0x08000000 if sys.platform == "win32" else 0),
+                daemon=True).start()
+            self.logger.info("减仓决策关键词命中，已触发后台推送: %s" % content[:30])
+        except Exception as e:  # noqa: BLE001
+            self.logger.error("触发减仓决策推送失败: %s" % e)
 
     def get_inbox(self, state: str = 'pending', limit: int = 50) -> Dict:
         """CodeBuddy 侧拉取待处理消息（可指定状态过滤）。"""
