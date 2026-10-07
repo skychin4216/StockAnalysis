@@ -119,8 +119,6 @@
 
 ## 4. Hardcode到DAG迁移计划
 
-**文件**: `docs/hardcode-to-dag-migration-plan.md`
-
 ### 迁移状态: ✅ 已完成 (2026-08-01)
 
 ### 迁移范围

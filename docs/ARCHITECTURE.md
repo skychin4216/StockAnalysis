@@ -263,7 +263,6 @@ patternSummary / stockFlowLines / failureAnalysis / diagnosticSummary
 |------|------|
 | 策略分类 | [strategy-classification-analysis.md](strategy-classification-analysis.md) |
 | 策略修复 | [strategy-optimization-plan.md](strategy-optimization-plan.md) |
-| 迁移历史 | [hardcode-to-dag-migration-plan.md](hardcode-to-dag-migration-plan.md) |
 | 架构重构记录 | [agent-architecture-refactoring-plan.md](agent-architecture-refactoring-plan.md) |
 | 任务日志 | [recent-tasks-and-implementation-review.md](recent-tasks-and-implementation-review.md) |
 | 持仓利润架构 | [period_holding_profit_architecture.html](period_holding_profit_architecture.html) |
