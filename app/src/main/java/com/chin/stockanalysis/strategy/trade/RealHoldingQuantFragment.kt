@@ -726,7 +726,8 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         realPositions: List<RealPositionEntity>,
         picks: List<com.chin.stockanalysis.stock.database.UserWatchlistEntity>,
         db: StockDatabase,
-        skipRealtime: Boolean = false
+        skipRealtime: Boolean = false,
+        realtimeMap: Map<String, com.chin.stockanalysis.stock.StockRealtime> = emptyMap()
     ) {
         val ctx = requireContext()
         val seen = mutableSetOf<String>()
@@ -755,12 +756,13 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             }
         }
 
+        // 2026-10-08：移除 APK 端永远无数据源的列（主力成本/营收%/净利%/PEG/所属ETF/量比，恒为「—」），
+        // 避免统一表大量空列；PE静/PB/换手/市值/VOL/今日 改由实时行情(realtimeMap) + 持仓同步字段填充。
         val head = listOf(
-            "名称", "代码", "主力成本", "国家队", "机构股", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
-            "距60高", "今日", "所属ETF", "趋势图谱", "星后形态", "RSI", "MACD", "OBV", "KDJ", "BOLL",
-            "均线粘合", "换手", "量比", "VOL", "趋势", "合同", "市值", "备注"
+            "名称", "代码", "国家队", "机构股", "PE静", "PB", "ROE%", "距60高", "今日", "趋势图谱", "星后形态",
+            "RSI", "MACD", "OBV", "KDJ", "BOLL", "均线粘合", "换手", "VOL", "趋势", "合同", "市值", "备注"
         )
-        val w = intArrayOf(72, 60, 70, 84, 84, 52, 48, 52, 52, 50, 46, 58, 58, 70, 104, 76, 44, 76, 64, 84, 52, 58, 52, 48, 56, 104, 70, 70, 120)
+        val w = intArrayOf(72, 60, 84, 84, 52, 48, 50, 58, 58, 104, 76, 44, 76, 64, 84, 52, 58, 52, 56, 104, 70, 70, 120)
 
         val scroll = HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = true }
         val table = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -776,23 +778,23 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         val U_DOWN = 0xFF34C759.toInt()
         val U_FLAT = 0xFF1A1A2E.toInt()
         fun colorOf(idx: Int, v: String): Int = when (idx) {
-            3, 4 -> when { // 国家队 / 机构股
+            2, 3 -> when { // 国家队 / 机构股
                 v == "✔" || v.startsWith("A") || v == "机构" -> U_UP
                 v.startsWith("C") -> U_DOWN
                 else -> U_FLAT
             }
-            10 -> v.toDoubleOrNull()?.let { if (it > 15) U_UP else U_FLAT } ?: U_FLAT   // ROE%
-            11 -> if (v.startsWith("-")) U_UP else U_DOWN   // 距60高：高于高点=红(超买)，低于=绿
-            16 -> v.toDoubleOrNull()?.let { if (it < 30) U_DOWN else if (it > 70) U_UP else U_FLAT } ?: U_FLAT // RSI
-            17 -> if (v.contains("金叉") || v.contains("红柱")) U_UP
+            6 -> v.toDoubleOrNull()?.let { if (it > 15) U_UP else U_FLAT } ?: U_FLAT   // ROE%
+            7 -> if (v.startsWith("-")) U_UP else U_DOWN   // 距60高：高于高点=红(超买)，低于=绿
+            11 -> v.toDoubleOrNull()?.let { if (it < 30) U_DOWN else if (it > 70) U_UP else U_FLAT } ?: U_FLAT // RSI
+            12 -> if (v.contains("金叉") || v.contains("红柱")) U_UP
             else if (v.contains("死叉") || v.contains("绿柱")) U_DOWN else U_FLAT          // MACD
-            19 -> { // KDJ：看 J
+            14 -> { // KDJ：看 J
                 val j = "J(-?\\d+)".toRegex().find(v)?.groupValues?.get(1)?.toIntOrNull()
                 when { j != null && j > 100 -> U_UP; j != null && j < 0 -> U_DOWN; else -> U_FLAT }
             }
-            20 -> v.removeSuffix("%").toDoubleOrNull()?.let { if (it > 100) U_UP else if (it < 0) U_DOWN else U_FLAT } ?: U_FLAT // BOLL %b
-            21 -> if (v == "粘合") U_UP else U_FLAT   // 均线粘合
-            25 -> if (v.contains("↑") || v.contains("上涨")) U_UP
+            15 -> v.removeSuffix("%").toDoubleOrNull()?.let { if (it > 100) U_UP else if (it < 0) U_DOWN else U_FLAT } ?: U_FLAT // BOLL %b
+            16 -> if (v == "粘合") U_UP else U_FLAT   // 均线粘合
+            19 -> if (v.contains("↑") || v.contains("上涨")) U_UP
             else if (v.contains("↓") || v.contains("下跌")) U_DOWN else U_FLAT            // 趋势
             else -> U_FLAT
         }
@@ -801,10 +803,15 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             val tech = try { PickTechTable.buildRow(db, r.code, r.name, r.status, ctx) } catch (_: Exception) { null }
             val inst = tech?.inst ?: "—"
             val guojia = if (inst.contains("国家")) "✔" else if (inst.startsWith("A")) "机构" else "—"
-            val pe = r.pos?.pe ?: 0.0
-            val pb = r.pos?.pb ?: 0.0
-            val turnover = r.pos?.turnoverRate ?: 0.0
-            val cur = r.pos?.currentPrice ?: 0.0
+            // 2026-10-08：PE静/PB/换手/市值/VOL/今日 优先取实时行情，回落到持仓同步字段
+            val rt = realtimeMap[r.code]
+            val pe = rt?.pe ?: (r.pos?.pe ?: 0.0)
+            val pb = rt?.pb ?: (r.pos?.pb ?: 0.0)
+            val turnover = rt?.turnoverRate ?: (r.pos?.turnoverRate ?: 0.0)
+            val cur = rt?.price ?: (r.pos?.currentPrice ?: 0.0)
+            val vol = rt?.volume ?: 0L
+            val cap = if ((rt?.marketCap ?: 0.0) > 0) rt!!.marketCap
+                else (r.pos?.let { p -> (if (p.currentPrice > 0) p.currentPrice else p.avgBuyPrice) * p.quantity } ?: 0.0)
             val bare = r.code.replace("sh", "", true).replace("sz", "", true).replace("bj", "", true)
             val roe = roeMap[bare] ?: 0.0
             val note = (r.pos?.notes ?: "").let {
@@ -812,15 +819,12 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             }
             val contract = (r.pos?.periodType ?: "").ifBlank { "—" }
             val vals = listOf(
-                r.name, r.code.takeLast(6), "—", guojia, inst,
+                r.name, r.code.takeLast(6), guojia, inst,
                 if (pe > 0) "%.1f".format(pe) else "—",
                 if (pb > 0) "%.2f".format(pb) else "—",
-                "—", "—",
                 if (roe > 0) "%.1f".format(roe) else "—",
-                "—",
                 "%.1f".format(tech?.dd60 ?: 0.0),
                 if (cur > 0) "%.3f".format(cur) else "%.3f".format(tech?.close ?: 0.0),
-                "—",
                 tech?.trend ?: "—",
                 tech?.kline ?: "—",
                 "%.0f".format(tech?.rsi6 ?: 50.0),
@@ -830,9 +834,11 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 tech?.boll ?: "—",
                 tech?.maConv ?: "—",
                 if (turnover > 0) "%.2f".format(turnover) else "—",
-                "—", "—",
+                if (vol > 0) "%.1f万手".format(vol / 100000.0) else "—",
                 tech?.dir ?: "—",
-                contract, "—", note
+                contract,
+                if (cap > 0) fmtCap(cap) else "—",
+                note
             )
             val tr = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -853,6 +859,13 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
     private data class UnifiedRow(
         val code: String, val name: String, val status: String, val pos: RealPositionEntity?
     )
+
+    /** 市值格式化：元 → 亿/万 */
+    private fun fmtCap(v: Double): String = when {
+        v >= 1e8 -> "%.1f亿".format(v / 1e8)
+        v >= 1e4 -> "%.0f万".format(v / 1e4)
+        else -> "%.0f".format(v)
+    }
 
     private fun mkUCell(ctx: android.content.Context, text: String, w: Int, color: String, size: Float, bold: Boolean): TextView {
         return TextView(ctx).apply {
@@ -1193,9 +1206,10 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         }
 
         // ── 📊 统一技术/基本面表（2026-09-26 用户需求 #4：换成盘中推送那种格式）──
-        // 列：名称/代码/主力成本/国家队/PE静/PB/营收%/净利%/ROE%/PEG/市值/备注
+        // 列：名称/代码/国家队/机构股/PE静/PB/ROE%/距60高/今日/趋势图谱/星后形态/RSI/MACD/OBV/KDJ/BOLL/均线粘合/换手/VOL/趋势/合同/市值/备注
+        // 2026-10-08：移除 APK 端永远无数据源的列（主力成本/营收%/净利%/PEG/所属ETF/量比）；PE静/PB/换手/市值/VOL/今日 由实时行情填充。
         // 数据 = 当前真实持仓 + 本次 Pipeline 选股，按代码去重、持仓优先。
-        renderUnifiedHoldingSection(container, realPositions, picks, db, skipRealtime)
+        renderUnifiedHoldingSection(container, realPositions, picks, db, skipRealtime, realtimeMap)
 
         android.util.Log.i(TAG, "📋 buildRealHoldingReport DONE, childCount=${container.childCount}")
         return container
