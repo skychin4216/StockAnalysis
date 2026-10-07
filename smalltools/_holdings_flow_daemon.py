@@ -1128,6 +1128,23 @@ def run_trim_only(force_push=True, dry=False):
         print("[trim] 当前无浮亏持仓需决策")
         return 0
     now = datetime.datetime.now().strftime("%m-%d %H:%M")
+    # 写可同步的减仓决策 JSON（供 APK 持仓内联展示，见 ③）
+    try:
+        _amap = {}
+        for _m in marks:
+            _c = _m.get("code")
+            if _c:
+                _amap[_c] = {
+                    "name": _m.get("name", ""),
+                    "text": _m.get("text", ""),
+                    "decision": _m.get("decision", ""),
+                    "ts": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+                }
+        _p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "_trim_advice.json")
+        json.dump(_amap, open(_p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        print("  [trim] 已写 %s (%d 只)" % (_p, len(_amap)))
+    except Exception as e:  # noqa: BLE001
+        print("  [trim] 写 _trim_advice.json 失败:", e)
     title = "亏本持仓减仓决策 %s（%d 只）" % (now, len(msgs))
     body = "\n".join(msgs)
     print("\n[推送预览] %s\n%s" % (title, body))
