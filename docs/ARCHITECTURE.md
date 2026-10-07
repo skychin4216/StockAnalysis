@@ -1,6 +1,6 @@
 # StockAnalysis 总架构文档（入口）
 
-> 最后更新：2026-09-06 | 对应 DB version: 26 | Kotlin + Android + AutoQuant(Python)
+> 最后更新：2026-10-07 | 对应 DB version: 26 | Kotlin + Android + AutoQuant(Python) + 外部后端 external/
 > 本文档是**入口**。双端总览（含 mermaid 图）见 [architecture/dual-end-overview.md](architecture/dual-end-overview.md)；
 > APK 单端 5 层 SVG 架构图见 [architecture/index.html](architecture/index.html)。
 
@@ -12,6 +12,32 @@
 **StockAnalysis APK（`app/`，Kotlin）** 负责手机行情/工作台/对话/监控。二者经 `backtest_params.json`
 （唯一参数源）、`data_service.py HTTP :8888`（PC 桥，⚠️ **2026-09-13 起定位变更：`0.0.0.0:8888` 局域网直连将降为仅本机监听，双端通讯改为腾讯云 COS 中继，不填 IP**，见 [bridge-relay-design.md](bridge-relay-design.md)）、COS/远程控制互相打通。详见
 [architecture/dual-end-overview.md](architecture/dual-end-overview.md)。
+
+## 〇.五、外部后端（external/）
+
+> 2026-10-06 起：三个独立的「外部后端 / 桥接服务」纯源码迁入 `external/`（纳入 git 版本控制，
+> 排除 `node_modules/`、密钥、日志），作为**唯一权威来源**；顶层 `E:\Android\ai_backend` /
+> `codebuddy_backend` / `codebuddy_bridge` 为带 `node_modules` 的废弃开发副本（非 git 仓库）。
+
+| 目录 | 类型 | 作用 | 运行方式 |
+|------|------|------|----------|
+| `external/ai_backend/` | Python | 阿里云百炼代理（`main.py`） | `pip install -r requirements.py` → `python main.py` |
+| `external/codebuddy_backend/` | Next.js+TS | Web Agent 应用（CodeBuddy Agent SDK） | `npm install` → `npm run dev`（前端 5173 / 后端 3000） |
+| `external/codebuddy_bridge/` | Node(mjs) | OpenAI 兼容桥（`openai_bridge.mjs`，Express + agent-sdk） | `npm install` → `node openai_bridge.mjs`（默认 `127.0.0.1:8787`） |
+
+### 与 App 的接线
+- `codebuddy_bridge` 暴露 OpenAI 兼容端点 `http://127.0.0.1:8787/v1/`，对应
+  `AutoQuant/autoquant/ai_config.py` 的 `codebuddy` provider（预留「APK 大脑切到 CodeBuddy」接线）。
+  App 通过 **URL（端口）** 访问后端，**不依赖源码所在目录**。
+- 因此把源码从 `E:\Android\codebuddy_bridge` 等顶层目录移到 `external/` **不影响运行**——
+  只要从 `external/` 启动同端口的服务即可。
+
+### ⚠️ 删除顶层副本前须知
+- 顶层目录**不是 git 仓库**，只是带 `node_modules` 的开发副本（如 `codebuddy_bridge` 含 ~166MB node_modules），
+  与 `external/` 同源，可随时从 `external/` 重新 `npm install` 重建。
+- 删除前：先停掉从顶层目录启动的 node/python 进程（避免误杀运行中的服务），并确认服务改从 `external/` 拉起。
+- 删除后验证（以 bridge 为例）：从 `external/codebuddy_bridge` 启动 →
+  `curl http://127.0.0.1:8787/v1/models` 返回正常 → App 选 `codebuddy` provider 对话正常 = 迁移成功。
 
 ## 一、文档导航（点击进入子文档）
 
