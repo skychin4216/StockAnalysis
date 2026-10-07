@@ -16,6 +16,21 @@ import kotlinx.coroutines.withContext
  */
 object StockDataService {
 
+    /** 代码归一：600519 → sh600519（与 daily_snapshot / 实时行情键一致，避免价格查不到） */
+    private fun normalizeCode(raw: String): String {
+        val c = raw.trim()
+        if (c.length > 6 && (c.startsWith("sh") || c.startsWith("sz") || c.startsWith("bj"))) return c
+        if (c.length == 6 && c.all { it.isDigit() }) {
+            return when (c[0]) {
+                '6', '9' -> "sh$c"
+                '0', '3' -> "sz$c"
+                '4', '8' -> "bj$c"
+                else -> "sh$c"
+            }
+        }
+        return c
+    }
+
     /**
      * 批量填充股票显示数据
      * @param context Context
@@ -35,7 +50,7 @@ object StockDataService {
         val availableDates = try { db.dailySnapshotDao().getAvailableDates(5) } catch (_: Exception) { emptyList() }
         val targetDate = availableDates.filter { it <= today }.maxOrNull() ?: today
         val snaps = try { db.dailySnapshotDao().getByDate(targetDate) } catch (_: Exception) { emptyList() }
-        val snapMap = snaps.associateBy { it.code }.toMutableMap()
+        val snapMap = snaps.associateBy { normalizeCode(it.code) }.toMutableMap()
 
         // ── 2. 从 stock_basics 获取名称 ──
         val basicsMap = try {
@@ -51,9 +66,10 @@ object StockDataService {
         }
         // 对于本地快照缺失的股票，用 API 数据补充
         rtMap.forEach { (code, rt) ->
-            if (snapMap[code] == null) {
-                snapMap[code] = com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity(
-                    code = rt.code, name = rt.name, date = today,
+            val nk = normalizeCode(code)
+            if (snapMap[nk] == null) {
+                snapMap[nk] = com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity(
+                    code = nk, name = rt.name, date = today,
                     open = rt.open, close = rt.price,
                     high = rt.high, low = rt.low,
                     volume = rt.volume, amount = rt.amount,
@@ -77,10 +93,12 @@ object StockDataService {
 
         // ── 5. 构建结果（API 数据优先用于填充 PE/市值/换手率） ──
         codes.map { code ->
-            val snap = snapMap[code]
-            val basic = basicsMap[code]
-            val rt = rtMap[code]
-            val (sector, subSector) = sectorCache[code] ?: ("其他" to "")
+            val key = normalizeCode(code)
+            // 离线兜底：目标日无快照时，取该股票任意最近一日快照（避免长假/非交易日整列空白）
+            val snap = snapMap[key] ?: try { db.dailySnapshotDao().getByCode(key, 1).firstOrNull() } catch (_: Exception) { null }
+            val basic = basicsMap[key]
+            val rt = rtMap[key]
+            val (sector, subSector) = sectorCache[key] ?: ("其他" to "")
 
             // 名称优先级：snap.name > basic.name > rt.name > code
             val name = snap?.name?.takeIf { it.isNotBlank() && it != code }
@@ -89,7 +107,7 @@ object StockDataService {
                 ?: code
 
             StockTableHelper.StockDisplayItem(
-                code = code,
+                code = key,
                 name = name,
                 sector = sector,
                 subSector = subSector,

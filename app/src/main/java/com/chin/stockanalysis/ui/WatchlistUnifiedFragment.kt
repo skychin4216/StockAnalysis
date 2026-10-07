@@ -609,6 +609,21 @@ class WatchlistUnifiedFragment : Fragment() {
     private fun errSuffix(e: Exception): String =
         if (e.message.isNullOrBlank()) "" else "（${e.message!!.take(20)}）"
 
+    /** 代码归一：600519 → sh600519（与 daily_snapshot 键一致，避免价格查不到） */
+    private fun normalizeCode(raw: String): String {
+        val c = raw.trim()
+        if (c.length > 6 && (c.startsWith("sh") || c.startsWith("sz") || c.startsWith("bj"))) return c
+        if (c.length == 6 && c.all { it.isDigit() }) {
+            return when (c[0]) {
+                '6', '9' -> "sh$c"
+                '0', '3' -> "sz$c"
+                '4', '8' -> "bj$c"
+                else -> "sh$c"
+            }
+        }
+        return c
+    }
+
     /** 最近一个可用交易日的本地日快照（≤今天，无网络依赖）；DAO 为挂起函数 */
     private suspend fun latestDailySnapshots(codes: List<String>): Map<String, DailySnapshotEntity> {
         if (codes.isEmpty()) return emptyMap()
@@ -618,7 +633,12 @@ class WatchlistUnifiedFragment : Fragment() {
             val dates = db.dailySnapshotDao().getAvailableDates(10)
             val target = dates.filter { it <= today }.maxOrNull() ?: dates.maxOrNull()
             if (target == null) emptyMap()
-            else db.dailySnapshotDao().getByDate(target).filter { it.code in codes }.associateBy { it.code }
+            else {
+                val nc = codes.map { normalizeCode(it) }.toSet()
+                db.dailySnapshotDao().getByDate(target)
+                    .filter { normalizeCode(it.code) in nc }
+                    .associateBy { normalizeCode(it.code) }
+            }
         } catch (_: Exception) { emptyMap() }
     }
 
@@ -638,7 +658,7 @@ class WatchlistUnifiedFragment : Fragment() {
             } catch (_: Exception) {}
         }
         return codes.mapNotNull { code ->
-            val snap = snapshotCache[code]
+            val snap = snapshotCache[normalizeCode(code)]
             StockTableHelper.StockDisplayItem(
                 code = code,
                 name = names[code]?.takeIf { it.isNotBlank() } ?: code,
@@ -899,7 +919,7 @@ class WatchlistUnifiedFragment : Fragment() {
             val snaps = latestDailySnapshots(localCodes)
             snapshotCache.putAll(snaps)
             val localItems = filteredStocks.map { c ->
-                val s = snaps[c.code]
+                val s = snaps[normalizeCode(c.code)]
                 StockTableHelper.StockDisplayItem(
                     code = c.code,
                     name = c.name.takeIf { it.isNotBlank() } ?: c.code,
