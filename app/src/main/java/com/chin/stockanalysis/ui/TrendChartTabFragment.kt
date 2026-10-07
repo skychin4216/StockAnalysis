@@ -487,9 +487,10 @@ class TrendChartTabFragment : Fragment() {
                 })
             }
 
-            // 右侧形态标签（展示形态；手动注入的行可点跳趋势图定位，扫描命中行为纯标注）
+            // 右侧形态标签（展示形态 + 未来3/5/10日上涨概率；手动注入/扫描命中行均可点跳趋势图）
+            val prob = com.chin.stockanalysis.strategy.analysis.PatternProbability.of(tag, stateLabel)
             row.addView(TextView(ctx).apply {
-                text = "📈 $tag"
+                text = "📈 $tag" + (prob?.let { " · " + com.chin.stockanalysis.strategy.analysis.PatternProbability.format(it) } ?: "")
                 textSize = 11f
                 setTextColor(Color.parseColor("#E65100"))
                 setPadding(dp(6), dp(2), dp(6), dp(2))
@@ -843,7 +844,9 @@ class TrendChartTabFragment : Fragment() {
         } catch (_: Exception) {}
         box.addView(TextView(ctx).apply {
             text = "匹配趋势：$tag" + (if (!state.isNullOrBlank()) " · SAR·$state" else "") +
-                (if (bullish) " · 方向:偏多" else " · 方向:震荡/谨慎")
+                (if (bullish) " · 方向:偏多" else " · 方向:震荡/谨慎") +
+                (com.chin.stockanalysis.strategy.analysis.PatternProbability.of(tag, state)
+                    ?.let { " · " + com.chin.stockanalysis.strategy.analysis.PatternProbability.format(it) } ?: "")
             textSize = 10f
             setTextColor(Color.parseColor("#E65100"))
             setTypeface(typeface, android.graphics.Typeface.BOLD)
