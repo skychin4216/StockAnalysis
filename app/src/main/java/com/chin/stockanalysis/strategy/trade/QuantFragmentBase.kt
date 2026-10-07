@@ -3732,7 +3732,18 @@ abstract class QuantFragmentBase : Fragment() {
     private fun recommendationVerdict(rec: TTradeRecommendationEntity): Pair<String, String> {
         val peak = rec.peakPriceAfter
         val trough = rec.troughPriceAfter
-        if (peak <= 0 && trough <= 0) return "已过期(无走势数据)" to "#FF9800"
+        if (peak <= 0 && trough <= 0) {
+            // 区分「假期/未开盘」与「真·数据缺失」：A股长假(如国庆)期间无后续交易，
+            // 不应判“已过期”，应提示待开盘后评估（明天 10-08 才开盘）。
+            val td = runCatching { java.time.LocalDate.parse(rec.tradeDate) }.getOrNull()
+            val today = java.time.LocalDate.now()
+            return when {
+                td != null && td.isAfter(today) -> "⏳ 未到交易日(待开盘)" to "#9E9E9E"
+                td != null && !com.chin.stockanalysis.ui.TradingDayPickerView.isTradingDay(td) ->
+                    "⏳ 假期未开盘(待评估)" to "#9E9E9E"
+                else -> "已过期(无走势数据)" to "#FF9800"
+            }
+        }
         val buySide = rec.signalType == "T_BUY" || rec.signalType == "RT_BUY"
         return if (buySide) {
             val dipped = trough > 0 && trough <= rec.suggestedPrice

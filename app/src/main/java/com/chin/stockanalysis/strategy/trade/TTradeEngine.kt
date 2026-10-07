@@ -893,8 +893,19 @@ class TTradeEngine(private val context: Context) {
      */
     suspend fun expireOldRecommendations(): Int {
         val db = StockDatabase.getInstance(context)
-        val today = java.time.LocalDate.now().toString()
-        val expired = db.tTradeRecommendationDao().expireOld(today)
+        val today = java.time.LocalDate.now()
+        val todayStr = today.toString()
+        // 只过期“真实过去交易日”的推荐；假期/未来日期不失效，避免国庆等长假日均被判已过期。
+        // （假期单会保持 PENDING，由 recommendationVerdict 显示“⏳ 假期未开盘(待评估)”）
+        val pending = db.tTradeRecommendationDao().getPendingBefore(todayStr)
+        var expired = 0
+        for (rec in pending) {
+            val td = runCatching { java.time.LocalDate.parse(rec.tradeDate) }.getOrNull() ?: continue
+            if (td.isBefore(today) && com.chin.stockanalysis.ui.TradingDayPickerView.isTradingDay(td)) {
+                db.tTradeRecommendationDao().markExpired(rec.id)
+                expired++
+            }
+        }
         if (expired > 0) {
             android.util.Log.i("TTradeEngine", "⏰ $expired 条做T推荐已过期")
         }

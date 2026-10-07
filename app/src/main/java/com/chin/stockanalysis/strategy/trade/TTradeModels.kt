@@ -156,6 +156,13 @@ interface TTradeRecommendationDao {
     @Query("UPDATE t_trade_recommendations SET status = 'EXPIRED' WHERE status = 'PENDING' AND trade_date < :today")
     suspend fun expireOld(today: String): Int
 
+    /** 取出所有早于今日的待处理推荐（由调用方按交易日历二次过滤，避免长假被误判过期） */
+    @Query("SELECT * FROM t_trade_recommendations WHERE status = 'PENDING' AND trade_date < :today")
+    suspend fun getPendingBefore(today: String): List<TTradeRecommendationEntity>
+
+    @Query("UPDATE t_trade_recommendations SET status = 'EXPIRED' WHERE id = :id")
+    suspend fun markExpired(id: Long)
+
     @Query("SELECT COUNT(*) FROM t_trade_recommendations WHERE status = 'PENDING' AND trade_date = :date")
     suspend fun getPendingCount(date: String): Int
 
