@@ -926,12 +926,12 @@ class WatchlistUnifiedFragment : Fragment() {
                     sector = c.sector,
                     subSector = c.subSector,
                     changePct = if (c.changePct != 0.0) c.changePct else s?.changePct ?: 0.0,
-                    price = s?.close ?: 0.0,
+                    price = if (c.price > 0) c.price else s?.close ?: 0.0,
                     high = s?.high ?: 0.0,
                     low = s?.low ?: 0.0,
                     volume = s?.volume ?: 0L,
-                    turnoverRate = s?.turnoverRate ?: 0.0,
-                    hasSnapshot = s != null || c.changePct != 0.0
+                    turnoverRate = if (c.turnoverRate > 0) c.turnoverRate else s?.turnoverRate ?: 0.0,
+                    hasSnapshot = s != null || c.changePct != 0.0 || c.price > 0
                 )
             }
             withContext(Dispatchers.Main) {

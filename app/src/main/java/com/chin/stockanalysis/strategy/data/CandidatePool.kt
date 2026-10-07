@@ -55,7 +55,9 @@ object CandidatePool {
         val marketCap: Double = 0.0,
         val peRatio: Double = 0.0,
         val isST: Boolean = false,
-        val fundamentalScore: Double = 0.0  // 0~5 分基本面评分
+        val fundamentalScore: Double = 0.0,  // 0~5 分基本面评分
+        val price: Double = 0.0,             // 现价（来自日快照 close，缓存即用，无需实时批量）
+        val turnoverRate: Double = 0.0       // 换手率（同上；避免 100~200 只实时批量限频导致空白）
     )
 
     data class PoolSnapshot(
@@ -270,7 +272,9 @@ object CandidatePool {
                 marketCap = 0.0,
                 peRatio = 0.0,
                 isST = false,
-                fundamentalScore = 0.0
+                fundamentalScore = 0.0,
+                price = snap?.close ?: 0.0,
+                turnoverRate = snap?.turnoverRate ?: 0.0
             ))
         }
 
