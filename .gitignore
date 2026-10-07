@@ -258,3 +258,6 @@ data/_factor_snap.jsonl
 smalltools/_records/_bt_*.txt
 smalltools/_records/_daemon_log_relay.json
 smalltools/_records/_t_trade_push_state.json
+
+smalltools/_last_scan.json
+smalltools/_macro_sentinel_cache.json
