@@ -230,3 +230,20 @@ smalltools/_records/_news_accum_*.jsonl
 smalltools/_daemon_*.meta.json
 smalltools/_daemon_*.deps.json
 smalltools/_records/_relay_status.json
+
+# 2026-10-07 外部目录 junction 集成（ai_backend/codebuddy_backend/codebuddy_bridge），含 API key，不入库
+_integration/
+
+
+# external third-party backends/bridges (source only, exclude deps/secrets/logs)
+external/**/node_modules/
+external/**/.env
+external/**/*.env
+external/**/*apiKey*.csv
+external/**/*.log
+external/**/bridge.err
+external/**/__pycache__/
+external/**/*.tsbuildinfo
+external/**/dist/
+external/**/build/
+external/**/.git/
