@@ -114,7 +114,31 @@ def load_holdings():
             dropped.append("%s(%s)" % (h.get("name") or "?", h.get("code") or "?"))
     if dropped:
         print("⚠️ 持仓清单跳过 %d 个 qty=0 的僵尸条目: %s" % (len(dropped), "、".join(dropped)))
-    return out
+    # 2026-10-07：按 code 去重（_holdings.json 偶发同票重复，如 600188 兖矿出现两次
+    # → 持仓/板块监控推送重复两遍）。保留 qty 较大的条目。
+    seen = {}
+    deduped = []
+    for h in out:
+        code = h.get("code") or h.get("stock_code")
+        if not code:
+            deduped.append(h)
+            continue
+        if code in seen:
+            prev = seen[code]
+            try:
+                q_new = float(h.get("qty") or h.get("quantity") or 0)
+                q_old = float(prev.get("qty") or prev.get("quantity") or 0)
+            except (TypeError, ValueError):
+                q_new = q_old = 0.0
+            if q_new > q_old:
+                deduped[deduped.index(prev)] = h
+                seen[code] = h
+            continue
+        seen[code] = h
+        deduped.append(h)
+    if len(deduped) < len(out):
+        print("⚠️ 持仓清单按 code 去重：合并 %d 条重复（%d → %d）" % (len(out) - len(deduped), len(out), len(deduped)))
+    return deduped
 
 
 # ── 状态文件（推送去重） ─────────────────────────────────────────────
