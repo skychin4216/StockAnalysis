@@ -287,11 +287,12 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
 
     /** 实仓持仓菜单：增加「清空实仓数据」选项 */
     override fun showHoldingMenu() {
+        // 2026-10-07：移除冗余的「💰 查看持仓详情」——其 handler 仅调用 loadPositions()，
+        // 等于重新加载一遍本来就显示的持仓列表，无任何额外详情，故删除。
         val items = arrayOf(
             "✏️ 编辑持仓",
             "💰 卖出/减仓",
             "📋 查看交易记录",
-            "💰 查看持仓详情",
             "🧠 市场记忆设置",
             "🧹 清空持仓",
             "🧹 清空实仓数据 (做T/评估/报告)"
@@ -303,10 +304,9 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                     0 -> showEditRealPositionDialog()
                     1 -> showSellRealPositionDialog()
                     2 -> showTradeHistory()
-                    3 -> loadPositions()
-                    4 -> showMarketMemoryDialog()
-                    5 -> confirmClearRealPositions()
-                    6 -> onClearClick()
+                    3 -> showMarketMemoryDialog()
+                    4 -> confirmClearRealPositions()
+                    5 -> onClearClick()
                 }
             }
             .setNegativeButton("关闭", null)
