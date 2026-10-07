@@ -2904,6 +2904,7 @@ abstract class QuantFragmentBase : Fragment() {
             hint = "股票名称 (如 贵州茅台)"
             setSingleLine()
         }
+        wireCodeNameAutoFill(codeEt, nameEt)
         val qtyEt = android.widget.EditText(ctx).apply {
             hint = "持有数量 (股)"
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
@@ -3034,6 +3035,103 @@ abstract class QuantFragmentBase : Fragment() {
         return all.filter { it.accountId == accountId || (it.accountId.isBlank() && accountId == "main") }
     }
 
+    /**
+     * 持仓「代码/名称」双向自动补全（编辑 & 添加持仓共用）。
+     *
+     * 需求（2026-10-07）：
+     * - 用户清空股票代码 → 用股票名称反查代码补全；
+     * - 股票代码合法但名称错误，用户清空名称 → 用代码反查名称补全；
+     * - 代码框里直接输入中文名称 → 自动解析为标准代码并补全名称
+     *   （修复「东方电气」误填代码框导致做T信号无现价的问题）。
+     */
+    private fun wireCodeNameAutoFill(
+        codeEt: android.widget.EditText,
+        nameEt: android.widget.EditText
+    ) {
+        var programmatic = false
+        val resolveNameAsync: (String) -> Unit = { code ->
+            if (code.length == 6 && code.all { it.isDigit() }) {
+                viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                    val nm = runCatching {
+                        com.chin.stockanalysis.stock.database.StockNameResolver
+                            .resolve(requireContext().applicationContext, code)
+                    }.getOrDefault("")
+                    if (nm.isNotBlank() && nm != code) {
+                        withContext(Dispatchers.Main) {
+                            if (nameEt.text.toString().trim().isEmpty()) {
+                                programmatic = true
+                                nameEt.setText(nm)
+                                programmatic = false
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val fillCodeFromName: () -> Unit = {
+            val nm = nameEt.text.toString().trim()
+            if (nm.isNotBlank()) {
+                val c = com.chin.stockanalysis.ai.StockEntityExtractor.resolveSync(nm)
+                if (!c.isNullOrBlank()) {
+                    programmatic = true
+                    codeEt.setText(c)
+                    programmatic = false
+                    resolveNameAsync(c)
+                }
+            }
+        }
+        codeEt.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                if (programmatic) return
+                val t = s.toString().trim()
+                when {
+                    t.isEmpty() -> fillCodeFromName()
+                    t.length != 6 || !t.all { it.isDigit() } -> {
+                        val c = com.chin.stockanalysis.ai.StockEntityExtractor.resolveSync(t)
+                        if (!c.isNullOrBlank() && c != t) {
+                            programmatic = true
+                            codeEt.setText(c)
+                            programmatic = false
+                            resolveNameAsync(c)
+                        }
+                    }
+                    else -> resolveNameAsync(t)
+                }
+            }
+        })
+        nameEt.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                if (programmatic) return
+                val nm = s.toString().trim()
+                when {
+                    nm.isEmpty() -> {
+                        val c = codeEt.text.toString().trim()
+                        if (c.length == 6 && c.all { it.isDigit() }) resolveNameAsync(c)
+                    }
+                    codeEt.text.toString().trim().isEmpty() -> fillCodeFromName()
+                    else -> { /* 名称与代码都非空：不强制覆盖，交给保存时解析 */ }
+                }
+            }
+        })
+        // 打开时先做一次修正：代码框里若填的是名称，或代码合法但名称缺失
+        val initRaw = codeEt.text.toString().trim()
+        if (initRaw.isNotBlank()) {
+            val c = com.chin.stockanalysis.ai.StockEntityExtractor.resolveSync(initRaw)
+            val finalCode = if (!c.isNullOrBlank() && c != initRaw) {
+                programmatic = true; codeEt.setText(c); programmatic = false; c
+            } else initRaw
+            if (finalCode.length == 6 && finalCode.all { it.isDigit() }) {
+                if (nameEt.text.toString().trim().isEmpty()) resolveNameAsync(finalCode)
+            }
+        } else if (nameEt.text.toString().trim().isNotBlank()) {
+            fillCodeFromName()
+        }
+    }
+
     protected fun showEditRealPositionDialog() {
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             try {
@@ -3082,6 +3180,7 @@ abstract class QuantFragmentBase : Fragment() {
             setText(position.stockName); setSingleLine()
             hint = "股票名称（可留空，自动补全）"
         }
+        wireCodeNameAutoFill(codeEt, nameEt)
         val qtyEt = android.widget.EditText(ctx).apply {
             setText(position.quantity.toString()); setSingleLine()
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
@@ -3621,6 +3720,41 @@ abstract class QuantFragmentBase : Fragment() {
     }
 
     /** 显示做T交易对话框（含推荐历史和每日统计） */
+    /**
+     * 做T推荐「事后复盘」判定：用推荐后实际走势（peak/trough）判断指导是否正确。
+     *
+     * - 买侧(T_BUY/RT_BUY)：建议低吸价 suggestedPrice，目标 targetPrice(更高)。
+     *   正确 = 后续最低价触及低吸区(trough<=suggested)，或最高价达目标(peak>=target)。
+     * - 卖侧(RT_SELL/T_SELL)：建议高抛价 suggestedPrice，目标 targetPrice(更低)。
+     *   正确 = 后续最高价触及高抛区(peak>=suggested)，或最低价达目标(trough<=target)。
+     * 数据缺失(peak/trough 均为0)时回退「已过期(无走势数据)」。
+     */
+    private fun recommendationVerdict(rec: TTradeRecommendationEntity): Pair<String, String> {
+        val peak = rec.peakPriceAfter
+        val trough = rec.troughPriceAfter
+        if (peak <= 0 && trough <= 0) return "已过期(无走势数据)" to "#FF9800"
+        val buySide = rec.signalType == "T_BUY" || rec.signalType == "RT_BUY"
+        return if (buySide) {
+            val dipped = trough > 0 && trough <= rec.suggestedPrice
+            val targetHit = peak > 0 && peak >= rec.targetPrice
+            when {
+                dipped && targetHit -> "✅完美做T(低吸→目标)" to "#2E7D32"
+                dipped -> "✅指导正确(触及低吸区)" to "#2E7D32"
+                targetHit -> "✅目标达成" to "#2E7D32"
+                else -> "❌未触及低吸区(指导偏差)" to "#C62828"
+            }
+        } else {
+            val rose = peak > 0 && peak >= rec.suggestedPrice
+            val targetHit = trough > 0 && trough <= rec.targetPrice
+            when {
+                rose && targetHit -> "✅完美反T(高抛→目标)" to "#2E7D32"
+                rose -> "✅指导正确(触及高抛区)" to "#2E7D32"
+                targetHit -> "✅目标达成" to "#2E7D32"
+                else -> "❌未触及高抛区(指导偏差)" to "#C62828"
+            }
+        }
+    }
+
     private fun showTTradeDialog(
         signals: List<TTradeSignal>,
         stats: TTradeStats,
@@ -3906,21 +4040,13 @@ abstract class QuantFragmentBase : Fragment() {
             })
 
             for (rec in processedHistory) {
-                val statusLabel = when (rec.status) {
-                    "EXECUTED" -> "已执行"
-                    "IGNORED" -> "已忽略"
-                    "EXPIRED" -> "已过期"
-                    "TARGET_HIT" -> "✅目标触及"
-                    "TARGET_MISSED" -> "❌目标未达"
-                    else -> rec.status
-                }
-                val statusColor = when (rec.status) {
-                    "EXECUTED" -> "#43A047"
-                    "TARGET_HIT" -> "#2E7D32"
-                    "IGNORED" -> "#9E9E9E"
-                    "EXPIRED" -> "#FF9800"
-                    "TARGET_MISSED" -> "#C62828"
-                    else -> "#666666"
+                val (statusLabel, statusColor) = when (rec.status) {
+                    "EXECUTED" -> "已执行" to "#43A047"
+                    "IGNORED" -> "已忽略" to "#9E9E9E"
+                    "EXPIRED" -> recommendationVerdict(rec)
+                    "TARGET_HIT" -> "✅目标触及" to "#2E7D32"
+                    "TARGET_MISSED" -> "❌目标未达" to "#C62828"
+                    else -> rec.status to "#666666"
                 }
                 val signalLabel = when (rec.signalType) {
                     "T_BUY" -> "做T买入"
