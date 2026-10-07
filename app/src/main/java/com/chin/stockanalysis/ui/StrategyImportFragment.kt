@@ -163,7 +163,10 @@ class StrategyImportFragment : Fragment() {
                 this.text = text; textSize = 12f; setTextColor(Color.WHITE)
                 setBackgroundColor(Color.parseColor(color)); setPadding(dp(6), dp(10), dp(6), dp(10))
                 setMinWidth(0); setMinimumWidth(0)
-                setOnClickListener { onClick() }
+                setOnClickListener {
+                    android.widget.Toast.makeText(requireContext(), "▶ $text", android.widget.Toast.LENGTH_SHORT).show()
+                    onClick()
+                }
             }
 
         // 行1：刷新市场上下文 | 数据库统计信息
