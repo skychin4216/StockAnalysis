@@ -881,7 +881,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
      * 内容含减仓结论 + 做T区间 + 机构时效（来自 PC 减仓决策推送，经 TrimAdviceCache 缓存）。
      * 无建议时调用方不会创建本块（自动隐藏）。
      */
-    private fun buildTrimAdviceCard(
+    private suspend fun buildTrimAdviceCard(
         ctx: android.content.Context,
         name: String,
         code: String,
@@ -920,7 +920,23 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             body.visibility = if (expanded) android.view.View.GONE else android.view.View.VISIBLE
             header.text = if (expanded) "$baseTitle  ▸" else "$baseTitle  ▾"
         }
+        // 2026-10-07：账户总资金上下文（做T/减仓 考虑总资金）
+        val capInfo = accountCapitalInfo(ctx, accountId)
+        val bare = code.replace(Regex("^(sh|sz|bj)"), "")
+        val thisMv = try {
+            val db = StockDatabase.getInstance(ctx)
+            db.realPositionDao().getAllActiveByAccount(accountId.ifBlank { "main" })
+                .filter { it.stockCode.replace(Regex("^(sh|sz|bj)"), "") == bare }
+                .sumOf { (if (it.currentPrice > 0) it.currentPrice else it.avgBuyPrice) * it.quantity }
+        } catch (_: Exception) { 0.0 }
+        val footer = TextView(ctx).apply {
+            text = capitalHintText(capInfo, thisMv)
+            textSize = 11f
+            setTextColor(0xFF8D6E63.toInt())
+            setPadding(0, 4, 0, 0)
+        }
         card.addView(header)
+        card.addView(footer)
         card.addView(body)
         return card
     }

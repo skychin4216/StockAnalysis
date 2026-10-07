@@ -3132,6 +3132,48 @@ abstract class QuantFragmentBase : Fragment() {
         }
     }
 
+    // ── 账户总资金上下文（2026-10-07）：做T计划 / 加仓减仓 考虑账户总资金 ──
+    protected data class AccountCapitalInfo(
+        val capital: Double,      // 账户总资金（元，未设置=0）
+        val marketValue: Double,  // 当前持仓市值
+        val available: Double     // 可用资金 = max(0, 总资金 - 持仓市值)
+    )
+
+    /** 读取账户总资金 + 当前持仓市值 + 可用资金（依赖 HoldingsAccountsFragment 的 SP 存储）。 */
+    protected suspend fun accountCapitalInfo(ctx: android.content.Context, accId: String): AccountCapitalInfo {
+        val id = if (accId.isBlank()) "main" else accId
+        val capital = HoldingsAccountsFragment.getCapital(ctx, id)
+        val db = StockDatabase.getInstance(ctx)
+        val positions = db.realPositionDao().getAllActiveByAccount(id)
+        var mv = 0.0
+        for (p in positions) {
+            val price = if (p.currentPrice > 0) p.currentPrice else p.avgBuyPrice
+            mv += price * p.quantity
+        }
+        val available = if (capital > 0) {
+            val d = capital - mv
+            if (d < 0) 0.0 else d
+        } else 0.0
+        return AccountCapitalInfo(capital, mv, available)
+    }
+
+    /** 账户总资金汇总提示文案（做T/加仓减仓 上下文展示） */
+    protected fun capitalHintText(info: AccountCapitalInfo, mvOfThis: Double = 0.0): String {
+        val f = { v: Double -> "¥%,.0f".format(v) }
+        return if (info.capital <= 0) {
+            "💰 账户总资金未设置（长按顶部账号标签设置）"
+        } else {
+            val occ = info.marketValue / info.capital * 100
+            val sb = StringBuilder()
+            sb.append("💰 总资金 ${f(info.capital)} ｜ 持仓市值 ${f(info.marketValue)}（仓位${"%.1f".format(occ)}%）｜ 可用 ${f(info.available)}")
+            if (mvOfThis > 0) {
+                val z = mvOfThis / info.capital * 100
+                sb.append(" ｜ 本票占${"%.1f".format(z)}%")
+            }
+            sb.toString()
+        }
+    }
+
     protected fun showEditRealPositionDialog() {
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             try {
@@ -3171,6 +3213,15 @@ abstract class QuantFragmentBase : Fragment() {
             orientation = LinearLayout.VERTICAL
             setPadding(20, 10, 20, 10)
         }
+
+        // 2026-10-07：账户总资金上下文（加仓/减仓 考虑总资金）
+        val capInfoEdit = kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) { accountCapitalInfo(ctx, accountId) }
+        container.addView(android.widget.TextView(ctx).apply {
+            text = capitalHintText(capInfoEdit)
+            textSize = 11f
+            setTextColor(Color.parseColor("#8D6E63"))
+            setPadding(0, 0, 0, 8)
+        })
 
         val codeEt = android.widget.EditText(ctx).apply {
             setText(position.stockCode); setSingleLine()
@@ -3330,6 +3381,16 @@ abstract class QuantFragmentBase : Fragment() {
             textSize = 11f; setTextColor(Color.parseColor("#666666"))
             setPadding(0, 0, 0, 8)
         })
+        // 2026-10-07：账户总资金上下文 + 减仓后仓位占用（实时）
+        val capInfo = kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) { accountCapitalInfo(ctx, accountId) }
+        container.addView(android.widget.TextView(ctx).apply {
+            text = capitalHintText(capInfo)
+            textSize = 11f; setTextColor(Color.parseColor("#8D6E63"))
+            setPadding(0, 0, 0, 6)
+        })
+        val afterSellTv = android.widget.TextView(ctx).apply {
+            textSize = 11f; setTextColor(Color.parseColor("#8D6E63")); setPadding(0, 4, 0, 0)
+        }
 
         val qtyEt = android.widget.EditText(ctx).apply {
             hint = "卖出数量 (股，最多 ${position.quantity})"
@@ -3368,6 +3429,26 @@ abstract class QuantFragmentBase : Fragment() {
         }
         container.addView(qtyRow)
         container.addView(priceEt)
+        container.addView(afterSellTv)
+
+        val basePx = if (position.currentPrice > 0) position.currentPrice else position.avgBuyPrice
+        fun updateAfterSell() {
+            val q = qtyEt.text.toString().toIntOrNull() ?: 0
+            val qq = Math.min(q, position.quantity)
+            val px = priceEt.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: basePx
+            if (capInfo.capital <= 0) { afterSellTv.text = ""; return }
+            val afterMv = capInfo.marketValue - qq * px
+            val occ = afterMv / capInfo.capital * 100
+            afterSellTv.text = "减仓后 仓位占用 ${"%.1f".format(occ)}%（账户持仓市值降至 ${"¥%,.0f".format(afterMv)}）"
+        }
+        val sellWatcher = object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) { updateAfterSell() }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        }
+        qtyEt.addTextChangedListener(sellWatcher)
+        priceEt.addTextChangedListener(sellWatcher)
+        updateAfterSell()
 
         android.app.AlertDialog.Builder(ctx)
             .setTitle("💰 卖出/减仓")
@@ -5369,10 +5450,25 @@ abstract class QuantFragmentBase : Fragment() {
             textSize = 12f
             setTextColor(android.graphics.Color.parseColor("#666666"))
         })
+        // 2026-10-07：账户总资金上下文（做T/加仓 考虑总资金）
+        val capInfo = kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) { accountCapitalInfo(ctx, accountId) }
+        box.addView(TextView(ctx).apply {
+            text = capitalHintText(capInfo)
+            textSize = 11f
+            setTextColor(android.graphics.Color.parseColor("#8D6E63"))
+            setPadding(0, 0, 0, 6)
+        })
         val qtyEt = android.widget.EditText(ctx).apply {
             hint = "加仓数量（股）"
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
             textSize = 14f
+        }
+        // 建议加仓量：占总资金 5%，且不超过可用资金
+        val basePx = row.buyPrice
+        if (capInfo.capital > 0 && basePx > 0) {
+            val budget = Math.min(capInfo.capital * 0.05, capInfo.available)
+            val suggested = (budget / basePx).toInt()
+            if (suggested > 0) qtyEt.setText(suggested.toString())
         }
         val priceEt = android.widget.EditText(ctx).apply {
             hint = "加仓价（默认 ¥%.3f）".format(row.buyPrice)
@@ -5382,6 +5478,29 @@ abstract class QuantFragmentBase : Fragment() {
         }
         box.addView(qtyEt)
         box.addView(priceEt)
+        val afterAddTv = TextView(ctx).apply {
+            textSize = 11f
+            setTextColor(android.graphics.Color.parseColor("#8D6E63"))
+            setPadding(0, 4, 0, 0)
+        }
+        box.addView(afterAddTv)
+        fun updateAfterAdd() {
+            val q = qtyEt.text.toString().toIntOrNull() ?: 0
+            val px = priceEt.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: basePx
+            if (capInfo.capital <= 0) { afterAddTv.text = ""; return }
+            val afterMv = capInfo.marketValue + q * px
+            val occ = afterMv / capInfo.capital * 100
+            afterAddTv.text = "加仓后 仓位占用 ${"%.1f".format(occ)}%（账户持仓市值升至 ${"¥%,.0f".format(afterMv)}）"
+        }
+        val addWatcher = object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) { updateAfterAdd() }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        }
+        qtyEt.addTextChangedListener(addWatcher)
+        priceEt.addTextChangedListener(addWatcher)
+        updateAfterAdd()
+
         AlertDialog.Builder(ctx)
             .setTitle("＋ 加仓 / 买入")
             .setView(box)
