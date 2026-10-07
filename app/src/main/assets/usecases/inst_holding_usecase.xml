@@ -18,7 +18,7 @@
   ★ 重要提醒：机构持仓季度披露、天然滞后 1-3 月，只能做中长线趋势判断、**不可作实时信号**；
     机构加仓 ≠ 必涨，必须与「趋势规律7条 + 多理论投票止损」三系统共振才入场。
 -->
-<usecase id="inst_holding" name="机构持仓判定">
+<usecase id="inst_holding" name="机构持仓判定" category="分析类">
   <description>选股池+实仓汇总 → 机构季报/股东户数判定(A精选/B观察/C散户票) → 多理论投票止损</description>
   <steps>
     <pipeline ref="usecases/inst_holding_pipeline.xml" name="inst_holding_dag" />

@@ -327,6 +327,11 @@ def _inputs(ctx, node):
           #    故按既有约定声明式透传（原因见 _PASSTHROUGH_WHY）。
           # 2026-09-29：t1_auto_sell **已移植到 Python**（见下方 _t1_auto_sell），
           # 不再降级透传 —— PC/exe 的超短 T+1 自动卖出此前是空的。
+          # 2026-10-07：做T链的 t_holdings_load / t_inst_intent / t_signal_synthesize /
+          # t_recommend_save / t_trade_eval 以及复用的 candle_pattern / news_strength /
+          # news_guard 已由 smalltools/_t_trade_usecase.py 在本文件末尾
+          # register_t_trade_modules() 覆盖注册真实现：仅在检测到 t_hold（做T链）时生效，
+          # 选股主线仍走本 _passthrough，行为不变。详见 smalltools/SCRIPTS.md。
           "t_trade_eval", "sector_leader_analysis",
           "t_holdings_load", "t_inst_intent", "t_signal_synthesize", "t_recommend_save")
 def _passthrough(ctx, node, inputs):
@@ -7565,3 +7570,23 @@ if __name__ == "__main__":
     print("订单:", [(o["secid"], cache.get(o["secid"], {}).get("name", ""), o["score"])
                     for o in res["orders"]])
     print("降级记录:", len(res["notes"]))
+
+
+# ── 做T链路 PC 端注册（2026-10-07）：让与 APK 同一份 t_trade_pipeline.xml 在 PC 守护也能跑通 ──
+try:
+    import os as _ttos, sys as _ttsys
+    def _tt_repo():
+        d = _ttos.path.dirname(_ttos.path.abspath(__file__))
+        while d and d != _ttos.path.dirname(d):
+            if _ttos.path.isdir(_ttos.path.join(d, "smalltools")):
+                return d
+            d = _ttos.path.dirname(d)
+        return _ttos.getcwd()
+    _tt_root = _tt_repo()
+    if _tt_root not in _ttsys.path:
+        _ttsys.path.insert(0, _ttos.path.join(_tt_root, "smalltools"))
+    from _t_trade_usecase import register_t_trade_modules
+    register_t_trade_modules()
+except Exception as _tte:
+    import sys as _tts2
+    _tts2.stderr.write("t_trade modules register skipped: " + str(_tte))

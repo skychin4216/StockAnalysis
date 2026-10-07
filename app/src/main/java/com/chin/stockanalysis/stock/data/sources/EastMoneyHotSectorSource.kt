@@ -281,4 +281,51 @@ class EastMoneyHotSectorSource {
             }
         } catch (e: Exception) { emptyList() }
     }
+
+    /**
+     * 计算板块 N 日涨跌幅（从板块日K推算，clist 接口不提供 10/20/29 日字段，恒返回 "-"）。
+     * @param boardCode 板块代码，如 "BK1296"
+     * @param days 交易日天数（如 10 / 29）
+     * @return 百分比涨跌幅，取不到返回 0.0
+     */
+    suspend fun fetchBoardNdayChange(boardCode: String, days: Int): Double {
+        return try {
+            val url = "${DataConfig.eastmoneyPush2his}/stock/kline/get?secid=90.$boardCode&klt=101&fqt=1" +
+                "&fields1=f1,f2,f3&fields2=f51,f53&lmt=${days + 6}"
+            val req = Request.Builder().url(url).addHeader("User-Agent", "Mozilla/5.0").build()
+            val resp = client.newCall(req).execute()
+            if (!resp.isSuccessful) return 0.0
+            val obj = JSONObject(resp.body?.string() ?: "")
+            val klines = obj.optJSONObject("data")?.optJSONArray("klines") ?: return 0.0
+            val closes = (0 until klines.length()).mapNotNull {
+                klines.optString(it).split(",").getOrNull(2)?.toDoubleOrNull()
+            }
+            if (closes.size <= days) return 0.0
+            val last = closes.last()
+            val prev = closes[closes.size - 1 - days]
+            if (prev <= 0.0) 0.0 else (last - prev) / prev * 100.0
+        } catch (_: Exception) { 0.0 }
+    }
+
+    /** 一次拉取板块日K，同时算出 10日 与 20日 涨跌幅（减少请求次数）。取不到返回 (0.0, 0.0) */
+    suspend fun fetchBoardNdayChanges(boardCode: String): Pair<Double, Double> {
+        return try {
+            val url = "${DataConfig.eastmoneyPush2his}/stock/kline/get?secid=90.$boardCode&klt=101&fqt=1" +
+                "&fields1=f1,f2,f3&fields2=f51,f53&lmt=27"
+            val req = Request.Builder().url(url).addHeader("User-Agent", "Mozilla/5.0").build()
+            val resp = client.newCall(req).execute()
+            if (!resp.isSuccessful) return 0.0 to 0.0
+            val obj = JSONObject(resp.body?.string() ?: "")
+            val klines = obj.optJSONObject("data")?.optJSONArray("klines") ?: return 0.0 to 0.0
+            val closes = (0 until klines.length()).mapNotNull {
+                klines.optString(it).split(",").getOrNull(2)?.toDoubleOrNull()
+            }
+            fun pct(days: Int): Double {
+                if (closes.size <= days) return 0.0
+                val last = closes.last(); val prev = closes[closes.size - 1 - days]
+                return if (prev <= 0.0) 0.0 else (last - prev) / prev * 100.0
+            }
+            pct(10) to pct(20)
+        } catch (_: Exception) { 0.0 to 0.0 }
+    }
 }

@@ -1480,7 +1480,9 @@ abstract class QuantFragmentBase : Fragment() {
                         val cands = getLastPickCandidates()
                         if (cands.isNotEmpty()) {
                             viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-                                SimulatedPickEngine.refine(requireContext(), "main", "apk", cands)
+                                // 周期/账户隔离：落到当前 fragment 的 accountId（周期页=ShortTermQuant 等；
+                            // 空则回退 main，保持 ETF/埋伏等旧行为）。三周期各自的模拟买入不再混入持仓 tab。
+                            SimulatedPickEngine.refine(requireContext(), accountId.ifEmpty { "main" }, "apk", cands)
                             }
                         }
                     } catch (e: Exception) {
@@ -3074,8 +3076,7 @@ abstract class QuantFragmentBase : Fragment() {
 
         val codeEt = android.widget.EditText(ctx).apply {
             setText(position.stockCode); setSingleLine()
-            hint = "股票代码"
-            isEnabled = false // 代码不可编辑（updatePosition 不更新代码）
+            hint = "股票代码（如 600276；也可填名称自动识别）"
         }
         val nameEt = android.widget.EditText(ctx).apply {
             setText(position.stockName); setSingleLine()
@@ -3129,8 +3130,14 @@ abstract class QuantFragmentBase : Fragment() {
                 val price = priceEt.text.toString().trim().toDoubleOrNull() ?: 0.0
                 val sector = sectorEt.text.toString().trim()
                 val notes = notesEt.text.toString().trim()
-                // 代码不可变更，沿用原值
-                val code = position.stockCode
+                // 与"添加持仓"同口径：支持中文名称 → 代码 自动解析；解析后仍非法则拒绝保存
+                val rawCode = codeEt.text.toString().trim()
+                val resolvedCode = com.chin.stockanalysis.ai.StockEntityExtractor.resolveSync(rawCode) ?: rawCode
+                val code = com.chin.stockanalysis.agent.stock.StockAnalysisAgent.normalizeStockCode(resolvedCode)
+                if (code.isEmpty()) {
+                    android.widget.Toast.makeText(ctx, "❌ 股票代码无效（请输入数字代码，或正确的股票名称）", android.widget.Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
 
                 viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                     try {
@@ -3144,6 +3151,7 @@ abstract class QuantFragmentBase : Fragment() {
                             notes = notes,
                             isCore = coreCheck.isChecked
                         )
+                        db.realPositionDao().updatePositionCode(position.id, code)
                         // 若原名称为空、现在仍未填，则异步补全；若已补全也一并写入
                         if (name.isEmpty()) {
                             try {

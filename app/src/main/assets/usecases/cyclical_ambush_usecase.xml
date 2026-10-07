@@ -6,7 +6,7 @@
   双端共用：APK SectorAmbushFragment 三态切换(universeMode=2) / Python usecase_pipeline.py。
   操作：量化选股 → 埋伏 页，点左上角「🔥热门板块 / 🌐ETF全景 / 🔄周期埋伏」切换。
 -->
-<usecase id="cyclical_ambush" name="周期股埋伏">
+<usecase id="cyclical_ambush" name="周期股埋伏" category="埋伏类">
   <description>周期性板块(资金流入) → 低位+放量不涨/吸筹 扫描 → 离场参数打包</description>
   <steps>
     <pipeline ref="usecases/cyclical_ambush_pipeline.xml" name="cyclical_ambush_dag" />

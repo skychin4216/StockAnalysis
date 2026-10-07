@@ -1,0 +1,987 @@
+# -*- coding: utf-8 -*-
+"""PC 端做T定性引擎（2026-10-07 移植自 APK TTradePipelineNodes.kt / TInstIntentNode / TSignalSynthesizeNode）。
+
+与 APK 同一份 t_trade_pipeline.xml 在 PC 守护也能跑通，产出「正T / 反T / 观望」定性建议 + 价位区间。
+
+2026-10-07 对齐 APK 合成口径：
+  基准分 50 + 8 项加减（机构意图 / K线形态 / 外盘情绪 / 新闻 / 技术 / 日内 / 大盘 / 时段），
+  confidence = score/100 乘时段系数，minConfidence=0.3，priority HIGH>=0.7 / MEDIUM>=0.5 / LOW。
+并补齐 APK 做T链里**实际空转**的三个节点（candle_pattern / news_strength / news_guard）：
+  APK 里 t_hold 输出的是 THoldingsData，不匹配 MergedSignalPool/Set/List，故三节点从不执行；
+  PC 侧按持仓代码真正计算，并额外写 t_nguard_blocked（APK 读的 key 无人写入，其 -20 恒不生效）。
+
+用法：
+  python smalltools/_t_trade_usecase.py
+  python smalltools/_t_trade_usecase.py --push
+  python smalltools/_t_trade_usecase.py --dag        # 走 UseCaseRunner(t_trade)，与 APK 同一份 XML
+  python smalltools/_t_trade_usecase.py --asof 2026-10-08
+"""
+import os, sys, json, math, datetime, subprocess
+
+BUY = 'T_BUY'
+RTS = 'RT_SELL'
+ACC = 'ACCUMULATING'
+SHK = 'SHAKING'
+DIS = 'DISTRIBUTING'
+PUL = 'PULLING_UP'
+NEU = 'NEUTRAL'
+MIN_CONF = 0.3
+
+# 2026-10-07 回测校准（smalltools/_t_trade_backtest.py，限价单口径 2024 至今）：
+# 加「机构意图四态」筛选后单笔期望反而低于不挑信号的基线
+# （正T 0.494 vs 无脑 0.605；反T 0.271 vs 0.378），说明该信号**不具方向预测力**。
+# 故保留 APK 的加减分结构但整体降权，定位为「描述当前处于什么状态」，
+# 而非「预测明天往哪走」。1.0 = 与 APK 同权；0 = 完全不参与打分。
+INST_SCALE = 0.4
+
+# 2026-10-07：建议正文全部用中文展示（英文枚举仅内部使用，兼容旧字段）
+CN_INTENT = {ACC: "建仓吸货", SHK: "震仓洗盘", DIS: "出货",
+             PUL: "拉升中", NEU: "无法判断"}
+CN_PRIORITY = {"HIGH": "高", "MEDIUM": "中", "LOW": "低"}
+CN_SIGNAL = {BUY: "正T", RTS: "反T", "NONE": "无"}
+
+
+def _cn_intent(v):
+    return CN_INTENT.get(v, v)
+
+
+def _cn_priority(v):
+    return CN_PRIORITY.get(v, v)
+
+
+def _cn_signal(v):
+    return CN_SIGNAL.get(v, v)
+
+_TT_LAST = {'date': None, 'recommendations': []}
+_TT_ENV = {'asof': None, 'overseas': 'NEUTRAL', 'trend': 'NEUTRAL',
+           'news_score': 50, 'slot_scale': 1.0, 'news_items': None}
+
+
+def _tt_repo_root():
+    d = os.path.dirname(os.path.abspath(__file__))
+    while d and d != os.path.dirname(d):
+        if os.path.isdir(os.path.join(d, 'data')) and os.path.exists(os.path.join(d, 'data', '_holdings.json')):
+            return d
+        if os.path.isdir(os.path.join(d, 'smalltools')):
+            return d
+        d = os.path.dirname(d)
+    return os.getcwd()
+
+
+ROOT = _tt_repo_root()
+_KLINE = None
+
+
+def _tt_store():
+    global _KLINE
+    if _KLINE is None:
+        try:
+            from _kline_store import load_store
+            _KLINE = load_store()
+        except Exception:
+            p = os.path.join(ROOT, 'data', 'kline_store.json')
+            _KLINE = json.load(open(p, encoding='utf-8'))
+    return _KLINE
+
+
+def _tt_full(code):
+    return ('sh' if code[0] in '56' else 'sz') + code
+
+
+def _tt_snaps(code):
+    try:
+        from _review_tools import _Bars
+        return _Bars().snaps(_tt_full(code))
+    except Exception:
+        return []
+
+
+def _tt_load_holdings():
+    p = os.path.join(ROOT, 'data', '_holdings.json')
+    try:
+        arr = json.load(open(p, encoding='utf-8'))
+    except Exception:
+        return []
+    out = []
+    for h in arr:
+        if not h.get('code'):
+            continue
+        out.append({
+            'code': h['code'],
+            'name': h.get('name', ''),
+            'qty': h.get('quantity') or h.get('qty') or 0,
+            'avg': h.get('avg_buy_price') or h.get('avg') or h.get('cost') or 0.0,
+            'sector': h.get('sector', ''),
+        })
+    return out
+
+
+def _tt_ma(closes, k):
+    if not closes:
+        return 0.0
+    if len(closes) < k:
+        return sum(closes) / len(closes)
+    return sum(closes[-k:]) / k
+
+
+def _tt_rsi(closes, period=14):
+    if len(closes) < period + 1:
+        return 50.0
+    gains = 0.0
+    losses = 0.0
+    for i in range(len(closes) - period, len(closes)):
+        d = closes[i] - closes[i - 1]
+        if d >= 0:
+            gains += d
+        else:
+            losses -= d
+    if losses == 0:
+        return 100.0 if gains > 0 else 50.0
+    rs = (gains / period) / (losses / period)
+    return 100.0 - 100.0 / (1.0 + rs)
+
+
+def _tt_basics(snaps, n=20):
+    s = snaps[-n:] if len(snaps) >= n else snaps
+    if len(s) < 5:
+        return None
+    closes = [x['close'] for x in s]
+    highs = [x['high'] for x in s]
+    lows = [x['low'] for x in s]
+    vols = [x.get('volume') for x in s if x.get('volume')]
+    last = closes[-1]
+    ma5 = _tt_ma(closes, 5)
+    ma10 = _tt_ma(closes, 10)
+    ma20 = _tt_ma(closes, 20)
+    support = min(lows)
+    resistance = max(highs)
+    avg_range = (sum((highs[i] - lows[i]) / closes[i] for i in range(len(s))) / len(s))
+    vol_ratio = (sum(vols[-3:]) / 3.0) / (sum(vols) / len(vols)) if vols and sum(vols) else 1.0
+    price_pos = (last - support) / (resistance - support) if resistance > support else 0.5
+    return {'close': last, 'ma5': ma5, 'ma10': ma10, 'ma20': ma20,
+            'support': support, 'resistance': resistance, 'avg_range': avg_range,
+            'vol_ratio': vol_ratio, 'price_pos': price_pos, 'closes': closes}
+
+def _tt_inst_intent(snaps, basics):
+    """机构意图：对齐 APK InstIntent 四态 ACCUMULATING/SHAKING/DISTRIBUTING/PULLING_UP。"""
+    if basics is None or len(basics['closes']) < 6:
+        return (NEU, NEU, False, '数据不足，无法判断机构意图')
+    closes = basics['closes']
+    prev = closes[-2]
+    ma5 = basics['ma5']
+    ma10 = basics['ma10']
+    ma20 = basics['ma20']
+    rsi = _tt_rsi(closes, 14)
+    sl = snaps[-1]
+    O = sl['open']
+    H = sl['high']
+    L = sl['low']
+    C = sl['close']
+    rng = (H - L) if (H - L) > 0 else (abs(C - prev) or 1e-9)
+    up_shadow = H - max(O, C)
+    down_shadow = min(O, C) - L
+    below_ma = prev <= ma5 * 1.005 and prev <= ma10 * 1.01 and (not ma20 or prev <= ma20 * 1.01)
+    above_ma = prev >= ma5 * 0.995 and prev >= ma10 * 0.99 and (not ma20 or prev >= ma20 * 0.99)
+    strong = rsi < 25 or rsi > 75
+    intent = NEU
+    if below_ma and (down_shadow > up_shadow * 1.3 and down_shadow > rng * 0.4 or rsi < 25):
+        intent = ACC
+    elif above_ma and (up_shadow > down_shadow * 1.3 and up_shadow > rng * 0.4 or rsi > 75):
+        intent = DIS
+    elif rsi < 45 and below_ma:
+        intent = SHK
+    elif rsi > 60 and above_ma:
+        intent = PUL
+    if below_ma and above_ma:
+        pos_word = '紧贴'
+    elif below_ma:
+        pos_word = '低于'
+    elif above_ma:
+        pos_word = '高于'
+    else:
+        pos_word = '邻近'
+    shadow_word = '下' if down_shadow >= up_shadow else '上'
+    reason = 'RSI ' + format(rsi, '.1f') + '; 价' + pos_word + 'MA5/10; 末K' + shadow_word + '影线占优'
+    return (intent, intent, strong, reason)
+
+
+def _tt_detect_patterns(snaps, n=12):
+    """K线形态识别：优先复用项目内已与 APK 同口径的实现，不另写简化版。
+
+    ① usecase_pipeline._near_pattern_tail —— 逐条镜像 APK CandlePatternDetector
+       对 takeLast(6) 的判定（12 条经典形态，强度与 APK 一致：早晨之星5/看涨吞没4/
+       上升三法4/红三兵3/刺透3/锤子线3，看空镜像）；
+    ② smalltools._reversal_patterns.detect —— 项目内底部反转库（双锤子/早晨之星/
+       看涨吞没/底部岛形/V形底/圆弧底），补齐 APK 需 30 根以上才触发的复杂形态；
+    ③ 两者都不可用或无命中时才回退内置实现 _tt_detect_patterns_builtin。
+    """
+    out = []
+    try:
+        ud = _tt_usecases_dir()
+        if ud and ud not in sys.path:
+            sys.path.insert(0, ud)
+        import usecase_pipeline as up
+        tail = snaps[-6:] if len(snaps) >= 6 else snaps
+        bn, bs, rn_, rs = up._near_pattern_tail(tail)
+        if bn:
+            out.append({'patternName': bn, 'direction': 'BULLISH',
+                        'description': '近端经典看多形态', 'kStrength': int(bs or 3)})
+        if rn_:
+            out.append({'patternName': rn_, 'direction': 'BEARISH',
+                        'description': '近端经典看空形态', 'kStrength': int(rs or 3)})
+    except Exception:
+        pass
+    # 仅在近端经典形态无命中时才用底部反转库补充：避免两个来源同时给出
+    # 看多+看空，导致「展示看跌形态、打分却按看多加 15」的自相矛盾。
+    if not out and len(snaps) >= 30:
+        try:
+            sp = os.path.join(ROOT, 'smalltools')
+            if sp not in sys.path:
+                sys.path.insert(0, sp)
+            import _reversal_patterns as _rp
+            d = _rp.detect(snaps) or {}
+            for p in (d.get('patterns') or []):
+                out.append({'patternName': str(p.get('type') or ''),
+                            'direction': 'BULLISH',
+                            'description': str(p.get('detail') or '底部反转形态'),
+                            'kStrength': int(round(float(p.get('score') or 3.0)))})
+        except Exception:
+            pass
+    if out:
+        out.sort(key=lambda x: -x['kStrength'])
+        return out
+    return _tt_detect_patterns_builtin(snaps, n)
+
+
+def _tt_detect_patterns_builtin(snaps, n=12):
+    """内置回退：仅当 usecase_pipeline / _reversal_patterns 都不可用时使用。"""
+    s = snaps[-n:] if len(snaps) >= n else snaps
+    if len(s) < 5:
+        return []
+    out = []
+
+    def _g(x, k, d=0.0):
+        v = x.get(k)
+        return float(v) if v else d
+
+    def _body(x):
+        return abs(_g(x, 'close') - _g(x, 'open'))
+
+    def _up(x):
+        return _g(x, 'high') - max(_g(x, 'close'), _g(x, 'open'))
+
+    def _dn(x):
+        return min(_g(x, 'close'), _g(x, 'open')) - _g(x, 'low')
+
+    def _add(name, direction, desc, strength):
+        out.append({'patternName': name, 'direction': direction,
+                    'description': desc, 'kStrength': strength})
+
+    last = s[-1]
+    prev = s[-2]
+    c0 = _g(last, 'close')
+    o0 = _g(last, 'open')
+    b0 = _body(last)
+    up0 = _up(last)
+    dn0 = _dn(last)
+    rng0 = (_g(last, 'high') - _g(last, 'low'))
+    if rng0 <= 0:
+        rng0 = 1e-9
+    c1 = _g(prev, 'close')
+    o1 = _g(prev, 'open')
+    b1 = _body(prev)
+    closes5 = [_g(x, 'close') for x in s[-6:-1]]
+    uptrend = (c0 > (sum(closes5) / len(closes5))) if closes5 else False
+    if dn0 >= 2.0 * max(b0, 1e-9) and up0 <= 0.3 * rng0 and b0 > 0:
+        if uptrend:
+            _add('吊颈线', 'BEARISH', '上涨末端长下影，警惕反转', 3)
+        else:
+            _add('锤子线', 'BULLISH', '下跌末端长下影，下探回升', 4)
+    if up0 >= 2.0 * max(b0, 1e-9) and dn0 <= 0.3 * rng0 and b0 > 0:
+        if uptrend:
+            _add('射击之星', 'BEARISH', '上涨末端长上影，冲高回落', 4)
+        else:
+            _add('倒锤子线', 'BULLISH', '下跌末端长上影，试探上方', 3)
+    if b0 > 0 and b1 > 0:
+        if c1 < o1 and c0 > o0 and c0 >= o1 and o0 <= c1:
+            _add('看涨吞没', 'BULLISH', '阳线实体包住前一日阴线', 5)
+        if c1 > o1 and c0 < o0 and c0 <= o1 and o0 >= c1:
+            _add('看跌吞没', 'BEARISH', '阴线实体包住前一日阳线', 5)
+    if b0 <= 0.1 * rng0:
+        _add('十字星', 'BULLISH' if c0 >= o0 else 'BEARISH', '多空僵持，方向待选', 2)
+    if len(s) >= 3:
+        a = s[-3]
+        mid = s[-2]
+        ca = _g(a, 'close')
+        oa = _g(a, 'open')
+        bm = _body(mid)
+        rngm = (_g(mid, 'high') - _g(mid, 'low'))
+        if rngm <= 0:
+            rngm = 1e-9
+        if ca < oa and bm <= 0.3 * rngm and c0 > o0 and c0 > (ca + oa) / 2.0:
+            _add('早晨之星', 'BULLISH', '大阴+星+大阳，底部反转', 5)
+        if ca > oa and bm <= 0.3 * rngm and c0 < o0 and c0 < (ca + oa) / 2.0:
+            _add('黄昏之星', 'BEARISH', '大阳+星+大阴，顶部反转', 5)
+    if len(s) >= 3:
+        t = s[-3:]
+        up3 = True
+        dn3 = True
+        for x in t:
+            if _g(x, 'close') <= _g(x, 'open'):
+                up3 = False
+            if _g(x, 'close') >= _g(x, 'open'):
+                dn3 = False
+        if up3:
+            _add('红三兵', 'BULLISH', '连续三根阳线，多头推进', 3)
+        if dn3:
+            _add('三只乌鸦', 'BEARISH', '连续三根阴线，空头压制', 3)
+    if b0 > 0 and b0 >= 0.7 * rng0:
+        if c0 > o0:
+            _add('光头大阳线', 'BULLISH', '实体占绝对优势，单边上行', 3)
+        else:
+            _add('光头大阴线', 'BEARISH', '实体占绝对优势，单边下行', 3)
+    out.sort(key=lambda x: -x['kStrength'])
+    return out
+
+_NEWS_POS = ('涨', '利好', '突破', '创新高', '增持', '中标', '扩产', '提价', '复苏', '超预期', '订单', '增长')
+_NEWS_NEG = ('跌', '利空', '减持', '亏损', '下滑', '调查', '问询', '退市', '风险', '不及预期', '预警', '处罚')
+_GUARD_STRONG = ('退市', '立案', '面值退市', '业绩变脸', 'st ', 'ST ')
+_GUARD_WEAK = ('调查', '问询函', '警示函', '处罚', '减持', '风险警示')
+
+
+def _tt_news_items():
+    """PC 侧新闻条目：market_scan 的 _last_scan.json + 非交易时段新闻池。"""
+    if _TT_ENV.get('news_items') is not None:
+        return _TT_ENV['news_items']
+    items = []
+    try:
+        p = os.path.join(ROOT, 'smalltools', '_last_scan.json')
+        d = json.load(open(p, encoding='utf-8'))
+        for k in ('news', 'flash', 'alerts', 'headlines'):
+            v = d.get(k)
+            if isinstance(v, list):
+                for it in v:
+                    if isinstance(it, dict):
+                        items.append(str(it.get('title') or it.get('text') or ''))
+                    else:
+                        items.append(str(it))
+        rot = d.get('rotation')
+        if isinstance(rot, list):
+            for it in rot:
+                if isinstance(it, dict):
+                    items.append(str(it.get('catalyst') or it.get('name') or ''))
+    except Exception:
+        pass
+    try:
+        p = os.path.join(ROOT, 'smalltools', '_records', '_offhour_news_pool.jsonl')
+        if os.path.exists(p):
+            for ln in open(p, encoding='utf-8').read().splitlines()[-60:]:
+                ln = ln.strip()
+                if not ln:
+                    continue
+                try:
+                    o = json.loads(ln)
+                    items.append(str(o.get('title') or o.get('text') or ''))
+                except Exception:
+                    items.append(ln)
+    except Exception:
+        pass
+    items = [x for x in items if x]
+    _TT_ENV['news_items'] = items
+    return items
+
+
+def _tt_news_strength():
+    """对齐 APK NewsStrengthNode：返回 0-100 的 int。无新闻=50，无相关=40，异常=50。"""
+    try:
+        items = _tt_news_items()
+        if not items:
+            return 50
+        pos = 0
+        neg = 0
+        for t in items:
+            for w in _NEWS_POS:
+                if w in t:
+                    pos += 1
+                    break
+            for w in _NEWS_NEG:
+                if w in t:
+                    neg += 1
+                    break
+        if pos + neg == 0:
+            return 40
+        sentiment = (pos - neg) / float(pos + neg)
+        impact = min(100.0, 40.0 + 6.0 * len(items))
+        score = int(round(impact * (0.5 + sentiment * 0.3)))
+        return max(0, min(100, score))
+    except Exception:
+        return 50
+
+
+def _tt_news_guard(codes, snaps_map, name_map=None, news_items=None):
+    """对齐 APK NewsGuardNode：新闻黑名单拦截（按个股命中，非全局一刀切）+ 4 条技术过滤。"""
+    blocked = []
+    reasons = {}
+    tech = []
+    passed = []
+    items = news_items if news_items is not None else _tt_news_items()
+    name_map = name_map or {}
+    for code in codes:
+        snaps = snaps_map.get(code) or []
+        nm = name_map.get(code) or ''
+        hit = None
+        for t in items:
+            rel = (nm and nm in t) or (code in t)
+            if not rel:
+                continue
+            for w in _GUARD_STRONG:
+                if w in t:
+                    hit = w
+                    break
+            if hit:
+                break
+            for w in _GUARD_WEAK:
+                if w in t:
+                    hit = w
+                    break
+            if hit:
+                break
+        if hit:
+            blocked.append(code)
+            reasons[code] = '利空拦截: 个股新闻含' + hit
+            continue
+        if len(snaps) >= 2:
+            s = snaps[-1]
+            c = float(s.get('close') or 0)
+            h = float(s.get('high') or 0)
+            l = float(s.get('low') or 0)
+            pc = float((snaps[-2].get('close') or c) or c)
+            chg = (c - pc) / pc if pc else 0.0
+            basics = _tt_basics(snaps, 20)
+            if chg <= -0.07:
+                tech.append(code)
+                continue
+            if h > 0 and l > 0 and (h - l) / h < 0.001:
+                tech.append(code)
+                continue
+            if basics and basics['ma5'] and basics['ma10'] and basics['ma20']:
+                if basics['close'] < basics['ma5'] < basics['ma10'] < basics['ma20']:
+                    tech.append(code)
+                    continue
+        passed.append(code)
+    return {'blockedCodes': blocked, 'blockedReasons': reasons,
+            'technicalFilteredCodes': tech, 'passedCodes': passed}
+
+
+def _tt_dir_of(raw):
+    u = str(raw).upper()
+    if 'BULL' in u or raw in ('涨', '多', '强', 'up'):
+        return 'BULLISH'
+    if 'BEAR' in u or raw in ('跌', '空', '弱', 'down'):
+        return 'BEARISH'
+    return 'NEUTRAL'
+
+
+def _tt_market_ctx():
+    """外盘情绪 + 大盘方向（读 _last_scan.json；无数据返回中性）。"""
+    ov = 'NEUTRAL'
+    tr = 'NEUTRAL'
+    try:
+        p = os.path.join(ROOT, 'smalltools', '_last_scan.json')
+        d = json.load(open(p, encoding='utf-8'))
+        ov = _tt_dir_of(d.get('overseas_direction') or d.get('overseas') or '')
+        tr = _tt_dir_of(d.get('trend_direction') or d.get('market_direction') or d.get('direction') or '')
+    except Exception:
+        pass
+    return (ov, tr)
+
+
+def _tt_next_trade_date():
+    try:
+        sp = os.path.join(ROOT, 'smalltools')
+        if sp not in sys.path:
+            sys.path.insert(0, sp)
+        import _trade_calendar as _tcal
+        nxt = _tcal.next_trading_at(datetime.datetime.now(), 8, 0)
+        if nxt is not None:
+            return nxt.date().strftime('%Y-%m-%d')
+    except Exception:
+        pass
+    d = datetime.date.today()
+    while d.weekday() >= 5:
+        d = d + datetime.timedelta(days=1)
+    return d.strftime('%Y-%m-%d')
+
+
+def _tt_slot_scale(now=None):
+    """交易时段 scale=1.0；非交易时段（出次日计划）scale=0.9 并标注。"""
+    now = now or datetime.datetime.now()
+    hm = now.hour * 60 + now.minute
+    if (9 * 60 + 25) <= hm <= (11 * 60 + 35):
+        return 1.0, '盘中'
+    if (13 * 60) <= hm <= (15 * 60 + 5):
+        return 1.0, '盘中'
+    return 0.9, '盘后/非交易时段(次日计划)'
+
+def _tt_predict_tiers(full, asof, snaps):
+    try:
+        from _t_range import predict_range
+        pr = predict_range(full, asof=asof)
+        if pr and pr.get('pred_high', 0) > pr.get('pred_low', 0):
+            return (pr['pred_low'], pr['pred_high'], pr.get('amp_pct', 0.0),
+                    pr.get('buy_tiers', []), pr.get('sell_tiers', []))
+    except Exception:
+        pass
+    s = snaps[-20:] if len(snaps) >= 20 else snaps
+    if len(s) < 2:
+        return (0, 0, 0, [], [])
+    closes = [x['close'] for x in s]
+    lows = [x['low'] for x in s]
+    highs = [x['high'] for x in s]
+    last = closes[-1]
+    amp = (sum((highs[i] - lows[i]) / closes[i] for i in range(len(s))) / len(s)) * 100.0
+    lo = last * (1 - amp / 100.0 * 0.55)
+    hi = last * (1 + amp / 100.0 * 0.55)
+    return (lo, hi, amp,
+            [last * (1 - amp / 100.0 * 0.3), last * (1 - amp / 100.0 * 0.5)],
+            [last * (1 + amp / 100.0 * 0.3), last * (1 + amp / 100.0 * 0.5)])
+
+
+def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
+    """对齐 APK TSignalSynthesizeNode：基准 50 分 + 8 项加减。
+
+    ① 机构意图 ② K线形态 ③ 外盘情绪 ④ 新闻 ⑤ 技术 ⑥ 日内(PC 无分时=0) ⑦ 大盘 ⑧ 时段
+    """
+    code = h['code']
+    name = h['name']
+    qty = h.get('qty', 0)
+    intent = intent_tuple[0]
+    strong = intent_tuple[2]
+    reason = intent_tuple[3]
+    rsi = _tt_rsi(basics['closes'], 14) if basics else 50.0
+    if intent in (ACC, SHK):
+        st = BUY
+    elif intent in (DIS, PUL):
+        st = RTS
+    else:
+        st = None
+    extra = extra or {}
+    patterns = extra.get('patterns') or []
+    news_score = int(extra.get('news_score') or 0)
+    blocked = bool(extra.get('blocked'))
+    blocked_reason = extra.get('blocked_reason') or ''
+    ov = extra.get('overseas') or 'NEUTRAL'
+    tr = extra.get('trend') or 'NEUTRAL'
+    slot_scale = float(extra.get('slot_scale') or 1.0)
+    score = 50
+    bd = []
+    _iw = INST_SCALE
+    if st == BUY and intent in (ACC, SHK):
+        score += int(round(20 * _iw))
+        bd.append('机构+' + str(int(round(20 * _iw))) + '(' + _cn_intent(intent) + ')')
+    elif st == RTS and intent == DIS:
+        score += int(round(20 * _iw))
+        bd.append('机构+' + str(int(round(20 * _iw))) + '(出货)')
+    elif st == RTS and intent == PUL:
+        score -= int(round(30 * _iw))
+        bd.append('机构-' + str(int(round(30 * _iw))) + '(拉升中勿卖)')
+    elif st == BUY and intent == DIS:
+        score -= int(round(15 * _iw))
+        bd.append('机构-' + str(int(round(15 * _iw))) + '(出货勿接)')
+    elif st == RTS and intent in (ACC, SHK):
+        score -= int(round(15 * _iw))
+        bd.append('机构-' + str(int(round(15 * _iw))) + '(吸货勿卖)')
+    elif intent == NEU:
+        bd.append('机构0(意图不明)')
+    has_bull = False
+    has_bear = False
+    for p in patterns:
+        if p.get('direction') == 'BULLISH':
+            has_bull = True
+        if p.get('direction') == 'BEARISH':
+            has_bear = True
+    if st == BUY and has_bull:
+        score += 15
+        bd.append('K线+15(看多形态)')
+    elif st == RTS and has_bear:
+        score += 15
+        bd.append('K线+15(看空形态)')
+    elif st == BUY and has_bear:
+        score -= 10
+        bd.append('K线-10(看空形态)')
+    elif st == RTS and has_bull:
+        score -= 10
+        bd.append('K线-10(看多形态)')
+    if ov == 'BULLISH':
+        if st == BUY:
+            score += 10
+            bd.append('外盘+10(多头)')
+        else:
+            score -= 5
+            bd.append('外盘-5(多头反T)')
+    elif ov == 'BEARISH':
+        if st == RTS:
+            score += 10
+            bd.append('外盘+10(空头)')
+        else:
+            score -= 15
+            bd.append('外盘-15(空头正T)')
+    if blocked:
+        score -= 20
+        bd.append('新闻-20(黑名单)')
+    elif news_score > 60:
+        score += 5
+        bd.append('新闻+5(正面)')
+    if st == BUY and 30.0 <= rsi <= 50.0:
+        score += 10
+        bd.append('技术+10(RSI合理)')
+    elif st == RTS and 65.0 <= rsi <= 85.0:
+        score += 10
+        bd.append('技术+10(RSI超买)')
+    if basics and basics['avg_range'] < 0.015:
+        score -= 10
+        bd.append('技术-10(振幅不足)')
+    if tr == 'BEARISH' and st == BUY:
+        score -= 10
+        bd.append('大盘-10(空头正T)')
+    elif tr == 'BULLISH' and st == RTS:
+        score -= 10
+        bd.append('大盘-10(多头反T)')
+    # (9) 商品链（期货/库存，2026-10-07 新增）：周期/资源票吃期现联动
+    try:
+        import _commodity_chain as _cc
+        _cd, _cr = _cc.t_adjust(st or '', h.get('sector', ''), name,
+                                extra.get('commodity_snap'))
+        if _cd:
+            score += _cd
+            bd.append('商品链' + format(_cd, '+d') + '(' + _cr + ')')
+    except Exception:
+        pass
+    # (10) 港股板块联动（2026-10-07 新增）：港股与 A股同源，板块涨跌映射到 A股
+    try:
+        import _hk_sectors as _hk
+        _hd, _hr = _hk.hk_t_adjust(st or '', h.get('sector', ''), name,
+                                   extra.get('hk_snap'))
+        if _hd:
+            score += _hd
+            bd.append('港股' + format(_hd, '+d') + '(' + _hr + ')')
+    except Exception:
+        pass
+    raw_conf = max(0.0, min(1.0, score / 100.0))
+    conf = max(0.0, min(1.0, raw_conf * slot_scale))
+    priority = 'HIGH' if conf >= 0.7 else ('MEDIUM' if conf >= 0.5 else 'LOW')
+    action = '观望'
+    if st is not None and conf >= MIN_CONF and not blocked:
+        if st == BUY:
+            action = '正T(低吸高抛·先买后卖)'
+        else:
+            action = '反T(高抛低吸·先卖后买)'
+    lo, hi, amp, buy_tiers, sell_tiers = _tt_predict_tiers(_tt_full(code), asof, snaps)
+    pname = patterns[0]['patternName'] if patterns else ''
+    note = '机构意图:' + _cn_intent(intent) + '(' + reason + '); K线:' + (pname or '无')
+    if blocked_reason:
+        note = note + '; ' + blocked_reason
+    note = note + '; 打分:' + (', '.join(bd) if bd else '无加减')
+    return {
+        'code': code, 'name': name, 'qty': qty, 'action': action,
+        'signalType': st or 'NONE', 'intent': intent, 'strong': strong,
+        'score': score, 'confidence': round(conf, 2), 'priority': priority,
+        'signal_cn': _cn_signal(st or 'NONE'), 'intent_cn': _cn_intent(intent),
+        'priority_cn': _cn_priority(priority),
+        'klinePattern': pname, 'newsScore': news_score,
+        'range_low': round(lo, 2), 'range_high': round(hi, 2), 'amp_pct': round(amp, 2),
+        'buy_tiers': [round(x, 2) for x in buy_tiers],
+        'sell_tiers': [round(x, 2) for x in sell_tiers],
+        'note': note,
+    }
+
+
+def _tt_render(results, asof, slot_label=''):
+    P = chr(37)
+    L = []
+    L.append('持仓做T定性建议 ' + str(asof) + ('（' + slot_label + '）' if slot_label else ''))
+    L.append('口径与 APK t_trade_pipeline.xml 一致：基准50分 + 机构意图/K线/外盘/新闻/技术/大盘 加减')
+    L.append('正T=低位吸筹冲高抛；反T=高位派发回落接；按区间低吸档/高抛档挂单')
+    L.append('')
+    if not results:
+        L.append('（无持仓或无K线数据）')
+        return '\n'.join(L)
+    for r in results:
+        L.append(r['name'] + '(' + r['code'] + ') x' + str(r['qty']) + '  -> ' + r['action'])
+        L.append('  ' + str(r.get('priority_cn') or r['priority']) + '优先级 置信'
+                 + str(r['confidence']) + ' 得分' + str(r['score'])
+                 + ' 机构意图' + str(r.get('intent_cn') or r['intent'])
+                 + ' 形态' + (str(r['klinePattern']) or '无'))
+        L.append('  区间 ' + str(r['range_low']) + '~' + str(r['range_high']) + '  振幅' + str(r['amp_pct']) + P)
+        L.append('  低吸 ' + '/'.join(str(x) for x in r['buy_tiers'])
+                 + '   高抛 ' + '/'.join(str(x) for x in r['sell_tiers']))
+        L.append('  ' + r['note'])
+        L.append('')
+    return '\n'.join(L)
+
+def _tt_stage(ctx, key):
+    try:
+        return ctx.stage_outputs.get(key)
+    except Exception:
+        return None
+
+
+def _tt_is_ttrade(ctx):
+    return bool(_tt_stage(ctx, 't_hold'))
+
+
+def _tt_fallback(ctx, node, inputs):
+    """非做T链（选股主线）：回退到 usecase_pipeline 原有透传，行为不变。"""
+    try:
+        import usecase_pipeline as up
+        fn = getattr(up, '_passthrough', None)
+        if fn:
+            return fn(ctx, node, inputs)
+    except Exception:
+        pass
+    return None
+
+
+def _tt_n_holdings_load(ctx, node, inputs):
+    holdings = _tt_load_holdings()
+    data = []
+    for h in holdings:
+        snaps = _tt_snaps(h['code'])
+        data.append({'code': h['code'], 'name': h['name'], 'qty': h['qty'], 'sector': h.get('sector', ''),
+                     'basics': _tt_basics(snaps, 20),
+                     'snaps': snaps[-20:] if len(snaps) >= 20 else snaps})
+    ctx.stage('t_hold', data)
+    return data
+
+
+def _tt_n_inst_intent(ctx, node, inputs):
+    holds = _tt_stage(ctx, 't_hold') or []
+    out = {}
+    for h in holds:
+        it = _tt_inst_intent(h.get('snaps', []), h.get('basics'))
+        out[h['code']] = {'intent': it[0], 'direction': it[1], 'strong': it[2], 'reason': it[3]}
+    ctx.stage('t_inst', out)
+    return out
+
+
+def _tt_n_candle_pattern(ctx, node, inputs):
+    holds = _tt_stage(ctx, 't_hold')
+    if not holds:
+        return _tt_fallback(ctx, node, inputs)
+    nid = getattr(node, 'id', None) or 't_kline'
+    m = {}
+    for h in holds:
+        m[h['code']] = _tt_detect_patterns(h.get('snaps', []), 12)
+    ctx.stage(nid, m)
+    # PC 执行器（UseCaseRunner.run）会用节点返回值覆盖 stage[node_id]，
+    # 故这里必须返回形态映射本身；APK 是节点自写 stageOutput、执行器不覆盖，
+    # 所以 APK 可以 return input —— 这是双端执行器差异，勿照抄 APK。
+    return m
+
+
+def _tt_n_news_strength(ctx, node, inputs):
+    if not _tt_is_ttrade(ctx):
+        return _tt_fallback(ctx, node, inputs)
+    nid = getattr(node, 'id', None) or 't_news'
+    sc = _TT_ENV.get('news_score')
+    if sc is None:
+        sc = _tt_news_strength()
+    ctx.stage(nid, int(sc))
+    return int(sc)
+
+
+def _tt_n_news_guard(ctx, node, inputs):
+    holds = _tt_stage(ctx, 't_hold')
+    if not holds:
+        return _tt_fallback(ctx, node, inputs)
+    nid = getattr(node, 'id', None) or 't_nguard'
+    snaps_map = {}
+    for h in holds:
+        snaps_map[h['code']] = h.get('snaps', [])
+    nm = {}
+    for h in holds:
+        nm[h['code']] = h.get('name', '')
+    res = _tt_news_guard([h['code'] for h in holds], snaps_map, nm)
+    ctx.stage(nid, res)
+    blocked = {}
+    for c in res['blockedCodes']:
+        blocked[c] = [res['blockedReasons'].get(c, '黑名单')]
+    ctx.stage('t_nguard_blocked', blocked)
+    return res
+
+
+def _tt_n_signal_synthesize(ctx, node, inputs):
+    holds = _tt_stage(ctx, 't_hold') or []
+    intents = _tt_stage(ctx, 't_inst') or {}
+    candles = _tt_stage(ctx, 't_kline') or {}
+    news_score = _tt_stage(ctx, 't_news')
+    if news_score is None:
+        news_score = _TT_ENV.get('news_score') or 0
+    guard_blocked = _tt_stage(ctx, 't_nguard_blocked') or {}
+    asof = _TT_ENV.get('asof') or getattr(ctx, 'asof', None) or _tt_next_trade_date()
+    out = []
+    for h in holds:
+        it = intents.get(h['code']) if isinstance(intents, dict) else None
+        intent_t = (it['intent'], it.get('direction'), it.get('strong', False), it.get('reason', '')) if it else (NEU, NEU, False, '无')
+        br = ''
+        if h['code'] in guard_blocked:
+            v = guard_blocked.get(h['code'])
+            br = v[0] if isinstance(v, list) else str(v)
+        extra = {
+            'patterns': candles.get(h['code']) or [],
+            'news_score': news_score,
+            'blocked': h['code'] in guard_blocked,
+            'blocked_reason': br,
+            'overseas': _TT_ENV.get('overseas', 'NEUTRAL'),
+            'trend': _TT_ENV.get('trend', 'NEUTRAL'),
+            'slot_scale': _TT_ENV.get('slot_scale', 1.0),
+        }
+        rec = _tt_synthesize({'code': h['code'], 'name': h['name'], 'qty': h.get('qty', 0), 'sector': h.get('sector', '')},
+                             h.get('basics'), intent_t, h.get('snaps', []), asof, extra)
+        out.append(rec)
+    ctx.stage('t_synth', out)
+    return out
+
+
+def _tt_n_recommend_save(ctx, node, inputs):
+    recs = _tt_stage(ctx, 't_synth') or []
+    asof = _TT_ENV.get('asof') or _tt_next_trade_date()
+    _TT_LAST['date'] = asof
+    _TT_LAST['recommendations'] = recs
+    try:
+        data = {'date': asof, 'recommendations': recs}
+        json.dump(data, open(os.path.join(ROOT, 'data', 't_trade_recommendations.json'), 'w', encoding='utf-8'),
+                  ensure_ascii=False, indent=2)
+    except Exception as e:
+        sys.stderr.write('t_recommend_save failed: ' + str(e) + '\n')
+    ctx.stage('t_recos', recs)
+    return recs
+
+
+def _tt_n_trade_eval(ctx, node, inputs):
+    return _tt_n_signal_synthesize(ctx, node, inputs)
+
+
+MODULES = {
+    't_holdings_load': _tt_n_holdings_load,
+    't_inst_intent': _tt_n_inst_intent,
+    't_signal_synthesize': _tt_n_signal_synthesize,
+    't_recommend_save': _tt_n_recommend_save,
+    't_trade_eval': _tt_n_trade_eval,
+    'candle_pattern': _tt_n_candle_pattern,
+    'news_strength': _tt_n_news_strength,
+    'news_guard': _tt_n_news_guard,
+}
+
+
+def register_t_trade_modules(target=None):
+    import usecase_pipeline as up
+    reg = target if target is not None else getattr(up, 'NODE_IMPLS', None)
+    if reg is None:
+        reg = {}
+        up.NODE_IMPLS = reg
+    for name, fn in MODULES.items():
+        reg[name] = fn
+    return reg
+
+def _tt_usecases_dir():
+    p = os.path.join(ROOT, 'app', 'src', 'main', 'assets', 'usecases')
+    return p if os.path.isdir(p) else None
+
+
+def run_t_trade(asof=None):
+    """直接计算（不经 DAG）。"""
+    if not asof:
+        asof = _tt_next_trade_date()
+    holdings = _tt_load_holdings()
+    scale, slabel = _tt_slot_scale()
+    ov, tr = _tt_market_ctx()
+    news_score = _tt_news_strength()
+    items = _tt_news_items()
+    snaps_map = {}
+    for h in holdings:
+        snaps_map[h['code']] = _tt_snaps(h['code'])
+    name_map = {}
+    for h in holdings:
+        name_map[h['code']] = h.get('name', '')
+    guard = _tt_news_guard([h['code'] for h in holdings], snaps_map, name_map, items)
+    results = []
+    for h in holdings:
+        snaps = snaps_map.get(h['code']) or []
+        if not snaps:
+            continue
+        basics = _tt_basics(snaps, 20)
+        it = _tt_inst_intent(snaps, basics)
+        extra = {
+            'patterns': _tt_detect_patterns(snaps, 12),
+            'news_score': news_score,
+            'blocked': h['code'] in guard['blockedCodes'],
+            'blocked_reason': guard['blockedReasons'].get(h['code'], ''),
+            'overseas': ov, 'trend': tr, 'slot_scale': scale,
+        }
+        results.append(_tt_synthesize(h, basics, it, snaps, asof, extra))
+    _tt_persist(asof, results)
+    return results, _tt_render(results, asof, slabel)
+
+
+def _tt_persist(asof, results):
+    _TT_LAST['date'] = asof
+    _TT_LAST['recommendations'] = results
+    try:
+        data = {'date': asof, 'recommendations': results}
+        json.dump(data, open(os.path.join(ROOT, 'data', 't_trade_recommendations.json'), 'w', encoding='utf-8'),
+                  ensure_ascii=False, indent=2)
+        json.dump(data, open(os.path.join(ROOT, 'data', 't_trade_recommendations_' + str(asof) + '.json'), 'w', encoding='utf-8'),
+                  ensure_ascii=False, indent=2)
+    except Exception as e:
+        sys.stderr.write('t_trade save failed: ' + str(e) + '\n')
+
+
+def run_t_trade_dag(asof=None):
+    """走与 APK 完全相同的 usecase（t_trade_usecase.xml → t_trade_pipeline.xml）。"""
+    udir = _tt_usecases_dir()
+    if udir and udir not in sys.path:
+        sys.path.insert(0, udir)
+    sp = os.path.join(ROOT, 'smalltools')
+    if sp not in sys.path:
+        sys.path.insert(0, sp)
+    import usecase_pipeline as up
+    register_t_trade_modules(getattr(up, 'NODE_IMPLS', None))
+    if not asof:
+        asof = _tt_next_trade_date()
+    scale, slabel = _tt_slot_scale()
+    ov, tr = _tt_market_ctx()
+    _TT_ENV.update({'asof': asof, 'slot_scale': scale, 'overseas': ov,
+                    'trend': tr, 'news_score': _tt_news_strength()})
+    try:
+        up.UseCaseRunner('t_trade').run()
+    except Exception as e:
+        sys.stderr.write('t_trade usecase run failed: ' + str(e) + '\n')
+    recs = _TT_LAST.get('recommendations') or []
+    if not recs:
+        return run_t_trade(asof)
+    return recs, _tt_render(recs, _TT_LAST.get('date') or asof, slabel)
+
+
+def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--push', action='store_true')
+    ap.add_argument('--asof', default=None)
+    ap.add_argument('--dag', action='store_true')
+    args = ap.parse_args()
+    if args.dag:
+        results, text = run_t_trade_dag(args.asof)
+    else:
+        results, text = run_t_trade(args.asof)
+    print(text)
+    if args.push:
+        asof = _TT_LAST.get('date') or _tt_next_trade_date()
+        tmp = os.path.join(ROOT, 'data', '_t_trade_push.txt')
+        open(tmp, 'w', encoding='utf-8').write(text)
+        cli = os.path.join(ROOT, 'smalltools', '_push_text_cli.py')
+        subprocess.run([sys.executable, cli, '--title', '持仓做T定性建议 ' + str(asof), '--file', tmp])
+
+
+if __name__ == '__main__':
+    main()

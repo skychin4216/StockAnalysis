@@ -247,3 +247,14 @@ external/**/*.tsbuildinfo
 external/**/dist/
 external/**/build/
 external/**/.git/
+
+# temp/scratch (e.g. data/kline_store.json.tmp ~213MB)
+*.tmp
+
+# runtime logs / push state / backtest scratch (not committed)
+data/_t_push*.txt
+data/_t_trade_push.txt
+data/_factor_snap.jsonl
+smalltools/_records/_bt_*.txt
+smalltools/_records/_daemon_log_relay.json
+smalltools/_records/_t_trade_push_state.json

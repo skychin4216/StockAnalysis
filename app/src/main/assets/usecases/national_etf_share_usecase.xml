@@ -19,7 +19,7 @@
   规则出处：E:\Android\work\dev\选股思路\national_flow_research.md、
              institutional_breakout_guide.md（§8 FundFlowAnalyzer）
 -->
-<usecase id="national_etf_share" name="国家队ETF份额动向">
+<usecase id="national_etf_share" name="国家队ETF份额动向" category="分析类">
   <description>宽基ETF份额(申赎) → 四象限(低位承接/高位派发) → 拐点买点卖点 + 时间点 → 汇金身份点名（市场级横幅，不选个股）</description>
   <steps>
     <pipeline ref="usecases/national_etf_share_pipeline.xml" name="national_etf_share_dag" />

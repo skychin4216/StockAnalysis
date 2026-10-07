@@ -14,7 +14,7 @@
   双端共用：APK UseCaseLoader 直接加载执行；usecase_pipeline.py 解析同一份 XML。
   参数全部在 pipeline XML（etf_pure_screen_pipeline.xml）。
 -->
-<usecase id="etf_pure_screen" name="纯ETF筛选">
+<usecase id="etf_pure_screen" name="纯ETF筛选" category="选股类">
   <description>ETF本体 RS绿转红+MACD+OBV+RSI6+250日回撤+流动性 → 底仓/正T/反T信号 + 离场参数（大盘三态自适应）</description>
   <steps>
     <pipeline ref="usecases/etf_pure_screen_pipeline.xml" name="etf_pure_screen_dag" />

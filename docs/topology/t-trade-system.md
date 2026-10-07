@@ -10,6 +10,87 @@
 > - 后台监控：`stock/database/AppBackgroundRunner.kt`（`monitorTTradeOpportunities`）
 > - 通知：`notification/TradeNotifier.kt`
 > - UI 展示：`strategy/trade/QuantFragmentBase.kt`（四周期Tab内做T面板）、`strategy/trade/RealHoldingQuantFragment.kt`（实仓Tab做T入口）
+> - **PC 端实现（2026-10-07）**：`smalltools/_t_trade_usecase.py`（与 APK 同一份 `t_trade_pipeline.xml`）
+
+---
+
+## 0. 这不是孤儿节点（2026-10-07 澄清，动这块前先读）
+
+本 pipeline 曾被误判为孤儿（Links 少 + 模块名搜不到显式调用方）。**它是活的**：
+
+**APK 调用链**
+
+```
+AppBackgroundRunner 启动 + 每 5 分钟
+  -> monitorTTradeOpportunities()
+  -> UseCaseLoader.run("t_trade")
+  -> t_trade_usecase.xml  的  <pipeline ref="usecases/t_trade_pipeline.xml">
+  -> t_trade_pipeline.xml（13 节点 DAG）
+```
+
+另有 `DagTradeExecutor.executeTTradePipeline()` 可直接执行。
+
+**PC 调用链**
+
+```
+守护 _publish_candidates.py
+  -> 15:20 收盘复盘 / 盘中选股轮 / 非交易时段 20:00
+  -> _t_trade_push_once()
+  -> smalltools/_t_trade_usecase.py -> UseCaseRunner("t_trade")（同一份 XML）
+```
+
+**为什么容易误判**：`t_bg`、`t_adaptive`、`t_import` 没有入边，按 Kahn 入度分层落在 Layer0。**无 Link 的孤儿节点并不是静默不执行**，而是照常跑（详见 `smalltools/_xml_graph_audit.py` 的 `NO_INPUT_MODULES` 说明）。
+
+### 双端实现对照
+
+- `t_holdings_load` / `t_inst_intent` / `t_signal_synthesize` / `t_recommend_save` / `t_trade_eval`
+  - APK：`TTradePipelineNodes.kt`
+  - PC：`_t_trade_usecase.py`，已注册进 `usecase_pipeline.NODE_IMPLS`
+- `candle_pattern`
+  - APK：`PipelineNodes.kt`（2026-10-07 修：做T链原本空转）
+  - PC：`_tt_n_candle_pattern`
+- `news_strength`
+  - APK：`QuantTradingPipeline.kt`（2026-10-07 修：原本算的是全市场新闻均值，与持仓无关）
+  - PC：`_tt_n_news_strength`
+- `news_guard`
+  - APK：`QuantTradingPipeline.kt`（2026-10-07 修：原本空转，且未写 `t_nguard_blocked`）
+  - PC：`_tt_n_news_guard`
+
+**双端执行器差异（踩过坑，勿照抄）**
+
+- APK：节点自己 `context.setStageOutput(nodeId, x)`，执行器**不**用返回值覆盖。
+- PC：`UseCaseRunner.run()` 先 `out = fn(...)` 再 `ctx.stage(nid, out)`，**会用返回值覆盖** `stage[nid]`。
+  - 故 PC 节点必须 return 想 stage 的值；照抄 APK 的 `return input` 会把刚写的内容冲掉（曾导致 K 线形态列恒为「无」）。
+
+### 已修的三个历史 bug（2026-10-07，双端同步）
+
+1. APK 做T链里 `candle_pattern` / `news_strength` / `news_guard` **空转**：`t_hold` 输出 `THoldingsData`，不匹配 `MergedSignalPool` / `Set` / `List`，直接 return，从不调用 detector。已改为识别 `THoldingsData.stockCodes`。
+2. `TSignalSynthesizeNode` 读 `t_nguard_blocked`，但全仓库**无节点写入该 key**，导致新闻黑名单的 `-20` 分与正T阻断恒定不生效。已由 `NewsGuardNode` 补写。
+3. PC 侧新闻黑名单曾用「全局新闻 blob」判断，一条新闻含「调查」就把全部持仓拦成观望。已改为按个股名称 / 代码命中。
+
+### 合成口径（双端一致）
+
+基准 50 分，逐项加减：机构意图 +20 / -15 / -30、K线形态 +15 / -10、外盘 +10 / -5 / -15、新闻 +5 或黑名单 -20、技术 +10 / -10、日内冰点沸点 ±15 / -10（PC 无分时记 0）、大盘 -10、时段系数。
+`confidence = score/100 × 时段系数`，`minConfidence = 0.3`；`priority`：HIGH ≥ 0.7，MEDIUM ≥ 0.5，其余 LOW。
+
+### K线形态来源（勿另写简化版）
+
+优先复用项目内已与 APK 同口径的实现：
+
+1. `usecase_pipeline._near_pattern_tail` —— 逐条镜像 APK `CandlePatternDetector` 对 `takeLast(6)` 的判定（12 条经典形态，强度与 APK 一致）。
+2. `smalltools/_reversal_patterns.detect` —— 项目内底部反转库（双锤子 / 早晨之星 / 看涨吞没 / 底部岛形 / V形底 / 圆弧底），补齐 APK 需 30 根以上才触发的复杂形态；**仅在近端形态无命中时才追加**，避免两个来源同时给出多空，造成「展示看跌、打分却按看多加 15」的自相矛盾。
+3. 两者都不可用才回退 `_tt_detect_patterns_builtin`。
+
+> APK 全量形态库见 `CandlePatternDetector.kt`（17 基础 + 13 复杂 = 30 个形态；复杂形态需 ≥30 根，头肩 / 杯柄建议 ≥35 根）。「K线趋势 → 趋势图」页用的是 `TrendPatternEngine`（SAR 状态机 + 4 类形态），图谱见 `assets/trend_charts/index.html`，二者不是同一套。
+
+### 推送节奏（PC）
+
+- 交易日盘中：随选股轮评估，节流 60 分钟 + 建议变化才推（避免刷屏）
+- 交易日 15:20：必推次日 T-1 计划（`force=True`）
+- 非交易日 / 夜间：每日 20:00 后一次（rhythm 标记 `tplan`）
+
+APK 是每 5 分钟监控（设备端执行），PC 是出计划，故降频。
+
 
 ---
 

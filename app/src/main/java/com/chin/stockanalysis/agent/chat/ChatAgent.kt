@@ -184,11 +184,13 @@ class ChatAgent(context: Context) : AgentBase(
                         com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.QUICK -> com.chin.stockanalysis.agent.core.AnalysisMode.QUICK
                         com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.DEEP -> com.chin.stockanalysis.agent.core.AnalysisMode.DEEP
                         com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.EXPERT -> com.chin.stockanalysis.agent.core.AnalysisMode.EXPERT
+                        com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.AGENT -> com.chin.stockanalysis.agent.core.AnalysisMode.EXPERT
                     }
                     val modeLabel = when (analysisMode) {
                         com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.QUICK -> "⚡ 快速分析"
                         com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.DEEP -> "🔍 多 agent 流水线深度分析"
                         com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.EXPERT -> "📊 个股全周期深度分析"
+                        com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.AGENT -> "🤖 智能体共识分析"
                     }
 
                     if (entities.size == 1) {

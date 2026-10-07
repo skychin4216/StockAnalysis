@@ -61,6 +61,11 @@ class AgentTabFragment : Fragment() {
         // 长摁智能体控件进入 → 打开即进入多组合选择模式
         if (arguments?.getBoolean(ARG_START_COMBO, false) == true) {
             toggleComboMode()
+        } else if (arguments?.getBoolean(ARG_RUN_DEFAULT_COMBO, false) == true) {
+            // 单击智能体 → 直接用默认组合（1-5+D+F/卖水人）跑多智能体共识
+            selectedIds.clear()
+            selectedIds.addAll(DEFAULT_COMBO_IDS)
+            openComboChat()
         }
     }
 
@@ -446,6 +451,7 @@ class AgentTabFragment : Fragment() {
 
     companion object {
         const val ARG_START_COMBO = "start_combo"
+        const val ARG_RUN_DEFAULT_COMBO = "run_default_combo"
         private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
         private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
     }

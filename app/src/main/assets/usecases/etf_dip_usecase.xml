@@ -14,7 +14,7 @@
   assets/usecases 的 Python 引擎）解析同一份 XML —— 任何一端只改 XML，双端行为自动同源。
   规则出处：smalltools/_etf_buy.py v0.3（OOS 11/11 全胜，FULL 55 笔 85.5%）。
 -->
-<usecase id="etf_dip" name="ETF低位低吸">
+<usecase id="etf_dip" name="ETF低位低吸" category="选股类">
   <description>本地ETF缓存 → 沪深300结构多头门控 → dip_buy v0.3信号扫描 → 离场参数打包（13只池，与PC同XML同源）</description>
   <steps>
     <pipeline ref="usecases/etf_dip_pipeline.xml" name="etf_dip_dag" />

@@ -8,7 +8,7 @@
   执行结果 stageOutputs 播种给四周期专属 pipeline（ultra_short_period 等），
   避免每个周期重复执行公共研判（旧版一键建仓会重复 4 次）。
 -->
-<usecase id="common" name="一键建仓公共研判">
+<usecase id="common" name="一键建仓公共研判" category="分析类">
   <description>市场公共研判（大盘→风格→板块）→ 选股公共数据准备（股票池/自适应参数/风控）</description>
   <steps>
     <pipeline ref="usecases/market_rotation_pipeline.xml" name="市场公共研判（大盘→风格→板块）" />

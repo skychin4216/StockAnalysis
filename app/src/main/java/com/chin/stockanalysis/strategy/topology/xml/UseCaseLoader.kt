@@ -71,7 +71,8 @@ object UseCaseLoader {
                     name = config.name,
                     description = config.description,
                     stepCount = config.steps.size,
-                    fileName = fileName
+                    fileName = fileName,
+                    category = config.category
                 )
             }
     }
@@ -710,7 +711,8 @@ object UseCaseLoader {
         val name: String,
         val description: String,
         val stepCount: Int,
-        val fileName: String
+        val fileName: String,
+        val category: String = ""
     )
 
     data class PipelineInfo(

@@ -266,7 +266,17 @@ class HotNewsFragment : Fragment() {
             }
             val kw = GLOBAL_KEYWORDS
             val filtered = all.filter { nf ->
-                kw.any { k -> nf.tags.contains(k, ignoreCase = true) || nf.sector.contains(k, ignoreCase = true) || nf.title.contains(k, ignoreCase = true) }
+                // 国际视野源：GlobalNewsCollector 写 source=global_news、tags 含 政经/名人/国际，直接纳入
+                val fromGlobal = nf.source.equals("global_news", ignoreCase = true) ||
+                    nf.tags.contains("国际", ignoreCase = true) ||
+                    nf.tags.contains("政经", ignoreCase = true) ||
+                    nf.tags.contains("名人", ignoreCase = true)
+                if (fromGlobal) return@filter true
+                // 2026-10-07 修：A股概念板块（如「苹果概念」「特斯拉概念」「黄金概念」）是 A 股口径，
+                // 不能因为关键词里含 苹果/特斯拉/黄金/原油 就被当成国际新闻塞进国际视野，
+                // 否则国际视野会被 A 股板块新闻占满（此前只剩「苹果概念」就是这么来的）。
+                if (nf.sector.endsWith("概念") || nf.sector.endsWith("板块")) return@filter false
+                kw.any { k -> nf.tags.contains(k, ignoreCase = true) || nf.title.contains(k, ignoreCase = true) }
             }.sortedByDescending { it.newsDate }
             withContext(Dispatchers.Main) {
                 if (!showingGlobal) return@withContext

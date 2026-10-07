@@ -14,7 +14,7 @@
 
   规则/参数全部在 pipeline XML（sector_ambush_pipeline.xml），改参数只改那一处。
 -->
-<usecase id="sector_ambush" name="热门板块埋伏">
+<usecase id="sector_ambush" name="热门板块埋伏" category="埋伏类">
   <description>板块热度Top5 → 2~3连阳+多头+主力埋伏(梯量/OBV/洗盘)扫描 → 离场参数打包</description>
   <steps>
     <pipeline ref="usecases/sector_ambush_pipeline.xml" name="sector_ambush_dag" />

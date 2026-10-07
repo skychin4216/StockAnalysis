@@ -11,8 +11,10 @@ codebuddy 想控制/监控就得各自 shell out 到 PS，容易出现三套实�
     codebuddy（stock-daemon skill）─┼→  python smalltools/_daemon_ctl.py <cmd>
     命令行手工排查              ─┘
 
-## 守护清单（与 daemon_start.ps1 完全一致）
+## 守护清单（python 控制层权威；daemon_start.ps1 为兼容封装）
 
+    data_api        -m autoquant.data_service          本机远程控制 API（:8888，relay 调用）
+    relay           -m autoquant.relay_worker          APK↔PC 命令中继（COS 轮询，对话/guard/status）
     publish         _publish_candidates.py --daemon     盘段推送（选股/情报/复盘）
     scan            _market_scan.py --daemon            盘中情报扫描（快讯/研报）
     holdings_flow   _holdings_flow_daemon.py --daemon   持仓/板块资金流监控
@@ -53,6 +55,10 @@ STALE_MIN = 20          # 心跳超时（分钟）
 TAIL_LINES = 30
 
 DAEMONS = [
+    {"name": "data_api", "module": "autoquant.data_service", "args": [],
+     "desc": "本机远程控制 API（:8888，relay_worker 调用）"},
+    {"name": "relay", "module": "autoquant.relay_worker", "args": [],
+     "desc": "APK↔PC 命令中继（COS 轮询，对话/guard/status）"},
     {"name": "publish", "script": "_publish_candidates.py", "args": ["--daemon"],
      "desc": "盘段推送（选股/情报/复盘）"},
     {"name": "scan", "script": "_market_scan.py", "args": ["--daemon"],
@@ -63,6 +69,8 @@ DAEMONS = [
      "desc": "手机桥（与 scan 强依赖）"},
     {"name": "responder", "script": "_msg_responder.py", "args": ["--daemon"],
      "desc": "APK消息常驻应答（秒级ACK+AI分析）"},
+    {"name": "log_relay", "script": "_daemon_log_relay.py", "args": [],
+     "desc": "PC守护日志 → APK远程日志Tab中继"},
 ]
 BY_NAME = {d["name"]: d for d in DAEMONS}
 ALIAS = {"holdings": "holdings_flow", "holding_flow": "holdings_flow"}
@@ -201,45 +209,132 @@ def status_all(stale_min=None):
     return [status_of(d, lim) for d in DAEMONS]
 
 
+def _proc_alive_for(d):
+    """进程去重：扫描运行中 python 进程，按 module/script 命令行匹配本守护实例。
+
+    手动启动的同名进程（无 pid 文件）也视为「在运行」，避免 `restart all`
+    重复拉起导致端口冲突 / 双份 COS 轮询。返回已存在 pid，无则 None。
+    """
+    key = d.get("module") or os.path.basename(d["script"])
+    try:
+        import psutil
+    except Exception:                                            # noqa: BLE001
+        return None
+    for p in psutil.process_iter(["pid", "cmdline"]):
+        try:
+            cl = " ".join(p.info.get("cmdline") or [])
+        except Exception:                                        # noqa: BLE001
+            continue
+        if key in cl and _alive(p.info["pid"]):
+            return p.info["pid"]
+    return None
+
+
+import contextlib
+
+try:
+    import msvcrt  # Windows 文件锁（跨进程串行）
+except Exception:                                            # noqa: BLE001
+    msvcrt = None
+
+
+def _lock_file(tag):
+    return os.path.join(HERE, "_daemon_%s.lock" % tag)
+
+
+@contextlib.contextmanager
+def _spawn_lock(tag):
+    """跨进程串行锁：防止多个 `start all` 并发执行时重复拉起同一守护（竞态会产生双进程）。
+
+    获取锁失败（被其他 start 进程持有）→ 放行为「跳过」，避免重复 spawn。
+    非 Windows / 锁文件不可用 → 降级为放行（不阻断启动）。
+    """
+    if msvcrt is None:
+        yield True
+        return
+    try:
+        f = open(_lock_file(tag), "a+")
+    except Exception:                                        # noqa: BLE001
+        yield True
+        return
+    try:
+        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        yield True
+    except Exception:                                        # noqa: BLE001
+        yield False
+    finally:
+        try:
+            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+        except Exception:                                    # noqa: BLE001
+            pass
+        f.close()
+
+
 def start_one(d):
     tag = d["name"]
     if _alive(_read_pid(tag)):
         return {"name": tag, "ok": True, "msg": "已在运行"}
-    script = os.path.join(HERE, d["script"])
-    if not os.path.exists(script):
-        return {"name": tag, "ok": False, "msg": "脚本不存在: %s" % script}
-    log = _log_file(tag)
-    try:
-        with open(log, "ab") as f:
-            f.write(("\n=== %s 启动 %s ===\n" % (
-                tag, dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))).encode("utf-8"))
-            # 2026-09-20：COS 域名在本机 TLS 层**时好时坏**（证书链被安全软件/网络设备
-            # 替换，表现为 `SSL CERTIFICATE_VERIFY_FAILED: Hostname mismatch`）——
-            # 实测同一份代码不同时段结果不同，与业务代码无关。
-            # 守护统一注入 COS_INSECURE_TLS=1，让 cos_utils 跳过证书校验；
-            # 否则 bridge / relay / 推送会间歇性断（典型现象：图片能发、文字发不出）。
-            # 外部若已显式设置该变量则以外部为准（便于临时恢复严格校验）。
-            _env = {**os.environ}
-            _env.setdefault("COS_INSECURE_TLS", "1")
-            p = subprocess.Popen([sys.executable, "-u", script] + list(d["args"]),
-                                 cwd=HERE, stdout=f, stderr=subprocess.STDOUT,
-                                 env=_env,
-                                 creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP
-                                                if os.name == "nt" else 0))
+    # 进程去重：接管手动启动的同名进程（写 pid 文件，下次 stop/restart 能管到）
+    existing = _proc_alive_for(d)
+    if existing:
         with open(_pid_file(tag), "w", encoding="utf-8") as f:
-            f.write(str(p.pid))
-        # 记录启动时间 → status 用它做「代码比进程新吗」的粗判（覆盖所有守护，
-        # 无需逐个改造）。精确判定由守护自己调 _codeguard.snapshot() 提供。
+            f.write(str(existing))
         try:
             with open(_meta_file(tag), "w", encoding="utf-8") as f:
-                json.dump({"pid": p.pid, "started_at": time.time(),
+                json.dump({"pid": existing, "started_at": time.time(),
                            "started_str": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                           "script": d["script"]}, f, ensure_ascii=False)
+                           "script": d.get("module") or d["script"],
+                           "took_over": True}, f, ensure_ascii=False)
         except Exception:                                        # noqa: BLE001
             pass
-        return {"name": tag, "ok": True, "pid": p.pid, "msg": "已启动"}
-    except Exception as e:  # noqa: BLE001
-        return {"name": tag, "ok": False, "msg": "启动失败: %s" % e}
+        return {"name": tag, "ok": True, "pid": existing, "msg": "已在运行(接管)"}
+    # 跨进程串行锁：防止并发 start 重复拉起（竞态会产生双进程）
+    with _spawn_lock(tag) as _locked:
+        if not _locked:
+            return {"name": tag, "ok": True, "msg": "其他 start 进行中，跳过"}
+        # 锁内复核：获取锁的间隙可能已被别的实例拉起
+        if _alive(_read_pid(tag)) or _proc_alive_for(d):
+            return {"name": tag, "ok": True, "msg": "已在运行(锁内复核)"}
+        if "module" in d:
+            cmd = [sys.executable, "-u", "-m", d["module"]] + list(d["args"])
+            cwd = os.path.join(ROOT, "AutoQuant")
+        else:
+            script = os.path.join(HERE, d["script"])
+            if not os.path.exists(script):
+                return {"name": tag, "ok": False, "msg": "脚本不存在: %s" % script}
+            cmd = [sys.executable, "-u", script] + list(d["args"])
+            cwd = HERE
+        log = _log_file(tag)
+        try:
+            with open(log, "ab") as f:
+                f.write(("\n=== %s 启动 %s ===\n" % (
+                    tag, dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))).encode("utf-8"))
+                # 2026-09-20：COS 域名在本机 TLS 层**时好时坏**（证书链被安全软件/网络设备
+                # 替换，表现为 `SSL CERTIFICATE_VERIFY_FAILED: Hostname mismatch`）——
+                # 实测同一份代码不同时段结果不同，与业务代码无关。
+                # 守护统一注入 COS_INSECURE_TLS=1，让 cos_utils 跳过证书校验；
+                # 否则 bridge / relay / 推送会间歇性断（典型现象：图片能发、文字发不出）。
+                # 外部若已显式设置该变量则以外部为准（便于临时恢复严格校验）。
+                _env = {**os.environ}
+                _env.setdefault("COS_INSECURE_TLS", "1")
+                p = subprocess.Popen(cmd, cwd=cwd, stdout=f, stderr=subprocess.STDOUT,
+                                     env=_env,
+                                     creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP
+                                                    if os.name == "nt" else 0))
+            with open(_pid_file(tag), "w", encoding="utf-8") as f:
+                f.write(str(p.pid))
+            # 记录启动时间 → status 用它做「代码比进程新吗」的粗判（覆盖所有守护，
+            # 无需逐个改造）。精确判定由守护自己调 _codeguard.snapshot() 提供。
+            try:
+                with open(_meta_file(tag), "w", encoding="utf-8") as f:
+                    json.dump({"pid": p.pid, "started_at": time.time(),
+                               "started_str": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                               "script": d.get("module") or d["script"]}, f, ensure_ascii=False)
+            except Exception:                                        # noqa: BLE001
+                pass
+            return {"name": tag, "ok": True, "pid": p.pid, "msg": "已启动"}
+        except Exception as e:  # noqa: BLE001
+            return {"name": tag, "ok": False, "msg": "启动失败: %s" % e}
 
 
 def stop_one(d):
@@ -334,7 +429,7 @@ def main():
     a = ap.parse_args()
     if a.cmd == "list":
         for d in DAEMONS:
-            print("%-14s %-30s %s" % (d["name"], d["script"], d["desc"]))
+            print("%-14s %-30s %s" % (d["name"], d.get("module") or d["script"], d["desc"]))
         return
     if a.cmd == "status":
         print_status(status_all(a.stale_min), as_json=a.json)

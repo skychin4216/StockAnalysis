@@ -92,7 +92,7 @@ class StockSelectionSystemFragment : Fragment() {
             ).apply { setMargins(dp(12), dp(8), dp(12), 0) }
         }
         card.addView(TextView(requireContext()).apply {
-            text = (if (highlight) "🌟 " else "📊 ") + info.name + (if (highlight) "（豆包体系）" else "")
+            text = (if (highlight) "🌟 " else "📊 ") + info.name + (if (info.category.isNotBlank()) "  〔" + info.category + "〕" else "")
             textSize = 14f
             setTextColor(Color.parseColor("#1A1A2E"))
             setTypeface(null, android.graphics.Typeface.BOLD)

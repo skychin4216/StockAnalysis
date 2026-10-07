@@ -599,7 +599,7 @@ class CloudSyncManager(private val context: Context) {
             val dao = db.realPositionDao()
             val existing = dao.getByAccountAndCode(accountId, code)
             if (existing != null) {
-                dao.updatePosition(existing.id, qty, price, name, "", "", System.currentTimeMillis())
+                dao.updatePosition(existing.id, qty, price, name, "", "", existing.isCore, System.currentTimeMillis())
             } else {
                 dao.insert(
                     RealPositionEntity(

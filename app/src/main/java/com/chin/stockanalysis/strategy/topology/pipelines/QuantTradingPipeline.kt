@@ -462,7 +462,11 @@ class NewsStrengthNode(
                 return 50
             }
 
-            val signalCodes = pool.stockHits.keys
+            // 2026-10-07：做T链无 MergedSignalPool（t_hold 输出 THoldingsData），
+            // 此前 signalCodes 恒为空 -> related 退化成「全市场板块新闻」，与持仓无关。
+            // 这里回退用持仓代码做相关性过滤。
+            val tCodes = context.getStageOutput<THoldingsData>("t_hold")?.stockCodes?.toSet() ?: emptySet()
+            val signalCodes = if (pool.stockHits.isEmpty() && tCodes.isNotEmpty()) tCodes else pool.stockHits.keys
             val related = newsList.filter { it.stockCode in signalCodes || it.sector.isNotEmpty() }
 
             if (related.isEmpty()) {
@@ -824,7 +828,11 @@ class NewsGuardNode(
             is List<*> -> input.filterIsInstance<String>().toSet()
             else -> {
                 context.log(nodeId, "⚠ 未知输入类型: ${input::class.simpleName}，尝试从 context 读取")
-                context.getStageOutput<MergedSignalPool>("smart_money_filter")?.stockHits?.keys ?: emptySet()
+                context.getStageOutput<MergedSignalPool>("smart_money_filter")?.stockHits?.keys
+                    // 2026-10-07：做T链回退读 t_hold 的持仓代码（此前恒为空 -> 本节点空转，
+                    // 永远返回全空 NewsGuardResult，新闻黑名单形同虚设）
+                    ?: context.getStageOutput<THoldingsData>("t_hold")?.stockCodes?.toSet()
+                    ?: emptySet()
             }
         }
 
@@ -902,6 +910,14 @@ class NewsGuardNode(
             context.log(nodeId, "新闻拦截: ${blockedCodes.size} 只被拦截, " +
                 "技术过滤: ${technicalFilteredCodes.size} 只被过滤, " +
                 "最终通过: ${passedCodes.size} 只")
+
+            // 2026-10-07：TSignalSynthesizeNode 读的 key 是 "t_nguard_blocked"
+            // （Map<String, List<String>>），但全仓库此前无任何节点写入该 key，
+            // 导致「新闻 -20（黑名单）」与正T阻断恒不生效。这里补写。
+            context.setStageOutput(
+                "t_nguard_blocked",
+                blockedReasons.mapValues { (_, reason) -> listOf(reason) }
+            )
 
             NewsGuardResult(blockedCodes, blockedReasons, technicalFilteredCodes, passedCodes)
         } catch (e: Exception) {

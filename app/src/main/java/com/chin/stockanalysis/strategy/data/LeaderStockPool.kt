@@ -118,9 +118,21 @@ class LeaderStockPool(private val context: Context) {
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
         /** 加载配置（首次使用默认值） */
+        // 2026-10-07 性能：getAllConfigs() 会被逐只股票调用（自选/AI精选/备选池各跑一遍），
+        // 原实现每次都重读 SharedPreferences + 全量 org.json 解析，
+        // 列表越长越慢。这里按配置原文缓存解析结果。
+        private var _cfgCache: List<SectorConfig>? = null
+        private var _cfgJsonKey: String? = null
+        private var _cfgCacheTs: Long = 0L
+        private const val CFG_CACHE_TTL_MS = 60_000L
         fun loadConfigs(context: Context): MutableList<SectorConfig> {
             val prefs = getPrefs(context)
             val json = prefs.getString(KEY_CONFIGS, null)
+            if (_cfgJsonKey == json && _cfgCache != null
+                && (System.currentTimeMillis() - _cfgCacheTs) < CFG_CACHE_TTL_MS
+            ) {
+                return _cfgCache!!.toMutableList()
+            }
             return if (json != null) {
                 try {
                     parseConfigs(json)

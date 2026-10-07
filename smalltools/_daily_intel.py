@@ -668,6 +668,45 @@ def verdicts(snap):
         "PPI 电力+1.4%、用电用煤季节性增加，成本可传导",
         "煤价上行且电价联动", "煤价快速回落")
 
+    # ⑦ 港股板块联动（2026-10-07 新增：此前只参考美股+韩国，漏了港股）
+    try:
+        import _hk_sectors as _hks
+        _HK_TO_A = {"科技互联网": "半导体", "半导体": "半导体",
+                    "金融": "银行", "汽车": "汽车整车",
+                    "医药": "医药生物", "能源资源": "煤炭",
+                    "消费": "食品饮料", "地产": "房地产",
+                    "电讯公用": "通信服务"}
+        _hksnap = _hks.hk_sector_snapshot()
+        for _hn, _d in sorted(_hksnap.items(), key=lambda kv: -abs(kv[1]["pct"])):
+            _p = _d["pct"]
+            if abs(_p) < 2.0:
+                continue
+            _ab = _HK_TO_A.get(_hn)
+            if not _ab:
+                continue
+            add(_ab, "利好" if _p > 0 else "利空",
+                "中" if abs(_p) >= 3.0 else "弱",
+                "港股" + _hn + "板块 " + format(_p, "+.2f") + chr(37)
+                + "（" + str(_d["count"]) + "只权重股），同源资金指示 A股" + _ab,
+                "港股" + _hn + "继续走强", "港股" + _hn + "快速回落")
+            break
+    except Exception:
+        pass
+
+    # ⑧ 商品链（2026-10-07 新增：铜/镍等金属、煤炭等能源的期货与库存）
+    try:
+        import _commodity_chain as _cc
+        for _sec in ("煤炭", "有色/资源", "化工", "钢铁"):
+            _avg, _reason = _cc.chain_boost(_sec)
+            if not _reason or abs(_avg) < 2.0:
+                continue
+            add(_sec, "利好" if _avg > 0 else "利空",
+                "中" if abs(_avg) >= 3.0 else "弱",
+                _reason + "，期现联动" + _sec,
+                "相关期货继续走强", "相关期货回落 2" + chr(37) + "以上")
+    except Exception:
+        pass
+
     # 同板块正反冲突 → 保留强者并标注
     merged = {}
     for v in out:
@@ -890,6 +929,24 @@ def render_pre9_text(snap, verd, picks, slot):
         lines.append("  韩国权重股: " + " | ".join(
             "%s %s" % (r["name"], _fmt_pct(r["pct"])) for r in kr[:5]))
 
+    # 2026-10-07 新增：期货与库存速览 + 港股板块涨跌→A股映射
+    # （此前只参考美股+韩国，漏了港股；商品链补上铜/镍/煤炭等期现联动）
+    try:
+        import _macro_futures as _mf
+        _fl = _mf.render_futures()
+        if _fl:
+            lines.append("")
+            lines.extend(_fl)
+    except Exception:
+        pass
+    try:
+        import _hk_sectors as _hks
+        _hk_lines = _hks.render_lines()
+        if _hk_lines:
+            lines.append("")
+            lines.extend(_hk_lines)
+    except Exception:
+        pass
     # 二、利好利空板块
     lines.append("")
     lines.append("二、利好 / 利空板块判定")

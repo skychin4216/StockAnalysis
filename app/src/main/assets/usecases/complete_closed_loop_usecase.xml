@@ -19,7 +19,7 @@
 
   已在工作台“选股系统”Tab 中提供；也可用 UseCaseSelectorDialog 直接运行。
 -->
-<usecase id="complete_closed_loop" name="完整闭环交易系统（豆包体系）">
+<usecase id="complete_closed_loop" name="完整闭环交易系统（豆包体系）" category="选股类">
   <description>豆包全套系统化交易体系：大环境研判→板块轮动→财务量价AI严选→四大周期流水线闭环</description>
   <steps>
     <!-- 第一层 + 第二层：大盘环境研判 + 板块风格轮动 -->

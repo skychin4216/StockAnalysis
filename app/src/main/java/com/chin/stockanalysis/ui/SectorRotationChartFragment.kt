@@ -13,6 +13,9 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.chin.stockanalysis.stock.data.sources.EastMoneyHotSectorSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
@@ -107,14 +110,25 @@ class SectorRotationChartFragment : Fragment() {
                 }
 
                 val top = sectors.sortedByDescending { it.compositeScore }.take(25)
-                val html = buildHeatmapHtml(top)
+                // 10日/29日 涨跌幅 clist 接口不提供，需从板块日K推算（并行拉取，约 25 次）
+                statusTv.text = "正在计算板块 10日/29日 涨跌幅…"
+                val src = EastMoneyHotSectorSource()
+                val changes = coroutineScope {
+                    val ds = top.mapTo(mutableListOf()) { s ->
+                        async(Dispatchers.IO) { s.code to src.fetchBoardNdayChanges(s.code) }
+                    }
+                    ds.awaitAll().toMap()
+                }
+                val html = buildHeatmapHtml(top, changes)
                 withContext(Dispatchers.Main) {
                     if (!isAdded) return@withContext
                     webView?.loadDataWithBaseURL(
                         "file:///android_asset/", html, "text/html", "UTF-8", null
                     )
+                    val hasNday = changes.values.any { it.first != 0.0 || it.second != 0.0 }
                     statusTv.text =
-                        "共 ${top.size} 个板块 | 来源：东方财富实时行情（颜色=涨跌幅，红涨绿跌）"
+                        "共 ${top.size} 个板块 | 来源：东方财富实时行情（颜色=涨跌幅，红涨绿跌）" +
+                            if (hasNday) " | 含 10日/20日" else "（10日/20日 行情获取失败，仅今日/5日）"
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
@@ -129,13 +143,16 @@ class SectorRotationChartFragment : Fragment() {
     private fun escapeHtml(s: String): String =
         s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
-    private fun buildHeatmapHtml(rows: List<EastMoneyHotSectorSource.HotSector>): String {
+    private fun buildHeatmapHtml(
+        rows: List<EastMoneyHotSectorSource.HotSector>,
+        changes: Map<String, Pair<Double, Double>>
+    ): String {
         val cols = listOf("今日", "5日", "10日", "20日")
         fun getv(s: EastMoneyHotSectorSource.HotSector, i: Int) = when (i) {
             0 -> s.changePercent
             1 -> s.change5d
-            2 -> s.change10d
-            3 -> s.change20d
+            2 -> changes[s.code]?.first ?: 0.0   // 10日（板块日K推算）
+            3 -> changes[s.code]?.second ?: 0.0  // 20日（板块日K推算）
             else -> 0.0
         }
         val allVals = rows.flatMap { r -> (0..3).map { getv(r, it) } }.filter { it != 0.0 }

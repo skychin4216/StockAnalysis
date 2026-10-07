@@ -10,7 +10,7 @@
 
   本 usecase 顺序执行中线 DAG → 长线 DAG（共享 PipelineContext，先判方向再定周期）。
 -->
-<usecase id="direction" name="先判方向再定周期">
+<usecase id="direction" name="先判方向再定周期" category="分析类">
   <description>个股方向判断→行业季节日历→龙头股跟踪→中线/长线周期流程</description>
   <steps>
     <pipeline ref="usecases/mid_term_pipeline.xml" name="中线DAG(先判方向)" />

@@ -9,7 +9,7 @@
   调用方通过 seedStageOutputs 注入当前个股：
     seedStageOutputs["n_target"] = 股票代码（String）
 -->
-<usecase id="stock_deep_analysis" name="个股豆包深度分析">
+<usecase id="stock_deep_analysis" name="个股豆包深度分析" category="分析类">
   <steps>
     <pipeline ref="usecases/market_rotation_pipeline.xml" name="市场研判" />
     <pipeline ref="usecases/stock_deep_analysis_pipeline.xml" name="四周期深度分析" />

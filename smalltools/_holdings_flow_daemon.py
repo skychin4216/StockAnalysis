@@ -232,7 +232,7 @@ def _macd_of(secid):
         return {"dif": difs[-1], "dea": dea, "hist": hist,
                 "bull": hist > 0, "dead": hist < 0 and difs[-2] >= dea}
     except Exception as e:
-        print("MACD 计算失败 %s: %s" % (secid, type(e).__name__, e))
+        print("MACD 计算失败 %s: %s: %s" % (secid, type(e).__name__, e))
         return None
 
 
@@ -356,7 +356,7 @@ def _check_mainforce(h, state, force_push=False):
                         name, code, (e.get("flowLabel") or "")[:32]))
                     marks.append(key)
     except Exception as e:  # noqa: BLE001
-        print("机构参与判定失败 %s: %s" % (code, type(e).__name__, e))
+        print("机构参与判定失败 %s: %s: %s" % (code, type(e).__name__, e))
     return msgs, marks
 
 
@@ -686,7 +686,7 @@ def run_once(force_push=False, dry=False):
                     if force_push or _dedup_ok(state["holdings"], key, HOLDING_DEDUP_HOURS):
                         h_msgs.append("⚠️ 加息杀估值期(%s 后第%d天)：%s(%s) %s "
                                       "→ 历史实证 T+10~T+60 高估值/亏损票跌幅最深"
-                                      "（C1 创-25%/C2 创-8%），注意仓位与止损" % (
+                                      "（C1 创-25%%/C2 创-8%%），注意仓位与止损" % (
                                           ph.get("first_hike"), ph.get("days"),
                                           h.get("name") or code, code, risk))
                         h_marks.append(key)

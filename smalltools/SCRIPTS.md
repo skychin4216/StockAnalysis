@@ -308,6 +308,42 @@ python _year_backtest.py > out_year.txt
   蓝虚线=T-1 预测区间（读 `data/t_plans`）。`--with-apk` 可并上 APK 做T记录。
   落 `data/t_ledger/trades.jsonl` + `data/review_tables/t_chart_<code>_<ts>.png`。
 
+- `_t_trade_usecase.py`  **PC 端做T定性引擎（2026-10-07 新增，与 APK 同一份 `t_trade_pipeline.xml`）**。
+  把 APK `TTradePipelineNodes.kt` 的 `t_inst_intent` / `t_signal_synthesize` 移植到 Python，
+  并补齐 APK 做T链里**实际空转**的 `candle_pattern` / `news_strength` / `news_guard`
+  （APK 因 `t_hold` 输出 `THoldingsData` 不匹配 `MergedSignalPool`，三节点从不调用 detector）。
+  合成口径与 APK 逐条对齐：基准 50 分 + 8 项加减（机构意图 +20/-30/-15、K线形态 +15/-10、
+  外盘 +10/-5/-15、新闻 +5 或黑名单 -20、技术 +10/-10、日内(PC 无分时记 0)、大盘 -10、时段系数），
+  confidence = score/100 乘时段系数，`minConfidence=0.3`，priority HIGH>=0.7 / MEDIUM>=0.5 / LOW。
+  双入口：`run_t_trade()` 直算、`run_t_trade_dag()` 走 `UseCaseRunner('t_trade')`
+  （已实测两模式 13 只逐票形态与分数完全一致）。
+  注意双端执行器差异：`UseCaseRunner.run()` 会用节点**返回值**覆盖 `ctx.stage[node_id]`，
+  故 PC 节点必须返回要 stage 的值；APK 是节点自写 stageOutput、执行器不覆盖，
+  所以不能照抄 APK 的 `return input`（曾因此导致 K线形态列恒为空）。
+  非做T链（选股主线）自动回退 `_passthrough`，主线行为不变。
+  推送节奏：盘中随选股轮（节流 60 分钟 + 建议变化才推）/ 15:20 收盘必推次日计划 / 非交易日 20:00 一次。
+  落 `data/t_trade_recommendations.json`。
+- `_macro_futures.py`  **期货与库存速览**（2026-09-08 建，2026-10-07 扩品种）。
+  数据源：新浪国内期货主连 `hq.sinajs.cn/list=nf_XXX0`（需 Referer）。
+  2026-10-07 扩展：`UNIVERSE` 由 7 个品种扩到 **31 个**（沪铜/铝/锌/镍/锡/金/银、螺纹/热卷/铁矿/焦炭/焦煤/动力煤、
+  原油/燃油/沥青、PTA/甲醇/乙二醇/聚丙烯/塑料/橡胶/PVC、棕榈油/菜油/豆粕/豆油/豆一/玉米/白糖/棉花/鸡蛋），实测可取到 31 个。
+  新增 `futures_snapshot(ttl=300)` 结构化快照（**给程序消费**，带缓存），与 `render_futures()`（给人看的文本行）分离。
+  库存 / 消息面线索在 `data/_macro_topics.json`（人工维护：主题 → evidence / 日期 / A股映射）。
+  `python _macro_futures.py`。
+
+- `_commodity_chain.py`  **商品链：期货 / 库存 → A股板块（2026-10-07 新增）**。
+  板块关键词 → 期货品种映射（煤炭 → 动力煤/焦煤/焦炭；铜/铝/锌/镍/锡 → 对应金属；石油/化工/钢铁/农业…）。
+  `chain_boost()` 给相关期货等权均值，`t_adjust(signal_type, ...)` 给做T加减分（正T望涨、反T望跌）。
+  阈值：绝对值 < 0.8% 不计，0.8~2 → 正负 3，2~4 → 正负 6，>4 → 正负 8；**只加减分，不硬否决**。
+  已接入：做T合成、情报板块判定（即选股链路）。`python _commodity_chain.py`。
+
+- `_hk_sectors.py`  **港股各板块涨跌 → A股影响（2026-10-07 新增）**。
+  背景：此前盘前情报只参考美股 + 韩国股市，**漏了港股**。东财 `push2delay` 本机实测 ConnectionError、
+  新浪无恒生科技（`int_hstech` 空），故改用**腾讯 `qt.gtimg.cn/q=hkXXXXX` 的港股权重股等权聚合**
+  代表 9 个板块（科技互联网 / 半导体 / 金融 / 汽车 / 医药 / 能源资源 / 消费 / 地产 / 电讯公用）→ 映射到 A股板块。
+  港股与 A股同源（南向资金 / 中概 / AH 同标的），指示性通常强于美股。
+  `hk_sector_snapshot()` / `hk_boost()` / `hk_t_adjust()` / `render_lines()`。
+  已接入：做T合成、09:00 亚太情报正文、情报板块判定（即选股链路）。`python _hk_sectors.py`。
 ## 控盘识别与主力画像 + 前向回测（2026-10-01 新增）
 
 **背景**：用户提供 `如何识别高控盘.txt` + 4 张 K 线截图（花博财经），要求识别「高控盘(单主力) /

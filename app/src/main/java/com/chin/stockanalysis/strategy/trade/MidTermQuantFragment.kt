@@ -24,6 +24,8 @@ import java.time.LocalDate
  * 建仓逻辑走标准 runDagPipeline() 路径（与超短线/短线/长线一致）。
  */
 class MidTermQuantFragment : QuantFragmentBase() {
+    /** 周期独立账户：模拟买入落到「中线」账户，与持仓 tab(main/quant_auto/IDx) 隔离（2026-10-07 修复） */
+    override var accountId = "MidTermQuant"
 
     private var screener: StockScreener? = null
 

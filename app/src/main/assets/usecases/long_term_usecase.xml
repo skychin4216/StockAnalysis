@@ -5,7 +5,7 @@
   持仓 1 年以上，深度基本面，公司成长+价值。
   流程：市场上下文 → 股票池 → 策略筛选 → 板块加权 → AI精选 → 主力过滤 → 新闻拦截 → 订单生成 → 持仓合并/拟合保存
 -->
-<usecase id="long_term" name="长线量化">
+<usecase id="long_term" name="长线量化" category="周期类">
   <description>市场上下文→股票池→策略筛选→板块加权→AI精选→主力过滤→新闻拦截→订单生成→持仓合并/拟合保存</description>
   <steps>
     <pipeline ref="usecases/market_rotation_pipeline.xml" name="市场公共研判（大盘→风格→板块）" />

@@ -20,6 +20,8 @@ import com.chin.stockanalysis.strategy.HoldingPeriod
  * onCreateView / initEngine / DAG Pipeline / 回溯测试 / 拟合报告 已由基类 QuantFragmentBase 统一提供。
  */
 class ShortTermQuantFragment : QuantFragmentBase() {
+    /** 周期独立账户：模拟买入落到「短线」账户，与持仓 tab(main/quant_auto/IDx) 隔离（2026-10-07 修复） */
+    override var accountId = "ShortTermQuant"
 
     companion object {
         private const val TAG = "ShortTermQuant"

@@ -788,7 +788,7 @@ class StrategyListFragment : Fragment() {
                 }
             }
             card.addView(TextView(ctx).apply {
-                text = (if (highlight) "🌟 " else "📊 ") + info.name + (if (highlight) "（豆包体系）" else "")
+                text = (if (highlight) "🌟 " else "📊 ") + info.name + (if (info.category.isNotBlank()) "  〔" + info.category + "〕" else "")
                 textSize = 15f; setTextColor(Color.parseColor("#222222")); setTypeface(null, Typeface.BOLD)
             })
             card.addView(TextView(ctx).apply {

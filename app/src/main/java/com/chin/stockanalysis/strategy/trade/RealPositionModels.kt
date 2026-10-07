@@ -85,6 +85,10 @@ interface RealPositionDao {
     @Query("UPDATE real_positions SET quantity = :quantity, avgBuyPrice = :avgBuyPrice, stockName = :name, sector = :sector, notes = :notes, is_core = :isCore, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updatePosition(id: Long, quantity: Int, avgBuyPrice: Double, name: String, sector: String, notes: String, isCore: Boolean, updatedAt: Long = System.currentTimeMillis())
 
+    /** 仅更新股票代码（编辑持仓允许修正误填的代码，如把名称改成正确代码） */
+    @Query("UPDATE real_positions SET stockCode = :stockCode, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updatePositionCode(id: Long, stockCode: String, updatedAt: Long = System.currentTimeMillis())
+
     @Query("SELECT * FROM real_positions WHERE isActive = 1 ORDER BY updatedAt DESC")
     suspend fun getAllActive(): List<RealPositionEntity>
 

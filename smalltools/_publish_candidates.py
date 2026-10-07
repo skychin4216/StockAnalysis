@@ -4960,6 +4960,94 @@ def _mark_round_count(slot):
     _save_rhythm(d)
 
 
+T_TRADE_STATE = os.path.join(HERE, "_records", "_t_trade_push_state.json")
+
+
+def _t_trade_sig(recs):
+    """做T建议签名（用于「变化才推」判定）。"""
+    try:
+        return ";".join(str(r.get("code")) + ":" + str(r.get("action")) + ":" + str(r.get("priority"))
+                        for r in recs)
+    except Exception:
+        return ""
+
+
+def _t_trade_push_once(log, dry=False, force=False, tag="", next_trade=None):
+    """2026-10-07 用户需求：做T建议按独立节奏推送。
+
+    交易日盘中：随选股轮评估，节流 60 分钟 + 建议变化才推（避免刷屏）；
+    交易日 15:20：force 必推（次日 T-1 完整计划）；
+    非交易日/夜间：每日 20:00 后一次（rhythm 标记 tplan 保证每日一次）。
+    返回是否推送成功。
+    """
+    try:
+        import _t_trade_usecase as _ttu
+    except Exception as e:
+        log("做T建议跳过（模块不可用）：" + str(e))
+        return False
+    try:
+        recs, text = _ttu.run_t_trade(next_trade)
+    except Exception as e:
+        log("做T建议生成失败（不阻塞）：" + str(e))
+        return False
+    if not recs:
+        log("做T建议：无持仓或无K线数据，跳过推送")
+        return False
+    sig = _t_trade_sig(recs)
+    now_ts = time.time()
+    if not force:
+        try:
+            st = json.load(open(T_TRADE_STATE, encoding="utf-8"))
+        except Exception:
+            st = {}
+        last_ts = float(st.get("ts") or 0)
+        if (now_ts - last_ts) < 3600:
+            log("做T建议距上次推送不足 60 分钟，跳过（" + tag + "）")
+            return False
+        if st.get("sig") == sig:
+            log("做T建议与上轮一致，跳过推送（" + tag + "）")
+            return False
+    root = os.path.dirname(HERE)
+    tmp = os.path.join(root, "data", "_t_trade_push.txt")
+    asof = str(_ttu._TT_LAST.get("date") or "")
+    title = "持仓做T定性建议 " + asof + (("（" + tag + "）") if tag else "")
+    try:
+        open(tmp, "w", encoding="utf-8").write(text)
+    except Exception as e:
+        log("做T建议写文件失败：" + str(e))
+        return False
+    if dry:
+        log("[dry] 做T建议推送：" + title)
+    else:
+        try:
+            import subprocess as _ttsp
+            _ttsp.run([sys.executable, os.path.join(HERE, "_push_text_cli.py"),
+                       "--title", title, "--file", tmp])
+        except Exception as e:
+            log("做T建议推送失败：" + str(e))
+            return False
+        # 2026-10-07 用户需求：做T建议同步进 QQ 邮箱正文。
+        # push_channel.push() 的渠道链是 企微 > pushplus > serverchan，本就不含邮箱，
+        # 需显式调 push_email_mirror（与盘前情报/盘中选股/收盘复盘同口径）。
+        try:
+            import push_channel as _ttpc
+            _cfg = _ttpc.load_notify_cfg() or {}
+            if _ttpc.qqmail_ready(_cfg):
+                _ok = _ttpc.push_email_mirror(title, text, None, _cfg)
+                log("做T建议 QQ邮箱镜像：" + ("成功" if _ok else "失败"))
+            else:
+                log("做T建议 QQ邮箱未配置（notify.qqmail_user/auth），跳过镜像")
+        except Exception as e:
+            log("做T建议 QQ邮箱镜像异常（不阻塞）：" + str(e))
+    try:
+        json.dump({"ts": now_ts, "sig": sig, "tag": tag, "asof": asof},
+                  open(T_TRADE_STATE, "w", encoding="utf-8"))
+    except Exception:
+        pass
+    log("OK 做T定性建议已推送 " + str(len(recs)) + " 只（" + tag + "，asof " + asof + "）")
+    return True
+
+
 def _do_round(slot, dry, use_ctx, log):
     """守护整轮：选股+推送。实仓段内嵌消息，有变化才展开（pos_advice=True）。"""
     now = datetime.datetime.now()
@@ -5439,6 +5527,13 @@ def _offhour_watch_until(target, dry, log, stop_check):
         now = datetime.datetime.now()
         if now >= target:
             return
+        # 2026-10-07 用户需求：非交易时段也出做T计划（降频：每日 20:00 后一次）
+        if now.hour >= 20 and rhythm_need_flag("tplan"):
+            try:
+                if _t_trade_push_once(log, dry=dry, force=True, tag="非交易时段次日计划"):
+                    rhythm_mark_flag("tplan")
+            except Exception as e:
+                log("做T建议（非交易时段）异常（不阻塞）：" + str(e))
         try:
             import _offhour_watch
             _offhour_watch.run_hourly(dry=dry, log=log, push=False)
@@ -5607,6 +5702,11 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                     do_round = True
             if do_round:
                 _do_round(slot, dry, use_ctx, log)
+                # 2026-10-07 用户需求：选股轮之后顺带评估做T建议（节流 60 分钟 + 变化才推）
+                try:
+                    _t_trade_push_once(log, dry=dry, tag="盘中随选股轮")
+                except Exception as e:
+                    log("做T建议（盘中）异常（不阻塞）：" + str(e))
                 continue
             _interruptible_sleep(5, stop_check)
             continue
@@ -5693,6 +5793,20 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                                 log("✓ 次日做T范围已生成 %d 只 → data/t_plans/" % len(_tout))
                         except Exception as e:  # noqa: BLE001
                             log("做T计划生成失败（不阻塞）：%s %s" % (type(e).__name__, e))
+                        # 2026-10-07：收盘复盘必推次日做T计划（T-1）
+                        # PC 实现见 smalltools/_t_trade_usecase.py（与 APK 同一份 t_trade_pipeline.xml）
+                        try:
+                            _t_trade_push_once(log, dry=dry, force=True, tag="收盘次日计划")
+                        except Exception as _e:  # noqa: BLE001
+                            log("做T定性建议（收盘）失败（不阻塞）：" + str(_e))
+                        # 2026-10-07：商品链/港股因子落库（二者只有实时行情、无历史时序，
+                        # 先逐日存 data/_factor_snap.jsonl，攒够样本后才能校准权重/回测）
+                        try:
+                            import _factor_snap_log as _fsl
+                            if _fsl.append():
+                                log("✓ 商品链/港股快照已落库（data/_factor_snap.jsonl）")
+                        except Exception as _e2:  # noqa: BLE001
+                            log("因子快照落库失败（不阻塞）：" + str(_e2))
                         # 2026-09-27：收盘后固化「板块资金流」时序（data/_sector_flow_daily.json
                         # 按日 key 追加固化，攒够天数后即可做「资金流入后还有多少次流入」纵向统计）
                         try:

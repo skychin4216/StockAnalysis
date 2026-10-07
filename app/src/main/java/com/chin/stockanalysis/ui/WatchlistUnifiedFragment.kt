@@ -777,14 +777,39 @@ class WatchlistUnifiedFragment : Fragment() {
         }
     }
 
-    private fun sourceLabel(source: String): String = when (source) {
-        "manual" -> "手动"
-        "midterm" -> "中线"
-        "shortterm" -> "短线"
-        "ultra_short" -> "超短"
+    private fun sourceLabel(source: String): String {
+        // 2026-10-07：ai_auto_<周期> = 智能体自动盘中选股（autoPick）产出的标的，
+        // 与用户手动加入的 长线/中线/短线 不同源，这里按前缀兜底翻译成中文，
+        // 避免直接把英文枚举暴露给用户（此前正好显示成 ai_auto_shortterm）。
+        val periodCn: (String) -> String = { p ->
+            when (p) {
+                "shortterm", "short_term" -> "短线"
+                "midterm", "mid_term" -> "中线"
+                "long_term" -> "长线"
+                "ultra_short" -> "超短"
+                else -> p
+            }
+        }
+        return when {
+            source == "manual" -> "手动"
+            source == "midterm" -> "中线"
+            source == "shortterm" -> "短线"
+            source == "ultra_short" -> "超短"
+            source == "long_term" -> "长线"
+            source == "AI推荐" -> "AI推荐"
+            source.startsWith("ai_auto_") -> "AI自动・" + periodCn(source.removePrefix("ai_auto_"))
+            source.startsWith("auto_") -> "自动・" + periodCn(source.removePrefix("auto_"))
+            else -> source
+        }
+    }
+
+
+    private fun periodCn(p: String): String = when (p) {
+        "shortterm", "short_term" -> "短线"
+        "midterm", "mid_term" -> "中线"
         "long_term" -> "长线"
-        "AI推荐" -> "AI推荐"
-        else -> source
+        "ultra_short" -> "超短"
+        else -> p
     }
 
     private fun renderWatchlistOrAiList() {

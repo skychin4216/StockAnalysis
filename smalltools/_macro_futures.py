@@ -37,6 +37,48 @@ WATCH = [
     ("ZC0", "动力煤"), ("TA0", "PTA"), ("P0", "棕榈油"), ("OI0", "菜油"),
 ]
 
+# 2026-10-07：商品链全品种池（供选股/做T消费，**不进**速览显示，避免刷屏）。
+# 新浪国内期货主连符号；UNIVERSE 包含 WATCH 全部品种。
+UNIVERSE = [
+    # 有色 / 贵金属
+    ("CU0", "沪铜"), ("AL0", "沪铝"), ("ZN0", "沪锌"), ("NI0", "沪镍"), ("SN0", "沪锡"),
+    ("AU0", "沪金"), ("AG0", "沪银"),
+    # 黑色 / 煤炭 / 钢铁
+    ("RB0", "螺纹钢"), ("HC0", "热卷"), ("I0", "铁矿石"), ("J0", "焦炭"), ("JM0", "焦煤"),
+    ("ZC0", "动力煤"),
+    # 能源 / 化工
+    ("SC0", "原油"), ("FU0", "燃油"), ("BU0", "沥青"), ("TA0", "PTA"), ("MA0", "甲醇"),
+    ("EG0", "乙二醇"), ("PP0", "聚丙烯"), ("L0", "塑料"), ("RU0", "橡胶"), ("V0", "PVC"),
+    # 农产品
+    ("P0", "棕榈油"), ("OI0", "菜油"), ("M0", "豆粕"), ("Y0", "豆油"), ("A0", "豆一"),
+    ("C0", "玉米"), ("SR0", "白糖"), ("CF0", "棉花"), ("JD0", "鸡蛋"),
+    # 2026-10-07 补（用户提供「期货和库存」清单）
+    ("SI0", "工业硅"), ("SA0", "纯碱"), ("FG0", "玻璃"), ("UR0", "尿素"), ("PS0", "多晶硅"), ("LH0", "生猪"),
+]
+
+_SNAP = {}
+_SNAP_TS = 0.0
+
+
+def futures_snapshot(ttl=300):
+    # 结构化期货快照 {symbol: {name, last, pct}}（2026-10-07 新增）。
+    # 与 render_futures 的区别：这个是给程序消费的字典（商品链打分用），
+    # 那个是给人看的文本行。带 ttl 秒内存缓存，避免选股/做T 每只票都重复抓网络。
+    # 失败返回 {}（调用方按无信号处理，不阻塞主流程）。
+    global _SNAP, _SNAP_TS
+    try:
+        now = _dt.datetime.now().timestamp()
+        if _SNAP and (now - _SNAP_TS) < ttl:
+            return _SNAP
+        q = _quote_map([s for s, _c in UNIVERSE])
+        if q:
+            _SNAP = q
+            _SNAP_TS = now
+        return _SNAP or {}
+    except Exception:
+        return _SNAP or {}
+
+
 _HEADERS = {"Referer": "https://finance.sina.com.cn", "User-Agent": "Mozilla/5.0"}
 
 

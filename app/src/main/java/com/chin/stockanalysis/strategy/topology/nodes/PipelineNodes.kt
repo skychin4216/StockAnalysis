@@ -560,7 +560,13 @@ class CandlePatternNode : BaseNode<Any, Any>("candle_pattern", "K线形态侦测
             is MergedSignalPool -> input.boostedSignals.map { it.stockCode }.distinct()
             is Set<*> -> input.filterIsInstance<String>()
             is List<*> -> input.filterIsInstance<String>()
-            else -> emptyList()
+            else -> {
+                // 2026-10-07：做T链 t_hold 输出的是 THoldingsData，此前不匹配任何分支
+                // -> codes 为空 -> 本节点空转，从不调用 CandlePatternDetector（形态恒为无）。
+                // 这里按 stockCodes 取值；用反射避免 nodes 包反向依赖 pipelines 包。
+                val v = try { input.javaClass.getMethod("getStockCodes").invoke(input) } catch (_: Exception) { null }
+                (v as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+            }
         }
 
         if (codes.isEmpty()) {

@@ -98,7 +98,7 @@
       "requireOpenBelowMAs": false,
       "requireVolumeShrink": false,
       "volumeBreakoutRatio": 0.0,
-      "bullishConvergenceMul": 1.3,
+      "bullishConvergenceMul": 1.6,
       "bearishConvergenceMul": 0.7,
       "hotSectorRelax": 0.5,
       "hotSectorThreshold": 5.0
@@ -128,9 +128,9 @@
       "volumeBreakoutRatio": 0.0,
       "allowLowAmbush": true,
       "allowQuietRise": false,
-      "bullishConvergenceMul": 1.6,
+      "bullishConvergenceMul": 1.3,
       "bearishConvergenceMul": 0.7,
-      "hotSectorRelax": 0.5,
+      "hotSectorRelax": 1.5,
       "hotSectorThreshold": 5.0
     }
   },

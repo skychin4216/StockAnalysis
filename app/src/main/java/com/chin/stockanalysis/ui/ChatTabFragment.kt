@@ -233,9 +233,35 @@ class ChatTabFragment : Fragment() {
     /** 长摁 深度/专家 控件：弹出模式功能说明（不切换；点"切换此模式"才切）。智能体长摁走组合视图，不在此处理。 */
     private fun showModeInfo(mode: AnalysisMode) {
         val (title, desc) = when (mode) {
-            AnalysisMode.DEEP -> "🔍 深度模式" to "多 agent 流水线深度分析：对个股/板块并行跑多个智能体流水线，输出深度报告与买入建议（适合需要深挖时）。"
-            AnalysisMode.EXPERT -> "🧠 专家模式" to "板块多周期全面深度分析：优先常规解析输入（代码/名称/板块），解析不出再用 LLM 兜底，给出四周期全面评估（最省力）。"
-            else -> "⚡ 快速模式" to "常规解析：个股走本地四周期深度分析、板块走板块多周期分析，不额外消耗 LLM。"
+            AnalysisMode.DEEP -> "📈 深度模式（豆包体系）" to buildString {
+                appendLine("【做什么】跑「完整闭环交易系统（豆包体系）」纯 DAG 规则引擎。")
+                appendLine("大盘研判 → 公共准备 → 多策略严选 → AI 精选 → 周期×环境矩阵，一次跑完，命中标的直接存入 AI 精选（可在工作台一键建仓）。")
+                appendLine()
+                appendLine("【适合场景】")
+                appendLine("· 想用确定性、可复现的系统化选股，而非依赖 LLM 临场发挥；")
+                appendLine("· 已锁定某只票或某个板块，想看它能否通过完整闭环严选；")
+                appendLine("· 临盘决策前想拿一份「系统筛选结论 + 买点建议」。")
+                appendLine()
+                appendLine("【输入】对话里直接说代码 / 名称 / 板块，或先选好股票再点本模式。")
+                appendLine("【特点】零 LLM 消耗、与 PC/APK 三端同源、结果可复现；耗时略长但最稳定。")
+            }.toString()
+            AnalysisMode.EXPERT -> "🧠 专家模式" to buildString {
+                appendLine("【做什么】板块「多周期全面深度分析」（专家级研判）。")
+                appendLine("优先用规则引擎解析你的输入（代码 / 名称 / 板块），解析不出时再用 LLM 兜底，最终给出四周期（日 / 周 / 月 / 季）全面评估。")
+                appendLine()
+                appendLine("【适合场景】")
+                appendLine("· 想快速拿到一个板块或个股的多周期定性结论；")
+                appendLine("· 不想自己拆解周期，让系统一次性把短 / 中 / 长逻辑讲清楚；")
+                appendLine("· 最省力：输入门槛低，一句话就能跑。")
+                appendLine()
+                appendLine("【特点】相对深度模式更轻量，侧重「周期视角」与「该不该现在动」。")
+            }.toString()
+            else -> "⚡ 快速模式" to buildString {
+                appendLine("【做什么】常规快速分析（默认模式）。")
+                appendLine("个股走本地四周期深度分析、板块走板块多周期分析，不额外消耗 LLM，响应最快。")
+                appendLine()
+                appendLine("【适合场景】日常看盘、批量初筛、临时查一只票的基础面。")
+            }.toString()
         }
         AlertDialog.Builder(requireContext())
             .setTitle(title)
@@ -260,38 +286,22 @@ class ChatTabFragment : Fragment() {
             setTextColor(android.graphics.Color.parseColor(if (mode == AnalysisMode.EXPERT) "#FFFFFF" else inactiveColor))
             background = if (mode == AnalysisMode.EXPERT) requireContext().getDrawable(activeBg) else requireContext().getDrawable(inactiveBg)
         }
+        binding.btnAgent.apply {
+            setTextColor(android.graphics.Color.parseColor(if (mode == AnalysisMode.AGENT) "#FFFFFF" else inactiveColor))
+            background = if (mode == AnalysisMode.AGENT) requireContext().getDrawable(activeBg) else requireContext().getDrawable(inactiveBg)
+        }
 
         val modeHint = when (mode) {
             AnalysisMode.QUICK -> quickAnalysisLabel()
-            AnalysisMode.DEEP -> "🔍 多 agent 流水线深度分析"
+            AnalysisMode.DEEP -> "📈 完整闭环交易系统（豆包体系）"
             AnalysisMode.EXPERT -> "🧭 板块多周期全面深度分析"
+            AnalysisMode.AGENT -> "🤖 智能体：输入个股/板块，多智能体共识分析"
         }
         binding.etInput.hint = modeHint
     }
 
     /** ⚡ 快速模式入口文案：纯本地豆包 useCase 分析，不调用 LLM */
     private fun quickAnalysisLabel(): String = "⚡ 本地快速分析"
-
-    /** 📈 深度模式尾段：多Agent分析 → 短线/中线 usecase pipeline → 适合买入则保存到 AI 精选 */
-    private fun maybeRunDeepTail(userText: String) {
-        if (analysisMode != AnalysisMode.DEEP) return
-        viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                val ctx = requireContext()
-                val tail = withContext(Dispatchers.IO) {
-                    com.chin.stockanalysis.agent.chat.DeepPipelineTail.run(ctx, userText)
-                }
-                if (tail.isNotBlank() && isAdded) {
-                    requireActivity().runOnUiThread {
-                        addBotMessage(tail)
-                        onMessageComplete()
-                    }
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "深度尾段失败: ${e.message}")
-            }
-        }
-    }
 
     // ════════════════════════════════════════
     // 初始化
@@ -380,13 +390,27 @@ class ChatTabFragment : Fragment() {
         // 按用户方案移到「🧠 专家」旁边，点开 AgentHostDialog 全屏弹窗
         // 🤖 智能体：单击=切换到智能体功能（选单个智能体去分析个股/板块）；
         // 长摁=直接进入多组合选择流程（选多个智能体做共识）
+        // 2026-10-07：默认 chatRoute=LEGACY 时，单击「智能体」会退化成普通 LLM 闲聊
+        // （LegacyChatService 抛 UnsupportedOperationException 后被 fallback），
+        // 为避免给用户「用了智能体」的假象，此时把按钮置灰；长摁组合模式是另一条链路，仍可用。
+        binding.btnAgent.alpha = if (FeatureFlagManager.isAgentFramework(FeatureFlagManager.chatRoute)) 1.0f else 0.4f
         binding.btnAgent.isLongClickable = true
         binding.btnAgent.setOnLongClickListener {
             AgentHostDialog.newInstance(startCombo = true).show(parentFragmentManager, "agent_host")
             true
         }
         binding.btnAgent.setOnClickListener {
-            AgentHostDialog.newInstance(startCombo = false).show(parentFragmentManager, "agent_host")
+            if (!FeatureFlagManager.isAgentFramework(FeatureFlagManager.chatRoute)) {
+                // LEGACY 下切换过去也只是普通闲聊，直接提示并引导长摁用多智能体共识
+                android.widget.Toast.makeText(
+                    requireContext(),
+                    "智能体框架未开启（当前 LEGACY）。长摁本按钮可选择多智能体组合做共识分析",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+                return@setOnClickListener
+            }
+            // 单击 = 切换到「智能体」功能（与专家/深度一致：切换模式 → 用户输入 → 执行），不再弹窗
+            setAnalysisMode(if (analysisMode == AnalysisMode.AGENT) AnalysisMode.QUICK else AnalysisMode.AGENT)
         }
         // 长摁 深度/专家 = 显示该模式功能说明（单击才是切换到对应功能）
         binding.btnModeDeep.isLongClickable = true
@@ -734,11 +758,20 @@ class ChatTabFragment : Fragment() {
             return
         }
 
-        // 🎯 Agent 模式：如果全局开启了 Agent，走 ChatRouter → ChatAgent
-        if (FeatureFlagManager.isAgentFramework(FeatureFlagManager.chatRoute)) {
+        // 🤖 智能体模式：单击「智能体」进入，用户输入后直接走 Agent 框架分析
+        if (analysisMode == AnalysisMode.AGENT) {
             runAgentAnalysis(userText, provider, skipStockContext)
             return
         }
+
+        // [深度] 2026-10-07 改：跑「完整闭环交易系统（豆包体系）」纯 DAG 规则引擎，零 LLM。
+        // 此前深度与专家底层都走 runDeepAnalysis（只差 HoldingPeriod.SHORT/MID），名不副实；
+        // 现彻底分工：深度 = 豆包体系 DAG（确定性、可复现、三端同源）；专家 = LLM 多子 Agent。
+        if (analysisMode == AnalysisMode.DEEP) {
+            runDeepClosedLoop(userText)
+            return
+        }
+
 
         // 🎯 新引擎：尝试提取股票代码，走 UnifiedAgentRunner
         val stockCode = extractStockCodeFromText(userText)
@@ -945,8 +978,6 @@ class ChatTabFragment : Fragment() {
                         val cleanedResponse = cleanAgentResponse(result.response)
                         completeStreamingMessage(loadingIndex, cleanedResponse)
                         onMessageComplete()
-                        // 📈 深度模式尾段：短线/中线 usecase → 保存 AI 精选
-                        maybeRunDeepTail(userText)
                     } else {
                         failStreamingMessage(loadingIndex, "Agent 分析失败: ${result.response}")
                     }
@@ -1033,17 +1064,61 @@ class ChatTabFragment : Fragment() {
         }
     }
 
+    /**
+     * 📈 深度模式：完整闭环交易系统（豆包体系）。
+     *
+     * 纯 XML DAG（大盘研判 → 公共准备 → 多策略严选 → AI 精选 → 周期×环境矩阵），
+     * 不消耗 LLM token、结果可复现、与 PC/APK 同源。命中标的保存进 AI 精选。
+     */
+    private fun runDeepClosedLoop(userText: String) {
+        val loadingMsg = Message(
+            content = "",
+            isUser = false,
+            isStreaming = true,
+            loadingStatus = "📈 深度分析 · 完整闭环交易系统（豆包体系）"
+        )
+        addMessage(loadingMsg)
+        val loadingIndex = messages.size - 1
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val ctx = requireContext()
+                val text = withContext(Dispatchers.IO) {
+                    com.chin.stockanalysis.agent.chat.DeepPipelineTail.run(
+                        ctx, userText, useClosedLoop = true
+                    )
+                }
+                if (isAdded) requireActivity().runOnUiThread {
+                    if (text.isNotBlank()) {
+                        completeStreamingMessage(loadingIndex, text)
+                    } else {
+                        completeStreamingMessage(
+                            loadingIndex,
+                            "📈 闭环未产出标的：未识别到关注板块，或当日无标的通过选股。"
+                        )
+                    }
+                    onMessageComplete()
+                }
+            } catch (e: Exception) {
+                if (isAdded) requireActivity().runOnUiThread {
+                    failStreamingMessage(loadingIndex, "深度闭环异常: ${e.message?.take(80)}")
+                }
+            }
+        }
+    }
+
     /** 🚀 统一引擎分析：Chat 和详情页共用 UnifiedAgentRunner */
     private fun runUnifiedAnalysis(userText: String, stockCode: String) {
         val modeLabel = when (analysisMode) {
             AnalysisMode.QUICK -> quickAnalysisLabel()
-            AnalysisMode.DEEP -> "🔍 多 agent 流水线深度分析"
+            AnalysisMode.DEEP -> "📈 完整闭环交易系统（豆包体系）"
             AnalysisMode.EXPERT -> "🧭 板块多周期全面深度分析"
+            AnalysisMode.AGENT -> "🤖 智能体共识分析"
         }
         val coreMode = when (analysisMode) {
             AnalysisMode.QUICK -> com.chin.stockanalysis.agent.core.AnalysisMode.QUICK
             AnalysisMode.DEEP -> com.chin.stockanalysis.agent.core.AnalysisMode.DEEP
             AnalysisMode.EXPERT -> com.chin.stockanalysis.agent.core.AnalysisMode.EXPERT
+            AnalysisMode.AGENT -> com.chin.stockanalysis.agent.core.AnalysisMode.EXPERT
         }
 
         val loadingMsg = Message(content = "", isUser = false, isStreaming = true,
@@ -1088,8 +1163,6 @@ class ChatTabFragment : Fragment() {
                         failStreamingMessage(loadingIndex, "$modeLabel 失败: ${result.errorMessage}")
                     }
                     onMessageComplete()
-                    // 📈 深度模式尾段：短线/中线 usecase → 保存 AI 精选
-                    maybeRunDeepTail(userText)
                 }
             } catch (e: Exception) {
                 if (isAdded) requireActivity().runOnUiThread {
@@ -1916,7 +1989,7 @@ $memory
     }
 
     /** 分析模式枚举 */
-    enum class AnalysisMode { QUICK, DEEP, EXPERT }
+    enum class AnalysisMode { QUICK, DEEP, EXPERT, AGENT }
 
     /**
      * 清理 Agent 回应中的原始推理过程、JSON 碎片、thinking 标签
