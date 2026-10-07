@@ -532,6 +532,201 @@ def _check_holding(h, quote, perf, macd, state, force_push=False):
     return msgs, marks
 
 
+# ── 亏本持仓减仓决策（2026-10-07 用户需求）─────────────────────────
+def _cur_for_dim(dim, quote, perf, macd):
+    """把持仓阈值里的 dim 映射到当前实时值（与 _check_holding 同口径）。"""
+    if dim == "价格":
+        v = quote.get("price")
+    elif dim == "PB":
+        v = quote.get("pb_rate")
+    elif dim == "ROE":
+        v = perf.get("roe")
+    elif dim == "营收%":
+        v = perf.get("ystz")
+    elif dim == "净利%":
+        v = perf.get("sjltz")
+    elif dim == "MACD":
+        v = macd.get("hist") if isinstance(macd, dict) else None
+    else:
+        v = None
+    try:
+        return float(v) if v is not None else None
+    except (ValueError, TypeError):
+        return None
+
+
+_RAW_QTY_CACHE = None
+def _raw_qty_by_code():
+    """同 code 在各账户的原始总持仓（load_holdings 按 code 去重后会丢账户分布，
+    这里回读原始文件汇总，保证「保留/减仓多少股」用真实总数）。"""
+    global _RAW_QTY_CACHE
+    if _RAW_QTY_CACHE is not None:
+        return _RAW_QTY_CACHE
+    d = {}
+    try:
+        with open(HOLDINGS_JSON, encoding="utf-8") as f:
+            arr = json.load(f)
+        for h in arr:
+            if not isinstance(h, dict):
+                continue
+            c = h.get("code")
+            q = int(h.get("qty") or 0)
+            if c:
+                d[c] = d.get(c, 0) + q
+    except Exception:
+        d = {}
+    _RAW_QTY_CACHE = d
+    return d
+
+
+def _check_trim_advice(h, quote, perf, macd, state, force_push=False):
+    """亏本持仓减仓决策。
+
+    对**浮亏**持仓，综合 浮亏幅度 / 主力相位(_main_force) / 做T振幅(_t_range) /
+    基本面(PE/红利path) / 加息杀估值闸 / 用户预设阈值，
+    给出「是否减仓 / 保留多少股 / 为何保留 / 是否做T用」的定性结论。
+    非浮亏不产出。返回 (msgs, marks)。
+    """
+    code = h.get("code") or ""
+    name = h.get("name") or code
+    avg = float(h.get("avg") or 0)
+    qty = int(h.get("qty") or 0)
+    if not quote or not quote.get("price") or avg <= 0 or qty <= 0:
+        return [], []
+    price = float(quote["price"])
+    pnl = (price - avg) / avg * 100.0
+    if pnl >= -0.5:
+        return [], []   # 基本不亏不进减仓决策
+
+    # ── 信号 ──
+    snaps = _snaps_of(h.get("secid") or ("1." + code))
+    mf_stage, mf_conf = "NONE", 0.0
+    amp = None
+    if snaps and len(snaps) >= 25:
+        try:
+            import _main_force as mf
+            r = mf.detect(snaps)
+            mf_stage = r.get("stage", "NONE") or "NONE"
+            mf_conf = float(r.get("conf", 0.0) or 0.0)
+        except Exception:
+            pass
+        try:
+            import _t_range as tr
+            pr = tr.predict_range(snaps)
+            if pr:
+                amp = pr.get("amp_pct")
+        except Exception:
+            pass
+    pe = quote.get("pe_rate")
+    sjltz = perf.get("sjltz")
+    path = (h.get("path") or "").strip()
+    is_div = path in ("高股息", "高股息红利", "红利")
+    cyclical = (h.get("sector") in ("煤炭", "小金属", "有色", "化工",
+                                    "钢铁", "石油", "农药化肥")
+                or is_div)
+    fed = _fed_hike_phase()
+    in_kill = bool(fed and fed.get("phase") == "杀估值期")
+
+    # 用户预设止损/减仓阈值是否触发
+    user_stop = False
+    user_cut = False
+    user_rule = ""
+    for t in (h.get("thresholds") or []):
+        act = t.get("action", "")
+        if act not in ("止损", "减仓", "减半仓"):
+            continue
+        dim = t.get("dim"); op = t.get("op"); val = t.get("val")
+        cur = _cur_for_dim(dim, quote, perf, macd)
+        if cur is None:
+            continue
+        if (op == "<" and cur < val) or (op == ">" and cur > val):
+            arrow = "跌破" if op == "<" else "涨破"
+            user_rule = (user_rule + " · " if user_rule else "") + \
+                "%s%s%.2f→%s" % (dim, arrow, val, act)
+            if act == "止损":
+                user_stop = True
+            user_cut = True
+
+    # ── 决策 ──
+    pe_ok = (pe is not None and 0 < pe <= 25)
+    profit_ok = (sjltz is not None and sjltz > 0)
+    funda_ok = pe_ok or is_div or profit_ok or cyclical
+    # 明确清仓：仅用户预设「止损」触发
+    liq = user_stop
+    # 强力减仓：主力出货 或 加息杀估值期高估值/亏损
+    strong_reduce = (mf_stage == "DUMP" and mf_conf >= 0.65) or \
+                    (in_kill and pe is not None and (pe <= 0 or pe > 50))
+    # 加息杀估值期高估值/亏损 → 标注（并入强力减仓依据）
+    if in_kill and pe is not None and (pe <= 0 or pe > 50):
+        user_rule = (user_rule + " · " if user_rule else "") + "加息杀估值高估值"
+    t_ok = (amp is not None and amp >= 2.5 and mf_stage in ("WASH", "BUILD", "PULL"))
+
+    if liq:
+        keep_ratio = 0.0
+        decision = "止损(预设阈值触发)"
+    elif strong_reduce:
+        keep_ratio = 0.3
+        decision = "减仓控风险(主力出货/加息杀估值)"
+    elif user_cut:
+        keep_ratio = 0.5
+        decision = "减仓(预设阈值触发)"
+    elif cyclical and mf_stage != "DUMP":
+        keep_ratio = 0.6 if t_ok else 0.5
+        decision = "减仓留做T底仓" if t_ok else "减仓(周期底仓·暂不做T)"
+    elif funda_ok and t_ok:
+        keep_ratio = 0.6
+        decision = "减仓留做T底仓"
+    elif funda_ok and not t_ok:
+        keep_ratio = 0.8
+        decision = "持有(收息/等基本面修复)"
+    else:
+        keep_ratio = 0.3
+        decision = "减仓控风险(基本面弱)"
+
+    qty_total = _raw_qty_by_code().get(code, qty)
+    keep = int(round(qty_total * keep_ratio / 100.0) * 100)
+    keep = max(0, min(keep, qty_total))
+    cut = qty_total - keep
+
+    # 为何保留
+    why = []
+    if is_div or cyclical:
+        why.append("高股息/周期底仓")
+    if pe_ok:
+        why.append("估值合理PE%.0f" % pe)
+    if profit_ok:
+        why.append("盈利正增净利%+d%%" % int(sjltz))
+    if not why:
+        why.append("基本面偏弱")
+    if t_ok:
+        why.append("振幅%.1f%%够做T摊成本" % amp)
+    else:
+        why.append("振幅不足暂不做T")
+    why_txt = "；".join(why)
+    if user_rule:
+        why_txt += " · 预设:" + user_rule
+
+    emoji = "🔻" if keep_ratio == 0 else ("🟠" if keep_ratio < 0.5 else "🟡")
+    why_label = "清仓依据" if keep_ratio == 0 else "为何保留"
+    lines = []
+    lines.append("%s %s(%s) 浮亏%.1f%% | 现价%.2f 成本%.2f | 主力%s(conf%.2f)"
+                 % (emoji, name, code, pnl, price, avg, mf_stage, mf_conf))
+    if keep <= 0:
+        lines.append("   ➤ 清仓（%s）" % decision)
+    elif keep >= qty_total:
+        lines.append("   ➤ 持有不动（%s）" % decision)
+    else:
+        lines.append("   ➤ 减 %d股（保留 %d股 / 共%d）· %s" % (cut, keep, qty_total, decision))
+    lines.append("   %s：%s" % (why_label, why_txt))
+    lines.append("   留作做T：%s" % ("✅ 是(低吸高抛)" if t_ok else "❌ 否"))
+    msg = "\n".join(lines)
+
+    key = "trim:%s" % code
+    if force_push or _dedup_ok(state["holdings"], key, HOLDING_DEDUP_HOURS):
+        return [msg], [key]
+    return [], []
+
+
 # ── 板块阈值触发检查 ────────────────────────────────────────────────
 def _check_sectors(flow, prev_flow, holdings_by_sector, state, force_push=False):
     """板块资金流阈值检查。
@@ -652,6 +847,8 @@ def run_once(force_push=False, dry=False):
     h_marks = []          # 持仓阈值触发的去重 key
     s_msgs = []           # 板块资金流消息（仅交易时段推）
     s_marks = []          # 板块资金流触发的去重 key
+    trim_msgs = []        # 亏本持仓减仓决策（2026-10-07）
+    trim_marks = []
 
     # ── A. 持仓维度检查 ────────────────────────────────────────────
     if holdings:
@@ -687,6 +884,12 @@ def run_once(force_push=False, dry=False):
                 print("  [主力/机构触发] %s: %d 条" % (h.get("name"), len(mf_msgs)))
             h_msgs.extend(mf_msgs)
             h_marks.extend(mf_marks)
+            # 2026-10-07：亏本持仓减仓决策（仅浮亏票产出，走同一去重）
+            t_msgs, t_marks = _check_trim_advice(h, quote, perf, macd, state, force_push=force_push)
+            if t_msgs:
+                print("  [减仓决策] %s: %d 条" % (h.get("name"), len(t_msgs)))
+            trim_msgs.extend(t_msgs)
+            trim_marks.extend(t_marks)
 
     # ── A2. 加息周期杀估值闸（2026-09-17 用户需求 ③）─────────────────
     # 处于 fed_rate_hike 首加息后 10~60 日（实证杀估值期）时，
@@ -761,6 +964,10 @@ def run_once(force_push=False, dry=False):
     s_msgs.extend(sm)
     s_marks.extend(sm_marks)
 
+    # 2026-10-07：亏本持仓减仓决策并入持仓消息
+    h_msgs.extend(trim_msgs)
+    h_marks.extend(trim_marks)
+
     # ── 推送 ──────────────────────────────────────────────────────
     trading = in_trading_time()
     # 持仓消息：任何时间推（基本面信号与日内无关）
@@ -809,6 +1016,55 @@ def run_once(force_push=False, dry=False):
     return len(push_msgs)
 
 
+# ── 仅减仓决策（远程按需触发，2026-10-07）─────────────────────────
+def run_trim_only(force_push=True, dry=False):
+    """只跑亏本持仓减仓决策并推送（不附带阈值/板块/加息等其它告警）。
+    远程命令可触发：python _holdings_flow_daemon.py --trim [--dry]。"""
+    holdings = load_holdings()
+    if not holdings:
+        print("[trim] 无持仓")
+        return 0
+    codes = [h.get("code") for h in holdings if h.get("code")]
+    print("[A.持仓] 拉实时行情 ...")
+    quotes = {}
+    for h in holdings:
+        c = h.get("code")
+        if not c:
+            continue
+        q = _tencent_one(c)
+        if q:
+            quotes[c] = q
+    print("  行情 %d/%d 成功" % (len(quotes), len(holdings)))
+    perf_map = _em_perf_map(codes)
+    state = _read_state()
+    msgs, marks = [], []
+    for h in holdings:
+        code = h.get("code") or ""
+        quote = quotes.get(code) or {}
+        perf = perf_map.get(code) or {}
+        macd = _macd_of(h.get("secid") or ("1." + code))
+        t, k = _check_trim_advice(h, quote, perf, macd, state, force_push=force_push)
+        msgs.extend(t)
+        marks.extend(k)
+    if not msgs:
+        print("[trim] 当前无浮亏持仓需决策")
+        return 0
+    now = datetime.datetime.now().strftime("%m-%d %H:%M")
+    title = "亏本持仓减仓决策 %s（%d 只）" % (now, len(msgs))
+    body = "\n".join(msgs)
+    print("\n[推送预览] %s\n%s" % (title, body))
+    if dry:
+        print("  [dry] 跳过推送")
+    else:
+        cfg = push_channel.load_notify_cfg()
+        sent = push_channel.push(title, body, cfg, kind="notice")
+        print("  推送结果:", "成功" if sent else "失败")
+    for kk in marks:
+        _mark_pushed(state["holdings"], kk)
+    _write_state(state)
+    return len(msgs)
+
+
 # ── 守护主循环 ──────────────────────────────────────────────────────
 
 # 2026-09-22：睡眠分片与周期心跳。
@@ -840,8 +1096,11 @@ def main():
                     help="守护间隔秒数（默认 %d）" % DEFAULT_INTERVAL)
     ap.add_argument("--dry", action="store_true", help="只采集不推送（测试用）")
     ap.add_argument("--force", action="store_true", help="忽略去重强制推送")
+    ap.add_argument("--trim", action="store_true", help="只跑亏本持仓减仓决策并推送")
     args = ap.parse_args()
 
+    if args.trim:
+        return run_trim_only(force_push=True, dry=args.dry)
     if args.daemon:
         print("持仓/板块监控守护启动：每 %d 秒一轮（默认），心跳每 %d 秒"
               % (args.interval, HB_INTERVAL))
