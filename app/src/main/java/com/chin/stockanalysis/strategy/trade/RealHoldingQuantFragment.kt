@@ -348,10 +348,21 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
     /** 覆盖基类：实仓的「清空持仓」应清空 realPositionDao */
     override fun confirmAndClearPositions() = confirmClearRealPositions()
 
+    /** 账户级总资金汇总行（2026-10-07） */
+    private var capitalTv: TextView? = null
+
     override fun buildUI() {
         // 2026-09-23 用户要求：与三周期用**同一套 UI API** —— 标题字号 / 日志面板 /
         // 按钮行 / 内容滚动区 全部对齐（此前实仓用 18f 标题 + createProgressRow，样式不一致）。
         if (!hideTitle) addTitleRow("📌 $accountLabel")
+        // 2026-10-07：账户级总资金 / 持仓市值 / 仓位占用比 汇总行
+        capitalTv = TextView(requireContext()).apply {
+            textSize = 12f
+            setPadding(12, 6, 12, 4)
+            setTextColor(Color.parseColor("#E65100"))
+            text = "💰 读取总资金中…"
+        }
+        rootLayout.addView(capitalTv)
         rootLayout.addView(createExecLogPanel())
         rootLayout.addView(createButtonRow())
         addSeparator()
@@ -521,6 +532,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 android.util.Log.i(TAG, "🔄 refreshPositions: positionContainer BEFORE update, childCount=${positionContainer.childCount}")
                 positionContainer.removeAllViews()
                 positionContainer.addView(report)
+                updateCapitalSummary(ctx)
                 android.util.Log.i(TAG, "🔄 refreshPositions: positionContainer AFTER update, childCount=${positionContainer.childCount}")
                 // 渲染完成后自动检测做T机会
                 checkRealPositionTSignals()
@@ -532,6 +544,33 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             }
         }
     }
+
+    /** 账户级总资金汇总（2026-10-07）：总资金 / 持仓市值 / 仓位占用比 */
+    private fun updateCapitalSummary(ctx: android.content.Context) {
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            val db = StockDatabase.getInstance(ctx)
+            val positions = positionsOfAccount(db.realPositionDao().getAllActive())
+            var mv = 0.0
+            for (p in positions) {
+                val price = if (p.currentPrice > 0) p.currentPrice else p.avgBuyPrice
+                mv += price * p.quantity
+            }
+            val capital = HoldingsAccountsFragment.getCapital(ctx, accountId)
+            withContext(Dispatchers.Main) {
+                if (!isAdded) return@withContext
+                val tv = capitalTv ?: return@withContext
+                if (capital <= 0) {
+                    tv.text = "💰 总资金未设置（长按顶部账号标签设置）｜ 持仓市值 ¥${"%,.0f".format(mv)}"
+                } else {
+                    val ratio = mv / capital * 100
+                    tv.text = "💰 总资金 ¥${"%,.0f".format(capital)} ｜ 持仓市值 ¥${"%,.0f".format(mv)} ｜ 仓位占用 ${"%.1f".format(ratio)}%"
+                }
+            }
+        }
+    }
+
+    /** 仅刷新顶部「总资金/持仓市值/仓位占用比」汇总行（切页/改总资金后调用，避免整表重建） */
+    fun refreshCapitalSummary(ctx: android.content.Context) = updateCapitalSummary(ctx)
 
     /**
      * 计算实仓数据哈希（orders + realPositions + picks + 实时行情）。
