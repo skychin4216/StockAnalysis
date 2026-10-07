@@ -382,6 +382,24 @@ class Responder:
             except Exception:  # noqa: BLE001
                 pass
 
+    def _ack_label(self, content, ctype, kind):
+        """从用户输入抽取 ACK 占位要显示的任务名（如 季度复盘）。"""
+        c = (content or "").strip()
+        if ctype == "long":
+            cl = c.lower()
+            if "walk" in cl or "滚动" in cl or "回测" in cl:
+                return "滚动回测"
+            if "拟合" in cl:
+                return "回溯拟合"
+            return "长任务分析"
+        for kw, lab in (("季度复盘", "季度复盘"), ("复盘", "复盘"),
+                        ("选股", "选股分析"), ("持仓", "持仓分析"),
+                        ("风控", "风控分析"), ("板块", "板块分析"),
+                        ("龙头", "龙头分析"), ("资金流", "资金流分析")):
+            if kw in c:
+                return lab
+        return c[:6] if c else "分析"
+
     def handle(self, m: dict) -> None:
         msg_id = (m.get("id") or "")
         content = (m.get("content") or "").strip()
@@ -400,14 +418,14 @@ class Responder:
         # ① 分类（纯文本判断，无 IO）
         ctype, kind = self.classify(content)
 
-        # ② 统一秒级 ACK —— 文本严格等于 APK 的 PC_ANALYZING 常量
-        #   （"收到，正在执行…"），APK 会把它当占位气泡、结果到达时原地替换。
+        # ② 两段式状态：先「命令到达」、再「真正执行」（APK 把后者当占位气泡原地替换）
+        label = self._ack_label(content, ctype, kind)
         if self.ack:
             try:
-                self.svc.reply_msg(msg_id, "收到，正在执行…")
-                _log("   ↳ ACK 已回")
+                self.svc.reply_msg(msg_id, "收到%s任务（命令到达）" % label)
+                _log("   ↳ 已回 命令到达")
             except Exception as e:  # noqa: BLE001
-                _log("   ↳ ACK 失败（不影响后续）: %s" % e)
+                _log("   ↳ 命令到达回执失败（不影响后续）: %s" % e)
 
         # ③ 长任务 → 后台队列（不占 LLM 槽），由 worker 回写终态
         if ctype == "long":
@@ -425,7 +443,12 @@ class Responder:
             self._handle_push_holdings(msg_id)
             return
 
-        # ④ 真 AI 分析（ACK 已发）
+        # ④ 真 AI 分析（命令已到达，标记「真正执行」）
+        if self.ack:
+            try:
+                self.svc.reply_msg(msg_id, "执行%s任务（真正执行）" % label)
+            except Exception:  # noqa: BLE001
+                pass
         if self.run_agent_plan is None:
             self.svc.reply_msg(msg_id, "⚠️ agent_loop 不可用，无法自动分析，请稍后在 PC 侧处理。")
             return
@@ -629,6 +652,11 @@ class LongTaskQueue:
         while True:
             msg_id, content, kind = self._q.get()
             try:
+                if self.r.ack:
+                    try:
+                        self.r.svc.reply_msg(msg_id, "执行%s任务（真正执行）" % self.r._ack_label(content, "long", kind))
+                    except Exception:  # noqa: BLE001
+                        pass
                 _log("▶ 长任务开始: %s / %s" % (kind, (content or "")[:30]))
                 if kind == "selffit":
                     self.r._handle_selffit(msg_id, content)

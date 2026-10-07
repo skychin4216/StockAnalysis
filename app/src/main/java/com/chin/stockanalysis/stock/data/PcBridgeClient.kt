@@ -82,6 +82,7 @@ object PcBridgeClient {
             .put("task_type", taskType)
             .put("params", params)
             .put("requester", "apk")
+            .put("device_id", CosRelayClient.deviceId(ctx()))
         return cmd("task.submit", body).toString()
     }
 

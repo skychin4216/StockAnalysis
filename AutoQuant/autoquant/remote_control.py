@@ -263,8 +263,9 @@ def get_token() -> str:
 class RemoteControl:
     """任务队列与执行器。"""
 
-    def __init__(self, logger=None):
+    def __init__(self, logger=None, svc=None):
         self.logger = logger
+        self.svc = svc
         _ensure_files()
         self.tasks: Dict = _load_tasks()
         self.lock = threading.RLock()
@@ -294,6 +295,11 @@ class RemoteControl:
             self.tasks[tid] = t
             _save_tasks(self.tasks)
         self.pool.submit(self._run, tid)
+        try:
+            if self.svc is not None:
+                self.svc.post_apk_status("收到%s任务（命令到达）" % t['name'])
+        except Exception:  # noqa: BLE001
+            pass
         return {'ok': True, 'task_id': tid, 'task': self._public(t)}
 
     def get(self, tid: str) -> Optional[Dict]:
@@ -362,6 +368,11 @@ class RemoteControl:
             t['state'] = 'running'
             t['started_at'] = datetime.now().isoformat()
             self._append_log(tid, '任务启动')
+            try:
+                if self.svc is not None:
+                    self.svc.post_apk_status("执行%s任务（真正执行）" % t['name'])
+            except Exception:  # noqa: BLE001
+                pass
         try:
             cmd, cwd = self._build_cmd(t['type'], t.get('params') or {})
             if cmd is None:
@@ -476,7 +487,16 @@ class RemoteControl:
             t['progress'] = 100
             t['state'] = 'success' if code == 0 else 'failed'
             t['error'] = error
+            name = t.get('name', tid)
             self.running.pop(tid, None)
+        try:
+            if self.svc is not None:
+                if code == 0:
+                    self.svc.post_apk_status("✅ %s任务完成（结果见「任务/日志」Tab）" % name)
+                else:
+                    self.svc.post_apk_status("⚠️ %s任务失败：%s" % (name, (error or '未知错误')[:60]))
+        except Exception:  # noqa: BLE001
+            pass
             self._append_log(tid, f"任务结束 exit_code={code}" + (f" error={error}" if error else ''))
             _save_tasks(self.tasks)
 

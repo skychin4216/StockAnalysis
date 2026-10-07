@@ -86,11 +86,12 @@ class DataService:
         self.start_time = None
         self.request_count = 0
         self.error_count = 0
+        self._last_device_id = ''  # 最近已知 APK 设备 ID（PC 主动推状态用）
         self.remote = None  # RemoteControl 延迟初始化，仅当有远程任务请求时才启动
 
     def _ensure_remote(self):
         if self.remote is None:
-            self.remote = RemoteControl(logger=self.logger)
+            self.remote = RemoteControl(logger=self.logger, svc=self)
             self.logger.info("远程控制服务已初始化 (token 见 data/remote_token.txt)")
         return self.remote
 
@@ -105,6 +106,7 @@ class DataService:
             该字段会随 `reply_msg` 带到 outbox，供 APK 侧按设备过滤。
         """
         content = (content or '').strip()
+        self._last_device_id = (device_id or '').strip() or self._last_device_id
         if not content:
             return {'ok': False, 'error': '消息内容为空'}
         if len(content) > 2000:
@@ -142,6 +144,8 @@ class DataService:
             return {'ok': False, 'error': '回复内容为空'}
         inbox = _load_msgs(MSG_INBOX_FILE)
         target = next((m for m in inbox if m.get('id') == msg_id), None)
+        if target is not None:
+            self._last_device_id = target.get('device_id') or self._last_device_id
         if target is None:
             return {'ok': False, 'error': f'消息不存在: {msg_id}'}
         target['status'] = 'replied'
@@ -173,6 +177,39 @@ class DataService:
         self.logger.info(f"CodeBuddy 已回复消息: {msg_id}"
                          + (f"（含过程明细 {len(detail.splitlines())} 行）" if detail else ""))
         return {'ok': True, 'msg_id': msg_id}
+
+    def post_apk_status(self, text: str) -> Dict:
+        """PC 主动推一条状态消息到 APK 对话 Tab（任务进度：命令到达/执行中/完成）。
+
+        与 reply_msg 不同：不依赖某条具体用户消息，device_id 用最近已知值
+        （单用户场景足够；多设备请走 reply_msg 绑定具体消息）。
+        """
+        text = (text or '').strip()
+        if not text:
+            return {'ok': False, 'error': 'empty'}
+        import uuid
+        dev = (self._last_device_id or '').strip()
+        try:
+            outbox = _load_msgs(MSG_OUTBOX_FILE)
+            entry = {
+                'id': uuid.uuid4().hex[:12],
+                'ts': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                'in_reply_to': '',
+                'content': text,
+                'device_id': dev,
+                'kind': 'status',
+            }
+            outbox.append(entry)
+            _save_msgs(MSG_OUTBOX_FILE, outbox)
+            try:
+                self._push_outbox_cos(entry)
+            except Exception as e:  # noqa: BLE001
+                self.logger.warning("outbox->COS 同步失败（本地已存）: %s" % e)
+            self.logger.info("PC 状态推送: %s" % text[:80])
+            return {'ok': True}
+        except Exception as e:  # noqa: BLE001
+            self.logger.warning("post_apk_status 失败: %s" % e)
+            return {'ok': False, 'error': str(e)}
 
     def _push_outbox_cos(self, entry: Dict) -> None:
         """把一条本地 outbox 回复同步到 COS（pc/outbox/{device}/），供 APK 拉取。
@@ -486,6 +523,9 @@ class DataService:
                             return {'ok': False, 'error': '缺少 task_type'}
                         if task_type not in TASK_TYPES and task_type not in ('codebuddy.prompt', 'shell.cmd'):
                             return {'ok': False, 'error': f'未知任务类型: {task_type}', 'available': list(TASK_TYPES.keys())}
+                        dev = (payload.get('device_id') or '').strip()
+                        if dev:
+                            self._last_device_id = dev
                         return remote.submit(task_type, params, requester=payload.get('requester', 'apk'))
                     if path == 'task/cancel':
                         return remote.cancel(payload.get('id', ''))

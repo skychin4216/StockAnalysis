@@ -46,7 +46,7 @@ _scan_round: Dict[str, int] = {}
 METHODS: Dict[str, Tuple[str, str, Optional[Tuple[str, ...]]]] = {
     "status.get":       ("GET",  "remote/status", None),
     "task.types":       ("GET",  "task/types", None),
-    "task.submit":      ("POST", "task/submit", ("task_type", "params", "requester")),
+    "task.submit":      ("POST", "task/submit", ("task_type", "params", "requester", "device_id")),
     "task.get":         ("POST", "task/get", ("id",)),
     "task.list":        ("POST", "task/list", ("state", "limit")),
     "task.cancel":      ("POST", "task/cancel", ("id",)),

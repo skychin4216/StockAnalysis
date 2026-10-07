@@ -118,8 +118,10 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
 
         /** 「股票」Tab 的来源标签；PC 推送的选股结果用它标记。 */
 
-        /** PC 端「正在分析」占位文案（与 _msg_responder.py 的 ACK 保持一致）。 */
-        const val PC_ANALYZING = "收到，正在执行…"
+        /** 占位气泡前缀：APK 据此识别「正在执行」占位行，结果到达时原地替换。
+         *  ★ 2026-10-07 两段式状态：PC 回「执行{任务名}任务（真正执行）」作为占位，
+         *    并以 endsWith("（真正执行）") 精确识别；「收到{任务名}任务（命令到达）」为普通消息。 */
+        const val PC_ANALYZING = "执行"
         const val STOCK_PREFIX = "🎯"
 
         /**
@@ -563,7 +565,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     status.text = "❌ " + j.optString("error", "读取失败")
                 }
             } catch (e: Exception) {
-                status.text = "❌ 读取失败（中继不可达）：${e.message}"
+                // 2026-10-07：此处失败仅代表「风控参数」这一项读取失败，
+                // 与「任务提交/执行」走不同通道——绝不能写成「中继不可达」误导用户以为命令没发出去。
+                status.text = "⚠️ 风控参数读取失败（中继暂不可达，点「读取」可重试；任务提交与执行不受影响）"
             }
         }
     }
@@ -707,9 +711,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                         // ★ 2026-09-23 用户口径：去掉「CodeBuddy:」前缀；PC 的
                         //   「收到，正在执行…」占位行在结果到达时**原地更新**（微信式）。
                         val text = m.optString("content")
-                        if (text == PC_ANALYZING && pendingAnalysisRefs != null) {
-                            // 重复占位，忽略
-                        } else if (text == PC_ANALYZING) {
+                        if (text.startsWith(PC_ANALYZING) && text.endsWith("（真正执行）") && pendingAnalysisRefs != null) {
+                            // 重复占位（含具体任务名），忽略
+                        } else if (text.startsWith(PC_ANALYZING) && text.endsWith("（真正执行）")) {
                             // 占位行：不持久化（结果到达时原地更新并另行落历史）
                             pendingAnalysisRefs = addMsgRow(text, prefix = "",
                                 category = CAT_CHAT, fromApk = false, persist = false)
