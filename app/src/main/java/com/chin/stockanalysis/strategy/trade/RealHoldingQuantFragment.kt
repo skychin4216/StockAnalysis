@@ -837,6 +837,11 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
     /**
      * ③ APK 内联渲染：为单只持仓构建「减仓/做T建议」卡片（浅黄底，紧跟持仓表下方）。
      */
+    /**
+     * ③ APK 内联渲染：为单只持仓构建「减仓/做T建议」折叠块（默认收起，点标题展开）。
+     * 内容含减仓结论 + 做T区间 + 机构时效（来自 PC 减仓决策推送，经 TrimAdviceCache 缓存）。
+     * 无建议时调用方不会创建本块（自动隐藏）。
+     */
     private fun buildTrimAdviceCard(
         ctx: android.content.Context,
         name: String,
@@ -853,19 +858,31 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             lp.setMargins(0, 6, 0, 6)
             layoutParams = lp
         }
-        card.addView(TextView(ctx).apply {
-            text = "📋 减仓/做T建议 · $name($code)"
-            textSize = 12f
-            setTextColor(0xFFB26A00.toInt())
-            setTypeface(null, Typeface.BOLD)
-            setPadding(0, 0, 0, 4)
-        })
-        card.addView(TextView(ctx).apply {
+        val baseTitle = "📋 减仓/做T建议 · $name($code)"
+        val body = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = android.view.View.GONE
+        }
+        body.addView(TextView(ctx).apply {
             text = advice
             textSize = 11f
             setTextColor(0xFF5D4037.toInt())
             setLineSpacing(2f, 1.0f)
         })
+        val header = TextView(ctx).apply {
+            text = "$baseTitle  ▸"
+            textSize = 12f
+            setTextColor(0xFFB26A00.toInt())
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, 0, 0, 4)
+        }
+        header.setOnClickListener {
+            val expanded = body.visibility == android.view.View.VISIBLE
+            body.visibility = if (expanded) android.view.View.GONE else android.view.View.VISIBLE
+            header.text = if (expanded) "$baseTitle  ▸" else "$baseTitle  ▾"
+        }
+        card.addView(header)
+        card.addView(body)
         return card
     }
 

@@ -901,7 +901,9 @@ class TTradeEngine(private val context: Context) {
         var expired = 0
         for (rec in pending) {
             val td = runCatching { java.time.LocalDate.parse(rec.tradeDate) }.getOrNull() ?: continue
-            if (td.isBefore(today) && com.chin.stockanalysis.ui.TradingDayPickerView.isTradingDay(td)) {
+            // 过去日期（含长假休市日）一律过期 → 由 recommendationVerdict 显示“⏳假期未开盘(待评估)”，
+            // 不再因“非交易日”而长期滞留 PENDING（修复 10.07 与 10.06 表现不一致）。
+            if (td.isBefore(today)) {
                 db.tTradeRecommendationDao().markExpired(rec.id)
                 expired++
             }
@@ -985,6 +987,12 @@ class TTradeEngine(private val context: Context) {
      * 并计算虚拟盈亏（基于收盘价 vs 推荐价）
      */
     suspend fun markDayEnd(date: String) {
+        // ★ 2026-10-07 修复：假期（如国庆 10.01-10.07 休市）市场未开，当日推荐不应判“目标未达”，
+        // 须等真正开盘的交易日（10.08）收盘后再评估，否则会出现“10.07 目标未达”这类误判。
+        runCatching {
+            val d = java.time.LocalDate.parse(date)
+            if (!com.chin.stockanalysis.ui.TradingDayPickerView.isTradingDay(d)) return
+        }
         val db = StockDatabase.getInstance(context)
         // 先计算所有 PENDING 推荐的虚拟盈亏
         val pending = db.tTradeRecommendationDao().getPendingByDate(date)

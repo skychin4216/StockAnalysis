@@ -143,9 +143,8 @@ TASK_TYPES: Dict[str, Dict] = {
     },
     'tplan.batch': {
         'name': '生成做T计划',
-        'desc': '运行 _t_range.py --batch --save：对全部持仓出次日做T高低区间',
-        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, '_t_range.py'),
-                '--batch', '--save'],
+        'desc': '运行 _cmd_tplan_trim.py：对全部持仓出次日做T高低区间，并顺带评估加仓/减仓决策',
+        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, '_cmd_tplan_trim.py')],
         'cwd': SMALLTOOLS_DIR,
         'long_running': False,
     },
