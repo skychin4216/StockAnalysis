@@ -13,6 +13,7 @@
 停止时 daemon_stop.ps1 用 Stop-Tree 杀进程树，子进程一起退出。
 """
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -27,6 +28,15 @@ CHILDREN = (
     ("relay", ["-u", "-m", "autoquant.relay_worker"]),
 )
 CHECK_INTERVAL = 10
+
+# 2026-10-07：CodeBuddy OpenAI 兼容桥（原 E:\Android\codebuddy_bridge，已迁移到 external/）
+# 一并纳入本守护监管，崩溃自动拉起；监听 127.0.0.1:8787，被 ai_config(codebuddy provider) /
+# _refine_picks.py --codebuddy 消费。
+NODE = shutil.which("node") or "node"
+BRIDGE_DIR = os.path.join(ROOT, "external", "codebuddy_bridge")
+CHILDREN_NODE = (
+    ("cbbridge", ["openai_bridge.mjs"]),
+)
 
 # 2026-09-22：周期心跳（秒）。
 # 原先本守护**只在子进程崩溃/重启时**写日志 —— 手机端不轮询时长时间无输出，
@@ -43,11 +53,19 @@ def _spawn(tag, args):
     return p
 
 
+def _spawn_node(tag, args):
+    p = subprocess.Popen([NODE] + args, cwd=BRIDGE_DIR,
+                         env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    print("[bridge] 子进程 %s 已启动 pid=%d (cwd=%s)" % (tag, p.pid, BRIDGE_DIR), flush=True)
+    return p
+
+
 def main():
     if not os.path.isdir(AUTO):
         print("[bridge] 找不到 AutoQuant 目录：%s" % AUTO, flush=True)
         return 2
     procs = {tag: _spawn(tag, args) for tag, args in CHILDREN}
+    procs_node = {tag: _spawn_node(tag, args) for tag, args in CHILDREN_NODE}
     print("[bridge] 监管中（%s 秒一轮，子进程崩溃自动拉起；心跳 %s 秒）"
           % (CHECK_INTERVAL, HEARTBEAT), flush=True)
     last_hb = time.time()
@@ -59,13 +77,22 @@ def main():
                 code = p.poll() if p else None
                 print("[bridge] 子进程 %s 退出(code=%s)，重新拉起" % (tag, code), flush=True)
                 procs[tag] = _spawn(tag, args)
+        for tag, args in CHILDREN_NODE:
+            p = procs_node.get(tag)
+            if p is None or p.poll() is not None:
+                code = p.poll() if p else None
+                print("[bridge] 子进程 %s 退出(code=%s)，重新拉起" % (tag, code), flush=True)
+                procs_node[tag] = _spawn_node(tag, args)
         now = time.time()
         if now - last_hb >= HEARTBEAT:
-            state = ", ".join(
-                "%s=%s(pid=%s)" % (
-                    t, "UP" if (procs.get(t) and procs[t].poll() is None) else "DOWN",
-                    procs[t].pid if procs.get(t) and procs[t].poll() is None else "-")
-                for t, _ in CHILDREN)
+            all_children = list(CHILDREN) + list(CHILDREN_NODE)
+            parts = []
+            for t, _ in all_children:
+                d = procs if t in procs else procs_node
+                up = bool(d.get(t) and d[t].poll() is None)
+                pid = d[t].pid if up else "-"
+                parts.append("%s=%s(pid=%s)" % (t, "UP" if up else "DOWN", pid))
+            state = ", ".join(parts)
             print("[bridge][心跳] 监管中 · %s" % state, flush=True)
             last_hb = now
 
