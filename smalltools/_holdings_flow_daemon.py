@@ -579,6 +579,69 @@ def _raw_qty_by_code():
     return d
 
 
+# ── 机构增持披露时效（2026-10-07 ② 机构时效提示）────────────────────
+def _is_inst(name):
+    """粗略判定十大流通股东是否为「机构」（社保/养老/公募/险资/国家队/北向等）。
+    排除「香港中央结算(代理人)」（H股登记处，非北向）与产业母公司。"""
+    nm = name or ""
+    if "代理人" in nm:
+        return False
+    for k in ("社保", "养老", "基金", "保险", "汇金", "证金", "国家", "北向",
+             "香港中央结算有限公司", "高盛", "瑞银", "QFII", "瑞众"):
+        if k in nm:
+            return True
+    return False
+
+
+_INST_CACHE = None
+def _inst_recency(code):
+    """返回该票最新「机构增持」披露距今天数提示；无机构数据返回 None。"""
+    global _INST_CACHE
+    if _INST_CACHE is None:
+        import glob
+        _INST_CACHE = {}
+        try:
+            fs = sorted(glob.glob(os.path.join(
+                os.path.dirname(os.path.abspath(__file__)), "..", "data",
+                "_inst_buy_recent_*.json")))
+            if fs:
+                d = json.load(open(fs[-1], encoding="utf-8"))
+                for c, items in (d if isinstance(d, dict) else {}).items():
+                    latest = None
+                    for it in (items or []):
+                        if _is_inst(it.get("HOLDER_NAME") or ""):
+                            nd = it.get("NOTICE_DATE") or ""
+                            if nd and (latest is None or nd > latest):
+                                latest = nd
+                    if latest:
+                        _INST_CACHE[c] = latest
+        except Exception:
+            _INST_CACHE = {}
+    latest = _INST_CACHE.get(code)
+    if not latest:
+        return None
+    try:
+        from datetime import date
+        days = (date.today() - date.fromisoformat(latest[:10])).days
+    except Exception:
+        return None
+    if days > 35:
+        return "机构增持披露%d天前⚠时效偏低" % days
+    return "机构增持披露%d天前(时效OK)" % days
+
+
+def _t_dir_overlay(price, lo, hi):
+    """做T方向叠加层（2026-10-07 ③）：复用 _t_range 预测区间，
+    据现价在区间的位置给方向——偏下沿宜低吸(正T)，偏上沿宜高抛(反T)。"""
+    if not (lo and hi and price):
+        return ""
+    if price <= lo * 1.02:
+        return "偏下沿→宜低吸(正T先买后卖)"
+    if price >= hi * 0.98:
+        return "偏上沿→宜高抛(反T先卖后买)"
+    return "区间中段→等突破再动"
+
+
 def _check_trim_advice(h, quote, perf, macd, state, force_push=False):
     """亏本持仓减仓决策。
 
@@ -601,7 +664,7 @@ def _check_trim_advice(h, quote, perf, macd, state, force_push=False):
     # ── 信号 ──
     snaps = _snaps_of(h.get("secid") or ("1." + code))
     mf_stage, mf_conf = "NONE", 0.0
-    amp = None
+    amp = pred_low = pred_high = None
     if snaps and len(snaps) >= 25:
         try:
             import _main_force as mf
@@ -615,6 +678,8 @@ def _check_trim_advice(h, quote, perf, macd, state, force_push=False):
             pr = tr.predict_range(snaps)
             if pr:
                 amp = pr.get("amp_pct")
+                pred_low = pr.get("pred_low")
+                pred_high = pr.get("pred_high")
         except Exception:
             pass
     pe = quote.get("pe_rate")
@@ -702,6 +767,9 @@ def _check_trim_advice(h, quote, perf, macd, state, force_push=False):
         why.append("振幅%.1f%%够做T摊成本" % amp)
     else:
         why.append("振幅不足暂不做T")
+    inst_note = _inst_recency(code)
+    if inst_note:
+        why.append(inst_note)
     why_txt = "；".join(why)
     if user_rule:
         why_txt += " · 预设:" + user_rule
@@ -718,7 +786,11 @@ def _check_trim_advice(h, quote, perf, macd, state, force_push=False):
     else:
         lines.append("   ➤ 减 %d股（保留 %d股 / 共%d）· %s" % (cut, keep, qty_total, decision))
     lines.append("   %s：%s" % (why_label, why_txt))
-    lines.append("   留作做T：%s" % ("✅ 是(低吸高抛)" if t_ok else "❌ 否"))
+    if t_ok and pred_low and pred_high:
+        t_dir = _t_dir_overlay(price, pred_low, pred_high)
+        lines.append("   留作做T：✅ 是（低吸≈%.2f / 高抛≈%.2f，%s）" % (pred_low, pred_high, t_dir))
+    else:
+        lines.append("   留作做T：❌ 否")
     msg = "\n".join(lines)
 
     key = "trim:%s" % code
