@@ -773,14 +773,8 @@ class ChatTabFragment : Fragment() {
         }
 
 
-        // 🎯 新引擎：尝试提取股票代码，走 UnifiedAgentRunner
-        val stockCode = extractStockCodeFromText(userText)
-        if (stockCode != null) {
-            runUnifiedAnalysis(userText, stockCode)
-        } else {
-            // 无股票代码 → 通用问答（非股票问题、生活/技术等）
-            runGeneralChat(userText, provider, skipStockContext)
-        }
+        // 注：下方为历史遗留的「统一引擎」死代码分支——AnalysisMode 现仅 QUICK/DEEP/EXPERT/AGENT
+        // 四种且均已在上方面提前 return，故 runUnifiedAnalysis 不可达；函数体已删除（见 2026-10-07）。
     }
 
     // ════════════════════════════════════════════════════════════
@@ -1105,73 +1099,6 @@ class ChatTabFragment : Fragment() {
             }
         }
     }
-
-    /** 🚀 统一引擎分析：Chat 和详情页共用 UnifiedAgentRunner */
-    private fun runUnifiedAnalysis(userText: String, stockCode: String) {
-        val modeLabel = when (analysisMode) {
-            AnalysisMode.QUICK -> quickAnalysisLabel()
-            AnalysisMode.DEEP -> "📈 完整闭环交易系统（豆包体系）"
-            AnalysisMode.EXPERT -> "🧭 板块多周期全面深度分析"
-            AnalysisMode.AGENT -> "🤖 智能体共识分析"
-        }
-        val coreMode = when (analysisMode) {
-            AnalysisMode.QUICK -> com.chin.stockanalysis.agent.core.AnalysisMode.QUICK
-            AnalysisMode.DEEP -> com.chin.stockanalysis.agent.core.AnalysisMode.DEEP
-            AnalysisMode.EXPERT -> com.chin.stockanalysis.agent.core.AnalysisMode.EXPERT
-            AnalysisMode.AGENT -> com.chin.stockanalysis.agent.core.AnalysisMode.EXPERT
-        }
-
-        val loadingMsg = Message(content = "", isUser = false, isStreaming = true,
-            loadingStatus = "$modeLabel 中..."
-        )
-        addMessage(loadingMsg)
-        val loadingIndex = messages.size - 1
-
-        currentStreamingJob = viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                // 在协程中解析股票名称
-                val stockName = resolveStockName(stockCode)
-
-                val result = withContext(Dispatchers.IO) {
-                    AgentOrchestrator(requireContext()).analyzeStock(
-                        stockCode = stockCode,
-                        stockName = stockName,
-                        mode = coreMode,
-                        useAgentFramework = false
-                    )
-                }
-
-                if (isAdded) requireActivity().runOnUiThread {
-                    if (result.success) {
-                        // 组合最终文本：用户问题 + 分析结果（清理可能残留的 JSON 碎片）
-                        val cleanedSummary = result.summaryText
-                            .replace(Regex("```json[\\s\\S]*?```"), "")
-                            .lines()
-                            .filter { line ->
-                                val t = line.trim()
-                                t.isNotBlank() && !t.matches(Regex("^[{}\\[\\],:]\\s*$"))
-                            }
-                            .joinToString("\n")
-                            .trim()
-                        val fullText = buildString {
-                            appendLine("**用户**：$userText")
-                            appendLine()
-                            append(cleanedSummary)
-                        }
-                        completeStreamingMessage(loadingIndex, fullText)
-                    } else {
-                        failStreamingMessage(loadingIndex, "$modeLabel 失败: ${result.errorMessage}")
-                    }
-                    onMessageComplete()
-                }
-            } catch (e: Exception) {
-                if (isAdded) requireActivity().runOnUiThread {
-                    failStreamingMessage(loadingIndex, "$modeLabel 异常: ${e.message}")
-                }
-            }
-        }
-    }
-
 
     /** 💬 通用问答：非股票问题的简洁 LLM 对话 */
     private fun runGeneralChat(userText: String, provider: ApiProvider, skipStockContext: Boolean = false) {
