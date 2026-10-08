@@ -3167,7 +3167,7 @@ abstract class QuantFragmentBase : Fragment() {
     }
 
     /** 账户总资金汇总提示文案（做T/加仓减仓 上下文展示） */
-    protected fun capitalHintText(info: AccountCapitalInfo, mvOfThis: Double = 0.0): String {
+    protected fun capitalHintText(info: AccountCapitalInfo, mvOfThis: Double = 0.0, btN: Int = 0): String {
         val f = { v: Double -> "¥%,.0f".format(v) }
         return if (info.baseline <= 0) {
             "💰 账户总资金未设置（长按顶部账号标签设置）"
@@ -3179,6 +3179,7 @@ abstract class QuantFragmentBase : Fragment() {
                 val z = mvOfThis / info.capital * 100
                 sb.append(" ｜ 本票占${"%.1f".format(z)}%")
             }
+            if (btN > 0) sb.append(" ｜ 回测n=$btN")
             sb.toString()
         }
     }

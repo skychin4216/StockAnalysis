@@ -12,6 +12,7 @@ import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.stock.data.StockDataSourceFactory
 import com.chin.stockanalysis.strategy.HoldingPeriod
 import com.chin.stockanalysis.strategy.topology.xml.DagTradeExecutor
+import com.chin.stockanalysis.strategy.topology.nodes.EtfHoldingsStore
 import com.chin.stockanalysis.ui.TradingDayPickerView
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -801,6 +802,31 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         return if (base > 0) today / base else 0.0
     }
 
+    /** 个股「所属 ETF」：读 assets/data/_etf_holdings.json 反查基金名（口径同 TTradeNotifyCard）。 */
+    fun etfNamesOf(ctx: android.content.Context, code6: String, max: Int = 3): String {
+        return try {
+            val j = EtfHoldingsStore.load(ctx)
+            val funds = j?.optJSONArray("funds") ?: return "—"
+            val st = j.optJSONObject("stocks")?.optJSONObject(code6) ?: return "—"
+            val codes = st.optJSONArray("funds") ?: return "—"
+            val nameOf = HashMap<String, String>()
+            for (i in 0 until funds.length()) {
+                val f = funds.optJSONObject(i) ?: continue
+                val c = f.optString("code")
+                if (c.isNotBlank()) nameOf[c] = f.optString("name")
+            }
+            val names = ArrayList<String>()
+            for (i in 0 until codes.length()) {
+                nameOf[codes.optString(i)]?.takeIf { it.isNotBlank() }?.let { names.add(it) }
+            }
+            when {
+                names.isEmpty() -> "—"
+                names.size > max -> names.take(max).joinToString(" / ") + " 等${names.size}只"
+                else -> names.joinToString(" / ")
+            }
+        } catch (_: Exception) { "—" }
+    }
+
         for (r in rows) {
             val tech = try { PickTechTable.buildRow(db, r.code, r.name, r.status, ctx) } catch (_: Exception) { null }
             val inst = tech?.inst ?: "—"
@@ -843,7 +869,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 if (pe > 0 && rev > 0) "%.2f".format(pe / rev.coerceAtLeast(1.0)) else "—", // PEG = PE/营收增速
                 "%.1f".format(tech?.dd60 ?: 0.0),                           // 距60高
                 if (cur > 0) "%.3f".format(cur) else "%.3f".format(tech?.close ?: 0.0),  // 今日
-                "—",                                                        // 所属ETF（需ETF持仓映射，待接）
+                etfNamesOf(ctx, bare),                                    // 所属ETF（读 _etf_holdings.json 反查基金名）
                 tech?.trend ?: "—",
                 tech?.kline ?: "—",
                 "%.0f".format(tech?.rsi6 ?: 50.0),
@@ -956,14 +982,19 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         // 2026-10-07：账户总资金上下文（做T/减仓 考虑总资金）
         val capInfo = accountCapitalInfo(ctx, accountId)
         val bare = code.replace(Regex("^(sh|sz|bj)"), "")
+        val db = StockDatabase.getInstance(ctx)
         val thisMv = try {
-            val db = StockDatabase.getInstance(ctx)
             db.realPositionDao().getAllActiveByAccount(accountId.ifBlank { "main" })
                 .filter { it.stockCode.replace(Regex("^(sh|sz|bj)"), "") == bare }
                 .sumOf { (if (it.currentPrice > 0) it.currentPrice else it.avgBuyPrice) * it.quantity }
         } catch (_: Exception) { 0.0 }
+        // 2026-10-08：做T区间回测样本数 n（近20日有效窗口，作为概率置信度）
+        val btN = try {
+            val snaps = db.dailySnapshotDao().getByCode(toPrefixedCode(code), 20)
+            snaps.count { s -> s.high > 0 && s.low > 0 && s.close > 0 && s.high > s.low }
+        } catch (_: Exception) { 0 }
         val footer = TextView(ctx).apply {
-            text = capitalHintText(capInfo, thisMv)
+            text = capitalHintText(capInfo, thisMv, btN)
             textSize = 11f
             setTextColor(0xFF8D6E63.toInt())
             setPadding(0, 4, 0, 0)
