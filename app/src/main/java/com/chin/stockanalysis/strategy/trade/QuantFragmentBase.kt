@@ -3134,38 +3134,47 @@ abstract class QuantFragmentBase : Fragment() {
 
     // ── 账户总资金上下文（2026-10-07）：做T计划 / 加仓减仓 考虑账户总资金 ──
     protected data class AccountCapitalInfo(
-        val capital: Double,      // 账户总资金（元，未设置=0）
+        val baseline: Double,     // 基准总资金（用户手动设置，固定锚；未设置=0）
+        val capital: Double,      // 账户动态净值（元）= 基准 + 持仓浮动盈亏（市值随行情自动调整）
         val marketValue: Double,  // 当前持仓市值
-        val available: Double     // 可用资金 = max(0, 总资金 - 持仓市值)
+        val available: Double     // 可用资金（隐含现金 = 基准 − 持仓成本，做T买回额度）
     )
 
-    /** 读取账户总资金 + 当前持仓市值 + 可用资金（依赖 HoldingsAccountsFragment 的 SP 存储）。 */
+    /**
+     * 读取账户资金上下文。
+     *
+     * ## ★ 动态总资金（2026-10-08）
+     * 总资金不再是固定值：净值 = 基准 + 持仓浮动盈亏 = 基准 + (市值 − 成本)。
+     * 持仓市值一下跌，净值与可用资金随之自动下降；加仓/减仓改变成本基数也实时反映。
+     * 满仓时 动态净值 ≈ 市值；半仓时 可用 = 基准 − 成本（隐含现金）。
+     * 仅在用户设置过基准资金时启用动态；未设置则 capital=0（沿用「未设置」提示）。
+     */
     protected suspend fun accountCapitalInfo(ctx: android.content.Context, accId: String): AccountCapitalInfo {
         val id = if (accId.isBlank()) "main" else accId
-        val capital = HoldingsAccountsFragment.getCapital(ctx, id)
+        val baseline = HoldingsAccountsFragment.getCapital(ctx, id)
         val db = StockDatabase.getInstance(ctx)
         val positions = db.realPositionDao().getAllActiveByAccount(id)
         var mv = 0.0
+        var cost = 0.0
         for (p in positions) {
             val price = if (p.currentPrice > 0) p.currentPrice else p.avgBuyPrice
             mv += price * p.quantity
+            cost += p.avgBuyPrice * p.quantity
         }
-        val available = if (capital > 0) {
-            val d = capital - mv
-            if (d < 0) 0.0 else d
-        } else 0.0
-        return AccountCapitalInfo(capital, mv, available)
+        val capital = if (baseline > 0) baseline + (mv - cost) else 0.0
+        val available = if (capital > 0) (capital - mv).coerceAtLeast(0.0) else 0.0
+        return AccountCapitalInfo(baseline, capital, mv, available)
     }
 
     /** 账户总资金汇总提示文案（做T/加仓减仓 上下文展示） */
     protected fun capitalHintText(info: AccountCapitalInfo, mvOfThis: Double = 0.0): String {
         val f = { v: Double -> "¥%,.0f".format(v) }
-        return if (info.capital <= 0) {
+        return if (info.baseline <= 0) {
             "💰 账户总资金未设置（长按顶部账号标签设置）"
         } else {
             val occ = info.marketValue / info.capital * 100
             val sb = StringBuilder()
-            sb.append("💰 总资金 ${f(info.capital)} ｜ 持仓市值 ${f(info.marketValue)}（仓位${"%.1f".format(occ)}%）｜ 可用 ${f(info.available)}")
+            sb.append("💰 总资金(动态) ${f(info.capital)}（基准${f(info.baseline)}）｜ 持仓市值 ${f(info.marketValue)}（仓位${"%.1f".format(occ)}%）｜ 可用 ${f(info.available)}")
             if (mvOfThis > 0) {
                 val z = mvOfThis / info.capital * 100
                 sb.append(" ｜ 本票占${"%.1f".format(z)}%")

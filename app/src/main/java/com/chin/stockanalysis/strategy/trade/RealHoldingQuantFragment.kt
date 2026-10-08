@@ -545,25 +545,18 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         }
     }
 
-    /** 账户级总资金汇总（2026-10-07）：总资金 / 持仓市值 / 仓位占用比 */
+    /** 账户级总资金汇总（2026-10-08 动态）：总资金(动态净值) / 基准 / 持仓市值 / 仓位占用比 */
     private fun updateCapitalSummary(ctx: android.content.Context) {
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-            val db = StockDatabase.getInstance(ctx)
-            val positions = positionsOfAccount(db.realPositionDao().getAllActive())
-            var mv = 0.0
-            for (p in positions) {
-                val price = if (p.currentPrice > 0) p.currentPrice else p.avgBuyPrice
-                mv += price * p.quantity
-            }
-            val capital = HoldingsAccountsFragment.getCapital(ctx, accountId)
+            val info = accountCapitalInfo(ctx, accountId)
             withContext(Dispatchers.Main) {
                 if (!isAdded) return@withContext
                 val tv = capitalTv ?: return@withContext
-                if (capital <= 0) {
-                    tv.text = "💰 总资金未设置（长按顶部账号标签设置）｜ 持仓市值 ¥${"%,.0f".format(mv)}"
+                if (info.baseline <= 0) {
+                    tv.text = "💰 总资金未设置（长按顶部账号标签设置）｜ 持仓市值 ¥${"%,.0f".format(info.marketValue)}"
                 } else {
-                    val ratio = mv / capital * 100
-                    tv.text = "💰 总资金 ¥${"%,.0f".format(capital)} ｜ 持仓市值 ¥${"%,.0f".format(mv)} ｜ 仓位占用 ${"%.1f".format(ratio)}%"
+                    val ratio = info.marketValue / info.capital * 100
+                    tv.text = "💰 总资金(动态) ¥${"%,.0f".format(info.capital)} ｜ 基准 ¥${"%,.0f".format(info.baseline)} ｜ 持仓市值 ¥${"%,.0f".format(info.marketValue)} ｜ 仓位占用 ${"%.1f".format(ratio)}%"
                 }
             }
         }
