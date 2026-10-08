@@ -714,12 +714,13 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
      * 完整 29 列：名称/代码/主力成本/国家队/机构股/PE静/PB/营收%/净利%/ROE%/PEG/距60日高/今日/
      * 所属ETF/趋势图谱/星后形态/RSI/MACD/OBV/KDJ/BOLL/均线粘合/换手/量比/VOL/趋势/合同/市值/备注。
      *
-     * 数据来源（APK 端可算的优先；暂缺的以「—」占位）：
+     * 数据来源（与盘中推送同口径）：
      * - 技术列（RSI/MACD/OBV/KDJ/BOLL/均线粘合/距60日高/今日/趋势）：[PickTechTable] 由日K快照纯计算；
-     * - 国家队/机构股：复用 [PickTechTable] 的 `inst`（机构加仓/参与/散户）；
-     * - PE静/PB/换手/今日：real_positions 实仓同步字段；
-     * - ROE%：FundamentalsProvider 财务批量（报告期最新一期）；
-     * - 主力成本/营收%/净利%/PEG/市值/量比/VOL/所属ETF：APK 端暂以「—」占位（需芯片分布/财报/实时市值，下一轮接云推送补齐）。
+     * - 国家队/机构股：复用 [PickTechTable] 的 `inst`；PE静/PB/换手/今日：实时行情+实仓同步字段；
+     * - 主力成本：近20日量价加权均价 VWAP20（本地日线估算，口径同 TTradeNotifyCard）；
+     * - 量比：今量/近5日均量（本地日线快照）；VOL：实时成交量；
+     * - 营收%/净利%/ROE%/PEG：EastMoney F10（[FactorDataProvider] 随行拉取，秒开模式跳过）；
+     * - 所属ETF：待接 ETF 持仓映射（暂「—」）。
      */
     private suspend fun renderUnifiedHoldingSection(
         container: LinearLayout,
@@ -743,18 +744,6 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             rows.add(UnifiedRow(code, pick.stockName, "入选", null))
         }
         if (rows.isEmpty()) return
-
-        // ROE 批量（best-effort，秒开模式跳过）
-        val roeMap = mutableMapOf<String, Double>()
-        if (!skipRealtime) {
-            try {
-                val codes = rows.map { it.code.replace("sh", "", true).replace("sz", "", true).replace("bj", "", true) }
-                val fin = com.chin.stockanalysis.strategy.data.FundamentalsProvider
-                    .fetchBulkFinance(codes.toSet(), maxPages = 2)
-                fin.forEach { (c, r) -> roeMap[c] = r.roe }
-            } catch (_: Exception) {
-            }
-        }
 
         // 2026-10-08：按推送统一表标准恢复 29 列（用户要求与盘中推送同口径，勿删列）。
         // PE静/PB/换手/市值/VOL/今日 由实时行情(realtimeMap) + 持仓同步字段填充；
@@ -801,6 +790,24 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             else -> U_FLAT
         }
 
+    /** 主力成本估算 = 近 n 日量价加权均价 VWAPn（本地日线，口径同 TTradeNotifyCard）。 */
+    fun vwap20(snaps: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>): Double {
+        val last = snaps.takeLast(20)
+        if (last.isEmpty()) return 0.0
+        var num = 0.0; var den = 0.0
+        for (s in last) { num += s.close * s.volume; den += s.volume }
+        return if (den > 0) num / den else 0.0
+    }
+
+    /** 量比 = 今量 / 近5日均量（本地日线快照）。 */
+    fun volumeRatio(snaps: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>): Double {
+        val v = snaps.map { it.volume }
+        if (v.size < 6) return 0.0
+        val today = v.last()
+        val base = v.takeLast(6).dropLast(1).average()
+        return if (base > 0) today / base else 0.0
+    }
+
         for (r in rows) {
             val tech = try { PickTechTable.buildRow(db, r.code, r.name, r.status, ctx) } catch (_: Exception) { null }
             val inst = tech?.inst ?: "—"
@@ -815,23 +822,35 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             val cap = if ((rt?.marketCap ?: 0.0) > 0) rt!!.marketCap
                 else (r.pos?.let { p -> (if (p.currentPrice > 0) p.currentPrice else p.avgBuyPrice) * p.quantity } ?: 0.0)
             val bare = r.code.replace("sh", "", true).replace("sz", "", true).replace("bj", "", true)
-            val roe = roeMap[bare] ?: 0.0
+            // 主力成本 = 近20日量价加权均价(VWAP20，本地K线估算，口径同 TTradeNotifyCard)；
+            // 量比 = 今量 / 近5日均量（本地日线快照）；两者均无需联网。
+            val snaps = try { db.dailySnapshotDao().getByCode(r.code, 20) } catch (_: Exception) { emptyList() }
+            val cost = vwap20(snaps)
+            val vr = volumeRatio(snaps)
+            // 财务(ROE/营收同比/净利同比) 随行拉取（EastMoney F10，秒开模式跳过；与推送表同口径）
+            val fin = if (!skipRealtime) try {
+                com.chin.stockanalysis.strategy.data.FactorDataProvider().getFinanceData(r.code)
+            } catch (_: Exception) { null } else null
+            val rev = fin?.revenueGrowth ?: 0.0
+            val net = fin?.netProfitGrowth ?: 0.0
+            val roe = fin?.roe ?: 0.0
             val note = (r.pos?.notes ?: "").let {
                 if (it.startsWith("SIMJSON::")) "模拟" else it.take(8)
             }
             val contract = (r.pos?.periodType ?: "").ifBlank { "—" }
             val vals = listOf(
                 r.name, r.code.takeLast(6),
-                "—",                                                        // 主力成本（需筹码分布，待接云推送）
+                if (cost > 0) "%.2f".format(cost) else "—",                  // 主力成本 = VWAP20（本地K线估算）
                 guojia, inst,
                 if (pe > 0) "%.1f".format(pe) else "—",                      // PE静（实时/持仓）
                 if (pb > 0) "%.2f".format(pb) else "—",                      // PB（实时/持仓）
-                "—", "—",                                                   // 营收% 净利%（需东财财报，待接云推送）
+                if (rev != 0.0) "%.1f".format(rev) else "—",                 // 营收同比%（东财F10）
+                if (net != 0.0) "%.1f".format(net) else "—",                 // 净利同比%（东财F10）
                 if (roe > 0) "%.1f".format(roe) else "—",                    // ROE%
-                "—",                                                        // PEG（需营收增速，待接云推送）
+                if (pe > 0 && rev > 0) "%.2f".format(pe / rev.coerceAtLeast(1.0)) else "—", // PEG = PE/营收增速
                 "%.1f".format(tech?.dd60 ?: 0.0),                           // 距60高
                 if (cur > 0) "%.3f".format(cur) else "%.3f".format(tech?.close ?: 0.0),  // 今日
-                "—",                                                        // 所属ETF（需ETF持仓映射，待接云推送）
+                "—",                                                        // 所属ETF（需ETF持仓映射，待接）
                 tech?.trend ?: "—",
                 tech?.kline ?: "—",
                 "%.0f".format(tech?.rsi6 ?: 50.0),
@@ -841,7 +860,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 tech?.boll ?: "—",
                 tech?.maConv ?: "—",
                 if (turnover > 0) "%.2f".format(turnover) else "—",          // 换手（实时/持仓）
-                "—",                                                        // 量比（需实时量比，待接云推送）
+                if (vr > 0) "%.2f".format(vr) else "—",                      // 量比（今量/5日均量）
                 if (vol > 0) "%.1f万手".format(vol / 100000.0) else "—",     // VOL（实时）
                 tech?.dir ?: "—",
                 contract,

@@ -1,50 +1,58 @@
 package com.chin.stockanalysis.strategy.analysis
 
+import android.content.Context
+import org.json.JSONObject
+
 /**
- * ## 形态→未来 N 日上涨概率（统计参考）
+ * ## 形态→未来 N 日上涨概率（PC 端真实回测）
  *
- * `TrendPatternEngine` 只返回形态权重与 SAR 状态，没有胜率；
- * 扫描结果的「上涨概率重排」是按权重+偏多状态排的，并非真实回测概率。
- * 这里给出一套**基于经典 K 线形态回测经验值**的参考概率（外推，仅供参考），
- * 让用户在「K 线趋势→扫描」看到 SAR转红 / 看涨吞没 等形态时，能直观看到
- * 未来 3 / 5 / 10 个交易日上涨的统计概率。
+ * 数据来源：`assets/pattern_winrate.json`，由 PC 端 `smalltools/_pattern_winrate.py`
+ * 对 `data/kline_store.json`（688 只全历史 2008 起）做无未来函数回测产出：
+ * 对每个交易日 t 用 [0..t] 历史判定形态（看涨吞没/锤子线/三白兵/上升趋势/SAR 翻转），
+ * 统计 close[t+N]/close[t]-1（N=3/5/10）上涨占比。
  *
- * ⚠️ 数值为经典形态（如 Bulkowski《 Encyclopedia of Candlestick Charts 》）的
- * A股经验区间近似值，非本机实时回测；后续可替换为 `smalltools` 形态回测产出的
- * 本地胜率表（按市场状态/板块分层）。
+ * ⚠️ 实测结论：A股个股短期方向近随机，这些形态 3/5/10 日上涨概率普遍 **~48%~51%**，
+ * 即单看形态胜率并不高——与项目已知「5日方向 AUC≈0.51」一致。
+ * 故概率仅作参考，实战须配合赔率/紧止损纪律（低胜率高盈亏比才是正确 profile）。
  */
 object PatternProbability {
 
-    /** 形态 → (p3, p5, p10) 未来 N 日上涨概率基准（经验值） */
-    private val BY_TAG = mapOf(
-        "看涨吞没" to Triple(0.58, 0.62, 0.60),
-        "锤子线(反转)" to Triple(0.55, 0.57, 0.58),
-        "三白兵" to Triple(0.60, 0.62, 0.60),
-        "上升趋势" to Triple(0.62, 0.65, 0.63)
-    )
+    private var table: Map<String, Row>? = null
+    private var loaded = false
 
-    /** SAR 状态加成：绿翻红/多头续涨概率更高，红翻绿/空头偏弱 */
-    private val STATE_BONUS = mapOf(
-        "绿翻红" to Triple(0.05, 0.06, 0.05),
-        "多头" to Triple(0.04, 0.05, 0.04),
-        "红翻绿" to Triple(-0.05, -0.06, -0.05),
-        "空头" to Triple(-0.04, -0.05, -0.04)
-    )
+    private data class Row(val p3: Double, val p5: Double, val p10: Double, val n: Int)
 
-    /**
-     * @return 未来 3/5/10 日上涨概率三元组；该形态无参考值时返回 null
-     */
-    fun of(tag: String?, stateLabel: String?): Triple<Double, Double, Double>? {
-        val base = BY_TAG[tag] ?: return null
-        val bonus = STATE_BONUS[stateLabel] ?: Triple(0.0, 0.0, 0.0)
-        return Triple(
-            (base.first + bonus.first).coerceIn(0.3, 0.85),
-            (base.second + bonus.second).coerceIn(0.3, 0.85),
-            (base.third + bonus.third).coerceIn(0.3, 0.85)
-        )
+    /** 从 assets/pattern_winrate.json 加载（幂等，调用一次即可）。 */
+    fun load(ctx: Context) {
+        if (loaded) return
+        loaded = true
+        try {
+            ctx.assets.open("pattern_winrate.json").bufferedReader().use { rd ->
+                val json = JSONObject(rd.readText())
+                val m = mutableMapOf<String, Row>()
+                val keys = json.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val o = json.getJSONObject(k)
+                    m[k] = Row(o.getDouble("p3"), o.getDouble("p5"), o.getDouble("p10"), o.optInt("n"))
+                }
+                table = m
+            }
+        } catch (e: Exception) {
+            table = emptyMap()
+        }
     }
 
-    /** 格式化为「后3/5/10日上涨 58%/62%/60%」 */
+    /**
+     * @return 未来 3/5/10 日上涨概率三元组；按 tag 优先，无则按 SAR 状态查；查不到返回 null。
+     */
+    fun of(tag: String?, state: String?): Triple<Double, Double, Double>? {
+        val t = table ?: return null
+        val row = t[tag] ?: t[state] ?: return null
+        return Triple(row.p3, row.p5, row.p10)
+    }
+
+    /** 格式化为「后3/5/10日上涨 49%/49%/50%」 */
     fun format(p: Triple<Double, Double, Double>): String =
         "后3/5/10日上涨 %.0f%%/%.0f%%/%.0f%%".format(p.first * 100, p.second * 100, p.third * 100)
 }

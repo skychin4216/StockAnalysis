@@ -830,6 +830,7 @@ class TrendChartTabFragment : Fragment() {
     /** 行内「匹配趋势图」：真实40根K线 + 形态识别说明 + 未来5日情景虚线（2026-09-06） */
     private fun buildTrendMatchBox(real: List<DailySnapshotEntity>, info: ExpandInfo): LinearLayout {
         val ctx = requireContext()
+        com.chin.stockanalysis.strategy.analysis.PatternProbability.load(ctx)
         val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         var tag = info.tag
         var state = info.stateLabel
@@ -1176,6 +1177,7 @@ class TrendChartTabFragment : Fragment() {
             var updated = 0; var skipped = 0; var failed = 0; var injected = 0
             val hits = ArrayList<ScanHit>()
             // 新一轮扫描：先清空上次结果列表，随后逐行实时追加
+            com.chin.stockanalysis.strategy.analysis.PatternProbability.load(requireContext())
             val box0 = scanListBox
             if (box0 != null) requireActivity().runOnUiThread { if (isAdded) box0.removeAllViews() }
             for ((i, code) in targets.withIndex()) {
