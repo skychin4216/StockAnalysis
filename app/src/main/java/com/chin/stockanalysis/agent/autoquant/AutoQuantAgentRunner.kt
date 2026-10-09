@@ -100,7 +100,7 @@ object AutoQuantAgentRunner {
         // ═══════════ THINK / DECIDE ═══════════
         val actionLines = mutableListOf<String>()
         var emergency = marketState == "CRISIS"
-        var stopCount = 0; var profitCount = 0; var addCount = 0; var tCount = 0; var holdCount = 0
+        var stopCount = 0; var profitCount = 0; var addCount = 0; var tCount = 0; var holdCount = 0; var unwindCount = 0
 
         if (emergency) {
             actionLines += "⚠️ 大盘恶化(CRISIS)，建议今日全部持仓清仓 / 大幅减仓"
@@ -139,11 +139,23 @@ object AutoQuantAgentRunner {
                     profitCount++
                     actionLines += "• ${pos.stockName}: 止盈1/3（盈亏${"%.1f".format(pnlPct)}%）→ 卖 ${qty / 3} 股"
                 }
-                // ADD：下跌有预期（现价<成本 且 板块强势/低吸 或属龙头）
-                price < cost && canAdd(leaderHits) -> {
-                    addCount++
-                    val addQty = computeAddQty(qty, price, cost)
-                    actionLines += "• ${pos.stockName}: 下跌加仓（现价${"%.2f".format(price)}<成本${"%.2f".format(cost)}，$leaderNote）→ 可加 $addQty 股"
+                // 解套：被套（未到止损）→ 解套分析（等跌不动了再设计，禁止下跌中补仓）
+                pnlPct < 0 -> {
+                    val unwind = try {
+                        val usnaps = com.chin.stockanalysis.stock.database.StockDatabase
+                            .getInstance(context).dailySnapshotDao().getByCode(pos.stockCode, 60)
+                            .sortedBy { it.date }
+                        val uq = quotes[pos.stockCode]
+                        com.chin.stockanalysis.strategy.trade.PositionUnwindAnalyzer
+                            .analyze(context, pos, usnaps, uq)
+                    } catch (_: Exception) { null }
+                    if (unwind != null) {
+                        unwindCount++
+                        actionLines += "• ${pos.stockName}: 解套[${unwind.state}] ${unwind.summary}"
+                    } else {
+                        holdCount++
+                        actionLines += "• ${pos.stockName}: 持有（套牢${"%.1f".format(pnlPct)}%，$leaderNote）"
+                    }
                 }
                 // T：做T机会（优先盘中增强信号：震荡市/关键时段/拉升/急跌；再回退日K快照信号）
                 else -> {
@@ -178,9 +190,9 @@ object AutoQuantAgentRunner {
 
         // ═══════════ ACT / REVIEW：报告 ═══════════
         val report = buildString {
-            appendLine("🤖 AutoQuant 自主决策 ${LocalDate.now()}")
+            appendLine("🤖 自主决策 ${LocalDate.now()}")
             appendLine("大盘: $indexNote ($marketState) | 弱势/鱼尾板块: $weakSectorCount 个")
-            appendLine("持仓 ${positions.size} 只 | 清仓${if (emergency) "✓" else "✗"} 止损$stopCount 止盈$profitCount 加仓$addCount 做T$tCount 持有$holdCount")
+            appendLine("持仓 ${positions.size} 只 | 清仓${if (emergency) "✓" else "✗"} 止损$stopCount 止盈$profitCount 加仓$addCount 解套$unwindCount 做T$tCount 持有$holdCount")
             appendLine("── 决策明细 ──")
             actionLines.forEach { appendLine(it) }
             if (weakSectorCount > 0) {
@@ -191,11 +203,11 @@ object AutoQuantAgentRunner {
         Log.i(TAG, report)
 
         // 有实质动作才推送通知
-        if (emergency || stopCount > 0 || profitCount > 0 || addCount > 0 || tCount > 0) {
+        if (emergency || stopCount > 0 || profitCount > 0 || addCount > 0 || unwindCount > 0 || tCount > 0) {
             try {
-                // kind=autoquant：通知中心里按「AutoQuant」分类，便于事后回看决策明细
+                // kind=autoquant：通知中心里按「自主决策」分类，便于事后回看决策明细
                 TradeNotifier.send(
-                    context, "🤖 AutoQuant 决策", report, "AUTOQUANT_AGENT",
+                    context, "🤖 自主决策", report, "AUTOQUANT_AGENT",
                     TradeNotifier.KIND_AUTOQUANT
                 )
             } catch (_: Exception) {}
@@ -228,21 +240,4 @@ object AutoQuantAgentRunner {
     }
 
     /** 是否可以下跌加仓：股票属板块龙头 且 板块趋势为强势/回调低吸 */
-    private fun canAdd(leaderHits: List<com.chin.stockanalysis.strategy.monitor.SectorSignal>): Boolean {
-        if (leaderHits.isEmpty()) return false
-        return leaderHits.any {
-            it.trend.trendType == SectorTrendType.STRONG ||
-                it.trend.trendType == SectorTrendType.PULLBACK_BUY
-        }
-    }
-
-    /**
-     * 金字塔加仓数量：跌幅越深仓位越重（20%~50% 现有仓位），按 100 股整手取整
-     */
-    private fun computeAddQty(holdQty: Int, price: Double, cost: Double): Int {
-        if (cost <= 0 || holdQty <= 0) return 0
-        val depth = ((cost - price) / cost * 100).coerceIn(2.0, 20.0)
-        val ratio = (0.20 + depth / 100.0).coerceAtMost(0.50)
-        return (holdQty * ratio / 100).toInt() * 100
-    }
 }

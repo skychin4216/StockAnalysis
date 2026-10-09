@@ -595,6 +595,7 @@ def cmd_holdings(push=False):
     header = ["持仓", "代码", "主力成本", "PE静", "PB", "营收%", "净利%", "ROE%",
               "PEG", "距60高", "现价", "持仓成本", "浮盈%", "风险级", "提示"]
     rows, colors, n_hi = [], [], 0
+    unwind_lines = []   # 2026-10-10：被套持仓解套方案
     for h, c in zip(hs, codes):
         snaps = bars.snaps(c)
         q = quotes.get(c) or {}
@@ -611,9 +612,23 @@ def cmd_holdings(push=False):
                      _f2(fu.get("peg")), _pct1(_dd60(snaps)),
                      _f2(q.get("price")), _f2(avg), _pct1(pnl), lvl, why])
         colors.append([None] * 12 + [_pct_color(pnl), None, None])
+        # 2026-10-10：被套持仓解套分析（跌不动了才设计）
+        if pnl is not None and pnl < 0 and snaps:
+            try:
+                import _unwind as uw
+                uv = uw.analyze_snaps(snaps, q.get("price"), avg,
+                                      int(h.get("qty") or 0),
+                                      vol=(snaps[-1].get("volume") if snaps else None))
+                if uv:
+                    unwind_lines.append("🔓 解套[%s] %s: %s" % (
+                        uv["state"], h.get("name", ""), uv["summary"]))
+            except Exception as e:
+                print("解套分析失败 %s: %s" % (c, e))
     note = ("实仓 %d 只，高风险 %d 只。风险级：亏损/PE静>50=高，30~50=中，其余低；"
             "主力成本=移动筹码；PE静/PB=腾讯，业绩=东财最新报告期。"
             % (len(hs), n_hi))
+    if unwind_lines:
+        note += "\n\n解套方案（跌不动了才设计，禁止下跌中补仓）:\n" + "\n".join(unwind_lines)
     return _emit("实仓风险扫描（A2 杀估值口径）", header, rows,
                  "实仓风险扫描_%s.png" % datetime.now().strftime("%Y%m%d_%H%M%S"),
                  note, push=push, cell_colors=colors, color_cols=[12])

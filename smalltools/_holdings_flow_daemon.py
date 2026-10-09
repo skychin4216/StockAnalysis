@@ -805,6 +805,45 @@ def _check_trim_advice(h, quote, perf, macd, state, force_push=False):
     return [], []
 
 
+# ── 被套持仓解套分析（2026-10-10 用户需求，复用 _unwind）──────────────
+def _check_unwind(h, quote, state, force_push=False):
+    """被套持仓解套分析（跌不动了才设计）。返回 (msgs, marks)。
+
+    复用 _unwind.analyze_snaps：下跌中→等待止跌(禁止补仓)；
+    止跌→补仓解套 / 做T降成本解套两方案。去重 key 含 state，
+    状态切换(等待止跌→可解套)才重推，避免刷屏。
+    """
+    import _unwind as uw
+    code = h.get("code") or ""
+    name = h.get("name") or code
+    avg = float(h.get("avg") or 0)
+    qty = int(h.get("qty") or 0)
+    if not code or avg <= 0 or qty <= 0:
+        return [], []
+    price = (quote or {}).get("price")
+    if not price or price <= 0:
+        snaps0 = _snaps_of(h.get("secid") or ("1." + code))
+        if snaps0:
+            price = float(snaps0[-1].get("close") or 0)
+    if not price or price <= 0:
+        return [], []
+    if price >= avg:
+        return [], []   # 未套牢不分析
+    snaps = _snaps_of(h.get("secid") or ("1." + code))
+    if not snaps or len(snaps) < 25:
+        return [], []
+    last_vol = snaps[-1].get("volume")
+    plan = uw.analyze_snaps(snaps, price, avg, qty, vol=last_vol)
+    if not plan:
+        return [], []
+    key = "unwind:%s:%s" % (code, plan["state"])
+    if not (force_push or _dedup_ok(state["holdings"], key, HOLDING_DEDUP_HOURS)):
+        return [], []
+    msg = "🔓 解套[%s] %s(%s) 套牢%.1f%% | %s" % (
+        plan["state"], name, code, plan["loss_pct"], plan["summary"])
+    return [msg], [key]
+
+
 # ── 板块阈值触发检查 ────────────────────────────────────────────────
 def _check_sectors(flow, prev_flow, holdings_by_sector, state, force_push=False):
     """板块资金流阈值检查。
@@ -927,6 +966,8 @@ def run_once(force_push=False, dry=False):
     s_marks = []          # 板块资金流触发的去重 key
     trim_msgs = []        # 亏本持仓减仓决策（2026-10-07）
     trim_marks = []
+    unwind_msgs = []      # 被套持仓解套分析（2026-10-10）
+    unwind_marks = []
 
     # ── A. 持仓维度检查 ────────────────────────────────────────────
     if holdings:
@@ -968,6 +1009,12 @@ def run_once(force_push=False, dry=False):
                 print("  [减仓决策] %s: %d 条" % (h.get("name"), len(t_msgs)))
             trim_msgs.extend(t_msgs)
             trim_marks.extend(t_marks)
+            # 2026-10-10：被套持仓解套分析（跌不动了才设计）
+            u_msgs, u_marks = _check_unwind(h, quote, state, force_push=force_push)
+            if u_msgs:
+                print("  [解套] %s: %d 条" % (h.get("name"), len(u_msgs)))
+            unwind_msgs.extend(u_msgs)
+            unwind_marks.extend(u_marks)
 
     # ── A2. 加息周期杀估值闸（2026-09-17 用户需求 ③）─────────────────
     # 处于 fed_rate_hike 首加息后 10~60 日（实证杀估值期）时，
@@ -1025,6 +1072,25 @@ def run_once(force_push=False, dry=False):
         except Exception as e:  # noqa: BLE001
             print("  [A3.变盘闸] 异常（不影响其它检查）：%s" % e)
 
+    # ── A4. 出口管制/实体清单风险闸（2026-10-08 用户需求）─────────────────
+    # chip_export_control 类事件活跃时，对暴露行业持仓推风险/受益提示（24h 去重）。
+    if holdings:
+        try:
+            from _event_kb import export_control_holdings_risk
+            _today = datetime.date.today().strftime("%Y-%m-%d")
+            for _kind, _code, _name, _ind, _ev in export_control_holdings_risk(holdings, _today):
+                _key = "exportctl:%s" % _code
+                if not (force_push or _dedup_ok(state["holdings"], _key, HOLDING_DEDUP_HOURS)):
+                    continue
+                if _kind == "risk":
+                    h_msgs.append("⚠️ 出口管制直接靶子(%s 活跃)：%s(%s) 行业「%s」处美国出口管制/实体清单潜在直接限制，短期情绪冲击大，注意仓位与止损（中线看国产替代）" % (_ev, _name, _code, _ind))
+                else:
+                    h_msgs.append("💡 出口管制国产替代受益(%s 活跃)：%s(%s) 行业「%s」处限制倒逼国产替代，中期逻辑强化；短期受板块情绪拖累，等估值消化" % (_ev, _name, _code, _ind))
+                h_marks.append(_key)
+        except Exception as e:  # noqa: BLE001
+            print("  [A4.出口管制闸] 异常（不影响其它检查）：%s" % e)
+
+
     # ── B. 板块资金流维度检查 ────────────────────────────────────────
     print("[B.板块] 拉全行业资金流 ...")
     flow = _board_flow()
@@ -1045,6 +1111,9 @@ def run_once(force_push=False, dry=False):
     # 2026-10-07：亏本持仓减仓决策并入持仓消息
     h_msgs.extend(trim_msgs)
     h_marks.extend(trim_marks)
+    # 2026-10-10：被套持仓解套分析并入持仓消息
+    h_msgs.extend(unwind_msgs)
+    h_marks.extend(unwind_marks)
 
     # ── 推送 ──────────────────────────────────────────────────────
     trading = in_trading_time()
@@ -1158,6 +1227,82 @@ def run_trim_only(force_push=True, dry=False):
         _mark_pushed(state["holdings"], kk)
     _write_state(state)
     return len(msgs)
+
+
+# ── 今日做T计划区间推送（2026-10-08）──────────────────────────────
+def push_tplan(dry=False, log=None):
+    """把 data/t_plans/ 今日做T计划区间推到 APK（覆盖全部持仓，含微利票）。
+
+    与 run_trim_only 写 _trim_advice.json 同理：写可同步 JSON + 推送文本，
+    APK 侧 TPlanCache 解析逐标的「低吸/高抛」并缓存，供持仓统一表展示。
+    不受「减仓决策仅浮亏持仓」的闸限制（兆易创新等微利票也能看到做T区间）。
+    """
+    import push_channel
+    from _t_range import list_plans
+    plans = list_plans()
+    if not plans:
+        if log:
+            log("做T计划推送跳过：无计划（先跑 _t_range --batch --save）")
+        return 0
+    holdings = load_holdings()
+    name_map = {}
+    for h in holdings:
+        c = h.get("code")
+        if c:
+            name_map[str(c).replace("sh", "", 1).replace("sz", "", 1).replace("bj", "", 1)] = h.get("name", "")
+    amap = {}
+    lines = []
+    for code, p in plans.items():
+        if not p or p.get("error"):
+            continue
+        low = p.get("pred_low")
+        high = p.get("pred_high")
+        if low is None or high is None:
+            continue
+        bare = str(code).replace("sh", "", 1).replace("sz", "", 1).replace("bj", "", 1)
+        name = name_map.get(bare) or p.get("name") or bare
+        try:
+            lowf = float(low)
+            highf = float(high)
+        except (TypeError, ValueError):
+            continue
+        amap[bare] = {
+            "name": name,
+            "low": round(lowf, 2),
+            "high": round(highf, 2),
+            "ts": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+        }
+        lines.append("%s(%s) 低吸%.2f / 高抛%.2f" % (name, bare, lowf, highf))
+    if not lines:
+        if log:
+            log("做T计划推送跳过：无有效区间")
+        return 0
+    # 写可同步 JSON（供 APK 直接读，双保险）
+    try:
+        _p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "_t_plan_advice.json")
+        json.dump(amap, open(_p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        if log:
+            log("  [tplan] 已写 %s (%d 只)" % (_p, len(amap)))
+    except Exception as e:  # noqa: BLE001
+        if log:
+            log("  [tplan] 写 _t_plan_advice.json 失败: %s" % e)
+    now = datetime.datetime.now().strftime("%m-%d %H:%M")
+    title = "今日做T计划 %s（%d 只）" % (now, len(lines))
+    body = "【今日做T计划】\n" + "\n".join(lines)
+    print("\n[推送预览] %s\n%s" % (title, body))
+    if dry:
+        if log:
+            log("[dry] 做T计划推送跳过")
+        return len(lines)
+    try:
+        cfg = push_channel.load_notify_cfg()
+        sent = push_channel.push(title, body, cfg, kind="notice")
+        if log:
+            log("做T计划推送%s %d 只" % ("成功" if sent else "失败", len(lines)))
+    except Exception as e:  # noqa: BLE001
+        if log:
+            log("做T计划推送失败: %s" % e)
+    return len(lines)
 
 
 # ── 守护主循环 ──────────────────────────────────────────────────────

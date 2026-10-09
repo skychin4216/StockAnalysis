@@ -35,7 +35,7 @@ data class NotifEntity(
     val kindLabel: String
         get() = when (kind) {
             "t_trade" -> "做T"
-            "autoquant" -> "AutoQuant"
+            "autoquant" -> "自主决策"
             "pc_push" -> "PC推送"
             "intel" -> "情报"
             "review" -> "复盘"
