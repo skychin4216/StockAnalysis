@@ -1,5 +1,5 @@
 {
-  "enabled": false,
+  "enabled": true,
   "dryRun": true,
   "allowBuy": true,
   "allowSell": true,
@@ -9,6 +9,6 @@
   "maxSingleRatio": 20.0,
   "dailyMaxOrders": 5,
   "maxOrderPrice": 50.0,
-  "updatedAt": "2026-09-28 09:10:03",
+  "updatedAt": "2026-10-11 00:40:24",
   "updatedBy": "apk"
 }
