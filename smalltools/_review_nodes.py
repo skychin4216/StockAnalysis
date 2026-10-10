@@ -200,23 +200,22 @@ def main_force_adjust(mf: Dict, env: str = "oscillation") -> Dict:
             "stage": stage, "conf": conf, "reasons": reasons}
 
 
-# ══════════════════════════════ C 逆势防御 ══════════════════════════════
-
 # ════════════════════════════ B+ 控盘/机构/龙虎榜 接主链（ABC 整合，2026-10-01）══════════════════════════════
 # 复用 control_identify / _main_force / _holder_signals / _lhb 的结果，转成选股打分。
 # 这四个 adjust 是「主力画像」的单一事实源，_publish_candidates.build_candidates 的
 # 共振重排与 _main_force_profile.py 的统一画像都调用 profile_adjust，避免双端口径漂移。
 
-def control_adjust(rec, env="oscillation"):
+def control_adjust(rec: Dict, env: str = "oscillation") -> Dict:
     """把 `_control_identify.classify` 的结果转成选股打分。
 
-    rec: {label, score_delta, ctrl, mcap, reasons}
+    rec: {label, score_delta, ctrl, mcap, reasons}（高控盘单主力=+；游资主导=-；机构票≈+）
     返回 {score_delta, verdict, label, reasons}
     """
     rec = rec or {}
     label = rec.get("label", "") or ""
     base = float(rec.get("score_delta") or 0.0)
     if "游资" in label:
+        # 熊市游资快进快出更危险，放大扣分；牛市游资是动量，轻度放行
         mult = {"bullish": 0.8, "oscillation": 1.0, "bearish": 1.4}.get(env, 1.0)
         base = -abs(base) * mult
         verdict = "扣分(游资主导·快进快出)"
@@ -234,8 +233,12 @@ def control_adjust(rec, env="oscillation"):
             "reasons": list(rec.get("reasons") or [])}
 
 
-def holder_adjust(rec, env="oscillation"):
-    """把 `_holder_signals.json` 的 国家队/社保/北向 信号转成选股打分。"""
+def holder_adjust(rec: Dict, env: str = "oscillation") -> Dict:
+    """把 `_holder_signals.json` 的 国家队/社保/北向 信号转成选股打分。
+
+    rec: {types:[...], states:{type:state}, build_time}（state: 新进/加仓/增持/减持/不变）
+    返回 {score_delta, verdict, reasons}
+    """
     rec = rec or {}
     types = rec.get("types") or []
     states = rec.get("states") or {}
@@ -266,8 +269,12 @@ def holder_adjust(rec, env="oscillation"):
     return {"score_delta": round(d, 2), "verdict": verdict, "reasons": reasons}
 
 
-def lhb_adjust(rec, env="oscillation"):
-    """把 `data/_lhb.json` 的龙虎榜席位级信号转成选股打分（游资 vs 机构 精确区分）。"""
+def lhb_adjust(rec: Dict, env: str = "oscillation") -> Dict:
+    """把 `data/_lhb.json` 的龙虎榜席位级信号转成选股打分（游资 vs 机构 精确区分）。
+
+    rec: {type, org_net(亿), lhb_times, last_date}
+    返回 {score_delta, verdict, reasons}
+    """
     rec = rec or {}
     if not rec:
         return {"score_delta": 0.0, "verdict": "无龙虎榜", "reasons": []}
@@ -289,8 +296,13 @@ def lhb_adjust(rec, env="oscillation"):
     return {"score_delta": round(d, 2), "verdict": verdict, "reasons": reasons}
 
 
-def profile_adjust(profile, env="oscillation"):
-    """把「主力画像」(control+main_force+holder+lhb) 合成为单一选股 delta。"""
+def profile_adjust(profile: Dict, env: str = "oscillation") -> Dict:
+    """把「主力画像」(control+main_force+holder+lhb) 合成为单一选股 delta。
+
+    profile: {control, main_force, holder, lhb}（_main_force_profile.py 产出，或
+              _publish_candidates._pseudo_profile 由分散 map 拼装）。缺哪块算哪块。
+    返回 {score_delta, verdict, reasons, parts}
+    """
     profile = profile or {}
     ctrl = profile.get("control") or {}
     mf = profile.get("main_force") or {}
@@ -319,6 +331,9 @@ def profile_adjust(profile, env="oscillation"):
             "lhb": lhb.get("type"),
         },
     }
+
+
+# ══════════════════════════════ C 逆势防御 ══════════════════════════════
 
 def _rets(snaps: Sequence[Dict], key: str = "close") -> List[float]:
     """日收益率序列(%)。
@@ -477,53 +492,3 @@ def explain_pick(code: str = "", name: str = "", base_score: float = 0.0,
         "breakdown": breakdown, "reasons": reasons,
         "one_line": short_line + (("  [%s]" % contrib) if contrib else ""),
     }
-
-def classify_mainforce_phase(prof, env="oscillation", period=None):
-    # 把主力画像转成「控盘相位 + 等待时机」标签（用户决策 2026-10-01：控盘用于时机，不加分）
-    prof = prof or {}
-    ctrl = prof.get("control") or {}
-    mf = prof.get("main_force") or {}
-    holder = prof.get("holder") or {}
-    lhb = prof.get("lhb") or {}
-    label = ctrl.get("label") or ""
-    stage = mf.get("stage") or ""
-    htypes = holder.get("types") or []
-    ltype = lhb.get("type") or ""
-    short = period in ("超短", "短线")
-    pos60 = ctrl.get("pos60") or 0.0  # neg=below 60d high; <=-20 => low position
-    low_pos = pos60 <= -20
-    # 出货/派发：拉升出货(仍在高位拉抬)=>短线快出；纯派发(已跌回低位)=>回避
-    # 游资优先（回测 2021-2026 全池16万采样：游资低位/出货前向最优，6年均5全正，
-    # 故不因「出货」而否决游资；快进快出反而该在拉高派发段博弈反弹）
-    if "游资" in label or ltype == "游资":
-        if low_pos or stage == "DUMP" or "出货" in stage:
-            return ("游资主导·快进快出", "游资低位/出货·反弹胜率最优", "entry")
-        if short:
-            return ("游资主导·快进快出", "砸出低点·等企稳反弹", "entry")
-        return ("游资主导·快进快出", "短线动量·谨慎", "wait")
-    if stage == "DUMP" or "出货" in stage or "派发" in stage:
-        if low_pos:
-            return ("高位派发·出货", "纯派发·回避不接飞刀", "avoid")
-        return ("高位派发·出货", "拉升出货·短线快出", "entry")
-    if stage == "BUILD" or "吸筹" in stage or "建仓" in stage:
-        return ("主力吸筹", "等突破确认再跟", "wait")
-    if stage == "PULL" or "拉升" in stage:
-        if low_pos:
-            return ("控盘拉升·低位启动", "低位启动·短线跟随", "entry")
-        return ("控盘拉升·高位", "高位拉升·不追高", "wait")
-    if stage == "WASH" or "锁仓" in label or "高控盘" in label or "洗盘" in label:
-        if low_pos:
-            return ("高控盘·锁仓", "低位洗盘·长线做T低吸高抛降成本", "hold")
-        if short:
-            return ("高控盘·锁仓", "已控盘已涨·等回调低吸", "wait")
-        return ("高控盘·锁仓", "长线锁仓·不追高", "hold")
-    longs = [t for t in htypes if t in ("国家队", "社保", "北向")]
-    if longs:
-        if short:
-            return ("机构/长线资金", "已持仓·等回调", "wait")
-        return ("机构/长线资金", "长线底仓·持有", "hold")
-    if "机构票" in label:
-        return ("机构票·多资金分散", "等时机·前向偏弱", "wait")
-    if "多主力博弈" in label:
-        return ("多主力博弈·非控盘", "两主力互掐·回避", "avoid")
-    return ("中性·无控盘", "", "")

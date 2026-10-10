@@ -189,6 +189,8 @@ def _east_today_row(code6):
 
 
 def fetch_fflow(code6, days=60, east_merge=True):
+    from _data_mode import check_live
+    check_live("sina/eastmoney")
     """个股逐日资金流（默认近 60 交易日，升序）。
 
     主源新浪历史序列；east_merge=True 时用东财当日 4 档明细覆盖/补齐当日行

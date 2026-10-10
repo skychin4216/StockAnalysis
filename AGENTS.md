@@ -24,7 +24,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 | 非交易时段新闻池 | `python smalltools\_offhour_watch.py --drain` |
 | 六类权威新闻 | `Get-Content smalltools\_news_authoritative.json \| ConvertFrom-Json` |
 | 归档新闻网址清单 | `python smalltools\_news_watch.py --links 20`（全源留档 `smalltools/_records/_news_links.jsonl`） |
-| 看看某只票 | `python -c "from smalltools._kline_store import load_store; ..."` |
+| 看看某只票（**永远实时**） | `python -c "from smalltools._rt_quote import rt_quote; import json; print(json.dumps(rt_quote(['sz002281']),ensure_ascii=False,indent=2))"`（腾讯 qt.gtimg 实时价，**禁止用 kline_store 昨收当现价**） |
 
 对**已读取过的文件**（见 §4），用记忆中已有的摘要复用，不要重复 read_file。
 

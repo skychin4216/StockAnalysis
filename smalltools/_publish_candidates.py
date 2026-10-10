@@ -4143,6 +4143,25 @@ def run_once(dry=False, candidates_key=None, timed_push=False, use_ctx=True, pos
             _save_rhythm(rhythm)
         else:
             print("[守护] 候选/实仓建议与上轮一致，跳过本轮微信推送（仍上传 COS）")
+            # 2026-10-08 用户需求：空选也需通知（降低频率，便于信号票巡诊）。
+            # 候选为 0 时每 2 小时最多推送 1 次「暂无满足条件标的」提示。
+            _n_cand = sum(len(v) for v in (data.get("groups") or {}).values())
+            if _n_cand == 0:
+                _last_ep = rhythm.get("last_empty_push_at")
+                _then = None
+                if _last_ep:
+                    try:
+                        _then = datetime.datetime.strptime(_last_ep, "%Y-%m-%d %H:%M:%S")
+                    except Exception:
+                        _then = None
+                _now = datetime.datetime.now()
+                if _then is None or (_now - _then).total_seconds() >= 7200:
+                    _push_wechat("⏭ 选股节奏",
+                                 "盘中选股 本轮 0 只｜当前市场状态 %s 暂无满足条件标的（仍持续监控）｜可做信号票巡诊"
+                                 % (data.get("market_state", "?")), cfg)
+                    rhythm["last_empty_push_at"] = _now.strftime("%Y-%m-%d %H:%M:%S")
+                    _save_rhythm(rhythm)
+                    print("[守护] 空选通知推送（2h 节流）")
             # D 方案：整点 ⏭ 单行推送，跟 _market_scan 节奏对齐
             if _is_round_hour():
                 last_push_at = _parse_last_push_at(rhythm)
@@ -5262,14 +5281,16 @@ def _push_eod_summary(dry, use_ctx, log):
                 _idata = _imc.refresh()
             except Exception:  # noqa: BLE001
                 _idata = None
-            _push_market_image(log=log, data=_idata, pct=True)
-            _push_market_image(log=log, data=_idata, pct=False)
-            _push_market_image(log=log, data=_idata, dev=True)
-            # 2026-09-29 用户需求：收盘总结邮件也附两张大盘指数图（与盘前/盘中一致）
-            try:
-                _email_index_charts("📅 收盘总结 %s" % asof, cfg, data=_idata, dev=True)
-            except Exception as _e:  # noqa: BLE001
-                log("收盘指数图邮件发送失败（不阻塞）: %s" % _e)
+            # 2026-10-08 用户需求：收盘总结正文已含指数信息，不再单独推/邮指数图（避免冗余）
+            if False:  # SEND_EOD_INDEX_IMG（默认关闭，防冗余；改 True 恢复）
+                _push_market_image(log=log, data=_idata, pct=True)
+                _push_market_image(log=log, data=_idata, pct=False)
+                _push_market_image(log=log, data=_idata, dev=True)
+                # 2026-09-29 用户需求：收盘总结邮件也附两张大盘指数图（与盘前/盘中一致）
+                try:
+                    _email_index_charts("📅 收盘总结 %s" % asof, cfg, data=_idata, dev=True)
+                except Exception as _e:  # noqa: BLE001
+                    log("收盘指数图邮件发送失败（不阻塞）: %s" % _e)
         return ok_txt
     except Exception as e:  # noqa: BLE001
         log("收盘总结 推送失败：%s" % e)

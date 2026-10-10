@@ -547,6 +547,168 @@ def _tt_predict_tiers(full, asof, snaps):
             [last * (1 + amp / 100.0 * 0.3), last * (1 + amp / 100.0 * 0.5)])
 
 
+def range_context(snaps, current=None, lookback=10):
+    """近 lookback 个交易日真实高低 + 趋势 + 日内时段倾向（做T 区间位置守卫）。
+
+    current: 实时价（盘中传入，避开昨收滞后）；不传则用末根收盘（T-1 计划/非实时）。
+    返回 dict: hi/lo/pos(0~100,%)/cur/downtrend/uptrend/timing。
+    """
+    if not snaps or len(snaps) < lookback:
+        return None
+    w = snaps[-lookback:]
+    try:
+        hi = max(float(b.get('high') or 0) for b in w)
+        lo = min(float(b.get('low') or 0) for b in w)
+        last = float(w[-1].get('close') or 0)
+    except (TypeError, ValueError):
+        return None
+    if hi <= 0 or lo <= 0 or hi <= lo:
+        return None
+    cur = float(current) if current else last
+    pos = (cur - lo) / (hi - lo) * 100.0
+    half = max(1, lookback // 2)
+    first, second = w[:half], w[half:]
+    ph = max(float(b.get('high') or 0) for b in first)
+    pl = min(float(b.get('low') or 0) for b in first)
+    ch = max(float(b.get('high') or 0) for b in second)
+    cl = min(float(b.get('low') or 0) for b in second)
+    downtrend = ch <= ph and cl <= pl
+    uptrend = ch >= ph and cl >= pl
+    # 日内时段倾向：近10日 上影 vs 下影 主导 → 早盘冲高回落 / 探底回升
+    up_w = sum(float(b.get('high') or 0) - max(float(b.get('open') or 0), float(b.get('close') or 0)) for b in w)
+    lo_w = sum(max(float(b.get('open') or 0), float(b.get('close') or 0)) - float(b.get('low') or 0) for b in w)
+    if up_w > lo_w * 1.3:
+        timing = "早盘冲高回落→反T宜9:30-10:00卖"
+    elif lo_w > up_w * 1.3:
+        timing = "探底回升→正T宜14:30后买"
+    else:
+        timing = "上下影均衡→按缺口/意图决策"
+    return {"hi": round(hi, 2), "lo": round(lo, 2), "pos": round(pos, 1),
+            "cur": round(cur, 2), "downtrend": downtrend, "uptrend": uptrend,
+            "timing": timing}
+
+
+def range_guard(st, rc):
+    """区间位置+趋势 → 做T 方向修正。返回 (st_override, note, score_delta)。
+
+    核心：下跌趋势创新低(pos<35%) 时，禁止无脑正T接飞刀，改反T/减仓。
+    st 取值: BUY('T_BUY') / RTS('RT_SELL') / None(观望)。
+    """
+    if rc is None:
+        return st, "", 0
+    pos = rc['pos']
+    if rc['downtrend']:
+        if pos < 35:
+            return RTS, "区间破位(近10日新低+下跌趋势):禁正T接飞刀→反T/减仓", -25
+        if pos > 65:
+            return RTS, "下跌趋势高位→反T高抛", 0
+        return None, "下跌趋势弱势→观望减仓", -15
+    if rc['uptrend']:
+        if pos > 65:
+            return RTS, "上升趋势高位超买→反T", 0
+        if pos < 35:
+            return BUY, "上升趋势低位→正T低吸", 0
+        return st, "上升趋势中位→按意图", 0
+    if pos > 70:
+        return RTS, "震荡高位→反T高抛", 0
+    if pos < 30:
+        return BUY, "震荡低位→正T低吸", 0
+    return st, "区间中位→按意图", 0
+
+
+_TT_SECTOR_REPS = {
+    '光通信': ['300308', '300502', '002281', '300394'],
+    '光模块': ['300308', '300502', '002281', '300394'],
+    'CPO': ['300308', '300502', '002281', '300394'],
+    '通信设备': ['002281', '000063', '600498'],
+    '半导体': ['688981', '002049', '603986'],
+    'PCB': ['002463', '300476', '603228'],
+}
+
+
+def _tt_rt_currents(codes):
+    """批量实时价 -> {code: {price,pre_close,chg_pct,open,high,low}}（腾讯 qt.gtimg）。失败返回 {}。"""
+    try:
+        from _rt_quote import rt_quote
+        out = {}
+        for c, d in rt_quote(codes).items():
+            if isinstance(d, dict) and d.get('price'):
+                out[c] = {
+                    'price': d['price'],
+                    'pre_close': d.get('pre_close', 0.0),
+                    'chg_pct': d.get('chg_pct', 0.0),
+                    'open': d.get('open', 0.0),
+                    'high': d.get('high', 0.0),
+                    'low': d.get('low', 0.0),
+                }
+        return out
+    except Exception:
+        return {}
+
+
+def _tt_live_snaps(snaps, rt):
+    """把实时价并入末根 K（盘中用实时价替代昨收做当前位），其余日 K 不变。回溯时 rt=None 原样返回。"""
+    if not snaps or not rt or not rt.get('price'):
+        return snaps
+    s = list(snaps)
+    last = dict(s[-1])
+    p = float(rt['price'])
+    last['close'] = p
+    last['high'] = max(float(last.get('high') or 0), p, float(rt.get('high') or 0))
+    last['low'] = min(float(last.get('low') or 0), p, float(rt.get('low') or 0))
+    s[-1] = last
+    return s
+
+
+# code -> 板块 直查（名字不含板块关键词时兜底，如「光迅科技」需归到 光通信）
+_TT_CODE_SECTOR = {
+    '002281': '光通信', '300308': '光通信', '300502': '光通信', '300394': '光通信',
+    '000063': '通信设备', '600498': '通信设备', '688981': '半导体', '002049': '半导体',
+    '603986': '半导体', '002463': 'PCB', '300476': 'PCB', '603228': 'PCB',
+}
+
+
+def _tt_sector_trend(name, sector, code=None):
+    """返回 (avg5, label) 或 None。板块代表票近5日均涨%；无 kline 退实时当日%。
+
+    2026-10-09：新增 code 直查兜底——名字不含板块词的票（如光迅科技）用 code 映射，
+    避免「持仓跌但板块闸永不触发」。
+    """
+    try:
+        key = None
+        if code and code in _TT_CODE_SECTOR:
+            key = _TT_CODE_SECTOR[code]
+        else:
+            blob = (name or '') + ' ' + (sector or '')
+            for k in _TT_SECTOR_REPS:
+                if k in blob:
+                    key = k
+                    break
+        if not key:
+            return None
+        reps = _TT_SECTOR_REPS[key]
+        try:
+            from _kline_store import load_store
+            st = load_store()
+            ch = []
+            for rp in reps:
+                sn = (st.get(rp) or st.get('sz' + rp) or st.get('sh' + rp) or {}).get('snaps') or []
+                if len(sn) >= 6:
+                    ch.append(sn[-1]['close'] / sn[-6]['close'] * 100 - 100)
+            if ch:
+                return (round(sum(ch) / len(ch), 2), key)
+        except Exception:
+            pass
+        from _rt_quote import rt_quote
+        q = rt_quote(reps)
+        vals = [d['chg_pct'] for d in q.values() if isinstance(d, dict)]
+        if not vals:
+            return None
+        return (round(sum(vals) / len(vals), 2), key)
+    except Exception:
+        return None
+
+
 def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
     """对齐 APK TSignalSynthesizeNode：基准 50 分 + 8 项加减。
 
@@ -575,6 +737,24 @@ def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
     slot_scale = float(extra.get('slot_scale') or 1.0)
     score = 50
     bd = []
+    # 区间位置+趋势守卫（2026-10-09）：修正"意图看多但实创新低"的破位误判
+    # （如光迅科技 199→150 下跌趋势被误判为正T）。current 留给盘中实时价传入。
+    rc = range_context(snaps, current=extra.get('rt_current'))
+    if rc is not None:
+        st, _rg_note, _rg_delta = range_guard(st, rc)
+        if _rg_note:
+            score += _rg_delta
+            bd.append('区间' + format(_rg_delta, '+d') + '(' + _rg_note + ')')
+    # 板块同步下跌 → 禁止接飞刀（2026-10-09 强化）：个股日内转跌且所在板块也跌，正T 直接降级观望
+    _stt = extra.get('sector_trend')
+    if _stt and extra.get('rt_current'):
+        _savg, _slabel = _stt
+        _rtp = extra.get('rt_current')
+        _rtpre = extra.get('rt_preclose') or 0.0
+        _intraday_down = (_rtpre and _rtp < _rtpre * 0.997) or float(extra.get('rt_chg', 0) or 0) < -0.3
+        if _savg <= -3.0 and _intraday_down and st == BUY:
+            st = None
+            bd.append('板块同步跌-硬闸(不接飞刀·' + str(_slabel) + ')')
     _iw = INST_SCALE
     if st == BUY and intent in (ACC, SHK):
         score += int(round(20 * _iw))
@@ -647,6 +827,19 @@ def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
     elif tr == 'BULLISH' and st == RTS:
         score -= 10
         bd.append('大盘-10(多头反T)')
+    # (8b) 板块趋势（2026-10-09）：光通信等下跌板块禁止无脑正T
+    _st = extra.get('sector_trend')
+    if _st:
+        _savg, _slabel = _st
+        if _savg <= -3.0 and st == BUY:
+            score -= 10
+            bd.append('板块-10(%s继续寻底)' % _slabel)
+        elif _savg <= -3.0 and st == RTS:
+            score += 5
+            bd.append('板块+5(%s弱→反T占优)' % _slabel)
+        elif _savg >= 3.0:
+            score += 5
+            bd.append('板块+5(%s强)' % _slabel)
     # (9) 商品链（期货/库存，2026-10-07 新增）：周期/资源票吃期现联动
     try:
         import _commodity_chain as _cc
@@ -682,6 +875,9 @@ def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
     if blocked_reason:
         note = note + '; ' + blocked_reason
     note = note + '; 打分:' + (', '.join(bd) if bd else '无加减')
+    if rc is not None:
+        _trend = '下跌' if rc['downtrend'] else ('上升' if rc['uptrend'] else '震荡')
+        note = note + '; 区间位置' + str(rc['pos']) + '%(' + _trend + ',10日' + str(rc['lo']) + '~' + str(rc['hi']) + '); ' + rc['timing']
     return {
         'code': code, 'name': name, 'qty': qty, 'action': action,
         'signalType': st or 'NONE', 'intent': intent, 'strong': strong,
@@ -690,6 +886,11 @@ def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
         'priority_cn': _cn_priority(priority),
         'klinePattern': pname, 'newsScore': news_score,
         'range_low': round(lo, 2), 'range_high': round(hi, 2), 'amp_pct': round(amp, 2),
+        'range_pos': rc['pos'] if rc else None,
+        'range_10d_lo': rc['lo'] if rc else None,
+        'range_10d_hi': rc['hi'] if rc else None,
+        'range_trend': ('下跌' if rc and rc['downtrend'] else ('上升' if rc and rc['uptrend'] else '震荡')) if rc else '-',
+        'range_timing': rc['timing'] if rc else '-',
         'buy_tiers': [round(x, 2) for x in buy_tiers],
         'sell_tiers': [round(x, 2) for x in sell_tiers],
         'note': note,
@@ -819,6 +1020,8 @@ def _tt_n_signal_synthesize(ctx, node, inputs):
         news_score = _TT_ENV.get('news_score') or 0
     guard_blocked = _tt_stage(ctx, 't_nguard_blocked') or {}
     asof = _TT_ENV.get('asof') or getattr(ctx, 'asof', None) or _tt_next_trade_date()
+    _live = (asof >= datetime.date.today().strftime('%Y-%m-%d'))
+    cur_map = _tt_rt_currents([h['code'] for h in holds]) if _live else {}
     out = []
     for h in holds:
         it = intents.get(h['code']) if isinstance(intents, dict) else None
@@ -835,6 +1038,10 @@ def _tt_n_signal_synthesize(ctx, node, inputs):
             'overseas': _TT_ENV.get('overseas', 'NEUTRAL'),
             'trend': _TT_ENV.get('trend', 'NEUTRAL'),
             'slot_scale': _TT_ENV.get('slot_scale', 1.0),
+            'rt_current': (cur_map.get(h['code']) or {}).get('price'),
+            'rt_preclose': (cur_map.get(h['code']) or {}).get('pre_close'),
+            'rt_chg': (cur_map.get(h['code']) or {}).get('chg_pct', 0.0),
+            'sector_trend': _tt_sector_trend(h.get('name', ''), h.get('sector', ''), h.get('code', '')),
         }
         rec = _tt_synthesize({'code': h['code'], 'name': h['name'], 'qty': h.get('qty', 0), 'sector': h.get('sector', '')},
                              h.get('basics'), intent_t, h.get('snaps', []), asof, extra)
@@ -889,10 +1096,12 @@ def _tt_usecases_dir():
     return p if os.path.isdir(p) else None
 
 
-def run_t_trade(asof=None):
-    """直接计算（不经 DAG）。"""
+def run_t_trade(asof=None, use_realtime=None):
+    """直接计算（不经 DAG）。盘中实时价并入当前位；回溯(asof 为过去日期)时退 daily 收盘。"""
     if not asof:
         asof = _tt_next_trade_date()
+    if use_realtime is None:
+        use_realtime = (asof >= datetime.date.today().strftime('%Y-%m-%d'))
     holdings = _tt_load_holdings()
     scale, slabel = _tt_slot_scale()
     ov, tr = _tt_market_ctx()
@@ -905,21 +1114,28 @@ def run_t_trade(asof=None):
     for h in holdings:
         name_map[h['code']] = h.get('name', '')
     guard = _tt_news_guard([h['code'] for h in holdings], snaps_map, name_map, items)
+    cur_map = _tt_rt_currents([h['code'] for h in holdings]) if use_realtime else {}
     results = []
     for h in holdings:
         snaps = snaps_map.get(h['code']) or []
         if not snaps:
             continue
-        basics = _tt_basics(snaps, 20)
-        it = _tt_inst_intent(snaps, basics)
+        rt = cur_map.get(h['code'])
+        live = _tt_live_snaps(snaps, rt) if rt else snaps
+        basics = _tt_basics(live, 20)
+        it = _tt_inst_intent(live, basics)
         extra = {
             'patterns': _tt_detect_patterns(snaps, 12),
             'news_score': news_score,
             'blocked': h['code'] in guard['blockedCodes'],
             'blocked_reason': guard['blockedReasons'].get(h['code'], ''),
             'overseas': ov, 'trend': tr, 'slot_scale': scale,
+            'rt_current': rt['price'] if rt else None,
+            'rt_preclose': rt.get('pre_close') if rt else None,
+            'rt_chg': rt.get('chg_pct') if rt else 0.0,
+            'sector_trend': _tt_sector_trend(h.get('name', ''), h.get('sector', ''), h.get('code', '')),
         }
-        results.append(_tt_synthesize(h, basics, it, snaps, asof, extra))
+        results.append(_tt_synthesize(h, basics, it, live, asof, extra))
     _tt_persist(asof, results)
     return results, _tt_render(results, asof, slabel)
 

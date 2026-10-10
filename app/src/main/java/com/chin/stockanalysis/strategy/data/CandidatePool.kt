@@ -18,13 +18,11 @@ import java.time.format.DateTimeFormatter
  * 替代原来的 ETF 涨跌 + 东方财富 compositeScore 判断方式。
  *
  * 备选池组成：
- * 1. 核心龙头股（LeaderStockPool 的 81只）
- * 2. AI 查询的年度热门板块龙头
- * 3. AI 查询的月度热门板块龙头
- * 4. AI 查询的周度热门板块龙头
- * 5. AI 查询的昨日热门板块龙头
+ * 1. 核心龙头股（LeaderStockPool，对齐 PC 权威龙头 ~60 只）
+ * 2. PC 统一备选项池：中市值池（截留 150 只）+ ETF 每板块 top10
+ * 3. AI 查询的年度/月度/周度/昨日热门板块龙头（补充）
  *
- * 去重后总数控制在 100~200 只，主板为主（非科创非创业）
+ * 去重后总数约 250~300 只（核心+中市值+ETF+AI），与 PC 选股 universe 对齐
  */
 object CandidatePool {
 
@@ -107,6 +105,20 @@ object CandidatePool {
         val coreLeaders = getCoreLeaders(context)
         pool.addAll(coreLeaders)
         Log.i(TAG, "✅ 核心龙头: ${coreLeaders.size}只")
+
+        // 1.5 并入 PC 统一备选项池（核心龙头已在 Leaders；补 中市值 + ETF 每板块 top10），对齐 PC 口径
+        val uni = loadUniverse(context)
+        if (uni != null) {
+            val midcapCap = 150
+            var addedMid = 0
+            for (c in uni.midcap.take(midcapCap)) if (pool.add(c)) addedMid++
+            var addedEtf = 0
+            val seenEtf = pool.toMutableSet()
+            for ((_, codes) in uni.etfTop10) {
+                for (c in codes.take(5)) if (seenEtf.add(c)) { pool.add(c); addedEtf++ }
+            }
+            Log.i(TAG, "✅ PC统一池: 中市值+${addedMid}只, ETF板块top10+${addedEtf}只")
+        }
 
         // 2. 🤖 AI 查询热门板块（年度/月度/周度/昨日）
         val hotSectors = try {
@@ -216,6 +228,41 @@ object CandidatePool {
     // ════════════════════════════════════════
     // 内部方法
     // ════════════════════════════════════════
+
+    /** PC 统一备选项池（assets/data/candidate_universe.json）：核心龙头 + 中市值 + ETF 每板块 top10 */
+    private data class Universe(
+        val leaders: List<Pair<String, List<String>>>,
+        val midcap: List<String>,
+        val etfTop10: Map<String, List<String>>
+    )
+
+    private fun loadUniverse(context: Context): Universe? = try {
+        val txt = context.assets.open("data/candidate_universe.json").bufferedReader().use { it.readText() }
+        val root = org.json.JSONObject(txt)
+        val leaders = mutableListOf<Pair<String, List<String>>>()
+        val la = root.getJSONArray("leaders")
+        for (i in 0 until la.length()) {
+            val o = la.getJSONObject(i)
+            val codes = mutableListOf<String>()
+            val ca = o.getJSONArray("codes")
+            for (k in 0 until ca.length()) codes.add(ca.getString(k))
+            leaders.add(o.getString("sector") to codes)
+        }
+        val midcap = mutableListOf<String>()
+        val ma = root.getJSONArray("midcap")
+        for (k in 0 until ma.length()) midcap.add(ma.getString(k))
+        val etfTop10 = mutableMapOf<String, List<String>>()
+        val ea = root.getJSONObject("etf_top10")
+        val ek = ea.keys()
+        while (ek.hasNext()) {
+            val key = ek.next()
+            val arr = ea.getJSONArray(key)
+            val lst = mutableListOf<String>()
+            for (k in 0 until arr.length()) lst.add(arr.getString(k))
+            etfTop10[key] = lst
+        }
+        Universe(leaders, midcap, etfTop10)
+    } catch (_: Exception) { null }
 
     private suspend fun buildSnapshotFromCodes(
         context: Context,

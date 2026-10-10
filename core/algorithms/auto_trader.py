@@ -334,6 +334,21 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
     sc = _data_scenario()
     # 0) 先管理既有持仓：5日到期平仓结算盈率 + 做T(资金流出拉高卖出 / 回踩买回)
     mgr = manage_positions(store, live=live)
+    # 点2 突发大跌风控闸：大盘/组合触发时暂停新开仓（持仓止损/做T 已先跑）
+    try:
+        import _crash_guard as _cg
+        _halt, _lvl, _reasons = _cg.evaluate()
+        if _halt:
+            _msg = "⛔ 风控halt新开仓(" + _lvl + ")：" + u"；".join(_reasons)
+            print("[crash_guard] " + _msg)
+            try:
+                from _publish_candidates import _push_wechat
+                _push_wechat(u"⛔ 自动买卖风控", _msg + u"｜持仓止损/做T仍运行", {})
+            except Exception:
+                pass
+            return _msg + (mgr and (u"；" + mgr) or "")
+    except Exception as _e:
+        print("[crash_guard] 评估异常，放行:", _e)
     elig = pick_buy_list(picks)
     if not elig:
         return "本轮无符合买入条件的候选（pass/ratio 不足）" + (mgr and ("；" + mgr) or "")

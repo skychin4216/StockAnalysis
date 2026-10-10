@@ -789,6 +789,12 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             if (trimText.contains("持仓减仓决策")) TrimAdviceCache.ingest(trimText, context)
         } catch (_: Exception) {
         }
+        // ③ 今日做T计划区间推送 → 解析逐标的「低吸/高抛」并缓存（供持仓统一表展示，覆盖全部持仓含微利票）
+        try {
+            val tplanText = title + "\n" + content
+            if (tplanText.contains("今日做T计划")) TPlanCache.ingest(tplanText, context)
+        } catch (_: Exception) {
+        }
         val payload = params.optJSONObject("payload")
         val stamp = p.optLong("ts", System.currentTimeMillis() / 1000) * 1000
         val ts = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(stamp))

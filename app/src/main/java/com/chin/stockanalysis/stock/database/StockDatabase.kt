@@ -62,6 +62,8 @@ interface SectorStockDao {
     @Query("SELECT stock_code FROM sector_stocks") suspend fun getAllStockCodes(): List<String>
     @Query("SELECT DISTINCT sector_name FROM sector_stocks WHERE stock_code = :stockCode LIMIT 3") suspend fun getSectorNamesByStockCode(stockCode: String): List<String>
     @Query("SELECT stock_code, sector_name FROM sector_stocks GROUP BY stock_code") suspend fun getAllStockSectorPairs(): List<StockSectorPair>
+    /** 2026-10-10：快照反推板块热度用——返回 股票代码→板块键→板块名 三元组 */
+    @Query("SELECT stock_code, sector_key, sector_name FROM sector_stocks") suspend fun getAllStockSectorTriples(): List<StockSectorTriple>
     /** 差集清理：删除该板块下已不在指定成分列表中的旧行（含历史错配脏数据） */
     @Query("DELETE FROM sector_stocks WHERE sector_key = :sectorKey AND stock_code NOT IN (:keepCodes)")
     suspend fun pruneSectorKeyNotIn(sectorKey: String, keepCodes: List<String>)
@@ -71,6 +73,7 @@ interface SectorStockDao {
 }
 
 data class StockSectorPair(val stock_code: String, val sector_name: String)
+data class StockSectorTriple(val stock_code: String, val sector_key: String, val sector_name: String)
 
 @Dao
 interface WeightCalibrationDao {
@@ -152,7 +155,7 @@ interface AiSelectedStockDao {
         PushRecordEntity::class,
         com.chin.stockanalysis.notification.NotifEntity::class
     ],
-    version = 31,
+    version = 32,
     exportSchema = false
 )
 abstract class StockDatabase : RoomDatabase() {
@@ -612,6 +615,26 @@ abstract class StockDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v31→v32：做T推荐表增加区间位置 + 时机（复刻 PC range_context，本地做T引擎计算）。
+         * 默认 NULL（历史记录无该数据不报错）。
+         */
+        private val MIGRATION_31_32 = object : androidx.room.migration.Migration(31, 32) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    db.execSQL("ALTER TABLE `t_trade_recommendations` ADD COLUMN `range_pos` REAL")
+                } catch (_: Exception) {
+                    Log.w(TAG, "⚠️ v31→v32 迁移：range_pos 列已存在（半迁移残留），跳过")
+                }
+                try {
+                    db.execSQL("ALTER TABLE `t_trade_recommendations` ADD COLUMN `range_timing` TEXT")
+                } catch (_: Exception) {
+                    Log.w(TAG, "⚠️ v31→v32 迁移：range_timing 列已存在（半迁移残留），跳过")
+                }
+                Log.i(TAG, "✅ v31→v32 迁移完成：t_trade_recommendations +range_pos +range_timing")
+            }
+        }
+
         fun getInstance(context: Context): StockDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -619,7 +642,7 @@ abstract class StockDatabase : RoomDatabase() {
                     StockDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31)
+                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32)
                     .fallbackToDestructiveMigration()
                     .addCallback(destructiveCallback)
                     .build()

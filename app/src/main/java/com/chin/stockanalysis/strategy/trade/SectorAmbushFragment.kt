@@ -58,10 +58,14 @@ class SectorAmbushFragment : Fragment() {
     private lateinit var signalTable: TableLayout
     private lateinit var footLabel: TextView
     private lateinit var sectorFlowLabel: TextView
+    private lateinit var root: LinearLayout
 
     /** 表头与列宽（dp）—— 与埋伏节点输出字段一一对应 */
     private val colHead = listOf("名称", "代码", "板块", "连阳", "量比", "距60高%", "OBV", "洗盘", "评分", "收盘")
     private val colW = intArrayOf(88, 78, 72, 44, 50, 66, 52, 50, 50, 62)
+    /** 连跌榜（模式3）表头与列宽 */
+    private val downColHead = listOf("名称", "代码", "连跌", "区间跌%", "收盘", "量比", "近期低")
+    private val downColW = intArrayOf(88, 78, 44, 70, 62, 50, 66)
 
     private var latestJson: JSONObject? = null
     private var lastAsOfText: String = ""
@@ -88,6 +92,7 @@ class SectorAmbushFragment : Fragment() {
         private const val KEY_JSON = "last_json"
         private const val KEY_JSON_ETF = "last_json_etf"
         private const val KEY_JSON_CYC = "last_json_cyc"
+        private const val KEY_JSON_DOWN = "last_json_down"   // 连跌榜（模式3，PC 同步 JSON）
         private const val KEY_UNIVERSE = "universe_etf"   // 旧（已弃用，保留兼容）
         private const val KEY_UNIVERSE_MODE = "universe_mode"
         private const val TAG = "SectorAmbushFragment"
@@ -95,31 +100,42 @@ class SectorAmbushFragment : Fragment() {
         private const val PERIOD_TYPE_AMBUSH = "SectorAmbushQuant"
     }
 
-    /** 候选池模式：false=热门板块Top5（sector_ambush）；true=ETF全景（etf_ambush，2026-09-17） */
-    /** 候选池模式：0=热门板块Top5（sector_ambush）；1=ETF全景（etf_ambush）；2=周期股埋伏（cyclical_ambush，2026-09-27） */
+    /** 候选池模式：0=热门板块Top5；1=ETF全景；2=周期股埋伏；3=连跌榜（PC 扫 kline_store，2026-10-10） */
     private var universeMode = 0
     private fun ambushUseCaseId() = when (universeMode) {
         1 -> "etf_ambush"
         2 -> "cyclical_ambush"
+        3 -> "down_streak"
         else -> "sector_ambush"
     }
     private fun ambushCacheKey() = when (universeMode) {
         1 -> KEY_JSON_ETF
         2 -> KEY_JSON_CYC
+        3 -> KEY_JSON_DOWN
         else -> KEY_JSON
     }
 
     private data class LocalOutcome(val payloadJson: String?, val error: String?)
 
     override fun onCreateView(inflater: android.view.LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-        val ctx = requireContext()
-        universeMode = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        universeMode = requireContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getInt(KEY_UNIVERSE_MODE, 0)
-        val root = LinearLayout(ctx).apply {
+        root = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(12))
             setBackgroundColor(Color.parseColor("#0E1116"))
         }
+        buildChrome()
+        return root
+    }
+
+    /** 重建页内全部控件（模式切换时原地重绘，不依赖 detach/attach —— ViewPager2 内 detach/attach 不刷新页面） */
+    private fun buildChrome() {
+        val ctx = requireContext()
+        root.removeAllViews()
+
+        // ── 候选池模式分段选择（热门板块 / ETF全景 / 周期埋伏 / 连跌榜）──
+        root.addView(buildModeRow())
 
         // ── 入口按钮行（与 ETF 页同规格）──
         root.addView(buildButtonRow())
@@ -143,6 +159,7 @@ class SectorAmbushFragment : Fragment() {
         body.addView(sectionTitle(ctx, when (universeMode) {
             1 -> "今日埋伏信号（ETF全景 → 主力启动票）"
             2 -> "今日埋伏信号（周期股低位 → 主力悄咪咪建仓）"
+            3 -> "连跌榜（连跌≥N天 超跌个股 · PC 扫 kline_store）"
             else -> "今日埋伏信号（热门板块 → 主力启动票）"
         }))
         signalTable = buildScrollTable(body)
@@ -160,8 +177,6 @@ class SectorAmbushFragment : Fragment() {
             setPadding(dp(4), dp(4), dp(4), dp(4))
         }
         body.addView(sectorFlowLabel)
-
-        return root
     }
 
     private fun buildScrollTable(body: LinearLayout): TableLayout = QuantUiKit.table(
@@ -188,6 +203,7 @@ class SectorAmbushFragment : Fragment() {
      * → 渲染 n_ambush_exit 发布口径 JSON（与 PC _ambush_live_picks.json 同构）。
      */
     fun refresh() {
+        if (universeMode == 3) { loadDownStreak(); return }
         lifecycleScope.launch {
             clearLogs()
             setLogBusy(true)
@@ -263,6 +279,96 @@ class SectorAmbushFragment : Fragment() {
         } catch (e: Exception) {
             sectorFlowLabel.text = "板块资金流解析失败：${e.message}"
         }
+    }
+
+    /** 连跌榜（模式3）：读取 PC 同步的 _down_streak_picks.json（PC 扫 kline_store 产出），不跑本地 usecase。 */
+    private fun loadDownStreak() {
+        lifecycleScope.launch {
+            clearLogs()
+            setLogBusy(true)
+            appendLog("📉 连跌榜：读取 PC 同步的 _down_streak_picks.json …")
+            val f = java.io.File(requireContext().filesDir, "_down_streak_picks.json")
+            if (!f.exists()) {
+                statusLabel.text = "连跌榜：尚未同步（请 PC 端跑 _down_streak_scan 并 cloud_sync）"
+                footLabel.text = "连跌榜由 PC 扫描 kline_store 生成 data/_down_streak_picks.json，经 cloud_sync 推到手机后在此展示。"
+                setLogBusy(false)
+                return@launch
+            }
+            val txt = runCatching { f.readText() }.getOrNull()
+            if (txt.isNullOrBlank()) {
+                statusLabel.text = "连跌榜：文件读取失败"
+                setLogBusy(false)
+                return@launch
+            }
+            requireContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(KEY_JSON_DOWN, txt).apply()
+            renderDownStreak(txt)
+            setLogBusy(false)
+        }
+    }
+
+    private fun renderDownStreak(jsonText: String) {
+        try {
+            val j = JSONObject(jsonText)
+            lastAsOfText = j.optString("as_of", "-").ifBlank { "-" }
+            val minStreak = j.optInt("min_streak", 8)
+            val arr = j.optJSONArray("down_streak")
+            statusLabel.text = "数据截至 $lastAsOfText · 连跌≥$minStreak 天 共 ${arr?.length() ?: 0} 只（PC 扫 kline_store 生成）"
+            signalTable.removeAllViews()
+            signalTable.addView(QuantUiKit.headerRow(requireContext(), QuantUiKit.DARK, downColHead, downColW))
+            if (arr == null || arr.length() == 0) {
+                signalTable.addView(QuantUiKit.emptyHint(requireContext(), QuantUiKit.DARK,
+                    "  （当前无连跌≥$minStreak 天的个股，或 PC 尚未生成）"))
+                footLabel.text = "连跌=连续收盘下跌天数 · 区间跌%=连跌段累计跌幅 · 量比=连跌段均量/前段均量"
+                return
+            }
+            for (i in 0 until arr.length()) {
+                val r = arr.optJSONObject(i) ?: continue
+                val vals = listOf(
+                    r.optString("name", r.optString("code", "")),
+                    r.optString("code", ""),
+                    r.optInt("streak", 0).toString(),
+                    "%.1f".format(r.optDouble("drop_pct", 0.0)),
+                    "%.2f".format(r.optDouble("close", 0.0)),
+                    fmt(r.optDouble("vr", 0.0)),
+                    "%.2f".format(r.optDouble("recent_low", 0.0))
+                )
+                val row = QuantUiKit.row(
+                    requireContext(), QuantUiKit.DARK, vals, downColW,
+                    aligns = IntArray(vals.size) { if (it in 2..6) Gravity.END else Gravity.CENTER },
+                    colorOf = { idx, v -> downCellColor(idx, v) },
+                    onClick = { runCatching { showDownStreakDetail(r) }.onFailure { Log.w(TAG, "连跌详情失败: ${it.message}") } }
+                )
+                signalTable.addView(row)
+            }
+            footLabel.text = "连跌=连续收盘下跌天数 · 区间跌%=连跌段累计跌幅 · 量比=连跌段均量/前段均量 · 近期低=连跌段最低收盘"
+        } catch (e: Exception) {
+            statusLabel.text = "⚠ 连跌榜解析失败: ${e.message}"
+        }
+    }
+
+    private fun downCellColor(idx: Int, v: String): Int = when (idx) {
+        0 -> Color.parseColor("#FFE0B2")
+        1 -> Color.parseColor("#CE93D8")
+        2 -> { val s = v.toIntOrNull() ?: 0; if (s >= 12) Color.parseColor("#FF5252") else if (s >= 8) Color.parseColor("#FF8A65") else Color.parseColor("#FFCC00") }
+        3 -> { val d = v.toDoubleOrNull() ?: 0.0; if (d <= -25) Color.parseColor("#FF5252") else if (d <= -12) Color.parseColor("#FF8A65") else Color.parseColor("#FFCC00") }
+        else -> Color.parseColor("#E0E0E0")
+    }
+
+    private fun showDownStreakDetail(r: JSONObject) {
+        val sb = StringBuilder()
+        sb.appendLine("${r.optString("name", "")}（${r.optString("code", "")}）")
+        sb.appendLine("连跌天数: ${r.optInt("streak", 0)}")
+        sb.appendLine("区间跌幅: ${"%.1f".format(r.optDouble("drop_pct", 0.0))}%")
+        sb.appendLine("收盘: ${"%.2f".format(r.optDouble("close", 0.0))}")
+        sb.appendLine("量比: ${"%.2f".format(r.optDouble("vr", 0.0))}")
+        sb.appendLine("近期低: ${"%.2f".format(r.optDouble("recent_low", 0.0))}")
+        sb.appendLine("行业: ${r.optString("industry", "-")}")
+        AlertDialog.Builder(requireContext())
+            .setTitle("📉 连跌个股")
+            .setMessage(sb.toString())
+            .setPositiveButton("知道了", null)
+            .show()
     }
 
     /** 本地跑 sector_ambush usecase：n_ambush_exit 阶段输出即发布口径 JSON */
@@ -639,11 +745,6 @@ class SectorAmbushFragment : Fragment() {
                 layoutParams = LinearLayout.LayoutParams(0, dp(22), weight).apply { marginEnd = dp(1) }
                 setOnClickListener { onClick() }
             }
-        row.addView(mk(when (universeMode) {
-            1 -> "🌐ETF全景"
-            2 -> "🔄周期埋伏"
-            else -> "🔥热门板块"
-        }, "#00695C", 4f) { toggleUniverse() })
         row.addView(mk("📈埋伏", "#E65100", 5f) { refresh() })
         row.addView(mk("🔀Pipeline", "#6A1B9A", 4f) { openAmbushPipeline() })
         row.addView(mk("📦持仓", "#1565C0", 4f) { showAmbushHoldings() })
@@ -651,13 +752,49 @@ class SectorAmbushFragment : Fragment() {
         return row
     }
 
-    /** 候选池模式切换：热门板块 ↔ ETF全景 ↔ 周期股埋伏（2026-09-27）。 */
-    private fun toggleUniverse() {
-        universeMode = (universeMode + 1) % 3
+    /** 候选池模式分段选择：直接点选进入对应模式（修复 ViewPager2 内 detach/attach 不刷新） */
+    private fun buildModeRow(): LinearLayout {
+        val ctx = requireContext()
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(2), dp(4), dp(2))
+        }
+        val modes = listOf(
+            0 to "🔥热门板块", 1 to "🌐ETF全景", 2 to "🔄周期埋伏", 3 to "📉连跌榜"
+        )
+        for ((mode, label) in modes) {
+            val active = mode == universeMode
+            val btn = Button(ctx).apply {
+                text = label
+                textSize = 11f
+                setTextColor(if (active) Color.WHITE else Color.parseColor("#B0BEC5"))
+                setBackgroundColor(if (active) Color.parseColor("#00897B") else Color.parseColor("#263238"))
+                setPadding(dp(6), dp(2), dp(6), dp(2))
+                setMinWidth(0); setMinimumWidth(0)
+                layoutParams = LinearLayout.LayoutParams(0, dp(26), 1f).apply {
+                    if (mode < 3) marginEnd = dp(2)
+                }
+                setOnClickListener { setUniverseMode(mode) }
+            }
+            row.addView(btn)
+        }
+        return row
+    }
+
+    /** 候选池模式切换：直接定位到目标模式 + 原地重建（不再依赖 detach/attach） */
+    private fun setUniverseMode(mode: Int) {
+        if (mode == universeMode && ::root.isInitialized) return
+        universeMode = mode
         requireContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putInt(KEY_UNIVERSE_MODE, universeMode).apply()
-        // detach/attach 触发 onCreateView 重建（模式标签/缓存键/表格全部切换）
-        parentFragmentManager.beginTransaction().detach(this).attach(this).commit()
+        if (!::root.isInitialized) return
+        buildChrome()
+        val cached = requireContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(ambushCacheKey(), null)
+        if (cached != null) render(cached)
+        refresh()
+        loadPcSectorFlow()
     }
 
     /** 🔀 Pipeline：当前模式的 usecase 分层流程图（可进入拓扑编辑器改 XML） */

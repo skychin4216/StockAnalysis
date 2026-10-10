@@ -18,6 +18,13 @@ def main():
         [sys.executable, os.path.join(ROOT, "_t_range.py"), "--batch", "--save"],
         check=False,
     )
+    # ①-b 把今日做T计划区间推到 APK 持仓统一表（覆盖全部持仓，含微利票如兆易创新）
+    try:
+        import _holdings_flow_daemon as _hfd
+        n = _hfd.push_tplan(dry=False)
+        print("== 已推送今日做T计划 %d 只到 APK ==" % n)
+    except Exception as e:  # noqa: BLE001
+        print("做T计划推送失败（不阻塞）：", e)
     # ② 减仓/加仓决策（与 data_service._maybe_trigger_trim 触发的 --trim 同源）
     print("== 评估加仓/减仓决策 ==")
     subprocess.run(
