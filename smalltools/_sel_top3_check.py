@@ -19,7 +19,7 @@ REC_DIR = os.path.join(HERE, "_records")
 
 from _full_cycle_backtest import load_cache, simulate_trade, stats  # noqa: E402
 
-DISPLAY_PERIODS = ["超短", "短线", "中线", "长线"]
+DISPLAY_PERIODS = ["短线", "中线", "长线"]
 
 
 def main():

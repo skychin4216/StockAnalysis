@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""回踩低吸策略验证（超短/短线专用买点重构候选）。
+"""回踩低吸策略验证（短线专用买点重构候选）。
 
-现有超短/短线节点是「放量突破追涨」，一年实证胜率 41%/37.5%，无法靠过滤提到 90%。
+现有短线节点是「放量突破追涨」，一年实证胜率 41%/37.5%，无法靠过滤提到 90%。
 本脚本验证替代买点「趋势中的缩量回踩低吸」，先宽松收集一次候选（含特征），
 再在内存中对 回踩幅度/量比/涨幅/板块 网格重放，找高胜率参数。
 
@@ -26,13 +26,12 @@ from _pool_filters import build_sector_ret_table, sector_ret20  # noqa: E402
 import _pool_filters as _pf  # noqa: E402
 
 INDEXES = ["sh000001", "sz399001", "sz399006"]
-RULES_KEY = {"超短": "超短线", "短线": "短线"}
+RULES_KEY = {"": "短线", "短线": "短线"}
 NON_MAIN = ("sh688", "sh689", "sz300", "sz301", "bj8", "sh51", "sh56", "sz15", "sz16")
 
 # 宽松基础条件（收集用）
 BASE = dict(maxPull=14.0, volCap=1.5, chgCap=5.0, sectorMin=-99.0)
 GRID = {
-    "超短": dict(maxPull=[6.0, 8.0, 10.0], volCap=[0.8, 1.0, 1.2], chgCap=[2.0, 3.0], sectorMin=[0.0, -3.0]),
     "短线": dict(maxPull=[8.0, 10.0, 12.0], volCap=[0.8, 1.0, 1.2], chgCap=[2.0, 3.0], sectorMin=[0.0, -3.0]),
 }
 
@@ -172,7 +171,6 @@ def sim_tp_sl(cache, all_dates, f, tp, sl, max_hold):
 
 # 卖出规则扫描网格（tp/sl 单位为 %，hold 为持有交易日上限）
 SELL_GRID = {
-    "超短": dict(tp=[1.0, 1.5, 2.0, 2.5], sl=[-1.5, -2.0, -3.0], hold=[1, 2]),
     "短线": dict(tp=[2.0, 3.0, 4.0, 6.0], sl=[-2.0, -3.0, -4.0], hold=[3, 5]),
 }
 

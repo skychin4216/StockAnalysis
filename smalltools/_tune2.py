@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """因子阈值网格扫描（基于 _feature_gap 收集的特征）。
 
-对 超短/短线/中线，在特征层做阈值组合扫描，寻找 胜率≥目标 且样本≥min_n 的组合。
+对 短线/中线，在特征层做阈值组合扫描，寻找 胜率≥目标 且样本≥min_n 的组合。
 每个周期可自定义因子方向与网格：
   ("drawdown", ">=", -4.0)  表示保留 drawdown >= -4.0 的信号
 """
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _feature_gap import collect, stats  # noqa: E402
 
 GRIDS = {
-    "超短": [
+    "": [
         ("drawdown", ">=", [-99.0, -5.0, -4.0, -3.0, -2.0]),
         ("vol_ratio", "<=", [99.0, 4.0, 3.5, 3.0, 2.5]),
         ("sector20", "<=", [99.0, 12.0, 10.0, 8.0]),

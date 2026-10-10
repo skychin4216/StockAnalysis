@@ -97,7 +97,7 @@ def main() -> int:
     if a.from_bt:
         import _push_bt_d5 as B
         content, _rows = B.build_report(a.d0, a.d1)
-        title = title or "📊 超短/短线回溯 %s~%s" % (a.d0[5:], a.d1[5:])
+        title = title or "📊 短线回溯 %s~%s" % (a.d0[5:], a.d1[5:])
     if not content and not a.file:
         ap.error("需提供 --content / --from-bt / --file 之一")
     if not title:

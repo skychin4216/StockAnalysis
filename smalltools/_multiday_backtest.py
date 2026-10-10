@@ -5,7 +5,7 @@
 输出每天每个周期应选到的股票。
 
 口径与 backtest_guangmo.py 完全一致：
-- 四周期参数（超短/短/中/长）与 Kotlin companion 一致
+- 四周期参数（短/中/长）与 Kotlin companion 一致
 - changePct 使用正确口径（腾讯真实涨跌幅 / 东财 f59）
 - 大盘方向：每天用「截至当日收盘」的三指数 MA5/10/20 方向 tripleVote
 - 逐股用「截至当日」的历史K线跑 analyze_snaps

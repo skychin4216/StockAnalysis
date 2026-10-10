@@ -3,7 +3,7 @@
 
 引擎复用 smalltools 中与 Kotlin 对齐的选股/交易模拟：
 - 选股: analyze_snaps（对齐 Kotlin StockCheckPipeline）
-- 交易: simulate_trade（超短隔日卖/短线连跌卖/中长线做T+止盈止损）
+- 交易: simulate_trade（隔日卖/短线连跌卖/中长线做T+止盈止损）
 - 大盘: market_state（三指数 MA 排列 + 暴跌检测）
 
 用法（在 smalltools 目录下执行）:
@@ -11,7 +11,7 @@
   python _six_month_review.py --months 5                 # 近 5 个月回溯（信号窗口）
   python _six_month_review.py --months 4 --no-week       # 近 4 个月，跳过周选股
   python _six_month_review.py --start 2026-03-20 --end 2026-08-20   # 自定义起止
-  python _six_month_review.py --periods 超短,长线         # 只跑指定周期
+  python _six_month_review.py --periods ,长线         # 只跑指定周期
   python _six_month_review.py --top 15                   # 每周期成交明细最多 15 笔
   python _six_month_review.py --json out.json            # 同时导出各周期交易明细
 
@@ -33,8 +33,8 @@ from _full_cycle_backtest import load_cache, simulate_trade, stats, SELL_RULES  
 from _walk_forward import collect_signals_window  # noqa: E402
 import _pool_filters as pf  # noqa: E402
 
-PERIODS = ["超短", "短线", "中线", "长线"]
-RULES_KEY = {"超短": "超短线", "短线": "短线", "中线": "中线", "长线": "长线"}
+PERIODS = ["短线", "中线", "长线"]
+RULES_KEY = {"": "短线", "短线": "短线", "中线": "中线", "长线": "长线"}
 DEFAULT_START = "2026-02-20"  # 无参数时默认近半年起点
 
 
@@ -119,7 +119,7 @@ def main():
     ap.add_argument("--start", default="", help="信号扫描起始日 YYYY-MM-DD（默认近半年起点）")
     ap.add_argument("--end", default="", help="信号扫描截止日 YYYY-MM-DD，半开区间 [start,end)（默认缓存最新交易日）")
     ap.add_argument("--months", type=int, default=0, help="回溯最近 N 个月（与 --start 互斥，--start 优先）")
-    ap.add_argument("--periods", default="", help="只跑指定周期，逗号分隔，如 超短,长线（默认全部）")
+    ap.add_argument("--periods", default="", help="只跑指定周期，逗号分隔，如 ,长线（默认全部）")
     ap.add_argument("--week-start", default="", help="周选股起始日（默认按 --end 自动取最近一周）")
     ap.add_argument("--week-end", default="", help="周选股截止日，半开区间")
     ap.add_argument("--no-week", action="store_true", help="跳过周选股")
@@ -131,7 +131,7 @@ def main():
     ap.add_argument("--pass-count", default="", help="按周期提高门槛，如 短线:7,中线:7（默认不覆盖）")
     args = ap.parse_args()
 
-    # 主板开关 + 周期门槛覆盖（默认：主板开，超短/短线/中线增强过滤生效，长线豁免）
+    # 主板开关 + 周期门槛覆盖（默认：主板开，短线/中线增强过滤生效，长线豁免）
     pf.MAIN_BOARD = not args.no_main
     if args.sector_threshold is not None:
         pf.SECTOR_THRESHOLD = args.sector_threshold

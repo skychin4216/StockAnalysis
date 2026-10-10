@@ -163,8 +163,8 @@ def collect_from_ledger(cache, cdates, use_gates=True, periods=None, dip_pct=Non
         if open_px <= 0:
             continue
         nm = cache[c].get("name") or c
-        # 最多持有：超短 3 个交易日 / 短线 5 个交易日（不是必须持有满，是上限）
-        mh = 3 if r.get("period") == "超短" else 5
+        # 最多持有： 3 个交易日 / 短线 5 个交易日（不是必须持有满，是上限）
+        mh = 3 if r.get("period") == "" else 5
         if dip_pct is None:
             signals.append((c, nm, cdates[c][ei], sn, ei, open_px, 0, 1.0, mh))
             continue
@@ -273,7 +273,7 @@ def evaluate(signals, p, win_pct=None):
     trades = []
     for (code, name, buy, sn, ei, entry, sk, w, mh) in signals:
         q = dict(p)
-        q["maxHold"] = mh                      # 超短=3 / 短线=5（最多持有交易日）
+        q["maxHold"] = mh                      # =3 / 短线=5（最多持有交易日）
         r = d5.simulate_d5(sn, ei, entry, p=q, start_k=sk)
         r["gross"] = r["ret"] + d5.COST        # 毛收益（未扣摩擦）
         trades.append(dict(code=code, name=name, buy=buy, ret=r["ret"],
@@ -418,11 +418,11 @@ def main():
     ap.add_argument("--ledger", action="store_true",
                     help="用生产真实选股台账(_pick_history)作信号源，而非自生成信号")
     ap.add_argument("--gates", default="on", choices=["on", "off"], help="是否启用挖掘出的闸门")
-    ap.add_argument("--period", default="", help="台账周期过滤，如 超短,短线")
+    ap.add_argument("--period", default="", help="台账周期过滤，如 ,短线")
     ap.add_argument("--win-pct", type=float, default=0.2,
                     help="成功口径%%：卖出价/买入价 ≥ 1+winPct/100 算成功（默认0.2=1.002倍，最低要求）")
     ap.add_argument("--maxhold", type=int, default=5,
-                    help="自生成信号模式的最多持有交易日（ledger 模式自动按周期：超短3/短线5）")
+                    help="自生成信号模式的最多持有交易日（ledger 模式自动按周期：3/短线5）")
     ap.add_argument("--dip", type=float, default=None,
                     help="水下低吸：以前收为水面挂在 -X%% 的限价单（如 -2 = 挂低2%%），仅砸到才成交")
     ap.add_argument("--belowcost", default=None, choices=["avg", "main"],

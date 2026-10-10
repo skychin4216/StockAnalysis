@@ -63,8 +63,8 @@ DAG_FILE = os.path.normpath(os.path.join(ROOT, "AutoQuant", "data", "dag_screen_
 CAND_FILE = os.path.normpath(os.path.join(ROOT, "AutoQuant", "data", "candidates_quant.json"))
 APP_CONFIG = os.path.join(ROOT, "app", "src", "main", "assets", "data", "app_config.json")
 
-PERIODS = ["超短", "短线", "中线", "长线"]
-PERIOD_HORIZON_HINT = {"超短": "1个交易日", "短线": "≤10个交易日", "中线": "≤20个交易日", "长线": "≤40个交易日"}
+PERIODS = ["短线", "中线", "长线"]
+PERIOD_HORIZON_HINT = {"": "1个交易日", "短线": "≤10个交易日", "中线": "≤20个交易日", "长线": "≤40个交易日"}
 
 # 自学习策略（护栏）——防止参数震荡
 DEFAULT_POLICY = {
@@ -75,7 +75,7 @@ DEFAULT_POLICY = {
     "ease_gap_pp": 5.0,       # 近窗胜率 - 基线 ≥ +5pp → 允许回退 1 档（最多回 0）
     "max_extra_pass": 2,      # extra_pass 上界（防止过度收紧样本耗尽）
 }
-RATIO_MIN_PASS_BASE = {"超短": 5, "短线": 5, "中线": 5, "长线": 5}  # 建议文本里的 pass 基准（仅供参考）
+RATIO_MIN_PASS_BASE = {"": 5, "短线": 5, "中线": 5, "长线": 5}  # 建议文本里的 pass 基准（仅供参考）
 
 
 def _log(msg):

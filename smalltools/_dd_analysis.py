@@ -146,7 +146,7 @@ def analyze(label, trades):
 
 if __name__ == "__main__":
     per = {}
-    for p in ["超短线", "短线", "中线", "长线"]:
+    for p in ["短线", "短线", "中线", "长线"]:
         per[p] = build_trades(p)
         analyze(p, per[p])
     combined = [t for v in per.values() for t in v]

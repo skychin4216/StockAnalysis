@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """ATR 波动率止损回溯（用户 2026-09-24 ③）：
-验证用「ATR 倍数」替固定%止损（超短/短线 5日近随机池）是否提升期望收益。
+验证用「ATR 倍数」替固定%止损（短线 5日近随机池）是否提升期望收益。
 对 selected_*.json 信号：入场=asof收盘；ATR14 由入场前 K 线算，atr_pct=ATR/entry。
 止损 sl = -k*atr_pct（k∈{1.0,1.5,2.0,2.5,3.0}）；mae5 触 stop 即实现=stop，否则持有 fwd5。
-对比固定 sl=-3（当前 _dynamic_sell 超短/短线基线）。最优 k = 累计收益最大。
+对比固定 sl=-3（当前 _dynamic_sell 短线基线）。最优 k = 累计收益最大。
 
 用法： python _atr_stop_backtest.py
 """
@@ -21,7 +21,7 @@ from _full_cycle_backtest import load_cache  # noqa: E402
 RECORD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_records")
 HORIZON = 5
 ATR_N = 14
-SHORTS = {"ULTRA_SHORT", "SHORT", "超短", "短线"}
+SHORTS = {"SHORT", "短线"}
 
 
 def true_range(snaps, i):
@@ -88,7 +88,7 @@ def main():
     if len(df) == 0:
         print("无信号样本")
         return 1
-    print("超短/短线样本 %d 条 | 标的 %d 只 | ATR 止损回溯（无未来函数）"
+    print("短线样本 %d 条 | 标的 %d 只 | ATR 止损回溯（无未来函数）"
           % (len(df), df["secid"].nunique()))
     print("atr_pct 均值 %.2f%% 中位 %.2f%%" % (df["atr_pct"].mean() * 100, df["atr_pct"].median() * 100))
     print("\n%-9s %8s %10s %10s %12s" % ("stop", "胜率%", "均值%", "盈亏比", "累计%"))

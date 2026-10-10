@@ -9,7 +9,7 @@
 - 信号：复用 _records/selected_*.json 已持久化的选中记录（code/asof/大盘状态）
 - 因子：对信号日重新跑 analyze_snaps 提取：粘合度/量比/跌幅/粘合天数/当日涨幅/
         换手率/近5日动量/距MA60乖离/距MA250乖离
-- 未来收益：信号次日开盘买入，持有 H 个交易日（超短5/短10/中20/长30）收盘卖出
+- 未来收益：信号次日开盘买入，持有 H 个交易日（5/短10/中20/长30）收盘卖出
 - 按月分组计算 Spearman IC → IC 序列 → mean(IC)/ICIR=mean/std/IC>0占比
 - 判定：|ICIR|>=0.3 稳定可用；0.1~0.3 弱预测；<0.1 无预测力
 
@@ -32,9 +32,9 @@ from backtest_guangmo import analyze_snaps, PARAMS
 from _full_cycle_backtest import load_cache
 
 RECORD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_records")
-PERIODS = ["超短", "短线", "中线", "长线"]
+PERIODS = ["短线", "中线", "长线"]
 STATES = ["BULLISH", "OSCILLATION", "BEARISH", "CRASH"]
-HORIZON = {"超短": 5, "短线": 10, "中线": 20, "长线": 30}
+HORIZON = {"": 5, "短线": 10, "中线": 20, "长线": 30}
 
 FACTORS = [
     ("convergenceDegree", "粘合度(越低越紧)", -1),

@@ -24,7 +24,7 @@ for asof in scan_dates:
     st = market_state(idx_snaps, asof, all_dates, date_to_idx)
     print(f"  {asof} 大盘状态: {st}")
 
-for period in ["超短", "短线", "中线", "长线"]:
+for period in ["短线", "中线", "长线"]:
     sigs, dist = collect_signals_window(cache, all_dates, date_to_idx, period, ws, we)
     print(f"\n== {period} == 信号 {len(sigs)} 大盘分布 {dict(dist)}")
     seen = set()

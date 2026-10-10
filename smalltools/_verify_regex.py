@@ -43,7 +43,7 @@ CASES = [
     ("${n_adaptive}.direction == 'BULLISH'", ('n_adaptive', 'direction')),
     ("${n_adaptive}.direction == 'OSCILLATION'", ('n_adaptive', 'direction')),
     ("${n_adaptive.direction} == 'BEARISH'", ('n_adaptive', 'direction')),
-    ("${n_style_rotation}.suggestedPeriod == 'ultra_short'", ('n_style_rotation', 'suggestedPeriod')),
+    ("${n_style_rotation}.suggestedPeriod == 'SHORT'", ('n_style_rotation', 'suggestedPeriod')),
     ("${n_adaptive} == 'x'", ('ERR', "${n_adaptive} == 'x'")),
 ]
 

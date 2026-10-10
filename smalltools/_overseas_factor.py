@@ -8,12 +8,12 @@
       对多代理按权重加权求「外围加权隔夜跌幅」：
         - 跌幅 ≤ -soft_threshold  → 短周期信号降权（WEAK）
         - 跌幅 ≤ -hard_threshold  → 短周期禁开仓（BLOCKED）
-      （经回测验证：全局禁开仓会误杀长线超跌企稳单，因此默认只作用于超短/短线。）
+      （经回测验证：全局禁开仓会误杀长线超跌企稳单，因此默认只作用于短线。）
 
 用法（供选股/回测引擎注入，不改动基准逻辑）：
     from _overseas_factor import OverseasFactor
     f = OverseasFactor()
-    flag, info = f.check(asof, period)      # period: 超短/短线/中线/长线
+    flag, info = f.check(asof, period)      # period: 短线/中线/长线
     if flag in ("BLOCKED",): continue       # 禁开仓
     # 或降权：flag == "WEAK" 时对信号降权
 """
@@ -33,8 +33,8 @@ PROXY_WEIGHTS = {
 SOFT_THRESHOLD = -1.0
 HARD_THRESHOLD = -1.5
 
-# 受影响周期：默认只影响超短/短线（回测验证长线在外围大跌次日反而是买点）
-AFFECTED_PERIODS = ("超短", "短线")
+# 受影响周期：默认只影响短线（回测验证长线在外围大跌次日反而是买点）
+AFFECTED_PERIODS = ("", "短线")
 
 CACHE = None  # 惰性加载缓存
 
@@ -229,5 +229,5 @@ if __name__ == "__main__":
         print(f"\nasof={asof} 加权隔夜 {w:.2f}%" if w is not None else f"\nasof={asof} 无数据")
         for c, chg in per.items():
             print(f"   {c} ({f.cache.get(c,{}).get('name','')}) {chg:+.2f}%")
-        flag, info = f.check(asof, "超短")
-        print(f"   超短判定: {flag}  {info['reason']}")
+        flag, info = f.check(asof, "")
+        print(f"   判定: {flag}  {info['reason']}")

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""把「D+5 数据修正版」超短/短线回溯结论推送到 push+ 与 APK。
+"""把「D+5 数据修正版」短线回溯结论推送到 push+ 与 APK。
 
 口径：生产真实选股台账（_pick_history ledger）+ D+5 纪律出场，成功=净收益>+1%（扣0.2%摩擦）。
 用法：
@@ -25,7 +25,7 @@ def build_report(d0, d1, sl=-20.0, tp=20.0):
     """返回 (文本, 结构化 rows)。只加载一次 K 线库，多口径复用。"""
     cache = load_store()
     cdates_all = {c: [s["date"] for s in (cache[c].get("snaps") or [])] for c in cache}
-    periods = {"超短", "短线"}
+    periods = {"", "短线"}
 
     def ev(gates, belowcost):
         sig, _t = B.collect_from_ledger(cache, cdates_all, use_gates=gates,
@@ -45,7 +45,7 @@ def build_report(d0, d1, sl=-20.0, tp=20.0):
         ("+ 数据闸门 + 水下<平均成本", ev(True, "avg")),
     ]
 
-    lines = ["📊 超短/短线回溯（D+5 数据修正版）", ""]
+    lines = ["📊 短线回溯（D+5 数据修正版）", ""]
     lines.append("区间 %s ~ %s · 信号源=生产真实选股台账" % (d0, d1))
     lines.append("成功口径 = D+5 收盘净收益 > +1%（已扣 0.2% 摩擦）")
     lines.append("出场纪律 = 止损 %.0f%% / 止盈 %.0f%% / D+5 无条件清仓" % (sl, tp))
@@ -86,7 +86,7 @@ def main() -> int:
     if a.no_push:
         return 0
 
-    title = "📊 超短/短线回溯 %s~%s（D+5数据修正版）" % (a.d0[5:], a.d1[5:])
+    title = "📊 短线回溯 %s~%s（D+5数据修正版）" % (a.d0[5:], a.d1[5:])
     cfg = DI.load_notify_cfg()
     # relay=True → 同时写 PC→APK 中继箱（股票 Tab 可见）
     n = P.push(title, content, cfg, kind="notice", relay=True)

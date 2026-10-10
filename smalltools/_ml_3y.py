@@ -95,7 +95,7 @@ def run():
     cache = load_cache()
     mkt = build_market_features(cache)
     ap = argparse.ArgumentParser()
-    ap.add_argument("--periods", default="超短,短线,中线,长线")
+    ap.add_argument("--periods", default=",短线,中线,长线")
     args = ap.parse_args()
     periods = args.periods.split(",")
 

@@ -25,11 +25,11 @@ def main():
                 print(f"  近{n}日 {(last['close']/base-1)*100:+.2f}%")
 
     # 2) 月度市场状态分布
-    print("\n===== 近14个月市场状态分布（超短口径）=====")
+    print("\n===== 近14个月市场状态分布（口径）=====")
     fs = sorted(glob.glob(os.path.join(HERE, "_records", "selected_*.json")))
     for f in fs[-14:]:
         d = json.load(open(f, encoding="utf-8"))
-        sd = (d.get("state_dist") or {}).get("超短") or {}
+        sd = (d.get("state_dist") or {}).get("") or {}
         mm = os.path.basename(f)[9:16]
         print(f"{mm}  {json.dumps(sd, ensure_ascii=False)}")
 

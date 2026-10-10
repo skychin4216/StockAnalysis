@@ -132,7 +132,7 @@ def _is_review_cmd(content: str) -> bool:
        （推送/发/生成…）才走路由，否则交给 LLM 分析。
     """
     import re
-    c = re.sub(r"[\s\.。！!?？]+", "", content or "")
+    c = re.sub(r"[\s\.。！!?？]+", content or "")
     if not c or "复盘" not in c:
         return False
     if len(c) <= 8:
@@ -235,7 +235,7 @@ class Responder:
             base = _os.path.basename(path)
             stem, ext = _os.path.splitext(base)
             # ★ COS key 必须 ASCII（中文名会在签名/URL 阶段报 'ascii' codec 失败，已实测）
-            slug = _re.sub(r"[^A-Za-z0-9]+", "", stem.encode("ascii", "ignore").decode() or "")
+            slug = _re.sub(r"[^A-Za-z0-9]+", stem.encode("ascii", "ignore").decode() or "")
             if not slug:
                 slug = "x" + hashlib.md5(stem.encode("utf-8")).hexdigest()[:10]
             key = "stockanalysis/bridge/files/%s%s" % (slug, ext)
@@ -378,7 +378,7 @@ class Responder:
         except Exception as e:  # noqa: BLE001
             _log("单条处理失败: %s" % e)
             try:
-                self.svc.reply_msg(m.get("id") or "", "⚠️ 处理异常：%s" % e)
+                self.svc.reply_msg(m.get("id") or "⚠️ 处理异常：%s" % e)
             except Exception:  # noqa: BLE001
                 pass
 
@@ -500,9 +500,9 @@ class Responder:
         rows = []
         period = ""
         for ln in (out or "").splitlines():
-            hm = _re.search(r"\[(ultra_short|short)\]", ln)
+            hm = _re.search(r"\[(SHORT|short)\]", ln)
             if hm:
-                period = {"ultra_short": "超短", "short": "短线"}.get(hm.group(1), "")
+                period = {"short": "短线"}.get(hm.group(1))
             m = _re.search(
                 r"(震荡|牛市|熊市)\s+--\s*订单=\s*(\d+)\s*模拟=\s*(\d+)\s*"
                 r"胜率=\s*([\d.]+)%\s*平均=\s*([+-]?[\d.]+)%\s*累计=\s*([+-]?[\d.]+)%", ln)

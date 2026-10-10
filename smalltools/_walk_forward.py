@@ -8,7 +8,7 @@
     1) 回溯(样本外验证)：用【上个月拟合】的卖出参数，模拟本月信号完整持仓
     2) 拟合(样本内优化)：用本月(及之前)信号网格搜索最优卖出参数 → 保存，应用到下月
 - 拟合数据范围（用户要求）：
-    超短线 = 最近 1 个月信号；短线 = 最近 3 个月信号；中/长线 = 全部至今信号
+    短线 = 最近 1 个月信号；短线 = 最近 3 个月信号；中/长线 = 全部至今信号
 - 增量：已跑过的窗口记录持久化在 _records/selected_YYYY-MM.json，跳过不重跑
 - 选中记录持久化：每窗口记录四周期全部信号（code/name/signal_date/大盘状态）
 - 中/长线每满 3 个月自动生成 hindsight 报告（实际 vs 事后最优 + 漏选归因）
@@ -97,7 +97,7 @@ def save_select_params_to_json(period, params):
 # + convergence_degree / 每日粘合度序列 / 大盘状态 / hotness 一次性算出来，
 # 再对每个候选参数只重算 effective_convergence 决定该 (code,asof) 是否入选——
 # 成本≈1 次全扫描/月（而非 grid×扫描），且结果与逐候选重跑 analyze_snaps 完全一致。
-SELECT_FIT_DAYS = {"超短": 180, "短线": 180, "中线": 250, "长线": 365}
+SELECT_FIT_DAYS = {"": 180, "短线": 180, "中线": 250, "长线": 365}
 # 选股矩阵拟合只在子集上扫描（拟合在子集、部署在全量缓存），控运行时间
 SELECT_FIT_SUBSET = 6
 
@@ -234,16 +234,16 @@ END = _env_date(_ENV_E, date(2026, 8, 15))
 MONTH_DAY = 15
 RECORD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_records")
 
-PERIODS = ["超短", "短线", "中线", "长线"]
-RULES_KEY = {"超短": "超短线", "短线": "短线", "中线": "中线", "长线": "长线"}
+PERIODS = ["短线", "中线", "长线"]
+RULES_KEY = {"": "短线", "短线": "短线", "中线": "中线", "长线": "长线"}
 INDEXES = ["sh000001", "sz399001", "sz399006"]
 STATES = ["BULLISH", "OSCILLATION", "BEARISH", "CRASH"]
 
 # 拟合窗口（月）：由 _refit_experiment.py 三年对比实验确定 —— 全量历史拟合最优
 # （短线样本外收益 +295% vs 1/3月 +254%、胜率 42.9% vs 39.9%、参数抖动 36.6% vs 38.4%；
-#  超短收益持平但抖动更低），故四周期均用全部至今信号拟合
-# 可用 --fit-lookback 覆盖（如 超短:3,短线:6 / 超短:all,短线:all），None=全部
-FIT_LOOKBACK = {"超短": None, "短线": None, "中线": None, "长线": None}
+#  收益持平但抖动更低），故四周期均用全部至今信号拟合
+# 可用 --fit-lookback 覆盖（如 :3,短线:6 / :all,短线:all），None=全部
+FIT_LOOKBACK = {"": None, "短线": None, "中线": None, "长线": None}
 
 # 拟合网格（卖出参数）
 HOLD_GRIDS = {
@@ -259,7 +259,7 @@ HOLD_GRIDS = {
 #   T+1 命中 15.1%  →  T+1~3 命中 29.2%  →  T+1~5 命中 38.5%
 # 即**空间主要在 T+3~T+5 兑现**；而旧网格最强只能"隔日卖"(maxHold=1)
 # 与"破 8 日线"（T+1~T+3 正常回踩就触发），必然与信号节奏错配
-# （实证：中京电子 09-08 同价 17.74，超短隔日卖 -5.69% vs 短线程持有到期 +10.77%）。
+# （实证：中京电子 09-08 同价 17.74，隔日卖 -5.69% vs 短线程持有到期 +10.77%）。
 STREAK_GRID = dict(streaks=[2, 3, 4], mas=[5, 8, 13], holds=[5, 6, 8, 10])
 NEXTDAY_GRID = dict(holds=[1, 2, 3])
 
@@ -378,7 +378,7 @@ def fit_sell(cache, all_dates, sigs, period, min_samples=3):
         sub = by_state.get(st)
         if not sub or len(sub) < min_samples:
             continue
-        if period == "超短":
+        if period == "":
             cands = [dict(style="nextday", maxHold=h, tp=0.0, sl=0.0)
                      for h in NEXTDAY_GRID["holds"]]
         elif period == "短线":
@@ -449,7 +449,7 @@ def main():
     ap.add_argument("--months", type=int, default=0, help="只跑前 N 个月（0=全部）")
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--fit-lookback", default="",
-                    help="拟合窗口覆盖，如 超短:3,短线:6；值 all/none=全部至今")
+                    help="拟合窗口覆盖，如 :3,短线:6；值 all/none=全部至今")
     args = ap.parse_args()
 
     global FIT_LOOKBACK

@@ -120,7 +120,7 @@ def main():
     print()
     print("  %-6s %5s %9s %10s %10s %9s | %9s" % (
         "周期", "样本", "T+1命中", "T+1~3", "T+1~5", "均最高%", "口径A胜率"))
-    for per in ("超短", "短线", "中线", "长线"):
+    for per in ("短线", "中线", "长线"):
         s = stat.get(per)
         if not s or not s["n"]:
             continue

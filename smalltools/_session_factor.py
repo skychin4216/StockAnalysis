@@ -159,7 +159,7 @@ class SessionFactor:
     # ── 便捷 ─────────────────────────────────────────────────────────────
     @property
     def morning_ok(self):
-        """早盘下杀企稳 → 可考虑建仓（超短/短线用）。"""
+        """早盘下杀企稳 → 可考虑建仓（短线用）。"""
         return self.morning_verdict == "enter"
 
 

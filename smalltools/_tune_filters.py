@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""胜率达标扫描：为 超短/短线/中线 寻找胜率 90%~98% 的过滤组合。
+"""胜率达标扫描：为 短线/中线 寻找胜率 90%~98% 的过滤组合。
 
 方法论（避免重复扫描全缓存）：
 1) 对每个周期，扫描窗口内所有「analyze_snaps 通过」的候选信号，
@@ -21,8 +21,8 @@ from _full_cycle_backtest import (load_cache, market_state, simulate_trade,  # n
                                   stats, SELL_RULES)
 from _pool_filters import sector_ret20, P2  # noqa: E402
 
-PERIODS = ["超短", "短线", "中线"]
-RULES_KEY = {"超短": "超短线", "短线": "短线", "中线": "中线"}
+PERIODS = ["", "短线", "中线"]
+RULES_KEY = {"": "短线", "短线": "短线", "中线": "中线"}
 INDEXES = ["sh000001", "sz399001", "sz399006"]
 DEFAULT_START = "2026-02-20"
 NON_MAIN_PREFIXES = ("sh688", "sh689", "sz300", "sz301", "bj8", "sh51", "sh56", "sz15", "sz16")
@@ -33,7 +33,7 @@ PASS_COMBO = [
     ("无", {}),
     ("短7中7", {"短线": 7, "中线": 7}),
 ]
-# 大盘状态门控（超短/短线/中线共用）：None=不限；safebull=排除 BEARISH/CRASH
+# 大盘状态门控（短线/中线共用）：None=不限；safebull=排除 BEARISH/CRASH
 STATE_GATES = [
     ("不限", None),
     ("排除弱市", {"BULLISH", "OSCILLATION"}),
@@ -93,7 +93,7 @@ def replay(cache, all_dates, cands, period, main_on, threshold, pass_count, gate
             continue
         if period == "中线" and not c["sticky_ok"]:
             continue
-        if period in ("超短", "短线") and not c["short_ok"]:
+        if period in ("", "短线") and not c["short_ok"]:
             continue
         if c["r20"] is not None and c["r20"] < threshold:
             continue

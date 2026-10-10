@@ -3,9 +3,9 @@
 从 3 个基准周期 pipeline 生成 9 个「周期×环境」专属 pipeline（smalltool usecase_matrix 落地）。
 
 生成规则：
-  1. 复制基准 pipeline（ultra_short / short_term / mid_term）
+  1. 复制基准 pipeline（SHORT / short_term / mid_term）
   2. 按环境替换 n_strict（strict_selection）config 参数
-  3. 超短：替换 n_t1sell 的 stopLossPct/takeProfitPct
+  3. ：替换 n_t1sell 的 stopLossPct/takeProfitPct
   4. 短线/中线：替换 n_smart 的 minScore；中线另替换 n_direction 的 exclude
   5. 修改 DagPipeline id / name / description 尾部环境标注
 
@@ -20,7 +20,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.normpath(os.path.join(BASE_DIR, "..", "app", "src", "main", "assets", "usecases"))
 
 ENV_CN = {"bullish": "牛市", "oscillation": "震荡", "bearish": "熊市"}
-ENV_REF = {"bullish": "usecase_matrix 超短BULLISH", "oscillation": "usecase_matrix 超短OSC", "bearish": "usecase_matrix 超短BEARISH"}
+ENV_REF = {"bullish": "usecase_matrix BULLISH", "oscillation": "usecase_matrix OSC", "bearish": "usecase_matrix BEARISH"}
 
 
 def strict_block(config_params: list[tuple[str, str]]) -> str:
@@ -42,10 +42,10 @@ def strict_block(config_params: list[tuple[str, str]]) -> str:
 #   S5 深回踩     → minDrawdownPct 放大 + requireVolumeShrink + requireMA60Rising
 # ────────────────────────────────────────────────────────────────────────────
 PARAMS = {
-    # ══════════ 超短（tp/sl/hold = +0.4 / -0.8 / 1）══════════
-    "ultra_short_bullish": {
-        "base": "ultra_short",
-        "comment": "超短·牛市：S4强反转（看涨吞没+涨幅≥1%+量比≥1.5），tp=+0.4/sl=-0.8/hold=1",
+    # ══════════ （tp/sl/hold = +0.4 / -0.8 / 1）══════════
+    "SHORT_bullish": {
+        "base": "SHORT",
+        "comment": "·牛市：S4强反转（看涨吞没+涨幅≥1%+量比≥1.5），tp=+0.4/sl=-0.8/hold=1",
         "strict": [
             ("convergenceThreshold", "3.5"),     # 放宽粘合，容纳反转形态
             ("useMA60", "true"),                  # ma60_up（S4 条件）
@@ -62,13 +62,13 @@ PARAMS = {
             ("swingRightN", "2"),
             ("lookbackDays", "30"),
             ("minPassCount", "6"),
-            ("period", "ultra_short"),
+            ("period", "SHORT"),
         ],
         "t1sell": {"stopLossPct": "-0.8", "takeProfitPct": "0.4"},
     },
-    "ultra_short_oscillation": {
-        "base": "ultra_short",
-        "comment": "超短·震荡：S4K线反转（看涨吞没+涨幅≥0.5%）+ 基因/资金流/板块≥5确认，tp=+0.4/sl=-0.8/hold=1",
+    "SHORT_oscillation": {
+        "base": "SHORT",
+        "comment": "·震荡：S4K线反转（看涨吞没+涨幅≥0.5%）+ 基因/资金流/板块≥5确认，tp=+0.4/sl=-0.8/hold=1",
         "strict": [
             ("convergenceThreshold", "3.5"),
             ("useMA60", "true"),
@@ -85,14 +85,14 @@ PARAMS = {
             ("swingRightN", "2"),
             ("lookbackDays", "30"),
             ("minPassCount", "6"),
-            ("period", "ultra_short"),
+            ("period", "SHORT"),
         ],
         "t1sell": {"stopLossPct": "-0.8", "takeProfitPct": "0.4"},
         "smart": {"minScore": "55"},              # 资金流强（mfi≥60/cmf>0 近似）
     },
-    "ultra_short_bearish": {
-        "base": "ultra_short",
-        "comment": "超短·熊市：S1严选（粘合≤2.0+量比≥2.0+涨幅≥2.0+3日确认）+ 环境持续≥5，tp=+0.4/sl=-0.8/hold=1",
+    "SHORT_bearish": {
+        "base": "SHORT",
+        "comment": "·熊市：S1严选（粘合≤2.0+量比≥2.0+涨幅≥2.0+3日确认）+ 环境持续≥5，tp=+0.4/sl=-0.8/hold=1",
         "strict": [
             ("convergenceThreshold", "2.0"),      # spread≤2.0 严选
             ("useMA60", "true"),                  # ma60_up
@@ -109,7 +109,7 @@ PARAMS = {
             ("swingRightN", "2"),
             ("lookbackDays", "30"),
             ("minPassCount", "7"),
-            ("period", "ultra_short"),
+            ("period", "SHORT"),
         ],
         "t1sell": {"stopLossPct": "-0.8", "takeProfitPct": "0.4"},
     },
@@ -384,7 +384,7 @@ def generate() -> None:
         # 1. 替换 n_strict
         xml = replace_node_block(xml, "n_strict", strict_block(spec["strict"]))
 
-        # 2. 超短：替换 n_t1sell
+        # 2. ：替换 n_t1sell
         if "t1sell" in spec:
             for pname, pval in spec["t1sell"].items():
                 xml = replace_param(xml, "n_t1sell", pname, pval)

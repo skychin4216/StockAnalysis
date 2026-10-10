@@ -7,7 +7,7 @@
 各自还原完整名单再对齐比较，本工具即为此而做。
 
   A = XML DAG 主线：AutoQuant/usecase_screen.py → AutoQuant/data/dag_screen_latest.json
-      （APK/exe 共用同一份 assets/usecases XML；result 按 超短/短线/中线/长线 分组）
+      （APK/exe 共用同一份 assets/usecases XML；result 按 短线/中线/长线 分组）
   B = SmallTool 引擎：smalltools → AutoQuant/data/candidates_quant.json
       （groups 按 短线/中线/长线/板块轮动 分组，项内 signal_period 标明实际周期）
 
@@ -24,7 +24,7 @@ import os
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 DEF_DAG = os.path.join(ROOT, "AutoQuant", "data", "dag_screen_latest.json")
 DEF_ST = os.path.join(ROOT, "AutoQuant", "data", "candidates_quant.json")
-PERIODS = ("超短", "短线", "中线", "长线", "板块轮动")
+PERIODS = ("", "短线", "中线", "长线", "板块轮动")
 
 
 def _load(p):

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""《选股思路》文档策略综合验证（超短/短线/中线，仅用现有日K+量数据）。
+"""《选股思路》文档策略综合验证（短线/中线，仅用现有日K+量数据）。
 
 把参考文档中「可用日线量化」的维度全部落地，宽松收集候选（带全特征），
 再按 策略 × 卖出规则 扫描胜率，找 90~98% 目标的可落地组合。
@@ -8,7 +8,7 @@
 1. 均线多头粘合选股.md  → 粘合度=MA线相对散度、多头排列、粘合持续天数、放量突破确认、60日线方向
 2. 主力資金動向判斷.txt  → MFI(资金流量指数)、CMF(蔡金资金流)、A/D线(Accumulation/Distribution)及背离
 3. 振蕩期熱門板塊龍頭低吸.txt → 热门板块内深度跌透(距20日高≥X%)+缩量企稳+连跌2-3天
-4. 常见K线图.txt → 早晨之星、看涨吞没反转组合（超短/短线）
+4. 常见K线图.txt → 早晨之星、看涨吞没反转组合（短线）
 5. 全流程闭环/全周期V2.0 → 大盘环境过滤（BULLISH/OSCILLATION/BEARISH/CRASH）
 6. 涨停基因（前期强势确认，沿用 _pullback_strategy 已验证维度）
 
@@ -97,7 +97,7 @@ def ad_line(highs, lows, closes, vols, end, n=20):
 
 
 def kline_patterns(opens, highs, lows, closes, end):
-    """K线反转组合（超短/短线用）：
+    """K线反转组合（短线用）：
     morning_star 早晨之星（前大阴→小实体星→今大阳，两阳夹星，今收>前前收）
     bullish_engulf 看涨吞没（今阳包前阴，实体完全覆盖）
     hammer 锤子线（长下影≥2×实体，位于近期低位）
@@ -228,7 +228,7 @@ def _s1_ma_break(f):
 
 
 def _s1b_ma_break_fast(f):
-    """均线粘合突破·超短收紧版：三线粘合≤3%、粘合≥3天、放量≥2倍、涨≥2%。"""
+    """均线粘合突破·收紧版：三线粘合≤3%、粘合≥3天、放量≥2倍、涨≥2%。"""
     if not (f["bull3"] and f["ma60_up"]):
         return False
     if f["spread3"] > 3.0 or f["stick"] < 3:
@@ -321,12 +321,12 @@ def _s1_tunable(f, spread_max=3.0, stick_min=3, vol_min=2.0, chg_min=2.0, zt_key
 
 
 STRATEGIES = {
-    "S1均线粘合突破(超短)": dict(fn=_s1b_ma_break_fast, periods={"超短"}),
+    "S1均线粘合突破()": dict(fn=_s1b_ma_break_fast, periods={""}),
     "S1均线粘合突破(短线)": dict(fn=_s1_ma_break, periods={"短线"}),
-    "S2资金流MFI+CMF":     dict(fn=_s2_mfi_strong, periods={"超短", "短线"}),
-    "S2bA-D吸筹背离":      dict(fn=_s2b_ad_divergence, periods={"超短", "短线"}),
+    "S2资金流MFI+CMF":     dict(fn=_s2_mfi_strong, periods={"", "短线"}),
+    "S2bA-D吸筹背离":      dict(fn=_s2b_ad_divergence, periods={"", "短线"}),
     "S3龙头深跌低吸(震荡)": dict(fn=_s3_leader_pullback, periods={"短线"}),
-    "S4K线反转(趋势内)":   dict(fn=_s4_kline_reversal, periods={"超短", "短线"}),
+    "S4K线反转(趋势内)":   dict(fn=_s4_kline_reversal, periods={"", "短线"}),
     "S5中线深回踩+资金流":  dict(fn=_s5_mid_deep_pullback, periods={"中线"}),
 }
 def apply_combo(f, base_ok, combo_s2, combo_zt):
@@ -394,7 +394,6 @@ def sim_path(path, tp, sl, max_hold):
 
 # 卖出规则网格（每周期）
 SELL_GRID = {
-    "超短": dict(tp=[0.8, 1.2, 1.5, 2.0], sl=[-1.5, -2.0, -3.0], hold=[1, 2, 3]),
     "短线": dict(tp=[2.0, 3.0, 4.0, 6.0], sl=[-2.0, -3.0, -4.0], hold=[3, 5, 8]),
     "中线": dict(tp=[5.0, 8.0, 12.0], sl=[-4.0, -6.0, -8.0], hold=[10, 20]),
 }
@@ -476,7 +475,7 @@ def evaluate(paths, period, main_on, sell, strat_fn=None, combo_s2=False, combo_
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--months", type=int, default=12)
-    ap.add_argument("--periods", type=str, default="超短,短线,中线")
+    ap.add_argument("--periods", type=str, default=",短线,中线")
     args = ap.parse_args()
 
     cache = load_cache()
@@ -493,7 +492,7 @@ def main():
     build_sector_ret_table(cache, 20)
     print("板块涨幅表已构建：%d 个板块" % len(_pf._SECTOR_TABLE["data"]))
 
-    periods = [x for x in ("超短", "短线", "中线") if x in args.periods]
+    periods = [x for x in ("", "短线", "中线") if x in args.periods]
     for period in periods:
         rows = collect(cache, all_dates, date_to_idx, period, w_start, w_end)
         paths = build_paths(cache, all_dates, rows)
@@ -541,9 +540,9 @@ def main():
                     print("    [%s] 正期望BEST: %s" % (env, best_pos))
                     print("    [%s] 最高胜率(n≥5): %s" % (env, best_wr))
 
-        # 超短 BULLISH 细化：S1 参数网格 × 涨停基因档 × 卖出规则（验证82%稳健性）
-        if period == "超短":
-            print("  == 超短BULLISH细化（粘合≤X% / 粘合天≥Y / 基因档） ==")
+        #  BULLISH 细化：S1 参数网格 × 涨停基因档 × 卖出规则（验证82%稳健性）
+        if period == "":
+            print("  == BULLISH细化（粘合≤X% / 粘合天≥Y / 基因档） ==")
             for env in ("BULLISH", "OSCILLATION"):
                 for spread_max in (1.5, 2.0, 2.5, 3.0):
                     for stick_min in (3, 5):

@@ -266,7 +266,7 @@ def run(tp: float = 0.03, sl: float = 0.05, max_hold: int = 10,
         seed: int = 42) -> None:
     bars = Bars()
     trades = load_trades()
-    periods = periods or ["超短", "短线", "中线", "长线"]
+    periods = periods or ["短线", "中线", "长线"]
     random.seed(seed)
 
     print("=" * 78)

@@ -165,7 +165,7 @@ def show(code, tag, extra=""):
 
 print("\n===== A. 本月（2026-08）实际信号 =====", flush=True)
 rows = []
-for period in ["超短", "短线", "中线", "长线"]:
+for period in ["短线", "中线", "长线"]:
     for s in sigs.get(period, []):
         code = s["code"]
         key = code if code.startswith(("sh", "sz")) else (
@@ -188,7 +188,7 @@ print("\n===== B. 预备队（当前最接近买点，板块前10候选） =====
 # 按 pass 占比排序，剔除 ST，按板块内市值排名门控（池内=核心龙头，前10内）
 cand = [k for k in score if "ST" not in POOL[k]["name"]]
 cand.sort(key=lambda k: (-score[k][1], -(mktcap.get(code_of(k)) or 0)))
-print("大盘 %s，阈值参考：超短7/13 短6/13 中6/13 长6/13" % sel_trend)
+print("大盘 %s，阈值参考：7/13 短6/13 中6/13 长6/13" % sel_trend)
 for k in cand[:20]:
     p, ratio, pc, tc, dd, thr = score[k]
     dd_s = ("回撤%.1f%%(需%.0f%%)" % (dd, thr)) if dd is not None else ""
@@ -204,7 +204,7 @@ def industry_rank(code):
     return peers.index(code) + 1, len(peers)
 
 main_picks, gem_picks = [], []
-for period in ["超短", "短线", "中线", "长线"]:
+for period in ["短线", "中线", "长线"]:
     for s in sorted(sigs.get(period, []), key=lambda x: x["date"]):
         code = s["code"]
         key = code if code.startswith(("sh", "sz")) else (

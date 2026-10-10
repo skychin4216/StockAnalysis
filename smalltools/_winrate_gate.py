@@ -21,7 +21,7 @@
 用法：
   python _winrate_gate.py                # 默认 Top30% 选择
   python _winrate_gate.py --top 0.5      # 只选 win-prob>=0.5 的预测赢家
-  python _winrate_gate.py --periods 超短,短线
+  python _winrate_gate.py --periods ,短线
 """
 import argparse
 import json
@@ -40,7 +40,7 @@ from _full_cycle_backtest import load_cache  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RECORD_DIR = os.path.join(HERE, "_records")
-PERIODS = PERIODS  # ["超短","短线","中线","长线"]
+PERIODS = PERIODS  # ["","短线","中线","长线"]
 
 
 def load_universe(cache, want_periods):

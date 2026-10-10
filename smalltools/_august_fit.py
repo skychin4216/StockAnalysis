@@ -8,7 +8,7 @@
 
 本脚本:
 1. 从 _aug_extra.json 拉入 农业种植/煤炭/创新药 龙头, 合并进缓存
-2. 模拟「8/1 起池内已有这些股」, 用现策略(超短/短线)逐日扫描 2026-08
+2. 模拟「8/1 起池内已有这些股」, 用现策略(短线)逐日扫描 2026-08
 3. 输出每个板块代表股的最早信号日 & 信号后5日/10日收益
 4. 对比不同过滤配置(SECTOR_FILTER/MAIN_BOARD)对信号的影响
 """
@@ -137,9 +137,9 @@ def main():
     build_sector_ret_table(cache)
 
     groups = [("农业种植", AGRI), ("煤炭", COAL), ("创新药", MEDI)]
-    for period in ("超短", "短线"):
+    for period in ("", "短线"):
         p = PARAMS[period]
-        print(f"\n{'='*70}\n【{period}】8月扫描(超短/短线参数, 含板块过滤+主板开关)\n{'='*70}")
+        print(f"\n{'='*70}\n【{period}】8月扫描(短线参数, 含板块过滤+主板开关)\n{'='*70}")
         for gname, codes in groups:
             first_sig, all_sigs = scan_august(cache, all_dates, date_to_idx, period, p, codes)
             print(f"\n--- {gname} ---")

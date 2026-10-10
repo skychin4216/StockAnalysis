@@ -18,8 +18,8 @@ import _pool_filters as pf  # noqa: E402
 from _walk_forward import collect_signals_window  # noqa: E402
 from _full_cycle_backtest import load_cache, simulate_trade, stats, SELL_RULES  # noqa: E402
 
-PERIODS = ["超短", "短线", "中线", "长线"]
-RULES_KEY = {"超短": "超短线", "短线": "短线", "中线": "中线", "长线": "长线"}
+PERIODS = ["短线", "中线", "长线"]
+RULES_KEY = {"": "短线", "短线": "短线", "中线": "中线", "长线": "长线"}
 DEFAULT_START = "2026-02-20"
 
 COMBOS = [

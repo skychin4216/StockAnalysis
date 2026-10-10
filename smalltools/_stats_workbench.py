@@ -17,7 +17,7 @@ AMBUSH = os.path.join(HERE, "data", "_ambush_live_picks.json")
 ETF_FILE = os.path.join(HERE, "data", "_etf_live_picks.json")
 OUT = os.path.join(ROOT, "data", "stats", "workbench_stats.json")
 
-HORIZON = {"超短": 3, "短线": 5, "中线": 10, "长线": 20}
+HORIZON = {"": 3, "短线": 5, "中线": 10, "长线": 20}
 DEFAULT_H = 5
 ACC_LABEL = {"acc_1790186079061": "账户E6D077", "main": "apk精选", "acc_1790471495857": "账户22CE7B", "quant_auto": "pc精选"}
 WIN_T = 1.0     # 赚/win 阈值（%）：前向/浮盈收益 >=1% 才算「赚」
@@ -272,7 +272,7 @@ def main():
         "patrol": patrol,
         "th_win": WIN_T,
         "th_qual": QUA_T,
-        "note": "赚率=收益≥%.2f%%笔/总笔；合格=收益≥%.2f%%笔/总笔（真实交易费≈盈亏平衡0.07%%，取整0.1%%含微滑点）；盈亏比=均值(≥赚)/|均值(<合格)|；前向窗口 超短3/短5/中10/长20；账户用未实现浮盈；巡诊=D+1~D+5 日高低区间判成功/尚可/失败。" % (WIN_T, QUA_T),
+        "note": "赚率=收益≥%.2f%%笔/总笔；合格=收益≥%.2f%%笔/总笔（真实交易费≈盈亏平衡0.07%%，取整0.1%%含微滑点）；盈亏比=均值(≥赚)/|均值(<合格)|；前向窗口 3/短5/中10/长20；账户用未实现浮盈；巡诊=D+1~D+5 日高低区间判成功/尚可/失败。" % (WIN_T, QUA_T),
     }
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     json.dump(out, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=2)

@@ -4,7 +4,7 @@ StockAnalysis 項目流程圖生成腳本
 使用 pipeline_visualizer 工具庫生成所有 Pipeline 和架構圖
 
 生成內容：
-  1. 四個週期（超短/短/中/長線）的 Pipeline 流程圖（SVG + Mermaid）
+  1. 四個週期（短/中/長線）的 Pipeline 流程圖（SVG + Mermaid）
   2. 整個項目架構流程圖（8 層架構，SVG + Mermaid）
   3. 四個週期對比圖（節點差異對比，SVG + Mermaid）
 
@@ -37,10 +37,10 @@ OUTPUT_DIR = os.path.join(SCRIPT_DIR, "output")
 # ---------------------------------------------------------------------------
 PIPELINE_CONFIGS = [
     {
-        "xml": "ultra_short_pipeline.xml",
-        "svg": "ultra_short_pipeline.svg",
-        "mermaid": "ultra_short_pipeline.mermaid",
-        "title": "超短線量化 DAG Pipeline（持倉1天，純技術面，快進快出）",
+        "xml": "SHORT_pipeline.xml",
+        "svg": "SHORT_pipeline.svg",
+        "mermaid": "SHORT_pipeline.mermaid",
+        "title": "線量化 DAG Pipeline（持倉1天，純技術面，快進快出）",
     },
     {
         "xml": "short_term_pipeline.xml",
@@ -166,7 +166,7 @@ def generate_project_architecture():
     # Layer 7: UI 層
     # ------------------------------------------------------------------
     builder.add_node("main_activity", "MainActivity\n(主界面)", NodeType.DATA_TRANSFORM, layer=7)
-    builder.add_node("quant_fragments", "4個 QuantFragment\n(超短/短/中/長線)", NodeType.DATA_TRANSFORM, layer=7)
+    builder.add_node("quant_fragments", "4個 QuantFragment\n(短/中/長線)", NodeType.DATA_TRANSFORM, layer=7)
     builder.add_node("topology_editor", "TopologyEditorActivity\n(拓撲編輯器)", NodeType.DATA_TRANSFORM, layer=7)
 
     # ------------------------------------------------------------------
@@ -261,8 +261,8 @@ def generate_pipeline_comparison():
     # 四個週期的對比數據
     CYCLE_DATA = [
         {
-            "id": "ultra_short",
-            "name": "超短線 Pipeline",
+            "id": "SHORT",
+            "name": "線 Pipeline",
             "desc": "持倉1天 · 純技術面 · 快進快出",
             "node_count": 20,
             "unique_nodes": [
@@ -311,7 +311,7 @@ def generate_pipeline_comparison():
     graph = PipelineGraph(
         id="pipeline_comparison",
         name="四週期 Pipeline 對比圖",
-        description="超短/短/中/長線 Pipeline 節點數量與獨有節點對比",
+        description="短/中/長線 Pipeline 節點數量與獨有節點對比",
     )
 
     # 為每個週期添加一個匯總節點 + 獨有節點

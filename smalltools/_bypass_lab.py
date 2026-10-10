@@ -6,7 +6,7 @@
 「bypass 哪些 node / 加哪道闸」，并模拟「剔除该分组后」的胜率改善。
 
 维度（全部可由 data/kline_store.json 复现，无未来函数）：
-  · period  周期（超短/短线/中线/长线）
+  · period  周期（短线/中线/长线）
   · src     来源（dag / smalltool / etf / round / prepared）
   · 追高    入选当日涨幅（>5% / 0~5% / <0）
   · 位置    距60日高（≥-5% / -5~-20% / <-20%）

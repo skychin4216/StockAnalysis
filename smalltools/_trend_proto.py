@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-趋势跟随策略原型：验证在 BULLISH 大盘下，超短/短线趋势跟随能否选出股票。
+趋势跟随策略原型：验证在 BULLISH 大盘下，短线趋势跟随能否选出股票。
 对比现有"均线多头粘合"（8/11-8/13 三周期均无选股）。
 
-设计（超短/短 趋势跟随 pipeline，替代粘合选股）：
+设计（短 趋势跟随 pipeline，替代粘合选股）：
 - 多头排列：MA5>MA10>MA20[>MA60]（趋势向上）
 - 突破动量：收盘价距近20日最高点回落 < 一定阈值（贴近新高，强势）
 - 放量：当日量 / 5日均量 ≥ threshold
@@ -30,7 +30,7 @@ _APK_PARAMS_JSON = os.path.normpath(os.path.join(
 
 # 代码默认（JSON 缺失时兜底；与 smalltools 拟合口径一致）
 _DEFAULT_TF = {
-    "ultra_short": dict(useMA60=False, nearHigh=8.0, volRatio=1.2, minPass=5, requireChange=True),
+    "SHORT": dict(useMA60=False, nearHigh=8.0, volRatio=1.2, minPass=5, requireChange=True),
     "short":       dict(useMA60=True,  nearHigh=8.0, volRatio=1.0, minPass=5, requireChange=True),
 }
 
@@ -40,7 +40,7 @@ def _tf_cfg(mode):
     try:
         with open(_APK_PARAMS_JSON, "r", encoding="utf-8") as f:
             root = json.load(f)
-        key = "超短" if mode == "ultra_short" else "短线"
+        key = "" if mode == "SHORT" else "短线"
         j = (root.get("trend_follow") or {}).get(key) or {}
         if "useMA60" in j: cfg["useMA60"] = bool(j["useMA60"])
         if "nearHighDrawdownPct" in j: cfg["nearHigh"] = float(j["nearHighDrawdownPct"])
@@ -77,7 +77,7 @@ def market_dir_asof(asof):
 
 def trend_follow_scan(snaps, market_trend, mode):
     """趋势跟随扫描。返回 (passed, reasons)
-    mode: 'ultra_short' / 'short'
+    mode: 'SHORT' / 'short'
     返回 passCount, totalChecks, 及各项检查明细
     """
     if len(snaps) < 20:
@@ -85,7 +85,7 @@ def trend_follow_scan(snaps, market_trend, mode):
     latest = snaps[-1]
     closes = [s["close"] for s in snaps]
     vols = [s["volume"] for s in snaps]
-    name = latest.get("name", "")
+    name = latest.get("name")
 
     # 过滤 ST / *ST 股票（退市风险，不参与趋势跟随）
     if "ST" in name.upper():
@@ -103,7 +103,7 @@ def trend_follow_scan(snaps, market_trend, mode):
 
     results = {}
 
-    # ① 多头排列（趋势向上核心）：useMA60=true 时 MA20>MA60 参与（短线），false 时仅三均线（超短）
+    # ① 多头排列（趋势向上核心）：useMA60=true 时 MA20>MA60 参与（短线），false 时仅三均线（）
     if use_ma60:
         bull = (ma5 > ma10 > ma20 > ma60) if ma60 else (ma5 > ma10 > ma20)
     else:
@@ -146,7 +146,7 @@ def trend_follow_scan(snaps, market_trend, mode):
 
 def main():
     log("=" * 78)
-    log("趋势跟随策略原型：BULLISH 大盘下 超短/短线 选股验证")
+    log("趋势跟随策略原型：BULLISH 大盘下 短线 选股验证")
     log("=" * 78)
     codes = [k for k in KLINE_CACHE if not (k.startswith("sh000") or k.startswith("sz399"))]
     log(f"扫描股票池: {len(codes)} 只")
@@ -158,7 +158,7 @@ def main():
         log(f"## {asof}  大盘: {tv} {dirs} → {regime}")
         log(f"{'#'*78}")
 
-        for mode, label in [("ultra_short", "超短线"), ("short", "短线")]:
+        for mode, label in [("SHORT", "短线"), ("short", "短线")]:
             selected = []
             near = []
             for code in codes:

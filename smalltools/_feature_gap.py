@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""盈亏特征分离度对比：找出能区分 超短/短线/中线 赢亏信号的候选因子。
+"""盈亏特征分离度对比：找出能区分 短线/中线 赢亏信号的候选因子。
 
 对每个周期，收集窗口内所有 analyze_snaps 通过的信号，计算技术特征 + 买后收益，
 按 盈利/亏损 两组输出各特征均值，观察哪些特征分离度大 → 用于构造周期专属过滤节点。
@@ -27,8 +27,8 @@ from _full_cycle_backtest import (load_cache, market_state, simulate_trade,  # n
                                   SELL_RULES)
 from _pool_filters import sector_ret20, P2  # noqa: E402
 
-PERIODS = ["超短", "短线", "中线"]
-RULES_KEY = {"超短": "超短线", "短线": "短线", "中线": "中线"}
+PERIODS = ["", "短线", "中线"]
+RULES_KEY = {"": "短线", "短线": "短线", "中线": "中线"}
 INDEXES = ["sh000001", "sz399001", "sz399006"]
 FEATURES = ["mom20", "mom60", "vs_ma10", "vs_ma20", "drawdown", "vol_ratio",
             "chg", "r3", "sector20", "rel_sector"]

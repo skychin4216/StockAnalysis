@@ -45,7 +45,7 @@ DEF = dict(
     stopLoss=-3.0,        # ⑤ 价格止损(%)
     tp1=3.0,              # ⑤ 止盈减半(%)
     tp2=5.0,              # ⑤ 止盈清仓(%)
-    maxHold=5,            # ⑤ 最多持有交易日（超短=3 / 短线=5；不是必须持有满，是上限）
+    maxHold=5,            # ⑤ 最多持有交易日（=3 / 短线=5；不是必须持有满，是上限）
     winPct=1.0,           # 成功口径（用户 2026-09-27 定）：卖出价/买入价 ≥ 1.01 算成功
                           #   用户口径：首选 1.02 倍（1万赚200）；若胜率过低则放宽到 1.01 倍。
                           #   实测（全历史 1819 笔，较高位卖）：1.02 倍仅 31.8%，1.01 倍 59.6%
@@ -275,7 +275,7 @@ def simulate_d5(snaps, entry_idx, entry, p=None, start_k=1):
     优先级：价格止损 > 时间止损 > 止盈；D+5 无条件清仓。
     """
     p = p or DEF
-    mh = int(p.get("maxHold", 5))      # 最多持有交易日（超短3 / 短线5）
+    mh = int(p.get("maxHold", 5))      # 最多持有交易日（3 / 短线5）
     em = str(p.get("exitAt") or "close")   # 卖出价模型 close/mid/high
     qty = 1.0
     realized = 0.0
@@ -316,7 +316,7 @@ def simulate_d5(snaps, entry_idx, entry, p=None, start_k=1):
             if k == 3 and qty > 0 and pnl < 0:
                 realized += qty * pnl            # D+3 仍亏 → 清仓
                 return dict(ret=realized - COST, days=k, reason="时间止损D+3")
-        # ④ 到期无条件清仓（超短 D+3 / 短线 D+5）
+        # ④ 到期无条件清仓（ D+3 / 短线 D+5）
         if k == mh and qty > 0:
             realized += qty * ((exit_price(d, em) / entry - 1) * 100)
             return dict(ret=realized - COST, days=k, reason="D+%d清仓" % mh)

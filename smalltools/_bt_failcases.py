@@ -2,7 +2,7 @@
 """失败 case 根因分析（2026-10-01）。
 
 目标：按用户口径找出「输家」并定位可规避信号——
-  · 短线 / 超短：D+5 内都没涨 1%  →  fwd5 < 1.0
+  · 短线 / ：D+5 内都没涨 1%  →  fwd5 < 1.0
   · 中线：D+10 内都没涨 2%         →  fwd10 < 2.0（账面仅 fwd5，用 kline_store 现算）
   · 长线：D+20 内都没涨 3%         →  fwd20 < 3.0（参考）
 
@@ -96,7 +96,7 @@ def main():
     args = ap.parse_args()
     rows = [json.loads(l) for l in open(LEDGER, encoding="utf-8") if l.strip()]
 
-    fail_def = {"超短": ("fwd5", 1.0, None), "短线": ("fwd5", 1.0, None),
+    fail_def = {"": ("fwd5", 1.0, None), "短线": ("fwd5", 1.0, None),
                 "中线": ("fwd10", 2.0, 10), "长线": ("fwd20", 3.0, 20)}
     stats = {}
     feats_fail = []   # 每元素 dict(pull,rsi,below,sh_chg,period)

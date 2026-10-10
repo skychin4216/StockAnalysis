@@ -56,11 +56,11 @@ ETF_FILE = os.path.join(HERE, "_etf_cache.json")
 
 # (usecase_id, period, 数据源 kline|etf|merged)
 CASES = [
-    ("ultra_short", "ultra_short", "kline"),
+    ("SHORT", "SHORT", "kline"),
     ("short", "short", "kline"),
     ("mid", "mid", "kline"),
     ("long", "long", "kline"),
-    ("dip_buy", "ultra_short", "kline"),
+    ("dip_buy", "SHORT", "kline"),
     ("real_holding", "mid", "merged"),
     ("t_trade", "short", "kline"),
     ("stock_deep_analysis", "short", "kline"),
@@ -101,7 +101,7 @@ def _discover_extra_cases():
             continue
         known.add(uid)
         period = "mid"
-        for pref, per in (("ultra_short", "ultra_short"), ("short", "short"),
+        for pref, per in (("SHORT", "SHORT"), ("short", "short"),
                           ("mid", "mid"), ("long", "long")):
             if uid.startswith(pref):
                 period = per

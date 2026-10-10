@@ -16,7 +16,7 @@ import _walk_forward as wf  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 RECORD = os.path.join(HERE, "_records", "selected_2026-07.json")
 W_START, W_END = "2026-08-15", "2026-09-15"
-PERIODS = ["超短", "短线", "中线", "长线"]
+PERIODS = ["短线", "中线", "长线"]
 
 cache = load_cache()
 all_dates = sorted({d for e in cache.values() for s in e.get("snaps", []) for d in [s["date"]]})

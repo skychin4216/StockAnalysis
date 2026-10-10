@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""尾盘超短战法（隔日短线）判定核心 —— 2026-09-20 用户需求。
+"""尾盘战法（隔日短线）判定核心 —— 2026-09-20 用户需求。
 
-## 战法原文（E:\\Android\\work\\dev\\选股思路\\尾盘超短线思路.txt）
+## 战法原文（E:\\Android\\work\\dev\\选股思路\\尾盘短线思路.txt）
 
 > 1. 操作节奏：每天 **14:30** 用自制指标筛股，**14:50 满仓买入**，**次日 10 点前全部清仓**，
 >    单票持仓从不超 2 天
@@ -13,7 +13,7 @@
 
 ## 为什么加它
 
-用户反馈"最近超短线和短线选出的股票都不太好"——原 pipeline 的选股思路偏"多头强势"
+用户反馈"最近短线和短线选出的股票都不太好"——原 pipeline 的选股思路偏"多头强势"
 （均线粘合突破、量价齐升、板块热度），而本战法是**反向的**：趁**洗盘缩量回踩**介入，
 赚**次日反弹**的钱。两者信号来源互补，正好补上"回调型"这一块。
 
@@ -61,7 +61,7 @@ def _ma(closes, n, back=0):
 
 
 def detect(snaps, loose=False, asof=None):
-    """尾盘超短战法判定（单一事实源）。
+    """尾盘战法判定（单一事实源）。
 
     Args:
         snaps: 日K列表（升序），每项含 date/open/high/low/close/volume
@@ -188,7 +188,7 @@ def detect(snaps, loose=False, asof=None):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="尾盘超短战法（隔日短线）判定")
+    ap = argparse.ArgumentParser(description="尾盘战法（隔日短线）判定")
     ap.add_argument("codes", nargs="*", help="6 位代码或 sh600000")
     ap.add_argument("--loose", action="store_true", help="宽松档（阈值放宽）")
     ap.add_argument("--scan", type=int, default=0, help="扫全池前 N 只")
@@ -228,7 +228,7 @@ def main():
             hits.append(row)
 
     tag = "宽松档" if a.loose else "严格档"
-    print("=== 尾盘超短战法（%s）| 评估 %d 只 | 命中 %d 只 ===" % (tag, len(all_rows), len(hits)))
+    print("=== 尾盘战法（%s）| 评估 %d 只 | 命中 %d 只 ===" % (tag, len(all_rows), len(hits)))
     print("%-11s %-9s %-12s %7s %6s %s" % ("代码", "名称", "日期", "收盘", "评分", "理由"))
     for r in sorted(hits, key=lambda x: -x["score"])[:a.limit]:
         print("%-11s %-9s %-12s %7.2f %6.3f %s" % (

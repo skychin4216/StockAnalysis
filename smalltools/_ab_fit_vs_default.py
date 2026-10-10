@@ -26,7 +26,7 @@ print("A/B 开始（4周期 x 拟合/默认）", flush=True)
 rows = []
 for period in SELL_RULES.keys():
     dr = SELL_RULES[period]
-    jk = period.replace("超短线", "超短")
+    jk = period.replace("短线", "")
     fr = (sell_rules.get(jk) or sell_rules.get(period) or {}).get("default") or dr
     print(">>> %s 默认规则" % period, flush=True)
     d = evals(period, dr)

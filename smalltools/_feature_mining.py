@@ -9,7 +9,7 @@
 
 用法：
   python smalltools/_feature_mining.py                      # 全周期
-  python smalltools/_feature_mining.py --period 超短,短线
+  python smalltools/_feature_mining.py --period ,短线
   python smalltools/_feature_mining.py --bins 5 --json
 """
 import os
@@ -143,7 +143,7 @@ def _bucket_stats(rows, key_fn, name):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--period", default="", help="逗号分隔，如 超短,短线")
+    ap.add_argument("--period", default="", help="逗号分隔，如 ,短线")
     ap.add_argument("--bins", type=int, default=5)
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--min-n", type=int, default=40)

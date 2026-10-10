@@ -2,7 +2,7 @@
 """
 AutoTradePortfolioEngine 原型验证
 用真实缓存K线，模拟 100 万资金在 8/11-8/13 的：
-1. 趋势跟随选股（超短/短）
+1. 趋势跟随选股（短）
 2. 自动建仓（单只≤20%即20万、持仓≤5、一次≤3、保留10%现金）
 3. 做T/反T自动执行（中线做T为主，振幅≥2%）
 4. 止盈/止损 + 腾笼换鸟（新票不强不换）
@@ -33,15 +33,15 @@ SINGLE_RATIO = 0.20
 MIN_CASH_RATIO = 0.10
 T_RATIO = 0.40
 
-STOP = {"UltraShortQuant": -2.0, "ShortTermQuant": -5.0, "MidTermQuant": -8.0, "LongTermQuant": -10.0}
-MIN_AMP = {"UltraShortQuant": 2.5, "ShortTermQuant": 2.0, "MidTermQuant": 2.0, "LongTermQuant": 4.0}
+STOP = {"ShortTermQuant": -2.0, "ShortTermQuant": -5.0, "MidTermQuant": -8.0, "LongTermQuant": -10.0}
+MIN_AMP = {"ShortTermQuant": 2.5, "ShortTermQuant": 2.0, "MidTermQuant": 2.0, "LongTermQuant": 4.0}
 
 def trend_score(snaps):
-    """超短/短趋势跟随：6项，过≥5且当日涨。mode 区分超短(3线)/短(4线)"""
+    """短趋势跟随：6项，过≥5且当日涨。mode 区分(3线)/短(4线)"""
     if len(snaps) < 20: return False, 0, {}
     latest = snaps[-1]
     closes = [s["close"] for s in snaps]
-    name = latest.get("name", "")
+    name = latest.get("name")
     if is_st(name): return False, 0, {"f": "ST"}
     ma5, ma10, ma20 = ma(closes,5), ma(closes,10), ma(closes,20)
     ma60 = ma(closes,60)
@@ -124,13 +124,13 @@ def simulate(cache, dates):
             if code.startswith("sh000") or code.startswith("sz399"): continue
             snaps = day_snaps(code, ent.get("name", code), d)
             if len(snaps) < 20: continue
-            for period in ["UltraShortQuant","ShortTermQuant"]:
+            for period in ["ShortTermQuant","ShortTermQuant"]:
                 passed, score, det = trend_score(snaps)
                 if passed:
                     cands.append({"code":code,"name":ent.get("name",code),"period":period,
                                   "price":snaps[-1]["close"],"score":score})
         cands.sort(key=lambda x:-x["score"])
-        L(f"  当日超短/短趋势跟随候选 {len(cands)} 只: " + ", ".join(f"{c['name']}({c['period'][:5]}){c['score']}分" for c in cands[:6]))
+        L(f"  当日短趋势跟随候选 {len(cands)} 只: " + ", ".join(f"{c['name']}({c['period'][:5]}){c['score']}分" for c in cands[:6]))
 
         # 2. 自动建仓（≤3只/次，持仓≤5，单只≤20%）—— 新票如不强则不换（腾笼换鸟守则）
         opened = 0

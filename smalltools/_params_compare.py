@@ -26,8 +26,8 @@ from _full_cycle_backtest import (  # noqa: E402
     load_cache, simulate_trade, stats, sell_rule_for,
 )
 
-PERIODS = ["超短", "短线", "中线", "长线"]
-KEYMAP = {"超短": "超短线", "短线": "短线", "中线": "中线", "长线": "长线"}
+PERIODS = ["短线", "中线", "长线"]
+KEYMAP = {"": "短线", "短线": "短线", "中线": "中线", "长线": "长线"}
 
 
 def files():

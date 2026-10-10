@@ -2,10 +2,10 @@
 """「维持口径」胜率统计（2026-09-27 升级为双档规则）。
 
 ## 两套口径
-    超短 / 短线  →  口径 B（本脚本）：T+1~T+N 内出现「价格维持在阈值之上 ≥ 指定分钟数」
+     / 短线  →  口径 B（本脚本）：T+1~T+N 内出现「价格维持在阈值之上 ≥ 指定分钟数」
     中线 / 长线  →  口径 A（沿用）：日K + tp/sl/maxHold 结算（`_walk_forward` 已有）
 
-**为什么超短/短线要用口径 B**：口径 A 的"失败"里混着「盘中摸到 +6% 但收盘回落触发
+**为什么短线要用口径 B**：口径 A 的"失败"里混着「盘中摸到 +6% 但收盘回落触发
 止损/到期」——那是**选对了没卖好**，却和"选错票一路跌"记成同一笔，导致**加再多因子
 指标也看不出提升**。口径 B 只问一件事：**这只票在 T+1~T+N 有没有给出可兑现的空间**。
 
@@ -64,7 +64,7 @@ def _bs_sid(secid):
     return "%s.%s" % (s[:2], s[2:]) if s[:2] in ("sh", "sz", "bj") else s
 
 
-def load_signals(start, periods=("超短", "短线")):
+def load_signals(start, periods=("", "短线")):
     """{secid: [(asof, base, period), ...]}（base 从 kline_store 取 asof 收盘）。"""
     sys.path.insert(0, HERE)
     from _kline_store import load_store  # noqa: PLC0415
@@ -176,7 +176,7 @@ def check(by_day, asof, base, run_len=6, thr_mult=1.05):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="维持口径胜率（超短/短线，T+1~T+N 内 ≥1.02@10min 或 ≥1.01@30min）")
+        description="维持口径胜率（短线，T+1~T+N 内 ≥1.02@10min 或 ≥1.01@30min）")
     ap.add_argument("--start", default="2020-01-01", help="信号起点（分钟数据边界）")
     ap.add_argument("--limit", type=int, default=0, help="只算前 N 只票（0=全部）")
     ap.add_argument("--stat", action="store_true", help="只统计信号量，不拉数据")
@@ -209,7 +209,7 @@ def main():
     if a.limit:
         codes = codes[:a.limit]
     stat = {p: {"n": 0, "hit": 0, "a": 0, "b": 0, "sum_max": 0.0, "sum_first": 0.0}
-            for p in ("超短", "短线")}
+            for p in ("", "短线")}
     t0, done, skipped = time.time(), 0, 0
     for i, secid in enumerate(codes, 1):
         items = sig[secid]
@@ -244,7 +244,7 @@ def main():
     print("=== 维持口径胜率（T+1~T+%d 内 双档：≥1.02@10min 或 ≥1.01@30min） ===" % win_days)
     print("  %-6s %6s %10s %10s %10s %10s %10s" %
           ("周期", "样本", "命中率", "A档10m@1.02", "B档30m@1.01", "均最高%", "均首中(T+日)"))
-    for per in ("超短", "短线"):
+    for per in ("", "短线"):
         s = stat[per]
         n = s["n"] or 1
         row = {"n": s["n"], "hit": s["hit"], "hit_pct": round(s["hit"] / n * 100, 1),

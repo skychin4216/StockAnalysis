@@ -8,7 +8,7 @@
 
 用法：
   python _factor_gate_backtest.py
-  python _factor_gate_backtest.py --periods 超短,短线
+  python _factor_gate_backtest.py --periods ,短线
 """
 import bisect
 import json

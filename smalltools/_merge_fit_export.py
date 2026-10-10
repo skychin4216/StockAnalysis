@@ -22,11 +22,11 @@ import argparse
 import json
 import os
 
-PERIODS = ["超短", "短线", "中线", "长线"]
+PERIODS = ["短线", "中线", "长线"]
 STATES = ["BULLISH", "OSCILLATION", "BEARISH", "CRASH"]
 
 # 周期 → 风格（与 PC _full_cycle_backtest.SELL_RULES / Kotlin AutoSellEngine 对齐）
-STYLE_OF = {"超短": "nextday", "短线": "streak", "中线": "hold", "长线": "hold"}
+STYLE_OF = {"": "nextday", "短线": "streak", "中线": "hold", "长线": "hold"}
 # 各风格缺失字段的默认值（补全用，优先级：APK 导出 > PC 基座 > 默认）
 DEFAULTS = {
     "nextday": dict(style="nextday", maxHold=2, tp=0.0, sl=0.0),

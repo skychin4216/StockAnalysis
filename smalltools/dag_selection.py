@@ -14,7 +14,7 @@ news_strength / ai_predict / sector_boost / seasonality_boost）在 smalltools
 暂无对应数据源，引擎按 _dag_node_params.DATA_GATED_NODES 留接口跳过（日志注明）。
 
 用法：
-  python dag_selection.py --date 2026-08-25 --period 超短|短线|中线|长线|all
+  python dag_selection.py --date 2026-08-25 --period |短线|中线|长线|all
                           --engine dag|legacy --top 10
   --engine dag   ：完整 DAG 链（默认）
   --engine legacy：仅 strict_selection（原粘合链口径，用于 A/B 对比）
@@ -37,7 +37,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PARAMS_JSON = os.path.normpath(os.path.join(
     ROOT, "app", "src", "main", "assets", "backtest_params.json"))
 
-PERIODS = ["超短", "短线", "中线", "长线"]
+PERIODS = ["短线", "中线", "长线"]
 
 
 def load_shared_params():

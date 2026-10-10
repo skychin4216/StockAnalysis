@@ -135,7 +135,7 @@ def add_regime_age(rows, all_dates):
 # 形态策略模板：每周期给出一组候选组合（基础形态 × 确认 × 板块）
 # 每种都从宽松候选里筛出 → 再用卖出网格扫描
 TEMPLATES = {
-    "超短": [
+    "": [
         # (名称, 条件列表)
         ("S1粘合突破", [c_bull3, c_ma60_up, mk_spread(3.0), mk_stick(3), mk_vr(1.5), mk_chg(1.0)]),
         ("S1严选", [c_bull3, c_ma60_up, mk_spread(2.0), mk_stick(5), mk_vr(2.0), mk_chg(2.0)]),
@@ -190,7 +190,6 @@ CONFIRMS2 = {
 
 # 更细卖出网格（覆盖 _idea_scan.SELL_GRID）
 SELL_GRID_FINE = {
-    "超短": dict(tp=[0.4, 0.6, 0.8, 1.0, 1.2, 1.5, 2.0], sl=[-0.8, -1.0, -1.5, -2.0, -3.0], hold=[1, 2, 3]),
     "短线": dict(tp=[1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0], sl=[-1.5, -2.0, -3.0, -4.0, -5.0], hold=[3, 5, 8]),
     "中线": dict(tp=[3.0, 5.0, 8.0, 10.0, 12.0], sl=[-3.0, -4.0, -6.0, -8.0], hold=[10, 15, 20]),
 }
@@ -312,7 +311,7 @@ def verify_cell(rows, paths, env, period, tpl, conf, pool, tp, sl, hold, min_n=3
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--months", type=int, default=36, help="回看窗口月数（默认36=三年）")
-    ap.add_argument("--periods", type=str, default="超短,短线,中线")
+    ap.add_argument("--periods", type=str, default=",短线,中线")
     ap.add_argument("--env", type=str, default="", help="只扫描指定环境（空=全部）")
     ap.add_argument("--min_n", type=int, default=6, help="最小样本量（默认6，探索高胜率用小样本）")
     args = ap.parse_args()
@@ -335,7 +334,7 @@ def main():
     envs = [e for e in ENVS if not args.env or e == args.env]
     os.makedirs(OUT_DIR, exist_ok=True)
     card = {}
-    for period in [x for x in ("超短", "短线", "中线") if x in args.periods]:
+    for period in [x for x in ("", "短线", "中线") if x in args.periods]:
         print("\n" + "=" * 72)
         print("[%s] 收集候选…" % period)
         rows = collect(cache, all_dates, date_to_idx, period, w_start, w_end)

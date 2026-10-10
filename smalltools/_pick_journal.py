@@ -341,7 +341,7 @@ def cmd_review(args):
 def cmd_refine(args):
     """把台账候选与引擎(DAG)最新一跑精选取交集：双确认=高置信，未命中=纯左侧逆势(引擎不认)。
 
-    读 AutoQuant/data/dag_screen_latest.json 的 result（含 超短/短线/中线/长线/抄底 全周期），
+    读 AutoQuant/data/dag_screen_latest.json 的 result（含 短线/中线/长线/抄底 全周期），
     而非仅 _pick_ledger。引擎是趋势/动量逻辑，左侧低吸是逆势赌反转，二者交集通常很小——
     命中=引擎也认(高置信)，未命中=纯逆势(高风险)；CRASH 日引擎会切「抄底」模式，单独列出。
     """

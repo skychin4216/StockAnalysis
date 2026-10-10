@@ -13,7 +13,7 @@
 
 统计口径与 _full_cycle_backtest.py 一致：固定本金（每笔等额、收益相加不复利）。
 组合模拟：并发持仓 ≤ MAX_POSITIONS，信号按得分降序优先买入（体现排序选股价值）。
-重点对比：中线 / 长线；超短/短线仅作参考。
+重点对比：中线 / 长线；短线仅作参考。
 """
 import json
 import os
@@ -30,7 +30,7 @@ from _full_cycle_backtest import (load_cache, market_state, filter_asof, simulat
 CACHE = _kline_store.store_path()
 
 # 并发持仓上限（近似 AutoTradePortfolioEngine.maxHoldings）
-MAX_POSITIONS = {"超短线": 3, "短线": 3, "中线": 3, "长线": 2}
+MAX_POSITIONS = {"短线": 3, "短线": 3, "中线": 3, "长线": 2}
 
 # 与 backtest_params.json seasonality.anchors 一致
 ANCHORS = {"锂价": "down", "油价": "up", "铜价": "up", "金价": "up"}
@@ -101,7 +101,7 @@ DIRECTION_SCORE = {"BREAKOUT": 4.0, "UPTREND": 3.0, "ACCUMULATION": 2.0,
 #   中线 只买 蓄势/上升/突破（剔除 下降+震荡）
 #   长线 只剔 下降趋势（龙头池长期持有时震荡后仍易上行，保留震荡）
 EXCLUDE_DIR = {
-    "超短线": set(),
+    "短线": set(),
     "短线": set(),
     "中线": {"DOWNTREND", "OSCILLATION"},
     "长线": {"DOWNTREND"},
@@ -150,7 +150,7 @@ def seasonality_bonus(name, asof):
 
 # ── IC 因子（来自 factor_ic.json；direction/seasonality/leader 为 v6 伪因子） ──
 IC_FACTORS = {
-    "超短线": [("convergence", -0.386), ("change", 0.339), ("direction", 0.4), ("seasonality", 0.15)],
+    "短线": [("convergence", -0.386), ("change", 0.339), ("direction", 0.4), ("seasonality", 0.15)],
     "短线": [("change", -0.331), ("volume", 0.291), ("direction", 0.4), ("seasonality", 0.15)],
     "中线": [("ma250bias", -0.57), ("momentum5", -0.396), ("direction", 0.35), ("seasonality", 0.3)],
     "长线": [("momentum5", -0.685), ("drawdown", 0.505), ("direction", 0.35), ("seasonality", 0.3)],
@@ -354,7 +354,7 @@ def main():
     print("有2+3 = IC排序 + ①方向过滤(中线剔下降/震荡，长线仅剔下降) + ②季节日历 + ③龙头优先 + 组合容量")
     print("=" * 78)
     results = {}
-    for period in ["超短线", "短线", "中线", "长线"]:
+    for period in ["短线", "短线", "中线", "长线"]:
         results[period] = compare(cache, all_dates, date_to_idx, period)
     print("\n" + "=" * 78)
     print("汇总表（每机会收益% / 平均每笔% / 胜率% / 盈亏因子 / 最大回撤%）")

@@ -23,7 +23,7 @@ MATRIX = os.path.join(HERE, "_records", "usecase_matrix.json")
 APK_PARAMS = os.path.normpath(os.path.join(
     HERE, "..", "app", "src", "main", "assets", "backtest_params.json"))
 
-PERIODS = ["超短", "短线", "中线", "长线"]
+PERIODS = ["短线", "中线", "长线"]
 STATES = ["BULLISH", "OSCILLATION", "BEARISH"]
 # usecase_matrix sell 字段 → backtest_params sell_rules 字段
 SELL_FIELD_MAP = {"tp": "tp", "sl": "sl", "hold": "maxHold"}
@@ -84,7 +84,7 @@ def main():
             print("  - " + x)
         sys.exit(1)
     print(f"全部 {checks} 格参数一致（矩阵 sell ↔ JSON by_state ↔ sell_rule_for ↔ CRASH 回退）。")
-    print("默认规则（代码模板兜底）: 超短/短线/中线 =",
+    print("默认规则（代码模板兜底）: 短线/中线 =",
           {k: (SELL_RULES.get(k) or {}).get("style") for k in SELL_RULES if k in PERIODS})
     sys.exit(0)
 

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""尾盘超短战法 walk-forward 回溯验证 —— 2026-09-20 用户需求。
+"""尾盘战法 walk-forward 回溯验证 —— 2026-09-20 用户需求。
 
 ## 判定口径（用户指定）
 
@@ -176,7 +176,7 @@ def run(pool, store, loose, years, quiet=True):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="尾盘超短战法 walk-forward 回溯")
+    ap = argparse.ArgumentParser(description="尾盘战法 walk-forward 回溯")
     ap.add_argument("--years", type=int, default=3)
     ap.add_argument("--loose", action="store_true")
     ap.add_argument("--compare", action="store_true")

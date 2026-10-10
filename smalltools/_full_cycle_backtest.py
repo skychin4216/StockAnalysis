@@ -3,7 +3,7 @@
 多周期完整回溯 + 大盘状态矩阵拟合（无未来函数）。
 
 覆盖用户需求（工作台「回溯+拟合」的 Python 侧验证版）：
-- 超短线：隔日卖（T+1 次日收盘卖）
+- 短线：隔日卖（T+1 次日收盘卖）
 - 短线：连续下跌就卖（连跌 N 日 或 跌破 5 日均线）
 - 中线/长线：持仓期内不断做T降成本（高抛低吸 40% 比例）+ 到时间卖/止盈/止损
 - 大盘状态：BULLISH(结构性牛) / OSCILLATION(震荡) / BEARISH(下跌) / CRASH(暴跌)
@@ -33,16 +33,16 @@ TODAY = "2026-08-20"  # 数据末端（随 data/kline_store.json 增量更新自
 
 # 各周期选股窗口（保证持仓完全走完，不借未来数据）
 WINDOWS = {
-    "超短线": ("2025-08-15", "2026-08-01", PARAMS["超短"]),
+    "短线": ("2025-08-15", "2026-08-01", PARAMS[""]),
     "短线":   ("2025-08-15", "2026-07-15", PARAMS["短线"]),
     "中线":   ("2025-08-15", "2026-05-15", PARAMS["中线"]),
     "长线":   ("2025-08-15", "2026-02-15", PARAMS["长线"]),
 }
 
 # 周期默认卖出参数（代码模板仅作兜底；优先读 APK 共享的 backtest_params.json）
-# 豆包体系(2026-08): 超短3日/短线15日/中线45日/长线180日；止损止盈按豆包风控
+# 豆包体系(2026-08): 3日/短线15日/中线45日/长线180日；止损止盈按豆包风控
 SELL_RULES = {
-    "超短线": dict(style="nextday", maxHold=3, tp=0.0, sl=0.0),
+    "短线": dict(style="nextday", maxHold=3, tp=0.0, sl=0.0),
     "短线":   dict(style="streak", streakDays=3, maBreak=5, maxHold=15, tp=0.0, sl=0.0),
     "中线":   dict(style="hold", maxHold=45, tp=20.0, sl=-10.0, tRatio=0.4),
     "长线":   dict(style="hold", maxHold=180, tp=40.0, sl=-25.0, tRatio=0.4),
@@ -55,7 +55,7 @@ APK_PARAMS_JSON = os.path.normpath(os.path.join(
     "..", "app", "src", "main", "assets", "backtest_params.json"))
 
 # backtest_params.json 周期 key → 本文件 SELL_RULES key
-_JSON_PERIOD_ALIAS = {"超短": "超短线", "短线": "短线", "中线": "中线", "长线": "长线"}
+_JSON_PERIOD_ALIAS = {"": "短线", "短线": "短线", "中线": "中线", "长线": "长线"}
 
 
 def _load_sell_rules_from_json():
@@ -120,14 +120,14 @@ def _load_fee_from_json():
 
 SELL_RULES, SELL_RULES_BY_STATE, LOWVOL_CFG = _load_sell_rules_from_json()
 
-# 周期别名 → SELL_RULES 规范名（矩阵/JSON 用"超短"，SELL_RULES 用"超短线"）
-_PERIOD_ALIAS_TO_CANON = {"超短": "超短线"}
+# 周期别名 → SELL_RULES 规范名（矩阵/JSON 用""，SELL_RULES 用"短线"）
+_PERIOD_ALIAS_TO_CANON = {"": "短线"}
 
 
 def sell_rule_for(period_key, state=None, tier="standard"):
     """按周期×大盘状态×资产档取卖出规则。
 
-    - period_key 支持 SELL_RULES 规范名（超短线/短线/中线/长线）或别名（超短）
+    - period_key 支持 SELL_RULES 规范名（短线/中线/长线）或别名（）
     - state: BULLISH/OSCILLATION/BEARISH/CRASH；CRASH 回退 BEARISH；
       None/未知/该状态无样本 → 回退 default（JSON default 或代码模板）
     - tier: "standard"（默认，9 格矩阵）/ "lowVol"（低波动资产分档，慢牛持有型：
@@ -347,7 +347,7 @@ def simulate_trade(cache, all_dates, sig, rule):
     entry = buy_snap["open"]
     style = rule["style"]
 
-    # ---------- 超短线：持有 maxHold 日（隔日卖语义扩展，参考网上算法：让利润奔跑+截断亏损） ----------
+    # ---------- 短线：持有 maxHold 日（隔日卖语义扩展，参考网上算法：让利润奔跑+截断亏损） ----------
     if style == "nextday":
         sl = rule.get("sl", 0.0)
         tp = rule.get("tp", 0.0)
@@ -1001,8 +1001,8 @@ def fit_by_state(cache, all_dates, date_to_idx, period):
 def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description="多周期完整回溯（单笔口径 + 真实账户净值法）")
-    ap.add_argument("--periods", default="超短线,短线,中线,长线",
-                    help="要跑的周期，逗号分隔，如 超短线,短线（默认全部）")
+    ap.add_argument("--periods", default="短线,短线,中线,长线",
+                    help="要跑的周期，逗号分隔，如 短线,短线（默认全部）")
     ap.add_argument("--capital", type=float, default=1_000_000.0,
                     help="净值法初始本金（默认 1000000，即 100 万）")
     ap.add_argument("--no-fit", action="store_true", help="跳过中/长线按大盘状态拟合")
@@ -1012,8 +1012,8 @@ def main(argv=None):
                     help="净值法改用「满仓单仓滚动」(旧模式)；默认启用底仓分批·多仓并行")
     ap.add_argument("--batch-cap", type=float, default=50_000.0,
                     help="分批模式下每只单仓资金上限(默认 50000，甜点仓位)")
-    ap.add_argument("--alloc", type=str, default="超短线:1.3,短线:0.8,中线:0.8,长线:1.3",
-                    help="每周期仓位上限加权(偏超短+长线)，格式 周期:倍数,...；乘以 batch-cap")
+    ap.add_argument("--alloc", type=str, default="短线:1.3,短线:0.8,中线:0.8,长线:1.3",
+                    help="每周期仓位上限加权(偏+长线)，格式 周期:倍数,...；乘以 batch-cap")
     ap.add_argument("--max-pos", type=int, default=None,
                     help="同时持仓上限(真实小账户约束，如 5万账户3只/100万5只)；默认不限")
     ap.add_argument("--normal-cap", type=float, default=None,
@@ -1049,7 +1049,7 @@ def main(argv=None):
     ap.add_argument("--trail-pct", type=float, default=0.0,
                     help="移动止盈回撤距离(%%)，如 5=自峰值回撤5%%离场；需配合 --trail-act")
     ap.add_argument("--sl", type=float, default=None,
-                    help="覆盖超短/短线止损(如 -3=止损-3%%)；用于测紧止损对左尾的改善")
+                    help="覆盖短线止损(如 -3=止损-3%%)；用于测紧止损对左尾的改善")
     args = ap.parse_args(argv)
 
     # 注入移动止盈参数到全部卖出规则（默认/分状态/低波动档），0 即关闭、向后兼容
@@ -1064,7 +1064,7 @@ def main(argv=None):
             lv.get("default", {})["trail_pct"] = args.trail_pct
             for r in lv.get("by_state", {}).values():
                 r["trail_act"], r["trail_pct"] = args.trail_act, args.trail_pct
-    # 覆盖超短/短线止损（仅 nextday/streak 风格），验证「对左尾收紧止损」方向
+    # 覆盖短线止损（仅 nextday/streak 风格），验证「对左尾收紧止损」方向
     if args.sl is not None:
         for r in SELL_RULES.values():
             if r.get("style") in ("nextday", "streak"):
@@ -1080,7 +1080,7 @@ def main(argv=None):
     COMMISSION_MIN = args.min_fee if args.min_fee is not None else (_fee.get("commission_min", 5.0) if _fee else 5.0)
     STAMP_TAX = args.stamp if args.stamp is not None else (_fee.get("stamp_tax", 0.001) if _fee else 0.001)
 
-    # 每周期仓位上限加权（默认偏超短+长线）
+    # 每周期仓位上限加权（默认偏+长线）
     alloc = {}
     for kv in (args.alloc or "").split(","):
         kv = kv.strip()
@@ -1100,7 +1100,7 @@ def main(argv=None):
     all_dates = sorted(dates)
     date_to_idx = {d: i for i, d in enumerate(all_dates)}
     print(f"股票池: {len(cache) - 3} 只核心龙头 | K线: {all_dates[0]} ~ {all_dates[-1]} ({len(all_dates)} 交易日)")
-    print("说明: 超短隔日卖 / 短线连跌卖 / 中长线做T降成本 + 大盘状态(牛/震荡/跌/暴跌)参数矩阵")
+    print("说明: 隔日卖 / 短线连跌卖 / 中长线做T降成本 + 大盘状态(牛/震荡/跌/暴跌)参数矩阵")
     if args.no_batch:
         print(f"净值法参数: 初始本金 {args.capital:.0f} 元 · 满仓单仓滚动 · 佣金万{COMMISSION_RATE*10000:.0f}(最低{COMMISSION_MIN:.0f}) + 卖出印花税千{STAMP_TAX*1000:.0f}")
     else:
@@ -1108,7 +1108,7 @@ def main(argv=None):
 
     wanted = [p for p in args.periods.replace("，", ",").split(",") if p]
     summary = {}
-    for period in ["超短线", "短线", "中线", "长线"]:
+    for period in ["短线", "短线", "中线", "长线"]:
         if period not in wanted:
             continue
         bc = args.batch_cap * alloc.get(period, 1.0)

@@ -43,7 +43,7 @@ from usecase_pipeline import UseCaseRunner, engine_fingerprint  # noqa: E402
 from usecase_screen import prescreen, INDEX_PREFIX  # noqa: E402
 import _kline_store
 
-PERIODS = ["ultra_short", "short", "mid", "long"]
+PERIODS = ["SHORT", "short", "mid", "long"]
 OUT_JSONL = os.path.join(AUTOQ, "data", "history_dag_run.jsonl")
 META_FILE = os.path.join(AUTOQ, "data", "history_dag_run.meta")
 MIN_ELIGIBLE = 30
@@ -147,7 +147,7 @@ def eligible_count(cur):
     for sid, e in cur.items():
         if sid.startswith(INDEX_PREFIX):
             continue
-        if any(w in e.get("name", "") for w in ("ST", "退", "PT")):
+        if any(w in e.get("name") for w in ("ST", "退", "PT")):
             continue
         if len(e["snaps"]) >= MIN_BARS:
             n += 1

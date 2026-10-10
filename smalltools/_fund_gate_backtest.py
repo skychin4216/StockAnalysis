@@ -8,7 +8,7 @@
 
 用法：
   python _fund_gate_backtest.py                # 全周期
-  python _fund_gate_backtest.py --periods 超短,短线
+  python _fund_gate_backtest.py --periods ,短线
 """
 import argparse
 import json

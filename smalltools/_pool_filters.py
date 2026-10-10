@@ -3,12 +3,12 @@
 
 设计目的：从机制上减少「假信号 / 弱势板块 / 风险股」漏入选股链路，而非拟合。
 
-周期差异化策略（长线豁免，只增强低胜率的 超短/短线/中线）：
+周期差异化策略（长线豁免，只增强低胜率的 短线/中线）：
 - ST_FILTER      = True   ST/*ST 无条件排除（对齐 StockPoolFilterNode，全周期）
 - MAIN_BOARD     = True   主板开关：排除科创/创业/北交所（对齐 onlyMainBoard，全周期）
-- SECTOR_FILTER  = True   板块代理过滤：仅 超短/短线/中线（长线豁免，避免误杀大赢家）
+- SECTOR_FILTER  = True   板块代理过滤：仅 短线/中线（长线豁免，避免误杀大赢家）
 - STICKY_HARD    = True   粘合持续硬性：仅 中线（消灭「瞬间收敛」假粘合）
-- SHORT_HARD     = True   短线关键项硬性：仅 超短/短线（多头排列 + 三日不新低必须通过）
+- SHORT_HARD     = True   短线关键项硬性：仅 短线（多头排列 + 三日不新低必须通过）
 - PASS_COUNT     = {}     按周期提高 minPassCount 门槛（如 {"短线":7,"中线":7}），None=不覆盖
 
 用法：
@@ -52,8 +52,8 @@ SHORT_HARD = True
 # 按周期提高 minPassCount（analyze_snaps 通过后仍低于此值 → 拒绝）。默认不覆盖。
 PASS_COUNT = {}
 
-# 周期命名归一：超短/超短线 → 超短线
-P2 = {"超短": "超短线", "超短线": "超短线", "短线": "短线", "中线": "中线", "长线": "长线"}
+# 周期命名归一：/短线 → 短线
+P2 = {"": "短线", "短线": "短线", "短线": "短线", "中线": "中线", "长线": "长线"}
 
 # 行业关键词 → 板块（近似分类，仅用于板块代理过滤）
 SECTOR_RULES = [
@@ -164,7 +164,7 @@ def extra_filter(code, name, r, period, cache, all_dates, date_to_idx, asof):
     """在 analyze_snaps 通过后执行额外硬过滤。返回 True=保留信号。
 
     周期差异化：长线只做 ST/主板两级基础过滤（不参与增强过滤），
-    增强过滤只作用于低胜率的 超短/短线/中线。
+    增强过滤只作用于低胜率的 短线/中线。
     """
     period = P2.get(period, period)
 
@@ -188,14 +188,14 @@ def extra_filter(code, name, r, period, cache, all_dates, date_to_idx, asof):
         ck = (r.get("checks") or {}).get("③粘合持续")
         if ck is not None and not ck[0]:
             return False
-    # 6) 短线关键项硬性（超短/短线）：追涨信号必须有多头排列 + 三日不新低确认
-    if SHORT_HARD and period in ("超短线", "短线"):
+    # 6) 短线关键项硬性（短线）：追涨信号必须有多头排列 + 三日不新低确认
+    if SHORT_HARD and period in ("短线", "短线"):
         checks = r.get("checks") or {}
         for k in ("②多头排列", "⑬三日不新低"):
             ck = checks.get(k)
             if ck is not None and not ck[0]:
                 return False
-    # 7) 板块代理过滤（超短/短线/中线）：弱板块（行业近 20 日平均涨幅 < 阈值）拒绝
+    # 7) 板块代理过滤（短线/中线）：弱板块（行业近 20 日平均涨幅 < 阈值）拒绝
     if SECTOR_FILTER:
         r20 = sector_ret20(cache, all_dates, date_to_idx, code, name, asof)
         if r20 is not None and r20 < SECTOR_THRESHOLD:

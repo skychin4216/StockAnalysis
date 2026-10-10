@@ -18,8 +18,8 @@ codes = list(cache.keys())
 subset = {c: cache[c] for c in codes[::20]}  # 每20只取1，控运行时间（窗口已拉长，需更小子集）
 print(f"cache={len(cache)} subset={len(subset)} window={w_start}..{w_end} ({time.time()-t0:.0f}s)", flush=True)
 
-RULES_KEY = {'超短': '超短线', '短线': '短线', '中线': '中线', '长线': '长线'}
-PERIODS = ['超短', '短线', '中线', '长线']
+RULES_KEY = {'': '短线', '短线': '短线', '中线': '中线', '长线': '长线'}
+PERIODS = ['', '短线', '中线', '长线']
 json_params = json.load(open('app/src/main/assets/backtest_params.json', encoding='utf-8'))
 
 # 拟合目标：牛市/熊市收敛倍率 + 热门板块松弛（含 大盘 + 热门板块 两个维度）

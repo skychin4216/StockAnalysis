@@ -2,7 +2,7 @@
 """2020 起点全量 walk-forward 回溯拟合（离线，无未来函数）。
 
 覆盖用户要求的全部扫描口径：
-  超短 / 短 / 中 / 长  → backtest_guangmo.analyze_snaps（与现有 _walk_forward 同口径）
+   / 短 / 中 / 长  → backtest_guangmo.analyze_snaps（与现有 _walk_forward 同口径）
   ETF扫描 / 全行业ETF  → usecase_pipeline._etf_ambush_scan / _etf_industry_scan_node
   埋伏(热门板块) / 周期埋伏 → usecase_pipeline._sector_ambush_signal / _cyc_ambush_compute
 
@@ -55,8 +55,8 @@ END = _env_date(_ENV_E, date(2026, 9, 15))
 MONTH_DAY = 15
 RECORD_DIR = os.path.join(HERE, "_records_2020")
 INDEXES = ["sh000001", "sz399001", "sz399006"]
-PERIODS = ["超短", "短线", "中线", "长线"]
-RULES_KEY = {"超短": "超短线", "短线": "短线", "中线": "中线", "长线": "长线"}
+PERIODS = ["短线", "中线", "长线"]
+RULES_KEY = {"": "短线", "短线": "短线", "中线": "中线", "长线": "长线"}
 
 
 # ── usecase_pipeline._st asof 切片 shim ──
@@ -132,7 +132,7 @@ def _mk_node(cfg):
 def scan_candidates(cache_full, sliced_cache, asof, state, cfg_etf, cfg_ambush, cfg_cyc, verbose=False):
     cands = []
 
-    # 1) 超短/短/中/长：analyze_snaps（逐股）
+    # 1) 短/中/长：analyze_snaps（逐股）
     idx_snaps_map = {s: cache_full.get(s, {}).get("snaps", []) for s in INDEXES}
     for period in PERIODS:
         p = PARAMS[period]

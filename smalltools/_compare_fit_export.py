@@ -18,7 +18,7 @@ import argparse
 import json
 import os
 
-PERIODS = ["超短", "短线", "中线", "长线"]
+PERIODS = ["短线", "中线", "长线"]
 STATES = ["BULLISH", "OSCILLATION", "BEARISH", "CRASH"]
 
 FIELDS = {

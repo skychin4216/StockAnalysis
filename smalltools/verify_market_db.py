@@ -52,7 +52,7 @@ def main():
     print(f"[1] K线一致性: 抽检 {checked} 行, 不一致 {mismatch}")
 
     # 2) 参数往返
-    test_payload = {"window": ["2026-08-15", "2026-09-15"], "fitted": {"超短": {"rule": "T+3>+4%"}}}
+    test_payload = {"window": ["2026-08-15", "2026-09-15"], "fitted": {"": {"rule": "T+3>+4%"}}}
     _market_db.save_params(conn, "walk_forward", "__test__", test_payload)
     got = _market_db.get_params(conn, "walk_forward", "__test__")
     assert got == test_payload, "参数往返失败"

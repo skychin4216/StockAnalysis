@@ -4,7 +4,7 @@
 用东财日K数据回测 2026-08-12 收盘后能否选中光模块个股。
 
 关键点：
-- 四周期参数（超短/短/中/长）与 Kotlin companion 完全一致
+- 四周期参数（短/中/长）与 Kotlin companion 完全一致
 - 13 项检查逐项复刻（含大盘动态调整、摆动高点、三日确认）
 - 两种口径对比：
     A) 复刻代码 bug：latest.changePct 实际被换手率(f61)覆盖
@@ -552,7 +552,7 @@ def analyze_snaps(snaps, p, market_trend, market_vol_ratio=None, hotness=None):
         ma_vol10_prev = avg([s["volume"] for s in snaps[-11:-1]]) if len(snaps) >= 11 else latest["volume"]
         mod_ratio = ma_vol5 / ma_vol10_prev if ma_vol10_prev > 0 else 0.0
         volume_ok = p["moderateVolumeLower"] <= mod_ratio <= p["moderateVolumeUpper"]
-    else:  # 放量突破（超短/短线）
+    else:  # 放量突破（短线）
         # v10: 大盘量能调节——大盘缩量(market_vol_ratio<1)时阈值动态下调，
         # 个股相对大盘仍放量即可（避免大盘缩量误杀个股缩量缓涨股）
         market_scale = market_vol_ratio if (market_vol_ratio and market_vol_ratio > 0) else 1.0
@@ -612,7 +612,7 @@ def analyze_snaps(snaps, p, market_trend, market_vol_ratio=None, hotness=None):
         three_day_no_new_low = all(s["low"] >= prev_low for s in snaps[-3:])
     three_day_ok = three_day_no_new_low if p["requireThreeDayConfirm"] else True
 
-    # ── v9: 量能放宽（超短/短线缩量缓涨——悄咪咪拉高） ──
+    # ── v9: 量能放宽（短线缩量缓涨——悄咪咪拉高） ──
     # 放量突破模式：量比达标 或（允许缩量缓涨 且 粘合+多头+三日不新低 且 量比≥quietVolumeRatio）
     if not p.get("requireVolumeShrink") and not (p.get("moderateVolumeLower", 0) > 0 and p.get("moderateVolumeUpper", 0) > 0):
         quiet_ratio = p.get("quietVolumeRatio", 1.0)
@@ -705,19 +705,8 @@ def analyze_snaps(snaps, p, market_trend, market_vol_ratio=None, hotness=None):
     }
 
 
-# ───────────────────────── 四周期参数（与 Kotlin companion 一致） ─────────────────────────
+# ───────────────────────── 三周期参数（与 Kotlin companion 一致） ─────────────────────────
 PARAMS = {
-    "超短": dict(convergenceThreshold=3.0, useMA60=False, convergenceDurationDays=5,
-                 volumeBreakoutRatio=2.5, minChangePct=2.0, requireChangePct=True,
-                 minDrawdownPct=10.0, requireCloseAboveConvergenceTop=True,
-                 requireOpenBelowMAs=True, lookbackDays=30, minPassCount=7,
-                 requireThreeDayConfirm=True, convergenceDurationRatio=0.8,
-                 maRisingDays=5, requireMA60Rising=False, requireMA250Rising=False,
-                 useMA250InBullish=False, requireAboveYearLine=False,
-                 requireAboveAllMAs=False, requireVolumeShrink=False,
-                 moderateVolumeLower=0.0, moderateVolumeUpper=0.0,
-                 allowQuietRise=True, quietVolumeRatio=1.0, allowLowAmbush=False,
-                 allowStableDip=True),
     "短线": dict(convergenceThreshold=3.0, useMA60=True, convergenceDurationDays=10,
                 volumeBreakoutRatio=1.5, minChangePct=3.0, requireChangePct=True,
                 minDrawdownPct=20.0, requireAboveAllMAs=True, lookbackDays=60,

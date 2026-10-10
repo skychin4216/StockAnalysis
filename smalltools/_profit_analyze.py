@@ -33,9 +33,9 @@ def main():
     for secid in INDEXES:
         idx_snaps[secid] = cache.get(secid, {}).get("snaps", [])
 
-    # 1. 信号时间分布（超短/短线 用趋势跟随）
+    # 1. 信号时间分布（短线 用趋势跟随）
     print("=" * 78)
-    print("信号时间分布（超短/短线=趋势跟随，中/长线=粘合）")
+    print("信号时间分布（短线=趋势跟随，中/长线=粘合）")
     print("=" * 78)
     for period, p in PARAMS.items():
         by_date = {}

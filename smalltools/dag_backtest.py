@@ -29,7 +29,7 @@ from _full_cycle_backtest import (  # noqa: E402
 from backtest_guangmo import analyze_snaps  # noqa: E402
 import dag_selection as DAG               # noqa: E402
 
-CANON = {"超短": "超短线", "短线": "短线", "中线": "中线", "长线": "长线"}
+CANON = {"": "短线", "短线": "短线", "中线": "中线", "长线": "长线"}
 
 
 def collect_dag_signals(cache, all_dates, date_to_idx, period, engine="dag"):

@@ -2,7 +2,7 @@
 """
 2020→今 全覆盖 walk-forward 回溯拟合（v2026-09-27）
 ========================================================================
-覆盖 8 类策略信号：超短 / 短 / 中 / 长 / ETF全景 / 全行业ETF / 埋伏(热门板块) / 埋伏(周期股)
+覆盖 8 类策略信号： / 短 / 中 / 长 / ETF全景 / 全行业ETF / 埋伏(热门板块) / 埋伏(周期股)
 每个历史 asof(月度锚点) 扫描 → 三口径 AI精选 → 生成订单 → 计算 正确率 + 盈亏比。
 
 三口径 AI精选（用户 "abc 三个全部实现"）：
@@ -16,7 +16,7 @@
   - 每个锚点：把 kline_store 切成 date<=锚点 的子库喂给扫描函数（scan 函数内部 snaps[-1]=锚点）
   - 信号以锚点次日开盘买入，按各周期规则 simulate_trade 模拟完整持仓
   - 指标由 _full_cycle_backtest.stats() 给出：胜率 wr(正确率%) / 盈亏因子 pf(盈亏比)
-  - 中/长线卖出参数用 walk-forward 拟合（上月拟合→本月样本外），超短/短用网格最优
+  - 中/长线卖出参数用 walk-forward 拟合（上月拟合→本月样本外），短用网格最优
 
 用法：
   python _bt_2020.py                 # 全量 2020→今
@@ -43,19 +43,19 @@ from _full_cycle_backtest import (load_cache, market_state, simulate_trade,  # n
                                   stats, sell_rule_for)
 from _pool_filters import extra_filter  # noqa: E402
 import usecase_pipeline as up  # noqa: E402
-# 维持口径（超短/短线 成功判定）：T+1~T+N 内 ≥1.02@10min 或 ≥1.01@30min 可兑现空间
+# 维持口径（短线 成功判定）：T+1~T+N 内 ≥1.02@10min 或 ≥1.01@30min 可兑现空间
 from _maintain_caliber import caliber_check, fetch_m5, _shift, DUAL_TIERS  # noqa: E402
 
 # 三口径 AI精选 的 take（与 APK AIPredictNode 默认一致）
 AI_TAKE = 5
 
-# ── 维持口径（超短/短线 成功判定，2026-09-27）─────────────────────────────
+# ── 维持口径（短线 成功判定，2026-09-27）─────────────────────────────
 # 判定：T+1~T+N（N=持有上限交易日）内，存在某价位「连续维持」可成交：
 #   A 档：连续 2 根 5 分钟K（=10 分钟）high ≥ base × 1.02
 #   B 档：连续 6 根 5 分钟K（=30 分钟）high ≥ base × 1.01
 # 任一档命中即记「可兑现空间成功」（base = 次日开盘，与实际买入价一致）。
 # 该口径只检验「选股是否给得出来空间」，与卖出时机无关，用于评估选股方案本身。
-CALIBER_WIN = {"超短": 3, "短线": 5}   # 维持窗口天数（= 持有上限交易日）
+CALIBER_WIN = {"": 3, "短线": 5}   # 维持窗口天数（= 持有上限交易日）
 _BS_SESSION = [None]                   # baostock 登录态（懒加载，单例）
 _CALIBER_CACHE = {}                    # (code, asof, win_days) → 判定结果
 _STORE_CACHE = [None]                  # 日K 代理用 store 缓存
@@ -163,14 +163,13 @@ def _caliber_trade(cache, all_dates, sig, win_days):
                 state=state, caliber=r)
 
 
-PERIODS_4 = ["超短", "短线", "中线", "长线"]
+PERIODS_4 = ["短线", "中线", "长线"]
 ETF_TYPES = ["ETF全景", "全行业ETF"]
 AMBUSH_TYPES = ["埋伏热门", "埋伏周期"]
 ALL_TYPES = PERIODS_4 + ETF_TYPES + AMBUSH_TYPES
 
 # 各类型回测用的卖出规则（对齐 ambush_exit_policy / 周期网格）
 RULES = {
-    "超短": dict(style="nextday", maxHold=3, tp=0.0, sl=-3.0),
     "短线": dict(style="streak", streakDays=3, maBreak=8, maxHold=5, tp=0.0, sl=-5.0),
     "中线": dict(style="hold", maxHold=12, tp=20.0, sl=-10.0, tRatio=0.4),
     "长线": dict(style="hold", maxHold=25, tp=30.0, sl=-12.0, tRatio=0.4),
@@ -226,8 +225,8 @@ class _Ctx:
 
 def collect_four(cache, all_dates, date_to_idx, period, asof, idx_snaps, state,
                  asof_cache=None, bad=None):
-    """超短/短/中/长：复用 analyze_snaps(单锚点)，返回 [(sig, score)]。
-    task2：超短引入热点/资金流加权 + 已知失败拦截（score 不再是 None，fix det 排序）。"""
+    """短/中/长：复用 analyze_snaps(单锚点)，返回 [(sig, score)]。
+    task2：引入热点/资金流加权 + 已知失败拦截（score 不再是 None，fix det 排序）。"""
     p = PARAMS[period]
     sigs = []
     sel = state if state in ("BULLISH", "BEARISH") else (
@@ -255,7 +254,7 @@ def collect_four(cache, all_dates, date_to_idx, period, asof, idx_snaps, state,
         # 基线分 = 通过检查占比（0~1），让 det 排序有据可依（task4③ 反向优化）
         base = r.get("passCount", 0) / max(1, r.get("totalChecks", 1))
         score = base
-        if period == "超短" and bad is not None:
+        if period == "" and bad is not None:
             if _norm(code) in bad:
                 continue  # 已知失败硬拒(task2)
             sm = sector_momentum(asof_cache, code)
@@ -528,7 +527,7 @@ def _get_snaps(asof_cache, code):
 
 
 def load_bad_counts():
-    """返回 {code: bad出现次数}（原始+去前缀）。超短 T+5 多为负→单条 bad 太常见，
+    """返回 {code: bad出现次数}（原始+去前缀）。 T+5 多为负→单条 bad 太常见，
     须按出现次数判定「持续失败」才拦截（task2：阀门前拦截已知失败股票）。"""
     out = {}
     try:
@@ -664,7 +663,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--months", type=int, default=0, help="只跑前 N 个窗口（0=全部）")
     ap.add_argument("--sample", type=int, default=1, help="每 N 个锚点取 1（默认全跑）")
-    ap.add_argument("--types", default="", help="逗号指定类型子集，如 超短,ETF全景,埋伏周期")
+    ap.add_argument("--types", default="", help="逗号指定类型子集，如 ,ETF全景,埋伏周期")
     ap.add_argument("--anchor", default="weekly", choices=("monthly", "weekly", "daily"),
                     help="埋伏/ETF 锚点粒度（4周期恒月度）；daily 解决埋伏信号稀缺")
     ap.add_argument("--relax", action="store_true", help="放宽埋伏硬闸（参考板块轮动/埋伏算法）")
@@ -674,7 +673,7 @@ def main():
                     help="埋伏扫描器：prod=生产函数 / native=实用化(板块轮动/均值回归,参考网上算法)")
     ap.add_argument("--per-signal", action="store_true", help="逐笔落盘(每只票每笔信号盈亏)")
     ap.add_argument("--caliber", action="store_true",
-                    help="超短/短线改用『维持口径』判定成功：T+1~T+N 内 ≥1.02@10min 或 "
+                    help="短线改用『维持口径』判定成功：T+1~T+N 内 ≥1.02@10min 或 "
                          "≥1.01@30min 可兑现空间命中即记成功（胜率=空间命中率，与卖出时机无关）")
     args = ap.parse_args()
 
@@ -854,10 +853,10 @@ def main():
         print("\n⚠ LLM 口径(c)未启用：--use-llm stub 用确定性伪LLM精排可比；"
               "on 需 BT_LLM=1 并接入 _bt_2020_llm_hook.call_llm 端点。")
 
-    # 维持口径汇总（超短/短线成功 = T+1~T+N 内可兑现空间命中）
+    # 维持口径汇总（短线成功 = T+1~T+N 内可兑现空间命中）
     if args.caliber:
         print("\n" + "=" * 96)
-        print("维持口径胜率（超短/短线）：T+1~T+N 内 ≥1.02@10min 或 ≥1.01@30min 可兑现空间")
+        print("维持口径胜率（短线）：T+1~T+N 内 ≥1.02@10min 或 ≥1.01@30min 可兑现空间")
         print("  （base=次日开盘；成功=选股给得出来空间，与卖出时机无关，专测选股方案本身）")
         print("=" * 96)
         any_cs = False
@@ -874,7 +873,7 @@ def main():
                       f"| 均最高涨幅 {cs['sum_max'] / n:.2f}% "
                       f"| 均首中 T+{cs['sum_first'] / max(1, cs['hit']):.2f}")
         if not any_cs:
-            print("  （超短/短线无样本）")
+            print("  （短线无样本）")
         print("\n  说明：上表『正确率』即空间命中率；日常回测的 close-to-close 胜率请去掉 --caliber 复跑。")
 
     os.makedirs(RECORD_DIR, exist_ok=True)

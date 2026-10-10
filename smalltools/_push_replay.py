@@ -161,7 +161,7 @@ def replay_one(day, cache, hist, args):
     # 当日主线DAG命中票附『主线DAG✓』）
     dag_codes = set()
     if dag.get("result"):
-        for period in ("超短", "短线", "中线", "长线"):
+        for period in ("短线", "中线", "长线"):
             for it in (dag.get("result") or {}).get(period) or []:
                 raw = (it.get("code") or "").strip()
                 c6 = raw[2:] if raw[:2].lower() in ("sh", "sz", "bj") else raw

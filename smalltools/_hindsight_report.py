@@ -54,7 +54,7 @@ def hindsight_best(cache, all_dates, sigs, period):
     """网格全搜该信号池的最优参数（事后诸葛亮口径），返回最优统计"""
     if not sigs:
         return None
-    if period == "超短":
+    if period == "":
         cands = [dict(style="nextday", maxHold=h, tp=0.0, sl=0.0) for h in NEXTDAY_GRID["holds"]]
     elif period == "短线":
         cands = [dict(style="streak", streakDays=s, maBreak=m, maxHold=h, tp=0.0, sl=0.0)

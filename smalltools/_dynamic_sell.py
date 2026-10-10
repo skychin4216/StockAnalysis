@@ -10,9 +10,9 @@
 - 多手仓位 → 分档挂不同价格 / 不同时段（摊薄冲击、留子弹），每档 qty_frac=1/N。
 
 统计依据（见 _sl_tune.py 2026-09-24）：
-- 超短/短线（5 日近随机池）应紧止损 -3~-5；
+- 短线（5 日近随机池）应紧止损 -3~-5；
 - 中线/长线（已精选 walk-forward 池，胜率 75%+）应松止损 -12，紧止损反而砍赢家。
-→ 超短/短线硬止损：优先 ATR×3 波动率止损（_atr_stop_backtest 实证优于固定-3），夹在[-15%,-2%]；
+→ 短线硬止损：优先 ATR×3 波动率止损（_atr_stop_backtest 实证优于固定-3），夹在[-15%,-2%]；
   中线/长线给 -12 兜底 + 高位了结。
 
 用法：
@@ -29,11 +29,11 @@ MAJOR_BAD_SECTOR = -2.0   # 板块开盘涨跌 ≤ 此值 = 板块变差
 SLOTS = ["09:30-09:40", "09:40-10:30", "10:30-14:30", "14:30-15:00"]
 
 PERIOD_MAP = {
-    "超短": "ULTRA_SHORT", "短线": "SHORT", "中线": "MID", "长线": "LONG",
-    "ULTRA_SHORT": "ULTRA_SHORT", "SHORT": "SHORT", "MID": "MID", "LONG": "LONG",
+    "短线": "SHORT", "中线": "MID", "长线": "LONG",
+    "SHORT": "SHORT", "MID": "MID", "LONG": "LONG",
 }
 # 各周期「硬止损」基线（%）
-BASE_STOP = {"ULTRA_SHORT": -3.0, "SHORT": -3.0, "MID": -12.0, "LONG": -12.0}
+BASE_STOP = {"SHORT": -3.0, "MID": -12.0, "LONG": -12.0}
 
 # 持有日 → (硬止损%, 反弹了结低%, 反弹了结高%)  ；窗口越后越紧
 DAY_TABLE_SHORT = {0: (-3.0, 0.5, 1.0), 1: (-1.5, 0.5, 1.5),
@@ -42,11 +42,11 @@ DAY_TABLE_LONG = {0: (-12.0, 3.0, 6.0), 1: (-8.0, 3.0, 6.0),
                   2: (-9.0, 4.0, 8.0), 3: (-10.0, 4.0, 8.0), 4: (-11.0, 5.0, 10.0)}
 
 # ATR 波动率止损（2026-09-24 ③，来自 _atr_stop_backtest 实证）：
-#   超短/短线（5日近随机池）固定-3% 胜率仅41%、累计+158950%；
+#   短线（5日近随机池）固定-3% 胜率仅41%、累计+158950%；
 #   ATR×k 越长越好（让赢家跑），ATR×3 累计+359592%、胜率51.3%、均值+6.92% 最优。
 #   → 硬止损改用 -ATR_MULT×ATR%（波动越大止损越宽，避免切赢家），并夹在 [MIN,MAX]。
 ATR_MULT = 3.0
-ATR_STOP_MIN = -15.0     # 波动止损下限（最负，防高波动票过松，超短仍可控）
+ATR_STOP_MIN = -15.0     # 波动止损下限（最负，防高波动票过松，仍可控）
 ATR_STOP_MAX = -2.0      # 波动止损上限（最紧，防低波动票被切太狠）
 # 夹紧公式：atr_stop = max(ATR_STOP_MIN, min(ATR_STOP_MAX, -ATR_MULT*atr))
 
@@ -64,9 +64,9 @@ def atr14(snaps, idx):
 
 
 def _day_params(period, day, severe, atr=None):
-    """返回 (硬止损%, 反弹低%, 反弹高%, severe)。atr=入场 ATR（绝对值）时超短/短线用波动率止损。"""
+    """返回 (硬止损%, 反弹低%, 反弹高%, severe)。atr=入场 ATR（绝对值）时短线用波动率止损。"""
     d = min(int(day), 4)
-    if period in ("ULTRA_SHORT", "SHORT"):
+    if period == "SHORT":
         stop, tp_lo, tp_hi = DAY_TABLE_SHORT[d]
         if atr is not None and atr > 0:
             atr_stop = max(ATR_STOP_MIN, min(ATR_STOP_MAX, -ATR_MULT * atr))
@@ -81,7 +81,7 @@ def _day_params(period, day, severe, atr=None):
 
 def _ladder(period, day, stop, tp_lo, tp_hi, severe, last_day):
     """返回当日价格阶梯（按时间→价格排序的档位列表，不含 qty_frac）。"""
-    if period in ("ULTRA_SHORT", "SHORT"):
+    if period == "SHORT":
         if severe:
             lad = [
                 ("09:30-09:40", stop, "硬止损兜底（急跌才出，不恐慌）"),
@@ -189,7 +189,7 @@ def main():
     p.add_argument("--sector", type=float, default=None)
     p.add_argument("--bad", action="store_true")
     p.add_argument("--atr", type=float, default=None,
-                   help="入场 ATR(14) 绝对值；提供则超短/短线硬止损改用 -ATR_MULT×ATR%（波动率止损）")
+                   help="入场 ATR(14) 绝对值；提供则短线硬止损改用 -ATR_MULT×ATR%（波动率止损）")
     p.add_argument("--json", action="store_true")
     d = sub.add_parser("demo")
     args = ap.parse_args()
@@ -201,7 +201,7 @@ def main():
         scenarios = [
             ("正常（大盘平、板块未知）", 10.0, "短线", 0, 3, 0.0, None, False),
             ("大盘弱+板块杀（双杀）", 10.0, "短线", 0, 3, -1.8, -2.6, False),
-            ("重大利空", 10.0, "超短", 0, 2, -0.5, -1.0, True),
+            ("重大利空", 10.0, 0, 2, -0.5, -1.0, True),
             ("第4日末日强制清仓", 10.0, "短线", 4, 3, 0.3, None, False),
             ("中线（松止损-12）", 10.0, "中线", 1, 1, -0.8, None, False),
         ]

@@ -32,8 +32,8 @@ from backtest_guangmo import analyze_snaps, PARAMS  # noqa: E402
 from _full_cycle_backtest import load_cache, market_state, simulate_trade, stats, SELL_RULES  # noqa: E402
 from _pool_filters import extra_filter  # noqa: E402
 
-PERIODS = ["超短", "短线", "中线", "长线"]
-RULES_KEY = {"超短": "超短线", "短线": "短线", "中线": "中线", "长线": "长线"}
+PERIODS = ["短线", "中线", "长线"]
+RULES_KEY = {"": "短线", "短线": "短线", "中线": "中线", "长线": "长线"}
 INDEXES = ["sh000001", "sz399001", "sz399006"]
 STATES = ["BULLISH", "OSCILLATION", "BEARISH", "CRASH"]
 DEFAULT_START = "2026-02-20"
