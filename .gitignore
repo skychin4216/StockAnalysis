@@ -263,3 +263,11 @@ smalltools/_records/_t_trade_push_state.json
 
 smalltools/_last_scan.json
 smalltools/_macro_sentinel_cache.json
+
+# ── 2026-10-11：编译/构建日志统一放 output/ 目录 ──
+# 约定：gradle/构建输出一律重定向到 output/（该目录已被 /output/ 忽略）。
+# 根目录若仍散落这些副本，一并忽略，避免误入库。
+/build_log*.txt
+/build_apk_log.txt
+/build_apk.txt
+/build_gui.txt
