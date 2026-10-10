@@ -79,7 +79,8 @@ class ShortTermQuantFragment : QuantFragmentBase() {
 
     override fun getPeriodTipText(): String = "📊 持仓1-14天 | 最多5只 | 技术+资金"
 
-    override fun getPeriodOptions(): List<Pair<Int, String>> = PERIOD_LABELS.toList()
+    // 2026-10-10 周期窗口行已迁移到「回溯」页，周期页不再展示
+    override fun getPeriodOptions(): List<Pair<Int, String>> = emptyList()
 
     override fun getSelectedPeriod(): Int {
         val p = QuantWorkbenchState.selectedPeriodFor(STATE_KEY, 3)

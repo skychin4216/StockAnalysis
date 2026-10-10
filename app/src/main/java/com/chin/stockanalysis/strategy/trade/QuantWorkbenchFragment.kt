@@ -11,6 +11,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -80,6 +81,13 @@ class QuantWorkbenchFragment : Fragment() {
     private lateinit var periodRow: LinearLayout
     private lateinit var periodLabelTv: TextView
     private lateinit var periodRadioGroup: RadioGroup
+    // 2026-10-10 视图模式：0=选股 1=买卖 2=回溯（顶部 选股/同步/买卖/回溯 切换）
+    private var tradeMode: Int = 0
+    private lateinit var backtestContainer: FrameLayout
+    private lateinit var tradeOpsContainer: FrameLayout
+    private var backtestBtn: TextView? = null
+    private var selectBtn: TextView? = null
+    private var tradeBtn: TextView? = null
 
     /** 「🚀 一键建仓」行右侧的沪深300 门控小字（公共前提：三周期/ETF 同用，见 QuantWorkbenchState） */
     private var etfGateTv: TextView? = null
@@ -125,9 +133,59 @@ class QuantWorkbenchFragment : Fragment() {
     // UI 构建
     // ═══════════════════════════════════════════════════
 
+    /** 顶部动作按钮（圆角矩形，与选股/同步圆钮同栏） */
+    private fun makeTopActionButton(text: String, color: String, onClick: () -> Unit): TextView {
+        return TextView(requireContext()).apply {
+            this.text = text
+            textSize = 10f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor(color))
+                cornerRadius = dp(6).toFloat()
+            }
+            setPadding(dp(10), 0, dp(10), 0)
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+    }
+
+    // 2026-10-10 视图模式切换：选股(0) / 买卖(1) / 回溯(2)
+    private fun setViewMode(mode: Int) {
+        tradeMode = mode
+        val showSelect = mode == 0
+        val showTrade = mode == 1
+        val showBack = mode == 2
+        periodTabLayout.visibility = if (showSelect) View.VISIBLE else View.GONE
+        periodPager.visibility = if (showSelect) View.VISIBLE else View.GONE
+        tradeOpsContainer.visibility = if (showTrade) View.VISIBLE else View.GONE
+        backtestContainer.visibility = if (showBack) View.VISIBLE else View.GONE
+        selectBtn?.setBackgroundColor(Color.parseColor(if (showSelect) "#E65100" else "#9E9E9E"))
+        tradeBtn?.setBackgroundColor(Color.parseColor(if (showTrade) "#6A1B9A" else "#9E9E9E"))
+        backtestBtn?.setBackgroundColor(Color.parseColor(if (showBack) "#00838F" else "#9E9E9E"))
+        if (showTrade) {
+            val frag = childFragmentManager.findFragmentByTag("f$currentTab") as? QuantFragmentBase
+            if (frag != null) {
+                frag.renderTradeEvaluationInline(tradeOpsContainer)
+            } else {
+                periodPager.postDelayed({ if (tradeMode == 1) setViewMode(1) }, 150L)
+            }
+        }
+        if (showBack && backtestContainer.childCount == 0) {
+            val frag = com.chin.stockanalysis.ui.StrategyImportFragment().apply {
+                arguments = Bundle().apply { putBoolean("backtestOnly", true) }
+            }
+            childFragmentManager.beginTransaction().add(backtestContainer.id, frag, "backtest").commit()
+        }
+    }
+
+    /** 回到周期视图（原 ensurePeriodView 语义） */
+    private fun ensurePeriodView() { setViewMode(0) }
+
     private fun buildUI() {
         // ── 行1：选股 + 同步 + 交易日 + 仅主板（2026-09-16 用户需求：共占一行，行数从 4 收敛到 2）──
         // 2026-09-11：按钮由整行填充的「🚀 一键建仓」改为固定 32dp 圆形「建仓」。
+        // ── 行1：选股 + 同步 + 做T信号 + 卖出评估（动作按钮；2026-10-10 用户需求：做T信号/卖出评估 移到此处右侧）──
         rootLayout.addView(LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
@@ -144,12 +202,9 @@ class QuantWorkbenchFragment : Fragment() {
                     setColor(Color.parseColor("#E65100"))
                 }
                 isClickable = true
-                setOnClickListener { runQuickBuild() }
-            }, LinearLayout.LayoutParams(dp(32), dp(32)))
+                setOnClickListener { setViewMode(0) }
+            }.also { selectBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)))
             // 2026-09-30 改：原「推送」+「实仓」合并为一颗「同步」圆钮。
-            // 点一次 = APK 本地 AI 精选(最新一次运行)写入「apk 精选」(main, 各200股)
-            // + ServerChan/PushPlus/系统通知发我本人 + 消费 pc_refined.json 刷新「pc 精选」(quant_auto)
-            // + 经 /pushholdings 把 exe 实仓推送到远程面板「量化精选」Tab。
             addView(TextView(requireContext()).apply {
                 text = "同步"
                 textSize = 10f
@@ -165,7 +220,21 @@ class QuantWorkbenchFragment : Fragment() {
             }, LinearLayout.LayoutParams(dp(32), dp(32)).apply {
                 leftMargin = dp(6)
             })
-            // 交易日标签 + 日期选择 + 仅主板（2026-09-16 并入本行）
+            // 2026-10-10 用户需求：买卖（视图切换：做T信号/卖出评估/解套 内联显示，自动运行）
+            addView(makeTopActionButton("💰买卖", "#6A1B9A") {
+                setViewMode(1)
+            }.also { tradeBtn = it }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)).apply { leftMargin = dp(8) })
+            // 2026-10-10 回溯：内联展开回溯界面（替代原「数据→回溯」tab）
+            addView(makeTopActionButton("📈回溯", "#00838F") {
+                setViewMode(2)
+            }.also { backtestBtn = it }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)).apply { leftMargin = dp(6) })
+        })
+        // ── 行2：交易日 + 仅主板（2026-10-10 用户需求：从行1下移，置于选股/同步下方）──
+        rootLayout.addView(LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(2), dp(10), dp(2))
+            setBackgroundColor(Color.WHITE)
             addView(TextView(requireContext()).apply {
                 text = "📅 交易日:"; textSize = 12f
                 setTextColor(Color.parseColor("#333333"))
@@ -273,6 +342,16 @@ class QuantWorkbenchFragment : Fragment() {
             offscreenPageLimit = 2
         }
         rootLayout.addView(periodPager, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        // 2026-10-10 回溯内联容器（默认隐藏，点「回溯」切换显示）
+        backtestContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
+        rootLayout.addView(backtestContainer, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        // 2026-10-10 买卖视图容器（默认隐藏，点「买卖」切换显示，内联渲染做T/卖出/解套）
+        tradeOpsContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
+        rootLayout.addView(tradeOpsContainer, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         TabLayoutMediator(periodTabLayout, periodPager) { tab, position ->
@@ -471,7 +550,6 @@ class QuantWorkbenchFragment : Fragment() {
                 if (scan.dataDate != null) sb.appendLine("K线截止: ${scan.dataDate}")
                 sb.appendLine("─".repeat(44))
                 val titles = mapOf(
-                    UnifiedStockClassifier.PERIOD_ULTRA_SHORT to "超短",
                     UnifiedStockClassifier.PERIOD_SHORT to "短线",
                     UnifiedStockClassifier.PERIOD_MID to "中线",
                     UnifiedStockClassifier.PERIOD_LONG to "长线"
@@ -958,7 +1036,7 @@ class QuantWorkbenchFragment : Fragment() {
             }
     }
 
-    /** 内嵌周期页适配器：短 / 中 / 长 / 实仓 / ETF / 埋伏（超短引擎并入短线，2026-09-05；埋伏 2026-09-11 新增） */
+    /** 内嵌周期页适配器：短 / 中 / 长 / 实仓 / ETF / 埋伏 */
     private class PeriodTabAdapter(fragment: Fragment) : FragmentStateAdapter(fragment) {
         override fun getItemCount() = 6
 

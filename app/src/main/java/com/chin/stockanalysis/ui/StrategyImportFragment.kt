@@ -24,12 +24,19 @@ import com.chin.stockanalysis.strategy.data.HistoricalDataFetcher
 import com.chin.stockanalysis.strategy.sector.StrategyMarketContext
 import com.chin.stockanalysis.strategy.sector.UserMarketMemory
 import com.chin.stockanalysis.strategy.trade.StrategyTradeBacktestEntity
+import com.chin.stockanalysis.strategy.trade.PcCandidatesDialog
+import com.chin.stockanalysis.strategy.trade.PickTechTable
+import com.chin.stockanalysis.stock.data.PcBridgeClient
+import com.chin.stockanalysis.common.StockDataService
+import com.chin.stockanalysis.common.FundamentalFetcher
+import com.chin.stockanalysis.cloud.CloudSyncManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /**
  * ## 量化 → 数据 Tab — 数据管理 + 导入 + 拟合调优 + 回溯分析（承接工作台全部公共操作）
@@ -51,7 +58,10 @@ class StrategyImportFragment : Fragment() {
     private lateinit var pageData: LinearLayout
     private lateinit var pageParams: LinearLayout
     private lateinit var pageBacktest: LinearLayout
-    private val pages: List<LinearLayout> get() = listOf(pageData, pageParams, pageBacktest)
+    private lateinit var pageStats: LinearLayout
+    private val pages: List<LinearLayout>
+        get() = if (arguments?.getBoolean("backtestOnly", false) == true)
+            listOf(pageBacktest) else listOf(pageData, pageParams, pageStats)
     private lateinit var importBtn: Button
     private lateinit var progressBar: ProgressBar
     private lateinit var statusTv: TextView
@@ -66,12 +76,17 @@ class StrategyImportFragment : Fragment() {
         val label: String
     )
 
+    // 2026-10-10：超短 usecase 已删除，回溯只覆盖 短/中/长 三周期
     private val FIT_PERIODS = listOf(
-        PeriodInfo("UltraShortQuant", HoldingPeriod.ULTRA_SHORT, "超短线"),
         PeriodInfo("ShortTermQuant", null, "短线"),
         PeriodInfo("MidTermQuant", null, "中线"),
         PeriodInfo("LongTermQuant", HoldingPeriod.LONG, "长线")
     )
+
+    // 2026-10-10 回溯窗口选择器（周期页「周期 当日/3日...」行迁移到回溯）
+    private val WINDOW_OPTIONS = listOf(1 to "当日", 3 to "3日", 10 to "10日", 30 to "30日", 50 to "50日", 100 to "100日")
+    private var selectedWindow = 30
+    private var backtestStart: LocalDate = TradingDayPickerView.recentTradingDay().minusDays(30)
 
     /** JSON 数据导入选择器（从工作台迁移：DataExportImport 全量导入） */
     private val importPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -127,7 +142,7 @@ class StrategyImportFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        refreshResults()
+        if (arguments?.getBoolean("backtestOnly", false) == true) refreshResults()
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -137,10 +152,19 @@ class StrategyImportFragment : Fragment() {
         pageData = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
         pageParams = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
         pageBacktest = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
-        listOf(pageData, pageParams, pageBacktest).forEach { p ->
-            layout.addView(p, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        pageStats = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+        val backtestOnly = arguments?.getBoolean("backtestOnly", false) == true
+        if (backtestOnly) {
+            // 仅回溯模式（自工作台内联）：隐藏 tab 栏，只挂回溯页
+            tabBar.visibility = View.GONE
+            layout.addView(pageBacktest, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        } else {
+            listOf(pageData, pageParams, pageStats).forEach { p ->
+                layout.addView(p, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            }
+            buildTabBar()
+            buildStatsPage()
         }
-        buildTabBar()
 
         // ── 标题 ──
         pageData.addView(TextView(requireContext()).apply {
@@ -233,37 +257,70 @@ class StrategyImportFragment : Fragment() {
         paramsCard.addView(paramsStatusTv)
         pageParams.addView(paramsCard)
 
-        // ── 📌 回溯 & 分析（自工作台迁移） ──
-        val backCard = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(12)); setBackgroundColor(Color.WHITE)
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
+        // ── 📌 回溯 & 分析（backtestOnly 模式专属；周期窗口选择器 + 区间，自周期页迁移） ──
+        if (backtestOnly) {
+            val backCard = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(12)); setBackgroundColor(Color.WHITE)
+                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
+            }
+            backCard.addView(TextView(requireContext()).apply {
+                text = "📌 回溯 & 分析"
+                textSize = 13f; setTextColor(Color.parseColor("#1A1A2E")); setTypeface(null, Typeface.BOLD)
+                setPadding(0, dp(4), 0, dp(6))
+            })
+            // 2026-10-10 周期窗口选择器（自周期页「周期 当日/3日...」行迁移到回溯）
+            val winRow = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(4), 0, dp(4))
+            }
+            winRow.addView(TextView(requireContext()).apply {
+                text = "周期窗口:"; textSize = 11f; setTextColor(Color.parseColor("#333333")); setPadding(0, 0, dp(4), 0)
+            })
+            val winGroup = RadioGroup(requireContext()).apply { orientation = RadioGroup.HORIZONTAL }
+            for ((days, label) in WINDOW_OPTIONS) {
+                winGroup.addView(RadioButton(requireContext()).apply {
+                    text = label; textSize = 11f; id = days
+                    isChecked = days == selectedWindow
+                    setOnCheckedChangeListener { _, c -> if (c) selectedWindow = days }
+                })
+            }
+            winRow.addView(winGroup)
+            backCard.addView(winRow)
+            // 2026-10-10 区间选择器（回溯起点）
+            val rangeRow = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(4), 0, dp(4))
+            }
+            rangeRow.addView(TextView(requireContext()).apply {
+                text = "回溯起点:"; textSize = 11f; setTextColor(Color.parseColor("#333333")); setPadding(0, 0, dp(4), 0)
+            })
+            rangeRow.addView(TradingDayPickerView(requireContext()).apply {
+                selectedDate = backtestStart
+                onDateChanged = { d -> backtestStart = d }
+            })
+            backCard.addView(rangeRow)
+            backCard.addView(buildActionRow(actionButton("📈 回溯", "#E65100") { runBacktest() }))
+            backCard.addView(buildActionRow(actionButton("🔄 多周期回溯", "#00838F") { runFullCycleBacktest() }))
+            backCard.addView(buildActionRow(actionButton("🤖 AI 分析", "#6A1B9A") { runCrossPeriodAnalysis() }))
+            backCard.addView(buildActionRow(actionButton("📋 选中记录", "#1565C0") { showSelectedRecords() }))
+            backCard.addView(TextView(requireContext()).apply {
+                text = "── 最近回溯结果对比 ──"
+                textSize = 12f
+                setTextColor(Color.parseColor("#E65100"))
+                setPadding(0, dp(8), 0, dp(4))
+            })
+            resultTv = TextView(requireContext()).apply {
+                text = "暂无回溯数据\n\n点击「📈 回溯」按周期执行历史回溯测试，结果将自动落库。"
+                textSize = 12f
+                setTextColor(Color.parseColor("#444444"))
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                setLineSpacing(3f, 1.15f)
+                setTypeface(Typeface.MONOSPACE)
+                setBackgroundColor(Color.WHITE)
+            }
+            backCard.addView(resultTv)
+            pageBacktest.addView(backCard)
         }
-        backCard.addView(TextView(requireContext()).apply {
-            text = "📌 回溯 & 分析"
-            textSize = 13f; setTextColor(Color.parseColor("#1A1A2E")); setTypeface(null, Typeface.BOLD)
-            setPadding(0, dp(4), 0, dp(6))
-        })
-        backCard.addView(buildActionRow(actionButton("📈 回溯", "#E65100") { runBacktest() }))
-        backCard.addView(buildActionRow(actionButton("🔄 多周期回溯", "#00838F") { runFullCycleBacktest() }))
-        backCard.addView(buildActionRow(actionButton("🤖 AI 分析", "#6A1B9A") { runCrossPeriodAnalysis() }))
-        backCard.addView(buildActionRow(actionButton("📋 选中记录", "#1565C0") { showSelectedRecords() }))
-        backCard.addView(TextView(requireContext()).apply {
-            text = "── 最近回溯结果对比 ──"
-            textSize = 12f
-            setTextColor(Color.parseColor("#E65100"))
-            setPadding(0, dp(8), 0, dp(4))
-        })
-        resultTv = TextView(requireContext()).apply {
-            text = "暂无回溯数据\n\n点击「📈 回溯」按周期执行历史回溯测试，结果将自动落库。"
-            textSize = 12f
-            setTextColor(Color.parseColor("#444444"))
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            setLineSpacing(3f, 1.15f)
-            setTypeface(Typeface.MONOSPACE)
-            setBackgroundColor(Color.WHITE)
-        }
-        backCard.addView(resultTv)
-        pageBacktest.addView(backCard)
 
         // ── 导入区域 ──
         val importCard = LinearLayout(requireContext()).apply {
@@ -339,7 +396,7 @@ class StrategyImportFragment : Fragment() {
         val tabs = listOf(
             "📥 数据" to 0,
             "📌 PC参数" to 1,
-            "📈 回溯" to 2
+            "📊 统计" to 2
         )
         tabs.forEach { (title, idx) ->
             val tab = TextView(requireContext()).apply {
@@ -817,7 +874,7 @@ class StrategyImportFragment : Fragment() {
             try {
                 val ctx = requireContext()
                 val sb = StringBuilder()
-                for (period in listOf("超短", "短线", "中线", "长线")) {
+                for (period in listOf("短线", "中线", "长线")) {
                     try {
                         val res = FullCycleBacktestEngine.fitByState(ctx, period) { msg ->
                             withContext(Dispatchers.Main) { statusTv.text = msg.take(60) }
@@ -859,7 +916,7 @@ class StrategyImportFragment : Fragment() {
                 root.put("exported_at", LocalDate.now().toString())
                 root.put("source", "StockAnalysis APK 本机拟合导出 → PC walk-forward 素材")
                 val sellRules = JSONObject()
-                for (period in listOf("超短", "短线", "中线", "长线")) {
+                for (period in listOf("短线", "中线", "长线")) {
                     val json = db.backtestMetaDao().get("fit_matrix_$period") ?: continue
                     val matrix = JSONObject(json)
                     val periodObj = JSONObject()
@@ -871,7 +928,6 @@ class StrategyImportFragment : Fragment() {
                         val item = matrix.optJSONObject(k) ?: continue
                         val rule = JSONObject()
                         rule.put("style", when (period) {
-                            "超短" -> "nextday"
                             "短线" -> "streak"
                             else -> "hold"
                         })
@@ -928,6 +984,367 @@ class StrategyImportFragment : Fragment() {
                 }
             }
         }
+    }
+
+    // ═══════════════ ⑫ 📊 工作台统计（点4 2026-10-08） ═══════════════
+    private lateinit var statsContainer: LinearLayout
+    private lateinit var statsStatusTv: TextView
+
+    private fun buildStatsPage() {
+        pageStats.addView(TextView(requireContext()).apply {
+            text = "📊 工作台统计"
+            textSize = 16f; setTextColor(Color.parseColor("#1A1A2E")); setTypeface(null, Typeface.BOLD)
+            setPadding(dp(16), dp(16), dp(16), dp(4)); setBackgroundColor(Color.WHITE)
+        })
+        val row = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL; setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        row.addView(Button(requireContext()).apply {
+            text = "🔄 刷新统计"
+            setOnClickListener { fetchWorkbenchStats() }
+        }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        pageStats.addView(row)
+        statsStatusTv = TextView(requireContext()).apply {
+            text = "状态: 准备中…"; textSize = 11f; setTextColor(Color.parseColor("#888888"))
+            setPadding(dp(12), dp(2), dp(12), dp(2))
+        }
+        pageStats.addView(statsStatusTv)
+        statsContainer = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(4), dp(12), dp(16))
+        }
+        pageStats.addView(statsContainer)
+        fetchWorkbenchStats()
+    }
+
+    private fun fetchWorkbenchStats() {
+        val cloud = CloudSyncManager(requireContext())
+        val cfg = cloud.loadConfig()
+        if (!cloud.isConfigured(cfg)) {
+            Toast.makeText(requireContext(), "云同步未配置，无法下载工作台统计", Toast.LENGTH_SHORT).show()
+            return
+        }
+        setBusy(true, "📊 拉取工作台统计…")
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val res = cloud.downloadWorkbenchStats(cfg) { s ->
+                    requireActivity().runOnUiThread { statsStatusTv.text = s }
+                }
+                res.fold(
+                    onSuccess = { json ->
+                        withContext(Dispatchers.Main) {
+                            renderWorkbenchStats(json)
+                            setBusy(false, "✅ 统计已刷新")
+                        }
+                    },
+                    onFailure = { e ->
+                        withContext(Dispatchers.Main) {
+                            setBusy(false, "❌ 拉取失败: ${e.message?.take(40)}")
+                            val cached = java.io.File(requireContext().filesDir, "workbench_stats.json")
+                            if (cached.exists() && cached.length() > 0) {
+                                renderWorkbenchStats(cached.readText())
+                                setBusy(false, "✅ 显示上次缓存")
+                            } else {
+                                Toast.makeText(requireContext(), "拉取失败: ${e.message?.take(40)}", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                )
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { setBusy(false, "❌ ${e.message?.take(40)}") }
+            }
+        }
+    }
+
+    private fun renderWorkbenchStats(jsonText: String) {
+        val obj = JSONObject(jsonText)
+        statsContainer.removeAllViews()
+        fun section(title: String) {
+            statsContainer.addView(TextView(requireContext()).apply {
+                text = title; textSize = 14f; setTypeface(null, Typeface.BOLD)
+                setPadding(0, dp(10), 0, dp(4)); setTextColor(Color.parseColor("#1E88E5"))
+            })
+        }
+        fun line(t: String) {
+            statsContainer.addView(TextView(requireContext()).apply {
+                text = t; textSize = 12f; setPadding(dp(8), dp(2), dp(8), dp(2))
+            })
+        }
+        fun plText(o: JSONObject): String =
+            if (o.isNull("pl")) "∞(全赚)" else String.format("%.2f", o.optDouble("pl"))
+        fun statsTable(headers: List<String>, rows: List<List<String>>, colW: List<Int>): View {
+            val ctx = requireContext()
+            val hsv = HorizontalScrollView(ctx)
+            val table = TableLayout(ctx)
+            fun addRow(cells: List<String>, header: Boolean, bg: Int) {
+                val tr = TableRow(ctx)
+                cells.forEachIndexed { i, c ->
+                    val tv = TextView(ctx).apply {
+                        text = c; textSize = 11f
+                        setTypeface(null, if (header) Typeface.BOLD else Typeface.NORMAL)
+                        setTextColor(if (header) Color.WHITE else Color.parseColor("#212121"))
+                        setBackgroundColor(bg)
+                        gravity = Gravity.CENTER
+                        setPadding(dp(6), dp(4), dp(6), dp(4))
+                    }
+                    val w = if (i < colW.size) colW[i] else 72
+                    tr.addView(tv, TableRow.LayoutParams(dp(w), TableRow.LayoutParams.WRAP_CONTENT))
+                }
+                table.addView(tr)
+            }
+            addRow(headers, true, Color.parseColor("#1565C0"))
+            rows.forEachIndexed { idx, r ->
+                addRow(r, false, if (idx % 2 == 0) Color.WHITE else Color.parseColor("#EEF3F8"))
+            }
+            hsv.addView(table, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            return hsv
+        }
+        fun patrolBlock(row: JSONObject): View {
+            val block = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(4), dp(6), dp(4), dp(6))
+                setBackgroundColor(Color.parseColor("#F5F5F5"))
+            }
+            val name = row.optString("name", "?")
+            val code = row.optString("code", "")
+            val period = row.optString("period", "")
+            val asof = row.optString("asof", "")
+            val entry = row.optDouble("entry", 0.0)
+            val maxg = row.optDouble("max_gain%", Double.NaN)
+            val minlo = row.optDouble("min_lo", 0.0)
+            val maxdd = row.optDouble("max_dd%", Double.NaN)
+            val judge = row.optString("judge", "—")
+            val src = row.optString("src", "")
+            block.addView(TextView(requireContext()).apply {
+                text = String.format("%s(%s) [%s] 入选%s 价%.2f | 5日最高%s %s 最低%s(%s) src=%s",
+                    name, code, period, asof, entry,
+                    if (maxg.isNaN()) "—" else String.format("%+.1f%%", maxg), judge,
+                    if (minlo <= 0.0) "—" else String.format("%.2f", minlo),
+                    if (maxdd.isNaN()) "—" else String.format("%+.1f%%", maxdd), src)
+                textSize = 12f; setTypeface(null, Typeface.BOLD)
+                setPadding(dp(4), dp(2), dp(4), dp(2))
+            })
+            val days = row.optJSONArray("days")
+            val nDays = days?.length() ?: 0
+            val hsv = HorizontalScrollView(requireContext())
+            val dayRow = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL }
+            val barW = dp(56); val barH = dp(10)
+            for (k in 0 until 5) {
+                val cell = LinearLayout(requireContext()).apply {
+                    orientation = LinearLayout.VERTICAL; setPadding(dp(2), dp(2), dp(2), dp(2))
+                }
+                if (k < nDays && days != null) {
+                    val d = days.getJSONObject(k)
+                    val lo = d.optDouble("lo", 0.0)
+                    val hi = d.optDouble("hi", 0.0)
+                    val bar = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL }
+                    val (gw, rw) = if (hi > lo) {
+                        when {
+                            hi <= entry -> Pair(1f, 0f)
+                            lo >= entry -> Pair(0f, 1f)
+                            else -> Pair(((entry - lo) / (hi - lo)).toFloat(), ((hi - entry) / (hi - lo)).toFloat())
+                        }
+                    } else Pair(1f, 0f)
+                    if (gw > 0f) bar.addView(View(requireContext()).apply { setBackgroundColor(Color.parseColor("#2E7D32")) },
+                        LinearLayout.LayoutParams((barW * gw).toInt(), barH))
+                    if (rw > 0f) bar.addView(View(requireContext()).apply { setBackgroundColor(Color.parseColor("#C62828")) },
+                        LinearLayout.LayoutParams((barW * rw).toInt(), barH))
+                    cell.addView(bar, LinearLayout.LayoutParams(barW, barH))
+                    cell.addView(TextView(requireContext()).apply {
+                        text = String.format("D+%d\n%.2f~%.2f", k + 1, lo, hi)
+                        textSize = 9f; gravity = Gravity.CENTER
+                    })
+                } else {
+                    cell.addView(TextView(requireContext()).apply {
+                        text = String.format("D+%d\n—", k + 1); textSize = 9f; gravity = Gravity.CENTER
+                    })
+                }
+                dayRow.addView(cell, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            }
+            hsv.addView(dayRow)
+            block.addView(hsv)
+            return block
+        }
+
+        // 一、工作台各周期
+        section("一、工作台各周期（前向收益口径·三档）")
+        val bp = obj.optJSONArray("by_period")
+        if (bp != null) for (i in 0 until bp.length()) {
+            val o = bp.getJSONObject(i)
+            line("· " + o.optString("period") + "  N=" + o.optInt("n") +
+                "  赚率" + String.format("%.1f", o.optDouble("win%")) + "%" +
+                "  合格" + String.format("%.1f", o.optDouble("qual%")) + "%" +
+                "  盈亏比" + plText(o) +
+                "  均收益" + String.format("%.2f", o.optDouble("avg%")) + "%")
+        }
+        if (bp != null && bp.length() > 0) {
+            val items = (0 until bp.length()).map { i ->
+                val o = bp.getJSONObject(i)
+                BarItem(o.optString("period"), o.optDouble("win%").toFloat(),
+                    sub = "合格%.0f%%".format(o.optDouble("qual%")))
+            }
+            statsContainer.addView(StatsBarChart(requireContext(), items, title = "各周期赚率%"))
+        }
+        // 二、各账户持仓
+        section("二、各账户持仓（未实现浮盈口径）")
+        val ba = obj.optJSONArray("by_account")
+        if (ba != null) for (i in 0 until ba.length()) {
+            val o = ba.getJSONObject(i)
+            line("· " + o.optString("label") + "  持仓" + o.optInt("n") +
+                "  赚率" + String.format("%.1f", o.optDouble("win%")) + "%" +
+                "  合格" + String.format("%.1f", o.optDouble("qual%")) + "%" +
+                "  盈亏比" + plText(o) +
+                "  净" + String.format("%+.2f", o.optDouble("net%")) + "%" +
+                "（" + String.format("%+.2f", o.optDouble("net_abs") / 10000.0) + "万）")
+            val holdings = o.optJSONArray("holdings")
+            if (holdings != null) for (j in 0 until holdings.length()) {
+                val h = holdings.getJSONObject(j)
+                line("    - " + h.optString("name") + " " + String.format("%+.2f", h.optDouble("pnl%")) + "%")
+            }
+        }
+        if (ba != null && ba.length() > 0) {
+            val items = (0 until ba.length()).map { i ->
+                val o = ba.getJSONObject(i)
+                BarItem(o.optString("label"), o.optDouble("win%").toFloat(),
+                    sub = "盈亏比" + plText(o))
+            }
+            statsContainer.addView(StatsBarChart(requireContext(), items, title = "各账户赚率%"))
+        }
+        // 三、ETF/板块 埋伏
+        section("三、ETF/板块 埋伏")
+        val amb = obj.optJSONObject("ambush")
+        if (amb != null) {
+            val etf = amb.optJSONObject("etf"); val sec = amb.optJSONObject("sector")
+            line("· ETF埋伏: " + (if (etf != null) "N=" + etf.optInt("n") + " 赚率" + String.format("%.1f", etf.optDouble("win%")) + "% 盈亏比" + plText(etf) else "无数据"))
+            line("· 板块埋伏: " + (if (sec != null) "N=" + sec.optInt("n") + " 赚率" + String.format("%.1f", sec.optDouble("win%")) + "% 盈亏比" + plText(sec) else "无数据"))
+        }
+        // 四、推送格式（复用当日选股清单）
+        section("四、📤 当日选股推送（参考格式）")
+        val pushBtn = Button(requireContext()).apply {
+            text = "打开推送清单（当日选股）"
+            setOnClickListener { PcCandidatesDialog(requireContext()).show() }
+        }
+        statsContainer.addView(pushBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        line("（与「📋 PC 候选」同格式：主力成本/PE/PB/RSI/MACD/机构持仓…）")
+        // 四、📋 PC 候选推送表（APK 本地补算技术/估值；缺口列暂标"需基本面源"）
+        section("四、📋 PC 候选推送表（本地补算 RSI/SAR/MACD/BOLL/KDJ + PE/PB/市值/换手）")
+        val ctxPush = requireContext()
+        val pushBox = LinearLayout(ctxPush).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        statsContainer.addView(pushBox)
+        pushBox.addView(TextView(ctxPush).apply {
+            text = "加载中（拉取候选 + 本地补算技术/估值）…"
+            textSize = 12f; setTextColor(Color.parseColor("#90A4AE"))
+        })
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                PcBridgeClient.init(ctxPush)
+                val j = JSONObject(PcBridgeClient.fetchCandidates())
+                val groups = j.optJSONObject("groups") ?: JSONObject()
+                val cands = mutableListOf<JSONObject>()
+                for (p in listOf("短线", "中线", "长线")) {
+                    val arr = groups.optJSONArray(p) ?: org.json.JSONArray()
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        if (o.optString("period").isBlank()) o.put("period", p)
+                        cands.add(o)
+                    }
+                }
+                val prep = j.optJSONArray("prepared") ?: org.json.JSONArray()
+                for (i in 0 until prep.length()) cands.add(prep.getJSONObject(i))
+                if (cands.isEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        pushBox.removeAllViews()
+                        pushBox.addView(TextView(ctxPush).apply { text = "（暂无候选）"; textSize = 12f; setTextColor(Color.parseColor("#90A4AE")) })
+                    }
+                    return@launch
+                }
+                val codes = cands.map { it.optString("secid", "") }.filter { it.length >= 6 }
+                val items = StockDataService.enrich(ctxPush, codes)
+                val itemMap = items.associateBy { it.code }
+                val peMap = itemMap.mapValues { it.value.peRatio }
+                val fundMap = FundamentalFetcher.fetch(ctxPush, codes, peMap)
+                val techMap = cands.mapNotNull { c -> c.optString("secid", "") }.associateWith { code ->
+                    try { PickTechTable.buildRow(ctxPush, code, "", "") } catch (_: Exception) { null }
+                }
+                val headers = listOf("名称","代码","周期","板块","行业","共振","命中","PE静","PB","市值亿","换手%","现价","涨%","RSI6","SAR","MACD","BOLL%b","KDJ","OBV","距60高","均线","趋势","主力成本","营收%","净利%","ROE%","PEG")
+                val colW = listOf(84,72,44,56,72,44,56,52,44,56,48,60,48,44,72,92,60,84,80,56,52,108,72,52,52,48,44)
+                val rows = cands.map { c ->
+                    val code = c.optString("secid", "")
+                    val it = itemMap[code]
+                    val t = techMap[code]
+                    listOf(
+                        c.optString("name", "-"),
+                        code.removePrefix("sh").removePrefix("sz"),
+                        c.optString("period", ""),
+                        c.optString("board", ""),
+                        c.optString("industry", ""),
+                        "${(c.optDouble("ratio", 0.0) * 100).toInt()}%",
+                        "${c.optInt("pass", 0)}/${c.optInt("total", 0)}",
+                        if (it != null && it.peRatio > 0) String.format("%.1f", it.peRatio) else "—",
+                        if (it != null && it.pb > 0) String.format("%.2f", it.pb) else "—",
+                        if (it != null && it.marketCap > 0) String.format("%.0f", it.marketCap) else "—",
+                        if (it != null && it.turnoverRate > 0) String.format("%.2f", it.turnoverRate) else "—",
+                        if (it != null && it.price > 0) String.format("%.2f", it.price) else (t?.close?.let { v -> String.format("%.2f", v) } ?: "—"),
+                        if (it != null) String.format("%+.2f%%", it.changePct) else "—",
+                        t?.rsi6?.let { v -> String.format("%.0f", v) } ?: "—",
+                        t?.sar?.takeIf { s -> s.isNotBlank() } ?: "—",
+                        t?.macd?.takeIf { s -> s.isNotBlank() } ?: "—",
+                        t?.boll?.takeIf { s -> s.isNotBlank() } ?: "—",
+                        t?.kdj?.takeIf { s -> s.isNotBlank() } ?: "—",
+                        t?.obv?.takeIf { s -> s.isNotBlank() } ?: "—",
+                        if (t != null) String.format("%.1f", t.dd60) else "—",
+                        t?.dir ?: "—",
+                        t?.trend ?: "—",
+                        fundMap[code]?.mainCost?.let { String.format("%.2f", it) } ?: "—",
+                        fundMap[code]?.revenueYoy?.let { String.format("%+.1f%%", it) } ?: "—",
+                        fundMap[code]?.profitYoy?.let { String.format("%+.1f%%", it) } ?: "—",
+                        fundMap[code]?.roe?.let { String.format("%.1f%%", it) } ?: "—",
+                        fundMap[code]?.peg?.let { String.format("%.2f", it) } ?: "—"
+                    )
+                }
+                withContext(Dispatchers.Main) {
+                    pushBox.removeAllViews()
+                    pushBox.addView(statsTable(headers, rows, colW))
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    pushBox.removeAllViews()
+                    pushBox.addView(TextView(ctxPush).apply {
+                        text = "候选推送表加载失败：${e.message}"
+                        textSize = 12f; setTextColor(Color.parseColor("#E53935"))
+                    })
+                }
+            }
+        }
+        // 五、信号票巡诊
+        section("五、🔍 信号票巡诊（入选后 D+1~D+5）")
+        val patrolArr = obj.optJSONArray("patrol")
+        if (patrolArr != null && patrolArr.length() > 0) {
+            val headers = listOf("名称", "代码", "周期", "入选", "价", "5日最高", "最低", "最大回撤", "判", "源")
+            val colW = listOf(96, 64, 48, 72, 60, 72, 64, 72, 48, 56)
+            val rows = mutableListOf<List<String>>()
+            for (i in 0 until patrolArr.length()) {
+                val r = patrolArr.getJSONObject(i)
+                val maxg = r.optDouble("max_gain%", Double.NaN)
+                val minlo = r.optDouble("min_lo", 0.0)
+                val maxdd = r.optDouble("max_dd%", Double.NaN)
+                rows.add(listOf(
+                    r.optString("name", "?"), r.optString("code", ""), r.optString("period", ""),
+                    r.optString("asof", ""), String.format("%.2f", r.optDouble("entry", 0.0)),
+                    if (maxg.isNaN()) "—" else String.format("%+.1f%%", maxg),
+                    if (minlo <= 0.0) "—" else String.format("%.2f", minlo),
+                    if (maxdd.isNaN()) "—" else String.format("%+.1f%%", maxdd),
+                    r.optString("judge", "—"), r.optString("src", "")
+                ))
+            }
+            statsContainer.addView(statsTable(headers, rows, colW))
+        } else {
+            line("（暂无巡诊数据）")
+        }
+        line(String.format("（口径：赚率=收益≥%.2f%%笔/总笔；合格=收益≥%.2f%%笔/总笔（真实交易费≈盈亏平衡0.07%%，取整0.1%%含微滑点）；盈亏比=笔均(≥赚幅度)/|笔均(<合格幅度)|，不含胜率与仓位；净=按仓位加权的账户浮盈亏；前向窗口 超短3/短5/中10/长20；巡诊=D+1~D+5 日高低区间）",
+            obj.optDouble("th_win", 1.0), obj.optDouble("th_qual", 0.5)))
     }
 
     // ═══════════════ ⑫ 📦 JSON 数据导入（自工作台迁移） ═══════════════
@@ -1029,6 +1446,7 @@ class StrategyImportFragment : Fragment() {
     /** 按四周期逐周期回溯并落库 */
     private fun runBacktest() {
         val selected = FIT_PERIODS
+        val tradingDays = selectedWindow.coerceIn(1, 365)
         val eng = getEngine()
         setBusy(true, "⏳ 回溯中...")
         lifecycleScope.launch(Dispatchers.IO) {
@@ -1042,7 +1460,7 @@ class StrategyImportFragment : Fragment() {
                         continue
                     }
                     val backtestEngine = com.chin.stockanalysis.strategy.backtest.HistoricalBacktestEngine(requireContext())
-                    val report = backtestEngine.runHistoricalBacktest(strategies, tradingDays = 30)
+                    val report = backtestEngine.runHistoricalBacktest(strategies, tradingDays = tradingDays, targetDate = backtestStart.toString())
 
                     val today = LocalDate.now().toString()
                     val entities = report.strategyReports.map { r ->
@@ -1070,7 +1488,7 @@ class StrategyImportFragment : Fragment() {
                     }
                 }
                 sb.appendLine()
-                sb.appendLine("✅ 共落库 $totalSaved 条回溯结果（按周期分别保存）")
+                sb.appendLine("✅ 共落库 $totalSaved 条回溯结果（窗口 ${selectedWindow}日 @ ${backtestStart}，共 ${tradingDays} 日，按周期分别保存）")
                 withContext(Dispatchers.Main) {
                     setBusy(false, "✅ 回溯完成")
                     refreshResults()
@@ -1200,7 +1618,7 @@ class StrategyImportFragment : Fragment() {
 
                 sb.appendLine()
                 sb.appendLine("请结合以上数据，从以下角度给出可执行建议：")
-                sb.appendLine("1. 各周期（超短/短/中/长）策略的有效性对比与取舍")
+                sb.appendLine("1. 各周期（短/中/长）策略的有效性对比与取舍")
                 sb.appendLine("2. 当前市场环境下建议的仓位配置与周期侧重")
                 sb.appendLine("3. 需要注意的风险点与止损建议")
                 sb.appendLine("4. 是否需要调整或停用某周期表现较差的策略")
@@ -1261,13 +1679,8 @@ class StrategyImportFragment : Fragment() {
         else eng.getStrategies().filter { eng.isEnabled(it.id) }
 
     private fun setBusy(busy: Boolean, tip: String) {
-        if (busy) {
-            statusTv.text = tip
-            progressBar.visibility = View.VISIBLE
-        } else {
-            statusTv.text = ""
-            progressBar.visibility = View.GONE
-        }
+        if (::statusTv.isInitialized) statusTv.text = if (busy) tip else ""
+        if (::progressBar.isInitialized) progressBar.visibility = if (busy) View.VISIBLE else View.GONE
     }
 
     private fun showDialog(title: String, content: String) {
