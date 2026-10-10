@@ -247,6 +247,8 @@ external/**/*.tsbuildinfo
 external/**/dist/
 external/**/build/
 external/**/.git/
+# 运行时 SQLite 数据库（chat.db / -shm / -wal），运行时产物且可能含会话记录，不入库
+external/**/data/
 
 # temp/scratch (e.g. data/kline_store.json.tmp ~213MB)
 *.tmp
