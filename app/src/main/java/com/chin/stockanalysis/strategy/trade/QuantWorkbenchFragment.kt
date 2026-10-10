@@ -263,6 +263,11 @@ class QuantWorkbenchFragment : Fragment() {
                     QuantWorkbenchState.mainBoardOnly = checked
                 }
             })
+            // 2026-10-11 用户需求：行2「仅主板」右侧增加「一键建仓」，
+            // 点击执行 三周期 + ETF全景 + 埋伏 共 5 个 usecase（结果并入聚合结果窗）。
+            addView(makeTopActionButton("🚀一键建仓", "#E65100") {
+                runQuickBuildAll()
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)).apply { leftMargin = dp(8) })
         })
         // ── 行2：沪深300 门控 + 周期特征（随 Tab 切换，右对齐）──
         // 2026-09-16 用户需求：门控独占一行不再截断；原「💎 持仓6月-1年+ | 最多N只 | …」
@@ -666,6 +671,30 @@ class QuantWorkbenchFragment : Fragment() {
                 }
                 // 结果统一由「三周期聚合结果窗」展示，不再弹 Toast
                 Log.i(TAG, "一键建仓已触发 $triggered 个周期（${if (useCommon) "公共研判已完成" else "公共研判失败已回退完整流程"}），等待全部完成...")
+            }
+        }
+    }
+
+    /** 🚀 一键建仓（全量）= 三周期 + ETF全景 + 埋伏 共 5 个 usecase（2026-10-11）。
+     *  - 三周期：复用 runQuickBuild()（公共研判 + short/mid/long_term_period 并行 + ETF低吸结果）
+     *  - 追加：etf_ambush（ETF全景埋伏）+ sector_ambush（热门板块埋伏），与三周期并行跑
+     */
+    private fun runQuickBuildAll() {
+        if (QuantWorkbenchState.quickBuildActive) {
+            Log.w(TAG, "一键建仓仍在执行中，忽略重复点击")
+            return
+        }
+        runQuickBuild()
+        lifecycleScope.launch(Dispatchers.IO) {
+            val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+            for (uid in arrayOf("etf_ambush", "sector_ambush")) {
+                try {
+                    val res = com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader.run(uid, date)
+                    val payload = res.stageOutputs["n_ambush_exit"] as? org.json.JSONObject
+                    Log.i(TAG, "一键建仓·$uid: success=${res.success}, 结果=${if (payload != null) "已产出" else "无"}")
+                } catch (e: Exception) {
+                    Log.w(TAG, "一键建仓·$uid 执行失败: ${e.message}")
+                }
             }
         }
     }
