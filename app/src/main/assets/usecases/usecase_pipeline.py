@@ -148,7 +148,6 @@ def parse_pipeline(xml_path):
 
 
 USECASE_FILE = {
-    "ultra_short": "ultra_short_usecase.xml",
     "short": "short_term_usecase.xml",
     "short_term": "short_term_usecase.xml",
     "mid": "mid_term_usecase.xml",
@@ -543,7 +542,7 @@ def _holding_guard(ctx, node, inputs):
 # ──────────────────────────────────────────────────────────────────────────
 # 选股核心 node —— 桥接 smalltools 引擎
 # ──────────────────────────────────────────────────────────────────────────
-_PERIOD_TO_CN = {"ultra_short": "超短线", "short": "短线", "mid": "中线", "long": "长线"}
+_PERIOD_TO_CN = {"short": "短线", "mid": "中线", "long": "长线"}
 
 
 @register("candidate_pool")
@@ -618,7 +617,7 @@ def _xml_params(node, base_params):
 
 # usecase 周期 key -> smalltools PARAMS 键（原实现 mid/long 错误落到"短线"基线，
 # 导致中线/长线 DAG 回测参数错配。2026-09-04 修复按周期取对应 PARAMS。）
-_PERIOD_PARAM_KEY = {"ultra_short": "超短", "short": "短线", "mid": "中线", "long": "长线"}
+_PERIOD_PARAM_KEY = {"short": "短线", "mid": "中线", "long": "长线"}
 
 _TF_GUARD_MEMO = {}
 
@@ -657,7 +656,7 @@ def _signal_merge(ctx, node, inputs):
     （XML strict_selection config 覆盖 PARAMS，对齐 APK 六项严选参数）。
     """
     period = ctx.adaptive.get("period", "short")
-    mode = "ultra_short" if period == "ultra_short" else "short"
+    mode = "short"
     trend_follow_scan = _st("_trend_proto").trend_follow_scan
     bg = _st("backtest_guangmo")
     analyze_snaps, PARAMS = bg.analyze_snaps, bg.PARAMS
@@ -690,7 +689,7 @@ def _signal_merge(ctx, node, inputs):
             continue
         snaps[-1]["name"] = ctx.cache.get(cid, {}).get("name", "")
         try:
-            if ctx.direction == "BULLISH" and period in ("ultra_short", "short"):
+            if ctx.direction == "BULLISH" and period == "short":
                 res = trend_follow_scan(snaps, ctx.direction, mode)
                 passed = bool(res[0]) if isinstance(res, tuple) else bool(res)
                 if passed and (tf_guard[0] > 0 or tf_guard[1] > 0):
@@ -725,6 +724,74 @@ def _sector_boost(ctx, node, inputs):
     scored = ctx.get("n_merge") or []
     ctx.stage("n_boost", scored)
     return scored
+
+
+# ──────────────────────────────────────────────────────────────────────────
+# reversal_pick：反转形态加分（2026-10-10 新增，超短 usecase 删除后并入短线）
+#   与 APK Kotlin ReversalPickNode 同构（双端读取同一 pipeline XML 参数）。
+#   检测三类短线反转形态：急跌拉高 / 连8跌+缩量 / 连9跌，命中即对信号加分。
+#   作用对象：sector_boost 输出的 n_boost（=(cid, score) 列表），加分后重排，
+#   并同步覆写 n_merge，保证下游 strict_selection 拿到含反转加分的列表。
+# ──────────────────────────────────────────────────────────────────────────
+REVERSAL_BONUS = 15
+
+
+@register("reversal_pick")
+def _reversal_pick(ctx, node, inputs):
+    """反转形态加分：急跌拉高 / 连8跌+缩量 / 连9跌，命中即对信号加分。"""
+    scored = ctx.get("n_boost") or ctx.get("n_merge") or []
+    if not scored:
+        ctx.stage("n_boost", [])
+        ctx.stage("n_merge", [])
+        return []
+    out, det = [], {}
+    hit = 0
+    for cid, sc in scored:
+        snaps = [s for s in ctx.cache.get(cid, {}).get("snaps", []) if s["date"] <= ctx.asof]
+        bonus, tag = _reversal_score(snaps)
+        if bonus:
+            hit += 1
+            out.append((cid, min(100.0, sc + bonus)))
+            det[cid] = tag
+        else:
+            out.append((cid, sc))
+    out.sort(key=lambda x: -x[1])
+    ctx.stage("n_boost", out)
+    ctx.stage("n_merge", out)
+    if det:
+        ctx.stage("reversal_detail", det)
+    return out
+
+
+def _reversal_score(snaps):
+    """返回 (加分, 标签)；未命中返回 (0, "")。"""
+    if len(snaps) < 10:
+        return 0, ""
+    closes = [float(s["close"]) for s in snaps[-20:]]
+    vols = [float(s.get("volume") or 0) for s in snaps[-20:]]
+    down = 0
+    for i in range(len(closes) - 1, 0, -1):
+        if closes[i] < closes[i - 1]:
+            down += 1
+        else:
+            break
+    if down >= 8:
+        prev5 = vols[-6:-1]
+        ma5 = sum(prev5) / len(prev5) if prev5 else 1.0
+        vr = (vols[-1] / ma5) if ma5 > 0 else 1.0
+        if vr < 0.85:
+            return REVERSAL_BONUS, "连%d跌+缩量" % down
+    if down >= 9:
+        return REVERSAL_BONUS, "连%d跌" % down
+    w = closes[-12:]
+    low_val = min(w)
+    low_idx = w.index(low_val)
+    if low_idx >= 3:
+        drop = (w[low_idx] / w[low_idx - 3] - 1.0) * 100.0
+        reb = (w[-1] / w[low_idx] - 1.0) * 100.0
+        if drop <= -8.0 and reb >= 5.0:
+            return REVERSAL_BONUS, "急跌拉高"
+    return 0, ""
 
 
 # ──────────────────────────────────────────────────────────────────────────
@@ -1017,7 +1084,7 @@ def _base_position_guard(ctx, node, inputs):
     n_base_guard 被 bypass，中线/长线买入缺「打底仓」门控，打分与 APK 漂移
     （见 smalltools/_nodes_exec_report.py 的 bypass 清单）。
 
-    config：holdingPeriod = MID|SHORT|ULTRA_SHORT|LONG（默认 MID）
+    config：holdingPeriod = MID|SHORT|LONG（默认 MID）
     规则（与 APK 逐字一致，score 为合并池强度 0~100）：
       买入(>50) 且打底仓未就绪 → −20（LONG −30）
       买入 且 MA 粘合向上      → +12（LONG +20）
@@ -1505,7 +1572,7 @@ def _t1_auto_sell(ctx, node, inputs):
     cfg = node.config or {}
     sl = float(cfg.get("stopLossPct") or -3.0)
     tp = float(cfg.get("takeProfitPct") or 3.0)
-    type_kw = str(cfg.get("orderType") or "UltraShort")
+    type_kw = str(cfg.get("orderType") or "ShortTerm")
     force_t1 = str(cfg.get("forceT1") or "true").strip().lower() not in ("0", "false", "no", "off")
     asof = getattr(ctx, "asof", "") or ""
 
@@ -1921,9 +1988,8 @@ def _cross_day_aggregation(ctx, node, inputs):
             snaps = [dict(s) for s in snaps]
             snaps[-1]["name"] = (cache.get(cid) or {}).get("name", "")
             try:
-                if ctx.direction == "BULLISH" and period in ("ultra_short", "short"):
-                    res = tf_scan(snaps, ctx.direction,
-                                  "ultra_short" if period == "ultra_short" else "short")
+                if ctx.direction == "BULLISH" and period == "short":
+                    res = tf_scan(snaps, ctx.direction, "short")
                     ok = bool(res[0]) if isinstance(res, tuple) else bool(res)
                 else:
                     r = analyze_snaps(snaps, base, ctx.direction)
@@ -2319,7 +2385,7 @@ def _ancestral_adjust(snaps, hp):
     # 规则1 高开要跑
     gap = ((o_ / (prev.get("close") or 1)) - 1) if (prev.get("close") or 0) else 0.0
     if gap > 0.02 and c < o_:
-        pen = {"ULTRA_SHORT": -15, "SHORT": -10, "MID": -5}.get(hp, -3)
+        pen = {"SHORT": -10, "MID": -5}.get(hp, -3)
         adj += pen
         tags.append("高开要跑(%.1f%%高开收阴%d)" % (gap * 100, pen))
 
@@ -2331,7 +2397,7 @@ def _ancestral_adjust(snaps, hp):
 
     # 规则3 卖人声鼎沸时
     if high_pos and (turnover > 8.0 or (vol_ratio > 2.0 and abs(today_pct) < 1.0)):
-        pen = {"ULTRA_SHORT": -12, "SHORT": -15, "MID": -10}.get(hp, -8)
+        pen = {"SHORT": -15, "MID": -10}.get(hp, -8)
         adj += pen
         tags.append("卖人声鼎沸(高位+放量滞涨%d)" % pen)
 
@@ -2346,7 +2412,7 @@ def _ancestral_adjust(snaps, hp):
     # 规则5 高位利好=利空
     upper_shadow = (h_ - o_) > 2 * body and h_ > o_
     if high_pos and (today_pct > 3.0 or upper_shadow):
-        pen = {"ULTRA_SHORT": -10, "SHORT": -12, "MID": -15}.get(hp, -18)
+        pen = {"SHORT": -12, "MID": -15}.get(hp, -18)
         adj += pen
         reason = "大涨%.1f%%" % today_pct if today_pct > 3.0 else "长上影线"
         tags.append("高位利好=利空(%s%d)" % (reason, pen))
@@ -2360,11 +2426,11 @@ def _ancestral_adjust(snaps, hp):
     gain5 = (c / base5 - 1) * 100 if base5 > 0 else 0.0
     dd60 = (c / hi60 - 1) * 100 if hi60 > 0 else 0.0
     if gain5 >= 15.0:
-        pen = {"ULTRA_SHORT": -12, "SHORT": -10, "MID": -8}.get(hp, -5)
+        pen = {"SHORT": -10, "MID": -8}.get(hp, -5)
         adj += pen
         tags.append("不买竖(5日%.1f%%%d)" % (gain5, pen))
     elif (0.001 <= amp20 <= 8.0 and not high_pos) or (dd60 <= -12.0 and pos < 0.35):
-        bon = {"ULTRA_SHORT": 5, "SHORT": 6, "MID": 8}.get(hp, 10)
+        bon = {"SHORT": 6, "MID": 8}.get(hp, 10)
         adj += bon
         if dd60 <= -12.0 and pos < 0.35:
             tags.append("买坑(回撤%.1f%%+%d)" % (dd60, bon))
@@ -2375,39 +2441,39 @@ def _ancestral_adjust(snaps, hp):
     c1, c2, c3 = chg(len(snaps) - 1), chg(len(snaps) - 2), chg(len(snaps) - 3)
     cum3 = ((1 + c1 / 100) * (1 + c2 / 100) * (1 + c3 / 100) - 1) * 100
     if all(0.3 <= x <= 3.0 for x in (c1, c2, c3)) and cum3 <= 6.0:
-        bon = {"ULTRA_SHORT": 8, "SHORT": 8, "MID": 6}.get(hp, 5)
+        bon = {"SHORT": 8, "MID": 6}.get(hp, 5)
         adj += bon
         tags.append("连续小涨(3日%.1f%%+%d)" % (cum3, bon))
 
     # 规则8 连续大涨要离场
     big_up = sum(1 for x in (c1, c2, c3) if x >= 6.0)
     if cum3 >= 12.0 or big_up >= 2:
-        pen = {"ULTRA_SHORT": -15, "SHORT": -12, "MID": -10}.get(hp, -8)
+        pen = {"SHORT": -12, "MID": -10}.get(hp, -8)
         adj += pen
         tags.append("连续大涨(3日%.1f%%%d)" % (cum3, pen))
 
     # 规则9 大幅冲高易回踩
     rng_today = (h_ / l_ - 1) * 100 if l_ > 0 else 0.0
     if rng_today >= 7.0 and (h_ - max(o_, c)) > 2 * body:
-        pen = {"ULTRA_SHORT": -10, "SHORT": -8, "MID": -6}.get(hp, -5)
+        pen = {"SHORT": -8, "MID": -6}.get(hp, -5)
         adj += pen
         tags.append("冲高易回踩(振幅%.1f%%%d)" % (rng_today, pen))
 
     # 规则10 急跌无量是洗盘
     if today_pct <= -3.0 and vol_ratio < 0.8:
-        bon = {"ULTRA_SHORT": 8, "SHORT": 6, "MID": 4}.get(hp, 3)
+        bon = {"SHORT": 6, "MID": 4}.get(hp, 3)
         adj += bon
         tags.append("急跌无量=洗盘(%.1f%%缩量+%d)" % (today_pct, bon))
 
     # 规则11 缓跌放量立马撤
     if (-3.0 <= c1 <= -0.1) and (-3.0 <= c2 <= -0.1) and vol_ratio > 1.5:
-        pen = {"ULTRA_SHORT": -12, "SHORT": -12, "MID": -10}.get(hp, -8)
+        pen = {"SHORT": -12, "MID": -10}.get(hp, -8)
         adj += pen
         tags.append("缓跌放量撤(量比%.2f%d)" % (vol_ratio, pen))
 
     # 规则12 不挖深坑不大买
     if dd60 <= -20.0:
-        bon = {"ULTRA_SHORT": 4, "SHORT": 5, "MID": 6}.get(hp, 8)
+        bon = {"SHORT": 5, "MID": 6}.get(hp, 8)
         adj += bon
         tags.append("深坑大买(回撤%.1f%%+%d)" % (dd60, bon))
 
@@ -2416,7 +2482,7 @@ def _ancestral_adjust(snaps, hp):
     #   价格已触及/突破近 20 日高点，但当日量比 < 1.0（未放量）→ 大概率假突破，重罚。
     c_now = float(closes[-1] or 0)
     if hi20 > 0 and c_now >= hi20 * 0.995 and vol_ratio < 1.0:
-        pen = {"ULTRA_SHORT": -14, "SHORT": -12, "MID": -9}.get(hp, -7)
+        pen = {"SHORT": -12, "MID": -9}.get(hp, -7)
         adj += pen
         tags.append("突破不放量=假突破(量比%.2f%d)" % (vol_ratio, pen))
 
@@ -2425,7 +2491,7 @@ def _ancestral_adjust(snaps, hp):
     chg5 = ((c_now / closes[-6] - 1) * 100
             if len(closes) >= 6 and closes[-6] else 0.0)
     if chg5 >= 8.0 and vol_ratio < 0.85:
-        pen = {"ULTRA_SHORT": -10, "SHORT": -10, "MID": -8}.get(hp, -6)
+        pen = {"SHORT": -10, "MID": -8}.get(hp, -6)
         adj += pen
         tags.append("价涨量缩见顶预警(5日%.1f%%+%d)" % (chg5, pen))
 
@@ -4634,7 +4700,6 @@ def _etf_obv_text(closes, vols):
 
 # 周期 → (ATR 倍数, 移动止盈回撤%, 趋势均线, 固定比例止损%, 最高价参考窗口)
 _STOP_PROFILE = {
-    "ULTRA_SHORT": (1.5, 4.0, 20, 5.0, 20),
     "SHORT": (2.0, 6.0, 20, 8.0, 20),
     "MID": (2.5, 8.0, 60, 10.0, 40),
     "LONG": (3.0, 12.0, 120, 15.0, 60),
@@ -4746,7 +4811,7 @@ def _stop_loss_vote_node(ctx, node, inputs):
       ① ETF：`n_etf_signal`/`n_etf_exit` 的 {as_of, rows[]}（rows 里带 code）；
       ② 实仓：`ctx.get("n_rh_eval")` 或 `ctx.real_holdings`（[{code, cost/entry, shares}]）；
       ③ 打分链 `n_ai`/`n_idiom`/`n_ancestral`（仅算不落地，用于给候选附止损参考）。
-    config：target=auto|etf|holding|picks、period=ULTRA_SHORT|SHORT|MID|LONG（缺省取 ctx.adaptive）、
+    config：target=auto|etf|holding|picks、period=SHORT|MID|LONG（缺省取 ctx.adaptive）、
       marketState=auto、trailUp=true（棘轮）、sourceNode=上游节点 id（target=picks 时可指定）。
 
     输出：与输入同形的 dict，每行附 stop/stopPct/broken/action/momentum/surge，
@@ -7563,7 +7628,7 @@ if __name__ == "__main__":
     import json
     cache = json.load(open(_kline_store.store_path(),
                            encoding="utf-8"))
-    runner = UseCaseRunner("ultra_short", cache=cache, asof="2026-08-15", period="ultra_short")
+    runner = UseCaseRunner("short_term", cache=cache, asof="2026-08-15", period="short")
     res = runner.run()
     print("方向:", res["direction"])
     print("候选池:", len(res["candidates"]))

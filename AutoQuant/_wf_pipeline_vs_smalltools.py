@@ -2,7 +2,7 @@
 """
 回溯拟合对比：APK XML pipeline 引擎 vs smalltools 现有引擎。
 
-同数据（data/kline_store.json）、同窗口、同卖出规则，跑超短/短线选股 + 模拟交易，
+同数据（data/kline_store.json）、同窗口、同卖出规则，跑短线选股 + 模拟交易，
 对比两套引擎的胜率/收益/样本量，判断 APK 与 exe 同步后选股效果是否一致。
 
 用法：python -X utf8 _wf_pipeline_vs_smalltools.py
@@ -23,10 +23,9 @@ from screen_smalltools import screen_asof
 
 CACHE_FILE = _kline_store.store_path()
 WINDOW = ("2026-06-01", "2026-08-20")
-PERIOD_MAP = [("ultra_short", "超短线", "超短", 3),
-              ("short", "短线", "短线", 5)]
+PERIOD_MAP = [("short", "短线", "短线", 5)]
 # XML 周期 → (smalltools 中文周期, APK generate_orders maxHoldings)
-SELL_KEY = {"ultra_short": "超短线", "short": "短线"}
+SELL_KEY = {"short": "短线"}
 
 
 def _summary(label, trades):

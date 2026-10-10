@@ -210,10 +210,10 @@ interface StrategyTradeOrderDao {
 /**
  * ## 周期持有收益摘要实体
  *
- * 每次刷新持仓时，将各周期（超短/短/中/长线）的持有收益固化到此表。
+ * 每次刷新持仓时，将各周期（短/中/长线）的持有收益固化到此表。
  * 同一周期同一交易日只保留一条记录（REPLACE 策略）。
  *
- * @property periodType  周期类型（UltraShortQuant / ShortTermQuant / MidTermQuant / LongTermQuant）
+ * @property periodType  周期类型（ShortTermQuant / MidTermQuant / LongTermQuant）
  * @property tradeDate   交易日
  * @property holdingCount 持仓股票数量
  * @property totalCost   总买入成本

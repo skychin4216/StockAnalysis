@@ -30,11 +30,11 @@ START, END = "2025-08-15", "2026-08-15"
 CACHE = os.path.join("backtest_logs", "signal_cache_2025-08-15_2026-08-15.pkl")
 POOL = os.path.join("data", "cache", "reference_pools.pkl")
 DIV_CSV = os.path.join("data", "cache", "INDEX_DIV.csv")
-PERIODS = ["ultra_short", "short", "mid", "long"]
+PERIODS = ["short", "mid", "long"]
 CAPITAL = 1_000_000
 # 事后板块倾斜目标（一年板块涨幅榜前5，analysis_1y.md A2）
 TOP_SECTORS = {"光通信", "电网设备", "半导体", "存储", "PCB"}
-W_ALLOC = {"ultra_short": .25, "short": .5, "mid": .25, "long": 0.0}
+W_ALLOC = {"short": .5, "mid": .25, "long": 0.0}
 
 
 def build_pos_maps(uni):

@@ -6,11 +6,11 @@ package com.chin.stockanalysis.strategy.data
  * 在进入各周期 UseCase 之前，先对每只候选股做方向判断：
  * - [UPTREND] / [DOWNTREND]：均线多头/空头排列决定的趋势方向
  * - [ACCUMULATION]：均线粘合横盘蓄势（中线/长线最爱的形态）
- * - [BREAKOUT]：粘合后放量突破（短线/超短线起爆点）
+ * - [BREAKOUT]：粘合后放量突破（短线起爆点）
  * - [OSCILLATION]：区间震荡，方向不明（中线/长线观望）
  *
  * 周期路由建议：
- * - 超短/短线：BREAKOUT > UPTREND（追强势）
+ * - 短线：BREAKOUT > UPTREND（追强势）
  * - 中线/长线：ACCUMULATION > UPTREND（买蓄势/趋势），DOWNTREND/OSCILLATION 不参与
  */
 enum class IndividualDirection(val cn: String) {

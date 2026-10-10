@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 """卖出引擎：移植自 StockAnalysis 的 AutoSellEngine。
 
-10 条卖出规则按紧急度短路判定，支持四周期参数差异（豆包完全交易系统风控 2026-08）：
-- 超短（1-3日）：止损 -5% / 止盈 3-7% 分批，到期强制清仓
+10 条卖出规则按紧急度短路判定，支持三周期参数差异（豆包完全交易系统风控 2026-08）：
 - 短波（3-15日）：止损 -6.5%（豆包6-7%）/ 止盈 8-15% 分批
 - 中线（1-6月）：兜底止损 -10%（跌破60周均线清仓）/ 止盈新高分批
 - 长线（6月-3年）：兜底 -25%，仅突发利空才卖
@@ -20,7 +19,6 @@ import pandas as pd
 HARD_STOP_LOSS_PCT = -8.0          # 硬止损 %（被分周期豆包值覆盖）
 SHORT_STOP_PCT = -6.5              # 短线止损 6-7%（豆包）
 MID_STOP_PCT = -10.0               # 中线兜底止损（豆包：跌破60周均线清仓兜底）
-ULTRA_STOP_PCT = -5.0              # 超短止损（豆包5%）
 MAX_DRAWDOWN_PCT = -12.0           # 高点回撤止损 %
 TIME_FORCE_CLOSE_DAYS = 10         # 持仓超过 N 天且无进展
 CHANDELIER_ATR_MULT = 3.0          # 吊灯 ATR 倍数
@@ -70,15 +68,12 @@ class AutoSellEngine:
                  adaptive_stop_loss: Optional[float] = None):
         """
         Args:
-            period: ultra_short / short / mid / long
+            period: short / mid / long
             adaptive_stop_loss: 大盘自适应硬止损（小数，如 -0.05）；None 用默认。
         """
         self.period = period
         if period == "long":
             self.hard_stop_pct = -25.0
-        elif period == "ultra_short":
-            self.hard_stop_pct = ULTRA_STOP_PCT
-            self.take_profit_pct = 3.0          # 豆包止盈 3-7% 分批（见 _tp_tiers）
         elif period == "mid":
             self.hard_stop_pct = MID_STOP_PCT
         elif period == "short":
@@ -103,22 +98,6 @@ class AutoSellEngine:
         # 峰值窗口：从入场日起算（持仓天数+1 根，上限30）。
         # 若用固定 tail(30)，买入回调股当日就会因"入场前已存在的回撤"触发峰值类止损。
         peak_n = min(max(pos.holding_days + 1, 1), 30)
-
-        # 超短线 T+1：到期强制清仓；止损-5%/止盈3-7%分批（豆包）
-        if self.period == "ultra_short":
-            if pos.holding_days >= 1:
-                return SellDecision("SELL", 1.0, "T+1到期",
-                                    "超短线T+1到期，次日集合竞价强制清仓", 10)
-            if profit_pct <= self.hard_stop_pct:
-                return SellDecision("SELL", 1.0, "硬止损",
-                                    f"亏损{profit_pct:.1f}%≤{self.hard_stop_pct}%", 10)
-            if profit_pct >= 7.0:
-                return SellDecision("SELL", 1.0, "止盈",
-                                    f"盈利{profit_pct:.1f}%≥7%，清仓", 9)
-            if profit_pct >= self.take_profit_pct:
-                return SellDecision("REDUCE", 0.5, "止盈",
-                                    f"盈利{profit_pct:.1f}%∈[3%,7%)，减半仓", 9)
-            return SellDecision("HOLD", 0, "", "超短线持有中", 0)
 
         # 长线：只在突发利空才卖（3日累计需持仓≥3天，避免入场前跌幅误杀）
         if self.period == "long":

@@ -165,7 +165,7 @@ def build_state_map(cache, all_dates, date_to_idx, since="2024-01-01"):
                  for s in ("sh000001", "sz399001", "sz399006")}
     return {d: market_state(idx_snaps, d, all_dates, date_to_idx)
             for d in all_dates if d >= since}
-SELL_KEY = {"ultra_short": "超短线", "short": "短线"}
+SELL_KEY = {"short": "短线"}
 
 STRICT_SPACE = {
     "convergenceThreshold": [2.0, 2.5, 3.0, 3.5, 4.0],
@@ -226,7 +226,7 @@ def _ms_state(idx_snaps, asof, all_dates, date_to_idx):
 
 
 def _base_params(period):
-    return PARAMS.get("超短" if period == "ultra_short" else "短线", PARAMS["短线"])
+    return PARAMS.get("短线", PARAMS["短线"])
 
 
 def _stock_snaps(cid, cache, all_dates, date_to_idx, asof):
@@ -274,7 +274,7 @@ def candidate_pool(cache, all_dates, date_to_idx, asof, period):
     if key in _cand_cache:
         return _cand_cache[key]
     from _pool_filters import extra_filter
-    cn = {"ultra_short": "超短线", "short": "短线"}[period]
+    cn = {"short": "短线"}[period]
     pool = []
     for cid, ent in cache.items():
         if cid.startswith(("sh000", "sz399", "sh880", "bj")) or len(ent.get("snaps", [])) < 20:
@@ -321,7 +321,7 @@ def apply_strict(cfg, strict):
 
 
 _ENV_PFX = {"震荡": "oscillation", "牛市": "bullish", "熊市": "bearish"}
-_PERIOD_PFX = {"ultra_short": "ultra_short", "short": "short_term"}
+_PERIOD_PFX = {"short": "short_term"}
 _xml_base_cache = {}
 
 
@@ -358,7 +358,7 @@ def _xml_strict_base(period, phase):
 
 def scan_day(cache, all_dates, date_to_idx, asof, period, state,
              strict, tf_cfg, top_n=3, env_base=None):
-    max_hold = {"ultra_short": 3, "short": 5}[period]
+    max_hold = {"short": 5}[period]
     take = max(top_n, 1)
     base = apply_strict(env_base or _base_params(period), strict)
     guard_chg = float(tf_cfg.get("guard_chg", 0.0))
@@ -370,7 +370,7 @@ def scan_day(cache, all_dates, date_to_idx, asof, period, state,
             continue
         snaps[-1]["name"] = cache[cid].get("name", "")
         try:
-            if state == "BULLISH" and period in ("ultra_short", "short"):
+            if state == "BULLISH" and period == "short":
                 res = trend_follow_scan(snaps, state, period)
                 passed = bool(res[0]) if isinstance(res, tuple) else bool(res)
                 if passed and (guard_chg > 0 or guard_vr > 0):
@@ -532,7 +532,7 @@ def _flush_saved(save_path, best_all):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", action="store_true", help="写回 XML pipeline")
-    ap.add_argument("--period", default=None, choices=["ultra_short", "short"])
+    ap.add_argument("--period", default=None, choices=["short"])
     ap.add_argument("--iters", type=int, default=200, help="每阶段随机搜索次数")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--workers", type=int, default=0,
@@ -574,7 +574,7 @@ def main():
     if args.save and os.path.exists(args.save):
         print("已加载历史最优: %s" % args.save)
 
-    periods = [args.period] if args.period else ["ultra_short", "short"]
+    periods = [args.period] if args.period else ["short"]
     phases_sel = [args.phase] if args.phase else list(PHASES)
     base_strict = {
         "convergenceThreshold": 3.5, "volumeBreakoutRatio": 1.5,
@@ -736,7 +736,7 @@ def _set_xml_strict(xml_path, strict, param_keys):
 
 
 def write_back(best_all):
-    period_map = {"ultra_short": "ultra_short", "short": "short_term"}
+    period_map = {"short": "short_term"}
     env_map = {"震荡": "oscillation", "牛市": "bullish", "熊市": "bearish"}
     param_keys = ["convergenceThreshold", "volumeBreakoutRatio", "minChangePct",
                   "minDrawdownPct", "minPassCount", "requireThreeDayConfirm",
@@ -776,7 +776,7 @@ def write_back(best_all):
                 pj = json.load(f)
         except (OSError, ValueError):
             pj = {}
-        tf_key = "超短" if period == "ultra_short" else "短线"
+        tf_key = "短线"
         tf_cfg = None
         if bp_n:
             tf_cfg = bp_n["tf"]

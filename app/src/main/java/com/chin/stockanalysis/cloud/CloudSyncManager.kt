@@ -72,7 +72,8 @@ class CloudSyncManager(private val context: Context) {
         val candidatesKey: String,
         val focusKey: String,
         val quantKey: String,
-        val sectorFlowKey: String
+        val sectorFlowKey: String,
+        val downStreakKey: String
     )
 
     /** 读取 cloud_sync 配置 */
@@ -88,7 +89,8 @@ class CloudSyncManager(private val context: Context) {
         candidatesKey = DataConfig.get("cloud_sync.candidates_key", "stockanalysis/quant/candidates.json"),
         focusKey = DataConfig.get("cloud_sync.focus_key", "stockanalysis/focus/user_focus_sectors.json"),
         quantKey = DataConfig.get("cloud_sync.quant_key", "stockanalysis/quant/quant_holdings.json"),
-        sectorFlowKey = DataConfig.get("cloud_sync.sector_flow_key", "stockanalysis/quant/sector_flow_daily.json")
+        sectorFlowKey = DataConfig.get("cloud_sync.sector_flow_key", "stockanalysis/quant/sector_flow_daily.json"),
+        downStreakKey = DataConfig.get("cloud_sync.down_streak_key", "stockanalysis/quant/_down_streak_picks.json")
     )
 
     fun isConfigured(cfg: CloudConfig): Boolean =
@@ -506,10 +508,62 @@ class CloudSyncManager(private val context: Context) {
                     onStatus("PC 候选下载成功 ✓")
                     // 2026-09-27 顺带拉取 PC 固化的板块资金流时序（与候选同源，piggyback，失败不阻断）
                     try { downloadSectorFlowFile(cfg, onStatus) } catch (e: Exception) { onStatus("板块资金流同步跳过: ${e.message}") }
+                    // 2026-10-10 顺带拉取 PC 生成的连跌榜（与候选同源，piggyback，失败不阻断）
+                    try { downloadDownStreakFile(cfg, onStatus) } catch (e: Exception) { onStatus("连跌榜同步跳过: ${e.message}") }
                     Result.success(jsonText)
                 }
             } catch (e: Exception) {
                 onStatus("候选下载失败: ${e.message}")
+                Result.failure(e)
+            }
+        }
+
+    /** 从 COS 下载工作台统计（workbench_stats.json），落盘并返回 JSON 文本。点4 2026-10-08。 */
+    suspend fun downloadWorkbenchStats(cfg: CloudConfig, onStatus: (String) -> Unit = {}): Result<String> =
+        withContext(Dispatchers.IO) {
+            if (cfg.bucket.isBlank()) {
+                return@withContext Result.failure(IllegalStateException("云同步未配置（bucket 缺失）"))
+            }
+            onStatus("正在下载工作台统计…")
+            try {
+                val key = "workbench_stats.json"
+                val url = "https://${cfg.bucket}.cos.${cfg.region}.myqcloud.com/$key"
+                val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
+                val now = System.currentTimeMillis() / 1000
+                val end = now + 600
+                val auth = CosSigner.sign(
+                    secretId = cfg.secretId,
+                    secretKey = cfg.secretKey,
+                    method = "get",
+                    uriPathname = "/$key",
+                    httpParameters = emptyMap(),
+                    httpHeaders = mapOf("host" to host),
+                    startTime = now,
+                    endTime = end
+                )
+                val request = Request.Builder()
+                    .url(url)
+                    .get()
+                    .header("Authorization", auth)
+                    .header("Host", host)
+                    .build()
+                client.newCall(request).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        onStatus("统计下载失败: HTTP ${resp.code}")
+                        return@withContext Result.failure(RuntimeException("下载工作台统计失败 HTTP ${resp.code}"))
+                    }
+                    val jsonText = resp.body?.string() ?: ""
+                    if (jsonText.isBlank()) {
+                        onStatus("统计文件为空")
+                        return@withContext Result.failure(RuntimeException("工作台统计文件为空"))
+                    }
+                    val file = java.io.File(context.filesDir, "workbench_stats.json")
+                    file.writeText(jsonText)
+                    onStatus("工作台统计下载成功 ✓")
+                    Result.success(jsonText)
+                }
+            } catch (e: Exception) {
+                onStatus("统计下载失败: ${e.message}")
                 Result.failure(e)
             }
         }
@@ -533,6 +587,28 @@ class CloudSyncManager(private val context: Context) {
             if (txt.isBlank()) { onStatus("板块资金流文件为空"); return }
             java.io.File(context.filesDir, "sector_flow_daily.json").writeText(txt)
             onStatus("板块资金流已同步 ✓")
+        }
+    }
+
+    /** 2026-10-10：顺带拉取 PC 生成的连跌榜（stockanalysis/quant/_down_streak_picks.json），落盘供 SectorAmbushFragment 模式3 展示。失败不阻断主流程。 */
+    private fun downloadDownStreakFile(cfg: CloudConfig, onStatus: (String) -> Unit) {
+        if (cfg.downStreakKey.isBlank()) return
+        val url = "https://${cfg.bucket}.cos.${cfg.region}.myqcloud.com/${cfg.downStreakKey}"
+        val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
+        val now = System.currentTimeMillis() / 1000
+        val auth = CosSigner.sign(
+            secretId = cfg.secretId, secretKey = cfg.secretKey, method = "get",
+            uriPathname = "/${cfg.downStreakKey}", httpParameters = emptyMap(),
+            httpHeaders = mapOf("host" to host), startTime = now, endTime = now + 600
+        )
+        val request = Request.Builder().url(url).get()
+            .header("Authorization", auth).header("Host", host).build()
+        client.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) { onStatus("连跌榜拉取失败: HTTP ${resp.code}"); return }
+            val txt = resp.body?.string() ?: ""
+            if (txt.isBlank()) { onStatus("连跌榜文件为空"); return }
+            java.io.File(context.filesDir, "_down_streak_picks.json").writeText(txt)
+            onStatus("连跌榜已同步 ✓")
         }
     }
 
@@ -628,7 +704,6 @@ class CloudSyncManager(private val context: Context) {
         "短线" -> "ShortTermQuant"
         "中线" -> "MidTermQuant"
         "长线" -> "LongTermQuant"
-        "超短" -> "UltraShortQuant"
         else -> "ShortTermQuant"
     }
 
@@ -864,6 +939,8 @@ class CloudSyncManager(private val context: Context) {
                     put("target_price", r.targetPrice)
                     put("quantity", r.quantity)
                     put("expected_profit_pct", r.expectedProfitPct)
+                    put("range_pos", r.rangePos ?: JSONObject.NULL)
+                    put("range_timing", r.rangeTiming ?: "")
                     put("status", r.status)
                     put("reason", r.reason)
                 })
@@ -925,7 +1002,7 @@ class CloudSyncManager(private val context: Context) {
 
     companion object {
         private const val TAG = "CloudSyncManager"
-        private val PERIODS = listOf("UltraShortQuant", "ShortTermQuant", "MidTermQuant", "LongTermQuant")
+        private val PERIODS = listOf("ShortTermQuant", "MidTermQuant", "LongTermQuant")
         /** 持仓编辑自动 force 上传的节流时间戳（60s 内多次编辑只传最后一次触发的包） */
         private var lastAutoSyncAt = 0L
 

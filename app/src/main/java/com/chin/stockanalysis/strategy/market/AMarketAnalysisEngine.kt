@@ -330,12 +330,12 @@ object AMarketAnalysisEngine {
         streakRisk: String = "LOW", vpDivergence: Boolean = false
     ): Pair<HoldingPeriod, Int> {
         // 优先级0：连涨极值 + 量价背离 → 强制降仓
-        if (streakRisk == "EXTREME") return HoldingPeriod.ULTRA_SHORT to 10
-        if (streakRisk == "HIGH" && vpDivergence) return HoldingPeriod.ULTRA_SHORT to 15
+        if (streakRisk == "EXTREME") return HoldingPeriod.SHORT to 10
+        if (streakRisk == "HIGH" && vpDivergence) return HoldingPeriod.SHORT to 15
 
         // 优先级1：系统性风险
-        if (isTop && volumeStatus == "放量") return HoldingPeriod.ULTRA_SHORT to 10
-        if (marketTemp == "冰点") return HoldingPeriod.ULTRA_SHORT to 10
+        if (isTop && volumeStatus == "放量") return HoldingPeriod.SHORT to 10
+        if (marketTemp == "冰点") return HoldingPeriod.SHORT to 10
         // 沸腾极值：即使趋势向好也要控制仓位
         if (marketTemp == "沸腾" && streakRisk != "LOW") return HoldingPeriod.SHORT to 25
 

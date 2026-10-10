@@ -8,7 +8,7 @@ import com.chin.stockanalysis.stock.database.StockDatabase
  *
  * 与 smalltool 口径一致，全部通过 app_config.json `poolFilter` 区块开关：
  * - stickyHardPeriods：③ 粘合持续 硬性（中线默认，消灭"瞬间收敛"假粘合）
- * - shortHardPeriods ：② 多头排列 + ⑬ 三日不新低 硬性（超短/短线默认）
+ * - shortHardPeriods ：② 多头排列 + ⑬ 三日不新低 硬性（短线默认）
  * - sectorPeriods    ：板块代理过滤（行业近20日平均涨幅 < sectorThreshold 剔除；长线豁免）
  * - passCountOverride：按周期提高 minPassCount 门槛（如 短线 7 / 中线 7）
  *
@@ -27,11 +27,11 @@ object EnhancedPoolFilter {
 
     /** 多头排列+三日不新低硬性的周期集合 */
     fun shortHardPeriods(): Set<String> =
-        parseSet(DataConfig.get("poolFilter.shortHardPeriods", ""), setOf("超短线", "短线"))
+        parseSet(DataConfig.get("poolFilter.shortHardPeriods", ""), setOf("短线"))
 
     /** 板块代理过滤的周期集合（长线默认豁免） */
     fun sectorPeriods(): Set<String> =
-        parseSet(DataConfig.get("poolFilter.sectorPeriods", ""), setOf("超短线", "短线", "中线"))
+        parseSet(DataConfig.get("poolFilter.sectorPeriods", ""), setOf("短线", "中线"))
 
     /** 板块过滤阈值：行业近20日平均涨幅低于该值（%）剔除 */
     fun sectorThreshold(): Double =

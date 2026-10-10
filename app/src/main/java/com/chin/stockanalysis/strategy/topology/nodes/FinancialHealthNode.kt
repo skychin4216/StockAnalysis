@@ -32,7 +32,7 @@ class FinancialHealthNode(
     private val minScore: Int = 60,
     private val maxDebtRatio: Double = 70.0,
     // 2026-09-29 新增：veto=false → 软模式。未过闸者**不剔除**，只 -penalty 降权保留，
-    // 让下游 n_ai 自行排序。原因：本节点紧贴 n_ai 前一跳，硬排雷在超短/短线周期里
+    // 让下游 n_ai 自行排序。原因：本节点紧贴 n_ai 前一跳，硬排雷在短线周期里
     // 基本面几乎无预测力却会误杀（与 d5_gate 同一类问题：硬否决丢掉的反而更好）。
     private val penalty: Double = 0.0,
     private val veto: Boolean = true

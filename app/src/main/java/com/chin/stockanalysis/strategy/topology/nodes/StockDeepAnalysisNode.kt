@@ -11,7 +11,7 @@ import com.chin.stockanalysis.strategy.topology.core.PipelineContext
  *
  * 豆包体系「个股深度分析」useCase 的核心节点：
  * 读取 stageOutputs["n_target"]（目标个股代码，由调用方 seed 注入），
- * 对当前个股执行超短/短/中/长 四周期深度打分（纯本地 [PeriodDeepAnalysisRunner]），
+ * 对当前个股执行短/中/长 四周期深度打分（纯本地 [PeriodDeepAnalysisRunner]），
  * 并将公共研判层产出的大盘方向（n_adaptive）与风格环境（n_style_rotation）拼接进报告头部。
  *
  * XML 用法：`<node module="stock_deep_analysis" />`

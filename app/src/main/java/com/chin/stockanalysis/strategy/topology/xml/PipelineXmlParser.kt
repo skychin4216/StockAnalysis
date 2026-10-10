@@ -273,7 +273,7 @@ object PipelineXmlParser {
         /**
          * 引用一个 Pipeline XML 文件。
          *
-         * @param ifCondition 可选条件表达式，如 `${n_style_rotation}.suggestedPeriod == 'ultra_short'`。
+         * @param ifCondition 可选条件表达式，如 `${n_style_rotation}.suggestedPeriod == 'short'`。
          * 为空表示无条件；条件不满足时该 Pipeline 将被跳过不执行。
          */
         data class pipeline(

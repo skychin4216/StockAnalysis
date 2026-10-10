@@ -3,11 +3,17 @@ package com.chin.stockanalysis.strategy.trade
 import android.content.Context
 import android.util.Log
 import com.chin.stockanalysis.stock.StockRealtime
+import com.chin.stockanalysis.stock.data.StockDataSourceFactory
 import com.chin.stockanalysis.notification.TradeNotifier
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.backtest.BacktestParamsLoader
 import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
+import com.chin.stockanalysis.config.DataModes
 import kotlin.math.abs
+import java.time.LocalDate
+
+/** 做T板块闸：板块当日跌幅≤此值(%)时禁止正T低吸（避免接飞刀） */
+private const val TT_SECTOR_WEAK_PCT = -2.0
 
 /**
  * 开盘缺口做T决策（2026-09-25 新增）
@@ -155,10 +161,27 @@ class TTradeEngine(private val context: Context) {
      * @param periodType 周期类型
      * @return 做T信号列表
      */
+    /**
+     * 板块闸：取该票所属板块当日涨跌幅最差者（实时板块涨跌，非日K）。
+     * 板块弱势时做T 禁止正T低吸（避免接飞刀）。
+     */
+    private suspend fun getSectorChangePctFor(code: String): Double? = try {
+        val db = StockDatabase.getInstance(context)
+        val date = LocalDate.now().toString()
+        val nameToChg = db.sectorDailyRecordDao().getByDate(date)
+            .associate { it.sectorName to it.changePct }
+        if (nameToChg.isEmpty()) null
+        else {
+            val chgs = db.sectorStockDao().getSectorNamesByStockCode(code).mapNotNull { nameToChg[it] }
+            if (chgs.isEmpty()) null else chgs.minOrNull()
+        }
+    } catch (_: Exception) { null }
+
     suspend fun generateSignals(
         stockCode: String,
         basePositionQty: Int,
-        periodType: String
+        periodType: String,
+        realtime: StockRealtime? = null
     ): List<TTradeSignal> {
         // 做T阈值参数（PC 端 walk-forward 拟合，见 backtest_params.json t_trade 区块）
         val p = com.chin.stockanalysis.strategy.backtest.BacktestParamsLoader
@@ -178,6 +201,16 @@ class TTradeEngine(private val context: Context) {
         val signals = mutableListOf<TTradeSignal>()
         val latest = snaps.last()
         val stockName = latest.name
+
+        // ── v6 模式驱动实时价（2026-10-09）：realtime 由调用方传入(日内流水线已持有)时优先；
+        //    否则按全局模式自取——LIVE→券商api(禁止回退)，BACKTEST→离线快照（模拟回溯接离线接口）──
+        val rt = realtime ?: DataModes.resolveRealtime(stockCode, latest.close, latest.volume)
+        val curPrice = rt.price
+        val curVol = rt.volume
+        val sectorChg = getSectorChangePctFor(stockCode)
+        val sectorWeak = sectorChg != null && sectorChg <= TT_SECTOR_WEAK_PCT
+        if (DataModes.isLive()) Log.i("TTradeEngine", "做T实时价(券商) ${stockCode}: price=${"%.2f".format(curPrice)} 板块闸=${"%.2f".format(sectorChg ?: 999.0)}%")
+        else Log.i("TTradeEngine", "做T实时价(离线快照) ${stockCode}: price=${"%.2f".format(curPrice)}")
 
         // ── 基础均线和价位 ──
         val ma5 = snaps.takeLast(5).map { it.close }.average()
@@ -201,8 +234,8 @@ class TTradeEngine(private val context: Context) {
         val highZoneLow = zoneHighAvg
         val highZoneHigh = zoneHighMax
         // 当前价是否落入区间（含约 0.5% 缓冲）
-        val inLowZone = latest.close in lowZoneLow..(lowZoneHigh * 1.01)
-        val inHighZone = latest.close in (highZoneLow * 0.99)..highZoneHigh
+        val inLowZone = curPrice in lowZoneLow..(lowZoneHigh * 1.01)
+        val inHighZone = curPrice in (highZoneLow * 0.99)..highZoneHigh
 
         // 支撑位和阻力位（系数来自 PC 拟合参数）
         val supportPrice = listOf(recentLow, ma5 * p.supportMa5Factor, ma10 * p.supportMa10Factor).maxOrNull() ?: latest.close
@@ -212,7 +245,7 @@ class TTradeEngine(private val context: Context) {
         val closes = snaps.map { it.close }
         val rsi = com.chin.stockanalysis.strategy.analysis.RsiCalculator.compute(closes)
         val vol5 = snaps.takeLast(5).map { it.volume }.average()
-        val volumeRatio = if (vol5 > 0) latest.volume / vol5 else 1.0
+        val volumeRatio = if (vol5 > 0) curVol / vol5 else 1.0
 
         // K线形态检测
         val patterns = com.chin.stockanalysis.strategy.analysis.CandlePatternDetector.detect(snaps)
@@ -400,7 +433,46 @@ class TTradeEngine(private val context: Context) {
             }
         }
 
+        // 板块弱势时禁止正T（低吸接刀），反T/高抛不受影响
+        if (sectorWeak) {
+            val removed = signals.filter { it.signalType == TTradeType.T_BUY }
+            signals.removeAll(removed)
+            if (removed.isNotEmpty())
+                Log.i("TTradeEngine", "板块弱势(${"%.2f".format(sectorChg)}%)→抑制 ${removed.size} 个正T信号 ${stockCode}")
+        }
+
         return signals
+    }
+
+    /**
+     * 做T vs 全卖 统一裁决（2026-10-09）：AutoSellEngine 卖出前应先用此方法判断。
+     * 原则：安全优先——破位/硬止损强制 FullSell；否则高位反T(RT_SELL)走 DoTSell（部分高抛回落买回，非清仓），
+     * 低位正T(T_BUY)走 DoTBuy（部分低吸反弹卖回）；都不是则 Hold。
+     */
+    sealed interface TradeDecision {
+        object DoTSell : TradeDecision   // 反T：部分高抛，待回落买回（不是清仓）
+        object DoTBuy : TradeDecision    // 正T：部分低吸，待反弹卖回
+        object FullSell : TradeDecision  // 破位/硬止损 → 全卖退出
+        object Hold : TradeDecision      // 不做T也不卖
+    }
+
+    suspend fun decide(
+        stockCode: String,
+        basePositionQty: Int,
+        periodType: String,
+        realtime: StockRealtime?,
+        hardStop: Boolean = false
+    ): TradeDecision {
+        if (realtime == null) return TradeDecision.Hold
+        if (hardStop) return TradeDecision.FullSell
+        val sigs = generateSignals(stockCode, basePositionQty, periodType, realtime)
+        val hasTSell = sigs.any { it.signalType == TTradeType.RT_SELL }
+        val hasTBuy = sigs.any { it.signalType == TTradeType.T_BUY }
+        return when {
+            hasTSell -> TradeDecision.DoTSell
+            hasTBuy -> TradeDecision.DoTBuy
+            else -> TradeDecision.Hold
+        }
     }
 
     /**
@@ -541,6 +613,15 @@ class TTradeEngine(private val context: Context) {
                     confidence = conf
                 )
             )
+        }
+
+        // 板块闸：板块弱势时禁止正T低吸（避免接飞刀），反T/高抛不受影响
+        val sChg = getSectorChangePctFor(stockCode)
+        if (sChg != null && sChg <= TT_SECTOR_WEAK_PCT) {
+            val removed = signals.filter { it.signalType == TTradeType.T_BUY }
+            signals.removeAll(removed)
+            if (removed.isNotEmpty())
+                Log.i("TTradeEngine", "盘中板块弱势(${"%.2f".format(sChg)}%)→抑制 ${removed.size} 个正T信号 ${stockCode}")
         }
 
         return signals
@@ -714,7 +795,6 @@ class TTradeEngine(private val context: Context) {
         val id = executeTTrade(signal, periodType)
         if (id > 0) {
             val periodLabel = when (periodType) {
-                "UltraShortQuant" -> "超短线"
                 "ShortTermQuant" -> "短线"
                 "MidTermQuant" -> "中线"
                 "LongTermQuant" -> "长线"
@@ -820,6 +900,16 @@ class TTradeEngine(private val context: Context) {
             val exists = db.tTradeRecommendationDao().existsPending(today, signal.stockCode, signalTypeStr)
             if (exists > 0) continue
 
+            // 区间位置 + 做T时机（复刻 PC range_context，本地 10 日 K + 实时价 现算）
+            val snaps10 = runCatching { db.dailySnapshotDao().getByCode(signal.stockCode, 10) }
+                .getOrDefault(emptyList()).sortedBy { it.date }
+            val latestSnap = snaps10.lastOrNull()
+            // 2026-10-10 统一走 DataModes.resolveRealtime（LIVE=券商实时价, BACKTEST=最新K收盘）
+            val rtPrice = DataModes.resolveRealtime(
+                signal.stockCode, latestSnap?.close ?: 0.0, latestSnap?.volume ?: 0L
+            ).price
+            val (rangePos, rangeTiming) = rangeContext(snaps10, rtPrice)
+
             val recommendation = TTradeRecommendationEntity(
                 stockCode = signal.stockCode,
                 stockName = signal.stockName,
@@ -829,6 +919,8 @@ class TTradeEngine(private val context: Context) {
                 targetPrice = signal.targetPrice,
                 quantity = signal.quantity,
                 expectedProfitPct = signal.expectedProfitPct,
+                rangePos = rangePos,
+                rangeTiming = rangeTiming,
                 reason = signal.reason,
                 status = "PENDING",
                 source = source,
@@ -842,6 +934,38 @@ class TTradeEngine(private val context: Context) {
             android.util.Log.i("TTradeEngine", "保存 $saved 条做T推荐 (source=$source, period=$periodType)")
         }
         return saved
+    }
+
+    /**
+     * 区间位置 + 做T时机（复刻 PC `_t_trade_usecase.range_context`）：
+     * 近10日真实高低区间位置 pos=(close-lo)/(hi-lo)*100；
+     * 时机按上/下影主导：上影>1.3×下影→早盘冲高回落(反T宜早卖)；反之探底回升(正T宜尾盘买)；均衡→按缺口/意图。
+     * 数据不足(<10根)或高低异常时返回 (null, null)，调用方按缺省处理。
+     */
+    private fun rangeContext(
+        snaps: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>,
+        realtimePrice: Double? = null
+    ): Pair<Double?, String?> {
+        if (snaps.size < 10) return null to null
+        val w = snaps.takeLast(10)
+        val hi = w.maxOfOrNull { it.high } ?: return null to null
+        val lo = w.minOfOrNull { it.low } ?: return null to null
+        // 实时价优先（复刻 PC range_context current=实时价，避免昨收滞后导致破位误判）
+        val last = realtimePrice ?: w.last().close
+        if (hi <= 0 || lo <= 0 || hi <= lo) return null to null
+        val pos = (last - lo) / (hi - lo) * 100.0
+        var upW = 0.0; var loW = 0.0
+        for (b in w) {
+            val mid = maxOf(b.open, b.close)
+            upW += (b.high - mid).coerceAtLeast(0.0)
+            loW += (mid - b.low).coerceAtLeast(0.0)
+        }
+        val timing = when {
+            upW > loW * 1.3 -> "早盘冲高回落→反T宜9:30-10:00卖"
+            loW > upW * 1.3 -> "探底回升→正T宜14:30后买"
+            else -> "上下影均衡→按缺口/意图决策"
+        }
+        return pos to timing
     }
 
     /**

@@ -32,8 +32,8 @@ from backtest_selection import (load_backtest_data, simulate_trades,
 from auto_fit_backtest import ensure_signal_cache, simulate_capital
 
 LOG_DIR = "backtest_logs"
-PERIODS = ["ultra_short", "short", "mid", "long"]
-W_ALLOC = {"ultra_short": .25, "short": .5, "mid": .25, "long": 0.0}
+PERIODS = ["short", "mid", "long"]
+W_ALLOC = {"short": .5, "mid": .25, "long": 0.0}
 
 
 def log(msg):
@@ -212,7 +212,7 @@ def main():
     lines = [
         f"# 事后诸葛亮 agent 报告（{start} ~ {end}）", "",
         f"- 生成时间: {dt.datetime.now():%Y-%m-%d %H:%M}",
-        f"- 资金: {CAPITAL:,.0f} | 配置: 超短25/短50/中25/长0", "",
+        f"- 资金: {CAPITAL:,.0f} | 配置: 短50/中25/长0", "",
         "## 阶段状态", ""]
     for k, v in stages.items():
         lines.append(f"- {k}: {'✓' if v else '✗ 失败'}")

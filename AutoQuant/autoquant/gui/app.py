@@ -1278,7 +1278,7 @@ class MainWindow(QMainWindow):
     def _build_selection_position_tab(self) -> QWidget:
         """选股建仓合并页（原「多周期选股」+「建仓计划」）：
         ① 多周期选股 → ② 复用①结果按资金规则生成整手订单（选股只跑一次）。
-        2026-09-05 机构化收敛：超短并入短线（极速档），页签/勾选只露 短/中/长 三档。
+        2026-10-10 起页签/勾选只露 短/中/长 三档。
         上区=三周期选股结果（每周期一个子页签），下区=建仓订单。"""
         from autoquant.period_selector import PERIOD_NAMES
         widget = QWidget()
@@ -1291,7 +1291,7 @@ class MainWindow(QMainWindow):
         self.sel_source_combo.addItems(["csv", "akshare"])
         row1.addWidget(self.sel_source_combo)
         self.pos_period_checks = {}
-        defaults = {"ultra_short": ("超短线", True), "short": ("短线", True),
+        defaults = {"short": ("短线", True),
                     "mid": ("中线", True), "long": ("长线", False)}
         for key, (label, checked) in defaults.items():
             cb = QCheckBox(label)
@@ -1321,7 +1321,7 @@ class MainWindow(QMainWindow):
         self.pos_alloc_combo.addItems(["短中线倾斜 (推荐)", "等权"])
         row2.addWidget(self.pos_alloc_combo)
         self.sel_run_btn = QPushButton("① 📶 多周期选股")
-        self.sel_run_btn.setToolTip("一次跑完超短/短/中/长四周期选股，结果填满上方周期页")
+        self.sel_run_btn.setToolTip("一次跑完短/中/长三周期选股，结果填满上方周期页")
         self.sel_run_btn.clicked.connect(self.run_selection)
         row2.addWidget(self.sel_run_btn)
         self.pos_run_btn = QPushButton("② 🛒 生成建仓计划")
@@ -1353,7 +1353,7 @@ class MainWindow(QMainWindow):
 
         # 上下分割：上=选股结果（周期子页签），下=建仓订单
         self.sp_splitter = QSplitter(Qt.Vertical)
-        # 2026-09-05 收敛三档：超短并入短线（极速档），不设独立页签
+        # 2026-10-10 起不设独立页签
         self.sel_periods = ["short", "mid", "long"]
         self.sel_tabs = QTabWidget()
         self.sel_tables = {}
@@ -1442,7 +1442,7 @@ class MainWindow(QMainWindow):
         controls.addWidget(self.holding_browse_btn)
         controls.addWidget(QLabel("周期:"))
         self.hold_period_combo = QComboBox()
-        self.hold_period_combo.addItems(["ultra_short", "short", "mid", "long"])
+        self.hold_period_combo.addItems(["short", "mid", "long"])
         self.hold_period_combo.setCurrentText("short")
         controls.addWidget(self.hold_period_combo)
         self.hold_run_btn = QPushButton("🩺 评估持仓")
@@ -1713,7 +1713,7 @@ class MainWindow(QMainWindow):
         self.bt4_status_label.setText(header)
 
         # 汇总表（四周期 + 总计行）
-        periods_order = ["ultra_short", "short", "mid", "long"]
+        periods_order = ["short", "mid", "long"]
         rows = []
         for p in periods_order:
             pdata = result["periods"].get(p)

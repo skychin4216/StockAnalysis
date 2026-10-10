@@ -24,11 +24,11 @@ import org.json.JSONObject
  * ## 通用 DAG 交易执行器
  *
  * 将「UseCaseLoader.run → 提取订单/持仓/换股 → 保存自选股 → 构建摘要」
- * 的通用流程封装为一处，供超短线/短线/中线/长线四个 Fragment 复用。
+ * 的通用流程封装为一处，供短线/中线/长线四个 Fragment 复用。
  *
  * 各周期只需提供：
- * - [useCaseId]    对应 `usecases/<id>_usecase.xml`（如 "ultra_short"）
- * - [orderType]    订单类型（如 "UltraShortQuant"）
+ * - [useCaseId]    对应 `usecases/<id>_usecase.xml`（如 "short_term"）
+ * - [orderType]    订单类型（如 "ShortTermQuant"）
  * - [importDays]   数据不足时的历史导入天数
  *
  * DAG Pipeline 内部的 `generate_orders` / `position_merge` / `swap_weak`
@@ -94,11 +94,11 @@ object DagTradeExecutor {
      * 执行指定周期的 DAG Pipeline。
      *
      * @param context      Android Context
-     * @param useCaseId    UseCase ID（如 "ultra_short"、"short_term"、"mid_term"、"long_term"）
+     * @param useCaseId    UseCase ID（如 "short_term"、"short_term"、"mid_term"、"long_term"）
      * @param tradeDate    交易日（yyyy-MM-dd）
      * @param today        当前最近交易日（用于数据导入检查）
      * @param strategies   启用的策略列表（按周期过滤后传入）
-     * @param orderType    订单类型（用于自选股来源标记，如 "ultra_short_dag"）
+     * @param orderType    订单类型（用于自选股来源标记，如 "short_term_dag"）
      * @param importDays   数据不足时的历史导入天数（0 表示不导入）
      * @param onNodeProgress 节点执行进度回调（可选），参数为 (pipelineName, nodeName)，供 UI 实时显示
      * @param saveAsAiOnly 非交易时间一键建仓「仅选股」模式：跳过订单落库/持仓合并/换仓/拟合，仅保存 AI 精选
@@ -192,7 +192,6 @@ object DagTradeExecutor {
                     try {
                         val db = StockDatabase.getInstance(context)
                         val rawWatchlistSource = when (ordersOutput.orders.firstOrNull()?.orderType) {
-                            "UltraShortQuant" -> "ultra_short"
                             "ShortTermQuant" -> "shortterm"
                             "MidTermQuant" -> "midterm"
                             "LongTermQuant" -> "long_term"
@@ -529,7 +528,6 @@ object DagTradeExecutor {
      */
     private fun mapUseCaseToStrategy(useCaseId: String): Pair<String, Int> {
         return when (useCaseId) {
-            "ultra_short" -> "UltraShortQuant" to 1
             "short_term" -> "ShortTermTrend" to 5
             "mid_term" -> "MidTermSwing" to 20
             "long_term" -> "LongTermInvest" to 60
@@ -731,7 +729,7 @@ object DagTradeExecutor {
     /**
      * 构建完整的 DAG 执行报告文本（用于弹窗展示）。
      *
-     * @param title 报告标题（如 "超短线 DAG Pipeline 报告"）
+     * @param title 报告标题（如 "短线 DAG Pipeline 报告"）
      * @param r     执行结果
      */
     fun buildReportText(title: String, r: DagExecResult): String = buildString {
@@ -794,7 +792,7 @@ object DagTradeExecutor {
      * 输出带置信度的做T/反T建议。
      *
      * @param context      Android Context
-     * @param periodType   周期类型（如 "UltraShortQuant"、"MidTermQuant"）
+     * @param periodType   周期类型（如 "ShortTermQuant"、"MidTermQuant"）
      * @return Pipeline 执行结果
      */
     suspend fun executeTTradePipeline(
@@ -809,7 +807,6 @@ object DagTradeExecutor {
 
             // 2. 执行 Pipeline（传入 periodType 以便正确过滤持仓）
             val orderTypeForPeriod = when (periodType) {
-                "UltraShortQuant" -> "ultra_short"
                 "ShortTermQuant" -> "shortterm"
                 "MidTermQuant" -> "midterm"
                 "LongTermQuant" -> "long_term"

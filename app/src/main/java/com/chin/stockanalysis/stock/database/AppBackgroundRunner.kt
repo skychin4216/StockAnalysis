@@ -173,9 +173,15 @@ object AppBackgroundRunner {
             } catch (_: Exception) {}
         }
 
-        // 启动时增量同步 daily_snapshot（拉取缺失的交易日数据）
+        // 启动时增量同步 daily_snapshot（拉取缺失的交易日数据），并据此反推板块每日热度
         scope.launch(Dispatchers.IO) {
             syncMissingTradingDays(context.applicationContext)
+            try {
+                com.chin.stockanalysis.strategy.backtest.SectorRotationEngine(context.applicationContext)
+                    .rebuildSectorDailyFromSnapshots(60)
+            } catch (e: Exception) {
+                Log.w(TAG, "启动板块热度反推失败: ${e.message}")
+            }
         }
 
         // 盘中(9:30-11:30/13:00-15:00)每 30 分钟轻量刷新优先池当日行情
@@ -808,7 +814,7 @@ object AppBackgroundRunner {
         }
 
         // 3. 透过做T Pipeline 进行多维度分析（日K机构意图 + 外盘情绪 + 板块新闻）
-        val periodTypes = listOf("UltraShortQuant", "ShortTermQuant", "MidTermQuant", "LongTermQuant")
+        val periodTypes = listOf("ShortTermQuant", "MidTermQuant", "LongTermQuant")
         var totalSaved = 0
         var totalSignals = 0
 
@@ -873,7 +879,6 @@ object AppBackgroundRunner {
                             else -> rec.signalType
                         }
                         val periodLabel = when (rec.periodType) {
-                            "UltraShortQuant" -> "超短"
                             "ShortTermQuant" -> "短线"
                             "MidTermQuant" -> "中线"
                             "LongTermQuant" -> "长线"

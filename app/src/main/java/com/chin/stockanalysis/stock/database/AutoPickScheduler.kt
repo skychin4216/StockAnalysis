@@ -25,7 +25,7 @@ import java.time.format.DateTimeFormatter
  *
  * 机制（与工作台「一键建仓」useCommon 模式一致）：
  *   1. 先跑公共研判 usecase "common"，拿到 n_market_direction / n_pool / n_adaptive 等 stageOutputs；
- *   2. 依次对 4 个周期专属 usecase（ultra_short_period / short_term_period / mid_term_period / long_term_period）
+ *   2. 依次对 3 个周期专属 usecase（short_term_period / mid_term_period / long_term_period）
  *      播种执行，saveAsAiOnly=true 只选股不建仓；
  *   3. DagTradeExecutor 落库：不写 user_watchlist（避免覆盖用户自选盯盘状态），AI 精选以 auto_ 前缀
  *      source 标记（监控/迁移自动跳过，调度器每轮开始清理上一轮残留）；
@@ -56,9 +56,8 @@ object AutoPickScheduler {
         val holding: HoldingPeriod
     )
 
-    /** 与 AiSelectionQualityGate.EXPECTED_PERIODS 保持一致的全 id usecase（seed 播种后走周期专属 pipeline） */
+    /** 与 AiSelectionQualityGate.EXPECTED_PERIODS 保持一致的全 id usecase（seed 播种后走周期专属 pipeline； usecase 已删除） */
     private val PERIOD_PLANS = listOf(
-        PeriodPlan("ultra_short_period", "ultra_short", "超短", HoldingPeriod.ULTRA_SHORT),
         PeriodPlan("short_term_period", "shortterm", "短线", HoldingPeriod.SHORT),
         PeriodPlan("mid_term_period", "midterm", "中线", HoldingPeriod.MID),
         PeriodPlan("long_term_period", "longterm", "长线", HoldingPeriod.LONG)
@@ -133,7 +132,7 @@ object AutoPickScheduler {
             // 4) 市场公共研判（大盘→风格→板块 + 选股公共数据准备），产出播种 stageOutputs
             StrategyEngineHolder.init(context)
             val engine = StrategyEngineHolder.get()
-            val commonStrategies = engine.getEnabledStrategiesByPeriod(HoldingPeriod.ULTRA_SHORT)
+            val commonStrategies = engine.getEnabledStrategiesByPeriod(HoldingPeriod.SHORT)
             UseCaseLoader.init(context, commonStrategies)
             val tradeDate = TradingDayPickerView.recentTradingDay().format(DateTimeFormatter.ISO_LOCAL_DATE)
             val seed: Map<String, Any?>

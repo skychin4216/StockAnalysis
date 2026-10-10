@@ -641,7 +641,6 @@ class SettingsFragment : Fragment() {
             }
 
             // ── 周期级别路线开关（Phase 10） ──
-            setupPeriodRouteSwitch(swRouteUltraShort, HoldingPeriod.ULTRA_SHORT)
             setupPeriodRouteSwitch(swRouteShort, HoldingPeriod.SHORT)
             setupPeriodRouteSwitch(swRouteMid, HoldingPeriod.MID)
             setupPeriodRouteSwitch(swRouteLong, HoldingPeriod.LONG)
@@ -672,7 +671,6 @@ class SettingsFragment : Fragment() {
             swNewsMonitor.isChecked = FeatureFlagManager.newsMonitoringRoute == AgentRoute.AGENT_FRAMEWORK
             swRiskManagement.isChecked = FeatureFlagManager.riskManagementRoute == AgentRoute.AGENT_FRAMEWORK
             // 周期路线开关
-            swRouteUltraShort.isChecked = FeatureFlagManager.getRoute(HoldingPeriod.ULTRA_SHORT) == AgentRoute.AGENT_FRAMEWORK
             swRouteShort.isChecked = FeatureFlagManager.getRoute(HoldingPeriod.SHORT) == AgentRoute.AGENT_FRAMEWORK
             swRouteMid.isChecked = FeatureFlagManager.getRoute(HoldingPeriod.MID) == AgentRoute.AGENT_FRAMEWORK
             swRouteLong.isChecked = FeatureFlagManager.getRoute(HoldingPeriod.LONG) == AgentRoute.AGENT_FRAMEWORK
@@ -700,7 +698,6 @@ class SettingsFragment : Fragment() {
             swNewsMonitor.visibility = visibility
             swRiskManagement.visibility = visibility
             tvPeriodRouteTitle.visibility = visibility
-            swRouteUltraShort.visibility = visibility
             swRouteShort.visibility = visibility
             swRouteMid.visibility = visibility
             swRouteLong.visibility = visibility

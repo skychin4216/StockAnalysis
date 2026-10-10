@@ -80,7 +80,7 @@ interface Strategy {
     // 数据依赖
     // ───────────────────────────────────────────
 
-    /** 是否需要 Level2 实时数据（超短线必备） */
+    /** 是否需要 Level2 实时数据（短线必备） */
     val requiresL2Data: Boolean
         get() = false
 
@@ -96,11 +96,11 @@ interface Strategy {
     // 过滤开关（动态：可覆写为基于时间的 get()）
     // ───────────────────────────────────────────
 
-    /** 是否需要主力资金过滤（>=55分）。超短线可覆写为时间动态开关 */
+    /** 是否需要主力资金过滤（>=55分）。短线可覆写为时间动态开关 */
     val requiresSmartMoney: Boolean
         get() = false
 
-    /** 是否需要 AI 精选加权。超短线可覆写为盘后动态开关 */
+    /** 是否需要 AI 精选加权。短线可覆写为盘后动态开关 */
     val requiresAIRefine: Boolean
         get() = false
 
@@ -146,12 +146,11 @@ enum class StrategySource(val label: String) {
  * 持仓周期。
  *
  * [holdingDays] 为"已持有天数归类区间"，必须与实仓 Fragment 的 classifyPeriod 边界保持一致：
- * ULTRA_SHORT=1天、SHORT=2~29天、MID=30~180天、LONG=181天以上。
- * （SHORT 曾为 1..14，与 classifyPeriod 的 <=29 冲突，15~29 天会落入真空区，已修正。）
+ * SHORT=1~29天、MID=30~180天、LONG=181天以上。
+ * （2026-10-10：short_term 短线已下线，原"持有1天"归入 SHORT，故 SHORT 由 2..29 扩为 1..29。）
  */
 enum class HoldingPeriod(val label: String, val icon: String, val holdingDays: IntRange) {
-    ULTRA_SHORT("超短线", "⚡", 1..1),
-    SHORT("短线", "🤖", 2..29),
+    SHORT("短线", "🤖", 1..29),
     MID("中线", "📈", 30..180),
     LONG("长线", "💎", 180..365)
 }

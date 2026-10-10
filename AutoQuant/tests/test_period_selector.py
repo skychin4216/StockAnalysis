@@ -46,10 +46,6 @@ def make_flat_then_breakout(n_flat=20, symbol="TEST"):
 # ---------------------------------------------------------------------------
 class TestPeriodParams:
     def test_preset_fields(self):
-        ultra = PRESET_PARAMS["ultra_short"]
-        assert ultra.min_pass_count == 4      # 仅统计 setup 项
-        assert ultra.block_in_bear is False
-        assert ultra.use_ma60 is False
         assert PRESET_PARAMS["short"].min_pass_count == 5
         assert PRESET_PARAMS["mid"].min_pass_count == 5
         long_ = PRESET_PARAMS["long"]
@@ -115,7 +111,7 @@ class TestHelpers:
 
 class TestCheckStock:
     @pytest.mark.parametrize("period,expected", [
-        ("ultra_short", 5), ("short", 6), ("mid", 8), ("long", 9),
+        ("short", 6), ("mid", 8), ("long", 9),
     ])
     def test_total_checks(self, period, expected):
         df = make_df(np.linspace(100, 130, 300) + np.random.RandomState(0).randn(300))
@@ -147,9 +143,3 @@ class TestBearBlocking:
         sel = PeriodSelector(index_df=self._bear_index())
         report = sel.select("mid", universe=uni)
         assert report.blocked is True
-
-    def test_ultra_not_blocked_in_bear(self):
-        uni = {"S1": make_flat_then_breakout()}
-        sel = PeriodSelector(index_df=self._bear_index())
-        report = sel.select("ultra_short", universe=uni)
-        assert report.blocked is False

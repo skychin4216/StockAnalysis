@@ -32,7 +32,7 @@ data class TTradeRecordEntity(
     val profit: Double = 0.0,        // 本次T交易盈亏
     val profitPct: Double = 0.0,     // 盈亏百分比
     val status: String = "OPEN",     // OPEN=未配对, CLOSED=已配对完成
-    val periodType: String,          // "UltraShortQuant" / "ShortTermQuant" / "MidTermQuant" / "LongTermQuant"
+    val periodType: String,          // "ShortTermQuant" / "ShortTermQuant" / "MidTermQuant" / "LongTermQuant"
     val basePositionQty: Int = 0,    // 当时的底仓数量
     val createdAt: Long = System.currentTimeMillis()
 )
@@ -114,10 +114,12 @@ data class TTradeRecommendationEntity(
     @ColumnInfo(name = "target_price") val targetPrice: Double,       // 目标配对价格
     @ColumnInfo(name = "quantity") val quantity: Int,                 // 建议数量
     @ColumnInfo(name = "expected_profit_pct") val expectedProfitPct: Double, // 预期收益率
+    @ColumnInfo(name = "range_pos") val rangePos: Double? = null,          // 区间位置%(近10日高低区间 0~100)，复刻 PC range_context
+    @ColumnInfo(name = "range_timing") val rangeTiming: String? = null,    // 做T时机提示(上下影主导)
     @ColumnInfo(name = "reason") val reason: String = "",             // 推荐原因
     @ColumnInfo(name = "status") val status: String = "PENDING",      // PENDING / EXECUTED / IGNORED / EXPIRED / TARGET_HIT / TARGET_MISSED
     @ColumnInfo(name = "source") val source: String = "REAL",         // REAL=真实持仓 / SIMULATED=模拟持仓
-    @ColumnInfo(name = "period_type") val periodType: String = "",    // 所属周期：UltraShortQuant / ShortTermQuant / MidTermQuant / LongTermQuant / RealPosition
+    @ColumnInfo(name = "period_type") val periodType: String = "",    // 所属周期：ShortTermQuant / MidTermQuant / LongTermQuant / RealPosition
     @ColumnInfo(name = "executed_price") val executedPrice: Double = 0.0, // 实际执行价格
     @ColumnInfo(name = "executed_at") val executedAt: Long = 0,       // 执行时间戳
     @ColumnInfo(name = "peak_price_after") val peakPriceAfter: Double = 0.0,  // 推荐后最高价（T_BUY/RT_SELL用）

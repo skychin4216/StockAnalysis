@@ -29,7 +29,7 @@ for key in ("guard_exits", "guard_blocked", "macro_hits"):
     if va != vb:
         ok = False
     print(f"{mark} {key}: A={va} B={vb}")
-for p in ("ultra_short", "short", "mid", "long"):
+for p in ("short", "mid", "long"):
     pa, pb = a["periods"][p], b["periods"][p]
     sa, sb = pa["summary"], pb["summary"]
     na = len(pa["trades"])

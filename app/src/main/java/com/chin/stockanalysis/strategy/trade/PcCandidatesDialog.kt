@@ -37,7 +37,7 @@ import java.util.Locale
  *
  * 优先经**联网中继**（`PcBridgeClient` → `CosRelayClient`，无需填 IP / Token）实时拉取；
  * 中继不可用时回退到 COS 直下 smalltools `_publish_candidates.py` 发布的候选清单。
- * 大盘状态 / 周期分组(短线·中线·长线，超短并入短线⚡) / 预备队 / 热点板块。
+ * 大盘状态 / 周期分组(短线·中线·长线，并入短线⚡) / 预备队 / 热点板块。
  * 支持：🔄 重新拉取、➕ 一键把全部候选加入 AI 精选（ai_selected_stock，source=pc_candidates）。
  */
 class PcCandidatesDialog(context: Context) : Dialog(context) {
@@ -318,7 +318,7 @@ class PcCandidatesDialog(context: Context) : Dialog(context) {
             if (gen.isNotBlank()) statusView.append("\n发布: $gen")
 
             var total = 0
-            val order = listOf("超短", "短线", "中线", "长线")
+            val order = listOf("", "短线", "中线", "长线")
             val groups = j.optJSONObject("groups") ?: JSONObject()
             for (period in order) {
                 val arr = groups.optJSONArray(period) ?: org.json.JSONArray()

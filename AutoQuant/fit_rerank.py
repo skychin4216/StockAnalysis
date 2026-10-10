@@ -28,7 +28,7 @@ from autoquant.period_selector import PERIOD_NAMES
 START, END = "2025-08-15", "2026-08-15"
 CACHE = os.path.join("backtest_logs", "signal_cache_2025-08-15_2026-08-15.pkl")
 POOL = os.path.join("data", "cache", "reference_pools.pkl")
-PERIODS = ["ultra_short", "short", "mid", "long"]
+PERIODS = ["short", "mid", "long"]
 CAPITAL = 1_000_000
 
 FEATS = ["pre5", "pre20", "dist_high60", "vol_ratio", "above_ma20",
@@ -239,7 +239,7 @@ def main():
     trades_by_period = {p: r_full["periods"][p]["trades"] for p in PERIODS}
     for wname, w in [("等权", {p: 0.25 for p in PERIODS}),
                      ("短中线倾斜25/50/25/0",
-                      {"ultra_short": .25, "short": .5, "mid": .25, "long": 0.0})]:
+                      {"short": .5, "mid": .25, "long": 0.0})]:
         final_v, _, sk = simulate_capital(trades_by_period, CAPITAL, w,
                                           HOLD_DAYS, STEP_DAYS)
         print(f"[资金] {wname}: {CAPITAL:,.0f} → {final_v:,.0f} "

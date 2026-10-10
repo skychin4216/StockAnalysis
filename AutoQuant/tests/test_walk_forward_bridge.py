@@ -27,7 +27,7 @@ REC_DIR = AQ.parent / "smalltools" / "_records"
 FULL_REF = AQ / "data" / "_wf_full_ref.json"
 
 # AutoQuant 周期键 <-> smalltools 中文周期
-PERIODS = [("ultra_short", "超短"), ("short", "短线"), ("mid", "中线"), ("long", "长线")]
+PERIODS = [("short", "短线"), ("mid", "中线"), ("long", "长线")]
 
 
 def _load_refs():

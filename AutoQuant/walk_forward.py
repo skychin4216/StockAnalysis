@@ -50,13 +50,13 @@ except ImportError:  # 兜底：frozen 时若收集为 smalltools 包
     from smalltools import _walk_forward as wf  # noqa: E402
 
 # AutoQuant 周期键 <-> smalltools 中文周期
-PERIOD_MAP = [("ultra_short", "超短"), ("short", "短线"), ("mid", "中线"), ("long", "长线")]
+PERIOD_MAP = [("short", "短线"), ("mid", "中线"), ("long", "长线")]
 INDEX = "sh000001"
 DEFAULT_START = "2023-08-15"  # smalltools 起始窗口日
 # 拟合数据范围（与 smalltools/_walk_forward.py 第 11 行的用户要求一致）：
-#   超短 = 最近 1 个月信号；短线 = 最近 3 个月信号；中/长线 = 全部至今信号
+#   短线 = 最近 3 个月信号；中/长线 = 全部至今信号
 # 实际拟合数据 = 最近 N 个「已持久化窗口」+ 当前窗口（即 N+1 个窗口）
-LOOKBACK_WINDOWS = {"超短": 1, "短线": 3, "中线": None, "长线": None}
+LOOKBACK_WINDOWS = {"短线": 3, "中线": None, "长线": None}
 
 # ── 交易模拟 memo（纯缓存，不改 smalltools 引擎逻辑，仅提速）────────────────
 # simulate_trade 是确定性函数：同一 (sig, rule) 结果恒定。全量滚动拟合时
@@ -195,7 +195,7 @@ def run_walk_forward(step="month", start=None, end=None, fit_windows=None,
     _progress("生成 %d 个%s窗口: %s ~ %s"
               % (len(windows), "月" if step == "month" else "周", windows[0][0], windows[-1][1]))
     if fit_windows is not None:
-        _progress("拟合范围：超短=最近1窗口、短线=最近3窗口、中/长=全部（与 codebuddy 一致；忽略旧参数 fit_windows=%d）" % fit_windows)
+        _progress("拟合范围：短线=最近3窗口、中/长=全部（与 codebuddy 一致；忽略旧参数 fit_windows=%d）" % fit_windows)
     if not (use_guard and use_macro):
         _progress("大盘状态/宏观开关已并入 smalltools 引擎，不再单独生效")
 
@@ -230,7 +230,7 @@ def run_walk_forward(step="month", start=None, end=None, fit_windows=None,
             # 拟合（对齐 codebuddy _walk_forward 主循环）：
             #   fit_sigs = load_hist_signals(period, lb) + 当前窗口 sigs
             # 其中 load_hist_signals 取「已持久化窗口」中最近 lb 个（不含当前窗口），
-            # 因此实际参与窗口数 = lb + 1（超短=2、短线=4、中/长=全部至今）。
+            # 因此实际参与窗口数 = lb + 1（短线=4、中/长=全部至今）。
             hist_windows[period].append(sigs)
             lb = LOOKBACK_WINDOWS[period]
             hist = hist_windows[period]

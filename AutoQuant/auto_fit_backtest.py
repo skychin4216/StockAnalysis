@@ -31,24 +31,22 @@ from backtest_selection import (load_backtest_data, precompute_signals,
                                 simulate_trades, summarize, HOLD_DAYS, STEP_DAYS)
 from autoquant.period_selector import PERIOD_NAMES
 
-PERIODS = ["ultra_short", "short", "mid", "long"]
+PERIODS = ["short", "mid", "long"]
 LOG_DIR = os.path.join("backtest_logs")
 
 # ── 拟合网格 ──────────────────────────────────────────────────────────────
 FIT_HOLD = {
-    "ultra_short": [1, 2, 3, 4],
     "short": [6, 8, 10, 12, 15],
     "mid": [12, 16, 20, 24, 28],
     "long": [20, 25, 30, 35, 40],
 }
 FIT_STEP = {
-    "ultra_short": [1, 2, 3],
     "short": [3, 5, 7],
     "mid": [5, 8, 12],
     "long": [8, 10, 15],
 }
 # IS 成交笔数下限（按周期：严选漏斗下中/长线成交天然稀少，分别放宽）
-MIN_IS_TRADES = {"ultra_short": 8, "short": 5, "mid": 4, "long": 3}
+MIN_IS_TRADES = {"short": 5, "mid": 4, "long": 3}
 
 
 def extended_summary(trades):
@@ -165,7 +163,7 @@ def capital_allocations(baseline, capital, hold_days, step_days):
 
     variants = [("等权 25/25/25/25", {p: 0.25 for p in PERIODS}),
                 ("短中线倾斜 25/50/25/0",
-                 {"ultra_short": 0.25, "short": 0.50, "mid": 0.25, "long": 0.0}),
+                 {"short": 0.50, "mid": 0.25, "long": 0.0}),
                 ("超额加权", excess_w),
                 (f"全押{PERIOD_NAMES[best_p]}", best_w)]
     rows = []
@@ -344,7 +342,7 @@ def write_report(path, window, results, analyses, fit_rows, recommended,
         L.append(f"每周期资金按 ceil(hold/step) 个仓位槽拆分（参数: {cap_params}），"
                  "入场时槽被占用则放弃该笔；各方案对比：")
         L.append("")
-        L.append("| 方案 | 权重(超短/短/中/长)% | 期末总值 | 总收益% | 资金不足跳过 |")
+        L.append("| 方案 | 权重(短/中/长)% | 期末总值 | 总收益% | 资金不足跳过 |")
         L.append("|------|----------------------|----------|---------|--------------|")
         best_row = None
         for name, w_str, final, ret, skip_n in cap_rows:

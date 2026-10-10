@@ -1,4 +1,4 @@
-﻿package com.chin.stockanalysis.strategy.topology.xml
+package com.chin.stockanalysis.strategy.topology.xml
 
 import android.content.Context
 import android.util.Log
@@ -386,7 +386,7 @@ object UseCaseLoader {
     }
 
     /**
-     * 求值 if 条件表达式，如 `${n_style_rotation}.suggestedPeriod == 'ultra_short'`。
+     * 求值 if 条件表达式，如 `${n_style_rotation}.suggestedPeriod == 'short'`。
      *
      * 支持格式：`${nodeId}.fieldName == 'value'` 或 `${nodeId}.fieldName != 'value'`。
      * 值从 `context.stageOutputs[nodeId]` 反射读取字段 fieldName 后与期望值比较。
@@ -593,7 +593,7 @@ object UseCaseLoader {
      * 通过 `context.getStageOutput("n_pool")` 从公共 pipeline 的 stageOutputs 兜底读取股票池。
      *
      * **周期过滤**：只注入 `holdingPeriods` 包含 [periodStr] 对应周期的策略，
-     * 避免中线 Pipeline 执行超短线策略（反之亦然）。periodStr 为 null 时注入全部。
+     * 避免中线 Pipeline 执行短线策略（反之亦然）。periodStr 为 null 时注入全部。
      */
     private fun injectStrategiesToDag(dag: DagPipeline, periodStr: String? = null): DagPipeline {
         val targetPeriod = periodFromString(periodStr)
@@ -663,7 +663,6 @@ object UseCaseLoader {
      * 无法识别时返回 null（注入全部策略，向后兼容）。
      */
     private fun periodFromString(period: String?): HoldingPeriod? = when (period) {
-        "ultra_short" -> HoldingPeriod.ULTRA_SHORT
         "short" -> HoldingPeriod.SHORT
         "mid" -> HoldingPeriod.MID
         "long" -> HoldingPeriod.LONG

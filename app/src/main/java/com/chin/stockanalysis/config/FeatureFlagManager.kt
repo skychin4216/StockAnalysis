@@ -146,7 +146,6 @@ object FeatureFlagManager {
     /**
      * 是否使用 DAG Pipeline（高通风格拓扑引擎）动态链接，适用于所有选股方案。
      * true  → 各周期 Fragment 走 UseCaseLoader.run("<cycle>") → DagPipeline
-     *         - 超短线: ultra_short_pipeline.xml
      *         - 短线:   short_term_pipeline.xml
      *         - 中线:   mid_term_pipeline.xml
      *         - 长线:   long_term_pipeline.xml
@@ -179,7 +178,6 @@ object FeatureFlagManager {
     // 按周期的路线开关（Phase 8 新增）
     // ═══════════════════════════════════════════════════════════════
 
-    private const val KEY_ROUTE_ULTRA_SHORT = "route_ultra_short"
     private const val KEY_ROUTE_SHORT       = "route_short"
     private const val KEY_ROUTE_MID         = "route_mid"
     private const val KEY_ROUTE_LONG        = "route_long"
@@ -187,7 +185,6 @@ object FeatureFlagManager {
     /** 获取指定周期的执行路线 */
     fun getRoute(period: HoldingPeriod): AgentRoute {
         val key = when (period) {
-            HoldingPeriod.ULTRA_SHORT -> KEY_ROUTE_ULTRA_SHORT
             HoldingPeriod.SHORT       -> KEY_ROUTE_SHORT
             HoldingPeriod.MID         -> KEY_ROUTE_MID
             HoldingPeriod.LONG        -> KEY_ROUTE_LONG
@@ -198,7 +195,6 @@ object FeatureFlagManager {
     /** 设置指定周期的执行路线 */
     fun setRoute(period: HoldingPeriod, route: AgentRoute) {
         val key = when (period) {
-            HoldingPeriod.ULTRA_SHORT -> KEY_ROUTE_ULTRA_SHORT
             HoldingPeriod.SHORT       -> KEY_ROUTE_SHORT
             HoldingPeriod.MID         -> KEY_ROUTE_MID
             HoldingPeriod.LONG        -> KEY_ROUTE_LONG
@@ -209,7 +205,6 @@ object FeatureFlagManager {
     /** 获取指定周期推荐的 Agent 子模式 */
     fun getAgentMode(period: HoldingPeriod): String {
         return when (period) {
-            HoldingPeriod.ULTRA_SHORT -> "QUICK"
             HoldingPeriod.SHORT       -> "QUICK"
             HoldingPeriod.MID         -> "PIPELINE"
             HoldingPeriod.LONG        -> "V2"
@@ -224,7 +219,6 @@ object FeatureFlagManager {
     /** 一键切换全部周期到指定路线 */
     fun setAllPeriodRoutes(route: AgentRoute) {
         prefs.edit().apply {
-            putString(KEY_ROUTE_ULTRA_SHORT, route.name)
             putString(KEY_ROUTE_SHORT, route.name)
             putString(KEY_ROUTE_MID, route.name)
             putString(KEY_ROUTE_LONG, route.name)
@@ -264,7 +258,6 @@ object FeatureFlagManager {
         appendLine("新闻: ${newsMonitoringRoute} (实际: ${resolveRoute(newsMonitoringRoute)})")
         appendLine("风控: ${riskManagementRoute} (实际: ${resolveRoute(riskManagementRoute)})")
         appendLine("── 周期路线 ──")
-        appendLine("超短线: ${getRoute(HoldingPeriod.ULTRA_SHORT)} (${getAgentMode(HoldingPeriod.ULTRA_SHORT)})")
         appendLine("短线: ${getRoute(HoldingPeriod.SHORT)} (${getAgentMode(HoldingPeriod.SHORT)})")
         appendLine("中线: ${getRoute(HoldingPeriod.MID)} (${getAgentMode(HoldingPeriod.MID)})")
         appendLine("长线: ${getRoute(HoldingPeriod.LONG)} (${getAgentMode(HoldingPeriod.LONG)})")

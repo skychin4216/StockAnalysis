@@ -43,7 +43,7 @@ from usecase_pipeline import UseCaseRunner  # noqa: E402
 
 CACHE_FILE = _kline_store.store_path()
 OUT_DIR = os.path.join(HERE, "backtest_logs")
-SELL_KEY = {"ultra_short": "超短线", "short": "短线", "mid": "中线", "long": "长线"}
+SELL_KEY = {"short": "短线", "mid": "中线", "long": "长线"}
 INDEXES = ("sh000001", "sz399001", "sz399006")
 _VP_OFF = {"volume_price_factor": {"enabled": "false"}}
 
@@ -152,7 +152,7 @@ def main():
     ap.add_argument("--smoke", action="store_true", help="2015-01~02 冒烟")
     ap.add_argument("--start", default="2015-01-01")
     ap.add_argument("--end", default="2026-08-20")
-    ap.add_argument("--periods", default="ultra_short,short")
+    ap.add_argument("--periods", default="short")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--only-state", help="只跑指定大盘状态子集，如 BULLISH 或 OSCILLATION,BEARISH")
     ap.add_argument("--extra-ov", default="{}",

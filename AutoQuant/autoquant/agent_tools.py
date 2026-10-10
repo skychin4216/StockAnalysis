@@ -24,7 +24,7 @@ import pandas as pd
 
 from autoquant.hot_sector_config import get_all_leaders
 
-PERIOD_NAMES = {"ultra_short": "超短", "short": "短线", "mid": "中线", "long": "长线"}
+PERIOD_NAMES = {"short": "短线", "mid": "中线", "long": "长线"}
 
 
 def _make_feed(source: str = "akshare", data_dir: str = "data"):
@@ -135,8 +135,7 @@ def tool_realtime_quote(args: dict) -> str:
 
 
 def tool_today_plan(args: dict) -> str:
-    """今日建仓计划：短/中/长三档选股（超短并入短线极速档）→ 资金分配 → 整手订单。
-    默认三档；若需显式使用超短极速引擎可传 periods=["ultra_short", ...]。
+    """今日建仓计划：短/中/长三档选股 → 资金分配 → 整手订单。
     """
     capital = float(args.get("capital", 100000))
     alloc_mode = args.get("alloc_mode", "equal")
@@ -617,11 +616,11 @@ TOOL_REGISTRY = {
     },
     "select_stocks": {
         "name": "select_stocks",
-        "description": "多周期一键选股。period 可选 ultra_short/short/mid/long，返回入选股票及强度评分。",
+        "description": "多周期一键选股。period 可选 short/mid/long，返回入选股票及强度评分。",
         "parameters": {
             "type": "object",
             "properties": {
-                "period": {"type": "string", "enum": ["ultra_short", "short", "mid", "long"],
+                "period": {"type": "string", "enum": ["short", "mid", "long"],
                            "description": "选股周期"},
                 "top_n": {"type": "integer", "description": "返回前 N 只"},
                 "source": {"type": "string", "enum": ["akshare", "csv"]},
@@ -654,7 +653,7 @@ TOOL_REGISTRY = {
     },
     "today_plan": {
         "name": "today_plan",
-        "description": "生成今日建仓计划：短/中/长三档选股（超短并入短线极速档）→资金分配→整手订单。",
+        "description": "生成今日建仓计划：短/中/长三档选股→资金分配→整手订单。",
         "parameters": {
             "type": "object",
             "properties": {
@@ -673,7 +672,7 @@ TOOL_REGISTRY = {
             "type": "object",
             "properties": {
                 "holdings_file": {"type": "string"},
-                "period": {"type": "string", "enum": ["ultra_short", "short", "mid", "long"]},
+                "period": {"type": "string", "enum": ["short", "mid", "long"]},
             },
         },
         "handler": tool_review_holdings,

@@ -23,7 +23,7 @@ object UseCaseExecution {
 
     /** 周期专属/实仓专属 usecase：不进入「平台策略」分组 */
     private val PERIOD_AND_HOLDING_IDS = setOf(
-        "real_holding", "ultra_short", "short_term", "mid_term", "long_term"
+        "real_holding", "short_term", "mid_term", "long_term"
     )
 
     /** 初始化 UseCaseLoader：注入全周期启用策略（与一键建仓保持一致） */

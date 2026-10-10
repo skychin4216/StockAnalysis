@@ -22,7 +22,7 @@ from autoquant.period_selector import PERIOD_NAMES
 
 START, END = "2025-08-15", "2026-08-15"
 CACHE = os.path.join("backtest_logs", "signal_cache_2025-08-15_2026-08-15.pkl")
-PERIODS = ["ultra_short", "short", "mid", "long"]
+PERIODS = ["short", "mid", "long"]
 
 
 def uni_year_ret(uni, names, sectors):

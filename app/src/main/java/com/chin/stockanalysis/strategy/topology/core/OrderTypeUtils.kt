@@ -8,8 +8,6 @@ package com.chin.stockanalysis.strategy.topology.core
  * 否则短线会把中线持仓也算进自己的仓位数。
  */
 fun orderTypePeriod(orderType: String): String = when {
-    orderType.contains("UltraShort", ignoreCase = true) ||
-        orderType.contains("ultra_short", ignoreCase = true) -> "ultra_short"
     orderType.contains("ShortTerm", ignoreCase = true) ||
         orderType.contains("short_term", ignoreCase = true) ||
         orderType.equals("shortterm", ignoreCase = true) -> "short"

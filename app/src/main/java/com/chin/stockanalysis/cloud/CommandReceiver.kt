@@ -112,6 +112,9 @@ class CommandReceiver : BroadcastReceiver() {
             Log.i(TAG, "✅ 数据已是最新，跳过下载")
         }
 
+        // 2.5 板块数据同步（快照反推多日历史 + 东财当日），埋伏/ETF 才能读到 sector_daily_record
+        runSectorSync(context)
+
         // 3. 同步 COS
         runUpload(context, force)
         Log.i(TAG, "━━━ [refresh] 完整闭环结束 ━━━")
@@ -155,6 +158,20 @@ class CommandReceiver : BroadcastReceiver() {
             }
         )
         Log.i(TAG, "📥 增量下载完成，写入 $count 条记录")
+        // 板块数据同步（快照反推多日历史 + 东财当日），让埋伏/ETF 读到 sector_daily_record
+        runSectorSync(context)
+    }
+
+    /** 板块数据同步：从已同步快照反推 sector_daily_record 多日历史 + 东财当日板块数据（埋伏/ETF 依赖） */
+    private suspend fun runSectorSync(context: Context) {
+        try {
+            val engine = com.chin.stockanalysis.strategy.backtest.SectorRotationEngine(context.applicationContext)
+            engine.rebuildSectorDailyFromSnapshots(60)
+            engine.saveDailySectorData()
+            Log.i(TAG, "🔄 板块数据已同步（快照反推 + 东财当日）")
+        } catch (e: Exception) {
+            Log.w(TAG, "板块数据同步失败: ${e.message}")
+        }
     }
 
     /** 上传数据包到 COS（顺带同步用户关注板块 user_focus_sectors.json） */
@@ -229,7 +246,7 @@ class CommandReceiver : BroadcastReceiver() {
         runDownload(context)
 
         // 2. 四周期回溯（增量）
-        Log.i(TAG, "📊 开始四周期回溯（超短/短线/中线/长线，增量模式）…")
+        Log.i(TAG, "📊 开始四周期回溯（短线/中线/长线，增量模式）…")
         val stats = FullCycleBacktestEngine.runAll(context) { msg ->
             msg.lines().forEach { Log.i(TAG, "📊 $it") }
         }

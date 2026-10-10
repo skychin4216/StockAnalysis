@@ -42,7 +42,7 @@ import java.time.DayOfWeek
  *
  * 顶级「量化选股」Tab 0，与「策略」「数据」「AI 分析」平级。
  * 短/中/长 三周期 + 实仓 已集成于此（顶部页签内嵌），独占整屏展示。
- * 2026-09-05 机构化收敛：超短引擎保留但结果并入短线（⚡极速档），不再独立设页。
+ * 2026-09-05 机构化收敛：引擎保留但结果并入短线（⚡极速档），不再独立设页。
  *
  * - 周期页：顶部页签切换，直接复用三周期 Fragment 与实仓页（建仓/Pipeline/持仓/卖出评估/回溯/报告）
  * - 标题行：一键建仓（交易时间跑三周期买入订单 DAG pipeline（含腾笼换鸟）；
@@ -53,14 +53,14 @@ import java.time.DayOfWeek
 class QuantWorkbenchFragment : Fragment() {
 
     private data class PeriodInfo(
-        val key: String, // 落库周期键：UltraShortQuant / ShortTermQuant / MidTermQuant / LongTermQuant
+        val key: String, // 落库周期键：ShortTermQuant / MidTermQuant / LongTermQuant
         val holdingPeriod: HoldingPeriod?, // null = 使用所有启用策略
         val label: String
     )
 
     companion object {
         private const val TAG = "QuantWorkbench"
-        // 2026-09-05 收敛为三档：超短引擎保留，命中并入短线（推送侧 flash 标注）
+        // 2026-09-05 收敛为三档：引擎保留，命中并入短线（推送侧 flash 标注）
         private val PERIODS = listOf(
             PeriodInfo("ShortTermQuant", null, "短线"),
             PeriodInfo("MidTermQuant", null, "中线"),
@@ -297,7 +297,7 @@ class QuantWorkbenchFragment : Fragment() {
             QuantWorkbenchState.etfGateOk
         )
 
-        // ── 公共「周期」行：选项随当前 Tab 切换（超短/长线无周期选择时隐藏）──
+        // ── 公共「周期」行：选项随当前 Tab 切换（/长线无周期选择时隐藏）──
         rootLayout.addView(LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -588,7 +588,7 @@ class QuantWorkbenchFragment : Fragment() {
      *  - 交易时间内：DAG 建仓 pipeline = 买入订单 + 持仓合并 + 腾笼换鸟，拟合参数自动生效
      *  - 非交易时间：同样走 DAG pipeline（saveAsAiOnly），跳过 买入订单/持仓合并/腾笼换鸟/拟合，
      *    仅将选股结果写入 股票Tab → 精选股票 → AI 精选，弹窗标题区分
-     *  2026-09-05：超短并入短线（极速档引擎保留，不再独立建仓入口）
+     *  2026-09-05：并入短线（极速档引擎保留，不再独立建仓入口）
      */
     private fun runQuickBuild() {
         // 2026-09-06：一键建仓不再弹 Toast；各周期执行完成后统一弹「聚合结果窗」。

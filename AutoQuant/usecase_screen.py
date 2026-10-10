@@ -9,7 +9,7 @@ XML DAG 当日选股（exe/APK 共用 XML 的 Python 引擎接口，供 codebudd
 
 逻辑：
   1. 读 data/kline_store.json（与回测同源数据，只作行情输入，不做回溯/拟合）；
-  2. 按 usecase XML（ultra_short/short/mid/long）依次跑 UseCaseRunner(asof=当日)；
+  2. 按 usecase XML（short/mid/long）依次跑 UseCaseRunner(asof=当日)；
   3. 每周期取 DAG 订单（generate_orders 输出，已含各过滤环节）→ 当日 DAG 候选；
   4. 写 AutoQuant/data/dag_screen_latest.json，供 codebuddy 整轮推送读取展示。
 
@@ -25,7 +25,7 @@ XML DAG 当日选股（exe/APK 共用 XML 的 Python 引擎接口，供 codebudd
     过滤个股时始终保留指数键（sh000001/sz399001/sz399006…），供引擎大盘研判兜底。
     警告(实测 2026-09-10)：XML DAG 收敛节点(smart_money_filter top50 / ai_predict takeN)
     是【全池级排序】——裁池会改变竞争边界，输出订单与全池精筛不一致（9/8→9/9 实测：
-    超短订单从 华新/长飞/景旺 漂成 石化/生益/江铜）。因此 --codes 仅用于降级探查/离线
+    订单从 华新/长飞/景旺 漂成 石化/生益/江铜）。因此 --codes 仅用于降级探查/离线
     对比，正式盘段流程请用全池精筛（下载瓶颈已被批量实时快路径消除：224只≈8请求~20s）。
 
 用法：
@@ -61,7 +61,7 @@ from _full_cycle_backtest import limit_up_flag, load_cache  # noqa: E402
 from usecase_pipeline import NODE_IMPLS, UseCaseRunner, engine_fingerprint  # noqa: E402
 
 # 周期: usecase id -> 中文标签
-PERIODS = [("ultra_short", "超短"), ("short", "短线"), ("mid", "中线"), ("long", "长线")]
+PERIODS = [("short", "短线"), ("mid", "中线"), ("long", "长线")]
 DEFAULT_OUT = os.path.join(_AUTOQUANT, "data", "dag_screen_latest.json")
 INDEX_PREFIX = ("sh000", "sz399")  # 引擎大盘研判/市场MA所需的指数键，过滤时始终保留
 
@@ -225,7 +225,7 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
     # 恐慌日抄底 dip_buy（仅大盘恐慌窗口触发，不影响三周期主线）
     def _dip_items():
         try:
-            runner = UseCaseRunner("dip_buy", cache=cache, asof=asof, period="ultra_short")
+            runner = UseCaseRunner("dip_buy", cache=cache, asof=asof, period="short")
             runner.run()
             ex = runner.ctx.stage_outputs.get("n_dip_exit") or {}
             gate = ex.get("gate") or {}

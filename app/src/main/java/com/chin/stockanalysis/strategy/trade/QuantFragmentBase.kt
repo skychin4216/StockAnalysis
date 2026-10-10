@@ -23,6 +23,8 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.chin.stockanalysis.stock.database.DataExportImport
 import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.stock.data.StockDataSourceFactory
+import com.chin.stockanalysis.config.DataModes
 import com.chin.stockanalysis.strategy.HoldingPeriod
 import com.chin.stockanalysis.strategy.Strategy
 import com.chin.stockanalysis.strategy.StrategyEngine
@@ -452,7 +454,6 @@ abstract class QuantFragmentBase : Fragment() {
 
     /** 返回 watchlist 中的 source 值（与 runDagPipeline 的 orderType 参数一致） */
     protected fun getWatchlistSource(): String = when (getQuantType()) {
-        "UltraShortQuant" -> "ultra_short"
         "ShortTermQuant" -> "shortterm"
         "MidTermQuant" -> "midterm"
         "LongTermQuant" -> "long_term"
@@ -532,7 +533,7 @@ abstract class QuantFragmentBase : Fragment() {
     }
 
     /**
-     * 一键建仓公共研判阶段：在超短周期 Tab 上统一执行 market_rotation + stock_picking_common，
+     * 一键建仓公共研判阶段：在周期 Tab 上统一执行 market_rotation + stock_picking_common，
      * 完成后通过回调把 stageOutputs 交给工作台，播种给四周期并行 pipeline（IO 线程回调）。
      */
     open fun runCommonPipeline(onStageOutputs: (Map<String, Any?>) -> Unit) {
@@ -567,7 +568,7 @@ abstract class QuantFragmentBase : Fragment() {
                 // 预热板块/名称缓存，公共研判节点日志同样按“板块 → 股票”分组展示
                 try { DagDetailLogger.ensureCached(ctx) } catch (e: Exception) {}
                 val effectiveTradeDate = TradingDayPickerView.recentTradingDay(browsingDate).format(DATE_FMT)
-                val strategies = eng.getEnabledStrategiesByPeriod(HoldingPeriod.ULTRA_SHORT)
+                val strategies = eng.getEnabledStrategiesByPeriod(HoldingPeriod.SHORT)
                 com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader.init(ctx, strategies)
                 val r = com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader.run(
                     "common", effectiveTradeDate,
@@ -1353,14 +1354,14 @@ abstract class QuantFragmentBase : Fragment() {
     /**
      * ═══ 通用 DAG Pipeline 执行模板 ═══
      *
-     * 超短线/短线/长线共用此方法，只需传入不同参数。
+     * 短线/长线共用此方法，只需传入不同参数。
      *
      * @param holdingPeriod 持仓周期
-     * @param useCaseId DAG useCase ID (如 "ultra_short", "short_term", "long_term")
-     * @param orderType 订单类型 (如 "ultra_short", "shortterm", "long_term")
+     * @param useCaseId DAG useCase ID (如 "short_term", "short_term", "long_term")
+     * @param orderType 订单类型 (如 "short_term", "shortterm", "long_term")
      * @param importDays 导入天数
-     * @param titlePrefix 标题前缀 (如 "超短线", "短线", "长线")
-     * @param onComplete 完成后回调（如超短线的 T+1 检查）
+     * @param titlePrefix 标题前缀 (如 "短线", "短线", "长线")
+     * @param onComplete 完成后回调（如短线的 T+1 检查）
      * @param saveAsAiOnly 非交易时间一键建仓「仅选股」：跳过下单/持仓合并/换仓/拟合，仅保存 AI 精选
      */
     protected fun runDagPipeline(
@@ -1561,13 +1562,13 @@ abstract class QuantFragmentBase : Fragment() {
     /**
      * ═══ 通用历史回溯测试模板 ═══
      *
-     * 超短线/短线/长线共用此方法。
+     * 短线/长线共用此方法。
      *
      * @param holdingPeriod 持仓周期（null 表示使用所有启用策略）
      * @param tradingDays 回测天数
      * @param titlePrefix 标题前缀
      * @param extraInfo 额外信息行（如 "持仓: 1天 | 止损: -2%"）
-     * @param periodKey 落库周期键（null 时按 holdingPeriod 推导：UltraShortQuant/ShortTermQuant/MidTermQuant/LongTermQuant）
+     * @param periodKey 落库周期键（null 时按 holdingPeriod 推导：ShortTermQuant/MidTermQuant/LongTermQuant）
      */
     protected fun runHistoricalBacktrack(
         holdingPeriod: HoldingPeriod?,
@@ -1605,7 +1606,6 @@ abstract class QuantFragmentBase : Fragment() {
                 // P0: 回溯结果落库（按周期分别保存，供工作台统一对比 / Agent 跨周期分析）
                 try {
                     val resolvedPeriodKey = periodKey ?: when (holdingPeriod) {
-                        HoldingPeriod.ULTRA_SHORT -> "UltraShortQuant"
                         HoldingPeriod.SHORT -> "ShortTermQuant"
                         HoldingPeriod.MID -> "MidTermQuant"
                         HoldingPeriod.LONG -> "LongTermQuant"
@@ -1755,21 +1755,21 @@ abstract class QuantFragmentBase : Fragment() {
 
     /** 买卖评估菜单：统一选项 + 基本面检查 + AI 咨询（居中 Dialog） */
     protected open fun showTradeEvaluationMenu(anchor: View) {
+        // 2026-10-10 用户需求「彻底干脆」：做T信号/卖出评估 已提升为工作台顶部全局按钮，
+        // 从周期页买卖评估菜单移除（不再重复）；买入评估/解套方案 仍留本菜单。
         val items = mutableListOf(
-            "🔄 做T信号",
-            "💰 卖出评估",
+            "🔓 解套方案",
             "📈 买入评估",
             "💎 基本面检查",
             "🤖 AI 咨询"
         )
         val handlers = mutableListOf<() -> Unit>(
-            { showTTradeMenu() },
-            { runAutoSellEvaluation() },
+            { showUnwindPlan() },
             { showBuyEvaluation() },
             { checkFundamentalHealth() },
             { askAiForTradeAdvice() }
         )
-        // 子类扩展项（如超短线的 T+1 卖出检查）
+        // 子类扩展项（如短线的 T+1 卖出检查）
         getExtraEvalMenuItems().forEach { (label, action) ->
             items.add(label); handlers.add(action)
         }
@@ -1912,6 +1912,85 @@ abstract class QuantFragmentBase : Fragment() {
         }
     }
 
+    /** 综合评估数据载体：做T信号 + 统计 + 被套解套方案（2026-10-10） */
+    private data class TTradeEvalData(
+        val signals: List<TTradeSignal>,
+        val stats: TTradeStats,
+        val recStats: RecommendationStats,
+        val unwindPlans: List<Pair<RealPositionEntity, PositionUnwindAnalyzer.UnwindPlan>>
+    )
+
+    /** 是否交易日（周一到周五；简化不含法定节假日）。非交易日解套用离线价 pos.currentPrice。 */
+    private fun isTradingDay(): Boolean {
+        val d = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)
+        return d != java.util.Calendar.SATURDAY && d != java.util.Calendar.SUNDAY
+    }
+
+    /** 取单只实时价（仅交易日调用；非交易日返回 null → 走离线 pos.currentPrice）。 */
+    // 2026-10-10 解套取价统一走 DataModes.resolveRealtime（LIVE=券商实时价, BACKTEST=最新K收盘）
+    private suspend fun fetchRealtimeFor(code: String): com.chin.stockanalysis.stock.StockRealtime? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val latest = StockDatabase.getInstance(requireContext())
+                    .dailySnapshotDao().getByCode(code, 1).sortedBy { it.date }.lastOrNull()
+                DataModes.resolveRealtime(code, latest?.close ?: 0.0, latest?.volume ?: 0L)
+            }.getOrNull()
+        }
+
+    /** 解套方案：扫描所有活跃实仓，对被套持仓跑 PositionUnwindAnalyzer 并汇总（2026-10-10） */
+    protected fun showUnwindPlan() {
+        val db = StockDatabase.getInstance(requireContext())
+        progressBar.visibility = View.VISIBLE
+        statusTv.text = "🔓 正在分析被套持仓解套方案..."
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val ctx = requireContext().applicationContext
+                val positions = db.realPositionDao().getAllActive()
+                    .filter {
+                        it.quantity > 0 && it.avgBuyPrice > 0 &&
+                            it.avgBuyPrice > (it.currentPrice.takeIf { p -> p > 0 } ?: 0.0)
+                    }
+                val plans = mutableListOf<Pair<RealPositionEntity, PositionUnwindAnalyzer.UnwindPlan>>()
+                for (pos in positions) {
+                    try {
+                        val snaps = db.dailySnapshotDao().getByCode(pos.stockCode, 60).sortedBy { it.date }
+                        val rt = if (isTradingDay()) fetchRealtimeFor(pos.stockCode) else null
+                        val plan = PositionUnwindAnalyzer.analyze(ctx, pos, snaps, rt)
+                        if (plan != null) plans.add(pos to plan)
+                    } catch (_: Exception) { /* 单票失败跳过 */ }
+                }
+                withContext(Dispatchers.Main) {
+                    progressBar.visibility = View.GONE
+                    if (plans.isEmpty()) {
+                        statusTv.text = "✅ 无被套持仓，无需解套"
+                        showDialog(
+                            "🔓 解套方案",
+                            "当前没有处于被套状态的持仓，无需解套方案。\n（若刚买入即被套但现价未刷新，请先刷新行情）"
+                        )
+                        return@withContext
+                    }
+                    val sb = StringBuilder()
+                    sb.appendLine("🔓 解套方案（被套 ${plans.size} 只）")
+                    sb.appendLine("原则：下跌途中禁止补仓，止跌后才补仓/做T降成本")
+                    sb.appendLine()
+                    for ((pos, plan) in plans) {
+                        sb.appendLine("• ${pos.stockName}(${pos.stockCode}) ${plan.state}")
+                        sb.appendLine("  套牢${"%.1f".format(plan.lossPct)}% | 支撑${"%.2f".format(plan.support)}")
+                        sb.appendLine("  ${plan.summary}")
+                        sb.appendLine()
+                    }
+                    statusTv.text = "🔓 解套方案: ${plans.size} 只被套"
+                    showDialog("🔓 解套方案", sb.toString())
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    progressBar.visibility = View.GONE
+                    statusTv.text = "❌ 解套分析失败: ${e.message?.take(40)}"
+                }
+            }
+        }
+    }
+
     /** 综合评估对话框：同时显示做T信号和卖出评估 */
     protected fun showTradeEvaluationDialog() {
         val periodType = getQuantType()
@@ -1939,9 +2018,22 @@ abstract class QuantFragmentBase : Fragment() {
                             if (pos.quantity <= 0) continue
                             allSignals.addAll(tEngine.generateSignals(pos.stockCode, pos.quantity, "RealPosition"))
                         }
+                        // ── 被套持仓解套方案：挂接到做T信号（2026-10-10）──
+                        val unwindPlans = mutableListOf<Pair<RealPositionEntity, PositionUnwindAnalyzer.UnwindPlan>>()
+                        val ctxUnwind = requireContext().applicationContext
+                        for (pos in realPositions) {
+                            if (pos.quantity <= 0 || pos.avgBuyPrice <= 0) continue
+                            if (pos.avgBuyPrice <= (pos.currentPrice.takeIf { it > 0 } ?: continue)) continue
+                            try {
+                                val snaps = db.dailySnapshotDao().getByCode(pos.stockCode, 60).sortedBy { it.date }
+                                val rt = if (isTradingDay()) fetchRealtimeFor(pos.stockCode) else null
+                                val plan = PositionUnwindAnalyzer.analyze(ctxUnwind, pos, snaps, rt)
+                                if (plan != null) unwindPlans.add(pos to plan)
+                            } catch (_: Exception) { /* 单票解套失败不阻塞整体 */ }
+                        }
                         val stats = tEngine.getTTradeStats(periodType)
                         val recStats = tEngine.getRecommendationStats()
-                        Triple(allSignals, stats, recStats)
+                        TTradeEvalData(allSignals, stats, recStats, unwindPlans)
                     } catch (e: Exception) {
                         Log.w("QuantBase", "做T数据载入失败: ${e.message}")
                         null
@@ -1981,7 +2073,7 @@ abstract class QuantFragmentBase : Fragment() {
 
     /** 构建综合评估 Tabbed 对话框 */
     private fun buildEvaluationTabbedDialog(
-        tTradeData: Triple<List<TTradeSignal>, TTradeStats, RecommendationStats>?,
+        tTradeData: TTradeEvalData?,
         sellDecisions: List<AutoSellEngine.SellDecision>?
     ) {
         val dialog = android.app.AlertDialog.Builder(requireContext())
@@ -2030,7 +2122,7 @@ abstract class QuantFragmentBase : Fragment() {
         tScroll.addView(tContent)
 
         if (tTradeData != null) {
-            val (signals, stats, recStats) = tTradeData
+            val (signals, stats, recStats, unwindPlans) = tTradeData
             // 统计摘要
             tContent.addView(makeInfoCard("做T统计", buildString {
                 appendLine("总盈亏: ${"%.2f".format(stats.totalProfit)}  |  胜率: ${"%.1f".format(stats.winRate * 100)}%")
@@ -2069,6 +2161,19 @@ abstract class QuantFragmentBase : Fragment() {
                         "${trendInfo}${rsiFull}建议价: ${"%.2f".format(signal.suggestedPrice)} → 目标: ${"%.2f".format(signal.targetPrice)}\n" +
                         "数量: ${signal.quantity}股  |  预期收益: ${"%.2f".format(signal.expectedProfitPct)}%\n${signal.reason}"
                     ))
+                }
+                // ── 解套方案（被套持仓）──
+                if (unwindPlans.isNotEmpty()) {
+                    tContent.addView(makeInfoCard(
+                        "🔓 解套方案（被套 ${unwindPlans.size} 只）",
+                        "下跌中禁止补仓，止跌后才设计补仓/做T降成本方案"
+                    ))
+                    for ((pos, plan) in unwindPlans) {
+                        tContent.addView(makeInfoCard(
+                            "🔓 ${pos.stockName}(${pos.stockCode}) ${plan.state}",
+                            "套牢${"%.1f".format(plan.lossPct)}% | 支撑${"%.2f".format(plan.support)}\n${plan.summary}"
+                        ))
+                    }
                 }
             }
         } else {
@@ -2132,6 +2237,202 @@ abstract class QuantFragmentBase : Fragment() {
         dialog.show()
     }
 
+    /**
+     * 工作台「买卖」视图内联渲染：复用综合评估（做T信号 + 卖出评估 + 解套）计算，
+     * 结果直接绘入 container（不弹窗），2026-10-10。
+     * 用户点「买卖」切到该视图时立即调用，自动运行并在 view 内显示。
+     */
+    fun renderTradeEvaluationInline(container: ViewGroup) {
+        val periodType = getQuantType()
+        container.removeAllViews()
+        container.addView(TextView(requireContext()).apply {
+            text = "⏳ 正在计算做T信号 / 卖出评估 / 解套..."; textSize = 12f
+            setTextColor(Color.parseColor("#666666")); setPadding(16, 16, 16, 16)
+        })
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val db = StockDatabase.getInstance(requireContext())
+                val tEngine = TTradeEngine(requireContext())
+                val appCtx = requireContext().applicationContext
+                val tTradeDeferred = async {
+                    try {
+                        val holdingOrders = db.strategyTradeOrderDao().getRecent(500)
+                            .filter { (it.status == "BUYING" || it.status == "PENDING") && it.orderType == periodType }
+                        val allSignals = mutableListOf<TTradeSignal>()
+                        for (order in holdingOrders) {
+                            allSignals.addAll(tEngine.generateSignals(order.stockCode, order.quantity, periodType))
+                        }
+                        val realPositions = db.realPositionDao().getAllActive()
+                        for (pos in realPositions) {
+                            if (pos.quantity <= 0) continue
+                            allSignals.addAll(tEngine.generateSignals(pos.stockCode, pos.quantity, "RealPosition"))
+                        }
+                        val unwindPlans = mutableListOf<Pair<RealPositionEntity, PositionUnwindAnalyzer.UnwindPlan>>()
+                        val ctxUnwind = requireContext().applicationContext
+                        for (pos in realPositions) {
+                            if (pos.quantity <= 0 || pos.avgBuyPrice <= 0) continue
+                            if (pos.avgBuyPrice <= (pos.currentPrice.takeIf { it > 0 } ?: continue)) continue
+                            try {
+                                val snaps = db.dailySnapshotDao().getByCode(pos.stockCode, 60).sortedBy { it.date }
+                                val rt = if (isTradingDay()) fetchRealtimeFor(pos.stockCode) else null
+                                val plan = PositionUnwindAnalyzer.analyze(ctxUnwind, pos, snaps, rt)
+                                if (plan != null) unwindPlans.add(pos to plan)
+                            } catch (_: Exception) { /* 单票解套失败不阻塞整体 */ }
+                        }
+                        val stats = tEngine.getTTradeStats(periodType)
+                        val recStats = tEngine.getRecommendationStats()
+                        TTradeEvalData(allSignals, stats, recStats, unwindPlans)
+                    } catch (e: Exception) {
+                        Log.w("QuantBase", "做T数据载入失败: ${e.message}")
+                        null
+                    }
+                }
+                val sellDeferred = async {
+                    try {
+                        val strategies = engine?.getStrategies()?.filter { engine!!.isEnabled(it.id) } ?: emptyList()
+                        val sellEngine = AutoSellEngine(appCtx)
+                        sellEngine.evaluateAll(strategies, buildFittedSellConfig(appCtx, browsingDate.format(DATE_FMT)))
+                            .filter { it.order.orderType == getQuantType() }
+                    } catch (e: Exception) {
+                        Log.w("QuantBase", "卖出评估载入失败: ${e.message}")
+                        null
+                    }
+                }
+                val tTradeData = tTradeDeferred.await()
+                val sellDecisions = sellDeferred.await()
+                withContext(Dispatchers.Main) {
+                    populateInlineEvaluation(container, tTradeData, sellDecisions)
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    container.removeAllViews()
+                    container.addView(TextView(requireContext()).apply {
+                        text = "❌ 评估失败: ${e.message?.take(40)}"; textSize = 12f
+                        setTextColor(Color.parseColor("#C62828")); setPadding(16, 16, 16, 16)
+                    })
+                }
+            }
+        }
+    }
+
+    /** 把综合评估结果绘入 container（做T信号 / 卖出评估 / 解套 三个分区，不弹窗） */
+    private fun populateInlineEvaluation(
+        container: ViewGroup,
+        tTradeData: TTradeEvalData?,
+        sellDecisions: List<AutoSellEngine.SellDecision>?
+    ) {
+        container.removeAllViews()
+        val scroll = ScrollView(requireContext())
+        val content = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(10, 8, 10, 8)
+        }
+        scroll.addView(content)
+
+        content.addView(TextView(requireContext()).apply {
+            text = "💰 买卖评估（做T信号 · 卖出评估 · 解套）"
+            textSize = 14f; setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#E65100")); setPadding(0, 0, 0, dpToPx(6))
+        })
+
+        // ── 做T信号 ──
+        content.addView(makeSectionHeader("🔄 做T信号"))
+        if (tTradeData != null) {
+            val (signals, stats, recStats, unwindPlans) = tTradeData
+            content.addView(makeInfoCard("做T统计", buildString {
+                appendLine("总盈亏: ${"%.2f".format(stats.totalProfit)}  |  胜率: ${"%.1f".format(stats.winRate * 100)}%")
+                appendLine("完成交易: ${stats.totalTrades}  |  待处理: ${recStats.todayPending}")
+            }))
+            if (signals.isEmpty()) {
+                content.addView(makeInfoCard("提示", "暂无做T信号。系统会根据支撑/阻力位+RSI+量能+K线形态自动生成建议。"))
+            } else {
+                val rising = signals.filter { it.trendDirection.contains("上升") || it.trendDirection.contains("准备上升") }
+                val falling = signals.filter { it.trendDirection.contains("下跌") || it.trendDirection.contains("准备下跌") }
+                if (rising.isNotEmpty() || falling.isNotEmpty()) {
+                    val alertText = buildString {
+                        if (rising.isNotEmpty()) appendLine("⚡ 准备上升: ${rising.joinToString { it.stockCode }}")
+                        if (falling.isNotEmpty()) appendLine("⚡ 准备下跌: ${falling.joinToString { it.stockCode }}")
+                    }
+                    content.addView(makeInfoCard("趋势预警", alertText.trim()))
+                }
+                for (signal in signals.take(10)) {
+                    val trendIcon = when {
+                        signal.trendDirection.contains("上升") -> "📈"
+                        signal.trendDirection.contains("下跌") -> "📉"
+                        else -> "➡️"
+                    }
+                    val trendInfo = if (signal.trendDirection.isNotEmpty())
+                        "$trendIcon ${signal.trendDirection} | 置信度${signal.confidence}%\n" else ""
+                    val rsiInfo = if (signal.rsi != 50.0 || signal.volumeRatio != 1.0)
+                        "RSI:${"%.0f".format(signal.rsi)} 量比:${"%.1f".format(signal.volumeRatio)}" +
+                        if (signal.patternName.isNotEmpty()) " 形态:${signal.patternName}" else ""
+                    else ""
+                    val rsiFull = if (rsiInfo.isNotEmpty()) "$rsiInfo\n" else ""
+                    content.addView(makeInfoCard(
+                        "${signal.signalType.label} ${signal.stockCode}",
+                        "${trendInfo}${rsiFull}建议价: ${"%.2f".format(signal.suggestedPrice)} → 目标: ${"%.2f".format(signal.targetPrice)}\n" +
+                        "数量: ${signal.quantity}股  |  预期收益: ${"%.2f".format(signal.expectedProfitPct)}%\n${signal.reason}"
+                    ))
+                }
+            }
+        } else {
+            content.addView(makeInfoCard("错误", "做T数据载入失败"))
+        }
+
+        // ── 卖出评估 ──
+        content.addView(makeSectionHeader("💰 卖出评估"))
+        if (sellDecisions != null) {
+            val shouldSell = sellDecisions.filter { it.shouldSell }
+            val holding = sellDecisions.filter { !it.shouldSell }
+            content.addView(makeInfoCard("卖出摘要", "持仓: ${sellDecisions.size}  |  触发卖出: ${shouldSell.size}  |  继续持有: ${holding.size}"))
+            if (shouldSell.isEmpty()) {
+                content.addView(makeInfoCard("✅ 好消息", "所有持仓暂无卖出信号，建议继续持有。"))
+            } else {
+                for (d in shouldSell.sortedByDescending { it.urgency }) {
+                    val emoji = if (d.urgency >= 9) "🚨" else if (d.urgency >= 7) "⚠️" else "📢"
+                    content.addView(makeInfoCard(
+                        "$emoji ${d.order.stockCode} — ${d.strategy}",
+                        "盈亏: ${"%.2f".format(d.profitPct)}%  |  卖出比例: ${"%.0f".format(d.sellRatio * 100)}%\n" +
+                        "紧急度: ${d.urgency}/10  |  ${d.reason}"
+                    ))
+                }
+            }
+            for (d in holding.take(5)) {
+                content.addView(makeInfoCard(
+                    "✅ 持有 ${d.order.stockCode}",
+                    "盈亏: ${"%.2f".format(d.profitPct)}%  |  ${d.reason}"
+                ))
+            }
+        } else {
+            content.addView(makeInfoCard("错误", "卖出评估数据载入失败"))
+        }
+
+        // ── 解套 ──
+        content.addView(makeSectionHeader("🔓 解套"))
+        if (tTradeData != null && tTradeData.unwindPlans.isNotEmpty()) {
+            val unwindPlans = tTradeData.unwindPlans
+            content.addView(makeInfoCard(
+                "🔓 解套方案（被套 ${unwindPlans.size} 只）",
+                "下跌中禁止补仓，止跌后才设计补仓/做T降成本方案"
+            ))
+            for ((pos, plan) in unwindPlans) {
+                content.addView(makeInfoCard(
+                    "🔓 ${pos.stockName}(${pos.stockCode}) ${plan.state}",
+                    "套牢${"%.1f".format(plan.lossPct)}% | 支撑${"%.2f".format(plan.support)}\n${plan.summary}"
+                ))
+            }
+        } else {
+            content.addView(makeInfoCard("提示", "当前没有处于被套状态的持仓，无需解套方案。"))
+        }
+
+        container.addView(scroll)
+    }
+
+    private fun makeSectionHeader(text: String): TextView = TextView(requireContext()).apply {
+        this.text = text; textSize = 13f; setTypeface(null, Typeface.BOLD)
+        setTextColor(Color.parseColor("#1A237E")); setPadding(0, dpToPx(8), 0, dpToPx(2))
+    }
+
     /** 构建简单的信息卡片 */
     private fun makeInfoCard(title: String, content: String): android.widget.LinearLayout {
         return android.widget.LinearLayout(requireContext()).apply {
@@ -2176,7 +2477,6 @@ abstract class QuantFragmentBase : Fragment() {
 
     /** 当前周期 → sell_rules 中文键（PC 拟合参数键名） */
     protected open fun getSellRulePeriod(): String? = when (getQuantType()) {
-        "UltraShortQuant" -> "超短"
         "ShortTermQuant" -> "短线"
         "MidTermQuant" -> "中线"
         "LongTermQuant" -> "长线"
@@ -2186,7 +2486,7 @@ abstract class QuantFragmentBase : Fragment() {
     /**
      * 构造套用 PC 拟合卖出参数的 AutoSellConfig：
      * 中/长线（style=hold）：单档止盈全卖 + 拟合硬止损 + 拟合最长持有天数；
-     * 超短/短线（style=nextday/streak）：仅覆盖最长持有天数，保留默认 4 级阶梯信号。
+     * 短线（style=nextday/streak）：仅覆盖最长持有天数，保留默认 4 级阶梯信号。
      * 无拟合数据或加载失败 → 降级为默认配置（硬编码 4 级信号）。
      */
     protected suspend fun buildFittedSellConfig(appCtx: android.content.Context, tradeDate: String): AutoSellEngine.AutoSellConfig {
@@ -2202,7 +2502,7 @@ abstract class QuantFragmentBase : Fragment() {
                 tradeDate = tradeDate,
                 hardStopLossPct = fitted.stopLossPct,
                 timeForceCloseDays = fitted.maxHoldDays,
-                tpTiers = if (periodCn == "超短" || periodCn == "短线") base.tpTiers
+                tpTiers = if (periodCn == "" || periodCn == "短线") base.tpTiers
                           else listOf(AutoSellEngine.TakeProfitTier(fitted.takeProfitPct, 1.0))
             )
         } catch (e: Exception) {
@@ -2340,7 +2640,6 @@ abstract class QuantFragmentBase : Fragment() {
 
         val periodType = getQuantType()
         val periodEnumMap = mapOf(
-            "UltraShortQuant" to HoldingPeriod.ULTRA_SHORT,
             "ShortTermQuant" to HoldingPeriod.SHORT,
             "MidTermQuant" to HoldingPeriod.MID,
             "LongTermQuant" to HoldingPeriod.LONG
@@ -2383,7 +2682,6 @@ abstract class QuantFragmentBase : Fragment() {
                 // 与建仓 DAG ①链的 StockEvaluationNode 同源（同一 StockCheckPipeline + applySelectOverrides）
                 val db = StockDatabase.getInstance(requireContext())
                 val periodPipeline = when (periodType) {
-                    "UltraShortQuant" -> com.chin.stockanalysis.strategy.topology.pipelines.StockCheckPipeline.ultraShortParams()
                     "ShortTermQuant" -> com.chin.stockanalysis.strategy.topology.pipelines.StockCheckPipeline.shortTermParams()
                     "MidTermQuant" -> com.chin.stockanalysis.strategy.topology.pipelines.StockCheckPipeline.midTermParams()
                     "LongTermQuant" -> com.chin.stockanalysis.strategy.topology.pipelines.StockCheckPipeline.longTermParams()
@@ -2468,7 +2766,6 @@ abstract class QuantFragmentBase : Fragment() {
     protected fun checkFundamentalHealth() {
         val periodType = getQuantType()
         val periodLabel = when (periodType) {
-            "ultra_short" -> "超短线"
             "short_term" -> "短线"
             "mid_term" -> "中线"
             "long_term" -> "长线"
@@ -3746,6 +4043,12 @@ abstract class QuantFragmentBase : Fragment() {
     // ═══════════════════════════════════════════════════
 
     /** 显示做 T 面板 */
+    /** 工作台顶部「🔄做T信号」全局入口（作用于当前周期页） */
+    fun triggerTTradeSignal() { showTTradeMenu() }
+
+    /** 工作台顶部「💰卖出评估」全局入口（作用于当前周期页） */
+    fun triggerSellEvaluation() { runAutoSellEvaluation() }
+
     protected open fun showTTradeMenu() {
         val periodType = getQuantType()
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
@@ -3797,10 +4100,19 @@ abstract class QuantFragmentBase : Fragment() {
                     com.chin.stockanalysis.strategy.market.MarketAnalyzer.analyze(requireContext(), emptyList())
                 } catch (_: Exception) { null }
 
+                // 2026-10-09：预取持仓成本/账户 + 实时价，做T卡片按持仓分账户指导
+                val dbT = StockDatabase.getInstance(requireContext())
+                val positionsByCode = runCatching { dbT.realPositionDao().getAllActive().associateBy { it.stockCode } }.getOrDefault(emptyMap())
+                val rtCodes = (todayRecommendations + history).map { it.stockCode }.distinct()
+                val priceMap = runCatching {
+                    StockDataSourceFactory.createDefaultRepository(requireContext())
+                        .getRealtime(rtCodes).mapValues { it.value.price }
+                }.getOrDefault(emptyMap())
+
                 withContext(Dispatchers.Main) {
                     // 更新买卖评估按钮显示待处理推荐数
                     tTradeBtn.text = if (recStats.todayPending > 0) "💰买卖评估(${recStats.todayPending}) ▾" else "💰买卖评估 ▾"
-                    showTTradeDialog(allSignals, stats, periodType, todayRecommendations, history, recStats, dailySummary, marketReport, successRate7d, successRate30d)
+                    showTTradeDialog(allSignals, stats, periodType, todayRecommendations, history, recStats, dailySummary, marketReport, successRate7d, successRate30d, positionsByCode, priceMap)
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
@@ -3867,7 +4179,9 @@ abstract class QuantFragmentBase : Fragment() {
         dailySummary: DailyTSummary,
         marketReport: com.chin.stockanalysis.strategy.market.MarketAnalyzer.MarketReport? = null,
         successRate7d: TTradeSuccessRate? = null,
-        successRate30d: TTradeSuccessRate? = null
+        successRate30d: TTradeSuccessRate? = null,
+        positionsByCode: Map<String, RealPositionEntity> = emptyMap(),
+        priceMap: Map<String, Double> = emptyMap()
     ) {
         dismissActiveEvalDialog()  // 做T面板弹出前关闭旧的评估对话框，避免一键评估时叠加
         val dialog = android.app.Dialog(requireContext())
@@ -4119,7 +4433,7 @@ abstract class QuantFragmentBase : Fragment() {
             })
 
             for (rec in pendingRecs) {
-                val recCard = createRecommendationCard(rec, dialog)
+                val recCard = createRecommendationCard(rec, dialog, positionsByCode, priceMap)
                 container.addView(recCard)
             }
         }
@@ -4225,7 +4539,9 @@ abstract class QuantFragmentBase : Fragment() {
     /** 创建推荐卡片（含执行/忽略按钮） */
     private fun createRecommendationCard(
         rec: TTradeRecommendationEntity,
-        dialog: android.app.Dialog
+        dialog: android.app.Dialog,
+        positionsByCode: Map<String, RealPositionEntity> = emptyMap(),
+        priceMap: Map<String, Double> = emptyMap()
     ): LinearLayout {
         val signalLabel = when (rec.signalType) {
             "T_BUY" -> "做T买入"
@@ -4256,6 +4572,62 @@ abstract class QuantFragmentBase : Fragment() {
             textSize = 10f; setTextColor(Color.parseColor("#333333"))
             setLineSpacing(2f, 1f)
         })
+
+        // 区间位置 + 做T时机（复刻 PC range_context，做T 引擎本地计算）
+        val rangeTxt = buildString {
+            if (rec.rangePos != null) append("区间位置 %.1f%%".format(rec.rangePos))
+            if (!rec.rangeTiming.isNullOrBlank()) {
+                if (rec.rangePos != null) append("  ")
+                append(rec.rangeTiming)
+            }
+        }
+        if (rangeTxt.isNotBlank()) {
+            card.addView(TextView(requireContext()).apply {
+                text = rangeTxt
+                textSize = 9f; setTextColor(Color.parseColor("#1565C0"))
+                setLineSpacing(2f, 1f)
+            })
+        }
+
+        // 持仓成本/账户 + 实时价 → 分账户指导（2026-10-09：成本不同、仓位不同，操作不同）
+        val posRec = positionsByCode[rec.stockCode] ?: positionsByCode[rec.stockCode.takeLast(6)]
+        val rtPx = priceMap[rec.stockCode] ?: priceMap[rec.stockCode.takeLast(6)] ?: posRec?.currentPrice
+        val cost = posRec?.avgBuyPrice ?: 0.0
+        val posInfo = if (posRec != null) {
+            "账户 ${posRec.accountId} | 成本 ¥%.2f | 持仓 %d 股".format(cost, posRec.quantity)
+        } else {
+            "账户 - | 模拟/无持仓记录"
+        }
+        card.addView(TextView(requireContext()).apply {
+            text = posInfo
+            textSize = 9f; setTextColor(Color.parseColor("#555555"))
+            setLineSpacing(2f, 1f)
+        })
+        if (rtPx != null && rtPx > 0 && posRec != null && cost > 0) {
+            val pnl = (rtPx - cost) / cost * 100.0
+            val advice = when {
+                rtPx >= cost -> when (rec.signalType) {
+                    "RT_SELL", "RT_BUY" -> "盈利仓·优先高抛(反T)锁利"
+                    else -> "盈利仓·低吸后冲高抛更安全"
+                }
+                else -> when (rec.signalType) {
+                    "T_BUY", "RT_BUY" -> "套牢仓·仅低吸摊薄, 勿追加仓; 反弹至成本先减"
+                    else -> "套牢仓·高抛降仓, 反弹再接"
+                }
+            }
+            val pnlColor = if (pnl >= 0) "#2E7D32" else "#C62828"
+            card.addView(TextView(requireContext()).apply {
+                text = "现价 ¥%.2f (%s%.1f%%) · %s".format(rtPx, if (pnl >= 0) "+" else "", pnl, advice)
+                textSize = 9f; setTextColor(Color.parseColor(pnlColor))
+                setLineSpacing(2f, 1f)
+            })
+        } else if (rtPx != null && rtPx > 0) {
+            card.addView(TextView(requireContext()).apply {
+                text = "现价 ¥%.2f (实时)".format(rtPx)
+                textSize = 9f; setTextColor(Color.parseColor("#555555"))
+                setLineSpacing(2f, 1f)
+            })
+        }
 
         // 按钮行
         val btnRow = LinearLayout(requireContext()).apply {
@@ -4520,14 +4892,12 @@ abstract class QuantFragmentBase : Fragment() {
     protected open fun showPeriodReportHistory() {
         val quantType = getQuantType()
         val periodStrategyId = when (quantType) {
-            "UltraShortQuant" -> "DAG_ULTRA_SHORT"
             "ShortTermQuant" -> "DAG_SHORT"
             "MidTermQuant" -> "DAG_MID"
             "LongTermQuant" -> "DAG_LONG"
             else -> "DAG_${quantType.uppercase()}"
         }
         val periodLabel = when (quantType) {
-            "UltraShortQuant" -> "超短线"
             "ShortTermQuant" -> "短线"
             "MidTermQuant" -> "中线"
             "LongTermQuant" -> "长线"
@@ -4789,7 +5159,7 @@ abstract class QuantFragmentBase : Fragment() {
     protected fun runCrossPeriodFitting() {
         buildBtn.isEnabled = false; buildBtn.text = "⏳ 全周期..."
         progressBar.visibility = View.VISIBLE
-        statusTv.text = "🔄 全周期拟合：启动 4 个 Pipeline..."
+        statusTv.text = "🔄 全周期拟合：启动 3 个 Pipeline..."
 
         lifecycleScope.launch(Dispatchers.IO) {
             val tradeDate = try {
@@ -4798,14 +5168,12 @@ abstract class QuantFragmentBase : Fragment() {
             val today = java.time.LocalDate.now().toString()
 
             val periods = listOf(
-                Triple("ultra_short", "超短线", 30),
                 Triple("short_term", "短线", 60),
                 Triple("mid_term", "中线", 60),
                 Triple("long_term", "长线", 60)
             )
 
             val periodEnumMap = mapOf(
-                "ultra_short" to HoldingPeriod.ULTRA_SHORT,
                 "short_term" to HoldingPeriod.SHORT,
                 "mid_term" to HoldingPeriod.MID,
                 "long_term" to HoldingPeriod.LONG
@@ -4948,7 +5316,7 @@ abstract class QuantFragmentBase : Fragment() {
     /**
      * 动态补全持仓订单中缺失的股票名称
      *
-     * 任何周期（超短/短/中/长线）选到的股票，如果订单中 stockName 为空，
+     * 任何周期（短/中/长线）选到的股票，如果订单中 stockName 为空，
      * 通过 StockNameResolver 统一补全（stock_basics → daily_snapshot → 新浪API）。
      * 补全后持久化到 strategy_trade_orders 表，避免重复查询。
      *
@@ -5282,7 +5650,7 @@ abstract class QuantFragmentBase : Fragment() {
             }
         }
 
-        // 显示日期：非多日模式（超短）只展示末一日，与统一表一致
+        // 显示日期：非多日模式（）只展示末一日，与统一表一致
         val displayDates = if (showMultiDayPrices) dates else dates.takeLast(1)
         val rows = orders.map { o ->
             HoldingRow(o.stockCode, o.stockName, o.tradeDate, o.buyPrice, o.quantity, ref = o)
@@ -5990,7 +6358,6 @@ abstract class QuantFragmentBase : Fragment() {
         val appCtx = requireContext().applicationContext
         val currentPeriod = getQuantType()
         val periodNames = mapOf(
-            "UltraShortQuant" to "超短线",
             "ShortTermQuant" to "短线",
             "MidTermQuant" to "中线",
             "LongTermQuant" to "长线"

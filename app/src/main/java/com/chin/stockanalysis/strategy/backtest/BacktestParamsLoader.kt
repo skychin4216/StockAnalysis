@@ -148,7 +148,7 @@ object BacktestParamsLoader {
     // ───────────────────────── 选股参数覆盖 ─────────────────────────
 
     /**
-     * 用固化参数覆盖默认模板（period: 超短/短线/中线/长线）。
+     * 用固化参数覆盖默认模板（period: 短线/中线/长线）。
      * 未加载或 JSON 无该周期时原样返回 base，保证安全降级。
      */
     fun applySelectOverrides(
@@ -195,7 +195,7 @@ object BacktestParamsLoader {
     }
 
     /**
-     * 趋势跟随参数覆盖（v6，超短/短线 TREND_FOLLOW 模式）：
+     * 趋势跟随参数覆盖（v6，短线 TREND_FOLLOW 模式）：
      * 从 backtest_params.json 的 trend_follow.<周期> 读取阈值，
      * 与 smalltools/_trend_proto.py 的 _tf_cfg() 共用同一 JSON（单一事实源）。
      * JSON 无该节时原样返回 base（安全降级到代码默认）。
@@ -249,7 +249,7 @@ object BacktestParamsLoader {
     fun rankFactors(context: Context, period: String): Map<String, Double> {
         load(context)
         val pf = root?.optJSONObject("rank_factors") ?: return emptyMap()
-        // 兼容双键：代码用 ultra_short/short/mid/long，JSON 固化用 超短/短线/中线/长线
+        // 兼容双键：代码用 short_term/short/mid/long，JSON 固化用 短线/中线/长线
         var obj = pf.optJSONObject(period)
         if (obj == null) obj = pf.optJSONObject(periodCn(period))
         if (obj == null) return emptyMap()
@@ -265,7 +265,6 @@ object BacktestParamsLoader {
 
     /** 周期键 → JSON 中文键（与 select_params/sell_rules 保持一致） */
     private fun periodCn(period: String): String = when (period) {
-        "ultra_short" -> "超短"
         "short" -> "短线"
         "mid" -> "中线"
         "long" -> "长线"
@@ -324,7 +323,7 @@ object BacktestParamsLoader {
         rule: JSONObject
     ): FullCycleBacktestEngine.FittedParams? {
         val style = rule.optString("style", "hold")
-        // 超短/短线由 AutoSellEngine 的固定卖出风格执行，这里给出等价的持有天数/保护
+        // 短线由 AutoSellEngine 的固定卖出风格执行，这里给出等价的持有天数/保护
         val maxHold = rule.optInt("maxHold", 1).coerceAtLeast(1)
         return FullCycleBacktestEngine.FittedParams(
             period = period,

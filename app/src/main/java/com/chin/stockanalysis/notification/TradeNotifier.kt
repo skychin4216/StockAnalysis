@@ -194,7 +194,6 @@ object TradeNotifier {
         if (signals.isEmpty()) return
         val appCtx = ctx.applicationContext
         val periodLabel = when (periodType) {
-            "UltraShortQuant" -> "超短线"
             "ShortTermQuant" -> "短线"
             "MidTermQuant" -> "中线"
             "LongTermQuant" -> "长线"

@@ -38,7 +38,7 @@ class MarketSentimentStrategy(
     override var name = "情绪周期策略"
     override var description = "情绪冰点日买入超跌反弹股，高潮日回避"
     override val category = StrategyCategory.CUSTOM
-    override val holdingPeriods = listOf(HoldingPeriod.ULTRA_SHORT)
+    override val holdingPeriods = listOf(HoldingPeriod.SHORT)
     override val source = StrategySource.BUILTIN
     override val signalExpiryHours = 4
     override val defaultStopLoss = -0.03f

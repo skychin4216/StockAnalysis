@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
  *
  * 与 Python 端 `usecase_pipeline.volume_price_factor`（assets/usecases）逐字段同构，
  * 双端读取同一 pipeline XML 的 config 参数。位置：n_merge → **n_vp** → n_boost
- * （覆盖 short/mid/long/ultra_short 各环境 pipeline）。
+ * （覆盖 short/mid/long 各环境 pipeline）。
  *
  * 对 `signal_merge` 输出的候选信号逐只叠加可正可负的 delta：
  * 1) 相对强度：个股近 relWinDays 日涨幅 − 基准指数(默认沪深300 sh000300)

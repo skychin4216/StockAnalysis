@@ -29,7 +29,7 @@ object AiSelectionQualityGate {
 
     /** 四周期 useCaseId（一键建仓并行模式的周期专属 pipeline） */
     private val EXPECTED_PERIODS = setOf(
-        "ultra_short_period", "short_term_period", "mid_term_period", "long_term_period"
+        "short_term_period", "mid_term_period", "long_term_period"
     )
 
     /** 单周期高分即入库的最低分（DAG 综合分达标） */

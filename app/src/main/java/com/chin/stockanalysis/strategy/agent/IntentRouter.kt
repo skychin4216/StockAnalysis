@@ -39,8 +39,7 @@ class IntentRouter {
 
     private fun inferPeriod(text: String): HoldingPeriod {
         return when {
-            text.containsAny("超短", "日内", "打板", "做t") -> HoldingPeriod.ULTRA_SHORT
-            text.containsAny("短线", "几天") -> HoldingPeriod.SHORT
+            text.containsAny("", "日内", "打板", "做t", "短线", "几天") -> HoldingPeriod.SHORT
             text.containsAny("中线", "波段", "几周") -> HoldingPeriod.MID
             text.containsAny("长线", "长期", "价值") -> HoldingPeriod.LONG
             else -> HoldingPeriod.SHORT

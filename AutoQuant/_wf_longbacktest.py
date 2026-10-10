@@ -3,7 +3,7 @@
 多年窗口回溯拟合评估器：XML pipeline(exe/APK DAG 引擎) vs smalltools 引擎。
 
 - 同数据 data/kline_store.json、同卖出规则(backtest_params.json 9格矩阵，sell_rule_for)、同模拟 simulate_trade
-- 支持任意窗口：全史(10年) / 近3年；全 4 周期 ultra_short/short/mid/long
+- 支持任意窗口：全史(10年) / 近3年；全 3 周期 short/mid/long
 - --overrides 'module.param=value;...'：拟合注入 XML node config，不改 XML 文件即可试参
 - 输出分年 / 分大盘状态统计 + trades 落盘(可复用于下游分析)
 
@@ -35,7 +35,6 @@ from _pool_filters import build_sector_ret_table  # noqa: E402
 
 # (usecase_id, 展示, smalltools 中文周期, 卖出规则名)
 PERIODS = [
-    ("ultra_short", "超短", "超短", "超短线"),
     ("short", "短线", "短线", "短线"),
     ("mid", "中线", "中线", "中线"),
     ("long", "长线", "长线", "长线"),
@@ -119,7 +118,7 @@ def main():
                     help="BEGIN:END (YYYY-MM-DD)，缺省取全史")
     ap.add_argument("--mode", default="both", choices=["xml", "small", "both"])
     ap.add_argument("--periods", default="all",
-                    help="all 或 ultra_short,short,mid,long")
+                    help="all 或 short,mid,long")
     ap.add_argument("--overrides", default="",
                     help="module.param=value;... 拟合注入(不改 XML)")
     ap.add_argument("--out", default="", help="trades JSON 落盘路径")

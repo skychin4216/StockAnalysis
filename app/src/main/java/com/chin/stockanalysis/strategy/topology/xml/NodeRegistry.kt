@@ -48,6 +48,7 @@ object NodeRegistry {
             MacroEventBiasNode(boostScale = scale)
         }
         register("bounce_reversal") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.BounceReversalNode() }
+        register("reversal_pick") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.ReversalPickNode() }
         // 2026-09-07 量价因子（相对沪深300强度 + 缩量档位/无量扣分 + 低价龙头加分）
         // 参数与 pipeline XML config 严格一致（Python 端 usecase_pipeline 同构）
         register("volume_price_factor") { _, config ->
@@ -340,7 +341,7 @@ object NodeRegistry {
         // 过滤（主力资金）
         register("smart_money_filter") { ctx, config ->
             // 2026-09-29 修（死键）：XML 里写的键名是 minScore，而这里只读 minSignalStrength，
-            // 导致所有周期的 minScore 从未生效、实际阈值恒为 55 —— 超短想放宽到 30、
+            // 导致所有周期的 minScore 从未生效、实际阈值恒为 55 —— 想放宽到 30、
             // 中线/长线想收紧到 60 全部落空（配置意图 ≠ 实际行为）。现两个键名都认。
             val minSignalStrength = (config["minSignalStrength"] ?: config["minScore"])?.toIntOrNull() ?: 55
             SmartMoneyFilterNode(
@@ -362,7 +363,7 @@ object NodeRegistry {
         register("financial_health") { _, config ->
             val minScore = config["minScore"]?.toIntOrNull() ?: 60
             val maxDebt = config["maxDebtRatio"]?.toDoubleOrNull() ?: 70.0
-            // 2026-09-29：透传 veto/penalty，否则 XML 写 veto=false（超短/短线放宽到45且不剔除）不生效
+            // 2026-09-29：透传 veto/penalty，否则 XML 写 veto=false（短线放宽到45且不剔除）不生效
             com.chin.stockanalysis.strategy.topology.nodes.FinancialHealthNode(
                 minScore = minScore, maxDebtRatio = maxDebt,
                 penalty = config["penalty"]?.toDoubleOrNull() ?: 0.0,
@@ -433,7 +434,7 @@ object NodeRegistry {
         register("generate_orders") { ctx, config ->
             val maxH = config["maxHoldings"]?.toIntOrNull() ?: 5
             val orderType = config["orderType"] ?: "MidTermQuant"
-            // 豆包体系四周期差异化仓位（账户%）：超短15/3、短波25/6、中线40/10、长线50/15
+            // 豆包体系四周期差异化仓位（账户%）：15/3、短波25/6、中线40/10、长线50/15
             val totalRatio = config["totalCapRatio"]?.toDoubleOrNull() ?: 12.5
             val singleRatio = config["singlePositionRatio"]?.toDoubleOrNull() ?: 5.0
             GenerateOrdersNode(
@@ -623,7 +624,7 @@ object NodeRegistry {
             )
         }
 
-        // T+1 自动卖出（超短线专用）
+        // T+1 自动卖出（短线专用）
         register("t1_auto_sell") { _, config ->
             val stopLoss = config["stopLossPct"]?.toDoubleOrNull() ?: -2.0
             val takeProfit = config["takeProfitPct"]?.toDoubleOrNull() ?: 3.0

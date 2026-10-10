@@ -8,7 +8,7 @@ import kotlin.math.roundToInt
  * ## 四周期深度分析（详情页「深度分析」入口）
  *
  * 参考一键建仓的四周期框架，但**只分析、不下单**（与 AI 对话框「板块多周期全面深度分析」一致）：
- * 输入个股 → 分别用 超短/短线/中线/长线 四套模板打分 →
+ * 输入个股 → 分别用 短线/中线/长线 四套模板打分 →
  * 输出各周期适配度 + 周期推荐 + 综合建议。
  *
  * 打分口径：
@@ -116,7 +116,6 @@ class PeriodDeepAnalysisRunner {
         )
 
         private val PERIOD_TEMPLATES = listOf(
-            Template("超短线", "⚡", { StockCheckPipeline.ultraShortParams(it) }),
             Template("短线", "🚀", { StockCheckPipeline.shortTermParams(it) }),
             Template("中线", "📈", { StockCheckPipeline.midTermParams(it) }),
             Template("长线", "💎", { StockCheckPipeline.longTermParams(it) })

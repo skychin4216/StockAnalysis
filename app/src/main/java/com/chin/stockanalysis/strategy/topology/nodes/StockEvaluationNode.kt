@@ -36,9 +36,9 @@ data class StockEvaluationDetail(
     val ma60Rising: Boolean = false,
     /** MA250 上升（长线） */
     val ma250Rising: Boolean = true,
-    /** 收盘远离粘合区上沿 >2%（超短） */
+    /** 收盘远离粘合区上沿 >2%（） */
     val closeAboveConvergenceTop: Boolean = true,
-    /** 开盘低于三线且收盘站上5日线（超短） */
+    /** 开盘低于三线且收盘站上5日线（） */
     val openBelowMAs: Boolean = true,
     /** 站稳年线 */
     val aboveYearLine: Boolean = false,
@@ -82,14 +82,14 @@ class StockEvaluationNode(
     val minPassCount: Int = 7,
     /** v9: 低位埋伏模式（中长线）：均线粘合+三日不新低即可通过 */
     val allowLowAmbush: Boolean = false,
-    /** v9: 缩量缓涨允许（超短/短线）：量能放宽 */
+    /** v9: 缩量缓涨允许（短线）：量能放宽 */
     val allowQuietRise: Boolean = false,
     /** v9: 缩量缓涨最低量比 */
     val quietVolumeRatio: Double = 1.0,
     /** v9: 宏观偏好板块关键词（油价≥80化工 / 国债低高股息） */
     val macroSectorKeywords: List<String> = emptyList(),
     /** v11: 企稳低吸旁路——连跌后 3日不新低+低点逐日抬高 的候选免均线粘合考核直接放行
-     *  （超短/短线默认开启，中线/长线走 allowLowAmbush；依据 smalltools/_stabilize_dip_stat.py） */
+     *  （短线默认开启，中线/长线走 allowLowAmbush；依据 smalltools/_stabilize_dip_stat.py） */
     val allowStableDip: Boolean = false,
     /** v12: 强势延续旁路——多头排列+贴近20日新高+放量+RSI6 中强区 的候选免均线粘合考核直接放行
      *  （2026-09-10 改进B，与 Python `_strong_continuation` 同口径；XML 键 strongEnable） */
@@ -102,7 +102,7 @@ class StockEvaluationNode(
     val strongRsiLo: Double = 55.0,
     /** v12: RSI6 上界 */
     val strongRsiHi: Double = 70.0,
-    /** 本节点服务的周期（ultra_short / short / mid / long），决定牛市时是否启用趋势跟随模式（B11） */
+    /** 本节点服务的周期（short / mid / long），决定牛市时是否启用趋势跟随模式（B11） */
     val period: String = ""
 ) : BaseNode<MergedSignalPool, MergedSignalPool>("strict_selection", "均线粘合严选", NodeType.FILTER) {
 
@@ -110,9 +110,9 @@ class StockEvaluationNode(
         private const val TAG = "StockEvaluation"
     }
 
-    /** 超短/短线在牛市启用趋势跟随（对应 StockCheckPipeline.ultraShortParams/shortTermParams），否则恒走均线粘合 */
+    /** 短线在牛市启用趋势跟随（对应 StockCheckPipeline.shortTermParams），否则恒走均线粘合 */
     private fun resolveMode(marketTrend: String?): AnalysisMode {
-        val trendFollow = period in setOf("ultra_short", "short") &&
+        val trendFollow = period in setOf("short") &&
             marketTrend?.contains("BULL", ignoreCase = true) == true
         return if (trendFollow) AnalysisMode.TREND_FOLLOW else AnalysisMode.CONVERGENCE
     }
@@ -166,7 +166,7 @@ class StockEvaluationNode(
         val pipeline = buildPipeline(marketTrend)
         if (marketTrend != null) {
             context.log(nodeId, "ℹ️ 大盘趋势: $marketTrend → 模式:${pipeline.mode}（周期:$period）" +
-                if (pipeline.mode == AnalysisMode.TREND_FOLLOW) "，超短/短线启用趋势跟随" else "，均线粘合严选")
+                if (pipeline.mode == AnalysisMode.TREND_FOLLOW) "，短线启用趋势跟随" else "，均线粘合严选")
         }
         // v9/v10: 宏观因子自动注入（app_config.json → macro_environment）
         //   油价>85且上涨趋势 → 化工板块低位埋伏优先（80仅为中高位，不足为强信号）

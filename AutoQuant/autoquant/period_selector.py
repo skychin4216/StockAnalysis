@@ -2,7 +2,7 @@
 """多周期选股模块。
 
 移植自 StockAnalysis 项目的 StockCheckPipeline（13 项检查漏斗 + 四周期参数预设）
-与 MarketAdaptiveStrategy（大盘感知自适应），并遵循"熊市不做长线、但短线/超短线
+与 MarketAdaptiveStrategy（大盘感知自适应），并遵循"熊市不做长线、但短线
 可抢反弹"的交易准则。
 
 用法::
@@ -39,7 +39,6 @@ CYCLICAL_KEYWORDS = (
 )
 
 PERIOD_NAMES = {
-    "ultra_short": "超短线",
     "short": "短线",
     "mid": "中线",
     "long": "长线",
@@ -82,17 +81,10 @@ class PeriodParams:
     ma60_rising_days: int = 5         # MA60 上翘对比天数
     swing_left: int = 5               # 摆动高点左侧确认
     swing_right: int = 2              # 摆动高点右侧确认
-    block_in_bear: bool = True        # 熊市是否拦截（超短/短为 False）
+    block_in_bear: bool = True        # 熊市是否拦截（短为 False）
 
 
 PRESET_PARAMS: Dict[str, PeriodParams] = {
-    "ultra_short": PeriodParams(
-        key="ultra_short", name="超短线",
-        convergence_threshold=3.0, use_ma60=False,
-        duration_days=5, volume_mode="surge", volume_ratio=2.5,
-        min_change_pct=4.0, min_drawdown_pct=10.0,
-        lookback_days=30, min_pass_count=4, block_in_bear=False,
-    ),
     "short": PeriodParams(
         key="short", name="短线",
         convergence_threshold=3.0, use_ma60=True,
@@ -345,7 +337,7 @@ class SelectionReport:
 # 选股器
 # ---------------------------------------------------------------------------
 class PeriodSelector:
-    """多周期选股器（超短/短/中/长）。"""
+    """多周期选股器（短/中/长）。"""
 
     def __init__(self, feed=None, universe: Optional[Dict[str, pd.DataFrame]] = None,
                  index_df: Optional[pd.DataFrame] = None,
@@ -505,7 +497,7 @@ class PeriodSelector:
         if params.use_ma250:
             checks.append(("站稳年线", valid(ma250) and last_close > float(ma250.iloc[-1])))
 
-        # ⑧ 涨幅达标（超短/短）
+        # ⑧ 涨幅达标（短）
         if params.min_change_pct is not None and len(close) >= 2:
             chg = (float(close.iloc[-1]) / float(close.iloc[-2]) - 1.0) * 100.0
             checks.append(("涨幅达标", chg >= params.min_change_pct))
@@ -524,19 +516,7 @@ class PeriodSelector:
                 and float(ma250.iloc[-1]) > float(ma250.iloc[-11])
             checks.append(("MA250上升", ma250_up))
 
-        # ⑪ 收盘远离粘合区上沿（超短）
-        if params.key == "ultra_short" and valid(*ma_set):
-            ma_max = max(float(s.iloc[-1]) for s in ma_set)
-            checks.append(("远离上沿", last_close > ma_max * 1.02))
-
-        # ⑫ 开盘低于三线 + 收复5日线（超短）
-        if params.key == "ultra_short" and valid(ma5, ma10, ma20):
-            open_ = float(data["open"].iloc[-1])
-            recover = open_ < float(ma5.iloc[-1]) and open_ < float(ma10.iloc[-1]) \
-                and open_ < float(ma20.iloc[-1]) and last_close > float(ma5.iloc[-1])
-            checks.append(("开盘收复", recover))
-
-        # ⑬ 三日不新低（四周期全启用）
+        # ⑬ 三日不新低（三周期全启用）
         no_new_low = False
         if len(data) >= 4:
             lows = data["low"].to_numpy()
@@ -690,7 +670,7 @@ class PeriodSelector:
         cap = top_n if top_n is not None else profile.max_stock_count
 
         # 放宽通道：核心约束 = 必须通过「距高点回撤」（只买回调、禁止追高）；
-        # 若该周期存在触发项（超短/短），还需至少 1 个启动信号确认
+        # 若该周期存在触发项（短），还需至少 1 个启动信号确认
         if not results and near_misses and market.direction != BEARISH:
             def _relax_ok(r):
                 if "距高点回撤" not in r.passed_checks:
@@ -713,7 +693,7 @@ class PeriodSelector:
         return report
 
     # ---------------- 多周期联合选股（跨周期去重 + 宏观板块加减分） ----------------
-    def select_multi(self, periods: Sequence[str] = ("ultra_short", "short", "mid", "long"),
+    def select_multi(self, periods: Sequence[str] = ("short", "mid", "long"),
                      universe: Optional[Dict[str, pd.DataFrame]] = None,
                      sector_bias: Optional[Dict[str, float]] = None,
                      sectors: Optional[Dict[str, str]] = None,
@@ -725,7 +705,7 @@ class PeriodSelector:
            中/长线候选仅当板块逆风达到「多信号共振」（bias<=-15，即至少两个宏观
            信号同时利空）才剔除；单一信号（尤其 S4 纳指单日跌等噪音）只做强度降权。
         2. 跨周期去重：同一股票出现在多个周期时，只保留最长周期
-           （long > mid > short > ultra_short），避免同股双通道逻辑冲突。
+           （long > mid > short），避免同股双通道逻辑冲突。
 
         Args:
             sectors: {symbol: 板块名}，用于查 sector_bias。
@@ -756,7 +736,7 @@ class PeriodSelector:
 
         # 2) 跨周期去重：长周期优先占用
         taken: set = set()
-        for p in ("long", "mid", "short", "ultra_short"):
+        for p in ("long", "mid", "short"):
             if p not in reports:
                 continue
             rep = reports[p]

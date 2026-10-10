@@ -26,11 +26,11 @@ from _overseas_factor import OverseasFactor, PROXY_WEIGHTS  # noqa: E402
 def overseas_guard_collect(factor, only_short=False):
     """包装 collect_signals_window：外围隔夜大跌日禁开仓。
 
-    only_short=True：只禁超短/短线（短周期受外围情绪冲击最大，
+    only_short=True：只禁短线（短周期受外围情绪冲击最大，
     长/中线超跌企稳逻辑在外围大跌次日反而是买点，不应拦截）。
     """
     orig = wf.collect_signals_window
-    SHORT_PERIODS = ("超短", "短线")
+    SHORT_PERIODS = ("短线",)
 
     def collect(cache, all_dates, date_to_idx, period, w_start, w_end, verbose=False):
         sigs, counter = orig(cache, all_dates, date_to_idx, period, w_start, w_end, verbose)
@@ -48,7 +48,7 @@ MODES = {
     "guard_1.0": (1.0, "guard"),
     "guard_1.5": (1.5, "guard"),
     "guard_2.0": (2.0, "guard"),
-    "guard_1.5_short": (1.5, "short"),   # 只禁超短/短线
+    "guard_1.5_short": (1.5, "short"),   # 只禁短线
     "guard_2.0_short": (2.0, "short"),
 }
 

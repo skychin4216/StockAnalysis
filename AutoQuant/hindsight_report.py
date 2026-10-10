@@ -40,8 +40,8 @@ RECORD_DIR = os.path.join("backtest_logs")
 SIGNAL_CACHE = os.path.join(RECORD_DIR, "signal_cache_hindsight.pkl")
 
 # 事后持有交易日 & 事后牛股涨幅阈值（与 app 复盘口径一致）
-LOOKBACK = {"mid": 15, "long": 30, "short": 5, "ultra_short": 2}
-GAIN_TH = {"mid": 10.0, "long": 15.0, "short": 6.0, "ultra_short": 4.0}
+LOOKBACK = {"mid": 15, "long": 30, "short": 5}
+GAIN_TH = {"mid": 10.0, "long": 15.0, "short": 6.0}
 SCAN_DAYS = 5                            # 季度末扫描的交易日数
 MIN_QDAYS = 30                           # 一个季度窗口最少交易日数
 
@@ -187,9 +187,9 @@ def analyze(data, signal_cache, qkey, q_start, q_end):
     print("=" * 90)
     result = {"quarter": f"{qkey[0]}Q{qkey[1] + 1}",
               "window": [str(q_start.date()), str(q_end.date())]}
-    periods = [p for p in ("ultra_short", "short", "mid", "long")
+    periods = [p for p in ("short", "mid", "long")
                if (q_end - q_start).days >= {"long": 180, "mid": 60,
-                                             "short": 20, "ultra_short": 0}[p]]
+                                             "short": 20}[p]]
 
     actual, all_trades = run_actual(data, signal_cache, q_start, q_end)
     best = hindsight_best(data, signal_cache, q_start, q_end, periods)

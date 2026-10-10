@@ -151,14 +151,14 @@ def risk_analysis(symbol, start_date, end_date):
 
 @main.command()
 @click.option('--period', default='short',
-              type=click.Choice(['ultra_short', 'short', 'mid', 'long']),
-              help='选股周期: ultra_short/short/mid/long')
+              type=click.Choice(['short', 'mid', 'long']),
+              help='选股周期: short/mid/long')
 @click.option('--source', default='csv', type=click.Choice(['csv', 'akshare']),
               help='股票池数据源')
 @click.option('--data-dir', default='data', help='CSV 数据目录')
 @click.option('--top', default=None, type=int, help='返回前 N 只（默认按大盘自适应上限）')
 def select(period, source, data_dir, top):
-    """多周期选股（超短/短/中/长，大盘感知自适应）"""
+    """多周期选股（短/中/长，大盘感知自适应）"""
     from .period_selector import PeriodSelector, PERIOD_NAMES
     from .hot_sector_config import get_all_leaders
 
@@ -195,7 +195,7 @@ def select(period, source, data_dir, top):
 @click.option('--file', 'holdings_file', default='holdings.csv',
               help='持仓 CSV: symbol,name,quantity,avg_cost,buy_date[,sector]')
 @click.option('--period', default='short',
-              type=click.Choice(['ultra_short', 'short', 'mid', 'long']),
+              type=click.Choice(['short', 'mid', 'long']),
               help='卖出规则所属周期')
 @click.option('--data-dir', default='data', help='CSV 数据目录')
 def evaluate_holdings(holdings_file, period, data_dir):

@@ -34,7 +34,7 @@ import java.time.temporal.ChronoUnit
  * - 结论适用于所有持仓股票的评估
  *
  * ### 周期自动分类规则
- * - 持仓 ≤1 天 → 超短线
+ * - 持仓 ≤1 天 → 短线
  * - 持仓 2-14 天 → 短线
  * - 持仓 15-180 天 → 中线
  * - 持仓 >180 天 → 长线
@@ -705,8 +705,8 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
     /**
      * 📊 统一技术/基本面表（2026-09-26 用户需求 #4，列口径与盘中推送 `_publish_candidates` 统一表一致）
      *
-     * 完整 29 列：名称/代码/主力成本/国家队/机构股/PE静/PB/营收%/净利%/ROE%/PEG/距60日高/今日/
-     * 所属ETF/趋势图谱/星后形态/RSI/MACD/OBV/KDJ/BOLL/均线粘合/换手/量比/VOL/趋势/合同/市值/备注。
+     * 完整 30 列：名称/代码/主力成本/国家队/机构股/PE静/PB/营收%/净利%/ROE%/PEG/距60日高/今日/
+     * 所属ETF/做T计划区间/趋势图谱/星后形态/RSI/MACD/OBV/KDJ/BOLL/均线粘合/换手/量比/VOL/趋势/合同/市值/备注。
      *
      * 数据来源（与盘中推送同口径）：
      * - 技术列（RSI/MACD/OBV/KDJ/BOLL/均线粘合/距60日高/今日/趋势）：[PickTechTable] 由日K快照纯计算；
@@ -725,6 +725,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         realtimeMap: Map<String, com.chin.stockanalysis.stock.StockRealtime> = emptyMap()
     ) {
         val ctx = requireContext()
+        TPlanCache.load(ctx)
         val seen = mutableSetOf<String>()
         val rows = mutableListOf<UnifiedRow>()
         for (rp in realPositions) {
@@ -739,15 +740,15 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         }
         if (rows.isEmpty()) return
 
-        // 2026-10-08：按推送统一表标准恢复 29 列（用户要求与盘中推送同口径，勿删列）。
+        // 2026-10-08：按推送统一表标准恢复 30 列（用户要求与盘中推送同口径，勿删列）。
         // PE静/PB/换手/市值/VOL/今日 由实时行情(realtimeMap) + 持仓同步字段填充；
         // 主力成本/营收%/净利%/PEG/所属ETF/量比 暂以「—」占位（需筹码分布/东财财报/ETF持仓映射，下一轮接云推送补齐）。
         val head = listOf(
             "名称", "代码", "主力成本", "国家队", "机构股", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
-            "距60高", "今日", "所属ETF", "趋势图谱", "星后形态", "RSI", "MACD", "OBV", "KDJ", "BOLL",
+            "距60高", "今日", "所属ETF", "做T计划区间", "趋势图谱", "星后形态", "RSI", "MACD", "OBV", "KDJ", "BOLL",
             "均线粘合", "换手", "量比", "VOL", "趋势", "合同", "市值", "备注"
         )
-        val w = intArrayOf(72, 60, 70, 84, 84, 52, 48, 52, 52, 50, 46, 58, 58, 70, 104, 76, 44, 76, 64, 84, 52, 58, 52, 48, 56, 104, 70, 70, 120)
+        val w = intArrayOf(72, 60, 70, 84, 84, 52, 48, 52, 52, 50, 46, 58, 58, 70, 116, 104, 76, 44, 76, 64, 84, 52, 58, 52, 48, 56, 104, 70, 70, 120)
 
         val scroll = HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = true }
         val table = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -870,6 +871,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 "%.1f".format(tech?.dd60 ?: 0.0),                           // 距60高
                 if (cur > 0) "%.3f".format(cur) else "%.3f".format(tech?.close ?: 0.0),  // 今日
                 etfNamesOf(ctx, bare),                                    // 所属ETF（读 _etf_holdings.json 反查基金名）
+                TPlanCache.rangeFor(r.code) ?: "—",                       // 今日做T计划区间（PC _t_range 推，TPlanCache 缓存，覆盖全部持仓含微利票）
                 tech?.trend ?: "—",
                 tech?.kline ?: "—",
                 "%.0f".format(tech?.rsi6 ?: 50.0),
@@ -1273,11 +1275,11 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
 
     /**
      * 按持仓天数归类周期，边界与 [HoldingPeriod.holdingDays] 保持一致：
-     * ULTRA_SHORT=1天、SHORT=2~29天、MID=30~180天、LONG=181天以上。
+     * SHORT=1~29天、MID=30~180天、LONG=181天以上。
+     * （2026-10-10：short_term 短线已下线，1天归入 SHORT。）
      */
     private fun classifyPeriod(daysHeld: Int): HoldingPeriod {
         return when {
-            daysHeld <= 1 -> HoldingPeriod.ULTRA_SHORT
             daysHeld <= 29 -> HoldingPeriod.SHORT
             daysHeld <= 180 -> HoldingPeriod.MID
             else -> HoldingPeriod.LONG

@@ -21,13 +21,13 @@ import kotlin.math.min
  *
  * 移植自 smalltools/_full_cycle_backtest.py（固定本金口径，无未来函数）。
  *
- * - 超短线：隔日卖（T+1 开盘买入 → T+2 收盘卖出）
+ * - 短线：隔日卖（T+1 开盘买入 → T+2 收盘卖出）
  * - 短线：连跌 3 日 / 跌破 5 日线 / 10 天到期卖出
  * - 中线/长线：持有 + 做T降成本（高抛 +0.5% / 低吸 -0.5%）+ 止盈 / 止损 / 到期卖出
  * - 大盘状态：先判 CRASH（近 6 日三指数均跌 ≥4%），否则三指数 MA 排列 triple_vote
  * - 统计口径：固定本金（每笔等额 1000 股、收益累加不复利）
  * - 增量回溯：按周期记录「最后已回溯信号日」，只回溯新增区间
- * - 选中记录：中/长线长期保留；超短/短线只保留最近 30 天
+ * - 选中记录：中/长线长期保留；短线只保留最近 30 天
  */
 object FullCycleBacktestEngine {
 
@@ -65,7 +65,7 @@ object FullCycleBacktestEngine {
 
     enum class SellStyle { NEXTDAY, STREAK, HOLD }
 
-    /** 卖出参数（超短/短线由 style 决定，中线/长线由 止盈/止损/持有 决定） */
+    /** 卖出参数（短线由 style 决定，中线/长线由 止盈/止损/持有 决定） */
     data class SellParams(
         val period: String,
         val style: SellStyle,
@@ -143,23 +143,20 @@ object FullCycleBacktestEngine {
     // ───────────────────────── 周期模板 ─────────────────────────
 
     private val PERIOD_SELL_PARAMS: Map<String, SellParams> = mapOf(
-        "超短" to SellParams(period = "超短", style = SellStyle.NEXTDAY, maxHoldDays = 2),
         "短线" to SellParams(period = "短线", style = SellStyle.STREAK, maxHoldDays = 10, streakSellDays = 3, maBreakDays = 5),
         "中线" to SellParams(period = "中线", style = SellStyle.HOLD, maxHoldDays = 15, takeProfitPct = 20.0, stopLossPct = -10.0),
         "长线" to SellParams(period = "长线", style = SellStyle.HOLD, maxHoldDays = 30, takeProfitPct = 40.0, stopLossPct = -12.0)
     )
 
     private fun pipelineFor(period: String, marketTrend: String?): StockCheckPipeline = when (period) {
-        "超短" -> StockCheckPipeline.ultraShortParams(marketTrend)
         "短线" -> StockCheckPipeline.shortTermParams(marketTrend)
         "中线" -> StockCheckPipeline.midTermParams(marketTrend)
         "长线" -> StockCheckPipeline.longTermParams(marketTrend)
         else -> StockCheckPipeline.midTermParams(marketTrend)
     }
 
-    /** 拟合网格（按周期/卖出风格）：超短=隔日, 短线=连跌/破线, 中线/长线=持有+止盈止损 */
+    /** 拟合网格（按周期/卖出风格）：=隔日, 短线=连跌/破线, 中线/长线=持有+止盈止损 */
     private val FIT_GRIDS: Map<String, List<Cand>> = mapOf(
-        "超短" to listOf(1, 2, 3).map { Cand(nextdayHold = it) },
         "短线" to listOf(3, 5).flatMap { s -> listOf(5, 8).flatMap { m -> listOf(5, 8, 10).map { h -> Cand(streakDays = s, maBreak = m, streakHold = h) } } },
         "中线" to listOf(8, 10, 12, 15, 20).flatMap { h -> listOf(15.0, 20.0, 25.0).flatMap { tp -> listOf(-6.0, -8.0, -10.0).map { sl -> Cand(hold = h, tp = tp, sl = sl) } } },
         "长线" to listOf(15, 20, 25, 30, 40).flatMap { h -> listOf(25.0, 30.0, 40.0, 50.0).flatMap { tp -> listOf(-8.0, -10.0, -12.0).map { sl -> Cand(hold = h, tp = tp, sl = sl) } } }
@@ -304,7 +301,7 @@ object FullCycleBacktestEngine {
         val baseParams = PERIOD_SELL_PARAMS[period] ?: return@withContext FitResult(period, emptyMap(), "{}", "周期不支持")
 
         // 收集所有可用信号（含买入日后的前瞻行情，最多 maxHoldMax 天）
-        val maxHoldMax = grid.maxOf { c -> if (period == "超短") c.nextdayHold else if (period == "短线") c.streakHold else c.hold }
+        val maxHoldMax = grid.maxOf { c -> if (period == "短线") c.streakHold else c.hold }
         val startIdx = allDates.size - (maxHoldMax + 2)
         val sigs = mutableListOf<ForwardSignal>()
         val seen = HashSet<String>()
@@ -337,7 +334,6 @@ object FullCycleBacktestEngine {
             for (cand in grid) {
                 val rets = group.mapNotNull { fs ->
                     when (period) {
-                        "超短" -> simulateNextday(fs.fwd, fs.sig.buyPrice, cand.nextdayHold)?.retPct
                         "短线" -> simulateStreak(fs.fwd, fs.sig.buyPrice, streakParams(period, cand), fs.snaps, allDates, fs.buyIdx)?.retPct
                         else -> simulateHold(fs.fwd, fs.sig.buyPrice, cand.hold, cand.tp, cand.sl, baseParams.tRatio)?.retPct
                     }
@@ -346,7 +342,7 @@ object FullCycleBacktestEngine {
                 val s = statsOf(rets)
                 val avg = s[0]; val wr = s[1]
                 if (best == null || avg > best!!.avgRet || (avg == best!!.avgRet && wr > best!!.winRate)) {
-                    val maxHold = if (period == "超短") cand.nextdayHold else if (period == "短线") cand.streakHold else cand.hold
+                    val maxHold = if (period == "短线") cand.streakHold else cand.hold
                     val tp = if (period == "中线" || period == "长线") cand.tp else 0.0
                     val sl = if (period == "中线" || period == "长线") cand.sl else 0.0
                     best = FittedParams(period, st, maxHold, tp, sl, avg, wr, rets.size)
@@ -399,8 +395,8 @@ object FullCycleBacktestEngine {
     suspend fun pruneShortTerm(db: StockDatabase) {
         try {
             val cutoff = LocalDate.now().minusDays(30).format(DATE_FMT)
-            val n = db.backtestSelectedStockDao().pruneShortTerm(listOf("超短", "短线"), cutoff)
-            if (n > 0) Log.i(TAG, "清理超短/短线 >30 天记录 $n 条")
+            val n = db.backtestSelectedStockDao().pruneShortTerm(listOf("短线"), cutoff)
+            if (n > 0) Log.i(TAG, "清理短线 >30 天记录 $n 条")
         } catch (_: Exception) {}
     }
 
@@ -528,7 +524,7 @@ object FullCycleBacktestEngine {
 
     private data class Outcome(val retPct: Double, val sellDate: String?, val sellPrice: Double?, val reason: String, val tProfitPct: Double)
 
-    /** 超短线：隔日卖（T+1 开盘买入 → T+2 收盘卖出，缺失则顺延） */
+    /** 短线：隔日卖（T+1 开盘买入 → T+2 收盘卖出，缺失则顺延） */
     private fun simulateNextday(fwd: List<Day>, entry: Double, maxHold: Int): Outcome? {
         if (fwd.isEmpty()) return null
         val day = fwd.firstOrNull() ?: return null

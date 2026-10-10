@@ -601,7 +601,7 @@ class StrategyListFragment : Fragment() {
 
     private fun refreshList() {
         engine?.let { eng ->
-            // 分组：平台策略（默认展开）+ 超短/短/中/长（默认折叠）
+            // 分组：平台策略（默认展开）+ 短/中/长（默认折叠）
             val items = mutableListOf<SectionItem>()
             val platformCases = UseCaseExecution.listPlatformUseCases()
             if (platformCases.isNotEmpty()) {
@@ -698,7 +698,7 @@ class StrategyListFragment : Fragment() {
         }
     }
 
-    /** 一个分组：平台策略 或 超短/短/中/长 周期分组 */
+    /** 一个分组：平台策略 或 短/中/长 周期分组 */
     private data class SectionItem(
         val key: String,               // "platform" 或 period.name（折叠状态标识）
         val title: String,             // 分组标题
@@ -708,9 +708,9 @@ class StrategyListFragment : Fragment() {
     )
 
     /**
-     * 策略列表适配器：平台策略（默认展开）+ 超短/短/中/长（默认折叠）。
+     * 策略列表适配器：平台策略（默认展开）+ 短/中/长（默认折叠）。
      * 沙盒只读模式：保留点击策略执行与启用开关（参与执行过滤），不提供任何买入按钮。
-     * 周期分组标题使用文字标签（超短线 / 短线 / 中线 / 长线）；平台策略卡片提供「运行此方案」按钮。
+     * 周期分组标题使用文字标签（短线 / 短线 / 中线 / 长线）；平台策略卡片提供「运行此方案」按钮。
      */
     private inner class GroupedStrategyAdapter(
         private val items: List<SectionItem>,

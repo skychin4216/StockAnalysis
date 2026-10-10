@@ -23,7 +23,7 @@ from autoquant.period_selector import PERIOD_NAMES
 START, END = "2025-08-15", "2026-08-15"
 CACHE = os.path.join("backtest_logs", "signal_cache_2025-08-15_2026-08-15.pkl")
 CAPITAL = 1_000_000
-PERIODS = ["ultra_short", "short", "mid", "long"]
+PERIODS = ["short", "mid", "long"]
 
 
 def variants():
@@ -103,10 +103,10 @@ def main():
     from backtest_selection import HOLD_DAYS, STEP_DAYS
     trades_by_period = {p: r_full["periods"][p]["trades"] for p in PERIODS}
     for wname, w in [("等权", {p: 0.25 for p in PERIODS}),
-                     ("超短25/短50/中25", {"ultra_short": .25, "short": .5,
-                                          "mid": .25, "long": 0.0}),
-                     ("超短20/短60/中20", {"ultra_short": .2, "short": .6,
-                                          "mid": .2, "long": 0.0})]:
+                     ("短50/中25", {"short": .5,
+                                    "mid": .25, "long": 0.0}),
+                     ("短60/中20", {"short": .6,
+                                    "mid": .2, "long": 0.0})]:
         final, per, skipped = simulate_capital(trades_by_period, CAPITAL, w,
                                                HOLD_DAYS, STEP_DAYS)
         print(f"[资金] {wname}: {CAPITAL:,.0f} → {final:,.0f} "

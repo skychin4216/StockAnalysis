@@ -2,27 +2,26 @@
 """position_planner.py — 建仓计划生成（架构P0: 选股→买什么/买多少/什么价）。
 
 参考 StockAnalysis AutoTradePortfolioEngine 资金规则 + 豆包完全交易系统风控体系:
- - 分周期总仓上限: 超短15% / 短线25% / 中线40% / 长线50%（占总资金）
- - 分周期单票上限: 超短3% / 短线6% / 中线10% / 长线15%（占总资金）
- - 每周期最大持仓数: 超短3 / 短线5 / 中线5 / 长线5（generate_orders 镜像）
+ - 分周期总仓上限: 短线25% / 中线40% / 长线50%（占总资金）
+ - 分周期单票上限: 短线6% / 中线10% / 长线15%（占总资金）
+ - 每周期最大持仓数: 短线5 / 中线5 / 长线5（generate_orders 镜像）
  - 大盘仓位水阀: 多头90% / 震荡50% / 空头20%（与周期总仓上限取小）
 结合本项目 v3 结论: 每周期只买强度第一(TOP1)、配置短中线倾斜(25/50/25/0)。
 """
 import math
 from typing import Dict, List, Optional
 
-PERIOD_NAMES = {"ultra_short": "超短线", "short": "短线",
-                "mid": "中线", "long": "长线"}
+PERIOD_NAMES = {"short": "短线", "mid": "中线", "long": "长线"}
 # 跨周期去重优先级（与 backtest_selection 一致）: 长周期优先
-DEDUP_PRIORITY = ["long", "mid", "short", "ultra_short"]
-ALLOC_TILT = {"ultra_short": .25, "short": .5, "mid": .25, "long": .0}
+DEDUP_PRIORITY = ["long", "mid", "short"]
+ALLOC_TILT = {"short": .5, "mid": .25, "long": .0}
 POSITION_VALVE = {"BULLISH": 0.9, "SIDEWAYS": 0.5, "BEARISH": 0.2}
 # 豆包完全交易系统风控: 分周期总仓上限(占总资金比例)
-PERIOD_CAP_RATIO = {"ultra_short": 0.15, "short": 0.25, "mid": 0.40, "long": 0.50}
+PERIOD_CAP_RATIO = {"short": 0.25, "mid": 0.40, "long": 0.50}
 # 豆包完全交易系统风控: 分周期单票上限(占总资金比例)
-PERIOD_SINGLE_RATIO = {"ultra_short": 0.03, "short": 0.06, "mid": 0.10, "long": 0.15}
+PERIOD_SINGLE_RATIO = {"short": 0.06, "mid": 0.10, "long": 0.15}
 # 豆包完全交易系统风控: 分周期最大持仓数
-PERIOD_MAX_HOLDINGS = {"ultra_short": 3, "short": 5, "mid": 5, "long": 5}
+PERIOD_MAX_HOLDINGS = {"short": 5, "mid": 5, "long": 5}
 LOT = 100
 
 
@@ -31,7 +30,7 @@ def _hold_days() -> Dict[str, int]:
         from backtest_selection import HOLD_DAYS
         return dict(HOLD_DAYS)
     except Exception:
-        return {"ultra_short": 3, "short": 15, "mid": 45, "long": 180}
+        return {"short": 15, "mid": 45, "long": 180}
 
 
 def build_position_plan(reports: Dict[str, object], capital: float,
@@ -104,7 +103,7 @@ def build_position_plan(reports: Dict[str, object], capital: float,
     # 剩余现金留作下跌加仓与应对波动（与豆包完全交易系统一致）
     investable = capital * valve
     notes.append(f"大盘方向{direction}，仓位水阀{valve:.0%}，"
-                 f"分周期总仓上限(超短15%/短25%/中40%/长50%)与单票上限(3%/6%/10%/15%)")
+                 f"分周期总仓上限(短25%/中40%/长50%)与单票上限(6%/10%/15%)")
     rows = []
     invested = 0.0
     for p in DEDUP_PRIORITY:
@@ -128,7 +127,7 @@ def build_position_plan(reports: Dict[str, object], capital: float,
         sl = getattr(rep.profile, "stop_loss", -0.08)
         tp = getattr(rep.profile, "take_profit", 0.15)
         resonance = len(hit_periods.get(r.symbol, set())) >= 2
-        note = ("T+1次日必卖" if p == "ultra_short" else "")
+        note = ""
         if getattr(r, "relaxed", False):
             note = ("放宽通道;" + note) if note else "放宽通道"
         rows.append({

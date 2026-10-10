@@ -19,7 +19,7 @@ AI 精选（ML 选股引擎）：KNN + XGBoost
 方法（严格无未来函数）：
 - 特征：粘合度/量比/距高点跌幅/粘合天数/当日涨幅/换手率/近5日动量/
         距MA60乖离/距MA250乖离/方向标签（10 维）
-- 标签：未来 H 日收盘涨幅为正=1（H=5/10/20/30 对应超短/短/中/长）
+- 标签：未来 H 日收盘涨幅为正=1（H=10/20/30 对应短/中/长）
 - 切分：按日期时间序列 75%/25%（训练只用过去，验证只用未来）
 - 模型：KNeighborsClassifier(5/10/20 取最优) + XGBClassifier
 - 评估：AUC / 准确率(对比多数类基线) / 验证集 Top-K 组合平均收益
@@ -50,8 +50,8 @@ CACHE_DIR = os.path.join(HERE, "data", "cache")
 DEFAULT_RECORDS = os.path.normpath(os.path.join(HERE, "..", "smalltools", "_records"))
 OUT_PATH = os.path.join(HERE, "data", "ml_models.json")
 
-PERIODS = ["超短", "短线", "中线", "长线"]
-HORIZON = {"超短": 5, "短线": 10, "中线": 20, "长线": 30}
+PERIODS = ["短线", "中线", "长线"]
+HORIZON = {"短线": 10, "中线": 20, "长线": 30}
 DIR_CODE = {"DOWNTREND": -2, "OSCILLATION": 0, "ACCUMULATION": 2,
             "UPTREND": 3, "BREAKOUT": 4, "UNKNOWN": 0}
 # IC 排序器权重（与 backtest_params.json rank_factors 一致）

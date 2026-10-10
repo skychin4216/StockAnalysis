@@ -64,7 +64,7 @@ class PipelineBacktestEngine(private val context: Context) {
      * 回溯报告
      */
     data class PipelineBacktestReport(
-        val period: String,           // "超短线" / "短线" / "中线" / "长线"
+        val period: String,           // "短线" / "短线" / "中线" / "长线"
         val tradingDays: Int,
         val totalChecked: Int,
         val totalPassed: Int,

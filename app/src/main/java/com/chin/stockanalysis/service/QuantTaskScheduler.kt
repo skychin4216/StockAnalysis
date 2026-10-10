@@ -56,7 +56,7 @@ object QuantTaskScheduler {
      * 提交量化任务（串行执行）
      *
      * @param context 上下文
-     * @param taskName 任务名（如 "超短线"、"中线"）
+     * @param taskName 任务名（如 "短线"、"中线"）
      * @param block 实际执行的 suspend 函数
      * @return 任务的 Deferred，可 await 获取结果
      */

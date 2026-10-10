@@ -250,7 +250,7 @@ class TradingAgent:
                     ))
 
         # ── 3) 新开仓（仅当大盘非恶化且未满半仓）──
-        if market_state < WEAKENING or True:  # WEAKENING 仍可开超短
+        if market_state < WEAKENING or True:  # WEAKENING 仍可开短线
             if period_value < half_cap * 0.95:
                 for cand in candidates:
                     sym = cand.get("symbol", "")

@@ -1598,7 +1598,7 @@ $memory
                     if (existing != null) {
                         // 已存在 → 更新 source 和 notes
                         dao.update(existing.copy(
-                            source = if (existing.source in listOf("manual", "midterm", "shortterm", "ultra_short", "long_term")) existing.source else "AI推荐",
+                            source = if (existing.source in listOf("manual", "midterm", "shortterm", "long_term")) existing.source else "AI推荐",
                             notes = if (existing.notes.isEmpty()) "AI 分析确认" else existing.notes
                         ))
                     } else {

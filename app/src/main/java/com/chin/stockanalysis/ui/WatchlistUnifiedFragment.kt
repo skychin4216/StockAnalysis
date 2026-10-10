@@ -811,7 +811,6 @@ class WatchlistUnifiedFragment : Fragment() {
                 "shortterm", "short_term" -> "短线"
                 "midterm", "mid_term" -> "中线"
                 "long_term" -> "长线"
-                "ultra_short" -> "超短"
                 else -> p
             }
         }
@@ -819,7 +818,6 @@ class WatchlistUnifiedFragment : Fragment() {
             source == "manual" -> "手动"
             source == "midterm" -> "中线"
             source == "shortterm" -> "短线"
-            source == "ultra_short" -> "超短"
             source == "long_term" -> "长线"
             source == "AI推荐" -> "AI推荐"
             source.startsWith("ai_auto_") -> "AI自动・" + periodCn(source.removePrefix("ai_auto_"))
@@ -833,7 +831,6 @@ class WatchlistUnifiedFragment : Fragment() {
         "shortterm", "short_term" -> "短线"
         "midterm", "mid_term" -> "中线"
         "long_term" -> "长线"
-        "ultra_short" -> "超短"
         else -> p
     }
 

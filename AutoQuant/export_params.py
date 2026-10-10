@@ -38,11 +38,9 @@ TT_PARAMS = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                          "backtest_logs", "ttrade_params.json")
 
 # AutoQuant 周期 → App 中文周期
-PERIOD_MAP = {"ultra_short": "超短", "short": "短线", "mid": "中线", "long": "长线"}
+PERIOD_MAP = {"short": "短线", "mid": "中线", "long": "长线"}
 # App 各周期默认卖出规则兜底（APK 拟合前先用；与 backtest_params.json default 一致）
 APP_DEFAULT_RULES = {
-    "超短": {"style": "nextday", "maxHold": 2, "tp": 0.0, "sl": 0.0,
-             "avg": 0.0, "wr": 0.0, "n": 0},
     "短线": {"style": "streak", "streakDays": 3, "maBreak": 5, "maxHold": 10,
              "tp": 0.0, "sl": 0.0, "avg": 0.0, "wr": 0.0, "n": 0},
     "中线": {"style": "hold", "maxHold": 15, "tp": 20.0, "sl": -10.0,

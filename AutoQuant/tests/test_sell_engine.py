@@ -85,35 +85,6 @@ class TestLongPeriod:
         assert d.rule == "突发利空"
 
 
-class TestUltraShort:
-    def test_t1_force_close(self):
-        engine = AutoSellEngine("ultra_short")
-        df = flat_series(price=101.0)
-        d = engine.evaluate(pos(cost=100.0, days=1), df)
-        assert d.rule == "T+1到期"
-
-    def test_take_profit_3pct(self):
-        engine = AutoSellEngine("ultra_short")
-        df = flat_series(price=103.5)
-        d = engine.evaluate(pos(cost=100.0, days=0), df)
-        assert d.rule == "止盈"
-
-    def test_stop_loss_5pct(self):
-        # 超短止损改版后为 -5%（豆包），-5% 边界触发清仓
-        engine = AutoSellEngine("ultra_short")
-        df = flat_series(price=95.0)
-        d = engine.evaluate(pos(cost=100.0, days=0), df)
-        assert d.action == "SELL"
-        assert d.rule == "硬止损"
-
-    def test_small_loss_not_triggered(self):
-        # -2.5% 未达 -5% 止损线 → 持有
-        engine = AutoSellEngine("ultra_short")
-        df = flat_series(price=97.5)
-        d = engine.evaluate(pos(cost=100.0, days=0), df)
-        assert d.action == "HOLD"
-
-
 class TestHoldCase:
     def test_no_signal(self):
         engine = AutoSellEngine("short")

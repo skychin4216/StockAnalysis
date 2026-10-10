@@ -3,7 +3,7 @@
 半年回溯对比：APK/EXE XML pipeline(DAG) vs smalltools 引擎。
 
 同数据(data/kline_store.json)、同窗口、同卖出规则(sell_rule_for)、同 topN
-(APK generate_orders maxHoldings 对齐)，逐日跑 超短/短线/中线/长线 选股 +
+(APK generate_orders maxHoldings 对齐)，逐日跑 短线/中线/长线 选股 +
 simulate_trade 模拟交易，按整体与大盘状态(牛/震荡/熊)对比
 两套引擎的 胜率/平均收益/累计收益/样本量。
 
@@ -42,10 +42,9 @@ from screen_smalltools import screen_asof
 DEFAULT_START = "2026-02-01"
 DEFAULT_END = "2026-09-04"
 # pkey -> (screen_asof 周期键, XML 中文卖出键, APK generate_orders maxHoldings topN)
-# 注意: screen_asof 周期键用「超短」而非「超短线」(PERIOD_LABEL 键)，原
+# 注意: screen_asof 周期键用 PERIOD_LABEL 键（如「短线」），原
 # _wf_pipeline_vs_smalltools.py 传错导致 smalltools 侧一直无样本(被 except 吞掉)。
 PERIODS = [
-    ("ultra_short", "超短", "超短线", 3),
     ("short", "短线", "短线", 5),
     ("mid", "中线", "中线", 5),
     ("long", "长线", "长线", 5),
@@ -84,7 +83,7 @@ def main():
     ap.add_argument("--start", default=DEFAULT_START)
     ap.add_argument("--end", default=DEFAULT_END)
     ap.add_argument("--limit", type=int, default=0, help="只跑前 N 个交易日(测速)")
-    ap.add_argument("--period", default="all", help="all/ultra_short/short/mid/long")
+    ap.add_argument("--period", default="all", help="all/short/mid/long")
     ap.add_argument("--out", default=None, help="结果 json 输出路径")
     args = ap.parse_args()
 

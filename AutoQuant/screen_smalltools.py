@@ -7,7 +7,7 @@
 
   数据源   data/kline_store.json （与拟合同源）
   大盘状态 market_state()   （CRASH 检测 + 三指数 MA 排列 triple_vote）
-  选股引擎 超短/短 BULLISH → trend_follow_scan()；其余 → analyze_snaps()（13项粘合）
+  选股引擎 短 BULLISH → trend_follow_scan()；其余 → analyze_snaps()（13项粘合）
   硬过滤   _pool_filters.extra_filter()（ST/主板/板块代理/粘合持续/短线关键项）
   卖出规则 sell_rule_for(period, state)（backtest_params.json 9 格矩阵）
 
@@ -53,8 +53,8 @@ except Exception as _e:  # pragma: no cover - 打包降级
     _BRIDGE_ERR = str(_e)
 
 # 周期展示顺序
-PERIODS = ["超短", "短线", "中线", "长线"]
-PERIOD_LABEL = {"超短": "超短线", "短线": "短线", "中线": "中线", "长线": "长线"}
+PERIODS = ["短线", "中线", "长线"]
+PERIOD_LABEL = {"短线": "短线", "中线": "中线", "长线": "长线"}
 STATE_CN = {"BULLISH": "牛市", "OSCILLATION": "震荡", "BEARISH": "熊市", "CRASH": "暴跌", "UNKNOWN": "未知"}
 
 
@@ -90,7 +90,7 @@ def analyze_one(period, code, ent, asof, all_dates, date_to_idx, idx_snaps, cach
         "asof": asof, "market_state": state, "sel_trend": sel_trend,
     }
     try:
-        # 趋势跟随分支（超短/短 BULLISH）与粘合分支（其余）
+        # 趋势跟随分支（短 BULLISH）与粘合分支（其余）
         if period in TREND_PERIODS and parse_market_regime(state) == "BULLISH":
             # trend_follow_scan 在 ST 过滤等路径返回 4 元组（passed, pc, [], {"filtered": ...}），需兼容
             out = trend_follow_scan(sub, state, TREND_PERIODS[period])
@@ -156,7 +156,7 @@ def screen_asof(cache, asof, periods=None):
 # （复用其 dataclass，让 autoquant GUI 渲染层/position_planner 零改动即切换到
 #  与 exe 完全相同的选股引擎）
 # ---------------------------------------------------------------------------
-_PERIOD_KEY_CN = {"ultra_short": "超短", "short": "短线", "mid": "中线", "long": "长线"}
+_PERIOD_KEY_CN = {"short": "短线", "mid": "中线", "long": "长线"}
 _STATE_DIR = {"BULLISH": "BULLISH", "OSCILLATION": "OSCILLATION",
               "BEARISH": "BEARISH", "CRASH": "BEARISH", "UNKNOWN": "OSCILLATION"}
 _STATE_STRENGTH = {"BULLISH": 75.0, "OSCILLATION": 50.0, "BEARISH": 30.0, "CRASH": 12.0}
@@ -168,7 +168,7 @@ def screen_as_reports(cache, asof, periods=None, top_n=None, names=None):
     Args:
         cache: smalltools 的 data/kline_store.json 内容（load_cache()）。
         asof: 选股日期 YYYY-MM-DD。
-        periods: GUI 周期 key 列表（ultra_short/short/mid/long），默认全部。
+        periods: GUI 周期 key 列表（short/mid/long），默认全部。
         top_n: 每周期最多取几只（默认全部）。
         names: {code: 名称} 补充映射（可选）。
     Returns:
@@ -178,7 +178,7 @@ def screen_as_reports(cache, asof, periods=None, top_n=None, names=None):
     from autoquant.period_selector import (  # noqa: PLC0415
         SelectionReport, SelectionResult, MarketState, AdaptiveProfile, PERIOD_NAMES,
     )
-    periods = periods or ["ultra_short", "short", "mid", "long"]
+    periods = periods or ["short", "mid", "long"]
     cn_periods = [_PERIOD_KEY_CN[p] for p in periods]
     result, _ = screen_asof(cache, asof, cn_periods)
     names = names or {}
@@ -284,7 +284,7 @@ def print_report(result, asof, state_counter=None):
 def main():
     ap = argparse.ArgumentParser(description="AutoQuant × smalltools 同引擎选股")
     ap.add_argument("--asof", default=None, help="选股日期 YYYY-MM-DD（默认最新交易日）")
-    ap.add_argument("--period", default=None, help="只看某周期：超短/短线/中线/长线")
+    ap.add_argument("--period", default=None, help="只看某周期：短线/中线/长线")
     ap.add_argument("--out", default=None, help="结果 JSON 输出路径")
     args = ap.parse_args()
 

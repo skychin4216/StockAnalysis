@@ -4,7 +4,7 @@
 backtest_params.json 格式，供上传回流。
 
 对应关系（AutoQuant 周期名 → App 周期名）：
-    ultra_short → 超短     short → 短线     mid → 中线     long → 长线
+    short → 短线     mid → 中线     long → 长线
 
 写入规则：
     1. default.maxHold = 拟合 HOLD_DAYS（优先），STEP_DAYS 无 App 对应字段，记入 meta
@@ -26,7 +26,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 # AutoQuant 周期 → App 中文周期
 PERIOD_MAP = {
-    "ultra_short": "超短",
     "short": "短线",
     "mid": "中线",
     "long": "长线",

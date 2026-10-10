@@ -10,7 +10,7 @@
 状态语义（只用截至当日收盘的数据，无未来函数）::
 
     NORMAL     正常，允许开仓
-    WEAKENING  转弱，停止短/中/长新开仓（超短线仍可抢反弹）
+    WEAKENING  转弱，停止短/中/长新开仓
     CRISIS     恶化，全部周期停止开仓，并强平短线/中线持仓（次日开盘执行）
 
 用法::
@@ -159,14 +159,14 @@ class MarketGuard:
     def allows_new_entry(self, state: int, period: str) -> bool:
         """该状态下某周期是否允许新开仓。
 
-        WEAKENING：超短线可抢反弹，其余停；CRISIS：全部停。
+        WEAKENING：全部停；CRISIS：全部停。
         """
         if state == CRISIS:
             return False
         if state == WEAKENING:
-            return period == "ultra_short"
+            return False
         return True
 
     def force_exit(self, state: int, period: str) -> bool:
-        """该状态下某周期持仓是否应被强平（长线产业逻辑豁免，超短 T+1 自然离场）。"""
+        """该状态下某周期持仓是否应被强平（长线产业逻辑豁免）。"""
         return state == CRISIS and period in ("short", "mid")

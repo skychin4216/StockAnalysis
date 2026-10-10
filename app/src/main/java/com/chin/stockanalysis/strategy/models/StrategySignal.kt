@@ -54,8 +54,7 @@ data class StrategySignal(
         /** 默认信号有效期：24 小时 */
         const val DEFAULT_MAX_AGE_MS = 24L * 60 * 60 * 1000
 
-        /** 超短线信号有效期：4 小时（盘中信号当日有效） */
-        const val ULTRA_SHORT_MAX_AGE_MS = 4L * 60 * 60 * 1000
+        /** 短线信号有效期：4 小时（盘中信号当日有效） */
 
         /** 短线信号有效期：3 天 */
         const val SHORT_MAX_AGE_MS = 3L * 24 * 60 * 60 * 1000

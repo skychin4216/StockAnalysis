@@ -40,7 +40,7 @@ def main():
         print("  %-5s %-12s %-11s n=%4d 胜率%5.1f%% 均%+6.2f%%" % (eng, per, st, n, wr, avg))
     print("\n=== 引擎 x 周期 汇总 ===")
     for eng in ["xml", "small"]:
-        for per in ["ultra_short", "short", "mid", "long"]:
+        for per in ["short", "mid", "long"]:
             rs = [t["ret"] for t in trs if t["engine"] == eng and t["period"] == per]
             n, wr, avg = stats(rs)
             print("  %-5s %-12s n=%4d 胜率%5.1f%% 均%+6.2f%%" % (eng, per, n, wr, avg))

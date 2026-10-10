@@ -637,7 +637,7 @@ class AIPredictNode(
     ): AIPredictionEngine.AIPrediction {
         // AI 精选是最终选股步骤（在主力过滤 + 新闻拦截之后），负责从已过滤候选中挑出 top 5
         // 兼容多种上游：
-        // - MergedSignalPool（超短线，无 n_newsguard）：直接使用
+        // - MergedSignalPool（短线，无 n_newsguard）：直接使用
         // - NewsGuardResult（短/中/长线）：从 context 读取 smart_money_filter 输出，按 passedCodes 过滤
         var signalPool: MergedSignalPool = when (input) {
             is MergedSignalPool -> input

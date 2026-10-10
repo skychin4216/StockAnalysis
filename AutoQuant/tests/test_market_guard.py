@@ -75,20 +75,19 @@ class TestEntryExitPolicy:
         self.g = MarketGuard()
 
     def test_crisis_blocks_all_entries(self):
-        for period in ("ultra_short", "short", "mid", "long"):
+        for period in ("short", "mid", "long"):
             assert self.g.allows_new_entry(CRISIS, period) is False
 
-    def test_weakening_only_allows_ultra(self):
-        assert self.g.allows_new_entry(WEAKENING, "ultra_short") is True
+    def test_weakening_blocks_all(self):
         assert self.g.allows_new_entry(WEAKENING, "short") is False
+        assert self.g.allows_new_entry(WEAKENING, "mid") is False
         assert self.g.allows_new_entry(WEAKENING, "long") is False
 
     def test_force_exit_short_mid_not_long(self):
-        """恶化强平短/中；长线豁免(产业逻辑)；超短T+1自行了结。"""
+        """恶化强平短/中；长线豁免(产业逻辑)。"""
         assert self.g.force_exit(CRISIS, "short") is True
         assert self.g.force_exit(CRISIS, "mid") is True
         assert self.g.force_exit(CRISIS, "long") is False
-        assert self.g.force_exit(CRISIS, "ultra_short") is False
         assert self.g.force_exit(WEAKENING, "short") is False
 
 

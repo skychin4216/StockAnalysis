@@ -137,7 +137,6 @@ class THoldingsLoadNode(
         val pt = periodType.ifEmpty {
             // 将 holdingPeriod 配置映射为实际 orderType（与各 Fragment 一致）
             when (context.config.holdingPeriod) {
-                "ultra_short" -> "ultra_short"
                 "short" -> "shortterm"
                 "mid" -> "midterm"
                 "long" -> "long_term"

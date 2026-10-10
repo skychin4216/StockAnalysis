@@ -2,8 +2,8 @@
 """弱势状态动态调整实验：对比 baseline 与多种「BEARISH/CRASH 收紧」策略。
 
 思路（用户提出的方向）：
-  1. CRASH 状态禁止超短/短线开仓（弱势减少短周期开仓）
-  2. BEARISH/CRASH 下超短/短线信号减半（保留更近的信号）
+  1. CRASH 状态禁止短线开仓（弱势减少短周期开仓）
+  2. BEARISH/CRASH 下短线信号减半（保留更近的信号）
   3. 弱势下短周期减半 + 中长线削减 1/4
 
 用法:
@@ -32,14 +32,14 @@ def weak_collect(weak_mode):
             return sigs, counter
         out = []
         if weak_mode == "crash_skip_short":
-            # ① CRASH 禁止超短/短线
+            # ① CRASH 禁止短线
             for s in sigs:
-                if s[4] == "CRASH" and period in ("超短", "短线"):
+                if s[4] == "CRASH" and period == "短线":
                     continue
                 out.append(s)
         elif weak_mode == "weak_halve_short":
             # ② 弱势短周期信号减半（保留后半 = 更新/更接近当前）
-            if period in ("超短", "短线"):
+            if period == "短线":
                 weak = [s for s in sigs if s[4] in WEAK_STATES]
                 strong = [s for s in sigs if s[4] not in WEAK_STATES]
                 out = strong + weak[len(weak) // 2:]
@@ -47,7 +47,7 @@ def weak_collect(weak_mode):
                 out = sigs
         elif weak_mode == "weak_tighten_all":
             # ③ 弱势短周期减半 + 中长线削减 1/4
-            if period in ("超短", "短线"):
+            if period == "短线":
                 weak = [s for s in sigs if s[4] in WEAK_STATES]
                 strong = [s for s in sigs if s[4] not in WEAK_STATES]
                 out = strong + weak[len(weak) // 2:]

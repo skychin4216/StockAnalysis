@@ -168,7 +168,6 @@ class AgentOrchestrator(
 
     private fun getTimeoutForPeriod(period: HoldingPeriod?): Long {
         return when (period) {
-            HoldingPeriod.ULTRA_SHORT -> 30_000L
             HoldingPeriod.SHORT -> 60_000L
             HoldingPeriod.MID -> 90_000L
             HoldingPeriod.LONG -> 120_000L

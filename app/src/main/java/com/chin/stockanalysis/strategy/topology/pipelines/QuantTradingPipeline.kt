@@ -1496,7 +1496,7 @@ class HeatScoreNode : BaseNode<Any, Map<String, Int>>("heat_score", "热度计�
 }
 
 /**
- * ## 个股级三类趋势匹配门控（2026-09-08 · 需求①，超短/短线/中线/长线统一应用）
+ * ## 个股级三类趋势匹配门控（2026-09-08 · 需求①，短线/中线/长线统一应用）
  *
  * 每只待买候选用自己的近端K线匹配 上涨/中性/下跌 三类趋势——
  *   匹配到「下跌」(下跌≥3 且 > 上涨) → 直接拦截，不进入买入决策；
@@ -1603,8 +1603,8 @@ object TrendClassGate {
  *
  * @property maxHoldings 最大持仓数（默认 6）
  * @property orderType 订单类型（默认 "MidTermQuant"）
- * @property totalCapRatio 该周期总仓市值上限（账户资金 %，豆包体系：超短15/短波25/中线40/长线50；默认 12.5=原 25万资金池×半仓50%）
- * @property singlePositionRatio 单票市值上限（账户资金 %，豆包体系：超短3/短波6/中线10/长线15；默认 5.0=原 25万资金池×20%）
+ * @property totalCapRatio 该周期总仓市值上限（账户资金 %，豆包体系：15/短波25/中线40/长线50；默认 12.5=原 25万资金池×半仓50%）
+ * @property singlePositionRatio 单票市值上限（账户资金 %，豆包体系：3/短波6/中线10/长线15；默认 5.0=原 25万资金池×20%）
  */
 class GenerateOrdersNode(
     private val maxHoldings: Int = 6,
@@ -1621,7 +1621,7 @@ class GenerateOrdersNode(
      * 2026-09-19 实验驱动优化（PC 侧 smalltools/_bypass_lab.py，近12日330条样本）：
      * 可跳过指定拦截（小写逗号分隔：trend / pattern / idiom）——即「不同级别权限」。
      * 实验显示当日急拉>5% 组 T+5 胜率 93%/均+8.37%，口诀否决在误杀这批票
-     * → 超短/短线配 bypass=idiom。
+     * → 短线配 bypass=idiom。
      */
     private val bypass: Set<String> = emptySet(),
     /** 距60日高上限（如 -5 = 要求距60日高 ≤ -5%）；null = 不启用高位闸。 */
@@ -1773,7 +1773,7 @@ class GenerateOrdersNode(
 
             // ── 仓位预算（豆包体系四周期差异化风控）：
             //    总投资 100 万；该周期总仓市值 ≤ 账户×totalCapRatio%，单只 ≤ 账户×singlePositionRatio%
-            //    豆包硬性参数：超短 15%/3%，短波 25%/6%，中线 40%/10%，长线 50%/15%
+            //    豆包硬性参数： 15%/3%，短波 25%/6%，中线 40%/10%，长线 50%/15%
             val totalPositionCap = AutoTradePortfolioEngine.TOTAL_CAPITAL * totalCapRatio / 100.0
             val singlePositionCap = AutoTradePortfolioEngine.TOTAL_CAPITAL * singlePositionRatio / 100.0
             val periodHoldingValue = holdingOrders.sumOf { it.quantity * it.buyPrice }
@@ -2055,7 +2055,7 @@ class GenerateOrdersNode(
             // 与 Hardcode 路径（SimulationTradeEngine.shouldForceEmpty）一致：
             // 大盘明确空头且高分候选不足 2 只时，一股不买。
             // 仅中线/长线生效：顺势交易、持仓周期长，熊市空头应空仓保本。
-            // 超短/短线属均值回归，赚的是超跌反弹/V型反包/情绪脉冲——恰恰出现在杀最凶时，
+            // 短线属均值回归，赚的是超跌反弹/V型反包/情绪脉冲——恰恰出现在杀最凶时，
             // 不挡空仓，改靠 maxStockCount 限仓 + 严止损 + T+1 纪律控风险。
             val marketReport = context.getMarketReport()
             val isBearishEmpty = (period == "mid" || period == "long") && marketReport != null &&
@@ -2947,7 +2947,7 @@ class HoldingGuardNode(
                         // 状态拟合矩阵优先
                         fitted != null -> fitted.stopLossPct
                         // 豆包体系四周期差异化硬性止损（2026-08 豆包全套系统化交易体系）：
-                        //   超短 5% / 短波 6-7% / 中线 60周均线清仓(暂以 -10% 兜底) / 长线逻辑离场(兜底 -25%)
+                        //    5% / 短波 6-7% / 中线 60周均线清仓(暂以 -10% 兜底) / 长线逻辑离场(兜底 -25%)
                         period == "long" -> -25.0
                         period == "mid" -> context.getAdaptiveParams()?.stopLossRate?.times(100) ?: -10.0
                         period == "short" -> context.getAdaptiveParams()?.stopLossRate?.times(100) ?: -6.5
@@ -2958,9 +2958,8 @@ class HoldingGuardNode(
                         crashMode -> 1
                         // 状态拟合矩阵：持有天数
                         fitted != null -> fitted.maxHoldDays
-                        // 豆包体系四周期持股周期：
-                        //   超短 ≤3 交易日 / 短波 ≤15 交易日 / 中线 1-6月(取45) / 长线 6月-3年(兜底180，有突发利空保护)
-                        period == "ultra_short" -> 3
+                        // 豆包体系三周期持股周期：
+                        //   短波 ≤15 交易日 / 中线 1-6月(取45) / 长线 6月-3年(兜底180，有突发利空保护)
                         period == "short" -> 15
                         period == "mid" -> 45
                         period == "long" -> 180
@@ -2969,13 +2968,10 @@ class HoldingGuardNode(
                     tpTiers = when {
                         crashMode -> null
                         fitted != null -> listOf(AutoSellEngine.TakeProfitTier(fitted.takeProfitPct, 1.0))
-                        // 豆包体系分周期止盈：短波 8-15% 分批 / 超短 3-7% 分批 / 中线 +20% 单档
+                        // 豆包体系分周期止盈：短波 8-15% 分批 / 中线 +20% 单档
                         period == "short" -> listOf(
                             AutoSellEngine.TakeProfitTier(8.0, 0.5),
                             AutoSellEngine.TakeProfitTier(15.0, 1.0))
-                        period == "ultra_short" -> listOf(
-                            AutoSellEngine.TakeProfitTier(3.0, 0.5),
-                            AutoSellEngine.TakeProfitTier(7.0, 1.0))
                         period == "mid" -> listOf(AutoSellEngine.TakeProfitTier(20.0, 1.0))
                         else -> null
                     }

@@ -6,7 +6,7 @@ import androidx.room.*
  * ## 机构线索实体
  *
  * 记录 AI 对话中提到的机构提示（研报/目标价/买入评级等），
- * 短线/超短线 Pipeline 运行时读取未过期线索，对相关股票加分。
+ * 短线 Pipeline 运行时读取未过期线索，对相关股票加分。
  */
 @Entity(
     tableName = "institutional_tips",

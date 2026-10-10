@@ -71,12 +71,12 @@ class StrategyImportFragment : Fragment() {
     private var browsingDate: LocalDate = TradingDayPickerView.recentTradingDay()
 
     private data class PeriodInfo(
-        val key: String, // 落库周期键：UltraShortQuant / ShortTermQuant / MidTermQuant / LongTermQuant
+        val key: String, // 落库周期键：ShortTermQuant / MidTermQuant / LongTermQuant
         val holdingPeriod: HoldingPeriod?, // null = 使用所有启用策略
         val label: String
     )
 
-    // 2026-10-10：超短 usecase 已删除，回溯只覆盖 短/中/长 三周期
+    // 2026-10-10： usecase 已删除，回溯只覆盖 短/中/长 三周期
     private val FIT_PERIODS = listOf(
         PeriodInfo("ShortTermQuant", null, "短线"),
         PeriodInfo("MidTermQuant", null, "中线"),
@@ -867,7 +867,7 @@ class StrategyImportFragment : Fragment() {
     }
 
     // ═══════════════ ⑨ 📐 状态矩阵拟合（自工作台迁移） ═══════════════
-    /** 按大盘状态对四周期网格拟合卖出参数（超短=隔日/短线=连跌破线/中线长线=持有止盈止损），产出状态参数矩阵并落库（HoldingGuardNode 自动应用） */
+    /** 按大盘状态对四周期网格拟合卖出参数（=隔日/短线=连跌破线/中线长线=持有止盈止损），产出状态参数矩阵并落库（HoldingGuardNode 自动应用） */
     private fun runStateFit() {
         setBusy(true, "📐 状态矩阵拟合中...")
         lifecycleScope.launch(Dispatchers.IO) {
@@ -1343,7 +1343,7 @@ class StrategyImportFragment : Fragment() {
         } else {
             line("（暂无巡诊数据）")
         }
-        line(String.format("（口径：赚率=收益≥%.2f%%笔/总笔；合格=收益≥%.2f%%笔/总笔（真实交易费≈盈亏平衡0.07%%，取整0.1%%含微滑点）；盈亏比=笔均(≥赚幅度)/|笔均(<合格幅度)|，不含胜率与仓位；净=按仓位加权的账户浮盈亏；前向窗口 超短3/短5/中10/长20；巡诊=D+1~D+5 日高低区间）",
+        line(String.format("（口径：赚率=收益≥%.2f%%笔/总笔；合格=收益≥%.2f%%笔/总笔（真实交易费≈盈亏平衡0.07%%，取整0.1%%含微滑点）；盈亏比=笔均(≥赚幅度)/|笔均(<合格幅度)|，不含胜率与仓位；净=按仓位加权的账户浮盈亏；前向窗口 3/短5/中10/长20；巡诊=D+1~D+5 日高低区间）",
             obj.optDouble("th_win", 1.0), obj.optDouble("th_qual", 0.5)))
     }
 
@@ -1506,7 +1506,7 @@ class StrategyImportFragment : Fragment() {
 
     /**
      * 多周期全流程回溯（增量）：
-     * 超短隔日卖 / 短线连跌卖 / 中长线做T+止盈止损，固定本金口径统计。
+     * 隔日卖 / 短线连跌卖 / 中长线做T+止盈止损，固定本金口径统计。
      * 已回溯的信号日不重复跑（backtest_meta 记录进度）；中/长线记录持久化，短期只留30天。
      */
     private fun runFullCycleBacktest() {
@@ -1526,7 +1526,7 @@ class StrategyImportFragment : Fragment() {
                     sb.appendLine("${r.period}   ${r.realizedCount}   ${"%.2f".format(r.avgRet).padStart(8)}%  ${"%.1f".format(r.winRate).padStart(5)}%  ${"%.2f".format(r.fixedCum).padStart(9)}%  $pf")
                 }
                 sb.appendLine()
-                sb.appendLine("💾 中/长线选中记录已持久化（backtest_selected_stock），超短/短线仅保留30天")
+                sb.appendLine("💾 中/长线选中记录已持久化（backtest_selected_stock），短线仅保留30天")
                 sb.appendLine("下次点击「🔄 多周期回溯」只回溯新增区间")
                 withContext(Dispatchers.Main) {
                     setBusy(false, "✅ 多周期回溯完成")
@@ -1560,7 +1560,7 @@ class StrategyImportFragment : Fragment() {
                         sb.appendLine("  [${r.marketState}] 买${r.buyDate}@${"%.2f".format(r.buyPrice)} → 卖${r.sellDate ?: "持有中"} 收益${"%.2f".format(r.retPct)}% 做T+${"%.2f".format(r.tProfitPct)}% [${r.exitReason}]")
                     }
                     sb.appendLine()
-                    sb.appendLine("（超短/短线记录仅保留30天，不在本列表展示）")
+                    sb.appendLine("（短线记录仅保留30天，不在本列表展示）")
                 }
                 withContext(Dispatchers.Main) { showDialog("历史选中记录", sb.toString()) }
             } catch (e: Exception) {

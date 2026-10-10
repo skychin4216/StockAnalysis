@@ -33,9 +33,9 @@ COST = 0.0015  # 往返成本(佣金+印花税+滑点)
 
 # 各周期持有上限(交易日)与信号日采样步长(交易日)
 # 单一事实源：优先从 APK 共享 backtest_params.json 的 meta.pc_hold/pc_step 读取
-# 豆包体系(2026-08): 超短3 / 短线15 / 中线45 / 长线180；步长保持 2/5/5/10
-HOLD_DAYS = {"ultra_short": 3, "short": 15, "mid": 45, "long": 180}
-STEP_DAYS = {"ultra_short": 2, "short": 5, "mid": 5, "long": 10}
+# 豆包体系(2026-08): 短线15 / 中线45 / 长线180；步长保持 5/5/10
+HOLD_DAYS = {"short": 15, "mid": 45, "long": 180}
+STEP_DAYS = {"short": 5, "mid": 5, "long": 10}
 _APK_PARAMS_JSON = os.path.normpath(os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     "..", "app", "src", "main", "assets", "backtest_params.json"))
@@ -59,7 +59,7 @@ def _load_hold_step_from_json():
 
 HOLD_DAYS, STEP_DAYS = _load_hold_step_from_json()
 # 窗口长度决定参与回测的周期（窗口太短时长线样本不足、统计无意义）
-PERIOD_MIN_DAYS = {"long": 180, "mid": 60, "short": 20, "ultra_short": 0}
+PERIOD_MIN_DAYS = {"long": 180, "mid": 60, "short": 20}
 
 
 def periods_for_window(start, end, periods=None):
@@ -69,7 +69,7 @@ def periods_for_window(start, end, periods=None):
     返回 (参与周期列表, 被排除周期列表)。
     """
     days = max(0, (pd.Timestamp(end) - pd.Timestamp(start)).days)
-    base = list(periods) if periods else ["ultra_short", "short", "mid", "long"]
+    base = list(periods) if periods else ["short", "mid", "long"]
     active = [p for p in base if days >= PERIOD_MIN_DAYS.get(p, 0)]
     return active, [p for p in base if p not in active]
 
@@ -210,7 +210,7 @@ def precompute_signals(data, days, periods=None, use_macro=True, progress_cb=Non
         print(text)
 
     if periods is None:
-        periods = ["ultra_short", "short", "mid", "long"]
+        periods = ["short", "mid", "long"]
     uni, sh = data["uni"], data["sh"]
     names = data["names"]
 
@@ -276,7 +276,7 @@ def simulate_trades(data, signal_cache, start, end=None, periods=None,
     if pick_rank is None and TOP1_ONLY:
         pick_rank = 0  # v3: 每周期每日只买强度第一
     if periods is None:
-        periods = ["ultra_short", "short", "mid", "long"]
+        periods = ["short", "mid", "long"]
 
     uni, sh = data["uni"], data["sh"]
     guard, panel = data["guard"], data["panel"]
@@ -409,7 +409,7 @@ def simulate_trades(data, signal_cache, start, end=None, periods=None,
         # 跨周期去重：长周期优先占用
         taken = set()
         picks = {}
-        for p in ("long", "mid", "short", "ultra_short"):
+        for p in ("long", "mid", "short"):
             if p not in filtered:
                 continue
             kk = []
@@ -524,7 +524,7 @@ def run_backtest(start=None, end=None, periods=None, use_guard=True,
 
     calendar = pd.to_datetime(sh["date"]).sort_values().reset_index(drop=True)
     if periods is None:
-        periods = ["ultra_short", "short", "mid", "long"]
+        periods = ["short", "mid", "long"]
 
     # 大盘离场状态面板
     guard = MarketGuard()
@@ -542,7 +542,7 @@ def run_backtest(start=None, end=None, periods=None, use_guard=True,
         return {"error": "窗口内无交易日"}
     periods, excluded = periods_for_window(days[0], days[-1], periods)
     if excluded:
-        _names = {"ultra_short": "超短", "short": "短线",
+        _names = {"short": "短线",
                   "mid": "中线", "long": "长线"}
         _progress("窗口<门槛，自动排除周期: " +
                   "/".join(_names.get(p, p) for p in excluded))
@@ -718,7 +718,7 @@ def run_backtest(start=None, end=None, periods=None, use_guard=True,
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default=None, help="默认前6个月")
-    ap.add_argument("--periods", default="ultra_short,short,mid,long")
+    ap.add_argument("--periods", default="short,mid,long")
     ap.add_argument("--no-guard", action="store_true", help="关闭大盘离场保护(消融)")
     ap.add_argument("--no-macro", action="store_true", help="关闭宏观板块加减分(消融)")
     args = ap.parse_args()

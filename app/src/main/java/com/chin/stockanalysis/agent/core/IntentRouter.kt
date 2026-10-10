@@ -79,8 +79,7 @@ class IntentRouter {
      */
     private fun inferPeriod(text: String): HoldingPeriod {
         return when {
-            text.containsAny("超短", "日内", "打板", "隔日", "T+1") -> HoldingPeriod.ULTRA_SHORT
-            text.containsAny("短线", "几天", "一周", "短线") -> HoldingPeriod.SHORT
+            text.containsAny("", "日内", "打板", "隔日", "T+1", "短线", "几天", "一周") -> HoldingPeriod.SHORT
             text.containsAny("中线", "波段", "几周", "一个月") -> HoldingPeriod.MID
             text.containsAny("长线", "长期", "价值", "持有") -> HoldingPeriod.LONG
             else -> HoldingPeriod.SHORT  // 默认短线
@@ -181,15 +180,6 @@ data class AgentClusterConfig(
     companion object {
         // DeepAnalystEngine 最多 3 阶段串行 LLM（每阶段 ≤90s），超时需覆盖完整流程
         fun forPeriod(period: HoldingPeriod): AgentClusterConfig = when (period) {
-            HoldingPeriod.ULTRA_SHORT -> AgentClusterConfig(
-                period = period,
-                orchestratorTimeout = 120_000,
-                analystSteps = 3,       // 技术+舆情+风控（2阶段）
-                analystTimeout = 90_000,
-                guardianTimeout = 5_000,
-                cacheTtlMinutes = 5,
-                maxTotalConcurrent = 6
-            )
             HoldingPeriod.SHORT -> AgentClusterConfig(
                 period = period,
                 orchestratorTimeout = 180_000,

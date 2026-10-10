@@ -9,7 +9,7 @@
 
 用法:
     python backtest_by_weekday.py [--start 2026-03-01] [--end 2026-08-28]
-                                  [--periods ultra_short,short,mid,long]
+                                  [--periods short,mid,long]
                                   [--no-cache] [--verbose]
 
 输出:
@@ -96,7 +96,7 @@ def main():
     ap = argparse.ArgumentParser(description="按星期分组回溯拟合(四周期+豆包体系)")
     ap.add_argument("--start", default="2026-03-01")
     ap.add_argument("--end", default=None)
-    ap.add_argument("--periods", default="ultra_short,short,mid,long")
+    ap.add_argument("--periods", default="short,mid,long")
     ap.add_argument("--no-cache", action="store_true", help="强制重算信号")
     ap.add_argument("--verbose", action="store_true", help="打印最近交易日逐笔明细")
     ap.add_argument("--recent", type=int, default=7, help="最近N个交易日逐日明细")
@@ -153,7 +153,7 @@ def main():
 
     # 4) 分周期 × 星期交叉表（胜率）
     print("\n分周期 × 星期 胜率%(笔数):")
-    pnames = {"ultra_short": "超短", "short": "短线", "mid": "中线", "long": "长线"}
+    pnames = {"short": "短线", "mid": "中线", "long": "长线"}
     header = "周期   " + "".join("%8s" % w for w in WEEKDAYS[:5]) + "%10s" % "合计"
     print(header)
     for p in periods:

@@ -70,6 +70,7 @@
     <!-- 增强 Layer 3 -->
     <Node id="n_boost" name="板块加权" module="sector_boost" />
     <Node id="n_bounce" name="跌后反弹加分" module="bounce_reversal" />
+    <Node id="n_reversal" name="反转形态加分" module="reversal_pick" />
         <Node id="n_strict" name="均线粘合严选" module="strict_selection">
       <config>
         <param name="convergenceThreshold" value="2.5" />
@@ -133,7 +134,7 @@
       </config>
     </Node>
         <!-- D5 数据闸门（2026-09-29 从 legacy 基线链搬到三态链）
-         legacy 链(ultra_short/short_term_pipeline.xml)无任何 usecase 引用 → 永不调用，
+         legacy 链(short_term_pipeline.xml)无任何 usecase 引用 → 永不调用，
          此前 D5 对生产零影响。本节点为**软模式** veto=false：不硬否决，
          通过者 +bonus、未通过者 -penalty(0) 全部保留，交给下游 n_ai 排序。
          依据：干净隔离证明硬否决丢掉的票(FAIL)前向收益反而优于通过的(PASS)。 -->
@@ -286,6 +287,12 @@
     <!-- Layer 3.5 → 严选: 跌后反弹加分 → 六项严选检查 -->
     <Link>
       <SourceNodeId>n_bounce</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_reversal</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_reversal</SourceNodeId>
       <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_strict</TargetNodeId>
       <TargetPortId>0</TargetPortId>
