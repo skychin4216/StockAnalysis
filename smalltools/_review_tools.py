@@ -690,19 +690,20 @@ def cmd_fedhike(push=False):
 # ─────────────────────────── ⑤ 埋伏扫描 ───────────────────────────
 
 def cmd_ambush(universe="etf", push=False):
-    """跑 XML DAG 埋伏 usecase；命中票补全技术列 + 基本面列（统一表口径）。"""
+    """读 etf_dip pipeline 的埋伏 stage 输出（热门板块/ETF/周期股）；命中票补全技术列+基本面列。
+    2026-10-11：独立埋伏 usecase 已删除，埋伏扫描并入 etf_dip 的 n_sector_ambush / n_etf_ambush / n_cyclical_ambush。"""
     uc = os.path.join(ROOT, "app", "src", "main", "assets", "usecases")
     aq = os.path.join(ROOT, "AutoQuant")
     for p in (uc, aq, HERE):
         if p not in sys.path:
             sys.path.insert(0, p)
-    usecase = "etf_ambush" if universe == "etf" else "sector_ambush"
+    stage = {"etf": "n_etf_ambush", "cyclical": "n_cyclical_ambush"}.get(universe, "n_sector_ambush")
     try:
         import usecase_pipeline as up
         from _full_cycle_backtest import load_cache
-        r = up.UseCaseRunner(usecase, cache=load_cache())
+        r = up.UseCaseRunner("etf_dip", cache=load_cache())
         r.run()
-        sig = r.ctx.stage_outputs.get("n_ambush_signal") or {}
+        sig = r.ctx.stage_outputs.get(stage) or {}
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": "埋伏引擎执行失败: %r" % e}
     rows_in = sig.get("rows") or []

@@ -715,6 +715,28 @@ def assess_portfolio(pos_advice, max_single=0.30, top2_max=0.55, stop_pct=-8.0):
 
 
 # ── 2. 候选清单生成 ────────────────────────────────────────────────────
+# 2026-10-11：三周期候选严格来自 XML DAG（usecase_screen.py 跑 assets/usecases 三态 XML，
+# 与 APK/exe 同源），不再用四周期回测（_full_cycle_backtest / backtest_guangmo.analyze_snaps）。
+_PERIOD_KEY = {"短线": "short", "中线": "mid", "长线": "long"}
+
+
+def _load_dag_screen(asof):
+    """读 XML DAG 当日选股结果（dag_screen_latest.json，与 APK/exe 同源）。
+    返回 result（周期标签->订单列表）或 None（未跑/过期/降级）。"""
+    try:
+        with open(DAG_SCREEN_FILE, encoding="utf-8") as f:
+            dag = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if dag.get("asof") != asof:
+        print("[候选] dag_screen_latest.json asof=%s 与当前 %s 不符，跳过" % (dag.get("asof"), asof))
+        return None
+    if dag.get("degraded"):
+        print("[候选] dag_screen_latest.json 引擎降级(bypass_missing=%s)，不采用" % dag.get("bypass_missing"))
+        return None
+    return dag.get("result") or {}
+
+
 def build_candidates(cache, industry, ctx=None):
     asof, trend, _ = market_state_trend(cache)
     if not asof:
@@ -723,67 +745,44 @@ def build_candidates(cache, industry, ctx=None):
     # ① 外部板块信号：动态补池（池外龙头 K 线并入）
     apk_rotation = load_apk_rotation()
     cache = enrich_cache_from_db(cache, apk_rotation)
-    score = score_pool(cache, asof, trend)
-    groups = {p: [] for p in DISPLAY_PERIODS}
-    for code, s in score.items():
-        # v9: 低位埋伏（中长线：均线粘合+三日不新低）直接放行，不再依赖 ratio 阈值
-        if s["ratio"] >= RATIO_THRESHOLD.get(s["period"], 0.5) or s.get("ambush"):
-            ent = cache.get(code, {})
-            disp, flash = fold_period(s["period"])
-            groups[disp].append({
-                "secid": code,
-                "name": ent.get("name") or code,
-                "industry": industry.get(code[2:], "其他"),
-                "board": board_of(code[2:]),
-                "pass": s["pass"], "total": s["total"], "ratio": s["ratio"],
-                "ambush": s.get("ambush", False),
-                "flash": flash, "signal_period": s["period"],
-            })
-    for p in groups:
-        groups[p].sort(key=lambda r: (r["ratio"], r["pass"]), reverse=True)
-        groups[p] = groups[p][:GROUP_SIZE]
 
-    # 宏观因子补位（中长线）：震荡期四周期常选不出票，以板块动量 + 宏观属性补位中线/长线
-    # ① 美债利率高+美元信用下调+中国国债收益率低 → 高股息（银行/煤炭/化工/电力/保险）
-    # ② 油价≥80美元 → 化工产业链景气，低位埋伏优先
-    macro_pool = []
-    if macro_div_pref() or oil_high():
-        for code, s in score.items():
-            ent = cache.get(code, {})
-            ind = industry.get(code[2:], "其他")
-            if macro_div_pref() and ind in HIGH_DIVIDEND_SECTORS:
-                macro_pool.append((s["ratio"], s["pass"], s["total"], code, ent.get("name") or code, ind, "宏观:高股息类债占优"))
-            elif oil_high() and ind in OIL_HIGH_SECTORS:
-                macro_pool.append((s["ratio"], s["pass"], s["total"], code, ent.get("name") or code, ind, "宏观:油价≥80化工景气"))
-        macro_pool.sort(key=lambda r: (r[0], r[1]), reverse=True)
-        for p in ("中线", "长线"):
-            need = max(0, GROUP_SIZE - len(groups[p]))
-            if need <= 0:
-                continue
-            for ratio, pass_n, total, code, nm, ind, mreason in macro_pool[:need]:
-                if ratio <= 0:
+    # ② 三周期候选：2026-10-11 起严格来自 XML DAG（usecase_screen.py 跑 assets/usecases
+    #    三态 XML，与 APK/exe 同源），不再用四周期回测 analyze_snaps/score_pool。
+    #    板块轮动（rotation_rotate）与三周期选股独立，保留不动。
+    groups = {p: [] for p in DISPLAY_PERIODS}
+    dag_result = _load_dag_screen(asof)
+    if dag_result is None:
+        # DAG 未跑/过期/降级：自动补跑一次保证候选可用（不回退四周期回测）
+        print("[候选] XML DAG 结果不可用，自动补跑 usecase_screen.py …")
+        if _run_python_dag(["--asof", asof]):
+            dag_result = _load_dag_screen(asof)
+    if dag_result:
+        for p in ("短线", "中线", "长线"):
+            for o in (dag_result.get(p) or []):
+                sid = (o.get("code") or "").strip()
+                if not sid:
                     continue
-                # 同一股票已出现在其他周期则跳过（避免重复推荐）
-                if any(g["secid"] == code for g in groups[p]):
-                    continue
+                ent = cache.get(sid, {}) or {}
+                ex = o.get("extra") or {}
                 groups[p].append({
-                    "secid": code, "name": nm, "industry": ind,
-                    "board": board_of(code[2:]),
-                    "pass": pass_n, "total": total, "ratio": ratio,
-                    "macro_div": True, "macro_reason": mreason,
+                    "secid": sid,
+                    "name": o.get("name") or ent.get("name") or sid,
+                    "industry": industry.get(sid[2:], "其他"),
+                    "board": board_of(sid[2:]),
+                    "pass": ex.get("pass", 1), "total": ex.get("total", 1),
+                    "ratio": float(o.get("score", 0) or 0),
+                    "ambush": False, "flash": "", "signal_period": _PERIOD_KEY.get(p, p),
                 })
-            groups[p].sort(key=lambda r: (r["ratio"], r["pass"]), reverse=True)
+            groups[p].sort(key=lambda r: r["ratio"], reverse=True)
             groups[p] = groups[p][:GROUP_SIZE]
+    else:
+        print("[候选] ⚠️ XML DAG 仍不可用，三周期候选为空（检查 usecase_screen.py / 行情库）")
+
+    # prepared：三周期订单并集，按 ratio 取前 PREPARED_SIZE
     prepared = []
-    for code, s in score.items():
-        ent = cache.get(code, {})
-        prepared.append({
-            "secid": code, "name": ent.get("name") or code,
-            "industry": industry.get(code[2:], "其他"),
-            "board": board_of(code[2:]), "period": s["period"],
-            "pass": s["pass"], "total": s["total"], "ratio": s["ratio"],
-            "ambush": s.get("ambush", False)})
-    prepared.sort(key=lambda r: (r["ratio"], r["pass"]), reverse=True)
+    for p in ("短线", "中线", "长线"):
+        prepared.extend(groups[p])
+    prepared.sort(key=lambda r: r["ratio"], reverse=True)
     prepared = prepared[:PREPARED_SIZE]
     advice = {
         "BULLISH": "大盘多头排列，可积极操作，优先强势板块龙头回踩买点",

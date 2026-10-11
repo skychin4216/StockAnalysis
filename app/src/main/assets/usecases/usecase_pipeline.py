@@ -1550,6 +1550,129 @@ def _d5_gate(ctx, node, inputs):
     return out
 
 
+# ──────────────────────────────────────────────────────────────────────────
+# 上升通道破位(regime-conditional) + 日线织布机 软罚分节点 (2026-10-11)
+# 回测(smalltools/_channel_weave_bt.py)结论:
+#   · 织布机(日线窄幅频繁反转)短/中线显著弱(fwd10 +0.28% vs +1.08%) → soft-penalty
+#   · 通道破位在「恐慌/科创50超卖」regime 反而最弱(fwd60 +2.80% vs +8.39%)，
+#     故破位罚分在 buy_dip 时放大(非放宽)——推翻"恐慌期放行"假设
+#   · 正常 regime 破位≈在通道内(中性)，罚分小
+def _cw_f(snap, key, default=0.0):
+    try:
+        return float(snap.get(key) or default)
+    except (TypeError, ValueError):
+        return default
+
+
+def _cw_swing_lows(lows, left=5, right=2):
+    out = []
+    n = len(lows)
+    for i in range(left, n - right):
+        w = lows[i - left:i + right + 1]
+        if lows[i] == min(w):
+            out.append(i)
+    return out
+
+
+def _cw_channel_state(snaps, idx, win=120):
+    if idx < win:
+        return (None, None)
+    seg = snaps[idx - win:idx + 1]
+    lows = [_cw_f(s, "low") for s in seg]
+    cl = _cw_f(snaps[idx], "close")
+    if cl <= 0:
+        return (None, None)
+    sl = _cw_swing_lows(lows)
+    if len(sl) < 2:
+        return (None, None)
+    i1, i2 = sl[-2], sl[-1]
+    if i2 - i1 < 5:
+        return (None, None)
+    y1, y2 = lows[i1], lows[i2]
+    slope = (y2 - y1) / float(i2 - i1)
+    if slope <= 0:
+        return (False, False)
+    lower_now = y2 + slope * float((win - 1) - i2)
+    return (True, cl < lower_now)
+
+
+def _cw_weave(snaps, idx, win=10, amp_max=0.025, rev_ratio=0.5):
+    if idx < win:
+        return None
+    seg = snaps[idx - win + 1:idx + 1]
+    amps = []
+    rev = 0
+    prev = None
+    for s in seg:
+        h = _cw_f(s, "high"); lo = _cw_f(s, "low")
+        o = _cw_f(s, "open"); c = _cw_f(s, "close")
+        if lo <= 0:
+            return None
+        amps.append((h - lo) / lo)
+        d = 1 if c >= o else -1
+        if prev is not None and d != prev:
+            rev += 1
+        prev = d
+    if not amps:
+        return None
+    return (sum(amps) / len(amps) < amp_max) and (rev >= win * rev_ratio)
+
+
+@register("channel_weave_filter")
+def _channel_weave_filter(ctx, node, inputs):
+    """上升通道破位(regime-conditional) + 日线织布机 软罚分(2026-10-11)。
+
+    config: enabled / channelWin / channelPenalty / channelBuyDipMult
+            / weaveWin / weaveAmpMax / weaveRevRatio / weavePenalty / weavePeriods
+    regime: buy_dip = limit_stats.panic OR 科创50 index_deviation.ADD(超卖)
+    软罚分(veto=false 默认)：不剔除，仅降分；破位在恐慌/超卖 regime 时罚分放大。
+    """
+    cfg = node.config or {}
+    enabled = str(cfg.get("enabled", "true")).lower() not in ("0", "false", "no", "off")
+    pool = (ctx.get("n_merge") or ctx.get("n_boost") or ctx.get("n_smart")
+            or ctx.get("n_cand") or [])
+    if not enabled or not pool:
+        ctx.stage(node.id, pool)
+        return pool
+    cache = ctx.cache or {}
+    ls = ctx.limit_stats or (ctx.market or {}).get("limit_stats") or {}
+    regime = ls.get("regime", "normal") if isinstance(ls, dict) else "normal"
+    idx = ctx.get("n_idx_dev") or {}
+    idx_sig = idx.get("techSignal", "NEUTRAL") if isinstance(idx, dict) else "NEUTRAL"
+    buy_dip = (regime == "panic") or (idx_sig == "ADD")
+    period = (ctx.adaptive or {}).get("period", "short")
+    weave_periods = set(str(cfg.get("weavePeriods", "short,mid")).split(","))
+    ch_win = int(float(cfg.get("channelWin", 120)))
+    ch_pen = float(cfg.get("channelPenalty", 4.0))
+    ch_mult = float(cfg.get("channelBuyDipMult", 1.5))
+    wv_win = int(float(cfg.get("weaveWin", 10)))
+    wv_amp = float(cfg.get("weaveAmpMax", 0.025))
+    wv_rev = float(cfg.get("weaveRevRatio", 0.5))
+    wv_pen = float(cfg.get("weavePenalty", 5.0))
+    out = []
+    tagged = 0
+    for cid, sc in pool:
+        snaps = sorted((cache.get(cid) or {}).get("snaps") or [],
+                       key=lambda s: s.get("date", ""))
+        delta = 0.0
+        if len(snaps) >= ch_win + 5:
+            in_up, broken = _cw_channel_state(snaps, len(snaps) - 1, ch_win)
+            if in_up is True and broken:
+                delta -= ch_pen * (ch_mult if buy_dip else 1.0)
+        if period in weave_periods and len(snaps) >= wv_win + 2:
+            if _cw_weave(snaps, len(snaps) - 1, wv_win, wv_amp, wv_rev):
+                delta -= wv_pen
+        if delta < 0:
+            tagged += 1
+        out.append((cid, max(0.0, min(100.0, float(sc) + delta))))
+    out.sort(key=lambda x: -x[1])
+    ctx.stage(node.id, out)
+    ctx.stage("n_merge", out)
+    ctx.notes.append("[%s] 📐 通道/织布机过滤: buy_dip=%s 周期=%s 罚分 %d 只"
+                     % (node.id, buy_dip, period, tagged))
+    return out
+
+
 @register("t1_auto_sell")
 def _t1_auto_sell(ctx, node, inputs):
     """T+1 自动卖出（超短线）——2026-09-29 移植到 Python（PC/exe 端此前是透传空实现）。
@@ -5093,7 +5216,7 @@ def _etf_dip_signal(ctx, node, inputs):
         row = {"code": code, "name": ent.get("name", code), "date": dates[i],
                "close": round(c, 3), "dd60": round(dd60, 2), "rsi6": round(r6v, 1),
                "above250": above, "up_close": up, "rsi_turn": turn, "not_new5": not_new5,
-               "gate": gate_ok, "dip": dip_ok and gate_ok,
+               "gate": gate_ok, "dip": (dip_ok or watch_ok) and gate_ok,
                "dip_ok": dip_ok, "watch_ok": watch_ok,
                # 2026-09-10 技术假设摘要列（与 APK EtfDipNodes · TechTags 同口径）
                "sar": _etf_sar_text(closes, highs, lows),
@@ -5110,8 +5233,11 @@ def _etf_dip_signal(ctx, node, inputs):
 
 @register("etf_exit_policy")
 def _etf_exit_policy(ctx, node, inputs):
-    """阶段3：离场参数 + 发布口径打包（tp/sl/hold/topN 取自 XML）。"""
+    """阶段3：离场参数 + 发布口径打包（tp/sl/hold/topN 取自 XML）。
+    2026-10-11：消费埋伏三信号（n_sector_ambush / n_etf_ambush / n_cyclical_ambush 的 rows），
+    与 ETF 低吸候选做「持仓代码重叠 / 板块名」匹配，命中则标记 ambush_match 并优先排序。"""
     import datetime as _dt
+    import re as _re
     cfg = node.config
     tp = float(cfg.get("tp", 2.0))
     sl = float(cfg.get("sl", -6.0))
@@ -5121,12 +5247,64 @@ def _etf_exit_policy(ctx, node, inputs):
     gate = ctx.stage_outputs.get("n_etf_gate") or {}
     sig = ctx.stage_outputs.get("n_etf_signal") or {}
     rows = sig.get("rows") or []
-    appr = sorted([r for r in rows if r.get("dip_ok")], key=lambda r: r["dd60"])[:top_a]
-    watch = sorted([r for r in rows if r.get("watch_ok")], key=lambda r: r["dd60"])[:top_w]
+
+    # ── 埋伏三信号代码/板块集 ──
+    ambush_codes, ambush_sectors = set(), set()
+    for stage in ("n_sector_ambush", "n_etf_ambush", "n_cyclical_ambush"):
+        jo = ctx.stage_outputs.get(stage)
+        if not jo:
+            continue
+        for r in (jo.get("rows") or []):
+            c = _re.sub(r"^(sh|sz|bj)", "", str(r.get("code", "")))
+            if c:
+                ambush_codes.add(c)
+            sec = r.get("sector", "")
+            if sec:
+                ambush_sectors.add(sec)
+
+    # ── ETF code → 重仓代码（data/_etf_holdings.json）──
+    etf_holds = {}
+    d = _etf_holdings_data()
+    if d:
+        for f in (d.get("funds") or []):
+            code = _re.sub(r"^(sh|sz|bj)", "", str(f.get("code", "")))
+            holds = []
+            for t in (f.get("top") or []):
+                c = _re.sub(r"^(sh|sz|bj)", "", str(t.get("code", "")))
+                if c:
+                    holds.append(c)
+            if code:
+                etf_holds[code] = holds
+
+    def ambush_hit(r):
+        code = _re.sub(r"^(sh|sz|bj)", "", str(r.get("code", "")))
+        holds = etf_holds.get(code) or []
+        n = sum(1 for h in holds if h in ambush_codes)
+        if n > 0:
+            return True, n
+        name = r.get("name", "")
+        if any(s and s in name for s in ambush_sectors):
+            return True, 1
+        return False, 0
+
+    appr, watch = [], []
+    for r in rows:
+        if ambush_codes or ambush_sectors:
+            hit, n = ambush_hit(r)
+            if hit:
+                r["ambush_match"] = True
+                r["ambush_hits"] = n
+        if r.get("dip"):
+            appr.append(r)
+        elif r.get("watch_ok"):
+            watch.append(r)
+    # 埋伏命中优先（同档再按 dd60 升序）
+    appr.sort(key=lambda r: (not r.get("ambush_match", False), r.get("dd60", 0.0)))
+    watch.sort(key=lambda r: (not r.get("ambush_match", False), r.get("dd60", 0.0)))
     default_text = ("v0.3 dip_buy: 距60日高回撤-25%~-12% + RSI6小于30 + 年线上方"
                     " + 收阳/RSI拐头 + 非5日新低 + 沪深300结构多头门控(参数见 etf_dip_pipeline.xml)")
     return {"generated_at": _dt.date.today().isoformat(), "as_of": sig.get("as_of", ""),
-            "gate": gate, "signal_today": appr, "approach": watch,
+            "gate": gate, "signal_today": appr[:top_a], "approach": watch[:top_w],
             "strategy": cfg.get("strategyText") or default_text,
             "exit": {"tp": tp, "sl": sl, "hold": hold}}
 
@@ -6205,29 +6383,7 @@ def _sector_ambush_signal(ctx, node, inputs):
             "hotSectors": [b for b, _c, _s, _r5, _r10, _r20 in hot]}
 
 
-@register("ambush_exit_policy")
-def _ambush_exit_policy(ctx, node, inputs):
-    """埋伏离场参数 + 发布口径打包（tp/sl/hold 取自 XML config）。"""
-    import datetime as _dt
-    cfg = node.config
-    tp = float(cfg.get("tp", 8.0))
-    sl = float(cfg.get("sl", -5.0))
-    hold = int(cfg.get("hold", 10))
-    sig = ctx.stage_outputs.get("n_ambush_signal") or {}
-    rows = sig.get("rows") or []
-    default_text = ("热门板块埋伏: 板块热度Top5 → 2~3连阳 + close>MA5>MA10>MA20且MA20抬升 + "
-                    "梯量温和放量(1.2~3倍) + OBV上行 + 启动前缩量洗盘不破MA20 + "
-                    "距60日高回撤-25%~-1%；持<=" + str(hold) + "日")
-    out = {"generated_at": _dt.date.today().isoformat(),
-           "as_of": sig.get("as_of", ""),
-           "hotSectors": sig.get("hotSectors") or [],
-           "signal_today": rows,
-           "scanned": sig.get("scanned", 0),
-           "strategy": cfg.get("strategyText") or default_text,
-           "exit": {"tp": tp, "sl": sl, "hold": hold}}
-    ctx.notes.append("[%s] 📦 sector_ambush 打包完成: %d 只 (tp+%.1f%%/sl%.1f%%/持%d日)"
-                     % (node.id, len(rows), tp, sl, hold))
-    return out
+
 
 
 # ══════════════════════════════════════════════════════════════════════════

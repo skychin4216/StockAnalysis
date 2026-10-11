@@ -264,7 +264,7 @@ class QuantWorkbenchFragment : Fragment() {
                 }
             })
             // 2026-10-11 用户需求：行2「仅主板」右侧增加「一键建仓」，
-            // 点击执行 三周期 + ETF全景 + 埋伏 共 5 个 usecase（结果并入聚合结果窗）。
+            // 点击执行 三周期 + ETF全景 共 4 个 usecase（结果并入聚合结果窗）。
             addView(makeTopActionButton("🚀一键建仓", "#E65100") {
                 runQuickBuildAll()
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)).apply { leftMargin = dp(8) })
@@ -368,7 +368,6 @@ class QuantWorkbenchFragment : Fragment() {
                 // 2026-09-25 用户需求：页签「量化持仓」→「持仓」
                 3 -> "持仓"
                 4 -> "ETF"
-                5 -> "埋伏"
                 else -> throw IllegalStateException("period tab count mismatch: $position")
             }
         }.attach()
@@ -675,9 +674,10 @@ class QuantWorkbenchFragment : Fragment() {
         }
     }
 
-    /** 🚀 一键建仓（全量）= 三周期 + ETF全景 + 埋伏 共 5 个 usecase（2026-10-11）。
-     *  - 三周期：复用 runQuickBuild()（公共研判 + short/mid/long_term_period 并行 + ETF低吸结果）
-     *  - 追加：etf_ambush（ETF全景埋伏）+ sector_ambush（热门板块埋伏），与三周期并行跑
+    /**
+     * 🚀 一键建仓（全量）= 三周期 + ETF低吸（runQuickBuild 已并行跑 short/mid/long + etf_dip）。
+     * 2026-10-11：独立「埋伏」tab 已删除（其扫描并入 etf_dip pipeline 的
+     * n_sector_ambush/n_etf_ambush/n_cyclical_ambush），故不再单独跑 etf_ambush/sector_ambush。
      */
     private fun runQuickBuildAll() {
         if (QuantWorkbenchState.quickBuildActive) {
@@ -685,18 +685,6 @@ class QuantWorkbenchFragment : Fragment() {
             return
         }
         runQuickBuild()
-        lifecycleScope.launch(Dispatchers.IO) {
-            val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
-            for (uid in arrayOf("etf_ambush", "sector_ambush")) {
-                try {
-                    val res = com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader.run(uid, date)
-                    val payload = res.stageOutputs["n_ambush_exit"] as? org.json.JSONObject
-                    Log.i(TAG, "一键建仓·$uid: success=${res.success}, 结果=${if (payload != null) "已产出" else "无"}")
-                } catch (e: Exception) {
-                    Log.w(TAG, "一键建仓·$uid 执行失败: ${e.message}")
-                }
-            }
-        }
     }
 
     /**
@@ -783,7 +771,7 @@ class QuantWorkbenchFragment : Fragment() {
         }
     }
 
-    /** 刷新内嵌周期持仓：短/中/长 + 实仓 + ETF + 埋伏（供外层 Tab 切换 / onResume 时调用） */
+    /** 刷新内嵌周期持仓：短/中/长 + 实仓 + ETF（供外层 Tab 切换 / onResume 时调用） */
     fun refreshAll() {
         // 门控小字随公共行一起刷新（ETF 页 render 是异步的，切回工作台时用其发布的最新值兜底）
         applyEtfGate(
@@ -795,7 +783,6 @@ class QuantWorkbenchFragment : Fragment() {
             when (val f = childFragmentManager.findFragmentByTag("f$i")) {
                 is QuantFragmentBase -> f.refreshPositions()
                 is EtfDipFragment -> f.refresh()
-                is SectorAmbushFragment -> f.refresh()
                 else -> Unit
             }
         }
@@ -1065,9 +1052,9 @@ class QuantWorkbenchFragment : Fragment() {
             }
     }
 
-    /** 内嵌周期页适配器：短 / 中 / 长 / 实仓 / ETF / 埋伏 */
+    /** 内嵌周期页适配器：短 / 中 / 长 / 实仓 / ETF */
     private class PeriodTabAdapter(fragment: Fragment) : FragmentStateAdapter(fragment) {
-        override fun getItemCount() = 6
+        override fun getItemCount() = 5
 
         override fun createFragment(position: Int): Fragment {
             return when (position) {
@@ -1076,7 +1063,6 @@ class QuantWorkbenchFragment : Fragment() {
                 2 -> LongTermQuantFragment()
                 3 -> HoldingsAccountsFragment()
                 4 -> EtfDipFragment()
-                5 -> SectorAmbushFragment()
                 else -> throw IllegalStateException("Unknown position: $position")
             }
         }

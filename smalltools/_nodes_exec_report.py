@@ -66,7 +66,6 @@ CASES = [
     ("stock_deep_analysis", "short", "kline"),
     ("direction", "short", "kline"),
     ("screening", "short", "kline"),
-    ("sector_ambush", "short", "kline"),
     ("etf_dip", "mid", "etf"),
     ("etf_holdings_top5", "mid", "merged"),
     ("etf_industry_scan", "mid", "merged"),

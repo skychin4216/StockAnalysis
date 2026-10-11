@@ -159,7 +159,18 @@
         <param name="maxHoldings" value="5" />
       </config>
     </Node>
-  </NodeList>
+      <Node id="n_channel_weave" name="上升通道破位/织布机过滤" module="channel_weave_filter">
+      <Param name="enabled" value="true" />
+      <Param name="channelWin" value="120" />
+      <Param name="channelPenalty" value="4.0" />
+      <Param name="channelBuyDipMult" value="1.5" />
+      <Param name="weaveWin" value="10" />
+      <Param name="weaveAmpMax" value="2.5" />
+      <Param name="weaveRevRatio" value="0.5" />
+      <Param name="weavePenalty" value="5.0" />
+      <Param name="weavePeriods" value="short,mid" />
+    </Node>
+</NodeList>
 
   
   <Links>
@@ -315,6 +326,12 @@
     
     <Link>
       <SourceNodeId>n_smart</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_channel_weave</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_channel_weave</SourceNodeId>
       <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_newsguard</TargetNodeId>
       <TargetPortId>0</TargetPortId>

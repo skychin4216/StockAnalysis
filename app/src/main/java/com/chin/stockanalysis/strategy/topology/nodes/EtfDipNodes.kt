@@ -239,7 +239,7 @@ class EtfDipSignalNode(
         row.put("rsi_turn", rsiTurn)
         row.put("not_new5", notNew5)
         row.put("gate", gateOk)
-        row.put("dip", dipOk && gateOk)   // 仅门控开时才视为可买信号（UI 绿标）
+        row.put("dip", (dipOk || watchOk) && gateOk)   // 仅门控开时才视为可买信号（UI 绿标）；2026-10-11 watch 票一并并入低吸候选
         row.put("dip_ok", dipOk)
         row.put("watch_ok", watchOk)
         // 2026-09-10 新增：趋势图列（方向 + 经典K线形态），与 PC 引擎 usecase_pipeline 同列名
@@ -282,20 +282,52 @@ class EtfExitPolicyNode(
 
     override suspend fun execute(context: PipelineContext, input: JSONObject): JSONObject {
         val gate = context.stageOutputs["n_etf_gate"] as? JSONObject ?: JSONObject()
-        val signal = input ?: JSONObject()
+        // 2026-10-11：消费埋伏三信号（n_sector_ambush / n_etf_ambush / n_cyclical_ambush 的 rows），
+        // 与 ETF 低吸候选做「持仓代码重叠 / 板块名」匹配，命中则标记 ambush_match 并优先排序。
+        val ambushCodes = LinkedHashSet<String>()
+        val ambushSectors = LinkedHashSet<String>()
+        for (stage in listOf("n_sector_ambush", "n_etf_ambush", "n_cyclical_ambush")) {
+            val jo = context.getStageOutput<JSONObject>(stage)
+            val rows = jo?.optJSONArray("rows") ?: continue
+            for (i in 0 until rows.length()) {
+                val r = rows.optJSONObject(i) ?: continue
+                val c = r.optString("code", "").replace(Regex("^(sh|sz|bj)"), "")
+                if (c.isNotBlank()) ambushCodes.add(c)
+                val sec = r.optString("sector", "")
+                if (sec.isNotBlank()) ambushSectors.add(sec)
+            }
+        }
+        val etfHolds = buildEtfHoldMap(context)
+        // 显式从 n_etf_signal 读信号（不依赖 DAG 多前驱时的主 input 解析，避免误把 ambush 扫描输出当信号）
+        val signal = context.stageOutputs["n_etf_signal"] as? JSONObject ?: input ?: JSONObject()
         val asOf = signal.optString("as_of", "")
         val rows = signal.optJSONArray("rows") ?: JSONArray()
         val approach = ArrayList<JSONObject>()
         val watch = ArrayList<JSONObject>()
+        val matched = StringBuilder()
         for (i in 0 until rows.length()) {
             val r = rows.optJSONObject(i) ?: continue
+            if (ambushCodes.isNotEmpty() || ambushSectors.isNotEmpty()) {
+                val (hit, n) = ambushHit(r, etfHolds, ambushCodes, ambushSectors)
+                if (hit) {
+                    r.put("ambush_match", true)
+                    r.put("ambush_hits", n)
+                    matched.append("${r.optString("name")}(${r.optString("code")})×$n ")
+                }
+            }
             when {
-                r.optBoolean("dip_ok") -> approach.add(r)
+                r.optBoolean("dip") -> approach.add(r)
                 r.optBoolean("watch_ok") -> watch.add(r)
             }
         }
-        approach.sortWith(compareBy { it.optDouble("dd60", 0.0) })
-        watch.sortWith(compareBy { it.optDouble("dd60", 0.0) })
+        // 埋伏命中优先（同档再按 dd60 升序）
+        approach.sortWith(compareByDescending<JSONObject> { it.optBoolean("ambush_match", false) }.thenBy { it.optDouble("dd60", 0.0) })
+        watch.sortWith(compareByDescending<JSONObject> { it.optBoolean("ambush_match", false) }.thenBy { it.optDouble("dd60", 0.0) })
+        if (matched.isNotEmpty()) {
+            context.log(nodeId, "🎯 埋伏共振加权 ETF：${matched.toString().trim()}")
+        } else if (ambushCodes.isNotEmpty()) {
+            context.log(nodeId, "ℹ️ 埋伏三信号 ${ambushCodes.size} 只，无与 ETF 持仓重叠")
+        }
         val signalToday = JSONArray()
         approach.take(topApproach).forEach { signalToday.put(it) }
         val watchArr = JSONArray()
@@ -314,5 +346,38 @@ class EtfExitPolicyNode(
         })
         payload.put("exit", JSONObject().put("tp", tp).put("sl", sl).put("hold", hold))
         return payload
+    }
+
+    /** ETF code → 前 N 重仓代码（来自 EtfHoldingsStore / _etf_holdings.json）。 */
+    private fun buildEtfHoldMap(context: PipelineContext): Map<String, List<String>> {
+        val d = EtfHoldingsStore.load(context.androidContext) ?: return emptyMap()
+        val fundArr = d.optJSONArray("funds") ?: return emptyMap()
+        val map = HashMap<String, List<String>>()
+        for (i in 0 until fundArr.length()) {
+            val f = fundArr.optJSONObject(i) ?: continue
+            val code = f.optString("code", "").replace(Regex("^(sh|sz|bj)"), "")
+            val top = f.optJSONArray("top") ?: continue
+            val holds = ArrayList<String>()
+            for (k in 0 until top.length()) {
+                val c = top.optJSONObject(k)?.optString("code", "")?.replace(Regex("^(sh|sz|bj)"), "") ?: continue
+                if (c.isNotBlank()) holds.add(c)
+            }
+            if (code.isNotBlank()) map[code] = holds
+        }
+        return map
+    }
+
+    /** ETF 候选是否命中埋伏：①任一重仓股在 ambush 命中代码集；②ETF 名含 ambush 板块名。 */
+    private fun ambushHit(
+        r: JSONObject, etfHolds: Map<String, List<String>>,
+        ambushCodes: Set<String>, ambushSectors: Set<String>
+    ): Pair<Boolean, Int> {
+        val code = r.optString("code", "").replace(Regex("^(sh|sz|bj)"), "")
+        val holds = etfHolds[code] ?: emptyList()
+        val n = holds.count { it in ambushCodes }
+        if (n > 0) return true to n
+        val name = r.optString("name", "")
+        if (ambushSectors.any { it.isNotBlank() && name.contains(it) }) return true to 1
+        return false to 0
     }
 }

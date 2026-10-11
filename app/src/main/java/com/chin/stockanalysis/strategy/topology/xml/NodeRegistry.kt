@@ -93,6 +93,22 @@ object NodeRegistry {
                 belowCost = config["belowCost"] ?: ""
             )
         }
+        // 2026-10-11 上升通道破位(regime-conditional) + 日线织布机 软罚分（与 Python 端 usecase_pipeline._channel_weave_filter 同构）
+        //   回测(smalltools/_channel_weave_bt.py)：织布机短/中线显著弱→软罚；通道破位在恐慌/科创50超卖 regime 反而最弱
+        //   → 破位罚分在 buy_dip 时放大(非放宽)。
+        register("channel_weave_filter") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.ChannelWeaveNode(
+                enabled = (config["enabled"] ?: "true").lowercase() !in listOf("0", "false", "no", "off"),
+                channelWin = config["channelWin"]?.toIntOrNull() ?: 120,
+                channelPenalty = config["channelPenalty"]?.toDoubleOrNull() ?: 4.0,
+                channelBuyDipMult = config["channelBuyDipMult"]?.toDoubleOrNull() ?: 1.5,
+                weaveWin = config["weaveWin"]?.toIntOrNull() ?: 10,
+                weaveAmpMax = config["weaveAmpMax"]?.toDoubleOrNull() ?: 2.5,
+                weaveRevRatio = config["weaveRevRatio"]?.toDoubleOrNull() ?: 0.5,
+                weavePenalty = config["weavePenalty"]?.toDoubleOrNull() ?: 5.0,
+                weavePeriods = config["weavePeriods"] ?: "short,mid"
+            )
+        }
         // 2026-09-12 K 线口诀（《常见K线图.txt》口诀五条 + 经典/大型形态；Python 端 kline_idiom 同构）
         register("control_identify") { _, config ->
             com.chin.stockanalysis.strategy.topology.nodes.ControlIdentifyNode(
@@ -786,14 +802,6 @@ object NodeRegistry {
                 minETF = config["minETF"]?.toIntOrNull() ?: 1,
                 trendGateMA = config["trendGateMA"]?.toIntOrNull() ?: 60,
                 trendGateMinMom20 = config["trendGateMinMom20"]?.toDoubleOrNull() ?: -6.0
-            )
-        }
-        register("ambush_exit_policy") { _, config ->
-            com.chin.stockanalysis.strategy.topology.nodes.AmbushExitPolicyNode(
-                tp = config["tp"]?.toDoubleOrNull() ?: 8.0,
-                sl = config["sl"]?.toDoubleOrNull() ?: -5.0,
-                hold = config["hold"]?.toIntOrNull() ?: 10,
-                strategyText = config["strategyText"] ?: ""
             )
         }
         register("etf_exit_policy") { _, config ->

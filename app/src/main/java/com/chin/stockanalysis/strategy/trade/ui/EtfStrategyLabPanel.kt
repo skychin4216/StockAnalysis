@@ -41,16 +41,18 @@ object EtfStrategyLabPanel {
 
     private val P = QuantUiKit.DARK
 
-    fun show(fragment: Fragment) {
-        if (!fragment.isAdded) return
+    /** 构建 ETF 选股思路实验室视图（返回 LinearLayout，可内嵌到 Tab 或 Dialog）。 */
+    fun buildView(fragment: Fragment): LinearLayout {
+        if (!fragment.isAdded) return LinearLayout(fragment.requireContext())
         val ctx = fragment.requireContext()
 
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(QuantUiKit.color(P.bg))
             setPadding(dp(ctx, 10), dp(ctx, 8), dp(ctx, 10), dp(ctx, 8))
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
-        // ── 顶栏 ──
+        // ── 顶栏（内嵌于 Tab 时不显示关闭按钮）──
         val top = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -62,15 +64,6 @@ object EtfStrategyLabPanel {
             setTypeface(typeface, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        val dialogRef = arrayOfNulls<Dialog>(1)
-        top.addView(TextView(ctx).apply {
-            text = "✕ 关闭"
-            textSize = 13f
-            setTextColor(QuantUiKit.color(P.accent))
-            setPadding(dp(ctx, 8), dp(ctx, 4), dp(ctx, 4), dp(ctx, 4))
-            isClickable = true
-            setOnClickListener { dialogRef[0]?.dismiss() }
-        })
         root.addView(top)
 
         val scroll = ScrollView(ctx).apply { isFillViewport = true }
@@ -81,14 +74,6 @@ object EtfStrategyLabPanel {
         scroll.addView(body)
         root.addView(scroll, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-
-        val dialog = Dialog(ctx).apply {
-            requestWindowFeature(Window.FEATURE_NO_TITLE)
-            setContentView(root)
-            window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            window?.setBackgroundDrawableResource(android.R.color.black)
-        }
-        dialogRef[0] = dialog
 
         var params = EtfStrategyLab.loadParams(ctx)
 
@@ -120,6 +105,19 @@ object EtfStrategyLabPanel {
         }
 
         rerun("实验室启动")
+        return root
+    }
+
+    /** 兼容旧入口：全屏对话框展示 ETF 选股思路实验室。 */
+    fun show(fragment: Fragment) {
+        if (!fragment.isAdded) return
+        val root = buildView(fragment)
+        val dialog = Dialog(fragment.requireContext()).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            setContentView(root)
+            window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            window?.setBackgroundDrawableResource(android.R.color.black)
+        }
         dialog.show()
     }
 

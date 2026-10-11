@@ -645,29 +645,4 @@ class SectorAmbushSignalNode(
     private fun round2(v: Double): Double = Math.round(v * 100.0) / 100.0
 }
 
-/** 阶段2：离场参数 + 发布口径打包（埋伏型 → 中线持有） */
-class AmbushExitPolicyNode(
-    private val tp: Double = 8.0,
-    private val sl: Double = -5.0,
-    private val hold: Int = 10,
-    private val strategyText: String = ""
-) : BaseNode<JSONObject, JSONObject>("ambush_exit_policy", "埋伏离场打包", NodeType.TRADE_ACTION) {
 
-    override suspend fun execute(context: PipelineContext, input: JSONObject): JSONObject {
-        val sig = input ?: JSONObject()
-        val rows = sig.optJSONArray("rows") ?: JSONArray()
-        val strategy = strategyText.ifBlank {
-            "热门板块埋伏: 板块热度Top5 → 2~3连阳 + close>MA5>MA10>MA20且MA20抬升 + " +
-                "梯量温和放量(1.2~3倍) + OBV上行 + 启动前缩量洗盘不破MA20 + 距60日高回撤-25%~-1%；持≤${hold}日"
-        }
-        val out = JSONObject()
-            .put("as_of", sig.optString("as_of", ""))
-            .put("hotSectors", sig.optJSONArray("hotSectors") ?: JSONArray())
-            .put("signal_today", rows)
-            .put("scanned", sig.optInt("scanned", 0))
-            .put("strategy", strategy)
-            .put("exit", JSONObject().put("tp", tp).put("sl", sl).put("hold", hold))
-        context.log(nodeId, "📦 sector_ambush 打包完成: ${rows.length()} 只候选 (tp+$tp%/sl$sl%/持${hold}日)")
-        return out
-    }
-}

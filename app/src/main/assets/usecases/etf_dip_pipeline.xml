@@ -24,6 +24,78 @@
       </config>
     </Node>
 
+    <!-- ── 阶段1.5（2026-10-11）：埋伏三信号扫描，产出 n_sector_ambush / n_etf_ambush / n_cyclical_ambush，
+         供 n_etf_exit 加权 ETF 低吸候选（与埋伏主题/个股重叠的 ETF 优先）── -->
+    <Node id="n_sector_ambush" name="热门板块埋伏扫描" module="sector_ambush_signal">
+      <config>
+        <param name="lookbackDays" value="20" />
+        <param name="topSectors" value="10" />
+        <param name="inflowSectors" value="10" />
+        <param name="bullMin" value="2" />
+        <param name="bullMax" value="3" />
+        <param name="maShort" value="5" />
+        <param name="maMid" value="10" />
+        <param name="maLong" value="20" />
+        <param name="volExpand" value="1.2" />
+        <param name="volExpandMax" value="3.0" />
+        <param name="requireObvUp" value="true" />
+        <param name="requireWash" value="true" />
+        <param name="ddWin" value="60" />
+        <param name="dd60Lo" value="-25" />
+        <param name="dd60Hi" value="-1" />
+        <param name="minSnapshots" value="60" />
+        <param name="scanCap" value="400" />
+        <param name="topN" value="10" />
+        <param name="universe" value="hot_sector" />
+      </config>
+    </Node>
+
+    <Node id="n_etf_ambush" name="ETF全景埋伏扫描" module="sector_ambush_signal">
+      <config>
+        <param name="universe" value="etf" />
+        <param name="industryOnly" value="true" />
+        <param name="baseThemes" value="宽基" />
+        <param name="excludeStar" value="true" />
+        <param name="minETF" value="1" />
+        <param name="topSectors" value="10" />
+        <param name="topN" value="10" />
+        <param name="bullMin" value="2" />
+        <param name="bullMax" value="3" />
+        <param name="maShort" value="5" />
+        <param name="maMid" value="10" />
+        <param name="maLong" value="20" />
+        <param name="volExpand" value="1.2" />
+        <param name="volExpandMax" value="3.0" />
+        <param name="requireObvUp" value="true" />
+        <param name="requireWash" value="true" />
+        <param name="ddWin" value="60" />
+        <param name="dd60Lo" value="-25" />
+        <param name="dd60Hi" value="-1" />
+        <param name="minSnapshots" value="60" />
+        <param name="trendGateMA" value="60" />
+        <param name="trendGateMinMom20" value="-6" />
+        <param name="scanCap" value="600" />
+      </config>
+    </Node>
+
+    <Node id="n_cyclical_ambush" name="周期股埋伏扫描" module="sector_ambush_signal">
+      <config>
+        <param name="lookbackDays" value="20" />
+        <param name="topSectors" value="10" />
+        <param name="inflowSectors" value="12" />
+        <param name="maShort" value="5" />
+        <param name="maMid" value="10" />
+        <param name="maLong" value="20" />
+        <param name="ddWin" value="60" />
+        <param name="dd60Lo" value="-45" />
+        <param name="dd60Hi" value="-1" />
+        <param name="minSnapshots" value="60" />
+        <param name="scanCap" value="500" />
+        <param name="topN" value="12" />
+        <param name="universe" value="cyclical" />
+      </config>
+    </Node>
+
     <!-- ── 阶段2：信号：dip_buy v0.3 低吸扫描（规则参数全部下沉至此，供双端引擎读取） ── -->
     <Node id="n_etf_signal" name="ETF低位低吸信号扫描" module="etf_dip_signal">
       <config>
@@ -77,8 +149,46 @@
       <TargetNodeId>n_etf_stop</TargetNodeId>
       <TargetPortId>0</TargetPortId>
     </Link>
+    <!-- n_etf_stop→n_etf_exit 必须排在最前：保证 etf_exit 主输入 = 信号扫描输出 -->
     <Link>
       <SourceNodeId>n_etf_stop</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_etf_exit</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <!-- 埋伏三扫描（并行，结果供 etf_exit 消费；同时作为 exit 的前驱保证拓扑先于 exit 完成） -->
+    <Link>
+      <SourceNodeId>n_etf_gate</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_sector_ambush</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_etf_gate</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_etf_ambush</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_etf_gate</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_cyclical_ambush</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_sector_ambush</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_etf_exit</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_etf_ambush</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_etf_exit</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_cyclical_ambush</SourceNodeId>
       <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_etf_exit</TargetNodeId>
       <TargetPortId>0</TargetPortId>
