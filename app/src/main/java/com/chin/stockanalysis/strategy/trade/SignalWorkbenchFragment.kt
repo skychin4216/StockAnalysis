@@ -23,26 +23,29 @@ import java.time.LocalDate
 
 /**
  * 账户工作台（2026-10-12 重组，原「信号」）。
- * 仅保留「账户概览」：按四个持仓账户（apk 精选 / pc 精选 / ID1 / ID2）分组，
- * 每只持仓列示 操作(选股) / 做T / 解套 三类信号（无信号留空，不显示 ➖）。
- * 选股信号原文已并入「操作」列，不再单列；做T/解套 已有独立圆形页；
+ * 仅保留「账户概览」单视图：按四个持仓账户（apk 精选 / pc 精选 / ID1 / ID2）分组，
+ * 每只持仓一行，列：账户(持仓) | 操作(选股) | 做T | 解套 | 参数。
+ *   - 账户(持仓) 列收窄（只放名称+代码，约 4 字宽，参考选股→持仓页）；
+ *   - 操作/做T/解套 列加宽（承载文字结论）；无明确信号不显示 ➖（留空）；
+ *   - 参数 列显示做T/解套 需要的数值（VWAP/量比/ATR、套牢%/成本/现价）。
+ * 选股信号原文已并入「操作」列；做T/解套 各自有独立圆形页；
  * SSA 为工作台顶层圆形按钮（与「账户」平级）。
- *
- * 数据源：APK 端读 Room 实时持仓（按 accountId 分组）+ 日线快照；
- *       信号来自 signal_selection / signal_ttrade / signal_unwind 三个 usecase。
  */
 class SignalWorkbenchFragment : Fragment() {
+
+    // 列宽权重：账户窄，操作/做T/解套/参数宽
+    private val W = floatArrayOf(1.1f, 1.5f, 1.5f, 1.7f, 2.0f)
 
     private lateinit var overviewTable: LinearLayout
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val root = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(10, 10, 10, 10)
+            setPadding(8, 8, 8, 8)
         }
         root.addView(TextView(requireContext()).apply {
-            text = "📋 账户概览（按持仓账户分组 · 操作=选股信号 / 做T / 解套）"
-            textSize = 10.5f; setTextColor(Color.parseColor("#999999")); setPadding(0, 0, 0, 6)
+            text = "📋 账户概览（按持仓账户分组 · 操作=选股信号 / 做T / 解套 / 参数）"
+            textSize = 10f; setTextColor(Color.parseColor("#999999")); setPadding(0, 0, 0, 6)
         })
         overviewTable = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
         val overviewScroll = ScrollView(requireContext()).apply { addView(overviewTable) }
@@ -89,24 +92,51 @@ class SignalWorkbenchFragment : Fragment() {
         }
     }
 
-    private fun parseSignals(lines: List<String>): LinkedHashMap<String, Pair<String, String>> {
-        val map = LinkedHashMap<String, Pair<String, String>>()
+    /** 解析信号行 → (名称, 参数文本(管道前), 结论文本(管道后)) */
+    private fun parseSignals(lines: List<String>): LinkedHashMap<String, Triple<String, String, String>> {
+        val map = LinkedHashMap<String, Triple<String, String, String>>()
         for (raw in lines) {
             val line = raw.trim()
-            if (line.isEmpty() || line.startsWith("（")) continue
+            if (line.isEmpty() || line.startsWith("（") || line.startsWith("⚠️")) continue
             val cm = Regex("""\(([a-z]{2}\d{6})\)""").find(line) ?: continue
             val code = cm.groupValues[1]
             val bare = code.replace(Regex("^[a-z]{2}"), "")
             val nm = Regex("""^(.+?)\(""").find(line)?.groupValues?.get(1)?.trim() ?: code
+            val metrics = line.substringAfter(")").substringBeforeLast("|").trim()
             val verdict = line.substringAfterLast("|").trim()
-            map[bare] = nm to verdict
+            map[bare] = Triple(nm, metrics, verdict)
         }
         return map
     }
 
-    // 列宽权重：账户(持仓)宽、操作/做T窄、解套适中 → 减小列间空隙
-    private fun colWeight(i: Int): Float = when (i) {
-        0 -> 2.2f; 1 -> 0.9f; 2 -> 0.9f; else -> 1.5f
+    /** 无明确信号（以 ➖ 开头）留空，不显示 ➖ */
+    private fun cleanVerdict(v: String?): String {
+        val t = (v ?: "").trim()
+        return if (t.startsWith("➖")) "" else t
+    }
+
+    private fun ttParams(metrics: String): String {
+        if (metrics.isBlank()) return ""
+        val vwap = Regex("""VWAP≈([\d.]+)""").find(metrics)?.groupValues?.get(1)
+        val vr = Regex("""量比([\d.]+)""").find(metrics)?.groupValues?.get(1)
+        val atr = Regex("""ATR([\d.]+)%""").find(metrics)?.groupValues?.get(1)
+        return listOfNotNull(
+            vwap?.let { "VWAP≈$it" },
+            vr?.let { "量比$it" },
+            atr?.let { "ATR${it}%" }
+        ).joinToString(" ")
+    }
+
+    private fun unParams(metrics: String): String {
+        if (metrics.isBlank()) return ""
+        val loss = Regex("""套([\d.]+)%""").find(metrics)?.groupValues?.get(1)
+        val cost = Regex("""成本([\d.]+)""").find(metrics)?.groupValues?.get(1)
+        val price = Regex("""现([\d.]+)""").find(metrics)?.groupValues?.get(1)
+        return listOfNotNull(
+            loss?.let { "套${it}%" },
+            cost?.let { "成本$it" },
+            price?.let { "现$it" }
+        ).joinToString(" ")
     }
 
     private fun buildOverview(
@@ -138,10 +168,16 @@ class SignalWorkbenchFragment : Fragment() {
             for (p in positions) {
                 val bare = p.stockCode.replace(Regex("^[a-z]{2}"), "")
                 val name = if (p.stockName.isNotBlank()) p.stockName else p.stockCode
-                val op = selMap[bare]?.second ?: ""
-                val ttVal = ttMap[bare]?.second ?: ""
-                val unVal = unMap[bare]?.second ?: ""
-                container.addView(overviewRow(listOf("$name(${p.stockCode})", op, ttVal, unVal)))
+                val op = cleanVerdict(selMap[bare]?.third)
+                val ttVal = cleanVerdict(ttMap[bare]?.third)
+                val unVal = cleanVerdict(unMap[bare]?.third)
+                val tp = ttParams(ttMap[bare]?.second ?: "")
+                val up = unParams(unMap[bare]?.second ?: "")
+                val params = listOfNotNull(
+                    if (tp.isNotBlank()) "做T $tp" else null,
+                    if (up.isNotBlank()) "解套 $up" else null
+                ).joinToString("\n")
+                container.addView(overviewRow(name, p.stockCode, op, ttVal, unVal, params))
             }
         }
     }
@@ -151,11 +187,11 @@ class SignalWorkbenchFragment : Fragment() {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Color.parseColor("#ECEFF1")); setPadding(dp(2), dp(6), dp(2), dp(6))
         }
-        listOf("账户(持仓)", "操作", "做T", "解套").forEachIndexed { i, t ->
+        listOf("账户(持仓)", "操作", "做T", "解套", "参数").forEachIndexed { i, t ->
             row.addView(TextView(requireContext()).apply {
-                text = t; textSize = 11f; setTypeface(null, Typeface.BOLD)
+                text = t; textSize = 10.5f; setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.parseColor("#333333"))
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, colWeight(i))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, W[i])
             })
         }
         return row
@@ -174,16 +210,26 @@ class SignalWorkbenchFragment : Fragment() {
         return row
     }
 
-    private fun overviewRow(cols: List<String>): LinearLayout {
+    private fun overviewRow(name: String, code: String, op: String, tt: String, un: String, params: String): LinearLayout {
         val row = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL; setPadding(dp(2), dp(7), dp(2), dp(7))
             setBackgroundColor(Color.parseColor("#FFFFFF"))
         }
-        cols.forEachIndexed { i, t ->
+        // 账户(持仓)：名称 + 代码（两行，收窄）
+        val c0 = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+        c0.addView(TextView(requireContext()).apply {
+            text = name; textSize = 11f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121"))
+        })
+        c0.addView(TextView(requireContext()).apply {
+            text = code; textSize = 9f; setTextColor(Color.parseColor("#90A4AE")); setPadding(0, dp(2), 0, 0)
+        })
+        row.addView(c0, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, W[0]))
+        // 操作 / 做T / 解套 / 参数
+        listOf(op, tt, un, params).forEachIndexed { i, t ->
             row.addView(TextView(requireContext()).apply {
-                text = t; textSize = 11f
-                setTextColor(Color.parseColor(if (i == 0) "#212121" else "#37474F"))
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, colWeight(i))
+                text = t; textSize = 10.5f
+                setTextColor(Color.parseColor(if (i == 0) "#37474F" else "#263238"))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, W[i + 1])
             })
         }
         return row
