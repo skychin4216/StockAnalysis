@@ -1474,7 +1474,7 @@ class TrendChartTabFragment : Fragment() {
         val ctx = requireContext()
         indexChartArea?.removeAllViews()
         indexChartArea?.addView(TextView(ctx).apply {
-            text = "⏳ 加载 上证/深证/科创50/创业板 K线（本地优先，不足自动联网补充）…"
+            text = "⏳ 加载 上证/中证A500/科创50/创业板/沪深300 K线（本地优先，不足自动联网补充）…"
             textSize = 11f
             setTextColor(Color.parseColor("#999999"))
             setPadding(0, dp(4), 0, dp(4))
@@ -1484,9 +1484,10 @@ class TrendChartTabFragment : Fragment() {
             val fetcher = HistoricalDataFetcher(ctx)
             val defs = listOf(
                 "sh000001" to "上证指数",
-                "sz399001" to "深证成指",
+                "sh000510" to "中证A500",
                 "sh000688" to "科创50",
-                "sz399006" to "创业板指"
+                "sz399006" to "创业板指",
+                "sh000300" to "沪深300"
             )
             val series = mutableListOf<Pair<String, List<DailySnapshotEntity>>>()
             for ((code, label) in defs) {
@@ -1541,9 +1542,10 @@ class TrendChartTabFragment : Fragment() {
         }
         val colors = mapOf(
             "上证指数" to Color.parseColor("#E53935"),
-            "深证成指" to Color.parseColor("#FB8C00"),
+            "中证A500" to Color.parseColor("#1565C0"),
             "科创50" to Color.parseColor("#7E57C2"),
-            "创业板指" to Color.parseColor("#43A047")
+            "创业板指" to Color.parseColor("#43A047"),
+            "沪深300" to Color.parseColor("#FB8C00")
         )
         val chart = LineChart(ctx)
         chart.layoutParams = LinearLayout.LayoutParams(

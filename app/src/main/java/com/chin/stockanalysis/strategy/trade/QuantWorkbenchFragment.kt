@@ -542,36 +542,80 @@ class QuantWorkbenchFragment : Fragment() {
         }
     }
 
-    /** 大盘偏离 / 做T解套指导卡（读 filesDir/index_track.json，由 PC 端 _index_track.py 生成并同步） */
+    /** 大盘偏离 / 做T解套指导卡（APK 本地自算，无需云同步；数据来自 dailySnapshotDao + 联网补充） */
     private fun buildIndexTrackCard(): LinearLayout {
-        val card = LinearLayout(requireContext()).apply {
+        val ctx = requireContext()
+        val card = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply { setColor(0x0FE65100.toInt()); cornerRadius = dp(10).toFloat() }
             setPadding(dp(10), dp(8), dp(10), dp(8))
         }
-        val title = TextView(requireContext()).apply {
-            text = "📊 大盘偏离 / 做T·解套指导"; textSize = 12f
+        val title = TextView(ctx).apply {
+            text = "📊 大盘偏离 / 做T·解套指导（本地自算）"; textSize = 12f
             setTextColor(Color.parseColor("#FFCC80")); setTypeface(null, Typeface.BOLD)
         }
         card.addView(title)
-        val body = TextView(requireContext()).apply { textSize = 11.5f; setTextColor(Color.parseColor("#E0E0E0")); setLineSpacing(3f, 1.0f) }
-        val f = listOf(java.io.File(requireContext().filesDir, "index_track.json"),
-                      java.io.File(requireContext().filesDir, "_index_track.json")).firstOrNull { it.exists() }
-        val json = try { f?.readText(Charsets.UTF_8)?.let { org.json.JSONObject(it) } } catch (_: Exception) { null }
-        if (json == null) {
-            body.text = "（暂无大盘数据：PC 端运行 python smalltools/_index_track.py 生成并同步 index_track.json 后显示）"
-        } else {
-            val reg = json.optJSONObject("regime")
-            val g = json.optJSONObject("guidance")
-            val sb = StringBuilder()
-            sb.appendLine("asof=${json.opt("asof")}  tech_dev=${json.opt("tech_dev_pct")}%  broad_dev=${json.opt("broad_dev_pct")}%")
-            sb.appendLine("科技=${reg?.opt("tech")}  全市场=${reg?.opt("broad")}")
-            g?.optString("ttrade")?.let { if (it.isNotBlank()) sb.appendLine("做T: $it") }
-            g?.optString("unwind")?.let { if (it.isNotBlank()) sb.appendLine("解套: $it") }
-            body.text = sb.toString()
+        val body = TextView(ctx).apply {
+            text = "⏳ 计算大盘五指数归一化偏离…"; textSize = 11.5f
+            setTextColor(Color.parseColor("#E0E0E0")); setLineSpacing(3f, 1.0f); setPadding(0, dp(4), 0, dp(2))
         }
         card.addView(body)
+        val chartArea = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        card.addView(chartArea)
+        // 本地异步计算（联网补充缺失指数，如沪深300/中证A500）
+        lifecycleScope.launch(Dispatchers.IO) {
+            val r = try { com.chin.stockanalysis.strategy.market.IndexTrackEngine.compute(ctx, 120) }
+            catch (e: Exception) { null }
+            withContext(Dispatchers.Main) {
+                if (!isAdded) return@withContext
+                if (r == null || !r.ok) {
+                    body.text = "（本地无指数K线或数据不足，无法计算大盘偏离；请先联网刷新或点一次「同步」拉取指数数据）"
+                    return@withContext
+                }
+                val sb = StringBuilder()
+                sb.appendLine("asof=${r.asof}  tech_dev=${r.techDevPct?.let { "%.2f%%".format(it) }}  broad_dev=${r.broadDevPct?.let { "%.2f%%".format(it) }}")
+                sb.appendLine("科技=${r.regimeTech}  全市场=${r.regimeBroad}")
+                if (r.guidance.ttrade.isNotBlank()) sb.appendLine("做T: ${r.guidance.ttrade}")
+                if (r.guidance.unwind.isNotBlank()) sb.appendLine("解套: ${r.guidance.unwind}")
+                body.text = sb.toString()
+                chartArea.removeAllViews()
+                chartArea.addView(buildIndexLineChart(r))
+            }
+        }
         return card
+    }
+
+    /** 五指数起点归一化折线图（复用 MPAndroidChart，风格同 TrendChartTabFragment 大盘叠加） */
+    private fun buildIndexLineChart(r: com.chin.stockanalysis.strategy.market.IndexTrackEngine.Result): android.view.View {
+        val ctx = requireContext()
+        val chart = com.github.mikephil.charting.charts.LineChart(ctx)
+        chart.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(160))
+        chart.setBackgroundColor(Color.WHITE)
+        chart.description.isEnabled = false
+        chart.legend.textSize = 8f
+        chart.legend.textColor = Color.parseColor("#999999")
+        chart.setScaleEnabled(true); chart.setPinchZoom(true); chart.setDragEnabled(true)
+        chart.setHighlightPerTapEnabled(false)
+        val colors = mapOf(
+            "上证指数" to Color.parseColor("#E53935"),
+            "中证A500" to Color.parseColor("#1565C0"),
+            "科创50" to Color.parseColor("#7E57C2"),
+            "创业板指" to Color.parseColor("#43A047"),
+            "沪深300" to Color.parseColor("#FB8C00")
+        )
+        val ld = com.github.mikephil.charting.data.LineData()
+        val nameByCode = r.indices.associate { it.code to it.name }
+        for ((code, series) in r.chartSeries) {
+            val name = nameByCode[code] ?: code
+            val entries = series.mapIndexed { i, v -> com.github.mikephil.charting.data.Entry(i.toFloat(), v) }
+            ld.addDataSet(com.github.mikephil.charting.data.LineDataSet(entries, name).apply {
+                color = colors[name] ?: Color.parseColor("#1976D2")
+                lineWidth = 1.4f; setDrawCircles(false); setDrawValues(false); isHighlightEnabled = false
+            })
+        }
+        chart.data = ld
+        chart.invalidate()
+        return chart
     }
 
     private fun buildTradeSignalPanel(usecaseId: String, accent: String): LinearLayout {
