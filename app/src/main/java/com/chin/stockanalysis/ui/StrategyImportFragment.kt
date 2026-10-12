@@ -12,8 +12,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.RecyclerView
+import androidx.viewpager2.widget.ViewPager2
+import com.chin.stockanalysis.stock.database.BacktestSelectedStockEntity
 import com.chin.stockanalysis.stock.database.DataExportImport
 import com.chin.stockanalysis.stock.database.StockDatabase
+import com.google.android.material.tabs.TabLayout
+import com.google.android.material.tabs.TabLayoutMediator
 import com.chin.stockanalysis.strategy.HoldingPeriod
 import com.chin.stockanalysis.strategy.Strategy
 import com.chin.stockanalysis.strategy.StrategyEngine
@@ -60,13 +65,17 @@ class StrategyImportFragment : Fragment() {
     private lateinit var pageBacktest: LinearLayout
     private lateinit var pageStats: LinearLayout
     private val pages: List<LinearLayout>
-        get() = if (arguments?.getBoolean("backtestOnly", false) == true)
-            listOf(pageBacktest) else listOf(pageData, pageParams, pageStats)
+        get() = when {
+            arguments?.getBoolean("backtestOnly", false) == true -> listOf(pageBacktest)
+            arguments?.getBoolean("statsOnly", false) == true -> listOf(pageStats)
+            else -> listOf(pageData, pageParams, pageStats)
+        }
     private lateinit var importBtn: Button
     private lateinit var progressBar: ProgressBar
     private lateinit var statusTv: TextView
     private lateinit var dateLabelTv: TextView
     private lateinit var datePicker: TradingDayPickerView
+    private lateinit var recordsHost: FrameLayout
     private var selectedHotPeriod = 0
     private var browsingDate: LocalDate = TradingDayPickerView.recentTradingDay()
 
@@ -84,7 +93,7 @@ class StrategyImportFragment : Fragment() {
     )
 
     // 2026-10-10 回溯窗口选择器（周期页「周期 当日/3日...」行迁移到回溯）
-    private val WINDOW_OPTIONS = listOf(1 to "当日", 3 to "3日", 10 to "10日", 30 to "30日", 50 to "50日", 100 to "100日")
+    private val WINDOW_OPTIONS = listOf(3 to "3日", 10 to "10日", 30 to "30日", 50 to "50日", 100 to "100日")
     private var selectedWindow = 30
     private var backtestStart: LocalDate = TradingDayPickerView.recentTradingDay().minusDays(30)
 
@@ -154,12 +163,18 @@ class StrategyImportFragment : Fragment() {
         pageBacktest = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
         pageStats = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
         val backtestOnly = arguments?.getBoolean("backtestOnly", false) == true
+        val statsOnly = arguments?.getBoolean("statsOnly", false) == true
         if (backtestOnly) {
             // 仅回溯模式（自工作台内联）：隐藏 tab 栏，只挂回溯页
             tabBar.visibility = View.GONE
             layout.addView(pageBacktest, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        } else if (statsOnly) {
+            // 仅统计模式（自工作台内联，2026-10-11）：隐藏 tab 栏，只挂「工作台统计」页
+            tabBar.visibility = View.GONE
+            layout.addView(pageStats, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            buildStatsPage()
         } else {
-            listOf(pageData, pageParams, pageStats).forEach { p ->
+            listOf(pageStats).forEach { p ->
                 layout.addView(p, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
             }
             buildTabBar()
@@ -299,10 +314,16 @@ class StrategyImportFragment : Fragment() {
                 onDateChanged = { d -> backtestStart = d }
             })
             backCard.addView(rangeRow)
-            backCard.addView(buildActionRow(actionButton("📈 回溯", "#E65100") { runBacktest() }))
-            backCard.addView(buildActionRow(actionButton("🔄 多周期回溯", "#00838F") { runFullCycleBacktest() }))
-            backCard.addView(buildActionRow(actionButton("🤖 AI 分析", "#6A1B9A") { runCrossPeriodAnalysis() }))
-            backCard.addView(buildActionRow(actionButton("📋 选中记录", "#1565C0") { showSelectedRecords() }))
+            // 2026-10-12：紧凑布局 —— 只保留「回溯」（= 短/中/长 三周期历史回溯），删除「多周期回溯」
+            val actRow = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(4), 0, dp(4))
+            }
+            actRow.addView(actionButton("📈 回溯", "#E65100") { runBacktest() },
+                LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) })
+            actRow.addView(actionButton("📋 选中记录", "#1565C0") { showSelectedRecordsTabbed() },
+                LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            backCard.addView(actRow)
             backCard.addView(TextView(requireContext()).apply {
                 text = "── 最近回溯结果对比 ──"
                 textSize = 12f
@@ -310,7 +331,7 @@ class StrategyImportFragment : Fragment() {
                 setPadding(0, dp(8), 0, dp(4))
             })
             resultTv = TextView(requireContext()).apply {
-                text = "暂无回溯数据\n\n点击「📈 回溯」按周期执行历史回溯测试，结果将自动落库。"
+                text = "暂无回溯数据\n\n点击「📈 回溯」按短/中/长三周期执行历史回溯测试，结果将自动落库。"
                 textSize = 12f
                 setTextColor(Color.parseColor("#444444"))
                 setPadding(dp(10), dp(10), dp(10), dp(10))
@@ -320,6 +341,29 @@ class StrategyImportFragment : Fragment() {
             }
             backCard.addView(resultTv)
             pageBacktest.addView(backCard)
+            // 2026-10-12：工具按钮紧凑两列网格（导入 / 数据库统计 / 状态矩阵拟合 / 增量拉取 / 重置参数 / 参数详情）
+            val tools = listOf(
+                Triple("⬇️ 导入", "#2E7D32") { importHistoricalData() },
+                Triple("📊 数据库统计", "#00897B") { showDbStats() },
+                Triple("📐 状态矩阵拟合", "#00838F") { runStateFit() },
+                Triple("📥 增量拉取", "#1565C0") { fetchBacktestHistory() },
+                Triple("🔄 重置参数", "#546E7A") { resetParamsFile() },
+                Triple("🔍 参数详情", "#1565C0") { showParamsDetail() }
+            )
+            for (i in tools.indices step 2) {
+                val trow = LinearLayout(requireContext()).apply {
+                    orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(3), 0, dp(3))
+                }
+                trow.addView(actionButton(tools[i].first, tools[i].second) { tools[i].third() },
+                    LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) })
+                if (i + 1 < tools.size)
+                    trow.addView(actionButton(tools[i + 1].first, tools[i + 1].second) { tools[i + 1].third() },
+                        LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+                backCard.addView(trow)
+            }
+            // 2026-10-11：选中记录左右切换 tab 的宿主容器（点「选中记录」后填充）
+            recordsHost = FrameLayout(requireContext()).apply { id = View.generateViewId() }
+            pageBacktest.addView(recordsHost, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         }
 
         // ── 导入区域 ──
@@ -394,8 +438,6 @@ class StrategyImportFragment : Fragment() {
     /** 构建顶部 tab 栏并默认选中第一个页面 */
     private fun buildTabBar() {
         val tabs = listOf(
-            "📥 数据" to 0,
-            "📌 PC参数" to 1,
             "📊 统计" to 2
         )
         tabs.forEach { (title, idx) ->
@@ -991,19 +1033,15 @@ class StrategyImportFragment : Fragment() {
     private lateinit var statsStatusTv: TextView
 
     private fun buildStatsPage() {
-        pageStats.addView(TextView(requireContext()).apply {
-            text = "📊 工作台统计"
+        // 2026-10-12：标题即刷新入口（点「刷新」拉取工作台统计）；删除原冗余的「刷新统计」按钮
+        val refreshTv = TextView(requireContext()).apply {
+            text = "🔄 刷新"
             textSize = 16f; setTextColor(Color.parseColor("#1A1A2E")); setTypeface(null, Typeface.BOLD)
             setPadding(dp(16), dp(16), dp(16), dp(4)); setBackgroundColor(Color.WHITE)
-        })
-        val row = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.HORIZONTAL; setPadding(dp(12), dp(8), dp(12), dp(8))
-        }
-        row.addView(Button(requireContext()).apply {
-            text = "🔄 刷新统计"
+            isClickable = true
             setOnClickListener { fetchWorkbenchStats() }
-        }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-        pageStats.addView(row)
+        }
+        pageStats.addView(refreshTv)
         statsStatusTv = TextView(requireContext()).apply {
             text = "状态: 准备中…"; textSize = 11f; setTextColor(Color.parseColor("#888888"))
             setPadding(dp(12), dp(2), dp(12), dp(2))
@@ -1170,19 +1208,24 @@ class StrategyImportFragment : Fragment() {
         val bp = obj.optJSONArray("by_period")
         if (bp != null) for (i in 0 until bp.length()) {
             val o = bp.getJSONObject(i)
-            line("· " + o.optString("period") + "  N=" + o.optInt("n") +
+            val pLabel = o.optString("period")
+            if (pLabel == "超短" || pLabel == "超短线") continue   // 2026-10-12：超短线已删除，统计不再展示
+            line("· " + pLabel + "  N=" + o.optInt("n") +
                 "  赚率" + String.format("%.1f", o.optDouble("win%")) + "%" +
                 "  合格" + String.format("%.1f", o.optDouble("qual%")) + "%" +
                 "  盈亏比" + plText(o) +
                 "  均收益" + String.format("%.2f", o.optDouble("avg%")) + "%")
         }
         if (bp != null && bp.length() > 0) {
-            val items = (0 until bp.length()).map { i ->
+            val items = (0 until bp.length()).mapNotNull { i ->
                 val o = bp.getJSONObject(i)
-                BarItem(o.optString("period"), o.optDouble("win%").toFloat(),
-                    sub = "合格%.0f%%".format(o.optDouble("qual%")))
+                val pLabel = o.optString("period")
+                if (pLabel == "超短" || pLabel == "超短线") null else
+                    BarItem(pLabel, o.optDouble("win%").toFloat(),
+                        sub = "合格%.0f%%".format(o.optDouble("qual%")))
             }
-            statsContainer.addView(StatsBarChart(requireContext(), items, title = "各周期赚率%"))
+            if (items.isNotEmpty())
+                statsContainer.addView(StatsBarChart(requireContext(), items, title = "各周期赚率%"))
         }
         // 二、各账户持仓
         section("二、各账户持仓（未实现浮盈口径）")
@@ -1542,33 +1585,100 @@ class StrategyImportFragment : Fragment() {
         }
     }
 
-    /** 查看历史选中记录（中/长线长期保留） */
-    private fun showSelectedRecords() {
+    /** 查看历史选中记录：改为「短线/中线/长线」左右切换（可滑动）的 tab（2026-10-11） */
+    private fun showSelectedRecordsTabbed() {
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val db = StockDatabase.getInstance(requireContext())
-                val list = db.backtestSelectedStockDao().getByPeriods(listOf("中线", "长线"))
-                val recent = list.take(60)
-                val sb = StringBuilder()
-                if (recent.isEmpty()) {
-                    sb.append("暂无选中记录。\n\n请先点击「🔄 多周期回溯」执行回溯，再回来查看。")
-                } else {
-                    sb.appendLine("中/长线选中记录共 ${list.size} 条（显示最近 60 条）")
-                    sb.appendLine("─".repeat(48))
-                    for (r in recent) {
-                        sb.appendLine("${r.signalDate} ${r.period} ${r.name}(${r.code.takeLast(6)})")
-                        sb.appendLine("  [${r.marketState}] 买${r.buyDate}@${"%.2f".format(r.buyPrice)} → 卖${r.sellDate ?: "持有中"} 收益${"%.2f".format(r.retPct)}% 做T+${"%.2f".format(r.tProfitPct)}% [${r.exitReason}]")
-                    }
-                    sb.appendLine()
-                    sb.appendLine("（短线记录仅保留30天，不在本列表展示）")
-                }
-                withContext(Dispatchers.Main) { showDialog("历史选中记录", sb.toString()) }
+                val periods = listOf("短线", "中线", "长线")
+                val data = periods.associateWith { db.backtestSelectedStockDao().getByPeriod(it) }
+                withContext(Dispatchers.Main) { buildRecordsTabs(periods, data) }
             } catch (e: Exception) {
                 Log.e(TAG, "查看选中记录失败: ${e.message}", e)
                 withContext(Dispatchers.Main) {
                     Toast.makeText(requireContext(), "查看记录失败: ${e.message?.take(40)}", Toast.LENGTH_LONG).show()
                 }
             }
+        }
+    }
+
+    /** 构建「短线/中线/长线」可左右滑动的选中记录 tab（2026-10-11） */
+    private fun buildRecordsTabs(periods: List<String>, data: Map<String, List<BacktestSelectedStockEntity>>) {
+        recordsHost.removeAllViews()
+        val outer = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE)
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+        }
+        val tabLayout = TabLayout(requireContext()).apply {
+            setSelectedTabIndicatorColor(Color.parseColor("#E65100"))
+            setTabTextColors(Color.parseColor("#999999"), Color.parseColor("#E65100"))
+            setBackgroundColor(Color.WHITE); elevation = 2f
+            tabMode = TabLayout.MODE_FIXED
+        }
+        val pager = ViewPager2(requireContext()).apply {
+            adapter = RecordsPagerAdapter(periods, data)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(420))
+        }
+        TabLayoutMediator(tabLayout, pager) { tab, pos -> tab.text = periods[pos] }.attach()
+        outer.addView(tabLayout)
+        outer.addView(pager)
+        recordsHost.addView(outer)
+        // 顶部提示
+        recordsHost.addView(TextView(requireContext()).apply {
+            text = "← 左右滑动切换周期（短线/中线/长线）选中记录 →"
+            textSize = 11f; setTextColor(Color.parseColor("#888888"))
+            setPadding(dp(8), dp(4), dp(8), dp(2))
+        })
+    }
+
+    /** 单条选中记录卡片 */
+    private fun recordCard(r: BacktestSelectedStockEntity): LinearLayout {
+        return LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#F5F5F5"))
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.setMargins(0, 0, 0, dp(6)); layoutParams = lp
+            addView(TextView(requireContext()).apply {
+                text = "${r.period} ${r.name}(${r.code.takeLast(6)})"; textSize = 12f
+                setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#1A1A2E"))
+            })
+            addView(TextView(requireContext()).apply {
+                text = "${r.signalDate} [${r.marketState}] 买${r.buyDate}@${"%.2f".format(r.buyPrice)} → 卖${r.sellDate ?: "持有中"} 收益${"%.2f".format(r.retPct)}% 做T+${"%.2f".format(r.tProfitPct)}% [${r.exitReason}]"
+                textSize = 11f; setTextColor(Color.parseColor("#444444")); setPadding(0, dp(2), 0, 0)
+            })
+        }
+    }
+
+    /** 选中记录左右切换 tab 的Pager适配器（每页一个周期的滚动列表） */
+    private inner class RecordsPagerAdapter(
+        private val periods: List<String>,
+        private val data: Map<String, List<BacktestSelectedStockEntity>>
+    ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        override fun getItemCount(): Int = periods.size
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            val sv = ScrollView(parent.context).apply {
+                layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                setBackgroundColor(Color.WHITE)
+            }
+            return object : RecyclerView.ViewHolder(sv) {}
+        }
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            val period = periods[position]
+            val list = data[period].orEmpty()
+            val sv = holder.itemView as ScrollView
+            val content = LinearLayout(sv.context).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(8), dp(10), dp(8))
+            }
+            if (list.isEmpty()) {
+                content.addView(TextView(sv.context).apply {
+                    text = "暂无${period}选中记录"; textSize = 12f
+                    setTextColor(Color.parseColor("#888888")); setPadding(0, dp(8), 0, dp(8))
+                })
+            } else {
+                for (r in list.take(80)) content.addView(recordCard(r))
+            }
+            sv.removeAllViews(); sv.addView(content)
         }
     }
 

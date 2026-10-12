@@ -56,6 +56,21 @@ object TradeNotifier {
     const val KIND_REVIEW = "review"
     const val KIND_SIGNAL = "signal"
 
+    /**
+     * 通知类型 → 工作台顶部视图模式（与 QuantWorkbenchFragment.setViewMode 对应）：
+     * 0选股 / 1做T / 2解套 / 3回测 / 4SSA / 5统计
+     * 点击通知后回到主界面并直接切到对应 tab，不再打开全屏通知中心。
+     */
+    fun kindToMode(kind: String): Int = when (kind) {
+        KIND_T_TRADE -> 1
+        KIND_SIGNAL -> 2
+        KIND_AUTOQUANT -> 1
+        KIND_REVIEW -> 5
+        KIND_INTEL -> 5
+        KIND_PC_PUSH -> 0
+        else -> 1
+    }
+
     // ═══════════════════════════════════════
     //  偏好设置
     // ═══════════════════════════════════════
@@ -264,9 +279,10 @@ object TradeNotifier {
 
             // 点击通知后打开通知中心并定位到这条（2026-09-25：以前只回主界面，看不到详情）
             // rowId 由调用方（send/sendSystemOnly）统一落库后传入，避免重复插入
-            val intent = Intent(ctx, NotificationCenterActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra(NotificationCenterActivity.EXTRA_NOTIF_ID, rowId)
+            // 2026-10-12：点击通知回到主界面并在当前 UI 内直接切换到对应工作台 tab（不再打开全屏通知中心）
+            val intent = Intent(ctx, com.chin.stockanalysis.ui.MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra(com.chin.stockanalysis.ui.MainActivity.EXTRA_TRADE_MODE, kindToMode(kind))
             }
             val pendingIntent = PendingIntent.getActivity(
                 ctx, rowId.toInt(), intent,

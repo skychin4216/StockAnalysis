@@ -1335,6 +1335,11 @@ class QuantWorkbenchFragment : Fragment() {
                 periodPager.setCurrentItem(p, true)
                 runOnPeriodTab(p, op ?: "refresh")
             }
+            // 2026-10-12：通知点击 → 切换顶部视图模式（0选股/1做T/2解套/3回测/4SSA/5统计）
+            "SWITCH_TRADE_MODE" -> {
+                val m = period ?: 0
+                if (m in 0..6) setViewMode(m)
+            }
             else -> { /* ignore */ }
         }
     }

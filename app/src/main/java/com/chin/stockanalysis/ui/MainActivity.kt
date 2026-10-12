@@ -42,6 +42,8 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val REQUEST_BACKUP_FOLDER = 9001
+        /** 通知点击携带：希望切换到的「工作台」顶部视图模式（0选股/1做T/2解套/3回测/4SSA/5统计） */
+        const val EXTRA_TRADE_MODE = "trade_mode"
     }
 
     // 2026-09-26：Material BottomNavigationView **硬上限 5 项**（6 项 → FATAL 打不开 App）。
@@ -72,6 +74,8 @@ class MainActivity : AppCompatActivity() {
         setupBottomNavigation()
         // 处理启动时的分享意图
         handleShareIntent(intent)
+        // 处理通知点击：直接切到对应工作台 tab（不再打开全屏通知中心）
+        handleTradeModeIntent(intent)
         // 返回键：智能体对话页返回时应回到智能体列表，而非退出 App
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -94,6 +98,27 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleShareIntent(intent)
+        handleTradeModeIntent(intent)
+    }
+
+    /**
+     * 通知点击：回到主界面并在当前 UI 内直接切到「策略」tab 下的工作台对应子视图
+     * （0选股/1做T/2解套/3回测/4SSA/5统计），不打开全屏通知中心。
+     */
+    private fun handleTradeModeIntent(intent: android.content.Intent?) {
+        if (intent == null) return
+        val mode = intent.getIntExtra(EXTRA_TRADE_MODE, -1)
+        if (mode !in 0..6) return
+        com.chin.stockanalysis.ui.CrossTabBus.pendingTradeMode = mode
+        // 「策略」tab 在底栏索引 3
+        viewPager.setCurrentItem(3, false)
+        bottomNav.selectedItemId = R.id.nav_strategy
+        // 已在前台时 StrategyFragment 已订阅命令流，直接发指令；冷启动由 pendingTradeMode 兜底
+        lifecycleScope.launch {
+            com.chin.stockanalysis.ui.CrossTabBus.postCommand(
+                com.chin.stockanalysis.ui.CrossTabCommand("SWITCH_TRADE_MODE", extraParams = mapOf("mode" to mode.toString()))
+            )
+        }
     }
 
     /**

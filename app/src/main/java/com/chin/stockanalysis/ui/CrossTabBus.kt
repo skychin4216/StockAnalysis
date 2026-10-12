@@ -31,6 +31,10 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 object CrossTabBus {
 
+    // 2026-10-12：通知点击跳转的工作台子视图模式（0选股/1做T/2解套/3回测/4SSA/5统计），
+    // 由 MainActivity 在跳转前写入，StrategyFragment 创建时消费（SharedFlow 可能错过首条，用此兜底）
+    var pendingTradeMode: Int? = null
+
     // ═══════════════════════════════════════
     // 数据频道
     // ═══════════════════════════════════════

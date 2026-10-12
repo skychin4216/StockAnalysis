@@ -71,14 +71,18 @@ class StrategyFragment : Fragment() {
 
         // 监听跨Tab指令
         observeCommands()
+        // 2026-10-12：通知点击切换工作台子 tab（MainActivity 已写入 pendingTradeMode 兜底）
+        com.chin.stockanalysis.ui.CrossTabBus.pendingTradeMode?.let { m ->
+            com.chin.stockanalysis.ui.CrossTabBus.pendingTradeMode = null
+            applyTradeMode(m)
+        }
 
         // 绑定
         TabLayoutMediator(tabLayout, viewPager) { tab, position ->
             tab.text = when (position) {
                 0 -> getString(com.chin.stockanalysis.R.string.tab_my_workbench)
                 1 -> getString(com.chin.stockanalysis.R.string.tab_strategy)
-                2 -> getString(com.chin.stockanalysis.R.string.tab_data)
-                3 -> getString(com.chin.stockanalysis.R.string.tab_ai_analysis)
+                2 -> getString(com.chin.stockanalysis.R.string.tab_ai_analysis)
                 else -> ""
             }
         }.attach()
@@ -142,6 +146,12 @@ class StrategyFragment : Fragment() {
                             runOnWorkbench("SWITCH_PERIOD_TAB", period, cmd.extraParams["op"] ?: "refresh")
                         }
                     }
+                    // 2026-10-12：通知点击 → 在当前 UI 内直接切换到工作台对应子 tab
+                    "SWITCH_TRADE_MODE" -> {
+                        val m = cmd.extraParams["mode"]?.toIntOrNull()
+                            ?: com.chin.stockanalysis.ui.CrossTabBus.pendingTradeMode
+                        if (m != null && m in 0..6) withContext(Dispatchers.Main) { applyTradeMode(m) }
+                    }
                 }
             }
         }
@@ -169,15 +179,20 @@ class StrategyFragment : Fragment() {
         viewPager.postDelayed({ runOnWorkbench(action, period, op, attempt + 1) }, 150L)
     }
 
+    /** 切到「我的工作台」并切换其顶部视图模式（0选股/1做T/2解套/3回测/4SSA/5统计） */
+    private fun applyTradeMode(mode: Int) {
+        viewPager.setCurrentItem(0, false)
+        runOnWorkbench("SWITCH_TRADE_MODE", mode, null)
+    }
+
     private class StrategyTabAdapter(fragment: Fragment) : FragmentStateAdapter(fragment) {
-        override fun getItemCount() = 4
+        override fun getItemCount() = 3
 
         override fun createFragment(position: Int): Fragment {
             return when (position) {
                 0 -> com.chin.stockanalysis.strategy.trade.QuantWorkbenchFragment()
                 1 -> StrategyListFragment()
-                2 -> StrategyImportFragment()
-                3 -> AIAnalysisFragment()
+                2 -> AIAnalysisFragment()
                 else -> throw IllegalStateException("Unknown position: $position")
             }
         }
