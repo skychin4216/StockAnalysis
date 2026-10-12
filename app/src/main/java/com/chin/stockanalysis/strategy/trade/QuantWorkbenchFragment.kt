@@ -1,6 +1,7 @@
 package com.chin.stockanalysis.strategy.trade
 
 import android.graphics.Color
+import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -35,7 +36,10 @@ import kotlinx.coroutines.withContext
 import android.content.Intent
 import android.text.InputType
 import com.chin.stockanalysis.notification.TradeNotifier
+import com.chin.stockanalysis.stock.database.StockDatabase
+import java.text.SimpleDateFormat
 import java.time.DayOfWeek
+import java.util.Locale
 
 /**
  * ## 我的工作台
@@ -81,13 +85,22 @@ class QuantWorkbenchFragment : Fragment() {
     private lateinit var periodRow: LinearLayout
     private lateinit var periodLabelTv: TextView
     private lateinit var periodRadioGroup: RadioGroup
-    // 2026-10-10 视图模式：0=选股 1=买卖 2=回溯（顶部 选股/同步/买卖/回溯 切换）
+    // 2026-10-11 视图模式：0=选股 1=做T 2=解套 3=回测 4=SSA 5=统计（顶部 选股/同步/SSA/做T/解套/回测/统计 圆形按钮切换）
     private var tradeMode: Int = 0
     private lateinit var backtestContainer: FrameLayout
     private lateinit var tradeOpsContainer: FrameLayout
+    private lateinit var unwindContainer: FrameLayout
+    private lateinit var ssaContainer: FrameLayout
+    private lateinit var statsContainer: FrameLayout
     private var backtestBtn: TextView? = null
     private var selectBtn: TextView? = null
     private var tradeBtn: TextView? = null
+    private var unwindBtn: TextView? = null
+    private var ssaBtn: TextView? = null
+    private var statsBtn: TextView? = null
+    private var signalBtn: TextView? = null
+    private lateinit var signalContainer: FrameLayout
+    private var tTradeBadgeTv: TextView? = null
 
     /** 「🚀 一键建仓」行右侧的沪深300 门控小字（公共前提：三周期/ETF 同用，见 QuantWorkbenchState） */
     private var etfGateTv: TextView? = null
@@ -117,6 +130,7 @@ class QuantWorkbenchFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         refreshAll()
+        refreshTTradeBadge()
     }
 
     override fun onDestroyView() {
@@ -150,26 +164,40 @@ class QuantWorkbenchFragment : Fragment() {
         }
     }
 
-    // 2026-10-10 视图模式切换：选股(0) / 买卖(1) / 回溯(2)
+    // 2026-10-11 视图模式切换：选股(0) / 做T(1) / 解套(2) / 回测(3) / SSA(4)
     private fun setViewMode(mode: Int) {
         tradeMode = mode
         val showSelect = mode == 0
         val showTrade = mode == 1
-        val showBack = mode == 2
+        val showUnwind = mode == 2
+        val showBack = mode == 3
+        val showSsa = mode == 4
+        val showStats = mode == 5
+        val showSignal = mode == 6
         periodTabLayout.visibility = if (showSelect) View.VISIBLE else View.GONE
         periodPager.visibility = if (showSelect) View.VISIBLE else View.GONE
         tradeOpsContainer.visibility = if (showTrade) View.VISIBLE else View.GONE
+        unwindContainer.visibility = if (showUnwind) View.VISIBLE else View.GONE
         backtestContainer.visibility = if (showBack) View.VISIBLE else View.GONE
+        ssaContainer.visibility = if (showSsa) View.VISIBLE else View.GONE
+        statsContainer.visibility = if (showStats) View.VISIBLE else View.GONE
+        signalContainer.visibility = if (showSignal) View.VISIBLE else View.GONE
         selectBtn?.setBackgroundColor(Color.parseColor(if (showSelect) "#E65100" else "#9E9E9E"))
         tradeBtn?.setBackgroundColor(Color.parseColor(if (showTrade) "#6A1B9A" else "#9E9E9E"))
-        backtestBtn?.setBackgroundColor(Color.parseColor(if (showBack) "#00838F" else "#9E9E9E"))
+        unwindBtn?.setBackgroundColor(Color.parseColor(if (showUnwind) "#00838F" else "#9E9E9E"))
+        backtestBtn?.setBackgroundColor(Color.parseColor(if (showBack) "#2E7D32" else "#9E9E9E"))
+        ssaBtn?.setBackgroundColor(Color.parseColor(if (showSsa) "#5E35B1" else "#9E9E9E"))
+        statsBtn?.setBackgroundColor(Color.parseColor(if (showStats) "#00897B" else "#9E9E9E"))
+        signalBtn?.setBackgroundColor(Color.parseColor(if (showSignal) "#EF6C00" else "#9E9E9E"))
         if (showTrade) {
-            val frag = childFragmentManager.findFragmentByTag("f$currentTab") as? QuantFragmentBase
-            if (frag != null) {
-                frag.renderTradeEvaluationInline(tradeOpsContainer)
-            } else {
-                periodPager.postDelayed({ if (tradeMode == 1) setViewMode(1) }, 150L)
-            }
+            // 2026-10-12：做T 页内联信号面板（进入即跑 signal_ttrade 显示已有信号 + 圆形执行钮 + 折叠日志）
+            tradeOpsContainer.removeAllViews()
+            tradeOpsContainer.addView(buildTradeSignalPanel("signal_ttrade", "#6A1B9A"))
+        }
+        if (showUnwind) {
+            // 2026-10-12：解套 页内联信号面板（进入即跑 signal_unwind 显示已有方案 + 圆形执行钮 + 折叠日志）
+            unwindContainer.removeAllViews()
+            unwindContainer.addView(buildTradeSignalPanel("signal_unwind", "#00838F"))
         }
         if (showBack && backtestContainer.childCount == 0) {
             val frag = com.chin.stockanalysis.ui.StrategyImportFragment().apply {
@@ -177,6 +205,181 @@ class QuantWorkbenchFragment : Fragment() {
             }
             childFragmentManager.beginTransaction().add(backtestContainer.id, frag, "backtest").commit()
         }
+        if (showSsa) {
+            renderSsaInline(ssaContainer)
+        }
+        if (showStats && statsContainer.childCount == 0) {
+            val frag = com.chin.stockanalysis.ui.StrategyImportFragment().apply {
+                arguments = Bundle().apply { putBoolean("statsOnly", true) }
+            }
+            childFragmentManager.beginTransaction().add(statsContainer.id, frag, "stats").commit()
+        }
+        if (showSignal && signalContainer.childCount == 0) {
+            val frag = com.chin.stockanalysis.strategy.trade.SignalWorkbenchFragment().apply {
+                arguments = Bundle().apply { putBoolean("signalOnly", true) }
+            }
+            childFragmentManager.beginTransaction().add(signalContainer.id, frag, "signal").commit()
+        }
+    }
+
+    // ═══════════════════════════════════════════════════
+    // 做T / 解套 内联信号面板（2026-10-12）
+    // 进入即自动运行对应 usecase 显示「已经得出的信号」；圆形「执行」钮重算并展示折叠日志。
+    // ═══════════════════════════════════════════════════
+    private data class LogRefs(
+        val content: LinearLayout, val status: TextView, val text: TextView, val toggle: TextView, var expanded: Boolean = false
+    )
+
+    /** 折叠式执行日志面板：头部状态 + ▶/▾ 切换内容（等宽、上下滚动、自动滚底）。 */
+    private fun buildCollapsibleLogPanel(ctx: Context): Pair<LinearLayout, LogRefs> {
+        val panel = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(0x0F2A6BBF.toInt()); cornerRadius = dp(10).toFloat() }
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+        }
+        val header = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(6), dp(10), dp(6)); isClickable = true
+        }
+        val status = TextView(ctx).apply {
+            text = "📋 执行日志（点击展开/收起）"; textSize = 12f; setTextColor(Color.parseColor("#8A94A6"))
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val toggle = TextView(ctx).apply {
+            text = "▶"; textSize = 14f; setTextColor(Color.parseColor("#8A94A6")); setPadding(dp(8), 0, dp(4), 0)
+        }
+        header.addView(status); header.addView(toggle)
+        val content = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        val scroll = android.widget.ScrollView(ctx).apply {
+            isVerticalScrollBarEnabled = true
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(170))
+        }
+        val text = TextView(ctx).apply {
+            text = "（暂无执行记录）"; textSize = 11.5f; setTextColor(Color.parseColor("#D0D6E0"))
+            setLineSpacing(2f, 1.0f); typeface = Typeface.MONOSPACE
+            setPadding(dp(8), dp(6), dp(8), dp(6)); setBackgroundColor(Color.parseColor("#101820"))
+        }
+        scroll.addView(text)
+        content.addView(scroll)
+        panel.addView(header); panel.addView(content)
+        val refs = LogRefs(content, status, text, toggle)
+        header.setOnClickListener {
+            refs.expanded = !refs.expanded
+            content.visibility = if (refs.expanded) View.VISIBLE else View.GONE
+            toggle.text = if (refs.expanded) "▾" else "▶"
+        }
+        return panel to refs
+    }
+
+    /** 做T/解套 信号面板：标题 + 圆形「执行」钮 + 可滑动信号区 + 折叠日志。 */
+    private fun buildTradeSignalPanel(usecaseId: String, accent: String): LinearLayout {
+        val ctx = requireContext()
+        val sigTv = TextView(ctx).apply {
+            textSize = 12f; setTextColor(Color.parseColor("#212121"))
+            setPadding(0, dp(4), 0, dp(8)); typeface = Typeface.MONOSPACE; setLineSpacing(2f, 1.0f)
+        }
+        val (logPanel, refs) = buildCollapsibleLogPanel(ctx)
+        val execBtn = TextView(ctx).apply {
+            text = "▶ 执行"; textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Color.parseColor(accent))
+            }
+            setPadding(dp(14), dp(14), dp(14), dp(14)); isClickable = true
+            setOnClickListener { refs.expanded = true; refs.content.visibility = View.VISIBLE; refs.toggle.text = "▾"; runTradeSignal(usecaseId, sigTv, refs) }
+        }
+        val title = TextView(ctx).apply {
+            text = if (usecaseId == "signal_ttrade") "🔁 做T 信号" else "🪢 解套信号"
+            textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val titleRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, dp(4))
+        }
+        titleRow.addView(title); titleRow.addView(execBtn)
+        val hint = TextView(ctx).apply {
+            text = "针对持仓股票 · 进入即自动运行；可上下滑动看信号，▶ 执行 重新计算"
+            textSize = 11f; setTextColor(Color.parseColor("#888888")); setPadding(0, 0, 0, dp(4))
+        }
+        val scroll = android.widget.ScrollView(ctx).apply { addView(sigTv) }
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(12)); setBackgroundColor(Color.parseColor("#F5F6FA"))
+        }
+        root.addView(titleRow); root.addView(hint)
+        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        if (usecaseId == "signal_ttrade") {
+            root.addView(buildTTradeNotifyFeed(ctx))
+        }
+        root.addView(logPanel)
+        // 进入即自动运行，显示「已经得出的信号」
+        runTradeSignal(usecaseId, sigTv, refs)
+        return root
+    }
+
+    /** 跑 signal_ttrade / signal_unwind，信号写入信号区，过程写入折叠日志。 */
+    private fun runTradeSignal(usecaseId: String, sigTv: TextView, refs: LogRefs) {
+        refs.status.text = "🔄 执行 $usecaseId …"
+        refs.text.text = "⏳ 启动 $usecaseId …"
+        lifecycleScope.launch(Dispatchers.IO) {
+            val (msg, sig) = try {
+                val res = com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader.run(
+                    usecaseId, java.time.LocalDate.now().toString())
+                val sigLines = (res.stageOutputs["signal_lines"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+                val sb = StringBuilder()
+                sb.appendLine("✅ $usecaseId 完成 · 信号 ${sigLines.size} 只")
+                sigLines.forEach { sb.appendLine("  · $it") }
+                sb.toString() to sigLines
+            } catch (e: Exception) {
+                ("❌ $usecaseId 执行异常：${e.message?.take(160)}") to emptyList<String>()
+            }
+            withContext(Dispatchers.Main) {
+                refs.status.text = if (sig.isNotEmpty()) "✅ ${usecaseId} 完成 · 信号 ${sig.size} 只" else "✅ ${usecaseId} 完成 · 无信号"
+                refs.text.text = msg
+                sigTv.text = if (sig.isEmpty()) "（无信号 / 数据不足）" else sig.joinToString("\n")
+            }
+        }
+    }
+
+    /**
+     * 做T 通知内联 feed：直接读 notif_record 里 t_trade 最近 N 条（与系统通知/通知中心同源），
+     * 进「我的工作台→做T」页即可看到推送过的做T信号，不必去「我的」翻通知中心。
+     */
+    private fun buildTTradeNotifyFeed(ctx: Context): LinearLayout {
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#FFFFFF")); cornerRadius = dp(8).toFloat()
+            }
+        }
+        val title = TextView(ctx).apply {
+            text = "📬 最近做T通知"; textSize = 13f; setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#1B7A3D")); setPadding(0, 0, 0, dp(4))
+        }
+        val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        card.addView(title); card.addView(list)
+        lifecycleScope.launch(Dispatchers.IO) {
+            val items = runCatching {
+                StockDatabase.getInstance(ctx).notifDao().listByKind(TradeNotifier.KIND_T_TRADE, 15)
+            }.getOrDefault(emptyList())
+            withContext(Dispatchers.Main) {
+                if (items.isEmpty()) {
+                    list.addView(TextView(ctx).apply {
+                        text = "（暂无做T通知）"; textSize = 11.5f; setTextColor(Color.parseColor("#999999"))
+                    })
+                } else {
+                    val fmt = SimpleDateFormat("MM-dd HH:mm", Locale.CHINA)
+                    items.forEach { e ->
+                        list.addView(TextView(ctx).apply {
+                            text = "· ${fmt.format(java.util.Date(e.ts))}  ${e.title}\n   ${e.content.take(90)}"
+                            textSize = 11.5f; setTextColor(Color.parseColor("#333333"))
+                            setLineSpacing(2f, 1.0f); setPadding(0, dp(3), 0, dp(3))
+                        })
+                    }
+                }
+            }
+        }
+        return card
     }
 
     /** 回到周期视图（原 ensurePeriodView 语义） */
@@ -185,49 +388,96 @@ class QuantWorkbenchFragment : Fragment() {
     private fun buildUI() {
         // ── 行1：选股 + 同步 + 交易日 + 仅主板（2026-09-16 用户需求：共占一行，行数从 4 收敛到 2）──
         // 2026-09-11：按钮由整行填充的「🚀 一键建仓」改为固定 32dp 圆形「建仓」。
-        // ── 行1：选股 + 同步 + 做T信号 + 卖出评估（动作按钮；2026-10-10 用户需求：做T信号/卖出评估 移到此处右侧）──
+        // ── 行1：选股 / 同步 / 做T / 解套 / 回测（2026-10-11 用户需求：买卖拆为 做T + 解套 两独立圆形钮；全部圆形控件）──
         rootLayout.addView(LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(2), dp(10), dp(2))
+            setPadding(dp(10), dp(4), dp(10), dp(4))
             setBackgroundColor(Color.WHITE)
+            // 选股（圆形）
             addView(TextView(requireContext()).apply {
                 // 2026-09-26 用户需求：工作台顶部这颗改名为「选股」（页面内的那颗已统一叫「建仓」）
-                text = "选股"
-                textSize = 10f
-                setTextColor(Color.WHITE)
+                text = "选股"; textSize = 10f; setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.parseColor("#E65100"))
-                }
-                isClickable = true
-                setOnClickListener { setViewMode(0) }
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#E65100")) }
+                isClickable = true; setOnClickListener { setViewMode(0) }
             }.also { selectBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)))
-            // 2026-09-30 改：原「推送」+「实仓」合并为一颗「同步」圆钮。
+            // 同步（圆形，动作）
             addView(TextView(requireContext()).apply {
-                text = "同步"
-                textSize = 10f
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
-                setPadding(dp(0), dp(0), dp(0), dp(0))
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.parseColor("#1565C0"))
+                text = "同步"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#1565C0")) }
+                isClickable = true; setOnClickListener { syncAll() }
+            }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            // 信号（圆形，2026-10-11 用户需求：置于「同步」右侧，聚合 选股/做T/解套 三类信号，针对持仓股票）
+            addView(TextView(requireContext()).apply {
+                text = "信号"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#EF6C00")) }
+                isClickable = true; setOnClickListener { setViewMode(6) }
+            }.also { signalBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+
+            // 做T（圆形 + 右上角标，后台运行有信号时显示数量）
+            val tFrame = FrameLayout(requireContext()).apply {
+                addView(TextView(requireContext()).apply {
+                    text = "做T"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#6A1B9A")) }
+                    isClickable = true; setOnClickListener { setViewMode(1) }
+                }.also { tradeBtn = it }, FrameLayout.LayoutParams(dp(32), dp(32)))
+                addView(TextView(requireContext()).apply {
+                    text = ""; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#D32F2F")) }
+                    visibility = View.GONE
+                }.also { tTradeBadgeTv = it }, FrameLayout.LayoutParams(dp(16), dp(16)).apply { gravity = Gravity.TOP or Gravity.END })
+            }
+            addView(tFrame, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            // 解套（圆形）
+            addView(TextView(requireContext()).apply {
+                text = "解套"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#00838F")) }
+                isClickable = true; setOnClickListener { setViewMode(2) }
+            }.also { unwindBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            // 回测（圆形）
+            addView(TextView(requireContext()).apply {
+                text = "回测"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#2E7D32")) }
+                isClickable = true; setOnClickListener { setViewMode(3) }
+            }.also { backtestBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            // 统计（圆形，工作台统计，置于行末最右侧，2026-10-11 自「数据」tab 迁入）
+            addView(TextView(requireContext()).apply {
+                text = "统计"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#00897B")) }
+                isClickable = true; setOnClickListener { setViewMode(5) }
+            }.also { statsBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            // 通知中心（圆形，2026-10-12 自「我的」迁入，置于「统计」之后）
+            val ncBadge = TextView(requireContext()).apply {
+                text = ""; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#D32F2F")) }
+                visibility = View.GONE
+            }
+            val ncFrame = FrameLayout(requireContext()).apply {
+                addView(TextView(requireContext()).apply {
+                    text = "通知"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#5E35B1")) }
+                    isClickable = true
+                    setOnClickListener {
+                        startActivity(android.content.Intent(requireContext(), com.chin.stockanalysis.notification.NotificationCenterActivity::class.java))
+                    }
+                }, FrameLayout.LayoutParams(dp(32), dp(32)))
+                addView(ncBadge, FrameLayout.LayoutParams(dp(16), dp(16)).apply { gravity = Gravity.TOP or Gravity.END })
+            }
+            addView(ncFrame, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            // 未读角标（与通知中心同源，总数）
+            lifecycleScope.launch {
+                val unread = runCatching {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        com.chin.stockanalysis.stock.database.StockDatabase.getInstance(requireContext())
+                            .notifDao().unreadCount()
+                    }
+                }.getOrDefault(0)
+                if (unread > 0) {
+                    ncBadge.text = if (unread > 99) "99+" else unread.toString()
+                    ncBadge.visibility = View.VISIBLE
                 }
-                isClickable = true
-                setOnClickListener { syncAll() }
-            }, LinearLayout.LayoutParams(dp(32), dp(32)).apply {
-                leftMargin = dp(6)
-            })
-            // 2026-10-10 用户需求：买卖（视图切换：做T信号/卖出评估/解套 内联显示，自动运行）
-            addView(makeTopActionButton("💰买卖", "#6A1B9A") {
-                setViewMode(1)
-            }.also { tradeBtn = it }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)).apply { leftMargin = dp(8) })
-            // 2026-10-10 回溯：内联展开回溯界面（替代原「数据→回溯」tab）
-            addView(makeTopActionButton("📈回溯", "#00838F") {
-                setViewMode(2)
-            }.also { backtestBtn = it }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)).apply { leftMargin = dp(6) })
+            }
         })
         // ── 行2：交易日 + 仅主板（2026-10-10 用户需求：从行1下移，置于选股/同步下方）──
         rootLayout.addView(LinearLayout(requireContext()).apply {
@@ -354,9 +604,29 @@ class QuantWorkbenchFragment : Fragment() {
         rootLayout.addView(backtestContainer, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
-        // 2026-10-10 买卖视图容器（默认隐藏，点「买卖」切换显示，内联渲染做T/卖出/解套）
+        // 2026-10-11 做T视图容器（默认隐藏，点「做T」切换显示，内联渲染做T信号+卖出评估）
         tradeOpsContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
         rootLayout.addView(tradeOpsContainer, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        // 2026-10-11 解套视图容器（默认隐藏，点「解套」切换显示，内联渲染解套方案）
+        unwindContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
+        rootLayout.addView(unwindContainer, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        // 2026-10-11 SSA 视图容器（默认隐藏，点「SSA」切换显示，内联渲染上证/科创50 走势判断）
+        ssaContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
+        rootLayout.addView(ssaContainer, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        // 2026-10-11 统计 视图容器（默认隐藏，点「统计」切换显示，内联复用 StrategyImportFragment 的「工作台统计」页）
+        statsContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
+        rootLayout.addView(statsContainer, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        // 2026-10-11 信号 视图容器（默认隐藏，点「信号」切换显示，内联渲染 选股/做T/解套 三类信号）
+        signalContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
+        rootLayout.addView(signalContainer, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         TabLayoutMediator(periodTabLayout, periodPager) { tab, position ->
@@ -462,9 +732,20 @@ class QuantWorkbenchFragment : Fragment() {
                 pcCount == 0 -> "持仓→pc精选 无新数据"
                 else -> "持仓→pc精选 刷新失败(本地无 pc_refined.json？)"
             }
+            // ③ 云双向同步：APK 持仓/参数 推上 COS，并从 COS 拉回 PC 参数/精选/持仓
+            val cloudPart = try {
+                val mgr = com.chin.stockanalysis.cloud.CloudSyncManager(ctx)
+                val ccfg = mgr.loadConfig()
+                val up = mgr.uploadData(ccfg, force = true) {}
+                val dpar = mgr.downloadParams(ccfg) {}
+                val dq = mgr.downloadQuantHoldings(ccfg) {}
+                val dc = mgr.downloadCandidates(ccfg) {}
+                val okN = listOf(dpar, dq, dc).count { it.isSuccess }
+                "云同步 上传${if (up.isSuccess) "✓" else "✗"} 拉取$okN/3"
+            } catch (e: Exception) { "云同步失败: ${e.message?.take(24)}" }
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                 Toast.makeText(ctx,
-                    "$apkMsg；$pcPart；远程量化精选 ${if (ok) "已请求推送" else "发送失败"}",
+                    "$apkMsg；$pcPart；$cloudPart；远程量化精选 ${if (ok) "已请求推送" else "发送失败"}",
                     Toast.LENGTH_LONG).show()
             }
         }
@@ -487,6 +768,98 @@ class QuantWorkbenchFragment : Fragment() {
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
+
+    /**
+     * 2026-10-11：后台运行做T信号计算，把信号数量更新到「做T」圆钮右上角角标。
+     * 即使不在做T tab，onResume 时也后台计算，确保有信号时角标实时更新（沿用 renderTradeEvaluationInline 的同款统计口径）。
+     */
+    private fun refreshTTradeBadge() {
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val ctx = requireContext().applicationContext
+                val db = com.chin.stockanalysis.stock.database.StockDatabase.getInstance(ctx)
+                val tEngine = com.chin.stockanalysis.strategy.trade.TTradeEngine(ctx)
+                val orders = db.strategyTradeOrderDao().getRecent(500)
+                    .filter { it.status == "BUYING" || it.status == "PENDING" }
+                var count = 0
+                for (order in orders) {
+                    count += tEngine.generateSignals(order.stockCode, order.quantity, order.orderType).size
+                }
+                val reals = db.realPositionDao().getAllActive()
+                for (pos in reals) {
+                    if (pos.quantity <= 0) continue
+                    count += tEngine.generateSignals(pos.stockCode, pos.quantity, "RealPosition").size
+                }
+                val finalCount = count
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { setTTradeBadge(finalCount) }
+            } catch (_: Exception) { /* 计算失败不打扰 UI */ }
+        }
+    }
+
+    /** 更新「做T」圆钮右上角角标（信号数；0 则隐藏） */
+    private fun setTTradeBadge(count: Int) {
+        val badge = tTradeBadgeTv ?: return
+        if (count <= 0) {
+            badge.visibility = View.GONE
+            return
+        }
+        badge.text = if (count > 99) "99+" else count.toString()
+        badge.visibility = View.VISIBLE
+    }
+
+    /**
+     * 工作台「SSA」视图内联渲染：对 上证 / 科创50 近 120 日收盘做 SSA 趋势分解，
+     * 输出走势判断（上行/下行/震荡）。2026-10-11 新增试验 tab。
+     */
+    private fun renderSsaInline(container: ViewGroup) {
+        container.removeAllViews()
+        container.addView(TextView(requireContext()).apply {
+            text = "🔍 SSA 奇异谱分析（上证 / 科创50 走势判断）"; textSize = 12f
+            setTextColor(Color.parseColor("#5E35B1")); setPadding(16, 16, 16, 8)
+        })
+        val status = TextView(requireContext()).apply {
+            text = "⏳ 正在计算 SSA 趋势分量..."; textSize = 12f
+            setTextColor(Color.parseColor("#666666")); setPadding(16, 8, 16, 8)
+        }
+        container.addView(status)
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val db = com.chin.stockanalysis.stock.database.StockDatabase.getInstance(requireContext())
+                val indices = listOf("sh000001" to "上证指数", "sh000688" to "科创50")
+                val results = indices.map { (code, name) ->
+                    val snaps = db.dailySnapshotDao().getByCode(code, 120).sortedBy { it.date }
+                    val closes = snaps.mapNotNull { it.close?.toDouble() }
+                    val r = com.chin.stockanalysis.strategy.trade.SsaAnalyzer.analyze(closes)
+                    name to (r to (snaps.lastOrNull()?.date ?: ""))
+                }
+                withContext(Dispatchers.Main) {
+                    status.visibility = View.GONE
+                    for ((name, pair) in results) {
+                        val r = pair.first
+                        val date = pair.second
+                        val color = when (r.direction) {
+                            "上行" -> "#2E7D32"
+                            "下行" -> "#C62828"
+                            "震荡" -> "#F9A825"
+                            else -> "#888888"
+                        }
+                        container.addView(TextView(requireContext()).apply {
+                            text = "$name：${r.direction}（近 ${r.trend.size} 日 SSA 趋势斜率 ${"%.2f".format(r.slopePct)}%  | 截至 $date）"
+                            textSize = 13f; setTextColor(Color.parseColor(color)); setPadding(16, 6, 16, 6)
+                        })
+                    }
+                    container.addView(TextView(requireContext()).apply {
+                        text = "说明：SSA 取前 1 主成分重构趋势分量，按最小二乘斜率判定方向。仅趋势分析，非买卖建议。"
+                        textSize = 11f; setTextColor(Color.parseColor("#888888")); setPadding(16, 10, 16, 4)
+                    })
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    status.text = "❌ SSA 计算失败: ${e.message?.take(40)}"
+                }
+            }
+        }
+    }
 
     /**
      * 「做T 通知 & 自动执行」折叠卡片：把 通知中心 / 微信推送(ServerChan+PushPlus) / 自动执行

@@ -201,6 +201,8 @@ object AppBackgroundRunner {
         // 启动时监控真实持仓做T机会（后台自动生成推荐）
         scope.launch(Dispatchers.IO) {
             monitorTTradeOpportunities(context.applicationContext)
+            // 持仓管理最大闭环（与 PC 端 _holdings_mgmt.py 同源：做T+持仓/板块监控/清仓闸）
+            runHoldingsManagement(context.applicationContext)
         }
 
         // 启动时更新板块周期摘要（每周/每月主要板块追踪）
@@ -771,6 +773,22 @@ object AppBackgroundRunner {
      *
      * 用户可在「做T」面板查看推荐历史和执行状态。
      */
+    /**
+     * 持仓管理最大闭环（holdings_management usecase）后台常驻：
+     * 跑 t_trade（做T信号，与 monitorTTradeOpportunities 同源、幂等、通知去重）+ 持仓/板块监控/清仓闸，
+     * 由 HmPublishNode 汇总持仓级告警通知。宏观闸（加息/变盘/出口管制/主力）PC 守护为事实源并已推送 APK 中继。
+     */
+    private suspend fun runHoldingsManagement(appContext: Context) {
+        try {
+            val today = java.time.LocalDate.now().toString()
+            Log.i(TAG, "持仓管理闭环开始: $today")
+            com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader.run("holdings_management", today)
+            Log.i(TAG, "持仓管理闭环完成")
+        } catch (e: Exception) {
+            Log.w(TAG, "持仓管理闭环失败: ${e.message}")
+        }
+    }
+
     private suspend fun monitorTTradeOpportunities(context: Context) {
         val db = StockDatabase.getInstance(context)
         val tEngine = com.chin.stockanalysis.strategy.trade.TTradeEngine(context)
@@ -899,7 +917,7 @@ object AppBackgroundRunner {
                                 }
                             } catch (_: Exception) {}
                         }.trim()
-                        notifier.send(context, title, body, "TREC_${rec.id}")
+                        notifier.send(context, title, body, "TREC_${rec.id}", com.chin.stockanalysis.notification.TradeNotifier.KIND_T_TRADE)
                         // 自动执行（置信度超阈值时自动买卖）
                         autoExecuteIfEligible(context, rec, tEngine, title)
                     }

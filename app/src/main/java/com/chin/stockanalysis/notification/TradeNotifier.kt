@@ -149,9 +149,11 @@ object TradeNotifier {
      */
     suspend fun send(ctx: Context, title: String, body: String, tag: String = "", kind: String = KIND_NOTICE) {
         val appCtx = ctx.applicationContext
+        // 2026-10-12：始终落库通知中心（与系统通知开关无关，否则关闭系统通知后历史全空）
+        val rowId = record(appCtx, title, body, tag, kind)
         // 1. Android 系统通知
         if (isSystemEnabled(appCtx)) {
-            sendSystemNotification(appCtx, title, body, tag, kind)
+            sendSystemNotification(appCtx, title, body, tag, kind, rowId)
         }
         // 2. 微信推送
         if (isWechatEnabled(appCtx)) {
@@ -178,8 +180,9 @@ object TradeNotifier {
         kind: String = KIND_NOTICE
     ) {
         val appCtx = ctx.applicationContext
+        val rowId = record(appCtx, title, body, tag, kind)
         if (isSystemEnabled(appCtx)) {
-            sendSystemNotification(appCtx, title, body, tag, kind)
+            sendSystemNotification(appCtx, title, body, tag, kind, rowId)
         }
     }
 
@@ -244,13 +247,11 @@ object TradeNotifier {
         title: String,
         body: String,
         tag: String,
-        kind: String = KIND_NOTICE
+        kind: String = KIND_NOTICE,
+        rowId: Long = -1L
     ) {
         try {
             ensureChannel(ctx)
-
-            // 2026-09-25：先落库拿 id → 点击通知时直接定位到这条详情
-            val rowId = record(ctx, title, body, tag, kind)
 
             // 检查通知权限（Android 13+）
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -262,6 +263,7 @@ object TradeNotifier {
             }
 
             // 点击通知后打开通知中心并定位到这条（2026-09-25：以前只回主界面，看不到详情）
+            // rowId 由调用方（send/sendSystemOnly）统一落库后传入，避免重复插入
             val intent = Intent(ctx, NotificationCenterActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 putExtra(NotificationCenterActivity.EXTRA_NOTIF_ID, rowId)
