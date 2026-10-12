@@ -31,7 +31,8 @@ import kotlinx.coroutines.withContext
  *
  * 入口：
  *   - 点击系统通知（`TradeNotifier` 带 `EXTRA_NOTIF_ID` 直达该条详情）；
- *   - 设置页「📬 通知中心」按钮（`SettingsFragment.setupNotificationCenterEntry`）。
+ *   - 「我的工作台 → 统计」后的「通知」圆形按钮（`QuantWorkbenchFragment`）；
+ *   - 顶部「全部 / 做T信号」Tab 可筛选只看做T信号。
  *
  * 存储：Room 表 `notif_record`（`NotifEntity`），只保留最近 30 天。
  */
@@ -47,9 +48,12 @@ class NotificationCenterActivity : AppCompatActivity() {
     private lateinit var detailMeta: TextView
     private lateinit var detailBody: TextView
     private lateinit var emptyView: TextView
+    private lateinit var tabAll: TextView
+    private lateinit var tabT: TextView
 
     private val items = mutableListOf<NotifEntity>()
     private var currentId: Long = -1L
+    private var currentKind: String? = null   // null=全部；"t_trade"=做T信号
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -108,6 +112,25 @@ class NotificationCenterActivity : AppCompatActivity() {
                 }
             })
         })
+
+        // ── 筛选 Tab（全部 / 做T信号）──
+        tabAll = TextView(this).apply {
+            text = "全部"; textSize = 13f; gravity = Gravity.CENTER
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            setOnClickListener { selectKind(null, tabAll, tabT) }
+        }
+        tabT = TextView(this).apply {
+            text = "做T信号"; textSize = 13f; gravity = Gravity.CENTER
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            setOnClickListener { selectKind(TradeNotifier.KIND_T_TRADE, tabT, tabAll) }
+        }
+        root.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Color.WHITE)
+            addView(tabAll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(tabT, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        })
+        selectKind(null, tabAll, tabT)
 
         // ── 列表（上半）──
         listView = RecyclerView(this).apply {
@@ -209,7 +232,9 @@ class NotificationCenterActivity : AppCompatActivity() {
 
     private fun reload() {
         lifecycleScope.launch {
-            val list = withContext(Dispatchers.IO) { dao().recent(200) }
+            val list = withContext(Dispatchers.IO) {
+                if (currentKind == null) dao().recent(200) else dao().listByKind(currentKind!!, 200)
+            }
             items.clear()
             items.addAll(list)
             adapter.notifyDataSetChanged()
@@ -218,6 +243,15 @@ class NotificationCenterActivity : AppCompatActivity() {
             val idx = if (currentId > 0) items.indexOfFirst { it.id == currentId } else 0
             if (idx >= 0) openAt(idx) else showDetail(null)
         }
+    }
+
+    private fun selectKind(kind: String?, selected: TextView, other: TextView) {
+        currentKind = kind
+        selected.setBackgroundColor(Color.parseColor("#1B7A3D"))
+        selected.setTextColor(Color.WHITE)
+        other.setBackgroundColor(Color.WHITE)
+        other.setTextColor(Color.parseColor("#212121"))
+        reload()
     }
 
     private fun openAt(pos: Int) {
