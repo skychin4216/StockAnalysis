@@ -13,8 +13,10 @@ import android.content.Context
  * 在结果口径上对齐。调用方（QuantTradingPipeline / usecase_pipeline）只依赖本统一接口。
  */
 object AgentScoreLayer {
-    /** 批量打分到 Map<code, score>（0-100）；失败项不计入。 */
-    suspend fun scoreBatch(context: Context, candidates: List<Pair<String, String>>): Map<String, Int> {
+    /** 批量打分到 Map<code, score>（0-100）；失败项不计入。
+     *  mode：expert(默认) / deep / agent —— 与 PC _agent_score_layer 同义（深度/专家/智能体三档）。
+     *  APK 为模拟端，底层仍走卖水人打分（Agent2ScoreBridge），mode 透传供日后与 PC 5 维同口径替换。 */
+    suspend fun scoreBatch(context: Context, candidates: List<Pair<String, String>>, mode: String = "expert"): Map<String, Int> {
         return Agent2ScoreBridge.scoreBatch(context, candidates)
     }
 }

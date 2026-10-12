@@ -3393,6 +3393,39 @@ def _ssa_trend(ctx, node, inputs):
     return out
 
 
+@register("agent_score")
+def _agent_score(ctx, node, inputs):
+    """Agent 打分节点（题材维度 5 维 = 深度/专家/智能体 multi-agent）。
+
+    与 APK AgentScoreNode 同构、双端同读 usecases/agent_score_*.xml（单一事实源）。
+    mode(节点 config 或 env AGENT_ORDER_MODE)：
+      - expert（默认）：6 维度专家 agent 打分，加权 total 0-10；
+      - deep：同 6 维度但要求深度推理（更强证据链）；
+      - agent：单次整体 LLM 打分 0-100 归一化（便宜，1 次调用/票）。
+    输入：候选 list[{code/secid, name}]（来自 inputs 或 ctx.candidates）；
+    输出：带 total/breakdown 的排序列表（存 ctx.stage(node.id)）。
+    """
+    try:
+        from _agent_score_layer import enrich_candidates as _enrich
+        cfg = node.config or {}
+        mode = cfg.get("mode") or os.environ.get("AGENT_ORDER_MODE", "expert")
+        theme = (cfg.get("theme") or getattr(ctx, "theme", None)
+                 or (inputs or {}).get("theme") or "当前热点题材")
+        cands = (inputs if isinstance(inputs, list) else None) or getattr(ctx, "candidates", []) or []
+        cands = [c for c in cands if isinstance(c, dict)]
+        top_k = int(cfg.get("top_k") or 20)
+        use_llm = cfg.get("use_llm") or os.environ.get("AGENT_SCORE_LLM", "auto")
+        scored = _enrich(theme, cands, top_k=top_k, use_llm=use_llm,
+                         asof=getattr(ctx, "asof", None), mode=mode)
+        ctx.stage(node.id, scored)
+        ctx.notes.append("[%s] 🤖 agent_score(mode=%s)：打分 %d 只"
+                         % (node.id, mode, len(scored)))
+        return scored
+    except Exception as e:  # noqa: BLE001
+        ctx.notes.append("[%s] agent_score 节点不可用：%s" % (node.id, e))
+        return []
+
+
 @register("generate_orders")
 def _generate_orders(ctx, node, inputs):
     """买入订单生成：scored → orders。
@@ -3569,7 +3602,8 @@ def _generate_orders(ctx, node, inputs):
                       for cid, _ in scored]
             _topk = min(len(_cands), int(os.environ.get("AGENT_ORDER_TOPK", "20") or 20))
             _sa = enrich_candidates(_theme, _cands, top_k=_topk,
-                                    use_llm=os.environ.get("AGENT_SCORE_LLM", "auto"))
+                                    use_llm=os.environ.get("AGENT_SCORE_LLM", "auto"),
+                                    mode=os.environ.get("AGENT_ORDER_MODE", "expert"))
             if _sa:
                 _amap = {r["code"]: float(r.get("total") or 0.0) for r in _sa}
                 _sc_all = [s for _, s in scored]

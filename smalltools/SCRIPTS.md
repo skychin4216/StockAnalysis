@@ -286,6 +286,11 @@ python _year_backtest.py > out_year.txt
     - 闸门：`AGENT_ORDER_SCORE=on`(默认,重排)/`report`(仅标注)/`off`(关闭)；`AGENT_ORDER_TOPK`(默认20,限LLM候选数)；`AGENT_SCORE_LLM`(默认auto,无key回退heuristic)；`enrich_candidates` 自带3日缓存。
   - **APK（仅模拟）**：`QuantTradingPipeline` 在 `finalCandidates` 排序处把 Agent 分(0-100)归一化后按 `agentBlend=0.25` 并入 `compositeScore` 重排再生成模拟订单；LLM 超时/不可用优雅退回纯 DAG 排序。
   - **深度/专家智能体统一**：PC `enrich_candidates` 本就是「5 个维度专家 agent」打分（卖水人/隐形冠军/BOM/产能/业绩/控盘时机），即深度/专家 multi-agent 本体；APK `AgentScoreLayer.scoreBatch`（卖水人单分）为模拟端实现，结构上可被同一深度/专家 pipeline 替换（待办）。
+  - **统一 XML pipeline（2026-10-13）**：三档 Agent 打分建模为 XML，与选股 pipeline 同目录 `usecases/`，exe/apk/smalltool 三端同读（单一事实源）：
+    - `agent_score_expert_pipeline.xml`(mode=expert) / `agent_score_deep_pipeline.xml`(mode=deep) / `agent_score_agent_pipeline.xml`(mode=agent)
+    - 节点 module=`agent_score`：Python 端 `usecase_pipeline._agent_score`（底层 enrich_candidates）、Kotlin 端 `AgentScoreNode`（已注册 NodeRegistry，BUILD SUCCESSFUL）；两端同签名同语义。
+    - mode 语义：expert=6 维度专家打分加权 0-10（默认）；deep=同 6 维度深度推理(更强证据链)；agent=单次整体 LLM 0-100 归一化（便宜，1 次调用/票）。
+    - PC `_generate_orders` 真实下单前按 `AGENT_ORDER_MODE`（默认 expert）调 enrich_candidates 重排；切换档位改 env 或对应 XML 的 mode 即可。
 - `_agent_score_backtest.py`  **回测 有LLM/无LLM 选股效果差异**：`--theme/--codes/--asof/--topk/--fwd`，分别用 `use_llm=true/false` 打 Agent 分取 top-K，对比前向胜率与 5 日保本失败率。用法见文件头。
 
 ## 实盘选股归档（2026-09-25 新增）

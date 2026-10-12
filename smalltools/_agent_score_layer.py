@@ -213,7 +213,7 @@ def _entry_timing_gate(code, store, asof=None, theme_cycle=None):
 
 
 # ───────────────────────── LLM 路径 ─────────────────────────
-def _call_llm(theme, stock_info, dim_def, asof=None):
+def _call_llm(theme, stock_info, dim_def, asof=None, deep=False):
     try:
         import requests
         _aq = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -234,10 +234,12 @@ def _call_llm(theme, stock_info, dim_def, asof=None):
         f"近期量价：{stock_info.get('feat')}\n"
         + (f"评分基准日期(asof)：{asof}\n\n" if asof else "\n")
         + f"任务：{dim_def['title']}\n{dim_def['prompt']}"
+        + ("\n【深度模式】请先列出可核实证据链再给分，结论更谨慎、避免跟风。"
+           if deep else "")
     )
     payload = {
         "model": prov["default_model"],
-        "temperature": 0.2,
+        "temperature": 0.4 if deep else 0.2,
         "messages": [
             {"role": "system", "content": sys_p},
             {"role": "user", "content": user_p},
@@ -254,6 +256,53 @@ def _call_llm(theme, stock_info, dim_def, asof=None):
         return {"score": max(0.0, min(10.0, sc)),
                 "evidence": obj.get("evidence", ""),
                 "reasoning": obj.get("reasoning", "")}, None
+    except Exception as e:
+        return None, f"llm_err:{e}"
+
+
+def _call_llm_holistic(theme, stock_info, asof=None):
+    """智能体档：单次整体 LLM 打分 0-100（综合产业链/业绩/控盘/题材周期）。无 key/失败返回 None。"""
+    try:
+        import requests
+        _aq = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                          "AutoQuant", "autoquant")
+        if _aq not in sys.path:
+            sys.path.insert(0, _aq)
+        import ai_config  # AutoQuant/autoquant/ai_config.py
+    except Exception as e:
+        return None, f"no_ai_config:{e}"
+    prov = ai_config.resolve_provider()
+    if not prov or not prov.get("api_key"):
+        return None, "no_key"
+    url = prov["base_url"].rstrip("/") + "/chat/completions"
+    sys_p = ("你是 A股综合分析师，综合产业链/业绩/控盘/题材生命周期给单只票一个 0-100 整体评分，"
+             "只输出紧凑 JSON，不解释、不寒暄。")
+    user_p = (
+        f"炒作题材：{theme}\n"
+        f"个股：{stock_info['name']}({stock_info['code']}) 行业：{stock_info.get('industry','?')}\n"
+        f"近期量价：{stock_info.get('feat')}\n"
+        + (f"评分基准日期(asof)：{asof}\n\n" if asof else "\n")
+        + "任务：给出该票在本题材下的整体受益/参与价值 0-100 分"
+          "（卖水人/隐形冠军/产能壁垒/业绩兑现/控盘时机/题材生命周期综合权衡），"
+          "JSON：{\"score\":0-100, \"evidence\":\"一句可核实依据\", \"reasoning\":\"简短\"}"
+    )
+    payload = {
+        "model": prov["default_model"],
+        "temperature": 0.3,
+        "messages": [
+            {"role": "system", "content": sys_p},
+            {"role": "user", "content": user_p},
+        ],
+        "response_format": {"type": "json_object"},
+    }
+    try:
+        resp = requests.post(url, json=payload,
+                             headers={"Authorization": f"Bearer {prov['api_key']}"},
+                             timeout=40)
+        txt = resp.json()["choices"][0]["message"]["content"]
+        obj = json.loads(txt)
+        sc = float(obj.get("score", 50))
+        return max(0.0, min(100.0, sc)), obj.get("evidence", "")
     except Exception as e:
         return None, f"llm_err:{e}"
 
@@ -299,7 +348,7 @@ def _heuristic(theme, stock_info, dim):
 
 
 # ───────────────────────── 核心：单票打分 ─────────────────────────
-def score_stock(theme, code, store, use_llm="auto", weights=None, asof=None):
+def score_stock(theme, code, store, use_llm="auto", weights=None, asof=None, mode="expert"):
     name, snaps = _snaps_of(store, code)
     if not snaps:
         return None
@@ -307,10 +356,22 @@ def score_stock(theme, code, store, use_llm="auto", weights=None, asof=None):
     stage = _mainforce_stage(snaps)
     stock_info = dict(code=code, name=name, industry=store[code].get("industry", ""),
                       feat=feat, _stage=stage)
+    if mode == "agent":
+        # 智能体档：单次整体 LLM 打分 0-100 → 归一化到 0-10（便宜：1 次调用/票）
+        if use_llm in ("auto", "true"):
+            sc100, ev = _call_llm_holistic(theme, stock_info, asof=asof)
+            if sc100 is not None:
+                tot = round(sc100 / 10.0, 2)
+                return dict(code=code, name=name, industry=stock_info["industry"],
+                            total=tot, breakdown={"agent": tot}, evidence={"agent": ev or ""},
+                            entry_gate={})
+        return dict(code=code, name=name, industry=stock_info["industry"],
+                    total=5.0, breakdown={"agent": 5.0},
+                    evidence={"agent": "启发式：中性"}, entry_gate={})
     breakdown, evidences = {}, {}
     for dim, ddef in DIMENSIONS.items():
         if use_llm in ("auto", "true"):
-            res, err = _call_llm(theme, stock_info, ddef, asof=asof)
+            res, err = _call_llm(theme, stock_info, ddef, asof=asof, deep=(mode == "deep"))
             if res:
                 breakdown[dim] = res["score"]
                 evidences[dim] = res.get("evidence", "")
@@ -464,7 +525,7 @@ def _save_cache(c):
 
 
 def enrich_candidates(theme, candidates, store=None, top_k=10, use_llm="auto",
-                     ttl_days=_TTL_DAYS, weights=None, asof=None):
+                     ttl_days=_TTL_DAYS, weights=None, asof=None, mode="expert"):
     """题材维度打分接入候选列表（来自 DAG 账本 / 推送候选）。
 
     candidates: list[{code/secid, name, industry?}]
@@ -485,7 +546,7 @@ def enrich_candidates(theme, candidates, store=None, top_k=10, use_llm="auto",
         if hit and (now - hit.get("ts", 0)) <= ttl_days:
             r = hit["result"]
         else:
-            r = score_stock(theme, code, store, use_llm=use_llm, weights=weights, asof=asof)
+            r = score_stock(theme, code, store, use_llm=use_llm, weights=weights, asof=asof, mode=mode)
             if r:
                 cache[key] = {"ts": now, "result": r}
                 dirty = True
@@ -497,7 +558,7 @@ def enrich_candidates(theme, candidates, store=None, top_k=10, use_llm="auto",
     return out
 
 
-def score_batch(theme, candidates, use_llm="auto", top_k=10, asof=None):
+def score_batch(theme, candidates, use_llm="auto", top_k=10, asof=None, mode="expert"):
     """统一的批量 Agent 打分接口（与 APK AgentScoreLayer.scoreBatch 同名同义）。
 
     输入候选 list[{code/secid, name, ...}]，返回 {code: total}（题材维度加权总分）。
@@ -506,7 +567,7 @@ def score_batch(theme, candidates, use_llm="auto", top_k=10, asof=None):
       - APK：AgentScoreLayer.scoreBatch(context, candidates) -> Map<code, score>
       - PC ：_agent_score_layer.score_batch(theme, candidates)  -> Dict[code, score]
     """
-    scored = enrich_candidates(theme, candidates, top_k=top_k, use_llm=use_llm, asof=asof)
+    scored = enrich_candidates(theme, candidates, top_k=top_k, use_llm=use_llm, asof=asof, mode=mode)
     return {r["code"]: r["total"] for r in scored}
 
 

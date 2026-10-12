@@ -374,6 +374,15 @@ object NodeRegistry {
 
         // AI
         register("ai_predict") { _, _ -> AIPredictNode() }
+        // 2026-10-13 Agent 打分节点（题材维度 5 维 = 深度/专家/智能体 multi-agent）。
+        // 与 Python usecase_pipeline._agent_score 同构、双端同读 usecases/agent_score_*.xml（单一事实源）。
+        register("agent_score") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.AgentScoreNode(
+                mode = config["mode"] ?: "expert",
+                topK = config["top_k"]?.toIntOrNull() ?: 20,
+                useLlm = config["use_llm"] ?: "auto"
+            )
+        }
 
         // ══════════ 财务健康筛选（豆包第五部分：排雷 + 优选） ══════════
         register("financial_health") { _, config ->

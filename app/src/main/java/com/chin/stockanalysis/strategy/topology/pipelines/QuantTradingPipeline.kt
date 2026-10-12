@@ -2335,9 +2335,10 @@ class GenerateOrdersNode(
             // 两端统一接口：APK=AgentScoreLayer.scoreBatch / PC=_agent_score_layer.score_batch。
             // 产业链分(0-100)归一化后按权重并入 compositeScore 重排；LLM 不可用/超时时优雅跳过（退回纯 DAG 排序）。
             val agentBlend = 0.25  // Agent 打分并入排序权重（0=纯 DAG；回测见 _agent_score_backtest.py）
+            val agentMode = "expert"  // 深度/专家/智能体 三档（与 PC AGENT_ORDER_MODE 同源；APK 模拟端默认 expert）
             val agentScores = runCatching {
                 com.chin.stockanalysis.agent.pipeline.AgentScoreLayer.scoreBatch(
-                    context.androidContext, baseCandidates.map { it.stockCode to it.stockName })
+                    context.androidContext, baseCandidates.map { it.stockCode to it.stockName }, agentMode)
             }.getOrElse { emptyMap() }
             val finalCandidates = (if (agentScores.isNotEmpty()) {
                 val maxS = agentScores.values.maxOfOrNull { it }?.toDouble() ?: 100.0

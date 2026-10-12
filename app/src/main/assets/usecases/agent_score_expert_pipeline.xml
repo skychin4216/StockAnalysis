@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Agent 打分 Pipeline（深度/专家/智能体 三档之一：专家档）。
+  单一事实源：exe / apk / smalltool 三端同读本文件（与所有选股 pipeline 同目录 usecases/）。
+  节点 module=agent_score 在 Python(usecase_pipeline._agent_score) 与 Kotlin(AgentScoreNode) 双端注册，
+  仅实现语言不同、参数/语义完全一致（保证一致）。
+  mode 取值：expert(默认,6维度专家) / deep(同6维度深度推理) / agent(单次整体0-100归一化)。
+-->
+<DagPipeline id="agent_score_expert_dag" name="Agent打分-专家Pipeline"
+    description="题材维度5维专家agent打分（卖水人/隐形冠军BOM/产能/业绩/控盘/题材周期），加权total 0-10">
+  <NodeList>
+    <Node id="n_agent_score" name="Agent打分" module="agent_score">
+      <config>
+        <param name="mode" value="expert" />
+        <param name="top_k" value="20" />
+        <param name="use_llm" value="auto" />
+      </config>
+    </Node>
+  </NodeList>
+  <Links>
+  </Links>
+</DagPipeline>
