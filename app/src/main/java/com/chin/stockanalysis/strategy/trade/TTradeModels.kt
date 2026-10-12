@@ -350,6 +350,13 @@ interface TUnwindRecordDao {
     @Query("SELECT SUM(profit) FROM t_unwind_records WHERE source='SIM' AND status='CLOSED'")
     suspend fun getSimTotalProfit(): Double?
 
+    // 2026-10-12：真实卖出/减仓后自动闭合 SIM 解套记录，回填 profit 算真实胜率
+    @Query("UPDATE t_unwind_records SET status='CLOSED', profit=:profit, profitPct=:profitPct WHERE id=:id")
+    suspend fun closeUnwind(id: Long, profit: Double, profitPct: Double)
+
+    @Query("SELECT * FROM t_unwind_records WHERE stockCode=:code AND source='SIM' AND status='OPEN' ORDER BY tradeDate DESC")
+    suspend fun getOpenSimByCode(code: String): List<TUnwindRecordEntity>
+
     @Query("SELECT COUNT(*) FROM t_unwind_records WHERE action = :action")
     suspend fun countByAction(action: String): Int
 

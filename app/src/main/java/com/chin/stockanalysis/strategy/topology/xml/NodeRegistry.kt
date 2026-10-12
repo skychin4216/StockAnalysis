@@ -483,6 +483,13 @@ object NodeRegistry {
             )
         }
 
+        // 主力连续性二次过滤（2026-10-12 用户需求）：PC 引擎执行真实过滤，APK 端为安全透传桥节点
+        register("main_force_continuity") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.MainForceContinuityNode(
+                sourceNode = config["sourceNode"] ?: "n_smart"
+            )
+        }
+
         // ══════════ 复盘沉淀节点 A/D（2026-09-25 用户需求） ══════════
         // A cyclical_tag：周期股标记。**回测已证：周期反转判据能预测业绩反转，
         //   但预测不了股价收益**（TURN 组中位 +16.59% vs 基准 +15.23%，胜率还更低）
@@ -714,6 +721,34 @@ object NodeRegistry {
             com.chin.stockanalysis.strategy.topology.nodes.StockDeepAnalysisNode()
         }
         register("t_trade_eval") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.TTradeEvalNode() }
+
+        // ══════════ 持仓管理最大闭环（holdings_management usecase · 2026-10-11） ══════════
+        // 与 PC 端 smalltools/_holdings_mgmt.py 同源（同一份 usecases/holdings_management_usecase.xml）。
+        // 做T信号由 t_trade_pipeline 步骤（TTradeEngine/DagTradeExecutor）产出，已在后台常驻；
+        // 以下覆盖持仓侧节点：载入/阈值/减仓/解套/加仓/板块/主力/加息闸/变盘闸/出口管制闸/清仓闸/同步/推送。
+        register("hm_load_holdings") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmLoadHoldingsNode() }
+        register("hm_holding_check") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmHoldingCheckNode() }
+        register("hm_mainforce_check") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmMainforceCheckNode() }
+        register("hm_trim_check") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmTrimCheckNode() }
+        register("hm_unwind_check") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmUnwindCheckNode() }
+        register("hm_add_signal") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmAddSignalNode() }
+        register("hm_sector_check") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmSectorCheckNode() }
+        register("hm_fedhike_gate") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmFedhikeGateNode() }
+        register("hm_regime_gate") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmRegimeGateNode() }
+        register("hm_export_gate") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmExportGateNode() }
+        register("hm_force_clear") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmForceClearNode() }
+        register("hm_sync") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmSyncNode() }
+        register("hm_publish") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmPublishNode() }
+
+        // ══════════ 持仓信号三合一（signal_*_pipeline.xml，2026-10-11，exe/apk 通用） ══════════
+        register("signal_load") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SignalLoadNode() }
+        register("signal_sel_compute") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SignalSelComputeNode() }
+        register("signal_sel_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SignalSelOutputNode() }
+        register("signal_tt_compute") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SignalTtComputeNode() }
+        register("signal_tt_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SignalTtOutputNode() }
+        register("signal_un_compute") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SignalUnComputeNode() }
+        register("signal_un_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SignalUnOutputNode() }
+
         register("holding_diagnostic") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HoldingDiagnosticNode() }
         register("holding_prediction") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HoldingPredictionNode() }
         register("sector_leader_analysis") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SectorLeaderAnalysisNode() }

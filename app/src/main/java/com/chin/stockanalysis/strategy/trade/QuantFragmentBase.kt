@@ -3,6 +3,7 @@ package com.chin.stockanalysis.strategy.trade
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.Log
 import android.view.Gravity
@@ -12,6 +13,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.FrameLayout
 import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -2301,7 +2303,7 @@ abstract class QuantFragmentBase : Fragment() {
                 val tTradeData = tTradeDeferred.await()
                 val sellDecisions = sellDeferred.await()
                 withContext(Dispatchers.Main) {
-                    populateInlineEvaluation(container, tTradeData, sellDecisions)
+                    populateInlineEvaluation(container, tTradeData, sellDecisions, drawUnwind = false)
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
@@ -2315,11 +2317,131 @@ abstract class QuantFragmentBase : Fragment() {
         }
     }
 
-    /** 把综合评估结果绘入 container（做T信号 / 卖出评估 / 解套 三个分区，不弹窗） */
+    /**
+     * 工作台「解套」视图内联渲染：仅计算并展示被套持仓解套方案（2026-10-11，从买卖视图拆分）。
+     */
+    fun renderUnwindInline(container: ViewGroup) {
+        container.removeAllViews()
+        // 2026-10-11 用户需求：解套视图增加「重新执行」按钮（与做T 视图一致，可单独重跑解套分析）
+        val header = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(16, 8, 16, 8)
+        }
+        header.addView(TextView(requireContext()).apply {
+            text = "🔄 重新执行"; textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            background = GradientDrawable().apply { setColor(Color.parseColor("#00838F")); cornerRadius = dp(6).toFloat() }
+            isClickable = true
+            setOnClickListener { renderUnwindInline(container) }
+        })
+        container.addView(header)
+        val content = FrameLayout(requireContext()).apply { id = View.generateViewId() }
+        container.addView(content, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        content.addView(TextView(requireContext()).apply {
+            text = "⏳ 正在分析被套持仓解套方案..."; textSize = 12f
+            setTextColor(Color.parseColor("#666666")); setPadding(16, 16, 16, 16)
+        })
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val db = StockDatabase.getInstance(requireContext())
+                val tEngine = TTradeEngine(requireContext())
+                val appCtx = requireContext().applicationContext
+                val realPositions = db.realPositionDao().getAllActive()
+                val unwindPlans = mutableListOf<Pair<RealPositionEntity, PositionUnwindAnalyzer.UnwindPlan>>()
+                for (pos in realPositions) {
+                    if (pos.quantity <= 0 || pos.avgBuyPrice <= 0) continue
+                    if (pos.avgBuyPrice <= (pos.currentPrice.takeIf { it > 0 } ?: continue)) continue
+                    try {
+                        val snaps = db.dailySnapshotDao().getByCode(pos.stockCode, 60).sortedBy { it.date }
+                        val rt = if (isTradingDay()) fetchRealtimeFor(pos.stockCode) else null
+                        val plan = PositionUnwindAnalyzer.analyze(appCtx, pos, snaps, rt)
+                        if (plan != null) unwindPlans.add(pos to plan)
+                    } catch (_: Exception) { /* 单票解套失败不阻塞整体 */ }
+                }
+                val stats = tEngine.getTTradeStats(getQuantType())
+                val recStats = tEngine.getRecommendationStats()
+                val data = TTradeEvalData(emptyList(), stats, recStats, unwindPlans)
+                withContext(Dispatchers.Main) {
+                    content.removeAllViews()
+                    populateInlineEvaluation(content, data, null, drawT = false, drawSell = false, drawUnwind = true)
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    content.removeAllViews()
+                    content.addView(TextView(requireContext()).apply {
+                        text = "❌ 解套分析失败: ${e.message?.take(40)}"; textSize = 12f
+                        setTextColor(Color.parseColor("#C62828")); setPadding(16, 16, 16, 16)
+                    })
+                }
+            }
+        }
+    }
+
+    /**
+     * 做T tab 的「模拟跟随」卡片（2026-10-11）：按当前做T信号记账（不改变真实持仓），次日点「结算」统计盈亏。
+     */
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
+
+    private fun buildSimFollowCard(tTradeData: TTradeEvalData?): LinearLayout {
+        val ctx = requireContext()
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#F3E5F5"))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.setMargins(0, dp(8), 0, 0); layoutParams = lp
+        }
+        val summary = TextView(ctx).apply {
+            text = "🤖 模拟跟随：按当前做T信号记账（不改变真实持仓），次日点「结算」统计盈亏。"
+            textSize = 11f; setTextColor(Color.parseColor("#555555")); setPadding(0, 0, 0, dp(4))
+        }
+        card.addView(summary)
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        val followBtn = TextView(ctx).apply {
+            text = "🤖 模拟跟随"; textSize = 11f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(Color.parseColor("#6A1B9A")); cornerRadius = dp(6).toFloat() }
+            isClickable = true
+        }
+        val settleBtn = TextView(ctx).apply {
+            text = "📊 结算模拟"; textSize = 11f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(Color.parseColor("#00838F")); cornerRadius = dp(6).toFloat() }
+            isClickable = true
+        }
+        row.addView(followBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(8) })
+        row.addView(settleBtn)
+        card.addView(row)
+        val engine = TTradeEngine(ctx)
+        followBtn.setOnClickListener {
+            val sigs = tTradeData?.signals ?: emptyList()
+            if (sigs.isEmpty()) { summary.text = "当前无做T信号可跟随。"; return@setOnClickListener }
+            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                var n = 0
+                for (s in sigs) if (engine.simulateFollowTTrade(s) > 0) n++
+                val txt = engine.getSimSummary()
+                withContext(Dispatchers.Main) { summary.text = "已记录 $n 条模拟跟随腿。\n$txt" }
+            }
+        }
+        settleBtn.setOnClickListener {
+            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                val (cnt, pct) = engine.settleSimFollows()
+                val txt = engine.getSimSummary()
+                withContext(Dispatchers.Main) { summary.text = "结算 $cnt 笔（本次虚拟盈亏 ${"%.2f".format(pct)}%）。\n$txt" }
+            }
+        }
+        return card
+    }
+
+    /** 把综合评估结果绘入 container（做T信号 / 卖出评估 / 解套 三个分区，不弹窗）
+     *  drawT/drawSell/drawUnwind 控制各分区是否绘制（2026-10-11：「做T」tab 只绘前两者、「解套」tab 只绘解套）。 */
     private fun populateInlineEvaluation(
         container: ViewGroup,
         tTradeData: TTradeEvalData?,
-        sellDecisions: List<AutoSellEngine.SellDecision>?
+        sellDecisions: List<AutoSellEngine.SellDecision>?,
+        drawT: Boolean = true,
+        drawSell: Boolean = true,
+        drawUnwind: Boolean = true
     ) {
         container.removeAllViews()
         val scroll = ScrollView(requireContext())
@@ -2336,6 +2458,7 @@ abstract class QuantFragmentBase : Fragment() {
         })
 
         // ── 做T信号 ──
+        if (drawT) {
         content.addView(makeSectionHeader("🔄 做T信号"))
         if (tTradeData != null) {
             val (signals, stats, recStats, unwindPlans) = tTradeData
@@ -2378,8 +2501,12 @@ abstract class QuantFragmentBase : Fragment() {
         } else {
             content.addView(makeInfoCard("错误", "做T数据载入失败"))
         }
+            // ── 模拟跟随（2026-10-11，不动真实持仓）──
+            content.addView(buildSimFollowCard(tTradeData))
+        }
 
         // ── 卖出评估 ──
+        if (drawSell) {
         content.addView(makeSectionHeader("💰 卖出评估"))
         if (sellDecisions != null) {
             val shouldSell = sellDecisions.filter { it.shouldSell }
@@ -2406,8 +2533,10 @@ abstract class QuantFragmentBase : Fragment() {
         } else {
             content.addView(makeInfoCard("错误", "卖出评估数据载入失败"))
         }
+        }
 
         // ── 解套 ──
+        if (drawUnwind) {
         content.addView(makeSectionHeader("🔓 解套"))
         if (tTradeData != null && tTradeData.unwindPlans.isNotEmpty()) {
             val unwindPlans = tTradeData.unwindPlans
@@ -2423,6 +2552,7 @@ abstract class QuantFragmentBase : Fragment() {
             }
         } else {
             content.addView(makeInfoCard("提示", "当前没有处于被套状态的持仓，无需解套方案。"))
+        }
         }
 
         container.addView(scroll)
@@ -3813,6 +3943,16 @@ abstract class QuantFragmentBase : Fragment() {
                             )
                         )
                         Log.i(TAG, "💰 真仓卖出记录: ${position.stockCode} ${sellQty}股 @${sellPrice} 盈亏${"%.2f".format(profit)}")
+
+                        // 2026-10-12：真实卖出/减仓 → 自动闭合对应 SIM 解套记录（回填 profit 使解套胜率反映真实结果）
+                        runCatching {
+                            val openRecs = db.tUnwindRecordDao().getOpenSimByCode(position.stockCode)
+                            openRecs.firstOrNull()?.let { rec ->
+                                val pPct = if (rec.price > 0) (sellPrice - rec.price) / rec.price * 100 else 0.0
+                                val p = (sellPrice - rec.price) * rec.basePositionQty
+                                db.tUnwindRecordDao().closeUnwind(rec.id, p, pPct)
+                            }
+                        }
 
                         withContext(Dispatchers.Main) {
                             val msg = if (sellQty >= position.quantity)

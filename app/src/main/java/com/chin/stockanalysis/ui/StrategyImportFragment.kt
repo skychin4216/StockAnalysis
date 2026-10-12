@@ -314,16 +314,28 @@ class StrategyImportFragment : Fragment() {
                 onDateChanged = { d -> backtestStart = d }
             })
             backCard.addView(rangeRow)
-            // 2026-10-12：紧凑布局 —— 只保留「回溯」（= 短/中/长 三周期历史回溯），删除「多周期回溯」
-            val actRow = LinearLayout(requireContext()).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(4), 0, dp(4))
+            // 2026-10-12：紧凑两行四列（回溯/选中记录/数据统计/矩阵拟合 | 导入/增量拉取/重置参数/参数详情）
+            fun addTradeBtn(row: LinearLayout, label: String, color: String, onClick: () -> Unit) {
+                row.addView(actionButton(label, color) { onClick() },
+                    LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(4) })
             }
-            actRow.addView(actionButton("📈 回溯", "#E65100") { runBacktest() },
-                LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) })
-            actRow.addView(actionButton("📋 选中记录", "#1565C0") { showSelectedRecordsTabbed() },
-                LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-            backCard.addView(actRow)
+            val tradeRow1 = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(4), 0, dp(3))
+            }
+            val tradeRow2 = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(3), 0, dp(3))
+            }
+            addTradeBtn(tradeRow1, "📈 回溯", "#E65100") { runBacktest() }
+            addTradeBtn(tradeRow1, "📋 选中记录", "#1565C0") { showSelectedRecordsTabbed() }
+            addTradeBtn(tradeRow1, "📊 数据统计", "#00897B") { showDbStats() }
+            addTradeBtn(tradeRow1, "📐 矩阵拟合", "#00838F") { runStateFit() }
+            addTradeBtn(tradeRow2, "⬇️ 导入", "#2E7D32") { importHistoricalData() }
+            addTradeBtn(tradeRow2, "📥 增量拉取", "#1565C0") { fetchBacktestHistory() }
+            addTradeBtn(tradeRow2, "🔄 重置参数", "#546E7A") { resetParamsFile() }
+            addTradeBtn(tradeRow2, "🔍 参数详情", "#1565C0") { showParamsDetail() }
+            backCard.addView(tradeRow1)
+            backCard.addView(tradeRow2)
             backCard.addView(TextView(requireContext()).apply {
                 text = "── 最近回溯结果对比 ──"
                 textSize = 12f
@@ -341,26 +353,6 @@ class StrategyImportFragment : Fragment() {
             }
             backCard.addView(resultTv)
             pageBacktest.addView(backCard)
-            // 2026-10-12：工具按钮紧凑两列网格（导入 / 数据库统计 / 状态矩阵拟合 / 增量拉取 / 重置参数 / 参数详情）
-            val tools = listOf(
-                Triple("⬇️ 导入", "#2E7D32") { importHistoricalData() },
-                Triple("📊 数据库统计", "#00897B") { showDbStats() },
-                Triple("📐 状态矩阵拟合", "#00838F") { runStateFit() },
-                Triple("📥 增量拉取", "#1565C0") { fetchBacktestHistory() },
-                Triple("🔄 重置参数", "#546E7A") { resetParamsFile() },
-                Triple("🔍 参数详情", "#1565C0") { showParamsDetail() }
-            )
-            for (i in tools.indices step 2) {
-                val trow = LinearLayout(requireContext()).apply {
-                    orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(3), 0, dp(3))
-                }
-                trow.addView(actionButton(tools[i].first, tools[i].second) { tools[i].third() },
-                    LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) })
-                if (i + 1 < tools.size)
-                    trow.addView(actionButton(tools[i + 1].first, tools[i + 1].second) { tools[i + 1].third() },
-                        LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-                backCard.addView(trow)
-            }
             // 2026-10-11：选中记录左右切换 tab 的宿主容器（点「选中记录」后填充）
             recordsHost = FrameLayout(requireContext()).apply { id = View.generateViewId() }
             pageBacktest.addView(recordsHost, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
@@ -1362,14 +1354,18 @@ class StrategyImportFragment : Fragment() {
             }
         }
         // 五、信号票巡诊
-        section("五、🔍 信号票巡诊（入选后 D+1~D+5）")
+        section("五、🔍 信号票巡诊（近 5 交易日 D+1~D+5）")
         val patrolArr = obj.optJSONArray("patrol")
         if (patrolArr != null && patrolArr.length() > 0) {
+            // 2026-10-12：只保留入选日在近 5 交易日（≈7 自然日）内的信号票，超出窗口的视为过期不参与巡诊
+            val cutoff = java.time.LocalDate.now().minusDays(7)
             val headers = listOf("名称", "代码", "周期", "入选", "价", "5日最高", "最低", "最大回撤", "判", "源")
             val colW = listOf(96, 64, 48, 72, 60, 72, 64, 72, 48, 56)
             val rows = mutableListOf<List<String>>()
             for (i in 0 until patrolArr.length()) {
                 val r = patrolArr.getJSONObject(i)
+                val asofDate = runCatching { java.time.LocalDate.parse(r.optString("asof", "")) }.getOrNull()
+                if (asofDate != null && asofDate.isBefore(cutoff)) continue
                 val maxg = r.optDouble("max_gain%", Double.NaN)
                 val minlo = r.optDouble("min_lo", 0.0)
                 val maxdd = r.optDouble("max_dd%", Double.NaN)
@@ -1382,7 +1378,8 @@ class StrategyImportFragment : Fragment() {
                     r.optString("judge", "—"), r.optString("src", "")
                 ))
             }
-            statsContainer.addView(statsTable(headers, rows, colW))
+            if (rows.isNotEmpty()) statsContainer.addView(statsTable(headers, rows, colW))
+            else line("（暂无近 5 交易日巡诊数据）")
         } else {
             line("（暂无巡诊数据）")
         }

@@ -3366,6 +3366,33 @@ def _excluded(name):
         return ""
 
 
+@register("ssa_trend")
+def _ssa_trend(ctx, node, inputs):
+    """试验节点（2026-10-11）：对指定指数做 SSA 走势判断（默认 上证/科创50）。
+    结果写入 ctx[node.id] = {code: (direction, last, slope_pct)}。未接任何 usecase，仅供试验。"""
+    try:
+        import _ssa
+    except Exception as e:  # noqa: BLE001
+        ctx.set(node.id, {"error": str(e)})
+        return {"error": str(e)}
+    cache = ctx.cache or {}
+    codes = node.config.get("codes") or ["sh000001", "sh000688"]
+    if isinstance(codes, str):
+        codes = [c.strip() for c in codes.split(",") if c.strip()]
+    lag = None
+    try:
+        if node.config.get("lag"):
+            lag = int(node.config["lag"])
+    except (TypeError, ValueError):
+        lag = None
+    out = {}
+    for c in codes:
+        snaps = (cache.get(c) or {}).get("snaps") or []
+        out[c] = _ssa.index_trend(snaps, c, lag=lag)
+    ctx.set(node.id, out)
+    return out
+
+
 @register("generate_orders")
 def _generate_orders(ctx, node, inputs):
     """买入订单生成：scored → orders。
@@ -3435,6 +3462,26 @@ def _generate_orders(ctx, node, inputs):
                        _mp0, max_pos60, sorted(_bp0), sorted(bypass)))
         except Exception as e:  # noqa: BLE001
             ctx.notes.append("[%s] 环境层不可用（按原配置执行）：%s" % (node.id, e))
+    # 2026-10-11 大盘 regime 闸门 + 高PE降权（REGIME_GATE=off/report/on；默认 off 向后兼容）
+    #   弱市(BEAR/近5日急跌)只留「超跌反弹」型候选；高PE弱市降权、CRASH直接拦截。
+    #   report=只记录不改动（小范围验证），on=真正执行。参数可调：
+    #   REGIME_PE_HIGH(默认60) / REGIME_OVERSOULD(默认8连跌) / REGIME_CRASH_DROP(默认5)。
+    _rg = os.environ.get("REGIME_GATE", "off").lower()
+    if _rg in ("on", "report"):
+        try:
+            import _regime_gate
+            _scored2, _rg_report = _regime_gate.apply_regime_gate(
+                scored, cache, mode=_rg,
+                pe_high=float(os.environ.get("REGIME_PE_HIGH", "60") or 60),
+                oversold_min=int(os.environ.get("REGIME_OVERSOULD", "8") or 8),
+                crash_drop=float(os.environ.get("REGIME_CRASH_DROP", "5") or 5))
+            if _rg_report:
+                ctx.notes.append("[%s] 🔒 regime闸门(%s)：%s"
+                                 % (node.id, _rg, "；".join(_rg_report[:60])))
+            if _rg == "on":
+                scored = _scored2
+        except Exception as e:  # noqa: BLE001
+            ctx.notes.append("[%s] regime闸门不可用（按原配置执行）：%s" % (node.id, e))
     # 2026-09-28 用户需求：「选股也要看大盘和周期规律 / 历史时间点规律」。
     # 日历季节律闸门（实证来自 smalltools/_calendar_season.py --backtest，全池 689 只 / 2008-2026）：
     #   ① 节前历史偏弱（均值<-0.5%）→ pos_scale<1，压低单轮买入只数；
@@ -4337,6 +4384,81 @@ def _main_force_stage_node(ctx, node, inputs):
             n_tag += 1
     out = {"as_of": asof, "n": len(rows), "n_tagged": n_tag, "counts": counts,
            "rows": rows, "source": "主力行为识别(建仓/拉升/洗盘/出货)"}
+    ctx.stage(node.id, out)
+    return out
+
+
+@register("main_force_continuity")
+def _main_force_continuity_node(ctx, node, inputs):
+    """主力连续性二次过滤（2026-10-12 用户需求）：中线独有。
+
+    对上游候选逐只票，用近 `windowDays` 天日 K 滑窗调 `_main_force.detect()`，
+    要求最近 `minStableDays` 天主力阶段持续 ∈ {BUILD, PULL}（建仓/拉升未中断），
+    剔除阶段抖动（频繁 DUMP/NONE）或已转弱的票。默认软降权（与 d5_gate/smart_money_filter
+    一致，不硬删），避免误删好票。与 `main_force_stage` 同源（_main_force.detect 单一事实源）。
+
+    config：sourceNode=n_smart、windowDays=8、minStableDays=3、veto=false、penalty=0、
+            stableStages=BUILD,PULL。
+    """
+    cfg = dict(node.config or {})
+    src = ctx.get(cfg.get("sourceNode") or "n_mf_stage")
+    if not isinstance(src, dict) or not src.get("rows"):
+        src = _upstream_rows(inputs, ("n_mf_stage", "n_smart", "n_direction")) or {"rows": []}
+    src = src if isinstance(src, dict) else {"rows": []}
+    rows = list(src.get("rows") or [])
+    asof = getattr(ctx, "asof", "") or ""
+    window = int(cfg.get("windowDays", 8) or 8)
+    min_stable = int(cfg.get("minStableDays", 3) or 3)
+    veto = str(cfg.get("veto", "false")).lower() in ("1", "true", "yes")
+    penalty = float(cfg.get("penalty", 0) or 0)
+    stable_set = set(str(cfg.get("stableStages", "BUILD,PULL")).split(",")) or {"BUILD", "PULL"}
+
+    try:
+        import _main_force as _MF          # noqa: PLC0415
+        from _kline_store import load_store  # noqa: PLC0415
+        store = load_store()
+    except Exception as e:                 # noqa: BLE001
+        out = {"as_of": asof, "n": len(rows), "kept": len(rows), "removed": 0,
+               "rows": rows, "source": "主力连续性二次过滤(不可用:%s)" % e}
+        ctx.stage(node.id, out)
+        return out
+
+    kept, removed = [], 0
+    for r in rows:
+        secid = r.get("secid") or ""
+        if not secid:
+            c6 = str(r.get("code") or "")
+            if len(c6) == 6 and c6.isdigit():
+                secid = ("sh" if c6[0] == "6" else "sz") + c6
+            else:
+                kept.append(r); continue
+        snaps = (store.get(secid) or {}).get("snaps") or []
+        n = len(snaps)
+        if n < 25:
+            kept.append(r); continue   # 数据不足不剔除
+        stable = True
+        for back in range(0, min_stable):
+            end = n - 1 - back
+            if end < 24:
+                break
+            sub = snaps[max(0, end - 119): end + 1]
+            try:
+                res = _MF.detect(sub)
+            except Exception:           # noqa: BLE001
+                break
+            if res["stage"] not in stable_set:
+                stable = False
+                break
+        if stable:
+            kept.append(r)
+        else:
+            removed += 1
+            if not veto and penalty:
+                r["score"] = (r.get("score") or 0) - penalty
+                kept.append(r)
+    out = {"as_of": asof, "n": len(rows), "kept": len(kept), "removed": removed,
+           "rows": kept,
+           "source": "主力连续性二次过滤(窗口%d天/稳定%d天%s)" % (window, min_stable, "硬剔除" if veto else "软降权")}
     ctx.stage(node.id, out)
     return out
 

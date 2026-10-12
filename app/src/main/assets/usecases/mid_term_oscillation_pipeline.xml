@@ -153,6 +153,18 @@
     </Node>
     <Node id="n_candle" name="K线形态侦测" module="candle_pattern" />
 
+    <!-- 中线独有：主力连续性二次过滤（依赖 channel_weave 后的候选；PC 引擎执行真实过滤，APK 端透传） -->
+    <Node id="n_mf_cont" name="主力连续性二次过滤" module="main_force_continuity">
+      <config>
+        <param name="sourceNode" value="n_smart" />
+        <param name="windowDays" value="8" />
+        <param name="minStableDays" value="3" />
+        <param name="veto" value="false" />
+        <param name="penalty" value="0" />
+        <param name="stableStages" value="BUILD,PULL" />
+      </config>
+    </Node>
+
     <!-- 中线独有：过滤 Layer 7（依赖 smart_money_filter） -->
     <Node id="n_newsguard" name="新闻拦截+技术过滤" module="news_guard">
       <config>
@@ -379,6 +391,13 @@
     </Link>
     <Link>
       <SourceNodeId>n_channel_weave</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_mf_cont</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <!-- 中线独有：主力连续性二次过滤（依赖 channel_weave 后的候选） -->
+    <Link>
+      <SourceNodeId>n_mf_cont</SourceNodeId>
       <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_newsguard</TargetNodeId>
       <TargetPortId>0</TargetPortId>
