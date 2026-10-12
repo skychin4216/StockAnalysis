@@ -526,19 +526,27 @@ class QuantWorkbenchFragment : Fragment() {
 
     private fun refreshTtLogVisibility() {
         if (!::ttExecLogContent.isInitialized) return
-        ttExecLogContent.visibility = if (ttLogExpanded) View.VISIBLE else View.GONE
-        if (::ttExecLogToggle.isInitialized) ttExecLogToggle.text = if (ttLogExpanded) "▾" else "▶"
+        // 必须在主线程触 View：appendTtLog 可能在 Dispatchers.IO 协程里调用（2026-10-13 修 FATAL）
+        val expanded = ttLogExpanded
+        ttExecLogContent.post {
+            if (!::ttExecLogContent.isInitialized) return@post
+            ttExecLogContent.visibility = if (expanded) View.VISIBLE else View.GONE
+            if (::ttExecLogToggle.isInitialized) ttExecLogToggle.text = if (expanded) "▾" else "▶"
+        }
     }
 
     private fun appendTtLog(text: String) {
         if (!::ttPipelineLogView.isInitialized) return
         val ts = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
-        ttLogBuffer.addLast("[$ts] $text")
-        while (ttLogBuffer.size > 1000) ttLogBuffer.removeFirst()
-        if (!ttLogExpanded) { ttLogExpanded = true; refreshTtLogVisibility() }
+        synchronized(ttLogBuffer) {
+            ttLogBuffer.addLast("[$ts] $text")
+            while (ttLogBuffer.size > 1000) ttLogBuffer.removeFirst()
+        }
         lifecycleScope.launch(Dispatchers.Main) {
             if (!isAdded || !::ttPipelineLogView.isInitialized) return@launch
-            ttPipelineLogView.text = ttLogBuffer.joinToString("\n")
+            val txt = synchronized(ttLogBuffer) { ttLogBuffer.joinToString("\n") }
+            ttPipelineLogView.text = txt
+            if (!ttLogExpanded) { ttLogExpanded = true; refreshTtLogVisibility() }
         }
     }
 
@@ -629,38 +637,32 @@ class QuantWorkbenchFragment : Fragment() {
         }
         val historyView = buildHistoryView(usecaseId)
 
-        // 2026-10-12：顶部改为两个圆形钮「信号 / 历史」；点「信号」立即执行信号生成
-        val sigBtn = TextView(ctx).apply {
-            text = "信号"; textSize = 11.5f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor(accent)) }
-            setPadding(dp(10), dp(8), dp(10), dp(8)); isClickable = true
-        }
-        val histBtn = TextView(ctx).apply {
-            text = "历史"; textSize = 11.5f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#546E7A")) }
-            setPadding(dp(10), dp(8), dp(10), dp(8)); isClickable = true
-        }
+        // 2026-10-13：顶部用 TabLayout 真实左右切换「信号 / 历史」（修复圆形钮文字被压成单字 + 切换不明显）
         fun showTab(t: Int) {
             content.removeAllViews()
             if (t == 0) content.addView(sigTableScroll) else content.addView(historyView)
-            sigBtn.setBackgroundColor(Color.parseColor(if (t == 0) accent else "#546E7A"))
-            histBtn.setBackgroundColor(Color.parseColor(if (t == 1) "#1565C0" else "#546E7A"))
-            sigBtn.setTextColor(Color.parseColor(if (t == 0) "#FFFFFF" else "#E0E0E0"))
-            histBtn.setTextColor(Color.parseColor(if (t == 1) "#FFFFFF" else "#E0E0E0"))
         }
-        sigBtn.setOnClickListener { showTab(0); runTradeSignal(usecaseId, sigTable) }
-        histBtn.setOnClickListener { showTab(1) }
-
-        val toggleRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, dp(6))
+        val tabLayout = TabLayout(ctx).apply {
+            tabMode = TabLayout.MODE_FIXED
+            setTabTextColors(Color.parseColor("#666666"), Color.parseColor(accent))
+            setSelectedTabIndicatorColor(Color.parseColor(accent))
+            setPadding(0, 0, 0, dp(4))
+            addTab(newTab().setText("信号"))
+            addTab(newTab().setText("历史"))
+            addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+                override fun onTabSelected(tab: TabLayout.Tab) {
+                    showTab(tab.position)
+                    if (tab.position == 0) runTradeSignal(usecaseId, sigTable)  // 点「信号」重算（与旧圆形钮一致）
+                }
+                override fun onTabUnselected(tab: TabLayout.Tab) {}
+                override fun onTabReselected(tab: TabLayout.Tab) {}
+            })
         }
-        toggleRow.addView(sigBtn, LinearLayout.LayoutParams(dp(36), dp(36)))
-        toggleRow.addView(histBtn, LinearLayout.LayoutParams(dp(36), dp(36)).apply { leftMargin = dp(10) })
 
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(12)); setBackgroundColor(Color.parseColor("#F5F6FA"))
         }
-        root.addView(toggleRow)
+        root.addView(tabLayout)
         root.addView(content)
         root.addView(buildIndexTrackCard())
         root.addView(createTradeExecLogPanel())
