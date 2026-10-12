@@ -408,9 +408,9 @@ class QuantWorkbenchFragment : Fragment() {
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#1565C0")) }
                 isClickable = true; setOnClickListener { syncAll() }
             }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
-            // 信号（圆形，2026-10-11 用户需求：置于「同步」右侧，聚合 选股/做T/解套 三类信号，针对持仓股票）
+            // 账户（圆形，2026-10-12 由「信号」改名：原 5 内部 tab 精简为仅「账户概览」，选股信号并入操作列）
             addView(TextView(requireContext()).apply {
-                text = "信号"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                text = "账户"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#EF6C00")) }
                 isClickable = true; setOnClickListener { setViewMode(6) }
             }.also { signalBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })

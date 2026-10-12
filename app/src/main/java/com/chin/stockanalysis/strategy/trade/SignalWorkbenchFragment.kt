@@ -22,79 +22,38 @@ import org.json.JSONArray
 import java.time.LocalDate
 
 /**
- * 持仓信号视图（2026-10-12 重组）。
- * 原 5 个内部 tab（账户概览/选股信号/做T信号/解套信号/SSA）精简为 2 个：
- *   - 📋 账户概览：按四个持仓账户（apk 精选 / pc 精选 / ID1 / ID2）分组列示
- *     每只持仓的 操作(选股) / 做T / 解套 三类信号；
- *   - 📊 选股信号：选股低吸信号原文。
- * 做T信号 / 解套信号 已有独立「做T」「解套」圆形页，不再重复；
- * SSA 已上提为工作台顶层圆形按钮（与「信号」平级），此处不再内嵌。
+ * 账户工作台（2026-10-12 重组，原「信号」）。
+ * 仅保留「账户概览」：按四个持仓账户（apk 精选 / pc 精选 / ID1 / ID2）分组，
+ * 每只持仓列示 操作(选股) / 做T / 解套 三类信号（无信号留空，不显示 ➖）。
+ * 选股信号原文已并入「操作」列，不再单列；做T/解套 已有独立圆形页；
+ * SSA 为工作台顶层圆形按钮（与「账户」平级）。
  *
  * 数据源：APK 端读 Room 实时持仓（按 accountId 分组）+ 日线快照；
  *       信号来自 signal_selection / signal_ttrade / signal_unwind 三个 usecase。
  */
 class SignalWorkbenchFragment : Fragment() {
 
-    private lateinit var selTv: TextView
     private lateinit var overviewTable: LinearLayout
-    private lateinit var signalTabs: List<View>
-    private lateinit var signalTabViews: List<TextView>
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val root = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(12, 12, 12, 12)
+            setPadding(10, 10, 10, 10)
         }
-        // 顶部 2 个可切换 tab：账户概览 / 选股信号（2026-10-12 精简）
-        val tabBar = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(Color.parseColor("#ECEFF1"))
-        }
-        val tabTitles = listOf("📋 账户概览", "📊 选股信号")
-        val tabViews = mutableListOf<TextView>()
-        tabTitles.forEachIndexed { idx, t ->
-            val tv = TextView(requireContext()).apply {
-                text = t; textSize = 12f; setTypeface(null, Typeface.BOLD)
-                setPadding(dp(14), dp(10), dp(14), dp(10))
-                setOnClickListener { switchSignalTab(idx) }
-            }
-            tabViews.add(tv); tabBar.addView(tv)
-        }
-        root.addView(tabBar)
         root.addView(TextView(requireContext()).apply {
-            text = "（针对持仓股票 · 账户概览=按持仓账户分组列示 操作/做T/解套 信号）"; textSize = 10f
-            setTextColor(Color.parseColor("#999999")); setPadding(0, 4, 0, 4)
+            text = "📋 账户概览（按持仓账户分组 · 操作=选股信号 / 做T / 解套）"
+            textSize = 10.5f; setTextColor(Color.parseColor("#999999")); setPadding(0, 0, 0, 6)
         })
         overviewTable = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
         val overviewScroll = ScrollView(requireContext()).apply { addView(overviewTable) }
-        selTv = monoText()
-        val selScroll = ScrollView(requireContext()).apply { addView(selTv) }
-        signalTabs = listOf(overviewScroll, selScroll)
-        signalTabViews = tabViews
-        signalTabs.forEach { root.addView(it) }
-        switchSignalTab(0)
+        root.addView(overviewScroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         return root
-    }
-
-    private fun dp(v: Int): Int = (resources.displayMetrics.density * 0.5f + v).toInt()
-
-    private fun switchSignalTab(idx: Int) {
-        signalTabs.forEachIndexed { i, v -> v.visibility = if (i == idx) View.VISIBLE else View.GONE }
-        signalTabViews.forEachIndexed { i, tv ->
-            val sel = i == idx
-            tv.setBackgroundColor(Color.parseColor(if (sel) "#1E88E5" else "#ECEFF1"))
-            tv.setTextColor(Color.parseColor(if (sel) "#FFFFFF" else "#333333"))
-        }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         refresh()
-    }
-
-    private fun monoText(): TextView = TextView(requireContext()).apply {
-        textSize = 12f; setTextColor(0xFF212121.toInt())
-        setPadding(0, 4, 0, 8)
     }
 
     private fun refresh() {
@@ -103,10 +62,7 @@ class SignalWorkbenchFragment : Fragment() {
             val tt = runOne("signal_ttrade")
             val un = runOne("signal_unwind")
             val byAccount = loadHoldingsByAccount()
-            withContext(Dispatchers.Main) {
-                selTv.text = if (sel.isEmpty()) "（无持仓或数据不足）" else sel.joinToString("\n")
-                buildOverview(overviewTable, byAccount, sel, tt, un)
-            }
+            withContext(Dispatchers.Main) { buildOverview(overviewTable, byAccount, sel, tt, un) }
         }
     }
 
@@ -148,6 +104,11 @@ class SignalWorkbenchFragment : Fragment() {
         return map
     }
 
+    // 列宽权重：账户(持仓)宽、操作/做T窄、解套适中 → 减小列间空隙
+    private fun colWeight(i: Int): Float = when (i) {
+        0 -> 2.2f; 1 -> 0.9f; 2 -> 0.9f; else -> 1.5f
+    }
+
     private fun buildOverview(
         container: LinearLayout,
         byAccount: List<Pair<String, List<RealPositionEntity>>>,
@@ -177,9 +138,9 @@ class SignalWorkbenchFragment : Fragment() {
             for (p in positions) {
                 val bare = p.stockCode.replace(Regex("^[a-z]{2}"), "")
                 val name = if (p.stockName.isNotBlank()) p.stockName else p.stockCode
-                val op = selMap[bare]?.second ?: "—"
-                val ttVal = ttMap[bare]?.second ?: "—"
-                val unVal = unMap[bare]?.second ?: "—"
+                val op = selMap[bare]?.second ?: ""
+                val ttVal = ttMap[bare]?.second ?: ""
+                val unVal = unMap[bare]?.second ?: ""
                 container.addView(overviewRow(listOf("$name(${p.stockCode})", op, ttVal, unVal)))
             }
         }
@@ -188,13 +149,13 @@ class SignalWorkbenchFragment : Fragment() {
     private fun overviewHeader(): LinearLayout {
         val row = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.parseColor("#ECEFF1")); setPadding(4, 6, 4, 6)
+            setBackgroundColor(Color.parseColor("#ECEFF1")); setPadding(dp(2), dp(6), dp(2), dp(6))
         }
-        listOf("账户(持仓)", "操作", "做T", "解套").forEach { t ->
+        listOf("账户(持仓)", "操作", "做T", "解套").forEachIndexed { i, t ->
             row.addView(TextView(requireContext()).apply {
                 text = t; textSize = 11f; setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.parseColor("#333333"))
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, colWeight(i))
             })
         }
         return row
@@ -215,18 +176,20 @@ class SignalWorkbenchFragment : Fragment() {
 
     private fun overviewRow(cols: List<String>): LinearLayout {
         val row = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.HORIZONTAL; setPadding(4, 8, 4, 8)
+            orientation = LinearLayout.HORIZONTAL; setPadding(dp(2), dp(7), dp(2), dp(7))
             setBackgroundColor(Color.parseColor("#FFFFFF"))
         }
         cols.forEachIndexed { i, t ->
             row.addView(TextView(requireContext()).apply {
                 text = t; textSize = 11f
                 setTextColor(Color.parseColor(if (i == 0) "#212121" else "#37474F"))
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, colWeight(i))
             })
         }
         return row
     }
+
+    private fun dp(v: Int): Int = (resources.displayMetrics.density * 0.5f + v).toInt()
 
     private suspend fun runOne(usecaseId: String): List<String> = try {
         val res = UseCaseLoader.run(usecaseId, LocalDate.now().toString())
