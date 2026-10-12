@@ -144,6 +144,7 @@ interface AiSelectedStockDao {
         com.chin.stockanalysis.strategy.trade.PeriodHoldingProfitEntity::class,
         com.chin.stockanalysis.strategy.trade.TTradeRecordEntity::class,
         com.chin.stockanalysis.strategy.trade.TTradeRecommendationEntity::class,
+        com.chin.stockanalysis.strategy.trade.TUnwindRecordEntity::class,
         com.chin.stockanalysis.strategy.trade.RealPositionEntity::class,
         com.chin.stockanalysis.strategy.backtest.SectorPeriodSummaryEntity::class,
         com.chin.stockanalysis.strategy.sector.UserFocusSectorEntity::class,
@@ -155,7 +156,7 @@ interface AiSelectedStockDao {
         PushRecordEntity::class,
         com.chin.stockanalysis.notification.NotifEntity::class
     ],
-    version = 32,
+    version = 34,
     exportSchema = false
 )
 abstract class StockDatabase : RoomDatabase() {
@@ -181,6 +182,7 @@ abstract class StockDatabase : RoomDatabase() {
     abstract fun periodHoldingProfitDao(): com.chin.stockanalysis.strategy.trade.PeriodHoldingProfitDao
     abstract fun tTradeRecordDao(): com.chin.stockanalysis.strategy.trade.TTradeRecordDao
     abstract fun tTradeRecommendationDao(): com.chin.stockanalysis.strategy.trade.TTradeRecommendationDao
+    abstract fun tUnwindRecordDao(): com.chin.stockanalysis.strategy.trade.TUnwindRecordDao
     abstract fun realPositionDao(): com.chin.stockanalysis.strategy.trade.RealPositionDao
     abstract fun userFocusSectorDao(): com.chin.stockanalysis.strategy.sector.UserFocusSectorDao
     abstract fun intradayKlineDao(): com.chin.stockanalysis.strategy.backtest.IntradayKlineDao
@@ -635,6 +637,42 @@ abstract class StockDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_32_33 = object : androidx.room.migration.Migration(32, 33) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // 2026-10-11：t_trade_records 增加 source 列，区分真实持仓(REAL)与模拟跟随(SIM)
+                db.execSQL("ALTER TABLE t_trade_records ADD COLUMN source TEXT NOT NULL DEFAULT 'REAL'")
+            }
+        }
+
+        /**
+         * v33→v34：新增 t_unwind_records 表（解套成交表，统计解套策略真实准确率）
+         */
+        private val MIGRATION_33_34 = object : androidx.room.migration.Migration(33, 34) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `t_unwind_records` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `stockCode` TEXT NOT NULL,
+                        `stockName` TEXT NOT NULL DEFAULT '',
+                        `tradeDate` TEXT NOT NULL,
+                        `action` TEXT NOT NULL DEFAULT 'HOLD',
+                        `quantity` INTEGER NOT NULL DEFAULT 0,
+                        `price` REAL NOT NULL DEFAULT 0.0,
+                        `pairedPrice` REAL NOT NULL DEFAULT 0.0,
+                        `profit` REAL NOT NULL DEFAULT 0.0,
+                        `profitPct` REAL NOT NULL DEFAULT 0.0,
+                        `status` TEXT NOT NULL DEFAULT 'OPEN',
+                        `periodType` TEXT NOT NULL DEFAULT '',
+                        `basePositionQty` INTEGER NOT NULL DEFAULT 0,
+                        `createdAt` INTEGER NOT NULL DEFAULT 0,
+                        `source` TEXT NOT NULL DEFAULT 'SIM'
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_t_unwind_records_stockCode_tradeDate_action` ON `t_unwind_records` (`stockCode`, `tradeDate`, `action`)")
+                Log.i(TAG, "✅ v33→v34 迁移完成：已创建 t_unwind_records 表（解套成交表，统计解套真实准确率）")
+            }
+        }
+
         fun getInstance(context: Context): StockDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -642,7 +680,7 @@ abstract class StockDatabase : RoomDatabase() {
                     StockDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32)
+                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34)
                     .fallbackToDestructiveMigration()
                     .addCallback(destructiveCallback)
                     .build()

@@ -307,6 +307,17 @@ class QuantWorkbenchFragment : Fragment() {
         return notes.joinToString("\n")
     }
 
+    /** 做T 买~卖区间：VWAP±0.5ATR 低吸区，BOLL上轨±0.5ATR 高抛区（与账户页一致） */
+    private fun ttBuySell(metrics: String): String {
+        val vwap = r(metrics, """VWAP≈([\d.]+)""")?.toDoubleOrNull() ?: return ""
+        val bollUp = Regex("""BOLL中[\d.]+/上([\d.]+)""").find(metrics)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: return ""
+        val atrPct = r(metrics, """ATR([\d.]+)%""")?.toDoubleOrNull() ?: 0.0
+        val atr = vwap * atrPct / 100.0
+        val buyLo = vwap - 0.5 * atr; val buyHi = vwap + 0.5 * atr
+        val sellLo = bollUp - 0.5 * atr; val sellHi = bollUp + 0.5 * atr
+        return "买 %.2f~%.2f\n卖 %.2f~%.2f".format(buyLo, buyHi, sellLo, sellHi)
+    }
+
     private fun accountListCtx(): List<Pair<String, String>> {
         val list = mutableListOf("main" to "apk 精选", "quant_auto" to "pc 精选")
         val sp = requireContext().getSharedPreferences("holding_accounts", Context.MODE_PRIVATE)
@@ -344,7 +355,7 @@ class QuantWorkbenchFragment : Fragment() {
         val isTt = usecaseId == "signal_ttrade"
         val map = parseSignals(signalLines)
         val table = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        val W = intArrayOf(74, 66, 150, 196)
+        val W = intArrayOf(72, 104, 138, 182)
         fun headerRow(): LinearLayout {
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.parseColor("#ECEFF1"))
@@ -374,9 +385,13 @@ class QuantWorkbenchFragment : Fragment() {
                 val name = if (p.stockName.isNotBlank()) p.stockName else p.stockCode
                 val v = map[bare]?.third ?: ""
                 val m = map[bare]?.second ?: ""
-                val op = if (isTt) ttTagOp(v) else unTagOp(v)
+                val opBase = if (isTt) ttTagOp(v) else unTagOp(v)
+                val op = if (isTt) {
+                    val bs = ttBuySell(m)
+                    if (bs.isNotEmpty()) "$opBase\n$bs" else opBase
+                } else opBase
                 val params = if (isTt) ttParams(m) else unParams(m)
-                val remark = if (isTt) ttRemarks(m, op) else unRemarks(m)
+                val remark = if (isTt) ttRemarks(m, opBase) else unRemarks(m)
                 val r = LinearLayout(ctx).apply {
                     orientation = LinearLayout.HORIZONTAL; setPadding(dp(2), dp(7), dp(2), dp(7))
                     setBackgroundColor(Color.parseColor("#FFFFFF"))
@@ -428,12 +443,33 @@ class QuantWorkbenchFragment : Fragment() {
                         }
                     }
                 } else {
-                    root.addView(TextView(ctx).apply { text = "解套历史信号（最近一次运行）："; textSize = 12.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#00838F")); setPadding(0, 0, 0, dp(6)) })
-                    if (hist.isEmpty()) root.addView(TextView(ctx).apply { text = "（暂无解套历史）"; textSize = 11.5f; setTextColor(Color.parseColor("#999999")) })
-                    else hist.forEach { line ->
-                        root.addView(TextView(ctx).apply { text = "· $line"; textSize = 11f; setTextColor(Color.parseColor("#333333")); setLineSpacing(2f, 1.0f); setPadding(0, dp(2), 0, dp(2)) })
+                    val dbu = StockDatabase.getInstance(ctx)
+                    val total = runCatching { dbu.tUnwindRecordDao().countAll() }.getOrDefault(0)
+                    val tt = runCatching { dbu.tUnwindRecordDao().countByAction("TT") }.getOrDefault(0)
+                    val reduce = runCatching { dbu.tUnwindRecordDao().countByAction("REDUCE") }.getOrDefault(0)
+                    val hold = runCatching { dbu.tUnwindRecordDao().countByAction("HOLD") }.getOrDefault(0)
+                    val closed = runCatching { dbu.tUnwindRecordDao().getSimClosedCount() }.getOrDefault(0)
+                    val win = runCatching { dbu.tUnwindRecordDao().getSimWinCount() }.getOrDefault(0)
+                    val rate = if (closed > 0) (win * 100.0 / closed) else 0.0
+                    root.addView(TextView(ctx).apply {
+                        text = "解套成交表：$total 笔 · 做T降本 $tt / 反弹减仓 $reduce / 继续持有 $hold" + if (closed > 0) " · 胜率 ${"%.0f".format(rate)}%" else ""
+                        textSize = 12.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#00838F")); setPadding(0, 0, 0, dp(6))
+                    })
+                    val recs = runCatching { dbu.tUnwindRecordDao().getRecent(30) }.getOrDefault(emptyList())
+                    if (recs.isEmpty()) {
+                        if (hist.isNotEmpty()) hist.forEach { line ->
+                            root.addView(TextView(ctx).apply { text = "· $line"; textSize = 11f; setTextColor(Color.parseColor("#333333")); setLineSpacing(2f, 1.0f); setPadding(0, dp(2), 0, dp(2)) })
+                        } else root.addView(TextView(ctx).apply { text = "（暂无解套记录，进入本页即自动落库信号）"; textSize = 11.5f; setTextColor(Color.parseColor("#999999")) })
+                    } else {
+                        recs.forEach { e ->
+                            val actLabel = when (e.action) { "TT" -> "做T降本"; "REDUCE" -> "反弹减仓"; "HOLD" -> "继续持有"; "ADD" -> "加仓匀成本"; else -> e.action }
+                            root.addView(TextView(ctx).apply {
+                                text = "· ${e.tradeDate}  ${e.stockName}(${e.stockCode})  $actLabel  @${"%.2f".format(e.price)}" + if (e.status == "CLOSED") "  盈亏${"%.2f".format(e.profitPct)}%" else ""
+                                textSize = 11.5f; setTextColor(Color.parseColor("#333333")); setLineSpacing(2f, 1.0f); setPadding(0, dp(3), 0, dp(3))
+                            })
+                        }
                     }
-                    root.addView(TextView(ctx).apply { text = "（解套暂无独立成交表，准确率累积中）"; textSize = 10.5f; setTextColor(Color.parseColor("#999999")); setPadding(0, dp(6), 0, 0) })
+                    if (closed == 0) root.addView(TextView(ctx).apply { text = "（准确率随实盘/回测闭合累积；表已建，信号自动落库）"; textSize = 10.5f; setTextColor(Color.parseColor("#999999")); setPadding(0, dp(6), 0, 0) })
                 }
             }
         }
@@ -506,6 +542,33 @@ class QuantWorkbenchFragment : Fragment() {
             recentRuns[usecaseId] = System.currentTimeMillis() to sigLines
             val byAccount = accountListCtx().map { (id, label) ->
                 label to StockDatabase.getInstance(requireContext()).realPositionDao().getAllActiveByAccount(id)
+            }
+            // 解套信号运行即落库到 t_unwind_records（虚拟跟随 SIM），供统计真实准确率
+            if (usecaseId == "signal_unwind") {
+                val today = java.time.LocalDate.now().toString()
+                val umap = parseSignals(sigLines)
+                val recs = mutableListOf<com.chin.stockanalysis.strategy.trade.TUnwindRecordEntity>()
+                for ((_, positions) in byAccount) {
+                    for (p in positions) {
+                        val bare = p.stockCode.replace(Regex("^[a-z]{2}"), "")
+                        val v = umap[bare]?.third ?: ""
+                        if (v.isBlank()) continue
+                        val m = umap[bare]?.second ?: ""
+                        val action = when {
+                            v.contains("做T降成本") || v.contains("网格做T") || v.contains("未套牢") -> "TT"
+                            v.contains("反弹减仓") -> "REDUCE"
+                            else -> "HOLD"
+                        }
+                        val price = r(m, """现([\d.]+)""")?.toDoubleOrNull() ?: 0.0
+                        recs.add(com.chin.stockanalysis.strategy.trade.TUnwindRecordEntity(
+                            stockCode = p.stockCode,
+                            stockName = if (p.stockName.isNotBlank()) p.stockName else p.stockCode,
+                            tradeDate = today, action = action, price = price,
+                            periodType = p.periodType, basePositionQty = p.quantity, source = "SIM"
+                        ))
+                    }
+                }
+                if (recs.isNotEmpty()) runCatching { StockDatabase.getInstance(requireContext()).tUnwindRecordDao().insertAll(recs) }
             }
             withContext(Dispatchers.Main) {
                 tableContainer.removeAllViews()
