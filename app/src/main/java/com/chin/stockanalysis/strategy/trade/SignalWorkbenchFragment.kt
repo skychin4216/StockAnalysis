@@ -8,6 +8,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -23,18 +24,17 @@ import java.time.LocalDate
 
 /**
  * 账户工作台（2026-10-12 重组，原「信号」）。
- * 仅保留「账户概览」单视图：按四个持仓账户（apk 精选 / pc 精选 / ID1 / ID2）分组，
- * 每只持仓一行，列：账户(持仓) | 操作(选股) | 做T | 解套 | 参数。
- *   - 账户(持仓) 列收窄（只放名称+代码，约 4 字宽，参考选股→持仓页）；
- *   - 操作/做T/解套 列加宽（承载文字结论）；无明确信号不显示 ➖（留空）；
- *   - 参数 列显示做T/解套 需要的数值（VWAP/量比/ATR、套牢%/成本/现价）。
- * 选股信号原文已并入「操作」列；做T/解套 各自有独立圆形页；
- * SSA 为工作台顶层圆形按钮（与「账户」平级）。
+ * 单视图「账户概览」：按四个持仓账户（apk 精选 / pc 精选 / ID1 / ID2）分组，每只持仓一行。
+ * 列（固定列宽，外层横向滚动）：账户(持仓) | 操作 | 做T | 解套 | 参数。
+ *   - 操作/做T/解套 只放「动作短标签」：低吸 / 正T·反T+买~卖 / 做T·反弹减仓；
+ *   - 参数 列统一收纳数值：选股(MA20/MA60/BIAS/量比/主力) + 做T(VWAP/BOLL/量比/ATR/J)
+ *     + 解套(套牢%/成本/现价)；无明确信号则对应列留空，但参数仍显示（供参考）。
+ * 选股信号原文已并入「操作」；做T/解套 各自有独立圆形页。
  */
 class SignalWorkbenchFragment : Fragment() {
 
-    // 列宽权重：账户窄，操作/做T/解套/参数宽
-    private val W = floatArrayOf(1.1f, 1.5f, 1.5f, 1.7f, 2.0f)
+    // 固定列宽(dp)，总和 > 屏宽 → 横向滚动
+    private val W_DP = intArrayOf(72, 50, 112, 66, 232)
 
     private lateinit var overviewTable: LinearLayout
 
@@ -44,13 +44,16 @@ class SignalWorkbenchFragment : Fragment() {
             setPadding(8, 8, 8, 8)
         }
         root.addView(TextView(requireContext()).apply {
-            text = "📋 账户概览（按持仓账户分组 · 操作=选股信号 / 做T / 解套 / 参数）"
+            text = "📋 账户概览（按持仓账户分组 · 操作=低吸 / 做T=正T·反T+买~卖 / 解套=做T·反弹减仓 / 参数=数值）"
             textSize = 10f; setTextColor(Color.parseColor("#999999")); setPadding(0, 0, 0, 6)
         })
         overviewTable = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
-        val overviewScroll = ScrollView(requireContext()).apply { addView(overviewTable) }
-        root.addView(overviewScroll, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val hscroll = HorizontalScrollView(requireContext()).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        hscroll.addView(overviewTable)
+        val vscroll = ScrollView(requireContext()).apply { addView(hscroll) }
+        root.addView(vscroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         return root
     }
 
@@ -69,7 +72,6 @@ class SignalWorkbenchFragment : Fragment() {
         }
     }
 
-    // ── 账户列表（与 HoldingsAccountsFragment 一致：main=apk精选 / quant_auto=pc精选 / 动态 IDx）──
     private fun accountList(): List<Pair<String, String>> {
         val list = mutableListOf("main" to "apk 精选", "quant_auto" to "pc 精选")
         val sp = requireContext().getSharedPreferences("holding_accounts", Context.MODE_PRIVATE)
@@ -109,34 +111,68 @@ class SignalWorkbenchFragment : Fragment() {
         return map
     }
 
-    /** 无明确信号（以 ➖ 开头）留空，不显示 ➖ */
-    private fun cleanVerdict(v: String?): String {
-        val t = (v ?: "").trim()
-        return if (t.startsWith("➖")) "" else t
+    private fun r(s: String, pat: String): String? = Regex(pat).find(s)?.groupValues?.getOrNull(1)
+
+    // ── 操作(选股) ──
+    private fun opLabel(verdict: String): String = if (verdict.contains("低吸")) "低吸" else ""
+
+    // ── 做T：标签 + 买/卖区间 ──
+    private fun ttTag(verdict: String): String = when {
+        verdict.contains("正T") -> "正T"
+        verdict.contains("反T") -> "反T"
+        else -> ""
     }
 
-    private fun ttParams(metrics: String): String {
-        if (metrics.isBlank()) return ""
-        val vwap = Regex("""VWAP≈([\d.]+)""").find(metrics)?.groupValues?.get(1)
-        val vr = Regex("""量比([\d.]+)""").find(metrics)?.groupValues?.get(1)
-        val atr = Regex("""ATR([\d.]+)%""").find(metrics)?.groupValues?.get(1)
-        return listOfNotNull(
-            vwap?.let { "VWAP≈$it" },
-            vr?.let { "量比$it" },
-            atr?.let { "ATR${it}%" }
-        ).joinToString(" ")
+    private fun ttBuySell(metrics: String): String {
+        val price = r(metrics, "现([\\d.]+)")?.toDoubleOrNull()
+        val vwap = r(metrics, "VWAP≈([\\d.]+)")?.toDoubleOrNull() ?: return ""
+        val bollUp = Regex("""BOLL中[\d.]+/上([\d.]+)""").find(metrics)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: return ""
+        val atrPct = r(metrics, "ATR([\\d.]+)%")?.toDoubleOrNull() ?: 0.0
+        val atr = (price ?: vwap) * atrPct / 100.0
+        val buyLo = vwap - 0.5 * atr; val buyHi = vwap + 0.5 * atr
+        val sellLo = bollUp - 0.5 * atr; val sellHi = bollUp + 0.5 * atr
+        return "买 %.2f~%.2f\n卖 %.2f~%.2f".format(buyLo, buyHi, sellLo, sellHi)
     }
 
-    private fun unParams(metrics: String): String {
-        if (metrics.isBlank()) return ""
-        val loss = Regex("""套([\d.]+)%""").find(metrics)?.groupValues?.get(1)
-        val cost = Regex("""成本([\d.]+)""").find(metrics)?.groupValues?.get(1)
-        val price = Regex("""现([\d.]+)""").find(metrics)?.groupValues?.get(1)
-        return listOfNotNull(
-            loss?.let { "套${it}%" },
-            cost?.let { "成本$it" },
-            price?.let { "现$it" }
-        ).joinToString(" ")
+    // ── 解套：标签 ──
+    private fun unLabel(verdict: String): String = when {
+        verdict.contains("做T降成本") || verdict.contains("网格做T") || verdict.contains("未套牢") -> "做T"
+        verdict.contains("反弹减仓") -> "反弹减仓"
+        else -> ""
+    }
+
+    // ── 参数列：选股 / 做T / 解套 数值 ──
+    private fun selParams(m: String): String {
+        val parts = listOfNotNull(
+            r(m, "MA20=([\\d.]+)")?.let { "MA20=$it" },
+            r(m, "MA60=([\\d.]+)")?.let { "MA60=$it" },
+            r(m, "BIAS=([\\d.]+)")?.let { "BIAS=$it" },
+            r(m, "量比([\\d.]+)")?.let { "量比$it" },
+            r(m, "主力=(\\S+)")?.let { "主力$it" }
+        )
+        return parts.joinToString(" ")
+    }
+
+    private fun ttParams(m: String): String {
+        val boll = Regex("""BOLL中([\d.]+)/上([\d.]+)""").find(m)
+        val parts = listOfNotNull(
+            r(m, "VWAP≈([\\d.]+)")?.let { "VWAP≈$it" },
+            if (boll != null) "BOLL${boll.groupValues[1]}~${boll.groupValues[2]}" else null,
+            r(m, "量比([\\d.]+)")?.let { "量比$it" },
+            r(m, "ATR([\\d.]+)%")?.let { "ATR${it}%" },
+            r(m, "KDJ_J=([\\d.]+)")?.let { "J=$it" }
+        )
+        return parts.joinToString(" ")
+    }
+
+    private fun unParams(m: String): String {
+        val parts = listOfNotNull(
+            r(m, "套([\\d.]+)%")?.let { "套${it}%" },
+            r(m, "成本([\\d.]+)")?.let { "成本$it" },
+            r(m, "现([\\d.]+)")?.let { "现$it" },
+            r(m, "主力=(\\S+)")?.let { "主力$it" }
+        )
+        return parts.joinToString(" ")
     }
 
     private fun buildOverview(
@@ -168,16 +204,17 @@ class SignalWorkbenchFragment : Fragment() {
             for (p in positions) {
                 val bare = p.stockCode.replace(Regex("^[a-z]{2}"), "")
                 val name = if (p.stockName.isNotBlank()) p.stockName else p.stockCode
-                val op = cleanVerdict(selMap[bare]?.third)
-                val ttVal = cleanVerdict(ttMap[bare]?.third)
-                val unVal = cleanVerdict(unMap[bare]?.third)
-                val tp = ttParams(ttMap[bare]?.second ?: "")
-                val up = unParams(unMap[bare]?.second ?: "")
+                val op = opLabel(selMap[bare]?.third ?: "")
+                val tag = ttTag(ttMap[bare]?.third ?: "")
+                val ttMetrics = ttMap[bare]?.second ?: ""
+                val ttCell = if (tag.isNotEmpty()) "$tag\n${ttBuySell(ttMetrics)}" else ""
+                val unVal = unLabel(unMap[bare]?.third ?: "")
                 val params = listOfNotNull(
-                    if (tp.isNotBlank()) "做T $tp" else null,
-                    if (up.isNotBlank()) "解套 $up" else null
+                    (selMap[bare]?.second?.takeIf { it.isNotBlank() })?.let { "选 ${selParams(it)}" },
+                    ttMetrics.takeIf { it.isNotBlank() }?.let { "T ${ttParams(it)}" },
+                    (unMap[bare]?.second?.takeIf { it.isNotBlank() })?.let { "套 ${unParams(it)}" }
                 ).joinToString("\n")
-                container.addView(overviewRow(name, p.stockCode, op, ttVal, unVal, params))
+                container.addView(overviewRow(name, p.stockCode, op, ttCell, unVal, params))
             }
         }
     }
@@ -185,13 +222,14 @@ class SignalWorkbenchFragment : Fragment() {
     private fun overviewHeader(): LinearLayout {
         val row = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.parseColor("#ECEFF1")); setPadding(dp(2), dp(6), dp(2), dp(6))
+            setBackgroundColor(Color.parseColor("#ECEFF1"))
+            setPadding(dp(2), dp(6), dp(2), dp(6))
         }
         listOf("账户(持仓)", "操作", "做T", "解套", "参数").forEachIndexed { i, t ->
             row.addView(TextView(requireContext()).apply {
                 text = t; textSize = 10.5f; setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.parseColor("#333333"))
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, W[i])
+                layoutParams = LinearLayout.LayoutParams(px(W_DP[i]), LinearLayout.LayoutParams.WRAP_CONTENT)
             })
         }
         return row
@@ -212,10 +250,11 @@ class SignalWorkbenchFragment : Fragment() {
 
     private fun overviewRow(name: String, code: String, op: String, tt: String, un: String, params: String): LinearLayout {
         val row = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.HORIZONTAL; setPadding(dp(2), dp(7), dp(2), dp(7))
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(2), dp(7), dp(2), dp(7))
             setBackgroundColor(Color.parseColor("#FFFFFF"))
         }
-        // 账户(持仓)：名称 + 代码（两行，收窄）
+        // 账户(持仓)：名称 + 代码
         val c0 = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
         c0.addView(TextView(requireContext()).apply {
             text = name; textSize = 11f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121"))
@@ -223,19 +262,20 @@ class SignalWorkbenchFragment : Fragment() {
         c0.addView(TextView(requireContext()).apply {
             text = code; textSize = 9f; setTextColor(Color.parseColor("#90A4AE")); setPadding(0, dp(2), 0, 0)
         })
-        row.addView(c0, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, W[0]))
+        row.addView(c0, LinearLayout.LayoutParams(px(W_DP[0]), LinearLayout.LayoutParams.WRAP_CONTENT))
         // 操作 / 做T / 解套 / 参数
         listOf(op, tt, un, params).forEachIndexed { i, t ->
             row.addView(TextView(requireContext()).apply {
-                text = t; textSize = 10.5f
+                text = t; textSize = if (i == 3) 10f else 10.5f
                 setTextColor(Color.parseColor(if (i == 0) "#37474F" else "#263238"))
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, W[i + 1])
+                layoutParams = LinearLayout.LayoutParams(px(W_DP[i + 1]), LinearLayout.LayoutParams.WRAP_CONTENT)
             })
         }
         return row
     }
 
     private fun dp(v: Int): Int = (resources.displayMetrics.density * 0.5f + v).toInt()
+    private fun px(dp: Int): Int = (resources.displayMetrics.density * dp + 0.5f).toInt()
 
     private suspend fun runOne(usecaseId: String): List<String> = try {
         val res = UseCaseLoader.run(usecaseId, LocalDate.now().toString())
