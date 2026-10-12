@@ -298,4 +298,25 @@ object SimulatedPickEngine {
         }
         0
     }
+
+    /**
+     * 消费云端同步下载的 `pc_candidates.json`（CloudSyncManager.downloadCandidates 落盘，
+     * 字段同为 [{code,name,score,price}]），精炼写入 pc 精选(quant_auto)。
+     * 2026-10-12 修复「点同步后 PC精选 不更新」：此前下载只落文件、从不进 quant_auto 账户。
+     * @return 消费到的只数
+     */
+    suspend fun consumePcCandidatesFile(ctx: Context): Int = withContext(Dispatchers.IO) {
+        val f = java.io.File(ctx.filesDir, "pc_candidates.json")
+        if (!f.exists() || f.length() == 0L) return@withContext 0
+        return@withContext try {
+            val text = f.readText(Charsets.UTF_8)
+            f.delete()
+            val n = consumePcRefined(ctx, text)
+            Log.i(TAG, "📥 消费 pc_candidates.json: $n 只已写入 pc 精选")
+            n
+        } catch (e: Exception) {
+            Log.w(TAG, "pc_candidates.json 消费失败: ${e.message}")
+            0
+        }
+    }
 }

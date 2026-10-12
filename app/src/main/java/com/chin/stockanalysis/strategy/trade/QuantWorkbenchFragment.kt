@@ -477,6 +477,103 @@ class QuantWorkbenchFragment : Fragment() {
     }
 
     /** 做T/解套 信号面板：小圆圈「执行」+ 可切换控件(做T信号/历史·准确率) + 4 列账户表 */
+    // ═══ 做T/解套 信号执行日志（默认折叠，参考选股 execLogPanel） ═══
+    private var ttLogExpanded = false
+    private val ttLogBuffer = ArrayDeque<String>()
+    private lateinit var ttPipelineLogView: TextView
+    private lateinit var ttExecLogContent: LinearLayout
+    private lateinit var ttExecLogToggle: TextView
+
+    private fun createTradeExecLogPanel(): LinearLayout {
+        val panel = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply { setColor(0x0F2A6BBF.toInt()); cornerRadius = dp(10).toFloat() }
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+        }
+        val header = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(6), dp(10), dp(6)); isClickable = true; isFocusable = true
+            setOnClickListener { ttLogExpanded = !ttLogExpanded; refreshTtLogVisibility() }
+        }
+        val status = TextView(requireContext()).apply {
+            text = "📋 执行日志（点击展开/收起）"; textSize = 12f; setTextColor(Color.parseColor("#8A94A6"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        header.addView(status)
+        ttExecLogToggle = TextView(requireContext()).apply {
+            text = "▾"; textSize = 14f; setTextColor(Color.parseColor("#8A94A6")); setPadding(dp(8), 0, dp(4), 0)
+        }
+        header.addView(ttExecLogToggle)
+        panel.addView(header)
+        ttExecLogContent = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        val scroll = ScrollView(requireContext()).apply {
+            isVerticalScrollBarEnabled = true
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(200))
+        }
+        val hscroll = android.widget.HorizontalScrollView(requireContext()).apply { isFillViewport = true }
+        ttPipelineLogView = TextView(requireContext()).apply {
+            text = "📋 执行日志（此处实时显示信号生成步骤）"; textSize = 12f
+            setTextColor(Color.parseColor("#D0D6E0")); setLineSpacing(3f, 1.0f); setTypeface(Typeface.MONOSPACE)
+            setPadding(dp(8), dp(6), dp(8), dp(6)); setBackgroundColor(Color.parseColor("#101820"))
+        }
+        hscroll.addView(ttPipelineLogView, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
+        scroll.addView(hscroll, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
+        ttExecLogContent.addView(scroll)
+        panel.addView(ttExecLogContent)
+        refreshTtLogVisibility()
+        return panel
+    }
+
+    private fun refreshTtLogVisibility() {
+        if (!::ttExecLogContent.isInitialized) return
+        ttExecLogContent.visibility = if (ttLogExpanded) View.VISIBLE else View.GONE
+        if (::ttExecLogToggle.isInitialized) ttExecLogToggle.text = if (ttLogExpanded) "▾" else "▶"
+    }
+
+    private fun appendTtLog(text: String) {
+        if (!::ttPipelineLogView.isInitialized) return
+        val ts = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
+        ttLogBuffer.addLast("[$ts] $text")
+        while (ttLogBuffer.size > 1000) ttLogBuffer.removeFirst()
+        if (!ttLogExpanded) { ttLogExpanded = true; refreshTtLogVisibility() }
+        lifecycleScope.launch(Dispatchers.Main) {
+            if (!isAdded || !::ttPipelineLogView.isInitialized) return@launch
+            ttPipelineLogView.text = ttLogBuffer.joinToString("\n")
+        }
+    }
+
+    /** 大盘偏离 / 做T解套指导卡（读 filesDir/index_track.json，由 PC 端 _index_track.py 生成并同步） */
+    private fun buildIndexTrackCard(): LinearLayout {
+        val card = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply { setColor(0x0FE65100.toInt()); cornerRadius = dp(10).toFloat() }
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+        }
+        val title = TextView(requireContext()).apply {
+            text = "📊 大盘偏离 / 做T·解套指导"; textSize = 12f
+            setTextColor(Color.parseColor("#FFCC80")); setTypeface(null, Typeface.BOLD)
+        }
+        card.addView(title)
+        val body = TextView(requireContext()).apply { textSize = 11.5f; setTextColor(Color.parseColor("#E0E0E0")); setLineSpacing(3f, 1.0f) }
+        val f = listOf(java.io.File(requireContext().filesDir, "index_track.json"),
+                      java.io.File(requireContext().filesDir, "_index_track.json")).firstOrNull { it.exists() }
+        val json = try { f?.readText(Charsets.UTF_8)?.let { org.json.JSONObject(it) } } catch (_: Exception) { null }
+        if (json == null) {
+            body.text = "（暂无大盘数据：PC 端运行 python smalltools/_index_track.py 生成并同步 index_track.json 后显示）"
+        } else {
+            val reg = json.optJSONObject("regime")
+            val g = json.optJSONObject("guidance")
+            val sb = StringBuilder()
+            sb.appendLine("asof=${json.opt("asof")}  tech_dev=${json.opt("tech_dev_pct")}%  broad_dev=${json.opt("broad_dev_pct")}%")
+            sb.appendLine("科技=${reg?.opt("tech")}  全市场=${reg?.opt("broad")}")
+            g?.optString("ttrade")?.let { if (it.isNotBlank()) sb.appendLine("做T: $it") }
+            g?.optString("unwind")?.let { if (it.isNotBlank()) sb.appendLine("解套: $it") }
+            body.text = sb.toString()
+        }
+        card.addView(body)
+        return card
+    }
+
     private fun buildTradeSignalPanel(usecaseId: String, accent: String): LinearLayout {
         val ctx = requireContext()
         val isTt = usecaseId == "signal_ttrade"
@@ -488,45 +585,41 @@ class QuantWorkbenchFragment : Fragment() {
         }
         val historyView = buildHistoryView(usecaseId)
 
-        val tabSigBtn = TextView(ctx).apply {
-            text = if (isTt) "做T信号" else "解套信号"; textSize = 11.5f; gravity = Gravity.CENTER
-            setPadding(dp(10), dp(6), dp(10), dp(6)); isClickable = true
+        // 2026-10-12：顶部改为两个圆形钮「信号 / 历史」；点「信号」立即执行信号生成
+        val sigBtn = TextView(ctx).apply {
+            text = "信号"; textSize = 11.5f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor(accent)) }
+            setPadding(dp(10), dp(8), dp(10), dp(8)); isClickable = true
         }
-        val tabHistBtn = TextView(ctx).apply {
-            text = "历史·准确率"; textSize = 11.5f; gravity = Gravity.CENTER
-            setPadding(dp(10), dp(6), dp(10), dp(6)); isClickable = true
+        val histBtn = TextView(ctx).apply {
+            text = "历史"; textSize = 11.5f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#546E7A")) }
+            setPadding(dp(10), dp(8), dp(10), dp(8)); isClickable = true
         }
         fun showTab(t: Int) {
             content.removeAllViews()
             if (t == 0) content.addView(sigTableScroll) else content.addView(historyView)
-            tabSigBtn.setBackgroundColor(Color.parseColor(if (t == 0) accent else "#E0E0E0"))
-            tabHistBtn.setBackgroundColor(Color.parseColor(if (t == 1) accent else "#E0E0E0"))
-            tabSigBtn.setTextColor(Color.parseColor(if (t == 0) "#FFFFFF" else "#616161"))
-            tabHistBtn.setTextColor(Color.parseColor(if (t == 1) "#FFFFFF" else "#616161"))
+            sigBtn.setBackgroundColor(Color.parseColor(if (t == 0) accent else "#546E7A"))
+            histBtn.setBackgroundColor(Color.parseColor(if (t == 1) "#1565C0" else "#546E7A"))
+            sigBtn.setTextColor(Color.parseColor(if (t == 0) "#FFFFFF" else "#E0E0E0"))
+            histBtn.setTextColor(Color.parseColor(if (t == 1) "#FFFFFF" else "#E0E0E0"))
         }
-        tabSigBtn.setOnClickListener { showTab(0) }
-        tabHistBtn.setOnClickListener { showTab(1) }
+        sigBtn.setOnClickListener { showTab(0); runTradeSignal(usecaseId, sigTable) }
+        histBtn.setOnClickListener { showTab(1) }
 
-        val execBtn = TextView(ctx).apply {
-            text = "▶"; textSize = 11f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Color.parseColor(accent))
-            }
-            setPadding(dp(8), dp(8), dp(8), dp(8)); isClickable = true
-            setOnClickListener { showTab(0); runTradeSignal(usecaseId, sigTable) }
-        }
         val toggleRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, dp(6))
         }
-        toggleRow.addView(execBtn, LinearLayout.LayoutParams(dp(30), dp(30)))
-        toggleRow.addView(tabSigBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        toggleRow.addView(tabHistBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        toggleRow.addView(sigBtn, LinearLayout.LayoutParams(dp(36), dp(36)))
+        toggleRow.addView(histBtn, LinearLayout.LayoutParams(dp(36), dp(36)).apply { leftMargin = dp(10) })
 
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(12)); setBackgroundColor(Color.parseColor("#F5F6FA"))
         }
         root.addView(toggleRow)
         root.addView(content)
+        root.addView(buildIndexTrackCard())
+        root.addView(createTradeExecLogPanel())
         showTab(0)
         runTradeSignal(usecaseId, sigTable)
         return root
@@ -535,11 +628,16 @@ class QuantWorkbenchFragment : Fragment() {
     /** 跑 signal_ttrade / signal_unwind，填充 4 列账户表 */
     private fun runTradeSignal(usecaseId: String, tableContainer: LinearLayout) {
         lifecycleScope.launch(Dispatchers.IO) {
+            appendTtLog("▶ 运行 $usecaseId …")
             val sigLines = try {
                 val res = com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader.run(usecaseId, java.time.LocalDate.now().toString())
                 (res.stageOutputs["signal_lines"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
-            } catch (e: Exception) { emptyList<String>() }
+            } catch (e: Exception) {
+                appendTtLog("❌ $usecaseId 运行失败: ${e.message?.take(48)}")
+                emptyList<String>()
+            }
             recentRuns[usecaseId] = System.currentTimeMillis() to sigLines
+            if (sigLines.isNotEmpty()) appendTtLog("✅ $usecaseId 命中 ${sigLines.size} 行") else appendTtLog("⚠️ $usecaseId 暂无命中")
             val byAccount = accountListCtx().map { (id, label) ->
                 label to StockDatabase.getInstance(requireContext()).realPositionDao().getAllActiveByAccount(id)
             }
@@ -935,13 +1033,19 @@ class QuantWorkbenchFragment : Fragment() {
                 val dpar = mgr.downloadParams(ccfg) {}
                 val dq = mgr.downloadQuantHoldings(ccfg) {}
                 val dc = mgr.downloadCandidates(ccfg) {}
+                // 2026-10-12：把云端下载的 PC 候选真正消费进 pc精选(quant_auto) 账户（修复「点同步 PC精选 不更新」）
+                val pcCand = if (dc.isSuccess) {
+                    try { com.chin.stockanalysis.strategy.trade.SimulatedPickEngine.consumePcCandidatesFile(ctx) } catch (_: Exception) { -1 }
+                } else -1
                 val okN = listOf(dpar, dq, dc).count { it.isSuccess }
-                "云同步 上传${if (up.isSuccess) "✓" else "✗"} 拉取$okN/3"
+                "云同步 上传${if (up.isSuccess) "✓" else "✗"} 拉取$okN/3" + if (pcCand > 0) " · pc精选+$pcCand" else ""
             } catch (e: Exception) { "云同步失败: ${e.message?.take(24)}" }
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                 Toast.makeText(ctx,
                     "$apkMsg；$pcPart；$cloudPart；远程量化精选 ${if (ok) "已请求推送" else "发送失败"}",
                     Toast.LENGTH_LONG).show()
+                // 2026-10-12：同步后通知持仓页刷新（pc精选/实仓），避免界面不更新
+                com.chin.stockanalysis.ui.CrossTabBus.postHoldingsChanged()
             }
         }
     }

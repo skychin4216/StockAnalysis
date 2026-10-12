@@ -64,6 +64,14 @@ object CrossTabBus {
     )
     val commandFlow: SharedFlow<CrossTabCommand> = _commands.asSharedFlow()
 
+    /** 持仓变化（同步/解套闭合后发布，触发 pc精选/实仓 等持仓页刷新） */
+    private val _holdingsChanged = MutableSharedFlow<Unit>(
+        replay = 0,
+        extraBufferCapacity = 8,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    val holdingsChanged: SharedFlow<Unit> = _holdingsChanged.asSharedFlow()
+
     /** 智能体建议（智能体Tab → 对话Tab） */
     private val _agentSuggestion = MutableStateFlow<String?>(null)
     val agentSuggestion: StateFlow<String?> = _agentSuggestion.asStateFlow()
@@ -79,6 +87,7 @@ object CrossTabBus {
     suspend fun postCommand(cmd: CrossTabCommand) { _commands.emit(cmd) }
     fun tryPostCommand(cmd: CrossTabCommand): Boolean = _commands.tryEmit(cmd)
     fun postAgentSuggestion(text: String?) { _agentSuggestion.value = text }
+    fun postHoldingsChanged() { _holdingsChanged.tryEmit(Unit) }
 
     // ═══════════════════════════════════════
     // 序列化（AI上下文构建用）

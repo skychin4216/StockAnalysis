@@ -72,6 +72,10 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             "quant_auto" -> "pc 精选"
             else -> accountId
         }
+        // 2026-10-12：同步/解套闭合后刷新本持仓页（修复「点同步 PC精选 不更新」）
+        lifecycleScope.launch {
+            com.chin.stockanalysis.ui.CrossTabBus.holdingsChanged.collect { refreshPositions() }
+        }
     }
 
     /** 截图选择器（用于 OCR 导入） */
