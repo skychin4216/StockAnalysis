@@ -277,6 +277,14 @@ python _year_backtest.py > out_year.txt
     `_maintain_caliber.py`(双档阈值对齐)；APK 接入 `PipelineBacktestEngine`/`SimulatedPickEngine`/
     `FullCycleBacktestEngine`(均报告「5日未保本」失败率)。
 
+## Agent 打分统一接口 + LLM/无LLM 回测（2026-10-12 新增）
+- **统一接口（PC/APK 同名）**：两端都把「候选喂给 Agent pipeline 排分、再按分数生成订单」。
+  - APK：`com.chin.stockanalysis.agent.pipeline.AgentScoreLayer.scoreBatch(context, candidates) -> Map<code, score>`（包装 `Agent2ScoreBridge`）。
+  - PC：`smalltools/_agent_score_layer.py::score_batch(theme, candidates) -> Dict[code, score]`（包装 `enrich_candidates`）。
+  - 旧 `hook_enrich`（PC）/ `Agent2ScoreBridge.scoreBatch`（APK）保留为底层实现；命名分歧已消除。
+  - 接线：APK `QuantTradingPipeline` 在 `finalCandidates` 排序处把 Agent 分(0-100)归一化后按 `agentBlend=0.25` 并入 `compositeScore` 重排再生成订单；LLM 超时/不可用优雅退回纯 DAG 排序。
+- `_agent_score_backtest.py`  **回测 有LLM/无LLM 选股效果差异**：`--theme/--codes/--asof/--topk/--fwd`，分别用 `use_llm=true/false` 打 Agent 分取 top-K，对比前向胜率与 5 日保本失败率。用法见文件头。
+
 ## 实盘选股归档（2026-09-25 新增）
 - `_pick_archive.py`  把**每天真正选了什么票**完整落盘，供复盘。
   背景（实测缺口）：`_records/selected_YYYY-MM.json` 是 walk-forward **回溯**产出，不是实盘；

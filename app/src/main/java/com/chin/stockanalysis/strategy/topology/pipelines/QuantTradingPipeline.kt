@@ -2329,12 +2329,26 @@ class GenerateOrdersNode(
             val buyCap = minOf(effectiveCap, maxOf(availableSlots, if (holdingCount >= 3) 1 else 0))
             // ── 长线 ml_prob 加权（增强点2）：PC 端 KNN 模型未来30日上涨概率并入排序，与 AI 精选链同口径 ──
             val rankedCandidates = if (orderType.contains("Long")) applyMlProbRanking(context, db, candidates) else candidates
-            val finalCandidates = rankedCandidates
-                .sortedByDescending { it.compositeScore }
-                .take(buyCap)
+            val baseCandidates = rankedCandidates.sortedByDescending { it.compositeScore }
 
-            // ── 生成订单不使用大模型（用户 2026-10-12 指令：选股/生成订单全程无 LLM；
-            //    产业链分等如需可手动在对话框用 深度/专家/智能体 智能体二次筛选 Top3）──
+            // ── Agent 打分排序（用户 2026-10-12：把候选喂给 Agent pipeline 排分，再按分数生成订单）──
+            // 两端统一接口：APK=AgentScoreLayer.scoreBatch / PC=_agent_score_layer.score_batch。
+            // 产业链分(0-100)归一化后按权重并入 compositeScore 重排；LLM 不可用/超时时优雅跳过（退回纯 DAG 排序）。
+            val agentBlend = 0.25  // Agent 打分并入排序权重（0=纯 DAG；回测见 _agent_score_backtest.py）
+            val agentScores = runCatching {
+                com.chin.stockanalysis.agent.pipeline.AgentScoreLayer.scoreBatch(
+                    context.androidContext, baseCandidates.map { it.stockCode to it.stockName })
+            }.getOrElse { emptyMap() }
+            val finalCandidates = (if (agentScores.isNotEmpty()) {
+                val maxS = agentScores.values.maxOfOrNull { it }?.toDouble() ?: 100.0
+                val minS = agentScores.values.minOfOrNull { it }?.toDouble() ?: 0.0
+                val span = if (maxS - minS <= 0) 1.0 else maxS - minS
+                baseCandidates.map { c ->
+                    val a = agentScores[c.stockCode]?.toDouble() ?: minS
+                    val aNorm = (a - minS) / span
+                    c to (c.compositeScore * (1 - agentBlend) + aNorm * agentBlend)
+                }.sortedByDescending { it.second }.map { it.first }
+            } else baseCandidates).take(buyCap)
 
             // 生成订单
             val snapshots = try {

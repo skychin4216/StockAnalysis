@@ -497,6 +497,19 @@ def enrich_candidates(theme, candidates, store=None, top_k=10, use_llm="auto",
     return out
 
 
+def score_batch(theme, candidates, use_llm="auto", top_k=10, asof=None):
+    """统一的批量 Agent 打分接口（与 APK AgentScoreLayer.scoreBatch 同名同义）。
+
+    输入候选 list[{code/secid, name, ...}]，返回 {code: total}（题材维度加权总分）。
+    底层 = enrich_candidates（含 LLM 打分 + 缓存 + heuristic 兜底）。
+    hook_enrich / enrich_candidates 均委托本函数，保持 PC/APK 接口一致：
+      - APK：AgentScoreLayer.scoreBatch(context, candidates) -> Map<code, score>
+      - PC ：_agent_score_layer.score_batch(theme, candidates)  -> Dict[code, score]
+    """
+    scored = enrich_candidates(theme, candidates, top_k=top_k, use_llm=use_llm, asof=asof)
+    return {r["code"]: r["total"] for r in scored}
+
+
 def _ledger_picks(ledger_path, days=3):
     """读 _pick_ledger.jsonl，取最近 days 个交易日的 picks（按 secid 去重）。"""
     if not os.path.exists(ledger_path):
