@@ -282,7 +282,10 @@ python _year_backtest.py > out_year.txt
   - APK：`com.chin.stockanalysis.agent.pipeline.AgentScoreLayer.scoreBatch(context, candidates) -> Map<code, score>`（包装 `Agent2ScoreBridge`）。
   - PC：`smalltools/_agent_score_layer.py::score_batch(theme, candidates) -> Dict[code, score]`（包装 `enrich_candidates`）。
   - 旧 `hook_enrich`（PC）/ `Agent2ScoreBridge.scoreBatch`（APK）保留为底层实现；命名分歧已消除。
-  - 接线：APK `QuantTradingPipeline` 在 `finalCandidates` 排序处把 Agent 分(0-100)归一化后按 `agentBlend=0.25` 并入 `compositeScore` 重排再生成订单；LLM 超时/不可用优雅退回纯 DAG 排序。
+  - **PC（真实下单，优先级最高）**：`usecase_pipeline.py::_generate_orders`（底层 `QmtGateway` 接券商）在订单循环前把候选 DAG 复合分(sc) 与 Agent 分(total, enrich_candidates 题材5维=深度/专家multi-agent) 批次内归一化后按 `AGENT_ORDER_BLEND`（默认0.25）合并重排，再进闸门生成订单（max_hold 截断即取 Agent 高分票）。
+    - 闸门：`AGENT_ORDER_SCORE=on`(默认,重排)/`report`(仅标注)/`off`(关闭)；`AGENT_ORDER_TOPK`(默认20,限LLM候选数)；`AGENT_SCORE_LLM`(默认auto,无key回退heuristic)；`enrich_candidates` 自带3日缓存。
+  - **APK（仅模拟）**：`QuantTradingPipeline` 在 `finalCandidates` 排序处把 Agent 分(0-100)归一化后按 `agentBlend=0.25` 并入 `compositeScore` 重排再生成模拟订单；LLM 超时/不可用优雅退回纯 DAG 排序。
+  - **深度/专家智能体统一**：PC `enrich_candidates` 本就是「5 个维度专家 agent」打分（卖水人/隐形冠军/BOM/产能/业绩/控盘时机），即深度/专家 multi-agent 本体；APK `AgentScoreLayer.scoreBatch`（卖水人单分）为模拟端实现，结构上可被同一深度/专家 pipeline 替换（待办）。
 - `_agent_score_backtest.py`  **回测 有LLM/无LLM 选股效果差异**：`--theme/--codes/--asof/--topk/--fwd`，分别用 `use_llm=true/false` 打 Agent 分取 top-K，对比前向胜率与 5 日保本失败率。用法见文件头。
 
 ## 实盘选股归档（2026-09-25 新增）

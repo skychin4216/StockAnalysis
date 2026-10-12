@@ -3550,6 +3550,58 @@ def _generate_orders(ctx, node, inputs):
             "[%s] 🔺 变盘信号（涨停亢奋 %s只/%.1f%%）：动量延续，保持中性不逆向减仓"
             % (node.id, _ls.get("up"), _ls.get("up_pct")))
 
+    # ═══════════════════════════════════════════════════════════════════════════
+    # 2026-10-13 Agent 打分排序（用户：PC 端最重要，真实下单前按 Agent 分重排）
+    # 两端统一接口：PC=_agent_score_layer.score_batch / APK=AgentScoreLayer.scoreBatch。
+    # PC 题材维度 5 维打分(enrich_candidates) 即「深度/专家 multi-agent」本体；
+    # 把 DAG 复合分(sc) 与 Agent 分(total) 在批次内归一化后按 AGENT_ORDER_BLEND 合并重排，
+    # 再进入下方闸门/订单循环（max_hold 截断自然取 Agent 高分票）。
+    # 闸门：AGENT_ORDER_SCORE=on(默认,重排)/report(仅标注不改)/off(关闭)；
+    #       LLM 不可用/超时 → 优雅跳过（退回纯 DAG 分）。enrich_candidates 自带 3 日缓存，重复跑不重复烧 key。
+    # ═══════════════════════════════════════════════════════════════════════════
+    _aos = os.environ.get("AGENT_ORDER_SCORE", "on").lower()
+    if _aos in ("on", "report"):
+        try:
+            from _agent_score_layer import enrich_candidates
+            _theme = (getattr(ctx, "theme", None) or node.config.get("theme")
+                      or (inputs or {}).get("theme") or "当前热点题材")
+            _cands = [{"code": cid, "name": (cache.get(cid) or {}).get("name") or cid}
+                      for cid, _ in scored]
+            _topk = min(len(_cands), int(os.environ.get("AGENT_ORDER_TOPK", "20") or 20))
+            _sa = enrich_candidates(_theme, _cands, top_k=_topk,
+                                    use_llm=os.environ.get("AGENT_SCORE_LLM", "auto"))
+            if _sa:
+                _amap = {r["code"]: float(r.get("total") or 0.0) for r in _sa}
+                _sc_all = [s for _, s in scored]
+                _mn_s, _mx_s = min(_sc_all), max(_sc_all)
+                _mn_a, _mx_a = min(_amap.values()), max(_amap.values())
+                _sp = (_mx_s - _mn_s) or 1.0
+                _ap = (_mx_a - _mn_a) or 1.0
+                _blend = float(os.environ.get("AGENT_ORDER_BLEND", "0.25") or 0.25)
+                _new = []
+                for cid, sc in scored:
+                    a = _amap.get(cid)
+                    if a is None:
+                        _new.append((cid, sc))  # 未打分(超出 topk)保持原序
+                        continue
+                    _sn = (_sc - _mn_s) / _sp
+                    _an = (_amap[cid] - _mn_a) / _ap
+                    _new.append((cid, _sn * (1 - _blend) + _an * _blend))
+                if _aos == "report":
+                    _rank = sorted(_new, key=lambda x: -x[1])
+                    ctx.notes.append(
+                        "[%s] 🤖 Agent打分(report,blend=%.2f)：%s"
+                        % (node.id, _blend, " > ".join(
+                            "%s(%.3f)" % (c, s) for c, s in _rank[:max_hold])))
+                else:
+                    scored = sorted(_new, key=lambda x: -x[1])
+                    ctx.notes.append(
+                        "[%s] 🤖 Agent打分已并入下单排序(blend=%.2f, 打分%d/%d)"
+                        % (node.id, _blend, len(_amap), len(scored)))
+        except Exception as e:  # noqa: BLE001
+            ctx.notes.append("[%s] Agent打分排序不可用（按原 DAG 分执行）：%s"
+                             % (node.id, e))
+
     orders = []
     for cid, sc in scored:
         snaps = (cache.get(cid) or {}).get("snaps") or []
