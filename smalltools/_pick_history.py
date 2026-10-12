@@ -47,18 +47,22 @@ def sh_snapshot(cache, asof):
 
 
 def compute_fwd5(cache, code, asof):
+    """返回 (fwd5 收盘收益, 5日内是否触及保本)。保本规则见 _pick_eval（2026-10-12）。"""
+    from _pick_eval import reached_breakeven, PICK_FEE_RATE
     snaps = cache.get(code, {}).get("snaps") or []
     if len(snaps) < HORIZON + 1:
-        return None
+        return None, None
     dates = [s["date"] for s in snaps]
     i = bisect.bisect_right(dates, asof) - 1
     if i < 0 or i + HORIZON >= len(snaps):
-        return None
+        return None, None
     entry = snaps[i]["close"]
     if not entry:
-        return None
+        return None, None
     nx = snaps[i + 1: i + HORIZON + 1]
-    return nx[-1]["close"] / entry - 1.0
+    fwd = nx[-1]["close"] / entry - 1.0
+    reached = reached_breakeven(snaps, i, entry=entry, n=HORIZON, fee=PICK_FEE_RATE)
+    return fwd, reached
 
 
 def load_ledger():
@@ -100,11 +104,11 @@ def cmd_auto(args):
                 key = (date, code, period)
                 if key in seen:
                     continue
-                fwd = compute_fwd5(cache, code, asof)
+                fwd, reached = compute_fwd5(cache, code, asof)
                 if fwd is None:
                     continue
-                verdict = ("good" if fwd >= good_t else
-                           "bad" if fwd <= bad_t else "unknown")
+                # 新规则（2026-10-12）：入选后 5 交易日内最高价未触及买入价×(1+0.1%费) → 选股失败
+                verdict = "good" if reached else ("unknown" if reached is None else "bad")
                 sh = sh_snapshot(cache, asof)
                 entry = {
                     "date": date, "code": code, "name": name, "period": period,
@@ -114,6 +118,7 @@ def cmd_auto(args):
                                "sh_close": sh["close"] if sh else None,
                                "sh_chg": sh["chg"] if sh else None},
                     "fwd5": round(fwd * 100, 2),
+                    "reached": reached,
                     "verdict": verdict, "src": "auto", "note": "",
                 }
                 with open(LEDGER, "a", encoding="utf-8") as fh:
@@ -153,6 +158,8 @@ def cmd_review(args):
     print("总 %d | 好 %d(均fwd5 %.2f%%) | 差 %d(均fwd5 %.2f%%) | 未知 %d"
           % (len(sub), len(good), np.mean(fg) if fg else 0,
              len(bad), np.mean(fb) if fb else 0, len(unk)))
+    fail = [r for r in sub if r.get("reached") is False]
+    print("5日未保本(选股失败) %d 只 (%.1f%%)" % (len(fail), (len(fail) / len(sub) * 100) if sub else 0))
     print("按周期:", dict(Counter(r["period"] for r in sub)))
     if args and args.top:
         rows = sorted(sub, key=lambda r: (r["verdict"] != "good", -(r.get("fwd5") or 0)))

@@ -52,6 +52,9 @@ SRC_LIVE = "live_pick"
 
 sys.path.insert(0, HERE)
 
+from _full_cycle_backtest import load_cache  # noqa: E402
+from _pick_eval import reached_breakeven      # noqa: E402
+
 
 # --------------------------------------------------------------------------
 # K 线：kline_store 优先 + 腾讯 qfq 兜底
@@ -202,6 +205,7 @@ def cmd_sync(args):
     seen = {(r.get("date"), r.get("code"), r.get("period")) for r in ledger}
     good_t = args.good / 100.0
     bad_t = args.bad / 100.0
+    cache = load_cache()  # 仅加载一次（kline_store 较大）
 
     added = skipped = nodata = 0
     daily = {}
@@ -222,9 +226,22 @@ def cmd_sync(args):
                     if entry:
                         p["close"] = round(entry, 3)      # 顺手补全内存态
                 fwd = fwd5(secid, asof, entry)
-                verdict = ("unknown" if fwd is None else
-                           "good" if fwd >= good_t else
-                           "bad" if fwd <= bad_t else "unknown")
+                # 5 日保本判定（2026-10-12）：买入后 5 交易日最高价未触及买入价×(1+0.1%费) → 选股失败
+                reached = None
+                if entry:
+                    snaps = (cache.get(secid) or {}).get("snaps") or []
+                    dates = [s.get("date") for s in snaps]
+                    i = bisect.bisect_right(dates, asof) - 1
+                    if i >= 0:
+                        reached = reached_breakeven(snaps, i, entry=entry, n=HORIZON)
+                if fwd is None:
+                    verdict = "unknown"
+                elif reached is None:
+                    verdict = "unknown"
+                elif reached:
+                    verdict = "good"
+                else:
+                    verdict = "bad"
                 if fwd is None:
                     nodata += 1
                 ent = {
@@ -232,6 +249,7 @@ def cmd_sync(args):
                     "period": period, "usecase": p.get("src") or "",
                     "params": "", "market": {"direction": state},
                     "fwd5": None if fwd is None else round(fwd * 100, 2),
+                    "reached": reached,
                     "verdict": verdict, "src": SRC_LIVE,
                     "note": "entry=%s" % (round(entry, 2) if entry else ""),
                 }

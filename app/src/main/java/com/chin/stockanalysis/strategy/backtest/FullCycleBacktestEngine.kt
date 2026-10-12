@@ -330,6 +330,10 @@ object FullCycleBacktestEngine {
                 progress("[$period] ${st.label}(${st.key}) 样本 ${group.size} < 3，跳过拟合")
                 continue
             }
+            // 选股成败（2026-10-12）：买入后 5 交易日最高价未触及买入价×(1+0.1%费) → 选股失败
+            val reachedList = group.mapNotNull { fs ->
+                PickEval.reachedBreakeven(fs.sig.buyPrice, fs.snaps.drop(fs.buyIdx + 1).take(5), 5)
+            }
             var best: FittedParams? = null
             for (cand in grid) {
                 val rets = group.mapNotNull { fs ->
@@ -358,6 +362,8 @@ object FullCycleBacktestEngine {
                     put("wr", best.winRate)
                     put("n", best.sampleCount)
                 })
+                val failRate = if (reachedList.isNotEmpty()) reachedList.count { !it }.toDouble() / reachedList.size else 0.0
+                reportLines.appendLine("  [${st.label}] 样本${group.size} · 5日未保本(选股失败) ${"%.1f".format(failRate * 100)}%")
                 reportLines.append("\n  [${st.label} ${st.key}] 信号 ${best.sampleCount} → 持有${best.maxHoldDays}天 止盈+${best.takeProfitPct}% 止损${best.stopLossPct}%  (平均${best.avgRet.let { "%.2f".format(it) }}% 胜率${best.winRate.let { "%.1f".format(it) }}%)")
             }
         }
@@ -522,7 +528,7 @@ object FullCycleBacktestEngine {
         )
     }
 
-    private data class Outcome(val retPct: Double, val sellDate: String?, val sellPrice: Double?, val reason: String, val tProfitPct: Double)
+    private data class Outcome(val retPct: Double, val sellDate: String?, val sellPrice: Double?, val reason: String, val tProfitPct: Double, val reachedBreakeven: Boolean? = null)
 
     /** 短线：隔日卖（T+1 开盘买入 → T+2 收盘卖出，缺失则顺延） */
     private fun simulateNextday(fwd: List<Day>, entry: Double, maxHold: Int): Outcome? {

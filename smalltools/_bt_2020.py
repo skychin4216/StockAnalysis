@@ -45,6 +45,7 @@ from _pool_filters import extra_filter  # noqa: E402
 import usecase_pipeline as up  # noqa: E402
 # 维持口径（短线 成功判定）：T+1~T+N 内 ≥1.02@10min 或 ≥1.01@30min 可兑现空间
 from _maintain_caliber import caliber_check, fetch_m5, _shift, DUAL_TIERS  # noqa: E402
+from _pick_eval import PICK_FEE_RATE  # noqa: E402
 
 # 三口径 AI精选 的 take（与 APK AIPredictNode 默认一致）
 AI_TAKE = 5
@@ -133,7 +134,7 @@ def _caliber_daily_proxy(code, asof, base, win_days):
         h = s.get("high") or 0
         if h > top:
             top = h
-        if h >= base * 1.02:
+        if h >= base * (1 + PICK_FEE_RATE):
             hit = True
             if first is None:
                 first = off
@@ -171,7 +172,7 @@ ALL_TYPES = PERIODS_4 + ETF_TYPES + AMBUSH_TYPES
 # 各类型回测用的卖出规则（对齐 ambush_exit_policy / 周期网格）
 RULES = {
     "短线": dict(style="streak", streakDays=3, maBreak=8, maxHold=5, tp=0.0, sl=-5.0),
-    "中线": dict(style="hold", maxHold=12, tp=20.0, sl=-10.0, tRatio=0.4),
+    "中线": dict(style="hold", maxHold=6, tp=20.0, sl=-10.0, tRatio=0.4),
     "长线": dict(style="hold", maxHold=25, tp=30.0, sl=-12.0, tRatio=0.4),
     "ETF全景": dict(style="hold", maxHold=10, tp=8.0, sl=-5.0, tRatio=0.4),
     "全行业ETF": dict(style="hold", maxHold=10, tp=8.0, sl=-5.0, tRatio=0.4),

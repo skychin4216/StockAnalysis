@@ -267,6 +267,16 @@ python _year_backtest.py > out_year.txt
 - `_msg_responder.py`  同样补 600 秒心跳（`[心跳] 运行中 · 连续空转 n 次`）。
 - ⚠️ 遗留：`_holdings_flow_daemon.py` 仍会在"静默无触发"时被判 stale（同类误报），待同样处理。
 
+## 选股成败统一判定（2026-10-12 新增）
+- `_pick_eval.py`  **选股成败唯一判定源**（用户指令：无论短线/中线/长线/ETF，入选后 5 交易日内
+  最高价未触及「买入价×(1+0.1%费)」即判 `选股失败`）。`PICK_FEE_RATE=0.001`。
+  - `pick_failure(cache, code, asof, entry)` / `reached_breakeven(snaps, idx, entry, n=5, fee)`。
+  - **apk/exe/smalltool 共用同一口径**：Python 调 `from _pick_eval import ...`；APK 调
+    `com.chin.stockanalysis.strategy.backtest.PickEval`。已接入 `_pick_history.py`(good/bad 账本)、
+    `_pick_archive.py`、`_apk_picks.py`(reached5)、`_bt_2020.py`(维持口径阈值 2%→0.1%)、
+    `_maintain_caliber.py`(双档阈值对齐)；APK 接入 `PipelineBacktestEngine`/`SimulatedPickEngine`/
+    `FullCycleBacktestEngine`(均报告「5日未保本」失败率)。
+
 ## 实盘选股归档（2026-09-25 新增）
 - `_pick_archive.py`  把**每天真正选了什么票**完整落盘，供复盘。
   背景（实测缺口）：`_records/selected_YYYY-MM.json` 是 walk-forward **回溯**产出，不是实盘；

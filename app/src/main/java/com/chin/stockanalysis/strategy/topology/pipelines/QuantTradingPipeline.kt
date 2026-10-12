@@ -2333,12 +2333,8 @@ class GenerateOrdersNode(
                 .sortedByDescending { it.compositeScore }
                 .take(buyCap)
 
-            // ── Agent 2 产业链分标注（默认关；校准显示 20 日负 alpha，仅标注不加权）──
-            val agent2Scores = if (com.chin.stockanalysis.config.FeatureFlagManager.enableAgent2Explain) {
-                com.chin.stockanalysis.agent.pipeline.Agent2ScoreBridge.scoreBatch(
-                    context.androidContext,
-                    finalCandidates.map { it.stockCode to it.stockName })
-            } else emptyMap()
+            // ── 生成订单不使用大模型（用户 2026-10-12 指令：选股/生成订单全程无 LLM；
+            //    产业链分等如需可手动在对话框用 深度/专家/智能体 智能体二次筛选 Top3）──
 
             // 生成订单
             val snapshots = try {
@@ -2370,7 +2366,7 @@ class GenerateOrdersNode(
                     tradeDate = context.tradeDate,
                     buyPrice = buyPrice,
                     quantity = buyQty, // 半仓预算（至少1手）
-                    reason = "AI精选 rank=${pick.rank} score=${pick.compositeScore} ${pick.reason}$preSignalTag${agent2Scores[pick.stockCode]?.let { "｜产业链分=$it" } ?: ""}",
+                    reason = "AI精选 rank=${pick.rank} score=${pick.compositeScore} ${pick.reason}$preSignalTag",
                     scoreAtBuy = pick.compositeScore,
                     orderType = orderType
                 )

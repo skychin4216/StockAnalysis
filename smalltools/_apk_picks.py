@@ -172,6 +172,9 @@ def _snaps(code, store, bars=None):
     return sn or []
 
 
+from _pick_eval import reached_breakeven
+
+
 def _fwd(snaps, date, base_price, horizons=(1, 3, 5)):
     """从 date 起算未来 N 日相对 base_price 的收益%（无数据→None）。"""
     idx = None
@@ -205,6 +208,13 @@ def annotate_orders(rows, horizons=(1, 3, 5)):
         sn = _snaps(code, store, bars)
         if sn and bp > 0:
             f = _fwd(sn, r.get("trade_date"), bp, horizons)
+            # 5 日保本判定（2026-10-12）：买入后 5 交易日最高价未触及买入价×(1+0.1%费) → 选股失败
+            reached = None
+            for i, b in enumerate(sn):
+                if str(b.get("date")) == str(r.get("trade_date")):
+                    reached = reached_breakeven(sn, i, entry=bp, n=5)
+                    break
+            r["reached5"] = reached
             for n in horizons:
                 r["fwd%d" % n] = f.get(n)
         else:

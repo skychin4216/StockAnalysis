@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.strategy.backtest.PickEval
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -56,7 +57,8 @@ object SimulatedPickEngine {
         val entry: Double,
         val exit: Double = 0.0,
         val pnl: Double? = null,
-        val exitDate: String? = null
+        val exitDate: String? = null,
+        val reached5: Boolean? = null  // 买入后 5 交易日最高价是否触及买入价×(1+0.1%费)
     )
 
     // ── 工具 ──────────────────────────────────────────
@@ -95,6 +97,7 @@ object SimulatedPickEngine {
             put("src", m.src); put("score", m.score)
             put("entry", m.entry); put("exit", m.exit)
             if (m.pnl != null) put("pnl", m.pnl) else put("pnl", JSONObject.NULL)
+            if (m.reached5 != null) put("reached5", m.reached5) else put("reached5", JSONObject.NULL)
             put("exitDate", m.exitDate ?: "")
         }.toString()
 
@@ -108,7 +111,8 @@ object SimulatedPickEngine {
                 entry = j.optDouble("entry", 0.0),
                 exit = j.optDouble("exit", 0.0),
                 pnl = if (j.isNull("pnl")) null else j.optDouble("pnl"),
-                exitDate = j.optString("exitDate").ifEmpty { null }
+                exitDate = j.optString("exitDate").ifEmpty { null },
+                reached5 = if (j.isNull("reached5")) null else j.optBoolean("reached5")
             )
         } catch (_: Exception) {
             null
@@ -218,8 +222,11 @@ object SimulatedPickEngine {
             val exit = if (p.currentPrice > 0) p.currentPrice else p.avgBuyPrice
             val entry = p.avgBuyPrice
             val pnl = if (entry > 0) (exit - entry) / entry * 100 else 0.0
-            val meta = parseSim(p.notes)?.copy(exit = exit, pnl = pnl, exitDate = todayStr)
-                ?: SimMeta(src = "?", score = 0, entry = entry, exit = exit, pnl = pnl, exitDate = todayStr)
+            // 选股成败（2026-10-12）：买入后 5 交易日最高价未触及买入价×(1+0.1%费) → 选股失败
+            val future = db.dailySnapshotDao().getByCodeAfter(p.stockCode, p.buyDate, 6).sortedBy { it.date }
+            val reached = PickEval.reachedBreakeven(entry, future, 5)
+            val meta = parseSim(p.notes)?.copy(exit = exit, pnl = pnl, exitDate = todayStr, reached5 = reached)
+                ?: SimMeta(src = "?", score = 0, entry = entry, exit = exit, pnl = pnl, exitDate = todayStr, reached5 = reached)
             db.realPositionDao().updatePosition(
                 p.id, p.quantity, p.avgBuyPrice, p.stockName, p.sector, packNotes(meta), p.isCore, System.currentTimeMillis()
             )
@@ -237,8 +244,9 @@ object SimulatedPickEngine {
         if (exited.isEmpty()) return@withContext "📈 模拟精选：暂无到期记录"
         val avg = exited.mapNotNull { it.pnl }.average()
         val win = exited.count { (it.pnl ?: 0.0) > 0 }
+        val failed = exited.count { it.reached5 == false }
         val src = exited.first().src
-        "📈 模拟精选($src) 累计${exited.size}只 · 5日均${"%+.2f".format(avg)}% · 胜率${win * 100 / exited.size}%"
+        "📈 模拟精选($src) 累计${exited.size}只 · 5日均${"%+.2f".format(avg)}% · 胜率${win * 100 / exited.size}% · 5日未保本${failed}只"
     }
 
     /**
