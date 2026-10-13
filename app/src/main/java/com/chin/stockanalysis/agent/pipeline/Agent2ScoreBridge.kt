@@ -24,26 +24,41 @@ import kotlin.coroutines.resume
 object Agent2ScoreBridge {
     private const val TAG = "Agent2ScoreBridge"
 
+    // 2026-10-14：**7 个智能体联合打分**（不再只看卖水人）。
+    // 卖水人 1 个 + 非卖水人 6 个：隐形冠军BOM / 产能壁垒 / 业绩兑现 / 控盘时机 /
+    // 题材生命周期 / 入场时机。权重与 PC `smalltools/_agent_score_layer.py` DIMENSIONS 对齐
+    // （卖水人0.225 / 隐形冠军0.27 / 产能壁垒0.135 / 业绩兑现0.135 / 控盘时机0.135 / 题材周期0.10）。
+    // 一次调用同时输出 7 个分项，避免 7 倍 LLM 配额消耗。
+    private val AGENT_WEIGHTS = linkedMapOf(
+        "shovel" to 0.225,        // 卖水人
+        "hiddenChampion" to 0.27, // 非卖水人：隐形冠军 BOM 节点
+        "moat" to 0.135,          // 非卖水人：产能壁垒
+        "earnings" to 0.135,      // 非卖水人：业绩兑现度
+        "mainforce" to 0.135,     // 非卖水人：控盘时机（主力阶段）
+        "themeCycle" to 0.10      // 非卖水人：题材生命周期
+    )
+
     // 与 skills_config.json · pipeline_agent_2.systemPrompt 同义（精简版，需同步维护）
     private val SYSTEM_PROMPT = """
-你是产业链卖水人选股法智能体，职责是 BOM 逆向拆解、上游卡位壁垒量化。你是唯一拥有加分权重的核心智能体。
+你是产业链选股多智能体打分器，由 7 个智能体联合给出分项（每个 0-100）：
 
-产业链层级优先级：核心材料 ＞ 封装耗材 ＞ 自研晶片 ＞ 终端模组
-注意：企业归类应基于实时产业情报动态判断，不使用固定归类模板。
+【卖水人】(shovel)：BOM 逆向拆解、上游卡位壁垒量化。
+  产业链层级优先级：核心材料 ＞ 封装耗材 ＞ 自研晶片 ＞ 终端模组；企业归类基于实时产业情报动态判断。
+  认证周期(0-25) + 产能壁垒(0-25) + 下游覆盖(0-25) + 不可替代性(0-25)；
+  代工微利扣分、自有产线高定价权加分；供需紧缺赛道加分；多环节壁垒共振 +5；
+  海外大厂批量供货 +15 / 仅样品验证 +5；近6月大行 Buy 评级且目标价溢价≥20% +12。
 
-打分规则（总分 0-100 封顶）：
-1. 认证周期（0-25）：认证周期越长，壁垒越高
-2. 产能壁垒（0-25）：产能扩张难度越大，壁垒越高
-3. 下游覆盖（0-25）：下游客户覆盖越广，定价权越强
-4. 不可替代性（0-25）：产品不可替代性越强，分数越高
-5. 经营模式调整：代工微利模式扣分，自有产线高定价权加分
-6. 供需紧缺赛道额外加分
-7. 多环节壁垒共振叠加 +5 分
-8. 海外大厂批量供货 +15 分，仅样品验证供货 +5 分
-9. 近 6 个月高盛/摩根大通/摩根士丹利/美银美林出具 Buy 买入评级且目标价溢价 ≥20% +12 分
-10. 业绩兑现度（0-15）：题材涨价/景气是否真实转化为财报利润。已规模化供货且财报体现→高分；仅验证阶段→低分。
+【非卖水人 · 隐形冠军BOM节点】(hiddenChampion)：细分环节绝对龙头、BOM 中不可替代的小节点。
+【非卖水人 · 产能壁垒】(moat)：产能扩张难度、认证/设备/资金门槛。
+【非卖水人 · 业绩兑现】(earnings)：题材涨价/景气是否真实转化为财报利润（0-15 量级换算到 0-100）。
+【非卖水人 · 控盘时机】(mainforce)：主力阶段（洗盘/拉升/出货）、量价配合的入场时机。
+【非卖水人 · 题材生命周期】(themeCycle)：题材叙事所处阶段（0=酝酿 … 10=高潮/退潮）；越高越接近题材顶。
+【非卖水人 · 入场时机闸】(entryTiming)：是否宜入场，取 "ok"/"warn"/"block"。
 
-只输出 JSON：{"totalScore": 0-100, "barrierLevel": "高/中/低", "passed": true}
+只输出 JSON（7 个分项都要有）：
+{"shovel":0-100,"hiddenChampion":0-100,"moat":0-100,"earnings":0-100,
+ "mainforce":0-100,"themeCycle":0-100,"entryTiming":"ok|warn|block",
+ "barrierLevel":"高/中/低"}
 """.trimIndent()
 
     /** 对单只票打产业链分（0-100）；任何失败返回 null（调用方应 no-op）。 */
@@ -79,11 +94,35 @@ object Agent2ScoreBridge {
         return out
     }
 
+    /**
+     * 7 个智能体加权融合：卖水人 + 6 个非卖水人（权重见 AGENT_WEIGHTS）。
+     * 兼容旧格式（只有 totalScore 时直接采用）。
+     * 入场时机闸 entryTiming=block 时扣 15 分、warn 扣 5 分（与 PC 硬闸语义一致）。
+     */
     private fun parseTotal(text: String): Int? {
         val json = extractJson(text) ?: return null
         return try {
-            val v = json.optInt("totalScore", -1)
-            if (v in 0..100) v else null
+            if (json.has("totalScore")) {
+                val v = json.optInt("totalScore", -1)
+                if (v in 0..100) return v
+            }
+            var sum = 0.0
+            var wsum = 0.0
+            for ((k, w) in AGENT_WEIGHTS) {
+                if (!json.has(k)) continue
+                val v = json.optDouble(k, -1.0)
+                if (v < 0) continue
+                sum += v * w
+                wsum += w
+            }
+            if (wsum <= 0) return null
+            var total = sum / wsum
+            // 入场时机闸（非卖水人第 6 个）：block 重扣、warn 轻扣
+            when (json.optString("entryTiming", "")) {
+                "block" -> total -= 15.0
+                "warn" -> total -= 5.0
+            }
+            total.coerceIn(0.0, 100.0).toInt()
         } catch (_: Exception) {
             null
         }

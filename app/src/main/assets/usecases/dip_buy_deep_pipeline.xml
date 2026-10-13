@@ -51,6 +51,19 @@
         <param name="strategyText" value="深跌档抄底 dip_buy_deep: 大盘恐慌门控下 → 前期热门(前60日涨幅前35%)∩自身连跌≥8且缩量、或连跌≥9(免缩量) 的跌透龙头；持≤3工作日卖出 tp+4%/sl-2.5%（用户实证：连跌8/9天+热门 胜率高，博超跌反弹不留做T）" />
       </config>
     </Node>
+
+    <!-- 直达生成订单；directField=signal_today 走保送通道，跳过趋势/形态/口诀拦截
+         （抄底票=深回调+缩量，正是短线圈否决项，不 bypass 会被全拦） -->
+    <Node id="n_dip_orders" name="深跌抄底买入订单生成" module="generate_orders">
+      <config>
+        <param name="sourceNode" value="n_dip_exit" />
+        <param name="directField" value="signal_today" />
+        <param name="maxHoldings" value="5" />
+        <param name="orderType" value="ShortTermQuant" />
+        <param name="totalCapRatio" value="10" />
+        <param name="singlePositionRatio" value="3" />
+      </config>
+    </Node>
   </NodeList>
 
   <Links>
@@ -64,6 +77,12 @@
       <SourceNodeId>n_dip_signal</SourceNodeId>
       <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_dip_exit</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_dip_exit</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_dip_orders</TargetNodeId>
       <TargetPortId>0</TargetPortId>
     </Link>
   </Links>

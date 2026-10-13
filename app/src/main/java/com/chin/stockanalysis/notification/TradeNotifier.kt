@@ -285,6 +285,14 @@ object TradeNotifier {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                     putExtra(com.chin.stockanalysis.strategy.trade.TradeResultActivity.EXTRA_USECASE, "signal_ttrade")
                 }
+            } else if (kind != KIND_SIGNAL) {
+                // 2026-10-14 用户需求：自主决策等信息类通知点击后打开**独立详情界面**展示全文，
+                // 不再跳进 App 主界面（与做T结果界面同一套「开界面不进 App」的模式）。
+                Intent(ctx, PushDetailActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    putExtra(PushDetailActivity.EXTRA_TITLE, title)
+                    putExtra(PushDetailActivity.EXTRA_BODY, body)
+                }
             } else {
                 Intent(ctx, com.chin.stockanalysis.ui.MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP

@@ -68,14 +68,15 @@ class TTradeWorkbenchFragment : Fragment() {
             val byAccount = loadHoldingsByAccount()
             TPlanCache.load(requireContext())   // 做T 低吸/高抛 区间（PC 推送）
             // 低吸/高抛/振幅：优先 PC 推送区间；无推送时用本地 K 线推算（口径同 _t_range.py）
-            val rangeMap = HashMap<String, Triple<Double, Double, Double>>()
+            val rangeMap = HashMap<String, TRange>()
             for ((_, positions) in byAccount) {
                 for (p in positions) {
                     val cached = TPlanCache.pairFor(p.stockCode)
                     if (cached != null) {
+                        // PC 推送的是 [低, 高] 端点 → 同样切成低吸档(下半部)/高抛档(上半部)
                         val cur0 = if (p.currentPrice > 0) p.currentPrice else cached.second
                         val amp = if (cur0 > 0) (cached.second - cached.first) / cur0 * 100 else 0.0
-                        rangeMap[p.stockCode] = Triple(cached.first, cached.second, amp)
+                        rangeMap[p.stockCode] = TRange.of(cached.first, cached.second, amp)
                     } else {
                         localTRange(p.stockCode)?.let { rangeMap[p.stockCode] = it }
                     }
@@ -96,10 +97,11 @@ class TTradeWorkbenchFragment : Fragment() {
     /**
      * 本地 K 线推算次日做T区间（TPlanCache 无 PC 推送时兜底，保证低吸/高抛/振幅列有数）。
      * 口径同 PC `smalltools/_t_range.py`：近20日振幅**中位数** + 非对称分配
-     * up_share=(high-open)/(high-low)，以最新收盘为基准展开高低点。
-     * @return (低吸, 高抛, 振幅%)
+     * up_share=(high-open)/(high-low)，以最新收盘为基准展开 [pred_low, pred_high]；
+     * 再按 `_t_range.tiers()` 切成 **低吸档(下半部) / 高抛档(上半部)**，两者不重叠。
+     * 并把预测区间约束在近20日实际高低点附近（±5%），避免算出脱离近期价格的范围。
      */
-    private suspend fun localTRange(code: String): Triple<Double, Double, Double>? {
+    private suspend fun localTRange(code: String): TRange? {
         return try {
             val db = StockDatabase.getInstance(requireContext())
             val snaps = db.dailySnapshotDao().getByCode(code, 21)
@@ -110,19 +112,42 @@ class TTradeWorkbenchFragment : Fragment() {
                 val prev = snaps[i - 1].close
                 val h = snaps[i].high; val l = snaps[i].low; val o = snaps[i].open
                 if (prev <= 0 || h <= 0 || l <= 0) continue
-                amps.add((h - l) / prev)
+                amps.add((h - l) / prev * 100)
                 if (h > l) { upSum += (h - o) / (h - l); upN++ }
             }
             if (amps.isEmpty()) return null
             amps.sort()
-            val med = amps[amps.size / 2]
-            val upShare = if (upN > 0) (upSum / upN).coerceIn(0.15, 0.85) else 0.5
+            val amp = amps[amps.size / 2]                       // 振幅中位数(%)
+            val up = if (upN > 0) (upSum / upN).coerceIn(0.15, 0.85) else 0.5
             val base = snaps.last().close
             if (base <= 0) return null
-            val high = base * (1 + med * upShare)
-            val low = base * (1 - med * (1 - upShare))
-            Triple(low, high, med * 100)
+            var pLow = base * (1 - amp * (1 - up) / 100)
+            var pHigh = base * (1 + amp * up / 100)
+            // 约束在近20日实际高低点附近（±5%），保证在近期价格上下浮动
+            val w = snaps.takeLast(20)
+            val lo20 = w.minOf { it.low }; val hi20 = w.maxOf { it.high }
+            if (lo20 > 0 && hi20 > 0) {
+                val floor = lo20 * 0.95; val ceil = hi20 * 1.05
+                pLow = pLow.coerceIn(floor, ceil)
+                pHigh = pHigh.coerceIn(floor, ceil)
+                if (pHigh <= pLow) { pLow = base * 0.98; pHigh = base * 1.02 }
+            }
+            TRange.of(pLow, pHigh, amp)
         } catch (_: Exception) { null }
+    }
+
+    /** 做T区间：低吸档/高抛档各是一段范围（非单点），中点分界、互不重叠。 */
+    private data class TRange(
+        val buyLo: Double, val buyHi: Double,     // 低吸区间（下半部）
+        val sellLo: Double, val sellHi: Double,   // 高抛区间（上半部）
+        val amp: Double                            // 预期振幅%
+    ) {
+        companion object {
+            fun of(pLow: Double, pHigh: Double, amp: Double): TRange {
+                val mid = (pLow + pHigh) / 2
+                return TRange(pLow, mid, mid, pHigh, amp)
+            }
+        }
     }
 
     private fun accountList(): List<Pair<String, String>> {
@@ -232,7 +257,7 @@ class TTradeWorkbenchFragment : Fragment() {
         container: LinearLayout,
         byAccount: List<Pair<String, List<RealPositionEntity>>>,
         sel: List<String>, tt: List<String>, un: List<String>,
-        rangeMap: Map<String, Triple<Double, Double, Double>>,
+        rangeMap: Map<String, TRange>,
         extraMap: Map<String, String>
     ) {
         container.removeAllViews()
@@ -269,16 +294,17 @@ class TTradeWorkbenchFragment : Fragment() {
                 ).joinToString("\n")
                 // 持仓/成本/现价/盈亏% 来自实仓；低吸/高抛/振幅% 来自 rangeMap（PC推送优先，否则本地K线推算）
                 val rg = rangeMap[p.stockCode]
-                val low = rg?.first; val high = rg?.second
-                val cur = if (p.currentPrice > 0) p.currentPrice else (high ?: p.avgBuyPrice)
+                val cur = if (p.currentPrice > 0) p.currentPrice else (rg?.sellHi ?: p.avgBuyPrice)
                 val pnlPct = if (p.avgBuyPrice > 0) (cur - p.avgBuyPrice) / p.avgBuyPrice * 100 else 0.0
-                val amp = rg?.third ?: 0.0
+                val amp = rg?.amp ?: 0.0
+                val lowText = if (rg != null) "%.2f~%.2f".format(rg.buyLo, rg.buyHi) else "—"
+                val highText = if (rg != null) "%.2f~%.2f".format(rg.sellLo, rg.sellHi) else "—"
                 container.addView(overviewRow(name, p.stockCode, listOf(
                     ttCell,
                     "${p.quantity}", fmt2(p.avgBuyPrice), fmt2(cur),
                     "%.2f".format(pnlPct),
-                    if (low != null) fmt2(low) else "—",
-                    if (high != null) fmt2(high) else "—",
+                    lowText,
+                    highText,
                     if (amp > 0) "%.1f".format(amp) else "—",
                     fullParamsOf(params, extraMap[p.stockCode]), paramNote(fullParamsOf(params, extraMap[p.stockCode]))
                 )))

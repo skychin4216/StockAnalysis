@@ -499,7 +499,7 @@
             android:id="@+id/tvAgent2SectionHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="▶ 产业链打分标注（Agent 2 卖水人）"
+            android:text="▶ 产业链打分标注（卖水人）"
             android:textSize="16sp"
             android:textStyle="bold"
             android:padding="8dp"
