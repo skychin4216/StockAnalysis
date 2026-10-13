@@ -804,6 +804,17 @@ class QuantWorkbenchFragment : Fragment() {
     /** 回到周期视图（原 ensurePeriodView 语义） */
     private fun ensurePeriodView() { setViewMode(0) }
 
+    /** 顶部 ⟳：重跑当前 做T(1) / 解套(2) 页的信号与做T区间；其它视图无操作。 */
+    private fun refreshCurrentTradeTab() {
+        when (tradeMode) {
+            1 -> (childFragmentManager.findFragmentByTag("ttrade_overview")
+                    as? com.chin.stockanalysis.strategy.trade.TTradeWorkbenchFragment)?.refresh()
+            2 -> (childFragmentManager.findFragmentByTag("unwind_overview")
+                    as? com.chin.stockanalysis.strategy.trade.UnwindWorkbenchFragment)?.refresh()
+            else -> { /* 其它视图无需刷新 */ }
+        }
+    }
+
     private fun buildUI() {
         // ── 行1：选股 + 同步 + 交易日 + 仅主板（2026-09-16 用户需求：共占一行，行数从 4 收敛到 2）──
         // 2026-09-11：按钮由整行填充的「🚀 一键建仓」改为固定 32dp 圆形「建仓」。
@@ -931,6 +942,14 @@ class QuantWorkbenchFragment : Fragment() {
                 setOnCheckedChangeListener { _, checked ->
                     QuantWorkbenchState.mainBoardOnly = checked
                 }
+            })
+            // 2026-10-14 用户需求：刷新图标移到「交易日 / 仅主板」之后（原在各账户行内），
+            // 点击重跑当前 做T/解套 页的信号与做T区间。
+            addView(TextView(requireContext()).apply {
+                text = "⟳"; textSize = 18f; setTextColor(Color.parseColor("#1565C0"))
+                gravity = android.view.Gravity.CENTER
+                setPadding(dp(10), 0, dp(6), 0); isClickable = true
+                setOnClickListener { refreshCurrentTradeTab() }
             })
             // 2026-10-11 用户需求：行2「仅主板」右侧增加「一键建仓」，
             // 点击执行 三周期 + ETF全景 共 4 个 usecase（结果并入聚合结果窗）。
