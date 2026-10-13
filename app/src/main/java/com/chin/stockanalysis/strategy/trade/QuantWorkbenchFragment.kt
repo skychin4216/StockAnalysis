@@ -244,6 +244,17 @@ class QuantWorkbenchFragment : Fragment() {
 
     /** 最近一次信号运行（usecaseId → 时间 + 信号行），供历史 tab 展示 */
     private val recentRuns = mutableMapOf<String, Pair<Long, List<String>>>()
+    /** 最近一次「通过三级门槛」的保留信号行（usecaseId → 行），供 执行 面板 / 通知跳转展示 */
+    private val lastKeptLines = mutableMapOf<String, List<String>>()
+    /** 执行面板的结果容器 / 状态条（buildTradeView 时赋值，指向当前展示的 usecase） */
+    private var tradeExecResults: LinearLayout? = null
+    private var tradeExecStatus: TextView? = null
+    private var tradeSeg: RadioGroup? = null
+    private var tradeRbExec: RadioButton? = null
+    private var tradeRbRef: RadioButton? = null
+    private var tradeUsecase: String? = null
+    /** 通知跳转需直接展示执行结果时置位；buildTradeView 据此默认切到「执行」子页 */
+    private var pendingExecShowUsecase: String? = null
 
     private fun r(s: String, pat: String): String? = Regex(pat).find(s)?.groupValues?.getOrNull(1)
 
@@ -311,13 +322,23 @@ class QuantWorkbenchFragment : Fragment() {
             textSize = 11f; setTextColor(Color.parseColor("#555555")); setLineSpacing(3f, 1.0f)
             setPadding(dp(2), dp(4), 0, dp(4))
         }
+        tradeExecStatus = statusTv
+        val resultsBox = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(4), dp(6), dp(4))
+            setBackgroundColor(Color.WHITE)
+            val d = GradientDrawable(); d.cornerRadius = dp(8).toFloat(); d.setStroke(1, Color.parseColor("#E0E0E0")); background = d
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.setMargins(0, dp(4), 0, 0); layoutParams = lp
+            visibility = View.GONE
+        }
+        tradeExecResults = resultsBox
         val execBtn = TextView(ctx).apply {
             text = "▶ 执行"; textSize = 11f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE; cornerRadius = dp(10).toFloat(); setColor(Color.parseColor(accent))
             }
             setPadding(dp(14), dp(4), dp(14), dp(4))
-            setOnClickListener { runTradeImplement(usecaseId, statusTv) }
+            setOnClickListener { onExecuteTrade(usecaseId) }
         }
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(12)); setBackgroundColor(Color.parseColor("#F5F6FA"))
@@ -328,8 +349,64 @@ class QuantWorkbenchFragment : Fragment() {
             addView(execBtn)
         })
         root.addView(statusTv)
-        statusTv.text = "点击「执行」按 大盘→板块→个股 三级门槛生成${if (isTt) "做T" else "解套"}信号（仅内部引用，不展示明细）"
+        root.addView(resultsBox)
+        // 若已有上一次运行结果（如通知跳转），直接展示
+        renderExecResults(usecaseId)
+        statusTv.text = "点击「执行」按 大盘→板块→个股 三级门槛生成${if (isTt) "做T" else "解套"}信号并展示结果"
         return root
+    }
+
+    /** 执行：切到「执行」子页并跑信号，结果直接内联展示（不再只推通知）。 */
+    private fun onExecuteTrade(usecaseId: String) {
+        switchToExec()
+        val st = tradeExecStatus
+        st?.text = "执行中…"
+        runTradeImplement(usecaseId, st)
+    }
+
+    private fun switchToExec() {
+        val seg = tradeSeg; val rb = tradeRbExec
+        if (seg != null && rb != null) seg.check(rb.id)
+    }
+
+    /** 把最近一次执行结果渲染到「执行」子页的结果容器。 */
+    private fun renderExecResults(usecaseId: String) {
+        val box = tradeExecResults ?: return
+        val lines = lastKeptLines[usecaseId] ?: recentRuns[usecaseId]?.second ?: emptyList()
+        box.removeAllViews()
+        if (lines.isEmpty()) { box.visibility = View.GONE; return }
+        box.visibility = View.VISIBLE
+        val parsed = parseSignals(lines)
+        if (parsed.isEmpty()) {
+            box.addView(TextView(requireContext()).apply {
+                text = "（无命中信号 / 全部被三级门槛排除）"; textSize = 11f
+                setTextColor(Color.parseColor("#999999")); setPadding(dp(8), dp(6), dp(8), dp(6))
+            })
+            return
+        }
+        parsed.forEach { (bare, tri) -> box.addView(buildExecRow(tri.first, bare, tri.second, tri.third)) }
+    }
+
+    /** 执行结果单行：名称(代码) + 指标 + 结论。 */
+    private fun buildExecRow(name: String, bare: String, metrics: String, verdict: String): LinearLayout {
+        val ctx = requireContext()
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(6), dp(8), dp(6))
+            setBackgroundColor(Color.parseColor("#F7F9FC"))
+            val d = GradientDrawable(); d.cornerRadius = dp(6).toFloat(); d.setStroke(1, Color.parseColor("#E3E8EF")); background = d
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.setMargins(0, dp(2), 0, dp(2)); layoutParams = lp
+        }
+        row.addView(TextView(ctx).apply {
+            text = "$name ($bare)"; textSize = 12.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121"))
+        })
+        if (metrics.isNotBlank()) row.addView(TextView(ctx).apply {
+            text = metrics; textSize = 11f; setTextColor(Color.parseColor("#555555")); setPadding(0, dp(2), 0, 0)
+        })
+        if (verdict.isNotBlank()) row.addView(TextView(ctx).apply {
+            text = verdict; textSize = 11.5f; setTextColor(Color.parseColor("#1565C0")); setPadding(0, dp(2), 0, 0)
+        })
+        return row
     }
 
     /**
@@ -344,11 +421,14 @@ class QuantWorkbenchFragment : Fragment() {
             orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(6), dp(8), dp(6))
         }
         val execPanel = buildTradeSignalPanel(usecaseId, accent)
-        val refPanel = buildReferenceAccountPanel(isTt, accent)
+        val refPanel = buildReferenceAccountPanel(usecaseId, isTt, accent)
         val seg = RadioGroup(ctx).apply { orientation = RadioGroup.HORIZONTAL }
         val rbExec = RadioButton(ctx).apply { text = "执行"; textSize = 12f; setPadding(dp(14), dp(2), dp(14), dp(2)) }
-        val rbRef = RadioButton(ctx).apply { text = "参考账户"; textSize = 12f; setPadding(dp(14), dp(2), dp(14), dp(2)) }
-        rbExec.isChecked = true
+        val rbRef = RadioButton(ctx).apply { text = "账户(持仓)"; textSize = 12f; setPadding(dp(14), dp(2), dp(14), dp(2)) }
+        // 默认展示「账户(持仓)」；通知跳转需直接看结果时，默认切到「执行」子页
+        val defaultRef = pendingExecShowUsecase != usecaseId
+        rbRef.isChecked = defaultRef
+        rbExec.isChecked = !defaultRef
         seg.addView(rbExec); seg.addView(rbRef)
         seg.setOnCheckedChangeListener { _, id ->
             val showRef = id == rbRef.id
@@ -358,7 +438,15 @@ class QuantWorkbenchFragment : Fragment() {
         root.addView(seg)
         root.addView(execPanel)
         root.addView(refPanel)
-        refPanel.visibility = View.GONE
+        refPanel.visibility = if (defaultRef) View.VISIBLE else View.GONE
+        execPanel.visibility = if (defaultRef) View.GONE else View.VISIBLE
+        // 记录引用，供刷新 / 通知跳转切换子页
+        tradeSeg = seg; tradeRbExec = rbExec; tradeRbRef = rbRef; tradeUsecase = usecaseId
+        if (!defaultRef) {
+            // 通知跳转：直接展示上一次执行结果
+            renderExecResults(usecaseId)
+            pendingExecShowUsecase = null
+        }
         return ScrollView(ctx).apply {
             isFillViewport = true
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT)
@@ -370,7 +458,7 @@ class QuantWorkbenchFragment : Fragment() {
      * 「参考账户」子页：按账户分组（apk精选=main / pc精选=quant_auto / ID1…），
      * 每个账户一行 = 账户名 + 成功率 + 刷新图标 + 执行钮；执行后结果直接在本页 UI 内展示。
      */
-    private fun buildReferenceAccountPanel(isTt: Boolean, accent: String): LinearLayout {
+    private fun buildReferenceAccountPanel(usecaseId: String, isTt: Boolean, accent: String): LinearLayout {
         val ctx = requireContext()
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(12)); setBackgroundColor(Color.parseColor("#F5F6FA"))
@@ -378,12 +466,27 @@ class QuantWorkbenchFragment : Fragment() {
         val statusTv = TextView(ctx).apply { textSize = 11f; setTextColor(Color.parseColor("#555555")); setLineSpacing(3f, 1.0f); setPadding(dp(2), dp(4), 0, dp(4)) }
         val tsTv = TextView(ctx).apply { textSize = 10f; setTextColor(Color.parseColor("#999999")); setPadding(dp(2), 0, 0, dp(4)) }
         val listContainer = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; id = View.generateViewId(); setPadding(0, dp(4), 0, 0) }
-        val execAllBtn = makeRefExecBtn(ctx, accent, "▶ 执行全部") { refreshReferenceAccounts(listContainer, isTt, statusTv, tsTv) }
-        root.addView(headerRow(ctx, if (isTt) "参考账户 · 做T计划" else "参考账户 · 解套参考", execAllBtn))
+        // 头行：账户(持仓) | 执行(跳转子页) | 成功率(列标) | ⟳刷新(跑执行并展示结果)
+        val execJumpBtn = makeRefExecBtn(ctx, accent, "执行") { switchToExec() }
+        val rateLabel = TextView(ctx).apply { text = "成功率"; textSize = 10.5f; setTextColor(Color.parseColor("#999999")); setPadding(dp(8), 0, dp(4), 0) }
+        val refreshIcon = TextView(ctx).apply {
+            text = "⟳"; textSize = 18f; setTextColor(Color.parseColor("#1565C0")); gravity = Gravity.CENTER
+            setPadding(dp(10), 0, dp(6), 0); isClickable = true
+            setOnClickListener { onExecuteTrade(usecaseId) }
+        }
+        val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        head.addView(TextView(ctx).apply {
+            text = if (isTt) "账户(持仓) · 做T计划" else "账户(持仓) · 解套参考"
+            textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121"))
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(execJumpBtn)
+        head.addView(rateLabel)
+        head.addView(refreshIcon)
+        root.addView(head)
         root.addView(statusTv)
         root.addView(tsTv)
         root.addView(listContainer)
-        refreshReferenceAccounts(listContainer, isTt, statusTv, tsTv)
+        refreshReferenceAccounts(listContainer, isTt, statusTv, tsTv, usecaseId)
         return root
     }
 
@@ -410,7 +513,7 @@ class QuantWorkbenchFragment : Fragment() {
     }
 
     /** 按账户分组渲染参考账户（IO 读库 + TPlanCache），每个账户一块。 */
-    private fun refreshReferenceAccounts(list: LinearLayout, isTt: Boolean, statusTv: TextView, tsTv: TextView) {
+    private fun refreshReferenceAccounts(list: LinearLayout, isTt: Boolean, statusTv: TextView, tsTv: TextView, usecaseId: String) {
         list.removeAllViews()
         list.addView(loadingTv(requireContext(), "读取中…"))
         lifecycleScope.launch(Dispatchers.IO) {
@@ -424,7 +527,7 @@ class QuantWorkbenchFragment : Fragment() {
                 if (accounts.isEmpty()) {
                     list.addView(loadingTv(requireContext(), "（暂无实仓，先到「账户」录入持仓）"))
                 } else {
-                    accounts.forEach { (accId, ps) -> list.addView(buildAccountBlock(accId, ps, isTt)) }
+                    accounts.forEach { (accId, ps) -> list.addView(buildAccountBlock(accId, ps, isTt, usecaseId)) }
                 }
                 val tss = if (ts > 0) java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ts)) else "无"
                 tsTv.text = "数据时间：$tss（来源：今日做T计划推送，执行/刷新重新读取）"
@@ -433,8 +536,8 @@ class QuantWorkbenchFragment : Fragment() {
         }
     }
 
-    /** 单账户块：头部（账户名 + 成功率 + 刷新图标 + 执行）+ 结果区（执行后展开）。 */
-    private fun buildAccountBlock(accId: String, positions: List<RealPositionEntity>, isTt: Boolean): LinearLayout {
+    /** 单账户块：头部（账户名 + 成功率 + 刷新图标 + 执行）+ 结果区（展示参考计划）。 */
+    private fun buildAccountBlock(accId: String, positions: List<RealPositionEntity>, isTt: Boolean, usecaseId: String): LinearLayout {
         val ctx = requireContext()
         val btnColor = if (isTt) "#6A1B9A" else "#00838F"
         val block = LinearLayout(ctx).apply {
@@ -445,12 +548,13 @@ class QuantWorkbenchFragment : Fragment() {
         val name = accountDisplayName(accId)
         val results = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(4), 0, 0) }
         val rateTv = TextView(ctx).apply { text = "成功率 —"; textSize = 11f; setTextColor(Color.parseColor("#2E7D32")); setPadding(dp(2), dp(2), dp(4), dp(2)) }
+        // 刷新图标 / 执行按钮：跑信号并把结果展示到「执行」子页（互斥子页自动切换）
         val refreshIcon = TextView(ctx).apply {
             text = "⟳"; textSize = 16f; setTextColor(Color.parseColor("#1565C0")); gravity = Gravity.CENTER
             setPadding(dp(8), 0, dp(4), 0); isClickable = true
-            setOnClickListener { runAccountPlan(results, positions, isTt) }
+            setOnClickListener { onExecuteTrade(usecaseId) }
         }
-        val execBtn = makeRefExecBtn(ctx, btnColor, "执行") { runAccountPlan(results, positions, isTt) }
+        val execBtn = makeRefExecBtn(ctx, btnColor, "执行") { onExecuteTrade(usecaseId) }
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
         head.addView(TextView(ctx).apply { text = name; textSize = 12.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121")) },
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -588,7 +692,7 @@ class QuantWorkbenchFragment : Fragment() {
      * ② 板块：持仓所属行业/概念板块近5日表现（EastMoneyHotSectorSource 缓存）。弱势板块(5日<-3%)持仓 → 排除其信号。
      * ③ 个股：跑 signal_ttrade / signal_unwind，仅保留通过 ① ② 的持仓信号，推通知 + 落库（统计准确率）。
      */
-    private fun runTradeImplement(usecaseId: String, statusTv: TextView) {
+    private fun runTradeImplement(usecaseId: String, statusTv: TextView? = null) {
         lifecycleScope.launch(Dispatchers.IO) {
             val ctx = requireContext()
             val isTt = usecaseId == "signal_ttrade"
@@ -604,8 +708,10 @@ class QuantWorkbenchFragment : Fragment() {
                 else "大盘可操作(上证20日 ${"%.1f".format(sh20)}%)"
             if (marketBlock) {
                 withContext(Dispatchers.Main) {
-                    statusTv.text = "⚠ $marketNote → 本周期不做${if (isTt) "做T" else "解套"}"
+                    statusTv?.text = "⚠ $marketNote → 本周期不做${if (isTt) "做T" else "解套"}"
                     recentRuns[usecaseId] = System.currentTimeMillis() to emptyList()
+                    lastKeptLines[usecaseId] = emptyList()
+                    renderExecResults(usecaseId)
                 }
                 return@launch
             }
@@ -641,6 +747,7 @@ class QuantWorkbenchFragment : Fragment() {
                 if (cm == null) true else cm.groupValues[1].replace(Regex("^[a-z]{2}"), "") !in weakBare
             }
             recentRuns[usecaseId] = System.currentTimeMillis() to sigLines
+            lastKeptLines[usecaseId] = keptLines
             if (isTt && keptLines.isNotEmpty()) notifyTSignals(keptLines)
             val keptMap = parseSignals(keptLines)
             // 解套信号运行即落库到 t_unwind_records（虚拟跟随 SIM），供统计真实准确率
@@ -673,8 +780,10 @@ class QuantWorkbenchFragment : Fragment() {
                 val total = parseSignals(sigLines).size
                 val kept = keptMap.size
                 val sectorNote = if (weakBare.isEmpty()) "板块无弱势" else "板块弱[$weakSecNames] 排除${weakBare.size}只"
-                statusTv.text = "✓ ${if (isTt) "做T" else "解套"}信号：$marketNote ｜ $sectorNote ｜ 命中 $kept/$total 条" +
+                statusTv?.text = "✓ ${if (isTt) "做T" else "解套"}信号：$marketNote ｜ $sectorNote ｜ 命中 $kept/$total 条" +
                         if (isTt && kept > 0) "（已推通知）" else ""
+                // 执行结果直接内联展示（不再只推通知）
+                renderExecResults(usecaseId)
             }
         }
     }
@@ -1480,7 +1589,15 @@ class QuantWorkbenchFragment : Fragment() {
             // 2026-10-12：通知点击 → 切换顶部视图模式（0选股/1做T/2解套/3回测/4SSA/5统计）
             "SWITCH_TRADE_MODE" -> {
                 val m = period ?: 0
-                if (m in 0..7) setViewMode(m)  // 7=通知（内联）
+                if (m in 0..7) {
+                    // 通知跳转做T/解套：直接默认打开「执行」子页并渲染上一次结果
+                    pendingExecShowUsecase = when (m) {
+                        1 -> "signal_ttrade"
+                        2 -> "signal_unwind"
+                        else -> null
+                    }
+                    setViewMode(m)  // 7=通知（内联）
+                }
             }
             else -> { /* ignore */ }
         }
