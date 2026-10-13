@@ -309,16 +309,12 @@ class QuantWorkbenchFragment : Fragment() {
     /**
      * 做T / 解套 执行面板（2026-10-13 二次收敛）。
      * 不再展示「大盘偏离卡 / 信号账户表 / 历史」——这些数据只在本页「执行」时**内部引用**
-     * （大盘→板块→个股 三级门槛，见 runTradeImplement），不渲染到 UI。UI 只剩「执行」钮 + 一行结论。
+     * （大盘→板块→个股 三级门槛，见 runTradeImplement），不渲染到 UI。
+     * 触发统一走顶部三列头的 ⟳ 刷新（见 buildTradeView），本面板不含标题行/执行钮。
      */
     private fun buildTradeSignalPanel(usecaseId: String, accent: String): LinearLayout {
         val ctx = requireContext()
         val isTt = usecaseId == "signal_ttrade"
-        val title = TextView(ctx).apply {
-            text = if (isTt) "做T 执行" else "解套 执行"
-            textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121"))
-            setPadding(dp(2), 0, 0, dp(6))
-        }
         val statusTv = TextView(ctx).apply {
             textSize = 11f; setTextColor(Color.parseColor("#555555")); setLineSpacing(3f, 1.0f)
             setPadding(dp(2), dp(4), 0, dp(4))
@@ -333,27 +329,14 @@ class QuantWorkbenchFragment : Fragment() {
             visibility = View.GONE
         }
         tradeExecResults = resultsBox
-        val execBtn = TextView(ctx).apply {
-            text = "▶ 执行"; textSize = 11f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE; cornerRadius = dp(10).toFloat(); setColor(Color.parseColor(accent))
-            }
-            setPadding(dp(14), dp(4), dp(14), dp(4))
-            setOnClickListener { onExecuteTrade(usecaseId) }
-        }
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(12)); setBackgroundColor(Color.parseColor("#F5F6FA"))
         }
-        root.addView(LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
-            addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(execBtn)
-        })
         root.addView(statusTv)
         root.addView(resultsBox)
         // 若已有上一次运行结果（如通知跳转），直接展示
         renderExecResults(usecaseId)
-        statusTv.text = "点击「执行」按 大盘→板块→个股 三级门槛生成${if (isTt) "做T" else "解套"}信号并展示结果"
+        statusTv.text = "点击右上角 ⟳ 刷新，按 大盘→板块→个股 三级门槛生成${if (isTt) "做T" else "解套"}信号并展示结果"
         return root
     }
 
