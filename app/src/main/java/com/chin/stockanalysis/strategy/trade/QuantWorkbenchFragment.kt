@@ -299,7 +299,7 @@ class QuantWorkbenchFragment : Fragment() {
      * 不再展示「大盘偏离卡 / 信号账户表 / 历史」——这些数据只在本页「执行」时**内部引用**
      * （大盘→板块→个股 三级门槛，见 runTradeImplement），不渲染到 UI。UI 只剩「执行」钮 + 一行结论。
      */
-    private fun buildTradeSignalPanel(usecaseId: String, accent: String): LinearLayout {
+    private fun buildTradeSignalPanel(usecaseId: String, accent: String): ScrollView {
         val ctx = requireContext()
         val isTt = usecaseId == "signal_ttrade"
         val title = TextView(ctx).apply {
@@ -329,7 +329,11 @@ class QuantWorkbenchFragment : Fragment() {
         })
         root.addView(statusTv)
         statusTv.text = "点击「执行」按 大盘→板块→个股 三级门槛生成${if (isTt) "做T" else "解套"}信号（仅内部引用，不展示明细）"
-        return root
+        return ScrollView(ctx).apply {
+            isFillViewport = true
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT)
+            addView(root)
+        }
     }
 
     /**
