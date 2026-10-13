@@ -367,8 +367,8 @@ class QuantWorkbenchFragment : Fragment() {
     }
 
     /**
-     * 「参考账户」子页：以实仓为参考账户，逐标的展示做T/解套计划。
-     * 点击「执行/刷新」从本机 TPlanCache（今日做T计划推送）重新读取并刷新各标的卡片。
+     * 「参考账户」子页：按账户分组（apk精选=main / pc精选=quant_auto / ID1…），
+     * 每个账户一行 = 账户名 + 成功率 + 刷新图标 + 执行钮；执行后结果直接在本页 UI 内展示。
      */
     private fun buildReferenceAccountPanel(isTt: Boolean, accent: String): LinearLayout {
         val ctx = requireContext()
@@ -378,51 +378,114 @@ class QuantWorkbenchFragment : Fragment() {
         val statusTv = TextView(ctx).apply { textSize = 11f; setTextColor(Color.parseColor("#555555")); setLineSpacing(3f, 1.0f); setPadding(dp(2), dp(4), 0, dp(4)) }
         val tsTv = TextView(ctx).apply { textSize = 10f; setTextColor(Color.parseColor("#999999")); setPadding(dp(2), 0, 0, dp(4)) }
         val listContainer = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; id = View.generateViewId(); setPadding(0, dp(4), 0, 0) }
-        val execBtn = TextView(ctx).apply {
-            text = "▶ 执行"; textSize = 11f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE; cornerRadius = dp(10).toFloat(); setColor(Color.parseColor(accent))
-            }
-            setPadding(dp(14), dp(4), dp(14), dp(4))
-            setOnClickListener { refreshReferenceAccount(listContainer, isTt, statusTv, tsTv) }
-        }
-        root.addView(LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
-            addView(TextView(ctx).apply {
-                text = if (isTt) "参考账户 · 做T计划" else "参考账户 · 解套参考"
-                textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121"))
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(execBtn)
-        })
+        val execAllBtn = makeRefExecBtn(ctx, accent, "▶ 执行全部") { refreshReferenceAccounts(listContainer, isTt, statusTv, tsTv) }
+        root.addView(headerRow(ctx, if (isTt) "参考账户 · 做T计划" else "参考账户 · 解套参考", execAllBtn))
         root.addView(statusTv)
         root.addView(tsTv)
         root.addView(listContainer)
-        // 进入即填充一次（执行/刷新可再次更新）
-        refreshReferenceAccount(listContainer, isTt, statusTv, tsTv)
+        refreshReferenceAccounts(listContainer, isTt, statusTv, tsTv)
         return root
     }
 
-    /** 以实仓为参考账户，逐标的渲染做T/解套卡片（IO 线程读库 + TPlanCache）。 */
-    private fun refreshReferenceAccount(list: LinearLayout, isTt: Boolean, statusTv: TextView, tsTv: TextView) {
+    private fun makeRefExecBtn(ctx: android.content.Context, color: String, label: String, onClick: () -> Unit): TextView {
+        return TextView(ctx).apply {
+            text = label; textSize = 11f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            background = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = dp(10).toFloat(); setColor(Color.parseColor(color)) }
+            setPadding(dp(14), dp(4), dp(14), dp(4)); isClickable = true
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun headerRow(ctx: android.content.Context, title: String, action: View): LinearLayout {
+        return LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(TextView(ctx).apply { text = title; textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121")) },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(action)
+        }
+    }
+
+    private fun loadingTv(ctx: android.content.Context, text: String): TextView {
+        return TextView(ctx).apply { this.text = text; textSize = 12f; setTextColor(Color.parseColor("#999999")) }
+    }
+
+    /** 按账户分组渲染参考账户（IO 读库 + TPlanCache），每个账户一块。 */
+    private fun refreshReferenceAccounts(list: LinearLayout, isTt: Boolean, statusTv: TextView, tsTv: TextView) {
         list.removeAllViews()
-        list.addView(TextView(requireContext()).apply { text = "读取中…"; textSize = 12f; setTextColor(Color.parseColor("#999999")) })
+        list.addView(loadingTv(requireContext(), "读取中…"))
         lifecycleScope.launch(Dispatchers.IO) {
             TPlanCache.load(requireContext())
             val ts = TPlanCache.timestamp()
             val db = StockDatabase.getInstance(requireContext())
             val positions = runCatching { db.realPositionDao().getAllActive() }.getOrDefault(emptyList())
+            val accounts = positions.groupBy { it.accountId }
             withContext(Dispatchers.Main) {
                 list.removeAllViews()
-                if (positions.isEmpty()) {
-                    list.addView(TextView(requireContext()).apply { text = "（暂无实仓，先到「账户」录入持仓）"; textSize = 12f; setTextColor(Color.parseColor("#999999")) })
+                if (accounts.isEmpty()) {
+                    list.addView(loadingTv(requireContext(), "（暂无实仓，先到「账户」录入持仓）"))
                 } else {
-                    positions.forEach { p -> list.addView(buildRefCard(p, isTt)) }
+                    accounts.forEach { (accId, ps) -> list.addView(buildAccountBlock(accId, ps, isTt)) }
                 }
                 val tss = if (ts > 0) java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ts)) else "无"
                 tsTv.text = "数据时间：$tss（来源：今日做T计划推送，执行/刷新重新读取）"
-                statusTv.text = "已更新 ${positions.size} 条持仓${if (isTt) "做T计划" else "解套参考"}"
+                statusTv.text = "已更新 ${accounts.size} 个账户 / ${positions.size} 条持仓${if (isTt) "做T计划" else "解套参考"}"
             }
         }
+    }
+
+    /** 单账户块：头部（账户名 + 成功率 + 刷新图标 + 执行）+ 结果区（执行后展开）。 */
+    private fun buildAccountBlock(accId: String, positions: List<RealPositionEntity>, isTt: Boolean): LinearLayout {
+        val ctx = requireContext()
+        val btnColor = if (isTt) "#6A1B9A" else "#00838F"
+        val block = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(8), dp(10), dp(8))
+            setBackgroundColor(Color.WHITE); val d = GradientDrawable(); d.cornerRadius = dp(8).toFloat(); d.setStroke(1, Color.parseColor("#E0E0E0")); background = d
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT); lp.setMargins(0, 0, 0, dp(8)); layoutParams = lp
+        }
+        val name = accountDisplayName(accId)
+        val results = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(4), 0, 0) }
+        val rateTv = TextView(ctx).apply { text = "成功率 —"; textSize = 11f; setTextColor(Color.parseColor("#2E7D32")); setPadding(dp(2), dp(2), dp(4), dp(2)) }
+        val refreshIcon = TextView(ctx).apply {
+            text = "⟳"; textSize = 16f; setTextColor(Color.parseColor("#1565C0")); gravity = Gravity.CENTER
+            setPadding(dp(8), 0, dp(4), 0); isClickable = true
+            setOnClickListener { runAccountPlan(results, positions, isTt) }
+        }
+        val execBtn = makeRefExecBtn(ctx, btnColor, "执行") { runAccountPlan(results, positions, isTt) }
+        val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        head.addView(TextView(ctx).apply { text = name; textSize = 12.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121")) },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(rateTv)
+        head.addView(refreshIcon)
+        head.addView(execBtn)
+        block.addView(head)
+        block.addView(results)
+        runAccountPlan(results, positions, isTt)
+        lifecycleScope.launch(Dispatchers.IO) {
+            val (w, t) = accountWinRate(ctx, positions.map { it.stockCode })
+            withContext(Dispatchers.Main) { rateTv.text = if (t > 0) "成功率 %.0f%%(%d/%d)".format(w * 100.0 / t, w, t) else "成功率 —" }
+        }
+        return block
+    }
+
+    private fun runAccountPlan(results: LinearLayout, positions: List<RealPositionEntity>, isTt: Boolean) {
+        results.removeAllViews()
+        if (positions.isEmpty()) { results.addView(loadingTv(requireContext(), "（该账户无持仓）")); return }
+        positions.forEach { p -> results.addView(buildRefCard(p, isTt)) }
+    }
+
+    private fun accountDisplayName(accId: String): String = when (accId) {
+        "main" -> "apk精选"; "quant_auto" -> "pc精选"
+        else -> if (accId.startsWith("ID", ignoreCase = true)) accId else "ID·$accId"
+    }
+
+    private suspend fun accountWinRate(ctx: android.content.Context, codes: List<String>): Pair<Int, Int> {
+        val db = StockDatabase.getInstance(ctx)
+        var win = 0; var total = 0
+        for (c in codes) {
+            val recs = runCatching { db.tTradeRecordDao().getByCode(c, 200) }.getOrDefault(emptyList())
+            for (r in recs) if (r.status == "CLOSED") { total++; if (r.profit > 0) win++ }
+        }
+        return Pair(win, total)
     }
 
     /** 单标的「参考账户」卡片：做T=正T/反T 双方案；解套=回本目标参考。 */

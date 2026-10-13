@@ -540,7 +540,7 @@ def _tt_predict_tiers(full, asof, snaps):
                     regime_str = "大盘连涨%d天→防追高" % ms["up_streak"]
         except Exception:
             pass
-        pr = predict_range(full, asof=asof, market_shift=shift)
+        pr = predict_range(snaps, market_shift=shift)
         if pr and pr.get('pred_high', 0) > pr.get('pred_low', 0):
             return (pr['pred_low'], pr['pred_high'], pr.get('amp_pct', 0.0),
                     pr.get('buy_tiers', []), pr.get('sell_tiers', []), regime_str)
@@ -548,7 +548,7 @@ def _tt_predict_tiers(full, asof, snaps):
         pass
     s = snaps[-20:] if len(snaps) >= 20 else snaps
     if len(s) < 2:
-        return (0, 0, 0, [], [])
+        return (0, 0, 0, [], [], "")
     closes = [x['close'] for x in s]
     lows = [x['low'] for x in s]
     highs = [x['high'] for x in s]
@@ -558,7 +558,7 @@ def _tt_predict_tiers(full, asof, snaps):
     hi = last * (1 + amp / 100.0 * 0.55)
     return (lo, hi, amp,
             [last * (1 - amp / 100.0 * 0.3), last * (1 - amp / 100.0 * 0.5)],
-            [last * (1 + amp / 100.0 * 0.3), last * (1 + amp / 100.0 * 0.5)])
+            [last * (1 + amp / 100.0 * 0.3), last * (1 + amp / 100.0 * 0.5)], regime_str)
 
 
 def range_context(snaps, current=None, lookback=10):
