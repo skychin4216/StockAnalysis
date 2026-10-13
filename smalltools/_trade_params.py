@@ -1,0 +1,481 @@
+# -*- coding: utf-8 -*-
+"""做T / 解套 参数列计算（PC/exe 侧，2026-10-14）。
+
+与 APK 端对齐（单一事实源，口径必须一致）：
+  - 低吸/高抛 **区间**：对应 APK `TTradeWorkbenchFragment.localTRange` /
+    `UnwindWorkbenchFragment.localTRange`，算法同 PC `smalltools/_t_range.py`：
+    近20日振幅**中位数** + up_share=(high-open)/(high-low) 非对称分配 →
+    [pred_low, pred_high] → 低吸档=下半部、高抛档=上半部（中点分界）。
+  - 参数补全：对应 APK `TradeTechExtras`（MACD/RSI6/WR10/BOLL下轨/风控、
+    MA20/MA60/周线MACD/筹码峰/量比/成交额）。
+
+数据源：持仓 data/_holdings.json；K线 data/kline_store.json（_kline_store）；
+        做T计划 data/t_plans/<date>.json（PC _t_range 产出，优先于本地推算）。
+
+用法：
+  python smalltools/_trade_params.py            # 自检：打印每只持仓的做T/解套行
+"""
+import json
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, ".."))
+for _p in (HERE, ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
+TPLAN_DIR = os.path.join(ROOT, "data", "t_plans")
+
+
+# ───────────────────────── 数据读取 ─────────────────────────
+def load_holdings():
+    """读取实仓（含 account 分组字段）。"""
+    try:
+        with open(HOLDINGS, encoding="utf-8") as f:
+            return json.load(f) or []
+    except Exception:
+        return []
+
+
+def load_store():
+    try:
+        from _kline_store import load_store  # type: ignore
+        return load_store()
+    except Exception:
+        try:
+            with open(os.path.join(ROOT, "data", "kline_store.json"), encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return {}
+
+
+def full_code(code):
+    """裸代码 → sh/sz/bj 前缀（与 APK toPrefixedCode 同口径）。"""
+    c = str(code).strip()
+    if c[:2].lower() in ("sh", "sz", "bj"):
+        return c
+    if c.startswith("6"):
+        return "sh" + c
+    if c.startswith(("0", "3")):
+        return "sz" + c
+    if c.startswith(("4", "8", "9")):
+        return "bj" + c
+    return "sh" + c
+
+
+def _bars_of(v):
+    """store 的值是 {name, industry, snaps, src}，取其中的 snaps 列表。"""
+    if isinstance(v, dict):
+        return v.get("snaps") or []
+    return v or []
+
+
+def snaps_of(store, code, limit=250):
+    """取某票日线（升序），字段 date/open/high/low/close/volume。"""
+    for key in (code, full_code(code)):
+        v = store.get(key)
+        bars = _bars_of(v)
+        if bars:
+            return list(bars)[-limit:]
+    # 兜底：遍历匹配末6位
+    tail = str(code)[-6:]
+    for k, v in store.items():
+        if str(k)[-6:] == tail:
+            bars = _bars_of(v)
+            if bars:
+                return list(bars)[-limit:]
+    return []
+
+
+def _f(d, *keys, default=0.0):
+    for k in keys:
+        if isinstance(d, dict) and d.get(k) is not None:
+            try:
+                return float(d[k])
+            except Exception:
+                pass
+    return default
+
+
+# ───────────────────────── 低吸/高抛 区间 ─────────────────────────
+def t_range(store, code, lookback=20):
+    """返回 dict(low=(lo,hi), high=(lo,hi), amp=%) —— 低吸档/高抛档各是一段范围。
+
+    优先用 PC 推送的做T计划（data/t_plans/），否则本地按 _t_range.py 口径推算。
+    """
+    plan = _tplan_for(code)
+    if plan:
+        lo, hi = plan
+        mid = (lo + hi) / 2
+        snaps = snaps_of(store, code, 2)
+        cur = _f(snaps[-1], "close") if snaps else 0.0
+        amp = ((hi - lo) / cur * 100) if cur > 0 else 0.0
+        return {"low": (lo, mid), "high": (mid, hi), "amp": amp, "src": "PC计划"}
+
+    snaps = snaps_of(store, code, lookback + 2)
+    if len(snaps) < 5:
+        return None
+    amps, ups = [], []
+    for i in range(1, len(snaps)):
+        prev = _f(snaps[i - 1], "close")
+        h = _f(snaps[i], "high"); l = _f(snaps[i], "low"); o = _f(snaps[i], "open")
+        if prev <= 0 or h <= 0 or l <= 0:
+            continue
+        amps.append((h - l) / prev * 100)
+        if h > l:
+            ups.append((h - o) / (h - l))
+    if not amps:
+        return None
+    amps.sort()
+    amp = amps[len(amps) // 2]
+    up = min(max(sum(ups) / len(ups), 0.15), 0.85) if ups else 0.5
+    base = _f(snaps[-1], "close")
+    if base <= 0:
+        return None
+    p_low = base * (1 - amp * (1 - up) / 100)
+    p_high = base * (1 + amp * up / 100)
+    # 约束在近20日实际高低点附近（±5%）
+    w = snaps[-lookback:]
+    hs = [_f(x, "high") for x in w if _f(x, "high") > 0]
+    ls = [_f(x, "low") for x in w if _f(x, "low") > 0]
+    if hs and ls:
+        floor, ceil_ = min(ls) * 0.95, max(hs) * 1.05
+        p_low = min(max(p_low, floor), ceil_)
+        p_high = min(max(p_high, floor), ceil_)
+        if p_high <= p_low:
+            p_low, p_high = base * 0.98, base * 1.02
+    mid = (p_low + p_high) / 2
+    return {"low": (p_low, mid), "high": (mid, p_high), "amp": amp, "src": "本地推算"}
+
+
+def _tplan_for(code):
+    """读最近一份 data/t_plans/*.json 的低吸/高抛。"""
+    try:
+        if not os.path.isdir(TPLAN_DIR):
+            return None
+        days = sorted(os.listdir(TPLAN_DIR))
+        tail = str(code)[-6:]
+        for d in reversed(days[-7:]):
+            try:
+                with open(os.path.join(TPLAN_DIR, d), encoding="utf-8") as f:
+                    j = json.load(f)
+            except Exception:
+                continue
+            for k, v in (j.items() if isinstance(j, dict) else []):
+                if str(k)[-6:] != tail:
+                    continue
+                if isinstance(v, dict):
+                    lo = v.get("pred_low") or v.get("low") or v.get("buy")
+                    hi = v.get("pred_high") or v.get("high") or v.get("sell")
+                    if lo and hi and hi > lo:
+                        return (float(lo), float(hi))
+    except Exception:
+        pass
+    return None
+
+
+# ───────────────────────── 参数补全（对齐 APK TradeTechExtras）─────────────────────────
+def _ema(vals, k):
+    if len(vals) < k:
+        return float("nan")
+    a = 2.0 / (k + 1)
+    e = sum(vals[:k]) / k
+    for v in vals[k:]:
+        e = a * v + (1 - a) * e
+    return e
+
+
+def macd_text(closes):
+    if len(closes) < 27:
+        return "—（数据不足）"
+    a12, a26 = 2.0 / 13.0, 2.0 / 27.0
+    x12 = sum(closes[:12]) / 12
+    x26 = sum(closes[:26]) / 26
+    difs = []
+    for c in closes[26:]:
+        x12 = a12 * c + (1 - a12) * x12
+        x26 = a26 * c + (1 - a26) * x26
+        difs.append(x12 - x26)
+    if not difs:
+        return "—"
+    a9 = 2.0 / 10.0
+    dea = difs[0]
+    for d in difs[1:]:
+        dea = a9 * d + (1 - a9) * dea
+    dif = difs[-1]
+    if dif > dea and dif > 0:
+        return "零轴上金叉"
+    if dif > dea:
+        return "金叉(零轴下)"
+    if dif < dea and dif < 0:
+        return "零轴下死叉"
+    return "死叉"
+
+
+def weekly_macd(snaps):
+    """日K聚合到周（每周最后一根收盘）后算 MACD 文本。"""
+    if len(snaps) < 30:
+        return "—（周线不足）"
+    by_week = {}
+    for s in snaps:
+        d = s.get("date") or ""
+        by_week[d[:10]] = _f(s, "close")   # 用日期本身做键，按周聚合见下
+    # 按 7 天分桶近似周（与 APK weekKey 同思路）
+    buckets = {}
+    for s in snaps:
+        d = str(s.get("date") or "")
+        try:
+            y, m, dd = int(d[0:4]), int(d[5:7]), int(d[8:10])
+            k = (y * 372 + m * 31 + dd) // 7
+        except Exception:
+            k = d
+        buckets[k] = _f(s, "close")
+    closes = list(buckets.values())
+    if len(closes) < 27:
+        return "—（周线不足）"
+    t = macd_text(closes)
+    return ("周线" + t) if t and not t.startswith("—") else "—（周线不足）"
+
+
+def tech_extras(store, code):
+    """对齐 APK TradeTechExtras.compute：返回 dict。"""
+    snaps = snaps_of(store, code, 250)
+    if not snaps:
+        return {}
+    closes = [_f(s, "close") for s in snaps]
+    highs = [_f(s, "high") for s in snaps]
+    lows = [_f(s, "low") for s in snaps]
+    vols = [_f(s, "volume") for s in snaps]
+    n = len(closes)
+
+    def ma(k):
+        return sum(closes[-k:]) / k if n >= k else float("nan")
+
+    m20, m60 = ma(20), ma(60)
+    boll_low = float("nan")
+    if n >= 20 and not math.isnan(m20):
+        sd = math.sqrt(sum((c - m20) ** 2 for c in closes[-20:]) / 20)
+        boll_low = m20 - 2 * sd
+
+    rsi = float("nan")
+    if n >= 7:
+        up = dn = 0.0
+        for i in range(n - 6, n):
+            d = closes[i] - closes[i - 1]
+            if d > 0:
+                up += d
+            else:
+                dn -= d
+        rsi = (up / (up + dn) * 100) if (up + dn) > 0 else 50.0
+
+    wr = float("nan")
+    if n >= 10:
+        hh, ll = max(highs[-10:]), min(lows[-10:])
+        if hh > ll:
+            wr = (hh - closes[-1]) / (hh - ll) * 100
+
+    vr = float("nan")
+    if n >= 6:
+        base = sum(vols[-6:-1]) / 5
+        if base > 0:
+            vr = vols[-1] / base
+
+    w = snaps[-120:]
+    sv = sum(_f(s, "volume") for s in w)
+    chip = float("nan")
+    if sv > 0:
+        chip = sum(_f(s, "close") * _f(s, "volume") for s in w) / sv
+
+    amt = vols[-1] * closes[-1] * 100.0 if n else float("nan")  # volume 按手 → ×100
+
+    return {
+        "ma20": m20, "ma60": m60, "boll_low": boll_low,
+        "macd": macd_text(closes), "rsi6": rsi, "wr10": wr,
+        "vol_ratio": vr, "chip": chip, "weekly": weekly_macd(snaps),
+        "amount": amt,
+    }
+
+
+def fmt(v, nd=2, dash="—"):
+    try:
+        if v is None or (isinstance(v, float) and (math.isnan(v) or math.isinf(v))):
+            return dash
+        return ("%.*f" % (nd, v))
+    except Exception:
+        return dash
+
+
+def params_text(store, code, is_tt, turnover=None):
+    """组装「参数」列文本（对齐 APK TradeTechExtras.formatFor）。"""
+    e = tech_extras(store, code)
+    if not e:
+        return "—"
+    if is_tt:
+        # 用拼接而非 % 格式化：文案里的「30%」含字面 %，会破坏格式化
+        return ("MACD=" + str(e["macd"])
+                + " RSI6=" + fmt(e["rsi6"], 1)
+                + " WR10=" + fmt(e["wr10"], 1)
+                + " BOLL下=" + fmt(e["boll_low"])
+                + " 量比=" + fmt(e["vol_ratio"])
+                + " 风控:仓位≤30%/跌破买回点止损/震荡市不过夜")
+    amt = e["amount"]
+    amt_s = "—"
+    if amt and not math.isnan(amt) and amt > 0:
+        amt_s = "%.2f亿" % (amt / 1e8) if amt >= 1e8 else ("%.0f万" % (amt / 1e4) if amt >= 1e4 else "%.0f" % amt)
+    # 同样用拼接：文案含「3%~8%」等字面 %
+    return ("MA20=" + fmt(e["ma20"])
+            + " MA60=" + fmt(e["ma60"])
+            + " " + str(e["weekly"])
+            + " 筹码峰≈" + fmt(e["chip"])
+            + " 换手=" + (("%.2f%%" % turnover) if turnover else "—")
+            + " 量比=" + fmt(e["vol_ratio"])
+            + " 成交额=" + amt_s
+            + " 资金连续性=—(需资金流数据)")
+
+
+def note_text(params):
+    """「备注」列：把参数翻译成大白话（对齐 APK paramNote）。"""
+    if not params or params == "—":
+        return "—"
+    out = []
+    if "MACD=" in params:
+        out.append("MACD：" + params.split("MACD=")[1].split(" ")[0])
+    if "RSI6=" in params:
+        v = params.split("RSI6=")[1].split(" ")[0]
+        try:
+            r = float(v)
+            out.append("RSI6=%s %s" % (v, "超买" if r > 80 else ("超卖" if r < 20 else "中性")))
+        except Exception:
+            pass
+    if "WR10=" in params:
+        v = params.split("WR10=")[1].split(" ")[0]
+        try:
+            w = float(v)
+            out.append("威廉WR10=%s %s" % (v, "超卖（与KDJ同超卖更强）" if w > 80 else ("超买" if w < 20 else "中性")))
+        except Exception:
+            pass
+    if "BOLL下=" in params:
+        out.append("布林下轨" + params.split("BOLL下=")[1].split(" ")[0] + "（正T低吸参考）")
+    if "MA20=" in params:
+        out.append("20日线" + params.split("MA20=")[1].split(" ")[0])
+    if "MA60=" in params:
+        out.append("60日线" + params.split("MA60=")[1].split(" ")[0])
+    if "筹码峰≈" in params:
+        out.append("筹码密集区约" + params.split("筹码峰≈")[1].split(" ")[0] + "（上方套牢压力参考）")
+    if "周线" in params and "周线不足" not in params:
+        out.append("周线MACD：" + params.split("周线")[1].split(" ")[0])
+    if "换手=" in params:
+        out.append("换手率" + params.split("换手=")[1].split(" ")[0] + "（3%~8%较活跃）")
+    if "成交额=" in params:
+        out.append("成交额" + params.split("成交额=")[1].split(" ")[0])
+    if "风控:" in params:
+        out.append("风控：" + params.split("风控:")[1])
+    if "资金连续性=—" in params:
+        out.append("资金连续性需资金流数据，本机日K算不出")
+    return "；".join(out) if out else "—"
+
+
+def win_rate(codes):
+    """成功率（做T已配对记录里盈利占比）。PC 侧无 t_trade_records 时返回 None。"""
+    for p in (os.path.join(ROOT, "data", "_quant_winrate.jsonl"),
+              os.path.join(ROOT, "data", "t_ledger", "trades.jsonl")):
+        if not os.path.isfile(p):
+            continue
+        win = tot = 0
+        try:
+            for line in open(p, encoding="utf-8"):
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    r = json.loads(line)
+                except Exception:
+                    continue
+                code = str(r.get("code") or r.get("stockCode") or "")
+                if codes and code[-6:] not in {str(c)[-6:] for c in codes}:
+                    continue
+                st = str(r.get("status") or "")
+                if st and st != "CLOSED":
+                    continue
+                pf = r.get("profit") or r.get("pnl") or 0
+                if pf == 0 and "profitPct" in r:
+                    pf = r.get("profitPct")
+                tot += 1
+                if (pf or 0) > 0:
+                    win += 1
+        except Exception:
+            return None
+        if tot:
+            return (win, tot)
+    return None
+
+
+ACCOUNT_LABEL = {"main": "apk 精选", "quant_auto": "pc 精选"}
+
+
+def account_label(acc):
+    return ACCOUNT_LABEL.get(acc, acc or "apk 精选")
+
+
+def build_rows(is_tt=True, store=None):
+    """生成做T/解套表全部行（供 GUI 与自检共用）。
+
+    返回 list[dict]：kind=account/row；account 行带 success_rate。
+    """
+    store = store if store is not None else load_store()
+    holdings = load_holdings()
+    by_acc = {}
+    for h in holdings:
+        if not h.get("code"):
+            continue
+        by_acc.setdefault(h.get("account") or "main", []).append(h)
+    rows = []
+    for acc, hs in by_acc.items():
+        wr = win_rate([h["code"] for h in hs])
+        rows.append({"kind": "account", "label": account_label(acc), "count": len(hs),
+                     "rate": ("%.0f%%" % (wr[0] * 100.0 / wr[1])) if wr else "—"})
+        for h in hs:
+            code = h["code"]
+            snaps = snaps_of(store, code, 250)
+            cur = _f(snaps[-1], "close") if snaps else 0.0
+            avg = _f(h, "avg", "avg_buy_price", "avgBuyPrice")
+            qty = int(_f(h, "qty", "quantity"))
+            pnl = ((cur - avg) / avg * 100) if avg > 0 else 0.0
+            rg = t_range(store, code)
+            if rg:
+                low_s = "%.2f~%.2f" % rg["low"]
+                high_s = "%.2f~%.2f" % rg["high"]
+                amp_s = "%.1f" % rg["amp"]
+            else:
+                low_s = high_s = amp_s = "—"
+            params = params_text(store, code, is_tt, h.get("turnover"))
+            rows.append({
+                "kind": "row", "name": h.get("name") or code, "code": code,
+                "qty": qty, "cost": avg, "cur": cur, "pnl": pnl,
+                "low": low_s, "high": high_s, "amp": amp_s,
+                "action": "—",
+                "params": params, "note": note_text(params),
+            })
+    return rows
+
+
+def _selftest():
+    store = load_store()
+    for is_tt in (True, False):
+        print("\n===== %s =====" % ("做T" if is_tt else "解套"))
+        for r in build_rows(is_tt, store):
+            if r["kind"] == "account":
+                print("[%s] (%d只) 成功率 %s" % (r["label"], r["count"], r["rate"]))
+            else:
+                print("  %s(%s) 持仓%d 成本%.2f 现价%.2f 盈亏%.2f%% 低吸%s 高抛%s 振幅%s"
+                      % (r["name"], r["code"], r["qty"], r["cost"], r["cur"], r["pnl"],
+                         r["low"], r["high"], r["amp"]))
+                print("     参数: %s" % r["params"])
+                print("     备注: %s" % r["note"])
+
+
+if __name__ == "__main__":
+    _selftest()

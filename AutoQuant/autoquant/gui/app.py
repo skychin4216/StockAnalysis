@@ -1134,6 +1134,15 @@ class MainWindow(QMainWindow):
         # 持仓评估标签页
         right_panel.addTab(self._build_holding_tab(), "💼 持仓评估")
 
+        # 做T / 解套 工作台标签页（2026-10-14 与 APK 同步：账户分组 + 持仓/成本/现价/盈亏/
+        # 低吸/高抛/振幅 + 参数补全 + 成功率；APK 为参考、exe 为主实现）
+        try:
+            from autoquant.gui.trade_tab import TradeWorkbenchTab
+            self.trade_tab = TradeWorkbenchTab()
+            right_panel.addTab(self.trade_tab, "🔧 做T/解套")
+        except Exception as _e:  # noqa: BLE001
+            print(f"[gui] 做T/解套 tab 加载失败(不影响其它页): {_e}")
+
         # ETF 低位选股标签页（紧邻实仓/持仓评估；引擎 smalltools/_etf_buy.py v0.3；2026-09-06 与 APK 工作台标题对齐为“ETF”）
         from autoquant.gui.etf_tab import EtfTab
         self.etf_tab = EtfTab()
