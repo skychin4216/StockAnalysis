@@ -468,20 +468,17 @@ class QuantWorkbenchFragment : Fragment() {
 
     /**
      * 「账户(持仓)」子页：按账户分组（apk精选=main / pc精选=quant_auto / ID1…），
-     * 每个账户一行 = 账户名 + 成功率 + 刷新图标。顶部三列头已负责本页签切换与刷新，这里不再重复。
+     * 每个账户 = 账户名 + 成功率 + ⟳，下方持仓按「账户 tab」同款横向表格渲染
+     * （HorizontalScrollView 表头 + 逐票行，列随做T/解套不同）。
      */
     private fun buildReferenceAccountPanel(usecaseId: String, isTt: Boolean, accent: String): LinearLayout {
         val ctx = requireContext()
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(12)); setBackgroundColor(Color.parseColor("#F5F6FA"))
         }
-        val statusTv = TextView(ctx).apply { textSize = 11f; setTextColor(Color.parseColor("#555555")); setLineSpacing(3f, 1.0f); setPadding(dp(2), dp(4), 0, dp(4)) }
-        val tsTv = TextView(ctx).apply { textSize = 10f; setTextColor(Color.parseColor("#999999")); setPadding(dp(2), 0, 0, dp(4)) }
         val listContainer = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; id = View.generateViewId(); setPadding(0, dp(4), 0, 0) }
-        root.addView(statusTv)
-        root.addView(tsTv)
         root.addView(listContainer)
-        refreshReferenceAccounts(listContainer, isTt, statusTv, tsTv, usecaseId)
+        refreshReferenceAccounts(listContainer, isTt, usecaseId)
         return root
     }
 
@@ -490,12 +487,11 @@ class QuantWorkbenchFragment : Fragment() {
     }
 
     /** 按账户分组渲染参考账户（IO 读库 + TPlanCache），每个账户一块。 */
-    private fun refreshReferenceAccounts(list: LinearLayout, isTt: Boolean, statusTv: TextView, tsTv: TextView, usecaseId: String) {
+    private fun refreshReferenceAccounts(list: LinearLayout, isTt: Boolean, usecaseId: String) {
         list.removeAllViews()
         list.addView(loadingTv(requireContext(), "读取中…"))
         lifecycleScope.launch(Dispatchers.IO) {
             TPlanCache.load(requireContext())
-            val ts = TPlanCache.timestamp()
             val db = StockDatabase.getInstance(requireContext())
             val positions = runCatching { db.realPositionDao().getAllActive() }.getOrDefault(emptyList())
             val accounts = positions.groupBy { it.accountId }
@@ -506,9 +502,6 @@ class QuantWorkbenchFragment : Fragment() {
                 } else {
                     accounts.forEach { (accId, ps) -> list.addView(buildAccountBlock(accId, ps, isTt, usecaseId)) }
                 }
-                val tss = if (ts > 0) java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ts)) else "无"
-                tsTv.text = "数据时间：$tss（来源：今日做T计划推送，执行/刷新重新读取）"
-                statusTv.text = "已更新 ${accounts.size} 个账户 / ${positions.size} 条持仓${if (isTt) "做T计划" else "解套参考"}"
             }
         }
     }
@@ -545,10 +538,81 @@ class QuantWorkbenchFragment : Fragment() {
         return block
     }
 
+    /** 单账户持仓表：与「账户 tab」同款横向表格（表头 + 逐票行），列随做T/解套不同。 */
     private fun runAccountPlan(results: LinearLayout, positions: List<RealPositionEntity>, isTt: Boolean) {
+        val ctx = requireContext()
         results.removeAllViews()
-        if (positions.isEmpty()) { results.addView(loadingTv(requireContext(), "（该账户无持仓）")); return }
-        positions.forEach { p -> results.addView(buildRefCard(p, isTt)) }
+        if (positions.isEmpty()) { results.addView(loadingTv(ctx, "（该账户无持仓）")); return }
+        val head: List<String>
+        val w: IntArray
+        if (isTt) {
+            head = listOf("名称", "代码", "持仓", "成本", "现价", "盈亏%", "低吸", "高抛", "振幅%", "建议")
+            w = intArrayOf(70, 54, 44, 54, 54, 50, 54, 54, 46, 150)
+        } else {
+            head = listOf("名称", "代码", "持仓", "成本", "现价", "浮盈亏%", "回本需涨%", "低吸", "高抛", "策略")
+            w = intArrayOf(70, 54, 44, 54, 54, 58, 60, 54, 54, 150)
+        }
+        val scroll = android.widget.HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = true }
+        val table = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val hr = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 2, 0, 4); setBackgroundColor(Color.parseColor("#E8EAF6"))
+        }
+        head.forEachIndexed { i, t -> hr.addView(mkCell(ctx, t, w[i], "#283593", 9f, true)) }
+        table.addView(hr)
+        val pnlCol = if (isTt) 5 else 5   // 盈亏%/浮盈亏% 列下标
+        positions.forEach { p ->
+            val bare = p.stockCode.replace(Regex("^(sh|sz|bj)"), "")
+            val plan = TPlanCache.pairFor(p.stockCode)
+            val low = plan?.first; val high = plan?.second
+            val cur = if (p.currentPrice > 0) p.currentPrice else (high ?: p.avgBuyPrice)
+            val pnlPct = if (p.avgBuyPrice > 0) (cur - p.avgBuyPrice) / p.avgBuyPrice * 100 else 0.0
+            val cells: List<String> = if (isTt) {
+                val amp = if (low != null && high != null && high > low && cur > 0) (high - low) / cur * 100 else 0.0
+                val verdict = if (low != null && high != null && high > low) "区间内低吸高抛摊成本" else "⚠今日计划未生成"
+                listOf(
+                    p.stockName, bare, "${p.quantity}", fmt2(p.avgBuyPrice), fmt2(cur),
+                    "%.2f".format(pnlPct),
+                    if (low != null) fmt2(low) else "—", if (high != null) fmt2(high) else "—",
+                    if (amp > 0) "%.1f".format(amp) else "—", verdict
+                )
+            } else {
+                val needPct = if (p.avgBuyPrice > 0 && pnlPct < 0) -pnlPct else 0.0
+                listOf(
+                    p.stockName, bare, "${p.quantity}", fmt2(p.avgBuyPrice), fmt2(cur),
+                    "%.2f".format(pnlPct), "%.2f".format(needPct),
+                    if (low != null) fmt2(low) else "—", if (high != null) fmt2(high) else "—",
+                    "弱势不止损·区间做T摊薄至回本"
+                )
+            }
+            val tr = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 2, 0, 2) }
+            cells.forEachIndexed { i, t ->
+                val color = if (i == pnlCol) {
+                    val d = t.toDoubleOrNull() ?: 0.0
+                    if (d >= 0) "#FFFF5A5A" else "#FF34C759"   // A股：涨红跌绿
+                } else "#1A1A2E"
+                tr.addView(mkCell(ctx, t, w[i], color, 8.5f, false))
+            }
+            table.addView(tr)
+        }
+        scroll.addView(table)
+        results.addView(scroll)
+    }
+
+    /** 表格单元格（与 RealHoldingQuantFragment.mkUCell 同款：固定列宽、小字号、单行）。 */
+    private fun mkCell(ctx: android.content.Context, text: String, w: Int, color: String, size: Float, bold: Boolean): TextView {
+        return TextView(ctx).apply {
+            this.text = text
+            textSize = size
+            setTextColor(Color.parseColor(color))
+            if (bold) setTypeface(null, Typeface.BOLD)
+            val pad = (3 * ctx.resources.displayMetrics.density + 0.5f).toInt()
+            setPadding(pad, 2, pad, 2)
+            layoutParams = LinearLayout.LayoutParams(
+                (w * ctx.resources.displayMetrics.density + 0.5f).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            maxLines = 1
+        }
     }
 
     private fun accountDisplayName(accId: String): String = when (accId) {
@@ -564,97 +628,6 @@ class QuantWorkbenchFragment : Fragment() {
             for (r in recs) if (r.status == "CLOSED") { total++; if (r.profit > 0) win++ }
         }
         return Pair(win, total)
-    }
-
-    /** 单标的「参考账户」卡片：做T=正T/反T 双方案；解套=回本目标参考。 */
-    private fun buildRefCard(p: RealPositionEntity, isTt: Boolean): LinearLayout {
-        val ctx = requireContext()
-        val card = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(8), dp(10), dp(8))
-            setBackgroundColor(Color.WHITE); val d = GradientDrawable(); d.cornerRadius = dp(8).toFloat(); d.setStroke(1, Color.parseColor("#E0E0E0")); background = d
-            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            lp.setMargins(0, 0, 0, dp(8)); layoutParams = lp
-        }
-        val bare = p.stockCode.replace(Regex("^(sh|sz|bj)"), "")
-        val plan = TPlanCache.pairFor(p.stockCode)
-        val low = plan?.first; val high = plan?.second
-        val cur = if (p.currentPrice > 0) p.currentPrice else (high ?: p.avgBuyPrice)
-        // 标题行：名称 + 代码 + 持仓/成本/现价
-        card.addView(TextView(ctx).apply {
-            text = "${p.stockName} (${bare})"; textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121"))
-        })
-        card.addView(TextView(ctx).apply {
-            text = "持仓 ${p.quantity} 股 ｜ 成本 ${fmt2(p.avgBuyPrice)} ｜ 现价 ${fmt2(cur)}"
-            textSize = 11f; setTextColor(Color.parseColor("#666666")); setPadding(0, dp(2), 0, dp(4))
-        })
-        if (isTt) {
-            if (low != null && high != null && high > low) {
-                val amp = (high - low) / (if (cur > 0) cur else (low + high) / 2) * 100
-                val third = maxOf(100, (p.quantity / 3 / 100) * 100)   // 单次≈1/3仓（取整到百股）
-                // 价格区间
-                card.addView(TextView(ctx).apply {
-                    text = "价格区间  低吸 ${fmt2(low)} / 高抛 ${fmt2(high)}（振幅≈${amp.format(2)}%）"
-                    textSize = 11.5f; setTextColor(Color.parseColor("#1565C0")); setPadding(0, dp(2), 0, dp(2))
-                })
-                // 账户做T参数
-                card.addView(TextView(ctx).apply {
-                    text = "账户做T参数  单次≈1/3仓（约 ${third} 股）｜ 正T需可用资金≈${fmt2(low * third)} ｜ 反T用持仓"
-                    textSize = 11f; setTextColor(Color.parseColor("#444444")); setPadding(0, dp(2), 0, dp(2))
-                })
-                // 正T
-                card.addView(buildTDirRow(ctx, "正T", "#2E7D32",
-                    "先买后卖：买 ${fmt2(low)} → 卖 ${fmt2(high)}（赚 ${fmt2(high - low)}/股）",
-                    "操作时间：早盘 9:30-10:00 低吸，午后 13:30-14:30 高抛"))
-                // 反T
-                card.addView(buildTDirRow(ctx, "反T", "#C62828",
-                    "先卖后买：卖 ${fmt2(high)} → 买 ${fmt2(low)}（赚 ${fmt2(high - low)}/股）",
-                    "操作时间：早盘 9:40-10:30 冲高高抛，尾盘 14:00-14:45 回踩低吸"))
-            } else {
-                card.addView(TextView(ctx).apply {
-                    text = "⚠ 今日做T计划未生成（等每日「今日做T计划」推送，或点「执行」刷新）"
-                    textSize = 11f; setTextColor(Color.parseColor("#B26A00")); setPadding(0, dp(2), 0, dp(2))
-                })
-            }
-            // 备注
-            val note = buildString {
-                if (p.sector.isNotBlank()) append("板块：${p.sector}；")
-                if (p.notes.isNotBlank()) append("备注：${p.notes}；")
-                append("执行按 大盘→板块→个股 三级门槛，区间内高抛低吸摊成本")
-            }
-            card.addView(TextView(ctx).apply { text = "备注：$note"; textSize = 10.5f; setTextColor(Color.parseColor("#888888")); setLineSpacing(2f, 1.0f); setPadding(0, dp(2), 0, 0) })
-        } else {
-            // 解套参考：回本目标
-            val pnlPct = if (p.avgBuyPrice > 0) (cur - p.avgBuyPrice) / p.avgBuyPrice * 100 else 0.0
-            val needPct = if (p.avgBuyPrice > 0 && pnlPct < 0) -pnlPct else 0.0
-            card.addView(TextView(ctx).apply {
-                text = "当前浮${if (pnlPct >= 0) "盈" else "亏"} ${pnlPct.format(2)}% ｜ 回本需涨 ${needPct.format(2)}%（目标 ${fmt2(p.avgBuyPrice)}）"
-                textSize = 11.5f; setTextColor(if (pnlPct >= 0) Color.parseColor("#2E7D32") else Color.parseColor("#C62828")); setPadding(0, dp(2), 0, dp(2))
-            })
-            if (low != null && high != null && high > low) {
-                card.addView(TextView(ctx).apply {
-                    text = "解套做T区间  低吸 ${fmt2(low)} / 高抛 ${fmt2(high)}"
-                    textSize = 11f; setTextColor(Color.parseColor("#1565C0")); setPadding(0, dp(2), 0, dp(2))
-                })
-            }
-            card.addView(TextView(ctx).apply {
-                text = "策略：弱势不止损、靠区间内反复做T摊薄成本至回本；执行按 大盘→板块→个股 三级门槛"
-                textSize = 10.5f; setTextColor(Color.parseColor("#888888")); setLineSpacing(2f, 1.0f); setPadding(0, dp(2), 0, 0)
-            })
-        }
-        return card
-    }
-
-    /** 单个方向行（标题徽标 + 价格路径 + 操作时间）。 */
-    private fun buildTDirRow(ctx: android.content.Context, label: String, color: String, path: String, time: String): LinearLayout {
-        val row = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4))
-            setBackgroundColor(Color.parseColor("#F0F4F8")); val d = GradientDrawable(); d.cornerRadius = dp(6).toFloat(); d.setStroke(1, Color.parseColor(color)); background = d
-            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT); lp.setMargins(0, dp(2), 0, dp(2)); layoutParams = lp
-        }
-        row.addView(TextView(ctx).apply { text = label; textSize = 12f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor(color)) })
-        row.addView(TextView(ctx).apply { text = path; textSize = 11f; setTextColor(Color.parseColor("#333333")); setPadding(0, dp(2), 0, 0) })
-        row.addView(TextView(ctx).apply { text = time; textSize = 10.5f; setTextColor(Color.parseColor("#666666")); setPadding(0, dp(2), 0, 0) })
-        return row
     }
 
     private fun fmt2(v: Double): String = if (v.isNaN()) "-" else "%.2f".format(v)
