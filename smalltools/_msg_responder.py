@@ -132,7 +132,7 @@ def _is_review_cmd(content: str) -> bool:
        （推送/发/生成…）才走路由，否则交给 LLM 分析。
     """
     import re
-    c = re.sub(r"[\s\.。！!?？]+", content or "")
+    c = re.sub(r"[\s\.。！!?？]+", "", content or "")
     if not c or "复盘" not in c:
         return False
     if len(c) <= 8:
