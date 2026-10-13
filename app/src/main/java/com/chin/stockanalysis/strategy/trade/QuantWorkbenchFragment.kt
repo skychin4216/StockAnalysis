@@ -201,14 +201,14 @@ class QuantWorkbenchFragment : Fragment() {
         signalBtn?.setBackgroundColor(Color.parseColor(if (showSignal) "#EF6C00" else "#9E9E9E"))
         notifBtn?.setBackgroundColor(Color.parseColor(if (showNotif) "#5E35B1" else "#9E9E9E"))
         if (showTrade) {
-            // 2026-10-12：做T 页内联信号面板（进入即跑 signal_ttrade 显示已有信号 + 圆形执行钮 + 折叠日志）
+            // 2026-10-12：做T 页内联信号面板（执行 + 参考账户 双子页）
             tradeOpsContainer.removeAllViews()
-            tradeOpsContainer.addView(buildTradeSignalPanel("signal_ttrade", "#6A1B9A"))
+            tradeOpsContainer.addView(buildTradeView("signal_ttrade", "#6A1B9A"))
         }
         if (showUnwind) {
-            // 2026-10-12：解套 页内联信号面板（进入即跑 signal_unwind 显示已有方案 + 圆形执行钮 + 折叠日志）
+            // 2026-10-12：解套 页内联信号面板（执行 + 参考账户 双子页）
             unwindContainer.removeAllViews()
-            unwindContainer.addView(buildTradeSignalPanel("signal_unwind", "#00838F"))
+            unwindContainer.addView(buildTradeView("signal_unwind", "#00838F"))
         }
         if (showBack && backtestContainer.childCount == 0) {
             val frag = com.chin.stockanalysis.ui.StrategyImportFragment().apply {
@@ -299,7 +299,7 @@ class QuantWorkbenchFragment : Fragment() {
      * 不再展示「大盘偏离卡 / 信号账户表 / 历史」——这些数据只在本页「执行」时**内部引用**
      * （大盘→板块→个股 三级门槛，见 runTradeImplement），不渲染到 UI。UI 只剩「执行」钮 + 一行结论。
      */
-    private fun buildTradeSignalPanel(usecaseId: String, accent: String): ScrollView {
+    private fun buildTradeSignalPanel(usecaseId: String, accent: String): LinearLayout {
         val ctx = requireContext()
         val isTt = usecaseId == "signal_ttrade"
         val title = TextView(ctx).apply {
@@ -329,12 +329,195 @@ class QuantWorkbenchFragment : Fragment() {
         })
         root.addView(statusTv)
         statusTv.text = "点击「执行」按 大盘→板块→个股 三级门槛生成${if (isTt) "做T" else "解套"}信号（仅内部引用，不展示明细）"
+        return root
+    }
+
+    /**
+     * 做T / 解套 视图：顶部 [执行 | 参考账户] 二选一子页签。
+     * 执行=原内联执行面板（大盘→板块→个股 内部引用，不展示明细）；
+     * 参考账户=以实仓为「参考账户」，逐标的展示做T/解套计划（正T/反T、价格区间、做T参数、备注、操作时间）。
+     */
+    private fun buildTradeView(usecaseId: String, accent: String): ScrollView {
+        val ctx = requireContext()
+        val isTt = usecaseId == "signal_ttrade"
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(6), dp(8), dp(6))
+        }
+        val execPanel = buildTradeSignalPanel(usecaseId, accent)
+        val refPanel = buildReferenceAccountPanel(isTt, accent)
+        val seg = RadioGroup(ctx).apply { orientation = RadioGroup.HORIZONTAL }
+        val rbExec = RadioButton(ctx).apply { text = "执行"; textSize = 12f; setPadding(dp(14), dp(2), dp(14), dp(2)) }
+        val rbRef = RadioButton(ctx).apply { text = "参考账户"; textSize = 12f; setPadding(dp(14), dp(2), dp(14), dp(2)) }
+        rbExec.isChecked = true
+        seg.addView(rbExec); seg.addView(rbRef)
+        seg.setOnCheckedChangeListener { _, id ->
+            val showRef = id == rbRef.id
+            execPanel.visibility = if (showRef) View.GONE else View.VISIBLE
+            refPanel.visibility = if (showRef) View.VISIBLE else View.GONE
+        }
+        root.addView(seg)
+        root.addView(execPanel)
+        root.addView(refPanel)
+        refPanel.visibility = View.GONE
         return ScrollView(ctx).apply {
             isFillViewport = true
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT)
             addView(root)
         }
     }
+
+    /**
+     * 「参考账户」子页：以实仓为参考账户，逐标的展示做T/解套计划。
+     * 点击「执行/刷新」从本机 TPlanCache（今日做T计划推送）重新读取并刷新各标的卡片。
+     */
+    private fun buildReferenceAccountPanel(isTt: Boolean, accent: String): LinearLayout {
+        val ctx = requireContext()
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(12)); setBackgroundColor(Color.parseColor("#F5F6FA"))
+        }
+        val statusTv = TextView(ctx).apply { textSize = 11f; setTextColor(Color.parseColor("#555555")); setLineSpacing(3f, 1.0f); setPadding(dp(2), dp(4), 0, dp(4)) }
+        val tsTv = TextView(ctx).apply { textSize = 10f; setTextColor(Color.parseColor("#999999")); setPadding(dp(2), 0, 0, dp(4)) }
+        val listContainer = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; id = View.generateViewId(); setPadding(0, dp(4), 0, 0) }
+        val execBtn = TextView(ctx).apply {
+            text = "▶ 执行"; textSize = 11f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE; cornerRadius = dp(10).toFloat(); setColor(Color.parseColor(accent))
+            }
+            setPadding(dp(14), dp(4), dp(14), dp(4))
+            setOnClickListener { refreshReferenceAccount(listContainer, isTt, statusTv, tsTv) }
+        }
+        root.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(TextView(ctx).apply {
+                text = if (isTt) "参考账户 · 做T计划" else "参考账户 · 解套参考"
+                textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121"))
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(execBtn)
+        })
+        root.addView(statusTv)
+        root.addView(tsTv)
+        root.addView(listContainer)
+        // 进入即填充一次（执行/刷新可再次更新）
+        refreshReferenceAccount(listContainer, isTt, statusTv, tsTv)
+        return root
+    }
+
+    /** 以实仓为参考账户，逐标的渲染做T/解套卡片（IO 线程读库 + TPlanCache）。 */
+    private fun refreshReferenceAccount(list: LinearLayout, isTt: Boolean, statusTv: TextView, tsTv: TextView) {
+        list.removeAllViews()
+        list.addView(TextView(requireContext()).apply { text = "读取中…"; textSize = 12f; setTextColor(Color.parseColor("#999999")) })
+        lifecycleScope.launch(Dispatchers.IO) {
+            TPlanCache.load(requireContext())
+            val ts = TPlanCache.timestamp()
+            val db = StockDatabase.getInstance(requireContext())
+            val positions = runCatching { db.realPositionDao().getAllActive() }.getOrDefault(emptyList())
+            withContext(Dispatchers.Main) {
+                list.removeAllViews()
+                if (positions.isEmpty()) {
+                    list.addView(TextView(requireContext()).apply { text = "（暂无实仓，先到「账户」录入持仓）"; textSize = 12f; setTextColor(Color.parseColor("#999999")) })
+                } else {
+                    positions.forEach { p -> list.addView(buildRefCard(p, isTt)) }
+                }
+                val tss = if (ts > 0) java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ts)) else "无"
+                tsTv.text = "数据时间：$tss（来源：今日做T计划推送，执行/刷新重新读取）"
+                statusTv.text = "已更新 ${positions.size} 条持仓${if (isTt) "做T计划" else "解套参考"}"
+            }
+        }
+    }
+
+    /** 单标的「参考账户」卡片：做T=正T/反T 双方案；解套=回本目标参考。 */
+    private fun buildRefCard(p: RealPositionEntity, isTt: Boolean): LinearLayout {
+        val ctx = requireContext()
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(8), dp(10), dp(8))
+            setBackgroundColor(Color.WHITE); val d = GradientDrawable(); d.cornerRadius = dp(8).toFloat(); d.setStroke(1, Color.parseColor("#E0E0E0")); background = d
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.setMargins(0, 0, 0, dp(8)); layoutParams = lp
+        }
+        val bare = p.stockCode.replace(Regex("^(sh|sz|bj)"), "")
+        val plan = TPlanCache.pairFor(p.stockCode)
+        val low = plan?.first; val high = plan?.second
+        val cur = if (p.currentPrice > 0) p.currentPrice else (high ?: p.avgBuyPrice)
+        // 标题行：名称 + 代码 + 持仓/成本/现价
+        card.addView(TextView(ctx).apply {
+            text = "${p.stockName} (${bare})"; textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121"))
+        })
+        card.addView(TextView(ctx).apply {
+            text = "持仓 ${p.quantity} 股 ｜ 成本 ${fmt2(p.avgBuyPrice)} ｜ 现价 ${fmt2(cur)}"
+            textSize = 11f; setTextColor(Color.parseColor("#666666")); setPadding(0, dp(2), 0, dp(4))
+        })
+        if (isTt) {
+            if (low != null && high != null && high > low) {
+                val amp = (high - low) / (if (cur > 0) cur else (low + high) / 2) * 100
+                val third = maxOf(100, (p.quantity / 3 / 100) * 100)   // 单次≈1/3仓（取整到百股）
+                // 价格区间
+                card.addView(TextView(ctx).apply {
+                    text = "价格区间  低吸 ${fmt2(low)} / 高抛 ${fmt2(high)}（振幅≈${amp.format(2)}%）"
+                    textSize = 11.5f; setTextColor(Color.parseColor("#1565C0")); setPadding(0, dp(2), 0, dp(2))
+                })
+                // 账户做T参数
+                card.addView(TextView(ctx).apply {
+                    text = "账户做T参数  单次≈1/3仓（约 ${third} 股）｜ 正T需可用资金≈${fmt2(low * third)} ｜ 反T用持仓"
+                    textSize = 11f; setTextColor(Color.parseColor("#444444")); setPadding(0, dp(2), 0, dp(2))
+                })
+                // 正T
+                card.addView(buildTDirRow(ctx, "正T", "#2E7D32",
+                    "先买后卖：买 ${fmt2(low)} → 卖 ${fmt2(high)}（赚 ${fmt2(high - low)}/股）",
+                    "操作时间：早盘 9:30-10:00 低吸，午后 13:30-14:30 高抛"))
+                // 反T
+                card.addView(buildTDirRow(ctx, "反T", "#C62828",
+                    "先卖后买：卖 ${fmt2(high)} → 买 ${fmt2(low)}（赚 ${fmt2(high - low)}/股）",
+                    "操作时间：早盘 9:40-10:30 冲高高抛，尾盘 14:00-14:45 回踩低吸"))
+            } else {
+                card.addView(TextView(ctx).apply {
+                    text = "⚠ 今日做T计划未生成（等每日「今日做T计划」推送，或点「执行」刷新）"
+                    textSize = 11f; setTextColor(Color.parseColor("#B26A00")); setPadding(0, dp(2), 0, dp(2))
+                })
+            }
+            // 备注
+            val note = buildString {
+                if (p.sector.isNotBlank()) append("板块：${p.sector}；")
+                if (p.notes.isNotBlank()) append("备注：${p.notes}；")
+                append("执行按 大盘→板块→个股 三级门槛，区间内高抛低吸摊成本")
+            }
+            card.addView(TextView(ctx).apply { text = "备注：$note"; textSize = 10.5f; setTextColor(Color.parseColor("#888888")); setLineSpacing(2f, 1.0f); setPadding(0, dp(2), 0, 0) })
+        } else {
+            // 解套参考：回本目标
+            val pnlPct = if (p.avgBuyPrice > 0) (cur - p.avgBuyPrice) / p.avgBuyPrice * 100 else 0.0
+            val needPct = if (p.avgBuyPrice > 0 && pnlPct < 0) -pnlPct else 0.0
+            card.addView(TextView(ctx).apply {
+                text = "当前浮${if (pnlPct >= 0) "盈" else "亏"} ${pnlPct.format(2)}% ｜ 回本需涨 ${needPct.format(2)}%（目标 ${fmt2(p.avgBuyPrice)}）"
+                textSize = 11.5f; setTextColor(if (pnlPct >= 0) Color.parseColor("#2E7D32") else Color.parseColor("#C62828")); setPadding(0, dp(2), 0, dp(2))
+            })
+            if (low != null && high != null && high > low) {
+                card.addView(TextView(ctx).apply {
+                    text = "解套做T区间  低吸 ${fmt2(low)} / 高抛 ${fmt2(high)}"
+                    textSize = 11f; setTextColor(Color.parseColor("#1565C0")); setPadding(0, dp(2), 0, dp(2))
+                })
+            }
+            card.addView(TextView(ctx).apply {
+                text = "策略：弱势不止损、靠区间内反复做T摊薄成本至回本；执行按 大盘→板块→个股 三级门槛"
+                textSize = 10.5f; setTextColor(Color.parseColor("#888888")); setLineSpacing(2f, 1.0f); setPadding(0, dp(2), 0, 0)
+            })
+        }
+        return card
+    }
+
+    /** 单个方向行（标题徽标 + 价格路径 + 操作时间）。 */
+    private fun buildTDirRow(ctx: android.content.Context, label: String, color: String, path: String, time: String): LinearLayout {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4))
+            setBackgroundColor(Color.parseColor("#F0F4F8")); val d = GradientDrawable(); d.cornerRadius = dp(6).toFloat(); d.setStroke(1, Color.parseColor(color)); background = d
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT); lp.setMargins(0, dp(2), 0, dp(2)); layoutParams = lp
+        }
+        row.addView(TextView(ctx).apply { text = label; textSize = 12f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor(color)) })
+        row.addView(TextView(ctx).apply { text = path; textSize = 11f; setTextColor(Color.parseColor("#333333")); setPadding(0, dp(2), 0, 0) })
+        row.addView(TextView(ctx).apply { text = time; textSize = 10.5f; setTextColor(Color.parseColor("#666666")); setPadding(0, dp(2), 0, 0) })
+        return row
+    }
+
+    private fun fmt2(v: Double): String = if (v.isNaN()) "-" else "%.2f".format(v)
+    private fun Double.format(n: Int): String = "%.${n}f".format(this)
 
     /**
      * 实现 做T / 解套：内部按 **大盘 > 板块 > 个股** 三级门槛引用数据，不展示明细。

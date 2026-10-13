@@ -75,6 +75,13 @@ object TPlanCache {
         return "低吸%.2f / 高抛%.2f".format(p.first, p.second)
     }
 
+    /** 取某只票的今日做T计划 (低吸, 高抛) 数值对（code 可带 sh/sz/bj 前缀）。无则返回 null。 */
+    @Synchronized
+    fun pairFor(code: String): Pair<Double, Double>? {
+        val bare = code.replace(Regex("^(sh|sz|bj)"), "")
+        return map[bare]
+    }
+
     /** 缓存时间戳（毫秒）。 */
     @Synchronized
     fun timestamp(): Long = ts
@@ -84,12 +91,14 @@ object TPlanCache {
         for (raw in text.split("\n")) {
             val cm = CODE_RE.matcher(raw)
             if (!cm.find()) continue
-            val code = cm.group(1)
+            val code = cm.group(1) ?: continue
             val lowM = LOW_RE.matcher(raw)
             val highM = HIGH_RE.matcher(raw)
             if (lowM.find() && highM.find()) {
+                val lo = lowM.group(1) ?: continue
+                val hi = highM.group(1) ?: continue
                 try {
-                    out[code] = Pair(lowM.group(1).toDouble(), highM.group(1).toDouble())
+                    out[code] = Pair(lo.toDouble(), hi.toDouble())
                 } catch (_: Exception) {
                 }
             }
