@@ -828,7 +828,9 @@ class ChatTabFragment : Fragment() {
                         val r = com.chin.stockanalysis.agent.chat.QuickBuildExpertRunner.analyzeSectorFocus(
                             ctx = ctx, focusSectors = sectors, focusStocks = stocks, onProgress = { }
                         )
-                        if (r.ok) r.message else ""
+                        // 2026-10-13：失败时也要把原因显示出来（个股反查不到所属板块时常见），
+                        // 之前 `else ""` 会把「未找到板块行情代码」这类原因吞成空。
+                        if (r.ok) r.message else "⚠️ 未产出：${r.message}"
                     }.getOrElse { "" }
                 }
                 val deepTxtJob = async(Dispatchers.IO) {
@@ -901,7 +903,11 @@ class ChatTabFragment : Fragment() {
                     appendLine(expertTxt.ifBlank { "（本次无输出）" })
                     appendLine()
                     appendLine("### 📈 DEEP 要点")
-                    appendLine(deepTxt.ifBlank { "（本次无输出）" })
+                    // 深度层跑的是全市场「完整闭环」，个股查询常因闭环未产出标的而返回空——说明原因，避免误以为故障
+                    appendLine(deepTxt.ifBlank {
+                        "（深度层本次未产出：完整闭环未选出通过选股的标的，或闭环执行失败。" +
+                            "该闭环是全市场选股，不针对单只个股，个股查询出现此情况属预期）"
+                    })
                     appendLine()
                     appendLine("### 🤖 AGENT 要点")
                     appendLine(agentTxt.ifBlank { "（本次无输出）" })

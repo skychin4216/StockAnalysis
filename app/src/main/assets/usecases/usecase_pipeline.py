@@ -8019,8 +8019,16 @@ try:
             d = _ttos.path.dirname(d)
         return _ttos.getcwd()
     _tt_root = _tt_repo()
+    # 2026-10-13 修复：_t_trade_usecase / _signal_lib 内部是包形式导入
+    #   `import smalltools._signal_lib` / `from smalltools._kline_store import ...`
+    # 只把 smalltools/ 目录加进 sys.path 会报 No module named 'smalltools'
+    # （守护日志表现为 "t_trade modules register skipped"，做T链路节点静默不可用）。
+    # 必须同时把仓库根加入，smalltools 才能作为包被解析。
     if _tt_root not in _ttsys.path:
-        _ttsys.path.insert(0, _ttos.path.join(_tt_root, "smalltools"))
+        _ttsys.path.insert(0, _tt_root)
+    _tt_small = _ttos.path.join(_tt_root, "smalltools")
+    if _tt_small not in _ttsys.path:
+        _ttsys.path.insert(0, _tt_small)
     from _t_trade_usecase import register_t_trade_modules
     register_t_trade_modules()
 except Exception as _tte:
