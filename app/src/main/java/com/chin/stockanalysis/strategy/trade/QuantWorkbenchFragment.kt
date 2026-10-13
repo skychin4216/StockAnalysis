@@ -264,72 +264,8 @@ class QuantWorkbenchFragment : Fragment() {
         return map
     }
 
-    // ── 操作(短标签) ──
-    private fun ttTagOp(verdict: String): String = when {
-        verdict.contains("正T") -> "正T"
-        verdict.contains("反T") -> "反T"
-        else -> "继续持有"
-    }
-    private fun unTagOp(verdict: String): String = when {
-        verdict.contains("做T降成本") || verdict.contains("网格做T") || verdict.contains("未套牢") -> "做T"
-        verdict.contains("反弹减仓") -> "反弹减仓"
-        else -> "继续持有"
-    }
-
-    // ── 参数 ──
-    private fun ttParams(m: String): String {
-        val boll = Regex("""BOLL中([\d.]+)/上([\d.]+)""").find(m)
-        return listOfNotNull(
-            r(m, """VWAP≈([\d.]+)""")?.let { "VWAP≈$it" },
-            if (boll != null) "BOLL${boll.groupValues[1]}~${boll.groupValues[2]}" else null,
-            r(m, """量比([\d.]+)""")?.let { "量比$it" },
-            r(m, """ATR([\d.]+)%""")?.let { "ATR${it}%" },
-            r(m, """KDJ_J=([\d.]+)""")?.let { "J=$it" }
-        ).joinToString(" ")
-    }
-    private fun unParams(m: String): String = listOfNotNull(
-        r(m, """套([\d.]+)%""")?.let { "套${it}%" },
-        r(m, """成本([\d.]+)""")?.let { "成本$it" },
-        r(m, """现([\d.]+)""")?.let { "现$it" },
-        r(m, """主力=(\S+)""")?.let { "主力$it" }
-    ).joinToString(" ")
-
-    // ── 备注：参数→操作影响 ──
-    private fun ttRemarks(m: String, tag: String): String {
-        val notes = mutableListOf<String>()
-        val vwap = r(m, "VWAP≈([\\d.]+)")
-        val boll = Regex("""BOLL中([\d.]+)/上([\d.]+)""").find(m)
-        val atr = r(m, "ATR([\\d.]+)%")
-        val j = r(m, "KDJ_J=([\\d.]+)")?.toDoubleOrNull()
-        if (tag == "正T" && vwap != null) notes.add("VWAP≈$vwap→回踩低吸")
-        if (tag == "反T" && boll != null) notes.add("BOLL上=${boll.groupValues[2]}→冲高高抛")
-        if (boll != null) notes.add("BOLL ${boll.groupValues[1]}~${boll.groupValues[2]}→箱体")
-        if (atr != null) notes.add("ATR$atr→日内振幅空间")
-        if (j != null) notes.add("J=$j→" + if (j > 80) "偏高抛" else if (j < 20) "偏低吸" else "中性")
-        return notes.joinToString("\n")
-    }
-    private fun unRemarks(m: String): String {
-        val notes = mutableListOf<String>()
-        val loss = r(m, """套([\d.]+)%""")?.toDoubleOrNull()
-        val cost = r(m, """成本([\d.]+)""")?.toDoubleOrNull()
-        val price = r(m, """现([\d.]+)""")?.toDoubleOrNull()
-        val main = r(m, """主力=(\S+)""")
-        if (loss != null) notes.add("套牢${loss}%→" + if (loss < 5) "继续做T降成本" else "反弹减仓")
-        if (cost != null && price != null) notes.add(if (cost > price) "成本$cost>现$price→暂不加仓" else "现$price>成本$cost→已解套")
-        if (main != null) notes.add("主力$main→" + if (main.startsWith("-")) "无承接" else "有承接")
-        return notes.joinToString("\n")
-    }
-
-    /** 做T 买~卖区间：VWAP±0.5ATR 低吸区，BOLL上轨±0.5ATR 高抛区（与账户页一致） */
-    private fun ttBuySell(metrics: String): String {
-        val vwap = r(metrics, """VWAP≈([\d.]+)""")?.toDoubleOrNull() ?: return ""
-        val bollUp = Regex("""BOLL中[\d.]+/上([\d.]+)""").find(metrics)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: return ""
-        val atrPct = r(metrics, """ATR([\d.]+)%""")?.toDoubleOrNull() ?: 0.0
-        val atr = vwap * atrPct / 100.0
-        val buyLo = vwap - 0.5 * atr; val buyHi = vwap + 0.5 * atr
-        val sellLo = bollUp - 0.5 * atr; val sellHi = bollUp + 0.5 * atr
-        return "买 %.2f~%.2f\n卖 %.2f~%.2f".format(buyLo, buyHi, sellLo, sellHi)
-    }
+    // 2026-10-13 移除：ttTagOp/unTagOp/ttParams/unParams/ttRemarks/unRemarks/ttBuySell 等账户表渲染辅助函数已无调用方
+    // （信号不再在本页展示，改由 runTradeImplement 内部引用 大盘→板块→个股 三级门槛）。
 
     private fun accountListCtx(): List<Pair<String, String>> {
         val list = mutableListOf("main" to "apk 精选", "quant_auto" to "pc 精选")
@@ -348,289 +284,125 @@ class QuantWorkbenchFragment : Fragment() {
 
     private fun px(dp: Int): Int = (resources.displayMetrics.density * dp + 0.5f).toInt()
 
-    private fun accountHeaderRow(label: String, count: Int): LinearLayout {
-        val ctx = requireContext()
-        val row = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.parseColor("#FFF3E0"))
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-        }
-        row.addView(TextView(ctx).apply {
-            text = "$label　($count 只)"; textSize = 12.5f; setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#E65100"))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        return row
-    }
+    // 2026-10-13 移除：accountHeaderRow 等账户表展示函数已不再渲染（数据改由 runTradeImplement 内部引用）。
 
-    /** 4 列账户表（账户/持仓 | 做T/解套 | 参数 | 备注）——列名随页面切换，参考「账户」tab */
-    private fun buildAccountTable(usecaseId: String, signalLines: List<String>, byAccount: List<Pair<String, List<RealPositionEntity>>>): LinearLayout {
-        val ctx = requireContext()
-        val isTt = usecaseId == "signal_ttrade"
-        val map = parseSignals(signalLines)
-        val table = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        val W = intArrayOf(72, 104, 138, 182)
-        fun headerRow(): LinearLayout {
-            val row = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.parseColor("#ECEFF1"))
-                setPadding(dp(2), dp(6), dp(2), dp(6))
-            }
-            listOf("账户/持仓", if (isTt) "做T" else "解套", "参数", "备注").forEachIndexed { i, t ->
-                row.addView(TextView(ctx).apply {
-                    text = t; textSize = 10.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#333333"))
-                    layoutParams = LinearLayout.LayoutParams(px(W[i]), LinearLayout.LayoutParams.WRAP_CONTENT)
-                })
-            }
-            return row
-        }
-        table.addView(headerRow())
-        if (byAccount.isEmpty()) {
-            table.addView(TextView(ctx).apply { text = "（无持仓账户）"; textSize = 12f; setTextColor(Color.parseColor("#999999")); setPadding(0, dp(8), 0, dp(8)) })
-            return table
-        }
-        for ((accLabel, positions) in byAccount) {
-            table.addView(accountHeaderRow(accLabel, positions.size))
-            if (positions.isEmpty()) {
-                table.addView(TextView(ctx).apply { text = "（无持仓）"; textSize = 11f; setTextColor(Color.parseColor("#999999")); setPadding(dp(8), dp(4), dp(8), dp(8)) })
-                continue
-            }
-            for (p in positions) {
-                val bare = p.stockCode.replace(Regex("^[a-z]{2}"), "")
-                val name = if (p.stockName.isNotBlank()) p.stockName else p.stockCode
-                val v = map[bare]?.third ?: ""
-                val m = map[bare]?.second ?: ""
-                val opBase = if (isTt) ttTagOp(v) else unTagOp(v)
-                val op = if (isTt) {
-                    val bs = ttBuySell(m)
-                    if (bs.isNotEmpty()) "$opBase\n$bs" else opBase
-                } else opBase
-                val params = if (isTt) ttParams(m) else unParams(m)
-                val remark = if (isTt) ttRemarks(m, opBase) else unRemarks(m)
-                val r = LinearLayout(ctx).apply {
-                    orientation = LinearLayout.HORIZONTAL; setPadding(dp(2), dp(7), dp(2), dp(7))
-                    setBackgroundColor(Color.parseColor("#FFFFFF"))
-                }
-                val c0 = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-                c0.addView(TextView(ctx).apply { text = name; textSize = 11f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121")) })
-                c0.addView(TextView(ctx).apply { text = p.stockCode; textSize = 9f; setTextColor(Color.parseColor("#90A4AE")); setPadding(0, dp(2), 0, 0) })
-                r.addView(c0, LinearLayout.LayoutParams(px(W[0]), LinearLayout.LayoutParams.WRAP_CONTENT))
-                listOf(op, params, remark).forEachIndexed { i, t ->
-                    r.addView(TextView(ctx).apply {
-                        text = t; textSize = 10f; setTextColor(Color.parseColor("#263238"))
-                        layoutParams = LinearLayout.LayoutParams(px(W[i + 1]), LinearLayout.LayoutParams.WRAP_CONTENT)
-                    })
-                }
-                table.addView(r)
-            }
-        }
-        return table
-    }
+    // 2026-10-13 移除：buildAccountTable / buildHistoryView 等「信号账户表 / 历史」展示函数已不再渲染
+    // （数据改由 runTradeImplement 内部引用：大盘→板块→个股 三级门槛后推通知 + 落库统计准确率）。
+    // 若需查看做T/解套成交与准确率，去「统计 / 账户」tab（数据仍在 t_trade_records / t_unwind_records）。
 
-    /** 历史 / 准确率 tab */
-    private fun buildHistoryView(usecaseId: String): LinearLayout {
-        val ctx = requireContext()
-        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(8), dp(10), dp(8)) }
-        lifecycleScope.launch(Dispatchers.IO) {
-            val isTt = usecaseId == "signal_ttrade"
-            val acc = if (isTt) {
-                val db = StockDatabase.getInstance(ctx)
-                val closed = runCatching { db.tTradeRecordDao().getSimClosedCount() }.getOrDefault(0)
-                val win = runCatching { db.tTradeRecordDao().getSimWinCount() }.getOrDefault(0)
-                val profit = runCatching { db.tTradeRecordDao().getSimTotalProfit() }.getOrDefault(0.0)
-                val rate = if (closed > 0) (win * 100.0 / closed) else 0.0
-                "做T准确率：$closed 笔配对 · 胜率 ${"%.0f".format(rate)}%（净利 ¥${"%.0f".format(profit)}）"
-            } else ""
-            val notifs = if (isTt) runCatching { StockDatabase.getInstance(ctx).notifDao().listByKind(TradeNotifier.KIND_T_TRADE, 20) }.getOrDefault(emptyList()) else emptyList()
-            val hist = recentRuns[usecaseId]?.second ?: emptyList()
-            withContext(Dispatchers.Main) {
-                if (isTt) {
-                    root.addView(TextView(ctx).apply { text = acc; textSize = 12.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#1B7A3D")); setPadding(0, 0, 0, dp(6)) })
-                    if (notifs.isEmpty()) {
-                        root.addView(TextView(ctx).apply { text = "（暂无做T通知记录）"; textSize = 11.5f; setTextColor(Color.parseColor("#999999")); setPadding(0, 0, 0, dp(4)) })
-                    } else {
-                        val fmt = SimpleDateFormat("MM-dd HH:mm", Locale.CHINA)
-                        notifs.forEach { e ->
-                            root.addView(TextView(ctx).apply {
-                                text = "· ${fmt.format(java.util.Date(e.ts))}  ${e.title}\n   ${e.content.take(90)}"
-                                textSize = 11.5f; setTextColor(Color.parseColor("#333333")); setLineSpacing(2f, 1.0f); setPadding(0, dp(3), 0, dp(3))
-                            })
-                        }
-                    }
-                } else {
-                    val dbu = StockDatabase.getInstance(ctx)
-                    val total = runCatching { dbu.tUnwindRecordDao().countAll() }.getOrDefault(0)
-                    val tt = runCatching { dbu.tUnwindRecordDao().countByAction("TT") }.getOrDefault(0)
-                    val reduce = runCatching { dbu.tUnwindRecordDao().countByAction("REDUCE") }.getOrDefault(0)
-                    val hold = runCatching { dbu.tUnwindRecordDao().countByAction("HOLD") }.getOrDefault(0)
-                    val closed = runCatching { dbu.tUnwindRecordDao().getSimClosedCount() }.getOrDefault(0)
-                    val win = runCatching { dbu.tUnwindRecordDao().getSimWinCount() }.getOrDefault(0)
-                    val rate = if (closed > 0) (win * 100.0 / closed) else 0.0
-                    root.addView(TextView(ctx).apply {
-                        text = "解套成交表：$total 笔 · 做T降本 $tt / 反弹减仓 $reduce / 继续持有 $hold" + if (closed > 0) " · 胜率 ${"%.0f".format(rate)}%" else ""
-                        textSize = 12.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#00838F")); setPadding(0, 0, 0, dp(6))
-                    })
-                    val recs = runCatching { dbu.tUnwindRecordDao().getRecent(30) }.getOrDefault(emptyList())
-                    if (recs.isEmpty()) {
-                        if (hist.isNotEmpty()) hist.forEach { line ->
-                            root.addView(TextView(ctx).apply { text = "· $line"; textSize = 11f; setTextColor(Color.parseColor("#333333")); setLineSpacing(2f, 1.0f); setPadding(0, dp(2), 0, dp(2)) })
-                        } else root.addView(TextView(ctx).apply { text = "（暂无解套记录，进入本页即自动落库信号）"; textSize = 11.5f; setTextColor(Color.parseColor("#999999")) })
-                    } else {
-                        recs.forEach { e ->
-                            val actLabel = when (e.action) { "TT" -> "做T降本"; "REDUCE" -> "反弹减仓"; "HOLD" -> "继续持有"; "ADD" -> "加仓匀成本"; else -> e.action }
-                            root.addView(TextView(ctx).apply {
-                                text = "· ${e.tradeDate}  ${e.stockName}(${e.stockCode})  $actLabel  @${"%.2f".format(e.price)}" + if (e.status == "CLOSED") "  盈亏${"%.2f".format(e.profitPct)}%" else ""
-                                textSize = 11.5f; setTextColor(Color.parseColor("#333333")); setLineSpacing(2f, 1.0f); setPadding(0, dp(3), 0, dp(3))
-                            })
-                        }
-                    }
-                    if (closed == 0) root.addView(TextView(ctx).apply { text = "（准确率随实盘/回测闭合累积；表已建，信号自动落库）"; textSize = 10.5f; setTextColor(Color.parseColor("#999999")); setPadding(0, dp(6), 0, 0) })
-                }
-            }
-        }
-        return root
-    }
+    // 2026-10-13 二次收敛：做T/解套 页「大盘偏离卡 / 信号账户表 / 历史」三项展示全部移除——
+    // 大盘偏离(IndexTrackEngine) 与 个股信号 只在本页「执行」时内部引用（大盘→板块→个股 三级门槛），不渲染到 UI。
+    // 五指数归一化图归 PC 盘前/盘中/盘后推送（见 smalltools/_index_market_chart.py），APK 侧看图去「趋势图」tab 的大盘叠加。
 
-    // 2026-10-13 用户需求：做T/解套 页不再显示「执行日志」面板（原 ttLog* / createTradeExecLogPanel / appendTtLog 已整体删除）。
-
-    /** 大盘偏离 / 做T解套指导卡（APK 本地自算，无需云同步；数据来自 dailySnapshotDao + 联网补充）*/
-    // 2026-10-13 用户需求：五指数归一化图不再画在本页（该图归 盘前/盘中/盘后推送用），本卡只保留文字指导。
-    private fun buildIndexTrackCard(): LinearLayout {
-        val ctx = requireContext()
-        val card = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply { setColor(0x0FE65100.toInt()); cornerRadius = dp(10).toFloat() }
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-        }
-        val title = TextView(ctx).apply {
-            text = "📊 大盘偏离 / 做T·解套指导（本地自算）"; textSize = 12f
-            setTextColor(Color.parseColor("#FFCC80")); setTypeface(null, Typeface.BOLD)
-        }
-        card.addView(title)
-        val body = TextView(ctx).apply {
-            text = "⏳ 计算大盘五指数归一化偏离…"; textSize = 11.5f
-            setTextColor(Color.parseColor("#E0E0E0")); setLineSpacing(3f, 1.0f); setPadding(0, dp(4), 0, dp(2))
-        }
-        card.addView(body)
-        // 本地异步计算（联网补充缺失指数，如沪深300/中证A500）
-        lifecycleScope.launch(Dispatchers.IO) {
-            val r = try { com.chin.stockanalysis.strategy.market.IndexTrackEngine.compute(ctx, 120) }
-            catch (e: Exception) { null }
-            withContext(Dispatchers.Main) {
-                if (!isAdded) return@withContext
-                if (r == null || !r.ok) {
-                    body.text = "（本地无指数K线或数据不足，无法计算大盘偏离；请先联网刷新或点一次「同步」拉取指数数据）"
-                    return@withContext
-                }
-                val sb = StringBuilder()
-                sb.appendLine("asof=${r.asof}  tech_dev=${r.techDevPct?.let { "%.2f%%".format(it) }}  broad_dev=${r.broadDevPct?.let { "%.2f%%".format(it) }}")
-                sb.appendLine("科技=${r.regimeTech}  全市场=${r.regimeBroad}")
-                if (r.guidance.ttrade.isNotBlank()) sb.appendLine("做T: ${r.guidance.ttrade}")
-                if (r.guidance.unwind.isNotBlank()) sb.appendLine("解套: ${r.guidance.unwind}")
-                body.text = sb.toString()
-            }
-        }
-        return card
-    }
-    // 2026-10-13：buildIndexLineChart（五指数归一化折线图）已从本页删除——该图归推送侧（PC 盘前/盘中/盘后五指数图），APK 侧如需看图去「趋势图」tab 的大盘叠加。
-
+    /**
+     * 做T / 解套 执行面板（2026-10-13 二次收敛）。
+     * 不再展示「大盘偏离卡 / 信号账户表 / 历史」——这些数据只在本页「执行」时**内部引用**
+     * （大盘→板块→个股 三级门槛，见 runTradeImplement），不渲染到 UI。UI 只剩「执行」钮 + 一行结论。
+     */
     private fun buildTradeSignalPanel(usecaseId: String, accent: String): LinearLayout {
         val ctx = requireContext()
         val isTt = usecaseId == "signal_ttrade"
-        val sigTable = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        val sigTableScroll = android.widget.HorizontalScrollView(ctx).apply { addView(sigTable) }
-        // 2026-10-13：两个页面常驻 content，用 visibility 切换（removeAllViews+addView 在嵌套滚动容器下不重绘，导致切换不生效）
-        val historyHost = FrameLayout(ctx)
-        val content = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-            addView(sigTableScroll)
-            addView(historyHost)
+        val title = TextView(ctx).apply {
+            text = if (isTt) "做T 执行" else "解套 执行"
+            textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121"))
+            setPadding(dp(2), 0, 0, dp(6))
         }
-        fun showTab(t: Int) {
-            val showSig = t == 0
-            sigTableScroll.visibility = if (showSig) View.VISIBLE else View.GONE
-            historyHost.visibility = if (showSig) View.GONE else View.VISIBLE
-            if (!showSig) {
-                // 每次切到「历史」重建，保证读到最新落库记录
-                historyHost.removeAllViews()
-                historyHost.addView(buildHistoryView(usecaseId))
-            }
-            content.requestLayout()
-        }
-        val tabLayout = TabLayout(ctx).apply {
-            tabMode = TabLayout.MODE_FIXED
-            setTabTextColors(Color.parseColor("#666666"), Color.parseColor(accent))
-            setSelectedTabIndicatorColor(Color.parseColor(accent))
-            setPadding(0, 0, 0, dp(4))
-            addTab(newTab().setText("信号"))
-            addTab(newTab().setText("历史"))
-            addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-                // 切换只换显示，不触发执行（执行交给「▶ 执行」钮）
-                override fun onTabSelected(tab: TabLayout.Tab) { showTab(tab.position) }
-                override fun onTabUnselected(tab: TabLayout.Tab) {}
-                override fun onTabReselected(tab: TabLayout.Tab) {}
-            })
-        }
-        val lastRunTv = TextView(ctx).apply {
-            textSize = 10f; setTextColor(Color.parseColor("#888888")); setPadding(dp(2), dp(2), 0, dp(4))
-        }
-        fun stampRun() {
-            val ts = recentRuns[usecaseId]?.first
-            lastRunTv.text = if (ts == null) "尚未执行" else
-                "上次执行 " + SimpleDateFormat("HH:mm:ss", Locale.CHINA).format(java.util.Date(ts))
+        val statusTv = TextView(ctx).apply {
+            textSize = 11f; setTextColor(Color.parseColor("#555555")); setLineSpacing(3f, 1.0f)
+            setPadding(dp(2), dp(4), 0, dp(4))
         }
         val execBtn = TextView(ctx).apply {
             text = "▶ 执行"; textSize = 11f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE; cornerRadius = dp(10).toFloat(); setColor(Color.parseColor(accent))
             }
-            setPadding(dp(10), dp(3), dp(10), dp(3))
-            setOnClickListener { runTradeSignal(usecaseId, sigTable) { stampRun() } }
+            setPadding(dp(14), dp(4), dp(14), dp(4))
+            setOnClickListener { runTradeImplement(usecaseId, statusTv) }
         }
-
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(12)); setBackgroundColor(Color.parseColor("#F5F6FA"))
         }
         root.addView(LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            addView(tabLayout, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             addView(execBtn)
         })
-        root.addView(lastRunTv)
-        root.addView(content)
-        root.addView(buildIndexTrackCard())
-        showTab(0)
-        stampRun()
-        runTradeSignal(usecaseId, sigTable) { stampRun() }  // 进入页面跑一次，之后由「▶ 执行」手动重算
+        root.addView(statusTv)
+        statusTv.text = "点击「执行」按 大盘→板块→个股 三级门槛生成${if (isTt) "做T" else "解套"}信号（仅内部引用，不展示明细）"
         return root
     }
 
-    /** 跑 signal_ttrade / signal_unwind，填充 4 列账户表 */
-    private fun runTradeSignal(usecaseId: String, tableContainer: LinearLayout, onDone: (() -> Unit)? = null) {
+    /**
+     * 实现 做T / 解套：内部按 **大盘 > 板块 > 个股** 三级门槛引用数据，不展示明细。
+     * ① 大盘：IndexTrackEngine 五指数偏离（全市场 vs 上证）。明显空头(上证20日<-8% 或 全市场偏离<-8%) → 直接跳过，不生成信号。
+     * ② 板块：持仓所属行业/概念板块近5日表现（EastMoneyHotSectorSource 缓存）。弱势板块(5日<-3%)持仓 → 排除其信号。
+     * ③ 个股：跑 signal_ttrade / signal_unwind，仅保留通过 ① ② 的持仓信号，推通知 + 落库（统计准确率）。
+     */
+    private fun runTradeImplement(usecaseId: String, statusTv: TextView) {
         lifecycleScope.launch(Dispatchers.IO) {
+            val ctx = requireContext()
+            val isTt = usecaseId == "signal_ttrade"
+            // ── ① 大盘门槛 ──
+            val mkt = try { com.chin.stockanalysis.strategy.market.IndexTrackEngine.compute(ctx, 120) } catch (e: Exception) { null }
+            val marketOk = mkt != null && mkt.ok
+            val sh20 = mkt?.sh20Pct ?: 0.0
+            val broadDev = mkt?.broadDevPct
+            val marketBlock = marketOk && (sh20 < -8 || (broadDev != null && broadDev < -8))
+            val marketNote = if (!marketOk) "大盘数据不足"
+                else if (sh20 < -8) "大盘空头(上证20日 ${"%.1f".format(sh20)}%)"
+                else if (broadDev != null && broadDev < -8) "全市场弱势(偏离 ${"%.1f".format(broadDev)}%)"
+                else "大盘可操作(上证20日 ${"%.1f".format(sh20)}%)"
+            if (marketBlock) {
+                withContext(Dispatchers.Main) {
+                    statusTv.text = "⚠ $marketNote → 本周期不做${if (isTt) "做T" else "解套"}"
+                    recentRuns[usecaseId] = System.currentTimeMillis() to emptyList()
+                }
+                return@launch
+            }
+            // ── ② 板块门槛（按持仓聚合） ──
+            val db = StockDatabase.getInstance(ctx)
+            val byAccount = accountListCtx().map { (id, label) -> label to db.realPositionDao().getAllActiveByAccount(id) }
+            val allPositions = byAccount.flatMap { it.second }
+            val weakBare = mutableSetOf<String>()
+            val weakSecNames = StringBuilder()
+            if (allPositions.isNotEmpty()) {
+                val sectors = try {
+                    com.chin.stockanalysis.stock.data.sources.EastMoneyHotSectorSource.industrySectors +
+                    com.chin.stockanalysis.stock.data.sources.EastMoneyHotSectorSource.conceptSectors
+                } catch (e: Exception) { emptyList<com.chin.stockanalysis.stock.data.sources.EastMoneyHotSectorSource.HotSector>() }
+                val checker = com.chin.stockanalysis.ai.DataCompletenessChecker(db)
+                for (p in allPositions) {
+                    val name = if (p.stockName.isNotBlank()) p.stockName else p.stockCode
+                    val bare = p.stockCode.replace(Regex("^[a-z]{2}"), "")
+                    val sec = checker.hardcodedSector(name)
+                    if (sec == "-") continue
+                    val hit = sectors.firstOrNull { it.name.contains(sec) || sec.contains(it.name) }
+                    val s5 = hit?.change5d ?: 0.0
+                    if (s5 < -3.0) { weakBare.add(bare); if (weakSecNames.isNotEmpty()) weakSecNames.append("/"); weakSecNames.append(sec) }
+                }
+            }
+            // ── ③ 个股信号（仅保留通过 板块 门槛的持仓） ──
             val sigLines = try {
                 val res = com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader.run(usecaseId, java.time.LocalDate.now().toString())
                 (res.stageOutputs["signal_lines"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
-            } catch (e: Exception) {
-                emptyList<String>()
+            } catch (e: Exception) { emptyList<String>() }
+            val keptLines = sigLines.filter { line ->
+                val cm = Regex("""\(([a-z]{2}\d{6})\)""").find(line)
+                if (cm == null) true else cm.groupValues[1].replace(Regex("^[a-z]{2}"), "") !in weakBare
             }
             recentRuns[usecaseId] = System.currentTimeMillis() to sigLines
-            // 做T 信号进「通知」中心（按 日期+代码+结论 去重）
-            if (usecaseId == "signal_ttrade" && sigLines.isNotEmpty()) notifyTSignals(sigLines)
-            val byAccount = accountListCtx().map { (id, label) ->
-                label to StockDatabase.getInstance(requireContext()).realPositionDao().getAllActiveByAccount(id)
-            }
+            if (isTt && keptLines.isNotEmpty()) notifyTSignals(keptLines)
+            val keptMap = parseSignals(keptLines)
             // 解套信号运行即落库到 t_unwind_records（虚拟跟随 SIM），供统计真实准确率
             if (usecaseId == "signal_unwind") {
                 val today = java.time.LocalDate.now().toString()
-                val umap = parseSignals(sigLines)
                 val recs = mutableListOf<com.chin.stockanalysis.strategy.trade.TUnwindRecordEntity>()
                 for ((_, positions) in byAccount) {
                     for (p in positions) {
                         val bare = p.stockCode.replace(Regex("^[a-z]{2}"), "")
-                        val v = umap[bare]?.third ?: ""
+                        val v = keptMap[bare]?.third ?: ""
                         if (v.isBlank()) continue
-                        val m = umap[bare]?.second ?: ""
+                        val m = keptMap[bare]?.second ?: ""
                         val action = when {
                             v.contains("做T降成本") || v.contains("网格做T") || v.contains("未套牢") -> "TT"
                             v.contains("反弹减仓") -> "REDUCE"
@@ -645,12 +417,14 @@ class QuantWorkbenchFragment : Fragment() {
                         ))
                     }
                 }
-                if (recs.isNotEmpty()) runCatching { StockDatabase.getInstance(requireContext()).tUnwindRecordDao().insertAll(recs) }
+                if (recs.isNotEmpty()) runCatching { db.tUnwindRecordDao().insertAll(recs) }
             }
             withContext(Dispatchers.Main) {
-                tableContainer.removeAllViews()
-                tableContainer.addView(buildAccountTable(usecaseId, sigLines, byAccount))
-                onDone?.invoke()
+                val total = parseSignals(sigLines).size
+                val kept = keptMap.size
+                val sectorNote = if (weakBare.isEmpty()) "板块无弱势" else "板块弱[$weakSecNames] 排除${weakBare.size}只"
+                statusTv.text = "✓ ${if (isTt) "做T" else "解套"}信号：$marketNote ｜ $sectorNote ｜ 命中 $kept/$total 条" +
+                        if (isTt && kept > 0) "（已推通知）" else ""
             }
         }
     }
