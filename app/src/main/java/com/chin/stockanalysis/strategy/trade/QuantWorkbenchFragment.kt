@@ -217,15 +217,17 @@ class QuantWorkbenchFragment : Fragment() {
         statsBtn?.setBackgroundColor(Color.parseColor(if (showStats) "#00897B" else "#9E9E9E"))
         signalBtn?.setBackgroundColor(Color.parseColor(if (showSignal) "#EF6C00" else "#9E9E9E"))
         notifBtn?.setBackgroundColor(Color.parseColor(if (showNotif) "#5E35B1" else "#9E9E9E"))
-        if (showTrade) {
-            // 2026-10-12：做T 页内联信号面板（执行 + 参考账户 双子页）
-            tradeOpsContainer.removeAllViews()
-            tradeOpsContainer.addView(buildTradeView("signal_ttrade", "#6A1B9A"))
+        if (showTrade && tradeOpsContainer.childCount == 0) {
+            // 2026-10-13：做T tab 内容与「账户」tab 完全一致（复用 SignalWorkbenchFragment）
+            childFragmentManager.beginTransaction()
+                .add(tradeOpsContainer.id, com.chin.stockanalysis.strategy.trade.SignalWorkbenchFragment(), "ttrade_overview")
+                .commit()
         }
-        if (showUnwind) {
-            // 2026-10-12：解套 页内联信号面板（执行 + 参考账户 双子页）
-            unwindContainer.removeAllViews()
-            unwindContainer.addView(buildTradeView("signal_unwind", "#00838F"))
+        if (showUnwind && unwindContainer.childCount == 0) {
+            // 2026-10-13：解套 tab 内容与「账户」tab 完全一致（复用 SignalWorkbenchFragment）
+            childFragmentManager.beginTransaction()
+                .add(unwindContainer.id, com.chin.stockanalysis.strategy.trade.SignalWorkbenchFragment(), "unwind_overview")
+                .commit()
         }
         if (showBack && backtestContainer.childCount == 0) {
             val frag = com.chin.stockanalysis.ui.StrategyImportFragment().apply {
