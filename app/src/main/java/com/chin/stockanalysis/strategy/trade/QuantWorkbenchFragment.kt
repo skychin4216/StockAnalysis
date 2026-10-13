@@ -70,6 +70,23 @@ class QuantWorkbenchFragment : Fragment() {
             PeriodInfo("MidTermQuant", null, "中线"),
             PeriodInfo("LongTermQuant", HoldingPeriod.LONG, "长线")
         )
+
+        /** 解析信号行 → bare → (名称, 参数文本(管道前), 结论文本(管道后)) */
+        fun parseSignals(lines: List<String>): LinkedHashMap<String, Triple<String, String, String>> {
+            val map = LinkedHashMap<String, Triple<String, String, String>>()
+            for (raw in lines) {
+                val line = raw.trim()
+                if (line.isEmpty() || line.startsWith("（") || line.startsWith("⚠️")) continue
+                val cm = Regex("""\(([a-z]{2}\d{6})\)""").find(line) ?: continue
+                val code = cm.groupValues[1]
+                val bare = code.replace(Regex("^[a-z]{2}"), "")
+                val nm = Regex("""^(.+?)\(""").find(line)?.groupValues?.get(1)?.trim() ?: code
+                val metrics = line.substringAfter(")").substringBeforeLast("|").trim()
+                val verdict = line.substringAfterLast("|").trim()
+                map[bare] = Triple(nm, metrics, verdict)
+            }
+            return map
+        }
     }
 
     private lateinit var rootLayout: LinearLayout
@@ -249,31 +266,15 @@ class QuantWorkbenchFragment : Fragment() {
     /** 执行面板的结果容器 / 状态条（buildTradeView 时赋值，指向当前展示的 usecase） */
     private var tradeExecResults: LinearLayout? = null
     private var tradeExecStatus: TextView? = null
-    private var tradeSeg: RadioGroup? = null
-    private var tradeRbExec: RadioButton? = null
-    private var tradeRbRef: RadioButton? = null
+    private var tradeColAccount: TextView? = null   // 顶部三列头：账户(持仓)
+    private var tradeColExec: TextView? = null       // 顶部三列头：执行
+    private var tradeExecPanel: View? = null
+    private var tradeRefPanel: View? = null
     private var tradeUsecase: String? = null
     /** 通知跳转需直接展示执行结果时置位；buildTradeView 据此默认切到「执行」子页 */
     private var pendingExecShowUsecase: String? = null
 
     private fun r(s: String, pat: String): String? = Regex(pat).find(s)?.groupValues?.getOrNull(1)
-
-    /** 解析信号行 → bare → (名称, 参数文本(管道前), 结论文本(管道后)) */
-    private fun parseSignals(lines: List<String>): LinkedHashMap<String, Triple<String, String, String>> {
-        val map = LinkedHashMap<String, Triple<String, String, String>>()
-        for (raw in lines) {
-            val line = raw.trim()
-            if (line.isEmpty() || line.startsWith("（") || line.startsWith("⚠️")) continue
-            val cm = Regex("""\(([a-z]{2}\d{6})\)""").find(line) ?: continue
-            val code = cm.groupValues[1]
-            val bare = code.replace(Regex("^[a-z]{2}"), "")
-            val nm = Regex("""^(.+?)\(""").find(line)?.groupValues?.get(1)?.trim() ?: code
-            val metrics = line.substringAfter(")").substringBeforeLast("|").trim()
-            val verdict = line.substringAfterLast("|").trim()
-            map[bare] = Triple(nm, metrics, verdict)
-        }
-        return map
-    }
 
     // 2026-10-13 移除：ttTagOp/unTagOp/ttParams/unParams/ttRemarks/unRemarks/ttBuySell 等账户表渲染辅助函数已无调用方
     // （信号不再在本页展示，改由 runTradeImplement 内部引用 大盘→板块→个股 三级门槛）。
@@ -364,10 +365,17 @@ class QuantWorkbenchFragment : Fragment() {
         runTradeImplement(usecaseId, st)
     }
 
-    private fun switchToExec() {
-        val seg = tradeSeg; val rb = tradeRbExec
-        if (seg != null && rb != null) seg.check(rb.id)
+    /** 账户(持仓)/执行 互斥切换（顶部三列头）。 */
+    private fun applyTradeSubTab(showExec: Boolean) {
+        tradeExecPanel?.visibility = if (showExec) View.VISIBLE else View.GONE
+        tradeRefPanel?.visibility = if (showExec) View.GONE else View.VISIBLE
+        val on = Color.parseColor("#1565C0"); val off = Color.parseColor("#212121")
+        tradeColAccount?.setTextColor(if (showExec) off else on)
+        tradeColExec?.setTextColor(if (showExec) on else off)
+        tradeColAccount?.setTypeface(null, if (showExec) Typeface.NORMAL else Typeface.BOLD)
+        tradeColExec?.setTypeface(null, if (showExec) Typeface.BOLD else Typeface.NORMAL)
     }
+    private fun switchToExec() = applyTradeSubTab(true)
 
     /** 把最近一次执行结果渲染到「执行」子页的结果容器。 */
     private fun renderExecResults(usecaseId: String) {
@@ -384,7 +392,9 @@ class QuantWorkbenchFragment : Fragment() {
             })
             return
         }
-        parsed.forEach { (bare, tri) -> box.addView(buildExecRow(tri.first, bare, tri.second, tri.third)) }
+        for ((bare, tri) in parsed) {
+            box.addView(buildExecRow(tri.first, bare, tri.second, tri.third))
+        }
     }
 
     /** 执行结果单行：名称(代码) + 指标 + 结论。 */
@@ -410,43 +420,62 @@ class QuantWorkbenchFragment : Fragment() {
     }
 
     /**
-     * 做T / 解套 视图：顶部 [执行 | 参考账户] 二选一子页签。
-     * 执行=原内联执行面板（大盘→板块→个股 内部引用，不展示明细）；
-     * 参考账户=以实仓为「参考账户」，逐标的展示做T/解套计划（正T/反T、价格区间、做T参数、备注、操作时间）。
+     * 做T / 解套 视图：顶部三列头 [账户(持仓) | 执行 | 成功率 | ⟳]。
+     * 账户(持仓) 与 执行 互斥可来回切换；⟳ 刷新触发执行并将结果展示在「执行」子页。
      */
     private fun buildTradeView(usecaseId: String, accent: String): ScrollView {
         val ctx = requireContext()
-        val isTt = usecaseId == "signal_ttrade"
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(6), dp(8), dp(6))
         }
         val execPanel = buildTradeSignalPanel(usecaseId, accent)
-        val refPanel = buildReferenceAccountPanel(usecaseId, isTt, accent)
-        val seg = RadioGroup(ctx).apply { orientation = RadioGroup.HORIZONTAL }
-        val rbExec = RadioButton(ctx).apply { text = "执行"; textSize = 12f; setPadding(dp(14), dp(2), dp(14), dp(2)) }
-        val rbRef = RadioButton(ctx).apply { text = "账户(持仓)"; textSize = 12f; setPadding(dp(14), dp(2), dp(14), dp(2)) }
+        val refPanel = buildReferenceAccountPanel(usecaseId, usecaseId == "signal_ttrade", accent)
+
+        // 三列头：账户(持仓) | 执行 | 成功率 | ⟳（账户/执行互斥切换；⟳ 触发执行并展示结果）
+        val colAccount = TextView(ctx).apply {
+            text = "账户(持仓)"; textSize = 13f; setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#1565C0")); setPadding(dp(6), dp(6), dp(4), dp(6)); isClickable = true
+        }
+        val colExec = TextView(ctx).apply {
+            text = "执行"; textSize = 13f; setTypeface(null, Typeface.NORMAL)
+            setTextColor(Color.parseColor("#212121")); setPadding(dp(12), dp(6), dp(4), dp(6)); isClickable = true
+        }
+        val colRate = TextView(ctx).apply {
+            text = "成功率"; textSize = 11.5f; setTextColor(Color.parseColor("#999999")); setPadding(dp(8), dp(6), dp(4), dp(6))
+        }
+        val refreshIcon = TextView(ctx).apply {
+            text = "⟳"; textSize = 18f; setTextColor(Color.parseColor(accent)); gravity = Gravity.CENTER
+            setPadding(dp(10), dp(4), dp(6), dp(4)); isClickable = true
+            setOnClickListener { onExecuteTrade(usecaseId) }
+        }
+        val header = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(2), dp(6), dp(4))
+            val d = GradientDrawable(); d.cornerRadius = dp(8).toFloat(); d.setStroke(1, Color.parseColor("#E0E0E0")); background = d
+            setBackgroundColor(Color.WHITE)
+        }
+        header.addView(colAccount, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(colExec)
+        header.addView(colRate)
+        header.addView(refreshIcon)
+        colAccount.setOnClickListener { applyTradeSubTab(false) }
+        colExec.setOnClickListener { applyTradeSubTab(true) }
+
         // 默认展示「账户(持仓)」；通知跳转需直接看结果时，默认切到「执行」子页
         val defaultRef = pendingExecShowUsecase != usecaseId
-        rbRef.isChecked = defaultRef
-        rbExec.isChecked = !defaultRef
-        seg.addView(rbExec); seg.addView(rbRef)
-        seg.setOnCheckedChangeListener { _, id ->
-            val showRef = id == rbRef.id
-            execPanel.visibility = if (showRef) View.GONE else View.VISIBLE
-            refPanel.visibility = if (showRef) View.VISIBLE else View.GONE
-        }
-        root.addView(seg)
-        root.addView(execPanel)
-        root.addView(refPanel)
-        refPanel.visibility = if (defaultRef) View.VISIBLE else View.GONE
-        execPanel.visibility = if (defaultRef) View.GONE else View.VISIBLE
-        // 记录引用，供刷新 / 通知跳转切换子页
-        tradeSeg = seg; tradeRbExec = rbExec; tradeRbRef = rbRef; tradeUsecase = usecaseId
+        applyTradeSubTab(!defaultRef)
         if (!defaultRef) {
-            // 通知跳转：直接展示上一次执行结果
             renderExecResults(usecaseId)
             pendingExecShowUsecase = null
         }
+
+        // 记录引用，供刷新 / 通知跳转切换子页
+        tradeColAccount = colAccount; tradeColExec = colExec
+        tradeExecPanel = execPanel; tradeRefPanel = refPanel; tradeUsecase = usecaseId
+
+        root.addView(header)
+        root.addView(execPanel)
+        root.addView(refPanel)
         return ScrollView(ctx).apply {
             isFillViewport = true
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT)
@@ -455,8 +484,8 @@ class QuantWorkbenchFragment : Fragment() {
     }
 
     /**
-     * 「参考账户」子页：按账户分组（apk精选=main / pc精选=quant_auto / ID1…），
-     * 每个账户一行 = 账户名 + 成功率 + 刷新图标 + 执行钮；执行后结果直接在本页 UI 内展示。
+     * 「账户(持仓)」子页：按账户分组（apk精选=main / pc精选=quant_auto / ID1…），
+     * 每个账户一行 = 账户名 + 成功率 + 刷新图标。顶部三列头已负责本页签切换与刷新，这里不再重复。
      */
     private fun buildReferenceAccountPanel(usecaseId: String, isTt: Boolean, accent: String): LinearLayout {
         val ctx = requireContext()
@@ -466,46 +495,11 @@ class QuantWorkbenchFragment : Fragment() {
         val statusTv = TextView(ctx).apply { textSize = 11f; setTextColor(Color.parseColor("#555555")); setLineSpacing(3f, 1.0f); setPadding(dp(2), dp(4), 0, dp(4)) }
         val tsTv = TextView(ctx).apply { textSize = 10f; setTextColor(Color.parseColor("#999999")); setPadding(dp(2), 0, 0, dp(4)) }
         val listContainer = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; id = View.generateViewId(); setPadding(0, dp(4), 0, 0) }
-        // 头行：账户(持仓) | 执行(跳转子页) | 成功率(列标) | ⟳刷新(跑执行并展示结果)
-        val execJumpBtn = makeRefExecBtn(ctx, accent, "执行") { switchToExec() }
-        val rateLabel = TextView(ctx).apply { text = "成功率"; textSize = 10.5f; setTextColor(Color.parseColor("#999999")); setPadding(dp(8), 0, dp(4), 0) }
-        val refreshIcon = TextView(ctx).apply {
-            text = "⟳"; textSize = 18f; setTextColor(Color.parseColor("#1565C0")); gravity = Gravity.CENTER
-            setPadding(dp(10), 0, dp(6), 0); isClickable = true
-            setOnClickListener { onExecuteTrade(usecaseId) }
-        }
-        val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
-        head.addView(TextView(ctx).apply {
-            text = if (isTt) "账户(持仓) · 做T计划" else "账户(持仓) · 解套参考"
-            textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121"))
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        head.addView(execJumpBtn)
-        head.addView(rateLabel)
-        head.addView(refreshIcon)
-        root.addView(head)
         root.addView(statusTv)
         root.addView(tsTv)
         root.addView(listContainer)
         refreshReferenceAccounts(listContainer, isTt, statusTv, tsTv, usecaseId)
         return root
-    }
-
-    private fun makeRefExecBtn(ctx: android.content.Context, color: String, label: String, onClick: () -> Unit): TextView {
-        return TextView(ctx).apply {
-            text = label; textSize = 11f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            background = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = dp(10).toFloat(); setColor(Color.parseColor(color)) }
-            setPadding(dp(14), dp(4), dp(14), dp(4)); isClickable = true
-            setOnClickListener { onClick() }
-        }
-    }
-
-    private fun headerRow(ctx: android.content.Context, title: String, action: View): LinearLayout {
-        return LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
-            addView(TextView(ctx).apply { text = title; textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121")) },
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(action)
-        }
     }
 
     private fun loadingTv(ctx: android.content.Context, text: String): TextView {
@@ -539,7 +533,6 @@ class QuantWorkbenchFragment : Fragment() {
     /** 单账户块：头部（账户名 + 成功率 + 刷新图标 + 执行）+ 结果区（展示参考计划）。 */
     private fun buildAccountBlock(accId: String, positions: List<RealPositionEntity>, isTt: Boolean, usecaseId: String): LinearLayout {
         val ctx = requireContext()
-        val btnColor = if (isTt) "#6A1B9A" else "#00838F"
         val block = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(8), dp(10), dp(8))
             setBackgroundColor(Color.WHITE); val d = GradientDrawable(); d.cornerRadius = dp(8).toFloat(); d.setStroke(1, Color.parseColor("#E0E0E0")); background = d
@@ -548,19 +541,17 @@ class QuantWorkbenchFragment : Fragment() {
         val name = accountDisplayName(accId)
         val results = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(4), 0, 0) }
         val rateTv = TextView(ctx).apply { text = "成功率 —"; textSize = 11f; setTextColor(Color.parseColor("#2E7D32")); setPadding(dp(2), dp(2), dp(4), dp(2)) }
-        // 刷新图标 / 执行按钮：跑信号并把结果展示到「执行」子页（互斥子页自动切换）
+        // 刷新图标：跑信号并把结果展示到「执行」子页（顶部三列头的 ⟳ 亦同）
         val refreshIcon = TextView(ctx).apply {
             text = "⟳"; textSize = 16f; setTextColor(Color.parseColor("#1565C0")); gravity = Gravity.CENTER
             setPadding(dp(8), 0, dp(4), 0); isClickable = true
             setOnClickListener { onExecuteTrade(usecaseId) }
         }
-        val execBtn = makeRefExecBtn(ctx, btnColor, "执行") { onExecuteTrade(usecaseId) }
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
         head.addView(TextView(ctx).apply { text = name; textSize = 12.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121")) },
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         head.addView(rateTv)
         head.addView(refreshIcon)
-        head.addView(execBtn)
         block.addView(head)
         block.addView(results)
         runAccountPlan(results, positions, isTt)
@@ -748,6 +739,8 @@ class QuantWorkbenchFragment : Fragment() {
             }
             recentRuns[usecaseId] = System.currentTimeMillis() to sigLines
             lastKeptLines[usecaseId] = keptLines
+            // 落盘，供通知点击打开的独立结果界面（TradeResultActivity）读取
+            TradeSignalCache.save(requireContext(), usecaseId, keptLines)
             if (isTt && keptLines.isNotEmpty()) notifyTSignals(keptLines)
             val keptMap = parseSignals(keptLines)
             // 解套信号运行即落库到 t_unwind_records（虚拟跟随 SIM），供统计真实准确率

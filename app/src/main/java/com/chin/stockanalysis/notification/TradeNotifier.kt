@@ -277,12 +277,19 @@ object TradeNotifier {
                 }
             }
 
-            // 点击通知后打开通知中心并定位到这条（2026-09-25：以前只回主界面，看不到详情）
-            // rowId 由调用方（send/sendSystemOnly）统一落库后传入，避免重复插入
-            // 2026-10-12：点击通知回到主界面并在当前 UI 内直接切换到对应工作台 tab（不再打开全屏通知中心）
-            val intent = Intent(ctx, com.chin.stockanalysis.ui.MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                putExtra(com.chin.stockanalysis.ui.MainActivity.EXTRA_TRADE_MODE, kindToMode(kind))
+            // 点击通知后的跳转目标：
+            // - 做T信号(KIND_T_TRADE)：打开独立结果界面 TradeResultActivity（直接展示执行结果，不进入 App 主界面）
+            // - 其它：回到主界面并切到对应工作台 tab
+            val intent = if (kind == KIND_T_TRADE) {
+                Intent(ctx, com.chin.stockanalysis.strategy.trade.TradeResultActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    putExtra(com.chin.stockanalysis.strategy.trade.TradeResultActivity.EXTRA_USECASE, "signal_ttrade")
+                }
+            } else {
+                Intent(ctx, com.chin.stockanalysis.ui.MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    putExtra(com.chin.stockanalysis.ui.MainActivity.EXTRA_TRADE_MODE, kindToMode(kind))
+                }
             }
             val pendingIntent = PendingIntent.getActivity(
                 ctx, rowId.toInt(), intent,
