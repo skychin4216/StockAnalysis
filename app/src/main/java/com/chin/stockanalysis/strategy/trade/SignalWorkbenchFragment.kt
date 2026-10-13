@@ -43,10 +43,6 @@ class SignalWorkbenchFragment : Fragment() {
             orientation = LinearLayout.VERTICAL
             setPadding(8, 8, 8, 8)
         }
-        root.addView(TextView(requireContext()).apply {
-            text = "📋 账户概览（按持仓账户分组 · 操作=低吸 / 做T=正T·反T+买~卖 / 解套=做T·反弹减仓 / 参数=数值）"
-            textSize = 10f; setTextColor(Color.parseColor("#999999")); setPadding(0, 0, 0, 6)
-        })
         overviewTable = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
         val hscroll = HorizontalScrollView(requireContext()).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
