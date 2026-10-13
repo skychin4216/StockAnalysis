@@ -139,7 +139,8 @@ class ChatTabFragment : Fragment() {
     private var aiBoostEnabled = false
 
     /** 🎯 分析模式：QUICK=快速, DEEP=深度, EXPERT=专家 */
-    private var analysisMode = AnalysisMode.QUICK
+    // 2026-10-13：默认改为 UNIFIED（深度+专家+智能体 三档一起分析），不再保留「简单/本地快速分析」作为默认档
+    private var analysisMode = AnalysisMode.UNIFIED
 
     // HotSectors 缓存 — 30s 内不重复查 DB
     private var cachedHotSectorsText: String? = null
@@ -296,6 +297,7 @@ class ChatTabFragment : Fragment() {
             AnalysisMode.DEEP -> "📈 完整闭环交易系统（豆包体系）"
             AnalysisMode.EXPERT -> "🧭 板块多周期全面深度分析"
             AnalysisMode.AGENT -> "🤖 智能体：输入个股/板块，多智能体共识分析"
+            AnalysisMode.UNIFIED -> "🧠 统一分析：深度+专家+智能体 三档一起跑（默认）"
         }
         binding.etInput.hint = modeHint
     }
@@ -379,10 +381,10 @@ class ChatTabFragment : Fragment() {
     private fun setupInput() {
         // 模式选择按钮（快速为默认，不显示按钮；再次点击深度/专家可切回快速）
         binding.btnModeDeep.setOnClickListener {
-            setAnalysisMode(if (analysisMode == AnalysisMode.DEEP) AnalysisMode.QUICK else AnalysisMode.DEEP)
+            setAnalysisMode(if (analysisMode == AnalysisMode.DEEP) AnalysisMode.UNIFIED else AnalysisMode.DEEP)
         }
         binding.btnModeExpert.setOnClickListener {
-            setAnalysisMode(if (analysisMode == AnalysisMode.EXPERT) AnalysisMode.QUICK else AnalysisMode.EXPERT)
+            setAnalysisMode(if (analysisMode == AnalysisMode.EXPERT) AnalysisMode.UNIFIED else AnalysisMode.EXPERT)
         }
         // 2026-09-26 用户要求：删除对话页的「📡 远程」按钮 —— 底栏已有独立「远程」Tab
         // （原按钮打开 RemoteControlDialog，与 Tab 内容重复）
@@ -410,7 +412,7 @@ class ChatTabFragment : Fragment() {
                 return@setOnClickListener
             }
             // 单击 = 切换到「智能体」功能（与专家/深度一致：切换模式 → 用户输入 → 执行），不再弹窗
-            setAnalysisMode(if (analysisMode == AnalysisMode.AGENT) AnalysisMode.QUICK else AnalysisMode.AGENT)
+            setAnalysisMode(if (analysisMode == AnalysisMode.AGENT) AnalysisMode.UNIFIED else AnalysisMode.AGENT)
         }
         // 长摁 深度/专家 = 显示该模式功能说明（单击才是切换到对应功能）
         binding.btnModeDeep.isLongClickable = true
@@ -747,8 +749,9 @@ class ChatTabFragment : Fragment() {
         if (dispatchByIntent(userText)) return
 
         // ⚡ 快速模式：纯本地解析 + 本地分析（豆包 useCase / 板块多周期），不调用 LLM
-        if (analysisMode == AnalysisMode.QUICK) {
-            handleQuickModeInput(userText)
+        // 2026-10-13：默认「统一分析」—— QUICK/EXPERT/DEEP/AGENT 四层并行打分融合（简单分析档已移除）
+        if (analysisMode == AnalysisMode.UNIFIED) {
+            runUnifiedAnalysis(userText, provider, skipStockContext)
             return
         }
 
@@ -781,32 +784,167 @@ class ChatTabFragment : Fragment() {
     // ════════════════════════════════════════════════════════════
 
     /** ⚡ 快速模式：常规解析用户输入 → 个股走豆包本地深度分析，板块走板块多周期分析；解析不出给出格式提示 */
-    private fun handleQuickModeInput(userText: String) {
-        val stockCode = extractStockCodeFromText(userText)
-        if (stockCode != null) {
-            runQuickStockAnalysis(userText, stockCode)
-            return
-        }
-        viewLifecycleOwner.lifecycleScope.launch {
+    /**
+     * 2026-10-13 统一分析（默认模式）：深度 → 专家 → 智能体 三档依次执行，合成一份报告。
+     * 打分口径与下单排序一致：expert 0.7 / deep 0.2 / agent 0.1（见 AgentScoreLayer.FUSED_WEIGHTS）。
+     * 取代原「简单 / 本地快速分析」默认档（不再保留）。
+     */
+    private fun runUnifiedAnalysis(userText: String, provider: ApiProvider, skipStockContext: Boolean = false) {
+        val loadingMsg = Message(content = "", isUser = false, isStreaming = true,
+            loadingStatus = "🧠 统一分析：QUICK / EXPERT / DEEP / AGENT 四层并行打分中…")
+        addMessage(loadingMsg)
+        val loadingIndex = messages.size - 1
+        currentStreamingJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val ctx = requireContext()
-                val (sectors, codes) = withContext(Dispatchers.IO) {
-                    com.chin.stockanalysis.agent.chat.QuickBuildExpertRunner.parseFocus(ctx, userText)
+                updateLoadingStatus(loadingIndex, "🔍 解析分析目标…")
+                val target = withContext(Dispatchers.IO) { resolveTarget(userText, provider) }
+                val (sectors, stocks) = when (target) {
+                    is ResolvedTarget.Stock -> emptyList<String>() to listOf(target.code)
+                    is ResolvedTarget.Sector -> target.sectors to target.codes
+                    ResolvedTarget.General -> emptyList<String>() to emptyList()
+                }
+                // 候选（用于打分）：个股=自身；板块=成分股（suspend，需在协程体直接调用），最多取 5 只控耗时
+                val candCodes: List<String> = if (stocks.isNotEmpty()) stocks else {
+                    val acc = mutableListOf<String>()
+                    for (s in sectors) {
+                        acc += runCatching {
+                            com.chin.stockanalysis.stock.database.StockDataCenter.getStocksBySector(s)
+                        }.getOrDefault(emptyList())
+                    }
+                    acc.distinct()
+                }
+                val cand: List<Pair<String, String>> = candCodes.take(5).map { it to it }
+                updateLoadingStatus(loadingIndex, "🧠 四层并行：离线 / 专家 / 深度 / 智能体…")
+
+                // ── 四层各自独立打分（并行，不互相依赖）────────────────────────
+                val qJob = async(Dispatchers.IO) { layerQuickScore(ctx, cand.map { it.first }) }
+                val eJob = async(Dispatchers.IO) { layerAgentScore(ctx, cand, "expert") }
+                val dJob = async(Dispatchers.IO) { layerAgentScore(ctx, cand, "deep") }
+                val aJob = async(Dispatchers.IO) { layerAgentScore(ctx, cand, "agent") }
+                // 三条要点文本同样并行取
+                val expertTxtJob = async(Dispatchers.IO) {
+                    runCatching {
+                        val r = com.chin.stockanalysis.agent.chat.QuickBuildExpertRunner.analyzeSectorFocus(
+                            ctx = ctx, focusSectors = sectors, focusStocks = stocks, onProgress = { }
+                        )
+                        if (r.ok) r.message else ""
+                    }.getOrElse { "" }
+                }
+                val deepTxtJob = async(Dispatchers.IO) {
+                    runCatching {
+                        com.chin.stockanalysis.agent.chat.DeepPipelineTail.run(ctx, userText, useClosedLoop = true)
+                    }.getOrElse { "" }.orEmpty()
+                }
+                val agentTxtJob = async(Dispatchers.IO) {
+                    runCatching {
+                        val r = ChatRouter.getService().handleMessage(
+                            context = ctx, message = userText, onStream = { }, analysisMode = AnalysisMode.AGENT
+                        )
+                        if (r.success) cleanAgentResponse(r.response) else ""
+                    }.getOrElse { "" }
+                }
+                val (quickScore, quickReport) = qJob.await()
+                val expertScore = eJob.await()
+                val deepScore = dJob.await()
+                val agentScore = aJob.await()
+                val expertTxt = expertTxtJob.await()
+                val deepTxt = deepTxtJob.await()
+                val agentTxt = agentTxtJob.await()
+
+                // ── 融合分（与下单排序同口径：quick .1 / expert .6 / deep .2 / agent .1）──
+                val parts = linkedMapOf<String, Pair<Int, Double>>()
+                quickScore?.let { parts["quick"] = it to 0.1 }
+                expertScore?.let { parts["expert"] = it to 0.6 }
+                deepScore?.let { parts["deep"] = it to 0.2 }
+                agentScore?.let { parts["agent"] = it to 0.1 }
+                val wsum = parts.values.sumOf { it.second }
+                val fused = if (wsum > 0.0)
+                    parts.entries.sumOf { it.value.first * it.value.second } / wsum
+                else null
+                val fusedFrom = if (wsum > 0.0)
+                    "四层加权 quick .1 / expert .6 / deep .2 / agent .1" else "各层均无分"
+
+                val objLine = when (target) {
+                    is ResolvedTarget.Stock -> "个股 ${target.code}"
+                    is ResolvedTarget.Sector -> "板块 ${sectors.joinToString("、").ifBlank { "—" }}"
+                    ResolvedTarget.General -> "自由提问"
+                }
+                val verdict = when {
+                    fused == null -> "—"
+                    fused >= 70 -> "🟢 偏多（可考虑参与）"
+                    fused >= 50 -> "🟡 中性（观察为主）"
+                    else -> "🔴 偏弱（谨慎）"
+                }
+                val report = buildString {
+                    appendLine("## 🧠 统一分析报告")
+                    appendLine()
+                    appendLine("**分析对象**：$objLine")
+                    appendLine("**四层独立打分 → 融合**（并行执行，互不依赖）")
+                    appendLine()
+                    appendLine("| 层 | 分数 | 权重 |")
+                    appendLine("|---|---|---|")
+                    appendLine("| ⚡ QUICK（离线·本地） | ${quickScore?.let { "$it" } ?: "—"} | 0.1 |")
+                    appendLine("| 🧭 EXPERT（专家） | ${expertScore?.let { "$it" } ?: "—"} | 0.6 |")
+                    appendLine("| 📈 DEEP（深度） | ${deepScore?.let { "$it" } ?: "—"} | 0.2 |")
+                    appendLine("| 🤖 AGENT（智能体） | ${agentScore?.let { "$it" } ?: "—"} | 0.1 |")
+                    appendLine()
+                    appendLine("**融合分**：${fused?.let { "%.1f".format(it) } ?: "—"} / 100　→　$verdict")
+                    appendLine("*（$fusedFrom）*")
+                    appendLine()
+                    if (quickReport.isNotBlank()) {
+                        appendLine("### ⚡ QUICK 离线要点")
+                        appendLine(quickReport)
+                        appendLine()
+                    }
+                    appendLine("### 🧭 EXPERT 要点")
+                    appendLine(expertTxt.ifBlank { "（本次无输出）" })
+                    appendLine()
+                    appendLine("### 📈 DEEP 要点")
+                    appendLine(deepTxt.ifBlank { "（本次无输出）" })
+                    appendLine()
+                    appendLine("### 🤖 AGENT 要点")
+                    appendLine(agentTxt.ifBlank { "（本次无输出）" })
                 }
                 if (isAdded) requireActivity().runOnUiThread {
-                    if (sectors.isNotEmpty() || codes.isNotEmpty()) {
-                        runSectorDeepAnalysis(userText)
-                    } else {
-                        addBotMessage("🔍 未识别到板块或个股，请输入：板块名称（如 半导体）/ 个股代码（如 300308）/ 个股名称（如 兆易创新）")
-                    }
+                    completeStreamingMessage(loadingIndex, report)
+                    onMessageComplete()
                 }
             } catch (e: Exception) {
+                Log.e(TAG, "runUnifiedAnalysis", e)
                 if (isAdded) requireActivity().runOnUiThread {
-                    addBotMessage("⚠️ 快速分析异常：${e.message?.take(60)}")
+                    failStreamingMessage(loadingIndex, "统一分析异常：${e.message?.take(80)}")
                 }
             }
         }
     }
+
+    /** 离线层（QUICK）：本地四周期 DAG 打分，不烧 token；返回 (均分, 首份报告) */
+    private suspend fun layerQuickScore(ctx: android.content.Context, codes: List<String>): Pair<Int?, String> =
+        withContext(Dispatchers.IO) {
+            var sum = 0; var n = 0; var rep = ""
+            for (c in codes) {
+                val r = runCatching {
+                    com.chin.stockanalysis.strategy.topology.xml.UseCaseExecution.runStockDeepAnalysis(ctx, c)
+                }.getOrNull() ?: continue
+                sum += r.overallScore; n++
+                if (rep.isBlank()) rep = r.report
+            }
+            (if (n > 0) sum / n else null) to rep
+        }
+
+    /** 专家/深度/智能体层：走统一打分层 AgentScoreLayer（与 PC _agent_score_layer 同义） */
+    private suspend fun layerAgentScore(ctx: android.content.Context, cand: List<Pair<String, String>>, mode: String): Int? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val m = com.chin.stockanalysis.agent.pipeline.AgentScoreLayer.scoreBatch(ctx, cand, mode)
+                val vs = m.values
+                if (vs.isEmpty()) null else vs.sum() / vs.size
+            }.getOrNull()
+        }
+
+    // 2026-10-13：原「简单 / 本地快速分析」独占档（handleQuickModeInput）已删除 ——
+    // 默认改为 UNIFIED 统一分析（QUICK 仅作为四层中的离线打分档参与融合，不再单独成模式）。
 
     /** ⚡ 快速模式个股分析：豆包体系本地四周期深度分析（不调用 LLM，与详情页「深度分析」一致） */
     private fun runQuickStockAnalysis(userText: String, stockCode: String) {
@@ -1919,8 +2057,8 @@ $memory
         sendMessage(suggestion.text)
     }
 
-    /** 分析模式枚举 */
-    enum class AnalysisMode { QUICK, DEEP, EXPERT, AGENT }
+    /** 分析模式枚举。UNIFIED = 默认统一分析（深度→专家→智能体 三档一起跑，2026-10-13） */
+    enum class AnalysisMode { QUICK, DEEP, EXPERT, AGENT, UNIFIED }
 
     /**
      * 清理 Agent 回应中的原始推理过程、JSON 碎片、thinking 标签

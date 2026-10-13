@@ -388,6 +388,52 @@ def score_stock(theme, code, store, use_llm="auto", weights=None, asof=None, mod
                 entry_gate=entry_gate)
 
 
+# ── 三档融合权重（2026-10-13 回测小结，n=52/臂）────────────────────────
+#   expert 65.4% 胜率(+5.8pp vs baseline) / 均收益 +1.41%  → 主
+#   deep   63.5%(+3.9pp) 但 5 日未保本率升到 100%          → 次
+#   agent  57.7%(−1.9pp) 实测无增益                        → 最低，仅作补充参考
+FUSED_WEIGHTS = {"quick": 0.1, "expert": 0.6, "deep": 0.2, "agent": 0.1}
+
+
+def score_stock_fused(theme, code, store, use_llm="auto", weights=None, asof=None):
+    """四层融合打分：0.1*quick + 0.6*expert + 0.2*deep + 0.1*agent（各档 0-10，融合后仍 0-10）。
+
+    quick = 离线档（强制 use_llm=false，本地启发式；对应 APK 的本地四周期 DAG），
+           不烧 token、无网也能出分，故占 0.1 保底。
+
+    任一一档失败/缺失，按剩余档权重重新归一化；三档全失败返回 None。
+    breakdown 保留各档分，便于排查「哪一层拉低/拉高」。
+    """
+    parts, wsum = {}, 0.0
+    per_mode = {}
+    for m, w in FUSED_WEIGHTS.items():
+        try:
+            if m == "quick":
+                # 离线档：强制不调 LLM（本地启发式）
+                r = score_stock(theme, code, store, use_llm="false", weights=weights,
+                                asof=asof, mode="expert")
+            else:
+                r = score_stock(theme, code, store, use_llm=use_llm, weights=weights,
+                                asof=asof, mode=m)
+        except Exception:
+            r = None
+        if r and r.get("total") is not None:
+            parts[m] = float(r["total"])
+            wsum += w
+            per_mode[m] = r
+    if not parts:
+        return None
+    total = sum(parts[m] * (FUSED_WEIGHTS[m] / wsum) for m in parts)
+    base = per_mode.get("expert") or per_mode.get("deep") or list(per_mode.values())[0]
+    return dict(code=code, name=base.get("name", code),
+                industry=base.get("industry", ""),
+                total=round(total, 2),
+                breakdown={"fused_" + m: round(v, 2) for m, v in parts.items()},
+                evidence={"fused_" + m: (per_mode[m].get("evidence") or {}) for m in parts},
+                entry_gate=base.get("entry_gate", {}),
+                fused_parts=parts)
+
+
 def score_candidates(theme, codes, store, use_llm="auto"):
     out = []
     for code in codes:
@@ -540,13 +586,18 @@ def enrich_candidates(theme, candidates, store=None, top_k=10, use_llm="auto",
         code = normalize_code(c.get("code") or c.get("secid") or "")
         if not code or code not in store:
             continue
-        key = f"{code}|{theme}|{use_llm}"
+        # 2026-10-13：key 必须带 mode，否则三档（expert/deep/agent/fused）会互相污染缓存
+        key = f"{code}|{theme}|{use_llm}|{mode}"
         now = _now_days()
         hit = cache.get(key)
         if hit and (now - hit.get("ts", 0)) <= ttl_days:
             r = hit["result"]
         else:
-            r = score_stock(theme, code, store, use_llm=use_llm, weights=weights, asof=asof, mode=mode)
+            r = (score_stock_fused(theme, code, store, use_llm=use_llm,
+                                   weights=weights, asof=asof)
+                 if mode == "fused"
+                 else score_stock(theme, code, store, use_llm=use_llm,
+                                  weights=weights, asof=asof, mode=mode))
             if r:
                 cache[key] = {"ts": now, "result": r}
                 dirty = True

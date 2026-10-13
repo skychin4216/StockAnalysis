@@ -2858,13 +2858,22 @@ def _pos_img_sections(data, cache):
     pf = data.get("portfolio") or {}
     shown = pos[:12]
     tagmap = _etf_tags([(p.get("code") or "")[-6:] for p in shown])
-    # 按账户分批（「工作台-持仓」各 tab = 各自独立的实仓镜像，组内保持镜像原顺序）
+    # 2026-10-12: 按选股周期分批为 短线/中线/长线/未设周期 三个子表
+    def _plbl(pp):
+        v = str(pp.get("period_type") or pp.get("period") or "").strip()
+        if v in ("短线","短","short","S","s"): return "短线"
+        if v in ("中线","中","mid","M","m"): return "中线"
+        if v in ("长线","长","long","L","l"): return "长线"
+        return "未设周期"
     groups = {}
-    for p in shown:
-        groups.setdefault(p.get("account") or "main", []).append(p)
+    for pp in shown:
+        groups.setdefault(_plbl(pp), []).append(pp)
+    _porder = ["短线","中线","长线","未设周期"]
     secs = []
-    for acct, gpos in groups.items():
-        label = ACCOUNT_LABEL.get(acct, acct)
+    for key in _porder:
+        gpos = groups.get(key)
+        if not gpos: continue
+        label = key
         grp_pnl = _acct_pnl(gpos)
         rows = []
         for p in gpos:
@@ -2884,9 +2893,7 @@ def _pos_img_sections(data, cache):
                                    nat=_nat_cell(p.get("code")))
             rows.append([p.get("name") or "", p.get("code") or ""] + cells)
         secs.append({
-            "title": "💼 实仓镜像·%s（%d只%s）逐笔建议（17 列，建议/盈亏在备注格）" % (
-                label, len(gpos),
-                (" 整体%+.1f%%" % grp_pnl) if grp_pnl is not None else ""),
+            "title": "💼 实仓·" + label + ("（" + str(len(gpos)) + "只" + (" 整体" + format(grp_pnl, "+.1f") + N if grp_pnl is not None else "") + "）") + "逐笔建议（17 列，账户在备注格）",
             "header": _TABLE_HEAD, "body": rows, "target": "p3",
             "fallback": ["💼 实仓·%s 建议变化 ↓" % label] +
                         ["  %s(%s) %s" % (p.get("name") or "", p.get("code") or "",
@@ -5681,16 +5688,8 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                     log("✓ 09:00 亚太情报完成")
                 except Exception as e:  # noqa: BLE001
                     log("09:00 亚太情报失败：%s（不阻塞开盘）" % e)
-            # 2026-09-28 用户需求：09:00 亚太情报推送也附带大盘4指数图（归一化 + 同轴日K）
-            if rhythm_need_flag("pre9_img"):
-                try:
-                    import _index_market_chart as _imc
-                    _idata = _imc.refresh()
-                    _push_market_image(log=log, data=_idata, pct=True)
-                    _push_market_image(log=log, data=_idata, pct=False)
-                    rhythm_mark_flag("pre9_img")
-                except Exception as _e:  # noqa: BLE001
-                    log("亚太情报指数图推送失败（不阻塞）: %s" % _e)
+            # 大盘4指数图已随 09:00 亚太情报邮件（_email_index_charts）一并附出，
+            # 不再单独推企微图片，避免与邮件重复（同 盘中总结 的处理）。
             # 09:20 开盘前大盘速览（每日一次）：4指数同轴叠加图 + 强弱结论 + 期货库存
             if rhythm_need_flag("pre_msg"):
                 if now.hour * 60 + now.minute < 9 * 60 + 20:
@@ -5740,14 +5739,6 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
             if _push_lunch_summary(dry, use_ctx, log):
                 rhythm_mark_flag("lunch")
                 log("✓ 午间盘中总结完成")
-                # 2026-09-28 用户需求：午间收盘总结也附带大盘4指数图（归一化 + 同轴日K）
-                try:
-                    import _index_market_chart as _imc
-                    _idata = _imc.refresh()
-                    _push_market_image(log=log, data=_idata, pct=True)
-                    _push_market_image(log=log, data=_idata, pct=False)
-                except Exception as _e:  # noqa: BLE001
-                    log("午间指数图推送失败（不阻塞）: %s" % _e)
             else:
                 log("午间盘中总结失败，2 分钟后重试")
                 _interruptible_sleep(120, stop_check)

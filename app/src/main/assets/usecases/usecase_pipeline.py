@@ -3401,7 +3401,9 @@ def _agent_score(ctx, node, inputs):
     mode(节点 config 或 env AGENT_ORDER_MODE)：
       - expert（默认）：6 维度专家 agent 打分，加权 total 0-10；
       - deep：同 6 维度但要求深度推理（更强证据链）；
-      - agent：单次整体 LLM 打分 0-100 归一化（便宜，1 次调用/票）。
+      - agent：单次整体 LLM 打分 0-100 归一化（便宜，1 次调用/票）；
+      - fused（2026-10-13，下单排序默认）：四层加权 0.1*quick + 0.6*expert + 0.2*deep + 0.1*agent，
+        依据多臂回测（n=52）expert 最优 / deep 次之 / agent 无增益 / quick 为离线保底档。
     输入：候选 list[{code/secid, name}]（来自 inputs 或 ctx.candidates）；
     输出：带 total/breakdown 的排序列表（存 ctx.stage(node.id)）。
     """
@@ -3591,6 +3593,11 @@ def _generate_orders(ctx, node, inputs):
     # 再进入下方闸门/订单循环（max_hold 截断自然取 Agent 高分票）。
     # 闸门：AGENT_ORDER_SCORE=on(默认,重排)/report(仅标注不改)/off(关闭)；
     #       LLM 不可用/超时 → 优雅跳过（退回纯 DAG 分）。enrich_candidates 自带 3 日缓存，重复跑不重复烧 key。
+    # 2026-10-13 默认档改为 fused（四层加权：quick 0.1 / expert 0.6 / deep 0.2 / agent 0.1）。
+    #   依据 _agent_score_backtest.py 多臂回测（n=52/臂）：expert 胜率 65.4%(+5.8pp) 最优、
+    #   deep 63.5%(+3.9pp) 但 5 日未保本率升到 100%、agent 57.7%(−1.9pp) 实测无增益 →
+    #   故 expert 主导、deep 次之、agent 仅最低权重作补充参考；quick 为离线档（本地 DAG，
+    #   不烧 token、无网可出分）占 0.1 保底。可用 AGENT_ORDER_MODE 覆盖。
     # ═══════════════════════════════════════════════════════════════════════════
     _aos = os.environ.get("AGENT_ORDER_SCORE", "on").lower()
     if _aos in ("on", "report"):
@@ -3603,7 +3610,7 @@ def _generate_orders(ctx, node, inputs):
             _topk = min(len(_cands), int(os.environ.get("AGENT_ORDER_TOPK", "20") or 20))
             _sa = enrich_candidates(_theme, _cands, top_k=_topk,
                                     use_llm=os.environ.get("AGENT_SCORE_LLM", "auto"),
-                                    mode=os.environ.get("AGENT_ORDER_MODE", "expert"))
+                                    mode=os.environ.get("AGENT_ORDER_MODE", "fused"))
             if _sa:
                 _amap = {r["code"]: float(r.get("total") or 0.0) for r in _sa}
                 _sc_all = [s for _, s in scored]

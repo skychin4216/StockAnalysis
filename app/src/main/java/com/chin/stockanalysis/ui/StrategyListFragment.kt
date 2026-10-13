@@ -58,8 +58,9 @@ class StrategyListFragment : Fragment() {
     private var browsingDate: LocalDate = TradingDayPickerView.recentTradingDay()
     private var isBrowsing = false
 
-    // 分组折叠状态：key = "platform"（平台策略，默认展开）或 HoldingPeriod.name（周期，默认折叠）
+    // 分组折叠状态：key = "platform"（平台策略）或 HoldingPeriod.name（周期）；默认全部折叠
     private val collapsedKeys = mutableSetOf<String>().apply {
+        add("platform")
         addAll(HoldingPeriod.values().map { it.name })
     }
     // 平台策略执行进度/结果弹窗

@@ -19,7 +19,7 @@ from bisect import bisect_left
 sys.path.insert(0, os.path.dirname(__file__))
 from _full_cycle_backtest import load_cache, simulate_trade, SELL_RULES
 
-RULE = SELL_RULES["短线"]          # streak 风格，maxHold=15，tp=0，sl=0
+RULE = SELL_RULES["短线"]          # streak 风格，maxHold=5，tp=0，sl=0
 STEP = 5                           # 信号采样步长（交易日），控制回测规模
 
 

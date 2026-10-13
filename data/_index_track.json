@@ -1,0 +1,45 @@
+{
+  "asof": "2026-10-12",
+  "window": 120,
+  "indices": {
+    "sh000001": {
+      "name": "上证指数",
+      "bars": 120,
+      "last_close": 3797.24,
+      "norm_pct": -5.7
+    },
+    "sh000688": {
+      "name": "科创50",
+      "bars": 120,
+      "last_close": 1426.72,
+      "norm_pct": 1.54
+    },
+    "sz399006": {
+      "name": "创业板",
+      "bars": 120,
+      "last_close": 2963.82,
+      "norm_pct": -16.71
+    }
+  },
+  "deviation_vs_sh": {
+    "sh000001": 0.0,
+    "sh000688": 7.24,
+    "sz399006": -11.02
+  },
+  "tech_dev_pct": -1.89,
+  "broad_dev_pct": null,
+  "regime": {
+    "tech": "NEUTRAL",
+    "broad": "N/A"
+  },
+  "sentiment": {
+    "sh_20d_pct": -3.36,
+    "sh_20d_amp_pct": 3.85,
+    "note": "tech_dev 正值越大=小盘/科技越弱于权重（国家队托底虚高、存量博弈强）"
+  },
+  "guidance": {
+    "selection": "科技/上证偏离中性(-1.9%) → 选股均衡，科技与权重各半。",
+    "ttrade": "做T：中性区双向均可，但单笔顺向优先、反T 轻仓。；上证近20日走弱 -3.4% → 整体降做T频率，等企稳。",
+    "unwind": "解套：顺向降成本为主，反弹减仓节奏不变。；上证走弱期解套以保流动性为先。"
+  }
+}

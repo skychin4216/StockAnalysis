@@ -933,13 +933,20 @@ def _check_sectors(flow, prev_flow, holdings_by_sector, state, force_push=False)
 
 # ── 主流程：跑一次 ──────────────────────────────────────────────────
 def run_once(force_push=False, dry=False):
-    """跑一次检查 + 推送。force_push=True 忽略去重（手动测试用）。
-    dry=True 只采集不推送（测试用）。
-    返回推送条数（int）。
+    """持仓管理最大闭环统一入口（2026-10-11 起委派 _holdings_mgmt）。
 
-    分段推送：持仓阈值（PB/ROE/MACD/分红率）任何时间推；
-    板块资金流仅交易时段推（盘中东财数据才有意义）。"""
-    holdings = load_holdings()
+    原有散落检查逻辑（持仓阈值/主力/减仓/解套/板块/加息闸/变盘闸/出口管制/
+    10日清仓闸/双端同步/推送）已统一到 holdings_management usecase，由
+    smalltools/_holdings_mgmt.py 编排，exe/apk/pc 三端同源。
+    本函数仅做委派；守护的调度/心跳/睡眠逻辑保持不变。
+    """
+    from _holdings_mgmt import run_holdings_management
+    try:
+        m, t = run_holdings_management(force_push=force_push, dry=dry)
+        return m + t
+    except Exception as e:  # noqa: BLE001
+        sys.stderr.write("holdings_management 运行失败: %s\n" % e)
+        return 0
     if not holdings:
         print("无持仓清单（%s 空或缺失）" % HOLDINGS_JSON)
         return 0

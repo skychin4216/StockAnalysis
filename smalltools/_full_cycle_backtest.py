@@ -33,7 +33,6 @@ TODAY = "2026-08-20"  # 数据末端（随 data/kline_store.json 增量更新自
 
 # 各周期选股窗口（保证持仓完全走完，不借未来数据）
 WINDOWS = {
-    "短线": ("2025-08-15", "2026-08-01", PARAMS[""]),
     "短线":   ("2025-08-15", "2026-07-15", PARAMS["短线"]),
     "中线":   ("2025-08-15", "2026-05-15", PARAMS["中线"]),
     "长线":   ("2025-08-15", "2026-02-15", PARAMS["长线"]),
@@ -43,7 +42,7 @@ WINDOWS = {
 # 豆包体系(2026-08): 3日/短线15日/中线45日/长线180日；止损止盈按豆包风控
 SELL_RULES = {
     "短线": dict(style="nextday", maxHold=3, tp=0.0, sl=0.0),
-    "短线":   dict(style="streak", streakDays=3, maBreak=5, maxHold=15, tp=0.0, sl=0.0),
+    "短线":   dict(style="streak", streakDays=3, maBreak=5, maxHold=5, tp=0.0, sl=0.0),
     "中线":   dict(style="hold", maxHold=45, tp=20.0, sl=-10.0, tRatio=0.4),
     "长线":   dict(style="hold", maxHold=180, tp=40.0, sl=-25.0, tRatio=0.4),
 }

@@ -53,6 +53,9 @@ interface NotifDao {
     @Query("SELECT * FROM notif_record ORDER BY ts DESC LIMIT :limit")
     suspend fun recent(limit: Int = 200): List<NotifEntity>
 
+    @Query("SELECT * FROM notif_record WHERE kind = :kind ORDER BY ts DESC LIMIT :limit")
+    suspend fun listByKind(kind: String, limit: Int = 50): List<NotifEntity>
+
     @Query("SELECT * FROM notif_record WHERE id = :id")
     suspend fun byId(id: Long): NotifEntity?
 
@@ -67,6 +70,9 @@ interface NotifDao {
 
     @Query("SELECT COUNT(*) FROM notif_record WHERE read = 0")
     suspend fun unreadCount(): Int
+
+    @Query("SELECT COUNT(*) FROM notif_record WHERE read = 0 AND kind NOT IN (:kinds)")
+    suspend fun unreadCountExcluding(kinds: List<String>): Int
 
     /** 只保留最近 N 天，避免无限膨胀 */
     @Query("DELETE FROM notif_record WHERE ts < :before")

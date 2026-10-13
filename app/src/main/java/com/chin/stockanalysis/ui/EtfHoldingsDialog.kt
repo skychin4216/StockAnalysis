@@ -143,10 +143,10 @@ class EtfHoldingsDialog(context: Context) : Dialog(context) {
             val updated = eh.optString("updated", "").take(10)
             val note = eh.optString("note", "")
             statusView.text = "数据 ${updated} 更新 | 覆盖 ${eh.optInt("fund_count", 0)} 只ETF · " +
-                    "${eh.optInt("stock_count", 0)} 只股票\n按「被覆盖ETF数 + 距60日高回撤」排序，点击行查看K线" +
+                    "${eh.optInt("stock_count", 0)} 只股票\n按「质量健康 + 低PEG·高增优先 + 距60日高回撤」排序，点击行查看K线" +
                     (if (note.isNotBlank()) " | ${note}" else "")
             listBox.addView(TextView(context).apply {
-                text = "👇 核心ETF重仓 · 低吸价值榜（Top ${top.length()}）"
+                text = "👇 核心ETF重仓 · 质量+低PEG/高增优先（Top ${top.length()}）"
                 textSize = 12f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(0xFF455A64.toInt())
@@ -216,7 +216,7 @@ class EtfHoldingsDialog(context: Context) : Dialog(context) {
             textSize = 10f
             setTextColor(0xFF78909C.toInt())
         })
-        row.addView(nameBox, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f))
+        row.addView(nameBox, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f))
         row.addView(TextView(context).apply {
             text = posText
             textSize = 12f
@@ -224,6 +224,47 @@ class EtfHoldingsDialog(context: Context) : Dialog(context) {
             setTextColor(posColor)
             gravity = Gravity.END
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        // 低PEG / 高增长率 监控列（2026-10-12）
+        val peg = if (s.has("peg")) s.optDouble("peg", 0.0) else null
+        val growth = if (s.has("growth")) s.optDouble("growth", 0.0) else null
+        val pegText = buildString {
+            if (peg != null) append("PEG ${String.format(Locale.CHINA, "%.2f", peg)}")
+            if (growth != null) {
+                if (isNotEmpty()) append("\n")
+                append("增 ${String.format(Locale.CHINA, "%+.0f%%", growth)}")
+            }
+        }
+        val pegColor = when {
+            peg != null && peg <= 1.0 && growth != null && growth >= 20 -> 0xFF2E7D32.toInt()
+            peg != null && peg >= 3.0 -> 0xFFE53935.toInt()
+            else -> 0xFF607D8B.toInt()
+        }
+        row.addView(TextView(context).apply {
+            text = if (pegText.isBlank()) "—" else pegText
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(pegColor)
+            gravity = Gravity.END
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.1f))
+        // 质量闸门列：资金面健康 + 应收账款不恶化（2026-10-12）
+        val quality = if (s.has("quality")) s.optString("quality", "—") else "—"
+        val cashSales = if (s.has("cash_sales")) s.optDouble("cash_sales", 0.0) else null
+        val qColor = when (quality) {
+            "健康" -> 0xFF2E7D32.toInt()
+            "预警" -> 0xFFE53935.toInt()
+            else -> 0xFF607D8B.toInt()
+        }
+        val qText = buildString {
+            append(quality)
+            if (cashSales != null) append("\n收现 ${String.format(Locale.CHINA, "%.2f", cashSales)}")
+        }
+        row.addView(TextView(context).apply {
+            text = qText
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(qColor)
+            gravity = Gravity.END
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.9f))
         return row
     }
 }

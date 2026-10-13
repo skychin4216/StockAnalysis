@@ -290,6 +290,61 @@ def _parse_sina(text):
 # 更新落盘
 # ══════════════════════════════════════════
 
+def _fq(v):
+    try:
+        f = float(v)
+        return f if f == f else None
+    except (TypeError, ValueError):
+        return None
+
+def _bare2full(c):
+    if c.startswith(("6", "9")): return "sh" + c
+    if c.startswith(("0", "3")): return "sz" + c
+    if c.startswith(("8", "4")): return "bj" + c
+    return c
+
+def _em_quality(codes):
+    """资金面健康 + 应收账款不恶化 质量闸门（东财 RPT_F10_FINANCE_MAINFINADATA）。"""
+    import requests
+    out = {}
+    cols = "REPORT_DATE,REPORT_TYPE,JYXJLYYSR,XSJXLYYSR,YSZKYYSR,YYZSRGDHBZC,NETPROFITRPHBZC,ZCFZL"
+    base = "https://datacenter.eastmoney.com/securities/api/data/v1/get"
+    hd = {"User-Agent": "Mozilla/5.0", "Referer": "https://data.eastmoney.com/"}
+    for c in codes:
+        try:
+            full = _bare2full(c)
+            u = base + "?reportName=RPT_F10_FINANCE_MAINFINADATA&columns=" + cols + "&filter=(SECURITY_CODE=%22" + full + "%22)&pageSize=6&pageNumber=1&sortColumns=REPORT_DATE&sortTypes=-1"
+            j = requests.get(u, headers=hd, timeout=15).json()
+            d = (j.get("result") or {}).get("data") or []
+            if not d:
+                continue
+            latest = d[0]
+            ocf = _fq(latest.get("JYXJLYYSR"))
+            cash = _fq(latest.get("XSJXLYYSR"))
+            ar = _fq(latest.get("YSZKYYSR"))
+            zcfz = _fq(latest.get("ZCFZL"))
+            ar_yoy = None
+            if ar is not None and len(d) >= 5:
+                ya = d[min(4, len(d) - 1)]
+                ar_ya = _fq(ya.get("YSZKYYSR"))
+                if ar_ya and ar_ya != 0:
+                    ar_yoy = ar / ar_ya - 1
+            cash_healthy = (cash is not None and cash >= 0.9) and (ocf is not None and ocf >= 0.5) and (zcfz is None or zcfz < 65)
+            ar_bad = (ar_yoy is not None and ar_yoy > 0.15) or (cash is not None and cash < 0.8)
+            if cash_healthy and not ar_bad:
+                q = "健康"
+            elif ar_bad or (not cash_healthy and (cash is not None or ocf is not None)):
+                q = "预警"
+            else:
+                q = "关注"
+            out[c] = {"ocf": ocf, "cash_sales": cash, "ar_yoy": ar_yoy, "zcfz": zcfz, "quality": q}
+        except Exception:
+            continue
+    return out
+
+def _qrank(x):
+    return {"健康": 0, "关注": 1, "预警": 2}.get(x.get("quality"), 1)
+
 def update(with_kline=True):
     import datetime
     os.makedirs(DATA_DIR, exist_ok=True)
@@ -333,6 +388,47 @@ def update(with_kline=True):
                 print("  位置进度 %d/%d" % (i + 1, len(codes)))
     for ent in stock_map.values():
         ent["n"] = len(ent["funds"])
+    # 2026-10-12: low-PEG / high-growth monitor (reuse project fundamentals; silent on failure)
+    try:
+        from _sector_quote import quotes as _sq
+        _q = _sq([(c, "", "") for c in stock_map.keys()])
+    except Exception:
+        _q = {}
+    try:
+        from _board_peg_report import em_perf_map as _epm
+        _perf = _epm(list(stock_map.keys()))
+    except Exception:
+        _perf = {}
+    _qmap = {}
+    for _k, _v in (_q or {}).items():
+        _qmap[_norm6(_k)] = _v
+    for _code, _ent in stock_map.items():
+        _qe = _qmap.get(_code) or {}
+        _pe = _qe.get("pe_ttm") or _qe.get("pe_static")
+        if isinstance(_pe, (int, float)):
+            _ent["pe"] = round(float(_pe), 1)
+        _pe2 = _ent.get("pe")
+        _pv = (_perf.get(_code) or {})
+        _rev = _pv.get("revenue_yoy") or _pv.get("revenue_growth")
+        _net = _pv.get("netprofit_yoy") or _pv.get("netprofit_growth")
+        try:
+            _rev = float(_rev); _net = float(_net)
+            _ent["growth"] = round(_net, 1)
+        except (TypeError, ValueError):
+            _rev = _net = None
+        if _pe2 and _rev and _rev > 0:
+            _ent["peg"] = round(_pe2 / _rev, 2)
+    # 质量闸门：资金面健康 + 应收账款不恶化（2026-10-12）
+    try:
+        _qm = _em_quality(list(stock_map.keys()))
+    except Exception:
+        _qm = {}
+    for _code, _ent in stock_map.items():
+        _qd = (_qm.get(_code) or {})
+        _ent["ocf"] = _qd.get("ocf")
+        _ent["cash_sales"] = _qd.get("cash_sales")
+        _ent["ar_yoy"] = _qd.get("ar_yoy")
+        _ent["quality"] = _qd.get("quality", "—")
 
     out = {
         "updated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
@@ -1693,8 +1789,10 @@ def summary_json(limit=15):
             "code": code, "name": ent.get("name"), "n": ent.get("n", 1),
             "funds": ent.get("funds"), "sum_ratio": ent.get("sum_ratio"),
             "pos60": ent.get("pos60"),
+            "peg": ent.get("peg"), "growth": ent.get("growth"),
+            "ocf": ent.get("ocf"), "cash_sales": ent.get("cash_sales"), "ar_yoy": ent.get("ar_yoy"), "quality": ent.get("quality"),
         })
-    rows.sort(key=lambda x: (-x["n"], x["pos60"] if x["pos60"] is not None else 0))
+    rows.sort(key=lambda x: (_qrank(x), x["peg"] if x.get("peg") is not None else 9999, -(x["growth"] if x.get("growth") is not None else -9999), x["pos60"] if x["pos60"] is not None else 0))
     return {
         "updated": hold.get("updated"), "note": hold.get("report_note"),
         "fund_count": len(hold.get("funds") or []), "stock_count": len(stocks),

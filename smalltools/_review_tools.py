@@ -588,11 +588,24 @@ def cmd_holdings(push=False):
         return {"ok": False, "error": "无 data/_holdings.json"}
     with open(HOLDINGS, encoding="utf-8") as f:
         hs = json.load(f)
+    _LP = {}
+    try:
+        with open(os.path.join(HERE, "..", "data", "selection_records", "engine_live", "_pick_ledger.jsonl"), encoding="utf-8") as _lf:
+            for _line in _lf:
+                _line = _line.strip()
+                if not _line: continue
+                try: _r = json.loads(_line)
+                except Exception: continue
+                _pc = str(_r.get("code") or _r.get("secid") or "")
+                _pc = _pc.split(".")[-1].replace("sh","").replace("sz","")
+                _pr = _r.get("period")
+                if _pc and _pr: _LP[_pc] = _pr
+    except Exception: pass
     bars = _Bars()
     codes = [_tx_code(h.get("secid") or h.get("code")) for h in hs]
     quotes = _tx_quotes(codes)
     fund = _fund_map(codes)
-    header = ["持仓", "代码", "主力成本", "PE静", "PB", "营收%", "净利%", "ROE%",
+    header = ["持仓", "代码", "周期", "主力成本", "PE静", "PB", "营收%", "净利%", "ROE%",
               "PEG", "距60高", "现价", "持仓成本", "浮盈%", "风险级", "提示"]
     rows, colors, n_hi = [], [], 0
     unwind_lines = []   # 2026-10-10：被套持仓解套方案
@@ -606,12 +619,13 @@ def cmd_holdings(push=False):
         if lvl == "高风险":
             n_hi += 1
             why += " · A2杀估值窗口(T+10~60)优先处理"
-        rows.append([h.get("name", ""), c[2:], _f2(_main_cost(snaps)),
+        _per = h.get("period") or h.get("period_type") or _LP.get(c[2:]) or "—"
+        rows.append([h.get("name", ""), c[2:], _per, _f2(_main_cost(snaps)),
                      _f1(fu.get("pe_static")), _f2(fu.get("pb")),
                      _pct(fu.get("ystz")), _pct(fu.get("sjltz")), _f1(fu.get("roe")),
                      _f2(fu.get("peg")), _pct1(_dd60(snaps)),
                      _f2(q.get("price")), _f2(avg), _pct1(pnl), lvl, why])
-        colors.append([None] * 12 + [_pct_color(pnl), None, None])
+        colors.append([None] * 13 + [_pct_color(pnl), None, None])
         # 2026-10-10：被套持仓解套分析（跌不动了才设计）
         if pnl is not None and pnl < 0 and snaps:
             try:

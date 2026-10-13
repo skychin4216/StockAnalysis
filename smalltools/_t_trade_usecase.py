@@ -17,6 +17,7 @@
   python smalltools/_t_trade_usecase.py --asof 2026-10-08
 """
 import os, sys, json, math, datetime, subprocess
+import smalltools._signal_lib  # 2026-10-11 顺带注册持仓信号三合一节点（signal_*_pipeline）
 
 BUY = 'T_BUY'
 RTS = 'RT_SELL'
@@ -524,12 +525,25 @@ def _tt_slot_scale(now=None):
     return 0.9, '盘后/非交易时段(次日计划)'
 
 def _tt_predict_tiers(full, asof, snaps):
+    """次日做T范围 + 大盘regime提示（2026-10-12：range 已按大盘连跌/连涨平移）。"""
+    regime_str = ""
     try:
-        from _t_range import predict_range
-        pr = predict_range(full, asof=asof)
+        from _t_range import predict_range, market_streak, regime_shift_pct
+        shift = 0.0
+        try:
+            ms = market_streak()
+            if ms and ms.get("ok"):
+                shift = regime_shift_pct(ms["down_streak"], ms["up_streak"])
+                if ms["down_streak"] >= 6:
+                    regime_str = "大盘连跌%d天→买区下移抓反弹" % ms["down_streak"]
+                elif ms["up_streak"] >= 9:
+                    regime_str = "大盘连涨%d天→防追高" % ms["up_streak"]
+        except Exception:
+            pass
+        pr = predict_range(full, asof=asof, market_shift=shift)
         if pr and pr.get('pred_high', 0) > pr.get('pred_low', 0):
             return (pr['pred_low'], pr['pred_high'], pr.get('amp_pct', 0.0),
-                    pr.get('buy_tiers', []), pr.get('sell_tiers', []))
+                    pr.get('buy_tiers', []), pr.get('sell_tiers', []), regime_str)
     except Exception:
         pass
     s = snaps[-20:] if len(snaps) >= 20 else snaps
@@ -869,9 +883,11 @@ def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
             action = '正T(低吸高抛·先买后卖)'
         else:
             action = '反T(高抛低吸·先卖后买)'
-    lo, hi, amp, buy_tiers, sell_tiers = _tt_predict_tiers(_tt_full(code), asof, snaps)
+    lo, hi, amp, buy_tiers, sell_tiers, regime_str = _tt_predict_tiers(_tt_full(code), asof, snaps)
     pname = patterns[0]['patternName'] if patterns else ''
     note = '机构意图:' + _cn_intent(intent) + '(' + reason + '); K线:' + (pname or '无')
+    if regime_str:
+        note = note + '; ' + regime_str
     if blocked_reason:
         note = note + '; ' + blocked_reason
     note = note + '; 打分:' + (', '.join(bd) if bd else '无加减')
@@ -894,6 +910,7 @@ def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
         'buy_tiers': [round(x, 2) for x in buy_tiers],
         'sell_tiers': [round(x, 2) for x in sell_tiers],
         'note': note,
+        'regime': regime_str,
     }
 
 
@@ -914,6 +931,8 @@ def _tt_render(results, asof, slot_label=''):
                  + ' 机构意图' + str(r.get('intent_cn') or r['intent'])
                  + ' 形态' + (str(r['klinePattern']) or '无'))
         L.append('  区间 ' + str(r['range_low']) + '~' + str(r['range_high']) + '  振幅' + str(r['amp_pct']) + P)
+        if r.get('regime'):
+            L.append('  大盘: ' + r['regime'])
         L.append('  低吸 ' + '/'.join(str(x) for x in r['buy_tiers'])
                  + '   高抛 ' + '/'.join(str(x) for x in r['sell_tiers']))
         L.append('  ' + r['note'])
@@ -1089,6 +1108,12 @@ def register_t_trade_modules(target=None):
         up.NODE_IMPLS = reg
     for name, fn in MODULES.items():
         reg[name] = fn
+    # 2026-10-11 一并注册持仓信号三合一节点（signal_*_pipeline）
+    try:
+        import smalltools._signal_lib as _sig
+        _sig.register_signal_modules(up)
+    except Exception:
+        pass
     return reg
 
 def _tt_usecases_dir():

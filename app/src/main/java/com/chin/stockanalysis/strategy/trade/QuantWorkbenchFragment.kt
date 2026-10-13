@@ -81,7 +81,6 @@ class QuantWorkbenchFragment : Fragment() {
     // 周期页执行操作时直接读取最新值，本页只负责写入 + 刷新公共行 UI，无需逐个推送。
     private var currentTab: Int = 0
     private lateinit var dateLabelTv: TextView
-    private lateinit var periodTipTv: TextView
     private lateinit var periodRow: LinearLayout
     private lateinit var periodLabelTv: TextView
     private lateinit var periodRadioGroup: RadioGroup
@@ -101,6 +100,10 @@ class QuantWorkbenchFragment : Fragment() {
     private var signalBtn: TextView? = null
     private lateinit var signalContainer: FrameLayout
     private var tTradeBadgeTv: TextView? = null
+    /** 2026-10-13：通知改为内联视图（mode 7），不再跳转全屏 Activity */
+    private lateinit var notifContainer: FrameLayout
+    private var notifBtn: TextView? = null
+    private var notifBadgeTv: TextView? = null
 
     /** 「🚀 一键建仓」行右侧的沪深300 门控小字（公共前提：三周期/ETF 同用，见 QuantWorkbenchState） */
     private var etfGateTv: TextView? = null
@@ -174,6 +177,7 @@ class QuantWorkbenchFragment : Fragment() {
         val showSsa = mode == 4
         val showStats = mode == 5
         val showSignal = mode == 6
+        val showNotif = mode == 7
         periodTabLayout.visibility = if (showSelect) View.VISIBLE else View.GONE
         periodPager.visibility = if (showSelect) View.VISIBLE else View.GONE
         tradeOpsContainer.visibility = if (showTrade) View.VISIBLE else View.GONE
@@ -182,6 +186,7 @@ class QuantWorkbenchFragment : Fragment() {
         ssaContainer.visibility = if (showSsa) View.VISIBLE else View.GONE
         statsContainer.visibility = if (showStats) View.VISIBLE else View.GONE
         signalContainer.visibility = if (showSignal) View.VISIBLE else View.GONE
+        notifContainer.visibility = if (showNotif) View.VISIBLE else View.GONE
         selectBtn?.setBackgroundColor(Color.parseColor(if (showSelect) "#E65100" else "#9E9E9E"))
         tradeBtn?.setBackgroundColor(Color.parseColor(if (showTrade) "#6A1B9A" else "#9E9E9E"))
         unwindBtn?.setBackgroundColor(Color.parseColor(if (showUnwind) "#00838F" else "#9E9E9E"))
@@ -189,6 +194,7 @@ class QuantWorkbenchFragment : Fragment() {
         ssaBtn?.setBackgroundColor(Color.parseColor(if (showSsa) "#5E35B1" else "#9E9E9E"))
         statsBtn?.setBackgroundColor(Color.parseColor(if (showStats) "#00897B" else "#9E9E9E"))
         signalBtn?.setBackgroundColor(Color.parseColor(if (showSignal) "#EF6C00" else "#9E9E9E"))
+        notifBtn?.setBackgroundColor(Color.parseColor(if (showNotif) "#5E35B1" else "#9E9E9E"))
         if (showTrade) {
             // 2026-10-12：做T 页内联信号面板（进入即跑 signal_ttrade 显示已有信号 + 圆形执行钮 + 折叠日志）
             tradeOpsContainer.removeAllViews()
@@ -220,6 +226,7 @@ class QuantWorkbenchFragment : Fragment() {
             }
             childFragmentManager.beginTransaction().add(signalContainer.id, frag, "signal").commit()
         }
+        if (showNotif) renderNotifInline(notifContainer)
     }
 
     // ═══════════════════════════════════════════════════
@@ -631,16 +638,24 @@ class QuantWorkbenchFragment : Fragment() {
         val isTt = usecaseId == "signal_ttrade"
         val sigTable = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         val sigTableScroll = android.widget.HorizontalScrollView(ctx).apply { addView(sigTable) }
+        // 2026-10-13：两个页面常驻 content，用 visibility 切换（removeAllViews+addView 在嵌套滚动容器下不重绘，导致切换不生效）
+        val historyHost = FrameLayout(ctx)
         val content = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            addView(sigTableScroll)
+            addView(historyHost)
         }
-        val historyView = buildHistoryView(usecaseId)
-
-        // 2026-10-13：顶部用 TabLayout 真实左右切换「信号 / 历史」（修复圆形钮文字被压成单字 + 切换不明显）
         fun showTab(t: Int) {
-            content.removeAllViews()
-            if (t == 0) content.addView(sigTableScroll) else content.addView(historyView)
+            val showSig = t == 0
+            sigTableScroll.visibility = if (showSig) View.VISIBLE else View.GONE
+            historyHost.visibility = if (showSig) View.GONE else View.VISIBLE
+            if (!showSig) {
+                // 每次切到「历史」重建，保证读到最新落库记录
+                historyHost.removeAllViews()
+                historyHost.addView(buildHistoryView(usecaseId))
+            }
+            content.requestLayout()
         }
         val tabLayout = TabLayout(ctx).apply {
             tabMode = TabLayout.MODE_FIXED
@@ -650,29 +665,50 @@ class QuantWorkbenchFragment : Fragment() {
             addTab(newTab().setText("信号"))
             addTab(newTab().setText("历史"))
             addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-                override fun onTabSelected(tab: TabLayout.Tab) {
-                    showTab(tab.position)
-                    if (tab.position == 0) runTradeSignal(usecaseId, sigTable)  // 点「信号」重算（与旧圆形钮一致）
-                }
+                // 切换只换显示，不触发执行（执行交给「▶ 执行」钮）
+                override fun onTabSelected(tab: TabLayout.Tab) { showTab(tab.position) }
                 override fun onTabUnselected(tab: TabLayout.Tab) {}
                 override fun onTabReselected(tab: TabLayout.Tab) {}
             })
+        }
+        val lastRunTv = TextView(ctx).apply {
+            textSize = 10f; setTextColor(Color.parseColor("#888888")); setPadding(dp(2), dp(2), 0, dp(4))
+        }
+        fun stampRun() {
+            val ts = recentRuns[usecaseId]?.first
+            lastRunTv.text = if (ts == null) "尚未执行" else
+                "上次执行 " + SimpleDateFormat("HH:mm:ss", Locale.CHINA).format(java.util.Date(ts))
+        }
+        val execBtn = TextView(ctx).apply {
+            text = "▶ 执行"; textSize = 11f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE; cornerRadius = dp(10).toFloat(); setColor(Color.parseColor(accent))
+            }
+            setPadding(dp(10), dp(3), dp(10), dp(3))
+            setOnClickListener { runTradeSignal(usecaseId, sigTable) { stampRun() } }
         }
 
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(12)); setBackgroundColor(Color.parseColor("#F5F6FA"))
         }
-        root.addView(tabLayout)
+        root.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(tabLayout, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(execBtn)
+        })
+        root.addView(lastRunTv)
         root.addView(content)
         root.addView(buildIndexTrackCard())
         root.addView(createTradeExecLogPanel())
         showTab(0)
-        runTradeSignal(usecaseId, sigTable)
+        stampRun()
+        runTradeSignal(usecaseId, sigTable) { stampRun() }  // 进入页面跑一次，之后由「▶ 执行」手动重算
         return root
     }
 
     /** 跑 signal_ttrade / signal_unwind，填充 4 列账户表 */
-    private fun runTradeSignal(usecaseId: String, tableContainer: LinearLayout) {
+    private fun runTradeSignal(usecaseId: String, tableContainer: LinearLayout, onDone: (() -> Unit)? = null) {
         lifecycleScope.launch(Dispatchers.IO) {
             appendTtLog("▶ 运行 $usecaseId …")
             val sigLines = try {
@@ -684,6 +720,8 @@ class QuantWorkbenchFragment : Fragment() {
             }
             recentRuns[usecaseId] = System.currentTimeMillis() to sigLines
             if (sigLines.isNotEmpty()) appendTtLog("✅ $usecaseId 命中 ${sigLines.size} 行") else appendTtLog("⚠️ $usecaseId 暂无命中")
+            // 做T 信号进「通知」中心（按 日期+代码+结论 去重）
+            if (usecaseId == "signal_ttrade" && sigLines.isNotEmpty()) notifyTSignals(sigLines)
             val byAccount = accountListCtx().map { (id, label) ->
                 label to StockDatabase.getInstance(requireContext()).realPositionDao().getAllActiveByAccount(id)
             }
@@ -717,6 +755,69 @@ class QuantWorkbenchFragment : Fragment() {
             withContext(Dispatchers.Main) {
                 tableContainer.removeAllViews()
                 tableContainer.addView(buildAccountTable(usecaseId, sigLines, byAccount))
+                onDone?.invoke()
+            }
+        }
+    }
+
+    /**
+     * 做T 信号 → 通知中心（KIND_T_TRADE）。
+     * 之前只有「自动执行」打开 or 后台推荐表有记录才发，导致通知里看不到做T信号；
+     * 这里在信号算出后直接落通知，按 日期+代码+结论 去重，避免重复打扰。
+     */
+    private suspend fun notifyTSignals(sigLines: List<String>) {
+        val ctx = requireContext()
+        val today = java.time.LocalDate.now().toString()
+        val prefs = ctx.getSharedPreferences("t_signal_notified", android.content.Context.MODE_PRIVATE)
+        val sent = prefs.getStringSet(today, emptySet())?.toMutableSet() ?: mutableSetOf()
+        var added = 0
+        for ((bare, tri) in parseSignals(sigLines)) {
+            val concl = tri.third
+            if (concl.isBlank()) continue
+            val key = "$bare|${concl.take(12)}"
+            if (key in sent) continue
+            sent.add(key); added++
+            TradeNotifier.send(
+                ctx, "做T信号 — ${tri.first}",
+                "${tri.second} → $concl", "TSIG_${today}_$bare", TradeNotifier.KIND_T_TRADE
+            )
+        }
+        if (added > 0) prefs.edit().putStringSet(today, sent).apply()
+    }
+
+    /**
+     * 通知中心内联渲染（2026-10-13）：不再跳转 Activity，直接在当前视图下方展开，
+     * 版式与 统计/回测 内联面板一致（灰底卡片 + 列表）。展开即标记全部已读。
+     */
+    private fun renderNotifInline(container: FrameLayout) {
+        container.removeAllViews()
+        val ctx = requireContext()
+        val list = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(12))
+            setBackgroundColor(Color.parseColor("#F5F6FA"))
+        }
+        container.addView(android.widget.ScrollView(ctx).apply { addView(list) })
+        lifecycleScope.launch(Dispatchers.IO) {
+            val db = StockDatabase.getInstance(ctx)
+            val rows = runCatching { db.notifDao().recent(60) }.getOrDefault(emptyList())
+            runCatching { db.notifDao().markAllRead() }
+            val fmt = SimpleDateFormat("MM-dd HH:mm", Locale.CHINA)
+            withContext(Dispatchers.Main) {
+                if (rows.isEmpty()) {
+                    list.addView(TextView(ctx).apply {
+                        text = "（暂无通知）"; textSize = 12f; setTextColor(Color.parseColor("#999999"))
+                    })
+                } else {
+                    rows.forEach { e ->
+                        list.addView(TextView(ctx).apply {
+                            text = "· ${fmt.format(java.util.Date(e.ts))}  ${e.title}\n   ${e.content.take(120)}"
+                            textSize = 11.5f; setTextColor(Color.parseColor("#333333"))
+                            setLineSpacing(2f, 1.0f); setPadding(0, dp(4), 0, dp(4))
+                        })
+                    }
+                }
+                notifBadgeTv?.visibility = View.GONE
             }
         }
     }
@@ -797,12 +898,12 @@ class QuantWorkbenchFragment : Fragment() {
                     text = "通知"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                     background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#5E35B1")) }
                     isClickable = true
-                    setOnClickListener {
-                        startActivity(android.content.Intent(requireContext(), com.chin.stockanalysis.notification.NotificationCenterActivity::class.java))
-                    }
-                }, FrameLayout.LayoutParams(dp(32), dp(32)))
+                    // 2026-10-13：不再 startActivity 跳全屏页，改为当前视图下方内联展开（mode 7）
+                    setOnClickListener { setViewMode(7) }
+                }.also { notifBtn = it }, FrameLayout.LayoutParams(dp(32), dp(32)))
                 addView(ncBadge, FrameLayout.LayoutParams(dp(16), dp(16)).apply { gravity = Gravity.TOP or Gravity.END })
             }
+            notifBadgeTv = ncBadge
             addView(ncFrame, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
             // 未读角标（与通知中心同源，总数）
             lifecycleScope.launch {
@@ -858,38 +959,8 @@ class QuantWorkbenchFragment : Fragment() {
                 runQuickBuildAll()
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)).apply { leftMargin = dp(8) })
         })
-        // ── 行2：沪深300 门控 + 周期特征（随 Tab 切换，右对齐）──
-        // 2026-09-16 用户需求：门控独占一行不再截断；原「💎 持仓6月-1年+ | 最多N只 | …」
-        // 整行提示取消（下方周期 Tab 标题已有类似信息），只保留最后一段特征词（如"深度基本面"）。
-        rootLayout.addView(LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(2), dp(12), dp(2))
-            setBackgroundColor(Color.WHITE)
-            addView(TextView(requireContext()).apply {
-                etfGateTv = this
-                textSize = 10f
-                gravity = Gravity.CENTER_VERTICAL
-                isSingleLine = true
-                ellipsize = TextUtils.TruncateAt.END
-                visibility = View.GONE
-            }, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(TextView(requireContext()).apply {
-                textSize = 10f
-                setTextColor(Color.parseColor("#E65100"))
-                gravity = Gravity.CENTER_VERTICAL or Gravity.END
-                isSingleLine = true
-                setPadding(dp(8), 0, 0, 0)
-            }.also { periodTipTv = it }, LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        })
-        // ETF 页 render 成功后发布门控 → 即时刷新本行（未跑 ETF 时回落到上次值）
-        QuantWorkbenchState.etfGateListener = etfGateListener
-        applyEtfGate(
-            QuantWorkbenchState.etfGateLine1, QuantWorkbenchState.etfGateLine2,
-            QuantWorkbenchState.etfGateOk
-        )
+        // 2026-10-13 用户需求：删除「沪深300 空头排列 + 技术资金」整行提示（不再需要）。
+        // （etfGateTv 保持为 null，applyEtfGate 因此自动 no-op，不会残留空位。）
 
         // ── 公共「周期」行：选项随当前 Tab 切换（/长线无周期选择时隐藏）──
         rootLayout.addView(LinearLayout(requireContext()).apply {
@@ -966,6 +1037,11 @@ class QuantWorkbenchFragment : Fragment() {
         // 2026-10-11 信号 视图容器（默认隐藏，点「信号」切换显示，内联渲染 选股/做T/解套 三类信号）
         signalContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
         rootLayout.addView(signalContainer, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        // 2026-10-13 通知 视图容器（默认隐藏，点「通知」在当前视图下方内联展开，样式同 统计/回测）
+        notifContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
+        rootLayout.addView(notifContainer, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         TabLayoutMediator(periodTabLayout, periodPager) { tab, position ->
@@ -1213,10 +1289,6 @@ class QuantWorkbenchFragment : Fragment() {
 
     /** 根据当前 Tab 刷新公共「交易日」行提示 + 公共「周期」行选项/选中态（选项/选中态均来自共享状态） */
     private fun updateCommonRowsForTab(position: Int, frag: QuantFragmentBase?) {
-        // 2026-09-16：只显示周期特征词（"💎 持仓6月-1年+ | 最多8只 | 深度基本面" 的最后一段），
-        // 持仓时长/最多N只下方周期页标题已有，不重复占行。
-        periodTipTv.text = (frag?.getPeriodTipText() ?: "")
-            .split("|").lastOrNull()?.trim() ?: ""
         val options = frag?.getPeriodOptions().orEmpty()
         if (options.isEmpty()) {
             periodRow.visibility = View.GONE
@@ -1488,7 +1560,7 @@ class QuantWorkbenchFragment : Fragment() {
             // 2026-10-12：通知点击 → 切换顶部视图模式（0选股/1做T/2解套/3回测/4SSA/5统计）
             "SWITCH_TRADE_MODE" -> {
                 val m = period ?: 0
-                if (m in 0..6) setViewMode(m)
+                if (m in 0..7) setViewMode(m)  // 7=通知（内联）
             }
             else -> { /* ignore */ }
         }

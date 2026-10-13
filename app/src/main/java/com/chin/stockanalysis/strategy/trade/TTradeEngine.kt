@@ -784,6 +784,74 @@ class TTradeEngine(private val context: Context) {
      *
      * @return 是否实际写入台账（true=已执行；false=开关关/未达阈值/去重跳过）
      */
+    /**
+     * 2026-10-11 模拟跟随：不改变真实持仓，按做T信号记录一条 SIM 开仓腿（source=SIM）。
+     * 仅记账，不委托，不影响真实底仓。返回记录 id（>0=已记录）。
+     */
+    suspend fun simulateFollowTTrade(signal: TTradeSignal, simBaseQty: Int = 100): Long {
+        val db = StockDatabase.getInstance(context)
+        val today = java.time.LocalDate.now().toString()
+        // 模拟跟随只记录开仓腿：正T低吸(T_BUY) / 反T高抛(RT_SELL)；配对腿信号归为正T开仓
+        val tradeType = when (signal.signalType) {
+            TTradeType.T_BUY -> "T_BUY"
+            TTradeType.RT_SELL -> "RT_SELL"
+            else -> "T_BUY"
+        }
+        val record = TTradeRecordEntity(
+            stockCode = signal.stockCode,
+            stockName = signal.stockName,
+            tradeDate = today,
+            tradeType = tradeType,
+            quantity = signal.quantity.coerceAtLeast(simBaseQty),
+            price = signal.suggestedPrice,
+            pairedPrice = signal.targetPrice,
+            status = "OPEN",
+            periodType = signal.periodType.ifEmpty { "ShortTermQuant" },
+            basePositionQty = simBaseQty,
+            source = "SIM"
+        )
+        return db.tTradeRecordDao().insert(record)
+    }
+
+    /**
+     * 2026-10-11 结算模拟跟随：对 OPEN 的 SIM 腿，用「次日」收盘（触及目标价则按目标价）计算盈亏并 CLOSED。
+     * 日T 也等次日（即下一根有数据的交易日）统计。返回 (结算笔数, 总虚拟盈亏%)。
+     */
+    suspend fun settleSimFollows(): Pair<Int, Double> {
+        val db = StockDatabase.getInstance(context)
+        val opens = db.tTradeRecordDao().getOpenSimTrades()
+        var settled = 0
+        var totalProfitPct = 0.0
+        for (rec in opens) {
+            val snaps = db.dailySnapshotDao().getByCode(rec.stockCode, 120).sortedBy { it.date }
+            val next = snaps.firstOrNull { it.date > rec.tradeDate } ?: snaps.lastOrNull() ?: continue
+            val high = next.high
+            val close = next.close
+            val hit = rec.pairedPrice > 0 && high >= rec.pairedPrice
+            val exit = if (hit) rec.pairedPrice else close
+            val profitPct = if (rec.tradeType == "RT_SELL") {
+                (rec.price - exit) / rec.price * 100
+            } else {
+                (exit - rec.price) / rec.price * 100
+            }
+            db.tTradeRecordDao().closeTrade(rec.id, exit, 0.0, profitPct)
+            settled++
+            totalProfitPct += profitPct
+        }
+        return settled to totalProfitPct
+    }
+
+    /** 2026-10-11 模拟跟随统计摘要（用于做T tab 展示） */
+    suspend fun getSimSummary(): String {
+        val db = StockDatabase.getInstance(context)
+        val total = db.tTradeRecordDao().getSimClosedCount()
+        val win = db.tTradeRecordDao().getSimWinCount()
+        val profit = db.tTradeRecordDao().getSimTotalProfit() ?: 0.0
+        val open = db.tTradeRecordDao().getOpenSimTrades().size
+        val wr = if (total > 0) win * 100.0 / total else 0.0
+        return "模拟跟随：已结算 $total 笔（胜率 ${"%.1f".format(wr)}%，累计 ${"%.2f".format(profit)}%）｜待结算 $open 笔"
+    }
+
     suspend fun autoExecuteIfEnabled(
         ctx: Context,
         signal: TTradeSignal,

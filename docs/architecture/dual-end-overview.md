@@ -1,6 +1,6 @@
 # 双端（APK ↔ AutoQuant exe）总览架构图
 
-> 最后更新：2026-09-06
+> 最后更新：2026-10-11
 > 本图是**双端协作**的唯一权威总览。APK 单端 5 层细节见 `docs/architecture/index.html`（SVG）；
 > exe 端模块逐文件地图见 `skills/autoquant/README.md`。
 > 代码变更后请运行 `python skills/architecture-sync/scan_architecture.py` 对照更新。
@@ -122,3 +122,10 @@ flowchart TB
 | 量化选股·工作台 | 🎯 选股建仓 + 💼 持仓评估 | 对齐 |
 | 实仓/ETF低位 | 💼 持仓评估 + 🧲 ETF低位 | 已对齐 |
 | 我的·机构推荐OCR | — | exe 不适用（OCR 依赖手机端） |
+
+## 五、持仓信号工作台（2026-10-11 新增）
+
+- APK `QuantWorkbenchFragment` 顶栏新增圆形「信号」按钮（橙色 #EF6C00），点击进入 `SignalWorkbenchFragment`，跑 signal_selection / signal_ttrade / signal_unwind 三个 usecase，逐只持仓给 选股低吸 / 做T正T反T / 解套降成本 三类信号。
+- PC/exe 端 `smalltools/_signal_lib.py` 7 个节点 + `usecases/signal_*_pipeline.xml`，由 `UseCaseRunner` 执行；守护 `_t_trade_usecase.register_t_trade_modules` 内调用 `register_signal_modules(up)` 自动挂入 NODE_IMPLS。
+- 各 usecase / pipeline 的节点与参数口径见 [usecases.md](usecases.md)（由 XML 自动解析，单一事实源 = usecases/*.xml）。
+- 短线持有期 2026-10-11 统一为 5 个交易日（见 backtest_params.json sell_rules.短线 maxHold）。

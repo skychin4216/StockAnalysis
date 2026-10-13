@@ -83,7 +83,7 @@ def _median(xs):
     return xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2.0
 
 
-def predict_range(snaps, lookback=20, ex_div_gap=None):
+def predict_range(snaps, lookback=20, ex_div_gap=None, market_shift=0.0):
     """T-1 预测次日交易范围（纯历史统计，无未来函数）。
 
     返回 dict：base(昨收) / pred_low / pred_high / amp_pct / up_share / enough
@@ -118,19 +118,24 @@ def predict_range(snaps, lookback=20, ex_div_gap=None):
     if not base:
         return None
     up = min(max(up, 0.15), 0.85)   # 防极端
+    # market_shift：大盘连跌→重心下移（防过早接飞刀）；连涨衰竭→下移（防追高）。
+    # 量纲同 MOOD_SCALE 的 shift（占振幅比例），由 regime_shift_pct 给出，默认 0。
+    shift = market_shift or 0.0
+    center = base * (1 + shift * amp / 100)
     return {
         "base": round(base, 3),
-        "pred_low": round(base * (1 - amp * (1 - up) / 100), 3),
-        "pred_high": round(base * (1 + amp * up / 100), 3),
+        "pred_low": round(center * (1 - amp * (1 - up) / 100), 3),
+        "pred_high": round(center * (1 + amp * up / 100), 3),
         "amp_pct": round(amp, 2),
         "up_share": round(up, 3),
         "enough": amp >= COST_PCT * 2,   # 振幅至少 2 倍成本才值得做T
+        "market_shift": round(shift, 3),
         "asof": str(snaps[-1].get("date") or ""),
     }
 
 
-def mood_of(market_gap=0.0, sector_chg=0.0, breadth=None):
-    """大盘缺口 + 板块 + 涨跌家数比 → 情绪档 + 说明。"""
+def mood_of(market_gap=0.0, sector_chg=0.0, breadth=None, down_streak=0, up_streak=0):
+    """大盘缺口 + 板块 + 涨跌家数比 + 大盘多日连跌/连涨 → 情绪档 + 说明。"""
     score = 0.0
     if market_gap <= -1.5:
         score -= 1.0
@@ -149,6 +154,8 @@ def mood_of(market_gap=0.0, sector_chg=0.0, breadth=None):
             score += 0.5
         elif breadth <= 0.5:
             score -= 0.5
+    # 大盘多日 regime：连跌深→反弹预期(抬升情绪)；连涨久→衰竭(压低情绪)
+    score += streak_bias(down_streak, up_streak)
     score = max(-1.6, min(1.6, score))
     if score <= -1.0:
         name = "PANIC"
@@ -161,7 +168,7 @@ def mood_of(market_gap=0.0, sector_chg=0.0, breadth=None):
     else:
         name = "EUPHORIA"
     return {"mood": name, "score": round(score, 2),
-            "note": "大盘%+.2f%% 板块%+.2f%%" % (market_gap, sector_chg)}
+            "note": "大盘%+.2f%% 板块%+.2f%% 连跌%d/连涨%d" % (market_gap, sector_chg, down_streak, up_streak)}
 
 
 def apply_mood(rng, mood):
@@ -181,6 +188,118 @@ def apply_mood(rng, mood):
     }
 
 
+# ── 大盘多日连跌/连涨（regime）层（2026-10-12 用户需求）────────────
+# 此前做T 只看个股近 5/10/20 日振幅，忽略大盘连续下跌/上涨。实证
+# （kline_store close-to-close 全历史）：
+#   科创50 连跌>=6天 → 次日 +0.94% / 胜率66.7%（n=15，最敏感）
+#   上证  连跌>=8天 → 次日 +0.62% / 胜率83.3%（n=6）；连跌8-9天后3日 +1.36%
+#   创业板 连跌8-9天后3日 +1.70% / 胜率100%（n=6）
+#   连涨>=9~11天 → 衰竭（次日弱/负，不宜追高）
+# 结论：连跌越深→反弹概率越高（做T 可偏正T低吸，但仍是下行中需谨慎）；
+#       连涨越久→越衰竭（不追高）。
+INDEX_REGIME = ["sh000001", "sh000688", "sz399006", "sh000300"]
+
+
+def _index_streaks(snaps, tail=80):
+    """末段连跌/连涨天数（close-to-close 日收益）。"""
+    rets = []
+    for i in range(1, min(len(snaps), tail + 1)):
+        a = snaps[i - 1].get("close"); b = snaps[i].get("close")
+        if a and b and a > 0:
+            rets.append((b / a - 1) * 100)
+    d = u = 0
+    for r in reversed(rets):
+        if r < 0: d += 1
+        else: break
+    for r in reversed(rets):
+        if r > 0: u += 1
+        else: break
+    return d, u
+
+
+def market_streak():
+    """大盘（上证/科创50/创业板/沪深300）连跌/连涨天数 + 反弹/衰竭评分。
+
+    返回 dict：ok / down_streak(各指数最大连跌) / up_streak(最大连涨) /
+    per{code:{down,up}} / rebound(0~1) / exhaust(0~1) / label。
+    kline_store 不可用时 ok=False（调用方降级为不修正）。
+    """
+    try:
+        from _kline_store import load_store
+        st = load_store()
+    except Exception:  # noqa: BLE001
+        return {"ok": False}
+    down_max = up_max = 0
+    per = {}
+    for c in INDEX_REGIME:
+        sn = (st.get(c) or {}).get("snaps", [])
+        if len(sn) < 5:
+            continue
+        d, u = _index_streaks(sn)
+        per[c] = {"down": d, "up": u}
+        down_max = max(down_max, d); up_max = max(up_max, u)
+    if down_max >= 8:
+        rebound = 0.8
+    elif down_max >= 6:
+        rebound = 0.6
+    elif down_max >= 4:
+        rebound = 0.3
+    else:
+        rebound = 0.0
+    if up_max >= 11:
+        exhaust = 0.9
+    elif up_max >= 9:
+        exhaust = 0.6
+    else:
+        exhaust = 0.0
+    if down_max >= 6:
+        label = "大盘连跌(反弹窗口)"
+    elif up_max >= 9:
+        label = "大盘连涨(衰竭)"
+    else:
+        label = "震荡"
+    return {"ok": True, "down_streak": down_max, "up_streak": up_max,
+            "per": per, "rebound": rebound, "exhaust": exhaust, "label": label}
+
+
+def streak_bias(down_streak, up_streak):
+    """连跌/连涨 → 情绪偏移（叠加到 mood_of 的 score）。"""
+    bias = 0.0
+    if down_streak >= 8:
+        bias += 0.5
+    elif down_streak >= 6:
+        bias += 0.35
+    elif down_streak >= 4:
+        bias += 0.15
+    if up_streak >= 11:
+        bias -= 0.5
+    elif up_streak >= 9:
+        bias -= 0.3
+    return max(-0.8, min(0.8, bias))
+
+
+def regime_shift_pct(down_streak, up_streak):
+    """T-1 预测区间的重心平移（占振幅比例，同 MOOD_SCALE 量纲）。
+
+    连跌→重心下移（防过早接飞刀）；连跌>=6 且未衰竭→部分回补(抓反弹)。
+    连涨>=9→下移(防追高回落)。
+    """
+    s = 0.0
+    if down_streak >= 8:
+        s -= 0.45
+    elif down_streak >= 6:
+        s -= 0.30
+    elif down_streak >= 4:
+        s -= 0.15
+    if up_streak >= 11:
+        s -= 0.30
+    elif up_streak >= 9:
+        s -= 0.15
+    if down_streak >= 6 and up_streak < 9:
+        s += 0.20
+    return max(-0.6, min(0.30, s))
+
+
 def tiers(rng, n=3):
     """把范围切成低吸档/高抛档（做T挂单参考）。
 
@@ -198,11 +317,21 @@ def tiers(rng, n=3):
 
 
 def refine(rng, stock_open, market_gap=0.0, sector_chg=0.0, breadth=None,
-           state="OSCILLATION", slot=""):
-    """T 日早盘修正：情绪 → 区间；再交 _t_decision 定方向。"""
-    mood = mood_of(market_gap, sector_chg, breadth)
+           state="OSCILLATION", slot="", down_streak=None, up_streak=None):
+    """T 日早盘修正：情绪(+大盘多日regime) → 区间；再交 _t_decision 定方向。"""
+    if down_streak is None or up_streak is None:
+        try:
+            _ms = market_streak()
+            if _ms.get("ok"):
+                down_streak = _ms["down_streak"]; up_streak = _ms["up_streak"]
+        except Exception:
+            pass
+    down_streak = int(down_streak or 0); up_streak = int(up_streak or 0)
+    mood = mood_of(market_gap, sector_chg, breadth, down_streak, up_streak)
     adj = apply_mood(rng, mood)
     out = dict(mood, **adj)
+    out["regime"] = {"down_streak": down_streak, "up_streak": up_streak,
+                     "label": "大盘连跌%d天/连涨%d天" % (down_streak, up_streak)}
     try:
         from _t_decision import decide
         ex_div = False
@@ -213,7 +342,8 @@ def refine(rng, stock_open, market_gap=0.0, sector_chg=0.0, breadth=None,
         except Exception:
             pass
         d = decide(rng["base"], stock_open, state=state, slot=slot,
-                   amplitude_ok=adj["amp_pct"] >= COST_PCT * 2, ex_div=ex_div)
+                   amplitude_ok=adj["amp_pct"] >= COST_PCT * 2, ex_div=ex_div,
+                   down_streak=down_streak, up_streak=up_streak)
         out["decision"] = d
     except Exception as e:  # noqa: BLE001
         out["decision"] = {"error": "%s: %s" % (type(e).__name__, e)}
@@ -221,10 +351,22 @@ def refine(rng, stock_open, market_gap=0.0, sector_chg=0.0, breadth=None,
     return out
 
 
-def build_plan(code, lookback=20):
-    """T-1 生成次日做T计划（预测范围 + 分档 + 除权提示）。"""
+def build_plan(code, lookback=20, market_shift=None):
+    """T-1 生成次日做T计划（预测范围 + 分档 + 除权提示 + 大盘regime修正）。
+
+    market_shift=None 时自动按大盘连跌/连涨天数算（regime_shift_pct）；
+    传 0 可强制不修正。
+    """
     snaps = snaps_of(code)
-    rng = predict_range(snaps, lookback)
+    ms = None
+    if market_shift is None:
+        try:
+            ms = market_streak()
+            if ms.get("ok"):
+                market_shift = regime_shift_pct(ms["down_streak"], ms["up_streak"])
+        except Exception:
+            pass
+    rng = predict_range(snaps, lookback, market_shift=market_shift or 0.0)
     if not rng:
         return {"error": "K线不足（需 %d+ 日）" % (lookback + 2), "code": full_code(code)}
     plan = dict(rng)
@@ -232,6 +374,13 @@ def build_plan(code, lookback=20):
     plan["code"] = full_code(code)
     plan["name"] = (snaps[-1].get("name") if snaps else "") or ""
     plan["created_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    if ms and ms.get("ok"):
+        plan["regime"] = {"down_streak": ms["down_streak"], "up_streak": ms["up_streak"], "label": ms["label"]}
+        if ms["down_streak"] >= 6:
+            plan["regime_note"] = ("⚠️ 大盘连跌%d天（历史2-3日反弹概率升）：做T偏正T低吸但仍是下行中，"
+                                    "买区已下移、不追早；反弹到位即走" % ms["down_streak"])
+        elif ms["up_streak"] >= 9:
+            plan["regime_note"] = "⚠️ 大盘连涨%d天（衰竭）：做T不追高，反T优先" % ms["up_streak"]
     # 除权除息检测（2026-09-29）：除权日机械下杀非真跌，不恐慌止损；做T摊成本为主
     try:
         from _dividend_drift import ex_div_check

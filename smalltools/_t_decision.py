@@ -128,7 +128,7 @@ def _match(gap, state):
 
 
 def decide(prev_close, open_, state="OSCILLATION", slot="", amplitude_ok=True,
-           ex_div=False):
+           ex_div=False, down_streak=0, up_streak=0):
     """做T开盘决策。
 
     参数：
@@ -138,6 +138,8 @@ def decide(prev_close, open_, state="OSCILLATION", slot="", amplitude_ok=True,
       slot        时段标签（见 SLOT_ADJUST，空串=不修正）
       amplitude_ok 日内振幅是否足够覆盖成本（由调用方按 ATR/近期振幅判断）
       ex_div      True=今日除权除息（开盘下杀是机械除权，非真跌）
+      down_streak 大盘连跌天数（>=6 且 state=CRASH → 降级为震荡，允许正T低吸）
+      up_streak   大盘连涨天数（>=9 且 state=BULLISH → 降级为震荡，防追高）
 
     返回 dict：
       action      T_BUY / RT_SELL / HOLD
@@ -161,7 +163,17 @@ def decide(prev_close, open_, state="OSCILLATION", slot="", amplitude_ok=True,
             buy_zone=None, sell_zone=None,
         )
         return out
-    r = _match(g, state)
+    # ── 大盘多日 regime 修正（2026-10-12）──
+    eff_state = state
+    regime_note = ""
+    if state == "CRASH" and down_streak >= 6:
+        eff_state = "OSCILLATION"
+        regime_note = ("大盘连跌%d天(历史2-3日反弹概率升)，CRASH降级为震荡："
+                       "可择机正T低吸，不全反T、不恐慌" % down_streak)
+    elif state in ("BULLISH",) and up_streak >= 9:
+        eff_state = "OSCILLATION"
+        regime_note = "大盘连涨%d天(衰竭)，降为震荡：不追高" % up_streak
+    r = _match(g, eff_state)
     conf = float(r["conf"])
 
     adj = SLOT_ADJUST.get(slot)
@@ -179,7 +191,7 @@ def decide(prev_close, open_, state="OSCILLATION", slot="", amplitude_ok=True,
     out = dict(
         action=r["action"], gap_pct=round(g, 2),
         entry=r.get("entry", "观察，不下单"), confidence=conf,
-        note=r["note"], slot_note=slot_note, cost_pct=COST_PCT, data_ref=DATA_REF,
+        note=(regime_note + " " + r["note"]).strip(), slot_note=slot_note, cost_pct=COST_PCT, data_ref=DATA_REF,
         buy_zone=None, sell_zone=None,
     )
     if not amplitude_ok and r["action"] != HOLD:
