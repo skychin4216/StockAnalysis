@@ -153,7 +153,9 @@ object TradeTechExtras {
 
     /** 按 tab 组装补充参数串：做T=MACD/RSI/WR/BOLL下轨/风控；解套=MA20-60/周线/筹码峰/换手/量比/成交额/资金连续性。 */
     fun formatFor(isTt: Boolean, e: Extras, turnover: Double): String {
-        fun f(v: Double, n: Int = 2): String = if (v.isNaN() || v.isInfinite()) "—" else "%.*f".format(n, v)
+        // 注意：Java/Kotlin 的 Formatter 不支持 C 风格的 "%.*f"，必须拼出精度数字
+        fun f(v: Double, n: Int = 2): String =
+            if (v.isNaN() || v.isInfinite()) "—" else "%.${n}f".format(v)
         return if (isTt) {
             "MACD=${e.macdText} RSI6=${f(e.rsi6, 1)} WR10=${f(e.wr10, 1)} " +
                 "BOLL下=${f(e.bollLow)} 量比=${f(e.volRatio)} " +
