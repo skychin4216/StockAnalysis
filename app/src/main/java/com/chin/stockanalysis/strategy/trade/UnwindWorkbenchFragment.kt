@@ -34,7 +34,9 @@ import java.time.LocalDate
 class UnwindWorkbenchFragment : Fragment() {
 
     // 固定列宽(dp)，总和 > 屏宽 → 横向滚动
-    private val W_DP = intArrayOf(72, 50, 112, 66, 232)
+    // 解套 tab 列：账户(持仓) | 解套 | 持仓 | 成本 | 现价 | 盈亏% | 低吸 | 高抛 | 振幅% | 参数 | 备注
+    private val W_DP = intArrayOf(72, 66, 44, 52, 52, 50, 52, 52, 48, 200, 180)
+    private val HEAD_COLS = listOf("账户(持仓)", "解套", "持仓", "成本", "现价", "盈亏%", "低吸", "高抛", "振幅%", "参数", "备注")
 
     private lateinit var overviewTable: LinearLayout
 
@@ -64,6 +66,7 @@ class UnwindWorkbenchFragment : Fragment() {
             val tt = runOne("signal_ttrade")
             val un = runOne("signal_unwind")
             val byAccount = loadHoldingsByAccount()
+            TPlanCache.load(requireContext())   // 解套 低吸/高抛 区间
             withContext(Dispatchers.Main) { buildOverview(overviewTable, byAccount, sel, tt, un) }
         }
     }
@@ -189,7 +192,7 @@ class UnwindWorkbenchFragment : Fragment() {
             return
         }
         for ((accLabel, positions) in byAccount) {
-            container.addView(accountHeader(accLabel, positions.size))
+            container.addView(accountHeader(accLabel, positions.size, positions))
             if (positions.isEmpty()) {
                 container.addView(TextView(requireContext()).apply {
                     text = "（无持仓）"; textSize = 11f
@@ -200,17 +203,28 @@ class UnwindWorkbenchFragment : Fragment() {
             for (p in positions) {
                 val bare = p.stockCode.replace(Regex("^[a-z]{2}"), "")
                 val name = if (p.stockName.isNotBlank()) p.stockName else p.stockCode
-                val op = opLabel(selMap[bare]?.third ?: "")
-                val tag = ttTag(ttMap[bare]?.third ?: "")
                 val ttMetrics = ttMap[bare]?.second ?: ""
-                val ttCell = if (tag.isNotEmpty()) "$tag\n${ttBuySell(ttMetrics)}" else ""
                 val unVal = unLabel(unMap[bare]?.third ?: "")
                 val params = listOfNotNull(
                     (selMap[bare]?.second?.takeIf { it.isNotBlank() })?.let { "选 ${selParams(it)}" },
                     ttMetrics.takeIf { it.isNotBlank() }?.let { "T ${ttParams(it)}" },
                     (unMap[bare]?.second?.takeIf { it.isNotBlank() })?.let { "套 ${unParams(it)}" }
                 ).joinToString("\n")
-                container.addView(overviewRow(name, p.stockCode, op, ttCell, unVal, params))
+                // 持仓/成本/现价/盈亏% 来自实仓；低吸/高抛/振幅% 来自 TPlanCache（今日做T计划）
+                val plan = TPlanCache.pairFor(p.stockCode)
+                val low = plan?.first; val high = plan?.second
+                val cur = if (p.currentPrice > 0) p.currentPrice else (high ?: p.avgBuyPrice)
+                val pnlPct = if (p.avgBuyPrice > 0) (cur - p.avgBuyPrice) / p.avgBuyPrice * 100 else 0.0
+                val amp = if (low != null && high != null && high > low && cur > 0) (high - low) / cur * 100 else 0.0
+                container.addView(overviewRow(name, p.stockCode, listOf(
+                    unVal,
+                    "${p.quantity}", fmt2(p.avgBuyPrice), fmt2(cur),
+                    "%.2f".format(pnlPct),
+                    if (low != null) fmt2(low) else "—",
+                    if (high != null) fmt2(high) else "—",
+                    if (amp > 0) "%.1f".format(amp) else "—",
+                    params, paramNote(params)
+                )))
             }
         }
     }
@@ -221,7 +235,7 @@ class UnwindWorkbenchFragment : Fragment() {
             setBackgroundColor(Color.parseColor("#ECEFF1"))
             setPadding(dp(2), dp(6), dp(2), dp(6))
         }
-        listOf("账户(持仓)", "操作", "做T", "解套", "参数").forEachIndexed { i, t ->
+        HEAD_COLS.forEachIndexed { i, t ->
             row.addView(TextView(requireContext()).apply {
                 text = t; textSize = 10.5f; setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.parseColor("#333333"))
@@ -231,9 +245,10 @@ class UnwindWorkbenchFragment : Fragment() {
         return row
     }
 
-    private fun accountHeader(label: String, count: Int): LinearLayout {
+    /** 账户行：账户名(只数) + 成功率 + ⟳ 刷新（重跑本页信号/区间）。 */
+    private fun accountHeader(label: String, count: Int, positions: List<RealPositionEntity>): LinearLayout {
         val row = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
             setBackgroundColor(Color.parseColor("#FFF3E0")); setPadding(8, 8, 8, 8)
         }
         row.addView(TextView(requireContext()).apply {
@@ -241,10 +256,25 @@ class UnwindWorkbenchFragment : Fragment() {
             setTextColor(Color.parseColor("#E65100"))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
+        val rateTv = TextView(requireContext()).apply {
+            text = "成功率 —"; textSize = 11f; setTextColor(Color.parseColor("#2E7D32")); setPadding(dp(4), 0, dp(4), 0)
+        }
+        row.addView(rateTv)
+        row.addView(TextView(requireContext()).apply {
+            text = "⟳"; textSize = 16f; setTextColor(Color.parseColor("#1565C0")); gravity = android.view.Gravity.CENTER
+            setPadding(dp(8), 0, dp(2), 0); isClickable = true
+            setOnClickListener { refresh() }
+        })
+        lifecycleScope.launch(Dispatchers.IO) {
+            val (w, t) = accountWinRate(positions.map { it.stockCode })
+            withContext(Dispatchers.Main) {
+                rateTv.text = if (t > 0) "成功率 %.0f%%(%d/%d)".format(w * 100.0 / t, w, t) else "成功率 —"
+            }
+        }
         return row
     }
 
-    private fun overviewRow(name: String, code: String, op: String, tt: String, un: String, params: String): LinearLayout {
+    private fun overviewRow(name: String, code: String, cells: List<String>): LinearLayout {
         val row = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(2), dp(7), dp(2), dp(7))
@@ -259,15 +289,57 @@ class UnwindWorkbenchFragment : Fragment() {
             text = code; textSize = 9f; setTextColor(Color.parseColor("#90A4AE")); setPadding(0, dp(2), 0, 0)
         })
         row.addView(c0, LinearLayout.LayoutParams(px(W_DP[0]), LinearLayout.LayoutParams.WRAP_CONTENT))
-        // 操作 / 做T / 解套 / 参数
-        listOf(op, tt, un, params).forEachIndexed { i, t ->
+        // 解套 | 持仓 | 成本 | 现价 | 盈亏% | 低吸 | 高抛 | 振幅% | 参数 | 备注
+        cells.forEachIndexed { i, t ->
             row.addView(TextView(requireContext()).apply {
-                text = t; textSize = if (i == 3) 10f else 10.5f
+                text = t; textSize = if (i >= 8) 10f else 10.5f
                 setTextColor(Color.parseColor(if (i == 0) "#37474F" else "#263238"))
                 layoutParams = LinearLayout.LayoutParams(px(W_DP[i + 1]), LinearLayout.LayoutParams.WRAP_CONTENT)
             })
         }
         return row
+    }
+
+    // ── 成功率：该账户持仓票的历史做T记录（CLOSED）盈利占比 ──
+    private suspend fun accountWinRate(codes: List<String>): Pair<Int, Int> {
+        val db = StockDatabase.getInstance(requireContext())
+        var win = 0; var total = 0
+        for (c in codes) {
+            val recs = runCatching { db.tTradeRecordDao().getByCode(c, 200) }.getOrDefault(emptyList())
+            for (r in recs) if (r.status == "CLOSED") { total++; if (r.profit > 0) win++ }
+        }
+        return Pair(win, total)
+    }
+
+    private fun fmt2(v: Double): String = if (v.isNaN()) "-" else "%.2f".format(v)
+
+    /** 备注列：把「参数」列翻译成大白话，方便理解。 */
+    private fun paramNote(p: String): String {
+        if (p.isBlank()) return "—"
+        val out = ArrayList<String>()
+        fun v(pat: String): String? = Regex(pat).find(p)?.groupValues?.getOrNull(1)
+        v("VWAP≈([\\d.]+)")?.let { out.add("主力均价约$it（低吸参考）") }
+        Regex("""BOLL([\d.]+)~([\d.]+)""").find(p)?.let {
+            out.add("布林中轨${it.groupValues[1]}~上轨${it.groupValues[2]}（高抛参考）")
+        }
+        v("ATR([\\d.]+)%")?.let { out.add("日均波动约${it}%，用来算买卖区间") }
+        v("量比([\\d.]+)")?.let { out.add("成交量约${it}倍于近期均量") }
+        v("J=([\\d.]+)")?.let { j ->
+            val jv = j.toDoubleOrNull()
+            out.add(if (jv == null) "J=$j" else when {
+                jv > 100 -> "J=$j 超买，偏高抛"
+                jv < 0 -> "J=$j 超卖，偏低吸"
+                else -> "J=$j 中性"
+            })
+        }
+        v("套([\\d.]+)%")?.let { out.add("当前套牢约${it}%") }
+        v("成本([\\d.]+)")?.let { out.add("持仓成本$it") }
+        v("现([\\d.]+)")?.let { out.add("现价$it") }
+        v("MA20=([\\d.]+)")?.let { out.add("20日线$it") }
+        v("MA60=([\\d.]+)")?.let { out.add("60日线$it") }
+        v("BIAS=([\\d.]+)")?.let { out.add("乖离$it") }
+        v("主力([^\\s；、]+)")?.let { out.add("主力$it") }
+        return if (out.isEmpty()) "—" else out.joinToString("；")
     }
 
     private fun dp(v: Int): Int = (resources.displayMetrics.density * 0.5f + v).toInt()
