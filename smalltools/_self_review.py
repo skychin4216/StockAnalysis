@@ -281,7 +281,9 @@ def record_day(asof=None, dag=None, cand=None, cache=None, all_dates=None, date_
            # 引擎版本留痕（2026-09-13）：配合 dag_engine_stale() 事后审计「这条账目
            # 是哪个引擎版本产出的」，重跑对账时不必靠猜。
            "engine_fp": (dag or {}).get("engine_fingerprint"),
-           "picks": sorted(picks.values(), key=lambda x: (PERIODS.index(x["period"]), x["secid"])),
+           # 超短线等已删除策略可能在历史账目里残留 period，过滤掉避免 PERIODS.index 抛错中断自检
+           "picks": sorted([x for x in picks.values() if x["period"] in PERIODS],
+                           key=lambda x: (PERIODS.index(x["period"]), x["secid"])),
            "recorded_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
     append_ledger(rec)
     print("已记录 %s | 大盘 %s | 候选 %d 只%s" % (
@@ -902,7 +904,7 @@ def report_text(log, n_eval, n_pending, last_asof, base=None, resp=None):
             lines.append("✅ 各周期近窗命中率未触发收紧阈值，维持当前选股口径")
     # 状态细分（样本充足时展示，帮助判断是否按状态人工收紧）
     sub = []
-    for p, stmap in sorted(base.items(), key=lambda kv: PERIODS.index(kv[0])):
+    for p, stmap in sorted([(k, v) for k, v in base.items() if k in PERIODS], key=lambda kv: PERIODS.index(kv[0])):
         for st, b in sorted(stmap.items(), key=lambda kv: -kv[1]["n"])[:1]:
             ev = [v for v in load_reviews().values()
                   if v.get("period") == p and v.get("state") == st and v.get("ret") is not None]
