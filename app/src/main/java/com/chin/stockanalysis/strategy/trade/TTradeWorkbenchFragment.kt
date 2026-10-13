@@ -35,7 +35,7 @@ class TTradeWorkbenchFragment : Fragment() {
 
     // 固定列宽(dp)，总和 > 屏宽 → 横向滚动
     // 做T tab 列：账户(持仓) | 做T | 持仓 | 成本 | 现价 | 盈亏% | 低吸 | 高抛 | 振幅% | 参数 | 备注
-    private val W_DP = intArrayOf(72, 90, 34, 42, 42, 40, 42, 42, 38, 190, 170)
+    private val W_DP = intArrayOf(72, 90, 34, 42, 42, 40, 42, 42, 38, 380, 340)
     private val HEAD_COLS = listOf("账户(持仓)", "做T", "持仓", "成本", "现价", "盈亏%", "低吸", "高抛", "振幅%", "参数", "备注")
 
     private lateinit var overviewTable: LinearLayout

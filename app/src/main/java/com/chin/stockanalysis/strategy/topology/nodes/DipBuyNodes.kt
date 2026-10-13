@@ -80,6 +80,8 @@ class DipStockSignalNode(
     private val streakReq: Int = 3,
     private val deepDrop: Double = -6.0,
     private val volShrink: Double = 0.9,
+    // 2026-10-14：连跌≥streakNoShrink 时**不再要求缩量**（支持「连跌9天 或 连跌8天且缩量」）；0=不启用
+    private val streakNoShrink: Int = 0,
     private val topN: Int = 6,
     private val scanCap: Int = 1500
 ) : BaseNode<JSONObject, JSONObject>("dip_stock_signal", "热门跌透龙头扫描", NodeType.FACTOR_COMPUTE) {
@@ -150,7 +152,9 @@ class DipStockSignalNode(
                 val base = avgVol(hist, maxOf(0, hist.size - streak - 10), hist.size - streak)
                 if (rec > 0 && base > 0) {
                     vr = rec / base
-                    if (vr > volShrink) continue
+                    // 连跌足够深(streak>=streakNoShrink)时免除缩量要求
+                    val needShrink = !(streakNoShrink > 0 && streak >= streakNoShrink)
+                    if (needShrink && vr > volShrink) continue
                 }
             }
             val row = JSONObject()

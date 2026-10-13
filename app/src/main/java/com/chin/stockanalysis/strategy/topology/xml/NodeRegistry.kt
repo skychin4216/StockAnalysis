@@ -808,6 +808,7 @@ object NodeRegistry {
                 streakReq = config["streakDown"]?.toIntOrNull() ?: 3,
                 deepDrop = config["deepDrop"]?.toDoubleOrNull() ?: -6.0,
                 volShrink = config["volShrink"]?.toDoubleOrNull() ?: 0.9,
+                streakNoShrink = config["streakNoShrink"]?.toIntOrNull() ?: 0,
                 topN = config["topN"]?.toIntOrNull() ?: 6
             )
         }

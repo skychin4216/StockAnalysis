@@ -5595,6 +5595,9 @@ def _dip_stock_signal(ctx, node, inputs):
     streak_req = int(cfg.get("streakDown", 3))
     deep = float(cfg.get("deepDrop", -6.0))          # deepDrop 为负
     vol_shrink = float(cfg.get("volShrink", 0.9))
+    # 2026-10-14：连跌≥streakNoShrink 时**不再要求缩量**（支持「连跌9天 或 连跌8天且缩量」）；
+    # 0=不启用（仍按原逻辑：必须缩量）
+    streak_no_shrink = int(cfg.get("streakNoShrink", 0))
     min_snaps = int(cfg.get("minSnapshots", 120))
     top_n = int(cfg.get("topN", 6))
     cache = ctx.cache or {}
@@ -5651,7 +5654,9 @@ def _dip_stock_signal(ctx, node, inputs):
         v_base = _avg_vol(base_lo, base_hi)
         if v_rec and v_base:
             vr = v_rec / v_base
-            if vr > vol_shrink:
+            # 连跌足够深(streak>=streakNoShrink)时免除缩量要求
+            val_need_shrink = not (streak_no_shrink > 0 and streak >= streak_no_shrink)
+            if val_need_shrink and vr > vol_shrink:
                 continue
         row = {"code": code, "name": ent.get("name", code),
                "date": snaps[i]["date"], "close": round(ck, 2),
