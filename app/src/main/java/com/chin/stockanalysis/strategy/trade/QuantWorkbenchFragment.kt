@@ -218,15 +218,15 @@ class QuantWorkbenchFragment : Fragment() {
         signalBtn?.setBackgroundColor(Color.parseColor(if (showSignal) "#EF6C00" else "#9E9E9E"))
         notifBtn?.setBackgroundColor(Color.parseColor(if (showNotif) "#5E35B1" else "#9E9E9E"))
         if (showTrade && tradeOpsContainer.childCount == 0) {
-            // 2026-10-13：做T tab 内容与「账户」tab 完全一致（复用 SignalWorkbenchFragment）
+            // 2026-10-13：做T tab 用独立 TTradeWorkbenchFragment（列与账户 tab 有差异，改它不影响账户 tab）
             childFragmentManager.beginTransaction()
-                .add(tradeOpsContainer.id, com.chin.stockanalysis.strategy.trade.SignalWorkbenchFragment(), "ttrade_overview")
+                .add(tradeOpsContainer.id, com.chin.stockanalysis.strategy.trade.TTradeWorkbenchFragment(), "ttrade_overview")
                 .commit()
         }
         if (showUnwind && unwindContainer.childCount == 0) {
-            // 2026-10-13：解套 tab 内容与「账户」tab 完全一致（复用 SignalWorkbenchFragment）
+            // 2026-10-13：解套 tab 用独立 UnwindWorkbenchFragment（列与账户 tab 有差异，改它不影响账户 tab）
             childFragmentManager.beginTransaction()
-                .add(unwindContainer.id, com.chin.stockanalysis.strategy.trade.SignalWorkbenchFragment(), "unwind_overview")
+                .add(unwindContainer.id, com.chin.stockanalysis.strategy.trade.UnwindWorkbenchFragment(), "unwind_overview")
                 .commit()
         }
         if (showBack && backtestContainer.childCount == 0) {
