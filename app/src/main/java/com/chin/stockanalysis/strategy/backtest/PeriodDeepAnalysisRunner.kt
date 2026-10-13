@@ -5,16 +5,16 @@ import com.chin.stockanalysis.strategy.topology.pipelines.StockCheckPipeline
 import kotlin.math.roundToInt
 
 /**
- * ## 四周期深度分析（详情页「深度分析」入口）
+ * ## 三周期深度分析（详情页「深度分析」入口；2026-10-13 确认：超短已删，仅 短/中/长 三周期）
  *
- * 参考一键建仓的四周期框架，但**只分析、不下单**（与 AI 对话框「板块多周期全面深度分析」一致）：
- * 输入个股 → 分别用 短线/中线/长线 四套模板打分 →
+ * 参考一键建仓的周期框架，但**只分析、不下单**（与 AI 对话框「板块多周期全面深度分析」一致）：
+ * 输入个股 → 分别用 短线/中线/长线 三套模板打分 →
  * 输出各周期适配度 + 周期推荐 + 综合建议。
  *
  * 打分口径：
  * - 周期适配分 = 通过（passed）：70 + 30×通过比例；未通过：50×通过比例（0~100）
- * - 综合分 = 四周期最高分
- * - 推荐周期 = 通过周期中分数最高者；四周期均未通过 → 不推荐买入（观望）
+ * - 综合分 = 三周期最高分
+ * - 推荐周期 = 通过周期中分数最高者；三周期均未通过 → 不推荐买入（观望）
  * - 建议三档：综合分 ≥85 符合买入 / 有周期通过但偏弱 → 可小仓试仓 / 无通过 → 不建议买入
  */
 class PeriodDeepAnalysisRunner {
@@ -31,7 +31,7 @@ class PeriodDeepAnalysisRunner {
 
     data class Result(
         val items: List<PeriodItem>,
-        /** 推荐周期（通过周期中分数最高），四周期均未通过为 null */
+        /** 推荐周期（通过周期中分数最高），三周期均未通过为 null */
         val bestPeriod: String?,
         val overallScore: Int,
         /** BUY / WATCH / HOLD */
@@ -71,7 +71,7 @@ class PeriodDeepAnalysisRunner {
         best: PeriodItem?,
         overallScore: Int
     ): String = buildString {
-        appendLine("🧭 四周期深度分析 · $stockName（${stockCode.takeLast(4)}）")
+        appendLine("🧭 三周期深度分析 · $stockName（${stockCode.takeLast(4)}）")
         appendLine()
         for (item in items) {
             val r = item.result
@@ -81,13 +81,13 @@ class PeriodDeepAnalysisRunner {
         }
         appendLine("📊 综合评分：$overallScore/100")
         if (best != null) {
-            appendLine("🏆 周期推荐：${best.period}（四周期中适配度最高）")
+            appendLine("🏆 周期推荐：${best.period}（三周期中适配度最高）")
             appendLine(
                 if (overallScore >= 85) "✅ 建议：符合买入条件，可关注${best.period}机会"
                 else "👀 建议：${best.period}信号偏弱，可小仓位试仓或继续观察"
             )
         } else {
-            appendLine("🏆 周期推荐：暂无（四周期均未达标）")
+            appendLine("🏆 周期推荐：暂无（三周期均未达标）")
             appendLine("⛔ 建议：当前不满足买入条件（评分 $overallScore/100），不建议买入，观望为主")
         }
         appendLine("⚠️ 本次仅为分析，未生成订单，不构成投资建议")

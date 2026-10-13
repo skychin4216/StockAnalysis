@@ -49,7 +49,7 @@ object UseCaseExecution {
 
     /**
      * 个股豆包深度分析（详情页「深度分析」/ AI 对话框 个股分析统一入口）。
-     * 运行 stock_deep_analysis useCase（市场研判 + 四周期深度打分），
+     * 运行 stock_deep_analysis useCase（市场研判 + 三周期深度打分），
      * 通过 seedStageOutputs 注入当前个股，须在 IO 协程中调用。
      */
     suspend fun runStockDeepAnalysis(ctx: Context, stockCode: String): PeriodDeepAnalysisRunner.Result {

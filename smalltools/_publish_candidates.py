@@ -4510,13 +4510,13 @@ def _run_script(script, log=print, stop_check=None, extra=None):
 
 
 def _push_market_image(log=print, days=125, data=None, pct=True, dev=False, text=None):
-    """生成并推送「大盘4指数图」（企微 image；失败仅留痕，不影响文本推送）。
+    """生成并推送「大盘5指数图」（企微 image；失败仅留痕，不影响文本推送）。
 
     窗起点默认锚定到数据最新年份的 3 月 1 日（2026-09-30 用户要求：从 3 月份开始统计、
     周期 6 个月）；由 _index_market_chart 内部 _season_start 控制，days 仅作兜底。
-    pct=True（2026-09-09 用户选定）推起点归一化涨跌幅折线图——0% 对齐看四指数
+    pct=True（2026-09-09 用户选定）推起点归一化涨跌幅折线图——0% 对齐看五指数
     相对强弱/背离，比真实点位蜡烛更清晰；data 传现成刷新结果时图与正文用同一快照。
-    text：随图发送的文本说明（大盘四指数强弱结论等）。None 且 data 非空时，自动用
+    text：随图发送的文本说明（大盘五指数强弱结论等）。None 且 data 非空时，自动用
     _index_market_chart.verdict_text 生成（**与微信群正文同源**）——保证图片走 QQ邮箱
     兜底时，邮件正文也带文本（2026-09-29 用户要求：推送图片进 QQ邮箱 要同时粘贴文本）。
     """
@@ -4531,7 +4531,7 @@ def _push_market_image(log=print, days=125, data=None, pct=True, dev=False, text
         if not ok:
             log("大盘图生成失败，跳过图片推送")
             return False
-        # 随图文本：显式传入优先；否则用四指数结论文本（与微信群正文同源）
+        # 随图文本：显式传入优先；否则用五指数结论文本（与微信群正文同源）
         if text is None and data is not None:
             try:
                 text = imc.verdict_text(table=False, data=data)
@@ -4540,7 +4540,7 @@ def _push_market_image(log=print, days=125, data=None, pct=True, dev=False, text
         sent = push_channel.send_image(png, load_notify_cfg(), body=text,
                                    title="📊 大盘指数图 · " + os.path.basename(png))
         if sent:
-            log("✓ 大盘4指数图已推送: %s" % os.path.basename(png))
+            log("✓ 大盘5指数图已推送: %s" % os.path.basename(png))
         else:
             log("大盘图未推送（渠道不支持 / 未配置企微机器人）")
         return sent
@@ -4551,8 +4551,8 @@ def _push_market_image(log=print, days=125, data=None, pct=True, dev=False, text
 
 
 def _email_index_charts(title, cfg, data=None, days=125, dev=True):
-    """把「大盘4指数图」两张（归一化涨跌幅折线 + 同轴真实点位日K蜡烛）作为 QQ 邮箱附件发出，
-    正文贴四指数强弱结论（与微信群同源）。失败仅留痕，不影响文本推送。
+    """把「大盘5指数图」两张（归一化涨跌幅折线 + 同轴真实点位日K蜡烛）作为 QQ 邮箱附件发出，
+    正文贴五指数强弱结论（与微信群同源）。失败仅留痕，不影响文本推送。
     2026-09-29 用户需求：盘前前瞻 / 盘中总结 / 收盘总结 均附带该图（与收盘复盘邮件一致）。"""
     try:
         import _index_market_chart as imc
@@ -4567,7 +4567,7 @@ def _email_index_charts(title, cfg, data=None, days=125, dev=True):
                 attachments.append(png_dev)
         if not (ok1 and ok2):
             return False
-        body = "大盘四指数图（① 起点归一化涨跌幅折线 ② 同轴真实点位日K蜡烛 ③ 科创50/创业板 vs 上证相对偏离）见附件。\n\n"
+        body = "大盘五指数图（上证/中证A500/科创50/沪深300/创业板：① 起点归一化涨跌幅折线 ② 同轴真实点位日K蜡烛 ③ 相对上证偏离）见附件。\n\n"
         try:
             body += imc.verdict_text(table=False, data=data)
         except Exception:  # noqa: BLE001
@@ -4595,18 +4595,18 @@ def _pre_market_pick_table(log=print):
 
 
 def _push_pre_market(dry, log=print):
-    """09:20 开盘前：四指数两张图（归一化折线 + 同轴真实点位蜡烛）+ 强弱结论 + 🧭期货速览。
+    """09:20 开盘前：五指数两张图（归一化折线 + 同轴真实点位蜡烛）+ 强弱结论 + 🧭期货速览。
 
     2026-09-08/09 用户决策：正文不再发文本表格（微信里乱）。
     2026-09-09 起配图改为两张都发：
-     ① 起点归一化涨跌幅折线图——四指数以窗口首日为 0% 对齐，看相对强弱/背离；
+     ① 起点归一化涨跌幅折线图——五指数以窗口首日为 0% 对齐，看相对强弱/背离；
      ② 同轴真实点位日K蜡烛图（带 MA5/MA20）——看上证/科创50 等是否均线纠缠、形态。
-    结论仍随文本给一句。四指数数据只在线拉一次（文本/两张图共用同一快照）。
+    结论仍随文本给一句。五指数数据只在线拉一次（文本/两张图共用同一快照）。
     """
     try:
         import _index_market_chart as imc
         data = imc.refresh()
-        text = ("📊 四指数强弱结论（指数图见 09:00 亚太情报 / 午盘 / 收盘推送）：\n"
+        text = ("📊 五指数强弱结论（指数图见 09:00 亚太情报 / 午盘 / 收盘推送）：\n"
                 "① 起点归一化涨跌幅折线——0% 对齐看相对强弱/背离\n"
                 "② 同轴真实点位日K蜡烛——看均线纠缠与形态\n\n"
                 + imc.verdict_text(table=False, data=data))

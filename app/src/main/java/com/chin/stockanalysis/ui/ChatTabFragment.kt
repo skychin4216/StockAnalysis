@@ -259,7 +259,7 @@ class ChatTabFragment : Fragment() {
             }.toString()
             else -> "⚡ 快速模式" to buildString {
                 appendLine("【做什么】常规快速分析（默认模式）。")
-                appendLine("个股走本地四周期深度分析、板块走板块多周期分析，不额外消耗 LLM，响应最快。")
+                appendLine("个股走本地三周期深度分析、板块走板块多周期分析，不额外消耗 LLM，响应最快。")
                 appendLine()
                 appendLine("【适合场景】日常看盘、批量初筛、临时查一只票的基础面。")
             }.toString()
@@ -767,7 +767,7 @@ class ChatTabFragment : Fragment() {
             return
         }
 
-        // [深度] 跑「完整闭环交易系统（豆包体系）」纯 DAG；但个股输入走本地四周期深度分析。
+        // [深度] 跑「完整闭环交易系统（豆包体系）」纯 DAG；但个股输入走本地三周期深度分析。
         // 统一解析：代码/名称/板块先常规识别，识别不出用 LLM 兜底（满足"识别不出先用大模型解析"）。
         if (analysisMode == AnalysisMode.DEEP) {
             runResolvedAnalysis(userText, provider, skipStockContext)
@@ -925,7 +925,7 @@ class ChatTabFragment : Fragment() {
         }
     }
 
-    /** 离线层（QUICK）：本地四周期 DAG 打分，不烧 token；返回 (均分, 首份报告) */
+    /** 离线层（QUICK）：本地三周期（短/中/长，超短已删）DAG 打分，不烧 token；返回 (均分, 首份报告) */
     private suspend fun layerQuickScore(ctx: android.content.Context, codes: List<String>): Pair<Int?, String> =
         withContext(Dispatchers.IO) {
             var sum = 0; var n = 0; var rep = ""
@@ -952,7 +952,7 @@ class ChatTabFragment : Fragment() {
     // 2026-10-13：原「简单 / 本地快速分析」独占档（handleQuickModeInput）已删除 ——
     // 默认改为 UNIFIED 统一分析（QUICK 仅作为四层中的离线打分档参与融合，不再单独成模式）。
 
-    /** ⚡ 快速模式个股分析：豆包体系本地四周期深度分析（不调用 LLM，与详情页「深度分析」一致） */
+    /** ⚡ 快速模式个股分析：豆包体系本地三周期深度分析（不调用 LLM，与详情页「深度分析」一致） */
     private fun runQuickStockAnalysis(userText: String, stockCode: String) {
         val loadingMsg = Message(content = "", isUser = false, isStreaming = true,
             loadingStatus = "⚡ 豆包体系本地深度分析中（约5-10秒）..."

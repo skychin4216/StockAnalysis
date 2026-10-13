@@ -108,6 +108,9 @@ class QuantWorkbenchFragment : Fragment() {
     /** 「🚀 一键建仓」行右侧的沪深300 门控小字（公共前提：三周期/ETF 同用，见 QuantWorkbenchState） */
     private var etfGateTv: TextView? = null
 
+    /** 2026-10-13 用户需求：「🚀一键建仓」只在「选股」视图显示，其他视图（做T/解套/回测/统计/账户/通知）隐藏 */
+    private var quickBuildBtn: TextView? = null
+
     /** 门控监听实例：固定引用，便于 onDestroyView 时按同一实例清空共享单例里的静态引用 */
     private val etfGateListener: (String, String, Boolean) -> Unit = { l1, l2, ok ->
         applyEtfGate(l1, l2, ok)
@@ -180,6 +183,8 @@ class QuantWorkbenchFragment : Fragment() {
         val showNotif = mode == 7
         periodTabLayout.visibility = if (showSelect) View.VISIBLE else View.GONE
         periodPager.visibility = if (showSelect) View.VISIBLE else View.GONE
+        // 2026-10-13：「🚀一键建仓」仅选股视图显示
+        quickBuildBtn?.visibility = if (showSelect) View.VISIBLE else View.GONE
         tradeOpsContainer.visibility = if (showTrade) View.VISIBLE else View.GONE
         unwindContainer.visibility = if (showUnwind) View.VISIBLE else View.GONE
         backtestContainer.visibility = if (showBack) View.VISIBLE else View.GONE
@@ -230,10 +235,11 @@ class QuantWorkbenchFragment : Fragment() {
     }
 
     // ═══════════════════════════════════════════════════
-    // 做T / 解套 内联信号面板（2026-10-12 重构）
-    // 小圆圈「执行」重算 + 可切换控件（做T信号 / 历史·准确率）+ 4 列账户表
-    //   列：账户/持仓 | 操作 | 参数 | 备注
-    //   操作=常见做T/解套方案（短标签）；参数=指标；备注=参数→操作影响说明
+    // 做T / 解套 内联信号面板（2026-10-12 重构，2026-10-13 按用户需求再收敛）
+    // 可切换控件（信号 / 历史·准确率）+ 4 列账户表（UI 参考「账户」tab）
+    //   列：账户/持仓 | 做T(或解套) | 参数 | 备注
+    //   做T/解套 列=操作短标签（正T·反T+买~卖 / 做T·反弹减仓）；参数=指标；备注=参数→操作影响说明
+    //   （不再显示：执行日志面板、五指数归一化图——图归 盘前/盘中/盘后推送）
     // ═══════════════════════════════════════════════════
 
     /** 最近一次信号运行（usecaseId → 时间 + 信号行），供历史 tab 展示 */
@@ -356,7 +362,7 @@ class QuantWorkbenchFragment : Fragment() {
         return row
     }
 
-    /** 4 列账户表（账户/持仓 | 操作 | 参数 | 备注） */
+    /** 4 列账户表（账户/持仓 | 做T/解套 | 参数 | 备注）——列名随页面切换，参考「账户」tab */
     private fun buildAccountTable(usecaseId: String, signalLines: List<String>, byAccount: List<Pair<String, List<RealPositionEntity>>>): LinearLayout {
         val ctx = requireContext()
         val isTt = usecaseId == "signal_ttrade"
@@ -368,7 +374,7 @@ class QuantWorkbenchFragment : Fragment() {
                 orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.parseColor("#ECEFF1"))
                 setPadding(dp(2), dp(6), dp(2), dp(6))
             }
-            listOf("账户/持仓", "操作", "参数", "备注").forEachIndexed { i, t ->
+            listOf("账户/持仓", if (isTt) "做T" else "解套", "参数", "备注").forEachIndexed { i, t ->
                 row.addView(TextView(ctx).apply {
                     text = t; textSize = 10.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#333333"))
                     layoutParams = LinearLayout.LayoutParams(px(W[i]), LinearLayout.LayoutParams.WRAP_CONTENT)
@@ -483,81 +489,10 @@ class QuantWorkbenchFragment : Fragment() {
         return root
     }
 
-    /** 做T/解套 信号面板：小圆圈「执行」+ 可切换控件(做T信号/历史·准确率) + 4 列账户表 */
-    // ═══ 做T/解套 信号执行日志（默认折叠，参考选股 execLogPanel） ═══
-    private var ttLogExpanded = false
-    private val ttLogBuffer = ArrayDeque<String>()
-    private lateinit var ttPipelineLogView: TextView
-    private lateinit var ttExecLogContent: LinearLayout
-    private lateinit var ttExecLogToggle: TextView
+    // 2026-10-13 用户需求：做T/解套 页不再显示「执行日志」面板（原 ttLog* / createTradeExecLogPanel / appendTtLog 已整体删除）。
 
-    private fun createTradeExecLogPanel(): LinearLayout {
-        val panel = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply { setColor(0x0F2A6BBF.toInt()); cornerRadius = dp(10).toFloat() }
-            setPadding(dp(2), dp(2), dp(2), dp(2))
-        }
-        val header = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(6), dp(10), dp(6)); isClickable = true; isFocusable = true
-            setOnClickListener { ttLogExpanded = !ttLogExpanded; refreshTtLogVisibility() }
-        }
-        val status = TextView(requireContext()).apply {
-            text = "📋 执行日志（点击展开/收起）"; textSize = 12f; setTextColor(Color.parseColor("#8A94A6"))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        header.addView(status)
-        ttExecLogToggle = TextView(requireContext()).apply {
-            text = "▾"; textSize = 14f; setTextColor(Color.parseColor("#8A94A6")); setPadding(dp(8), 0, dp(4), 0)
-        }
-        header.addView(ttExecLogToggle)
-        panel.addView(header)
-        ttExecLogContent = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
-        val scroll = ScrollView(requireContext()).apply {
-            isVerticalScrollBarEnabled = true
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(200))
-        }
-        val hscroll = android.widget.HorizontalScrollView(requireContext()).apply { isFillViewport = true }
-        ttPipelineLogView = TextView(requireContext()).apply {
-            text = "📋 执行日志（此处实时显示信号生成步骤）"; textSize = 12f
-            setTextColor(Color.parseColor("#D0D6E0")); setLineSpacing(3f, 1.0f); setTypeface(Typeface.MONOSPACE)
-            setPadding(dp(8), dp(6), dp(8), dp(6)); setBackgroundColor(Color.parseColor("#101820"))
-        }
-        hscroll.addView(ttPipelineLogView, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
-        scroll.addView(hscroll, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
-        ttExecLogContent.addView(scroll)
-        panel.addView(ttExecLogContent)
-        refreshTtLogVisibility()
-        return panel
-    }
-
-    private fun refreshTtLogVisibility() {
-        if (!::ttExecLogContent.isInitialized) return
-        // 必须在主线程触 View：appendTtLog 可能在 Dispatchers.IO 协程里调用（2026-10-13 修 FATAL）
-        val expanded = ttLogExpanded
-        ttExecLogContent.post {
-            if (!::ttExecLogContent.isInitialized) return@post
-            ttExecLogContent.visibility = if (expanded) View.VISIBLE else View.GONE
-            if (::ttExecLogToggle.isInitialized) ttExecLogToggle.text = if (expanded) "▾" else "▶"
-        }
-    }
-
-    private fun appendTtLog(text: String) {
-        if (!::ttPipelineLogView.isInitialized) return
-        val ts = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
-        synchronized(ttLogBuffer) {
-            ttLogBuffer.addLast("[$ts] $text")
-            while (ttLogBuffer.size > 1000) ttLogBuffer.removeFirst()
-        }
-        lifecycleScope.launch(Dispatchers.Main) {
-            if (!isAdded || !::ttPipelineLogView.isInitialized) return@launch
-            val txt = synchronized(ttLogBuffer) { ttLogBuffer.joinToString("\n") }
-            ttPipelineLogView.text = txt
-            if (!ttLogExpanded) { ttLogExpanded = true; refreshTtLogVisibility() }
-        }
-    }
-
-    /** 大盘偏离 / 做T解套指导卡（APK 本地自算，无需云同步；数据来自 dailySnapshotDao + 联网补充） */
+    /** 大盘偏离 / 做T解套指导卡（APK 本地自算，无需云同步；数据来自 dailySnapshotDao + 联网补充）*/
+    // 2026-10-13 用户需求：五指数归一化图不再画在本页（该图归 盘前/盘中/盘后推送用），本卡只保留文字指导。
     private fun buildIndexTrackCard(): LinearLayout {
         val ctx = requireContext()
         val card = LinearLayout(ctx).apply {
@@ -575,8 +510,6 @@ class QuantWorkbenchFragment : Fragment() {
             setTextColor(Color.parseColor("#E0E0E0")); setLineSpacing(3f, 1.0f); setPadding(0, dp(4), 0, dp(2))
         }
         card.addView(body)
-        val chartArea = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        card.addView(chartArea)
         // 本地异步计算（联网补充缺失指数，如沪深300/中证A500）
         lifecycleScope.launch(Dispatchers.IO) {
             val r = try { com.chin.stockanalysis.strategy.market.IndexTrackEngine.compute(ctx, 120) }
@@ -593,45 +526,11 @@ class QuantWorkbenchFragment : Fragment() {
                 if (r.guidance.ttrade.isNotBlank()) sb.appendLine("做T: ${r.guidance.ttrade}")
                 if (r.guidance.unwind.isNotBlank()) sb.appendLine("解套: ${r.guidance.unwind}")
                 body.text = sb.toString()
-                chartArea.removeAllViews()
-                chartArea.addView(buildIndexLineChart(r))
             }
         }
         return card
     }
-
-    /** 五指数起点归一化折线图（复用 MPAndroidChart，风格同 TrendChartTabFragment 大盘叠加） */
-    private fun buildIndexLineChart(r: com.chin.stockanalysis.strategy.market.IndexTrackEngine.Result): android.view.View {
-        val ctx = requireContext()
-        val chart = com.github.mikephil.charting.charts.LineChart(ctx)
-        chart.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(160))
-        chart.setBackgroundColor(Color.WHITE)
-        chart.description.isEnabled = false
-        chart.legend.textSize = 8f
-        chart.legend.textColor = Color.parseColor("#999999")
-        chart.setScaleEnabled(true); chart.setPinchZoom(true); chart.setDragEnabled(true)
-        chart.setHighlightPerTapEnabled(false)
-        val colors = mapOf(
-            "上证指数" to Color.parseColor("#E53935"),
-            "中证A500" to Color.parseColor("#1565C0"),
-            "科创50" to Color.parseColor("#7E57C2"),
-            "创业板指" to Color.parseColor("#43A047"),
-            "沪深300" to Color.parseColor("#FB8C00")
-        )
-        val ld = com.github.mikephil.charting.data.LineData()
-        val nameByCode = r.indices.associate { it.code to it.name }
-        for ((code, series) in r.chartSeries) {
-            val name = nameByCode[code] ?: code
-            val entries = series.mapIndexed { i, v -> com.github.mikephil.charting.data.Entry(i.toFloat(), v) }
-            ld.addDataSet(com.github.mikephil.charting.data.LineDataSet(entries, name).apply {
-                color = colors[name] ?: Color.parseColor("#1976D2")
-                lineWidth = 1.4f; setDrawCircles(false); setDrawValues(false); isHighlightEnabled = false
-            })
-        }
-        chart.data = ld
-        chart.invalidate()
-        return chart
-    }
+    // 2026-10-13：buildIndexLineChart（五指数归一化折线图）已从本页删除——该图归推送侧（PC 盘前/盘中/盘后五指数图），APK 侧如需看图去「趋势图」tab 的大盘叠加。
 
     private fun buildTradeSignalPanel(usecaseId: String, accent: String): LinearLayout {
         val ctx = requireContext()
@@ -700,7 +599,6 @@ class QuantWorkbenchFragment : Fragment() {
         root.addView(lastRunTv)
         root.addView(content)
         root.addView(buildIndexTrackCard())
-        root.addView(createTradeExecLogPanel())
         showTab(0)
         stampRun()
         runTradeSignal(usecaseId, sigTable) { stampRun() }  // 进入页面跑一次，之后由「▶ 执行」手动重算
@@ -710,16 +608,13 @@ class QuantWorkbenchFragment : Fragment() {
     /** 跑 signal_ttrade / signal_unwind，填充 4 列账户表 */
     private fun runTradeSignal(usecaseId: String, tableContainer: LinearLayout, onDone: (() -> Unit)? = null) {
         lifecycleScope.launch(Dispatchers.IO) {
-            appendTtLog("▶ 运行 $usecaseId …")
             val sigLines = try {
                 val res = com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader.run(usecaseId, java.time.LocalDate.now().toString())
                 (res.stageOutputs["signal_lines"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
             } catch (e: Exception) {
-                appendTtLog("❌ $usecaseId 运行失败: ${e.message?.take(48)}")
                 emptyList<String>()
             }
             recentRuns[usecaseId] = System.currentTimeMillis() to sigLines
-            if (sigLines.isNotEmpty()) appendTtLog("✅ $usecaseId 命中 ${sigLines.size} 行") else appendTtLog("⚠️ $usecaseId 暂无命中")
             // 做T 信号进「通知」中心（按 日期+代码+结论 去重）
             if (usecaseId == "signal_ttrade" && sigLines.isNotEmpty()) notifyTSignals(sigLines)
             val byAccount = accountListCtx().map { (id, label) ->
@@ -955,9 +850,10 @@ class QuantWorkbenchFragment : Fragment() {
             })
             // 2026-10-11 用户需求：行2「仅主板」右侧增加「一键建仓」，
             // 点击执行 三周期 + ETF全景 共 4 个 usecase（结果并入聚合结果窗）。
+            // 2026-10-13 用户需求：仅「选股」视图显示，其他视图隐藏（见 setViewMode）。
             addView(makeTopActionButton("🚀一键建仓", "#E65100") {
                 runQuickBuildAll()
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)).apply { leftMargin = dp(8) })
+            }.also { quickBuildBtn = it }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)).apply { leftMargin = dp(8) })
         })
         // 2026-10-13 用户需求：删除「沪深300 空头排列 + 技术资金」整行提示（不再需要）。
         // （etfGateTv 保持为 null，applyEtfGate 因此自动 no-op，不会残留空位。）

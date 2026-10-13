@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""大盘4指数日K蜡烛同轴图（2026-09-08 修订，开盘前/收盘后推送配图）。
+"""大盘5指数日K蜡烛同轴图（2026-10-13 四指数→五指数，开盘前/收盘后推送配图）。
 
-把 上证指数 / 科创50 / 沪深300 / 创业板指 的日K蜡烛画在**同一张图、同一个
+把 上证指数 / 中证A500 / 科创50 / 沪深300 / 创业板指 的日K蜡烛画在**同一张图、同一个
 真实点位 Y 轴（0 ~ 最高）**上：
   - Y 轴 = 真实指数点位，刻度从「窗口内最低指数取整到千位」的动态起点到窗口最高值
     （科创~1000→从1000起，创业板~2000→从2000起，上证~3000→从3000起），越高的指数画得越靠上
@@ -27,17 +27,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from backtest_guangmo import fetch_east, fetch_tencent  # noqa: E402
 
+# 2026-10-13 用户需求：四指数 → 五指数（补 中证A500，与 APK IndexTrackEngine / _index_track.py 同组）。
 # 2026-09-07 用户指定组合：上证 + 科创50 + 沪深300 + 创业板
 # （原「深证成指」点位过高≈1.3万，与上证/科创/创业约 0.3~0.9万 放在同尺寸面板里观感失衡，
 #   换成点位量级相近的沪深300。）
 INDEXES = [
     ("sh000001", "上证指数"),
+    ("sh000510", "中证A500"),
     ("sh000688", "科创50"),
     ("sh000300", "沪深300"),
     ("sz399006", "创业板指"),
 ]
 COLORS = {
     "上证指数": "#E53935",
+    "中证A500": "#1565C0",
     "科创50": "#7E57C2",
     "沪深300": "#FB8C00",
     "创业板指": "#43A047",
@@ -111,7 +114,7 @@ def fetch_snaps(code):
 
 
 def refresh(force_online=True):
-    """拉取4指数并合并本地缓存。返回 {code: {"name", "snaps"}}（snaps 时间升序）。"""
+    """拉取5指数并合并本地缓存。返回 {code: {"name", "snaps"}}（snaps 时间升序）。"""
     cache = _load_cache()
     old_codes = cache.get("codes") or {}
     out = {}
@@ -173,7 +176,7 @@ def _patch_realtime(out):
 
 
 def _build_series(out, days=60, start=None):
-    """取4指数公共交易日窗口，返回原始 OHLC 蜡烛数据（真实点位）。
+    """取5指数公共交易日窗口，返回原始 OHLC 蜡烛数据（真实点位）。
 
     返回 (common_dates, series)：
       common_dates: [str] 升序日期
@@ -186,7 +189,7 @@ def _build_series(out, days=60, start=None):
     3 月份开始统计）；若不足 10 根则退化为近 days 日兜底。start 为 None 时用近 days 日。
     """
     by_code = {c: d["snaps"] for c, d in out.items()}
-    date_sets = [set(s["date"] for s in by_code[c]) for c, _ in INDEXES if by_code[c]]
+    date_sets = [set(s["date"] for s in by_code[c]) for c, _ in INDEXES if by_code.get(c)]
     if not date_sets:
         return None, []
     common = sorted(set.intersection(*date_sets))
@@ -316,7 +319,7 @@ def _draw_png(window, series, out, hi_res=True):
         matplotlib.ticker.FuncFormatter(lambda v, _p: "{:,.0f}".format(v)))
     ax.set_yticks(range(y_floor, int(y_top) + 1, ystep))
     ax.set_ylabel("指数真实点位（%s ~ %s，动态起点）" % (_fmt_pt(y_floor), _fmt_pt(y_max)), fontsize=13)
-    ax.set_title("大盘4指数 日K蜡烛同轴图（Y从%s起=真实点位，越高越靠上；红涨绿跌，色线=MA5/20）截至 %s"
+    ax.set_title("大盘5指数 日K蜡烛同轴图（Y从%s起=真实点位，越高越靠上；红涨绿跌，色线=MA5/20）截至 %s"
                  % (_fmt_pt(y_floor), window[-1]), fontsize=16, loc="left")
     ax.grid(alpha=0.25, lw=0.7, ls=":")
     # 图底强弱清单（文字列, 与曲线同色）
@@ -378,7 +381,7 @@ def _export_html(window, series, out_html):
     _ybase = y_min if (y_min is not None and y_min > 0) else y_max
     _yf = int(_ybase // 1000) * 1000
     fig.update_layout(
-        title=dict(text="大盘4指数 日K蜡烛同轴图(Y=真实点位0~最高; 红涨绿跌) 截至 %s"
+        title=dict(text="大盘5指数 日K蜡烛同轴图(Y=真实点位0~最高; 红涨绿跌) 截至 %s"
                        % window[-1], font=dict(size=18)),
         yaxis=dict(title="指数真实点位（动态起点%s）" % _fmt_pt(_yf), range=[_yf, y_max * 1.05],
                    tickformat=","),
@@ -501,7 +504,7 @@ def _draw_pct_png(window, series, out):
     ax.yaxis.set_major_formatter(
         matplotlib.ticker.FuncFormatter(lambda v, _p: "%+.1f%%" % v))
     ax.set_ylabel("相对窗口起点涨跌幅 %", fontsize=13)
-    ax.set_title("大盘4指数 起点归一化涨跌幅折线（0%% 对齐看相对强弱/背离）截至 %s"
+    ax.set_title("大盘5指数 起点归一化涨跌幅折线（0%% 对齐看相对强弱/背离）截至 %s"
                  % window[-1], fontsize=16, loc="left")
     ax.grid(alpha=0.3, lw=0.7, ls=":")
     tick_step = max(1, n // 9)
@@ -587,7 +590,7 @@ def _draw_deviation_png(window, series, out):
     ax.yaxis.set_major_formatter(
         matplotlib.ticker.FuncFormatter(lambda v, _p: "%+.1f%%" % v))
     ax.set_ylabel("相对上证累计偏离（百分点）", fontsize=13)
-    ax.set_title("科创50/创业板/沪深300 vs 上证 相对强弱偏离（风格背离）截至 %s"
+    ax.set_title("科创50/创业板/沪深300/中证A500 vs 上证 相对强弱偏离（风格背离）截至 %s"
                  % window[-1], fontsize=16, loc="left")
     ax.grid(alpha=0.3, lw=0.7, ls=":")
     tick_step = max(1, n // 9)
@@ -611,7 +614,7 @@ def render_deviation_png(out=None, data=None):
     try:
         if data is None:
             data = refresh()
-        base, tech_idx = "sh000001", ["sh000688", "sz399006", "sh000300"]
+        base, tech_idx = "sh000001", ["sh000688", "sz399006", "sh000300", "sh000510"]
         sers, common = {}, None
         for cid in [base] + tech_idx:
             snaps = (data.get(cid) or {}).get("snaps") or []
@@ -690,7 +693,7 @@ def _fmt_pct(v, w=7):
 
 
 def market_table(data):
-    """把四大指数最新收盘合成一张等宽文本表格。
+    """把五大指数最新收盘合成一张等宽文本表格。
 
     返回 (asof, table_text)；asof = 各指数最新收盘日期交集（取最早，防某指数滞后
     时标题超前），table_text 含表头与 4 行（最新点位/当日%/5日%/10日%/状态）。
@@ -738,7 +741,7 @@ def verdict_text(force_online=True, table=True, data=None):
     if table:
         asof, tbl = market_table(data)
         if tbl:
-            lines.append("📊 四指数速览（截至 %s）：" % asof)
+            lines.append("📊 五指数速览（截至 %s）：" % asof)
             lines.append(tbl)
 
     def p5(code):
@@ -780,7 +783,7 @@ def verdict_text(force_online=True, table=True, data=None):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="大盘4指数同轴日K蜡烛图(真实点位)/强弱文本")
+    ap = argparse.ArgumentParser(description="大盘5指数同轴日K蜡烛图(真实点位)/强弱文本")
     ap.add_argument("--days", type=int, default=DEFAULT_DAYS,
                     help="K线窗口交易日数(55~250，默认60=3个月)")
     ap.add_argument("--text", action="store_true", help="只输出强弱文本")

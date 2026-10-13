@@ -2190,7 +2190,7 @@ class StockDetailFragment : Fragment() {
     /** 当前正在进行的 AI 分析 Job（返回键可取消） */
     private var aiAnalysisJob: Job? = null
 
-    /** 🧭 四周期深度分析：参考一键建仓的四周期框架，输入个股 → 四周期打分 → 推荐周期 + 建议（只分析不下单） */
+    /** 🧭 三周期深度分析：参考一键建仓的周期框架，输入个股 → 短/中/长 三周期打分 → 推荐周期 + 建议（只分析不下单） */
     private fun runPeriodDeepAnalysis() {
         // 取消之前正在进行的分析
         aiAnalysisJob?.cancel()
@@ -2236,7 +2236,7 @@ class StockDetailFragment : Fragment() {
                 })
                 // 模式标签
                 aiResultContainer.addView(TextView(requireContext()).apply {
-                    text = "🧠 ${result.elapsedMs}ms · 豆包体系四周期深度分析"
+                    text = "🧠 ${result.elapsedMs}ms · 豆包体系三周期深度分析"
                     textSize = 8f; setTextColor(Color.parseColor("#666666"))
                     gravity = Gravity.CENTER
                     setPadding(0, 2, 0, 2)
