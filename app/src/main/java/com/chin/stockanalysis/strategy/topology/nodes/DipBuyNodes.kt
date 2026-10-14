@@ -82,6 +82,11 @@ class DipStockSignalNode(
     private val volShrink: Double = 0.9,
     // 2026-10-14：连跌≥streakNoShrink 时**不再要求缩量**（支持「连跌9天 或 连跌8天且缩量」）；0=不启用
     private val streakNoShrink: Int = 0,
+    // 2026-10-14 超跌档：连跌≥altStreak 且 段跌≥altDrop 且 RSI6≤altRsiMax 且 WR10≥altWrMin 即可入选（不看缩量）
+    private val altStreak: Int = 0,
+    private val altDrop: Double = 12.0,
+    private val altRsiMax: Double = 25.0,
+    private val altWrMin: Double = 80.0,
     private val topN: Int = 6,
     private val scanCap: Int = 1500
 ) : BaseNode<JSONObject, JSONObject>("dip_stock_signal", "热门跌透龙头扫描", NodeType.FACTOR_COMPUTE) {
@@ -150,6 +155,25 @@ class DipStockSignalNode(
             if (ck <= 0 || ck0 <= 0) continue
             val drop = (ck0 / ck - 1.0) * 100.0          // 连跌段累计跌幅(%)
             if (drop < -deepDrop) continue               // 跌得不够深
+            // ── 超跌档指标：RSI6 / WR10 ──
+            var rsi6: Double? = null
+            var wr10: Double? = null
+            if (altStreak > 0) {
+                val w = hist.takeLast(21)
+                if (w.size >= 7) {
+                    var up = 0.0; var dn = 0.0
+                    for (k in (w.size - 6) until w.size) {
+                        val d = w[k].close - w[k - 1].close
+                        if (d > 0) up += d else dn -= d
+                    }
+                    if (up + dn > 0) rsi6 = up / (up + dn) * 100
+                }
+                if (w.size >= 10) {
+                    val hh = w.takeLast(10).maxOfOrNull { it.high } ?: 0.0
+                    val ll = w.takeLast(10).minOfOrNull { it.low } ?: 0.0
+                    if (hh > ll) wr10 = (hh - ck) / (hh - ll) * 100
+                }
+            }
             // 缩量：连跌期均量 vs 更早基线均量
             var vr: Double? = null
             val hasVol = hist.any { (it.volume ?: 0L) > 0 }
@@ -158,11 +182,16 @@ class DipStockSignalNode(
                 val base = avgVol(hist, maxOf(0, hist.size - streak - 10), hist.size - streak)
                 if (rec > 0 && base > 0) {
                     vr = rec / base
-                    // 连跌足够深(streak>=streakNoShrink)时免除缩量要求
-                    val needShrink = !(streakNoShrink > 0 && streak >= streakNoShrink)
-                    if (needShrink && vr > volShrink) continue
                 }
             }
+            // 连跌足够深(streak>=streakNoShrink)时免除缩量要求
+            val needShrink = !(streakNoShrink > 0 && streak >= streakNoShrink)
+            val shrinkOk = vr == null || !needShrink || vr <= volShrink
+            val mainOk = streak >= streakReq && shrinkOk
+            // 超跌档：连跌≥altStreak + 段跌≥altDrop + RSI6超卖 + WR超卖（不看缩量）
+            val altOk = altStreak > 0 && streak >= altStreak && drop >= altDrop &&
+                    rsi6 != null && rsi6 <= altRsiMax && wr10 != null && wr10 >= altWrMin
+            if (!(mainOk || altOk)) continue
             val row = JSONObject()
             row.put("code", c.code).put("name", c.name).put("date", hist.last().date)
                 .put("close", round(ck)).put("ret60", round(c.ret60))

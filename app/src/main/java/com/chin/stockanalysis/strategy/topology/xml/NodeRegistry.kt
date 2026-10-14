@@ -809,6 +809,10 @@ object NodeRegistry {
                 deepDrop = config["deepDrop"]?.toDoubleOrNull() ?: -6.0,
                 volShrink = config["volShrink"]?.toDoubleOrNull() ?: 0.9,
                 streakNoShrink = config["streakNoShrink"]?.toIntOrNull() ?: 0,
+                altStreak = config["altStreak"]?.toIntOrNull() ?: 0,
+                altDrop = config["altDrop"]?.toDoubleOrNull() ?: 12.0,
+                altRsiMax = config["altRsiMax"]?.toDoubleOrNull() ?: 25.0,
+                altWrMin = config["altWrMin"]?.toDoubleOrNull() ?: 80.0,
                 topN = config["topN"]?.toIntOrNull() ?: 6
             )
         }

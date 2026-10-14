@@ -31,6 +31,13 @@
         <param name="volShrink" value="0.9" />
         <param name="minSnapshots" value="120" />
         <param name="topN" value="6" />
+        <!-- 2026-10-14 超跌档：连跌≥4 且 段跌≥12% 且 RSI6≤25 且 WR10≥80 即可入选（不看缩量） -->
+        <param name="altStreak" value="4" />
+        <param name="altDrop" value="12.0" />
+        <param name="altRsiMax" value="25" />
+        <param name="altWrMin" value="80" />
+        <!-- 热门判据：activity=近20日成交额关注度（深跌票按定义不可能是高涨幅票） -->
+        <param name="hotMode" value="activity" />
       </config>
     </Node>
 

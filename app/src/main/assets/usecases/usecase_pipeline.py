@@ -5592,12 +5592,25 @@ def _dip_stock_signal(ctx, node, inputs):
         return {"as_of": gate.get("date", ""), "gate": gate, "rows": [], "scanned": 0}
     hot_days = int(cfg.get("ret60Days", 60))
     hot_ratio = float(cfg.get("hotRatio", 0.35))
+    # 2026-10-14 "热门"判据：
+    #   momentum(默认) = 近 hot_days 日涨幅前 hot_ratio（原口径；但深跌票按定义排最后，永不合格）
+    #   activity       = 近20日平均成交额前 hot_ratio（资金关注度高=热门票，跌深了仍合格）
+    #   sector         = 所属行业在热门板块榜内（hotSectorNodes 提供）
+    hot_mode = cfg.get("hotMode", "momentum")
+    hot_sectors = cfg.get("hotSectorNodes", "") or ""
     streak_req = int(cfg.get("streakDown", 3))
     deep = float(cfg.get("deepDrop", -6.0))          # deepDrop 为负
     vol_shrink = float(cfg.get("volShrink", 0.9))
     # 2026-10-14：连跌≥streakNoShrink 时**不再要求缩量**（支持「连跌9天 或 连跌8天且缩量」）；
     # 0=不启用（仍按原逻辑：必须缩量）
     streak_no_shrink = int(cfg.get("streakNoShrink", 0))
+    # 2026-10-14 超跌档：连跌≥altStreak 且 连跌段跌幅≥altDrop 且 RSI6≤altRsiMax 且 WR10≥altWrMin
+    # 即可入选（不必死守连跌天数）。用于抓住「连跌4-6天但跌得深+已超卖」的票
+    # （如光迅科技连跌6天/-12.6%、东山精密连跌4天/-18.4%，均不满足连跌8/9但已超跌超卖）。
+    alt_streak = int(cfg.get("altStreak", 0))
+    alt_drop = float(cfg.get("altDrop", 12.0))
+    alt_rsi = float(cfg.get("altRsiMax", 25.0))
+    alt_wr = float(cfg.get("altWrMin", 80.0))
     min_snaps = int(cfg.get("minSnapshots", 120))
     top_n = int(cfg.get("topN", 6))
     cache = ctx.cache or {}
@@ -5616,16 +5629,27 @@ def _dip_stock_signal(ctx, node, inputs):
         if not c0:
             continue
         ret60 = (snaps[i]["close"] / c0 - 1) * 100
-        scan.append((code, ent, snaps, i, ret60))
+        # 近20日平均成交额（"资金关注度"代理，用于 activity 热门判据）
+        amt20 = 0.0
+        w20 = snaps[max(0, i - 19):i + 1]
+        if w20:
+            amt20 = sum((x.get("volume") or 0) * (x.get("close") or 0) for x in w20) / len(w20)
+        scan.append((code, ent, snaps, i, ret60, amt20))
         if asof is None or snaps[i]["date"] > asof:
             asof = snaps[i]["date"]
     if not scan:
         ctx.notes.append("[%s] 股票池为空(数据不足)" % node.id)
         return {"as_of": asof, "gate": gate, "rows": [], "scanned": 0}
-    scan.sort(key=lambda x: x[4], reverse=True)      # 热门优先
+    # 热门排序：activity=成交额关注度，m/sector=涨幅
+    if hot_mode == "activity":
+        scan.sort(key=lambda x: x[5], reverse=True)
+        hot_key = "成交额关注度"
+    else:
+        scan.sort(key=lambda x: x[4], reverse=True)
+        hot_key = "近%d日涨幅" % hot_days
     n_hot = max(1, int(len(scan) * hot_ratio))
     rows = []
-    for code, ent, snaps, i, ret60 in scan[:n_hot]:
+    for code, ent, snaps, i, ret60, amt20 in scan[:n_hot]:
         chgs = [x.get("changePct") for x in snaps[max(0, i - 14):i + 1]]
         chgs = [c for c in chgs if c is not None]
         streak = 0
@@ -5647,6 +5671,27 @@ def _dip_stock_signal(ctx, node, inputs):
         drop_pct = (ck0 / ck - 1.0) * 100.0          # 连跌段累计跌幅(正=跌了多少)
         if drop_pct < -deep:                         # 跌得不够深，继续观察
             continue
+        # ── 超跌档指标：连跌段内 RSI6 / WR10 ──
+        rsi6 = wr10 = None
+        if alt_streak > 0:
+            w = snaps[max(0, i - 20):i + 1]
+            cl = [x.get("close") for x in w]
+            if len(cl) >= 7:
+                up = dn = 0.0
+                for k in range(len(cl) - 6, len(cl)):
+                    if cl[k] and cl[k - 1]:
+                        d = cl[k] - cl[k - 1]
+                        if d > 0:
+                            up += d
+                        else:
+                            dn -= d
+                if up + dn > 0:
+                    rsi6 = up / (up + dn) * 100
+            if len(w) >= 10:
+                hh = max([x.get("high") or 0 for x in w[-10:]])
+                ll = min([x.get("low") or 1e18 for x in w[-10:]])
+                if hh > ll:
+                    wr10 = (hh - ck) / (hh - ll) * 100
         # 缩量检查：连跌期均量 vs 更早基线均量（无量能字段时放行）
         def _avg_vol(lo, hi):
             vs = [snaps[j].get("volume") or 0 for j in range(max(0, lo), min(hi, len(snaps)))]
@@ -5658,19 +5703,26 @@ def _dip_stock_signal(ctx, node, inputs):
         v_base = _avg_vol(base_lo, base_hi)
         if v_rec and v_base:
             vr = v_rec / v_base
-            # 连跌足够深(streak>=streakNoShrink)时免除缩量要求
-            val_need_shrink = not (streak_no_shrink > 0 and streak >= streak_no_shrink)
-            if val_need_shrink and vr > vol_shrink:
-                continue
+        # 连跌足够深(streak>=streakNoShrink)时免除缩量要求
+        need_shrink = not (streak_no_shrink > 0 and streak >= streak_no_shrink)
+        shrink_ok = (vr is None) or (not need_shrink) or (vr <= vol_shrink)
+        # 主条件：连跌达标 + 缩量达标
+        main_ok = streak >= streak_req and shrink_ok
+        # 超跌档：连跌≥altStreak + 段跌≥altDrop + RSI6超卖 + WR超卖（不看缩量）
+        alt_ok = (alt_streak > 0 and streak >= alt_streak and drop_pct >= alt_drop
+                  and rsi6 is not None and rsi6 <= alt_rsi
+                  and wr10 is not None and wr10 >= alt_wr)
+        if not (main_ok or alt_ok):
+            continue
         row = {"code": code, "name": ent.get("name", code),
                "date": snaps[i]["date"], "close": round(ck, 2),
                "ret60": round(ret60, 2), "streak": streak,
                "drop_pct": round(drop_pct, 2), "vr": round(vr, 2) if vr else None}
         rows.append(row)
-    rows.sort(key=lambda r: (-r["ret60"], -r["drop_pct"]))
+    rows.sort(key=lambda r: (-r["drop_pct"], -r["ret60"]))
     top = rows[:top_n]
-    ctx.notes.append("[%s] 热门池%d只(前%.0f%%%d只) 筛出%d只跌透龙头 → top%d" %
-                     (node.id, len(scan), hot_ratio * 100, n_hot, len(rows), len(top)))
+    ctx.notes.append("[%s] 热门池%d只(前%.0f%% %d只,按%s) 筛出%d只跌透龙头 → top%d" %
+                     (node.id, len(scan), hot_ratio * 100, n_hot, hot_key, len(rows), len(top)))
     return {"as_of": asof, "gate": gate, "rows": top, "scanned": n_hot}
 
 
