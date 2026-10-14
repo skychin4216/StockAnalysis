@@ -120,8 +120,11 @@ class UnwindWorkbenchFragment : Fragment() {
             // 2026-10-14：中枢=**预测日线均价**（(高+低+收)/3：最近一日0.7 + 近10日均值0.3）
             val tp = snaps.map { (it.high + it.low + it.close) / 3.0 }.filter { it > 0 }
             if (tp.isEmpty()) return null
-            val base = 0.7 * tp.last() + 0.3 * tp.takeLast(10).average()
+            var base = 0.7 * tp.last() + 0.3 * tp.takeLast(10).average()
             if (base <= 0) return null
+            // 大盘支撑位偏向（贴近强支撑→重心上移；破位→重心下移）
+            val ms = MarketSupport.ofIndex(requireContext())
+            base = MarketSupport.applyBias(base, ms.bias, amp)
             var pLow = base * (1 - amp * (1 - up) / 100)
             var pHigh = base * (1 + amp * up / 100)
             val w = snaps.takeLast(20)

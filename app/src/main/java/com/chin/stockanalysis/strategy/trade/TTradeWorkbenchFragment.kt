@@ -123,8 +123,11 @@ class TTradeWorkbenchFragment : Fragment() {
             // 低吸在均价下方、高抛在均价上方（用户口径，非昨收、非主力成本）
             val tp = snaps.map { (it.high + it.low + it.close) / 3.0 }.filter { it > 0 }
             if (tp.isEmpty()) return null
-            val base = 0.7 * tp.last() + 0.3 * tp.takeLast(10).average()
+            var base = 0.7 * tp.last() + 0.3 * tp.takeLast(10).average()
             if (base <= 0) return null
+            // 大盘支撑位偏向（贴近强支撑→重心上移；破位→重心下移）
+            val ms = MarketSupport.ofIndex(requireContext())
+            base = MarketSupport.applyBias(base, ms.bias, amp)
             var pLow = base * (1 - amp * (1 - up) / 100)
             var pHigh = base * (1 + amp * up / 100)
             // 约束在近20日实际高低点附近（±5%），保证在近期价格上下浮动

@@ -163,6 +163,16 @@ def t_range(store, code, lookback=20):
         center = _f(snaps[-1], "close")
     if center <= 0:
         return None
+    # 大盘支撑位偏向：贴近强支撑→重心上移（有大盘托）；破位→重心下移（谨慎）
+    try:
+        import _market_support as _ms
+        mb = _ms.market_bias(store)
+        center = _ms.apply_bias_to_center(center, mb.get("bias", 0.0), amp)
+        mkt_note = "大盘%.0f 支撑%.0f(%s) 距%.1f%% 偏向%+.2f" % (
+            mb.get("cur", 0), mb.get("nearest_support") or 0,
+            mb.get("support_type", ""), mb.get("dist_pct") or 0, mb.get("bias", 0.0))
+    except Exception:
+        mkt_note = ""
     # 以日均价为中枢、按振幅与上行占比非对称展开
     p_low = center * (1 - amp * (1 - up) / 100)
     p_high = center * (1 + amp * up / 100)
@@ -177,7 +187,8 @@ def t_range(store, code, lookback=20):
         if p_high <= p_low:
             p_low, p_high = base * 0.98, base * 1.02
     mid = (p_low + p_high) / 2
-    return {"low": (p_low, mid), "high": (mid, p_high), "amp": amp, "src": "本地推算"}
+    return {"low": (p_low, mid), "high": (mid, p_high), "amp": amp, "src": "本地推算",
+            "market": mkt_note}
 
 
 def _tplan_for(code):

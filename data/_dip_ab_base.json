@@ -1,0 +1,23 @@
+{
+ "tag": "base",
+ "panic_days": 131,
+ "signals": 521,
+ "hold": 3,
+ "tp": 0.04,
+ "sl": -0.025,
+ "overall": {
+  "n": 521,
+  "win": 58.3,
+  "mean": 1.32,
+  "pf": 1.67
+ },
+ "by_panic": {
+  "single": null,
+  "streak": {
+   "n": 521,
+   "win": 58.3,
+   "mean": 1.32,
+   "pf": 1.67
+  }
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "tag": "baseact",
+ "panic_days": 131,
+ "signals": 659,
+ "hold": 3,
+ "tp": 0.04,
+ "sl": -0.025,
+ "overall": {
+  "n": 659,
+  "win": 56.1,
+  "mean": 0.75,
+  "pf": 1.36
+ },
+ "by_panic": {
+  "single": null,
+  "streak": {
+   "n": 659,
+   "win": 56.1,
+   "mean": 0.75,
+   "pf": 1.36
+  }
+ }
+}
