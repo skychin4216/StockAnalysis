@@ -353,15 +353,18 @@ class QuantWorkbenchFragment : Fragment() {
     }
 
     /**
-     * 抄底独立入口（2026-10-14）：跑两条抄底链
-     *  - dip_buy      浅档：连跌≥3 + 缩量 + 前60日热门前35%
-     *  - dip_buy_deep 深档：连跌≥8且缩量，或连跌≥9（免缩量）+ 前60日热门前35%
-     * 结果内联展示（名称/代码/收盘/连跌天数/跌幅/量比 + 离场规则），不再只推通知。
+     * 抄底独立入口（2026-10-14）：合并四路来源
+     *  ① 连跌榜（连跌≥8，或超跌：连跌≥4+段跌≥12%+RSI6≤25+WR10≥80）
+     *  ② ETF 低吸信号（etf_dip usecase）
+     *  ③ 热门埋伏（sector_ambush 动量榜）
+     *  ④ 周期埋伏（sector_ambush 资金流入榜）
+     * 扫描池 = ETF持仓池 ∪ 近一年成交额Top（热门池，见 PC _hot_sector_pool.py），
+     * 每行标注 **ETF持有(基金代码)** 或 **无ETF持有**。
      */
     private fun buildDipView(): View {
         val ctx = requireContext()
         val root = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(12))
+            orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(8), dp(8), dp(8))
             setBackgroundColor(Color.parseColor("#F5F6FA"))
         }
         val statusTv = TextView(ctx).apply {
@@ -375,88 +378,233 @@ class QuantWorkbenchFragment : Fragment() {
                 setColor(Color.parseColor("#C62828"))
             }
             setPadding(dp(14), dp(4), dp(14), dp(4)); isClickable = true
-            setOnClickListener { runDip(resultsBox, statusTv) }
+            setOnClickListener { runDipConsolidated(resultsBox, statusTv) }
         }
         val head = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
         }
         head.addView(TextView(ctx).apply {
-            text = "抄底（恐慌日 · 热门跌透龙头）"; textSize = 13f; setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#212121"))
+            text = "抄底（连跌榜 / ETF低吸 / 热门埋伏 / 周期埋伏）"; textSize = 12.5f
+            setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121"))
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         head.addView(refreshBtn)
         root.addView(head)
         root.addView(statusTv)
         root.addView(android.widget.ScrollView(ctx).apply { addView(resultsBox) },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        runDip(resultsBox, statusTv)
+        runDipConsolidated(resultsBox, statusTv)
         return root
     }
 
-    /** 跑 dip_buy / dip_buy_deep 并渲染（APK 侧 DAG 产出为 org.json）。 */
-    private fun runDip(box: LinearLayout, statusTv: TextView) {
+    private data class DipRow(
+        val name: String, val code: String, val sources: List<String>,
+        val etfFunds: List<String>, val sectors: List<String>,
+        val streak: Int, val drop: Double, val rsi: Double, val wr: Double,
+        val amtYi: Double, val low: String, val high: String, val amp: Double
+    )
+
+    /** 合并四路抄底来源并渲染表格。 */
+    private fun runDipConsolidated(box: LinearLayout, statusTv: TextView) {
         val ctx = requireContext()
         box.removeAllViews()
-        statusTv.text = "执行中…"
+        statusTv.text = "扫描中…"
         lifecycleScope.launch(Dispatchers.IO) {
-            val sections = ArrayList<Pair<String, List<String>>>()
-            val chains = listOf(
-                "浅档 dip_buy（连跌≥3+缩量）" to "dip_buy",
-                "深档 dip_buy_deep（连跌≥8+缩量 或 连跌≥9）" to "dip_buy_deep"
-            )
-            for ((title, uc) in chains) {
-                val lines = ArrayList<String>()
-                var headNote = title
+            val rows = LinkedHashMap<String, DipRow>()
+            try {
+                val db = StockDatabase.getInstance(ctx)
+                // ── ① 热门池：ETF持仓 ∪ 近一年成交额Top ──
+                val etfFundsOf = HashMap<String, List<String>>()
+                val etfSectorOf = HashMap<String, List<String>>()
                 try {
-                    val res = com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader
-                        .run(uc, java.time.LocalDate.now().toString())
-                    val stages = res.stageOutputs
-                    val gate = stages["n_dip_gate"] as? org.json.JSONObject
-                    val ok = gate?.optBoolean("ok", false) ?: false
-                    headNote = title + if (gate != null) " · ${gate.optString("note", "")}" else ""
-                    if (!ok) {
-                        lines.add("（大盘未触发恐慌门控，今日不出票）")
-                    } else {
-                        val exitStage = stages["n_dip_exit"] as? org.json.JSONObject
-                        val arr = exitStage?.optJSONArray("signal_today")
-                        val ex = exitStage?.optJSONObject("exit")
-                        val tp = ex?.optDouble("tp", 4.0); val sl = ex?.optDouble("sl", -2.5)
-                        val hold = ex?.optInt("hold", 3)
-                        if (arr == null || arr.length() == 0) {
-                            lines.add("（无符合的跌透龙头）")
-                        } else {
-                            for (i in 0 until arr.length()) {
-                                val o = arr.optJSONObject(i) ?: continue
-                                val vr = if (o.isNull("vr")) "—" else "%.2f".format(o.optDouble("vr", 0.0))
-                                lines.add("%s(%s) 收%.2f · 连跌%s天 · 段跌%s%% · 量比%s → 持≤%d日 tp+%.1f%%/sl%.1f%%"
-                                    .format(o.optString("name"), o.optString("code"),
-                                        o.optDouble("close", 0.0), o.optInt("streak", 0),
-                                        o.optDouble("drop_pct", 0.0), vr, hold, tp ?: 4.0, sl ?: -2.5))
-                            }
+                    val ej = com.chin.stockanalysis.strategy.topology.nodes.EtfHoldingsStore.load(ctx)
+                    val fname = HashMap<String, String>()
+                    for (i in 0 until (ej?.optJSONArray("funds")?.length() ?: 0)) {
+                        val f = ej!!.optJSONArray("funds").optJSONObject(i) ?: continue
+                        fname[f.optString("code")] = f.optString("name")
+                    }
+                    val st = ej?.optJSONObject("stocks")
+                    st?.keys()?.forEach { k ->
+                        val o = st.optJSONObject(k) ?: return@forEach
+                        val bare = k.takeLast(6)
+                        val fl = mutableListOf<String>()
+                        val arr = o.optJSONArray("funds")
+                        for (i in 0 until (arr?.length() ?: 0)) fl.add(arr!!.optString(i))
+                        etfFundsOf[bare] = fl
+                        etfSectorOf[bare] = fl.map { fname[it] ?: it }
+                    }
+                } catch (_: Exception) { }
+
+                val pool = HashSet<String>(etfFundsOf.keys)
+                val all = db.stockBasicDao().getAll()
+                val amtRank = ArrayList<Pair<String, Double>>()
+                for (c in all) {
+                    val bare = c.code.takeLast(6)
+                    val snaps = try {
+                        db.dailySnapshotDao().getByCode(c.code, 250)
+                    } catch (_: Exception) { emptyList() }
+                    if (snaps.size < 60) continue
+                    val w = snaps.takeLast(250)
+                    amtRank.add(bare to w.sumOf { it.volume * it.close })
+                    pool.add(bare)
+                }
+                amtRank.sortByDescending { it.second }
+                amtRank.take(300).forEach { pool.add(it.first) }
+                val nameOf = all.associate { it.code.takeLast(6) to it.name }
+
+                // ── ② 扫描：连跌/超跌 ──
+                for (bare in pool) {
+                    val code = all.firstOrNull { it.code.takeLast(6) == bare }?.code ?: continue
+                    val snaps = try {
+                        db.dailySnapshotDao().getByCode(code, 250)
+                    } catch (_: Exception) { emptyList() }
+                    if (snaps.size < 25) continue
+                    var streak = 0
+                    for (j in snaps.indices.reversed()) {
+                        val cp = snaps[j].changePct
+                        when {
+                            cp < 0 -> streak++
+                            Math.abs(cp) < 0.01 -> continue
+                            else -> break
                         }
+                        if (streak >= 15) break
                     }
-                } catch (e: Exception) {
-                    lines.add("❌ 运行失败: ${e.message?.take(60)}")
+                    val ck = snaps.last().close
+                    val ck0 = snaps[snaps.size - 1 - streak].close
+                    val drop = if (ck > 0 && ck0 > 0) (ck0 / ck - 1.0) * 100 else 0.0
+                    val w20 = snaps.takeLast(21)
+                    var up = 0.0; var dn = 0.0
+                    for (i in (w20.size - 6).coerceAtLeast(1) until w20.size) {
+                        val d = w20[i].close - w20[i - 1].close
+                        if (d > 0) up += d else dn -= d
+                    }
+                    val rsi = if (up + dn > 0) up / (up + dn) * 100 else 50.0
+                    val hh = w20.takeLast(10).maxOfOrNull { it.high } ?: 0.0
+                    val ll = w20.takeLast(10).minOfOrNull { it.low } ?: 0.0
+                    val wr = if (hh > ll) (hh - ck) / (hh - ll) * 100 else 0.0
+                    val amtYi = w20.sumOf { it.volume * it.close } / w20.size / 1e8
+                    val isStreakBoard = streak >= 8
+                    val isOverSold = streak >= 4 && drop >= 12 && rsi <= 25 && wr >= 80
+                    if (!isStreakBoard && !isOverSold) continue
+
+                    val srcs = mutableListOf<String>()
+                    if (isStreakBoard) srcs.add("连跌榜")
+                    if (isOverSold) srcs.add("超跌")
+                    val tp = w20.map { (it.high + it.low + it.close) / 3.0 }.filter { it > 0 }
+                    var center = if (tp.isNotEmpty()) 0.7 * tp.last() + 0.3 * tp.takeLast(10).average() else ck
+                    val amps = w20.zipWithNext().mapNotNull { (a, b) ->
+                        if (b.close > 0) (b.high - b.low) / b.close * 100 else null
+                    }
+                    val amp = if (amps.isNotEmpty()) amps.sorted()[amps.size / 2] else 0.0
+                    val ms = MarketSupport.ofIndex(ctx)
+                    center = MarketSupport.applyBias(center, ms.bias, amp)
+                    val lo = center * (1 - amp / 200); val hi = center * (1 + amp / 200)
+                    rows[bare] = DipRow(
+                        nameOf[bare] ?: bare, bare, srcs,
+                        etfFundsOf[bare] ?: emptyList(), etfSectorOf[bare] ?: emptyList(),
+                        streak, drop, rsi, wr, amtYi,
+                        "%.2f~%.2f".format(lo, center), "%.2f~%.2f".format(center, hi), amp
+                    )
                 }
-                sections.add(Pair(headNote, lines))
+
+                // ── ③ ETF低吸 / 热门埋伏 / 周期埋伏：跑 usecase 打来源标记 ──
+                markSources(ctx, rows, "etf_dip", "ETF低吸")
+                markSources(ctx, rows, "sector_ambush", "埋伏")
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { statusTv.text = "扫描失败: ${e.message?.take(60)}" }
             }
+
+            val list = rows.values.sortedWith(
+                compareByDescending<DipRow> { it.sources.size }.thenByDescending { it.drop })
             withContext(Dispatchers.Main) {
-                statusTv.text = "已执行（非恐慌日不出票属正常）"
-                for ((t, lines) in sections) {
-                    box.addView(TextView(ctx).apply {
-                        text = t; textSize = 12f; setTypeface(null, Typeface.BOLD)
-                        setTextColor(Color.parseColor("#C62828")); setPadding(0, dp(8), 0, dp(4))
-                    })
-                    for (l in lines) {
-                        box.addView(TextView(ctx).apply {
-                            text = l; textSize = 11f; setTextColor(Color.parseColor("#333333"))
-                            setPadding(dp(6), dp(4), dp(6), dp(4))
-                            setBackgroundColor(Color.WHITE)
-                        })
-                    }
-                }
+                statusTv.text = "共 ${list.size} 只（连跌≥8 或 超跌）· 短线反弹持≤3日"
+                renderDipTable(box, list)
             }
         }
+    }
+
+    /** 跑指定 usecase，把命中的票打上来源标记（失败静默跳过）。 */
+    private suspend fun markSources(
+        ctx: android.content.Context,
+        rows: MutableMap<String, DipRow>,
+        usecase: String,
+        tag: String
+    ) {
+        try {
+            val res = com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader
+                .run(usecase, java.time.LocalDate.now().toString())
+            val codes = HashSet<String>()
+            fun collect(o: Any?) {
+                when (o) {
+                    is org.json.JSONObject -> {
+                        o.optJSONArray("rows")?.let { a ->
+                            for (i in 0 until a.length()) {
+                                a.optJSONObject(i)?.optString("code")?.takeIf { it.isNotBlank() }
+                                    ?.let { codes.add(it.takeLast(6)) }
+                            }
+                        }
+                        o.keys().forEach { collect(o.opt(it)) }
+                    }
+                    is org.json.JSONArray -> for (i in 0 until o.length()) collect(o.opt(i))
+                }
+            }
+            collect(res.stageOutputs)
+            codes.forEach { c ->
+                rows[c]?.let { r ->
+                    if (tag !in r.sources) rows[c] = r.copy(sources = r.sources + tag)
+                }
+            }
+        } catch (_: Exception) { }
+    }
+
+    private fun renderDipTable(box: LinearLayout, list: List<DipRow>) {
+        box.removeAllViews()
+        if (list.isEmpty()) {
+            box.addView(TextView(requireContext()).apply {
+                text = "（今日无符合条件的抄底标的：需连跌≥8 或 连跌≥4+段跌≥12%+RSI6≤25+WR10≥80）"
+                textSize = 11f; setTextColor(Color.parseColor("#999999")); setPadding(dp(8), dp(12), dp(8), dp(8))
+            })
+            return
+        }
+        val head = listOf("来源", "ETF", "名称", "连跌", "段跌%", "RSI/WR", "成交额", "低吸", "高抛", "建议")
+        val w = intArrayOf(96, 92, 96, 34, 44, 62, 46, 92, 92, 60)
+        val scroll = android.widget.HorizontalScrollView(requireContext()).apply { isHorizontalScrollBarEnabled = true }
+        val table = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+        val hr = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL; setPadding(0, 2, 0, 4)
+            setBackgroundColor(Color.parseColor("#FFEBEE"))
+        }
+        head.forEachIndexed { i, t ->
+            hr.addView(TextView(requireContext()).apply {
+                text = t; textSize = 9.5f; setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#B71C1C"))
+                layoutParams = LinearLayout.LayoutParams(
+                    (w[i] * resources.displayMetrics.density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
+            })
+        }
+        table.addView(hr)
+        list.forEach { r ->
+            val etf = if (r.etfFunds.isEmpty()) "❌无" else "✅" + r.etfFunds.joinToString("·")
+            val tr = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL; setPadding(0, 3, 0, 3)
+                setBackgroundColor(Color.WHITE)
+            }
+            listOf(
+                r.sources.joinToString("+"), etf, "${r.name}(${r.code})",
+                "${r.streak}", "%.1f".format(r.drop),
+                "%.0f/%.0f".format(r.rsi, r.wr), "%.1f亿".format(r.amtYi),
+                r.low, r.high, "反弹≤3日"
+            ).forEachIndexed { i, t ->
+                tr.addView(TextView(requireContext()).apply {
+                    text = t; textSize = 9.5f
+                    setTextColor(Color.parseColor(if (i == 1 && r.etfFunds.isEmpty()) "#999999" else "#333333"))
+                    layoutParams = LinearLayout.LayoutParams(
+                        (w[i] * resources.displayMetrics.density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
+                })
+            }
+            table.addView(tr)
+        }
+        scroll.addView(table)
+        box.addView(scroll)
     }
 
     /** 执行：切到「执行」子页并跑信号，结果直接内联展示（不再只推通知）。 */
