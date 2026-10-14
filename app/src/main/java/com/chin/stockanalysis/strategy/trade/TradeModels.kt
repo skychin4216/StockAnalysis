@@ -203,6 +203,10 @@ interface StrategyTradeOrderDao {
     suspend fun updateStockName(id: Long, name: String)
     @androidx.room.Query("UPDATE strategy_trade_orders SET reason = :reason WHERE id = :id")
     suspend fun updateReason(id: Long, reason: String)
+
+    /** 2026-10-14：移仓（改订单周期），用于短线到期但仍在涨 → 移交中线管理 */
+    @androidx.room.Query("UPDATE strategy_trade_orders SET order_type = :orderType WHERE id = :id")
+    suspend fun updateOrderType(id: Long, orderType: String)
 }
 
 // ═══ 周期持有收益摘要 Entity（每个周期独立固化） ═══

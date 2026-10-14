@@ -148,7 +148,10 @@ class AutoSellEngine(private val context: Context) {
         val urgency: Int = 0,
         val technicalDetails: Map<String, String> = emptyMap(),
         // 触发档位索引（用于 executeSells 记录已减仓档位；-1 表示非阶梯止盈）
-        val tierIndex: Int = -1
+        val tierIndex: Int = -1,
+        // 2026-10-14：移仓标记（不卖出，只把订单周期改到别处管理）。
+        // 用于短线持有已到期但仍在涨的场景：不清仓，移交中线规则管理。
+        val migrateTo: String? = null
     )
 
     data class SellPerformanceStats(
@@ -278,18 +281,26 @@ class AutoSellEngine(private val context: Context) {
                     "drawdown%" to "%.2f".format(-drawdownFromPeak)))
         }
 
-        // ③ 时间+无进展止损 (Time + No Progress Stop)
-        // 持仓超时且近3日无正向动量（涨幅<1%）→ 死钱换股
+        // ③ 时间到期处理（2026-10-14 用户需求：短线到期=5个交易日）
+        //    - 近3日动量 < 1%（不涨/死钱） → 强制清仓
+        //    - 还在涨 → **不清仓**，移交中线仓库管理（migrateTo=MidTermQuant）
         if (snap.daysHeld >= config.timeForceCloseDays && snap.priceHistory.size >= 4) {
             val recent3 = snap.priceHistory.takeLast(4)
             val momentum3Day = (recent3.last() - recent3.first()) / recent3.first() * 100
             if (momentum3Day < 1.0) {
                 return SellDecision(snap.order,
-                    "⏰ 时间无进展: 持仓${snap.daysHeld}天 近3日动量${"%.2f".format(momentum3Day)}% < 1%",
+                    "⏰ 时间到期强制清仓: 持仓${snap.daysHeld}天 近3日动量${"%.2f".format(momentum3Day)}% < 1%",
                     snap.currentPrice, snap.profitPct, true, "TimeNoProgress", 1.0, 7,
-                    mapOf("trigger" to "时间无进展", "daysHeld" to "${snap.daysHeld}天",
+                    mapOf("trigger" to "时间到期", "daysHeld" to "${snap.daysHeld}天",
                         "momentum3d" to "%.2f%%".format(momentum3Day)))
             }
+            // 仍在涨 → 移仓中线（不卖出）
+            return SellDecision(snap.order,
+                "📦 短线已持${snap.daysHeld}天且仍在涨(近3日%+.2f%%) → 移交中线仓库管理，不清仓".format(momentum3Day),
+                snap.currentPrice, snap.profitPct, false, "MigrateToMid", 0.0, 0,
+                mapOf("trigger" to "移仓中线", "daysHeld" to "${snap.daysHeld}天",
+                    "momentum3d" to "%.2f%%".format(momentum3Day)),
+                migrateTo = "MidTermQuant")
         }
 
         // ④ 阶梯止盈（已减仓过的档位不再重复触发，避免多次评估重复减仓）
@@ -412,6 +423,18 @@ class AutoSellEngine(private val context: Context) {
 
     suspend fun executeSells(decisions: List<SellDecision>, today: String = LocalDate.now().format(DATE_FMT), force: Boolean = false): Int = withContext(Dispatchers.IO) {
         var executedCount = 0
+        // 2026-10-14：先处理「移仓」决策（不卖出，只改订单周期），再处理卖出
+        for (dec in decisions) {
+            val to = dec.migrateTo
+            if (to.isNullOrBlank() || to == dec.order.orderType) continue
+            try {
+                db.strategyTradeOrderDao().updateOrderType(dec.order.id, to)
+                db.strategyTradeOrderDao().updateReason(
+                    dec.order.id, dec.order.reason + " [MIGRATED:${dec.order.orderType}->$to]")
+                Log.i(TAG, "📦 移仓: ${dec.order.stockName} ${dec.order.orderType} -> $to (${dec.reason})")
+                executedCount++
+            } catch (e: Exception) { Log.w(TAG, "移仓失败: ${dec.order.stockName} ${e.message}") }
+        }
         for (dec in if (force) decisions else decisions.filter { it.shouldSell }) {
             try {
                 if (dec.sellRatio >= 1.0) {

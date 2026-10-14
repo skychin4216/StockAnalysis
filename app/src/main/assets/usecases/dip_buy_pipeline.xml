@@ -38,6 +38,8 @@
         <param name="altWrMin" value="80" />
         <!-- 热门判据：activity=近20日成交额关注度（深跌票按定义不可能是高涨幅票） -->
         <param name="hotMode" value="activity" />
+        <!-- 只扫「ETF持仓 ∪ 近一年热门板块」池（394只），不扩到全市场增加负担 -->
+        <param name="scanPool" value="hot" />
       </config>
     </Node>
 

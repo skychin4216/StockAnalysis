@@ -5598,6 +5598,17 @@ def _dip_stock_signal(ctx, node, inputs):
     #   sector         = 所属行业在热门板块榜内（hotSectorNodes 提供）
     hot_mode = cfg.get("hotMode", "momentum")
     hot_sectors = cfg.get("hotSectorNodes", "") or ""
+    # 2026-10-14 扫描池：all=全池；hot=只扫「ETF持仓 ∪ 近一年热门板块」池
+    # （data/_hot_sector_pool.json，见 smalltools/_hot_sector_pool.py）。
+    # 目的：既不错过东山精密这类"无ETF持有的热门板块超跌票"，又不扩到全市场增加负担。
+    scan_pool = cfg.get("scanPool", "all")
+    hot_pool = None
+    if scan_pool == "hot":
+        try:
+            from _hot_sector_pool import load_pool
+            hot_pool = load_pool()
+        except Exception:
+            hot_pool = None
     streak_req = int(cfg.get("streakDown", 3))
     deep = float(cfg.get("deepDrop", -6.0))          # deepDrop 为负
     vol_shrink = float(cfg.get("volShrink", 0.9))
@@ -5619,6 +5630,8 @@ def _dip_stock_signal(ctx, node, inputs):
     for code, ent in cache.items():
         if code.startswith(("sh000", "sz399")):
             continue  # 指数不入池
+        if hot_pool is not None and str(code)[-6:] not in hot_pool:
+            continue  # 只扫热门池（ETF持有 ∪ 热门板块）
         snaps = ent.get("snaps") or []
         if len(snaps) < min_snaps:
             continue

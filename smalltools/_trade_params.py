@@ -101,6 +101,29 @@ def _f(d, *keys, default=0.0):
 
 
 # ───────────────────────── 低吸/高抛 区间 ─────────────────────────
+def predict_avg_price(store, code, lookback=10):
+    """预测本交易日「日线均价」（VWAP 口径）。
+
+    用户口径（2026-10-14）：低吸=预测日均价**下方**，高抛=预测日均价**上方**，
+    中枢是**日均价**，不是昨收、也不是主力成本。
+    日线均价 ≈ (最高+最低+收盘)/3 的近期均值，再用最近一日实际典型价锚定。
+    """
+    snaps = snaps_of(store, code, lookback + 2)
+    if not snaps:
+        return None
+    tp = []
+    for s in snaps:
+        h = _f(s, "high"); l = _f(s, "low"); c = _f(s, "close")
+        if h > 0 and l > 0 and c > 0:
+            tp.append((h + l + c) / 3.0)
+    if not tp:
+        return None
+    pred = sum(tp[-lookback:]) / len(tp[-lookback:])          # 近期典型价均值
+    last = tp[-1]                                            # 最近一日实际典型价
+    # 以最近一日为主锚(0.7)、近期均值为辅(0.3)，避免滞后
+    return 0.7 * last + 0.3 * pred
+
+
 def t_range(store, code, lookback=20):
     """返回 dict(low=(lo,hi), high=(lo,hi), amp=%) —— 低吸档/高抛档各是一段范围。
 
@@ -109,11 +132,13 @@ def t_range(store, code, lookback=20):
     plan = _tplan_for(code)
     if plan:
         lo, hi = plan
-        mid = (lo + hi) / 2
+        # 用「预测日线均价」作为低吸/高抛的分界（低吸在均价下方、高抛在上方）
+        center = predict_avg_price(store, code) or ((lo + hi) / 2)
+        center = min(max(center, lo), hi)      # 约束在 PC 区间内
         snaps = snaps_of(store, code, 2)
         cur = _f(snaps[-1], "close") if snaps else 0.0
         amp = ((hi - lo) / cur * 100) if cur > 0 else 0.0
-        return {"low": (lo, mid), "high": (mid, hi), "amp": amp, "src": "PC计划"}
+        return {"low": (lo, center), "high": (center, hi), "amp": amp, "src": "PC计划"}
 
     snaps = snaps_of(store, code, lookback + 2)
     if len(snaps) < 5:
@@ -132,11 +157,15 @@ def t_range(store, code, lookback=20):
     amps.sort()
     amp = amps[len(amps) // 2]
     up = min(max(sum(ups) / len(ups), 0.15), 0.85) if ups else 0.5
-    base = _f(snaps[-1], "close")
-    if base <= 0:
+    # 2026-10-14：中枢改为**预测日线均价**（低吸在其下方、高抛在其上方）
+    center = predict_avg_price(store, code)
+    if center is None or center <= 0:
+        center = _f(snaps[-1], "close")
+    if center <= 0:
         return None
-    p_low = base * (1 - amp * (1 - up) / 100)
-    p_high = base * (1 + amp * up / 100)
+    # 以日均价为中枢、按振幅与上行占比非对称展开
+    p_low = center * (1 - amp * (1 - up) / 100)
+    p_high = center * (1 + amp * up / 100)
     # 约束在近20日实际高低点附近（±5%）
     w = snaps[-lookback:]
     hs = [_f(x, "high") for x in w if _f(x, "high") > 0]

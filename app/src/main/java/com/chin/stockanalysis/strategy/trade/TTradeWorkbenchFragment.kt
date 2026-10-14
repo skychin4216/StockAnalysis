@@ -119,7 +119,11 @@ class TTradeWorkbenchFragment : Fragment() {
             amps.sort()
             val amp = amps[amps.size / 2]                       // 振幅中位数(%)
             val up = if (upN > 0) (upSum / upN).coerceIn(0.15, 0.85) else 0.5
-            val base = snaps.last().close
+            // 2026-10-14：中枢=**预测日线均价**（(高+低+收)/3：最近一日0.7 + 近10日均值0.3），
+            // 低吸在均价下方、高抛在均价上方（用户口径，非昨收、非主力成本）
+            val tp = snaps.map { (it.high + it.low + it.close) / 3.0 }.filter { it > 0 }
+            if (tp.isEmpty()) return null
+            val base = 0.7 * tp.last() + 0.3 * tp.takeLast(10).average()
             if (base <= 0) return null
             var pLow = base * (1 - amp * (1 - up) / 100)
             var pHigh = base * (1 + amp * up / 100)
