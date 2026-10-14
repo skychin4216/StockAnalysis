@@ -400,7 +400,8 @@ class QuantWorkbenchFragment : Fragment() {
         val name: String, val code: String, val sources: List<String>,
         val etfFunds: List<String>, val sectors: List<String>,
         val streak: Int, val drop: Double, val rsi: Double, val wr: Double,
-        val amtYi: Double, val low: String, val high: String, val amp: Double
+        val amtYi: Double, val low: String, val high: String, val amp: Double,
+        val confirm: String
     )
 
     /** 合并四路抄底来源并渲染表格。 */
@@ -498,11 +499,15 @@ class QuantWorkbenchFragment : Fragment() {
                     val ms = MarketSupport.ofIndex(ctx)
                     center = MarketSupport.applyBias(center, ms.bias, amp)
                     val lo = center * (1 - amp / 200); val hi = center * (1 + amp / 200)
+                    // 抄底确认：大盘情绪分定档（与 PC _dip_confirm 同口径）
+                    val dc = MarketSupport.dipConfirm(ctx)
+                    val confirm = if (dc.label == "谨慎" && drop >= 18.0) "谨慎(深超跌可小仓)" else dc.label
                     rows[bare] = DipRow(
                         nameOf[bare] ?: bare, bare, srcs,
                         etfFundsOf[bare] ?: emptyList(), etfSectorOf[bare] ?: emptyList(),
                         streak, drop, rsi, wr, amtYi,
-                        "%.2f~%.2f".format(lo, center), "%.2f~%.2f".format(center, hi), amp
+                        "%.2f~%.2f".format(lo, center), "%.2f~%.2f".format(center, hi), amp,
+                        confirm
                     )
                 }
 
@@ -516,7 +521,8 @@ class QuantWorkbenchFragment : Fragment() {
             val list = rows.values.sortedWith(
                 compareByDescending<DipRow> { it.sources.size }.thenByDescending { it.drop })
             withContext(Dispatchers.Main) {
-                statusTv.text = "共 ${list.size} 只（连跌≥8 或 超跌）· 短线反弹持≤3日"
+                val dc = MarketSupport.dipConfirm(ctx)
+                statusTv.text = dc.note() + "\n共 ${list.size} 只（连跌≥8 或 超跌）· 短线反弹持≤3日"
                 renderDipTable(box, list)
             }
         }
@@ -565,8 +571,8 @@ class QuantWorkbenchFragment : Fragment() {
             })
             return
         }
-        val head = listOf("来源", "ETF", "名称", "连跌", "段跌%", "RSI/WR", "成交额", "低吸", "高抛", "建议")
-        val w = intArrayOf(96, 92, 96, 34, 44, 62, 46, 92, 92, 60)
+        val head = listOf("来源", "确认", "ETF", "名称", "连跌", "段跌%", "RSI/WR", "成交额", "低吸", "高抛", "建议")
+        val w = intArrayOf(96, 64, 92, 96, 34, 44, 62, 46, 92, 92, 60)
         val scroll = android.widget.HorizontalScrollView(requireContext()).apply { isHorizontalScrollBarEnabled = true }
         val table = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
         val hr = LinearLayout(requireContext()).apply {
@@ -589,14 +595,21 @@ class QuantWorkbenchFragment : Fragment() {
                 setBackgroundColor(Color.WHITE)
             }
             listOf(
-                r.sources.joinToString("+"), etf, "${r.name}(${r.code})",
+                r.sources.joinToString("+"), r.confirm, etf, "${r.name}(${r.code})",
                 "${r.streak}", "%.1f".format(r.drop),
                 "%.0f/%.0f".format(r.rsi, r.wr), "%.1f亿".format(r.amtYi),
                 r.low, r.high, "反弹≤3日"
             ).forEachIndexed { i, t ->
                 tr.addView(TextView(requireContext()).apply {
                     text = t; textSize = 9.5f
-                    setTextColor(Color.parseColor(if (i == 1 && r.etfFunds.isEmpty()) "#999999" else "#333333"))
+                    val color = when {
+                        i == 2 && r.etfFunds.isEmpty() -> "#999999"
+                        i == 1 -> when (t) {
+                            "确认" -> "#2E7D32"; "中性" -> "#EF6C00"; else -> "#C62828"
+                        }
+                        else -> "#333333"
+                    }
+                    setTextColor(Color.parseColor(color))
                     layoutParams = LinearLayout.LayoutParams(
                         (w[i] * resources.displayMetrics.density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
                 })

@@ -30,8 +30,8 @@ for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "smalltools"))
 import _trade_params as tp  # noqa: E402
 
 
-HEAD_TT = ["账户(持仓)", "做T", "持仓", "成本", "现价", "盈亏%", "低吸", "高抛", "振幅%", "参数", "备注"]
-HEAD_UN = ["账户(持仓)", "解套", "持仓", "成本", "现价", "盈亏%", "低吸", "高抛", "振幅%", "参数", "备注"]
+HEAD_TT = ["账户(持仓)", "操作", "持仓", "成本", "现价", "盈亏%", "振幅%", "参数", "备注"]
+HEAD_UN = ["账户(持仓)", "操作", "持仓", "成本", "现价", "盈亏%", "振幅%", "参数", "备注"]
 
 
 class TradeWorkbenchTab(QWidget):
@@ -128,7 +128,7 @@ class TradeWorkbenchTab(QWidget):
                 table.setSpan(i, 0, 1, len(head))
                 table.setRowHeight(i, 28)
                 continue
-            action = "参考低吸/高抛" if (r["low"] != "—") else "—"
+            action = r["action"]
             vals = [
                 "%s(%s)" % (r["name"], r["code"]),
                 action,
@@ -136,8 +136,6 @@ class TradeWorkbenchTab(QWidget):
                 "%.2f" % r["cost"],
                 "%.2f" % r["cur"],
                 "%.2f" % r["pnl"],
-                r["low"],
-                r["high"],
                 r["amp"],
                 r["params"],
                 r["note"],
@@ -157,7 +155,7 @@ class TradeWorkbenchTab(QWidget):
         if item is None:
             return
         col = item.column()
-        if col in (9, 10):
+        if col in (7, 8):
             QApplication.clipboard().setText(item.text() or "")
             return
         table = item.tableWidget()

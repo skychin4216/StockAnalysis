@@ -34,9 +34,10 @@ import java.time.LocalDate
 class UnwindWorkbenchFragment : Fragment() {
 
     // 固定列宽(dp)，总和 > 屏宽 → 横向滚动
-    // 解套 tab 列：账户(持仓) | 解套 | 持仓 | 成本 | 现价 | 盈亏% | 低吸 | 高抛 | 振幅% | 参数 | 备注
-    private val W_DP = intArrayOf(72, 56, 34, 42, 42, 40, 42, 42, 38, 380, 340)
-    private val HEAD_COLS = listOf("账户(持仓)", "解套", "持仓", "成本", "现价", "盈亏%", "低吸", "高抛", "振幅%", "参数", "备注")
+    // 解套 tab 列：账户(持仓) | 操作 | 持仓 | 成本 | 现价 | 盈亏% | 振幅% | 参数 | 备注
+    // （低吸/高抛 合并进「操作」；解套可能需加仓 → 操作=加仓摊低｜反弹减仓，与做T低吸高抛不同）
+    private val W_DP = intArrayOf(72, 108, 34, 42, 42, 40, 38, 380, 340)
+    private val HEAD_COLS = listOf("账户(持仓)", "操作", "持仓", "成本", "现价", "盈亏%", "振幅%", "参数", "备注")
 
     private lateinit var overviewTable: LinearLayout
 
@@ -224,6 +225,18 @@ class UnwindWorkbenchFragment : Fragment() {
         else -> ""
     }
 
+    /**
+     * 「操作」列（解套）：低吸/高抛 合并进「操作」。
+     * 解套与做T不同——被套时优先「加仓摊低 + 反弹减仓」（双向），未套牢才用「做T降成本」。
+     */
+    private fun buildUnwindOpCell(label: String, pnlPct: Double, rg: TRange?): String {
+        val range = rg?.let {
+            "低吸 %.2f~%.2f｜高抛 %.2f~%.2f".format(it.buyLo, it.buyHi, it.sellLo, it.sellHi)
+        } ?: "—"
+        val prefix = if (pnlPct < 0) "加仓摊低+反弹减仓" else (if (label.isNotEmpty()) label else "做T降成本")
+        return "$prefix\n$range"
+    }
+
     // ── 参数列：选股 / 做T / 解套 数值 ──
     private fun selParams(m: String): String {
         val parts = listOfNotNull(
@@ -296,19 +309,16 @@ class UnwindWorkbenchFragment : Fragment() {
                     ttMetrics.takeIf { it.isNotBlank() }?.let { "T ${ttParams(it)}" },
                     (unMap[bare]?.second?.takeIf { it.isNotBlank() })?.let { "套 ${unParams(it)}" }
                 ).joinToString("\n")
-                // 持仓/成本/现价/盈亏% 来自实仓；低吸/高抛/振幅% 来自 rangeMap（PC推送优先，否则本地K线推算）
+                // 持仓/成本/现价/盈亏% 来自实仓；振幅% 来自 rangeMap；低吸/高抛合并进「操作」
                 val rg = rangeMap[p.stockCode]
                 val cur = if (p.currentPrice > 0) p.currentPrice else (rg?.sellHi ?: p.avgBuyPrice)
                 val pnlPct = if (p.avgBuyPrice > 0) (cur - p.avgBuyPrice) / p.avgBuyPrice * 100 else 0.0
                 val amp = rg?.amp ?: 0.0
-                val lowText = if (rg != null) "%.2f~%.2f".format(rg.buyLo, rg.buyHi) else "—"
-                val highText = if (rg != null) "%.2f~%.2f".format(rg.sellLo, rg.sellHi) else "—"
+                val opCell = buildUnwindOpCell(unVal, pnlPct, rg)
                 container.addView(overviewRow(name, p.stockCode, listOf(
-                    unVal,
+                    opCell,
                     "${p.quantity}", fmt2(p.avgBuyPrice), fmt2(cur),
                     "%.2f".format(pnlPct),
-                    lowText,
-                    highText,
                     if (amp > 0) "%.1f".format(amp) else "—",
                     fullParamsOf(params, extraMap[p.stockCode]), paramNote(fullParamsOf(params, extraMap[p.stockCode]))
                 )))
@@ -427,14 +437,14 @@ class UnwindWorkbenchFragment : Fragment() {
             text = code; textSize = 9f; setTextColor(Color.parseColor("#90A4AE")); setPadding(0, dp(2), 0, 0)
         })
         row.addView(c0, LinearLayout.LayoutParams(px(W_DP[0]), LinearLayout.LayoutParams.WRAP_CONTENT))
-        // 解套 | 持仓 | 成本 | 现价 | 盈亏% | 低吸 | 高抛 | 振幅% | 参数 | 备注
+        // 操作 | 持仓 | 成本 | 现价 | 盈亏% | 振幅% | 参数 | 备注
         cells.forEachIndexed { i, t ->
             val tv = TextView(requireContext()).apply {
-                text = t; textSize = if (i >= 8) 10f else 10.5f
+                text = t; textSize = if (i >= 6) 10f else 10.5f
                 setTextColor(Color.parseColor(if (i == 0) "#37474F" else "#263238"))
                 layoutParams = LinearLayout.LayoutParams(px(W_DP[i + 1]), LinearLayout.LayoutParams.WRAP_CONTENT)
             }
-            if (i == 8) {   // 「参数」列：点击拷贝全文
+            if (i == 6) {   // 「参数」列：点击拷贝全文
                 tv.isClickable = true
                 tv.setOnClickListener { copyText("解套参数", t) }
             }

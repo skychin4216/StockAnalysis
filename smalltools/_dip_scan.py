@@ -189,7 +189,15 @@ def scan(store=None, use_activity=True, with_usecases=False):
         except Exception:
             pass
 
-    return sorted(rows.values(),
+    # ── 抄底确认：指数定档(SSA) + 情绪分大盘化（2026-10-14）──
+    rows_list = list(rows.values())
+    try:
+        from _dip_confirm import confirm_dips
+        rows_list, _, _, _ = confirm_dips(rows_list, store)
+    except Exception:
+        pass
+
+    return sorted(rows_list,
                   key=lambda r: (-len(r["sources"]), -r["drop"]))
 
 

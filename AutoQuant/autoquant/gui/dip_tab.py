@@ -26,7 +26,7 @@ for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "smalltools"))
 
 import _dip_scan  # noqa: E402
 
-HEAD = ["来源", "ETF", "名称", "代码", "连跌", "段跌%", "RSI6", "WR10",
+HEAD = ["来源", "确认", "ETF", "名称", "代码", "连跌", "段跌%", "RSI6", "WR10",
         "成交额(亿)", "低吸", "高抛", "振幅%", "板块", "建议"]
 
 
@@ -52,6 +52,10 @@ class DipTab(QWidget):
         top.addWidget(QLabel("扫描池 = ETF持仓 ∪ 近一年成交额Top300；短线反弹·持≤3日"))
         root.addLayout(top)
 
+        # 大盘定档 / 情绪分 / 抄底口径（与 APK MarketSupport.dipConfirm 同口径）
+        self.market_label = QLabel("大盘定档：计算中…")
+        root.addWidget(self.market_label)
+
         self.table = QTableWidget(0, len(HEAD))
         self.table.setHorizontalHeaderLabels(HEAD)
         self.table.verticalHeader().setVisible(False)
@@ -74,14 +78,27 @@ class DipTab(QWidget):
         finally:
             self.btn_refresh.setEnabled(True)
             self.btn_refresh.setText("⟳ 刷新")
+        self._refresh_market_label()
         self._fill(rows)
+
+    def _refresh_market_label(self):
+        """顶部显示大盘定档 / 情绪分 / 抄底口径（与 APK MarketSupport.dipConfirm 同口径）。"""
+        try:
+            import _kline_store
+            import _dip_confirm as dc
+            store = _kline_store.load_store()
+            self.market_label.setText(dc.summary_text([], store))
+        except Exception as e:  # noqa: BLE001
+            self.market_label.setText("大盘定档：—（%s）" % e)
 
     def _fill(self, rows):
         self.table.setRowCount(len(rows))
         for i, r in enumerate(rows):
             etf = ("✅" + "·".join(r["etf_funds"])) if r["etf_funds"] else "❌无"
+            confirm = r.get("confirm", "—")
             vals = [
                 "+".join(r["sources"]),
+                confirm,
                 etf,
                 r["name"],
                 r["code"],
@@ -98,15 +115,19 @@ class DipTab(QWidget):
             ]
             for c, v in enumerate(vals):
                 it = QTableWidgetItem(v)
-                if c == 1:
+                if c == 2:
                     it.setForeground(QColor("#2E7D32" if r["etf_funds"] else "#999999"))
                 if c == 5:
                     it.setForeground(QColor("#D32F2F"))
+                if c == 1:  # 确认：绿=确认 / 橙=中性 / 红=谨慎
+                    it.setForeground(QColor(
+                        "#2E7D32" if confirm == "确认"
+                        else "#EF6C00" if confirm == "中性" else "#C62828"))
                 self.table.setItem(i, c, it)
 
     def _on_double_click(self, item):
-        """双击 ETF/来源 列复制，便于贴到别处核对。"""
+        """双击 来源/确认/ETF 列复制，便于贴到别处核对。"""
         if item is None:
             return
-        if item.column() in (0, 1):
+        if item.column() in (0, 1, 2):
             QApplication.clipboard().setText(item.text() or "")

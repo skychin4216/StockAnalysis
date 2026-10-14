@@ -128,4 +128,54 @@ object MarketSupport {
             MarketState()
         }
     }
+
+    /** 抄底确认：指数定档(宽基多数投票) + 情绪分大盘化（2026-10-14，与 PC `smalltools/_dip_confirm.py` 同口径）。
+     * 把「个股 RSI/WR 超跌」升级为「大盘情绪确认」：宽基(上证/深证/创业板/科创50) 用 MA20/MA60
+     * 方向多数投票定档(上行/下行/震荡)，叠加 上证支撑位偏向 bias → 合成情绪分∈[-1,1]
+     * （0.55·趋势 + 0.45·偏向）；≥+0.15=确认，≤-0.15=谨慎，中间=中性。 */
+    data class DipConfirm(
+        val tiers: List<Pair<String, String>>,   // (指数名, 上行/下行/震荡/样本不足)
+        val sentiment: Double,
+        val label: String                         // 确认 / 中性 / 谨慎
+    ) {
+        fun note(): String {
+            val tier = tiers.joinToString("  ") { (n, d) ->
+                n + (if (d == "上行") "↑" else if (d == "下行") "↓" else "—")
+            }
+            return "大盘定档 %s ｜ 情绪分 %+.2f ｜ 抄底口径：%s".format(tier, sentiment, label)
+        }
+    }
+
+    suspend fun dipConfirm(ctx: android.content.Context): DipConfirm {
+        return try {
+            val db = StockDatabase.getInstance(ctx)
+            val idx = listOf("sh000001" to "上证", "sz399001" to "深证",
+                "sz399006" to "创业板", "sh000688" to "科创50")
+            val tiers = ArrayList<Pair<String, String>>()
+            var up = 0; var dn = 0; var n = 0
+            var shBias = 0.0
+            for ((code, name) in idx) {
+                val snaps = db.dailySnapshotDao().getByCode(code, 120).sortedBy { it.date }
+                if (snaps.size < 12) { tiers.add(name to "样本不足"); continue }
+                val closes = snaps.map { it.close }
+                val dir = if (closes.size >= 60) {
+                    val m20 = closes.takeLast(20).average()
+                    val m60 = closes.takeLast(60).average()
+                    if (m20 > m60) "上行" else if (m20 < m60) "下行" else "震荡"
+                } else "震荡"
+                tiers.add(name to dir)
+                if (dir != "样本不足") {
+                    n++
+                    if (dir == "上行") up++ else if (dir == "下行") dn++
+                }
+                if (code == "sh000001") shBias = compute(snaps).bias
+            }
+            val trendScore = if (n > 0) (up - dn).toDouble() / n else 0.0
+            val sent = (0.55 * trendScore + 0.45 * shBias).coerceIn(-1.0, 1.0)
+            val label = if (sent >= 0.15) "确认" else if (sent <= -0.15) "谨慎" else "中性"
+            DipConfirm(tiers, sent, label)
+        } catch (_: Exception) {
+            DipConfirm(emptyList(), 0.0, "中性")
+        }
+    }
 }

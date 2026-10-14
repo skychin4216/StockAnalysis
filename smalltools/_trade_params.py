@@ -520,11 +520,20 @@ def build_rows(is_tt=True, store=None):
             else:
                 low_s = high_s = amp_s = "—"
             params = params_text(store, code, is_tt, h.get("turnover"))
+            # 「操作」列 = 低吸/高抛 买卖区间合并（做T=低吸/高抛；解套=加仓摊低/反弹减仓）
+            if rg:
+                if is_tt:
+                    action_text = "低吸 %s｜高抛 %s" % (low_s, high_s)
+                else:
+                    action_text = ("加仓摊低 %s｜反弹减仓 %s" % (low_s, high_s)) if pnl < 0 \
+                        else ("做T降成本 低吸 %s｜高抛 %s" % (low_s, high_s))
+            else:
+                action_text = "—"
             rows.append({
                 "kind": "row", "name": h.get("name") or code, "code": code,
                 "qty": qty, "cost": avg, "cur": cur, "pnl": pnl,
                 "low": low_s, "high": high_s, "amp": amp_s,
-                "action": "—",
+                "action": action_text,
                 "params": params, "note": note_text(params),
             })
     return rows
