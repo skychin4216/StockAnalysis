@@ -62,6 +62,54 @@ class AutoSellEngine(private val context: Context) {
             TakeProfitTier(15.0, 0.33),
             TakeProfitTier(20.0, 1.0)
         )
+
+        /**
+         * 2026-10-14 按周期分档的卖出配置（修复「短线持有超5天不卖 / 有盈利不卖」）：
+         * 原全局默认 TIME_FORCE_CLOSE_DAYS=10、止盈首档+10%，对短线完全失效。
+         *
+         * 短线：持有≤5日强制清仓、止损-3%、止盈首档+3%（有盈利就逐步兑现）
+         * 中线：持有≤15日、止损-5%、止盈首档+6%
+         * 长线：持有≤60日、止损-12%（_sl_tune 结论：中线/长线是精选池，该松止损）
+         */
+        fun forPeriod(period: String?): AutoSellConfig = when (period) {
+            "ShortTermQuant", "RealPosition" -> AutoSellConfig(
+                timeForceCloseDays = 5,
+                hardStopLossPct = -3.0,
+                maxDrawdownPct = -6.0,
+                trailProfitActivatePct = 3.0,
+                trailProfitRetraceRatio = 0.4,
+                tpTiers = listOf(
+                    TakeProfitTier(3.0, 0.5),
+                    TakeProfitTier(5.0, 0.5),
+                    TakeProfitTier(8.0, 1.0)
+                )
+            )
+            "MidTermQuant" -> AutoSellConfig(
+                timeForceCloseDays = 15,
+                hardStopLossPct = -5.0,
+                maxDrawdownPct = -8.0,
+                trailProfitActivatePct = 6.0,
+                trailProfitRetraceRatio = 0.45,
+                tpTiers = listOf(
+                    TakeProfitTier(6.0, 0.4),
+                    TakeProfitTier(10.0, 0.3),
+                    TakeProfitTier(15.0, 1.0)
+                )
+            )
+            "LongTermQuant" -> AutoSellConfig(
+                timeForceCloseDays = 60,
+                hardStopLossPct = -12.0,
+                maxDrawdownPct = -15.0,
+                trailProfitActivatePct = 10.0,
+                trailProfitRetraceRatio = 0.5,
+                tpTiers = listOf(
+                    TakeProfitTier(10.0, 0.33),
+                    TakeProfitTier(15.0, 0.33),
+                    TakeProfitTier(20.0, 1.0)
+                )
+            )
+            else -> AutoSellConfig()
+        }
     }
 
     /** 止盈档位：profitPct=盈利百分比阈值，sellRatio=达到时卖出的比例 */
@@ -198,7 +246,9 @@ class AutoSellEngine(private val context: Context) {
                     highestPrice, atr, ma5, ma20, rsi, avgVolume,
                     sectorChanges[order.stockCode] ?: 0.0
                 )
-                decisions.add(evaluatePosition(snapshot, config, strategies))
+                // 2026-10-14：按该订单所属周期取卖出参数（短线5日/止盈+3%、中线15日、长线60日/松止损）
+                val orderCfg = AutoSellEngine.forPeriod(order.orderType).copy(tradeDate = config.tradeDate)
+                decisions.add(evaluatePosition(snapshot, orderCfg, strategies))
             }
             Log.i(TAG, "卖出评估: ${decisions.size}持仓, ${decisions.count{it.shouldSell}}触发卖出")
         } catch (e: Exception) { Log.w(TAG, "卖出评估异常: ${e.message}") }
