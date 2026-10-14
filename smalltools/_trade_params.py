@@ -418,6 +418,33 @@ def note_text(params):
     return "；".join(out) if out else "—"
 
 
+def trade_records(code, limit=200):
+    """某只票的历史做T记录（已配对/未配对都返回，供成功率明细弹窗用）。"""
+    out = []
+    for p in (os.path.join(ROOT, "data", "_quant_winrate.jsonl"),
+              os.path.join(ROOT, "data", "t_ledger", "trades.jsonl")):
+        if not os.path.isfile(p):
+            continue
+        try:
+            for line in open(p, encoding="utf-8"):
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    r = json.loads(line)
+                except Exception:
+                    continue
+                c = str(r.get("code") or r.get("stockCode") or "")
+                if c[-6:] != str(code)[-6:]:
+                    continue
+                out.append(r)
+                if len(out) >= limit:
+                    return out
+        except Exception:
+            return out
+    return out
+
+
 def win_rate(codes):
     """成功率（做T已配对记录里盈利占比）。PC 侧无 t_trade_records 时返回 None。"""
     for p in (os.path.join(ROOT, "data", "_quant_winrate.jsonl"),
@@ -476,7 +503,8 @@ def build_rows(is_tt=True, store=None):
     for acc, hs in by_acc.items():
         wr = win_rate([h["code"] for h in hs])
         rows.append({"kind": "account", "label": account_label(acc), "count": len(hs),
-                     "rate": ("%.0f%%" % (wr[0] * 100.0 / wr[1])) if wr else "—"})
+                     "rate": ("%.0f%%" % (wr[0] * 100.0 / wr[1])) if wr else "—",
+                     "codes": [h.get("code") for h in hs if h.get("code")]})
         for h in hs:
             code = h["code"]
             snaps = snaps_of(store, code, 250)

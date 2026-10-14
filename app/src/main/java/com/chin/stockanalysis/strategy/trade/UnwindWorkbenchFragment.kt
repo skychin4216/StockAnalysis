@@ -81,12 +81,14 @@ class UnwindWorkbenchFragment : Fragment() {
                     }
                 }
             }
-            // 参数列补全：本地日K算文档要求的补充指标（MA20/60/周线MACD/筹码峰/换手/量比/成交额）
+            // 参数列补全：本地日K算文档要求的补充指标（MA20/60/周线MACD/筹码峰/换手/量比/成交额）+ 大盘支撑位
             val extraMap = HashMap<String, String>()
+            val ms = MarketSupport.ofIndex(requireContext())
+            val mktNote = ms.note()
             for ((_, positions) in byAccount) {
                 for (p in positions) {
                     val e = TradeTechExtras.compute(requireContext(), p.stockCode)
-                    extraMap[p.stockCode] = TradeTechExtras.formatFor(false, e, p.turnoverRate)
+                    extraMap[p.stockCode] = TradeTechExtras.formatFor(false, e, p.turnoverRate) + "\n" + mktNote
                 }
             }
             withContext(Dispatchers.Main) { buildOverview(overviewTable, byAccount, sel, tt, un, rangeMap, extraMap) }
@@ -515,6 +517,11 @@ class UnwindWorkbenchFragment : Fragment() {
         v("周线([^\\s]+)")?.let { out.add("周线MACD：$it") }
         if (p.contains("风控:")) out.add("风控：" + p.substringAfter("风控:"))
         if (p.contains("资金连续性=—")) out.add("资金连续性需资金流数据，本机日K算不出")
+        // 大盘支撑位（贴近强支撑→低吸可积极；破位→谨慎）
+        if (p.contains("大盘")) {
+            val seg = p.substringAfter("大盘").substringBefore("\n")
+            out.add("大盘$seg（贴近强支撑低吸可积极，破位则谨慎）")
+        }
         return if (out.isEmpty()) "—" else out.joinToString("；")
     }
 

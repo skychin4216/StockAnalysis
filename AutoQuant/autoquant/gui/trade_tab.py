@@ -17,7 +17,7 @@ from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QTableWidget,
-    QTableWidgetItem, QPushButton, QHeaderView, QMessageBox, QApplication
+    QTableWidgetItem, QPushButton, QHeaderView, QMessageBox, QApplication, QLabel
 )
 
 # 让 exe 也能 import 到 smalltools/_trade_params.py
@@ -54,6 +54,9 @@ class TradeWorkbenchTab(QWidget):
         self.btn_refresh.setFixedWidth(90)
         self.btn_refresh.clicked.connect(self.refresh)
         top.addWidget(self.btn_refresh)
+        # 大盘支撑位说明（与 APK/PC _market_support 同口径，每日计算）
+        self.market_label = QLabel("大盘支撑：计算中…")
+        top.addWidget(self.market_label)
         top.addStretch()
         root.addLayout(top)
 
@@ -87,11 +90,28 @@ class TradeWorkbenchTab(QWidget):
             self.rows_un = tp.build_rows(False, self.store)
             self._fill(self.table_tt, self.rows_tt, HEAD_TT)
             self._fill(self.table_un, self.rows_un, HEAD_UN)
+            self._refresh_market_label()
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "刷新失败", str(e))
         finally:
             self.btn_refresh.setEnabled(True)
             self.btn_refresh.setText("⟳ 刷新")
+
+    def _refresh_market_label(self):
+        """顶部显示大盘支撑位与偏向（贴近强支撑→低吸可积极；破位→谨慎）。"""
+        try:
+            import _market_support as ms
+            r = ms.current(self.store)
+            if r.get("nearest_support"):
+                self.market_label.setText(
+                    "大盘 %.0f｜最近强支撑 %.0f（%s）距 %.1f%%｜偏向 %+.2f｜%s"
+                    % (r["cur"], r["nearest_support"], r["support_type"],
+                       r["dist_pct"], r["bias"], r.get("trend", "")))
+            else:
+                self.market_label.setText("大盘 %.0f｜下方无支撑（破位）｜偏向 %+.2f"
+                                         % (r["cur"], r["bias"]))
+        except Exception as e:  # noqa: BLE001
+            self.market_label.setText("大盘支撑：—（%s）" % e)
 
     def _fill(self, table, rows, head):
         table.setRowCount(len(rows))
@@ -133,9 +153,45 @@ class TradeWorkbenchTab(QWidget):
 
     # ───────────── 交互 ─────────────
     def _on_item_double_clicked(self, item):
-        """双击「参数」或「备注」列 → 复制全文（与 APK 点按拷贝一致）。"""
+        """双击「参数」或「备注」列 → 复制全文；双击**账户行** → 弹该账户历史做T记录。"""
         if item is None:
             return
         col = item.column()
         if col in (9, 10):
             QApplication.clipboard().setText(item.text() or "")
+            return
+        table = item.tableWidget()
+        row = item.row()
+        rows = self.rows_tt if table is self.table_tt else self.rows_un
+        if 0 <= row < len(rows) and rows[row].get("kind") == "account":
+            self.show_account_history(rows[row]["label"], rows[row].get("codes") or [])
+
+    def show_account_history(self, label, codes):
+        """双击账户行 → 弹出该账户历史做T记录（与 APK 点「成功率」弹历史一致）。"""
+        lines = []
+        win = tot = 0
+        try:
+            import _trade_params as _tp
+            for c in codes:
+                recs = _tp.trade_records(c)
+                for r in recs:
+                    if r.get("status") not in ("CLOSED", None, ""):
+                        continue
+                    pf = r.get("profit") or r.get("pnl") or 0
+                    tot += 1
+                    if (pf or 0) > 0:
+                        win += 1
+                    lines.append("%s %s(%s) %s %s股@%s → 配对%s 盈亏%+.2f"
+                                 % (r.get("tradeDate") or r.get("date") or "",
+                                    r.get("stockName") or "", str(c)[-6:],
+                                    r.get("tradeType") or "T",
+                                    r.get("quantity") or "", r.get("price") or "",
+                                    r.get("pairedPrice") or "", pf or 0))
+        except Exception as e:  # noqa: BLE001
+            lines.append("（读取失败: %s）" % e)
+        rate = ("%.0f%%" % (win * 100.0 / tot)) if tot else "—"
+        box = QMessageBox(self)
+        box.setWindowTitle("%s · 成功率明细" % label)
+        box.setText("%s：已配对 %d 笔，盈利 %d 笔，成功率 %s" % (label, tot, win, rate))
+        box.setDetailedText("\n".join(lines[:300]) if lines else "（暂无已配对记录）")
+        box.exec_()

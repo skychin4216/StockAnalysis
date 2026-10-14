@@ -1,0 +1,112 @@
+# -*- coding: utf-8 -*-
+"""抄底标签页（exe 侧，2026-10-14，与 APK 抄底 tab 同口径）。
+
+四路来源合并：连跌榜(连跌≥8) / 超跌(连跌≥4+段跌≥12%+RSI6≤25+WR10≥80)
+              / ETF低吸(etf_dip) / 埋伏(sector_ambush)
+扫描池 = ETF持仓 ∪ 近一年成交额Top（_hot_sector_pool），不扩全市场。
+每行标注 ETF持有(基金代码) 或 无ETF持有。
+
+计算全部复用 smalltools/_dip_scan.py（与 APK 同口径）。
+"""
+import os
+import sys
+
+from PyQt5.QtCore import Qt
+from PyQt5.QtGui import QColor, QFont
+from PyQt5.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem,
+    QPushButton, QHeaderView, QCheckBox, QMessageBox, QApplication, QLabel
+)
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "smalltools")),
+           os.path.normpath(os.path.join(_HERE, "..", ".."))):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import _dip_scan  # noqa: E402
+
+HEAD = ["来源", "ETF", "名称", "代码", "连跌", "段跌%", "RSI6", "WR10",
+        "成交额(亿)", "低吸", "高抛", "振幅%", "板块", "建议"]
+
+
+class DipTab(QWidget):
+    """抄底工作台（exe）。"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._init_ui()
+        self.refresh()
+
+    def _init_ui(self):
+        root = QVBoxLayout(self)
+
+        top = QHBoxLayout()
+        self.btn_refresh = QPushButton("⟳ 刷新")
+        self.btn_refresh.setFixedWidth(90)
+        self.btn_refresh.clicked.connect(self.refresh)
+        top.addWidget(self.btn_refresh)
+        self.chk_usecase = QCheckBox("含 ETF低吸/埋伏 来源标记（联网，较慢）")
+        top.addWidget(self.chk_usecase)
+        top.addStretch()
+        top.addWidget(QLabel("扫描池 = ETF持仓 ∪ 近一年成交额Top300；短线反弹·持≤3日"))
+        root.addLayout(top)
+
+        self.table = QTableWidget(0, len(HEAD))
+        self.table.setHorizontalHeaderLabels(HEAD)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.table.setWordWrap(False)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.table.itemDoubleClicked.connect(self._on_double_click)
+        root.addWidget(self.table)
+
+    def refresh(self):
+        self.btn_refresh.setEnabled(False)
+        self.btn_refresh.setText("⟳ 扫描中…")
+        QApplication.processEvents()
+        try:
+            rows = _dip_scan.scan(with_usecases=self.chk_usecase.isChecked())
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "扫描失败", str(e))
+            rows = []
+        finally:
+            self.btn_refresh.setEnabled(True)
+            self.btn_refresh.setText("⟳ 刷新")
+        self._fill(rows)
+
+    def _fill(self, rows):
+        self.table.setRowCount(len(rows))
+        for i, r in enumerate(rows):
+            etf = ("✅" + "·".join(r["etf_funds"])) if r["etf_funds"] else "❌无"
+            vals = [
+                "+".join(r["sources"]),
+                etf,
+                r["name"],
+                r["code"],
+                str(r["streak"]),
+                "%.1f" % r["drop"],
+                "%.1f" % r["rsi"],
+                "%.1f" % r["wr"],
+                "%.2f" % r["amt_yi"],
+                r["low"],
+                r["high"],
+                "%.2f" % r["amp"],
+                "·".join(r["sectors"]) if r["sectors"] else "—",
+                r["advice"],
+            ]
+            for c, v in enumerate(vals):
+                it = QTableWidgetItem(v)
+                if c == 1:
+                    it.setForeground(QColor("#2E7D32" if r["etf_funds"] else "#999999"))
+                if c == 5:
+                    it.setForeground(QColor("#D32F2F"))
+                self.table.setItem(i, c, it)
+
+    def _on_double_click(self, item):
+        """双击 ETF/来源 列复制，便于贴到别处核对。"""
+        if item is None:
+            return
+        if item.column() in (0, 1):
+            QApplication.clipboard().setText(item.text() or "")

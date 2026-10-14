@@ -1143,6 +1143,14 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 做T/解套 tab 加载失败(不影响其它页): {_e}")
 
+        # 抄底标签页（2026-10-14 与 APK 同步：连跌榜/超跌/ETF低吸/埋伏 四源合并 + ETF持有标注）
+        try:
+            from autoquant.gui.dip_tab import DipTab
+            self.dip_tab = DipTab()
+            right_panel.addTab(self.dip_tab, "🎯 抄底")
+        except Exception as _e:  # noqa: BLE001
+            print(f"[gui] 抄底 tab 加载失败(不影响其它页): {_e}")
+
         # ETF 低位选股标签页（紧邻实仓/持仓评估；引擎 smalltools/_etf_buy.py v0.3；2026-09-06 与 APK 工作台标题对齐为“ETF”）
         from autoquant.gui.etf_tab import EtfTab
         self.etf_tab = EtfTab()
