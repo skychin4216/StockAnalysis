@@ -5632,6 +5632,10 @@ def _dip_stock_signal(ctx, node, inputs):
         for c in reversed(chgs):
             if c < 0:
                 streak += 1
+            elif abs(c) < 0.01:
+                # 2026-10-14：平盘/停牌日(0.00%)不打断连跌（跳过），否则连跌天数被严重低估
+                # （如光迅科技 09-28/09-29/10-08 均 0.00%，导致连跌被切成 2 天）
+                continue
             else:
                 break
         if streak < streak_req:

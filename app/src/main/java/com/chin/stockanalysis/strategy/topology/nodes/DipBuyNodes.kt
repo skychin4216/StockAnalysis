@@ -136,7 +136,13 @@ class DipStockSignalNode(
             var streak = 0
             for (j in hist.indices.reversed()) {
                 if (streak >= 15) break
-                if ((hist[j].changePct ?: 0.0) < 0) streak++ else break
+                val cp = hist[j].changePct ?: 0.0
+                when {
+                    cp < 0 -> streak++
+                    // 2026-10-14：平盘/停牌日(0.00%)不打断连跌（跳过）
+                    kotlin.math.abs(cp) < 0.01 -> continue
+                    else -> break
+                }
             }
             if (streak < streakReq || streak >= hist.size - 1) continue
             val ck = hist.last().close

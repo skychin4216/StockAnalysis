@@ -116,6 +116,9 @@ class QuantWorkbenchFragment : Fragment() {
     private var statsBtn: TextView? = null
     private var signalBtn: TextView? = null
     private lateinit var signalContainer: FrameLayout
+    /** 2026-10-14 抄底独立入口（mode 8）：跑 dip_buy / dip_buy_deep */
+    private var dipBtn: TextView? = null
+    private lateinit var dipContainer: FrameLayout
     private var tTradeBadgeTv: TextView? = null
     /** 2026-10-13：通知改为内联视图（mode 7），不再跳转全屏 Activity */
     private lateinit var notifContainer: FrameLayout
@@ -187,7 +190,7 @@ class QuantWorkbenchFragment : Fragment() {
         }
     }
 
-    // 2026-10-11 视图模式切换：选股(0) / 做T(1) / 解套(2) / 回测(3) / SSA(4)
+    // 2026-10-11 视图模式切换：选股(0) / 做T(1) / 解套(2) / 回测(3) / SSA(4) / 抄底(8)
     private fun setViewMode(mode: Int) {
         tradeMode = mode
         val showSelect = mode == 0
@@ -198,6 +201,7 @@ class QuantWorkbenchFragment : Fragment() {
         val showStats = mode == 5
         val showSignal = mode == 6
         val showNotif = mode == 7
+        val showDip = mode == 8
         periodTabLayout.visibility = if (showSelect) View.VISIBLE else View.GONE
         periodPager.visibility = if (showSelect) View.VISIBLE else View.GONE
         // 2026-10-13：「🚀一键建仓」仅选股视图显示
@@ -209,6 +213,11 @@ class QuantWorkbenchFragment : Fragment() {
         statsContainer.visibility = if (showStats) View.VISIBLE else View.GONE
         signalContainer.visibility = if (showSignal) View.VISIBLE else View.GONE
         notifContainer.visibility = if (showNotif) View.VISIBLE else View.GONE
+        dipContainer.visibility = if (showDip) View.VISIBLE else View.GONE
+        if (showDip) {
+            dipContainer.removeAllViews()
+            dipContainer.addView(buildDipView())
+        }
         selectBtn?.setBackgroundColor(Color.parseColor(if (showSelect) "#E65100" else "#9E9E9E"))
         tradeBtn?.setBackgroundColor(Color.parseColor(if (showTrade) "#6A1B9A" else "#9E9E9E"))
         unwindBtn?.setBackgroundColor(Color.parseColor(if (showUnwind) "#00838F" else "#9E9E9E"))
@@ -217,6 +226,7 @@ class QuantWorkbenchFragment : Fragment() {
         statsBtn?.setBackgroundColor(Color.parseColor(if (showStats) "#00897B" else "#9E9E9E"))
         signalBtn?.setBackgroundColor(Color.parseColor(if (showSignal) "#EF6C00" else "#9E9E9E"))
         notifBtn?.setBackgroundColor(Color.parseColor(if (showNotif) "#5E35B1" else "#9E9E9E"))
+        dipBtn?.setBackgroundColor(Color.parseColor(if (showDip) "#C62828" else "#9E9E9E"))
         if (showTrade && tradeOpsContainer.childCount == 0) {
             // 2026-10-13：做T tab 用独立 TTradeWorkbenchFragment（列与账户 tab 有差异，改它不影响账户 tab）
             childFragmentManager.beginTransaction()
@@ -340,6 +350,113 @@ class QuantWorkbenchFragment : Fragment() {
         renderExecResults(usecaseId)
         statusTv.text = "点击右上角 ⟳ 刷新，按 大盘→板块→个股 三级门槛生成${if (isTt) "做T" else "解套"}信号并展示结果"
         return root
+    }
+
+    /**
+     * 抄底独立入口（2026-10-14）：跑两条抄底链
+     *  - dip_buy      浅档：连跌≥3 + 缩量 + 前60日热门前35%
+     *  - dip_buy_deep 深档：连跌≥8且缩量，或连跌≥9（免缩量）+ 前60日热门前35%
+     * 结果内联展示（名称/代码/收盘/连跌天数/跌幅/量比 + 离场规则），不再只推通知。
+     */
+    private fun buildDipView(): View {
+        val ctx = requireContext()
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(12))
+            setBackgroundColor(Color.parseColor("#F5F6FA"))
+        }
+        val statusTv = TextView(ctx).apply {
+            textSize = 11f; setTextColor(Color.parseColor("#555555")); setPadding(dp(2), dp(4), 0, dp(6))
+        }
+        val resultsBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val refreshBtn = TextView(ctx).apply {
+            text = "⟳ 刷新"; textSize = 11f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE; cornerRadius = dp(10).toFloat()
+                setColor(Color.parseColor("#C62828"))
+            }
+            setPadding(dp(14), dp(4), dp(14), dp(4)); isClickable = true
+            setOnClickListener { runDip(resultsBox, statusTv) }
+        }
+        val head = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        head.addView(TextView(ctx).apply {
+            text = "抄底（恐慌日 · 热门跌透龙头）"; textSize = 13f; setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#212121"))
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(refreshBtn)
+        root.addView(head)
+        root.addView(statusTv)
+        root.addView(android.widget.ScrollView(ctx).apply { addView(resultsBox) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        runDip(resultsBox, statusTv)
+        return root
+    }
+
+    /** 跑 dip_buy / dip_buy_deep 并渲染（APK 侧 DAG 产出为 org.json）。 */
+    private fun runDip(box: LinearLayout, statusTv: TextView) {
+        val ctx = requireContext()
+        box.removeAllViews()
+        statusTv.text = "执行中…"
+        lifecycleScope.launch(Dispatchers.IO) {
+            val sections = ArrayList<Pair<String, List<String>>>()
+            val chains = listOf(
+                "浅档 dip_buy（连跌≥3+缩量）" to "dip_buy",
+                "深档 dip_buy_deep（连跌≥8+缩量 或 连跌≥9）" to "dip_buy_deep"
+            )
+            for ((title, uc) in chains) {
+                val lines = ArrayList<String>()
+                var headNote = title
+                try {
+                    val res = com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader
+                        .run(uc, java.time.LocalDate.now().toString())
+                    val stages = res.stageOutputs
+                    val gate = stages["n_dip_gate"] as? org.json.JSONObject
+                    val ok = gate?.optBoolean("ok", false) ?: false
+                    headNote = title + if (gate != null) " · ${gate.optString("note", "")}" else ""
+                    if (!ok) {
+                        lines.add("（大盘未触发恐慌门控，今日不出票）")
+                    } else {
+                        val exitStage = stages["n_dip_exit"] as? org.json.JSONObject
+                        val arr = exitStage?.optJSONArray("signal_today")
+                        val ex = exitStage?.optJSONObject("exit")
+                        val tp = ex?.optDouble("tp", 4.0); val sl = ex?.optDouble("sl", -2.5)
+                        val hold = ex?.optInt("hold", 3)
+                        if (arr == null || arr.length() == 0) {
+                            lines.add("（无符合的跌透龙头）")
+                        } else {
+                            for (i in 0 until arr.length()) {
+                                val o = arr.optJSONObject(i) ?: continue
+                                val vr = if (o.isNull("vr")) "—" else "%.2f".format(o.optDouble("vr", 0.0))
+                                lines.add("%s(%s) 收%.2f · 连跌%s天 · 段跌%s%% · 量比%s → 持≤%d日 tp+%.1f%%/sl%.1f%%"
+                                    .format(o.optString("name"), o.optString("code"),
+                                        o.optDouble("close", 0.0), o.optInt("streak", 0),
+                                        o.optDouble("drop_pct", 0.0), vr, hold, tp ?: 4.0, sl ?: -2.5))
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    lines.add("❌ 运行失败: ${e.message?.take(60)}")
+                }
+                sections.add(Pair(headNote, lines))
+            }
+            withContext(Dispatchers.Main) {
+                statusTv.text = "已执行（非恐慌日不出票属正常）"
+                for ((t, lines) in sections) {
+                    box.addView(TextView(ctx).apply {
+                        text = t; textSize = 12f; setTypeface(null, Typeface.BOLD)
+                        setTextColor(Color.parseColor("#C62828")); setPadding(0, dp(8), 0, dp(4))
+                    })
+                    for (l in lines) {
+                        box.addView(TextView(ctx).apply {
+                            text = l; textSize = 11f; setTextColor(Color.parseColor("#333333"))
+                            setPadding(dp(6), dp(4), dp(6), dp(4))
+                            setBackgroundColor(Color.WHITE)
+                        })
+                    }
+                }
+            }
+        }
     }
 
     /** 执行：切到「执行」子页并跑信号，结果直接内联展示（不再只推通知）。 */
@@ -865,6 +982,12 @@ class QuantWorkbenchFragment : Fragment() {
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#00838F")) }
                 isClickable = true; setOnClickListener { setViewMode(2) }
             }.also { unwindBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            // 抄底（圆形，2026-10-14 独立入口：跑 dip_buy / dip_buy_deep 两条抄底链）
+            addView(TextView(requireContext()).apply {
+                text = "抄底"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#C62828")) }
+                isClickable = true; setOnClickListener { setViewMode(8) }
+            }.also { dipBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
             // 回测（圆形）
             addView(TextView(requireContext()).apply {
                 text = "回测"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
@@ -1031,6 +1154,11 @@ class QuantWorkbenchFragment : Fragment() {
         // 2026-10-11 统计 视图容器（默认隐藏，点「统计」切换显示，内联复用 StrategyImportFragment 的「工作台统计」页）
         statsContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
         rootLayout.addView(statsContainer, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        // 2026-10-14 抄底 视图容器（默认隐藏，点「抄底」切换显示，跑 dip_buy / dip_buy_deep）
+        dipContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
+        rootLayout.addView(dipContainer, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         // 2026-10-11 信号 视图容器（默认隐藏，点「信号」切换显示，内联渲染 选股/做T/解套 三类信号）

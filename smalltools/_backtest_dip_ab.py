@@ -33,8 +33,8 @@ XML_PATH = os.path.join(_UC, "dip_buy_pipeline.xml")
 OUT_DIR = os.path.join(os.path.dirname(_HERE), "data")
 
 
-def load_cfgs():
-    root = ET.parse(XML_PATH).getroot()
+def load_cfgs(path=None):
+    root = ET.parse(path or XML_PATH).getroot()
     cfgs = {}
     for node in root.iter("Node"):
         nid = node.get("id")
@@ -75,7 +75,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tag", default="new")
     ap.add_argument("--start", default="2020-01-01")
+    # 2026-10-14：支持指定 pipeline（用于回测深跌档 dip_buy_deep_pipeline.xml）
+    ap.add_argument("--xml", default=XML_PATH,
+                    help="pipeline XML 路径，默认 dip_buy_pipeline.xml")
     args = ap.parse_args()
+
+    xml_path = args.xml
+    if not os.path.isabs(xml_path) and not os.path.isfile(xml_path):
+        xml_path = os.path.join(_UC, xml_path)
+    print("[A/B] pipeline =", xml_path)
 
     print("[A/B] 载入 kline_store …")
     store = _kline_store.load_store()
@@ -83,7 +91,7 @@ def main():
     all_dates = [s["date"] for s in idx_snaps if s["date"] >= args.start]
     print("  交易日锚点 %d 个（%s ~ %s）" % (len(all_dates), all_dates[0], all_dates[-1]))
 
-    cfgs = load_cfgs()
+    cfgs = load_cfgs(xml_path)
     gate_node = type("N", (), {"id": "n_dip_gate", "config": cfgs["n_dip_gate"]})()
     sig_node = type("N", (), {"id": "n_dip_signal", "config": cfgs["n_dip_signal"]})()
     ex = cfgs.get("n_dip_exit", {})
