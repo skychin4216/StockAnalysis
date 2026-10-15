@@ -85,3 +85,26 @@ def get_bars(secid, n=120, force_sc=None):
     if not ent:
         return []
     return (ent.get("snaps") or [])[-n:]
+
+
+def get_intraday_bars(secid, date, n=240):
+    """返回 secid 在 date 的 n 根分钟 bars [{t, price, high, low, vol}] 升序。
+
+    当前未接入历史分钟数据源 → 抛 NotReadyError（与 live_broker 同模式）。
+    接入方式（二选一，切换只改本函数一处）：
+      (a) REALTIME_BROKER=1 且券商 SDK 支持：core.broker_api.qmt_quote.intraday_bars(...)
+      (b) 自建 data/minute_store.json（code+date -> [minute...]），参考 kline_store 模式。
+    回测/实盘统一从此取分钟数据，让 smalltools/_t_intraday_bt.py 等消费方免改。
+    """
+    if REALTIME_BROKER:
+        try:
+            from core.broker_api.qmt_quote import intraday_bars
+            rb = intraday_bars(secid, date, n)
+            if rb:
+                return rb
+        except Exception as e:  # noqa: BLE001
+            print("REALTIME_BROKER 分钟数据失败，回退: %s" % e)
+    from core.broker_api import NotReadyError
+    raise NotReadyError(
+        "历史分钟数据未接入：设置 REALTIME_BROKER=1 走券商分钟源，"
+        "或建 data/minute_store.json 后在此加载。")

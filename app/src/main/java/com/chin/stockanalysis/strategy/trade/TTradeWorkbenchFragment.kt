@@ -83,6 +83,11 @@ class TTradeWorkbenchFragment : Fragment() {
                     }
                 }
             }
+            // 均价预测（日均价做T基础）：T-1 用历史偏置+beta估计当日均价
+            val dayAvgMap = HashMap<String, DayAvgPredictor.V2Anchor?>()
+            for ((_, positions) in byAccount) {
+                for (p in positions) dayAvgMap[p.stockCode] = localDayAvg(p.stockCode)
+            }
             // 参数列补全：本地日K算文档要求的补充指标（MACD/RSI6/WR10/BOLL下轨/风控）+ 大盘支撑位
             val extraMap = HashMap<String, String>()
             val ms = MarketSupport.ofIndex(requireContext())
@@ -90,7 +95,15 @@ class TTradeWorkbenchFragment : Fragment() {
             for ((_, positions) in byAccount) {
                 for (p in positions) {
                     val e = TradeTechExtras.compute(requireContext(), p.stockCode)
-                    extraMap[p.stockCode] = TradeTechExtras.formatFor(true, e, p.turnoverRate) + "\n" + mktNote
+                    var s = TradeTechExtras.formatFor(true, e, p.turnoverRate) + "\n" + mktNote
+                    val da = dayAvgMap[p.stockCode]
+                    if (da != null) {
+                        val cur = p.currentPrice
+                        val z = if (cur > 0) DayAvgPredictor.tZoneV2(da.anchor, da.lo, da.hi, cur, da.regime, lowVol = da.lowVol) else null
+                        s += String.format("\n稳定锚≈%.2f 回归带[%.2f,%.2f] 趋势:%s%s", da.anchor, da.lo, da.hi, da.regime, if (da.lowVol) " 低波不T" else "")
+                        if (z != null) s += String.format(" 现价%.2f→%s(置信%.2f)", cur, z.action, z.conf)
+                    }
+                    extraMap[p.stockCode] = s
                 }
             }
             withContext(Dispatchers.Main) { buildOverview(overviewTable, byAccount, sel, tt, un, rangeMap, extraMap) }
@@ -143,6 +156,27 @@ class TTradeWorkbenchFragment : Fragment() {
                 if (pHigh <= pLow) { pLow = base * 0.98; pHigh = base * 1.02 }
             }
             TRange.of(pLow, pHigh, amp)
+        } catch (_: Exception) { null }
+    }
+
+    /**
+     * 日均价(VWAP代理)预测（做T 基础）。口径同 PC smalltools/_t_avg_pred.py：
+     * 近60日 bias=typAvg/open-1 均值 + 个股对上证 beta，开盘前用末收锚定。
+     * 返回 DayAvgPredictor.PredResult（含 predAvg/beta/conf），供参数列与做T动作展示。
+     */
+    private suspend fun localDayAvg(code: String): DayAvgPredictor.V2Anchor? {
+        return try {
+            val db = StockDatabase.getInstance(requireContext())
+            val snaps = db.dailySnapshotDao().getByCode(code, DayAvgPredictor.LOOKBACK + 5)
+            if (snaps.size < 30) return null
+            val bars = snaps.map { DayAvgPredictor.Bar(it.open, it.high, it.low, it.close, it.volume.toDouble()) }
+            val idx = db.dailySnapshotDao().getByCode("sh000001", DayAvgPredictor.LOOKBACK + 5)
+            val idxRets = ArrayList<Double>()
+            for (i in 1 until idx.size) {
+                val a = idx[i - 1].close; val b = idx[i].close
+                idxRets.add(if (a > 0) b / a - 1.0 else 0.0)
+            }
+            DayAvgPredictor.avgAnchorV2(bars, bars.size - 1, 0.0, idxRets)
         } catch (_: Exception) { null }
     }
 

@@ -117,6 +117,10 @@ def analyze_snaps(snaps, price, cost, qty, vol=None, t_qty_ratio=0.4):
     chg3 = ((last3[-1].get("close", 0) - last3[0].get("close", 0)) / last3[0].get("close", 1) * 100
             if len(last3) >= 2 and last3[0].get("close") else 0.0)
     still_falling = (ma_bear or price_below_ma) and chg3 < 0
+    drop5 = ((closes[-1] - closes[max(0, len(closes) - 6)]) / closes[max(0, len(closes) - 6)]
+             if len(closes) >= 6 else 0.0)
+    recent_low = min(float(b.get("low") or 1e9) for b in w20)
+    near_bottom = price <= recent_low * 1.03  # 处于近20日低点附近(±3%)
 
     signals = []
     min_vol = min(float(b.get("volume") or 0) for b in w20)
@@ -132,11 +136,17 @@ def analyze_snaps(snaps, price, cost, qty, vol=None, t_qty_ratio=0.4):
         signals.append("RSI超卖%.0f" % rsi)
     if bias < -8:
         signals.append("乖离率%.1f%%(超跌)" % bias)
+    rsi_div = False
     if len(closes) >= 12:
         rsi_prev = _rsi(closes[:-5])
         if closes[-1] < closes[-6] and rsi > rsi_prev:
+            rsi_div = True
             signals.append("RSI底背离")
-    bottoming = (not still_falling) and bool(signals)
+    # 止跌判定：近期低点附近 + 强见底信号(地量/见底K线/深超卖/背离) 即判止跌。
+    # 允许在崩盘中触发(恐慌底往往就在崩盘里)，仅剔除单周跌>15%的极端崩盘骗线；
+    # 不再要求「趋势已转好」(那会等反弹后才触发、补在高位)。
+    strong_bottom = low_vol or bull or (rsi < 28) or (bias < -12) or rsi_div
+    bottoming = near_bottom and strong_bottom and drop5 > -0.15
 
     support = max(recent_low, ma10 * 0.99, ma20 * 0.98)
 

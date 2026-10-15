@@ -41,8 +41,11 @@ def _parse_line(line):
             "price": float(f[3]),
             "pre_close": float(f[4]),
             "open": float(f[5]),
+            "volume": float(f[6]) if len(f) > 6 and f[6] else 0.0,      # 成交量(手，当日累计)
+            "amount": float(f[37 - 1]) if len(f) > 36 and f[36] else 0.0,  # 成交额(万元)
             "high": float(f[33]) if len(f) > 33 else 0.0,
             "low": float(f[34]) if len(f) > 34 else 0.0,
+            "turnover": float(f[37]) if len(f) > 37 and f[37] else 0.0,    # 换手率%
             "chg_pct": float(f[32]) if len(f) > 32 and f[32] else 0.0,
             "time": f[30] if len(f) > 30 else "",
         }
