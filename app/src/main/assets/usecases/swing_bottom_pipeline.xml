@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<DagPipeline id="swing_bottom_dag" name="波段底线扫描DAG" description="全池扫描：可预测支撑带(对数回归 floor+BOLL下轨) + 贴下沿 + 支撑上升/走平 -> 未来5日大概率超当前(命中率>=55%闸门)">
+  <NodeList>
+    <Node id="sb_load" name="全池K线载入" module="swing_bottom_load"/>
+    <Node id="sb_compute" name="支撑带+命中率闸门" module="swing_bottom_compute"/>
+    <Node id="sb_output" name="候选输出" module="swing_bottom_output"/>
+  </NodeList>
+  <Links>
+    <Link><SourceNodeId>sb_load</SourceNodeId><TargetNodeId>sb_compute</TargetNodeId></Link>
+    <Link><SourceNodeId>sb_compute</SourceNodeId><TargetNodeId>sb_output</TargetNodeId></Link>
+  </Links>
+</DagPipeline>

@@ -47,6 +47,10 @@ PLAN_DIR = os.path.join(REPO_ROOT, "data", "t_plans")
 
 # 做T单边成本（印花税+佣金+滑点），振幅不足以覆盖则不该做
 COST_PCT = 0.30
+# 2026-10-16 振幅体制统计落地（全池 17.2 万窗口，见 docs/大盘环境与节日统计手册.md §4.9⑩）：
+#   近20日振幅 A20 < 2.5% 的票，未来20日振幅仅 2.62%、只有 25% 的窗口能到 3%
+#   → 空间覆盖不了成本+利润，做T池应直接排除；原阈值只有 0.6%（≈无效）
+MIN_AMP_T = 2.5
 # 情绪档 → (重心平移系数, 宽度缩放)
 MOOD_SCALE = {
     "PANIC":    (-0.45, 1.25),
@@ -83,7 +87,77 @@ def _median(xs):
     return xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2.0
 
 
-def predict_range(snaps, lookback=20, ex_div_gap=None, market_shift=0.0):
+def amp_regime(snaps, lookback=20):
+    """振幅体制判定（2026-10-16 全池实证落地，见 docs/大盘环境与节日统计手册.md §4.9）。
+
+    把「股票当前处于振幅周期的哪一段」量化出来，供做T选票与选股闸门直接用：
+      · A20   近20日振幅中位数（%）
+      · rel   A20 / 过去约250日 A20 中位数（相对自身常态的倍数）
+      · grp   沉寂(低振幅) / 收缩中 / 扩张启动 / 高位活跃 / 常态
+      · zone  价位（低位<= -20%，中位 -20~-5%，高位> -5%；相对近60日高点）
+
+    实证（17.2万窗口，2020-2026，无未来函数）：
+      · 做T空间：A20<1.5%→前向20日振幅仅1.55%（4.4%窗口≥3%）；A20≥7%→7.75%（99.6%）；
+        即 A20<2.5% 基本没有做T空间 → MIN_AMP_T 门槛。
+      · 方向：低位/跌后「扩张启动」最强（20日 +9.05%、胜率62.8%）；
+        「高位活跃」反而负超额（20日 -0.68%、胜率41.1%）→ 只做反T不格局。
+    """
+    if len(snaps) < lookback + 3:
+        return {"grp": "常态", "note": "数据不足，按常态处理", "a20": None, "rel": None,
+                "zone": "未知", "t_ok": True}
+    a20s = []
+    for i in range(lookback - 1, len(snaps)):
+        vals = []
+        for j in range(i - lookback + 2, i + 1):
+            if j < 1:
+                continue
+            pc = float(snaps[j - 1].get("close") or 0)
+            hi = float(snaps[j].get("high") or 0)
+            lo = float(snaps[j].get("low") or 0)
+            if pc > 0 and hi > 0 and lo > 0:
+                vals.append((hi - lo) / pc * 100)
+        if vals:
+            a20s.append(_median(vals))
+    if len(a20s) < 2:
+        return {"grp": "常态", "note": "数据不足，按常态处理", "a20": None, "rel": None,
+                "zone": "未知", "t_ok": True}
+    a20 = a20s[-1]
+    n = len(a20s)
+    idxs = [n - 1 - k * 20 for k in range(13) if n - 1 - k * 20 >= 0]
+    base = _median([a20s[i] for i in idxs]) or 1e-9
+    rel = a20 / base
+    a20p = a20s[n - 21] if n >= 21 else None
+    if rel <= 0.75 and a20 <= 3.0:
+        grp = "沉寂(低振幅)"
+    elif a20p and a20p > 0 and a20 / a20p <= 0.70:
+        grp = "收缩中"
+    elif a20p and a20p > 0 and a20 / a20p >= 1.50 and a20 >= 3.0:
+        grp = "扩张启动"
+    elif rel >= 1.50 and a20 >= 5.0:
+        grp = "高位活跃"
+    else:
+        grp = "常态"
+    hi60 = max((float(b.get("high") or 0) for b in snaps[-60:]), default=0.0)
+    c = float(snaps[-1].get("close") or 0)
+    pos60 = (c / hi60 - 1) * 100 if hi60 else 0.0
+    zone = "低位" if pos60 <= -20 else ("中位" if pos60 <= -5 else "高位")
+    t_ok = a20 >= MIN_AMP_T
+    if grp == "扩张启动" and zone in ("低位", "中位"):
+        note = "%s+%s：主力进场概率高，优先做T（20日 +9.05%%/胜率62.8%%）" % (grp, zone)
+    elif grp == "高位活跃" or (zone == "高位" and rel >= 1.2):
+        note = "%s+%s：多为派发/高潮，只做反T高抛不格局（20日 -0.68%%/胜率41.1%%）" % (grp, zone)
+    elif zone == "高位" and a20 < 2.5:
+        note = "高位+极静：无人问津易阴跌（60日 -5.14%%），做T空间也不足"
+    elif not t_ok:
+        note = "振幅 A20=%.2f%% < %.1f%%：空间不足，不建议做T" % (a20, MIN_AMP_T)
+    else:
+        note = "%s+%s：振幅 %.2f%%（自身常态 %.2f 倍）" % (grp, zone, a20, rel)
+    return {"grp": grp, "rel": round(rel, 2), "a20": round(a20, 2), "zone": zone,
+            "pos60": round(pos60, 1), "t_ok": t_ok, "note": note}
+
+
+def predict_range(snaps, lookback=20, ex_div_gap=None, market_shift=0.0, live=None,
+                  market_bias=0.0, sentiment=0.0, macro_risk=0.0, gap_open=0.0, capital_flow=0.0):
     """T-1 预测次日交易范围（纯历史统计，无未来函数）。
 
     返回 dict：base(昨收) / pred_low / pred_high / amp_pct / up_share / enough
@@ -91,6 +165,14 @@ def predict_range(snaps, lookback=20, ex_div_gap=None, market_shift=0.0):
     ex_div_gap：除权除息日的机械缺口（= 实时今开/kline_store末根昨收 - 1，负值）。
         提供时，最后一根 bar 的前收是被除权抬高的价，改用今开作基准去失真，
         避免除权日振幅被虚假放大、range 失真。
+    live：实时价（盘中传入）。提供时以实时价为中枢展开区间，保证低吸在均价下方、
+        高抛在均价上方（正T：下方买/上方卖），避免末根收盘与实时价脱节时整条带悬浮。
+    market_bias / sentiment / capital_flow / macro_risk：多因子环境偏移（均取 ±1），
+        2026-10-15 用户需求，向后兼容（默认全 0 不影响旧调用）。权重：
+        market_bias 0.6（大盘支撑）> sentiment 0.25（情绪/量能）> capital_flow 0.18（资金流）
+        > macro_risk 0.12（外围/宏观）。合成后与 market_shift 叠加平移中枢。
+    gap_open：今开相对昨收（±，如 -0.01=低开1%）。非对称修正低吸/高抛区间：
+        高开→低吸区间上移、高抛区间更高（偏正T）；低开→反向。
     """
     if len(snaps) < lookback + 2:
         return None
@@ -115,21 +197,50 @@ def predict_range(snaps, lookback=20, ex_div_gap=None, market_shift=0.0):
     amp = _median(amps)
     up = sum(ups) / len(ups)
     base = float(snaps[-1].get("close") or 0)
+    # 2026-10-15：实时价优先作中枢（低吸在均价下方/高抛在上方）
+    if live is not None:
+        try:
+            lv = float(live)
+            if lv > 0:
+                base = lv
+        except (TypeError, ValueError):
+            pass
     if not base:
         return None
     up = min(max(up, 0.15), 0.85)   # 防极端
+    # 多因子环境偏移（2026-10-15 用户需求，向后兼容：默认全 0 不影响旧调用）
+    # market_bias 大盘支撑(±1) / sentiment 情绪(±1) / capital_flow 资金流(±1) / macro_risk 外围(±1)
+    bias = max(-0.6, min(0.6, 0.6 * market_bias + 0.25 * sentiment
+                          + 0.18 * capital_flow + 0.12 * macro_risk))
     # market_shift：大盘连跌→重心下移（防过早接飞刀）；连涨衰竭→下移（防追高）。
     # 量纲同 MOOD_SCALE 的 shift（占振幅比例），由 regime_shift_pct 给出，默认 0。
-    shift = market_shift or 0.0
+    shift = (market_shift or 0.0) + bias
     center = base * (1 + shift * amp / 100)
+    # 今开相对昨收(gap_open, ±) → 非对称修正低吸/高抛区间
+    # 高开：低吸区间上移(更难接)、高抛区间更高；低开反之（偏正T/反T 自适应）。
+    g = max(-0.5, min(0.5, gap_open))
+    lo_f = amp * (1 - up) / 100.0
+    hi_f = amp * up / 100.0
+    if g > 0:
+        pred_low = center * (1 - lo_f * (1 - 0.3 * g))
+        pred_high = center * (1 + hi_f * (1 + 0.5 * g))
+    else:
+        a = -g
+        pred_low = center * (1 - lo_f * (1 + 0.3 * a))
+        pred_high = center * (1 + hi_f * (1 - 0.5 * a))
     return {
         "base": round(base, 3),
-        "pred_low": round(center * (1 - amp * (1 - up) / 100), 3),
-        "pred_high": round(center * (1 + amp * up / 100), 3),
+        "pred_low": round(pred_low, 3),
+        "pred_high": round(pred_high, 3),
         "amp_pct": round(amp, 2),
         "up_share": round(up, 3),
-        "enough": amp >= COST_PCT * 2,   # 振幅至少 2 倍成本才值得做T
+        # 2026-10-16 落地：振幅门槛由「2倍成本(0.6%)」收紧到 MIN_AMP_T(2.5%)，
+        # 实证依据 §4.9⑩ —— A20<2.5% 的票前向振幅仅 2.62%、仅 25% 窗口≥3%，做T赚不到钱。
+        "enough": amp >= max(COST_PCT * 2, MIN_AMP_T),
+        # 注意键名 amp_regime：plan["regime"] 已被「大盘连跌/连涨」占用（build_plan），勿混用
+        "amp_regime": amp_regime(snaps, lookback),
         "market_shift": round(shift, 3),
+        "env_bias": round(bias, 3),
         "asof": str(snaps[-1].get("date") or ""),
     }
 
@@ -559,6 +670,10 @@ def main():
              "✅振幅够" if r["enough"] else "⚠振幅不足(%.2f%%)" % COST_PCT))
     print("  低吸档    " + " / ".join(str(x) for x in r["buy_tiers"]))
     print("  高抛档    " + " / ".join(str(x) for x in r["sell_tiers"]))
+    # 2026-10-16 落地：振幅体制（§4.9）——做T值不值得做、该正T还是反T
+    reg = r.get("amp_regime")
+    if reg:
+        print("  振幅体制  %s · %s" % (reg.get("grp"), reg.get("note") or ""))
 
     rf = r.get("refined")
     if rf:

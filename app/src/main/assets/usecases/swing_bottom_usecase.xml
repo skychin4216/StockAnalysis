@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<usecase id="swing_bottom" name="swing-bottom" category="signal">
+  <description>波段底线扫描：全池找当前贴可预测支撑下沿、且支撑带上升/走平（未来5日收盘大概率超当前）的票，命中率>=55%闸门。exe/apk 共用同一 XML。</description>
+  <steps>
+    <pipeline ref="usecases/swing_bottom_pipeline.xml" name="swing_bottom_dag"/>
+  </steps>
+  <config/>
+</usecase>

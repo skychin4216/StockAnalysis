@@ -396,6 +396,7 @@ class StrategyListFragment : Fragment() {
 
     private fun runSelectedStrategies() {
         val eng = engine ?: return
+        runThreePeriodsAndEtf()   // 选股刷新：自动补跑 短/中/长 三周期 + ETF 选股
         val nowMs = System.currentTimeMillis()
         val selectedDate = browsingDate.toString(); val sectorLabel = currentHotSectors.take(3).joinToString("\u3001").ifEmpty { "全市场" }
         val withinCacheWindow = (nowMs - lastExecTimeMs) < 600_000L
@@ -423,6 +424,24 @@ class StrategyListFragment : Fragment() {
                 }
                 doExecute(eng, db, snapshots, selectedDate, sectorLabel)
             } catch (e: Exception) { withContext(Dispatchers.Main) { scanBtn.isEnabled = true; scanBtn.text = "执行策略"; progressBar.visibility = View.GONE; statusTv.text = "  执行失败: ${e.message}" } }
+        }
+    }
+
+    /** 选股刷新（执行策略）除跑已选策略外，自动补跑 短/中/长 三周期 + ETF 选股（三周期+ETF 共用流水线）。 */
+    private fun runThreePeriodsAndEtf() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val ctx = requireContext()
+                com.chin.stockanalysis.strategy.topology.xml.UseCaseExecution.initLoader(ctx)
+                val ids = listOf("short_term_period", "mid_term_period", "long_term_period", "etf_dip")
+                for (id in ids) {
+                    withContext(Dispatchers.Main) { statusTv.text = "  补充跑 $id ..." }
+                    com.chin.stockanalysis.strategy.topology.xml.UseCaseExecution.runAndSummarize(ctx, id) { _, _ -> }
+                }
+                withContext(Dispatchers.Main) { statusTv.text = "  三周期+ETF 选股已触发" }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { statusTv.text = "  三周期+ETF 触发失败: ${e.message}" }
+            }
         }
     }
 

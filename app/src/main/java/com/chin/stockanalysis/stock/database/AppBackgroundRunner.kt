@@ -860,6 +860,14 @@ object AppBackgroundRunner {
             Log.w(TAG, "做T Pipeline[RealPosition] 失败: ${e.message}")
         }
 
+        // 4.5 缺口做T信号（tt_gap）独立生成并落库（source=TT_GAP），供「信号」视图与通知消费
+        try {
+            com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader.run("tt_gap", today)
+            Log.i(TAG, "缺口做T信号(tt_gap) 已生成")
+        } catch (e: Exception) {
+            Log.w(TAG, "缺口做T信号(tt_gap) 生成失败: ${e.message}")
+        }
+
         // 5. 跟踪已有推荐的价格轨迹（使用 daily snapshot 收盘价）
         val currentPrices = mutableMapOf<String, Double>()
         val snapshots = try { db.dailySnapshotDao().getByDate(today) } catch (_: Exception) { emptyList() }

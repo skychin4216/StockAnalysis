@@ -298,7 +298,6 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             "✏️ 编辑持仓",
             "💰 卖出/减仓",
             "📋 查看交易记录",
-            "🧠 市场记忆设置",
             "🧹 清空持仓",
             "🧹 清空实仓数据 (做T/评估/报告)"
         )
@@ -309,14 +308,26 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                     0 -> showEditRealPositionDialog()
                     1 -> showSellRealPositionDialog()
                     2 -> showTradeHistory()
-                    3 -> showMarketMemoryDialog()
-                    4 -> confirmClearRealPositions()
-                    5 -> onClearClick()
+                    3 -> confirmClearRealPositions()
+                    4 -> onClearClick()
                 }
             }
             .setNegativeButton("关闭", null)
             .show()
     }
+
+    /** 供 HoldingsAccountsFragment 的「📊报告」按钮调用 */
+    fun openReportForAccount() = showReportMenu()
+
+    /**
+     * 2026-10-16：供「我的工作台 → 持仓」内联持仓页调用 —— 直接弹出「📦 持仓管理」菜单
+     * （编辑持仓 / 卖出减仓 / 交易记录 / 清空持仓 / 清空实仓数据），
+     * 使工作台内的账户编辑入口与「选股 → 持仓」页完全一致。
+     */
+    fun openHoldingMenu() = showHoldingMenu()
+
+    /** 账户显示名（供工作台内联页标题展示） */
+    fun accountLabel(): String = accountLabel
 
     /** 清空真实持仓（从 realPositionDao 删除，而非 strategyTradeOrderDao） */
     private fun confirmClearRealPositions() {
@@ -360,6 +371,8 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         // 2026-09-23 用户要求：与三周期用**同一套 UI API** —— 标题字号 / 日志面板 /
         // 按钮行 / 内容滚动区 全部对齐（此前实仓用 18f 标题 + createProgressRow，样式不一致）。
         if (!hideTitle) addTitleRow("📌 $accountLabel")
+        // 2026-10-21：国家队(汇金)ETF 建仓成本参考卡（读 assets/_national_team_cost.json，PC 生成）
+        buildNationalTeamBanner(requireContext())?.let { rootLayout.addView(it); addSeparator() }
         // 2026-10-07：账户级总资金 / 持仓市值 / 仓位占用比 汇总行
         capitalTv = TextView(requireContext()).apply {
             textSize = 12f
@@ -373,6 +386,83 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         addSeparator()
         rootLayout.addView(createContentScrollArea())
         refreshPositions()
+    }
+
+    /**
+     * 国家队(汇金)ETF 持仓成本参考卡：读 assets/_national_team_cost.json（PC 端
+     * smalltools/_national_team_cost.py --json 生成并打包进 assets）。
+     * 展示各宽基 ETF 的主仓成本 / 近期成本 / 当前净值 / 主仓盈亏%，以及各买入批次结论。
+     * 读取失败（无该 asset 或解析异常）时返回 null，调用方自动跳过，不影响持仓页其余功能。
+     */
+    private fun buildNationalTeamBanner(ctx: android.content.Context): LinearLayout? {
+        return try {
+            val rawText = ctx.assets.open("_national_team_cost.json").bufferedReader().use { it.readText() }
+            val j = org.json.JSONObject(rawText)
+            val gen = j.optString("generated", "")
+            val etfs = j.optJSONArray("etfs") ?: org.json.JSONArray()
+            val summary = j.optJSONArray("index_summary") ?: org.json.JSONArray()
+
+            val card = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(12, 8, 12, 8)
+                setBackgroundColor(Color.parseColor("#FFF8E1"))
+            }
+            card.addView(TextView(ctx).apply {
+                text = "🏦 国家队(汇金)ETF持仓成本参考" + if (gen.isNotBlank()) " · $gen" else ""
+                textSize = 12f
+                setTextColor(Color.parseColor("#E65100"))
+                setPadding(0, 0, 0, 4)
+            })
+
+            // 两列网格紧凑展示各 ETF 成本/盈亏
+            val grid = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+            val colL = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val colR = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            for (i in 0 until etfs.length()) {
+                val e = etfs.optJSONObject(i) ?: continue
+                val name = e.optString("name", "?")
+                val main = e.optDouble("main_cost", Double.NaN)
+                val cur = e.optDouble("cur", Double.NaN)
+                val pnl = e.optDouble("main_pnl_pct", Double.NaN)
+                val mc = if (main.isNaN()) "—" else "%.3f".format(main)
+                val cc = if (cur.isNaN()) "—" else "%.3f".format(cur)
+                val pp = if (pnl.isNaN()) "—" else "%+.1f%%".format(pnl)
+                val cell = TextView(ctx).apply {
+                    text = "$name\n主仓 $mc · 现 $cc · $pp"
+                    textSize = 9.5f
+                    setTextColor(Color.parseColor("#5D4037"))
+                    setPadding(0, 2, 0, 2)
+                }
+                if (i % 2 == 0) colL.addView(cell) else colR.addView(cell)
+            }
+            grid.addView(colL); grid.addView(colR)
+            card.addView(grid)
+
+            // 各买入批次结论行（主仓底仓 / 关税坑抄底 / 各 cohort）
+            val sb = StringBuilder()
+            for (i in 0 until summary.length()) {
+                val s = summary.optJSONObject(i) ?: continue
+                sb.append("${s.optString("label", "")}:${s.optString("verdict", "")} ")
+            }
+            if (sb.isNotEmpty()) {
+                card.addView(TextView(ctx).apply {
+                    text = "批次结论：$sb"
+                    textSize = 9.5f
+                    setTextColor(Color.parseColor("#8D6E63"))
+                    setPadding(0, 4, 0, 0)
+                })
+            }
+            card
+        } catch (e: Exception) {
+            android.util.Log.w(TAG, "国家队成本卡读取失败: ${e.message}")
+            null
+        }
     }
 
     /** 实仓的建仓按钮 → 弹出菜单：分析Pipeline / 手动添加 / 截图导入 */
@@ -732,6 +822,8 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         TPlanCache.load(ctx)
         val seen = mutableSetOf<String>()
         val rows = mutableListOf<UnifiedRow>()
+        val dcList = mutableListOf<Triple<String, String, DeadCatResult>>()   // 死猫跳诊断（每只持仓）code,name,dc
+        val curMap = mutableMapOf<String, Double>()                            // 每只持仓实时价（回补点突破提醒）
         for (rp in realPositions) {
             val code = toPrefixedCode(rp.stockCode)
             if (!seen.add(code)) continue
@@ -750,9 +842,9 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         val head = listOf(
             "名称", "代码", "主力成本", "国家队", "机构股", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
             "距60高", "今日", "所属ETF", "做T计划区间", "趋势图谱", "星后形态", "RSI", "MACD", "OBV", "KDJ", "BOLL",
-            "均线粘合", "换手", "量比", "VOL", "趋势", "合同", "市值", "备注"
+            "均线粘合", "换手", "量比", "VOL", "趋势", "合同", "市值", "备注", "死猫跳", "成本"
         )
-        val w = intArrayOf(72, 60, 70, 84, 84, 52, 48, 52, 52, 50, 46, 58, 58, 70, 116, 104, 76, 44, 76, 64, 84, 52, 58, 52, 48, 56, 104, 70, 70, 120)
+        val w = intArrayOf(72, 60, 70, 84, 84, 52, 48, 52, 52, 50, 46, 58, 58, 70, 116, 104, 76, 44, 76, 64, 84, 52, 58, 52, 48, 56, 104, 70, 70, 120, 84, 96)
 
         val scroll = HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = true }
         val table = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -786,6 +878,12 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             21 -> if (v == "粘合") U_UP else U_FLAT   // 均线粘合
             25 -> if (v.contains("↑") || v.contains("上涨")) U_UP
             else if (v.contains("↓") || v.contains("下跌")) U_DOWN else U_FLAT            // 趋势
+            30 -> when (v) {   // 死猫跳诊断列
+                "死猫跳" -> U_UP          // 红=卖出信号
+                "底部" -> U_DOWN          // 绿=持有/加仓
+                "观察" -> 0xFFFF8A65.toInt()
+                else -> U_FLAT
+            }
             else -> U_FLAT
         }
 
@@ -848,9 +946,12 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             val bare = r.code.replace("sh", "", true).replace("sz", "", true).replace("bj", "", true)
             // 主力成本 = 近20日量价加权均价(VWAP20，本地K线估算，口径同 TTradeNotifyCard)；
             // 量比 = 今量 / 近5日均量（本地日线快照）；两者均无需联网。
-            val snaps = try { db.dailySnapshotDao().getByCode(r.code, 20) } catch (_: Exception) { emptyList() }
+            val snaps = try { db.dailySnapshotDao().getByCode(r.code, 60) } catch (_: Exception) { emptyList() }   // 死猫跳需60根日线
             val cost = vwap20(snaps)
             val vr = volumeRatio(snaps)
+            val dc = detectDeadCat(snaps)
+            dcList.add(Triple(r.code, r.name, dc))   // 死猫跳诊断（连跌8-9→弱反弹≤1.5%）
+            curMap[r.code] = cur.toDouble()           // 实时价（回补点突破提醒）
             // 财务(ROE/营收同比/净利同比) 随行拉取（EastMoney F10，秒开模式跳过；与推送表同口径）
             val fin = if (!skipRealtime) try {
                 com.chin.stockanalysis.strategy.data.FactorDataProvider().getFinanceData(r.code)
@@ -890,7 +991,12 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 tech?.dir ?: "—",
                 contract,
                 if (cap > 0) fmtCap(cap) else "—",                           // 市值（实时/持仓估算）
-                note
+                note,
+                dcStatus(dc),                                               // 死猫跳诊断（与个股一一对应列）
+                run {
+                    val trapc = CostMetrics.trappedCost(snaps, cur.toDouble())
+                    "实时价 ${if (cur > 0) "%.2f".format(cur) else "—"}\n主力 ${if (cost > 0) "%.2f".format(cost) else "—"}\n套牢 ${if (trapc != null) "%.2f".format(trapc) else "—"}"
+                }                                                           // 成本列：实时价/主力成本/套牢成本
             )
             val tr = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -906,11 +1012,173 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             setPadding(0, 10, 0, 4)
         })
         container.addView(scroll)
+        // 🐱 死猫跳诊断（每只持仓，本地60日K线；口径同 smalltools/_streak_rebound_bt.detect）
+        val dcHitCnt = dcList.count { it.third.hit }
+        container.addView(TextView(ctx).apply {
+            text = "🐱 死猫跳诊断（连跌8-9天→弱反弹≤1.5%，本地60日K线；命中 $dcHitCnt/${dcList.size}）"
+            textSize = 12f; setTextColor(Color.parseColor("#FF8A65"))
+            setPadding(0, 12, 0, 4)
+        })
+        for ((c, nm, dc) in dcList) container.addView(buildDeadCatCard(ctx, nm, dc, curMap[c] ?: 0.0))
     }
 
     private data class UnifiedRow(
         val code: String, val name: String, val status: String, val pos: RealPositionEntity?
     )
+
+    // ── 死猫跳诊断（连跌8-9天→弱反弹≤1.5%，本地60日K线；口径同 smalltools/_streak_rebound_bt.detect）──
+    private data class DeadCatResult(
+        val hit: Boolean,
+        val streakDays: Int,
+        val reboundDate: String?,
+        val reboundGainPct: Double,
+        val sellPrice: Double,
+        val priorLow: Double,
+        val priorLowDate: String?,
+        val streakStart: String?,
+        val newLow20: Boolean,        // 反弹后是否曾跌破"连跌段最低收盘"(前低)
+        val isBottom: Boolean,        // 前低未破且距弱反弹≥20日 = 底部反转(持有/加仓)
+        val daysSinceRebound: Int,    // 距弱反弹日的交易日数
+        val verdict: String
+    )
+
+    private fun detectDeadCat(snaps: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>): DeadCatResult {
+        val bars = snaps.sortedBy { it.date }
+        if (bars.size < 40) return DeadCatResult(false, 0, null, 0.0, 0.0, 0.0, null, null, false, false, 0, "样本不足(<40)")
+        val n = bars.size
+        val vol = { i: Int -> bars[i].volume.toDouble() }
+        var best: DeadCatResult? = null
+        var i = 9
+        while (i < n) {
+            // 连跌9天（i-8..i）
+            val caseB = (0..8).all { j -> bars[i - j].close < bars[i - j - 1].close }
+            val avgVol = if (i >= 20) (i - 20 until i).sumOf { vol(it) } / 20.0 else 0.0
+            // 连跌8天 + 缩量
+            val caseA = !caseB && (0 until 8).all { j -> bars[i - j].close < bars[i - j - 1].close }
+                    && avgVol > 0 && vol(i) < 0.7 * avgVol
+            if (!caseA && !caseB) { i++; continue }
+            // 向后找第一根阳线（反弹）
+            var rebI: Int? = null
+            for (j in (i + 1) until minOf(i + 1 + 10, n)) {
+                if (bars[j].close > bars[j - 1].close) { rebI = j; break }
+            }
+            if (rebI == null) { i++; continue }
+            val rebGain = (bars[rebI].close - bars[rebI - 1].close) / bars[rebI - 1].close
+            if (!(rebGain > 0 && rebGain <= 0.015)) { i = rebI; continue }   // 仅弱反弹(≤1.5%)
+            // 连跌段最低收盘 = 回补参考价 / 买入参考点
+            val loRange = maxOf(0, i - 9)..i
+            val priorLow = loRange.minOf { bars[it].close }
+            val priorLowDate = bars[loRange.first { bars[it].close == priorLow }].date
+            val streakStart = bars[maxOf(0, i - 9)].date
+            val base = bars[rebI].close
+            // 反弹后是否曾跌破"连跌段最低收盘"(前低)：跌破=下跌中继；未破=疑似/确认底部
+            val after = (rebI + 1 until n)
+            val brokeLow = after.any { bars[it].close < priorLow }
+            val daysSince = n - 1 - rebI
+            val verdict = when {
+                brokeLow -> "下跌中继·弱反弹=减仓/做T卖出"
+                daysSince >= 20 -> "底部反转·前低未破=持有/加仓信号"
+                else -> "弱反弹后前低未破·观察(疑似底部)"
+            }
+            best = DeadCatResult(
+                hit = true, streakDays = if (caseB) 9 else 8,
+                reboundDate = bars[rebI].date, reboundGainPct = rebGain * 100,
+                sellPrice = base, priorLow = priorLow, priorLowDate = priorLowDate,
+                streakStart = streakStart, newLow20 = brokeLow,
+                isBottom = !brokeLow && daysSince >= 20, daysSinceRebound = daysSince,
+                verdict = verdict
+            )
+            i = rebI
+        }
+        return best ?: DeadCatResult(false, 0, null, 0.0, 0.0, 0.0, null, null, false, false, 0, "未命中(近60日无连跌8-9+弱反弹)")
+    }
+
+    /** 死猫跳诊断 → 账户表「死猫跳」列短状态（与个股一一对应）。 */
+    private fun dcStatus(dc: DeadCatResult): String = when {
+        !dc.hit -> "—"
+        dc.isBottom -> "底部"
+        dc.newLow20 -> "死猫跳"
+        else -> "观察"
+    }
+
+    /** 回补点接实时价：破前低=突破提醒，否则显示距前低百分比。 */
+    private fun rebuyLine(priorLow: Double, curPx: Double, brokeLabel: String, pendingLabel: String): String =
+        if (curPx <= priorLow) brokeLabel else pendingLabel
+
+    private fun buildDeadCatCard(ctx: android.content.Context, name: String, dc: DeadCatResult, curPx: Double): LinearLayout {
+        val isObs = dc.hit && !dc.newLow20 && !dc.isBottom   // 弱反弹但前低暂未破、时间不足
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12, 8, 12, 8)
+            setBackgroundColor(when {
+                dc.isBottom -> 0xFF10261A.toInt()      // 底部：深绿
+                dc.hit -> 0xFF33231E.toInt()           // 死猫跳：红褐
+                else -> 0xFF161B22.toInt()             // 未命中：灰
+            })
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(0, 6, 0, 6) }
+        }
+        val title = (when {
+            dc.isBottom -> "🟢 底部反转 · $name"
+            dc.hit -> "🐱 死猫跳命中 · $name"
+            else -> "🐱 死猫跳诊断 · $name：未命中"
+        }) + if (curPx > 0) " · 实时价 ${"%.2f".format(curPx)}" else " · 实时价缺失"
+        card.addView(TextView(ctx).apply {
+            text = title
+            textSize = 12f
+            setTextColor(when {
+                dc.isBottom -> 0xFF34C759.toInt()
+                dc.hit -> 0xFFFF8A65.toInt()
+                else -> 0xFF8A8F98.toInt()
+            })
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(0, 0, 0, 4)
+        })
+        if (dc.hit) {
+            val b = StringBuilder()
+            when {
+                dc.isBottom -> {
+                    b.append("连跌${dc.streakDays}天 → 弱反弹 ${dc.reboundDate} +${"%.2f".format(dc.reboundGainPct)}%\n")
+                    b.append("前低 ${dc.priorLowDate} ${"%.2f".format(dc.priorLow)} 至今未破（已${dc.daysSinceRebound}日）\n")
+                    b.append("结论: ${dc.verdict}（历史同类20日 +20.8% / 胜率100%，非死猫跳）\n")
+                    b.append("操作: 持有或逢调仓低吸，勿在弱反弹日割肉")
+                }
+                isObs -> {
+                    b.append("连跌${dc.streakDays}天 → 弱反弹 ${dc.reboundDate} +${"%.2f".format(dc.reboundGainPct)}%（前低暂未破，已${dc.daysSinceRebound}日）\n")
+                    b.append("结论: ${dc.verdict} —— 若20日内不破前低 ${"%.2f".format(dc.priorLow)} 则转为底部信号\n")
+                    b.append("操作: 暂持观察，破前低则减仓/做T卖出\n")
+                    if (curPx > 0) b.append(rebuyLine(dc.priorLow, curPx,
+                        "🔔 已破前低 → 转下跌中继，减仓/做T卖出",
+                        "现价 ${"%.2f".format(curPx)}，前低未破（距回补 ${"%.2f".format((curPx - dc.priorLow) / dc.priorLow * 100)}%）"))
+                }
+                else -> {
+                    b.append("连跌${dc.streakDays}天 → 弱反弹 ${dc.reboundDate} +${"%.2f".format(dc.reboundGainPct)}% ＝ 减仓/做T卖出信号\n")
+                    b.append("买入参考: 连跌起点 ${dc.streakStart} / 前低 ${dc.priorLowDate} ${"%.2f".format(dc.priorLow)}\n")
+                    b.append("卖出点: 弱反弹日 ${dc.reboundDate} 收盘 ${"%.2f".format(dc.sellPrice)}\n")
+                    b.append("回补点: 破前低 ${"%.2f".format(dc.priorLow)}（历史90%概率20日内破 → 卖出后等此处回补）\n")
+                    b.append("结论: ${dc.verdict}\n")
+                    if (curPx > 0) b.append(rebuyLine(dc.priorLow, curPx,
+                        "🔔 已破前低 → 回补点已到（现价 ${"%.2f".format(curPx)} ≤ 前低 ${"%.2f".format(dc.priorLow)}），可买回/加仓",
+                        "回补进度: 现价 ${"%.2f".format(curPx)}，距前低还差 ${"%.2f".format((curPx - dc.priorLow) / dc.priorLow * 100)}%"))
+                }
+            }
+            card.addView(TextView(ctx).apply {
+                text = b.toString(); textSize = 11.5f
+                setTextColor(if (dc.isBottom) 0xFFB9F6CA.toInt() else 0xFFE6EDF3.toInt())
+                setPadding(0, 2, 0, 2)
+            })
+        } else {
+            card.addView(TextView(ctx).apply {
+                text = if (curPx > 0) "实时价 ${"%.2f".format(curPx)} · 当前未命中死猫跳，回补点跟踪待命中后启用"
+                      else "（无实时价，回补点跟踪不可用）"
+                textSize = 11f
+                setTextColor(0xFF8A8F98.toInt())
+                setPadding(0, 2, 0, 2)
+            })
+        }
+        return card
+    }
 
     /** 市值格式化：元 → 亿/万 */
     private fun fmtCap(v: Double): String = when {

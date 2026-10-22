@@ -1185,6 +1185,11 @@ class MainWindow(QMainWindow):
         # 回测与拟合标签页（合并原「四周期回测」+「回溯拟合」：
         # 子页1 参数评估=固定参数逐日回放（含昨日验证）；子页2 滚动拟合=样本外滚动调参）
         right_panel.addTab(self._build_bt_wf_tab(), "🔬 回测与拟合")
+
+        # 工作台统一回测标签页（对应 APK 我的工作台 回测能力，封装 smalltools/_workbench.py 四策略）
+        from autoquant.gui.workbench_tab import WorkbenchBacktestTab
+        self.workbench_tab = WorkbenchBacktestTab()
+        right_panel.addTab(self.workbench_tab, "🧰 工作台回测")
         
         main_layout.addWidget(right_panel, 1)
         

@@ -43,6 +43,8 @@
     <string name="tab_short">短線</string>
     <string name="tab_mid">中線</string>
     <string name="tab_long">長線</string>
+    <string name="tab_etf">ETF</string>
+    <string name="tab_fund">基金</string>
     <string name="tab_real">實倉</string>
     <string name="tab_stock_picking">量化</string>
     <string name="tab_strategy">策略</string>

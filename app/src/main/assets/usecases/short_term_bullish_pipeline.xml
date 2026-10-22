@@ -64,6 +64,10 @@
         <param name="lowPriceMax" value="10.0" />
         <param name="leaderTopK" value="5" />
         <param name="leaderBonus" value="3.0" />
+        <param name="deadCatEnabled" value="true" />
+        <param name="deadCatPenalty" value="-8.0" />
+        <param name="deadCatWeakMax" value="0.015" />
+        <param name="deadCatMaxGap" value="5" />
       </config>
     </Node>
 

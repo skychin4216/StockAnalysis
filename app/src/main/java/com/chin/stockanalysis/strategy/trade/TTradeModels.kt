@@ -263,6 +263,17 @@ interface TTradeRecommendationDao {
 
     @Query("DELETE FROM t_trade_recommendations WHERE period_type = :periodType")
     suspend fun deleteByPeriod(periodType: String)
+
+    /** 取某来源的全部推荐（如 source="TT_GAP" 的缺口做T信号）。 */
+    @Query("SELECT * FROM t_trade_recommendations WHERE source = :source ORDER BY trade_date DESC, created_at DESC")
+    suspend fun getBySource(source: String): List<TTradeRecommendationEntity>
+
+    /** 清空某来源的全部推荐（tt_gap 每日覆盖前调用）。 */
+    @Query("DELETE FROM t_trade_recommendations WHERE source = :source")
+    suspend fun deleteBySource(source: String)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(recommendations: List<TTradeRecommendationEntity>)
 }
 
 /** 推荐结果统计（DAO 查询返回行） */

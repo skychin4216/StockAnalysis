@@ -524,8 +524,9 @@ def _tt_slot_scale(now=None):
         return 1.0, '盘中'
     return 0.9, '盘后/非交易时段(次日计划)'
 
-def _tt_predict_tiers(full, asof, snaps):
-    """次日做T范围 + 大盘regime提示（2026-10-12：range 已按大盘连跌/连涨平移）。"""
+def _tt_predict_tiers(full, asof, snaps, current=None):
+    """次日做T范围 + 大盘regime提示（2026-10-12：range 已按大盘连跌/连涨平移）。
+    current：实时价（盘中传入），使区间中枢锚定实时价（低吸在均价下方/高抛在上方）。"""
     regime_str = ""
     try:
         from _t_range import predict_range, market_streak, regime_shift_pct
@@ -540,7 +541,7 @@ def _tt_predict_tiers(full, asof, snaps):
                     regime_str = "大盘连涨%d天→防追高" % ms["up_streak"]
         except Exception:
             pass
-        pr = predict_range(snaps, market_shift=shift)
+        pr = predict_range(snaps, market_shift=shift, live=current)
         if pr and pr.get('pred_high', 0) > pr.get('pred_low', 0):
             return (pr['pred_low'], pr['pred_high'], pr.get('amp_pct', 0.0),
                     pr.get('buy_tiers', []), pr.get('sell_tiers', []), regime_str)
@@ -883,7 +884,7 @@ def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
             action = '正T(低吸高抛·先买后卖)'
         else:
             action = '反T(高抛低吸·先卖后买)'
-    lo, hi, amp, buy_tiers, sell_tiers, regime_str = _tt_predict_tiers(_tt_full(code), asof, snaps)
+    lo, hi, amp, buy_tiers, sell_tiers, regime_str = _tt_predict_tiers(_tt_full(code), asof, snaps, current=extra.get('rt_current'))
     pname = patterns[0]['patternName'] if patterns else ''
     note = '机构意图:' + _cn_intent(intent) + '(' + reason + '); K线:' + (pname or '无')
     if regime_str:

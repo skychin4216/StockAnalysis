@@ -50,6 +50,12 @@ for _p in (_HERE, _SMALLTOOLS_DIR):
     if os.path.isdir(_p) and _p not in sys.path:
         sys.path.insert(0, _p)
 
+# 死猫跳（下跌中继）实时检测器：连跌8-9天后弱反弹=选股风险信号（回测见 _streak_rebound_bt.py）
+try:
+    from _dead_cat import current_state as _dc_current_state
+except Exception:
+    _dc_current_state = None
+
 
 def _st(name):
     """加载 smalltools 顶层模块（smalltools 目录无 __init__.py，按顶层包导入）。"""
@@ -718,12 +724,91 @@ def _signal_merge(ctx, node, inputs):
     return scored
 
 
+def _sb_norm_code(code):
+    s = str(code).strip().lower()
+    if s.startswith(("sh", "sz", "bj")):
+        return s
+    if "." in s:
+        num, suf = s.split(".", 1)
+        return {"sh": "sh", "sz": "sz", "bj": "bj"}.get(suf, "sz") + num
+    return s
+
+
+_SB_FOCUS_MEMO = {}
+
+
+def _sb_load_focus():
+    """读 data/user_focus_sectors.json（用户当前侧重的板块，可随时间改），按 mtime 缓存。"""
+    global _SB_FOCUS_MEMO
+    path = os.path.normpath(os.path.join(_REPO_ROOT, "data", "user_focus_sectors.json"))
+    try:
+        mt = os.path.getmtime(path)
+    except OSError:
+        return {}
+    if _SB_FOCUS_MEMO.get("path") == path and _SB_FOCUS_MEMO.get("mt") == mt and _SB_FOCUS_MEMO.get("data") is not None:
+        return _SB_FOCUS_MEMO["data"]
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return {}
+    _SB_FOCUS_MEMO = {"path": path, "mt": mt, "data": data}
+    return data
+
+
 @register("sector_boost", "bounce_reversal")
 def _sector_boost(ctx, node, inputs):
-    """板块加权/跌后反弹：sector 数据回测中缺省，保持原序。"""
+    """板块加权（2026-10-22 接入）：读 data/user_focus_sectors.json 的 focus 分组，
+    对 n_merge 中命中板块/个股的 (cid, score) 加 bonus 后重排，stage 到 n_boost。
+    这样「随时间侧重的板块」只需改这一个 data 文件即可动态生效。"""
     scored = ctx.get("n_merge") or []
-    ctx.stage("n_boost", scored)
-    return scored
+    data = _sb_load_focus()
+    if not data or not scored:
+        ctx.stage("n_boost", scored)
+        return scored
+    code_bonus = {}
+    kw_bonus = []
+    groups = data.get("focus") or []
+    if groups:
+        for g in groups:
+            b = float(g.get("bonus", 0) or 0)
+            if b <= 0:
+                continue
+            for st in (g.get("stocks") or []):
+                k = _sb_norm_code(st)
+                code_bonus[k] = max(code_bonus.get(k, 0), b)
+            for kw in (g.get("sectors") or []):
+                kw_bonus.append((kw, b))
+    else:
+        b = float(data.get("bonus", 6) or 6)
+        for st in (data.get("stocks") or []):
+            k = _sb_norm_code(st)
+            code_bonus[k] = max(code_bonus.get(k, 0), b)
+        for kw in (data.get("sectors") or []):
+            kw_bonus.append((kw, b))
+    if not code_bonus and not kw_bonus:
+        ctx.stage("n_boost", scored)
+        return scored
+    try:
+        from _industry_map import build_industry
+        IND = build_industry()
+    except Exception:
+        IND = {}
+    out = []
+    for cid, sc in scored:
+        bonus = 0.0
+        k = _sb_norm_code(cid)
+        if k in code_bonus:
+            bonus = max(bonus, code_bonus[k])
+        nm = IND.get(k, "")
+        if nm:
+            for kw, b in kw_bonus:
+                if kw in nm:
+                    bonus = max(bonus, b)
+        out.append((cid, sc + bonus))
+    out.sort(key=lambda x: -x[1])
+    ctx.stage("n_boost", out)
+    return out
 
 
 # ──────────────────────────────────────────────────────────────────────────
@@ -877,6 +962,16 @@ def _volume_price_factor(ctx, node, inputs):
             if full_boost and cur <= low_max and idx < leader_topk:
                 delta += leader_bonus
                 tags.append("低价龙头+%.1f" % leader_bonus)
+            # ── 死猫跳惩罚：连跌8-9天后弱反弹=下跌中继（回测 fwd+10 胜率仅42.9%、20日新低90.8%）──
+            dc_on = str(g("deadCatEnabled", "true")).lower() == "true"
+            if dc_on and _dc_current_state is not None:
+                dc_pen = float(g("deadCatPenalty", -8.0))
+                if dc_pen != 0.0:
+                    dc_st = _dc_current_state(snaps, weak_max=float(g("deadCatWeakMax", 0.015)),
+                                              max_gap=int(g("deadCatMaxGap", 5)))
+                    if dc_st.get("hit"):
+                        delta += dc_pen
+                        tags.append("死猫跳%s跌%.0f%%%.1f" % (dc_st["case"], dc_st["drop"] * 100, dc_pen))
         if delta != 0.0:
             det[cid] = tags
         out.append((cid, min(100.0, sc + delta)))
@@ -6531,7 +6626,7 @@ def _fund_flow_level(ctx, node, inputs):
 
 @register("sector_ambush_signal")
 def _sector_ambush_signal(ctx, node, inputs):
-    """「2~3连阳 + 多头趋势 + 主力埋伏」扫描（universe=hot_sector|etf，2026-09-17）。
+    """「2~3连阳 + 多头趋势 + 主力埋伏」扫描（universe=hot_sector|etf|cyclical，2026-09-17）。
 
     hot_sector（默认）：hot_sector_config 板块热度 Top5 → 成分股；
     etf：全部行业/主题 ETF 前五重仓股（data/_etf_holdings.json，与 etf_industry_scan
@@ -6563,6 +6658,12 @@ def _sector_ambush_signal(ctx, node, inputs):
     if universe == "etf":
         return _etf_ambush_scan(ctx, node, p, cfg, cache,
                                 top_sectors, scan_cap, top_n, lookback)
+
+    if universe == "cyclical":
+        # 周期股低位 + 主力悄咪咪建仓埋伏（资金流入榜）；逻辑见 _cyc_ambush_compute
+        cyc_cfg = {"take": top_n, "maxSectors": inflow_sectors,
+                   "perSector": int(cfg.get("perSector", 25))}
+        return _cyc_ambush_compute(ctx, cyc_cfg)
 
     hs = _load_hot_sector_config()
     if not hs:
@@ -6676,6 +6777,20 @@ def _sector_ambush_signal(ctx, node, inputs):
 
 
 # ══════════════════════════════════════════════════════════════════════════
+@register("sector_ambush_hot")
+def _sector_ambush_hot(ctx, node, inputs):
+    """热门板块埋伏（动量榜）独立 usecase —— 与 APK sector_ambush_hot_usecase.xml 同参同源。"""
+    node.config = dict(node.config or {}); node.config["universe"] = "hot_sector"
+    return _sector_ambush_signal(ctx, node, inputs)
+
+
+@register("sector_ambush_cyclical")
+def _sector_ambush_cyclical(ctx, node, inputs):
+    """周期股埋伏（资金流入榜）独立 usecase —— 与 APK sector_ambush_cyclical_usecase.xml 同参同源。"""
+    node.config = dict(node.config or {}); node.config["universe"] = "cyclical"
+    return _sector_ambush_signal(ctx, node, inputs)
+
+
 #  ETF 三个独立 usecase 引擎节点（2026-09-12）
 #    ① etf_holdings_rank   ETF 持股 top5（前五重仓覆盖矩阵）
 #    ② etf_industry_scan   ETF 全行业扫描（行业ETF→前五重仓→低吸打分 topN）
@@ -8066,6 +8181,27 @@ def _register_vp_gate():
 
 
 VP_GATE_REGISTERED = _register_vp_gate()
+
+
+def _register_swing_bottom():
+    # 波段底线扫描（swing_bottom，2026-10-22）：算法实现见 smalltools/_swing_bottom.py（四大功能单一事实源）
+    try:
+        from _swing_bottom import _n_sb_load, _n_sb_compute, _n_sb_output
+        @register("swing_bottom_load")
+        def _sb_load(ctx, node, inputs):
+            return _n_sb_load(ctx, node, inputs)
+        @register("swing_bottom_compute")
+        def _sb_compute(ctx, node, inputs):
+            return _n_sb_compute(ctx, node, inputs)
+        @register("swing_bottom_output")
+        def _sb_output(ctx, node, inputs):
+            return _n_sb_output(ctx, node, inputs)
+        return True
+    except Exception as _e:  # noqa: BLE001
+        return False
+
+
+SB_REGISTERED = _register_swing_bottom()
 
 
 if __name__ == "__main__":

@@ -15,12 +15,12 @@ import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.FrameLayout
 import android.widget.TableLayout
 import android.widget.TableRow
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.data.EtfCacheSync
@@ -58,24 +58,13 @@ import java.util.Locale
  * 口径对齐 PC smalltools/_technicals.py rich_tag —— 与推送选股表同一套判断语言。
  */
 @SuppressLint("SetTextI18n")
-class EtfDipFragment : QuantFragmentBase() {
+class EtfDipFragment : Fragment() {
 
     private lateinit var gateLabel: TextView
     private lateinit var statusLabel: TextView
     private lateinit var sigTable: TableLayout
+    private lateinit var watchTable: TableLayout
     private lateinit var footLabel: TextView
-
-    /** 埋伏三策略输出表（在「今日可低吸信号/接近低吸区」之后单独显示，2026-10-11） */
-    private lateinit var ambushHotTable: TableLayout   // 热门板块
-    private lateinit var ambushEtfTable: TableLayout   // ETF全景
-    private lateinit var ambushCycTable: TableLayout   // 周期埋伏
-    /** 埋伏输出表头（热门/ETF/周期三路同口径：扫描节点输出的 signal_today / rows 字段） */
-    private val ambushColHead = listOf("名称", "代码", "板块", "连阳", "量比", "距60高%", "OBV", "洗盘", "评分", "收盘")
-    private val ambushColW = intArrayOf(88, 78, 72, 44, 50, 66, 52, 50, 50, 62)
-
-    /** etf_dip 完整运行结果的 stageOutputs（含埋伏三扫描 n_sector_ambush/n_etf_ambush/n_cyclical_ambush），
-        refreshAmbushViews 直接读它，避免重复跑 3 个独立 ambush usecase（2026-10-11 合并重复计算）。 */
-    private var lastEtfDipStages: Map<String, Any?>? = null
 
     /** 表头与列宽（dp）—— 与推送选股表同语言：技术假设列 SAR/MACD/OBV/多日跌后形态 */
     private val colHead = listOf("名称", "代码", "收盘", "回撤60%", "RSI6", "SAR", "MACD", "OBV", "跌后K形态", "趋势图", "状态")
@@ -97,7 +86,7 @@ class EtfDipFragment : QuantFragmentBase() {
     private lateinit var logPanelScroll: ScrollView
     private lateinit var logPanelText: TextView
     private lateinit var logBusySpinner: android.widget.ProgressBar
-    private var etfLogExpanded = false
+    private var logExpanded = false
     /** 日志缓冲（最多 300 行），渲染/写入均持锁，节点行 key = pipeline::node 原位替换 */
     private val logLines = ArrayDeque<String>()
     private val logNodeKeys = HashMap<String, Int>()
@@ -113,29 +102,36 @@ class EtfDipFragment : QuantFragmentBase() {
 
     private data class LocalOutcome(val payloadJson: String?, val error: String?)
 
-    // 2026-10-11：改为继承 QuantFragmentBase，直接复用基类 createButtonRow()（建仓/Pipeline/买卖评估/持仓/报告
-    // 与三周期完全一致）；4 个 handler 重写指向 ETF 自有实现，建仓走本页 etf_dip 引擎。
-    override fun buildUI() {
+    override fun onCreateView(inflater: android.view.LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val ctx = requireContext()
-        rootLayout.setBackgroundColor(Color.parseColor("#0E1116"))
-        rootLayout.setPadding(dp(12), dp(8), dp(12), dp(12))
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(12))
+            setBackgroundColor(Color.parseColor("#0E1116"))
+        }
 
-        addTitleRow("📉 ETF 低吸建仓（变盘向好找最热板块深跌龙头）", textSize = 18f, textColor = "#E6EDF3")
+        // 2026-09-11：原「ETF 低位低吸 + 刷新」顶栏整行删除（用户口径：不要这一行 view）；
+        // 刷新入口保留在下方按钮行的「📈选股」处（同调 refresh()）。
 
-        // 标准按钮行（与三周期完全一致：建仓/Pipeline/买卖评估/持仓/报告）
-        rootLayout.addView(createButtonRow())
+        // ── 入口按钮行（移植自三周期 QuantFragmentBase.createButtonRow，同配色/同权重）──
+        // 📈选股 | 🔀Pipeline | 💰买卖评估 ▾ | 📦持仓 | 📊报告
+        root.addView(buildButtonRow())
 
-        // 可折叠执行日志面板（建仓后实时显示节点进度）
-        rootLayout.addView(etfCreateExecLogPanel())
+        // 2026-10-21：国家队(汇金)ETF 持仓成本参考卡（读 assets/_national_team_cost.json，深色主题）
+        buildNationalTeamBannerDark(ctx)?.let { root.addView(it) }
+
+        // ── 可折叠执行日志面板（点 📈选股 后实时显示同步/执行/结果；点头部可收起/展开）──
+        root.addView(createExecLogPanel())
 
         gateLabel = TextView(ctx).apply {
             textSize = 14f
             setTypeface(typeface, Typeface.BOLD)
             setPadding(dp(8), dp(4), dp(8), dp(4))
-            // 正常门控已上移到工作台公共行（「🚀 一键建仓」同行小字），本页横幅仅供异常态，默认隐藏。
+            // 正常门控已上移到工作台公共行（「🚀 一键建仓」同行小字），本页横幅仅供异常态，
+            // 故默认隐藏，避免出现一行空白占位。
             visibility = View.GONE
         }
-        rootLayout.addView(gateLabel, LinearLayout.LayoutParams(
+        root.addView(gateLabel, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         statusLabel = TextView(ctx).apply {
@@ -143,98 +139,28 @@ class EtfDipFragment : QuantFragmentBase() {
             setTextColor(Color.parseColor("#9E9E9E"))
             setPadding(dp(4), dp(2), dp(4), dp(6))
         }
-        rootLayout.addView(statusLabel)
+        root.addView(statusLabel)
 
-        // 初始化基类 positionContainer（本页改用 Tab 切换，不直接堆叠到 scroll）
-        createContentScrollArea()
+        val scroll = ScrollView(ctx).apply { isFillViewport = true }
+        val body = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(body)
+        root.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        // ── ETF 页内切换 Tab：ETF / ETF全景 / 低吸信号 / 热门埋伏 / 周期埋伏 ──
-        val tabLayout = com.google.android.material.tabs.TabLayout(ctx).apply {
-            tabMode = com.google.android.material.tabs.TabLayout.MODE_SCROLLABLE
-            setBackgroundColor(Color.parseColor("#161B22"))
-            setTabTextColors(Color.parseColor("#8A8F98"), Color.parseColor("#E6EDF3"))
-            setSelectedTabIndicatorColor(Color.parseColor("#58A6FF"))
-        }
-        val tabTitles = listOf("ETF", "ETF全景", "低吸信号", "热门埋伏", "周期埋伏")
-        tabTitles.forEach { tabLayout.addTab(tabLayout.newTab().setText(it)) }
-        rootLayout.addView(tabLayout)
-
-        val contentFrame = FrameLayout(ctx).apply { setBackgroundColor(Color.parseColor("#0E1116")) }
-        rootLayout.addView(contentFrame, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-
-        val tabScrolls = mutableListOf<ScrollView>()
-        fun newTabPage(): LinearLayout {
-            val page = LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(4), dp(4), dp(4), dp(4))
-            }
-            val scroll = ScrollView(ctx).apply { isFillViewport = true; addView(page) }
-            tabScrolls.add(scroll)
-            return page
-        }
-
-        // Tab 0: ETF 选股思路实验室（内嵌，不再全屏跳转）
-        val etfLabView = EtfStrategyLabPanel.buildView(this)
-        // Tab 1: ETF全景埋伏
-        newTabPage().also {
-            it.addView(sectionTitle(ctx, "🌐 ETF全景埋伏输出（etf_dip · n_etf_ambush）"))
-            ambushEtfTable = buildAmbushTable(it)
-        }
-        // Tab 2: 低吸信号（合并接近低吸区，watch 已并入 dip）
-        newTabPage().also {
-            it.addView(sectionTitle(ctx, "今日可低吸信号（含接近低吸区，一并展示）"))
-            sigTable = buildScrollTable(it)
-        }
-        // Tab 3: 热门板块埋伏
-        newTabPage().also {
-            it.addView(sectionTitle(ctx, "🔥 热门板块埋伏输出（etf_dip · n_sector_ambush）"))
-            ambushHotTable = buildAmbushTable(it)
-        }
-        // Tab 4: 周期埋伏
-        newTabPage().also {
-            it.addView(sectionTitle(ctx, "🔄 周期埋伏输出（etf_dip · n_cyclical_ambush）"))
-            ambushCycTable = buildAmbushTable(it)
-        }
-
-        val tabViews = listOf<View>(etfLabView, tabScrolls[0], tabScrolls[1], tabScrolls[2], tabScrolls[3])
-        fun showTab(i: Int) {
-            contentFrame.removeAllViews()
-            contentFrame.addView(tabViews[i], FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        }
-        tabLayout.addOnTabSelectedListener(object : com.google.android.material.tabs.TabLayout.OnTabSelectedListener {
-            override fun onTabSelected(tab: com.google.android.material.tabs.TabLayout.Tab) { showTab(tab.position) }
-            override fun onTabUnselected(tab: com.google.android.material.tabs.TabLayout.Tab) {}
-            override fun onTabReselected(tab: com.google.android.material.tabs.TabLayout.Tab) {}
-        })
-        showTab(0)
+        body.addView(sectionTitle(ctx, "今日可低吸信号（次日开盘可买）"))
+        sigTable = buildScrollTable(body)
+        body.addView(sectionTitle(ctx, "接近低吸区观察池（提前跟踪）"))
+        watchTable = buildScrollTable(body)
 
         footLabel = TextView(ctx).apply {
             textSize = 11f
             setTextColor(Color.parseColor("#8A8F98"))
             setPadding(dp(4), dp(8), dp(4), dp(4))
         }
-        rootLayout.addView(footLabel)
+        body.addView(footLabel)
+
+        return root
     }
-
-    override fun getQuantType() = "EtfDip"
-    override val positionTitlePrefix = "ETF"
-
-    /** 建仓：重跑本地 etf_dip 引擎（含行情自同步） */
-    override fun onBuildClick(saveAsAiOnly: Boolean) { refresh() }
-
-    /** ETF 无基准持仓账户/拟合参数/回溯，这几个按钮不做实际操作 */
-    override fun onFittingClick() { Toast.makeText(requireContext(), "ETF 无拟合参数", Toast.LENGTH_SHORT).show() }
-    override fun onBacktrackClick() { Toast.makeText(requireContext(), "ETF 无回溯", Toast.LENGTH_SHORT).show() }
-    override fun onClearClick() { Toast.makeText(requireContext(), "ETF 无清除", Toast.LENGTH_SHORT).show() }
-
-    /** ETF 无基准持仓账户，跳过基类持仓刷新 */
-    override fun refreshPositions() { /* no-op */ }
-
-    // 4 个标准入口 handler 重写，指向 ETF 自有实现（按钮行与三周期同源，行为按 ETF 模型定制）
-    override fun showTradeEvaluationMenu(anchor: View) { showTradeEvalMenu() }
-    override fun showReportMenu() { showEtfReport() }
-    override fun showHoldingMenu() { showEtfHoldings() }
-    override fun openPipelineEditor() { openEtfPipeline() }
 
     /**
      * 表格骨架（横滑 + 列说明提示）统一交给公共构件 [QuantUiKit] 构造。
@@ -252,104 +178,80 @@ class EtfDipFragment : QuantFragmentBase() {
     private fun sectionTitle(ctx: Context, text: String): LinearLayout =
         QuantUiKit.titleRow(ctx, QuantUiKit.DARK, text, textSize = 13f, topPaddingDp = 6)
 
-    /** 埋伏输出表骨架（与 buildScrollTable 同构，仅表头不同） */
-    private fun buildAmbushTable(body: LinearLayout): TableLayout = QuantUiKit.table(
-        requireContext(), QuantUiKit.DARK, ambushColHead, ambushColW, body,
-        tip = "← 可左右滑动 → 埋伏信号（热门板块/ETF全景/周期股），可能继续被 ETF 建仓 pipeline 拦截",
-        withHeader = false
-    )
-
     /**
-     * 直接读取本页 etf_dip pipeline 的 stage 输出（n_sector_ambush / n_etf_ambush / n_cyclical_ambush），
-     * 展示埋伏三信号；不再重复跑 3 个独立 ambush usecase（2026-10-11 合并重复计算）。
+     * 国家队(汇金)ETF 持仓成本参考卡（深色主题版）：读 assets/_national_team_cost.json
+     * （PC 端 smalltools/_national_team_cost.py --json 生成并打包进 assets）。
+     * 展示各宽基 ETF 的主仓成本 / 近期成本 / 当前净值 / 主仓盈亏%，以及各买入批次结论。
+     * 读取失败（无该 asset 或解析异常）时返回 null，调用方自动跳过。
      */
-    private fun refreshAmbushViews(stages: Map<String, Any?>) {
-        val jobs = listOf(
-            "n_sector_ambush" to ambushHotTable,
-            "n_etf_ambush" to ambushEtfTable,
-            "n_cyclical_ambush" to ambushCycTable
-        )
-        for ((stage, table) in jobs) {
-            try {
-                val payload = stages[stage] as? JSONObject
-                if (isAdded) fillAmbushTable(table, payload)
-                appendLog("✅ $stage 输出 ${payload?.optJSONArray("rows")?.length() ?: 0} 只")
-            } catch (e: Exception) {
-                Log.w(TAG, "埋伏 stage $stage 读取异常: ${e.message}")
-                if (isAdded) fillAmbushTable(table, null)
-                appendLog("⚠️ $stage 读取异常：${e.message?.take(80)}")
+    private fun buildNationalTeamBannerDark(ctx: Context): LinearLayout? {
+        return try {
+            val rawText = ctx.assets.open("_national_team_cost.json").bufferedReader().use { it.readText() }
+            val j = org.json.JSONObject(rawText)
+            val gen = j.optString("generated", "")
+            val etfs = j.optJSONArray("etfs") ?: org.json.JSONArray()
+            val summary = j.optJSONArray("index_summary") ?: org.json.JSONArray()
+
+            val card = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                setBackgroundColor(Color.parseColor("#1A1F2B"))
             }
-        }
-    }
+            card.addView(TextView(ctx).apply {
+                text = "🏦 国家队(汇金)ETF持仓成本参考" + if (gen.isNotBlank()) " · $gen" else ""
+                textSize = 12f
+                setTextColor(Color.parseColor("#FFB74D"))
+                setPadding(0, 0, 0, dp(4))
+            })
 
-    private fun fillAmbushTable(t: TableLayout, payload: JSONObject?) {
-        t.removeAllViews()
-        if (payload == null) {
-            t.addView(QuantUiKit.emptyHint(requireContext(), QuantUiKit.DARK, "  （该埋伏扫描无输出 / 数据缺失）"))
-            return
-        }
-        t.addView(QuantUiKit.headerRow(requireContext(), QuantUiKit.DARK, ambushColHead, ambushColW))
-        fillAmbushRows(t, payload.optJSONArray("rows") ?: payload.optJSONArray("signal_today"))
-    }
-
-    private fun fillAmbushRows(t: TableLayout, arr: org.json.JSONArray?) {
-        if (arr == null || arr.length() == 0) {
-            t.addView(QuantUiKit.emptyHint(requireContext(), QuantUiKit.DARK, "  （暂无埋伏信号）"))
-            return
-        }
-        for (i in 0 until arr.length()) {
-            val r = arr.optJSONObject(i) ?: continue
-            val vals = listOf(
-                r.optString("name", r.optString("code", "")),
-                r.optString("code", ""),
-                r.optString("sector", "-"),
-                r.optInt("bull", 0).toString(),
-                fmt(r.optDouble("vr", 0.0)),
-                fmt(r.optDouble("dd60", 0.0)),
-                if (r.optBoolean("obvUp", false)) "↑" else "→",
-                if (r.optBoolean("wash", false)) "✓" else "-",
-                fmt(r.optDouble("score", 0.0)),
-                "%.2f".format(r.optDouble("close", 0.0))
-            )
-            val row = QuantUiKit.row(
-                requireContext(), QuantUiKit.DARK, vals, ambushColW,
-                aligns = IntArray(vals.size) { if (it in 3..5 || it == 8 || it == 9) Gravity.END else Gravity.CENTER },
-                colorOf = { idx, v -> ambushCellColor(idx, v) },
-                onClick = {
-                    runCatching { showEtfAmbushDetail(r) }
-                        .onFailure { Log.w(TAG, "埋伏详情失败: ${it.message}") }
+            val grid = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+            val colL = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val colR = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            for (i in 0 until etfs.length()) {
+                val e = etfs.optJSONObject(i) ?: continue
+                val name = e.optString("name", "?")
+                val main = e.optDouble("main_cost", Double.NaN)
+                val cur = e.optDouble("cur", Double.NaN)
+                val pnl = e.optDouble("main_pnl_pct", Double.NaN)
+                val mc = if (main.isNaN()) "—" else "%.3f".format(main)
+                val cc = if (cur.isNaN()) "—" else "%.3f".format(cur)
+                val pp = if (pnl.isNaN()) "—" else "%+.1f%%".format(pnl)
+                val cell = TextView(ctx).apply {
+                    text = "$name\n主仓 $mc · 现 $cc · $pp"
+                    textSize = 9.5f
+                    setTextColor(Color.parseColor("#B0BEC5"))
+                    setPadding(0, dp(2), 0, dp(2))
                 }
-            )
-            t.addView(row)
+                if (i % 2 == 0) colL.addView(cell) else colR.addView(cell)
+            }
+            grid.addView(colL); grid.addView(colR)
+            card.addView(grid)
+
+            val sb = StringBuilder()
+            for (i in 0 until summary.length()) {
+                val s = summary.optJSONObject(i) ?: continue
+                sb.append("${s.optString("label", "")}:${s.optString("verdict", "")} ")
+            }
+            if (sb.isNotEmpty()) {
+                card.addView(TextView(ctx).apply {
+                    text = "批次结论：$sb"
+                    textSize = 9.5f
+                    setTextColor(Color.parseColor("#90A4AE"))
+                    setPadding(0, dp(4), 0, 0)
+                })
+            }
+            card
+        } catch (e: Exception) {
+            android.util.Log.w("EtfDip", "国家队成本卡读取失败: ${e.message}")
+            null
         }
     }
-
-    private fun ambushCellColor(idx: Int, v: String): Int = when (idx) {
-        0 -> Color.parseColor("#FFE0B2")
-        1 -> Color.parseColor("#CE93D8")
-        2 -> Color.parseColor("#80CBC4")
-        3 -> Color.parseColor("#FFCC00")
-        4 -> Color.parseColor("#FFCC00")
-        5 -> { val dd = v.toDoubleOrNull() ?: 0.0; if (dd < -18) Color.parseColor("#FF7043") else Color.parseColor("#FFCC00") }
-        6 -> if (v == "↑") Color.parseColor("#69F0AE") else Color.parseColor("#9E9E9E")
-        7 -> if (v == "✓") Color.parseColor("#69F0AE") else Color.parseColor("#9E9E9E")
-        8 -> Color.parseColor("#FFAB91")
-        else -> Color.parseColor("#E0E0E0")
-    }
-
-    private fun showEtfAmbushDetail(r: JSONObject) {
-        val sb = StringBuilder()
-        sb.appendLine("${r.optString("name", "")}（${r.optString("code", "")}）")
-        sb.appendLine("板块: ${r.optString("sector", "-")}")
-        sb.appendLine("连阳: ${r.optInt("bull", 0)} · 量比: ${fmt(r.optDouble("vr", 0.0))}")
-        sb.appendLine("距60高: ${fmt(r.optDouble("dd60", 0.0))}% · OBV: ${if (r.optBoolean("obvUp", false)) "上行↑" else "走平→"}")
-        sb.appendLine("洗盘: ${if (r.optBoolean("wash", false)) "确认✓" else "-"} · 评分: ${fmt(r.optDouble("score", 0.0))} · 收盘: ${"%.2f".format(r.optDouble("close", 0.0))}")
-        AlertDialog.Builder(requireContext()).setTitle("🎯 埋伏标详情")
-            .setMessage(sb.toString()).setPositiveButton("知道了", null).show()
-    }
-
-    private fun fmt(v: Double): String =
-        if (v == v.toLong().toDouble()) v.toLong().toString() else "%.2f".format(v)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -417,8 +319,6 @@ class EtfDipFragment : QuantFragmentBase() {
                 requireContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                     .edit().putString(KEY_JSON, payloadJson).apply()
                 render(payloadJson)
-                lastEtfDipStages?.let { refreshAmbushViews(it) }
-                    ?: appendLog("⚠️ etf_dip 无 stage 输出（埋伏表留空）")
                 val pj = runCatching { JSONObject(payloadJson) }.getOrNull()
                 val sigN = pj?.optJSONArray("signal_today")?.length() ?: 0
                 val watchN = pj?.optJSONArray("approach")?.length() ?: 0
@@ -453,7 +353,6 @@ class EtfDipFragment : QuantFragmentBase() {
             onNodeProgress = onNodeProgress,
             onNodeDone = onNodeDone
         )
-        lastEtfDipStages = res.stageOutputs
         if (!res.success) {
             val msg = res.errors.entries.joinToString("; ") { "${it.key}:${it.value}" }
                 .ifBlank { "etf_dip 执行失败" }
@@ -498,9 +397,12 @@ class EtfDipFragment : QuantFragmentBase() {
             gateLabel.visibility = View.GONE
             statusLabel.text = "数据截至 ${j.optString("as_of", "-")} · 信号 ${lastSigRows} 只 · 观察 ${lastWatchRows} 只（点击信号/观察行可看详情与持仓）"
             sigTable.removeAllViews()
+            watchTable.removeAllViews()
             // 表头每次重建后补回（统一由公共构件 QuantUiKit 构造，列宽/配色一处定义）
             sigTable.addView(QuantUiKit.headerRow(requireContext(), QuantUiKit.DARK, colHead, colW))
+            watchTable.addView(QuantUiKit.headerRow(requireContext(), QuantUiKit.DARK, colHead, colW))
             fillRows(sigTable, j.optJSONArray("signal_today"), gateOk)
+            fillRows(watchTable, j.optJSONArray("approach"), null)
             val lines = mutableListOf<String>()
             val strategy = j.optString("strategy", "").trim()
             val exit = j.optString("exit", "").trim()
@@ -582,7 +484,7 @@ class EtfDipFragment : QuantFragmentBase() {
     // 点「📈选股」时：同步行情 / usecase 执行（节点级）/ 完成统计 全部实时落盘于此。
     // 头 部：状态文字 + 进度圈 + ▶/▾；内容区：等宽字体、上下+左右滚动、自动滚底。
     // ═══════════════════════════════════════════════════════════════
-    private fun etfCreateExecLogPanel(): LinearLayout {
+    private fun createExecLogPanel(): LinearLayout {
         val ctx = requireContext()
         val panel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -601,8 +503,8 @@ class EtfDipFragment : QuantFragmentBase() {
             isClickable = true
             isFocusable = true
             setOnClickListener {
-                etfLogExpanded = !etfLogExpanded
-                etfRefreshLogPanelVisibility()
+                logExpanded = !logExpanded
+                refreshLogPanelVisibility()
             }
         }
         logBusySpinner = android.widget.ProgressBar(ctx, null, android.R.attr.progressBarStyleSmall).apply {
@@ -656,20 +558,20 @@ class EtfDipFragment : QuantFragmentBase() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         logPanelContent.addView(logPanelScroll)
         panel.addView(logPanelContent)
-        etfRefreshLogPanelVisibility()
+        refreshLogPanelVisibility()
         return panel
     }
 
-    private fun etfRefreshLogPanelVisibility() {
+    private fun refreshLogPanelVisibility() {
         if (!::logPanelContent.isInitialized || !::logPanelToggle.isInitialized) return
-        logPanelContent.visibility = if (etfLogExpanded) View.VISIBLE else View.GONE
-        logPanelToggle.text = if (etfLogExpanded) "▾" else "▶"
+        logPanelContent.visibility = if (logExpanded) View.VISIBLE else View.GONE
+        logPanelToggle.text = if (logExpanded) "▾" else "▶"
     }
 
-    private fun etfEnsureLogExpanded() {
-        if (!etfLogExpanded) {
-            etfLogExpanded = true
-            etfRefreshLogPanelVisibility()
+    private fun ensureLogExpanded() {
+        if (!logExpanded) {
+            logExpanded = true
+            refreshLogPanelVisibility()
         }
     }
 
@@ -711,7 +613,7 @@ class EtfDipFragment : QuantFragmentBase() {
         }
         logPanelText.post {
             if (isAdded) {
-                etfEnsureLogExpanded()
+                ensureLogExpanded()
                 renderLogs()
             }
         }
@@ -858,19 +760,39 @@ class EtfDipFragment : QuantFragmentBase() {
         }
     }
 
-
-
-    /** 🧪思路 内联入口（移到「接近低吸区」下方，与三周期顶部按钮行解耦；按钮行只留 5 个标准段） */
-    private fun buildStrategyLabButton(ctx: Context): Button =
-        Button(ctx).apply {
-            text = "🧪 打开 ETF 选股思路实验室"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#00838F"))
-            setPadding(dp(8), dp(6), dp(8), dp(6))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            setOnClickListener { EtfStrategyLabPanel.show(this@EtfDipFragment) }
+    // ═══════════════════════════════════════════════════
+    // 三周期同款入口按钮行（移植自 QuantFragmentBase.createButtonRow，配色/权重一致）
+    // 📈选股 | 🔀Pipeline | 💰买卖评估 ▾ | 📦持仓 | 📊报告
+    // ═══════════════════════════════════════════════════
+    private fun buildButtonRow(): LinearLayout {
+        val ctx = requireContext()
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(1), dp(4), dp(1))
         }
+        fun mk(text: String, color: String, weight: Float, onClick: () -> Unit): Button =
+            Button(ctx).apply {
+                this.text = text
+                textSize = 10f
+                setTextColor(Color.WHITE)
+                setBackgroundColor(Color.parseColor(color))
+                setPadding(dp(4), dp(1), dp(4), dp(1))
+                setMinWidth(0); setMinimumWidth(0)
+                layoutParams = LinearLayout.LayoutParams(0, dp(22), weight).apply { marginEnd = dp(1) }
+                setOnClickListener { onClick() }
+            }
+        row.addView(mk("📈建仓", "#E65100", 4f) { refresh() })              // 重跑本地 etf_dip 引擎（含行情自同步）
+        row.addView(mk("🔀Pipeline", "#6A1B9A", 5f) { openEtfPipeline() })  // etf_dip XML 流程图/拓扑编辑器
+        row.addView(mk("💰买卖评估 ▾", "#BF360C", 5f) { showTradeEvalMenu() })
+        row.addView(mk("📦持仓", "#1565C0", 4f) { showEtfHoldings() })
+        row.addView(mk("📊报告", "#455A64", 4f) { showEtfReport() })
+        // 🧪 选股思路实验室：专门分析「如何选择 ETF」（五条件选股 + 买卖/做T + 回测 + 拟合修正）
+        row.addView(mk("🧪基金", "#00838F", 4f) {
+            EtfStrategyLabPanel.show(this@EtfDipFragment)
+        })
+        return row
+    }
 
     /** 🔀 Pipeline：etf_dip usecase 分层流程图（与三周期同源，可进入拓扑编辑器改 XML） */
     private fun openEtfPipeline() {

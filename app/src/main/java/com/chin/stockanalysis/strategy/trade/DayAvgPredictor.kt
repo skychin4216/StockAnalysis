@@ -275,7 +275,8 @@ object DayAvgPredictor {
      * OU 式均值回归：偏离越极端、回归概率越高。
      */
     fun avgAnchorV2(
-        snaps: List<Bar>, t: Int, marketChg: Double = 0.0, idxRets: List<Double>? = null, k: Double = 0.6
+        snaps: List<Bar>, t: Int, marketChg: Double = 0.0, idxRets: List<Double>? = null, k: Double = 0.6,
+        live: Double = 0.0
     ): V2Anchor {
         if (t < 1 || t >= snaps.size) return V2Anchor(0.0, 0.0, 0.0, "RANGING", true)
         val pv = typAvg(snaps[t - 1])
@@ -287,6 +288,8 @@ object DayAvgPredictor {
         val params = paramsFrom(snaps.subList(0, t), idxRets)
         val beta = params?.beta ?: 0.0
         anchor *= (1.0 + beta * (marketChg / 100.0) * 0.5)
+        // 2026-10-15：有实时价时以实时价为锚（低吸在均价下方/高抛在上方），避免末收脱节导致带悬浮
+        if (live > 0) anchor = live
         val (muU, sdU, muD, sdD) = excursionStats(snaps, t)
         val upExc = maxOf(0.005, minOf(0.08, muU + k * sdU))
         val dnExc = maxOf(0.005, minOf(0.08, muD + k * sdD))

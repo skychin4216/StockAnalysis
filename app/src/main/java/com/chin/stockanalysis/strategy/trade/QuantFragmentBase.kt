@@ -3578,7 +3578,7 @@ abstract class QuantFragmentBase : Fragment() {
      */
     protected suspend fun accountCapitalInfo(ctx: android.content.Context, accId: String): AccountCapitalInfo {
         val id = if (accId.isBlank()) "main" else accId
-        val baseline = HoldingsAccountsFragment.getCapital(ctx, id)
+        val baseline = HoldingsAccountStore.getCapital(ctx, id)
         val db = StockDatabase.getInstance(ctx)
         val positions = db.realPositionDao().getAllActiveByAccount(id)
         var mv = 0.0

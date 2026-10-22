@@ -43,7 +43,12 @@ class VolumePriceFactorNode(
     private val shrinkPenalty: Double = -2.0,
     private val lowPriceMax: Double = 10.0,
     private val leaderTopK: Int = 5,
-    private val leaderBonus: Double = 3.0
+    private val leaderBonus: Double = 3.0,
+    // ── 死猫跳（下跌中继）惩罚：连跌8-9天后弱反弹=选股风险信号（与 Python usecase_pipeline._volume_price_factor 同构）──
+    private val deadCatEnabled: Boolean = true,
+    private val deadCatPenalty: Double = -8.0,
+    private val deadCatWeakMax: Double = 0.015,
+    private val deadCatMaxGap: Int = 5
 ) : BaseNode<Any, MergedSignalPool>("volume_price_factor", "量价因子加权", NodeType.ENRICHMENT) {
 
     private val fullBoost: Boolean
@@ -75,7 +80,8 @@ class VolumePriceFactorNode(
 
             var boostedCount = 0
             val boostedSignals = pool.boostedSignals.mapIndexed { idx, signal ->
-                val (delta, tags) = factorDelta(dao, signal, nDays, benchRet, idx, fullBoost)
+                val (delta, tags) = factorDelta(dao, signal, nDays, benchRet, idx, fullBoost,
+            deadCatEnabled, deadCatPenalty, deadCatWeakMax, deadCatMaxGap)
                 if (delta != 0.0) boostedCount++
                 if (delta == 0.0) {
                     signal
@@ -113,7 +119,11 @@ class VolumePriceFactorNode(
         nDays: Int,
         benchRet: Double?,
         rank: Int,
-        fullBoost: Boolean
+        fullBoost: Boolean,
+        deadCatEnabled: Boolean,
+        deadCatPenalty: Double,
+        deadCatWeakMax: Double,
+        deadCatMaxGap: Int
     ): Pair<Double, List<String>> {
         val snaps = dao.getByCode(signal.stockCode, maxOf(nDays + 2, 8))
         if (snaps.size <= nDays || snaps[nDays].close <= 0) return 0.0 to emptyList()
@@ -160,6 +170,17 @@ class VolumePriceFactorNode(
             delta += leaderBonus
             tags.add("低价龙头+${fmt(leaderBonus)}")
         }
+
+        // ── 4) 死猫跳惩罚：连跌8-9天后弱反弹=下跌中继（回测 fwd+10 胜率仅42.9%、20日新低90.8%）──
+        if (deadCatEnabled && deadCatPenalty != 0.0) {
+            val dcBars = dao.getByCode(signal.stockCode, 40)
+            if (dcBars.size >= 30) {
+                deadCatState(dcBars.asReversed(), deadCatWeakMax, deadCatMaxGap)?.let { dc ->
+                    delta += deadCatPenalty
+                    tags.add("死猫跳${dc.case}跌${"%.0f".format(dc.drop * 100)}%%${fmt(deadCatPenalty)}")
+                }
+            }
+        }
         return delta to tags
     }
 
@@ -196,4 +217,47 @@ class VolumePriceFactorNode(
     }
 
     private fun fmt(v: Double): String = if (v == v.toLong().toDouble()) v.toLong().toString() else "%.1f".format(v)
+
+    /**
+     * 死猫跳（下跌中继）实时检测，与 Python `smalltools/_dead_cat.py:current_state` 逐字段同构。
+     * bars 须为**升序**（最旧在前、最新在后）——本节点入参为降序，调用方已 `.asReversed()`。
+     * 命中返回结果，否则返回 null。
+     */
+    private data class DeadCatResult(
+        val case: String, val drop: Double, val rebGain: Double,
+        val rebDate: String?, val sigDate: String?, val gap: Int
+    )
+
+    private fun deadCatState(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>, weakMax: Double, maxGap: Int): DeadCatResult? {
+        val n = bars.size
+        if (n < 30) return null
+        val start = maxOf(9, n - 16)
+        for (i in (n - 1) downTo start) {
+            val down9 = (i - 8..i).all { j -> bars[j].close < bars[j - 1].close }
+            val case: String
+            if (down9) {
+                case = "B"
+            } else {
+                val down8 = (i - 8 until i).all { j -> bars[j].close < bars[j - 1].close }
+                if (!down8) continue
+                val avgVol = if (i >= 20) (i - 20 until i).sumOf { bars[it].volume.toDouble() } / 20.0 else 0.0
+                // case A：连跌8天后第 i 根须缩量(<=0.7*近20日均量)
+                if (avgVol <= 0.0 || bars[i].volume.toDouble() >= 0.7 * avgVol) continue
+                case = "A"
+            }
+            // 向后找第一根阳线（反弹）
+            var rebI: Int? = null
+            for (j in (i + 1) until minOf(i + 1 + 10, n)) {
+                if (bars[j].close > bars[j - 1].close) { rebI = j; break }
+            }
+            if (rebI == null) continue
+            val rebGain = (bars[rebI].close - bars[rebI - 1].close) / bars[rebI - 1].close
+            if (!(rebGain > 0.0 && rebGain <= weakMax)) continue
+            val gap = n - 1 - rebI
+            if (gap > maxGap) continue
+            val drop = (bars[i].close - bars[maxOf(0, i - 9)].close) / bars[maxOf(0, i - 9)].close
+            return DeadCatResult(case, drop, rebGain, bars[rebI].date, bars[i].date, gap)
+        }
+        return null
+    }
 }

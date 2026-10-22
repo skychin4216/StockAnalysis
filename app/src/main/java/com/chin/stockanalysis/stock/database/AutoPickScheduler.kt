@@ -21,7 +21,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 /**
- * 盘中自动四周期全市场选股调度器（交易时段每 15 分钟一轮）。
+ * 盘中自动四周期全市场选股调度器（交易时段每 10 分钟一轮，与 PC _publish_candidates.py 守护间隔一致）。
  *
  * 机制（与工作台「一键建仓」useCommon 模式一致）：
  *   1. 先跑公共研判 usecase "common"，拿到 n_market_direction / n_pool / n_adaptive 等 stageOutputs；
@@ -38,8 +38,8 @@ import java.time.format.DateTimeFormatter
 object AutoPickScheduler {
     private const val TAG = "AutoPickScheduler"
 
-    /** 调度周期 */
-    private const val ROUND_INTERVAL_MS = 15 * 60 * 1000L
+    /** 调度周期（与 PC _publish_candidates.py 守护一致：每 10 分钟一轮） */
+    private const val ROUND_INTERVAL_MS = 10 * 60 * 1000L
     private const val TICK_MS = 60 * 1000L
 
     /** 当日快照数量下限（不足说明当日数据未同步，放弃本轮） */
@@ -78,7 +78,7 @@ object AutoPickScheduler {
     fun start(context: Context, scope: CoroutineScope) {
         if (job?.isActive == true) return
         job = scope.launch(Dispatchers.IO) {
-            Log.i(TAG, "🚀 盘中自动四周期选股调度启动（交易时段每 15 分钟一轮）")
+            Log.i(TAG, "🚀 盘中自动四周期选股调度启动（交易时段每 10 分钟一轮，与 PC 守护一致）")
             while (isActive) {
                 try {
                     tick(context)

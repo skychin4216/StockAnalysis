@@ -17,6 +17,7 @@ import com.chin.stockanalysis.strategy.StrategyEngineHolder
 import com.chin.stockanalysis.strategy.models.StrategySignal
 import com.chin.stockanalysis.strategy.predict.AIPredictionEngine
 import com.chin.stockanalysis.strategy.sector.UserMarketMemory
+import com.chin.stockanalysis.strategy.trade.showMarketMemoryDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,6 +42,15 @@ class AIAnalysisFragment : Fragment() {
     /** 已关注板块/股票的容器（成员化，新增关注后用于局部刷新，2026-09-06） */
     private var focusFlow: FlowLayout? = null
 
+    /** AI 分析三档切换（2026-10-20）：0=完整闭环交易系统(DEEP, 不挂 Agent) / 1=板块多周期全面深度分析(EXPERT) / 2=智能体(DEEP+Agent 编排)。 */
+    private var aiTab = 0
+    private val aiTabDefs = listOf(
+        Triple("完整闭环交易系统", AnalysisMode.DEEP, false),
+        Triple("板块多周期全面深度分析", AnalysisMode.EXPERT, false),
+        Triple("智能体", AnalysisMode.DEEP, true)
+    )
+    private val aiTabViews = mutableListOf<TextView>()
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         StrategyEngineHolder.init(requireContext())
         engine = StrategyEngineHolder.get()
@@ -52,6 +62,44 @@ class AIAnalysisFragment : Fragment() {
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    /** 构建三档分析切换行（完整闭环 / 板块多周期 / 智能体）。 */
+    private fun buildModeTabs(): View {
+        val row = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(8), dp(4), dp(2))
+        }
+        aiTabDefs.forEachIndexed { idx, (label, _, _) ->
+            val tv = TextView(requireContext()).apply {
+                text = label; textSize = 11f; setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER; setPadding(dp(8), dp(6), dp(8), dp(6))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.parseColor(if (idx == aiTab) "#6A1B9A" else "#BDBDBD"))
+                    setCornerRadius(14f)
+                }
+                isClickable = true
+                setOnClickListener { aiTab = idx; updateModeTabs() }
+            }
+            aiTabViews.add(tv)
+            row.addView(tv, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (idx > 0) leftMargin = dp(6)
+            })
+        }
+        return row
+    }
+
+    /** 刷新三档高亮 + 输入框提示文案。 */
+    private fun updateModeTabs() {
+        aiTabViews.forEachIndexed { idx, tv ->
+            (tv.background as? android.graphics.drawable.GradientDrawable)
+                ?.setColor(Color.parseColor(if (idx == aiTab) "#6A1B9A" else "#BDBDBD"))
+        }
+        inputEt.hint = when (aiTab) {
+            1 -> "输入板块名（如 半导体）→ 板块多周期全面深度分析"
+            else -> "输入股票代码/名称 → ${aiTabDefs[aiTab].first}"
+        }
+    }
 
     private fun buildUI() {
         val scroll = ScrollView(requireContext()).apply { isVerticalScrollBarEnabled = false }
@@ -71,6 +119,7 @@ class AIAnalysisFragment : Fragment() {
             text = "可设置关注的板块或股票，AI 自动选择分析模式（六智体/七智体）"
             textSize = 12f; setTextColor(Color.parseColor("#888888")); setPadding(dp(4), 0, 0, dp(10))
         })
+        content.addView(buildModeTabs())
 
         // ── 输入行 ──
         val inputRow = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -95,6 +144,7 @@ class AIAnalysisFragment : Fragment() {
         }
         inputRow.addView(analyzeBtn)
         content.addView(inputRow)
+        updateModeTabs()
 
         // ── 关注设置区 ──
         content.addView(TextView(requireContext()).apply {
@@ -117,6 +167,12 @@ class AIAnalysisFragment : Fragment() {
             setOnClickListener { addFocusFromInput() }
         })
 
+        content.addView(Button(requireContext()).apply {
+            text = "🧠 市场记忆设置"; textSize = 11f; setTextColor(Color.parseColor("#E65100"))
+            setBackgroundColor(Color.parseColor("#FFF3E0")); setMinWidth(0); setMinimumWidth(0)
+            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(4); topMargin = dp(2) }
+            setOnClickListener { showMarketMemoryDialog() }
+        })
         // ── 热门板块区 ──
         content.addView(TextView(requireContext()).apply {
             text = "🔥 近期热门板块（点击填入分析框）"
@@ -323,9 +379,10 @@ class AIAnalysisFragment : Fragment() {
 
                 withContext(Dispatchers.Main) { statusTv.text = "🧠 正在分析 $name($code)..." }
 
+                val (_, selMode, selFramework) = aiTabDefs[aiTab]
                 val result = AgentOrchestrator(appCtx).analyzeStock(
                     stockCode = code, stockName = name,
-                    mode = AnalysisMode.DEEP, useAgentFramework = true,
+                    mode = selMode, useAgentFramework = selFramework,
                     stepListener = stepListener, quantSignalsProvider = quantProvider
                 )
 
@@ -442,10 +499,11 @@ class AIAnalysisFragment : Fragment() {
                         statusTv.text = "🧠 ($index/${candidates.size}) 正在分析 ${stock.name}(${stock.code})..."
                         pipelineProgressView.updateSteps(DeepAnalystEngine.stepsFor(5))
                     }
+                    val (_, selMode, selFramework) = aiTabDefs[aiTab]
                     val r = try {
                         AgentOrchestrator(appCtx).analyzeStock(
                             stockCode = stock.code, stockName = stock.name,
-                            mode = AnalysisMode.DEEP, useAgentFramework = true,
+                            mode = selMode, useAgentFramework = selFramework,
                             stepListener = stepListener, quantSignalsProvider = quantProvider
                         )
                     } catch (e: Exception) {

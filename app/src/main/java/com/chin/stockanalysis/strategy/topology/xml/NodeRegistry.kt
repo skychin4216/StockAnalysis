@@ -66,7 +66,11 @@ object NodeRegistry {
                 shrinkPenalty = config["shrinkPenalty"]?.toDoubleOrNull() ?: -2.0,
                 lowPriceMax = config["lowPriceMax"]?.toDoubleOrNull() ?: 10.0,
                 leaderTopK = config["leaderTopK"]?.toIntOrNull() ?: 5,
-                leaderBonus = config["leaderBonus"]?.toDoubleOrNull() ?: 3.0
+                leaderBonus = config["leaderBonus"]?.toDoubleOrNull() ?: 3.0,
+                deadCatEnabled = config["deadCatEnabled"]?.toBooleanStrictOrNull() ?: true,
+                deadCatPenalty = config["deadCatPenalty"]?.toDoubleOrNull() ?: -8.0,
+                deadCatWeakMax = config["deadCatWeakMax"]?.toDoubleOrNull() ?: 0.015,
+                deadCatMaxGap = config["deadCatMaxGap"]?.toIntOrNull() ?: 5
             )
         }
         register("ancestral_rules") { _, config ->
@@ -757,6 +761,18 @@ object NodeRegistry {
         register("signal_tt_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SignalTtOutputNode() }
         register("signal_un_compute") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SignalUnComputeNode() }
         register("signal_un_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SignalUnOutputNode() }
+
+        // ══════════ 缺口做T信号（tt_gap_pipeline.xml，2026-10-21；exe/apk 共用）═══════════
+        // C(缺口规则 gapTDecision) 为核心 + A(技术面快照) 反向否决，与 PC smalltools/_tt_gap.py 同一公式（回测最优 ENS_CA）。
+        // 三节点：载入(复用 signal_load 同口径) → 计算 → 输出(落库 source=TT_GAP)，APK 端可独立生成信号。
+        register("tt_gap_load") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.TtGapLoadNode() }
+        register("tt_gap_compute") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.TtGapComputeNode() }
+        register("tt_gap_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.TtGapOutputNode() }
+
+        // ══════════ 波段底线扫描（swing_bottom_pipeline.xml，2026-10-22；exe/apk 共用）═══════════
+        register("swing_bottom_load") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SwingBottomLoadNode() }
+        register("swing_bottom_compute") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SwingBottomComputeNode() }
+        register("swing_bottom_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SwingBottomOutputNode() }
 
         register("holding_diagnostic") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HoldingDiagnosticNode() }
         register("holding_prediction") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HoldingPredictionNode() }

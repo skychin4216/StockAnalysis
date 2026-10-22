@@ -12,6 +12,9 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Button
+import android.widget.FrameLayout
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.chin.stockanalysis.stock.database.StockDatabase
@@ -31,29 +34,65 @@ import java.time.LocalDate
  *     + 解套(套牢%/成本/现价)；无明确信号则对应列留空，但参数仍显示（供参考）。
  * 选股信号原文已并入「操作」；做T/解套 各自有独立圆形页。
  */
-class UnwindWorkbenchFragment : Fragment() {
+class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
+    override fun refreshWorkbench() = refresh()
 
     // 固定列宽(dp)，总和 > 屏宽 → 横向滚动
     // 解套 tab 列：账户(持仓) | 操作 | 持仓 | 成本 | 现价 | 盈亏% | 振幅% | 参数 | 备注
-    // （低吸/高抛 合并进「操作」；解套可能需加仓 → 操作=加仓摊低｜反弹减仓，与做T低吸高抛不同）
-    private val W_DP = intArrayOf(72, 108, 34, 42, 42, 40, 38, 380, 340)
-    private val HEAD_COLS = listOf("账户(持仓)", "操作", "持仓", "成本", "现价", "盈亏%", "振幅%", "参数", "备注")
+    // （解套操作=加仓摊低｜反弹减仓，合并进「操作」；死猫跳仅在账户 tab 展示，本 tab 移除）
+    private val W_DP = intArrayOf(72, 108, 34, 96, 40, 38, 72, 380, 340)
+    private val HEAD_COLS = listOf("账户(持仓)", "操作", "持仓", "成本", "盈亏%", "振幅%", "适宜度", "参数", "备注")
 
     private lateinit var overviewTable: LinearLayout
+    private lateinit var tableHost: FrameLayout
+    private lateinit var signalHost: FrameLayout
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-        val root = LinearLayout(requireContext()).apply {
+        val ctx = requireContext()
+        val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(8, 8, 8, 8)
         }
-        overviewTable = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
-        val hscroll = HorizontalScrollView(requireContext()).apply {
+        // 顶部 in-page 切换：解套操作 | 信号（2026-10-21 用户需求：信号移入做T/解套 tab 内联切换）
+        val toggle = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val opBtn = TextView(ctx).apply { text = "解套操作"; textSize = 13f; setTypeface(null, Typeface.BOLD); setPadding(px(10), px(4), px(10), px(4)) }
+        val sigBtn = TextView(ctx).apply { text = "信号"; textSize = 13f; setTypeface(null, Typeface.BOLD); setPadding(px(10), px(4), px(10), px(4)) }
+        toggle.addView(opBtn); toggle.addView(sigBtn)
+        root.addView(toggle)
+        // 操作表宿主
+        tableHost = FrameLayout(ctx)
+        overviewTable = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val hscroll = HorizontalScrollView(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         }
         hscroll.addView(overviewTable)
-        val vscroll = ScrollView(requireContext()).apply { addView(hscroll) }
-        root.addView(vscroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val vscroll = ScrollView(ctx).apply { addView(hscroll) }
+        tableHost.addView(vscroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        root.addView(tableHost, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        // 信号宿主（默认隐藏）
+        signalHost = FrameLayout(ctx); signalHost.id = View.generateViewId()
+        root.addView(signalHost, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        signalHost.visibility = View.GONE
+        fun upd(showOp: Boolean) {
+            opBtn.setTextColor(Color.parseColor(if (showOp) "#E65100" else "#9E9E9E"))
+            sigBtn.setTextColor(Color.parseColor(if (showOp) "#9E9E9E" else "#E65100"))
+        }
+        upd(true)
+        opBtn.setOnClickListener { tableHost.visibility = View.VISIBLE; signalHost.visibility = View.GONE; removeSignalFrag(); upd(true) }
+        sigBtn.setOnClickListener { tableHost.visibility = View.GONE; signalHost.visibility = View.VISIBLE; showSignalFrag(); upd(false) }
         return root
+    }
+
+    /** 内联宿主「信号」页（signalOnly 模式，仅展示信号聚合）。 */
+    private fun showSignalFrag() {
+        if (childFragmentManager.findFragmentByTag("un_signal") != null) return
+        val f = SignalWorkbenchFragment().apply { arguments = Bundle().apply { putBoolean("signal_only", true); putString("signal_filter", "un") } }
+        childFragmentManager.beginTransaction().add(signalHost.id, f, "un_signal").commit()
+    }
+
+    private fun removeSignalFrag() {
+        val f = childFragmentManager.findFragmentByTag("un_signal") ?: return
+        childFragmentManager.beginTransaction().remove(f).commit()
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -92,7 +131,23 @@ class UnwindWorkbenchFragment : Fragment() {
                     extraMap[p.stockCode] = TradeTechExtras.formatFor(false, e, p.turnoverRate) + "\n" + mktNote
                 }
             }
-            withContext(Dispatchers.Main) { buildOverview(overviewTable, byAccount, sel, tt, un, rangeMap, extraMap) }
+            // 成本列（实时价/主力成本/套牢成本）：IO 段预读本地日线，避免主线程读 DB
+            val dbC = StockDatabase.getInstance(requireContext())
+            val costMap = HashMap<String, Pair<Double, Double?>>()
+            val overlapMap = HashMap<String, OverlapMetrics.Info>()
+            for ((_, positions) in byAccount) {
+                for (p in positions) {
+                    val cur0 = if (p.currentPrice > 0) p.currentPrice else (rangeMap[p.stockCode]?.sellHi ?: p.avgBuyPrice)
+                    val snaps = try { dbC.dailySnapshotDao().getByCode(p.stockCode, 120).sortedBy { it.date } } catch (_: Exception) { emptyList() }
+                    val mc = if (snaps.size >= 5) CostMetrics.mainCost(snaps) else 0.0
+                    val tc = if (snaps.size >= 5) CostMetrics.trappedCost(snaps, cur0) else null
+                    costMap[p.stockCode] = mc to tc
+                    if (snaps.size >= 6) overlapMap[p.stockCode] = OverlapMetrics.bandQuality(snaps)
+                }
+            }
+            withContext(Dispatchers.Main) {
+                buildOverview(overviewTable, byAccount, sel, tt, un, rangeMap, extraMap, costMap, overlapMap)
+            }
         }
     }
 
@@ -105,7 +160,10 @@ class UnwindWorkbenchFragment : Fragment() {
     private suspend fun localTRange(code: String): TRange? {
         return try {
             val db = StockDatabase.getInstance(requireContext())
-            val snaps = db.dailySnapshotDao().getByCode(code, 21)
+            // 2026-10-18 修复：DAO 是 ORDER BY date DESC，而下面按升序语义索引
+            // （prev=snaps[i-1] 前收 / tp.last() 最新一根 / takeLast(20) 近20日）。
+            // 不排序时中枢取到窗口内最老一根 → 解套/做T区间整条悬浮（同 TTradeWorkbenchFragment）。
+            val snaps = db.dailySnapshotDao().getByCode(code, 21).sortedBy { it.date }
             if (snaps.size < 5) return null
             val amps = ArrayList<Double>()
             var upSum = 0.0; var upN = 0
@@ -155,6 +213,8 @@ class UnwindWorkbenchFragment : Fragment() {
             }
         }
     }
+
+    /** 解套信号历史已迁移至「持仓/信号」页（mode 6）的「信号」标签页聚合展示。 */
 
     private fun accountList(): List<Pair<String, String>> {
         val list = mutableListOf("main" to "apk 精选", "quant_auto" to "pc 精选")
@@ -271,12 +331,14 @@ class UnwindWorkbenchFragment : Fragment() {
         return parts.joinToString(" ")
     }
 
-    private fun buildOverview(
+    private suspend fun buildOverview(
         container: LinearLayout,
         byAccount: List<Pair<String, List<RealPositionEntity>>>,
         sel: List<String>, tt: List<String>, un: List<String>,
         rangeMap: Map<String, TRange>,
-        extraMap: Map<String, String>
+        extraMap: Map<String, String>,
+        costMap: Map<String, Pair<Double, Double?>>,
+        overlapMap: Map<String, OverlapMetrics.Info>
     ) {
         container.removeAllViews()
         val selMap = parseSignals(sel)
@@ -317,9 +379,15 @@ class UnwindWorkbenchFragment : Fragment() {
                 val opCell = buildUnwindOpCell(unVal, pnlPct, rg)
                 container.addView(overviewRow(name, p.stockCode, listOf(
                     opCell,
-                    "${p.quantity}", fmt2(p.avgBuyPrice), fmt2(cur),
+                    "${p.quantity}", run {
+                        val cc = costMap[p.stockCode]
+                        val mc = cc?.first ?: 0.0
+                        val tc = cc?.second
+                        "现价 ${fmt2(cur)}\n主力 ${if (mc > 0) fmt2(mc) else "—"}\n套牢 ${if (tc != null) fmt2(tc) else "—"}"
+                        },
                     "%.2f".format(pnlPct),
                     if (amp > 0) "%.1f".format(amp) else "—",
+                    overlapMap[p.stockCode]?.label ?: "—",
                     fullParamsOf(params, extraMap[p.stockCode]), paramNote(fullParamsOf(params, extraMap[p.stockCode]))
                 )))
             }
@@ -437,14 +505,18 @@ class UnwindWorkbenchFragment : Fragment() {
             text = code; textSize = 9f; setTextColor(Color.parseColor("#90A4AE")); setPadding(0, dp(2), 0, 0)
         })
         row.addView(c0, LinearLayout.LayoutParams(px(W_DP[0]), LinearLayout.LayoutParams.WRAP_CONTENT))
-        // 操作 | 持仓 | 成本 | 现价 | 盈亏% | 振幅% | 参数 | 备注
+        // 操作 | 持仓 | 成本 | 现价 | 盈亏% | 振幅% | 死猫跳 | 参数 | 备注
         cells.forEachIndexed { i, t ->
             val tv = TextView(requireContext()).apply {
                 text = t; textSize = if (i >= 6) 10f else 10.5f
-                setTextColor(Color.parseColor(if (i == 0) "#37474F" else "#263238"))
+                val color = when (i) {
+                    0 -> 0xFF37474F.toInt()   // 操作
+                    else -> 0xFF263238.toInt()
+                }
+                setTextColor(color)
                 layoutParams = LinearLayout.LayoutParams(px(W_DP[i + 1]), LinearLayout.LayoutParams.WRAP_CONTENT)
             }
-            if (i == 6) {   // 「参数」列：点击拷贝全文
+            if (i == 6) {   // 「参数」列：点击拷贝全文（删除现价列后参数移到 index 6）
                 tv.isClickable = true
                 tv.setOnClickListener { copyText("解套参数", t) }
             }

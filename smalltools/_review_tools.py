@@ -320,6 +320,31 @@ def _main_cost(snaps):
         return None
 
 
+def _trapped_cost(snaps):
+    """套牢盘成本（高位成交密集被套均价）。"""
+    try:
+        from _chip_dist import compute
+        r = compute(snaps[-120:])
+        return r.get("trapped_cost") if r and "error" not in r else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _floor_str(snaps):
+    """被守护底线（阶梯式）+ 守/破状态。"""
+    try:
+        from _chip_dist import compute, _floor_cost
+        r = compute(snaps[-120:])
+        if not r or "error" in r:
+            return "—"
+        sub = snaps[-120:]
+        lows = [float(s["low"]) for s in sub]
+        fc, held, _ = _floor_cost(lows, 0.015)
+        return "%.1f(%s)" % (fc, "守" if held else "破")
+    except Exception:  # noqa: BLE001
+        return "—"
+
+
 def _risk_level(pe):
     if pe is None:
         return "—", ""
@@ -605,7 +630,7 @@ def cmd_holdings(push=False):
     codes = [_tx_code(h.get("secid") or h.get("code")) for h in hs]
     quotes = _tx_quotes(codes)
     fund = _fund_map(codes)
-    header = ["持仓", "代码", "周期", "主力成本", "PE静", "PB", "营收%", "净利%", "ROE%",
+    header = ["持仓", "代码", "周期", "主力成本", "套牢盘", "底线", "PE静", "PB", "营收%", "净利%", "ROE%",
               "PEG", "距60高", "现价", "持仓成本", "浮盈%", "风险级", "提示"]
     rows, colors, n_hi = [], [], 0
     unwind_lines = []   # 2026-10-10：被套持仓解套方案
@@ -621,11 +646,12 @@ def cmd_holdings(push=False):
             why += " · A2杀估值窗口(T+10~60)优先处理"
         _per = h.get("period") or h.get("period_type") or _LP.get(c[2:]) or "—"
         rows.append([h.get("name", ""), c[2:], _per, _f2(_main_cost(snaps)),
+                     _f2(_trapped_cost(snaps)), _floor_str(snaps),
                      _f1(fu.get("pe_static")), _f2(fu.get("pb")),
                      _pct(fu.get("ystz")), _pct(fu.get("sjltz")), _f1(fu.get("roe")),
                      _f2(fu.get("peg")), _pct1(_dd60(snaps)),
                      _f2(q.get("price")), _f2(avg), _pct1(pnl), lvl, why])
-        colors.append([None] * 13 + [_pct_color(pnl), None, None])
+        colors.append([None] * 15 + [_pct_color(pnl), None, None])
         # 2026-10-10：被套持仓解套分析（跌不动了才设计）
         if pnl is not None and pnl < 0 and snaps:
             try:
@@ -639,13 +665,14 @@ def cmd_holdings(push=False):
             except Exception as e:
                 print("解套分析失败 %s: %s" % (c, e))
     note = ("实仓 %d 只，高风险 %d 只。风险级：亏损/PE静>50=高，30~50=中，其余低；"
-            "主力成本=移动筹码；PE静/PB=腾讯，业绩=东财最新报告期。"
+            "主力成本=移动筹码；套牢盘=高位成交密集被套均价；底线=阶梯式被守护支撑(守/破)；"
+            "PE静/PB=腾讯，业绩=东财最新报告期。"
             % (len(hs), n_hi))
     if unwind_lines:
         note += "\n\n解套方案（跌不动了才设计，禁止下跌中补仓）:\n" + "\n".join(unwind_lines)
     return _emit("实仓风险扫描（A2 杀估值口径）", header, rows,
                  "实仓风险扫描_%s.png" % datetime.now().strftime("%Y%m%d_%H%M%S"),
-                 note, push=push, cell_colors=colors, color_cols=[12])
+                 note, push=push, cell_colors=colors, color_cols=[15])
 
 
 # ─────────────────────────── ④ 加息影响表 ───────────────────────────

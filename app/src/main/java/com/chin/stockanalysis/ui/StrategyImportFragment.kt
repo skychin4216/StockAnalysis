@@ -1,5 +1,7 @@
 package com.chin.stockanalysis.ui
 
+import com.chin.stockanalysis.strategy.trade.WorkbenchRefreshable
+
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
@@ -31,6 +33,7 @@ import com.chin.stockanalysis.strategy.sector.UserMarketMemory
 import com.chin.stockanalysis.strategy.trade.StrategyTradeBacktestEntity
 import com.chin.stockanalysis.strategy.trade.PcCandidatesDialog
 import com.chin.stockanalysis.strategy.trade.PickTechTable
+import com.chin.stockanalysis.strategy.trade.ui.EtfNotesPanel
 import com.chin.stockanalysis.stock.data.PcBridgeClient
 import com.chin.stockanalysis.common.StockDataService
 import com.chin.stockanalysis.common.FundamentalFetcher
@@ -54,7 +57,15 @@ import java.time.temporal.ChronoUnit
  * - 📌 回溯 & 分析（自工作台迁移）：按周期回溯 / 多周期回溯 / AI 跨周期分析 / 选中记录
  * - ⬇️ 导入历史行情：显示导入进度，完成后展示当前热门板块
  */
-class StrategyImportFragment : Fragment() {
+class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
+    override fun refreshWorkbench() {
+        val backtestOnly = arguments?.getBoolean("backtestOnly", false) == true
+        val statsOnly = arguments?.getBoolean("statsOnly", false) == true
+        when {
+            backtestOnly -> refreshResults()
+            statsOnly -> fetchWorkbenchStats()
+        }
+    }
 
     private val TAG = "StrategyImportFragment"
 
@@ -173,6 +184,9 @@ class StrategyImportFragment : Fragment() {
             tabBar.visibility = View.GONE
             layout.addView(pageStats, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
             buildStatsPage()
+            // 2026-10-20：经验笔记（原 ETF 页 Tab）归集到统计页底部
+            layout.addView(EtfNotesPanel.buildNotesPage(this@StrategyImportFragment),
+                LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         } else {
             listOf(pageStats).forEach { p ->
                 layout.addView(p, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -1752,10 +1766,12 @@ class StrategyImportFragment : Fragment() {
                 val db = StockDatabase.getInstance(requireContext())
                 val sb = StringBuilder()
                 var anyData = false
+                var accSum = 0.0; var accN = 0
                 for (p in FIT_PERIODS) {
                     val items = db.strategyTradeBacktestDao().getByPeriod(p.key).take(4)
                     if (items.isEmpty()) continue
                     anyData = true
+                    for (it in items) { accSum += it.accuracy; accN++ }
                     sb.appendLine("【${p.label}】${items.first().tradeDate}")
                     for (it in items) {
                         sb.appendLine("  ${it.strategyName}: 准确率 ${"%.1f".format(it.accuracy * 100)}% | 收益 ${"%.2f".format(it.avgReturn)}% | 信号 ${it.signalCount}")
@@ -1764,6 +1780,9 @@ class StrategyImportFragment : Fragment() {
                 }
                 if (!anyData) {
                     sb.append("暂无回溯数据\n\n点击「📈 回溯」按周期执行历史回溯测试，结果将自动落库。")
+                } else if (accN > 0) {
+                    // 2026-10-15：整体成功率 = 各周期回溯平均准确率（统计成功率）
+                    sb.insert(0, "整体成功率（平均准确率）：%.1f%%\n\n".format(accSum / accN * 100))
                 }
                 withContext(Dispatchers.Main) {
                     resultTv.text = sb.toString()

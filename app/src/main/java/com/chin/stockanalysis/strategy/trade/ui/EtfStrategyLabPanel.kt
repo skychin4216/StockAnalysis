@@ -24,9 +24,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * ## ETF 选股思路实验室 · 全屏视图（2026-09-10 新增）
+ * ## 基金 选股思路实验室 · 全屏视图（2026-09-10 新增，2026-10-21 由按钮升级为独立页签「基金」）
  *
- * 由工作台·ETF 页「🧪思路实验室」按钮唤起，专门分析「如何选择 ETF」。
+ * 由工作台「基金」页签唤起，专门分析「如何选择 ETF / 基金」。
  * 五个区块全部由公共构件 [QuantUiKit]（深色主题）构造，与三周期页共用同一套 UI 语言：
  *
  *   ① 参数         —— 生效参数（信号阈值 / 离场参数 / 门控）展示 + 编辑 / 恢复默认 / 重跑
@@ -41,7 +41,7 @@ object EtfStrategyLabPanel {
 
     private val P = QuantUiKit.DARK
 
-    /** 构建 ETF 选股思路实验室视图（返回 LinearLayout，可内嵌到 Tab 或 Dialog）。 */
+    /** 构建 基金 选股思路实验室视图（返回 LinearLayout，可内嵌到 Tab 或 Dialog）。 */
     fun buildView(fragment: Fragment): LinearLayout {
         if (!fragment.isAdded) return LinearLayout(fragment.requireContext())
         val ctx = fragment.requireContext()
@@ -58,7 +58,7 @@ object EtfStrategyLabPanel {
             gravity = Gravity.CENTER_VERTICAL
         }
         top.addView(TextView(ctx).apply {
-            text = "🧪 ETF 选股思路实验室"
+            text = "🧪 基金 选股思路实验室"
             textSize = 16f
             setTextColor(QuantUiKit.color(P.title))
             setTypeface(typeface, Typeface.BOLD)

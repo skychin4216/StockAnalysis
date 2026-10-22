@@ -97,6 +97,15 @@ def compute(snaps: List[Dict[str, Any]],
     trapped_w = sum(w for p, w in zip(typical, weights) if p > last)
     profit_w = 1.0 - trapped_w
 
+    # 套牢盘成本 = 当前仍处亏损的筹码(典型价 > 现价)的换手衰减加权均价。
+    # 即「高位成交密集区被套牢的持仓均价」——本算法真正刻画的对象（用户 2026-10-21 明确）。
+    trapped_pairs = [(p, w) for p, w in zip(typical, weights) if p > last]
+    if trapped_pairs:
+        tw = sum(w for _, w in trapped_pairs)
+        trapped_cost = sum(p * w for p, w in trapped_pairs) / tw
+    else:
+        trapped_cost = last  # 无人套牢 → 套牢盘成本=现价
+
     # 套牢深度 = avg_cost / last - 1（last < avg_cost 时为正）
     trapped_depth = (avg_cost / last - 1.0) if last > 0 else 0.0
 
@@ -126,15 +135,34 @@ def compute(snaps: List[Dict[str, Any]],
         "cost_p95": round(p95, 2),
         "profit_ratio": round(profit_w, 3),       # 0~1
         "trapped_ratio": round(trapped_w, 3),     # 0~1
+        "trapped_cost": round(trapped_cost, 2),    # 套牢盘成本（高位成交密集被套均价）
+        "trapped_vs_now": round((trapped_cost / last - 1.0) if last > 0 else 0.0, 3),
         "trapped_depth": round(trapped_depth, 3),
         "main_vs_now": round((main_cost / last - 1.0) if last > 0 else 0.0, 3),
         "main_at_above_now": main_cost > last,    # 主力是否在现价上方
     }
 
 
+def _floor_cost(lows: List[float], tol: float = 0.015):
+    """被守护底线（阶梯式，见 _cost_floor.stepping_floor）：
+    底线只在显著跌破(tol)时下移（派发/降成本），显著抬高时上移（新平台），其余守住。
+    返回 (当前底线, 是否仍被守护, 最近一次跌破的索引 or None)。"""
+    n = len(lows)
+    if n == 0:
+        return 0.0, False, None
+    f = lows[0]; down_idx = None
+    for i in range(1, n):
+        if lows[i] < f * (1 - tol):
+            f = lows[i]; down_idx = i
+        elif lows[i] > f * (1 + tol):
+            f = lows[i]
+    held = lows[-1] >= f * (1 - tol)
+    return f, held, down_idx
+
+
 def summary(secid: str, store: Optional[Dict[str, Any]] = None,
             window: int = 120) -> Dict[str, Any]:
-    """便捷接口：拿 store→snap→compute。"""
+    """便捷接口：拿 store→snap→compute。额外补充「被守护底线」成本参考（尤急跌票）。"""
     store = store if store is not None else _kline_store.load_store()
     ent = store.get(secid)
     if not ent:
@@ -144,6 +172,16 @@ def summary(secid: str, store: Optional[Dict[str, Any]] = None,
     res = compute(snaps, window=window)
     res["code"] = secid
     res["name"] = name
+    # 被守护底线（补充成本输出）
+    sub2 = snaps[-window:] if len(snaps) >= window else snaps
+    lows_win = [float(s["low"]) for s in sub2]
+    dates_win = [s["date"] for s in sub2]
+    fc, fc_held, fc_break = _floor_cost(lows_win, 0.015)
+    res["floor_cost"] = round(fc, 2)
+    res["floor_held"] = fc_held
+    res["floor_last_break"] = dates_win[fc_break] if fc_break is not None else None
+    last = res["close"]
+    res["floor_vs_now"] = round((fc / last - 1.0) if last > 0 else 0.0, 3)
     return res
 
 
@@ -171,11 +209,20 @@ def fmt_chip(s: Dict[str, Any]) -> str:
         zone = "轻度套牢"
     else:
         zone = "浮筹轻"
+    tc = s.get("trapped_cost", main)
+    tcv = s.get("trapped_vs_now", main_vs)
+    floor_line = ""
+    if "floor_cost" in s:
+        fv = s.get("floor_vs_now", 0)
+        fheld = "守" if s.get("floor_held") else "破@" + str(s.get("floor_last_break"))
+        floor_line = (f"  被守护底线 {s['floor_cost']:.2f}（相对现价 {fv*100:+.1f}%，{fheld}）\n")
     return (
         f"📊 {name} {code} @ {s['asof']} 现价 {last:.2f}\n"
         f"  近 {s['window']} 日加权平均成本 {avg:.2f}（{arrow} {abs(avg/last-1)*100:.1f}%）\n"
         f"  90% 集中区间 [{s['cost_p05']:.2f}, {s['cost_p95']:.2f}]（中位 {s['cost_p50']:.2f}）\n"
-        f"  主力成本 {main:.2f}（相对现价 {main_vs*100:+.1f}%，{main_above}）\n"
+        f"  ★套牢盘成本 {tc:.2f}（相对现价 {tcv*100:+.1f}%，高位成交密集被套均价）\n"
+        f"  主力成交密集成本 {main:.2f}（相对现价 {main_vs*100:+.1f}%，{main_above}）\n"
+        + floor_line +
         f"  获利盘 {profit*100:.1f}% / 套牢盘 {trapped*100:.1f}%（{zone}）\n"
         f"  套牢深度 {depth*100:+.1f}%"
     )

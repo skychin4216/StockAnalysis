@@ -825,17 +825,20 @@ class ChatTabFragment : Fragment() {
                 // 三条要点文本同样并行取
                 val expertTxtJob = async(Dispatchers.IO) {
                     runCatching {
+                        // 个股/板块统一走 LLM 专家分析（analyzeSectorFocus 在仅传个股时会自动反查所属板块并逐只 AI 分析）。
+                        // ⚠️ 不再对单只个股调用 stockMultiPeriodReport：它与 QUICK 离线层调的是同一个
+                        // runStockDeepAnalysis、贴的是同一份「短线/中线/长线 未达标」报告，会造成两段重复输出。
                         val r = com.chin.stockanalysis.agent.chat.QuickBuildExpertRunner.analyzeSectorFocus(
                             ctx = ctx, focusSectors = sectors, focusStocks = stocks, onProgress = { }
                         )
-                        // 2026-10-13：失败时也要把原因显示出来（个股反查不到所属板块时常见），
-                        // 之前 `else ""` 会把「未找到板块行情代码」这类原因吞成空。
                         if (r.ok) r.message else "⚠️ 未产出：${r.message}"
                     }.getOrElse { "" }
                 }
                 val deepTxtJob = async(Dispatchers.IO) {
                     runCatching {
-                        com.chin.stockanalysis.agent.chat.DeepPipelineTail.run(ctx, userText, useClosedLoop = true)
+                        com.chin.stockanalysis.agent.chat.DeepPipelineTail.run(
+                            ctx, userText, useClosedLoop = true, focusStocks = stocks
+                        )
                     }.getOrElse { "" }.orEmpty()
                 }
                 val agentTxtJob = async(Dispatchers.IO) {
@@ -947,6 +950,21 @@ class ChatTabFragment : Fragment() {
                 val vs = m.values
                 if (vs.isEmpty()) null else vs.sum() / vs.size
             }.getOrNull()
+        }
+
+    /** 单只/多只个股的多周期深度分析文本（与 QUICK 同引擎，用于 expert/deep 文本层在单股聚焦时产出）。 */
+    private suspend fun stockMultiPeriodReport(ctx: android.content.Context, codes: List<String>): String =
+        withContext(Dispatchers.IO) {
+            val sb = StringBuilder()
+            sb.appendLine("🧭 个股多周期深度分析（日 / 周 / 月 / 季）")
+            for (c in codes.take(5)) {
+                runCatching {
+                    val r = com.chin.stockanalysis.strategy.topology.xml.UseCaseExecution
+                        .runStockDeepAnalysis(ctx.applicationContext, c)
+                    sb.appendLine(r.report)
+                }.onFailure { sb.appendLine("   ⚠️ ${c} 分析失败：${it.message?.take(50)}") }
+            }
+            sb.toString().ifBlank { "（个股多周期分析无结果）" }
         }
 
     // 2026-10-13：原「简单 / 本地快速分析」独占档（handleQuickModeInput）已删除 ——

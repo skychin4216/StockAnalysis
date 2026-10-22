@@ -361,6 +361,88 @@ def rotate(cache, asof, industry, window=DEFAULT_WINDOW, min_mom=DEFAULT_MIN_MOM
     return dedup[:top]
 
 
+def _sec_ret_on(cache, cons, da, db):
+    """板块(成分等权)在区间 [da, db] 的收益率；成分缺数据则跳过该成分。"""
+    rets = []
+    for c in cons:
+        e = cache.get(c, {}).get("snaps") or []
+        cb = next((s["close"] for s in e if s["date"] == da), None)
+        ca = next((s["close"] for s in e if s["date"] == db), None)
+        if ca and cb and cb > 0:
+            rets.append(ca / cb - 1)
+    return sum(rets) / len(rets) if rets else None
+
+
+def main_force_launch(cache, asof, bottom=None, top=8):
+    """主力启动前兆（基于 2015 股灾复盘实证结论）。
+
+    实证：① 第一波领涨(r10) ≠ 持续主线(r60)，Spearman 仅 0.42；
+          ② 板块相对强度(RS) 在【底部】无预测力(Spearman -0.36)，
+             但在【首弹 +20 交易日】后 RS 强预测持续主线(Spearman +0.64)。
+    → 操作规则：市场底「不判主线」；首弹约 20 交易日后，看板块 RS(相对上证) 转正/领先，
+      才是可持续主线（2015=新能源链+通信光模块+软件开发）。
+
+    用法：python _rotation_engine.py --launch [--asof 2026-05-01] [--bottom 2026-04-07]
+    """
+    sh = cache.get("sh000001", {}).get("snaps") or []
+    if not sh:
+        print("无上证数据")
+        return
+    cal = sorted(s["date"] for s in sh)
+    if asof not in cal:
+        asof = cal[-1]
+    pos = {d: i for i, d in enumerate(cal)}
+    if bottom is None:
+        lo = max(0, pos[asof] - 120)
+        window = cal[lo:pos[asof] + 1]
+        bottom = min(window, key=lambda d: sh[pos[d]]["close"])
+    bp, ap = pos[bottom], pos[asof]
+    if bp > ap:
+        print("bottom 晚于 asof，无法计算")
+        return
+    if bp == ap:
+        print("=" * 78)
+        print("主力启动前兆扫描  asof=%s  市场底=%s（最新交易日即局部最低）" % (asof, bottom))
+        print("⚠ 当前处于市场底区域：RS@底无预测力（2015 实证 Spearman -0.36）。")
+        print("→ 按规则【暂不判主线】，待首弹 +20 交易日后(数据更新后)再用 --launch 看板块 RS。")
+        return
+    sh_ret_b = sh[ap]["close"] / sh[bp]["close"] - 1
+    days_since = ap - bp
+
+    rows = []
+    for sec, cons in ROTATION_SECTORS.items():
+        rb = _sec_ret_on(cache, cons, bottom, asof)
+        if rb is None:
+            continue
+        rs_b = rb - sh_ret_b
+        # 近 20 日 RS（首弹后相对强度）
+        a20 = cal[max(0, ap - 20)]
+        rs20 = None
+        if a20 != bottom:
+            rb20 = _sec_ret_on(cache, cons, a20, asof)
+            sh20 = sh[ap]["close"] / sh[pos[a20]]["close"] - 1
+            if rb20 is not None:
+                rs20 = rb20 - sh20
+        rows.append({"sector": sec, "ret_b": rb, "rs_b": rs_b, "rs20": rs20})
+    rows.sort(key=lambda r: r["rs_b"], reverse=True)
+
+    print("=" * 78)
+    print("主力启动前兆扫描  asof=%s  市场底=%s（后 %d 交易日，上证 %+.1f%%）"
+          % (asof, bottom, days_since, sh_ret_b * 100))
+    if days_since < 20:
+        print("⚠ 底部后仅 %d 日：RS@底无预测力（2015 实证 -0.36），【暂不判主线】；"
+              "+20 日后再看板块 RS。" % days_since)
+    else:
+        print("✓ 已过 +20 日窗口：板块 RS(相对上证) 领先者即可持续主线候选。")
+    print("-" * 78)
+    print("  %-10s %10s %10s %12s" % ("板块", "底至今", "RS@底", "RS@近20日"))
+    for r in rows[:top]:
+        print("  %-10s %+9.1f%% %+9.1f%% %+12s"
+              % (r["sector"], r["ret_b"] * 100, r["rs_b"] * 100,
+                 ("%+.1f%%" % (r["rs20"] * 100)) if r["rs20"] is not None else "  -"))
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser(description="板块动量轮动引擎")
     ap.add_argument("--asof", default=None, help="扫描日期，默认最新")
@@ -368,6 +450,9 @@ def main():
     ap.add_argument("--min-mom", type=float, default=DEFAULT_MIN_MOM)
     ap.add_argument("--top", type=int, default=DEFAULT_TOP)
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--launch", action="store_true",
+                    help="主力启动前兆扫描（RS@+20日 主线确认时机规则）")
+    ap.add_argument("--bottom", default=None, help="--launch 指定市场底日期(默认自动检测)")
     args = ap.parse_args()
 
     cache = load_cache()
@@ -377,6 +462,10 @@ def main():
     if asof not in all_dates:
         print("日期无数据:", asof)
         return 1
+
+    if args.launch:
+        main_force_launch(cache, asof, args.bottom, args.top)
+        return 0
 
     rows = rotate(cache, asof, industry, args.window, args.min_mom, args.top)
     if args.json:

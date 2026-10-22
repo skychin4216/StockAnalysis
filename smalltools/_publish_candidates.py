@@ -1044,7 +1044,8 @@ def _push_wechat(title, content, cfg):
     err = ""
     ok = False
     try:
-        ok = push_channel.push(title, content, cfg)
+        # 2026-10-22：relay=False 关闭 COS→APK 中继箱写入（选股轮每 5 分钟跑，避免刷 COS）
+        ok = push_channel.push(title, content, cfg, relay=False)
     except Exception as e:  # noqa: BLE001
         err = "%s: %s" % (type(e).__name__, e)
         raise
@@ -1558,7 +1559,7 @@ def _find_item_by_secid(data, secid):
 # ⚠️ 改这里的顺序**必须同时改 `_unified_cells()` 的单元格拼装顺序**（它按位置对齐
 #   `_TABLE_HEAD[2:]`）。好在所有下标（_I_INST/_I_NAT/_I_CON/_I_FUND0/_N_CELLS）
 #   都是 `.index()` 派生的，会自动跟随，无需手工调数值。
-_TABLE_HEAD = ["股票名称", "代码", "周期/做T", "主力成本", "机构股", "国家队", "控盘时机", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
+_TABLE_HEAD = ["股票名称", "代码", "周期/做T", "主力成本", "套牢盘", "底线", "机构股", "国家队", "控盘时机", "振幅体制", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
                "距60日高", "今日", "所属ETF",
                "趋势图谱", "星后形态", "RSI", "SAR", "MACD", "OBV",
                "KDJ", "BOLL", "均线粘合", "换手", "量比", "VOL",
@@ -2306,6 +2307,41 @@ def _chip_cell(snaps):
         return "—"
 
 
+def _trapped_cell(snaps):
+    """套牢盘成本格（2026-10-21 用户需求）：高位成交密集被套均价 + 相对现价%。"""
+    try:
+        if not snaps or len(snaps) < 30:
+            return "—"
+        import _chip_dist
+        r = _chip_dist.compute(snaps, window=120)
+        tc = r.get("trapped_cost")
+        last = r.get("close")
+        if not tc or not last:
+            return "—"
+        rel = (tc / last - 1.0) * 100
+        arrow = "↑" if rel > 0 else "↓"
+        return "%.1f%s%+.0f%%" % (tc, arrow, rel)
+    except Exception:  # noqa: BLE001
+        return "—"
+
+
+def _floor_cell(snaps):
+    """被守护底线格（2026-10-21 用户需求）：阶梯式底线 + 守/破状态（尤急跌票）。"""
+    try:
+        if not snaps or len(snaps) < 30:
+            return "—"
+        import _chip_dist
+        r = _chip_dist.compute(snaps, window=120)
+        if "error" in r:
+            return "—"
+        sub = snaps[-120:]
+        lows = [float(s["low"]) for s in sub]
+        fc, held, _ = _chip_dist._floor_cost(lows, 0.015)
+        return "%.1f(%s)" % (fc, "守" if held else "破")
+    except Exception:  # noqa: BLE001
+        return "—"
+
+
 def _unified_cells(snaps, tech="", etf_tag="", note="", tech_cells=None,
                    p60=None, day=None, note_cap=26, inst=None, nat=None):
     """统一表单元格（五段选股 / 实仓镜像共用同一口径），对齐 _TABLE_HEAD[2:]。
@@ -2349,13 +2385,32 @@ def _unified_cells(snaps, tech="", etf_tag="", note="", tech_cells=None,
     # 2026-09-17：基本面 6 列（PE静/PB/营收%/净利%/ROE%/PEG）插在「主力成本」后成组，
     # _annotate_fundamentals 在表格导出前统一回填（此处占位「—」，ETF/缺数据自然为 —）。
     fund_ph = ["—"] * len(_FUND_COLS)
+    # 2026-10-18：振幅体制列（§4.9 振幅体制统计落地）
+    #   死水/高位活跃 = 扣分（⚠），低位+扩张启动 = 加分（★）
+    _amp = None
+    if snaps and len(snaps) >= 22:
+        try:
+            import _t_range as _tr
+            _amp = _tr.amp_regime(snaps)
+        except Exception:
+            _amp = None
+    _amp_cell = "—"
+    _amp_advice = ""
+    if _amp:
+        _amp_cell = "%s·%s" % (_amp["grp"].split("(")[0], _amp["zone"])
+        if _amp["grp"].startswith("扩张启动") and _amp["zone"] in ("低位", "中位"):
+            _amp_advice = " ★低位扩张优先"
+        elif _amp["grp"] == "高位活跃" or (_amp["zone"] == "高位" and (_amp["rel"] or 0) >= 1.2):
+            _amp_advice = " ⚠高位活跃只反T"
+        elif not _amp["t_ok"]:
+            _amp_advice = " ⚠振幅不足不做T"
     # ★ 2026-09-22：单元格顺序必须与 `_TABLE_HEAD[2:]` **逐位一致**。
     #   本次把「机构股 / 国家队」从表尾移到「主力成本」之后（紧接 fund_ph 之前），
     #   即：主力成本 → 机构股 → 国家队 → 基本面6列 → 距今60日高 → …
     #   若只改 _TABLE_HEAD 而不改这里，整张表会**从第 4 列起全部错位**。
-    return (["—", _chip_cell(snaps), inst if inst else "—", nat if nat else "—", "—"] + fund_ph
+    return (["—", _chip_cell(snaps), _trapped_cell(snaps), _floor_cell(snaps), inst if inst else "—", nat if nat else "—", "—", _amp_cell] + fund_ph
             + [p60_s, day_s, str(etf_tag or ""), graph, after] + mid
-            + [_trend_chart_cell(snaps), "—", "—", note_s])
+            + [_trend_chart_cell(snaps), "—", "—", (note_s + _amp_advice)])
 
 
 def _annotate_contracts(img_secs):
@@ -4175,10 +4230,28 @@ def run_once(dry=False, candidates_key=None, timed_push=False, use_ctx=True, pos
     else:
         # 盘中新信号：仅在新买点出现时推送
         send_wechat(data, old_secids, cfg)
-    upload_candidates(data, candidates_key)
+    # 2026-10-22：COS 上传限频（每 5 分钟选股不必每次写 COS；APK「PC候选」Tab 容忍 15 分钟刷新）
+    _upload_candidates_throttled(data, candidates_key)
     with open(LAST_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)
     return 0
+
+
+# 2026-10-22：COS 上传限频（每 5 分钟选股不必每次写 COS；APK「PC候选」Tab 容忍 15 分钟刷新）
+_UPLOAD_LAST_TS = [0.0]
+_UPLOAD_LAST_SIG = [None]
+
+
+def _upload_candidates_throttled(data, candidates_key):
+    """候选指纹变化或距上次上传 ≥15 分钟才写 COS，降低 APK 远程推送频率。"""
+    sig = _cand_sig(data)
+    now_ts = time.time()
+    if _UPLOAD_LAST_TS[0] > 0 and (now_ts - _UPLOAD_LAST_TS[0]) < 900 \
+            and _UPLOAD_LAST_SIG[0] == sig:
+        return  # 15 分钟内且候选无变化 → 跳过上传
+    upload_candidates(data, candidates_key)
+    _UPLOAD_LAST_TS[0] = now_ts
+    _UPLOAD_LAST_SIG[0] = sig
 
 
 def _cand_sig(data):
@@ -5006,17 +5079,26 @@ def _t_trade_push_once(log, dry=False, force=False, tag="", next_trade=None):
     返回是否推送成功。
     """
     try:
-        import _t_trade_usecase as _ttu
+        import _tt_gap as TG
     except Exception as e:
         log("做T建议跳过（模块不可用）：" + str(e))
         return False
     try:
-        recs, text = _ttu.run_t_trade(next_trade)
+        TG.run_tt_gap()
+        _p = os.path.join(os.path.dirname(HERE), "data", "tt_gap_signals.json")
+        _d = json.load(open(_p, encoding="utf-8")) if os.path.exists(_p) else {"signals": []}
+        rows = _d.get("signals", [])
+        text = "缺口做T信号（C缺口规则核心 + A技术面否决）\n"
+        for r in rows:
+            text += "- %s(%s) %s 买%.2f 卖%.2f 置信%.2f\n" % (
+                r.get("name"), r.get("code"), r.get("action"),
+                r.get("buy_zone") or 0, r.get("sell_zone") or 0, r.get("conf") or 0)
+        recs = [{"code": r.get("code"), "action": r.get("action"), "priority": r.get("conf", 0)} for r in rows]
     except Exception as e:
         log("做T建议生成失败（不阻塞）：" + str(e))
         return False
-    if not recs:
-        log("做T建议：无持仓或无K线数据，跳过推送")
+    if not rows:
+        log("缺口做T建议：无持仓或无K线数据，跳过推送")
         return False
     sig = _t_trade_sig(recs)
     now_ts = time.time()
@@ -5034,8 +5116,8 @@ def _t_trade_push_once(log, dry=False, force=False, tag="", next_trade=None):
             return False
     root = os.path.dirname(HERE)
     tmp = os.path.join(root, "data", "_t_trade_push.txt")
-    asof = str(_ttu._TT_LAST.get("date") or "")
-    title = "持仓做T定性建议 " + asof + (("（" + tag + "）") if tag else "")
+    asof = str(_d.get("date") or "")
+    title = "持仓缺口做T信号 " + asof + (("（" + tag + "）") if tag else "")
     try:
         open(tmp, "w", encoding="utf-8").write(text)
     except Exception as e:
@@ -5070,6 +5152,73 @@ def _t_trade_push_once(log, dry=False, force=False, tag="", next_trade=None):
     except Exception:
         pass
     log("OK 做T定性建议已推送 " + str(len(recs)) + " 只（" + tag + "，asof " + asof + "）")
+    return True
+
+
+# 2026-10-22 用户需求：每轮选股顺带跑持仓做T/解套分析，推 QQ邮箱 + push+（relay=False 不写 COS）。
+_T_UNWIND_STATE = os.path.join(os.path.dirname(HERE), "data", "_t_unwind_state.json")
+
+
+def _t_unwind_round(log, dry=False, tag="选股轮随推"):
+    """每轮做T(完整定性) + 解套分析，推送 QQ邮箱 + push+；节流 60 分钟 + 内容变化才推。"""
+    import hashlib
+    lines = []
+    # —— 做T（完整定性，与 APK 同口径）——
+    try:
+        import _t_trade_usecase as TT
+        res = TT.run_t_trade()
+        tt_text = res[1] if isinstance(res, (tuple, list)) else res
+        if tt_text and "无持仓" not in tt_text:
+            lines.append("【持仓做T（完整定性）】\n" + tt_text)
+    except Exception as e:  # noqa: BLE001
+        log("做T完整分析异常（不阻塞）：" + str(e))
+    # —— 解套（遍历实仓，只输出被套持仓）——
+    try:
+        import json as _j, _unwind as UW
+        _hp = os.path.join(os.path.dirname(HERE), "data", "_holdings.json")
+        hold = _j.load(open(_hp, encoding="utf-8")) if os.path.exists(_hp) else []
+        for h in hold:
+            try:
+                r = UW.analyze(h.get("code"), float(h.get("avg_buy_price") or 0),
+                               float(h.get("quantity") or h.get("qty") or 0))
+            except Exception:  # noqa: BLE001
+                continue
+            if r and r.get("loss_pct", 0) > 0:
+                lines.append("[解套] %s(%s) 套牢%.1f%% | %s" % (
+                    r.get("name") or h.get("name"), h.get("code"),
+                    r.get("loss_pct"), r.get("summary", "")))
+    except Exception as e:  # noqa: BLE001
+        log("解套分析异常（不阻塞）：" + str(e))
+    if not lines:
+        log("做T/解套：无内容，跳过")
+        return False
+    text = "\n\n".join(lines)
+    sig = hashlib.md5(text.encode("utf-8", "ignore")).hexdigest()
+    now_ts = time.time()
+    try:
+        st = json.load(open(_T_UNWIND_STATE, encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        st = {}
+    if (now_ts - float(st.get("ts") or 0)) < 3600 and st.get("sig") == sig:
+        log("做T/解套 距上次不足 60 分钟或内容一致，跳过推送")
+        return False
+    title = "持仓做T/解套 " + datetime.date.today().isoformat()
+    if dry:
+        log("[dry] 做T/解套推送：" + title)
+    else:
+        try:
+            import push_channel as _pc
+            _cfg = _pc.load_notify_cfg() or {}
+            _pc.push(title, text, _cfg, kind="signal", relay=False)
+            if _pc.qqmail_ready(_cfg):
+                _pc.push_email_mirror(title, text, None, _cfg)
+        except Exception as e:  # noqa: BLE001
+            log("做T/解套推送失败（不阻塞）：" + str(e))
+    try:
+        json.dump({"ts": now_ts, "sig": sig}, open(_T_UNWIND_STATE, "w", encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        pass
+    log("OK 做T/解套已推送（" + tag + "）")
     return True
 
 
@@ -5112,6 +5261,11 @@ def _do_round(slot, dry, use_ctx, log):
     except Exception as e:  # noqa: BLE001
         log("选股轮异常：%s" % e)
         ops_note("round_error", "%s: %s" % (slot, e))
+    # 2026-10-22：每轮顺带跑持仓做T/解套分析并推送（QQ邮箱 + push+，relay=False 不写 COS）
+    try:
+        _t_unwind_round(log, dry=dry, tag="%s第%d轮" % (label, n_next))
+    except Exception as e:  # noqa: BLE001
+        log("做T/解套随轮推送异常（不阻塞）：" + str(e))
 
 
 def _push_eod_summary(dry, use_ctx, log):
@@ -5574,7 +5728,7 @@ def _offhour_watch_until(target, dry, log, stop_check):
         _sleep_until(nxt, stop_check)
 
 
-def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
+def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                  log=print, stop_check=None):
     """盘段守护 v4（2026-09-11 用户确认节奏；2026-09-13 间隔 15→10 分钟）：
 
@@ -5907,8 +6061,8 @@ def main():
     ap = argparse.ArgumentParser(description="PC 候选清单发布（选股→通知→COS）")
     ap.add_argument("--once", action="store_true", help="执行一次")
     ap.add_argument("--daemon", action="store_true", help="盘段守护 v4（固定时刻表，见 daemon_serve 注释）")
-    ap.add_argument("--interval", type=int, default=600,
-                    help="盘中轮间隔秒（v4 默认 600=10 分钟；首轮在段首立即选股）")
+    ap.add_argument("--interval", type=int, default=300,
+                    help="盘中轮间隔秒（v4 默认 300=5 分钟；首轮在段首立即选股）")
     ap.add_argument("--dry", action="store_true", help="不通知不上传（调试）")
     ap.add_argument("--key", default=None, help="COS candidates_key，默认 stockanalysis/quant/candidates.json")
     ap.add_argument("--timed", action="store_true",

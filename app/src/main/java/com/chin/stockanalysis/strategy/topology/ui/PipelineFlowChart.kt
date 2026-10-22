@@ -1,7 +1,11 @@
 package com.chin.stockanalysis.strategy.topology.ui
 
 import android.content.Context
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.WebView
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.chin.stockanalysis.strategy.topology.core.DagEdge
@@ -45,20 +49,59 @@ object PipelineFlowChart {
             onOpenEditor?.invoke()
             return
         }
-        val html = buildPipelineFlowHtml(dag, useCaseId)
-        val webView = WebView(context).apply {
+        val chartHtml = buildPipelineFlowHtml(dag, useCaseId)
+        val textHtml = buildPipelineFlowText(dag, useCaseId)
+
+        // Tab1：流程图（WebView）
+        val chartView = WebView(context).apply {
             setBackgroundColor(0xFF1A1D29.toInt())
             settings.javaScriptEnabled = true
-            loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
-            // 多层长图：占屏幕高度 72% 左右，内容超长时在弹窗内滚动
-            layoutParams = android.view.ViewGroup.LayoutParams(
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            loadDataWithBaseURL(null, chartHtml, "text/html", "UTF-8", null)
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
                 (context.resources.displayMetrics.heightPixels * 0.72f).toInt()
             )
         }
+        // Tab2：文字版选股思路（与流程图同源，改 DAG 即同步）
+        val textView = WebView(context).apply {
+            setBackgroundColor(0xFF1A1D29.toInt())
+            settings.javaScriptEnabled = true
+            loadDataWithBaseURL(null, textHtml, "text/html", "UTF-8", null)
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (context.resources.displayMetrics.heightPixels * 0.72f).toInt()
+            )
+        }
+        textView.visibility = View.GONE
+
+        val tabChart = TextView(context).apply {
+            text = "📊 流程图"; textSize = 13f; setTextColor(0xFFFFFFFF.toInt())
+            setPadding(24, 10, 24, 10); setBackgroundColor(0xFF2D6A4F.toInt())
+        }
+        val tabText = TextView(context).apply {
+            text = "📝 选股思路"; textSize = 13f; setTextColor(0xFFE6EDF7.toInt())
+            setPadding(24, 10, 24, 10); setBackgroundColor(0xFF33415C.toInt())
+        }
+        tabChart.setOnClickListener {
+            chartView.visibility = View.VISIBLE; textView.visibility = View.GONE
+            tabChart.setBackgroundColor(0xFF2D6A4F.toInt()); tabText.setBackgroundColor(0xFF33415C.toInt())
+        }
+        tabText.setOnClickListener {
+            chartView.visibility = View.GONE; textView.visibility = View.VISIBLE
+            tabText.setBackgroundColor(0xFF2D6A4F.toInt()); tabChart.setBackgroundColor(0xFF33415C.toInt())
+        }
+        val tabRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL; setBackgroundColor(0xFF1A1D29.toInt())
+            addView(tabChart); addView(tabText)
+        }
+        val container = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(tabRow); addView(chartView); addView(textView)
+        }
+
         val builder = AlertDialog.Builder(context)
             .setTitle("📊 ${useCaseId.uppercase()} 完整流程")
-            .setView(webView)
+            .setView(container)
             .setNegativeButton("关闭", null)
         if (onOpenEditor != null) {
             builder.setPositiveButton("打开编辑器") { _, _ -> onOpenEditor() }
@@ -201,6 +244,38 @@ object PipelineFlowChart {
         }
 
         sb.append("<div class=\"note\">颜色分类：数据 / 环境 / 股票池 / 策略 / AI 过滤 / 交易操作；箭头表示上层向下层的数据流向。</div>")
+        sb.append("</body></html>")
+        return sb.toString()
+    }
+
+    /** 文字版选股思路：与流程图同源（均由 DAG 生成），改 XML/节点即同步。 */
+    fun buildPipelineFlowText(dag: DagPipeline, useCaseId: String): String {
+        val layers = kahnLayers(dag)
+        val sb = StringBuilder()
+        sb.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\">")
+        sb.append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">")
+        sb.append("<style>")
+        sb.append("body{background:#1A1D29;color:#E6EDF7;font-family:sans-serif;margin:0;padding:12px;}")
+        sb.append("h2{font-size:15px;color:#7EB6FF;margin:4px 0 10px;}")
+        sb.append(".stage{margin:0 0 10px;padding:8px 10px;border-left:3px solid #4E7DB3;background:rgba(126,182,255,.06);border-radius:4px;}")
+        sb.append(".t{font-size:12px;font-weight:700;color:#9EC5FF;}")
+        sb.append(".node{font-size:12px;margin:3px 0 0 10px;line-height:1.5;}")
+        sb.append(".node b{color:#FFD9A0;}")
+        sb.append(".sub{color:#8FA3C0;font-size:10px;}")
+        sb.append(".desc{color:#A9BBD6;font-size:11px;margin-top:8px;line-height:1.6;}")
+        sb.append("</style></head><body>")
+        sb.append("<h2>${escapeHtml(dag.name)}（$useCaseId）选股思路</h2>")
+        if (dag.description.isNotBlank()) sb.append("<div class=\"desc\">${escapeHtml(dag.description)}</div>")
+        layers.forEachIndexed { i, layer ->
+            sb.append("<div class=\"stage\"><div class=\"t\">L$i ${layerCategory(layer)}（${layer.size} 个环节）</div>")
+            layer.forEach { n ->
+                val tip = n.nodeName.ifBlank { n.nodeId }
+                val sub = n.node.nodeId.ifBlank { n.nodeId }
+                sb.append("<div class=\"node\">• <b>${escapeHtml(tip)}</b> <span class=\"sub\">[${escapeHtml(sub)}]</span></div>")
+            }
+            sb.append("</div>")
+        }
+        sb.append("<div class=\"desc\">流程自上而下：${layers.indices.joinToString(" → ") { "L$it ${layerCategory(layers[it])}" }}。节点执行顺序由 DAG 依赖决定，箭头表示上层向下层的数据流向。</div>")
         sb.append("</body></html>")
         return sb.toString()
     }

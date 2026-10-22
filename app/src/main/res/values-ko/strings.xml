@@ -43,6 +43,8 @@
     <string name="tab_short">단기</string>
     <string name="tab_mid">중기</string>
     <string name="tab_long">장기</string>
+    <string name="tab_etf">ETF</string>
+    <string name="tab_fund">펀드</string>
     <string name="tab_real">실계좌</string>
     <string name="tab_stock_picking">퀀트</string>
     <string name="tab_strategy">전략</string>

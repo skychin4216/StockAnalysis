@@ -1,0 +1,12 @@
+[
+  {
+    "title": "做T与解套信号同源说明",
+    "content": "信号页做T tab 现读 signal_ttrade(VWAP/BOLL上轨/KDJ_J/ATR, 判正T回踩低吸/反T冲高高抛); 解套 tab 读 signal_unwind(MA20/MA60/周MACD/持仓成本, 算套牢%%判做T降成本/反弹减仓)。两者算法不同, 不再共用 TT_GAP。",
+    "date": "2026-10-22"
+  },
+  {
+    "title": "行业映射增强",
+    "content": "_industry_map.build_industry() 已并入 data/_etf_holdings.json 各板块 ETF 的 top10 重仓(去重, 不覆盖既有)。该文件由 _etf_holdings.py 季报级生成并推送, 故为动态。",
+    "date": "2026-10-22"
+  }
+]

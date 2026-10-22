@@ -6,6 +6,7 @@
 """
 import os
 import re
+import json
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -61,6 +62,27 @@ ST_REMOVED = {
 }
 
 
+
+def _merge_etf_holdings(industry):
+    """把 data/_etf_holdings.json 里每个板块 ETF 的 top10 重仓并入 代码->行业 映射。
+    2026-10-22 用户需求：kline_store 行业映射仅 143 条，补全 ETF 各板块 top10（去重，不覆盖既有）。"""
+    p = os.path.join(os.path.dirname(HERE), "data", "_etf_holdings.json")
+    if not os.path.exists(p):
+        return
+    try:
+        d = json.load(open(p, encoding="utf-8"))
+    except Exception:
+        return
+    for f in (d.get("funds") or []):
+        theme = f.get("theme") or ""
+        if not theme or theme == "宽基":
+            continue
+        for s0 in (f.get("top") or [])[:10]:
+            c = str(s0.get("code") or "").strip()
+            if len(c) == 6 and c not in industry:
+                industry[c] = theme
+
+
 def build_industry():
     """构建 {6位代码: 东财行业} 映射（CSV 文件名优先，静态表兜底）。"""
     industry = {}
@@ -77,6 +99,8 @@ def build_industry():
             if len(parts) >= 2:
                 industry[code] = parts[1]  # 格式：名称-板块[-子板块]
     industry.update(STATIC_INDUSTRY)
+    # 2026-10-22：增补 ETF 每个板块 top10 重仓（去重，不覆盖既有映射）
+    _merge_etf_holdings(industry)
     return industry
 
 

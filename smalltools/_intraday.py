@@ -192,13 +192,11 @@ def tradable_highs(code6, days=6):
         kept = [b for b in bs if b["vol"] >= thr] or bs
         # ① 单根口径（参考）：有量分钟K的最高价 —— 相对日K high 已剔除无量尖刺
         hi_vol = max(b["high"] for b in kept)
-        # ② 「维持」口径（主口径，对应用户「至少维持 10~30s」）：
-        #    连续 2 根有量分钟K（=10 分钟窗口）**都能达到**的最高价
-        #    `min(high[i], high[i+1])` 天然剔除单根孤立尖峰（开盘/尾盘一笔拉高），
-        #    价格能连续 10 分钟站上该位 → 挂单有充足成交窗口。
-        pair = 0.0
-        for i in range(len(kept) - 1):
-            pair = max(pair, min(kept[i]["high"], kept[i + 1]["high"]))
+        # ② 「维持」口径（主口径）：2026-10-22 用户要求放宽到「维持 ≥1 分钟即算成功」，
+        #    以配合后续自动化买卖更快触发。5 分钟K 是最小粒度（单根≈300s ≫ 60s），
+        #    故直接取「单根有量 5 分钟K 达到过的最高价」即满足「维持≥1分钟」，
+        #    不再要求连续 2 根（原 ≈10 分钟窗口）都站上。
+        pair = hi_vol
         out[d] = {
             "hi": round(max(b["high"] for b in bs), 3),
             "tx": round(pair or hi_vol, 3),

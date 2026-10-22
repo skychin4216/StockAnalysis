@@ -8,6 +8,7 @@ import com.chin.stockanalysis.strategy.HoldingPeriod
 import com.chin.stockanalysis.strategy.Strategy
 import com.chin.stockanalysis.strategy.StrategyEngineHolder
 import com.chin.stockanalysis.strategy.topology.pipelines.OrderGenerationResult
+import com.chin.stockanalysis.strategy.topology.xml.UseCaseExecution
 import com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -37,14 +38,37 @@ object DeepPipelineTail {
         ctx: Context,
         userText: String,
         useClosedLoop: Boolean = false,
+        focusStocks: List<String> = emptyList(),
         onProgress: (String) -> Unit = {}
     ): String {
         val t0 = System.currentTimeMillis()
         return try {
-            val (sectors, codes) = QuickBuildExpertRunner.parseFocus(ctx, userText)
+            val (sectors, codes) = if (focusStocks.isNotEmpty()) {
+                // 个股聚焦：直接用已解析 code，并尝试反查其所属板块（闭环可借此聚焦）
+                val db = com.chin.stockanalysis.stock.database.StockDatabase.getInstance(ctx)
+                val secs = focusStocks.mapNotNull { code ->
+                    runCatching { db.sectorStockDao().getSectorNamesByStockCode(code).firstOrNull() }.getOrNull()
+                }.filterNotNull().distinct()
+                secs to focusStocks
+            } else QuickBuildExpertRunner.parseFocus(ctx, userText)
             if (sectors.isEmpty() && codes.isEmpty()) {
                 Log.i(TAG, "无可用板块/个股输入，跳过深度尾段")
                 return ""
+            }
+
+            // 单只个股聚焦（无板块）：直接跑个股多周期深度分析，不进全市场闭环
+            // （闭环是全市场选股，不会锁定单只个股，必然空返——这里改为针对该个股给出深度评估）
+            if (codes.isNotEmpty() && sectors.isEmpty()) {
+                onProgress("个股多周期深度分析（${codes.size} 只）...")
+                val sb = StringBuilder()
+                sb.appendLine("⤵ 深度分析 · 个股多周期深度评估")
+                for (c in codes.take(5)) {
+                    runCatching {
+                        val res = UseCaseExecution.runStockDeepAnalysis(ctx, c)
+                        sb.appendLine(res.report)
+                    }.onFailure { sb.appendLine("   ⚠️ ${c} 深度分析失败：${it.message?.take(50)}") }
+                }
+                return sb.toString()
             }
 
             // ① 注入关注板块（user_focus_sectors 表 active=1，候选池/公共研判优先匹配）

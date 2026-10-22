@@ -151,6 +151,37 @@ def news_disabled() -> bool:
     return os.path.exists(_NO_NEWS_FLAG)
 
 
+# ── ★ pushplus / serverchan 屏蔽开关（2026-10-21 用户需求：临时只走 QQ邮箱）──
+# 开启方式（任一为真即屏蔽，按运维便利性排序）：
+#   1. 标记文件：data/_no_pushplus.flag / data/_no_serverchan.flag
+#   2. 环境变量：STOCK_NO_PUSHPLUS=1 / STOCK_NO_SERVERCHAN=1
+#   3. 配置：app_config.json 的 notify.pushplus_enabled = false / serverchan_enabled = false
+_NO_PUSHPLUS_FLAG = os.path.join(_ROOT, "data", "_no_pushplus.flag")
+_NO_SERVERCHAN_FLAG = os.path.join(_ROOT, "data", "_no_serverchan.flag")
+
+
+def pushplus_disabled(cfg=None) -> bool:
+    """是否屏蔽 pushplus 公众号通道（只跳过这一路，不影响 QQ邮箱兜底/中继箱）。"""
+    if os.path.exists(_NO_PUSHPLUS_FLAG):
+        return True
+    if (os.environ.get("STOCK_NO_PUSHPLUS") or "").strip().lower() in ("1", "true", "yes", "on"):
+        return True
+    if isinstance(cfg, dict) and cfg.get("pushplus_enabled") is False:
+        return True
+    return False
+
+
+def serverchan_disabled(cfg=None) -> bool:
+    """是否屏蔽 Server酱 公众号通道（只跳过这一路，不影响 QQ邮箱兜底/中继箱）。"""
+    if os.path.exists(_NO_SERVERCHAN_FLAG):
+        return True
+    if (os.environ.get("STOCK_NO_SERVERCHAN") or "").strip().lower() in ("1", "true", "yes", "on"):
+        return True
+    if isinstance(cfg, dict) and cfg.get("serverchan_enabled") is False:
+        return True
+    return False
+
+
 def _warn_once(tag: str, msg: str) -> None:
     if tag not in _WECOM_DISABLED_WARNED:
         _WECOM_DISABLED_WARNED.append(tag)
@@ -900,9 +931,9 @@ def push(title, content, cfg, kind="notice", relay=True, payload=None):
         _warn_once("wecom", "企业微信机器人已屏蔽，回落到 pushplus/serverchan/QQ邮箱 + APK 中继箱")
     else:
         sent = push_wecom(title, content, cfg)
-    if not sent:
+    if not sent and not pushplus_disabled(cfg):
         sent = _push_pushplus(title, content, cfg)
-    if not sent:
+    if not sent and not serverchan_disabled(cfg):
         sent = _push_serverchan(title, content, cfg)
     if not sent:
         sent = _push_qqmail(title, content, cfg)
