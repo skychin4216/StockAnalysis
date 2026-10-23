@@ -37,8 +37,9 @@ HEAD_UN = ["账户(持仓)", "操作", "持仓", "成本", "现价", "盈亏%", 
 class TradeWorkbenchTab(QWidget):
     """做T / 解套 工作台（exe）。"""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, mode="both"):
         super().__init__(parent)
+        self.mode = mode  # "both" | "tt" | "un"
         self.store = None
         self.rows_tt = []
         self.rows_un = []
@@ -63,8 +64,10 @@ class TradeWorkbenchTab(QWidget):
         self.tabs = QTabWidget()
         self.table_tt = self._make_table(HEAD_TT)
         self.table_un = self._make_table(HEAD_UN)
-        self.tabs.addTab(self.table_tt, "做T")
-        self.tabs.addTab(self.table_un, "解套")
+        if self.mode in ("both", "tt"):
+            self.tabs.addTab(self.table_tt, "做T")
+        if self.mode in ("both", "un"):
+            self.tabs.addTab(self.table_un, "解套")
         root.addWidget(self.tabs)
 
     def _make_table(self, head):
@@ -86,10 +89,12 @@ class TradeWorkbenchTab(QWidget):
         QApplication.processEvents()
         try:
             self.store = tp.load_store()
-            self.rows_tt = tp.build_rows(True, self.store)
-            self.rows_un = tp.build_rows(False, self.store)
-            self._fill(self.table_tt, self.rows_tt, HEAD_TT)
-            self._fill(self.table_un, self.rows_un, HEAD_UN)
+            if self.mode in ("both", "tt"):
+                self.rows_tt = tp.build_rows(True, self.store)
+                self._fill(self.table_tt, self.rows_tt, HEAD_TT)
+            if self.mode in ("both", "un"):
+                self.rows_un = tp.build_rows(False, self.store)
+                self._fill(self.table_un, self.rows_un, HEAD_UN)
             self._refresh_market_label()
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "刷新失败", str(e))

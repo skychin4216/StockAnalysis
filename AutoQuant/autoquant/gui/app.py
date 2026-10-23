@@ -1134,14 +1134,14 @@ class MainWindow(QMainWindow):
         # 持仓评估标签页
         right_panel.addTab(self._build_holding_tab(), "💼 持仓评估")
 
-        # 做T / 解套 工作台标签页（2026-10-14 与 APK 同步：账户分组 + 持仓/成本/现价/盈亏/
-        # 低吸/高抛/振幅 + 参数补全 + 成功率；APK 为参考、exe 为主实现）
+        # 合并持仓页（2026-10-23 镜像 APK HoldingsMergedFragment：账户/做T/解套/账户管理 四合一，
+        # 复用既有 TradeWorkbenchTab(mode=tt/un) + 账户概览 + 账户管理）
         try:
-            from autoquant.gui.trade_tab import TradeWorkbenchTab
-            self.trade_tab = TradeWorkbenchTab()
-            right_panel.addTab(self.trade_tab, "🔧 做T/解套")
+            from autoquant.gui.holdings_merged_tab import HoldingsMergedTab
+            self.holdings_merged_tab = HoldingsMergedTab()
+            right_panel.addTab(self.holdings_merged_tab, "💼 合并持仓")
         except Exception as _e:  # noqa: BLE001
-            print(f"[gui] 做T/解套 tab 加载失败(不影响其它页): {_e}")
+            print(f"[gui] 合并持仓 tab 加载失败(不影响其它页): {_e}")
 
         # 抄底标签页（2026-10-14 与 APK 同步：连跌榜/超跌/ETF低吸/埋伏 四源合并 + ETF持有标注）
         try:
