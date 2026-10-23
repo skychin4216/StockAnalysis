@@ -143,9 +143,9 @@ class ChatTabFragment : Fragment() {
     /** ⚡ AI 增强开关 — 开启时使用双 AI，关闭时仅用用户选择的 AI */
     private var aiBoostEnabled = false
 
-    /** 🎯 分析模式：QUICK=快速, DEEP=深度, EXPERT=专家 */
-    // 2026-10-13：默认改为 UNIFIED（深度+专家+智能体 三档一起分析），不再保留「简单/本地快速分析」作为默认档
-    private var analysisMode = AnalysisMode.UNIFIED
+    /** 🎯 分析模式：DEEP=深度（融合 专家+深度）, AGENT=智能体；MAINLINE 仅作「📎 文件」研报研究的隐藏入口 */
+    // 2026-10-24：控件收敛为两个 —— 🧠 深度（专家+深度融合，默认）/ 🤖 智能体（独立触发）
+    private var analysisMode = AnalysisMode.DEEP
 
     // HotSectors 缓存 — 30s 内不重复查 DB
     private var cachedHotSectorsText: String? = null
@@ -244,17 +244,13 @@ class ChatTabFragment : Fragment() {
     /** 长摁 深度/专家 控件：弹出模式功能说明（不切换；点"切换此模式"才切）。智能体长摁走组合视图，不在此处理。 */
     private fun showModeInfo(mode: AnalysisMode) {
         val (title, desc) = when (mode) {
-            AnalysisMode.DEEP -> "📈 深度模式（豆包体系）" to buildString {
-                appendLine("【做什么】跑「完整闭环交易系统（豆包体系）」纯 DAG 规则引擎。")
-                appendLine("大盘研判 → 公共准备 → 多策略严选 → AI 精选 → 周期×环境矩阵，一次跑完，命中标的直接存入 AI 精选（可在工作台一键建仓）。")
+            AnalysisMode.DEEP -> "🧠 深度（专家+深度融合）" to buildString {
+                appendLine("【做什么】量化闭环 DAG 与 专家 LLM 融合为一档分析。")
+                appendLine("· 个股：本地三周期深度分析（零 LLM，秒出），结论周期由 bestPeriod 给出；")
+                appendLine("· 板块：先跑完整闭环 DAG（量化结论），再把结论作为上下文喂给专家 LLM 做多周期研判 → 一份有数据支撑的统一报告。")
                 appendLine()
-                appendLine("【适合场景】")
-                appendLine("· 想用确定性、可复现的系统化选股，而非依赖 LLM 临场发挥；")
-                appendLine("· 已锁定某只票或某个板块，想看它能否通过完整闭环严选；")
-                appendLine("· 临盘决策前想拿一份「系统筛选结论 + 买点建议」。")
-                appendLine()
-                appendLine("【输入】对话里直接说代码 / 名称 / 板块，或先选好股票再点本模式。")
-                appendLine("【特点】零 LLM 消耗、与 PC/APK 三端同源、结果可复现；耗时略长但最稳定。")
+                appendLine("【周期】不绑按钮 —— 短线/中线/长线由分析结论产出，不预设。")
+                appendLine("【适合场景】日常看一只票或板块，想拿到「量化信号 + 专家解读」合一的结论。")
             }.toString()
             AnalysisMode.MAINLINE -> "📊 主线研究模式" to buildString {
                 appendLine("【做什么】把研报 / 宏观路演 / 市场信息 结构化为主线条线研究。")
@@ -297,35 +293,24 @@ class ChatTabFragment : Fragment() {
     private fun setAnalysisMode(mode: AnalysisMode) {
         analysisMode = mode
         mainLineMode = (mode == AnalysisMode.MAINLINE)
-        val activeColor = "#1565C0"
         val inactiveColor = "#666666"
         val activeBg = com.chin.stockanalysis.R.drawable.bg_mode_active
         val inactiveBg = com.chin.stockanalysis.R.drawable.bg_mode_inactive
 
+        // 仅两个可见控件：🧠 深度（融合） / 🤖 智能体
         binding.btnModeDeep.apply {
             setTextColor(android.graphics.Color.parseColor(if (mode == AnalysisMode.DEEP) "#FFFFFF" else inactiveColor))
             background = if (mode == AnalysisMode.DEEP) requireContext().getDrawable(activeBg) else requireContext().getDrawable(inactiveBg)
-        }
-        binding.btnModeExpert.apply {
-            setTextColor(android.graphics.Color.parseColor(if (mode == AnalysisMode.EXPERT) "#FFFFFF" else inactiveColor))
-            background = if (mode == AnalysisMode.EXPERT) requireContext().getDrawable(activeBg) else requireContext().getDrawable(inactiveBg)
         }
         binding.btnAgent.apply {
             setTextColor(android.graphics.Color.parseColor(if (mode == AnalysisMode.AGENT) "#FFFFFF" else inactiveColor))
             background = if (mode == AnalysisMode.AGENT) requireContext().getDrawable(activeBg) else requireContext().getDrawable(inactiveBg)
         }
-        binding.btnModeMainLine.apply {
-            setTextColor(android.graphics.Color.parseColor(if (mode == AnalysisMode.MAINLINE) "#FFFFFF" else inactiveColor))
-            background = if (mode == AnalysisMode.MAINLINE) requireContext().getDrawable(activeBg) else requireContext().getDrawable(inactiveBg)
-        }
 
         val modeHint = when (mode) {
-            AnalysisMode.QUICK -> quickAnalysisLabel()
-            AnalysisMode.DEEP -> "📈 完整闭环交易系统（豆包体系）"
-            AnalysisMode.EXPERT -> "🧭 板块多周期全面深度分析"
-            AnalysisMode.AGENT -> "🤖 智能体：输入个股/板块，多智能体共识分析"
-            AnalysisMode.UNIFIED -> "🧠 统一分析：深度+专家+智能体 三档一起跑（默认）"
+            AnalysisMode.AGENT -> "🤖 智能体：输入个股/板块，多智能体共识/多面分析（跨周期，结论周期由分析产出）"
             AnalysisMode.MAINLINE -> "📊 主线研究：研报/宏观→主线提取→主板代码+轮动确认+概率排序+卖出铁律+价位区间"
+            else -> "🧠 深度（融合 专家+深度）：量化闭环 DAG + 专家 LLM 合一；个股=本地三周期深度，板块=闭环DAG→专家真融合；结论周期由分析产出"
         }
         binding.etInput.hint = modeHint
     }
@@ -407,22 +392,11 @@ class ChatTabFragment : Fragment() {
     }
 
     private fun setupInput() {
-        // 模式选择按钮（快速为默认，不显示按钮；再次点击深度/专家可切回快速）
+        // 2026-10-24：控件收敛为两个 —— 🧠 深度（融合 专家+深度）/ 🤖 智能体（独立触发）
         binding.btnModeDeep.setOnClickListener {
-            setAnalysisMode(if (analysisMode == AnalysisMode.DEEP) AnalysisMode.UNIFIED else AnalysisMode.DEEP)
+            setAnalysisMode(AnalysisMode.DEEP)
         }
-        binding.btnModeExpert.setOnClickListener {
-            setAnalysisMode(if (analysisMode == AnalysisMode.EXPERT) AnalysisMode.UNIFIED else AnalysisMode.EXPERT)
-        }
-        // 2026-09-26 用户要求：删除对话页的「📡 远程」按钮 —— 底栏已有独立「远程」Tab
-        // （原按钮打开 RemoteControlDialog，与 Tab 内容重复）
-        // 🤖 智能体（2026-09-26）：底栏放不下（Material 上限 5 项，6 项直接 FATAL 打不开 App），
-        // 按用户方案移到「🧠 专家」旁边，点开 AgentHostDialog 全屏弹窗
-        // 🤖 智能体：单击=切换到智能体功能（选单个智能体去分析个股/板块）；
-        // 长摁=直接进入多组合选择流程（选多个智能体做共识）
-        // 2026-10-07：默认 chatRoute=LEGACY 时，单击「智能体」会退化成普通 LLM 闲聊
-        // （LegacyChatService 抛 UnsupportedOperationException 后被 fallback），
-        // 为避免给用户「用了智能体」的假象，此时把按钮置灰；长摁组合模式是另一条链路，仍可用。
+        // 🤖 智能体：单击=切换到智能体功能；长摁=多智能体组合共识（AgentHostDialog）
         binding.btnAgent.alpha = if (FeatureFlagManager.isAgentFramework(FeatureFlagManager.chatRoute)) 1.0f else 0.4f
         binding.btnAgent.isLongClickable = true
         binding.btnAgent.setOnLongClickListener {
@@ -431,7 +405,6 @@ class ChatTabFragment : Fragment() {
         }
         binding.btnAgent.setOnClickListener {
             if (!FeatureFlagManager.isAgentFramework(FeatureFlagManager.chatRoute)) {
-                // LEGACY 下切换过去也只是普通闲聊，直接提示并引导长摁用多智能体共识
                 android.widget.Toast.makeText(
                     requireContext(),
                     "智能体框架未开启（当前 LEGACY）。长摁本按钮可选择多智能体组合做共识分析",
@@ -439,19 +412,11 @@ class ChatTabFragment : Fragment() {
                 ).show()
                 return@setOnClickListener
             }
-            // 单击 = 切换到「智能体」功能（与专家/深度一致：切换模式 → 用户输入 → 执行），不再弹窗
-            setAnalysisMode(if (analysisMode == AnalysisMode.AGENT) AnalysisMode.UNIFIED else AnalysisMode.AGENT)
+            setAnalysisMode(AnalysisMode.AGENT)
         }
-        // 📊 主线研究模式切换（短按切换 / 长按看说明）
-        binding.btnModeMainLine.setOnClickListener {
-            setAnalysisMode(if (analysisMode == AnalysisMode.MAINLINE) AnalysisMode.UNIFIED else AnalysisMode.MAINLINE)
-        }
-        binding.btnModeMainLine.setOnLongClickListener { showModeInfo(AnalysisMode.MAINLINE); true }
-        // 长摁 深度/专家 = 显示该模式功能说明（单击才是切换到对应功能）
+        // 长摁 深度 = 显示「融合 专家+深度」模式说明
         binding.btnModeDeep.isLongClickable = true
-        binding.btnModeExpert.isLongClickable = true
         binding.btnModeDeep.setOnLongClickListener { showModeInfo(AnalysisMode.DEEP); true }
-        binding.btnModeExpert.setOnLongClickListener { showModeInfo(AnalysisMode.EXPERT); true }
 
         // ⚡ AI增强按钮
         binding.btnAiBoost.setOnClickListener {
@@ -781,37 +746,23 @@ class ChatTabFragment : Fragment() {
         // （Scout / Guardian / Analyst）。返回 false 时完全落回原有分流逻辑，不影响既有行为。
         if (dispatchByIntent(userText)) return
 
-        // ⚡ 快速模式：纯本地解析 + 本地分析（ useCase / 板块多周期），不调用 LLM
-        // 2026-10-13：默认「统一分析」—— QUICK/EXPERT/DEEP/AGENT 四层并行打分融合（简单分析档已移除）
-        if (analysisMode == AnalysisMode.UNIFIED) {
-            runUnifiedAnalysis(userText, provider, skipStockContext)
-            return
-        }
-
-        // 🧭 专家模式：统一解析（代码/名称/板块 → 识别不出用 LLM 兜底），再按结果路由
-        if (analysisMode == AnalysisMode.EXPERT) {
-            runResolvedAnalysis(userText, provider, skipStockContext)
-            return
-        }
-
-        // 🤖 智能体模式：单击「智能体」进入，用户输入后直接走 Agent 框架分析
+        // 🤖 智能体模式：单击「智能体」进入，用户输入后直接走 Agent 框架分析（多面推理，跨周期）
         if (analysisMode == AnalysisMode.AGENT) {
             runAgentAnalysis(userText, provider, skipStockContext)
             return
         }
 
-        // 📊 主线研究：用主线研究强框架提示词 + 实时数据工具，产出结构化主线研究
+        // 📊 主线研究（隐藏入口，仅「📎 文件」走研报/宏观结构化研究时触发）
         if (analysisMode == AnalysisMode.MAINLINE) {
             runResolvedAnalysis(userText, provider, skipStockContext)
             return
         }
 
-        // [深度] 跑「完整闭环交易系统（体系）」纯 DAG；但个股输入走本地三周期深度分析。
-        // 统一解析：代码/名称/板块先常规识别，识别不出用 LLM 兜底（满足"识别不出先用大模型解析"）。
-        if (analysisMode == AnalysisMode.DEEP) {
-            runResolvedAnalysis(userText, provider, skipStockContext)
-            return
-        }
+        // 🧠 深度（默认）：融合「量化闭环 DAG + 专家 LLM」——
+        // 个股走本地三周期深度分析（结论周期由 bestPeriod 给出）；
+        // 板块先跑完整闭环 DAG，再把量化结论作为上下文喂给专家 LLM（真融合）。
+        // 覆盖原 深度/专家/UNIFIED/QUICK 各档；周期不绑按钮，由分析结论产出。
+        runResolvedAnalysis(userText, provider, skipStockContext)
 
 
         // 注：下方为历史遗留的「统一引擎」死代码分支——AnalysisMode 现仅 QUICK/DEEP/EXPERT/AGENT
@@ -1024,7 +975,14 @@ class ChatTabFragment : Fragment() {
                     UseCaseExecution.runStockQuickAnalysis(requireContext().applicationContext, stockCode)
                 }
                 if (isAdded) requireActivity().runOnUiThread {
-                    completeStreamingMessage(loadingIndex, result.report)
+                    val report = buildString {
+                        if (!result.bestPeriod.isNullOrBlank()) {
+                            appendLine("📌 结论周期：${result.bestPeriod}")
+                            appendLine()
+                        }
+                        append(result.report)
+                    }
+                    completeStreamingMessage(loadingIndex, report.toString())
                     onMessageComplete()
                 }
             } catch (e: Exception) {
@@ -1077,9 +1035,7 @@ class ChatTabFragment : Fragment() {
                 requireActivity().runOnUiThread {
                     when (target) {
                         is ResolvedTarget.Stock -> runQuickStockAnalysis(userText, target.code)
-                        is ResolvedTarget.Sector ->
-                            if (analysisMode == AnalysisMode.DEEP) runDeepClosedLoop(userText)
-                            else runSectorDeepAnalysis(userText, preParsed = target.sectors to target.codes)
+                        is ResolvedTarget.Sector -> runFusedSectorDeepExpert(userText, target.sectors to target.codes)
                         ResolvedTarget.General -> runGeneralChat(userText, provider, skipStockContext = skipStockContext)
                     }
                 }
@@ -1087,6 +1043,57 @@ class ChatTabFragment : Fragment() {
                 Log.e(TAG, "runResolvedAnalysis", e)
                 if (isAdded) requireActivity().runOnUiThread {
                     addBotMessage("⚠️ 输入解析异常：${e.message?.take(60)}")
+                }
+            }
+        }
+    }
+
+    /**
+     * 🧠 深度（融合 专家+深度）：板块先跑完整闭环 DAG（零 LLM 量化结论），
+     * 再把该结论作为上下文喂给专家 LLM（analyzeSectorFocus），产出一份有数据支撑的统一报告。
+     */
+    private fun runFusedSectorDeepExpert(userText: String, preParsed: Pair<List<String>, List<String>>? = null) {
+        val loadingMsg = Message(content = "", isUser = false, isStreaming = true,
+            loadingStatus = "🧠 深度融合：先量化闭环，再喂给专家 LLM..."
+        )
+        addMessage(loadingMsg)
+        val loadingIndex = messages.size - 1
+        currentStreamingJob = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val ctx = requireContext()
+                val (sectors, codes) = preParsed ?: withContext(Dispatchers.IO) {
+                    com.chin.stockanalysis.agent.chat.QuickBuildExpertRunner.parseFocus(ctx, userText)
+                }
+                // ① 深度量化闭环（零 LLM）
+                updateLoadingStatus(loadingIndex, "📈 完整闭环量化中...")
+                val deepText = withContext(Dispatchers.IO) {
+                    com.chin.stockanalysis.agent.chat.DeepPipelineTail.run(
+                        ctx, userText, useClosedLoop = true, saveToAi = false
+                    )
+                }
+                // ② 专家 LLM，以量化结论为上下文（真融合）
+                val result = withContext(Dispatchers.IO) {
+                    com.chin.stockanalysis.agent.chat.QuickBuildExpertRunner.analyzeSectorFocus(
+                        ctx = ctx,
+                        focusSectors = sectors,
+                        focusStocks = codes,
+                        quantContext = deepText,
+                        onProgress = { status -> updateLoadingStatus(loadingIndex, "🧭 $status") }
+                    )
+                }
+                if (isAdded) requireActivity().runOnUiThread {
+                    val periodLine = if (result.periods.isNotEmpty())
+                        "📌 结论周期：${result.periods.joinToString(" / ") { it.periodName }}"
+                    else ""
+                    val body = if (periodLine.isNotBlank()) "$periodLine\n\n${result.message}" else result.message
+                    if (result.ok) completeStreamingMessage(loadingIndex, body)
+                    else completeStreamingMessage(loadingIndex, result.message)
+                    onMessageComplete()
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "runFusedSectorDeepExpert", e)
+                if (isAdded) requireActivity().runOnUiThread {
+                    failStreamingMessage(loadingIndex, "深度融合分析异常：${e.message?.take(80)}")
                 }
             }
         }

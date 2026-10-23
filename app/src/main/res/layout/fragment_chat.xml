@@ -194,19 +194,7 @@
                 android:layout_height="26dp"
                 android:gravity="center"
                 android:paddingHorizontal="10dp"
-                android:text="🔍 深度"
-                android:textSize="11sp"
-                android:textColor="#666666"
-                android:background="@drawable/bg_mode_inactive"
-                android:layout_marginEnd="6dp" />
-
-            <TextView
-                android:id="@+id/btnModeExpert"
-                android:layout_width="wrap_content"
-                android:layout_height="26dp"
-                android:gravity="center"
-                android:paddingHorizontal="10dp"
-                android:text="🧠 专家"
+                android:text="🧠 深度（专家+深度）"
                 android:textSize="11sp"
                 android:textColor="#666666"
                 android:background="@drawable/bg_mode_inactive"
@@ -221,19 +209,6 @@
                 android:gravity="center"
                 android:paddingHorizontal="10dp"
                 android:text="🤖 智能体"
-                android:textSize="11sp"
-                android:textColor="#666666"
-                android:background="@drawable/bg_mode_inactive"
-                android:layout_marginEnd="6dp" />
-
-            <!-- 2026-10-23：📊 主线研究模式（研报/宏观→结构化主线研究，类似元宝） -->
-            <TextView
-                android:id="@+id/btnModeMainLine"
-                android:layout_width="wrap_content"
-                android:layout_height="26dp"
-                android:gravity="center"
-                android:paddingHorizontal="10dp"
-                android:text="📊 主线"
                 android:textSize="11sp"
                 android:textColor="#666666"
                 android:background="@drawable/bg_mode_inactive"

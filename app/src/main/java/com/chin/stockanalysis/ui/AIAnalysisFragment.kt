@@ -23,6 +23,8 @@ import com.chin.stockanalysis.strategy.trade.showMarketMemoryDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.chin.stockanalysis.ai.AiProviderPool
+import com.chin.stockanalysis.ai.StockAIPromptBuilder
 
 /**
  * ## AI 分析 Tab — v12.0
@@ -39,6 +41,7 @@ class AIAnalysisFragment : Fragment() {
     private lateinit var statusTv: TextView
     private lateinit var pipelineProgressView: PipelineProgressView
     private lateinit var analyzeBtn: Button
+    private lateinit var answerTv: TextView
     private var engine: StrategyEngine? = null
     private lateinit var mainBoardSwitch: Switch
     /** 已关注板块/股票的容器（成员化，新增关注后用于局部刷新，2026-09-06） */
@@ -80,8 +83,7 @@ class AIAnalysisFragment : Fragment() {
                     setColor(Color.parseColor(if (idx == aiTab) "#6A1B9A" else "#BDBDBD"))
                     setCornerRadius(14f)
                 }
-                isClickable = true
-                setOnClickListener { aiTab = idx; updateModeTabs() }
+                isClickable = false
             }
             aiTabViews.add(tv)
             row.addView(tv, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -97,10 +99,7 @@ class AIAnalysisFragment : Fragment() {
             (tv.background as? android.graphics.drawable.GradientDrawable)
                 ?.setColor(Color.parseColor(if (idx == aiTab) "#6A1B9A" else "#BDBDBD"))
         }
-        inputEt.hint = when (aiTab) {
-            1 -> "输入板块名（如 半导体）→ 板块多周期全面深度分析"
-            else -> "输入股票代码/名称 → ${aiTabDefs[aiTab].first}"
-        }
+        inputEt.hint = "输入代码/名称/板块 → 一次性执行 板块多周期 + 完整闭环 + 智能体 三档"
     }
 
     private fun buildUI() {
@@ -195,6 +194,16 @@ class AIAnalysisFragment : Fragment() {
         // ── 分析过程/结果面板 ──
         pipelineProgressView = PipelineProgressView(requireContext()).apply { visibility = View.GONE }
         content.addView(pipelineProgressView)
+
+        // ── 主线研究（自由输入题材/研报）结果展示 ──
+        answerTv = TextView(requireContext()).apply {
+            textSize = 13f; setTextColor(Color.parseColor("#222222"))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setBackgroundColor(Color.parseColor("#FFFFFF"))
+            setLineSpacing(2f, 1.15f)
+            visibility = View.GONE
+        }
+        content.addView(answerTv)
     }
 
     // ═══════════════ 关注设置 ═══════════════
@@ -359,64 +368,135 @@ class AIAnalysisFragment : Fragment() {
                     val sectorKey = resolveSectorKey(db, trimmed)
                     if (sectorKey != null) {
                         val sectorName = db.sectorStockDao().getSectorName(sectorKey) ?: trimmed
-                        withContext(Dispatchers.Main) { statusTv.text = "🧠 板块「$sectorName」解析成功，正在加载成分股..." }
-                        analyzeSector(
+                        withContext(Dispatchers.Main) { statusTv.text = "🧠 板块「$sectorName」解析成功，准备一次性执行三档..." }
+                        runAllTabsSector(
                             appCtx = appCtx, sectorKey = sectorKey, sectorName = sectorName,
                             quantProvider = quantProvider, stepListener = stepListener
                         )
                         return@launch
                     }
-                    // 未命中：给出近似板块提示，方便用户一键改填
+                    // 未命中板块/个股：当作「主线/题材」自由输入，走结构化主线研究（不再硬报错）
                     val near = findNearbySectors(db, trimmed)
-                    withContext(Dispatchers.Main) {
-                        statusTv.text = if (near.isEmpty()) {
-                            "❌ 本地暂无「$trimmed」板块/个股数据，请核对名称或从上方热门板块选择"
-                        } else {
-                            "❌ 未找到板块「$trimmed」，近似: ${near.joinToString(" / ")}（点上方 chip 填入后重新分析）"
+                    if (near.isNotEmpty()) {
+                        withContext(Dispatchers.Main) {
+                            statusTv.text = "💡 未找到精确板块，近似: ${near.joinToString(" / ")}；若确为题材名，已按「主线研究」分析"
                         }
-                        analyzeBtn.isEnabled = true; analyzeBtn.text = "🚀 分析"
                     }
+                    runMainLineResearch(trimmed)
                     return@launch
                 }
 
-                withContext(Dispatchers.Main) { statusTv.text = "🧠 正在分析 $name($code)..." }
-
-                val (_, selMode, selFramework) = aiTabDefs[aiTab]
-                val result = AgentOrchestrator(appCtx).analyzeStock(
-                    stockCode = code, stockName = name,
-                    mode = selMode, useAgentFramework = selFramework,
-                    stepListener = stepListener, quantSignalsProvider = quantProvider
-                )
-
+                val stockCode = code!!
+                val stockName = name!!
                 withContext(Dispatchers.Main) {
-                    pipelineProgressView.showResult(result)
-                    statusTv.text = if (!result.success) {
-                        "❌ 分析失败: ${result.errorMessage?.take(30) ?: "未知错误"}"
-                    } else {
-                        val passedStr = if (result.passed == true) "通过" else "未通过"
-                        "✅ $name 分析完成 [${result.overallScore}分/$passedStr] 耗时${result.elapsedMs / 1000}s"
+                    answerTv.visibility = View.VISIBLE
+                    answerTv.text = ""
+                    statusTv.text = "🧠 一次性执行三档分析：$stockName($stockCode)..."
+                }
+                val orchestrator = AgentOrchestrator(appCtx)
+                val sb = StringBuilder()
+                sb.appendLine("## 🧠 三档分析：$stockName($stockCode)")
+                sb.appendLine()
+                var best: AnalysisResult? = null
+                aiTabDefs.forEachIndexed { tabIdx, (label, mode, framework) ->
+                    withContext(Dispatchers.Main) {
+                        statusTv.text = "🧠 (${tabIdx + 1}/${aiTabDefs.size}) $label 分析中 $stockName($stockCode)..."
+                        pipelineProgressView.visibility = View.VISIBLE
+                        pipelineProgressView.reset()
+                        pipelineProgressView.updateSteps(DeepAnalystEngine.stepsFor(5))
                     }
-                    analyzeBtn.isEnabled = true; analyzeBtn.text = "🚀 分析"
+                    val result = try {
+                        orchestrator.analyzeStock(
+                            stockCode = stockCode, stockName = stockName,
+                            mode = mode, useAgentFramework = framework,
+                            stepListener = stepListener, quantSignalsProvider = quantProvider
+                        )
+                    } catch (e: Exception) {
+                        AnalysisResult(stockCode = stockCode, stockName = stockName, mode = mode, success = false, errorMessage = e.message ?: "")
+                    }
                     if (result.success) {
+                        saveAiPicks(appCtx, listOf(result))
+                        if (best == null || result.overallScore > (best?.overallScore ?: -1)) best = result
+                    }
+                    withContext(Dispatchers.Main) {
+                        sb.appendLine("### ${tabIdx + 1}. $label")
+                        sb.appendLine("分数 ${result.overallScore}　通过: ${result.passed}　耗时 ${result.elapsedMs / 1000}s")
+                        if (!result.success) sb.appendLine("⚠️ ${result.errorMessage?.take(80)}")
+                        sb.appendLine()
+                        answerTv.text = sb.toString()
+                        if (tabIdx == aiTabDefs.lastIndex) pipelineProgressView.showResult(result)
+                    }
+                }
+                withContext(Dispatchers.Main) {
+                    statusTv.text = "✅ 三档分析完成（板块多周期 / 完整闭环 / 智能体）"
+                    analyzeBtn.isEnabled = true; analyzeBtn.text = "🚀 分析"
+                    best?.let {
                         CrossTabBus.postAiTopPicks(listOf(
                             AIPredictionEngine.AIPick(
-                                stockCode = result.stockCode, stockName = result.stockName,
-                                compositeScore = result.overallScore,
-                                upProbability = if (result.overallScore >= 60) 75 else 50,
+                                stockCode = it.stockCode, stockName = it.stockName,
+                                compositeScore = it.overallScore,
+                                upProbability = if (it.overallScore >= 60) 75 else 50,
                                 rank = 1,
-                                reason = "AI智能体分析: ${result.barrierLevel ?: result.recommendation ?: "综合评估"}",
-                                actionSuggestion = if (result.passed == true) "建议关注" else "风控不通过"
+                                reason = "AI智能体分析: ${it.barrierLevel ?: it.recommendation ?: "综合评估"}",
+                                actionSuggestion = if (it.passed == true) "建议关注" else "风控不通过"
                             )
                         ))
                     }
                 }
-                if (result.success) saveAiPicks(appCtx, listOf(result))
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     statusTv.text = "❌ AI 智能体分析异常: ${e.message?.take(40)}"
                     analyzeBtn.isEnabled = true; analyzeBtn.text = "🚀 分析"
                 }
             }
+        }
+    }
+
+    /**
+     * 自由输入（主线/题材/研报片段，无法解析为个股或板块代码）时，
+     * 用「主线研究分析师」强框架提示词调用 LLM，产出结构化研究，避免「未找到板块」硬报错。
+     */
+    private suspend fun runMainLineResearch(query: String) {
+        val appCtx = requireContext().applicationContext
+        val slot = try { AiProviderPool.acquire(appCtx, "主线研究") } catch (_: Exception) { null }
+        if (slot == null) {
+            withContext(Dispatchers.Main) {
+                statusTv.text = "❌ 未配置可用 AI Provider，无法做主线研究（请到设置页配置后重试）"
+                analyzeBtn.isEnabled = true; analyzeBtn.text = "🚀 分析"
+            }
+            return
+        }
+        val done = kotlinx.coroutines.CompletableDeferred<Unit>()
+        try {
+            val systemPrompt = StockAIPromptBuilder.buildMainLineResearchPrompt()
+            withContext(Dispatchers.Main) {
+                answerTv.visibility = View.VISIBLE
+                answerTv.text = ""
+                statusTv.text = "🧠 主线研究中（结构化研究：$query）..."
+                analyzeBtn.isEnabled = false; analyzeBtn.text = "⏳"
+            }
+            slot.provider.sendMessageStream(
+                messages = emptyList(),
+                systemPrompt = systemPrompt,
+                onSuccess = { chunk -> activity?.runOnUiThread { answerTv.append(chunk) } },
+                onComplete = { _ ->
+                    activity?.runOnUiThread {
+                        statusTv.text = "✅ 主线研究完成"
+                        analyzeBtn.isEnabled = true; analyzeBtn.text = "🚀 分析"
+                    }
+                    done.complete(Unit)
+                },
+                onError = { err ->
+                    activity?.runOnUiThread {
+                        statusTv.text = "❌ 主线研究失败: ${err.take(40)}"
+                        analyzeBtn.isEnabled = true; analyzeBtn.text = "🚀 分析"
+                    }
+                    done.complete(Unit)
+                }
+            )
+            done.await()
+        } finally {
+            AiProviderPool.release(slot)
         }
     }
 
@@ -482,75 +562,96 @@ class AIAnalysisFragment : Fragment() {
         runCatching { AppBackgroundRunner.saveAiSelectedStocks(ctx, entities) }
     }
 
-    /** 板块成分股 Top N 逐个跑 Agent 流水线，汇总结果展示 */
-    private fun analyzeSector(
+    /** 板块成分股逐个跑某档 (mode, framework) 分析，返回结果列表（不负责 UI/持久化，由调用方汇总） */
+    private suspend fun analyzeSector(
+        appCtx: android.content.Context,
+        sectorKey: String,
+        sectorName: String,
+        mode: AnalysisMode,
+        framework: Boolean,
+        quantProvider: suspend (String) -> List<StrategySignal>,
+        stepListener: AnalysisStepListener
+    ): List<AnalysisResult> {
+        val db = StockDatabase.getInstance(appCtx)
+        val codes = db.sectorStockDao().getStockCodesBySector(sectorKey)
+        val basics = db.stockBasicDao().getByCodes(codes)
+        val candidates = basics
+            .filter { !mainBoardSwitch.isChecked || isMainBoard(it.code) }
+            .sortedBy { it.code }
+            .take(10)
+
+        if (candidates.isEmpty()) {
+            withContext(Dispatchers.Main) {
+                statusTv.text = "❌ 板块「$sectorName」暂无成分股数据，请先拉取市场数据"
+            }
+            return emptyList()
+        }
+
+        val results = mutableListOf<AnalysisResult>()
+        for ((index, stock) in candidates.withIndex()) {
+            withContext(Dispatchers.Main) {
+                statusTv.text = "🧠 ($index/${candidates.size}) 正在分析 ${stock.name}(${stock.code})..."
+                pipelineProgressView.updateSteps(DeepAnalystEngine.stepsFor(5))
+            }
+            val r = try {
+                AgentOrchestrator(appCtx).analyzeStock(
+                    stockCode = stock.code, stockName = stock.name,
+                    mode = mode, useAgentFramework = framework,
+                    stepListener = stepListener, quantSignalsProvider = quantProvider
+                )
+            } catch (e: Exception) {
+                AnalysisResult(
+                    stockCode = stock.code, stockName = stock.name,
+                    mode = AnalysisMode.DEEP, success = false,
+                    errorMessage = e.message ?: ""
+                )
+            }
+            results.add(r)
+        }
+        return results
+    }
+
+    /** 板块：一次性执行三档（板块多周期 / 完整闭环 / 智能体），汇总 Top 与明细到结果区。 */
+    private suspend fun runAllTabsSector(
         appCtx: android.content.Context,
         sectorKey: String,
         sectorName: String,
         quantProvider: suspend (String) -> List<StrategySignal>,
         stepListener: AnalysisStepListener
     ) {
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val db = StockDatabase.getInstance(appCtx)
-                val codes = db.sectorStockDao().getStockCodesBySector(sectorKey)
-                val basics = db.stockBasicDao().getByCodes(codes)
-                // 主板过滤 + Top 10
-                val candidates = basics
-                    .filter { !mainBoardSwitch.isChecked || isMainBoard(it.code) }
-                    .sortedBy { it.code }
-                    .take(10)
-
-                if (candidates.isEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        statusTv.text = "❌ 板块「$sectorName」暂无成分股数据，请先拉取市场数据"
-                        analyzeBtn.isEnabled = true; analyzeBtn.text = "🚀 分析"
-                    }
-                    return@launch
-                }
-
-                withContext(Dispatchers.Main) {
-                    pipelineProgressView.reset()
-                    statusTv.text = "🧠 板块「$sectorName」共 ${candidates.size} 只成分股，逐个分析中..."
-                }
-
-                val results = mutableListOf<AnalysisResult>()
-                for ((index, stock) in candidates.withIndex()) {
-                    withContext(Dispatchers.Main) {
-                        statusTv.text = "🧠 ($index/${candidates.size}) 正在分析 ${stock.name}(${stock.code})..."
-                        pipelineProgressView.updateSteps(DeepAnalystEngine.stepsFor(5))
-                    }
-                    val (_, selMode, selFramework) = aiTabDefs[aiTab]
-                    val r = try {
-                        AgentOrchestrator(appCtx).analyzeStock(
-                            stockCode = stock.code, stockName = stock.name,
-                            mode = selMode, useAgentFramework = selFramework,
-                            stepListener = stepListener, quantSignalsProvider = quantProvider
-                        )
-                    } catch (e: Exception) {
-                        AnalysisResult(
-                            stockCode = stock.code, stockName = stock.name,
-                            mode = AnalysisMode.DEEP, success = false,
-                            errorMessage = e.message
-                        )
-                    }
-                    results.add(r)
-                }
-
-                // ── 持久化到 AI 精选（与 Chat 分离，AI分析 Tab 为唯一写入入口） ──
-                saveAiPicks(appCtx, results)
-
-                // ── 汇总展示 ──
-                withContext(Dispatchers.Main) {
-                    analyzeBtn.isEnabled = true; analyzeBtn.text = "🚀 分析"
-                    showSectorSummary(sectorName, results)
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    statusTv.text = "❌ 板块分析异常: ${e.message?.take(40)}"
-                    analyzeBtn.isEnabled = true; analyzeBtn.text = "🚀 分析"
-                }
+        withContext(Dispatchers.Main) {
+            answerTv.visibility = View.VISIBLE
+            answerTv.text = ""
+            statusTv.text = "🧠 板块「$sectorName」一次性执行三档分析..."
+        }
+        val allResults = mutableListOf<AnalysisResult>()
+        val sb = StringBuilder()
+        sb.appendLine("## 🧠 板块「$sectorName」三档分析")
+        sb.appendLine()
+        aiTabDefs.forEachIndexed { tabIdx, (label, mode, framework) ->
+            withContext(Dispatchers.Main) {
+                statusTv.text = "🧠 (${tabIdx + 1}/${aiTabDefs.size}) $label 分析中..."
+                pipelineProgressView.visibility = View.VISIBLE
+                pipelineProgressView.reset()
+                pipelineProgressView.updateSteps(DeepAnalystEngine.stepsFor(5))
             }
+            val results = analyzeSector(appCtx, sectorKey, sectorName, mode, framework, quantProvider, stepListener)
+            allResults.addAll(results)
+            withContext(Dispatchers.Main) {
+                val passed = results.count { it.passed == true }
+                sb.appendLine("### ${tabIdx + 1}. $label：共 ${results.size} 只，通过 $passed")
+                results.sortedByDescending { it.overallScore }.take(5).forEachIndexed { i, r ->
+                    sb.appendLine("  ${i + 1}. ${r.stockName}(${r.stockCode}) ${r.overallScore}分/${if (r.passed == true) "通过" else "未通过"}")
+                }
+                sb.appendLine()
+                answerTv.text = sb.toString()
+            }
+        }
+        saveAiPicks(appCtx, allResults)
+        withContext(Dispatchers.Main) {
+            statusTv.text = "✅ 板块三档分析完成"
+            analyzeBtn.isEnabled = true; analyzeBtn.text = "🚀 分析"
+            showSectorSummary(sectorName, allResults)
         }
     }
 

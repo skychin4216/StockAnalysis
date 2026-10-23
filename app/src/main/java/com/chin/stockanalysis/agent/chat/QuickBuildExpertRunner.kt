@@ -195,6 +195,7 @@ object QuickBuildExpertRunner {
         ctx: Context,
         focusSectors: List<String>,
         focusStocks: List<String>,
+        quantContext: String = "",
         onProgress: (String) -> Unit = {}
     ): ExpertResult {
         val t0 = System.currentTimeMillis()
@@ -261,7 +262,7 @@ object QuickBuildExpertRunner {
                 val st = picks.firstOrNull { it.code == code }
                 val cap = st?.let { if (it.marketCap > 0) " 市值${"%.0f".format(it.marketCap / 1e8)}亿" else "" } ?: ""
                 mainOnProgress("🤖 分析 ${i + 1}/${needCodes.size}：${st?.name ?: code}$cap")
-                val r = try { StockAnalysisAgent(ctx).analyze(code, st?.name) }
+                val r = try { StockAnalysisAgent(ctx).analyze(code, st?.name, quantContext = quantContext) }
                 catch (e: Exception) { Log.w(TAG, "分析 $code 失败: ${e.message}"); null }
                 analyzed.add(code to r)
             }

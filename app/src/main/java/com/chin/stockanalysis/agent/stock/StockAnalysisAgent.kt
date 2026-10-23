@@ -130,7 +130,8 @@ class StockAnalysisAgent(context: Context) : AgentBase(
     suspend fun analyze(
         stockCode: String,
         stockName: String? = null,
-        onProgress: ((String) -> Unit)? = null
+        onProgress: ((String) -> Unit)? = null,
+        quantContext: String = ""
     ): StockAnalysisResult {
         val normalizedCode = normalizeStockCode(stockCode)
         onProgress?.invoke("🔍 正在收集 ${stockName ?: normalizedCode} 数据...")
@@ -163,7 +164,11 @@ class StockAnalysisAgent(context: Context) : AgentBase(
         } catch (_: Exception) { "" }
 
         val promptData = buildAnalysisPrompt(data, resolvedName, marketReportStr)
-        val systemPrompt = buildSystemPrompt() + "\n\n## 待分析股票数据\n\n" + promptData
+        val quantSection = if (quantContext.isNotBlank()) {
+            "\n\n## 量化闭环结论（来自深度 DAG，请结合研判，不要与下方数据矛盾）\n" +
+            quantContext.take(4000)
+        } else ""
+        val systemPrompt = buildSystemPrompt() + "\n\n## 待分析股票数据\n\n" + promptData + quantSection
         val prompt = "请分析股票 $resolvedName（$normalizedCode），严格按上方 JSON 格式输出。"
 
         // Step 3: 单次 LLM 调用，60s 超时
