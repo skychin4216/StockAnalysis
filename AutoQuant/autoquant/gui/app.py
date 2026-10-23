@@ -1143,6 +1143,15 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 合并持仓 tab 加载失败(不影响其它页): {_e}")
 
+        # 自选 / AI精选 统一视图（2026-10-23 镜像 APK WatchlistUnifiedFragment：
+        # 自选=纯平面清单，AI精选=按周期分组 全部/短线/中线/长线；数据=手机云同步镜像）
+        try:
+            from autoquant.gui.watchlist_tab import WatchlistTab
+            self.watchlist_tab = WatchlistTab()
+            right_panel.addTab(self.watchlist_tab, "⭐ 自选/AI精选")
+        except Exception as _e:  # noqa: BLE001
+            print(f"[gui] 自选/AI精选 tab 加载失败(不影响其它页): {_e}")
+
         # 抄底标签页（2026-10-14 与 APK 同步：连跌榜/超跌/ETF低吸/埋伏 四源合并 + ETF持有标注）
         try:
             from autoquant.gui.dip_tab import DipTab

@@ -152,6 +152,9 @@ class CloudSyncManager(private val context: Context) {
         root.put("real_positions", queryRealPositions())
         root.put("period_holding_profit", queryHoldingProfit(today))
         root.put("sector_daily_records", querySectorDailyRecords(today))
+        // 2026-10-23：同步 自选/AI精选 视图到 PC —— 上传这两张表供 PC 端镜像统一自选/AI精选页
+        root.put("ai_selected_stock", queryAiSelectedStock())
+        root.put("user_watchlist", queryUserWatchlist())
 
         // ZIP 压缩
         val baos = ByteArrayOutputStream()
@@ -922,6 +925,47 @@ class CloudSyncManager(private val context: Context) {
                 })
             }
         } catch (e: Exception) { Log.w(TAG, "queryRealPositions: ${e.message}") }
+        return arr
+    }
+
+    /** 2026-10-23：上传 AI 精选（最近 5 天），供 PC 端镜像 AI精选 周期分组视图。 */
+    private suspend fun queryAiSelectedStock(): JSONArray {
+        val arr = JSONArray()
+        try {
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+            val cal = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_MONTH, -5) }
+            val minDate = sdf.format(cal.time)
+            for (s in db.aiSelectedStockDao().getRecentDays(minDate)) {
+                arr.put(JSONObject().apply {
+                    put("stock_code", s.stockCode)
+                    put("stock_name", s.stockName)
+                    put("source", s.source)
+                    put("selected_date", s.selectedDate)
+                    put("score", s.score)
+                    put("reason", s.reason)
+                    put("buy_price", s.buyPrice)
+                })
+            }
+        } catch (e: Exception) { Log.w(TAG, "queryAiSelectedStock: ${e.message}") }
+        return arr
+    }
+
+    /** 2026-10-23：上传用户自选（全量），供 PC 端镜像 自选 平面清单视图。 */
+    private suspend fun queryUserWatchlist(): JSONArray {
+        val arr = JSONArray()
+        try {
+            for (w in db.userWatchlistDao().getAll()) {
+                arr.put(JSONObject().apply {
+                    put("stock_code", w.stockCode)
+                    put("stock_name", w.stockName)
+                    put("source", w.source)
+                    put("added_date", w.addedDate)
+                    put("status", w.status)
+                    put("buy_price", w.buyPrice)
+                    put("notes", w.notes)
+                })
+            }
+        } catch (e: Exception) { Log.w(TAG, "queryUserWatchlist: ${e.message}") }
         return arr
     }
 

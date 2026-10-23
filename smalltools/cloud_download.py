@@ -47,6 +47,7 @@ TABLE_KEYS = [
     "strategy_trade_orders", "t_trade_records", "strategy_trade_backtests",
     "daily_period_result", "strategy_trade_fitting_params",
     "t_trade_recommendations", "real_positions", "period_holding_profit",
+    "ai_selected_stock", "user_watchlist",   # 2026-10-23 PC 镜像 自选/AI精选 视图
 ]
 
 
