@@ -89,6 +89,11 @@ class ChatTabFragment : Fragment() {
         private const val STREAMING_THROTTLE_MS = 80L
 
         private val BASE_SYSTEM_PROMPT = com.chin.stockanalysis.ai.StockAIPromptBuilder.buildBaseSystemPrompt()
+        /** 📊 主线研究模式：true 时对话使用主线研究强框架提示词 */
+        private var mainLineMode = false
+        private fun activeBasePrompt(): String =
+            if (mainLineMode) com.chin.stockanalysis.ai.StockAIPromptBuilder.buildMainLineResearchPrompt()
+            else BASE_SYSTEM_PROMPT
     }
 
     private var _binding: FragmentChatBinding? = null
@@ -246,6 +251,18 @@ class ChatTabFragment : Fragment() {
                 appendLine("【输入】对话里直接说代码 / 名称 / 板块，或先选好股票再点本模式。")
                 appendLine("【特点】零 LLM 消耗、与 PC/APK 三端同源、结果可复现；耗时略长但最稳定。")
             }.toString()
+            AnalysisMode.MAINLINE -> "📊 主线研究模式" to buildString {
+                appendLine("【做什么】把研报 / 宏观路演 / 市场信息 结构化为主线条线研究。")
+                appendLine("主线提取（只留沪深主板）→ 轮动确认漏斗（板块/龙头/量价/资金流四级）→ 概率排序 → 卖出铁律 → 具体低吸价位区间 → 仓位分级。")
+                appendLine()
+                appendLine("【适合场景】")
+                appendLine("· 你贴了一份研报 / 宏观 PDF，想按「元宝那种深度」拆主线、给代码和价位；")
+                appendLine("· 想看当下哪些主线在动、该低吸哪些票、概率多大；")
+                appendLine("· 需要一份「有框架、有证据、有价位、有纪律」的研究，而不是泛泛而谈。")
+                appendLine()
+                appendLine("【输入】对话里直接贴研报文字 / 说「分析这份宏观思路」/ 问某条主线的买卖节奏。")
+                appendLine("【特点】会调用实时行情工具拉真实价量/主力流向，给具体低吸区间；数据缺失会明说。")
+            }.toString()
             AnalysisMode.EXPERT -> "🧠 专家模式" to buildString {
                 appendLine("【做什么】板块「多周期全面深度分析」（专家级研判）。")
                 appendLine("优先用规则引擎解析你的输入（代码 / 名称 / 板块），解析不出时再用 LLM 兜底，最终给出四周期（日 / 周 / 月 / 季）全面评估。")
@@ -274,6 +291,7 @@ class ChatTabFragment : Fragment() {
 
     private fun setAnalysisMode(mode: AnalysisMode) {
         analysisMode = mode
+        mainLineMode = (mode == AnalysisMode.MAINLINE)
         val activeColor = "#1565C0"
         val inactiveColor = "#666666"
         val activeBg = com.chin.stockanalysis.R.drawable.bg_mode_active
@@ -291,6 +309,10 @@ class ChatTabFragment : Fragment() {
             setTextColor(android.graphics.Color.parseColor(if (mode == AnalysisMode.AGENT) "#FFFFFF" else inactiveColor))
             background = if (mode == AnalysisMode.AGENT) requireContext().getDrawable(activeBg) else requireContext().getDrawable(inactiveBg)
         }
+        binding.btnModeMainLine.apply {
+            setTextColor(android.graphics.Color.parseColor(if (mode == AnalysisMode.MAINLINE) "#FFFFFF" else inactiveColor))
+            background = if (mode == AnalysisMode.MAINLINE) requireContext().getDrawable(activeBg) else requireContext().getDrawable(inactiveBg)
+        }
 
         val modeHint = when (mode) {
             AnalysisMode.QUICK -> quickAnalysisLabel()
@@ -298,6 +320,7 @@ class ChatTabFragment : Fragment() {
             AnalysisMode.EXPERT -> "🧭 板块多周期全面深度分析"
             AnalysisMode.AGENT -> "🤖 智能体：输入个股/板块，多智能体共识分析"
             AnalysisMode.UNIFIED -> "🧠 统一分析：深度+专家+智能体 三档一起跑（默认）"
+            AnalysisMode.MAINLINE -> "📊 主线研究：研报/宏观→主线提取→主板代码+轮动确认+概率排序+卖出铁律+价位区间"
         }
         binding.etInput.hint = modeHint
     }
@@ -414,6 +437,11 @@ class ChatTabFragment : Fragment() {
             // 单击 = 切换到「智能体」功能（与专家/深度一致：切换模式 → 用户输入 → 执行），不再弹窗
             setAnalysisMode(if (analysisMode == AnalysisMode.AGENT) AnalysisMode.UNIFIED else AnalysisMode.AGENT)
         }
+        // 📊 主线研究模式切换（短按切换 / 长按看说明）
+        binding.btnModeMainLine.setOnClickListener {
+            setAnalysisMode(if (analysisMode == AnalysisMode.MAINLINE) AnalysisMode.UNIFIED else AnalysisMode.MAINLINE)
+        }
+        binding.btnModeMainLine.setOnLongClickListener { showModeInfo(AnalysisMode.MAINLINE); true }
         // 长摁 深度/专家 = 显示该模式功能说明（单击才是切换到对应功能）
         binding.btnModeDeep.isLongClickable = true
         binding.btnModeExpert.isLongClickable = true
@@ -764,6 +792,12 @@ class ChatTabFragment : Fragment() {
         // 🤖 智能体模式：单击「智能体」进入，用户输入后直接走 Agent 框架分析
         if (analysisMode == AnalysisMode.AGENT) {
             runAgentAnalysis(userText, provider, skipStockContext)
+            return
+        }
+
+        // 📊 主线研究：用主线研究强框架提示词 + 实时数据工具，产出结构化主线研究
+        if (analysisMode == AnalysisMode.MAINLINE) {
+            runResolvedAnalysis(userText, provider, skipStockContext)
             return
         }
 
@@ -1282,7 +1316,7 @@ class ChatTabFragment : Fragment() {
                 } else {
                     updateLoadingStatus(loadingIndex, "💬 正在搜索相关数据...")
                     withContext(Dispatchers.IO) {
-                        smartContext.getOrBuild(userText = userText, baseSystemPrompt = BASE_SYSTEM_PROMPT, onPreferenceLeaned = {})
+                        smartContext.getOrBuild(userText = userText, baseSystemPrompt = activeBasePrompt(), onPreferenceLeaned = {})
                     }
                 }
                 updateLoadingStatus(loadingIndex, "💬 正在回答...")
@@ -2084,7 +2118,7 @@ $memory
     }
 
     /** 分析模式枚举。UNIFIED = 默认统一分析（深度→专家→智能体 三档一起跑，2026-10-13） */
-    enum class AnalysisMode { QUICK, DEEP, EXPERT, AGENT, UNIFIED }
+    enum class AnalysisMode { QUICK, DEEP, EXPERT, AGENT, UNIFIED, MAINLINE }
 
     /**
      * 清理 Agent 回应中的原始推理过程、JSON 碎片、thinking 标签

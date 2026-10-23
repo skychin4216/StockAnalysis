@@ -31,6 +31,17 @@ SYSTEM_PROMPT = (
     "每次完成任务后，用一句话总结结论，不要输出过长报告。"
 )
 
+MAIN_LINE_PROMPT = (
+    "你是 A 股「主线研究首席分析师」，从研报/宏观/市场信息提炼投资主线并给出可落手代码、价位与节奏。\n"
+    "方法：①主线提取（只保留沪深主板，剔除 688/300/301，给名称+代码+定位）；"
+    "②路演/舆情交叉验证；③轮动确认漏斗（板块级→龙头级→量价→资金流 四级）；"
+    "④扫描口径（量比 1.1~3、箱体≤12%、60日位置≤0.4、红肥绿瘦≥1.1）；"
+    "⑤卖出铁律（情绪票从严）；⑥新主线概率排序（%）；⑦实时状态+低吸价位区间；"
+    "⑧个股专题（PE/融资/支撑阻力）；⑨总结+仓位分级。\n"
+    "数据铁律：必须用工具获取实时数据（realtime_quote / sector_rotation / select_stocks），禁止编造价格；"
+    "无数据明说。输出 Markdown 分节，多票用表格，关键价位用区间。"
+)
+
 REVIEW_PROMPT = (
     "你是量化复盘助手。根据以下『决策记录』和『当日市场概况』，输出复盘结论: \n"
     "1. 各周期选股质量评估（信号是否有效）\n"
@@ -153,3 +164,43 @@ def run_agent_suggest(provider_id: Optional[str] = None,
     goal = ("请先查询板块轮动信号和短线选股结果，再基于结果判断："
             "今日应该加仓/减仓/观望，给出 2-3 条具体操作建议。")
     return run_agent_plan(goal, provider_id=provider_id, progress=log)
+
+
+def run_main_line_research(goal: str, provider_id: Optional[str] = None,
+                           progress: Optional[Callable[[str], None]] = None,
+                           max_turns: int = 6) -> dict:
+    """主线研究：LLM 用实时数据工具产出结构化主线研究（类似元宝）。"""
+    log = progress or (lambda s: None)
+    provider = ai_config.resolve_provider(provider_id)
+    if not provider.get("api_key"):
+        return {"ok": False, "error": "未配置 API Key，请先填写", "steps": []}
+    messages = [
+        {"role": "system", "content": MAIN_LINE_PROMPT},
+        {"role": "user", "content": f"目标: {goal}\n请先调用实时数据工具获取最新行情/板块/选股信号，再按主线研究框架产出结构化结论。"},
+    ]
+    steps = []
+    tools = get_tools_schema()
+    try:
+        for turn in range(max_turns):
+            resp = chat_with_tools(provider, messages, tools)
+            if resp["type"] == "text":
+                log(f"→ 主线研究: {resp['content']}")
+                _append_journal(f"[{_now_str()}] 主线研究: {goal}")
+                _append_journal(f"[{_now_str()}] 结论: {resp['content']}")
+                return {"ok": True, "conclusion": resp["content"], "steps": steps}
+            messages.append({"role": "assistant", "content": resp["content"],
+                             "tool_calls": [{"id": tc["id"], "type": "function",
+                                            "function": {"name": tc["name"], "arguments": json.dumps(tc["arguments"])}} for tc in resp["tool_calls"]]})
+            for tc in resp["tool_calls"]:
+                name, args = tc["name"], tc["arguments"]
+                log(f"⚙ {name}({json.dumps(args, ensure_ascii=False)})")
+                result = execute_tool(name, args)
+                log(result[:1200] + ("…" if len(result) > 1200 else ""))
+                steps.append({"name": name, "args": args, "result": result[:2000]})
+                messages.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
+        _append_journal(f"[{_now_str()}] 主线研究: {goal} | 达到最大轮次 {max_turns}")
+        return {"ok": True, "conclusion": "达到最大执行轮次", "steps": steps}
+    except AiClientError as e:
+        return {"ok": False, "error": str(e), "steps": steps}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": f"主线研究执行异常: {e}", "steps": steps}

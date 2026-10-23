@@ -36,6 +36,10 @@ class AgentWorker(QThread):
                 result = multi_agent.run_multi_agent(
                     self.goal, provider_id=self.provider_id,
                     progress=self.log_signal.emit)
+            elif self.mode == "mainline":
+                result = agent_loop.run_main_line_research(
+                    self.goal, provider_id=self.provider_id,
+                    progress=self.log_signal.emit)
             elif self.mode == "plan":
                 result = agent_loop.run_agent_plan(
                     self.goal, provider_id=self.provider_id,
@@ -97,6 +101,11 @@ class AgentTab(QWidget):
             "父规划器把需求自动拆成多个子Agent（板块/选股/持仓/复盘…）各自执行后汇总")
         self.multi_chk.setStyleSheet("QCheckBox{color:#7b2ff7;font-weight:bold}")
         mode_row.addWidget(self.multi_chk)
+        self.mainline_chk = QCheckBox("📊 主线研究")
+        self.mainline_chk.setToolTip(
+            "研报/宏观→主线提取→主板代码+轮动确认漏斗+概率排序+卖出铁律+价位区间（类似元宝主线研究）")
+        self.mainline_chk.setStyleSheet("QCheckBox{color:#0a7d3b;font-weight:bold}")
+        mode_row.addWidget(self.mainline_chk)
         self.goal_edit = QLineEdit()
         self.goal_edit.setPlaceholderText(
             "目标指令，如：分析今日板块轮动并选出短线Top3（不勾选模式时执行）")
@@ -159,6 +168,8 @@ class AgentTab(QWidget):
             mode = "suggest"
         elif self.multi_chk.isChecked():
             mode = "multi"
+        elif self.mainline_chk.isChecked():
+            mode = "mainline"
         else:
             mode = "plan"
         goal = self.goal_edit.text().strip() or "请制定今日交易计划"
