@@ -58,13 +58,15 @@ object EtfStrategyLabPanel {
             gravity = Gravity.CENTER_VERTICAL
         }
         top.addView(TextView(ctx).apply {
-            text = "🧪 基金 选股思路实验室"
+            text = "🧪 基金"
             textSize = 16f
             setTextColor(QuantUiKit.color(P.title))
             setTypeface(typeface, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
         root.addView(top)
+        // 2026-10-24：原 EtfDipFragment（ETF 标签）已删除，其「国家队(汇金)ETF持仓成本参考」卡迁移至此基金页
+        buildNationalTeamBanner(ctx)?.let { root.addView(it) }
 
         val scroll = ScrollView(ctx).apply { isFillViewport = true }
         val body = LinearLayout(ctx).apply {
@@ -119,6 +121,81 @@ object EtfStrategyLabPanel {
             window?.setBackgroundDrawableResource(android.R.color.black)
         }
         dialog.show()
+    }
+
+    /**
+     * 国家队(汇金)ETF 持仓成本参考卡（2026-10-24 自 EtfDipFragment 迁移）：
+     * 读 assets/_national_team_cost.json（PC 端 smalltools/_national_team_cost.py --json 生成并打包进 assets），
+     * 展示各宽基 ETF 的主仓成本 / 近期成本 / 当前净值 / 主仓盈亏%，以及各买入批次结论。
+     * 读取失败（无该 asset 或解析异常）时返回 null，调用方自动跳过。
+     */
+    private fun buildNationalTeamBanner(ctx: Context): LinearLayout? {
+        return try {
+            val rawText = ctx.assets.open("_national_team_cost.json").bufferedReader().use { it.readText() }
+            val j = org.json.JSONObject(rawText)
+            val gen = j.optString("generated", "")
+            val etfs = j.optJSONArray("etfs") ?: org.json.JSONArray()
+            val summary = j.optJSONArray("index_summary") ?: org.json.JSONArray()
+
+            val card = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(ctx, 12), dp(ctx, 8), dp(ctx, 12), dp(ctx, 8))
+                setBackgroundColor(Color.parseColor("#1A1F2B"))
+            }
+            card.addView(TextView(ctx).apply {
+                text = "🏦 国家队(汇金)ETF持仓成本参考" + if (gen.isNotBlank()) " · $gen" else ""
+                textSize = 12f
+                setTextColor(Color.parseColor("#FFB74D"))
+                setPadding(0, 0, 0, dp(ctx, 4))
+            })
+
+            val grid = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+            val colL = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val colR = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            for (i in 0 until etfs.length()) {
+                val e = etfs.optJSONObject(i) ?: continue
+                val name = e.optString("name", "?")
+                val main = e.optDouble("main_cost", Double.NaN)
+                val cur = e.optDouble("cur", Double.NaN)
+                val pnl = e.optDouble("main_pnl_pct", Double.NaN)
+                val mc = if (main.isNaN()) "—" else "%.3f".format(main)
+                val cc = if (cur.isNaN()) "—" else "%.3f".format(cur)
+                val pp = if (pnl.isNaN()) "—" else "%+.1f%%".format(pnl)
+                val cell = TextView(ctx).apply {
+                    text = "$name\n主仓 $mc · 现 $cc · $pp"
+                    textSize = 9.5f
+                    setTextColor(Color.parseColor("#B0BEC5"))
+                    setPadding(0, dp(ctx, 2), 0, dp(ctx, 2))
+                }
+                if (i % 2 == 0) colL.addView(cell) else colR.addView(cell)
+            }
+            grid.addView(colL); grid.addView(colR)
+            card.addView(grid)
+
+            val sb = StringBuilder()
+            for (i in 0 until summary.length()) {
+                val s = summary.optJSONObject(i) ?: continue
+                sb.append("${s.optString("label", "")}:${s.optString("verdict", "")} ")
+            }
+            if (sb.isNotEmpty()) {
+                card.addView(TextView(ctx).apply {
+                    text = "批次结论：$sb"
+                    textSize = 9.5f
+                    setTextColor(Color.parseColor("#90A4AE"))
+                    setPadding(0, dp(ctx, 4), 0, 0)
+                })
+            }
+            card
+        } catch (e: Exception) {
+            android.util.Log.w("EtfStrategyLab", "国家队成本卡读取失败: ${e.message}")
+            null
+        }
     }
 
     // ══════════════════════════ 渲染 ══════════════════════════

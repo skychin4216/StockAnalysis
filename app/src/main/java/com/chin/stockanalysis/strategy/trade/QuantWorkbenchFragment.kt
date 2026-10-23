@@ -1663,8 +1663,7 @@ class QuantWorkbenchFragment : Fragment() {
                 0 -> getString(com.chin.stockanalysis.R.string.tab_short)
                 1 -> getString(com.chin.stockanalysis.R.string.tab_mid)
                 2 -> getString(com.chin.stockanalysis.R.string.tab_long)
-                3 -> getString(com.chin.stockanalysis.R.string.tab_etf)
-                4 -> getString(com.chin.stockanalysis.R.string.tab_fund)
+                3 -> getString(com.chin.stockanalysis.R.string.tab_fund)
                 else -> throw IllegalStateException("period tab count mismatch: $position")
             }
         }.attach()
@@ -2407,17 +2406,17 @@ class QuantWorkbenchFragment : Fragment() {
             }
     }
 
-    /** 内嵌周期页适配器：短线 / 中线 / 长线 / ETF（ETF 持仓前10 找可买股票）/ 基金（选 ETF 思路实验室）。 */
+    /** 内嵌周期页适配器：短线 / 中线 / 长线 / 基金（选 ETF 思路实验室）。
+     * 2026-10-24：原第 4 个「ETF」标签（EtfDipFragment）已删除，其「国家队(汇金)ETF持仓成本参考」卡迁移至 基金 页（EtfStrategyLabPanel）。 */
     private class PeriodTabAdapter(fragment: Fragment) : FragmentStateAdapter(fragment) {
-        override fun getItemCount() = 5
+        override fun getItemCount() = 4
 
         override fun createFragment(position: Int): Fragment {
             return when (position) {
                 0 -> ShortTermQuantFragment()
                 1 -> MidTermQuantFragment()
                 2 -> LongTermQuantFragment()
-                3 -> EtfDipFragment()
-                4 -> EtfFundLabFragment()
+                3 -> EtfFundLabFragment()
                 else -> throw IllegalStateException("Unknown position: $position")
             }
         }
