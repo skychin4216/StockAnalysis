@@ -805,7 +805,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
      * 数据来源（与盘中推送同口径）：
      * - 技术列（RSI/MACD/OBV/KDJ/BOLL/均线粘合/距60日高/今日/趋势）：[PickTechTable] 由日K快照纯计算；
      * - 国家队/机构股：复用 [PickTechTable] 的 `inst`；PE静/PB/换手/今日：实时行情+实仓同步字段；
-     * - 主力成本：近120日筹码成本（CostMetrics.mainCost，复刻 PC _chip_dist，与解套页同口径；本地日线估算）；
+     * - 主力成本：近期主力成本（CostMetrics.recentMainCost，近15日量加权+底部倾斜，反映暴跌期当前主力=抄底资金/国家队；本地日线估算）；
      * - 量比：今量/近5日均量（本地日线快照）；VOL：实时成交量；
      * - 营收%/净利%/ROE%/PEG：EastMoney F10（[FactorDataProvider] 随行拉取，秒开模式跳过）；
      * - 所属ETF：待接 ETF 持仓映射（暂「—」）。
@@ -819,6 +819,13 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         realtimeMap: Map<String, com.chin.stockanalysis.stock.StockRealtime> = emptyMap()
     ) {
         val ctx = requireContext()
+        // 2026-10-24 修复：持仓/入选票渲染前补拉过期日K（光迅科技等此前不在守护刷新集，
+        // 120根快照冻结在陈旧日→主力成本/量比算死在旧值）。与做T页/解套页同口径调用 SnapshotRefresher。
+        try {
+            val codes = (realPositions.map { toPrefixedCode(it.stockCode) }
+                    + picks.map { toPrefixedCode(it.stockCode) }).distinct()
+            SnapshotRefresher.refresh(ctx, codes)
+        } catch (_: Exception) { }
         TPlanCache.load(ctx)
         val seen = mutableSetOf<String>()
         val rows = mutableListOf<UnifiedRow>()
@@ -936,10 +943,11 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             val cap = if ((rt?.marketCap ?: 0.0) > 0) rt!!.marketCap
                 else (r.pos?.let { p -> (if (p.currentPrice > 0) p.currentPrice else p.avgBuyPrice) * p.quantity } ?: 0.0)
             val bare = r.code.replace("sh", "", true).replace("sz", "", true).replace("bj", "", true)
-            // 主力成本 = 120日筹码成本(CostMetrics.mainCost，复刻 PC _chip_dist，与解套页同口径)；
+            // 主力成本 = 近期主力成本(CostMetrics.recentMainCost，近15日量加权+底部倾斜，
+            //   反映暴跌期当前主力=抄底资金/国家队，不复刻120日口径以免把已割肉高位盘也算进去)；
             // 量比 = 今量 / 近5日均量（本地日线快照）；两者均无需联网。
             val snaps = try { db.dailySnapshotDao().getByCode(r.code, 120) } catch (_: Exception) { emptyList() }   // 死猫跳/筹码成本需120根日线
-            val cost = CostMetrics.mainCost(snaps)   // 120日筹码主力成本（与解套页同口径）
+            val cost = CostMetrics.recentMainCost(snaps)   // 近期主力成本（抄底资金口径，暴跌期）
             val sb = com.chin.stockanalysis.strategy.topology.nodes.swingBottomSupportFor(snaps)
             val sbValue = if (sb != null && sb.slo > 0)
                 "%.2f%s@%s".format(sb.slo, if (sb.inLowZone) "✅" else "",
@@ -961,7 +969,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             val contract = (r.pos?.periodType ?: "").ifBlank { "—" }
             val vals = listOf(
                 r.name, r.code.takeLast(6),
-                if (cost > 0) "%.2f".format(cost) else "—",                  // 主力成本 = 120日筹码成本（CostMetrics.mainCost）
+                if (cost > 0) "%.2f".format(cost) else "—",                  // 主力成本 = 近期主力成本（CostMetrics.recentMainCost，抄底资金口径）
                 sbValue,                                                    // ETF抄底价（slo 支撑带下沿 + 日期；✅=当前处低点区可抄底）
                 guojia, inst,
                 if (pe > 0) "%.1f".format(pe) else "—",                      // PE静（实时/持仓）

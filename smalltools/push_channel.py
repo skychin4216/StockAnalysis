@@ -450,6 +450,42 @@ def _push_qqmail(title, content, cfg, attachments=None):
         return False
 
 
+# ── 推送时间门控（Task1 2026-10-24）──────────────────────────────────────
+# 默认仅 08:00~15:30 推送；夜间重大利好/利空仍可推；调试模式(PUSH_DEBUG=1)放行全部。
+# 入口统一闸：push() / push_email_mirror() / flush_pending() 三处共用。
+PUSH_WINDOW_START = (8, 0)    # 08:00
+PUSH_WINDOW_END = (15, 30)    # 15:30
+_MAJOR_NEWS_KW = ["利好", "利空", "加息", "降息", "降准", "战争", "关税", "崩盘", "暴涨",
+                  "暴跌", "重大", "突发", "制裁", "违约", "熔断", "地震", "海啸", "疫情",
+                  "非农", "决议", "黑天鹅", "停摆", "紧急", "警报", "停火", "开战"]
+
+
+def _push_in_window(now=None):
+    now = now or _dt.datetime.now()
+    if now.weekday() >= 5:          # 周末不推送例行消息
+        return False
+    hm = now.hour * 60 + now.minute
+    return PUSH_WINDOW_START[0] * 60 <= hm <= PUSH_WINDOW_END[0] * 60 + PUSH_WINDOW_END[1]
+
+
+def _is_major_news(title, content):
+    t = "%s %s" % (title or "", content or "")
+    return any(k in t for k in _MAJOR_NEWS_KW)
+
+
+def push_gate_ok(title, content, force=False):
+    """返回 (allowed, reason)。例行推送受 08:00~15:30 窗限制；"""
+    if force:
+        return True, "force"
+    if _push_in_window():
+        return True, "in_window"
+    if _is_major_news(title, content):
+        return True, "major_news"
+    if os.environ.get("PUSH_DEBUG") == "1":
+        return True, "debug"
+    return False, "gated_offhour"
+
+
 def push_email_mirror(title, content, file_path=None, cfg=None):
     """把已推送的选股/复盘文本同步进 QQ 邮箱正文（2026-09-27 用户需求）。
 
@@ -459,6 +495,11 @@ def push_email_mirror(title, content, file_path=None, cfg=None):
     """
     cfg = cfg or load_notify_cfg() or {}
     if not qqmail_ready(cfg):
+        return False
+    # 推送时间门控（Task1）：非交易时段例行消息不进 QQ 邮箱
+    _ok, _reason = push_gate_ok(title, content)
+    if not _ok:
+        print("[推送门控] 跳过非交易时段 QQ邮箱镜像: %s | %s" % (title, _reason))
         return False
     try:
         return _push_qqmail(title, content, cfg,
@@ -922,6 +963,12 @@ def push(title, content, cfg, kind="notice", relay=True, payload=None):
     # 渠道顺序：企业微信 > pushplus > serverchan > **QQ邮箱**（2026-09-22 新增）。
     # QQ 邮箱放最后：SMTP 比 webhook 慢，只作兜底；但它**能带附件**，
     # 是企微被屏蔽后唯一合规的文件通道。
+    # ★ 推送时间门控（Task1 2026-10-24）：默认仅 08:00~15:30 推例行消息；
+    #   夜间重大利好/利空或调试模式(PUSH_DEBUG=1)仍可推。
+    _gate_ok, _gate_reason = push_gate_ok(title, content)
+    if not _gate_ok:
+        print("[推送门控] 跳过非交易时段例行推送: %s | %s" % (title, _gate_reason))
+        return False
     # ★ 新闻屏蔽（2026-09-24）：news 类推送整条跳过（含 APK 中继箱），不落盘排队
     if news_disabled() and kind == "news":
         print("[新闻已屏蔽] 跳过 news 类推送：%s" % title)
@@ -1018,6 +1065,11 @@ def flush_pending(max_n=10):
     sent, remain = 0, list(pending)
     for it in pending[:max_n]:
         t, c = it.get("title", ""), it.get("content", "")
+        # 推送时间门控（Task1）：非交易时段例行积压保留，待交易时段补发，不视为通道失败
+        _gate_ok, _gate_reason = push_gate_ok(t, c)
+        if not _gate_ok:
+            print("[推送门控] 积压补发跳过(非交易时段): %s | %s" % (t, _gate_reason))
+            continue
         ok = push_wecom(t, c, cfg) or _push_pushplus(t, c, cfg) or _push_serverchan(t, c, cfg)
         if ok:
             sent += 1

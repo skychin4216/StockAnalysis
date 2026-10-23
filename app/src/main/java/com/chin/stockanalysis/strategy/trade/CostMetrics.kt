@@ -27,6 +27,36 @@ object CostMetrics {
         else typical.zip(norm).sumOf { (t, w) -> t * w }
     }
 
+    /**
+     * 近期主力成本（2026-10-24 用户修正：暴跌期散户割肉出清，当前主力=抄底资金/国家队，
+     * 其成本应贴近底部而非把已离场的高位套牢盘成交量也加权进去）。
+     *
+     * 取最近 [win] 根日线（按日期升序）的典型价(H+L+C)/3，按成交量加权；并对窗口内处于
+     * 低位区(下40%分位)的交易日加权倾斜（抄底资金在低位承接更多），得到「当前主力(抄底资金)
+     * 平均成本」。相比 [mainCost]（120日，含已离场高位盘）在暴跌期会失真偏高。
+     *
+     * 注：不假设入参顺序，内部按 date 升序处理（DAO 返回 DESC 也能正确取最近 [win] 根）。
+     */
+    fun recentMainCost(snaps: List<DailySnapshotEntity>, win: Int = 15): Double {
+        val n = snaps.size
+        if (n < 5) return 0.0
+        val sorted = snaps.sortedBy { it.date }
+        val sub = if (sorted.size <= win) sorted else sorted.takeLast(win)
+        val m = sub.size
+        val typical = sub.map { (it.high + it.low + it.close) / 3.0 }
+        val vols = sub.map { it.volume.toDouble().coerceAtLeast(0.0) }
+        val thr = typical.sorted()[maxOf(0, (m * 0.4).toInt() - 1)]   // 低位区阈值(下40%分位)
+        val tiltK = 1.6
+        var num = 0.0
+        var den = 0.0
+        for (i in 0 until m) {
+            val w = vols[i] * (if (typical[i] <= thr) tiltK else 1.0)
+            num += typical[i] * w
+            den += w
+        }
+        return if (den > 0) num / den else typical.average()
+    }
+
     /** 返回当前水下持仓者的加权平均成本；若无成交高于现价则返回 null。 */
     fun trappedCost(snaps: List<DailySnapshotEntity>, cur: Double): Double? {
         if (snaps.size < 5 || cur <= 0) return null
