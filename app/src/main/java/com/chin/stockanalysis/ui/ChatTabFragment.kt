@@ -183,8 +183,13 @@ class ChatTabFragment : Fragment() {
             result.data?.data?.let { uri ->
                 lifecycleScope.launch {
                     val fileName = getFileNameFromUri(uri) ?: "未知档案"
+                    val mimeType = requireContext().contentResolver.getType(uri) ?: ""
+                    val isPdfOrImage = mimeType == "application/pdf" || mimeType.startsWith("image/") || fileName.endsWith(".pdf", true)
                     val extractedText = extractTextFromFile(uri, fileName)
-                    if (extractedText.isNotBlank()) {
+                    if (extractedText.isNotBlank() && isPdfOrImage) {
+                        // 📊 主线研究：图片型 PDF / 图片 → OCR 文字直接喂入主线模式
+                        runMainLineFromFile(fileName, extractedText)
+                    } else if (extractedText.isNotBlank()) {
                         sendMessage("[文件: $fileName]\n$extractedText", skipStockContext = true)
                     } else {
                         sendMessage("📎 $fileName", skipStockContext = true)
@@ -1322,19 +1327,14 @@ class ChatTabFragment : Fragment() {
                 updateLoadingStatus(loadingIndex, "💬 正在回答...")
                 val memory = withContext(Dispatchers.IO) { memoryManager.buildMemorySuffix() }
 
-                val prompt = """你是用户的 AI 投资助手，专业简洁。
-
-用户输入：$userText
-
-$contextInfo
-$memory
-
-回答要求：
-1. 直接回答用户问题，保持专业简洁
-2. 如果涉及股票/投资，使用结构化格式（bullet points、表格）
-3. 字数控制在 300-800 字
-4. 如果涉及投资建议，末尾加免责声明：「以上不构成投资建议」
-5. 以上数据来自实时行情，严禁使用训练数据中的旧价格或过时资讯"""
+                val systemPrompt = activeBasePrompt()
+                val prompt = buildString {
+                    append(systemPrompt)
+                    append("\n\n用户输入：$userText\n")
+                    if (contextInfo.isNotBlank()) append("$contextInfo\n")
+                    if (memory.isNotBlank()) append("$memory\n")
+                    append("回答要求：直接、专业、结构化（要点/表格）。涉及投资建议末尾加「以上不构成投资建议」。严禁使用训练数据中的旧价格或过时资讯。")
+                }
 
                 val history = messages.toList().subList(0, loadingIndex)
                 sendWithRetry(provider, history, prompt, loadingIndex, 2)
@@ -1675,6 +1675,18 @@ $memory
      */
     private suspend fun extractTextFromFile(uri: Uri, fileName: String): String =
         FileContentExtractor.extract(requireContext(), uri, fileName).text
+
+    /** 📎 文件/图片 → 📊主线研究模式：OCR 文字 + 主线研究强框架提示词 */
+    private fun runMainLineFromFile(fileName: String, text: String) {
+        val provider = apiProvider
+        if (provider == null) {
+            Toast.makeText(requireContext(), "⏳ AI 尚未连接，请稍候重试", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (analysisMode != AnalysisMode.MAINLINE) setAnalysisMode(AnalysisMode.MAINLINE)
+        addMessage(Message(content = "📎 $fileName — 已 OCR，进入 📊主线研究", isUser = true))
+        runGeneralChat(text, provider, skipStockContext = true)
+    }
 
     private fun startVoiceInput() {
         val dialog = AlertDialog.Builder(requireContext())

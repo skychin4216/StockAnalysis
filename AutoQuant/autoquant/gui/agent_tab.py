@@ -11,7 +11,7 @@ from typing import Optional
 from PyQt5.QtCore import QThread, pyqtSignal
 from PyQt5.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel,
                              QLineEdit, QPlainTextEdit, QPushButton,
-                             QVBoxLayout, QWidget)
+                             QVBoxLayout, QWidget, QFileDialog)
 
 from autoquant import ai_config
 from autoquant import agent_loop
@@ -110,6 +110,11 @@ class AgentTab(QWidget):
         self.goal_edit.setPlaceholderText(
             "目标指令，如：分析今日板块轮动并选出短线Top3（不勾选模式时执行）")
         mode_row.addWidget(self.goal_edit, 1)
+        self.pdf_btn = QPushButton("📎 PDF")
+        self.pdf_btn.setToolTip(
+            "载入研报/宏观 PDF，提取文字并切 📊主线研究（图片型 PDF 需 tesseract，或用 APK 端 ML Kit 中文 OCR）")
+        self.pdf_btn.clicked.connect(self.load_pdf)
+        mode_row.addWidget(self.pdf_btn)
         self.run_btn = QPushButton("▶ 运行Agent")
         self.run_btn.clicked.connect(self.run_agent)
         mode_row.addWidget(self.run_btn)
@@ -208,3 +213,47 @@ class AgentTab(QWidget):
             QDesktopServices.openUrl(QUrl.fromLocalFile(d))
         except Exception:  # noqa: BLE001
             self.log_view.appendPlainText("无法打开日志目录")
+
+    def load_pdf(self):
+        """载入研报/宏观 PDF：提取文字 → 预填目标并切到 📊主线研究。"""
+        path, _ = QFileDialog.getOpenFileName(
+            self, "选择 PDF / 研报", "", "PDF Files (*.pdf)")
+        if not path:
+            return
+        try:
+            import fitz  # pymupdf
+            doc = fitz.open(path)
+            parts = []
+            for i, page in enumerate(doc):
+                t = page.get_text().strip()
+                if not t:
+                    # 文本层为空（图片型 PDF）：尝试 OCR（需 pytesseract，PC 端常未装）
+                    try:
+                        import pytesseract
+                        from PIL import Image
+                        import io
+                        pix = page.get_pixmap(dpi=200)
+                        img = Image.open(io.BytesIO(pix.tobytes("png")))
+                        t = pytesseract.image_to_string(img, lang="chi_sim+eng")
+                    except Exception as oe:  # noqa: BLE001
+                        t = ""
+                        self.log_view.appendPlainText(
+                            f"⚠ 第{i+1}页无文本层且 OCR 不可用: {oe}")
+                if t:
+                    parts.append(f"--- 第 {i+1} 页 ---\n{t}")
+            doc.close()
+            text = "\n\n".join(parts)
+        except Exception as e:  # noqa: BLE001
+            self.log_view.appendPlainText(f"❌ 读取 PDF 失败: {e}")
+            return
+        if not text.strip():
+            self.log_view.appendPlainText(
+                "⚠ 未能从 PDF 提取文字（图片型 PDF 需 OCR；PC 端请安装 tesseract，"
+                "或用 APK 端 ML Kit 中文 OCR 上传）。")
+            return
+        if len(text) > 16000:
+            text = text[:16000] + "\n...[已截断]"
+        self.goal_edit.setText(text)
+        self.mainline_chk.setChecked(True)
+        self.log_view.appendPlainText(
+            f"📎 已载入 PDF 文本（{len(text)} 字），已切 📊主线研究，点击「▶ 运行Agent」开始。")

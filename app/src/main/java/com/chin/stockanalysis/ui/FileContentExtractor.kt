@@ -8,10 +8,15 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.util.Base64
 import android.util.Log
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 
@@ -100,28 +105,41 @@ object FileContentExtractor {
                 ?: return "[无法读取 PDF: 开启失败]"
 
             renderer = PdfRenderer(pfd)
-            val pageCount = renderer.pageCount.coerceAtMost(50) // 最多读取 50 页
+            val pageCount = renderer.pageCount.coerceAtMost(30) // 最多 OCR 30 页（研报通常较短）
 
-            sb.appendLine("[PDF 共 $pageCount 页]")
+            sb.appendLine("[PDF 共 $pageCount 页，已使用 ML Kit 中文 OCR 提取文字]")
             sb.appendLine()
 
+            var ocrChars = 0
             for (i in 0 until pageCount) {
                 val page = renderer.openPage(i)
                 try {
-                    // 将页面渲染为 Bitmap 后尝试 OCR / 尺寸记录
-                    val width = page.width
-                    val height = page.height
-                    sb.appendLine("--- 第 ${i + 1} 页 (${width}x${height}) ---")
-                    // 标记：Android PdfRenderer 只能渲染图，无法直接提取文字
-                    // 后续可接入 OCR，目前提供页面信息供 AI 参考
+                    // 渲染为 Bitmap（限制最大边长避免 OOM），再做中文 OCR
+                    val maxDim = maxOf(page.width, page.height).toFloat()
+                    val scale = minOf(2f, 2000f / maxDim).coerceAtLeast(1f)
+                    val bmp = Bitmap.createBitmap(
+                        (page.width * scale).toInt(),
+                        (page.height * scale).toInt(),
+                        Bitmap.Config.ARGB_8888
+                    )
+                    page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    val text = ocrBitmap(bmp)
+                    bmp.recycle()
+                    sb.appendLine("--- 第 ${i + 1} 页 ---")
+                    if (text.isBlank()) {
+                        sb.appendLine("[本页无文字（可能为纯图片/扫描质量过低）]")
+                    } else {
+                        sb.appendLine(text)
+                        ocrChars += text.length
+                    }
+                    sb.appendLine()
                 } finally {
                     page.close()
                 }
             }
 
-            if (pageCount > 0) {
-                sb.appendLine()
-                sb.appendLine("[提示: PDF 文字提取需 AI OCR 能力，请确认 AI 模型支援图片分析]")
+            if (ocrChars == 0) {
+                sb.appendLine("[提示: OCR 未识别到文字，可能为纯图片或扫描质量过低]")
             }
         } catch (e: Exception) {
             Log.w(TAG, "PDF 提取失败: ${e.message}")
@@ -131,7 +149,27 @@ object FileContentExtractor {
             try { pfd?.close() } catch (_: Exception) {}
         }
 
-        return sb.toString()
+        val result = sb.toString()
+        // 控制长度，避免喂给模型过长
+        return if (result.length > 16000) {
+            result.take(16000) + "\n...[原文较长，已截断]"
+        } else result
+    }
+
+    /** ML Kit 中文 OCR（异步回调桥接为同步） */
+    private fun ocrBitmap(bitmap: Bitmap): String {
+        val latch = CountDownLatch(1)
+        val recognizer = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
+        val image = InputImage.fromBitmap(bitmap, 0)
+        var resultText = ""
+        var error: Exception? = null
+        recognizer.process(image)
+            .addOnSuccessListener { visionText -> resultText = visionText.text; latch.countDown() }
+            .addOnFailureListener { e -> error = e; latch.countDown() }
+        try { latch.await(30, TimeUnit.SECONDS) } catch (_: InterruptedException) {}
+        try { recognizer.close() } catch (_: Exception) {}
+        if (error != null) Log.w(TAG, "OCR 失败: ${error?.message}")
+        return resultText
     }
 
     // ════════════════════════════════════════
@@ -194,10 +232,12 @@ object FileContentExtractor {
                 val base64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
                 baos.close()
 
+                // 同时做中文 OCR：文档/截图类图片可直接进 📊主线研究
+                val ocrText = try { ocrBitmap(processed) } catch (_: Exception) { "" }
                 if (processed != bitmap) processed.recycle()
 
                 ExtractedContent(
-                    text = "[图片: ${processed.width}x${processed.height}]",
+                    text = if (ocrText.isNotBlank()) "[图片 OCR]\n$ocrText" else "[图片: ${processed.width}x${processed.height}]",
                     base64Image = base64,
                     isImage = true,
                     mimeType = "image/jpeg"
