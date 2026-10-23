@@ -255,6 +255,7 @@ class WatchlistUnifiedFragment : Fragment() {
         selfSelectBtn = createToggleButton("⭐ 自选", selected = true) {
             if (currentMode != ViewMode.WATCHLIST) {
                 currentMode = ViewMode.WATCHLIST
+                selectedSource = ""
                 updateToggleState()
                 renderList()
             }
@@ -262,6 +263,7 @@ class WatchlistUnifiedFragment : Fragment() {
         aiSelectBtn = createToggleButton("🤖 AI精选", selected = false) {
             if (currentMode != ViewMode.AI) {
                 currentMode = ViewMode.AI
+                selectedSource = ""
                 updateToggleState()
                 renderList()
             }
@@ -269,6 +271,7 @@ class WatchlistUnifiedFragment : Fragment() {
         candidateBtn = createToggleButton("🎯 备选池", selected = false) {
             if (currentMode != ViewMode.CANDIDATE) {
                 currentMode = ViewMode.CANDIDATE
+                selectedSource = ""
                 updateToggleState()
                 loadCandidatePool(forceRefresh = false)
             }
@@ -422,8 +425,8 @@ class WatchlistUnifiedFragment : Fragment() {
 
         // 仅主板开关仅在备选池模式可见
         mainBoardRow.visibility = if (currentMode == ViewMode.CANDIDATE) View.VISIBLE else View.GONE
-        // 来源过滤仅在自选模式可见
-        (sourceFilterRow.parent as? View)?.visibility = if (currentMode == ViewMode.WATCHLIST && availableSources.size > 1) View.VISIBLE else View.GONE
+        // 来源过滤（周期分组）仅在 AI 精选模式可见；自选为纯平面清单（2026-10-23 交换）
+        (sourceFilterRow.parent as? View)?.visibility = if (currentMode == ViewMode.AI && availableSources.size > 1) View.VISIBLE else View.GONE
         // 状态栏始终可见
         statusRow.visibility = View.VISIBLE
     }
@@ -451,14 +454,18 @@ class WatchlistUnifiedFragment : Fragment() {
                 // 加载自选
                 watchlistData = db.userWatchlistDao().getAll()
 
-                // 加载来源列表
-                availableSources = db.userWatchlistDao().getDistinctSources()
-
                 // 加载 AI 精选（近 5 天；空则回退到最近一个交易日批次，避免长假/非交易日整页空白）
                 val minDate = LocalDate.now().minusDays(5).format(DATE_FMT)
                 val recentAi = db.aiSelectedStockDao().getRecentDays(minDate)
                 aiStocksData = if (recentAi.isEmpty()) db.aiSelectedStockDao().getLatestBatch() else recentAi
                 aiShowLatestBatch = recentAi.isEmpty() && aiStocksData.isNotEmpty()
+
+                // 来源过滤列表：仅 AI 精选 按周期分组（全部/短线/中线/长线），自选为纯平面用户清单（2026-10-23 交换）
+                availableSources = if (currentMode == ViewMode.AI) {
+                    aiStocksData.map { it.source }.distinct()
+                } else {
+                    emptyList()
+                }
 
                 // 本地最新交易日快照（不依赖网络，供秒开/失败回退展示）
                 val allCodes = (watchlistData.map { it.stockCode } + aiStocksData.map { it.stockCode }).distinct()
@@ -857,11 +864,17 @@ class WatchlistUnifiedFragment : Fragment() {
     private fun renderWatchlistOrAiList() {
         val mode = currentMode
         val codes = if (mode == ViewMode.AI) {
-            aiStocksData.map { it.stockCode }
+            // AI 精选：按周期分组（全部/短线/中线/长线），2026-10-23 周期分组从自选交换至 AI 精选
+            val ai = if (selectedSource.isNotEmpty()) {
+                aiStocksData.filter { canonicalSource(it.source) == selectedSource }
+            } else {
+                aiStocksData
+            }
+            ai.map { it.stockCode }
         } else {
-            // 自选模式：仅用户自选（user_watchlist），2026-10-23 回退并集，恢复纯净
+            // 自选模式：纯平面用户清单（user_watchlist），无周期 tab，仅用户确认添加；保留 AI 对话框导航的「AI推荐」筛选
             val wl = if (selectedSource.isNotEmpty()) {
-                watchlistData.filter { canonicalSource(it.source) == selectedSource }
+                watchlistData.filter { it.source == selectedSource }
             } else {
                 watchlistData
             }
