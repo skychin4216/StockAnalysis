@@ -143,6 +143,11 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
             val dbC = StockDatabase.getInstance(requireContext())
             val costMap = HashMap<String, Pair<Double, Double?>>()
             val overlapMap = HashMap<String, OverlapMetrics.Info>()
+            // 2026-10-23 修复：渲染前对解套持仓补拉过期日K，避免「主力成本」冻结在陈旧值(如179)
+            val unwindCodes = mutableListOf<String>().apply {
+                for ((_, positions) in byAccount) for (p in positions) add(p.stockCode)
+            }.distinct()
+            com.chin.stockanalysis.strategy.trade.SnapshotRefresher.refresh(requireContext(), unwindCodes)
             for ((_, positions) in byAccount) {
                 for (p in positions) {
                     val cur0 = if (p.currentPrice > 0) p.currentPrice else (rangeMap[p.stockCode]?.sellHi ?: p.avgBuyPrice)
