@@ -1276,6 +1276,38 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         return card
     }
 
+    /**
+     * 2026-10-23 修复「实仓/做T 页 主力成本 钉死在陈旧值(如 170)不更新」：
+     * daily_snapshot 此前只由守护按「最新快照日期之后」补新 K 线(AppBackgroundRunner)，
+     * 若守护未跑 / 某票不在刷新范围，其 120 根快照冻结 → CostMetrics.mainCost 算死。
+     * 渲染前对展示票做一次「陈旧才补拉」(start=最新快照日+1 → 最近交易日)，保证主力成本基于最新日K。
+     * 节流 60s 避免逐帧网络请求。
+     */
+    private var lastSnapshotRefreshMs = 0L
+    private suspend fun refreshStaleDailyData(ctx: android.content.Context, codes: List<String>) {
+        val now = System.currentTimeMillis()
+        if (now - lastSnapshotRefreshMs < 60_000) return
+        lastSnapshotRefreshMs = now
+        val appCtx = ctx.applicationContext
+        val db = StockDatabase.getInstance(appCtx)
+        val fetcher = com.chin.stockanalysis.strategy.data.HistoricalDataFetcher(appCtx)
+        val target = try {
+            com.chin.stockanalysis.ui.TradingDayPickerView.recentTradingDay()
+        } catch (_: Exception) { LocalDate.now() }
+        for (code in codes.distinct()) {
+            if (code.isBlank()) continue
+            try {
+                val lastBar = db.dailySnapshotDao().getByCode(code, 1).firstOrNull()
+                val lastDate = lastBar?.date?.let { runCatching { LocalDate.parse(it, DATE_FMT) }.getOrNull() }
+                val start = (lastDate ?: LocalDate.now().minusDays(120)).plusDays(1)
+                if (!start.isAfter(target)) {
+                    val (records, _) = fetcher.fetchOneStock(code, start, target)
+                    if (records.isNotEmpty()) db.dailySnapshotDao().insertAll(records)
+                }
+            } catch (_: Exception) { /* 单票失败不影响其余 */ }
+        }
+    }
+
     private suspend fun buildRealHoldingReport(
         ctx: android.content.Context,
         skipRealtime: Boolean = false
@@ -1313,6 +1345,10 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             if (accountId == "main") db.userWatchlistDao().getBySourceAndDate("RealHolding", pickDate)
             else emptyList()
         }
+
+        // 2026-10-23 修复：渲染前对展示票补拉过期日K，确保「主力成本」基于最新快照而非冻结值(如170)
+        val refreshCodes = (realPositions.map { toPrefixedCode(it.stockCode) } + picks.map { toPrefixedCode(it.stockCode) }).distinct()
+        withContext(Dispatchers.IO) { refreshStaleDailyData(ctx, refreshCodes) }
 
         if (realPositions.isEmpty() && picks.isEmpty()) {
             android.util.Log.i(TAG, "📋 buildRealHoldingReport: all empty (realPositions/picks), showing placeholder")
