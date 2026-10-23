@@ -11,6 +11,8 @@ import androidx.lifecycle.lifecycleScope
 import com.chin.stockanalysis.agent.core.*
 import com.chin.stockanalysis.agent.pipeline.ui.PipelineProgressView
 import com.chin.stockanalysis.stock.database.StockDataCenter
+import com.chin.stockanalysis.stock.database.AiSelectedStockEntity
+import com.chin.stockanalysis.stock.database.AppBackgroundRunner
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.StrategyEngine
 import com.chin.stockanalysis.strategy.StrategyEngineHolder
@@ -408,6 +410,7 @@ class AIAnalysisFragment : Fragment() {
                         ))
                     }
                 }
+                if (result.success) saveAiPicks(appCtx, listOf(result))
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     statusTv.text = "❌ AI 智能体分析异常: ${e.message?.take(40)}"
@@ -459,6 +462,24 @@ class AIAnalysisFragment : Fragment() {
             if (s > 0) scored.add(Pair(s, name))
         }
         return scored.sortedByDescending { it.first }.take(top).map { it.second }
+    }
+
+    /** AI分析 Tab = 跑&存：成功分析结果持久化到 AI精选（与 Chat 对话框分离，Chat 不再写入）。2026-10-23 */
+    private suspend fun saveAiPicks(ctx: android.content.Context, results: List<AnalysisResult>) {
+        val passed = results.filter { it.success && it.passed != false }
+        if (passed.isEmpty()) return
+        val today = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd"))
+        val entities = passed.map { r ->
+            AiSelectedStockEntity(
+                stockCode = r.stockCode,
+                stockName = r.stockName,
+                source = "agent",
+                selectedDate = today,
+                score = r.overallScore,
+                reason = (r.barrierLevel ?: r.recommendation ?: "AI智能体分析").toString().take(60)
+            )
+        }
+        runCatching { AppBackgroundRunner.saveAiSelectedStocks(ctx, entities) }
     }
 
     /** 板块成分股 Top N 逐个跑 Agent 流水线，汇总结果展示 */
@@ -515,6 +536,9 @@ class AIAnalysisFragment : Fragment() {
                     }
                     results.add(r)
                 }
+
+                // ── 持久化到 AI 精选（与 Chat 分离，AI分析 Tab 为唯一写入入口） ──
+                saveAiPicks(appCtx, results)
 
                 // ── 汇总展示 ──
                 withContext(Dispatchers.Main) {

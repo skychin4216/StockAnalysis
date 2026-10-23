@@ -836,11 +836,12 @@ class ChatTabFragment : Fragment() {
                         if (r.ok) r.message else "⚠️ 未产出：${r.message}"
                     }.getOrElse { "" }
                 } else null
-                // 深度层：完整闭环选股（含个股多周期评估 + 全市场精选，副作用写入 AI精选，2026-10-23 回退至闭环）
+                // 深度层：完整闭环选股（含个股多周期评估 + 全市场精选）。
+                // 2026-10-23 起 Chat 不再写入 AI精选（改为仅 AI分析 Tab 持久化），故 saveToAi=false
                 val deepTxtJob = if (!offline) async(Dispatchers.IO) {
                     runCatching {
                         com.chin.stockanalysis.agent.chat.DeepPipelineTail.run(
-                            ctx, userText, useClosedLoop = true, focusStocks = stocks
+                            ctx, userText, useClosedLoop = true, focusStocks = stocks, saveToAi = false
                         )
                     }.getOrElse { "" }.orEmpty()
                 } else null
@@ -1245,7 +1246,7 @@ class ChatTabFragment : Fragment() {
                 val ctx = requireContext()
                 val text = withContext(Dispatchers.IO) {
                     com.chin.stockanalysis.agent.chat.DeepPipelineTail.run(
-                        ctx, userText, useClosedLoop = true
+                        ctx, userText, useClosedLoop = true, saveToAi = false
                     )
                 }
                 if (isAdded) requireActivity().runOnUiThread {

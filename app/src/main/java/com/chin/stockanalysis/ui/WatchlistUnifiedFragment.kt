@@ -80,8 +80,6 @@ class WatchlistUnifiedFragment : Fragment() {
     /** 来源过滤 */
     private var selectedSource: String = "" // 空 = 全部
     private var availableSources: List<String> = emptyList()
-    /** 市场记忆：用户关注板块成分股（自选并集来源之一） */
-    private var marketMemoryCodes: List<String> = emptyList()
     private lateinit var sourceFilterRow: LinearLayout
 
     /** 自选数据缓存 */
@@ -461,8 +459,6 @@ class WatchlistUnifiedFragment : Fragment() {
                 val recentAi = db.aiSelectedStockDao().getRecentDays(minDate)
                 aiStocksData = if (recentAi.isEmpty()) db.aiSelectedStockDao().getLatestBatch() else recentAi
                 aiShowLatestBatch = recentAi.isEmpty() && aiStocksData.isNotEmpty()
-                // 市场记忆：用户关注板块成分股（自选并集来源之一）
-                marketMemoryCodes = loadMarketMemoryCodes()
 
                 // 本地最新交易日快照（不依赖网络，供秒开/失败回退展示）
                 val allCodes = (watchlistData.map { it.stockCode } + aiStocksData.map { it.stockCode }).distinct()
@@ -707,11 +703,7 @@ class WatchlistUnifiedFragment : Fragment() {
                     try {
                         val db = StockDatabase.getInstance(requireContext())
                         if (mode == ViewMode.AI) db.aiSelectedStockDao().deleteByCode(deleted.code)
-                        else {
-                            db.userWatchlistDao().deleteByCode(deleted.code)
-                            // 自选已并集 AI精选：同步移除 AI精选 侧，避免删除无效
-                            db.aiSelectedStockDao().deleteByCode(deleted.code)
-                        }
+                        else db.userWatchlistDao().deleteByCode(deleted.code)
                         withContext(Dispatchers.Main) {
                             Toast.makeText(requireContext(), "✅ 已移除: ${deleted.name}", Toast.LENGTH_SHORT).show()
                             loadData()
@@ -861,37 +853,19 @@ class WatchlistUnifiedFragment : Fragment() {
         else -> source
     }
 
-    /** 市场记忆：用户关注板块（AI分析·市场记忆设置）成分股，作为自选并集来源之一 */
-    private suspend fun loadMarketMemoryCodes(): List<String> = try {
-        val db = StockDatabase.getInstance(requireContext())
-        val ctx = com.chin.stockanalysis.strategy.sector.StrategyMarketContext
-            .build(requireContext(), java.time.LocalDate.now().toString())
-        val codes = mutableSetOf<String>()
-        for (name in ctx.userFocusSectors) {
-            codes += db.sectorStockDao().getStockCodesBySector(name)
-        }
-        codes.toList()
-    } catch (_: Exception) { emptyList() }
 
     private fun renderWatchlistOrAiList() {
         val mode = currentMode
         val codes = if (mode == ViewMode.AI) {
             aiStocksData.map { it.stockCode }
         } else {
-            // 自选模式：按来源组过滤，并「挂到 AI精选」——并集 ai_selected_stock + 市场记忆成分股
+            // 自选模式：仅用户自选（user_watchlist），2026-10-23 回退并集，恢复纯净
             val wl = if (selectedSource.isNotEmpty()) {
                 watchlistData.filter { canonicalSource(it.source) == selectedSource }
             } else {
                 watchlistData
             }
-            val codes = wl.map { it.stockCode }.toMutableSet()
-            // AI精选：相同周期组（或全部）并入自选
-            val ai = if (selectedSource.isEmpty()) aiStocksData
-            else aiStocksData.filter { canonicalSource(it.source) == selectedSource }
-            codes += ai.map { it.stockCode }
-            // 市场记忆：全部视图并入用户关注板块成分股
-            if (selectedSource.isEmpty()) codes += marketMemoryCodes
-            codes.toList()
+            wl.map { it.stockCode }
         }
         if (codes.isEmpty()) {
             listContainer.removeAllViews()

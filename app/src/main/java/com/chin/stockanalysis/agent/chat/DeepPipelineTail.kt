@@ -39,6 +39,7 @@ object DeepPipelineTail {
         userText: String,
         useClosedLoop: Boolean = false,
         focusStocks: List<String> = emptyList(),
+        saveToAi: Boolean = true,
         onProgress: (String) -> Unit = {}
     ): String {
         val t0 = System.currentTimeMillis()
@@ -125,7 +126,7 @@ object DeepPipelineTail {
                         reason = o.reason.take(60)
                     )
                 }
-                AppBackgroundRunner.saveAiSelectedStocks(ctx, entities)
+                if (saveToAi) AppBackgroundRunner.saveAiSelectedStocks(ctx, entities)
                 val elapsed = (System.currentTimeMillis() - t0) / 1000.0
                 return buildString {
                     appendLine("⤵ 深度分析 · 完整闭环交易系统（豆包体系）")
@@ -186,7 +187,7 @@ object DeepPipelineTail {
                     reason = o.reason.take(60)
                 )
             }
-            AppBackgroundRunner.saveAiSelectedStocks(ctx, entities)
+            if (saveToAi) AppBackgroundRunner.saveAiSelectedStocks(ctx, entities)
 
             // ⑥ 汇总文本
             val elapsed = (System.currentTimeMillis() - t0) / 1000.0
