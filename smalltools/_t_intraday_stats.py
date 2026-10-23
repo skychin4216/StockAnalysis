@@ -15,6 +15,7 @@
     python _t_intraday_stats.py sh603236
     python _t_intraday_stats.py sh603236 --bucket 30 --recover 0.5
     python _t_intraday_stats.py sz300750 --n 600
+    python _t_intraday_stats.py sh603236 --market   # 叠加大盘(上证/科创50/创业板)看高低点时段关联
 """
 import os
 import sys
@@ -36,11 +37,13 @@ def _bucket_of(h, m):
     """(h,m) -> 分桶下标 0..7，越界返回 -1。"""
     if (h, m) < (9, 30) or (h, m) > (15, 0):
         return -1
-    if (h, m) < (11, 30):
-        mins = (h - 9) * 60 + m - 30           # 0..120
-        return mins // 30                       # 0..3
-    mins = (h - 13) * 60 + m                    # 0..120
-    return 4 + mins // 30                       # 4..7
+    if (h, m) <= (11, 30):
+        # 上午 09:30-11:30 → 0..3（11:30 归入第 3 段）
+        mins = (h - 9) * 60 + m - 30
+        return min(mins // 30, 3)
+    # 下午 13:00-15:00 → 4..7（15:00 收盘归入第 7 段，避免越界到 8）
+    mins = (h - 13) * 60 + m
+    return min(4 + mins // 30, 7)
 
 
 def _hm(s):
@@ -163,13 +166,99 @@ def run(code, n=300, recover=0.5):
     print("\n（注：样本仅近 ~%d 交易日，规律可能随主力切换而变，建议结合日K 趋势一起看）" % total)
 
 
+def _index_buckets(bars, recover=0.0):
+    """指数当日分钟序列 → (low_bucket, high_bucket, day_ret%)。无数据返回 (-1,-1,0)。"""
+    if not bars:
+        return -1, -1, 0.0
+    r = _analyze_day(bars, recover)
+    o = bars[0].get("open") or 0
+    c = bars[-1].get("close") or 0
+    day_ret = (c / o - 1) * 100 if o else 0.0
+    return r["low_bucket"], r["high_bucket"], day_ret
+
+
+def run_with_market(code, n=300, recover=0.5, indices=None):
+    """在 run() 单票日内分布基础上，叠加 大盘(上证/科创50/创业板)同分钟口径，
+    回答「个股高低点时段是否跟大盘波动有关」，并给出条件化的「可交易时间区域」。
+
+    数据：复用 _intraday.fetch_m5（新浪5分，上限~21交易日）。指数与个股同接口。
+    外部信息(新闻/宏观)可后续叠加 _daily_intel / _offhour_watch 做更准的推送时机。
+    """
+    if indices is None:
+        indices = [("上证", "sh000001"), ("科创50", "sh000688"), ("创业板", "sz399006")]
+    # 先打单票分布（复用 run）
+    run(code, n=n, recover=recover)
+    sbars = I.fetch_m5(code, n=n)
+    if not sbars:
+        return
+    sdays = _group_days(sbars)
+    idx_days = {}
+    for name, ic in indices:
+        idx_days[name] = _group_days(I.fetch_m5(ic, n=n))
+
+    cond_low = {b: [0] * 8 for b in ("DOWN", "UP", "FLAT")}
+    cond_high = {b: [0] * 8 for b in ("DOWN", "UP", "FLAT")}
+    cond_n = {"DOWN": 0, "UP": 0, "FLAT": 0}
+    coincide = 0
+    coin_days = 0
+    for d in sorted(sdays):
+        sr = _analyze_day(sdays[d], recover)
+        if sr["low_bucket"] < 0:
+            continue
+        sh = idx_days.get("上证", {}).get(d)
+        if not sh:
+            continue
+        sh_low, _, sh_ret = _index_buckets(sh, recover)
+        band = "DOWN" if sh_ret <= -0.3 else ("UP" if sh_ret >= 0.3 else "FLAT")
+        cond_n[band] += 1
+        cond_low[band][sr["low_bucket"]] += 1
+        cond_high[band][sr["high_bucket"]] += 1
+        if sh_ret < 0 and sh_low == sr["low_bucket"]:
+            coincide += 1
+        coin_days += 1
+
+    print("\n═══ 日内时段 × 大盘方向（上证判定）═══")
+    if coin_days == 0:
+        print("⚠ 无与上证重叠的交易日（指数分钟数据拉取失败或日期不匹配），仅看上方单票分布。")
+        return
+    for band in ("DOWN", "UP", "FLAT"):
+        t = cond_n[band]
+        if t == 0:
+            continue
+        print("\n【大盘%s 日（%d 天）】个股低点/高点 时段分布" % (band, t))
+        print("  低点: " + _fmt_hist(cond_low[band], t))
+        print("  高点: " + _fmt_hist(cond_high[band], t))
+    if coin_days:
+        print("\n【大盘驱动急跌】上证收低且低点同桶 %d/%d 天（%.0f%%）：低点是大盘带下来的，" %
+              (coincide, coin_days, coincide * 100.0 / coin_days) +
+              "宜等大盘企稳后同区接回；个股自身低点的天数不计入此列。")
+    print("\n【可交易时间区域（条件化建议）】")
+    for band, label in (("DOWN", "大盘下跌日"), ("UP", "大盘上涨日")):
+        lc, hc, t = cond_low[band], cond_high[band], cond_n[band]
+        if t < 2:
+            continue
+        ml = max(range(8), key=lambda i: lc[i])
+        mh = max(range(8), key=lambda i: hc[i])
+        if lc[ml] >= 2:
+            print("  · %s：个股低点集中在 %s → 等大盘企稳后该时段逢低正T/接回" %
+                  (label, BUCKET_LABELS[ml]))
+        if hc[mh] >= 2:
+            print("  · %s：个股高点集中在 %s → 该时段逢高反T/减仓，尾盘再看" %
+                  (label, BUCKET_LABELS[mh]))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("code", help="股票代码，如 sh603236 / 603236 / sz300750")
     ap.add_argument("--n", type=int, default=300, help="5 分钟根数（上限 ~1023）")
     ap.add_argument("--recover", type=float, default=0.5, help="回收定义：收回跌前到低点跌幅的比例")
+    ap.add_argument("--market", action="store_true",
+                    help="叠加大盘(上证/科创50/创业板)分钟，分析高低点时段与大盘波动的关系")
     args = ap.parse_args()
-    run(args.code, n=args.n, recover=args.recover)
+    if args.market:
+        run_with_market(args.code, n=args.n, recover=args.recover)
+    else:
+        run(args.code, n=args.n, recover=args.recover)
 
 
 if __name__ == "__main__":

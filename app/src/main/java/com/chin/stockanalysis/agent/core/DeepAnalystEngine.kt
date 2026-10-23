@@ -228,7 +228,7 @@ class DeepAnalystEngine(
         val riskFactors = riskResult?.deductions?.map { "${it.item}: ${it.description} (-${it.score})" }
             ?: emptyList()
 
-        // ══ 5. 组装报告（豆包风格 Markdown） ══
+        // ══ 5. 组装报告（风格 Markdown） ══
         val summary = buildReport(target, resolvedName, stockData, analyses, agents,
             chainScore, riskResult, sentiment, tradePlan, finalScore, recommendation)
 

@@ -20,7 +20,7 @@ import java.time.format.DateTimeFormatter
  *
  * App 启动时在后台运行一次：
  * 1. 从 sector_period_summary 或 sector_daily_record 动态获取 Top 5 热门板块
- * 2. 用豆包 AI 搜索相关板块最新新闻
+ * 2. 用 AI 搜索相关板块最新新闻
  * 3. 提取结构化新闻 → 写入 news_factors 表
  */
 class HotSectorNewsUpdater(private val context: Context) {

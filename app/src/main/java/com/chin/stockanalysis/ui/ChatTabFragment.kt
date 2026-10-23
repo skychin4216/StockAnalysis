@@ -64,7 +64,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 
 /**
- * ## 聊天 Tab（豆包风格 v9.0）
+ * ## 聊天 Tab（风格 v9.0）
  *
  * v9.0 新增:
  * - ➕ 菜单（相机/相册/文件）替代 📷
@@ -302,7 +302,7 @@ class ChatTabFragment : Fragment() {
         binding.etInput.hint = modeHint
     }
 
-    /** ⚡ 快速模式入口文案：纯本地豆包 useCase 分析，不调用 LLM */
+ /** ⚡ 快速模式入口文案：纯本地 useCase 分析，不调用 LLM */
     private fun quickAnalysisLabel(): String = "⚡ 本地快速分析"
 
     // ════════════════════════════════════════
@@ -748,7 +748,7 @@ class ChatTabFragment : Fragment() {
         // （Scout / Guardian / Analyst）。返回 false 时完全落回原有分流逻辑，不影响既有行为。
         if (dispatchByIntent(userText)) return
 
-        // ⚡ 快速模式：纯本地解析 + 本地分析（豆包 useCase / 板块多周期），不调用 LLM
+        // ⚡ 快速模式：纯本地解析 + 本地分析（ useCase / 板块多周期），不调用 LLM
         // 2026-10-13：默认「统一分析」—— QUICK/EXPERT/DEEP/AGENT 四层并行打分融合（简单分析档已移除）
         if (analysisMode == AnalysisMode.UNIFIED) {
             runUnifiedAnalysis(userText, provider, skipStockContext)
@@ -767,7 +767,7 @@ class ChatTabFragment : Fragment() {
             return
         }
 
-        // [深度] 跑「完整闭环交易系统（豆包体系）」纯 DAG；但个股输入走本地三周期深度分析。
+        // [深度] 跑「完整闭环交易系统（体系）」纯 DAG；但个股输入走本地三周期深度分析。
         // 统一解析：代码/名称/板块先常规识别，识别不出用 LLM 兜底（满足"识别不出先用大模型解析"）。
         if (analysisMode == AnalysisMode.DEEP) {
             runResolvedAnalysis(userText, provider, skipStockContext)
@@ -783,7 +783,7 @@ class ChatTabFragment : Fragment() {
     //  ⚡ 快速模式（纯本地，无 LLM）
     // ════════════════════════════════════════════════════════════
 
-    /** ⚡ 快速模式：常规解析用户输入 → 个股走豆包本地深度分析，板块走板块多周期分析；解析不出给出格式提示 */
+ /** ⚡ 快速模式：常规解析用户输入 → 个股走本地深度分析，板块走板块多周期分析；解析不出给出格式提示 */
     /**
      * 2026-10-13 统一分析（默认模式）：深度 → 专家 → 智能体 三档依次执行，合成一份报告。
      * 打分口径与下单排序一致：expert 0.7 / deep 0.2 / agent 0.1（见 AgentScoreLayer.FUSED_WEIGHTS）。
@@ -791,7 +791,7 @@ class ChatTabFragment : Fragment() {
      */
     private fun runUnifiedAnalysis(userText: String, provider: ApiProvider, skipStockContext: Boolean = false) {
         val loadingMsg = Message(content = "", isUser = false, isStreaming = true,
-            loadingStatus = "🧠 统一分析：QUICK / EXPERT / DEEP / AGENT 四层并行打分中…")
+            loadingStatus = "🧠 统一分析（深度/专家/智能体 融合；离线回退 QUICK）打分中…")
         addMessage(loadingMsg)
         val loadingIndex = messages.size - 1
         currentStreamingJob = viewLifecycleOwner.lifecycleScope.launch {
@@ -815,47 +815,50 @@ class ChatTabFragment : Fragment() {
                     acc.distinct()
                 }
                 val cand: List<Pair<String, String>> = candCodes.take(5).map { it to it }
-                updateLoadingStatus(loadingIndex, "🧠 四层并行：离线 / 专家 / 深度 / 智能体…")
+                // 2026-10-23：QUICK 离线层与 深度/专家/智能体 融合层重复 → 非离线只跑统一分析(深/专/智)，离线才回退 QUICK
+                val offline = !isOnline()
+                updateLoadingStatus(loadingIndex,
+                    if (offline) "🧠 离线模式：仅 QUICK 本地层（不烧 token）…"
+                    else "🧠 统一分析：专家 / 深度 / 智能体 三层并行打分中…")
 
-                // ── 四层各自独立打分（并行，不互相依赖）────────────────────────
-                val qJob = async(Dispatchers.IO) { layerQuickScore(ctx, cand.map { it.first }) }
-                val eJob = async(Dispatchers.IO) { layerAgentScore(ctx, cand, "expert") }
-                val dJob = async(Dispatchers.IO) { layerAgentScore(ctx, cand, "deep") }
-                val aJob = async(Dispatchers.IO) { layerAgentScore(ctx, cand, "agent") }
-                // 三条要点文本同样并行取
-                val expertTxtJob = async(Dispatchers.IO) {
+                // ── 各层独立打分（并行，不互相依赖）；离线仅跑 QUICK ──────────────
+                val qJob = if (offline) async(Dispatchers.IO) { layerQuickScore(ctx, cand.map { it.first }) } else null
+                val eJob = if (!offline) async(Dispatchers.IO) { layerAgentScore(ctx, cand, "expert") } else null
+                val dJob = if (!offline) async(Dispatchers.IO) { layerAgentScore(ctx, cand, "deep") } else null
+                val aJob = if (!offline) async(Dispatchers.IO) { layerAgentScore(ctx, cand, "agent") } else null
+                // 三条要点文本同样并行取（离线不取，改为离线提示）
+                val expertTxtJob = if (!offline) async(Dispatchers.IO) {
                     runCatching {
-                        // 个股/板块统一走 LLM 专家分析（analyzeSectorFocus 在仅传个股时会自动反查所属板块并逐只 AI 分析）。
-                        // ⚠️ 不再对单只个股调用 stockMultiPeriodReport：它与 QUICK 离线层调的是同一个
-                        // runStockDeepAnalysis、贴的是同一份「短线/中线/长线 未达标」报告，会造成两段重复输出。
+                        // 个股/板块统一走 LLM 专家分析（analyzeSectorFocus 在仅传个股时会自动反查所属板块并逐只 AI 分析）
                         val r = com.chin.stockanalysis.agent.chat.QuickBuildExpertRunner.analyzeSectorFocus(
                             ctx = ctx, focusSectors = sectors, focusStocks = stocks, onProgress = { }
                         )
                         if (r.ok) r.message else "⚠️ 未产出：${r.message}"
                     }.getOrElse { "" }
-                }
-                val deepTxtJob = async(Dispatchers.IO) {
+                } else null
+                // 深度层：完整闭环选股（含个股多周期评估 + 全市场精选，副作用写入 AI精选，2026-10-23 回退至闭环）
+                val deepTxtJob = if (!offline) async(Dispatchers.IO) {
                     runCatching {
                         com.chin.stockanalysis.agent.chat.DeepPipelineTail.run(
                             ctx, userText, useClosedLoop = true, focusStocks = stocks
                         )
                     }.getOrElse { "" }.orEmpty()
-                }
-                val agentTxtJob = async(Dispatchers.IO) {
+                } else null
+                val agentTxtJob = if (!offline) async(Dispatchers.IO) {
                     runCatching {
                         val r = ChatRouter.getService().handleMessage(
                             context = ctx, message = userText, onStream = { }, analysisMode = AnalysisMode.AGENT
                         )
                         if (r.success) cleanAgentResponse(r.response) else ""
                     }.getOrElse { "" }
-                }
-                val (quickScore, quickReport) = qJob.await()
-                val expertScore = eJob.await()
-                val deepScore = dJob.await()
-                val agentScore = aJob.await()
-                val expertTxt = expertTxtJob.await()
-                val deepTxt = deepTxtJob.await()
-                val agentTxt = agentTxtJob.await()
+                } else null
+                val (quickScore, quickReport) = qJob?.await() ?: (null to "")
+                val expertScore = eJob?.await()
+                val deepScore = dJob?.await()
+                val agentScore = aJob?.await()
+                val expertTxt = expertTxtJob?.await() ?: (if (offline) "（离线模式，未调用专家分析）" else "")
+                val deepTxt = deepTxtJob?.await() ?: (if (offline) "（离线模式，未调用深度分析）" else "")
+                val agentTxt = agentTxtJob?.await() ?: (if (offline) "（离线模式，未调用智能体分析）" else "")
 
                 // ── 融合分（与下单排序同口径：quick .1 / expert .6 / deep .2 / agent .1）──
                 val parts = linkedMapOf<String, Pair<Int, Double>>()
@@ -868,7 +871,7 @@ class ChatTabFragment : Fragment() {
                     parts.entries.sumOf { it.value.first * it.value.second } / wsum
                 else null
                 val fusedFrom = if (wsum > 0.0)
-                    "四层加权 quick .1 / expert .6 / deep .2 / agent .1" else "各层均无分"
+                    "加权 " + parts.map { "${it.key} ${it.value.second}" }.joinToString(" / ") else "各层均无分"
 
                 val objLine = when (target) {
                     is ResolvedTarget.Stock -> "个股 ${target.code}"
@@ -885,7 +888,7 @@ class ChatTabFragment : Fragment() {
                     appendLine("## 🧠 统一分析报告")
                     appendLine()
                     appendLine("**分析对象**：$objLine")
-                    appendLine("**四层独立打分 → 融合**（并行执行，互不依赖）")
+                    appendLine("**各层独立打分 → 融合**（并行执行，互不依赖）")
                     appendLine()
                     appendLine("| 层 | 分数 | 权重 |")
                     appendLine("|---|---|---|")
@@ -906,7 +909,6 @@ class ChatTabFragment : Fragment() {
                     appendLine(expertTxt.ifBlank { "（本次无输出）" })
                     appendLine()
                     appendLine("### 📈 DEEP 要点")
-                    // 深度层跑的是全市场「完整闭环」，个股查询常因闭环未产出标的而返回空——说明原因，避免误以为故障
                     appendLine(deepTxt.ifBlank {
                         "（深度层本次未产出：完整闭环未选出通过选股的标的，或闭环执行失败。" +
                             "该闭环是全市场选股，不针对单只个股，个股查询出现此情况属预期）"
@@ -928,13 +930,27 @@ class ChatTabFragment : Fragment() {
         }
     }
 
+    /** 设备是否联网（离线时统一分析回退 QUICK 本地层，2026-10-23）。无权限/异常时保守返回 true（按在线走统一分析）。 */
+    @Suppress("DEPRECATION")
+    private fun isOnline(): Boolean {
+        val cm = requireContext().getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            ?: return true
+        return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            cm.activeNetwork?.let { net ->
+                cm.getNetworkCapabilities(net)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+            } ?: false
+        } else {
+            cm.activeNetworkInfo?.isConnectedOrConnecting == true
+        }
+    }
+
     /** 离线层（QUICK）：本地三周期（短/中/长，超短已删）DAG 打分，不烧 token；返回 (均分, 首份报告) */
     private suspend fun layerQuickScore(ctx: android.content.Context, codes: List<String>): Pair<Int?, String> =
         withContext(Dispatchers.IO) {
             var sum = 0; var n = 0; var rep = ""
             for (c in codes) {
                 val r = runCatching {
-                    com.chin.stockanalysis.strategy.topology.xml.UseCaseExecution.runStockDeepAnalysis(ctx, c)
+                    com.chin.stockanalysis.strategy.topology.xml.UseCaseExecution.runStockQuickAnalysis(ctx, c)
                 }.getOrNull() ?: continue
                 sum += r.overallScore; n++
                 if (rep.isBlank()) rep = r.report
@@ -952,25 +968,10 @@ class ChatTabFragment : Fragment() {
             }.getOrNull()
         }
 
-    /** 单只/多只个股的多周期深度分析文本（与 QUICK 同引擎，用于 expert/deep 文本层在单股聚焦时产出）。 */
-    private suspend fun stockMultiPeriodReport(ctx: android.content.Context, codes: List<String>): String =
-        withContext(Dispatchers.IO) {
-            val sb = StringBuilder()
-            sb.appendLine("🧭 个股多周期深度分析（日 / 周 / 月 / 季）")
-            for (c in codes.take(5)) {
-                runCatching {
-                    val r = com.chin.stockanalysis.strategy.topology.xml.UseCaseExecution
-                        .runStockDeepAnalysis(ctx.applicationContext, c)
-                    sb.appendLine(r.report)
-                }.onFailure { sb.appendLine("   ⚠️ ${c} 分析失败：${it.message?.take(50)}") }
-            }
-            sb.toString().ifBlank { "（个股多周期分析无结果）" }
-        }
-
     // 2026-10-13：原「简单 / 本地快速分析」独占档（handleQuickModeInput）已删除 ——
     // 默认改为 UNIFIED 统一分析（QUICK 仅作为四层中的离线打分档参与融合，不再单独成模式）。
 
-    /** ⚡ 快速模式个股分析：豆包体系本地三周期深度分析（不调用 LLM，与详情页「深度分析」一致） */
+ /** ⚡ 快速模式个股分析：体系本地三周期深度分析（不调用 LLM，与详情页「深度分析」一致） */
     private fun runQuickStockAnalysis(userText: String, stockCode: String) {
         val loadingMsg = Message(content = "", isUser = false, isStreaming = true,
             loadingStatus = "⚡ 豆包体系本地深度分析中（约5-10秒）..."
@@ -980,7 +981,7 @@ class ChatTabFragment : Fragment() {
         currentStreamingJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
-                    UseCaseExecution.runStockDeepAnalysis(requireContext().applicationContext, stockCode)
+                    UseCaseExecution.runStockQuickAnalysis(requireContext().applicationContext, stockCode)
                 }
                 if (isAdded) requireActivity().runOnUiThread {
                     completeStreamingMessage(loadingIndex, result.report)
@@ -1225,7 +1226,7 @@ class ChatTabFragment : Fragment() {
     }
 
     /**
-     * 📈 深度模式：完整闭环交易系统（豆包体系）。
+ * 📈 深度模式：完整闭环交易系统（体系）。
      *
      * 纯 XML DAG（大盘研判 → 公共准备 → 多策略严选 → AI 精选 → 周期×环境矩阵），
      * 不消耗 LLM token、结果可复现、与 PC/APK 同源。命中标的保存进 AI 精选。

@@ -69,17 +69,12 @@ class HoldingsAccountManageFragment : Fragment() {
             setPadding(dp(8), dp(8), dp(8), dp(8))
         }
 
-        // ── 顶部条：← 返回 | 标题 | ＋ 新增账户 ──
+        // ── 顶部条：标题 | ＋ 新增账户（返回由宿主账户切换条承担，2026-10-23 删除）──
         root.addView(LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(Color.parseColor("#FFF3E0"))
             setPadding(dp(6), dp(6), dp(6), dp(6))
-            addView(TextView(ctx).apply {
-                text = "← 返回"; textSize = 12f; setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor("#1565C0")); setPadding(dp(6), dp(4), dp(10), dp(4))
-                isClickable = true; setOnClickListener { host()?.closeManage() }
-            })
             titleTv = TextView(ctx).apply {
                 text = "⚙ 账户管理"; textSize = 12.5f; setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.parseColor("#E65100"))

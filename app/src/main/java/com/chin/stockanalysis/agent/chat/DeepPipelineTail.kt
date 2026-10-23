@@ -64,7 +64,7 @@ object DeepPipelineTail {
                 sb.appendLine("⤵ 深度分析 · 个股多周期深度评估")
                 for (c in codes.take(5)) {
                     runCatching {
-                        val res = UseCaseExecution.runStockDeepAnalysis(ctx, c)
+                        val res = UseCaseExecution.runStockQuickAnalysis(ctx, c)
                         sb.appendLine(res.report)
                     }.onFailure { sb.appendLine("   ⚠️ ${c} 深度分析失败：${it.message?.take(50)}") }
                 }
@@ -92,7 +92,7 @@ object DeepPipelineTail {
             UseCaseLoader.init(ctx, strategies)
             val tradeDate = LocalDate.now().format(DATE_FMT)
 
-            // ③-闭环 完整闭环交易系统（豆包体系）：一次跑完 大盘研判 → 公共准备 →
+            // ③-闭环 完整闭环交易系统（体系）：一次跑完 大盘研判 → 公共准备 →
             //    多策略严选 → AI 精选 → 周期×环境矩阵。
             //    2026-10-07：深度模式改跑此闭环（纯 DAG、零 LLM、可复现、三端同源），
             //    与「专家 = LLM 多子 Agent」彻底分工，解决二者原先只差 SHORT/MID 的困惑。

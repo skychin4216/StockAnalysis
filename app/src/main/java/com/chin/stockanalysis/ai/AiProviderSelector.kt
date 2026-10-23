@@ -26,7 +26,7 @@ import com.chin.stockanalysis.config.FeatureFlagManager
  * ```
  *
  * ### 配置原理
- * - 不修改用户在 Settings 中选择的 Provider（如「豆包大模型」）
+ * - 不修改用户在 Settings 中选择的 Provider（如「大模型」）
  * - 只切换该 Provider 下的 **模型 ID**，换成最适合当前场景的
  * - 如果目标模型不可用，自动回退到用户设置的默认模型
  */

@@ -4,7 +4,7 @@ import android.util.Log
 import com.chin.stockanalysis.stock.StockQueryEngine
 
 /**
- * ## 智能上下文窗口（参考豆包AI 分层缓存）
+ * ## 智能上下文窗口（参考AI 分层缓存）
  *
  * 缓存 `buildSystemPrompt()` 结果，避免每次对话重复查询 DB/新闻/行情数据。
  *

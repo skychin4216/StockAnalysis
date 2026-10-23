@@ -129,7 +129,7 @@ object StockAIPromptBuilder {
     }
 
     /**
-     * 构建选股分析提示（结合豆包选股框架）
+ * 构建选股分析提示（结合选股框架）
      *
      * 用于 Skill 引擎触发时，在每个选股 Skill 的 prompt 前添加引导
      */

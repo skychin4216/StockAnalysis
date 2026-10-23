@@ -149,6 +149,14 @@ def analyze_snaps(snaps, price, cost, qty, vol=None, t_qty_ratio=0.4):
     bottoming = near_bottom and strong_bottom and drop5 > -0.15
 
     support = max(recent_low, ma10 * 0.99, ma20 * 0.98)
+    # 2026-10-23：低吸/高抛统一用最佳口径 _t_range.predict_range（与做T操作表一致），避免与做T页区间口径分裂
+    try:
+        from _t_range import predict_range
+        _pr = predict_range(snaps)
+        t_range_low = _pr.get("pred_low")
+        t_range_high = _pr.get("pred_high")
+    except Exception:
+        t_range_low = t_range_high = None
 
     if not bottoming:
         watch = "、".join(signals) if signals else "地量/低位见底K线/站上MA5且拐头/RSI底背离"
@@ -172,9 +180,12 @@ def analyze_snaps(snaps, price, cost, qty, vol=None, t_qty_ratio=0.4):
     summary = ("套牢%.1f%%已现止跌(%s)。两方案: "
                "①补仓解套:于%.2f补%d股→新成本%.2f，反弹%.1f%%即解套; "
                % (loss_pct, "、".join(signals), add_price, add_qty, new_cost, reb_pct)) + t_note
+    if t_range_low and t_range_high:
+        summary += "；日内低吸高抛(最佳口径):%.2f~%.2f" % (t_range_low, t_range_high)
     return {"loss_pct": round(loss_pct, 2), "depth": depth,
             "state": "%s·止跌·可解套" % depth, "bottoming": True,
-            "signals": signals, "support": round(support, 2), "summary": summary}
+            "signals": signals, "support": round(support, 2), "summary": summary,
+            "t_range_low": t_range_low, "t_range_high": t_range_high}
 
 
 def analyze(code, cost, qty, price=None, vol=None, t_qty_ratio=0.4):

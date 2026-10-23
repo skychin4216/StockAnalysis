@@ -28,7 +28,7 @@ object AiProviderPool {
         /** 占用超时时间（秒）：30 秒自动释放，避免任何锁死 */
     private const val OCCUPY_TIMEOUT_MS = 30_000L
 
-    /** 健康检测超时（秒）：豆包等火山引擎 API 需更长时间 */
+ /** 健康检测超时（秒）：等火山引擎 API 需更长时间 */
     private const val HEALTH_PROBE_TIMEOUT_MS = 5_000L
 
     /** AI 请求超时（秒） */

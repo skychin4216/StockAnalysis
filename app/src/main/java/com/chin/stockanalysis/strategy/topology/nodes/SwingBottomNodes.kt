@@ -114,6 +114,27 @@ private fun sbBacktest(c: List<Double>, h: List<Double>, l: List<Double>, N: Int
     return listOf(w3 * 100.0 / tot, w5 * 100.0 / tot, if (tot > 0) errSum / tot else 0.0)
 }
 
+/**
+ * 单只个股的波段底线支撑（抄底价 slo + 买点 buy），及是否处低点区/上升、5日命中率。
+ * 供持仓成本页「ETF抄底」列：展示支撑带下沿（抄底价）+ 数据日期；✅ 表示当前价已贴低点区、可抄底。
+ * 与 smalltools/_swing_bottom.py 同公式（对数回归 floor+BOLL下轨 互补）。
+ */
+data class SwingBottomSupport(
+    val slo: Double, val buy: Double, val inLowZone: Boolean, val rising: Boolean, val hit5: Double
+)
+fun swingBottomSupportFor(snaps: List<DailySnapshotEntity>): SwingBottomSupport? {
+    if (snaps.size < SB_W + 6) return null
+    val s = snaps.sortedBy { it.date }
+    val c = s.map { sbD(it.close) }
+    val h = s.map { sbD(it.high) }
+    val l = s.map { sbD(it.low) }
+    if ((c.takeLast(SB_W).minOrNull() ?: 0.0) <= 0.0) return null
+    val m = sbSupportModel(c, h, l, c.size - 1) ?: return null
+    val bt = sbBacktest(c, h, l, c.size) ?: return null
+    val buy = m.slo * (1 + 0.003)
+    return SwingBottomSupport(m.slo, buy, sbLowZone(m), sbRising(m), bt[1])
+}
+
 private fun sbCashCowMap(ctx: android.content.Context): Map<String, String> {
     return try {
         val txt = ctx.assets.open("data/_cash_cows.json").bufferedReader().use { it.readText() }

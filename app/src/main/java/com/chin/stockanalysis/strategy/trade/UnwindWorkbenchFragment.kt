@@ -73,6 +73,14 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
         signalHost = FrameLayout(ctx); signalHost.id = View.generateViewId()
         root.addView(signalHost, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         signalHost.visibility = View.GONE
+        // 2026-10-22：合并「持仓」页的「账户概览」Tab 复用本 Fragment 的解套操作表，
+        // 通过 hide_toggle 隐藏内部 [解套操作|信号] 切换条（只保留操作表，避免与合并页 Tab 重复）。
+        val hideToggle = arguments?.getBoolean("hide_toggle", false) ?: false
+        if (hideToggle) {
+            toggle.visibility = View.GONE
+            tableHost.visibility = View.VISIBLE
+            signalHost.visibility = View.GONE
+        }
         fun upd(showOp: Boolean) {
             opBtn.setTextColor(Color.parseColor(if (showOp) "#E65100" else "#9E9E9E"))
             sigBtn.setTextColor(Color.parseColor(if (showOp) "#9E9E9E" else "#E65100"))
@@ -162,7 +170,7 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
             val db = StockDatabase.getInstance(requireContext())
             // 2026-10-18 修复：DAO 是 ORDER BY date DESC，而下面按升序语义索引
             // （prev=snaps[i-1] 前收 / tp.last() 最新一根 / takeLast(20) 近20日）。
-            // 不排序时中枢取到窗口内最老一根 → 解套/做T区间整条悬浮（同 TTradeWorkbenchFragment）。
+            // 不排序时中枢取到窗口内最老一根 → 解套/做T区间整条悬浮（同做T操作表）。
             val snaps = db.dailySnapshotDao().getByCode(code, 21).sortedBy { it.date }
             if (snaps.size < 5) return null
             val amps = ArrayList<Double>()

@@ -26,7 +26,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 
 /**
- * ## 对话历史列表（豆包 app2 风格）
+ * ## 对话历史列表（ app2 风格）
  *
  * 作为全屏 BottomSheetDialogFragment 展示：
  * - 顶部：⬜ 对话  🔍 ✏️
@@ -56,7 +56,7 @@ class ConversationListFragment : BottomSheetDialogFragment() {
     private val convList: MutableList<ConversationEntity> = mutableListOf()
     private var adapter: ConversationAdapter? = null
 
-    // 参考豆包：三种头像颜色交替
+    // 参考：三种头像颜色交替
     private val avatarColors = listOf(
         "#4A90D9", "#E8734A", "#50B86C"
     )

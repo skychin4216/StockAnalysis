@@ -388,7 +388,7 @@ object NodeRegistry {
             )
         }
 
-        // ══════════ 财务健康筛选（豆包第五部分：排雷 + 优选） ══════════
+        // ══════════ 财务健康筛选（第五部分：排雷 + 优选） ══════════
         register("financial_health") { _, config ->
             val minScore = config["minScore"]?.toIntOrNull() ?: 60
             val maxDebt = config["maxDebtRatio"]?.toDoubleOrNull() ?: 70.0
@@ -463,7 +463,7 @@ object NodeRegistry {
         register("generate_orders") { ctx, config ->
             val maxH = config["maxHoldings"]?.toIntOrNull() ?: 5
             val orderType = config["orderType"] ?: "MidTermQuant"
-            // 豆包体系四周期差异化仓位（账户%）：15/3、短波25/6、中线40/10、长线50/15
+            // 体系四周期差异化仓位（账户%）：15/3、短波25/6、中线40/10、长线50/15
             val totalRatio = config["totalCapRatio"]?.toDoubleOrNull() ?: 12.5
             val singleRatio = config["singlePositionRatio"]?.toDoubleOrNull() ?: 5.0
             GenerateOrdersNode(

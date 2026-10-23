@@ -41,7 +41,7 @@ object TTradeNotifyCard {
         sb.appendLine("📌 ${signal.stockName}（$code6）· $periodLabel")
 
         // 本地 K 线（做T周期票一般都有；缺了后面的技术行会自动跳过）
-        val snaps = loadCandles(ctx, signal.stockCode, 30)
+        val snaps = loadCandles(ctx, signal.stockCode, 120)   // 提到120日，使「主力成本」为120日筹码口径（与持仓成本页/解套页一致）
         val last = snaps.lastOrNull()
         // 库里真实 code（sh600519 形式）——做T信号可能只带 6 位，技术表要用库内格式
         val dbCode = last?.code ?: signal.stockCode
@@ -91,16 +91,13 @@ object TTradeNotifyCard {
             sb.appendLine("VOL 量比 %.2f".format(signal.volumeRatio))
         }
 
-        // ── ⑤ 主力成本（20日 VWAP 估算）+ 主力净流入 ──
+        // ── ⑤ 主力成本（120日筹码成本，与持仓成本页/解套页同口径）+ 主力净流入 ──
         if (snaps.size >= 5) {
-            val win = snaps.takeLast(20)
-            val amountSum = win.sumOf { it.close * it.volume }
-            val volSum = win.sumOf { it.volume.toDouble() }
-            if (volSum > 0) {
-                val vwap = amountSum / volSum
+            val mc = CostMetrics.mainCost(snaps)
+            if (mc > 0) {
                 val cur = last?.close ?: 0.0
-                val dev = if (vwap > 0) (cur - vwap) / vwap * 100 else 0.0
-                sb.appendLine("主力成本(20日VWAP) %.2f（现价 %+.1f%%）".format(vwap, dev))
+                val dev = (cur - mc) / mc * 100
+                sb.appendLine("主力成本(120日筹码) %.2f（现价 %+.1f%%）".format(mc, dev))
             }
         }
         val flow = last?.mainNetInflow ?: 0.0

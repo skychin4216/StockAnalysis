@@ -1603,8 +1603,8 @@ object TrendClassGate {
  *
  * @property maxHoldings 最大持仓数（默认 6）
  * @property orderType 订单类型（默认 "MidTermQuant"）
- * @property totalCapRatio 该周期总仓市值上限（账户资金 %，豆包体系：15/短波25/中线40/长线50；默认 12.5=原 25万资金池×半仓50%）
- * @property singlePositionRatio 单票市值上限（账户资金 %，豆包体系：3/短波6/中线10/长线15；默认 5.0=原 25万资金池×20%）
+ * @property totalCapRatio 该周期总仓市值上限（账户资金 %，体系：15/短波25/中线40/长线50；默认 12.5=原 25万资金池×半仓50%）
+ * @property singlePositionRatio 单票市值上限（账户资金 %，体系：3/短波6/中线10/长线15；默认 5.0=原 25万资金池×20%）
  */
 class GenerateOrdersNode(
     private val maxHoldings: Int = 6,
@@ -1771,9 +1771,9 @@ class GenerateOrdersNode(
                 .map { it.stockCode }.toSet()
             val availableSlots = maxHoldings - holdingCodes.size
 
-            // ── 仓位预算（豆包体系四周期差异化风控）：
+            // ── 仓位预算（体系四周期差异化风控）：
             //    总投资 100 万；该周期总仓市值 ≤ 账户×totalCapRatio%，单只 ≤ 账户×singlePositionRatio%
-            //    豆包硬性参数： 15%/3%，短波 25%/6%，中线 40%/10%，长线 50%/15%
+            // 硬性参数： 15%/3%，短波 25%/6%，中线 40%/10%，长线 50%/15%
             val totalPositionCap = AutoTradePortfolioEngine.TOTAL_CAPITAL * totalCapRatio / 100.0
             val singlePositionCap = AutoTradePortfolioEngine.TOTAL_CAPITAL * singlePositionRatio / 100.0
             val periodHoldingValue = holdingOrders.sumOf { it.quantity * it.buyPrice }
@@ -2957,7 +2957,7 @@ class HoldingGuardNode(
                         crashMode -> if (period == "long") -5.0 else -3.0
                         // 状态拟合矩阵优先
                         fitted != null -> fitted.stopLossPct
-                        // 豆包体系四周期差异化硬性止损（2026-08 豆包全套系统化交易体系）：
+                        // 体系四周期差异化硬性止损（2026-08 全套系统化交易体系）：
                         //    5% / 短波 6-7% / 中线 60周均线清仓(暂以 -10% 兜底) / 长线逻辑离场(兜底 -25%)
                         period == "long" -> -25.0
                         period == "mid" -> context.getAdaptiveParams()?.stopLossRate?.times(100) ?: -10.0
@@ -2969,7 +2969,7 @@ class HoldingGuardNode(
                         crashMode -> 1
                         // 状态拟合矩阵：持有天数
                         fitted != null -> fitted.maxHoldDays
-                        // 豆包体系三周期持股周期：
+                        // 体系三周期持股周期：
                         //   短波 ≤15 交易日 / 中线 1-6月(取45) / 长线 6月-3年(兜底180，有突发利空保护)
                         period == "short" -> 15
                         period == "mid" -> 45
@@ -2979,7 +2979,7 @@ class HoldingGuardNode(
                     tpTiers = when {
                         crashMode -> null
                         fitted != null -> listOf(AutoSellEngine.TakeProfitTier(fitted.takeProfitPct, 1.0))
-                        // 豆包体系分周期止盈：短波 8-15% 分批 / 中线 +20% 单档
+                        // 体系分周期止盈：短波 8-15% 分批 / 中线 +20% 单档
                         period == "short" -> listOf(
                             AutoSellEngine.TakeProfitTier(8.0, 0.5),
                             AutoSellEngine.TakeProfitTier(15.0, 1.0))

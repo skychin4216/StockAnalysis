@@ -205,11 +205,13 @@ class QuantWorkbenchFragment : Fragment() {
     private fun setViewMode(mode: Int) {
         tradeMode = mode
         val showSelect = mode == 0
-        val showTrade = mode == 1
-        val showUnwind = mode == 2
+        // 2026-10-22：做T(1)/解套(2)/持仓(6) 三个独立页面合并为「持仓」页（HoldingsMergedFragment），
+        // 三颗按钮改为深链进合并页并定位到不同默认子 Tab，不再各自实例化 TTrade/Unwind 整页。
+        val showTrade = false
+        val showUnwind = false
         val showBack = mode == 3
         val showStats = mode == 5
-        val showSignal = mode == 6
+        val showMerged = mode == 1 || mode == 2 || mode == 6
         val showNotif = mode == 7
         val showDip = mode == 8
         val showEtfHold = mode == 9
@@ -219,7 +221,7 @@ class QuantWorkbenchFragment : Fragment() {
         unwindContainer.visibility = if (showUnwind) View.VISIBLE else View.GONE
         backtestContainer.visibility = if (showBack) View.VISIBLE else View.GONE
         statsContainer.visibility = if (showStats) View.VISIBLE else View.GONE
-        signalContainer.visibility = if (showSignal) View.VISIBLE else View.GONE
+        signalContainer.visibility = if (showMerged) View.VISIBLE else View.GONE
         notifContainer.visibility = if (showNotif) View.VISIBLE else View.GONE
         dipContainer.visibility = if (showDip) View.VISIBLE else View.GONE
         etfHoldingsContainer.visibility = if (showEtfHold) View.VISIBLE else View.GONE
@@ -230,14 +232,14 @@ class QuantWorkbenchFragment : Fragment() {
             unwindParamsBar.visibility = if (showUnwind) View.VISIBLE else View.GONE
             backtestParamsBar.visibility = if (showBack) View.VISIBLE else View.GONE
             dipParamsBar.visibility = if (showDip) View.VISIBLE else View.GONE
-            signalParamsBar.visibility = if (showSignal) View.VISIBLE else View.GONE
+            signalParamsBar.visibility = if (showMerged) View.VISIBLE else View.GONE
             when {
                 showSelect -> syncBarFromState(selectParamsBar)
                 showTrade -> syncBarFromState(tradeParamsBar)
                 showUnwind -> syncBarFromState(unwindParamsBar)
                 showBack -> syncBarFromState(backtestParamsBar)
                 showDip -> syncBarFromState(dipParamsBar)
-                showSignal -> syncBarFromState(signalParamsBar)
+                showMerged -> syncBarFromState(signalParamsBar)
             }
         }
         if (showDip) {
@@ -245,25 +247,24 @@ class QuantWorkbenchFragment : Fragment() {
             dipContainer.addView(buildDipView())
         }
         selectBtn?.setBackgroundColor(Color.parseColor(if (showSelect) "#E65100" else "#9E9E9E"))
-        tradeBtn?.setBackgroundColor(Color.parseColor(if (showTrade) "#6A1B9A" else "#9E9E9E"))
-        unwindBtn?.setBackgroundColor(Color.parseColor(if (showUnwind) "#00838F" else "#9E9E9E"))
+        tradeBtn?.setBackgroundColor(Color.parseColor(if (mode == 1) "#6A1B9A" else "#9E9E9E"))
+        unwindBtn?.setBackgroundColor(Color.parseColor(if (mode == 2) "#00838F" else "#9E9E9E"))
         backtestBtn?.setBackgroundColor(Color.parseColor(if (showBack) "#2E7D32" else "#9E9E9E"))
         statsBtn?.setBackgroundColor(Color.parseColor(if (showStats) "#00897B" else "#9E9E9E"))
-        signalBtn?.setBackgroundColor(Color.parseColor(if (showSignal) "#EF6C00" else "#9E9E9E"))
+        signalBtn?.setBackgroundColor(Color.parseColor(if (mode == 6) "#EF6C00" else "#9E9E9E"))
         notifBtn?.setBackgroundColor(Color.parseColor(if (showNotif) "#5E35B1" else "#9E9E9E"))
         dipBtn?.setBackgroundColor(Color.parseColor(if (showDip) "#C62828" else "#9E9E9E"))
         etfHoldBtn?.setBackgroundColor(Color.parseColor(if (showEtfHold) "#00695C" else "#9E9E9E"))
-        if (showTrade && tradeOpsContainer.childCount == 0) {
-            // 2026-10-13：做T tab 用独立 TTradeWorkbenchFragment（列与账户 tab 有差异，改它不影响账户 tab）
-            childFragmentManager.beginTransaction()
-                .add(tradeOpsContainer.id, com.chin.stockanalysis.strategy.trade.TTradeWorkbenchFragment(), "ttrade_overview")
-                .commit()
+        if (showMerged && signalContainer.childCount == 0) {
+            // 2026-10-22：合并「持仓」页（做T/解套/持仓 三页合一），按 mode 定位默认子 Tab
+            val merged = com.chin.stockanalysis.strategy.trade.HoldingsMergedFragment().apply {
+                arguments = Bundle().apply { putInt("default_tab", mergedDefaultTab(mode)) }
+            }
+            childFragmentManager.beginTransaction().add(signalContainer.id, merged, "signal").commit()
         }
-        if (showUnwind && unwindContainer.childCount == 0) {
-            // 2026-10-13：解套 tab 用独立 UnwindWorkbenchFragment（列与账户 tab 有差异，改它不影响账户 tab）
-            childFragmentManager.beginTransaction()
-                .add(unwindContainer.id, com.chin.stockanalysis.strategy.trade.UnwindWorkbenchFragment(), "unwind_overview")
-                .commit()
+        if (showMerged) {
+            (childFragmentManager.findFragmentByTag("signal") as? com.chin.stockanalysis.strategy.trade.HoldingsMergedFragment)
+                ?.selectTab(mergedDefaultTab(mode))
         }
         if (showBack && backtestContainer.childCount == 0) {
             val frag = com.chin.stockanalysis.ui.StrategyImportFragment().apply {
@@ -277,16 +278,19 @@ class QuantWorkbenchFragment : Fragment() {
             }
             childFragmentManager.beginTransaction().add(statsContainer.id, frag, "stats").commit()
         }
-        if (showSignal && signalContainer.childCount == 0) {
-            val frag = com.chin.stockanalysis.strategy.trade.SignalWorkbenchFragment()
-            childFragmentManager.beginTransaction().add(signalContainer.id, frag, "signal").commit()
-        }
         if (showNotif) renderNotifInline(notifContainer)
         if (showEtfHold && etfHoldingsContainer.childCount == 0) {
             childFragmentManager.beginTransaction()
                 .add(etfHoldingsContainer.id, EtfHoldingsFragment(), "etf_holdings")
                 .commit()
         }
+    }
+
+    /** 合并「持仓」页默认子 Tab：做T(1)→做T信号 / 解套(2)→解套信号 / 持仓(6)→账户概览。 */
+    private fun mergedDefaultTab(mode: Int): Int = when (mode) {
+        1 -> 1
+        2 -> 2
+        else -> 0
     }
 
     // ═══════════════════════════════════════════════════
@@ -1185,6 +1189,7 @@ class QuantWorkbenchFragment : Fragment() {
             // 落盘，供通知点击打开的独立结果界面（TradeResultActivity）读取
             TradeSignalCache.save(requireContext(), usecaseId, keptLines)
             if (isTt && keptLines.isNotEmpty()) notifyTSignals(keptLines)
+            if (!isTt && keptLines.isNotEmpty()) notifyUnwindSignals(keptLines)
             val keptMap = parseSignals(keptLines)
             // 解套信号运行即落库到 t_unwind_records（虚拟跟随 SIM），供统计真实准确率
             if (usecaseId == "signal_unwind") {
@@ -1229,9 +1234,11 @@ class QuantWorkbenchFragment : Fragment() {
      * 之前只有「自动执行」打开 or 后台推荐表有记录才发，导致通知里看不到做T信号；
      * 这里在信号算出后直接落通知，按 日期+代码+结论 去重，避免重复打扰。
      */
+    /** 做T 信号 → 通知中心（KIND_T_TRADE）。标题补生成时间，正文含参数(指标)与结论。 */
     private suspend fun notifyTSignals(sigLines: List<String>) {
         val ctx = requireContext()
         val today = java.time.LocalDate.now().toString()
+        val now = java.text.SimpleDateFormat("HH:mm", java.util.Locale.CHINA).format(java.util.Date())
         val prefs = ctx.getSharedPreferences("t_signal_notified", android.content.Context.MODE_PRIVATE)
         val sent = prefs.getStringSet(today, emptySet())?.toMutableSet() ?: mutableSetOf()
         var added = 0
@@ -1242,8 +1249,30 @@ class QuantWorkbenchFragment : Fragment() {
             if (key in sent) continue
             sent.add(key); added++
             TradeNotifier.send(
-                ctx, "做T信号 — ${tri.first}",
-                "${tri.second} → $concl", "TSIG_${today}_$bare", TradeNotifier.KIND_T_TRADE
+                ctx, "做T信号 — ${tri.first} · $now",
+                "🕐 $now\n参数：${tri.second}\n结论：$concl", "TSIG_${today}_$bare", TradeNotifier.KIND_T_TRADE
+            )
+        }
+        if (added > 0) prefs.edit().putStringSet(today, sent).apply()
+    }
+
+    /** 解套 信号 → 通知中心（KIND_SIGNAL，2026-10-23 补齐：此前只落库不推送）。标题补生成时间，正文含参数(指标)与结论。 */
+    private suspend fun notifyUnwindSignals(sigLines: List<String>) {
+        val ctx = requireContext()
+        val today = java.time.LocalDate.now().toString()
+        val now = java.text.SimpleDateFormat("HH:mm", java.util.Locale.CHINA).format(java.util.Date())
+        val prefs = ctx.getSharedPreferences("unwind_signal_notified", android.content.Context.MODE_PRIVATE)
+        val sent = prefs.getStringSet(today, emptySet())?.toMutableSet() ?: mutableSetOf()
+        var added = 0
+        for ((bare, tri) in parseSignals(sigLines)) {
+            val concl = tri.third
+            if (concl.isBlank()) continue
+            val key = "$bare|${concl.take(12)}"
+            if (key in sent) continue
+            sent.add(key); added++
+            TradeNotifier.send(
+                ctx, "解套信号 — ${tri.first} · $now",
+                "🕐 $now\n参数：${tri.second}\n结论：$concl", "USIG_${today}_$bare", TradeNotifier.KIND_SIGNAL
             )
         }
         if (added > 0) prefs.edit().putStringSet(today, sent).apply()
@@ -1274,16 +1303,37 @@ class QuantWorkbenchFragment : Fragment() {
                     })
                 } else {
                     rows.forEach { e ->
-                        list.addView(TextView(ctx).apply {
+                        val row = LinearLayout(ctx).apply {
+                            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                        }
+                        val tv = TextView(ctx).apply {
                             text = "· ${fmt.format(java.util.Date(e.ts))}  ${e.title}\n   ${e.content.take(120)}"
                             textSize = 11.5f; setTextColor(Color.parseColor("#333333"))
                             setLineSpacing(2f, 1.0f); setPadding(0, dp(4), 0, dp(4))
+                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                        }
+                        tv.isClickable = true
+                        tv.setOnClickListener { copyNotif(e.title, e.content) }
+                        row.addView(tv)
+                        row.addView(TextView(ctx).apply {
+                            text = "📋"; textSize = 12f; setPadding(dp(6), dp(2), dp(2), dp(2))
+                            isClickable = true; setOnClickListener { copyNotif(e.title, e.content) }
                         })
+                        list.addView(row)
                     }
                 }
                 notifBadgeTv?.visibility = View.GONE
             }
         }
+    }
+
+    /** 通知页：点击条目或 📋 复制全文到剪贴板（2026-10-23）。 */
+    private fun copyNotif(title: String, content: String) {
+        try {
+            val cm = requireContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText(title, content))
+            android.widget.Toast.makeText(requireContext(), "已复制：$title", android.widget.Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) { }
     }
 
     /** 回到周期视图（原 ensurePeriodView 语义） */
@@ -1442,26 +1492,7 @@ class QuantWorkbenchFragment : Fragment() {
                 isClickable = true; setOnClickListener { setViewMode(6) }
             }.also { signalBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
 
-            // 做T（圆形 + 右上角标，后台运行有信号时显示数量）
-            val tFrame = FrameLayout(requireContext()).apply {
-                addView(TextView(requireContext()).apply {
-                    text = "做T"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#6A1B9A")) }
-                    isClickable = true; setOnClickListener { setViewMode(1); setTTradeBadge(0) }
-                }.also { tradeBtn = it }, FrameLayout.LayoutParams(dp(32), dp(32)))
-                addView(TextView(requireContext()).apply {
-                    text = ""; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#D32F2F")) }
-                    visibility = View.GONE
-                }.also { tTradeBadgeTv = it }, FrameLayout.LayoutParams(dp(16), dp(16)).apply { gravity = Gravity.TOP or Gravity.END })
-            }
-            addView(tFrame, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
-            // 解套（圆形）
-            addView(TextView(requireContext()).apply {
-                text = "解套"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#00838F")) }
-                isClickable = true; setOnClickListener { setViewMode(2) }
-            }.also { unwindBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+
             // 抄底（圆形，2026-10-14 独立入口：跑 dip_buy / dip_buy_deep 两条抄底链）
             addView(TextView(requireContext()).apply {
                 text = "抄底"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
@@ -1778,25 +1809,22 @@ class QuantWorkbenchFragment : Fragment() {
     private fun refreshTTradeBadge() {
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
-                val ctx = requireContext().applicationContext
-                val db = com.chin.stockanalysis.stock.database.StockDatabase.getInstance(ctx)
-                val tEngine = com.chin.stockanalysis.strategy.trade.TTradeEngine(ctx)
-                val orders = db.strategyTradeOrderDao().getRecent(500)
-                    .filter { it.status == "BUYING" || it.status == "PENDING" }
-                var count = 0
-                for (order in orders) {
-                    count += tEngine.generateSignals(order.stockCode, order.quantity, order.orderType).size
+                val tt = runUsecaseLines("signal_ttrade").count { !it.startsWith("❌") }
+                val un = runUsecaseLines("signal_unwind").count { !it.startsWith("❌") }
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    // 2026-10-23：旧「做T」圆形按钮已删除，角标逻辑迁移到合并「持仓」页的做T信号/解套信号 Tab
+                    setTTradeBadge(tt + un)
+                    (childFragmentManager.findFragmentByTag("signal") as? com.chin.stockanalysis.strategy.trade.HoldingsMergedFragment)
+                        ?.updateBadges(tt, un)
                 }
-                val reals = db.realPositionDao().getAllActive()
-                for (pos in reals) {
-                    if (pos.quantity <= 0) continue
-                    count += tEngine.generateSignals(pos.stockCode, pos.quantity, "RealPosition").size
-                }
-                val finalCount = count
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { setTTradeBadge(finalCount) }
             } catch (_: Exception) { /* 计算失败不打扰 UI */ }
         }
     }
+
+    private suspend fun runUsecaseLines(usecaseId: String): List<String> = try {
+        val res = com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader.run(usecaseId, java.time.LocalDate.now().toString())
+        (res.stageOutputs["signal_lines"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+    } catch (_: Exception) { emptyList() }
 
     /** 更新「做T」圆钮右上角角标（信号数；0 则隐藏） */
     private fun setTTradeBadge(count: Int) {
@@ -2087,14 +2115,11 @@ class QuantWorkbenchFragment : Fragment() {
             }
             // 2026-10-12：通知点击 → 切换顶部视图模式（0选股/1做T/2解套/3回测/4SSA/5统计）
             "SWITCH_TRADE_MODE" -> {
+                // 2026-10-22：做T(1)/解套(2)/持仓(6) 已合并为「持仓」页；按 mode 定位默认子 Tab
+                //   （1→做T信号 / 2→解套信号 / 6→账户概览），通知深链落到正确 Tab（角标才有意义）
                 val m = period ?: 0
                 if (m in 0..7) {
-                    // 通知跳转做T/解套：直接默认打开「执行」子页并渲染上一次结果
-                    pendingExecShowUsecase = when (m) {
-                        1 -> "signal_ttrade"
-                        2 -> "signal_unwind"
-                        else -> null
-                    }
+                    pendingExecShowUsecase = null
                     setViewMode(m)  // 7=通知（内联）
                 }
             }

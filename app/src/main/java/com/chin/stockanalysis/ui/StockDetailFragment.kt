@@ -2217,8 +2217,8 @@ class StockDetailFragment : Fragment() {
 
         aiAnalysisJob = lifecycleScope.launch(Dispatchers.IO) {
             val appCtx = requireContext().applicationContext
-            // 豆包体系个股深度分析（市场研判 + 四周期打分），只分析不下单
-            val result = UseCaseExecution.runStockDeepAnalysis(appCtx, stockCode)
+            // 体系个股深度分析（市场研判 + 四周期打分），只分析不下单
+            val result = UseCaseExecution.runStockQuickAnalysis(appCtx, stockCode)
 
             // 检查是否被取消或 view 已销毁
             ensureActive()

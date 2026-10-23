@@ -12,7 +12,7 @@ import org.json.JSONObject
 import java.util.UUID
 
 /**
- * 关键信息记忆管理器（参考豆包思路）
+ * 关键信息记忆管理器（参考思路）
  *
  * 核心功能：
  * 1. buildMemoryPrompt() — 从 DB 获取高权重记忆，拼接到 system prompt
@@ -151,11 +151,11 @@ $conversationText"""
     }
 
     // ════════════════════════════════════════
-    // 3. AI 智能追问（参考豆包）
+    // 3. AI 智能追问（参考）
     // ════════════════════════════════════════
 
     /**
-     * 优先用 AI 生成上下文感知的追问（类似豆包），失败时回退规则。
+ * 优先用 AI 生成上下文感知的追问（类似），失败时回退规则。
      * 返回 1-2 条追问。
      */
     suspend fun generateFollowUpSuggestions(

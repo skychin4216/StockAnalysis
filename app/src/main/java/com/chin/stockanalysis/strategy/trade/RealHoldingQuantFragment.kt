@@ -805,7 +805,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
      * 数据来源（与盘中推送同口径）：
      * - 技术列（RSI/MACD/OBV/KDJ/BOLL/均线粘合/距60日高/今日/趋势）：[PickTechTable] 由日K快照纯计算；
      * - 国家队/机构股：复用 [PickTechTable] 的 `inst`；PE静/PB/换手/今日：实时行情+实仓同步字段；
-     * - 主力成本：近20日量价加权均价 VWAP20（本地日线估算，口径同 TTradeNotifyCard）；
+     * - 主力成本：近120日筹码成本（CostMetrics.mainCost，复刻 PC _chip_dist，与解套页同口径；本地日线估算）；
      * - 量比：今量/近5日均量（本地日线快照）；VOL：实时成交量；
      * - 营收%/净利%/ROE%/PEG：EastMoney F10（[FactorDataProvider] 随行拉取，秒开模式跳过）；
      * - 所属ETF：待接 ETF 持仓映射（暂「—」）。
@@ -840,11 +840,11 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         // PE静/PB/换手/市值/VOL/今日 由实时行情(realtimeMap) + 持仓同步字段填充；
         // 主力成本/营收%/净利%/PEG/所属ETF/量比 暂以「—」占位（需筹码分布/东财财报/ETF持仓映射，下一轮接云推送补齐）。
         val head = listOf(
-            "名称", "代码", "主力成本", "国家队", "机构股", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
+            "名称", "代码", "主力成本", "ETF抄底", "国家队", "机构股", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
             "距60高", "今日", "所属ETF", "做T计划区间", "趋势图谱", "星后形态", "RSI", "MACD", "OBV", "KDJ", "BOLL",
             "均线粘合", "换手", "量比", "VOL", "趋势", "合同", "市值", "备注", "死猫跳", "成本"
         )
-        val w = intArrayOf(72, 60, 70, 84, 84, 52, 48, 52, 52, 50, 46, 58, 58, 70, 116, 104, 76, 44, 76, 64, 84, 52, 58, 52, 48, 56, 104, 70, 70, 120, 84, 96)
+        val w = intArrayOf(72, 60, 70, 84, 84, 84, 52, 48, 52, 52, 50, 46, 58, 58, 70, 116, 104, 76, 44, 76, 64, 84, 52, 58, 52, 48, 56, 104, 70, 70, 120, 84, 96)
 
         val scroll = HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = true }
         val table = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -860,25 +860,26 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         val U_DOWN = 0xFF34C759.toInt()
         val U_FLAT = 0xFF1A1A2E.toInt()
         fun colorOf(idx: Int, v: String): Int = when (idx) {
-            3, 4 -> when { // 国家队 / 机构股
+            3 -> if (v.contains("✅")) U_DOWN else U_FLAT   // ETF抄底：处低点区(✅)=绿(可抄底)
+            4, 5 -> when { // 国家队 / 机构股
                 v == "✔" || v.startsWith("A") || v == "机构" -> U_UP
                 v.startsWith("C") -> U_DOWN
                 else -> U_FLAT
             }
-            10 -> v.toDoubleOrNull()?.let { if (it > 15) U_UP else U_FLAT } ?: U_FLAT   // ROE%
-            11 -> if (v.startsWith("-")) U_UP else U_DOWN   // 距60高：高于高点=红(超买)，低于=绿
-            16 -> v.toDoubleOrNull()?.let { if (it < 30) U_DOWN else if (it > 70) U_UP else U_FLAT } ?: U_FLAT // RSI
-            17 -> if (v.contains("金叉") || v.contains("红柱")) U_UP
+            9 -> v.toDoubleOrNull()?.let { if (it > 15) U_UP else U_FLAT } ?: U_FLAT   // ROE%
+            12 -> if (v.startsWith("-")) U_UP else U_DOWN   // 距60高：高于高点=红(超买)，低于=绿
+            18 -> v.toDoubleOrNull()?.let { if (it < 30) U_DOWN else if (it > 70) U_UP else U_FLAT } ?: U_FLAT // RSI
+            19 -> if (v.contains("金叉") || v.contains("红柱")) U_UP
             else if (v.contains("死叉") || v.contains("绿柱")) U_DOWN else U_FLAT          // MACD
-            19 -> { // KDJ：看 J
+            21 -> { // KDJ：看 J
                 val j = "J(-?\\d+)".toRegex().find(v)?.groupValues?.get(1)?.toIntOrNull()
                 when { j != null && j > 100 -> U_UP; j != null && j < 0 -> U_DOWN; else -> U_FLAT }
             }
-            20 -> v.removeSuffix("%").toDoubleOrNull()?.let { if (it > 100) U_UP else if (it < 0) U_DOWN else U_FLAT } ?: U_FLAT // BOLL %b
-            21 -> if (v == "粘合") U_UP else U_FLAT   // 均线粘合
-            25 -> if (v.contains("↑") || v.contains("上涨")) U_UP
+            22 -> v.removeSuffix("%").toDoubleOrNull()?.let { if (it > 100) U_UP else if (it < 0) U_DOWN else U_FLAT } ?: U_FLAT // BOLL %b
+            23 -> if (v == "粘合") U_UP else U_FLAT   // 均线粘合
+            27 -> if (v.contains("↑") || v.contains("上涨")) U_UP
             else if (v.contains("↓") || v.contains("下跌")) U_DOWN else U_FLAT            // 趋势
-            30 -> when (v) {   // 死猫跳诊断列
+            31 -> when (v) {   // 死猫跳诊断列
                 "死猫跳" -> U_UP          // 红=卖出信号
                 "底部" -> U_DOWN          // 绿=持有/加仓
                 "观察" -> 0xFFFF8A65.toInt()
@@ -886,15 +887,6 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             }
             else -> U_FLAT
         }
-
-    /** 主力成本估算 = 近 n 日量价加权均价 VWAPn（本地日线，口径同 TTradeNotifyCard）。 */
-    fun vwap20(snaps: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>): Double {
-        val last = snaps.takeLast(20)
-        if (last.isEmpty()) return 0.0
-        var num = 0.0; var den = 0.0
-        for (s in last) { num += s.close * s.volume; den += s.volume }
-        return if (den > 0) num / den else 0.0
-    }
 
     /** 量比 = 今量 / 近5日均量（本地日线快照）。 */
     fun volumeRatio(snaps: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>): Double {
@@ -944,10 +936,14 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             val cap = if ((rt?.marketCap ?: 0.0) > 0) rt!!.marketCap
                 else (r.pos?.let { p -> (if (p.currentPrice > 0) p.currentPrice else p.avgBuyPrice) * p.quantity } ?: 0.0)
             val bare = r.code.replace("sh", "", true).replace("sz", "", true).replace("bj", "", true)
-            // 主力成本 = 近20日量价加权均价(VWAP20，本地K线估算，口径同 TTradeNotifyCard)；
+            // 主力成本 = 120日筹码成本(CostMetrics.mainCost，复刻 PC _chip_dist，与解套页同口径)；
             // 量比 = 今量 / 近5日均量（本地日线快照）；两者均无需联网。
-            val snaps = try { db.dailySnapshotDao().getByCode(r.code, 60) } catch (_: Exception) { emptyList() }   // 死猫跳需60根日线
-            val cost = vwap20(snaps)
+            val snaps = try { db.dailySnapshotDao().getByCode(r.code, 120) } catch (_: Exception) { emptyList() }   // 死猫跳/筹码成本需120根日线
+            val cost = CostMetrics.mainCost(snaps)   // 120日筹码主力成本（与解套页同口径）
+            val sb = com.chin.stockanalysis.strategy.topology.nodes.swingBottomSupportFor(snaps)
+            val sbValue = if (sb != null && sb.slo > 0)
+                "%.2f%s@%s".format(sb.slo, if (sb.inLowZone) "✅" else "",
+                    snaps.maxByOrNull { it.date }?.date?.takeLast(5) ?: "") else "—"
             val vr = volumeRatio(snaps)
             val dc = detectDeadCat(snaps)
             dcList.add(Triple(r.code, r.name, dc))   // 死猫跳诊断（连跌8-9→弱反弹≤1.5%）
@@ -965,7 +961,8 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             val contract = (r.pos?.periodType ?: "").ifBlank { "—" }
             val vals = listOf(
                 r.name, r.code.takeLast(6),
-                if (cost > 0) "%.2f".format(cost) else "—",                  // 主力成本 = VWAP20（本地K线估算）
+                if (cost > 0) "%.2f".format(cost) else "—",                  // 主力成本 = 120日筹码成本（CostMetrics.mainCost）
+                sbValue,                                                    // ETF抄底价（slo 支撑带下沿 + 日期；✅=当前处低点区可抄底）
                 guojia, inst,
                 if (pe > 0) "%.1f".format(pe) else "—",                      // PE静（实时/持仓）
                 if (pb > 0) "%.2f".format(pb) else "—",                      // PB（实时/持仓）

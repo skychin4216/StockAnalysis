@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 /**
  * ## 选股系统 Tab（工作台第 5 个页签）
  *
- * 集中展示可运行的选股 UseCase（豆包体系"完整闭环交易系统"排第一），
+ * 集中展示可运行的选股 UseCase（体系"完整闭环交易系统"排第一），
  * 点击即可执行：进度实时显示 → 结果弹窗（买入信号 / 错误 / 耗时）。
  * 后续可在 assets/usecases/ 下新增 _usecase.xml 扩展更多选股方案。
  */
