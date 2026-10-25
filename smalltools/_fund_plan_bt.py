@@ -8,8 +8,9 @@
     创业板ETF(成长)                   -> 创业板指 sz399006
     科创50(科技)                      -> 科创50   sh000688
     纳指ETF / 黄金ETF(海外/避险)       -> data/fund_klines.json 有数据则纳入低相关避险仓
+    各真实 ETF（沪深300/红利/中证500/创业板ETF）-> data/fund_klines.json 有数据则逐只做定投对比
 策略（对应 fund-investment-plan.md）：
-    ① 智能定投（底仓层，MA偏离法 2.2）
+    ① 智能定投（底仓层，MA偏离法 2.2）；多 ETF 逐只对比 + 多 ETF 动量优选定投
     ② 动量轮动（机动层，3.1 双指数 / 3.2 多资产质量评分）
     ③ 多因子择时（保险层，5.1 因子投票 -> 权益仓位上限）
 注意：各指数起始日不同（上证2008/创业板2010/科创502019），所有跨资产比较均按【交易日对齐】。
@@ -34,6 +35,13 @@ HEDGE = {
     "nasdaq": ("sh513100", "纳指ETF(低相关避险)"),
     "gold":   ("sh518880", "黄金ETF(低相关避险)"),
 }
+# 多 ETF 定投对比池（真实 ETF 日K 来自 data/fund_klines.json；无数据自动跳过）
+ETF_POOL = {
+    "etf300":   ("sh510300", "沪深300ETF"),
+    "dividend": ("sh510880", "红利ETF"),
+    "etf500":   ("sh510500", "中证500ETF"),
+    "cyb_etf":  ("sz159915", "创业板ETF"),
+}
 # 外部宏观因子（通胀/PMI/利率/汇率）本环境无数据；False=仅用可获取的3个市场因子驱动仓位
 EXTERNAL_FACTORS_PASS = False
 
@@ -57,7 +65,7 @@ def _fund_klines_data():
     return _FK
 
 def load_close(key):
-    """返回 (dates, closes, name)；该 key 无可用数据（如纳指/黄金未拉取）时返回 None。"""
+    """返回 (dates, closes, name)；该 key 无可用数据（如纳指/黄金/ETF 未拉取）时返回 None。"""
     if key in _cache:
         return _cache[key]
     if key in POOL:
@@ -67,8 +75,8 @@ def load_close(key):
         c = [float(x["close"]) for x in snaps]
         _cache[key] = (d, c, name)
         return _cache[key]
-    if key in HEDGE:
-        code, name = HEDGE[key]
+    if key in HEDGE or key in ETF_POOL:
+        code, name = (HEDGE.get(key) or ETF_POOL.get(key))
         fk = _fund_klines_data().get(code)
         if not fk or not fk.get("dates"):
             _cache[key] = None
@@ -182,6 +190,31 @@ def strategy_dca(key="broad", base=1000):
             "total_return_pct": round(tot_ret * 100, 2), "cagr_pct": round(cagr * 100, 2),
             "lumpsum_final": round(lump, 0), "lumpsum_return_pct": round((lump / invested - 1) * 100, 2)}
 
+# ── ① 智能定投·多 ETF 动量优选（每月投到 250 日动量最强的 ETF）──
+def strategy_dca_smart(keys=None, base=1000):
+    keys = keys or [k for k in ETF_POOL if have(k)]
+    if not keys:
+        return None
+    if len(keys) == 1:
+        return strategy_dca(keys[0], base)
+    common, arr = align(keys)
+    mes = month_ends(common)
+    shares = {k: 0.0 for k in keys}
+    invested = 0.0
+    for i in mes:
+        if i < 250:
+            continue
+        best = max(keys, key=lambda k: (arr[k][i] / arr[k][i - 250] - 1) if arr[k][i - 250] else -9)
+        shares[best] += base / arr[best][i]
+        invested += base
+    final = sum(shares[k] * arr[k][-1] for k in keys)
+    yrs = (datetime.date.fromisoformat(common[-1]) - datetime.date.fromisoformat(common[mes[0]])).days / 365.25
+    tot = final / invested - 1 if invested > 0 else 0
+    cagr = (final / invested) ** (1 / yrs) - 1 if invested > 0 and yrs > 0 else float("nan")
+    return {"name": "智能定投·多ETF动量优选", "total_invested": round(invested, 0),
+            "final_value": round(final, 0), "total_return_pct": round(tot * 100, 2),
+            "cagr_pct": round(cagr * 100, 2)}
+
 # ── ② 动量轮动（机动层）──
 def strategy_momentum_dual():
     common, arr = align(["broad", "growth"])
@@ -281,6 +314,19 @@ def main():
     for k in hedge_keys:
         out[f"dca_{k}"] = strategy_dca(k)
     print("① 智能定投:", out["dca"])
+    # 多 ETF 定投对比（真实 ETF 数据；无 data/fund_klines.json 则跳过）
+    etf_keys = [k for k in ETF_POOL if have(k)]
+    if etf_keys:
+        print(f"① 多ETF定投对比: {[ETF_POOL[k][1] for k in etf_keys]}")
+        for k in etf_keys:
+            out[f"dca_etf_{k}"] = strategy_dca(k)
+            print(f"   智能定投·{ETF_POOL[k][1]}:", out[f"dca_etf_{k}"])
+        smart = strategy_dca_smart(etf_keys)
+        if smart:
+            out["dca_smart"] = smart
+            print("   智能定投·多ETF动量优选:", smart)
+    else:
+        print("① 多ETF定投对比: 无 data/fund_klines.json（先跑 python smalltools/_fund_klines.py 拉取）")
     out["mom_dual"] = strategy_momentum_dual()
     print("② 动量轮动(双指数):", out["mom_dual"])
     out["mom_multi"] = strategy_momentum_multi(["broad", "growth", "tech"] + hedge_keys)

@@ -1209,6 +1209,14 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 我的工作台 tab 加载失败(不影响其它页): {_e}")
 
+        # 自动交易 Tab（PC 自动化买卖 · 模拟盘骨架；灵魂=core.algorithms.auto_trader + _vpaper）
+        try:
+            from autoquant.gui.auto_trade_tab import AutoTradeTab
+            self.auto_trade_tab = AutoTradeTab()
+            right_panel.addTab(self.auto_trade_tab, "🤖 自动交易")
+        except Exception as _e:  # noqa: BLE001
+            print(f"[gui] 自动交易 tab 加载失败(不影响其它页): {_e}")
+
         main_layout.addWidget(right_panel, 1)
         
         # 状态栏

@@ -28,7 +28,7 @@ from _pool_filters import extra_filter
 import _kline_store
 
 CACHE = _kline_store.store_path()
-INDEXES = ["sh000001", "sz399001", "sz399006"]
+INDEXES = ["sh000001", "sz399001", "sz399006", "sh000688"]  # 上证/深证/创业板/科创50(2019前无数据→UNKNOWN)
 TODAY = "2026-08-20"  # 数据末端（随 data/kline_store.json 增量更新自动前进）
 
 # 各周期选股窗口（保证持仓完全走完，不借未来数据）
