@@ -22,9 +22,9 @@ import androidx.lifecycle.lifecycleScope
 import com.chin.stockanalysis.ApiConfigManager
 import com.chin.stockanalysis.ApiProviderConfig
 import com.chin.stockanalysis.cloud.CloudSyncManager
-import com.chin.stockanalysis.config.AgentRoute
+
 import com.chin.stockanalysis.config.FeatureFlagManager
-import com.chin.stockanalysis.config.GlobalMode
+
 import com.chin.stockanalysis.config.LanguageManager
 import com.chin.stockanalysis.databinding.FragmentSettingsBinding
 import com.chin.stockanalysis.notification.TradeNotifier
@@ -67,7 +67,6 @@ class SettingsFragment : Fragment() {
             btnLanguage.setOnClickListener { showLanguageDialog() }
             tvAbout.text = buildAboutText()
         }
-        setupAgentFramework()
         setupWechatNotification()
         setupAppUpdate()
         setupCloudSync()
@@ -533,141 +532,6 @@ class SettingsFragment : Fragment() {
         stockService.clearCache()
         binding.tvCacheInfo.text = "缓存已清除"
         Toast.makeText(requireContext(), "股票行情缓存已清除", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun setupAgentFramework() {
-        binding.apply {
-            when (FeatureFlagManager.globalMode) {
-                GlobalMode.LEGACY -> rbOldSystem.isChecked = true
-                GlobalMode.AGENT -> rbNewAgent.isChecked = true
-                GlobalMode.HYBRID -> rbPerModule.isChecked = true
-            }
-
-            rgGlobalMode.setOnCheckedChangeListener { _, checkedId ->
-                val mode = when (checkedId) {
-                    rbOldSystem.id -> GlobalMode.LEGACY
-                    rbNewAgent.id -> GlobalMode.AGENT
-                    rbPerModule.id -> GlobalMode.HYBRID
-                    else -> GlobalMode.LEGACY
-                }
-                FeatureFlagManager.globalMode = mode
-                updateModuleSwitchesEnabled(mode)
-                when (mode) {
-                    GlobalMode.LEGACY -> {
-                        setAllModuleRoutes(AgentRoute.LEGACY)
-                        FeatureFlagManager.setAllPeriodRoutes(AgentRoute.LEGACY)
-                    }
-                    GlobalMode.AGENT -> {
-                        setAllModuleRoutes(AgentRoute.AGENT_FRAMEWORK)
-                        FeatureFlagManager.setAllPeriodRoutes(AgentRoute.AGENT_FRAMEWORK)
-                    }
-                    GlobalMode.HYBRID -> {}
-                }
-                refreshModuleSwitches()
-            }
-
-            refreshModuleSwitches()
-            updateModuleSwitchesEnabled(FeatureFlagManager.globalMode)
-
-            swStockPicking.setOnCheckedChangeListener { _, isChecked ->
-                if (FeatureFlagManager.isHybrid) {
-                    FeatureFlagManager.stockPickingRoute =
-                        if (isChecked) AgentRoute.AGENT_FRAMEWORK else AgentRoute.LEGACY
-                }
-            }
-            swStockAnalysis.setOnCheckedChangeListener { _, isChecked ->
-                if (FeatureFlagManager.isHybrid) {
-                    FeatureFlagManager.stockAnalysisRoute =
-                        if (isChecked) AgentRoute.AGENT_FRAMEWORK else AgentRoute.LEGACY
-                }
-            }
-            swTradeExecution.setOnCheckedChangeListener { _, isChecked ->
-                if (FeatureFlagManager.isHybrid) {
-                    FeatureFlagManager.tradeExecutionRoute =
-                        if (isChecked) AgentRoute.AGENT_FRAMEWORK else AgentRoute.LEGACY
-                }
-            }
-            swChat.setOnCheckedChangeListener { _, isChecked ->
-                if (FeatureFlagManager.isHybrid) {
-                    FeatureFlagManager.chatRoute =
-                        if (isChecked) AgentRoute.AGENT_FRAMEWORK else AgentRoute.LEGACY
-                }
-            }
-            swNewsMonitor.setOnCheckedChangeListener { _, isChecked ->
-                if (FeatureFlagManager.isHybrid) {
-                    FeatureFlagManager.newsMonitoringRoute =
-                        if (isChecked) AgentRoute.AGENT_FRAMEWORK else AgentRoute.LEGACY
-                }
-            }
-            swRiskManagement.setOnCheckedChangeListener { _, isChecked ->
-                if (FeatureFlagManager.isHybrid) {
-                    FeatureFlagManager.riskManagementRoute =
-                        if (isChecked) AgentRoute.AGENT_FRAMEWORK else AgentRoute.LEGACY
-                }
-            }
-
-            // ── 周期级别路线开关（Phase 10） ──
-            setupPeriodRouteSwitch(swRouteShort, HoldingPeriod.SHORT)
-            setupPeriodRouteSwitch(swRouteMid, HoldingPeriod.MID)
-            setupPeriodRouteSwitch(swRouteLong, HoldingPeriod.LONG)
-
-            // 通用 DAG 开关已移除（pipeline 已全面启用）
-        }
-    }
-
-    /** 设置单个周期路线开关的初始状态和监听器（Phase 10） */
-    private fun setupPeriodRouteSwitch(switch: android.widget.Switch, period: HoldingPeriod) {
-        switch.isChecked = FeatureFlagManager.getRoute(period) == AgentRoute.AGENT_FRAMEWORK
-        switch.setOnCheckedChangeListener { _, isChecked ->
-            if (FeatureFlagManager.isHybrid) {
-                FeatureFlagManager.setRoute(
-                    period,
-                    if (isChecked) AgentRoute.AGENT_FRAMEWORK else AgentRoute.LEGACY
-                )
-            }
-        }
-    }
-
-    private fun refreshModuleSwitches() {
-        binding.apply {
-            swStockPicking.isChecked = FeatureFlagManager.stockPickingRoute == AgentRoute.AGENT_FRAMEWORK
-            swStockAnalysis.isChecked = FeatureFlagManager.stockAnalysisRoute == AgentRoute.AGENT_FRAMEWORK
-            swTradeExecution.isChecked = FeatureFlagManager.tradeExecutionRoute == AgentRoute.AGENT_FRAMEWORK
-            swChat.isChecked = FeatureFlagManager.chatRoute == AgentRoute.AGENT_FRAMEWORK
-            swNewsMonitor.isChecked = FeatureFlagManager.newsMonitoringRoute == AgentRoute.AGENT_FRAMEWORK
-            swRiskManagement.isChecked = FeatureFlagManager.riskManagementRoute == AgentRoute.AGENT_FRAMEWORK
-            // 周期路线开关
-            swRouteShort.isChecked = FeatureFlagManager.getRoute(HoldingPeriod.SHORT) == AgentRoute.AGENT_FRAMEWORK
-            swRouteMid.isChecked = FeatureFlagManager.getRoute(HoldingPeriod.MID) == AgentRoute.AGENT_FRAMEWORK
-            swRouteLong.isChecked = FeatureFlagManager.getRoute(HoldingPeriod.LONG) == AgentRoute.AGENT_FRAMEWORK
-        }
-    }
-
-    private fun setAllModuleRoutes(route: AgentRoute) {
-        FeatureFlagManager.stockPickingRoute = route
-        FeatureFlagManager.stockAnalysisRoute = route
-        FeatureFlagManager.tradeExecutionRoute = route
-        FeatureFlagManager.chatRoute = route
-        FeatureFlagManager.newsMonitoringRoute = route
-        FeatureFlagManager.riskManagementRoute = route
-    }
-
-    private fun updateModuleSwitchesEnabled(mode: GlobalMode) {
-        // 模块级别配置 + 周期级别路线：仅在 Hybrid 模式下显示，否则隐藏，避免占用 UI
-        val visibility = if (mode == GlobalMode.HYBRID) View.VISIBLE else View.GONE
-        binding.apply {
-            tvModuleConfigTitle.visibility = visibility
-            swStockPicking.visibility = visibility
-            swStockAnalysis.visibility = visibility
-            swTradeExecution.visibility = visibility
-            swChat.visibility = visibility
-            swNewsMonitor.visibility = visibility
-            swRiskManagement.visibility = visibility
-            tvPeriodRouteTitle.visibility = visibility
-            swRouteShort.visibility = visibility
-            swRouteMid.visibility = visibility
-            swRouteLong.visibility = visibility
-        }
     }
 
     private fun buildAboutText(): String = """

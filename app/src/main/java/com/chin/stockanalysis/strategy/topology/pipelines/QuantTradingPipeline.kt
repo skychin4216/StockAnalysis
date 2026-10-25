@@ -9,6 +9,7 @@ import com.chin.stockanalysis.stock.database.ChinaMarketTradingHours
 import com.chin.stockanalysis.stock.database.StockDataCenter
 import com.chin.stockanalysis.strategy.monitor.SectorSignalStore
 import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.config.FeatureFlagManager
 import com.chin.stockanalysis.strategy.Strategy
 import com.chin.stockanalysis.strategy.backtest.BacktestParamsLoader
 import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
@@ -2331,24 +2332,27 @@ class GenerateOrdersNode(
             val rankedCandidates = if (orderType.contains("Long")) applyMlProbRanking(context, db, candidates) else candidates
             val baseCandidates = rankedCandidates.sortedByDescending { it.compositeScore }
 
-            // ── Agent 打分排序（用户 2026-10-12：把候选喂给 Agent pipeline 排分，再按分数生成订单）──
-            // 两端统一接口：APK=AgentScoreLayer.scoreBatch / PC=_agent_score_layer.score_batch。
-            // 产业链分(0-100)归一化后按权重并入 compositeScore 重排；LLM 不可用/超时时优雅跳过（退回纯 DAG 排序）。
-            val agentBlend = 0.25  // Agent 打分并入排序权重（0=纯 DAG；回测见 _agent_score_backtest.py）
-            val agentMode = "expert"  // 深度/专家/智能体 三档（与 PC AGENT_ORDER_MODE 同源；APK 模拟端默认 expert）
-            val agentScores = runCatching {
-                com.chin.stockanalysis.agent.pipeline.AgentScoreLayer.scoreBatch(
-                    context.androidContext, baseCandidates.map { it.stockCode to it.stockName }, agentMode)
-            }.getOrElse { emptyMap() }
-            val finalCandidates = (if (agentScores.isNotEmpty()) {
-                val maxS = agentScores.values.maxOfOrNull { it }?.toDouble() ?: 100.0
-                val minS = agentScores.values.minOfOrNull { it }?.toDouble() ?: 0.0
-                val span = if (maxS - minS <= 0) 1.0 else maxS - minS
-                baseCandidates.map { c ->
-                    val a = agentScores[c.stockCode]?.toDouble() ?: minS
-                    val aNorm = (a - minS) / span
-                    c to (c.compositeScore * (1 - agentBlend) + aNorm * agentBlend)
-                }.sortedByDescending { it.second }.map { it.first }
+            // ── Agent 打分排序（用户 2026-10-25：受开关真实控制，消除 no-op 矛盾）──
+            // 入口：APK=AgentScoreLayer.scoreBatch / PC=_agent_score_layer.score_batch。
+            // 仅当 FeatureFlagManager.enableAgent2Explain=true 时，才把产业链分(0-100)归一化后按 0.25 权重
+            // 并入 compositeScore 重排；开关关闭则保持纯 DAG 排序（开关语义必须真生效，不再偷偷重排）。
+            val finalCandidates = (if (FeatureFlagManager.enableAgent2Explain) {
+                val agentBlend = 0.25
+                val agentMode = "expert"
+                val agentScores = runCatching {
+                    com.chin.stockanalysis.agent.pipeline.AgentScoreLayer.scoreBatch(
+                        context.androidContext, baseCandidates.map { it.stockCode to it.stockName }, agentMode)
+                }.getOrElse { emptyMap() }
+                if (agentScores.isNotEmpty()) {
+                    val maxS = agentScores.values.maxOfOrNull { it }?.toDouble() ?: 100.0
+                    val minS = agentScores.values.minOfOrNull { it }?.toDouble() ?: 0.0
+                    val span = if (maxS - minS <= 0) 1.0 else maxS - minS
+                    baseCandidates.map { c ->
+                        val a = agentScores[c.stockCode]?.toDouble() ?: minS
+                        val aNorm = (a - minS) / span
+                        c to (c.compositeScore * (1 - agentBlend) + aNorm * agentBlend)
+                    }.sortedByDescending { it.second }.map { it.first }
+                } else baseCandidates
             } else baseCandidates).take(buyCap)
 
             // 生成订单

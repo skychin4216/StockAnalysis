@@ -7,12 +7,10 @@ import com.chin.stockanalysis.strategy.HoldingPeriod
 
 /**
  * ## 全局模式
- * - LEGACY: 全部使用 Legacy 系统
- * - AGENT: 全部使用 Agent 框架
- * - HYBRID: 按模块混合配置
+ * 仅保留 AGENT（DAG Pipeline 框架）。Legacy / Hybrid 已废弃删除（2026-10-25）。
  */
 enum class GlobalMode {
-    LEGACY, AGENT, HYBRID
+    AGENT
 }
 
 /**
@@ -64,16 +62,12 @@ object FeatureFlagManager {
             Log.i(TAG, "全局模式切换: $value")
         }
 
-    /** 是否为「混合」模式（此时模块级开关才可操作） */
-    val isHybrid: Boolean
-        get() = globalMode == GlobalMode.HYBRID
-
     private fun loadGlobalMode(): GlobalMode {
-        val name = prefs.getString(KEY_GLOBAL_MODE, GlobalMode.LEGACY.name)
+        val name = prefs.getString(KEY_GLOBAL_MODE, GlobalMode.AGENT.name)
         return try {
-            GlobalMode.valueOf(name ?: GlobalMode.LEGACY.name)
+            GlobalMode.valueOf(name ?: GlobalMode.AGENT.name)
         } catch (_: IllegalArgumentException) {
-            GlobalMode.LEGACY
+            GlobalMode.AGENT
         }
     }
 
@@ -89,20 +83,6 @@ object FeatureFlagManager {
             putString(KEY_RISK_MANAGEMENT, AgentRoute.AGENT_FRAMEWORK.name)
         }.apply()
         Log.i(TAG, "已一键启用全部 Agent 路线")
-    }
-
-    /** 一键切换全部模块到 Legacy */
-    fun disableAllAgentFramework() {
-        globalMode = GlobalMode.LEGACY
-        prefs.edit().apply {
-            putString(KEY_STOCK_PICKING, AgentRoute.LEGACY.name)
-            putString(KEY_STOCK_ANALYSIS, AgentRoute.LEGACY.name)
-            putString(KEY_TRADE_EXECUTION, AgentRoute.LEGACY.name)
-            putString(KEY_CHAT, AgentRoute.LEGACY.name)
-            putString(KEY_NEWS_MONITOR, AgentRoute.LEGACY.name)
-            putString(KEY_RISK_MANAGEMENT, AgentRoute.LEGACY.name)
-        }.apply()
-        Log.i(TAG, "已一键切换全部到 Legacy 路线")
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -162,10 +142,11 @@ object FeatureFlagManager {
 
     /**
      * Agent 2（产业链卖水人）打分桥接开关（默认 false）。
-     * 开启后，DAG 在生成订单前对 finalCandidates 调用 Agent 2 打产业链分，
-     * 仅【标注】到订单 reason（可解释性），不修改 compositeScore 排序权重。
+     * 开启后，DAG 在生成订单前对 finalCandidates 调用 Agent 2 打产业链分(0-100)，
+     * 归一化后按 0.25 权重并入 compositeScore 重排（见 QuantTradingPipeline）。
+     * 关闭则保持纯 DAG 排序（开关语义真实生效，不再偷偷重排）。
      * 依据：smalltools/_score_layer_bt.py 校准显示该打分 20 日维度为负 alpha，
-     * 故禁止作为正权重；仅作解释性展示。
+     * 故默认关；开启需自担其排序影响（建议配合回测验证）。
      */
     var enableAgent2Explain: Boolean
         get() = prefs.getBoolean("agent2_explain_enabled", false)
@@ -230,17 +211,8 @@ object FeatureFlagManager {
     // 辅助方法
     // ═══════════════════════════════════════════════════════════════
 
-    /** 获取实际生效的路线（考虑全局模式） */
-    fun resolveRoute(moduleRoute: AgentRoute): AgentRoute {
-        return when (globalMode) {
-            GlobalMode.LEGACY -> AgentRoute.LEGACY
-            GlobalMode.AGENT -> AgentRoute.AGENT_FRAMEWORK
-            GlobalMode.HYBRID -> when (moduleRoute) {
-                AgentRoute.AUTO -> AgentRoute.AGENT_FRAMEWORK
-                else -> moduleRoute
-            }
-        }
-    }
+    /** 实际生效路线：统一 AGENT 框架（Legacy/Hybrid 已废弃删除，2026-10-25） */
+    fun resolveRoute(moduleRoute: AgentRoute): AgentRoute = AgentRoute.AGENT_FRAMEWORK
 
     /** 判断是否使用新 Agent 框架 */
     fun isAgentFramework(route: AgentRoute): Boolean {
@@ -266,11 +238,11 @@ object FeatureFlagManager {
     }
 
     private fun getRoute(key: String): AgentRoute {
-        val name = prefs.getString(key, AgentRoute.LEGACY.name)
+        val name = prefs.getString(key, AgentRoute.AGENT_FRAMEWORK.name)
         return try {
-            AgentRoute.valueOf(name ?: AgentRoute.LEGACY.name)
+            AgentRoute.valueOf(name ?: AgentRoute.AGENT_FRAMEWORK.name)
         } catch (_: IllegalArgumentException) {
-            AgentRoute.LEGACY
+            AgentRoute.AGENT_FRAMEWORK
         }
     }
 

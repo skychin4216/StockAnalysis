@@ -1,0 +1,59 @@
+/* 我的工作台 统一样式（T6：对齐 APK 配色，深色主题）
+ * 由 app.py 在 main() 里 setStyleSheet 加载。
+ */
+QTabWidget::pane {
+    border: 1px solid #3a3a3a;
+    border-radius: 4px;
+    background: #1e1e1e;
+}
+QTabBar::tab {
+    background: #2d2d2d;
+    color: #d4d4d4;
+    padding: 6px 14px;
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
+}
+QTabBar::tab:selected {
+    background: #E65100;
+    color: #ffffff;
+}
+QTabBar::tab:hover:!selected {
+    background: #3a3a3a;
+}
+
+QPushButton {
+    background: #454545;
+    color: #d4d4d4;
+    border: 1px solid #555555;
+    border-radius: 4px;
+    padding: 6px 12px;
+}
+QPushButton:hover {
+    background: #505050;
+}
+QPushButton:pressed {
+    background: #5a5a5a;
+}
+QPushButton:disabled {
+    background: #333333;
+    color: #777777;
+}
+
+/* 工作台圆形动作钮（覆盖上面的通用 QPushButton，保持 APK 配色） */
+QPushButton#wbAction {
+    border-radius: 29px;
+    border: none;
+}
+
+QTextEdit {
+    background: #1e1e1e;
+    color: #9cdcfe;
+    border: 1px solid #3a3a3a;
+    border-radius: 4px;
+    font-family: Consolas, Menlo, monospace;
+    font-size: 9pt;
+}
+
+QLabel {
+    color: #d4d4d4;
+}

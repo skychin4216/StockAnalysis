@@ -1199,7 +1199,16 @@ class MainWindow(QMainWindow):
         from autoquant.gui.workbench_tab import WorkbenchBacktestTab
         self.workbench_tab = WorkbenchBacktestTab()
         right_panel.addTab(self.workbench_tab, "🧰 工作台回测")
-        
+
+        # 我的工作台着陆页（镜像 APK QuantWorkbenchFragment：圆形动作钮 + 周期 Tab；
+        # 动作触发统一走 smalltools/_workbench_actions.py，GUI 仅做编排）
+        try:
+            from autoquant.gui.workbench_home_tab import WorkbenchHomeTab
+            self.workbench_home = WorkbenchHomeTab(main_tabs=right_panel)
+            right_panel.insertTab(0, self.workbench_home, "🏠 我的工作台")
+        except Exception as _e:  # noqa: BLE001
+            print(f"[gui] 我的工作台 tab 加载失败(不影响其它页): {_e}")
+
         main_layout.addWidget(right_panel, 1)
         
         # 状态栏
@@ -2402,7 +2411,16 @@ def main():
     palette.setColor(QPalette.Highlight, QColor(14, 99, 156))
     palette.setColor(QPalette.HighlightedText, QColor(255, 255, 255))
     app.setPalette(palette)
-    
+
+    # 统一 QSS 样式（T6：工作台对齐 APK 配色，深色主题）
+    try:
+        _qss_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "styles.qss")
+        if os.path.exists(_qss_path):
+            with open(_qss_path, encoding="utf-8") as _f:
+                app.setStyleSheet(_f.read())
+    except Exception:  # noqa: BLE001
+        pass
+
     window = MainWindow()
     window.show()
 
