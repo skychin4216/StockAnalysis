@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-2020→今 全覆盖 walk-forward 回溯拟合（v2026-09-27）
+2008→今 全覆盖 walk-forward 回溯拟合（v2026-09-27；--start 可覆盖起点）
 ========================================================================
 覆盖 8 类策略信号： / 短 / 中 / 长 / ETF全景 / 全行业ETF / 埋伏(热门板块) / 埋伏(周期股)
 每个历史 asof(月度锚点) 扫描 → 三口径 AI精选 → 生成订单 → 计算 正确率 + 盈亏比。
@@ -182,7 +182,7 @@ RULES = {
 RULES_KEY = {"中线": "中线", "长线": "长线"}
 STATES = ["BULLISH", "OSCILLATION", "BEARISH", "CRASH"]
 
-INDEXES = ["sh000001", "sz399001", "sz399006"]
+INDEXES = ["sh000001", "sz399001", "sz399006", "sh000688"]
 
 # 2020 起（与 _walk_forward 同机制，环境变量可再覆盖）
 _START = date(2020, 1, 1)
@@ -676,7 +676,13 @@ def main():
     ap.add_argument("--caliber", action="store_true",
                     help="短线改用『维持口径』判定成功：T+1~T+N 内 ≥1.02@10min 或 "
                          "≥1.01@30min 可兑现空间命中即记成功（胜率=空间命中率，与卖出时机无关）")
+    ap.add_argument("--start", default=None,
+                    help="覆盖回测起点（默认 2020-01-01），如 2008-01-01 跑全历史")
     args = ap.parse_args()
+
+    global _START
+    if args.start:
+        _START = date.fromisoformat(args.start)
 
     global LLM_MODE
     LLM_MODE = args.use_llm
@@ -694,6 +700,7 @@ def main():
                         for d in [s["date"]]})
     date_to_idx = {d: i for i, d in enumerate(all_dates)}
     idx_snaps = {s: cache.get(s, {}).get("snaps", []) for s in INDEXES}
+    idx_snaps = {k: v for k, v in idx_snaps.items() if v}  # 科创50(2019前无数据)等缺失指数跳过
     print(f"缓存 {len(cache)} 只 | 交易日 {all_dates[0]} ~ {all_dates[-1]} 共 {len(all_dates)} 根")
 
     wins = month_windows()
@@ -832,7 +839,7 @@ def main():
     print(f"\n完成 {done} 个锚点。")
     summary = {}
     print("\n" + "=" * 96)
-    print("2020→今 全覆盖 walk-forward 汇总（正确率=胜率% / 盈亏比=盈亏因子）")
+    print(f"{_START.isoformat()}→{_END.isoformat()} 全覆盖 walk-forward 汇总（正确率=胜率% / 盈亏比=盈亏因子）")
     print("=" * 96)
     for t in types:
         summary[t] = {}
