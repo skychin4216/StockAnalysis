@@ -57,6 +57,11 @@ import threading
 import time
 from typing import Dict, List, Optional, Tuple
 
+# 控制层/自检脚本：只被 `_daemon_ctl` 与人工调用，守护进程**从不 import**，
+# 改它们不需要重启守护。粗粒度告警必须排除，否则每次改控制脚本都会误报
+# 「代码陈旧」（2026-10-28 实测：改了 _daemon_ctl.py 后 8 个守护全部报 stale）。
+CONTROL_ONLY_FILES = {"_daemon_ctl.py", "_codeguard.py"}
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
@@ -263,7 +268,8 @@ def describe(tag: str, started_at: Optional[float] = None) -> Dict:
                 "files": [os.path.basename(p) for p, _ in changed[:3]]}
     # 无快照（未接入的守护）→ 退化用启动时间粗判
     if started_at:
-        rough = newer_than(repo_py_files(), started_at)
+        rough = [(p, t) for p, t in newer_than(repo_py_files(), started_at)
+                 if os.path.basename(p) not in CONTROL_ONLY_FILES]
         if rough:
             return {"stale": True, "n": len(rough), "rough": True,
                     "files": [os.path.basename(p) for p, _ in rough[:3]]}

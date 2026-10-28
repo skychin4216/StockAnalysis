@@ -55,9 +55,13 @@ STALE_MIN = 20          # 心跳超时（分钟）
 TAIL_LINES = 30
 
 DAEMONS = [
+    # module 型守护的日志由 AutoQuant 自己的 logging 写入 AutoQuant/logs/autoquant.log，
+    # 不写 smalltools/_daemon_<tag>.log → 必须显式指定 log，否则心跳恒陈旧（stale 误报）。
     {"name": "data_api", "module": "autoquant.data_service", "args": [],
+     "log": os.path.join("AutoQuant", "logs", "autoquant.log"),
      "desc": "本机远程控制 API（:8888，relay_worker 调用）"},
     {"name": "relay", "module": "autoquant.relay_worker", "args": [],
+     "log": os.path.join("AutoQuant", "logs", "autoquant.log"),
      "desc": "APK↔PC 命令中继（COS 轮询，对话/guard/status）"},
     {"name": "publish", "script": "_publish_candidates.py", "args": ["--daemon"],
      "desc": "盘段推送（选股/情报/复盘）"},
@@ -96,6 +100,11 @@ def _read_started_at(tag):
 
 
 def _log_file(tag):
+    """守护日志文件。module 型守护（data_api/relay）写 AutoQuant/logs/autoquant.log，
+    由 DAEMONS 的 "log" 字段显式指定；其余守护写 smalltools/_daemon_<tag>.log。"""
+    custom = (BY_NAME.get(tag) or {}).get("log")
+    if custom:
+        return custom if os.path.isabs(custom) else os.path.join(ROOT, custom)
     return os.path.join(HERE, "_daemon_%s.log" % tag)
 
 
@@ -220,13 +229,28 @@ def _proc_alive_for(d):
         import psutil
     except Exception:                                            # noqa: BLE001
         return None
-    for p in psutil.process_iter(["pid", "cmdline"]):
+    cands = []
+    for p in psutil.process_iter(["pid", "cmdline", "create_time"]):
         try:
             cl = " ".join(p.info.get("cmdline") or [])
         except Exception:                                        # noqa: BLE001
             continue
         if key in cl and _alive(p.info["pid"]):
-            return p.info["pid"]
+            cands.append((p.info["pid"], p.info.get("create_time") or 0.0))
+    if not cands:
+        return None
+    # 2026-10-28 修竞态：`restart` 先 stop 再 start，stop 后可能还有「刚被拉起又要退出」
+    # 的进程（例如端口被抢后自杀的实例）仍能匹配 cmdline，直接接管会把 pid 文件写成
+    # 尸体 → status 显示 stopped 而真实进程在跑。这里隔 0.4s 复核，只认仍在跑的，
+    # 全灭则返回 None 让调用方真正启动一个新实例。
+    time.sleep(0.4)
+    for pid, _ct in sorted(cands, key=lambda x: -x[1]):          # 最新启动的优先
+        try:
+            pr = psutil.Process(pid)
+            if pr.is_running() and pr.status() not in ("stopping", "zombie"):
+                return pid
+        except Exception:                                        # noqa: BLE001
+            continue
     return None
 
 
@@ -306,6 +330,7 @@ def start_one(d):
             cwd = HERE
         log = _log_file(tag)
         try:
+            os.makedirs(os.path.dirname(log), exist_ok=True)
             with open(log, "ab") as f:
                 f.write(("\n=== %s 启动 %s ===\n" % (
                     tag, dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))).encode("utf-8"))
