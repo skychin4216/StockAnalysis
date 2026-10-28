@@ -1,0 +1,224 @@
+{
+  "as_of": "2026-10-24",
+  "universe": 714,
+  "total": 15,
+  "groups": {
+    "主力控盘": [
+      {
+        "code": "sz300750",
+        "name": "宁德时代",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 8,
+        "drop": -26.1,
+        "close": 220.41
+      },
+      {
+        "code": "sz300059",
+        "name": "东方财富",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 5,
+        "drop": -2.9,
+        "close": 17.78
+      },
+      {
+        "code": "sz300192",
+        "name": "科德教育",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 9,
+        "drop": -19.6,
+        "close": 19.78
+      },
+      {
+        "code": "sz300972",
+        "name": "万辰集团",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 5,
+        "drop": -15.3,
+        "close": 133.88
+      },
+      {
+        "code": "sz300390",
+        "name": "天华新能",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 10,
+        "drop": -26.2,
+        "close": 37.27
+      },
+      {
+        "code": "sz300026",
+        "name": "红日药业",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 7,
+        "drop": -5.8,
+        "close": 3.08
+      },
+      {
+        "code": "sz301251",
+        "name": "威尔高",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 5,
+        "drop": -21.6,
+        "close": 64.88
+      },
+      {
+        "code": "sz301200",
+        "name": "大族数控",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 7,
+        "drop": -19.2,
+        "close": 164.02
+      },
+      {
+        "code": "sh603690",
+        "name": "至纯科技",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 5,
+        "drop": -15.3,
+        "close": 20.13
+      },
+      {
+        "code": "sh603993",
+        "name": "洛阳钼业",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 7,
+        "drop": -18.7,
+        "close": 13.85
+      },
+      {
+        "code": "sz002371",
+        "name": "北方华创",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 5,
+        "drop": -11.1,
+        "close": 542.0
+      },
+      {
+        "code": "sz002460",
+        "name": "赣锋锂业",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 9,
+        "drop": -22.0,
+        "close": 35.48
+      },
+      {
+        "code": "sh600026",
+        "name": "中远海能",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 6,
+        "drop": -21.4,
+        "close": 18.05
+      },
+      {
+        "code": "sh601688",
+        "name": "XD华泰证",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 5,
+        "drop": -4.4,
+        "close": 16.92
+      },
+      {
+        "code": "sh688318",
+        "name": "财富趋势",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 5,
+        "drop": -5.5,
+        "close": 70.59
+      }
+    ],
+    "产业主线(近期热门)": [
+      {
+        "code": "sh603690",
+        "name": "至纯科技",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 5,
+        "drop": -15.3,
+        "close": 20.13
+      },
+      {
+        "code": "sz002371",
+        "name": "北方华创",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 5,
+        "drop": -11.1,
+        "close": 542.0
+      },
+      {
+        "code": "sz002460",
+        "name": "赣锋锂业",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 9,
+        "drop": -22.0,
+        "close": 35.48
+      }
+    ],
+    "周期股": [
+      {
+        "code": "sz300059",
+        "name": "东方财富",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 5,
+        "drop": -2.9,
+        "close": 17.78
+      },
+      {
+        "code": "sz002460",
+        "name": "赣锋锂业",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 9,
+        "drop": -22.0,
+        "close": 35.48
+      },
+      {
+        "code": "sh601688",
+        "name": "XD华泰证",
+        "sources": [
+          "连跌榜"
+        ],
+        "streak": 5,
+        "drop": -4.4,
+        "close": 16.92
+      }
+    ],
+    "其他抄底": []
+  }
+}

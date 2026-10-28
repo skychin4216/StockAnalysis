@@ -1,0 +1,42 @@
+{
+ "generated_at": "2026-10-28 00:58:32",
+ "market_weak": false,
+ "cards": [
+  {
+   "code": "sh600188",
+   "bare": "600188",
+   "name": "兖矿能源",
+   "qty": 5200.0,
+   "cost": 19.855,
+   "price": 18.65,
+   "price_src": "实时",
+   "pnl_pct": -6.07,
+   "dps_next": 0.2,
+   "div_pending": false,
+   "next_ex_date": "",
+   "last_ex_date": "2026-09-29",
+   "div_yield": 2.79,
+   "tax_rate": 10,
+   "tax_free_day": "2027-09-16",
+   "gross_div": 1040.0,
+   "net_div": 936.0,
+   "ex_ref_price": 18.45,
+   "fill_prob": {
+    "5": 43.2,
+    "10": 44.6,
+    "20": 45.0
+   },
+   "fill_target": 18.65,
+   "amp20": 3.33,
+   "one_t_benefit": 528.42,
+   "t_times_needed": 12,
+   "position_value": 96980.0,
+   "t_qty": 1700,
+   "t_cash": 31705.0,
+   "div_times": "每年 2 次",
+   "season_note": "煤炭：年内低点 1月最多（23次）；最弱 10月 -6.00%、最强 9月 +5.35%（近10年）",
+   "sector": "煤炭",
+   "note": "社保+28.9% 公募+47.1% 北向+9.8%，净利+48% PEG1.7；浮亏-6.7% 跌破MA20(21.65)（2026-09-16 实仓）"
+  }
+ ]
+}

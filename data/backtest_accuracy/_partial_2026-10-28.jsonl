@@ -1,0 +1,21 @@
+{"anchor": "2020-02-14", "state": "BULLISH", "types": {"短线": []}, "notes": []}
+{"anchor": "2020-06-12", "state": "BULLISH", "types": {"短线": []}, "notes": []}
+{"anchor": "2020-10-14", "state": "BULLISH", "types": {"短线": []}, "notes": []}
+{"anchor": "2021-02-10", "state": "OSCILLATION", "types": {"短线": []}, "notes": []}
+{"anchor": "2021-06-11", "state": "OSCILLATION", "types": {"短线": []}, "notes": []}
+{"anchor": "2021-10-14", "state": "BEARISH", "types": {"短线": [{"code": "sh603019", "name": "中科曙光", "ret": -3.09, "reason": "跌破13日线"}]}, "notes": []}
+{"anchor": "2022-02-14", "state": "BEARISH", "types": {"短线": [{"code": "sz002460", "name": "赣锋锂业", "ret": 10.08, "reason": "持有到期"}, {"code": "sh603799", "name": "华友钴业", "ret": 10.76, "reason": "持有到期"}, {"code": "sz002466", "name": "天齐锂业", "ret": 15.61, "reason": "持有到期"}]}, "notes": []}
+{"anchor": "2022-06-14", "state": "BULLISH", "types": {"短线": []}, "notes": []}
+{"anchor": "2022-10-14", "state": "BEARISH", "types": {"短线": []}, "notes": []}
+{"anchor": "2023-02-14", "state": "OSCILLATION", "types": {"短线": []}, "notes": []}
+{"anchor": "2023-06-14", "state": "OSCILLATION", "types": {"短线": []}, "notes": []}
+{"anchor": "2023-10-13", "state": "BEARISH", "types": {"短线": []}, "notes": []}
+{"anchor": "2024-02-08", "state": "BEARISH", "types": {"短线": []}, "notes": []}
+{"anchor": "2024-06-14", "state": "BEARISH", "types": {"短线": [{"code": "sz002339", "name": "积成电子", "ret": 1.5, "reason": "跌破13日线"}, {"code": "sh603083", "name": "剑桥科技", "ret": -8.28, "reason": "止损"}]}, "notes": []}
+{"anchor": "2024-10-14", "state": "BULLISH", "types": {"短线": []}, "notes": []}
+{"anchor": "2025-02-14", "state": "BULLISH", "types": {"短线": []}, "notes": []}
+{"anchor": "2025-06-13", "state": "BULLISH", "types": {"短线": []}, "notes": []}
+{"anchor": "2025-10-14", "state": "CRASH", "types": {"短线": []}, "notes": []}
+{"anchor": "2026-02-13", "state": "OSCILLATION", "types": {"短线": []}, "notes": []}
+{"anchor": "2026-06-12", "state": "BEARISH", "types": {"短线": [{"code": "sh603799", "name": "华友钴业", "ret": -1.92, "reason": "持有到期"}, {"code": "sh601600", "name": "中国铝业", "ret": -8.32, "reason": "止损"}, {"code": "sz000568", "name": "泸州老窖", "ret": -2.58, "reason": "跌破13日线"}, {"code": "sh600690", "name": "海尔智家", "ret": -3.78, "reason": "跌破13日线"}]}, "notes": []}
+{"anchor": "2026-10-14", "state": "CRASH", "types": {"短线": []}, "notes": []}
