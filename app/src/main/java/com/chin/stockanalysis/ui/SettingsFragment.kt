@@ -185,7 +185,8 @@ class SettingsFragment : Fragment() {
      * 不修改 compositeScore 排序。默认关，开启会消耗 LLM 配额。
      */
     private fun setupAgent2Explain() {
-        setupCollapsible(binding.tvAgent2SectionHeader, binding.layoutAgent2Content)
+        // 2026-10-28 用户口径：去掉三角，点标题即展开/折叠（与「微信通知和自动执行」一致）
+        setupCollapsible(binding.tvAgent2SectionHeader, binding.layoutAgent2Content, withArrow = false)
         binding.swAgent2Explain.isChecked = FeatureFlagManager.enableAgent2Explain
         binding.swAgent2Explain.setOnCheckedChangeListener { _, isChecked ->
             FeatureFlagManager.enableAgent2Explain = isChecked

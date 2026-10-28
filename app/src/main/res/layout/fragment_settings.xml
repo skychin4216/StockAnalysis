@@ -319,7 +319,7 @@
             android:id="@+id/tvAgent2SectionHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="▶ Agent2ScoreBridge（产业链卖水人打分）"
+            android:text="Agent2ScoreBridge（产业链卖水人打分）"
             android:textSize="16sp"
             android:textStyle="bold"
             android:padding="8dp"

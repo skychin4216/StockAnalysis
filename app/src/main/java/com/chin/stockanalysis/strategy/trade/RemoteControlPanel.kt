@@ -81,10 +81,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     private var msgPollJob: Job? = null
 
     private var statusTv: TextView? = null
-    private var taskListBox: LinearLayout? = null
     private var syncTv: TextView? = null   // 设备·同步时间文本（2026-09-24 起作为「快捷任务」区标题常驻显示）
-    // 2026-09-22：任务区块从「任务」Tab 回归底部。默认 GONE，只在真有任务时显示。
-    private var taskBlock: ScrollView? = null
 
     // 会话区（对话 / 日志 / 全部 / 任务 —— 四个 Tab 各自一套独立滚动容器）
     private var msgInput: EditText? = null
@@ -166,9 +163,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
          * **「🗑 清空」被挤出屏幕右侧 → 用户反馈"清空控件没有显示"**。
          * 减到 3 个后留白充足，清空稳定可见（这是本次改动的直接目的）。
          *
-         * - 「任务」→ 移出 Tab，改为**底部常驻区块**（`taskBlock`）。注意它**不能直接删**：
-         *   里面有「取消任务」按钮，关系到真金白银的撤单/止损。为不浪费空间，
-         *   该区块**只在真有任务时才显示**（见 `refreshTasks`）。
+         * - 「任务」→ 2026-10-28 用户口径：底部「共 N 个任务（最近）| 中继」区块**整体删除**
+         *   （连同 taskBlock / taskListBox / taskCard / refreshTasks）。提交任务的即时反馈
+         *   改由命令页顶部一行轻量 statusTv 承载。
          * - 「全部」→ 容器保留并照常累积（完整时间线，内部排查用），只是不再显示。
          */
         val TAB_ORDER = listOf(CAT_CHAT, CAT_STOCK, CAT_LOG, CAT_DAEMON_LOG)
@@ -197,7 +194,6 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        refreshTasks()
         startMsgPolling()
     }
 
@@ -454,32 +450,16 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         })
         cmdPage.addView(msgPanel, LinearLayout.LayoutParams(MATCH_PARENT, 0, if (compact) 1f else 2f))
 
-        // ── 任务区块（2026-09-22 从「任务」Tab 回归底部）──
-        // 移出 Tab 的原因见 TAB_ORDER 注释（5 个 Tab 会把行尾「清空」挤出屏幕）。
-        // **不能直接删除** —— 这里有「取消任务」按钮，关系到真金白银的撤单/止损。
-        // 为不白占空间，默认 GONE，**只在真有任务时才显示**（见 refreshTasks）。
+        // ── 2026-10-28 用户口径：底部「任务列表」区块整体删除 ──
+        // 原区块显示「共 N 个任务（最近） | 中继」+ 每个任务的取消按钮，常驻占 92dp。
+        // statusTv 仍被「测试中继连接 / 提交任务 / 拉日志」等反馈复用，改为命令页顶部一行轻量状态。
         statusTv = TextView(context).apply {
-            setPadding(4.dp(), 3.dp(), 4.dp(), 3.dp())
+            setPadding(14.dp(), 1.dp(), 14.dp(), 1.dp())
             textSize = 11f
             setTextColor(0xFF546E7A.toInt())
-            text = "连接中…"
+            text = ""
         }
-        taskListBox = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(6.dp(), 2.dp(), 6.dp(), 4.dp())
-        }
-        taskBlock = ScrollView(context).apply {
-            isFillViewport = true
-            visibility = View.GONE
-            setBackgroundColor(0xFFFAFAFA.toInt())
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(statusTv)
-                addView(taskListBox, LinearLayout.LayoutParams(
-                    MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            }, ViewGroup.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-        cmdPage.addView(taskBlock, LinearLayout.LayoutParams(MATCH_PARENT, 92.dp()))
+        cmdPage.addView(statusTv, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         // 注1：原先这里还有一个独立的深色「日志区」—— 已并入会话区，成为「日志」Tab。
         // 注2：「任务」原收编为 Tab，2026-09-22 因 Tab 行溢出而回归底部，改为按需显示。
@@ -836,7 +816,6 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 statusTv?.text = "✅ 中继已连通 ${j.optString("server", "PC")}"
                 syncTv?.text = syncStatusText()      // 刷新「设备 · 同步时间」
                 Toast.makeText(context, "✅ 中继已连通", Toast.LENGTH_SHORT).show()
-                refreshTasks()
                 startMsgPolling()
             } catch (e: Exception) {
                 statusTv?.text = "❌ 中继连接失败: ${e.message}"
@@ -1846,7 +1825,6 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 if (j.optBoolean("ok", false)) {
                     Toast.makeText(context, "任务已提交: ${j.optString("task_id")}", Toast.LENGTH_SHORT).show()
                     startPolling(j.optString("task_id"))
-                    refreshTasks()
                 } else {
                     statusTv?.text = "❌ ${j.optString("error", "提交失败")}"
                 }
@@ -1856,110 +1834,6 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         }
     }
 
-    private fun refreshTasks() {
-        if (compact) return
-        scope.launch {
-            try {
-                val r = PcBridgeClient.listTasks()
-                val tasks = JSONObject(r).optJSONArray("tasks") ?: JSONArray()
-                taskListBox?.removeAllViews()
-                for (i in 0 until tasks.length()) {
-                    taskListBox?.addView(taskCard(tasks.getJSONObject(i)))
-                }
-                statusTv?.text = "共 ${tasks.length()} 个任务（最近） | 中继"
-                tabCounts[CAT_TASK] = tasks.length()
-                // 2026-09-22：任务区块已移出 Tab、常驻底部 —— **只在真有任务时才占位**，
-                // 平时完全隐藏（不白占 92dp），但「取消任务」在任何时刻都能找到。
-                taskBlock?.visibility = if (tasks.length() > 0) View.VISIBLE else View.GONE
-                renderTabs()
-            } catch (e: Exception) {
-                statusTv?.text = "⚠ 获取任务列表失败: ${e.message}"
-            }
-        }
-    }
-
-    private fun taskCard(t: JSONObject): View {
-        val id = t.optString("id")
-        val state = t.optString("state")
-        val color = when (state) {
-            "success" -> 0xFF2E7D32.toInt()
-            "failed" -> 0xFFC62828.toInt()
-            "running" -> 0xFFEF6C00.toInt()
-            "queued" -> 0xFF1565C0.toInt()
-            else -> 0xFF757575.toInt()
-        }
-        val name = t.optString("name")
-        val type = t.optString("type")
-        val exit = t.optInt("exit_code", 0)
-        // 注：原先这里还会把 `log_tail` 渲染成 3 行预览 —— 与「日志」Tab 内容重复，
-        // 已按需求移除；要看完整日志请点卡片上的「📜 日志」，结果会进「日志」Tab。
-
-        val card = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(10.dp(), 8.dp(), 10.dp(), 8.dp())
-            setBackgroundColor(0xFFF5F5F5.toInt())
-            setOnClickListener { startPolling(id); showLogs(id) }
-        }
-        val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(TextView(context).apply {
-            text = "$name  [$state]"
-            textSize = 13f
-            setTextColor(color)
-            setTypeface(null, Typeface.BOLD)
-            enableCopy()                        // ★ 任务名/状态可复制
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        head.addView(TextView(context).apply {
-            text = if (state == "success") "退出$exit" else if (state == "failed") "失败" else t.optString("created_at", "").takeLast(8)
-            textSize = 11f
-            setTextColor(0xFF90A4AE.toInt())
-            enableCopy()
-        })
-        card.addView(head)
-        card.addView(TextView(context).apply {
-            text = "$type | ${t.optString("finished_at", "运行中").takeLast(8)}"
-            textSize = 10f
-            setTextColor(0xFF90A4AE.toInt())
-            enableCopy()                        // ★ 任务 ID 常在这里，务必可复制
-        })
-        val ops = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        if (state == "running" || state == "queued") {
-            ops.addView(TextView(context).apply {
-                text = "⏹ 取消"
-                textSize = 12f
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
-                setPadding(10.dp(), 4.dp(), 10.dp(), 4.dp())
-                background = rnd(0xFFC62828.toInt(), 4.dp())
-                setOnClickListener {
-                    scope.launch {
-                        PcBridgeClient.cancelTask(taskId = id)
-                        refreshTasks()
-                    }
-                }
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                rightMargin = 6.dp()
-            })
-        }
-        ops.addView(TextView(context).apply {
-            text = "📜 日志"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setPadding(10.dp(), 4.dp(), 10.dp(), 4.dp())
-            background = rnd(0xFF1565C0.toInt(), 4.dp())
-            setOnClickListener { showLogs(id); startPolling(id) }
-        })
-        card.addView(ops, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = 4.dp()
-        })
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, 2.dp(), 0, 2.dp())
-            addView(card)
-        }
-    }
-
-    /** 拉取某任务的完整日志，作为「日志」行并入会话流（`🖥` = PC 端 exe 输出）。 */
     private fun showLogs(taskId: String) {
         scope.launch {
             try {
@@ -1998,7 +1872,6 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     val state = j.optString("state")
                     if (state == "success" || state == "failed" || state == "cancelled") {
                         statusTv?.text = "任务 $taskId 结束: $state"
-                        refreshTasks()
                         break
                     }
                 } catch (_: Exception) {
