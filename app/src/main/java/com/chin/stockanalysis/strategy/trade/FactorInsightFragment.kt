@@ -83,32 +83,22 @@ private data class FactorPack(
     ): View {
         val ctx = requireContext()
         p = QuantUiKit.DARK
+        // 2026-10-29：被「股票详情页」内嵌时（传入代码）—— 透明背景、隐藏输入行，只出因子结果
+        val preset = arguments?.getString(ARG_CODE).orEmpty()
+        val embedded = preset.isNotBlank()
         rootScroll = ScrollView(ctx).apply {
             layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             )
-            setBackgroundColor(Color.parseColor(p.bg))
+            setBackgroundColor(if (embedded) Color.TRANSPARENT else Color.parseColor(p.bg))
             isFillViewport = true
         }
         inner = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(10), dp(10), dp(24))
+            if (embedded) setPadding(0, 0, 0, 0) else setPadding(dp(10), dp(10), dp(10), dp(24))
         }
         rootScroll.addView(inner)
 
-        // 2026-10-28 用户口径：「查看因子」按钮 + 同一行的代码输入框，取消独立标题行与「算因子」按钮
-        val titleRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        titleRow.addView(Button(ctx).apply {
-            text = "查看因子"
-            textSize = 12f
-            // 2026-10-28 用户口径：高度/宽度刚好覆盖文字（对齐 ETF 页控件的紧凑观感）
-            minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
-            setPadding(dp(10), dp(2), dp(10), dp(2))
-            setOnClickListener { calc() }
-        })
         codeEdt = EditText(ctx).apply {
             hint = "代码，如 600188 / sz002156"
             textSize = 13f
@@ -116,8 +106,23 @@ private data class FactorPack(
             setSingleLine()
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
-        titleRow.addView(codeEdt)
-        inner.addView(titleRow)
+        if (!embedded) {
+            // 2026-10-28 用户口径：「查看因子」按钮 + 同一行的代码输入框，取消独立标题行与「算因子」按钮
+            val titleRow = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            titleRow.addView(Button(ctx).apply {
+                text = "查看因子"
+                textSize = 12f
+                // 2026-10-28 用户口径：高度/宽度刚好覆盖文字（对齐 ETF 页控件的紧凑观感）
+                minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
+                setPadding(dp(10), dp(2), dp(10), dp(2))
+                setOnClickListener { calc() }
+            })
+            titleRow.addView(codeEdt)
+            inner.addView(titleRow)
+        }
 
         statusTv = TextView(ctx).apply {
             textSize = 10.5f
@@ -129,15 +134,26 @@ private data class FactorPack(
         tableHost = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         inner.addView(tableHost)
 
-        inner.addView(QuantUiKit.note(
-            ctx, p,
-            "口径：全部用本机日线（daily_snapshot）离线计算，分位=当前值在近 250 日同类值中的百分位。" +
-                "PC 端「🧪 因子」才是 158 因子 IC/ICIR 体检 + LGBM 排序回测（手机算不动，也没必要重复算）。" +
-                "分位 ≥80 标红、≤20 标绿：极端值才是信息，中间值不必看。",
-            textSize = 10f, colorHex = p.tip
-        ))
+        if (!embedded) {
+            inner.addView(QuantUiKit.note(
+                ctx, p,
+                "口径：全部用本机日线（daily_snapshot）离线计算，分位=当前值在近 250 日同类值中的百分位。" +
+                    "PC 端「🧪 因子」才是 158 因子 IC/ICIR 体检 + LGBM 排序回测（手机算不动，也没必要重复算）。" +
+                    "分位 ≥80 标红、≤20 标绿：极端值才是信息，中间值不必看。",
+                textSize = 10f, colorHex = p.tip
+            ))
+        }
 
         statusTv.text = "输入代码后点「查看因子」"
+        // 2026-10-29：支持被「股票详情页」内嵌 —— 传入代码即自动出结果（无需再点「查看因子」）。
+        // 注意 calc() 走 viewLifecycleOwner，必须等 onCreateView 返回后才能调，故 post 到消息队列。
+        if (embedded) {
+            codeEdt.setText(preset)
+            codeEdt.isEnabled = false        // 内嵌场景固定标的，避免误改
+            if (arguments?.getBoolean(ARG_AUTO, true) != false) {
+                rootScroll.post { if (isAdded && view != null) calc() }
+            }
+        }
         return rootScroll
     }
 
@@ -428,5 +444,16 @@ private data class FactorPack(
 
     companion object {
         private const val TAG = "FactorInsight"
+        const val ARG_CODE = "arg_code"
+        const val ARG_AUTO = "arg_auto"
+
+        /** 2026-10-29：供「股票详情页」内嵌 —— 传入代码，进页即自动算并渲染。 */
+        fun newInstance(code: String, autoCalc: Boolean = true): FactorInsightFragment =
+            FactorInsightFragment().apply {
+                arguments = Bundle().apply {
+                    putString(ARG_CODE, code)
+                    putBoolean(ARG_AUTO, autoCalc)
+                }
+            }
     }
 }

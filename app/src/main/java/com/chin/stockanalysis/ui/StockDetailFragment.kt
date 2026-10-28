@@ -31,6 +31,8 @@ import com.chin.stockanalysis.strategy.analysis.MaConvergenceAnalyzer
 import com.chin.stockanalysis.strategy.analysis.TrendPatternEngine
 import com.chin.stockanalysis.strategy.data.InstitutionalRatingProvider
 import com.chin.stockanalysis.strategy.data.MinuteTrendFetcher
+import com.chin.stockanalysis.strategy.data.DividendScanner
+import com.chin.stockanalysis.strategy.trade.FactorInsightFragment
 import com.github.mikephil.charting.charts.CombinedChart
 import com.github.mikephil.charting.components.XAxis
 import com.github.mikephil.charting.components.YAxis
@@ -168,7 +170,7 @@ class StockDetailFragment : Fragment() {
         }
         contentContainer = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(12, 8, 12, 80)
+            setPadding(12, 8, 12, 24)
         }
 
         loadingTv = TextView(requireContext()).apply {
@@ -176,22 +178,68 @@ class StockDetailFragment : Fragment() {
             setPadding(24, 24, 24, 24)
         }
         contentContainer.addView(loadingTv)
+
+        // 2026-10-29 用户口径：详情页「一页全展示」
+        // 所有分区按固定顺序进同一条主滚动流：行情 → 因子 → 股息 → AI → K线，
+        // 进页从上往下依次可见，不再互斥切换、不再需要点按钮才看得到。
+        quoteHost = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+        contentContainer.addView(quoteHost)
+
+        factorHost = FrameLayout(requireContext()).apply {
+            id = View.generateViewId()
+            layoutParams = FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+        }
+        val factorCard = createSectionCard()
+        factorCard.addView(createSectionTitle("🧪 因子画像（分位=近250日百分位）"))
+        factorCard.addView(factorHost)
+        contentContainer.addView(factorCard)
+
+        dividendHost = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+        contentContainer.addView(dividendHost)
+
+        aiQuickHost = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+        contentContainer.addView(aiQuickHost)
+
+        // 🧠 体系三周期深度分析（进页自动跑，原地渲染）
+        val aiResultCard = createSectionCard()
+        aiResultCard.addView(createSectionTitle("🧠 体系三周期深度分析（进页自动）"))
+        aiResultCard.addView(aiResultContainer)
+        contentContainer.addView(aiResultCard)
+
+        // 📈 K线走势 + 机构评级 + 基金持仓
+        val klineCard = createSectionCard()
+        klineCard.addView(createSectionTitle("📈 K线走势 / 机构评级 / 基金持仓"))
+        klineCard.addView(aiDetailContainer)
+        contentContainer.addView(klineCard)
+
         contentScrollView.addView(contentContainer)
         root.addView(contentScrollView)
+        root.addView(aiBtnRow)                        // 底部常驻「💬 向AI追问」
 
         // 加载数据
         loadDetailData()
         loadMarketRisk()
+        buildDividendSection()
 
-        // 2026-10-28 用户口径：
-        // ① 进页即展开 AI 区，并**自动**执行「体系深度分析」（原「🤖 深度分析」按钮的行为合并进来）
-        // ② 不再拦截返回键 —— 按返回直接退出详情页（原来要先收 AI 结果、再收 AI 区才退）
+        // 因子片段内嵌：进页即自动算并渲染（传入固定代码，不再需要「查看因子」按钮）
+        root.post {
+            if (!isAdded || view == null) return@post
+            val fm = childFragmentManager
+            if (fm.findFragmentById(factorHost.id) == null) {
+                fm.beginTransaction()
+                    .replace(factorHost.id, FactorInsightFragment.newInstance(stockCode))
+                    .commitAllowingStateLoss()
+            }
+        }
+
+        // 2026-10-29：K线 + 机构评级一律进页加载（一页全展示，不再依赖展开开关）
+        if (aiDetailContainer.childCount == 0) {
+            loadKlineAndRatings()
+        }
+
+        // 2026-10-28 用户口径：进页即**自动**执行「体系深度分析」（原「🤖 深度分析」按钮的行为合并进来）
         if (autoExpandAi) {
             aiExpanded = true
-            aiDetailScrollView.visibility = View.VISIBLE
-            if (aiDetailContainer.childCount == 0) {
-                loadKlineAndRatings()
-            }
             root.postDelayed({ runPeriodDeepAnalysis() }, 300L)
         }
 
@@ -396,48 +444,44 @@ class StockDetailFragment : Fragment() {
     private var aiExpanded = false
     private var aiContentAdded = false
     private lateinit var aiDetailContainer: LinearLayout  // K线+机构评级
-    private lateinit var aiDetailScrollView: ScrollView   // K线+机构评级的滚动容器
+    private lateinit var aiDetailScrollView: View          // 2026-10-29：改为容器本身（不再独占整屏）
     private lateinit var aiResultContainer: LinearLayout   // AI Agent 分析结果
-    private lateinit var aiResultScrollView: ScrollView     // AI 结果的滚动容器
+    private lateinit var aiResultScrollView: View           // 同上
+    private lateinit var aiBtnRow: LinearLayout             // 底部「向AI追问」按钮行（常驻 root 底部）
+
+    // ── 2026-10-29 一页全展示：主滚动流固定分区顺序 行情 → 因子 → 股息 → AI → K线 ──
+    private lateinit var quoteHost: LinearLayout     // 行情/板块/相似/新闻
+    private lateinit var factorHost: FrameLayout     // 因子画像（内嵌 FactorInsightFragment）
+    private lateinit var dividendHost: LinearLayout  // 股息/高息属性
+    private lateinit var aiQuickHost: LinearLayout   // AI 综合分析
 
     private fun buildAiAnalysisSection() {
-        // 容器 1：K线走势 + 机构评级（外层 ScrollView 确保可以滚动）
-        aiDetailScrollView = ScrollView(requireContext()).apply {
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f)
-            visibility = View.GONE
-            tag = "aiDetailScrollView"
-            isVerticalScrollBarEnabled = true
-        }
-        aiDetailContainer = LinearLayout(requireContext()).apply {
+        // 2026-10-29 用户口径：详情页「一页全展示」—— K线/机构评级、AI 分析结果不再各自独占整屏
+        // （原来是三个 weight=1f 的 ScrollView 互斥切换，必须点按钮才看得到），
+        // 现在都并入主滚动流 contentContainer，进页从上往下依次可见：行情 → 因子 → 股息 → AI → K线。
+        val ctx = requireContext()
+        aiDetailContainer = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(12, 0, 12, 8)
+            setPadding(0, 0, 0, 8)
             tag = "aiDetailContainer"
         }
-        aiDetailScrollView.addView(aiDetailContainer)
-        root.addView(aiDetailScrollView)
+        aiDetailScrollView = aiDetailContainer
 
-        // 容器 2：AI Agent 分析结果（用户点击「运行AI分析」后显示，替换容器1）
-        // 外层 ScrollView 确保长文本可以滚动
-        aiResultScrollView = ScrollView(requireContext()).apply {
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f)
-            visibility = View.GONE
-            tag = "aiResultScrollView"
-            isVerticalScrollBarEnabled = true
-        }
-        aiResultContainer = LinearLayout(requireContext()).apply {
+        aiResultContainer = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(12, 0, 12, 8)
+            setPadding(0, 0, 0, 8)
             tag = "aiResultContainer"
         }
-        aiResultScrollView.addView(aiResultContainer)
-        root.addView(aiResultScrollView)
+        aiResultScrollView = aiResultContainer
 
         // 底部按钮行：仅保留「💬 向AI追问」
         // 2026-10-28 用户口径：原「🤖 深度分析」按钮删除 —— 同一套体系深度分析改为进页自动执行
         val btnRow = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(0, 4, 0, 4)
+            setPadding(0, 6, 0, 6)
+            setBackgroundColor(Color.WHITE)
+            elevation = 3f
             tag = "aiBtnRow"
         }
         btnRow.addView(Button(requireContext()).apply {
@@ -461,7 +505,54 @@ class StockDetailFragment : Fragment() {
                 }
             }
         })
-        root.addView(btnRow)
+        // 2026-10-29：按钮行不在此挂载，由 onCreateView 统一 add 到 root 底部（常驻，页面滚动不动）
+        aiBtnRow = btnRow
+    }
+
+    /** 💰 股息 / 高息属性（2026-10-29 新增：一页全展示的「股息」分区） */
+    private fun buildDividendSection() {
+        val card = createSectionCard()
+        card.addView(createSectionTitle("💰 股息 / 高息属性"))
+        val tv = TextView(requireContext()).apply {
+            text = "⏳ 股息数据载入中..."
+            textSize = 11f; setTextColor(Color.parseColor("#999999"))
+            setPadding(4, 2, 4, 2)
+        }
+        card.addView(tv)
+        dividendHost.addView(card)
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val bare = stockCode.takeLast(6)
+                val sector = DividendScanner.sectorOf(bare)
+                var price = initialPrice
+                if (price <= 0.0) {
+                    price = StockDatabase.getInstance(requireContext())
+                        .dailySnapshotDao().getByCode(stockCode, 5)
+                        .maxByOrNull { it.date }?.close ?: 0.0
+                }
+                val yld = if (price > 0) DividendScanner.yieldOf(requireContext(), bare, price) else null
+                val lines = mutableListOf<String>()
+                lines.add("高息池: " + (sector?.let { "是 · $it（周期/高息池）" } ?: "否（不在股息池）"))
+                lines.add("股息率: " + (yld?.let { String.format("%.2f%%", it) } ?: "—（无近一年派息或数据缺失）"))
+                lines.add(when {
+                    yld == null -> "🟡 无派息记录：不适用分红填权逻辑，按趋势/题材口径交易"
+                    yld >= 5.0 -> "🔴 高息（≥5%）：类债属性强，跌下来是机会，可股息+价差双吃"
+                    yld >= 3.0 -> "🟠 中高息（3~5%）：可做防守仓位，注意填权/贴权（docs/分红填权贴权统计.md）"
+                    else -> "🟢 低息（<3%）：股息不构成安全垫，按趋势口径交易"
+                })
+                withContext(Dispatchers.Main) {
+                    tv.text = lines.joinToString("\n")
+                    tv.setTextColor(Color.parseColor("#333333"))
+                    tv.setLineSpacing(3f, 1f)
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    tv.text = "股息数据载入失败: ${e.message}"
+                    tv.setTextColor(Color.parseColor("#C62828"))
+                }
+            }
+        }
     }
 
     /** 构建真正的 K 线图表（CombinedChart = K线 + 均线 + 坐标轴） */
@@ -2126,10 +2217,7 @@ class StockDetailFragment : Fragment() {
             textSize = 9f; setTextColor(Color.parseColor("#999999"))
         })
         aiResultContainer.addView(loadingRow)
-        // 切换 view：隐藏主内容，显示AI结果
-        aiDetailScrollView.visibility = View.GONE
-        contentScrollView.visibility = View.GONE
-        aiResultScrollView.visibility = View.VISIBLE
+        // 2026-10-29：不再互斥切换（原隐藏行情/K线、独占整屏），AI 结果就地在主滚动流里渲染
 
         aiAnalysisJob = lifecycleScope.launch(Dispatchers.IO) {
             val appCtx = requireContext().applicationContext
@@ -2157,25 +2245,12 @@ class StockDetailFragment : Fragment() {
                     gravity = Gravity.CENTER
                     setPadding(0, 2, 0, 2)
                 })
-                // 底部按钮行：返回 + 加仓/减仓/清仓 同一行
+                // 底部按钮行：加仓/减仓/清仓（2026-10-29 去掉「◀ 返回K线」——一页全展示无需返回）
                 val bottomRow = LinearLayout(requireContext()).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER
                     setPadding(0, 4, 0, 2)
                 }
-                // 返回按钮
-                bottomRow.addView(Button(requireContext()).apply {
-                    text = "◀ 返回K线"
-                    textSize = 9f; setTextColor(Color.WHITE)
-                    setBackgroundColor(Color.parseColor("#757575"))
-                    setPadding(10, 4, 10, 4)
-                    minimumHeight = 0; minHeight = 0
-                    setOnClickListener {
-                        aiResultScrollView.visibility = View.GONE
-                        contentScrollView.visibility = View.VISIBLE
-                        aiDetailScrollView.visibility = View.VISIBLE
-                    }
-                })
                 // 操作按钮（跳转 AI 对话闭环：将加仓/减仓/清仓指令发给 AI 执行）
                 val recommendation = result.recommendation
                 if (recommendation != null) {
@@ -2360,7 +2435,7 @@ class StockDetailFragment : Fragment() {
             count++
         }
         card.addView(grid)
-        contentContainer.addView(card)
+        quoteHost.addView(card)
     }
 
     /** 所属板块区域（含趋势 + 热度 + 资金流向） */
@@ -2473,7 +2548,7 @@ class StockDetailFragment : Fragment() {
             }
         }
 
-        contentContainer.addView(card)
+        quoteHost.addView(card)
     }
 
     /** 相似股票区域 */
@@ -2525,7 +2600,7 @@ class StockDetailFragment : Fragment() {
         }
 
         card.addView(listLayout)
-        contentContainer.addView(card)
+        quoteHost.addView(card)
     }
 
     /** 新闻因子区域 */
@@ -2571,7 +2646,7 @@ class StockDetailFragment : Fragment() {
             card.addView(newsRow)
         }
 
-        contentContainer.addView(card)
+        quoteHost.addView(card)
     }
 
     /** AI 综合分析区域 — 自动调用 DeepSeek 快速分析 */
@@ -2605,7 +2680,7 @@ class StockDetailFragment : Fragment() {
         }
         card.addView(resultLabel)
 
-        contentContainer.addView(card)
+        aiQuickHost.addView(card)
 
         // 自动触发 DeepSeek 快速分析
         lifecycleScope.launch(Dispatchers.IO) {
