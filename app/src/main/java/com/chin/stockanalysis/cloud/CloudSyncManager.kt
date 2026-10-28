@@ -166,18 +166,15 @@ class CloudSyncManager(private val context: Context) {
             put("data_scope", "today:$today")
         })
 
-        root.put("strategy_trade_orders", queryOrders(today))
-        root.put("t_trade_records", queryTTrades(today))
-        root.put("strategy_trade_backtests", queryBacktests(today))
-        root.put("daily_period_result", queryDailyPeriods(today))
-        root.put("strategy_trade_fitting_params", queryFittingParams(today))
-        root.put("t_trade_recommendations", queryTTradeRecommendations(today))
-        root.put("real_positions", queryRealPositions())
-        root.put("period_holding_profit", queryHoldingProfit(today))
-        root.put("sector_daily_records", querySectorDailyRecords(today))
-        // 2026-10-23：同步 自选/AI精选 视图到 PC —— 上传这两张表供 PC 端镜像统一自选/AI精选页
-        root.put("ai_selected_stock", queryAiSelectedStock())
-        root.put("user_watchlist", queryUserWatchlist())
+        // ★ 2026-10-28 用户口径：上传包收窄为「值得和 PC 端做差异对比」的 5 张表（第 6 项
+        //   高股息自算走 uploadDividendApk 单独上行，不塞进 zip）。
+        //   判定标准：PC 侧真有消费方、且能与 PC 选股/高股息操盘对比；
+        //   其余（自选股、板块日记录、持仓盈亏、周期结果、做T推荐、APK拟合参数）PC 无消费方，不再上传。
+        root.put("strategy_trade_orders", queryOrders(today))          // APK 选股 → 对比 PC 选股
+        root.put("t_trade_records", queryTTrades(today))               // 做T买卖点 → 对比做T效果
+        root.put("strategy_trade_backtests", queryBacktests(today))    // 回测 → 对比参数优劣
+        root.put("ai_selected_stock", queryAiSelectedStock())          // AI 精选 → 对比 PC 精华池
+        root.put("real_positions", queryRealPositions())               // 实仓持仓（必备）
 
         // ZIP 压缩
         val baos = ByteArrayOutputStream()

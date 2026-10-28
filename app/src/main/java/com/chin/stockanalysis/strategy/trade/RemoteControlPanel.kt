@@ -241,6 +241,47 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             cfgBox.addView(headRow)
         root.addView(cfgBox)
 
+        // ── 2026-10-28 用户口径：远程页拆成两页 ──
+        //   ①「命令与功能」= 快捷任务 + 风控闸门 + 会话区（原全部内容）
+        //   ②「同步」    = PC→APK 各数据包下载 + APK→PC 对比包上传（原来散落在工作台各页的「☁ 云同步」统一收口到这里）
+        val cmdPage = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val syncPage = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        val pageBar = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(12.dp(), 6.dp(), 12.dp(), 6.dp())
+            setBackgroundColor(0xFFF3E5F5.toInt())
+        }
+        val switchCmd = TextView(context).apply {
+            text = "⚡ 命令与功能"; textSize = 12.5f; gravity = Gravity.CENTER
+            setPadding(14.dp(), 5.dp(), 14.dp(), 5.dp())
+        }
+        val switchSync = TextView(context).apply {
+            text = "📥 同步"; textSize = 12.5f; gravity = Gravity.CENTER
+            setPadding(14.dp(), 5.dp(), 14.dp(), 5.dp())
+        }
+        fun applyPage(cmd: Boolean) {
+            cmdPage.visibility = if (cmd) View.VISIBLE else View.GONE
+            syncPage.visibility = if (cmd) View.GONE else View.VISIBLE
+            switchCmd.background = rnd(if (cmd) 0xFF4527A0.toInt() else 0xFFDDDDDD.toInt(), 12.dp())
+            switchCmd.setTextColor(if (cmd) Color.WHITE else 0xFF4527A0.toInt())
+            switchSync.background = rnd(if (cmd) 0xFFDDDDDD.toInt() else 0xFF4527A0.toInt(), 12.dp())
+            switchSync.setTextColor(if (cmd) 0xFF4527A0.toInt() else Color.WHITE)
+        }
+        switchCmd.setOnClickListener { applyPage(true) }
+        switchSync.setOnClickListener { applyPage(false) }
+        pageBar.addView(switchCmd, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = 8.dp() })
+        pageBar.addView(switchSync, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        applyPage(true)
+        root.addView(pageBar, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(cmdPage, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        root.addView(syncPage, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        syncPage.addView(buildSyncPage())
+
         // ── 快捷任务按钮 ──
         val quick = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -271,12 +312,12 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             "📥 同步APK持仓" to "holdings.sync",
             "🎯 生成做T计划" to "tplan.batch",
         )) { submit(it) })
-        root.addView(quick)
+        cmdPage.addView(quick)
 
         // ── 🛡 交易风控闸门（2026-09-26 用户需求）──
         //    单一事实源在 PC（data/trade_guard.json，smalltools/_trade_guard.py），
         //    这里只是遥控器：改完保存即写 PC，PC/APK 执行层下次读取即生效。
-        root.addView(buildGuardBox())
+        cmdPage.addView(buildGuardBox())
 
         // ── 💬 会话区（微信/QQ 气泡式：对话记录 + PC 端 exe 日志；输入框在下方） ──
         val msgPanel = LinearLayout(context).apply {
@@ -405,7 +446,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         msgPanel.addView(inputRow, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             topMargin = 6.dp()
         })
-        root.addView(msgPanel, LinearLayout.LayoutParams(MATCH_PARENT, 0, if (compact) 1f else 2f))
+        cmdPage.addView(msgPanel, LinearLayout.LayoutParams(MATCH_PARENT, 0, if (compact) 1f else 2f))
 
         // ── 任务区块（2026-09-22 从「任务」Tab 回归底部）──
         // 移出 Tab 的原因见 TAB_ORDER 注释（5 个 Tab 会把行尾「清空」挤出屏幕）。
@@ -432,11 +473,149 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             }, ViewGroup.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        root.addView(taskBlock, LinearLayout.LayoutParams(MATCH_PARENT, 92.dp()))
+        cmdPage.addView(taskBlock, LinearLayout.LayoutParams(MATCH_PARENT, 92.dp()))
 
         // 注1：原先这里还有一个独立的深色「日志区」—— 已并入会话区，成为「日志」Tab。
         // 注2：「任务」原收编为 Tab，2026-09-22 因 Tab 行溢出而回归底部，改为按需显示。
         return root
+    }
+
+    /**
+     * 📥 同步中心（2026-10-28 用户口径）。
+     *
+     * 背景：原来「☁ 云同步」按钮散落在工作台选股页/持仓页、复盘页、股息页，
+     * 用户觉得乱。现在统一收到远程页第 2 页：
+     * - **PC → APK**：各数据包一键下载（选股候选/复盘/统计/高股息/参数/行情库/抄底宇宙/量化持仓）
+     * - **APK → PC**：只上传值得做对比的 6 类（选股、做T、持仓、回测、AI精选、高股息自算）
+     */
+    private fun buildSyncPage(): View {
+        val ctx = context
+        val cloud = com.chin.stockanalysis.cloud.CloudSyncManager(ctx)
+        val cfg = cloud.loadConfig()
+        val ok = cloud.isConfigured(cfg)
+        val sv = ScrollView(ctx).apply {
+            isFillViewport = true
+            setBackgroundColor(0xFFF2F3F5.toInt())
+        }
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12.dp(), 8.dp(), 12.dp(), 16.dp())
+        }
+        sv.addView(box, ViewGroup.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val hint = TextView(ctx).apply {
+            text = if (ok) "同步中心：下载 PC 数据后，到对应页面查看（复盘 / 统计 / 股息 / 持仓）"
+            else "⚠️ 云同步未配置：请到 设置 → 云端同步 填写 COS 参数"
+            textSize = 11.5f
+            setTextColor(if (ok) 0xFF546E7A.toInt() else 0xFFC62828.toInt())
+            setPadding(0, 0, 0, 8.dp())
+        }
+        box.addView(hint)
+
+        fun section(t: String) {
+            box.addView(TextView(ctx).apply {
+                text = t; textSize = 13f; setTypeface(null, Typeface.BOLD)
+                setTextColor(0xFF1E88E5.toInt())
+                setPadding(0, 12.dp(), 0, 4.dp())
+            })
+        }
+
+        fun fmtMtime(name: String?): String {
+            if (name == null) return ""
+            val f = java.io.File(ctx.filesDir, name)
+            if (!f.exists() || f.length() == 0L) return "未同步"
+            return "上次 " + SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(f.lastModified()))
+        }
+
+        fun row(label: String, note: String, btnText: String, file: String? = null,
+                run: suspend () -> Result<String>) {
+            val card = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(10.dp(), 8.dp(), 10.dp(), 8.dp())
+                setBackgroundColor(Color.WHITE)
+                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { bottomMargin = 6.dp() }
+            }
+            val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            col.addView(TextView(ctx).apply {
+                text = label; textSize = 12.5f; setTypeface(null, Typeface.BOLD)
+                setTextColor(0xFF212121.toInt())
+            })
+            col.addView(TextView(ctx).apply {
+                text = note; textSize = 10.5f; setTextColor(0xFF757575.toInt())
+            })
+            val timeTv = TextView(ctx).apply {
+                text = fmtMtime(file); textSize = 10f; setTextColor(0xFF9E9E9E.toInt())
+            }
+            col.addView(timeTv)
+            card.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val btn = TextView(ctx).apply {
+                text = btnText; textSize = 12f; gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setPadding(14.dp(), 6.dp(), 14.dp(), 6.dp())
+                background = rnd(0xFF2E7D32.toInt(), 8.dp())
+            }
+            btn.setOnClickListener {
+                if (!ok) {
+                    Toast.makeText(ctx, "云同步未配置（设置 → 云端同步）", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                btn.isEnabled = false
+                btn.text = "…"
+                hint.text = "$label：执行中…"
+                scope.launch {
+                    val r = runCatching { run() }.getOrElse { Result.failure(it) }
+                    btn.isEnabled = true
+                    btn.text = btnText
+                    val msg = r.getOrNull() ?: (r.exceptionOrNull()?.message ?: "失败")
+                    hint.text = "$label：${if (r.isSuccess) "✅ " else "❌ "}${msg}".take(160)
+                    if (r.isSuccess) timeTv.text = fmtMtime(file)
+                    Log.i(TAG, "同步 $label → $msg")
+                }
+            }
+            card.addView(btn)
+            box.addView(card)
+        }
+
+        section("PC → APK（下载）")
+        row("PC 选股候选", "candidates → 量化精选页比对", "下载", "pc_candidates.json") {
+            cloud.downloadCandidates(cfg)
+        }
+        row("复盘包 + 历史", "review_latest / review_history → 复盘页", "下载", "review_latest.json") {
+            val a = cloud.downloadReview(cfg)
+            if (a.isSuccess) cloud.downloadReviewHistory(cfg) else a
+        }
+        row("工作台统计", "workbench_stats → 统计页", "下载", "workbench_stats.json") {
+            cloud.downloadWorkbenchStats(cfg)
+        }
+        row("高股息扫描", "dividend_watch → 股息页", "下载", "dividend_watch.json") {
+            cloud.downloadDividend(cfg)
+        }
+        row("拟合参数", "backtest_params → 导入并立即生效", "下载", "cloud_backtest_params.json") {
+            cloud.downloadParams(cfg)
+        }
+        row("行情库", "daily_snapshot → 导入 Room（较慢）", "下载", "kline_store.db") {
+            cloud.downloadMarketDb(cfg)
+        }
+        row("抄底宇宙", "dip_universe_cache → 抄底页", "下载", "dip_universe_cache.json") {
+            cloud.downloadDipUniverse(cfg)
+        }
+        row("PC 自动量化持仓", "quant_auto → 账户管理（工作台持仓页同步钮也做这件事）", "下载") {
+            cloud.downloadQuantHoldings(cfg)
+        }
+
+        section("APK → PC（对比包）")
+        row("上传对比包", "选股 / 做T / 回测 / AI精选 / 持仓（5 张表）", "上传") {
+            cloud.uploadData(cfg, force = true)
+        }
+        row("高股息自算结果", "dividend_apk → 与 PC 高股息操盘做差异对比", "上传", "dividend_local.json") {
+            val f = java.io.File(ctx.filesDir, "dividend_local.json")
+            if (!f.exists() || f.length() == 0L)
+                Result.failure(IllegalStateException("本机还没生成：先到股息页点 ⟳ 刷新"))
+            else cloud.uploadDividendApk(cfg, f.readText())
+        }
+        return sv
     }
 
     /**

@@ -47,7 +47,7 @@ import java.util.Locale
  */
 class EtfHoldingsFragment : Fragment() {
 
-    private var onlyMain = false
+    private var onlyMain = true             // 2026-10-28 用户口径：ETF 页默认打开「仅主板」
     private var tabMode = 0                    // 0=持仓成分 1=可埋伏
     private var searchActive = false
     private var searchQuery = ""
@@ -97,7 +97,7 @@ class EtfHoldingsFragment : Fragment() {
             setPadding(0, 0, 0, dp(6))
         }
         val mb = Switch(ctx).apply {
-            text = "仅主板"; textSize = 11f; isChecked = false
+            text = "仅主板"; textSize = 11f; isChecked = onlyMain
             setOnCheckedChangeListener { _, c -> onlyMain = c; renderContent() }
         }
         dateTv = TextView(ctx).apply {

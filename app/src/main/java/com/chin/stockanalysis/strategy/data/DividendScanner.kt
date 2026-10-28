@@ -443,7 +443,9 @@ object DividendScanner {
             val bars = bars(ctx, fullCode(h.bare))
             val price = if (h.price0 > 0) h.price0
             else (bars.lastOrNull()?.close ?: 0.0)
-            if (price <= 0 || h.qty <= 0) continue
+            // 2026-10-28：NaN/Inf 也要挡掉（`NaN <= 0` 为 false，会穿透到 JSONObject.put 抛
+            // "Forbidden numeric value: NaN"，用户侧表现为「分红操盘计算失败」）
+            if (price.isNaN() || price.isInfinite() || price <= 0 || h.qty <= 0) continue
             val priceSrc = if (h.price0 > 0) "持仓现价" else "日线收盘"
 
             val recs = divs[h.bare] ?: emptyList()
@@ -468,7 +470,9 @@ object DividendScanner {
             val needLots = (targetLots - holdLots).coerceAtLeast(0)
 
             // ── 做T方案（小仓优先提示）──
-            val amp20 = amp20Of(bars)
+            // 2026-10-28：振幅可能因脏日线（high/low/close 为 NaN 或 0）算出 NaN，统一归零，
+            // 避免 JSONObject.put 抛 "Forbidden numeric value: NaN"。
+            val amp20 = amp20Of(bars).let { if (it.isNaN() || it.isInfinite()) 0.0 else it }
             val tLow = if (amp20 > 0) price * (1 - amp20 / 200.0) else price * 0.99
             val tHigh = if (amp20 > 0) price * (1 + amp20 / 200.0) else price * 1.01
             val tQty = (((h.qty / 3) / 100) * 100).coerceAtLeast(100)

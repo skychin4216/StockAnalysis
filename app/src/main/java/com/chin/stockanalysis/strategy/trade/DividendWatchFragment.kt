@@ -83,11 +83,8 @@ class DividendWatchFragment : Fragment() {
             textSize = 12f
             setOnClickListener { scanLocal() }
         })
-        titleRow.addView(Button(ctx).apply {
-            text = "☁ 云同步"
-            textSize = 12f
-            setOnClickListener { uploadToCloud() }
-        })
+        // 2026-10-28 用户口径：上传入口统一收到「远程 → 📥 同步 → 高股息自算结果」，
+        // 本页不再放云同步钮（uploadToCloud() 保留供复用）。
         // 2026-10-28：选中之后怎么操盘 —— 分红日程/红利税/除权跳空/填权概率/做T摊薄
         titleRow.addView(Button(ctx).apply {
             text = "🧧 分红操盘"
@@ -223,7 +220,10 @@ class DividendWatchFragment : Fragment() {
                 val d = DividendScanner.holdPlan(ctx, holds, cap)
                 renderHold(d)
             } catch (e: Exception) {
-                statusTv.text = "分红操盘计算失败：${e.message}"
+                // 2026-10-28：原先只显示 e.message（用户侧看到「conversion='/'」无从定位），
+                // 这里把完整堆栈打进 logcat，并在状态行带上异常类型。
+                android.util.Log.e("DividendWatch", "分红操盘计算失败", e)
+                statusTv.text = "分红操盘计算失败：${e.javaClass.simpleName}: ${e.message?.take(200)}"
             }
         }
     }

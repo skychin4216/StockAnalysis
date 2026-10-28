@@ -105,11 +105,8 @@ class ReviewFragment : Fragment() {
             textSize = 12f
             setOnClickListener { refresh() }
         })
-        titleRow.addView(Button(ctx).apply {
-            text = "☁ 云同步"
-            textSize = 12f
-            setOnClickListener { cloudSync() }
-        })
+        // 2026-10-28 用户口径：工作台不再放云同步按钮 —— 复盘包下载统一走「远程 → 📥 同步 → 复盘包 + 历史」。
+        // cloudSync() 保留供远程页/内部复用。
         inner.addView(titleRow)
 
         statusTv = TextView(ctx).apply {

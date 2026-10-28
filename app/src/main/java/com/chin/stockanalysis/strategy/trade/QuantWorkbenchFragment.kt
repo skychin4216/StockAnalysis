@@ -1925,7 +1925,9 @@ class QuantWorkbenchFragment : Fragment() {
         ))
         // 2026-10-20：为各子页创建独立公共参数条（视图独立，共享 QuantWorkbenchState）。
         // 尾部第4按钮按页面差异化：选股/持仓=☁同步；做T/解套/抄底/SSA=信号(跳持仓/信号页)；回测=无；统计/通知=无参数条。
-        selectParamsBar = buildParamsBar({ runSelectionRefresh() }, TrailingBtn.SYNC)
+        // 2026-10-28 用户口径：全工作台只保留「持仓页」一颗「☁ 同步」（PC持仓→账户管理 + APK对比包→PC），
+        // 选股页不再放同步钮；参数/候选等下载统一到 远程 → 📥 同步 页。
+        selectParamsBar = buildParamsBar({ runSelectionRefresh() }, TrailingBtn.NONE)
         tradeParamsBar = buildParamsBar({ refreshPageByTag("ttrade_overview") }, TrailingBtn.SIGNAL)
         unwindParamsBar = buildParamsBar({ refreshPageByTag("unwind_overview") }, TrailingBtn.SIGNAL)
         backtestParamsBar = buildParamsBar({ refreshPageByTag("backtest") }, TrailingBtn.NONE)
@@ -2040,20 +2042,16 @@ class QuantWorkbenchFragment : Fragment() {
                 pcCount == 0 -> "持仓→pc精选 无新数据"
                 else -> "持仓→pc精选 刷新失败(本地无 pc_refined.json？)"
             }
-            // ③ 云双向同步：APK 持仓/参数 推上 COS，并从 COS 拉回 PC 参数/精选/持仓
+            // ③ 云同步（2026-10-28 用户口径收窄）：工作台只保留两件事 ——
+            //    ① APK 对比包（选股/做T/持仓/回测/AI精选）上传 PC
+            //    ② PC 自动量化持仓拉回「账户管理」
+            //    参数/候选/复盘/统计/股息等下载统一收口到「远程 → 📥 同步」页，工作台不再各自弹云同步。
             val cloudPart = try {
                 val mgr = com.chin.stockanalysis.cloud.CloudSyncManager(ctx)
                 val ccfg = mgr.loadConfig()
                 val up = mgr.uploadData(ccfg, force = true) {}
-                val dpar = mgr.downloadParams(ccfg) {}
                 val dq = mgr.downloadQuantHoldings(ccfg) {}
-                val dc = mgr.downloadCandidates(ccfg) {}
-                // 2026-10-12：把云端下载的 PC 候选真正消费进 pc精选(quant_auto) 账户（修复「点同步 PC精选 不更新」）
-                val pcCand = if (dc.isSuccess) {
-                    try { com.chin.stockanalysis.strategy.trade.SimulatedPickEngine.consumePcCandidatesFile(ctx) } catch (_: Exception) { -1 }
-                } else -1
-                val okN = listOf(dpar, dq, dc).count { it.isSuccess }
-                "云同步 上传${if (up.isSuccess) "✓" else "✗"} 拉取$okN/3" + if (pcCand > 0) " · pc精选+$pcCand" else ""
+                "云同步 上传${if (up.isSuccess) "✓" else "✗"} · PC持仓${if (dq.isSuccess) "✓" else "✗"}"
             } catch (e: Exception) { "云同步失败: ${e.message?.take(24)}" }
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                 Toast.makeText(ctx,

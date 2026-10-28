@@ -80,23 +80,16 @@ class FactorInsightFragment : Fragment() {
         }
         rootScroll.addView(inner)
 
+        // 2026-10-28 用户口径：「查看因子」按钮 + 同一行的代码输入框，取消独立标题行与「算因子」按钮
         val titleRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        titleRow.addView(TextView(ctx).apply {
-            text = "🧪 因子 · 单票画像"
-            textSize = 15f
-            setTextColor(Color.parseColor(p.title))
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        titleRow.addView(Button(ctx).apply {
+            text = "查看因子"
+            textSize = 12f
+            setOnClickListener { calc() }
         })
-        inner.addView(titleRow)
-
-        val inputRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
         codeEdt = EditText(ctx).apply {
             hint = "代码，如 600188 / sz002156"
             textSize = 13f
@@ -104,13 +97,8 @@ class FactorInsightFragment : Fragment() {
             setSingleLine()
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
-        inputRow.addView(codeEdt)
-        inputRow.addView(Button(ctx).apply {
-            text = "📊 算因子"
-            textSize = 12f
-            setOnClickListener { calc() }
-        })
-        inner.addView(inputRow)
+        titleRow.addView(codeEdt)
+        inner.addView(titleRow)
 
         statusTv = TextView(ctx).apply {
             textSize = 10.5f
@@ -130,7 +118,7 @@ class FactorInsightFragment : Fragment() {
             textSize = 10f, colorHex = p.tip
         ))
 
-        statusTv.text = "输入代码后点「📊 算因子」"
+        statusTv.text = "输入代码后点「查看因子」"
         return rootScroll
     }
 

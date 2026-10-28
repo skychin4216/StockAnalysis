@@ -574,21 +574,44 @@ object DailyRhythmEngine {
                 (listOf("方向", "强度", "板块", "板块均涨", "结论", "判定时间") to rowsA)
         }
 
-        // b. 当日选股
+        // b. 当日选股（2026-10-28 用户口径：改成与 c 段「近5日」一致的逐票明细格式，
+        //    并新增「入选时间」列写具体时分；原「来源/周期/数量/标的」聚合表不再使用）
         val rowsB = mutableListOf<List<String>>()
+        val entryB = linkedMapOf<String, Pair<String, Double?>>()   // code -> (入选时间 HH:mm, 入选价)
         for (rec in intel) {
             val picks = runCatching { JSONArray(rec.picksJson) }.getOrNull() ?: continue
             if (picks.length() == 0) continue
-            val names = (0 until picks.length()).mapNotNull { picks.optJSONObject(it)?.optString("name") }
-            rowsB += listOf("情报候选", rec.slot, picks.length().toString(), names.joinToString("、"))
+            val hhmm = if (rec.createdAt.length >= 16) rec.createdAt.substring(11, 16) else ""
+            for (i in 0 until picks.length()) {
+                val o = picks.optJSONObject(i) ?: continue
+                val code = o.optString("secid")
+                if (code.isBlank() || code in entryB) continue
+                val p = o.optDouble("price", Double.NaN)
+                entryB[code] = hhmm to (if (p.isNaN()) null else p)
+            }
         }
-        db.pushRecordDao().ofDate(today).filter { it.kind != "intel" }.forEach { r ->
-            rowsB += listOf("推送/${r.slot}", r.kind, r.codes.split(",").filter { it.isNotBlank() }.size.toString(),
-                r.title.take(30))
+        for (r in db.pushRecordDao().ofDate(today).filter { it.kind != "intel" }) {
+            val hhmm = if (r.createdAt.length >= 16) r.createdAt.substring(11, 16) else ""
+            for (code in r.codes.split(",").filter { it.isNotBlank() }) {
+                if (code !in entryB) entryB[code] = hhmm to null
+            }
+        }
+        if (entryB.isNotEmpty()) {
+            val qsB = runCatching {
+                GlobalMarketCollector.fetchAQuotes(entryB.keys.toList())
+            }.getOrElse { emptyMap() }
+            for ((code, meta) in entryB) {
+                val q = qsB[code]
+                val base = meta.second
+                val cur = q?.price
+                val ret = if (base != null && base != 0.0 && cur != null) (cur / base - 1) * 100 else null
+                rowsB += listOf(q?.name ?: code, code.removePrefix("sh").removePrefix("sz"),
+                    today, meta.first, fmt(base), fmt(cur), fmtPct(ret), fmtPct(q?.pct))
+            }
         }
         if (rowsB.isNotEmpty()) {
-            sections += "b. 当日选股复盘（情报 / 主线 / 工具 / ETF）" to
-                (listOf("来源", "周期/类型", "数量", "标的") to rowsB)
+            sections += "b. 当日选股复盘（逐票明细 · 含入选时间）" to
+                (listOf("名称", "代码", "入选日", "入选时间", "入选价", "现价", "至今涨跌", "今日涨跌") to rowsB)
         }
 
         // c. 近5个交易日信号票巡诊

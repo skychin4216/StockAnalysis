@@ -1040,10 +1040,10 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
     private lateinit var statsContainer: LinearLayout
     private lateinit var statsStatusTv: TextView
 
-    // 2026-10-25：统计页横向滚动（表格列多，窄屏看不全）——内容宽度按「最宽表格」撑开，
-    // 外层 HorizontalScrollView 常显左右滚动条；文本行按该宽度换行，不会被拉成一行。
+    // 2026-10-28 用户口径：统计页（原名「刷新」）的**页面宽度必须与「经验笔记」页一致**（都按屏宽 100%）。
+    // 宽表格改为「表格自己内部横滚」；外层不再用 HorizontalScrollView 把整页撑宽，
+    // 否则整页只显示左半部分，观感与笔记页不一致。
     private var statsMaxWidthDp = 0
-    private lateinit var statsPageHScroll: HorizontalScrollView
     private lateinit var statsPageContent: LinearLayout
 
     private fun buildStatsPage(): View {
@@ -1059,32 +1059,21 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
         }
         content.addView(statsContainer)
         statsPageContent = content
-        // 初始宽度 = 屏宽（避免首帧被 UNSPECIFIED 量成超宽单行）；出表后按表格宽度重设
-        val screenW = resources.displayMetrics.widthPixels
-        val hsv = HorizontalScrollView(requireContext()).apply {
-            isHorizontalScrollBarEnabled = true
-            isScrollbarFadingEnabled = false
-            setBackgroundColor(Color.parseColor("#F5F6FA"))
-            addView(content, ViewGroup.LayoutParams(screenW, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-        statsPageHScroll = hsv
         fetchWorkbenchStats()
-        return hsv
+        return content
     }
 
-    /** 渲染完统计内容后，把内容宽度设为 max(屏宽, 最宽表格)，让外层 HSV 能左右拖。 */
+    /** 2026-10-28：页面宽度恒为屏宽（与「经验笔记」页一致），宽表由 statsTable 内部横滚。
+     *  保留此函数仅为兼容既有调用点，不再撑宽外层容器。 */
     private fun applyStatsPageWidth() {
         if (!this::statsPageContent.isInitialized) return
-        val screenW = resources.displayMetrics.widthPixels
-        val need = dp(statsMaxWidthDp + 24)
-        val w = maxOf(screenW, need)
-        val lp = statsPageContent.layoutParams ?: ViewGroup.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT)
-        if (lp.width != w) {
-            lp.width = w
+        val lp = statsPageContent.layoutParams ?: return
+        if (lp.width != ViewGroup.LayoutParams.MATCH_PARENT) {
+            lp.width = ViewGroup.LayoutParams.MATCH_PARENT
             lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
             statsPageContent.layoutParams = lp
+            statsPageContent.requestLayout()
         }
-        statsPageContent.requestLayout()
     }
 
     /**
@@ -1105,9 +1094,9 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             setTabTextColors(Color.parseColor("#999999"), Color.parseColor("#E65100"))
             setBackgroundColor(Color.WHITE); elevation = 2f
             tabMode = TabLayout.MODE_FIXED
-            addTab(newTab().setText("🔄 刷新"))
-            addTab(newTab().setText("📒 经验笔记"))
-            addTab(newTab().setText("📝 复盘"))
+            addTab(newTab().setText("工作台统计"))
+            addTab(newTab().setText("经验笔记"))
+            addTab(newTab().setText("复盘"))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         }
@@ -1237,12 +1226,19 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             rows.forEachIndexed { idx, r ->
                 addRow(r, false, if (idx % 2 == 0) Color.WHITE else Color.parseColor("#EEF3F8"))
             }
-            // 2026-10-25：不再各自套 HSV（会与外层左右滚动打架）；表格按列宽自然撑开页面宽度
+            // 2026-10-28：表格自己套一层 HSV（外层整页不再横滚）→ 页面宽度恒等于屏宽，与笔记页一致
             val totalDp = colW.sum()
             if (totalDp > statsMaxWidthDp) statsMaxWidthDp = totalDp
             table.layoutParams = ViewGroup.LayoutParams(
                 dp(totalDp), ViewGroup.LayoutParams.WRAP_CONTENT)
-            return table
+            val wrap = HorizontalScrollView(ctx).apply {
+                isHorizontalScrollBarEnabled = true
+                isScrollbarFadingEnabled = false
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                addView(table)
+            }
+            return wrap
         }
         fun patrolBlock(row: JSONObject): View {
             val block = LinearLayout(requireContext()).apply {
