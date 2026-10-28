@@ -177,6 +177,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default="2016-01-01")
     ap.add_argument("--thr", type=float, default=-0.12)
+    ap.add_argument("--market-thr", type=float, default=-0.06, help="全市场急跌阈值（上证20日跌幅）")
     ap.add_argument("--fwd", type=int, default=20)
     args = ap.parse_args()
 
@@ -322,6 +323,7 @@ def main():
     lines.append(f"# 板块暴跌 → 谁接力 & 未来 20 日板块前瞻（{date.today()}）\n")
     lines.append(f"样本：{axis[0]} ~ {axis[-1]}，{len(names)} 个板块（等权合成），"
                  f"暴跌事件 {len(events)} 个（20日跌幅 ≤ {args.thr*100:.0f}%）\n")
+    lines.append("> ⚠️ 等权小样本合成指数（多数板块成分 2~10 只）波动被放大，**看排序/方向，不要看绝对幅度**。\n")
 
     lines.append("## 一、接力榜：暴跌后 20 日，谁最常跑赢（全事件平均）\n")
     lines.append("| 板块 | 平均收益% | 胜率(>0)% | 平均截面分位 | 事件数 |")
@@ -369,6 +371,49 @@ def main():
         lines.append(f"- 拐点提示：{src} 自己暴跌后 20 日 均值 {best[1]:+.1f}%；"
                      f"分段 2016-2020 {best[5]:+.1f}% / 2021-2026 {best[6]:+.1f}%（{best[4]}）")
 
+    # ── 二·B 全市场急跌（上证 20 日跌幅 ≤ market_thr）后的板块接力 ──
+    sh_close = {}
+    for s in store["sh000001"]["snaps"]:
+        if s.get("close") and s["date"] >= args.start:
+            sh_close[s["date"]] = float(s["close"])
+    shc = np.array([sh_close.get(d, np.nan) for d in axis])
+    sh_m20 = np.full(len(axis), np.nan)
+    for i in range(20, len(axis)):
+        if not np.isnan(shc[i]) and not np.isnan(shc[i - 20]) and shc[i - 20] > 0:
+            sh_m20[i] = shc[i] / shc[i - 20] - 1
+    mkt_ev = []
+    lastm = -999
+    for i in range(260, len(axis) - fwd):
+        if np.isnan(sh_m20[i]) or sh_m20[i] > args.market_thr:
+            continue
+        if i - lastm < 20:
+            continue
+        lastm = i
+        mkt_ev.append(i)
+    mkt_relay = {nm: [] for nm in names}
+    for i in mkt_ev:
+        row = R[i, :]
+        med = np.nanmedian(row)
+        for k, nm in enumerate(names):
+            if not np.isnan(row[k]):
+                mkt_relay[nm].append(row[k] - med)
+    lines.append(f"\n## 二·B 全市场急跌（上证 20 日跌幅 ≤ {args.market_thr*100:.0f}%）后的板块接力\n")
+    lines.append(f"事件 {len(mkt_ev)} 次；当前上证 20 日跌幅 "
+                 f"{(sh_m20[-1]*100 if not np.isnan(sh_m20[-1]) else float('nan')):+.1f}%"
+                 f"{'（已触发）' if (not np.isnan(sh_m20[-1]) and sh_m20[-1] <= args.market_thr) else ''}\n")
+    mrows = []
+    for nm in names:
+        v = mkt_relay[nm]
+        if len(v) < 10:
+            continue
+        mrows.append((nm, float(np.mean(v)) * 100, float(np.median(v)) * 100, len(v)))
+    mrows.sort(key=lambda r: -r[1])
+    lines.append("| 板块 | 急跌后20日超额均值% | 中位% | 事件数 |")
+    lines.append("|---|---|---|---|")
+    for nm, mr, md, n in mrows[:15]:
+        lines.append("| %s | %+.2f | %+.2f | %d |" % (nm, mr, md, n))
+    lines.append("\n最弱 5 个：" + "、".join(f"{nm}({mr:+.1f}%)" for nm, mr, md, n in mrows[-5:]))
+
     lines.append("\n## 三、横截面预测：未来 20 日可能起来的板块\n")
     if coef is not None:
         lines.append("模型：OLS 横截面回归（特征 " + " / ".join(FN) + "）；"
@@ -393,6 +438,29 @@ def main():
     lines.append("\n**已深跌且位置也低但预测分居前（左侧优先观察）**：" + "、".join(
         f"{r['name']}(位置{r['pos']:.2f},预测{r['score']*100:+.1f}%)"
         for r in cur[:12] if r["pos"] < 0.5) or "无")
+
+    # ── 四、往年「拉谁」：每年最强/最弱板块 ──
+    lines.append("\n## 四、往年「拉谁」：每年最强/最弱板块（等权合成指数年内涨幅）\n")
+    ymap = {}
+    for i, d in enumerate(axis):
+        ymap.setdefault(d[:4], []).append(i)
+    for y in sorted(ymap):
+        idxs = ymap[y]
+        if len(idxs) < 60:
+            continue
+        i0, i1 = idxs[0], idxs[-1]
+        perf = []
+        for nm in names:
+            a = idx_map[nm]
+            if np.isnan(a[i0]) or np.isnan(a[i1]) or a[i0] <= 0:
+                continue
+            perf.append((nm, (a[i1] / a[i0] - 1) * 100))
+        if len(perf) < 10:
+            continue
+        perf.sort(key=lambda r: -r[1])
+        tag = "（至今）" if y == axis[-1][:4] else ""
+        lines.append(f"- **{y}**{tag} 最强：" + "、".join(f"{nm}{v:+.0f}%" for nm, v in perf[:4])
+                     + " ｜ 最弱：" + "、".join(f"{nm}{v:+.0f}%" for nm, v in perf[-3:]))
 
     os.makedirs(os.path.join(ROOT, "data", "reports"), exist_ok=True)
     md = os.path.join(ROOT, "data", "reports", f"sector_rotation_{date.today().strftime('%Y%m%d')}.md")

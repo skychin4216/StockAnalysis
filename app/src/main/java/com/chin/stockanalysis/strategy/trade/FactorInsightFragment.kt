@@ -82,10 +82,12 @@ private data class FactorPack(
         savedInstanceState: Bundle?
     ): View {
         val ctx = requireContext()
-        p = QuantUiKit.DARK
-        // 2026-10-29：被「股票详情页」内嵌时（传入代码）—— 透明背景、隐藏输入行，只出因子结果
+        // 2026-10-29：被「股票详情页」内嵌时（传入代码）—— 透明背景、隐藏输入行，只出因子结果。
+        // 内嵌场景必须换 LIGHT 调色板：DARK 的文字是 #E0E0E0、单元格 #171E28，放到浅色详情页
+        // 白卡片上会变成「深色块 + 近白字」，与整页割裂且状态行几乎看不清。
         val preset = arguments?.getString(ARG_CODE).orEmpty()
         val embedded = preset.isNotBlank()
+        p = if (embedded) QuantUiKit.LIGHT else QuantUiKit.DARK
         rootScroll = ScrollView(ctx).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
