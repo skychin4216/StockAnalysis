@@ -117,6 +117,26 @@ object DividendScanner {
         return bars.takeLast(win).sumOf { it.close } / win
     }
 
+    /** 2026-10-28：板块归属（因子页「是否周期股」标签用）；不在股息池内返回 null。 */
+    fun sectorOf(bare: String): String? {
+        val b = if (bare.length > 6) bare.takeLast(6) else bare
+        for ((sector, s) in POOL_GROUPS) if (s.split(" ").contains(b)) return sector
+        return null
+    }
+
+    /** 2026-10-28：股息率%（近一年每股派息合计 / 现价）；取不到返回 null。 */
+    suspend fun yieldOf(ctx: Context, bare: String, price: Double): Double? {
+        if (price <= 0) return null
+        val b = if (bare.length > 6) bare.takeLast(6) else bare
+        val m = try { fetchDividends(ctx, listOf(b)) } catch (e: Exception) { return null }
+        val list = m[b].orEmpty()
+        if (list.isEmpty()) return null
+        val oneYearAgo = sdf().format(Date(System.currentTimeMillis() - 365L * 24 * 3600 * 1000))
+        val recent = list.filter { it.first >= oneYearAgo }.ifEmpty { list.take(1) }
+        val dps = recent.sumOf { it.second }
+        return if (dps > 0) dps / price * 100 else null
+    }
+
     /** 东财分红（近 4 年），12h 文件缓存。返回 bare6 → [{date, dps}]。 */
     private suspend fun fetchDividends(
         ctx: Context,

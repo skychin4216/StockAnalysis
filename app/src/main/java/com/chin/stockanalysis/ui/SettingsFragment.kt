@@ -75,7 +75,8 @@ class SettingsFragment : Fragment() {
 
     /** 绑定做T 微信通知 & 自动执行 配置（Phase 11，可折叠） */
     private fun setupWechatNotification() {
-        setupCollapsible(binding.tvWechatSectionHeader, binding.layoutWechatContent)
+        // 2026-10-28：标题即折叠开关，不带三角（原来下一行另有一颗「▶ 做T 微信通知 & 自动执行」已删除）
+        setupCollapsible(binding.tvWechatSectionHeader, binding.layoutWechatContent, withArrow = false)
         binding.apply {
             swWechatEnabled.isChecked = TradeNotifier.isWechatEnabled(requireContext())
             swWechatEnabled.setOnCheckedChangeListener { _, isChecked ->
@@ -173,70 +174,8 @@ class SettingsFragment : Fragment() {
     }
 
     private fun setupCloudSync() {
-        setupCollapsible(binding.tvCloudSectionHeader, binding.layoutCloudContent)
-        refreshCloudStatus()
-        binding.btnCloudUpload.setOnClickListener {
-            viewLifecycleOwner.lifecycleScope.launch {
-                binding.btnCloudUpload.isEnabled = false
-                setCloudStatus("正在打包并上传…", Color.parseColor("#FF9800"))
-                val manager = CloudSyncManager(requireContext())
-                val cfg = manager.loadConfig()
-                manager.uploadData(cfg) { status ->
-                    requireActivity().runOnUiThread { setCloudStatus(status, Color.parseColor("#FF9800")) }
-                }.onSuccess { msg ->
-                    // 顺带同步用户关注板块（focus_sectors.json，供 PC 三段推送使用）
-                    manager.uploadFocusSectors(cfg) { status ->
-                        requireActivity().runOnUiThread { setCloudStatus(status, Color.parseColor("#FF9800")) }
-                    }.onSuccess { _ ->
-                        setCloudStatus(msg, Color.parseColor("#2E7D32"))
-                        Toast.makeText(requireContext(), "$msg；关注板块已同步", Toast.LENGTH_LONG).show()
-                    }.onFailure { e ->
-                        setCloudStatus("数据包上传成功，但关注板块同步失败: ${e.message}", Color.parseColor("#C62828"))
-                        Toast.makeText(requireContext(), "$msg；关注板块同步失败: ${e.message}", Toast.LENGTH_LONG).show()
-                    }
-                }.onFailure { e ->
-                    setCloudStatus(e.message ?: "上传失败", Color.parseColor("#C62828"))
-                    Toast.makeText(requireContext(), "上传失败: ${e.message}", Toast.LENGTH_LONG).show()
-                }
-                binding.btnCloudUpload.isEnabled = true
-            }
-        }
-        binding.btnCloudDownloadParams.setOnClickListener {
-            viewLifecycleOwner.lifecycleScope.launch {
-                binding.btnCloudDownloadParams.isEnabled = false
-                setCloudStatus("正在下载最新参数…", Color.parseColor("#FF9800"))
-                val manager = CloudSyncManager(requireContext())
-                val result = manager.downloadParams(manager.loadConfig()) { status ->
-                    requireActivity().runOnUiThread { setCloudStatus(status, Color.parseColor("#FF9800")) }
-                }
-                binding.btnCloudDownloadParams.isEnabled = true
-                result.onSuccess { msg ->
-                    setCloudStatus(msg, Color.parseColor("#2E7D32"))
-                    Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show()
-                }.onFailure { e ->
-                    setCloudStatus(e.message ?: "下载失败", Color.parseColor("#C62828"))
-                    Toast.makeText(requireContext(), "下载失败: ${e.message}", Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-        binding.btnCloudDownloadDb.setOnClickListener {
-            viewLifecycleOwner.lifecycleScope.launch {
-                binding.btnCloudDownloadDb.isEnabled = false
-                setCloudStatus("正在下载并导入行情库…", Color.parseColor("#FF9800"))
-                val manager = CloudSyncManager(requireContext())
-                val result = manager.downloadMarketDb(manager.loadConfig()) { status ->
-                    requireActivity().runOnUiThread { setCloudStatus(status, Color.parseColor("#FF9800")) }
-                }
-                binding.btnCloudDownloadDb.isEnabled = true
-                result.onSuccess { msg ->
-                    setCloudStatus(msg, Color.parseColor("#2E7D32"))
-                    Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show()
-                }.onFailure { e ->
-                    setCloudStatus(e.message ?: "下载失败", Color.parseColor("#C62828"))
-                    Toast.makeText(requireContext(), "下载失败: ${e.message}", Toast.LENGTH_LONG).show()
-                }
-            }
-        }
+        // 2026-10-28 用户口径：上传/下载入口全部迁到「远程 → 📥 上传 / 📥 下载」两页，
+        // 「我的」页只保留「进入设置时静默拉取一次最新拟合参数」这个无感行为。
         maybeAutoPullParams()
     }
 
@@ -260,34 +199,20 @@ class SettingsFragment : Fragment() {
     }
 
     /** 通用折叠效果：点击 header 展开/收起 content（▶/▼ 图标切换） */
-    private fun setupCollapsible(header: TextView, content: View) {
+    /**
+     * 折叠区：点标题切换内容显隐。
+     * 2026-10-28 用户口径：withArrow=false 时标题不加 ▶/▼ 三角（"我的"页直接点标题展开即可）。
+     */
+    private fun setupCollapsible(header: TextView, content: View, withArrow: Boolean = true) {
         header.setOnClickListener {
             val isExpanded = content.visibility == View.VISIBLE
             content.visibility = if (isExpanded) View.GONE else View.VISIBLE
-            val arrow = if (isExpanded) "▶" else "▼"
-            val text = header.text.toString()
-            header.text = (if (text.startsWith("▶") || text.startsWith("▼")) text.drop(1) else text).let { arrow + it }
+            if (withArrow) {
+                val arrow = if (isExpanded) "▶" else "▼"
+                val text = header.text.toString()
+                header.text = (if (text.startsWith("▶") || text.startsWith("▼")) text.drop(1) else text).let { arrow + it }
+            }
         }
-    }
-
-    private fun refreshCloudStatus() {
-        val cfg = CloudSyncManager(requireContext()).loadConfig()
-        if (!cfg.enabled) {
-            setCloudStatus("云端同步未配置（app_config.json 中 cloud_sync.enabled=false）", Color.parseColor("#757575"))
-            return
-        }
-        val maskedId = cfg.secretId.take(4) + "****"
-        val lastUpload = CloudSyncManager(requireContext()).lastUploadDate()
-        val lastUploadText = if (lastUpload != null) "\n上次上传: $lastUpload（同日不重复上传）" else ""
-        setCloudStatus(
-            "已配置: bucket=${cfg.bucket}  region=${cfg.region}\nSecretId=$maskedId  prefix=${cfg.prefix}$lastUploadText",
-            Color.parseColor("#2E7D32")
-        )
-    }
-
-    private fun setCloudStatus(text: String, color: Int) {
-        binding.tvCloudStatus.text = text
-        binding.tvCloudStatus.setTextColor(color)
     }
 
     private fun refreshLanguageInfo() {

@@ -45,6 +45,22 @@ class FactorInsightFragment : Fragment() {
     /** 因子定义：名称、取数 lambda、白话解释。 */
     private data class F(val name: String, val fmt: String, val hint: String)
 
+/**
+ * 2026-10-28：因子计算结果包 —— 除因子明细外，带上「基本行情」行需要的字段
+ * （名称/代码/现价/MA5/MA10/MA60/股息率/是否周期股）。
+ */
+private data class FactorPack(
+    val code: String,
+    val name: String,
+    val price: Double,
+    val ma5: Double,
+    val ma10: Double,
+    val ma60: Double,
+    val sector: String?,      // 股息池板块；null = 不在池内
+    val yieldPct: Double?,    // 股息率%
+    val rows: List<Triple<F, Double, Double>>
+)
+
     private val defs = listOf(
         F("动量5", "%.2f%%", "近5日涨幅；>+8% 短线已热，注意回撤"),
         F("动量20", "%.2f%%", "近20日涨幅；趋势票核心，>+15% 属强势"),
@@ -88,6 +104,9 @@ class FactorInsightFragment : Fragment() {
         titleRow.addView(Button(ctx).apply {
             text = "查看因子"
             textSize = 12f
+            // 2026-10-28 用户口径：高度/宽度刚好覆盖文字（对齐 ETF 页控件的紧凑观感）
+            minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
+            setPadding(dp(10), dp(2), dp(10), dp(2))
             setOnClickListener { calc() }
         })
         codeEdt = EditText(ctx).apply {
@@ -138,7 +157,7 @@ class FactorInsightFragment : Fragment() {
                     tableHost.removeAllViews()
                     return@launch
                 }
-                render(code, res)
+                render(res)
             } catch (e: Exception) {
                 Log.w(TAG, "因子计算失败: ${e.message}")
                 statusTv.text = "计算失败：${e.message}"
@@ -153,8 +172,8 @@ class FactorInsightFragment : Fragment() {
         return (if (s[0] in "56") "sh" else if (s[0] in "013") "sz" else "bj") + s
     }
 
-    /** 返回 [(因子名, 当前值, 分位0~100)]，数据不足返回 null。 */
-    private suspend fun compute(code: String): List<Triple<F, Double, Double>>? {
+    /** 返回因子明细 + 基本行情字段（名称/现价/MA/股息率/周期），数据不足返回 null。 */
+    private suspend fun compute(code: String): FactorPack? {
         val dao = StockDatabase.getInstance(requireContext()).dailySnapshotDao()
         val bars = dao.getByCode(code, 420).sortedBy { it.date }
         if (bars.size < 80) return null
@@ -189,7 +208,20 @@ class FactorInsightFragment : Fragment() {
             val le = win.count { it <= cur }
             out.add(Triple(f, cur, le * 100.0 / win.size))
         }
-        return if (out.isEmpty()) null else out
+        if (out.isEmpty()) return null
+        val price = c.last()
+        val stockName = bars.lastOrNull()?.name?.ifBlank { code } ?: code
+        val sector = try { com.chin.stockanalysis.strategy.data.DividendScanner.sectorOf(code) } catch (e: Exception) { null }
+        val yld = try {
+            com.chin.stockanalysis.strategy.data.DividendScanner.yieldOf(requireContext(), code, price)
+        } catch (e: Exception) { null }
+        return FactorPack(
+            code = code, name = stockName, price = price,
+            ma5 = ma(c, 5).lastOrNull() ?: Double.NaN,
+            ma10 = ma(c, 10).lastOrNull() ?: Double.NaN,
+            ma60 = ma(c, 60).lastOrNull() ?: Double.NaN,
+            sector = sector, yieldPct = yld, rows = out
+        )
     }
 
     // ── 指标 ──
@@ -263,41 +295,133 @@ class FactorInsightFragment : Fragment() {
             }
         }
 
-    private fun render(code: String, rows: List<Triple<F, Double, Double>>) {
+    /**
+     * 2026-10-28 用户口径重构：
+     * ① 先两行基本行情（名称/代码/现价/MA5/MA10/MA60/高息(股息率)/周期），对齐「当日选股」表格式
+     * ② 因子明细五列：因子 | 当前 | 分位 | 参数（原「读数」列改名）| 备注（单行，定性判读 + 打分）
+     * ③ 末尾给综合打分与买入建议
+     */
+    private fun render(pack: FactorPack) {
+        val ctx = requireContext()
         tableHost.removeAllViews()
-        val name = code
-        statusTv.text = "$name 因子画像（%d 个因子，分位=近250日百分位）".format(rows.size)
-        val cols = listOf("因子", "当前", "分位", "读数")
-        val widths = intArrayOf(76, 74, 52, 210)
-        val table = QuantUiKit.table(requireContext(), p, cols, widths, tableHost)
+        val rows = pack.rows
+        statusTv.text = "${pack.code} 因子画像（%d 个因子，分位=近250日百分位）".format(rows.size)
+
+        // ── ① 基本行情（表头 + 一行数据）──
+        val headCols = listOf("名称", "代码", "现价", "MA5", "MA10", "MA60", "高息", "周期")
+        val headW = intArrayOf(52, 52, 50, 44, 44, 44, 50, 58)
+        val head = QuantUiKit.table(ctx, p, headCols, headW, tableHost)
+        val yieldTxt = pack.yieldPct?.let { "%.2f%%".format(it) } ?: "—"
+        head.addView(QuantUiKit.row(
+            ctx, p,
+            listOf(pack.name, pack.code.takeLast(6), fmt2(pack.price),
+                fmt2(pack.ma5), fmt2(pack.ma10), fmt2(pack.ma60), yieldTxt,
+                pack.sector?.let { "是·$it" } ?: "否"),
+            headW,
+            aligns = intArrayOf(Gravity.START, Gravity.START, Gravity.END, Gravity.END,
+                Gravity.END, Gravity.END, Gravity.END, Gravity.END),
+            colorOf = { idx, _ ->
+                when {
+                    idx == 6 && (pack.yieldPct ?: 0.0) >= 3.0 -> Color.parseColor(p.bad)
+                    idx == 7 && pack.sector != null -> Color.parseColor(p.bad)
+                    else -> null
+                }
+            }
+        ))
+
+        // ── ② 因子明细：因子 | 当前 | 分位 | 参数 | 备注 ──
+        val cols = listOf("因子", "当前", "分位", "参数", "备注")
+        val widths = intArrayOf(64, 64, 44, 130, 118)
+        val table = QuantUiKit.table(ctx, p, cols, widths, tableHost)
+        var score = 0
         for ((f, cur, pct) in rows) {
+            val (s, note) = judge(f, pct)
+            score += s
             table.addView(QuantUiKit.row(
-                requireContext(), p,
+                ctx, p,
                 listOf(f.name, String.format(java.util.Locale.US, f.fmt, cur),
-                    "%.0f".format(pct), f.hint),
+                    "%.0f".format(pct), f.hint, note),
                 widths,
-                aligns = intArrayOf(Gravity.START, Gravity.END, Gravity.END, Gravity.START),
+                aligns = intArrayOf(Gravity.START, Gravity.END, Gravity.END, Gravity.START, Gravity.START),
                 colorOf = { idx, _ ->
                     when {
                         idx == 2 && pct >= 80 -> Color.parseColor(p.bad)
                         idx == 2 && pct <= 20 -> Color.parseColor(p.ok)
+                        idx == 4 && s > 0 -> Color.parseColor(p.ok)
+                        idx == 4 && s < 0 -> Color.parseColor(p.bad)
                         else -> null
                     }
                 }
             ))
         }
+
+        // ── ③ 综合打分 + 建议 ──
         val strong = rows.filter { it.third >= 80 }.map { it.first.name }
         val weak = rows.filter { it.third <= 20 }.map { it.first.name }
-        tableHost.addView(TextView(requireContext()).apply {
-            text = "📌 极端维度：强 ${if (strong.isEmpty()) "无" else strong.joinToString("/")}" +
+        val verdict = when {
+            score >= 3 -> "偏多 · 可小仓试（+$score）"
+            score >= 1 -> "中性偏多 · 等回调（+$score）"
+            score <= -2 -> "回避 · 等企稳（$score）"
+            else -> "观望（$score）"
+        }
+        tableHost.addView(TextView(ctx).apply {
+            text = "📌 综合打分 $score → $verdict\n" +
+                "极端维度：强 ${if (strong.isEmpty()) "无" else strong.joinToString("/")}" +
                 " ｜ 弱 ${if (weak.isEmpty()) "无" else weak.joinToString("/")}\n" +
-                "读法：动量类强 + 距高≈0 → 趋势中但别追；反转类分位极低 + RSI 低 → 才是低吸区；" +
-                "量比高位要分清是资金进场还是出货（配合主力相位看）。"
+                "备注 = 该因子当前分位的定性判读（+1 利多 / 0 中性 / -1 利空）；" +
+                "参数 = 该因子的判读口径。"
             textSize = 11f
             setTextColor(Color.parseColor(p.subText))
             setLineSpacing(dp(3).toFloat(), 1f)
             setPadding(dp(2), dp(8), dp(2), 0)
         })
+    }
+
+    private fun fmt2(v: Double): String =
+        if (v.isNaN() || v.isInfinite()) "—" else "%.2f".format(v)
+
+    /** 2026-10-28：按因子语义把「分位」翻译成定性判读 + 打分（-1/0/+1），备注保持单行。 */
+    private fun judge(f: F, pct: Double): Pair<Int, String> = when (f.name) {
+        "动量5", "动量20", "动量60" -> when {
+            pct >= 95 -> 0 to "过热·0 别追"
+            pct >= 80 -> 1 to "强势·+1 可持"
+            pct <= 20 -> -1 to "走弱·-1 回避"
+            else -> 0 to "中性·0 观望"
+        }
+        "反转20" -> when {
+            pct <= 20 -> 1 to "超跌·+1 低吸"
+            pct <= 40 -> 0 to "偏弱·0 等确认"
+            else -> -1 to "已反弹·-1 勿追"
+        }
+        "波动20" -> when {
+            pct <= 20 -> 0 to "收敛·0 变盘前"
+            pct >= 80 -> 0 to "放大·0 风险升"
+            else -> 0 to "常态·0"
+        }
+        "量比5/20" -> when {
+            pct >= 90 -> 0 to "巨量·0 防出货"
+            pct >= 70 -> 1 to "增量·+1 资金进"
+            pct <= 20 -> -1 to "缩量·-1 无人气"
+            else -> 0 to "平量·0"
+        }
+        "RSI6" -> when {
+            pct >= 90 -> -1 to "超买·-1 减仓"
+            pct <= 10 -> 1 to "超卖·+1 低吸"
+            else -> 0 to "中性·0"
+        }
+        "MA20乖离" -> when {
+            pct <= 20 -> 1 to "贴线·+1 低吸"
+            pct >= 90 -> -1 to "远离·-1 追高险"
+            else -> 0 to "中性·0"
+        }
+        "距60日高", "距250日高" -> when {
+            pct >= 90 -> 1 to "近高·+1 强势"
+            pct <= 10 -> 0 to "深跌·0 待反转"
+            else -> 0 to "中位·0"
+        }
+        "振幅20" -> if (pct >= 70) 0 to "高振幅·0 宜做T" else 0 to "低振幅·0 难做T"
+        "换手均值" -> if (pct >= 70) 1 to "活跃·+1" else 0 to "清淡·0"
+        else -> 0 to "—"
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()

@@ -183,43 +183,17 @@ class StockDetailFragment : Fragment() {
         loadDetailData()
         loadMarketRisk()
 
-        // 自动展开 AI 分析区（跳过简单页面，直接显示 K 线+评级+分析按钮）
+        // 2026-10-28 用户口径：
+        // ① 进页即展开 AI 区，并**自动**执行「体系深度分析」（原「🤖 深度分析」按钮的行为合并进来）
+        // ② 不再拦截返回键 —— 按返回直接退出详情页（原来要先收 AI 结果、再收 AI 区才退）
         if (autoExpandAi) {
             aiExpanded = true
-            root.findViewWithTag<TextView>("aiHeaderBtn")?.text = "🤖 AI分析 ⌯"
             aiDetailScrollView.visibility = View.VISIBLE
             if (aiDetailContainer.childCount == 0) {
                 loadKlineAndRatings()
             }
+            root.postDelayed({ runPeriodDeepAnalysis() }, 300L)
         }
-
-        // 拦截返回键：AI 结果显示时先收起，再按才退出
-        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (aiResultScrollView.visibility == View.VISIBLE) {
-                    // AI 结果可见 → 收起结果，回到 K 线+评级
-                    aiResultScrollView.visibility = View.GONE
-                    contentScrollView.visibility = View.VISIBLE
-                    aiDetailScrollView.visibility = View.VISIBLE
-                } else if (aiExpanded) {
-                    // AI 展开区可见 → 收起
-                    aiExpanded = false
-                    aiDetailScrollView.visibility = View.GONE
-                    aiResultScrollView.visibility = View.GONE
-                    root.findViewWithTag<TextView>("aiHeaderBtn")?.text = "🤖 AI分析 ⌵"
-                    // 恢复分析按钮状态
-                    root.findViewWithTag<Button>("btnRunAi")?.let {
-                        it.isEnabled = true
-                        it.text = "🤖 深度分析"
-                    }
-                } else {
-                    // 都已收起 → 正常退出
-                    aiAnalysisJob?.cancel()  // 取消正在进行的分析
-                    isEnabled = false
-                    requireActivity().onBackPressed()
-                }
-            }
-        })
 
         return root
     }
@@ -269,34 +243,8 @@ class StockDetailFragment : Fragment() {
         })
         titleRow.addView(namePriceCol)
 
-        // 右侧：AI 分析按钮
-        val aiBtn = TextView(requireContext()).apply {
-            tag = "aiHeaderBtn"
-            text = "🤖 AI分析 ⌵"
-            textSize = 11f
-            setTextColor(Color.parseColor("#FFFFFF"))
-            setBackgroundColor(Color.parseColor("#2E7D32"))
-            setPadding(12, 6, 12, 6)
-            gravity = Gravity.CENTER
-            setOnClickListener {
-                aiExpanded = !aiExpanded
-                if (aiExpanded) {
-                    aiDetailScrollView.visibility = View.VISIBLE
-                    this@apply.text = "🤖 AI分析 ⌯"
-                    if (aiDetailContainer.childCount == 0) {
-                        loadKlineAndRatings()
-                    }
-                } else {
-                    aiDetailScrollView.visibility = View.GONE
-                    aiResultScrollView.visibility = View.GONE
-                    this@apply.text = "🤖 AI分析 ⌵"
-                }
-                if (::aiDetailContainer.isInitialized) {
-                    root.post { root.scrollTo(0, aiDetailContainer.top) }
-                }
-            }
-        }
-        titleRow.addView(aiBtn)
+        // 2026-10-28 用户口径：删除右上角可折叠的「🤖 AI分析」控件
+        // （AI 区进页即展开并自动跑体系深度分析，不再需要手动折叠开关）
         headerCard.addView(titleRow)
 
         // 代码 + 板块标签行
@@ -484,27 +432,14 @@ class StockDetailFragment : Fragment() {
         aiResultScrollView.addView(aiResultContainer)
         root.addView(aiResultScrollView)
 
-        // 底部按钮行：深度分析 / 向AI追问（立即显示，不等待 K 线加载）
-        // 深度分析 = 原 V1.0 深度 + V2.0 全周期合并入口：同一引擎，根据打分推荐短线/中线/长线
+        // 底部按钮行：仅保留「💬 向AI追问」
+        // 2026-10-28 用户口径：原「🤖 深度分析」按钮删除 —— 同一套体系深度分析改为进页自动执行
         val btnRow = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(0, 4, 0, 4)
             tag = "aiBtnRow"
         }
-        btnRow.addView(Button(requireContext()).apply {
-            tag = "btnRunAi"
-            text = "🤖 深度分析"
-            textSize = 9f; setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#2E7D32"))
-            setPadding(12, 4, 12, 4)
-            minimumHeight = 0; minHeight = 0
-            setOnClickListener {
-                it.isEnabled = false
-                (it as Button).text = "四周期分析中..."
-                runPeriodDeepAnalysis()
-            }
-        })
         btnRow.addView(Button(requireContext()).apply {
             text = "💬 向AI追问"
             textSize = 9f; setTextColor(Color.parseColor("#1565C0"))
@@ -527,25 +462,6 @@ class StockDetailFragment : Fragment() {
             }
         })
         root.addView(btnRow)
-    }
-
-    private fun toggleAiAnalysis() {
-        aiExpanded = !aiExpanded
-        // 更新标题行 AI 按钮的箭头
-        root.findViewWithTag<TextView>("aiHeaderBtn")?.text =
-            if (aiExpanded) "🤖 AI分析 ⌯" else "🤖 AI分析 ⌵"
-
-        if (aiExpanded) {
-            // 展开：优先显示 K线 + 机构评级
-            aiResultScrollView.visibility = View.GONE
-            aiDetailScrollView.visibility = View.VISIBLE
-            if (aiDetailContainer.childCount == 0) {
-                loadKlineAndRatings()
-            }
-        } else {
-            aiDetailScrollView.visibility = View.GONE
-            aiResultScrollView.visibility = View.GONE
-        }
     }
 
     /** 构建真正的 K 线图表（CombinedChart = K线 + 均线 + 坐标轴） */
@@ -2258,11 +2174,6 @@ class StockDetailFragment : Fragment() {
                         aiResultScrollView.visibility = View.GONE
                         contentScrollView.visibility = View.VISIBLE
                         aiDetailScrollView.visibility = View.VISIBLE
-                        // 恢复分析按钮
-                        root.findViewWithTag<Button>("btnRunAi")?.let {
-                            it.isEnabled = true
-                            it.text = "🤖 深度分析"
-                        }
                     }
                 })
                 // 操作按钮（跳转 AI 对话闭环：将加仓/减仓/清仓指令发给 AI 执行）

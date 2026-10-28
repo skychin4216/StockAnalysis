@@ -100,12 +100,15 @@
             android:layout_marginBottom="16dp" />
 
         <TextView
+            android:id="@+id/tvWechatSectionHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Agent Framework"
+            android:text="微信通知和自动执行"
             android:textSize="16sp"
             android:textStyle="bold"
-            android:layout_marginBottom="8dp" />
+            android:padding="8dp"
+            android:background="#F5F5F5"
+            android:layout_marginBottom="4dp" />
 
         <!-- 全局模式/模块级/周期级路线选择已移除：统一 AGENT 框架（2026-10-25） -->
 
@@ -126,17 +129,6 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/tvWechatSectionHeader"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="▶ 做T 微信通知 &amp; 自动执行"
-                    android:textSize="16sp"
-                    android:textStyle="bold"
-                    android:padding="8dp"
-                    android:background="#F5F5F5"
-                    android:layout_marginBottom="4dp" />
 
                 <LinearLayout
                     android:id="@+id/layoutWechatContent"
@@ -313,72 +305,7 @@
             android:textSize="14sp"
             android:layout_marginBottom="24dp" />
 
-        <!-- 云端数据同步（腾讯云 COS，可折叠） -->
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="@android:color/darker_gray"
-            android:layout_marginBottom="16dp"
-            android:layout_marginTop="16dp" />
-
-        <TextView
-            android:id="@+id/tvCloudSectionHeader"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="▶ 云端数据同步（腾讯云 COS）"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            android:padding="8dp"
-            android:background="#F5F5F5"
-            android:layout_marginBottom="4dp" />
-
-        <LinearLayout
-            android:id="@+id/layoutCloudContent"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="将每日策略结果打包上传 COS，供 PC 回溯拟合；也可下载 PC 拟合好的最新参数并立即生效。"
-                android:textSize="12sp"
-                android:textColor="@android:color/darker_gray"
-                android:layout_marginBottom="12dp" />
-
-            <TextView
-                android:id="@+id/tvCloudStatus"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="云端同步未配置"
-                android:textSize="13sp"
-                android:textColor="@android:color/darker_gray"
-                android:layout_marginBottom="8dp" />
-
-            <Button
-                android:id="@+id/btnCloudUpload"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:text="上传今日数据到 COS"
-                android:textSize="14sp"
-                android:layout_marginBottom="8dp" />
-
-            <Button
-                android:id="@+id/btnCloudDownloadParams"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:text="下载最新拟合参数"
-                android:textSize="14sp"
-                android:layout_marginBottom="8dp" />
-
-            <Button
-                android:id="@+id/btnCloudDownloadDb"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:text="下载云端行情库（PC 市场库）"
-                android:textSize="14sp"
-                android:layout_marginBottom="24dp" />
-        </LinearLayout>
+        <!-- 2026-10-28：云端数据同步分区已整体迁到「远程 → 📥 上传 / 📥 下载」两页 -->
 
         <!-- 产业链打分标注（Agent 2 卖水人，可折叠） -->
         <View

@@ -241,46 +241,52 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             cfgBox.addView(headRow)
         root.addView(cfgBox)
 
-        // ── 2026-10-28 用户口径：远程页拆成两页 ──
-        //   ①「命令与功能」= 快捷任务 + 风控闸门 + 会话区（原全部内容）
-        //   ②「同步」    = PC→APK 各数据包下载 + APK→PC 对比包上传（原来散落在工作台各页的「☁ 云同步」统一收口到这里）
+        // ── 2026-10-28 用户口径：远程页拆成三页 ──
+        //   ①「命令」= 快捷任务 + 风控闸门 + 会话区（原全部内容）
+        //   ②「上传」= APK→PC 对比包（选股/做T/回测/AI精选/持仓）+ 高股息自算
+        //   ③「下载」= PC→APK 各数据包（选股候选/复盘/统计/股息/参数/行情库/抄底宇宙/量化持仓）
+        // 原来散落在工作台各页的「☁ 云同步」与「我的」页「云端数据同步」分区统一收口到这里。
         val cmdPage = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val syncPage = LinearLayout(context).apply {
+        fun mkPage() = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
         }
+        val uploadPage = mkPage()
+        val downloadPage = mkPage()
         val pageBar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(12.dp(), 6.dp(), 12.dp(), 6.dp())
             setBackgroundColor(0xFFF3E5F5.toInt())
         }
-        val switchCmd = TextView(context).apply {
-            text = "⚡ 命令与功能"; textSize = 12.5f; gravity = Gravity.CENTER
-            setPadding(14.dp(), 5.dp(), 14.dp(), 5.dp())
+        fun mkSwitch(t: String) = TextView(context).apply {
+            text = t; textSize = 12.5f; gravity = Gravity.CENTER
+            setPadding(12.dp(), 5.dp(), 12.dp(), 5.dp())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { rightMargin = 6.dp() }
         }
-        val switchSync = TextView(context).apply {
-            text = "📥 同步"; textSize = 12.5f; gravity = Gravity.CENTER
-            setPadding(14.dp(), 5.dp(), 14.dp(), 5.dp())
+        val switchCmd = mkSwitch("⚡ 命令")
+        val switchUp = mkSwitch("📤 上传")
+        val switchDown = mkSwitch("📥 下载")
+        val pages = listOf(cmdPage, uploadPage, downloadPage)
+        val switchViews = listOf(switchCmd, switchUp, switchDown)
+        fun applyPage(idx: Int) {
+            pages.forEachIndexed { i, v -> v.visibility = if (i == idx) View.VISIBLE else View.GONE }
+            switchViews.forEachIndexed { i, v ->
+                val on = i == idx
+                v.background = rnd(if (on) 0xFF4527A0.toInt() else 0xFFDDDDDD.toInt(), 12.dp())
+                v.setTextColor(if (on) Color.WHITE else 0xFF4527A0.toInt())
+            }
         }
-        fun applyPage(cmd: Boolean) {
-            cmdPage.visibility = if (cmd) View.VISIBLE else View.GONE
-            syncPage.visibility = if (cmd) View.GONE else View.VISIBLE
-            switchCmd.background = rnd(if (cmd) 0xFF4527A0.toInt() else 0xFFDDDDDD.toInt(), 12.dp())
-            switchCmd.setTextColor(if (cmd) Color.WHITE else 0xFF4527A0.toInt())
-            switchSync.background = rnd(if (cmd) 0xFFDDDDDD.toInt() else 0xFF4527A0.toInt(), 12.dp())
-            switchSync.setTextColor(if (cmd) 0xFF4527A0.toInt() else Color.WHITE)
-        }
-        switchCmd.setOnClickListener { applyPage(true) }
-        switchSync.setOnClickListener { applyPage(false) }
-        pageBar.addView(switchCmd, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = 8.dp() })
-        pageBar.addView(switchSync, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        applyPage(true)
+        switchViews.forEachIndexed { i, v -> v.setOnClickListener { applyPage(i) } }
+        switchViews.forEach { pageBar.addView(it) }
+        applyPage(0)
         root.addView(pageBar, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(cmdPage, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-        root.addView(syncPage, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-        syncPage.addView(buildSyncPage())
+        root.addView(uploadPage, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        root.addView(downloadPage, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        uploadPage.addView(buildSyncPage(upload = true))
+        downloadPage.addView(buildSyncPage(upload = false))
 
         // ── 快捷任务按钮 ──
         val quick = LinearLayout(context).apply {
@@ -488,7 +494,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
      * - **PC → APK**：各数据包一键下载（选股候选/复盘/统计/高股息/参数/行情库/抄底宇宙/量化持仓）
      * - **APK → PC**：只上传值得做对比的 6 类（选股、做T、持仓、回测、AI精选、高股息自算）
      */
-    private fun buildSyncPage(): View {
+    private fun buildSyncPage(upload: Boolean): View {
         val ctx = context
         val cloud = com.chin.stockanalysis.cloud.CloudSyncManager(ctx)
         val cfg = cloud.loadConfig()
@@ -504,8 +510,11 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         sv.addView(box, ViewGroup.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         val hint = TextView(ctx).apply {
-            text = if (ok) "同步中心：下载 PC 数据后，到对应页面查看（复盘 / 统计 / 股息 / 持仓）"
-            else "⚠️ 云同步未配置：请到 设置 → 云端同步 填写 COS 参数"
+            text = when {
+                !ok -> "⚠️ 云同步未配置：请到 设置 → 云端同步 填写 COS 参数"
+                upload -> "上传中心：把 APK 值得做对比的数据推到 PC（选股 / 做T / 回测 / AI精选 / 持仓 / 高股息自算）"
+                else -> "下载中心：把 PC 数据拉到本机，之后到对应页面查看（复盘 / 统计 / 股息 / 持仓）"
+            }
             textSize = 11.5f
             setTextColor(if (ok) 0xFF546E7A.toInt() else 0xFFC62828.toInt())
             setPadding(0, 0, 0, 8.dp())
@@ -578,6 +587,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             box.addView(card)
         }
 
+        if (!upload) {
         section("PC → APK（下载）")
         row("PC 选股候选", "candidates → 量化精选页比对", "下载", "pc_candidates.json") {
             cloud.downloadCandidates(cfg)
@@ -605,7 +615,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             cloud.downloadQuantHoldings(cfg)
         }
 
-        section("APK → PC（对比包）")
+        } else {
+        section("APK → PC（上传）")
         row("上传对比包", "选股 / 做T / 回测 / AI精选 / 持仓（5 张表）", "上传") {
             cloud.uploadData(cfg, force = true)
         }
@@ -614,6 +625,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             if (!f.exists() || f.length() == 0L)
                 Result.failure(IllegalStateException("本机还没生成：先到股息页点 ⟳ 刷新"))
             else cloud.uploadDividendApk(cfg, f.readText())
+        }
         }
         return sv
     }

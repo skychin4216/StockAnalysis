@@ -216,8 +216,12 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
         fun actionButton(text: String, color: String, onClick: () -> Unit): Button =
             Button(requireContext()).apply {
                 this.text = text; textSize = 12f; setTextColor(Color.WHITE)
-                setBackgroundColor(Color.parseColor(color)); setPadding(dp(6), dp(10), dp(6), dp(10))
+                // 2026-10-28 用户口径：按钮高度/宽度刚好覆盖文字（原纵向 padding 10dp + Button
+                // 默认 minHeight 48dp，在统计/导入页显得又高又宽）
+                setPadding(dp(8), dp(3), dp(8), dp(3))
                 setMinWidth(0); setMinimumWidth(0)
+                minHeight = 0; minimumHeight = 0
+                setBackgroundColor(Color.parseColor(color))
                 setOnClickListener {
                     android.widget.Toast.makeText(requireContext(), "▶ $text", android.widget.Toast.LENGTH_SHORT).show()
                     onClick()
