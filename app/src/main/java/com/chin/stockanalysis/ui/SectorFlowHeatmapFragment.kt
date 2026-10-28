@@ -7,6 +7,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.fragment.app.Fragment
@@ -65,12 +66,31 @@ class SectorFlowHeatmapFragment : Fragment() {
     private var webView: WebView? = null
     private lateinit var statusTv: TextView
 
+    // 2026-10-29 修「热力图空白 / renderHeatmap is not defined」：
+    // loadPage() 是异步的，onCreateView 里紧接着 loadData() 就 evaluateJavascript，
+    // 此时页面 JS 上下文还没建好 → 报 Uncaught ReferenceError: renderHeatmap is not defined，
+    // 而且缓存命中的分支不会再调一次渲染 → 页面永久空白。
+    // 现在把要渲染的 JSON 暂存，等 onPageFinished 再 flush（页面没就绪时排队）。
+    private var pageReady = false
+    private var pendingJs: String? = null
+
+    /** 渲染（页面未就绪则排队，onPageFinished 后自动补渲染） */
+    private fun render(json: String) {
+        val wv = webView ?: return
+        if (!pageReady) { pendingJs = json; return }
+        wv.evaluateJavascript("renderHeatmap(${JSONObject.quote(json)})", null)
+    }
+
     override fun onCreateView(
         inflater: android.view.LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
         val ctx = requireContext()
+        // 每次重建 view 都是新的 WebView 上下文 → 就绪标记与排队数据必须重置，
+        // 否则二次进页面时 pageReady 仍是 true，会在页面就绪前就 evaluateJavascript（老 bug 会复现）。
+        pageReady = false
+        pendingJs = null
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.parseColor("#11151c"))
@@ -90,6 +110,18 @@ class SectorFlowHeatmapFragment : Fragment() {
             setBackgroundColor(Color.parseColor("#11151c"))
             // 允许 JS 弹出「全选/复制」不受影响；本页不需要文件访问
             settings.allowFileAccess = true
+            // 2026-10-29：页面加载完成后再 flush 待渲染数据（见 pendingJs 注释）
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    pageReady = true
+                    pendingJs?.let { json ->
+                        pendingJs = null
+                        view?.evaluateJavascript("renderHeatmap(${JSONObject.quote(json)})", null)
+                        Log.i(TAG, "页面就绪，补渲染热力图（排队数据 ${json.length} 字符）")
+                    }
+                }
+            }
         }
         root.addView(wv, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
@@ -123,7 +155,7 @@ class SectorFlowHeatmapFragment : Fragment() {
         val cached = readCache()
         if (cached != null) {
             status("⚡ 缓存 · ${cached.second}")
-            webView?.evaluateJavascript("renderHeatmap(${JSONObject.quote(cached.first)})", null)
+            render(cached.first)
         } else {
             status("正在读取板块资金流…（首次需扫描 60 个交易日板块记录，之后秒开）")
         }
@@ -152,7 +184,7 @@ class SectorFlowHeatmapFragment : Fragment() {
             }
             val (json, summary) = payload
             status(summary)
-            webView?.evaluateJavascript("renderHeatmap(${JSONObject.quote(json)})", null)
+            render(json)
             // ③ 落盘缓存（含指纹），下次进页面直接命中
             withContext(Dispatchers.IO) { writeCache(fp, json, summary) }
         }

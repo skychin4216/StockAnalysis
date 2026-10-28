@@ -117,9 +117,10 @@ private data class FactorPack(
             titleRow.addView(Button(ctx).apply {
                 text = "查看因子"
                 textSize = 12f
-                // 2026-10-28 用户口径：高度/宽度刚好覆盖文字（对齐 ETF 页控件的紧凑观感）
+                // 2026-10-29 用户口径：高度要**真正包住**文字（原来 2dp 上下会切到字形）。
+                // 基准取 ETF 页控件（12~13sp + 上下 3~4dp）；这里 12sp 用 4dp，视觉与 ETF 一致。
                 minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
-                setPadding(dp(10), dp(2), dp(10), dp(2))
+                setPadding(dp(12), dp(4), dp(12), dp(4))
                 setOnClickListener { calc() }
             })
             titleRow.addView(codeEdt)
@@ -165,10 +166,18 @@ private data class FactorPack(
             statusTv.text = "请先输代码"
             return
         }
-        val code = fullCode(raw)
-        statusTv.text = "正在计算 $code …"
+        statusTv.text = "正在解析 $raw …"
         viewLifecycleOwner.lifecycleScope.launch {
             try {
+                // 2026-10-29 修：原来只认 6 位代码，输「兆易创新」会被当成代码去查日线
+                // → 必然“本机无日线数据”。这里先做名称→代码解析（与股票详情页同一套 extractor）。
+                val code = withContext(Dispatchers.IO) { resolveInput(raw) }
+                if (code.isNullOrBlank()) {
+                    statusTv.text = "无法识别「$raw」（可输 6 位代码 / sh|sz 前缀 / 股票名称）"
+                    tableHost.removeAllViews()
+                    return@launch
+                }
+                statusTv.text = "正在计算 $code …"
                 val res = withContext(Dispatchers.IO) { compute(code) }
                 if (res == null) {
                     statusTv.text = "$code 本机无日线数据（PC 未种子该票）"
@@ -180,6 +189,32 @@ private data class FactorPack(
                 Log.w(TAG, "因子计算失败: ${e.message}")
                 statusTv.text = "计算失败：${e.message}"
             }
+        }
+    }
+
+    /**
+     * 输入归一化：6 位数字 → 补 sh/sz/bj 前缀；已是全码 → 原样；中文名 → 解析成代码。
+     *
+     * 解析两级：① `StockEntityExtractor`（名称 Trie / 内置映射，支持"兆易创新""兆易创新603986"）；
+     * ② 兜底查本机 `stock_basics` 名称模糊匹配（Trie 未构建时也能命中）。
+     */
+    private suspend fun resolveInput(raw: String): String? {
+        val direct = fullCode(raw)
+        val looksCode = direct.length > 6 || (direct.length == 6 && direct.all { it.isDigit() })
+        if (looksCode) return direct
+        val resolved = try {
+            com.chin.stockanalysis.ai.StockEntityExtractor.resolveSync(raw)
+        } catch (e: Exception) {
+            Log.w(TAG, "名称解析失败($raw): ${e.message}")
+            null
+        }
+        if (!resolved.isNullOrBlank()) return fullCode(resolved)
+        return try {
+            val dao = StockDatabase.getInstance(requireContext()).stockBasicDao()
+            dao.searchByName(raw).firstOrNull()?.let { fullCode(it.code) }
+        } catch (e: Exception) {
+            Log.w(TAG, "名称查库失败($raw): ${e.message}")
+            null
         }
     }
 

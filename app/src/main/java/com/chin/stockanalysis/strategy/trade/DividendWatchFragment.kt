@@ -96,7 +96,7 @@ class DividendWatchFragment : Fragment() {
             textSize = 12f
             // 2026-10-28 用户口径：高度/宽度刚好覆盖文字（对齐 ETF 页控件的紧凑观感）
             minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
-            setPadding(dp(10), dp(2), dp(10), dp(2))
+            setPadding(dp(10), dp(4), dp(10), dp(4))
             setOnClickListener { scanLocal() }
         })
         // 2026-10-28 用户口径：上传入口统一收到「远程 → 📥 同步 → 高股息自算结果」，
@@ -106,7 +106,7 @@ class DividendWatchFragment : Fragment() {
             text = "🧧 分红操盘"
             textSize = 12f
             minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
-            setPadding(dp(10), dp(2), dp(10), dp(2))
+            setPadding(dp(10), dp(4), dp(10), dp(4))
             setOnClickListener { showHoldPlan() }
         })
         inner.addView(titleRow)

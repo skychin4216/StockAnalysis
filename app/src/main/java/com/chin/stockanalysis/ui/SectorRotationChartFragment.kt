@@ -101,10 +101,23 @@ class SectorRotationChartFragment : Fragment() {
                             src.fetchSectorsByTypeDirect(3, 30)).distinctBy { it.name }
                 }
                 if (sectors.isEmpty()) {
+                    // 2026-10-29：东财 push2delay 本机经常整段超时（logcat 里成片
+                    // HttpRetry: unexpected end of stream）→ 原先直接「请稍后重试」= 页面永远空。
+                    // 现在降级用本机 sector_daily_record（板块日记录，无网络也可用）离线出图。
+                    val offline = offlineRows()
                     withContext(Dispatchers.Main) {
                         if (!isAdded) return@withContext
-                        statusTv.text = "暂无板块数据（网络不可达或盘中无数据），请稍后重试"
-                        retryBtn.visibility = View.VISIBLE
+                        if (offline.isEmpty()) {
+                            statusTv.text = "暂无板块数据（实时与离线板块日记录都为空），请稍后重试"
+                            retryBtn.visibility = View.VISIBLE
+                        } else {
+                            webView?.loadDataWithBaseURL(
+                                "file:///android_asset/", buildHeatmapHtml(offline),
+                                "text/html", "UTF-8", null
+                            )
+                            statusTv.text = "共 ${offline.size} 个板块 | 离线模式：本机板块日记录" +
+                                "（东财实时不可达，颜色=涨跌幅，红涨绿跌）"
+                        }
                     }
                     return@launch
                 }
@@ -119,7 +132,16 @@ class SectorRotationChartFragment : Fragment() {
                     }
                     ds.awaitAll().toMap()
                 }
-                val html = buildHeatmapHtml(top, changes)
+                val rows = top.map { s ->
+                    RotationRow(
+                        name = s.name,
+                        today = s.changePercent,
+                        d5 = s.change5d,
+                        d10 = changes[s.code]?.first ?: 0.0,
+                        d20 = changes[s.code]?.second ?: 0.0
+                    )
+                }
+                val html = buildHeatmapHtml(rows)
                 withContext(Dispatchers.Main) {
                     if (!isAdded) return@withContext
                     webView?.loadDataWithBaseURL(
@@ -127,7 +149,7 @@ class SectorRotationChartFragment : Fragment() {
                     )
                     val hasNday = changes.values.any { it.first != 0.0 || it.second != 0.0 }
                     statusTv.text =
-                        "共 ${top.size} 个板块 | 来源：东方财富实时行情（颜色=涨跌幅，红涨绿跌）" +
+                        "共 ${rows.size} 个板块 | 来源：东方财富实时行情（颜色=涨跌幅，红涨绿跌）" +
                             if (hasNday) " | 含 10日/20日" else "（10日/20日 行情获取失败，仅今日/5日）"
                 }
             } catch (e: Exception) {
@@ -140,21 +162,55 @@ class SectorRotationChartFragment : Fragment() {
         }
     }
 
+    /**
+     * 离线兜底：用本机 `sector_daily_record`（最近 25 个交易日的板块日记录）合成轮动表。
+     *
+     * 为什么需要：本页数据全走东财 `push2delay`，而该域名在手机上经常整段超时
+     * （logcat 成片 `HttpRetry: unexpected end of stream on https://push2delay.eastmoney.com`），
+     * 原先拿不到就直接「请稍后重试」→ 用户看到的是加载很久后一个重试按钮、永远没图。
+     * 板块日记录是收盘时本地落库的，不依赖网络，正好当兜底。
+     */
+    private suspend fun offlineRows(): List<RotationRow> {
+        return try {
+            val dao = com.chin.stockanalysis.stock.database.StockDatabase
+                .getInstance(requireContext()).sectorDailyRecordDao()
+            val recs = dao.getRecentDays(25)
+            if (recs.isEmpty()) return emptyList()
+            val dates = recs.map { it.date }.distinct().sortedDescending()
+            fun cum(list: List<com.chin.stockanalysis.strategy.backtest.SectorDailyRecordEntity>, n: Int): Double {
+                val win = dates.take(n).toSet()
+                val pick = list.filter { it.date in win }
+                if (pick.isEmpty()) return 0.0
+                var f = 1.0
+                pick.forEach { f *= (1 + it.changePct / 100.0) }
+                return (f - 1) * 100
+            }
+            recs.groupBy { it.sectorCode }.values.mapNotNull { lst ->
+                val latest = lst.firstOrNull { it.date == dates.first() } ?: return@mapNotNull null
+                val name = latest.sectorName.ifBlank { latest.sectorCode }
+                RotationRow(name, latest.changePct, cum(lst, 5), cum(lst, 10), cum(lst, 20))
+            }.sortedByDescending { it.today }.take(25)
+        } catch (e: Exception) {
+            android.util.Log.w("SectorRotation", "离线板块日记录读取失败: ${e.message}")
+            emptyList()
+        }
+    }
+
     private fun escapeHtml(s: String): String =
         s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
-    private fun buildHeatmapHtml(
-        rows: List<EastMoneyHotSectorSource.HotSector>,
-        changes: Map<String, Pair<Double, Double>>
-    ): String {
-        val cols = listOf("今日", "5日", "10日", "20日")
-        fun getv(s: EastMoneyHotSectorSource.HotSector, i: Int) = when (i) {
-            0 -> s.changePercent
-            1 -> s.change5d
-            2 -> changes[s.code]?.first ?: 0.0   // 10日（板块日K推算）
-            3 -> changes[s.code]?.second ?: 0.0  // 20日（板块日K推算）
-            else -> 0.0
+    /** 一行轮动数据（今日/5日/10日/20日涨跌幅，%）。实时与离线数据都归一到这里，渲染只认它。 */
+    private data class RotationRow(
+        val name: String, val today: Double, val d5: Double, val d10: Double, val d20: Double
+    ) {
+        fun v(i: Int) = when (i) {
+            0 -> today; 1 -> d5; 2 -> d10; 3 -> d20; else -> 0.0
         }
+    }
+
+    private fun buildHeatmapHtml(rows: List<RotationRow>): String {
+        val cols = listOf("今日", "5日", "10日", "20日")
+        fun getv(s: RotationRow, i: Int) = s.v(i)
         val allVals = rows.flatMap { r -> (0..3).map { getv(r, it) } }.filter { it != 0.0 }
         var maxAbs = 5.0
         for (x in allVals) {

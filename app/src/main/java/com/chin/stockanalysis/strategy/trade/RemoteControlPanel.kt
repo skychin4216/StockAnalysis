@@ -262,7 +262,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             ).apply { rightMargin = 6.dp() }
         }
         val switchCmd = mkSwitch("⚡ 命令")
-        val switchUp = mkSwitch("📤 上传/交PC")
+        val switchUp = mkSwitch("📤 上传")
         val switchDown = mkSwitch("📥 下载")
         val pages = listOf(cmdPage, uploadPage, downloadPage)
         val switchViews = listOf(switchCmd, switchUp, switchDown)
@@ -298,13 +298,38 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setTypeface(null, Typeface.BOLD)
         }
         quick.addView(syncTv)
-        // 2026-10-29 用户口径：命令页只留「及时性交互」（现在就要按的三件事）；
-        // 批处理/数据维护按性质下沉 —— 交 PC 算的进「上传」，拉数据的进「下载」（见 buildSyncPage）。
-        quick.addView(flowRow(arrayOf(
-            "📊 每日选股+发布" to "select.run",
-            "📥 同步APK持仓" to "holdings.sync",
-            "🎯 生成做T计划" to "tplan.batch",
-        )) { submit(it) })
+        // 2026-10-29 用户口径：命令页只留两件事 —— 选股 / 做T；
+        // 「同步APK持仓」下沉到「上传」页（见 buildSyncPage upload 分支）。
+        // 控件高度只包住文字（skill apk-ui-style），不再用 9dp 上下留白的大按钮。
+        quick.addView(LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            listOf("选股" to "select.run", "做T" to "tplan.batch").forEachIndexed { i, (label, type) ->
+                addView(TextView(context).apply {
+                    text = label
+                    textSize = 12.5f
+                    setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER
+                    setPadding(14.dp(), 3.dp(), 14.dp(), 3.dp())
+                    minHeight = 0; minimumHeight = 0
+                    minWidth = 0; minimumWidth = 0
+                    val baseColor = if (i == 0) 0xFF00838F.toInt() else 0xFF4527A0.toInt()
+                    background = rnd(baseColor, 8.dp())
+                    setOnClickListener { v ->
+                        val tv = v as TextView
+                        tv.isEnabled = false
+                        tv.background = rnd(0xFF90A4AE.toInt(), 8.dp())
+                        Toast.makeText(context, "已提交：$label", Toast.LENGTH_SHORT).show()
+                        tv.postDelayed({
+                            tv.isEnabled = true
+                            tv.background = rnd(baseColor, 8.dp())
+                        }, 1500)
+                        submit(type)
+                    }
+                }, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { rightMargin = 6.dp() })
+            }
+        })
         cmdPage.addView(quick)
 
         // ── 🛡 交易风控闸门（2026-09-26 用户需求）──
@@ -331,11 +356,13 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        // 2026-10-29 用户口径：Tab 文案改短（对话 / 精选 / 推送明细 / 日志），
+        // 全部纯文字不带图标；文字后的条数徽标保留（"$label N"）。
         listOf(
             "对话" to CAT_CHAT,
-            "量化精选" to CAT_STOCK,
+            "精选" to CAT_STOCK,
             "推送明细" to CAT_LOG,
-            "守护日志" to CAT_DAEMON_LOG,
+            "日志" to CAT_DAEMON_LOG,
         ).forEach { (label, cat) ->
             tabs.addView(TextView(context).apply {
                 text = "$label 0"
@@ -356,7 +383,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         tabs.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))   // 柔性间距，把它推到最右
         var clearArmed = false
         tabs.addView(TextView(context).apply {
-            text = "🗑 清空"
+            text = "清空"
             textSize = 12f
             gravity = Gravity.CENTER
             setPadding(10.dp(), 4.dp(), 10.dp(), 4.dp())
@@ -366,12 +393,12 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 // 防误触：第一次点击进入「待确认」状态，3 秒内再点一次才真正清空
                 if (!clearArmed) {
                     clearArmed = true
-                    text = "🗑 再点确认"
-                    postDelayed({ clearArmed = false; text = "🗑 清空" }, 3000)
+                    text = "再点确认"
+                    postDelayed({ clearArmed = false; text = "清空" }, 3000)
                     return@setOnClickListener
                 }
                 clearArmed = false
-                text = "🗑 清空"
+                text = "清空"
                 clearHistory()
                 Toast.makeText(context, "已清空（任务列表保留）", Toast.LENGTH_SHORT).show()
             }
@@ -390,6 +417,11 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // 每个 Tab 一套**独立的** ScrollView + 内容盒：各自累积、各自保留滚动位置，
         // 同一时刻只显示当前 Tab 的那一个 —— 内容真正隔离，不会互相挤到一起。
         val bodyHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        // 2026-10-29 用户口径：会话区要能**上下 + 左右**滚（表格行/日志行超宽时滑到最右看全）。
+        // 结构 = HorizontalScrollView(横) > ScrollView(竖) > box(内容)。
+        // box 的 minimumWidth = 屏宽 - 左右 padding：默认正好贴满整屏（观感不变），
+        // 只有内容超宽时才横向溢出 → 此时才有左右滚动。
+        val bodyMinWidth = resources.displayMetrics.widthPixels - 12.dp()
         TAB_ORDER.forEach { cat ->
             val sv = ScrollView(context).apply {
                 isFillViewport = true
@@ -399,11 +431,21 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             val box = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(6.dp(), 6.dp(), 6.dp(), 6.dp())
+                minimumWidth = bodyMinWidth
             }
-            sv.addView(box, ViewGroup.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            sv.addView(box, ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+            val hsv = HorizontalScrollView(context).apply {
+                isFillViewport = true
+                isHorizontalScrollBarEnabled = true
+                addView(sv, ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT
+                ))
+            }
             chatScrolls[cat] = sv
             chatBoxes[cat] = box
-            bodyHost.addView(sv, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            bodyHost.addView(hsv, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         }
         // 隐藏容器：不进 bodyHost（不占显示），但必须存在以承接写入 —— 否则
         // 「全部」时间线会在 addTo 时静默丢弃，出问题时无从追溯。
@@ -595,6 +637,10 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
 
         } else {
         section("APK → PC（上传）")
+        // 2026-10-29 用户口径：原在「命令」页的「同步APK持仓」移到上传页（它就属于 APK→PC）。
+        row("同步 APK 持仓", "让 PC 立刻按手机最新持仓重算（盘中守护 ≤10 分钟也会自动感知）", "同步") {
+            submitAwait("holdings.sync")
+        }
         row("上传对比包", "选股 / 做T / 回测 / AI精选 / 持仓（5 张表）", "上传") {
             cloud.uploadData(cfg, force = true)
         }
@@ -1842,6 +1888,26 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 statusTv?.text = "❌ 提交失败: ${e.message}"
             }
         }
+    }
+
+    /**
+     * 与 [submit] 同效，但**同步返回结果**（供同步页 row 的 suspend 回调复用）。
+     * 中继调用放 IO 线程，避免主线程阻塞。
+     */
+    private suspend fun submitAwait(taskType: String): Result<String> = try {
+        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            PcBridgeClient.submitTask(taskType = taskType)
+        }
+        val j = JSONObject(r)
+        if (j.optBoolean("ok", false)) {
+            val tid = j.optString("task_id")
+            startPolling(tid)
+            Result.success("已提交（任务 $tid）")
+        } else {
+            Result.failure(IllegalStateException(j.optString("error", "提交失败")))
+        }
+    } catch (e: Exception) {
+        Result.failure(e)
     }
 
     private fun showLogs(taskId: String) {

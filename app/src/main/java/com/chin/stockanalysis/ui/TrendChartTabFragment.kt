@@ -460,12 +460,25 @@ class TrendChartTabFragment : Fragment() {
                 setBackgroundColor(Color.parseColor("#E65100"))
                 setPadding(dp(6), dp(2), dp(6), dp(2))
             })
+            // 2026-10-29 用户口径：名称与代码**分两列**（原来挤成「名称(代码)」一列，
+            // 名称长短不一时代码位置乱跳，扫起来对不齐）。
             left.addView(TextView(ctx).apply {
-                text = "  $displayName($code)  "
+                text = "  $displayName"
                 textSize = 13f
                 setTextColor(Color.parseColor("#333333"))
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            left.addView(TextView(ctx).apply {
+                text = code
+                textSize = 11f
+                setTextColor(Color.parseColor("#888888"))
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                maxLines = 1
+                setPadding(dp(4), 0, dp(6), 0)
+                layoutParams = LinearLayout.LayoutParams(dp(64), ViewGroup.LayoutParams.WRAP_CONTENT)
             })
             val chev = TextView(ctx).apply {
                 text = "▾"
