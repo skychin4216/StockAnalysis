@@ -262,7 +262,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             ).apply { rightMargin = 6.dp() }
         }
         val switchCmd = mkSwitch("⚡ 命令")
-        val switchUp = mkSwitch("📤 上传")
+        val switchUp = mkSwitch("📤 上传/交PC")
         val switchDown = mkSwitch("📥 下载")
         val pages = listOf(cmdPage, uploadPage, downloadPage)
         val switchViews = listOf(switchCmd, switchUp, switchDown)
@@ -298,19 +298,10 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setTypeface(null, Typeface.BOLD)
         }
         quick.addView(syncTv)
+        // 2026-10-29 用户口径：命令页只留「及时性交互」（现在就要按的三件事）；
+        // 批处理/数据维护按性质下沉 —— 交 PC 算的进「上传」，拉数据的进「下载」（见 buildSyncPage）。
         quick.addView(flowRow(arrayOf(
             "📊 每日选股+发布" to "select.run",
-            "📈 滚动回测" to "backtest.walk",
-            "⚙ 自动拟合参数" to "fit.auto",
-            "🗄 刷新K线缓存" to "data.refresh",
-            // 2026-09-26 更名：传的是「拟合参数 backtest_params.json」，
-            // 与「📊 每日选股+发布」（选股+推送+顺带传候选）不是一回事
-            "☁ 上传拟合参数" to "cloud.upload",
-            "📋 季度复盘" to "backtest.quarter",
-            // 2026-09-26 新增（用户需求③）：对应 PC 侧 TASK_TYPES 的 data.backfill /
-            //   backtest.dump / holdings.sync / tplan.batch
-            "🗂 强制拉全历史" to "data.backfill",
-            "🚦 DUMP出货回测" to "backtest.dump",
             "📥 同步APK持仓" to "holdings.sync",
             "🎯 生成做T计划" to "tplan.batch",
         )) { submit(it) })
@@ -492,7 +483,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         val hint = TextView(ctx).apply {
             text = when {
                 !ok -> "⚠️ 云同步未配置：请到 设置 → 云端同步 填写 COS 参数"
-                upload -> "上传中心：把 APK 值得做对比的数据推到 PC（选股 / 做T / 回测 / AI精选 / 持仓 / 高股息自算）"
+                upload -> "上传 / 交 PC 处理：把 APK 数据推给 PC 做对比（选股 / 做T / 回测 / AI精选 / 持仓 / 高股息），并让 PC 跑拟合与回测"
                 else -> "下载中心：把 PC 数据拉到本机，之后到对应页面查看（复盘 / 统计 / 股息 / 持仓）"
             }
             textSize = 11.5f
@@ -569,8 +560,15 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
 
         if (!upload) {
         section("PC → APK（下载）")
-        row("PC 选股候选", "candidates → 量化精选页比对", "下载", "pc_candidates.json") {
-            cloud.downloadCandidates(cfg)
+        // 2026-10-29：下载完直接并入「工作台 → 持仓 → pc 精选(quant_auto)」账户，
+        // 不再只是落个文件（原来 consumePcCandidatesFile 全工程零调用 = 半断链）。
+        row("PC 选股候选", "下载后自动并入 工作台→持仓→pc 精选", "下载", "pc_candidates.json") {
+            val r = cloud.downloadCandidates(cfg)
+            if (!r.isSuccess) r else {
+                val n = com.chin.stockanalysis.strategy.trade.SimulatedPickEngine
+                    .consumePcCandidatesFile(ctx, keepFile = true)
+                Result.success((r.getOrNull() ?: "已下载") + " · 并入 pc 精选 $n 只")
+            }
         }
         row("复盘包 + 历史", "review_latest / review_history → 复盘页", "下载", "review_latest.json") {
             val a = cloud.downloadReview(cfg)
@@ -607,6 +605,18 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             else cloud.uploadDividendApk(cfg, f.readText())
         }
         }
+        // ── 批处理任务（2026-10-29 从「命令」页下沉）──
+        section(if (upload) "交给 PC 处理（批处理）" else "数据维护（由 PC 执行）")
+        box.addView(flowRow(if (upload) arrayOf(
+            "☁ 上传拟合参数" to "cloud.upload",
+            "⚙ 自动拟合参数" to "fit.auto",
+            "📈 滚动回测" to "backtest.walk",
+            "📋 季度复盘" to "backtest.quarter",
+            "🚦 DUMP出货回测" to "backtest.dump",
+        ) else arrayOf(
+            "🗄 刷新K线缓存" to "data.refresh",
+            "🗂 强制拉全历史" to "data.backfill",
+        )) { submit(it) })
         return sv
     }
 

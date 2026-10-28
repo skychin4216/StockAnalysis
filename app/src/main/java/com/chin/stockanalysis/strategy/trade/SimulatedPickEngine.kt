@@ -397,12 +397,14 @@ object SimulatedPickEngine {
      * 2026-10-12 修复「点同步后 PC精选 不更新」：此前下载只落文件、从不进 quant_auto 账户。
      * @return 消费到的只数
      */
-    suspend fun consumePcCandidatesFile(ctx: Context): Int = withContext(Dispatchers.IO) {
+    suspend fun consumePcCandidatesFile(ctx: Context, keepFile: Boolean = false): Int = withContext(Dispatchers.IO) {
         val f = java.io.File(ctx.filesDir, "pc_candidates.json")
         if (!f.exists() || f.length() == 0L) return@withContext 0
         return@withContext try {
             val text = f.readText(Charsets.UTF_8)
-            f.delete()
+            // 2026-10-29：远程「下载」页下载后立即自动并入时传 keepFile=true，
+            // 保留文件供 PcCandidatesDialog 在下次下载失败时兜底展示上次缓存。
+            if (!keepFile) f.delete()
             val n = consumePcRefined(ctx, text)
             Log.i(TAG, "📥 消费 pc_candidates.json: $n 只已写入 pc 精选")
             n

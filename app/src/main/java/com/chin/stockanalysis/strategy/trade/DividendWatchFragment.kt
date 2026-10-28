@@ -37,6 +37,7 @@ class DividendWatchFragment : Fragment() {
     private lateinit var rootScroll: ScrollView
     private lateinit var inner: LinearLayout
     private lateinit var tableHost: LinearLayout
+    private lateinit var pcHost: LinearLayout          // ☁ PC 端下发的方案区（2026-10-29）
     private lateinit var statusTv: TextView
     private var scanning = false
     private var doc: JSONObject? = null
@@ -46,6 +47,18 @@ class DividendWatchFragment : Fragment() {
         "建议买入", "做T提示"
     )
     private val widths = intArrayOf(26, 62, 66, 50, 50, 50, 44, 44, 40, 64, 54, 168)
+
+    /** 2026-10-29：从「远程 → 下载」回来时重读 PC 方案，避免还得杀进程重进。 */
+    override fun onResume() {
+        super.onResume()
+        if (::pcHost.isInitialized) renderPcPlan()
+    }
+
+    /** 工作台内切页用 hide/show 时不会走 onResume，这里补一次（重新显示即刷新）。 */
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (!hidden && ::pcHost.isInitialized) renderPcPlan()
+    }
 
     override fun onCreateView(
         inflater: android.view.LayoutInflater,
@@ -113,11 +126,81 @@ class DividendWatchFragment : Fragment() {
             textSize = 10.5f, colorHex = p.tip
         ))
 
+        // ── ☁ PC 端方案（2026-10-29 用户口径：远程下载完成后，本页直接列出 PC 选了哪些、怎么操作）──
+        pcHost = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        inner.addView(pcHost)
+        renderPcPlan()
+
         tableHost = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         inner.addView(tableHost)
 
         loadLocal()
         return rootScroll
+    }
+
+    /**
+     * ☁ PC 端高股息方案（2026-10-29 用户口径）。
+     *
+     * 数据源 = 远程「📥 下载 → 高股息扫描」落盘的 `dividend_watch.json`
+     * （PC `_dividend_watch.py` 产物：code/name/div_yield/score/grade/suggest_amount/state…）。
+     * 不做「PC / 本机」页内切换 —— 两块上下并列，直接对比 PC 选了哪些、建议买多少。
+     */
+    private fun renderPcPlan() {
+        if (!::pcHost.isInitialized) return
+        val ctx = requireContext()
+        pcHost.removeAllViews()
+        val f = java.io.File(ctx.filesDir, "dividend_watch.json")
+        if (!f.exists() || f.length() < 4) {
+            pcHost.addView(QuantUiKit.note(ctx, p,
+                "☁ PC 端高股息方案：未同步\n远程 → 📥 下载 → 高股息扫描；下载后这里直接列出 PC 选了哪些票、建议买多少。",
+                textSize = 10.5f, colorHex = p.tip))
+            return
+        }
+        val root = try { JSONObject(f.readText()) } catch (e: Exception) { null }
+        val rows = root?.optJSONArray("rows")
+        if (root == null || rows == null || rows.length() == 0) {
+            pcHost.addView(QuantUiKit.note(ctx, p, "☁ PC 端高股息方案：本次为空（可能非交易时段生成）",
+                textSize = 10.5f, colorHex = p.tip))
+            return
+        }
+        pcHost.addView(TextView(ctx).apply {
+            text = "☁ PC 端高股息方案 · ${root.optString("generated_at", "").take(16)} · 命中 ${rows.length()} 只"
+            textSize = 12.5f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(Color.parseColor(p.title))
+            setPadding(0, dp(4), 0, dp(4))
+        })
+        val cols = listOf("名称", "代码", "股息率", "得分", "级", "建议买入", "状态")
+        val w = intArrayOf(56, 50, 50, 38, 24, 60, 56)
+        val t = QuantUiKit.table(ctx, p, cols, w, pcHost)
+        for (i in 0 until rows.length()) {
+            val o = rows.optJSONObject(i) ?: continue
+            val dy = o.optDouble("div_yield", 0.0)
+            val amt = o.optDouble("suggest_amount", 0.0)
+            t.addView(QuantUiKit.row(ctx, p, listOf(
+                o.optString("name", ""),
+                o.optString("code", ""),
+                "%.2f%%".format(dy),
+                "%.0f".format(o.optDouble("score", 0.0)),
+                o.optString("grade", ""),
+                if (amt > 0) "%.0f元".format(amt) else "—",
+                o.optString("state", ""),
+            ), w,
+                aligns = intArrayOf(Gravity.START, Gravity.START, Gravity.END, Gravity.END,
+                    Gravity.CENTER, Gravity.END, Gravity.START),
+                colorOf = { idx, _ ->
+                    when {
+                        idx == 2 && dy >= 4.0 -> Color.parseColor(p.bad)
+                        idx == 5 && amt > 0 -> Color.parseColor(p.ok)
+                        else -> null
+                    }
+                }
+            ))
+        }
+        pcHost.addView(QuantUiKit.note(ctx, p,
+            "PC 操作口径：股息率≥2%% 才入池；pos60≤0.45 且距 52 周高≤-25%% 属入场区；" +
+                "「建议买入」= 评分 × 资金档位；持有到 pos60≥0.85 再走（埋伏段做T是负贡献）。",
+            textSize = 10f, colorHex = p.tip))
     }
 
     // ── 本地结果 ──

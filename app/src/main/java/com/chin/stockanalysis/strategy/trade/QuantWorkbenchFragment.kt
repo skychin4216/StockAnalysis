@@ -2397,7 +2397,9 @@ class QuantWorkbenchFragment : Fragment() {
                 // 2026-10-22：做T(1)/解套(2)/持仓(6) 已合并为「持仓」页；按 mode 定位默认子 Tab
                 //   （1→做T信号 / 2→解套信号 / 6→账户概览），通知深链落到正确 Tab（角标才有意义）
                 val m = period ?: 0
-                if (m in 0..7) {
+                // 2026-10-28 修：原判据是 0..7，把 8=抄底 / 10=股息 / 11=因子 全挡在门外，
+                // 任何深链（通知点击/详情页跳转）都进不去这三页。setViewMode 已支持到 11。
+                if (m in 0..11) {
                     pendingExecShowUsecase = null
                     setViewMode(m)  // 7=通知（内联）
                 }
