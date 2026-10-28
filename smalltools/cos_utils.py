@@ -196,7 +196,7 @@ def load_cloud_config():
         "secret_key": cfg.get("secret_key", ""),
         "prefix": cfg.get("prefix", "stockanalysis/phone"),
         "params_key": cfg.get("params_key", "stockanalysis/params/backtest_params.json"),
-        "db_key": cfg.get("db_key", "stockanalysis/db/market_data.db"),
+        "db_key": cfg.get("db_key", "stockanalysis/db/kline_store.db"),
         "config_source": source,
     }
 

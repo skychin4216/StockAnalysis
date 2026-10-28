@@ -737,6 +737,142 @@ def _load_dag_screen(asof):
     return dag.get("result") or {}
 
 
+def apply_fund_gate(groups, trend, industry, periods=("短线", "中线", "长线")):
+    """基本面闸门接入生产（2026-10-25）：剔小票 / 龙头加权 / 利润正增加权，阈值按大盘 regime 动态。
+
+    - 开关 FUND_GUARD=on(默认) / report(只统计不改动) / off
+    - 阈值来自 _fund_guard.regime_params(trend)：弱市 min_cap 抬到 120 亿、利润下滑罚更重；
+      牛市降到 60 亿、罚更轻（依据见 _fund_guard.FUND_GUARD_REGIME 注释）
+    - **抓不到市值/利润时整体跳过**（不误删候选）；未知市值的单票保留
+    返回 (新 groups, note 字符串或 None)。
+    """
+    mode = str(os.environ.get("FUND_GUARD", "on")).strip().lower()
+    if mode in ("off", "0", "false", "no"):
+        return groups, None
+    try:
+        import _fund_guard as fg
+    except Exception as e:  # noqa: BLE001
+        return groups, "基本面闸门不可用：%s" % e
+    p = fg.regime_params(trend)
+    sids = sorted({it.get("secid") for k in periods for it in (groups.get(k) or [])
+                   if it.get("secid")})
+    if not sids:
+        return groups, None
+    try:
+        cap = fg.load_market_cap_map(sids)
+        prof = fg.load_profit_map(sids)
+    except Exception as e:  # noqa: BLE001
+        return groups, "基本面数据抓取失败（跳过，避免误删）：%s" % e
+    if not any(v for v in (cap or {}).values()):
+        return groups, "市值全缺（跳过，避免误删）"
+    box = {}
+    for k in periods:
+        for it in (groups.get(k) or []):
+            sid = it.get("secid")
+            if sid and sid not in box:
+                box[sid] = {"ratio": float(it.get("ratio") or 0)}
+    keep, stats = fg.apply_fund_guards(box, cap, prof, industry,
+                                       min_cap=p["min_cap"],
+                                       cap_boost=p["cap_boost"],
+                                       profit_boost=p["profit_boost"])
+    note = ("regime=%s min_cap=%.0f亿 leader+%.2f profit+%.2f → 剔小票 %d / 龙头加权 %d / "
+            "利润正增 %d / 利润下滑 %d / 保留 %d"
+            % (trend, p["min_cap"], p["cap_boost"], p["profit_boost"],
+               stats.get("dropped_cap", 0), stats.get("leader_boost", 0),
+               stats.get("profit_up", 0), stats.get("profit_down", 0),
+               stats.get("kept", 0)))
+    if mode == "report":
+        return groups, "[report 不生效] " + note
+    out = dict(groups)
+    dropped = 0
+    for k in periods:
+        lst = []
+        for it in (groups.get(k) or []):
+            sid = it.get("secid")
+            if sid in keep:
+                it = dict(it)
+                it["ratio"] = round(float(keep[sid].get("ratio", it.get("ratio") or 0)), 2)
+                if keep[sid].get("leader"):
+                    it["fund_leader"] = True
+                if keep[sid].get("profit_up"):
+                    it["fund_profit_up"] = True
+                lst.append(it)
+            else:
+                dropped += 1
+        lst.sort(key=lambda r: -float(r.get("ratio") or 0))
+        out[k] = lst
+    return out, note + " / 实际剔除 %d" % dropped
+
+
+# ── 执行层「集合竞价 gap」闸门（2026-10-28）──────────────────────────────────
+# 实证：docs/大盘环境与节日统计手册.md §14（33.4 万采样，基准=开盘价买入）：
+#   gap<=-5 → T+5 +4.57%/胜率50.6%；gap>=+5 → 当日 T+1 -0.84%、不追。
+# 只在 **09:25–09:45** 生效：此时今日开盘价已定，「今日 gap」才等于「买入日 gap」；
+# EOD 轮次拿不到次日 gap，直接跳过（绝不用扫描日 gap 冒充 = 未来函数）。
+# AUCTION_GATE=on（默认，剔 gap>=+5）/ report（只打标）/ off。
+AUCTION_GATE = os.environ.get("AUCTION_GATE", "on").lower()
+
+
+def _in_auction_window(now=None):
+    import datetime as _dt
+    now = now or _dt.datetime.now()
+    hm = now.hour * 60 + now.minute
+    return 9 * 60 + 25 <= hm <= 9 * 60 + 45
+
+
+def apply_auction_gate(data, cache=None):
+    """给候选打 gap 标签；on 模式下剔除「高开>=+5%」的追高票（唯一实证为负的一档）。"""
+    if AUCTION_GATE not in ("on", "report") or not _in_auction_window():
+        return data
+    try:
+        import _auction as A
+    except Exception:  # noqa: BLE001
+        return data
+    groups = data.get("groups") or {}
+    secids = []
+    for grp in groups.values():
+        for it in (grp or []):
+            sid = it.get("secid")
+            if sid:
+                secids.append(sid)
+    for it in (data.get("prepared") or []):
+        sid = it.get("secid") if isinstance(it, dict) else None
+        if sid:
+            secids.append(sid)
+    if not secids:
+        return data
+    gaps = A.gap_batch(secids)
+    if not gaps:
+        return data
+    blocked, tagged = [], []
+    for gname, grp in groups.items():
+        kept = []
+        for it in (grp or []):
+            sid = it.get("secid") or ""
+            g = gaps.get(sid)
+            d = A.gap_decision(g)
+            it["auction_gap"] = g
+            it["auction_action"] = d["action"]
+            it["auction_note"] = d["tag"]
+            if d["action"] == "block":
+                blocked.append({"secid": sid, "name": it.get("name"), "gap": g})
+                if AUCTION_GATE == "on":
+                    continue
+            elif d["action"] in ("add", "add_half", "cut"):
+                tagged.append({"secid": sid, "name": it.get("name"), "gap": g,
+                               "action": d["action"]})
+            kept.append(it)
+        groups[gname] = kept
+    data["auction_gate"] = {
+        "mode": AUCTION_GATE,
+        "at": time.strftime("%H:%M:%S"),
+        "blocked": blocked,
+        "tagged": tagged,
+        "n": len(gaps),
+    }
+    return data
+
+
 def build_candidates(cache, industry, ctx=None):
     asof, trend, _ = market_state_trend(cache)
     if not asof:
@@ -777,6 +913,15 @@ def build_candidates(cache, industry, ctx=None):
             groups[p] = groups[p][:GROUP_SIZE]
     else:
         print("[候选] ⚠️ XML DAG 仍不可用，三周期候选为空（检查 usecase_screen.py / 行情库）")
+
+    # ③ 基本面闸门（2026-10-25 接入生产，动态 regime 阈值）：剔小票 / 龙头加权 / 利润正增加权。
+    #    必须在 prepared 之前执行，让三周期与并集同步生效；抓不到市值时自动跳过。
+    try:
+        groups, _fg_note = apply_fund_gate(groups, trend, industry)
+        if _fg_note:
+            print("[基本面闸门] %s" % _fg_note)
+    except Exception as _e:  # noqa: BLE001
+        print("[基本面闸门] 跳过：%s" % _e)
 
     # prepared：三周期订单并集，按 ratio 取前 PREPARED_SIZE
     prepared = []
@@ -848,6 +993,17 @@ def build_candidates(cache, industry, ctx=None):
     data["portfolio"] = assess_portfolio(data["positions"])
     data = _attach_tech(data, cache)
     data = _quality_gate(data, cache)
+    # 2026-10-28：执行层 gap 闸门（仅 09:25–09:45 生效；EOD 轮次自动跳过）
+    try:
+        data = apply_auction_gate(data, cache)
+        _ag = data.get("auction_gate") or {}
+        if _ag.get("blocked"):
+            print("[auction_gate] 剔除追高开 %d 只：%s"
+                  % (len(_ag["blocked"]),
+                     "、".join("%s(%+.1f%%)" % ((b.get("name") or b.get("secid")), b.get("gap") or 0)
+                               for b in _ag["blocked"])))
+    except Exception as _e:  # noqa: BLE001
+        print("[auction_gate] 跳过：%s" % _e)
     return data
 
 
@@ -5980,7 +6136,37 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                             log("✓ 板块资金流已固化 %d 个板块 → data/_sector_flow_daily.json" % _n)
                         except Exception as e:  # noqa: BLE001
                             log("板块资金流固化跳过（不阻塞）：%s %s" % (type(e).__name__, e))
-                        
+                        # 2026-10-27：复盘结果打包 + 上传 COS（PC 的复盘表格手机端也能看）
+                        #   手机「工作台 → 📝 复盘 → ☁ 拉取最新」读 data/review_latest.json
+                        #   4 类子项各跑一遍 _review_tools（pick/signal/holdings/fedhike，约 3 分钟），
+                        #   云端未配置时只生成不上传（_review_bundle 内部已判，不会 sys.exit）
+                        try:
+                            import _review_bundle as _rb
+                            _rb_doc = _rb.build(list(_rb.DEFAULT_KEYS))
+                            _rb_items = _rb_doc.get("items") or {}
+                            _rb_ok = sum(1 for _v in _rb_items.values() if _v.get("ok"))
+                            if dry:
+                                log("复盘包已生成（dry，不上传）：%d/%d 类 → data/review_latest.json"
+                                    % (_rb_ok, len(_rb_items)))
+                            elif _rb.upload():
+                                log("✓ 复盘包已上传 COS：%d/%d 类（手机端「📝 复盘 → ☁ 拉取最新」）"
+                                    % (_rb_ok, len(_rb_items)))
+                            else:
+                                log("复盘包上传跳过（云端未配置/失败，不影响其它推送）：已留本地 data/review_latest.json")
+                        except Exception as _e3:  # noqa: BLE001
+                            log("复盘包生成失败（不阻塞）：%s %s" % (type(_e3).__name__, _e3))
+                        # 2026-10-27：高股息周期股埋伏（跑 DAG usecase=dividend_watch → 上传 COS）
+                        #   手机「📊 量化选股 → 股息」页「☁ 拉取」读它（CloudSyncManager.downloadDividend）
+                        try:
+                            import _dividend_watch as _dw
+                            _dwout = _dw.run_daily(upload_file=not dry, log=log)
+                            _dwn = len((_dwout.get("res") or {}).get("rows") or [])
+                            log("✓ 高股息扫描完成 %d 只（via %s%s）"
+                                % (_dwn, _dwout.get("via"),
+                                   "，已上传 COS" if _dwout.get("uploaded") else "，上传跳过"))
+                        except Exception as _e4:  # noqa: BLE001
+                            log("高股息扫描失败（不阻塞）：%s %s" % (type(_e4).__name__, _e4))
+
                     else:
                         # 2026-09-24 修复：复盘推送失败加次数上限，避免非交易时段无限重试刷屏
                         _rev_retry_flag = os.path.join(

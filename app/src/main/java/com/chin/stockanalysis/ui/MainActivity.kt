@@ -4,6 +4,7 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -64,6 +65,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 2026-10-24：每次构建 versionCode 递增，启动打印版本便于通过 logcat 确认装的是哪一版
+        Log.i(
+            "AppVersion",
+            "StockAnalysis 启动 | versionName=v${AppUpdateManager.currentVersionName(this)} | versionCode=${AppUpdateManager.currentVersionCode(this)}"
+        )
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         initGlobalServices()
@@ -188,6 +194,24 @@ class MainActivity : AppCompatActivity() {
             AppUpdateManager.checkForUpdate(applicationContext) { info ->
                 if (info != null) {
                     runOnUiThread { AppUpdateManager.showUpdateDialog(this@MainActivity, info) }
+                }
+            }
+        }
+        // 首次启动（按安装）发一条欢迎通知，避免「通知中心」为空
+        lifecycleScope.launch(Dispatchers.IO) {
+            val firstRun = getSharedPreferences("app_first_run", MODE_PRIVATE)
+            if (!firstRun.getBoolean("notif_seeded", false)) {
+                firstRun.edit().putBoolean("notif_seeded", true).apply()
+                try {
+                    com.chin.stockanalysis.notification.TradeNotifier.sendSystemOnly(
+                        this@MainActivity,
+                        "📊 StockAnalysis 已就绪",
+                        "欢迎使用。交易信号 / 复盘 / PC 推送等通知都会汇总到「工作台 → 通知」。",
+                        "welcome_seed",
+                        com.chin.stockanalysis.notification.TradeNotifier.KIND_NOTICE
+                    )
+                } catch (e: Exception) {
+                    android.util.Log.w("MainActivity", "首次欢迎通知失败: ${e.message}")
                 }
             }
         }

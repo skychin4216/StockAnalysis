@@ -56,7 +56,9 @@
         <param name="requireRas" value="true" />
         <param name="requireMacd" value="true" />
         <param name="requireObv" value="true" />
-        <param name="topN" value="5" />
+        <!-- 2026-10-27：基金只留最好的 3 只（原 5 只太多；持仓上限/换仓滞回见
+             SimulatedPickEngine FUND_MAX_HOLD / FUND_REPLACE_MARGIN） -->
+        <param name="topN" value="3" />
         <param name="minBars" value="250" />
         <!-- 大盘三态自适应 -->
         <param name="marketAdapt" value="true" />

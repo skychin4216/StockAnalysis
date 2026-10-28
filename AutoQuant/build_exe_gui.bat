@@ -8,6 +8,8 @@ python -m pip install pyinstaller -q
 
 python -m PyInstaller --onefile --noconfirm --noconsole ^
   --exclude-module PySide6 ^
+  --exclude-module fitz ^
+  --exclude-module pymupdf ^
   --hidden-import backtest_selection ^
   --hidden-import charset_normalizer ^
   --hidden-import screen_smalltools ^
@@ -24,6 +26,7 @@ python -m PyInstaller --onefile --noconfirm --noconsole ^
   --hidden-import smalltools.secrets_util ^
   --hidden-import auto_fit_backtest ^
   --paths "%~dp0..\smalltools" ^
+  --paths "%~dp0.." ^
   --hidden-import _full_cycle_backtest ^
   --hidden-import _walk_forward ^
   --hidden-import _export_params ^
@@ -32,7 +35,9 @@ python -m PyInstaller --onefile --noconfirm --noconsole ^
   --hidden-import backtest_guangmo ^
   --hidden-import _technicals ^
   --add-data "%~dp0..\data\kline_store.json;data" ^
+  --add-data "%~dp0..\app\src\main\assets\data;app\src\main\assets\data" ^
   --add-data "%~dp0cloud_config.json;." ^
+  --add-data "%~dp0ai_keys.properties;." ^
   --collect-data akshare ^
   --add-data "data;data" ^
   --add-data "%~dp0..\smalltools\_records;_records" ^

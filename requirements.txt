@@ -35,3 +35,11 @@ akshare>=1.10.0
 
 # ── 配置解析 ──
 pyyaml>=6.0.0
+
+# ── 自动交易（AutoQuant「🤖 自动交易」Tab）──
+# xtquant = 迅投 QMT 的 Python 交易接口（PyPI 可装，纯 Python wheel）。
+# 只需装它就能用 QMT 网关；**真实报单还需本机 QMT 客户端已登录**
+# （券商版 QMT/MiniQMT，安装后把 userdata_mini 路径配到 QMT_PATH 或代码默认值）。
+# 只用模拟盘（paper）则完全不需要它。
+# 非 Windows 平台自动跳过（QMT 仅 Windows）。
+xtquant>=250807.1.2 ; sys_platform == "win32"

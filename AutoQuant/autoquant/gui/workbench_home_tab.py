@@ -27,6 +27,8 @@ ACTIONS = [
     ("回测", "#2E7D32", "backtest"),
     ("同步", "#00897B", "sync"),
     ("刷新", "#1565C0", "refresh"),
+    # 2026-10-27：通知右侧新增「高股息」入口（跳到 💰 高股息埋伏页）
+    ("高股息", "#6A1B9A", "dividend"),
 ]
 TAB_TARGET = {
     "backtest": "工作台回测",
@@ -128,6 +130,8 @@ class WorkbenchHomeTab(QWidget):
             self.out.append("→ 选股：在上方周期面板运行")
         elif key == "backtest":
             self._goto_tab(TAB_TARGET["backtest"])
+        elif key == "dividend":
+            self._goto_tab("💰 高股息")
         elif key in ("holdings", "ttrade", "unwind", "sync", "refresh"):
             cmd = {"holdings": ["holdings"], "ttrade": ["ttrade"], "unwind": ["unwind"],
                    "sync": ["sync"], "refresh": ["refresh"]}[key]
@@ -139,10 +143,14 @@ class WorkbenchHomeTab(QWidget):
         if self.main_tabs is None:
             self.out.append(f"(无 main_tabs，无法跳转 {target})")
             return
-        for i in range(self.main_tabs.count()):
-            if target in self.main_tabs.tabText(i):
-                self.main_tabs.setCurrentIndex(i)
+        # 2026-10-26：导航改为 APK 同款多级结构，需递归查找（工作台回测在 工作台→回测 三级里）
+        try:
+            from autoquant.gui.apk_layout import goto_deep
+            if goto_deep(self.main_tabs, target):
                 return
+        except Exception:  # noqa: BLE001
+            pass
+        self.out.append(f"(未找到页签「{target}」，可能已并入其它页)")
 
     def run_period(self, period):
         self._run_script(["run", period])

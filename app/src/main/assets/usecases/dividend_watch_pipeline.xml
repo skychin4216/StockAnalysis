@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<DagPipeline id="dividend_watch_dag" name="高股息周期股埋伏DAG" description="高股息(近12月分红/现价) x 周期属性 x 位置(pos60/距52周高) x 分红连续性 -> 埋伏候选 + 建议买入金额/预期收益/持有期。exe 与 apk 共用同一 XML（apk 读 PC 同步的 data/_dividend_watch.json 缓存展示）。">
+  <NodeList>
+    <Node id="dw_scan" name="高股息池扫描打分" module="dividend_scan"/>
+    <Node id="dw_output" name="候选落盘输出" module="dividend_output"/>
+  </NodeList>
+  <Links>
+    <Link><SourceNodeId>dw_scan</SourceNodeId><TargetNodeId>dw_output</TargetNodeId></Link>
+  </Links>
+</DagPipeline>

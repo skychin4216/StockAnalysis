@@ -33,18 +33,81 @@ PC_ONLY_PIPELINES = {"etf_dip_pipeline.xml", "etf_industry_scan_pipeline.xml",
                      "quant_pick_pipeline.xml"}
 # 无输入依赖的控制/环境类节点：作为孤儿也安全（Layer0 并行执行）
 NO_INPUT_MODULES = {"bg_manager", "adaptive_params", "data_import", "market_context",
-                    "news_strength", "a_market_analysis", "fitting_save", "data_export_sync"}
+                    "news_strength", "a_market_analysis", "fitting_save", "data_export_sync",
+                    # 2026-10-25：纯源节点/有意拆边（自取外部数据，不依赖上游 stageOutputs）
+                    "etf_flow_leader", "etf_gate"}
+
+# PC 侧有等价实现但**不经 DAG 节点**（独立算法模块）→ 不算 PC 死节点
+PC_IMPL_MODULES = {
+    "quant_volume", "quant_flow", "quant_herding", "quant_score",   # core/algorithms/quant_pick.py
+}
+# PC 侧该链路走 smalltools 独立脚本入口（_t_trade_usecase / _holdings_mgmt 直接函数调用），
+# XML 里这些节点只服务 APK
+APK_ONLY_MODULES = {"sector_leader_analysis"}
 
 
-def py_registered():
-    """Python 端：usecase_pipeline.py 里 @register("xxx") 的全集。"""
-    if not os.path.exists(PY_PIPE):
-        return set()
-    txt = open(PY_PIPE, encoding="utf-8").read()
+def _probe_dynamic():
+    """实测：把 smalltools 的动态注册函数都调一遍，返回真正被注册的 module 集合。
+
+    2026-10-25 新增。此前只看 @register 装饰器 → `_signal_lib`/`_holdings_mgmt`/
+    `_crash_recovery`/`_pre_launch_scanner`/`_tt_gap`/`_t_trade_usecase` 这 6 个
+    `register_xxx_modules()` 手工塞进 NODE_IMPLS 的模块全被误报成「PC/exe 死节点」。
+    """
+    import importlib
+    sp = os.path.join(ROOT, "smalltools")
+    for p in (sp, US_DIR):
+        if p not in sys.path:
+            sys.path.insert(0, p)
+    up = importlib.import_module("usecase_pipeline")
+    before = set(getattr(up, "NODE_IMPLS", {}) or {})
+    for mod, fn in (("_signal_lib", "register_signal_modules"),
+                    ("_holdings_mgmt", "register_holdings_management_modules"),
+                    ("_crash_recovery", "register_crash_recovery_modules"),
+                    ("_pre_launch_scanner", "register_pre_launch_modules"),
+                    ("_tt_gap", "register_tt_gap_modules"),
+                    ("_t_trade_usecase", "register_t_trade_modules")):
+        try:
+            m = importlib.import_module(mod)
+            getattr(m, fn)()
+        except Exception:          # noqa: BLE001  缺依赖就跳过，不影响静态结论
+            continue
+    return set(getattr(up, "NODE_IMPLS", {}) or {}) - before
+
+
+def py_registered(probe=True):
+    """Python 端已注册 module 全集。
+
+    三种注册方式都要认（2026-10-25 修正）：
+      ① `@register("x")` 装饰器（usecase_pipeline.py 内联，约 300 个）
+      ② `reg["x"] = fn` / `NODE_IMPLS["x"] = fn` / register_xxx_modules 函数体里的
+         `("x", fn)` 元组与 MODULES 字典键（smalltools 动态注册）
+      ③ **实测**：import 各 register_*_modules 并调用一次（最准，缺依赖时静默降级）
+    """
     out = set()
-    for m in re.finditer(r'@register\(\s*([^)]*)\)', txt):
-        for q in re.findall(r'"([^"]+)"', m.group(1)):
-            out.add(q)
+    if os.path.exists(PY_PIPE):
+        txt = open(PY_PIPE, encoding="utf-8").read()
+        for m in re.finditer(r'@register\(\s*([^)]*)\)', txt):
+            out |= set(re.findall(r'["\']([A-Za-z0-9_]+)["\']', m.group(1)))
+    for f in glob.glob(os.path.join(ROOT, "smalltools", "*.py")):
+        try:
+            txt = open(f, encoding="utf-8", errors="ignore").read()
+        except Exception:          # noqa: BLE001
+            continue
+        if "NODE_IMPLS" not in txt and "def register_" not in txt:
+            continue
+        out |= set(re.findall(
+            r'(?:NODE_IMPLS|reg)\[\s*u?["\']([a-z0-9_]+)["\']\s*\]\s*=', txt))
+        # MODULES = {"module": fn, ...}（模块级声明，如 _t_trade_usecase.py:1092）
+        for blk in re.findall(r'\b[A-Z_]*MODULES\s*=\s*\{(.*?)\n\}', txt, re.S):
+            out |= set(re.findall(r'["\']([a-z][a-z0-9_]+)["\']\s*:', blk))
+        for body in re.findall(r'def register_\w+\([^)]*\):(.*?)(?=\ndef |\Z)', txt, re.S):
+            out |= set(re.findall(r'\(\s*["\']([a-z][a-z0-9_]+)["\']\s*,\s*[A-Za-z_]', body))
+            out |= set(re.findall(r'["\']([a-z][a-z0-9_]+)["\']\s*:\s*[A-Za-z_]\w*\s*[,}]', body))
+    if probe:
+        try:
+            out |= _probe_dynamic()
+        except Exception:          # noqa: BLE001
+            pass
     return out
 
 
@@ -79,6 +142,12 @@ def parse_xml(path):
                 nodes.append((i.group(1), n.group(1) if n else "", mo.group(1)))
     links = re.findall(r'<SourceNodeId>([^<]+)</SourceNodeId>', txt)
     links += re.findall(r'<TargetNodeId>([^<]+)</TargetNodeId>', txt)
+    # 2026-10-25：兼容属性简写 <Link source="a" target="b"/> / <Link from="a" to="b"/>，
+    # 与 Kotlin PipelineXmlParser.parseDagEdges 同口径（否则简写文件全被误判未接线）
+    links += re.findall(r'<Link[^>]*\bsource="([^"]+)"', txt)
+    links += re.findall(r'<Link[^>]*\btarget="([^"]+)"', txt)
+    links += re.findall(r'<Link[^>]*\bfrom="([^"]+)"', txt)
+    links += re.findall(r'<Link[^>]*\bto="([^"]+)"', txt)
     refs = [r.split("/")[-1] for r in re.findall(r'<pipeline ref="([^"]+)"', txt)]
     return dict(file=base, usecase=is_usecase, desc=desc, nodes=nodes,
                 touched=set(links), refs=refs)
@@ -115,7 +184,13 @@ def main():
                                            "✅" if m in ktmods else "❌"))
     print("\n  ❌ Python 未注册（PC/exe 死节点）：%d" % len(miss_py))
     for m, fs in sorted(miss_py.items()):
-        print("     %-26s ← %s" % (m, ",".join(sorted(fs))[:70]))
+        if m in PC_IMPL_MODULES:
+            mark = "  (PC 由 core/algorithms 独立实现，可豁免)"
+        elif m in APK_ONLY_MODULES:
+            mark = "  (APK 专属，PC 走 smalltools 脚本入口，可豁免)"
+        else:
+            mark = ""
+        print("     %-26s ← %s%s" % (m, ",".join(sorted(fs))[:70], mark))
     print("  ❌ Kotlin 未注册（APK 死节点/运行时才炸）：%d" % len(miss_kt))
     for m, fs in sorted(miss_kt.items()):
         mark = "  (PC专属，可豁免)" if fs <= PC_ONLY_PIPELINES else ""
@@ -139,7 +214,8 @@ def main():
     for d in docs:
         for nid, nname, mo in d["nodes"]:
             if nid not in d["touched"]:
-                tag = ("L0并行(可忽略)" if mo in NO_INPUT_MODULES
+                tag = ("单节点管线(独立执行)" if len(d["nodes"]) == 1
+                       else "L0并行(可忽略)" if mo in NO_INPUT_MODULES
                        else "PC专属(可忽略)" if d["file"] in PC_ONLY_PIPELINES
                        else "★真孤儿(需接线)")
                 print("  %-38s %-16s %-22s %s" % (d["file"], nid, (nname or mo)[:20], tag))

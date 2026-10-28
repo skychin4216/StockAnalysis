@@ -272,6 +272,28 @@ class DagPipeline(
      *
      * @return 分层列表，外层为层级，内层为该层的节点
      */
+    /**
+     * 输出条数/形态摘要（2026-10-25 用户需求：每个 Pipeline 的每个节点进出都要打印）。
+     * 兼容 DAG 的两类输出：强类型数据包（List/Map）与 ETF/AI 链路的 JSONObject。
+     */
+    private fun describeOutput(o: Any?): String {
+        if (o == null) return "out=0(空)"
+        return when (o) {
+            is Collection<*> -> "out=${o.size}"
+            is Array<*> -> "out=${o.size}"
+            is org.json.JSONArray -> "out=${o.length()}"
+            is org.json.JSONObject -> {
+                for (k in listOf("rows", "orders", "holdings", "watch", "scored", "picks", "codes")) {
+                    val a = o.optJSONArray(k)
+                    if (a != null) return "out=${a.length()}($k)"
+                }
+                "out=${o.length()}(键)"
+            }
+            is Map<*, *> -> "out=${o.size}(Map)"
+            else -> "out=1(${o.javaClass.simpleName})"
+        }
+    }
+
     private fun topologicalSort(): List<List<DagNode>> {
         val remainingInDegree = inDegree.toMutableMap()
         val remaining = nodes.map { it.nodeId }.toMutableSet()
@@ -412,7 +434,10 @@ class DagPipeline(
         }
 
         if (success) {
-            context.log(nodeId, "✓ 完成: ${dagNode.nodeName} (${elapsed}ms)")
+            // 2026-10-25：完成日志带「输出条数」，view 里可直接看出每个节点吐出多少只
+            val summary = describeOutput(output)
+            context.log(nodeId, "✓ 完成: ${dagNode.nodeName} (${elapsed}ms) · $summary")
+            Log.i(TAG, "  [$name] ✓ ${dagNode.nodeName} ${elapsed}ms · $summary")
         }
 
         // 提取该节点的股票流动记录（节点执行过程中调用 recordStockFlow 写入）

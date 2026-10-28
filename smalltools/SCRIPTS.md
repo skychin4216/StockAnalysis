@@ -26,6 +26,9 @@
 
 | 文件 | 说明 | 典型用法 |
 |------|------|---------|
+| `_usecase_bt_accuracy.py` | **最新 usecase 回测（三周期 + 基金）→ 正确率归档 + 与历史对比（2026-10-25 新增）**：直接用生产同一份 `assets/usecases/*.xml`（`UseCaseRunner`）跑月度锚点历史回测（次日开盘买入、`sell_rule_for` 生产 9 格卖出），产出各周期/基金 `n / 正确率 / 均收益 / 盈亏比 / 累计 / 回撤`，并**归档到 `data/backtest_accuracy/`（`history.jsonl` 为对比主基线）**。默认不跑 common（其 fund_flow 走网络且是当日数据=未来泄漏）、关 Agent 打分层（LLM 重试会把单锚点拖到 10+ 分钟）；`--with-common` 可完全复刻生产。 | `python _usecase_bt_accuracy.py --start 2020-01-01 --step 2` / `--compare` / `--reuse-partial` |
+| `_stock_brief.py` | **批量个股快照表（2026-10-26 转正）**：一次输出 现价/日涨/5·20·60 日涨幅/距60高(pos60)/距250高(dd250)/MA20·MA60 上下/量比/换手/PE_TTM/PB/市值/净利增速/ROE/主力阶段(mf.stage) + 筹码均成本与获利盘，落 `data/_stock_brief.json`。分析个股组合时先跑这个再谈结论。 | `python _stock_brief.py sz002050 sh603893 ...` |
+| `_big_yang_low_pos.py` | **低位埋伏识别：低位大阳线的后续上涨概率（2026-10-25 新增）**：2015 起 714 只 47144 个「涨≥7% 阳线」事件，按 位置(pos60) × 量比 × 涨停/首板/连板 × 深跌档 × 板块共振(行业映射) × 大盘三态 分桶，输出 f1/f3/f5/f10/f20 涨率、均值、10日内≥5% 概率、盈亏比；可选 `--etf` 加 ETF(板块代理)层。★ 结论：低位大阳线**缩量**才强（量比<1.0 → f5 60.0%/+5.54%），放量>3 掉到 46%；板块共振无增益；深跌+缩量+非涨停最稳（60.6%/盈亏比1.79），深跌+涨停高赔率低胜率（50.9%/+8.44%）。业绩/题材维度无历史序列不可回溯。 | `python _big_yang_low_pos.py --etf` → `data/_big_yang_low_pos.json` |
 | `_profit_backtest.py` | **四周期盈利回测**：超短/短/中/长线各自独立回测，无未来函数（t 选股 → t+1 开盘买入），含止盈/止损/到期三种退出。 | `python _profit_backtest.py > out_profit.txt` |
 | `_year_backtest.py` | **一年回溯 + 参数拟合**：中线（选股日 2025-08-15~2026-05-15）与长线（2025-08-15~2026-02-15）窗口回溯营收率，并对持有天数×止盈×止损做网格拟合。 | `python _year_backtest.py > out_year.txt` |
 | `_multiday_backtest.py` | **多日逐日扫描回测**：对核心股票池在最近几个交易日逐日扫描，输出每天每个周期应选到的股票（含大盘方向判断）。 | `python _multiday_backtest.py > out_multiday.txt 2> err_multiday.txt` |
@@ -393,3 +396,198 @@ python _year_backtest.py > out_year.txt
 
 - `_morph_chart.py`  **【形态量化+画线·本次新增】** 把图片 4 种主观形态(硬吃货/边吃边洗/趁清淡进攻/出货尾声)量化为 OHLC+量 特征(不硬编码)；`--rule` 全池扫描交叉统计 形态x控盘标签x前向收益(落 data/_morph_raw.jsonl)；`--label X --out D` 渲染该标签各形态代表日K蜡烛图(已出 18 张在 data/morph/)。关键结论：硬吃货=胜率最低(43%)但振幅最高(6.2%)忌追高；边吃边洗+高控盘=均20最高(7.52)好做T形态；机构票全形态最弱。
 - `_failure_mine.py`  **【失败挖掘·本次新增】** 读 data/_morph_raw.jsonl，挖 f20<-2 失败窗口(占43.8%)，验证剔除规则。结论：失败不可由 振幅/量比/价位 通用阈值区分(中位数几乎无差)；唯一稳健剔除=机构票标签(剩余均60 5.54→6.14)；amp20>=8/pos60<=-15 类剔除反而损害(砍掉游资+低位alpha)；胜率近随机不可靠剔除提升，须靠赔率纪律。
+
+
+## 日内形态 + 拦截隔离（2026-10-25 新增）
+
+- _intraday_pull_backtest.py  **【统计·本次新增】** 日内「低点被拉高 vs 一路拉低」超跌反弹概率回溯。
+  --rp 切收盘位置分桶。全池 2015 起 173 万交易日快照 / 52 万超跌事件，落 data/_intraday_pull_stats.json。
+  结论：PULL_BACK(rp>=0.6) 当日 T0 均 +6.22%（深跌 +9.19%）但次日收阳仅 48%；SELL_OFF(rp<=0.33) 当日
+  几乎无反弹但次日收阳 52.9%（深跌 53.1%）、盈亏比 0.93 -> 只做隔日小仓。详见 docs/大盘环境与节日统计手册.md §7。
+- _gate_isolation_intraday.py  **【回测·本次新增】** 检验 generate_orders 的「趋势=下跌直接拦截」是否拦错：
+  2019 起全池 65,991 个「下跌+超跌」事件分形态对比前向收益。结论：被拦组 fwd 均值全正（在丢好票），
+  最优被误杀 = SELL_OFF + pos60<=-35（fwd5 +3.60%/胜率 57.2%），唯一该拦 = PULL_BACK + (-35~-20)（fwd5 -0.01%/46.8%）。
+  据此 generate_orders 加 intradayGate（off/report/on，默认 report）。详见手册 §8。
+
+## 架构地图生成器（2026-10-25 新增）
+
+- `_arch_map.py`  **【文档生成·本次新增】** 扫描 `app/src/main/assets/usecases/*.xml` + Kotlin + `AutoQuant/**/*.py`，
+  生成 `.codebuddy/skills/stock-arch-map/reference/` 下的 `PIPELINES.md`（usecase 入口表 / pipeline 节点边数 / 被哪些 usecase 引用 / 未引用标记）
+  与 `UI_MAP.md`（APK 的 UseCaseLoader.run 调用点 / exe 复用的 smalltools 模块）。
+  兼容 XML 双方言：大写 `<Node>`+`<Link>` 与小写 `<nodes><node>`+`<linkList><link from= to=>`；
+  `0（运行时注入）` = 该 pipeline 节点由 UseCaseLoader/NodeRegistry 运行时注入（如 strategy_screening），非畸形。
+  改 XML / 新增 usecase / 新增 exe Tab 后重跑即可刷新文档。
+  用法 `python _arch_map.py`（写盘并打印 CHANGED/same）/ `python _arch_map.py --check`（只比对不写盘，CI 自检）。
+
+## 行情库补票（2026-10-25 新增）
+
+- `_kline_add_codes.py`  **【数据·本次新增】** 把指定代码补进统一行情库 `data/kline_store.json`（只增不删，merge 同日覆盖）。
+  背景：kline_store 是全样本宇宙，历史只覆盖 714 只 → 用户点名关注的热门票（如 影石创新 sh688775 / 税友股份 sh603171）
+  不在库里时**算法从宇宙层就不可能选到**。已补：sh688775（333根，2025-06 上市全历史）、sh603171（1288根，2021-06 起），
+  库变 716 只；同时用 `_kline_universe.py` 刷新了 APK 宇宙清单 `data/kline_universe.txt`。
+  用法 `python _kline_add_codes.py 688775 603171` / `--file codes.txt` / `--dry-run`；内部 `fetch_one_qfq` 自动翻页补全历史（单源约 640 根上限）。
+
+## 热点关注清单（2026-10-25 新增）
+
+- `_hot_focus.py`  **【用户口述热点落库】** 把「用户在对话里点名的近期热点」（题材/个股）写进 `data/_hot_focus.json`，
+  按 `until` 自动到期失效。解决长期问题：选股链只读 kline_store + 板块动量 + 事件库，**口述热点没有任何落库通道**
+  → 物理AI/SoC/端侧AI 这类重点永远进不了候选。
+  已录入（2026-10-25）：sh688775 影石创新 / sh603171 税友股份 / sz300378 鼎捷数智，题材「物理AI/SoC/端侧AI·AI应用」，至 2026-12-31。
+  列表里 `in_kline_store` 字段标注该票是否已在统一行情库（不在就先 `_kline_add_codes.py` 补票，否则算法永远看不到）。
+  用法 `python _hot_focus.py list` / `add 688775 603171 --theme X --until 2026-12-31` / `expire`。
+  注：目前是「关注清单 + APK 自选入口」，尚未并入三周期候选池（避免污染防守高息分支）；接入需单独确认。
+
+## 涨停 / 大盘连跌 / 九转 统计三件套（2026-10-25 新增）
+
+- `_limit_up_followup.py`  **【统计】** 涨停后 5 个工作日是否还有更高价（ex/dd/r5 三指标），按板块/年份/连板/四指数当日与5日分层。
+  实测 8,544 事件（2015-2026，719 只池）：有更高价 **93.9%**、最高价均值 +12.99%，但回撤中位 -5.99%、T+5 中位仅 +0.43%/收涨 51.5%。
+  落 `data/_limit_up_followup.json`。用法 `python _limit_up_followup.py --start 2015-01-01`。
+- `_index_crash_streak_stats.py`  **【统计】** 指数连续大跌（单日 ≤ -drop，默认 -1.5%）后次日/3日/5日反弹概率，按连跌天数与 MA20/MA60 分层；
+  `--broker` 额外验证「大跌先拉证券」（券商ETF sh512880 vs 上证）。
+  实测合并 1,845 事件（连跌2/3/4档合计 2,248 观察点）：次日收涨 54.5%/57.8%/56.9%，次日盘中触及 86.9%/92.0%/86.2%；
+  唯一正期望=连跌第2天（T+3 59.3%/+0.57%）；「先拉证券」次日超额 0.00% 不成立。落 `data/_index_crash_streak.json`。
+- `_nine_turn_market_bt.py`  **【统计】** 九转（TD9）/ 8连跌+红十字星 × 大盘条件（当日涨跌档/5日/MA20/指数连跌/指数TD）→ 个股短线 T+1/3/5 正确率；
+  `--combo` 输出 TD9 联合档。实测 TD9 n=10,387：基础 T+5 53.1%/+1.14%；**MA20 上方 44.6%/-0.41%（负期望）**；
+  MA20下+指数TD≥7 → 59.1%；MA20下+当日跌1~2% → +2.79%/盈亏比1.78；跌>2% 盈亏比仅 0.75。
+  「8连跌+红十字星」伪信号（n=48，T+1 45.8%）。落 `data/_nine_turn_market_bt.json`。
+- `_nine_turn.py`  **【信号库/Pipeline】** 九转抄底信号源 + `market_gate()` 大盘闸（MA20 下方 + 当日跌幅 > -3.5%），
+  供 `nine_turn_scan` DAG 节点（usecase id=`nine_turn`）与 CLI 复用。CLI `python _nine_turn.py --asof 2026-10-23 [--gate]`。
+  结论已沉淀 `docs/经验笔记.md` 五/六/七节 + `docs/大盘环境与节日统计手册.md` §10/§11。
+- `_dividend_cycle_bt.py`  **【回测/高股息】** 高股息周期股「低位埋伏 + 做T」回测（2026-10-26，落地 PDF《高股息周期股埋伏策略》）。
+  池 = PDF 白名单 8 只（神华/陕煤/兖矿/中煤/海油/中石油/中石化/长电；宝钢、海螺缺数据）。
+  口径：2015 起（kline_store 未复权，2008~2014 除权假跳空多）+ 跳空异常日过滤（< -25% / > +40%）+ 中位数统计（均值/累计易被极端笔拉飞）。
+  实测：距 52 周高 ≤-40% 时 60 日胜率 77.9%、250 日 +75.4%（84.3%）；pos60≤0.20 时 250 日 +38.5%。
+  最优交易 = 入场 `pos60≤0.45 且 距52周高≤-25%`、出场 `pos60≥0.85` → 中位 +11.49% / 胜率 82.9% / 62 日；
+  出场降到 `≥0.65` → 38 日 / +8.78%（单利年化 58.35% > 46.68%，**周转率比长持更赚**）。
+  **埋伏段做T是负贡献**（均线偏离 -0.24%~-1.03%，位置型 T 约 0）→ 底仓不动吃趋势，pos60≥0.8 才分批减、≤0.4 再接回。
+  `--now` 看当前是否在埋伏区 / `--since` 改起点 / `--md` 落文档。结论表：`docs/选股思路/高股息周期股低位埋伏回测.md`。
+- `_dividend_watch.py`  **【扫描/Pipeline/PC→APK】** 高股息周期股埋伏每日扫描（2026-10-27）。
+  池 = 银行/煤炭/石油/钢铁/电力/高速/港口/建材/化工 + 消费高股息（56 只）；分红=东财 datacenter（12h 缓存）+ 现价=腾讯 + 位置=kline_store
+  → score/等级 S·A·B/建议买入金额/预期收益/做T提示。落盘 `data/_dividend_watch.json`（实测池56→命中24，取 Top20）。
+  **执行路径 = DAG**：`usecases/dividend_watch_pipeline.xml`（dw_scan→dw_output）由 `run_dag()` 跑，
+  `python _dividend_watch.py --dag` 或 `run_daily()`；DAG 挂掉自动回退直接 `scan()`。
+  **PC→APK**：`upload()` PUT 到 COS `stockanalysis/quant/dividend_watch.json`（`--upload`），
+  手机「📊 量化选股 → 股息」页「☁ 拉取」（`CloudSyncManager.downloadDividend`）。
+  **已挂 15:20 复盘成功分支**（`_publish_candidates.py`）：`run_daily(upload_file=True)`，失败不阻塞。
+  原先缺的同步/自动/孤儿三处 2026-10-27 已补齐。另有 `--auto-buy`（S/A 级生成模拟盘任务）/`--install-task`（08:10 计划任务）。
+
+## 复盘结果打包 PC→APK（2026-10-27 新增）
+
+- `_review_bundle.py` **【PC→APK 通道】** exe「📝 复盘」页 5 个按钮的结果原先只落 `data/review_tables/*.png`，
+  手机看不到。本脚本逐个调 `_review_tools.py <cmd>`（pick/signal/holdings/fedhike/ambush，同一份实现），
+  解析其 `__JSON__` 输出 → 合并写 `data/review_latest.json`（items.header/rows/note/png/generated_at）
+  → `--upload` PUT 到 COS `stockanalysis/quant/review_latest.json`。
+  手机端：工作台 → 📊 统计 → 「📝 复盘」第三页（`ReviewFragment`）→ 「☁ 拉取最新」（`CloudSyncManager.downloadReview`）。
+  用法 `python _review_bundle.py [--keys pick,holdings] [--days 5] [--with-ambush] [--upload] [--only-upload]`。
+  实测：fedhike 4.7s/22 行、holdings 27.1s/7 行×18 列。
+  **已挂自动（2026-10-27）**：`_publish_candidates.py` 15:20 复盘推送成功分支末尾自动 `build(DEFAULT_KEYS)` + `upload()`，
+  约 3 分钟、失败不阻塞后续（15:25 K线增量照常）。云端未配置时只生成不上传 —— `upload()` 改用 `cos_utils.configured()`
+  预判，避免 `require_config()` 的 `sys.exit(2)` 把守护进程打死（SystemExit 不被 except Exception 捕获）。
+  日志关键字：`✓ 复盘包已上传 COS`。
+
+## 板块代理过滤隔离审计（2026-10-27 新增）
+
+- `_sector_filter_audit.py` **【隔离回测】** 验证 `_pool_filters.SECTOR_FILTER`（行业近20日均涨 < -3% → 整行业拒绝）
+  到底有益还是有害。近 120 交易日、前向 5 日、721 只池，两种映射口径对比：
+  · 名字猜桶（现状 `sector_of` 按名称关键词）：「其他」兜底桶 **545/721 = 75.6%**，
+    被拒组 n=22713 均 **+0.69%**/胜率 50.3% vs 放行组 n=58976 均 **-0.79%**/40.7% → **完全反向**；
+  · 真实行业（取 `data/_market_snapshot.json` 的 industry，覆盖 700/721）：被拒 -0.22%/45.2% vs 放行 -0.49%/42.2%
+    → 仍**无正贡献**。结论：该过滤器要**关掉或重设计**（只修映射只把伤害从 -1.48pp 缩到 -0.27pp）。
+- `_probe_last_week_funnel.py` **【节点漏斗探针】** 对指定 5 个交易日逐日跑 common + short_term_period，
+  打印每日订单 + 全节点输出计数 + 目标票「最深到达节点」，用来定位某段行情选股链在哪一刀砍光。
+  上周（2026-10-19~23）实测：三花智控/拓普集团/鸣志电器 止于 `n_pool_filter`（被「其他」桶拦），
+  放宽 `SECTOR_THRESHOLD=-99` 后 n_cand 6→231、目标票可走到 `n_d5gate`；再放开 `MAIN_BOARD_ONLY=0`
+  则 n_cand=713，但 `n_smart:99→2`，且 `n_d5gate` 因 `sourceNode=n_finance` 返回 None 而**静默回退吃 n_smart**，
+  最终 `n_ai` 只见 2 只、`n_orders=0`。相关开关（`MAIN_BOARD_ONLY` / `SECTOR_THRESHOLD` / `SECTOR_GATE`）见 `_pool_filters.py` 头部注释。
+
+## 每日自动化流水线（2026-10-27 新增）
+
+- `_daily_auto_pipeline.py`  **【一键串流程】** 把 exe 里要手点的「选股 → 看选中票 → 做T计划 → 总结」串成一条命令：
+  ① 选股调 `_quad_refresh.py`（= 工作台「⟳ 四周期刷新」，同一份 XML usecase，产物 `data/quad_refresh/<asof>.json`）；
+  ② 读结果**优先用该 JSON**（结构化 code/name/score），无产物时回退 `_pick_ledger.jsonl` 最近一条**有候选**的记录
+  （账本末条常为 0 票，且首行带 BOM，按 `utf-8-sig` 读）；
+  ③ 逐票 `_rt_quote` 实时价 + pos60 + 距52周高 + MA20 + `_main_force.detect` 主力阶段 + `_control_identify.classify` 控盘类型
+  （**classify 需 `(code, store, snap, inst)` 四参**，snap 取 `data/_market_snapshot.json` 才有市值判机构票）；
+  ④ `_t_range.build_plan` 出 T-1 区间 + `amp_regime.t_ok` 振幅门槛（<2.5% 直接标「不做T」）；
+  ⑤ Markdown 13 列落 `data/reports/daily_auto_<ts>.md`。
+  用法：`python _daily_auto_pipeline.py [--periods short,mid,long] [--top 5] [--asof YYYY-MM-DD] [--no-select] [--push] [--auto-buy] [--json] [--install-task]`。
+  `--push` 走 `push_channel.push(title, body, load_notify_cfg(), kind="candidates")`（quiet 17:00~08:00 自动跳过）；
+  `--auto-buy` 仅对 短线/中线 且 `pos60≤0.6` 建 `single_buy` 条件单（target=现价×1.005，8000元/500股，3日有效）；
+  **两个坑已修**：①`new_job()` 默认 `enabled=False` → 不显式置 True 条件单永远不触发；
+  ②`autoquant.paths.app_path()` 源码模式根 = `AutoQuant/`，而打包 exe 读的是 **exe 同级** `AutoQuant/dist/data/auto_jobs.json`
+  → 计划任务用 python 跑会写进 `AutoQuant/data/`，exe 根本看不到；`_jobs_path()` 改为优先并入 exe 账本。
+  paper 实测（2026-10-27）：建单 → `JobEngine(gateway="paper", dry_run=False).tick(force=True)` → 成交 400 股 @18.36（现价18.32≤目标18.41，
+  佣金/滑点按 slippage 0.2%），虚拟账户 100000→92656，验证后已还原 `dist/data/auto_jobs.json` 并清理 `_paper_account.json`。
+  `--install-task` 注册 `StockAnalysis_DailyAuto`（周一~周五 15:35，Interactive only 需登录态），**已注册**，Next Run 2026-10-27 15:35。
+  实测（2026-10-27 凌晨）：`--periods short` 36s、三周期 43s；市场 BEARISH 下三周期 + 基金**全部 0 命中**（闸门全拦），
+  流水线正确输出「无候选 + 各周期命中数」而不是硬凑陈旧账本。
+
+
+---
+
+## 2026-10-27 新增/变更（ETF 低吸收紧 + 基金 Top3 + 复盘历史 + 手机自算股息）
+
+- **_etf_fund_stat.py（新）**：ETF 低吸信号准确率 + 基金选股策略对比。
+  python smalltools/_etf_fund_stat.py --extra --doc
+  · A 段：dip_buy v0.3 信号分档（强/弱/观察 + score 桶）的 fwd5/10/20 与「规则交易」胜率；
+    --extra 并入 data/_etf_holdings.json 的 22 只行业 ETF（缓存 data/_etf_stat_pool.json）。
+  · 出场扫描：tp∈{2,3,4,6}% × sl∈{-2,-3,-4,-6}%。
+  · B 段：Top5全换 / Top3全换 / Top3+滞回 三策略的累计·年化·回撤·换手。
+  **结论（36 只 ETF / 131 信号 / 2018~2026）**：
+  ① 原出场 +2%/-6% 胜率 68.3% 但均值 **-0.53%**（赔率 1:3 负期望）→ 改 +6%/-3% 后
+     胜率 40.0%、均值 **+0.60%**（全信号由 -0.50% 转 +0.19%）；
+  ② 观察档(原 -8/45) 与强信号几乎无差异 → 已收紧到 -15/40 且只留 3 强 + 5 观察；
+  ③ 基金 Top3 集中度更高：Top5全换 累计89.5%/回撤-43%、Top3全换 50.7%/-52%、
+     **Top3+滞回 79.3%/换手446（比全换少66次）** → 滞回有效但仍不如 5 只分散。
+- **_review_bundle.py（改）**：新增近 10 天历史包 data/review_history.json
+  （按日归档 data/review_history/YYYY-MM-DD.json），--upload 一并上传
+  stockanalysis/quant/review_history.json；--no-history 可只传 latest。
+- **_dividend_watch.py（改）**：新增 pull_apk()，取手机「💰 股息 → ☁ 云同步」上传的
+  stockanalysis/quant/dividend_apk.json（落 data/_dividend_watch_apk.json）。
+
+
+---
+
+## 2026-10-28 新增（持仓后操盘 + 落单滞回）
+
+- **_dividend_hold.py（新）**：持仓分红操盘卡 —— 回答「选出来之后怎么把钱拿到手」。
+  python smalltools/_dividend_hold.py [--code 600188] [--weak] [--upload] [--json]
+  · 分红日程：东财 RPT_SHAREBONUS_DET 的**未来**除权日 + 每股派息 → 按持仓股数算税前/税后到手；
+  · 红利税差别化：持股 <1月 20% / 1月~1年 10% / ≥1年 0（买入日取 holdings.buy_date，缺失则从 note 里的日期近似）；
+  · 除权参考价 = 现价 − 派息 → 那天账面跌是机械除权，别当破位砍；
+  · 填权概率引用 docs/分红填权贴权统计.md（全样本 43.2/44.6/45.0%，弱市 48.4/51.6/60.6%）；
+  · 做T摊薄：近20日振幅中位数 → 单次 T 降本金额 + 「摊到成本价约需几次 T」。
+  --upload 传 COS stockanalysis/quant/dividend_hold.json，手机「💰 股息 → 🧧 分红操盘」读。
+- **usecase_pipeline.generate_orders（改）**：新增 TopK+buffer 滞回 _hold_aware_trim
+  （新 param：holdAware(默认 true) / holdBuffer(默认 maxHoldings*2) / swapMargin(默认15分) / minHoldDays(默认5)）。
+  已持仓票留在候选前 buffer 名内就保留；满仓时新票须超出最弱持仓 swapMargin 分才换；掉出 buffer 只提示不自动卖。
+- **APK 新增「🧪 因子」页（mode 11，FactorInsightFragment）**：单票 12 因子当前值 + 近250日分位
+  （动量5/20/60、反转20、波动20、量比5/20、RSI6、MA20乖离、距60/250日高、振幅20、换手均值），
+  离线可算。PC 端「🧪 因子」才是 158 因子 IC/ICIR + LGBM（手机算不动）。
+- **_auction.py（新）**：集合竞价 L1 因子 —— 只用 Level-1 就能算的两件事。
+  `python smalltools/_auction.py [--live] [--bt] [--probe] [--record] [--codes 600188,002142] [--json]`
+  · `gap% = 今开/昨收−1`（09:25 撮合价）：**历史可回算**，`--bt` 全池分桶（33.4 万采样，基准=开盘价买入）：
+    低开越多越好 —— `gap<=-5` T+5 **+4.57%**/胜率50.6%、`-5~-3` +1.02%、`-1~0` +0.45%；
+    高开 `>=+5` 当日 T+1 **-0.84%**、`+3~+5` 胜率仅 46.8% → **追高开是亏的**，与「低开高走」一致。
+  · `竞价量% = 首分钟累计量 / 近5日日均量`：腾讯分时首行 `0930` 累计量（从 09:25 起算，含竞价+首分钟，为上界近似）；
+    **历史日不可回补**，只能每天 `--record` 攒 `data/_auction/YYYYMMDD.jsonl` 台账后再验证。
+  · `--probe` 原始字段全量 dump（9:15–9:25 跑，用于实测沪深 L1 是否推虚拟开盘参考价）。
+  · **不实现**（需 L2，券商多数只给终端不给 API）：竞价大单净额、09:20 前撤单率、09:24–09:25 价格跃迁。
+- **_exchange.py（新）**：成交可行性 + 交易成本模型（qlib `backtest/exchange.py::Exchange` 精简版）。
+  `BT_EXCHANGE=0` 关闭（复现旧"任意价成交+无成本"口径），默认开启。
+  · 买入日开盘涨停/停牌 → 不成交（该笔作废，`_SKIP` 计数）；卖出日开盘跌停/停牌 → 顺延下一可成交日按收盘卖（≤20 日）；
+  · 成本 = 滑点 0.1%/边 + 佣金万2.5(低5元) + 印花税 0.05% + 过户费 0.001% ≈ **0.35%/笔**；
+  · 已包进 `_full_cycle_backtest.simulate_trade`（所有 `_bt_2020`/`_walk_forward`/`_usecase_bt_accuracy` 等 25 处调用同时生效）。
+  · 实测（81 窗口 sample4）：短线 det 1.50→1.16%、短线 raw +0.17→**-0.17%（转负）**、中线 det 1.51→1.13%。
+  · ⚠ 坑：中/长线 `ret` 含做T收益，成本必须**在毛收益上减百分点**，不能用 (exit/entry-1) 重算（会丢做T利润）。
+- **core/broker_api/l2.py（新）**：Level-2 行情框架（先把架子搭好，拿到授权即插即用）。
+  `python -m core.broker_api.l2 --status` / `--selftest`
+  · 标准结构 `L2Order / L2Trade / L2Tick` + 抽象源 `L2Source` + 注册表（`qmt`/`tora` 骨架）；
+  · 三个 L2 因子纯函数：`auction_big_net_amount`（竞价大单净额）/ `cancel_rate`（09:20 前撤单率）/ `tail_jump`（09:24–09:25 价格跃迁）；
+  · 需申请：券商 **L2 逐笔委托+逐笔成交 API 权限** + QMT/TORA 登录 + 资金账号（部分券商另需行情授权码）。
+    ⚠ `available=True` 只代表 SDK 已装（本机 xtquant 已装），仍需 QMT 登录才有数据。
+- **securities/interfaces.py::MarketClock（修）**：原实现把 09:15–09:25 当「不可交易」直接跳过。
+  新增 `AUCTION_OPEN(09:15–09:25)` / `AUCTION_CLOSE(14:57–15:00)` / `is_auction()` /
+  `auction_cancelable()`（09:20 后不可撤）/ `can_submit()`；`session()` 增加 `auction_am` / `auction_pm`；
+  `AFTERNOON` 连续竞价收窄到 14:57（之后归收盘集合竞价）。
+  ⚠ `is_trading_time()` 仍是「连续竞价」语义（撮合循环节流用），报单判断改走 `can_submit()`。

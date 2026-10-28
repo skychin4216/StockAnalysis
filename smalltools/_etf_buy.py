@@ -195,19 +195,14 @@ def sma(vals, n):
 
 
 def rsi(vals, n=6):
-    out = [50.0]
-    gains, losses = [], []
-    for i in range(1, len(vals)):
-        ch = vals[i] - vals[i - 1]
-        gains.append(max(ch, 0.0))
-        losses.append(max(-ch, 0.0))
-        if len(gains) > n:
-            gains.pop(0)
-            losses.pop(0)
-        ag = sum(gains) / len(gains)
-        al = sum(losses) / len(losses)
-        out.append(100.0 if al == 0 else 100 - 100 / (1 + ag / al))
-    return out
+    """RSI（2026-10-28 改为 **Wilder 平滑**，与 vnpy ArrayManager.rsi / talib 同口径）。
+
+    原实现是简单平均（每根重算 n 根算术均值），与专业库差 1~1.8 个点，
+    在超卖区（如 300502：旧 6.44 / 新 8.20）会直接改变低吸候选。统一到 vnpy 口径。
+    对数校验见 `_indicators.self_check()`（实测 diff 3e-14）。
+    """
+    from _indicators import rsi as _wild
+    return _wild(vals, n)
 
 
 def max_drawdown(eq):
@@ -416,7 +411,13 @@ SIGNAL_NAMES = ["breakup", "breakup_loose", "dip_buy", "dip_buy_shallow",
                 "dip_buy_no250", "reversal", "ma_follow"]
 # v0.2：信号冷却（同标的平仓后 N 天不再开新仓）+ 更窄的离场网格（高胜率导向）
 COOL_DAYS = 30
-DEFAULT_EXIT = {"tp": 2.0, "sl": -6.0, "hold": 30}
+# 2026-10-27：发布离场由 (2.0,-6.0) 改为 (6.0,-3.0)。
+# 依据 `_etf_fund_stat.py` 出场扫描（36 只 ETF / 60 笔强信号，2018~2026）：
+#   +2%/-6%（原）→ 胜率 68.3% 但均值 -0.53%（赔率 1:3，赢小亏大，负期望）
+#   +6%/-3%（新）→ 胜率 40.0% 均值 +0.60%（赔率 3:1）
+#   +6%/-2%       → 胜率 35.0% 均值 +0.80%
+# 即「低胜率 × 高盈亏比」才是低吸该有的 profile（与 _sl_tune 的紧止损结论同源）。
+DEFAULT_EXIT = {"tp": 6.0, "sl": -3.0, "hold": 30}
 EXIT_GRID = [(tp, sl, hold)
              for tp in (1.5, 2, 3, 4, 5, 6)
              for sl in (-1.5, -2, -3, -4, -5, -6)
@@ -520,6 +521,49 @@ def run_fit(cache, idx_ent, gate_ma, use_gate):
 
 # ═══════════════════════════ 6.5 实盘信号（工作台 ETF 低位 Tab 数据源）═══════════════
 
+# 2026-10-27：输出上限 + 质量分门槛（用户反馈「ETF 页每天可低吸的太多了」）
+TOP_SIGNAL = 3
+TOP_WATCH = 5
+MIN_SCORE = 55.0
+
+
+def dip_score(r):
+    """ETF 低吸质量分 0~100（与 usecase_pipeline._etf_dip_score / APK dipScore 同口径）。
+
+    回撤深度30 + RSI6 25 + 非5日新低15 + 当日收阳10 + RSI拐头10 + 领涨10 + 埋伏共振15。
+    """
+    s = 0.0
+    dd = float(r.get("dd60") or 0.0)
+    if dd <= -20:
+        s += 30
+    elif dd <= -16:
+        s += 24
+    elif dd <= -12:
+        s += 18
+    elif dd <= -8:
+        s += 8
+    r6 = float(r.get("rsi6") or 50.0)
+    if r6 < 20:
+        s += 25
+    elif r6 < 25:
+        s += 20
+    elif r6 < 30:
+        s += 14
+    elif r6 < 40:
+        s += 6
+    if r.get("not_new5"):
+        s += 15
+    if r.get("up_close"):
+        s += 10
+    if r.get("rsi_turn"):
+        s += 10
+    if r.get("lead"):
+        s += 10
+    if r.get("ambush_match"):
+        s += 15
+    return min(100.0, s)
+
+
 def scan_live(cache, idx_ent):
     """基于缓存最新收盘做「今日可低吸名单」。返回 dict 供 data/_etf_live_picks.json。
     规则与 v0.3 dip_buy 完全一致：在最新交易日收盘判定，次日开盘可买。
@@ -580,12 +624,23 @@ def scan_live(cache, idx_ent):
         signals.append(row)
         if dip:
             approach.append(row)
-        elif dd60 <= -8 and r6v < 45 and row["above250"]:
+        elif dd60 <= -15 and r6v < 40 and row["above250"]:
+            # 2026-10-27：观察档收紧（原 -8/45 每天十几只 → 太吵）
             watch.append(row)
-    approach.sort(key=lambda r: r["dd60"])
-    watch.sort(key=lambda r: r["dd60"])
+    # 2026-10-27：质量分 + 分档，与 XML n_etf_exit(topApproach=3/topWatch=5/minScore=55)
+    # 以及 APK EtfExitPolicyNode.dipScore 同口径
+    for r in approach:
+        r["tier"] = "buy"
+        r["dip_score"] = round(dip_score(r), 1)
+    for r in watch:
+        r["tier"] = "watch"
+        r["dip_score"] = round(dip_score(r), 1)
+    strong = [r for r in approach if r["dip_score"] >= MIN_SCORE]
+    strong.sort(key=lambda r: -r["dip_score"])
+    weak = [r for r in approach if r["dip_score"] < MIN_SCORE] + watch
+    weak.sort(key=lambda r: -r["dip_score"])
     return {"generated_at": date.today().isoformat(), "as_of": as_of, "gate": gate,
-            "signal_today": approach[:8], "approach": watch[:12],
+            "signal_today": strong[:TOP_SIGNAL], "approach": weak[:TOP_WATCH],
             "strategy": "v0.3 dip_buy: 距60日高回撤-25%~-12% + RSI6<30 + 年线上方"
                         " + 收阳/RSI拐头 + 非5日新低 + 沪深300结构多头门控",
             "exit": {"tp": DEFAULT_EXIT["tp"], "sl": DEFAULT_EXIT["sl"], "hold": DEFAULT_EXIT["hold"]}}

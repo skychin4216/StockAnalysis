@@ -46,8 +46,8 @@ import java.util.concurrent.TimeUnit
  * ```json
  * // latest.json —— 更新清单
  * {
- *   "versionCode": 2,                      // 必须大于客户端当前 versionCode
- *   "versionName": "1.1.0",
+ *   "versionCode": 3,                      // 必须大于客户端当前 versionCode
+ *   "versionName": "1.1.3",
  *   "url": "https://your-domain/update/app-release.apk",
  *   "changelog": "1. 修复持仓合并丢失订单\n2. 持仓显示时分\n3. 交易记录显示时间",
  *   "force": false                         // true=强制更新（弹窗不可取消）

@@ -1,0 +1,405 @@
+# -*- coding: utf-8 -*-
+"""💰 高股息埋伏（PC · 工作台内页；算法与 APK 共用 usecase/dividend_watch_pipeline.xml）
+
+对应 PDF《高股息周期股埋伏策略》+ `_dividend_cycle_bt.py` 的回测结论，落在
+`smalltools/_dividend_watch.py`（算法单一事实源），本页只做展示与动作：
+
+    每日扫描（银行/煤炭/石油/钢铁/电力/高速/港口/建材/化工 + 消费高股息）
+    → 股息率 × 位置 × 深跌 × 分红连续性 打分
+    → 剔除 ST / 高位 / 低股息
+    → 给建议买入金额、历史中位预期收益、预期持有期、做T提示
+    → 一键把 S/A 级候选写成「🤖 自动交易」的单票条件买入任务（模拟盘先跑）
+
+UI 参考 APK 卡片式：顶部结论卡（池/命中/等级分布/状态）+ 候选表 + 底部口径说明。
+"""
+import os
+import sys
+import time
+
+from PyQt5.QtCore import Qt, QThread, pyqtSignal
+from PyQt5.QtGui import QColor, QFont
+from PyQt5.QtWidgets import (QCheckBox, QDialog, QDoubleSpinBox, QFileDialog, QHBoxLayout,
+                             QHeaderView, QLabel, QMessageBox, QPlainTextEdit, QPushButton,
+                             QTableWidget, QTableWidgetItem, QTextEdit,
+                             QVBoxLayout, QWidget)
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SMALL = os.path.join(ROOT, "..", "smalltools")
+
+GRADE_COLOR = {"S": QColor(198, 40, 40), "A": QColor(230, 126, 34),
+               "B": QColor(120, 144, 156), "观察": QColor(140, 140, 140)}
+UP = QColor(229, 77, 66)
+DOWN = QColor(45, 178, 76)
+
+
+def _dh():
+    """惰性导入 smalltools/_dividend_hold.py（持仓分红操盘卡）。"""
+    p = os.path.abspath(SMALL)
+    if p not in sys.path:
+        sys.path.insert(0, p)
+    import _dividend_hold as DH
+    return DH
+
+
+class _TextDialog(QDialog):
+    """只读文本对话框（分红操盘卡这类多行中文最适合）。"""
+
+    def __init__(self, title, text, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.resize(760, 620)
+        lay = QVBoxLayout(self)
+        box = QPlainTextEdit(self)
+        box.setReadOnly(True)
+        box.setPlainText(text)
+        box.setFont(QFont("Consolas", 9))
+        lay.addWidget(box)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        btn = QPushButton("关闭", self)
+        btn.clicked.connect(self.accept)
+        row.addWidget(btn)
+        lay.addLayout(row)
+
+
+def _dw():
+    """惰性导入 smalltools/_dividend_watch.py（算法源）。"""
+    p = os.path.abspath(SMALL)
+    if p not in sys.path:
+        sys.path.insert(0, p)
+    import _dividend_watch as DW
+    return DW
+
+
+class _ScanThread(QThread):
+    done = pyqtSignal(object)
+    fail = pyqtSignal(str)
+
+    def __init__(self, capital, parent=None):
+        super().__init__(parent)
+        self.capital = capital
+
+    def run(self):
+        try:
+            self.done.emit(_dw().scan(capital=self.capital))
+        except Exception as e:  # noqa: BLE001
+            self.fail.emit("%s: %s" % (type(e).__name__, e))
+
+
+class _PullThread(QThread):
+    """取手机端自算结果（APK「💰 股息 → ☁ 云同步」上传到 COS 的那份）。"""
+    done = pyqtSignal(object)
+    fail = pyqtSignal(str)
+
+    def run(self):
+        try:
+            self.done.emit(_dw().pull_apk())
+        except Exception as e:  # noqa: BLE001
+            self.fail.emit("%s: %s" % (type(e).__name__, e))
+
+
+class DividendTab(QWidget):
+    """高股息埋伏候选（工作台内页）。"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.worker = None
+        self.pull_worker = None
+        self.result = None
+        self._build()
+        self.load_cached_or_scan()
+
+    # ── UI ──
+    def _build(self):
+        root = QVBoxLayout(self)
+        root.setContentsMargins(10, 10, 10, 10)
+        root.setSpacing(8)
+
+        head = QHBoxLayout()
+        title = QLabel("💰 高股息埋伏（股息率 × 位置 × 不漏雷）")
+        title.setStyleSheet("font-size:15px;font-weight:bold;")
+        head.addWidget(title)
+        head.addStretch()
+
+        head.addWidget(QLabel("总资金:"))
+        self.capital = QDoubleSpinBox()
+        self.capital.setRange(10000, 100000000)
+        self.capital.setDecimals(0)
+        self.capital.setSingleStep(10000)
+        self.capital.setValue(100000)
+        self.capital.setSuffix(" 元")
+        self.capital.setFixedWidth(120)
+        head.addWidget(self.capital)
+
+        self.scan_btn = QPushButton("🔍 立即扫描")
+        self.scan_btn.clicked.connect(lambda: self.scan(force=True))
+        head.addWidget(self.scan_btn)
+
+        self.buy_btn = QPushButton("🤖 生成自动交易任务")
+        self.buy_btn.setToolTip("把 S/A 级候选写成「自动交易 → 单票条件买入」任务（paper 模拟盘）")
+        self.buy_btn.clicked.connect(self.make_jobs)
+        head.addWidget(self.buy_btn)
+
+        # 2026-10-27：把当前结果上传 COS → 手机「股息」页「☁ 拉取」
+        self.upload_btn = QPushButton("☁ 上传手机")
+        self.upload_btn.setToolTip("上传 COS stockanalysis/quant/dividend_watch.json（手机「股息 → ☁ 拉取」）")
+        self.upload_btn.clicked.connect(self.upload_cloud)
+        head.addWidget(self.upload_btn)
+
+        # 2026-10-27：APK 也已能自算（DividendScanner.kt），手机「☁ 云同步」上传到
+        # COS dividend_apk.json，这里取回来对比/复用（手机算的=同一套阈值）
+        self.pull_btn = QPushButton("📱 取手机结果")
+        self.pull_btn.setToolTip("取 APK「💰 股息 → ☁ 云同步」上传的自算结果（COS dividend_apk.json）")
+        self.pull_btn.clicked.connect(self.pull_phone)
+        head.addWidget(self.pull_btn)
+
+        # 2026-10-28：选中之后怎么操盘 —— 分红日程 / 红利税 / 除权跳空 / 填权概率 / 做T摊薄
+        self.hold_btn = QPushButton("🧧 分红操盘")
+        self.hold_btn.setToolTip("对实仓（data/_holdings.json）出一张分红操盘卡：下次除权日、"
+                                 "每股派息、税后到手、除权参考价、填权概率、做T摊薄所需次数")
+        self.hold_btn.clicked.connect(self.show_hold_plan)
+        head.addWidget(self.hold_btn)
+
+        self.daily_chk = QCheckBox("每日 08:10 自动扫描")
+        self.daily_chk.setToolTip("注册 Windows 计划任务 StockAnalysis_DividendWatch")
+        self.daily_chk.clicked.connect(self.toggle_daily)
+        head.addWidget(self.daily_chk)
+        root.addLayout(head)
+
+        # 结论卡
+        self.summary = QLabel("状态: 准备中…")
+        self.summary.setWordWrap(True)
+        self.summary.setStyleSheet(
+            "background:#1e2530;color:#d7dee8;border-radius:6px;padding:8px;")
+        root.addWidget(self.summary)
+
+        # 候选表
+        cols = ["级", "名称", "代码", "板块", "现价", "股息率", "pos60", "距52周高",
+                "得分", "状态", "建议买入", "预期(中位)", "预期持有", "做T提示"]
+        self.table = QTableWidget(0, len(cols))
+        self.table.setHorizontalHeaderLabels(cols)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.table.setAlternatingRowColors(True)
+        hh = self.table.horizontalHeader()
+        hh.setSectionResizeMode(QHeaderView.ResizeToContents)
+        hh.setSectionResizeMode(len(cols) - 1, QHeaderView.Stretch)
+        self.table.cellDoubleClicked.connect(self._open_kline)
+        root.addWidget(self.table, 1)
+
+        self.note = QTextEdit()
+        self.note.setReadOnly(True)
+        self.note.setMaximumHeight(96)
+        self.note.setFont(QFont("Microsoft YaHei", 9))
+        self.note.setPlainText(
+            "口径：股息率 = 近 12 个月「已除权」每股分红 / 现价（东财 datacenter）；"
+            "位置 = kline_store 最近 60 日高低分位；预期收益/持有期来自 _dividend_cycle_bt 的历史中位"
+            "（pos60≤0.45 + 出场 pos≥0.85 → 中位 +11.5%/62 日），非承诺。\n"
+            "纪律：底仓不动吃趋势，pos60≥0.8 才分批减、回落 ≤0.4 再接回；"
+            "回测显示「埋伏段做T 是负贡献」，做T 只用于高位横盘仓。")
+        root.addWidget(self.note)
+
+    # ── 扫描 ──
+    def load_cached_or_scan(self):
+        try:
+            DW = _dw()
+            path = DW.CACHE
+            if os.path.exists(path):
+                import json
+                with open(path, encoding="utf-8") as f:
+                    res = json.load(f)
+                if res.get("generated_at", "")[:10] == time.strftime("%Y-%m-%d"):
+                    self.result = res
+                    self._render(res, cached=True)
+                    return
+        except Exception:  # noqa: BLE001
+            pass
+        self.scan(force=False)
+
+    def scan(self, force=False):
+        if self.worker is not None and self.worker.isRunning():
+            return
+        self.scan_btn.setEnabled(False)
+        self.summary.setText("状态: 正在扫描（拉分红 + 实时价 + 计算位置，约 20~40 秒）…")
+        self.worker = _ScanThread(self.capital.value(), self)
+        self.worker.done.connect(self._on_done)
+        self.worker.fail.connect(self._on_fail)
+        self.worker.start()
+
+    def _on_done(self, res):
+        self.scan_btn.setEnabled(True)
+        self.result = res
+        try:
+            _dw().save(res)
+        except Exception:  # noqa: BLE001
+            pass
+        self._render(res)
+
+    def _on_fail(self, msg):
+        self.scan_btn.setEnabled(True)
+        self.summary.setText("状态: ❌ 扫描失败（%s）" % msg[:120])
+
+    def _render(self, res, cached=False):
+        rows = res.get("rows") or []
+        cnt = {}
+        for r in rows:
+            cnt[r.get("grade")] = cnt.get(r.get("grade"), 0) + 1
+        amt = sum(r.get("suggest_amount") or 0 for r in rows if r.get("grade") in ("S", "A"))
+        self.summary.setText(
+            "扫描 %s%s ｜ 池 %d 只 → 命中 %d 只 ｜ S %d / A %d / B %d ｜ S+A 级建议投入 %.0f 元"
+            "（总资金 %.0f）｜ 高位已剔除"
+            % (res.get("generated_at", ""), "（缓存）" if cached else "",
+               res.get("n_pool", 0), res.get("n_hit", 0),
+               cnt.get("S", 0), cnt.get("A", 0), cnt.get("B", 0), amt,
+               res.get("capital", 0)))
+
+        t = self.table
+        t.setRowCount(len(rows))
+        for i, r in enumerate(rows):
+            vals = [
+                r.get("grade", ""), r.get("name", ""), r.get("code", ""), r.get("sector", ""),
+                "%.2f" % (r.get("price") or 0),
+                "%.2f%%" % (r.get("div_yield") or 0),
+                "—" if r.get("pos60") is None else "%.2f" % r["pos60"],
+                "—" if r.get("dist52w") is None else "%.0f%%" % (r["dist52w"] * 100),
+                "%.1f" % (r.get("score") or 0),
+                r.get("state", ""),
+                "%.0f" % (r.get("suggest_amount") or 0),
+                "+%.1f%%" % (r.get("exp_ret_pct") or 0),
+                "%d 日" % (r.get("exp_days") or 0),
+                r.get("tt_hint", ""),
+            ]
+            for c, v in enumerate(vals):
+                it = QTableWidgetItem(str(v))
+                if c in (4, 5, 6, 7, 8, 10, 11, 12):
+                    it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                if c == 0:
+                    it.setForeground(GRADE_COLOR.get(r.get("grade"), QColor(200, 200, 200)))
+                    it.setTextAlignment(Qt.AlignCenter)
+                if c == 5 and (r.get("div_yield") or 0) >= 5:
+                    it.setForeground(UP)
+                if c == 7 and r.get("dist52w") is not None:
+                    it.setForeground(DOWN if r["dist52w"] <= -0.25 else QColor(200, 200, 200))
+                t.setItem(i, c, it)
+
+    # ── 动作 ──
+    def make_jobs(self):
+        if not self.result:
+            QMessageBox.information(self, "提示", "先扫描一次")
+            return
+        try:
+            n = _dw().make_auto_jobs(self.result)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "生成失败", str(e)[-400:])
+            return
+        if n:
+            QMessageBox.information(
+                self, "已生成",
+                "已把 %d 只 S/A 级候选写成「🤖 自动交易 → 单票条件买入」任务（模拟盘）。\n"
+                "去「🤖 自动交易」页检查参数并点「▶ 启用」。" % n)
+        else:
+            QMessageBox.information(self, "无需生成",
+                                    "没有新增的 S/A 级候选（可能都已存在对应任务）。")
+
+    def upload_cloud(self):
+        """把当前结果上传 COS，供手机「股息 → ☁ 拉取」使用。"""
+        if not self.result:
+            QMessageBox.information(self, "提示", "先扫描一次")
+            return
+        try:
+            ok = _dw().upload(self.result)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "上传失败", str(e)[-400:])
+            return
+        if ok:
+            self.summary.setText(self.summary.text() + "\n☁ 已上传 COS（手机「股息 → ☁ 拉取」可取）")
+            QMessageBox.information(
+                self, "已上传",
+                "已上传 COS：手机「📊 量化选股 → 股息 → ☁ 拉取」即可看到。")
+        else:
+            QMessageBox.warning(
+                self, "上传跳过",
+                "云端未配置或上传失败（检查 AutoQuant/cloud_config.json 的 bucket/secret）。\n"
+                "即使不上传，PC 侧 15:20 复盘仍会自动扫描并上传。")
+
+    def pull_phone(self):
+        """取手机端 APK 自算结果（COS dividend_apk.json）。"""
+        if self.pull_worker is not None and self.pull_worker.isRunning():
+            return
+        self.pull_btn.setEnabled(False)
+        self.summary.setText("状态: 正在取手机端自算结果（APK「☁ 云同步」上传的那份）…")
+        self.pull_worker = _PullThread(self)
+        self.pull_worker.done.connect(self._on_pulled)
+        self.pull_worker.fail.connect(self._on_pull_fail)
+        self.pull_worker.start()
+
+    def _on_pulled(self, res):
+        self.pull_btn.setEnabled(True)
+        if not res:
+            self.summary.setText(
+                "状态: 没取到手机结果（手机端先点「💰 股息 → ☁ 云同步」，或云端未配置）")
+            return
+        self.result = res
+        self._render(res)
+        self.summary.setText(self.summary.text() + " ｜来源 = 手机 APK 自算")
+
+    def _on_pull_fail(self, msg):
+        self.pull_btn.setEnabled(True)
+        self.summary.setText("状态: ❌ 取手机结果失败（%s）" % msg[:120])
+
+    def show_hold_plan(self):
+        """🧧 分红操盘：实仓逐只出「能拿多少分红 + 除权怎么应付 + 做T摊到成本要几次」。"""
+        self.hold_btn.setEnabled(False)
+        try:
+            dh = _dh()
+            doc = dh.run()
+            text = dh.render(doc["cards"], doc.get("market_weak"))
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "分红操盘", "生成失败：%s: %s" % (type(e).__name__, e))
+            return
+        finally:
+            self.hold_btn.setEnabled(True)
+        _TextDialog("🧧 持仓分红操盘", text, self).exec_()
+
+    def toggle_daily(self, checked):
+        try:
+            DW = _dw()
+            if checked:
+                ok = DW.install_task()
+                if not ok:
+                    raise RuntimeError("schtasks 注册失败")
+                QMessageBox.information(self, "已开启", "已注册每天 08:10 自动扫描（--daily --push）。")
+            else:
+                import subprocess
+                subprocess.run(["schtasks", "/Delete", "/F", "/TN", DW.TASK_NAME],
+                               capture_output=True, text=True)
+                QMessageBox.information(self, "已关闭", "已删除每日自动扫描任务。")
+        except Exception as e:  # noqa: BLE001
+            self.daily_chk.setChecked(False)
+            QMessageBox.warning(self, "设置失败", str(e)[-300:])
+
+    def _open_kline(self, row, _col):
+        try:
+            from autoquant.gui.stock_tab import KlineDialog, _load_kline
+            code = self.table.item(row, 2).text() if self.table.item(row, 2) else ""
+            if not code:
+                return
+            path = self._kline_path(code)
+            if not path:
+                QMessageBox.information(self, "无K线", "本地未缓存 %s 的日K" % code)
+                return
+            df = _load_kline(path)
+            KlineDialog(df, "%s %s" % (code, self.table.item(row, 1).text()), self).exec_()
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "打开失败", str(e)[-300:])
+
+    def _kline_path(self, code):
+        import glob
+        bare = "".join(ch for ch in code if ch.isdigit())
+        for folder in (os.path.join(ROOT, "data", "cache"), os.path.join(ROOT, "data")):
+            for pat in ("%s*.csv" % bare, "%s*.csv" % code):
+                hit = glob.glob(os.path.join(folder, pat))
+                if hit:
+                    return hit[0]
+        return ""

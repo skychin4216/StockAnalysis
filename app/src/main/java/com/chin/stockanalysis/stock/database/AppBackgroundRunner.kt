@@ -3,7 +3,12 @@ package com.chin.stockanalysis.stock.database
 import android.content.Context
 import android.util.Log
 import com.chin.stockanalysis.stock.data.sources.EastMoneyHotSectorSource
+import com.chin.stockanalysis.strategy.topology.nodes.EtfHoldingsStore
+import com.chin.stockanalysis.strategy.topology.nodes.EtfScreenMath
+import com.chin.stockanalysis.ui.TradingDayPickerView
 import kotlinx.coroutines.*
+import org.json.JSONArray
+import org.json.JSONObject
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -24,6 +29,15 @@ object AppBackgroundRunner {
 
     /** 盘中实时行情轻量刷新间隔(毫秒) = 30 分钟 */
     private const val INTRADAY_REFRESH_INTERVAL = 30 * 60 * 1000L
+
+    /** 全量 K 线回填分块大小（每批处理的股票数） */
+    private const val UNIVERSE_KLINE_CHUNK = 15
+    /** 分块之间的节流延时（毫秒），降低源站请求密度 */
+    private const val UNIVERSE_KLINE_BATCH_DELAY_MS = 300L
+    /** 连续失败熔断阈值：达到则暂停冷却，避免被源站封禁 */
+    private const val UNIVERSE_KLINE_CIRCUIT_FAILS = 20
+    /** 熔断冷却时长（毫秒） */
+    private const val UNIVERSE_KLINE_COOLDOWN_MS = 60_000L
 
     /** 量化选股运行时设为 true，后台 AI 相关任务应暂停 */
     @Volatile
@@ -126,22 +140,134 @@ object AppBackgroundRunner {
      * 优先池 = 基本股票池 + 板块龙头 + 近5天AI精选 + 自选股 + 真实持仓（去重）
      */
     private suspend fun refreshPriorityPool(context: Context) {
-        val codes = mutableSetOf<String>()
-        try { codes.addAll(com.chin.stockanalysis.strategy.data.HistoricalDataFetcher.getCoreStockPool(context)) } catch (_: Exception) {}
-        try { codes.addAll(com.chin.stockanalysis.strategy.data.LeaderStockPool.getMainlineCodes(context)) } catch (_: Exception) {}
-        try {
-            val db = StockDatabase.getInstance(context)
-            db.aiSelectedStockDao()
-                .getRecentDays(LocalDate.now().minusDays(5).format(DATE_FMT))
-                .forEach { codes.add(it.stockCode) }
-            db.userWatchlistDao().getAll().forEach { codes.add(it.stockCode) }
-            db.realPositionDao().getAllActive().forEach { codes.add(it.stockCode) }
-        } catch (_: Exception) {}
+        val codes = buildFullUniverse(context)
         if (codes.isEmpty()) return
         val start = System.currentTimeMillis()
         val updated = com.chin.stockanalysis.strategy.data.HistoricalDataFetcher(context)
             .refreshTodayRealtime(codes.toList())
         Log.i(TAG, "⏱️ 盘中优先池刷新: ${codes.size}只 更新$updated 耗时${System.currentTimeMillis() - start}ms")
+    }
+
+    /** 公开入口：对全量 universe 刷新当日实时行情（供 AutoPickScheduler 每轮选股前调用，严格绑定每次选股执行）。 */
+    suspend fun refreshRealtimeForUniverse(context: Context) {
+            val codes = buildFullUniverse(context)
+            if (codes.isEmpty()) return
+            val start = System.currentTimeMillis()
+            val updated = com.chin.stockanalysis.strategy.data.HistoricalDataFetcher(context)
+                .refreshTodayRealtime(codes.toList())
+            Log.i(TAG, "⏱️ 全量实时刷新: ${codes.size}只 更新$updated 耗时${System.currentTimeMillis() - start}ms")
+        }
+
+        /**
+         * 全量刷新 universe（2026-10-24）：实仓 + AI精选(近5天) + 自选 + 基本股票池 + 板块龙头 + ETF成分股。
+         * 实时报价与 K 线回填共用，确保「所有展示中的票」都在刷新集内。
+         */
+        private suspend fun buildFullUniverse(context: Context): Set<String> {
+            val codes = mutableSetOf<String>()
+            try { codes.addAll(com.chin.stockanalysis.strategy.data.HistoricalDataFetcher.getCoreStockPool(context)) } catch (_: Exception) {}
+            try { codes.addAll(com.chin.stockanalysis.strategy.data.LeaderStockPool.getMainlineCodes(context)) } catch (_: Exception) {}
+            try {
+                val db = StockDatabase.getInstance(context)
+                db.aiSelectedStockDao()
+                    .getRecentDays(LocalDate.now().minusDays(5).format(DATE_FMT))
+                    .forEach { codes.add(it.stockCode) }
+                db.userWatchlistDao().getAll().forEach { codes.add(it.stockCode) }
+                db.realPositionDao().getAllActive().forEach { codes.add(it.stockCode) }
+            } catch (_: Exception) {}
+            // ETF 成分股（核心指数ETF前十大重仓覆盖矩阵）
+            try {
+                val j = EtfHoldingsStore.load(context)
+                val funds = (j?.optJSONArray("funds")
+                    ?: j?.optJSONObject("data")?.optJSONArray("funds")) as? JSONArray
+                funds?.let { f ->
+                    for (i in 0 until f.length()) {
+                        val top = f.optJSONObject(i)?.optJSONArray("top") ?: continue
+                        for (k in 0 until top.length()) {
+                            val c = top.optJSONObject(k)?.optString("code") ?: continue
+                            if (c.isNotBlank()) codes.add(EtfScreenMath.prefixed(c))
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+            // 核心指数（上证/深证成指/科创50/创业板）纳入刷新集，保障 MarketComposite 合成大盘态有新鲜数据
+    try { codes.addAll(com.chin.stockanalysis.strategy.trade.MarketTrendGuard.ALL_INDICES) } catch (_: Exception) {}
+    return codes
+    }
+
+    /**
+    * 全量 K 线回填（2026-10-24）：对 universe 内每只票按「本地最后快照日+1 → 最近交易日」增量补拉日K。
+     * 分块节流 + 连续失败熔断（达到阈值暂停冷却，避免被源站封禁）。
+     * 稳态下每只票仅补 0-1 天；首次进入 universe 的票才补满 120 天。
+     */
+    private suspend fun backfillUniverseDailyKline(context: Context) {
+        try {
+            val ctx = context.applicationContext
+            val db = StockDatabase.getInstance(ctx)
+            val fetcher = com.chin.stockanalysis.strategy.data.HistoricalDataFetcher(ctx)
+            val codes = buildFullUniverse(ctx)
+            if (codes.isEmpty()) return
+            val target = try { TradingDayPickerView.recentTradingDay() } catch (_: Exception) { LocalDate.now() }
+            var done = 0
+            var fails = 0
+            val chunks = codes.chunked(UNIVERSE_KLINE_CHUNK)
+            for (chunk in chunks) {
+                if (fails >= UNIVERSE_KLINE_CIRCUIT_FAILS) {
+                    Log.w(TAG, "🔌 全量K线回填熔断：连续失败$fails，冷却${UNIVERSE_KLINE_COOLDOWN_MS}ms")
+                    kotlinx.coroutines.delay(UNIVERSE_KLINE_COOLDOWN_MS)
+                    fails = 0
+                }
+                for (code in chunk) {
+                    try {
+                        val lastBar = db.dailySnapshotDao().getByCode(code, 1).firstOrNull()
+                        val lastDate = lastBar?.date?.let { runCatching { LocalDate.parse(it, DATE_FMT) }.getOrNull() }
+                        val start = (lastDate ?: LocalDate.now().minusDays(120)).plusDays(1)
+                        if (!start.isAfter(target)) {
+                            val (records, _) = fetcher.fetchOneStock(code, start, target)
+                            if (records.isNotEmpty()) {
+                                db.dailySnapshotDao().insertAll(records)
+                                done++
+                            }
+                        } else { done++ }
+                    } catch (e: Exception) {
+                        fails++
+                        Log.w(TAG, "全量K线回填失败 $code: ${e.message}")
+                    }
+                }
+                kotlinx.coroutines.delay(UNIVERSE_KLINE_BATCH_DELAY_MS)
+            }
+            Log.i(TAG, "📊 全量K线回填完成：$done/${codes.size} 只（含熔断兜底）")
+        } catch (e: Exception) {
+            Log.w(TAG, "全量K线回填异常: ${e.message}")
+        }
+    }
+
+    /**
+     * 全量 K 线每日 3 次回填调度（2026-10-24）：开盘(09:35)/午盘(11:35)/收盘(15:15) 各一次，
+     * 当日同一 slot 只跑一次。配合实时报价(refreshPriorityPool)保证「全量每日多次新鲜」。
+     * 被墙兜底：fetchOneStock 内部已做 东财→新浪 源轮换；本层再加分块节流 + 连续失败熔断。
+     */
+    private fun startUniverseKlineRefresh(context: Context, scope: CoroutineScope) {
+        scope.launch(Dispatchers.IO) {
+            val doneSlots = mutableSetOf<String>()
+            var cleanDate = ""
+            while (isActive) {
+                try {
+                    val today = LocalDate.now().format(DATE_FMT)
+                    if (today != cleanDate) { doneSlots.clear(); cleanDate = today }
+                    val now = java.time.LocalTime.now()
+                    val slot = when {
+                        now.isAfter(java.time.LocalTime.of(9, 30)) && now.isBefore(java.time.LocalTime.of(11, 30)) -> "open"
+                        now.isAfter(java.time.LocalTime.of(13, 0)) && now.isBefore(java.time.LocalTime.of(15, 0)) -> "mid"
+                        now.isAfter(java.time.LocalTime.of(15, 5)) -> "close"
+                        else -> null
+                    }
+                    if (slot != null && doneSlots.add("$today@$slot")) {
+                        backfillUniverseDailyKline(context.applicationContext)
+                    }
+                } catch (_: Exception) {}
+                kotlinx.coroutines.delay(5 * 60 * 1000L)
+            }
+        }
     }
 
     fun start(context: Context, scope: CoroutineScope) {
@@ -186,6 +312,9 @@ object AppBackgroundRunner {
 
         // 盘中(9:30-11:30/13:00-15:00)每 30 分钟轻量刷新优先池当日行情
         startIntradayPriorityRefresh(context.applicationContext, scope)
+
+        // 全量(实仓+AI精选+候选+ETF成分股)K线每日3次回填（开盘/午盘/收盘），源轮换+分块节流+熔断兜底
+        startUniverseKlineRefresh(context.applicationContext, scope)
 
         // 启动时收集全球 Top10 机构研报新闻因子（每日一次，多调用方共享同一 job）
         scope.launch(Dispatchers.IO) {

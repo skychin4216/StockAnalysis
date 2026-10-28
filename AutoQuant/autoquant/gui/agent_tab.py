@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """Agent 控制面板：计划-执行循环 / 自动复盘 / 下一步建议。
 
-- Provider + API Key 运行时配置（同步到 ai_config 运行时 key）
+- Provider / 模型 / API Key 统一在「⚙️ 我的 → ⚙️ 设置」配置（2026-10-26，对齐 APK），
+  本页只读展示当前配置 + 「⟳ 刷新配置」，不再重复放设置项
 - 目标指令输入 → LLM 计划 → 工具执行 → 结论（日志实时显示）
 - 自动复盘：读取 journal 决策日志 + 当日市场 → LLM 复盘
 """
@@ -9,7 +10,7 @@ import os
 from typing import Optional
 
 from PyQt5.QtCore import QThread, pyqtSignal
-from PyQt5.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel,
+from PyQt5.QtWidgets import (QCheckBox, QHBoxLayout, QLabel,
                              QLineEdit, QPlainTextEdit, QPushButton,
                              QVBoxLayout, QWidget, QFileDialog)
 
@@ -65,26 +66,19 @@ class AgentTab(QWidget):
         super().__init__(parent)
         self.worker = None
         self._init_ui()
-        self._refresh_providers()
+        self._refresh_provider_label()
 
     def _init_ui(self):
         layout = QVBoxLayout(self)
 
-        # 顶部配置行
+        # 顶部：当前 AI 配置（只读，配置入口统一在「⚙️ 我的 → ⚙️ 设置」）
         cfg = QHBoxLayout()
-        cfg.addWidget(QLabel("Provider:"))
-        self.provider_combo = QComboBox()
-        cfg.addWidget(self.provider_combo)
-        self.provider_combo.currentIndexChanged.connect(self._on_provider_changed)
-        cfg.addWidget(QLabel("API Key:"))
-        self.key_edit = QLineEdit()
-        self.key_edit.setPlaceholderText("sk-xxx（保存到运行时，不入盘）")
-        self.key_edit.setEchoMode(QLineEdit.Password)
-        self.key_edit.setMinimumWidth(280)
-        cfg.addWidget(self.key_edit)
-        self.save_key_btn = QPushButton("应用Key")
-        self.save_key_btn.clicked.connect(self._apply_key)
-        cfg.addWidget(self.save_key_btn)
+        self.provider_label = QLabel("Provider: —")
+        cfg.addWidget(self.provider_label)
+        self.refresh_cfg_btn = QPushButton("⟳ 刷新配置")
+        self.refresh_cfg_btn.setToolTip("重新读取「⚙️ 我的 → ⚙️ 设置」里保存的 Provider / 模型 / Key")
+        self.refresh_cfg_btn.clicked.connect(self._refresh_provider_label)
+        cfg.addWidget(self.refresh_cfg_btn)
         cfg.addStretch()
         layout.addLayout(cfg)
 
@@ -134,39 +128,37 @@ class AgentTab(QWidget):
                 "并自动写入 journal/ 决策日志。")
         layout.addWidget(QLabel(hint))
 
-    def _refresh_providers(self):
-        self.provider_combo.blockSignals(True)
-        self.provider_combo.clear()
-        for pid, name, has_key in ai_config.get_available_providers():
-            mark = " ✅" if has_key else ""
-            self.provider_combo.addItem(f"{name}{mark}", pid)
-        self.provider_combo.blockSignals(False)
+    def showEvent(self, event):
+        """每次切回本页自动重读设置（设置页改完 Key/模型无需手动刷新）。"""
+        super().showEvent(event)
+        try:
+            self._refresh_provider_label()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _refresh_provider_label(self):
+        """读取「设置」页保存的配置，只读展示。"""
+        pid = ai_config.get_selected_provider()
+        p = ai_config.PROVIDERS.get(pid) or {}
+        has_key = bool(ai_config.get_api_key(pid))
+        model = ai_config.get_model(pid) or p.get("default_model", "—")
+        self.provider_label.setText(
+            f"Provider: {p.get('name', pid)} {'' if has_key else '（未配 Key）'} | 模型: {model}"
+            "　·　在 ⚙️ 我的 → ⚙️ 设置 中修改")
 
     def _current_provider_id(self) -> str:
-        return self.provider_combo.currentData() or "deepseek"
-
-    def _on_provider_changed(self, *_):
-        pid = self._current_provider_id()
-        if pid:
-            self.key_edit.setText(ai_config.get_api_key(pid))
-
-    def _apply_key(self):
-        pid = self._current_provider_id()
-        key = self.key_edit.text().strip()
-        if not pid:
-            return
-        if key:
-            ai_config.set_runtime_key(pid, key)
-        self._refresh_providers()
-        self.log_view.appendPlainText(f"✅ Provider [{pid}] Key 已应用" +
-                                      ("（运行时）" if key else "（使用文件/环境变量）"))
+        return ai_config.get_selected_provider()
 
     def run_agent(self):
         if self.worker is not None and self.worker.isRunning():
             self.log_view.appendPlainText("⏳ Agent 正在运行中…")
             return
-        self._apply_key()
+        self._refresh_provider_label()
         pid = self._current_provider_id()
+        if not ai_config.get_api_key(pid):
+            self.log_view.appendPlainText(
+                "⚠ 未配置 API Key：请到 ⚙️ 我的 → ⚙️ 设置 → ✏ 修改 AI 配置 填写后重试")
+            return
         if self.review_chk.isChecked():
             mode = "review"
         elif self.suggest_chk.isChecked():
@@ -222,6 +214,14 @@ class AgentTab(QWidget):
             return
         try:
             import fitz  # pymupdf
+        except Exception as ie:  # noqa: BLE001
+            self.log_view.appendPlainText(
+                "⚠ 当前 exe 未包含 PDF 解析库（PyMuPDF 的 onnx 子模块会让 PyInstaller 打包进程崩溃，"
+                "已在 build_exe 中排除）：\n"
+                f"   {ie}\n"
+                "   → 源码环境（python run_gui.py）可用；或用 APK 端 PDF/OCR 上传后再同步。")
+            return
+        try:
             doc = fitz.open(path)
             parts = []
             for i, page in enumerate(doc):

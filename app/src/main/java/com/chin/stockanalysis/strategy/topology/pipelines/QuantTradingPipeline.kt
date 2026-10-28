@@ -2336,23 +2336,35 @@ class GenerateOrdersNode(
             // 入口：APK=AgentScoreLayer.scoreBatch / PC=_agent_score_layer.score_batch。
             // 仅当 FeatureFlagManager.enableAgent2Explain=true 时，才把产业链分(0-100)归一化后按 0.25 权重
             // 并入 compositeScore 重排；开关关闭则保持纯 DAG 排序（开关语义必须真生效，不再偷偷重排）。
-            val finalCandidates = (if (FeatureFlagManager.enableAgent2Explain) {
+            val agentEnabled = FeatureFlagManager.enableAgent2Explain
+            // 2026-10-25（用户问「是否候选太多才调用」）：候选 < 门槛时不调 LLM 打分，省 token/耗时。
+            // 与 PC `AGENT_ORDER_MIN_CANDIDATES` 同口径，0=不设门槛；建议线上两端同设 12。
+            val agentMinCand = 0
+            context.log(nodeId, "🤖 Agent打分排序: 开关=$agentEnabled 候选=${baseCandidates.size} 门槛=$agentMinCand")
+            val finalCandidates = (if (agentEnabled && baseCandidates.size >= agentMinCand) {
                 val agentBlend = 0.25
                 val agentMode = "expert"
                 val agentScores = runCatching {
                     com.chin.stockanalysis.agent.pipeline.AgentScoreLayer.scoreBatch(
                         context.androidContext, baseCandidates.map { it.stockCode to it.stockName }, agentMode)
                 }.getOrElse { emptyMap() }
+                context.log(nodeId, "🤖 Agent打分(mode=$agentMode) 出分 ${agentScores.size}/${baseCandidates.size} blend=$agentBlend")
                 if (agentScores.isNotEmpty()) {
                     val maxS = agentScores.values.maxOfOrNull { it }?.toDouble() ?: 100.0
                     val minS = agentScores.values.minOfOrNull { it }?.toDouble() ?: 0.0
                     val span = if (maxS - minS <= 0) 1.0 else maxS - minS
-                    baseCandidates.map { c ->
+                    val reranked = baseCandidates.map { c ->
                         val a = agentScores[c.stockCode]?.toDouble() ?: minS
                         val aNorm = (a - minS) / span
                         c to (c.compositeScore * (1 - agentBlend) + aNorm * agentBlend)
                     }.sortedByDescending { it.second }.map { it.first }
-                } else baseCandidates
+                    context.log(nodeId, "🤖 重排后 Top${minOf(5, reranked.size)}: " +
+                            reranked.take(5).joinToString(" > ") { "${it.stockName}(${it.stockCode})" })
+                    reranked
+                } else {
+                    context.log(nodeId, "⚠ Agent打分无出分（LLM 不可用/解析失败）→ 按 DAG 分排序")
+                    baseCandidates
+                }
             } else baseCandidates).take(buyCap)
 
             // 生成订单
@@ -2390,6 +2402,10 @@ class GenerateOrdersNode(
                     orderType = orderType
                 )
             }
+
+            // 2026-10-25 用户需求：生成菜单最后一步必须有完整漏斗（初筛→排序→下单）
+            context.log(nodeId, "📊 下单漏斗: 初筛 ${baseCandidates.size} → 排序后 ${finalCandidates.size} " +
+                    "→ 有效订单 ${orders.size}（buyCap=$buyCap, 被过滤 $filteredCount）")
 
             context.setStageOutput(nodeId, orders)
 

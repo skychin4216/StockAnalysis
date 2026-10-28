@@ -9,6 +9,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import com.chin.stockanalysis.ai.StockEntityExtractor
 import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.storage.BackupManager
 import com.chin.stockanalysis.stock.data.StockDataSourceFactory
 import com.chin.stockanalysis.strategy.HoldingPeriod
 import com.chin.stockanalysis.strategy.topology.xml.DagTradeExecutor
@@ -943,11 +944,16 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             val cap = if ((rt?.marketCap ?: 0.0) > 0) rt!!.marketCap
                 else (r.pos?.let { p -> (if (p.currentPrice > 0) p.currentPrice else p.avgBuyPrice) * p.quantity } ?: 0.0)
             val bare = r.code.replace("sh", "", true).replace("sz", "", true).replace("bj", "", true)
-            // 主力成本 = 近期主力成本(CostMetrics.recentMainCost，近15日量加权+底部倾斜，
-            //   反映暴跌期当前主力=抄底资金/国家队，不复刻120日口径以免把已割肉高位盘也算进去)；
+            // 主力成本 = 动态口径（CostMetrics.dynamicMainCost）：按个股对应指数行情阶段切换算法——
+            //   上升期跟随近期、震荡期120日筹码、下跌期近期偏下、暴跌期锚定放量低点(抄底/国家队成本)；
             // 量比 = 今量 / 近5日均量（本地日线快照）；两者均无需联网。
             val snaps = try { db.dailySnapshotDao().getByCode(r.code, 120) } catch (_: Exception) { emptyList() }   // 死猫跳/筹码成本需120根日线
-            val cost = CostMetrics.recentMainCost(snaps)   // 近期主力成本（抄底资金口径，暴跌期）
+            val idxRegime = try {
+                val idxCode = MarketTrendGuard.indexForStock(r.code)
+                val idxSnaps = db.dailySnapshotDao().getByCode(idxCode, 120)
+                MarketTrendGuard.regimeOf(idxSnaps)
+            } catch (_: Exception) { MarketRegime.OSCILLATION }
+            val cost = CostMetrics.dynamicMainCost(snaps, idxRegime)
             val sb = com.chin.stockanalysis.strategy.topology.nodes.swingBottomSupportFor(snaps)
             val sbValue = if (sb != null && sb.slo > 0)
                 "%.2f%s@%s".format(sb.slo, if (sb.inLowZone) "✅" else "",
@@ -969,7 +975,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             val contract = (r.pos?.periodType ?: "").ifBlank { "—" }
             val vals = listOf(
                 r.name, r.code.takeLast(6),
-                if (cost > 0) "%.2f".format(cost) else "—",                  // 主力成本 = 近期主力成本（CostMetrics.recentMainCost，抄底资金口径）
+                if (cost > 0) "%.2f".format(cost) else "—",                  // 主力成本 = 动态口径（dynamicMainCost，按行情阶段切换）
                 sbValue,                                                    // ETF抄底价（slo 支撑带下沿 + 日期；✅=当前处低点区可抄底）
                 guojia, inst,
                 if (pe > 0) "%.1f".format(pe) else "—",                      // PE静（实时/持仓）
@@ -1887,6 +1893,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                         isCore = isCore
                     )
                     db.realPositionDao().insert(entity)
+                    BackupManager.scheduleBackup(this@RealHoldingQuantFragment.requireContext())
                 }
                 _lastMerged = merged
                 android.util.Log.i(TAG, "📥 saveRealPosition: insert() returned, verifying...")

@@ -559,7 +559,7 @@ abstract class QuantFragmentBase : Fragment() {
             }
             stageCounter = 0
             lastPipelineName = ""
-            appendLog("🚀 一键建仓：先执行市场公共研判 → 选股公共数据准备")
+            appendLog("🚀 批量执行（建仓/刷新）：先执行市场公共研判 → 选股公共数据准备")
             appendLog("📅 交易日=${TradingDayPickerView.recentTradingDay().format(DATE_FMT)}")
             appendLog("  流程: 市场公共研判（大盘→风格→板块）→ 选股公共数据准备")
         }

@@ -74,13 +74,13 @@ class TrendChartTabFragment : Fragment() {
     private lateinit var pager: ViewPager2
     private var scanToolRow: LinearLayout? = null   // 仅「扫描股票池」子页显示的扫描/截图/搜索工具行
 
-    // 2026-09-24 重构：顶部子页切换 = 扫描股票池 / 趋势图 / ETF池 / 轮动（纯文本标签，无 emoji）。
-    // 热力图已迁至「热门行情」页（与龙头图谱并列），本页不再保留。
-    // rotation 仍是 Fragment，用 featureHost + featureShown 挂载显隐切换（WebView 重建代价高）。
+    // 2026-10-25 用户需求：热力图从「热门行情」移回本页，与「趋势图 / 轮动」并列。
+    // 顶部子页切换 = 扫描股票池 / 趋势图 / 轮动 / 热力图（纯文本标签，无 emoji）。
+    // rotation / heatmap 都是 Fragment，用 featureHost + featureShown 挂载显隐切换（WebView 重建代价高）。
     private var rotationToggle: TextView? = null
-    private var etfToggle: TextView? = null
+    private var heatmapToggle: TextView? = null
     private var featureHost: FrameLayout? = null
-    private var featureShown: String? = null      // null / "rotation"
+    private var featureShown: String? = null      // null / "rotation" / "heatmap"
 
     private var webView: WebView? = null
     private var webReady = false
@@ -111,7 +111,7 @@ class TrendChartTabFragment : Fragment() {
             setBackgroundColor(Color.WHITE)
         }
 
-        // ── 顶部子页切换：扫描股票池 | 趋势图 | ETF池 | 轮动 ──
+        // ── 顶部子页切换：扫描股票池 | 趋势图 | 轮动 | 热力图 ──
         val toggleRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -120,12 +120,13 @@ class TrendChartTabFragment : Fragment() {
         }
         scanToggle = createToggle("扫描股票池", selected = true) { showPage(0) }
         trendToggle = createToggle("趋势图", selected = false) { showPage(1) }
-        etfToggle = createToggle("ETF池", selected = false) { openEtfPool() }
         rotationToggle = createToggle("轮动", selected = false) { showFeature("rotation") { SectorRotationChartFragment() } }
+        // 2026-10-25：热力图从「热门行情」迁回本页（用户：与趋势图、轮动并行）
+        heatmapToggle = createToggle("热力图", selected = false) { showFeature("heatmap") { SectorFlowHeatmapFragment() } }
         toggleRow.addView(scanToggle)
         toggleRow.addView(trendToggle)
-        toggleRow.addView(etfToggle)
         toggleRow.addView(rotationToggle)
+        toggleRow.addView(heatmapToggle)
         root.addView(toggleRow)
 
         // ── 工具行：扫描 | 截图 | 搜索（仅「扫描股票池」子页显示；🔍 改为点击弹出输入框） ──
@@ -377,6 +378,9 @@ class TrendChartTabFragment : Fragment() {
         updateToggleStyle(trendToggle, trendBg, trendSel)
         rotationToggle?.let {
             updateToggleStyle(it, it.background as GradientDrawable, feature == "rotation")
+        }
+        heatmapToggle?.let {
+            updateToggleStyle(it, it.background as GradientDrawable, feature == "heatmap")
         }
         // 工具行（扫描/截图/搜索）仅「扫描股票池」子页可见
         scanToolRow?.visibility = if (scanSel) View.VISIBLE else View.GONE
@@ -1268,15 +1272,6 @@ class TrendChartTabFragment : Fragment() {
                     status("✅ ${name}($code)：${enPat.second} 已注入，正在定位图谱…")
                 }
             }
-        }
-    }
-
-    /** ETF 池：点击顶部「ETF池」切换 → 弹出 ETF 重仓对话框 */
-    private fun openEtfPool() {
-        try {
-            EtfHoldingsDialog(requireContext()).show()
-        } catch (_: Exception) {
-            toast("ETF 池打开失败")
         }
     }
 

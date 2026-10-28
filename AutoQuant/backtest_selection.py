@@ -258,7 +258,7 @@ def simulate_trades(data, signal_cache, start, end=None, periods=None,
 
     语义与 run_backtest 一致：信号日截至当日数据选股（缓存）→ 次日开盘买 →
     Guard 强平 / 持有到期 / AutoSellEngine 离场；宏观 bias 剔除中/长线逆风板块，
-    跨周期去重 long>mid>short>ultra。
+    跨周期去重 long>mid>short。
     返回结构与 run_backtest 相同。
 
     反事实实验参数：

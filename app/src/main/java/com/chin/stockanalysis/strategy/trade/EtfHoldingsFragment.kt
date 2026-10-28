@@ -3,138 +3,552 @@ package com.chin.stockanalysis.strategy.trade
 import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.util.Log
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import com.chin.stockanalysis.stock.data.StockDataSourceFactory
 import com.chin.stockanalysis.strategy.topology.nodes.EtfHoldingsStore
+import com.chin.stockanalysis.ui.MainActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
- * 2026-10-21：ETF 持仓成分页（mode 9）。
- * 读取 assets/data/_etf_holdings.json（EtfHoldingsStore），展示每个宽基/行业 ETF 的
- * 前十大重仓股表格（股票 / 占比% / 操作），作为短线/中线/长线选股的参考输入源之一。
+ * 工作台「ETF」页（mode 9）—— 第三版重构（2026-10-24）。
+ *
+ * 与前两版的本质区别（v8 log 实证：inner.h=16848 但 scroll.h=0，视口高度塌陷）：
+ *  · 根布局直接就是 ScrollView（MATCH_PARENT），内部【不再使用 weight 分配高度】——
+ *    weight 依赖父布局有"剩余空间"，父布局一旦 wrap/塌陷整页就归零；
+ *  · 自愈兜底：布局完成后若根高度 < 200px，强制把直属容器（工作台的 FrameLayout 容器）
+ *    改为 MATCH_PARENT 并触发重排，容器塌陷也能现场修复；
+ *  · 每次渲染后打印「高度链」log（内→外每级 View 的真实高度），任何一级为 0 都会在
+ *    logcat 里直接点名。
+ *
+ * 布局：ScrollView └ 栏（控制条 / Tab行 / 搜索行 / 内容区）
+ * 数据源：assets/data/_etf_holdings.json（[EtfHoldingsStore]）。
+ * 点搜索键 → [MainActivity.switchToChatAndSend] 跳聊天 Tab 发问。
  */
 class EtfHoldingsFragment : Fragment() {
+
+    private var onlyMain = false
+    private var tabMode = 0                    // 0=持仓成分 1=可埋伏
+    private var searchActive = false
+    private var searchQuery = ""
+    private var rawJson: JSONObject? = null
+    private var lastCtx: Context? = null
+
+    private lateinit var rootScroll: ScrollView
+    private lateinit var inner: LinearLayout
+    private lateinit var dateTv: TextView
+    private lateinit var tabViews: List<TextView>
+    private lateinit var searchBar: LinearLayout
+    private lateinit var searchEt: EditText
+
+    private data class HoldingRow(
+        val code: String, val name: String, val ratio: Double,
+        val ctype: String, val cpct: Double, val cdate: String, val sugg: String
+    )
+
+    private data class SearchHit(
+        val fundLabel: String, val ratio: Double,
+        val ctype: String, val cpct: Double, val cdate: String
+    )
+
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
     ): View {
         val ctx = requireContext()
-        val root = LinearLayout(ctx).apply {
+        lastCtx = ctx
+
+        // 根 = ScrollView 本身，显式 MATCH_PARENT，不依赖任何 weight
+        rootScroll = ScrollView(ctx).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        val column = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), dp(6), dp(10), dp(6))
         }
-        val scroll = ScrollView(ctx)
-        val inner = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(
-            inner,
-            ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        rootScroll.addView(column, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+
+        // ── ① 控制条：仅主板 | 日期 | spacer | 刷新 ──
+        val ctrl = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(6))
+        }
+        val mb = Switch(ctx).apply {
+            text = "仅主板"; textSize = 11f; isChecked = false
+            setOnCheckedChangeListener { _, c -> onlyMain = c; renderContent() }
+        }
+        dateTv = TextView(ctx).apply {
+            text = "—"; textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { leftMargin = dp(8) }
+        }
+        ctrl.addView(mb); ctrl.addView(dateTv)
+        ctrl.addView(View(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        ctrl.addView(TextView(ctx).apply {
+            text = "刷新"; textSize = 13f; setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(3), dp(14), dp(3)); isClickable = true
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#1565C0")); cornerRadius = dp(8).toFloat()
+            }
+            setOnClickListener { reload() }
+        })
+        column.addView(ctrl)
+
+        // ── ② Tab行：持仓成分 | 可埋伏 | spacer | 🔍搜索 ──
+        val tabRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(6))
+        }
+        tabViews = listOf(
+            makeTab(ctx, "📊持仓成分") { tabMode = 0; hideSearch(); renderContent() },
+            makeTab(ctx, "🌐可埋伏") { tabMode = 1; hideSearch(); renderContent() }
         )
-        root.addView(
-            scroll,
-            ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        )
+        tabViews.forEachIndexed { i, tv ->
+            tv.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { if (i > 0) leftMargin = dp(6) }
+            tabRow.addView(tv)
+        }
+        tabRow.addView(View(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        tabRow.addView(TextView(ctx).apply {
+            text = "🔍搜索"; textSize = 12f; gravity = Gravity.CENTER
+            setPadding(dp(10), dp(6), dp(10), dp(6)); setTextColor(Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#37474F")); cornerRadius = dp(14).toFloat()
+            }
+            isClickable = true
+            setOnClickListener { toggleSearch() }
+        })
+        column.addView(tabRow)
+        updateTabHighlight()
+
+        // ── ③ 搜索行（默认隐藏）：标签 + 输入框 + 🔍 ──
+        searchBar = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE; setPadding(0, 0, 0, dp(6))
+        }
+        searchBar.addView(TextView(ctx).apply {
+            text = "输入股票代码/名称"; textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
+        })
+        searchEt = EditText(ctx).apply {
+            hint = "股票代码/名称"; textSize = 12f
+            setTextColor(Color.parseColor("#E0E0E0")); setHintTextColor(Color.parseColor("#607D8B"))
+            setBackgroundColor(Color.parseColor("#0E1116")); setPadding(dp(10), dp(6), dp(10), dp(6))
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            layoutParams = LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+            ).apply { leftMargin = dp(6) }
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_SEARCH) { submitSearch(); true } else false
+            }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+                override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    if (searchActive) {
+                        searchQuery = s?.toString()?.trim() ?: ""
+                        rawJson?.let { renderSearch(it, inner, searchQuery) }
+                    }
+                }
+            })
+        }
+        searchBar.addView(searchEt)
+        searchBar.addView(TextView(ctx).apply {
+            text = "🔍"; textSize = 14f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            setPadding(dp(12), dp(6), dp(12), dp(6)); setBackgroundColor(Color.parseColor("#1565C0"))
+            isClickable = true
+            setOnClickListener { submitSearch() }
+        })
+        column.addView(searchBar)
+
+        // ── ④ 内容区（WRAP_CONTENT，随内容增长，由外层 ScrollView 滚动）──
+        inner = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(inner, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+
+        // 加载数据
         lifecycleScope.launch(Dispatchers.IO) {
             val j = runCatching { EtfHoldingsStore.load(ctx) }.getOrNull()
+            rawJson = j
             withContext(Dispatchers.Main) {
-                if (j == null) {
-                    inner.addView(TextView(ctx).apply {
-                        text = "ETF持仓成分读取失败"
-                        setTextColor(Color.RED)
-                        textSize = 12f
-                    })
-                    return@withContext
-                }
-                render(j, inner, ctx)
+                dateTv.text = todayLabel()
+                renderContent()
             }
         }
-        return root
+        installSelfHeal()
+        return rootScroll
     }
 
-    private fun render(j: JSONObject, inner: LinearLayout, ctx: Context) {
-        val funds = j.optJSONArray("funds") ?: run {
-            inner.addView(TextView(ctx).apply {
-                text = "无 ETF 持仓数据"
-                setTextColor(Color.parseColor("#90A4AE"))
-                textSize = 12f
-            })
-            return
+    /** 自愈：若整页高度被宿主容器压塌（<200px），强制容器 MATCH_PARENT 并重排。 */
+    private fun installSelfHeal() {
+        rootScroll.post {
+            if (!isAdded) return@post
+            if (rootScroll.height >= 200) return@post
+            val p = rootScroll.parent as? View ?: return@post
+            Log.w("EtfHoldings", "自愈触发: root.h=${rootScroll.height}, 容器=${p.javaClass.simpleName}.h=${p.height}")
+            val lp = p.layoutParams ?: ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            lp.width = ViewGroup.LayoutParams.MATCH_PARENT
+            lp.height = ViewGroup.LayoutParams.MATCH_PARENT
+            p.layoutParams = lp
+            (p.parent as? ViewGroup)?.requestLayout()
+            rootScroll.requestLayout()
         }
+    }
+
+    // ══════════════════════════ 数据加载 / 渲染调度 ══════════════════════════
+
+    private fun reload() {
+        val ctx = lastCtx ?: return
+        lifecycleScope.launch(Dispatchers.IO) {
+            val j = runCatching { EtfHoldingsStore.load(ctx) }.getOrNull()
+            rawJson = j
+            withContext(Dispatchers.Main) {
+                dateTv.text = todayLabel()
+                renderContent()
+            }
+        }
+    }
+
+    private fun renderContent() {
+        if (!isAdded) return
+        val j = rawJson
+        if (j == null) {
+            inner.removeAllViews(); inner.addView(hint("无 ETF 持仓数据（EtfHoldingsStore 为空）")); return
+        }
+        if (searchActive) renderSearch(j, inner, searchQuery) else renderHoldings(j, inner)
+        // 渲染后打印完整高度链（内→外），任何一级为 0 都会在 log 里点名
+        inner.post {
+            val sb = StringBuilder()
+            var v: View? = inner
+            while (v != null) {
+                sb.append("${v.javaClass.simpleName}:h${v.height} ")
+                if (sb.length > 300) { sb.append("…"); break }
+                v = v.parent as? View
+            }
+            Log.d("EtfHoldings", "高度链: $sb")
+        }
+    }
+
+    // ══════════════════════════ 搜索 ══════════════════════════
+
+    private fun toggleSearch() {
+        searchActive = !searchActive
+        searchBar.visibility = if (searchActive) View.VISIBLE else View.GONE
+        searchEt.setText(""); searchQuery = ""
+        if (searchActive) searchEt.requestFocus()
+        renderContent()
+    }
+
+    private fun hideSearch() {
+        if (!searchActive && searchBar.visibility == View.GONE) return
+        searchActive = false; searchQuery = ""; searchEt.setText("")
+        searchBar.visibility = View.GONE
+    }
+
+    /** 点搜索键：刷新结果 + 跳聊天 Tab 发问（MainActivity.switchToChatAndSend）。 */
+    private fun submitSearch() {
+        val q = searchEt.text.toString().trim()
+        if (q.isBlank()) { toast("请输入股票代码或名称"); return }
+        searchQuery = q
+        rawJson?.let { renderSearch(it, inner, q) }
+        val name = resolveStock(rawJson, q)?.second ?: q
+        val prompt = "分析$name 基本面/资金面/PE估值/成长潜力 → 操作建议(低吸/埋伏/回避)+大致低吸区间"
+        (activity as? MainActivity)?.switchToChatAndSend(prompt)
+    }
+
+    /** 搜索词 → (code, name)，优先在 ETF 持仓 JSON 内匹配，否则 6 位纯数字兜底。 */
+    private fun resolveStock(j: JSONObject?, q: String): Pair<String, String>? {
+        if (j == null || q.isBlank()) return null
+        val funds = j.optJSONArray("funds") ?: return null
+        val ql = q.trim()
+        for (i in 0 until funds.length()) {
+            val top = funds.optJSONObject(i)?.optJSONArray("top") ?: continue
+            for (k in 0 until top.length()) {
+                val s = top.optJSONObject(k) ?: continue
+                val code = s.optString("code", "")
+                val name = s.optString("name", "?")
+                val bare = if (code.length >= 6) code.takeLast(6) else code
+                if (bare.equals(ql, true) || bare.contains(ql) || name.contains(ql, true)) return Pair(code, name)
+            }
+        }
+        if (ql.all { it.isDigit() } && ql.length == 6) return Pair(ql, ql)
+        return null
+    }
+
+    /** 搜索结果：持有该股票的基金列表（基金名/占比%/机构增减/变动日期）+ 实时价/低吸区间。 */
+    private fun renderSearch(j: JSONObject, container: LinearLayout, q: String) {
+        container.removeAllViews()
+        if (q.isBlank()) { container.addView(hint("🔍 输入股票代码或名称，查看哪些基金持有它")); return }
+        val funds = j.optJSONArray("funds")
+        if (funds == null) { container.addView(hint("无 ETF 持仓数据")); return }
+
+        val hits = ArrayList<SearchHit>()
+        for (i in 0 until funds.length()) {
+            val f = funds.optJSONObject(i) ?: continue
+            val top = f.optJSONArray("top") ?: continue
+            val fname = f.optString("name", "")
+            val fcode = f.optString("code", "")
+            for (k in 0 until top.length()) {
+                val s = top.optJSONObject(k) ?: continue
+                val scode = s.optString("code", "")
+                val sname = s.optString("name", "?")
+                val bare = if (scode.length >= 6) scode.takeLast(6) else scode
+                if (bare.contains(q, true) || sname.contains(q, true)) {
+                    hits.add(SearchHit(
+                        "$fname($fcode)",
+                        s.optDouble("ratio", Double.NaN),
+                        s.optString("chg_type", ""),
+                        s.optDouble("chg_pct", Double.NaN),
+                        s.optString("chg_date", "")
+                    ))
+                }
+            }
+        }
+        if (hits.isEmpty()) {
+            container.addView(hint("未找到持有「$q」的基金（代码/名称不匹配）")); return
+        }
+        container.addView(title("🔍 「$q」被以下基金持有（共 ${hits.size} 处）"))
+        container.addView(searchRow("基金名", "占比%", "机构增减", "变动日期", header = true))
+        for (h in hits) {
+            val ratioTxt = if (h.ratio.isNaN()) "—" else "%.2f%%".format(h.ratio)
+            val chgTxt = h.ctype + if (h.cpct.isNaN()) "" else "%+.2f%%".format(h.cpct)
+            container.addView(searchRow(h.fundLabel, ratioTxt, chgTxt, h.cdate.ifBlank { "—" }, header = false))
+        }
+        // 实时价 + 参考低吸区间（现价 × 0.94~0.97，仅参考）
+        val stock = resolveStock(j, q)
+        if (stock != null) {
+            val code = stock.first
+            val bare = if (code.length >= 6) code.takeLast(6) else code
+            val q1 = prefixOf(bare) + bare
+            lifecycleScope.launch(Dispatchers.IO) {
+                val price = runCatching {
+                    val map = StockDataSourceFactory.createDefaultRepository(requireContext())
+                        .getRealtime(listOf(q1, "sh$bare", "sz$bare"))
+                    listOf(q1, "sh$bare", "sz$bare")
+                        .firstNotNullOfOrNull { map[it]?.price?.takeIf { p -> p > 0 } } ?: 0.0
+                }.getOrDefault(0.0)
+                withContext(Dispatchers.Main) {
+                    if (price > 0 && isAdded) {
+                        container.addView(TextView(requireContext()).apply {
+                            text = "实时价 ¥%.2f ｜ 参考低吸区间 ¥%.2f~%.2f"
+                                .format(price, price * 0.94, price * 0.97)
+                            textSize = 11f; setTextColor(Color.parseColor("#80CBC4"))
+                            setPadding(dp(4), dp(6), dp(4), dp(2))
+                        })
+                    }
+                }
+            }
+        }
+    }
+
+    // ══════════════════════════ 普通持仓渲染 ══════════════════════════
+
+    private fun renderHoldings(j: JSONObject, container: LinearLayout) {
+        container.removeAllViews()
+        val funds = j.optJSONArray("funds")
+        if (funds == null) { container.addView(hint("无 ETF 持仓数据")); return }
+        var anyShown = false
         for (i in 0 until funds.length()) {
             val f = funds.optJSONObject(i) ?: continue
             val code = f.optString("code", "")
             val name = f.optString("name", "")
             val theme = f.optString("theme", "")
             val top = f.optJSONArray("top") ?: continue
-            val card = LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(8), dp(6), dp(8), dp(6))
-                setBackgroundColor(Color.parseColor("#0E1116"))
-                val lp = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-                lp.setMargins(0, 0, 0, dp(8))
-                layoutParams = lp
-            }
-            card.addView(TextView(ctx).apply {
-                text = "$name($code)" + if (theme.isNotBlank()) " · $theme" else ""
-                textSize = 13f
-                setTextColor(Color.parseColor("#FFB74D"))
-                setPadding(0, 0, 0, dp(4))
-            })
-            card.addView(etfRow(ctx, "股票", "占比%", "操作", header = true))
+            val rows = ArrayList<HoldingRow>()
             for (k in 0 until top.length()) {
                 val s = top.optJSONObject(k) ?: continue
-                val sname = s.optString("name", "?")
                 val scode = s.optString("code", "")
+                val sname = s.optString("name", "?")
                 val ratio = s.optDouble("ratio", Double.NaN)
                 val ctype = s.optString("chg_type", "")
                 val cpct = s.optDouble("chg_pct", Double.NaN)
-                val ratioTxt = if (ratio.isNaN()) "—" else "%.2f".format(ratio)
-                val chgTxt = ctype + if (cpct.isNaN()) "" else "%+.2f".format(cpct)
-                card.addView(etfRow(ctx, "$sname($scode)", ratioTxt, chgTxt, header = false))
+                val cdate = s.optString("chg_date", "")
+                if (onlyMain && !isMainBoard(scode)) continue
+                val sugg = suggest(ctype, ratio)
+                if (tabMode == 1 && sugg !in listOf("买入", "埋伏", "低吸", "关注")) continue
+                rows.add(HoldingRow(scode, sname, ratio, ctype, cpct, cdate, sugg))
             }
-            inner.addView(card)
+            if (rows.isEmpty()) continue
+            anyShown = true
+            container.addView(fundCard(name, code, theme, rows))
+        }
+        if (!anyShown) {
+            container.addView(hint(if (tabMode == 1) "「可埋伏」暂无候选（切换回「持仓成分」查看全部）" else "无数据"))
         }
     }
 
-    private fun etfRow(
-        ctx: Context, c1: String, c2: String, c3: String, header: Boolean
-    ): LinearLayout {
+    private fun fundCard(fname: String, fcode: String, theme: String, rows: List<HoldingRow>): LinearLayout {
+        val ctx = requireContext()
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setBackgroundColor(Color.parseColor("#0E1116"))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        card.addView(TextView(ctx).apply {
+            text = "$fname($fcode)" + if (theme.isNotBlank()) " · $theme" else ""
+            textSize = 13f; setTextColor(Color.parseColor("#FFB74D")); setPadding(0, 0, 0, dp(4))
+        })
+        card.addView(etfRow(ctx, "股票", "占比%", "操作", "建议", header = true))
+        for (r in rows) {
+            val ratioTxt = if (r.ratio.isNaN()) "—" else "%.2f".format(r.ratio)
+            val chgTxt = buildString {
+                append(r.ctype)
+                if (!r.cpct.isNaN()) append("%+.2f".format(r.cpct))
+                if (r.cdate.isNotBlank()) append(" · ${r.cdate}")
+            }
+            card.addView(etfRow(ctx, "${r.name}(${r.code})", ratioTxt, chgTxt, r.sugg, header = false))
+        }
+        return card
+    }
+
+    private fun etfRow(ctx: Context, c1: String, c2: String, c3: String, c4: String, header: Boolean): LinearLayout {
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        val col1 = TextView(ctx).apply {
-            text = c1; textSize = 10f; gravity = Gravity.START; setPadding(0, 2, 0, 2)
-        }
-        val col2 = TextView(ctx).apply {
-            text = c2; textSize = 10f; gravity = Gravity.CENTER; setPadding(dp(4), 2, dp(4), 2)
-        }
-        val col3 = TextView(ctx).apply {
-            text = c3; textSize = 10f; gravity = Gravity.END; setPadding(0, 2, 0, 2)
-        }
+        val col1 = TextView(ctx).apply { text = c1; textSize = 10f; gravity = Gravity.START; setPadding(0, 2, 0, 2) }
+        val col2 = TextView(ctx).apply { text = c2; textSize = 10f; gravity = Gravity.CENTER; setPadding(dp(4), 2, dp(4), 2) }
+        val col3 = TextView(ctx).apply { text = c3; textSize = 10f; gravity = Gravity.CENTER; setPadding(dp(4), 2, dp(4), 2) }
+        val col4 = TextView(ctx).apply { text = c4; textSize = 10f; gravity = Gravity.END; setPadding(0, 2, 0, 2) }
         if (header) {
-            col1.setTextColor(Color.parseColor("#90A4AE"))
-            col2.setTextColor(Color.parseColor("#90A4AE"))
-            col3.setTextColor(Color.parseColor("#90A4AE"))
+            listOf(col1, col2, col3, col4).forEach { it.setTextColor(Color.parseColor("#90A4AE")) }
         } else {
-            col1.setTextColor(Color.parseColor("#E0E0E0"))
-            col2.setTextColor(Color.parseColor("#B0BEC5"))
-            col3.setTextColor(Color.parseColor("#80CBC4"))
+            col1.setTextColor(Color.parseColor("#E0E0E0")); col2.setTextColor(Color.parseColor("#B0BEC5"))
+            col3.setTextColor(Color.parseColor("#80CBC4")); col4.setTextColor(suggColor(c4))
         }
-        val w1 = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.4f)
-        val w2 = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        val w3 = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        row.addView(col1, w1); row.addView(col2, w2); row.addView(col3, w3)
+        row.addView(col1, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.6f))
+        row.addView(col2, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(col3, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.4f))
+        row.addView(col4, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         return row
     }
 
-    private fun dp(v: Int): Int =
-        (v * requireContext().resources.displayMetrics.density).toInt()
+    /** 搜索结果行：基金名 / 占比% / 机构增减 / 变动日期 */
+    private fun searchRow(c1: String, c2: String, c3: String, c4: String, header: Boolean): LinearLayout {
+        val ctx = requireContext()
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        val col1 = TextView(ctx).apply { text = c1; textSize = 10f; gravity = Gravity.START; setPadding(0, 2, 0, 2) }
+        val col2 = TextView(ctx).apply { text = c2; textSize = 10f; gravity = Gravity.CENTER; setPadding(dp(4), 2, dp(4), 2) }
+        val col3 = TextView(ctx).apply { text = c3; textSize = 10f; gravity = Gravity.CENTER; setPadding(dp(4), 2, dp(4), 2) }
+        val col4 = TextView(ctx).apply { text = c4; textSize = 10f; gravity = Gravity.END; setPadding(0, 2, 0, 2) }
+        if (header) {
+            listOf(col1, col2, col3, col4).forEach { it.setTextColor(Color.parseColor("#90A4AE")) }
+        } else {
+            col1.setTextColor(Color.parseColor("#E0E0E0")); col2.setTextColor(Color.parseColor("#B0BEC5"))
+            col3.setTextColor(Color.parseColor("#80CBC4")); col4.setTextColor(Color.parseColor("#B0BEC5"))
+        }
+        row.addView(col1, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2.2f))
+        row.addView(col2, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.9f))
+        row.addView(col3, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.6f))
+        row.addView(col4, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.1f))
+        return row
+    }
+
+    // ══════════════════════════ 小工具 ══════════════════════════
+
+    /** 建议：规则初筛（机构增减动作 + 占比）。最终以 AI 分析页结论为准。 */
+    private fun suggest(chgType: String, ratio: Double): String = when {
+        chgType.contains("减持") -> "回避"
+        chgType.contains("新进") || chgType.contains("增持") -> when {
+            ratio >= 8.0 -> "埋伏"
+            ratio >= 3.0 -> "低吸"
+            else -> "关注"
+        }
+        else -> "持有"
+    }
+
+    private fun suggColor(s: String): Int = when (s) {
+        "买入", "埋伏", "低吸" -> Color.parseColor("#66BB6A")
+        "关注" -> Color.parseColor("#FFD54F")
+        "回避" -> Color.parseColor("#EF5350")
+        else -> Color.parseColor("#B0BEC5")
+    }
+
+    private fun isMainBoard(code: String): Boolean {
+        val bare = if (code.length >= 6) code.takeLast(6) else code
+        return when (bare.take(3)) {
+            "600", "601", "603", "605", "000", "001", "002", "003" -> true
+            else -> false
+        }
+    }
+
+    private fun prefixOf(bare: String): String {
+        if (bare.isEmpty()) return "sh"
+        return when (bare[0]) {
+            '6' -> "sh"
+            '0', '3' -> "sz"
+            '4', '8' -> "bj"
+            else -> "sh"
+        }
+    }
+
+    private fun makeTab(ctx: Context, label: String, onClick: () -> Unit): TextView =
+        TextView(ctx).apply {
+            text = label; textSize = 12f; gravity = Gravity.CENTER
+            setPadding(dp(10), dp(6), dp(10), dp(6)); setTextColor(Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#37474F")); cornerRadius = dp(14).toFloat()
+            }
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+
+    private fun updateTabHighlight() {
+        tabViews.forEachIndexed { i, tv ->
+            (tv.background as? android.graphics.drawable.GradientDrawable)
+                ?.setColor(Color.parseColor(if (i == tabMode) "#6A1B9A" else "#37474F"))
+        }
+    }
+
+    private fun todayLabel(): String = try {
+        LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd E", Locale.CHINA))
+    } catch (_: Exception) { "—" }
+
+    private fun hint(msg: String): TextView = TextView(requireContext()).apply {
+        text = msg; textSize = 12f; setTextColor(Color.parseColor("#90A4AE"))
+        setPadding(0, dp(8), 0, dp(8))
+    }
+
+    private fun title(msg: String): TextView = TextView(requireContext()).apply {
+        text = msg; textSize = 12f; setTextColor(Color.parseColor("#FFB74D"))
+        setPadding(0, dp(4), 0, dp(6))
+    }
+
+    private fun toast(msg: String) {
+        android.widget.Toast.makeText(requireContext(), msg, android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    private fun dp(v: Int): Int = (v * requireContext().resources.displayMetrics.density).toInt()
 }

@@ -97,7 +97,9 @@ class TradeWorkbenchTab(QWidget):
                 self._fill(self.table_un, self.rows_un, HEAD_UN)
             self._refresh_market_label()
         except Exception as e:  # noqa: BLE001
-            QMessageBox.warning(self, "刷新失败", str(e))
+            # 2026-10-26：启动自动刷新失败不弹窗，悬浮提示原因
+            self.btn_refresh.setToolTip("刷新失败: %s" % str(e)[-300:])
+            self.setToolTip("刷新失败: %s" % str(e)[-300:])
         finally:
             self.btn_refresh.setEnabled(True)
             self.btn_refresh.setText("⟳ 刷新")

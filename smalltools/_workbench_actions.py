@@ -30,28 +30,77 @@ PERIOD_USECASE = {
 
 
 def _loader():
-    """导入 usecase_pipeline 的执行入口（路径在 assets/usecases）。返回 (run_fn, err)。"""
+    """导入 usecase_pipeline 的执行入口（路径在 assets/usecases）。
+
+    2026-10-25 修复：Python 引擎**没有** `UseCaseLoader`（只有 `UseCaseRunner`），
+    旧实现 `from usecase_pipeline import UseCaseLoader` 必然抛 ImportError →
+    GUI「刷新」永远返回「导入失败」、四套选股一条都没跑。改为返回 UseCaseRunner。
+    """
     if USECASE_DIR not in sys.path:
         sys.path.insert(0, USECASE_DIR)
     try:
-        from usecase_pipeline import UseCaseLoader  # 真实 Python 引擎
-        if hasattr(UseCaseLoader, "run"):
-            return UseCaseLoader.run, None
-        return None, "UseCaseLoader 无 run 方法"
+        from usecase_pipeline import UseCaseRunner  # 真实 Python 引擎
+        return UseCaseRunner, None
     except Exception as e:  # noqa: BLE001
         return None, f"导入 usecase_pipeline 失败: {e}"
 
 
+def _cache_and_asof():
+    """读统一行情库 kline_store + 最新交易日（与 usecase_screen 同源）。"""
+    if SMALL not in sys.path:
+        sys.path.insert(0, SMALL)
+    from _kline_store import load_store
+    cache = load_store()
+    if not cache:
+        raise RuntimeError("行情库为空")
+    dates = {s["date"] for e in cache.values() for s in e.get("snaps", [])}
+    return cache, max(dates) if dates else None
+
+
+def _seed_from_common(runner_cls, cache, asof):
+    """先跑 common（市场公共研判 + 选股公共数据准备），返回 stageOutputs 播种字典。
+
+    2026-10-25 修复：`*_period_usecase.xml` 的每一步都带
+    `if="${n_market_direction}.direction == '...'"`，不播种就等于三步全跳过
+    （返回 0 只却表面成功）——这正是「三大周期没执行」的根因。
+    """
+    try:
+        r = runner_cls("common", cache=cache, asof=asof, period="short")
+        res = r.run(with_stages=True)
+        seed = {k: v for k, v in (res.get("stages") or {}).items() if v is not None}
+        note = ("  common: 公共研判 OK，stageOutputs %d 个（%s）"
+                % (len(seed), "、".join(sorted(seed)[:8])))
+        if not seed:
+            note += "  ⚠️ 空 → 三周期 if 门控会全部跳过"
+        return seed, note
+    except Exception as e:  # noqa: BLE001
+        return None, f"  common: 失败 {e}（三周期将全部跳过）"
+
+
 def refresh_selection():
-    run_fn, err = _loader()
+    runner_cls, err = _loader()
     if err:
         return False, err
-    msgs = []
+    try:
+        cache, asof = _cache_and_asof()
+    except Exception as e:  # noqa: BLE001
+        return False, f"读取行情库失败: {e}"
+    msgs = [f"  行情库 {len(cache)} 只 · asof={asof}"]
+    seed, note = _seed_from_common(runner_cls, cache, asof)
+    msgs.append(note)
     for period, uc in PERIOD_USECASE.items():
+        p = "mid" if period == "fund" else period
         try:
-            res = run_fn(uc)
-            cnt = getattr(res, "count", getattr(res, "size", "?"))
-            msgs.append(f"  {period}({uc}): 触发, 结果 {cnt}")
+            r = runner_cls(uc, cache=cache, asof=asof, period=p,
+                           seed_stage_outputs=seed)
+            res = r.run(with_stages=True)
+            orders = res.get("orders") or []
+            msgs.append("  %s(%s): 订单 %d 只, notes %d"
+                        % (period, uc, len(orders), len(res.get("notes") or [])))
+            for o in orders[:8]:
+                msgs.append("      · %s %s 分%s"
+                            % (o.get("secid") or o.get("code"),
+                               o.get("name") or "", o.get("score", "")))
         except Exception as e:  # noqa: BLE001
             msgs.append(f"  {period}({uc}): 失败 {e}")
     return True, "\n".join(msgs)
@@ -126,12 +175,26 @@ def run_period(period):
     uc = PERIOD_USECASE.get(period)
     if not uc:
         return False, f"未知周期: {period}"
-    run_fn, err = _loader()
+    runner_cls, err = _loader()
     if err:
         return False, err
     try:
-        res = run_fn(uc)
-        return True, f"{period}({uc}): {getattr(res, 'count', res)}"
+        cache, asof = _cache_and_asof()
+    except Exception as e:  # noqa: BLE001
+        return False, f"读取行情库失败: {e}"
+    seed, note = _seed_from_common(runner_cls, cache, asof)
+    p = "mid" if period == "fund" else period
+    try:
+        r = runner_cls(uc, cache=cache, asof=asof, period=p, seed_stage_outputs=seed)
+        res = r.run(with_stages=True)
+        orders = res.get("orders") or []
+        lines = [note, "  %s(%s): 订单 %d 只, notes %d"
+                 % (period, uc, len(orders), len(res.get("notes") or []))]
+        for o in orders[:10]:
+            lines.append("      · %s %s 分%s"
+                         % (o.get("secid") or o.get("code"), o.get("name") or "",
+                            o.get("score", "")))
+        return True, "\n".join(lines)
     except Exception as e:  # noqa: BLE001
         return False, f"{period}({uc}): 失败 {e}"
 

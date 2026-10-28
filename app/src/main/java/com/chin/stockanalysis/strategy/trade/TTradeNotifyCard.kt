@@ -91,13 +91,14 @@ object TTradeNotifyCard {
             sb.appendLine("VOL 量比 %.2f".format(signal.volumeRatio))
         }
 
-        // ── ⑤ 主力成本（120日筹码成本，与持仓成本页/解套页同口径）+ 主力净流入 ──
+        // ── ⑤ 主力成本（动态口径：按行情阶段切换算法，与持仓/解套页同口径）+ 主力净流入 ──
         if (snaps.size >= 5) {
-            val mc = CostMetrics.mainCost(snaps)
+            val mc = CostMetrics.dynamicMainCostForStock(StockDatabase.getInstance(ctx), signal.stockCode, snaps)
             if (mc > 0) {
                 val cur = last?.close ?: 0.0
                 val dev = (cur - mc) / mc * 100
-                sb.appendLine("主力成本(120日筹码) %.2f（现价 %+.1f%%）".format(mc, dev))
+                sb.appendLine("主力成本(动态) %.2f（现价 %+.1f%%）".format(mc, dev))
+                sb.appendLine(CostMetrics.dataAsOfLabel(snaps))
             }
         }
         val flow = last?.mainNetInflow ?: 0.0

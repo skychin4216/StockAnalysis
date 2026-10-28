@@ -48,46 +48,13 @@ _LAZY_MAP = {
     'MarketGuard': '.market_guard',
     'LeaderStockPool': '.leader_stock_pool',
     'SectorHotRanker': '.SectorHotRanker',
-    # 可选集成（缺依赖时返回 None，与旧行为一致）
-    'VnpyTrader': '.vnpy_integration',
-    'VnpyConfig': '.vnpy_integration',
-    'VnpyCTAStrategy': '.vnpy_integration',
-    'run_vnpy_gui': '.vnpy_integration',
-    'QlibResearch': '.qlib_integration',
-    'RDAGentResearch': '.qlib_integration',
-    'download_qlib_data': '.qlib_integration',
+    # 2026-10-27 移除 vnpy/qlib 可选集成：主线（选股/守护/GUI/APK）从未使用，
+    # 但顶层静态 import 会让 PyInstaller 把 qlib+vnpy 整包打进 GUI exe（体积/启动双输）。
 }
 
-# 集成可用性标志（模块自身内部也有同名标志）
-# 注意：不在此处预置 VnpyTrader=None 等，否则会短路 __getattr__ 懒加载
+# 集成可用性标志（历史接口，保留常量以免老调用方 AttributeError）
 VNPY_AVAILABLE = False
 QLIB_AVAILABLE = False
-
-
-def _import_vnpy():
-    """兼容旧接口：触发 vnpy 集成导入。"""
-    global VNPY_AVAILABLE, VnpyTrader, VnpyConfig, VnpyCTAStrategy, run_vnpy_gui
-    try:
-        from .vnpy_integration import (VnpyTrader as _a, VnpyConfig as _b,
-                                       VnpyCTAStrategy as _c, run_vnpy_gui as _d)
-        VnpyTrader, VnpyConfig = _a, _b
-        VnpyCTAStrategy, run_vnpy_gui = _c, _d
-        VNPY_AVAILABLE = True
-    except ImportError:
-        VNPY_AVAILABLE = False
-
-
-def _import_qlib():
-    """兼容旧接口：触发 qlib 集成导入。"""
-    global QLIB_AVAILABLE, QlibResearch, RDAGentResearch, download_qlib_data
-    try:
-        from .qlib_integration import (QlibResearch as _a, RDAGentResearch as _b,
-                                       download_qlib_data as _c)
-        QlibResearch, RDAGentResearch = _a, _b
-        download_qlib_data = _c
-        QLIB_AVAILABLE = True
-    except ImportError:
-        QLIB_AVAILABLE = False
 
 
 def __getattr__(name):

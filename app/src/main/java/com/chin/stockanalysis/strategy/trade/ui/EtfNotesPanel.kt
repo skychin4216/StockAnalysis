@@ -82,7 +82,6 @@ object EtfNotesPanel {
         }
         page.addView(listContainer)
         // 2026-10-22：A=打包的 docs/选股思路 文档笔记；B=PC 可推送的 experience_notes.json
-        page.addView(buildDocNotesSection(fragment))
         page.addView(buildExperienceSection(fragment))
         page.addView(TextView(ctx).apply {
             text = "➕ 添加一条经验"; textSize = 13f; setTextColor(Color.parseColor("#58A6FF"))
@@ -182,64 +181,46 @@ object EtfNotesPanel {
     private fun sectionTitle(ctx: Context, label: String): TextView =
         TextView(ctx).apply {
             text = label; textSize = 14f; setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#E6EDF3")); setPadding(dp(ctx, 4), dp(ctx, 8), dp(ctx, 4), dp(ctx, 4))
+            // 2026-10-28 修：原来是 #E6EDF3（近白）—— 分节标题挂在页面浅底(#F5F6FA)上
+            // 白字白底看不见。深色卡片(#161B22)里的正文仍用 #E6EDF3，不受影响。
+            setTextColor(Color.parseColor("#1A1A2E")); setPadding(dp(ctx, 4), dp(ctx, 8), dp(ctx, 4), dp(ctx, 4))
         }
 
-    // ── 2026-10-22：A 文档经验笔记（assets/docs/选股思路 下递归列出 .md）──
-    private fun collectMd(ctx: Context, dir: String, rel: String, out: MutableList<String>) {
-        val kids = ctx.assets.list(dir) ?: return
-        for (k in kids) {
-            val childDir = if (dir.isEmpty()) k else "$dir/$k"
-            val childRel = if (rel.isEmpty()) k else "$rel/$k"
-            val isFile = try { ctx.assets.open(childDir).use { true } } catch (_: Exception) { false }
-            if (isFile) { if (k.endsWith(".md")) out.add(childRel) }
-            else collectMd(ctx, childDir, childRel, out)
-        }
-    }
+    // ── 2026-10-22：B PC 推送经验列表（data/experience_notes.json，filesDir 可覆盖）──
     private fun readAsset(ctx: Context, path: String): String? = try {
         ctx.assets.open(path).bufferedReader().use { it.readText() }
     } catch (_: Exception) { null }
-    private fun buildDocNotesSection(fragment: Fragment): LinearLayout {
-        val ctx = fragment.requireContext()
-        val sec = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(ctx,4), dp(ctx,8), dp(ctx,4), dp(ctx,8)) }
-        sec.addView(sectionTitle(ctx, "A. 文档经验笔记 (docs/选股思路)"))
-        val mds = mutableListOf<String>()
-        collectMd(ctx, "docs/选股思路", "", mds)
-        if (mds.isEmpty()) {
-            sec.addView(TextView(ctx).apply { text = "(未打包文档笔记, 请把 docs/选股思路 放入 assets/docs)"; setTextColor(Color.parseColor("#8A8F98")); textSize = 12f; setPadding(dp(ctx,8),dp(ctx,8),dp(ctx,8),dp(ctx,8)) })
-        } else {
-            mds.sorted().forEach { rel ->
-                val name = rel.substringAfterLast("/").removeSuffix(".md")
-                val card = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(ctx,8),dp(ctx,6),dp(ctx,8),dp(ctx,6)); setBackgroundColor(Color.parseColor("#161B22")); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(ctx,0),dp(ctx,4),dp(ctx,0),dp(ctx,4)) } }
-                card.addView(TextView(ctx).apply { text = "📄 $name"; textSize = 12f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#58A6FF")); setPadding(dp(ctx,2),dp(ctx,2),dp(ctx,2),dp(ctx,2)) })
-                card.isClickable = true
-                card.setOnClickListener {
-                    val txt = readAsset(ctx, "docs/选股思路/$rel")
-                    if (txt != null) AlertDialog.Builder(ctx).setTitle(name).setMessage(txt.take(8000)).setPositiveButton("关闭", null).show()
-                }
-                sec.addView(card)
-            }
-        }
-        return sec
-    }
-    // ── 2026-10-22：B PC 推送经验列表（data/experience_notes.json，filesDir 可覆盖）──
-    private fun readExperienceJson(ctx: Context): List<JSONObject> {
-        val raw = try {
-            val f = java.io.File(ctx.filesDir, "experience_notes.json")
-            if (f.exists()) f.readText() else (readAsset(ctx, "data/experience_notes.json") ?: return emptyList())
-        } catch (_: Exception) { (readAsset(ctx, "data/experience_notes.json") ?: return emptyList()) }
+    /** 解析 JSON 数组文本 → 列表（失败返回空）。 */
+    private fun parseNotes(raw: String?): List<JSONObject> {
+        if (raw.isNullOrBlank()) return emptyList()
         return try {
             val arr = org.json.JSONArray(raw); val list = mutableListOf<JSONObject>()
             for (i in 0 until arr.length()) list.add(arr.getJSONObject(i)); list
         } catch (_: Exception) { emptyList() }
     }
+
+    /**
+     * 2026-10-25：改为「内置 asset + filesDir(PC 推送) 合并」而不是二选一。
+     * 原实现只要 filesDir 存在旧快照就完全遮蔽 asset → 新打包进 APK 的经验笔记永远不显示。
+     * 合并规则：filesDir 条目优先（PC 推送可覆盖同名），asset 独有的新条目追加在后。
+     */
+    private fun readExperienceJson(ctx: Context): List<JSONObject> {
+        val assetList = parseNotes(readAsset(ctx, "data/experience_notes.json"))
+        val localList = try {
+            val f = java.io.File(ctx.filesDir, "experience_notes.json")
+            if (f.exists() && f.length() > 0) parseNotes(f.readText()) else emptyList()
+        } catch (_: Exception) { emptyList() }
+        if (localList.isEmpty()) return assetList
+        val localTitles = localList.map { it.optString("title", "") }.toSet()
+        return localList + assetList.filter { it.optString("title", "") !in localTitles }
+    }
     private fun buildExperienceSection(fragment: Fragment): LinearLayout {
         val ctx = fragment.requireContext()
         val sec = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(ctx,4), dp(ctx,8), dp(ctx,4), dp(ctx,8)) }
-        sec.addView(sectionTitle(ctx, "B. PC推送经验列表 (experience_notes.json)"))
+        sec.addView(sectionTitle(ctx, "B. 精选经验笔记（回测/统计总结，可 PC 推送覆盖）"))
         val items = readExperienceJson(ctx)
         if (items.isEmpty()) {
-            sec.addView(TextView(ctx).apply { text = "(暂无, PC 可推送 data/experience_notes.json)"; setTextColor(Color.parseColor("#8A8F98")); textSize = 12f; setPadding(dp(ctx,8),dp(ctx,8),dp(ctx,8),dp(ctx,8)) })
+            sec.addView(TextView(ctx).apply { text = "(暂无，PC 可推送 assets/data/experience_notes.json 覆盖)"; setTextColor(Color.parseColor("#8A8F98")); textSize = 12f; setPadding(dp(ctx,8),dp(ctx,8),dp(ctx,8),dp(ctx,8)) })
         } else {
             items.forEach { item ->
                 val card = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(ctx,8),dp(ctx,6),dp(ctx,8),dp(ctx,6)); setBackgroundColor(Color.parseColor("#161B22")); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(ctx,0),dp(ctx,4),dp(ctx,0),dp(ctx,4)) } }

@@ -450,14 +450,25 @@ def _push_qqmail(title, content, cfg, attachments=None):
         return False
 
 
-# ── 推送时间门控（Task1 2026-10-24）──────────────────────────────────────
-# 默认仅 08:00~15:30 推送；夜间重大利好/利空仍可推；调试模式(PUSH_DEBUG=1)放行全部。
-# 入口统一闸：push() / push_email_mirror() / flush_pending() 三处共用。
+# ── 推送时间门控（Task1 2026-10-24；2026-10-26 按用户要求收紧）──────────
+# 允许窗口：08:00~17:00（交易日）。静默窗口：17:00~次日 08:00 **一律不推**
+# （含盘中突发/重大新闻），唯一例外 = 调试模式 PUSH_DEBUG=1。
+# 入口统一闸：push() / push_email_mirror() / flush_pending() 三处共用，
+# 所以夜间排队消息也会被拦、次日 08:00 后由 flush_pending 补发。
 PUSH_WINDOW_START = (8, 0)    # 08:00
-PUSH_WINDOW_END = (15, 30)    # 15:30
+PUSH_WINDOW_END = (17, 0)     # 17:00（收盘后不再推）
+PUSH_QUIET_START = (17, 0)    # 静默窗口起点
+PUSH_QUIET_END = (8, 0)       # 静默窗口终点
 _MAJOR_NEWS_KW = ["利好", "利空", "加息", "降息", "降准", "战争", "关税", "崩盘", "暴涨",
                   "暴跌", "重大", "突发", "制裁", "违约", "熔断", "地震", "海啸", "疫情",
                   "非农", "决议", "黑天鹅", "停摆", "紧急", "警报", "停火", "开战"]
+
+
+def _in_quiet_window(now=None):
+    """17:00~次日 08:00（含跨零点）。"""
+    now = now or _dt.datetime.now()
+    hm = now.hour * 60 + now.minute
+    return hm >= PUSH_QUIET_START[0] * 60 or hm < PUSH_QUIET_END[0] * 60
 
 
 def _push_in_window(now=None):
@@ -465,24 +476,29 @@ def _push_in_window(now=None):
     if now.weekday() >= 5:          # 周末不推送例行消息
         return False
     hm = now.hour * 60 + now.minute
-    return PUSH_WINDOW_START[0] * 60 <= hm <= PUSH_WINDOW_END[0] * 60 + PUSH_WINDOW_END[1]
+    return PUSH_WINDOW_START[0] * 60 <= hm < PUSH_WINDOW_END[0] * 60
 
 
 def _is_major_news(title, content):
+    """保留给调试/诊断用：判断内容是否含重大关键词（不再用于突破静默窗口）。"""
     t = "%s %s" % (title or "", content or "")
     return any(k in t for k in _MAJOR_NEWS_KW)
 
 
 def push_gate_ok(title, content, force=False):
-    """返回 (allowed, reason)。例行推送受 08:00~15:30 窗限制；"""
+    """返回 (allowed, reason)。
+
+    2026-10-26 用户口径：**收盘后 17:00~08:00 不推送**（原「夜间重大新闻仍推」
+    已取消 —— 深夜推一条醒来看也不及时，反而干扰）。调试设 PUSH_DEBUG=1 放行。
+    """
     if force:
         return True, "force"
-    if _push_in_window():
-        return True, "in_window"
-    if _is_major_news(title, content):
-        return True, "major_news"
     if os.environ.get("PUSH_DEBUG") == "1":
         return True, "debug"
+    if _in_quiet_window():
+        return False, "quiet_17to08"
+    if _push_in_window():
+        return True, "in_window"
     return False, "gated_offhour"
 
 
@@ -723,7 +739,7 @@ def _send_file_wecom(file_path, cfg):
         return False
 
 
-def relay_push(title, content, cfg, kind="notice", payload=None):
+def relay_push(title, content, cfg, kind="notice", payload=None, force=False):
     """P3：并联「PC → APK 中继箱」通道（best-effort，绝不影响企微结果）。
 
     企业微信把消息推给**人**，中继箱把消息推给**APK 本身** —— 两者职责不同，
@@ -733,7 +749,11 @@ def relay_push(title, content, cfg, kind="notice", payload=None):
     @param payload 结构化附加数据。APK 端**优先读它**：选股结果应传
                    {"list": [{"code","name","price","pct","reason"}, ...]}，
                    这样 APK 的「股票」Tab 能逐条建卡片，而不是去猜正文格式。
+    @param force   True = 用户主动交互（远程对话回复），不受 17:00~08:00 静默限制。
     """
+    if not force and os.environ.get("PUSH_DEBUG") != "1" and _in_quiet_window():
+        print("[推送门控] 静默窗口(17:00~08:00) 跳过中继推送: %s" % title)
+        return 0
     try:
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         rp_dir = os.path.join(root, "AutoQuant", "autoquant")

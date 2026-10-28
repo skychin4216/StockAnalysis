@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import com.chin.stockanalysis.storage.BackupManager
 
 /**
  * ## 持仓账户（多账号）持久化与账户级操作 —— 唯一事实源
@@ -57,6 +58,7 @@ object HoldingsAccountStore {
         }
         ctx.getSharedPreferences(PREFS_ACCOUNTS, Context.MODE_PRIVATE)
             .edit().putString("accounts", arr.toString()).apply()
+        BackupManager.scheduleBackup(ctx)
     }
 
     /** 新增动态账户（默认名由调用方给定，如 ID3），同时写入总资金 */
@@ -66,6 +68,7 @@ object HoldingsAccountStore {
         list.add(a)
         save(ctx, list)
         setCapital(ctx, a.id, capital)
+        BackupManager.scheduleBackup(ctx)
         return a
     }
 
@@ -91,6 +94,7 @@ object HoldingsAccountStore {
         list.removeAll { it.id == id }
         save(ctx, list)
         setCapital(ctx, id, 0.0)
+        BackupManager.scheduleBackup(ctx)
     }
 
     // ── 总资金 ──
@@ -100,6 +104,7 @@ object HoldingsAccountStore {
     fun setCapital(ctx: Context, id: String, capital: Double) {
         ctx.getSharedPreferences(PREFS_CAPITAL, Context.MODE_PRIVATE)
             .edit().putFloat(id, capital.toFloat()).apply()
+        BackupManager.scheduleBackup(ctx)
     }
 
     /** 解析总资金输入：支持「万」后缀与千分位逗号，单位统一为元 */

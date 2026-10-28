@@ -333,7 +333,7 @@ def _days_before(snaps, d, n):
     return snaps[max(0, j - n):j]
 
 
-def simulate_trade(cache, all_dates, sig, rule):
+def _simulate_trade_raw(cache, all_dates, sig, rule):
     """按周期规则模拟单笔交易，返回 dict(收益%, 状态)"""
     code, name, sig_date, buy_idx, state = sig
     snaps = cache.get(code, {}).get("snaps") or []
@@ -539,6 +539,96 @@ def simulate_trade(cache, all_dates, sig, rule):
         return dict(code=code, name=name, sig=sig_date, buy=buy_date,
                     sell=exit_date, entry=entry, exit=exit_price, ret=ret,
                     reason=reason, state=state, tProfit=t_net, tCount=None)
+
+
+# ── 成交可行性 + 成本模型（qlib Exchange 口径，实现见 smalltools/_exchange.py）──
+# 2026-10-28：原实现"任意价都能成交、不计费用"，回测偏乐观。这里统一包一层：
+#   ① 买入日开盘涨停/停牌 → 不成交（该笔作废，计入 _SKIP）
+#   ② 卖出日开盘跌停/停牌 → 顺延到下一可成交日，按当日收盘价卖
+#   ③ 滑点 0.1%/边 + 佣金万2.5(低5元) + 印花税0.05% + 过户费0.001%
+# 关掉（复现旧口径）：环境变量 BT_EXCHANGE=0
+try:
+    import _exchange as EX
+except Exception:  # noqa: BLE001
+    EX = None
+
+_SKIP = {}          # {不可成交原因: 次数}，供调用方报告
+_DATE_IX = {}       # id(all_dates) -> {date: idx}
+EXTEND_MAX = 20     # 卖出顺延上限（交易日）
+
+
+def _dix(all_dates):
+    ix = _DATE_IX.get(id(all_dates))
+    if ix is None or len(ix) != len(all_dates):
+        ix = {d: i for i, d in enumerate(all_dates)}
+        _DATE_IX[id(all_dates)] = ix
+    return ix
+
+
+def exchange_enabled():
+    return bool(EX and EX.ENABLED)
+
+
+def simulate_trade(cache, all_dates, sig, rule):
+    """`_simulate_trade_raw` 的现实版：加涨跌停/停牌可成交性 + 交易成本。"""
+    if not exchange_enabled():
+        return _simulate_trade_raw(cache, all_dates, sig, rule)
+
+    code, name, sig_date, buy_idx, state = sig
+    snaps = cache.get(code, {}).get("snaps") or []
+    if buy_idx >= len(all_dates):
+        return None
+    buy_date = all_dates[buy_idx]
+    buy_day = get_day(snaps, buy_date)
+    if not buy_day:
+        return None
+    hist = _days_before(snaps, buy_date, 1)
+    prev_close = float(hist[-1].get("close") or 0) if hist else 0.0
+    ok, why = EX.buyable(buy_day, prev_close, code)
+    if not ok:
+        _SKIP[why] = _SKIP.get(why, 0) + 1
+        return None
+
+    tr = _simulate_trade_raw(cache, all_dates, sig, rule)
+    if not tr:
+        return None
+
+    # 卖出侧：跌停/停牌顺延
+    sell_date, exit_px = tr.get("sell"), tr.get("exit")
+    ext = 0
+    if sell_date and exit_px:
+        ix = _dix(all_dates)
+        si = ix.get(sell_date)
+        if si is not None:
+            k = si
+            while k < len(all_dates) - 1 and ext < EXTEND_MAX:
+                d = all_dates[k]
+                day = get_day(snaps, d)
+                h = _days_before(snaps, d, 1)
+                pc = float(h[-1].get("close") or 0) if h else 0.0
+                rok, _r = EX.sellable(day, pc, code)
+                if rok:
+                    break
+                k += 1
+                ext += 1
+            if ext:
+                d = all_dates[k]
+                day = get_day(snaps, d)
+                if day and float(day.get("close") or 0) > 0:
+                    sell_date, exit_px = d, float(day["close"])
+                    tr["reason"] = "%s(顺延%d日)" % (tr.get("reason") or "", ext)
+                    _SKIP["卖出顺延"] = _SKIP.get("卖出顺延", 0) + 1
+
+    gross = tr.get("ret")
+    net, cost = EX.apply(tr.get("entry"), exit_px, code,
+                         qty=1000, gross_ret=gross)
+    tr["ret_gross"] = None if gross is None else round(gross, 4)
+    if net is not None:
+        tr["ret"] = round(net, 4)
+        tr["cost_pct"] = cost
+    tr["exit"] = exit_px
+    tr["sell"] = sell_date
+    return tr
 
 
 def stats(rets):

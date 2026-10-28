@@ -6,7 +6,6 @@ import com.chin.stockanalysis.notification.TradeNotifier
 import com.chin.stockanalysis.strategy.HoldingPeriod
 import com.chin.stockanalysis.strategy.Strategy
 import com.chin.stockanalysis.strategy.StrategyEngineHolder
-import com.chin.stockanalysis.strategy.data.HistoricalDataFetcher
 import com.chin.stockanalysis.strategy.topology.xml.DagTradeExecutor
 import com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader
 import com.chin.stockanalysis.ui.TradingDayPickerView
@@ -118,11 +117,11 @@ object AutoPickScheduler {
                 return
             }
 
-            // 2) 刷新当日实时行情（复用一键建仓数据准备，保障技术面/打分用当日数据）
+            // 2) 刷新当日实时行情（全量 universe，严格绑定每次选股执行；
+            //    复用 refreshPriorityPool：实仓+AI精选+自选+板块龙头+ETF成分股，保障技术面/打分用当日数据）
             try {
-                val fetcher = HistoricalDataFetcher(context)
-                fetcher.refreshTodayRealtime(HistoricalDataFetcher.getTopStocks(context))
-            } catch (_: Exception) {}
+                AppBackgroundRunner.refreshRealtimeForUniverse(context)
+            } catch (e: Exception) { Log.w(TAG, "实时行情刷新失败(非致命): ${e.message}") }
 
             // 3) 清理上一轮 auto_* AI 精选残留（本轮结果 = 全新一轮，避免堆积）
             try {

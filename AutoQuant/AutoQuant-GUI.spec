@@ -1,21 +1,20 @@
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_data_files
 
-datas = [('E:\\Android\\StockAnalysis\\AutoQuant\\..\\data\\kline_store.json', 'data'), ('E:\\Android\\StockAnalysis\\AutoQuant\\cloud_config.json', '.'), ('data', 'data'), ('E:\\Android\\StockAnalysis\\AutoQuant\\..\\smalltools\\_records', '_records')]
+datas = [('data', 'data'), ('..\\app\\src\\main\\assets\\usecases', 'app\\src\\main\\assets\\usecases'), ('..\\app\\src\\main\\assets\\data', 'app\\src\\main\\assets\\data'), ('..\\data\\kline_store.json', 'data'), ('..\\smalltools\\_records', '_records'), ('cloud_config.json', '.'), ('ai_keys.properties', '.')]
 datas += collect_data_files('akshare')
 
 
 a = Analysis(
     ['run_gui.py'],
-    pathex=['E:\\Android\\StockAnalysis\\AutoQuant\\..\\smalltools'],
+    pathex=['..\\smalltools'],
     binaries=[],
     datas=datas,
-    hiddenimports=['backtest_selection', 'charset_normalizer', 'screen_smalltools', 'autoquant.ai_config', 'autoquant.ai_client', 'autoquant.agent_tools', 'autoquant.agent_loop', 'autoquant.gui.agent_tab', 'smalltools.cos_utils', 'smalltools.cloud_download', 'smalltools.cloud_upload_params', 'smalltools.build_app_params', 'smalltools.auto_cloud_pipeline', 'smalltools.secrets_util', 'auto_fit_backtest', '_full_cycle_backtest', '_walk_forward', '_export_params', '_trade_params', '_t_range',
-        '_dip_scan', '_dip_confirm', '_ssa', '_hot_sector_pool', '_market_support', '_t_decision', '_gap_t_study', 'backtest_guangmo', '_technicals'],
+    hiddenimports=['backtest_selection', 'charset_normalizer', 'screen_smalltools', '_publish_candidates', '_technicals', '_walk_forward', '_recent_regime', '_update_cache_inc', 'auto_fit_backtest', 'usecase_pipeline', '_trade_params', '_t_range', '_trade_gateway', '_rt_quote', '_data_mode', '_t_decision', '_dip_scan', '_dip_confirm', '_ssa', '_hot_sector_pool', '_market_support', '_alpha158', '_factor_ic', '_lgb_rank', '_vnpy_broker', '_auction', '_stop_order', '_exchange'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=['PySide6'],
+    excludes=['PySide6', 'fitz', 'pymupdf', 'pymupdf_layout', 'pymupdf4llm', 'onnxruntime'],
     noarchive=False,
     optimize=0,
 )

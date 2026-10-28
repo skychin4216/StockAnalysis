@@ -142,6 +142,7 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
             // 成本列（实时价/主力成本/套牢成本）：IO 段预读本地日线，避免主线程读 DB
             val dbC = StockDatabase.getInstance(requireContext())
             val costMap = HashMap<String, Pair<Double, Double?>>()
+            val dateMap = HashMap<String, String>()
             val overlapMap = HashMap<String, OverlapMetrics.Info>()
             // 2026-10-23 修复：渲染前对解套持仓补拉过期日K，避免「主力成本」冻结在陈旧值(如179)
             val unwindCodes = mutableListOf<String>().apply {
@@ -152,14 +153,15 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
                 for (p in positions) {
                     val cur0 = if (p.currentPrice > 0) p.currentPrice else (rangeMap[p.stockCode]?.sellHi ?: p.avgBuyPrice)
                     val snaps = try { dbC.dailySnapshotDao().getByCode(p.stockCode, 120).sortedBy { it.date } } catch (_: Exception) { emptyList() }
-                    val mc = if (snaps.size >= 5) CostMetrics.mainCost(snaps) else 0.0
+                    val mc = if (snaps.size >= 5) CostMetrics.dynamicMainCostForStock(dbC, p.stockCode, snaps) else 0.0
                     val tc = if (snaps.size >= 5) CostMetrics.trappedCost(snaps, cur0) else null
                     costMap[p.stockCode] = mc to tc
+                    dateMap[p.stockCode] = CostMetrics.dataAsOfLabel(snaps)
                     if (snaps.size >= 6) overlapMap[p.stockCode] = OverlapMetrics.bandQuality(snaps)
                 }
             }
             withContext(Dispatchers.Main) {
-                buildOverview(overviewTable, byAccount, sel, tt, un, rangeMap, extraMap, costMap, overlapMap)
+                buildOverview(overviewTable, byAccount, sel, tt, un, rangeMap, extraMap, costMap, dateMap, overlapMap)
             }
         }
     }
@@ -351,6 +353,7 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
         rangeMap: Map<String, TRange>,
         extraMap: Map<String, String>,
         costMap: Map<String, Pair<Double, Double?>>,
+        dateMap: Map<String, String>,
         overlapMap: Map<String, OverlapMetrics.Info>
     ) {
         container.removeAllViews()
@@ -396,7 +399,7 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
                         val cc = costMap[p.stockCode]
                         val mc = cc?.first ?: 0.0
                         val tc = cc?.second
-                        "现价 ${fmt2(cur)}\n主力 ${if (mc > 0) fmt2(mc) else "—"}\n套牢 ${if (tc != null) fmt2(tc) else "—"}"
+                        "现价 ${fmt2(cur)}\n主力 ${if (mc > 0) fmt2(mc) else "—"}\n套牢 ${if (tc != null) fmt2(tc) else "—"}\n${dateMap[p.stockCode] ?: ""}"
                         },
                     "%.2f".format(pnlPct),
                     if (amp > 0) "%.1f".format(amp) else "—",

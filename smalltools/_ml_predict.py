@@ -45,16 +45,56 @@ PERIODS = ["短线", "中线", "长线"]
 HORIZON = {"": 5, "短线": 10, "中线": 20, "长线": 30}
 DIR_CODE = {"DOWNTREND": -2, "OSCILLATION": 0, "ACCUMULATION": 2,
             "UPTREND": 3, "BREAKOUT": 4, "UNKNOWN": 0}
-# IC 排序器权重（与 backtest_params.json rank_factors 一致）
+# IC 排序器权重（**硬编码兜底**；实际优先读 backtest_params.json 的 rank_factors）
 IC_W = {"momentum5": -0.40, "drawdownPct": 0.40, "convergenceDegree": -0.30,
         "ma250Bias": 0.30, "ma60Bias": 0.20, "changePct": 0.20,
         "volumeRatio": 0.10, "convergenceDays": 0.10, "turnover": 0.05,
         "direction": 0.35}
 
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(_HERE)
+_PARAM_CANDIDATES = [
+    os.path.join(_ROOT, "app", "src", "main", "assets", "backtest_params.json"),
+    os.path.join(_ROOT, "data", "backtest_params.json"),
+    os.path.join(_HERE, "_records", "backtest_params.json"),
+]
+
+
+def load_rank_weights():
+    """读 `backtest_params.json.rank_factors`（`_factor_ic.py` → `_export_params.py` 产物）。
+
+    2026-10-28 修：本脚本原来用硬编码 IC_W 做 IC 基线，跟参数包里的 rank_factors
+    **已经不一致**（包里中线 ma250Bias=-0.57 / momentum5=-0.396 / turnoverRate=-0.394，
+    还多了 seasonality 等），等于 PC 端排序绕过了 IC 检验结论。改成按周期取参数包权重。
+    """
+    import json as _json
+    for p in _PARAM_CANDIDATES:
+        if not os.path.exists(p):
+            continue
+        try:
+            with open(p, encoding="utf-8") as f:
+                rf = (_json.load(f) or {}).get("rank_factors") or {}
+        except (OSError, ValueError):
+            continue
+        out = {}
+        for period, w in rf.items():
+            if not isinstance(w, dict):
+                continue
+            out[period] = {k: float(v) for k, v in w.items()
+                           if k in FEATURES or k == "turnoverRate"}
+        if out:
+            print("[ml_predict] rank_factors 已从 %s 载入：%s"
+                  % (os.path.basename(p), "、".join(out.keys())))
+            return out
+    print("[ml_predict] 未找到 rank_factors，回退硬编码 IC_W")
+    return {}
+
 FEATURES = [
     "convergenceDegree", "volumeRatio", "drawdownPct", "convergenceDays",
     "changePct", "turnover", "momentum5", "ma60Bias", "ma250Bias", "direction",
 ]
+# 参数包里的 IC 排序权重（按周期）；缺省回退硬编码 IC_W
+IC_W_BY_PERIOD = load_rank_weights()
 FEATURE_NAMES = [
     "粘合度%", "量比", "距高点跌幅%", "粘合天数",
     "当日涨幅%", "换手率%", "近5日动量%", "距MA60乖离%", "距MA250乖离%", "方向",
@@ -175,8 +215,10 @@ def build_all_data(cache, step):
     return data.sort_values("date").reset_index(drop=True)
 
 
-def ic_score(row):
-    return sum(IC_W.get(k, 0.0) * row[k] for k in FEATURES)
+def ic_score(row, period=""):
+    """IC 排序分：优先用参数包里该周期的 rank_factors，缺失回退硬编码 IC_W。"""
+    w = IC_W_BY_PERIOD.get(period) or IC_W
+    return sum(w.get(k, 0.0) * row[k] for k in FEATURES)
 
 
 def topk_return(df, score_col, top_frac, fwd_col):
@@ -232,7 +274,9 @@ def run_period(data, period, split=0.75, top_frac=0.10):
     xgb["importance"] = dict(zip(FEATURE_NAMES, [float(v) for v in clf.feature_importances_]))
 
     # ---- IC 排序基线 ----
+    # 2026-10-28：按周期用参数包 rank_factors 重算 IC 分（原来用全局硬编码 IC_W）
     d2 = te.copy()
+    d2["ic"] = d2.apply(lambda r: ic_score(r, period), axis=1)
     d2["_score"] = d2["ic"]
     ic_top_ret, ic_n = topk_return(d2, "_score", top_frac, fwd_col)
     ic = dict(top_ret=ic_top_ret, top_n=ic_n, all_ret=float(te[fwd_col].mean()), n=len(te))

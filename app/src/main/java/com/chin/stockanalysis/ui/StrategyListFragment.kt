@@ -438,7 +438,13 @@ class StrategyListFragment : Fragment() {
                     withContext(Dispatchers.Main) { statusTv.text = "  补充跑 $id ..." }
                     com.chin.stockanalysis.strategy.topology.xml.UseCaseExecution.runAndSummarize(ctx, id) { _, _ -> }
                 }
-                withContext(Dispatchers.Main) { statusTv.text = "  三周期+ETF 选股已触发" }
+                withContext(Dispatchers.Main) { statusTv.text = "  三周期+ETF 选股已触发，开始一键建仓..." }
+                // 顺带触发一键建仓（公共研判 + 三周期并行 seed，候选落 AI 精选）
+                val build = com.chin.stockanalysis.agent.chat.QuickBuildExpertRunner.run(ctx, emptyList(), emptyList()) { _ -> }
+                withContext(Dispatchers.Main) {
+                    statusTv.text = if (build.ok) "  选股+一键建仓完成（${build.periods.sumOf { it.orders.size }} 单已入 AI 精选）"
+                    else "  选股完成，一键建仓失败: ${build.message.take(40)}"
+                }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) { statusTv.text = "  三周期+ETF 触发失败: ${e.message}" }
             }

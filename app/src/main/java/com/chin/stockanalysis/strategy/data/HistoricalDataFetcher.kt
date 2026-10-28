@@ -758,6 +758,9 @@ class HistoricalDataFetcher(private val context: Context) {
         val normalizedCode = StockAnalysisAgent.normalizeStockCode(code)
         val emResults = fetchFromEastMoney(normalizedCode, startDate, endDate)
         if (emResults != null) return emResults
+        // 2026-10-24 兜底：腾讯 K 线（设备端最稳，App 实时价同源），东财拉不到时自刷新
+        val txResults = fetchFromTencent(normalizedCode, startDate, endDate)
+        if (txResults.isNotEmpty()) return Pair(txResults, "")
         val sinaResults = fetchFromSina(normalizedCode, startDate, endDate)
         if (sinaResults.isNotEmpty()) {
             val name = sinaResults.firstOrNull()?.name ?: ""
@@ -772,6 +775,36 @@ class HistoricalDataFetcher(private val context: Context) {
      * 单次 lmt=300 上限约 1.2 年交易日；工作台「回溯+拟合」需 2 年回看，
      * 因此从 endDate 向前分段抓取直到覆盖 startDate，再按日期去重合并。
      */
+    /**
+     * 腾讯 K 线兜底（web.ifzq.gtimg.cn）。设备端东财 push2his/新浪常被墙时，
+     * 用腾讯源补拉历史日 K，保证持仓/做T/解套页的 主力成本 等基于最新快照而非冻结值。
+     * 返回格式：data.<code>.qfqday = [[日期, 开, 收, 高, 低, 量], ...]
+     */
+    private suspend fun fetchFromTencent(code: String, startDate: LocalDate, endDate: LocalDate): List<DailySnapshotEntity> {
+        val tc = code.lowercase()
+        val url = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=${tc},day," +
+                "${startDate.format(DATE_FMT)},${endDate.format(DATE_FMT)},320,qfq"
+        val body = retryHttp(url, maxRetries = 2, delayMs = 500) ?: return emptyList()
+        return try {
+            val data = JSONObject(body).optJSONObject("data") ?: return emptyList()
+            val node = data.optJSONObject(tc) ?: return emptyList()
+            val arr = node.optJSONArray("qfqday") ?: node.optJSONArray("day") ?: return emptyList()
+            val out = mutableListOf<DailySnapshotEntity>()
+            for (i in 0 until arr.length()) {
+                val p = arr.getString(i).split(",")
+                if (p.size < 6) continue
+                val date = try { LocalDate.parse(p[0].trim(), DATE_FMT).format(STORE_FMT) } catch (_: Exception) { continue }
+                val open = p[1].toDoubleOrNull() ?: continue
+                val close = p[2].toDoubleOrNull() ?: continue
+                val high = p[3].toDoubleOrNull() ?: continue
+                val low = p[4].toDoubleOrNull() ?: continue
+                val vol = p[5].toDoubleOrNull() ?: 0.0
+                out.add(DailySnapshotEntity(code = code, name = "", date = date, open = open, close = close, high = high, low = low, volume = vol.toLong(), amount = 0.0, changePct = 0.0))
+            }
+            out
+        } catch (_: Exception) { emptyList() }
+    }
+
     private suspend fun fetchFromEastMoney(code: String, startDate: LocalDate, endDate: LocalDate): Pair<List<DailySnapshotEntity>, String>? {
         val market = if (code.startsWith("sh")) 1 else if (code.startsWith("bj")) 1 else 0
         val pureCode = code.removePrefix("sh").removePrefix("sz").removePrefix("bj")

@@ -115,6 +115,7 @@ _apply_sources()
 
 _keys_file = None
 _runtime_keys: dict = {}  # provider_id -> api_key（GUI 运行时注入）
+_runtime_selected = ""    # 当前选中的 provider_id（设置页写入，AI 分析页读取）
 
 # 环境变量别名：火山 Ark 官方示例导出的是 ARK_API_KEY，这里额外认一下
 _ENV_ALIASES = {"doubao": ("ARK_API_KEY",)}
@@ -131,11 +132,112 @@ def set_runtime_key(provider_id: str, api_key: str):
     _runtime_keys[provider_id] = api_key.strip()
 
 
-def _load_local_keys() -> dict:
-    """读取 ai_keys.properties（.properties 格式：key=value）。"""
-    path = _keys_file or os.path.join(
+def keys_path() -> str:
+    """本机 key 配置文件路径（exe 侧 = ai_keys.properties，对应 APK 的本机 SharedPreferences）。"""
+    return _keys_file or os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
         "ai_keys.properties")
+
+
+def _set_local_key(key: str, value):
+    """改写 ai_keys.properties 里的一行 k=v（value=None 表示删除该行）。
+
+    与 APK「我的 → 设置」一致：Provider / 模型 / API Key 都存本机，重启后仍生效。
+    """
+    path = keys_path()
+    lines = []
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                lines = fh.read().splitlines()
+        except Exception:  # noqa: BLE001
+            lines = []
+    out = []
+    found = False
+    for ln in lines:
+        s = ln.strip()
+        if s and not s.startswith("#") and "=" in s:
+            k = s.split("=", 1)[0].strip()
+            if k.replace(".", "_") == key.replace(".", "_"):
+                found = True
+                if value is not None:
+                    out.append(f"{key}={value}")
+                continue
+        out.append(ln)
+    if not found and value is not None:
+        out.append(f"{key}={value}")
+    try:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(out).rstrip("\n") + "\n")
+        return path
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def save_api_key(provider_id: str, api_key: str) -> str:
+    """保存 Provider 的 API Key 到本机（留空 = 删除，改用文件/环境变量）。"""
+    key = (api_key or "").strip()
+    if key:
+        _runtime_keys[provider_id] = key
+        return _set_local_key(f"{provider_id}.api_key", key)
+    _runtime_keys.pop(provider_id, None)
+    return _set_local_key(f"{provider_id}.api_key", None)
+
+
+def set_selected_provider(provider_id: str, persist: bool = True):
+    """记住当前选中的 Provider（AI 分析页不再自己选）。"""
+    global _runtime_selected
+    if provider_id not in PROVIDERS:
+        return
+    _runtime_selected = provider_id
+    if persist:
+        _set_local_key("selected_provider", provider_id)
+
+
+def get_selected_provider() -> str:
+    """取当前 Provider：运行时 > 本机文件 > 第一个已配 Key 的 Provider。"""
+    global _runtime_selected
+    if _runtime_selected in PROVIDERS:
+        return _runtime_selected
+    local = _load_local_keys()
+    for k, v in local.items():
+        if k.replace(".", "_") in ("selected_provider", "selectedprovider") and v in PROVIDERS:
+            _runtime_selected = v
+            return v
+    for pid in PROVIDERS:
+        if get_api_key(pid):
+            return pid
+    return "deepseek"
+
+
+def get_model(provider_id: str) -> str:
+    """取用户在设置页指定的模型（未指定返回空，调用方回退 default_model）。"""
+    local = _load_local_keys()
+    for k, v in local.items():
+        if k.replace(".", "_") == f"{provider_id}_model" and v:
+            return v.strip()
+    return ""
+
+
+def set_model(provider_id: str, model: str) -> str:
+    """保存模型名（留空 = 删除，回退 Provider 默认模型）。"""
+    m = (model or "").strip()
+    return _set_local_key(f"{provider_id}.model", m or None)
+
+
+def get_models(provider_id: str) -> list:
+    """可选模型列表（Provider 默认模型 + 用户自定义过的模型，去重）。"""
+    p = PROVIDERS.get(provider_id) or {}
+    out = []
+    for m in (get_model(provider_id), p.get("default_model")):
+        if m and m not in out:
+            out.append(m)
+    return out
+
+
+def _load_local_keys() -> dict:
+    """读取 ai_keys.properties（.properties 格式：key=value）。"""
+    path = keys_path()
     if not os.path.exists(path):
         return {}
     try:
@@ -169,6 +271,9 @@ def get_provider(provider_id: str) -> Optional[dict]:
     cfg["api_key"] = get_api_key(provider_id)
     if provider_id == "doubao" and cfg.get("endpoint_id"):
         cfg["default_model"] = cfg["endpoint_id"]
+    custom_model = get_model(provider_id)   # 设置页指定的模型优先于 Provider 默认
+    if custom_model:
+        cfg["default_model"] = custom_model
     return cfg
 
 

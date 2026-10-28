@@ -47,14 +47,13 @@ class AIAnalysisFragment : Fragment() {
     /** 已关注板块/股票的容器（成员化，新增关注后用于局部刷新，2026-09-06） */
     private var focusFlow: FlowLayout? = null
 
-    /** AI 分析三档切换（2026-10-20）：0=完整闭环交易系统(DEEP, 不挂 Agent) / 1=板块多周期全面深度分析(EXPERT) / 2=智能体(DEEP+Agent 编排)。 */
-    private var aiTab = 0
+    /** AI 分析三档合一（2026-10-24 用户需求：删除切换 tab，统一一键跑完三档）。
+     *  executeAIPipeline / runAllTabsSector 内部按此列表依次执行：完整闭环 + 板块多周期 + 智能体。 */
     private val aiTabDefs = listOf(
         Triple("完整闭环交易系统", AnalysisMode.DEEP, false),
         Triple("板块多周期全面深度分析", AnalysisMode.EXPERT, false),
         Triple("智能体", AnalysisMode.DEEP, true)
     )
-    private val aiTabViews = mutableListOf<TextView>()
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         StrategyEngineHolder.init(requireContext())
@@ -68,38 +67,10 @@ class AIAnalysisFragment : Fragment() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-    /** 构建三档分析切换行（完整闭环 / 板块多周期 / 智能体）。 */
-    private fun buildModeTabs(): View {
-        val row = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(8), dp(4), dp(2))
-        }
-        aiTabDefs.forEachIndexed { idx, (label, _, _) ->
-            val tv = TextView(requireContext()).apply {
-                text = label; textSize = 11f; setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER; setPadding(dp(8), dp(6), dp(8), dp(6))
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(Color.parseColor(if (idx == aiTab) "#6A1B9A" else "#BDBDBD"))
-                    setCornerRadius(14f)
-                }
-                isClickable = false
-            }
-            aiTabViews.add(tv)
-            row.addView(tv, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
-                if (idx > 0) leftMargin = dp(6)
-            })
-        }
-        return row
-    }
-
-    /** 刷新三档高亮 + 输入框提示文案。 */
-    private fun updateModeTabs() {
-        aiTabViews.forEachIndexed { idx, tv ->
-            (tv.background as? android.graphics.drawable.GradientDrawable)
-                ?.setColor(Color.parseColor(if (idx == aiTab) "#6A1B9A" else "#BDBDBD"))
-        }
-        inputEt.hint = "输入代码/名称/板块 → 一次性执行 板块多周期 + 完整闭环 + 智能体 三档"
+    /** 2026-10-24：已删除三档切换 tab（用户需求：整合为单一接口）。
+     *  下方 analyseHint() 仅设置输入框提示，三档由 executeAIPipeline 统一跑完。 */
+    private fun analyseHint() {
+        inputEt.hint = "输入代码/名称/板块 → 一键跑完 板块多周期 + 完整闭环 + 智能体 三档"
     }
 
     private fun buildUI() {
@@ -120,7 +91,10 @@ class AIAnalysisFragment : Fragment() {
             text = "可设置关注的板块或股票，AI 自动选择分析模式（六智体/七智体）"
             textSize = 12f; setTextColor(Color.parseColor("#888888")); setPadding(dp(4), 0, 0, dp(10))
         })
-        content.addView(buildModeTabs())
+        content.addView(TextView(requireContext()).apply {
+            text = "三档合一：板块多周期 + 完整闭环 + 智能体，一次输入全跑"
+            textSize = 12f; setTextColor(Color.parseColor("#888888")); setPadding(dp(4), 0, 0, dp(10))
+        })
 
         // ── 输入行 ──
         val inputRow = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -145,7 +119,7 @@ class AIAnalysisFragment : Fragment() {
         }
         inputRow.addView(analyzeBtn)
         content.addView(inputRow)
-        updateModeTabs()
+        analyseHint()
 
         // ── 关注设置区 ──
         content.addView(TextView(requireContext()).apply {

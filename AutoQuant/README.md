@@ -24,8 +24,13 @@ pip install -r requirements.txt
 | 可視化報告 | `pip install -r requirements-viz.txt` | 使用 Plotly、Matplotlib、Seaborn |
 | GUI | `pip install -r requirements-gui.txt` | 啟動 PyQt5 圖形界面 |
 | AI 助手 | `pip install -r requirements-ai.txt` | 接入 OpenAI 或 Anthropic |
-| vn.py | `pip install -r requirements-vnpy.txt` | 交易接口與實盤框架集成 |
-| Qlib | `pip install -r requirements-qlib.txt` | 研究環境與因子實驗 |
+| vn.py | `pip install -r requirements-vnpy.txt` | 交易接口與實盤框架集成（**已移除集成代碼**，見下） |
+| Qlib | `pip install -r requirements-qlib.txt` | 研究環境與因子實驗（**已移除集成代碼**，見下） |
+
+> **2026-10-27 移除 vn.py / Qlib 集成**：`run_qlib.py`、`run_vnpy.py`、`run_*_simple.py`、
+> `autoquant/qlib_integration.py`、`autoquant/vnpy_integration.py` 與對應 spec/exe 全部刪除
+> （主線選股/守護/GUI/APK 從未調用；它們只是打印寫死結果的 demo 殼，且頂層 import 會讓
+> PyInstaller 把 qlib+vnpy 整包塞進 GUI exe）。歷史 exe 僅歸檔在 `dist\_legacy_ref\` 供參考。
 
 也可以用 extras 方式安裝：
 
@@ -49,7 +54,7 @@ python -m autoquant.cli list-strategies
 python -m autoquant.cli backtest --strategy sma --symbol AAPL --start-date 2023-01-01 --end-date 2023-12-31
 ```
 
-多周期選股（超短/短/中/長，移植自 StockAnalysis 策略體系，含大盤感知自適應與熊市攔截）：
+多周期選股（短/中/長 + 基金，移植自 StockAnalysis 策略體系，含大盤感知自適應與熊市攔截）：
 
 ```powershell
 python -m autoquant.cli select --period short --source csv --top 10
@@ -68,7 +73,7 @@ python -m autoquant.cli evaluate-holdings --file holdings.csv --period short
 
 ```powershell
 python backtest_selection.py --start 2026-07-01
-python backtest_selection.py --start 2026-07-01 --periods ultra_short,long
+python backtest_selection.py --start 2026-07-01 --periods short,long
 python backtest_selection.py --no-guard      # 消融：關大盤離場
 python backtest_selection.py --no-macro      # 消融：關宏觀加減分
 ```
@@ -86,6 +91,18 @@ python auto_fit_backtest.py --refresh        # 強制重建信號緩存
 打包 exe（`build_exe.bat`）：GUI 入口為 `run_gui.py`（真實界面），需 `--exclude-module PySide6`（環境同時裝 PyQt5/PySide6 會導致 PyInstaller 中止）、`--collect-data akshare`（akshare 導入時需要 `file_fold/calendar.json`）、`--hidden-import charset_normalizer`（消除 requests 依賴警告）。回測緩存在 `data/cache/`，exe 需與 `data/` 同目錄運行。驗證：`python verify_exe.py [Screen GUI ...]`。
 
 exe 運行後可做 C/S + 消息橋冒煙（APK↔exe 協同關鍵鏈路）：`python verify_exe_bridge.py`（自動握手 `dist/data/remote_token.txt`，驗 inbox/outbox/回覆與 `backtest.quarter` 任務輪詢，`--no-task` 跳過任務步）。
+
+GUI 各頁冒煙（不打 exe、不彈窗，改完 Tab 代碼先跑這個）：
+
+```powershell
+python ui_smoke.py                  # 21 個 Tab 逐個 offscreen 構造 + 控件統計（秒級）
+python ui_smoke.py --main           # 額外造 MainWindow：等延遲建頁跑完並逐頁切換（~17s）
+python ui_smoke.py --only ETF,復盤   # 只測名字含關鍵字的頁
+python ui_smoke.py --buttons        # 列出每頁按鈕文本
+python ui_smoke.py --click 刷新      # 顯式指定才點按鈕（默認不點，避免觸發真實選股/下單/推送）
+```
+
+退出碼 0=全通過、1=有頁面構造失敗（失敗會打印異常棧尾）。`--json out.json` 可落詳細結果。
 
 
 如果只安裝最小依賴，建議先使用本地 CSV 或測試裡的模擬資料；使用 Yahoo、Tushare、AKShare 前需要先安裝 `requirements-data.txt`。
@@ -154,11 +171,9 @@ python -X utf8 _wf_pipeline_vs_smalltools.py       # 窗口回溯对比 XML pipe
 
 | 周期 | XML pipeline | smalltools |
 |------|--------------|------------|
-| 超短线 | n=39 胜率43.6% 累计+28.3% | n=47 胜率51.1% 累计+42.2% |
 | 短线 | n=90 胜率28.9% 累计-175.0% | n=68 胜率26.5% 累计-163.1% |
 
-两套引擎高度一致（差异<7pp，同卖出规则同窗口）；超短线 smalltools 略优，
-短线 XML pipeline 胜率略高但样本更多。APK/exe 已通过 XML 单一事实源同步。
+两套引擎高度一致（差异<7pp，同卖出规则同窗口）；短线 XML pipeline 胜率略高但样本更多。
 
 ## 1. 项目概述
 
@@ -215,7 +230,7 @@ AutoQuant 是一个基于 Python 的量化交易分析平台，支持龙头股�
 | 接入层 | `run_screen.py` | 命令行入口 | 稳定 |
 | 接入层 | `data_service.py` | HTTP API服务 | 稳定 |
 | 业务层 | `dragon_filter.py` | 四层漏斗筛选算法 | 稳定 |
-| 业务层 | `period_selector.py` | 多周期选股（超短/短/中/长）+大盘自适应 | 新增 |
+| 业务层 | `period_selector.py` | 多周期选股（短/中/长 + 基金）+大盘自适应 | 新增 |
 | 业务层 | `sell_engine.py` | 10规则卖出引擎（硬止损/吊灯/阶梯止盈等） | 新增 |
 | 业务层 | `holding_evaluator.py` | 真实持仓三维健康度评估与买卖建议 | 新增 |
 | 业务层 | `SectorHotRanker.py` | 板块热度排名计算 | 稳定 |

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<usecase id="dividend_watch" name="dividend-watch" category="signal">
+  <description>高股息+周期股低位埋伏：扫描银行/煤炭/石油/钢铁/电力/高速/港口/建材/化工里的高股息标的，按位置（越低越好）与分红连续性打分，剔除高位与 ST，给出建议买入金额、历史中位预期收益与持有期。exe/apk 共用同一 XML。</description>
+  <steps>
+    <pipeline ref="usecases/dividend_watch_pipeline.xml" name="dividend_watch_dag"/>
+  </steps>
+  <config/>
+</usecase>

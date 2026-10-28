@@ -13,6 +13,12 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.*
+import kotlinx.coroutines.*
+import org.json.JSONObject
+import android.os.Build
+import android.provider.MediaStore
+import android.content.ContentValues
+import android.content.ContentUris
 
 /**
  * ## SAF 数据库备份/恢复管理器
@@ -32,6 +38,14 @@ object BackupManager {
     private const val BACKUP_FOLDER_NAME = "StockAnalysis"
     private const val DB_NAME = "stock_analysis.db"
 
+    /** 需额外备份的 SharedPreferences（持仓账户列表 + 总资金）；其余 SP 不备份 */
+    private val SP_NAMES = listOf("holding_accounts", "holding_account_capital")
+
+    /** 后台异步触发一次完整备份（DB + 持仓 SP），不阻塞调用方 */
+    fun scheduleBackup(context: Context) {
+        CoroutineScope(Dispatchers.IO).launch { backupNow(context) }
+    }
+
     private var backupUri: Uri? = null
     private var prefs: SharedPreferences? = null
 
@@ -43,26 +57,29 @@ object BackupManager {
         val uriString = prefs?.getString(KEY_BACKUP_URI, null)
         backupUri = if (uriString != null) Uri.parse(uriString) else null
 
-        if (backupUri == null) {
-            // 首次使用，引导选择备份文件夹
-            Log.i(TAG, "🔔 首次使用，需要选择备份文件夹")
-            onNeedSetup()
-        } else {
-            // 检查是否需要恢复
-            val internalDb = getInternalDbFile(activity)
-            if (!internalDb.exists() || internalDb.length() < 1024) {
-                Log.i(TAG, "🔔 内部DB不存在或为空，尝试从备份恢复...")
-                val success = restoreFromBackup(activity)
-                if (success) {
-                    Log.i(TAG, "✅ 数据恢复成功")
-                    onRestored()
-                } else {
-                    Log.w(TAG, "⚠️ 备份中没有数据，需重新导入")
-                }
-            } else {
-                Log.i(TAG, "✅ 内部DB正常，跳过恢复 (${internalDb.length()/1024}KB)")
+        val internalDb = getInternalDbFile(activity)
+        val isEmpty = !internalDb.exists() || internalDb.length() < 1024
+        if (isEmpty) {
+            Log.i(TAG, "🔔 内部DB为空，尝试自动恢复...")
+            // 优先从本机镜像自动恢复（无需授权，卸载后仍可读取，命中即静默恢复）
+            if (restoreFromMirror(activity)) {
+                Log.i(TAG, "✅ 自动从本机镜像恢复成功")
+                onRestored(); return
             }
+            // 其次尝试之前选择的 SAF 备份目录（需仍有授权）
+            if (backupUri != null && restoreFromBackup(activity)) {
+                Log.i(TAG, "✅ 从已选备份目录恢复成功")
+                onRestored(); return
+            }
+            if (backupUri == null) {
+                Log.i(TAG, "🔔 首次使用，需要选择备份文件夹")
+                onNeedSetup()
+            } else {
+                Log.w(TAG, "⚠️ 备份中没有数据，需重新导入")
+            }
+            return
         }
+        Log.i(TAG, "✅ 内部DB正常，跳过恢复 (${internalDb.length()/1024}KB)")
     }
 
     /**
@@ -97,61 +114,48 @@ object BackupManager {
     }
 
     /**
-     * 立即备份数据库到 SAF 文件夹
+     * 立即备份（SAF 文件夹 + 本机镜像双写）。
+     * 本机镜像写入 Downloads/StockAnalysis（按包名归属 App，卸载后仍可被自动恢复），
+     * 即使未设置 SAF 文件夹也会执行，确保重装后可自动找回。
      */
     fun backupNow(context: Context): Boolean {
+        // 1) 镜像备份到下载目录（无需授权，卸载后仍可自动恢复）
+        var ok = false
+        try { ok = backupMirror(context) } catch (e: Exception) { Log.w(TAG, "镜像备份异常: ${e.message}") }
+
+        // 2) SAF 备份（用户选择的目录，可空）
         if (backupUri == null) {
-            Log.w(TAG, "⚠️ 未设置备份文件夹")
-            return false
+            if (!ok) Log.w(TAG, "⚠️ 未设置 SAF 备份文件夹，且无本机镜像")
+            return ok
         }
-
-        return try {
+        val safOk = try {
             val internalDb = getInternalDbFile(context)
-            if (!internalDb.exists()) {
-                Log.w(TAG, "⚠️ 内部DB不存在，跳过备份")
-                return false
-            }
-
-            // 确保 SAF 中 StockAnalysis 文件夹存在
-            val rootDoc = DocumentFile.fromTreeUri(context, backupUri!!) ?: return false
-            val backupDir = rootDoc.findFile(BACKUP_FOLDER_NAME)
-                ?: rootDoc.createDirectory(BACKUP_FOLDER_NAME)
-                ?: return false
-
-            // 获取 Room 数据库所有相关文件
-            val dbFiles = listOf(
-                internalDb,                          // stock_analysis.db
-                File(internalDb.parent, "$DB_NAME-wal"),   // WAL 日志
-                File(internalDb.parent, "$DB_NAME-shm")    // 共享内存
-            )
-
-            var copied = 0
-            for (file in dbFiles) {
-                if (!file.exists()) continue
-                // 删除旧备份
-                val oldBackup = backupDir.findFile(file.name)
-                oldBackup?.delete()
-                // 写入新备份
-                val newFile = backupDir.createFile("application/octet-stream", file.name)
-                    ?: continue
-                context.contentResolver.openOutputStream(newFile.uri)?.use { output ->
-                    FileInputStream(file).use { input ->
-                        input.copyTo(output)
+            if (!internalDb.exists()) { Log.w(TAG, "⚠️ 内部DB不存在，跳过 SAF 备份"); false }
+            else {
+                val rootDoc = DocumentFile.fromTreeUri(context, backupUri!!) ?: null
+                val backupDir = rootDoc?.findFile(BACKUP_FOLDER_NAME) ?: rootDoc?.createDirectory(BACKUP_FOLDER_NAME)
+                if (backupDir == null) { Log.w(TAG, "⚠️ 无法定位/创建 SAF 备份目录"); false }
+                else {
+                    val dbFiles = listOf(internalDb, File(internalDb.parent, "$DB_NAME-wal"), File(internalDb.parent, "$DB_NAME-shm"))
+                    var copied = 0
+                    for (file in dbFiles) {
+                        if (!file.exists()) continue
+                        backupDir.findFile(file.name)?.delete()
+                        val newFile = backupDir.createFile("application/octet-stream", file.name) ?: continue
+                        context.contentResolver.openOutputStream(newFile.uri)?.use { output ->
+                            FileInputStream(file).use { input -> input.copyTo(output) }
+                        }
+                        copied++
                     }
+                    prefs?.edit()?.putString(KEY_LAST_BACKUP,
+                        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date()))?.apply()
+                    exportSharedPreferences(context, backupDir)
+                    Log.i(TAG, "✅ SAF 备份完成: ${copied}个文件 (${internalDb.length()/1024}KB)")
+                    true
                 }
-                copied++
             }
-
-            prefs?.edit()?.putString(KEY_LAST_BACKUP,
-                SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
-            )?.apply()
-
-            Log.i(TAG, "✅ 备份完成: ${copied}个文件 (${internalDb.length()/1024}KB)")
-            true
-        } catch (e: Exception) {
-            Log.e(TAG, "❌ 备份失败: ${e.message}")
-            false
-        }
+        } catch (e: Exception) { Log.e(TAG, "❌ SAF 备份失败: ${e.message}"); false }
+        return ok || safOk
     }
 
     /**
@@ -186,6 +190,9 @@ object BackupManager {
                 }
             }
 
+            // 恢复持仓账户 SharedPreferences（账户列表 + 总资金）
+            importSharedPreferences(context, backupDir)
+
             // 删除旧的 Room 实例缓存，强制重新打开
             com.chin.stockanalysis.stock.database.StockDatabase.clearInstance()
 
@@ -195,6 +202,161 @@ object BackupManager {
             Log.e(TAG, "❌ 恢复失败: ${e.message}")
             false
         }
+    }
+
+    /** 把持仓相关 SharedPreferences 导出为 JSON 存入 SAF 备份目录 */
+    private fun exportSharedPreferences(context: Context, backupDir: DocumentFile) {
+        for (name in SP_NAMES) {
+            val sp = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+            if (sp.all.isEmpty()) continue
+            val j = JSONObject()
+            sp.all.forEach { (k, v) -> j.put(k, v) }
+            backupDir.findFile("sp_$name.json")?.delete()
+            val nf = backupDir.createFile("application/json", "sp_$name.json") ?: continue
+            context.contentResolver.openOutputStream(nf.uri)?.use { os ->
+                os.write(j.toString().toByteArray())
+            }
+        }
+    }
+
+    /** 从 SAF 备份目录恢复持仓 SharedPreferences */
+    private fun importSharedPreferences(context: Context, backupDir: DocumentFile) {
+        for (name in SP_NAMES) {
+            val f = backupDir.findFile("sp_$name.json") ?: continue
+            val text = context.contentResolver.openInputStream(f.uri)?.use { it.bufferedReader().readText() } ?: continue
+            if (text.isBlank()) continue
+            val j = JSONObject(text)
+            val sp = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
+            val it = j.keys()
+            while (it.hasNext()) {
+                val k = it.next()
+                when (val v = j.opt(k)) {
+                    is Boolean -> sp.putBoolean(k, v)
+                    is Int -> sp.putInt(k, v)
+                    is Long -> sp.putLong(k, v)
+                    is Float -> sp.putFloat(k, v)
+                    is Double -> sp.putFloat(k, v.toFloat())
+                    is String -> sp.putString(k, v)
+                }
+            }
+            sp.apply()
+        }
+    }
+
+    // ───────────────────────────────────────────────────────────
+    // 本机镜像备份：写入 Downloads/StockAnalysis（MediaStore，按包名归属 App，
+    // 卸载后同包名仍可读，无需重新授权）。重装首次打开即自动恢复，找不到再询问。
+    // ───────────────────────────────────────────────────────────
+    private fun mirrorDir(): String = "${Environment.DIRECTORY_DOWNLOADS}/StockAnalysis"
+
+    private fun backupMirror(context: Context): Boolean {
+        val db = getInternalDbFile(context)
+        val files = listOf(db, File(db.parent, "$DB_NAME-wal"), File(db.parent, "$DB_NAME-shm"))
+        var ok = true
+        for (f in files) {
+            if (!f.exists()) continue
+            val bytes = try { f.readBytes() } catch (e: Exception) { Log.w(TAG, "读DB失败 ${f.name}: ${e.message}"); continue }
+            ok = writeMirrorFile(context, f.name, bytes) && ok
+        }
+        for (name in SP_NAMES) {
+            val sp = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+            if (sp.all.isEmpty()) continue
+            val j = JSONObject(); sp.all.forEach { (k, v) -> j.put(k, v) }
+            ok = writeMirrorFile(context, "sp_$name.json", j.toString().toByteArray()) && ok
+        }
+        Log.i(TAG, "📦 本机镜像备份" + (if (ok) "完成" else "部分失败") + " -> " + mirrorDir())
+        return ok
+    }
+
+    private fun restoreFromMirror(context: Context): Boolean {
+        val dbBytes = readMirrorFile(context, DB_NAME) ?: return false // 主库不存在 = 无备份
+        return try {
+            val db = getInternalDbFile(context)
+            db.parentFile?.mkdirs()
+            FileOutputStream(db).use { it.write(dbBytes) }
+            for (name in listOf("$DB_NAME-wal", "$DB_NAME-shm")) {
+                readMirrorFile(context, name)?.let { bytes ->
+                    FileOutputStream(File(db.parent, name)).use { it.write(bytes) }
+                }
+            }
+            for (spName in SP_NAMES) {
+                readMirrorFile(context, "sp_$spName.json")?.let { bytes ->
+                    val j = JSONObject(bytes.toString(Charsets.UTF_8))
+                    val sp = context.getSharedPreferences(spName, Context.MODE_PRIVATE).edit()
+                    val it = j.keys()
+                    while (it.hasNext()) {
+                        val k = it.next()
+                        when (val v = j.opt(k)) {
+                            is Boolean -> sp.putBoolean(k, v)
+                            is Int -> sp.putInt(k, v)
+                            is Long -> sp.putLong(k, v)
+                            is Float -> sp.putFloat(k, v)
+                            is Double -> sp.putFloat(k, v.toFloat())
+                            is String -> sp.putString(k, v)
+                        }
+                    }
+                    sp.apply()
+                }
+            }
+            com.chin.stockanalysis.stock.database.StockDatabase.clearInstance()
+            Log.i(TAG, "✅ 从本机镜像恢复完成")
+            true
+        } catch (e: Exception) { Log.e(TAG, "❌ 镜像恢复失败: ${e.message}"); false }
+    }
+
+    private fun writeMirrorFile(context: Context, name: String, bytes: ByteArray): Boolean =
+        if (Build.VERSION.SDK_INT >= 29) writeMirrorFileApi29(context, name, bytes) else writeMirrorFileLegacy(name, bytes)
+
+    private fun readMirrorFile(context: Context, name: String): ByteArray? =
+        if (Build.VERSION.SDK_INT >= 29) readMirrorFileApi29(context, name) else readMirrorFileLegacy(name)
+
+    @androidx.annotation.RequiresApi(29)
+    private fun writeMirrorFileApi29(context: Context, name: String, bytes: ByteArray): Boolean {
+        val resolver = context.contentResolver
+        val coll = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val sel = "${MediaStore.Downloads.RELATIVE_PATH}=? AND ${MediaStore.Downloads.DISPLAY_NAME}=?"
+        val selArgs = arrayOf(mirrorDir(), name)
+        return try {
+            resolver.query(coll, arrayOf(MediaStore.Downloads._ID), sel, selArgs, null)?.use { c ->
+                while (c.moveToNext()) resolver.delete(ContentUris.withAppendedId(coll, c.getLong(0)), null, null)
+            }
+            val cv = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.RELATIVE_PATH, mirrorDir())
+                put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
+            }
+            val uri = resolver.insert(coll, cv) ?: return false
+            resolver.openOutputStream(uri)?.use { it.write(bytes) }
+            true
+        } catch (e: Exception) { Log.w(TAG, "镜像写失败 $name: ${e.message}"); false }
+    }
+
+    @androidx.annotation.RequiresApi(29)
+    private fun readMirrorFileApi29(context: Context, name: String): ByteArray? {
+        val resolver = context.contentResolver
+        val coll = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val sel = "${MediaStore.Downloads.RELATIVE_PATH}=? AND ${MediaStore.Downloads.DISPLAY_NAME}=?"
+        val selArgs = arrayOf(mirrorDir(), name)
+        return try {
+            resolver.query(coll, arrayOf(MediaStore.Downloads._ID), sel, selArgs, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val uri = ContentUris.withAppendedId(coll, c.getLong(0))
+                    resolver.openInputStream(uri)?.use { it.readBytes() }
+                } else null
+            }
+        } catch (e: Exception) { Log.w(TAG, "镜像读失败 $name: ${e.message}"); null }
+    }
+
+    private fun writeMirrorFileLegacy(name: String, bytes: ByteArray): Boolean {
+        val dir = java.io.File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "StockAnalysis")
+        if (!dir.exists()) dir.mkdirs()
+        return try { java.io.FileOutputStream(java.io.File(dir, name)).use { it.write(bytes) }; true }
+        catch (e: Exception) { Log.w(TAG, "镜像写(legacy)失败 $name: ${e.message}"); false }
+    }
+
+    private fun readMirrorFileLegacy(name: String): ByteArray? {
+        val f = java.io.File(java.io.File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "StockAnalysis"), name)
+        return try { if (f.exists()) f.readBytes() else null } catch (e: Exception) { null }
     }
 
     /**

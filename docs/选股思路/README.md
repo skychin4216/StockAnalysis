@@ -43,6 +43,8 @@ docs/选股思路/
 | `核心股池和龍頭股更新方案.md` | 股池/龙头维护 | `data/_inst_pool.json` + `_cybc_pool.py` |
 | `选股思路.md` §2/§3.2/§6 | 精选/提纯方法论（财务排雷·PE失真拆解·顶背离规避·仓位纪律） | `signal_merge` / `_pick_archive` |
 | `docs/选股思路/选股口诀.md` | 经验口诀（硬否决/加分） | `d5_gate`（`veto=false` 软模式）、`idiom` 节点 |
+| `02_量化模型与系统/vnpy_qlib算法手册.md` | **vnpy/qlib 算法口径**：BM+LGB Topk20 三段式（LGB 打分→Top20 滞回→Black-Litterman 分权重）、`_bt_2020` 命令参数逐项解释、vnpy 条件单规则表 | `_lgb_rank.py`（`--topk 20`）、`_alpha158.py`、`_stop_order.py`、`_bt_2020.py` |
+| `02_量化模型与系统/vnpy与qlib可挖掘清单.md` | 两个开源项目的待挖项与优先级（进度台账） | 见清单表格 |
 
 **整合要点**：所有「筛选系统 / 决策框架 / 智能体编排」本质都是 DAG 节点组合，已统一为
 XML DAG 单一事实源（`app/src/main/assets/usecases/*.xml`）。口诀类经验应转化为节点 `penalty/bonus`

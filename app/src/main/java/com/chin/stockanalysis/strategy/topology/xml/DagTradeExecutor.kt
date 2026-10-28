@@ -252,6 +252,63 @@ object DagTradeExecutor {
                     }
                     // 非交易仅选股模式：订单已写入 user_watchlist + AI 精选（savedWatchlist 标记用于弹窗提示）
                     if (saveAsAiOnly) savedWatchlist = true
+                } else {
+                    // 2026-10-25 兜底（用户：点刷新后「基金」没有任何结果）：
+                    // ETF 类链路 etf_five_condition / etf_pure_screen / etf_holdings_top5 等的 DAG
+                    // **没有 generate_orders(n_orders) 节点**，输出是 {rows:[{code,name,...}]}；
+                    // 原实现只认 n_orders → 这些 usecase 永远返回 0 只候选。
+                    val picked = LinkedHashMap<String, Triple<String, String, Int>>()
+                    fun takeRows(o: Any?) {
+                        // rows / watch / holdings 三种键都认（stop_loss_vote 输出用 holdings）
+                        val arr = (o as? org.json.JSONObject)?.let {
+                            it.optJSONArray("rows") ?: it.optJSONArray("watch")
+                                ?: it.optJSONArray("holdings")
+                        } ?: return
+                        for (i in 0 until arr.length()) {
+                            val it2 = arr.optJSONObject(i) ?: continue
+                            val code = it2.optString("code").ifBlank { it2.optString("secid") }
+                            if (code.isBlank() || picked.containsKey(code)) continue
+                            val nm = it2.optString("name").ifBlank { code }
+                            val sc = it2.optDouble("score", it2.optDouble("total", 60.0))
+                            picked[code] = Triple(code, nm, sc.toInt().coerceIn(0, 100))
+                        }
+                    }
+                    for (k in listOf("n_etf_stop", "n_pure_screen", "n_holdings_stop",
+                            "n_holdings_top5", "n_etf_signal", "n_sector_ambush")) {
+                        takeRows(nodeResults[k]?.output)
+                    }
+                    if (picked.isEmpty()) {
+                        for (nr in nodeResults.values) takeRows(nr.output)
+                    }
+                    if (picked.isNotEmpty()) {
+                        val rows = picked.values.toList()
+                        selectedStocks.addAll(rows)
+                        ordersCount = maxOf(ordersCount, rows.size)
+                        Log.i(TAG, "[$useCaseId] 无 n_orders → rows 兜底提取 ${rows.size} 只")
+                        try {
+                            val db = StockDatabase.getInstance(context)
+                            val day = com.chin.stockanalysis.ui.TradingDayPickerView.recentTradingDay()
+                                .format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE)
+                            val aiSrc = if (autoPick) "auto_$useCaseId" else useCaseId
+                            if (!autoPick) {
+                                db.userWatchlistDao().insertAll(rows.map { (c, n, s) ->
+                                    com.chin.stockanalysis.stock.database.UserWatchlistEntity(
+                                        stockCode = c, stockName = n, source = useCaseId,
+                                        addedDate = day, buyPrice = 0.0, scoreAtAdd = s,
+                                        status = "WATCHING", notes = "DAG rows 候选")
+                                })
+                            }
+                            db.aiSelectedStockDao().insertAll(rows.map { (c, n, s) ->
+                                com.chin.stockanalysis.stock.database.AiSelectedStockEntity(
+                                    stockCode = c, stockName = n, source = aiSrc,
+                                    selectedDate = day, score = s, reason = "DAG rows 候选",
+                                    buyPrice = 0.0)
+                            })
+                            Log.i(TAG, "[$useCaseId] rows 候选落库: 自选 ${if (autoPick) 0 else rows.size} 只 / AI精选 ${rows.size} 只 (source=$aiSrc)")
+                        } catch (e: Exception) {
+                            Log.w(TAG, "[$useCaseId] rows 候选落库失败: ${e.message}")
+                        }
+                    }
                 }
 
                 // 提取持仓合并结果
@@ -891,6 +948,17 @@ object DagTradeExecutor {
         tradeDate: String,
         strategies: List<Strategy>
     ) {
+        // ═══ 2026-10-26 节流（用户反馈「短线 63s / 中线 54s，是不是有节点太慢但收益影响不大」）═══
+        // 实测该拟合占单次建仓总耗时的 ~93%（DAG 选股仅 1.4s、AI精选 2ms），
+        // 且结果几乎全是 accuracy=0.0% / 过拟合差距 100% → 保留原始权重，对收益零影响。
+        // 故改为「同一 usecase + 同一交易日只拟合一次」，当天第二次之后的建仓不再重复跑。
+        val prefs = context.getSharedPreferences("dag_bg_fitting", Context.MODE_PRIVATE)
+        val key = "last_" + useCaseId
+        if (prefs.getString(key, "") == tradeDate) {
+            Log.i(TAG, "[$useCaseId] 后台拟合跳过：$tradeDate 已拟合过（省 ~55s，结果会保留原权重）")
+            return
+        }
+        prefs.edit().putString(key, tradeDate).apply()   // 先占位：失败也不反复重刷
         fittingScope.launch {
             try {
                 Log.i(TAG, "[$useCaseId] 🔧 后台拟合开始 (${strategies.size} 个策略)")
@@ -913,10 +981,16 @@ object DagTradeExecutor {
 
                 // 串行拟合（避免多策略并发 CPU 竞争），每策略之间无依赖
                 for (strategy in fitJobs) {
+                    var weekAcc = -1.0   // 2026-10-26：周级结果，0% 说明该策略无判别力，月级不必再跑
                     for ((windowDays, label) in fitWindows) {
                         if (availableDates.size < windowDays) continue
+                        if (windowDays != 5 && weekAcc == 0.0) {
+                            Log.i(TAG, "[$useCaseId]   跳过 ${strategy.id}(${label}级)：周级准确率 0%，无判别力")
+                            continue
+                        }
                         try {
                             val result = optimizer.gridSearch(strategy, availableDates, windowDays)
+                            if (windowDays == 5) weekAcc = result.bestAccuracy.toDouble()
                             val weightsJson = result.bestWeights.joinToString(",") { w -> "${w.key}=${w.weight}" }
                             Log.i(TAG, "[$useCaseId]   拟合 ${strategy.id}(${label}级): accuracy=${"%.1f".format(result.bestAccuracy)}%")
                             fittingResults.add(

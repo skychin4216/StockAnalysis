@@ -1,7 +1,8 @@
 """## XML DAG 图静态校验（2026-09-25 用户需求）
 
 背景：曾踩坑「`<Node>` 加了但没连 `<Link>`」→ 节点成为**孤儿**，
-**不报错、静默不执行**，极难排查（主链 kaboom 无声）。本工具把这类问题变成可检测的。
+排查极难（主链 kaboom 无声）。本工具把这类问题变成可检测的。
+（注意：孤儿不等同于「不执行」，见下方 A 项说明 —— 它照样在 Layer0 跑。）
 
 检查项：
   A. orphan      节点声明了但**没有任何 Link 引用**（既非 source 也非 target）
@@ -58,6 +59,9 @@ RELAX_HINTS = {
 NO_INPUT_MODULES = {
     "bg_manager", "adaptive_params", "data_import", "market_context",
     "news_strength", "a_market_analysis", "fitting_save", "data_export_sync",
+    # 2026-10-25：纯源节点 / 有意拆边（自取外部数据，不依赖上游 stageOutputs，孤儿安全）
+    "etf_flow_leader",   # 自取 ETF榜+板块资金流；efDirectHits 供其它 pipeline 的 mf_focus_consolidate 按名消费
+    "etf_gate",          # 2026-10-24 有意拆掉全部出边（暴跌期也要跑 ETF 低吸），输出仅作备注
 }
 
 # 终局动作节点（选股管线最终必须能走到这些之一，否则"选了股但不出单"）
@@ -144,9 +148,13 @@ def parse(path):
     lks = root.find("Links")
     if lks is not None:
         for l in lks.findall("Link"):
-            s, t = l.findtext("SourceNodeId"), l.findtext("TargetNodeId")
+            # 2026-10-25：兼容属性简写 <Link source="a" target="b"/> / <Link from="a" to="b"/>。
+            # 与 Kotlin PipelineXmlParser.parseDagEdges 同口径；此前只认子元素，
+            # 导致 holdings_mgmt / t_trade / quant_pick 三个文件被整片误报成孤儿。
+            s = l.findtext("SourceNodeId") or l.get("source") or l.get("from")
+            t = l.findtext("TargetNodeId") or l.get("target") or l.get("to")
             if s and t:
-                links.append((s, t))
+                links.append((s.strip(), t.strip()))
     return nodes, links, raw
 
 

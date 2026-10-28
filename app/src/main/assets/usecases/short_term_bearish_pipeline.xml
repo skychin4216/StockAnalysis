@@ -150,6 +150,10 @@
         <param name="maxPos60" value="-5" />
         <!-- bypass=idiom：放开口诀否决（实验显示当日急拉>5%组 T+5 胜率 93%、均+8.37%，口诀在误杀） -->
         <param name="bypass" value="idiom" />
+        <!-- 2026-10-25 动态日内闸门（_gate_isolation_intraday.py 65991 事件实测）：
+             「趋势=下跌」一刀切在丢好票（被拦组 fwd5 均值全正，SELL_OFF+深跌 fwd5 +3.60%/胜率57.2%）。
+             off=关闭 / report=只记录命中（当前）/ on=真正放行 -->
+        <param name="intradayGate" value="report" />
         <param name="maxHoldings" value="5" />
         <param name="orderType" value="ShortTermQuant" />
         <param name="totalCapRatio" value="25" />

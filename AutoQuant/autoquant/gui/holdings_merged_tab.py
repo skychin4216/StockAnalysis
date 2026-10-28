@@ -74,7 +74,8 @@ class AccountOverviewTab(QWidget):
             rows = tp.build_rows(False, store)  # 解套侧即可拿到账户分组
             self.rows = [r for r in rows if r.get("kind") == "account"]
         except Exception as e:  # noqa: BLE001
-            QMessageBox.warning(self, "刷新失败", str(e))
+            # 2026-10-26：启动时会自动 refresh，失败不再弹模态框（会挡住主界面）
+            self.setToolTip("刷新失败: %s" % str(e)[-300:])
             self.rows = []
         self._fill()
 

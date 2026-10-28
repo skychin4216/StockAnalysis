@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<usecase id="pre_launch" name="启动前扫描" category="signal" pipeline="pre_launch" schedule="manual">
+  <description>全池跑 _control_identify + _main_force + _phase_trace，筛出处于启动前状态（试盘/洗盘/建仓/机构接力/拉升）的票，作为主力即将启动的潜伏候选。</description>
+  <steps>
+    <pipeline ref="usecases/pre_launch_pipeline.xml" name="pre_launch_dag"/>
+  </steps>
+  <config/>
+  <output format="json" file="pre_launch_candidates.json"/>
+</usecase>

@@ -64,6 +64,10 @@ interface SectorDailyRecordDao {
     @Query("SELECT DISTINCT date FROM sector_daily_record ORDER BY date DESC LIMIT :limit")
     suspend fun getAvailableDates(limit: Int = 60): List<String>
 
+    /** 总行数（2026-10-25：热力图磁盘缓存的数据指纹用，轻量 COUNT 不扫明细） */
+    @Query("SELECT COUNT(*) FROM sector_daily_record")
+    suspend fun countAll(): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(records: List<SectorDailyRecordEntity>)
 

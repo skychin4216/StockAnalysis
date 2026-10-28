@@ -5,6 +5,17 @@ description: StockAnalysis 算法源码与双端同步架构（选股/做T/解�
 
 # 算法源码与双端同步架构（StockAnalysis）
 
+## 第 0 步：引用 vnpy / qlib 之前必读
+
+涉及 vnpy / qlib 的任何算法（LGB/LightGBM、Alpha158、Topk/TopkDropout、BM/Black-Litterman、
+条件单/StopOrder/移动止损、`_bt_2020` 回测口径）时，**先读**：
+
+1. `docs/选股思路/02_量化模型与系统/vnpy_qlib算法手册.md`（口径/公式/命令）
+2. `docs/选股思路/02_量化模型与系统/vnpy与qlib可挖掘清单.md`（哪条✅已上生产 / 🟡只研究 / ⬜待挖）
+
+两份文档是「已落地 vs 仅方案」的唯一事实源，不要凭记忆答成"已实现"。
+配套 skill：`vnpy-qlib-algo`。
+
 ## 单一事实源（务必遵守）
 
 | 端 | 角色 | 算法来源 |
@@ -41,6 +52,20 @@ description: StockAnalysis 算法源码与双端同步架构（选股/做T/解�
 - **APK**：`gradlew :app:compileDebugKotlin` → BUILD SUCCESSFUL（0 error）。
 - **exe**：`python -m py_compile` 或 `python -c "import <module>"` 通过；确认改动是 **import** 而非复制，smalltools 改了 exe 自动吃到。
 - **双端一致**：列结构 / 参数 / 公式 / 抄底口径等对齐（参考 AGENTS.md §3 与两端同名 tab）。
+- **回测正确率（改了 XML/usecase 后）**：`python smalltools/_usecase_bt_accuracy.py --start 2020-01-01 --step 2`
+  → 用生产同一份 `assets/usecases/*.xml` 跑三周期+基金；基线对比数据在 **`data/backtest_accuracy/`**
+  （`history.jsonl` 每次一行、`latest.json`、`README.md` 口径说明），`--compare` 直接看历史。
+
+## 回测基线在哪找（2026-10-25）
+
+| 问题 | 去哪 |
+|---|---|
+| 「改了 usecase，正确率变好没？」 | `data/backtest_accuracy/history.jsonl`（usecase 口径主基线） |
+| 只看历史对话对比 | `python smalltools/_usecase_bt_accuracy.py --compare` |
+| legacy 粘合链旧数字 | `smalltools/_records/bt_2020_summary.json`（`_bt_2020.py`） |
+| 单信号/闸门统计（不是整套正确率） | `data/_<signal>_bt.json`，如 `_nine_turn_market_bt.json` |
+
+比对前先核对 `window`(start/end/step) 与 `engine_fp`：窗口/引擎不同只能看方向，不能比具体 pp。
 
 ## 踩坑备忘
 

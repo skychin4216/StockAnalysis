@@ -194,7 +194,7 @@
                 android:layout_height="26dp"
                 android:gravity="center"
                 android:paddingHorizontal="10dp"
-                android:text="🧠 深度（专家+深度）"
+                android:text="🧠 深度"
                 android:textSize="11sp"
                 android:textColor="#666666"
                 android:background="@drawable/bg_mode_inactive"

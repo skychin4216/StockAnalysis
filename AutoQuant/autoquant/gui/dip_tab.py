@@ -73,7 +73,9 @@ class DipTab(QWidget):
         try:
             rows = _dip_scan.scan(with_usecases=self.chk_usecase.isChecked())
         except Exception as e:  # noqa: BLE001
-            QMessageBox.warning(self, "扫描失败", str(e))
+            # 2026-10-26：启动自动扫描失败不弹窗，悬浮提示原因
+            self.btn_refresh.setToolTip("扫描失败: %s" % str(e)[-300:])
+            self.setToolTip("扫描失败: %s" % str(e)[-300:])
             rows = []
         finally:
             self.btn_refresh.setEnabled(True)

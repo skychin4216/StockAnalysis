@@ -82,6 +82,41 @@ def load_profit_map(secids, force=False):
     return {s: prof.get(s) for s in secids}
 
 
+# ── 动态 regime 阈值（2026-10-25 接入生产）：弱市提高门槛、牛市放宽 ──
+#   依据：_fund_gate_backtest.py（2026-09-24，全池 222 只核心池）证明闸门不改胜率（49.9%→50.3%）
+#   但显著抬期望（全池 +0.74%，板块前10龙头 +1.90%，利润正增 +1.45%，A+B+龙头 +1.86%）；
+#   即「质量/赔率」闸门。弱市小票流动性风险与业绩暴雷概率更高 → 门槛抬到 120 亿、利润下滑罚更重；
+#   牛市小票弹性更好 → 降到 60 亿、利润罚减轻（避免砍掉高成长）。OSCILLATION 用原基线。
+#   ⚠️ 60/120 与 boost 档位属经验外推（原回测只测过 100 亿/0.06 单一档），待按 regime 分层回测校准。
+FUND_GUARD_REGIME = {
+    "BULLISH":     dict(min_cap=60.0,  cap_boost=0.06, profit_boost=0.05),
+    "OSCILLATION": dict(min_cap=100.0, cap_boost=0.06, profit_boost=0.06),
+    "BEARISH":     dict(min_cap=120.0, cap_boost=0.08, profit_boost=0.09),
+    "NO_DATA":     dict(min_cap=100.0, cap_boost=0.06, profit_boost=0.06),
+}
+
+
+def regime_params(trend, **over):
+    """按大盘 regime 返回 {min_cap, cap_boost, profit_boost}。
+
+    trend: BULLISH / OSCILLATION / BEARISH / NO_DATA（来自 market_state_trend）。
+    over：调用方显式覆盖（None 忽略）；环境变量 FUND_GUARD_MIN_CAP / _CAP_BOOST / _PROFIT_BOOST 最高优先。
+    """
+    p = dict(FUND_GUARD_REGIME.get(str(trend or "").upper())
+             or FUND_GUARD_REGIME["OSCILLATION"])
+    for k, v in (over or {}).items():
+        if v is not None:
+            p[k] = v
+    for k in ("min_cap", "cap_boost", "profit_boost"):
+        env = os.environ.get("FUND_GUARD_" + k.upper())
+        if env not in (None, ""):
+            try:
+                p[k] = float(env)
+            except ValueError:
+                pass
+    return p
+
+
 def leader_set(cap_map, industry, leader_topn=LEADER_TOPN):
     """行业内总市值前 N 的 secid 集合（龙头）。"""
     by_ind = {}

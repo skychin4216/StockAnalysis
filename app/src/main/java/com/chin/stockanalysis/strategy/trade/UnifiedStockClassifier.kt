@@ -278,6 +278,14 @@ class UnifiedStockClassifier(private val context: Context) {
             Log.w(TAG, "大盘转弱状态读取失败: ${e.message}")
         }
 
+        // 全市场合成态（上证+深证成指+科创50+创业板 加权投票）：系统性急杀(CRASH)时，
+        // 所有趋势跟随周期封禁（即便单板块指数未触发 RISK_OFF，也不追高接飞刀）
+        var broadCrash = false
+        try {
+            broadCrash = com.chin.stockanalysis.strategy.trade.MarketComposite.compositeRegime(db) ==
+                com.chin.stockanalysis.strategy.trade.MarketRegime.CRASH
+        } catch (_: Exception) {}
+
         // ── 宏观环境动态分析：板块偏好矩阵（顺风重仓 / 逆风规避）──
         // 聚合 大盘转弱 + 指数偏离回调 + 事件场景(战争/加息/油价→化工) + 全球市场(美股/韩股)
         // 产出的 sectorBias（产业主题→净偏好分）用于动态调整中/长线产业过滤：
@@ -332,6 +340,8 @@ class UnifiedStockClassifier(private val context: Context) {
                 for ((period, pipe) in pipelines) {
                     // 大盘转弱：趋势跟随周期（短）禁止选入（离场保护）
                     if (riskOff && pipe.mode == AnalysisMode.TREND_FOLLOW) continue
+                    // 全市场系统性急杀（合成态 CRASH）：同样封禁趋势跟随
+                    if (broadCrash && pipe.mode == AnalysisMode.TREND_FOLLOW) continue
                     // 板块指数偏离回调：板块涨幅远超大盘(均值回归风险) → 趋势跟随暂停追高（短）
                     if (pipe.mode == AnalysisMode.TREND_FOLLOW &&
                         riskControlTrend[stockIdx] == true) continue

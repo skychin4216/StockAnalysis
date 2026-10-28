@@ -39,6 +39,17 @@ object SimulatedPickEngine {
     private const val TAG = "SimulatedPickEngine"
     const val MAX_HOLD = 3            // 单账户最多持有只数
     const val MAX_HOLD_DAYS = 5       // 最多持有交易日
+
+    // ── 基金账户（FundQuant）专属规则（2026-10-27 用户口径）─────────────────
+    // 「基金只选最好的 3 只；已持 3 只时，除非新预期好很多否则不换仓；
+    //   基金是动态买卖，但不需要太频繁」
+    // 参考做法：Qlib `TopkDropoutStrategy`（TopK + 掉出榜才换）+ buffer 区间滞回，
+    // 避免"每天按排名重排"造成的无谓换手（换手成本吃掉超额收益）。
+    const val FUND_ACCOUNT = "FundQuant"
+    const val FUND_MAX_HOLD = 3           // 只留最好的 3 只
+    const val FUND_HOLD_DAYS = 20         // 持有 20 交易日才到期（原 5 日对基金太频繁）
+    const val FUND_MIN_HOLD_DAYS = 5      // 至少持 5 交易日才允许被换出
+    const val FUND_REPLACE_MARGIN = 0.30  // 新票得分要比持仓最弱高 30% 才换仓
     private const val SIM_QTY = 100   // 模拟买入股数（仅用于展示，非真实下单）
     private const val SIM_PREFIX = "SIMJSON::"
 
@@ -139,18 +150,69 @@ object SimulatedPickEngine {
         val db = StockDatabase.getInstance(ctx)
         val all = db.realPositionDao().getAllByAccount(accountId)
         val today = LocalDate.now()
+        val todayStr = today.format(DATE_FMT)
+        val isFund = accountId == FUND_ACCOUNT
+        val maxHold = if (isFund) FUND_MAX_HOLD else MAX_HOLD
         // 5 交易日窗口内出现过的代码（含仍持有 / 刚清仓）→ 不重复买入
-        val recentCodes = all.filter { tradingDaysBetween(parseDate(it.buyDate), today) <= MAX_HOLD_DAYS }
+        val dedupeDays = if (isFund) FUND_MIN_HOLD_DAYS else MAX_HOLD_DAYS
+        val recentCodes = all.filter { tradingDaysBetween(parseDate(it.buyDate), today) <= dedupeDays }
             .map { bare(it.stockCode) }.toSet()
         val activeCodes = all.filter { it.isActive }.map { bare(it.stockCode) }.toSet()
         val activeCount = all.count { it.isActive }
-        if (activeCount >= MAX_HOLD) {
-            Log.i(TAG, "💡 $accountId 已满仓($activeCount/${MAX_HOLD})，跳过本次精炼")
+        val ranked = candidates.filter { !recentCodes.contains(bare(it.code)) }
+            .sortedByDescending { it.score }
+        if (activeCount >= maxHold) {
+            // 2026-10-27：基金不做「满仓就跳过」，而是**滞回换仓**（用户：已持 3 只时
+            // 除非新预期好很多否则不换；基金动态买卖但不要太频繁）：
+            // 仅当「新票得分 > 持仓最弱得分 ×(1+30%)」且「最弱那只已持 ≥5 交易日」时换 1 只。
+            if (!isFund) {
+                Log.i(TAG, "💡 $accountId 已满仓($activeCount/$maxHold)，跳过本次精炼")
+                return@withContext
+            }
+            val best = ranked.firstOrNull()
+            if (best == null) {
+                Log.i(TAG, "💡 $accountId 已满仓，且无新候选可换")
+                return@withContext
+            }
+            val heldList = all.filter { it.isActive }
+                .mapNotNull { p -> parseSim(p.notes)?.let { p to it } }
+                .filter {
+                    tradingDaysBetween(parseDate(it.first.buyDate), today) >= FUND_MIN_HOLD_DAYS
+                }
+            val weakest = heldList.minByOrNull { it.second.score }
+            if (weakest == null) {
+                Log.i(TAG, "💡 $accountId 已满仓，持仓均未满 $FUND_MIN_HOLD_DAYS 交易日，不换仓（防频繁）")
+                return@withContext
+            }
+            val need = weakest.second.score * (1.0 + FUND_REPLACE_MARGIN)
+            if (best.score <= need) {
+                Log.i(TAG, "💡 $accountId 换仓不足：新票 ${best.name}(${best.score}) ≤ " +
+                    "最弱 ${weakest.first.stockName}(${weakest.second.score})×${1 + FUND_REPLACE_MARGIN}")
+                return@withContext
+            }
+            Log.i(TAG, "🔁 $accountId 基金换仓：卖 ${weakest.first.stockName}(${weakest.second.score}) " +
+                "→ 买 ${best.name}(${best.score})")
+            exitOne(
+                db, weakest.first, todayStr,
+                tradingDaysBetween(parseDate(weakest.first.buyDate), today), "换仓"
+            )
+            val swapEntry = if (best.price > 0) best.price else lastClose(db, best.code)
+            db.realPositionDao().insert(
+                RealPositionEntity(
+                    stockCode = best.code,
+                    stockName = best.name,
+                    quantity = SIM_QTY,
+                    avgBuyPrice = swapEntry,
+                    buyDate = todayStr,
+                    notes = packNotes(SimMeta(src = source, score = best.score, entry = swapEntry)),
+                    isActive = true,
+                    accountId = accountId
+                )
+            )
+            Log.i(TAG, "📥 $accountId 换仓买入 ${best.name}(${best.code}) 得分${best.score}")
             return@withContext
         }
-        val picks = candidates.filter { !recentCodes.contains(bare(it.code)) }
-            .sortedByDescending { it.score }
-            .take(MAX_HOLD - activeCount)
+        val picks = ranked.take(maxHold - activeCount)
         var added = 0
         for (p in picks) {
             val b = bare(p.code)
@@ -210,28 +272,50 @@ object SimulatedPickEngine {
             Log.i(TAG, "📥 apk 精选(推送) 写入 ${picks.size} 只，每只 ${qty} 股")
         }
 
-    /** 处理到期：持有 >5 交易日的模拟票自动清仓并记录 5 日涨跌 */
+    /** 按账户取「持有多少交易日算到期」：基金慢（20 日），其余 5 日。 */
+    private fun holdDaysOf(accountId: String): Int =
+        if (accountId == FUND_ACCOUNT) FUND_HOLD_DAYS else MAX_HOLD_DAYS
+
+    /**
+     * 单只模拟票清仓（到期 / 换仓共用）：记录 exit/pnl/5 日保本判定，并标记不活跃。
+     * 2026-10-27 抽出，供「到期清仓」与「基金换仓」两条路径共用同一套记账。
+     */
+    private suspend fun exitOne(
+        db: StockDatabase,
+        p: RealPositionEntity,
+        todayStr: String,
+        held: Int,
+        reason: String
+    ) {
+        val exit = if (p.currentPrice > 0) p.currentPrice else p.avgBuyPrice
+        val entry = p.avgBuyPrice
+        val pnl = if (entry > 0) (exit - entry) / entry * 100 else 0.0
+        // 选股成败（2026-10-12）：买入后 5 交易日最高价未触及买入价×(1+0.1%费) → 选股失败
+        val future = db.dailySnapshotDao().getByCodeAfter(p.stockCode, p.buyDate, 6).sortedBy { it.date }
+        val reached = PickEval.reachedBreakeven(entry, future, 5)
+        val meta = parseSim(p.notes)?.copy(exit = exit, pnl = pnl, exitDate = todayStr, reached5 = reached)
+            ?: SimMeta(src = "?", score = 0, entry = entry, exit = exit, pnl = pnl,
+                exitDate = todayStr, reached5 = reached)
+        db.realPositionDao().updatePosition(
+            p.id, p.quantity, p.avgBuyPrice, p.stockName, p.sector, packNotes(meta), p.isCore,
+            System.currentTimeMillis()
+        )
+        db.realPositionDao().markInactive(p.id)
+        Log.i(TAG, "🔚 ${p.accountId} ${p.stockName}(${p.stockCode}) 持有${held}日$reason " +
+            "${"%+.2f".format(pnl)}%")
+    }
+
+    /** 处理到期：持有 >5 交易日（基金 20 日）的模拟票自动清仓并记录涨跌 */
     suspend fun processExits(ctx: Context, accountId: String) = withContext(Dispatchers.IO) {
         val db = StockDatabase.getInstance(ctx)
         val today = LocalDate.now()
         val todayStr = today.format(DATE_FMT)
+        val maxDays = holdDaysOf(accountId)
         for (p in db.realPositionDao().getAllByAccount(accountId)) {
             if (!p.isActive || !isSim(p.notes)) continue
             val held = tradingDaysBetween(parseDate(p.buyDate), today)
-            if (held <= MAX_HOLD_DAYS) continue
-            val exit = if (p.currentPrice > 0) p.currentPrice else p.avgBuyPrice
-            val entry = p.avgBuyPrice
-            val pnl = if (entry > 0) (exit - entry) / entry * 100 else 0.0
-            // 选股成败（2026-10-12）：买入后 5 交易日最高价未触及买入价×(1+0.1%费) → 选股失败
-            val future = db.dailySnapshotDao().getByCodeAfter(p.stockCode, p.buyDate, 6).sortedBy { it.date }
-            val reached = PickEval.reachedBreakeven(entry, future, 5)
-            val meta = parseSim(p.notes)?.copy(exit = exit, pnl = pnl, exitDate = todayStr, reached5 = reached)
-                ?: SimMeta(src = "?", score = 0, entry = entry, exit = exit, pnl = pnl, exitDate = todayStr, reached5 = reached)
-            db.realPositionDao().updatePosition(
-                p.id, p.quantity, p.avgBuyPrice, p.stockName, p.sector, packNotes(meta), p.isCore, System.currentTimeMillis()
-            )
-            db.realPositionDao().markInactive(p.id)
-            Log.i(TAG, "🔚 $accountId ${p.stockName}(${p.stockCode}) 持有${held}日到期清仓 5日${"%+.2f".format(pnl)}%")
+            if (held <= maxDays) continue
+            exitOne(db, p, todayStr, held, "到期清仓")
         }
     }
 

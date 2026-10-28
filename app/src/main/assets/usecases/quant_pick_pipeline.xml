@@ -80,10 +80,35 @@
   </NodeList>
 
   <Links>
-    <Link from="n_pool" to="n_qp_vol" />
-    <Link from="n_qp_vol" to="n_qp_flow" />
-    <Link from="n_qp_flow" to="n_qp_herd" />
-    <Link from="n_qp_herd" to="n_qp_score" />
-    <Link from="n_qp_score" to="n_qp_orders" />
+    <Link>
+      <SourceNodeId>n_pool</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_qp_vol</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_qp_vol</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_qp_flow</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_qp_flow</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_qp_herd</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_qp_herd</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_qp_score</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_qp_score</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_qp_orders</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
   </Links>
 </DagPipeline>

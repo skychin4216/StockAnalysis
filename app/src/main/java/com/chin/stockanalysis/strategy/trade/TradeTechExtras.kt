@@ -57,15 +57,26 @@ object TradeTechExtras {
             // MACD(12,26,9)
             val macdText = macdTextOf(closes)
 
-            // RSI6（简单 SMA 式）
+            // RSI6（2026-10-28 统一口径：**Wilder 平滑**，与 vnpy ArrayManager.rsi /
+            // PC `smalltools/_indicators.py::rsi` 同一公式；原实现是 6 根累计涨跌比，
+            // 与专业口径差 1~2 个点，会让超卖判定在阈值附近抖动）
             var rsi = Double.NaN
             if (n >= 7) {
-                var up = 0.0; var dn = 0.0
-                for (i in n - 6 until n) {
+                val p = 6
+                var g = 0.0
+                var l = 0.0
+                for (i in 1..p) {
                     val d = closes[i] - closes[i - 1]
-                    if (d > 0) up += d else dn += -d
+                    if (d > 0) g += d else l += -d
                 }
-                rsi = if (up + dn > 0) up / (up + dn) * 100 else 50.0
+                g /= p
+                l /= p
+                for (i in p + 1 until n) {
+                    val d = closes[i] - closes[i - 1]
+                    g = (g * (p - 1) + maxOf(0.0, d)) / p
+                    l = (l * (p - 1) + maxOf(0.0, -d)) / p
+                }
+                rsi = if (l == 0.0) 100.0 else 100.0 - 100.0 / (1 + g / l)
             }
 
             // WR10：文档口径 越大越超卖 = (10日最高 - 今收) / (10日最高 - 10日最低) * 100

@@ -1,5 +1,6 @@
 package com.chin.stockanalysis.ui
 
+import android.app.AlertDialog
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
@@ -106,6 +107,8 @@ class WatchlistUnifiedFragment : Fragment() {
 
     private var lastLoadTime: Long = 0
     private var dataLoaded: Boolean = false
+    /** 自选页「＋」手动添加按钮（仅自选模式可见，2026-10-25） */
+    private var addBtn: TextView? = null
 
     /** 渲染代数：切换模式/过滤时递增，旧协程结果不再应用（避免串台覆盖） */
     private var displayGen = 0
@@ -230,6 +233,77 @@ class WatchlistUnifiedFragment : Fragment() {
         marketEnvJob?.cancel()
     }
 
+    /** 2026-10-25 用户需求：自选「＋」手动添加（用户搜索/口述的热门票 → source=manual）。 */
+    private fun showAddWatchlistDialog() {
+        val ctx = requireContext()
+        val input = EditText(ctx).apply {
+            hint = "输入代码（603171 / sh603171）"
+            setSingleLine()
+            setPadding(48, 32, 48, 32)
+        }
+        AlertDialog.Builder(ctx)
+            .setTitle("添加自选")
+            .setView(input)
+            .setPositiveButton("添加") { _, _ ->
+                val raw = input.text?.toString()?.trim().orEmpty()
+                if (raw.isNotBlank()) {
+                    val code = fullCodeOf(raw)
+                    viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                        try {
+                            val db = StockDatabase.getInstance(ctx)
+                            val names = runCatching {
+                                com.chin.stockanalysis.stock.database.StockNameResolver
+                                    .resolveBatch(ctx, listOf(code))
+                            }.getOrDefault(emptyMap())
+                            val name = names[code]?.takeIf { it.isNotBlank() } ?: raw
+                            val today = LocalDate.now().format(DATE_FMT)
+                            db.userWatchlistDao().insertAll(listOf(
+                                UserWatchlistEntity(
+                                    stockCode = code, stockName = name, source = "manual",
+                                    addedDate = today, buyPrice = 0.0, scoreAtAdd = 0,
+                                    status = "WATCHING", notes = "手动添加"
+                                )
+                            ))
+                            withContext(Dispatchers.Main) {
+                                Toast.makeText(ctx, "已加入自选：$name($code)", Toast.LENGTH_SHORT).show()
+                                lastLoadTime = 0L
+                                dataLoaded = false
+                                renderList()
+                            }
+                        } catch (e: Exception) {
+                            withContext(Dispatchers.Main) {
+                                Toast.makeText(ctx, "添加失败：${e.message}", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    /** 6 位裸代码 → sh/sz/bj 前缀（与 smalltools `full_code` 同口径）。 */
+    private fun fullCodeOf(raw: String): String {
+        val c = raw.trim()
+        if (c.startsWith("sh") || c.startsWith("sz") || c.startsWith("bj")) return c
+        if (c.length == 6 && c.all { it.isDigit() }) {
+            return when (c[0]) {
+                '5', '6' -> "sh$c"
+                '4', '8' -> "bj$c"
+                else -> "sz$c"
+            }
+        }
+        return c
+    }
+
+    /** 机器选股来源（短线/中线/长线/etf/auto_*）—— 只属于「AI精选」，不进「自选」。 */
+    private fun isMachineSource(s: String?): Boolean {
+        val v = (s ?: "").trim().lowercase()
+        return v.startsWith("auto_") || v == "shortterm" || v == "short_term" ||
+                v == "midterm" || v == "mid_term" || v == "longterm" ||
+                v == "long_term" || v == "etf"
+    }
+
     private fun buildUI() {
         // ── 切换按钮行 (3 个按钮) ──
         val toggleRow = LinearLayout(requireContext()).apply {
@@ -280,6 +354,18 @@ class WatchlistUnifiedFragment : Fragment() {
         toggleInner.addView(aiSelectBtn)
         toggleInner.addView(candidateBtn)
         toggleRow.addView(toggleInner)
+
+        // 2026-10-25 用户需求：自选 = 用户搜索/口述的热门票 → 提供「＋」手动添加入口（source=manual）
+        addBtn = TextView(requireContext()).apply {
+            text = "＋"
+            textSize = 16f
+            setTextColor(Color.parseColor("#1565C0"))
+            gravity = Gravity.CENTER
+            isClickable = true
+            setPadding(24, 6, 24, 6)
+            setOnClickListener { showAddWatchlistDialog() }
+        }
+        toggleRow.addView(addBtn)
         rootLayout.addView(toggleRow)
 
         // ── 来源过滤行（自选模式下可见）──
@@ -427,6 +513,8 @@ class WatchlistUnifiedFragment : Fragment() {
         mainBoardRow.visibility = if (currentMode == ViewMode.CANDIDATE) View.VISIBLE else View.GONE
         // 来源过滤（周期分组）仅在 AI 精选模式可见；自选为纯平面清单（2026-10-23 交换）
         (sourceFilterRow.parent as? View)?.visibility = if (currentMode == ViewMode.AI && availableSources.size > 1) View.VISIBLE else View.GONE
+        // 「＋」手动添加按钮仅自选模式可见（2026-10-25）
+        addBtn?.visibility = if (currentMode == ViewMode.WATCHLIST) View.VISIBLE else View.GONE
         // 状态栏始终可见
         statusRow.visibility = View.VISIBLE
     }
@@ -451,8 +539,9 @@ class WatchlistUnifiedFragment : Fragment() {
             try {
                 val db = StockDatabase.getInstance(requireContext())
 
-                // 加载自选
-                watchlistData = db.userWatchlistDao().getAll()
+                // 加载自选（2026-10-25 用户语义：自选 = 用户手动添加/口述的热门票；
+                // 量化选股产出统一归「AI精选」，不再混进自选，避免两处内容重复且无法区分）
+                watchlistData = db.userWatchlistDao().getAll().filter { !isMachineSource(it.source) }
 
                 // 加载 AI 精选（近 5 天；空则回退到最近一个交易日批次，避免长假/非交易日整页空白）
                 val minDate = LocalDate.now().minusDays(5).format(DATE_FMT)

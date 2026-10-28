@@ -274,7 +274,8 @@ class Responder:
                               "共 %d 个文件（XLSX×1 + 长图×%d），%.0f KB\n"
                               "请在 APK「股票」Tab 点击下载，点图可缩放。" %
                               (len(files), len(files) - 1, up_kb),
-                              {}, kind="candidates", payload={"files": files})
+                              {}, kind="candidates", payload={"files": files},
+                              force=True)   # 用户主动请求 → 不受 17:00~08:00 静默限制
             except Exception as e:  # noqa: BLE001
                 _log("   ↳ 中继回传失败: %s" % e)
             self.svc.reply_msg(msg_id,
@@ -557,7 +558,8 @@ class Responder:
                     cfg = {}
                 PC.relay_push("【回溯拟合】选股参数已更新", summary, cfg,
                               kind="candidates",
-                              payload={"type": "selffit", "window_bars": bars, "iters": iters})
+                              payload={"type": "selffit", "window_bars": bars, "iters": iters},
+                              force=True)   # 用户主动请求 → 不受静默限制
                 _log("   ↳ selffit 结果已 relay 推送 APK")
             except Exception as e:  # noqa: BLE001
                 _log("   ↳ selffit relay 推送失败: %s" % e)

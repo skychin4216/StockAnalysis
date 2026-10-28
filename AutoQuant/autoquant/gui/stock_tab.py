@@ -445,6 +445,8 @@ class StockTab(QWidget):
         inner.addTab(self._build_pool_tab(), "🏆 龙头/自选")
         inner.addTab(self._build_pattern_tab(), "🧭 形态图谱")
         inner.addTab(self._build_market_tab(), "🌐 市场图")
+        # 2026-10-25 用户需求：热力图与 K线趋势/趋势图并行（APK 同口径迁移）
+        inner.addTab(self._build_heatmap_tab(), "🔥 热力图（板块活跃度）")
         layout.addWidget(inner, 1)
 
         hint = QLabel("双击任一行打开该股 K线全景图（蜡烛+MA5/10/20+量+MACD+RSI+OBV+SAR）。"
@@ -743,6 +745,92 @@ class StockTab(QWidget):
                         item.setForeground(QColor("#9aa0a6"))
                 self.pattern_table.setItem(i, col, item)
             self._pattern_shown.append((sym, name, None))
+
+    # ── 子页5：板块资金活跃度热力图（2026-10-25，与 APK 热力图同口径） ──
+    def _build_heatmap_tab(self):
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        self.heat_fig = Figure(figsize=(9.5, 5.6), facecolor="#1e1e1e")
+        self.heat_canvas = FigureCanvas(self.heat_fig)
+
+        row = QHBoxLayout()
+        self.heat_btn = QPushButton("🔥 刷新热力图")
+        self.heat_btn.clicked.connect(self._refresh_heatmap)
+        row.addWidget(self.heat_btn)
+        row.addWidget(QLabel("回看天数:"))
+        self.heat_days = QComboBox()
+        self.heat_days.addItems(["10", "20", "30"])
+        self.heat_days.currentTextChanged.connect(lambda _t: self._refresh_heatmap())
+        row.addWidget(self.heat_days)
+        self.heat_status = QLabel("未加载")
+        self.heat_status.setStyleSheet("color:#9aa0a6;")
+        row.addWidget(self.heat_status)
+        row.addStretch()
+        lay.addLayout(row)
+        lay.addWidget(self.heat_canvas, 1)
+        return w
+
+    def _refresh_heatmap(self):
+        days = int(self.heat_days.currentText())
+
+        def job():
+            import _sector_heatmap as SH          # noqa: PLC0415
+            members = SH.sector_members()
+            out = []
+            for sec, m in members.items():
+                ds, chg, amt = SH.board_daily(sec, m, days)
+                if len(chg) < max(5, days // 2):
+                    continue
+                out.append((sec, ds, SH.activity(chg, amt)))
+            if not out:
+                return None
+            n = min(len(x[2]) for x in out)
+            out = [(s, d[-n:], a[-n:]) for s, d, a in out]
+            out.sort(key=lambda x: x[2][-1], reverse=True)
+            return out, days
+
+        def on_done(res):
+            self._idle(self.heat_btn)
+            if not res:
+                self.heat_status.setText("板块数据不足（需 kline_store 有成分股日K）")
+                return
+            rows, ds = res
+            try:
+                self._draw_heatmap(rows)          # 绘图留主线程
+                self.heat_status.setText(
+                    "✅ %d 个板块 · 最近 %d 日（红=资金活跃 / 绿=冷清）" % (len(rows), ds))
+            except Exception as e:                # noqa: BLE001
+                self.heat_status.setText("❌ 绘图失败: %s" % e)
+
+        def on_fail(msg):
+            self._idle(self.heat_btn)
+            self.heat_status.setText("❌ 热力图失败: " + msg)
+
+        self._start_bg(job, on_done, on_fail,
+                       self.heat_btn, self.heat_status, "计算板块活跃度中")
+
+    def _draw_heatmap(self, rows):
+        import numpy as np                        # noqa: PLC0415
+        fig = self.heat_fig
+        fig.clear()
+        ax = fig.add_subplot(111)
+        ax.set_facecolor("#1e1e1e")
+        names = [r[0] for r in rows]
+        dates = rows[0][1]
+        mat = np.array([r[2] for r in rows], dtype=float)
+        im = ax.imshow(mat, aspect="auto", cmap="RdBu_r", vmin=-60, vmax=60)
+        ax.set_yticks(range(len(names)))
+        ax.set_yticklabels(names, fontsize=7, color="#dddddd")
+        step = max(1, len(dates) // 8)
+        ax.set_xticks(range(0, len(dates), step))
+        ax.set_xticklabels([dates[i][5:] for i in range(0, len(dates), step)],
+                           rotation=45, fontsize=7, color="#dddddd")
+        ax.set_title("板块资金活跃度（0.6×量能偏离 + 0.4×涨幅强度，0 轴=常态）",
+                     fontsize=9, color="#ffffff")
+        cb = fig.colorbar(im, ax=ax, fraction=0.03, pad=0.01)
+        cb.ax.tick_params(labelsize=7, colors="#dddddd")
+        fig.tight_layout()
+        self.heat_canvas.draw_idle()
 
     # ── 子页4：市场图（候选池涨跌家数宽度 + 强势占比） ──
     def _build_market_tab(self):

@@ -773,6 +773,32 @@ object NodeRegistry {
         register("swing_bottom_load") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SwingBottomLoadNode() }
         register("swing_bottom_compute") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SwingBottomComputeNode() }
         register("swing_bottom_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SwingBottomOutputNode() }
+    // 高股息周期股埋伏（2026-10-27）：读 PC 同步的 data/_dividend_watch.json 缓存展示
+    register("dividend_scan") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.DividendScanNode() }
+    register("dividend_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.DividendOutputNode() }
+
+        // ══════════ 九转 + 大盘闸（nine_turn_pipeline.xml，2026-10-25；exe/apk 共用）═══════════
+        // 统计依据：TD9 基础 T+5 胜率 53.1%，但指数 MA20 上方 44.6%/-0.41%（负期望）→
+        // requireBelowMa20=true 硬拦；当日跌>2% 盈亏比仅 0.75 → maxDayDrop 排除自由落体。
+        // 详见 docs/经验笔记.md 第七节 / smalltools/_nine_turn.py。
+        register("nine_turn_scan") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.NineTurnScanNode(
+                minTd = config["minTd"]?.toIntOrNull() ?: 9,
+                topN = config["topN"]?.toIntOrNull() ?: 6,
+                indexCode = config["indexCode"] ?: "sh000001",
+                requireBelowMa20 = (config["requireBelowMa20"] ?: "true").lowercase() != "false",
+                maxDayDrop = config["maxDayDrop"]?.toDoubleOrNull() ?: -3.5,
+                indexTdBonus = config["indexTdBonus"]?.toIntOrNull() ?: 7
+            )
+        }
+
+        // ══════════ 启动前扫描 + 暴跌后龙头恢复（pre_launch/crash_recovery；PC 预计算 JSON 镜像，APK 展示）═══════════
+        register("pre_launch_load") { _, _ -> PreLaunchLoadNode() }
+        register("pre_launch_compute") { _, _ -> PreLaunchComputeNode() }
+        register("pre_launch_output") { _, _ -> PreLaunchOutputNode() }
+        register("crash_recovery_load") { _, _ -> CrashRecoveryLoadNode() }
+        register("crash_recovery_compute") { _, _ -> CrashRecoveryComputeNode() }
+        register("crash_recovery_output") { _, _ -> CrashRecoveryOutputNode() }
 
         register("holding_diagnostic") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HoldingDiagnosticNode() }
         register("holding_prediction") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HoldingPredictionNode() }
@@ -871,11 +897,13 @@ object NodeRegistry {
         }
         register("etf_exit_policy") { _, config ->
             com.chin.stockanalysis.strategy.topology.nodes.EtfExitPolicyNode(
-                tp = config["tp"]?.toDoubleOrNull() ?: 2.0,
-                sl = config["sl"]?.toDoubleOrNull() ?: -6.0,
+                tp = config["tp"]?.toDoubleOrNull() ?: 6.0,
+                sl = config["sl"]?.toDoubleOrNull() ?: -3.0,
                 hold = config["hold"]?.toIntOrNull() ?: 30,
-                topApproach = config["topApproach"]?.toIntOrNull() ?: 8,
-                topWatch = config["topWatch"]?.toIntOrNull() ?: 12,
+                topApproach = config["topApproach"]?.toIntOrNull() ?: 3,
+                topWatch = config["topWatch"]?.toIntOrNull() ?: 5,
+                // 2026-10-27：minScore 必须显式透传，否则 XML 里的质量分门槛在 APK 端静默失效
+                minScore = config["minScore"]?.toDoubleOrNull() ?: 55.0,
                 strategyText = config["strategyText"] ?: ""
             )
         }

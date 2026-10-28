@@ -66,7 +66,7 @@ def main():
         sys.exit(1)
 
     body = open(path, "rb").read()
-    key = cfg.get("db_key") or "stockanalysis/db/market_data.db"
+    key = cfg.get("db_key") or "stockanalysis/db/kline_store.db"
     key = key.lstrip("/")
     headers = {"content-type": "application/octet-stream"}
     status, _, resp = request(

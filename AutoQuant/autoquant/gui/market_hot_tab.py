@@ -8,6 +8,7 @@
 
 无 GUI 依赖外部时数据层独立（autoquant/stock 板块），纯 requests 直连，失败友好提示。
 """
+import json
 import os
 import threading
 import time
@@ -71,16 +72,100 @@ def _fetch_board(fs: str, fields: str, pz: int = 60) -> list:
     return []
 
 
+# ── 新浪板块源（2026-10-27 新增：本机东财 clist 全域名被拒，新浪仍稳定）──
+_SINA_HY = "https://vip.stock.finance.sina.com.cn/q/view/newSinaHy.php"
+_SINA_LIST = ("https://vip.stock.finance.sina.com.cn/quotes_service/api/"
+              "json_v2.php/Market_Center.getHQNodeData")
+_SINA_HEADERS = {"User-Agent": _HEADERS["User-Agent"],
+                 "Referer": "https://finance.sina.com.cn/"}
+
+
+def _sina_get(url, params=None):
+    return requests.get(url, params=params, headers=_SINA_HEADERS,
+                        timeout=_TIMEOUT, proxies={"http": None, "https": None})
+
+
+def fetch_board_list_sina() -> list:
+    """新浪行业板块榜（含涨跌幅、家数、领涨股）。
+
+    newSinaHy 返回 `var S_Finance_bankuai_sinaindustry = {...}`，
+    每项字段序：node,名称,家数,均价,涨跌额,涨跌幅,成交量,成交额,
+               领涨代码,领涨涨幅,领涨涨跌额,领涨股名称
+    """
+    txt = _sina_get(_SINA_HY).text
+    i, j = txt.find("{"), txt.rfind("}")
+    if i < 0 or j <= i:
+        raise RuntimeError("新浪板块列表格式异常")
+    raw = json.loads(txt[i:j + 1])
+    rows = []
+    for node, v in raw.items():
+        p = str(v).split(",")
+        if len(p) < 6:
+            continue
+        try:
+            rows.append({"code": node, "name": p[1], "pct": float(p[5]),
+                         "turn": None, "net": None, "up": None, "down": None,
+                         "leader": p[12] if len(p) > 12 else "-",
+                         "count": int(p[2]) if p[2].isdigit() else None})
+        except (IndexError, ValueError):
+            continue
+    rows.sort(key=lambda x: x["pct"], reverse=True)
+    return rows
+
+
+def fetch_board_stocks_sina(node: str, pz: int = 30) -> list:
+    """新浪板块成分股（node 形如 new_blhy / hangye_ZA01）。"""
+    params = {"page": 1, "num": pz, "sort": "changepercent", "asc": 0,
+              "node": node, "symbol": "", "_s_r_a": "page"}
+    txt = _sina_get(_SINA_LIST, params).text.strip()
+    if not txt.startswith("["):
+        return []
+    arr = json.loads(txt)
+    out = []
+    for x in arr:
+        try:
+            out.append({"name": x.get("name") or "-",
+                        "code": x.get("symbol") or "-",
+                        "price": float(x.get("trade") or 0),
+                        "pct": float(x.get("changepercent") or 0),
+                        "turn": float(x.get("turnoverratio") or 0),
+                        "net": None, "net_pct": None})
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def _norm_em_board(r):
+    return {"code": r.get("f12") or "-", "name": r.get("f14") or "-",
+            "pct": _num(r, "f3"), "turn": _num(r, "f8"), "net": _num(r, "f62"),
+            "up": r.get("f104"), "down": r.get("f105"), "leader": r.get("f128") or "-"}
+
+
+def _norm_em_stock(r):
+    return {"name": r.get("f14") or "-", "code": r.get("f12") or "-",
+            "price": _num(r, "f2"), "pct": _num(r, "f3"), "turn": _num(r, "f8"),
+            "net": _num(r, "f62"), "net_pct": _num(r, "f184")}
+
+
 def fetch_board_list(concept: bool) -> list:
-    """行业/概念板块实时榜。概念=t:3，行业=t:2。"""
+    """板块榜：行业走新浪（稳定），概念仅有东财源。返回统一 dict 结构。"""
+    if not concept:
+        try:
+            rows = fetch_board_list_sina()
+            if rows:
+                return rows
+        except Exception:  # noqa: BLE001
+            pass
     fs = "m:90+t:3+f:!50" if concept else "m:90+t:2+f:!50"
-    return _fetch_board(fs, ",".join(BOARD_FIELDS))
+    return [_norm_em_board(r) for r in _fetch_board(fs, ",".join(BOARD_FIELDS))]
 
 
 def fetch_board_stocks(board_code: str, pz: int = 30) -> list:
-    """板块成分股榜（b:BKxxxx，f3 涨跌幅排序 Top）。"""
+    """板块成分股：新浪 node（new_*/hangye_*）走新浪，其余按东财 BK 代码。"""
+    if board_code.startswith(("new_", "hangye")):
+        return fetch_board_stocks_sina(board_code, pz)
     fs = "b:%s+f:!50" % board_code
-    return _fetch_board(fs, ",".join(STOCK_FIELDS), pz=pz)
+    return [_norm_em_stock(r) for r in _fetch_board(fs, ",".join(STOCK_FIELDS), pz=pz)]
 
 
 def _num(row, key, default=None):
@@ -205,8 +290,11 @@ class MarketHotTab(QWidget):
 
     def _on_error(self, msg):
         self.refresh_btn.setEnabled(True)
-        self.status.setText("状态: ⚠ 获取失败")
-        self._msg("获取板块行情失败", msg)
+        # 2026-10-26：启动时的自动刷新失败**不再弹模态框**（会挡住主界面，且 APK 的
+        # 热门行情页失败只显示状态条）。改为状态栏提示 + 悬浮显示原因，手动点刷新可重试。
+        brief = str(msg).strip().splitlines()[0][:80] if str(msg).strip() else "未知原因"
+        self.status.setText("状态: ⚠ 获取失败（%s）· 可点「🔄 刷新」重试" % brief)
+        self.status.setToolTip(str(msg)[-800:])
 
     def _msg(self, title, detail):
         QMessageBox.warning(self, title, str(detail)[-400:] +
@@ -217,14 +305,14 @@ class MarketHotTab(QWidget):
         t = self.board_table
         t.setRowCount(0)
         for r in rows:
-            name = r.get("f14") or "-"
-            code = r.get("f12") or "-"
-            pct = _num(r, "f3")
-            turn = _num(r, "f8")
-            net = _num(r, "f62")
-            up = r.get("f104")
-            down = r.get("f105")
-            leader = r.get("f128") or "-"
+            name = r.get("name") or "-"
+            code = r.get("code") or "-"
+            pct = r.get("pct")
+            turn = r.get("turn")
+            net = r.get("net")
+            up = r.get("up")
+            down = r.get("down")
+            leader = r.get("leader") or "-"
             if code == "-" or name == "-":
                 continue
             i = t.rowCount()
@@ -267,13 +355,13 @@ class MarketHotTab(QWidget):
         t = self.stock_table
         t.setRowCount(0)
         for r in rows:
-            name = r.get("f14") or "-"
-            code = r.get("f12") or "-"
-            price = _num(r, "f2")
-            pct = _num(r, "f3")
-            turn = _num(r, "f8")
-            net = _num(r, "f62")
-            ratio = _num(r, "f184")
+            name = r.get("name") or "-"
+            code = r.get("code") or "-"
+            price = r.get("price")
+            pct = r.get("pct")
+            turn = r.get("turn")
+            net = r.get("net")
+            ratio = r.get("net_pct")
             if code == "-":
                 continue
             i = t.rowCount()

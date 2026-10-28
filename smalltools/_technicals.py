@@ -184,21 +184,11 @@ def analyze(snaps, max_bars=260):
                        "cross": cross, "bull": hist > 0}
     except Exception:
         out["macd"] = {}
-    # RSI(14, Wilder)
+    # RSI(14) —— 2026-10-28 统一口径：委托 `_indicators.rsi`（= vnpy ArrayManager.rsi 公式），
+    # 不再在本文件维护第二份实现（旧版虽也是 Wilder，但初始化/边界处理与 vnpy 不完全一致）
     try:
-        n = 14
-        gains, losses = [], []
-        for i in range(1, len(closes)):
-            chg = closes[i] - closes[i - 1]
-            gains.append(max(chg, 0))
-            losses.append(max(-chg, 0))
-        g = sum(gains[:n]) / n
-        l = sum(losses[:n]) / n
-        for i in range(n, len(gains)):
-            g = (g * (n - 1) + gains[i]) / n
-            l = (l * (n - 1) + losses[i]) / n
-        rsi = 100.0 if l == 0 else 100 - 100 / (1 + g / l) if l > 0 else 50.0
-        out["rsi"] = round(rsi, 1)
+        from _indicators import rsi as _rsi_unified
+        out["rsi"] = round(_rsi_unified(closes, 14)[-1], 1)
     except Exception:
         out["rsi"] = None
     # KDJ(9,3,3)

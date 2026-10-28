@@ -118,7 +118,25 @@ class SectorFlowHeatmapFragment : Fragment() {
     // ══════════════════ 数据装配 ══════════════════
 
     private fun loadData() {
+        // ① 先读磁盘缓存（2026-10-25 新增，kline 同思路）：有缓存立刻渲染，避免每次进页面都
+        //    重新扫 60 个交易日 × 几十个板块的 sector_daily_record（用户反馈"加载很久"）。
+        val cached = readCache()
+        if (cached != null) {
+            status("⚡ 缓存 · ${cached.second}")
+            webView?.evaluateJavascript("renderHeatmap(${JSONObject.quote(cached.first)})", null)
+        } else {
+            status("正在读取板块资金流…（首次需扫描 60 个交易日板块记录，之后秒开）")
+        }
         viewLifecycleOwner.lifecycleScope.launch {
+            // ② 数据指纹（最新几个交易日 + 总行数）：没变就直接用缓存，不再重建
+            val fp = withContext(Dispatchers.IO) {
+                try { fingerprint() } catch (e: Exception) { Log.w(TAG, "指纹计算失败", e); "" }
+            }
+            if (cached != null && fp.isNotEmpty() && fp == cachedFp) {
+                Log.i(TAG, "热力图缓存命中（fp=$fp），跳过重建")
+                return@launch
+            }
+            if (cached != null) status("板块数据已更新，后台重建热力图…")
             val payload = withContext(Dispatchers.IO) {
                 try {
                     buildPayload()
@@ -129,13 +147,71 @@ class SectorFlowHeatmapFragment : Fragment() {
             }
             if (!isAdded) return@launch
             if (payload == null) {
-                status("⚠️ 板块数据读取失败（可稍后重试）")
+                if (cached == null) status("⚠️ 板块数据读取失败（可稍后重试）")
                 return@launch
             }
             val (json, summary) = payload
             status(summary)
             webView?.evaluateJavascript("renderHeatmap(${JSONObject.quote(json)})", null)
+            // ③ 落盘缓存（含指纹），下次进页面直接命中
+            withContext(Dispatchers.IO) { writeCache(fp, json, summary) }
         }
+    }
+
+    // ══════════════════ 磁盘缓存（filesDir/sector_flow_heatmap.json）══════════════════
+    //
+    // 为什么需要：板块日记录（sector_daily_record）每天收盘写入，60 日 × 几十个板块，
+    // 每次进「热力图」都要全表扫一遍 → 首屏长时间停在「正在读取板块资金流…」。
+    // 现改为：先把上次算好的 payload 秒渲染，再用「最新交易日 + 总行数」指纹判断是否需要重建。
+    // 数据每天只变一次（收盘写入），因此正常情况下一天最多重建一次。
+
+    /** 缓存里的数据指纹（最近几个交易日 + 总行数；任一变化即视为数据已更新） */
+    private var cachedFp: String = ""
+
+    private fun cacheFile(): java.io.File =
+        java.io.File(requireContext().filesDir, "sector_flow_heatmap.json")
+
+    /** 读缓存 → (payloadJson, summary)；无缓存/损坏返回 null（同时把指纹带回 cachedFp） */
+    private fun readCache(): Pair<String, String>? {
+        return try {
+            val f = cacheFile()
+            if (!f.exists() || f.length() < 32) return null
+            val o = JSONObject(f.readText())
+            val json = o.optString("json")
+            if (json.isBlank()) return null
+            cachedFp = o.optString("fp")
+            val ts = o.optLong("ts", 0L)
+            val when_ = if (ts > 0) java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
+                .format(java.util.Date(ts)) else ""
+            val sum = o.optString("summary")
+            json to (if (when_.isEmpty()) sum else "$when_ · $sum")
+        } catch (e: Exception) {
+            Log.w(TAG, "热力图缓存读取失败（忽略）: ${e.message}")
+            null
+        }
+    }
+
+    private fun writeCache(fp: String, json: String, summary: String) {
+        try {
+            val o = JSONObject().apply {
+                put("ts", System.currentTimeMillis())
+                put("fp", fp)
+                put("summary", summary)
+                put("json", json)
+            }
+            cacheFile().writeText(o.toString())
+        } catch (e: Exception) {
+            Log.w(TAG, "热力图缓存写入失败（忽略）: ${e.message}")
+        }
+    }
+
+    /** 数据指纹 = 最近 3 个交易日 + 总行数（轻量查询，不扫明细） */
+    private suspend fun fingerprint(): String {
+        val dao = StockDatabase.getInstance(requireContext()).sectorDailyRecordDao()
+        val ds = dao.getAvailableDates(3)
+        if (ds.isEmpty()) return "empty"
+        val cnt = try { dao.countAll() } catch (_: Exception) { 0 }
+        return ds.joinToString(",") + "#" + cnt
     }
 
     /**

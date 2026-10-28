@@ -73,7 +73,18 @@ class CloudSyncManager(private val context: Context) {
         val focusKey: String,
         val quantKey: String,
         val sectorFlowKey: String,
-        val downStreakKey: String
+        val downStreakKey: String,
+        val dipUniverseKey: String,
+        /** 2026-10-27 复盘包（PC `_review_bundle.py` 生成，供工作台「📝 复盘」页渲染） */
+        val reviewKey: String,
+        /** 2026-10-27 高股息扫描结果（PC `_dividend_watch.py --upload`，供「股息」页渲染） */
+        val dividendKey: String,
+        /** 2026-10-27 复盘历史（PC 近 10 天合并包，供「📝 复盘 → ⟳ 刷新」看历史推送） */
+        val reviewHistoryKey: String,
+        /** 2026-10-27 APK 自算高股息结果上行（「股息 → ☁ 云同步」上传给 PC） */
+        val dividendApkKey: String,
+        /** 2026-10-28 持仓分红操盘卡（PC `_dividend_hold.py --upload`） */
+        val dividendHoldKey: String
     )
 
     /** 读取 cloud_sync 配置 */
@@ -85,12 +96,24 @@ class CloudSyncManager(private val context: Context) {
         secretKey = DataConfig.get("cloud_sync.secret_key"),
         prefix = DataConfig.get("cloud_sync.prefix", "stockanalysis/phone"),
         paramsKey = DataConfig.get("cloud_sync.params_key", "stockanalysis/params/backtest_params.json"),
-        dbKey = DataConfig.get("cloud_sync.db_key", "stockanalysis/db/market_data.db"),
+        dbKey = DataConfig.get("cloud_sync.db_key", "stockanalysis/db/kline_store.db"),
         candidatesKey = DataConfig.get("cloud_sync.candidates_key", "stockanalysis/quant/candidates.json"),
         focusKey = DataConfig.get("cloud_sync.focus_key", "stockanalysis/focus/user_focus_sectors.json"),
         quantKey = DataConfig.get("cloud_sync.quant_key", "stockanalysis/quant/quant_holdings.json"),
         sectorFlowKey = DataConfig.get("cloud_sync.sector_flow_key", "stockanalysis/quant/sector_flow_daily.json"),
-        downStreakKey = DataConfig.get("cloud_sync.down_streak_key", "stockanalysis/quant/_down_streak_picks.json")
+        downStreakKey = DataConfig.get("cloud_sync.down_streak_key", "stockanalysis/quant/_down_streak_picks.json"),
+        dipUniverseKey = DataConfig.get("cloud_sync.dip_universe_key", "dip_universe_cache.json"),
+        reviewKey = DataConfig.get("cloud_sync.review_key", "stockanalysis/quant/review_latest.json"),
+        dividendKey = DataConfig.get("cloud_sync.dividend_key", "stockanalysis/quant/dividend_watch.json"),
+        reviewHistoryKey = DataConfig.get(
+            "cloud_sync.review_history_key", "stockanalysis/quant/review_history.json"
+        ),
+        dividendApkKey = DataConfig.get(
+            "cloud_sync.dividend_apk_key", "stockanalysis/quant/dividend_apk.json"
+        ),
+        dividendHoldKey = DataConfig.get(
+            "cloud_sync.dividend_hold_key", "stockanalysis/quant/dividend_hold.json"
+        )
     )
 
     fun isConfigured(cfg: CloudConfig): Boolean =
@@ -441,8 +464,8 @@ class CloudSyncManager(private val context: Context) {
                         onStatus("行情库文件异常（过小）")
                         return@withContext Result.failure(RuntimeException("行情库文件异常（过小 ${bytes.size} B）"))
                     }
-                    // 落盘
-                    val file = java.io.File(context.filesDir, "market_db_cloud.db")
+                    // 落盘（盘后同步的 K 线库：与 PC 端 kline_store 同命名，保持 SQLite 格式）
+                    val file = java.io.File(context.filesDir, "kline_store.db")
                     file.writeBytes(bytes)
 
                     // 导入 Room daily_snapshot
@@ -517,6 +540,209 @@ class CloudSyncManager(private val context: Context) {
             }
         }
 
+    // ═══════════════════════════════════════════════════════════
+    // 4b. 复盘包：PC `_review_bundle.py` 生成的 review_latest.json（2026-10-27）
+    // ═══════════════════════════════════════════════════════════
+
+    /** 从 COS 下载复盘包（review_key），落盘 review_latest.json 并返回 JSON 文本。 */
+    suspend fun downloadReview(cfg: CloudConfig, onStatus: (String) -> Unit = {}): Result<String> =
+        withContext(Dispatchers.IO) {
+            if (cfg.bucket.isBlank() || cfg.reviewKey.isBlank()) {
+                return@withContext Result.failure(IllegalStateException("复盘包未配置（bucket/review_key 缺失）"))
+            }
+            onStatus("正在下载复盘包…")
+            try {
+                val key = cfg.reviewKey.lstripSlash()
+                val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
+                val url = "https://$host/$key"
+                val now = System.currentTimeMillis() / 1000
+                val auth = CosSigner.sign(
+                    secretId = cfg.secretId,
+                    secretKey = cfg.secretKey,
+                    method = "get",
+                    uriPathname = "/$key",
+                    httpParameters = emptyMap(),
+                    httpHeaders = mapOf("host" to host),
+                    startTime = now,
+                    endTime = now + 600
+                )
+                val request = Request.Builder()
+                    .url(url)
+                    .get()
+                    .header("Authorization", auth)
+                    .header("Host", host)
+                    .build()
+                client.newCall(request).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        onStatus("复盘包下载失败: HTTP ${resp.code}")
+                        return@withContext Result.failure(RuntimeException("下载复盘包失败 HTTP ${resp.code}"))
+                    }
+                    val jsonText = resp.body?.string() ?: ""
+                    if (jsonText.isBlank()) {
+                        return@withContext Result.failure(RuntimeException("复盘包为空"))
+                    }
+                    java.io.File(context.filesDir, "review_latest.json").writeText(jsonText)
+                    onStatus("复盘包下载成功 ✓")
+                    Result.success(jsonText)
+                }
+            } catch (e: Exception) {
+                onStatus("复盘包下载失败: ${e.message}")
+                Result.failure(e)
+            }
+        }
+
+    /**
+     * 通用 JSON 下载（2026-10-27）：签名 GET → 落盘 `filesDir/<fileName>`。
+     *
+     * 复盘历史「⟳ 刷新」要展示「APK 自算 + PC 历史推送」，历史包由 PC
+     * `_review_bundle.py` 每天归档并合并成近 10 天的 review_history.json。
+     */
+    suspend fun downloadJsonTo(
+        cfg: CloudConfig,
+        key: String,
+        fileName: String,
+        label: String,
+        onStatus: (String) -> Unit = {}
+    ): Result<String> = withContext(Dispatchers.IO) {
+        if (cfg.bucket.isBlank() || key.isBlank()) {
+            return@withContext Result.failure(
+                IllegalStateException("$label 未配置（bucket/key 缺失）"))
+        }
+        onStatus("正在下载$label…")
+        try {
+            val k = key.lstripSlash()
+            val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
+            val now = System.currentTimeMillis() / 1000
+            val auth = CosSigner.sign(
+                secretId = cfg.secretId,
+                secretKey = cfg.secretKey,
+                method = "get",
+                uriPathname = "/$k",
+                httpParameters = emptyMap(),
+                httpHeaders = mapOf("host" to host),
+                startTime = now,
+                endTime = now + 600
+            )
+            val request = Request.Builder()
+                .url("https://$host/$k")
+                .get()
+                .header("Authorization", auth)
+                .header("Host", host)
+                .build()
+            client.newCall(request).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    onStatus("$label 下载失败: HTTP ${resp.code}")
+                    return@withContext Result.failure(
+                        RuntimeException("$label 下载失败 HTTP ${resp.code}"))
+                }
+                val text = resp.body?.string() ?: ""
+                if (text.isBlank()) {
+                    return@withContext Result.failure(RuntimeException("$label 为空"))
+                }
+                java.io.File(context.filesDir, fileName).writeText(text)
+                onStatus("$label 下载成功 ✓")
+                Result.success(text)
+            }
+        } catch (e: Exception) {
+            onStatus("$label 下载失败: ${e.message}")
+            Result.failure(e)
+        }
+    }
+
+    /** 复盘历史包（PC 近 10 天合并）→ filesDir/review_history.json */
+    suspend fun downloadReviewHistory(
+        cfg: CloudConfig,
+        onStatus: (String) -> Unit = {}
+    ): Result<String> =
+        downloadJsonTo(cfg, cfg.reviewHistoryKey, "review_history.json", "复盘历史", onStatus)
+
+    /** 通用小 JSON 上传（官方 SDK，带 Content-Type: application/json）。 */
+    suspend fun uploadJsonTo(
+        cfg: CloudConfig,
+        key: String,
+        jsonText: String,
+        label: String,
+        onStatus: (String) -> Unit = {}
+    ): Result<String> = withContext(Dispatchers.IO) {
+        if (!isConfigured(cfg) || key.isBlank()) {
+            return@withContext Result.failure(
+                IllegalStateException("云端未配置（bucket/密钥/key 缺失）"))
+        }
+        val c = CosXmlClient.of(cfg)
+            ?: return@withContext Result.failure(
+                IllegalStateException("COS SDK 不可用（未 init context）"))
+        onStatus("正在上传$label…")
+        val (ok, code, msg) = c.putText(key.lstripSlash(), jsonText)
+        if (ok) {
+            onStatus("$label 已上传 ✓")
+            Result.success(key)
+        } else {
+            onStatus("$label 上传失败: $code $msg")
+            Result.failure(RuntimeException("$label 上传失败: $code $msg"))
+        }
+    }
+
+    /** APK 自算的高股息结果上行（PC `_dividend_watch.pull_apk()` 可取）。 */
+    suspend fun uploadDividendApk(
+        cfg: CloudConfig,
+        jsonText: String,
+        onStatus: (String) -> Unit = {}
+    ): Result<String> =
+        uploadJsonTo(cfg, cfg.dividendApkKey, jsonText, "本机股息结果", onStatus)
+
+    private fun String.lstripSlash(): String = trimStart('/')
+
+    // ═══════════════════════════════════════════════════════════
+    // 4c. 高股息包：PC `_dividend_watch.py --upload` 生成的 dividend_watch.json（2026-10-27）
+    // ═══════════════════════════════════════════════════════════
+
+    /** 从 COS 下载高股息扫描结果（dividend_key），落盘 dividend_watch.json 并返回 JSON 文本。 */
+    suspend fun downloadDividend(cfg: CloudConfig, onStatus: (String) -> Unit = {}): Result<String> =
+        withContext(Dispatchers.IO) {
+            if (cfg.bucket.isBlank() || cfg.dividendKey.isBlank()) {
+                return@withContext Result.failure(IllegalStateException("高股息包未配置（bucket/dividend_key 缺失）"))
+            }
+            onStatus("正在下载高股息包…")
+            try {
+                val key = cfg.dividendKey.lstripSlash()
+                val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
+                val url = "https://$host/$key"
+                val now = System.currentTimeMillis() / 1000
+                val auth = CosSigner.sign(
+                    secretId = cfg.secretId,
+                    secretKey = cfg.secretKey,
+                    method = "get",
+                    uriPathname = "/$key",
+                    httpParameters = emptyMap(),
+                    httpHeaders = mapOf("host" to host),
+                    startTime = now,
+                    endTime = now + 600
+                )
+                val request = Request.Builder()
+                    .url(url)
+                    .get()
+                    .header("Authorization", auth)
+                    .header("Host", host)
+                    .build()
+                client.newCall(request).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        onStatus("高股息包下载失败: HTTP ${resp.code}")
+                        return@withContext Result.failure(RuntimeException("下载高股息包失败 HTTP ${resp.code}"))
+                    }
+                    val jsonText = resp.body?.string() ?: ""
+                    if (jsonText.isBlank()) {
+                        return@withContext Result.failure(RuntimeException("高股息包为空"))
+                    }
+                    java.io.File(context.filesDir, "dividend_watch.json").writeText(jsonText)
+                    onStatus("高股息包下载成功 ✓")
+                    Result.success(jsonText)
+                }
+            } catch (e: Exception) {
+                onStatus("高股息包下载失败: ${e.message}")
+                Result.failure(e)
+            }
+        }
+
     /** 从 COS 下载工作台统计（workbench_stats.json），落盘并返回 JSON 文本。点4 2026-10-08。 */
     suspend fun downloadWorkbenchStats(cfg: CloudConfig, onStatus: (String) -> Unit = {}): Result<String> =
         withContext(Dispatchers.IO) {
@@ -567,6 +793,67 @@ class CloudSyncManager(private val context: Context) {
             }
         }
 
+
+    // ═══════════════════════════════════════════════════════════
+    // 4.5 抄底全宇宙缓存：下载 PC 收盘扫描产物 dip_universe_cache.json
+    // ═══════════════════════════════════════════════════════════
+
+    /** 上次成功下载抄底缓存的时间戳（毫秒），无记录返回 0。 */
+    fun lastDipUniverseFetchedAt(): Long =
+        context.getSharedPreferences("cloud_sync", Context.MODE_PRIVATE)
+            .getLong("last_dip_universe_fetched_at", 0L)
+
+    /** 从 COS 下载抄底全宇宙缓存（dip_universe_key），落盘 filesDir/dip_universe_cache.json 并返回 JSON 文本。2026-10-24。 */
+    suspend fun downloadDipUniverse(cfg: CloudConfig, onStatus: (String) -> Unit = {}): Result<String> =
+        withContext(Dispatchers.IO) {
+            if (cfg.bucket.isBlank()) {
+                return@withContext Result.failure(IllegalStateException("云同步未配置（bucket 缺失）"))
+            }
+            onStatus("正在下载抄底候选缓存…")
+            try {
+                val key = cfg.dipUniverseKey
+                val url = "https://${cfg.bucket}.cos.${cfg.region}.myqcloud.com/$key"
+                val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
+                val now = System.currentTimeMillis() / 1000
+                val end = now + 600
+                val auth = CosSigner.sign(
+                    secretId = cfg.secretId,
+                    secretKey = cfg.secretKey,
+                    method = "get",
+                    uriPathname = "/$key",
+                    httpParameters = emptyMap(),
+                    httpHeaders = mapOf("host" to host),
+                    startTime = now,
+                    endTime = end
+                )
+                val request = Request.Builder()
+                    .url(url)
+                    .get()
+                    .header("Authorization", auth)
+                    .header("Host", host)
+                    .build()
+                client.newCall(request).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        onStatus("抄底缓存下载失败: HTTP ${resp.code}")
+                        return@withContext Result.failure(RuntimeException("下载抄底缓存失败 HTTP ${resp.code}"))
+                    }
+                    val jsonText = resp.body?.string() ?: ""
+                    if (jsonText.isBlank()) {
+                        onStatus("抄底缓存文件为空")
+                        return@withContext Result.failure(RuntimeException("抄底缓存文件为空"))
+                    }
+                    val file = java.io.File(context.filesDir, "dip_universe_cache.json")
+                    file.writeText(jsonText)
+                    context.getSharedPreferences("cloud_sync", Context.MODE_PRIVATE)
+                        .edit().putLong("last_dip_universe_fetched_at", System.currentTimeMillis()).apply()
+                    onStatus("抄底候选缓存下载成功 ✓")
+                    Result.success(jsonText)
+                }
+            } catch (e: Exception) {
+                onStatus("抄底缓存下载失败: ${e.message}")
+                Result.failure(e)
+            }
+        }
 
 
     // ═══════════════════════════════════════════════════════════

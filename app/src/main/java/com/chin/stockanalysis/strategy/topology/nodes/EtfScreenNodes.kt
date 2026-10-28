@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.analysis.TechTags
+import com.chin.stockanalysis.strategy.trade.MarketComposite
 import com.chin.stockanalysis.strategy.topology.core.BaseNode
 import com.chin.stockanalysis.strategy.topology.core.NodeType
 import com.chin.stockanalysis.strategy.topology.core.PipelineContext
@@ -51,29 +52,46 @@ object EtfHoldingsStore {
     fun load(context: Context): JSONObject? {
         val files = listOfNotNull(context.getExternalFilesDir(null), context.filesDir)
             .map { File(it, FILE_NAME) }.filter { it.isFile }
+        Log.d("EtfHoldingsStore", "候选文件: ${files.map { it.absolutePath + "(size=${it.length()})" }}")
         if (files.isNotEmpty()) {
             val key = "f|" + files.joinToString("|") { "${it.absolutePath}:${it.lastModified()}" }
-            if (cachedKey == key && cached != null) return cached
+            if (cachedKey == key && cached != null) { Log.d("EtfHoldingsStore", "命中缓存(files)"); return cached }
             for (f in files) {
                 try {
                     val text = f.readText()
                     if (text.isNotBlank()) {
                         val j = JSONObject(text)
-                        if (j.length() > 0) { cachedKey = key; cached = j; return j }
+                        // 仅当含实际持仓数据时才采用；空 funds 的陈旧副本不遮蔽 assets 里的好数据
+                        if (j.length() > 0 && hasFunds(j)) {
+                            cachedKey = key; cached = j
+                            Log.d("EtfHoldingsStore", "采用 files 副本: ${f.absolutePath}, funds=${j.optJSONArray("funds")?.length() ?: -1}, updated=${j.optString("updated")}")
+                            return j
+                        } else {
+                            Log.d("EtfHoldingsStore", "跳过 files 副本(空/无funds): ${f.absolutePath}, keys=${j.length()}")
+                        }
                     }
                 } catch (e: Exception) {
                     Log.w("EtfHoldingsStore", "解析失败 ${f.absolutePath}: ${e.message}")
                 }
             }
         }
-        if (cachedKey == "asset" && cached != null) return cached
+        if (cachedKey == "asset" && cached != null) { Log.d("EtfHoldingsStore", "命中缓存(asset)"); return cached }
         return try {
-            val j = JSONObject(context.assets.open(ASSET).bufferedReader().use { it.readText() })
-            cachedKey = "asset"; cached = j; j
+            val text = context.assets.open(ASSET).bufferedReader().use { it.readText() }
+            val j = JSONObject(text)
+            cachedKey = "asset"; cached = j
+            Log.d("EtfHoldingsStore", "回退内置 asset: funds=${j.optJSONArray("funds")?.length() ?: -1}, updated=${j.optString("updated")}")
+            j
         } catch (e: Exception) {
             Log.w("EtfHoldingsStore", "内置资产读取失败: ${e.message}")
             cachedKey = "asset"; cached = null; null
         }
+    }
+
+    /** 含实际持仓数据的 JSON 才算有效（funds 非空）。 */
+    private fun hasFunds(j: JSONObject): Boolean {
+        val f = j.optJSONArray("funds") ?: return false
+        return f.length() > 0
     }
 }
 
@@ -552,7 +570,10 @@ class EtfIndustryScanNode(
     override suspend fun execute(context: PipelineContext, input: Any): JSONObject =
         withContext(Dispatchers.IO) {
             val cache = EtfCacheStore.load(context.androidContext)
-            val mkt = if (marketAdapt) EtfScreenMath.marketState(cache, indexCode) else "OSCILLATION"
+            val mkt = if (marketAdapt) {
+                val comp = try { MarketComposite.etfMarketState(StockDatabase.getInstance(context.androidContext)) } catch (_: Exception) { null }
+                comp ?: EtfScreenMath.marketState(cache, indexCode)
+            } else "OSCILLATION"
             val effMin = minScore + (if (mkt == "OSCILLATION") oscScoreAdd else 0.0)
             val bearPause = bearishPause && mkt == "BEARISH"
             val d = EtfHoldingsStore.load(context.androidContext)
@@ -713,7 +734,10 @@ class EtfPureScreenNode(
             if (growthRelax) { lo = relaxLo; hi = relaxHi }
             val minB = if (minBars > 0) minBars else ddWin
             val cache = EtfCacheStore.load(context.androidContext)
-            val mkt = if (marketAdapt) EtfScreenMath.marketState(cache, indexCode) else "OSCILLATION"
+            val mkt = if (marketAdapt) {
+                val comp = try { MarketComposite.etfMarketState(StockDatabase.getInstance(context.androidContext)) } catch (_: Exception) { null }
+                comp ?: EtfScreenMath.marketState(cache, indexCode)
+            } else "OSCILLATION"
             var rsiUp = rsiHi
             if (mkt == "BULLISH") { lo = bullLo; hi = bullHi; rsiUp = bullRsiHi }
             val bearPause = bearishPause && mkt == "BEARISH"

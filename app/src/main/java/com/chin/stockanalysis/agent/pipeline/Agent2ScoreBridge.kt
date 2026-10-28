@@ -85,12 +85,24 @@ object Agent2ScoreBridge {
         }
     }
 
-    /** 批量打分到 Map<code, score>（用于 DAG finalCandidates 标注，失败项不计入）。 */
+    /** 批量打分到 Map<code, score>（用于 DAG finalCandidates 标注，失败项不计入）。
+     *  2026-10-25：逐票打印分数（用户需求「打分系统必须能在日志里看到」）。 */
     suspend fun scoreBatch(context: Context, codes: List<Pair<String, String>>): Map<String, Int> {
         val out = mutableMapOf<String, Int>()
+        val t0 = System.currentTimeMillis()
+        Log.i(TAG, "Agent打分开始: 候选 ${codes.size} 只")
         for ((code, name) in codes) {
-            scoreChain(context, code, name)?.let { out[code] = it }
+            val s = scoreChain(context, code, name)
+            if (s != null) {
+                out[code] = s
+                Log.i(TAG, "  ↳ $name($code) = $s")
+            } else {
+                Log.w(TAG, "  ↳ $name($code) = 未出分（LLM 不可用/解析失败）")
+            }
         }
+        val top = out.entries.sortedByDescending { it.value }.take(8)
+            .joinToString(" ") { "${it.key}=${it.value}" }
+        Log.i(TAG, "Agent打分完成: 出分 ${out.size}/${codes.size} · ${System.currentTimeMillis() - t0}ms · Top: ${top.ifBlank { "—" }}")
         return out
     }
 

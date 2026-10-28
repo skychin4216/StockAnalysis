@@ -47,27 +47,107 @@
 
   <Links>
     <!-- Layer 0 → 1 -->
-    <Link source="t_import" target="t_hold" />
-    <Link source="t_adaptive" target="t_mctx" />
-    <Link source="t_import" target="t_zf" />
-    <Link source="t_import" target="t_leader" />
+    <Link>
+      <SourceNodeId>t_import</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_hold</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_adaptive</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_mctx</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_import</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_zf</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_import</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_leader</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
 
     <!-- Layer 1 → 2: 三大核心分析 -->
-    <Link source="t_hold" target="t_inst" />
-    <Link source="t_zf" target="t_inst" />
-    <Link source="t_hold" target="t_kline" />
-    <Link source="t_mctx" target="t_news" />
-    <Link source="t_mctx" target="t_nguard" />
+    <Link>
+      <SourceNodeId>t_hold</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_inst</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_zf</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_inst</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_hold</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_kline</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_mctx</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_news</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_mctx</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_nguard</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
 
     <!-- Layer 2 → 3: 信号合成（聚合所有上游） -->
-    <Link source="t_inst" target="t_synth" />
-    <Link source="t_kline" target="t_synth" />
-    <Link source="t_news" target="t_synth" />
-    <Link source="t_nguard" target="t_synth" />
-    <Link source="t_adaptive" target="t_synth" />
-    <Link source="t_hold" target="t_synth" />
+    <Link>
+      <SourceNodeId>t_inst</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_synth</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_kline</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_synth</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_news</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_synth</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_nguard</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_synth</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_adaptive</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_synth</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_hold</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_synth</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
 
     <!-- Layer 3 → 4: 保存 -->
-    <Link source="t_synth" target="t_save" />
+    <Link>
+      <SourceNodeId>t_synth</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_save</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
   </Links>
 </DagPipeline>

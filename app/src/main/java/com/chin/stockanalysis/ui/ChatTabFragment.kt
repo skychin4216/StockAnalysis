@@ -244,13 +244,11 @@ class ChatTabFragment : Fragment() {
     /** 长摁 深度/专家 控件：弹出模式功能说明（不切换；点"切换此模式"才切）。智能体长摁走组合视图，不在此处理。 */
     private fun showModeInfo(mode: AnalysisMode) {
         val (title, desc) = when (mode) {
-            AnalysisMode.DEEP -> "🧠 深度（专家+深度融合）" to buildString {
-                appendLine("【做什么】量化闭环 DAG 与 专家 LLM 融合为一档分析。")
-                appendLine("· 个股：本地三周期深度分析（零 LLM，秒出），结论周期由 bestPeriod 给出；")
-                appendLine("· 板块：先跑完整闭环 DAG（量化结论），再把结论作为上下文喂给专家 LLM 做多周期研判 → 一份有数据支撑的统一报告。")
-                appendLine()
-                appendLine("【周期】不绑按钮 —— 短线/中线/长线由分析结论产出，不预设。")
-                appendLine("【适合场景】日常看一只票或板块，想拿到「量化信号 + 专家解读」合一的结论。")
+            AnalysisMode.DEEP -> "🧠 深度" to buildString {
+                appendLine("【做什么】量化闭环 + 专家 LLM 融合，一键出结论。")
+                appendLine("· 个股：本地三周期深度（秒出）；· 板块：闭环DAG→专家多周期研判。")
+                appendLine("【周期】由分析结论产出，不预设短/中/长。")
+                appendLine("【适合】想拿「量化信号 + 专家解读」合一结论时。")
             }.toString()
             AnalysisMode.MAINLINE -> "📊 主线研究模式" to buildString {
                 appendLine("【做什么】把研报 / 宏观路演 / 市场信息 结构化为主线条线研究。")
@@ -310,7 +308,7 @@ class ChatTabFragment : Fragment() {
         val modeHint = when (mode) {
             AnalysisMode.AGENT -> "🤖 智能体：输入个股/板块，多智能体共识/多面分析（跨周期，结论周期由分析产出）"
             AnalysisMode.MAINLINE -> "📊 主线研究：研报/宏观→主线提取→主板代码+轮动确认+概率排序+卖出铁律+价位区间"
-            else -> "🧠 深度（融合 专家+深度）：量化闭环 DAG + 专家 LLM 合一；个股=本地三周期深度，板块=闭环DAG→专家真融合；结论周期由分析产出"
+            else -> "🧠 深度：量化闭环 + 专家融合，一键出结论（周期由分析产出）"
         }
         binding.etInput.hint = modeHint
     }

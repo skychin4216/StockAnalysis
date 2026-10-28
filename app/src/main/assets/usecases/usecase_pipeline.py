@@ -28,8 +28,10 @@ import ast
 import hashlib
 import importlib
 import json
+import logging
 import os
 import sys
+import time
 import xml.etree.ElementTree as ET
 import _kline_store
 
@@ -60,6 +62,49 @@ except Exception:
 def _st(name):
     """加载 smalltools 顶层模块（smalltools 目录无 __init__.py，按顶层包导入）。"""
     return importlib.import_module(name)
+
+
+# ──────────────────────────────────────────────────────────────────────────
+# 2026-10-25 DAG 执行日志（用户需求：每一个 pipeline / 每个节点的进出都要打印）
+#   开关：环境变量 DAG_LOG=0 全关（默认开）；DAG_LOG=debug 额外打印输入条数。
+#   输出：stdout（守护日志 / PC 控制台 / exe 控制台），格式统一便于 grep：
+#     ▶ Pipeline 开始 / ● 节点完成 / ✗ 节点失败 / ⊘ 跳过 / ◀ Pipeline 完成 / ■ usecase 完成
+# ──────────────────────────────────────────────────────────────────────────
+_LOG = logging.getLogger("dag")
+if not _LOG.handlers:
+    _h = logging.StreamHandler(stream=sys.stdout)
+    _h.setFormatter(logging.Formatter("[DAG %(asctime)s] %(message)s", "%H:%M:%S"))
+    _LOG.addHandler(_h)
+    _LOG.propagate = False
+_DAG_LEVEL = (os.environ.get("DAG_LOG", "1") or "1").lower()
+_LOG.setLevel(logging.WARNING if _DAG_LEVEL == "0" else logging.INFO)
+
+
+def _cnt(x):
+    """估算一个节点输出的「条数」，供进出日志统一展示（0/None 也可读）。"""
+    if x is None:
+        return 0
+    if isinstance(x, (list, tuple, set)):
+        return len(x)
+    if isinstance(x, dict):
+        for k in ("rows", "orders", "holdings", "watch", "scored", "picks", "candidates"):
+            v = x.get(k)
+            if isinstance(v, (list, tuple, set)):
+                return len(v)
+        return len(x)
+    if hasattr(x, "shape"):
+        try:
+            return int(x.shape[0]) if len(x.shape) else 1
+        except Exception:  # noqa: BLE001
+            return 1
+    return 1
+
+
+def _dag(msg, level="info"):
+    try:
+        getattr(_LOG, level)(msg)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 # ──────────────────────────────────────────────────────────────────────────
@@ -145,8 +190,13 @@ def parse_pipeline(xml_path):
             pl.add_node(Node(nid, n.get("name", ""), n.get("module", ""), cfg))
     pl._set_xml_index(idx)
     for lk in root.findall(".//Links/Link"):
-        src = lk.findtext("SourceNodeId")
-        dst = lk.findtext("TargetNodeId")
+        # 2026-10-25：兼容属性简写 <Link source="a" target="b"/> / <Link from="a" to="b"/>。
+        # Kotlin PipelineXmlParser.parseDagEdges 早已同时支持两种写法，Python 端此前只认子元素，
+        # 导致简写文件在 PC/exe 上所有边被静默丢弃、退化成「按 XML 顺序串行」。
+        src = (lk.findtext("SourceNodeId")
+               or lk.get("source") or lk.get("from") or "")
+        dst = (lk.findtext("TargetNodeId")
+               or lk.get("target") or lk.get("to") or "")
         if src and dst:
             pl.add_link(src.strip(), dst.strip())
     pl.build()
@@ -377,9 +427,16 @@ def _market_direction(ctx, node, inputs):
         s = st.get("state", "OSCILLATION")
     else:
         s = str(st)
-    if s == "CRSH":
+    # 2026-10-25 修：market_state() 会返回 "CRASH"（近 6 日三指数均跌 ≤ -4%），
+    # 但三态 pipeline 的 if 只认 BULLISH/OSCILLATION/BEARISH → CRASH 日三条全跳过、
+    # 一股不选（回测锚点为 CRASH 时订单恒为 0 的根因）。与 9 格卖出矩阵同口径归入 BEARISH。
+    if s in ("CRSH", "CRASH"):
         s = "BEARISH"
-    ctx.market = {"state": s, "detail": st}
+    # 2026-10-25：XML 的 if 条件统一写 `${n_market_direction}.direction`，而本节点历史上
+    # 只输出 state → `_eval_if` 取不到 direction 就回退 ctx.direction，**播种到新 runner
+    # 时 ctx.direction=UNKNOWN，导致三态步骤全跳过**（「刷新三大周期没执行」根因之一）。
+    # 这里同时输出 direction 键，让 XML 契约与实际数据一致（APK 端同构修复）。
+    ctx.market = {"state": s, "direction": s, "detail": st}
     if s in ("BULLISH", "OSCILLATION", "BEARISH"):
         ctx.direction = s
     return ctx.market
@@ -1646,6 +1703,59 @@ def _d5_gate(ctx, node, inputs):
 
 
 # ──────────────────────────────────────────────────────────────────────────
+# 趋势量价辩证体系 过滤/打分节点（tv_dialectic, 2026-10-25）
+# 来源 E:\Android\思路\趋势量价辩证交易体系.md（四形态：加速赶顶/加速赶底/缩量滞涨/缩量止跌）。
+# 设计：读上游 scored(n_ai)，按体系给每只票 penalty/bonus 后【回写 n_ai】，
+#   使下游 generate_orders（默认 sourceNode=n_ai）拿到调整后的列表而无需改其 config。
+#   veto=false(默认) 软打分：见顶/缩量滞涨/高位阴后阳/破位 扣分但保留，交给后续排序；
+#   veto=true 硬否决：上述四类直接剔除建仓（建仓视角）。
+# 与 APK TvDialecticNode 同口径（NodeRegistry.kt），三端共享同一份算法。
+# ──────────────────────────────────────────────────────────────────────────
+@register("tv_dialectic")
+def _tv_dialectic(ctx, node, inputs):
+    cfg = node.config or {}
+    try:
+        _m = _st("_tv_dialectic")
+        dialectic_signal, score_adjust = _m.dialectic_signal, _m.score_adjust
+    except Exception:  # noqa: BLE001
+        _p = ctx.get(cfg.get("sourceNode") or "n_ai") or []
+        ctx.stage(node.id, _p)
+        ctx.stage("n_ai", _p)
+        return _p
+    src = cfg.get("sourceNode")
+    pool = (ctx.get(src) if src else None) or ctx.get("n_ai") or ctx.get("n_smart") \
+        or ctx.get("n_boost") or ctx.get("n_merge") or []
+    if isinstance(pool, dict):
+        pool = pool.get("scored") or []
+    if not pool:
+        ctx.stage(node.id, pool)
+        ctx.stage("n_ai", pool)
+        return pool
+    veto = str(cfg.get("veto") or "false").strip().lower() in ("1", "true", "yes", "on")
+    scale = float(cfg.get("scale") or 1.0)
+    hard = ("见顶减仓", "缩量滞涨减仓", "高位阴后阳卖", "破位禁买")
+    cache = ctx.cache or {}
+    out, dropped = [], 0
+    for cid, sc in pool:
+        snaps = sorted((cache.get(cid) or {}).get("snaps") or [], key=lambda s: s["date"])
+        if len(snaps) < 62:
+            out.append((cid, float(sc)))
+            continue
+        sig = dialectic_signal(snaps[-260:])
+        s = sig.get("signal", "")
+        if veto and s in hard:
+            dropped += 1
+            continue
+        out.append((cid, max(0.0, min(100.0, float(sc) + score_adjust(s) * scale))))
+    out.sort(key=lambda x: -x[1])
+    ctx.stage(node.id, out)
+    ctx.stage("n_ai", out)  # 回写 n_ai，下游 generate_orders 直接消费
+    ctx.notes.append("[%s] 🧭 趋势量价辩证[%s] %d/%d（剔除 %d）"
+                     % (node.id, "硬否决" if veto else "打分", len(out), len(pool), dropped))
+    return out
+
+
+# ──────────────────────────────────────────────────────────────────────────
 # 上升通道破位(regime-conditional) + 日线织布机 软罚分节点 (2026-10-11)
 # 回测(smalltools/_channel_weave_bt.py)结论:
 #   · 织布机(日线窄幅频繁反转)短/中线显著弱(fwd10 +0.28% vs +1.08%) → soft-penalty
@@ -1667,6 +1777,47 @@ def _cw_swing_lows(lows, left=5, right=2):
         if lows[i] == min(w):
             out.append(i)
     return out
+
+
+def _as_score_pairs(pool):
+    """把各种候选结构统一成 [(code, score)]，返回 (pairs, 异常说明或 None)。
+
+    兼容：list[(code,score)] / list[(code,score,...)] / dict{code:score} / dict{code:{score:..}}
+    2026-10-28：修 `channel_weave_filter` 因上游结构变化整节点报错失效。
+    """
+    if not pool:
+        return [], None
+    if isinstance(pool, dict):
+        out = []
+        for k, v in pool.items():
+            sc = v.get("score") if isinstance(v, dict) else v
+            try:
+                out.append((str(k), float(sc or 0)))
+            except (TypeError, ValueError):
+                continue
+        return out, "dict"
+    out = []
+    bad = None
+    for it in pool:
+        if isinstance(it, dict):
+            cid = it.get("code") or it.get("secid") or it.get("id")
+            sc = it.get("score") or it.get("sc") or 0.0
+            bad = bad or "dict-item"
+        elif isinstance(it, (list, tuple)):
+            if len(it) < 2:
+                bad = bad or "short-tuple"
+                continue
+            cid, sc = it[0], it[1]
+            if len(it) > 2:
+                bad = bad or "%d-tuple" % len(it)
+        else:
+            bad = bad or type(it).__name__
+            continue
+        try:
+            out.append((str(cid), float(sc or 0)))
+        except (TypeError, ValueError):
+            continue
+    return out, bad
 
 
 def _cw_channel_state(snaps, idx, win=120):
@@ -1724,8 +1875,15 @@ def _channel_weave_filter(ctx, node, inputs):
     """
     cfg = node.config or {}
     enabled = str(cfg.get("enabled", "true")).lower() not in ("0", "false", "no", "off")
-    pool = (ctx.get("n_merge") or ctx.get("n_boost") or ctx.get("n_smart")
+    _raw = (ctx.get("n_merge") or ctx.get("n_boost") or ctx.get("n_smart")
             or ctx.get("n_cand") or [])
+    pool, _bad = _as_score_pairs(_raw)
+    if _bad:
+        # 2026-10-28 修复：上游 pool 若是 dict（{code: score}）或 3 元组，原来的
+        # `for cid, sc in pool` 会抛 ValueError: too many values to unpack，
+        # 整个节点判失败 → 通道破位/织布机罚分**静默失效**。这里统一归一 + 明确告警。
+        ctx.notes.append("[%s] ⚠ 上游候选结构异常（%s，%d 条），已归一为 (code,score)："
+                         "该节点此前会直接报错失效" % (node.id, _bad, len(_raw)))
     if not enabled or not pool:
         ctx.stage(node.id, pool)
         return pool
@@ -3523,6 +3681,135 @@ def _agent_score(ctx, node, inputs):
         return []
 
 
+# 2026-10-25 日内形态判定（供 generate_orders 动态闸门使用，自包含不再另设节点）
+#   实测依据：smalltools/_intraday_pull_backtest.py + smalltools/_gate_isolation_intraday.py
+#     · 低点被拉高 PULL_BACK（rp>=0.6）：当日从低点→收盘均 +6.37%（深跌 pos60<=-35 时 +11.26%），
+#       但**次日涨率仅 48.0%** → 只适合当日 T+0 做T，次日不该追；
+#     · 一路拉低 SELL_OFF（rp<=0.33 且当日跌>3%）：当日几乎无反弹（T0 +0.51%），
+#       但**次日涨率 52.9%（深跌 53.1%）** → 次日博反弹最有效，
+#       而「趋势=下跌」硬拦截恰恰把这类全拦死（被拦组 fwd5 +3.60%/胜率 57.2%，全场最高）。
+def _intraday_exempt(snaps, deep_pos60=-35.0):
+    """日内形态 + 深跌豁免判定，返回 {shape,rp,chg,pos60,pass}；数据不足返回 None。"""
+    try:
+        if not snaps or len(snaps) < 8:
+            return None
+        cur, prev = snaps[-1], snaps[-2]
+        lo = float(cur.get("low") or 0)
+        hi = float(cur.get("high") or 0)
+        cl = float(cur.get("close") or 0)
+        pc = float(prev.get("close") or 0)
+        if lo <= 0 or cl <= 0 or hi <= lo or pc <= 0:
+            return None
+        rp = (cl - lo) / (hi - lo)
+        chg = (cl / pc - 1) * 100
+        pos60 = _pos60_pct(snaps)
+        if (lo / pc - 1) <= -0.02 and rp >= 0.60:
+            shape = "PULL_BACK"
+        elif rp <= 0.33 and chg <= -3:
+            shape = "SELL_OFF"
+        else:
+            shape = "NEUTRAL"
+        ok = (shape == "SELL_OFF" and pos60 is not None and pos60 <= deep_pos60)
+        return {"shape": shape, "rp": round(rp, 2), "chg": round(chg, 2),
+                "pos60": None if pos60 is None else round(pos60, 1), "pass": ok}
+    except Exception:      # noqa: BLE001
+        return None
+
+
+def _hold_aware_trim(ctx, node_id, orders, max_hold, buffer, margin, min_hold_days=5):
+    """TopK + buffer 滞回：把选股结果落成订单时，别让持仓每天被"排名波动"挤进挤出。
+
+    思路沿用 Qlib `TopkDropoutStrategy`（TopK + 掉出榜单才换）与公募/指数增强常见的
+    「缓冲区」做法，落到本项目场景：
+      1. **持仓优先**：已在持仓里的票，只要还排在候选前 `buffer` 名内（默认 max_hold*2）
+         → 直接保留，不参与"新票抢位"；
+      2. **满仓换仓要有显著优势**：新票得分必须 > 持仓最弱 + `swapMargin`（默认 15 分）
+         才替换，避免"今天 88 分换掉昨天 86 分"的无意义换手；
+      3. **掉出 buffer 的持仓**只打 `sell_hint` 提示（不自动卖） —— 实盘卖出仍由
+         止损 / 做T / 卖出计划决定，避免两套逻辑打架；
+      4. 持仓若带 `buy_date`，且持有不足 `min_hold_days` 交易日 → 不允许被换出。
+
+    返回：长度 ≤ max_hold 的新 orders（原 dict 上会加 hold / swap_in 标记，供推送展示）。
+    """
+    def _bare(c):
+        c = str(c or "")
+        return c[2:] if len(c) > 6 else c
+
+    holds = {}
+    for h in (getattr(ctx, "real_holdings", None) or []):
+        if isinstance(h, dict):
+            b = _bare(h.get("code") or h.get("secid"))
+            if b:
+                holds[b] = h
+    if not holds:
+        return orders[:max_hold]
+
+    ranked = list(enumerate(orders))
+    held = [(i, o) for i, o in ranked if _bare(o.get("secid")) in holds]
+    fresh = [(i, o) for i, o in ranked if _bare(o.get("secid")) not in holds]
+
+    # ① buffer 内的持仓先占位
+    keep = [o for i, o in held if i < buffer]
+    for o in keep:
+        o["hold"] = True
+    if len(keep) > max_hold:
+        keep.sort(key=lambda x: -(x.get("score") or 0))
+        keep = keep[:max_hold]
+
+    # ② 空位给新票（按原候选顺序 = 分数序）
+    free = max_hold - len(keep)
+    rest = []
+    for _i, o in fresh:
+        if free > 0:
+            keep.append(o)
+            free -= 1
+        else:
+            rest.append(o)
+
+    # ③ 满仓时才谈换仓，且新票必须"显著"更强
+    def _locked(o):
+        """持仓且买入不足 min_hold_days → 锁定不可换出。"""
+        if not o.get("hold"):
+            return False
+        h = holds.get(_bare(o.get("secid"))) or {}
+        d = str(h.get("buy_date") or h.get("open_date") or h.get("date") or "")[:10]
+        if len(d) != 10:
+            return False
+        try:
+            import datetime as _dt
+            days = (_dt.date.today() - _dt.datetime.strptime(d, "%Y-%m-%d").date()).days
+            return days < min_hold_days * 1.5      # 自然日≈交易日*1.5
+        except (ValueError, TypeError):
+            return False
+
+    swaps = []
+    for o in rest:
+        pool = [x for x in keep if not _locked(x)]
+        if not pool:
+            break
+        weakest = min(pool, key=lambda x: (x.get("score") or 0))
+        if (o.get("score") or 0) > (weakest.get("score") or 0) + margin:
+            keep.remove(weakest)
+            o["swap_in"] = _bare(weakest.get("secid"))
+            keep.append(o)
+            swaps.append((_bare(o.get("secid")), _bare(weakest.get("secid"))))
+
+    out = sorted(keep, key=lambda x: -(x.get("score") or 0))[:max_hold]
+
+    # ④ 提示（不自动卖）
+    dropped = [_bare(o.get("secid")) for i, o in held if i >= buffer]
+    hints = [_bare(o.get("secid")) for i, o in held if o not in out]
+    ctx.notes.append(
+        "[%s] 🔁 持仓滞回：持仓 %d 只 → 保留 %d、换入 %d（buffer=%d, margin=%.0f）；"
+        "掉出buffer=%s；未入选=%s"
+        % (node_id, len(holds), len([o for o in out if o.get("hold")]), len(swaps),
+           buffer, margin, ",".join(dropped) or "无", ",".join(hints) or "无"))
+    for code, out_code in swaps:
+        ctx.notes.append("[%s] ↪️ 换仓 %s ← %s（新票超出 %.0f 分）"
+                         % (node_id, code, out_code, margin))
+    return out
+
+
 @register("generate_orders")
 def _generate_orders(ctx, node, inputs):
     """买入订单生成：scored → orders。
@@ -3564,6 +3851,18 @@ def _generate_orders(ctx, node, inputs):
                     direct_reason[cc] = str(h.get("reason") or "机构增持保送")
         scored = scored.get("scored") or []
     max_hold = int(node.config.get("maxHoldings", 5))
+    # 2026-10-28：TopK + buffer 滞回（Qlib TopkDropoutStrategy 思路）落到「选股→落单」。
+    # 问题：原来按当日分数排序硬截 max_hold，已持仓的好票只要今天排名略降就被"挤出"，
+    #       明天又买回来 —— 无谓换手，实盘等于天天交手续费。
+    # 做法：① 已持仓票只要仍在候选前 holdBuffer 名内就保留（不进新票）；
+    #       ② 满仓时新票得分必须比持仓最弱高出 swapMargin 分才替换；
+    #       ③ 掉出 buffer 的持仓只打 sell_hint 提示，不自动卖（卖出仍由止损/做T管）。
+    hold_aware = _bool_cfg(node.config.get("holdAware"), True)
+    hold_buffer = int(node.config.get("holdBuffer", 0)) or max(max_hold * 2, 8)
+    swap_margin = float(node.config.get("swapMargin", 15.0))
+    min_hold_days = int(node.config.get("minHoldDays", 5))
+    # 开了滞回就要多扫一些候选，否则被截掉的"新票"没机会跟持仓比
+    loop_cap = max(max_hold * 3, 12) if hold_aware else max_hold
     # 2026-09-19 实验驱动（详见 _bypass_lab.py）：
     #   · maxPos60：距60日高上限（默认 -5，即要求距60日高 ≤ -5%）→ 拦掉追高票；
     #   · bypass：可跳过指定拦截（trend / pattern / idiom，逗号分隔），用于按周期/行情
@@ -3662,6 +3961,70 @@ def _generate_orders(ctx, node, inputs):
         except Exception as e:  # noqa: BLE001
             ctx.notes.append("[%s] 日历闸门不可用（按原配置执行）：%s" % (node.id, e))
 
+    # 2026-10-28 集合竞价 gap 调分（实证见 docs/大盘环境与节日统计手册.md §14）：
+    #   全池全历史 334,303 采样、基准=开盘价买入：gap<=-5 → T+5 +4.57%/胜率50.6%（-1~0 档仅 +0.45%）；
+    #   gap>=+5 → T+1 -0.84%、+3~+5 胜率 46.8% → 追高开在统计上亏钱。
+    #   ⚠ 重要限制：该统计的 gap 是「**买入日**开盘 gap」。DAG 在 EOD 跑、次日开盘买时，
+    #     扫描日的 gap ≠ 买入日的 gap（用它会变相引入未来函数）；只有「**当日盘中即买**」
+    #     （盘中轮次 10 分钟一轮）时两者才是同一个 gap。
+    #   → 故 XML 默认 auctionGap=report（只标注不改分）；确认改走盘中即买口径后再切 on。
+    #     次日开盘买的场景应由执行层在 09:25 后用 `_auction.gap_decision()` 判定，不在 DAG 里做。
+    _ag = str(node.config.get("auctionGap", "report")).lower()
+    if _ag in ("on", "report"):
+        try:
+            _gb = float(node.config.get("gapDeepBonus", 6) or 6)      # 深低开加分
+            _gp = float(node.config.get("gapHighPenalty", 8) or 8)    # 高开减分
+            _hits = []
+
+            def _gap_pct(cid):
+                """扫描日（asof）当日 gap%；不足 2 根返回 None。"""
+                sn = (cache.get(cid) or {}).get("snaps") or []
+                if len(sn) < 2:
+                    return None
+                pc = (sn[-2] or {}).get("close") or 0
+                op = (sn[-1] or {}).get("open") or 0
+                if pc <= 0 or op <= 0:
+                    return None
+                return (op / pc - 1) * 100
+
+            def _gap_delta(g):
+                if g is None:
+                    return 0.0
+                if g <= -5:
+                    return _gb
+                if g <= -3:
+                    return _gb * 0.5
+                if g >= 5:
+                    return -_gp
+                if g >= 3:
+                    return -_gp * 0.5
+                return 0.0
+
+            def _gap_key(item):
+                cid, sc = item
+                d = _gap_delta(_gap_pct(cid))
+                if d:
+                    _hits.append((cid, _gap_pct(cid), d))
+                return sc + d
+
+            _before = [c for c, _ in scored[:max_hold]]
+            if _ag == "on":
+                scored = sorted(scored, key=_gap_key, reverse=True)
+            else:
+                for _it in scored:      # report 档：只统计"本可调整"的票
+                    _gap_key(_it)
+            if _hits:
+                _after = [c for c, _ in scored[:max_hold]]
+                ctx.notes.append(
+                    "[%s] 🎬 竞价gap(%s)：%s%s"
+                    % (node.id, _ag,
+                       "，".join("%s %+.1f%%→%+.0f分" % (_pf_code6(c), g, d)
+                                 for c, g, d in _hits[:12]),
+                       ("；前%d名 %s→%s" % (max_hold, _before, _after)) if _ag == "on"
+                       and _before != _after else ""))
+        except Exception as e:  # noqa: BLE001
+            ctx.notes.append("[%s] 竞价gap闸不可用（按原配置执行）：%s" % (node.id, e))
+
     # 2026-09-28 涨停/跌停密度「变盘信号」主动参与选股（与日历闸门同位置）：
     #   数据来自 smalltools/_limit_stats.py --sweep 分档回测（4555 交易日）：
     #     panic(跌停密集)   → 未来大盘反弹概率高（fwd5中位最高+1.70%）→ 超跌票加分、放松；
@@ -3694,7 +4057,23 @@ def _generate_orders(ctx, node, inputs):
     #   故 expert 主导、deep 次之、agent 仅最低权重作补充参考；quick 为离线档（本地 DAG，
     #   不烧 token、无网可出分）占 0.1 保底。可用 AGENT_ORDER_MODE 覆盖。
     # ═══════════════════════════════════════════════════════════════════════════
-    _aos = os.environ.get("AGENT_ORDER_SCORE", "on").lower()
+    # 2026-10-25：XML 可用 agentScore=off 关闭本链的 Agent 打分排序（短线抄底链不需要，
+    # 且 LLM 不可用时每票重试会把一次选股拖到 20+ 分钟）。优先级：XML > 环境变量。
+    _aos = str((node.config or {}).get("agentScore")
+               or os.environ.get("AGENT_ORDER_SCORE", "on")).lower()
+    # 2026-10-25（用户问「是否有必要加 AI 精选 Pipeline / 是否候选太多才调用」）：
+    # 不新增 AI 精选 pipeline —— Agent 打分是「下单前排序层」，本来就该在这里直调；
+    # 候选少时排序无意义且白烧 token，故加门槛 AGENT_ORDER_MIN_CANDIDATES（默认 0=不设门槛，
+    # 建议线上设 12：候选 ≥12 只才调用；<门槛 直接按 DAG 分下单）。
+    try:
+        _min_c = int(os.environ.get("AGENT_ORDER_MIN_CANDIDATES", "0") or 0)
+    except Exception:  # noqa: BLE001
+        _min_c = 0
+    if _aos in ("on", "report") and _min_c > 0 and len(scored) < _min_c:
+        ctx.notes.append("[%s] 🤖 Agent打分跳过：候选 %d 只 < 门槛 %d（省调用，按 DAG 分下单）"
+                         % (node.id, len(scored), _min_c))
+        print("[agent_score] skip: candidates=%d < min=%d" % (len(scored), _min_c), flush=True)
+        _aos = "off"
     if _aos in ("on", "report"):
         try:
             from _agent_score_layer import enrich_candidates
@@ -3707,6 +4086,29 @@ def _generate_orders(ctx, node, inputs):
                                     use_llm=os.environ.get("AGENT_SCORE_LLM", "auto"),
                                     mode=os.environ.get("AGENT_ORDER_MODE", "fused"))
             if _sa:
+                # 2026-10-25 用户需求「打分系统必须打印」：明细进 notes（→ 推送/归档）与控制台。
+                _md = os.environ.get("AGENT_ORDER_MODE", "fused")
+                _dk = ("shovel", "hidden_champion", "moat", "earnings",
+                       "mainforce", "theme_cycle")
+                ctx.notes.append(
+                    "[%s] 🤖 Agent打分明细(mode=%s, 题材=%s, n=%d)：%s"
+                    % (node.id, _md, _theme, len(_sa),
+                       " | ".join(
+                           "%s/%s=%.1f[卖水%.0f冠军%.0f壁垒%.0f兑现%.0f控盘%.0f周期%.0f]"
+                           % (r.get("code"), (r.get("name") or "")[:6],
+                              float(r.get("total") or 0),
+                              *[float((r.get("breakdown") or {}).get(k) or 0) for k in _dk])
+                           for r in _sa[:10])))
+                print("[agent_score] theme=%s mode=%s n=%d\n%s"
+                      % (_theme, _md, len(_sa),
+                         "\n".join(
+                             "  %-9s %-8s total=%5.1f %s gate=%s"
+                             % (r.get("code"), (r.get("name") or "")[:8],
+                                float(r.get("total") or 0),
+                                " ".join("%s=%.0f" % (k, float((r.get("breakdown") or {}).get(k) or 0))
+                                         for k in _dk),
+                                ((r.get("entry_gate") or {}).get("gate") or "pass"))
+                             for r in _sa[:10])), flush=True)
                 _amap = {r["code"]: float(r.get("total") or 0.0) for r in _sa}
                 _sc_all = [s for _, s in scored]
                 _mn_s, _mx_s = min(_sc_all), max(_sc_all)
@@ -3720,7 +4122,7 @@ def _generate_orders(ctx, node, inputs):
                     if a is None:
                         _new.append((cid, sc))  # 未打分(超出 topk)保持原序
                         continue
-                    _sn = (_sc - _mn_s) / _sp
+                    _sn = (sc - _mn_s) / _sp
                     _an = (_amap[cid] - _mn_a) / _ap
                     _new.append((cid, _sn * (1 - _blend) + _an * _blend))
                 if _aos == "report":
@@ -3752,7 +4154,7 @@ def _generate_orders(ctx, node, inputs):
                              "（机构增持回测2022-2026放行组fwd10胜率57%%均+2.2%%优于拦截组）"
                              % (node.id, name, cid, direct_reason[cid]))
             orders.append({"secid": cid, "score": sc, "reason": direct_reason[cid]})
-            if len(orders) >= max_hold:
+            if len(orders) >= loop_cap:
                 break
             continue
         # 2026-09-19「高位闸」：距60日高过近 = 追高。实验（_bypass_lab.py，近12日330条样本）：
@@ -3767,9 +4169,29 @@ def _generate_orders(ctx, node, inputs):
         if "trend" not in bypass:
             tm = _trend_match_3way(snaps)
             if tm["label"] == "下跌":
-                ctx.notes.append("[%s] ❌ %s(%s) 趋势匹配=下跌(%s)，直接拦截不生成订单"
-                                 % (node.id, name, cid, tm["detail"]))
-                continue
+                # 2026-10-25 动态日内闸门（intradayGate = off / report / on，默认 report）
+                #   隔离回测（_gate_isolation_intraday.py，2019-2026 全池、65991 个「下跌+超跌」事件）：
+                #     被硬拦的这批 fwd1/3/5 **均值全为正**（+0.11~+1.36），胜率 50~57% —— 一刀切在丢好票。
+                #     最优被误杀子集 = SELL_OFF(收在振幅下1/3且跌>3%) + pos60<=-35：fwd5 +3.60%/胜率 57.2%；
+                #     唯一该拦的是 PULL_BACK + 中度超跌（-35~-20）：fwd5 -0.01%/胜率 46.8%。
+                _ig = str(node.config.get("intradayGate")
+                          or os.environ.get("INTRADAY_GATE", "report")).strip().lower()
+                _ex = _intraday_exempt(snaps) if _ig in ("report", "on") else None
+                if _ex and _ex.get("pass") and _ig == "on":
+                    ctx.notes.append("[%s] 🟢 %s(%s) 趋势=下跌但命中「一路拉低+深跌」日内豁免"
+                                     "（rp=%.2f pos60=%s → 回测 fwd5 +3.6%%/胜率57.2%%），放行"
+                                     % (node.id, name, cid, _ex["rp"], _ex["pos60"]))
+                else:
+                    if _ig == "report" and _ex and _ex.get("pass"):
+                        ctx.notes.append("[%s] 📝 %s(%s) 趋势=下跌本可豁免"
+                                         "（%s rp=%.2f pos60=%s），intradayGate=report 暂不放行"
+                                         % (node.id, name, cid, _ex["shape"], _ex["rp"], _ex["pos60"]))
+                    else:
+                        ctx.notes.append("[%s] ❌ %s(%s) 趋势匹配=下跌(%s)%s，直接拦截不生成订单"
+                                         % (node.id, name, cid, tm["detail"],
+                                            "" if not _ex else "（日内 %s rp=%.2f）"
+                                            % (_ex["shape"], _ex["rp"])))
+                    continue
         if "pattern" not in bypass:
             pat = _candle_veto_bearish(snaps)
             if pat:
@@ -3800,8 +4222,16 @@ def _generate_orders(ctx, node, inputs):
             if _p60 is not None and _p60 <= -8.0:
                 sc_use = sc + 3.0
         orders.append({"secid": cid, "score": sc_use, "reason": "pipeline"})
-        if len(orders) >= max_hold:
+        if len(orders) >= loop_cap:
             break
+    # 2026-10-28：TopK + buffer 滞回（放在硬截断之后，用完整候选跟持仓比）
+    if hold_aware and orders:
+        try:
+            orders = _hold_aware_trim(
+                ctx, node.id, orders, max_hold, hold_buffer, swap_margin, min_hold_days)
+        except Exception as e:  # noqa: BLE001
+            ctx.notes.append("[%s] 持仓滞回不可用（退回硬截断）：%s" % (node.id, e))
+            orders = orders[:max_hold]
     ctx.orders = orders
     # 2026-09-24 ② 动态卖出价：给每个订单附 sellPlan（替代静态 -3% 止损）。
     # 大盘代理 = 上证最近两收涨跌%；实盘 APK 用次日真实开盘重算。APK 端无此模块时优雅跳过。
@@ -5541,19 +5971,61 @@ def _etf_dip_signal(ctx, node, inputs):
     return {"as_of": as_of, "rows": rows}
 
 
+def _etf_dip_score(r):
+    """ETF 低吸质量分 0~100（2026-10-27，与 APK `EtfExitPolicyNode.dipScore` 同口径）。
+
+    回撤深度30 + RSI6 25 + 非5日新低15 + 当日收阳10 + RSI拐头10 + 领涨10 + 埋伏共振15。
+    用途：把「一屏几十只低吸」压成每日 3 只强信号 + 5 只观察。
+    """
+    s = 0.0
+    dd = float(r.get("dd60") or 0.0)
+    if dd <= -20:
+        s += 30
+    elif dd <= -16:
+        s += 24
+    elif dd <= -12:
+        s += 18
+    elif dd <= -8:
+        s += 8
+    r6 = float(r.get("rsi6") or 50.0)
+    if r6 < 20:
+        s += 25
+    elif r6 < 25:
+        s += 20
+    elif r6 < 30:
+        s += 14
+    elif r6 < 40:
+        s += 6
+    if r.get("not_new5"):
+        s += 15
+    if r.get("up_close"):
+        s += 10
+    if r.get("rsi_turn"):
+        s += 10
+    if r.get("lead"):
+        s += 10
+    if r.get("ambush_match"):
+        s += 15
+    return min(100.0, s)
+
+
 @register("etf_exit_policy")
 def _etf_exit_policy(ctx, node, inputs):
     """阶段3：离场参数 + 发布口径打包（tp/sl/hold/topN 取自 XML）。
     2026-10-11：消费埋伏三信号（n_sector_ambush / n_etf_ambush / n_cyclical_ambush 的 rows），
-    与 ETF 低吸候选做「持仓代码重叠 / 板块名」匹配，命中则标记 ambush_match 并优先排序。"""
+    与 ETF 低吸候选做「持仓代码重叠 / 板块名」匹配，命中则标记 ambush_match 并优先排序。
+    2026-10-27：加低吸质量分 + 分档（topApproach 3 / topWatch 5 / minScore 55）——
+    用户反馈「每天可低吸的太多了」，改成只输出真正值得做的几只。"""
     import datetime as _dt
     import re as _re
     cfg = node.config
-    tp = float(cfg.get("tp", 2.0))
-    sl = float(cfg.get("sl", -6.0))
+    # 2026-10-27：默认出场改 +6%/-3%（原 +2%/-6% 胜率高但期望为负，见 _etf_fund_stat 扫描）
+    tp = float(cfg.get("tp", 6.0))
+    sl = float(cfg.get("sl", -3.0))
     hold = int(cfg.get("hold", 30))
-    top_a = int(cfg.get("topApproach", 8))
-    top_w = int(cfg.get("topWatch", 12))
+    top_a = int(cfg.get("topApproach", 3))
+    top_w = int(cfg.get("topWatch", 5))
+    min_score = float(cfg.get("minScore", 55.0))
     gate = ctx.stage_outputs.get("n_etf_gate") or {}
     sig = ctx.stage_outputs.get("n_etf_signal") or {}
     rows = sig.get("rows") or []
@@ -5613,8 +6085,22 @@ def _etf_exit_policy(ctx, node, inputs):
     watch.sort(key=lambda r: (not r.get("ambush_match", False), r.get("dd60", 0.0)))
     default_text = ("v0.3 dip_buy: 距60日高回撤-25%~-12% + RSI6小于30 + 年线上方"
                     " + 收阳/RSI拐头 + 非5日新低 + 沪深300结构多头门控(参数见 etf_dip_pipeline.xml)")
+    # 2026-10-27：质量分 + 分档（与 APK EtfExitPolicyNode.dipScore 同口径）
+    for r in appr:
+        r["tier"] = "buy"
+        r["dip_score"] = round(_etf_dip_score(r), 1)
+    for r in watch:
+        r["tier"] = "watch"
+        r["dip_score"] = round(_etf_dip_score(r), 1)
+    strong = [r for r in appr if r.get("dip_score", 0.0) >= min_score]
+    strong.sort(key=lambda r: -r.get("dip_score", 0.0))
+    weak = [r for r in appr if r.get("dip_score", 0.0) < min_score] + watch
+    weak.sort(key=lambda r: -r.get("dip_score", 0.0))
+    ctx.notes.append("[%s] 低吸分档：强信号 %d 只→取 %d；观察 %d 只→取 %d（minScore=%.0f）"
+                     % (node.id, len(strong), min(top_a, len(strong)),
+                        len(weak), min(top_w, len(weak)), min_score))
     return {"generated_at": _dt.date.today().isoformat(), "as_of": sig.get("as_of", ""),
-            "gate": gate, "signal_today": appr[:top_a], "approach": watch[:top_w],
+            "gate": gate, "signal_today": strong[:top_a], "approach": weak[:top_w],
             "strategy": cfg.get("strategyText") or default_text,
             "exit": {"tp": tp, "sl": sl, "hold": hold}}
 
@@ -5873,7 +6359,13 @@ def _eval_if(cond, ctx):
         field = (field or "").strip() or None
         val = ctx.stage_outputs.get(node_id) or ctx.market
         if isinstance(val, dict) and field:
-            actual = val.get(field, ctx.direction)
+            # 2026-10-25 兜底：历史归档/播种数据里 n_market_direction 可能只有 state 没有
+            # direction，按 direction↔state 互认，避免「取不到就回退 ctx.direction=UNKNOWN」。
+            actual = val.get(field)
+            if actual in (None, "") and field == "direction":
+                actual = val.get("state")
+            if actual in (None, ""):
+                actual = ctx.direction
         else:
             actual = ctx.direction
         return str(actual).strip().upper() == rhs.strip().upper()
@@ -5882,14 +6374,33 @@ def _eval_if(cond, ctx):
 
 class UseCaseRunner:
     def __init__(self, usecase_id, cache=None, asof=None, all_dates=None,
-                 date_to_idx=None, period="short", overrides=None):
+                 date_to_idx=None, period="short", overrides=None,
+                 seed_stage_outputs=None):
         """overrides: {module: {param: value}} —— 拟合实验时覆盖 XML node config，
-        不改 XML 文件即可调参（None 或空 dict 表示不覆盖）。"""
+        不改 XML 文件即可调参（None 或空 dict 表示不覆盖）。
+
+        seed_stage_outputs（2026-10-25 新增）：预置 stage_outputs —— 与 APK
+        `UseCaseLoader.run(..., seedStageOutputs=)` 同口径。用于「先跑 common 公共研判，
+        再把 n_market_direction / n_pool / n_adaptive 播种给 *_period_usecase」的调用方式；
+        不播种则三态步骤的 `if="${n_market_direction}.direction == ..."` 全部不满足 →
+        一条 pipeline 都不跑（返回 0 只但表面 success）。
+        """
         self.usecase_id = usecase_id
         self.period = period
         self.overrides = overrides or {}
         self.ctx = Ctx(cache=cache, asof=asof, all_dates=all_dates,
                        date_to_idx=date_to_idx)
+        if seed_stage_outputs:
+            self.ctx.stage_outputs.update(dict(seed_stage_outputs))
+            # 播种 n_market_direction 时同步 ctx.direction（APK 端 seedStageOutputs 同口径）：
+            # 否则本 runner 的 ctx.direction 仍是 UNKNOWN，节点内部按方向分支的实现会走错档。
+            _md = self.ctx.stage_outputs.get("n_market_direction")
+            if isinstance(_md, dict):
+                _d = _md.get("direction") or _md.get("state")
+                if _d:
+                    self.ctx.direction = str(_d).strip().upper()
+                    self.ctx.market.setdefault("state", self.ctx.direction)
+            self.ctx.market = self.ctx.market or {}
         if cache is not None and not all_dates:
             ds = sorted({d for e in cache.values()
                          for s in e.get("snaps", []) for d in [s["date"]]})
@@ -5899,6 +6410,11 @@ class UseCaseRunner:
     def run(self, usecase=None, with_stages=False):
         u = usecase or load_usecase(self.usecase_id)
         self.ctx.adaptive["period"] = self.period
+        _t_uc = time.time()
+        _n_pl = 0
+        _dag("■ UseCase 开始: %s (period=%s, asof=%s, steps=%d, 预置stage=%d)"
+             % (self.usecase_id, self.period, self.ctx.asof, len(u["steps"]),
+                len(self.ctx.stage_outputs)))
         # 2026-09-28 涨停/跌停密度「变盘信号」：每条 usecase 启动即算一次，写入共享 ctx，
         # 因此**每一个 *.xml pipeline 都自动吃到**（无需逐个 XML 加节点）。limit_stats 节点
         # 也存在（供 APK / 显式引用），此处 eager 计算保证覆盖面绝对完整。
@@ -5912,11 +6428,17 @@ class UseCaseRunner:
             self.ctx.notes.append("limit_stats 计算失败: %s" % type(_e).__name__)
         for ref, cond, name in u["steps"]:
             if not _eval_if(cond, self.ctx):
+                _dag("  ⊘ 跳过 pipeline（if 条件不满足）: %s  cond=%s"
+                     % (name or os.path.basename(ref), cond))
                 continue
             path = os.path.normpath(os.path.join(USECASES_DIR, "..", ref))
             if not os.path.exists(path):
                 path = ref
             pl = parse_pipeline(path)
+            _n_pl += 1
+            _t_pl = time.time()
+            _dag("▶ Pipeline 开始: %s → %s (%d nodes, %d links)"
+                 % (self.usecase_id, os.path.basename(ref), len(pl.nodes), len(pl.links)))
             # 聚合本 pipeline 的模块参数（strict_selection/signal_merge 覆盖用）
             for n in pl.nodes.values():
                 if n.config:
@@ -5935,13 +6457,31 @@ class UseCaseRunner:
                 fn = NODE_IMPLS.get(node.module)
                 if fn is None:
                     self.ctx.notes.append("[%s] 未实现 module=%s" % (nid, node.module))
+                    _dag("   ✗ %-18s %-22s 未实现 module（跳过）" % (nid, node.module), "warning")
                     continue
+                _n0 = len(self.ctx.notes)
+                _t_n = time.time()
+                if _DAG_LEVEL == "debug":
+                    _dag("   → %-18s %-22s 进入 in=%s"
+                         % (nid, node.module, _cnt(_inputs(self.ctx, node))))
                 try:
                     out = fn(self.ctx, node, _inputs(self.ctx, node))
                     self.ctx.stage(nid, out)
+                    _dag("   ● %-18s %-22s 完成 out=%-4s %5.0fms%s"
+                         % (nid, node.module, _cnt(out), (time.time() - _t_n) * 1000,
+                            ("  notes+%d" % (len(self.ctx.notes) - _n0))
+                            if len(self.ctx.notes) > _n0 else ""))
                 except Exception as e:
                     self.ctx.notes.append("[%s] %s 执行失败: %s"
                                           % (nid, node.module, type(e).__name__))
+                    _dag("   ✗ %-18s %-22s 失败 %s: %s"
+                         % (nid, node.module, type(e).__name__, str(e)[:120]), "warning")
+            _dag("◀ Pipeline 完成: %s  %d nodes  %.0fms  订单 %d"
+                 % (os.path.basename(ref), len(pl.order), (time.time() - _t_pl) * 1000,
+                    len(self.ctx.orders)))
+        _dag("■ UseCase 完成: %s  %d pipelines  %.0fms  订单 %d  notes %d  direction=%s"
+             % (self.usecase_id, _n_pl, (time.time() - _t_uc) * 1000,
+                len(self.ctx.orders), len(self.ctx.notes), self.ctx.direction))
         res = {"orders": self.ctx.orders,
                "market_state": self.ctx.market,
                "direction": self.ctx.direction,
@@ -8203,6 +8743,44 @@ def _register_swing_bottom():
 
 SB_REGISTERED = _register_swing_bottom()
 
+def _register_pre_launch():
+    try:
+        from _pre_launch_scanner import _n_pl_load, _n_pl_compute, _n_pl_output
+        @register('pre_launch_load')
+        def _pl_load(ctx, node, inputs):
+            return _n_pl_load(ctx, node, inputs)
+        @register('pre_launch_compute')
+        def _pl_compute(ctx, node, inputs):
+            return _n_pl_compute(ctx, node, inputs)
+        @register('pre_launch_output')
+        def _pl_output(ctx, node, inputs):
+            return _n_pl_output(ctx, node, inputs)
+        return True
+    except Exception as _e:
+        return False
+
+PL_REGISTERED = _register_pre_launch()
+
+def _register_crash_recovery():
+    try:
+        from _crash_recovery import _n_cr_load, _n_cr_compute, _n_cr_output
+        @register('crash_recovery_load')
+        def _cr_load(ctx, node, inputs):
+            return _n_cr_load(ctx, node, inputs)
+        @register('crash_recovery_compute')
+        def _cr_compute(ctx, node, inputs):
+            return _n_cr_compute(ctx, node, inputs)
+        @register('crash_recovery_output')
+        def _cr_output(ctx, node, inputs):
+            return _n_cr_output(ctx, node, inputs)
+        return True
+    except Exception as _e:
+        return False
+
+CR_REGISTERED = _register_crash_recovery()
+
+
+
 
 if __name__ == "__main__":
     # 自检样例：python app/src/main/assets/usecases/usecase_pipeline.py
@@ -8244,3 +8822,228 @@ try:
 except Exception as _tte:
     import sys as _tts2
     _tts2.stderr.write("t_trade modules register skipped: " + str(_tte))
+
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# A/B 复盘沉淀节点接主链（2026-10-25 补齐 Python 端）
+#   cyclical_tag / main_force_score 此前**只有 Kotlin 注册**（ReviewPickNodes.kt），
+#   PC/exe 跑 short_term_*_bullish_pipeline.xml 时被记为「未实现 module」降级透传，
+#   于是同一条链在 APK 有周期打标+主力调分、在 PC 没有。此处补齐，逐条对齐 Kotlin。
+# ══════════════════════════════════════════════════════════════════════════
+# 与 Kotlin MainForceScoreNode.DELTA 一一对应（回测 smalltools/_mf_dump_backtest.py 标定）
+MF_SCORE_DELTA = {'DUMP': -8.0, 'PULL': 0.0, 'WASH': 9.0, 'BUILD': 5.0, 'NONE': 0.0}
+MF_SCORE_ENV_MULT = {
+    'bullish': {'PULL': 1.0, 'WASH': 0.9, 'BUILD': 0.8},
+    'oscillation': {'PULL': 1.0, 'WASH': 1.2, 'BUILD': 1.1},
+    'bearish': {'PULL': 1.0, 'WASH': 1.1, 'BUILD': 1.2},
+}
+MF_HARD_DUMP_CHG20 = 20.0   # 硬剔除：高位（chg20>=20）且
+MF_HARD_DUMP_CONF = 0.8     # 放量滞涨（conf>=0.8）→ 回测 fwd5 -3.12%/跌概率 68.6%
+MF_CHASE_PENALTY = -3.0     # PULL 且判为追高/涨幅过大 → 额外扣分
+
+
+def _pf_code6(v):
+    # secid(8位 sh600000) 或 code6 都归一成 6 位代码
+    s = str(v or '')
+    if len(s) == 8 and s[:2] in ('sh', 'sz', 'bj'):
+        return s[2:]
+    return s[-6:] if len(s) >= 6 else s
+
+
+def _register_review_pick_nodes():
+    try:
+        _rn = __import__('_review_nodes')
+    except Exception:
+        return False
+
+    @register('cyclical_tag')
+    def _cyc_tag_node(ctx, node, inputs):
+        # A 周期股标记：只打标、不改分数（_review_backtest a：TURN 中位 +16.59% vs 基准 +15.23%，无超额）
+        cfg = dict(node.config or {})
+        roe_low = float(cfg.get('roeLow', 8.0) or 8.0)
+        pool = ctx.get(cfg.get('sourceNode') or 'n_smart')
+        if not isinstance(pool, list):
+            pool = ctx.get('n_smart') or []
+        if not isinstance(pool, list) or not pool:
+            return pool
+        try:
+            sec = _stock_sector_map() or {}
+        except Exception:
+            sec = {}
+        perf = {}
+        try:
+            import _board_peg_report as _bpr
+            codes = [_pf_code6(p[0]) for p in pool if isinstance(p, (list, tuple)) and p]
+            perf = _bpr.em_perf_map(tuple(codes), log=lambda *a, **k: None) or {}
+        except Exception:
+            perf = {}
+        n_tag, n_low, n_loss = 0, 0, 0
+        for p in pool:
+            cid = p[0] if isinstance(p, (list, tuple)) and p else ''
+            c6 = _pf_code6(cid)
+            sectors = sec.get(c6) or sec.get(cid) or []
+            if not _rn.is_cyclical('', ' '.join([str(x) for x in sectors])):
+                continue
+            ent = perf.get(c6) or {}
+            roe = ent.get('roe')
+            if roe is None:
+                roe = ent.get('roeTTM')
+            pe = ent.get('pe')
+            try:
+                roe = float(roe) if roe is not None else None
+                pe = float(pe) if pe is not None else None
+            except Exception:
+                roe, pe = None, None
+            if pe is not None and roe is not None and pe <= 0 and roe <= 0:
+                n_tag += 1
+                n_loss += 1
+            elif roe is not None and 0 < roe <= roe_low:
+                n_tag += 1
+                n_low += 1
+        ctx.notes.append('[%s] 周期股打标 %d 只（低位 %d / 亏损 %d），分数一律不动'
+                         % (node.id, n_tag, n_low, n_loss))
+        return pool
+
+    @register('main_force_score')
+    def _mf_score_node(ctx, node, inputs):
+        # B 主力阶段接主链：把 main_force_stage 的 rows 转成主链打分的桥
+        cfg = dict(node.config or {})
+        env = str(cfg.get('env') or 'oscillation')
+        drop = str(cfg.get('dropDump', '1')).strip().lower() not in ('0', 'false', 'no', 'off')
+        pool = ctx.get(cfg.get('sourceNode') or 'n_cyc_tag')
+        if not isinstance(pool, list):
+            pool = ctx.get('n_smart') or []
+        if not isinstance(pool, list) or not pool:
+            return pool
+        src = ctx.get('main_force_stage')
+        rows = src.get('rows') if isinstance(src, dict) else None
+        if not rows:
+            ctx.notes.append('[%s] 无 main_force_stage 数据，透传不调分' % node.id)
+            return pool
+        stages = {}
+        for r in rows:
+            if not isinstance(r, dict):
+                continue
+            c6 = _pf_code6(r.get('code') or r.get('secid') or '')
+            if not c6:
+                continue
+            chg20 = r.get('chg20')
+            if chg20 is None:
+                chg20 = r.get('chg20d')
+            try:
+                chg20 = float(chg20) if chg20 is not None else None
+            except Exception:
+                chg20 = None
+            stages[c6] = (r.get('mfStage') or 'NONE', float(r.get('mfConf') or 0.0),
+                          chg20, list(r.get('mfReasons') or []))
+        mults = MF_SCORE_ENV_MULT.get(env) or MF_SCORE_ENV_MULT['oscillation']
+        out, n_hard, n_soft, n_chg = [], 0, 0, 0
+        for p in pool:
+            cid = p[0] if isinstance(p, (list, tuple)) and p else ''
+            sc = float(p[1]) if isinstance(p, (list, tuple)) and len(p) > 1 else 0.0
+            st = stages.get(_pf_code6(cid))
+            if not st:
+                out.append(p)
+                continue
+            stage, conf, chg20, reasons = st
+            if drop and stage == 'DUMP' and conf >= MF_HARD_DUMP_CONF and (chg20 or 0.0) >= MF_HARD_DUMP_CHG20:
+                n_hard += 1
+                continue
+            if stage == 'DUMP':
+                n_soft += 1
+            delta = MF_SCORE_DELTA.get(stage, 0.0) * (mults.get(stage) or 1.0) * max(conf, 0.35)
+            if stage == 'PULL' and any((('追高' in x) or ('涨幅过大' in x)) for x in reasons):
+                delta += MF_CHASE_PENALTY
+            ns = max(0.0, min(100.0, sc + delta))
+            if abs(ns - sc) >= 0.01:
+                n_chg += 1
+            out.append((cid, ns))
+        ctx.notes.append('[%s] 主力阶段调分：高位出货硬剔除 %d，DUMP 扣分 %d，实际调分 %d'
+                         % (node.id, n_hard, n_soft, n_chg))
+        return out
+
+    return True
+
+
+REVIEW_PICK_NODES_REGISTERED = _register_review_pick_nodes()
+
+
+def _register_nine_turn():
+    """九转抄底节点（2026-10-25 用户需求：九转 Pipeline 必须加大盘行情）。
+
+    统计依据（`smalltools/_nine_turn_market_bt.py`，719 只 / 2015-2026）：
+      TD9 全样本 T+5 胜率 53.1%/+1.14%；但「上证 MA20 上方」负期望（44.6%/-0.41%）；
+      「MA20 下方 + 当日跌1~2%」赔率最优（56.1%/+2.79%/盈亏比1.78）；
+      「MA20 下方 + 当日跌>2%」胜率 57.9% 但盈亏比仅 0.75（自由落体，禁）。
+      「8连跌+红十字星」无增益（n=48，T+5 50.0%）→ 主信号用 TD9。
+    """
+    try:
+        def _as_bool(v, default=True):
+            if isinstance(v, bool):
+                return v
+            s = str(v).strip().lower()
+            return default if s == "" else s not in ("false", "0", "no", "off")
+
+        @register("nine_turn_scan")
+        def _nine_turn_scan(ctx, node, inputs):
+            try:
+                from _nine_turn import scan as _scan          # noqa: PLC0415
+            except Exception as e:                            # noqa: BLE001
+                out = {"as_of": getattr(ctx, "asof", ""), "n": 0, "rows": [],
+                       "signal_today": [], "note": "九转模块不可用: %s" % e}
+                ctx.notes.append("[%s] %s" % (node.id, out["note"]))
+                ctx.stage(node.id, out)
+                return out
+            cfg = node.config or {}
+            # inputs 可能是 list 或 dict（按 nodeId 索引），两种都兼容
+            src = None
+            if isinstance(inputs, (list, tuple)):
+                src = inputs[0] if inputs else None
+            elif isinstance(inputs, dict):
+                src = next(iter(inputs.values()), None)
+            pool = None
+            if isinstance(src, dict):
+                pool = [r.get("code") for r in (src.get("rows") or [])
+                        if isinstance(r, dict) and r.get("code")]
+            res = _scan(getattr(ctx, "asof", "") or "",
+                        pool=pool or None,
+                        min_td=int(cfg.get("minTd") or 9),
+                        top_n=int(cfg.get("topN") or 6),
+                        index_secid=cfg.get("indexCode") or "sh000001",
+                        require_below_ma=_as_bool(cfg.get("requireBelowMa20"), True),
+                        max_day_drop=float(cfg.get("maxDayDrop") or -3.5))
+            ctx.notes.append("[%s] %s" % (node.id, res.get("note") or ""))
+            ctx.stage(node.id, res)
+            return res
+        return True
+    except Exception:                                         # noqa: BLE001
+        return False
+
+
+NINE_TURN_REGISTERED = _register_nine_turn()
+
+
+def _register_dividend_watch():
+    """高股息周期股埋伏（2026-10-27）：算法见 smalltools/_dividend_watch.py。
+
+    XML = usecases/dividend_watch_pipeline.xml（exe/PC 端跑 scan 打分；
+    APK 端 DividendWatchNode 读 PC 同步的 data/_dividend_watch.json 缓存展示，
+    两端共用同一份 usecase XML）。
+    """
+    try:
+        from _dividend_watch import _n_dw_scan, _n_dw_output
+
+        @register("dividend_scan")
+        def _dw_scan(ctx, node, inputs):
+            return _n_dw_scan(ctx, node, inputs)
+
+        @register("dividend_output")
+        def _dw_output(ctx, node, inputs):
+            return _n_dw_output(ctx, node, inputs)
+        return True
+    except Exception:                                         # noqa: BLE001
+        return False
+
+
+DIVIDEND_WATCH_REGISTERED = _register_dividend_watch()

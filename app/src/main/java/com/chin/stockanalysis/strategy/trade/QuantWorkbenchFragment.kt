@@ -30,11 +30,15 @@ import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
 import com.chin.stockanalysis.strategy.HoldingPeriod
 import com.chin.stockanalysis.strategy.topology.xml.UseCaseExecution
-import com.chin.stockanalysis.strategy.trade.ui.EtfStrategyLabPanel
+import com.chin.stockanalysis.strategy.topology.xml.DagTradeExecutor
+import com.chin.stockanalysis.strategy.StrategyEngineHolder
+
 import com.chin.stockanalysis.ui.TradingDayPickerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import com.chin.stockanalysis.strategy.data.StockPoolAggregator
 import android.content.Intent
 import android.text.InputType
 import com.chin.stockanalysis.notification.TradeNotifier
@@ -131,6 +135,14 @@ class QuantWorkbenchFragment : Fragment() {
     private var etfHoldBtn: TextView? = null
     private lateinit var etfHoldingsContainer: FrameLayout
 
+    /** 2026-10-27 高股息页（mode 10）—— 与 exe「💰 高股息」对齐，读 PC 同步的 _dividend_watch.json */
+    private var dividendBtn: TextView? = null
+    private lateinit var dividendContainer: FrameLayout
+
+    /** 2026-10-28 因子画像页（mode 11）—— 对齐 exe「🧪 因子」，手机端做单票因子分位 */
+    private var factorBtn: TextView? = null
+    private lateinit var factorContainer: FrameLayout
+
     // 2026-10-20：每页独立的公共参数条（交易日/仅主板/刷新/☁同步），随各自 mode 显隐、视图独立但共享 QuantWorkbenchState
     private lateinit var selectParamsBar: LinearLayout
     private lateinit var tradeParamsBar: LinearLayout
@@ -215,6 +227,8 @@ class QuantWorkbenchFragment : Fragment() {
         val showNotif = mode == 7
         val showDip = mode == 8
         val showEtfHold = mode == 9
+        val showDividend = mode == 10          // 2026-10-27 高股息页（对齐 exe）
+        val showFactor = mode == 11            // 2026-10-28 因子画像页（对齐 exe「🧪 因子」）
         periodTabLayout.visibility = if (showSelect) View.VISIBLE else View.GONE
         periodPager.visibility = if (showSelect) View.VISIBLE else View.GONE
         tradeOpsContainer.visibility = if (showTrade) View.VISIBLE else View.GONE
@@ -225,6 +239,8 @@ class QuantWorkbenchFragment : Fragment() {
         notifContainer.visibility = if (showNotif) View.VISIBLE else View.GONE
         dipContainer.visibility = if (showDip) View.VISIBLE else View.GONE
         etfHoldingsContainer.visibility = if (showEtfHold) View.VISIBLE else View.GONE
+        dividendContainer.visibility = if (showDividend) View.VISIBLE else View.GONE
+        factorContainer.visibility = if (showFactor) View.VISIBLE else View.GONE
         // 2026-10-20：每页独立参数条随各自 mode 显隐；切回某页时把共享状态回灌到该页控件
         if (::selectParamsBar.isInitialized) {
             selectParamsBar.visibility = if (showSelect) View.VISIBLE else View.GONE
@@ -255,6 +271,8 @@ class QuantWorkbenchFragment : Fragment() {
         notifBtn?.setBackgroundColor(Color.parseColor(if (showNotif) "#5E35B1" else "#9E9E9E"))
         dipBtn?.setBackgroundColor(Color.parseColor(if (showDip) "#C62828" else "#9E9E9E"))
         etfHoldBtn?.setBackgroundColor(Color.parseColor(if (showEtfHold) "#00695C" else "#9E9E9E"))
+        dividendBtn?.setBackgroundColor(Color.parseColor(if (showDividend) "#B8860B" else "#9E9E9E"))
+        factorBtn?.setBackgroundColor(Color.parseColor(if (showFactor) "#6A1B9A" else "#9E9E9E"))
         if (showMerged && signalContainer.childCount == 0) {
             // 2026-10-22：合并「持仓」页（做T/解套/持仓 三页合一），按 mode 定位默认子 Tab
             val merged = com.chin.stockanalysis.strategy.trade.HoldingsMergedFragment().apply {
@@ -283,6 +301,22 @@ class QuantWorkbenchFragment : Fragment() {
             childFragmentManager.beginTransaction()
                 .add(etfHoldingsContainer.id, EtfHoldingsFragment(), "etf_holdings")
                 .commit()
+        }
+        if (showDividend) {
+            val exist = childFragmentManager.findFragmentByTag("dividend_watch")
+            if (exist == null) {
+                childFragmentManager.beginTransaction()
+                    .add(dividendContainer.id, DividendWatchFragment(), "dividend_watch")
+                    .commit()
+            }
+        }
+        if (showFactor) {
+            val exist = childFragmentManager.findFragmentByTag("factor_insight")
+            if (exist == null) {
+                childFragmentManager.beginTransaction()
+                    .add(factorContainer.id, FactorInsightFragment(), "factor_insight")
+                    .commit()
+            }
         }
     }
 
@@ -416,7 +450,7 @@ class QuantWorkbenchFragment : Fragment() {
                 setColor(Color.parseColor("#C62828"))
             }
             setPadding(dp(14), dp(4), dp(14), dp(4)); isClickable = true
-            setOnClickListener { runDipConsolidated(statusTv) }
+            setOnClickListener { runDipFromCache(statusTv) }
         }
         val head = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
@@ -430,6 +464,20 @@ class QuantWorkbenchFragment : Fragment() {
         root.addView(head)
         root.addView(statusTv)
 
+        // 2026-10-24：近期重点关注方向 banner（端侧AI / 物理AI / 超跌锂）
+        root.addView(TextView(ctx).apply {
+            text = "★ 近期重点关注：端侧AI · 物理AI（机器人/具身）· 超跌锂"
+            textSize = 11f; setTextColor(Color.parseColor("#FFFFFF"))
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE; cornerRadius = dp(8).toFloat()
+                setColor(Color.parseColor("#5E35B1"))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(0, dp(4), 0, dp(4)) }
+        })
+
         // 单列：直接按 5 大类别列出命中标的（不再分「策略目录 / 命中标的」两列）
         val bodyScroll = android.widget.ScrollView(ctx).apply { setBackgroundColor(Color.parseColor("#F5F6FA")) }
         dipRightBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(4), dp(6), dp(4)) }
@@ -442,13 +490,13 @@ class QuantWorkbenchFragment : Fragment() {
                 dipRate.text = if (wr != null) "成功率 %.0f%%".format(wr.first * 100.0 / wr.second) else "成功率 —"
             }
         }
-        runDipConsolidated(statusTv)
+        statusTv.text = "点击右上角 ⟳ 刷新 执行抄底扫描"
         return root
     }
 
     // 2026-10-20 抄底策略目录（顶部可点击表）：连跌榜 / ETF低吸 / 热门埋伏 / 周期埋伏 / 主力启动
     private val DIP_STRATEGIES = listOf(
-        Triple("连跌榜", "连跌≥8 / 超跌(连跌≥4+段跌≥12%+RSI6≤25+WR10≥80) + 大盘情绪确认", "idea_liandie"),
+        Triple("连跌榜", "连跌≥5 / 超跌(连跌≥4+段跌≥10%+RSI6≤30或WR≥75) / 短线连跌(连跌≥4+段跌≥8%) + 大盘情绪确认", "idea_liandie"),
         Triple("ETF低吸", "ETF持仓池回踩支撑位低吸 (etf_dip usecase)", "idea_etfdip"),
         Triple("热门埋伏", "近一年成交额Top热门池 动量/资金潜伏 (sector_ambush 动量榜)", "idea_hot"),
         Triple("周期埋伏", "周期板块资金流入潜伏 (sector_ambush 资金流入榜)", "idea_cycle"),
@@ -457,8 +505,9 @@ class QuantWorkbenchFragment : Fragment() {
 
     private val DIP_IDEAS = mapOf(
         "idea_liandie" to ("连跌榜" to
-            "捕捉连续急跌后的超跌反弹/抄底机会。\n\n" +
-            "【筛选】连跌≥8天；或超跌组合：连跌≥4 + 区间跌幅≥12% + RSI6≤25 + WR10≥80。\n" +
+            "捕捉连续急跌后的超跌反弹/抄底机会（暴跌期放宽门槛，确保能出标的）。\n\n" +
+            "【筛选】连跌≥5天；或超跌组合：连跌≥4 + 区间跌幅≥10% + (RSI6≤30 或 WR10≥75)；或短线连跌：连跌≥4 + 段跌≥8%（做个短线也行）。\n" +
+            "【买点】超跌时尽量在当天最低价格区域附近挂单（贴近日内低点），而非追收盘；成功口径：信号后 5 个交易日内最高价 > 买点 +0.2% 即算成功（投1万收益>20，按+2%则>200）。\n" +
             "【确认】叠加「大盘情绪确认」(MarketSupport.dipConfirm)：宽基(上证/深证/创业板/科创50) 用 MA20/MA60 方向多数投票定档(上行/下行/震荡) + 上证支撑位 bias 合成情绪分∈[-1,1]。大盘定档下行/情绪分过低时，仅允许深超跌(段跌≥18%)小仓试探。\n" +
             "【纪律】抄底要慢——需『三天不新低』(近3日low>前3日最低) + MA5/10/30 粘合向上 才加仓；首阳弱反弹(≤1.5%)多为死猫跳，应做T卖出而非持有。\n" +
             "【出处】PC smalltools/_dip_scan.py + _dip_confirm.py。"),
@@ -510,7 +559,8 @@ class QuantWorkbenchFragment : Fragment() {
         val streak: Int, val drop: Double, val rsi: Double, val wr: Double,
         val amtYi: Double, val close: Double, val vr: Double, val recentLow: Double,
         val low: String, val high: String, val amp: Double,
-        val confirm: String
+        val confirm: String,
+        val categories: List<String> = emptyList()
     )
 
     // 抄底两列布局状态（2026-10-20）
@@ -518,8 +568,14 @@ class QuantWorkbenchFragment : Fragment() {
     private var dipLaunchPicks: List<LaunchSignal.Pick> = emptyList()
     private lateinit var dipRightBox: LinearLayout
 
-    /** 合并四路抄底来源，结果存入 dipAllRows/dipLaunchPicks，由 renderDipRight 渲染到右列。 */
-    private fun runDipConsolidated(statusTv: TextView) {
+    /** 合并四路抄底来源，结果存入 dipAllRows/dipLaunchPicks，由 renderDipRight 渲染到右列。
+     * 缓存模式（forceCodes!=null）：直接只扫 PC 收盘缓存给出的候选集并带分类，不再现扫 714。 */
+    private fun runDipConsolidated(
+        statusTv: TextView,
+        cacheCats: Map<String, List<String>>? = null,
+        cacheNames: Map<String, String>? = null,
+        forceCodes: Set<String>? = null
+    ) {
         val ctx = requireContext()
         statusTv.text = "扫描中…"
         lifecycleScope.launch(Dispatchers.IO) {
@@ -549,26 +605,30 @@ class QuantWorkbenchFragment : Fragment() {
                     }
                 } catch (_: Exception) { }
 
-                val pool = HashSet<String>(etfFundsOf.keys)
-                val all = db.stockBasicDao().getAll()
-                val amtRank = ArrayList<Pair<String, Double>>()
-                for (c in all) {
-                    val bare = c.code.takeLast(6)
-                    val snaps = try {
-                        db.dailySnapshotDao().getByCode(c.code, 250)
-                    } catch (_: Exception) { emptyList() }
-                    if (snaps.size < 60) continue
-                    val w = snaps.takeLast(250)
-                    amtRank.add(bare to w.sumOf { it.volume * it.close })
-                    pool.add(bare)
+                // 抄底扫描池：
+                //  - 默认（无缓存）：扫「ETF持有top10 ∪ 统一股票池 ∪ 自选 ∪ AI精选」并去重（2026-10-24 整改，避免扫全样本卡顿）。
+                //  - 缓存模式（forceCodes!=null）：直接只扫 PC 收盘缓存给出的候选集，不再现扫 714。
+                val pool = if (forceCodes != null) forceCodes.toHashSet()
+                else HashSet<String>(etfFundsOf.keys)   // ETF持有 top10 并集
+                val all = db.stockBasicDao().getAll()          // 仅用于名称映射与代码补全，不入扫描池
+                if (forceCodes == null) {
+                    try {
+                        val agg = runBlocking { StockPoolAggregator.collect(ctx) }
+                        agg.codes.forEach { c -> if (c.isNotBlank()) pool.add(if (c.length >= 6) c.takeLast(6) else c) }
+                    } catch (_: Exception) { }
+                    try {
+                        db.userWatchlistDao().getAll().forEach { if (it.stockCode.isNotBlank()) pool.add(it.stockCode.takeLast(6)) }
+                    } catch (_: Exception) { }
+                    try {
+                        db.aiSelectedStockDao().getAll().forEach { if (it.stockCode.isNotBlank()) pool.add(it.stockCode.takeLast(6)) }
+                    } catch (_: Exception) { }
                 }
-                amtRank.sortByDescending { it.second }
-                amtRank.take(300).forEach { pool.add(it.first) }
-                val nameOf = all.associate { it.code.takeLast(6) to it.name }
+                val nameOf = all.associate { it.code.takeLast(6) to it.name } + (cacheNames ?: emptyMap())
 
                 // ── ② 扫描：连跌/超跌 ──
                 for (bare in pool) {
-                    val code = all.firstOrNull { it.code.takeLast(6) == bare }?.code ?: continue
+                    val code = all.firstOrNull { it.code.takeLast(6) == bare }?.code
+                        ?: guessFullCode(bare) ?: continue
                     val snaps = try {
                         db.dailySnapshotDao().getByCode(code, 250)
                     } catch (_: Exception) { emptyList() }
@@ -597,13 +657,17 @@ class QuantWorkbenchFragment : Fragment() {
                     val ll = w20.takeLast(10).minOfOrNull { it.low } ?: 0.0
                     val wr = if (hh > ll) (hh - ck) / (hh - ll) * 100 else 0.0
                     val amtYi = w20.sumOf { it.volume * it.close } / w20.size / 1e8
-                    val isStreakBoard = streak >= 8
-                    val isOverSold = streak >= 4 && drop >= 12 && rsi <= 25 && wr >= 80
-                    if (!isStreakBoard && !isOverSold) continue
+                    // 2026-10-24：暴跌期放宽门槛，确保能出标的（连跌≥5 / 超跌 / 短线连跌）
+                    val isStreakBoard = streak >= 5
+                    val isOverSold = streak >= 4 && drop >= 10 && (rsi <= 30 || wr >= 75)
+                    val isShortTerm = streak >= 4 && drop >= 8
+                    // 缓存模式：候选已由 PC 收盘扫描确认，不再二次过滤；默认模式按连跌/超跌门槛过滤
+                    if (cacheCats == null && !isStreakBoard && !isOverSold && !isShortTerm) continue
 
                     val srcs = mutableListOf<String>()
                     if (isStreakBoard) srcs.add("连跌榜")
                     if (isOverSold) srcs.add("超跌")
+                    if (isShortTerm) srcs.add("短线连跌")
                     val tp = w20.map { (it.high + it.low + it.close) / 3.0 }.filter { it > 0 }
                     var center = if (tp.isNotEmpty()) 0.7 * tp.last() + 0.3 * tp.takeLast(10).average() else ck
                     val amps = w20.zipWithNext().mapNotNull { (a, b) ->
@@ -630,14 +694,13 @@ class QuantWorkbenchFragment : Fragment() {
                         etfFundsOf[bare] ?: emptyList(), etfSectorOf[bare] ?: emptyList(),
                         streak, drop, rsi, wr, amtYi, ck, vr, recentLow,
                         "%.2f~%.2f".format(lo, center), "%.2f~%.2f".format(center, hi), amp,
-                        confirm
+                        confirm,
+                        categories = cacheCats?.get(bare) ?: emptyList()
                     )
                 }
 
-                // ── ③ ETF低吸 / 热门埋伏 / 周期埋伏：跑独立 usecase 打来源标记（两类埋伏已拆开）──
-                markSources(ctx, rows, "etf_dip", "ETF低吸")
-                markSources(ctx, rows, "sector_ambush_hot", "热门埋伏")
-                markSources(ctx, rows, "sector_ambush_cyclical", "周期埋伏")
+                // ③ ETF低吸 / 热门埋伏 / 周期埋伏：埋伏三节点已并入 etf_dip，统一跑一次并按节点分别打标
+                markAmbushFromEtfDip(ctx, rows)
                 // 主力启动（Kotlin 移植）：对全池做技术+资金打分，挑 ≥40 的候选
                 launchPicks = try {
                     LaunchSignal.scan(ctx, all, pool, nameOf)
@@ -652,12 +715,75 @@ class QuantWorkbenchFragment : Fragment() {
                 compareByDescending<DipRow> { it.sources.size }.thenByDescending { it.drop })
             withContext(Dispatchers.Main) {
                 val dc = MarketSupport.dipConfirm(ctx)
-                statusTv.text = dc.note() + "\n共 ${list.size} 只（连跌≥8 或 超跌）· 短线反弹持≤3日"
+                statusTv.text = if (forceCodes != null)
+                    "抄底候选（来自收盘缓存）：共 ${list.size} 只 · 按 主力控盘/近期热门/周期股 分类 · 短线反弹持≤3日"
+                else dc.note() + "\n共 ${list.size} 只（连跌≥5 / 超跌 / 短线连跌）· 短线反弹持≤3日"
                 dipAllRows = rows
                 dipLaunchPicks = launchPicks
                 renderDipRight()
             }
         }
+    }
+
+    /** 抄底页 ⟳ 刷新：优先从云同步拉取 PC 收盘扫描缓存，读缓存候选集渲染；无缓存则回退 DB 池扫描。2026-10-24。 */
+    private fun runDipFromCache(statusTv: TextView) {
+        val ctx = requireContext()
+        statusTv.text = "拉取收盘抄底缓存…"
+        lifecycleScope.launch(Dispatchers.IO) {
+            // ① 拉取最新缓存（失败静默，后续用本地文件兜底）
+            try {
+                val mgr = com.chin.stockanalysis.cloud.CloudSyncManager(ctx)
+                val cfg = mgr.loadConfig()
+                if (mgr.isConfigured(cfg)) mgr.downloadDipUniverse(cfg) {}
+            } catch (_: Exception) { }
+            // ② 读取本地缓存文件
+            val f = java.io.File(ctx.filesDir, "dip_universe_cache.json")
+            if (!f.exists()) {
+                withContext(Dispatchers.Main) { runDipConsolidated(statusTv) }
+                return@launch
+            }
+            val parsed = try {
+                parseDipCache(f)
+            } catch (_: Exception) {
+                withContext(Dispatchers.Main) { runDipConsolidated(statusTv) }
+                return@launch
+            }
+            val (codes, catMap, nameMap) = parsed
+            if (codes.isEmpty()) {
+                withContext(Dispatchers.Main) { runDipConsolidated(statusTv) }
+                return@launch
+            }
+            // ③ 只扫缓存候选集（不再现扫 714）
+            withContext(Dispatchers.Main) {
+                statusTv.text = "读取收盘缓存：${codes.size} 只候选（主力/近期热门/周期股）…"
+            }
+            runDipConsolidated(statusTv, cacheCats = catMap, cacheNames = nameMap, forceCodes = codes)
+        }
+    }
+
+    /** 解析 dip_universe_cache.json：返回 (候选裸码集合, 裸码→分类列表, 裸码→名称)。 */
+    private fun parseDipCache(f: java.io.File): Triple<java.util.LinkedHashSet<String>, java.util.HashMap<String, MutableList<String>>, java.util.HashMap<String, String>> {
+        val root = org.json.JSONObject(f.readText())
+        val groups = root.optJSONObject("groups") ?: org.json.JSONObject()
+        val codes = java.util.LinkedHashSet<String>()
+        val catMap = java.util.HashMap<String, MutableList<String>>()
+        val nameMap = java.util.HashMap<String, String>()
+        val keys = groups.keys()
+        while (keys.hasNext()) {
+            val cat = keys.next() as String
+            val arr = groups.optJSONArray(cat) ?: continue
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val code = o.optString("code")
+                val bare = if (code.length >= 6) code.takeLast(6) else code
+                if (bare.isBlank()) continue
+                codes.add(bare)
+                catMap.getOrPut(bare) { mutableListOf() }.add(cat)
+                val nm = o.optString("name")
+                if (nm.isNotBlank()) nameMap[bare] = nm
+            }
+        }
+        return Triple(codes, catMap, nameMap)
     }
 
     /** 跑指定 usecase，把命中的票打上来源标记（失败静默跳过）。 */
@@ -670,6 +796,9 @@ class QuantWorkbenchFragment : Fragment() {
         try {
             val res = com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader
                 .run(usecase, java.time.LocalDate.now().toString())
+            if (res.errors.isNotEmpty()) {
+                android.util.Log.w("QuantWorkbench", "markSources usecase=$usecase 执行有误: ${res.errors}")
+            }
             val codes = HashSet<String>()
             fun collect(o: Any?) {
                 when (o) {
@@ -694,10 +823,51 @@ class QuantWorkbenchFragment : Fragment() {
         } catch (_: Exception) { }
     }
 
+    /**
+     * 2026-10-24：埋伏三节点（n_sector_ambush / n_etf_ambush / n_cyclical_ambush）已并入 etf_dip pipeline，
+     * 独立 usecase（sector_ambush_hot / sector_ambush_cyclical）已删除。故只跑一次 etf_dip，
+     * 按节点 stageOutputs 分别打标，避免「热门埋伏 / 周期埋伏」永远为空。
+     */
+    private suspend fun markAmbushFromEtfDip(
+        ctx: android.content.Context,
+        rows: MutableMap<String, DipRow>
+    ) {
+        try {
+            val res = com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader
+                .run("etf_dip", java.time.LocalDate.now().toString())
+            if (res.errors.isNotEmpty()) {
+                android.util.Log.w("QuantWorkbench", "markAmbushFromEtfDip etf_dip 执行有误: ${res.errors}")
+            }
+            val so = res.stageOutputs as? org.json.JSONObject ?: return
+            val mapping = listOf(
+                "n_etf_signal" to "ETF低吸",
+                "n_etf_ambush" to "ETF低吸",
+                "n_sector_ambush" to "热门埋伏",
+                "n_cyclical_ambush" to "周期埋伏"
+            )
+            for ((node, tag) in mapping) {
+                val arr = so.optJSONObject(node)?.optJSONArray("rows") ?: continue
+                for (i in 0 until arr.length()) {
+                    val c = arr.optJSONObject(i)?.optString("code", "")?.takeIf { it.isNotBlank() }?.takeLast(6)
+                        ?: continue
+                    rows[c]?.let { r -> if (tag !in r.sources) rows[c] = r.copy(sources = r.sources + tag) }
+                }
+            }
+        } catch (_: Exception) { }
+    }
+
     /** 抄底命中标的：单列按 5 大类别（连跌榜/ETF低吸/热门埋伏/周期埋伏/主力启动）分组列出，每类标题可点击查看策略说明。 */
     private fun renderDipRight() {
         dipRightBox.removeAllViews()
-        val cats = listOf(
+        // 缓存模式：按 主力控盘/产业主线(近期热门)/周期股/其他抄底 四大分类分组（用户需求：抄底页按主题分类，而非扫一堆股票）
+        val hasCat = dipAllRows.values.any { it.categories.isNotEmpty() }
+        val cats = if (hasCat) listOf(
+            "主力控盘" to dipAllRows.values.filter { "主力控盘" in it.categories },
+            "产业主线(近期热门)" to dipAllRows.values.filter { "产业主线(近期热门)" in it.categories },
+            "周期股" to dipAllRows.values.filter { "周期股" in it.categories },
+            "其他抄底" to dipAllRows.values.filter { "其他抄底" in it.categories },
+            "主力启动" to null
+        ) else listOf(
             "连跌榜" to dipAllRows.values.filter { "连跌榜" in it.sources },
             "ETF低吸" to dipAllRows.values.filter { "ETF低吸" in it.sources },
             "热门埋伏" to dipAllRows.values.filter { "热门埋伏" in it.sources },
@@ -750,9 +920,11 @@ class QuantWorkbenchFragment : Fragment() {
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { setMargins(0, dp(4), 0, dp(4)) }
             }
+            val ft = focusTag(r.name)
             card.addView(TextView(ctx).apply {
-                text = "${r.name}(${r.code})"; textSize = 12.5f; setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor("#212121"))
+                text = (if (ft != null) "★$ft " else "") + "${r.name}(${r.code})"
+                textSize = 12.5f; setTypeface(null, Typeface.BOLD)
+                setTextColor(if (ft != null) Color.parseColor("#FFB300") else Color.parseColor("#212121"))
             })
             card.addView(TextView(ctx).apply {
                 text = "来源: ${r.sources.joinToString("+")}"; textSize = 10.5f
@@ -800,6 +972,27 @@ class QuantWorkbenchFragment : Fragment() {
                 text = p.tags; textSize = 10.5f; setTextColor(Color.parseColor("#555555")); setPadding(0, dp(2), 0, 0)
             })
             box.addView(card)
+        }
+    }
+
+    /** 裸6位代码补全市场前缀（kline_store 全样本可能不在 stockBasicDao 内，扫描循环用它兜底解析）。 */
+    private fun guessFullCode(bare: String): String? {
+        if (bare.length != 6) return null
+        val p = when (bare[0]) {
+            '6' -> "sh"; '0', '3' -> "sz"; '8', '4' -> "bj"; else -> return null
+        }
+        return p + bare
+    }
+
+    /** 近期重点关注主题打标（端侧AI / 物理AI / 超跌锂）；命中返回标签，否则 null。 */
+    private fun focusTag(name: String): String? {
+        return when {
+            name.contains("锂") || name.contains("锂电") || name.contains("盐湖") ||
+                name.contains("天齐") || name.contains("赣锋") || name.contains("碳酸锂") -> "超跌锂"
+            name.contains("机器人") || name.contains("具身") || name.contains("减速器") || name.contains("人形") -> "物理AI"
+            name.contains("端侧") || name.contains("边缘") || name.contains("NPU") ||
+                name.contains("SoC") || name.contains("AI芯片") -> "端侧AI"
+            else -> null
         }
     }
 
@@ -1449,20 +1642,87 @@ class QuantWorkbenchFragment : Fragment() {
         (pair.second as? Switch)?.isChecked = QuantWorkbenchState.mainBoardOnly
     }
 
-    /** 选股页刷新（mode 0）：自动补跑 短/中/长 三周期 + ETF 选股（三周期+ETF 共用流水线）。 */
+    /**
+     * 选股页 ⟳ 刷新（2026-10-25 重写：让四页 log view 真正跑起来）。
+     *
+     * 【旧实现的两个致命点】
+     *  ① 在工作台内部另起 `DagTradeExecutor.execute` 跑四套 usecase，**不走周期页**；
+     *  ② `onNodeProgress = { _, _ -> }` / `onNodeDone = { _, _, _, _ -> }` 是空回调
+     *  → 用户点刷新后 短线/中线/长线/基金 四个页签的 log view 一点动静都没有
+     *    （所以「点建仓可以看到日志、点刷新看不到」）。
+     *
+     * 【现实现】与「一键建仓」(runQuickBuild) 完全同一条路径：
+     *  ① 先在工作台跑 common 公共研判（日志打在短线页）；
+     *  ② 把 stageOutputs 播种给 4 个页签各自的 runDagPipeline（period 专属 usecase）；
+     *  ③ 每页 log view 实时打印 节点进入/完成/输出，进度条/状态行同步。
+     * 与建仓的唯一区别：不注册 quickBuildAllDone 聚合窗（刷新不弹窗，只看各页结果）。
+     */
+    /** 选股刷新重入标记（独立于「建仓」的 QuantWorkbenchState.quickBuildActive，互不影响） */
+    @Volatile
+    private var selectionRefreshRunning = false
+
     private fun runSelectionRefresh() {
+        if (selectionRefreshRunning) {
+            Log.w(TAG, "选股刷新：上一轮仍在执行，忽略重复点击")
+            return
+        }
+        selectionRefreshRunning = true
+        // 5 分钟后自动复位（某页异常时不至于让刷新永久不可用）
+        lifecycleScope.launch {
+            kotlinx.coroutines.delay(5 * 60 * 1000L)
+            selectionRefreshRunning = false
+        }
         val ctx = requireContext()
+        val isTrading = com.chin.stockanalysis.stock.database.ChinaMarketTradingHours.a股是否交易中()
+        // 页序 = PeriodTabAdapter：0 短线 / 1 中线 / 2 长线 / 3 基金
+        val jobs = listOf(
+            Triple(0, "short_term_period", "短线"),
+            Triple(1, "mid_term_period", "中线"),
+            Triple(2, "long_term_period", "长线"),
+            Triple(3, "etf_five_condition", "基金")
+        )
+        childFragmentManager.executePendingTransactions()
+        // 立即给四页 log view 反馈「指令已接收」（不等行情/公共研判）
+        childFragmentManager.fragments.filterIsInstance<QuantFragmentBase>()
+            .forEach { it.onQuickBuildReceived() }
         lifecycleScope.launch(Dispatchers.IO) {
+            // ① 刷新核心池今日实时行情（与一键建仓同口径，避免用旧价选股）
             try {
-                UseCaseExecution.initLoader(ctx)
-                val ids = listOf("short_term_period", "mid_term_period", "long_term_period", "etf_dip")
-                for (id in ids) {
-                    withContext(Dispatchers.Main) { Toast.makeText(ctx, "选股刷新：跑 $id …", Toast.LENGTH_SHORT).show() }
-                    UseCaseExecution.runAndSummarize(ctx, id) { _, _ -> }
-                }
-                withContext(Dispatchers.Main) { Toast.makeText(ctx, "三周期+ETF 选股已触发", Toast.LENGTH_SHORT).show() }
+                val stocks = com.chin.stockanalysis.strategy.data.HistoricalDataFetcher.getTopStocks(ctx)
+                com.chin.stockanalysis.strategy.data.HistoricalDataFetcher(ctx).refreshTodayRealtime(stocks)
             } catch (e: Exception) {
-                withContext(Dispatchers.Main) { Toast.makeText(ctx, "选股刷新失败: ${e.message}", Toast.LENGTH_SHORT).show() }
+                Log.w(TAG, "[刷新] 实时行情刷新失败: ${e.message}")
+            }
+            // ② 公共研判只跑一次（日志显示在短线页），再播种给四页
+            var commonOutputs: Map<String, Any?> = emptyMap()
+            val latch = java.util.concurrent.CountDownLatch(1)
+            withContext(Dispatchers.Main) {
+                childFragmentManager.executePendingTransactions()
+                val firstFrag = childFragmentManager.findFragmentByTag("f0") as? QuantFragmentBase
+                if (firstFrag != null) {
+                    firstFrag.runCommonPipeline { outputs ->
+                        commonOutputs = outputs
+                        latch.countDown()
+                    }
+                } else {
+                    Log.w(TAG, "[刷新] 短线页未就绪，跳过公共研判（四页回退完整流程）")
+                    latch.countDown()
+                }
+            }
+            latch.await(3, java.util.concurrent.TimeUnit.MINUTES)
+            val seed = commonOutputs
+            Log.i(TAG, "[刷新] 公共研判 stage=${seed.size}（空则四页各跑完整流程）")
+            // ③ 四页各自执行：每页 runDagPipeline → log view 实时打印节点日志
+            withContext(Dispatchers.Main) {
+                periodPager.setCurrentItem(1, false)   // 触发中间页创建；offscreenPageLimit=4 保证四页存活
+                childFragmentManager.executePendingTransactions()
+                jobs.forEach { (idx, uc, title) ->
+                    Log.i(TAG, "[刷新] 触发 $title → $uc (seed=${seed.size})")
+                    runOnPeriodTab(
+                        idx, "build", saveAsAiOnly = !isTrading,
+                        useCaseId = uc, seedStageOutputs = seed
+                    )
+                }
             }
         }
     }
@@ -1517,6 +1777,18 @@ class QuantWorkbenchFragment : Fragment() {
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#00695C")) }
                 isClickable = true; setOnClickListener { setViewMode(9) }
             }.also { etfHoldBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            // 高股息（圆形，2026-10-27：与 exe「💰 高股息」页对齐，读 PC 同步的 _dividend_watch.json）
+            addView(TextView(requireContext()).apply {
+                text = "股息"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#B8860B")) }
+                isClickable = true; setOnClickListener { setViewMode(10) }
+            }.also { dividendBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            // 因子画像（圆形，2026-10-28：对齐 exe「🧪 因子」，手机端做单票因子历史分位）
+            addView(TextView(requireContext()).apply {
+                text = "因子"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#6A1B9A")) }
+                isClickable = true; setOnClickListener { setViewMode(11) }
+            }.also { factorBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
             // 通知中心（圆形，2026-10-12 自「我的」迁入，置于「统计」之后）
             val ncBadge = TextView(requireContext()).apply {
                 text = ""; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
@@ -1639,6 +1911,16 @@ class QuantWorkbenchFragment : Fragment() {
         // 2026-10-21 ETF持仓成分 视图容器（默认隐藏，点「ETF」切换显示）
         etfHoldingsContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
         rootLayout.addView(etfHoldingsContainer, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        // 2026-10-27 高股息 视图容器（默认隐藏，点「股息」切换显示，读 PC 同步的 _dividend_watch.json）
+        dividendContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
+        rootLayout.addView(dividendContainer, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        // 2026-10-28 因子画像 视图容器（mode 11，单票因子分位，离线可算）
+        factorContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
+        rootLayout.addView(factorContainer, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         // 2026-10-20：为各子页创建独立公共参数条（视图独立，共享 QuantWorkbenchState）。
@@ -2406,8 +2688,9 @@ class QuantWorkbenchFragment : Fragment() {
             }
     }
 
-    /** 内嵌周期页适配器：短线 / 中线 / 长线 / 基金（选 ETF 思路实验室）。
-     * 2026-10-24：原第 4 个「ETF」标签（EtfDipFragment）已删除，其「国家队(汇金)ETF持仓成本参考」卡迁移至 基金 页（EtfStrategyLabPanel）。 */
+    /** 内嵌周期页适配器：短线 / 中线 / 长线 / 基金（etf_five_condition 五条件选股）。
+     * 2026-10-24：原第 4 个「ETF」标签（EtfDipFragment）已删除，基金页改为与三周期统一的 FundQuantFragment
+     * （etf_five_condition usecase）；旧 EtfFundLabFragment / EtfStrategyLabPanel / EtfStrategyLab 已下线与删除。 */
     private class PeriodTabAdapter(fragment: Fragment) : FragmentStateAdapter(fragment) {
         override fun getItemCount() = 4
 
@@ -2416,7 +2699,7 @@ class QuantWorkbenchFragment : Fragment() {
                 0 -> ShortTermQuantFragment()
                 1 -> MidTermQuantFragment()
                 2 -> LongTermQuantFragment()
-                3 -> EtfFundLabFragment()
+                3 -> FundQuantFragment()
                 else -> throw IllegalStateException("Unknown position: $position")
             }
         }
