@@ -550,6 +550,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         }
 
         fun row(label: String, note: String, btnText: String, file: String? = null,
+                requireCloud: Boolean = true,
                 run: suspend () -> Result<String>) {
             val card = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -579,7 +580,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 background = rnd(0xFF2E7D32.toInt(), 8.dp())
             }
             btn.setOnClickListener {
-                if (!ok) {
+                // 走中继（如「同步 APK 持仓」）的行不依赖 COS 配置，不受云同步门禁限制
+                if (requireCloud && !ok) {
                     Toast.makeText(ctx, "云同步未配置（设置 → 云端同步）", Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
@@ -638,7 +640,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         } else {
         section("APK → PC（上传）")
         // 2026-10-29 用户口径：原在「命令」页的「同步APK持仓」移到上传页（它就属于 APK→PC）。
-        row("同步 APK 持仓", "让 PC 立刻按手机最新持仓重算（盘中守护 ≤10 分钟也会自动感知）", "同步") {
+        row("同步 APK 持仓", "让 PC 立刻按手机最新持仓重算（盘中守护 ≤10 分钟也会自动感知）",
+            "同步", requireCloud = false) {
             submitAwait("holdings.sync")
         }
         row("上传对比包", "选股 / 做T / 回测 / AI精选 / 持仓（5 张表）", "上传") {
