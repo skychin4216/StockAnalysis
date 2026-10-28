@@ -232,7 +232,10 @@ class DividendWatchFragment : Fragment() {
         tableHost.removeAllViews()
         val arr = doc.optJSONArray("cards")
         val n = arr?.length() ?: 0
-        statusTv.text = "🧧 持仓分红操盘 %d 只 ｜ 生成 %s（红利税差别化：<1月20% / 1月~1年10% / ≥1年0）"
+        // 2026-10-28 修：原来 20% / 10% 的裸 `%` 会被 String.format 当作格式说明符，
+        // 后面跟 "/" 直接抛 java.util.UnknownFormatConversionException: Conversion = '/'
+        // （用户侧表现为「分红操盘计算失败」）→ 字面百分号必须写成 %%。
+        statusTv.text = "🧧 持仓分红操盘 %d 只 ｜ 生成 %s（红利税差别化：<1月20%% / 1月~1年10%% / ≥1年0）"
             .format(n, doc.optString("generated_at"))
         if (n == 0) {
             tableHost.addView(QuantUiKit.emptyHint(
