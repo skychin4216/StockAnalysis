@@ -26,7 +26,7 @@ sys.path.insert(0, HERE)
 from _kline_store import load_store
 import _chip_dist
 
-LEDGER = os.path.join("data", "选股记录与回溯", "引擎实盘", "pick_history_ledger.jsonl")
+LEDGER = os.path.join("data", "selection_records", "engine_live", "pick_history_ledger.jsonl")
 store = load_store()
 
 
