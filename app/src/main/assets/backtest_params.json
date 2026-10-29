@@ -1,6 +1,6 @@
 {
  "version": 3,
- "generated": "2026-10-29",
+ "generated": "2026-10-30",
  "source": "smalltools/_walk_forward.py (walk-forward) + _factor_ic.py (IC 排序器) + _ttrade_walk_forward.py (做T拟合)",
  "period": "2008-08-15 ~ 2026-11-15",
  "select_params": {
@@ -119,7 +119,7 @@
     "maBreak": 13,
     "maxHold": 5,
     "tp": 0.0,
-    "sl": -8.0,
+    "sl": -3.0,
     "avg": 0.0,
     "wr": 0.0,
     "n": 0
@@ -128,7 +128,7 @@
     "BULLISH": {
      "maBreak": 5,
      "maxHold": 8,
-     "sl": 0.0,
+     "sl": -3.0,
      "streakDays": 2,
      "style": "streak",
      "tp": 0.0
@@ -136,7 +136,7 @@
     "OSCILLATION": {
      "maBreak": 8,
      "maxHold": 10,
-     "sl": 0.0,
+     "sl": -3.0,
      "streakDays": 2,
      "style": "streak",
      "tp": 0.0
@@ -144,7 +144,7 @@
     "BEARISH": {
      "maBreak": 8,
      "maxHold": 8,
-     "sl": 0.0,
+     "sl": -3.0,
      "streakDays": 2,
      "style": "streak",
      "tp": 0.0
@@ -227,7 +227,21 @@
  },
  "meta": {
   "fitted_months": 210,
-  "note": "by_state 为各大盘状态的拟合众数规则；无样本状态回退 default；rank_factors 为 IC/ICIR 全量检验的排序权重（负=值越小越优先）"
+  "note": "by_state 为各大盘状态的拟合众数规则；无样本状态回退 default；rank_factors 为 IC/ICIR 全量检验的排序权重（负=值越小越优先） ｜2026-10-30 短线 sell_rules.sl 0.0→-3.0（2008 起 step4 四档对照最优，见统计手册 §18 / data/_stats/short_sl_sweep_2008.json）",
+  "sl_sweep_20261030": {
+   "period": "短线",
+   "old": 0.0,
+   "new": -3.0,
+   "n": 29,
+   "wr_before": 31.0,
+   "wr_after": 31.0,
+   "avg_before": -1.76,
+   "avg_after": -0.79,
+   "pf_before": 0.49,
+   "pf_after": 0.68,
+   "mdd_before": -69.55,
+   "mdd_after": -46.23
+  }
  },
  "t_trade": {
   "supportMa5Factor": 0.98,
