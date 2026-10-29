@@ -37,14 +37,26 @@ HEAD_UN = ["账户(持仓)", "操作", "持仓", "成本", "现价", "盈亏%", 
 class TradeWorkbenchTab(QWidget):
     """做T / 解套 工作台（exe）。"""
 
-    def __init__(self, parent=None, mode="both"):
+    def __init__(self, parent=None, mode="both", auto_refresh=True):
         super().__init__(parent)
         self.mode = mode  # "both" | "tt" | "un"
         self.store = None
         self.rows_tt = []
         self.rows_un = []
+        self._loaded = False
         self._init_ui()
-        self.refresh()
+        if auto_refresh:
+            self.refresh()
+        else:
+            # 2026-10-29：启动提速 —— 做T/解套首次 refresh 要 load_store()（首开 20s 级），
+            # 放到页面首次被选中时再加载，别拖住主窗口。
+            self.btn_refresh.setToolTip("本页首次打开时自动加载（约数秒）")
+
+    def ensure_loaded(self):
+        """懒加载入口：被选中/显示时调用，只加载一次。"""
+        if not self._loaded:
+            self._loaded = True
+            self.refresh()
 
     # ───────────── UI ─────────────
     def _init_ui(self):
@@ -84,6 +96,7 @@ class TradeWorkbenchTab(QWidget):
 
     # ───────────── 数据 ─────────────
     def refresh(self):
+        self._loaded = True
         self.btn_refresh.setEnabled(False)
         self.btn_refresh.setText("⟳ 刷新中…")
         QApplication.processEvents()

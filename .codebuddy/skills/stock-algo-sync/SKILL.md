@@ -71,7 +71,12 @@ description: StockAnalysis 算法源码与双端同步架构（选股/做T/解�
 
 - 本环境对 `.py` 写入偶有「假成功 / 跨进程回滚」：改完必须**另起进程**读回验证
   （`python -m py_compile` 或 grep），不要只信工具返回 success。
-- 双仓库：`E:\Android\StockAnalysis` = 运行环境 + 实际开发仓（branch `dev`，remote `alpha`）；
-  `e:\Android\alpha-quant-trading-system` 是另一 checkout。改动落在 SA、推送 `alpha dev`（网络常重置，需重试）。
+- 双仓库（**2026-10-29 改名**）：GitHub 仓库 = `skychin4216/AlphaQuantSystem`（私有；由 `alpha-system` 二次改名而来）。
+  - `E:\Android\StockAnalysis` = 运行环境 + 实际开发仓（branch `dev`，remote `alpha` → **AlphaQuantSystem.git**）。
+  - `E:\Android\AlphaQuantSystem`（原 `alpha-quant-trading-system`）= 另一 checkout，remote `origin` 也已指向新仓库。
+  - 改动落在 SA、推送 **`git push alpha dev`**（网络常重置，需重试；大 pack 常报 `RPC failed / 408`，可重试或在低峰推）。
+  - ⚠ **旧仓库 `alpha-quant-trading-system` 已废弃**：新代码一律推 AlphaQuantSystem，任何 remote/skill/文档都不要再指向旧名。
+  - 旧仓库的全量镜像备份在本机 `E:\Android\_aqs_mirror.git`（含 dev/main/agent2-score-20261005 三分支），
+    需要恢复某分支时从这里 `git push --mirror` 到 AlphaQuantSystem 即可。
 - exe 新增 smalltools 依赖时，记得同步 `build_exe.bat` 的 `--hidden-import` 与 `--add-data`，
   否则打包后运行报 `ModuleNotFoundError`（曾因 `_dip_confirm` / `_ssa` 漏加导致）。

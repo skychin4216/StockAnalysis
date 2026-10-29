@@ -58,7 +58,9 @@ class DaemonCenterTab(QWidget):
         self._timer.setInterval(10000)
         self._timer.timeout.connect(self.refresh)
         self._init_ui()
-        self.refresh()
+        # 2026-10-29 启动提速：refresh() 要起子进程问 _daemon_ctl status（约 3~5s），
+        # 构造时同步做会拖住主窗口构建 → 延后到事件循环空闲时再拉。
+        QTimer.singleShot(1500, self.refresh)
 
     # ── UI ────────────────────────────────────────────────
     def _init_ui(self):

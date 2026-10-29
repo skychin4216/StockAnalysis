@@ -8,7 +8,8 @@
   ④ 埋伏  ：sector_ambush usecase 命中（热门/周期）
 
 扫描池 = ETF持仓池 ∪ 近一年成交额Top（见 _hot_sector_pool.py），不扩全市场。
-每行标注 ETF持有(基金代码) 或 无ETF持有；低吸/高抛用「预测日线均价 + 大盘支撑偏向」。
+每行标注 ETF持有(基金代码) 或 无ETF持有；低吸/高抛统一用最佳口径
+`_t_range.predict_range`（与做T操作表、解套分析同一事实源，2026-10-29 起）。
 
 用法：
   python smalltools/_dip_scan.py            # 打印表格式结果
@@ -124,25 +125,46 @@ def scan(store=None, use_activity=True, with_usecases=False):
         if not srcs:
             continue
 
-        # 低吸/高抛：预测日线均价 ± 半幅（振幅中位数）
-        tp = [(_f(b, "high") + _f(b, "low") + _f(b, "close")) / 3.0 for b in bars[-11:]]
-        tp = [x for x in tp if x > 0]
-        if not tp:
-            continue
-        center = 0.7 * tp[-1] + 0.3 * (sum(tp[-10:]) / len(tp[-10:]))
-        amps = []
-        for i in range(1, len(bars)):
-            pc = _f(bars[i - 1], "close")
-            if pc > 0:
-                amps.append((_f(bars[i], "high") - _f(bars[i], "low")) / pc * 100)
-        amps.sort()
-        amp = amps[len(amps) // 2] if amps else 0.0
+        # 2026-10-29：低吸/高抛统一用最佳口径 _t_range.predict_range（与做T操作表/解套分析一致），
+        # 不再自算「预测日线均价 ± 振幅半幅」，避免各页面区间口径分裂。
+        amp = 0.0
+        center = None
+        dip_lo = dip_hi = 0.0
         try:
-            import _market_support as _ms
-            center = _ms.apply_bias_to_center(center, mkt.get("bias", 0.0), amp)
+            from _t_range import predict_range as _predict_range
+            _pr = _predict_range(bars) or {}
+            _lo = float(_pr.get("pred_low") or 0)
+            _hi = float(_pr.get("pred_high") or 0)
+            if _lo > 0 and _hi > _lo:
+                amp = float(_pr.get("amp_pct") or 0.0)
+                # 预测中枢 = base*(1+market_shift*amp/100)：低吸在均价下方、高抛在上方
+                center = float(_pr.get("base") or 0) * (
+                    1 + float(_pr.get("market_shift") or 0.0) * amp / 100.0)
+                center = min(max(center, _lo), _hi)
+                dip_lo, dip_hi = _lo, _hi
         except Exception:
-            pass
-        half = center * amp / 200.0
+            center = None
+        if center is None:
+            # 兜底（predict_range 不可用时）：预测日线均价 ± 振幅中位数半幅
+            tp = [(_f(b, "high") + _f(b, "low") + _f(b, "close")) / 3.0 for b in bars[-11:]]
+            tp = [x for x in tp if x > 0]
+            if not tp:
+                continue
+            center = 0.7 * tp[-1] + 0.3 * (sum(tp[-10:]) / len(tp[-10:]))
+            amps = []
+            for i in range(1, len(bars)):
+                pc = _f(bars[i - 1], "close")
+                if pc > 0:
+                    amps.append((_f(bars[i], "high") - _f(bars[i], "low")) / pc * 100)
+            amps.sort()
+            amp = amps[len(amps) // 2] if amps else 0.0
+            try:
+                import _market_support as _ms
+                center = _ms.apply_bias_to_center(center, mkt.get("bias", 0.0), amp)
+            except Exception:
+                pass
+            half = center * amp / 200.0
+            dip_lo, dip_hi = center - half, center + half
         rows[bare] = {
             "name": meta.get("name") or bare,
             "code": bare,
@@ -154,8 +176,8 @@ def scan(store=None, use_activity=True, with_usecases=False):
             "rsi": round(rsi, 1),
             "wr": round(wr, 1),
             "amt_yi": round(amt20 / 1e8, 2),
-            "low": "%.2f~%.2f" % (center - half, center),
-            "high": "%.2f~%.2f" % (center, center + half),
+            "low": "%.2f~%.2f" % (dip_lo, center),
+            "high": "%.2f~%.2f" % (center, dip_hi),
             "amp": round(amp, 2),
             "advice": "短线反弹·持≤3日",
         }

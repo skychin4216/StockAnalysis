@@ -271,3 +271,7 @@ smalltools/_macro_sentinel_cache.json
 /build_apk_log.txt
 /build_apk.txt
 /build_gui.txt
+
+# 2026-10-30: pickle 二级缓存（155MB x2，本地生成物，不入库）
+data/kline_store.json.pkl
+data/kline_store.json.pklcache

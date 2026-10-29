@@ -113,7 +113,6 @@ TASK_TYPES: Dict[str, Dict] = {
                 '供手机「设置→云端同步→下载最新拟合参数」导入）',
         'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 'cloud_upload_params.py')],
         'cwd': SMALLTOOLS_DIR,
-        'cwd': AUTOQUANT_DIR,
         'long_running': False,
     },
     # ── 2026-09-26 新增（用户需求 ③：远程控制面板补齐常用控件）──

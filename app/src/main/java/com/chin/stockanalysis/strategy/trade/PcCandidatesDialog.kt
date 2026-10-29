@@ -70,7 +70,7 @@ class PcCandidatesDialog(context: Context) : Dialog(context) {
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             setBackgroundDrawable(null)
         }
-        refresh()
+        if (!loadLocalFirst()) refresh()
     }
 
     override fun dismiss() {
@@ -201,6 +201,24 @@ class PcCandidatesDialog(context: Context) : Dialog(context) {
     // ═══════════════════════════════════════════
     // 加载与渲染
     // ═══════════════════════════════════════════
+
+    /**
+     * 2026-10-29 用户口径：默认**只读本机已下载的 pc_candidates.json**，
+     * 不再自动去 PC 拉（要联网刷新就点 🔄，属于用户主动行为）。
+     */
+    private fun loadLocalFirst(): Boolean {
+        val f = java.io.File(context.filesDir, "pc_candidates.json")
+        if (!f.exists() || f.length() == 0L) return false
+        val txt = runCatching { f.readText() }.getOrNull() ?: return false
+        latestJson = txt
+        usingPc = true
+        render(txt)
+        val t = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
+            .format(java.util.Date(f.lastModified()))
+        statusView.text = "📥 本地已下载（$t）· 点 🔄 可联网刷新"
+        addBtn.isEnabled = true
+        return true
+    }
 
     /** 优先走联网中继（实时，无需 IP）；中继不可用则回退 COS 直下已发布的候选。 */
     private fun refresh() {

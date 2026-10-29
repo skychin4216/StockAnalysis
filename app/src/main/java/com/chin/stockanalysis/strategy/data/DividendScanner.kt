@@ -57,10 +57,32 @@ object DividendScanner {
         "港口" to "600018 601018",
         "建材" to "600585 600801",
         "化工资源" to "600141 600096 000792 600426",
-        "消费" to "000651 000333 600690"
+        "消费" to "000651 000333 600690",
+        // 2026-10-29 依《四大行业高股息分析与操作指引》补充 10 个高息行业（与 PC POOL_GROUPS 同源）
+        "保险" to "601318 601601 601628 601336 601319",
+        "通信运营" to "600941 601728 600050",
+        "铁路" to "601006 601333 600125",
+        "水务燃气" to "601158 600461 000685 601139 002267",
+        "白酒" to "000568 002304 000858 600519 600809",
+        "有色" to "601600 000807 600362 000630",
+        "券商" to "600030 601688 601211 000776",
+        "出版传媒" to "601098 601928 600373 601900",
+        "医药商业" to "000028 601607 600998",
+        "汽车零部件" to "600741 000559"
     )
 
-    private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
+    /**
+ * 股息率两条线（2026-10-29 用户口径·修订版；高息线 2026-10-29 二次上调 4.0→**5.0**）：
+ * · **MIN_DIV_YIELD = 2.0** = 入池底线，取「银行定存利率 2%」作参考（低于它不值得当收息票）
+ * · **HIGH_DIV_YIELD = 5.0** = 高息线 / 表格分隔线：≥5.0% 排上方（可给 S/A 级与建议买入金额），
+ *   2.0%~5.0% 排分隔线下方，只作参考/机会仓（最高只给 B 级）
+ * PC 端 `_dividend_watch.MIN_DIV_YIELD / HIGH_DIV_YIELD` 同值，改一处必须同步另一端。
+ */
+const val MIN_DIV_YIELD = 2.0
+const val HIGH_DIV_YIELD = 5.0
+const val BANK_DEPOSIT_YIELD = 2.0
+
+private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
 
     private fun sdf(): SimpleDateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA)
 
@@ -346,12 +368,13 @@ object DividendScanner {
                 val divYield = dps12 / price * 100.0
                 val name = quotes[code]?.name?.takeIf { it.isNotBlank() } ?: code
                 if (name.uppercase().contains("ST")) continue     // 风险警示直接排除
-                if (divYield < 2.0) continue                       // 不算高股息
+                if (divYield < MIN_DIV_YIELD) continue             // 低于 2%（银行定存参考线）不值当收息票
                 val pos = posInRange(bs)
                 val dist = dist52w(bs)
                 val score = scoreRow(divYield, pos, dist, years)
                 var grade = gradeOf(score)
-                if (divYield < 3.5 && (grade == "S" || grade == "A")) grade = "B"
+                // 未过高息线(5%) 的只给 B 级（位置再好也只算参考/机会仓）
+                if (divYield < HIGH_DIV_YIELD && (grade == "S" || grade == "A")) grade = "B"
                 val (expRet, expDays) = expectOf(pos)
                 val amount = minOf(GRADE_AMOUNT[grade] ?: 0.0, capital * 0.15)
                 rows.add(JSONObject().apply {
@@ -374,9 +397,13 @@ object DividendScanner {
                     put("source", "apk")
                 })
             }
-            rows.sortWith(compareBy({ -(it.optDouble("score", 0.0)) }, {
-                if (it.isNull("pos60")) 9.0 else it.optDouble("pos60", 9.0)
-            }))
+            // 2026-10-29 用户口径（二次修正）：先按「高息线 5.0%」分组（≥5.0% 在上，2%~5.0% 在下），
+            // **组内按股息率从高到低排**（原来按得分排，会出现 5.67% 排在 4.x% 下面的错觉）。
+            rows.sortWith(compareBy(
+                { if (it.optDouble("div_yield", 0.0) >= HIGH_DIV_YIELD) 0 else 1 },
+                { -(it.optDouble("div_yield", 0.0)) },
+                { -(it.optDouble("score", 0.0)) }
+            ))
             val kept = if (rows.size > top) rows.subList(0, top) else rows
             val doc = JSONObject().apply {
                 put("generated_at", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA)

@@ -35,7 +35,7 @@ TABS = [
     ("🛡 守护中心", "autoquant.gui.daemon_center_tab", "DaemonCenterTab", {}),
     ("🛡 守护(发布)", "autoquant.gui.daemon_tab", "DaemonTab", {}),
     ("🎯 抄底", "autoquant.gui.dip_tab", "DipTab", {}),
-    ("💰 高股息", "autoquant.gui.dividend_tab", "DividendTab", {}),
+    ("💰 高息", "autoquant.gui.dividend_tab", "DividendTab", {}),
     ("🧲 ETF", "autoquant.gui.etf_tab", "EtfTab", {}),
     ("💼 合并持仓", "autoquant.gui.holdings_merged_tab", "HoldingsMergedTab", {}),
     ("🔥 板块热度", "autoquant.gui.market_hot_tab", "MarketHotTab", {}),

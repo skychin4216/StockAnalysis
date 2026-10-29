@@ -36,7 +36,7 @@ data class NotifEntity(
         get() = when (kind) {
             "t_trade" -> "做T"
             "autoquant" -> "自主决策"
-            "pc_push" -> "PC推送"
+            "pc_push" -> "云端推送"
             "intel" -> "情报"
             "review" -> "复盘"
             "signal" -> "信号"

@@ -27,8 +27,8 @@ ACTIONS = [
     ("回测", "#2E7D32", "backtest"),
     ("同步", "#00897B", "sync"),
     ("刷新", "#1565C0", "refresh"),
-    # 2026-10-27：通知右侧新增「高股息」入口（跳到 💰 高股息埋伏页）
-    ("高股息", "#6A1B9A", "dividend"),
+    # 2026-10-27：通知右侧新增「高息」入口（跳到 💰 高息埋伏页；10-29 由「高股息」更名）
+    ("高息", "#6A1B9A", "dividend"),
 ]
 TAB_TARGET = {
     "backtest": "工作台回测",
@@ -131,7 +131,7 @@ class WorkbenchHomeTab(QWidget):
         elif key == "backtest":
             self._goto_tab(TAB_TARGET["backtest"])
         elif key == "dividend":
-            self._goto_tab("💰 高股息")
+            self._goto_tab("💰 高息")
         elif key in ("holdings", "ttrade", "unwind", "sync", "refresh"):
             cmd = {"holdings": ["holdings"], "ttrade": ["ttrade"], "unwind": ["unwind"],
                    "sync": ["sync"], "refresh": ["refresh"]}[key]

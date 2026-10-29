@@ -43,25 +43,32 @@ def _is_row(line):
     return len(_split_row(s)) >= 2 and bool(_SEP.search(s))
 
 
+# 2026-10-29：经验笔记原来硬编码白底（#fff / #ffffff），但 exe 是深色主题，
+# QTextBrowser 里的文字继承浅色 → 白底白字看不清。统一改成深色配色。
+_TXT = "#D6DEE6"
+_BORDER = "#2E3B46"
+
+
 def _table_html(head, rows):
-    """生成斑马纹 HTML 表格：首列左对齐，其余右对齐（数值列更易横比）。"""
-    css_td = ("border:1px solid #ccd3da;padding:4px 9px;"
-              "font-family:Consolas,'Microsoft YaHei',monospace;font-size:12px;")
+    """生成斑马纹 HTML 表格（深色）：首列左对齐，其余右对齐（数值列更易横比）。"""
+    css_td = ("border:1px solid %s;padding:4px 9px;color:%s;"
+              "font-family:Consolas,'Microsoft YaHei',monospace;font-size:12px;"
+              % (_BORDER, _TXT))
     out = ['<table cellspacing="0" cellpadding="0" '
            'style="border-collapse:collapse;margin:8px 0;">']
     out.append("<tr>")
     for c in head:
-        out.append('<th style="%sbackground:#eaf0f6;border:1px solid #ccd3da;'
+        out.append('<th style="%sbackground:#1F2A33;color:#E8EEF4;'
                    'padding:5px 9px;font-size:12px;text-align:left;">%s</th>'
                    % (css_td, html.escape(c)))
     out.append("</tr>")
     for i, r in enumerate(rows):
-        bg = "#ffffff" if i % 2 == 0 else "#f7f9fb"
+        bg = "#12171D" if i % 2 == 0 else "#161D25"
         out.append('<tr style="background:%s;">' % bg)
         for k, c in enumerate(r):
             align = "left" if k == 0 else "right"
-            out.append('<td style="%sbackground:%s;text-align:%s;">%s</td>'
-                       % (css_td, bg, align, html.escape(c)))
+            out.append('<td style="%sbackground:%s;color:%s;text-align:%s;">%s</td>'
+                       % (css_td, bg, _TXT, align, html.escape(c)))
         out.append("</tr>")
     out.append("</table>")
     return "".join(out)
@@ -78,9 +85,9 @@ def render_note_html(content):
             return
         body = html.escape("\n".join(para)).strip("\n")
         if body:
-            out.append('<p style="font-family:Consolas,\'Microsoft YaHei\',monospace;'
+            out.append('<p style="color:%s;font-family:Consolas,\'Microsoft YaHei\',monospace;'
                        'font-size:12.5px;white-space:pre-wrap;line-height:1.55;'
-                       'margin:6px 0;">%s</p>' % body)
+                       'margin:6px 0;">%s</p>' % (_TXT, body))
         para.clear()
 
     i = 0
@@ -168,7 +175,7 @@ class NotesTab(QWidget):
         lay.addLayout(top)
 
         self.hint = QLabel("")
-        self.hint.setStyleSheet("color:#666;")
+        self.hint.setStyleSheet("color:#90A4AE;")
         lay.addWidget(self.hint)
 
         self.view = QTextBrowser()
@@ -176,8 +183,10 @@ class NotesTab(QWidget):
         f.setStyleHint(QFont.Monospace)
         f.setPointSize(10)
         self.view.setFont(f)
+        # 2026-10-29：原来是白底（#fff）+ 继承深色主题的浅色字 → 看不清；改深色同色系
         self.view.setStyleSheet(
-            "QTextBrowser{background:#fff;border:1px solid #ddd;padding:8px;}")
+            "QTextBrowser{background:#12171D;color:%s;border:1px solid %s;padding:8px;}"
+            % (_TXT, _BORDER))
         lay.addWidget(self.view, 1)
 
         self.reload()

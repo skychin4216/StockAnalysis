@@ -70,6 +70,10 @@ class EtfTab(QWidget):
         self.lab_btn = QPushButton("🧪 思路实验室")
         self.lab_btn.clicked.connect(self.open_lab)
         top.addWidget(self.lab_btn)
+        # 2026-10-29 用户口径：APK ETF 页有「搜某票被哪些基金持有」，PC 也要有
+        self.search_btn = QPushButton("🔍 搜索(票↔ETF)")
+        self.search_btn.clicked.connect(self.open_search)
+        top.addWidget(self.search_btn)
         layout.addLayout(top)
 
         layout.addWidget(QLabel("⚡ 今日可低吸（dip_buy v0.3 信号，次日开盘可买，止盈+2%/止损-6%/30日）"))
@@ -151,6 +155,14 @@ class EtfTab(QWidget):
         self.status.setText("状态: ⚠ 生成失败")
         self.foot.setText(f"错误: {msg}\n提示: 请先确认 smalltools 缓存可用 "
                           "(python smalltools/_etf_buy.py --fetch-only 拉数据一次)")
+
+    def open_search(self):
+        """票 ↔ ETF 互查（与 APK ETF 页搜索同源：data/_etf_holdings.json）。"""
+        try:
+            from autoquant.gui.etf_search_dialog import EtfSearchDialog
+        except ImportError:  # 独立运行时兜底
+            from etf_search_dialog import EtfSearchDialog  # type: ignore
+        EtfSearchDialog(self).exec_()
 
     def open_lab(self):
         """打开「ETF 选股思路实验室」（五条件选股 + 买卖/做T + 回测 + 网格拟合）。"""

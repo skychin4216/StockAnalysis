@@ -8,15 +8,33 @@
 
 计算全部复用 smalltools/_dip_scan.py（与 APK 同口径）。
 """
+import json
 import os
 import sys
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem,
     QPushButton, QHeaderView, QCheckBox, QMessageBox, QApplication, QLabel
 )
+
+
+class _DipScanWorker(QThread):
+    """后台扫描线程（2026-10-29）：_dip_scan.scan 是联网+全池计算（首跑 20s 级），
+    放主线程会把整个窗口卡死 —— 挪到线程里，算完用信号回主线程填表。"""
+
+    done = pyqtSignal(object)     # list[dict] 或 Exception
+
+    def __init__(self, with_usecases: bool, parent=None):
+        super().__init__(parent)
+        self._wu = with_usecases
+
+    def run(self):
+        try:
+            self.done.emit(_dip_scan.scan(with_usecases=self._wu))
+        except Exception as e:  # noqa: BLE001
+            self.done.emit(e)
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "smalltools")),
@@ -29,14 +47,44 @@ import _dip_scan  # noqa: E402
 HEAD = ["来源", "确认", "ETF", "名称", "代码", "连跌", "段跌%", "RSI6", "WR10",
         "成交额(亿)", "低吸", "高抛", "振幅%", "板块", "建议"]
 
+_STAT_JSON = os.path.normpath(os.path.join(_HERE, "..", "..", "..", "data", "_left_low_bt.json"))
+
+
+def _stat_text():
+    """左侧低吸统计结论（数据源 smalltools/_left_low_bt.py → data/_left_low_bt.json）。
+
+    2026-10-29 用户需求：「今天的低点买入，未来几个工作日上涨 0.5% 的概率」——
+    结论放抄底页顶部，避免每次口头重复。数值随脚本重跑自动刷新。
+    """
+    try:
+        with open(_STAT_JSON, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        b, a, m = d["B_close"], d["A_intraday"], d["MAE"]
+        mon = b["month"]["5"]
+        return ("📐 低吸统计（2015 起，n=%.0f 万，买在当日最低价）：持到收盘 ≥+0.5%% 概率 "
+                "1 日 %.1f%% / 3 日 %.1f%% / 5 日 %.1f%%；冰点日(指数≤-1.5%%) 5 日 %.1f%%、"
+                "破低 %.1f%%、中位浮亏 %.1f%%；弱势期(指数5日≤-4%%) 5 日 %.1f%%、中位利差 +%.1f%% 最优。"
+                "→ 跌透再买(T+1~T+3 出)，别在冰点当天抢；本月(2026-10) 5 日仅 %.1f%%。"
+                % (b["base"]["5"]["n"] / 1e4,
+                   b["base"]["1"]["hit"]["0.5"], b["base"]["3"]["hit"]["0.5"],
+                   b["base"]["5"]["hit"]["0.5"],
+                   b["panic"]["5"]["hit"]["0.5"], a["panic"]["5"]["breach"],
+                   m["panic"]["5"]["median"],
+                   b["weak"]["5"]["hit"]["0.5"], b["weak"]["5"]["median"],
+                   mon["hit"]["0.5"]))
+    except Exception:  # noqa: BLE001
+        return "📐 低吸统计：未生成（跑 python smalltools/_left_low_bt.py）"
+
 
 class DipTab(QWidget):
     """抄底工作台（exe）。"""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, auto_refresh=True):
         super().__init__(parent)
+        self._worker = None
         self._init_ui()
-        self.refresh()
+        if auto_refresh:
+            self.refresh()
 
     def _init_ui(self):
         root = QVBoxLayout(self)
@@ -56,6 +104,12 @@ class DipTab(QWidget):
         self.market_label = QLabel("大盘定档：计算中…")
         root.addWidget(self.market_label)
 
+        # 2026-10-29：左侧低吸统计结论（smalltools/_left_low_bt.py 落 data/_left_low_bt.json）
+        self.stat_label = QLabel(_stat_text())
+        self.stat_label.setWordWrap(True)
+        self.stat_label.setStyleSheet("color:#8A9BA8;font-size:11px;")
+        root.addWidget(self.stat_label)
+
         self.table = QTableWidget(0, len(HEAD))
         self.table.setHorizontalHeaderLabels(HEAD)
         self.table.verticalHeader().setVisible(False)
@@ -67,19 +121,26 @@ class DipTab(QWidget):
         root.addWidget(self.table)
 
     def refresh(self):
+        """扫描放后台线程（2026-10-29）：联网扫全池要 10~20s，主线程做会把窗口卡死。"""
+        if self._worker is not None and self._worker.isRunning():
+            return
         self.btn_refresh.setEnabled(False)
         self.btn_refresh.setText("⟳ 扫描中…")
-        QApplication.processEvents()
-        try:
-            rows = _dip_scan.scan(with_usecases=self.chk_usecase.isChecked())
-        except Exception as e:  # noqa: BLE001
+        w = _DipScanWorker(self.chk_usecase.isChecked(), self)
+        w.done.connect(self._on_scan_done)
+        self._worker = w
+        w.start()
+
+    def _on_scan_done(self, result):
+        self.btn_refresh.setEnabled(True)
+        self.btn_refresh.setText("⟳ 刷新")
+        if isinstance(result, Exception):
             # 2026-10-26：启动自动扫描失败不弹窗，悬浮提示原因
-            self.btn_refresh.setToolTip("扫描失败: %s" % str(e)[-300:])
-            self.setToolTip("扫描失败: %s" % str(e)[-300:])
+            self.btn_refresh.setToolTip("扫描失败: %s" % str(result)[-300:])
+            self.setToolTip("扫描失败: %s" % str(result)[-300:])
             rows = []
-        finally:
-            self.btn_refresh.setEnabled(True)
-            self.btn_refresh.setText("⟳ 刷新")
+        else:
+            rows = result or []
         self._refresh_market_label()
         self._fill(rows)
 

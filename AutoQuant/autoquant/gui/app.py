@@ -933,6 +933,12 @@ class MainWindow(QMainWindow):
         """第二阶段: 构建左侧面板与全部标签页(窗口已显示, 不阻塞启动)。"""
         import time as _time
         _t0 = _time.perf_counter()
+        # 2026-10-29：分段计时（启动慢时直接看是哪个页拖的，写进日志便于复现）
+        _marks = []
+
+        def _mark(label):
+            _marks.append((label, _time.perf_counter() - _t0))
+
         main_layout = self._main_layout
         main_layout.removeWidget(self._loading_label)
         self._loading_label.deleteLater()
@@ -1077,6 +1083,7 @@ class MainWindow(QMainWindow):
         # 为了「exe UI = APK UI」，默认隐藏，需要时点状态栏「🧰 参数面板」再展开。
         self.left_panel = left_panel
         left_panel.setVisible(False)
+        _mark("左侧参数面板")
         
         # 右侧主区域
         right_panel = QTabWidget()
@@ -1089,6 +1096,7 @@ class MainWindow(QMainWindow):
         from autoquant.gui.agent_tab import AgentTab
         self.agent_tab = AgentTab()
         right_panel.addTab(self.agent_tab, "🤖 Agent")
+        _mark("AI助手+Agent")
         
         # 回测结果（老策略引擎）：2026-10-26 取消独立 Tab。
         # 原因：APK 无此页；回测能力已由「🔬 回测与拟合」「🧰 工作台回测」覆盖。
@@ -1156,6 +1164,7 @@ class MainWindow(QMainWindow):
                 right_panel.addTab(self._build_holding_tab(), "💼 持仓评估")
             except Exception:  # noqa: BLE001
                 pass
+        _mark("合并持仓(懒加载)")
 
         # 自选 / AI精选 统一视图（2026-10-23 镜像 APK WatchlistUnifiedFragment：
         # 自选=纯平面清单，AI精选=按周期分组 全部/短线/中线/长线；数据=手机云同步镜像）
@@ -1183,6 +1192,7 @@ class MainWindow(QMainWindow):
         from autoquant.gui.market_hot_tab import MarketHotTab
         self.market_hot_tab = MarketHotTab()
         right_panel.addTab(self.market_hot_tab, "🔥 板块热度")
+        _mark("自选/抄底/ETF/板块热度")
 
         # 热点新闻（2026-10-26：对应 APK「股票 → 📰 热点新闻」，读 smalltools/_news_authoritative.json）
         try:
@@ -1234,6 +1244,7 @@ class MainWindow(QMainWindow):
         from autoquant.gui.daemon_center_tab import DaemonCenterTab
         self.daemon_center_tab = DaemonCenterTab()
         right_panel.addTab(self.daemon_center_tab, "🛡 守护")
+        _mark("新闻/复盘/笔记/刷新/统计/股票/守护")
         
         # 选股建仓标签页（合并原「多周期选股」+「建仓计划」：
         # ①多周期选股 → ②基于选股结果按资金规则生成整手订单）
@@ -1242,6 +1253,7 @@ class MainWindow(QMainWindow):
         # 回测与拟合标签页（合并原「四周期回测」+「回溯拟合」：
         # 子页1 参数评估=固定参数逐日回放（含昨日验证）；子页2 滚动拟合=样本外滚动调参）
         right_panel.addTab(self._build_bt_wf_tab(), "🔬 回测与拟合")
+        _mark("选股建仓+回测与拟合")
 
         # 工作台统一回测标签页（对应 APK 我的工作台 回测能力，封装 smalltools/_workbench.py 四策略）
         from autoquant.gui.workbench_tab import WorkbenchBacktestTab
@@ -1267,14 +1279,14 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 因子研究 tab 加载失败(不影响其它页): {_e}")
 
-        # 💰 高股息埋伏（2026-10-27，工作台内页）：算法 = smalltools/_dividend_watch.py，
-        # 与 APK 共用 usecase/dividend_watch_pipeline.xml（APK 读 PC 同步的缓存 JSON）
+        # 💰 高息埋伏（2026-10-27；2026-10-29 由「高股息」更名「高息」与 APK 同步）
+        # 算法 = smalltools/_dividend_watch.py，与 APK 共用 usecase/dividend_watch_pipeline.xml
         try:
             from autoquant.gui.dividend_tab import DividendTab
             self.dividend_tab = DividendTab()
-            right_panel.addTab(self.dividend_tab, "💰 高股息")
+            right_panel.addTab(self.dividend_tab, "💰 高息")
         except Exception as _e:  # noqa: BLE001
-            print(f"[gui] 高股息 tab 加载失败(不影响其它页): {_e}")
+            print(f"[gui] 高息 tab 加载失败(不影响其它页): {_e}")
 
         # 自动交易 Tab（PC 自动化买卖 · 模拟盘骨架；灵魂=core.algorithms.auto_trader + _vpaper）
         # 2026-10-26：由「我的 → 工具与设置」提升为一级 Tab，位置紧随「🎯 量化选股」（见 apk_layout.TREE）
@@ -1318,8 +1330,10 @@ class MainWindow(QMainWindow):
         
         # 状态栏
         import logging as _logging
+        _mark("其余页(工作台/因子/股息/自动交易/实盘/设置)")
         _logging.getLogger('AutoQuant.gui').info(
-            f"界面第二阶段构建完成, 耗时 {_time.perf_counter()-_t0:.2f}s")
+            f"界面第二阶段构建完成, 耗时 {_time.perf_counter()-_t0:.2f}s"
+            + " | 分段: " + ", ".join("%s=%.2fs" % (k, v) for k, v in _marks))
         self.statusBar().showMessage("就绪 | AutoQuant v1.0.0")
         self.sync_btn = QPushButton("☁️ 云端同步")
         self.sync_btn.setToolTip("检查 COS 新数据 → 自动拟合 → 参数回流手机端")

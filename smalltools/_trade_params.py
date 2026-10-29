@@ -2,10 +2,12 @@
 """做T / 解套 参数列计算（PC/exe 侧，2026-10-14）。
 
 与 APK 端对齐（单一事实源，口径必须一致）：
-  - 低吸/高抛 **区间**：对应 APK `TTradeWorkbenchFragment.localTRange` /
-    `UnwindWorkbenchFragment.localTRange`，算法同 PC `smalltools/_t_range.py`：
-    近20日振幅**中位数** + up_share=(high-open)/(high-low) 非对称分配 →
-    [pred_low, pred_high] → 低吸档=下半部、高抛档=上半部（中点分界）。
+  - 低吸/高抛 **区间**：**只认** `smalltools/_t_range.predict_range`（2026-10-29 起，
+    不再本地自算「日均价 ± 振幅半幅」）。优先读 PC 落盘计划 data/t_plans/，
+    否则本地直调 predict_range；APK 的 `UnwindWorkbenchFragment.localTRange` /
+    抄底页已逐字镜像同一公式。
+    口径：近20日振幅**中位数** + up_share=(high-open)/(high-low) 非对称分配 →
+    [pred_low, pred_high] → 低吸档=下半部、高抛档=上半部（预测中枢分界）。
   - 参数补全：对应 APK `TradeTechExtras`（MACD/RSI6/WR10/BOLL下轨/风控、
     MA20/MA60/周线MACD/筹码峰/量比/成交额）。
 
@@ -124,25 +126,61 @@ def predict_avg_price(store, code, lookback=10):
     return 0.7 * last + 0.3 * pred
 
 
-def t_range(store, code, lookback=20):
-    """返回 dict(low=(lo,hi), high=(lo,hi), amp=%) —— 低吸档/高抛档各是一段范围。
+def _center_of_range(lo, hi, base=None, shift=0.0, amp=0.0):
+    """预测中枢：按 _t_range.predict_range 的 base*(1+shift*amp/100) 反算。
 
-    优先用 PC 推送的做T计划（data/t_plans/），否则本地按 _t_range.py 口径推算。
+    保证「低吸档在均价下方、高抛档在上方」；参数缺失时退回区间中点。
+    """
+    c = 0.0
+    try:
+        b = float(base or 0)
+        if b > 0:
+            c = b * (1 + float(shift or 0.0) * float(amp or 0.0) / 100.0)
+    except (TypeError, ValueError):
+        c = 0.0
+    if c <= 0:
+        c = (lo + hi) / 2.0
+    return min(max(c, lo), hi)
+
+
+def t_range(store, code, lookback=20):
+    """返回 dict(low=(lo,mid), high=(mid,hi), amp=%) —— 低吸档/高抛档各是一段范围。
+
+    2026-10-29：**统一口径** —— 低吸/高抛只认 `_t_range.predict_range`
+    （与做T操作表、解套分析同一个事实源），不再本地自算「均价 ± 振幅半幅」：
+      ① 优先用 PC 落盘的做T计划 data/t_plans/*.json（本身就是 predict_range 产出）；
+      ② 无计划则本地直接调 predict_range 现算（同口径，不重写算法）；
+      ③ 仅在 predict_range 不可用（K线不足/导入失败）时按老口径兜底。
     """
     plan = _tplan_for(code)
     if plan:
-        lo, hi = plan
-        # 用「预测日线均价」作为低吸/高抛的分界（低吸在均价下方、高抛在上方）
-        center = predict_avg_price(store, code) or ((lo + hi) / 2)
-        center = min(max(center, lo), hi)      # 约束在 PC 区间内
-        snaps = snaps_of(store, code, 2)
-        cur = _f(snaps[-1], "close") if snaps else 0.0
-        amp = ((hi - lo) / cur * 100) if cur > 0 else 0.0
-        return {"low": (lo, center), "high": (center, hi), "amp": amp, "src": "PC计划"}
+        lo = float(plan.get("pred_low") or plan.get("low") or plan.get("buy"))
+        hi = float(plan.get("pred_high") or plan.get("high") or plan.get("sell"))
+        amp = plan.get("amp_pct")
+        if amp is None:
+            _sn = snaps_of(store, code, 2)
+            _cur = _f(_sn[-1], "close") if _sn else 0.0
+            amp = ((hi - lo) / _cur * 100) if _cur > 0 else 0.0
+        mid = _center_of_range(lo, hi, plan.get("base"), plan.get("market_shift"), amp)
+        return {"low": (lo, mid), "high": (mid, hi), "amp": float(amp or 0.0), "src": "PC计划"}
 
     snaps = snaps_of(store, code, lookback + 2)
     if len(snaps) < 5:
         return None
+    # ② 本地直接调 _t_range.predict_range（与 PC 计划同一算法）
+    try:
+        from _t_range import predict_range
+        pr = predict_range(snaps, lookback)
+    except Exception:
+        pr = None
+    if pr and pr.get("pred_low") and pr.get("pred_high"):
+        lo2, hi2 = float(pr["pred_low"]), float(pr["pred_high"])
+        if hi2 > lo2:
+            amp2 = float(pr.get("amp_pct") or 0.0)
+            mid2 = _center_of_range(lo2, hi2, pr.get("base"), pr.get("market_shift"), amp2)
+            return {"low": (lo2, mid2), "high": (mid2, hi2), "amp": amp2,
+                    "src": "本地推算(_t_range)"}
+    # ── ③ 兜底：predict_range 不可用（K线不足/导入失败）时按老口径 ──
     amps, ups = [], []
     for i in range(1, len(snaps)):
         prev = _f(snaps[i - 1], "close")
@@ -185,18 +223,23 @@ def t_range(store, code, lookback=20):
         p_low = min(max(p_low, floor), ceil_)
         p_high = min(max(p_high, floor), ceil_)
         if p_high <= p_low:
-            p_low, p_high = base * 0.98, base * 1.02
+            p_low, p_high = center * 0.98, center * 1.02
     mid = (p_low + p_high) / 2
     return {"low": (p_low, mid), "high": (mid, p_high), "amp": amp, "src": "本地推算",
             "market": mkt_note}
 
 
 def _tplan_for(code):
-    """读最近一份 data/t_plans/*.json 的低吸/高抛。"""
+    """读最近一份 data/t_plans/*.json 里该票的计划 dict（含 pred_low/pred_high/base）。
+
+    2026-10-29 修：落盘格式是 {"date":..., "plans": {code: plan}}，
+    旧实现直接遍历顶层 j.items() 永远匹配不到代码 → PC 计划分支形同废弃，
+    做T页一直退回本地自算口径（这正是区间口径分裂的根源之一）。
+    """
     try:
         if not os.path.isdir(TPLAN_DIR):
             return None
-        days = sorted(os.listdir(TPLAN_DIR))
+        days = sorted(d for d in os.listdir(TPLAN_DIR) if d.endswith(".json"))
         tail = str(code)[-6:]
         for d in reversed(days[-7:]):
             try:
@@ -204,14 +247,18 @@ def _tplan_for(code):
                     j = json.load(f)
             except Exception:
                 continue
-            for k, v in (j.items() if isinstance(j, dict) else []):
-                if str(k)[-6:] != tail:
+            if not isinstance(j, dict):
+                continue
+            plans = j.get("plans")
+            if not isinstance(plans, dict):
+                plans = j
+            for k, v in plans.items():
+                if str(k)[-6:] != tail or not isinstance(v, dict):
                     continue
-                if isinstance(v, dict):
-                    lo = v.get("pred_low") or v.get("low") or v.get("buy")
-                    hi = v.get("pred_high") or v.get("high") or v.get("sell")
-                    if lo and hi and hi > lo:
-                        return (float(lo), float(hi))
+                lo = v.get("pred_low") or v.get("low") or v.get("buy")
+                hi = v.get("pred_high") or v.get("high") or v.get("sell")
+                if lo and hi and float(hi) > float(lo):
+                    return v
     except Exception:
         pass
     return None

@@ -109,6 +109,24 @@ def _ambush_rets(bars, path, keys=("signal_today", "approach")):
     return rets
 
 
+def _dividend_summary():
+    """高股息概要（2026-10-29：与 APK 统计页「三、ETF/高股息/因子」对齐）。
+
+    读 `data/_dividend_watch.json`（高息自算产物），返回命中数与 ≥5% 高息线条数。
+    """
+    try:
+        p = os.path.join(ROOT, "data", "_dividend_watch.json")
+        if not os.path.isfile(p):
+            return None
+        j = json.load(open(p, encoding="utf-8"))
+        rows = j.get("rows") or []
+        high = sum(1 for r in rows if (r.get("div_yield") or 0) >= 5.0)
+        return {"n": len(rows), "high": high,
+                "generated_at": j.get("generated_at", "")}
+    except Exception:
+        return None
+
+
 def _patrol_rows(bars, limit=80):
     """巡诊行（信号票巡诊格式）：入选日/入选价 + D+1~D+5 日 low~high + 判定。
     数据源 _pick_reviews.json（_self_review 结算账本）；日线近似判定：
@@ -254,6 +272,7 @@ def main():
                 s["net%"] = round(net_pct, 2)
                 s["net_abs"] = round(net_abs, 1)
                 s["account"] = acc
+                s["id"] = acc          # 2026-10-29：APK 统计页按 id 匹配（main=APK精选 / quant_auto=PC精选）
                 s["label"] = ACC_LABEL.get(acc, acc)
                 s["holdings"] = detail
                 accounts.append(s)
@@ -269,6 +288,7 @@ def main():
         "by_period": periods,
         "by_account": accounts,
         "ambush": ambush,
+        "dividend": _dividend_summary(),
         "patrol": patrol,
         "th_win": WIN_T,
         "th_qual": QUA_T,

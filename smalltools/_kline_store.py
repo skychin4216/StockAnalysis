@@ -24,7 +24,9 @@
 """
 import json
 import os
+import pickle
 import sys
+import threading
 
 
 def store_path() -> str:
@@ -49,6 +51,14 @@ def store_path() -> str:
                 import shutil
                 os.makedirs(os.path.dirname(persistent), exist_ok=True)
                 shutil.copy2(bundled, persistent)
+                # 2026-10-29：连 pickle 二级缓存一起播种（打包时若带了 .pklcache），
+                # 首次启动就能走快路径，不用现场解析 240MB JSON。
+                bcache = bundled + _CACHE_SUFFIX
+                if os.path.isfile(bcache):
+                    try:
+                        shutil.copy2(bcache, persistent + _CACHE_SUFFIX)
+                    except OSError:
+                        pass
             except OSError:
                 return bundled          # 只读安装目录等场景：退化为包内只读
         return persistent               # 均无：返回目标路径（写端自行创建）
@@ -56,29 +66,84 @@ def store_path() -> str:
     return os.path.normpath(os.path.join(here, "..", "data", "kline_store.json"))
 
 
-_STORE_MEMO = {"data": None, "mtime": 0.0}  # 2026-09-16 加：守护一轮多次 load_store 时复用
+_STORE_MEMO = {"data": None, "mtime": 0.0, "size": -1}  # 2026-09-16 加：守护一轮多次 load_store 时复用
+
+# 2026-10-29：并发保护——GUI 预热线程/各页线程可能同时进来，
+# 没有锁会各自解析一遍 240MB（CPU 白烧 + GIL 互抢，反而更慢）。
+_LOAD_LOCK = threading.RLock()
+
+# 2026-10-29 加：pickle 二级缓存（源 JSON 240MB 解析 26~39s → pickle 加载 ~11s）
+# 冷启一次后所有进程（exe/GUI/守护/回测）都走快路径；源文件 mtime+size 变动即失效。
+_CACHE_SUFFIX = ".pklcache"
+
+
+def cache_path(path: str = None) -> str:
+    return (path or store_path()) + _CACHE_SUFFIX
+
+
+def _write_cache(path: str, mtime: float, size: int, data: dict) -> None:
+    """原子写 pickle 缓存；失败静默（缓存只是加速，不影响正确性）。"""
+    try:
+        cp = cache_path(path)
+        tmp = cp + ".tmp"
+        with open(tmp, "wb") as f:
+            pickle.dump({"mtime": mtime, "size": size, "data": data},
+                        f, protocol=4)
+        os.replace(tmp, cp)
+    except Exception:
+        try:
+            if os.path.exists(cache_path(path) + ".tmp"):
+                os.remove(cache_path(path) + ".tmp")
+        except OSError:
+            pass
+
+
+def _read_cache(path: str, mtime: float, size: int):
+    cp = cache_path(path)
+    try:
+        if not os.path.isfile(cp):
+            return None
+        with open(cp, "rb") as f:
+            head = pickle.load(f)
+        if (isinstance(head, dict) and head.get("mtime") == mtime
+                and head.get("size") == size):
+            return head.get("data")
+    except Exception:
+        pass
+    return None
 
 
 def load_store() -> dict:
     """加载统一存储。文件不存在时抛 FileNotFoundError（调用方显式处理）。
 
-    2026-09-16 优化：mtime 单例缓存——同进程内多次调用复用上次解析结果，
-    当文件被 _update_cache_inc 增量写后自动失效（mtime 变化触发重载）。
-    守护一轮推送可能 7-8 个工具各自 load_store，原每次 ~13 秒，
-    现在第二次起 ≈0 秒（JSON 内存对象复用）。
+    2026-09-16：mtime 单例缓存——同进程内多次调用复用上次解析结果。
+    2026-10-29：再加 pickle 二级缓存（`kline_store.json.pklcache`）——
+        源 JSON 解析 26~39s 是 exe/GUI 启动最大单点（做T页首开卡 30s+），
+        pickle 加载约 11s 且源文件一改就失效，冷启也只付一次。
     """
     path = store_path()
     try:
         mtime = os.path.getmtime(path)
+        size = os.path.getsize(path)
     except OSError:
-        mtime = 0.0
-    if _STORE_MEMO["data"] is not None and _STORE_MEMO["mtime"] == mtime:
+        mtime, size = 0.0, -1
+    if (_STORE_MEMO["data"] is not None and _STORE_MEMO["mtime"] == mtime
+            and _STORE_MEMO["size"] == size):
         return _STORE_MEMO["data"]
-    with open(path, "r", encoding="utf-8") as f:
-        data = json.load(f)
-    _STORE_MEMO["data"] = data
-    _STORE_MEMO["mtime"] = mtime
-    return data
+    with _LOAD_LOCK:
+        # 等锁期间别的线程可能已经加载完 → 二次检查，避免重复解析 240MB
+        if (_STORE_MEMO["data"] is not None and _STORE_MEMO["mtime"] == mtime
+                and _STORE_MEMO["size"] == size):
+            return _STORE_MEMO["data"]
+        data = _read_cache(path, mtime, size)
+        if data is None:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            _write_cache(path, mtime, size, data)
+        _STORE_MEMO["data"] = data
+        _STORE_MEMO["mtime"] = mtime
+        _STORE_MEMO["size"] = size
+        return data
 
 
 def save_store(data: dict) -> None:
@@ -103,10 +168,16 @@ def save_store(data: dict) -> None:
     # 写端明确写入的是最新内存对象，直接用它刷新缓存。
     _STORE_MEMO["data"] = data
     try:
-        _STORE_MEMO["mtime"] = os.path.getmtime(path)
+        mtime = os.path.getmtime(path)
+        size = os.path.getsize(path)
+        _STORE_MEMO["mtime"] = mtime
+        _STORE_MEMO["size"] = size
+        # 2026-10-29：同步刷新 pickle 二级缓存，否则下次冷启仍要重解析 240MB JSON
+        _write_cache(path, mtime, size, data)
     except OSError:
         _STORE_MEMO["data"] = None
         _STORE_MEMO["mtime"] = 0.0
+        _STORE_MEMO["size"] = -1
 
 
 if __name__ == "__main__":

@@ -339,6 +339,19 @@ object DailyRhythmEngine {
     private fun fmtPct(v: Double?): String =
         if (v == null) "—" else String.format(Locale.CHINA, "%+.2f%%", v)
 
+    /**
+     * 盈亏 → 应对/提示（选股复盘与实仓镜像共用同一套纪律口径，2026-10-29 抽公共）。
+     */
+    private fun adviceOf(pnl: Double?): String = when {
+        pnl == null -> "成本缺失·待补"
+        pnl <= -12 -> "破位风险，优先减仓"
+        pnl <= -8 -> "减仓警戒，反弹减"
+        pnl <= -5 -> "回调应对，观察20日线"
+        pnl >= 12 -> "浮盈较厚，可分批止盈"
+        pnl <= -3 -> "小幅回撤，破位即走"
+        else -> "持有观察"
+    }
+
     /** 中日韩字符按 2 宽度计算，用于文本表格对齐。 */
     private fun dispWidth(s: String): Int = s.fold(0) { acc, c ->
         val w = when {
@@ -530,12 +543,14 @@ object DailyRhythmEngine {
     // ─────────────────────────── 15:20 复盘 ───────────────────────────
 
     /**
-     * 构建复盘四张表（表格化文本）。
+     * 构建复盘三张表（表格化文本）。
      *
      * - a 板块判定对错：情报判定 vs 板块内权重股当日均涨
-     * - b 当日选股：情报候选 + 当日推送记录（主线/工具/ETF 均由推送账本留痕）
-     * - c 近5个交易日信号票巡诊：入选价 → 现价
-     * - d 实仓镜像：持仓盈亏 + 应对提示
+     * - b 选股复盘 / 信号巡诊：当日情报候选 ∪ 近5交易日推送账本，一票一行，
+     *   统一「名称/代码/现价/成本/盈亏/应对提示」6 列
+     *   （2026-10-29 用户口径：原 b「当日选股」与 c「近5日信号票巡诊」本质都是
+     *    「入选价 → 现价」的跟踪，重复，合并为一张，不再单列「近五日信号」）
+     * - c 实仓镜像：持仓盈亏 + 应对提示
      */
     suspend fun reviewTables(ctx: Context): List<Pair<String, Pair<List<String>, List<List<String>>>>> {
         val db = StockDatabase.getInstance(ctx)
@@ -574,89 +589,61 @@ object DailyRhythmEngine {
                 (listOf("方向", "强度", "板块", "板块均涨", "结论", "判定时间") to rowsA)
         }
 
-        // b. 当日选股（2026-10-28 用户口径：改成与 c 段「近5日」一致的逐票明细格式，
-        //    并新增「入选时间」列写具体时分；原「来源/周期/数量/标的」聚合表不再使用）
+        // b. 选股复盘 / 信号巡诊（2026-10-29 用户口径：当日情报候选 ∪ 近5交易日推送账本，
+        //    一票一行，统一 6 列 名称/代码/现价/成本/盈亏/应对提示；不再单列「近5日信号」段，
+        //    因为它与「选股复盘」本质重复）
         val rowsB = mutableListOf<List<String>>()
-        val entryB = linkedMapOf<String, Pair<String, Double?>>()   // code -> (入选时间 HH:mm, 入选价)
+        val entryB = linkedMapOf<String, Double?>()     // code -> 入选价（成本）
         for (rec in intel) {
             val picks = runCatching { JSONArray(rec.picksJson) }.getOrNull() ?: continue
-            if (picks.length() == 0) continue
-            val hhmm = if (rec.createdAt.length >= 16) rec.createdAt.substring(11, 16) else ""
             for (i in 0 until picks.length()) {
                 val o = picks.optJSONObject(i) ?: continue
                 val code = o.optString("secid")
                 if (code.isBlank() || code in entryB) continue
                 val p = o.optDouble("price", Double.NaN)
-                entryB[code] = hhmm to (if (p.isNaN()) null else p)
+                entryB[code] = if (p.isNaN()) null else p
             }
         }
-        for (r in db.pushRecordDao().ofDate(today).filter { it.kind != "intel" }) {
-            val hhmm = if (r.createdAt.length >= 16) r.createdAt.substring(11, 16) else ""
+        // 近 5 交易日推送账本（≈7 自然日；主线/工具/ETF 全在 push_record 留痕）
+        val sinceB = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(
+            Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -8) }.time
+        )
+        for (r in db.pushRecordDao().recent(200).filter { it.tradeDate >= sinceB }) {
             for (code in r.codes.split(",").filter { it.isNotBlank() }) {
-                if (code !in entryB) entryB[code] = hhmm to null
+                if (code !in entryB) entryB[code] = null
+            }
+        }
+        // 账本里没有价格的，从情报 picksJson 回溯（取最早一次）
+        val pxBack = mutableMapOf<String, Double>()
+        for (rec in db.dailyIntelDao().recent(20)) {
+            runCatching { JSONArray(rec.picksJson) }.getOrNull()?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val c0 = o.optString("secid")
+                    val p = o.optDouble("price", Double.NaN)
+                    if (c0.isNotBlank() && !p.isNaN() && c0 !in pxBack) pxBack[c0] = p
+                }
             }
         }
         if (entryB.isNotEmpty()) {
             val qsB = runCatching {
                 GlobalMarketCollector.fetchAQuotes(entryB.keys.toList())
             }.getOrElse { emptyMap() }
-            for ((code, meta) in entryB) {
-                val q = qsB[code]
-                val base = meta.second
-                val cur = q?.price
+            for ((code, e0) in entryB) {
+                val q = qsB[code] ?: continue
+                val base = e0 ?: pxBack[code]
+                val cur = q.price
                 val ret = if (base != null && base != 0.0 && cur != null) (cur / base - 1) * 100 else null
-                rowsB += listOf(q?.name ?: code, code.removePrefix("sh").removePrefix("sz"),
-                    today, meta.first, fmt(base), fmt(cur), fmtPct(ret), fmtPct(q?.pct))
+                rowsB += listOf(q.name, code.removePrefix("sh").removePrefix("sz"),
+                    fmt(cur), fmt(base), fmtPct(ret), adviceOf(ret))
             }
         }
         if (rowsB.isNotEmpty()) {
-            sections += "b. 当日选股复盘（逐票明细 · 含入选时间）" to
-                (listOf("名称", "代码", "入选日", "入选时间", "入选价", "现价", "至今涨跌", "今日涨跌") to rowsB)
+            sections += "b. APK 精选复盘（当日 + 近5交易日入选 · 入选价→现价）" to
+                (listOf("名称", "代码", "现价", "成本", "盈亏", "应对/提示") to rowsB)
         }
 
-        // c. 近5个交易日信号票巡诊
-        val rowsC = mutableListOf<List<String>>()
-        val recent = db.pushRecordDao().recent(200)
-        val sdf2 = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA)
-        val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -8) }
-        val since = sdf2.format(cal.time)
-        val latestByCode = linkedMapOf<String, Pair<String, Double?>>()
-        for (r in recent.filter { it.tradeDate >= since }) {
-            for (code in r.codes.split(",").filter { it.isNotBlank() }) {
-                if (code !in latestByCode) latestByCode[code] = r.tradeDate to null
-            }
-        }
-        if (latestByCode.isNotEmpty()) {
-            val qs = runCatching {
-                GlobalMarketCollector.fetchAQuotes(latestByCode.keys.toList())
-            }.getOrElse { emptyMap() }
-            // 入选价：从情报 picksJson 里回溯（现价字段）
-            val entryPrice = mutableMapOf<String, Double>()
-            for (rec in db.dailyIntelDao().recent(20)) {
-                runCatching { JSONArray(rec.picksJson) }.getOrNull()?.let { arr ->
-                    for (i in 0 until arr.length()) {
-                        val o = arr.optJSONObject(i) ?: continue
-                        val code = o.optString("secid")
-                        val p = o.optDouble("price", Double.NaN)
-                        if (code.isNotBlank() && !p.isNaN() && code !in entryPrice) entryPrice[code] = p
-                    }
-                }
-            }
-            for ((code, meta) in latestByCode) {
-                val q = qs[code] ?: continue
-                val base = entryPrice[code]
-                val cur = q.price
-                val ret = if (base != null && base != 0.0 && cur != null) (cur / base - 1) * 100 else null
-                rowsC += listOf(q.name, code.removePrefix("sh").removePrefix("sz"),
-                    meta.first, fmt(base), fmt(cur), fmtPct(ret), fmtPct(q.pct))
-            }
-        }
-        if (rowsC.isNotEmpty()) {
-            sections += "c. 近5日信号票巡诊（持有中标的今日表现）" to
-                (listOf("名称", "代码", "入选日", "入选价", "现价", "至今涨跌", "今日涨跌") to rowsC)
-        }
-
-        // d. 实仓镜像
+        // c. 实仓镜像
         val rowsD = mutableListOf<List<String>>()
         runCatching {
             val pos = db.realPositionDao().getAllActive()
@@ -664,16 +651,8 @@ object DailyRhythmEngine {
             for (p in pos) {
                 val cur = qs[p.stockCode]?.price ?: p.currentPrice
                 val pnl = if (p.avgBuyPrice > 0) (cur / p.avgBuyPrice - 1) * 100 else null
-                val advice = when {
-                    pnl == null -> "数据不足"
-                    pnl <= -12 -> "破位风险，优先减仓"
-                    pnl <= -8 -> "减仓警戒，反弹减"
-                    pnl <= -5 -> "回调应对，观察20日线"
-                    pnl >= 12 -> "浮盈较厚，可分批止盈"
-                    else -> "持有观察"
-                }
                 rowsD += listOf(p.stockName, p.stockCode.removePrefix("sh").removePrefix("sz"),
-                    fmt(cur), fmt(p.avgBuyPrice), fmtPct(pnl), advice)
+                    fmt(cur), fmt(p.avgBuyPrice), fmtPct(pnl), adviceOf(pnl))
             }
             if (pos.isNotEmpty()) {
                 val totalPnl = pos.mapNotNull { p ->
@@ -683,7 +662,7 @@ object DailyRhythmEngine {
                 rowsD += listOf("组合整体", "—", "—", "—", fmtPct(totalPnl), "按纪律执行，勿情绪化")
             }
         }.onFailure { Log.w(TAG, "实仓镜像失败: ${it.message}") }
-        sections += "d. 实仓镜像复盘与应对" to
+        sections += "c. 实仓镜像复盘与应对" to
             (listOf("名称", "代码", "现价", "成本", "盈亏", "应对/提示") to
                 (rowsD.ifEmpty { listOf(listOf("—", "—", "—", "—", "—", "今日无实仓记录")) }))
 
@@ -702,8 +681,8 @@ object DailyRhythmEngine {
             sb.append(table(header, rows))
             sb.append("\n\n")
         }
-        sb.append("口径：a 用板块内权重股当日均涨核对情报判定；b 汇总情报候选与当日各类推送；")
-        sb.append("c 近5日信号票按入选价对现价算涨跌；d 实仓镜像含盈亏与应对提示。\n")
+        sb.append("口径：a 用板块内权重股当日均涨核对情报判定；b 当日 + 近5交易日入选票按入选价对现价算盈亏并给应对；")
+        sb.append("c 实仓镜像含盈亏与应对提示。\n")
         sb.append("💬 复盘是为了下一次更准，不是为了后悔。按纪律走，把仓位留给确定性 👊")
         val content = sb.toString().trim()
 

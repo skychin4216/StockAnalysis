@@ -206,7 +206,7 @@ class MainActivity : AppCompatActivity() {
                     com.chin.stockanalysis.notification.TradeNotifier.sendSystemOnly(
                         this@MainActivity,
                         "📊 StockAnalysis 已就绪",
-                        "欢迎使用。交易信号 / 复盘 / PC 推送等通知都会汇总到「工作台 → 通知」。",
+                        "欢迎使用。交易信号 / 复盘 / 云端推送等通知都会汇总到「工作台 → 通知」。",
                         "welcome_seed",
                         com.chin.stockanalysis.notification.TradeNotifier.KIND_NOTICE
                     )

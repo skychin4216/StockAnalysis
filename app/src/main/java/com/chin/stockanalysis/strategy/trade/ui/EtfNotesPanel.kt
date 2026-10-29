@@ -251,10 +251,10 @@ object EtfNotesPanel {
     private fun buildExperienceSection(fragment: Fragment): LinearLayout {
         val ctx = fragment.requireContext()
         val sec = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(ctx,4), dp(ctx,8), dp(ctx,4), dp(ctx,8)) }
-        sec.addView(sectionTitle(ctx, "B. 精选经验笔记（回测/统计总结，可 PC 推送覆盖）"))
+        sec.addView(sectionTitle(ctx, "B. 精选经验笔记（回测/统计总结）"))
         val items = readExperienceJson(ctx)
         if (items.isEmpty()) {
-            sec.addView(TextView(ctx).apply { text = "(暂无，PC 可推送 assets/data/experience_notes.json 覆盖)"; setTextColor(Color.parseColor("#8A8F98")); textSize = 12f; setPadding(dp(ctx,8),dp(ctx,8),dp(ctx,8),dp(ctx,8)) })
+            sec.addView(TextView(ctx).apply { text = "(暂无)"; setTextColor(Color.parseColor("#8A8F98")); textSize = 12f; setPadding(dp(ctx,8),dp(ctx,8),dp(ctx,8),dp(ctx,8)) })
         } else {
             // 2026-10-28：默认折叠（只显示标题），且所有「死猫跳」条目合并为一条
             mergeExperienceDeath(items).forEach { item ->

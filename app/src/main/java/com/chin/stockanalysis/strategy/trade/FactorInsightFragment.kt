@@ -7,6 +7,7 @@ import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -15,6 +16,7 @@ import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
 import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -41,6 +43,10 @@ class FactorInsightFragment : Fragment() {
     private lateinit var codeEdt: EditText
     private lateinit var statusTv: TextView
     private lateinit var tableHost: LinearLayout
+
+    // 2026-10-29：全池打分结果缓存 —— 切页回来不重复扫 700 只（1 小时内复用）
+    private var uniCache: List<UniRow>? = null
+    private var uniCacheAt = 0L
 
     /** 因子定义：名称、取数 lambda、白话解释。 */
     private data class F(val name: String, val fmt: String, val hint: String)
@@ -109,22 +115,30 @@ private data class FactorPack(
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         if (!embedded) {
-            // 2026-10-28 用户口径：「查看因子」按钮 + 同一行的代码输入框，取消独立标题行与「算因子」按钮
+            // 2026-10-29 用户口径：「查看因子」文字按钮 → 输入框 + 右侧 ↩︎ 图标（点图标即查，不加宽按钮）
             val titleRow = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
+            titleRow.addView(codeEdt)
             titleRow.addView(Button(ctx).apply {
-                text = "查看因子"
-                textSize = 12f
-                // 2026-10-29 用户口径：高度要**真正包住**文字（原来 2dp 上下会切到字形）。
-                // 基准取 ETF 页控件（12~13sp + 上下 3~4dp）；这里 12sp 用 4dp，视觉与 ETF 一致。
+                text = "↩︎"
+                textSize = 15f
+                setTextColor(Color.parseColor(p.accent))
+                // 只包住图标本身：压掉默认 minHeight/minWidth 与按钮背景
                 minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
-                setPadding(dp(12), dp(4), dp(12), dp(4))
+                setPadding(dp(8), dp(2), dp(2), dp(2))
+                background = null
                 setOnClickListener { calc() }
             })
-            titleRow.addView(codeEdt)
             inner.addView(titleRow)
+            // 键盘回车/搜索键同样触发查询
+            codeEdt.imeOptions = EditorInfo.IME_ACTION_SEARCH
+            codeEdt.setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
+                    calc(); true
+                } else false
+            }
         }
 
         statusTv = TextView(ctx).apply {
@@ -141,13 +155,12 @@ private data class FactorPack(
             inner.addView(QuantUiKit.note(
                 ctx, p,
                 "口径：全部用本机日线（daily_snapshot）离线计算，分位=当前值在近 250 日同类值中的百分位。" +
-                    "PC 端「🧪 因子」才是 158 因子 IC/ICIR 体检 + LGBM 排序回测（手机算不动，也没必要重复算）。" +
                     "分位 ≥80 标红、≤20 标绿：极端值才是信息，中间值不必看。",
                 textSize = 10f, colorHex = p.tip
             ))
         }
 
-        statusTv.text = "输入代码后点「查看因子」"
+        statusTv.text = "输入代码，点右侧 ↩︎（或键盘回车）查看因子"
         // 2026-10-29：支持被「股票详情页」内嵌 —— 传入代码即自动出结果（无需再点「查看因子」）。
         // 注意 calc() 走 viewLifecycleOwner，必须等 onCreateView 返回后才能调，故 post 到消息队列。
         if (embedded) {
@@ -156,6 +169,10 @@ private data class FactorPack(
             if (arguments?.getBoolean(ARG_AUTO, true) != false) {
                 rootScroll.post { if (isAdded && view != null) calc() }
             }
+        } else {
+            // 2026-10-29 用户需求：不输代码时，搜索框下方默认出「全池综合打分」三段表
+            // （>0 偏多 / =0 中性 / <0 回避，段间加分隔行）；输入代码后仍是单票画像。
+            rootScroll.post { if (isAdded && view != null) scanUniverse() }
         }
         return rootScroll
     }
@@ -163,7 +180,8 @@ private data class FactorPack(
     private fun calc() {
         val raw = codeEdt.text.toString().trim()
         if (raw.isEmpty()) {
-            statusTv.text = "请先输代码"
+            // 2026-10-29 用户口径：不输代码 = 默认视图 → 回到全池综合打分三段表
+            scanUniverse()
             return
         }
         statusTv.text = "正在解析 $raw …"
@@ -180,7 +198,7 @@ private data class FactorPack(
                 statusTv.text = "正在计算 $code …"
                 val res = withContext(Dispatchers.IO) { compute(code) }
                 if (res == null) {
-                    statusTv.text = "$code 本机无日线数据（PC 未种子该票）"
+                    statusTv.text = "$code 本机无日线数据（未同步该票）"
                     tableHost.removeAllViews()
                     return@launch
                 }
@@ -229,6 +247,30 @@ private data class FactorPack(
     private suspend fun compute(code: String): FactorPack? {
         val dao = StockDatabase.getInstance(requireContext()).dailySnapshotDao()
         val bars = dao.getByCode(code, 420).sortedBy { it.date }
+        val out = factorRows(bars) ?: return null
+        val c = bars.map { it.close.toDouble() }
+        val price = c.last()
+        val stockName = bars.lastOrNull()?.name?.ifBlank { code } ?: code
+        val sector = try { com.chin.stockanalysis.strategy.data.DividendScanner.sectorOf(code) } catch (e: Exception) { null }
+        val yld = try {
+            com.chin.stockanalysis.strategy.data.DividendScanner.yieldOf(requireContext(), code, price)
+        } catch (e: Exception) { null }
+        return FactorPack(
+            code = code, name = stockName, price = price,
+            ma5 = ma(c, 5).lastOrNull() ?: Double.NaN,
+            ma10 = ma(c, 10).lastOrNull() ?: Double.NaN,
+            ma60 = ma(c, 60).lastOrNull() ?: Double.NaN,
+            sector = sector, yieldPct = yld, rows = out
+        )
+    }
+
+    /**
+     * bars → 12 因子（当前值 + 近 250 日分位）。数据不足（<80 根）或无有效因子返回 null。
+     *
+     * 2026-10-29 抽出：单票画像 [compute] 与全池扫描 [scanUniverse] 共用同一套因子/分位口径，
+     * 避免「单票页」和「全池页」各算一套导致打分对不上。
+     */
+    private fun factorRows(bars: List<DailySnapshotEntity>): List<Triple<F, Double, Double>>? {
         if (bars.size < 80) return null
         val c = bars.map { it.close.toDouble() }
         val h = bars.map { it.high.toDouble() }
@@ -262,19 +304,185 @@ private data class FactorPack(
             out.add(Triple(f, cur, le * 100.0 / win.size))
         }
         if (out.isEmpty()) return null
-        val price = c.last()
-        val stockName = bars.lastOrNull()?.name?.ifBlank { code } ?: code
-        val sector = try { com.chin.stockanalysis.strategy.data.DividendScanner.sectorOf(code) } catch (e: Exception) { null }
-        val yld = try {
-            com.chin.stockanalysis.strategy.data.DividendScanner.yieldOf(requireContext(), code, price)
-        } catch (e: Exception) { null }
-        return FactorPack(
-            code = code, name = stockName, price = price,
-            ma5 = ma(c, 5).lastOrNull() ?: Double.NaN,
-            ma10 = ma(c, 10).lastOrNull() ?: Double.NaN,
-            ma60 = ma(c, 60).lastOrNull() ?: Double.NaN,
-            sector = sector, yieldPct = yld, rows = out
+        return out
+    }
+
+    // ═══════════════ 全池扫描：综合打分三段表（2026-10-29 用户需求）═══════════════
+
+    /** 全池打分的一行。 */
+    private data class UniRow(
+        val code: String, val name: String, val price: Double,
+        val mom20: Double, val dist60: Double, val amp20v: Double, val score: Int
+    )
+
+    /**
+     * 扫描本机日线全样本（daily_snapshot），对每只票算 12 因子并累加**综合打分**
+     * （每因子 -1/0/+1，范围 -12~+12），结果按综合打分 >0 / =0 / <0 分三段渲染，段间加分隔行。
+     *
+     * 股票池：优先 `filesDir/kline_universe.txt`（PC 从 kline_store 714 只导出的全样本清单，
+     * 与 PC 选股同一宇宙），没有该文件时退回「最新交易日有日线的全部票」。
+     * 触发：进页自动跑一次；用户在搜索框输入代码后走 [calc] 单票画像（不冲突）。
+     */
+    private fun scanUniverse() {
+        val cached = uniCache
+        if (cached != null && System.currentTimeMillis() - uniCacheAt < 3600_000L) {
+            renderUniverse(cached)      // 1 小时内复用，避免每次切页都扫 700 只
+            return
+        }
+        val appCtx = requireContext().applicationContext
+        statusTv.text = "全池扫描中…（本机日线全样本）"
+        viewLifecycleOwner.lifecycleScope.launch {
+            val res = withContext(Dispatchers.IO) {
+                try {
+                    val dao = StockDatabase.getInstance(appCtx).dailySnapshotDao()
+                    val date = dao.getAvailableDates(1).firstOrNull() ?: return@withContext null
+                    var codes = dao.getStockCodesByDate(date).toMutableList()
+                    runCatching {
+                        val f = java.io.File(appCtx.filesDir, "kline_universe.txt")
+                        if (f.exists()) {
+                            val list = f.readLines().map { it.trim() }.filter { it.isNotBlank() }
+                            if (list.size > codes.size) codes = list.toMutableList()
+                        }
+                    }
+                    if (codes.isEmpty()) return@withContext null
+                    val total = codes.size
+                    val out = ArrayList<UniRow>()
+                    var i = 0
+                    for (raw in codes) {
+                        i++
+                        if (i % 50 == 0) {
+                            val p2 = i
+                            withContext(Dispatchers.Main) {
+                                if (isAdded) statusTv.text = "全池扫描中… $p2/$total"
+                            }
+                        }
+                        val code = fullCode(raw)
+                        val bars = runCatching { dao.getByCode(code, 320) }.getOrDefault(emptyList())
+                            .sortedBy { it.date }
+                        val rows = factorRows(bars) ?: continue
+                        var sc = 0
+                        for ((f, _, pct) in rows) sc += judge(f, pct).first
+                        val cl = bars.map { it.close.toDouble() }
+                        val hi = bars.map { it.high.toDouble() }
+                        val lo = bars.map { it.low.toDouble() }
+                        out.add(
+                            UniRow(
+                                code = code,
+                                name = bars.lastOrNull()?.name?.ifBlank { code } ?: code,
+                                price = cl.lastOrNull() ?: 0.0,
+                                mom20 = lastOr0(mom(cl, 20)),
+                                dist60 = lastOr0(distHigh(cl, hi, 60)),
+                                amp20v = lastOr0(amp20(hi, lo, cl)),
+                                score = sc
+                            )
+                        )
+                    }
+                    out
+                } catch (e: Exception) {
+                    Log.w("FactorInsight", "全池扫描失败: ${e.message}")
+                    null
+                }
+            }
+            if (!isAdded) return@launch
+            if (res == null) {
+                statusTv.text = "全池扫描失败：本机还没有日线数据（先做一次数据同步）"
+                return@launch
+            }
+            uniCache = res
+            uniCacheAt = System.currentTimeMillis()
+            renderUniverse(res)
+        }
+    }
+
+    private fun lastOr0(s: List<Double>): Double = s.lastOrNull()?.takeIf { !it.isNaN() } ?: 0.0
+
+    /** 三段渲染：>0 偏多 / =0 中性 / <0 回避；每段之间插一条分隔行（与高息页同版式）。 */
+    private fun renderUniverse(all: List<UniRow>) {
+        val ctx = requireContext()
+        tableHost.removeAllViews()
+        val pos = all.filter { it.score > 0 }.sortedByDescending { it.score }
+        val zero = all.filter { it.score == 0 }
+        val neg = all.filter { it.score < 0 }.sortedBy { it.score }
+        statusTv.text = ("全池 %d 只 ｜ >0：%d ｜ =0：%d ｜ <0：%d"
+            + " ｜ 输入代码可看单票因子画像").format(all.size, pos.size, zero.size, neg.size)
+
+        val cols = listOf("名称", "代码", "现价", "动量20", "距60高", "振幅20", "打分", "结论")
+        val widths = intArrayOf(74, 60, 54, 54, 54, 54, 40, 66)
+        val aligns = intArrayOf(
+            Gravity.START, Gravity.START, Gravity.END, Gravity.END,
+            Gravity.END, Gravity.END, Gravity.END, Gravity.START
         )
+
+        fun verdict(s: Int): String = when {
+            s >= 3 -> "偏多·可小仓"
+            s >= 1 -> "中性偏多"
+            s == 0 -> "观望"
+            else -> "回避"
+        }
+
+        fun section(title: String, list: List<UniRow>) {
+            tableHost.addView(dividerRow(title))
+            if (list.isEmpty()) {
+                tableHost.addView(
+                    QuantUiKit.note(ctx, p, "（本段 0 只）", colorHex = p.subText, textSize = 10.5f)
+                )
+                return
+            }
+            val cap = 40
+            val t = QuantUiKit.table(ctx, p, cols, widths, tableHost)
+            for (r in list.take(cap)) {
+                val sv = r.score
+                t.addView(
+                    QuantUiKit.row(
+                        ctx, p,
+                        listOf(
+                            r.name, r.code.takeLast(6), "%.2f".format(r.price),
+                            "%.1f%%".format(r.mom20), "%.1f%%".format(r.dist60),
+                            "%.1f%%".format(r.amp20v), sv.toString(), verdict(sv)
+                        ),
+                        widths, aligns = aligns,
+                        colorOf = { idx, _ ->
+                            when {
+                                (idx == 6 || idx == 7) && sv > 0 -> Color.parseColor(p.ok)
+                                (idx == 6 || idx == 7) && sv < 0 -> Color.parseColor(p.bad)
+                                else -> null
+                            }
+                        }
+                    )
+                )
+            }
+            if (list.size > cap) {
+                tableHost.addView(
+                    QuantUiKit.note(
+                        ctx, p,
+                        "… 同段还有 %d 只未列出（按打分排序取前 %d）".format(list.size - cap, cap),
+                        colorHex = p.tip, textSize = 10f
+                    )
+                )
+            }
+        }
+
+        section("✅ 综合打分 >0 ｜ 偏多（优先看）", pos)
+        section("➖ 综合打分 =0 ｜ 中性（观望）", zero)
+        section("⛔ 综合打分 <0 ｜ 回避（不追）", neg)
+    }
+
+    /** 分段分隔行（高息页同观感：细边框 + 高亮文字，不加 ▶/▼ 三角）。 */
+    private fun dividerRow(text: String): View {
+        val ctx = requireContext()
+        return TextView(ctx).apply {
+            this.text = text
+            textSize = 10f
+            setTextColor(Color.parseColor(p.warn))
+            setPadding(dp(6), dp(4), dp(6), dp(4))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor(p.card))
+                setStroke(1, Color.parseColor(p.warn))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8); bottomMargin = dp(2) }
+        }
     }
 
     // ── 指标 ──
@@ -375,7 +583,9 @@ private data class FactorPack(
                 Gravity.END, Gravity.END, Gravity.END, Gravity.END),
             colorOf = { idx, _ ->
                 when {
-                    idx == 6 && (pack.yieldPct ?: 0.0) >= 3.0 -> Color.parseColor(p.bad)
+                    // 高息标红口径 = 高息页「高息线」（2026-10-29 上调 4.0→5.0，原为 3.0 与高息页不一致）
+                    idx == 6 && (pack.yieldPct ?: 0.0) >= com.chin.stockanalysis.strategy.data.DividendScanner.HIGH_DIV_YIELD ->
+                        Color.parseColor(p.bad)
                     idx == 7 && pack.sector != null -> Color.parseColor(p.bad)
                     else -> null
                 }

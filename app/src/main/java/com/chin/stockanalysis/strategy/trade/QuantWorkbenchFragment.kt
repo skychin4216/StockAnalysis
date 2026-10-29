@@ -110,7 +110,8 @@ class QuantWorkbenchFragment : Fragment() {
     private lateinit var periodRow: LinearLayout
     private lateinit var periodLabelTv: TextView
     private lateinit var periodRadioGroup: RadioGroup
-    // 2026-10-11 视图模式：0=选股 1=做T 2=解套 3=回测 4=SSA 5=统计（顶部 选股/同步/SSA/做T/解套/回测/统计 圆形按钮切换）
+    // 2026-10-11 视图模式：0=选股 1=做T 2=解套 3=回测 5=统计 …
+    // 2026-10-29 用户口径：SSA 奇异谱分析已彻底删除（无按钮/无容器/无引擎接入）
     private var tradeMode: Int = 0
     private lateinit var backtestContainer: FrameLayout
     private lateinit var tradeOpsContainer: FrameLayout
@@ -135,7 +136,7 @@ class QuantWorkbenchFragment : Fragment() {
     private var etfHoldBtn: TextView? = null
     private lateinit var etfHoldingsContainer: FrameLayout
 
-    /** 2026-10-27 高股息页（mode 10）—— 与 exe「💰 高股息」对齐，读 PC 同步的 _dividend_watch.json */
+    /** 2026-10-27 高息页（mode 10；10-29 更名）—— 与 exe「💰 高息」对齐，读 PC 同步的 _dividend_watch.json */
     private var dividendBtn: TextView? = null
     private lateinit var dividendContainer: FrameLayout
 
@@ -213,7 +214,8 @@ class QuantWorkbenchFragment : Fragment() {
         }
     }
 
-    // 2026-10-11 视图模式切换：选股(0) / 做T(1) / 解套(2) / 回测(3) / SSA(4) / 抄底(8)
+    // 视图模式切换：选股(0) / 做T(1) / 解套(2) / 回测(3) / 统计(5) / 持仓(6) / 通知(7) / 抄底(8)
+    // （原 4=SSA 已于 2026-10-29 删除）
     private fun setViewMode(mode: Int) {
         tradeMode = mode
         val showSelect = mode == 0
@@ -227,7 +229,7 @@ class QuantWorkbenchFragment : Fragment() {
         val showNotif = mode == 7
         val showDip = mode == 8
         val showEtfHold = mode == 9
-        val showDividend = mode == 10          // 2026-10-27 高股息页（对齐 exe）
+        val showDividend = mode == 10          // 2026-10-27 高息页（对齐 exe；10-29 由「股息」更名）
         val showFactor = mode == 11            // 2026-10-28 因子画像页（对齐 exe「🧪 因子」）
         periodTabLayout.visibility = if (showSelect) View.VISIBLE else View.GONE
         periodPager.visibility = if (showSelect) View.VISIBLE else View.GONE
@@ -464,9 +466,9 @@ class QuantWorkbenchFragment : Fragment() {
         root.addView(head)
         root.addView(statusTv)
 
-        // 2026-10-24：近期重点关注方向 banner（端侧AI / 物理AI / 超跌锂）
-        root.addView(TextView(ctx).apply {
-            text = "★ 近期重点关注：端侧AI · 物理AI（机器人/具身）· 超跌锂"
+        // 2026-10-29 用户需求：banner 不再硬编码，改读「AI 分析 → 🧠 市场记忆设置」的关注板块
+        val focusBanner = TextView(ctx).apply {
+            text = "★ 近期重点关注：读取中…"
             textSize = 11f; setTextColor(Color.parseColor("#FFFFFF"))
             setPadding(dp(8), dp(6), dp(8), dp(6))
             background = GradientDrawable().apply {
@@ -476,7 +478,8 @@ class QuantWorkbenchFragment : Fragment() {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { setMargins(0, dp(4), 0, dp(4)) }
-        })
+        }
+        root.addView(focusBanner)
 
         // 单列：直接按 5 大类别列出命中标的（不再分「策略目录 / 命中标的」两列）
         val bodyScroll = android.widget.ScrollView(ctx).apply { setBackgroundColor(Color.parseColor("#F5F6FA")) }
@@ -486,11 +489,25 @@ class QuantWorkbenchFragment : Fragment() {
 
         lifecycleScope.launch(Dispatchers.IO) {
             val wr = overallWinRate()
+            // 2026-10-29：banner 内容 = AI 分析页「市场记忆」里的启用板块（原来硬编码在代码里）
+            val focus = runCatching {
+                com.chin.stockanalysis.strategy.sector.UserMarketMemory(ctx.applicationContext)
+                    .getActiveSectors()
+            }.getOrDefault(emptyList())
             withContext(Dispatchers.Main) {
+                if (!isAdded) return@withContext
                 dipRate.text = if (wr != null) "成功率 %.0f%%".format(wr.first * 100.0 / wr.second) else "成功率 —"
+                if (focus.isEmpty()) {
+                    focusBanner.text = "★ 近期重点关注：未设置（AI 分析 → 🧠 市场记忆设置 里添加板块）"
+                    (focusBanner.background as? GradientDrawable)?.setColor(Color.parseColor("#78909C"))
+                } else {
+                    focusBanner.text = "★ 近期重点关注：" + focus.joinToString(" · ")
+                }
             }
         }
-        statusTv.text = "点击右上角 ⟳ 刷新 执行抄底扫描"
+        // 2026-10-29 用户需求：进页即自动刷新，直接给出最新可抄底标的（原来要手点 ⟳）
+        statusTv.text = "正在自动扫描抄底候选…"
+        root.post { if (isAdded && view != null) runDipFromCache(statusTv) }
         return root
     }
 
@@ -510,7 +527,12 @@ class QuantWorkbenchFragment : Fragment() {
             "【买点】超跌时尽量在当天最低价格区域附近挂单（贴近日内低点），而非追收盘；成功口径：信号后 5 个交易日内最高价 > 买点 +0.2% 即算成功（投1万收益>20，按+2%则>200）。\n" +
             "【确认】叠加「大盘情绪确认」(MarketSupport.dipConfirm)：宽基(上证/深证/创业板/科创50) 用 MA20/MA60 方向多数投票定档(上行/下行/震荡) + 上证支撑位 bias 合成情绪分∈[-1,1]。大盘定档下行/情绪分过低时，仅允许深超跌(段跌≥18%)小仓试探。\n" +
             "【纪律】抄底要慢——需『三天不新低』(近3日low>前3日最低) + MA5/10/30 粘合向上 才加仓；首阳弱反弹(≤1.5%)多为死猫跳，应做T卖出而非持有。\n" +
-            "【出处】PC smalltools/_dip_scan.py + _dip_confirm.py。"),
+            "【统计】买在当日最低价→持到收盘 ≥+0.5% 的概率（2015起 164.7万样本）：1日 68.2% / 3日 61.4% / 5日 59.2%；" +
+            "冰点日(指数当日≤-1.5%) 5日仅 57.2%、破低率 81.7%、中位最大浮亏 -3.2%；" +
+            "而『弱势期』(指数5日≤-4%) 5日 65.4%、中位利差 +4.9% 最优；2026-10 月 5日只有 36.2%。\n" +
+            "【结论】跌透之后再吸（指数连跌 5 日≤-4%），不要冰点当天抢；没走出右侧前 T+1~T+3 就出，别拿 5 日。\n" +
+            "【左右侧】本策略=左侧(支撑/超跌反弹)；要右侧确认(均线多头+放量突破/底背离三步)看『主力启动』。\n" +
+            "【出处】本机算法 _dip_scan / _dip_confirm / _left_low_bt。"),
         "idea_etfdip" to ("ETF低吸" to
             "在 ETF 持仓池内，挑出回踩关键支撑位(均线/前低)且缩量的 ETF 做低吸。\n\n" +
             "【数据】EtfHoldingsStore 持仓基金 + 对应 ETF 行情；支撑位由 MarketSupport.applyBias 结合大盘 bias/振幅给出区间(center±amp)。\n" +
@@ -519,18 +541,18 @@ class QuantWorkbenchFragment : Fragment() {
             "【出处】APK EtfDipFragment / etf_dip usecase。"),
         "idea_hot" to ("热门埋伏" to
             "在「近一年成交额 Top 热门池」里，借板块动量榜提前潜伏即将启动的强势题材（区别于追已启动的）。\n\n" +
-            "【池】ETF持仓 ∪ 近一年成交额Top(见 PC _hot_sector_pool.py)，数百只高流动性标的。\n" +
+            "【池】ETF持仓 ∪ 近一年成交额Top(见 _hot_sector_pool)，数百只高流动性标的。\n" +
             "【引擎】sector_ambush 动量榜（universe=hot_sector）：先取『板块动量榜 topSectors』(近N日板块涨幅排序)，再在榜内个股筛「2~3连阳 + 多头排列 + 主力埋伏」且尚未加速的票。\n" +
             "【口径】板块动量领先 + 个股技术面刚转强(非已暴涨) → 提前埋伏；再叠加真实板块共振过滤孤军奋战的票。\n" +
-            "【出处】APK sector_ambush_hot usecase / PC _sector_ambush_signal(universe=hot_sector)。"),
+            "【出处】sector_ambush_hot usecase / _sector_ambush_signal(universe=hot_sector)。"),
         "idea_cycle" to ("周期埋伏" to
             "专盯周期板块(有色/化工/航运等)的资金流入榜，在『资金悄悄流入但价格未反应』时埋伏。\n\n" +
             "【引擎】sector_ambush 资金流入榜（universe=cyclical）：取『板块主力净流入榜 inflowSectors』，在榜内找低位 + 有真实资金承接的票。\n" +
             "【硬闸】① 低位：距60高回撤 ≥18%；② 还没拉：近5/10/20日涨幅封顶(非已启动)；③ 真实资金流入方向：CMF/量价偏多/OBV/吸筹相位 四项中 ≥3 项共振。\n" +
             "【哲学】周期股买在 PE 高(利润低/亏损)、卖在 PE 低(利润爆表)；故不排斥利润低/亏损，反而可能是周期底部。需配合商品期货/景气拐点验证。\n" +
-            "【出处】APK sector_ambush_cyclical usecase / PC _cyc_ambush_compute。"),
+            "【出处】sector_ambush_cyclical usecase / _cyc_ambush_compute。"),
         "idea_launch" to ("主力启动" to
-            "捕捉「主力建仓完毕、即将启动」的票（区别于抄底，可在低位/中位）。五维打分框架(PC smalltools/_launch_signal.py)：\n\n" +
+            "捕捉「主力建仓完毕、即将启动」的票（区别于抄底，可在低位/中位）。五维打分框架(_launch_signal)：\n\n" +
             "① 位置：低位>中位>高位(高位爆量视为派发风险)。\n" +
             "② 形态：横盘蓄势(均线粘合) + 放量突破 + 缩量回踩不破 + 均线多头 + MACD金叉红柱。\n" +
             "③ 资金：主力在场/吸筹 + OBV向上 + 主力阶段BUILD/WASH/PULL(剔除DUMP派发)。\n" +
@@ -668,15 +690,31 @@ class QuantWorkbenchFragment : Fragment() {
                     if (isStreakBoard) srcs.add("连跌榜")
                     if (isOverSold) srcs.add("超跌")
                     if (isShortTerm) srcs.add("短线连跌")
-                    val tp = w20.map { (it.high + it.low + it.close) / 3.0 }.filter { it > 0 }
-                    var center = if (tp.isNotEmpty()) 0.7 * tp.last() + 0.3 * tp.takeLast(10).average() else ck
-                    val amps = w20.zipWithNext().mapNotNull { (a, b) ->
-                        if (b.close > 0) (b.high - b.low) / b.close * 100 else null
+                    // 2026-10-29：低吸/高抛逐字对齐 PC 最佳口径 _t_range.predict_range
+                    // （PC 抄底扫描 _dip_scan / 做T操作表 / 解套分析同一事实源），
+                    // 不再自算「典型价加权中枢(0.7/0.3) ± 振幅半幅」，避免区间口径分裂。
+                    //   base = 最新收盘；amp = 近20日振幅中位数（偶数取两中位均值）；
+                    //   up_share = mean((high-open)/(high-low))，clamp 0.15~0.85。
+                    val amps = ArrayList<Double>()
+                    var upSum = 0.0
+                    var upN = 0
+                    for (i in snaps.size - 20 until snaps.size) {
+                        val prev = snaps[i - 1].close
+                        val h = snaps[i].high; val l = snaps[i].low; val o = snaps[i].open
+                        if (prev <= 0 || h <= 0 || l <= 0 || h <= l) continue
+                        amps.add((h - l) / prev * 100)
+                        upSum += (h - o) / (h - l); upN++
                     }
-                    val amp = if (amps.isNotEmpty()) amps.sorted()[amps.size / 2] else 0.0
-                    val ms = MarketSupport.ofIndex(ctx)
-                    center = MarketSupport.applyBias(center, ms.bias, amp)
-                    val lo = center * (1 - amp / 200); val hi = center * (1 + amp / 200)
+                    amps.sort()
+                    val amp = when {
+                        amps.isEmpty() -> 0.0
+                        amps.size % 2 == 0 -> (amps[amps.size / 2 - 1] + amps[amps.size / 2]) / 2.0
+                        else -> amps[amps.size / 2]
+                    }
+                    val upShare = if (upN > 0) (upSum / upN).coerceIn(0.15, 0.85) else 0.5
+                    val center = ck
+                    val lo = center * (1 - amp * (1 - upShare) / 100)
+                    val hi = center * (1 + amp * upShare / 100)
                     // 抄底确认：大盘情绪分定档（与 PC _dip_confirm 同口径）
                     val dc = MarketSupport.dipConfirm(ctx)
                     val confirm = if (dc.label == "谨慎" && drop >= 18.0) "谨慎(深超跌可小仓)" else dc.label
@@ -920,7 +958,7 @@ class QuantWorkbenchFragment : Fragment() {
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { setMargins(0, dp(4), 0, dp(4)) }
             }
-            val ft = focusTag(r.name)
+            val ft = focusTag(r.name, r.sectors)
             card.addView(TextView(ctx).apply {
                 text = (if (ft != null) "★$ft " else "") + "${r.name}(${r.code})"
                 textSize = 12.5f; setTypeface(null, Typeface.BOLD)
@@ -984,16 +1022,27 @@ class QuantWorkbenchFragment : Fragment() {
         return p + bare
     }
 
-    /** 近期重点关注主题打标（端侧AI / 物理AI / 超跌锂）；命中返回标签，否则 null。 */
-    private fun focusTag(name: String): String? {
-        return when {
-            name.contains("锂") || name.contains("锂电") || name.contains("盐湖") ||
-                name.contains("天齐") || name.contains("赣锋") || name.contains("碳酸锂") -> "超跌锂"
-            name.contains("机器人") || name.contains("具身") || name.contains("减速器") || name.contains("人形") -> "物理AI"
-            name.contains("端侧") || name.contains("边缘") || name.contains("NPU") ||
-                name.contains("SoC") || name.contains("AI芯片") -> "端侧AI"
-            else -> null
+    /**
+     * 近期重点关注主题打标（2026-10-29 用户口径：**彻底去掉硬编码**）。
+     *
+     * 以前这里写死「超跌锂 / 物理AI / 端侧AI」三条规则，所以清空市场记忆后抄底结果里
+     * 还会冒出「★超跌锂」。现在主题一律取自 AI 分析页「🧠 市场记忆设置」里用户关注的板块：
+     * 用板块名（去掉「板块/概念/行业」后缀）匹配个股名称 + 所属板块，命中就返回该主题；
+     * 记忆为空 → 不打任何标签。
+     */
+    private fun focusTag(name: String, sectors: List<String> = emptyList()): String? {
+        val themes = runCatching {
+            com.chin.stockanalysis.strategy.sector.UserMarketMemory(requireContext().applicationContext)
+                .activeSectorsCached()
+        }.getOrDefault(emptyList())
+        if (themes.isEmpty()) return null
+        val hay = name + "|" + sectors.joinToString("|")
+        for (t in themes) {
+            val key = t.replace("板块", "").replace("概念", "").replace("行业", "").trim()
+            if (key.length < 2) continue
+            if (hay.contains(key, ignoreCase = true)) return t
         }
+        return null
     }
 
     /** 执行：切到「执行」子页并跑信号，结果直接内联展示（不再只推通知）。 */
@@ -1299,9 +1348,21 @@ class QuantWorkbenchFragment : Fragment() {
         }
     }
 
-    private fun accountDisplayName(accId: String): String = when (accId) {
-        "main" -> "apk精选"; "quant_auto" -> "pc精选"
-        else -> if (accId.startsWith("ID", ignoreCase = true)) accId else "ID·$accId"
+    /**
+     * 账户显示名（2026-10-29 用户口径）：**一律用用户在「账户管理」里输入的名字**。
+     *
+     * 以前是硬编码 `ID·$accId` / `main→apk精选`，用户建了 ID1 / ID2 却显示成 `ID·E6D077`，
+     * 重装后账户已删还残留展示，都是这里没读 HoldingsAccountStore 造成的。
+     */
+    private fun accountDisplayName(accId: String): String {
+        runCatching {
+            HoldingsAccountStore.load(requireContext()).firstOrNull { it.id == accId }
+        }.getOrNull()?.let { return it.label }
+        return when (accId) {
+            HoldingsAccountStore.ID_MAIN -> "apk精选"
+            HoldingsAccountStore.ID_PC -> "pc精选"
+            else -> accId
+        }
     }
 
     private suspend fun accountWinRate(ctx: android.content.Context, codes: List<String>): Pair<Int, Int> {
@@ -1535,7 +1596,7 @@ class QuantWorkbenchFragment : Fragment() {
     /**
      * 顶部 ⟳ 刷新：重跑当前所在子页。
      * 选股(0)→三周期+ETF 选股；做T(1)/解套(2)/回测(3)/统计(5)/持仓(6)→各自 Fragment.refreshWorkbench()；
-     * SSA(4)/通知(7)/抄底(8) 为内联视图，直接重渲。
+     * 通知(7)/抄底(8) 为内联视图，直接重渲。
      */
     private fun refreshCurrentTradeTab() {
         when (tradeMode) {
@@ -1777,9 +1838,9 @@ class QuantWorkbenchFragment : Fragment() {
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#00695C")) }
                 isClickable = true; setOnClickListener { setViewMode(9) }
             }.also { etfHoldBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
-            // 高股息（圆形，2026-10-27：与 exe「💰 高股息」页对齐，读 PC 同步的 _dividend_watch.json）
+            // 高息（圆形，2026-10-27；2026-10-29 由「股息」更名「高息」与 exe 同步，读 PC 同步的 _dividend_watch.json）
             addView(TextView(requireContext()).apply {
-                text = "股息"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                text = "高息"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#B8860B")) }
                 isClickable = true; setOnClickListener { setViewMode(10) }
             }.also { dividendBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
@@ -1924,7 +1985,7 @@ class QuantWorkbenchFragment : Fragment() {
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         // 2026-10-20：为各子页创建独立公共参数条（视图独立，共享 QuantWorkbenchState）。
-        // 尾部第4按钮按页面差异化：选股/持仓=☁同步；做T/解套/抄底/SSA=信号(跳持仓/信号页)；回测=无；统计/通知=无参数条。
+        // 尾部第4按钮按页面差异化：选股/持仓=☁同步；做T/解套/抄底=信号(跳持仓/信号页)；回测=无；统计/通知=无参数条。
         // 2026-10-28 用户口径：全工作台只保留「持仓页」一颗「☁ 同步」（PC持仓→账户管理 + APK对比包→PC），
         // 选股页不再放同步钮；参数/候选等下载统一到 远程 → 📥 同步 页。
         selectParamsBar = buildParamsBar({ runSelectionRefresh() }, TrailingBtn.NONE)
@@ -2322,7 +2383,7 @@ class QuantWorkbenchFragment : Fragment() {
             .setTitle("推送 APK 本地精选")
             .setMessage(
                 "把本机「AI 精选」（近 5 天）经 系统通知 + ServerChan + PushPlus 发给你本人" +
-                "（不再触发 PC → 微信群，微信群当前不可用）。\n\n" +
+                    "（直接推到你自己的通道，不走微信群）。\n\n" +
                 "· 推送内容 = 本机已选股票（代码/名称/周期/评分/建议价/原因）\n" +
                 "· 接收端 = 你配置的 ServerChan / PushPlus 通道（需在「我的→设置」开启微信推送并填 Key/Token）"
             )

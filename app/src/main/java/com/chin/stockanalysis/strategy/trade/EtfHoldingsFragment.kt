@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
@@ -53,6 +54,10 @@ class EtfHoldingsFragment : Fragment() {
     private var searchQuery = ""
     private var rawJson: JSONObject? = null
     private var lastCtx: Context? = null
+
+    /** 2026-10-29：现价列（bare code -> TextView），表格渲染完后一次性批量取实时价回填。 */
+    private val priceViews = LinkedHashMap<String, TextView>()
+    private var priceSeq = 0
 
     private lateinit var rootScroll: ScrollView
     private lateinit var inner: LinearLayout
@@ -340,12 +345,15 @@ class EtfHoldingsFragment : Fragment() {
             container.addView(hint("未找到持有「$q」的基金（代码/名称不匹配）")); return
         }
         container.addView(title("🔍 「$q」被以下基金持有（共 ${hits.size} 处）"))
-        container.addView(searchRow("基金名", "占比%", "机构增减", "变动日期", header = true))
+        // 2026-10-29：搜索结果表整张放进横滑容器
+        val stbl = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+        stbl.addView(searchRow("基金名", "占比%", "机构增减", "变动日期", header = true))
         for (h in hits) {
             val ratioTxt = if (h.ratio.isNaN()) "—" else "%.2f%%".format(h.ratio)
             val chgTxt = h.ctype + if (h.cpct.isNaN()) "" else "%+.2f%%".format(h.cpct)
-            container.addView(searchRow(h.fundLabel, ratioTxt, chgTxt, h.cdate.ifBlank { "—" }, header = false))
+            stbl.addView(searchRow(h.fundLabel, ratioTxt, chgTxt, h.cdate.ifBlank { "—" }, header = false))
         }
+        container.addView(hscroll(stbl))
         // 实时价 + 参考低吸区间（现价 × 0.94~0.97，仅参考）
         val stock = resolveStock(j, q)
         if (stock != null) {
@@ -377,6 +385,7 @@ class EtfHoldingsFragment : Fragment() {
 
     private fun renderHoldings(j: JSONObject, container: LinearLayout) {
         container.removeAllViews()
+        priceViews.clear()
         val funds = j.optJSONArray("funds")
         if (funds == null) { container.addView(hint("无 ETF 持仓数据")); return }
         var anyShown = false
@@ -406,6 +415,8 @@ class EtfHoldingsFragment : Fragment() {
         }
         if (!anyShown) {
             container.addView(hint(if (tabMode == 1) "「可埋伏」暂无候选（切换回「持仓成分」查看全部）" else "无数据"))
+        } else {
+            loadPrices()
         }
     }
 
@@ -423,7 +434,9 @@ class EtfHoldingsFragment : Fragment() {
             text = "$fname($fcode)" + if (theme.isNotBlank()) " · $theme" else ""
             textSize = 13f; setTextColor(Color.parseColor("#FFB74D")); setPadding(0, 0, 0, dp(4))
         })
-        card.addView(etfRow(ctx, "股票", "占比%", "操作", "建议", header = true))
+        // 2026-10-29：整张表放进横滑容器（表头与数据行同宽，一起左右滑动）
+        val tbl = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        tbl.addView(etfRow(ctx, "股票", "现价", "占比%", "操作", "建议", header = true))
         for (r in rows) {
             val ratioTxt = if (r.ratio.isNaN()) "—" else "%.2f".format(r.ratio)
             val chgTxt = buildString {
@@ -431,28 +444,73 @@ class EtfHoldingsFragment : Fragment() {
                 if (!r.cpct.isNaN()) append("%+.2f".format(r.cpct))
                 if (r.cdate.isNotBlank()) append(" · ${r.cdate}")
             }
-            card.addView(etfRow(ctx, "${r.name}(${r.code})", ratioTxt, chgTxt, r.sugg, header = false))
+            val bare = if (r.code.length >= 6) r.code.takeLast(6) else r.code
+            tbl.addView(etfRow(ctx, "${r.name}(${r.code})", "—", ratioTxt, chgTxt, r.sugg,
+                header = false, priceKey = bare))
         }
+        card.addView(hscroll(tbl))
         return card
     }
 
-    private fun etfRow(ctx: Context, c1: String, c2: String, c3: String, c4: String, header: Boolean): LinearLayout {
+    /**
+     * 一行：股票 / 现价 / 占比% / 操作 / 建议。
+     * 2026-10-29 用户口径：ETF 表也要有「现价」列 —— 渲染时先占位 "—"，
+     * 表格建完由 [loadPrices] 批量取实时价回填（成分股可能上百只，不能逐只请求）。
+     */
+    private fun etfRow(
+        ctx: Context, c1: String, price: String, c2: String, c3: String, c4: String,
+        header: Boolean, priceKey: String? = null
+    ): LinearLayout {
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         val col1 = TextView(ctx).apply { text = c1; textSize = 10f; gravity = Gravity.START; setPadding(0, 2, 0, 2) }
+        val colP = TextView(ctx).apply { text = price; textSize = 10f; gravity = Gravity.END; setPadding(dp(4), 2, dp(4), 2) }
         val col2 = TextView(ctx).apply { text = c2; textSize = 10f; gravity = Gravity.CENTER; setPadding(dp(4), 2, dp(4), 2) }
         val col3 = TextView(ctx).apply { text = c3; textSize = 10f; gravity = Gravity.CENTER; setPadding(dp(4), 2, dp(4), 2) }
         val col4 = TextView(ctx).apply { text = c4; textSize = 10f; gravity = Gravity.END; setPadding(0, 2, 0, 2) }
         if (header) {
-            listOf(col1, col2, col3, col4).forEach { it.setTextColor(Color.parseColor("#90A4AE")) }
+            listOf(col1, colP, col2, col3, col4).forEach { it.setTextColor(Color.parseColor("#90A4AE")) }
         } else {
-            col1.setTextColor(Color.parseColor("#E0E0E0")); col2.setTextColor(Color.parseColor("#B0BEC5"))
+            col1.setTextColor(Color.parseColor("#E0E0E0")); colP.setTextColor(Color.parseColor("#B0BEC5"))
+            col2.setTextColor(Color.parseColor("#B0BEC5"))
             col3.setTextColor(Color.parseColor("#80CBC4")); col4.setTextColor(suggColor(c4))
         }
-        row.addView(col1, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.6f))
-        row.addView(col2, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(col3, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.4f))
-        row.addView(col4, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        // 2026-10-29 用户口径：列宽改**固定 dp**（原来用 weight 自适应，屏幕窄就把文字挤没），
+        // 配合外层 [hscroll] 实现左右滑动看全列 —— 与高息页/因子页的横滑表格一致。
+        row.addView(col1, LinearLayout.LayoutParams(dp(150), LinearLayout.LayoutParams.WRAP_CONTENT))
+        row.addView(colP, LinearLayout.LayoutParams(dp(56), LinearLayout.LayoutParams.WRAP_CONTENT))
+        row.addView(col2, LinearLayout.LayoutParams(dp(50), LinearLayout.LayoutParams.WRAP_CONTENT))
+        row.addView(col3, LinearLayout.LayoutParams(dp(148), LinearLayout.LayoutParams.WRAP_CONTENT))
+        row.addView(col4, LinearLayout.LayoutParams(dp(60), LinearLayout.LayoutParams.WRAP_CONTENT))
+        if (!header && priceKey != null) priceViews[priceKey] = colP
         return row
+    }
+
+    /** 批量取实时价回填「现价」列（一次 getRealtime，含 sh/sz 前缀兜底）。 */
+    private fun loadPrices() {
+        if (priceViews.isEmpty()) return
+        val ctx = lastCtx ?: return
+        val targets = LinkedHashMap(priceViews)
+        val seq = ++priceSeq
+        viewLifecycleOwner.lifecycleScope.launch {
+            val quotes = withContext(Dispatchers.IO) {
+                runCatching {
+                    val repo = StockDataSourceFactory.createDefaultRepository(ctx)
+                    val codes = targets.keys
+                        .flatMap { b -> listOf(prefixOf(b) + b, "sh$b", "sz$b") }
+                        .distinct()
+                    repo.getRealtime(codes)
+                }.getOrElse { emptyMap() }
+            }
+            if (seq != priceSeq || !isAdded) return@launch
+            for ((bare, tv) in targets) {
+                val q = quotes[prefixOf(bare) + bare] ?: quotes["sh$bare"] ?: quotes["sz$bare"] ?: continue
+                if (q.price <= 0) continue
+                tv.text = "%.2f".format(q.price)
+                tv.setTextColor(
+                    Color.parseColor(if (q.changePercent >= 0) "#EF5350" else "#26A69A")
+                )
+            }
+        }
     }
 
     /** 搜索结果行：基金名 / 占比% / 机构增减 / 变动日期 */
@@ -469,11 +527,31 @@ class EtfHoldingsFragment : Fragment() {
             col1.setTextColor(Color.parseColor("#E0E0E0")); col2.setTextColor(Color.parseColor("#B0BEC5"))
             col3.setTextColor(Color.parseColor("#80CBC4")); col4.setTextColor(Color.parseColor("#B0BEC5"))
         }
-        row.addView(col1, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2.2f))
-        row.addView(col2, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.9f))
-        row.addView(col3, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.6f))
-        row.addView(col4, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.1f))
+        // 2026-10-29 用户口径：固定列宽 + 横滑（同上，搜索表也要能左右拖动）
+        row.addView(col1, LinearLayout.LayoutParams(dp(170), LinearLayout.LayoutParams.WRAP_CONTENT))
+        row.addView(col2, LinearLayout.LayoutParams(dp(56), LinearLayout.LayoutParams.WRAP_CONTENT))
+        row.addView(col3, LinearLayout.LayoutParams(dp(104), LinearLayout.LayoutParams.WRAP_CONTENT))
+        row.addView(col4, LinearLayout.LayoutParams(dp(82), LinearLayout.LayoutParams.WRAP_CONTENT))
         return row
+    }
+
+    /**
+     * 2026-10-29 用户需求：表格横滑容器。
+     *
+     * ETF 页原来用 weight 把 5 列压进屏宽 —— 列一多（或名称长）就把文字挤没。
+     * 现在列宽固定 dp（见 [etfRow] / [searchRow]），外面套这一层，屏幕放不下时可左右拖动看全列，
+     * 与高息页 / 因子页（[com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.table]）观感一致。
+     */
+    private fun hscroll(content: View): HorizontalScrollView {
+        val ctx = requireContext()
+        return HorizontalScrollView(ctx).apply {
+            isFillViewport = false
+            isHorizontalScrollBarEnabled = true
+            addView(
+                content,
+                ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
+        }
     }
 
     // ══════════════════════════ 小工具 ══════════════════════════

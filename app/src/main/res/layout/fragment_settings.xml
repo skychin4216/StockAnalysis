@@ -99,16 +99,8 @@
             android:background="@android:color/darker_gray"
             android:layout_marginBottom="16dp" />
 
-        <TextView
-            android:id="@+id/tvWechatSectionHeader"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="微信通知和自动执行"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            android:padding="8dp"
-            android:background="#F5F5F5"
-            android:layout_marginBottom="4dp" />
+        <!-- 2026-10-29 用户口径：原来的独立灰底标题条已删除，标题并入下方卡片首行，
+             与「推送渠道 / 自动执行」同一张卡片，不再两层框套框。 -->
 
         <!-- 全局模式/模块级/周期级路线选择已移除：统一 AGENT 框架（2026-10-25） -->
 
@@ -130,6 +122,17 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
+                <!-- 2026-10-29：标题即卡片首行，点标题展开/收起（不再加 ▶/▼ 三角） -->
+                <TextView
+                    android:id="@+id/tvWechatSectionHeader"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="微信通知和自动执行"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="6dp" />
+
                 <LinearLayout
                     android:id="@+id/layoutWechatContent"
                     android:layout_width="match_parent"
@@ -137,25 +140,7 @@
                     android:orientation="vertical"
                     android:paddingTop="4dp">
 
-                    <!-- 推送渠道 -->
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="📨 推送渠道"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:textColor="#EF6C00"
-                        android:layout_marginTop="4dp"
-                        android:layout_marginBottom="2dp" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="做T信号触发时推送微信，便于及时跟进"
-                        android:textSize="12sp"
-                        android:textColor="@android:color/darker_gray"
-                        android:layout_marginBottom="8dp" />
-
+                    <!-- 2026-10-29 用户口径：「📨 推送渠道」子标题+说明已删，控件直接并入本卡片 -->
                     <Switch
                         android:id="@+id/swWechatEnabled"
                         android:layout_width="match_parent"
@@ -192,23 +177,13 @@
                         android:padding="8dp"
                         android:layout_marginBottom="12dp" />
 
-                    <!-- 自动交易 -->
-                    <TextView
+                    <!-- 2026-10-29 用户口径：「⚙️ 自动交易」子标题+说明已删，用一条细线分隔即可 -->
+                    <View
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="⚙️ 自动交易"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:textColor="#C62828"
-                        android:layout_marginBottom="2dp" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="置信度超阈值时自动执行买卖（请先确认券商 API 已配置）"
-                        android:textSize="12sp"
-                        android:textColor="@android:color/darker_gray"
-                        android:layout_marginBottom="8dp" />
+                        android:layout_height="1dp"
+                        android:background="#EEEEEE"
+                        android:layout_marginTop="2dp"
+                        android:layout_marginBottom="6dp" />
 
                     <Switch
                         android:id="@+id/swAutoExecute"

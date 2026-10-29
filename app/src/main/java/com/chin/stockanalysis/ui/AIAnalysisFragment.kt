@@ -148,6 +148,13 @@ class AIAnalysisFragment : Fragment() {
             layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(4); topMargin = dp(2) }
             setOnClickListener { showMarketMemoryDialog() }
         })
+        // 2026-10-29 用户需求：清除当前市场记忆（抄底页「近期重点关注」banner 就是读这份记忆）
+        content.addView(Button(requireContext()).apply {
+            text = "🧹 清空市场记忆"; textSize = 11f; setTextColor(Color.parseColor("#C62828"))
+            setBackgroundColor(Color.parseColor("#FFEBEE")); setMinWidth(0); setMinimumWidth(0)
+            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(4); topMargin = dp(2) }
+            setOnClickListener { clearMarketMemory() }
+        })
         // ── 热门板块区 ──
         content.addView(TextView(requireContext()).apply {
             text = "🔥 近期热门板块（点击填入分析框）"
@@ -203,6 +210,55 @@ class AIAnalysisFragment : Fragment() {
                 }
             }
         }
+    }
+
+    /**
+     * 2026-10-29 用户需求：一键清空「当前市场记忆」。
+     *
+     * 清的是哪些东西（与 [UserMarketMemory] 的存储完全对应）：
+     *  · `user_focus_sector` 表里的全部关注板块/股票（含已停用的）；
+     *  · prefs `market_memory` 里的 AI 板块大年判定 / 板块预警 / 上次检查日期；
+     *  · 顺带让 [StrategyMarketContext] 的缓存失效（否则选股/分析还用旧记忆）。
+     *
+     * 抄底页顶部的「★ 近期重点关注」banner 就是读这份记忆，清空后 banner 会转成「未设置」提示。
+     */
+    private fun clearMarketMemory() {
+        val ctx = requireContext().applicationContext
+        androidx.appcompat.app.AlertDialog.Builder(requireContext())
+            .setTitle("清空市场记忆")
+            .setMessage(
+                "将删除全部「已关注板块/股票」（含已停用的），并清除 AI 板块大年判定与板块预警。\n" +
+                    "抄底页的「近期重点关注」会随之清空。此操作不可恢复。"
+            )
+            .setPositiveButton("清空") { _, _ ->
+                lifecycleScope.launch(Dispatchers.IO) {
+                    val ok = runCatching {
+                        val memory = UserMarketMemory(ctx)
+                        memory.getAllFocusSectors().forEach { memory.removeSector(it.sectorName) }
+                        ctx.getSharedPreferences("market_memory", android.content.Context.MODE_PRIVATE)
+                            .edit()
+                            .remove(UserMarketMemory.KEY_AI_YEAR_DETECTION)
+                            .remove(UserMarketMemory.KEY_SECTOR_ALERTS)
+                            .remove(UserMarketMemory.KEY_LAST_CHECK_DATE)
+                            .apply()
+                        runCatching {
+                            com.chin.stockanalysis.strategy.sector.StrategyMarketContext.invalidateCache()
+                        }
+                        true
+                    }.getOrDefault(false)
+                    withContext(Dispatchers.Main) {
+                        if (!isAdded) return@withContext
+                        Toast.makeText(
+                            requireContext(),
+                            if (ok) "已清空市场记忆" else "清空失败（详见日志）",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        loadFocusSectors()
+                    }
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
     }
 
     private fun addFocusFromInput() {

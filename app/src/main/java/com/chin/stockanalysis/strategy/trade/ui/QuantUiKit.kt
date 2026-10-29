@@ -334,7 +334,9 @@ object QuantUiKit {
         colorOf: ((Int, String) -> Int?)? = null,
         boldFirst: Boolean = true,
         bgHex: String? = null,
-        onClick: (() -> Unit)? = null
+        onClick: (() -> Unit)? = null,
+        padV: Int = 6,
+        gap: Int = 1
     ): TableRow = TableRow(ctx).apply {
         for ((idx, v) in values.withIndex()) {
             val tv = TextView(ctx).apply {
@@ -344,13 +346,13 @@ object QuantUiKit {
                 setTextColor(colorOf?.invoke(idx, v) ?: color(p.text))
                 if (idx == 0 && boldFirst) setTypeface(typeface, Typeface.BOLD)
                 setBackgroundColor(color(bgHex ?: p.cellBg))
-                setPadding(dp(ctx, 4), dp(ctx, 6), dp(ctx, 4), dp(ctx, 6))
+                setPadding(dp(ctx, 4), dp(ctx, padV), dp(ctx, 4), dp(ctx, padV))
                 minimumWidth = dp(ctx, widths.getOrElse(idx) { 60 })
             }
             val lp = TableRow.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             )
-            lp.bottomMargin = dp(ctx, 1)
+            if (gap > 0) lp.bottomMargin = dp(ctx, gap)
             addView(tv, lp)
         }
         if (onClick != null) {

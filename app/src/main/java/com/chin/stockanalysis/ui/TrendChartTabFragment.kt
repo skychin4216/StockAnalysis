@@ -1530,7 +1530,7 @@ class TrendChartTabFragment : Fragment() {
         val usable = series.filter { it.second.isNotEmpty() }
         if (usable.isEmpty()) {
             indexChartArea?.addView(TextView(ctx).apply {
-                text = "⚠️ 本地无指数K线，且联网补充失败。\n请在 PC 端运行选股推送（小工具/云同步）后再刷新，或稍后重试。"
+                text = "⚠️ 本地无指数K线，且联网补充失败。\n请先同步数据（远程 → 📥 下载）后再刷新，或稍后重试。"
                 textSize = 11f
                 setTextColor(Color.parseColor("#E65100"))
                 setPadding(0, dp(4), 0, dp(4))

@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""💰 高股息埋伏（PC · 工作台内页；算法与 APK 共用 usecase/dividend_watch_pipeline.xml）
+"""💰 高息埋伏（PC · 工作台内页；2026-10-29 由「高股息」更名「高息」与 APK 同步）
 
 对应 PDF《高股息周期股埋伏策略》+ `_dividend_cycle_bt.py` 的回测结论，落在
 `smalltools/_dividend_watch.py`（算法单一事实源），本页只做展示与动作：
 
-    每日扫描（银行/煤炭/石油/钢铁/电力/高速/港口/建材/化工 + 消费高股息）
+    每日扫描（银行/煤炭/石油/钢铁/电力/高速/港口/建材/化工 + 消费高息）
     → 股息率 × 位置 × 深跌 × 分红连续性 打分
-    → 剔除 ST / 高位 / 低股息
+    → 剔除 ST / 高位 / 低息（<2%，2% ≈ 银行定存）；≥5% 高息线在上，2%~5% 排分隔线下方
     → 给建议买入金额、历史中位预期收益、预期持有期、做T提示
     → 一键把 S/A 级候选写成「🤖 自动交易」的单票条件买入任务（模拟盘先跑）
 
@@ -30,6 +30,12 @@ GRADE_COLOR = {"S": QColor(198, 40, 40), "A": QColor(230, 126, 34),
                "B": QColor(120, 144, 156), "观察": QColor(140, 140, 140)}
 UP = QColor(229, 77, 66)
 DOWN = QColor(45, 178, 76)
+
+# 2026-10-29 用户口径（与 smalltools/_dividend_watch.py、APK DividendScanner 同值）：
+# HIGH_YIELD_LINE 5.0% = 高息线/表格分隔线（用户二次上调 4.0→5.0）；
+# LOW_YIELD_LINE 2.0% = 入池底线 ≈ 银行定存利率
+HIGH_YIELD_LINE = 5.0
+LOW_YIELD_LINE = 2.0
 
 
 def _dh():
@@ -87,7 +93,7 @@ class _ScanThread(QThread):
 
 
 class _PullThread(QThread):
-    """取手机端自算结果（APK「💰 股息 → ☁ 云同步」上传到 COS 的那份）。"""
+    """取手机端自算结果（APK「💰 高息 → ☁ 云同步」上传到 COS 的那份）。"""
     done = pyqtSignal(object)
     fail = pyqtSignal(str)
 
@@ -99,7 +105,7 @@ class _PullThread(QThread):
 
 
 class DividendTab(QWidget):
-    """高股息埋伏候选（工作台内页）。"""
+    """高息埋伏候选（工作台内页；2026-10-29 由「高股息」更名）。"""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -116,7 +122,7 @@ class DividendTab(QWidget):
         root.setSpacing(8)
 
         head = QHBoxLayout()
-        title = QLabel("💰 高股息埋伏（股息率 × 位置 × 不漏雷）")
+        title = QLabel("💰 高息埋伏（股息率 × 位置 × 不漏雷）")
         title.setStyleSheet("font-size:15px;font-weight:bold;")
         head.addWidget(title)
         head.addStretch()
@@ -140,16 +146,16 @@ class DividendTab(QWidget):
         self.buy_btn.clicked.connect(self.make_jobs)
         head.addWidget(self.buy_btn)
 
-        # 2026-10-27：把当前结果上传 COS → 手机「股息」页「☁ 拉取」
+        # 2026-10-27：把当前结果上传 COS → 手机「高息」页「☁ 拉取」
         self.upload_btn = QPushButton("☁ 上传手机")
-        self.upload_btn.setToolTip("上传 COS stockanalysis/quant/dividend_watch.json（手机「股息 → ☁ 拉取」）")
+        self.upload_btn.setToolTip("上传 COS stockanalysis/quant/dividend_watch.json（手机「高息 → ☁ 拉取」）")
         self.upload_btn.clicked.connect(self.upload_cloud)
         head.addWidget(self.upload_btn)
 
         # 2026-10-27：APK 也已能自算（DividendScanner.kt），手机「☁ 云同步」上传到
         # COS dividend_apk.json，这里取回来对比/复用（手机算的=同一套阈值）
         self.pull_btn = QPushButton("📱 取手机结果")
-        self.pull_btn.setToolTip("取 APK「💰 股息 → ☁ 云同步」上传的自算结果（COS dividend_apk.json）")
+        self.pull_btn.setToolTip("取 APK「💰 高息 → ☁ 云同步」上传的自算结果（COS dividend_apk.json）")
         self.pull_btn.clicked.connect(self.pull_phone)
         head.addWidget(self.pull_btn)
 
@@ -193,6 +199,8 @@ class DividendTab(QWidget):
         self.note.setMaximumHeight(96)
         self.note.setFont(QFont("Microsoft YaHei", 9))
         self.note.setPlainText(
+            "分组（2026-10-29）：高息线 5.0% —— ≥5.0% 排表格上方（合格，才给 S/A 与建议买入）；"
+            "2.0%~5.0% 排分隔线下方仅作参考（最高 B 级）；2.0% ≈ 银行定存利率，低于它不入池。\n"
             "口径：股息率 = 近 12 个月「已除权」每股分红 / 现价（东财 datacenter）；"
             "位置 = kline_store 最近 60 日高低分位；预期收益/持有期来自 _dividend_cycle_bt 的历史中位"
             "（pos60≤0.45 + 出场 pos≥0.85 → 中位 +11.5%/62 日），非承诺。\n"
@@ -246,17 +254,39 @@ class DividendTab(QWidget):
         for r in rows:
             cnt[r.get("grade")] = cnt.get(r.get("grade"), 0) + 1
         amt = sum(r.get("suggest_amount") or 0 for r in rows if r.get("grade") in ("S", "A"))
+        n_high = sum(1 for r in rows if (r.get("div_yield") or 0) >= HIGH_YIELD_LINE)
         self.summary.setText(
-            "扫描 %s%s ｜ 池 %d 只 → 命中 %d 只 ｜ S %d / A %d / B %d ｜ S+A 级建议投入 %.0f 元"
-            "（总资金 %.0f）｜ 高位已剔除"
+            "扫描 %s%s ｜ 池 %d 只 → 命中 %d 只（≥%.1f%% 高息 %d 只 / %.1f%%~%.1f%% 参考 %d 只）"
+            " ｜ S %d / A %d / B %d ｜ S+A 级建议投入 %.0f 元（总资金 %.0f）｜ 高位已剔除"
             % (res.get("generated_at", ""), "（缓存）" if cached else "",
                res.get("n_pool", 0), res.get("n_hit", 0),
+               HIGH_YIELD_LINE, n_high, LOW_YIELD_LINE, HIGH_YIELD_LINE, len(rows) - n_high,
                cnt.get("S", 0), cnt.get("A", 0), cnt.get("B", 0), amt,
                res.get("capital", 0)))
 
         t = self.table
-        t.setRowCount(len(rows))
-        for i, r in enumerate(rows):
+        t.clearSpans()
+        # 2026-10-29 用户口径：≥4.0%（高息线）在上，2.0%~4.0% 在下方，中间插一条分隔行
+        high = [r for r in rows if (r.get("div_yield") or 0) >= HIGH_YIELD_LINE]
+        low = [r for r in rows if (r.get("div_yield") or 0) < HIGH_YIELD_LINE]
+        disp = list(high)
+        if low:
+            disp.append(None)          # None = 高息线分隔行
+            disp.extend(low)
+        ncol = t.columnCount()
+        sep_text = ("✂ 高息线 %.1f%% ｜ 下方 %.1f%%~%.1f%% 仅参考（%.1f%% ≈ 银行定存利率）"
+                    % (HIGH_YIELD_LINE, LOW_YIELD_LINE, HIGH_YIELD_LINE, LOW_YIELD_LINE))
+        t.setRowCount(len(disp))
+        for i, r in enumerate(disp):
+            if r is None:
+                it = QTableWidgetItem(sep_text)
+                it.setForeground(QColor(255, 193, 7))
+                it.setBackground(QColor(30, 37, 48))
+                it.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+                t.setItem(i, 0, it)
+                t.setSpan(i, 0, 1, ncol)
+                t.setRowHeight(i, 22)
+                continue
             vals = [
                 r.get("grade", ""), r.get("name", ""), r.get("code", ""), r.get("sector", ""),
                 "%.2f" % (r.get("price") or 0),
@@ -277,7 +307,7 @@ class DividendTab(QWidget):
                 if c == 0:
                     it.setForeground(GRADE_COLOR.get(r.get("grade"), QColor(200, 200, 200)))
                     it.setTextAlignment(Qt.AlignCenter)
-                if c == 5 and (r.get("div_yield") or 0) >= 5:
+                if c == 5 and (r.get("div_yield") or 0) >= HIGH_YIELD_LINE:
                     it.setForeground(UP)
                 if c == 7 and r.get("dist52w") is not None:
                     it.setForeground(DOWN if r["dist52w"] <= -0.25 else QColor(200, 200, 200))
@@ -303,7 +333,7 @@ class DividendTab(QWidget):
                                     "没有新增的 S/A 级候选（可能都已存在对应任务）。")
 
     def upload_cloud(self):
-        """把当前结果上传 COS，供手机「股息 → ☁ 拉取」使用。"""
+        """把当前结果上传 COS，供手机「高息 → ☁ 拉取」使用。"""
         if not self.result:
             QMessageBox.information(self, "提示", "先扫描一次")
             return
@@ -313,10 +343,10 @@ class DividendTab(QWidget):
             QMessageBox.warning(self, "上传失败", str(e)[-400:])
             return
         if ok:
-            self.summary.setText(self.summary.text() + "\n☁ 已上传 COS（手机「股息 → ☁ 拉取」可取）")
+            self.summary.setText(self.summary.text() + "\n☁ 已上传 COS（手机「高息 → ☁ 拉取」可取）")
             QMessageBox.information(
                 self, "已上传",
-                "已上传 COS：手机「📊 量化选股 → 股息 → ☁ 拉取」即可看到。")
+                "已上传 COS：手机「📊 量化选股 → 高息 → ☁ 拉取」即可看到。")
         else:
             QMessageBox.warning(
                 self, "上传跳过",
@@ -338,7 +368,7 @@ class DividendTab(QWidget):
         self.pull_btn.setEnabled(True)
         if not res:
             self.summary.setText(
-                "状态: 没取到手机结果（手机端先点「💰 股息 → ☁ 云同步」，或云端未配置）")
+                "状态: 没取到手机结果（手机端先点「💰 高息 → ☁ 云同步」，或云端未配置）")
             return
         self.result = res
         self._render(res)

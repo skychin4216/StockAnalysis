@@ -549,6 +549,48 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             return "上次 " + SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(f.lastModified()))
         }
 
+        /** 2026-10-29：下载完成后显示的「内容摘要」——直接告诉用户下载到了什么。 */
+        fun brief(name: String?): String {
+            if (name == null || !name.endsWith(".json")) return ""
+            val f = java.io.File(ctx.filesDir, name)
+            if (!f.exists() || f.length() == 0L) return ""
+            return try {
+                val j = JSONObject(f.readText())
+                val parts = ArrayList<String>()
+                j.optString("date").takeIf { it.isNotBlank() }?.let { parts.add(it) }
+                j.optString("generated_at").takeIf { it.isNotBlank() }?.let { parts.add(it) }
+                if (j.has("groups")) {
+                    val g = j.optJSONObject("groups")
+                    var total = 0
+                    if (g != null) {
+                        for (k in g.keys().asSequence().toList()) {
+                            val c = g.optJSONArray(k)?.length() ?: 0
+                            total += c
+                            if (c > 0) parts.add("$k $c")
+                        }
+                    }
+                    val prep = j.optJSONArray("prepared")?.length() ?: 0
+                    if (prep > 0) parts.add("预备 $prep")
+                    parts.add("共 $total 只")
+                } else if (j.has("items")) {
+                    val it = j.optJSONObject("items")
+                    if (it != null && it.length() > 0) {
+                        parts.add("含 " + it.keys().asSequence().toList().joinToString("/"))
+                    }
+                } else if (j.has("funds")) {
+                    parts.add("ETF " + (j.optJSONArray("funds")?.length() ?: 0) + " 只")
+                } else {
+                    val rows = j.optJSONArray("rows") ?: j.optJSONArray("list")
+                        ?: j.optJSONArray("hits")
+                    if (rows != null) parts.add("${rows.length()} 条")
+                    if (parts.size <= 2) {
+                        parts.add("字段 " + j.keys().asSequence().toList().take(5).joinToString("/"))
+                    }
+                }
+                parts.joinToString(" · ").take(110)
+            } catch (_: Exception) { "" }
+        }
+
         fun row(label: String, note: String, btnText: String, file: String? = null,
                 requireCloud: Boolean = true,
                 run: suspend () -> Result<String>) {
@@ -572,6 +614,14 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 text = fmtMtime(file); textSize = 10f; setTextColor(0xFF9E9E9E.toInt())
             }
             col.addView(timeTv)
+            // 2026-10-29 用户口径：下载完要能直接看到「下载到了什么」，不只是落个文件
+            val detailTv = TextView(ctx).apply {
+                textSize = 10.5f
+                setTextColor(0xFF37474F.toInt())
+                setPadding(0, 2.dp(), 0, 0)
+                visibility = View.GONE
+            }
+            col.addView(detailTv)
             card.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             val btn = TextView(ctx).apply {
                 text = btnText; textSize = 12f; gravity = Gravity.CENTER
@@ -594,7 +644,14 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     btn.text = btnText
                     val msg = r.getOrNull() ?: (r.exceptionOrNull()?.message ?: "失败")
                     hint.text = "$label：${if (r.isSuccess) "✅ " else "❌ "}${msg}".take(160)
-                    if (r.isSuccess) timeTv.text = fmtMtime(file)
+                    if (r.isSuccess) {
+                        timeTv.text = fmtMtime(file)
+                        val b = brief(file)
+                        if (b.isNotBlank()) {
+                            detailTv.text = b
+                            detailTv.visibility = View.VISIBLE
+                        }
+                    }
                     Log.i(TAG, "同步 $label → $msg")
                 }
             }
@@ -621,7 +678,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         row("工作台统计", "workbench_stats → 统计页", "下载", "workbench_stats.json") {
             cloud.downloadWorkbenchStats(cfg)
         }
-        row("高股息扫描", "dividend_watch → 股息页", "下载", "dividend_watch.json") {
+        row("高息扫描", "dividend_watch → 高息页", "下载", "dividend_watch.json") {
             cloud.downloadDividend(cfg)
         }
         row("拟合参数", "backtest_params → 导入并立即生效", "下载", "cloud_backtest_params.json") {
@@ -633,7 +690,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         row("抄底宇宙", "dip_universe_cache → 抄底页", "下载", "dip_universe_cache.json") {
             cloud.downloadDipUniverse(cfg)
         }
-        row("PC 自动量化持仓", "quant_auto → 账户管理（工作台持仓页同步钮也做这件事）", "下载") {
+        row("PC 自动量化持仓", "quant_auto 虚拟盘账户 → 工作台持仓→pc 精选", "下载", "quant_holdings.json") {
             cloud.downloadQuantHoldings(cfg)
         }
 
@@ -647,10 +704,10 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         row("上传对比包", "选股 / 做T / 回测 / AI精选 / 持仓（5 张表）", "上传") {
             cloud.uploadData(cfg, force = true)
         }
-        row("高股息自算结果", "dividend_apk → 与 PC 高股息操盘做差异对比", "上传", "dividend_local.json") {
+        row("高息自算结果", "dividend_apk → 与 PC 高息操盘做差异对比", "上传", "dividend_local.json") {
             val f = java.io.File(ctx.filesDir, "dividend_local.json")
             if (!f.exists() || f.length() == 0L)
-                Result.failure(IllegalStateException("本机还没生成：先到股息页点 ⟳ 刷新"))
+                Result.failure(IllegalStateException("本机还没生成：先到高息页点 ⟳ 刷新"))
             else cloud.uploadDividendApk(cfg, f.readText())
         }
         }

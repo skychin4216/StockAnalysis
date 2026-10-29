@@ -17,7 +17,7 @@ APK 对应实现：com.chin.stockanalysis.strategy.trade.HoldingsMergedFragment
 import os
 import sys
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtGui import QFont
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QTableWidget,
@@ -37,12 +37,23 @@ from autoquant.paths import app_path  # noqa: E402
 class AccountOverviewTab(QWidget):
     """账户概览（对应 APK 账户 tab）：账户名 / 持仓数 / 成功率。"""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, auto_refresh=True):
         super().__init__(parent)
         self.rows = []
         self._on_goto_manage = None
+        self._loaded = False
         self._init_ui()
-        self.refresh()
+        if auto_refresh:
+            self.refresh()
+        else:
+            # 2026-10-29：refresh() 要 tp.load_store()（首开 20s 级），延后到事件循环/切页时再算
+            self.table.setRowCount(0)
+            self.setToolTip("本页首次打开时自动加载（约数秒）")
+
+    def ensure_loaded(self):
+        if not self._loaded:
+            self._loaded = True
+            self.refresh()
 
     def _init_ui(self):
         root = QVBoxLayout(self)
@@ -69,6 +80,7 @@ class AccountOverviewTab(QWidget):
         root.addWidget(self.table)
 
     def refresh(self):
+        self._loaded = True
         try:
             store = tp.load_store()
             rows = tp.build_rows(False, store)  # 解套侧即可拿到账户分组
@@ -183,17 +195,24 @@ class HoldingsMergedTab(QTabWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._lazy_done = set()
         self._init_ui()
+        self.currentChanged.connect(self._on_tab_changed)
+        # 默认停在「账户」页（不会触发 currentChanged）→ 稍后再补加载，
+        # 让主窗口先完整画出来（加载要 tp.load_store()，首开 20s 级）。
+        QTimer.singleShot(7000, lambda: self._ensure(self.overview))
 
     def _init_ui(self):
-        # 账户概览
-        self.overview = AccountOverviewTab()
+        # 账户概览（同样懒加载：构造时只搭 UI）
+        self.overview = AccountOverviewTab(auto_refresh=False)
         self.addTab(self.overview, "账户")
 
         # 做T / 解套（复用既有 TradeWorkbenchTab，单模式）
+        # 2026-10-29：auto_refresh=False —— 首次 refresh 会 load_store()（kline_store 20s 级），
+        # 构造时不做，等用户真正切到该页再加载（见 _on_tab_changed）。
         from autoquant.gui.trade_tab import TradeWorkbenchTab
-        self.tt_tab = TradeWorkbenchTab(mode="tt")
-        self.un_tab = TradeWorkbenchTab(mode="un")
+        self.tt_tab = TradeWorkbenchTab(mode="tt", auto_refresh=False)
+        self.un_tab = TradeWorkbenchTab(mode="un", auto_refresh=False)
         self.addTab(self.tt_tab, "做T")
         self.addTab(self.un_tab, "解套")
 
@@ -204,9 +223,23 @@ class HoldingsMergedTab(QTabWidget):
         # 账户概览的「账户管理」按钮 → 跳到账户管理 tab
         self.overview._on_goto_manage = lambda: self.setCurrentWidget(self.manage)
 
+    def _ensure(self, w):
+        if w is None or id(w) in self._lazy_done:
+            return
+        self._lazy_done.add(id(w))
+        fn = getattr(w, "ensure_loaded", None)
+        if callable(fn):
+            fn()
+
+    def _on_tab_changed(self, idx):
+        """2026-10-29 懒加载：某页首次被选中时才加载它的数据（首开要 load_store）。"""
+        QTimer.singleShot(0, lambda: self._ensure(self.widget(idx)))  # 先画页面再加载
+
     def refresh_all(self):
         for w in (self.overview, self.tt_tab, self.un_tab):
             try:
+                if hasattr(w, "_loaded"):
+                    w._loaded = True
                 w.refresh()
             except Exception:  # noqa: BLE001
                 pass

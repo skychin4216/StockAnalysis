@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""高股息 + 周期股「低位埋伏」每日扫描（2026-10-27）
+"""高息 + 周期股「低位埋伏」每日扫描（2026-10-27；2026-10-29 更名「高股息」→「高息」）
 
 落地 PDF《高股息周期股埋伏策略》的四维框架 + `_dividend_cycle_bt.py` 的回测结论，
 输出一张可直接执行的候选表：
@@ -48,12 +48,24 @@ TASK_NAME = "StockAnalysis_DividendWatch"
 # PC→APK 通道（2026-10-27）：扫描结果 PUT 到 COS，手机「📊 量化选股 → 股息」页
 # 「☁ 拉取」读它（CloudSyncManager.downloadDividend）。可用 cloud_sync.dividend_key 覆盖。
 UPLOAD_KEY = "stockanalysis/quant/dividend_watch.json"
-# APK → PC 上行（2026-10-27）：手机「💰 股息 → ☁ 云同步」把本机自算结果传这里，
-# PC 用 pull_apk() 取（exe「💰 高股息 → 📱 取手机结果」）。
+# APK → PC 上行（2026-10-27；2026-10-29 「股息」页更名「高息」）：手机「💰 高息 → ☁ 云同步」
+# 把本机自算结果传这里，PC 用 pull_apk() 取（exe「💰 高息 → 📱 取手机结果」）。
 APK_UPLOAD_KEY = "stockanalysis/quant/dividend_apk.json"
 APK_CACHE = os.path.join(DATA_DIR, "_dividend_watch_apk.json")
 
-# 池子：高股息 + 强周期（A 股代表性标的，含 PDF 明确的 9 只）
+# 2026-10-29 用户口径（修订版；高息线二次上调 4.0→**5.0**）：
+#   · MIN_DIV_YIELD = 2.0 → 入池**底线**，取「银行定存利率 2%」作参考线（低于它不值得当收息票）
+#   · HIGH_DIV_YIELD = 5.0 → **高息线 / 表格分隔线**：≥5.0% 排在上方（可给 S/A 级与建议买入金额），
+#     2.0%~5.0% 排在分隔线下方，只作「低于高息线的参考/机会仓」（最高只给 B 级）
+# APK `DividendScanner.MIN_DIV_YIELD / HIGH_DIV_YIELD` 必须与此保持一致。
+MIN_DIV_YIELD = 2.0
+HIGH_DIV_YIELD = 5.0
+BANK_DEPOSIT_YIELD = 2.0   # 银行定存利率参考线（= 入池底线，仅用于文案展示）
+
+# 池子：高息 + 强周期（A 股代表性标的，含 PDF 明确的 9 只）
+# 2026-10-29 依《四大行业高股息分析与操作指引》补充 10 个高息行业（原池只有银行/煤炭/石油/钢铁/
+# 电力/高速/港口/建材/化工/消费）：保险、通信运营、铁路、水务燃气、白酒、有色、券商、出版传媒、
+# 医药商业、汽车零部件。入池后仍按股息率底线 2.0% 过滤，低息票不会污染结果。
 POOL_GROUPS = {
     "银行": "601398 601939 601288 601988 601328 600036 601166 600000 600016 601818 "
             "601998 600015 601169 601229 600926 601838 601658 601916",
@@ -66,6 +78,17 @@ POOL_GROUPS = {
     "建材": "600585 600801",
     "化工资源": "600141 600096 000792 600426",
     "消费": "000651 000333 600690",
+    # ── 2026-10-29 新增高息行业 ──
+    "保险": "601318 601601 601628 601336 601319",
+    "通信运营": "600941 601728 600050",
+    "铁路": "601006 601333 600125",
+    "水务燃气": "601158 600461 000685 601139 002267",
+    "白酒": "000568 002304 000858 600519 600809",
+    "有色": "601600 000807 600362 000630",
+    "券商": "600030 601688 601211 000776",
+    "出版传媒": "601098 601928 600373 601900",
+    "医药商业": "000028 601607 600998",
+    "汽车零部件": "600741 000559",
 }
 
 GRADE_TH = [(70, "S"), (55, "A"), (42, "B")]
@@ -102,7 +125,12 @@ def _load_store():
 
 
 def fetch_dividends(codes, ttl_hours=12):
-    """东财批量分红（近 4 年），带本地缓存。返回 {bare6: [ {date, dps} ]}。"""
+    """东财批量分红（近 4 年），带本地缓存。返回 {bare6: [ {date, dps} ]}。
+
+    2026-10-29 修：缓存命中时**也要检查池子新增的代码**——原实现只要 `_ts` 未过期就整包返回，
+    池子扩容（新增保险/白酒/券商等行业）后新代码永远取不到分红 → 静默不入池（当天实测
+    n_pool 从 56 涨到 94，命中数却一个不增）。现改为「缓存命中 → 只补拉缺失代码 → 合并回写」。
+    """
     cache = {}
     if os.path.exists(DIV_CACHE):
         try:
@@ -112,15 +140,19 @@ def fetch_dividends(codes, ttl_hours=12):
             cache = {}
     stamp = time.time()
     fresh = cache.get("_ts", 0)
-    if fresh and stamp - fresh < ttl_hours * 3600 and cache.get("data"):
-        return cache["data"]
+    bares = [c[2:] if len(c) > 6 else c for c in codes]
+    cached_data = dict(cache.get("data") or {})
+    if fresh and stamp - fresh < ttl_hours * 3600 and cached_data:
+        missing = [c for c in bares if c not in cached_data]
+        if not missing:
+            return cached_data
+        bares = missing                      # 增量补拉（池子扩容 / 新股）
 
     import urllib.parse
 
     import requests
     q = chr(34)
     out = {}
-    bares = [c[2:] if len(c) > 6 else c for c in codes]
     for i in range(0, len(bares), 50):
         chunk = bares[i:i + 50]
         flt = "(SECURITY_CODE in (" + ",".join(q + c + q for c in chunk) + "))"
@@ -153,14 +185,16 @@ def fetch_dividends(codes, ttl_hours=12):
             out.setdefault(code, []).append(
                 {"date": exd, "dps": float(bonus) / 10.0,
                  "name": x.get("SECURITY_NAME_ABBR") or ""})
+    merged = dict(cached_data)
+    merged.update(out)
     if out:
         try:
             os.makedirs(os.path.dirname(DIV_CACHE), exist_ok=True)
             with open(DIV_CACHE, "w", encoding="utf-8") as f:
-                json.dump({"_ts": stamp, "data": out}, f, ensure_ascii=False)
+                json.dump({"_ts": stamp, "data": merged}, f, ensure_ascii=False)
         except Exception:  # noqa: BLE001
             pass
-    return out or cache.get("data") or {}
+    return merged or cached_data or {}
 
 
 def quotes(codes):
@@ -313,14 +347,14 @@ def scan(capital=100000.0, top=20):
         name = (recs[0]["name"] if recs else "") or code
         if "ST" in name.upper():
             continue                      # 退市/风险警示直接排除
-        if div_yield < 2.0:
-            continue                      # 不是高股息
+        if div_yield < MIN_DIV_YIELD:
+            continue                      # 低于 2%（银行定存参考线）不值得当收息票
         pos = pos_in_range(snaps)
         dist = dist_52w(snaps)
         score = score_row(div_yield, pos, dist, years)
         grade = grade_of(score)
-        if div_yield < 3.5 and grade in ("S", "A"):
-            grade = "B"        # 股息率不达标的不给高等级（位置好也只算机会仓）
+        if div_yield < HIGH_DIV_YIELD and grade in ("S", "A"):
+            grade = "B"        # 未过高息线(5%)不给高等级（位置好也只算参考/机会仓）
         exp_ret, exp_days = expect_of(pos)
         amount = min(AMOUNT.get(grade, 0.0), capital * 0.15)
         rows.append({
@@ -338,7 +372,11 @@ def scan(capital=100000.0, top=20):
             "tt_hint": tt_hint(pos),
             "stale_days": stale_days(snaps),
         })
-    rows.sort(key=lambda r: (-r["score"], r["pos60"] if r["pos60"] is not None else 9))
+    # 2026-10-29 用户口径（二次修正）：先按「高息线 5.0%」分组（≥5.0% 在上，2%~5.0% 在下），
+    # **组内按股息率从高到低排**（原来按得分排，会出现 5.67% 排在 4.x% 下面的错觉）
+    rows.sort(key=lambda r: (0 if r["div_yield"] >= HIGH_DIV_YIELD else 1,
+                             -r["div_yield"],
+                             -r["score"]))
     return {
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "capital": capital,
@@ -349,6 +387,12 @@ def scan(capital=100000.0, top=20):
 
 
 # ── 输出 ──────────────────────────────────────────────────────────────
+def sep_line(text, width=92):
+    """表格分组分隔线（高息线 5.0%）：`—— 文字 ———————…`"""
+    t = "— %s " % text
+    return t + "—" * max(0, width - len(t))
+
+
 def print_table(res):
     rows = res["rows"]
     hdr = ("%-6s %-6s %-5s %7s %7s %6s %8s %5s %4s %9s %7s %5s"
@@ -356,7 +400,13 @@ def print_table(res):
               "建议买入", "预期", "持有"))
     print(hdr)
     print("-" * len(hdr))
-    for r in rows:
+    n_high = sum(1 for r in rows if (r["div_yield"] or 0) >= HIGH_DIV_YIELD)
+    for i, r in enumerate(rows):
+        if i == n_high:
+            # 高息线分隔：上面 ≥5.0%（合格），下面 2.0%~5.0%（参考，2.0% ≈ 银行定存利率）
+            print(sep_line("✂ 高息线 %.1f%% ｜ 下方 %.1f%%~%.1f%% 仅参考（%.1f%% ≈ 银行定存利率）"
+                           % (HIGH_DIV_YIELD, BANK_DEPOSIT_YIELD, HIGH_DIV_YIELD,
+                              BANK_DEPOSIT_YIELD)))
         print("%-6s %-6s %-5s %7.2f %6.2f%% %6s %8s %5.1f %4s %9.0f %6.1f%% %4d日  %s"
               % (r["name"][:6], r["code"], r["sector"], r["price"], r["div_yield"],
                  "—" if r["pos60"] is None else "%.2f" % r["pos60"],
@@ -366,11 +416,16 @@ def print_table(res):
 
 
 def to_markdown(res):
-    L = ["## 高股息 + 周期股埋伏候选（%s）" % res["generated_at"],
+    L = ["## 高息 + 周期股埋伏候选（%s）" % res["generated_at"],
          "",
          "| 名称 | 代码 | 板块 | 现价 | 股息率 | pos60 | 距52周高 | 得分 | 级 | 建议买入 | 预期(中位) | 预期持有 | 状态 |",
          "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
-    for r in res["rows"]:
+    rows = res["rows"]
+    n_high = sum(1 for r in rows if (r["div_yield"] or 0) >= HIGH_DIV_YIELD)
+    for i, r in enumerate(rows):
+        if i == n_high:
+            L.append("| **✂ 高息线 %.1f%%** | 下方 %.1f%%~%.1f%% 仅参考 | %.1f%% ≈ 银行定存利率 |  |  |  |  |  |  |  |  |  |  |"
+                     % (HIGH_DIV_YIELD, BANK_DEPOSIT_YIELD, HIGH_DIV_YIELD, BANK_DEPOSIT_YIELD))
         L.append("| %s | %s | %s | %.2f | %.2f%% | %s | %s | %.1f | %s | %.0f | +%.1f%% | %d日 | %s |"
                  % (r["name"], r["code"], r["sector"], r["price"], r["div_yield"],
                     "—" if r["pos60"] is None else "%.2f" % r["pos60"],
@@ -379,7 +434,8 @@ def to_markdown(res):
                     r["exp_days"], r["state"]))
     L.append("")
     L.append("> 规则：股息率（近12月已除权分红/现价）× 位置（越低越好）× 深跌 × 分红连续性；"
-             "已排除 ST 与股息率<2%。预期收益为 `_dividend_cycle_bt` 的历史中位近似，非承诺。")
+             "已排除 ST 与股息率<%g%%。预期收益为 `_dividend_cycle_bt` 的历史中位近似，非承诺。"
+        % MIN_DIV_YIELD)
     return "\n".join(L)
 
 
@@ -389,8 +445,11 @@ def push_summary(res):
         top = [r for r in res["rows"] if r["grade"] in ("S", "A")][:8]
         if not top:
             return False
-        lines = ["💰 高股息埋伏候选（%s）" % res["generated_at"][:16],
-                 "合格 %d 只 / 池 %d 只" % (res["n_hit"], res["n_pool"])]
+        lines = ["💰 高息埋伏候选（%s）" % res["generated_at"][:16],
+                 "高息线 %.1f%%（≥此线）%d 只 / 池 %d 只（%.1f%%~%.1f%% 仅参考，不推）"
+                 % (HIGH_DIV_YIELD,
+                    sum(1 for r in res["rows"] if (r["div_yield"] or 0) >= HIGH_DIV_YIELD),
+                    res["n_pool"], BANK_DEPOSIT_YIELD, HIGH_DIV_YIELD)]
         for r in top:
             lines.append("%s %s %s 股息%.1f%% pos%.2f 距高%.0f%% 建议%.0f元 预期+%.1f%%/%d日 %s"
                          % (r["grade"], r["name"], r["code"], r["div_yield"],
@@ -420,7 +479,7 @@ def make_auto_jobs(res, only_grades=("S", "A")):
             continue
         if (r["code"], "single_buy") in exist:
             continue
-        j = AJ.new_job("single_buy", name="高股息埋伏-%s" % r["name"], symbol=r["code"])
+        j = AJ.new_job("single_buy", name="高息埋伏-%s" % r["name"], symbol=r["code"])
         j["params"].update({
             "trigger": "price_le",
             "target": round(r["price"] * 1.005, 2),   # 现价+0.5% 以内都算低吸
@@ -457,7 +516,7 @@ def upload(res=None, log=None):
     if res is not None:
         save(res)
     if not os.path.exists(CACHE):
-        log("  高股息包不存在（先扫描一次）")
+        log("  高息包不存在（先扫描一次）")
         return False
     try:
         from cos_utils import load_cloud_config, request, configured
@@ -479,7 +538,7 @@ def upload(res=None, log=None):
         log("  上传异常: %s %s" % (type(e).__name__, e))
         return False
     if status == 200:
-        log("  高股息包已上传 ✓ %s/%s (%d KB)" % (cfg["bucket"], key, len(body) // 1024))
+        log("  高息包已上传 ✓ %s/%s (%d KB)" % (cfg["bucket"], key, len(body) // 1024))
         return True
     log("  上传失败 HTTP %s: %s" % (status, resp.decode("utf-8", "replace")[:300]))
     return False
@@ -621,7 +680,7 @@ def register_dividend_modules(target=None):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="高股息+周期股低位埋伏每日扫描")
+    ap = argparse.ArgumentParser(description="高息+周期股低位埋伏每日扫描")
     ap.add_argument("--json", action="store_true", help="输出 JSON")
     ap.add_argument("--md", default="", help="另存 markdown")
     ap.add_argument("--daily", action="store_true", help="每日任务：落盘 data/_dividend_watch.json")

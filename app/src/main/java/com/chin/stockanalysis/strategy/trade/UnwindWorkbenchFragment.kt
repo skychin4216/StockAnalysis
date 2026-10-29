@@ -167,50 +167,44 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
     }
 
     /**
-     * 本地 K 线推算次日做T区间（TPlanCache 无 PC 推送时兜底，保证低吸/高抛/振幅列有数）。
-     * 口径同 PC `smalltools/_t_range.py`：近20日振幅**中位数** + 非对称分配
-     * up_share=(high-open)/(high-low)，以最新收盘为基准展开高低点。
+     * 本地 K 线推算次日做T区间（TPlanCache 无 PC 推送时兜底）。
+     *
+     * 2026-10-29：**逐字对齐** PC `smalltools/_t_range.predict_range`
+     * （低吸/高抛区间唯一事实源：PC 做T操作表 / 解套分析 / 抄底扫描同一口径）：
+     *   base = 最新收盘；amp = 近20日振幅中位数（偶数取两中位均值）；
+     *   up_share = mean((high-open)/(high-low))，clamp 0.15~0.85；
+     *   pred_low = base*(1-amp*(1-up)/100)；pred_high = base*(1+amp*up/100)。
+     * 不再用「典型价加权中枢(0.7/0.3)」和「20日高低点 ±5% 约束」——那会让解套页
+     * 的区间与 PC 做T操作表分裂；大盘/情绪偏移由 PC 落盘计划（TPlanCache）承担。
      * @return (低吸, 高抛, 振幅%)
      */
     private suspend fun localTRange(code: String): TRange? {
         return try {
             val db = StockDatabase.getInstance(requireContext())
-            // 2026-10-18 修复：DAO 是 ORDER BY date DESC，而下面按升序语义索引
-            // （prev=snaps[i-1] 前收 / tp.last() 最新一根 / takeLast(20) 近20日）。
-            // 不排序时中枢取到窗口内最老一根 → 解套/做T区间整条悬浮（同做T操作表）。
-            val snaps = db.dailySnapshotDao().getByCode(code, 21).sortedBy { it.date }
-            if (snaps.size < 5) return null
+            // DAO 是 ORDER BY date DESC，必须按升序使用（同 PC predict_range 的 snaps 顺序）
+            val snaps = db.dailySnapshotDao().getByCode(code, 22).sortedBy { it.date }
+            if (snaps.size < 22) return null   // predict_range 需 lookback(20)+2 根
             val amps = ArrayList<Double>()
             var upSum = 0.0; var upN = 0
-            for (i in 1 until snaps.size) {
+            for (i in snaps.size - 20 until snaps.size) {
                 val prev = snaps[i - 1].close
                 val h = snaps[i].high; val l = snaps[i].low; val o = snaps[i].open
-                if (prev <= 0 || h <= 0 || l <= 0) continue
+                if (prev <= 0 || h <= 0 || l <= 0 || h <= l) continue
                 amps.add((h - l) / prev * 100)
-                if (h > l) { upSum += (h - o) / (h - l); upN++ }
+                upSum += (h - o) / (h - l); upN++
             }
             if (amps.isEmpty()) return null
             amps.sort()
-            val amp = amps[amps.size / 2]
-            val up = if (upN > 0) (upSum / upN).coerceIn(0.15, 0.85) else 0.5
-            // 2026-10-14：中枢=**预测日线均价**（(高+低+收)/3：最近一日0.7 + 近10日均值0.3）
-            val tp = snaps.map { (it.high + it.low + it.close) / 3.0 }.filter { it > 0 }
-            if (tp.isEmpty()) return null
-            var base = 0.7 * tp.last() + 0.3 * tp.takeLast(10).average()
-            if (base <= 0) return null
-            // 大盘支撑位偏向（贴近强支撑→重心上移；破位→重心下移）
-            val ms = MarketSupport.ofIndex(requireContext())
-            base = MarketSupport.applyBias(base, ms.bias, amp)
-            var pLow = base * (1 - amp * (1 - up) / 100)
-            var pHigh = base * (1 + amp * up / 100)
-            val w = snaps.takeLast(20)
-            val lo20 = w.minOf { it.low }; val hi20 = w.maxOf { it.high }
-            if (lo20 > 0 && hi20 > 0) {
-                val floor = lo20 * 0.95; val ceil = hi20 * 1.05
-                pLow = pLow.coerceIn(floor, ceil)
-                pHigh = pHigh.coerceIn(floor, ceil)
-                if (pHigh <= pLow) { pLow = base * 0.98; pHigh = base * 1.02 }
+            val amp = if (amps.size % 2 == 0) {
+                (amps[amps.size / 2 - 1] + amps[amps.size / 2]) / 2.0
+            } else {
+                amps[amps.size / 2]
             }
+            val up = if (upN > 0) (upSum / upN).coerceIn(0.15, 0.85) else 0.5
+            val base = snaps.last().close
+            if (base <= 0) return null
+            val pLow = base * (1 - amp * (1 - up) / 100)
+            val pHigh = base * (1 + amp * up / 100)
             TRange.of(pLow, pHigh, amp)
         } catch (_: Exception) { null }
     }
@@ -232,7 +226,9 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
     /** 解套信号历史已迁移至「持仓/信号」页（mode 6）的「信号」标签页聚合展示。 */
 
     private fun accountList(): List<Pair<String, String>> {
-        val list = mutableListOf("main" to "apk 精选", "quant_auto" to "pc 精选")
+        // 2026-10-29 用户口径：PC 持仓（quant_auto / pc 精选）只在「持仓」和「统计」两页出现，
+        // 解套页不再列它，避免同一份 PC 数据散在多个页面。
+        val list = mutableListOf("main" to "apk 精选")
         val sp = requireContext().getSharedPreferences("holding_accounts", Context.MODE_PRIVATE)
         try {
             val arr = JSONArray(sp.getString("accounts", "[]") ?: "[]")
