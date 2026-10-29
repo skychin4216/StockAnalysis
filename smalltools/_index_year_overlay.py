@@ -42,7 +42,16 @@ plt.rcParams["axes.unicode_minus"] = False
 
 
 def load_sh():
-    d = json.load(open(STORE, encoding="utf-8"))
+    """优先走 _kline_store.load_store()（pickle 二级缓存：热启 ~0.2s），避免每天重解 250MB JSON。"""
+    try:
+        import sys
+        _here = os.path.dirname(os.path.abspath(__file__))
+        if _here not in sys.path:
+            sys.path.insert(0, _here)
+        from _kline_store import load_store
+        d = load_store()
+    except Exception:  # noqa: BLE001
+        d = json.load(open(STORE, encoding="utf-8"))
     snaps = d["sh000001"]["snaps"]
     snaps = sorted(snaps, key=lambda s: s["date"])
     return [(s["date"], float(s["close"])) for s in snaps if s.get("close")]
@@ -185,6 +194,29 @@ def main():
     open(md, "w", encoding="utf-8").write("\n".join(lines))
     print("报告:", md)
     print("\n".join(lines[-14:]))
+    return {"png": png, "md": md, "text": summary_text(cur, done),
+            "cur": cur, "done": done, "rows": rows}
+
+
+def summary_text(cur, done):
+    """推送用短摘要（图片正文；微信/QQ/邮件同源，不塞长表格）。"""
+    out = []
+    if cur:
+        out.append("当前 %d：YTD %+.1f%%，距年内高点 %.1f%%" % (cur["year"], cur["ytd"], cur["dd"]))
+        near = sorted(done, key=lambda r: abs(r["dd"] - cur["dd"]))[:5]
+        if near:
+            mins = sorted(r["rest_min"] for r in near)
+            ends = sorted(r["rest_end"] for r in near)
+            out.append("回撤最接近的 5 年（%s）：之后最深回撤中位 %.1f%%，年末收益中位 %+.1f%%"
+                       % ("/".join(str(r["year"]) for r in near),
+                          mins[len(mins) // 2], ends[len(ends) // 2]))
+    if done:
+        down = sum(1 for r in done if r["rest_min"] < -3)
+        mids = sorted(r["rest_min"] for r in done)
+        out.append("全样本 %d 年：%d 年（%.0f%%）在 11~12 月出现过 >3%% 的下跌，最深回撤中位 %.1f%%"
+                   % (len(done), down, 100.0 * down / len(done), mids[len(mids) // 2]))
+    out.append("→ 年末两个月「再挖一次坑」是常态，不是异常；完整表见 data/reports/index_year_overlay_%s.md" % TODAY)
+    return "\n".join(out)
 
 
 if __name__ == "__main__":

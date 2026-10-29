@@ -5979,6 +5979,23 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                         log("✓ 日历季节律卡已推送")
                 except Exception as _e:  # noqa: BLE001
                     log("日历季节律卡推送失败（不阻塞）: %s" % _e)
+                # 2026-10-30 用户需求：早盘**每天**固定推送「上证 2008→今年 年度走势叠加图」
+                # （每年一条线叠一张图 + 10月末锚点→11~12月的分位统计，用来判断年内剩余时间还有没有下跌空间）
+                try:
+                    import _index_year_overlay as _iyo
+                    _yr = _iyo.main()
+                    _png = (_yr or {}).get("png")
+                    if _png and os.path.isfile(_png):
+                        _ok = push_channel.send_image(
+                            _png, load_notify_cfg(),
+                            body=(_yr or {}).get("text") or "",
+                            title="📈 上证年度叠加 · " + os.path.basename(_png))
+                        log(("✓ 上证年度叠加图已推送: " if _ok else "✗ 上证年度叠加图推送失败: ")
+                            + os.path.basename(_png))
+                    else:
+                        log("上证年度叠加图未生成（跳过推送）")
+                except Exception as _e:  # noqa: BLE001
+                    log("上证年度叠加图失败（不阻塞后续盘段）: %s" % _e)
                 continue
             _sleep_until(_today_at(9, 0), stop_check)
             continue
