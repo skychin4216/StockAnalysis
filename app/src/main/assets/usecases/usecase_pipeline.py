@@ -9047,3 +9047,71 @@ def _register_dividend_watch():
 
 
 DIVIDEND_WATCH_REGISTERED = _register_dividend_watch()
+
+
+# ═══════════════ 技术指标多信号打分（2026-10-30 移植 maosheng 分支 TechSignalEngine）═══════════════
+def _register_tech_signal_node():
+    """6 信号 x 20 分打分（MACD(6,13,9)/WR1+WR2/RSI6/OBV+MAOBV30/SKDJ(9,3)/BIAS-QL）。
+
+    结论前置（docs/大盘环境与节日统计手册.md §17）：该评分对选股无正向 alpha
+    （满分 120 fwd20 +1.78% 低于基线 2.28%，T+1~T+3 近随机），
+    故本节点只做「扫描/展示」，不产生订单、不进选股主链、不参与做T择时。
+    """
+    try:
+        import _tech_signal as _TS
+    except Exception:  # noqa
+        return
+
+    @register("tech_signal_score")
+    def _tech_signal_score(ctx, node, inputs):
+        top_n = int(node.config.get("topN", 50) or 0)
+        min_score = int(node.config.get("minScore", 0) or 0)
+        src = node.config.get("sourceNode") or "n_pool"
+        first = None
+        if isinstance(inputs, dict):
+            first = inputs.get(src)
+            if first is None and inputs:
+                first = list(inputs.values())[-1]
+        elif isinstance(inputs, (list, tuple)) and inputs:
+            first = inputs[0]
+        codes = []
+        if isinstance(first, (list, tuple)):
+            codes = list(first)
+        elif isinstance(first, dict) and isinstance(first.get("codes"), list):
+            codes = list(first["codes"])
+        if not codes:
+            codes = list(ctx.stock_pool or [])
+        hits = []
+        for c in codes:
+            entry = ctx.cache.get(c) or {}
+            snaps = entry.get("snaps") or []
+            if len(snaps) < 40:
+                continue
+            bars = _TS.to_bars(snaps[-120:])
+            r = _TS.evaluate(bars)
+            if not r:
+                continue
+            closes = [b[4] for b in bars[-60:]]
+            hi, lo = max(closes), min(closes)
+            pos60 = round((closes[-1] - lo) / (hi - lo), 3) if hi > lo else 0.5
+            if r["total"] < min_score:
+                continue
+            hits.append({
+                "code": c,
+                "name": entry.get("name") or c,
+                "total": r["total"],
+                "hit": r["hit_count"],
+                "enabled": r["enabled_count"],
+                "pos60": pos60,
+                "sigs": [e["sig"] for e in r["evals"] if e["enabled"] and e["bullish"]],
+            })
+        hits.sort(key=lambda x: (-x["total"], x["pos60"]))
+        if top_n:
+            hits = hits[:top_n]
+        out = {"available": True, "hits": hits, "rows": hits, "n": len(hits),
+               "note": "仅展示，不产生订单（依据 docs/大盘环境与节日统计手册.md §17）"}
+        ctx.stage(node.id, out)
+        return out
+
+
+_register_tech_signal_node()

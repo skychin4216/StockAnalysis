@@ -603,3 +603,10 @@ python _year_backtest.py > out_year.txt
   输出接力榜（暴跌后 20 日谁最常跑赢）、条件轮动矩阵（某板块暴跌后谁接力，带中位数/2016-2020 vs 2021-2026 两段一致性）、
   横截面 OLS 预测（动量20/动量60/250日位置/20日波动；样本外 IC +0.028、Q5-Q1 +1.81pp）。
   自建组 地产-开发（board_index 缺房地产开发）与 白酒-龙头。输出 data/reports/sector_rotation_YYYYMMDD.{png,md}。
+- **_tech_signal.py（新）**：技术指标多信号打分引擎（Python 镜像 APK `strategy/techsignal/TechSignalEngine.kt`，来自 maosheng 分支）。
+  6 信号（MACD(6,13,9) / WR1+WR2 / RSI6 / OBV+MAOBV30 / SKDJ(9,3) / BIAS-QL）各 20 分、满分 120，交叉类信号允许近 3 根确认。
+  纯计算无 IO：`evaluate(bars, enabled)` → total / hit_count / evals / plots；`to_bars()` 适配 kline_store 的 snaps 结构；`python smalltools/_tech_signal.py` 可自检。
+- **_tech_signal_bt.py（新）**：全池前向回测（按总分 / 命中数 / 单信号分桶，看 fwd5/10/20 均值·胜率·盈亏比）。
+  实测 105,323 样本：满分 120 的 fwd20 +1.78% **低于**基线 2.28%，0 分反而 +2.19% → 评分本身无正向 alpha。输出 data/_tech_signal_bt.json。
+- **_tech_signal_pos.py（新）**：评分 × pos60 交叉 + 分年度（`--forwards 1,2,3` 切做 T 口径）。
+  实测最强格 = 20 分 + 低位 fwd20 +3.30%/胜53.9%；最差格 = 120 分 + 高位 +1.30%/胜44.8%；T+1~T+3 近随机 → **alpha 来自位置不是评分**。输出 data/_tech_signal_pos.json。

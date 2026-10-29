@@ -120,6 +120,15 @@ object NodeRegistry {
                 topN = config["topN"]?.toIntOrNull() ?: 0
             )
         }
+        // 2026-10-30 技术指标多信号打分（6 信号 x 20 分，移植 maosheng 分支 TechSignalEngine）
+        // ⚠ 只扫描/展示，不含订单；回测结论见 docs/大盘环境与节日统计手册.md §17
+        register("tech_signal_score") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.TechSignalScoreNode(
+                sourceNode = config["sourceNode"] ?: "n_pool",
+                topN = config["topN"]?.toIntOrNull() ?: 50,
+                minScore = config["minScore"]?.toIntOrNull() ?: 0
+            )
+        }
         register("quant_volume") { _, config ->
             com.chin.stockanalysis.strategy.topology.nodes.QuantVolumeGateNode(
                 sourceNode = config["sourceNode"] ?: "n_pool",

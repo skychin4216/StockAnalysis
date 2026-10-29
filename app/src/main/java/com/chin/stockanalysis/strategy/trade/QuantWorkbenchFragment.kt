@@ -144,6 +144,10 @@ class QuantWorkbenchFragment : Fragment() {
     private var factorBtn: TextView? = null
     private lateinit var factorContainer: FrameLayout
 
+    /** 2026-10-30 技术指标页（mode 12）—— 移植 maosheng 分支 TechIndicatorQuantFragment（6 信号 x 20 分打分） */
+    private var techBtn: TextView? = null
+    private lateinit var techContainer: FrameLayout
+
     // 2026-10-20：每页独立的公共参数条（交易日/仅主板/刷新/☁同步），随各自 mode 显隐、视图独立但共享 QuantWorkbenchState
     private lateinit var selectParamsBar: LinearLayout
     private lateinit var tradeParamsBar: LinearLayout
@@ -231,6 +235,7 @@ class QuantWorkbenchFragment : Fragment() {
         val showEtfHold = mode == 9
         val showDividend = mode == 10          // 2026-10-27 高息页（对齐 exe；10-29 由「股息」更名）
         val showFactor = mode == 11            // 2026-10-28 因子画像页（对齐 exe「🧪 因子」）
+        val showTech = mode == 12              // 2026-10-30 技术指标页（6 信号 x 20 分打分，移植 maosheng）
         periodTabLayout.visibility = if (showSelect) View.VISIBLE else View.GONE
         periodPager.visibility = if (showSelect) View.VISIBLE else View.GONE
         tradeOpsContainer.visibility = if (showTrade) View.VISIBLE else View.GONE
@@ -243,6 +248,9 @@ class QuantWorkbenchFragment : Fragment() {
         etfHoldingsContainer.visibility = if (showEtfHold) View.VISIBLE else View.GONE
         dividendContainer.visibility = if (showDividend) View.VISIBLE else View.GONE
         factorContainer.visibility = if (showFactor) View.VISIBLE else View.GONE
+        if (::techContainer.isInitialized) {
+            techContainer.visibility = if (showTech) View.VISIBLE else View.GONE
+        }
         // 2026-10-20：每页独立参数条随各自 mode 显隐；切回某页时把共享状态回灌到该页控件
         if (::selectParamsBar.isInitialized) {
             selectParamsBar.visibility = if (showSelect) View.VISIBLE else View.GONE
@@ -275,6 +283,7 @@ class QuantWorkbenchFragment : Fragment() {
         etfHoldBtn?.setBackgroundColor(Color.parseColor(if (showEtfHold) "#00695C" else "#9E9E9E"))
         dividendBtn?.setBackgroundColor(Color.parseColor(if (showDividend) "#B8860B" else "#9E9E9E"))
         factorBtn?.setBackgroundColor(Color.parseColor(if (showFactor) "#6A1B9A" else "#9E9E9E"))
+        techBtn?.setBackgroundColor(Color.parseColor(if (showTech) "#0277BD" else "#9E9E9E"))
         if (showMerged && signalContainer.childCount == 0) {
             // 2026-10-22：合并「持仓」页（做T/解套/持仓 三页合一），按 mode 定位默认子 Tab
             val merged = com.chin.stockanalysis.strategy.trade.HoldingsMergedFragment().apply {
@@ -319,6 +328,11 @@ class QuantWorkbenchFragment : Fragment() {
                     .add(factorContainer.id, FactorInsightFragment(), "factor_insight")
                     .commit()
             }
+        }
+        if (showTech && techContainer.childCount == 0) {
+            childFragmentManager.beginTransaction()
+                .add(techContainer.id, TechIndicatorQuantFragment(), "tech_signal")
+                .commit()
         }
     }
 
@@ -1608,6 +1622,8 @@ class QuantWorkbenchFragment : Fragment() {
             6 -> refreshPageByTag("signal")                  // 持仓/信号
             7 -> renderNotifInline(notifContainer)           // 通知（内联重渲）
             8 -> { dipContainer.removeAllViews(); dipContainer.addView(buildDipView()) }  // 抄底（内联重渲）
+            12 -> (childFragmentManager.findFragmentByTag("tech_signal") as? TechIndicatorQuantFragment)
+                ?.refresh()                                                                    // 技术指标
         }
         // 刷新只重跑当前子页；apk↔pc 持仓同步已独立为「☁ 同步」按钮（见 buildUI 行2），不再并入刷新。
     }
@@ -1850,6 +1866,12 @@ class QuantWorkbenchFragment : Fragment() {
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#6A1B9A")) }
                 isClickable = true; setOnClickListener { setViewMode(11) }
             }.also { factorBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            // 技术指标（圆形，2026-10-30 移植 maosheng 的「技术指标」页：6 信号 x 20 分打分）
+            addView(TextView(requireContext()).apply {
+                text = "技指"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#0277BD")) }
+                isClickable = true; setOnClickListener { setViewMode(12) }
+            }.also { techBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
             // 通知中心（圆形，2026-10-12 自「我的」迁入，置于「统计」之后）
             val ncBadge = TextView(requireContext()).apply {
                 text = ""; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
@@ -1982,6 +2004,11 @@ class QuantWorkbenchFragment : Fragment() {
         // 2026-10-28 因子画像 视图容器（mode 11，单票因子分位，离线可算）
         factorContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
         rootLayout.addView(factorContainer, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        // 2026-10-30 技术指标 视图容器（mode 12，6 信号 x 20 分打分，本地日线即可算）
+        techContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
+        rootLayout.addView(techContainer, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         // 2026-10-20：为各子页创建独立公共参数条（视图独立，共享 QuantWorkbenchState）。
@@ -2460,7 +2487,7 @@ class QuantWorkbenchFragment : Fragment() {
                 val m = period ?: 0
                 // 2026-10-28 修：原判据是 0..7，把 8=抄底 / 10=股息 / 11=因子 全挡在门外，
                 // 任何深链（通知点击/详情页跳转）都进不去这三页。setViewMode 已支持到 11。
-                if (m in 0..11) {
+                if (m in 0..12) {
                     pendingExecShowUsecase = null
                     setViewMode(m)  // 7=通知（内联）
                 }
