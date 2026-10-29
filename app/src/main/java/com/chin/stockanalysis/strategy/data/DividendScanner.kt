@@ -355,13 +355,16 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
             var skippedNoBars = 0
             for ((code, sector) in items) {
                 val bs = bars(ctx, code)
-                if (bs.size < 80) {
+                val bare = if (code.length > 6) code.substring(2) else code
+                // 2026-10-30 用户口径修正：原要求本机有 ≥80 根日线才入池，而 APK 只有部分票
+                // （主要是做过的持仓/自选）日线够深度 → 格力/海尔/神华这类 ≥5% 高息票被整片筛掉，
+                // 表里只剩兖矿能源。现改为「有实时价就能算股息率」，pos60/距52周高 在根数不足时按「—」展示。
+                val price = quotes[code]?.price?.takeIf { it > 0 }
+                    ?: bs.lastOrNull()?.close ?: 0.0
+                if (price <= 0) {
                     skippedNoBars++
                     continue
                 }
-                val bare = if (code.length > 6) code.substring(2) else code
-                val price = quotes[code]?.price?.takeIf { it > 0 } ?: bs.last().close
-                if (price <= 0) continue
                 val recs = divs[bare] ?: emptyList()
                 val dps12 = recs.filter { it.first >= cutoff12 }.sumOf { it.second }
                 val years = recs.map { it.first.take(4) }.toSet().size

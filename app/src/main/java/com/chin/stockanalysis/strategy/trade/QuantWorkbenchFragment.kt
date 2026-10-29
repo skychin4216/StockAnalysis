@@ -1868,7 +1868,7 @@ class QuantWorkbenchFragment : Fragment() {
             }.also { factorBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
             // 技术指标（圆形，2026-10-30 移植 maosheng 的「技术指标」页：6 信号 x 20 分打分）
             addView(TextView(requireContext()).apply {
-                text = "技指"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                text = "指标"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#0277BD")) }
                 isClickable = true; setOnClickListener { setViewMode(12) }
             }.also { techBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })

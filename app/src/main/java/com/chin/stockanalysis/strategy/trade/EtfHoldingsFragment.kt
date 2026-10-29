@@ -465,22 +465,27 @@ class EtfHoldingsFragment : Fragment() {
         val col1 = TextView(ctx).apply { text = c1; textSize = 10f; gravity = Gravity.START; setPadding(0, 2, 0, 2) }
         val colP = TextView(ctx).apply { text = price; textSize = 10f; gravity = Gravity.END; setPadding(dp(4), 2, dp(4), 2) }
         val col2 = TextView(ctx).apply { text = c2; textSize = 10f; gravity = Gravity.CENTER; setPadding(dp(4), 2, dp(4), 2) }
-        val col3 = TextView(ctx).apply { text = c3; textSize = 10f; gravity = Gravity.CENTER; setPadding(dp(4), 2, dp(4), 2) }
-        val col4 = TextView(ctx).apply { text = c4; textSize = 10f; gravity = Gravity.END; setPadding(0, 2, 0, 2) }
+        // 2026-10-30 用户口径：机构增减列改左对齐 + 单行省略（原来 CENTER 两侧留白，与前后列之间出现大空隙）
+        val col3 = TextView(ctx).apply {
+            text = c3; textSize = 10f; gravity = Gravity.START; maxLines = 1
+            setEllipsize(android.text.TextUtils.TruncateAt.END); setPadding(dp(4), 2, dp(4), 2)
+        }
+        val col4 = TextView(ctx).apply { text = c4; textSize = 10f; gravity = Gravity.START; setPadding(dp(4), 2, 0, 2) }
         if (header) {
             listOf(col1, colP, col2, col3, col4).forEach { it.setTextColor(Color.parseColor("#90A4AE")) }
         } else {
             col1.setTextColor(Color.parseColor("#E0E0E0")); colP.setTextColor(Color.parseColor("#B0BEC5"))
             col2.setTextColor(Color.parseColor("#B0BEC5"))
-            col3.setTextColor(Color.parseColor("#80CBC4")); col4.setTextColor(suggColor(c4))
+            // 2026-10-30 用户口径：机构增减按方向着色（增持=绿 / 减持=红 / 不变=灰），一眼可辨
+            col3.setTextColor(instChgColor(c3)); col4.setTextColor(suggColor(c4))
         }
-        // 2026-10-29 用户口径：列宽改**固定 dp**（原来用 weight 自适应，屏幕窄就把文字挤没），
-        // 配合外层 [hscroll] 实现左右滑动看全列 —— 与高息页/因子页的横滑表格一致。
-        row.addView(col1, LinearLayout.LayoutParams(dp(150), LinearLayout.LayoutParams.WRAP_CONTENT))
-        row.addView(colP, LinearLayout.LayoutParams(dp(56), LinearLayout.LayoutParams.WRAP_CONTENT))
-        row.addView(col2, LinearLayout.LayoutParams(dp(50), LinearLayout.LayoutParams.WRAP_CONTENT))
-        row.addView(col3, LinearLayout.LayoutParams(dp(148), LinearLayout.LayoutParams.WRAP_CONTENT))
-        row.addView(col4, LinearLayout.LayoutParams(dp(60), LinearLayout.LayoutParams.WRAP_CONTENT))
+        // 2026-10-30 用户口径：列宽收窄到「刚好放下内容」（原 150/148dp 让名称与现价、占比与操作、
+        // 操作与建议之间出现大片空白）；固定 dp 保证表头与数据行对齐，外层 [hscroll] 仍可左右拖动。
+        row.addView(col1, LinearLayout.LayoutParams(dp(116), LinearLayout.LayoutParams.WRAP_CONTENT))
+        row.addView(colP, LinearLayout.LayoutParams(dp(52), LinearLayout.LayoutParams.WRAP_CONTENT))
+        row.addView(col2, LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.WRAP_CONTENT))
+        row.addView(col3, LinearLayout.LayoutParams(dp(112), LinearLayout.LayoutParams.WRAP_CONTENT))
+        row.addView(col4, LinearLayout.LayoutParams(dp(72), LinearLayout.LayoutParams.WRAP_CONTENT))
         if (!header && priceKey != null) priceViews[priceKey] = colP
         return row
     }
@@ -565,6 +570,14 @@ class EtfHoldingsFragment : Fragment() {
             else -> "关注"
         }
         else -> "持有"
+    }
+
+    /** 2026-10-30：机构增减文本着色（增持/新进/加仓=绿，减持/退出/清仓=红，不变=灰） */
+    private fun instChgColor(s: String): Int = when {
+        s.contains("增持") || s.contains("新进") || s.contains("加仓") || s.contains("买入") -> Color.parseColor("#66BB6A")
+        s.contains("减持") || s.contains("退出") || s.contains("清仓") || s.contains("减仓") -> Color.parseColor("#EF5350")
+        s.contains("不变") || s.contains("—") || s.isBlank() -> Color.parseColor("#B0BEC5")
+        else -> Color.parseColor("#80CBC4")
     }
 
     private fun suggColor(s: String): Int = when (s) {

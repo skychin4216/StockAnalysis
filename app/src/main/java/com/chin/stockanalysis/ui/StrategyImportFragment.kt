@@ -170,6 +170,18 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
+    /** 本机精选来源标签（ai_selected_stock.source → 中文） */
+    private fun srcLabel(s: String): String = when {
+        s.startsWith("shortterm") -> "短线"
+        s.startsWith("midterm") -> "中线"
+        s.startsWith("agent") -> "AI"
+        s.startsWith("preselection") -> "预选"
+        s.startsWith("unified") -> "统一"
+        s.startsWith("auto") -> "自动"
+        s.isBlank() -> "—"
+        else -> s.take(6)
+    }
+
     private fun buildUI() {
         // 3 个 tab 页面容器：数据 / PC参数(含拟合) / 回溯
         pageData = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
@@ -1506,15 +1518,10 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             for (r in patrolAll.take(10)) statsContainer.addView(patrolBlock(r))
         }
 
-        // 附录（可选查看）：推送清单格式 + 候选推送表
-        section("附一、📤 当日选股推送（参考格式）")
-        val pushBtn = Button(requireContext()).apply {
-            text = "打开推送清单（当日选股）"
-            setOnClickListener { PcCandidatesDialog(requireContext()).show() }
-        }
-        statsContainer.addView(pushBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        line("（与「📋 候选」同格式：主力成本/PE/PB/RSI/MACD/机构持仓…）")
-        section("附二、📋 候选推送表（本地补算 RSI/SAR/MACD/BOLL/KDJ + PE/PB/市值/换手）")
+        // 2026-10-30 用户口径：统计页只统计**本机自己**的选股（持仓除外）。
+        // 原「附一、当日选股推送（打开推送清单）」整段删除（含按钮与说明，不再看 PC 推送清单）；
+        // 「附二、候选推送表」改为本机 APK 当日精选（ai_selected_stock）+ 本地补算参数。
+        section("附、📱 APK 当日精选（本机选股 + 本地补算 RSI/SAR/MACD/BOLL/KDJ + PE/PB/市值/换手）")
         val ctxPush = requireContext()
         val pushBox = LinearLayout(ctxPush).apply {
             orientation = LinearLayout.VERTICAL
@@ -1527,38 +1534,35 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
         })
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                // 2026-10-29 用户口径：统计页不主动去 PC 拉候选，只统计本机已下载的 pc_candidates.json
-                val cf = java.io.File(ctxPush.filesDir, "pc_candidates.json")
-                if (!cf.exists() || cf.length() == 0L) {
+                // 2026-10-30 用户口径：只统计**本机**当日精选（ai_selected_stock），不读 PC 下发的 pc_candidates.json
+                val dao = StockDatabase.getInstance(ctxPush).aiSelectedStockDao()
+                val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA).format(java.util.Date())
+                var picks = dao.getByDate(today)
+                var asof = today
+                if (picks.isEmpty()) {
+                    picks = dao.getLatestBatch()
+                    asof = picks.firstOrNull()?.selectedDate ?: today
+                }
+                if (picks.isEmpty()) {
                     withContext(Dispatchers.Main) {
                         pushBox.removeAllViews()
                         pushBox.addView(TextView(ctxPush).apply {
-                            text = "（本机无 PC 精选：远程 → 📥 下载 → 「PC 选股候选」）"
+                            text = "（本机暂无精选：工作台顶部点「选股」跑一轮，或等后台自动选股）"
                             textSize = 12f; setTextColor(Color.parseColor("#90A4AE"))
                             setPadding(dp(4), dp(6), dp(4), dp(6))
                         })
                     }
                     return@launch
                 }
-                val j = JSONObject(cf.readText())
-                val groups = j.optJSONObject("groups") ?: JSONObject()
-                val cands = mutableListOf<JSONObject>()
-                for (p in listOf("短线", "中线", "长线")) {
-                    val arr = groups.optJSONArray(p) ?: org.json.JSONArray()
-                    for (i in 0 until arr.length()) {
-                        val o = arr.getJSONObject(i)
-                        if (o.optString("period").isBlank()) o.put("period", p)
-                        cands.add(o)
+                val cands = picks.map { p ->
+                    JSONObject().apply {
+                        put("secid", p.stockCode)
+                        put("name", p.stockName)
+                        put("period", srcLabel(p.source))
+                        put("score", p.score)
+                        put("buy_price", p.buyPrice)
+                        put("reason", p.reason)
                     }
-                }
-                val prep = j.optJSONArray("prepared") ?: org.json.JSONArray()
-                for (i in 0 until prep.length()) cands.add(prep.getJSONObject(i))
-                if (cands.isEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        pushBox.removeAllViews()
-                        pushBox.addView(TextView(ctxPush).apply { text = "（暂无候选）"; textSize = 12f; setTextColor(Color.parseColor("#90A4AE")) })
-                    }
-                    return@launch
                 }
                 val codes = cands.map { it.optString("secid", "") }.filter { it.length >= 6 }
                 val items = StockDataService.enrich(ctxPush, codes)
@@ -1568,8 +1572,8 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
                 val techMap = cands.mapNotNull { c -> c.optString("secid", "") }.associateWith { code ->
                     try { PickTechTable.buildRow(ctxPush, code, "", "") } catch (_: Exception) { null }
                 }
-                val headers = listOf("名称","代码","周期","板块","行业","共振","命中","PE静","PB","市值亿","换手%","现价","涨%","RSI6","SAR","MACD","BOLL%b","KDJ","OBV","距60高","均线","趋势","主力成本","营收%","净利%","ROE%","PEG")
-                val colW = listOf(84,72,44,56,72,44,56,52,44,56,48,60,48,44,72,92,60,84,80,56,52,108,72,52,52,48,44)
+                val headers = listOf("名称","代码","来源","评分","入选价","PE静","PB","市值亿","换手%","现价","涨%","RSI6","SAR","MACD","BOLL%b","KDJ","OBV","距60高","均线","趋势","主力成本","营收%","净利%","ROE%","PEG")
+                val colW = listOf(84,64,52,40,56,48,44,52,46,56,52,44,64,84,56,76,72,52,48,88,64,50,50,44,40)
                 val rows = cands.map { c ->
                     val code = c.optString("secid", "")
                     val it = itemMap[code]
@@ -1578,10 +1582,8 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
                         c.optString("name", "-"),
                         code.removePrefix("sh").removePrefix("sz"),
                         c.optString("period", ""),
-                        c.optString("board", ""),
-                        c.optString("industry", ""),
-                        "${(c.optDouble("ratio", 0.0) * 100).toInt()}%",
-                        "${c.optInt("pass", 0)}/${c.optInt("total", 0)}",
+                        if (c.optInt("score", 0) > 0) c.optInt("score").toString() else "—",
+                        if (c.optDouble("buy_price", 0.0) > 0) String.format("%.2f", c.optDouble("buy_price", 0.0)) else "—",
                         if (it != null && it.peRatio > 0) String.format("%.1f", it.peRatio) else "—",
                         if (it != null && it.pb > 0) String.format("%.2f", it.pb) else "—",
                         if (it != null && it.marketCap > 0) String.format("%.0f", it.marketCap) else "—",
@@ -1606,6 +1608,11 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
                 }
                 withContext(Dispatchers.Main) {
                     pushBox.removeAllViews()
+                    pushBox.addView(TextView(ctxPush).apply {
+                        text = "（%s · 共 %d 只 · 来源=本机 ai_selected_stock，不含 PC 候选）".format(asof, cands.size)
+                        textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
+                        setPadding(dp(4), 0, dp(4), dp(4))
+                    })
                     pushBox.addView(statsTable(headers, rows, colW))
                     applyStatsPageWidth()   // 异步补的宽表也要撑开左右滚动
                 }
