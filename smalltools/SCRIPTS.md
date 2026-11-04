@@ -321,6 +321,8 @@ python _year_backtest.py > out_year.txt
 与 `_pick_archive.py`（PC 守护实盘选股）互补：一个管手机选的，一个管 PC 选的。
 
 - `_apk_picks.py`  APK 选股/做T记录 → PC 台账。
+`_ambush_rank.py`  **雷达 TOP5 聚合打分（2026-11-05）**：抄底(_dip_rebound_pick.json)/ETF持仓低位(_etf_holdings.json pos60<=-25)/高息(_dividend_watch.json S/A 或入场区)/ETF低吸(_etf_live_picks.json) 四路去重合并 → 统一打分（基础 50，加分规则集中在 score_of()，多路共振每路 +8）→ Top5 → data/_ambush_top5.json。**纯展示层排序，不改任何选股链**；技术指标(6信号x20分)是单票工具、不做全池扫描，故不并入排行。
+- `_ambush_rank.py --upload`：PUT 到 COS stockanalysis/quant/ambush_top5.json → 手机「远程 → 下载 → 雷达TOP5」落 filesDir/ambush_top5.json → 策略页「雷达」首屏展示（PC GUI「雷达」页读同一份文件，同口径）。
   镜像 `_records/cloud/phone_*/data.json` → 增量归档 `data/apk_picks/{orders,t_trades,t_recs}.jsonl`
   （按 DEDUP_KEYS 去重，幂等），复盘时回填 T+1/3/5 收益（池外票走 `_Bars` 新浪兜底）。
   已挂进 `cloud_download.sync_holdings_if_changed()`：每轮新包下载后自动归档。

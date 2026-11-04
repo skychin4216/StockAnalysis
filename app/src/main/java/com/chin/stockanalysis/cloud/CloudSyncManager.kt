@@ -84,7 +84,11 @@ class CloudSyncManager(private val context: Context) {
         /** 2026-10-27 APK 自算高股息结果上行（「股息 → ☁ 云同步」上传给 PC） */
         val dividendApkKey: String,
         /** 2026-10-28 持仓分红操盘卡（PC `_dividend_hold.py --upload`） */
-        val dividendHoldKey: String
+        val dividendHoldKey: String,
+        /** 2026-10-31 事件拦截规则表（PC `_placement_gate.py --upload`，供 PlacementGate 拦定增/减持/问询/立案） */
+        val placementKey: String,
+        /** 2026-11-05 📡 雷达 TOP5（PC `_ambush_rank.py --save --upload`，供雷达页「📡雷达TOP5」展示） */
+        val ambushTop5Key: String
     )
 
     /** 读取 cloud_sync 配置 */
@@ -113,6 +117,13 @@ class CloudSyncManager(private val context: Context) {
         ),
         dividendHoldKey = DataConfig.get(
             "cloud_sync.dividend_hold_key", "stockanalysis/quant/dividend_hold.json"
+        ),
+        placementKey = DataConfig.get(
+            "cloud_sync.placement_key", "stockanalysis/quant/placement_plan.json"
+        ),
+        // 2026-11-05：📡 雷达 TOP5（PC smalltools/_ambush_rank.py --save --upload）
+        ambushTop5Key = DataConfig.get(
+            "cloud_sync.ambush_top5_key", "stockanalysis/quant/ambush_top5.json"
         )
     )
 
@@ -166,12 +177,15 @@ class CloudSyncManager(private val context: Context) {
             put("data_scope", "today:$today")
         })
 
-        // ★ 2026-10-28 用户口径：上传包收窄为「值得和 PC 端做差异对比」的 5 张表（第 6 项
-        //   高股息自算走 uploadDividendApk 单独上行，不塞进 zip）。
-        //   判定标准：PC 侧真有消费方、且能与 PC 选股/高股息操盘对比；
-        //   其余（自选股、板块日记录、持仓盈亏、周期结果、做T推荐、APK拟合参数）PC 无消费方，不再上传。
+        // ★ 2026-10-28 用户口径：上传包收窄为「值得和 PC 端做差异对比」的表（高股息自算走
+        //   uploadDividendApk 单独上行，不塞进 zip）。判定标准：PC 侧真有消费方、且能与
+        //   PC 选股/高股息操盘对比。
+        // ★ 2026-11-03 修：做T推荐（t_trade_recommendations）当时被误判为「PC 无消费方」而移除，
+        //   但 PC `smalltools/_apk_picks.py` 的 TABLES 一直依赖它归档做T推荐台账（t_recs.jsonl），
+        //   `cloud_download.TABLE_KEYS` 也列了它 → 移除后做T推荐台账断更。补回。
         root.put("strategy_trade_orders", queryOrders(today))          // APK 选股 → 对比 PC 选股
         root.put("t_trade_records", queryTTrades(today))               // 做T买卖点 → 对比做T效果
+        root.put("t_trade_recommendations", queryTTradeRecommendations(today)) // 做T推荐 → _apk_picks 台账
         root.put("strategy_trade_backtests", queryBacktests(today))    // 回测 → 对比参数优劣
         root.put("ai_selected_stock", queryAiSelectedStock())          // AI 精选 → 对比 PC 精华池
         root.put("real_positions", queryRealPositions())               // 实仓持仓（必备）
@@ -739,6 +753,20 @@ class CloudSyncManager(private val context: Context) {
                 Result.failure(e)
             }
         }
+
+    /** 事件拦截规则表（PC `_placement_gate.py --upload`）→ filesDir/placement_plan.json（2026-10-31） */
+    suspend fun downloadPlacement(
+        cfg: CloudConfig,
+        onStatus: (String) -> Unit = {}
+    ): Result<String> =
+        downloadJsonTo(cfg, cfg.placementKey, "placement_plan.json", "事件拦截表", onStatus)
+
+    /** 📡 雷达 TOP5（PC `smalltools/_ambush_rank.py --save --upload`）→ filesDir/ambush_top5.json（2026-11-05） */
+    suspend fun downloadAmbushTop5(
+        cfg: CloudConfig,
+        onStatus: (String) -> Unit = {}
+    ): Result<String> =
+        downloadJsonTo(cfg, cfg.ambushTop5Key, "ambush_top5.json", "雷达TOP5", onStatus)
 
     /** 从 COS 下载工作台统计（workbench_stats.json），落盘并返回 JSON 文本。点4 2026-10-08。 */
     suspend fun downloadWorkbenchStats(cfg: CloudConfig, onStatus: (String) -> Unit = {}): Result<String> =

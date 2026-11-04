@@ -65,3 +65,19 @@ Button(ctx).apply {
 - 删除某控件时，连带删掉它的容器、状态字段、`findViewWithTag` 引用与专用刷新方法，
   不要只把 `visibility` 设成 `GONE`（残留代码会让人误以为功能还在）。
 - 被多处复用的反馈控件（如 `statusTv`）不能跟着一起删，改挂到页面顶部做轻量状态行。
+
+## 6. APK UI 改动必须同步 exe（2026-11-05 用户定规）
+
+改 APK 任何界面后，必须同步评估 PC 端（`AutoQuant/autoquant/gui`）的对应落地，否则两端功能不一致：
+
+| APK 改动 | exe 必做动作 |
+|---|---|
+| 新增/改名 一级 Tab、二级页签 | `app.py` 里 `right_panel.addTab(...)` + `apk_layout.py` 的 `TREE` 登记（不登记会落进「🧰 未归类」） |
+| 新增一个功能页 | 在 `AutoQuant/autoquant/gui/` 建对应 `xxx_tab.py`，**读 data/ 同一份文件**，禁止两端各算一套 |
+| 入口收敛 / 隐藏旧按钮 | exe 不需要藏，但要能跳过去：`apk_layout.goto_deep(root, "关键字")` |
+| 新增本地记忆/偏好（如 🧠 记忆体） | PC 同名落地：`autoquant/memory_body.py` + GUI 编辑入口，并注入 AI 助手 system prompt |
+| 新增数据文件（`*_top5.json` 等） | ①PC 脚本 `--upload` 到 COS ②`CloudSyncManager` 加 key + `downloadXxx` ③`RemoteControlPanel` 加一行「下载」 |
+| 打包 | `AutoQuant/build_exe.bat` 补 `--hidden-import`（函数内 import 的 gui 模块 / smalltools 脚本） |
+
+**验证闭环（缺一不可）**：`gradlew :app:compileDebugKotlin`（APK）+ `python -m py_compile`（exe 改动文件）
++ 离屏构造 `MainWindow()._build_ui_phase2()`，打印新页行数与 `goto_deep` 跳转结果。

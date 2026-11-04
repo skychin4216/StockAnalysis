@@ -432,10 +432,15 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 orientation = LinearLayout.VERTICAL
                 setPadding(6.dp(), 6.dp(), 6.dp(), 6.dp())
                 minimumWidth = bodyMinWidth
+                // 2026-11-01 用户口径：对话内容要「下移」贴在底部（像微信），
+                // 内容不足一屏时从底部往上堆，而不是孤零零挂在这块区域的最上面。
+                gravity = Gravity.BOTTOM
             }
             sv.addView(box, ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ))
+            // 让内容盒至少和可视区一样高，配合 gravity=BOTTOM 才能真正沉底
+            sv.post { if (box.minimumHeight < sv.height) box.minimumHeight = sv.height }
             val hsv = HorizontalScrollView(context).apply {
                 isFillViewport = true
                 isHorizontalScrollBarEnabled = true
@@ -452,9 +457,13 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         HIDDEN_CATS.forEach { cat ->
             chatBoxes[cat] = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         }
+        // 2026-11-01 用户口径：「推送明细 / 日志」区太矮，看不清。
+        // compact（嵌在设置页卡片里）原来写死 160dp → 改为按屏高 40%（最少 260dp）；
+        // 非 compact（远程页 / 全屏 Dialog）继续用 weight 吃掉全部剩余空间。
+        val compactBodyH = maxOf(260.dp(), (resources.displayMetrics.heightPixels * 0.40f).toInt())
         msgPanel.addView(
             bodyHost,
-            LinearLayout.LayoutParams(MATCH_PARENT, if (compact) 160.dp() else 0, 1f)
+            LinearLayout.LayoutParams(MATCH_PARENT, if (compact) compactBodyH else 0, 1f)
         )
         renderTabs()
 
@@ -643,13 +652,20 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     btn.isEnabled = true
                     btn.text = btnText
                     val msg = r.getOrNull() ?: (r.exceptionOrNull()?.message ?: "失败")
-                    hint.text = "$label：${if (r.isSuccess) "✅ " else "❌ "}${msg}".take(160)
+                    // 2026-11-01 用户口径：**不要显示 JSON 文件名/字段** —— 下载只负责落到本机，
+                    // 结果一律由 DownloadResultView 转成表格展示；卡片上只留一句「已保存」。
+                    hint.text = if (r.isSuccess) "$label：✅ 已保存到本机"
+                                else "$label：❌ ${msg.take(80)}"
                     if (r.isSuccess) {
                         timeTv.text = fmtMtime(file)
-                        val b = brief(file)
-                        if (b.isNotBlank()) {
-                            detailTv.text = b
-                            detailTv.visibility = View.VISIBLE
+                        detailTv.visibility = View.GONE
+                        // 2026-10-31 起：下载完弹出结果视图（表格化）
+                        try {
+                            com.chin.stockanalysis.strategy.trade.ui.DownloadResultView.show(
+                                ctx, label, file, msg
+                            )
+                        } catch (e: Exception) {
+                            Log.w(TAG, "下载结果弹窗失败: ${e.message}")
                         }
                     }
                     Log.i(TAG, "同步 $label → $msg")
@@ -680,6 +696,14 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         }
         row("高息扫描", "dividend_watch → 高息页", "下载", "dividend_watch.json") {
             cloud.downloadDividend(cfg)
+        }
+        // 2026-11-05：📡 雷达 TOP5（PC smalltools/_ambush_rank.py --save --upload）→ 策略页「📡雷达」
+        row("雷达TOP5", "ambush_top5 → 雷达页", "下载", "ambush_top5.json") {
+            cloud.downloadAmbushTop5(cfg)
+        }
+        // 2026-10-31：事件拦截表（定增/减持/问询/立案）→ GenerateOrdersNode 直接拦单
+        row("事件拦截表", "placement_plan → 下单前拦截（定增/减持/问询/立案）", "下载", "placement_plan.json") {
+            cloud.downloadPlacement(cfg)
         }
         row("拟合参数", "backtest_params → 导入并立即生效", "下载", "cloud_backtest_params.json") {
             cloud.downloadParams(cfg)
@@ -712,17 +736,18 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         }
         }
         // ── 批处理任务（2026-10-29 从「命令」页下沉）──
-        section(if (upload) "交给 PC 处理（批处理）" else "数据维护（由 PC 执行）")
-        box.addView(flowRow(if (upload) arrayOf(
-            "☁ 上传拟合参数" to "cloud.upload",
-            "⚙ 自动拟合参数" to "fit.auto",
-            "📈 滚动回测" to "backtest.walk",
-            "📋 季度复盘" to "backtest.quarter",
-            "🚦 DUMP出货回测" to "backtest.dump",
-        ) else arrayOf(
-            "🗄 刷新K线缓存" to "data.refresh",
-            "🗂 强制拉全历史" to "data.backfill",
-        )) { submit(it) })
+        // 2026-10-31 用户口径：删掉「☁ 上传拟合参数 / 📈 滚动回测 / 📋 季度复盘 / 🚦 DUMP出货回测」
+        // 四个「交给 PC 处理」的入口 —— 这些都是 PC 自己按定时任务跑的，手机上是重复入口。
+        // 2026-10-31 二次：下载页「数据维护（刷新K线缓存 / 强制拉全历史）」同样是让 PC 干活，
+        // 合并到上传页「⚙ 自动拟合参数」旁边，下载页不再重复出现。
+        if (upload) {
+            section("交给 PC 处理（批处理）")
+            box.addView(flowRow(arrayOf(
+                "⚙ 自动拟合参数" to "fit.auto",
+                "🗄 刷新K线缓存" to "data.refresh",
+                "🗂 强制拉全历史" to "data.backfill",
+            )) { submit(it) })
+        }
         return sv
     }
 
@@ -739,12 +764,28 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setPadding(12.dp(), 6.dp(), 12.dp(), 8.dp())
             setBackgroundColor(0xFFFFF8E1.toInt())
         }
+        // 2026-11-01 用户口径：风控闸门默认**收起**（只留一行标题，点标题展开/收起），
+        // 把省下来的高度让给下面的「对话 / 推送明细 / 日志」区 —— 原来它只有 ~160dp，太矮。
+        // 按 apk-ui-style：折叠区点标题即切换，不加 ▶/▼ 三角。
+        val gBody = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
         box.addView(TextView(context).apply {
-            text = "🛡 交易风控闸门（自动买卖 · 单笔股数/单价上限）"
+            text = "🛡 交易风控闸门（点标题展开设置）"
             textSize = 12f
             setTextColor(0xFF6D4C41.toInt())
             setTypeface(null, Typeface.BOLD)
+            setPadding(0, 0, 0, 0)
+            setOnClickListener {
+                val show = gBody.visibility != View.VISIBLE
+                gBody.visibility = if (show) View.VISIBLE else View.GONE
+                (it as TextView).text = if (show)
+                    "🛡 交易风控闸门（点标题收起）"
+                else "🛡 交易风控闸门（点标题展开设置）"
+            }
         })
+        box.addView(gBody)
 
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -768,7 +809,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         row.addView(swAuto)
         row.addView(etQty)
         row.addView(etAmount)
-        box.addView(row)
+        gBody.addView(row)
 
         val status = TextView(context).apply {
             text = "…读取中"; textSize = 11f
@@ -826,8 +867,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 loadGuard(swAuto, etQty, etAmount, status)
             }
         })
-        box.addView(btnRow)
-        box.addView(status)
+        gBody.addView(btnRow)
+        gBody.addView(status)
         loadGuard(swAuto, etQty, etAmount, status)
         return box
     }
@@ -1078,7 +1119,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // ③ 今日做T计划区间推送 → 解析逐标的「低吸/高抛」并缓存（供持仓统一表展示，覆盖全部持仓含微利票）
         try {
             val tplanText = title + "\n" + content
-            if (tplanText.contains("今日做T计划")) TPlanCache.ingest(tplanText, context)
+            // 2026-10-31：PC 做T推送标题改为「持仓做T计划」（用户指定排版），旧标题「今日做T计划」兼容保留
+            if (tplanText.contains("做T计划")) TPlanCache.ingest(tplanText, context)
         } catch (_: Exception) {
         }
         val payload = params.optJSONObject("payload")

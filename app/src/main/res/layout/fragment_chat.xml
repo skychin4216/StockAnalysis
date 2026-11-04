@@ -214,6 +214,20 @@
                 android:background="@drawable/bg_mode_inactive"
                 android:layout_marginEnd="6dp" />
 
+            <!-- 2026-11-05：🧠 记忆体 —— 输入 板块/个股/方向 落本地记忆库，
+                 由 StockAIPromptBuilder 自动拼进 system prompt，作为 AI 分析的前置上下文 -->
+            <TextView
+                android:id="@+id/btnMemory"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_mode_inactive"
+                android:gravity="center"
+                android:paddingHorizontal="10dp"
+                android:text="🧠 记忆体"
+                android:textColor="#666666"
+                android:textSize="11sp" />
+
             <!-- 2026-09-26：删除「📡 远程」按钮 —— 底栏已有独立「远程」Tab，
                  对话页再放一个是重复入口（用户要求）。 -->
         </LinearLayout>

@@ -58,6 +58,10 @@ class AIAnalysisFragment : Fragment() {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         StrategyEngineHolder.init(requireContext())
         engine = StrategyEngineHolder.get()
+        // 🧠 记忆体：进 AI 分析页即刷新缓存，StockAIPromptBuilder 会把它拼进 system prompt
+        lifecycleScope.launch(Dispatchers.IO) {
+            com.chin.stockanalysis.memory.MemoryBodyStore.refresh(requireContext())
+        }
         layout = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#F5F6FA"))
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
@@ -147,6 +151,18 @@ class AIAnalysisFragment : Fragment() {
             setBackgroundColor(Color.parseColor("#FFF3E0")); setMinWidth(0); setMinimumWidth(0)
             layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(4); topMargin = dp(2) }
             setOnClickListener { showMarketMemoryDialog() }
+        })
+
+        // 2026-11-05：🧠 记忆体（板块/个股/方向）—— 落本地记忆库，自动注入所有 AI 分析的前置上下文
+        content.addView(Button(requireContext()).apply {
+            text = "🧠 记忆体（板块/个股/方向）"; textSize = 11f; setTextColor(Color.parseColor("#00695C"))
+            setBackgroundColor(Color.parseColor("#E0F2F1")); setMinWidth(0); setMinimumWidth(0)
+            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(4); topMargin = dp(2) }
+            setOnClickListener {
+                if (parentFragmentManager.findFragmentByTag("memory_body") == null) {
+                    MemoryBodyDialog().show(parentFragmentManager, "memory_body")
+                }
+            }
         })
         // 2026-10-29 用户需求：清除当前市场记忆（抄底页「近期重点关注」banner 就是读这份记忆）
         content.addView(Button(requireContext()).apply {

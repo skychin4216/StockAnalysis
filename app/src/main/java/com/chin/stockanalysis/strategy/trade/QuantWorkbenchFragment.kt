@@ -39,6 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import com.chin.stockanalysis.strategy.data.StockPoolAggregator
+import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
 import android.content.Intent
 import android.text.InputType
 import com.chin.stockanalysis.notification.TradeNotifier
@@ -257,7 +258,10 @@ class QuantWorkbenchFragment : Fragment() {
             tradeParamsBar.visibility = if (showTrade) View.VISIBLE else View.GONE
             unwindParamsBar.visibility = if (showUnwind) View.VISIBLE else View.GONE
             backtestParamsBar.visibility = if (showBack) View.VISIBLE else View.GONE
-            dipParamsBar.visibility = if (showDip) View.VISIBLE else View.GONE
+            // 2026-11-02：抄底页内部已有自己的「仅主板 | 日期 | ⟳刷新」控制行，
+            // 原来外部参数条也跟着显示 → 切页瞬间先看到上面这条（用户："先出现仅主板 时间+刷新"），
+            // 两条还重复。这里直接隐藏外部条，只保留页面内那一条。
+            dipParamsBar.visibility = View.GONE
             signalParamsBar.visibility = if (showMerged) View.VISIBLE else View.GONE
             when {
                 showSelect -> syncBarFromState(selectParamsBar)
@@ -269,8 +273,10 @@ class QuantWorkbenchFragment : Fragment() {
             }
         }
         if (showDip) {
-            dipContainer.removeAllViews()
-            dipContainer.addView(buildDipView())
+            // 2026-11-02 用户反馈「切到抄底先只看到 仅主板/时间/刷新，然后才正常」：
+            // buildDipView() 要读库渲染，原来每次切模式都 removeAllViews + 重建 → 中间那一帧是空容器。
+            // 改为**只构建一次**，之后靠 setVisibility 复用（容器已铺 #0E1116，不再露白底）。
+            if (dipContainer.childCount == 0) dipContainer.addView(buildDipView())
         }
         selectBtn?.setBackgroundColor(Color.parseColor(if (showSelect) "#E65100" else "#9E9E9E"))
         tradeBtn?.setBackgroundColor(Color.parseColor(if (mode == 1) "#6A1B9A" else "#9E9E9E"))
@@ -449,36 +455,53 @@ class QuantWorkbenchFragment : Fragment() {
      */
     private fun buildDipView(): View {
         val ctx = requireContext()
-        val root = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(8), dp(8), dp(8))
-            setBackgroundColor(Color.parseColor("#F5F6FA"))
+        // 2026-11-01 修（用户反馈「只剩仅主板/刷新，其它全黑」）：
+        // 上一版 root 是 LinearLayout + 结果区 `height=0, weight=1`，挂到 wrap_content 容器后
+        // 高度被算成 0，整页只剩控制条。现改成 ETF 页同款范式：
+        //   **根 = ScrollView(MATCH_PARENT)，内部一律不用 weight**
+        val root = android.widget.ScrollView(ctx).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(Color.parseColor("#0E1116"))
+            isFillViewport = true
         }
+        val column = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+        root.addView(column, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
         val statusTv = TextView(ctx).apply {
-            textSize = 11f; setTextColor(Color.parseColor("#555555")); setPadding(dp(2), dp(4), 0, dp(6))
+            textSize = 11f; setTextColor(Color.parseColor("#90A4AE")); setPadding(dp(2), dp(4), 0, dp(6))
         }
-        val dipRate = TextView(ctx).apply {
-            text = "成功率 —"; textSize = 11f; setTextColor(Color.parseColor("#2E7D32")); setPadding(dp(10), 0, dp(4), 0)
-        }
-        val refreshBtn = TextView(ctx).apply {
-            text = "⟳ 刷新"; textSize = 11f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE; cornerRadius = dp(10).toFloat()
-                setColor(Color.parseColor("#C62828"))
+
+        // ── 顶栏：仅主板 | 日期 | 刷新 + 📊持仓成分/🌐可埋伏 + 🔍搜索 ──
+        // 2026-11-02：改用 QuantUiKit.pageHeader（与 ETF / 高息 / 因子 / 指标 四页同款），
+        // 去掉本页手搓的红色刷新钮与 tab，视觉彻底对齐。
+        val ph = QuantUiKit.pageHeader(
+            ctx, QuantUiKit.DARK,
+            dateText = java.time.LocalDate.now().toString(),
+            onlyMain = dipOnlyMain,
+            onOnlyMain = { c -> dipOnlyMain = c; renderDipRight() },
+            onRefresh = { runDipFromCache(statusTv) },
+            onTab = { i -> setDipTab(i == 0) },
+            onSearch = { q -> dipQuery = q.trim(); renderDipRight() }
+        )
+        dipHeader = ph
+        ph.select(if (dipHoldOnly) 0 else 1)
+        // 搜索框实时过滤（沿用抄底页「边输边过滤」口径，pageHeader 本身只在回车/🔍时回调）
+        ph.searchEdit.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                dipQuery = s?.toString()?.trim() ?: ""
+                renderDipRight()
             }
-            setPadding(dp(14), dp(4), dp(14), dp(4)); isClickable = true
-            setOnClickListener { runDipFromCache(statusTv) }
-        }
-        val head = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
-        }
-        head.addView(TextView(ctx).apply {
-            text = "抄底 · 命中标的"; textSize = 12.5f
-            setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#212121"))
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        head.addView(dipRate)
-        head.addView(refreshBtn)
-        root.addView(head)
-        root.addView(statusTv)
+        })
+        column.addView(ph.root)
+        column.addView(statusTv)
 
         // 2026-10-29 用户需求：banner 不再硬编码，改读「AI 分析 → 🧠 市场记忆设置」的关注板块
         val focusBanner = TextView(ctx).apply {
@@ -493,13 +516,13 @@ class QuantWorkbenchFragment : Fragment() {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { setMargins(0, dp(4), 0, dp(4)) }
         }
-        root.addView(focusBanner)
+        column.addView(focusBanner)
 
-        // 单列：直接按 5 大类别列出命中标的（不再分「策略目录 / 命中标的」两列）
-        val bodyScroll = android.widget.ScrollView(ctx).apply { setBackgroundColor(Color.parseColor("#F5F6FA")) }
+        // 单列：直接按 5 大类别列出命中标的（外层已经是 ScrollView，这里不再嵌套滚动）
         dipRightBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(4), dp(6), dp(4)) }
-        bodyScroll.addView(dipRightBox)
-        root.addView(bodyScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        column.addView(dipRightBox, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
 
         lifecycleScope.launch(Dispatchers.IO) {
             val wr = overallWinRate()
@@ -510,7 +533,7 @@ class QuantWorkbenchFragment : Fragment() {
             }.getOrDefault(emptyList())
             withContext(Dispatchers.Main) {
                 if (!isAdded) return@withContext
-                dipRate.text = if (wr != null) "成功率 %.0f%%".format(wr.first * 100.0 / wr.second) else "成功率 —"
+                // 2026-11-01 用户口径：抄底页去掉「成功率」展示（后续统一放统计页）
                 if (focus.isEmpty()) {
                     focusBanner.text = "★ 近期重点关注：未设置（AI 分析 → 🧠 市场记忆设置 里添加板块）"
                     (focusBanner.background as? GradientDrawable)?.setColor(Color.parseColor("#78909C"))
@@ -521,6 +544,10 @@ class QuantWorkbenchFragment : Fragment() {
         }
         // 2026-10-29 用户需求：进页即自动刷新，直接给出最新可抄底标的（原来要手点 ⟳）
         statusTv.text = "正在自动扫描抄底候选…"
+        // 2026-11-03 修「抄底页先脏后正常」：首次 buildDipView 时 dipRightBox 是空白的，
+        // 要等 runDipFromCache 异步扫描完才填充 → 用户先看到一屏空白正文（脏页面）。
+        // 先立即渲染一次：有上次结果就显示缓存，无结果也渲染「无命中」占位结构，不再露白。
+        renderDipRight()
         root.post { if (isAdded && view != null) runDipFromCache(statusTv) }
         return root
     }
@@ -601,6 +628,19 @@ class QuantWorkbenchFragment : Fragment() {
 
     // 抄底两列布局状态（2026-10-20）
     private var dipAllRows: Map<String, DipRow> = emptyMap()
+
+    // 2026-11-01：抄底页顶栏与 ETF 页统一 —— 仅主板 / 持仓成分 / 可埋伏 / 搜索（都只过滤展示）
+    private var dipOnlyMain = true
+    private var dipHoldOnly = false
+    private var dipQuery = ""
+    private var dipHoldCodes: Set<String> = emptySet()
+    // 2026-11-02：抄底页顶栏改用 QuantUiKit.pageHeader（与 ETF/高息/因子/指标 同款）
+    private var dipHeader: QuantUiKit.PageHeader? = null
+
+    /** 主板口径（与因子/指标页一致）：排除创业板 sz300/sz301、科创板 sh688、北交所 bj。 */
+    private fun isDipMainBoard(code: String): Boolean =
+        !(code.startsWith("sz300") || code.startsWith("sz301") ||
+            code.startsWith("sh688") || code.startsWith("bj"))
     private var dipLaunchPicks: List<LaunchSignal.Pick> = emptyList()
     private lateinit var dipRightBox: LinearLayout
 
@@ -777,39 +817,42 @@ class QuantWorkbenchFragment : Fragment() {
         }
     }
 
-    /** 抄底页 ⟳ 刷新：优先从云同步拉取 PC 收盘扫描缓存，读缓存候选集渲染；无缓存则回退 DB 池扫描。2026-10-24。 */
+    /** 抄底页 ⟳ 刷新：**先读本地收盘缓存（秒出，不等网络）**；无缓存立即本地扫描、网络下载放后台。
+     *  2026-11-03 修「第一次打开 app 抄底页空白/卡住」：旧逻辑第一步就联网下载 dip_universe_cache，
+     *  云已配置但网络慢/超时时会长时间卡在「拉取收盘抄底缓存…」，首次装 app 又无本地缓存 → 再叠全池扫描。
+     *  现改为「本地优先 + 网络后台」，进页立刻有内容或立刻开始扫描。 */
     private fun runDipFromCache(statusTv: TextView) {
         val ctx = requireContext()
-        statusTv.text = "拉取收盘抄底缓存…"
+        statusTv.text = "读取本机收盘缓存…"
         lifecycleScope.launch(Dispatchers.IO) {
-            // ① 拉取最新缓存（失败静默，后续用本地文件兜底）
+            // ① 本地缓存优先
+            val f = java.io.File(ctx.filesDir, "dip_universe_cache.json")
+            val parsed = if (f.exists() && f.length() > 17L) {
+                try {
+                    parseDipCache(f)
+                } catch (_: Exception) {
+                    null
+                }
+            } else null
+            if (parsed != null && parsed.first.isNotEmpty()) {
+                val (codes, catMap, nameMap) = parsed
+                withContext(Dispatchers.Main) {
+                    statusTv.text = "读取收盘缓存：${codes.size} 只候选（主力/近期热门/周期股）…"
+                    runDipConsolidated(statusTv, cacheCats = catMap, cacheNames = nameMap, forceCodes = codes)
+                }
+            } else {
+                // ② 无本地缓存：立即本地扫描（不等网络）
+                withContext(Dispatchers.Main) {
+                    statusTv.text = "首次扫描中（本机无收盘缓存，约 5~15 秒）…"
+                    runDipConsolidated(statusTv)
+                }
+            }
+            // ③ 后台静默更新缓存（失败不打扰，不影响已渲染结果）
             try {
                 val mgr = com.chin.stockanalysis.cloud.CloudSyncManager(ctx)
                 val cfg = mgr.loadConfig()
                 if (mgr.isConfigured(cfg)) mgr.downloadDipUniverse(cfg) {}
             } catch (_: Exception) { }
-            // ② 读取本地缓存文件
-            val f = java.io.File(ctx.filesDir, "dip_universe_cache.json")
-            if (!f.exists()) {
-                withContext(Dispatchers.Main) { runDipConsolidated(statusTv) }
-                return@launch
-            }
-            val parsed = try {
-                parseDipCache(f)
-            } catch (_: Exception) {
-                withContext(Dispatchers.Main) { runDipConsolidated(statusTv) }
-                return@launch
-            }
-            val (codes, catMap, nameMap) = parsed
-            if (codes.isEmpty()) {
-                withContext(Dispatchers.Main) { runDipConsolidated(statusTv) }
-                return@launch
-            }
-            // ③ 只扫缓存候选集（不再现扫 714）
-            withContext(Dispatchers.Main) {
-                statusTv.text = "读取收盘缓存：${codes.size} 只候选（主力/近期热门/周期股）…"
-            }
-            runDipConsolidated(statusTv, cacheCats = catMap, cacheNames = nameMap, forceCodes = codes)
         }
     }
 
@@ -908,29 +951,61 @@ class QuantWorkbenchFragment : Fragment() {
         } catch (_: Exception) { }
     }
 
+    /** 切 tab：true=持仓成分（只看实仓），false=可埋伏（全池，默认）。只过滤展示。 */
+    private fun setDipTab(hold: Boolean) {
+        dipHoldOnly = hold
+        dipHeader?.select(if (hold) 0 else 1)
+        if (hold && dipHoldCodes.isEmpty()) {
+            lifecycleScope.launch {
+                dipHoldCodes = withContext(Dispatchers.IO) {
+                    runCatching {
+                        com.chin.stockanalysis.stock.database.StockDatabase
+                            .getInstance(requireContext().applicationContext)
+                            .realPositionDao().getAllActive().map { it.stockCode }.toSet()
+                    }.getOrDefault(emptySet())
+                }
+                if (!isAdded) return@launch
+                renderDipRight()
+            }
+        }
+        renderDipRight()
+    }
+
     /** 抄底命中标的：单列按 5 大类别（连跌榜/ETF低吸/热门埋伏/周期埋伏/主力启动）分组列出，每类标题可点击查看策略说明。 */
     private fun renderDipRight() {
         dipRightBox.removeAllViews()
+        // 2026-11-01：与 ETF 页统一 —— 仅主板 / 持仓成分 / 搜索词，全部只过滤展示，不改扫描口径
+        val base = dipAllRows.values.filter { r ->
+            (!dipOnlyMain || isDipMainBoard(r.code)) &&
+                (!dipHoldOnly || dipHoldCodes.contains(r.code)) &&
+                (dipQuery.isBlank() || r.code.contains(dipQuery) || r.name.contains(dipQuery))
+        }
         // 缓存模式：按 主力控盘/产业主线(近期热门)/周期股/其他抄底 四大分类分组（用户需求：抄底页按主题分类，而非扫一堆股票）
-        val hasCat = dipAllRows.values.any { it.categories.isNotEmpty() }
+        val hasCat = base.any { it.categories.isNotEmpty() }
         val cats = if (hasCat) listOf(
-            "主力控盘" to dipAllRows.values.filter { "主力控盘" in it.categories },
-            "产业主线(近期热门)" to dipAllRows.values.filter { "产业主线(近期热门)" in it.categories },
-            "周期股" to dipAllRows.values.filter { "周期股" in it.categories },
-            "其他抄底" to dipAllRows.values.filter { "其他抄底" in it.categories },
+            "主力控盘" to base.filter { "主力控盘" in it.categories },
+            "产业主线(近期热门)" to base.filter { "产业主线(近期热门)" in it.categories },
+            "周期股" to base.filter { "周期股" in it.categories },
+            "其他抄底" to base.filter { "其他抄底" in it.categories },
             "主力启动" to null
         ) else listOf(
-            "连跌榜" to dipAllRows.values.filter { "连跌榜" in it.sources },
-            "ETF低吸" to dipAllRows.values.filter { "ETF低吸" in it.sources },
-            "热门埋伏" to dipAllRows.values.filter { "热门埋伏" in it.sources },
-            "周期埋伏" to dipAllRows.values.filter { "周期埋伏" in it.sources },
+            "连跌榜" to base.filter { "连跌榜" in it.sources },
+            "ETF低吸" to base.filter { "ETF低吸" in it.sources },
+            "热门埋伏" to base.filter { "热门埋伏" in it.sources },
+            "周期埋伏" to base.filter { "周期埋伏" in it.sources },
             "主力启动" to null
         )
         for ((cat, rows) in cats) {
             val launch = cat == "主力启动"
-            val n = if (launch) dipLaunchPicks.size else (rows?.size ?: 0)
+            // 「主力启动」同样受 仅主板 / 持仓成分 / 搜索 过滤
+            val lp = if (launch) dipLaunchPicks.filter { p ->
+                (!dipOnlyMain || isDipMainBoard(p.code)) &&
+                    (!dipHoldOnly || dipHoldCodes.contains(p.code)) &&
+                    (dipQuery.isBlank() || p.code.contains(dipQuery) || p.name.contains(dipQuery))
+            } else emptyList()
+            val n = if (launch) lp.size else (rows?.size ?: 0)
             dipRightBox.addView(dipSectionHeader(cat, n))
-            if (launch) addDipCards(dipRightBox, emptyList(), dipLaunchPicks)
+            if (launch) addDipCards(dipRightBox, emptyList(), lp)
             else addDipCards(dipRightBox, rows ?: emptyList())
         }
     }
@@ -943,7 +1018,7 @@ class QuantWorkbenchFragment : Fragment() {
             text = "$name （$count）"
             textSize = 13f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#C62828"))
+            setTextColor(Color.parseColor("#FF8A50"))
             setPadding(dp(4), dp(10), dp(4), dp(2))
             isClickable = true
             setOnClickListener { if (key != null) showDipIdea(ctx, key) }
@@ -956,7 +1031,7 @@ class QuantWorkbenchFragment : Fragment() {
         if (rows.isEmpty() && launchPicks.isEmpty()) {
             box.addView(TextView(ctx).apply {
                 text = "（该策略今日无命中标的）"; textSize = 11f
-                setTextColor(Color.parseColor("#999999")); setPadding(dp(8), dp(12), dp(8), dp(8))
+                setTextColor(Color.parseColor("#6B7C8C")); setPadding(dp(8), dp(12), dp(8), dp(8))
             })
             return
         }
@@ -966,7 +1041,7 @@ class QuantWorkbenchFragment : Fragment() {
                 setPadding(dp(8), dp(6), dp(8), dp(6))
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE; cornerRadius = dp(8).toFloat()
-                    setColor(Color.WHITE); setStroke(dp(1), Color.parseColor("#E0E0E0"))
+                    setColor(Color.parseColor("#141A24"))
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
@@ -976,7 +1051,7 @@ class QuantWorkbenchFragment : Fragment() {
             card.addView(TextView(ctx).apply {
                 text = (if (ft != null) "★$ft " else "") + "${r.name}(${r.code})"
                 textSize = 12.5f; setTypeface(null, Typeface.BOLD)
-                setTextColor(if (ft != null) Color.parseColor("#FFB300") else Color.parseColor("#212121"))
+                setTextColor(if (ft != null) Color.parseColor("#FFB300") else Color.parseColor("#E0E0E0"))
             })
             card.addView(TextView(ctx).apply {
                 text = "来源: ${r.sources.joinToString("+")}"; textSize = 10.5f
@@ -984,7 +1059,7 @@ class QuantWorkbenchFragment : Fragment() {
             })
             card.addView(TextView(ctx).apply {
                 text = "连跌${r.streak} · 段跌${"%.1f".format(r.drop)}% · RSI${"%.0f".format(r.rsi)} · WR${"%.0f".format(r.wr)} · 量比${"%.2f".format(r.vr)} · 成交${"%.1f".format(r.amtYi)}亿"
-                textSize = 10.5f; setTextColor(Color.parseColor("#555555")); setPadding(0, dp(2), 0, 0)
+                textSize = 10.5f; setTextColor(Color.parseColor("#90A4AE")); setPadding(0, dp(2), 0, 0)
             })
             card.addView(TextView(ctx).apply {
                 text = "收盘${"%.2f".format(r.close)} · 近期低${"%.2f".format(r.recentLow)}"
@@ -1006,7 +1081,7 @@ class QuantWorkbenchFragment : Fragment() {
                 setPadding(dp(8), dp(6), dp(8), dp(6))
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE; cornerRadius = dp(8).toFloat()
-                    setColor(Color.WHITE); setStroke(dp(1), Color.parseColor("#E0E0E0"))
+                    setColor(Color.parseColor("#141A24"))
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
@@ -1014,14 +1089,14 @@ class QuantWorkbenchFragment : Fragment() {
             }
             card.addView(TextView(ctx).apply {
                 text = "${p.name}(${p.code})"; textSize = 12.5f; setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor("#212121"))
+                setTextColor(Color.parseColor("#E0E0E0"))
             })
             card.addView(TextView(ctx).apply {
                 text = "主力启动 · 评分 ${p.score}"; textSize = 10.5f
                 setTextColor(Color.parseColor("#6A1B9A")); setPadding(0, dp(2), 0, 0)
             })
             card.addView(TextView(ctx).apply {
-                text = p.tags; textSize = 10.5f; setTextColor(Color.parseColor("#555555")); setPadding(0, dp(2), 0, 0)
+                text = p.tags; textSize = 10.5f; setTextColor(Color.parseColor("#90A4AE")); setPadding(0, dp(2), 0, 0)
             })
             box.addView(card)
         }
@@ -1644,7 +1719,10 @@ class QuantWorkbenchFragment : Fragment() {
      *   SIGNAL → 「信号」(跳「持仓/信号」汇总页 mode 6 查看信号历史)
      *   NONE   → 不显示第 4 按钮
      */
-    private fun buildParamsBar(onRefresh: () -> Unit, trailing: TrailingBtn = TrailingBtn.SYNC): LinearLayout {
+    private fun buildParamsBar(
+        onRefresh: () -> Unit,
+        trailing: TrailingBtn = TrailingBtn.SYNC
+    ): LinearLayout {
         val ctx = requireContext()
         val bar = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1673,6 +1751,8 @@ class QuantWorkbenchFragment : Fragment() {
             setOnClickListener { onRefresh() }
         }
         bar.addView(datePicker); bar.addView(boardSwitch); bar.addView(refreshBtn)
+        // 2026-11-04 用户口径：选股页「四相/三态」胶囊已移除 ——
+        //   长线固定走四相（phase_long_{stake}），短线/中线固定走三态链，不再让用户切。
         when (trailing) {
             TrailingBtn.SYNC -> {
                 // 2026-10-20：apk↔pc 持仓互相同步独立为按钮，不并入「刷新」。
@@ -1830,12 +1910,13 @@ class QuantWorkbenchFragment : Fragment() {
             }.also { signalBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
 
 
+            // 2026-11-05：抄底/ETF/高息/因子/指标 已搬到策略页「📡雷达」，此处保留控件但隐藏（GONE）
             // 抄底（圆形，2026-10-14 独立入口：跑 dip_buy / dip_buy_deep 两条抄底链）
             addView(TextView(requireContext()).apply {
                 text = "抄底"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#C62828")) }
                 isClickable = true; setOnClickListener { setViewMode(8) }
-            }.also { dipBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            }.also { dipBtn = it; it.visibility = View.GONE }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
             // 回测（圆形）
             addView(TextView(requireContext()).apply {
                 text = "回测"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
@@ -1853,25 +1934,25 @@ class QuantWorkbenchFragment : Fragment() {
                 text = "ETF"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#00695C")) }
                 isClickable = true; setOnClickListener { setViewMode(9) }
-            }.also { etfHoldBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            }.also { etfHoldBtn = it; it.visibility = View.GONE }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
             // 高息（圆形，2026-10-27；2026-10-29 由「股息」更名「高息」与 exe 同步，读 PC 同步的 _dividend_watch.json）
             addView(TextView(requireContext()).apply {
                 text = "高息"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#B8860B")) }
                 isClickable = true; setOnClickListener { setViewMode(10) }
-            }.also { dividendBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            }.also { dividendBtn = it; it.visibility = View.GONE }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
             // 因子画像（圆形，2026-10-28：对齐 exe「🧪 因子」，手机端做单票因子历史分位）
             addView(TextView(requireContext()).apply {
                 text = "因子"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#6A1B9A")) }
                 isClickable = true; setOnClickListener { setViewMode(11) }
-            }.also { factorBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            }.also { factorBtn = it; it.visibility = View.GONE }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
             // 技术指标（圆形，2026-10-30 移植 maosheng 的「技术指标」页：6 信号 x 20 分打分）
             addView(TextView(requireContext()).apply {
                 text = "指标"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#0277BD")) }
                 isClickable = true; setOnClickListener { setViewMode(12) }
-            }.also { techBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            }.also { techBtn = it; it.visibility = View.GONE }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
             // 通知中心（圆形，2026-10-12 自「我的」迁入，置于「统计」之后）
             val ncBadge = TextView(requireContext()).apply {
                 text = ""; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
@@ -1977,7 +2058,12 @@ class QuantWorkbenchFragment : Fragment() {
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         // 2026-10-14 抄底 视图容器（默认隐藏，点「抄底」切换显示，跑 dip_buy / dip_buy_deep）
-        dipContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
+        // 2026-11-02 用户反馈「切过来先白一下/背景跟 ETF 不一样」：FrameLayout 默认透明，
+        // 子视图还没 addView 的那一帧会露出工作台白底。统一给容器铺 #0E1116（ETF 页同色）。
+        dipContainer = FrameLayout(requireContext()).apply {
+            id = View.generateViewId(); visibility = View.GONE
+            setBackgroundColor(Color.parseColor("#0E1116"))
+        }
         rootLayout.addView(dipContainer, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
@@ -1992,22 +2078,34 @@ class QuantWorkbenchFragment : Fragment() {
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         // 2026-10-21 ETF持仓成分 视图容器（默认隐藏，点「ETF」切换显示）
-        etfHoldingsContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
+        etfHoldingsContainer = FrameLayout(requireContext()).apply {
+            id = View.generateViewId(); visibility = View.GONE
+            setBackgroundColor(Color.parseColor("#0E1116"))
+        }
         rootLayout.addView(etfHoldingsContainer, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         // 2026-10-27 高股息 视图容器（默认隐藏，点「股息」切换显示，读 PC 同步的 _dividend_watch.json）
-        dividendContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
+        dividendContainer = FrameLayout(requireContext()).apply {
+            id = View.generateViewId(); visibility = View.GONE
+            setBackgroundColor(Color.parseColor("#0E1116"))
+        }
         rootLayout.addView(dividendContainer, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         // 2026-10-28 因子画像 视图容器（mode 11，单票因子分位，离线可算）
-        factorContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
+        factorContainer = FrameLayout(requireContext()).apply {
+            id = View.generateViewId(); visibility = View.GONE
+            setBackgroundColor(Color.parseColor("#0E1116"))
+        }
         rootLayout.addView(factorContainer, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         // 2026-10-30 技术指标 视图容器（mode 12，6 信号 x 20 分打分，本地日线即可算）
-        techContainer = FrameLayout(requireContext()).apply { id = View.generateViewId(); visibility = View.GONE }
+        techContainer = FrameLayout(requireContext()).apply {
+            id = View.generateViewId(); visibility = View.GONE
+            setBackgroundColor(Color.parseColor("#0E1116"))
+        }
         rootLayout.addView(techContainer, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))

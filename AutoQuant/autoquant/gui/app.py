@@ -69,7 +69,18 @@ class StrategyName(BaseStrategy):
 ```
 
 请用中文回复，保持专业和友好。"""
-    
+
+    def sys_prompt(self) -> str:
+        """系统提示 + 🧠 记忆体（2026-11-05，与 APK 对话页「记忆体」同口径）。
+
+        每次请求前动态读取 data/_memory_body.json，用户刚编辑的记忆体立即生效。
+        """
+        try:
+            from autoquant import memory_body
+            return self.system_prompt + memory_body.suffix()
+        except Exception:  # noqa: BLE001
+            return self.system_prompt
+
     def chat(self, user_message: str) -> str:
         """发送消息到AI并获取回复"""
         self.conversation_history.append({"role": "user", "content": user_message})
@@ -92,7 +103,7 @@ class StrategyName(BaseStrategy):
         response = client.chat.completions.create(
             model="gpt-4",
             messages=[
-                {"role": "system", "content": self.system_prompt},
+                {"role": "system", "content": self.sys_prompt()},
                 *self.conversation_history
             ],
             temperature=0.7,
@@ -111,7 +122,7 @@ class StrategyName(BaseStrategy):
         response = client.messages.create(
             model="claude-3-opus-20240229",
             max_tokens=2000,
-            system=self.system_prompt,
+            system=self.sys_prompt(),
             messages=self.conversation_history
         )
         
@@ -315,6 +326,13 @@ class ChatWidget(QWidget):
             }
         """)
         self.send_button.clicked.connect(self.send_message)
+
+        # 🧠 记忆体（2026-11-05，镜像 APK 对话页「智能体」旁的记忆体入口）
+        self.memory_btn = QPushButton("🧠 记忆体")
+        self.memory_btn.setToolTip("录入 板块/个股/方向 → 落 data/_memory_body.json → 每次 AI 请求自动带上")
+        self.memory_btn.clicked.connect(self.open_memory_body)
+        input_layout.addWidget(self.memory_btn)
+
         input_layout.addWidget(self.send_button)
         
         layout.addWidget(QWidget())  # 占位
@@ -337,6 +355,14 @@ class ChatWidget(QWidget):
         self.chat_display.append(formatted_message)
         self.chat_display.moveCursor(QTextCursor.End)
     
+    def open_memory_body(self):
+        """🧠 记忆体：录入 板块/个股/方向（与 APK 对话页「记忆体」同口径）。"""
+        try:
+            from autoquant.gui.memory_body_dialog import MemoryBodyDialog
+            MemoryBodyDialog(self).exec_()
+        except Exception as e:  # noqa: BLE001
+            self.add_message("系统", "记忆体打开失败: %s" % e, "#f48771")
+
     def send_message(self):
         """发送用户消息"""
         message = self.input_field.text().strip()
@@ -1087,6 +1113,8 @@ class MainWindow(QMainWindow):
         
         # 右侧主区域
         right_panel = QTabWidget()
+        # 2026-11-05：「📡 雷达」页要按关键字在（重排后的）标签树里跳转，保留主标签树引用
+        self.right_panel = right_panel
         
         # AI对话标签页
         self.chat_widget = ChatWidget(self.ai_assistant)
@@ -1175,6 +1203,15 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 自选/AI精选 tab 加载失败(不影响其它页): {_e}")
 
+        # 📡 雷达（2026-11-05，镜像 APK 新页 AmbushFragment）：
+        # 顶部 TOP5（data/_ambush_top5.json，与手机同一份）+ 五路入口跳转（抄底/ETF/高息/因子/指标）
+        try:
+            from autoquant.gui.ambush_tab import AmbushTab
+            self.ambush_tab = AmbushTab(root_getter=lambda: getattr(self, "right_panel", None))
+            right_panel.addTab(self.ambush_tab, "📡 雷达")
+        except Exception as _e:  # noqa: BLE001
+            print(f"[gui] 雷达 tab 加载失败(不影响其它页): {_e}")
+
         # 抄底标签页（2026-10-14 与 APK 同步：连跌榜/超跌/ETF低吸/埋伏 四源合并 + ETF持有标注）
         try:
             from autoquant.gui.dip_tab import DipTab
@@ -1225,6 +1262,15 @@ class MainWindow(QMainWindow):
             right_panel.addTab(self.refresh_tab, "⚡ 四周期刷新")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 四周期刷新 tab 加载失败(不影响其它页): {_e}")
+
+        # 🔧 Pipeline 编辑器（2026-11-02：PC 端从零补上，镜像 APK TopologyEditorActivity）
+        # 直接读写三端共用的 app/src/main/assets/usecases/*.xml —— 这是选股单一事实源。
+        try:
+            from autoquant.gui.pipeline_tab import PipelineEditorTab
+            self.pipeline_tab = PipelineEditorTab()
+            right_panel.addTab(self.pipeline_tab, "🔧 Pipeline")
+        except Exception as _e:  # noqa: BLE001
+            print(f"[gui] Pipeline 编辑器 tab 加载失败(不影响其它页): {_e}")
 
         # 📊 统计与信号（2026-10-26：正确率基线 history.jsonl + 低位大阳线扫描）
         try:

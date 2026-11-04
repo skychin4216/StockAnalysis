@@ -88,12 +88,18 @@ class ChatTabFragment : Fragment() {
         /** P1: 串流渲染节流阀值 (ms) — 避免频繁 UI 更新导致卡顿 */
         private const val STREAMING_THROTTLE_MS = 80L
 
-        private val BASE_SYSTEM_PROMPT = com.chin.stockanalysis.ai.StockAIPromptBuilder.buildBaseSystemPrompt()
+        /**
+         * 基础 system prompt —— 2026-11-05 改为**每次动态构建**：
+         * StockAIPromptBuilder 会把 🧠记忆体（用户手动录入的 板块/个股/方向）拼在末尾，
+         * 用 val 缓存会导致记忆体编辑后不生效，故不再缓存。
+         */
+        private fun basePromptText(): String =
+            com.chin.stockanalysis.ai.StockAIPromptBuilder.buildBaseSystemPrompt()
         /** 📊 主线研究模式：true 时对话使用主线研究强框架提示词 */
         private var mainLineMode = false
         private fun activeBasePrompt(): String =
             if (mainLineMode) com.chin.stockanalysis.ai.StockAIPromptBuilder.buildMainLineResearchPrompt()
-            else BASE_SYSTEM_PROMPT
+            else basePromptText()
     }
 
     private var _binding: FragmentChatBinding? = null
@@ -225,6 +231,10 @@ class ChatTabFragment : Fragment() {
         binding.btnCloseHotSectors.setOnClickListener { binding.frameHotSectors.visibility = View.GONE }
         preloadMarketData()
         observeCrossTabBus()
+        // 🧠 记忆体：进入对话页即把本地记忆刷进缓存，供 StockAIPromptBuilder 拼进 system prompt
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            com.chin.stockanalysis.memory.MemoryBodyStore.refresh(requireContext())
+        }
     }
 
     override fun onResume() { super.onResume(); initProvider() }
@@ -415,6 +425,14 @@ class ChatTabFragment : Fragment() {
         // 长摁 深度 = 显示「融合 专家+深度」模式说明
         binding.btnModeDeep.isLongClickable = true
         binding.btnModeDeep.setOnLongClickListener { showModeInfo(AnalysisMode.DEEP); true }
+
+        // 🧠 记忆体（2026-11-05）：板块/个股/方向 → 本地记忆库 → 自动拼进 system prompt（前置上下文）
+        // 连点两下会重复 show 同一 tag（抛 IllegalStateException），先判存在
+        binding.btnMemory.setOnClickListener {
+            if (parentFragmentManager.findFragmentByTag("memory_body") == null) {
+                MemoryBodyDialog().show(parentFragmentManager, "memory_body")
+            }
+        }
 
         // ⚡ AI增强按钮
         binding.btnAiBoost.setOnClickListener {
@@ -1181,14 +1199,14 @@ class ChatTabFragment : Fragment() {
                     }
                 }
                 updateLoadingStatus(loadingIndex, "💬 正在回答...")
-                val memory = withContext(Dispatchers.IO) { memoryManager.buildMemorySuffix() }
+                // 🧠 记忆体：先把最新记忆刷进缓存，activeBasePrompt() 已自动带上（避免与旧 memory 段重复注入）
+                withContext(Dispatchers.IO) { com.chin.stockanalysis.memory.MemoryBodyStore.refresh(requireContext()) }
 
                 val systemPrompt = activeBasePrompt()
                 val prompt = buildString {
                     append(systemPrompt)
                     append("\n\n用户输入：$userText\n")
                     if (contextInfo.isNotBlank()) append("$contextInfo\n")
-                    if (memory.isNotBlank()) append("$memory\n")
                     append("回答要求：直接、专业、结构化（要点/表格）。涉及投资建议末尾加「以上不构成投资建议」。严禁使用训练数据中的旧价格或过时资讯。")
                 }
 

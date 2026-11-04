@@ -81,8 +81,9 @@ class StrategyFragment : Fragment() {
         TabLayoutMediator(tabLayout, viewPager) { tab, position ->
             tab.text = when (position) {
                 0 -> getString(com.chin.stockanalysis.R.string.tab_my_workbench)
-                1 -> getString(com.chin.stockanalysis.R.string.tab_strategy)
-                2 -> getString(com.chin.stockanalysis.R.string.tab_ai_analysis)
+                1 -> "📡雷达"
+                2 -> getString(com.chin.stockanalysis.R.string.tab_strategy)
+                3 -> getString(com.chin.stockanalysis.R.string.tab_ai_analysis)
                 else -> ""
             }
         }.attach()
@@ -186,13 +187,14 @@ class StrategyFragment : Fragment() {
     }
 
     private class StrategyTabAdapter(fragment: Fragment) : FragmentStateAdapter(fragment) {
-        override fun getItemCount() = 3
+        override fun getItemCount() = 4
 
         override fun createFragment(position: Int): Fragment {
             return when (position) {
                 0 -> com.chin.stockanalysis.strategy.trade.QuantWorkbenchFragment()
-                1 -> StrategyListFragment()
-                2 -> AIAnalysisFragment()
+                1 -> com.chin.stockanalysis.strategy.trade.AmbushFragment()
+                2 -> StrategyListFragment()
+                3 -> AIAnalysisFragment()
                 else -> throw IllegalStateException("Unknown position: $position")
             }
         }
