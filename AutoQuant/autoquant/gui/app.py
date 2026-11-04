@@ -1121,10 +1121,11 @@ class MainWindow(QMainWindow):
         right_panel.addTab(self.chat_widget, "🤖 AI助手")
         
         # Agent 智能体标签页（计划-执行循环 / 自动复盘 / 工具集）
+        # 2026-11-05 用户要求：删除「量化选股 → AI 分析」页（即本 Agent 页），不再挂进主标签树。
+        # 对象仍创建（供将来深链/调试取用），只是不上屏。
         from autoquant.gui.agent_tab import AgentTab
         self.agent_tab = AgentTab()
-        right_panel.addTab(self.agent_tab, "🤖 Agent")
-        _mark("AI助手+Agent")
+        _mark("AI助手+Agent(不上屏)")
         
         # 回测结果（老策略引擎）：2026-10-26 取消独立 Tab。
         # 原因：APK 无此页；回测能力已由「🔬 回测与拟合」「🧰 工作台回测」覆盖。

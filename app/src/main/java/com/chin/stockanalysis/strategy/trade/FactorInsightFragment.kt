@@ -12,6 +12,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -42,11 +43,29 @@ class FactorInsightFragment : Fragment() {
     private lateinit var inner: LinearLayout
     private lateinit var codeEdt: EditText
     private lateinit var statusTv: TextView
+    private lateinit var statsTv: TextView
     private lateinit var tableHost: LinearLayout
 
     // 2026-10-29：全池打分结果缓存 —— 切页回来不重复扫 700 只（1 小时内复用）
     private var uniCache: List<UniRow>? = null
     private var uniCacheAt = 0L
+
+    // 2026-10-30 用户口径：全池综合打分表加「仅主板」开关，且**默认打开**
+    // （排除创业板 sz300/sz301、科创板 sh688、北交所 bj）。缓存里存全量，切换只重渲染。
+    // 2026-10-30 二次：开关移到输入行、紧贴 ↩︎ 右侧（输入框相应缩短），不再单独占一行。
+    private var onlyMain = true
+    private lateinit var mbSwitch: Switch
+
+    // 2026-10-31 用户口径：顶部控制区对齐 ETF 页两行版式
+    //   行1：仅主板 | 时间 | spacer | 刷新
+    //   行2：📊持仓成分 | 🌐全池打分 | spacer | 🔍搜索（点它才展开输入行）
+    private var mode = 1                     // 0=持仓成分，1=全池打分（默认）
+    private var holdOnly = false             // 持仓成分：只显示当前实仓票
+    private var holdCodes: Set<String> = emptySet()
+    private lateinit var ctrlDateTv: TextView
+    private lateinit var searchBar: LinearLayout
+    private lateinit var tabViews: List<TextView>
+    private var uniQuery = ""                // 全池表过滤词（搜索用）
 
     /** 因子定义：名称、取数 lambda、白话解释。 */
     private data class F(val name: String, val fmt: String, val hint: String)
@@ -95,8 +114,10 @@ private data class FactorPack(
         val embedded = preset.isNotBlank()
         p = if (embedded) QuantUiKit.LIGHT else QuantUiKit.DARK
         rootScroll = ScrollView(ctx).apply {
+            // 2026-11-04 修「顶栏像悬在页面中间」：根高原为 WRAP_CONTENT，挂进宿主
+            // 「0 高 + weight=1」容器后高度完全由内容决定 → 内容少时整页只剩顶栏。
             layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
             )
             setBackgroundColor(if (embedded) Color.TRANSPARENT else Color.parseColor(p.bg))
             isFillViewport = true
@@ -108,38 +129,14 @@ private data class FactorPack(
         rootScroll.addView(inner)
 
         codeEdt = EditText(ctx).apply {
-            hint = "代码，如 600188 / sz002156"
+            hint = "代码/名称"
             textSize = 13f
             inputType = InputType.TYPE_CLASS_TEXT
             setSingleLine()
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            // 2026-10-30 用户口径：输入框缩短，给右侧「↩︎ + 仅主板」腾位置
+            layoutParams = LinearLayout.LayoutParams(dp(128), ViewGroup.LayoutParams.WRAP_CONTENT)
         }
-        if (!embedded) {
-            // 2026-10-29 用户口径：「查看因子」文字按钮 → 输入框 + 右侧 ↩︎ 图标（点图标即查，不加宽按钮）
-            val titleRow = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            titleRow.addView(codeEdt)
-            titleRow.addView(Button(ctx).apply {
-                text = "↩︎"
-                textSize = 15f
-                setTextColor(Color.parseColor(p.accent))
-                // 只包住图标本身：压掉默认 minHeight/minWidth 与按钮背景
-                minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
-                setPadding(dp(8), dp(2), dp(2), dp(2))
-                background = null
-                setOnClickListener { calc() }
-            })
-            inner.addView(titleRow)
-            // 键盘回车/搜索键同样触发查询
-            codeEdt.imeOptions = EditorInfo.IME_ACTION_SEARCH
-            codeEdt.setOnEditorActionListener { _, actionId, _ ->
-                if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
-                    calc(); true
-                } else false
-            }
-        }
+        if (!embedded) buildTopBars(ctx)
 
         statusTv = TextView(ctx).apply {
             textSize = 10.5f
@@ -148,19 +145,38 @@ private data class FactorPack(
         }
         inner.addView(statusTv)
 
+        // 2026-10-30 用户需求：因子页「打分达到多少算买入」的分桶成功率
+        statsTv = TextView(ctx).apply {
+            text = "打分成功率：统计中…"
+            textSize = 10.5f
+            setTextColor(Color.parseColor(p.tip))
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(0, 0, 0, dp(4))
+        }
+        inner.addView(statsTv)
+
+        // 2026-10-30：「仅主板」开关已并入上方输入行（↩︎ 右侧），不再单独占一行。
         tableHost = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         inner.addView(tableHost)
+        // 2026-11-05 用户反馈「进来先只有顶栏的 刷新/仅主板、中间空几秒」：
+        // 与「指标」页 renderIdleHint() 同范式 —— **同步先铺一块占位骨架**，
+        // 扫描完成由 renderUniverse() 里的 tableHost.removeAllViews() 自动替换。
+        tableHost.addView(QuantUiKit.note(
+            ctx, p, "⏳ 正在扫描全池日线…（本机 daily_snapshot 离线计算，约 2~5 秒）",
+            textSize = 11f, colorHex = p.subText
+        ))
 
         if (!embedded) {
             inner.addView(QuantUiKit.note(
                 ctx, p,
                 "口径：全部用本机日线（daily_snapshot）离线计算，分位=当前值在近 250 日同类值中的百分位。" +
-                    "分位 ≥80 标红、≤20 标绿：极端值才是信息，中间值不必看。",
+                    "分位 ≥80 标红、≤20 标绿：极端值才是信息，中间值不必看。" +
+                    "下方综合打分表默认「仅主板」（排除科创/创业/北交所），关掉开关看全池。",
                 textSize = 10f, colorHex = p.tip
             ))
         }
 
-        statusTv.text = "输入代码，点右侧 ↩︎（或键盘回车）查看因子"
+        statusTv.text = "全池扫描中…（切「🧪单票因子」+ 🔍搜索 可看单票画像）"
         // 2026-10-29：支持被「股票详情页」内嵌 —— 传入代码即自动出结果（无需再点「查看因子」）。
         // 注意 calc() 走 viewLifecycleOwner，必须等 onCreateView 返回后才能调，故 post 到消息队列。
         if (embedded) {
@@ -175,6 +191,147 @@ private data class FactorPack(
             rootScroll.post { if (isAdded && view != null) scanUniverse() }
         }
         return rootScroll
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 顶部控制区（2026-10-31 用户口径：参考 ETF 页重建）
+    //   行1：仅主板 | 时间 | spacer | 刷新
+    //   行2：🧪单票因子 | 📊全池打分 | spacer | 🔍搜索
+    //   行3（默认隐藏）：代码/名称输入 + ↩︎
+    // ═══════════════════════════════════════════════════════════
+
+    private fun buildTopBars(ctx: android.content.Context) {
+        // 2026-11-04：行1 改用公共构造器 QuantUiKit.topBar（五页统一，禁止各页复制）
+        val tb = QuantUiKit.topBar(ctx, onlyMain = onlyMain, labelColor = p.subText,
+            onOnlyMain = { c -> onlyMain = c; uniCache?.let { renderUniverse(it) } },
+            onRefresh = { if (mode == 1) { uniCache = null; scanUniverse() } else calc() })
+        mbSwitch = tb.mainSwitch
+        ctrlDateTv = tb.dateView
+        inner.addView(tb.root)
+
+        // ── 行2：持仓成分 | 全池打分 | 搜索（2026-11-01 统一为 ETF 页口径）──
+        // 用户口径：去掉「单票因子」入口；默认就是全池打分。
+        //   持仓成分 = 只把**当前实仓**在打分表里的行显示出来（打分口径与全池一致）
+        //   全池打分 = 全样本扫描
+        val tabRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(6))
+        }
+        tabViews = listOf(
+            makeTab(ctx, "📊持仓成分") { setMode(0) },
+            makeTab(ctx, "🌐全池打分") { setMode(1) }
+        )
+        tabViews.forEachIndexed { i, tv ->
+            tv.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { if (i > 0) leftMargin = dp(6) }
+            tabRow.addView(tv)
+        }
+        tabRow.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+        tabRow.addView(pill(ctx, "🔍搜索", "#37474F", 14, 10, 6, 12f) { toggleSearch() })
+        inner.addView(tabRow)
+        updateTabs()
+
+        // ── 行3：搜索条（默认隐藏）──
+        searchBar = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE; setPadding(0, 0, 0, dp(6))
+        }
+        // 输入框拉满剩余宽度（原来是 128dp 固定宽，放进搜索行会显小）
+        searchBar.addView(codeEdt, LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        ))
+        searchBar.addView(Button(ctx).apply {
+            text = "↩︎"; textSize = 15f
+            setTextColor(Color.parseColor(p.accent))
+            minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
+            setPadding(dp(6), dp(2), dp(2), dp(2)); background = null
+            setOnClickListener { submitSearch() }
+        })
+        inner.addView(searchBar)
+        codeEdt.imeOptions = EditorInfo.IME_ACTION_SEARCH
+        codeEdt.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
+                submitSearch(); true
+            } else false
+        }
+    }
+
+    /** 胶囊按钮（刷新 / 搜索），只包住文字。 */
+    private fun pill(
+        ctx: android.content.Context, text: String, color: String,
+        radius: Int, padH: Int, padV: Int, textSize: Float, onClick: () -> Unit
+    ): TextView = TextView(ctx).apply {
+        this.text = text; this.textSize = textSize
+        setTextColor(Color.WHITE); gravity = Gravity.CENTER
+        setPadding(dp(padH), dp(padV), dp(padH), dp(padV)); isClickable = true
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(Color.parseColor(color)); cornerRadius = dp(radius).toFloat()
+        }
+        setOnClickListener { onClick() }
+    }
+
+    /** 页签（单票因子 / 全池打分），选中态蓝底白字。 */
+    private fun makeTab(ctx: android.content.Context, label: String, onClick: () -> Unit): TextView =
+        TextView(ctx).apply {
+            text = label; textSize = 12f; gravity = Gravity.CENTER
+            setPadding(dp(10), dp(5), dp(10), dp(5)); isClickable = true
+            setOnClickListener { onClick() }
+        }
+
+    private fun updateTabs() {
+        if (!::tabViews.isInitialized) return
+        tabViews.forEachIndexed { i, tv ->
+            val sel = i == mode
+            tv.background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = dp(8).toFloat()
+                setColor(Color.parseColor(if (sel) "#1565C0" else "#00000000"))
+                if (!sel) setStroke(dp(1), Color.parseColor(if (p.dark) "#2A3542" else "#DDE3EA"))
+            }
+            tv.setTextColor(if (sel) Color.WHITE else Color.parseColor(p.subText))
+        }
+    }
+
+    private fun setMode(m: Int) {
+        mode = m
+        holdOnly = (m == 0)
+        updateTabs()
+        searchBar.visibility = View.GONE
+        mbSwitch.visibility = View.VISIBLE
+        uniQuery = ""
+        codeEdt.setText("")
+        // 持仓成分：先取实仓代码，再走同一套全池扫描/缓存（打分口径不分叉）
+        if (m == 0) loadHoldCodes { scanUniverse() } else scanUniverse()
+    }
+
+    /** 取当前实仓代码（带 sh/sz 前缀，与 UniRow.code 同格式）。 */
+    private fun loadHoldCodes(onDone: () -> Unit = {}) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val s = withContext(Dispatchers.IO) {
+                runCatching {
+                    StockDatabase.getInstance(requireContext().applicationContext)
+                        .realPositionDao().getAllActive().map { it.stockCode }.toSet()
+                }.getOrDefault(emptySet())
+            }
+            holdCodes = s
+            if (isAdded) onDone()
+        }
+    }
+
+    private fun toggleSearch() {
+        if (!::searchBar.isInitialized) return
+        searchBar.visibility = if (searchBar.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+    }
+
+    private fun submitSearch() {
+        val raw = codeEdt.text.toString().trim()
+        if (mode == 1) {
+            uniQuery = raw
+            uniCache?.let { renderUniverse(it) }
+        } else {
+            if (raw.isEmpty()) statusTv.text = "请输入代码/名称" else calc()
+        }
     }
 
     private fun calc() {
@@ -396,15 +553,37 @@ private data class FactorPack(
 
     private fun lastOr0(s: List<Double>): Double = s.lastOrNull()?.takeIf { !it.isNaN() } ?: 0.0
 
+    /** 主板口径（与全仓其它页一致）：排除创业板 sz300/sz301、科创板 sh688、北交所 bj。 */
+    private fun isMainBoard(code: String): Boolean =
+        !(code.startsWith("sz300") || code.startsWith("sz301") ||
+            code.startsWith("sh688") || code.startsWith("bj"))
+
     /** 三段渲染：>0 偏多 / =0 中性 / <0 回避；每段之间插一条分隔行（与高息页同版式）。 */
-    private fun renderUniverse(all: List<UniRow>) {
+    private fun renderUniverse(allRowsIn: List<UniRow>) {
+        // 2026-11-01：持仓成分 = 只过滤展示，打分口径与全池完全一致（不做另一套算法）
+        val allRows = if (holdOnly) allRowsIn.filter { holdCodes.contains(it.code) } else allRowsIn
         val ctx = requireContext()
         tableHost.removeAllViews()
+        if (::mbSwitch.isInitialized) mbSwitch.visibility = View.VISIBLE
+        // 2026-10-30：仅主板默认打开 → 只统计主板（沪 sh6 / 深 sz0、sz2），排除科创/创业/北交所。
+        var all = if (onlyMain) allRows.filter { isMainBoard(it.code) } else allRows
+        // 2026-10-31：搜索词（🔍搜索）只过滤展示，不影响缓存与统计口径
+        if (uniQuery.isNotBlank()) {
+            val q = uniQuery.lowercase()
+            all = all.filter { it.code.lowercase().contains(q) || it.name.contains(uniQuery) }
+        }
         val pos = all.filter { it.score > 0 }.sortedByDescending { it.score }
         val zero = all.filter { it.score == 0 }
         val neg = all.filter { it.score < 0 }.sortedBy { it.score }
-        statusTv.text = ("全池 %d 只 ｜ >0：%d ｜ =0：%d ｜ <0：%d"
-            + " ｜ 输入代码可看单票因子画像").format(all.size, pos.size, zero.size, neg.size)
+        val scope = if (onlyMain) "仅主板 %d 只 ｜ 全池 %d 只" else "全池 %d 只"
+        if (holdOnly && allRows.isEmpty()) {
+            statusTv.text = "持仓成分为空：当前实仓没有落在已扫描样本里（先同步日线，或切「🌐全池打分」）"
+        } else {
+            val base = if (onlyMain) scope.format(all.size, allRows.size) else scope.format(allRows.size)
+            val hold = if (holdOnly) " ｜ 持仓 %d 只".format(allRows.size) else ""
+            statusTv.text = base + hold +
+                " ｜ >0：%d ｜ =0：%d ｜ <0：%d".format(pos.size, zero.size, neg.size)
+        }
 
         val cols = listOf("名称", "代码", "现价", "动量20", "距60高", "振幅20", "打分", "结论")
         val widths = intArrayOf(74, 60, 54, 54, 54, 54, 40, 66)
@@ -421,15 +600,17 @@ private data class FactorPack(
         }
 
         fun section(title: String, list: List<UniRow>) {
-            tableHost.addView(dividerRow(title))
+            // 2026-10-31 用户需求：整页卡片化（ETF 同款 #0E1116 卡片 + 10f 行）
+            val card = cardView(title)
+            tableHost.addView(card)
             if (list.isEmpty()) {
-                tableHost.addView(
+                card.addView(
                     QuantUiKit.note(ctx, p, "（本段 0 只）", colorHex = p.subText, textSize = 10.5f)
                 )
                 return
             }
             val cap = 40
-            val t = QuantUiKit.table(ctx, p, cols, widths, tableHost)
+            val t = QuantUiKit.table(ctx, p, cols, widths, card)
             for (r in list.take(cap)) {
                 val sv = r.score
                 t.addView(
@@ -452,7 +633,7 @@ private data class FactorPack(
                 )
             }
             if (list.size > cap) {
-                tableHost.addView(
+                card.addView(
                     QuantUiKit.note(
                         ctx, p,
                         "… 同段还有 %d 只未列出（按打分排序取前 %d）".format(list.size - cap, cap),
@@ -465,9 +646,64 @@ private data class FactorPack(
         section("✅ 综合打分 >0 ｜ 偏多（优先看）", pos)
         section("➖ 综合打分 =0 ｜ 中性（观望）", zero)
         section("⛔ 综合打分 <0 ｜ 回避（不追）", neg)
+
+        syncLedger(all)
     }
 
-    /** 分段分隔行（高息页同观感：细边框 + 高亮文字，不加 ▶/▼ 三角）。 */
+    /**
+     * 2026-10-30 用户需求：把「偏多」票（打分 ≥1）记进信号台账，按打分分桶统计
+     * 5 日内最高点成功率 —— 回答「打分达到多少才算值得买入」。
+     * 回避段（<0）不记，避免台账爆量；每日最多 200 只（按打分降序）。
+     */
+    private fun syncLedger(rows: List<UniRow>) {
+        if (!isAdded) return
+        val ctx = requireContext()
+        val items = rows.filter { it.score >= 1 }
+            .sortedByDescending { it.score }
+            .take(200)
+            .filter { it.price > 0 }
+            .map {
+                PickSignalLedger.Item(
+                    code = it.code, name = it.name, entry = it.price,
+                    score = it.score.toDouble(), tag = "短线"
+                )
+            }
+        viewLifecycleOwner.lifecycleScope.launch {
+            PickSignalLedger.syncAndReport(
+                ctx, PickSignalLedger.SRC_FACTOR, items, horizon = 5, tv = statsTv,
+                bands = PickSignalLedger.bands(listOf(8.0, 6.0, 4.0, 2.0)),
+                needScore = true, title = "因子打分成功率"
+            )
+        }
+    }
+
+    /**
+     * 2026-10-31 用户需求：整页卡片化 —— 与 ETF 页（[EtfHoldingsFragment.fundCard]）同观感：
+     * `#0E1116` 卡片 + 标题 13f `#FFB74D` + 10f 数据行。用于因子页各段与单票画像。
+     */
+    private fun cardView(title: String): LinearLayout {
+        val ctx = requireContext()
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#0E1116"))
+                cornerRadius = dp(10).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6); bottomMargin = dp(6) }
+        }
+        card.addView(TextView(ctx).apply {
+            text = title
+            textSize = 13f
+            setTextColor(Color.parseColor("#FFB74D"))
+            setPadding(0, 0, 0, dp(4))
+        })
+        return card
+    }
+
+    /** 分段分隔行（高息页同观感：细边框 + 高亮文字，不加 ▶/▼ 三角）。保留给未卡片化处。 */
     private fun dividerRow(text: String): View {
         val ctx = requireContext()
         return TextView(ctx).apply {
@@ -565,13 +801,16 @@ private data class FactorPack(
     private fun render(pack: FactorPack) {
         val ctx = requireContext()
         tableHost.removeAllViews()
+        if (::mbSwitch.isInitialized) mbSwitch.visibility = View.GONE   // 单票画像不受「仅主板」影响
         val rows = pack.rows
         statusTv.text = "${pack.code} 因子画像（%d 个因子，分位=近250日百分位）".format(rows.size)
 
-        // ── ① 基本行情（表头 + 一行数据）──
+        // ── ① 基本行情（表头 + 一行数据）── 卡片化（2026-10-31）
         val headCols = listOf("名称", "代码", "现价", "MA5", "MA10", "MA60", "高息", "周期")
         val headW = intArrayOf(52, 52, 50, 44, 44, 44, 50, 58)
-        val head = QuantUiKit.table(ctx, p, headCols, headW, tableHost)
+        val c1 = cardView("📊 基本行情")
+        tableHost.addView(c1)
+        val head = QuantUiKit.table(ctx, p, headCols, headW, c1)
         val yieldTxt = pack.yieldPct?.let { "%.2f%%".format(it) } ?: "—"
         head.addView(QuantUiKit.row(
             ctx, p,
@@ -592,10 +831,12 @@ private data class FactorPack(
             }
         ))
 
-        // ── ② 因子明细：因子 | 当前 | 分位 | 参数 | 备注 ──
+        // ── ② 因子明细：因子 | 当前 | 分位 | 参数 | 备注 ── 卡片化（2026-10-31）
         val cols = listOf("因子", "当前", "分位", "参数", "备注")
         val widths = intArrayOf(64, 64, 44, 130, 118)
-        val table = QuantUiKit.table(ctx, p, cols, widths, tableHost)
+        val c2 = cardView("🧮 因子明细（%d 个）".format(rows.size))
+        tableHost.addView(c2)
+        val table = QuantUiKit.table(ctx, p, cols, widths, c2)
         var score = 0
         for ((f, cur, pct) in rows) {
             val (s, note) = judge(f, pct)
@@ -627,8 +868,10 @@ private data class FactorPack(
             score <= -2 -> "回避 · 等企稳（$score）"
             else -> "观望（$score）"
         }
-        tableHost.addView(TextView(ctx).apply {
-            text = "📌 综合打分 $score → $verdict\n" +
+        val c3 = cardView("📌 综合打分")
+        tableHost.addView(c3)
+        c3.addView(TextView(ctx).apply {
+            text = "综合打分 $score → $verdict\n" +
                 "极端维度：强 ${if (strong.isEmpty()) "无" else strong.joinToString("/")}" +
                 " ｜ 弱 ${if (weak.isEmpty()) "无" else weak.joinToString("/")}\n" +
                 "备注 = 该因子当前分位的定性判读（+1 利多 / 0 中性 / -1 利空）；" +

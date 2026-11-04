@@ -237,6 +237,7 @@ class QuantWorkbenchFragment : Fragment() {
         val showDividend = mode == 10          // 2026-10-27 高息页（对齐 exe；10-29 由「股息」更名）
         val showFactor = mode == 11            // 2026-10-28 因子画像页（对齐 exe「🧪 因子」）
         val showTech = mode == 12              // 2026-10-30 技术指标页（6 信号 x 20 分打分，移植 maosheng）
+        if (showSelect) ensureSelectPager()   // 2026-11-05：首次进选股页时才建三周期 pager
         periodTabLayout.visibility = if (showSelect) View.VISIBLE else View.GONE
         periodPager.visibility = if (showSelect) View.VISIBLE else View.GONE
         tradeOpsContainer.visibility = if (showTrade) View.VISIBLE else View.GONE
@@ -2030,10 +2031,10 @@ class QuantWorkbenchFragment : Fragment() {
             tabMode = TabLayout.MODE_FIXED
         }
         rootLayout.addView(periodTabLayout)
-        periodPager = ViewPager2(requireContext()).apply {
-            adapter = PeriodTabAdapter(this@QuantWorkbenchFragment)
-            offscreenPageLimit = 4
-        }
+        // 2026-11-05：adapter 延后到「真正进入选股页」再设（见 ensureSelectPager）。
+        // 雷达页以 initial_mode=8 打开工作台时不再顺带构建三周期选股页 —— 那是几秒级重活，
+        // 会与抄底扫描抢 DB，导致「先只看到控制条、几秒后才出内容」。
+        periodPager = ViewPager2(requireContext()).apply { offscreenPageLimit = 4 }
         rootLayout.addView(periodPager, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
@@ -2128,6 +2129,22 @@ class QuantWorkbenchFragment : Fragment() {
         // 初始仅 选股(mode 0) 显示；其余随 setViewMode 显隐
         listOf(tradeParamsBar, unwindParamsBar, backtestParamsBar, dipParamsBar, signalParamsBar)
             .forEach { it.visibility = View.GONE }
+        // 2026-11-05：初始视图由调用方指定（雷达页传 8=抄底，直接跳过选股页构建）
+        val initialMode = arguments?.getInt("initial_mode", 0) ?: 0
+        if (initialMode == 0) ensureSelectPager()
+        setViewMode(initialMode)
+    }
+
+    /**
+     * 2026-11-05：选股页（三周期 ViewPager）**惰性构建**。
+     *
+     * 以前在 buildUI 里无条件 `adapter = PeriodTabAdapter(...)`，ViewPager2 会立刻创建
+     * f0/f1/f2 三个周期页并各自跑选股刷新 —— 抄底/因子等页从雷达进来时白等这几秒。
+     * 现在只有用户真正切到「选股」（mode 0）才建 adapter 与 TabLayoutMediator。
+     */
+    private fun ensureSelectPager() {
+        if (periodPager.adapter != null) return
+        periodPager.adapter = PeriodTabAdapter(this)
         TabLayoutMediator(periodTabLayout, periodPager) { tab, position ->
             tab.text = when (position) {
                 0 -> getString(com.chin.stockanalysis.R.string.tab_short)
@@ -2565,16 +2582,19 @@ class QuantWorkbenchFragment : Fragment() {
     fun handleExternalCommand(action: String, period: Int?, op: String?) {
         when (action) {
             "EXECUTE_SIMULATE_TRADE" -> {
+                ensureSelectPager()                  // 2026-11-05：pager 惰性构建，指令进来先建
                 periodPager.setCurrentItem(1, true)  // 中线
                 runOnPeriodTab(1, "simulate")
             }
             "RUN_PIPELINE" -> {
+                ensureSelectPager()
                 periodPager.setCurrentItem(0, true)  // 短线
                 runOnPeriodTab(0, "pipeline")
             }
             "SWITCH_PERIOD_TAB" -> {
                 val p = period ?: 0
                 if (p !in 0..2) return
+                ensureSelectPager()
                 periodPager.setCurrentItem(p, true)
                 runOnPeriodTab(p, op ?: "refresh")
             }
