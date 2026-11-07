@@ -182,7 +182,7 @@
       <config>
         <!-- 2026-09-19 实验优化（_bypass_lab.py）：距60日高过近=追高，实验高位组 T+3 胜率仅 17% -->
         <param name="maxPos60" value="-8" />
-        <param name="maxHoldings" value="5" />
+        <param name="maxHoldings" value="6" />
         <param name="orderType" value="MidTermQuant" />
         <param name="totalCapRatio" value="40" />
         <param name="singlePositionRatio" value="10" />
@@ -198,7 +198,7 @@
     <!-- 中线独有：交易动作 Layer 9（并行） -->
     <Node id="n_swap" name="腾龙换鸟" module="swap_weak">
       <config>
-        <param name="maxHoldings" value="5" />
+        <param name="maxHoldings" value="6" />
       </config>
     </Node>
       <Node id="n_channel_weave" name="上升通道破位/织布机过滤" module="channel_weave_filter">

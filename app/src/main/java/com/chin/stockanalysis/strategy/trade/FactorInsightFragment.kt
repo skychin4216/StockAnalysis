@@ -22,6 +22,7 @@ import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * 工作台「🧪 因子」页（mode 11）—— 2026-10-28，对齐 exe「🧪 因子」。
@@ -49,6 +50,10 @@ class FactorInsightFragment : Fragment() {
     // 2026-10-29：全池打分结果缓存 —— 切页回来不重复扫 700 只（1 小时内复用）
     private var uniCache: List<UniRow>? = null
     private var uniCacheAt = 0L
+    // 2026-11-05：扫描进度（边扫边出表用）
+    private var uniTotal = 0
+    /** 盘缓存的数据日期（首帧展示它，明确告诉用户"这是缓存，正在刷新"）。 */
+    private var uniCacheDate = ""
 
     // 2026-10-30 用户口径：全池综合打分表加「仅主板」开关，且**默认打开**
     // （排除创业板 sz300/sz301、科创板 sh688、北交所 bj）。缓存里存全量，切换只重渲染。
@@ -113,27 +118,46 @@ private data class FactorPack(
         val preset = arguments?.getString(ARG_CODE).orEmpty()
         val embedded = preset.isNotBlank()
         p = if (embedded) QuantUiKit.LIGHT else QuantUiKit.DARK
-        rootScroll = ScrollView(ctx).apply {
-            // 2026-11-04 修「顶栏像悬在页面中间」：根高原为 WRAP_CONTENT，挂进宿主
-            // 「0 高 + weight=1」容器后高度完全由内容决定 → 内容少时整页只剩顶栏。
+        // ═══════════════════════════════════════════════════════════════════════
+        // 2026-11-05 三次返工（用户口径：**照「指标」页实现**）——
+        //   「指标」页（TechIndicatorQuantFragment）结构逐层是：
+        //      root(LinearLayout MATCH×MATCH, 不透明底色)
+        //        └ ScrollView(MATCH×MATCH, 不设 fillViewport)
+        //            └ column(WRAP)：configBox(控制条 + 状态行 + 说明) + bodyBox(结果表)
+        //   它切页时不闪，因为**根 View 是整屏不透明容器**，控制条永远贴顶，
+        //   也不存在「先铺占位行、再被真表替换」的两段式。
+        //   因子页原来是「直接把 ScrollView 当根返回 + 先塞 ⏳ 占位」，切页瞬间会看到
+        //   「屏幕中间只剩一行 仅主板/日期/刷新」的中间态。现改成与指标页同构。
+        // ═══════════════════════════════════════════════════════════════════════
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(if (embedded) Color.TRANSPARENT else Color.parseColor(p.bg))
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
             )
-            setBackgroundColor(if (embedded) Color.TRANSPARENT else Color.parseColor(p.bg))
-            isFillViewport = true
         }
+        rootScroll = ScrollView(ctx).apply { isFillViewport = false }
+        // configBox = 控制条 + 状态行（对应指标页的 configBox）
         inner = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            if (embedded) setPadding(0, 0, 0, 0) else setPadding(dp(10), dp(10), dp(10), dp(24))
+            if (embedded) setPadding(0, 0, 0, 0) else setPadding(dp(10), dp(6), dp(10), dp(4))
         }
-        rootScroll.addView(inner)
+        val column = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(inner, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+        rootScroll.addView(column, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        root.addView(rootScroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT
+        ))
 
-        codeEdt = EditText(ctx).apply {
-            hint = "代码/名称"
-            textSize = 13f
+        codeEdt = com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
+            .searchEditText(ctx, "代码/名称/拼音 · 模糊搜索", 13f).apply {
             inputType = InputType.TYPE_CLASS_TEXT
-            setSingleLine()
             // 2026-10-30 用户口径：输入框缩短，给右侧「↩︎ + 仅主板」腾位置
+            // 2026-11-06：颜色改由公共构造器统一 —— 原裸 EditText 在黑底上继承黑字，完全看不清
             layoutParams = LinearLayout.LayoutParams(dp(128), ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         if (!embedded) buildTopBars(ctx)
@@ -156,14 +180,19 @@ private data class FactorPack(
         inner.addView(statsTv)
 
         // 2026-10-30：「仅主板」开关已并入上方输入行（↩︎ 右侧），不再单独占一行。
-        tableHost = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        inner.addView(tableHost)
-        // 2026-11-05 用户反馈「进来先只有顶栏的 刷新/仅主板、中间空几秒」：
-        // 与「指标」页 renderIdleHint() 同范式 —— **同步先铺一块占位骨架**，
-        // 扫描完成由 renderUniverse() 里的 tableHost.removeAllViews() 自动替换。
+        // tableHost（= 指标页的 bodyBox）挂在 column 里，和控制条分区，互不挤压。
+        tableHost = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            if (!embedded) setPadding(dp(10), 0, dp(10), dp(10))
+        }
+        column.addView(tableHost, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+        // 2026-11-05 三改：**不再铺整块占位骨架**（那正是「中间一行刷新」的来源）。
+        // 与指标页一致 —— 状态只写在状态行，表格区由 renderUniverse() 一次性填。
         tableHost.addView(QuantUiKit.note(
-            ctx, p, "⏳ 正在扫描全池日线…（本机 daily_snapshot 离线计算，约 2~5 秒）",
-            textSize = 11f, colorHex = p.subText
+            ctx, p, "全池扫描中…（本机 daily_snapshot 离线计算，约 2~5 秒；有盘缓存则先出上次结果）",
+            textSize = 10.5f, colorHex = p.subText
         ))
 
         if (!embedded) {
@@ -186,11 +215,27 @@ private data class FactorPack(
                 rootScroll.post { if (isAdded && view != null) calc() }
             }
         } else {
-            // 2026-10-29 用户需求：不输代码时，搜索框下方默认出「全池综合打分」三段表
-            // （>0 偏多 / =0 中性 / <0 回避，段间加分隔行）；输入代码后仍是单票画像。
-            rootScroll.post { if (isAdded && view != null) scanUniverse() }
+            // 2026-11-05 用户反馈「刚打开还有问题，过一会才正常」—— 根因不是布局，而是**每次都全池重扫**：
+            // AmbushFragment.select() 切页时会 remove 旧 Fragment 再新建本页，`uniCache`（内存）随实例丢失，
+            // 于是每次进页都要扫 700 只（2~5s，机型慢更久），期间只有占位行。
+            // 抄底页之所以"正常"，是因为它**先读盘缓存**（dip_universe_cache.json）秒出。
+            // 这里照抄同一范式：先读上次落盘结果秒出 → 再后台重扫刷新（quiet，不覆盖已显示的表格）。
+            rootScroll.post {
+                if (!isAdded || view == null) return@post
+                val cached = readUniCache()
+                if (cached != null && cached.isNotEmpty()) {
+                    uniCache = cached
+                    uniCacheAt = System.currentTimeMillis()
+                    renderUniverse(cached)
+                    // 明确标注这是缓存 + 正在刷新，避免用户把"昨天的收盘价"当成算错
+                    statusTv.text = "缓存 " + uniCacheDate.ifBlank { "上次" } + "·后台刷新中… ｜ " + statusTv.text
+                    scanUniverse(quiet = true)
+                } else {
+                    scanUniverse()
+                }
+            }
         }
-        return rootScroll
+        return root
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -201,13 +246,47 @@ private data class FactorPack(
     // ═══════════════════════════════════════════════════════════
 
     private fun buildTopBars(ctx: android.content.Context) {
-        // 2026-11-04：行1 改用公共构造器 QuantUiKit.topBar（五页统一，禁止各页复制）
-        val tb = QuantUiKit.topBar(ctx, onlyMain = onlyMain, labelColor = p.subText,
-            onOnlyMain = { c -> onlyMain = c; uniCache?.let { renderUniverse(it) } },
-            onRefresh = { if (mode == 1) { uniCache = null; scanUniverse() } else calc() })
-        mbSwitch = tb.mainSwitch
-        ctrlDateTv = tb.dateView
-        inner.addView(tb.root)
+        // ── 行1：仅主板 | 日期 | spacer | 刷新 ──
+        // 2026-11-05 用户口径：**逐行照抄 ETF 页（EtfHoldingsFragment）的手写控制条，不再调用
+        // QuantUiKit.topBar**。ETF 页不出问题的真正原因不是"长得对"，而是它压根没用公共 topBar：
+        // topBar 返回的 root 自带 layoutParams（MATCH_PARENT×WRAP 之外的语义），在
+        // ScrollView(isFillViewport=true) 的测量里会被量成整页高（实测 h≈1599px），
+        // 把下面的 tab 行 / 表格全挤成 0 高 —— 只抄外观、却仍调 topBar 就会复现该 bug。
+        // 结论已写进 .codebuddy/skills/apk-ui-style/SKILL.md「照抄 ETF 页」一节。
+        val ctrl = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(6))
+        }
+        mbSwitch = Switch(ctx).apply {
+            text = "仅主板"; textSize = 11f; isChecked = onlyMain
+            setTextColor(Color.parseColor(p.subText))
+            setOnCheckedChangeListener { _, c -> onlyMain = c; uniCache?.let { renderUniverse(it) } }
+        }
+        ctrl.addView(mbSwitch)
+        ctrlDateTv = TextView(ctx).apply {
+            text = todayLabel(); textSize = 11f
+            setTextColor(Color.parseColor(p.subText))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { leftMargin = dp(8) }
+        }
+        ctrl.addView(ctrlDateTv)
+        ctrl.addView(View(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        ctrl.addView(TextView(ctx).apply {
+            text = "刷新"; textSize = 13f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(dp(14), dp(3), dp(14), dp(3)); isClickable = true
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#1565C0")); cornerRadius = dp(8).toFloat()
+            }
+            setOnClickListener {
+                if (mode == 1) { uniCache = null; scanUniverse() } else calc()
+            }
+        })
+        inner.addView(ctrl, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
 
         // ── 行2：持仓成分 | 全池打分 | 搜索（2026-11-01 统一为 ETF 页口径）──
         // 用户口径：去掉「单票因子」入口；默认就是全池打分。
@@ -232,29 +311,12 @@ private data class FactorPack(
         inner.addView(tabRow)
         updateTabs()
 
-        // ── 行3：搜索条（默认隐藏）──
-        searchBar = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            visibility = View.GONE; setPadding(0, 0, 0, dp(6))
-        }
-        // 输入框拉满剩余宽度（原来是 128dp 固定宽，放进搜索行会显小）
-        searchBar.addView(codeEdt, LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-        ))
-        searchBar.addView(Button(ctx).apply {
-            text = "↩︎"; textSize = 15f
-            setTextColor(Color.parseColor(p.accent))
-            minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
-            setPadding(dp(6), dp(2), dp(2), dp(2)); background = null
-            setOnClickListener { submitSearch() }
-        })
+        // ── 行3：搜索条（默认隐藏）：与 ETF 页逐字一致的统一搜索框 ──
+        searchBar = com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.wrapSearchBar(
+            ctx, codeEdt,
+            onSubmit = { submitSearch() }
+        )
         inner.addView(searchBar)
-        codeEdt.imeOptions = EditorInfo.IME_ACTION_SEARCH
-        codeEdt.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
-                submitSearch(); true
-            } else false
-        }
     }
 
     /** 胶囊按钮（刷新 / 搜索），只包住文字。 */
@@ -480,20 +542,23 @@ private data class FactorPack(
      * 与 PC 选股同一宇宙），没有该文件时退回「最新交易日有日线的全部票」。
      * 触发：进页自动跑一次；用户在搜索框输入代码后走 [calc] 单票画像（不冲突）。
      */
-    private fun scanUniverse() {
+    private fun scanUniverse(quiet: Boolean = false) {
         val cached = uniCache
-        if (cached != null && System.currentTimeMillis() - uniCacheAt < 3600_000L) {
+        if (!quiet && cached != null && System.currentTimeMillis() - uniCacheAt < 3600_000L) {
             renderUniverse(cached)      // 1 小时内复用，避免每次切页都扫 700 只
             return
         }
         val appCtx = requireContext().applicationContext
-        statusTv.text = "全池扫描中…（本机日线全样本）"
+        // quiet = 已经用盘缓存把表格画出来了，这时不要去改状态行/打断用户阅读
+        if (!quiet) statusTv.text = "全池扫描中…（本机日线全样本）"
         viewLifecycleOwner.lifecycleScope.launch {
             val res = withContext(Dispatchers.IO) {
                 try {
                     val dao = StockDatabase.getInstance(appCtx).dailySnapshotDao()
-                    val date = dao.getAvailableDates(1).firstOrNull() ?: return@withContext null
-                    var codes = dao.getStockCodesByDate(date).toMutableList()
+                    // 取本机 daily_snapshot 全部有数据的代码（等价于 PC 推的 kline_universe.txt 全样本宇宙）。
+                    // 不依赖「最新一个交易日」的单日代码表——非交易日 / 部分同步时单日可能只有 1 只，
+                    // 会误报「扫到 1 只代码但日线不足」。kline_universe.txt 若存在且更大则优先用它。
+                    var codes = dao.getAllCodes().toMutableList()
                     runCatching {
                         val f = java.io.File(appCtx.filesDir, "kline_universe.txt")
                         if (f.exists()) {
@@ -503,36 +568,46 @@ private data class FactorPack(
                     }
                     if (codes.isEmpty()) return@withContext null
                     val total = codes.size
+                    uniTotal = total
                     val out = ArrayList<UniRow>()
                     var i = 0
                     for (raw in codes) {
                         i++
-                        if (i % 50 == 0) {
-                            val p2 = i
-                            withContext(Dispatchers.Main) {
-                                if (isAdded) statusTv.text = "全池扫描中… $p2/$total"
-                            }
-                        }
                         val code = fullCode(raw)
                         val bars = runCatching { dao.getByCode(code, 320) }.getOrDefault(emptyList())
                             .sortedBy { it.date }
-                        val rows = factorRows(bars) ?: continue
-                        var sc = 0
-                        for ((f, _, pct) in rows) sc += judge(f, pct).first
-                        val cl = bars.map { it.close.toDouble() }
-                        val hi = bars.map { it.high.toDouble() }
-                        val lo = bars.map { it.low.toDouble() }
-                        out.add(
-                            UniRow(
-                                code = code,
-                                name = bars.lastOrNull()?.name?.ifBlank { code } ?: code,
-                                price = cl.lastOrNull() ?: 0.0,
-                                mom20 = lastOr0(mom(cl, 20)),
-                                dist60 = lastOr0(distHigh(cl, hi, 60)),
-                                amp20v = lastOr0(amp20(hi, lo, cl)),
-                                score = sc
+                        val rows = factorRows(bars)
+                        if (rows != null) {
+                            var sc = 0
+                            for ((f, _, pct) in rows) sc += judge(f, pct).first
+                            val cl = bars.map { it.close.toDouble() }
+                            val hi = bars.map { it.high.toDouble() }
+                            val lo = bars.map { it.low.toDouble() }
+                            out.add(
+                                UniRow(
+                                    code = code,
+                                    name = bars.lastOrNull()?.name?.ifBlank { code } ?: code,
+                                    price = cl.lastOrNull() ?: 0.0,
+                                    mom20 = lastOr0(mom(cl, 20)),
+                                    dist60 = lastOr0(distHigh(cl, hi, 60)),
+                                    amp20v = lastOr0(amp20(hi, lo, cl)),
+                                    score = sc
+                                )
                             )
-                        )
+                        }
+                        // 2026-11-05：**边扫边出表** —— 每 80 只把已有结果先渲染一次。
+                        // 原来只在全部扫完才 removeAllViews 替换占位，首屏要空等 2~5s（慢机更久），
+                        // 用户看到的就是"刚打开有问题、过一会才正常"。现在 0.3~1s 内就有内容，
+                        // 之后每轮在原有表格上递增（partial=true 不写台账、不改统计）。
+                        if (i % 80 == 0) {
+                            if (!quiet) {
+                                val snap = out.toList()
+                                val p2 = i
+                                withContext(Dispatchers.Main) {
+                                    if (isAdded) renderUniverse(snap, partial = true, scanned = p2)
+                                }
+                            }
+                        }
                     }
                     out
                 } catch (e: Exception) {
@@ -542,12 +617,108 @@ private data class FactorPack(
             }
             if (!isAdded) return@launch
             if (res == null) {
-                statusTv.text = "全池扫描失败：本机还没有日线数据（先做一次数据同步）"
+                if (!quiet) {
+                    // 2026-11-05：以前这里只改状态行就 return，占位那句「⏳ 正在扫描全池日线…」会**永远留着**，
+                    // 看起来像卡死。现在把占位替换成明确的失败原因。
+                    statusTv.text = "全池扫描失败：本机没有可用日线"
+                    tableHost.removeAllViews()
+                    tableHost.addView(
+                        QuantUiKit.note(
+                            requireContext(), p,
+                            "⚠ 取不到本机日线数据（daily_snapshot 为空）。\n" +
+                                "请先在「数据同步」里同步一次日线，或等 PC 端把 kline_universe.txt + 日线种子推到手机。",
+                            textSize = 11f, colorHex = p.bad
+                        )
+                    )
+                }
                 return@launch
             }
+            if (res.isEmpty()) {
+                if (!quiet) {
+                    statusTv.text = "扫描完成，但没有一只票满足条件"
+                    tableHost.removeAllViews()
+                    tableHost.addView(
+                        QuantUiKit.note(
+                            requireContext(), p,
+                            "⚠ 扫到 $uniTotal 只代码，但每只的日线都少于 80 根（因子/分位算不出来）。\n" +
+                                "先把日线同步完整再看（或关掉「仅主板」看全池）。",
+                            textSize = 11f, colorHex = p.warn
+                        )
+                    )
+                }
+                return@launch
+            }
+            // 2026-11-05：留痕，排查"表是空的"时 logcat 里一眼能看到扫了多少 / 有效多少
+            Log.i(TAG, "全池扫描完成: 代码 $uniTotal 只, 有效 ${res.size} 只, 盘缓存已更新")
             uniCache = res
             uniCacheAt = System.currentTimeMillis()
             renderUniverse(res)
+            // 落盘：下次切页先读它秒出（抄底页 dip_universe_cache.json 同范式）
+            if (res.isNotEmpty()) writeUniCache(res)
+        }
+    }
+
+    // ── 全池扫描结果的盘缓存（2026-11-05）──
+    // AmbushFragment 切页会销毁重建本页，内存 uniCache 不保留 → 必须落盘才能"秒出"。
+    private fun uniCacheFile(): File = File(requireContext().applicationContext.filesDir, "factor_universe.json")
+
+    /** 读盘缓存；没有/损坏返回 null。数据字段：code,name,price,mom20,dist60,amp20,score。 */
+    private fun readUniCache(): List<UniRow>? {
+        return try {
+            val f = uniCacheFile()
+            if (!f.exists() || f.length() < 20L) {
+                null
+            } else {
+                val root = org.json.JSONObject(f.readText())
+                uniCacheDate = root.optString("date")
+                val rows = root.optJSONArray("rows")
+                if (rows == null) {
+                    null
+                } else {
+                    val out = ArrayList<UniRow>(rows.length())
+                    for (i in 0 until rows.length()) {
+                        val r = rows.optJSONArray(i) ?: continue
+                        out.add(
+                            UniRow(
+                                code = r.optString(0),
+                                name = r.optString(1),
+                                price = r.optDouble(2, 0.0),
+                                mom20 = r.optDouble(3, 0.0),
+                                dist60 = r.optDouble(4, 0.0),
+                                amp20v = r.optDouble(5, 0.0),
+                                score = r.optInt(6, 0)
+                            )
+                        )
+                    }
+                    out
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "读因子缓存失败: ${e.message}")
+            null
+        }
+    }
+
+    /** 写盘缓存（IO 线程，失败静默）。 */
+    private fun writeUniCache(rows: List<UniRow>) {
+        val appCtx = context?.applicationContext ?: return
+        val f = File(appCtx.filesDir, "factor_universe.json")
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                val arr = org.json.JSONArray()
+                for (r in rows) {
+                    arr.put(
+                        org.json.JSONArray()
+                            .put(r.code).put(r.name).put(r.price).put(r.mom20)
+                            .put(r.dist60).put(r.amp20v).put(r.score)
+                    )
+                }
+                val root = org.json.JSONObject()
+                    .put("date", java.time.LocalDate.now().toString())
+                    .put("at", System.currentTimeMillis())
+                    .put("rows", arr)
+                f.writeText(root.toString())
+            }.onFailure { Log.w(TAG, "写因子缓存失败: ${it.message}") }
         }
     }
 
@@ -558,8 +729,14 @@ private data class FactorPack(
         !(code.startsWith("sz300") || code.startsWith("sz301") ||
             code.startsWith("sh688") || code.startsWith("bj"))
 
-    /** 三段渲染：>0 偏多 / =0 中性 / <0 回避；每段之间插一条分隔行（与高息页同版式）。 */
-    private fun renderUniverse(allRowsIn: List<UniRow>) {
+    /**
+     * 三段渲染：>0 偏多 / =0 中性 / <0 回避；每段之间插一条分隔行（与高息页同版式）。
+     *
+     * @param partial 扫描过程中的中间态渲染（2026-11-05）：只画表、不写台账、不改统计，
+     *                让首屏 0.3~1s 就有内容，而不是空等整池扫完。
+     * @param scanned 已扫描的代码数（partial 时写进状态行）。
+     */
+    private fun renderUniverse(allRowsIn: List<UniRow>, partial: Boolean = false, scanned: Int = 0) {
         // 2026-11-01：持仓成分 = 只过滤展示，打分口径与全池完全一致（不做另一套算法）
         val allRows = if (holdOnly) allRowsIn.filter { holdCodes.contains(it.code) } else allRowsIn
         val ctx = requireContext()
@@ -569,19 +746,24 @@ private data class FactorPack(
         var all = if (onlyMain) allRows.filter { isMainBoard(it.code) } else allRows
         // 2026-10-31：搜索词（🔍搜索）只过滤展示，不影响缓存与统计口径
         if (uniQuery.isNotBlank()) {
-            val q = uniQuery.lowercase()
-            all = all.filter { it.code.lowercase().contains(q) || it.name.contains(uniQuery) }
+            all = com.chin.stockanalysis.util.FuzzySearch.rank(uniQuery, all) {
+                listOf(it.code, it.name)
+            }
         }
         val pos = all.filter { it.score > 0 }.sortedByDescending { it.score }
         val zero = all.filter { it.score == 0 }
         val neg = all.filter { it.score < 0 }.sortedBy { it.score }
         val scope = if (onlyMain) "仅主板 %d 只 ｜ 全池 %d 只" else "全池 %d 只"
-        if (holdOnly && allRows.isEmpty()) {
+        if (partial) {
+            statusTv.text = "⏳ 扫描中… $scanned/$uniTotal 只 ｜ 有效 ${all.size} 只（表格会边扫边增长）"
+        } else if (holdOnly && allRows.isEmpty()) {
             statusTv.text = "持仓成分为空：当前实仓没有落在已扫描样本里（先同步日线，或切「🌐全池打分」）"
         } else {
             val base = if (onlyMain) scope.format(all.size, allRows.size) else scope.format(allRows.size)
             val hold = if (holdOnly) " ｜ 持仓 %d 只".format(allRows.size) else ""
-            statusTv.text = base + hold +
+            // 带上「扫描了多少只」：排查"表是空的"时，一眼分清是没扫到还是被过滤/数据不足
+            val scannedTxt = if (uniTotal > 0) "扫描 %d 只 ｜ ".format(uniTotal) else ""
+            statusTv.text = scannedTxt + base + hold +
                 " ｜ >0：%d ｜ =0：%d ｜ <0：%d".format(pos.size, zero.size, neg.size)
         }
 
@@ -647,7 +829,8 @@ private data class FactorPack(
         section("➖ 综合打分 =0 ｜ 中性（观望）", zero)
         section("⛔ 综合打分 <0 ｜ 回避（不追）", neg)
 
-        syncLedger(all)
+        // 中间态不写台账/不跑成功率统计，否则会把半截名单记进台账、并且反复查库
+        if (!partial) syncLedger(all)
     }
 
     /**
@@ -669,11 +852,17 @@ private data class FactorPack(
                 )
             }
         viewLifecycleOwner.lifecycleScope.launch {
-            PickSignalLedger.syncAndReport(
-                ctx, PickSignalLedger.SRC_FACTOR, items, horizon = 5, tv = statsTv,
-                bands = PickSignalLedger.bands(listOf(8.0, 6.0, 4.0, 2.0)),
-                needScore = true, title = "因子打分成功率"
-            )
+            // 2026-11-05：统计失败不能把整页带崩（协程里抛异常会走默认 handler 直接闪退）
+            runCatching {
+                PickSignalLedger.syncAndReport(
+                    ctx, PickSignalLedger.SRC_FACTOR, items, horizon = 5, tv = statsTv,
+                    bands = PickSignalLedger.bands(listOf(8.0, 6.0, 4.0, 2.0)),
+                    needScore = true, title = "因子打分成功率"
+                )
+            }.onFailure {
+                Log.w(TAG, "打分成功率统计失败: ${it.message}")
+                if (isAdded) statsTv.text = "打分成功率：统计失败（${it.message?.take(40)}）"
+            }
         }
     }
 
@@ -931,6 +1120,12 @@ private data class FactorPack(
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    /** 控制条日期（2026-11-05：手写控制条需要，与抄底/ETF 页同格式 `yyyy-MM-dd E`）。 */
+    private fun todayLabel(): String = try {
+        java.time.LocalDate.now()
+            .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd E", java.util.Locale.CHINA))
+    } catch (_: Exception) { "—" }
 
     companion object {
         private const val TAG = "FactorInsight"

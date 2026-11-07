@@ -14,8 +14,13 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <!-- App 自更新：Android 8.0+ 安装 APK 需要 -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- 2026-11-07：PC 精选/做T 后台悬浮提醒（移植 maosheng 浮窗设计），需用户手动授权 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <application
+        android:name=".StockApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -115,6 +120,27 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- 2026-11-06 P1: 盘段选股守护常驻服务 + 开机自启 -->
+        <service
+            android:name=".daemon.AutoPickForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- 2026-11-07: PC 精选/做T 后台悬浮提醒（仅在用户授权 + 开关开启时启动） -->
+        <service
+            android:name=".service.PickAlertOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <receiver
+            android:name=".daemon.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <!-- adb 广播命令接收器：触发「检查数据新鲜度→下载→同步COS」闭环 -->
         <receiver
             android:name=".cloud.CommandReceiver"

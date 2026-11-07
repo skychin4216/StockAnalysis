@@ -156,10 +156,12 @@ class MainActivity : AppCompatActivity() {
         ApiConfigManager.getInstance(applicationContext)
         // 统一数据源配置
         com.chin.stockanalysis.config.DataConfig.load(applicationContext)
+        // 事件拦截闸（2026-10-31：定增/减持/问询/立案 → 下单前直接拦截）
+        com.chin.stockanalysis.strategy.trade.trading.PlacementGate.init(applicationContext)
         // 数据备份初始化
         initBackupSystem()
         // 统一后台调度器
-        com.chin.stockanalysis.stock.database.AppBackgroundRunner.start(applicationContext, lifecycleScope)
+        com.chin.stockanalysis.stock.database.AppBackgroundRunner.start(applicationContext, com.chin.stockanalysis.daemon.AutoPickDaemon.scope(applicationContext))
         // OS 级兜底：每交易日 11:35/15:05 自动补齐实仓日K（WorkManager，App 后台/被杀也会到点执行）
         com.chin.stockanalysis.sync.RealPositionDailySyncScheduler.schedule(applicationContext)
         // logcat 自动落盘（供「上传今日数据」同步日志到 COS）
@@ -320,11 +322,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** App 进入后台时自动备份 */
+    /** App 回到前台：清扫 Provider + 收起后台悬浮提醒（maosheng 浮窗同款前后台语义）。 */
     override fun onStart() {
         super.onStart()
         // App 回到前台时清扫过期 AI Provider 占用（应对系统冻结导致的释放遗漏）
         com.chin.stockanalysis.ai.AiProviderPool.sweepExpired()
+        com.chin.stockanalysis.service.PickAlertOverlayService.stop(this)
     }
 
     override fun onResume() {
@@ -340,6 +343,8 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             BackupManager.backupNow(this@MainActivity)
         }
+        // 2026-11-07：退到后台才挂浮窗（授权 + 开关自检在 start() 内，未开启不会启动）。
+        com.chin.stockanalysis.service.PickAlertOverlayService.start(this)
     }
 
     private fun migrateLegacyConversations() {

@@ -32,6 +32,17 @@ import com.chin.stockanalysis.stock.StockService
 import com.chin.stockanalysis.stock.data.StockDataSourceFactory
 import com.chin.stockanalysis.strategy.HoldingPeriod
 import com.chin.stockanalysis.update.AppUpdateManager
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.widget.Button
+import android.widget.ScrollView
+import android.widget.Switch
+import com.chin.stockanalysis.daemon.AutoPickDaemon
+import com.chin.stockanalysis.daemon.AutoPickRhythm
+import com.chin.stockanalysis.stock.database.AutoPickScheduler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 class SettingsFragment : Fragment() {
@@ -71,6 +82,7 @@ class SettingsFragment : Fragment() {
         setupAppUpdate()
         setupCloudSync()
         setupAgent2Explain()
+        setupDaemonControls()
     }
 
     /** 绑定做T 微信通知 & 自动执行 配置（Phase 11，可折叠） */
@@ -167,6 +179,13 @@ class SettingsFragment : Fragment() {
                         Log.i("SettingsFragment", "静默自动拉取 PC 拟合参数成功")
                     }
                     .onFailure { Log.w("SettingsFragment", "静默自动拉取参数失败: ${it.message}") }
+                // 2026-10-31：顺带静默刷新「事件拦截表」（定增/减持/问询/立案），
+                // 让 PlacementGate 始终用最新规则拦单；失败不影响参数拉取。
+                try {
+                    mgr.downloadPlacement(cfg) { }
+                } catch (e: Exception) {
+                    Log.w("SettingsFragment", "静默拉取事件拦截表失败: ${e.message}")
+                }
             } catch (e: Exception) {
                 Log.w("SettingsFragment", "静默自动拉取参数异常: ${e.message}")
             }
@@ -483,5 +502,101 @@ class SettingsFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    /** P1：后台守护开关 / 运行状态（程序化挂载，避免改动 XML 布局）。 */
+    private fun setupDaemonControls() {
+        val ctx = requireContext()
+        val scroll = binding.root as? ScrollView ?: return
+        val box = scroll.getChildAt(0) as? LinearLayout ?: return
+        if (box.findViewWithTag<View>("daemon_panel") != null) return
+
+        val panel = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            tag = "daemon_panel"
+            setPadding(0, 0, 0, 12)
+        }
+        panel.addView(TextView(ctx).apply {
+            text = "⚙ 后台盘段守护（PC 守护等价物）"
+            textSize = 13f
+            setTextColor(Color.rgb(0x1B, 0x5E, 0x20))
+        })
+        val status = TextView(ctx).apply { textSize = 11f; setTextColor(Color.GRAY) }
+        fun refresh() { status.text = AutoPickRhythm.status(ctx) }
+        refresh()
+
+        fun sw(label: String, checked: Boolean, onChange: (Boolean) -> Unit): Switch =
+            Switch(ctx).apply {
+                text = label
+                textSize = 12f
+                isChecked = checked
+                setPadding(0, 4, 0, 4)
+                setOnCheckedChangeListener { _, v -> onChange(v); refresh() }
+            }
+        panel.addView(sw("后台自动选股（前台服务 + 开机自启）", AutoPickDaemon.isEnabled(ctx)) { v ->
+            AutoPickDaemon.setEnabled(ctx, v)
+        })
+        panel.addView(sw("PC 主算优先（断网才本地兜底）", AutoPickDaemon.isFollowPcEnabled(ctx)) { v ->
+            AutoPickDaemon.setFollowPcEnabled(ctx, v)
+        })
+        panel.addView(sw("自动做T / 自动买新（虚拟盘）", AutoPickDaemon.isAutoTradeEnabled(ctx)) { v ->
+            AutoPickDaemon.setAutoTradeEnabled(ctx, v)
+        })
+        // 2026-11-07：参考 origin/maosheng 的悬浮预警设计，退到后台显示 PC 精选/做T。
+        panel.addView(sw("后台悬浮提醒（PC 精选 / 做T）",
+            com.chin.stockanalysis.service.PickAlertStore.isEnabled(ctx)) { v ->
+            com.chin.stockanalysis.service.PickAlertStore.setEnabled(ctx, v)
+            if (!v) com.chin.stockanalysis.service.PickAlertOverlayService.stop(ctx)
+        })
+
+        fun btn(label: String, onClick: () -> Unit): Button = Button(ctx).apply {
+            text = label
+            textSize = 11f
+            isAllCaps = false
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(10, 4, 10, 4)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            setOnClickListener { onClick() }
+        }
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        val intervalBtn = btn("轮间隔 " + (AutoPickDaemon.intervalMs(ctx) / 60000L) + " 分钟") {}
+        intervalBtn.setOnClickListener {
+            val cur = (AutoPickDaemon.intervalMs(ctx) / 60000L).toInt()
+            val next = when (cur) { 5 -> 10; 10 -> 15; 15 -> 30; else -> 5 }
+            AutoPickDaemon.setIntervalMinutes(ctx, next)
+            intervalBtn.text = "轮间隔 " + next + " 分钟"
+            refresh()
+        }
+        row.addView(intervalBtn)
+        row.addView(btn("忽略电池优化") {
+            runCatching {
+                val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                i.data = Uri.parse("package:" + ctx.packageName)
+                startActivity(i)
+            }
+        })
+        row.addView(btn("悬浮窗授权") {
+            runCatching {
+                val i = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + ctx.packageName))
+                startActivity(i)
+            }
+        })
+        row.addView(btn("立即跑一轮") {
+            lifecycleScope.launch(Dispatchers.IO) {
+                val n = AutoPickScheduler.triggerRound(ctx)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(ctx, "本轮候选 " + n + " 只", Toast.LENGTH_SHORT).show()
+                    refresh()
+                }
+            }
+        })
+        panel.addView(row)
+        panel.addView(status)
+        box.addView(panel, 1)
     }
 }

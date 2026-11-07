@@ -41,10 +41,10 @@ class AutoTradePortfolioEngine(private val context: Context) {
         /** 单只持仓市值占比上限 */
         const val MAX_SINGLE_POSITION_RATIO = 0.20
 
-        /** 统一持仓数量上限 */
-        const val MAX_HOLDINGS = 5
+        /** 统一持仓数量上限（2026-11-03 用户口径：股票 1~5 + 基金 1~2 → 综合 6 只） */
+        const val MAX_HOLDINGS = 6
 
-        /** 单次建仓数量上限（2026-09-17 用户需求：最终可买入票 3 → 至多 5 只） */
+        /** 单次建仓数量上限（2026-11-03：股票 1~5 只，不再 4 只） */
         const val MAX_OPEN_PER_ROUND = 5
 
         /** 选股池上限 */

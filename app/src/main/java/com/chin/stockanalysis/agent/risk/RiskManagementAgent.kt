@@ -433,6 +433,8 @@ class PortfolioRiskScanTool(private val ctx: Context) : AgentTool {
 
         return buildString {
             appendLine("【持仓风险扫描】共 ${positions.size} 只")
+            appendLine("完整字段（入选时间/成本/周期/PE静/PB/入选理由）见 PC 复盘包 → 远程下载 push_latest.json 的「持仓风险扫描」表")
+            appendLine("本表为 APK 本地实时浮盈扫描，不是 PC 端选股；PE/PB 与入选理由以 PC 结构化表为准。")
             appendLine()
 
             for ((period, posList) in byPeriod) {

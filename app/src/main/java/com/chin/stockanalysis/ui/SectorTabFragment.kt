@@ -3,6 +3,7 @@ package com.chin.stockanalysis.ui
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -21,6 +22,13 @@ import kotlinx.coroutines.*
  *
  * 数据来源：EastMoneyHotSectorSource 全局预计算缓存（零等待）
  * 刷新间隔：每 10 分钟（跟随后台调度器的排序节奏）
+ *
+ * 2026-10-31 布局重设计（用户：右侧空白太多）：
+ *   - 原 TableLayout + isStretchAllColumns 均分 5 列，列宽不受内容控制、右侧留白大；
+ *     改为 LinearLayout 行 + 权重列（板块 2.70 / 涨跌 1.15 / 热度 0.80 / 主力 1.35 / 领涨 1.85），
+ *     整行恒等于屏宽，数字列右对齐（数字右缘对齐后不再出现"中间飘数字、两侧空"）。
+ *   - 表头移出 ScrollView 固定在顶部（原来随列表一起滚走）。
+ *   - 页面左右留 12dp 呼吸边，行内上下 10dp，行间 1dp 分隔，隔行浅底。
  */
 class SectorTabFragment : Fragment() {
     companion object {
@@ -28,10 +36,24 @@ class SectorTabFragment : Fragment() {
         fun newInstance(type: Int): SectorTabFragment = SectorTabFragment().also {
             it.arguments = Bundle().apply { putInt(ARG_TYPE, type) }
         }
+
+        /** 列权重（合计 7.85）：板块 / 涨跌 / 热度 / 主力 / 领涨 */
+        private val W = floatArrayOf(2.70f, 1.15f, 0.80f, 1.35f, 1.85f)
+        private val HEAD = arrayOf("板块", "涨跌", "热度", "主力", "领涨")
+
+        private val C_UP = Color.parseColor("#E53935")
+        private val C_DOWN = Color.parseColor("#43A047")
+        private val C_NAME = Color.parseColor("#1A1A2E")
+        private val C_HEAT = Color.parseColor("#E65100")
+        private val C_LEADER = Color.parseColor("#5A6270")
+        private val C_HEAD_TX = Color.parseColor("#8A8F99")
+        private val C_HEAD_BG = Color.parseColor("#F7F8FC")
+        private val C_ALT = Color.parseColor("#FAFBFE")
+        private val C_LINE = Color.parseColor("#EFF1F6")
     }
 
     private var refreshJob: Job? = null
-    private lateinit var grid: TableLayout
+    private lateinit var listBox: LinearLayout
     private var sectorType: Int = 2
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,27 +61,42 @@ class SectorTabFragment : Fragment() {
         sectorType = arguments?.getInt(ARG_TYPE) ?: 2
     }
 
+    private fun dp(v: Int) = (v * resources.displayMetrics.density + 0.5f).toInt()
+
     override fun onCreateView(inflater: LayoutInflater, c: ViewGroup?, b: Bundle?): View {
         val root = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.WHITE)
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
         }
-        grid = TableLayout(requireContext()).apply {
-            isStretchAllColumns = true; setPadding(4, 2, 4, 80)
+
+        // ── 固定表头（不随列表滚动）──
+        val headWrap = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(C_HEAD_BG)
+            setPadding(dp(12), 0, dp(12), 0)
+        }
+        headWrap.addView(buildHeadRow())
+        headWrap.addView(divider(Color.parseColor("#E6E8EF")))
+        root.addView(headWrap)
+
+        // ── 列表 ──
+        listBox = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, dp(12), dp(28))
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
         }
-        val sv = ScrollView(requireContext()).apply {
-            addView(grid)
+        root.addView(ScrollView(requireContext()).apply {
+            isVerticalScrollBarEnabled = false
+            addView(listBox)
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f)
-        }
-        root.addView(sv)
+        })
         startRefresh()
         return root
     }
 
     private fun startRefresh() {
         refreshJob = lifecycleScope.launch {
-            // 先检查全局缓存（MainActivity 启动时已触发 pool scheduler）
             val immediateData = when (sectorType) {
                 1 -> EastMoneyHotSectorSource.indexSectors
                 2 -> EastMoneyHotSectorSource.industrySectors
@@ -69,11 +106,9 @@ class SectorTabFragment : Fragment() {
             if (immediateData.isNotEmpty()) {
                 updateGrid(immediateData)
             } else {
-                // 等 2 秒让 pool scheduler 完成首次拉取
                 delay(2_000L)
                 if (isActive) refreshFromCache()
             }
-            // 5 秒后再重试一次（确保数据正确）
             delay(5_000L)
             if (isActive) refreshFromCache()
             while (isActive) {
@@ -84,33 +119,27 @@ class SectorTabFragment : Fragment() {
     }
 
     private fun refreshFromCache() {
-        // 1. 优先使用全局缓存
         val live = when (sectorType) {
             1 -> EastMoneyHotSectorSource.indexSectors
             2 -> EastMoneyHotSectorSource.industrySectors
             3 -> EastMoneyHotSectorSource.conceptSectors
             else -> emptyList()
         }
-        // ★ 2026-09-21 修复「未开盘时热门行情全是 0」：
-        // 非交易时段东财仍会返回板块条目，但 f3(涨跌幅)/f62(主力净流入)/f8(换手)
-        // 全部归零，且 optDouble 默认值即 0 → 看起来像"数据有了但其实全是 0"。
-        // 这里判定"整屏都是 0"时**不采纳**，继续走历史兜底（上一交易日数据）。
+        // 非交易时段东财返回的 f3/f62/f8 全为 0，整屏"有数据但全是 0"不采纳，走历史兜底
         if (live.isNotEmpty() && !isAllZero(live)) { updateGrid(live); return }
 
-        // 2. 全局缓存为空/全 0 → 直接 API 获取
         lifecycleScope.launch(Dispatchers.IO) {
             val direct = EastMoneyHotSectorSource().fetchSectorsByTypeDirect(sectorType, 20)
             if (direct.isNotEmpty() && !isAllZero(direct)) {
                 lifecycleScope.launch(Dispatchers.Main) { updateGrid(direct) }
                 return@launch
             }
-            // 3. API 也失败/全 0 → 历史 DB（上一交易日）
             loadFromHistoryOnly()
         }
     }
 
     /** 整屏数据是否"全为 0"（非交易时段的特征）：涨跌幅、主力净流入、换手三者皆 0。 */
-    private fun isAllZero(list: List<com.chin.stockanalysis.stock.data.sources.EastMoneyHotSectorSource.HotSector>): Boolean {
+    private fun isAllZero(list: List<EastMoneyHotSectorSource.HotSector>): Boolean {
         if (list.isEmpty()) return true
         return list.all {
             kotlin.math.abs(it.changePercent) < 1e-6 &&
@@ -141,45 +170,89 @@ class SectorTabFragment : Fragment() {
                 }
             }
         } catch (_: Exception) {}
-        // 历史 DB 也没有 → 显示"加载中"，等 pool scheduler 完成后会自动刷新
         lifecycleScope.launch(Dispatchers.Main) {
-            if (grid.childCount == 0) {
-                grid.removeAllViews()
-                grid.addView(TableRow(requireContext()).apply {
-                    addView(TextView(requireContext()).apply { text = "⏳ 加载中..."; textSize = 12f; setTextColor(Color.parseColor("#AAAAAA")); setPadding(8, 16, 8, 8) })
-                })
-            }
+            if (listBox.childCount == 0) showHint("⏳ 加载中...")
         }
     }
 
     override fun onDestroyView() { super.onDestroyView(); refreshJob?.cancel() }
 
+    // ======================== 渲染 ========================
+
     private fun updateGrid(sectors: List<EastMoneyHotSectorSource.HotSector>) {
-        grid.removeAllViews()
-        if (sectors.isEmpty()) {
-            val er = TableRow(requireContext()); er.addView(TextView(requireContext()).apply { text="暂无数据"; textSize=12f; setTextColor(Color.GRAY); setPadding(8,8,8,8) }); grid.addView(er)
-            return
+        if (!isAdded) return
+        listBox.removeAllViews()
+        if (sectors.isEmpty()) { showHint("暂无数据"); return }
+        sectors.forEachIndexed { i, s ->
+            listBox.addView(createSectorRow(s, i % 2 == 1))
+            if (i < sectors.size - 1) listBox.addView(divider(C_LINE))
         }
-        // 表头
-        val hr = TableRow(requireContext()).apply { setBackgroundColor(Color.parseColor("#F0F0F5")) }
-        for (h in listOf("板块", "涨跌", "热度", "主力流入", "领涨")) hr.addView(TextView(requireContext()).apply { text=h; textSize=10f; setTextColor(Color.parseColor("#888888")); setTypeface(null, Typeface.BOLD); gravity=Gravity.CENTER; setPadding(4,6,4,6) })
-        grid.addView(hr)
-        for (s in sectors) grid.addView(createSectorRow(s))
     }
 
-    private fun createSectorRow(s: EastMoneyHotSectorSource.HotSector): TableRow {
-        val ctx = requireContext()
-        val row = TableRow(ctx).apply { setBackgroundColor(Color.WHITE); setPadding(0,0,0,2)
-            setOnClickListener { val d = SectorDetailFragment.newInstance(s.name, s.code); activity?.supportFragmentManager?.beginTransaction()?.replace(android.R.id.content, d)?.addToBackStack(null)?.commit() }
+    private fun showHint(msg: String) {
+        listBox.removeAllViews()
+        listBox.addView(TextView(requireContext()).apply {
+            text = msg; textSize = 12f; setTextColor(Color.parseColor("#AAAAAA"))
+            setPadding(dp(2), dp(20), dp(2), dp(8))
+        })
+    }
+
+    private fun buildHeadRow(): LinearLayout {
+        val row = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, dp(8))
         }
-        row.addView(TextView(ctx).apply { text=s.name; textSize=12f; setTextColor(Color.parseColor("#222222")); setTypeface(null,Typeface.BOLD); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; setPadding(6,8,2,8) })
-        val sign=if(s.changePercent>=0)"+" else ""
-        row.addView(TextView(ctx).apply { text="$sign${"%.2f".format(s.changePercent)}%"; textSize=12f; setTypeface(null,Typeface.BOLD); setTextColor(if(s.changePercent>=0)Color.parseColor("#E53935") else Color.parseColor("#43A047")); gravity=Gravity.CENTER; setPadding(2,8,2,8) })
-        row.addView(TextView(ctx).apply { text="${"%.0f".format(s.hotScore)}"; textSize=11f; setTextColor(Color.parseColor("#E65100")); gravity=Gravity.CENTER; setPadding(2,8,2,8) })
-        val inflow=s.mainNetInflow; val isign=if(inflow>=0)"+" else ""
-        row.addView(TextView(ctx).apply { text="${isign}${"%.1f".format(inflow)}亿"; textSize=10f; setTextColor(if(inflow>=0)Color.parseColor("#E53935") else Color.parseColor("#43A047")); gravity=Gravity.CENTER; setPadding(2,8,2,8) })
-        row.addView(TextView(ctx).apply { text=if(s.top1StockName.isNotEmpty())s.top1StockName else "-"; textSize=10f; setTextColor(Color.parseColor("#888888")); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(2,8,4,8) })
+        for (i in HEAD.indices) {
+            row.addView(cell(HEAD[i], 10f, C_HEAD_TX, true,
+                if (i == 0) Gravity.START else Gravity.END, W[i]))
+        }
         return row
     }
 
+    private fun cell(text: String, size: Float, color: Int, bold: Boolean, align: Int, weight: Float): TextView =
+        TextView(requireContext()).apply {
+            this.text = text
+            textSize = size
+            setTextColor(color)
+            if (bold) setTypeface(null, Typeface.BOLD)
+            gravity = align or Gravity.CENTER_VERTICAL
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, weight)
+        }
+
+    private fun divider(color: Int) = View(requireContext()).apply {
+        setBackgroundColor(color)
+        layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 1)
+    }
+
+    private fun createSectorRow(s: EastMoneyHotSectorSource.HotSector, alt: Boolean): LinearLayout {
+        val row = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(10), 0, dp(10))
+            if (alt) setBackgroundColor(C_ALT)
+            setOnClickListener {
+                val d = SectorDetailFragment.newInstance(s.name, s.code)
+                activity?.supportFragmentManager?.beginTransaction()
+                    ?.replace(android.R.id.content, d)?.addToBackStack(null)?.commit()
+            }
+        }
+        row.addView(cell(s.name, 12f, C_NAME, true, Gravity.START, W[0]))
+
+        val cSign = if (s.changePercent >= 0) "+" else ""
+        row.addView(cell("$cSign${"%.2f".format(s.changePercent)}%", 12f,
+            if (s.changePercent >= 0) C_UP else C_DOWN, true, Gravity.END, W[1]))
+
+        row.addView(cell("%.0f".format(s.hotScore), 11f, C_HEAT, false, Gravity.END, W[2]))
+
+        val fSign = if (s.mainNetInflow >= 0) "+" else ""
+        row.addView(cell("$fSign${"%.1f".format(s.mainNetInflow)}亿", 11f,
+            if (s.mainNetInflow >= 0) C_UP else C_DOWN, false, Gravity.END, W[3]))
+
+        row.addView(cell(if (s.top1StockName.isNotBlank()) s.top1StockName else "—",
+            10f, C_LEADER, false, Gravity.END, W[4]))
+        return row
+    }
 }

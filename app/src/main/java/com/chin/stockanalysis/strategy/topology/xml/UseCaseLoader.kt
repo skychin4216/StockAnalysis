@@ -114,6 +114,71 @@ object UseCaseLoader {
      * @param onNodeProgress 节点执行进度回调（可选），参数为 (pipelineName, nodeName)，供 UI 实时显示
      * @return [MultiPipelineResult] 包含所有 Pipeline 的结果
      */
+    // ════════════════════════════════════════════════════
+    // 四相链别名（2026-11-01，与 PC `usecase_screen.py` 同口径）
+    // ════════════════════════════════════════════════════
+
+    /** 旧的「周期」id → 四相 period 键（结构同一套 5 层 XML，只有档位不同）。 */
+    private val PHASE_PERIOD_OF = mapOf(
+        "short_term_period" to "short",
+        "mid_term_period" to "mid",
+        "long_term_period" to "long",
+        "short_term" to "short", "mid_term" to "mid", "long_term" to "long",
+        "short" to "short", "mid" to "mid", "long" to "long"
+    )
+
+    @Volatile
+    private var stakeDay: String = ""
+
+    @Volatile
+    private var stakeValue: String = "oscillation"
+
+    /** 当日大盘三态 → stake（口径 = `_market_env.state3`，PhaseAlgo 一比一镜像）。 */
+    private suspend fun resolveStake(): String = withContext(Dispatchers.IO) {
+        val today = java.time.LocalDate.now().toString()
+        if (stakeDay == today) return@withContext stakeValue
+        val v = try {
+            val dao = com.chin.stockanalysis.stock.database.StockDatabase
+                .getInstance(appContext).dailySnapshotDao()
+            var bars = com.chin.stockanalysis.strategy.topology.nodes.PhaseAlgo
+                .barsOf(dao.getByCode("sh000001", 120))
+            if (bars.size < 60) {
+                bars = com.chin.stockanalysis.strategy.topology.nodes.PhaseAlgo
+                    .barsOf(dao.getByCode("sh000300", 120))
+            }
+            if (bars.size < 60) {
+                "oscillation"
+            } else {
+                when (com.chin.stockanalysis.strategy.topology.nodes.PhaseAlgo.state3(bars).label) {
+                    "强势" -> "bullish"
+                    "跌透" -> "bearish"
+                    else -> "oscillation"
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "四相 stake 判定失败，按震荡处理: ${e.message}")
+            "oscillation"
+        }
+        stakeDay = today
+        stakeValue = v
+        v
+    }
+
+    /** 2026-11-04 用户口径（定稿）：**只有长线走四相**，短线/中线继续三态链。
+     *  依据：长线四相净值 1.06 vs 三态 0.61（三态长线 18 年负收益）；短线三态 4.27 vs 四相 2.85。
+     *  原全局开关 prefs `strategy.phase_chain` 与选股页胶囊已删除，这里不再读 prefs。 */
+    private val PHASE_ONLY_PERIODS = setOf("long")
+
+    /** 长线 id 换成 phase_long_{stake}；短线/中线/非周期 id 原样返回。 */
+    private suspend fun resolvePhaseId(useCaseId: String): String {
+        val period = PHASE_PERIOD_OF[useCaseId] ?: return useCaseId
+        if (period !in PHASE_ONLY_PERIODS) return useCaseId
+        val stake = resolveStake()
+        val id = "phase_${period}_$stake"
+        if (id != useCaseId) Log.i(TAG, "长线→四相: $useCaseId → $id（stake=$stake）")
+        return id
+    }
+
     suspend fun run(
         useCaseId: String,
         tradeDate: String,
@@ -133,8 +198,13 @@ object UseCaseLoader {
         }
 
         return withContext(Dispatchers.IO) {
+            // 0. 四相链别名（2026-11-01）：旧三周期 id → phase_{period}_{stake}。
+            //    结构由 period 定（5 层 XML 唯一），stake 由当日大盘三态定。
+            //    XML 缺失时自动回退旧 id，避免「换链换到一股不选」。
+            val resolvedId = resolvePhaseId(useCaseId)
             // 1. 加载 UseCase XML
-            val useCaseConfig = PipelineXmlParser.loadUseCaseFromAssets(appContext, "usecases/${useCaseId}_usecase.xml")
+            val useCaseConfig = PipelineXmlParser.loadUseCaseFromAssets(appContext, "usecases/${resolvedId}_usecase.xml")
+                ?: PipelineXmlParser.loadUseCaseFromAssets(appContext, "usecases/${useCaseId}_usecase.xml")
                 ?: return@withContext MultiPipelineResult(
                     useCaseId = useCaseId, success = false, pipelineResults = emptyMap(),
                     totalElapsedMs = 0,
@@ -676,7 +746,14 @@ object UseCaseLoader {
             orderType = config["orderType"] ?: "Screening",
             maxHoldings = config["maxHoldings"]?.toIntOrNull() ?: 0,
             maxSignalsPerStrategy = config["maxSignalsPerStrategy"]?.toIntOrNull() ?: 15,
-            saveAsAiOnly = config["saveAsAiOnly"]?.toBooleanStrictOrNull() ?: false
+            saveAsAiOnly = config["saveAsAiOnly"]?.toBooleanStrictOrNull() ?: false,
+            // 2026-11-01 四相链：period 决定 PERIOD_TUNE/PERIOD_DEF 档位，
+            // stake 决定 A 相仓位上限（空 = 用实测 state3）。此前这两个键被丢弃 →
+            // APK 上三周期共用一套参数，与 PC 分叉。
+            period = config["period"] ?: "",
+            stake = config["stake"] ?: "",
+            // 2026-11-01 四相闸门模式：stock/etf/dividend/dip（ETF/高息/抄底链共用同一份判定）
+            gateMode = config["gateMode"] ?: ""
         )
     }
 

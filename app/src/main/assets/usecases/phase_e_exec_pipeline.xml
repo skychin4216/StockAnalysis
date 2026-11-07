@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  E 相 · 执行（2026-11-01）
+
+  输入：stage_outputs["n_veto"]（D 相保留的候选）
+  输出：ctx.orders（买入订单）+ 各 Tab 发布物
+
+  **这一层不选股**，但必须独立成层：三态把 swap_weak 挂在 generate_orders
+  后面继续删票，回溯时分不清是「选股规则」还是「执行规则」砍的。
+  分层后这里就是全链唯一的执行期删票点（n_swap），一眼可辨。
+
+    n_orders     候选 -> 买入订单（含趋势/形态/口诀三重拦截 + 机构保送）
+    n_merge_pos  与现有持仓/已挂单合并去重
+    n_swap       腾龙换鸟（弱票换强票，唯一执行期删票）
+    n_publish    跨 Tab 发布
+-->
+<DagPipeline id="phase_e_exec" name="E相·执行"
+             description="订单生成 -> 持仓合并 -> 换股 -> 发布（唯一执行期删票点）">
+  <NodeList>
+    <Node id="n_orders" name="E相·买入订单生成" module="generate_orders">
+      <config>
+        <param name="sourceNode" value="n_veto" />
+        <param name="maxHoldings" value="1" />
+        <param name="totalCapRatio" value="25" />
+        <param name="singlePositionRatio" value="6" />
+      </config>
+    </Node>
+
+    <Node id="n_merge_pos" name="E相·持仓合并" module="position_merge" />
+    <Node id="n_swap" name="E相·腾龙换鸟" module="swap_weak" />
+    <Node id="n_publish" name="E相·跨Tab发布" module="crosstab_publish" />
+  </NodeList>
+  <Links>
+    <Link><SourceNodeId>n_orders</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_merge_pos</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_merge_pos</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_swap</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_swap</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_publish</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+  </Links>
+</DagPipeline>

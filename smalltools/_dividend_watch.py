@@ -242,42 +242,42 @@ def stale_days(snaps):
 
 # ── 打分 ──────────────────────────────────────────────────────────────
 def score_row(div_yield, pos, dist, div_years):
-    """0~100：股息率 35 + 位置 40 + 深跌 15 + 分红稳定 10。"""
+    """0~100，5 维（2026-11-08 起加「银行利息对比」第 5 维，与 APK 同步）：
+        ① 股息率(绝对) 25      —— ≥8% 满分
+        ② 银行利息对比(超额) 15 —— max(股息率−银行定存2%,0)/5% 满分，相对无风险收益吸引力
+        ③ 位置 pos60 35        —— 越低(深埋)越好
+        ④ 距52周高(深跌) 15    —— 越远越好
+        ⑤ 分红连续性 10        —— 连续年数/10
+    """
     s = 0.0
-    if div_yield >= 6:
-        s += 35
-    elif div_yield >= 5:
-        s += 30
-    elif div_yield >= 4:
-        s += 24
-    elif div_yield >= 3:
-        s += 15
-    elif div_yield >= 2:
-        s += 6
-    if pos is not None:
+    y = max(div_yield, 0.0)
+    s += min(y / 8.0, 1.0) * 25.0                       # ① 股息率(绝对)
+    excess = max(y - BANK_DEPOSIT_YIELD, 0.0)
+    s += min(excess / 5.0, 1.0) * 15.0                   # ② 银行利息对比(超额)
+    if pos is not None:                                   # ③ 位置
         if pos <= 0.20:
-            s += 40
+            s += 35.0
         elif pos <= 0.35:
-            s += 33
+            s += 29.0
         elif pos <= 0.45:
-            s += 24
+            s += 21.0
         elif pos <= 0.60:
-            s += 13
+            s += 11.0
         elif pos <= 0.80:
-            s += 5
-    if dist is not None:
+            s += 4.0
+    if dist is not None:                                  # ④ 距52周高(深跌)
         if dist <= -0.40:
-            s += 15
+            s += 15.0
         elif dist <= -0.30:
-            s += 11
+            s += 11.0
         elif dist <= -0.20:
-            s += 6
-    if div_years >= 3:
-        s += 10
+            s += 6.0
+    if div_years >= 3:                                    # ⑤ 分红连续性
+        s += 10.0
     elif div_years == 2:
-        s += 6
+        s += 6.0
     elif div_years == 1:
-        s += 2
+        s += 2.0
     return round(min(100.0, s), 1)
 
 
@@ -353,8 +353,10 @@ def scan(capital=100000.0, top=20):
         dist = dist_52w(snaps)
         score = score_row(div_yield, pos, dist, years)
         grade = grade_of(score)
-        if div_yield < HIGH_DIV_YIELD and grade in ("S", "A"):
-            grade = "B"        # 未过高息线(5%)不给高等级（位置好也只算参考/机会仓）
+        # 2026-11-08：取消「股息率<5% 一律压 B」硬闸（不能只按股息率定级）；
+        # 评级改由 5 维评分决定，股息率≥5% 仅作「合格高息线」标签。
+        if div_yield < BANK_DEPOSIT_YIELD and grade != "B":
+            grade = "B"
         exp_ret, exp_days = expect_of(pos)
         amount = min(AMOUNT.get(grade, 0.0), capital * 0.15)
         rows.append({
@@ -433,7 +435,7 @@ def to_markdown(res):
                     r["score"], r["grade"], r["suggest_amount"], r["exp_ret_pct"],
                     r["exp_days"], r["state"]))
     L.append("")
-    L.append("> 规则：股息率（近12月已除权分红/现价）× 位置（越低越好）× 深跌 × 分红连续性；"
+    L.append("> 规则（5 维评分，2026-11-08）：股息率(绝对)25 + 相对银行利息的超额收益15 + 位置35 + 距52周高(深跌)15 + 分红连续性10；"
              "已排除 ST 与股息率<%g%%。预期收益为 `_dividend_cycle_bt` 的历史中位近似，非承诺。"
         % MIN_DIV_YIELD)
     return "\n".join(L)

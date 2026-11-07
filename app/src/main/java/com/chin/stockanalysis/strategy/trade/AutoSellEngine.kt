@@ -6,6 +6,7 @@ import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.stock.data.StockDataSourceFactory
 import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
 import com.chin.stockanalysis.strategy.Strategy
+import com.chin.stockanalysis.strategy.trade.trading.PositionSync
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -441,6 +442,8 @@ class AutoSellEngine(private val context: Context) {
                     db.strategyTradeOrderDao().updateSellInfo(
                         id = dec.order.id, status = "SOLD", sellPrice = dec.currentPrice,
                         sellTime = "$today 15:00", profitPct = dec.profitPct)
+                    // 2026-10-31 用户口径：成交即回写 real_positions（无开关，全自动）
+                    PositionSync.applySell(context, dec.order.stockCode, dec.order.quantity, dec.currentPrice)
                 } else {
                     val soldQuantity = (dec.order.quantity * dec.sellRatio).toInt().coerceAtLeast(1)
                     db.strategyTradeOrderDao().updateQuantity(dec.order.id, dec.order.quantity - soldQuantity)
@@ -457,6 +460,7 @@ class AutoSellEngine(private val context: Context) {
                         quantity = soldQuantity, orderType = "${dec.order.orderType}_部分卖出",
                         status = "SOLD", reason = dec.reason, scoreAtBuy = dec.order.scoreAtBuy,
                         sellPrice = dec.currentPrice, sellTime = "$today 15:00", profitPct = dec.profitPct))
+                    PositionSync.applySell(context, dec.order.stockCode, soldQuantity, dec.currentPrice)
                 }
                 Log.i(TAG, "💰 卖出: ${dec.order.stockName} [${dec.strategy}] ${dec.reason}")
                 executedCount++

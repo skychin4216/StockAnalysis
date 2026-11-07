@@ -7,16 +7,16 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * ## 📡 雷达 TOP5 —— **APK 本地自算**（2026-11-05 用户要求「apk 端自己也实现自己的雷达算法」）
+ * ## 📡 雷达 TOP10 —— **APK 端实现**（2026-11-05 用户要求「apk 端自己也实现自己的雷达算法」）
  *
  * 与 PC `smalltools/_ambush_rank.py` **同口径**（同样的四路来源、同样的加分表、同样的多路共振 +8），
- * 只是数据全部取自本机，不依赖 PC 推送：
+ * 只是数据全部取自本机文件，不依赖 PC 实时推送：
  *
  * | 来源 | APK 数据 | 加分 |
  * |---|---|---|
  * | 抄底 | `filesDir/dip_universe_cache.json` 的 `groups`（ETF低吸 22 / 埋伏 18 / 连跌·超跌 15 / 主力 15 / 其他 10） | 见左 |
  * | ETF持仓 | `EtfHoldingsStore`（assets 或 PC 推的 `_etf_holdings.json`），`pos60 ≤ -25` 才收；≤-35 加 20，否则 14；≥2 只 ETF 共持再 +6 | 14~26 |
- * | 高息 | `filesDir/dividend_local.json`（本机 `DividendScanner` 自算），S 25 / A 18 / 入场 10，股息率 ≥5% 再 +5 | 10~30 |
+ * | 高息 | `filesDir/dividend_local.json`（本机 `DividendScanner` 计算），S 25 / A 18 / 入场 10，股息率 ≥5% 再 +5 | 10~30 |
  * | ETF低吸 | `filesDir/etf_live_picks.json`（若存在），今日信号 22 / 观察池 10 | 10~22 |
  *
  * 打分：基础 50 + 各路加分 + 多路共振（每多一路 +8），上限 99，取前 N。
@@ -31,12 +31,19 @@ object AmbushRank {
         val price: Double,
         val zone: String,
         val reason: String,
-        val sources: List<String>
+        val sources: List<String>,
+        /** §37 A 软标注：连板提示文案（PC 下发；本机自算为空）。纯展示，不参与打分。 */
+        val limitHint: String = "",
+        /** #5（2026-11-05）：趋势加分（12 趋势多头 / 8 均线向上 / 5 站上MA20），只加不扣。 */
+        val trendBonus: Double = 0.0,
+        val trendLabel: String = ""
     )
 
     private class Acc(val code: String) {
         var name: String = ""
         var price: Double = 0.0
+        var trendBonus: Double = 0.0
+        var trendLabel: String = ""
         val hits = mutableListOf<Triple<String, String, Double>>()
         val sources = mutableListOf<String>()
 
@@ -46,13 +53,50 @@ object AmbushRank {
         }
     }
 
+    /** 裸 6 位补市场前缀（daily_snapshot 的 code 带前缀）。 */
+    private fun fullCode(bare: String): String {
+        if (bare.length != 6 || !bare.all { it.isDigit() }) return bare
+        return (if (bare[0] in "56") "sh" else if (bare[0] in "013") "sz" else "bj") + bare
+    }
+
+    /**
+     * #5 趋势加分（与 PC `_ambush_rank._trend_of` **同口径**）：
+     * MA5>MA10>MA20>MA60 且 MA20 上行 → 12「趋势多头」；MA5>MA20 且 MA20 上行 → 8「均线向上」；
+     * 站上 MA20 且 MA20 上行 → 5。均线没走顺 = 0，**不扣分**（只在雷达排序里加分，不进选股 DAG）。
+     */
+    private fun trendOf(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>): Pair<Double, String> {
+        if (bars.size < 65) return 0.0 to ""
+        val c = bars.sortedBy { it.date }.map { it.close.toDouble() }
+        fun ma(off: Int, n: Int): Double {
+            val end = c.size - off
+            if (end - n < 0) return Double.NaN
+            var s = 0.0
+            for (i in end - n until end) s += c[i]
+            return s / n
+        }
+        val ma5 = ma(0, 5)
+        val ma10 = ma(0, 10)
+        val ma20 = ma(0, 20)
+        val ma60 = ma(0, 60)
+        val prev20 = ma(5, 20)
+        if (ma5.isNaN() || ma10.isNaN() || ma20.isNaN() || ma60.isNaN() || prev20.isNaN()) return 0.0 to ""
+        val up20 = ma20 > prev20
+        val price = c.last()
+        return when {
+            ma5 > ma10 && ma10 > ma20 && ma20 > ma60 && up20 -> 12.0 to "趋势多头"
+            ma5 > ma20 && up20 -> 8.0 to "均线向上"
+            price > ma20 && up20 -> 5.0 to "站上MA20"
+            else -> 0.0 to ""
+        }
+    }
+
     private fun readJson(f: File): JSONObject? = try {
         if (f.exists() && f.length() > 2L) JSONObject(f.readText()) else null
     } catch (_: Exception) {
         null
     }
 
-    suspend fun rank(ctx: Context, top: Int = 5): List<Row> = withContext(Dispatchers.IO) {
+    suspend fun rank(ctx: Context, top: Int = 10): List<Row> = withContext(Dispatchers.IO) {
         val pool = LinkedHashMap<String, Acc>()
 
         fun acc(code: String?): Acc? {
@@ -108,7 +152,7 @@ object AmbushRank {
                 }
             }
 
-        // ── ③ 高息（本机自算优先，退回落盘的 PC 包）──
+        // ── ③ 高息（本机优先，退回落盘的 PC 包）──
         (readJson(File(ctx.filesDir, "dividend_local.json"))
             ?: readJson(File(ctx.filesDir, "dividend_watch.json")))
             ?.optJSONArray("rows")?.let { rows ->
@@ -154,8 +198,26 @@ object AmbushRank {
             }
         }
 
+        // ── ⑤ #5 趋势加分（2026-11-05，本机 daily_snapshot 现算，与 PC `_trend_of` 同口径）──
+        // 只对池内候选算（几十只），不扫全池；顺带补上缺失的现价（本地最新收盘）。
+        val dao = runCatching {
+            com.chin.stockanalysis.stock.database.StockDatabase.getInstance(ctx).dailySnapshotDao()
+        }.getOrNull()
+        if (dao != null) {
+            for ((bare, a) in pool) {
+                val bars = runCatching { dao.getByCode(fullCode(bare), 90) }.getOrDefault(emptyList())
+                if (bars.isEmpty()) continue
+                val (b, label) = trendOf(bars)
+                a.trendBonus = b
+                a.trendLabel = label
+                if (a.price <= 0) {
+                    a.price = bars.maxByOrNull { it.date }?.close?.toDouble() ?: 0.0
+                }
+            }
+        }
+
         pool.values.map { a ->
-            var score = 50.0 + a.hits.sumOf { it.third }
+            var score = 50.0 + a.hits.sumOf { it.third } + a.trendBonus
             val extra = a.sources.size - 1
             if (extra > 0) score += 8.0 * extra
             Row(
@@ -164,8 +226,15 @@ object AmbushRank {
                 score = minOf(score, 99.0),
                 price = a.price,
                 zone = if (a.price > 0) "%.2f~%.2f".format(a.price * 0.98, a.price * 1.02) else "—",
-                reason = a.hits.joinToString(" · ") { "${it.first}(${it.second})" },
-                sources = a.sources
+                reason = buildString {
+                    append(a.hits.joinToString(" · ") { "${it.first}(${it.second})" })
+                    if (a.trendLabel.isNotBlank()) {
+                        append(" · 趋势+%d(%s)".format(a.trendBonus.toInt(), a.trendLabel))
+                    }
+                },
+                sources = a.sources,
+                trendBonus = a.trendBonus,
+                trendLabel = a.trendLabel
             )
         }.sortedWith(
             compareByDescending<Row> { it.score }

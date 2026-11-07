@@ -35,9 +35,8 @@
     <pipeline ref="usecases/mid_term_bullish_pipeline.xml" name="中线·牛市流水线" if="${n_market_direction}.direction == 'BULLISH'" />
     <pipeline ref="usecases/mid_term_oscillation_pipeline.xml" name="中线·震荡流水线" if="${n_market_direction}.direction == 'OSCILLATION'" />
     <pipeline ref="usecases/mid_term_bearish_pipeline.xml" name="中线·熊市流水线" if="${n_market_direction}.direction == 'BEARISH'" />
-    <pipeline ref="usecases/long_term_bullish_pipeline.xml" name="长线·牛市流水线" if="${n_market_direction}.direction == 'BULLISH'" />
-    <pipeline ref="usecases/long_term_oscillation_pipeline.xml" name="长线·震荡流水线" if="${n_market_direction}.direction == 'OSCILLATION'" />
-    <pipeline ref="usecases/long_term_bearish_pipeline.xml" name="长线·熊市流水线" if="${n_market_direction}.direction == 'BEARISH'" />
+    <!-- 2026-11-04 用户口径：长线已整体迁到四相五层链（phase_long_{bullish,oscillation,bearish}），
+         三态长线 pipeline 已删除，此处不再挂长线步骤。三周期闭环 → 短/中两周期闭环。 -->
   </steps>
   <config>
     <param name="orderType" value="ClosedLoopQuant" />

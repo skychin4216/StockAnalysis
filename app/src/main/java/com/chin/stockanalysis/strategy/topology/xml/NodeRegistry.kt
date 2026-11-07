@@ -120,6 +120,69 @@ object NodeRegistry {
                 topN = config["topN"]?.toIntOrNull() ?: 0
             )
         }
+
+        // ══════════ 四相选股链（2026-11-01，PC 侧 assets/usecases/phase_*.xml 的镜像）══════════
+        // 5 个层 pipeline 是两端共用的一份 XML：A 先验 -> B 粗筛 -> C 打分(C1/C2) -> D 否决 -> E 执行。
+        // E 相复用既有 generate_orders/position_merge/swap_weak/crosstab_publish，无需新节点。
+        // 算法单一事实源仍是 smalltools/（_phase_core/_phase_factors/_sector_launch），
+        // Kotlin 侧只在 PhaseAlgo.kt 做一比一镜像 —— 改算法请先改 Python 并跑回测。
+        register("phase_prior") { _, config ->
+            PhasePriorNode(
+                maxBoards = config["maxBoards"]?.toIntOrNull() ?: 12,
+                maxStocks = config["maxStocks"]?.toIntOrNull() ?: 30
+            )
+        }
+        register("phase_screen") { _, config ->
+            PhaseScreenNode(
+                minPrice = config["minPrice"]?.toDoubleOrNull() ?: 2.0,
+                period = config["period"] ?: ""
+            )
+        }
+        register("phase_score") { _, config ->
+            PhaseScoreNode(
+                stage = config["stage"] ?: "all",
+                srcNode = config["srcNode"] ?: "",
+                priorNode = config["priorNode"] ?: "n_prior",
+                useFactors = (config["useFactors"] ?: "true").lowercase() != "false",
+                factorOff = (config["factorOff"] ?: "")
+                    .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet(),
+                wLaunchCfg = config["wLaunch"]?.toDoubleOrNull(),
+                wGspCfg = config["wGsp"]?.toDoubleOrNull(),
+                expScaleCfg = config["expScale"]?.toDoubleOrNull(),
+                launchSignCfg = config["launchSign"]?.toDoubleOrNull(),
+                maxOutCfg = config["maxOut"]?.toIntOrNull(),
+                periodCfg = config["period"] ?: "",
+                minScoreCfg = config["minScore"]?.toDoubleOrNull(),
+                scorePctCfg = config["scorePct"]?.toDoubleOrNull(),
+                useAnalyze = (config["useAnalyze"] ?: "true").lowercase() != "false",
+                momentumW = config["momentumW"]?.toDoubleOrNull() ?: 10.0
+            )
+        }
+        register("phase_veto") { _, config ->
+            PhaseVetoNode(
+                srcNode = config["srcNode"] ?: "n_score2",
+                priorNode = config["priorNode"] ?: "n_prior",
+                dropDowntrend = (config["dropDowntrend"] ?: "true").lowercase() != "false",
+                dropLoneLeader = (config["dropLoneLeader"] ?: "true").lowercase() != "false",
+                dropChannelWeave = (config["dropChannelWeave"] ?: "true").lowercase() != "false",
+                dropChaseLoose = (config["dropChaseLoose"] ?: "true").lowercase() != "false",
+                dropInstitution = (config["dropInstitution"] ?: "true").lowercase() != "false",
+                chasePosCfg = config["chasePos"]?.toDoubleOrNull(),
+                chaseChgCfg = config["chaseChg"]?.toDoubleOrNull(),
+                periodCfg = config["period"] ?: "",
+                // 顶层轮次闸门：大盘 × 科创50 不满足 → 整轮空仓（不是每天都买）
+                gate = (config["gate"] ?: "true").lowercase() != "false"
+            )
+        }
+        // 通用轮次闸门：ETF / 高息 / 抄底 等非四相链复用同一份大盘×科创判定
+        register("phase_gate") { _, config ->
+            PhaseGateNode(
+                priorNode = config["priorNode"] ?: "n_prior",
+                modeCfg = config["mode"] ?: "",
+                dropAll = (config["dropAll"] ?: "true").lowercase() != "false",
+                emptyAsJson = (config["emptyAs"] ?: "").lowercase() == "json"
+            )
+        }
         // 2026-10-30 技术指标多信号打分（6 信号 x 20 分，移植 maosheng 分支 TechSignalEngine）
         // ⚠ 只扫描/展示，不含订单；回测结论见 docs/大盘环境与节日统计手册.md §17
         register("tech_signal_score") { _, config ->
@@ -469,6 +532,15 @@ object NodeRegistry {
         // ══════════ 中线补齐 Node ══════════
 
         register("heat_score") { ctx, _ -> HeatScoreNode() }
+        // §37 B 连板闸门（2026-11-05）：config 必须显式逐个透传，否则 XML 参数在 APK 静默失效。
+        register("streak_gate") { _, config ->
+            StreakGateNode(
+                mode = config["mode"] ?: "on",
+                sourceNode = config["sourceNode"] ?: "n_ai",
+                allowN3 = (config["allowN3"] ?: "true").lowercase() !in listOf("0", "false", "no", "off"),
+                hardFilter = (config["hardFilter"] ?: "true").lowercase() !in listOf("0", "false", "no", "off")
+            )
+        }
         register("generate_orders") { ctx, config ->
             val maxH = config["maxHoldings"]?.toIntOrNull() ?: 5
             val orderType = config["orderType"] ?: "MidTermQuant"
@@ -485,7 +557,11 @@ object NodeRegistry {
                 // 2026-09-19：bypass（可跳过 trend/pattern/idiom 拦截）+ maxPos60（高位追高闸）
                 bypass = (config["bypass"] ?: "").split(",")
                     .map { it.trim().lowercase() }.filter { it.isNotBlank() }.toSet(),
-                maxPos60 = config["maxPos60"]?.toDoubleOrNull()
+                maxPos60 = config["maxPos60"]?.toDoubleOrNull(),
+                // 2026-11-01 四相链：E 相是根节点（无入边），必须按 sourceNode 取上游；
+                // orderType 未显式给出时回落到 usecase 声明（9 个 usecase 各不同）
+                sourceNode = config["sourceNode"] ?: "",
+                orderTypeExplicit = config["orderType"]
             )
         }
         register("position_merge") { ctx, _ -> PositionMergeNode() }
@@ -771,7 +847,7 @@ object NodeRegistry {
         register("signal_un_compute") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SignalUnComputeNode() }
         register("signal_un_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SignalUnOutputNode() }
 
-        // ══════════ 缺口做T信号（tt_gap_pipeline.xml，2026-10-21；exe/apk 共用）═══════════
+        // ══════════ 开盘跳空缺口做T信号（tt_gap_pipeline.xml，2026-10-21；exe/apk 共用）═══════════
         // C(缺口规则 gapTDecision) 为核心 + A(技术面快照) 反向否决，与 PC smalltools/_tt_gap.py 同一公式（回测最优 ENS_CA）。
         // 三节点：载入(复用 signal_load 同口径) → 计算 → 输出(落库 source=TT_GAP)，APK 端可独立生成信号。
         register("tt_gap_load") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.TtGapLoadNode() }

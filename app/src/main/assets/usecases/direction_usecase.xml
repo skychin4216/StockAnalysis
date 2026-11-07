@@ -14,7 +14,8 @@
   <description>个股方向判断→行业季节日历→龙头股跟踪→中线/长线周期流程</description>
   <steps>
     <pipeline ref="usecases/mid_term_pipeline.xml" name="中线DAG(先判方向)" />
-    <pipeline ref="usecases/long_term_pipeline.xml" name="长线DAG(先判方向)" />
+    <!-- 2026-11-04：长线已迁四相五层链（phase_long_{stake}），三态长线 pipeline 已删除 -->
+
   </steps>
   <config>
     <param name="orderType" value="DirectionThenPeriod" />

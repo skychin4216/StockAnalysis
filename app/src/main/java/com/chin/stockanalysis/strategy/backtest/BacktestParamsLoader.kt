@@ -263,6 +263,34 @@ object BacktestParamsLoader {
         return out
     }
 
+    /**
+     * 「指标」页 7 信号权重（2026-11-06）。
+     * 来源 backtest_params.json 的 tech_signal_weights 节，由
+     * smalltools/_tech_signal_weight_fit.py 三段防过拟合回测拟合；
+     * 随每周参数刷新 / APK「下载拟合参数」一起下发，importParams 后内存立即生效。
+     * 未配置返回空 Map → TechSignalEngine 回退等权 20×7。
+     */
+    fun techSignalWeights(context: Context): Map<String, Int> {
+        load(context)
+        val obj = root?.optJSONObject("tech_signal_weights") ?: return emptyMap()
+        val out = LinkedHashMap<String, Int>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            out[k] = obj.optInt(k, 20)
+        }
+        return out
+    }
+
+    /**
+     * 「指标」页**其它可拟合参数**集中通道（用户口径：还有能拟合的也放进来）。
+     * 目前键：max_shown（最多显示 N 只）/ window（回看 K 线根数）/ topk（回测取前 K）。
+     */
+    fun techIntExtra(context: Context, key: String, default: Int): Int {
+        load(context)
+        return root?.optJSONObject("tech_extras")?.optInt(key, default) ?: default
+    }
+
     /** 周期键 → JSON 中文键（与 select_params/sell_rules 保持一致） */
     private fun periodCn(period: String): String = when (period) {
         "short" -> "短线"

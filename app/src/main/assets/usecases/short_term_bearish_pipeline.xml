@@ -144,6 +144,14 @@
     </Node>
 
     
+    <Node id="n_streak_gate" name="连板闸门" module="streak_gate">
+      <config>
+        <param name="mode" value="on" />
+        <param name="sourceNode" value="n_ai" />
+        <param name="allowN3" value="true" />
+        <param name="hardFilter" value="true" />
+      </config>
+    </Node>
     <Node id="n_orders" name="买入订单生成" module="generate_orders">
       <config>
         <!-- 2026-09-19 实验优化（_bypass_lab.py）：距60日高过近=追高，实验高位组 T+3 胜率仅 17% -->
@@ -154,10 +162,16 @@
              「趋势=下跌」一刀切在丢好票（被拦组 fwd5 均值全正，SELL_OFF+深跌 fwd5 +3.60%/胜率57.2%）。
              off=关闭 / report=只记录命中（当前）/ on=真正放行 -->
         <param name="intradayGate" value="report" />
-        <param name="maxHoldings" value="5" />
+        <!-- 2026-11-04：顶背离从「硬否决」降为「扣分不否决」（soft 档）。
+             周度 60 锚点 A/B（smalltools/_state3_ab_bt.py）：空仓 42/60→23/60、每轮 0.68→1.65 只，
+             top-5 5日 +0.06%/51% → +0.52%/54%（短线持 5 日，应看 5 日口径；20日口径略降 3.38→1.71）。
+             中线链不改（20 日持有，硬否决更优）。 -->
+        <param name="vetoTopDiv" value="soft" />
+        <param name="maxHoldings" value="6" />
         <param name="orderType" value="ShortTermQuant" />
         <param name="totalCapRatio" value="25" />
         <param name="singlePositionRatio" value="6" />
+        <param name="sourceNode" value="n_streak_gate" />
       </config>
     </Node>
 
@@ -166,7 +180,7 @@
     <Node id="n_crosstab" name="跨Tab发布" module="crosstab_publish" />
     <Node id="n_swap" name="腾龙换鸟" module="swap_weak">
       <config>
-        <param name="maxHoldings" value="5" />
+        <param name="maxHoldings" value="6" />
       </config>
     </Node>
       <Node id="n_channel_weave" name="上升通道破位/织布机过滤" module="channel_weave_filter">
@@ -378,6 +392,12 @@
     
     <Link>
       <SourceNodeId>n_ai</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_streak_gate</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_streak_gate</SourceNodeId>
       <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_orders</TargetNodeId>
       <TargetPortId>0</TargetPortId>

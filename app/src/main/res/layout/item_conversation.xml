@@ -12,18 +12,18 @@
     android:paddingEnd="16dp"
     android:paddingStart="16dp">
 
-    <!-- 彩色圆形头像 -->
+    <!-- 彩色圆形头像（图标缩小，更精致） -->
     <FrameLayout
         android:id="@+id/ivAvatar"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
-        android:layout_marginEnd="14dp">
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:layout_marginEnd="12dp">
 
         <!-- 彩色圆形背景 (颜色由代码动态设置) -->
         <ImageView
             android:id="@+id/ivAvatarBg"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
             android:src="@drawable/bg_avatar"
             android:contentDescription="头像背景" />
 
@@ -33,7 +33,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:text="💬"
-            android:textSize="18sp" />
+            android:textSize="14sp" />
 
     </FrameLayout>
 

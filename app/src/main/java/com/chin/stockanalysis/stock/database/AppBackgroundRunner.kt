@@ -270,13 +270,24 @@ object AppBackgroundRunner {
         }
     }
 
+    @Volatile
+    private var started = false
+
     fun start(context: Context, scope: CoroutineScope) {
+        if (started) return
+        started = true
         Log.i(TAG, "🚀 启动后台任务")
         EastMoneyHotSectorSource.startPoolScheduler(scope)
         StockDataCenter.init(context.applicationContext, scope)
+        // 事件拦截闸（2026-10-31）：后台跑 pipeline 时也要能读到 filesDir/placement_plan.json
+        try {
+            com.chin.stockanalysis.strategy.trade.trading.PlacementGate.init(context.applicationContext)
+        } catch (e: Exception) {
+            Log.w(TAG, "事件拦截闸初始化失败: ${e.message}")
+        }
         _appScope = scope
 
-        // 启动盘中自动四周期选股（交易时段每 15 分钟一轮，结果仅系统通知栏）
+        // 启动盘中自动四周期选股（交易时段每 10 分钟一轮，结果仅系统通知栏）
         try {
             AutoPickScheduler.start(context.applicationContext, scope)
         } catch (e: Exception) {
@@ -370,6 +381,16 @@ object AppBackgroundRunner {
         scope.launch(Dispatchers.IO) {
             kotlinx.coroutines.delay(20_000) // 等持仓/板块数据就绪
             com.chin.stockanalysis.agent.autoquant.AutoQuantAgentRunner.start(
+                context.applicationContext,
+                scope
+            )
+        }
+
+        // 2026-10-31：全自动做T执行器（无 UI 开关）。收盘复盘参数落库 → 次日按做T区间自动下单
+        // → 成交经 PositionSync 自动回写 real_positions。行情只取实时，取不到就跳过（不回落缓存）。
+        scope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(25_000) // 等持仓/做T计划缓存就绪
+            com.chin.stockanalysis.strategy.trade.trading.AutoTradeExecutor.start(
                 context.applicationContext,
                 scope
             )
@@ -785,34 +806,19 @@ object AppBackgroundRunner {
     }
 
     /**
-     * 保留最近 5 天的 AI 精选记录，超出的迁移到自选股后删除
+     * 保留最近 5 天的 AI 精选记录，超出的**直接清理**。
+     *
+     * ⚠️ 2026-10-31 用户口径修正：**不再把 AI 精选迁移进自选股**。
+     * 自选只应保存「用户自己搜索 / 在 AI 分析里主动查询，且符合买入或基本面好」的票。
+     * 原实现会把选出来的票（含基金）自动塞进自选，导致「股票 → 自选」被污染。
      */
     private suspend fun migrateOldAiPicksToWatchlist(context: Context, db: StockDatabase, today: String) {
         val aiDao = db.aiSelectedStockDao()
         val minDate = java.time.LocalDate.now().minusDays(5).format(DATE_FMT)
-        val allAiStocks = aiDao.getAll()
-        val oldStocks = allAiStocks.filter { it.selectedDate < minDate }
-        if (oldStocks.isEmpty()) return
-
-        Log.i(TAG, "🔄 迁移 ${oldStocks.size} 只超 5 天 AI 精选股到自选股...")
-        val watchlistDao = db.userWatchlistDao()
-        for (stock in oldStocks) {
-            val existing = watchlistDao.getByCode(stock.stockCode)
-            if (existing == null) {
-                watchlistDao.insert(UserWatchlistEntity(
-                    stockCode = stock.stockCode,
-                    stockName = stock.stockName,
-                    source = "ai_${stock.source}",
-                    addedDate = today,
-                    status = "WATCHING",
-                    scoreAtAdd = stock.score
-                ))
-                Log.i(TAG, "  ➕ ${stock.stockName}(${stock.stockCode}) → 自选股")
-            }
-        }
-        // 删除超过 5 天的记录
+        val oldCount = aiDao.getAll().count { it.selectedDate < minDate }
+        if (oldCount <= 0) return
         aiDao.deleteBeforeDate(minDate)
-        Log.i(TAG, "✅ AI 精选迁移完成，保留近 5 天数据")
+        Log.i(TAG, "🧹 清理 $oldCount 只超 5 天 AI 精选（不再自动进自选，用户口径 2026-10-31）")
     }
 
     /**
@@ -830,30 +836,17 @@ object AppBackgroundRunner {
         var buySignals = 0
         for (stock in aiStocks) {
             val snap = snapMap[stock.stockCode] ?: continue
-            val changePct = snap.changePct
-
-            // AI 精选当天涨幅 > 2% → 自动加入自选股并标记为 BOUGHT
-            if (changePct > 2.0) {
-                val watchlistDao = db.userWatchlistDao()
-                val existing = watchlistDao.getByCode(stock.stockCode)
-                if (existing == null) {
-                    watchlistDao.insert(UserWatchlistEntity(
-                        stockCode = stock.stockCode,
-                        stockName = stock.stockName,
-                        source = "ai_${stock.source}",
-                        addedDate = today,
-                        status = "BOUGHT",
-                        buyPrice = snap.close,
-                        buyDate = today,
-                        scoreAtAdd = stock.score
-                    ))
-                    buySignals++
-                    Log.i(TAG, "🤖 AI精选自动买入: ${stock.stockName}(${stock.stockCode})")
-                }
+            // ⚠️ 2026-10-31 用户口径：**不再把 AI 精选当天涨 >2% 的票自动塞进自选**。
+            // 自选 = 用户主动搜索 / AI 分析里自己认定基本面好的票，不是选股结果回收站。
+            // 这里只做统计日志（后续要复盘的「入选后表现」走复盘页 D+1~D+5，不占用自选）。
+            if (snap.changePct > 2.0) {
+                buySignals++
+                Log.i(TAG, "🤖 AI精选当日强势: ${stock.stockName}(${stock.stockCode}) +%.2f%%（不入自选）"
+                    .format(snap.changePct))
             }
         }
         if (buySignals > 0)
-            Log.i(TAG, "📊 AI监控: ${aiStocks.size}只精选 买入${buySignals}")
+            Log.i(TAG, "📊 AI监控: ${aiStocks.size}只精选，当日走强 ${buySignals} 只（均不入自选）")
     }
 
     /** 将策略精选股添加到自选股 */
@@ -989,12 +982,12 @@ object AppBackgroundRunner {
             Log.w(TAG, "做T Pipeline[RealPosition] 失败: ${e.message}")
         }
 
-        // 4.5 缺口做T信号（tt_gap）独立生成并落库（source=TT_GAP），供「信号」视图与通知消费
+        // 4.5 开盘跳空缺口做T信号（tt_gap）独立生成并落库（source=TT_GAP），供「信号」视图与通知消费
         try {
             com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader.run("tt_gap", today)
-            Log.i(TAG, "缺口做T信号(tt_gap) 已生成")
+            Log.i(TAG, "开盘跳空缺口做T信号(tt_gap) 已生成")
         } catch (e: Exception) {
-            Log.w(TAG, "缺口做T信号(tt_gap) 生成失败: ${e.message}")
+            Log.w(TAG, "开盘跳空缺口做T信号(tt_gap) 生成失败: ${e.message}")
         }
 
         // 5. 跟踪已有推荐的价格轨迹（使用 daily snapshot 收盘价）

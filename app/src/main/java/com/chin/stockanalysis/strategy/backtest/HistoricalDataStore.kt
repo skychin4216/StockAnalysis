@@ -190,6 +190,10 @@ interface DailySnapshotDao {
     @Query("SELECT DISTINCT code FROM daily_snapshot WHERE date = :date")
     suspend fun getStockCodesByDate(date: String): List<String>
 
+    /** 取 daily_snapshot 中全部有数据的代码（等价于 PC 推的 kline_universe.txt 全样本宇宙）。 */
+    @Query("SELECT DISTINCT code FROM daily_snapshot")
+    suspend fun getAllCodes(): List<String>
+
     /** Pipeline 回溯用：获取某日之前（含）的数据 */
     @Query("SELECT * FROM daily_snapshot WHERE code = :code AND date <= :beforeDate ORDER BY date DESC LIMIT :limit")
     suspend fun getByCodeBefore(code: String, beforeDate: String, limit: Int = 100): List<DailySnapshotEntity>

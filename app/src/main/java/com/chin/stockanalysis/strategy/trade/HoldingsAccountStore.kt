@@ -91,6 +91,11 @@ object HoldingsAccountStore {
                 .realPositionDao().deleteByAccount(id)
         }
         val list = load(ctx)
+        // 2026-11-06：写墓碑，PC 才能从上传包里知道「ID1/ID2 已被删除」并停止出建议
+        val sp = ctx.getSharedPreferences(PREFS_ACCOUNTS, Context.MODE_PRIVATE)
+        val tombs = (sp.getStringSet("deleted_ids", emptySet()) ?: emptySet()).toMutableSet()
+        tombs.add(id)
+        sp.edit().putStringSet("deleted_ids", tombs).apply()
         list.removeAll { it.id == id }
         save(ctx, list)
         setCapital(ctx, id, 0.0)

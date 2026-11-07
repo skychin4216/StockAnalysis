@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.first
 import kotlin.math.sqrt
 
 /**
- * 缺口做T信号 pipeline（tt_gap，2026-10-21）：C(缺口规则 gapTDecision) 为核心 + A(技术面快照) 反向否决。
+ * 开盘跳空缺口做T信号 pipeline（tt_gap，2026-10-21）：C(缺口规则 gapTDecision) 为核心 + A(技术面快照) 反向否决。
  * 与 PC smalltools/_tt_gap.py::tt_gap_signal 同一公式（回测最优 ENS_CA：胜率78.7% 累计+81.5%）。
  * APK 端独立生成并落库（t_trade_recommendations 表 source="TT_GAP"），解套/做T「信号」视图与通知共用。
  * 同名 private 辅助加 tg 前缀以避免与 SignalNodes.kt 同包冲突。
@@ -167,7 +167,7 @@ class TtGapLoadNode : PipelineNode<Any?, Any?> {
 
 // ── 计算：C(缺口规则)为核心 + A(技术面)反向否决 ──
 class TtGapComputeNode : PipelineNode<Any?, Any?> {
-    override val nodeId = "tt_gap_compute"; override val nodeName = "缺口做T信号(C核心+A否决)"; override val nodeType = NodeType.STRATEGY
+    override val nodeId = "tt_gap_compute"; override val nodeName = "开盘跳空缺口做T信号(C核心+A否决)"; override val nodeType = NodeType.STRATEGY
     override suspend fun execute(context: PipelineContext, input: Any?): Any? {
         val hs = (context.stageOutputs["signal_holdings"] as? List<*>)?.filterIsInstance<SigHolding>() ?: emptyList()
         val rows = hs.map { h ->
@@ -204,7 +204,7 @@ class TtGapComputeNode : PipelineNode<Any?, Any?> {
 
 // ── 输出：写 stageOutputs["tt_gap_lines"] + 落库 t_trade_recommendations(source=TT_GAP) ──
 class TtGapOutputNode : PipelineNode<Any?, Any?> {
-    override val nodeId = "tt_gap_output"; override val nodeName = "缺口做T信号输出"; override val nodeType = NodeType.STRATEGY
+    override val nodeId = "tt_gap_output"; override val nodeName = "开盘跳空缺口做T信号输出"; override val nodeType = NodeType.STRATEGY
     override suspend fun execute(context: PipelineContext, input: Any?): Any? {
         val rows = (context.stageOutputs["tt_gap_rows"] as? List<*>) ?: emptyList<Any>()
         val lines = ArrayList<String>()

@@ -87,8 +87,12 @@ class CloudSyncManager(private val context: Context) {
         val dividendHoldKey: String,
         /** 2026-10-31 事件拦截规则表（PC `_placement_gate.py --upload`，供 PlacementGate 拦定增/减持/问询/立案） */
         val placementKey: String,
-        /** 2026-11-05 📡 雷达 TOP5（PC `_ambush_rank.py --save --upload`，供雷达页「📡雷达TOP5」展示） */
-        val ambushTop5Key: String
+        /** 2026-11-05 📡 雷达 TOP10（PC `_ambush_rank.py --save --upload`，供雷达页「📡雷达TOP10」展示） */
+        val ambushTop5Key: String,
+        /** 2026-11-06 PC 推送结构化表（选股/做T），远程下载后自动出表格+图表 */
+        val pushKey: String = "stockanalysis/quant/push_latest.json",
+        /** 2026-11-07 APK 后台自动选股即时上行，PC 每轮同步进 APK精选台账 */
+        val apkPicksKey: String = "stockanalysis/quant/apk_picks_latest.json"
     )
 
     /** 读取 cloud_sync 配置 */
@@ -121,9 +125,15 @@ class CloudSyncManager(private val context: Context) {
         placementKey = DataConfig.get(
             "cloud_sync.placement_key", "stockanalysis/quant/placement_plan.json"
         ),
-        // 2026-11-05：📡 雷达 TOP5（PC smalltools/_ambush_rank.py --save --upload）
+        // 2026-11-05：📡 雷达 TOP10（PC smalltools/_ambush_rank.py --save --upload）
         ambushTop5Key = DataConfig.get(
             "cloud_sync.ambush_top5_key", "stockanalysis/quant/ambush_top5.json"
+        ),
+        pushKey = DataConfig.get(
+            "cloud_sync.push_key", "stockanalysis/quant/push_latest.json"
+        ),
+        apkPicksKey = DataConfig.get(
+            "cloud_sync.apk_picks_key", "stockanalysis/quant/apk_picks_latest.json"
         )
     )
 
@@ -189,6 +199,7 @@ class CloudSyncManager(private val context: Context) {
         root.put("strategy_trade_backtests", queryBacktests(today))    // 回测 → 对比参数优劣
         root.put("ai_selected_stock", queryAiSelectedStock())          // AI 精选 → 对比 PC 精华池
         root.put("real_positions", queryRealPositions())               // 实仓持仓（必备）
+        root.put("holding_accounts", queryHoldingAccounts())  // 2026-11-06：账户清单+删除墓碑
 
         // ZIP 压缩
         val baos = ByteArrayOutputStream()
@@ -608,6 +619,11 @@ class CloudSyncManager(private val context: Context) {
      * 复盘历史「⟳ 刷新」要展示「APK 自算 + PC 历史推送」，历史包由 PC
      * `_review_bundle.py` 每天归档并合并成近 10 天的 review_history.json。
      */
+    /** 2026-11-06：PC 推送结构化表（选股/做T）→ filesDir/push_latest.json。
+       下载完由 DownloadResultView 自动渲染表格 + JsonChartView 图表。 */
+    suspend fun downloadPushBundle(cfg: CloudConfig): Result<String> =
+        downloadJsonTo(cfg, cfg.pushKey, "push_latest.json", "推送表格")
+
     suspend fun downloadJsonTo(
         cfg: CloudConfig,
         key: String,
@@ -701,6 +717,50 @@ class CloudSyncManager(private val context: Context) {
     ): Result<String> =
         uploadJsonTo(cfg, cfg.dividendApkKey, jsonText, "本机股息结果", onStatus)
 
+    /**
+     * 2026-11-07：APK 后台自动选股 → 固定键 JSON 上行（不走每日 ZIP / 不依赖 COS SDK 初始化）。
+     * PC `cloud_download.sync_apk_picks_latest()` 每轮守护读取后写入 `data/apk_picks/orders.jsonl`。
+     */
+    suspend fun uploadApkPicksLatest(
+        cfg: CloudConfig,
+        jsonText: String
+    ): Result<String> = withContext(Dispatchers.IO) {
+        if (!isConfigured(cfg) || cfg.apkPicksKey.isBlank()) {
+            return@withContext Result.failure(IllegalStateException("云端未配置（bucket/密钥/apk_picks_key 缺失）"))
+        }
+        val key = cfg.apkPicksKey.lstripSlash()
+        val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
+        val url = "https://$host/$key"
+        val now = System.currentTimeMillis() / 1000
+        val headers = mapOf("host" to host, "content-type" to "application/json")
+        return@withContext try {
+            val auth = CosSigner.sign(
+                secretId = cfg.secretId,
+                secretKey = cfg.secretKey,
+                method = "put",
+                uriPathname = "/$key",
+                httpParameters = emptyMap(),
+                httpHeaders = headers,
+                startTime = now,
+                endTime = now + 600
+            )
+            val body: RequestBody = jsonText.toRequestBody("application/json".toMediaType())
+            val request = Request.Builder()
+                .url(url)
+                .put(body)
+                .header("Authorization", auth)
+                .header("Content-Type", "application/json")
+                .build()
+            client.newCall(request).execute().use { resp ->
+                if (resp.isSuccessful) Result.success(key)
+                else Result.failure(RuntimeException(
+                    "APK精选上行失败 HTTP ${resp.code}: ${resp.body?.string().orEmpty()}"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     private fun String.lstripSlash(): String = trimStart('/')
 
     // ═══════════════════════════════════════════════════════════
@@ -761,12 +821,12 @@ class CloudSyncManager(private val context: Context) {
     ): Result<String> =
         downloadJsonTo(cfg, cfg.placementKey, "placement_plan.json", "事件拦截表", onStatus)
 
-    /** 📡 雷达 TOP5（PC `smalltools/_ambush_rank.py --save --upload`）→ filesDir/ambush_top5.json（2026-11-05） */
+    /** 📡 雷达 TOP10（PC `smalltools/_ambush_rank.py --save --upload`）→ filesDir/ambush_top5.json（2026-11-05） */
     suspend fun downloadAmbushTop5(
         cfg: CloudConfig,
         onStatus: (String) -> Unit = {}
     ): Result<String> =
-        downloadJsonTo(cfg, cfg.ambushTop5Key, "ambush_top5.json", "雷达TOP5", onStatus)
+        downloadJsonTo(cfg, cfg.ambushTop5Key, "ambush_top5.json", "雷达TOP10", onStatus)
 
     /** 从 COS 下载工作台统计（workbench_stats.json），落盘并返回 JSON 文本。点4 2026-10-08。 */
     suspend fun downloadWorkbenchStats(cfg: CloudConfig, onStatus: (String) -> Unit = {}): Result<String> =
@@ -1215,6 +1275,21 @@ class CloudSyncManager(private val context: Context) {
                 })
             }
         } catch (e: Exception) { Log.w(TAG, "queryTTradeRecommendations: ${e.message}") }
+        return arr
+    }
+
+    /** 账户清单 + 删除墓碑：PC 据此按 apk精选/pc精选/ID1 分类展示做T建议。 */
+    private fun queryHoldingAccounts(): org.json.JSONArray {
+        val arr = org.json.JSONArray()
+        val alive = com.chin.stockanalysis.strategy.trade.HoldingsAccountStore.load(context)
+        val ids = alive.map { it.id }.toSet()
+        for (x in alive) {
+            arr.put(org.json.JSONObject().put("id", x.id).put("label", x.label).put("deleted", false))
+        }
+        val sp = context.getSharedPreferences("holding_accounts", android.content.Context.MODE_PRIVATE)
+        for (id in (sp.getStringSet("deleted_ids", emptySet()) ?: emptySet())) {
+            if (id !in ids) arr.put(org.json.JSONObject().put("id", id).put("label", "").put("deleted", true))
+        }
         return arr
     }
 

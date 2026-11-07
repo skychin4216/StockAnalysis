@@ -50,6 +50,8 @@
         <param name="hotMode" value="activity" />
         <!-- 只扫「ETF持仓 ∪ 近一年热门板块」池（394只），不扩到全市场增加负担 -->
         <param name="scanPool" value="hot" />
+        <!-- 2026-11-07 右侧结构确认：同 dip_buy_pipeline，仅右侧已启动标的进入观察，左侧剔除禁止抄底 -->
+        <param name="requireRightSide" value="true" />
       </config>
     </Node>
 
@@ -73,6 +75,8 @@
         <param name="orderType" value="ShortTermQuant" />
         <param name="totalCapRatio" value="10" />
         <param name="singlePositionRatio" value="3" />
+        <!-- 2026-11-07 用户口径：深跌抄底同样「仅观察不可交易」，见 dip_buy_pipeline.xml 注释。 -->
+        <param name="observeOnly" value="true" />
       </config>
     </Node>
   </NodeList>

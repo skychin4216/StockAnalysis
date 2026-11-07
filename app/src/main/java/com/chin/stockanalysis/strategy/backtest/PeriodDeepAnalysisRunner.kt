@@ -60,7 +60,21 @@ class PeriodDeepAnalysisRunner {
             best != null -> "WATCH"
             else -> "HOLD"
         }
-        val report = buildReport(stockCode, stockName, items, best, overallScore)
+        // 2026-11-07 体验修复：本机缺日线时 totalChecks=0 → 0/0 会算出「0 分 +
+        // 不建议买入」，用户会误以为选股判断是 0 分。这里明确改成数据缺失提示。
+        val dataMissing = items.all { it.totalChecks <= 0 }
+        val report = if (dataMissing) {
+            buildString {
+                appendLine("🧭 三周期深度分析 · $stockName（${stockCode.takeLast(4)}）")
+                appendLine()
+                appendLine("⚠️ 本机暂无该股日线数据，无法计算三周期适配度。")
+                appendLine("   这不是「0 分 / 不建议买入」，而是数据缺失（如瑞芯微未在日线池内）。")
+                appendLine("   请到「数据」页同步全池日线，或先用实时行情查询该股。")
+                appendLine("⚠️ 本次仅为分析，未生成订单，不构成投资建议")
+            }
+        } else {
+            buildReport(stockCode, stockName, items, best, overallScore)
+        }
         return Result(items, best?.period, overallScore, recommendation, report, System.currentTimeMillis() - t0)
     }
 

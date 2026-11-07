@@ -27,10 +27,19 @@ object AiSelectionQualityGate {
 
     private const val TAG = "AiSelectionQualityGate"
 
-    /** 四周期 useCaseId（一键建仓并行模式的周期专属 pipeline） */
-    private val EXPECTED_PERIODS = setOf(
+    /**
+     * 三周期 useCaseId。
+     * 2026-11-01 四相链切换：id = `phase_{period}_{stake}`，stake（bullish/oscillation/bearish）
+     * 每天按大盘 regime 变，所以按**周期前缀**判是否到齐；旧 `*_period` 仍兼容（回退用）。
+     */
+    private val PERIOD_PREFIXES = listOf("phase_short_", "phase_mid_", "phase_long_")
+    private val LEGACY_PERIODS = setOf(
         "short_term_period", "mid_term_period", "long_term_period"
     )
+
+    /** 该 useCaseId 是否属于「该到齐」的三周期之一 */
+    private fun isPeriodUseCase(id: String): Boolean =
+        id in LEGACY_PERIODS || PERIOD_PREFIXES.any { id.startsWith(it) }
 
     /** 单周期高分即入库的最低分（DAG 综合分达标） */
     private const val GATE_SCORE = 85
@@ -103,7 +112,9 @@ object AiSelectionQualityGate {
         val recordedSources = day.keys
         val start = startMs[date] ?: System.currentTimeMillis()
         val stale = System.currentTimeMillis() - start > STALE_MS
-        val allReady = EXPECTED_PERIODS.all { it in recordedSources }
+        // 四相链 id 每天随 stake 变 → 按周期前缀判到齐；旧 *_period 三件套仍兼容
+        val allReady = PERIOD_PREFIXES.all { p -> recordedSources.any { it.startsWith(p) } } ||
+            LEGACY_PERIODS.all { it in recordedSources }
         return allReady || (stale && recordedSources.isNotEmpty())
     }
 

@@ -58,7 +58,6 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
 
     private companion object {
         const val TAG_DETAIL = "acct_holdings"
-        const val TAG_MANAGE = "acct_manage"
     }
 
     private lateinit var overviewWrap: LinearLayout
@@ -66,10 +65,6 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
     private lateinit var detailWrap: LinearLayout
     private lateinit var detailHost: FrameLayout
     private lateinit var detailTitleTv: TextView
-    /** 当前二级页是否由账户管理页进入（返回时回管理页而非概览） */
-    private var detailFromManage: Boolean = false
-    private lateinit var manageWrap: LinearLayout
-    private lateinit var manageHost: FrameLayout
 
     /** 当前二级页所属账户 id（一级概览时为 null） */
     private var detailAccountId: String? = null
@@ -81,11 +76,6 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
     private lateinit var tabSignalTv: TextView
     private lateinit var signalWrap: LinearLayout
     private lateinit var intradayCard: LinearLayout
-    private lateinit var accountToggle: LinearLayout
-    private lateinit var tabOverview: TextView
-    private lateinit var tabAdd: TextView
-    private lateinit var tabManage: TextView
-    private var accountTab: String = "overview"
     private var currentTabIsSignal: Boolean = false
     /** 仅展示「信号」页（做T/解套 tab 内联切换用，2026-10-21）。true 时 onCreateView 只建 signalWrap 并直接加载信号。 */
     private var signalOnly: Boolean = false
@@ -96,9 +86,6 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
      * - "all"：全部三段（默认，供独立持仓页信号 tab 复用）
      */
     private var signalFilter: String = "all"
-    /** 合并「持仓」页：强制进入指定账户子页（add/manage）并隐藏内部切换条（2026-10-22）。 */
-    private var forcedAccountTab: String? = null
-    private var hideAccountToggleBar: Boolean = false
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val ctx = requireContext()
@@ -127,15 +114,6 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
         tabBar.addView(tabHoldingsTv)
         tabBar.addView(tabSignalTv)
         root.addView(tabBar)
-        // ── 账户概览 / 新增账户 / 账户管理：页内切换条（常驻顶部，做T页隐藏）──
-        accountToggle = buildOverviewToolbar()
-        // 2026-10-22：合并「持仓」页的新增账户/账户管理 Tab 预选子页并隐藏内部切换条
-        forcedAccountTab = arguments?.getString("account_tab")
-        hideAccountToggleBar = arguments?.getBoolean("hide_account_toggle", false) ?: false
-        if (hideAccountToggleBar) accountToggle.visibility = View.GONE
-        root.addView(accountToggle, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { setMargins(dp(8), dp(4), dp(8), dp(2)) })
 
         // ── 一级：账户概览 ──
         overviewWrap = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -181,26 +159,12 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), dp(2), dp(4), dp(6))
+            // 2026-11-01 用户口径：删掉「📊 报告」入口（选股工作台的报告中心，与账户无关）。
+            // 账户维度报告统一走「持仓 → 账户」页工具条的「报告」（按账户分类 + 合计 + 盈亏历史）。
             addView(barButton("📦 持仓管理", "#E65100") { currentDetailFragment()?.openHoldingMenu() })
-            addView(barButton("📊 报告", "#1565C0") { currentDetailFragment()?.openReportForAccount() })
-            // 账户改名 / 总资金 / 删除统一走独立账户管理页（HoldingsAccountManageFragment）
-            addView(barButton("⚙ 账户管理", "#00897B") { openManage(false) })
         })
         detailHost = FrameLayout(ctx).apply { id = View.generateViewId() }
         detailWrap.addView(detailHost, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
-
-        // ── 账户管理页（默认隐藏，独立实现 → HoldingsAccountManageFragment）──
-        manageWrap = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-        }
-        root.addView(manageWrap, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
-        manageHost = FrameLayout(ctx).apply { id = View.generateViewId() }
-        manageWrap.addView(manageHost, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
 
@@ -222,13 +186,11 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
         signalOnly = arguments?.getBoolean("signal_only", false) ?: false
         signalFilter = arguments?.getString("signal_filter", "all") ?: "all"
         if (signalOnly) {
-            // 做T/解套 -> 信号：直接把「账户概览 / 二级持仓 / 账户管理」view 从树中移除（而非仅隐藏），只保留 signalWrap
+            // 做T/解套 -> 信号：直接把「账户概览 / 二级持仓」view 从树中移除（而非仅隐藏），只保留 signalWrap
             root.removeView(overviewWrap)
             root.removeView(detailWrap)
-            root.removeView(manageWrap)
             signalWrap.visibility = View.VISIBLE
             intradayCard.visibility = if (signalFilter == "tt" || signalFilter == "all") View.VISIBLE else View.GONE
-            accountToggle.visibility = View.GONE
             tabBar.visibility = View.GONE
             return root
         }
@@ -241,67 +203,7 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        if (signalOnly) {
-            loadSignals()
-        } else {
-            // 合并「持仓」页新增账户/账户管理 Tab：直接定位到对应子页（不刷新账户概览）
-            val tab = forcedAccountTab
-            if (tab != null && tab != "overview") setAccountTab(tab) else refresh()
-        }
-    }
-
-    /** 账户页顶部页内切换条：账户概览 / ＋ 新增账户 / ⚙ 账户管理（带选中高亮，常驻顶部）。 */
-    private fun buildOverviewToolbar(): LinearLayout {
-        val ctx = requireContext()
-        val bar = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE; cornerRadius = dp(10).toFloat()
-                setColor(Color.parseColor("#EEF1F5"))
-            }
-        }
-        fun mk(t: String): TextView = TextView(ctx).apply {
-            text = t; textSize = 13f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#37474F"))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
-            isClickable = true
-        }
-        tabOverview = mk("账户概览"); tabAdd = mk("＋ 新增账户"); tabManage = mk("⚙ 账户管理")
-        tabOverview.setOnClickListener { setAccountTab("overview") }
-        tabAdd.setOnClickListener { setAccountTab("add") }
-        tabManage.setOnClickListener { setAccountTab("manage") }
-        bar.addView(tabOverview); bar.addView(tabAdd); bar.addView(tabManage)
-        styleAccountTab()
-        return bar
-    }
-
-    /** 账户页内切换：overview / add / manage 三视图（做T页隐藏此条）。 */
-    private fun setAccountTab(tab: String) {
-        accountTab = tab
-        val overview = tab == "overview"
-        val manage = tab == "manage" || tab == "add"
-        overviewWrap.visibility = if (overview) View.VISIBLE else View.GONE
-        detailWrap.visibility = View.GONE
-        signalWrap.visibility = View.GONE
-        intradayCard.visibility = View.GONE
-        manageWrap.visibility = if (manage) View.VISIBLE else View.GONE
-        if (tab == "add") ensureManageHost(true) else if (tab == "manage") ensureManageHost(false)
-        styleAccountTab()
-    }
-
-    private fun styleAccountTab() {
-        fun style(v: TextView, sel: Boolean) {
-            v.background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE; cornerRadius = dp(8).toFloat()
-                setColor(Color.parseColor(if (sel) "#FFFFFF" else "#00000000"))
-                setStroke(dp(1), Color.parseColor(if (sel) "#1565C0" else "#00000000"))
-            }
-            v.setTextColor(Color.parseColor(if (sel) "#1565C0" else "#37474F"))
-        }
-        style(tabOverview, accountTab == "overview")
-        style(tabAdd, accountTab == "add")
-        style(tabManage, accountTab == "manage")
+        if (signalOnly) loadSignals() else refresh()
     }
 
     private fun barButton(text: String, color: String, onClick: () -> Unit): TextView =
@@ -321,7 +223,6 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
     /** 点账户名 → 在当前视图内联展开该账户的持仓页（与「选股 → 持仓」页签同款） */
     fun openAccount(accountId: String, label: String, fromManage: Boolean = false) {
         detailAccountId = accountId
-        detailFromManage = fromManage
         detailTitleTv.text = "📦 $label"
         overviewWrap.visibility = View.GONE
         signalWrap.visibility = View.GONE
@@ -345,45 +246,18 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
         detailHost.removeAllViews()
         detailAccountId = null
         detailWrap.visibility = View.GONE
-        // 从账户管理页进来的 → 返回管理页；否则回账户概览
-        if (detailFromManage) openManage(false) else showOverview()
-        detailFromManage = false
+        showOverview()
     }
 
-    // ═══════════════════════════════════════════════════
-    // 账户管理页（独立实现 → HoldingsAccountManageFragment）
-    // ═══════════════════════════════════════════════════
-
-    /** 打开账户管理页（autoAdd=true 时直接进入新增账户表单）。由顶部切换条「⚙ 账户管理 / ＋ 新增账户」触发。 */
-    private fun openManage(autoAdd: Boolean) {
-        setAccountTab(if (autoAdd) "add" else "manage")
-    }
-
-    /** 回到一级账户概览（由顶部切换条「账户概览」点击 / 账户详情返回共用） */
+    /** 回到一级账户概览（账户详情返回时用） */
     private fun showOverview() {
-        setAccountTab("overview")
+        overviewWrap.visibility = View.VISIBLE
+        detailWrap.visibility = View.GONE
+        signalWrap.visibility = View.GONE
+        intradayCard.visibility = View.GONE
         currentTabIsSignal = false
         updateTabBar()
         refresh()
-    }
-
-    /** 懒加载/刷新账户管理子片段（autoAdd=true 时重建并进入新增账户表单）。 */
-    private fun ensureManageHost(autoAdd: Boolean) {
-        val existing = childFragmentManager.findFragmentByTag(TAG_MANAGE)
-        if (autoAdd || existing == null) {
-            existing?.let {
-                childFragmentManager.beginTransaction().remove(it).commit()
-                childFragmentManager.executePendingTransactions()
-            }
-            manageHost.removeAllViews()
-            childFragmentManager.beginTransaction()
-                .add(manageHost.id, HoldingsAccountManageFragment().apply {
-                    arguments = Bundle().apply {
-                        putBoolean("auto_add", autoAdd)
-                    }
-                }, TAG_MANAGE)
-                .commit()
-        }
     }
 
     // ═══════════════════════════════════════════════════
@@ -556,16 +430,11 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
             setPadding(dp(2), dp(6), dp(2), dp(6))
         }
         listOf("账户(持仓)", "操作", "死猫跳", "参数").forEachIndexed { i, t ->
-            val tv = TextView(requireContext()).apply {
+            row.addView(TextView(requireContext()).apply {
                 text = t; textSize = 10.5f; setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.parseColor("#333333"))
                 layoutParams = LinearLayout.LayoutParams(px(W_DP[i]), LinearLayout.LayoutParams.WRAP_CONTENT)
-                if (i == 0) {   // 列头点击 → 账户管理（编辑/删除/新增），内联不跳转
-                    isClickable = true
-                    setOnClickListener { openManage(false) }
-                }
-            }
-            row.addView(tv)
+            })
         }
         return row
     }
@@ -575,11 +444,11 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Color.parseColor("#FFF3E0")); setPadding(8, 8, 8, 8)
             isClickable = true
-            // 2026-10-21：删除二级账户持仓页，点击账户名进入账户管理（账户概览只保留汇总）
-            setOnClickListener { openManage(false) }
+            // 2026-10-31：账户管理页已删除 → 点账户行进入该账户持仓页（改名/资金在「持仓 → 账户」页长按账户名）
+            setOnClickListener { openAccount(accountId, label) }
         }
         row.addView(TextView(requireContext()).apply {
-            text = "$label　($count 只) · 点击进入持仓管理"; textSize = 12.5f; setTypeface(null, Typeface.BOLD)
+            text = "$label　($count 只)"; textSize = 12.5f; setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor("#E65100"))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
@@ -623,7 +492,7 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
         return row
     }
 
-    private fun dp(v: Int): Int = (resources.displayMetrics.density * 0.5f + v).toInt()
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
     private fun px(dp: Int): Int = (resources.displayMetrics.density * dp + 0.5f).toInt()
 
     private suspend fun runOne(usecaseId: String): List<String> = try {
@@ -695,7 +564,6 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
         if (!::signalWrap.isInitialized) { currentTabIsSignal = true; return }
         overviewWrap.visibility = View.GONE
         detailWrap.visibility = View.GONE
-        manageWrap.visibility = View.GONE
         signalWrap.visibility = View.VISIBLE
         currentTabIsSignal = true
         intradayCard.visibility = if (signalFilter == "tt" || signalFilter == "all") View.VISIBLE else View.GONE

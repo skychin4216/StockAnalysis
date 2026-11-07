@@ -47,12 +47,25 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         const val ARG_ACCOUNT_ID = "account_id"
         const val ARG_ACCOUNT_LABEL = "account_label"
         const val ARG_HIDE_ACCOUNT_TITLE = "hide_account_title"
-        fun newInstance(accountId: String, label: String, hideTitle: Boolean = false) =
+        const val ARG_HIDE_BUTTON_ROW = "hide_button_row"
+
+        /**
+         * @param hideButtonRow 2026-11-01 用户口径：账户详情里**不再显示选股页按钮行**
+         *        （📈建仓 / 🔀Pipeline / 📦持仓 / 📊报告）—— 这些属于选股工作台，
+         *        放进账户页会让人误以为在选股。买卖评估入口已挪到账户页工具条「清空」后面。
+         */
+        fun newInstance(
+            accountId: String,
+            label: String,
+            hideTitle: Boolean = false,
+            hideButtonRow: Boolean = false
+        ) =
             RealHoldingQuantFragment().apply {
                 arguments = Bundle().apply {
                     putString(ARG_ACCOUNT_ID, accountId)
                     putString(ARG_ACCOUNT_LABEL, label)
                     putBoolean(ARG_HIDE_ACCOUNT_TITLE, hideTitle)
+                    putBoolean(ARG_HIDE_BUTTON_ROW, hideButtonRow)
                 }
             }
     }
@@ -63,11 +76,14 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
     /** 最近一次保存是否命中「同票合并加仓」（用于提示文案） */
     private var _lastMerged: Boolean = false
     private var hideTitle: Boolean = false
+    /** 账户详情模式：隐藏选股工作台的按钮行（建仓/Pipeline/持仓/报告） */
+    private var hideButtonRow: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         accountId = arguments?.getString(ARG_ACCOUNT_ID) ?: "main"
         hideTitle = arguments?.getBoolean(ARG_HIDE_ACCOUNT_TITLE, false) ?: false
+        hideButtonRow = arguments?.getBoolean(ARG_HIDE_BUTTON_ROW, false) ?: false
         accountLabel = arguments?.getString(ARG_ACCOUNT_LABEL) ?: when (accountId) {
             "main" -> "apk 精选"
             "quant_auto" -> "pc 精选"
@@ -317,8 +333,8 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             .show()
     }
 
-    /** 供 HoldingsAccountsFragment 的「📊报告」按钮调用 */
-    fun openReportForAccount() = showReportMenu()
+    // 2026-11-01 用户口径：原「📊报告」入口（openReportForAccount → 选股工作台报告中心）
+    // 已删除。账户维度报告统一走「持仓 → 账户」页工具条「报告」。
 
     /**
      * 2026-10-16：供「我的工作台 → 持仓」内联持仓页调用 —— 直接弹出「📦 持仓管理」菜单
@@ -372,8 +388,8 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         // 2026-09-23 用户要求：与三周期用**同一套 UI API** —— 标题字号 / 日志面板 /
         // 按钮行 / 内容滚动区 全部对齐（此前实仓用 18f 标题 + createProgressRow，样式不一致）。
         if (!hideTitle) addTitleRow("📌 $accountLabel")
-        // 2026-10-21：国家队(汇金)ETF 建仓成本参考卡（读 assets/_national_team_cost.json，PC 生成）
-        buildNationalTeamBanner(requireContext())?.let { rootLayout.addView(it); addSeparator() }
+        // 2026-11-03 用户口径：国家队(汇金)ETF 成本卡已**搬到 ETF 页**（见 EtfHoldingsFragment.nationalTeamCard），
+        // 账户/持仓页不再展示（这里原本是 2026-10-21 加的 banner）。
         // 2026-10-07：账户级总资金 / 持仓市值 / 仓位占用比 汇总行
         capitalTv = TextView(requireContext()).apply {
             textSize = 12f
@@ -383,7 +399,9 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         }
         rootLayout.addView(capitalTv)
         rootLayout.addView(createExecLogPanel())
-        rootLayout.addView(createButtonRow())
+        // 2026-11-01：账户详情模式不显示选股按钮行（建仓/Pipeline/持仓/报告）。
+        // 买卖评估已挪到账户页工具条「清空」后面；报告看账户页「报告」按钮（按账户分类汇总）。
+        if (!hideButtonRow) rootLayout.addView(createButtonRow())
         addSeparator()
         rootLayout.addView(createContentScrollArea())
         refreshPositions()

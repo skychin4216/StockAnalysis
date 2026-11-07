@@ -424,4 +424,140 @@ object QuantUiKit {
         c.setExpanded(expanded)
         return c
     }
+
+    // ══════════════════ 行1 公共控制条 ══════════════════
+
+    /** [topBar] 的返回值：业务侧改日期用 [dateView]。 */
+    class TopBar(
+        val root: LinearLayout,
+        val mainSwitch: android.widget.Switch,
+        val dateView: TextView,
+        val refreshBtn: TextView
+    )
+
+    /**
+     * 行1 公共控制条：**仅主板 | 日期 | spacer | 刷新**（2026-11-04 抽出，五页统一）。
+     *
+     * ⚠ 调用方请**显式**给高度：`host.addView(tb.root, LinearLayout.LayoutParams(MATCH, WRAP))`。
+     * 实测直接 `addView(tb.root)` 复用它自带 lp 时，在 ScrollView(fillViewport) 里会被量成整页高，
+     * 把后面的 tab 行/内容区挤成 0 高（2026-11-05 实测 h=1599px）。
+     */
+    fun topBar(
+        ctx: Context,
+        dateText: String = java.time.LocalDate.now().toString(),
+        onlyMain: Boolean = true,
+        labelColor: String = "#90A4AE",
+        onOnlyMain: (Boolean) -> Unit = {},
+        onRefresh: () -> Unit = {}
+    ): TopBar {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(ctx, 6))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val sw = android.widget.Switch(ctx).apply {
+            text = "仅主板"; textSize = 11f; isChecked = onlyMain
+            setTextColor(color(labelColor))
+            setOnCheckedChangeListener { _, c -> onOnlyMain(c) }
+        }
+        val dateTv = TextView(ctx).apply {
+            text = dateText; textSize = 11f; setTextColor(color(labelColor))
+            setPadding(dp(ctx, 8), 0, 0, 0)
+        }
+        val refresh = TextView(ctx).apply {
+            text = "刷新"; textSize = 13f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(dp(ctx, 14), dp(ctx, 3), dp(ctx, 14), dp(ctx, 3)); isClickable = true
+            background = GradientDrawable().apply {
+                setColor(color("#1565C0")); cornerRadius = dp(ctx, 8).toFloat()
+            }
+            setOnClickListener { onRefresh() }
+        }
+        row.addView(sw)
+        row.addView(dateTv)
+        row.addView(View(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        row.addView(refresh)
+        return TopBar(row, sw, dateTv, refresh)
+    }
+
+    /**
+     * 雷达子页**统一搜索输入框**（2026-11-06）。
+     *
+     * ⚠ 程序化 `new EditText(ctx)` 在 DayNight 主题下会继承系统默认前景色，
+     *   深色页（#0E1116）上就是「黑底黑字看不清」——因子页曾因此完全不可读。
+     *   所有子页一律走这里：显式深底 + 浅字 + 可见 hint，不再各写一套颜色。
+     */
+    fun searchEditText(
+        ctx: Context, hintText: String, textSizeSp: Float = 12f
+    ): android.widget.EditText = android.widget.EditText(ctx).apply {
+        hint = hintText
+        textSize = textSizeSp
+        setTextColor(color("#E0E0E0"))
+        setHintTextColor(color("#78909C"))
+        setBackgroundColor(color("#1B2430"))
+        setPadding(dp(ctx, 10), dp(ctx, 6), dp(ctx, 10), dp(ctx, 6))
+        setSingleLine(true)
+    }
+
+    /**
+     * 统一搜索行（2026-11-07 抽出，抄底/高息/因子/指标 全部复用，与 ETF 页逐字一致）：
+     * `输入股票代码/名称` 标签 + 输入框 + 🔍 按钮，默认隐藏（GONE），由业务侧 [toggleSearch] 切换可见。
+     *
+     * 各页把已有的 [et] 传进来（复用本页已有 EditText 引用，不再各 new 一个），再传：
+     *  - [onSubmit]      ：点 🔍 或键盘「搜索」键时回调（参数为当前输入文本）
+     *  - [onTextChanged] ：输入实时回调（用于边输入边过滤；不需要传 null）
+     *
+     * 视觉与 [EtfHoldingsFragment] 完全一致，杜绝「每页各写一套搜索框」再次走形。
+     */
+    fun wrapSearchBar(
+        ctx: Context,
+        et: android.widget.EditText,
+        onSubmit: (String) -> Unit,
+        onTextChanged: ((String) -> Unit)? = null
+    ): LinearLayout {
+        val bar = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            setPadding(0, 0, 0, dp(ctx, 6))
+        }
+        bar.addView(TextView(ctx).apply {
+            text = "输入股票代码/名称"
+            textSize = 11f
+            setTextColor(color("#90A4AE"))
+        })
+        et.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+        et.layoutParams = LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        ).apply { leftMargin = dp(ctx, 6) }
+        et.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH ||
+                actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+            ) {
+                onSubmit(et.text.toString().trim()); true
+            } else false
+        }
+        if (onTextChanged != null) {
+            et.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: android.text.Editable?) {
+                    onTextChanged.invoke(s?.toString()?.trim() ?: "")
+                }
+            })
+        }
+        bar.addView(et)
+        bar.addView(TextView(ctx).apply {
+            text = "🔍"; textSize = 14f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            setPadding(dp(ctx, 12), dp(ctx, 6), dp(ctx, 12), dp(ctx, 6))
+            setBackgroundColor(color("#1565C0"))
+            isClickable = true
+            setOnClickListener { onSubmit(et.text.toString().trim()) }
+        })
+        return bar
+    }
 }

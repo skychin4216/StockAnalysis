@@ -1,36 +1,52 @@
 package com.chin.stockanalysis.strategy.trade
 
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.util.Log
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
-import com.chin.stockanalysis.cloud.CloudSyncManager
+import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.data.DividendScanner
 import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
+import com.chin.stockanalysis.util.FuzzySearch
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * 工作台「💰 高息」页（mode 10；2026-10-29 由「股息」更名「高息」，与 exe 同步）—— 2026-10-27 改为 **APK 端自算**。
  *
- * ## 两个按钮（用户 2026-10-27 口径）
- * - **⟳ 刷新**：本机用 `DividendScanner`（= PC `_dividend_watch.py` 的 Kotlin 镜像）现算一遍
- *   → 落盘 `filesDir/dividend_local.json` → 渲表格。数据源：东财分红接口 + 腾讯实时价 +
- *   设备端 `daily_snapshot` 日线（位置/52 周高）。
- * - **☁ 云同步**：把本机算出的结果上传 COS（`cloud_sync.dividend_apk_key`，
- *   默认 `stockanalysis/quant/dividend_apk.json`）→ PC 侧 `_dividend_watch.pull_apk()` 读取。
+ * ## 控制条（与 ETF 页统一，2026-11-07 重构）
+ * - **行1**：仅主板(Switch) | 时间 | spacer | 刷新
+ * - **行2**：📊持仓成分 | 🌐可埋伏 | 🧧分红操作 | ✅精选 | spacer | 🔍搜索
+ *
+ * ## 各控件
+ * - **仅主板**：只显示沪/深主板票（过滤创业板/科创板/北交所）。
+ * - **刷新**：本机用 `DividendScanner.scan()` 现算（东财分红 + 腾讯实时价 + 设备端日线）。
+ * - **持仓成分**：仅在「实仓」里的高息票（与 real_positions 取交集）。
+ * - **可埋伏**：全部候选（默认），按股息率降序、≥5% 高息线与 2%~5% 参考段用分隔行隔开。
+ * - **分红操作**：本机算持仓分红操盘方案（除权/红利税/建议手数/做T），见 [showHoldPlan]。
+ * - **✅精选**：严苛高股息池（股息率≥4% + 连续分红≥5年 + 负债≤65% + 距52周高≤-15% + 经营现金流为正），
+ *   一键写入股票池中心（user_watchlist, source=highdiv），自选页可按来源筛选。
+ * - **🔍搜索**：模糊搜索（代码/名称/拼音/板块）。
  *
  * 口径与 exe「💰 高息」完全一致（打分 35/40/15/10，S≥70 A≥55 B≥42；股息率底线 2.0%
- * = 银行定存参考，未过**高息线 5.0%**（2026-10-29 上调）的只给 B 级并排在表格分隔线下方；ST 剔除、
- * pos60≤0.45 才算埋伏区）。
+ * = 银行定存参考，未过**高息线 5.0%** 的只给 B 级并排在分隔线下方；pos60≤0.45 才算埋伏区）。
  */
 class DividendWatchFragment : Fragment() {
 
@@ -39,80 +55,127 @@ class DividendWatchFragment : Fragment() {
     private lateinit var inner: LinearLayout
     private lateinit var tableHost: LinearLayout
     private lateinit var statusTv: TextView
+    private lateinit var dateTv: TextView
+    private lateinit var searchEt: EditText
+    private lateinit var searchBar: LinearLayout
+    private lateinit var tabViews: List<TextView>
+
     private var scanning = false
     private var doc: JSONObject? = null
+    private var highDivDoc: JSONObject? = null
+    private var onlyMain = true
+    private var mode = 1                  // 0=持仓成分 1=可埋伏 2=精选（-1=分红操盘卡片）
+    private var holdPlanShown = false
+    private var searchActive = false
+    private var searchQuery = ""
+    private var holdingsCodes: Set<String> = emptySet()
 
+    /** 2026-11-07：新增严苛标准列（股息率≥4% / 连续分红≥5年 / 负债≤65% / 距52周高≤-15% / 经营现金流为正 / 派息率 30~70%）。 */
     private val cols = listOf(
-        "级", "名称", "代码", "板块", "现价", "股息率", "pos60", "距高", "得分", "状态",
-        "建议买入", "做T提示"
+        "级", "名称", "代码", "板块", "现价", "股息率", "pos60", "距高①", "得分", "状态",
+        "建议买入", "做T提示",
+        "息≥4%", "年≥5", "债%", "距≤-15", "现流+", "派息%",
+        "叠距高②", "叠高/低②"
     )
-    private val widths = intArrayOf(26, 62, 66, 50, 50, 50, 44, 44, 40, 64, 54, 168)
-
-    /**
-     * 2026-10-29 用户口径：本页只用**本机**算出来的结果，不再拉 PC 端方案做对照
-     * （工作台除「持仓」「统计」外不出现 PC 概念）。回到本页只重读本机缓存。
-     */
-    override fun onResume() {
-        super.onResume()
-        if (::tableHost.isInitialized) loadLocal()
-    }
-
-    /** 工作台内切页用 hide/show 时不会走 onResume，这里补一次（重新显示即刷新）。 */
-    override fun onHiddenChanged(hidden: Boolean) {
-        super.onHiddenChanged(hidden)
-        if (!hidden && ::tableHost.isInitialized) loadLocal()
-    }
+    private val widths = intArrayOf(
+        26, 56, 66, 46, 48, 48, 40, 42, 36, 60, 48, 156,
+        32, 28, 42, 36, 28, 38, 46, 62
+    )
 
     override fun onCreateView(
-        inflater: android.view.LayoutInflater,
+        inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
         val ctx = requireContext()
         p = QuantUiKit.DARK
-        rootScroll = ScrollView(ctx).apply {
+        // 与因子页同构：根 View = 整屏不透明容器；ScrollView 不设 fillViewport
+        // （短内容/空结果也不会被拉伸挤到页面中间）。
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor(p.bg))
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
             )
-            setBackgroundColor(Color.parseColor(p.bg))
-            isFillViewport = true
         }
+        rootScroll = ScrollView(ctx).apply { isFillViewport = false }
         inner = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(10), dp(10), dp(24))
+            setPadding(dp(10), dp(6), dp(10), dp(24))
         }
-        rootScroll.addView(inner)
+        rootScroll.addView(
+            inner,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        root.addView(
+            rootScroll,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
 
-        val titleRow = LinearLayout(ctx).apply {
+        // ① 控制条：仅主板 | 时间 | spacer | 刷新
+        val tb = QuantUiKit.topBar(
+            ctx,
+            dateText = todayLabel(),
+            onlyMain = onlyMain,
+            onOnlyMain = { c -> onlyMain = c; renderContent() },
+            onRefresh = { scanLocal() }
+        )
+        dateTv = tb.dateView
+        inner.addView(
+            tb.root,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        // ② Tab 行：持仓成分 | 可埋伏 | 分红操作 | 精选 | spacer | 搜索
+        val tabRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(6))
         }
-        titleRow.addView(TextView(ctx).apply {
-            text = "💰 高息 · 周期股低位埋伏"
-            textSize = 15f
-            setTextColor(Color.parseColor(p.title))
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        tabViews = listOf(
+            makeTab(ctx, "📊持仓成分") { selectMode(0) },
+            makeTab(ctx, "🌐可埋伏") { selectMode(1) },
+            makeTab(ctx, "✅精选") { selectMode(2) }
+        )
+        tabViews.forEachIndexed { i, tv ->
+            tv.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { if (i > 0) leftMargin = dp(6) }
+            tabRow.addView(tv)
+        }
+        // 分红操作（动作控件，非筛选 tab）：本机算持仓分红操盘方案
+        tabRow.addView(makeAction(ctx, "🧧分红操作") { showHoldPlan() })
+        tabRow.addView(View(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
-        titleRow.addView(Button(ctx).apply {
-            text = "⟳ 刷新"
-            textSize = 12f
-            // 2026-10-28 用户口径：高度/宽度刚好覆盖文字（对齐 ETF 页控件的紧凑观感）
-            minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
-            setPadding(dp(10), dp(4), dp(10), dp(4))
-            setOnClickListener { scanLocal() }
+        tabRow.addView(TextView(ctx).apply {
+            text = "🔍搜索"; textSize = 12f; gravity = Gravity.CENTER
+            setPadding(dp(10), dp(6), dp(10), dp(6)); setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#37474F")); cornerRadius = dp(14).toFloat()
+            }
+            isClickable = true
+            setOnClickListener { toggleSearch() }
         })
-        // 2026-10-28 用户口径：上传入口统一收到「远程 → 📥 同步 → 高息自算结果」，
-        // 本页不再放云同步钮（uploadToCloud() 保留供复用）。
-        // 2026-10-28：选中之后怎么操盘 —— 分红日程/红利税/除权跳空/填权概率/做T摊薄
-        titleRow.addView(Button(ctx).apply {
-            text = "🧧 分红操盘"
-            textSize = 12f
-            minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
-            setPadding(dp(10), dp(4), dp(10), dp(4))
-            setOnClickListener { showHoldPlan() }
-        })
-        inner.addView(titleRow)
+        inner.addView(tabRow)
+        updateTab()
+
+        // ③ 搜索行（默认隐藏）：与 ETF 页逐字一致的统一搜索框
+        searchEt = QuantUiKit.searchEditText(ctx, "代码/名称/拼音/板块 · 输入即筛选")
+        searchBar = QuantUiKit.wrapSearchBar(
+            ctx, searchEt,
+            onSubmit = { renderContent() },
+            onTextChanged = { q ->
+                if (searchActive) { searchQuery = q; renderContent() }
+            }
+        )
+        inner.addView(searchBar)
 
         statusTv = TextView(ctx).apply {
             textSize = 10.5f
@@ -121,48 +184,90 @@ class DividendWatchFragment : Fragment() {
         }
         inner.addView(statusTv)
 
-        inner.addView(QuantUiKit.note(
-            ctx, p,
-            "本页全部在手机本地算（DividendScanner）：" +
-                "东财分红 + 腾讯实时价 + 本机日线算 pos60/距52周高。口径：入场 pos60≤0.45 且 距高≤-25%，" +
-                "出场 pos60≥0.85；埋伏段做T是负贡献 → 底仓不动吃趋势。",
-            textSize = 10.5f, colorHex = p.tip
-        ))
-
         tableHost = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         inner.addView(tableHost)
 
         loadLocal()
-        return rootScroll
+        refreshHoldings()
+        return root
     }
 
-    // 2026-10-29 用户口径：原「☁ PC 端高息方案」对照区块已整块移除
-    // （工作台除「持仓」「统计」两页外不出现 PC 概念）。本页只展示本机算出来的结果，
-    // 评分/入场口径说明保留在表格下方（见 render 末尾的 note）。
+    // ── 切页刷新 ──
+    override fun onResume() {
+        super.onResume()
+        if (::tableHost.isInitialized) loadLocal()
+    }
 
-    // ── 本地结果 ──
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (!hidden && ::tableHost.isInitialized) loadLocal()
+    }
+
+    // ── 通用 Tab / 动作按钮 ──
+    private fun selectMode(m: Int) {
+        mode = m
+        holdPlanShown = false
+        updateTab()
+        if (m == 2) {
+            if (highDivDoc == null) loadHighDiv() else renderContent()
+        } else {
+            renderContent()
+        }
+    }
+
+    private fun updateTab() {
+        tabViews.forEachIndexed { i, tv ->
+            (tv.background as? GradientDrawable)
+                ?.setColor(Color.parseColor(if (i == mode) "#6A1B9A" else "#37474F"))
+        }
+    }
+
+    private fun makeTab(ctx: android.content.Context, label: String, onClick: () -> Unit): TextView =
+        TextView(ctx).apply {
+            text = label; textSize = 12f; gravity = Gravity.CENTER
+            setPadding(dp(10), dp(6), dp(10), dp(6)); setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#37474F")); cornerRadius = dp(14).toFloat()
+            }
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+
+    private fun makeAction(ctx: android.content.Context, label: String, onClick: () -> Unit): TextView =
+        TextView(ctx).apply {
+            text = label; textSize = 12f; gravity = Gravity.CENTER
+            setPadding(dp(10), dp(6), dp(10), dp(6)); setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#00695C")); cornerRadius = dp(14).toFloat()
+            }
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+
+    // ── 数据加载 ──
     private fun loadLocal() {
         val f = DividendScanner.localFile(requireContext())
-        if (!f.exists() || f.length() < 4) {
-            statusTv.text = "本机还没算过"
-            tableHost.removeAllViews()
-            tableHost.addView(QuantUiKit.emptyHint(
-                requireContext(), p,
-                "点右上「⟳ 刷新」在手机上现算一遍（约 10~30 秒，需本机有日线快照）。"
-            ))
-            return
-        }
-        val obj = try {
-            JSONObject(f.readText())
-        } catch (e: Exception) {
-            statusTv.text = "本机结果解析失败"
-            return
-        }
-        doc = obj
-        render(obj, cached = true)
+        doc = if (f.exists() && f.length() >= 4) {
+            try {
+                JSONObject(f.readText())
+            } catch (e: Exception) {
+                null
+            }
+        } else null
+        renderContent()
     }
 
-    // ── ⟳ 刷新：本机现算 ──
+    /** 拉取实仓代码集合（持仓成分筛选用），拉完若处于持仓成分模式则重渲染。 */
+    private fun refreshHoldings() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val pos = runCatching {
+                StockDatabase.getInstance(requireContext()).realPositionDao().getAllActive()
+            }.getOrDefault(emptyList())
+            holdingsCodes = pos.map { bare(it.stockCode) }.toSet()
+            if (mode == 0 && isAdded) renderContent()
+        }
+    }
+
     private fun scanLocal() {
         if (scanning) return
         scanning = true
@@ -172,7 +277,8 @@ class DividendWatchFragment : Fragment() {
             try {
                 val r = DividendScanner.scan(requireContext(), capital = 100000.0)
                 doc = r
-                render(r, cached = false)
+                dateTv.text = todayLabel()
+                renderContent()
             } catch (e: Exception) {
                 Log.w(TAG, "本机扫描失败: ${e.message}")
                 statusTv.text = "扫描失败：${e.message}"
@@ -183,43 +289,238 @@ class DividendWatchFragment : Fragment() {
         }
     }
 
-    // ── ☁ 云同步：上传本机结果 ──
-    private fun uploadToCloud() {
-        val ctx = requireContext()
-        val d = doc
-        if (d == null) {
-            statusTv.text = "先点「⟳ 刷新」算一次再同步"
-            return
-        }
-        statusTv.text = "☁ 正在上传本机高息结果…"
+    /** 严苛高股息池：扫描 + 写入股票池中心（user_watchlist, source=highdiv）。 */
+    private fun loadHighDiv() {
+        if (scanning) return
+        scanning = true
+        statusTv.text = "✅ 正在生成严苛高股息池（股息率≥4% + 连续分红≥5年 + 负债≤65% + 距52周高≤-15% + 经营现金流为正）…"
+        tableHost.removeAllViews()
         viewLifecycleOwner.lifecycleScope.launch {
-            val mgr = CloudSyncManager(ctx)
-            val cfg = mgr.loadConfig()
-            if (!mgr.isConfigured(cfg)) {
-                statusTv.text = "云端未配置（设置 → 云同步）"
-                return@launch
+            try {
+                val d = DividendScanner.scanHighDiv(requireContext())
+                highDivDoc = d
+                val n = DividendScanner.writeHighDivPool(requireContext(), d)
+                statusTv.text = "✅ 已筛选 %d 只严苛高股息池并写入股票池中心（自选页可按来源 highdiv 筛选）".format(
+                    d.optInt("n_hit", 0)
+                )
+                android.widget.Toast.makeText(
+                    requireContext(), "已保存 $n 只到股票池中心", android.widget.Toast.LENGTH_SHORT
+                ).show()
+                if (isAdded && mode == 2) renderContent()
+            } catch (e: Exception) {
+                Log.w(TAG, "严苛高股息池失败: ${e.message}")
+                statusTv.text = "严苛高股息池失败：${e.message}"
+                tableHost.removeAllViews()
+                tableHost.addView(
+                    QuantUiKit.emptyHint(requireContext(), p, "严苛高股息池生成失败，请检查网络后重试")
+                )
+            } finally {
+                scanning = false
             }
-            val text = d.toString()
-            val r = mgr.uploadDividendApk(cfg, text) { s ->
-                requireActivity().runOnUiThread { statusTv.text = s }
-            }
-            statusTv.text = r.fold(
-                { "☁ 已同步到云端" },
-                { e -> "同步失败：${e.message}" }
-            )
         }
     }
 
-    // ── 🧧 分红操盘（2026-10-28：改为 **APK 本机自算**，不再依赖 PC 上传/COS 下载）──
-    //   原因：① 用户反馈 APK 下载 dividend_hold.json 经常失败；
-    //         ② 用户要求「APK 实现自己的算法」+「建议买多少手/分批」+「小仓可做T，点击直接看方案」。
-    //   算法在 DividendScanner.holdPlan()（PC `_dividend_hold.py` 同口径 + 手数/做T 增强）。
+    private fun toggleSearch() {
+        searchActive = !searchActive
+        searchBar.visibility = if (searchActive) View.VISIBLE else View.GONE
+        searchEt.setText(""); searchQuery = ""
+        if (searchActive) searchEt.requestFocus()
+        if (!holdPlanShown) renderContent()
+    }
+
+    // ── 渲染调度 ──
+    private fun renderContent() {
+        if (holdPlanShown) return   // 分红操盘卡片由 showHoldPlan 直接渲染
+        val d = when (mode) {
+            2 -> highDivDoc
+            else -> doc
+        }
+        if (d == null) {
+            tableHost.removeAllViews()
+            tableHost.addView(
+                QuantUiKit.emptyHint(
+                    requireContext(), p,
+                    if (mode == 2) "严苛高股息池尚未生成（点「✅精选」生成并写入股票池中心）"
+                    else "点「刷新」在手机上现算一遍（约 10~30 秒，需本机有日线快照）。"
+                )
+            )
+            return
+        }
+        render(d, cached = (mode != 2))
+    }
+
+    private fun render(obj: JSONObject, cached: Boolean) {
+        tableHost.removeAllViews()
+        val rows = obj.optJSONArray("rows") ?: JSONArray()
+        val all = ArrayList<JSONObject>(rows.length())
+        for (i in 0 until rows.length()) rows.optJSONObject(i)?.let { all.add(it) }
+        if (onlyMain) all.retainAll { isMainBoard(it.optString("code")) }
+        if (mode == 0 && holdingsCodes.isNotEmpty())
+            all.retainAll { holdingsCodes.contains(bare(it.optString("code"))) }
+        val list = if (searchActive && searchQuery.isNotBlank()) {
+            FuzzySearch.rank(searchQuery, all) {
+                listOf(it.optString("code"), it.optString("name"), it.optString("sector"))
+            }.toMutableList()
+        } else {
+            all.toMutableList()
+        }
+        list.sortWith(compareByDescending { it.optDouble("div_yield", 0.0) })
+
+        val gen = obj.optString("generated_at")
+        val pool = obj.optInt("n_pool", 0)
+        val skip = obj.optInt("skipped_no_bars", 0)
+        val tag = if (mode == 2) "严苛高股息池" else (if (cached) "本机结果" else "刚算完")
+        statusTv.text = "%s %s ｜ 池 %d ｜ 命中 %d ｜ 无日线跳过 %d%s".format(
+            tag, gen, pool, list.size, skip,
+            if (searchActive && searchQuery.isNotBlank()) " ｜ 搜索:$searchQuery" else ""
+        )
+
+        if (list.isEmpty()) {
+            tableHost.addView(
+                QuantUiKit.emptyHint(
+                    requireContext(), p,
+                    when {
+                        mode == 0 -> "「持仓成分」筛选后为空（当前持仓里没有高息票，或持仓代码不匹配）"
+                        searchActive -> "没有匹配「$searchQuery」的高息票"
+                        else -> "本次 0 只命中（都不在埋伏区，或本机缺日线数据）。"
+                    }
+                )
+            )
+            return
+        }
+
+        if (mode == 2) {
+            // 严苛高股息池：单组 + 顶部说明
+            tableHost.addView(
+                QuantUiKit.note(
+                    requireContext(), p,
+                    "严苛高股息池：股息率≥4% + 连续分红≥5年 + 资产负债率≤65% + 距52周高≤-15% + 经营现金流为正（已写入股票池中心，自选页可按来源 highdiv 筛选）",
+                    textSize = 10f, colorHex = p.tip
+                )
+            )
+            var table = QuantUiKit.table(requireContext(), p, cols, widths, tableHost)
+            for (o in list) table.addView(addRow(o))
+        } else {
+            // 可埋伏 / 持仓成分：≥5% 高息段在上，2%~5% 参考段在下，分隔行隔开
+            var table = QuantUiKit.table(requireContext(), p, cols, widths, tableHost)
+            var curGroup = -1
+            for (o in list) {
+                val g = if (o.optDouble("div_yield", 0.0) >= HIGH_YIELD_LINE) 0 else 1
+                if (g != curGroup) {
+                    if (g == 1) {
+                        tableHost.addView(
+                            dividerRow(
+                                "✂ 高息线 %.1f%% ｜ 下方 %.1f%%~%.1f%% 仅参考（%.1f%% ≈ 银行定存利率）"
+                                    .format(HIGH_YIELD_LINE, LOW_YIELD_LINE, HIGH_YIELD_LINE, LOW_YIELD_LINE)
+                            )
+                        )
+                        table = QuantUiKit.table(requireContext(), p, cols, widths, tableHost)
+                    }
+                    curGroup = g
+                }
+                table.addView(addRow(o))
+            }
+        }
+
+        tableHost.addView(
+            QuantUiKit.note(
+                requireContext(), p,
+                "口径（2026-11-08 起 5 维评分，与 PC 同步）：股息率(绝对)25 + 相对银行利息的超额收益15 + 位置35 + 距52周高(深跌)15 + 分红连续性10；" +
+                    "股息率≥2%% 入池（≈银行定存），≥5%% 为「合格高息线」标签（不再硬压级）；评级完全由评分决定，" +
+                    "低位高息票即便<5%% 也可达 A 级/建议买入；pos60≤0.45 且距 52 周高≤-25%% 属入场区；" +
+                    "「建议买入」= 评分 × 资金档位；持有到 pos60≥0.85 再走（埋伏段做T是负贡献）。" +
+                    "严苛列：息≥4%/年≥5/距≤-15/现流+ 为绿色✓即达严苛标准；债%≤65 绿、>65 红；派息% 在 30~70 绿。" +
+                    "高低点双口径：①「距高」= 原始纯价格；②「叠距高/叠高·低」= 叠加当日上证指数后" +
+                    "等效的距高%%与 52 周高低点（剥离大盘牛熊）。埋伏区/深度埋伏判定已改用②。",
+                textSize = 10f, colorHex = p.tip
+            )
+        )
+    }
+
+    /** 单行：18 基础+严苛列 + 2 叠加指数列（②）。 */
+    private fun addRow(o: JSONObject): android.widget.TableRow {
+        val divY = o.optDouble("div_yield", 0.0)
+        val years = o.optInt("div_years", 0)
+        val debt = o.optDouble("debt", Double.NaN)
+        val distRaw = o.optDouble("dist52w", Double.NaN)
+        val distAdj = o.optDouble("dist52w_adj", Double.NaN)
+        val dist = if (!distAdj.isNaN()) distAdj else distRaw     // 距高判定优先叠指数后值
+        val ocf = o.optDouble("ocf", Double.NaN)
+        val payout = o.optDouble("payout", 0.0)
+        val posV = o.optDouble("pos60", Double.NaN)
+        val highAdj = o.optDouble("high52_adj", Double.NaN)
+        val lowAdj = o.optDouble("low52_adj", Double.NaN)
+        val vals = listOf(
+            o.optString("grade"),
+            o.optString("name"),
+            o.optString("code"),
+            o.optString("sector"),
+            fmt("%.2f", o.optDouble("price", Double.NaN)),
+            fmt("%.2f%%", divY),
+            if (posV.isNaN()) "—" else fmt("%.2f", posV),
+            if (distRaw.isNaN()) "—" else fmt("%.0f%%", distRaw * 100),
+            fmt("%.1f", o.optDouble("score", Double.NaN)),
+            o.optString("state"),
+            fmt("%.0f", o.optDouble("suggest_amount", Double.NaN)),
+            o.optString("tt_hint"),
+            if (divY >= 4) "✓" else "✗",
+            if (years >= 5) "✓" else "✗",
+            if (debt.isNaN()) "—" else "%.1f".format(debt),
+            if (!dist.isNaN() && dist <= -0.15) "✓" else "✗",
+            if (!ocf.isNaN() && ocf > 0) "✓" else "✗",
+            if (payout > 0) "%.0f".format(payout) else "—",
+            if (distAdj.isNaN()) "—" else fmt("%.0f%%", distAdj * 100),
+            if (highAdj.isNaN() || lowAdj.isNaN()) "—" else "%.2f/%.2f".format(highAdj, lowAdj)
+        )
+        return QuantUiKit.row(
+            requireContext(), p, vals, widths,
+            aligns = intArrayOf(
+                Gravity.CENTER, Gravity.START, Gravity.START, Gravity.CENTER,
+                Gravity.END, Gravity.END, Gravity.END, Gravity.END, Gravity.END,
+                Gravity.CENTER, Gravity.END, Gravity.START,
+                Gravity.CENTER, Gravity.CENTER, Gravity.END, Gravity.CENTER, Gravity.CENTER, Gravity.END,
+                Gravity.END, Gravity.END
+            ),
+            colorOf = { idx, v ->
+                when {
+                    idx == 0 && v == "S" -> Color.parseColor(p.bad)
+                    idx == 0 && v == "A" -> Color.parseColor(p.warn)
+                    idx == 9 && v.contains("埋伏") -> Color.parseColor(p.ok)
+                    idx == 9 && v.contains("观望") -> Color.parseColor(p.subText)
+                    idx == 12 || idx == 13 || idx == 15 || idx == 16 ->
+                        Color.parseColor(if (v == "✓") p.ok else p.bad)
+                    idx == 14 ->
+                        Color.parseColor(if (debt.isNaN() || debt <= 65) p.ok else p.bad)
+                    idx == 17 ->
+                        Color.parseColor(if (payout > 0 && payout in 30.0..70.0) p.ok else p.text)
+                    idx == 18 ->   // 叠距高②：越负（越埋伏）越绿，越接近 0（高位）越红
+                        Color.parseColor(
+                            if (v == "—") p.text
+                            else {
+                                val d = v.replace("%", "").toDoubleOrNull() ?: 0.0
+                                when {
+                                    d <= -20 -> p.ok
+                                    d <= -10 -> p.warn
+                                    else -> p.bad
+                                }
+                            }
+                        )
+                    else -> null
+                }
+            }
+        )
+    }
+
+    // ── 🧧 分红操盘（2026-10-28：APK 本机自算，不再依赖 PC 上传/COS 下载）──
     private fun showHoldPlan() {
         val ctx = requireContext()
+        mode = -1
+        holdPlanShown = true
+        updateTab()
         statusTv.text = "🧧 分红操盘：本机计算中…"
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val db = com.chin.stockanalysis.stock.database.StockDatabase.getInstance(ctx)
+                val db = StockDatabase.getInstance(ctx)
                 val pos = db.realPositionDao().getAllActive()
                 if (pos.isEmpty()) {
                     tableHost.removeAllViews()
@@ -227,9 +528,6 @@ class DividendWatchFragment : Fragment() {
                     statusTv.text = "🧧 分红操盘：无活跃持仓"
                     return@launch
                 }
-                // 2026-10-29 修「分红操盘只显示代码、没有名称」：
-                //   real_positions.stock_name 可能是空串 / 直接存了代码（PC 量化持仓同步、手录只填代码、
-                //   OCR 没识别出名字都会这样）→ 用 stock_basics 的名称兜底，仍拿不到才退回代码。
                 fun nameMissing(n: String, code: String): Boolean =
                     n.isBlank() || n == code || n == code.takeLast(6) || n.all { ch -> ch.isDigit() }
                 val nameFix: Map<String, String> =
@@ -259,8 +557,6 @@ class DividendWatchFragment : Fragment() {
                 val d = DividendScanner.holdPlan(ctx, holds, cap)
                 renderHold(d)
             } catch (e: Exception) {
-                // 2026-10-28：原先只显示 e.message（用户侧看到「conversion='/'」无从定位），
-                // 这里把完整堆栈打进 logcat，并在状态行带上异常类型。
                 android.util.Log.e("DividendWatch", "分红操盘计算失败", e)
                 statusTv.text = "分红操盘计算失败：${e.javaClass.simpleName}: ${e.message?.take(200)}"
             }
@@ -271,14 +567,14 @@ class DividendWatchFragment : Fragment() {
         tableHost.removeAllViews()
         val arr = doc.optJSONArray("cards")
         val n = arr?.length() ?: 0
-        // 2026-10-28 修：原来 20% / 10% 的裸 `%` 会被 String.format 当作格式说明符，
-        // 后面跟 "/" 直接抛 java.util.UnknownFormatConversionException: Conversion = '/'
-        // （用户侧表现为「分红操盘计算失败」）→ 字面百分号必须写成 %%。
         statusTv.text = "🧧 持仓分红操盘 %d 只 ｜ 生成 %s（红利税差别化：<1月20%% / 1月~1年10%% / ≥1年0）"
             .format(n, doc.optString("generated_at"))
         if (n == 0) {
-            tableHost.addView(QuantUiKit.emptyHint(
-                requireContext(), p, "还没有分红方案数据（点「🧧 分红操盘」重算一次）"))
+            tableHost.addView(
+                QuantUiKit.emptyHint(
+                    requireContext(), p, "还没有分红方案数据（点「🧧 分红操盘」重算一次）"
+                )
+            )
             return
         }
         for (i in 0 until n) {
@@ -290,7 +586,6 @@ class DividendWatchFragment : Fragment() {
             val price = c.optDouble("price", 0.0)
             val pnl = c.optDouble("pnl_pct", 0.0)
             tableHost.addView(TextView(requireContext()).apply {
-                // 名称缺失时不要留出双空格（原样输出 "名称 代码"，缺名字就只显示代码）
                 val titleName = if (name.isBlank()) bare else "$name $bare"
                 text = "🧧 %s ｜ %d股 成本%.3f→现价%.3f（%s） %+.1f%%".format(
                     titleName, qty.toInt(), cost, price, c.optString("price_src"), pnl)
@@ -326,7 +621,6 @@ class DividendWatchFragment : Fragment() {
                 c.optDouble("amp20"), c.optDouble("one_t_benefit"),
                 if (c.optInt("t_times_needed") > 0)
                     "，摊平约需 %d 次".format(c.optInt("t_times_needed")) else "（已浮盈，增厚）"))
-            // 2026-10-28：建议买入手数（按本金×20% 目标仓位，分 3 批）+ 小仓可做T
             val sug = c.optInt("suggest_lots", 0)
             val bat = c.optInt("batch_lots", 0).coerceAtLeast(1)
             if (sug > 0) {
@@ -351,7 +645,7 @@ class DividendWatchFragment : Fragment() {
         }
     }
 
-    /** 点击卡片 → 直接弹「做T 方案」（用户要求：不要在页面里翻找做T页）。 */
+    /** 点击卡片 → 直接弹「做T 方案」。 */
     private fun showTPlan(c: JSONObject) {
         val name = c.optString("name")
         val bare = c.optString("bare")
@@ -383,84 +677,7 @@ class DividendWatchFragment : Fragment() {
             .show()
     }
 
-    private fun render(obj: JSONObject, cached: Boolean) {
-        tableHost.removeAllViews()
-        val rows = obj.optJSONArray("rows")
-        val n = rows?.length() ?: 0
-        val hit = obj.optInt("n_hit", n)
-        val pool = obj.optInt("n_pool", 0)
-        val skip = obj.optInt("skipped_no_bars", 0)
-        val gen = obj.optString("generated_at")
-        statusTv.text = "%s %s ｜ 池 %d 只 → 命中 %d 只 ｜ 无日线跳过 %d ｜ 本机自算".format(
-            if (cached) "本机结果" else "刚算完", gen, pool, hit, skip)
-        if (n == 0) {
-            tableHost.addView(QuantUiKit.emptyHint(
-                requireContext(), p,
-                "本次 0 只命中（都不在埋伏区，或本机缺日线数据）。"))
-            return
-        }
-
-        // 2026-10-29 用户口径（二次修正）：**不依赖文件里的顺序** —— 渲染层自己分组 + 组内按股息率降序。
-        // 这样即使读到的是旧缓存（旧顺序按得分排），也不会出现「汾酒 5.67% / 格力 8% 掉进 2%~5% 一段」。
-        val sorted = ArrayList<JSONObject>(n)
-        for (i in 0 until n) rows?.optJSONObject(i)?.let { sorted.add(it) }
-        sorted.sortWith(compareByDescending<JSONObject> { it.optDouble("div_yield", 0.0) })
-        var table = QuantUiKit.table(requireContext(), p, cols, widths, tableHost)
-        var curGroup = -1
-        for (o in sorted) {
-            val g = if (o.optDouble("div_yield", 0.0) >= HIGH_YIELD_LINE) 0 else 1
-            if (g != curGroup) {
-                if (g == 1) {   // 从「高息段」切到「参考段」时插分隔行
-                    tableHost.addView(dividerRow(
-                        "✂ 高息线 %.1f%% ｜ 下方 %.1f%%~%.1f%% 仅参考（%.1f%% ≈ 银行定存利率）"
-                            .format(HIGH_YIELD_LINE, LOW_YIELD_LINE, HIGH_YIELD_LINE, LOW_YIELD_LINE)))
-                    table = QuantUiKit.table(requireContext(), p, cols, widths, tableHost)  // 下半段另起表
-                }
-                curGroup = g
-            }
-            val posV = o.optDouble("pos60", Double.NaN)
-            val distV = o.optDouble("dist52w", Double.NaN)
-            val vals = listOf(
-                o.optString("grade"),
-                o.optString("name"),
-                o.optString("code"),
-                o.optString("sector"),
-                fmt("%.2f", o.optDouble("price", Double.NaN)),
-                fmt("%.2f%%", o.optDouble("div_yield", Double.NaN)),
-                if (posV.isNaN()) "—" else fmt("%.2f", posV),
-                if (distV.isNaN()) "—" else fmt("%.0f%%", distV * 100),
-                fmt("%.1f", o.optDouble("score", Double.NaN)),
-                o.optString("state"),
-                fmt("%.0f", o.optDouble("suggest_amount", Double.NaN)),
-                o.optString("tt_hint")
-            )
-            table.addView(QuantUiKit.row(
-                requireContext(), p, vals, widths,
-                aligns = intArrayOf(
-                    Gravity.CENTER, Gravity.START, Gravity.START, Gravity.CENTER,
-                    Gravity.END, Gravity.END, Gravity.END, Gravity.END, Gravity.END,
-                    Gravity.CENTER, Gravity.END, Gravity.START
-                ),
-                colorOf = { idx, v ->
-                    when {
-                        idx == 0 && v == "S" -> Color.parseColor(p.bad)
-                        idx == 0 && v == "A" -> Color.parseColor(p.warn)
-                        idx == 9 && v.contains("埋伏") -> Color.parseColor(p.ok)
-                        idx == 9 && v.contains("观望") -> Color.parseColor(p.subText)
-                        else -> null
-                    }
-                }
-            ))
-        }
-        // 2026-10-29：评分/入场口径说明（原挂在「PC 端方案」区块下，PC 区块删掉后移到本机表下方）
-        tableHost.addView(QuantUiKit.note(requireContext(), p,
-            "口径：股息率≥2%% 入池（2%% ≈ 银行定存利率）；≥5%% 为高息线（合格，才给 S/A 与建议买入），" +
-                "2%%~5%% 排在分隔线下方只作参考；pos60≤0.45 且距 52 周高≤-25%% 属入场区；" +
-                "「建议买入」= 评分 × 资金档位；持有到 pos60≥0.85 再走（埋伏段做T是负贡献）。",
-            textSize = 10f, colorHex = p.tip))
-    }
-
-    /** 表格分组分隔行（高息线 5.0%）：把「高息票」和「2%~5% 参考票」隔开，不加三角/折叠，保持紧凑。 */
+    // ── 小工具 ──
     private fun dividerRow(text: String): View {
         val ctx = requireContext()
         return TextView(ctx).apply {
@@ -468,7 +685,7 @@ class DividendWatchFragment : Fragment() {
             textSize = 9.5f
             setTextColor(Color.parseColor(p.warn))
             setPadding(dp(6), dp(3), dp(6), dp(3))
-            background = android.graphics.drawable.GradientDrawable().apply {
+            background = GradientDrawable().apply {
                 setColor(Color.parseColor("#1E2530"))
                 setStroke(1, Color.parseColor(p.warn))
             }
@@ -476,6 +693,22 @@ class DividendWatchFragment : Fragment() {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(4); bottomMargin = dp(2) }
         }
+    }
+
+    private fun bare(code: String): String = if (code.length > 6) code.takeLast(6) else code
+
+    private fun isMainBoard(code: String): Boolean {
+        val b = bare(code)
+        return when (b.take(3)) {
+            "600", "601", "603", "605", "000", "001", "002", "003" -> true
+            else -> false
+        }
+    }
+
+    private fun todayLabel(): String = try {
+        LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd E", Locale.CHINA))
+    } catch (_: Exception) {
+        "—"
     }
 
     private fun fmt(f: String, v: Double): String =
@@ -486,7 +719,6 @@ class DividendWatchFragment : Fragment() {
     companion object {
         private const val TAG = "DividendWatch"
         // 与 DividendScanner.HIGH_DIV_YIELD / MIN_DIV_YIELD 同值（改一处必须同步）
-        // 2026-10-29 用户口径：高息线 4.0% → 5.0%（≥5.0% 才算合格高息，2%~5% 仅参考）
         private const val HIGH_YIELD_LINE = 5.0
         private const val LOW_YIELD_LINE = 2.0
     }

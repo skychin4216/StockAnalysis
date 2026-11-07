@@ -8,6 +8,7 @@ import com.chin.stockanalysis.notification.TradeNotifier
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.backtest.BacktestParamsLoader
 import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
+import com.chin.stockanalysis.strategy.trade.trading.PositionSync
 import com.chin.stockanalysis.config.DataModes
 import kotlin.math.abs
 import java.time.LocalDate
@@ -16,7 +17,7 @@ import java.time.LocalDate
 private const val TT_SECTOR_WEAK_PCT = -2.0
 
 /**
- * 开盘缺口做T决策（2026-09-25 新增）
+ * 开盘跳空缺口做T决策（2026-09-25 新增）
  *
  * 规则表与 Python `smalltools/_t_decision.py` **完全一致**（同一份实证依据：
  * `smalltools/_gap_t_study.py`，2020-01-01 起 688 只全池，无未来函数）。
@@ -745,6 +746,14 @@ class TTradeEngine(private val context: Context) {
                     (openTrade.price - pairedPrice) / openTrade.price * 100
                 }
                 db.tTradeRecordDao().closeTrade(openTrade.id, pairedPrice, profit, profitPct)
+                // 2026-10-31 用户口径：做T成交即回写 real_positions（无开关，全自动）
+                // T_SELL 平掉 T_BUY 低吸份额 → 持仓减少；RT_BUY 买回 RT_SELL 高抛份额 → 持仓增加
+                if (targetType == "T_BUY") {
+                    PositionSync.applySell(context, signal.stockCode, openTrade.quantity, pairedPrice)
+                } else {
+                    PositionSync.applyBuy(context, signal.stockCode, signal.stockName,
+                        openTrade.quantity, pairedPrice)
+                }
                 return openTrade.id
             }
             // 找不到对应开仓腿（或受T+1限制当日不可配对）：配对腿不能作为开仓腿落库
@@ -775,7 +784,18 @@ class TTradeEngine(private val context: Context) {
             periodType = periodType,
             basePositionQty = 0
         )
-        return db.tTradeRecordDao().insert(record)
+        val newId = db.tTradeRecordDao().insert(record)
+        // 2026-10-31：开仓腿同样回写真实持仓（T_BUY=低吸买入，RT_SELL=先卖后买的高抛腿）
+        if (newId > 0) {
+            if (tradeType == "T_BUY") {
+                PositionSync.applyBuy(context, signal.stockCode, signal.stockName,
+                    signal.quantity, signal.suggestedPrice)
+            } else {
+                PositionSync.applySell(context, signal.stockCode, signal.quantity,
+                    signal.suggestedPrice)
+            }
+        }
+        return newId
     }
 
     /**

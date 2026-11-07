@@ -3,10 +3,14 @@ package com.chin.stockanalysis.notification
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import com.chin.stockanalysis.strategy.trade.ui.DownloadResultView
+import org.json.JSONObject
 
 /**
  * 通知详情界面（2026-10-14）：点通知栏的「自主决策」等信息类推送时，
@@ -54,7 +58,53 @@ class PushDetailActivity : AppCompatActivity() {
             textSize = 10f; setTextColor(Color.parseColor("#999999")); setPadding(0, dp(6), 0, 0)
         })
 
-        setContentView(ScrollView(this).apply { addView(root) })
+        // 2026-11-07：通知正文先按「远程 → 下载」口径尝试图/表化；文字正文上方已完整保留。
+        runCatching {
+            root.addView(
+                DownloadResultView.buildInline(
+                    this, body, "通知正文（图表 / 表格）", includeText = false
+                )
+            )
+        }
+
+        // 2026-11-06：PC 推送的结构化表格/图表（远程 → 📥 下载 → 推送表 后落盘）
+        val pushFile = java.io.File(filesDir, "push_latest.json")
+        if (pushFile.isFile) {
+            root.addView(android.widget.Button(this).apply {
+                text = "📊 表格 / 图表（完整弹窗）"
+                textSize = 12f; isAllCaps = false
+                minHeight = 0; minimumHeight = 0
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+                setOnClickListener {
+                    DownloadResultView.show(
+                        this@PushDetailActivity, "推送表格", "push_latest.json", "本机推送表")
+                }
+            })
+            runCatching {
+                val pushJson = JSONObject(pushFile.readText())
+                root.addView(
+                    DownloadResultView.buildInlineFromRoot(
+                        this, pushJson, "PC 推送表（图表 / 表格）", includeText = false
+                    )
+                )
+            }
+        }
+
+        // 外层横滚 + 内层竖滚：宽表/长单行不再被压缩，默认宽度仍贴满屏宽。
+        root.minimumWidth = resources.displayMetrics.widthPixels - dp(28)
+        val vScroll = ScrollView(this).apply {
+            isFillViewport = false
+            addView(root, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT))
+        }
+        val hScroll = HorizontalScrollView(this).apply {
+            isFillViewport = false
+            addView(vScroll, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT))
+        }
+        setContentView(hScroll)
     }
 
     private fun copyText(label: String, text: String) {

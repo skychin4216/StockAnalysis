@@ -38,7 +38,7 @@ class StockDeepAnalysisNode : BaseNode<Any, PeriodDeepAnalysisRunner.Result>(
         val style = context.getStageOutput<StyleRotationResult>("n_style_rotation")?.styleLabel
         val report = buildString {
             if (direction != null || style != null) {
-                appendLine("🧭 豆包体系环境研判")
+                appendLine("🧭 大盘环境")
                 if (direction != null) appendLine("  📡 大盘方向：${directionText(direction)}")
                 if (style != null) appendLine("  🧭 风格环境：$style")
                 appendLine()

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  D 相 · 否决（2026-11-01）
+
+  输入：stage_outputs["n_score2"]（C 相 scored）+ stage_outputs["n_prior"]（板块信息）
+  输出：stage_outputs["n_veto"] = [(code, score), ...]（只保留）
+        stage_outputs["phase_veto"] = [(code, 理由), ...]（被剔除的，供复盘统计）
+
+  只做少数几条有把握的硬规则，**否决不改分**：
+    · high_dump_stall 高位放量滞涨（C 相已标记，唯一前向显著为负的子集）
+    · downtrend       MA5<MA10<MA20 且 20 日 < -10%
+    · chase_high      位置 > chasePos 且当日涨幅 > chaseChg
+    · lone_leader     板块「恶性孤龙」且本人是龙头
+
+  ⚠️ chasePos / chaseChg 不在此写：短 95/7、中 97/8、长 99/10，走 period 档位。
+-->
+<DagPipeline id="phase_d_veto" name="D相·否决"
+             description="下跌趋势 / 贴新高追高 / 恶性孤龙 / 高位放量滞涨（只否决不扣分）">
+  <NodeList>
+    <Node id="n_veto" name="D相·否决环" module="phase_veto">
+      <config>
+        <!-- 2026-11-02：曾改为 C2 原生打分 n_score2（旁路三态验证节点），原因是
+             三态验证节点在 analyze_snaps 新标尺下会误杀（n_smart minScore=55 清空候选、
+             n_direction/n_d5gate 曾 678/678 抛异常）。
+
+             2026-11-04 用户口径修正：四相是三态的**架构重构**，不该丢掉三态的比较优势。
+             所以 D 相改为读 `n_channel_weave` —— 即「C2 原生分 → 量价 → 板块 → 反转 →
+             通道软罚」这条**只加权/只罚分、不剔除**的新分支（三态精修段 n_strict~
+             n_newsguard 仍是留档旁支，不参与主线，避免标尺不匹配的误杀）。 -->
+        <param name="srcNode" value="n_channel_weave" />
+        <param name="priorNode" value="n_prior" />
+        <param name="dropDowntrend" value="true" />
+        <param name="dropLoneLeader" value="true" />
+        <!-- 2026-11-01 顶层轮次闸门：A 相 gate.allow=false 时整轮空仓（不是每天都买）。
+             规则见 _phase_core.gate_of —— 科创50 空头 → 个股一律不新开仓。 -->
+        <param name="gate" value="true" />
+      </config>
+    </Node>
+  </NodeList>
+  <Links>
+  </Links>
+</DagPipeline>

@@ -27,7 +27,8 @@ object ChinaMarketTradingHours {
         交易中,   // 正在交易
         已收盘,   // 今日已收盘
         未开盘,   // 今日尚未开盘
-        休市      // 周末/节假日
+        休市,     // 周末/节假日
+        午休      // 11:30-13:00 午间休市（自动选股不应空跑）
     }
 
     /** A股北京时间（CST = UTC+8） */
@@ -92,7 +93,7 @@ object ChinaMarketTradingHours {
         return when {
             now < A股上午开盘 -> MarketStatus.未开盘
             now in A股上午开盘..A股上午收盘 -> MarketStatus.交易中
-            now in A股上午收盘..A股下午开盘 -> MarketStatus.交易中
+            now in A股上午收盘..A股下午开盘 -> MarketStatus.午休
             now in A股下午开盘..A股下午收盘 -> MarketStatus.交易中
             else -> MarketStatus.已收盘
         }
@@ -227,6 +228,7 @@ object ChinaMarketTradingHours {
             MarketStatus.已收盘 -> sb.append("📌 A股已收盘 ${a股收盘时间().format(时间格式)}")
             MarketStatus.未开盘 -> sb.append("⏳ A股待开盘")
             MarketStatus.休市 -> sb.append("⚫ A股休市")
+            MarketStatus.午休 -> sb.append("☕ A股午休 11:30-13:00")
         }
         sb.append(" | ")
         when (美股状态()) {

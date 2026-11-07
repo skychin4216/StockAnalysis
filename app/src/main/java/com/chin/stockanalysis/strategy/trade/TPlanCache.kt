@@ -23,10 +23,17 @@ import java.util.regex.Pattern
  */
 object TPlanCache {
     private const val FILE = "t_plan_cache.json"
-    private const val MARK = "今日做T计划"
+
+    /**
+     * 2026-10-31：PC 做T推送改为「持仓做T计划（次日区间）」多行排版（用户指定格式），
+     * 标题不再是「今日做T计划」→ 两种标题都认，否则新版推送进不来，做T计划区间列会一直空。
+     */
+    private val MARKS = listOf("今日做T计划", "持仓做T计划")
     private val CODE_RE = Pattern.compile("\\((\\d{6})\\)")
     private val LOW_RE = Pattern.compile("低吸([\\d.]+)")
     private val HIGH_RE = Pattern.compile("高抛([\\d.]+)")
+    /** 新排版：`  区间 40.88~43.07  振幅5.18%` */
+    private val RANGE_RE = Pattern.compile("区间\\s*([\\d.]+)\\s*[~～\\-]\\s*([\\d.]+)")
 
     // code(去皮前缀) -> (pred_low, pred_high)
     private val map = LinkedHashMap<String, Pair<Double, Double>>()
@@ -35,7 +42,7 @@ object TPlanCache {
     /** 解析今日做T计划推送并缓存（含落盘）。content 通常已是计划全文。 */
     @Synchronized
     fun ingest(content: String, ctx: Context) {
-        if (!content.contains(MARK)) return
+        if (MARKS.none { content.contains(it) }) return
         val blocks = parseBlocks(content)
         if (blocks.isEmpty()) return
         map.clear()
@@ -88,18 +95,29 @@ object TPlanCache {
 
     private fun parseBlocks(text: String): Map<String, Pair<Double, Double>> {
         val out = LinkedHashMap<String, Pair<Double, Double>>()
+        var curCode: String? = null
         for (raw in text.split("\n")) {
             val cm = CODE_RE.matcher(raw)
-            if (!cm.find()) continue
-            val code = cm.group(1) ?: continue
-            val lowM = LOW_RE.matcher(raw)
-            val highM = HIGH_RE.matcher(raw)
-            if (lowM.find() && highM.find()) {
-                val lo = lowM.group(1) ?: continue
-                val hi = highM.group(1) ?: continue
-                try {
-                    out[code] = Pair(lo.toDouble(), hi.toDouble())
-                } catch (_: Exception) {
+            if (cm.find()) {
+                curCode = cm.group(1)
+                // 旧排版（一行一只）：`兆易创新(603986) 低吸347.71 / 高抛359.66`
+                val lowM = LOW_RE.matcher(raw)
+                val highM = HIGH_RE.matcher(raw)
+                if (curCode != null && lowM.find() && highM.find()) {
+                    runCatching {
+                        out[curCode!!] = Pair(lowM.group(1)!!.toDouble(), highM.group(1)!!.toDouble())
+                    }
+                }
+                continue
+            }
+            // 新排版（多行一只）：
+            //   兆易创新(603986) 昨收275.99
+            //     区间 267.16~281.04  振幅5.03%
+            val rm = RANGE_RE.matcher(raw)
+            val code = curCode ?: continue
+            if (rm.find()) {
+                runCatching {
+                    out[code] = Pair(rm.group(1)!!.toDouble(), rm.group(2)!!.toDouble())
                 }
             }
         }

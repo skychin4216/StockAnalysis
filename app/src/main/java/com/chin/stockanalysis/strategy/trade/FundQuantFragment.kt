@@ -52,6 +52,29 @@ class FundQuantFragment : QuantFragmentBase() {
         rootLayout.addView(createContentScrollArea())
     }
 
+    /**
+     * 2026-11-06：基金持仓落 real_positions(accountId=FundQuant)，
+     * 而基类「基金量化持仓」读 strategy_trade_order（基金链无 generate_orders 节点）→ 必然空表。
+     */
+    override suspend fun loadAccountRows(
+        db: com.chin.stockanalysis.stock.database.StockDatabase
+    ): List<List<String>> {
+        val rows = db.realPositionDao().getAllActiveByAccount(accountId)
+        return rows.map { p ->
+            val px = if (p.currentPrice > 0) p.currentPrice else p.avgBuyPrice
+            val pnl = if (p.avgBuyPrice > 0) (px / p.avgBuyPrice - 1.0) * 100.0 else 0.0
+            listOf(
+                p.stockName.ifBlank { p.stockCode },
+                p.stockCode.takeLast(6),
+                p.quantity.toString(),
+                String.format("%.3f", p.avgBuyPrice),
+                p.buyDate.takeLast(5),
+                String.format("%.3f", px),
+                (if (pnl >= 0) "+" else "") + String.format("%.2f", pnl)
+            )
+        }
+    }
+
     override fun getPeriodTipText(): String = "📊 ETF/基金 五条件共振 · 底仓+做T | 最多5只"
 
     // 2026-10-24：基金页不再展示周期窗口行（与短线页同构，逻辑由 usecase 内部五条件判定）

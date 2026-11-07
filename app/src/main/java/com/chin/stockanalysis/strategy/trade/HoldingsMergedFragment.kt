@@ -20,15 +20,14 @@ import kotlinx.coroutines.withContext
 
 /**
  * 合并「持仓」页（2026-10-22）：把原 持仓 / 做T / 解套 三个独立页面收敛为一个页，
- * 顶部 Tab 切换 4 个子视图，各自复用既有实现：
+ * 顶部 Tab 切换 3 个子视图，各自复用既有实现：
  *   0 账户概览 ← UnwindWorkbenchFragment 的「解套操作」表（隐藏其内联 [操作|信号] 切换条）
  *   1 做T信号  ← SignalWorkbenchFragment(signal_only, filter=tt)
  *   2 解套信号 ← SignalWorkbenchFragment(signal_only, filter=un)
- *   3 账户管理 ← SignalWorkbenchFragment(account_tab=manage，隐藏账户切换条；本页内「＋ 新增账户」已含新增功能)
  *
- * 2026-10-23：①Tab 文案收敛为 账户/做T/解套/账户管理（删独立「新增账户」Tab，新增功能并入账户管理页）；
- *            ②Tab 文字固定 11sp（tabTextAppearance=TabText_Small），保证短标签全部完整显示；
- *            ③做T信号(tab1)/解套信号(tab2) 支持未读角标（复用 UseCaseLoader 取 signal_lines 行数）。
+ * 2026-10-23：①Tab 文案收敛为 账户/做T/解套；②Tab 文字固定 11sp；③做T/解套 Tab 支持未读角标。
+ * 2026-10-31：**删除「账户管理」页**（用户口径）——新增/删除在「账户」页工具条，
+ *            改名/总资金改为长按账户名弹出「账户设置」。
  */
 class HoldingsMergedFragment : Fragment(), WorkbenchRefreshable {
 
@@ -90,12 +89,6 @@ class HoldingsMergedFragment : Fragment(), WorkbenchRefreshable {
             arguments = Bundle().apply {
                 putBoolean("signal_only", true)
                 putString("signal_filter", "un")
-            }
-        }
-        3 -> SignalWorkbenchFragment().apply {
-            arguments = Bundle().apply {
-                putString("account_tab", "manage")
-                putBoolean("hide_account_toggle", true)
             }
         }
         else -> Fragment()
@@ -174,6 +167,7 @@ class HoldingsMergedFragment : Fragment(), WorkbenchRefreshable {
     }
 
     companion object {
-        val TITLES = listOf("账户", "做T", "解套", "账户管理")
+        // 2026-10-31 用户口径：删除「账户管理」页（新增/删除/改名/资金已并入「账户」页工具条 + 长按账户名）
+        val TITLES = listOf("账户", "做T", "解套")
     }
 }

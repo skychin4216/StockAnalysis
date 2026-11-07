@@ -5,6 +5,7 @@ import android.util.Log
 import com.chin.stockanalysis.stock.data.StockNameTrie
 import com.chin.stockanalysis.stock.data.StockNameTrie.MatchType as TrieMatchType
 import com.chin.stockanalysis.stock.data.StockNameTrie.TrieResult
+import com.chin.stockanalysis.util.FuzzySearch
 
 /**
  * 股票实体提取引擎
@@ -413,6 +414,65 @@ object StockEntityExtractor {
             if (results.isNotEmpty()) return results.first().code
         }
 
+        // 4. 2026-11-07 修复：多词输入（「分析 瑞芯微 短线 中线 产线」）此前整个
+        //    字符串查词典必然落空 → LLM 兜底时好时坏：有时 0 分、有时详细长文、
+        //    有时走「环境研判」。这里统一按 doExtract 的口径先剥离动词/周期词，
+        //    再按空格分词、最长优先逐词查词典，让三类输入都稳定落到个股路径。
+        val normalized = normalizeForLookup(trimmed)
+        if (normalized.isNotBlank() && normalized != trimmed) {
+            lookupOne(normalized)?.let { return it }
+        }
+        val tokens = normalized.split(Regex("[\\s,，、;；/·:：。!！?？|]+"))
+            .map { it.trim() }
+            .filter { it.length >= 2 && it !in BLACKLIST }
+            .sortedByDescending { it.length }
+        for (token in tokens) {
+            lookupOne(token)?.let { return it }
+        }
         return null
+    }
+
+    /** 周期词/分析维度词不是股票名，解析前先剥离；inferPeriod 仍用原始输入，不受影响。 */
+    private val ANALYSIS_WORDS = listOf(
+        "超短线", "超短", "短线", "中线", "长线", "产线", "产业链", "波段",
+        "日线", "周线", "月线", "技术面", "基本面", "资金面", "环境", "研判",
+        "综合", "深度", "周期", "评分", "打分", "建议", "操作", "布局"
+    )
+
+    private fun normalizeForLookup(input: String): String {
+        var s = input
+        for (w in STRIP_WORDS + ANALYSIS_WORDS) {
+            s = s.replace(w, " ")
+        }
+        return s.replace(Regex("[\\s,，、;；/·:：。!！?？|]+"), " ").trim()
+    }
+
+    /** 单个候选词 → 标准代码（精确 / 前缀 / Trie 三路）。 */
+    private fun lookupOne(q: String): String? {
+        if (q.isBlank()) return null
+        FALLBACK_STOCK_MAP[q]?.let { return it }
+        for ((name, code) in FALLBACK_STOCK_MAP) {
+            if (name == q || name.startsWith(q) || q.startsWith(name)) return code
+        }
+        if (StockNameTrie.isBuilt) {
+            val r = StockNameTrie.search(q)
+            if (r.isNotEmpty()) return r.first().code
+        }
+        // 2026-11-07 接入 FuzzySearch：错字 / 简写 / 子序列等前面三路都落空时，
+        // 用全量相关度打分兜底（如「煤碳」→兖矿能源、「长电」→长江电力），
+        // 让输入抖动也能落到正确个股，而不是 0 分或误走环境研判。
+        return fuzzyLookup(q)
+    }
+
+    /**
+     * FuzzySearch 全量兜底：对全部股票按 [FuzzySearch.score] 降序排序，取首个命中。
+     * 仅在 Trie 已构建、且长度 ≥2 时启用；无命中返回 null。
+     */
+    private fun fuzzyLookup(q: String): String? {
+        if (q.isBlank() || q.length < 2 || !StockNameTrie.isBuilt) return null
+        val stocks = StockNameTrie.getAllStocks()
+        if (stocks.isEmpty()) return null
+        val ranked = FuzzySearch.rank(q, stocks) { f -> listOf(f.first, f.second) }
+        return ranked.firstOrNull()?.first
     }
 }

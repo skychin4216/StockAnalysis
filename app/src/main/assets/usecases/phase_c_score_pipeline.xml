@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  C 相 · 打分（2026-11-01）
+
+  这是唯一拆成两段（C1/C2）的相，因为贵因子不能在 700 只全池上跑：
+
+    C1 n_score1  便宜技术因子  -> 截断 top-M（短 60 / 中 80 / 长 100，走 period 档位）
+    C2 n_score2  只跑这 M 只：经验因子（主力/控盘/筹码/振幅）+ 板块启动系数
+
+  输入：stage_outputs["n_screen"]（B 相）+ stage_outputs["n_prior"]（A 相参数）
+  输出：stage_outputs["n_score2"] = [(code, score), ...]（D 相消费）
+        n_score1/n_score2 = 四相原生打分（C2 入选线走 scorePct 池内分位，见 `_phase_core`）。
+
+  ⚠️ 不写 maxOut / expScale / wLaunch / scorePct / minScore：周期值不同，走 PERIOD_TUNE 档位。
+     要改就改 usecase 的 <config>，优先级高于档位。
+
+  ══ 三态验证节点（2026-11-01 搬入；2026-11-02 起被 D 相旁路）══
+  ⚠️ 2026-11-02：D 相 n_veto 的 srcNode 已改为 n_score2，这一段（n_strict~n_newsguard）**不再上主线**，
+     只作为「三态精修」留档。原因：analyze_snaps 做基础分后标尺下移，这段里的绝对分阈值
+     （n_smart minScore=55 / n_direction penalty / n_d5gate）会误杀或 678/678 抛异常（归因报告 §7）。
+     要恢复三态精修：把 phase_d_veto_pipeline.xml 的 srcNode 改回 n_newsguard。
+  参数尽量不写：`_xml_params` 会按 ctx.adaptive["period"] 自动取该周期的默认参数。
+
+  想在这一层加算法（比如把 agent_score 挂进来）：
+    1) 加一个 Node，或
+    2) 加一个 module="sub_pipeline" 的节点，refs 指向已有小链，merge=score 合并
+    不需要动其它四层的任何文件。
+-->
+<DagPipeline id="phase_c_score" name="C相·打分"
+             description="C1 便宜因子打分+截断 -> C2 经验因子/板块系数 -> 三态验证节点精修">
+  <NodeList>
+    <Node id="n_score1" name="C1相·基础因子打分+截断" module="phase_score">
+      <config>
+        <param name="stage" value="c1" />
+        <param name="srcNode" value="n_screen" />
+        <param name="priorNode" value="n_prior" />
+        <param name="useFactors" value="false" />
+      </config>
+    </Node>
+
+    <Node id="n_score2" name="C2相·经验因子+板块系数" module="phase_score">
+      <config>
+        <param name="stage" value="c2" />
+        <param name="srcNode" value="n_score1" />
+        <param name="priorNode" value="n_prior" />
+        <param name="useFactors" value="true" />
+        <param name="factorOff" value="" />
+        <param name="wGsp" value="1.0" />
+      </config>
+    </Node>
+
+    <!-- ── 三态验证节点：顺序与三态链一致，node id 不变（下游靠 id 读上游）── -->
+    <Node id="n_strict" name="均线粘合六项严选" module="strict_selection" />
+
+    <Node id="n_ancestral" name="大A祖训" module="ancestral_rules" />
+
+    <Node id="n_idiom" name="K线口诀" module="kline_idiom">
+      <config>
+        <param name="veto" value="false" />
+      </config>
+    </Node>
+
+    <Node id="n_inst_tips" name="机构线索" module="inst_tips" />
+
+    <Node id="n_direction" name="方向标签" module="direction_label">
+      <config>
+        <param name="exclude" value="DOWNTREND" />
+      </config>
+    </Node>
+
+    <Node id="n_news_str" name="新闻力度" module="news_strength">
+      <config>
+        <param name="lookbackDays" value="3" />
+      </config>
+    </Node>
+
+    <Node id="n_rot_pen" name="板块轮动惩罚" module="rotation_penalty">
+      <config>
+        <param name="maxCountPerSector" value="3" />
+        <param name="penaltyPerExcess" value="10" />
+        <param name="leaderExempt" value="2" />
+      </config>
+    </Node>
+
+    <Node id="n_finance" name="财务健康" module="financial_health">
+      <config>
+        <param name="veto" value="false" />
+      </config>
+    </Node>
+
+    <Node id="n_d5gate" name="买点质量闸门（软）" module="d5_gate">
+      <config>
+        <param name="sourceNode" value="n_finance" />
+        <param name="veto" value="false" />
+        <param name="penalty" value="0" />
+      </config>
+    </Node>
+
+    <Node id="n_ai" name="AI精选" module="ai_predict" />
+
+    <Node id="n_smart" name="主力资金过滤" module="smart_money_filter">
+      <config>
+        <param name="minScore" value="55" />
+      </config>
+    </Node>
+
+    <Node id="n_candle" name="K线形态" module="candle_pattern" />
+
+    <Node id="n_cyc_tag" name="周期股标记" module="cyclical_tag" />
+
+    <Node id="n_mf_score" name="主力阶段打分" module="main_force_score" />
+
+    <Node id="n_newsguard" name="新闻拦截（D相外置）" module="news_guard">
+      <config>
+        <param name="impactThreshold" value="75" />
+        <param name="sentimentThreshold" value="-30" />
+      </config>
+    </Node>
+    <!-- ══ 2026-11-04：把三态的「比较优势」加权层移植进四相 ══
+         用户口径：四相只是三态换了个架构（层数少便于调试），不该是另一套策略。
+         原来 C 相从 n_score2 直接跳 n_strict，缺了三态的 量价 / 板块 / 反转加权
+         —— 这就是四相 5 日口径全面偏弱、盈亏比只有 1.0x 的结构性原因。
+         这三个节点**只加分 + 重排，不剔除任何票**（候选集大小不变），
+         所以能「提高正确率/盈亏比」而不动开仓率，风险低于把整段三态精修接回来。
+         参数与三态震荡链一致（mode=penalty：震荡/熊市只罚不追强）。 -->
+    <Node id="n_vp" name="量价因子加权（三态移植）" module="volume_price_factor">
+      <config>
+        <!-- 2026-11-04：显式声明上游。PC 端 `_inputs()` 传的是整张 stage_outputs，
+             不写 sourceNode 会回落到 n_merge/n_boost 这些**已被下游覆写**的旧值。 -->
+        <param name="sourceNode" value="n_score2" />
+        <param name="mode" value="penalty" />
+        <param name="benchmark" value="sh000300" />
+        <param name="relWinDays" value="10" />
+        <param name="rsHi" value="3.0" />
+        <param name="rsBonus" value="4.0" />
+        <param name="rsLo" value="-2.0" />
+        <param name="rsPenalty" value="-3.0" />
+        <param name="thinVr" value="0.5" />
+        <param name="thinPenalty" value="-4.0" />
+        <param name="shrinkVr" value="0.8" />
+        <param name="shrinkPenalty" value="-2.0" />
+        <param name="lowPriceMax" value="10.0" />
+        <param name="leaderTopK" value="5" />
+        <param name="leaderBonus" value="3.0" />
+        <param name="deadCatEnabled" value="true" />
+        <param name="deadCatPenalty" value="-8.0" />
+        <param name="deadCatWeakMax" value="0.015" />
+        <param name="deadCatMaxGap" value="5" />
+      </config>
+    </Node>
+    <Node id="n_boost" name="板块加权（三态移植）" module="sector_boost">
+      <config>
+        <param name="sourceNode" value="n_vp" />
+      </config>
+    </Node>
+    <Node id="n_reversal" name="反转形态加分（三态移植）" module="reversal_pick">
+      <config>
+        <param name="sourceNode" value="n_boost" />
+      </config>
+    </Node>
+    <Node id="n_channel_weave" name="上升通道破位/织布机软罚（三态移植）"
+          module="channel_weave_filter">
+      <config>
+        <param name="sourceNode" value="n_reversal" />
+        <param name="enabled" value="true" />
+        <param name="channelWin" value="120" />
+        <param name="channelPenalty" value="4.0" />
+        <param name="channelBuyDipMult" value="1.5" />
+        <param name="weaveWin" value="10" />
+        <param name="weaveAmpMax" value="2.5" />
+        <param name="weaveRevRatio" value="0.5" />
+        <param name="weavePenalty" value="5.0" />
+        <param name="weavePeriods" value="short,mid" />
+      </config>
+    </Node>
+  </NodeList>
+  <Links>
+    <Link><SourceNodeId>n_score1</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_score2</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_score2</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_strict</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_strict</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_ancestral</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_ancestral</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_idiom</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_idiom</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_inst_tips</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_inst_tips</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_direction</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_direction</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_news_str</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_news_str</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_rot_pen</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_rot_pen</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_finance</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_finance</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_d5gate</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_d5gate</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_ai</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_ai</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_smart</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_smart</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_candle</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_candle</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_cyc_tag</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_cyc_tag</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_mf_score</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_mf_score</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_newsguard</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <!-- 2026-11-04：主链分叉出「三态加权层」——score2 → 量价 → 板块 → 反转 → 通道软罚 -->
+    <Link><SourceNodeId>n_score2</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_vp</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_vp</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_boost</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_boost</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_reversal</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_reversal</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_channel_weave</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+  </Links>
+</DagPipeline>

@@ -71,8 +71,8 @@ object DailyRhythmScheduler {
         when {
             hm in 8 * 60 until 8 * 60 + 30 -> fire(context, today, "pre8")
             hm in 9 * 60 until 9 * 60 + 30 -> fire(context, today, "pre9")
-            hm in 15 * 60 + 20 until 16 * 60 -> fire(context, today, "review")
-            hm in 15 * 60 + 30 until 16 * 60 -> fire(context, today, "sector")
+            hm in 15 * 60 + 20 until 15 * 60 + 45 -> fire(context, today, "review")
+            hm in 15 * 60 + 45 until 16 * 60 -> fire(context, today, "sector")
         }
     }
 

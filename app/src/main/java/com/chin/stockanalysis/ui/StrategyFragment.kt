@@ -26,7 +26,7 @@ import kotlinx.coroutines.withContext
  *
  * 顶部三个平级 Tab（2026-11-05 用户要求：删除「AI 分析」页 —— 个股/板块分析统一走对话页）：
  * - Tab 0：我的工作台 (QuantWorkbenchFragment) — 短/中/长/实仓/选股系统 + 一键建仓
- * - Tab 1：📡雷达 (AmbushFragment) — 雷达TOP5 + 抄底/ETF/高息/因子/指标 五路子页
+ * - Tab 1：📡雷达 (AmbushFragment) — 雷达TOP10 + 抄底/ETF/高息/因子/指标 五路子页
  * - Tab 2：策略 (StrategyListFragment) — 策略沙盒：策略启停/参数调优/回测对比
  */
 class StrategyFragment : Fragment() {

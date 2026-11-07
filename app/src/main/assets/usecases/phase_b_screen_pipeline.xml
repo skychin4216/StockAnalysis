@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  B 相 · 粗筛（2026-11-01）
+
+  输入：ctx.stock_pool（股票池）
+  输出：stage_outputs["n_screen"] = [(code, 0.0), ...]  高召回，约 220~260 只
+
+  ⚠️ 这里**故意不写** minBars / maxDrop20 / maxOut：
+  这三个数只在短/中/长之间有差异（120/30/220 → 250/50/260），
+  统一由 `_phase_core.PERIOD_TUNE` 按 period 档位给。写死在这里档位就失效了。
+  要临时改就写在 usecase 的 <config> 里（优先级最高）。
+-->
+<DagPipeline id="phase_b_screen" name="B相·粗筛"
+             description="全池便宜特征 + 高召回粗筛（只砍「不可能」，不砍方向）">
+  <NodeList>
+    <Node id="n_screen" name="B相·横截面粗筛" module="phase_screen">
+      <config>
+        <param name="minPrice" value="2.0" />
+      </config>
+    </Node>
+  </NodeList>
+  <Links>
+  </Links>
+</DagPipeline>

@@ -146,7 +146,7 @@
         <param name="maxPos60" value="-5" />
         <!-- bypass=idiom：放开口诀否决（实验显示当日急拉>5%组 T+5 胜率 93%、均+8.37%，口诀在误杀） -->
         <param name="bypass" value="idiom" />
-        <param name="maxHoldings" value="5" />
+        <param name="maxHoldings" value="6" />
         <param name="orderType" value="ShortTermQuant" />
         <param name="totalCapRatio" value="25" />
         <param name="singlePositionRatio" value="6" />
@@ -158,7 +158,7 @@
     <Node id="n_crosstab" name="跨Tab发布" module="crosstab_publish" />
     <Node id="n_swap" name="腾龙换鸟" module="swap_weak">
       <config>
-        <param name="maxHoldings" value="5" />
+        <param name="maxHoldings" value="6" />
       </config>
     </Node>
 

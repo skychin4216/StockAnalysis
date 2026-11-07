@@ -399,7 +399,78 @@ class ChatTabFragment : Fragment() {
         binding.recyclerView.adapter = adapter
     }
 
+    // ═══════════ 2026-11-06：本地 FuzzySearch 股票联想 / 发送前解析 ═══════════
+    /**
+     * AI 对话框股票池（code, name, business）。启动时从 Room 异步加载一次，供：
+     * ① 输入时相关股票联想；② 发送前本地解析（简写 / 拼音 / 拼错 / 代码前缀）。
+     *
+     * 不调云端 LLM：输入即出 + 离线可用；本地命中后才省掉 `resolveFocusWithLlm`
+     * 那次网络请求。原有 `StockEntityExtractor` / `StockNameTrie` / LLM 兜底全部保留。
+     */
+    private var chatStockPool: List<Triple<String, String, String>> = emptyList()
+
+    private fun loadChatStockPool() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            chatStockPool = runCatching {
+                withContext(Dispatchers.IO) {
+                    com.chin.stockanalysis.stock.database.StockDatabase
+                        .getInstance(requireContext()).stockBasicDao().getAll()
+                        .map { Triple(it.code, it.name, it.business) }
+                }
+            }.getOrDefault(emptyList())
+        }
+    }
+
+    /** 只采纳高相关（≥600：精确/前缀/包含/拼音/简写子序列），编辑距离容错不进对话链路。 */
+    private fun suggestStocks(query: String): List<Triple<String, String, String>> =
+        com.chin.stockanalysis.util.FuzzySearch.rank(query, chatStockPool) {
+            listOf(it.first, it.second, it.third)
+        }.filter {
+            com.chin.stockanalysis.util.FuzzySearch
+                .score(query, it.first, it.second, it.third) >= 600
+        }.take(6)
+
+    /** 输入时显示「相关股票」chip 条；点击只把代码带进输入框，不自动发送（误触代价高）。 */
+    private fun updateStockSuggest(query: String) {
+        val hsv = binding.hsvStockSuggest
+        val box = binding.llStockSuggest
+        val q = query.trim()
+        if (q.length < 2 || chatStockPool.isEmpty()) {
+            hsv.visibility = View.GONE
+            return
+        }
+        val hits = try { suggestStocks(q) } catch (_: Exception) { emptyList() }
+        box.removeAllViews()
+        if (hits.isEmpty()) {
+            hsv.visibility = View.GONE
+            return
+        }
+        for ((code, name, _) in hits) {
+            box.addView(android.widget.TextView(requireContext()).apply {
+                text = "$name ${code.takeLast(6)}"
+                textSize = 11f
+                setTextColor(android.graphics.Color.parseColor("#E0E0E0"))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(android.graphics.Color.parseColor("#1B2430"))
+                    cornerRadius = 12f
+                }
+                setPadding(16, 8, 16, 8)
+                setOnClickListener {
+                    binding.etInput.setText(code)
+                    binding.etInput.setSelection(code.length)
+                    hsv.visibility = View.GONE
+                    Toast.makeText(requireContext(), "已选 $name，可继续输入问题", Toast.LENGTH_SHORT).show()
+                }
+            }, android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = 8 })
+        }
+        hsv.visibility = View.VISIBLE
+    }
+
     private fun setupInput() {
+        loadChatStockPool()
         // 2026-10-24：控件收敛为两个 —— 🧠 深度（融合 专家+深度）/ 🤖 智能体（独立触发）
         binding.btnModeDeep.setOnClickListener {
             setAnalysisMode(AnalysisMode.DEEP)
@@ -461,6 +532,7 @@ class ChatTabFragment : Fragment() {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: android.text.Editable?) {
+                updateStockSuggest(s?.toString().orEmpty())
                 val hasText = !s.isNullOrBlank()
                 if (hasText) {
                     binding.frameHotSectors.visibility = View.GONE
@@ -483,21 +555,54 @@ class ChatTabFragment : Fragment() {
 
     private fun setupTitleBar() {
         queryEngine.startPrefetch(viewLifecycleOwner.lifecycleScope)
-        binding.btnDrawer.setOnClickListener { showConversationHistory() }
-        binding.btnMenu.setOnClickListener { view ->
+        // 2026-11-07 用户口径：右上角下拉菜单删除，只保留「修改标题 / 清空对话」并
+        // 并入左侧两条杠菜单。第二轮补充：数据源诊断入口放回左侧两条杠菜单（不再是纯 logcat），
+        // 点击后实时跑一次多源健康检查并以弹窗展示，便于现场排查行情拉取问题。
+        binding.btnDrawer.setOnClickListener { view ->
             val popup = PopupMenu(requireContext(), view)
-            popup.menu.add("修改标题"); popup.menu.add("清空对话"); popup.menu.add("已记忆的偏好"); popup.menu.add("清除偏好记忆"); popup.menu.add("数据源诊断")
+            popup.menu.add(0, 1, 0, "历史对话")
+            popup.menu.add(0, 2, 1, "修改标题")
+            popup.menu.add(0, 3, 2, "清空对话")
+            popup.menu.add(0, 4, 3, "数据源诊断")
             popup.setOnMenuItemClickListener { item ->
-                when (item.title) {
-                    "修改标题" -> { showEditTitleDialog(); true }
-                    "清空对话" -> { startNewConversation(); true }
-                    "已记忆的偏好" -> { AlertDialog.Builder(requireContext()).setTitle("📌 已记忆偏好").setMessage(queryEngine.userPrefManager.getPreferenceSummary()).setPositiveButton("确定", null).show(); true }
-                    "清除偏好记忆" -> { AlertDialog.Builder(requireContext()).setTitle("清除偏好记忆").setMessage("确定清除所有已记忆的过滤条件吗？").setNegativeButton("取消", null).setPositiveButton("确定清除") { _, _ -> queryEngine.userPrefManager.clearAllPreferences(); Toast.makeText(requireContext(), "✅ 已清除", Toast.LENGTH_SHORT).show() }.show(); true }
-                    "数据源诊断" -> { Log.d(TAG, queryEngine.getRepository().getDiagnostics()); Toast.makeText(requireContext(), "诊断信息已打印到日志", Toast.LENGTH_SHORT).show(); true }
+                when (item.itemId) {
+                    1 -> { showConversationHistory(); true }
+                    2 -> { showEditTitleDialog(); true }
+                    3 -> { startNewConversation(); true }
+                    4 -> { showDataSourceDiagnostics(); true }
                     else -> false
                 }
             }
             popup.show()
+        }
+    }
+
+    /**
+     * 数据源诊断：先跑一次多源健康检查（新浪/腾讯/东方财富等并发探活），
+     * 再把仓储诊断文本（各源健康状态 / 平均响应 / 缓存命中）以弹窗展示。
+     * 与后台 30s 周期 healthCheck 互补，供用户手动触发排查。
+     */
+    private fun showDataSourceDiagnostics() {
+        val repo = queryEngine.getRepository()
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                repo.healthCheck()
+            } catch (_: Exception) { }
+            val text = try { repo.getDiagnostics() } catch (e: Exception) { "诊断失败：${e.message}" }
+            if (isAdded) requireActivity().runOnUiThread {
+                val tv = android.widget.TextView(requireContext()).apply {
+                    this.text = text
+                    setTextIsSelectable(true)
+                    typeface = android.graphics.Typeface.MONOSPACE
+                    textSize = 12f
+                    setPadding(40, 32, 40, 32)
+                }
+                android.app.AlertDialog.Builder(requireContext())
+                    .setTitle("🩺 数据源诊断")
+                    .setView(tv)
+                    .setPositiveButton("关闭", null)
+                    .show()
+            }
         }
     }
 
@@ -832,7 +937,7 @@ class ChatTabFragment : Fragment() {
  /** ⚡ 快速模式个股分析：体系本地三周期深度分析（不调用 LLM，与详情页「深度分析」一致） */
     private fun runQuickStockAnalysis(userText: String, stockCode: String) {
         val loadingMsg = Message(content = "", isUser = false, isStreaming = true,
-            loadingStatus = "⚡ 豆包体系本地深度分析中（约5-10秒）..."
+            loadingStatus = "⚡ 三周期本地分析中（约5-10秒）..."
         )
         addMessage(loadingMsg)
         val loadingIndex = messages.size - 1
@@ -879,6 +984,16 @@ class ChatTabFragment : Fragment() {
     private suspend fun resolveTarget(userText: String, provider: ApiProvider): ResolvedTarget {
         val stockCode = extractStockCodeFromText(userText)
         if (stockCode != null) return ResolvedTarget.Stock(stockCode)
+
+        // 2026-11-07 体验修复：**本地名称解析优先于板块词解析和 LLM 兜底**。
+        // 以前「分析 瑞芯微 短线 中线 产线」会先被 parseFocus 当成板块词，
+        // 再落到 LLM，导致同名/近名输入时尔 0 分、时尔长篇通用问答、时尔环境研判。
+        // 现在简称、全称、带周期词的多词输入都稳定落到同一个股路径（零网络）。
+        val localName = withContext(Dispatchers.IO) {
+            com.chin.stockanalysis.ai.StockEntityExtractor.resolveSync(userText)
+        }
+        if (!localName.isNullOrBlank()) return ResolvedTarget.Stock(localName)
+
         val parsed = withContext(Dispatchers.IO) {
             com.chin.stockanalysis.agent.chat.QuickBuildExpertRunner.parseFocus(requireContext(), userText)
         }
@@ -1207,7 +1322,7 @@ class ChatTabFragment : Fragment() {
                     append(systemPrompt)
                     append("\n\n用户输入：$userText\n")
                     if (contextInfo.isNotBlank()) append("$contextInfo\n")
-                    append("回答要求：直接、专业、结构化（要点/表格）。涉及投资建议末尾加「以上不构成投资建议」。严禁使用训练数据中的旧价格或过时资讯。")
+                    append("回答要求：直接、专业、结构化（要点/表格）；控制在 300 字以内、最多 5 个要点，只给结论+依据+风险，不要铺陈背景或复述常识。涉及投资建议末尾加「以上不构成投资建议」。严禁使用训练数据中的旧价格或过时资讯。")
                 }
 
                 val history = messages.toList().subList(0, loadingIndex)

@@ -13,6 +13,8 @@
 <usecase id="etf_five_condition" name="基金五条件选股" category="选股类">
   <description>ETF/基金本体 五条件（RS绿转红+MACD+OBV+RSI6+250日回撤）共振 → 底仓/正T/反T信号 + 离场参数</description>
   <steps>
+    <!-- 2026-11-01：与纯 ETF 筛选共用 A 相先验（大盘×科创50 闸门 + 板块排名） -->
+    <pipeline ref="usecases/phase_a_prior_pipeline.xml" name="A相·先验(基金五条件)" />
     <pipeline ref="usecases/etf_pure_screen_pipeline.xml" name="etf_five_condition_dag" />
   </steps>
   <config>
@@ -20,5 +22,6 @@
     <!-- 2026-10-27：基金只留最好的 3 只 -->
     <param name="maxHoldings" value="3" />
     <param name="holdingPeriod" value="etf" />
+    <param name="gateMode" value="etf" />
   </config>
 </usecase>

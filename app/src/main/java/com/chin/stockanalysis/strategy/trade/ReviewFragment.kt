@@ -27,7 +27,7 @@ import java.io.File
  * ## 两个按钮（用户 2026-10-27 口径）
  * - **⟳ 刷新**：本地直接刷新，展示
  *   ① **APK 端自算**复盘表 —— `DailyRhythmEngine.reviewTables(ctx)`（板块判定对错 /
- *      选股复盘·信号巡诊（当日+近5交易日合并，6 列紧凑表）/ 实仓镜像，设备端零网络即可算）；
+ *      APK 当日精选 + 信号巡诊 D+1~D+5（近 5 日轨迹，6 列紧凑表）/ 实仓镜像，设备端零网络即可算）；
  *   ② **PC 端历史推送** —— `filesDir/review_history.json`（PC `_review_bundle.py` 每天归档、
  *      合并近 10 天）+ `filesDir/review_latest.json`（今日最新包）。
  * - **☁ 云同步**：先把 PC 端数据拉下来（`CloudSyncManager.downloadReview` /
@@ -268,9 +268,13 @@ class ReviewFragment : Fragment() {
                     }
                 }
             }
+            // 2026-10-30 修 bug：PC 精选（PC 选股结果）并入「📱 APK 精选」段。
+            // 用户反馈「选股里选到的股票没更新到 APK 精选」——PC 包 pick 就是 PC 选股，
+            // 之前被单列成「☁ 云端精选」，与用户认知的「精选」不是一个页签。
+            // 现在统一并进精选段，PC 来源的块标题加 ☁ 前缀区分。
+            for (b in pcPick) apkBlocks.add(Block("☁ " + b.title, b.header, b.rows, b.note))
             // ③ 固定 4 段（只加有数据的，避免空页签噪音）
             if (apkBlocks.isNotEmpty()) list.add(Sec("📱 APK 精选", apkBlocks))
-            if (pcPick.isNotEmpty()) list.add(Sec("☁ 云端精选", pcPick))
             if (posBlocks.isNotEmpty()) list.add(Sec("💼 实仓镜像", posBlocks))
             if (pcSignal.isNotEmpty()) list.add(Sec("🩺 信号巡诊", pcSignal))
             // 2026-10-29 用户口径：第 5 段「🎯 埋伏」= ETF持仓 + 高股息 + 低吸（全读本机已下载数据）
@@ -346,7 +350,10 @@ class ReviewFragment : Fragment() {
             }
         }
         if (cols.isEmpty() && body.isEmpty()) return null
-        return Block(item.optString("title", fallbackTitle), cols, body, item.optString("note"))
+        // §37 A 软标注：PC 复盘包下发的连板提示，追加到本段 note 展示（不改表格数据）。
+        val streak = item.optString("streak_hint", "")
+        val note = listOf(item.optString("note"), streak).filter { it.isNotBlank() }.joinToString(" ｜ ")
+        return Block(item.optString("title", fallbackTitle), cols, body, note)
     }
 
     // ── 渲染 ──

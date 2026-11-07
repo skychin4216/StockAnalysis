@@ -37,7 +37,12 @@ import java.time.format.DateTimeFormatter
 object SimulatedPickEngine {
 
     private const val TAG = "SimulatedPickEngine"
-    const val MAX_HOLD = 3            // 单账户最多持有只数
+    // 2026-11-03 用户口径（最新版，覆盖 10-31 的 4/5）：
+    //   基金账户 1~2 只；股票账户（apk 精选 / pc 精选 / 自建）1~5 只；
+    //   「股票 + 基金」综合最多 6 只 → 基金占了名额，股票账户就相应少 1~2 只。
+    const val STOCK_MAX_HOLD = 5      // 股票类账户单账户上限（1~5）
+    const val TOTAL_MAX_HOLD = 6      // 股票 + 基金 综合上限（1~5 股票 + 1~2 基金）
+    const val MAX_HOLD = STOCK_MAX_HOLD   // 兼容旧引用（等同股票类账户上限）
     const val MAX_HOLD_DAYS = 5       // 最多持有交易日
 
     // ── 基金账户（FundQuant）专属规则（2026-10-27 用户口径）─────────────────
@@ -46,7 +51,9 @@ object SimulatedPickEngine {
     // 参考做法：Qlib `TopkDropoutStrategy`（TopK + 掉出榜才换）+ buffer 区间滞回，
     // 避免"每天按排名重排"造成的无谓换手（换手成本吃掉超额收益）。
     const val FUND_ACCOUNT = "FundQuant"
-    const val FUND_MAX_HOLD = 3           // 只留最好的 3 只
+    const val FUND_MAX_HOLD = 2           // 只留最好的 2 只（2026-10-31 用户口径：基金 1~2 只）
+    /** 参与「综合上限 5 只」计算的本引擎管理账户（apk 精选 / pc 精选 / 基金）。 */
+    val MANAGED_ACCOUNTS = listOf("main", "quant_auto", FUND_ACCOUNT)
     const val FUND_HOLD_DAYS = 20         // 持有 20 交易日才到期（原 5 日对基金太频繁）
     const val FUND_MIN_HOLD_DAYS = 5      // 至少持 5 交易日才允许被换出
     const val FUND_REPLACE_MARGIN = 0.30  // 新票得分要比持仓最弱高 30% 才换仓
@@ -152,7 +159,14 @@ object SimulatedPickEngine {
         val today = LocalDate.now()
         val todayStr = today.format(DATE_FMT)
         val isFund = accountId == FUND_ACCOUNT
-        val maxHold = if (isFund) FUND_MAX_HOLD else MAX_HOLD
+        val ownCap = if (isFund) FUND_MAX_HOLD else STOCK_MAX_HOLD
+        // 2026-11-03 用户口径：基金 1~2 只 + 股票 1~5 只，**综合最多 6 只**
+        // → 本账户可用名额还要扣除同族（apk 精选 / pc 精选 / 基金）其它账户已持有的只数。
+        val siblingActive = if (accountId in MANAGED_ACCOUNTS) {
+            MANAGED_ACCOUNTS.filter { it != accountId }
+                .sumOf { runCatching { db.realPositionDao().getActiveCountByAccount(it) }.getOrDefault(0) }
+        } else 0
+        val maxHold = ownCap.coerceAtMost((TOTAL_MAX_HOLD - siblingActive).coerceAtLeast(0))
         // 5 交易日窗口内出现过的代码（含仍持有 / 刚清仓）→ 不重复买入
         val dedupeDays = if (isFund) FUND_MIN_HOLD_DAYS else MAX_HOLD_DAYS
         val recentCodes = all.filter { tradingDaysBetween(parseDate(it.buyDate), today) <= dedupeDays }
@@ -410,6 +424,51 @@ object SimulatedPickEngine {
             n
         } catch (e: Exception) {
             Log.w(TAG, "pc_candidates.json 消费失败: ${e.message}")
+            0
+        }
+    }
+
+    /**
+     * 2026-11-07：消费「远程 → 下载」落盘的 push_latest.json 之 items.picks（19 列主表）。
+     * PC 每轮中继推送前都会把同一份精选写进 COS；APK 收到 candidates 推送后调用本方法，
+     * 立即写入「持仓 → pc 精选(quant_auto)」。按列名取值，19/13 列都兼容。
+     * @return 本次交给 refine 的候选数
+     */
+    suspend fun consumePushBundlePicks(ctx: Context): Int = withContext(Dispatchers.IO) {
+        val f = java.io.File(ctx.filesDir, "push_latest.json")
+        if (!f.exists() || f.length() == 0L) return@withContext 0
+        return@withContext try {
+            val sec = JSONObject(f.readText(Charsets.UTF_8))
+                .optJSONObject("items")?.optJSONObject("picks") ?: return@withContext 0
+            val hdr = sec.optJSONArray("header") ?: return@withContext 0
+            val rows = sec.optJSONArray("rows") ?: return@withContext 0
+            val idx = HashMap<String, Int>()
+            for (i in 0 until hdr.length()) idx[hdr.optString(i)] = i
+            fun cell(r: JSONArray, vararg keys: String): String {
+                for (k in keys) {
+                    val j = idx[k] ?: continue
+                    val v = r.optString(j).trim()
+                    if (v.isNotBlank() && v != "—" && v != "-") return v
+                }
+                return ""
+            }
+            val cands = ArrayList<SimCandidate>()
+            for (i in 0 until rows.length()) {
+                val r = rows.optJSONArray(i) ?: continue
+                val code = cell(r, "代码").takeLast(6)
+                if (code.length < 6 || !code.all { it.isDigit() }) continue
+                val name = cell(r, "名称").ifBlank { code }
+                val price = cell(r, "入选价", "现价/入选价", "price")
+                    .replace(",", "").replace("—", "").trim().toDoubleOrNull() ?: 0.0
+                val score = cell(r, "评分", "score").toIntOrNull() ?: (100 - i)
+                cands.add(SimCandidate(code, name, score, price))
+            }
+            if (cands.isEmpty()) return@withContext 0
+            refine(ctx, HoldingsAccountStore.ID_PC, "pc_push", cands)
+            Log.i(TAG, "📥 push_latest.items.picks → pc 精选: ${cands.size} 只候选")
+            cands.size
+        } catch (e: Exception) {
+            Log.w(TAG, "push_latest.items.picks 消费失败: ${e.message}")
             0
         }
     }

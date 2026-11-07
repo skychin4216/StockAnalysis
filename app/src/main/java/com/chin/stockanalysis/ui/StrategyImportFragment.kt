@@ -170,18 +170,6 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-    /** 本机精选来源标签（ai_selected_stock.source → 中文） */
-    private fun srcLabel(s: String): String = when {
-        s.startsWith("shortterm") -> "短线"
-        s.startsWith("midterm") -> "中线"
-        s.startsWith("agent") -> "AI"
-        s.startsWith("preselection") -> "预选"
-        s.startsWith("unified") -> "统一"
-        s.startsWith("auto") -> "自动"
-        s.isBlank() -> "—"
-        else -> s.take(6)
-    }
-
     private fun buildUI() {
         // 3 个 tab 页面容器：数据 / PC参数(含拟合) / 回溯
         pageData = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
@@ -1065,11 +1053,35 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
     private fun buildStatsPage(): View {
         // 2026-10-24：移除「🔄 刷新」标题控件（冗余）；刷新改为切到该页时自动执行（见 buildSwipeableStatsNotes）
         val content = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+        // 2026-11-06 用户口径：统计页加「清空」小控件 —— 只清当前页面显示，
+        // 不动 workbench_stats.json / 任何台账，切走再回来会自动重载。
+        val statusRow = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
         statsStatusTv = TextView(requireContext()).apply {
             text = "状态: 准备中…"; textSize = 11f; setTextColor(Color.parseColor("#888888"))
             setPadding(dp(12), dp(2), dp(12), dp(2))
         }
-        content.addView(statsStatusTv)
+        statusRow.addView(statsStatusTv, LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        ))
+        statusRow.addView(TextView(requireContext()).apply {
+            text = "🧹 清空"; textSize = 11f
+            setTextColor(Color.WHITE)
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#37474F")); cornerRadius = dp(8).toFloat()
+            }
+            isClickable = true
+            setOnClickListener {
+                if (::statsContainer.isInitialized) statsContainer.removeAllViews()
+                statsStatusTv.text = "已清空（仅清显示，数据未删）· 切到别的页签再回来自动重载"
+            }
+        })
+        content.addView(statusRow, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
         statsContainer = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(4), dp(12), dp(16))
         }
@@ -1197,6 +1209,45 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
         }
     }
 
+    /**
+     * 本机补算 D+1~D+5 收盘价（2026-10-31 用户需求：信号巡诊要看到「入选价 + 之后逐日价格」）。
+     * asof 为空 → 取最近 n 根；否则只取 asof 之后的交易日。取不到的位置返回 null（渲染成 —）。
+     */
+    private suspend fun dNCloses(code: String, asof: String?, n: Int): List<Double?> =
+        withContext(Dispatchers.IO) {
+            try {
+                val dao = StockDatabase.getInstance(requireContext()).dailySnapshotDao()
+                var bars = dao.getByCode(code, 40)
+                if (bars.isEmpty()) bars = dao.getByCode(code.takeLast(6), 40)
+                val sorted = bars.sortedBy { it.date }
+                if (sorted.isEmpty()) return@withContext List(n) { null }
+                val from = if (asof.isNullOrBlank()) sorted.size - n
+                else sorted.indexOfFirst { it.date > asof }.let { if (it < 0) sorted.size else it }
+                (0 until n).map { k ->
+                    val idx = from + k
+                    if (idx in sorted.indices) sorted[idx].close else null
+                }
+            } catch (e: Exception) {
+                List(n) { null }
+            }
+        }
+
+    /** 本机最新收盘（daily_snapshot），取不到返回 0.0。 */
+    private suspend fun localLastClose(code: String): Double {
+        val ds = dNCloses(code, null, 1)
+        return ds.firstOrNull() ?: 0.0
+    }
+
+    /** 定性应对（不造假数字，只给口径）。 */
+    private fun localAdvice(pnl: Double, hasCost: Boolean): String = when {
+        !hasCost || pnl.isNaN() -> "无成本·观察"
+        pnl <= -5.0 -> "止损/等企稳"
+        pnl <= -2.0 -> "减仓观察"
+        pnl >= 8.0 -> "分批止盈"
+        pnl >= 3.0 -> "持有·可做T"
+        else -> "持有"
+    }
+
     private suspend fun renderWorkbenchStats(jsonText: String) {
         val obj = JSONObject(jsonText)
         statsContainer.removeAllViews()
@@ -1318,37 +1369,11 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             return block
         }
 
-        // 一、工作台各周期
-        section("一、工作台各周期（前向收益口径·三档）")
-        val bp = obj.optJSONArray("by_period")
-        if (bp != null) for (i in 0 until bp.length()) {
-            val o = bp.getJSONObject(i)
-            val pLabel = o.optString("period")
-            if (pLabel == "超短" || pLabel == "超短线") continue   // 2026-10-12：超短线已删除，统计不再展示
-            line("· " + pLabel + "  N=" + o.optInt("n") +
-                "  赚率" + String.format("%.1f", o.optDouble("win%")) + "%" +
-                "  合格" + String.format("%.1f", o.optDouble("qual%")) + "%" +
-                "  盈亏比" + plText(o) +
-                "  均收益" + String.format("%.2f", o.optDouble("avg%")) + "%")
-        }
-        if (bp != null && bp.length() > 0) {
-            val items = (0 until bp.length()).mapNotNull { i ->
-                val o = bp.getJSONObject(i)
-                val pLabel = o.optString("period")
-                if (pLabel == "超短" || pLabel == "超短线") null else
-                    BarItem(pLabel, o.optDouble("win%").toFloat(),
-                        sub = "合格%.0f%%".format(o.optDouble("qual%")))
-            }
-            if (items.isNotEmpty())
-                statsContainer.addView(StatsBarChart(requireContext(), items, title = "各周期赚率%"))
-        }
-        // 2026-10-28：数据缺失时显式提示（原来空数据 = 只有标题，看不出是"没数据"还是"没渲染"）
-        if (bp == null || bp.length() == 0) line("· （PC 未返回 by_period 数据：检查 workbench_stats 生成端）")
-        // 二、各账户持仓（2026-10-29 用户口径：① APK 精选 ② PC 精选 ③ 实仓镜像）
-        //  · 只显示**本机真实存在**的账户：PC 包里的旧账户（例如已删掉的 E6D077 / 22CE7B）不再出现；
-        //  · 账户名一律用用户在「持仓 → 账户管理」里输入的名字（HoldingsAccountStore），不再硬编码 ID1/ID2。
-        section("二、各账户持仓（未实现浮盈口径）")
-        val ba = obj.optJSONArray("by_account")
+        // 2026-10-31 用户口径：**删除「一、工作台各周期（赚率/合格/盈亏比/均收益）」及其横向柱形图**
+        //   （各周期口径已在 DAG / 回测里可看，统计页不再重复展示）。
+        // 2026-10-31 用户口径：**删除「二、各账户持仓」整段 + 各账户赚率条形图**
+        //   （账户持仓在「持仓 → 账户」页已有，统计页重复）。
+        //   下面只保留后续段落（信号巡诊等）要用的辅助定义。
         val localAccounts: List<HoldingsAccountStore.Account> =
             runCatching { HoldingsAccountStore.load(requireContext()) }.getOrNull() ?: emptyList()
         fun accLabel(id: String, fallback: String): String =
@@ -1359,87 +1384,32 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
                 setPadding(dp(6), dp(8), dp(6), dp(2)); setTextColor(Color.parseColor("#00695C"))
             })
         }
-        // 本机自算：a/b 段（板块判定 + 入选票跟踪）→ APK 精选；c 段 → 实仓镜像
+        // 本机自算复盘表（a/b 段 = 板块判定 + 入选票跟踪；c 段 = 实仓镜像）
         val tabs = withContext(Dispatchers.IO) {
             runCatching { com.chin.stockanalysis.stock.database.DailyRhythmEngine.reviewTables(requireContext()) }
                 .getOrDefault(emptyList())
         }
-        // ① 📱 APK 精选
-        subTitle("① 📱 " + accLabel(HoldingsAccountStore.ID_MAIN, "APK 精选") + "（本机自算）")
         val apkBlocks = tabs.filter { !it.first.startsWith("c.") }
-        if (apkBlocks.all { it.second.second.isEmpty() }) {
-            line("   · 今日无 APK 精选记录")
-        } else {
-            for ((title, pair) in apkBlocks) {
-                if (pair.second.isEmpty()) continue
-                line("   " + title.trim())
-                statsContainer.addView(statsTable(pair.first, pair.second, pair.first.map { 78 }))
-            }
+        // 2026-10-31 用户口径：**删除「二、各账户持仓」的 ① APK 精选 / ② PC 精选 / ③ 实仓镜像 明细，以及各账户赚率条形图**
+        //   （账户持仓/盈亏统一以「持仓 → 账户」页为准，统计页不再重复展示）
+        // 一、工作台各周期（2026-10-31 用户口径：**文字保留，只删下面的横向柱形图**）
+        section("一、工作台各周期（前向收益口径·三档）")
+        line("· 口径说明：账户为未实现浮盈；N<5 的赚率/合格率只是样本比例，不具统计意义（见 ⚠ 标注）")
+        val bp = obj.optJSONArray("by_period")
+        if (bp != null) for (i in 0 until bp.length()) {
+            val o = bp.getJSONObject(i)
+            val pLabel = o.optString("period")
+            if (pLabel == "超短" || pLabel == "超短线") continue   // 超短线策略已删除，历史数据不展示
+            line("· " + pLabel + "  N=" + o.optInt("n") +
+                "  赚率" + String.format("%.1f", o.optDouble("win%")) + "%" +
+                "  合格" + String.format("%.1f", o.optDouble("qual%")) + "%" +
+                "  盈亏比" + plText(o) +
+                "  均收益" + String.format("%.2f", o.optDouble("avg%")) + "%" + (if (!o.optBoolean("reliable", true)) "  ⚠" + o.optString("hint") else ""))
         }
-        // ② ☁ PC 精选（PC 包 by_account 里 quant_auto 那一项）
-        val pcAcc = (0 until (ba?.length() ?: 0)).mapNotNull { ba?.optJSONObject(it) }
-            .firstOrNull {
-                it.optString("id") == HoldingsAccountStore.ID_PC ||
-                    it.optString("label").contains("pc", true)
-            }
-        subTitle("② ☁ " + accLabel(HoldingsAccountStore.ID_PC, "PC 精选") + "（PC 包）")
-        if (pcAcc == null) {
-            line("   · PC 包无该账户数据（远程 → 📥 下载 → 「工作台统计」）")
-        } else {
-            line("   持仓" + pcAcc.optInt("n") + " 只 ｜ 赚率" +
-                String.format("%.1f", pcAcc.optDouble("win%")) + "% ｜ 合格" +
-                String.format("%.1f", pcAcc.optDouble("qual%")) + "% ｜ 盈亏比" + plText(pcAcc) +
-                " ｜ 净" + String.format("%+.2f", pcAcc.optDouble("net%")) + "%")
-            val holdings = pcAcc.optJSONArray("holdings")
-            if (holdings != null && holdings.length() > 0) {
-                val rows = (0 until holdings.length()).map { j ->
-                    val h = holdings.getJSONObject(j)
-                    listOf(
-                        h.optString("name"), h.optString("code"), "", "",
-                        String.format("%+.2f%%", h.optDouble("pnl%")), ""
-                    )
-                }
-                statsContainer.addView(statsTable(
-                    listOf("名称", "代码", "现价", "成本", "盈亏", "应对"),
-                    rows, listOf(78, 74, 60, 60, 72, 96)
-                ))
-            }
-        }
-        // ③ 💼 实仓镜像（仅本机录入数据源；无持仓只提示，不造假）
-        subTitle("③ 💼 实仓镜像（本机录入）")
-        val posBlocks = tabs.filter { it.first.startsWith("c.") }
-        if (posBlocks.all { it.second.second.isEmpty() }) {
-            line("   · 今日无实仓记录")
-        } else {
-            for ((title, pair) in posBlocks) {
-                if (pair.second.isEmpty()) continue
-                line("   " + title.removePrefix("c.").trim().ifBlank { "实仓" })
-                statsContainer.addView(statsTable(pair.first, pair.second, pair.first.map { 78 }))
-            }
-        }
-        // 本机自建账户（用户输入的 ID1/ID2…）：只列本机存在的，名称原样显示
-        val extraAcc = localAccounts.filter { !HoldingsAccountStore.isFixed(it.id) }
-        if (extraAcc.isNotEmpty()) {
-            line("   · 本机自建账户：" + extraAcc.joinToString(" / ") { it.label })
-        }
-        // 各账户赚率条形图（只统计本机仍存在的账户）
-        if (ba != null && ba.length() > 0) {
-            val items = (0 until ba.length()).mapNotNull { i ->
-                val o = ba.optJSONObject(i) ?: return@mapNotNull null
-                val id = o.optString("id")
-                if (!HoldingsAccountStore.isFixed(id) && localAccounts.none { it.id == id }) {
-                    return@mapNotNull null
-                }
-                BarItem(
-                    accLabel(id, o.optString("label")), o.optDouble("win%").toFloat(),
-                    sub = "盈亏比" + plText(o)
-                )
-            }
-            if (items.isNotEmpty())
-                statsContainer.addView(StatsBarChart(requireContext(), items, title = "各账户赚率%"))
-        }
-        // 三、ETF / 高股息 / 因子（2026-10-29 用户口径）
-        section("三、ETF / 高股息 / 因子")
+        if (bp == null || bp.length() == 0) line("· （PC 未返回 by_period 数据：检查 workbench_stats 生成端）")
+
+        // 二、ETF（含板块埋伏）
+        section("二、ETF")
         val amb = obj.optJSONObject("ambush")
         val etf = amb?.optJSONObject("etf")
         val sec = amb?.optJSONObject("sector")
@@ -1447,7 +1417,9 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             " 赚率" + String.format("%.1f", etf.optDouble("win%")) + "% 盈亏比" + plText(etf) else "无数据"))
         line("· 板块埋伏: " + (if (sec != null) "N=" + sec.optInt("n") +
             " 赚率" + String.format("%.1f", sec.optDouble("win%")) + "% 盈亏比" + plText(sec) else "无数据"))
-        // 高股息：优先用 PC 包 dividend 摘要（与 PC 侧同口径），否则读本机自算结果
+
+        // 三、高股息：优先用 PC 包 dividend 摘要（与 PC 侧同口径），否则读本机自算结果
+        section("三、高股息")
         val divObj = obj.optJSONObject("dividend")
         val divF = java.io.File(requireContext().filesDir, "dividend_local.json")
         if (divObj != null) {
@@ -1467,13 +1439,14 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
         } else {
             line("· 高股息: 本机还没算过（工作台 → 💰 高息 → ⟳ 刷新）")
         }
-        // 因子：本机全池打分在「🧪 因子」页；PC 包若有 factor 字段则显示
+        // 四、因子：本机全池打分在「🧪 因子」页；PC 包若有 factor 字段则显示
+        section("四、因子")
         val fac = obj.optJSONObject("factor")
         line("· 因子: " + (if (fac != null) "N=" + fac.optInt("n") +
             " 赚率" + String.format("%.1f", fac.optDouble("win%")) + "%" else "见 工作台 → 🧪 因子（本机全池打分）"))
 
-        // 四、信号巡诊（2026-10-29 用户口径：① apk 精选 ② pc 精选，逐票 D+1~D+5 区间）
-        section("四、🔍 信号巡诊（近 5 交易日 D+1~D+5）")
+        // 五、信号巡诊（2026-10-29 用户口径：① apk 精选 ② pc 精选，逐票 D+1~D+5 区间）
+        section("五、🔍 信号巡诊（近 5 交易日 D+1~D+5）")
         val patrolArr = obj.optJSONArray("patrol")
         val patrolAll = mutableListOf<JSONObject>()
         if (patrolArr != null) {
@@ -1485,13 +1458,15 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
                 patrolAll.add(r)
             }
         }
-        subTitle("① 📱 " + accLabel(HoldingsAccountStore.ID_MAIN, "APK 精选") + "（入选价→现价，逐票跟踪）")
+        // 2026-11-06 用户口径：① 只显示 apk 当日精选；近 5 日轨迹交给下面 ③ 巡诊表，别再堆老票。
+        subTitle("① 📱 " + accLabel(HoldingsAccountStore.ID_MAIN, "APK 当日精选") + "（入选价→现价，逐票跟踪）")
         val apkPatrol = apkBlocks.filter { it.first.startsWith("b.") }
         if (apkPatrol.isEmpty() || apkPatrol.all { it.second.second.isEmpty() }) {
-            line("   · 近 5 交易日无 APK 精选信号票")
+            line("   · 当日无 APK 精选（非交易日 / 今日尚未选股）；近 5 日轨迹见下方 ③")
         } else {
             for ((_, pair) in apkPatrol) if (pair.second.isNotEmpty()) {
-                statsContainer.addView(statsTable(pair.first, pair.second, pair.first.map { 78 }))
+                val ws = pair.first.map { if (it.contains("入选")) 92 else 78 }
+                statsContainer.addView(statsTable(pair.first, pair.second, ws))
             }
         }
         subTitle("② ☁ " + accLabel(HoldingsAccountStore.ID_PC, "PC 精选") + "（D+1~D+5 日高低区间）")
@@ -1517,116 +1492,87 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             ))
             for (r in patrolAll.take(10)) statsContainer.addView(patrolBlock(r))
         }
-
-        // 2026-10-30 用户口径：统计页只统计**本机自己**的选股（持仓除外）。
-        // 原「附一、当日选股推送（打开推送清单）」整段删除（含按钮与说明，不再看 PC 推送清单）；
-        // 「附二、候选推送表」改为本机 APK 当日精选（ai_selected_stock）+ 本地补算参数。
-        section("附、📱 APK 当日精选（本机选股 + 本地补算 RSI/SAR/MACD/BOLL/KDJ + PE/PB/市值/换手）")
-        val ctxPush = requireContext()
-        val pushBox = LinearLayout(ctxPush).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(4), dp(4), dp(4), dp(4))
+        // ③ 入选价 → D+1~D+5 收盘价（2026-10-31 用户需求：巡诊要看到「入选后逐日价格」，
+        //    不只看最高/最低/回撤。全部由本机 daily_snapshot 补算，不依赖 PC 包字段。）
+        subTitle("③ 📈 入选价 → D+1~D+5 收盘（本机日线补算）")
+        // 2026-11-06 用户口径：加入选「日期时分」；同时按 (源, 代码, 入选日) 去重，
+        // 免得 PC patrol 与本机 ai_selected_stock 里同一票各占一行、看着像表很多数据。
+        val trackRows = mutableListOf<List<String>>()
+        val seenTrack = HashSet<String>()
+        val hhmm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.CHINA)
+        for (r in patrolAll.take(20)) {
+            val code = r.optString("code")
+            val asof = r.optString("asof")
+            val entry = r.optDouble("entry", 0.0)
+            val tm = r.optString("entry_time", "")
+            val stamp = asof.take(10) + if (tm.isNotBlank()) " " + tm else ""
+            if (!seenTrack.add("PC|$code|" + asof.take(10))) continue
+            val ds = dNCloses(code, asof, 5)
+            trackRows.add(
+                listOf(
+                    r.optString("name", "?"), code.takeLast(6), "PC", stamp,
+                    if (entry > 0) String.format("%.2f", entry) else "—"
+                ) + ds.map { if (it == null) "—" else String.format("%.2f", it) }
+            )
         }
-        statsContainer.addView(pushBox)
-        pushBox.addView(TextView(ctxPush).apply {
-            text = "加载中（拉取候选 + 本地补算技术/估值）…"
-            textSize = 12f; setTextColor(Color.parseColor("#90A4AE"))
-        })
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                // 2026-10-30 用户口径：只统计**本机**当日精选（ai_selected_stock），不读 PC 下发的 pc_candidates.json
-                val dao = StockDatabase.getInstance(ctxPush).aiSelectedStockDao()
-                val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA).format(java.util.Date())
-                var picks = dao.getByDate(today)
-                var asof = today
-                if (picks.isEmpty()) {
-                    picks = dao.getLatestBatch()
-                    asof = picks.firstOrNull()?.selectedDate ?: today
-                }
-                if (picks.isEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        pushBox.removeAllViews()
-                        pushBox.addView(TextView(ctxPush).apply {
-                            text = "（本机暂无精选：工作台顶部点「选股」跑一轮，或等后台自动选股）"
-                            textSize = 12f; setTextColor(Color.parseColor("#90A4AE"))
-                            setPadding(dp(4), dp(6), dp(4), dp(6))
-                        })
-                    }
-                    return@launch
-                }
-                val cands = picks.map { p ->
-                    JSONObject().apply {
-                        put("secid", p.stockCode)
-                        put("name", p.stockName)
-                        put("period", srcLabel(p.source))
-                        put("score", p.score)
-                        put("buy_price", p.buyPrice)
-                        put("reason", p.reason)
-                    }
-                }
-                val codes = cands.map { it.optString("secid", "") }.filter { it.length >= 6 }
-                val items = StockDataService.enrich(ctxPush, codes)
-                val itemMap = items.associateBy { it.code }
-                val peMap = itemMap.mapValues { it.value.peRatio }
-                val fundMap = FundamentalFetcher.fetch(ctxPush, codes, peMap)
-                val techMap = cands.mapNotNull { c -> c.optString("secid", "") }.associateWith { code ->
-                    try { PickTechTable.buildRow(ctxPush, code, "", "") } catch (_: Exception) { null }
-                }
-                val headers = listOf("名称","代码","来源","评分","入选价","PE静","PB","市值亿","换手%","现价","涨%","RSI6","SAR","MACD","BOLL%b","KDJ","OBV","距60高","均线","趋势","主力成本","营收%","净利%","ROE%","PEG")
-                val colW = listOf(84,64,52,40,56,48,44,52,46,56,52,44,64,84,56,76,72,52,48,88,64,50,50,44,40)
-                val rows = cands.map { c ->
-                    val code = c.optString("secid", "")
-                    val it = itemMap[code]
-                    val t = techMap[code]
-                    listOf(
-                        c.optString("name", "-"),
-                        code.removePrefix("sh").removePrefix("sz"),
-                        c.optString("period", ""),
-                        if (c.optInt("score", 0) > 0) c.optInt("score").toString() else "—",
-                        if (c.optDouble("buy_price", 0.0) > 0) String.format("%.2f", c.optDouble("buy_price", 0.0)) else "—",
-                        if (it != null && it.peRatio > 0) String.format("%.1f", it.peRatio) else "—",
-                        if (it != null && it.pb > 0) String.format("%.2f", it.pb) else "—",
-                        if (it != null && it.marketCap > 0) String.format("%.0f", it.marketCap) else "—",
-                        if (it != null && it.turnoverRate > 0) String.format("%.2f", it.turnoverRate) else "—",
-                        if (it != null && it.price > 0) String.format("%.2f", it.price) else (t?.close?.let { v -> String.format("%.2f", v) } ?: "—"),
-                        if (it != null) String.format("%+.2f%%", it.changePct) else "—",
-                        t?.rsi6?.let { v -> String.format("%.0f", v) } ?: "—",
-                        t?.sar?.takeIf { s -> s.isNotBlank() } ?: "—",
-                        t?.macd?.takeIf { s -> s.isNotBlank() } ?: "—",
-                        t?.boll?.takeIf { s -> s.isNotBlank() } ?: "—",
-                        t?.kdj?.takeIf { s -> s.isNotBlank() } ?: "—",
-                        t?.obv?.takeIf { s -> s.isNotBlank() } ?: "—",
-                        if (t != null) String.format("%.1f", t.dd60) else "—",
-                        t?.dir ?: "—",
-                        t?.trend ?: "—",
-                        fundMap[code]?.mainCost?.let { String.format("%.2f", it) } ?: "—",
-                        fundMap[code]?.revenueYoy?.let { String.format("%+.1f%%", it) } ?: "—",
-                        fundMap[code]?.profitYoy?.let { String.format("%+.1f%%", it) } ?: "—",
-                        fundMap[code]?.roe?.let { String.format("%.1f%%", it) } ?: "—",
-                        fundMap[code]?.peg?.let { String.format("%.2f", it) } ?: "—"
-                    )
-                }
-                withContext(Dispatchers.Main) {
-                    pushBox.removeAllViews()
-                    pushBox.addView(TextView(ctxPush).apply {
-                        text = "（%s · 共 %d 只 · 来源=本机 ai_selected_stock，不含 PC 候选）".format(asof, cands.size)
-                        textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
-                        setPadding(dp(4), 0, dp(4), dp(4))
-                    })
-                    pushBox.addView(statsTable(headers, rows, colW))
-                    applyStatsPageWidth()   // 异步补的宽表也要撑开左右滚动
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    pushBox.removeAllViews()
-                    pushBox.addView(TextView(ctxPush).apply {
-                        text = "候选推送表加载失败：${e.message}"
-                        textSize = 12f; setTextColor(Color.parseColor("#E53935"))
-                    })
-                }
+        val apkAi = withContext(Dispatchers.IO) {
+            runCatching {
+                StockDatabase.getInstance(requireContext()).aiSelectedStockDao()
+                    .getRecentDays(java.time.LocalDate.now().minusDays(5).toString())
+            }.getOrDefault(emptyList())
+        }
+        for (a in apkAi.take(20)) {
+            if (!seenTrack.add("APK|" + a.stockCode + "|" + a.selectedDate)) continue
+            val ds = dNCloses(a.stockCode, a.selectedDate, 5)
+            val stamp = a.selectedDate + " " + hhmm.format(java.util.Date(a.createdAt))
+            trackRows.add(
+                listOf(
+                    a.stockName.take(6), a.stockCode.takeLast(6),
+                    if (a.source.startsWith("auto_")) "自动" else "精选",
+                    stamp,
+                    if (a.buyPrice > 0) String.format("%.2f", a.buyPrice) else "—"
+                ) + ds.map { if (it == null) "—" else String.format("%.2f", it) }
+            )
+        }
+        if (trackRows.isEmpty()) {
+            line("   · 近 5 交易日无入选记录")
+        } else {
+            statsContainer.addView(statsTable(
+                listOf("名称", "代码", "源", "入选日时", "入选价", "D+1", "D+2", "D+3", "D+4", "D+5"),
+                trackRows, listOf(76, 60, 44, 92, 56, 46, 46, 46, 46, 46)
+            ))
+            line("   · 与 ①APK精选 的区别：① 是【当前持仓视角的盈亏】；③ 是【逐票入场后 5 天收盘轨迹】，同一票会在两表各出现一行，用途不同。")
+        }
+        // 六、信号类型对照（2026-10-31 用户口径：抄底/ETF低吸/埋伏/高息/因子Top 的前向表现）
+        //  数据源 = PC `smalltools/_signal_ledger.py` 统计结果（workbench_stats.signal_types）；
+        //  这张表就是「某类信号该不该在选股里加分、乘多少系数」的依据。
+        val sigTypes = obj.optJSONObject("signal_types")
+        if (sigTypes != null && sigTypes.length() > 0) {
+            section("六、🧭 信号类型对照（前向 D+5）")
+            val sigRows = ArrayList<List<String>>()
+            val sigKeys = sigTypes.keys()
+            while (sigKeys.hasNext()) {
+                val t = sigKeys.next()
+                val o = sigTypes.optJSONObject(t) ?: continue
+                val d5 = o.optJSONObject("d5") ?: o.optJSONObject("d3") ?: continue
+                if (d5.optInt("n") <= 0) continue
+                sigRows.add(listOf(
+                    t, "${d5.optInt("n")}",
+                    "%.2f".format(d5.optDouble("avg")),
+                    "%.1f".format(d5.optDouble("win%")),
+                    if (d5.isNull("pl")) "—" else "%.2f".format(d5.optDouble("pl"))
+                ))
+            }
+            if (sigRows.isEmpty()) {
+                line("   · 账本暂无可统计信号（PC 侧 _signal_ledger.py sync 后逐日累积）")
+            } else {
+                statsContainer.addView(statsTable(
+                    listOf("信号类型", "N", "均值%", "赚率%", "盈亏比"),
+                    sigRows, listOf(78, 44, 60, 60, 60)
+                ))
             }
         }
-        // 巡诊段已上移到「四、」位置（见上文），这里只留口径说明
+        // 巡诊段已上移到「五、」位置（见上文），这里只留口径说明
         line(String.format("（口径：赚率=收益≥%.2f%%笔/总笔；合格=收益≥%.2f%%笔/总笔（真实交易费≈盈亏平衡0.07%%，取整0.1%%含微滑点）；盈亏比=笔均(≥赚幅度)/|笔均(<合格幅度)|，不含胜率与仓位；净=按仓位加权的账户浮盈亏；前向窗口 3/短5/中10/长20；巡诊=D+1~D+5 日高低区间）",
             obj.optDouble("th_win", 1.0), obj.optDouble("th_qual", 0.5)))
         applyStatsPageWidth()   // 表格撑开 → 外层左右滚动条生效

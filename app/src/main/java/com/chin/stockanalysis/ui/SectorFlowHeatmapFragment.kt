@@ -253,9 +253,20 @@ class SectorFlowHeatmapFragment : Fragment() {
      */
     private suspend fun buildPayload(): Pair<String, String> {
         val dao = StockDatabase.getInstance(requireContext()).sectorDailyRecordDao()
-        val rows = dao.getRecentDays(DAYS)
+        var rows = dao.getRecentDays(DAYS)
         if (rows.isEmpty()) {
-            return JSONObject().toString() to "暂无板块记录（需先保存过板块日数据）"
+            // ★ 2026-11-06「热力图以前实现过、后来改坏了」：代码其实完整，坏在两处 ——
+            //   ① 入口 2026-10-25 从「热门行情」迁到「股票→K线趋势」后找不到（已恢复 Tab）；
+            //   ② sector_daily_record 空表时直接返回空 JSON → 整片黑，看起来像没实现。
+            //   这里做数据自愈：从 daily_snapshot 反推近 DAYS 日板块日数据再重读一次。
+            runCatching {
+                com.chin.stockanalysis.strategy.backtest.SectorRotationEngine(requireContext())
+                    .rebuildSectorDailyFromSnapshots(DAYS)
+            }.onFailure { Log.w(TAG, "板块日数据反推失败", it) }
+            rows = dao.getRecentDays(DAYS)
+        }
+        if (rows.isEmpty()) {
+            return JSONObject().toString() to "暂无板块记录（已尝试从日线反推；请先同步日线数据）"
         }
 
         // X 轴：降序日期（从左到右 = 时间倒推，最新交易日放在最前面，符合「最新在前」的查看习惯）

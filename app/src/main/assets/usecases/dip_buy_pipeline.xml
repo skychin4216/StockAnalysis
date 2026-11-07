@@ -22,6 +22,17 @@
       </config>
     </Node>
 
+    <!-- 2026-11-01 四相公共闸门（抄底模式，只标记不拦截）：
+         抄底链已有自己的 dip_market_gate（上证/科创50 连跌≥3 且 5日≤-4%），
+         本节点不重复拦信号，只把 A 相的「大盘×科创」判定与 capScale 记进
+         stageOutputs["n_dip_pgate"]，供推送文案/仓位展示复用（dropAll=false）。 -->
+    <Node id="n_dip_pgate" name="四相轮次闸门(抄底模式·只标记)" module="phase_gate">
+      <config>
+        <param name="priorNode" value="n_prior" />
+        <param name="dropAll" value="false" />
+      </config>
+    </Node>
+
     <Node id="n_dip_signal" name="热门跌透龙头扫描" module="dip_stock_signal">
       <config>
         <param name="ret60Days" value="60" />
@@ -31,6 +42,9 @@
         <param name="volShrink" value="0.9" />
         <param name="minSnapshots" value="120" />
         <param name="topN" value="6" />
+        <!-- 2026-11-07 右侧结构确认：仅「收盘站上5日线且当日转涨」的右侧已启动标的进入观察；
+             左侧仍在创新低的票一律剔除并标注「禁止抄底」。恐慌日几乎不出候选，符合用户"千万不要抄底"。 -->
+        <param name="requireRightSide" value="true" />
         <!-- 2026-10-14 超跌档：连跌≥4 且 段跌≥12% 且 RSI6≤25 且 WR10≥80 即可入选（不看缩量） -->
         <param name="altStreak" value="4" />
         <param name="altDrop" value="12.0" />
@@ -48,7 +62,7 @@
         <param name="tp" value="4.0" />
         <param name="sl" value="-2.5" />
         <param name="hold" value="3" />
-        <param name="strategyText" value="恐慌日抄底 dip_buy: 上证/科创50 连跌≥3且5日跌≥4%或5日≤-6%或当日大跌(恐慌) 收盘后 → 买前期热门(前60日涨幅前35%)∩自身连跌≥3∩缩量的跌透龙头(只做热门不碰冷门)；持≤3日 tp+4%/sl-2.5%(2015-26回溯 H2/H3胜率58-61%·龙头60-68%)" />
+        <param name="strategyText" value="恐慌日抄底 dip_buy(仅观察·不可交易): 上证/科创50 恐慌门控后扫热门跌透龙头，但2026-11-07起加右侧结构确认——只保留「收盘站上5日线且当日转涨」的右侧已启动标的进入观察，左侧创新低一律剔除禁止抄底；持≤3日 tp+4%/sl-2.5%(2015-26回溯 H2/H3胜率58-61%·龙头60-68%)。胜率0%窗口已停止左侧抄底。" />
       </config>
     </Node>
 
@@ -63,6 +77,10 @@
         <param name="orderType" value="ShortTermQuant" />
         <param name="totalCapRatio" value="10" />
         <param name="singlePositionRatio" value="3" />
+        <!-- 2026-11-07 用户口径：恐慌日抄底胜率 0%（同窗口 10 只全灭、D+5 -10.08%、alpha -8.72%），
+             「不知道哪天是真恐慌，也不确定是否反弹，千万不要抄底」。
+             算法保留供研究，但选到的票一律 **observeOnly=仅观察不可交易**，不生成任何订单。 -->
+        <param name="observeOnly" value="true" />
       </config>
     </Node>
   </NodeList>

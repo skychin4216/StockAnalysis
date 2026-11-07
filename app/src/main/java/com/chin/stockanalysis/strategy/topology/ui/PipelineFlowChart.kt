@@ -28,6 +28,101 @@ import com.chin.stockanalysis.strategy.topology.xml.PipelineXmlParser
  */
 object PipelineFlowChart {
 
+    /** 一条可展示的链路（usecase 的一个 step）。 */
+    data class ChainStep(val label: String, val assetPath: String)
+
+    /**
+     * 解析某页面「真实在跑」的链路。
+     *
+     * 2026-11-04 修：以前直接用 `usecases/{useCaseId}_pipeline.xml` 猜路径，导致
+     *  - 长线：`long_term_pipeline.xml` 随四相迁移已删除 -> 点 Pipeline 提示「未找到 DAG Pipeline 配置」
+     *  - 基金：`etf_five_condition_pipeline.xml` 根本不存在（只有 usecase）-> 同样提示
+     *  - 短/中线：打开的是 legacy 基线 `short_term_pipeline.xml`，实际跑的是三态变体，看到的链是错的
+     * 现在改为**按 usecase 的 steps 取真实链路**，找不到 usecase 才回落同名 pipeline。
+     *
+     * 四相页（long_term）会枚举 `phase_long_{stake}_usecase.xml`：三档 usecase 的 steps
+     * 引用**完全相同**（都是 phase_a..e 五层 XML），只有 config 档位不同，任取一档展示即可。
+     */
+    fun resolveChainSteps(context: Context, useCaseId: String): List<ChainStep> {
+        for (id in candidateUseCaseIds(context, useCaseId)) {
+            val cfg = PipelineXmlParser.loadUseCaseFromAssets(context, "usecases/${id}_usecase.xml")
+                ?: continue
+            val steps = cfg.steps.mapNotNull { s ->
+                val p = s as? PipelineXmlParser.StepRef.pipeline ?: return@mapNotNull null
+                val path = if (p.ref.startsWith("usecases/")) p.ref else "usecases/" + p.ref
+                val label = p.name.ifBlank { path.substringAfterLast('/').removeSuffix(".xml") }
+                ChainStep(label, path)
+            }
+            if (steps.isNotEmpty()) return steps
+        }
+        val direct = "usecases/${useCaseId}_pipeline.xml"
+        return if (assetExists(context, direct)) listOf(ChainStep(useCaseId, direct)) else emptyList()
+    }
+
+    /** 该 useCaseId 实际存在的 usecase id（供编辑器标题/回落，长线会落到 phase_long_*）。 */
+    fun primaryUseCaseId(context: Context, useCaseId: String): String =
+        candidateUseCaseIds(context, useCaseId).firstOrNull {
+            assetExists(context, "usecases/${it}_usecase.xml")
+        } ?: useCaseId
+
+    private val PERIOD_OF = mapOf(
+        "short_term" to "short", "mid_term" to "mid", "long_term" to "long",
+        "short_term_period" to "short", "mid_term_period" to "mid",
+        "long_term_period" to "long",
+        "short" to "short", "mid" to "mid", "long" to "long"
+    )
+
+    private fun candidateUseCaseIds(context: Context, useCaseId: String): List<String> {
+        val out = ArrayList<String>()
+        out.add(useCaseId)
+        val period = PERIOD_OF[useCaseId]
+        if (period != null) {
+            try {
+                PipelineXmlParser.listAssets(context, "usecases")
+                    .filter { it.startsWith("phase_" + period + "_") && it.endsWith("_usecase.xml") }
+                    .sorted()
+                    .forEach { out.add(it.removeSuffix("_usecase.xml")) }
+            } catch (e: Exception) {
+                // 忽略：回落到同名 pipeline
+            }
+        }
+        return out
+    }
+
+    private fun assetExists(context: Context, path: String): Boolean = try {
+        context.assets.open(path).close()
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    /** 打开某页面的链路：单段直接展示，多段（三态/A~E 相）先让用户选。 */
+    fun showChainPicker(
+        context: Context,
+        useCaseId: String,
+        onOpenEditor: (() -> Unit)? = null
+    ) {
+        val steps = resolveChainSteps(context, useCaseId)
+        if (steps.isEmpty()) {
+            Toast.makeText(context, "未找到链路配置：$useCaseId", Toast.LENGTH_SHORT).show()
+            onOpenEditor?.invoke()
+            return
+        }
+        if (steps.size == 1) {
+            showFlowChart(context, useCaseId, steps[0].assetPath, onOpenEditor)
+            return
+        }
+        val labels = steps.map { it.label }.toTypedArray()
+        AlertDialog.Builder(context)
+            .setTitle("选择链路（共 " + steps.size + " 段）")
+            .setItems(labels) { _, i ->
+                showFlowChart(context, useCaseId + " · " + steps[i].label,
+                    steps[i].assetPath, onOpenEditor)
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
     /**
      * 显示指定 Pipeline 的分层流程图弹窗。
      *

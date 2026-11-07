@@ -44,6 +44,9 @@ object UseCaseExecution {
                 it.id != "common" &&
                     !it.id.endsWith("_period") &&
                     it.id !in PERIOD_AND_HOLDING_IDS
+                // 2026-11-01 四相链（phase_*）已放行：NodeRegistry 已注册
+                // phase_prior / phase_screen / phase_score / phase_veto（见 PhaseNodes.kt），
+                // E 相复用 generate_orders 等既有节点，两端跑同一份 5 层 XML。
             }
             .sortedBy { if (it.id == "complete_closed_loop") 0 else 1 }
 

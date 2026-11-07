@@ -22,6 +22,7 @@ import com.chin.stockanalysis.strategy.predict.AIPredictionEngine
 import com.chin.stockanalysis.strategy.topology.core.BaseNode
 import com.chin.stockanalysis.strategy.topology.core.*
 import com.chin.stockanalysis.strategy.topology.nodes.MainBoardFilterNode
+import com.chin.stockanalysis.strategy.topology.nodes.PhaseAlgo
 import com.chin.stockanalysis.strategy.trade.AutoSellEngine
 import com.chin.stockanalysis.strategy.trade.AutoTradePortfolioEngine
 import com.chin.stockanalysis.strategy.trade.StrategyTradeOrderEntity
@@ -1588,6 +1589,36 @@ object TrendClassGate {
             (lows.subList(maxOf(n - 13, 0), n - 3).minOrNull() ?: Double.MAX_VALUE)
         return down3 && rising && noNew
     }
+
+    /**
+     * 日内形态 + 深跌豁免判定（2026-11-03 镜像 PC `usecase_pipeline._intraday_exempt`）。
+     * 数据依据 `_bear_sector_bt`：急跌(单日≤-5%) 20日 +9.97%/胜67.7% 反弹最猛，
+     * SELL_OFF深跌(跌>3%收低位+距60日高≤-35%) 次之；一路拉低阴跌最弱应继续拦。
+     * 返回 (是否豁免, 形态标签)。
+     */
+    fun intradayExempt(candles: List<DailySnapshotEntity>, deepPos60: Double = -35.0): Pair<Boolean, String> {
+        if (candles.size < 8) return false to "数据不足"
+        val cur = candles.last()
+        val prev = candles[candles.size - 2]
+        val lo = cur.low
+        val hi = cur.high
+        val cl = cur.close
+        val pc = prev.close
+        if (lo <= 0 || cl <= 0 || hi <= lo || pc <= 0) return false to "数据无效"
+        val rp = (cl - lo) / (hi - lo)
+        val chg = (cl / pc - 1) * 100
+        val win = candles.takeLast(60)
+        val hi60 = win.maxOf { it.high }
+        val dist60 = if (hi60 > 0) (cl / hi60 - 1) * 100 else 0.0  // 距60日高（负=低于高点）
+        val shape = when {
+            (lo / pc - 1) <= -0.02 && rp >= 0.60 -> "PULL_BACK"
+            chg <= -5 -> "CRASH"
+            rp <= 0.33 && chg <= -3 -> "SELL_OFF"
+            else -> "NEUTRAL"
+        }
+        val ok = shape == "CRASH" || (shape == "SELL_OFF" && dist60 <= deepPos60)
+        return ok to shape
+    }
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -1626,7 +1657,23 @@ class GenerateOrdersNode(
      */
     private val bypass: Set<String> = emptySet(),
     /** 距60日高上限（如 -5 = 要求距60日高 ≤ -5%）；null = 不启用高位闸。 */
-    private val maxPos60: Double? = null
+    private val maxPos60: Double? = null,
+    /**
+     * 上游节点 id（2026-11-01 四相链）：非空时从 `stageOutputs[sourceNode]` 取候选，
+     * 而不是只依赖 DAG 连边传进来的 `input`。
+     *
+     * 为什么必须支持：四相链的 5 个层是**独立的 5 条 pipeline**，E 相 `n_orders` 是根节点
+     * （没有入边 → input = Unit），但 PC 侧 `generate_orders` 一直是按 `ctx.get(srcNode)` 取
+     * `n_veto` 输出的。不补这个参数，APK 上四相链 E 相永远拿不到 D 相结果、静默 0 订单。
+     */
+    private val sourceNode: String = "",
+    /**
+     * 显式 orderType（2026-11-01 四相链）：null = 沿用 usecase 声明的 `orderType`。
+     *
+     * 四相的 E 相 XML 不写 orderType（9 个 usecase 各自声明 ShortTermQuant / MidTermQuant …），
+     * 而节点拿不到 usecase config，只能在 execute 里回落到 `context.config.orderType`。
+     */
+    private val orderTypeExplicit: String? = null
 ) : BaseNode<Any, OrderGenerationResult>("generate_orders", "买入订单生成", NodeType.TRADE_ACTION) {
 
     /**
@@ -1647,11 +1694,23 @@ class GenerateOrdersNode(
         // +2.2%、fwd20 胜率 54%/均 +3.2%，全面优于放行组（55%/+1.8%、48%/+2.4%）
         // ——机构在下跌中接货后反弹概率更高。故保送票跳过三重拦截，评分阈值/
         // 同日重复/仓位预算等其余检查仍走。
+        // 2026-11-01：优先按 sourceNode 从 stageOutputs 取上游（四相链 E 相 n_orders 是根节点，
+        // 没有入边 → input=Unit，只能这样取到 D 相 n_veto 的结果）。未配置则沿用 DAG 连边。
+        val srcInput: Any = if (sourceNode.isNotBlank()) {
+            context.stageOutputs[sourceNode] ?: input
+        } else input
+        // 2026-11-01：orderType 未在层 XML 显式给出时，回落到 usecase 声明（四相 9 个 usecase 各不同），
+        // 避免整条四相链都被当成"中线"周期统计持仓与选股。
+        val effOrderType: String = orderTypeExplicit
+            ?: context.config.orderType.takeIf {
+                it.isNotBlank() && it != "Screening" && it != "limit" && it != "market"
+            }
+            ?: orderType
         val instBuyCodes = HashSet<String>()
-        val topPicks: List<AIPredictionEngine.AIPick> = when (input) {
-            is AIPredictionEngine.AIPrediction -> input.topPicks
+        val topPicks: List<AIPredictionEngine.AIPick> = when (srcInput) {
+            is AIPredictionEngine.AIPrediction -> srcInput.topPicks
             is com.chin.stockanalysis.strategy.topology.core.MergedSignalPool ->
-                input.boostedSignals.mapIndexed { index, signal ->
+                srcInput.boostedSignals.mapIndexed { index, signal ->
                     AIPredictionEngine.AIPick(
                         stockCode = signal.stockCode,
                         stockName = signal.stockName,
@@ -1665,7 +1724,7 @@ class GenerateOrdersNode(
             is NewsGuardResult -> {
                 // 从 context 读取主力过滤后的信号池，按 passedCodes 过滤
                 val pool = context.getStageOutput<com.chin.stockanalysis.strategy.topology.core.MergedSignalPool>("smart_money_filter")
-                val passedSignals = pool?.boostedSignals?.filter { it.stockCode in input.passedCodes } ?: emptyList()
+                val passedSignals = pool?.boostedSignals?.filter { it.stockCode in srcInput.passedCodes } ?: emptyList()
                 passedSignals.mapIndexed { index, signal ->
                     AIPredictionEngine.AIPick(
                         stockCode = signal.stockCode,
@@ -1683,7 +1742,7 @@ class GenerateOrdersNode(
                 // JSONObject（hits/instBuyHits），命中票（国家队/社保/大基金/公募/险资/
                 // QFII/北向 近35天披露增持）直接保送进入订单候选；是否买入或拦截仍由
                 // 本 node 的最终操作决定（评分阈值/趋势门控/同日重复/仓位预算全走）。
-                val obj = input as? org.json.JSONObject
+                val obj = srcInput as? org.json.JSONObject
                 // 2026-09-19：directField 支持逗号分隔多来源（如 "instBuyHits,superDirectHits"）——
                 // level=0 超级权限（super_holder_gate）与机构保送/资金流直达可并存。
                 val hits = org.json.JSONArray()
@@ -1734,6 +1793,17 @@ class GenerateOrdersNode(
             val maxStockCount = params?.maxStockCount ?: maxHoldings
             val forceEmpty = params?.forceEmpty ?: false
 
+            // 2026-11-03 熊市超跌反弹（镜像 PC generate_orders 的 `_bear_mode`）：
+            //   大盘跌透(state3) 或 科创50空头(trend3) → 趋势下跌的票按「急跌/深跌豁免、阴跌仍拦」处理
+            //   （`_bear_sector_bt`：急跌单日≤-5% 20日 +9.97% 反弹最猛，阴跌连跌 +3.50% 最弱应拦）。
+            val bearMode = try {
+                val bench = PhaseAlgo.barsOf(db.dailySnapshotDao().getByCode("sh000001", 120))
+                val kcBars = PhaseAlgo.barsOf(db.dailySnapshotDao().getByCode("sh000688", 120))
+                val regime = PhaseAlgo.state3(bench).label
+                val kcLabel = PhaseAlgo.trend3(kcBars).label
+                regime == "跌透" || kcLabel == "下"
+            } catch (_: Exception) { false }
+
             // 空仓触发
             if (forceEmpty) {
                 context.log(nodeId, "自适应参数触发空仓，不生成订单")
@@ -1761,7 +1831,7 @@ class GenerateOrdersNode(
             }
 
             // 获取当前持仓（按周期统计：只算与本 Pipeline 同周期的持仓，不跨周期累加）
-            val period = orderTypePeriod(orderType)
+            val period = orderTypePeriod(effOrderType)
             val holdingOrders = db.strategyTradeOrderDao().getRecent(500)
                 .filter { (it.status == "BUYING" || it.status == "PENDING") && orderTypePeriod(it.orderType) == period }
             val holdingCodes = holdingOrders.map { it.stockCode }.toSet()
@@ -1799,7 +1869,7 @@ class GenerateOrdersNode(
 
             // 选股数量（独立计数，仅供日志参考，不影响持仓上限）
             val pickCount = try {
-                db.userWatchlistDao().getBySourceAndDate(orderType, context.tradeDate).size
+                db.userWatchlistDao().getBySourceAndDate(effOrderType, context.tradeDate).size
             } catch (_: Exception) { 0 }
             if (pickCount > 0) {
                 context.log(nodeId, "持仓 ${holdingCodes.size}/$maxHoldings | 选股 $pickCount/6（独立）")
@@ -1822,6 +1892,21 @@ class GenerateOrdersNode(
                     context.log(
                         nodeId,
                         "❌ ${pick.stockName}(${pick.stockCode}) ST/退市股，剔除不生成订单")
+                    continue
+                }
+
+                // 0.5 事件拦截闸（2026-10-31 用户需求：有定增计划直接拦截，可扩展减持/问询/立案）
+                //     与 PC `_placement_gate.hit()` 同结构（filesDir/placement_plan.json）。
+                val eventHit = runCatching {
+                    com.chin.stockanalysis.strategy.trade.trading.PlacementGate
+                        .hit(pick.stockCode)
+                }.getOrNull()
+                if (eventHit != null) {
+                    filteredCount++
+                    filteredReasons.add("${pick.stockName}(${pick.stockCode}): 事件拦截 $eventHit")
+                    context.log(
+                        nodeId,
+                        "🚫 ${pick.stockName}(${pick.stockCode}) 命中事件拦截：$eventHit，不生成订单")
                     continue
                 }
 
@@ -1862,10 +1947,24 @@ class GenerateOrdersNode(
                 }
                 val trendMatch = TrendClassGate.classify(candles60)
                 if (!isInstBuy && "trend" !in bypass && trendMatch.label == "下跌") {
-                    filteredCount++
-                    filteredReasons.add("${pick.stockName}(${pick.stockCode}): 趋势匹配=下跌(${trendMatch.detail})直接拦截")
-                    context.log(nodeId, "❌ ${pick.stockName}(${pick.stockCode}) 趋势匹配=下跌(${trendMatch.detail})，直接拦截不生成订单")
-                    continue
+                    // 2026-11-03 熊市超跌反弹（镜像 PC `_intraday_exempt` + `_bear_mode`）：
+                    //   急跌(CRASH)/SELL_OFF深跌 豁免趋势拦截（博β反弹），阴跌连跌仍拦。
+                    if (bearMode) {
+                        val (exempt, shape) = TrendClassGate.intradayExempt(candles60)
+                        if (exempt) {
+                            context.log(nodeId, "🟢 ${pick.stockName}(${pick.stockCode}) 趋势=下跌但熊市超跌反弹豁免[$shape]（急跌/深跌博β反弹），放行")
+                        } else {
+                            filteredCount++
+                            filteredReasons.add("${pick.stockName}(${pick.stockCode}): 趋势匹配=下跌(${trendMatch.detail})[熊市阴跌$shape]拦截")
+                            context.log(nodeId, "❌ ${pick.stockName}(${pick.stockCode}) 趋势匹配=下跌(${trendMatch.detail})，熊市阴跌[$shape]仍拦截")
+                            continue
+                        }
+                    } else {
+                        filteredCount++
+                        filteredReasons.add("${pick.stockName}(${pick.stockCode}): 趋势匹配=下跌(${trendMatch.detail})直接拦截")
+                        context.log(nodeId, "❌ ${pick.stockName}(${pick.stockCode}) 趋势匹配=下跌(${trendMatch.detail})，直接拦截不生成订单")
+                        continue
+                    }
                 } else if (trendMatch.label == "上涨") {
                     context.log(nodeId, "🟢 ${pick.stockName}(${pick.stockCode}) 趋势匹配=上涨(${trendMatch.detail})，放行进入买入node")
                 }
@@ -2155,7 +2254,7 @@ class GenerateOrdersNode(
                         reason = "长线严选: 均线粘合向上+三日不新低+历史低位+低PE+冰点 " +
                             "score=${"%.0f".format(sp.score)} ${sp.pick.reason}",
                         scoreAtBuy = sp.pick.compositeScore,
-                        orderType = orderType
+                        orderType = effOrderType
                     )
                 }
 
@@ -2285,7 +2384,7 @@ class GenerateOrdersNode(
                             (if (isHighDiv) " +高股息(评分${c.dividendScore})" else "") +
                             " score=${c.pick.compositeScore} ${c.pick.reason}",
                         scoreAtBuy = c.pick.compositeScore,
-                        orderType = orderType
+                        orderType = effOrderType
                     )
                 }
 
@@ -2329,7 +2428,7 @@ class GenerateOrdersNode(
             }
             val buyCap = minOf(effectiveCap, maxOf(availableSlots, if (holdingCount >= 3) 1 else 0))
             // ── 长线 ml_prob 加权（增强点2）：PC 端 KNN 模型未来30日上涨概率并入排序，与 AI 精选链同口径 ──
-            val rankedCandidates = if (orderType.contains("Long")) applyMlProbRanking(context, db, candidates) else candidates
+            val rankedCandidates = if (effOrderType.contains("Long")) applyMlProbRanking(context, db, candidates) else candidates
             val baseCandidates = rankedCandidates.sortedByDescending { it.compositeScore }
 
             // ── Agent 打分排序（用户 2026-10-25：受开关真实控制，消除 no-op 矛盾）──
@@ -2399,7 +2498,7 @@ class GenerateOrdersNode(
                     quantity = buyQty, // 半仓预算（至少1手）
                     reason = "AI精选 rank=${pick.rank} score=${pick.compositeScore} ${pick.reason}$preSignalTag",
                     scoreAtBuy = pick.compositeScore,
-                    orderType = orderType
+                    orderType = effOrderType
                 )
             }
 

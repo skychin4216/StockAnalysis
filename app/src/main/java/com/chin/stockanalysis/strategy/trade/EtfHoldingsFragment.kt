@@ -55,8 +55,14 @@ class EtfHoldingsFragment : Fragment() {
     private var rawJson: JSONObject? = null
     private var lastCtx: Context? = null
 
-    /** 2026-10-29：现价列（bare code -> TextView），表格渲染完后一次性批量取实时价回填。 */
-    private val priceViews = LinkedHashMap<String, TextView>()
+    /**
+     * 2026-10-29：现价列（bare code -> TextView 列表），表格渲染完后一次性批量取实时价回填。
+     *
+     * 2026-11-05 修「很多股票现价是空的」：原来是 `Map<String, TextView>`，**同一只票被多只 ETF
+     * 同时持有**（如茅台/宁德在十几个基金里）时旧值被新行覆盖 → 只有最后一行被回填，前面全是 "—"。
+     * 现在一个代码对应多个 TextView，回填时全部写入。
+     */
+    private val priceViews = LinkedHashMap<String, MutableList<TextView>>()
     private var priceSeq = 0
 
     private lateinit var rootScroll: ScrollView
@@ -164,10 +170,8 @@ class EtfHoldingsFragment : Fragment() {
         searchBar.addView(TextView(ctx).apply {
             text = "输入股票代码/名称"; textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
         })
-        searchEt = EditText(ctx).apply {
-            hint = "股票代码/名称"; textSize = 12f
-            setTextColor(Color.parseColor("#E0E0E0")); setHintTextColor(Color.parseColor("#607D8B"))
-            setBackgroundColor(Color.parseColor("#0E1116")); setPadding(dp(10), dp(6), dp(10), dp(6))
+        searchEt = com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
+            .searchEditText(ctx, "代码/名称/拼音 · 模糊搜索").apply {
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
@@ -304,8 +308,7 @@ class EtfHoldingsFragment : Fragment() {
                 val s = top.optJSONObject(k) ?: continue
                 val code = s.optString("code", "")
                 val name = s.optString("name", "?")
-                val bare = if (code.length >= 6) code.takeLast(6) else code
-                if (bare.equals(ql, true) || bare.contains(ql) || name.contains(ql, true)) return Pair(code, name)
+                if (com.chin.stockanalysis.util.FuzzySearch.matches(ql, code, name)) return Pair(code, name)
             }
         }
         if (ql.all { it.isDigit() } && ql.length == 6) return Pair(ql, ql)
@@ -330,7 +333,7 @@ class EtfHoldingsFragment : Fragment() {
                 val scode = s.optString("code", "")
                 val sname = s.optString("name", "?")
                 val bare = if (scode.length >= 6) scode.takeLast(6) else scode
-                if (bare.contains(q, true) || sname.contains(q, true)) {
+                if (com.chin.stockanalysis.util.FuzzySearch.matches(q, scode, sname)) {
                     hits.add(SearchHit(
                         "$fname($fcode)",
                         s.optDouble("ratio", Double.NaN),
@@ -445,8 +448,16 @@ class EtfHoldingsFragment : Fragment() {
                 if (r.cdate.isNotBlank()) append(" · ${r.cdate}")
             }
             val bare = if (r.code.length >= 6) r.code.takeLast(6) else r.code
-            tbl.addView(etfRow(ctx, "${r.name}(${r.code})", "—", ratioTxt, chgTxt, r.sugg,
-                header = false, priceKey = bare))
+            // 2026-11-05：港股(00700)/美股(PDD) 没有腾讯 A 股行情，直接标市场名，
+            // 否则这两个格永远是空/“—”，看着像 bug（_etf_holdings.json 里这类共 10 只）。
+            val isA = bare.length == 6 && bare.all { it.isDigit() }
+            tbl.addView(
+                etfRow(
+                    ctx, "${r.name}(${r.code})", if (isA) "—" else nonAShareLabel(bare),
+                    ratioTxt, chgTxt, r.sugg,
+                    header = false, priceKey = if (isA) bare else null
+                )
+            )
         }
         card.addView(hscroll(tbl))
         return card
@@ -486,34 +497,56 @@ class EtfHoldingsFragment : Fragment() {
         row.addView(col2, LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.WRAP_CONTENT))
         row.addView(col3, LinearLayout.LayoutParams(dp(112), LinearLayout.LayoutParams.WRAP_CONTENT))
         row.addView(col4, LinearLayout.LayoutParams(dp(72), LinearLayout.LayoutParams.WRAP_CONTENT))
-        if (!header && priceKey != null) priceViews[priceKey] = colP
+        // 2026-11-05：一个代码可能出现在多只基金里 → 必须登记**所有**行，否则只有最后一行被回填
+        if (!header && priceKey != null) {
+            priceViews.getOrPut(priceKey) { ArrayList(2) }.add(colP)
+        }
         return row
     }
 
-    /** 批量取实时价回填「现价」列（一次 getRealtime，含 sh/sz 前缀兜底）。 */
+    /**
+     * 批量取实时价回填「现价」列。
+     *
+     * 2026-11-05 两点修正：
+     * ① 一个 bare 代码 → **多个** TextView（同一只票被多只 ETF 持有），全部回填；
+     * ② 原来对每个代码都同时请求 `shX / X(前缀) / szX` 三种写法（请求量 ×3），
+     *    现在先用正确前缀批量拿一次，只有没拿到的少数票才补另一侧前缀。
+     */
     private fun loadPrices() {
         if (priceViews.isEmpty()) return
         val ctx = lastCtx ?: return
         val targets = LinkedHashMap(priceViews)
         val seq = ++priceSeq
         viewLifecycleOwner.lifecycleScope.launch {
-            val quotes = withContext(Dispatchers.IO) {
-                runCatching {
-                    val repo = StockDataSourceFactory.createDefaultRepository(ctx)
-                    val codes = targets.keys
-                        .flatMap { b -> listOf(prefixOf(b) + b, "sh$b", "sz$b") }
-                        .distinct()
-                    repo.getRealtime(codes)
-                }.getOrElse { emptyMap() }
+            val repo = runCatching { StockDataSourceFactory.createDefaultRepository(ctx) }.getOrNull()
+                ?: return@launch
+            val primary = targets.keys.map { prefixOf(it) + it }.distinct()
+            val quotes = HashMap<String, com.chin.stockanalysis.stock.StockRealtime>()
+            quotes.putAll(
+                withContext(Dispatchers.IO) {
+                    runCatching { repo.getRealtime(primary) }.getOrDefault(emptyMap())
+                }
+            )
+            // 没拿到的（前缀判断错 / 深沪混淆）再补另一侧前缀
+            val missing = targets.keys.filter { b ->
+                val q = quotes[prefixOf(b) + b]
+                q == null || q.price <= 0
+            }
+            if (missing.isNotEmpty() && seq == priceSeq) {
+                val alt = missing.flatMap { b -> listOf("sh$b", "sz$b") }.distinct()
+                quotes.putAll(
+                    withContext(Dispatchers.IO) {
+                        runCatching { repo.getRealtime(alt) }.getOrDefault(emptyMap())
+                    }
+                )
             }
             if (seq != priceSeq || !isAdded) return@launch
-            for ((bare, tv) in targets) {
+            for ((bare, views) in targets) {
                 val q = quotes[prefixOf(bare) + bare] ?: quotes["sh$bare"] ?: quotes["sz$bare"] ?: continue
                 if (q.price <= 0) continue
-                tv.text = "%.2f".format(q.price)
-                tv.setTextColor(
-                    Color.parseColor(if (q.changePercent >= 0) "#EF5350" else "#26A69A")
-                )
+                val txt = "%.2f".format(q.price)
+                val col = Color.parseColor(if (q.changePercent >= 0) "#EF5350" else "#26A69A")
+                views.forEach { v -> v.text = txt; v.setTextColor(col) }
             }
         }
     }
@@ -594,6 +627,10 @@ class EtfHoldingsFragment : Fragment() {
             else -> false
         }
     }
+
+    /** 非 A 股代码的市场标签（ETF 成分里会混进港美股，取不到 A 股实时价）。 */
+    private fun nonAShareLabel(bare: String): String =
+        if (bare.isNotEmpty() && bare.all { it.isDigit() }) "港股" else "美股"
 
     private fun prefixOf(bare: String): String {
         if (bare.isEmpty()) return "sh"

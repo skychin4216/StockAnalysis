@@ -434,6 +434,7 @@ object DagTradeExecutor {
         }
         if (savedWatchlist) detailLines.add("已保存自选")
 
+        // 2026-11-04：日志标签统一 [DAG]（DAG 是共用引擎名，链路由 pipeline 名字区分）
         val uiText = buildString {
             if (result.success) {
                 appendLine("✅ [DAG] ${result.pipelineResults.keys.lastOrNull() ?: "Pipeline"} 完成 (${elapsed}ms)")

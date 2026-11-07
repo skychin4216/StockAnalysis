@@ -589,42 +589,31 @@ object DailyRhythmEngine {
                 (listOf("方向", "强度", "板块", "板块均涨", "结论", "判定时间") to rowsA)
         }
 
-        // b. 选股复盘 / 信号巡诊（2026-10-29 用户口径：当日情报候选 ∪ 近5交易日推送账本，
-        //    一票一行，统一 6 列 名称/代码/现价/成本/盈亏/应对提示；不再单列「近5日信号」段，
-        //    因为它与「选股复盘」本质重复）
+        // b. APK 当日精选（2026-11-06 用户口径：只留 apk 当日精选就行，
+        //    历史轨迹已有「信号巡诊」段负责，这里不再堆 5 天票、也不再混情报/推送映射票）。
+        //
+        //    ★ 为什么删掉两个来源（用户问「啥是情报候选？」）：
+        //      ① daily_intel.picksJson = 08:00/09:00 宏观情报判出「利好板块」后，
+        //         从**硬编码 BOARD_POOL 板块成分池**里六维过滤出的最多 6 只板块代表票
+        //         （如「油气开采/油服」→ 中国石油/海油发展）。它不是 APK 选出来的股票，
+        //         是「大盘情报衍生/板块映射票」，所以会在表里出现海油发展这类固定成分。
+        //      ② push_record.codes = 近 8 自然日「这次推送推了哪些代码」，
+        //         含 intel / 盘中 round / 复盘各种 kind，拆开后把老票全灌进来。
+        //    唯一保留 = ai_selected_stock（DAG 选股 UnifiedStockClassifier / 盘中 auto_* 的真实结果），
+        //    且用 getByDate(today) 只取当日入选。
         val rowsB = mutableListOf<List<String>>()
         val entryB = linkedMapOf<String, Double?>()     // code -> 入选价（成本）
-        for (rec in intel) {
-            val picks = runCatching { JSONArray(rec.picksJson) }.getOrNull() ?: continue
-            for (i in 0 until picks.length()) {
-                val o = picks.optJSONObject(i) ?: continue
-                val code = o.optString("secid")
-                if (code.isBlank() || code in entryB) continue
-                val p = o.optDouble("price", Double.NaN)
-                entryB[code] = if (p.isNaN()) null else p
+        val entryWhenB = linkedMapOf<String, String>()  // code -> MM-dd HH:mm（真实入选时刻）
+        val dayFmt = SimpleDateFormat("MM-dd HH:mm", Locale.CHINA)
+        runCatching {
+            for (a in db.aiSelectedStockDao().getByDate(today)) {
+                if (a.stockCode.isBlank()) continue
+                entryB[a.stockCode] = if (a.buyPrice > 0) a.buyPrice else null
+                entryWhenB[a.stockCode] = dayFmt.format(java.util.Date(a.createdAt))
             }
         }
-        // 近 5 交易日推送账本（≈7 自然日；主线/工具/ETF 全在 push_record 留痕）
-        val sinceB = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(
-            Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -8) }.time
-        )
-        for (r in db.pushRecordDao().recent(200).filter { it.tradeDate >= sinceB }) {
-            for (code in r.codes.split(",").filter { it.isNotBlank() }) {
-                if (code !in entryB) entryB[code] = null
-            }
-        }
-        // 账本里没有价格的，从情报 picksJson 回溯（取最早一次）
-        val pxBack = mutableMapOf<String, Double>()
-        for (rec in db.dailyIntelDao().recent(20)) {
-            runCatching { JSONArray(rec.picksJson) }.getOrNull()?.let { arr ->
-                for (i in 0 until arr.length()) {
-                    val o = arr.optJSONObject(i) ?: continue
-                    val c0 = o.optString("secid")
-                    val p = o.optDouble("price", Double.NaN)
-                    if (c0.isNotBlank() && !p.isNaN() && c0 !in pxBack) pxBack[c0] = p
-                }
-            }
-        }
+        // 不再从历史情报回溯成本（只认当日入选价），保留空 map 兼容下方 base 取值
+        val pxBack = emptyMap<String, Double>()
         if (entryB.isNotEmpty()) {
             val qsB = runCatching {
                 GlobalMarketCollector.fetchAQuotes(entryB.keys.toList())
@@ -635,12 +624,13 @@ object DailyRhythmEngine {
                 val cur = q.price
                 val ret = if (base != null && base != 0.0 && cur != null) (cur / base - 1) * 100 else null
                 rowsB += listOf(q.name, code.removePrefix("sh").removePrefix("sz"),
+                    entryWhenB[code] ?: "—",
                     fmt(cur), fmt(base), fmtPct(ret), adviceOf(ret))
             }
         }
         if (rowsB.isNotEmpty()) {
-            sections += "b. APK 精选复盘（当日 + 近5交易日入选 · 入选价→现价）" to
-                (listOf("名称", "代码", "现价", "成本", "盈亏", "应对/提示") to rowsB)
+            sections += "b. APK 当日精选（仅 ai_selected_stock 当日入选 · 入选价→现价 · 含入选日时）" to
+                (listOf("名称", "代码", "入选日时", "现价", "成本", "盈亏", "应对/提示") to rowsB)
         }
 
         // c. 实仓镜像

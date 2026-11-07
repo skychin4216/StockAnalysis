@@ -89,6 +89,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
 
     /** Tab 类别 -> 该 Tab 的滚动容器 / 内容盒子。四者互不干扰，各自保留滚动位置。 */
     private val chatScrolls = mutableMapOf<String, ScrollView>()
+    /** ★ bodyHost 的**直接子 View**（横向滚动容器，带 weight=1）。
+     *  切 Tab 时必须连同它一起 GONE，否则 4 个容器会一直平分 bodyHost 高度。 */
+    private val chatHosts = mutableMapOf<String, HorizontalScrollView>()
     private val chatBoxes = mutableMapOf<String, LinearLayout>()
     private val filterTabs = mutableMapOf<String, TextView>()
     /** Tab 上的计数（对话=N / 日志=N / 全部=N / 任务=N） */
@@ -140,16 +143,22 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // 注：PC 推送的已读游标由 CosRelayClient 内部维护（KEY_PUSH_SEQ），
         //     本面板不另存，避免两处游标不一致导致漏消费或重复消费。
         const val PREF_STOCKS = "stocks"        // ★ 选股结果单独持久化（不与会话共用上限）
+        const val PREF_LAST_PURGE = "last_purge_day"
         const val HISTORY_MAX = 300      // 超过则丢弃最旧的，避免无限膨胀
         const val STOCK_MAX = 500        // 「股票」Tab 最多保留的条数
 
         /**
          * 手机上**内联显示**的关键列（按名在表头里定位）。
          *
-         * 完整表有 29 列，手机上横着放会滚到看不见「股票名称」。
-         * 所以内联只放最常扫的几列，**点行**再看全部字段。
-         * 兜底：若 PC 改了表头导致这些列都找不到，则用前 8 列。
+         * 2026-11-07 用户口径：所有股票表统一按 `_useful_cols.COLS` 19 列展示，
+         * 但 36 列归档表仍保留（它是 PC 侧 csv_meta 的数据源）→ 双轨兼容：
+         * 命中 >=4 个 19 列列名就用新列组，否则回落到旧归档列组。
+         * 手机上横着放会滚到看不见「名称」，故内联只放最常扫的几列，
+         * **点行**再看全部字段；两组都找不到时兜底前 8 列。
          */
+        val TABLE_INLINE_COLS_19 = listOf(
+            "名称", "代码", "入选价", "低吸", "高抛", "振幅%", "仓位建议/止损", "距60日高", "入选理由"
+        )
         val TABLE_INLINE_COLS = listOf(
             "股票名称", "代码", "主力成本", "机构股", "国家队", "PE静", "距60日高", "今日", "备注"
         )
@@ -189,6 +198,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // buildView() 内部已把子视图 addView 到 this（root），这里不能再 addView 返回值，
         // 否则会把自己添加为自己，形成父子循环引用 → resetResolvedLayoutDirection 无限递归 → StackOverflowError
         buildView()
+        dailyPurge()       // 2026-11-06：远程四个 Tab 每天自动清空一次
         restoreHistory()   // 恢复上一次的聊天/日志记录（2026-09-21：不要每次打开都从零开始）
     }
 
@@ -416,7 +426,13 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
 
         // 每个 Tab 一套**独立的** ScrollView + 内容盒：各自累积、各自保留滚动位置，
         // 同一时刻只显示当前 Tab 的那一个 —— 内容真正隔离，不会互相挤到一起。
-        val bodyHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val bodyHost = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            // 兜底：若上层容器给的是 UNSPECIFIED（部分嵌入式宿主 / 键盘弹起瞬间），
+            // LinearLayout 的 weight 会失效，内容区会塌成一小条。给一个屏高 35% 的下限，
+            // 保证「Tab 标题行 → 输入框」之间始终有一整块可见区域。
+            minimumHeight = maxOf(240.dp(), (resources.displayMetrics.heightPixels * 0.35f).toInt())
+        }
         // 2026-10-29 用户口径：会话区要能**上下 + 左右**滚（表格行/日志行超宽时滑到最右看全）。
         // 结构 = HorizontalScrollView(横) > ScrollView(竖) > box(内容)。
         // box 的 minimumWidth = 屏宽 - 左右 padding：默认正好贴满整屏（观感不变），
@@ -439,16 +455,27 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             sv.addView(box, ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ))
-            // 让内容盒至少和可视区一样高，配合 gravity=BOTTOM 才能真正沉底
-            sv.post { if (box.minimumHeight < sv.height) box.minimumHeight = sv.height }
+            // 让内容盒至少和可视区一样高，配合 gravity=BOTTOM 才能真正沉底。
+            // ★ 2026-11-05：原来只在 sv.post{} 里同步一次，切 Tab / 键盘弹出 / 高度变化后
+            //   box.minimumHeight 还停在旧值（甚至旧值只有 1/4 屏），内容就沉不到真正的底部。
+            //   改成长监听：任何一次布局高度变化都对齐到当前可视高度。
+            sv.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                val h = v.height
+                if (h > 0 && box.minimumHeight != h) {
+                    v.post { if (box.minimumHeight != h) box.minimumHeight = h }
+                }
+            }
             val hsv = HorizontalScrollView(context).apply {
                 isFillViewport = true
                 isHorizontalScrollBarEnabled = true
+                // ★ 初始就只留当前 Tab 可见；否则 4 个 weight=1 的容器会平分高度
+                visibility = if (cat == chatFilter) View.VISIBLE else View.GONE
                 addView(sv, ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT
                 ))
             }
             chatScrolls[cat] = sv
+            chatHosts[cat] = hsv
             chatBoxes[cat] = box
             bodyHost.addView(hsv, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         }
@@ -487,21 +514,27 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             leftMargin = 6.dp()
         })
-        msgPanel.addView(inputRow, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = 6.dp()
-        })
-        cmdPage.addView(msgPanel, LinearLayout.LayoutParams(MATCH_PARENT, 0, if (compact) 1f else 2f))
-
-        // ── 2026-10-28 用户口径：底部「任务列表」区块整体删除 ──
-        // 原区块显示「共 N 个任务（最近） | 中继」+ 每个任务的取消按钮，常驻占 92dp。
-        // statusTv 仍被「测试中继连接 / 提交任务 / 拉日志」等反馈复用，改为命令页顶部一行轻量状态。
-        statusTv = TextView(context).apply {
+        // ★ 2026-11-06 用户口径：「输入框(发送)」与底部「对话/远程/股票/量化选股/我的」之间
+        //   有一块空白 → 输入框要下移贴底。
+        //   原顺序：msgPanel(weight) 内 tabs → bodyHost(weight) → inputRow，
+        //   之后 cmdPage 还有一个**空 statusTv 常占一行**；weight 链一旦在 AT_MOST 测量下失效
+        //   （键盘弹起 / 嵌入式宿主），inputRow 就被钉在屏高中部，下方整片留白。
+        //   现改为：statusTv 提到 msgPanel 顶部做轻量状态行，inputRow 脱离 msgPanel 的 weight 链、
+        //   作为 cmdPage 最后一个子 View，由 msgPanel(weight) 把剩余空间吃满 → 必然贴页面底部。
+        val st = TextView(context).apply {
             setPadding(14.dp(), 1.dp(), 14.dp(), 1.dp())
             textSize = 11f
             setTextColor(0xFF546E7A.toInt())
             text = ""
         }
-        cmdPage.addView(statusTv, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        statusTv = st
+        msgPanel.addView(st, 0, LinearLayout.LayoutParams(
+            MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        cmdPage.addView(msgPanel, LinearLayout.LayoutParams(MATCH_PARENT, 0, if (compact) 1f else 2f))
+        cmdPage.addView(inputRow, LinearLayout.LayoutParams(
+            MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = 6.dp() })
 
         // 注1：原先这里还有一个独立的深色「日志区」—— 已并入会话区，成为「日志」Tab。
         // 注2：「任务」原收编为 Tab，2026-09-22 因 Tab 行溢出而回归底部，改为按需显示。
@@ -667,6 +700,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                         } catch (e: Exception) {
                             Log.w(TAG, "下载结果弹窗失败: ${e.message}")
                         }
+                    } else {
+                        Toast.makeText(ctx, "$label 下载失败：${msg.take(80)}", Toast.LENGTH_LONG).show()
                     }
                     Log.i(TAG, "同步 $label → $msg")
                 }
@@ -691,14 +726,21 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             val a = cloud.downloadReview(cfg)
             if (a.isSuccess) cloud.downloadReviewHistory(cfg) else a
         }
+        // 2026-11-06：PC 推送（选股/做T）→ 结构化 JSON → 表格 + 图表
+        // 2026-11-07：手动下载也立即把 items.picks 写入「持仓 → pc 精选」。
+        row("选股/做T推送表", "push_latest → 表格/图表 + 持仓→pc 精选", "下载", "push_latest.json") {
+            val n = com.chin.stockanalysis.daemon.PushBundleIngest.ingest(ctx, force = true)
+            Result.success("已下载 push_latest.json · 并入 pc 精选 $n 只")
+        }
+
         row("工作台统计", "workbench_stats → 统计页", "下载", "workbench_stats.json") {
             cloud.downloadWorkbenchStats(cfg)
         }
         row("高息扫描", "dividend_watch → 高息页", "下载", "dividend_watch.json") {
             cloud.downloadDividend(cfg)
         }
-        // 2026-11-05：📡 雷达 TOP5（PC smalltools/_ambush_rank.py --save --upload）→ 策略页「📡雷达」
-        row("雷达TOP5", "ambush_top5 → 雷达页", "下载", "ambush_top5.json") {
+        // 2026-11-05：📡 雷达 TOP10（PC smalltools/_ambush_rank.py --save --upload）→ 策略页「📡雷达」
+        row("雷达TOP10", "ambush_top5 → 雷达页", "下载", "ambush_top5.json") {
             cloud.downloadAmbushTop5(cfg)
         }
         // 2026-10-31：事件拦截表（定增/减持/问询/立案）→ GenerateOrdersNode 直接拦单
@@ -1060,9 +1102,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                         }
                         val detail = m.optString("detail")
                         if (detail.isNotBlank()) {
-                            detail.split("\n").filter { it.isNotBlank() }.forEach { line ->
-                                addMsgRow(line, prefix = "🖥 明细:", category = CAT_LOG)
-                            }
+                            addMsgRow(detail, prefix = "🖥 明细:", category = CAT_LOG)
                         }
                     }
                     lastReplySeq = j.optInt("after", lastReplySeq)
@@ -1127,6 +1167,15 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         val stamp = p.optLong("ts", System.currentTimeMillis() / 1000) * 1000
         val ts = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(stamp))
 
+        // 2026-11-07：PC 每轮 candidates 中继前已把同一份 19 列主表写到 COS；
+        // APK 收到推送后立刻下载 push_latest.json → 写入「持仓 → pc 精选」，无需用户点下载。
+        if (kind in STOCK_KINDS) {
+            scope.launch {
+                runCatching { com.chin.stockanalysis.daemon.PushBundleIngest.ingest(context) }
+                    .onFailure { Log.w(TAG, "PC candidates 推送消费失败: ${it.message}") }
+            }
+        }
+
         // ★ 守护日志（PC 端 _daemon_*.log 经中继实时下发的 stdout）：
         //   逐行进「日志」Tab，并标守护名，便于在远程 tab 直接看 PC 守护在干嘛。
         if (kind == "daemon_log") {
@@ -1136,19 +1185,13 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             addMsgRow("—— 守护日志$dname $ts ——", prefix = PC_LOG_PREFIX,
                 category = CAT_DAEMON_LOG, fromApk = false, persist = false)
             val linesArr = payload?.optJSONArray("lines")
-            if (linesArr != null) {
-                for (i in 0 until linesArr.length()) {
-                    val ln = linesArr.optString(i)
-                    if (ln.isNotBlank()) {
-                        addMsgRow(ln, prefix = PC_LOG_PREFIX,
-                            category = CAT_DAEMON_LOG, fromApk = false, persist = false)
-                    }
-                }
-            } else if (content.isNotBlank()) {
-                content.split("\n").filter { it.isNotBlank() }.forEach { line ->
-                    addMsgRow(line, prefix = PC_LOG_PREFIX,
-                        category = CAT_DAEMON_LOG, fromApk = false, persist = false)
-                }
+            val whole = if (linesArr != null) {
+                (0 until linesArr.length()).map { linesArr.optString(it) }
+                    .filter { it.isNotBlank() }.joinToString("\n")
+            } else content
+            if (whole.isNotBlank()) {
+                addMsgRow(whole, prefix = PC_LOG_PREFIX,
+                    category = CAT_DAEMON_LOG, fromApk = false, persist = false)
             }
             return
         }
@@ -1209,10 +1252,35 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // 无结构化清单时也要处理附件（有些推送只带文件不带 list）
         appendStockFiles(payload, ts)
 
-        // ② 没有结构化清单 → 正文按行退化解析，至少不让选股结果丢掉
-        val lines = content.split("\n").map { it.trim() }.filter { it.isNotBlank() }
+        // ② 没有结构化清单 → 只收真股票行；标题/详情/报告说明一律不进「精选」
+        val lines = content.split("\n").map { it.trim() }
+            .filter { it.isNotBlank(); looksLikeStockLine(it) }
         if (lines.isEmpty()) return
-        for (line in lines) addStockPick(code = line, ts = ts)
+        for (line in lines) {
+            val c6 = codeOf(line)
+            val lp = localPick(c6)
+            val nm = lp?.optString("name")?.takeIf { it.isNotBlank() }
+                ?: Regex("([^ (]{2,10})[(][a-z]{0,2}[0-9]{6}[)]").find(line)?.groupValues?.get(1)
+                ?: c6
+            val sector = lp?.optString("sector")?.takeIf { it.isNotBlank() } ?: "—"
+            val bits = mutableListOf<String>()
+            bits.add("板块:$sector")
+            lp?.optString("reason")?.takeIf { it.isNotBlank() }?.let { bits.add("入选理由:$it") }
+            lp?.optString("buy")?.takeIf { it.isNotBlank() }?.let { bits.add("低吸:$it") }
+            lp?.optString("sell")?.takeIf { it.isNotBlank() }?.let { bits.add("高抛:$it") }
+            // 19 列主表：资金/筹码 + BB/WR 买卖点参考 + 股息率 + 仓位建议
+            listOf(
+                "mainCost" to "主力成本", "inst" to "机构/国家队",
+                "bb" to "BB", "wr" to "WR", "div" to "股息%", "posAdvice" to "仓位"
+            ).forEach { (k, label) ->
+                lp?.optString(k)?.takeIf { it.isNotBlank() && it != "—" }
+                    ?.let { bits.add("$label:$it") }
+            }
+            bits.add("原文:$line")
+            addStockPick(code = c6, name = nm,
+                price = lp?.optString("price")?.takeIf { it.isNotBlank() } ?: "",
+                pct = "", reason = bits.joinToString(" / "), ts = ts)
+        }
         if (title.isNotBlank()) {
             addMsgRow("$title（${lines.size} 只）→ 见「量化精选」Tab", prefix = STOCK_PREFIX,
                 category = CAT_LOG, fromApk = false)
@@ -1334,14 +1402,22 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         renderTabs()
     }
 
+    /** 2026-11-06：对话/精选/推送明细/日志每天自动清空一次（保留已读游标）。 */
+    private fun dailyPurge() {
+        val sp = prefs()
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA)
+            .format(java.util.Date())
+        if (sp.getString(PREF_LAST_PURGE, "") == today) return
+        sp.edit().putString(PREF_LAST_PURGE, today).apply()
+        clearHistory(keepSeq = true)
+    }
+
     /** 清空历史（同时重置 Tab 计数与容器；**「任务」Tab 不受影响**）。 */
-    fun clearHistory() {
-        prefs().edit()
-            .remove(PREF_HISTORY)
-            .remove(PREF_STOCKS)
-            .putInt(PREF_SEQ, 0)
-            .apply()
-        lastReplySeq = 0
+    fun clearHistory(keepSeq: Boolean = false) {
+        val ed = prefs().edit().remove(PREF_HISTORY).remove(PREF_STOCKS)
+        if (!keepSeq) ed.putInt(PREF_SEQ, 0)
+        ed.apply()
+        if (!keepSeq) lastReplySeq = 0
         chatBoxes.forEach { (cat, box) -> if (cat != CAT_TASK) box.removeAllViews() }
         TAB_ORDER.forEach { cat -> if (cat != CAT_TASK) tabCounts[cat] = 0 }
         renderTabs()
@@ -1353,6 +1429,56 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     // （`relay_push.py`，kind="candidates"）。面板轮询拉取，**只挑选股结果**
     // 进这个 Tab —— 情报/信号等其他通知不进来，免得把选股淹没。
     // 本地用 SharedPreferences 持久化，关掉面板/重启进程都还在。
+
+    // 2026-11-06：精选只收股票行；名称/板块/区间/理由从本地推送表补
+    private val stockCodeRe = Regex("([0-9]{6})")
+
+    private fun looksLikeStockLine(line: String): Boolean {
+        if (!stockCodeRe.containsMatchIn(line)) return false
+        val bad = listOf("daily_auto", "每日自动分析", "详情:", "报告", "口径:", "说明:", "合计", "生成于")
+        return bad.none { line.contains(it) }
+    }
+
+    private fun codeOf(line: String): String =
+        stockCodeRe.find(line)?.groupValues?.get(1) ?: ""
+
+    private fun localPick(c6: String): JSONObject? {
+        if (c6.isBlank()) return null
+        return try {
+            val f = java.io.File(context.filesDir, "push_latest.json")
+            if (!f.exists()) return null
+            val sec = JSONObject(f.readText()).optJSONObject("items")?.optJSONObject("picks") ?: return null
+            val hdr = sec.optJSONArray("header") ?: return null
+            val rows = sec.optJSONArray("rows") ?: return null
+            val idx = HashMap<String, Int>()
+            for (i in 0 until hdr.length()) idx[hdr.optString(i)] = i
+            fun cell(r: JSONArray, key: String) = r.optString(idx[key] ?: -1)
+            for (i in 0 until rows.length()) {
+                val r = rows.optJSONArray(i) ?: continue
+                val codeCell = cell(r, "代码")
+                if (listOf(codeCell == c6, codeCell.endsWith(c6)).any { it }) {
+                    return JSONObject().apply {
+                        put("name", cell(r, "名称"))
+                        put("sector", cell(r, "板块"))
+                        put("reason", cell(r, "入选理由"))
+                        put("buy", cell(r, "低吸"))
+                        put("sell", cell(r, "高抛"))
+                        put("price", cell(r, "入选价"))
+                        // 2026-11-07：19 列主表新增字段，一律按列名取值，
+                        // 列顺序调整或旧 13 列兜底表都不会崩（缺列返回空串）。
+                        put("mainCost", cell(r, "主力成本"))
+                        put("inst", cell(r, "机构/国家队"))
+                        put("bb", cell(r, "BB(BOLL)"))
+                        put("wr", cell(r, "WR(10)"))
+                        put("div", cell(r, "股息率%"))
+                        put("posAdvice", cell(r, "仓位建议/止损"))
+                    }
+                }
+            }
+            null
+        } catch (_: Exception) { null }
+    }
+
 
     /** 追加一条选股结果：完整卡片进「股票」Tab，一行摘要进「全部」。 */
     private fun addStockPick(
@@ -1403,8 +1529,11 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             if (rowsArr.length() == 0) continue
             val head = (0 until headArr.length()).map { headArr.optString(it) }
 
-            // 内联列：按名定位；一个都没命中就用前 8 列
-            var cols = TABLE_INLINE_COLS.mapNotNull { w -> head.indexOf(w).takeIf { it >= 0 } }
+            // 内联列：19 列统一口径优先（命中 >=4 列），否则回落 36 列归档列组；
+            // 两组都没命中就用前 8 列。
+            val modern = TABLE_INLINE_COLS_19.mapNotNull { w -> head.indexOf(w).takeIf { it >= 0 } }
+            var cols = if (modern.size >= 4) modern
+            else TABLE_INLINE_COLS.mapNotNull { w -> head.indexOf(w).takeIf { it >= 0 } }
             if (cols.isEmpty()) cols = (0 until minOf(head.size, 8)).toList()
 
             val card = LinearLayout(context).apply {
@@ -1712,6 +1841,23 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     ): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(10.dp(), 8.dp(), 10.dp(), 8.dp())
+        setOnClickListener {
+            val detail = listOf("代码: $code", "名称: $name", "现价: $price",
+                "涨跌: $pct", "板块/买卖区间/入选理由: $reason", "时间: $ts")
+                .filter { it.isNotBlank() }.joinToString("\n")
+            android.app.AlertDialog.Builder(context)
+                .setTitle("$name $code")
+                .setView(ScrollView(context).apply {
+                    addView(TextView(context).apply {
+                        text = detail
+                        textSize = 12f
+                        setTextIsSelectable(true)
+                        setPadding(16.dp(), 12.dp(), 16.dp(), 12.dp())
+                    })
+                })
+                .setPositiveButton("关闭", null)
+                .show()
+        }
         background = rnd(0xFFE3F2FD.toInt(), 8.dp())
         addView(TextView(context).apply {
             text = listOf(code, name).filter { it.isNotBlank() }.joinToString(" ")
@@ -1943,12 +2089,17 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
 
     private fun setChatFilter(cat: String) {
         chatFilter = cat
-        chatScrolls.forEach { (c, sv) -> sv.visibility = if (c == cat) View.VISIBLE else View.GONE }
         renderTabs()
         autoScroll()
     }
 
-    /** 渲染 Tab：高亮当前项 + 显示各自条数（全部 12 / 对话 3 / 日志 9）。 */
+    /** 渲染 Tab：高亮当前项 + 显示各自条数（对话 3 / 精选 N / 推送明细 N / 日志 N）。
+     *
+     *  ★ 2026-11-05 修「四个 Tab 内容区很矮」：bodyHost 里装的是 **HorizontalScrollView**
+     *    （每个 weight=1），以前这里只切了内层 ScrollView 的 VISIBLE/GONE，外层 4 个容器
+     *    始终全 VISIBLE → LinearLayout 把高度平分成 4 份，当前 Tab 只占 1/4，其余 3/4 空白。
+     *    现在外层容器一起切，当前 Tab 独占从 Tab 标题行到输入框的全部剩余高度。
+     */
     private fun renderTabs() {
         filterTabs.forEach { (cat, tv) ->
             val on = (cat == chatFilter)
@@ -1956,7 +2107,20 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             tv.setTextColor(if (on) Color.WHITE else 0xFF546E7A.toInt())
             tv.background = rnd(if (on) 0xFF4527A0.toInt() else 0xFFDDDDDD.toInt(), 12.dp())
         }
-        chatScrolls.forEach { (c, sv) -> sv.visibility = if (c == chatFilter) View.VISIBLE else View.GONE }
+        chatScrolls.forEach { (c, sv) ->
+            sv.visibility = if (c == chatFilter) View.VISIBLE else View.GONE
+        }
+        chatHosts.forEach { (c, hsv) ->
+            hsv.visibility = if (c == chatFilter) View.VISIBLE else View.GONE
+        }
+        // 切 Tab 时先把内容盒高度对齐到整块内容区，避免「先出现在中部、再跳到底部」。
+        // 首次构造时 bodyHost.height=0（还没布局），交给上面的 OnLayoutChangeListener 兜底。
+        val hostH = (chatHosts[chatFilter]?.parent as? View)?.height ?: 0
+        if (hostH > 0) {
+            chatBoxes[chatFilter]?.let { box ->
+                if (box.minimumHeight != hostH) box.minimumHeight = hostH
+            }
+        }
     }
 
     /** 把**当前可见**的 Tab 滚到底部（隐藏的 Tab 不打扰，各自保留自己的滚动位置）。 */

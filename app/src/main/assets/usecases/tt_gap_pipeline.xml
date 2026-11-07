@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<DagPipeline id="tt_gap_dag" name="缺口做T信号DAG" description="C(缺口规则)核心 + A(技术面)反向否决">
+<DagPipeline id="tt_gap_dag" name="开盘跳空缺口做T信号DAG" description="C(缺口规则)核心 + A(技术面)反向否决">
   <NodeList>
     <Node id="g_load" name="持仓载入+日K" module="tt_gap_load"/>
     <Node id="g_compute" name="C核心+A否决" module="tt_gap_compute"/>

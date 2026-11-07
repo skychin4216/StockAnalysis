@@ -8,11 +8,14 @@ import android.text.format.DateFormat
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import com.chin.stockanalysis.strategy.trade.ui.DownloadResultView
+import org.json.JSONObject
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -52,6 +55,7 @@ class NotificationCenterActivity : AppCompatActivity() {
     private lateinit var detailTitle: TextView
     private lateinit var detailMeta: TextView
     private lateinit var detailBody: TextView
+    private lateinit var detailExtra: LinearLayout
 
     private val items = mutableListOf<NotifEntity>()
     private var currentId: Long = -1L
@@ -145,25 +149,46 @@ class NotificationCenterActivity : AppCompatActivity() {
         }
         detailContainer.addView(detailTitle)
         detailContainer.addView(detailMeta)
-        // 正文：纵向 ScrollView 包 横向 HorizontalScrollView（双向滚动条）
+        // 正文：纵向 ScrollView 包 横向 HorizontalScrollView（双向滚动条），
+        // 2026-11-07 再加「图 → 表 → 原文全文」宿主；宽表不再压缩成一行。
         detailScroll = ScrollView(this@NotificationCenterActivity).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             isVerticalScrollBarEnabled = true
             isScrollbarFadingEnabled = false
         }
         val hScroll = HorizontalScrollView(this@NotificationCenterActivity).apply {
-            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT)
             isHorizontalScrollBarEnabled = true
             isScrollbarFadingEnabled = false
+        }
+        val contentBox = LinearLayout(this@NotificationCenterActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            minimumWidth = resources.displayMetrics.widthPixels - dp(28)
         }
         detailBody = TextView(this@NotificationCenterActivity).apply {
             textSize = 13f; setTextColor(Color.parseColor("#333333"))
             setTextIsSelectable(true); typeface = Typeface.MONOSPACE
             setLineSpacing(0f, 1.35f)
-            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT)
         }
-        hScroll.addView(detailBody)
-        detailScroll.addView(hScroll)
+        detailExtra = LinearLayout(this@NotificationCenterActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        contentBox.addView(detailBody)
+        contentBox.addView(detailExtra)
+        hScroll.addView(contentBox, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT))
+        detailScroll.addView(hScroll, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT))
         detailContainer.addView(detailScroll)
         root.addView(detailContainer, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { setMargins(dp(10), dp(10), dp(10), dp(10)) })
@@ -259,6 +284,7 @@ class NotificationCenterActivity : AppCompatActivity() {
     }
 
     private fun showDetail(e: NotifEntity?) {
+        detailExtra.removeAllViews()
         if (e == null) {
             detailTitle.text = "（选择一条通知查看详情）"
             detailMeta.text = ""; detailBody.text = ""
@@ -269,6 +295,27 @@ class NotificationCenterActivity : AppCompatActivity() {
             DateFormat.format("yyyy-MM-dd HH:mm:ss", e.ts), e.kindLabel,
             if (e.read) "已读" else "未读")
         detailBody.text = e.content
+        // 图 → 表放在原文下方；有需要复制/核对的文字仍由 detailBody 全文保留。
+        runCatching {
+            val v = DownloadResultView.buildInline(
+                this, e.content, "通知正文（图表 / 表格）", includeText = false)
+            v.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT)
+            detailExtra.addView(v)
+        }
+        val pushFile = java.io.File(filesDir, "push_latest.json")
+        if (pushFile.isFile) {
+            runCatching {
+                val v = DownloadResultView.buildInlineFromRoot(
+                    this, JSONObject(pushFile.readText()),
+                    "PC 推送表（图表 / 表格）", includeText = false)
+                v.layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT)
+                detailExtra.addView(v)
+            }
+        }
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()

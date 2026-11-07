@@ -459,8 +459,16 @@ abstract class QuantFragmentBase : Fragment() {
         "ShortTermQuant" -> "shortterm"
         "MidTermQuant" -> "midterm"
         "LongTermQuant" -> "long_term"
+        "FundQuant" -> "etf_five_condition"  // 2026-11-06：与 DagTradeExecutor 写入的 user_watchlist.source 对齐
         else -> getQuantType()
     }
+
+    /**
+     * 2026-11-04 已撤回「四相/DAG 双标签」：DAG 是**共用执行引擎**，状态行统一 `[DAG]`。
+     * 想区分这一轮跑的是新链还是三态，看 pipeline/usecase 名字即可：
+     *   四相 = `phase_a_prior → b_screen → c_score → d_veto → e_exec`（`phase_*_usecase`）；
+     *   三态 = `short/mid/long_term_{bullish,oscillation,bearish}_pipeline`。
+     */
 
     /** 建仓按钮点击 — 各子类实现自己的选股逻辑
      *  @param saveAsAiOnly 非交易时间一键建仓「仅选股」：跳过下单/持仓合并/换仓，仅保存 AI 精选 */
@@ -770,7 +778,12 @@ abstract class QuantFragmentBase : Fragment() {
         // 2026-09-26 用户需求：原先「交易中=📈建仓 / 非交易=📈选股」双文案，
         // 现统一为「📈建仓」（非交易时间点它同样走 DAG pipeline，只是 saveAsAiOnly 跳过下单落库）。
         // 对应地，工作台顶部那颗同位置按钮由「建仓」改名为「选股」，两处语义区分开。
-        buildBtn?.text = getString(com.chin.stockanalysis.R.string.btn_build_position)
+        // 2026-11-03 修复：buildBtn 是 lateinit，未初始化时 `?.` 挡不住（会直接抛
+        // UninitializedPropertyAccessException，持仓→账户曾因此在 onCreateView 崩溃）。
+        // 某些子类（如账户概览页）不建大按钮行 → 这里必须用 isInitialized 保护。
+        if (::buildBtn.isInitialized) {
+            buildBtn.text = getString(com.chin.stockanalysis.R.string.btn_build_position)
+        }
     }
 
     override fun onResume() {
@@ -841,11 +854,18 @@ abstract class QuantFragmentBase : Fragment() {
             .show()
     }
 
-    /** 打开 Pipeline：竖屏分层流程图（参考新版 UI 显示方式），可进入拓扑编辑器 */
+    /**
+     * 打开 Pipeline：竖屏分层流程图（参考新版 UI 显示方式），可进入拓扑编辑器。
+     *
+     * 2026-11-04 修：原来猜 `usecases/{useCaseId}_pipeline.xml`，长线（该文件随四相迁移已删）
+     * 与基金（本来就只有 usecase）都会提示「未找到 DAG Pipeline 配置」；短/中线打开的
+     * 还是 legacy 基线而不是实际在跑的三态变体。改为按 usecase 的 steps 取真实链路，
+     * 多段时先弹「选相/选步骤」。
+     */
     protected open fun openPipelineEditor() {
         val ctx = requireContext()
         val useCaseId = getDefaultUseCaseId()
-        PipelineFlowChart.showFlowChart(
+        PipelineFlowChart.showChainPicker(
             context = ctx,
             useCaseId = useCaseId,
             onOpenEditor = { launchTopologyEditor() }
@@ -854,8 +874,10 @@ abstract class QuantFragmentBase : Fragment() {
 
     /** 启动拓扑编辑器 Activity */
     private fun launchTopologyEditor() {
-        val intent = android.content.Intent(requireContext(), com.chin.stockanalysis.strategy.topology.ui.TopologyEditorActivity::class.java)
-        intent.putExtra("usecase_id", getDefaultUseCaseId())
+        val ctx = requireContext()
+        val useCaseId = PipelineFlowChart.primaryUseCaseId(ctx, getDefaultUseCaseId())
+        val intent = android.content.Intent(ctx, com.chin.stockanalysis.strategy.topology.ui.TopologyEditorActivity::class.java)
+        intent.putExtra("usecase_id", useCaseId)
         startActivity(intent)
     }
 
@@ -1699,6 +1721,7 @@ abstract class QuantFragmentBase : Fragment() {
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val db = StockDatabase.getInstance(requireContext())
+                accountRows = try { loadAccountRows(db) } catch (_: Exception) { emptyList() }
                 val te = StrategyFittingEngine(requireContext())
                 val strategies = eng.getStrategies().filter { eng.isEnabled(it.id) }
                 val recentDates = db.dailySnapshotDao().getAvailableDates(30).sorted()
@@ -1754,6 +1777,20 @@ abstract class QuantFragmentBase : Fragment() {
 
     /** 子类可在"基本面检查"后插入额外菜单项（保持菜单结构统一） */
     protected open fun getExtraEvalMenuItems(): List<Pair<String, () -> Unit>> = emptyList()
+
+    /**
+     * 外部入口（账户页工具条「💰买卖评估」，2026-11-01）：弹出同一个评估菜单。
+     * 内部一律走子类的 showTradeEvaluationMenu，保证与选股工作台口径一致。
+     */
+    fun openTradeEvalMenu(anchor: View) {
+        try {
+            showTradeEvaluationMenu(anchor)
+        } catch (e: Exception) {
+            android.util.Log.w("QuantBase", "买卖评估菜单打开失败: ${e.message}")
+            android.widget.Toast.makeText(requireContext(), "买卖评估打开失败: ${e.message}",
+                android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
 
     /** 买卖评估菜单：统一选项 + 基本面检查 + AI 咨询（居中 Dialog） */
     protected open fun showTradeEvaluationMenu(anchor: View) {
@@ -5523,6 +5560,14 @@ abstract class QuantFragmentBase : Fragment() {
         return h
     }
 
+    /**
+     * 2026-11-06：账户型持仓（real_positions）渲染钩子。
+     * 基金链 etf_pure_screen 无 generate_orders 节点，refine 只写 real_positions(accountId=FundQuant)，
+     * 旧「基金量化持仓」读 strategy_trade_order → 必然空表。子类覆写本钩子按账户出表。
+     */
+    protected var accountRows: List<List<String>> = emptyList()
+    protected open suspend fun loadAccountRows(db: StockDatabase): List<List<String>> = emptyList()
+
     /** 刷新持仓 */
     open fun refreshPositions() {
         lifecycleScope.launch(Dispatchers.IO) {
@@ -5558,7 +5603,7 @@ abstract class QuantFragmentBase : Fragment() {
                 }
 
                 // ── 数据哈希比对：未变化则跳过重新渲染 ──
-                val currentHash = computeDataHash(rawOrders, lastPickStocks)
+                val currentHash = computeDataHash(rawOrders, lastPickStocks) * 31 + accountRows.hashCode()
                 if (currentHash == lastRefreshHash) {
                     Log.d(TAG, "⏭️ refreshPositions: 数据未变化，跳过重新渲染 (hash=$currentHash)")
                     return@launch
@@ -5657,6 +5702,8 @@ abstract class QuantFragmentBase : Fragment() {
         // 一键建仓仍可用（lastPickStocks 内存态由 Pipeline 完成后维护）
         if (orders.isNotEmpty()) {
             renderOrderTable(orders, dates, priceMap, "持仓")
+        } else if (accountRows.isNotEmpty()) {
+            renderAccountPositionTable(accountRows)
         } else {
             renderEmptySection("持仓")
         }
@@ -5710,6 +5757,30 @@ abstract class QuantFragmentBase : Fragment() {
             )
         )
         PickTechTable.render(ctx, host, rows)
+    }
+
+    /** 用 real_positions 账户持仓出表（基金页等不写订单表的链专用）。 */
+    protected fun renderAccountPositionTable(rows: List<List<String>>) {
+        val ctx = requireContext()
+        val prefix = if (positionTitlePrefix.isNotEmpty()) positionTitlePrefix else getQuantType()
+        val fullTitle = if (prefix.contains("量化")) prefix + "持仓" else prefix + "量化持仓"
+        positionContainer.addView(
+            QuantUiKit.titleRow(ctx, QuantUiKit.LIGHT, "📌 $fullTitle",
+                subtitle = "共 " + rows.size + " 只 · 账户 " + accountId,
+                trailing = "🔄", textSize = 12f, topPaddingDp = 2,
+                onTrailing = { refreshPositions() })
+        )
+        val header = listOf("名称", "代码", "数量", "成本", "买入日", "现价", "盈亏%")
+        val widths = intArrayOf(64, 52, 46, 50, 62, 50, 48)
+        val t = QuantUiKit.table(ctx, QuantUiKit.LIGHT, header, widths, positionContainer)
+        for (r in rows) {
+            t.addView(QuantUiKit.row(ctx, QuantUiKit.LIGHT, r, widths,
+                colorOf = { i, v -> if (i == 6) when {
+                    v.startsWith("+") -> android.graphics.Color.rgb(0xC6, 0x28, 0x28)
+                    v.startsWith("-") -> android.graphics.Color.rgb(0x1B, 0x7A, 0x3D)
+                    else -> null
+                } else null }, padV = 3, gap = 0))
+        }
     }
 
     /** 渲染空白区块占位（保持持仓/选股两区块标题始终可见） */
@@ -5976,6 +6047,26 @@ abstract class QuantFragmentBase : Fragment() {
             setTextColor(android.graphics.Color.parseColor("#8D6E63"))
             setPadding(0, 0, 0, 6)
         })
+        // ★ A 表③（2026-11-01）浮亏禁加仓：只有浮盈的票才允许加仓，浮亏严禁加仓摊薄成本。
+        //   这里先给硬提示，确认时再走二次确认（不直接封死，避免做T解套场景无路可走）。
+        val livePx = runCatching {
+            kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+                com.chin.stockanalysis.strategy.trade.trading.TradingApi
+                    .RealtimeQuoteProvider.quote(row.stockCode)?.price ?: 0.0
+            }
+        }.getOrDefault(0.0)
+        val curPnl = if (livePx > 0 && row.buyPrice > 0) (livePx / row.buyPrice - 1) * 100 else 0.0
+        val addBlocked = livePx > 0 && com.chin.stockanalysis.strategy.trade.trading.HoldDiscipline
+            .addOnBlocked(curPnl)
+        if (livePx > 0) box.addView(TextView(ctx).apply {
+            text = if (addBlocked)
+                "⚠️ 当前浮亏 %.2f%%（现价 ¥%.3f）—— 体系规定「浮亏禁加仓」".format(curPnl, livePx)
+            else "✅ 当前浮盈 %+.2f%%（现价 ¥%.3f）—— 浮盈可递进加仓".format(curPnl, livePx)
+            textSize = 11f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(android.graphics.Color.parseColor(if (addBlocked) "#C62828" else "#2E7D32"))
+            setPadding(0, 0, 0, 6)
+        })
         val qtyEt = android.widget.EditText(ctx).apply {
             hint = "加仓数量（股）"
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
@@ -6027,6 +6118,20 @@ abstract class QuantFragmentBase : Fragment() {
                 val px = priceEt.text.toString().trim().toDoubleOrNull() ?: row.buyPrice
                 if (addQty <= 0 || px <= 0) {
                     Toast.makeText(ctx, "数量/价格不合法", Toast.LENGTH_SHORT).show()
+                } else if (addBlocked) {
+                    // A 表③：浮亏加仓二次确认（体系铁律，但保留做T/解套的人工override）
+                    AlertDialog.Builder(ctx)
+                        .setTitle("⚠️ 浮亏禁加仓")
+                        .setMessage(
+                            "${row.stockName}(${row.stockCode.takeLast(6)}) 当前浮亏 " +
+                                "%.2f%%（现价 ¥%.3f / 成本 ¥%.3f）。\n\n".format(curPnl, livePx, row.buyPrice) +
+                                "《交易体系》第四条：只有浮盈的单子才允许加仓，亏损的单子严禁加仓摊薄成本。"
+                        )
+                        .setPositiveButton("仍要加仓") { _, _ ->
+                            applyPositionChange(row, addQty, px, clear = false)
+                        }
+                        .setNegativeButton("取消", null)
+                        .show()
                 } else {
                     applyPositionChange(row, addQty, px, clear = false)
                 }

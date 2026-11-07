@@ -1,0 +1,691 @@
+package com.chin.stockanalysis.strategy.trade.trading
+
+import android.content.Context
+import android.util.Log
+import com.chin.stockanalysis.notification.TradeNotifier
+import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.strategy.trade.StrategyTradeFittingParamEntity
+import com.chin.stockanalysis.strategy.trade.TPlanCache
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.time.LocalDate
+import java.time.LocalTime
+
+/**
+ * ## 全自动做T执行器（2026-10-31，用户口径：不要按钮，全自动化）
+ *
+ * 链路：
+ * ```
+ * 收盘复盘（15:20 之后）
+ *   → ReviewParamStore.save()  复盘入选参数落 Room(`strategy_trade_fitting_params`, strategy_id=review_auto)
+ *   → buildNextDay()           按参数 + 做T计划区间 + 实仓，生成次日待执行计划（filesDir/auto_trade_plan.json）
+ * 次日盘中（每 5 分钟）
+ *   → runOnce()                实时价落进计划区间 → TradingApi(VIRTUAL) 下单
+ *   → PositionSync.applyFills  **成交即回写 real_positions（无开关）**
+ *   → TradeNotifier.send       逐笔结果通知
+ * ```
+ *
+ * 硬约束（用户明确要求）：
+ * 1. **只用实时行情**：取不到实时价就跳过该票，绝不回落昨收/缓存（[TradingApi.RealtimeQuoteProvider]）。
+ * 2. **无 UI 开关**：开关不存在，进入交易时段即自动跑；停手只能改参数（tQtyRatio=0）或删除计划文件。
+ * 3. 当日下单数上限 [MAX_ORDERS_PER_DAY]，避免同票反复触发。
+ */
+object AutoTradeExecutor {
+
+    private const val TAG = "AutoTradeExecutor"
+    private const val PLAN_FILE = "auto_trade_plan.json"
+    private const val STATE_FILE = "auto_trade_state.json"
+    const val STRATEGY_ID = "review_auto"
+    private const val MAX_ORDERS_PER_DAY = 8
+    private const val LOOP_MS = 5 * 60 * 1000L
+
+    // ══════════════ 参数（落 DB） ══════════════
+
+    /** 复盘入选参数（落 Room `strategy_trade_fitting_params`，strategy_id=[STRATEGY_ID]）。 */
+    data class Params(
+        /** 做T仓位比例：单笔用底仓的多少（0=停手）。 */
+        val tQtyRatio: Double = 0.3,
+        /** 单笔最小股数（并向上取整到 100 的整数倍）。 */
+        val minQty: Int = 100,
+        /** 止损/止盈（% ，用于计划备注与卖出兜底，不改变做T区间）。 */
+        val stopLossPct: Double = -3.0,
+        val takeProfitPct: Double = 3.0,
+        /** 低吸触发容差：实时价 ≤ low*(1+buyTol) 视为砸进区间。 */
+        val buyTol: Double = 0.002,
+        /** 高抛触发容差：实时价 ≥ high*(1-sellTol) 视为冲进区间上沿。 */
+        val sellTol: Double = 0.002,
+        /** 单票最多持有市值占比（0=不限），仅用于买入腿风控。 */
+        val maxPositionPct: Double = 0.0
+    ) {
+        fun toJson(): String = JSONObject().apply {
+            put("tQtyRatio", tQtyRatio); put("minQty", minQty)
+            put("stopLossPct", stopLossPct); put("takeProfitPct", takeProfitPct)
+            put("buyTol", buyTol); put("sellTol", sellTol)
+            put("maxPositionPct", maxPositionPct)
+        }.toString()
+
+        companion object {
+            fun fromJson(s: String?): Params {
+                if (s.isNullOrBlank()) return Params()
+                return try {
+                    val o = JSONObject(s)
+                    Params(
+                        tQtyRatio = o.optDouble("tQtyRatio", 0.3),
+                        minQty = o.optInt("minQty", 100),
+                        stopLossPct = o.optDouble("stopLossPct", -3.0),
+                        takeProfitPct = o.optDouble("takeProfitPct", 3.0),
+                        buyTol = o.optDouble("buyTol", 0.002),
+                        sellTol = o.optDouble("sellTol", 0.002),
+                        maxPositionPct = o.optDouble("maxPositionPct", 0.0)
+                    )
+                } catch (_: Exception) {
+                    Params()
+                }
+            }
+        }
+    }
+
+    /** 复盘参数落库 / 读取。 */
+    object ReviewParamStore {
+
+        suspend fun save(ctx: Context, p: Params, date: String = LocalDate.now().toString(),
+                         accuracy: Double = 0.0, avgReturn: Double = 0.0): Boolean =
+            withContext(Dispatchers.IO) {
+                try {
+                    StockDatabase.getInstance(ctx).strategyTradeFittingParamDao().insert(
+                        StrategyTradeFittingParamEntity(
+                            strategyId = STRATEGY_ID, tradeDate = date, periodDays = 1,
+                            paramJson = p.toJson(), fittingRound = 1,
+                            accuracy = accuracy, avgReturn = avgReturn,
+                            createdAt = System.currentTimeMillis()
+                        )
+                    )
+                    Log.i(TAG, "复盘参数已落库 $date $p")
+                    true
+                } catch (e: Exception) {
+                    Log.w(TAG, "复盘参数落库失败: ${e.message}")
+                    false
+                }
+            }
+
+        /** 当日是否已落过库（避免 15:20~15:45 每轮重复写同一天）。 */
+        suspend fun hasForDate(ctx: Context, date: String): Boolean = withContext(Dispatchers.IO) {
+            try {
+                StockDatabase.getInstance(ctx).strategyTradeFittingParamDao()
+                    .getByDate(date).any { it.strategyId == STRATEGY_ID }
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+        suspend fun load(ctx: Context): Params = withContext(Dispatchers.IO) {
+            try {
+                val rows = StockDatabase.getInstance(ctx).strategyTradeFittingParamDao()
+                    .getRecentByStrategy(STRATEGY_ID, 1)
+                Params.fromJson(rows.firstOrNull()?.paramJson)
+            } catch (e: Exception) {
+                Params()
+            }
+        }
+    }
+
+    // ══════════════ 计划 ══════════════
+
+    private fun planFile(ctx: Context) = File(ctx.filesDir, PLAN_FILE)
+
+    data class Item(
+        val code: String,
+        val name: String,
+        val side: String,       // buy(低吸) / sell(高抛)
+        var qty: Int,
+        val low: Double,
+        val high: Double,
+        var status: String = "pending",   // pending / filled / rejected / skipped
+        var filledPrice: Double = 0.0,
+        var filledQty: Int = 0,
+        var note: String = ""
+    ) {
+        fun toJson(): JSONObject = JSONObject().apply {
+            put("code", code); put("name", name); put("side", side); put("qty", qty)
+            put("low", low); put("high", high); put("status", status)
+            put("filledPrice", filledPrice); put("filledQty", filledQty); put("note", note)
+        }
+
+        companion object {
+            fun fromJson(o: JSONObject) = Item(
+                code = o.optString("code"), name = o.optString("name"),
+                side = o.optString("side"), qty = o.optInt("qty"),
+                low = o.optDouble("low", 0.0), high = o.optDouble("high", 0.0),
+                status = o.optString("status", "pending"),
+                filledPrice = o.optDouble("filledPrice", 0.0),
+                filledQty = o.optInt("filledQty", 0),
+                note = o.optString("note")
+            )
+        }
+    }
+
+    private fun readPlan(ctx: Context): Pair<String, MutableList<Item>> {
+        val f = planFile(ctx)
+        if (!f.exists()) return "" to mutableListOf()
+        return try {
+            val o = JSONObject(f.readText())
+            val arr = o.optJSONArray("items") ?: JSONArray()
+            val items = ArrayList<Item>(arr.length())
+            for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { items.add(Item.fromJson(it)) }
+            o.optString("date") to items
+        } catch (e: Exception) {
+            "" to mutableListOf()
+        }
+    }
+
+    private fun writePlan(ctx: Context, date: String, params: Params, items: List<Item>) {
+        try {
+            val arr = JSONArray()
+            items.forEach { arr.put(it.toJson()) }
+            val o = JSONObject().apply {
+                put("date", date)
+                put("createdAt", System.currentTimeMillis())
+                put("params", JSONObject(params.toJson()))
+                put("items", arr)
+            }
+            planFile(ctx).writeText(o.toString())
+        } catch (e: Exception) {
+            Log.w(TAG, "计划写盘失败: ${e.message}")
+        }
+    }
+
+    private fun qtyFor(posQty: Int, p: Params): Int {
+        val raw = Math.max(p.minQty, (posQty * p.tQtyRatio).toInt())
+        val rounded = (raw / 100) * 100
+        return Math.max(100, rounded)
+    }
+
+    /**
+     * 生成**次日**计划（收盘复盘后跑）。
+     * 数据源：本机做T计划区间 [TPlanCache]（PC 15:20 推来的「低吸/高抛」）+ 实仓。
+     * @return 计划条目数
+     */
+    suspend fun buildNextDay(ctx: Context, date: String = nextTradingDay()): Int =
+        withContext(Dispatchers.IO) {
+            val p = ReviewParamStore.load(ctx)
+            if (p.tQtyRatio <= 0.0) {
+                Log.i(TAG, "tQtyRatio=0（停手），不生成计划")
+                return@withContext 0
+            }
+            TPlanCache.load(ctx)
+            val positions = StockDatabase.getInstance(ctx).realPositionDao().getAllActive()
+            val items = mutableListOf<Item>()
+            for (pos in positions) {
+                if (pos.quantity <= 0) continue
+                val pair = TPlanCache.pairFor(pos.stockCode) ?: continue
+                val low = pair.first
+                val high = pair.second
+                if (low <= 0 || high <= low) continue
+                val q = qtyFor(pos.quantity, p)
+                items.add(Item(pos.stockCode, pos.stockName, "buy", q, low, high))
+                // 高抛腿不能超过持仓
+                val sq = minOf(q, pos.quantity)
+                if (sq > 0) items.add(Item(pos.stockCode, pos.stockName, "sell", sq, low, high))
+            }
+            if (items.isEmpty()) {
+                Log.i(TAG, "无做T计划区间（TPlanCache 为空），不生成计划")
+                return@withContext 0
+            }
+            writePlan(ctx, date, p, items)
+            Log.i(TAG, "✅ 次日做T自动计划 ${items.size} 条 → $date")
+            items.size
+        }
+
+    private fun nextTradingDay(from: LocalDate = LocalDate.now()): String {
+        var d = from.plusDays(1)
+        while (d.dayOfWeek.value >= 6) d = d.plusDays(1)
+        return d.toString()
+    }
+
+    private fun inTradingWindow(): Boolean {
+        val now = LocalTime.now()
+        if (LocalDate.now().dayOfWeek.value >= 6) return false
+        val hm = now.hour * 60 + now.minute
+        return (hm in (9 * 60 + 35)..(11 * 60 + 25)) || (hm in (13 * 60 + 5)..(14 * 60 + 55))
+    }
+
+    // ══════════════ 执行 ══════════════
+
+    /**
+     * 执行一次（盘中每 5 分钟调用）。返回成交笔数。
+     *
+     * 计划日期不等于今天 → 尝试用今天推来的做T区间即时重建（防止手机重启/离线漏生成）。
+     */
+    suspend fun runOnce(ctx: Context): Int = withContext(Dispatchers.IO) {
+        if (!inTradingWindow()) return@withContext 0
+        val today = LocalDate.now().toString()
+        var (date, items) = readPlan(ctx)
+        if (date != today || items.isEmpty()) {
+            val built = buildPlanForToday(ctx, today)
+            if (built == 0) return@withContext 0
+            val r = readPlan(ctx)
+            date = r.first
+            items = r.second
+        }
+        val params = ReviewParamStore.load(ctx)
+        val gw = TradingApi.get(ctx, TradeMode.VIRTUAL)
+        if (gw is PaperTradingGateway) {
+            // 用真实持仓播种虚拟账户，否则卖出腿会因「无持仓」被拒
+            val pos = StockDatabase.getInstance(ctx).realPositionDao().getAllActive().map {
+                TradePosition(code = it.stockCode, name = it.stockName, qty = it.quantity,
+                    available = it.quantity, avgCost = it.avgBuyPrice, last = it.currentPrice)
+            }
+            try { gw.seedFromReal(pos) } catch (e: Exception) {
+                Log.w(TAG, "播种虚拟账户失败: ${e.message}")
+            }
+        }
+        var done = ordersToday(ctx)
+        val st2 = marketState3(ctx)     // 当日三态：决定低吸/高抛档位偏置
+        val fillsAll = mutableListOf<TradeFill>()
+        for (it in items) {
+            if (it.status != "pending") continue
+            if (done >= MAX_ORDERS_PER_DAY) break
+            val q = TradingApi.RealtimeQuoteProvider.quote(it.code)
+            if (q == null) {
+                it.note = "无实时行情，跳过（不回落缓存）"
+                continue
+            }
+            // 2026-10-31 用户需求：「到真正操作时也要结合当时盘面，不能完全照搬前一天的想法」。
+            // 因此触发档位不直接用 T-1 的 low/high，而是用**昨收 + 当日缺口 + 三态偏置**动态重算
+            // （与 PC `_t_range.live_levels` 同口径），昨日区间只作 ±3% 护栏。
+            val ampPct = if (it.low > 0 && it.high > it.low)
+                (it.high - it.low) / it.low * 100 else 3.0
+            val (kLow, kHigh) = when (st2.label) {
+                "跌透" -> 0.55 to 0.38
+                "强势" -> 0.38 to 0.55
+                else -> 0.46 to 0.46
+            }
+            val refPx = if (q.prevClose > 0) q.prevClose else q.price
+            val g = (((q.price / refPx - 1) * 100).coerceIn(-3.0, 3.0)) / 100.0
+            var buyLv = refPx * (1 - ampPct * kLow * (1 + 0.35 * g) / 100)
+            var sellLv = refPx * (1 + ampPct * kHigh * (1 - 0.35 * g) / 100)
+            if (it.low > 0 && it.low * 0.97 < q.price) buyLv = maxOf(buyLv, it.low * 0.97)
+            if (it.high > 0 && it.high * 1.03 > q.price) sellLv = minOf(sellLv, it.high * 1.03)
+            if (buyLv >= q.price) buyLv = q.price * (1 - 0.3 / 100)
+            if (sellLv <= q.price) sellLv = q.price * (1 + 0.3 / 100)
+            val trigger = when (it.side) {
+                "buy" -> q.price <= buyLv * (1 + params.buyTol)
+                else -> q.price >= sellLv * (1 - params.sellTol)
+            }
+            if (!trigger) continue
+            val qty = if (it.side == "buy") it.qty else capSellQty(ctx, it.code, it.qty)
+            if (qty <= 0) {
+                it.status = "skipped"; it.note = "无可卖数量"
+                continue
+            }
+            val order = TradeOrder(
+                code = PositionSync.full(it.code), side = it.side, qty = qty,
+                price = q.price, orderType = "limit",
+                reason = "auto_t_plan ${it.side}区间[%.2f~%.2f]".format(it.low, it.high)
+            )
+            val fills = try { gw.submit(listOf(order), "auto_t_plan") } catch (e: Exception) {
+                Log.w(TAG, "下单异常 ${it.code}: ${e.message}")
+                it.status = "rejected"; it.note = e.message ?: "exception"
+                continue
+            }
+            val f = fills.firstOrNull()
+            when (f?.status) {
+                "filled" -> {
+                    it.status = "filled"; it.filledPrice = f.price
+                    it.filledQty = f.qty; it.note = "成交"
+                    fillsAll.add(f); done++
+                }
+                "pending" -> { it.note = "限价未穿越，挂单等下一轮" }
+                else -> {
+                    it.status = "rejected"; it.note = f?.error ?: "未知原因"
+                }
+            }
+        }
+        if (fillsAll.isNotEmpty()) {
+            PositionSync.applyFills(ctx, fillsAll, items.associate { it.code to it.name })
+            saveOrdersToday(ctx, done)
+            writePlan(ctx, date, params, items)
+            runCatching {
+                val txt = fillsAll.joinToString("\n") {
+                    "%s %s %d股 @%.2f（%s）".format(it.code, if (it.side == "buy") "买入" else "卖出",
+                        it.qty, it.price, it.reason)
+                }
+                TradeNotifier.send(ctx, "✅ 自动做T成交 ${fillsAll.size} 笔", txt,
+                    tag = "auto_t_${today}", kind = TradeNotifier.KIND_T_TRADE)
+            }
+        } else {
+            writePlan(ctx, date, params, items)
+        }
+        fillsAll.size
+    }
+
+    private suspend fun buildPlanForToday(ctx: Context, today: String): Int {
+        val n = buildNextDay(ctx)   // 复用同一套区间构建逻辑（写入的 date 由调用方覆盖）
+        if (n <= 0) return 0
+        // 把计划日期改成今天，便于 runOnce 直接消费
+        val (_, items) = readPlan(ctx)
+        writePlan(ctx, today, ReviewParamStore.load(ctx), items)
+        return items.size
+    }
+
+    private suspend fun capSellQty(ctx: Context, code: String, want: Int): Int {
+        val b = PositionSync.bare(code)
+        val held = StockDatabase.getInstance(ctx).realPositionDao().getAllActive()
+            .firstOrNull { PositionSync.bare(it.stockCode) == b }?.quantity ?: 0
+        return minOf(want, held)
+    }
+
+    // 当日已下单计数（简单落盘，防重启后重复）
+    private fun stateFile(ctx: Context) = File(ctx.filesDir, STATE_FILE)
+
+    private fun ordersToday(ctx: Context): Int = try {
+        val f = stateFile(ctx)
+        if (!f.exists()) 0 else {
+            val o = JSONObject(f.readText())
+            if (o.optString("date") == LocalDate.now().toString()) o.optInt("orders", 0) else 0
+        }
+    } catch (_: Exception) { 0 }
+
+    private fun saveOrdersToday(ctx: Context, n: Int) {
+        try {
+            stateFile(ctx).writeText(JSONObject().apply {
+                put("date", LocalDate.now().toString()); put("orders", n)
+            }.toString())
+        } catch (_: Exception) { }
+    }
+
+    // ══════════════ 自动买入新票（2026-10-31 用户口径） ══════════════
+
+    /** 每日最多新增买入只数（用户口径：最多 3 只）。 */
+    private const val MAX_NEW_BUYS_PER_DAY = 3
+
+    /** 单票仓位占**可动用资金**的比例，按大盘三态自适应（用户：仓位我自己按行情定）。 */
+    private const val PCT_STRONG = 0.15
+    private const val PCT_MID = 0.10
+    private const val PCT_BOTTOM = 0.05
+
+    data class MarketState(val label: String, val pct: Double, val note: String)
+
+    /**
+     * 大盘三态（与 PC `_market_env.state3` **同阈值**，跨端口径一致）：
+     * · 跌透：近5日 ≤ -4%，或 收盘<MA60 且 60日位置≤20% 且 近20日 ≤ -5%
+     * · 强势：收盘 > MA20 > MA60 且 近20日 ≥ +3%
+     * · 其余：中线
+     */
+    suspend fun marketState3(ctx: Context): MarketState = withContext(Dispatchers.IO) {
+        try {
+            val dao = StockDatabase.getInstance(ctx).dailySnapshotDao()
+            var bars = dao.getByCode("sh000001", 70).sortedBy { it.date }
+            if (bars.size < 25) bars = dao.getByCode("sh000300", 70).sortedBy { it.date }
+            if (bars.size < 25) return@withContext MarketState("中线", PCT_MID, "指数数据不足")
+            val cl = bars.map { it.close }
+            val c = cl.last()
+            if (c <= 0) return@withContext MarketState("中线", PCT_MID, "指数收盘缺失")
+            fun chg(n: Int): Double {
+                if (cl.size <= n || cl[cl.size - 1 - n] <= 0) return 0.0
+                return (c / cl[cl.size - 1 - n] - 1) * 100
+            }
+            val chg5 = chg(5)
+            val chg20 = chg(20)
+            val ma20 = if (cl.size >= 20) cl.takeLast(20).average() else 0.0
+            val ma60 = if (cl.size >= 60) cl.takeLast(60).average() else 0.0
+            val win = cl.takeLast(if (cl.size >= 60) 60 else cl.size)
+            val lo = win.min(); val hi = win.max()
+            val pos = if (hi > lo) (c - lo) / (hi - lo) * 100 else 50.0
+            return@withContext when {
+                chg5 <= -4.0 || (ma60 > 0 && c < ma60 && pos <= 20 && chg20 <= -5.0) ->
+                    MarketState("跌透", PCT_BOTTOM, "跌透：左侧小仓分批，只做T不追")
+                (ma20 > 0 && ma60 > 0 && c > ma20 && ma20 > ma60 && chg20 >= 3.0) ->
+                    MarketState("强势", PCT_STRONG, "强势：可加仓但忌追高")
+                else -> MarketState("中线", PCT_MID, "中线：正常仓位，涨减跌吸")
+            }
+        } catch (e: Exception) {
+            MarketState("中线", PCT_MID, "判定异常，按中线处理")
+        }
+    }
+
+    /**
+     * 自动买入新票：从 AI 精选（复盘入选）里挑**未持有**的票，按三态仓位比例买入。
+     *
+     * 硬约束：① 每日最多 [MAX_NEW_BUYS_PER_DAY] 只；② 已持有的不重复买；
+     * ③ 只认实时行情（取不到直接跳过）；④ 买入后即时回写 real_positions（PositionSync）。
+     * @return 实际成交笔数
+     */
+    suspend fun autoBuyNew(ctx: Context): Int = withContext(Dispatchers.IO) {
+        if (!inTradingWindow()) return@withContext 0
+        val today = LocalDate.now().toString()
+        var bought = newBuysToday(ctx)
+        if (bought >= MAX_NEW_BUYS_PER_DAY) return@withContext 0
+        val db = StockDatabase.getInstance(ctx)
+        val held = db.realPositionDao().getAllActive()
+            .map { PositionSync.bare(it.stockCode) }.toSet()
+        // 候选：今日 AI 精选 → 近 3 日精选（按分数降序）
+        var cands = db.aiSelectedStockDao().getByDate(today)
+        if (cands.isEmpty()) {
+            val minDate = LocalDate.now().minusDays(3).toString()
+            cands = db.aiSelectedStockDao().getRecentDays(minDate)
+        }
+        if (cands.isEmpty()) {
+            Log.i(TAG, "自动买入：无 AI 精选候选，跳过")
+            return@withContext 0
+        }
+        val st = marketState3(ctx)
+        val gw = TradingApi.get(ctx, TradeMode.VIRTUAL)
+        if (gw is PaperTradingGateway) {
+            runCatching {
+                gw.seedFromReal(db.realPositionDao().getAllActive().map {
+                    TradePosition(code = it.stockCode, name = it.stockName, qty = it.quantity,
+                        available = it.quantity, avgCost = it.avgBuyPrice, last = it.currentPrice)
+                })
+            }
+        }
+        val cash = runCatching { gw.account().cash }.getOrDefault(0.0)
+        if (cash <= 0) {
+            Log.i(TAG, "自动买入：虚拟盘可用资金 0，跳过")
+            return@withContext 0
+        }
+        val budget = cash * st.pct
+        // ★ A 表③（2026-11-01）浮亏禁加仓：**已持有的票一律不再自动买入**（不加仓、不摊薄成本），
+        //   只有浮盈的仓位才允许人工「＋加仓」（见 QuantFragmentBase.showAddMorePositionDialog）。
+        val picks = cands.sortedByDescending { it.score }
+            .filter { PositionSync.bare(it.stockCode) !in held }
+            .distinctBy { PositionSync.bare(it.stockCode) }
+            .take(MAX_NEW_BUYS_PER_DAY - bought)
+        val fillsAll = mutableListOf<TradeFill>()
+        val names = HashMap<String, String>()
+        for (c in picks) {
+            val q = TradingApi.RealtimeQuoteProvider.quote(c.stockCode) ?: continue
+            val qty = ((budget / q.price) / 100).toInt() * 100
+            if (qty < 100) continue
+            val order = TradeOrder(
+                code = PositionSync.full(c.stockCode), side = "buy", qty = qty,
+                price = q.price, orderType = "limit",
+                reason = "auto_new ${st.label} 仓位${(st.pct * 100).toInt()}% 精选分${c.score}"
+            )
+            val f = runCatching { gw.submit(listOf(order), "auto_new") }.getOrNull()
+                ?.firstOrNull() ?: continue
+            if (f.status == "filled") {
+                fillsAll.add(f)
+                names[PositionSync.full(c.stockCode)] = c.stockName
+                bought++
+            } else {
+                Log.i(TAG, "自动买入未成交 ${c.stockCode}: ${f.status} ${f.error}")
+            }
+            if (bought >= MAX_NEW_BUYS_PER_DAY) break
+        }
+        if (fillsAll.isNotEmpty()) {
+            PositionSync.applyFills(ctx, fillsAll, names)
+            saveNewBuysToday(ctx, bought)
+            runCatching {
+                val txt = fillsAll.joinToString("\n") {
+                    "%s %d股 @%.2f（%s 仓位%.0f%%）".format(
+                        names[it.code] ?: it.code, it.qty, it.price, st.label, st.pct * 100)
+                }
+                TradeNotifier.send(ctx, "✅ 自动买入新票 ${fillsAll.size} 只（${st.label}）", txt,
+                    tag = "auto_new_$today", kind = TradeNotifier.KIND_AUTOQUANT)
+            }
+        }
+        fillsAll.size
+    }
+
+    // ══════════════ 自动减仓：止损 / 止盈（2026-10-31 用户「自由加仓减仓」的减仓侧） ══════════════
+
+    private const val RISK_STATE = "auto_risk_state.json"
+
+    /**
+     * 逐票检查持仓盈亏，按复盘参数自动减仓（**每票每日只动作一次**）：
+     * · 浮亏 ≤ stopLossPct（默认 -3%）→ 清仓（与 `_sl_tune` 结论一致：短线紧止损把期望从 +0.72% 拉到 +3.3%）
+     * · 浮盈 ≥ takeProfitPct（默认 +3%）→ 减半仓（留半仓让利润奔跑）
+     * 只用实时价；取不到就跳过（不回落缓存）。成交自动回写 real_positions。
+     */
+    suspend fun autoRiskExit(ctx: Context): Int = withContext(Dispatchers.IO) {
+        if (!inTradingWindow()) return@withContext 0
+        val p = ReviewParamStore.load(ctx)
+        val db = StockDatabase.getInstance(ctx)
+        val held = db.realPositionDao().getAllActive().filter { it.quantity > 0 && it.avgBuyPrice > 0 }
+        if (held.isEmpty()) return@withContext 0
+        val acted = riskState(ctx)
+        val gw = TradingApi.get(ctx, TradeMode.VIRTUAL)
+        if (gw is PaperTradingGateway) {
+            runCatching {
+                gw.seedFromReal(held.map {
+                    TradePosition(code = it.stockCode, name = it.stockName, qty = it.quantity,
+                        available = it.quantity, avgCost = it.avgBuyPrice, last = it.currentPrice)
+                })
+            }
+        }
+        val fills = mutableListOf<TradeFill>()
+        val names = HashMap<String, String>()
+        val today = LocalDate.now().toString()
+        for (pos in held) {
+            val bare = PositionSync.bare(pos.stockCode)
+            if (acted[bare] == today) continue          // 今日已动作过
+            val q = TradingApi.RealtimeQuoteProvider.quote(pos.stockCode) ?: continue
+            val pnl = (q.price / pos.avgBuyPrice - 1) * 100
+            // ★ A 表 ①②（2026-11-01）：先判交易纪律（试仓3日未浮盈 / 曾浮盈转亏），再判硬止损止盈。
+            //   两条纪律的自动清仓都只在「建仓不久」的窗口内生效（见 HoldDiscipline 注释），
+            //   长期底仓（煤炭/化工做T降成本那类）不会被它砍掉。
+            val dao = db.dailySnapshotDao()
+            val disc = HoldDiscipline.exitByBreakeven(
+                dao, pos.stockCode, pos.buyDate, pos.avgBuyPrice, q.price, pnl
+            ) ?: HoldDiscipline.exitByTrial(dao, pos.stockCode, pos.buyDate, pnl)
+            val qty = when {
+                disc != null -> pos.quantity                     // 纪律退出 → 清仓
+                pnl <= p.stopLossPct -> pos.quantity
+                pnl >= p.takeProfitPct -> ((pos.quantity / 2) / 100) * 100
+                else -> 0
+            }
+            if (qty < 100) continue
+            val order = TradeOrder(
+                code = PositionSync.full(pos.stockCode), side = "sell", qty = qty,
+                price = q.price, orderType = "limit",
+                reason = disc ?: "auto_risk 盈亏%.2f%% 触发%s".format(
+                    pnl, if (pnl <= p.stopLossPct) "止损" else "止盈减半")
+            )
+            val f = runCatching { gw.submit(listOf(order), "auto_risk") }.getOrNull()
+                ?.firstOrNull() ?: continue
+            if (f.status == "filled") {
+                fills.add(f)
+                names[PositionSync.full(pos.stockCode)] = pos.stockName
+                acted[bare] = today
+            } else {
+                Log.i(TAG, "自动减仓未成交 ${pos.stockCode}: ${f.status} ${f.error}")
+            }
+        }
+        if (fills.isNotEmpty()) {
+            PositionSync.applyFills(ctx, fills, names)
+            saveRiskState(ctx, acted)
+            runCatching {
+                val txt = fills.joinToString("\n") {
+                    "%s %d股 @%.2f（%s）".format(names[it.code] ?: it.code, it.qty, it.price, it.reason)
+                }
+                TradeNotifier.send(ctx, "⚠️ 自动减仓 ${fills.size} 笔", txt,
+                    tag = "auto_risk_$today", kind = TradeNotifier.KIND_T_TRADE)
+            }
+        }
+        fills.size
+    }
+
+    private fun riskState(ctx: Context): MutableMap<String, String> = try {
+        val f = File(ctx.filesDir, RISK_STATE)
+        if (!f.exists()) mutableMapOf() else {
+            val o = JSONObject(f.readText())
+            val m = mutableMapOf<String, String>()
+            o.keys().forEach { k -> m[k] = o.optString(k) }
+            m
+        }
+    } catch (_: Exception) { mutableMapOf() }
+
+    private fun saveRiskState(ctx: Context, m: Map<String, String>) {
+        try {
+            File(ctx.filesDir, RISK_STATE).writeText(JSONObject().apply {
+                m.forEach { (k, v) -> put(k, v) }
+            }.toString())
+        } catch (_: Exception) { }
+    }
+
+    private fun newBuysToday(ctx: Context): Int = try {
+        val f = stateFile(ctx)
+        if (!f.exists()) 0 else {
+            val o = JSONObject(f.readText())
+            if (o.optString("date") == LocalDate.now().toString()) o.optInt("newBuys", 0) else 0
+        }
+    } catch (_: Exception) { 0 }
+
+    private fun saveNewBuysToday(ctx: Context, n: Int) {
+        try {
+            val o = JSONObject().apply {
+                put("date", LocalDate.now().toString())
+                put("orders", ordersToday(ctx))
+                put("newBuys", n)
+            }
+            stateFile(ctx).writeText(o.toString())
+        } catch (_: Exception) { }
+    }
+
+    // ══════════════ 调度 ══════════════
+
+    /** 进程内常驻调度：盘中每 5 分钟执行；15:20 之后生成次日计划（每日一次）。 */
+    fun start(ctx: Context, scope: CoroutineScope) {
+        if (!com.chin.stockanalysis.daemon.AutoPickDaemon.isAutoTradeEnabled(ctx)) {
+            Log.i(TAG, "全自动做T已在设置页关闭，跳过启动")
+            return
+        }
+        val app = ctx.applicationContext
+        scope.launch(Dispatchers.IO) {
+            Log.i(TAG, "全自动做T执行器启动")
+            while (isActive) {
+                if (!com.chin.stockanalysis.daemon.AutoPickDaemon.isAutoTradeEnabled(app)) break
+                try {
+                    if (inTradingWindow()) {
+                        autoRiskExit(app)   // ① 先处理风险：止损清仓 / 止盈减半（每票每日一次）
+                        runOnce(app)        // ② 做T计划（按当日盘面修正后的档位低吸/高抛）
+                        autoBuyNew(app)     // ③ 新增买入（≤3 只/日，仓位按三态自适应）
+                    }
+                    val now = LocalTime.now()
+                    val hm = now.hour * 60 + now.minute
+                    if (hm in (15 * 60 + 20)..(15 * 60 + 45)) {
+                        val today = LocalDate.now().toString()
+                        // ① 复盘入选参数落库（DB = 唯一事实源，次日执行只读 DB，不读文件/不读内存）
+                        if (!ReviewParamStore.hasForDate(app, today)) {
+                            ReviewParamStore.save(app, ReviewParamStore.load(app), today)
+                        }
+                        // ② 生成次日待执行计划
+                        val (d, _) = readPlan(app)
+                        if (d != nextTradingDay()) buildNextDay(app)
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "执行异常: ${e.message}")
+                }
+                delay(LOOP_MS)
+            }
+        }
+    }
+}

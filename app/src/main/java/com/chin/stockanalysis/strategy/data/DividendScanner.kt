@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.Log
 import com.chin.stockanalysis.stock.database.GlobalMarketCollector
 import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.stock.database.UserWatchlistEntity
+import com.chin.stockanalysis.strategy.topology.nodes.IndexBeta
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -43,7 +45,28 @@ object DividendScanner {
     private const val TAG = "DividendScanner"
     private const val CACHE_NAME = "dividend_div_cache.json"
     private const val OUT_NAME = "dividend_local.json"
+    private const val OUT_HIGH_DIV = "dividend_highdiv.json"
     private const val TTL_HOURS = 12
+
+    /** 高股息池在 user_watchlist 的来源标记（股票池中心据此单独分区/筛选）。 */
+    const val HIGH_DIV_SOURCE = "highdiv"
+
+    /**
+     * 严苛高股息池筛选参数（2026-11-07 用户口径）：
+     * 高股息 + 周期 + 不会退市(央企/龙头白名单) + 分红连续性 + 派息率健康 + 现金流 + 低负债。
+     */
+    data class HighDivOptions(
+        val minDivYield: Double = 4.0,           // 股息率下限（高于通用入池线 2%）
+        val minDivYears: Int = 5,                // 连续分红年数下限（分红连续性）
+        val maxDebt: Double = 65.0,             // 资产负债率上限 %（银行/保险豁免）
+        val maxDist52w: Double = -0.15,         // 距52周高阈值：≤该值视为历史相对低位（高息埋伏区）
+        val requireSoeLeader: Boolean = true,    // 仅限「央企/龙头·不会退市」白名单 pool()
+        val minOperatingCashFlow: Double = 0.0, // 经营现金流净额下限（元）；0=不查
+        val minPayoutRatio: Double = 0.0,       // 派息率下限（30%~70%健康）；需EPS数据，暂未接入
+        val maxPayoutRatio: Double = 0.0,       // 派息率上限；0=不查
+        val capital: Double = 100000.0,
+        val top: Int = 20
+    )
 
     /** 池子（与 PC POOL_GROUPS 完全一致）。 */
     private val POOL_GROUPS = linkedMapOf(
@@ -72,15 +95,16 @@ object DividendScanner {
     )
 
     /**
- * 股息率两条线（2026-10-29 用户口径·修订版；高息线 2026-10-29 二次上调 4.0→**5.0**）：
- * · **MIN_DIV_YIELD = 2.0** = 入池底线，取「银行定存利率 2%」作参考（低于它不值得当收息票）
- * · **HIGH_DIV_YIELD = 5.0** = 高息线 / 表格分隔线：≥5.0% 排上方（可给 S/A 级与建议买入金额），
- *   2.0%~5.0% 排分隔线下方，只作参考/机会仓（最高只给 B 级）
- * PC 端 `_dividend_watch.MIN_DIV_YIELD / HIGH_DIV_YIELD` 同值，改一处必须同步另一端。
- */
-const val MIN_DIV_YIELD = 2.0
-const val HIGH_DIV_YIELD = 5.0
-const val BANK_DEPOSIT_YIELD = 2.0
+     * 股息率三条线（2026-11-08 修订：取消「<5% 压 B」硬闸，评级改由 5 维评分决定）：
+     * · **MIN_DIV_YIELD = 2.0** = 入池底线，取「银行定存利率 2%」作参考（低于它不值得当收息票）
+     * · **HIGH_DIV_YIELD = 5.0** = 合格高息线（仅标签 / 表格分隔线）：≥5.0% 视为「合格高息」，
+     *   但**不再硬压级**——低位高息票即便 <5% 也可凭 5 维评分达 A 级 / 建议买入。
+     * · **BANK_DEPOSIT_YIELD = 2.0** = 银行定存利率，作为评分第 5 维「超额收益」的基准。
+     * PC 端 `_dividend_watch.MIN_DIV_YIELD / HIGH_DIV_YIELD / BANK_DEPOSIT_YIELD` 同值，改一处必须同步另一端。
+     */
+    const val MIN_DIV_YIELD = 2.0
+    const val HIGH_DIV_YIELD = 5.0
+    const val BANK_DEPOSIT_YIELD = 2.0
 
 private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
 
@@ -163,7 +187,8 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
     private suspend fun fetchDividends(
         ctx: Context,
         codes: List<String>,
-        ttlHours: Int = TTL_HOURS
+        ttlHours: Int = TTL_HOURS,
+        cutoffDays: Int = 1500
     ): Map<String, List<Pair<String, Double>>> = withContext(Dispatchers.IO) {
         val cacheFile = File(ctx.filesDir, CACHE_NAME)
         val now = System.currentTimeMillis()
@@ -181,7 +206,7 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
         }
         val out = JSONObject()
         val bares = codes.map { if (it.length > 6) it.substring(2) else it }
-        val cutoff = sdf().format(Date(now - 1500L * 24 * 3600 * 1000))
+        val cutoff = sdf().format(Date(now - cutoffDays.toLong() * 24 * 3600 * 1000))
         for (chunk in bares.chunked(50)) {
             val filter = "(SECURITY_CODE in (" + chunk.joinToString(",") { "\"$it\"" } + "))"
             val params = linkedMapOf(
@@ -243,6 +268,10 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
         return out
     }
 
+    /** 三小数位；null → JSONObject.NULL（与现有 pos60/dist52w 同格式）。 */
+    private fun r3(v: Double?): Any =
+        if (v == null) JSONObject.NULL else Math.round(v * 1000) / 1000.0
+
     private fun httpGet(url: String, headers: Map<String, String> = emptyMap()): String? {
         var conn: HttpURLConnection? = null
         return try {
@@ -267,27 +296,36 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
         }
     }
 
-    // ── 打分（与 PC 同权重）──
+    // ── 打分（5 维，与 PC _dividend_watch.py 同步；2026-11-08 加「银行利息对比」第 5 维）──
 
+    /**
+     * 评分（5 维，权重和 100）：
+     * ① 股息率(绝对) 25      —— 股息率越高越好（≥8% 满分）
+     * ② 银行利息对比(超额) 15 —— (股息率 − 银行定存 BANK_DEPOSIT_YIELD)/5% 满分：相对无风险收益的吸引力
+     * ③ 位置 pos60 35         —— 越深埋(低位)越好（回测：跌透了比刚跌一点好得多）
+     * ④ 距52周高(深跌) 15     —— 离 52 周高越远(深跌)越好
+     * ⑤ 分红连续性 10         —— 连续分红年数越多越好
+     * 注：埋伏区/深度埋伏判定与以上均用【叠加上证指数后】的 pos/dist（见 scan/scanHighDiv 的 posUse/distUse）。
+     */
     private fun scoreRow(divYield: Double, pos: Double?, dist: Double?, divYears: Int): Double {
         var s = 0.0
-        when {
-            divYield >= 6 -> s += 35
-            divYield >= 5 -> s += 30
-            divYield >= 4 -> s += 24
-            divYield >= 3 -> s += 15
-            divYield >= 2 -> s += 6
-        }
+        // ① 股息率(绝对) 25
+        s += ((divYield / 8.0).coerceAtMost(1.0)) * 25.0
+        // ② 银行利息对比(超额) 15 —— 相对无风险收益
+        val excess = (divYield - BANK_DEPOSIT_YIELD).coerceAtLeast(0.0)
+        s += ((excess / 5.0).coerceAtMost(1.0)) * 15.0
+        // ③ 位置 pos60 35
         if (pos != null) {
             s += when {
-                pos <= 0.20 -> 40.0
-                pos <= 0.35 -> 33.0
-                pos <= 0.45 -> 24.0
-                pos <= 0.60 -> 13.0
-                pos <= 0.80 -> 5.0
+                pos <= 0.20 -> 35.0
+                pos <= 0.35 -> 29.0
+                pos <= 0.45 -> 21.0
+                pos <= 0.60 -> 11.0
+                pos <= 0.80 -> 4.0
                 else -> 0.0
             }
         }
+        // ④ 距52周高(深跌) 15
         if (dist != null) {
             s += when {
                 dist <= -0.40 -> 15.0
@@ -296,6 +334,7 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
                 else -> 0.0
             }
         }
+        // ⑤ 分红连续性 10
         s += when {
             divYears >= 3 -> 10.0
             divYears == 2 -> 6.0
@@ -343,7 +382,38 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
         withContext(Dispatchers.IO) {
             val items = pool()
             val codes = items.map { it.first }
-            val divs = fetchDividends(ctx, codes)
+            var divErr = ""
+            val divs = try {
+                fetchDividends(ctx, codes)
+            } catch (e: Exception) {
+                Log.w(TAG, "分红数据不可用: ${e.message}")
+                divErr = e.javaClass.simpleName + ": " + (e.message ?: "")
+                emptyMap()
+            }
+            // 2026-10-31 用户反馈「高息页没有显示股息/分类」：
+            // 分红源整体失败时 divs 为空 → 每只票 divYield=0 → 全被 2% 底线筛掉 →
+            // 页面显示「0 只命中」，看不出是数据源挂了。这里把失败原因写进 doc，页面明确报错。
+            if (divs.isEmpty()) {
+                val bad = JSONObject().apply {
+                    put("generated_at", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA)
+                        .format(Date()))
+                    put("capital", capital)
+                    put("n_pool", items.size)
+                    put("n_hit", 0)
+                    put("skipped_no_bars", 0)
+                    put("source", "apk")
+                    put("div_source_ok", false)
+                    put("div_error", if (divErr.isNotBlank()) divErr
+                    else "东财分红接口返回空（RPT_SHAREBONUS_DET）")
+                    put("rows", JSONArray())
+                }
+                try {
+                    File(ctx.filesDir, OUT_NAME).writeText(bad.toString())
+                } catch (e: Exception) {
+                    Log.w(TAG, "落盘失败: ${e.message}")
+                }
+                return@withContext bad
+            }
             val quotes = try {
                 GlobalMarketCollector.fetchAQuotes(codes)
             } catch (e: Exception) {
@@ -352,7 +422,10 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
             }
             val cutoff12 = sdf().format(Date(System.currentTimeMillis() - 365L * 24 * 3600 * 1000))
             val rows = ArrayList<JSONObject>()
+            val db = StockDatabase.getInstance(ctx)
+            val idx = IndexBeta.series(ctx)   // 上证指数序列（叠加上证算高低点）
             var skippedNoBars = 0
+            var noDivRec = 0
             for ((code, sector) in items) {
                 val bs = bars(ctx, code)
                 val bare = if (code.length > 6) code.substring(2) else code
@@ -366,6 +439,10 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
                     continue
                 }
                 val recs = divs[bare] ?: emptyList()
+                if (recs.isEmpty()) {
+                    noDivRec++          // 该票近 4 年无分红记录（或接口缺该票）
+                    continue
+                }
                 val dps12 = recs.filter { it.first >= cutoff12 }.sumOf { it.second }
                 val years = recs.map { it.first.take(4) }.toSet().size
                 val divYield = dps12 / price * 100.0
@@ -374,11 +451,24 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
                 if (divYield < MIN_DIV_YIELD) continue             // 低于 2%（银行定存参考线）不值当收息票
                 val pos = posInRange(bs)
                 val dist = dist52w(bs)
-                val score = scoreRow(divYield, pos, dist, years)
+                // 叠加指数后的值：失败/缺指数则回退原始值（优雅降级）
+                val adj = runCatching {
+                    IndexBeta.compute(bs.map { IndexBeta.Bar(it.date, it.high, it.low, it.close) }, idx)
+                }.getOrNull()
+                val posUse = adj?.pos60Adj ?: pos
+                val distUse = adj?.dist52wAdj ?: dist
+                val snap = db.dailySnapshotDao().getByCode(code, 1).firstOrNull()
+                val pe = snap?.pe ?: 0.0
+                val payout = if (pe > 0) Math.round(divYield * pe * 10) / 10.0 else 0.0
+                val debt = snap?.debtToAsset ?: Double.NaN
+                val ocf = snap?.operatingCashFlow ?: Double.NaN
+                val score = scoreRow(divYield, posUse, distUse, years)
                 var grade = gradeOf(score)
-                // 未过高息线(5%) 的只给 B 级（位置再好也只算参考/机会仓）
-                if (divYield < HIGH_DIV_YIELD && (grade == "S" || grade == "A")) grade = "B"
-                val (expRet, expDays) = expectOf(pos)
+                // 2026-11-08：取消「股息率<5% 一律压 B」硬闸（不能只按股息率定级）；
+                // 评级完全由 5 维评分决定，股息率≥5% 仅作「合格高息线」标签。
+                // 仅当股息率低于银行定存(BANK_DEPOSIT_YIELD) 才兜底压 B（入池底线=2.0% 实际不触发）。
+                if (divYield < BANK_DEPOSIT_YIELD && grade != "B") grade = "B"
+                val (expRet, expDays) = expectOf(posUse)
                 val amount = minOf(GRADE_AMOUNT[grade] ?: 0.0, capital * 0.15)
                 rows.add(JSONObject().apply {
                     put("code", code)
@@ -387,16 +477,24 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
                     put("price", Math.round(price * 100) / 100.0)
                     put("div_yield", Math.round(divYield * 100) / 100.0)
                     put("div_years", years)
-                    put("pos60", if (pos == null) JSONObject.NULL else Math.round(pos * 1000) / 1000.0)
-                    put("dist52w", if (dist == null) JSONObject.NULL else Math.round(dist * 1000) / 1000.0)
+                    put("payout", payout)
+                    put("debt", if (debt.isNaN()) JSONObject.NULL else Math.round(debt * 100) / 100.0)
+                    put("ocf", if (ocf.isNaN()) JSONObject.NULL else ocf)
+                    put("pos60", r3(pos))
+                    put("dist52w", r3(dist))
+                    put("pos60_adj", r3(adj?.pos60Adj))
+                    put("dist52w_adj", r3(adj?.dist52wAdj))
+                    put("high52_adj", r3(adj?.high52Adj))
+                    put("low52_adj", r3(adj?.low52Adj))
+                    put("idx_now", if (adj != null) Math.round(adj.idxNow * 100) / 100.0 else JSONObject.NULL)
                     put("ma20", ma(bs, 20)?.let { Math.round(it * 100) / 100.0 } ?: JSONObject.NULL)
                     put("score", score)
                     put("grade", grade)
-                    put("state", stateOf(pos, dist))
+                    put("state", stateOf(posUse, distUse))
                     put("suggest_amount", Math.round(amount))
                     put("exp_ret_pct", expRet)
                     put("exp_days", expDays)
-                    put("tt_hint", ttHint(pos))
+                    put("tt_hint", ttHint(posUse))
                     put("source", "apk")
                 })
             }
@@ -415,6 +513,11 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
                 put("n_pool", items.size)
                 put("n_hit", rows.size)
                 put("skipped_no_bars", skippedNoBars)
+                put("div_source_ok", true)
+                // 2026-10-31：诊断计数 —— 池里有多少票「近4年无分红记录」被跳过，
+                // 页面把这三个数（池/无日线/无分红）都显示出来，才能定位"为什么没股息"。
+                put("n_no_div", noDivRec)
+                put("div_codes", divs.size)
                 put("source", "apk")
                 put("rows", JSONArray().also { a -> kept.forEach { a.put(it) } })
             }
@@ -574,6 +677,174 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
             put("capital", cap)
             put("n", cards.size)
             put("cards", JSONArray().also { a -> cards.forEach { a.put(it) } })
-        }
-    }
+            }
+            }
+
+            // ══════════════════════════════════════════════════════════════════════════
+            // 🏦 严苛高股息池（2026-11-07 用户口径）
+            //   在 scan() 的「股息率 + 位置 + 分红年限」基础上，叠加：
+            //   股息率≥4% / 连续分红≥5年 / 低负债(≤65%，银行保险豁免) / 距52周高≤-15%(历史低位) /
+            //   经营现金流为正(可选) / 仅限「央企·龙头·不会退市」白名单 pool()。
+            //   派息率 30%~70% 需 EPS 数据（daily_snapshot 暂无），参数位已预留但未生效。
+            //   结果可经 saveHighDivPool() 写入股票池中心（user_watchlist, source=highdiv）。
+            // ══════════════════════════════════════════════════════════════════════════
+
+            /**
+            * 严苛高股息池扫描：返回与 [scan] 同形 JSON，rows 仅含通过全部硬筛选的标的。
+            */
+            suspend fun scanHighDiv(ctx: Context, opts: HighDivOptions = HighDivOptions()): JSONObject =
+            withContext(Dispatchers.IO) {
+                val items = pool()
+                val codes = items.map { it.first }
+                val divs = try {
+                    fetchDividends(ctx, codes, cutoffDays = 2000)
+                } catch (e: Exception) {
+                    Log.w(TAG, "分红数据不可用: ${e.message}")
+                    emptyMap()
+                }
+                if (divs.isEmpty()) {
+                    val bad = JSONObject().apply {
+                        put("generated_at", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA).format(Date()))
+                        put("capital", opts.capital)
+                        put("n_pool", items.size)
+                        put("n_hit", 0)
+                        put("source", "apk_highdiv")
+                        put("div_source_ok", false)
+                        put("div_error", "东财分红接口返回空（RPT_SHAREBONUS_DET）")
+                        put("rows", JSONArray())
+                    }
+                    try { File(ctx.filesDir, OUT_HIGH_DIV).writeText(bad.toString()) } catch (_: Exception) {}
+                    return@withContext bad
+                }
+                val quotes = try { GlobalMarketCollector.fetchAQuotes(codes) } catch (_: Exception) { emptyMap() }
+                val cutoff12 = sdf().format(Date(System.currentTimeMillis() - 365L * 24 * 3600 * 1000))
+                val db = StockDatabase.getInstance(ctx)
+                val idx = IndexBeta.series(ctx)   // 上证指数序列（叠加上证算高低点）
+                val rows = ArrayList<JSONObject>()
+                var noDiv = 0; var lowYield = 0; var lowYears = 0
+                var highDebt = 0; var highPos = 0; var lowOcf = 0
+                for ((code, sector) in items) {
+                    val bs = bars(ctx, code)
+                    val bare = if (code.length > 6) code.substring(2) else code
+                    val price = quotes[code]?.price?.takeIf { it > 0 } ?: bs.lastOrNull()?.close ?: 0.0
+                    if (price <= 0) continue
+                    val recs = divs[bare] ?: emptyList()
+                    if (recs.isEmpty()) { noDiv++; continue }
+                    val dps12 = recs.filter { it.first >= cutoff12 }.sumOf { it.second }
+                    val years = recs.map { it.first.take(4) }.toSet().size
+                    val divYield = dps12 / price * 100.0
+                    val name = quotes[code]?.name?.takeIf { it.isNotBlank() } ?: code
+                    if (name.uppercase().contains("ST")) continue
+                    if (divYield < opts.minDivYield) { lowYield++; continue }
+                    if (years < opts.minDivYears) { lowYears++; continue }
+                    val snap = db.dailySnapshotDao().getByCode(code, 1).firstOrNull()
+                    val debt = snap?.debtToAsset ?: -1.0
+                    val payout = run { val pe = snap?.pe ?: 0.0; if (pe > 0) Math.round(divYield * pe * 10) / 10.0 else 0.0 }
+                    val exempt = sector in listOf("银行", "保险")
+                    if (!exempt && debt > 0 && debt > opts.maxDebt) { highDebt++; continue }
+                    val ocf = snap?.operatingCashFlow ?: 0.0
+                    if (opts.minOperatingCashFlow > 0 && ocf < opts.minOperatingCashFlow) { lowOcf++; continue }
+                    val pos = posInRange(bs)
+                    val dist = dist52w(bs)
+                    // 叠加指数后的值：失败/缺指数则回退原始值
+                    val adj = runCatching {
+                        IndexBeta.compute(bs.map { IndexBeta.Bar(it.date, it.high, it.low, it.close) }, idx)
+                    }.getOrNull()
+                    val posUse = adj?.pos60Adj ?: pos
+                    val distUse = adj?.dist52wAdj ?: dist
+                    if (distUse != null && distUse > opts.maxDist52w) { highPos++; continue }
+                    val score = scoreRow(divYield, posUse, distUse, years)
+                    var grade = gradeOf(score)
+                    // 2026-11-08：取消「股息率<5% 一律压 B」硬闸（不能只按股息率定级）；
+                    // 评级改由 5 维评分决定，股息率≥5% 仅作「合格高息线」标签。
+                    if (divYield < BANK_DEPOSIT_YIELD && grade != "B") grade = "B"
+                    val (expRet, expDays) = expectOf(posUse)
+                    val amount = minOf(GRADE_AMOUNT[grade] ?: 0.0, opts.capital * 0.15)
+                    rows.add(JSONObject().apply {
+                        put("code", code); put("name", name); put("sector", sector)
+                        put("price", Math.round(price * 100) / 100.0)
+                        put("div_yield", Math.round(divYield * 100) / 100.0)
+                        put("div_years", years)
+                        put("payout", payout)
+                        put("debt", Math.round(debt * 100) / 100.0)
+                        put("ocf", ocf)
+                        put("pos60", r3(pos))
+                        put("dist52w", r3(dist))
+                        put("pos60_adj", r3(adj?.pos60Adj))
+                        put("dist52w_adj", r3(adj?.dist52wAdj))
+                        put("high52_adj", r3(adj?.high52Adj))
+                        put("low52_adj", r3(adj?.low52Adj))
+                        put("idx_now", if (adj != null) Math.round(adj.idxNow * 100) / 100.0 else JSONObject.NULL)
+                        put("score", score); put("grade", grade)
+                        put("state", stateOf(posUse, distUse))
+                        put("suggest_amount", Math.round(amount))
+                        put("exp_ret_pct", expRet); put("exp_days", expDays)
+                        put("tt_hint", ttHint(posUse))
+                        put("source", HIGH_DIV_SOURCE)
+                    })
+                }
+                rows.sortWith(compareBy(
+                    { if (it.optDouble("div_yield", 0.0) >= HIGH_DIV_YIELD) 0 else 1 },
+                    { -(it.optDouble("div_yield", 0.0)) },
+                    { -(it.optDouble("score", 0.0)) }
+                ))
+                val kept = if (rows.size > opts.top) rows.subList(0, opts.top) else rows
+                val doc = JSONObject().apply {
+                    put("generated_at", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA).format(Date()))
+                    put("capital", opts.capital)
+                    put("n_pool", items.size)
+                    put("n_hit", rows.size)
+                    put("min_div_yield", opts.minDivYield)
+                    put("min_div_years", opts.minDivYears)
+                    put("max_debt", opts.maxDebt)
+                    put("div_source_ok", true)
+                    put("n_no_div", noDiv); put("n_low_yield", lowYield); put("n_low_years", lowYears)
+                    put("n_high_debt", highDebt); put("n_high_pos", highPos); put("n_low_ocf", lowOcf)
+                    put("source", "apk_highdiv")
+                    put("rows", JSONArray().also { a -> kept.forEach { a.put(it) } })
+                }
+                try { File(ctx.filesDir, OUT_HIGH_DIV).writeText(doc.toString()) } catch (_: Exception) {}
+                doc
+            }
+
+            /**
+            * 将 [scanHighDiv] 结果写入「股票池中心」(user_watchlist, source=[HIGH_DIV_SOURCE])，
+            * 形成独立的高股息池分区（自选页可按来源筛选）。返回写入条数。
+            */
+            suspend fun saveHighDivPool(ctx: Context, opts: HighDivOptions = HighDivOptions()): Int =
+                withContext(Dispatchers.IO) {
+                    val doc = scanHighDiv(ctx, opts)
+                    writeHighDivPool(ctx, doc)
+                }
+
+            /**
+             * 把已算好的严苛高股息池 [doc] 写入「股票池中心」(user_watchlist, source=[HIGH_DIV_SOURCE])。
+             * 与 [saveHighDivPool] 共用，供 UI「精选」页在已持有 doc 时直接落库，避免重复联网。
+             */
+            internal suspend fun writeHighDivPool(ctx: Context, doc: JSONObject): Int =
+                withContext(Dispatchers.IO) {
+                    val rows = doc.optJSONArray("rows") ?: return@withContext 0
+                    val db = StockDatabase.getInstance(ctx)
+                    val today = sdf().format(Date())
+                    val list = ArrayList<UserWatchlistEntity>()
+                    for (i in 0 until rows.length()) {
+                        val r = rows.getJSONObject(i)
+                        list.add(UserWatchlistEntity(
+                            stockCode = r.optString("code"),
+                            stockName = r.optString("name"),
+                            source = HIGH_DIV_SOURCE,
+                            addedDate = today,
+                            status = "WATCHING",
+                            scoreAtAdd = r.optInt("score", 0),
+                            notes = "严苛高股息池: 股息率${r.optDouble("div_yield")}% 连续${r.optInt("div_years")}年 负债${r.optDouble("debt")}%"
+                        ))
+                    }
+                    // 清掉旧池（按 code 删），避免 stock_code 唯一索引冲突
+                    val old = db.userWatchlistDao().getBySource(HIGH_DIV_SOURCE)
+                    old.forEach { db.userWatchlistDao().deleteByCode(it.stockCode) }
+                    db.userWatchlistDao().insertAll(list)
+                    list.size
+                }
+
+            fun highDivFile(ctx: Context): File = File(ctx.filesDir, OUT_HIGH_DIV)
 }

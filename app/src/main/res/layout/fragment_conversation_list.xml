@@ -21,14 +21,14 @@
         android:paddingEnd="8dp"
         android:paddingStart="12dp">
 
-        <!-- 左侧：展开/切换图标 -->
+        <!-- 左侧：展开/切换图标（圆润按钮） -->
         <ImageButton
             android:id="@+id/btnExpand"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="@android:color/transparent"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/bg_round_icon"
             android:contentDescription="展开"
-            android:padding="8dp"
+            android:padding="9dp"
             android:src="@android:drawable/ic_dialog_alert"
             android:tint="#444444" />
 
@@ -43,25 +43,25 @@
             android:textSize="18sp"
             android:textStyle="bold" />
 
-        <!-- 🔍 搜索 -->
+        <!-- 🔍 搜索（圆润按钮） -->
         <ImageButton
             android:id="@+id/btnSearch"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="@android:color/transparent"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/bg_round_icon"
             android:contentDescription="搜索"
-            android:padding="8dp"
+            android:padding="9dp"
             android:src="@android:drawable/ic_menu_search"
             android:tint="#444444" />
 
-        <!-- ✏️ 新建对话 -->
+        <!-- ✏️ 新建对话（圆润按钮） -->
         <ImageButton
             android:id="@+id/btnNewChat"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="@android:color/transparent"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/bg_round_icon"
             android:contentDescription="新建对话"
-            android:padding="8dp"
+            android:padding="9dp"
             android:src="@android:drawable/ic_input_add"
             android:tint="#444444" />
 
