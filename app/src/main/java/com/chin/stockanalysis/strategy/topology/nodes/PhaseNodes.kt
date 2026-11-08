@@ -347,8 +347,12 @@ class PhasePriorNode(
         val kcBars = readBars(context, "sh000688", BENCH_BARS)
         val kc = if (kcBars.isNotEmpty()) PhaseAlgo.trend3(kcBars)
         else PhaseAlgo.Trend("平", 0.0, 50.0, null, null, "科创50 数据缺失，按平处理")
+        // 三指数(深成/创业)共振：与 PC `_market_env.index_resonance` 对齐
+        val szBars = readBars(context, "sz399001", BENCH_BARS)
+        val cyBars = readBars(context, "sz399006", BENCH_BARS)
+        val reso = PhaseAlgo.indexResonance(bench, szBars, cyBars)
         val gateMode = context.config.gateMode.ifBlank { "stock" }
-        val gate = PhaseAlgo.gateOf(st.label, kc.label, gateMode, st.chg5)
+        val gate = PhaseAlgo.gateOf(st.label, kc.label, gateMode, st.chg5, reso)
 
         // ── 仓位上限：stake 声明值优先，否则用实测 regime（对应 PC 的 declared/regime 双写）；
         //    再乘闸门系数：闸门不放行 → 0（整轮空仓） ──
@@ -1158,7 +1162,9 @@ class PhaseGateNode(
             val kc = if (kcBars.isNotEmpty()) PhaseAlgo.trend3(kcBars)
             else PhaseAlgo.Trend("平", 0.0, 50.0, null, null, "科创50 数据缺失")
             kcLabel = kc.label
-            val g = PhaseAlgo.gateOf(st.label, kc.label, mode, st.chg5)
+            val reso = PhaseAlgo.indexResonance(bench,
+                readBars(context, "sz399001", 200), readBars(context, "sz399006", 200))
+            val g = PhaseAlgo.gateOf(st.label, kc.label, mode, st.chg5, reso)
             gateObj = JSONObject()
                 .put("allow", g.allow).put("mode", g.mode).put("level", g.level)
                 .put("capScale", g.capScale).put("reason", g.reason)

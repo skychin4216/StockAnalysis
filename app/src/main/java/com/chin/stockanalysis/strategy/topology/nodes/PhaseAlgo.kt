@@ -335,6 +335,25 @@ object PhaseAlgo {
     )
 
     /**
+     * 三指数(上证/深成/创业) 位置共振（对应 `_market_env.index_resonance`，proxy 参考文档「三底/三顶共振」）。
+     * 返回 "三底共振"(三指数全跌透) / "三顶共振"(三指数全强势且60日位置均≥75) / "非共振" / "UNKNOWN"。
+     */
+    fun indexResonance(sh: List<Bar>, sz: List<Bar>, cy: List<Bar>): String {
+        val labels = ArrayList<String>()
+        val pos = ArrayList<Double>()
+        for (b in listOf(sh, sz, cy)) {
+            if (b.isEmpty()) continue
+            val s = state3(b)
+            labels.add(s.label)
+            pos.add(s.pos60)
+        }
+        if (labels.isEmpty()) return "UNKNOWN"
+        if (labels.all { it == "跌透" }) return "三底共振"
+        if (labels.all { it == "强势" } && pos.size == 3 && pos.all { it >= 75.0 }) return "三顶共振"
+        return "非共振"
+    }
+
+    /**
      * 顶层轮次闸门：大盘 × 科创50（对应 `_phase_core.gate_of`，规则必须逐条一致）。
      *
      * `_phase_gate_bt.py` 实测（69 锚点 / 2021-01 起 / 短线）：
@@ -343,9 +362,14 @@ object PhaseAlgo {
      *   科创50 空头时无论大盘：k1 20日 −7.63%、胜率 16.7% → 个股一律不开仓
      */
     fun gateOf(regime: String, kcLabel: String, mode: String = "stock",
-               idxChg5: Double = 0.0): Gate {
+               idxChg5: Double = 0.0, resonance: String? = null): Gate {
         val m = mode.trim().lowercase().ifBlank { "stock" }
         val kc = kcLabel.ifBlank { "平" }
+        // 参考文档「三顶共振」：三指数(上证/深成/创业)全高位 → 个股只卖不买（严控仓，不追高）
+        if (m == "stock" && resonance == "三顶共振") {
+            return Gate(false, m, "只卖不买", 0.0,
+                "三指数高估共振(上证/深成/创业全高位)：只卖不买，控仓等沉淀")
+        }
         if (m == "dip") {
             if (regime == "跌透" || idxChg5 <= -4.0) {
                 return Gate(true, m, "恐慌低吸", 1.0, "大盘跌透或近5日≤-4%：分批低吸")
