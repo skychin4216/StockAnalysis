@@ -743,6 +743,16 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         row("雷达TOP10", "ambush_top5 → 雷达页", "下载", "ambush_top5.json") {
             cloud.downloadAmbushTop5(cfg)
         }
+        // 2026-11-08：板块位置闸两个包（PC smalltools/_sector_flow_strength.py --upload）
+        //   board_pos_map → 「板块位置」胶囊的档位/加减分；sector_flow_strength → 板块强度快照
+        row("板块位置映射", "board_pos_map → 板块位置（低位 +8 / 中位 −4 / 高位 −12）",
+            "下载", "board_pos_map.json") {
+            cloud.downloadBoardPosMap(cfg)
+        }
+        row("板块资金流强度", "sector_flow_strength → 板块强度/位置快照",
+            "下载", "sector_flow_strength.json") {
+            cloud.downloadSectorFlowStrength(cfg)
+        }
         // 2026-10-31：事件拦截表（定增/减持/问询/立案）→ GenerateOrdersNode 直接拦单
         row("事件拦截表", "placement_plan → 下单前拦截（定增/减持/问询/立案）", "下载", "placement_plan.json") {
             cloud.downloadPlacement(cfg)

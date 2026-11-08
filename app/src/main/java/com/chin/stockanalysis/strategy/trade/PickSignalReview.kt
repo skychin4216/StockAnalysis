@@ -1,0 +1,126 @@
+package com.chin.stockanalysis.strategy.trade
+
+import com.chin.stockanalysis.stock.database.StockDatabase
+
+/**
+ * 2026-11-08 用户需求：选股结果区把「当日选股 · 技术假设」整体换成「信号巡诊」——
+ * 按周期窗口列出该周期最近选到的票 + 它们在窗口内的**实际走势**
+ * （不再摆 11 列技术指标，那只是选股当时的静态假设）。
+ *
+ * 窗口（用户口径）：
+ *   · 短线 ShortTermQuant → 近 10 个交易日
+ *   · 中线 MidTermQuant   → 近 1~6 个月（≈120 交易日）
+ *   · 长线 LongTermQuant  → 近 6~24 个月（≈480 交易日）
+ *   · 基金 FundQuant      → 近 20 个交易日（= SimulatedPickEngine.FUND_MIN_HOLD_DAYS）
+ *
+ * 走势用 Unicode 块字符 sparkline（▁▂▃▄▅▆▇█）画在单元格里，手机窄屏也能一眼看出斜率。
+ */
+object PickSignalReview {
+
+    private const val SPARK = "▁▂▃▄▅▆▇█"
+    private const val MAX_POINTS = 14
+
+    data class Row(
+        val name: String,
+        val code: String,
+        val date: String,      // 入选日
+        val entry: Double,     // 入选价
+        val last: Double,      // 最新收盘（窗口内最后一个交易日）
+        val pct: Double,       // 至今涨跌 %
+        val spark: String,     // 走势 sparkline
+        val days: Int          // 窗口内实际交易日数
+    )
+
+    val HEADER = listOf("名称", "代码", "入选日", "入选价", "现价", "涨跌%", "走势")
+
+    /** 周期 → (窗口交易日数, 窗口文案) */
+    fun windowOf(quantType: String): Pair<Int, String> = when (quantType) {
+        "MidTermQuant" -> 120 to "近 1~6 个月"
+        "LongTermQuant" -> 480 to "近 6~24 个月"
+        "FundQuant" -> 20 to "近 20 个交易日"
+        else -> 10 to "近 10 个交易日"
+    }
+
+    suspend fun build(
+        db: StockDatabase,
+        source: String,
+        windowDays: Int,
+        limit: Int = 12
+    ): List<Row> {
+        val dates = runCatching { db.dailySnapshotDao().getAvailableDates(windowDays) }
+            .getOrDefault(emptyList())
+        if (dates.isEmpty()) return emptyList()
+        val start = dates.last()
+        val picks = runCatching { db.userWatchlistDao().getBySource(source) }
+            .getOrDefault(emptyList())
+            .filter { it.addedDate >= start }
+            .groupBy { bare(it.stockCode) }
+            .mapNotNull { (_, list) -> list.minByOrNull { it.addedDate } }
+            .sortedByDescending { it.addedDate }
+            .take(limit)
+        return picks.mapNotNull { p ->
+            val snaps = snapsOf(db, p.stockCode, windowDays + 5)
+            if (snaps.isEmpty()) return@mapNotNull null
+            val after = snaps.filter { it.first >= p.addedDate }.ifEmpty { snaps }
+            val entry = if (p.buyPrice > 0) p.buyPrice else after.first().second
+            val last = after.last().second
+            Row(
+                name = p.stockName.ifBlank { bare(p.stockCode) },
+                code = bare(p.stockCode),
+                date = p.addedDate,
+                entry = entry,
+                last = last,
+                pct = if (entry > 0) (last / entry - 1) * 100 else 0.0,
+                spark = sparkline(after.map { it.second }),
+                days = after.size
+            )
+        }
+    }
+
+    /** 表体单元格（与 [HEADER] 一一对应）。 */
+    fun cells(r: Row): List<String> = listOf(
+        r.name, r.code, r.date,
+        fmt(r.entry), fmt(r.last),
+        String.format("%+.2f", r.pct),
+        r.spark
+    )
+
+    private fun fmt(v: Double): String =
+        if (v <= 0) "—" else String.format("%.2f", v)
+
+    private fun bare(code: String): String {
+        val digits = code.filter { it.isDigit() }
+        return if (digits.length > 6) digits.takeLast(6) else digits
+    }
+
+    private suspend fun snapsOf(
+        db: StockDatabase,
+        code: String,
+        limit: Int
+    ): List<Pair<String, Double>> {
+        val b = bare(code)
+        val tries = listOf(code, b, "sh$b", "sz$b", "bj$b").distinct()
+        for (t in tries) {
+            val rows = runCatching { db.dailySnapshotDao().getByCode(t, limit) }
+                .getOrDefault(emptyList())
+            if (rows.isNotEmpty()) return rows.sortedBy { it.date }.map { it.date to it.close }
+        }
+        return emptyList()
+    }
+
+    private fun sparkline(values: List<Double>): String {
+        if (values.isEmpty()) return "—"
+        val step = maxOf(1, (values.size + MAX_POINTS - 1) / MAX_POINTS)
+        val sampled = values.filterIndexed { i, _ -> i % step == 0 || i == values.lastIndex }
+        val mn = sampled.min()
+        val mx = sampled.max()
+        val span = mx - mn
+        return buildString {
+            for (v in sampled) {
+                val idx = if (span <= 1e-9) SPARK.length / 2
+                else ((v - mn) / span * (SPARK.length - 1)).toInt().coerceIn(0, SPARK.length - 1)
+                append(SPARK[idx])
+            }
+        }
+    }
+}

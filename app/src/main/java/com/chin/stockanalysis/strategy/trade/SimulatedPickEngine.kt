@@ -166,7 +166,11 @@ object SimulatedPickEngine {
             MANAGED_ACCOUNTS.filter { it != accountId }
                 .sumOf { runCatching { db.realPositionDao().getActiveCountByAccount(it) }.getOrDefault(0) }
         } else 0
-        val maxHold = ownCap.coerceAtMost((TOTAL_MAX_HOLD - siblingActive).coerceAtLeast(0))
+        val rawMax = ownCap.coerceAtMost((TOTAL_MAX_HOLD - siblingActive).coerceAtLeast(0))
+        // 2026-11-08 用户需求（基金）：基金名额**独立**，不能被股票账户占满而压成 0
+        // （旧式 maxHold=0 → activeCount(0) >= 0 成立 → 直接走「已满仓」分支，基金永远不建仓，
+        //  表现就是「基金选股后只在结果里看着，基金量化持仓一直是空的」）。
+        val maxHold = if (isFund) rawMax.coerceAtLeast(1) else rawMax
         // 5 交易日窗口内出现过的代码（含仍持有 / 刚清仓）→ 不重复买入
         val dedupeDays = if (isFund) FUND_MIN_HOLD_DAYS else MAX_HOLD_DAYS
         val recentCodes = all.filter { tradingDaysBetween(parseDate(it.buyDate), today) <= dedupeDays }

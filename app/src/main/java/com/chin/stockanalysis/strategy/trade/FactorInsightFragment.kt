@@ -259,7 +259,8 @@ private data class FactorPack(
         }
         mbSwitch = Switch(ctx).apply {
             text = "仅主板"; textSize = 11f; isChecked = onlyMain
-            setTextColor(Color.parseColor(p.subText))
+            // 2026-11-08：p.subText(#8A8F98) 在黑底上偏暗，统一提到 #E0E0E0
+            setTextColor(Color.parseColor("#E0E0E0"))
             setOnCheckedChangeListener { _, c -> onlyMain = c; uniCache?.let { renderUniverse(it) } }
         }
         ctrl.addView(mbSwitch)
@@ -271,6 +272,15 @@ private data class FactorPack(
             ).apply { leftMargin = dp(8) }
         }
         ctrl.addView(ctrlDateTv)
+        // 2026-11-08：板块位置胶囊（默认关；开=打分 + 加减分后重排 + 名称后加档位标记）
+        // 2026-11-08 二次：去掉 🧭 图标，关闭态改透明 + 淡边框
+        ctrl.addView(QuantUiKit.pillToggle(
+            ctx, "板块位置", com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx),
+            offBg = "clear"
+        ) { on ->
+            com.chin.stockanalysis.strategy.gate.BoardPosGate.setOn(ctx, on)
+            uniCache?.let { renderUniverse(it) }
+        })
         ctrl.addView(View(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
@@ -750,9 +760,18 @@ private data class FactorPack(
                 listOf(it.code, it.name)
             }
         }
-        val pos = all.filter { it.score > 0 }.sortedByDescending { it.score }
+        // 2026-11-08：板块位置开启时，排序键 = 打分 **+** 独立因子分（低位 +8 / 中位 −4 / 高位 −12），
+        // 不再乘窄幅系数（用户 2026-11-08 定稿：乘系数不是有效手段）
+        val gateOn = com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx)
+        fun sorted(list: List<UniRow>): List<UniRow> =
+            if (gateOn) list.sortedByDescending {
+                it.score + com.chin.stockanalysis.strategy.gate.BoardPosGate.bonusOf(ctx, it.code)
+            } else list
+        val pos = (if (gateOn) sorted(all.filter { it.score > 0 })
+                   else all.filter { it.score > 0 }.sortedByDescending { it.score })
         val zero = all.filter { it.score == 0 }
-        val neg = all.filter { it.score < 0 }.sortedBy { it.score }
+        val neg = (if (gateOn) sorted(all.filter { it.score < 0 }).reversed()
+                   else all.filter { it.score < 0 }.sortedBy { it.score })
         val scope = if (onlyMain) "仅主板 %d 只 ｜ 全池 %d 只" else "全池 %d 只"
         if (partial) {
             statusTv.text = "⏳ 扫描中… $scanned/$uniTotal 只 ｜ 有效 ${all.size} 只（表格会边扫边增长）"
@@ -763,8 +782,10 @@ private data class FactorPack(
             val hold = if (holdOnly) " ｜ 持仓 %d 只".format(allRows.size) else ""
             // 带上「扫描了多少只」：排查"表是空的"时，一眼分清是没扫到还是被过滤/数据不足
             val scannedTxt = if (uniTotal > 0) "扫描 %d 只 ｜ ".format(uniTotal) else ""
+            val gHint = com.chin.stockanalysis.strategy.gate.BoardPosGate.statusHint(ctx)
             statusTv.text = scannedTxt + base + hold +
-                " ｜ >0：%d ｜ =0：%d ｜ <0：%d".format(pos.size, zero.size, neg.size)
+                " ｜ >0：%d ｜ =0：%d ｜ <0：%d".format(pos.size, zero.size, neg.size) +
+                (if (gHint.isNotBlank()) "\n$gHint" else "")
         }
 
         val cols = listOf("名称", "代码", "现价", "动量20", "距60高", "振幅20", "打分", "结论")
@@ -799,7 +820,10 @@ private data class FactorPack(
                     QuantUiKit.row(
                         ctx, p,
                         listOf(
-                            r.name, r.code.takeLast(6), "%.2f".format(r.price),
+                            r.name + (if (com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx))
+                                com.chin.stockanalysis.strategy.gate.BoardPosGate.tagOf(ctx, r.code)
+                            else ""),
+                            r.code.takeLast(6), "%.2f".format(r.price),
                             "%.1f%%".format(r.mom20), "%.1f%%".format(r.dist60),
                             "%.1f%%".format(r.amp20v), sv.toString(), verdict(sv)
                         ),

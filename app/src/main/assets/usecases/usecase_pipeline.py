@@ -4121,6 +4121,30 @@ def _generate_orders(ctx, node, inputs):
     if _dropped[0]:
         ctx.notes.append("[%s] ⚠ 丢弃 %d 条非代码候选（上游疑似传了 stage 快照）：%s"
                          % (node.id, _dropped[0], "、".join(_dropped[1][:4])))
+    # 2026-11-08 板块位置闸（★2026-11-08 用户改口径：不做硬剔）
+    #   实证（docs/大盘环境与节日统计手册.md §56.3）：板块指数处 120 日区间上半部的板块
+    #   fwd20 −3.74 ~ −9.74%、亏损率 70~87%；只有 pos120≤0.20 且资金强的一格为正。
+    #   但用户 2026-11-08 明确：**不要做硬剔** —— 硬剔会把整轮候选砍掉一半，而历史上
+    #   硬闸（d5_gate / 趋势拦截）多次误杀好票。
+    #   ★2026-11-08 用户定稿：**「在个股排序上乘一个窄幅系数，本身不是有效手段」**
+    #     → 选股链**继续 report**（不切 coef），口径改成「pos120 独立因子加减分」：
+    #       低位 ≤0.20 +8 / 中位 ≤0.50 −4 / 高位 >0.50 −12（env BOARD_POS_BONUS 可调）。
+    #       真正要用板块位置，正解是板块层的轮次闸门（`_phase_core.gate_of`）或本加分项，
+    #       股池（APK 备选池/因子）开关打开时直接筛掉高位。
+    #   env BOARD_POS_GATE=report(默认,只记录命中量) / bonus(加减分不删票) / coef(乘系数,旧口径) /
+    #       veto(硬剔,仅对照) / off；BOARD_POS_STRICT=0 只影响 veto 口径（默认严格）。
+    _bpg_mode = os.environ.get("BOARD_POS_GATE", "report").strip().lower()
+    if _bpg_mode in ("veto", "report", "coef", "bonus"):
+        try:
+            import _board_pos_gate as _BPG
+            _bpg_kept, _bpg_note = _BPG.apply(scored, mode=_bpg_mode)
+            if _bpg_note:
+                ctx.notes.append("[%s] 🧭 板块位置闸(%s)：%s"
+                                 % (node.id, _bpg_mode, _bpg_note))
+            if _bpg_mode in ("veto", "coef", "bonus"):
+                scored = _bpg_kept
+        except Exception as _e:  # noqa: BLE001
+            ctx.notes.append("[%s] 板块位置闸不可用（跳过）：%s" % (node.id, _e))
     # 2026-11-04：四相链的 maxHoldings 允许由 **usecase 的 <config>** 覆盖。
     # 根因：`phase_e_exec_pipeline.xml` 是五层共用文件，n_orders 的 maxHoldings=6
     # 被三周期共用 → 改 usecase 的 maxHoldings 完全没反应（用户调 topK 不生效的原因）。
@@ -9590,6 +9614,44 @@ def _register_phase_nodes():
 
 
 _register_phase_nodes()
+
+
+def _register_board_pos_gate_node():
+    """板块位置闸节点（2026-11-08）：可插拔版，供独立 pipeline 复用。
+
+    与 `_generate_orders` 里的内联闸门**同一份实现**（smalltools/_board_pos_gate.py），
+    口径不会走形。三态链/四相链走内联（默认生效），本节点用于「只想过滤不下单」的链。
+
+    config:
+      sourceNode  上游节点 id（默认 n_pool）
+      mode        report(默认,只记录命中量) / bonus(分数+8/−4/−12 不删票,推荐) /
+                  coef(分数×0.85/0.70,旧口径) / veto(硬剔,仅对照) / off
+    env BOARD_POS_BONUS="8,-4,-12" 可调三档分值；BOARD_POS_STRICT=0 只影响 veto 口径（默认严格）。
+    输出 = 加权/过滤后的 list（bonus/coef 会按新分数重排），可直接接下游。
+    """
+    try:
+        import _board_pos_gate as _BPG       # noqa: PLC0415
+    except Exception as _e:                  # noqa: BLE001
+        logging.warning("_board_pos_gate 不可用，board_pos_gate 节点降级为透传: %s", _e)
+        return
+
+    @register("board_pos_gate")
+    def _node_board_pos_gate(ctx, node, inputs):
+        src = ctx.get(node.config.get("sourceNode") or "n_pool") or []
+        if isinstance(src, dict):
+            src = src.get("rows") or src.get("scored") or src.get("hits") or []
+        mode = str(node.config.get("mode")
+                   or os.environ.get("BOARD_POS_GATE", "report")).strip().lower()
+        if mode == "off":
+            return src
+        kept, note = _BPG.apply(src, mode=mode)
+        if note:
+            ctx.notes.append("[%s] 🧭 板块位置(%s)：%s" % (node.id, mode, note))
+        ctx.stage(node.id, kept)
+        return kept
+
+
+_register_board_pos_gate_node()
 
 
 # ──────────────────────────────────────────────────────────────────────────

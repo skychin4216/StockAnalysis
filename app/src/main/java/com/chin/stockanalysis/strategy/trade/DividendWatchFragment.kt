@@ -24,6 +24,7 @@ import com.chin.stockanalysis.util.FuzzySearch
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -64,6 +65,10 @@ class DividendWatchFragment : Fragment() {
     private var scanning = false
     private var doc: JSONObject? = null
     private var highDivDoc: JSONObject? = null
+    /** 数据来源：apk=本机扫描 / pc=PC 下发（dividend_watch.json）。状态行会标注。 */
+    private var docSource = "apk"
+    /** 自动扫描只触发一次，防止空数据 → 扫描 → 仍空 → 再扫描 的死循环。 */
+    private var autoScanTried = false
     private var onlyMain = true
     private var mode = 1                  // 0=持仓成分 1=可埋伏 2=精选（-1=分红操盘卡片）
     private var holdPlanShown = false
@@ -122,10 +127,24 @@ class DividendWatchFragment : Fragment() {
             ctx,
             dateText = todayLabel(),
             onlyMain = onlyMain,
+            // 2026-11-08：黑底上「仅主板」必须浅色字（原来用默认 #90A4AE 偏暗）
+            labelColor = "#E0E0E0",
             onOnlyMain = { c -> onlyMain = c; renderContent() },
             onRefresh = { scanLocal() }
         )
         dateTv = tb.dateView
+        // 2026-11-08：板块位置胶囊（默认关；开=高息候选按板块位置重排 + 名称后加档位标记）
+        // 2026-11-08 二次：去掉 🧭 图标，关闭态改透明 + 淡边框
+        tb.root.addView(
+            QuantUiKit.pillToggle(
+                ctx, "板块位置", com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx),
+                offBg = "clear"
+            ) { on ->
+                com.chin.stockanalysis.strategy.gate.BoardPosGate.setOn(ctx, on)
+                renderContent()
+            },
+            2
+        )
         inner.addView(
             tb.root,
             ViewGroup.LayoutParams(
@@ -246,17 +265,45 @@ class DividendWatchFragment : Fragment() {
         }
 
     // ── 数据加载 ──
+    /**
+     * 三级取值（2026-11-08 修「高息页没有数据 + 日期停在昨天」）：
+     *  ① 本机扫描结果 `dividend_local.json`（**必须有 rows**，否则视为不可用 ——
+     *     旧逻辑只看文件存在，分红源失败留下的空文件会一直骗人）；
+     *  ② 回落 PC 下发 `dividend_watch.json`（`_dividend_watch.py --upload`，经 COS 下载）；
+     *  ③ 两者都空 → 自动本机扫一次（只自动一次，避免死循环）。
+     */
     private fun loadLocal() {
-        val f = DividendScanner.localFile(requireContext())
-        doc = if (f.exists() && f.length() >= 4) {
-            try {
-                JSONObject(f.readText())
-            } catch (e: Exception) {
-                null
-            }
-        } else null
+        val ctx = requireContext()
+        val local = readDoc(DividendScanner.localFile(ctx))
+        if (usable(local)) {
+            doc = local
+            renderContent()
+            return
+        }
+        val pcDoc = readDoc(File(ctx.filesDir, "dividend_watch.json"))
+        if (usable(pcDoc)) {
+            doc = pcDoc
+            docSource = "pc"
+            renderContent()
+            return
+        }
+        doc = local ?: pcDoc
         renderContent()
+        if (!autoScanTried) {
+            autoScanTried = true
+            scanLocal()
+        }
     }
+
+    private fun readDoc(f: File): JSONObject? = try {
+        if (f.exists() && f.length() >= 4) JSONObject(f.readText()) else null
+    } catch (e: Exception) {
+        null
+    }
+
+    /** 可用 = rows 非空（空 rows 的 doc 只用来显示「为什么空」的错误原因）。 */
+    private fun usable(d: JSONObject?): Boolean =
+        d != null && (d.optJSONArray("rows")?.length() ?: 0) > 0
 
     /** 拉取实仓代码集合（持仓成分筛选用），拉完若处于持仓成分模式则重渲染。 */
     private fun refreshHoldings() {
@@ -365,10 +412,27 @@ class DividendWatchFragment : Fragment() {
         } else {
             all.toMutableList()
         }
-        list.sortWith(compareByDescending { it.optDouble("div_yield", 0.0) })
+        // 2026-11-08：板块位置开启时，排序键 = 股息率 **+** 板块位置加减分。
+        // 本页分数是股息率（量纲 0~10%），而加减分是 0~100 分制 → 按 0.5 折算
+        // （低位 +4 / 中位 −2 / 高位 −6），相当于把半步档位的股息率差距抹平；一票不删。
+        if (com.chin.stockanalysis.strategy.gate.BoardPosGate.on(requireContext())) {
+            list.sortWith(compareByDescending {
+                it.optDouble("div_yield", 0.0) + 0.5 * com.chin.stockanalysis.strategy.gate.BoardPosGate
+                    .bonusOf(requireContext(), it.optString("code"))
+            })
+        } else {
+            list.sortWith(compareByDescending { it.optDouble("div_yield", 0.0) })
+        }
 
         val gen = obj.optString("generated_at")
-        val dataDate = obj.optString("data_date").ifBlank { gen.take(10) }
+        // 2026-11-08：日期口径统一 ——「数据日期」优先 data_date，其次 generated_at，再退到第一行的交易日；
+        // 并且标注来源（本机扫描 / PC 下发）与「本次刷新失败（显示上次数据）」，不再只显示一个孤立日期。
+        val srcTag = if (docSource == "pc") "PC下发" else "本机"
+        val stale = obj.optBoolean("stale", false)
+        val dataDate = obj.optString("data_date").ifBlank {
+            if (gen.length >= 10) gen.take(10)
+            else (obj.optJSONArray("rows")?.optJSONObject(0)?.optString("date") ?: "")
+        }
         val pool = obj.optInt("n_pool", 0)
         val skip = obj.optInt("skipped_no_bars", 0)
         val noDiv = obj.optInt("n_no_div", 0)
@@ -376,8 +440,13 @@ class DividendWatchFragment : Fragment() {
         val lowY = obj.optInt("n_low_yield", 0)
         val divErr = obj.optString("div_error")
         // 2026-11-08：日期显示「数据日期」（本机日线最新交易日），不再固定显示今天
-        if (dataDate.isNotBlank()) dateTv.text = "数据 $dataDate"
-        val tag = if (mode == 2) "严苛高股息池" else (if (cached) "本机结果" else "刚算完")
+        if (dataDate.isNotBlank()) {
+            dateTv.text = "数据 $dataDate · $srcTag" + (if (stale) "·刷新失败" else "")
+        } else {
+            dateTv.text = "数据 — · $srcTag"
+        }
+        val tag = if (mode == 2) "严苛高股息池"
+        else (if (cached) "结果" else "刚算完") + "·" + srcTag + (if (stale) "·本次刷新失败(显示上次)" else "")
         statusTv.text = "%s %s ｜ 池 %d ｜ 命中 %d ｜ 无价 %d ｜ 无分红 %d ｜ 息<2%% %d%s".format(
             tag, gen, pool, list.size, skip, noDiv, lowY,
             when {
@@ -386,7 +455,8 @@ class DividendWatchFragment : Fragment() {
                 searchActive && searchQuery.isNotBlank() -> " ｜ 搜索:$searchQuery"
                 else -> ""
             }
-        )
+        ) + com.chin.stockanalysis.strategy.gate.BoardPosGate.statusHint(requireContext())
+            .let { if (it.isNotBlank()) "\n" + it else "" }
 
         if (list.isEmpty()) {
             tableHost.addView(
@@ -467,9 +537,13 @@ class DividendWatchFragment : Fragment() {
         val posV = o.optDouble("pos60", Double.NaN)
         val highAdj = o.optDouble("high52_adj", Double.NaN)
         val lowAdj = o.optDouble("low52_adj", Double.NaN)
+        // 2026-11-08：🧭板块位置开启时名称后加 🧭（中位/高位票），不改列宽
+        val gateTag = if (com.chin.stockanalysis.strategy.gate.BoardPosGate.on(requireContext()))
+            com.chin.stockanalysis.strategy.gate.BoardPosGate.tagOf(requireContext(), o.optString("code"))
+        else ""
         val vals = listOf(
             o.optString("grade"),
-            o.optString("name"),
+            o.optString("name") + gateTag,
             o.optString("code"),
             o.optString("sector"),
             fmt("%.2f", o.optDouble("price", Double.NaN)),

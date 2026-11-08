@@ -431,6 +431,19 @@ class WatchlistUnifiedFragment : Fragment() {
             }
         }
         mainBoardRow.addView(mainBoardSwitch)
+        // 2026-11-08：板块位置胶囊（默认关；开=备选池筛掉高位 + 按加减分重排 + 名称后加档位标记）
+        // 2026-11-08 二次（用户报「关的时候是黑色的」）：去掉 🧭 图标，关闭态改透明 + 淡边框（offBg="clear"）
+        mainBoardRow.addView(
+            com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.pillToggle(
+                requireContext(), "板块位置",
+                com.chin.stockanalysis.strategy.gate.BoardPosGate.on(requireContext()),
+                labelColor = "#37474F",
+                offBg = "clear"
+            ) { on ->
+                com.chin.stockanalysis.strategy.gate.BoardPosGate.setOn(requireContext(), on)
+                renderList()
+            }
+        )
         rootLayout.addView(mainBoardRow)
 
         // ── 市场环境信息条 ──
@@ -875,10 +888,23 @@ class WatchlistUnifiedFragment : Fragment() {
     private fun showCandidateTable(items: List<StockTableHelper.StockDisplayItem>) {
         val ctx = requireContext()
         listContainer.removeAllViews()
+        // 2026-11-08：板块位置开启时 —— 股池**先筛掉 pos120 高位（>0.50）**，
+        // 再按「打分 + 加减分」稳定重排，并在名称后加档位标记（用户口径：股池里也要筛）。
+        val gateOn = com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx)
+        val pool = if (gateOn) {
+            com.chin.stockanalysis.strategy.gate.BoardPosGate.filterOutHigh(ctx, items, { it.code })
+        } else items
+        val rows = if (!gateOn) {
+            applySort(items)
+        } else {
+            com.chin.stockanalysis.strategy.gate.BoardPosGate
+                .order(ctx, applySort(pool), { it.code })
+                .map { it.copy(name = it.name + com.chin.stockanalysis.strategy.gate.BoardPosGate.tagOf(ctx, it.code)) }
+        }
         listContainer.addView(StockTableHelper.createDynamicTable(
             context = ctx,
             columns = StockTableHelper.extendedColumns(),
-            items = applySort(items),
+            items = rows,
             onItemClick = { item ->
                 StockDetailNavigator.navigateFromFragment(
                     this@WatchlistUnifiedFragment,
@@ -1132,8 +1158,15 @@ class WatchlistUnifiedFragment : Fragment() {
                 withContext(Dispatchers.Main) {
                     if (!isAdded || gen != displayGen || currentMode != ViewMode.CANDIDATE) return@withContext
                     showCandidateTable(liveItems)
-                    val filtered = if (showOnlyMainBoard) liveItems.count { isMainBoard(it.code) } else liveItems.size
-                    statusTv.text = "✅ 备选池 ${filtered} 只（总 ${liveItems.size}）"
+                    // 2026-11-08：板块位置开启时股池已筛掉高位 → 状态行把剔除数写清楚
+                    val gatePool = com.chin.stockanalysis.strategy.gate.BoardPosGate
+                        .filterOutHigh(requireContext(), liveItems, { it.code })
+                    val gateDrop = liveItems.size - gatePool.size
+                    val filtered = if (showOnlyMainBoard) gatePool.count { isMainBoard(it.code) } else gatePool.size
+                    statusTv.text = "✅ 备选池 ${filtered} 只（总 ${liveItems.size}）" +
+                        (if (gateDrop > 0) " ｜ 板块高位剔除 $gateDrop" else "") +
+                        com.chin.stockanalysis.strategy.gate.BoardPosGate.statusHint(requireContext())
+                            .let { if (it.isNotBlank()) " ｜ " + it else "" }
                     lastUpdateTv.text = "更新: ${snapshot.updateTime}"
                     computeProfitQualityLabels(liveItems)
                 }

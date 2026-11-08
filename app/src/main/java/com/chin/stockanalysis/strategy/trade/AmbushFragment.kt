@@ -3,11 +3,16 @@ package com.chin.stockanalysis.strategy.trade
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
@@ -19,6 +24,7 @@ import org.json.JSONObject
 import java.io.File
 import com.chin.stockanalysis.cloud.CloudSyncManager
 import com.chin.stockanalysis.strategy.data.DividendScanner
+import com.chin.stockanalysis.strategy.gate.BoardPosGate
 import com.chin.stockanalysis.strategy.topology.nodes.EtfHoldingsStore
 import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
 
@@ -36,7 +42,9 @@ class AmbushFragment : Fragment() {
 
     private lateinit var tabRow: LinearLayout
     private lateinit var host: FrameLayout
-    private val tabs = listOf("📡雷达TOP10", "抄底", "ETF", "高息", "因子", "指标")
+    // 2026-11-08 用户需求：删掉「📡 雷达图标」那一格，文案简化为「雷达top10」；
+    // 同时这一行页签与工作台顶部一级导航（选股/持仓/回测…）统一为：等分屏宽、高度 dp(32)、textSize=10f。
+    private val tabs = listOf("雷达top10", "抄底", "ETF", "高息", "因子", "指标")
     private var current = -1
     private var tabViews: List<TextView> = emptyList()
 
@@ -64,7 +72,7 @@ class AmbushFragment : Fragment() {
         tabRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), dp(4), dp(6), dp(4))
+            setPadding(dp(6), dp(3), dp(6), dp(3))
         }
         root.addView(tabRow)
         // ⚠ 2026-11-05 修：host 必须显式分配 id，否则 host.id == View.NO_ID(-1)，
@@ -91,28 +99,29 @@ class AmbushFragment : Fragment() {
         tabViews = tabs.mapIndexed { i, label ->
             TextView(ctx).apply {
                 text = label
-                textSize = 11f
-                setPadding(dp(8), dp(4), dp(8), dp(4))
+                // 2026-11-08 用户需求：与一级导航（工作台顶部「选股/持仓/回测」）同规格
+                textSize = 10f
+                gravity = Gravity.CENTER
+                setPadding(dp(2), 0, dp(2), 0)
                 isClickable = true
                 setOnClickListener { select(i) }
             }
         }
-        tabViews.forEachIndexed { i, tv ->
-            tabRow.addView(tv)
-            if (i < tabViews.size - 1) {
-                tabRow.addView(View(ctx).apply {
-                    layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
-                })
-            }
+        tabViews.forEach { tv ->
+            tabRow.addView(tv, LinearLayout.LayoutParams(0, dp(32), 1f).apply {
+                leftMargin = dp(1); rightMargin = dp(1)
+            })
         }
     }
     private fun styleTabs() {
         tabViews.forEachIndexed { i, tv ->
             val on = i == current
             tv.setTextColor(Color.parseColor(if (on) "#E65100" else "#90A4AE"))
+            // 2026-11-08：选中加粗，与一级导航圆钮的「白字加粗」视觉权重对齐
+            tv.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
             tv.background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(Color.parseColor(if (on) "#1B2430" else "#0E1116"))
-                cornerRadius = dp(10).toFloat()
+                cornerRadius = dp(7).toFloat()
             }
         }
     }
@@ -162,77 +171,218 @@ class AmbushFragment : Fragment() {
         }
     }
 
+    /**
+     * 雷达 TOP10 整页（2026-11-08 用户口径：**完全照抄 ETF 页的构造**）。
+     *
+     * 为什么不再用 `QuantUiKit.controlBar`：那条公共控制条每次「可埋伏 / 刷新 / 持仓成分」
+     * 都会重建整页（col 里三行一起 add），重建的首帧里 `spacer(weight=1)` 还没拿到剩余宽度，
+     * 「刷新」按钮就先停在行中央 → 用户看到的「中间闪一帧」。ETF 页之所以不闪，是因为它
+     * 的控件**在 onCreateView 里一次性建好**，点击只重渲染 `inner` 内容区，从不重建控制条。
+     *
+     * 所以这里逐行照抄 ETF：
+     *  rootScroll(MATCH×MATCH) → column(padding 10/6/10/6) →
+     *  ①行1 仅主板 | 日期 | 🧭板块位置 | spacer | 刷新
+     *  ②标题（雷达专属）
+     *  ③状态行
+     *  ④行2 📊持仓成分 | 🌐可埋伏 | spacer | 🔍搜索
+     *  ⑤搜索行（默认 GONE）
+     *  ⑥inner 内容区（WRAP_CONTENT，只替换这里）
+     * 点击任何控件都只改 `inner`，页面结构永不重建 → 无闪帧。
+     */
     private fun buildTop5View(): View {
         val ctx = requireContext()
-        val scroll = ScrollView(ctx).apply { isFillViewport = true }
-        val col = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(8), dp(10), dp(24))
+        rootScroll = ScrollView(ctx).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
         }
-        scroll.addView(col)
+        val column = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+        }
+        rootScroll.addView(column, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
 
-        // ── ① ETF 风格控制条：仅主板 | 日期 | spacer | 刷新（与 ETF 页第一行一致）──
+        // ── ① 行1：仅主板 | 日期 | 🧭板块位置 | spacer | 刷新（ETF 同款）──
         val ctrl = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(0, 0, 0, dp(6))
         }
-        val mb = Switch(ctx).apply {
+        ctrl.addView(Switch(ctx).apply {
             text = "仅主板"; textSize = 11f; isChecked = onlyMain
-            setOnCheckedChangeListener { _, c ->
-                onlyMain = c
-                statusTv?.let { s -> bodyBox?.let { b -> loadTop5(s, b) } }
-            }
-        }
+            // 深色底：Switch 文字默认深色会看不见 → 统一 #E0E0E0
+            setTextColor(Color.parseColor("#E0E0E0"))
+            setOnCheckedChangeListener { _, c -> onlyMain = c; reloadTop() }
+        })
+        // 2026-11-08 用户报「板块位置胶囊先在『数据时间』那块、过一会又跳到新位置」：
+        // 根因 = 这里初值是 "—"（很窄），loadTop5 完成后被改成「数据 2026-11-07」（变宽），
+        // 同一行里后面的胶囊就被右推 → 表现为「控件自己跑位」。改成**固定宽度**（不随文本变化），
+        // 超出部分省略，行内后续控件的 x 坐标恒定。
         dateTv = TextView(ctx).apply {
             text = "—"; textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                dp(110), LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { leftMargin = dp(8) }
         }
-        ctrl.addView(mb); ctrl.addView(dateTv)
+        ctrl.addView(dateTv)
+        // 2026-11-08 二次：去掉 🧭 图标，关闭态改透明 + 淡边框（用户报「关的时候是黑色的」）
+        ctrl.addView(QuantUiKit.pillToggle(ctx, "板块位置", BoardPosGate.on(ctx), offBg = "clear") { on ->
+            BoardPosGate.setOn(ctx, on)
+            reloadTop()
+        })
         ctrl.addView(View(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
         ctrl.addView(TextView(ctx).apply {
-            text = "刷新"; textSize = 13f; setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
+            text = "刷新"; textSize = 13f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
             setPadding(dp(14), dp(3), dp(14), dp(3)); isClickable = true
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(Color.parseColor("#1565C0")); cornerRadius = dp(8).toFloat()
             }
             setOnClickListener { refreshRadar() }
         })
-        col.addView(ctrl)
+        column.addView(ctrl)
 
         // ── ② 标题 ──
-        val head = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        head.addView(TextView(ctx).apply {
+        column.addView(TextView(ctx).apply {
             text = "📡 雷达 TOP10"
             textSize = 13f; setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor("#FFB74D"))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setPadding(0, 0, 0, dp(2))
         })
-        col.addView(head, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(2) })
 
-        val status = TextView(ctx).apply {
+        // ── ③ 状态行 ──
+        statusTv = TextView(ctx).apply {
             text = "⏳ 聚合中（抄底 × ETF持仓 × 高息 × ETF低吸 + 趋势加分）…"
             textSize = 10.5f; setTextColor(Color.parseColor("#90A4AE"))
             setPadding(0, 0, 0, dp(6))
         }
-        col.addView(status)
-        val body = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(body)
-        statusTv = status
-        bodyBox = body
-        loadTop5(status, body)
-        // ── ③ PC 推送精选（统一 19 列，item 2 2026-11-08）──
-        addPcPushSection(col)
-        return scroll
+        column.addView(statusTv)
+
+        // ── ④ 行2：📊持仓成分 | 🌐可埋伏 | spacer | 🔍搜索 ──
+        val tabRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(6))
+        }
+        tabViews = listOf(
+            makeTab(ctx, "📊持仓成分") { holdOnly = true; updateTabHighlight(); hideSearch(); reloadTop() },
+            makeTab(ctx, "🌐可埋伏") { holdOnly = false; updateTabHighlight(); hideSearch(); reloadTop() }
+        )
+        tabViews.forEachIndexed { i, tv ->
+            tv.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { if (i > 0) leftMargin = dp(6) }
+            tabRow.addView(tv)
+        }
+        tabRow.addView(View(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        tabRow.addView(TextView(ctx).apply {
+            text = "🔍搜索"; textSize = 12f; gravity = Gravity.CENTER
+            setPadding(dp(10), dp(6), dp(10), dp(6)); setTextColor(Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#37474F")); cornerRadius = dp(14).toFloat()
+            }
+            isClickable = true
+            setOnClickListener { toggleSearch() }
+        })
+        column.addView(tabRow)
+        updateTabHighlight()
+
+        // ── ⑤ 搜索行（默认隐藏；**必须走共享构件 wrapSearchBar**，禁止各页手搓）──
+        searchEt = QuantUiKit.searchEditText(ctx, "代码/名称/拼音 · 模糊搜索")
+        searchBar = QuantUiKit.wrapSearchBar(
+            ctx,
+            searchEt,
+            onSubmit = { q -> searchQuery = q; reloadTop() },
+            onTextChanged = { q -> searchQuery = q; reloadTop() }
+        )
+        column.addView(searchBar)
+
+        // ── ⑥ 内容区（雷达表；只替换这里，页面结构不动 → 无闪帧）──
+        inner = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(inner, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        bodyBox = inner
+
+        // ── ⑦ PC 推送精选（统一 19 列，item 2 2026-11-08）──
+        addPcPushSection(column)
+
+        loadTop5(statusTv!!, inner)
+        installSelfHeal()
+        return rootScroll
+    }
+
+    // ══════════════════════ ETF 同款小件（tab / 搜索 / 横滑 / 自愈） ══════════════════════
+
+    private fun makeTab(ctx: android.content.Context, label: String, onClick: () -> Unit): TextView =
+        TextView(ctx).apply {
+            text = label; textSize = 12f; gravity = Gravity.CENTER
+            setPadding(dp(10), dp(6), dp(10), dp(6)); isClickable = true
+            setOnClickListener { onClick() }
+        }
+
+    private fun updateTabHighlight() {
+        tabViews.forEachIndexed { i, tv ->
+            val on = (i == 0) == holdOnly
+            tv.setTextColor(if (on) Color.WHITE else Color.parseColor("#90A4AE"))
+            tv.background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor(if (on) "#1565C0" else "#37474F"))
+                cornerRadius = dp(14).toFloat()
+            }
+        }
+    }
+
+    private fun toggleSearch() {
+        val show = searchBar.visibility != View.VISIBLE
+        searchBar.visibility = if (show) View.VISIBLE else View.GONE
+        if (show) {
+            searchEt.requestFocus()
+        } else {
+            searchEt.setText("")
+            searchQuery = ""
+            reloadTop()
+        }
+    }
+
+    private fun hideSearch() {
+        searchBar.visibility = View.GONE
+    }
+
+    private fun submitSearch() {
+        searchQuery = searchEt.text?.toString()?.trim() ?: ""
+        reloadTop()
+    }
+
+    /** 表体横滑容器（表头与数据行同宽，一起左右拖动）——ETF 页同款。 */
+    private fun hscroll(tbl: LinearLayout): HorizontalScrollView =
+        HorizontalScrollView(requireContext()).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(tbl, ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+        }
+
+    /** 自愈：整页被宿主压塌（<200px）时强制容器 MATCH_PARENT 并重排 —— ETF 页同款。 */
+    private fun installSelfHeal() {
+        rootScroll.post {
+            if (!isAdded) return@post
+            if (rootScroll.height >= 200) return@post
+            val p = rootScroll.parent as? View ?: return@post
+            android.util.Log.w("Ambush", "自愈触发: root.h=${rootScroll.height} 容器=${p.javaClass.simpleName}.h=${p.height}")
+            val lp = p.layoutParams ?: ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            lp.width = ViewGroup.LayoutParams.MATCH_PARENT
+            lp.height = ViewGroup.LayoutParams.MATCH_PARENT
+            p.layoutParams = lp
+            (p.parent as? ViewGroup)?.requestLayout()
+            rootScroll.requestLayout()
+        }
     }
 
     /**
@@ -332,8 +482,28 @@ class AmbushFragment : Fragment() {
     private var statusTv: TextView? = null
     private var bodyBox: LinearLayout? = null
     private var dateTv: TextView? = null
+
+    // 2026-11-08：ETF 同款结构件（控制条在 buildTop5View 里只建一次，点击只重渲染 inner）
+    private lateinit var rootScroll: ScrollView
+    private lateinit var inner: LinearLayout
+    private lateinit var searchBar: LinearLayout
+    private lateinit var searchEt: EditText
     /** 雷达默认显示全部候选（含创业板/科创板）；与 ETF 页不同，雷达要覆盖所有埋伏候选。 */
     private var onlyMain = false
+    /** 2026-11-08：与 ETF 页口径对齐的两个展示过滤（只影响展示，不改打分/聚合口径）。 */
+    private var holdOnly = false                  // 📊持仓成分（只看实仓票）
+    private var searchQuery = ""                  // 🔍搜索（代码/名称包含匹配）
+    private var lastRows: List<AmbushRank.Row> = emptyList()
+
+    private fun bare(c: String): String =
+        c.removePrefix("sh").removePrefix("sz").removePrefix("bj")
+
+    /** 用当前过滤条件重渲染（不重新聚合，避免每次点开关都重算）。 */
+    private fun reloadTop() {
+        val s = statusTv ?: return
+        val b = bodyBox ?: return
+        loadTop5(s, b)
+    }
 
     /**
      * 本机自算 TOP10（AmbushRank，与 PC `_ambush_rank.py` 同口径）；无候选时回落到 PC 下发的名单。
@@ -343,8 +513,10 @@ class AmbushFragment : Fragment() {
      * ① 每路输入的日期/时间 ② "重算≠刷新数据，刷新去对应页" 直接写在状态行里。
      */
     private fun loadTop5(status: TextView, body: LinearLayout) {
-        status.text = "⏳ 聚合中（抄底 × ETF持仓 × 高息 × ETF低吸 + 趋势加分）…"
-        body.removeAllViews()          // 立刻清空，避免让人以为"没反应"
+        // 2026-11-08：**不再先清空表格**（清了会「表消失→表出现」闪一下）。
+        // 只在状态行加「聚合中…」提示，旧表原样留在屏幕上，新结果到了再整体替换。
+        status.text = "⏳ 聚合中（抄底 × ETF持仓 × 高息 × ETF低吸 + 趋势加分）…" +
+            if (body.childCount > 0) "（下方为上次结果）" else ""
         viewLifecycleOwner.lifecycleScope.launch {
             val rows = try {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -355,24 +527,57 @@ class AmbushFragment : Fragment() {
                 emptyList()
             }
             if (!isAdded) return@launch
-            dateTv?.text = dataDateText()
+            dateTv?.text = "数据 " + dataDateText()
             body.removeAllViews()
-            val shown = if (onlyMain) rows.filter { isMainBoard(it.code) } else rows
+            lastRows = rows
             if (rows.isEmpty()) {
                 val pc = readPcTop5()
                 if (pc.isNotEmpty()) {
                     status.text = "本地暂无候选，显示 PC 下发的名单（远程 → 下载 → 雷达TOP10）"
-                    renderRows(body, pc)
+                    renderRows(body, applyFilters(pc))
                 } else {
                     status.text = "本地暂无候选：先点「刷新」更新各路数据源，或在「抄底/高息」页刷新一次\n" + inputsAgeText()
                 }
                 return@launch
             }
-            status.text = "聚合 · ${rows.size} 只（仅主板 $onlyMain 显示 ${shown.size} 只）· 多路共振加权 + 趋势加分（与 PC _ambush_rank 同口径）" +
+            val shown = applyFilters(rows)
+            val fnote = buildString {
+                if (holdOnly) append(" · 持仓成分")
+                if (searchQuery.isNotBlank()) append(" · 搜索\"$searchQuery\"")
+            }
+            val gHint = BoardPosGate.statusHint(requireContext())
+            status.text = "聚合 · ${rows.size} 只（仅主板 $onlyMain$fnote 显示 ${shown.size} 只）" +
+                "· 多路共振加权 + 趋势加分（与 PC _ambush_rank 同口径）" +
+                (if (gHint.isNotBlank()) "\n" + gHint else "") +
                 "\n" + inputsAgeText() +
                 "\n（点「刷新」= 先更新各路数据源再重新聚合重算）"
             renderRows(body, shown)
         }
+    }
+
+    /**
+     * 2026-11-08：雷达 TOP10 的展示过滤（与 ETF 页同口径：仅主板 / 持仓成分 / 搜索）。
+     * **只过滤展示，不改聚合打分**——避免「过滤后分数变了」的误读。
+     */
+    private suspend fun applyFilters(rows: List<AmbushRank.Row>): List<AmbushRank.Row> {
+        var list = if (onlyMain) rows.filter { isMainBoard(it.code) } else rows
+        if (holdOnly) {
+            val hc = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    com.chin.stockanalysis.stock.database.StockDatabase
+                        .getInstance(requireContext().applicationContext)
+                        .realPositionDao().getAllActive().map { bare(it.stockCode) }.toSet()
+                }.getOrDefault(emptySet<String>())
+            }
+            list = list.filter { hc.contains(bare(it.code)) }
+        }
+        if (searchQuery.isNotBlank()) {
+            val q = searchQuery.trim()
+            list = list.filter { it.code.contains(q, true) || it.name.contains(q, true) }
+        }
+        // 2026-11-08：🧭板块位置（开启时按 分×系数 降序稳定重排，一票不删）
+        list = BoardPosGate.order(requireContext(), list, { it.code }, { it.score })
+        return list
     }
 
     /**
@@ -383,8 +588,8 @@ class AmbushFragment : Fragment() {
     private fun refreshRadar() {
         val s = statusTv ?: return
         val b = bodyBox ?: return
-        s.text = "🔄 刷新各路数据源（高息本机扫描 + 抄底缓存 + ETF持仓）…"
-        b.removeAllViews()
+        s.text = "🔄 刷新各路数据源（高息本机扫描 + 抄底缓存 + ETF持仓）…" +
+            if (b.childCount > 0) "（下方为上次结果）" else ""
         viewLifecycleOwner.lifecycleScope.launch {
             val ctx = requireContext()
             val msgs = mutableListOf<String>()
@@ -461,44 +666,109 @@ class AmbushFragment : Fragment() {
             com.chin.stockanalysis.strategy.topology.nodes.EtfHoldingsStore.load(ctx) != null
         }.getOrDefault(false)
 
+    /**
+     * 雷达 TOP10 表格（2026-11-08：**ETF 页表格同款**——一张深色卡片 + 横向可滑的固定列宽表，
+     * 不再是「每只票一张卡片」）。列按雷达需要：名称｜代码｜现价｜埋伏分｜趋势｜买区｜依据(含连板提示)。
+     *
+     * 🧭板块位置开启时：名称后加档位标记，且「依据」列前缀档位说明（与其它页统一口径）。
+     */
     private fun renderRows(body: LinearLayout, rows: List<AmbushRank.Row>) {
         val ctx = requireContext()
-        rows.forEachIndexed { i, r ->
-            val card = LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(8), dp(6), dp(8), dp(6))
-                setBackgroundColor(Color.parseColor("#141C26"))
-            }
-            card.addView(TextView(ctx).apply {
-                text = "%d. %s（%s）  埋伏分 %.0f".format(i + 1, r.name, r.code, r.score)
-                textSize = 12f; setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor("#E0E0E0"))
+        body.removeAllViews()
+        if (rows.isEmpty()) {
+            body.addView(TextView(ctx).apply {
+                text = "（当前过滤条件下 0 只）"; textSize = 10.5f
+                setTextColor(Color.parseColor("#90A4AE")); setPadding(0, dp(8), 0, dp(8))
             })
-            if (r.reason.isNotBlank()) card.addView(TextView(ctx).apply {
-                text = r.reason; textSize = 10.5f
-                setTextColor(Color.parseColor("#90A4AE")); setPadding(0, dp(2), 0, 0)
-            })
-            if (r.price > 0) card.addView(TextView(ctx).apply {
-                text = "现价 %.2f · 参考买区 %s".format(r.price, r.zone)
-                textSize = 10.5f; setTextColor(Color.parseColor("#4DB6AC"))
-                setPadding(0, dp(2), 0, 0)
-            })
-            // #5（2026-11-05）趋势加分：均线多头 12 / 均线向上 8 / 站上MA20 5（只加不扣，PC 同口径）
-            if (r.trendBonus > 0) card.addView(TextView(ctx).apply {
-                text = "📈 趋势 +%.0f · %s".format(r.trendBonus, r.trendLabel)
-                textSize = 10.5f; setTextColor(Color.parseColor("#69F0AE"))
-                setPadding(0, dp(2), 0, 0)
-            })
-            // §37 A 软标注：连板提示（N=2 ⚠ 不新开仓 / N≥4 ⛔ 禁入），只展示不改打分。
-            if (r.limitHint.isNotBlank()) card.addView(TextView(ctx).apply {
-                text = r.limitHint
-                textSize = 10.5f; setTextColor(Color.parseColor("#FFB74D"))
-                setPadding(0, dp(2), 0, 0)
-            })
-            body.addView(card, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(6) })
+            return
         }
+        val gateOn = BoardPosGate.on(ctx)
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setBackgroundColor(Color.parseColor("#0E1116"))
+        }
+        card.addView(TextView(ctx).apply {
+            text = "TOP ${rows.size} · 多路共振加权 + 趋势加分" +
+                (if (gateOn) " · 板块位置已加减分" else "")
+            textSize = 12f; setTextColor(Color.parseColor("#FFB74D")); setPadding(0, 0, 0, dp(4))
+        })
+        val tbl = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        tbl.addView(
+            radarRow(ctx, "名称", "代码", "现价", "埋伏分", "趋势", "买区", "依据", header = true)
+        )
+        rows.forEachIndexed { i, r ->
+            val tag = if (gateOn) BoardPosGate.tagOf(ctx, r.code) else ""
+            val why = buildString {
+                if (gateOn) {
+                    val gd = BoardPosGate.describe(ctx, r.code)
+                    if (gd.isNotBlank()) append(gd).append(" · ")
+                }
+                if (r.limitHint.isNotBlank()) append(r.limitHint).append(" · ")
+                if (r.reason.isNotBlank()) append(r.reason)
+                if (isBlank()) append("—")
+            }
+            tbl.addView(
+                radarRow(
+                    ctx,
+                    "%d.%s%s".format(i + 1, r.name, tag),
+                    r.code,
+                    if (r.price > 0) "%.2f".format(r.price) else "—",
+                    "%.0f".format(r.score),
+                    if (r.trendBonus > 0) "+%.0f %s".format(r.trendBonus, r.trendLabel) else "—",
+                    r.zone.ifBlank { "—" },
+                    why,
+                    header = false,
+                    score = r.score
+                )
+            )
+        }
+        card.addView(hscroll(tbl))
+        body.addView(card, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(8) })
+    }
+
+    /** ETF 页 etfRow 同款：固定 dp 列宽（表头与数据行对齐），超宽由外层 [hscroll] 横滑。 */
+    private fun radarRow(
+        ctx: android.content.Context,
+        c1: String, c2: String, c3: String, c4: String, c5: String, c6: String, c7: String,
+        header: Boolean,
+        score: Double = 0.0
+    ): LinearLayout {
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        fun cell(t: String, w: Int, gravity: Int): TextView = TextView(ctx).apply {
+            text = t; textSize = 10f; this.gravity = gravity; maxLines = 1
+            setEllipsize(android.text.TextUtils.TruncateAt.END)
+            setPadding(dp(3), dp(2), dp(3), dp(2))
+            layoutParams = LinearLayout.LayoutParams(dp(w), LinearLayout.LayoutParams.WRAP_CONTENT)
+        }
+        val v1 = cell(c1, 104, Gravity.START)
+        val v2 = cell(c2, 54, Gravity.START)
+        val v3 = cell(c3, 52, Gravity.END)
+        val v4 = cell(c4, 50, Gravity.END)
+        val v5 = cell(c5, 78, Gravity.START)
+        val v6 = cell(c6, 70, Gravity.END)
+        val v7 = cell(c7, 150, Gravity.START)
+        if (header) {
+            listOf(v1, v2, v3, v4, v5, v6, v7).forEach {
+                it.setTextColor(Color.parseColor("#90A4AE"))
+            }
+        } else {
+            v1.setTextColor(Color.parseColor("#E0E0E0"))
+            v2.setTextColor(Color.parseColor("#B0BEC5"))
+            v3.setTextColor(Color.parseColor("#B0BEC5"))
+            v4.setTextColor(
+                if (score >= 80) Color.parseColor("#FF7043")
+                else if (score >= 70) Color.parseColor("#FFB74D")
+                else Color.parseColor("#90A4AE")
+            )
+            v5.setTextColor(Color.parseColor("#69F0AE"))
+            v6.setTextColor(Color.parseColor("#4DD0E1"))
+            v7.setTextColor(Color.parseColor("#90A4AE"))
+        }
+        listOf(v1, v2, v3, v4, v5, v6, v7).forEach { row.addView(it) }
+        return row
     }
 
     /** PC 下发兜底：远程 → 下载 → 雷达TOP10（PC `_ambush_rank.py --save --upload`）。 */

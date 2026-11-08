@@ -109,32 +109,29 @@ class StrategyListFragment : Fragment() {
             setBackgroundColor(Color.parseColor("#F5F6FA"))
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
         }
-        // 2026-11-08：**不再用 Material TabLayout**（高度 48dp，两个页签占掉一大条）。
-        // 改成与「雷达」二级页签同款：11sp 纯文字 + 8/4dp 内边距，行高约 30dp。
+        // 2026-11-08（用户需求）：**不再用 Material TabLayout**（高度 48dp，两个页签占掉一大条）。
+        // 2026-11-08 二次（用户需求「略/经验笔记字体太小」）：改成与工作台顶部一级导航
+        // （选股 / 持仓 / 回测 …）**完全同规格**——高度 dp(32)、等分屏宽(weight=1)、textSize=10f、
+        // 选中实心主题色 + 白字加粗，未选中浅灰底 + 灰字；不再插 "|" 分隔符（等分后无需）。
         val tabRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(Color.WHITE)
-            setPadding(dp(6), dp(4), dp(6), dp(4))
+            setPadding(dp(6), dp(3), dp(6), dp(3))
         }
         val labels = listOf("策略", "经验笔记")
         val tabViews = labels.map { label ->
             TextView(ctx).apply {
                 text = label
-                textSize = 11f
-                setPadding(dp(8), dp(4), dp(8), dp(4))
+                textSize = 10f
+                gravity = Gravity.CENTER
                 isClickable = true
             }
         }
-        tabViews.forEachIndexed { i, tv ->
-            tabRow.addView(tv)
-            if (i < tabViews.size - 1) {
-                tabRow.addView(TextView(ctx).apply {
-                    text = "|"; textSize = 11f
-                    setTextColor(Color.parseColor("#D0D7DE"))
-                    setPadding(dp(2), 0, dp(2), 0)
-                })
-            }
+        tabViews.forEach { tv ->
+            tabRow.addView(tv, LinearLayout.LayoutParams(0, dp(32), 1f).apply {
+                leftMargin = dp(1); rightMargin = dp(1)
+            })
         }
         root.addView(tabRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
@@ -152,8 +149,15 @@ class StrategyListFragment : Fragment() {
 
         fun select(i: Int) {
             tabViews.forEachIndexed { idx, tv ->
-                tv.setTextColor(Color.parseColor(if (idx == i) "#E65100" else "#999999"))
-                tv.setTypeface(null, if (idx == i) Typeface.BOLD else Typeface.NORMAL)
+                val on = idx == i
+                // 与一级导航圆钮同款实心块：选中 = #E65100 底 + 白字加粗；未选中 = 浅灰底 + 灰字
+                tv.background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                    cornerRadius = dp(7).toFloat()
+                    setColor(Color.parseColor(if (on) "#E65100" else "#F1F3F5"))
+                }
+                tv.setTextColor(if (on) Color.WHITE else Color.parseColor("#607D8B"))
+                tv.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
             }
             val showNotes = i == 1
             notes.visibility = if (showNotes) View.VISIBLE else View.GONE

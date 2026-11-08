@@ -102,6 +102,8 @@ class DipPageFragment : Fragment() {
         }
         ctrl.addView(android.widget.Switch(ctx).apply {
             text = "仅主板"; textSize = 11f; isChecked = dipOnlyMain
+            // 2026-11-08：深色底（#0E1116）上 Switch 文字必须浅色，否则黑底黑字看不见
+            setTextColor(Color.parseColor("#E0E0E0"))
             setOnCheckedChangeListener { _, c -> dipOnlyMain = c; renderDipRight() }
         })
         dateTv = TextView(ctx).apply {
@@ -111,6 +113,15 @@ class DipPageFragment : Fragment() {
             ).apply { leftMargin = dp(8) }
         }
         ctrl.addView(dateTv)
+        // 2026-11-08：板块位置胶囊（默认关；开=列表按板块位置加减分重排 + 名称后加档位标记）
+        // 2026-11-08 二次：去掉 🧭 图标，关闭态改透明 + 淡边框
+        ctrl.addView(QuantUiKit.pillToggle(
+            ctx, "板块位置", com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx),
+            offBg = "clear"
+        ) { on ->
+            com.chin.stockanalysis.strategy.gate.BoardPosGate.setOn(ctx, on)
+            renderDipRight()
+        })
         ctrl.addView(View(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
@@ -590,8 +601,10 @@ class DipPageFragment : Fragment() {
                 // 2026-11-05：状态行写清「来源 / 只数 / 本机缺日线几只」，避免只看表格以为算法没跑
                 val synth = if (dipSynthCount > 0) "（其中 $dipSynthCount 只本机无日线，区间显示 —）" else ""
                 // 2026-11-08：不再显示「PC 收盘缓存 …」，雷达全部本机自算
+                val gHint = com.chin.stockanalysis.strategy.gate.BoardPosGate.statusHint(requireContext())
                 statusTv.text = dc.note() +
-                    "\n本机扫描（全样本 $poolSize 只）：命中 ${list.size} 只$synth（连跌≥5 / 超跌 / 短线连跌）· 短线反弹持≤3日"
+                    "\n本机扫描（全样本 $poolSize 只）：命中 ${list.size} 只$synth（连跌≥5 / 超跌 / 短线连跌）· 短线反弹持≤3日" +
+                    (if (gHint.isNotBlank()) "\n$gHint" else "")
                 dipAllRows = rows
                 dipLaunchPicks = launchPicks
                 dipScanFinished = true
@@ -758,13 +771,15 @@ class DipPageFragment : Fragment() {
             return
         }
         // 2026-11-01：与 ETF 页统一 —— 仅主板 / 持仓成分 / 搜索词，全部只过滤展示，不改扫描口径
-        val base = com.chin.stockanalysis.util.FuzzySearch.rank(
+        var base = com.chin.stockanalysis.util.FuzzySearch.rank(
             dipQuery,
             dipAllRows.values.filter { r ->
                 (!dipOnlyMain || isDipMainBoard(r.code)) &&
                     (!dipHoldOnly || dipHoldCodes.contains(r.code))
             }
         ) { listOf(it.code, it.name) }
+        // 2026-11-08：🧭板块位置（开时按档位系数降序稳定重排；抄底行没有分数，故只按系数，一票不删）
+        base = com.chin.stockanalysis.strategy.gate.BoardPosGate.order(requireContext(), base, { it.code })
         // 「主力启动」同样受 仅主板 / 持仓成分 / 搜索 过滤（先算好，供下面判断"是否全被过滤掉"）
         val launchAll = com.chin.stockanalysis.util.FuzzySearch.rank(
             dipQuery,
@@ -873,16 +888,22 @@ class DipPageFragment : Fragment() {
             Gravity.END, Gravity.END, Gravity.END, Gravity.END, Gravity.END, Gravity.START, Gravity.END
         )
         val t = QuantUiKit.table(ctx, p, cols, widths, card)
-        rows.sortedWith(compareByDescending<DipRow> { it.sources.size }.thenByDescending { it.drop })
+        // 2026-11-08：🧭板块位置开启时，保留上层已按系数排好的顺序（不再按来源数/跌幅覆盖），
+        //   并在名称后加 🧭 标记（中位/高位票）。
+        val gateOn = com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx)
+        (if (gateOn) rows.toList()
+         else rows.sortedWith(compareByDescending<DipRow> { it.sources.size }.thenByDescending { it.drop }))
             .forEach { r ->
                 val ft = focusTag(r.name, r.sectors)
+                val gateTag = if (gateOn)
+                    com.chin.stockanalysis.strategy.gate.BoardPosGate.tagOf(ctx, r.code) else ""
                 val adjHL = if (r.high52Adj != null && r.low52Adj != null)
                     "%.2f/%.2f".format(r.high52Adj, r.low52Adj) else "—"
                 t.addView(
                     QuantUiKit.row(
                         ctx, p,
                         listOf(
-                            (if (ft != null) "★" else "") + r.name,
+                            (if (ft != null) "★" else "") + r.name + gateTag,
                             r.code,
                             r.sources.joinToString("+").ifBlank { "—" },
                             if (r.streak > 0) r.streak.toString() else "—",

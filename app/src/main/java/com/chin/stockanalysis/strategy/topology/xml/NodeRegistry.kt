@@ -541,6 +541,28 @@ object NodeRegistry {
                 hardFilter = (config["hardFilter"] ?: "true").lowercase() !in listOf("0", "false", "no", "off")
             )
         }
+        // 板块位置闸（2026-11-08）：PC `smalltools/_board_pos_gate.py` 的 APK 镜像。
+        // mode 默认 report（只记命中量）；切 bonus = 低位+8 / 中位−4 / 高位−12 的独立因子加减分，
+        // 只改排序不删票（coef 乘系数为旧口径，仅对照）。
+        register("board_pos_gate") { _, config ->
+            BoardPosGateNode(
+                mode = config["mode"] ?: "report",
+                sourceNode = config["sourceNode"] ?: "n_pool"
+            )
+        }
+        // 绿盘强势筛选（2026-11-08）：PC `_green_strong_screen` 的 APK 镜像；
+        // config 必须显式逐个透传，否则 XML 参数在 APK 静默失效。
+        register("green_strong_screen") { _, config ->
+            GreenStrongScreenNode(
+                sourceNode = config["sourceNode"] ?: "n_pool",
+                maxChg = config["maxChg"]?.toDoubleOrNull() ?: 0.5,
+                maTol = config["maTol"]?.toDoubleOrNull() ?: 0.98,
+                requireMa60Up = (config["requireMa60Up"] ?: "true").lowercase() !in listOf("0", "false", "no", "off"),
+                requireFundamental = (config["requireFundamental"] ?: "false").lowercase() in listOf("1", "true", "yes", "on"),
+                bonus = config["bonus"]?.toDoubleOrNull() ?: 0.0,
+                dropUnhit = (config["dropUnhit"] ?: "false").lowercase() in listOf("1", "true", "yes", "on")
+            )
+        }
         register("generate_orders") { ctx, config ->
             val maxH = config["maxHoldings"]?.toIntOrNull() ?: 5
             val orderType = config["orderType"] ?: "MidTermQuant"

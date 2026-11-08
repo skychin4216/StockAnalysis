@@ -22,6 +22,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.chin.stockanalysis.stock.data.StockDataSourceFactory
 import com.chin.stockanalysis.strategy.topology.nodes.EtfHoldingsStore
+import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
 import com.chin.stockanalysis.ui.MainActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -109,6 +110,9 @@ class EtfHoldingsFragment : Fragment() {
         }
         val mb = Switch(ctx).apply {
             text = "仅主板"; textSize = 11f; isChecked = onlyMain
+            // 2026-11-08 用户报「黑底上『仅主板』看不到」：Switch 文字在 DayNight 主题下默认深色，
+            // 必须显式给浅色（深色页统一 #E0E0E0）。
+            setTextColor(Color.parseColor("#E0E0E0"))
             setOnCheckedChangeListener { _, c -> onlyMain = c; renderContent() }
         }
         dateTv = TextView(ctx).apply {
@@ -118,6 +122,15 @@ class EtfHoldingsFragment : Fragment() {
             ).apply { leftMargin = dp(8) }
         }
         ctrl.addView(mb); ctrl.addView(dateTv)
+        // 2026-11-08：板块位置胶囊（默认关；开=成分股按板块位置重排 + 名称后加档位标记）
+        // 2026-11-08 二次：去掉 🧭 图标，关闭态改透明 + 淡边框
+        ctrl.addView(QuantUiKit.pillToggle(
+            ctx, "板块位置", com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx),
+            offBg = "clear"
+        ) { on ->
+            com.chin.stockanalysis.strategy.gate.BoardPosGate.setOn(ctx, on)
+            renderContent()
+        })
         ctrl.addView(View(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
@@ -414,7 +427,10 @@ class EtfHoldingsFragment : Fragment() {
             }
             if (rows.isEmpty()) continue
             anyShown = true
-            container.addView(fundCard(name, code, theme, rows))
+            // 2026-11-08：🧭板块位置开启时按档位系数稳定重排（一票不删）
+            val ordered = com.chin.stockanalysis.strategy.gate.BoardPosGate
+                .order(requireContext(), rows, { it.code })
+            container.addView(fundCard(name, code, theme, ordered))
         }
         if (!anyShown) {
             container.addView(hint(if (tabMode == 1) "「可埋伏」暂无候选（切换回「持仓成分」查看全部）" else "无数据"))
@@ -440,6 +456,8 @@ class EtfHoldingsFragment : Fragment() {
         // 2026-10-29：整张表放进横滑容器（表头与数据行同宽，一起左右滑动）
         val tbl = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         tbl.addView(etfRow(ctx, "股票", "现价", "占比%", "操作", "建议", header = true))
+        // 2026-11-08：🧭板块位置开启时给成分股名称加 🧭 标记（中位/高位票），不改列宽
+        val gateOn = com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx)
         for (r in rows) {
             val ratioTxt = if (r.ratio.isNaN()) "—" else "%.2f".format(r.ratio)
             val chgTxt = buildString {
@@ -451,9 +469,11 @@ class EtfHoldingsFragment : Fragment() {
             // 2026-11-05：港股(00700)/美股(PDD) 没有腾讯 A 股行情，直接标市场名，
             // 否则这两个格永远是空/“—”，看着像 bug（_etf_holdings.json 里这类共 10 只）。
             val isA = bare.length == 6 && bare.all { it.isDigit() }
+            val gateTag = if (gateOn)
+                com.chin.stockanalysis.strategy.gate.BoardPosGate.tagOf(ctx, r.code) else ""
             tbl.addView(
                 etfRow(
-                    ctx, "${r.name}(${r.code})", if (isA) "—" else nonAShareLabel(bare),
+                    ctx, "${r.name}$gateTag(${r.code})", if (isA) "—" else nonAShareLabel(bare),
                     ratioTxt, chgTxt, r.sugg,
                     header = false, priceKey = if (isA) bare else null
                 )

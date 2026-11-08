@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  板块位置闸（2026-11-08）
+  算法单一事实源：smalltools/_board_pos_gate.py（PC）/ strategy/gate/BoardPosGate.kt（APK 镜像）
+  数据：data/_board_pos_map.json（由 _sector_flow_strength.py 的 export 参数产出；
+        APK 侧走 COS 键 board_pos_map.json，落 filesDir/board_pos_map.json）
+
+  mode：
+    report  默认。只把「低/中/高位命中量」写进 notes/日志，输出原样透传（选股链就是这一档）
+    bonus   独立因子加减分：低位 +8 / 中位 −4 / 高位 −12，按新分重排，一票不删（推荐口径）
+    coef    中位 ×0.85 / 高位 ×0.70（旧口径，保留对照）
+    veto    硬剔，仅为与 PC 对照实验保留，默认不启用
+    off     完全跳过
+
+  用户 2026-11-08 定稿口径：
+    · 不做硬剔 —— pos120>0.5 档 fwd20 亏损率 70~83%，但硬剔会把整轮候选砍掉一半，
+      而 d5_gate / 趋势拦截这类硬闸在历史上多次误杀好票；
+    · **「在个股排序上乘一个窄幅系数，本身不是有效手段」** → 选股链继续 report，
+      要真用板块位置就把它当独立因子加减分（bonus），或者做板块层的轮次闸门；
+    · 股池（APK 备选池）开关打开时直接筛掉高位（pos120>0.50），见 BoardPosGate.filterOutHigh。
+  -->
+<DagPipeline id="board_pos_gate_dag" name="板块位置闸" period="all">
+  <NodeList>
+    <Node id="n_pool" name="股票池" module="stock_pool"/>
+    <Node id="n_board_pos" name="板块位置闸" module="board_pos_gate">
+      <config>
+        <param name="sourceNode" value="n_pool"/>
+        <param name="mode" value="report"/>
+      </config>
+    </Node>
+  </NodeList>
+  <Links>
+    <Link>
+      <SourceNodeId>n_pool</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_board_pos</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+  </Links>
+</DagPipeline>

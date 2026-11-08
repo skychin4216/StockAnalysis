@@ -166,16 +166,31 @@ abstract class QuantFragmentBase : Fragment() {
     protected var lastPickStocks: List<Triple<String, String, Int>> = emptyList()
 
     /** 2026-09-26：把本周期 / ETF 选股结果转成模拟精选候选（按选股得分排序） */
-    protected fun getLastPickCandidates(): List<SimulatedPickEngine.SimCandidate> =
-        lastPickStocks.map { (code, name, score) ->
+    protected fun getLastPickCandidates(): List<SimulatedPickEngine.SimCandidate> {
+        val base = lastPickStocks.map { (code, name, score) ->
             SimulatedPickEngine.SimCandidate(code = code, name = name, score = score)
         }
+        if (base.isNotEmpty()) return base
+        // 2026-11-08 用户需求（基金）：基金链 etf_five_condition 没有 generate_orders 节点时
+        // selectedStocks 可能为空，只有「技术假设」表（PickTechRow）有票 → 用它兜底，
+        // 否则 refine 拿到空候选就直接 return，基金永远建不了仓。
+        return lastPickTechRows
+            .distinctBy { it.code }
+            .map { SimulatedPickEngine.SimCandidate(code = it.code, name = it.name, score = 60) }
+    }
     /**
      * 最近一次选股的「技术假设」11 列表数据（与工作台·ETF 页共用同一公共组件 [PickTechTable]）。
      * Pipeline 完成后取 [OrderGenerationResult.pickTechRows]；重启 App 后从 user_watchlist 恢复
      * 选股时按 DB 日K重建（见 refreshPositions），保证结果区常驻可见且口径与 ETF 页一致。
      */
     protected var lastPickTechRows: List<PickTechRow> = emptyList()
+
+    /**
+     * 2026-11-08 用户需求：结果区「信号巡诊」数据 —— 该周期窗口内选到的票 + 入选后实际走势。
+     * 短线 10 个交易日 / 中线 1~6 个月 / 长线 6~24 个月 / 基金 20 个交易日。
+     */
+    protected var lastReviewRows: List<PickSignalReview.Row> = emptyList()
+    protected var lastReviewWindow: Pair<Int, String> = 10 to "近 10 个交易日"
     /** 执行日志面板顶部的「选股结果」摘要卡（标题 + 仅买入订单生成的股票），null 表示未生成 */
     private var pickResultCard: LinearLayout? = null
     /** 选股中的股票代码集合（从持仓区排除，避免重叠） */
@@ -1499,15 +1514,21 @@ abstract class QuantFragmentBase : Fragment() {
                     if (!isAdded) return@withContext
                     android.util.Log.i("QuantFragmentBase", "Pipeline 完成: selectedStocks=${r.selectedStocks.size} 只")
                     lastPickStocks = r.selectedStocks
+                    // 结果区数据先落地（refine 的候选兜底会读它，基金链 selectedStocks 可能为空）
+                    lastPickTechRows = r.pickTechRows
                     // 2026-09-26：APK 选股完成 → 自动精炼写入「apk 精选」(main) 账户
                     // （三周期 + ETF全行业 + ETF top10 的并集，按得分取前 3 / 最多 5 日 / 同票不重复）
                     try {
                         val cands = getLastPickCandidates()
                         if (cands.isNotEmpty()) {
-                            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-                                // 周期/账户隔离：落到当前 fragment 的 accountId（周期页=ShortTermQuant 等；
+                            // 周期/账户隔离：落到当前 fragment 的 accountId（周期页=ShortTermQuant 等；
                             // 空则回退 main，保持 ETF/埋伏等旧行为）。三周期各自的模拟买入不再混入持仓 tab。
-                            SimulatedPickEngine.refine(requireContext(), accountId.ifEmpty { "main" }, "apk", cands)
+                            //
+                            // 2026-11-08 用户需求（基金）：这里原来是 fire-and-forget 的 IO 协程，
+                            // 而下面 1542 行**立刻** refreshPositions() 读库 → 写库还没落地，
+                            // 账户区（基金量化持仓）就渲染成空表。改成同步等待，写完再刷 UI。
+                            withContext(Dispatchers.IO) {
+                                SimulatedPickEngine.refine(ctx, accountId.ifEmpty { "main" }, "apk", cands)
                             }
                         }
                     } catch (e: Exception) {
@@ -5602,6 +5623,11 @@ abstract class QuantFragmentBase : Fragment() {
                     }
                 }
 
+                // 2026-11-08 用户需求（基金）：账户型持仓（real_positions）每轮都要重新出表。
+                // 过去 loadAccountRows 只在「拟合」分支里被调用过一次 → 基金选股写进
+                // real_positions(FundQuant) 后，「基金量化持仓」仍然恒为空表。
+                accountRows = try { loadAccountRows(db) } catch (_: Exception) { emptyList() }
+
                 // ── 数据哈希比对：未变化则跳过重新渲染 ──
                 val currentHash = computeDataHash(rawOrders, lastPickStocks) * 31 + accountRows.hashCode()
                 if (currentHash == lastRefreshHash) {
@@ -5611,7 +5637,17 @@ abstract class QuantFragmentBase : Fragment() {
                 lastRefreshHash = currentHash
                 Log.d(TAG, "🔄 refreshPositions: 数据已变化，重新渲染 (hash=$currentHash)")
 
-                if (rawOrders.isEmpty() && lastPickStocks.isEmpty()) {
+                // 2026-11-08 用户需求：结果区「信号巡诊」= 该周期窗口内选到的票 + 入选后实际走势
+                // （短线 10 个交易日 / 中线 1~6 个月 / 长线 6~24 个月 / 基金 20 个交易日）
+                val reviewWin = PickSignalReview.windowOf(quantType)
+                lastReviewWindow = reviewWin
+                lastReviewRows = runCatching {
+                    PickSignalReview.build(db, getWatchlistSource(), reviewWin.first)
+                }.getOrDefault(emptyList())
+
+                // 2026-11-08：账户型持仓（基金量化持仓）非空时不能提前 return，
+                // 否则基金链（无 generate_orders、有时也没有当日选股）永远走空表分支。
+                if (rawOrders.isEmpty() && lastPickStocks.isEmpty() && accountRows.isEmpty()) {
                     // 仍然渲染持仓/选股 title（即使为空）
                     withContext(Dispatchers.Main) {
                         renderPositions(emptyList(), emptyList(), emptyMap())
@@ -5708,12 +5744,50 @@ abstract class QuantFragmentBase : Fragment() {
             renderEmptySection("持仓")
         }
 
-        // ── 当日选股 · 技术假设（2026-09-10：与工作台·ETF 页同 UI，常驻可见） ──
-        // 上面「选股区块已移除」指旧版「价格/时间/评分」简表；而 ETF 页一直把 11 列技术表
-        // 当主内容展示，三周期却只在折叠的「执行日志」卡里能看到同一张表，观感割裂 →
-        // 现按 ETF 页同一公共组件（PickTechTable）常驻展示，口径 / 配色一处同步。
-        if (lastPickStocks.isNotEmpty() || lastPickTechRows.isNotEmpty()) {
-            renderPickTechSection(lastPickTechRows)
+        // ── 2026-11-08 用户需求：「当日选股 · 技术假设」全部下线，改「信号巡诊」──
+        // 技术假设只是选股当时的静态指标快照；用户要的是**选完之后走得怎么样**：
+        // 短线近 10 个交易日 / 中线 1~6 个月 / 长线 6~24 个月，逐票给实际走势（sparkline）。
+        renderSignalReviewSection()
+    }
+
+    /**
+     * 渲染「信号巡诊」区块（2026-11-08 取代原「当日选股 · 技术假设」11 列表）。
+     * 列：名称 / 代码 / 入选日 / 入选价 / 现价 / 涨跌% / 走势（sparkline）。
+     */
+    private fun renderSignalReviewSection() {
+        val ctx = requireContext()
+        val winText = lastReviewWindow.second
+        val rows = lastReviewRows
+        positionContainer.addView(
+            QuantUiKit.titleRow(
+                ctx, QuantUiKit.LIGHT, "🩺 信号巡诊",
+                subtitle = "（$winText · ${rows.size} 只 · 入选后实际走势）",
+                textSize = 12f, topPaddingDp = 12
+            )
+        )
+        if (rows.isEmpty()) {
+            positionContainer.addView(android.widget.TextView(ctx).apply {
+                text = "$winText 内没有选股记录（跑一次选股后这里会列出走势）"
+                textSize = 11f
+                setTextColor(android.graphics.Color.rgb(0x90, 0xA4, 0xAE))
+                setPadding(dp(6), dp(4), dp(6), dp(8))
+            })
+            return
+        }
+        val header = PickSignalReview.HEADER
+        val widths = intArrayOf(62, 50, 68, 52, 52, 50, 82)
+        val t = QuantUiKit.table(ctx, QuantUiKit.LIGHT, header, widths, positionContainer)
+        for (r in rows) {
+            t.addView(
+                QuantUiKit.row(ctx, QuantUiKit.LIGHT, PickSignalReview.cells(r), widths,
+                    colorOf = { i, v ->
+                        if (i == 5) when {
+                            v.startsWith("+") -> android.graphics.Color.rgb(0xC6, 0x28, 0x28)
+                            v.startsWith("-") -> android.graphics.Color.rgb(0x1B, 0x7A, 0x3D)
+                            else -> null
+                        } else null
+                    }, padV = 3, gap = 0)
+            )
         }
     }
 
@@ -6386,26 +6460,10 @@ abstract class QuantFragmentBase : Fragment() {
                 setTextColor(Color.parseColor("#999999"))
             })
         }
-        // ── 技术假设 11 列表（2026-09-10：与工作台·ETF 页同款 UI / 同口径，短/中/长三周期共用）──
-        if (result.pickTechRows.isNotEmpty()) {
-            detailContainer.addView(TextView(ctx).apply {
-                text = "📊 技术假设（与 ETF 页同口径，点行看详情）："
-                textSize = 13f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor("#1A237E"))
-                setPadding(0, (6 * density).toInt(), 0, (4 * density).toInt())
-            })
-            val tableHost = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-            PickTechTable.render(ctx, tableHost, result.pickTechRows) { row ->
-                android.widget.Toast.makeText(
-                    ctx,
-                    "${row.name}(${row.code}) 收盘${"%.2f".format(row.close)} · 回撤${"%.1f".format(row.dd60)}% " +
-                        "· RSI6 ${"%.0f".format(row.rsi6)}\n${row.sar} · ${row.macd} · ${row.obv} · ${row.kline} · ${row.trend}",
-                    android.widget.Toast.LENGTH_LONG
-                ).show()
-            }
-            detailContainer.addView(tableHost)
-        }
+        // ── 2026-11-08 用户需求：「技术假设」表全部下线（结果区已统一改「信号巡诊」）──
+        // 这里不再渲染 11 列静态指标，避免同一份结果两处展示、口径割裂；
+        // 选完之后的实际走势看结果区「🩺 信号巡诊」。`result.pickTechRows` 仍用于
+        // 基金链的候选兜底（见 getLastPickCandidates）。
         val card = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.parseColor("#E8EAF6"))

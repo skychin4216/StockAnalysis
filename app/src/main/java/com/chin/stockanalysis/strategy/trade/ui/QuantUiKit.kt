@@ -484,6 +484,235 @@ object QuantUiKit {
         return TopBar(row, sw, dateTv, refresh)
     }
 
+    // ══════════════════ 胶囊开关（2026-11-08） ══════════════════
+
+    /**
+     * 通用**胶囊开关**（不是 Switch）—— 与 tab 胶囊同一套配色：
+     * 选中 `#1565C0` / 未选 `#37474F`，字永远白，圆角 14dp，点击即切换。
+     *
+     * 用户 2026-11-08 口径：控制条上新增的开关（如「板块位置」）一律用胶囊，
+     * 尺寸只包住文字（横向 padding 10dp、纵向 6dp），不要用 Switch 撑高一行。
+     * 2026-11-08 二次（用户报「备选池 板块位置 关的时候是黑色的」）：[offBg] 传
+     * `"clear"`/`"transparent"` 时，关闭态改为**透明 + 1dp 淡边框**（浅色页面上不再是一块黑）。
+     */
+    fun pillToggle(
+        ctx: Context,
+        text: String,
+        on: Boolean,
+        labelColor: String = "#E0E0E0",
+        offBg: String = "#37474F",
+        onChange: (Boolean) -> Unit
+    ): TextView {
+        val tv = TextView(ctx).apply {
+            this.text = if (on) "$text 开" else "$text 关"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setPadding(dp(ctx, 10), dp(ctx, 6), dp(ctx, 10), dp(ctx, 6))
+            isClickable = true
+            setTextColor(if (on) Color.WHITE else color(labelColor))
+            background = pillBg(ctx, on, offBg)
+            tag = on
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { leftMargin = dp(ctx, 8) }
+        }
+        tv.setOnClickListener {
+            val now = !(tv.tag as? Boolean ?: false)
+            tv.tag = now
+            paintPill(tv, now, text, labelColor, offBg)
+            onChange(now)
+        }
+        return tv
+    }
+
+    /** 胶囊底：开=实心 `#1565C0`；关= [offBg]（`clear`/`transparent` → 透明 + 1dp 淡边框）。 */
+    private fun pillBg(ctx: Context, on: Boolean, offBg: String): GradientDrawable =
+        GradientDrawable().apply {
+            cornerRadius = dp(ctx, 14).toFloat()
+            when {
+                on -> setColor(color("#1565C0"))
+                offBg.equals("clear", true) || offBg.equals("transparent", true) -> {
+                    setColor(Color.TRANSPARENT)
+                    setStroke(dp(ctx, 1), color("#90A4AE"))
+                }
+                else -> setColor(color(offBg))
+            }
+        }
+
+    /** 重绘胶囊开关（外部改了状态时用，例如从设置页改过偏好）。 */
+    fun paintPill(
+        tv: TextView,
+        on: Boolean,
+        text: String,
+        labelColor: String = "#E0E0E0",
+        offBg: String = "#37474F"
+    ) {
+        val ctx = tv.context
+        tv.text = if (on) "$text 开" else "$text 关"
+        tv.setTextColor(if (on) Color.WHITE else color(labelColor))
+        tv.background = pillBg(ctx, on, offBg)
+        tv.tag = on
+    }
+
+    // ══════════════════ 子页三行控制条（2026-11-08 用户口径） ══════════════════
+
+    /**
+     * [controlBar] 返回值 —— 与 ETF 页第一行完全同款的三行：
+     *   行1 仅主板 | 日期 | spacer | 刷新
+     *   行2 tab1 | tab2 | … | spacer | 🔍搜索
+     *   行3 搜索行（默认 GONE）：`输入股票代码/名称` + 输入框 + 🔍
+     */
+    class ControlBar(
+        val row1: LinearLayout,
+        val row2: LinearLayout,
+        val searchBar: LinearLayout,
+        val mainSwitch: android.widget.Switch,
+        val dateView: TextView,
+        val tabViews: List<TextView>,
+        val searchEt: android.widget.EditText,
+        /** 2026-11-08：「🧭板块位置」胶囊（调用方未要求时为 null）。 */
+        val boardPosView: TextView? = null
+    ) {
+        /** tab 高亮（ETF 胶囊口径：选中 #1565C0 / 未选 #37474F，字永远白）。 */
+        fun selectTab(index: Int) {
+            tabViews.forEachIndexed { i, tv ->
+                tv.setTextColor(Color.WHITE)
+                tv.background = GradientDrawable().apply {
+                    setColor(color(if (i == index) "#1565C0" else "#37474F"))
+                    cornerRadius = dp(tv.context, 14).toFloat()
+                }
+            }
+        }
+
+        fun toggleSearch() {
+            searchBar.visibility =
+                if (searchBar.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+
+        fun hideSearch() { searchBar.visibility = View.GONE }
+
+        /** 把行2末尾的「🔍搜索」按钮绑到 [toggleSearch]（builder 内部已自动调用）。 */
+        fun wireSearch() {
+            val btn = if (row2.childCount > 0) row2.getChildAt(row2.childCount - 1) else null
+            (btn as? TextView)?.setOnClickListener { toggleSearch() }
+        }
+    }
+
+    /**
+     * 子页公共三行控制条（2026-11-08 用户需求：雷达 TOP10 要与 ETF 页第一行一致）。
+     *
+     * ⚠ 只返回**三个独立的行**，调用方逐个 `addView(row)`，**不要**把某行的 root 直接塞进
+     *   `ScrollView(isFillViewport=true)`（会被量成整页高，把 tab 行/表格挤成 0 高，
+     *   参见 apk-ui-style §7.2）。本函数内部已给每行显式 `MATCH_PARENT × WRAP_CONTENT`。
+     *
+     * 深色底专项：`Switch` 的文字在 DayNight 主题下默认是深色，黑底上完全看不见
+     * （用户 2026-11-08 报「仅主板这几个字看不到」）→ 这里显式给 [labelColor]，
+     * 深色页传默认 `#E0E0E0`，浅色页传 `#37474F`。
+     */
+    fun controlBar(
+        ctx: Context,
+        tabs: List<String>,
+        dateText: String = "—",
+        onlyMain: Boolean = false,
+        labelColor: String = "#E0E0E0",
+        onOnlyMain: (Boolean) -> Unit = {},
+        onRefresh: () -> Unit = {},
+        onTab: (Int) -> Unit = {},
+        onSubmit: (String) -> Unit = {},
+        onTextChanged: ((String) -> Unit)? = null,
+        searchHint: String = "代码/名称 · 输入即筛选",
+        // 2026-11-08：行1 加「板块位置」胶囊。传 onBoardPos 才会出现（默认不出现=零影响）。
+        boardPosOn: Boolean = false,
+        boardPosText: String = "板块位置",
+        boardPosOffBg: String = "#37474F",
+        onBoardPos: ((Boolean) -> Unit)? = null
+    ): ControlBar {
+        // ── 行1：仅主板 | 日期 | spacer | 刷新 ──
+        val row1 = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(ctx, 6))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val sw = android.widget.Switch(ctx).apply {
+            text = "仅主板"; textSize = 11f; isChecked = onlyMain
+            setTextColor(color(labelColor))
+            setOnCheckedChangeListener { _, c -> onOnlyMain(c) }
+        }
+        val dateTv = TextView(ctx).apply {
+            text = dateText; textSize = 11f; setTextColor(color(labelColor))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { leftMargin = dp(ctx, 8) }
+        }
+        row1.addView(sw)
+        row1.addView(dateTv)
+        // 2026-11-08：板块位置 胶囊（只在调用方要的时候出现）
+        val pill = if (onBoardPos != null) {
+            pillToggle(ctx, boardPosText, boardPosOn, labelColor, boardPosOffBg) { on ->
+                onBoardPos.invoke(on)
+            }.also { row1.addView(it) }
+        } else null
+        row1.addView(View(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        row1.addView(TextView(ctx).apply {
+            text = "刷新"; textSize = 13f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(dp(ctx, 14), dp(ctx, 3), dp(ctx, 14), dp(ctx, 3)); isClickable = true
+            background = GradientDrawable().apply {
+                setColor(color("#1565C0")); cornerRadius = dp(ctx, 8).toFloat()
+            }
+            setOnClickListener { onRefresh() }
+        })
+
+        // ── 行2：tab… | spacer | 🔍搜索 ──
+        val row2 = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(ctx, 6))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val tvs = tabs.mapIndexed { i, label ->
+            TextView(ctx).apply {
+                text = label; textSize = 12f; gravity = Gravity.CENTER
+                setPadding(dp(ctx, 10), dp(ctx, 6), dp(ctx, 10), dp(ctx, 6))
+                isClickable = true
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    setColor(color("#37474F")); cornerRadius = dp(ctx, 14).toFloat()
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { if (i > 0) leftMargin = dp(ctx, 6) }
+                setOnClickListener { onTab(i) }
+            }
+        }
+        tvs.forEach { row2.addView(it) }
+        row2.addView(View(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        row2.addView(TextView(ctx).apply {
+            text = "🔍搜索"; textSize = 12f; gravity = Gravity.CENTER
+            setPadding(dp(ctx, 10), dp(ctx, 6), dp(ctx, 10), dp(ctx, 6)); setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(color("#37474F")); cornerRadius = dp(ctx, 14).toFloat()
+            }
+            isClickable = true
+        })
+
+        // ── 行3：搜索行（默认 GONE）──
+        val et = searchEditText(ctx, searchHint)
+        val bar = wrapSearchBar(ctx, et, onSubmit, onTextChanged)
+
+        val cb = ControlBar(row1, row2, bar, sw, dateTv, tvs, et, pill)
+        cb.wireSearch()
+        return cb
+    }
+
     /**
      * 雷达子页**统一搜索输入框**（2026-11-06）。
      *
