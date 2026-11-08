@@ -255,22 +255,6 @@ class DipPageFragment : Fragment() {
     // 抄底两列布局状态（2026-10-20）
     private var dipAllRows: Map<String, DipRow> = emptyMap()
 
-    /**
-     * 收盘缓存（dip_universe_cache.json）里每只票的原始统计。
-     * 2026-11-05：本机没有该票日线时用它兜底出表 —— 否则候选会被「snaps.size < 25」整批丢掉，
-     * 页面就是「一只股票都没有」。
-     */
-    private data class DipCacheStat(
-        val name: String, val streak: Int, val drop: Double, val close: Double,
-        val sources: List<String>
-    )
-    private var dipCacheStats: Map<String, DipCacheStat> = emptyMap()
-    /** 本次渲染里「本机无日线、靠缓存兜底」的只数（写进状态行，便于自查）。 */
-    private var dipSynthCount = 0
-    /** 首次下载抄底缓存成功后自动重跑一次（防重入）。 */
-    private var dipAutoRerun = false
-    /** 收盘缓存的数据日期（as_of），写进状态行，方便一眼判断缓存是否过期。 */
-    private var dipCacheAsOf = ""
 
     // 2026-11-01：抄底页顶栏与 ETF 页统一 —— 仅主板 / 持仓成分 / 可埋伏 / 搜索（都只过滤展示）
     private var dipOnlyMain = true
@@ -289,7 +273,7 @@ class DipPageFragment : Fragment() {
     private var dipScanFinished = false
 
     /** 合并四路抄底来源，结果存入 dipAllRows/dipLaunchPicks，由 renderDipRight 渲染到右列。
-     * 缓存模式（forceCodes!=null）：直接只扫 PC 收盘缓存给出的候选集并带分类，不再现扫 714。 */
+     * 参数保留向后兼容（均为空）；实际始终只扫本机全样本，不读任何 PC 缓存。 */
     private fun runDipConsolidated(
         statusTv: TextView,
         cacheCats: Map<String, List<String>>? = null,
@@ -298,7 +282,6 @@ class DipPageFragment : Fragment() {
     ) {
         val ctx = requireContext()
         statusTv.text = "扫描中…"
-        dipSynthCount = 0
         lifecycleScope.launch(Dispatchers.IO) {
             val rows = LinkedHashMap<String, DipRow>()
             var launchPicks = emptyList<LaunchSignal.Pick>()
@@ -310,7 +293,7 @@ class DipPageFragment : Fragment() {
                 val etfFundsOf = HashMap<String, List<String>>()
                 val etfSectorOf = HashMap<String, List<String>>()
                 try {
-                    val ej = com.chin.stockanalysis.strategy.topology.nodes.EtfHoldingsStore.load(ctx)
+                    val ej = com.chin.stockanalysis.strategy.topology.nodes.EtfHoldingsStore.loadBuiltIn(ctx)
                     val fname = HashMap<String, String>()
                     for (i in 0 until (ej?.optJSONArray("funds")?.length() ?: 0)) {
                         val f = ej!!.optJSONArray("funds").optJSONObject(i) ?: continue
@@ -451,32 +434,6 @@ class DipPageFragment : Fragment() {
                     )
                 }
 
-                // ③ 缓存兜底（2026-11-05 修「抄底页一只都没有」）：
-                //    候选集来自 PC 收盘缓存，但本机 daily_snapshot 未必有这些票（或历史 < 25 根），
-                //    旧逻辑 `if (snaps.size < 25) continue` 会整批丢掉 → 5 个分组全空。
-                //    缓存里已带 name/streak/drop/close/sources，缺日线时用它出表；
-                //    低吸/高抛需要日线振幅，无数据就显示 "—"（不编造区间）。
-                if (cacheCats != null) {
-                    val dcLabel = runCatching { MarketSupport.dipConfirm(ctx).label }.getOrDefault("缓存")
-                    var synth = 0
-                    for ((bare, st) in dipCacheStats) {
-                        if (rows.containsKey(bare)) continue
-                        rows[bare] = DipRow(
-                            name = st.name.ifBlank { bare }, code = bare, sources = st.sources,
-                            etfFunds = etfFundsOf[bare] ?: emptyList(),
-                            sectors = etfSectorOf[bare] ?: emptyList(),
-                            // PC 缓存里 drop 是「区间涨跌幅」（跌为负），本页列名「段跌%」用正值表示跌 → 取反
-                            streak = st.streak, drop = -st.drop, rsi = 0.0, wr = 0.0,
-                            amtYi = 0.0, close = st.close, vr = 0.0, recentLow = 0.0,
-                            low = "—", high = "—", amp = 0.0, confirm = dcLabel,
-                            high52Adj = null, low52Adj = null,
-                            categories = cacheCats[bare] ?: emptyList()
-                        )
-                        synth++
-                    }
-                    dipSynthCount = synth
-                }
-
                 // ④ ETF低吸 / 热门埋伏 / 周期埋伏：埋伏三节点已并入 etf_dip，统一跑一次并按节点分别打标
                 markAmbushFromEtfDip(ctx, rows)
                 // 主力启动（Kotlin 移植）：对全池做技术+资金打分，挑 ≥40 的候选
@@ -493,12 +450,10 @@ class DipPageFragment : Fragment() {
                 compareByDescending<DipRow> { it.sources.size }.thenByDescending { it.drop })
             withContext(Dispatchers.Main) {
                 val dc = MarketSupport.dipConfirm(ctx)
-                // 2026-11-05：状态行写清「来源 / 只数 / 本机缺日线几只」，避免只看表格以为算法没跑
-                val synth = if (dipSynthCount > 0) "（其中 $dipSynthCount 只本机无日线，区间显示 —）" else ""
-                // 2026-11-08：不再显示「PC 收盘缓存 …」，雷达全部本机自算
+                // 2026-11-08：状态行只报本机扫描口径（雷达全部本机自算，不再读 PC 收盘缓存）
                 val gHint = com.chin.stockanalysis.strategy.gate.BoardPosGate.statusHint(requireContext())
                 statusTv.text = dc.note() +
-                    "\n本机扫描（全样本 $poolSize 只）：命中 ${list.size} 只$synth（连跌≥5 / 超跌 / 短线连跌）· 短线反弹持≤3日" +
+                    "\n本机扫描（全样本 $poolSize 只）：命中 ${list.size} 只（连跌≥5 / 超跌 / 短线连跌）· 短线反弹持≤3日" +
                     (if (gHint.isNotBlank()) "\n$gHint" else "")
                 dipAllRows = rows
                 dipLaunchPicks = launchPicks
@@ -520,46 +475,6 @@ class DipPageFragment : Fragment() {
         runDipConsolidated(statusTv)
     }
 
-    /** 解析 dip_universe_cache.json：返回 (候选裸码集合, 裸码→分类列表, 裸码→名称)。 */
-    private fun parseDipCache(f: java.io.File): Triple<java.util.LinkedHashSet<String>, java.util.HashMap<String, MutableList<String>>, java.util.HashMap<String, String>> {
-        val root = org.json.JSONObject(f.readText())
-        dipCacheAsOf = root.optString("as_of")
-        val groups = root.optJSONObject("groups") ?: org.json.JSONObject()
-        val codes = java.util.LinkedHashSet<String>()
-        val catMap = java.util.HashMap<String, MutableList<String>>()
-        val nameMap = java.util.HashMap<String, String>()
-        // 2026-11-05：顺手把缓存里的 streak/drop/close/sources 也收下来（本机缺日线时兜底）
-        val stats = java.util.HashMap<String, DipCacheStat>()
-        val keys = groups.keys()
-        while (keys.hasNext()) {
-            val cat = keys.next() as String
-            val arr = groups.optJSONArray(cat) ?: continue
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                val code = o.optString("code")
-                val bare = if (code.length >= 6) code.takeLast(6) else code
-                if (bare.isBlank()) continue
-                codes.add(bare)
-                catMap.getOrPut(bare) { mutableListOf() }.add(cat)
-                val nm = o.optString("name")
-                if (nm.isNotBlank()) nameMap[bare] = nm
-                val srcs = ArrayList<String>()
-                o.optJSONArray("sources")?.let { a ->
-                    for (j in 0 until a.length()) {
-                        val s = a.optString(j)
-                        if (s.isNotBlank()) srcs.add(s)
-                    }
-                }
-                stats[bare] = DipCacheStat(
-                    name = nm, streak = o.optInt("streak", 0),
-                    drop = o.optDouble("drop", 0.0), close = o.optDouble("close", 0.0),
-                    sources = srcs
-                )
-            }
-        }
-        dipCacheStats = stats
-        return Triple(codes, catMap, nameMap)
-    }
 
     /** 跑指定 usecase，把命中的票打上来源标记（失败静默跳过）。 */
     private suspend fun markSources(

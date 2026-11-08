@@ -134,7 +134,7 @@ class EtfHoldingsFragment : Fragment() {
 
         // 加载数据
         lifecycleScope.launch(Dispatchers.IO) {
-            val j = runCatching { EtfHoldingsStore.load(ctx) }.getOrNull()
+            val j = runCatching { EtfHoldingsStore.loadBuiltIn(ctx) }.getOrNull()
             rawJson = j
             withContext(Dispatchers.Main) {
                 renderContent()
@@ -167,7 +167,7 @@ class EtfHoldingsFragment : Fragment() {
     private fun reload() {
         val ctx = lastCtx ?: return
         lifecycleScope.launch(Dispatchers.IO) {
-            val j = runCatching { EtfHoldingsStore.load(ctx) }.getOrNull()
+            val j = runCatching { EtfHoldingsStore.loadBuiltIn(ctx) }.getOrNull()
             rawJson = j
             withContext(Dispatchers.Main) {
                 renderContent()

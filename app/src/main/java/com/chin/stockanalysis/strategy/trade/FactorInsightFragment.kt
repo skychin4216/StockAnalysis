@@ -214,7 +214,7 @@ private data class FactorPack(
             // 2026-11-05 用户反馈「刚打开还有问题，过一会才正常」—— 根因不是布局，而是**每次都全池重扫**：
             // AmbushFragment.select() 切页时会 remove 旧 Fragment 再新建本页，`uniCache`（内存）随实例丢失，
             // 于是每次进页都要扫 700 只（2~5s，机型慢更久），期间只有占位行。
-            // 抄底页之所以"正常"，是因为它**先读盘缓存**（dip_universe_cache.json）秒出。
+            // 抄底页之所以"正常"，是因为它**先读本机盘缓存**秒出。
             // 这里照抄同一范式：先读上次落盘结果秒出 → 再后台重扫刷新（quiet，不覆盖已显示的表格）。
             rootScroll.post {
                 if (!isAdded || view == null) return@post
@@ -596,7 +596,7 @@ private data class FactorPack(
             uniCache = res
             uniCacheAt = System.currentTimeMillis()
             renderUniverse(res)
-            // 落盘：下次切页先读它秒出（抄底页 dip_universe_cache.json 同范式）
+            // 落盘：下次切页先读它秒出（与抄底页本机盘缓存同范式）
             if (res.isNotEmpty()) writeUniCache(res)
         }
     }

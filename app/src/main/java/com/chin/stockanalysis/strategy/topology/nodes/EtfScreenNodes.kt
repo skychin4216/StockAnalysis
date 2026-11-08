@@ -46,6 +46,25 @@ object EtfHoldingsStore {
 
     @Volatile private var cachedKey: String? = null
     @Volatile private var cached: JSONObject? = null
+    @Volatile private var builtInCache: JSONObject? = null
+
+    /**
+     * 2026-11-08 用户口径「雷达板块只用 APK 数据」：只读打包在 APK 里的 assets 资产，
+     * **完全忽略 filesDir / externalFilesDir 里 PC 下发的 `_etf_holdings.json` 覆盖副本**。
+     * ETF 页与雷达聚合器 AmbushRank 走这里；其它非雷达功能
+     * 若仍需 PC 最新持仓，继续用 [load]。
+     */
+    @Synchronized
+    fun loadBuiltIn(context: Context): JSONObject? {
+        builtInCache?.let { return it }
+        return try {
+            val j = JSONObject(context.assets.open(ASSET).bufferedReader().use { it.readText() })
+            builtInCache = j
+            j
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     /** external/internal 覆盖（PC 推送最新）优先，其次内置 assets。 */
     @Synchronized
