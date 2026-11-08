@@ -22,10 +22,8 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
-import com.chin.stockanalysis.cloud.CloudSyncManager
 import com.chin.stockanalysis.strategy.data.DividendScanner
 import com.chin.stockanalysis.strategy.gate.BoardPosGate
-import com.chin.stockanalysis.strategy.topology.nodes.EtfHoldingsStore
 import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
 
 /**
@@ -410,7 +408,7 @@ class AmbushFragment : Fragment() {
             body.removeAllViews()
             lastRows = rows
             if (rows.isEmpty()) {
-                status.text = "本机暂无候选：先点「刷新」更新各路数据源，或在「抄底/高息」页刷新一次\n" + inputsAgeText()
+                status.text = "本机暂无候选：先点「刷新」用本机日线重算一次\n" + inputsAgeText()
                 return@launch
             }
             val shown = applyFilters(rows)
@@ -423,7 +421,7 @@ class AmbushFragment : Fragment() {
                 "· 多路共振加权 + 趋势加分（本机自算）" +
                 (if (gHint.isNotBlank()) "\n" + gHint else "") +
                 "\n" + inputsAgeText() +
-                "\n（点「刷新」= 先更新各路数据源再重新聚合重算）"
+                "\n（点「刷新」= 高息重扫 + 全池日线现算后重新聚合）"
             renderRows(body, shown)
         }
     }
@@ -454,38 +452,23 @@ class AmbushFragment : Fragment() {
     }
 
     /**
-     * 刷新联动：点「刷新」先刷新各路数据源（高息本机现算 + 抄底云端缓存 + ETF持仓重载），
-     * 再用最新数据重算雷达并重新渲染。失败非致命，状态行告知。
-     * 覆盖雷达四路输入里的三个可刷新源（ETF低吸缓存无本机重算入口，跳过重拉）。
+     * 刷新联动（2026-11-08 用户口径：雷达板块只用 APK 本机数据）。
+     * 抄底 / 本机低吸 / ETF持仓 pos60 / 趋势加分全部是 daily_snapshot 实时现算，
+     * 没有需要重拉的云端缓存；这里只重算高息本机扫描，再重跑一次雷达。
      */
     private fun refreshRadar() {
         val s = statusTv ?: return
         val b = bodyBox ?: return
-        s.text = "🔄 刷新各路数据源（高息本机扫描 + 抄底缓存 + ETF持仓）…" +
+        s.text = "🔄 本机重算（全池日线 + 高息扫描）…" +
             if (b.childCount > 0) "（下方为上次结果）" else ""
         viewLifecycleOwner.lifecycleScope.launch {
             val ctx = requireContext()
-            val msgs = mutableListOf<String>()
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                // ① 高息：本机 DividendScanner 现算（最可靠，不依赖网络），落盘 dividend_local.json
-                runCatching {
-                    DividendScanner.scan(ctx)
-                    msgs.add("高息✓")
-                }.onFailure { msgs.add("高息✗") }
-                // ② 抄底 / ETF持仓：云端配置则重拉缓存
-                runCatching {
-                    val mgr = CloudSyncManager(ctx)
-                    val cfg = mgr.loadConfig()
-                    if (mgr.isConfigured(cfg)) {
-                        val r = mgr.downloadDipUniverse(cfg) {}
-                        msgs.add(if (r.isSuccess) "抄底✓" else "抄底✗")
-                        EtfHoldingsStore.load(ctx) // 按文件时间缓存，重调即重载
-                        msgs.add("ETF持仓↻")
-                    } else msgs.add("云未配置")
-                }.onFailure { msgs.add("云✗") }
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { DividendScanner.scan(ctx) }.isSuccess
             }
             if (!isAdded) return@launch
-            s.text = "🔄 已刷新：${msgs.joinToString(" ")} · 正在重算雷达…"
+            s.text = "🔄 高息" + (if (ok) "✓" else "✗") +
+                " · 全池日线现算 · 正在重算雷达…"
             loadTop5(s, b)
         }
     }
@@ -499,38 +482,33 @@ class AmbushFragment : Fragment() {
         }
     }
 
-    /** 四路输入的"新鲜度"文案 —— 让用户一眼看出重算结果为什么没变化。 */
-    private fun inputsAgeText(): String {
+    /** 输入新鲜度（2026-11-08：四路全本机，只报本机日线交易日 + 高息扫描时间）。 */
+    private suspend fun inputsAgeText(): String {
         val ctx = requireContext()
         val fmt = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
-        fun stamp(f: File): String = fmt.format(java.util.Date(f.lastModified()))
         val parts = mutableListOf<String>()
-        try {
-            val f = File(ctx.filesDir, "dip_universe_cache.json")
-            if (f.exists()) {
-                val asOf = org.json.JSONObject(f.readText()).optString("as_of")
-                parts.add("抄底 " + asOf.ifBlank { stamp(f) })
-            } else parts.add("抄底 无缓存")
-        } catch (_: Exception) { }
-        // 2026-11-08 用户口径：只看本机扫描结果，不再回落 PC 包 dividend_watch.json
+        val dao = runCatching {
+            com.chin.stockanalysis.stock.database.StockDatabase
+                .getInstance(ctx).dailySnapshotDao()
+        }.getOrNull()
+        val lastDate = runCatching { dao?.getAvailableDates(1)?.firstOrNull() }
+            .getOrNull().orEmpty()
+        parts.add(if (lastDate.isNotBlank()) "日线 $lastDate" else "日线 无")
         val div = File(ctx.filesDir, "dividend_local.json")
-        parts.add(if (div.exists()) "高息 " + stamp(div) else "高息 无缓存")
-        val etf = File(ctx.filesDir, "etf_live_picks.json")
-        if (etf.exists()) parts.add("ETF低吸 " + stamp(etf))
-        parts.add("ETF持仓 " + (if (etfStoreLoaded(ctx)) "已加载" else "缺"))
-        return "输入：" + parts.joinToString(" · ")
+        parts.add(
+            if (div.exists()) "高息 " + fmt.format(java.util.Date(div.lastModified()))
+            else "高息 无缓存"
+        )
+        parts.add("ETF持仓 内置")
+        parts.add("低吸 现算")
+        return "输入（全 APK 本机）：" + parts.joinToString(" · ")
     }
 
-    private fun etfStoreLoaded(ctx: android.content.Context): Boolean =
-        runCatching {
-            com.chin.stockanalysis.strategy.topology.nodes.EtfHoldingsStore.load(ctx) != null
-        }.getOrDefault(false)
-
     /**
-     * 雷达 TOP10 表格（2026-11-08：**ETF 页表格同款**——一张深色卡片 + 横向可滑的固定列宽表，
-     * 不再是「每只票一张卡片」）。列按雷达需要：名称｜代码｜现价｜埋伏分｜趋势｜买区｜依据(含连板提示)。
+     * 雷达 TOP10 表格（2026-11-08：ETF 页表格同款——一张深色卡片 + 横向可滑的固定列宽表，
+     * 不再是「每只票一张卡片」）。列按雷达需要：名称｜代码｜现价｜埋伏分｜趋势｜买区｜依据。
      *
-     * 🧭板块位置开启时：名称后加档位标记，且「依据」列前缀档位说明（与其它页统一口径）。
+     * 板块位置开启时：名称后加档位标记，且「依据」列前缀档位说明（与其它页统一口径）。
      */
     private fun renderRows(body: LinearLayout, rows: List<AmbushRank.Row>) {
         val ctx = requireContext()
