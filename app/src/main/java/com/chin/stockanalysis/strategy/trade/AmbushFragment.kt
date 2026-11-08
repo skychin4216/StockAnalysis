@@ -32,9 +32,9 @@ import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
  * ## 📡 雷达（原提议名「埋伏」，2026-11-05 用户定名「雷达」）
  *
  * 工作台右侧的独立页：把原先散在「我的工作台」的 抄底 / ETF / 高息 / 因子 / 指标 收拢到这里，
- * 最前面加「埋伏 TOP10」—— 五路结果综合打分选出最值得埋伏的 5 只票
- * （PC smalltools/_ambush_rank.py 产出 data/_ambush_top5.json，经 COS 镜像到 filesDir，
- *  本页只展示不自算，保证 PC/APK 口径一致）。
+ * 最前面加「埋伏 TOP10」—— 本机 AmbushRank.rank() 自算（不读 PC 下发的雷达名单）。
+ * 2026-11-08 用户口径：雷达页只保留「🖥 PC 推送精选（统一 19 列）」这一处 PC 展示，
+ * 其余 PC 兜底 / PC 包回落全部删除；四路输入缓存仍是本机聚合所需的数据源。
  *
  * 二级页签：埋伏TOP10 | 抄底 | ETF | 高息 | 因子 | 指标（子页复用已有 Fragment）
  */
@@ -204,103 +204,26 @@ class AmbushFragment : Fragment() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
 
-        // ── ① 行1：仅主板 | 日期 | 🧭板块位置 | spacer | 刷新（ETF 同款）──
-        val ctrl = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(6))
-        }
-        ctrl.addView(Switch(ctx).apply {
-            text = "仅主板"; textSize = 11f; isChecked = onlyMain
-            // 深色底：Switch 文字默认深色会看不见 → 统一 #E0E0E0
-            setTextColor(Color.parseColor("#E0E0E0"))
-            setOnCheckedChangeListener { _, c -> onlyMain = c; reloadTop() }
-        })
-        // 2026-11-08 用户报「板块位置胶囊先在『数据时间』那块、过一会又跳到新位置」：
-        // 根因 = 这里初值是 "—"（很窄），loadTop5 完成后被改成「数据 2026-11-07」（变宽），
-        // 同一行里后面的胶囊就被右推 → 表现为「控件自己跑位」。改成**固定宽度**（不随文本变化），
-        // 超出部分省略，行内后续控件的 x 坐标恒定。
-        dateTv = TextView(ctx).apply {
-            text = "—"; textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(
-                dp(110), LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { leftMargin = dp(8) }
-        }
-        ctrl.addView(dateTv)
-        // 2026-11-08 二次：去掉 🧭 图标，关闭态改透明 + 淡边框（用户报「关的时候是黑色的」）
-        ctrl.addView(QuantUiKit.pillToggle(ctx, "板块位置", BoardPosGate.on(ctx), offBg = "clear") { on ->
-            BoardPosGate.setOn(ctx, on)
-            reloadTop()
-        })
-        ctrl.addView(View(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        ctrl.addView(TextView(ctx).apply {
-            text = "刷新"; textSize = 13f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            setPadding(dp(14), dp(3), dp(14), dp(3)); isClickable = true
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor("#1565C0")); cornerRadius = dp(8).toFloat()
-            }
-            setOnClickListener { refreshRadar() }
-        })
-        column.addView(ctrl)
-
-        // ── ② 标题 ──
-        column.addView(TextView(ctx).apply {
-            text = "📡 雷达 TOP10"
-            textSize = 13f; setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#FFB74D"))
-            setPadding(0, 0, 0, dp(2))
-        })
-
-        // ── ③ 状态行 ──
-        statusTv = TextView(ctx).apply {
-            text = "⏳ 聚合中（抄底 × ETF持仓 × 高息 × ETF低吸 + 趋势加分）…"
-            textSize = 10.5f; setTextColor(Color.parseColor("#90A4AE"))
-            setPadding(0, 0, 0, dp(6))
-        }
-        column.addView(statusTv)
-
-        // ── ④ 行2：📊持仓成分 | 🌐可埋伏 | spacer | 🔍搜索 ──
-        val tabRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(6))
-        }
-        tabViews = listOf(
-            makeTab(ctx, "📊持仓成分") { holdOnly = true; updateTabHighlight(); hideSearch(); reloadTop() },
-            makeTab(ctx, "🌐可埋伏") { holdOnly = false; updateTabHighlight(); hideSearch(); reloadTop() }
-        )
-        tabViews.forEachIndexed { i, tv ->
-            tv.layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { if (i > 0) leftMargin = dp(6) }
-            tabRow.addView(tv)
-        }
-        tabRow.addView(View(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        tabRow.addView(TextView(ctx).apply {
-            text = "🔍搜索"; textSize = 12f; gravity = Gravity.CENTER
-            setPadding(dp(10), dp(6), dp(10), dp(6)); setTextColor(Color.WHITE)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor("#37474F")); cornerRadius = dp(14).toFloat()
-            }
-            isClickable = true
-            setOnClickListener { toggleSearch() }
-        })
-        column.addView(tabRow)
-        updateTabHighlight()
-
-        // ── ⑤ 搜索行（默认隐藏；**必须走共享构件 wrapSearchBar**，禁止各页手搓）──
-        searchEt = QuantUiKit.searchEditText(ctx, "代码/名称/拼音 · 模糊搜索")
-        searchBar = QuantUiKit.wrapSearchBar(
+        // ── ① 统一控制条（2026-11-08 用户定稿，公共函数 QuantUiKit.radarBar）──
+        //   行1：持仓成分  仅主板●  pos120●  🔍  埋伏   ……   刷新
+        //   不再显示日期（用户口径：删掉，避免挤动其它控件）
+        val bar = QuantUiKit.radarBar(
             ctx,
-            searchEt,
-            onSubmit = { q -> searchQuery = q; reloadTop() },
-            onTextChanged = { q -> searchQuery = q; reloadTop() }
+            onlyMain = onlyMain,
+            onOnlyMain = { c -> onlyMain = c; reloadTop() },
+            holdSelected = holdOnly,
+            onHold = { holdOnly = true; reloadTop() },
+            onAmbush = { holdOnly = false; reloadTop() },
+            onRefresh = { refreshRadar() },
+            onSearchText = { q -> searchQuery = q; reloadTop() },
+            onPos120 = { reloadTop() }
         )
-        column.addView(searchBar)
+        column.addView(bar.root)
+        // 状态行仅内部逻辑使用（聚合中/重算提示等文案已按用户要求全部删除，不挂树）
+        statusTv = TextView(ctx).apply { visibility = View.GONE }
+
+        // 2026-11-08 用户口径：标题「📡 雷达 TOP10」、状态行「聚合中…/TOP n · …/输入：…/重算=…」
+        // 全部删除；第二行 tab 与搜索条已收进公共控制条（见 ①）。
 
         // ── ⑥ 内容区（雷达表；只替换这里，页面结构不动 → 无闪帧）──
         inner = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -315,47 +238,6 @@ class AmbushFragment : Fragment() {
         loadTop5(statusTv!!, inner)
         installSelfHeal()
         return rootScroll
-    }
-
-    // ══════════════════════ ETF 同款小件（tab / 搜索 / 横滑 / 自愈） ══════════════════════
-
-    private fun makeTab(ctx: android.content.Context, label: String, onClick: () -> Unit): TextView =
-        TextView(ctx).apply {
-            text = label; textSize = 12f; gravity = Gravity.CENTER
-            setPadding(dp(10), dp(6), dp(10), dp(6)); isClickable = true
-            setOnClickListener { onClick() }
-        }
-
-    private fun updateTabHighlight() {
-        tabViews.forEachIndexed { i, tv ->
-            val on = (i == 0) == holdOnly
-            tv.setTextColor(if (on) Color.WHITE else Color.parseColor("#90A4AE"))
-            tv.background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor(if (on) "#1565C0" else "#37474F"))
-                cornerRadius = dp(14).toFloat()
-            }
-        }
-    }
-
-    private fun toggleSearch() {
-        val show = searchBar.visibility != View.VISIBLE
-        searchBar.visibility = if (show) View.VISIBLE else View.GONE
-        if (show) {
-            searchEt.requestFocus()
-        } else {
-            searchEt.setText("")
-            searchQuery = ""
-            reloadTop()
-        }
-    }
-
-    private fun hideSearch() {
-        searchBar.visibility = View.GONE
-    }
-
-    private fun submitSearch() {
-        searchQuery = searchEt.text?.toString()?.trim() ?: ""
-        reloadTop()
     }
 
     /** 表体横滑容器（表头与数据行同宽，一起左右拖动）——ETF 页同款。 */
@@ -481,13 +363,10 @@ class AmbushFragment : Fragment() {
 
     private var statusTv: TextView? = null
     private var bodyBox: LinearLayout? = null
-    private var dateTv: TextView? = null
 
-    // 2026-11-08：ETF 同款结构件（控制条在 buildTop5View 里只建一次，点击只重渲染 inner）
+    // 2026-11-08：控制条统一走 QuantUiKit.radarBar（只建一次，点击只重渲染 inner）
     private lateinit var rootScroll: ScrollView
     private lateinit var inner: LinearLayout
-    private lateinit var searchBar: LinearLayout
-    private lateinit var searchEt: EditText
     /** 雷达默认显示全部候选（含创业板/科创板）；与 ETF 页不同，雷达要覆盖所有埋伏候选。 */
     private var onlyMain = false
     /** 2026-11-08：与 ETF 页口径对齐的两个展示过滤（只影响展示，不改打分/聚合口径）。 */
@@ -506,7 +385,7 @@ class AmbushFragment : Fragment() {
     }
 
     /**
-     * 本机自算 TOP10（AmbushRank，与 PC `_ambush_rank.py` 同口径）；无候选时回落到 PC 下发的名单。
+     * 本机自算 TOP10（AmbushRank）；2026-11-08 用户口径：无候选时不再回落 PC 下发名单。
      *
      * 2026-11-05 用户问「点重算是不是真的重算」：**排序每次都会重算**（重新读四路缓存 → 重新打分排序），
      * 但输入是四个**落盘文件**，如果那些文件没被刷新，结果当然一模一样。所以这里把
@@ -527,17 +406,11 @@ class AmbushFragment : Fragment() {
                 emptyList()
             }
             if (!isAdded) return@launch
-            dateTv?.text = "数据 " + dataDateText()
+            // 2026-11-08 用户定稿：第一行不再放日期（dateTv 已删）
             body.removeAllViews()
             lastRows = rows
             if (rows.isEmpty()) {
-                val pc = readPcTop5()
-                if (pc.isNotEmpty()) {
-                    status.text = "本地暂无候选，显示 PC 下发的名单（远程 → 下载 → 雷达TOP10）"
-                    renderRows(body, applyFilters(pc))
-                } else {
-                    status.text = "本地暂无候选：先点「刷新」更新各路数据源，或在「抄底/高息」页刷新一次\n" + inputsAgeText()
-                }
+                status.text = "本机暂无候选：先点「刷新」更新各路数据源，或在「抄底/高息」页刷新一次\n" + inputsAgeText()
                 return@launch
             }
             val shown = applyFilters(rows)
@@ -547,7 +420,7 @@ class AmbushFragment : Fragment() {
             }
             val gHint = BoardPosGate.statusHint(requireContext())
             status.text = "聚合 · ${rows.size} 只（仅主板 $onlyMain$fnote 显示 ${shown.size} 只）" +
-                "· 多路共振加权 + 趋势加分（与 PC _ambush_rank 同口径）" +
+                "· 多路共振加权 + 趋势加分（本机自算）" +
                 (if (gHint.isNotBlank()) "\n" + gHint else "") +
                 "\n" + inputsAgeText() +
                 "\n（点「刷新」= 先更新各路数据源再重新聚合重算）"
@@ -583,7 +456,7 @@ class AmbushFragment : Fragment() {
     /**
      * 刷新联动：点「刷新」先刷新各路数据源（高息本机现算 + 抄底云端缓存 + ETF持仓重载），
      * 再用最新数据重算雷达并重新渲染。失败非致命，状态行告知。
-     * 覆盖雷达四路来源里的三个可刷新源（ETF低吸为 PC 推送，无法本机重算，跳过重拉）。
+     * 覆盖雷达四路输入里的三个可刷新源（ETF低吸缓存无本机重算入口，跳过重拉）。
      */
     private fun refreshRadar() {
         val s = statusTv ?: return
@@ -626,18 +499,6 @@ class AmbushFragment : Fragment() {
         }
     }
 
-    /** 数据日期：取抄底缓存的 as_of（最代表"数据截止日"）。 */
-    private fun dataDateText(): String {
-        val f = java.io.File(requireContext().filesDir, "dip_universe_cache.json")
-        if (f.exists()) {
-            try {
-                val asOf = org.json.JSONObject(f.readText()).optString("as_of")
-                if (asOf.isNotBlank()) return asOf.take(10)
-            } catch (_: Exception) { }
-        }
-        return "—"
-    }
-
     /** 四路输入的"新鲜度"文案 —— 让用户一眼看出重算结果为什么没变化。 */
     private fun inputsAgeText(): String {
         val ctx = requireContext()
@@ -651,9 +512,8 @@ class AmbushFragment : Fragment() {
                 parts.add("抄底 " + asOf.ifBlank { stamp(f) })
             } else parts.add("抄底 无缓存")
         } catch (_: Exception) { }
-        val divLocal = File(ctx.filesDir, "dividend_local.json")
-        val divPc = File(ctx.filesDir, "dividend_watch.json")
-        val div = if (divLocal.exists()) divLocal else divPc
+        // 2026-11-08 用户口径：只看本机扫描结果，不再回落 PC 包 dividend_watch.json
+        val div = File(ctx.filesDir, "dividend_local.json")
         parts.add(if (div.exists()) "高息 " + stamp(div) else "高息 无缓存")
         val etf = File(ctx.filesDir, "etf_live_picks.json")
         if (etf.exists()) parts.add("ETF低吸 " + stamp(etf))
@@ -771,26 +631,4 @@ class AmbushFragment : Fragment() {
         return row
     }
 
-    /** PC 下发兜底：远程 → 下载 → 雷达TOP10（PC `_ambush_rank.py --save --upload`）。 */
-    private fun readPcTop5(): List<AmbushRank.Row> {
-        val out = ArrayList<AmbushRank.Row>()
-        try {
-            val f = File(requireContext().filesDir, "ambush_top5.json")
-            if (!f.exists()) return out
-            val arr = JSONObject(f.readText()).optJSONArray("items") ?: return out
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                out.add(AmbushRank.Row(
-                    code = o.optString("code"), name = o.optString("name"),
-                    score = o.optDouble("score", 0.0), price = o.optDouble("price", 0.0),
-                    zone = o.optString("zone", "—"), reason = o.optString("reason"),
-                    sources = listOf("PC"),
-                    limitHint = o.optString("limit_hint", "")
-                ))
-            }
-        } catch (e: Exception) {
-            android.util.Log.w("Ambush", "读取 PC 雷达名单失败: ${e.message}")
-        }
-        return out
-    }
 }

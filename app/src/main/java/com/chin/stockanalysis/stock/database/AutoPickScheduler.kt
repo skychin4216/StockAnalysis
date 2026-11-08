@@ -127,9 +127,16 @@ object AutoPickScheduler {
         Log.i(TAG, "自动选股由 AutoPickDaemon 按墙钟节奏驱动")
     }
 
-    /** 供 AutoPickDaemon 调用：执行一轮，返回本轮候选数。 */
-    suspend fun triggerRound(context: Context): Int {
-        runRound(context.applicationContext)
+    /**
+     * 供 AutoPickDaemon / 悬浮窗【更新】调用：执行一轮，返回本轮候选数。
+     *
+     * `allowStale=true` 仅用于**用户手动点更新**：跳过「当日 daily_snapshot 数量」检查
+     * （非交易日 / 日线还没同步时守护会静默跳过本轮，手动点更新不应没反应）。
+     * 选股本身仍用 [TradingDayPickerView.recentTradingDay] 最近交易日口径，不用未来数据。
+     * 自动守护一律走默认 false，行为零变化。
+     */
+    suspend fun triggerRound(context: Context, allowStale: Boolean = false): Int {
+        runRound(context.applicationContext, allowStale)
         return try {
             val today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
             StockDatabase.getInstance(context).aiSelectedStockDao().getByDate(today)
@@ -137,7 +144,7 @@ object AutoPickScheduler {
         } catch (_: Exception) { 0 }
     }
 
-    private suspend fun runRound(context: Context) {
+    private suspend fun runRound(context: Context, allowStale: Boolean) {
         if (roundBusy) return
         roundBusy = true
         lastRoundStartAt = System.currentTimeMillis()
@@ -148,10 +155,12 @@ object AutoPickScheduler {
 
             // 1) 数据就绪检查：当日快照不足则本轮跳过（等后台同步完成后下一轮再跑）
             val snapCount = try { db.dailySnapshotDao().getByDate(today).size } catch (_: Exception) { 0 }
-            if (snapCount < MIN_SNAPS) {
+            if (snapCount < MIN_SNAPS && !allowStale) {
                 Log.i(TAG, "⏭️ $startedAt 本轮跳过：当日快照仅 $snapCount 条（< $MIN_SNAPS），等待数据同步")
                 return
             }
+            if (allowStale && snapCount < MIN_SNAPS)
+                Log.i(TAG, "▶ $startedAt 手动更新：当日快照仅 $snapCount 条，按最近交易日口径强制跑一轮")
 
             // 2) 刷新当日实时行情（全量 universe，严格绑定每次选股执行；
             //    复用 refreshPriorityPool：实仓+AI精选+自选+板块龙头+ETF成分股，保障技术面/打分用当日数据）

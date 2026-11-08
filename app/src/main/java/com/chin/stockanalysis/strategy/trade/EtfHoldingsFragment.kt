@@ -66,12 +66,10 @@ class EtfHoldingsFragment : Fragment() {
     private val priceViews = LinkedHashMap<String, MutableList<TextView>>()
     private var priceSeq = 0
 
+    // 2026-11-08：控制条统一走 QuantUiKit.radarBar（六页共用，禁止各页手写）
     private lateinit var rootScroll: ScrollView
     private lateinit var inner: LinearLayout
-    private lateinit var dateTv: TextView
-    private lateinit var tabViews: List<TextView>
-    private lateinit var searchBar: LinearLayout
-    private lateinit var searchEt: EditText
+    private lateinit var etfBar: QuantUiKit.RadarBar
 
     private data class HoldingRow(
         val code: String, val name: String, val ratio: Double,
@@ -103,114 +101,30 @@ class EtfHoldingsFragment : Fragment() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
 
-        // ── ① 控制条：仅主板 | 日期 | spacer | 刷新 ──
-        val ctrl = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(6))
-        }
-        val mb = Switch(ctx).apply {
-            text = "仅主板"; textSize = 11f; isChecked = onlyMain
-            // 2026-11-08 用户报「黑底上『仅主板』看不到」：Switch 文字在 DayNight 主题下默认深色，
-            // 必须显式给浅色（深色页统一 #E0E0E0）。
-            setTextColor(Color.parseColor("#E0E0E0"))
-            setOnCheckedChangeListener { _, c -> onlyMain = c; renderContent() }
-        }
-        dateTv = TextView(ctx).apply {
-            text = "—"; textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { leftMargin = dp(8) }
-        }
-        ctrl.addView(mb); ctrl.addView(dateTv)
-        // 2026-11-08：板块位置胶囊（默认关；开=成分股按板块位置重排 + 名称后加档位标记）
-        // 2026-11-08 二次：去掉 🧭 图标，关闭态改透明 + 淡边框
-        ctrl.addView(QuantUiKit.pillToggle(
-            ctx, "板块位置", com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx),
-            offBg = "clear"
-        ) { on ->
-            com.chin.stockanalysis.strategy.gate.BoardPosGate.setOn(ctx, on)
-            renderContent()
-        })
-        ctrl.addView(View(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        ctrl.addView(TextView(ctx).apply {
-            text = "刷新"; textSize = 13f; setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setPadding(dp(14), dp(3), dp(14), dp(3)); isClickable = true
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor("#1565C0")); cornerRadius = dp(8).toFloat()
-            }
-            setOnClickListener { reload() }
-        })
-        column.addView(ctrl)
-
-        // ── ② Tab行：持仓成分 | 可埋伏 | spacer | 🔍搜索 ──
-        val tabRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(6))
-        }
-        tabViews = listOf(
-            makeTab(ctx, "📊持仓成分") { tabMode = 0; hideSearch(); renderContent() },
-            makeTab(ctx, "🌐可埋伏") { tabMode = 1; hideSearch(); renderContent() }
+        // ── ① 统一控制条（2026-11-08 用户定稿，公共函数 QuantUiKit.radarBar）──
+        //   行1：持仓成分  仅主板●  pos120●  🔍  埋伏   ……   刷新
+        //   不再显示日期（用户口径：彻底删掉）
+        etfBar = QuantUiKit.radarBar(
+            ctx,
+            onlyMain = onlyMain,
+            onOnlyMain = { c -> onlyMain = c; renderContent() },
+            holdSelected = tabMode == 0,
+            onHold = { setEtfTab(0) },
+            onAmbush = { setEtfTab(1) },
+            onRefresh = { reload() },
+            onSearchText = { q ->
+                searchQuery = q
+                searchActive = q.isNotEmpty()
+                if (searchActive) renderContent()
+            },
+            onSubmitText = { q -> submitSearch(q) },
+            searchHint = "代码/名称/拼音 · 模糊搜索",
+            onPos120 = { renderContent() }
         )
-        tabViews.forEachIndexed { i, tv ->
-            tv.layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { if (i > 0) leftMargin = dp(6) }
-            tabRow.addView(tv)
-        }
-        tabRow.addView(View(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        tabRow.addView(TextView(ctx).apply {
-            text = "🔍搜索"; textSize = 12f; gravity = Gravity.CENTER
-            setPadding(dp(10), dp(6), dp(10), dp(6)); setTextColor(Color.WHITE)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor("#37474F")); cornerRadius = dp(14).toFloat()
-            }
-            isClickable = true
-            setOnClickListener { toggleSearch() }
-        })
-        column.addView(tabRow)
-        updateTabHighlight()
-
-        // ── ③ 搜索行（默认隐藏）：标签 + 输入框 + 🔍 ──
-        searchBar = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            visibility = View.GONE; setPadding(0, 0, 0, dp(6))
-        }
-        searchBar.addView(TextView(ctx).apply {
-            text = "输入股票代码/名称"; textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
-        })
-        searchEt = com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
-            .searchEditText(ctx, "代码/名称/拼音 · 模糊搜索").apply {
-            imeOptions = EditorInfo.IME_ACTION_SEARCH
-            layoutParams = LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-            ).apply { leftMargin = dp(6) }
-            setOnEditorActionListener { _, actionId, _ ->
-                if (actionId == EditorInfo.IME_ACTION_SEARCH) { submitSearch(); true } else false
-            }
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
-                override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
-                override fun afterTextChanged(s: Editable?) {
-                    if (searchActive) {
-                        searchQuery = s?.toString()?.trim() ?: ""
-                        rawJson?.let { renderSearch(it, inner, searchQuery) }
-                    }
-                }
-            })
-        }
-        searchBar.addView(searchEt)
-        searchBar.addView(TextView(ctx).apply {
-            text = "🔍"; textSize = 14f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-            setPadding(dp(12), dp(6), dp(12), dp(6)); setBackgroundColor(Color.parseColor("#1565C0"))
-            isClickable = true
-            setOnClickListener { submitSearch() }
-        })
-        column.addView(searchBar)
+        // ⚠ 显式 MATCH×WRAP：复用自带 lp 在 ScrollView 里会被量成整页高（见 apk-ui-style §7）
+        column.addView(etfBar.root, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
 
         // ── ④ 内容区（WRAP_CONTENT，随内容增长，由外层 ScrollView 滚动）──
         inner = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -223,7 +137,6 @@ class EtfHoldingsFragment : Fragment() {
             val j = runCatching { EtfHoldingsStore.load(ctx) }.getOrNull()
             rawJson = j
             withContext(Dispatchers.Main) {
-                dateTv.text = todayLabel()
                 renderContent()
             }
         }
@@ -257,7 +170,6 @@ class EtfHoldingsFragment : Fragment() {
             val j = runCatching { EtfHoldingsStore.load(ctx) }.getOrNull()
             rawJson = j
             withContext(Dispatchers.Main) {
-                dateTv.text = todayLabel()
                 renderContent()
             }
         }
@@ -283,27 +195,29 @@ class EtfHoldingsFragment : Fragment() {
         }
     }
 
-    // ══════════════════════════ 搜索 ══════════════════════════
+    // ══════════════════════════ tab / 搜索 ══════════════════════════
 
-    private fun toggleSearch() {
-        searchActive = !searchActive
-        searchBar.visibility = if (searchActive) View.VISIBLE else View.GONE
-        searchEt.setText(""); searchQuery = ""
-        if (searchActive) searchEt.requestFocus()
+    /** 切 tab：0=持仓成分 1=可埋伏。只过滤展示，不改数据口径。 */
+    private fun setEtfTab(m: Int) {
+        tabMode = m
+        hideSearch()
+        if (::etfBar.isInitialized) etfBar.setSelected(m == 0)
         renderContent()
     }
 
     private fun hideSearch() {
-        if (!searchActive && searchBar.visibility == View.GONE) return
-        searchActive = false; searchQuery = ""; searchEt.setText("")
-        searchBar.visibility = View.GONE
+        if (!::etfBar.isInitialized) return
+        if (!searchActive && etfBar.searchBar.visibility == View.GONE) return
+        searchActive = false; searchQuery = ""; etfBar.searchEdit.setText("")
+        etfBar.searchBar.visibility = View.GONE
     }
 
-    /** 点搜索键：刷新结果 + 跳聊天 Tab 发问（MainActivity.switchToChatAndSend）。 */
-    private fun submitSearch() {
-        val q = searchEt.text.toString().trim()
+    /** 回车/搜索键：先刷新结果，再跳聊天 Tab 发问（MainActivity.switchToChatAndSend）。 */
+    private fun submitSearch(q0: String) {
+        val q = q0.trim()
         if (q.isBlank()) { toast("请输入股票代码或名称"); return }
         searchQuery = q
+        searchActive = true
         rawJson?.let { renderSearch(it, inner, q) }
         val name = resolveStock(rawJson, q)?.second ?: q
         val prompt = "分析$name 基本面/资金面/PE估值/成长潜力 → 操作建议(低吸/埋伏/回避)+大致低吸区间"
@@ -421,19 +335,21 @@ class EtfHoldingsFragment : Fragment() {
                 val cpct = s.optDouble("chg_pct", Double.NaN)
                 val cdate = s.optString("chg_date", "")
                 if (onlyMain && !isMainBoard(scode)) continue
+                // 2026-11-08 用户定稿：pos120 开 = 只留 pos120<0.5（板块高位直接筛掉）
+                if (com.chin.stockanalysis.strategy.gate.BoardPosGate.isHigh(requireContext(), scode)) continue
                 val sugg = suggest(ctype, ratio)
                 if (tabMode == 1 && sugg !in listOf("买入", "埋伏", "低吸", "关注")) continue
                 rows.add(HoldingRow(scode, sname, ratio, ctype, cpct, cdate, sugg))
             }
             if (rows.isEmpty()) continue
             anyShown = true
-            // 2026-11-08：🧭板块位置开启时按档位系数稳定重排（一票不删）
+            // 2026-11-08：pos120 开启时按加减分稳定重排
             val ordered = com.chin.stockanalysis.strategy.gate.BoardPosGate
                 .order(requireContext(), rows, { it.code })
             container.addView(fundCard(name, code, theme, ordered))
         }
         if (!anyShown) {
-            container.addView(hint(if (tabMode == 1) "「可埋伏」暂无候选（切换回「持仓成分」查看全部）" else "无数据"))
+            container.addView(hint(if (tabMode == 1) "「埋伏」暂无候选（切换回「持仓成分」查看全部）" else "无数据"))
         } else {
             loadPrices()
         }
@@ -661,28 +577,6 @@ class EtfHoldingsFragment : Fragment() {
             else -> "sh"
         }
     }
-
-    private fun makeTab(ctx: Context, label: String, onClick: () -> Unit): TextView =
-        TextView(ctx).apply {
-            text = label; textSize = 12f; gravity = Gravity.CENTER
-            setPadding(dp(10), dp(6), dp(10), dp(6)); setTextColor(Color.WHITE)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor("#37474F")); cornerRadius = dp(14).toFloat()
-            }
-            isClickable = true
-            setOnClickListener { onClick() }
-        }
-
-    private fun updateTabHighlight() {
-        tabViews.forEachIndexed { i, tv ->
-            (tv.background as? android.graphics.drawable.GradientDrawable)
-                ?.setColor(Color.parseColor(if (i == tabMode) "#6A1B9A" else "#37474F"))
-        }
-    }
-
-    private fun todayLabel(): String = try {
-        LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd E", Locale.CHINA))
-    } catch (_: Exception) { "—" }
 
     private fun hint(msg: String): TextView = TextView(requireContext()).apply {
         text = msg; textSize = 12f; setTextColor(Color.parseColor("#90A4AE"))

@@ -59,17 +59,13 @@ class FactorInsightFragment : Fragment() {
     // （排除创业板 sz300/sz301、科创板 sh688、北交所 bj）。缓存里存全量，切换只重渲染。
     // 2026-10-30 二次：开关移到输入行、紧贴 ↩︎ 右侧（输入框相应缩短），不再单独占一行。
     private var onlyMain = true
-    private lateinit var mbSwitch: Switch
 
-    // 2026-10-31 用户口径：顶部控制区对齐 ETF 页两行版式
-    //   行1：仅主板 | 时间 | spacer | 刷新
-    //   行2：📊持仓成分 | 🌐全池打分 | spacer | 🔍搜索（点它才展开输入行）
-    private var mode = 1                     // 0=持仓成分，1=全池打分（默认）
+    // 2026-11-08 用户定稿：控制条统一走 QuantUiKit.radarBar（六页共用，禁止各页手写）
+    //   行1：持仓成分  仅主板●  pos120●  🔍  埋伏   ……   刷新
+    private var mode = 1                     // 0=持仓成分，1=埋伏（原「全池打分」，默认）
     private var holdOnly = false             // 持仓成分：只显示当前实仓票
     private var holdCodes: Set<String> = emptySet()
-    private lateinit var ctrlDateTv: TextView
-    private lateinit var searchBar: LinearLayout
-    private lateinit var tabViews: List<TextView>
+    private lateinit var fiBar: QuantUiKit.RadarBar
     private var uniQuery = ""                // 全池表过滤词（搜索用）
 
     /** 因子定义：名称、取数 lambda、白话解释。 */
@@ -238,95 +234,47 @@ private data class FactorPack(
         return root
     }
 
-    // ═══════════════════════════════════════════════════════════
-    // 顶部控制区（2026-10-31 用户口径：参考 ETF 页重建）
-    //   行1：仅主板 | 时间 | spacer | 刷新
-    //   行2：🧪单票因子 | 📊全池打分 | spacer | 🔍搜索
-    //   行3（默认隐藏）：代码/名称输入 + ↩︎
-    // ═══════════════════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════
+    // 顶部控制区（2026-11-08 用户定稿：六页共用 QuantUiKit.radarBar）
+    //   行1：持仓成分  仅主板●  pos120●  🔍  埋伏   ……   刷新
+    //   （不再显示日期；第二个 tab 原叫「全池打分」，已定名「埋伏」）
+    // ═══════════════════════════════════════════════════
 
     private fun buildTopBars(ctx: android.content.Context) {
-        // ── 行1：仅主板 | 日期 | spacer | 刷新 ──
-        // 2026-11-05 用户口径：**逐行照抄 ETF 页（EtfHoldingsFragment）的手写控制条，不再调用
-        // QuantUiKit.topBar**。ETF 页不出问题的真正原因不是"长得对"，而是它压根没用公共 topBar：
-        // topBar 返回的 root 自带 layoutParams（MATCH_PARENT×WRAP 之外的语义），在
-        // ScrollView(isFillViewport=true) 的测量里会被量成整页高（实测 h≈1599px），
-        // 把下面的 tab 行 / 表格全挤成 0 高 —— 只抄外观、却仍调 topBar 就会复现该 bug。
-        // 结论已写进 .codebuddy/skills/apk-ui-style/SKILL.md「照抄 ETF 页」一节。
-        val ctrl = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(6))
-        }
-        mbSwitch = Switch(ctx).apply {
-            text = "仅主板"; textSize = 11f; isChecked = onlyMain
-            // 2026-11-08：p.subText(#8A8F98) 在黑底上偏暗，统一提到 #E0E0E0
-            setTextColor(Color.parseColor("#E0E0E0"))
-            setOnCheckedChangeListener { _, c -> onlyMain = c; uniCache?.let { renderUniverse(it) } }
-        }
-        ctrl.addView(mbSwitch)
-        ctrlDateTv = TextView(ctx).apply {
-            text = todayLabel(); textSize = 11f
-            setTextColor(Color.parseColor(p.subText))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { leftMargin = dp(8) }
-        }
-        ctrl.addView(ctrlDateTv)
-        // 2026-11-08：板块位置胶囊（默认关；开=打分 + 加减分后重排 + 名称后加档位标记）
-        // 2026-11-08 二次：去掉 🧭 图标，关闭态改透明 + 淡边框
-        ctrl.addView(QuantUiKit.pillToggle(
-            ctx, "板块位置", com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx),
-            offBg = "clear"
-        ) { on ->
-            com.chin.stockanalysis.strategy.gate.BoardPosGate.setOn(ctx, on)
-            uniCache?.let { renderUniverse(it) }
-        })
-        ctrl.addView(View(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        ctrl.addView(TextView(ctx).apply {
-            text = "刷新"; textSize = 13f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            setPadding(dp(14), dp(3), dp(14), dp(3)); isClickable = true
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor("#1565C0")); cornerRadius = dp(8).toFloat()
-            }
-            setOnClickListener {
-                if (mode == 1) { uniCache = null; scanUniverse() } else calc()
-            }
-        })
-        inner.addView(ctrl, LinearLayout.LayoutParams(
+        // 2026-11-05 用户口径：**不再调 QuantUiKit.topBar**。topBar 返回的 root 自带
+        // layoutParams，在 ScrollView(isFillViewport=true) 的测量里会被量成整页高
+        // （实测 h≈1599px），把下面的 tab 行 / 表格全挤成 0 高。
+        // 2026-11-08：改用 radarBar 时也必须显式给 MATCH×WRAP（见下方 addView）。
+        // ── 统一控制条（2026-11-08 用户定稿，公共函数 QuantUiKit.radarBar）──
+        //   行1：持仓成分  仅主板●  pos120●  🔍  埋伏   ……   刷新
+        //   不再显示日期（用户口径：彻底删掉）
+        //   第二个 tab 原叫「🌐全池打分」，用户 2026-11-08 定名为「埋伏」
+        fiBar = QuantUiKit.radarBar(
+            ctx,
+            onlyMain = onlyMain,
+            onOnlyMain = { c -> onlyMain = c; uniCache?.let { renderUniverse(it) } },
+            holdSelected = mode == 0,
+            onHold = { setMode(0) },
+            onAmbush = { setMode(1) },
+            onRefresh = { if (mode == 1) { uniCache = null; scanUniverse() } else calc() },
+            onSearchText = { q ->
+                uniQuery = q
+                codeEdt.setText(q)
+                if (q.isNotEmpty() && mode == 1) uniCache?.let { renderUniverse(it) }
+            },
+            onSubmitText = { q ->
+                codeEdt.setText(q)
+                if (mode == 1) { uniQuery = q; uniCache?.let { renderUniverse(it) } }
+                else if (q.isNotBlank()) calc()
+            },
+            searchHint = "代码/名称/拼音 · 模糊搜索",
+            onPos120 = { uniCache?.let { renderUniverse(it) } }
+        )
+        // ⚠ 显式 MATCH×WRAP：复用自带 lp 在 ScrollView 里会被量成整页高（见 apk-ui-style §7）
+        inner.addView(fiBar.root, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ))
-
-        // ── 行2：持仓成分 | 全池打分 | 搜索（2026-11-01 统一为 ETF 页口径）──
-        // 用户口径：去掉「单票因子」入口；默认就是全池打分。
-        //   持仓成分 = 只把**当前实仓**在打分表里的行显示出来（打分口径与全池一致）
-        //   全池打分 = 全样本扫描
-        val tabRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(6))
-        }
-        tabViews = listOf(
-            makeTab(ctx, "📊持仓成分") { setMode(0) },
-            makeTab(ctx, "🌐全池打分") { setMode(1) }
-        )
-        tabViews.forEachIndexed { i, tv ->
-            tv.layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { if (i > 0) leftMargin = dp(6) }
-            tabRow.addView(tv)
-        }
-        tabRow.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
-        tabRow.addView(pill(ctx, "🔍搜索", "#37474F", 14, 10, 6, 12f) { toggleSearch() })
-        inner.addView(tabRow)
         updateTabs()
-
-        // ── 行3：搜索条（默认隐藏）：与 ETF 页逐字一致的统一搜索框 ──
-        searchBar = com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.wrapSearchBar(
-            ctx, codeEdt,
-            onSubmit = { submitSearch() }
-        )
-        inner.addView(searchBar)
     }
 
     /** 胶囊按钮（刷新 / 搜索），只包住文字。 */
@@ -352,27 +300,17 @@ private data class FactorPack(
         }
 
     private fun updateTabs() {
-        if (!::tabViews.isInitialized) return
-        tabViews.forEachIndexed { i, tv ->
-            val sel = i == mode
-            tv.background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                cornerRadius = dp(8).toFloat()
-                setColor(Color.parseColor(if (sel) "#1565C0" else "#00000000"))
-                if (!sel) setStroke(dp(1), Color.parseColor(if (p.dark) "#2A3542" else "#DDE3EA"))
-            }
-            tv.setTextColor(if (sel) Color.WHITE else Color.parseColor(p.subText))
-        }
+        if (!::fiBar.isInitialized) return
+        fiBar.setSelected(mode == 0)
     }
 
     private fun setMode(m: Int) {
         mode = m
         holdOnly = (m == 0)
         updateTabs()
-        searchBar.visibility = View.GONE
-        mbSwitch.visibility = View.VISIBLE
+        if (::fiBar.isInitialized) fiBar.searchBar.visibility = View.GONE
         uniQuery = ""
-        codeEdt.setText("")
+        if (::fiBar.isInitialized) fiBar.searchEdit.setText("")
         // 持仓成分：先取实仓代码，再走同一套全池扫描/缓存（打分口径不分叉）
         if (m == 0) loadHoldCodes { scanUniverse() } else scanUniverse()
     }
@@ -389,11 +327,6 @@ private data class FactorPack(
             holdCodes = s
             if (isAdded) onDone()
         }
-    }
-
-    private fun toggleSearch() {
-        if (!::searchBar.isInitialized) return
-        searchBar.visibility = if (searchBar.visibility == View.VISIBLE) View.GONE else View.VISIBLE
     }
 
     private fun submitSearch() {
@@ -751,9 +684,12 @@ private data class FactorPack(
         val allRows = if (holdOnly) allRowsIn.filter { holdCodes.contains(it.code) } else allRowsIn
         val ctx = requireContext()
         tableHost.removeAllViews()
-        if (::mbSwitch.isInitialized) mbSwitch.visibility = View.VISIBLE
+        if (::fiBar.isInitialized) fiBar.mainSwitch.visibility = View.VISIBLE
         // 2026-10-30：仅主板默认打开 → 只统计主板（沪 sh6 / 深 sz0、sz2），排除科创/创业/北交所。
         var all = if (onlyMain) allRows.filter { isMainBoard(it.code) } else allRows
+        // 2026-11-08 用户定稿：pos120 开 = 只留 pos120<0.5（板块高位直接筛掉）
+        if (com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx))
+            all = all.filterNot { com.chin.stockanalysis.strategy.gate.BoardPosGate.isHigh(ctx, it.code) }
         // 2026-10-31：搜索词（🔍搜索）只过滤展示，不影响缓存与统计口径
         if (uniQuery.isNotBlank()) {
             all = com.chin.stockanalysis.util.FuzzySearch.rank(uniQuery, all) {
@@ -776,7 +712,7 @@ private data class FactorPack(
         if (partial) {
             statusTv.text = "⏳ 扫描中… $scanned/$uniTotal 只 ｜ 有效 ${all.size} 只（表格会边扫边增长）"
         } else if (holdOnly && allRows.isEmpty()) {
-            statusTv.text = "持仓成分为空：当前实仓没有落在已扫描样本里（先同步日线，或切「🌐全池打分」）"
+            statusTv.text = "持仓成分为空：当前实仓没有落在已扫描样本里（先同步日线，或切「埋伏」）"
         } else {
             val base = if (onlyMain) scope.format(all.size, allRows.size) else scope.format(allRows.size)
             val hold = if (holdOnly) " ｜ 持仓 %d 只".format(allRows.size) else ""
@@ -1014,7 +950,7 @@ private data class FactorPack(
     private fun render(pack: FactorPack) {
         val ctx = requireContext()
         tableHost.removeAllViews()
-        if (::mbSwitch.isInitialized) mbSwitch.visibility = View.GONE   // 单票画像不受「仅主板」影响
+        if (::fiBar.isInitialized) fiBar.mainSwitch.visibility = View.GONE   // 单票画像不受「仅主板」影响
         val rows = pack.rows
         statusTv.text = "${pack.code} 因子画像（%d 个因子，分位=近250日百分位）".format(rows.size)
 
@@ -1144,12 +1080,6 @@ private data class FactorPack(
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-
-    /** 控制条日期（2026-11-05：手写控制条需要，与抄底/ETF 页同格式 `yyyy-MM-dd E`）。 */
-    private fun todayLabel(): String = try {
-        java.time.LocalDate.now()
-            .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd E", java.util.Locale.CHINA))
-    } catch (_: Exception) { "—" }
 
     companion object {
         private const val TAG = "FactorInsight"

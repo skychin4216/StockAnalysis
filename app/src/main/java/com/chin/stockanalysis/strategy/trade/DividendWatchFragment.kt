@@ -53,14 +53,12 @@ import java.util.Locale
 class DividendWatchFragment : Fragment() {
 
     private var p = QuantUiKit.DARK
+    // 2026-11-08：控制条统一走 QuantUiKit.radarBar（六页共用，禁止各页手写）
     private lateinit var rootScroll: ScrollView
     private lateinit var inner: LinearLayout
     private lateinit var tableHost: LinearLayout
     private lateinit var statusTv: TextView
-    private lateinit var dateTv: TextView
-    private lateinit var searchEt: EditText
-    private lateinit var searchBar: LinearLayout
-    private lateinit var tabViews: List<TextView>
+    private lateinit var dwBar: QuantUiKit.RadarBar
 
     private var scanning = false
     private var doc: JSONObject? = null
@@ -122,80 +120,34 @@ class DividendWatchFragment : Fragment() {
             )
         )
 
-        // ① 控制条：仅主板 | 时间 | spacer | 刷新
-        val tb = QuantUiKit.topBar(
+        // ① 统一控制条（2026-11-08 用户定稿，公共函数 QuantUiKit.radarBar）
+        //   行1：持仓成分  仅主板●  pos120●  🔍  埋伏   ……   刷新
+        //   行2：精选  分红操作   ← 只有高息页有这一行
+        //   不再显示日期（用户口径：彻底删掉）
+        dwBar = QuantUiKit.radarBar(
             ctx,
-            dateText = todayLabel(),
             onlyMain = onlyMain,
-            // 2026-11-08：黑底上「仅主板」必须浅色字（原来用默认 #90A4AE 偏暗）
-            labelColor = "#E0E0E0",
             onOnlyMain = { c -> onlyMain = c; renderContent() },
-            onRefresh = { scanLocal() }
-        )
-        dateTv = tb.dateView
-        // 2026-11-08：板块位置胶囊（默认关；开=高息候选按板块位置重排 + 名称后加档位标记）
-        // 2026-11-08 二次：去掉 🧭 图标，关闭态改透明 + 淡边框
-        tb.root.addView(
-            QuantUiKit.pillToggle(
-                ctx, "板块位置", com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx),
-                offBg = "clear"
-            ) { on ->
-                com.chin.stockanalysis.strategy.gate.BoardPosGate.setOn(ctx, on)
-                renderContent()
+            holdSelected = mode == 0,
+            onHold = { selectMode(0) },
+            onAmbush = { selectMode(1) },
+            onRefresh = { scanLocal() },
+            onSearchText = { q ->
+                searchQuery = q
+                searchActive = q.isNotEmpty()
+                if (!holdPlanShown) renderContent()
             },
-            2
+            searchHint = "代码/名称/拼音/板块 · 输入即筛选",
+            actions = listOf(
+                "精选" to { selectMode(2) },
+                "分红操作" to { showHoldPlan() }
+            ),
+            onPos120 = { renderContent() }
         )
-        inner.addView(
-            tb.root,
-            ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
-
-        // ② Tab 行：持仓成分 | 可埋伏 | 分红操作 | 精选 | spacer | 搜索
-        val tabRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(6))
-        }
-        tabViews = listOf(
-            makeTab(ctx, "📊持仓成分") { selectMode(0) },
-            makeTab(ctx, "🌐可埋伏") { selectMode(1) },
-            makeTab(ctx, "✅精选") { selectMode(2) }
-        )
-        tabViews.forEachIndexed { i, tv ->
-            tv.layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { if (i > 0) leftMargin = dp(6) }
-            tabRow.addView(tv)
-        }
-        // 分红操作（动作控件，非筛选 tab）：本机算持仓分红操盘方案
-        tabRow.addView(makeAction(ctx, "🧧分红操作") { showHoldPlan() })
-        tabRow.addView(View(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        tabRow.addView(TextView(ctx).apply {
-            text = "🔍搜索"; textSize = 12f; gravity = Gravity.CENTER
-            setPadding(dp(10), dp(6), dp(10), dp(6)); setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#37474F")); cornerRadius = dp(14).toFloat()
-            }
-            isClickable = true
-            setOnClickListener { toggleSearch() }
-        })
-        inner.addView(tabRow)
+        inner.addView(dwBar.root, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
         updateTab()
-
-        // ③ 搜索行（默认隐藏）：与 ETF 页逐字一致的统一搜索框
-        searchEt = QuantUiKit.searchEditText(ctx, "代码/名称/拼音/板块 · 输入即筛选")
-        searchBar = QuantUiKit.wrapSearchBar(
-            ctx, searchEt,
-            onSubmit = { renderContent() },
-            onTextChanged = { q ->
-                if (searchActive) { searchQuery = q; renderContent() }
-            }
-        )
-        inner.addView(searchBar)
 
         statusTv = TextView(ctx).apply {
             textSize = 10.5f
@@ -236,60 +188,29 @@ class DividendWatchFragment : Fragment() {
     }
 
     private fun updateTab() {
-        tabViews.forEachIndexed { i, tv ->
-            (tv.background as? GradientDrawable)
-                ?.setColor(Color.parseColor(if (i == mode) "#6A1B9A" else "#37474F"))
+        if (!::dwBar.isInitialized) return
+        when (mode) {
+            2 -> { dwBar.setNone(); dwBar.setActionSelected(0) }      // 精选（行2 第1个动作）
+            -1 -> { dwBar.setNone(); dwBar.setActionSelected(-1) }    // 分红操盘卡片（都不亮）
+            else -> { dwBar.setSelected(mode == 0); dwBar.setActionSelected(-1) }
         }
     }
 
-    private fun makeTab(ctx: android.content.Context, label: String, onClick: () -> Unit): TextView =
-        TextView(ctx).apply {
-            text = label; textSize = 12f; gravity = Gravity.CENTER
-            setPadding(dp(10), dp(6), dp(10), dp(6)); setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#37474F")); cornerRadius = dp(14).toFloat()
-            }
-            isClickable = true
-            setOnClickListener { onClick() }
-        }
-
-    private fun makeAction(ctx: android.content.Context, label: String, onClick: () -> Unit): TextView =
-        TextView(ctx).apply {
-            text = label; textSize = 12f; gravity = Gravity.CENTER
-            setPadding(dp(10), dp(6), dp(10), dp(6)); setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#00695C")); cornerRadius = dp(14).toFloat()
-            }
-            isClickable = true
-            setOnClickListener { onClick() }
-        }
-
     // ── 数据加载 ──
     /**
-     * 三级取值（2026-11-08 修「高息页没有数据 + 日期停在昨天」）：
-     *  ① 本机扫描结果 `dividend_local.json`（**必须有 rows**，否则视为不可用 ——
-     *     旧逻辑只看文件存在，分红源失败留下的空文件会一直骗人）；
-     *  ② 回落 PC 下发 `dividend_watch.json`（`_dividend_watch.py --upload`，经 COS 下载）；
-     *  ③ 两者都空 → 自动本机扫一次（只自动一次，避免死循环）。
+     * 2026-11-08 用户口径（三次强调）：「不要用 PC 传的数据，雷达下所有功能都改成 APK 自己算」。
+     * → **删除 `dividend_watch.json`（PC 下发）回落**，只看本机 `dividend_local.json`：
+     *   ① 有可用 rows（rows 非空）→ 直接渲染；
+     *   ② 没有 / 是空文件 → 自动本机扫一次（只自动一次，防死循环）。
+     * 本机扫描失败时 `DividendScanner.scan` 会沿用上次成功的 rows（stale=true），不会把表清空。
      */
     private fun loadLocal() {
         val ctx = requireContext()
         val local = readDoc(DividendScanner.localFile(ctx))
-        if (usable(local)) {
-            doc = local
-            renderContent()
-            return
-        }
-        val pcDoc = readDoc(File(ctx.filesDir, "dividend_watch.json"))
-        if (usable(pcDoc)) {
-            doc = pcDoc
-            docSource = "pc"
-            renderContent()
-            return
-        }
-        doc = local ?: pcDoc
+        doc = local
+        docSource = "apk"
         renderContent()
-        if (!autoScanTried) {
+        if (!usable(local) && !autoScanTried) {
             autoScanTried = true
             scanLocal()
         }
@@ -320,7 +241,8 @@ class DividendWatchFragment : Fragment() {
         if (scanning) return
         scanning = true
         statusTv.text = "⟳ 正在本机扫描（分红接口 + 实时价 + 日线位置，约 10~30 秒）…"
-        tableHost.removeAllViews()
+        // 2026-11-08 用户报「刷新一下就没了」：原实现在扫描**开始前**就 removeAllViews()，
+        // 扫描期间/失败时整张表直接空白。现在不动已有表，扫完（无论成功失败）都重新 render。
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val r = DividendScanner.scan(requireContext(), capital = 100000.0)
@@ -329,8 +251,8 @@ class DividendWatchFragment : Fragment() {
                 renderContent()
             } catch (e: Exception) {
                 Log.w(TAG, "本机扫描失败: ${e.message}")
-                statusTv.text = "扫描失败：${e.message}"
-                tableHost.addView(QuantUiKit.emptyHint(requireContext(), p, "请检查网络后重试"))
+                statusTv.text = "扫描失败（已保留上次结果）：${e.message}"
+                renderContent()
             } finally {
                 scanning = false
             }
@@ -368,14 +290,6 @@ class DividendWatchFragment : Fragment() {
         }
     }
 
-    private fun toggleSearch() {
-        searchActive = !searchActive
-        searchBar.visibility = if (searchActive) View.VISIBLE else View.GONE
-        searchEt.setText(""); searchQuery = ""
-        if (searchActive) searchEt.requestFocus()
-        if (!holdPlanShown) renderContent()
-    }
-
     // ── 渲染调度 ──
     private fun renderContent() {
         if (holdPlanShown) return   // 分红操盘卡片由 showHoldPlan 直接渲染
@@ -403,6 +317,9 @@ class DividendWatchFragment : Fragment() {
         val all = ArrayList<JSONObject>(rows.length())
         for (i in 0 until rows.length()) rows.optJSONObject(i)?.let { all.add(it) }
         if (onlyMain) all.retainAll { isMainBoard(it.optString("code")) }
+        // 2026-11-08 用户定稿：pos120 开 = 只留 pos120<0.5（板块高位直接筛掉）
+        if (com.chin.stockanalysis.strategy.gate.BoardPosGate.on(requireContext()))
+            all.retainAll { !com.chin.stockanalysis.strategy.gate.BoardPosGate.isHigh(requireContext(), it.optString("code")) }
         if (mode == 0 && holdingsCodes.isNotEmpty())
             all.retainAll { holdingsCodes.contains(bare(it.optString("code"))) }
         val list = if (searchActive && searchQuery.isNotBlank()) {
@@ -439,16 +356,15 @@ class DividendWatchFragment : Fragment() {
         val stSkip = obj.optInt("n_st", 0)
         val lowY = obj.optInt("n_low_yield", 0)
         val divErr = obj.optString("div_error")
-        // 2026-11-08：日期显示「数据日期」（本机日线最新交易日），不再固定显示今天
-        if (dataDate.isNotBlank()) {
-            dateTv.text = "数据 $dataDate · $srcTag" + (if (stale) "·刷新失败" else "")
-        } else {
-            dateTv.text = "数据 — · $srcTag"
-        }
+        // 2026-11-08 用户定稿：第一行不再放日期（dateTv 已删），数据日期仍由状态行 gen 显示
         val tag = if (mode == 2) "严苛高股息池"
         else (if (cached) "结果" else "刚算完") + "·" + srcTag + (if (stale) "·本次刷新失败(显示上次)" else "")
-        statusTv.text = "%s %s ｜ 池 %d ｜ 命中 %d ｜ 无价 %d ｜ 无分红 %d ｜ 息<2%% %d%s".format(
-            tag, gen, pool, list.size, skip, noDiv, lowY,
+        // 2026-11-08 用户报「高息只要一点几」：停在「✅精选」（严苛池：股息率≥4%+连红≥5年+
+        // 负债≤65%+距52周高≤-15%+现金流为正）时天然只剩几只，很容易被当成「没数据」。
+        // 命中很少时直接把去处写进状态行。
+        val switchHint = if (mode == 2 && list.size < 5) " ｜ 严苛池条件极严，切『埋伏』看全量" else ""
+        statusTv.text = "%s %s ｜ 池 %d ｜ 命中 %d ｜ 无价 %d ｜ 无分红 %d ｜ 息<2%% %d%s%s".format(
+            tag, gen, pool, list.size, skip, noDiv, lowY, switchHint,
             when {
                 divErr.isNotBlank() -> " ｜ ⚠ 分红接口失败：$divErr"
                 stSkip > 0 -> " ｜ ST跳过 $stSkip"
@@ -812,12 +728,6 @@ class DividendWatchFragment : Fragment() {
             "600", "601", "603", "605", "000", "001", "002", "003" -> true
             else -> false
         }
-    }
-
-    private fun todayLabel(): String = try {
-        LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd E", Locale.CHINA))
-    } catch (_: Exception) {
-        "—"
     }
 
     private fun fmt(f: String, v: Double): String =

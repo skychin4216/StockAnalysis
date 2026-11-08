@@ -34,9 +34,12 @@ import java.util.Calendar
  *    回前台（onStart）停止；③ App 被划掉任务也不 stopSelf，浮窗常驻；
  *    ④ 前台服务 + 定时重算（本地缓存秒开）。
  *
- * 与 maosheng 的差异：dev 端 SSA 体系已移除，这里不联网重算选股，只读
- * `PushBundleIngest` 落盘的 `filesDir/push_latest.json`（PC = 唯一主算），
- * 每 60 秒刷新一次；用户点【🔄 更新】才额外触发一次强制下载。
+ * 2026-11-08 用户口径：点【🔄 更新】= **重新执行一轮选股**并用本机当前时间
+ * （`yyyy-MM-dd HH:mm`，带分钟）显示结果，不能再显示 PC 旧包的隔日 asof。
+ * 因此更新流程 = 拉一次 PC 推送包（做T计划）→ `AutoPickScheduler.triggerRound()`
+ * 重跑选股（PC 主算优先 / 断网本机 DAG 兜底）→ `PickAlertStore.saveLocalPicks()`
+ * 把当日 Room `auto_*` 结果投影成浮窗数据源 → 重绘。
+ * 定时循环（交易时段每 60 秒）只重绘本地缓存，不自动重跑选股。
  */
 class PickAlertOverlayService : Service() {
 
@@ -44,11 +47,15 @@ class PickAlertOverlayService : Service() {
         private const val TAG = "PickAlertOverlay"
         private const val CHANNEL_ID = "pick_alert_overlay"
         private const val NOTIFICATION_ID = 9003
+        /** 关闭后留的「点此重新打开」通知，与前台通知不同 id，stopForeground 不会一起清掉。 */
+        private const val REOPEN_NOTIFICATION_ID = 9004
         private const val LOOP_MS = 60_000L
         const val ACTION_START = "com.chin.stockanalysis.action.PICK_OVERLAY_START"
         const val ACTION_STOP = "com.chin.stockanalysis.action.PICK_OVERLAY_STOP"
         const val ACTION_REFRESH = "com.chin.stockanalysis.action.PICK_OVERLAY_REFRESH"
         const val ACTION_RENDER = "com.chin.stockanalysis.action.PICK_OVERLAY_RENDER"
+        /** 从「重新打开」通知 / 桌面快捷方式启动时，自动把开关置回 on。 */
+        const val EXTRA_FORCE_ENABLE = "extra_force_enable"
 
         private fun canRun(c: Context): Boolean =
             Settings.canDrawOverlays(c) && PickAlertStore.isEnabled(c)
@@ -131,13 +138,22 @@ class PickAlertOverlayService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> {
+                // 「重新打开」通知 / 桌面快捷方式带 FORCE_ENABLE：先把开关恢复，再走自检
+                if (intent?.getBooleanExtra(EXTRA_FORCE_ENABLE, false) == true) {
+                    PickAlertStore.setEnabled(this, true)
+                }
                 if (!canRun(this)) {
                     shutdown()
                     return START_NOT_STICKY
                 }
+                getSystemService(NotificationManager::class.java)
+                    ?.cancel(REOPEN_NOTIFICATION_ID)
                 isStarted = true
                 attachOverlay()
-                doRefresh(forceDownload = false)
+                // 首次启用（本机结果文件还没生成）就先重跑一轮，避免一直显示 PC 旧包隔日 asof；
+                // 之后每次退到后台只重绘缓存，不重复全量选股。
+                val hasLocal = java.io.File(filesDir, "local_picks_latest.json").exists()
+                doRefresh(forceDownload = !hasLocal)
                 startLoop()
             }
             ACTION_REFRESH -> {
@@ -188,6 +204,8 @@ class PickAlertOverlayService : Service() {
             onUpdate = { doRefresh(forceDownload = true) },
             onClose = {
                 PickAlertStore.setEnabled(this, false)
+                // 2026-11-08：关闭后留一条「点此重新打开」通知，不用再进 我的 → 后台悬浮提醒
+                showReopenNotification()
                 shutdown()
             }
         )
@@ -195,7 +213,36 @@ class PickAlertOverlayService : Service() {
         overlayView = v
     }
 
-    /** 先渲染本地缓存（秒开），forceDownload=true 时额外走一次 PC 主算强制下载。 */
+    /** 关闭浮窗后的一键重开入口（通知常驻直到点击；另一入口是桌面长按图标的快捷方式）。 */
+    private fun showReopenNotification() {
+        // 走 Activity 跳板而不是 PendingIntent.getService：Android 8+ 后台启动服务受限，
+        // 从通知点开的 Activity 再由它调 startForegroundService 最稳，且和桌面快捷方式共用一套逻辑。
+        val pi = PendingIntent.getActivity(
+            this, 1,
+            Intent(this, OverlayLaunchActivity::class.java).apply {
+                putExtra(EXTRA_FORCE_ENABLE, true)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val n = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("悬浮提醒已关闭")
+            .setContentText("点此重新打开 · 也可长按桌面图标选「打开悬浮提醒」")
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        runCatching {
+            getSystemService(NotificationManager::class.java)
+                ?.notify(REOPEN_NOTIFICATION_ID, n)
+        }
+    }
+
+    /**
+     * forceDownload=true = 用户点【🔄 更新】/ 首次启用：
+     *   先拉 PC 推送包 → **PC generated_at 当日且 10 分钟内才算实时** → 实时就用 PC 主表，
+     *   不实时（断网 / 包过期 / 非交易日 PC 没推）才让 APK 自己跑一轮选股并显示结果。
+     * false = 定时循环 / 新推送到达：只重绘已有缓存，不跑选股。
+     */
     private fun doRefresh(forceDownload: Boolean) {
         if (refreshing) return
         refreshing = true
@@ -203,14 +250,31 @@ class PickAlertOverlayService : Service() {
         scope.launch {
             try {
                 if (forceDownload) {
-                    withContext(Dispatchers.IO) { PushBundleIngest.ingest(this@PickAlertOverlayService, true) }
+                    withContext(Dispatchers.IO) {
+                        // ① 拉 PC 推送包（内部会发 ACTION_RENDER，但此时 refreshing=true
+                        //    会直接 return，不会形成递归）
+                        runCatching { PushBundleIngest.ingest(this@PickAlertOverlayService, true) }
+                        // ② PC 实时优先：只有 generated_at 当日且 10 分钟内才用 PC 主表；
+                        //    否则本机重跑（allowStale 保证非交易日/日线没同步时也有结果）
+                        if (!PickAlertStore.pushIsFresh(this@PickAlertOverlayService)) {
+                            Log.i(TAG, "PC 包非实时 → APK 本机重跑一轮选股")
+                            runCatching {
+                                com.chin.stockanalysis.stock.database.AutoPickScheduler
+                                    .triggerRound(this@PickAlertOverlayService, allowStale = true)
+                            }
+                            // ③ 投影成本机结果 + 当前时间（yyyy-MM-dd HH:mm）
+                            PickAlertStore.saveLocalPicks(this@PickAlertOverlayService)
+                        } else {
+                            Log.i(TAG, "PC 包实时 → 直接用 PC 主表")
+                        }
+                    }
                 }
                 val d = withContext(Dispatchers.IO) { PickAlertStore.load(this@PickAlertOverlayService) }
                 overlayView?.render(d)
                 val nm = getSystemService(NotificationManager::class.java)
                 nm?.notify(
                     NOTIFICATION_ID,
-                    buildNotification("PC 精选 ${d.rows.size} 只 · 做T ${d.tplanRows.size} 行 · ${d.generatedAt}")
+                    buildNotification("${d.sourceLabel} · 选股 ${d.rows.size} 只 · 做T ${d.tplanRows.size} 行 · ${d.generatedAt}")
                 )
             } catch (e: Exception) {
                 Log.w(TAG, "刷新失败: ${e.message}")

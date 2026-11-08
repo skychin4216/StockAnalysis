@@ -79,7 +79,6 @@ class TechIndicatorQuantFragment : Fragment() {
     // 2026-10-31 用户口径：顶部参考 ETF 页重建（仅主板 / 时间 / 刷新 + tab / 搜索）
     private var onlyMain = true
     private var filterQuery = ""
-    private var searchBar: LinearLayout? = null
     /** 结果展示上限（2026-11-06 用户口径：满分/高分票太多，最多显示 30 只）。
      *  可由 backtest_params.json 的 tech_extras.max_shown 下发覆盖。 */
     private val MAX_SHOWN_DEFAULT = 30
@@ -87,32 +86,12 @@ class TechIndicatorQuantFragment : Fragment() {
     // 2026-11-01：tab 与 ETF 页统一 —— 0=持仓成分（只看实仓）、1=可埋伏（全池，默认）
     private var holdOnly = false
     private var holdCodes: Set<String> = emptySet()
-    private var tabHoldView: TextView? = null
-    private var tabAllView: TextView? = null
+    private var techBar: QuantUiKit.RadarBar? = null
 
-    /** tab 胶囊（持仓成分 / 可埋伏），样式对齐 ETF 页。 */
-    private fun techTab(ctx: android.content.Context, label: String, onClick: () -> Unit): TextView =
-        TextView(ctx).apply {
-            text = label; textSize = 12f; gravity = Gravity.CENTER
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            isClickable = true
-            setTextColor(Color.WHITE)
-            setOnClickListener { onClick() }
-        }
-
-    private fun styleTechTab() {
-        listOf(tabHoldView to holdOnly, tabAllView to !holdOnly).forEach { (tv, on) ->
-            tv?.background = GradientDrawable().apply {
-                setColor(Color.parseColor(if (on) "#1565C0" else "#37474F"))
-                cornerRadius = dp(14).toFloat()
-            }
-        }
-    }
-
-    /** 切 tab：0=持仓成分（只看实仓），1=可埋伏（全池，默认）。只改展示，不改信号口径。 */
+    /** 切 tab：true=持仓成分（只看实仓），false=埋伏（全池，默认）。只改展示，不改信号口径。 */
     private fun setTab(hold: Boolean) {
         holdOnly = hold
-        styleTechTab()
+        techBar?.setSelected(hold)
         if (hold && holdCodes.isEmpty()) {
             viewLifecycleOwner.lifecycleScope.launch {
                 holdCodes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -129,11 +108,6 @@ class TechIndicatorQuantFragment : Fragment() {
         if (lastResults.isNotEmpty()) rerenderResultRows()
     }
 
-    private fun toggleSearch() {
-        val bar = searchBar ?: return
-        bar.visibility = if (bar.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-    }
-
     /** 主板口径（与因子页一致）：排除创业板 sz300/sz301、科创板 sh688、北交所 bj。 */
     private fun isMainBoard(code: String): Boolean =
         !(code.startsWith("sz300") || code.startsWith("sz301") ||
@@ -143,6 +117,9 @@ class TechIndicatorQuantFragment : Fragment() {
     private fun visibleResults(): List<StockResult> {
         var list = lastResults
         if (onlyMain) list = list.filter { isMainBoard(it.code) }
+        // 2026-11-08 用户定稿：pos120 开 = 只留 pos120<0.5（板块高位直接筛掉）
+        if (com.chin.stockanalysis.strategy.gate.BoardPosGate.on(requireContext()))
+            list = list.filterNot { com.chin.stockanalysis.strategy.gate.BoardPosGate.isHigh(requireContext(), it.code) }
         // 2026-11-01：持仓成分 = 只过滤展示，信号判定口径与全池完全一致
         if (holdOnly) list = list.filter { holdCodes.contains(it.code) }
         if (filterQuery.isNotBlank()) {
@@ -167,7 +144,9 @@ class TechIndicatorQuantFragment : Fragment() {
         val ctx = requireContext()
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#F5F6FA"))
+            // 2026-11-08 用户报「指标页背景是白色，跟其他页面合不来」：
+            // 全站深色页统一 #0E1116（ETF/抄底/因子/雷达同色），浅灰 #F5F6FA 已下线。
+            setBackgroundColor(Color.parseColor("#0E1116"))
             // 2026-10-30 防回归：显式 MATCH_PARENT。程序化 root 若被宿主按 WRAP 量高，
             // 下面 weight=1 的结果区就分不到空间（历史上 ETF 页白屏就是这个坑）。
             layoutParams = ViewGroup.LayoutParams(
@@ -182,67 +161,38 @@ class TechIndicatorQuantFragment : Fragment() {
         // 任何一级都不可能被挤成 0。
         val configBox = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
+            // 2026-11-08：配置区白底同样改深色（否则顶部一条白、下面深色，割裂感更重）
+            setBackgroundColor(Color.parseColor("#0E1116"))
             setPadding(dp(10), dp(8), dp(10), dp(8)
             )
             // 2026-10-31 用户口径：顶部区域**参考 ETF 页重建**
             //   行1：仅主板 | 时间 | spacer | 刷新
             //   行2：6 信号全开 | spacer | 🔍搜索
             //   行3（默认隐藏）：搜索框（只过滤结果行，不改扫描口径）
-            // 2026-11-04：行1 改用公共构造器 QuantUiKit.topBar（五页统一，禁止各页复制）
-            val tb = QuantUiKit.topBar(ctx, onlyMain = onlyMain, labelColor = "#90A4AE",
+            // 2026-11-08 用户定稿：控制条统一走 QuantUiKit.radarBar（六页共用，禁止各页手写）
+            //   行1：持仓成分  仅主板●  pos120●  🔍  埋伏   ……   刷新
+            //   不再显示日期（用户口径：彻底删掉）
+            val irb = QuantUiKit.radarBar(
+                ctx,
+                onlyMain = onlyMain,
                 onOnlyMain = { c -> onlyMain = c; if (lastResults.isNotEmpty()) rerenderResultRows() },
-                onRefresh = { startScan() })
-            scanBtn = tb.refreshBtn
-            // 2026-11-05：显式 WRAP 高度（复用自带 lp 会被 ScrollView 量成整页高，下面的行全变 0）
-            addView(tb.root, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ))
-
-            // ── 行2：信号说明 + 🔍搜索 ──
-            val tabRow = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, 0, 0, dp(4))
-            }
-            // 2026-11-01 用户口径：不再显示「6 信号全开」文案，改成与 ETF 页一致的
-            //   📊持仓成分 | 🌐可埋伏 两个 tab（信号仍然固定全开，只是不再占位）
-            tabHoldView = techTab(ctx, "📊持仓成分") { setTab(true) }
-            tabAllView = techTab(ctx, "🌐可埋伏") { setTab(false) }
-            tabRow.addView(tabHoldView)
-            tabRow.addView(tabAllView!!.apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { leftMargin = dp(6) }
-            })
-            tabRow.addView(View(ctx).apply {
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            tabRow.addView(TextView(ctx).apply {
-                text = "🔍搜索"
-                textSize = 12f; gravity = Gravity.CENTER
-                setPadding(dp(10), dp(6), dp(10), dp(6)); setTextColor(Color.WHITE)
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#37474F")); cornerRadius = dp(14).toFloat()
-                }
-                isClickable = true
-                setOnClickListener { toggleSearch() }
-            })
-            addView(tabRow)
-
-            // ── 行3：搜索条（默认隐藏）：与 ETF 页逐字一致的统一搜索框 ──
-            val indEt = com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
-                .searchEditText(ctx, "代码/名称/拼音 · 模糊搜索")
-            searchBar = com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.wrapSearchBar(
-                ctx, indEt,
-                onSubmit = { if (lastResults.isNotEmpty()) rerenderResultRows() },
-                onTextChanged = { q ->
+                holdSelected = holdOnly,
+                onHold = { setTab(true) },
+                onAmbush = { setTab(false) },
+                onRefresh = { startScan() },
+                onSearchText = { q ->
                     filterQuery = q
                     if (lastResults.isNotEmpty()) rerenderResultRows()
-                }
+                },
+                searchHint = "代码/名称/拼音 · 模糊搜索",
+                onPos120 = { if (lastResults.isNotEmpty()) rerenderResultRows() }
             )
-            addView(searchBar)
+            techBar = irb
+            scanBtn = irb.refreshBtn
+            // ⚠ 显式 MATCH×WRAP：复用自带 lp 会被 ScrollView 量成整页高
+            addView(irb.root, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
             statusTv = TextView(ctx).apply {
                 textSize = 10f; setTextColor(GRAY)
                 setPadding(dp(2), dp(4), dp(2), 0)
@@ -251,7 +201,7 @@ class TechIndicatorQuantFragment : Fragment() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ))
-            styleTechTab()   // 初始选中「🌐可埋伏」（全池）
+            irb.setSelected(holdOnly)   // 初始选中「埋伏」（全池）
         }
 
         // ── 单滚动结构：配置区与结果区同在一个 ScrollView 的 column 里（无 weight，永不塌陷）──

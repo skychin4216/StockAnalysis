@@ -484,6 +484,195 @@ object QuantUiKit {
         return TopBar(row, sw, dateTv, refresh)
     }
 
+    // ══════════════════ 雷达各子页统一控制条（2026-11-08 用户定稿） ══════════════════
+
+    /**
+     * 雷达（雷达top10 / 抄底 / ETF / 高息 / 因子 / 指标）共用控制条。**禁止各页手写**。
+     *
+     * ```
+     * ┌───────────────────────────────────────────────────────┐
+     * │ 持仓成分  仅主板 ●   pos120 ●   🔍   埋伏      [刷新]  │  行1（32dp）
+     * ├───────────────────────────────────────────────────────┤
+     * │ 精选   分红操作                     ← 仅高息传 actions │  行2（26dp，可选）
+     * ├───────────────────────────────────────────────────────┤
+     * │ [ 代码/名称/拼音 · 模糊搜索 ]                          │  搜索条（默认隐藏）
+     * └───────────────────────────────────────────────────────┘
+     * ```
+     *
+     * · 时间/日期**不显示**（2026-11-08 用户口径：删掉，第一行不放日期以免挤动其它控件）
+     * · `pos120` 开关：开 = 只保留 pos120 < 0.5 的票（剔高位），关 = 不过滤
+     * · `持仓成分 / 埋伏` 是一组互斥 tab（一左一右）
+     */
+    class RadarBar(
+        val root: LinearLayout,
+        val holdTab: TextView,
+        val ambushTab: TextView,
+        val mainSwitch: android.widget.Switch,
+        val pos120Pill: TextView,
+        val searchPill: TextView,
+        val refreshBtn: TextView,
+        val actionRow: LinearLayout,
+        val actionViews: List<TextView>,
+        val searchBar: LinearLayout,
+        val searchEdit: android.widget.EditText
+    ) {
+        /** 高亮「持仓成分」(true) 或「埋伏」(false)。 */
+        fun setSelected(hold: Boolean) {
+            paintSeg(holdTab, hold)
+            paintSeg(ambushTab, !hold)
+        }
+
+        /** 两个 tab 都不亮（第二行「精选」这类第三态被选中时用）。 */
+        fun setNone() {
+            paintSeg(holdTab, false)
+            paintSeg(ambushTab, false)
+        }
+
+        /**
+         * 高亮第二行第 index 个动作（-1 = 都不亮）。
+         * 2026-11-08：动作按钮点击**不再由本类自动点亮**，改由页面在业务回调里决定
+         * （高息页「精选」是第三态要亮，「分红操作」只是弹窗不该亮）。
+         */
+        fun setActionSelected(index: Int) {
+            actionViews.forEachIndexed { i, tv -> paintSeg(tv, i == index) }
+        }
+    }
+
+    private fun paintSeg(tv: TextView, on: Boolean) {
+        val ctx = tv.context
+        tv.setTextColor(if (on) Color.WHITE else color("#90A4AE"))
+        tv.background = GradientDrawable().apply {
+            setColor(color(if (on) "#6A1B9A" else "#37474F"))
+            cornerRadius = dp(ctx, 13).toFloat()
+        }
+    }
+
+    private fun segBtn(ctx: Context, label: String, onClick: () -> Unit): TextView =
+        TextView(ctx).apply {
+            text = label
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setPadding(dp(ctx, 9), 0, dp(ctx, 9), 0)
+            isClickable = true
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(ctx, 26)
+            ).apply { leftMargin = dp(ctx, 4) }
+            setOnClickListener { onClick() }
+        }
+
+    fun radarBar(
+        ctx: Context,
+        onlyMain: Boolean,
+        onOnlyMain: (Boolean) -> Unit,
+        holdSelected: Boolean,
+        onHold: () -> Unit,
+        onAmbush: () -> Unit,
+        onRefresh: () -> Unit,
+        onSearchText: (String) -> Unit,
+        /** 回车/搜索键单独回调（ETF 页要「跳聊天问 AI」）；不传则与 [onSearchText] 同。 */
+        onSubmitText: ((String) -> Unit)? = null,
+        searchHint: String = "代码/名称/拼音 · 模糊搜索",
+        labelHold: String = "持仓成分",
+        labelAmbush: String = "埋伏",
+        actions: List<Pair<String, () -> Unit>> = emptyList(),
+        actionSelected: Int = -1,
+        onPos120: (Boolean) -> Unit = {}
+    ): RadarBar {
+        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+
+        // ── 行1：持仓成分 · 仅主板 · pos120 · 🔍 · 埋伏 · …… · 刷新 ──
+        val row1 = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, 0)
+        }
+        var self: RadarBar? = null
+        val holdTab = segBtn(ctx, labelHold) { self?.setSelected(true); onHold() }
+        val ambushTab = segBtn(ctx, labelAmbush) { self?.setSelected(false); onAmbush() }
+        val sw = android.widget.Switch(ctx).apply {
+            text = "仅主板"; textSize = 11f; isChecked = onlyMain
+            setTextColor(color("#E0E0E0"))
+            setOnCheckedChangeListener { _, c -> onOnlyMain(c) }
+        }
+        val posOn = com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx)
+        val posPill = pillToggle(ctx, "pos120", posOn, "#E0E0E0", "clear") { on ->
+            com.chin.stockanalysis.strategy.gate.BoardPosGate.setOn(ctx, on)
+            onPos120(on)
+        }
+        val searchPill = TextView(ctx).apply {
+            text = "🔍"; textSize = 12f; gravity = Gravity.CENTER
+            setPadding(dp(ctx, 10), dp(ctx, 5), dp(ctx, 10), dp(ctx, 5))
+            isClickable = true
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(color("#37474F")); cornerRadius = dp(ctx, 14).toFloat()
+            }
+        }
+        val refresh = TextView(ctx).apply {
+            text = "刷新"; textSize = 13f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(dp(ctx, 12), dp(ctx, 3), dp(ctx, 12), dp(ctx, 3)); isClickable = true
+            background = GradientDrawable().apply {
+                setColor(color("#1565C0")); cornerRadius = dp(ctx, 8).toFloat()
+            }
+            setOnClickListener { onRefresh() }
+        }
+        row1.addView(holdTab)
+        row1.addView(sw, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { leftMargin = dp(ctx, 6) })
+        row1.addView(posPill)
+        row1.addView(searchPill, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { leftMargin = dp(ctx, 6) })
+        row1.addView(ambushTab)
+        row1.addView(View(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        row1.addView(refresh)
+        root.addView(row1, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+
+        // ── 行2（可选 actions，仅高息：精选 / 分红操作）──
+        val actionRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(ctx, 4), 0, 0)
+        }
+        val actionViews = actions.mapIndexed { i, (label, cb) ->
+            segBtn(ctx, label) { cb() }.also {
+                actionRow.addView(it)
+                it.layoutParams = (it.layoutParams as LinearLayout.LayoutParams).apply {
+                    leftMargin = if (i == 0) 0 else dp(ctx, 4)
+                }
+            }
+        }
+        if (actionViews.isNotEmpty()) root.addView(actionRow)
+
+        // ── 搜索条（默认隐藏，点 🔍 展开）──
+        val et = searchEditText(ctx, searchHint)
+        val bar = wrapSearchBar(
+            ctx, et,
+            onSubmit = {
+                val t = et.text.toString()
+                if (onSubmitText != null) onSubmitText.invoke(t) else onSearchText(t)
+            },
+            onTextChanged = { q -> onSearchText(q) }
+        )
+        bar.visibility = View.GONE
+        root.addView(bar)
+        searchPill.setOnClickListener {
+            val show = bar.visibility != View.VISIBLE
+            bar.visibility = if (show) View.VISIBLE else View.GONE
+            if (show) et.requestFocus() else { et.setText(""); onSearchText("") }
+        }
+
+        val rb = RadarBar(root, holdTab, ambushTab, sw, posPill, searchPill, refresh, actionRow, actionViews, bar, et)
+        self = rb
+        rb.setSelected(holdSelected)
+        return rb
+    }
+
     // ══════════════════ 胶囊开关（2026-11-08） ══════════════════
 
     /**

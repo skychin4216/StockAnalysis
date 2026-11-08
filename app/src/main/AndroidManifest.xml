@@ -59,7 +59,20 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- 2026-11-08：长按桌面图标 → 一键重开后台悬浮提醒 -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- 悬浮提醒快捷方式跳板：透明、不留历史、不进最近任务 -->
+        <activity
+            android:name=".service.OverlayLaunchActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- FileProvider（拍照用） -->
         <provider

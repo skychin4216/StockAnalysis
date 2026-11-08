@@ -45,13 +45,10 @@ class DipPageFragment : Fragment() {
     /** 页内状态行，供 [refresh] 复用（避免重建整页） */
     private var dipStatusTv: TextView? = null
 
-    // 2026-11-05：以下七个字段与 [EtfHoldingsFragment] 一一对应（照抄结构必须的骨架）
+    // 2026-11-08：控制条统一走 QuantUiKit.radarBar（六页共用，禁止各页手写）
     private lateinit var rootScroll: ScrollView
     private lateinit var dipInner: LinearLayout
-    private lateinit var dateTv: TextView
-    private lateinit var tabViews: List<TextView>
-    private lateinit var searchBar: LinearLayout
-    private lateinit var searchEt: android.widget.EditText
+    private lateinit var dipTabBar: com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.RadarBar
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -95,85 +92,25 @@ class DipPageFragment : Fragment() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
 
-        // ── ① 控制条：仅主板 | 日期 | spacer | 刷新 ──
-        val ctrl = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(6))
-        }
-        ctrl.addView(android.widget.Switch(ctx).apply {
-            text = "仅主板"; textSize = 11f; isChecked = dipOnlyMain
-            // 2026-11-08：深色底（#0E1116）上 Switch 文字必须浅色，否则黑底黑字看不见
-            setTextColor(Color.parseColor("#E0E0E0"))
-            setOnCheckedChangeListener { _, c -> dipOnlyMain = c; renderDipRight() }
-        })
-        dateTv = TextView(ctx).apply {
-            text = todayLabel(); textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { leftMargin = dp(8) }
-        }
-        ctrl.addView(dateTv)
-        // 2026-11-08：板块位置胶囊（默认关；开=列表按板块位置加减分重排 + 名称后加档位标记）
-        // 2026-11-08 二次：去掉 🧭 图标，关闭态改透明 + 淡边框
-        ctrl.addView(QuantUiKit.pillToggle(
-            ctx, "板块位置", com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx),
-            offBg = "clear"
-        ) { on ->
-            com.chin.stockanalysis.strategy.gate.BoardPosGate.setOn(ctx, on)
-            renderDipRight()
-        })
-        ctrl.addView(View(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        ctrl.addView(TextView(ctx).apply {
-            text = "刷新"; textSize = 13f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            setPadding(dp(14), dp(3), dp(14), dp(3)); isClickable = true
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#1565C0")); cornerRadius = dp(8).toFloat()
-            }
-            setOnClickListener { dipStatusTv?.let { s -> runDipFromCache(s) } }
-        })
-        column.addView(ctrl)
-
-        // ── ② Tab行：持仓成分 | 可埋伏 | spacer | 🔍搜索 ──
-        val tabRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(6))
-        }
-        tabViews = listOf(
-            makeTab(ctx, "📊持仓成分") { setDipTab(true) },
-            makeTab(ctx, "🌐可埋伏") { setDipTab(false) }
+        // ── ① 统一控制条（2026-11-08 用户定稿，公共函数 QuantUiKit.radarBar）──
+        //   行1：持仓成分  仅主板●  pos120●  🔍  埋伏   ……   刷新
+        //   不再显示日期（用户口径：彻底删掉，第一行不放日期以免挤动其它控件）
+        dipTabBar = QuantUiKit.radarBar(
+            ctx,
+            onlyMain = dipOnlyMain,
+            onOnlyMain = { c -> dipOnlyMain = c; renderDipRight() },
+            holdSelected = dipHoldOnly,
+            onHold = { setDipTab(true) },
+            onAmbush = { setDipTab(false) },
+            onRefresh = { dipStatusTv?.let { s -> runDipFromCache(s) } },
+            onSearchText = { q -> dipQuery = q; renderDipRight() },
+            searchHint = "代码/名称/拼音/板块 · 输入即筛选",
+            onPos120 = { renderDipRight() }
         )
-        tabViews.forEachIndexed { i, tv ->
-            tv.layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { if (i > 0) leftMargin = dp(6) }
-            tabRow.addView(tv)
-        }
-        tabRow.addView(View(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        tabRow.addView(TextView(ctx).apply {
-            text = "🔍搜索"; textSize = 12f; gravity = Gravity.CENTER
-            setPadding(dp(10), dp(6), dp(10), dp(6)); setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#37474F")); cornerRadius = dp(14).toFloat()
-            }
-            isClickable = true
-            setOnClickListener { toggleSearch() }
-        })
-        column.addView(tabRow)
-        updateTabHighlight()
-
-        // ── ③ 搜索行（默认隐藏）：与 ETF 页逐字一致的统一搜索框 ──
-        searchEt = com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
-            .searchEditText(ctx, "代码/名称/拼音/板块 · 输入即筛选")
-        searchBar = com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.wrapSearchBar(
-            ctx, searchEt,
-            onSubmit = { renderDipRight() },
-            onTextChanged = { q -> dipQuery = q; renderDipRight() }
-        )
-        column.addView(searchBar)
+        // ⚠ 显式 MATCH×WRAP：复用自带 lp 在 ScrollView 里会被量成整页高（见 apk-ui-style §7）
+        column.addView(dipTabBar.root, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
 
         // ── ④ 内容区（WRAP_CONTENT，随内容增长，由外层 ScrollView 滚动）──
         val inner = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -238,48 +175,6 @@ class DipPageFragment : Fragment() {
         rootScroll.post { if (isAdded && view != null) runDipFromCache(statusTv) }
         return rootScroll
     }
-
-    // ══════════════ 以下四个小工具与 ETF 页逐行相同 ══════════════
-
-    /** tab 胶囊（与 ETF 页 makeTab 一致：圆角 14、白字、可点）。 */
-    private fun makeTab(ctx: Context, label: String, onClick: () -> Unit): TextView =
-        TextView(ctx).apply {
-            text = label; textSize = 12f; gravity = Gravity.CENTER
-            setPadding(dp(10), dp(6), dp(10), dp(6)); setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#37474F")); cornerRadius = dp(14).toFloat()
-            }
-            isClickable = true
-            setOnClickListener { onClick() }
-        }
-
-    private fun updateTabHighlight() {
-        if (!::tabViews.isInitialized) return
-        tabViews.forEachIndexed { i, tv ->
-            val on = if (i == 0) dipHoldOnly else !dipHoldOnly
-            (tv.background as? GradientDrawable)?.setColor(
-                Color.parseColor(if (on) "#6A1B9A" else "#37474F")
-            )
-        }
-    }
-
-    private fun toggleSearch() {
-        if (!::searchBar.isInitialized) return
-        val show = searchBar.visibility != View.VISIBLE
-        searchBar.visibility = if (show) View.VISIBLE else View.GONE
-        if (show) {
-            searchEt.requestFocus()
-        } else if (dipQuery.isNotEmpty()) {
-            searchEt.setText("")
-            dipQuery = ""
-            renderDipRight()
-        }
-    }
-
-    private fun todayLabel(): String = try {
-        java.time.LocalDate.now()
-            .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd E", java.util.Locale.CHINA))
-    } catch (_: Exception) { "—" }
 
     // 2026-10-20 抄底策略目录（顶部可点击表）：连跌榜 / ETF低吸 / 热门埋伏 / 周期埋伏 / 主力启动
     private val DIP_STRATEGIES = listOf(
@@ -739,7 +634,7 @@ class DipPageFragment : Fragment() {
     /** 切 tab：true=持仓成分（只看实仓），false=可埋伏（全池，默认）。只过滤展示。 */
     private fun setDipTab(hold: Boolean) {
         dipHoldOnly = hold
-        updateTabHighlight()
+        if (::dipTabBar.isInitialized) dipTabBar.setSelected(hold)
         if (hold && dipHoldCodes.isEmpty()) {
             lifecycleScope.launch {
                 dipHoldCodes = withContext(Dispatchers.IO) {
@@ -778,16 +673,23 @@ class DipPageFragment : Fragment() {
                     (!dipHoldOnly || dipHoldCodes.contains(r.code))
             }
         ) { listOf(it.code, it.name) }
-        // 2026-11-08：🧭板块位置（开时按档位系数降序稳定重排；抄底行没有分数，故只按系数，一票不删）
+        // 2026-11-08 用户定稿：pos120 开 = **只留 pos120<0.5**（板块高位直接筛掉）+ 按加减分重排
+        base = com.chin.stockanalysis.strategy.gate.BoardPosGate.filterOutHigh(
+            requireContext(), base, { it.code }
+        )
         base = com.chin.stockanalysis.strategy.gate.BoardPosGate.order(requireContext(), base, { it.code })
         // 「主力启动」同样受 仅主板 / 持仓成分 / 搜索 过滤（先算好，供下面判断"是否全被过滤掉"）
-        val launchAll = com.chin.stockanalysis.util.FuzzySearch.rank(
-            dipQuery,
-            dipLaunchPicks.filter { p ->
-                (!dipOnlyMain || isDipMainBoard(p.code)) &&
-                    (!dipHoldOnly || dipHoldCodes.contains(p.code))
-            }
-        ) { listOf(it.code, it.name) }
+        val launchAll = com.chin.stockanalysis.strategy.gate.BoardPosGate.filterOutHigh(
+            requireContext(),
+            com.chin.stockanalysis.util.FuzzySearch.rank(
+                dipQuery,
+                dipLaunchPicks.filter { p ->
+                    (!dipOnlyMain || isDipMainBoard(p.code)) &&
+                        (!dipHoldOnly || dipHoldCodes.contains(p.code))
+                }
+            ) { listOf(it.code, it.name) },
+            { it.code }
+        )
         // 2026-11-05：全是「仅主板/持仓/搜索」滤掉时必须明说 —— 否则 5 个空分组看起来像"算法没跑"。
         // 真实情况：抄底候选天然偏创业板/科创板（连跌榜尤甚），而「仅主板」默认是开的。
         if (base.isEmpty() && launchAll.isEmpty() && dipAllRows.isNotEmpty()) {
@@ -800,7 +702,7 @@ class DipPageFragment : Fragment() {
             dipRightBox.addView(dipBox("⚠ 候选被过滤条件隐藏了（不是没扫到）", "#FFB74D").apply {
                 addView(TextView(requireContext()).apply {
                     text = "本轮共扫到 $total 只候选，但 ${reasons.joinToString("；").ifBlank { "当前过滤条件" }}" +
-                        " 把它们全部隐藏。\n关掉上方「仅主板」或切到「🌐可埋伏」即可看到。"
+                        " 把它们全部隐藏。\n关掉上方「仅主板」或切到「埋伏」即可看到。"
                     textSize = 11.5f
                     setTextColor(Color.parseColor("#E0E0E0"))
                     setLineSpacing(dp(3).toFloat(), 1f)

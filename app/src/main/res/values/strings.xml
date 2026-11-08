@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">股票分析</string>
+    <!-- 2026-11-08：桌面长按图标 → 一键重开悬浮提醒 -->
+    <string name="overlay_shortcut_short">悬浮提醒</string>
+    <string name="overlay_shortcut_long">打开后台悬浮提醒</string>
 
     <!-- 底部导航 -->
     <string name="nav_chat">对话</string>

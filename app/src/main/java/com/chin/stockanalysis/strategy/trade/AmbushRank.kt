@@ -152,9 +152,8 @@ object AmbushRank {
                 }
             }
 
-        // ── ③ 高息（本机优先，退回落盘的 PC 包）──
-        (readJson(File(ctx.filesDir, "dividend_local.json"))
-            ?: readJson(File(ctx.filesDir, "dividend_watch.json")))
+        // ── ③ 高息（2026-11-08 用户口径：只读本机扫描结果，不再回落 PC 包）──
+        readJson(File(ctx.filesDir, "dividend_local.json"))
             ?.optJSONArray("rows")?.let { rows ->
                 for (i in 0 until rows.length()) {
                     val r = rows.optJSONObject(i) ?: continue
