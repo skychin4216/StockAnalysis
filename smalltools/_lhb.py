@@ -93,7 +93,7 @@ def main():
     out = {"asof": time.strftime("%Y-%m-%d"), "rows": rows, "count": len(rows)}
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False)
-    print("龙虎榜 -> %s (%d 只)" % (OUT, len(rows)))
+    print("龙虎榜 → %s (%d 只)" % (OUT, len(rows)))
     return 0
 
 

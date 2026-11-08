@@ -234,3 +234,7 @@ python smalltools/_stop_order.py --json         # 只输出 JSON（给 exe/APK �
 - `docs/选股思路/02_量化模型与系统/LightGBM多因子TopkDropout回测.md`（`_lgb_rank.py` 自动生成的报告）
 - `docs/选股思路/02_量化模型与系统/Alpha158因子体检.md`
 - `docs/选股思路/选股口诀.md`（人工口诀层，与 ML 层互补）
+
+
+## 6. 2026-11-07 最近三个月回测拟合补充
+新增 smalltools/_recent3_fit.py 统一编排：_usecase_bt_accuracy.py --json-out、_param_stats.py 窗口统计、AutoQuant/_self_fit_pipeline.py 阶段拟合、台账止损/TopK 网格。命令：python smalltools/_recent3_fit.py --start 2026-08-07 --end 2026-11-07 --step 1 --iters 12 --workers 0。三个月只有 3 个 usecase 锚点，结论见 docs/大盘环境与节日统计手册.md §48；候选门槛 applied_to_production=false，不能当作生产参数。

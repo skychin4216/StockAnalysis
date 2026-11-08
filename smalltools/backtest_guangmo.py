@@ -474,6 +474,18 @@ def analyze_snaps(snaps, p, market_trend, market_vol_ratio=None, hotness=None):
     if len(snaps) < 20:
         return {"error": "数据不足"}
     latest = snaps[-1]
+    # 2026-11-02 数据缺口兜底：kline_store 某些历史段（如士兰微 2026-09-10~23）缺
+    # changePct/turnover 字段。下面构造 checks 字典时无条件访问 latest['changePct'] 会
+    # KeyError —— 三态 signal_merge 的 except:continue 会静默跳过该票、四相 phase_score
+    # 的 except 会回退 5 因子口径，两者行为不一致（正是"士兰微三态筛、四相留"的根因）。
+    # 这里用收盘价补涨跌幅、turnover 补 0，保证双端口径一致（中线 requireChangePct=False，
+    # 补出的 changePct 不影响 passed 判定）。
+    if "changePct" not in latest:
+        _pc = snaps[-2]["close"] if len(snaps) >= 2 else None
+        latest["changePct"] = ((latest["close"] / _pc - 1) * 100
+                               if _pc and _pc > 0 else 0.0)
+    if "turnover" not in latest:
+        latest["turnover"] = 0.0
     closes = [s["close"] for s in snaps]
 
     regime = parse_market_regime(market_trend)

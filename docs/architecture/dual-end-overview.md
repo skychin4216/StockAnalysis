@@ -129,3 +129,14 @@ flowchart TB
 - PC/exe 端 `smalltools/_signal_lib.py` 7 个节点 + `usecases/signal_*_pipeline.xml`，由 `UseCaseRunner` 执行；守护 `_t_trade_usecase.register_t_trade_modules` 内调用 `register_signal_modules(up)` 自动挂入 NODE_IMPLS。
 - 各 usecase / pipeline 的节点与参数口径见 [usecases.md](usecases.md)（由 XML 自动解析，单一事实源 = usecases/*.xml）。
 - 短线持有期 2026-10-11 统一为 5 个交易日（见 backtest_params.json sell_rules.短线 maxHold）。
+
+
+## 2026-11-07 跨端即时链路补充
+1. PC→APK：_pick_card.push_wechat 在 candidates 中继前调 _push_bundle.publish_push_bundle（19 列即时主表 + 内容指纹去重），APK PushBundleIngest.ingest 统一下载、写入 quant_auto（pc 精选）、刷新持仓页。后台 15 秒轮询与远程面板/手工下载共用该入口。
+2. APK→PC：AutoPickDaemon/AutoPickScheduler 交易时段每轮把选股写入 ai_selected_stock 与 main（apk 精选），同时 PUT stockanalysis/quant/apk_picks_latest.json；PC cloud_download.sync_apk_picks_latest 在每轮 sync_holdings_if_changed 开头归档到 data/apk_picks/orders.jsonl。
+3. 19 列主表、多分段 CSV、通知图→表→原文横滑、三个月回测拟合的权威口径分别见 smalltools/SCRIPTS.md 与 docs/大盘环境与节日统计手册.md §47/§48。
+
+## 2026-11-07 第二批：节奏对齐 + 悬浮提醒 + 口径修正
+1. **PC / APK 轮间隔统一 10 分钟**：PC `_daemon_ctl.py` 显式 `--interval 600`（CLI 默认 300→600），APK `AutoPickRhythm.DEFAULT_INTERVAL_MS=10min`；APK 唤醒点补齐 `09:00 / 15:00 / 15:10` 对齐 PC `_next_slot_at()`，保留 APK 独有 `15:20 afterClose`。注意两端 15:20 语义仍不同（PC=次日做T计划/收盘缓存，APK=参数回流+胜率回写+上传）。
+2. **悬浮提醒（origin/maosheng 设计移植）**：`MainActivity.onStop` → `PickAlertOverlayService.start`（授权 + 开关自检）→ 读 `filesDir/push_latest.json` 的 `items.picks`/`items.tplan` 出小浮窗/展开表格；`onStart` 停止。`PushBundleIngest.ingest()` 成功消费新推送后调 `render()` 只重绘本地缓存（不下载，避免递归）。dev 端不引入 SSA 体系，APK 仍是 PC 主算的跟随者。
+3. **统计口径**：真实推送票统计走 `_pick_accuracy_real.py`，见 `docs/大盘环境与节日统计手册.md §49`；四类推送演练走 `_push_drill.py`。

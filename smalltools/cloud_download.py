@@ -43,6 +43,8 @@ APP_CONFIG_PATH = os.path.join(REPO_ROOT, "app", "src", "main", "assets", "data"
 DATA_DIR = os.path.join(REPO_ROOT, "data")
 FOCUS_OUT = os.path.join(DATA_DIR, "user_focus_sectors.json")
 DEFAULT_FOCUS_KEY = "stockanalysis/focus/user_focus_sectors.json"
+# 2026-11-07：APK 后台自动选股即时上行的固定键（不依赖每日 ZIP）
+DEFAULT_APK_PICKS_KEY = "stockanalysis/quant/apk_picks_latest.json"
 TABLE_KEYS = [
     "strategy_trade_orders", "t_trade_records", "strategy_trade_backtests",
     "daily_period_result", "strategy_trade_fitting_params",
@@ -200,6 +202,84 @@ def _positions_of(mirror_name):
         return []
 
 
+def sync_apk_picks_latest(log=print):
+    """2026-11-07：同步 APK 后台自动选股即时上行的固定 JSON → PC `data/apk_picks/orders.jsonl`。
+
+    与每日 `phone_*.zip` 解耦：APK 每轮写「APK 精选」后 PUT 固定键，PC 守护每轮
+    `sync_holdings_if_changed()` 开头先读它，因此不必等收盘 ZIP 也能进复盘/台账。
+    去重仍走 `_apk_picks.DEDUP_KEYS["orders.jsonl"]`，重复读不会重复落账。
+    """
+    try:
+        from cos_utils import configured
+        from datetime import datetime
+        cfg = load_cloud_config()
+        if not configured(cfg):
+            return {"status": "skip"}
+        key = (cfg.get("apk_picks_key") or DEFAULT_APK_PICKS_KEY).strip("/")
+        status, _, body = request(
+            cfg["secret_id"], cfg["secret_key"], cfg["bucket"], cfg["region"],
+            "get", "/" + key)
+        if status != 200 or not body:
+            return {"status": "empty", "key": key}
+        doc = json.loads(body.decode("utf-8"))
+        items = doc.get("items") or doc.get("list") or []
+        if not isinstance(items, list) or not items:
+            return {"status": "empty", "key": key}
+        import _apk_picks as AP  # noqa: PLC0415
+        AP._ensure_out()
+        keys = AP.DEDUP_KEYS["orders.jsonl"]
+        seen = {tuple(str(r.get(k) or "") for k in keys)
+                for r in AP._load_ledger("orders.jsonl")}
+        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        asof = str(doc.get("asof") or "")
+        fresh = []
+        for r in items:
+            if not isinstance(r, dict):
+                continue
+            raw_code = str(r.get("stock_code") or r.get("code") or "")
+            code = "".join(ch for ch in raw_code if ch.isdigit())[-6:]
+            if len(code) < 6:
+                continue
+            trade_date = str(r.get("trade_date") or r.get("selected_date")
+                             or asof or datetime.now().strftime("%Y-%m-%d"))
+            period = str(r.get("order_type") or r.get("period")
+                         or r.get("source") or "auto").replace("auto_", "")
+            sid = str(r.get("strategy_id") or ("apk_" + period))
+            try:
+                price = float(r.get("buy_price") or r.get("price") or 0)
+            except (TypeError, ValueError):
+                price = 0.0
+            rec = {
+                "trade_date": trade_date,
+                "stock_code": code,
+                "stock_name": str(r.get("stock_name") or r.get("name") or code),
+                "strategy_id": sid,
+                "order_type": period or "—",
+                "buy_price": price,
+                "quantity": int(r.get("quantity") or 100),
+                "reason": str(r.get("reason") or ""),
+                "score_at_buy": r.get("score_at_buy") or r.get("score") or 0,
+                "account_id": str(r.get("account_id") or "main"),
+                "source": str(r.get("source") or doc.get("source") or "apk_auto_pick"),
+                "_from": "apk_picks_latest",
+                "_mirror": key,
+                "_archived_at": now,
+            }
+            k = tuple(str(rec.get(x) or "") for x in keys)
+            if k in seen:
+                continue
+            seen.add(k)
+            fresh.append(rec)
+        if fresh:
+            AP._append_ledger("orders.jsonl", fresh)
+            if callable(log):
+                log("✓ APK 精选即时同步 +%d（%s）" % (len(fresh), asof or now))
+        return {"status": "ok", "rows": len(fresh), "total": len(items),
+                "asof": asof, "key": key}
+    except Exception as e:  # noqa: BLE001
+        return {"status": "fail", "error": "%s: %s" % (type(e).__name__, e)}
+
+
 def sync_holdings_if_changed(log=print):
     """检测 COS 最新手机数据包是否比本地镜像新（2026-09-18 用户需求：
     盘中推送前实时查看用户持仓是否变更，变更先同步再分析）。
@@ -216,16 +296,34 @@ def sync_holdings_if_changed(log=print):
         cfg = load_cloud_config()
         if not configured(cfg):
             return "skip", "COS 未配置"
+        # 2026-11-07：先消费 APK 后台选股即时上行 JSON，即便没有新 phone_*.zip 也同步。
+        apk_stat = {}
+        try:
+            apk_stat = sync_apk_picks_latest(log=log) or {}
+        except Exception:  # noqa: BLE001
+            apk_stat = {}
+        apk_tail = ""
+        if apk_stat.get("rows"):
+            apk_tail = "；APK精选即时同步 +%d" % int(apk_stat["rows"])
         prefix = cfg["prefix"].strip("/") + "/"
-        objs = list_objects(cfg, prefix)
+        objs = [o for o in list_objects(cfg, prefix) if str(o.get("Key", "")).endswith(".zip")]
         if not objs:
-            return "same", "COS 无数据包"
+            return "same", "COS 无数据包" + apk_tail
         remote = os.path.splitext(os.path.basename(objs[0]["Key"]))[0]
         local = latest_local_mirror()
         if local and remote <= local:
-            return "same", "镜像已最新(%s)" % local
-        old = {str(p.get("stock_code")): p for p in _positions_of(local)}
+            return "same", "镜像已最新(%s)%s" % (local, apk_tail)
+        old = {(str(p.get("account_id") or p.get("account") or "main"), str(p.get("stock_code"))): p for p in _positions_of(local)}
         save_one(cfg, objs[0], None)          # 下载最新包 → _records/cloud/<remote>/
+        # 2026-11-06：新包落镜像后立即重建 PC 持仓（含账户分组/删除墓碑）。
+        # 此前 sync_holdings_if_changed 只解包镜像，_holdings_sync --apply 无自动调用点，
+        # 导致用户在 APK 清空 ID1/ID2 后 PC 的 data/_holdings.json 仍停留在旧包。
+        rebuild_msg = ""
+        try:
+            from _holdings_mirror_apply import apply as _apply_mirror
+            _, rebuild_msg = _apply_mirror(log=log)
+        except Exception as _e:
+            rebuild_msg = "持仓重建失败:" + type(_e).__name__
         # 2026-09-25 用户需求：APK 选股/做T记录一并归档到 data/apk_picks/，
         # 否则「手机选出来的票」永远进不了 PC 复盘。
         pick_stat = {}
@@ -234,15 +332,15 @@ def sync_holdings_if_changed(log=print):
             pick_stat = _sync_picks() or {}
         except Exception:  # noqa: BLE001
             pick_stat = {}
-        new = {str(p.get("stock_code")): p for p in _positions_of(remote)}
-        added = [(new[k].get("stock_name") or k) for k in new if k not in old]
-        removed = [(old[k].get("stock_name") or k) for k in old if k not in new]
+        new = {(str(p.get("account_id") or p.get("account") or "main"), str(p.get("stock_code"))): p for p in _positions_of(remote)}
+        added = [(new[k].get("stock_name") or k[1]) + "@" + k[0] for k in new if k not in old]
+        removed = [(old[k].get("stock_name") or k[1]) + "@" + k[0] for k in old if k not in new]
         changed = []
         for k in new:
             if k in old and (new[k].get("quantity") != old[k].get("quantity")
                              or abs(float(new[k].get("avg_buy_price") or 0)
                                     - float(old[k].get("avg_buy_price") or 0)) > 1e-6):
-                changed.append(new[k].get("stock_name") or k)
+                changed.append((new[k].get("stock_name") or k[1]) + "@" + k[0])
         parts = []
         if added:
             parts.append("新买 " + "、".join(added))
@@ -250,13 +348,15 @@ def sync_holdings_if_changed(log=print):
             parts.append("清仓 " + "、".join(removed))
         if changed:
             parts.append("调仓 " + "、".join(changed))
-        tail = "；".join(parts) or "持仓未变(其他表更新)"
+        tail = ("；".join(parts) or "持仓未变(其他表更新)") + apk_tail
         if pick_stat and not pick_stat.get("error"):
             n_o = pick_stat.get("strategy_trade_orders", 0)
             n_t = pick_stat.get("t_trade_records", 0)
             if n_o or n_t:
                 tail += "；APK记录归档 选股+%d 做T+%d" % (n_o, n_t)
         msg = "实仓镜像已同步 → %s（%s）" % (remote, tail)
+        if rebuild_msg:
+            msg += "；" + rebuild_msg
         return "synced", msg
     except Exception as e:  # noqa: BLE001
         return "fail", "%s: %s" % (type(e).__name__, e)
@@ -319,6 +419,8 @@ def main():
                     help="下载用户关注板块 JSON 到 data/user_focus_sectors.json")
     ap.add_argument("--focus-key",
                     help="覆盖 focus_key（常与 --focus 组合；单独指定则只下载关注板块）")
+    ap.add_argument("--apk-picks", action="store_true",
+                    help="只同步 APK 后台选股即时上行的 apk_picks_latest.json")
     ap.add_argument("--prefix")
     ap.add_argument("--bucket")
     ap.add_argument("--region")
@@ -334,6 +436,10 @@ def main():
         if val:
             cfg[k] = val
     require_config(cfg)
+
+    if args.apk_picks:
+        print("APK 精选即时同步:", sync_apk_picks_latest())
+        sys.exit(0)
 
     if args.list_all:
         list_all(cfg, cfg.get("prefix", ""))

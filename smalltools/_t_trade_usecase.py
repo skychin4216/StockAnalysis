@@ -113,6 +113,7 @@ def _tt_load_holdings():
             'qty': h.get('quantity') or h.get('qty') or 0,
             'avg': h.get('avg_buy_price') or h.get('avg') or h.get('cost') or 0.0,
             'sector': h.get('sector', ''),
+            "account": h.get("account") or "main",  # 2026-11-06：保留 APK 账户归属
         })
     return out
 
@@ -915,6 +916,22 @@ def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
     }
 
 
+def _tt_acc(r):
+    """做T 推荐结果的账户归属：_tt_synthesize 可能丢字段，按代码回查 _holdings.json。"""
+    a = str(r.get("account") or "").strip()
+    if a:
+        return a
+    try:
+        try:
+            import _account_labels as _AL
+        except ImportError:
+            import importlib
+            _AL = importlib.import_module("smalltools._account_labels")
+        return _AL.of_code(r.get("code"))
+    except Exception:
+        return "main"
+
+
 def _tt_render(results, asof, slot_label=''):
     P = chr(37)
     L = []
@@ -925,7 +942,22 @@ def _tt_render(results, asof, slot_label=''):
     if not results:
         L.append('（无持仓或无K线数据）')
         return '\n'.join(L)
+    # 2026-11-06：按 APK 账户分组（apk精选/pc精选/ID1…），不再全池平铺
+    results = sorted(results, key=_tt_acc)
+    _last_acc = None
     for r in results:
+        _acc = _tt_acc(r)
+        if _acc != _last_acc:
+            try:
+                try:
+                    import _account_labels as _AL
+                except ImportError:
+                    import importlib
+                    _AL = importlib.import_module("smalltools._account_labels")
+                L.append("【%s】" % _AL.label(_acc))
+            except Exception:
+                L.append("【%s】" % _acc)
+            _last_acc = _acc
         L.append(r['name'] + '(' + r['code'] + ') x' + str(r['qty']) + '  -> ' + r['action'])
         L.append('  ' + str(r.get('priority_cn') or r['priority']) + '优先级 置信'
                  + str(r['confidence']) + ' 得分' + str(r['score'])

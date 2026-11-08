@@ -46,6 +46,8 @@ def _stats(rets):
     gl = -_avg(losses)
     pl = gp / gl if gl > 0 else None  # 无亏损(分母=0)→未定义；无盈利(分子=0)→0.0
     return {"n": n, "win%": round(winr, 1), "qual%": round(qualr, 1),
+            "reliable": n >= 5,
+            "hint": ("样本充足" if n >= 5 else f"样本不足(n={n}),仅供参考"),
             "avg%": round(avg, 2), "pl": round(pl, 2) if pl is not None else None,
             "win_n": len(wins), "qual_n": len(quals),
             "loss_avg%": round(-_avg(losses), 2) if losses else 0.0}
@@ -139,6 +141,30 @@ def _patrol_rows(bars, limit=80):
         data = json.load(open(p, encoding="utf-8"))
     except (OSError, ValueError):
         return []
+    # 2026-11-06 用户口径：信号巡诊要「入选日期时分」。
+    # PC 侧原始选股账本 _pick_ledger.jsonl 的 recorded_at 是当日选股记录时刻（最接近入选时刻），
+    # 按 (secid, asof) 反查填 HH:mm；结算账本 evaluated_at 是事后结算时刻，不能用。
+    entry_time = {}
+    lp = os.path.join(HERE, "..", "data", "selection_records",
+                      "engine_live", "_pick_ledger.jsonl")
+    if os.path.isfile(lp):
+        try:
+            with open(lp, encoding="utf-8") as fh:
+                for ln in fh:
+                    try:
+                        o = json.loads(ln)
+                    except ValueError:
+                        continue
+                    d = str(o.get("asof") or "")
+                    rec = str(o.get("recorded_at") or "")
+                    if not d or len(rec) < 16:
+                        continue
+                    for pk in (o.get("picks") or []):
+                        c = str((pk or {}).get("secid") or "")
+                        if c and (c, d) not in entry_time:
+                            entry_time[(c, d)] = rec[11:16]
+        except OSError:
+            pass
     rows = []
     for key, v in data.items():
         if not isinstance(v, dict):
@@ -189,6 +215,7 @@ def _patrol_rows(bars, limit=80):
             "code": sec,
             "period": v.get("period") or "",
             "asof": asof,
+            "entry_time": entry_time.get((sec, asof), ""),
             "entry": round(entry, 3),
             "days": days,
             "max_gain%": round(max_gain, 2) if max_gain is not None else None,
@@ -277,6 +304,16 @@ def main():
                 s["holdings"] = detail
                 accounts.append(s)
 
+    # 2026-10-31：信号账本（抄底/ETF低吸/埋伏/高息/因子Top）每类的前向表现 ——
+    # 这是「要不要给某类信号加分、乘多少系数」的唯一数据依据；顺手把当日产物同步进账本。
+    try:
+        import _signal_ledger as SL
+        SL.sync_from_sources(datetime.date.today().isoformat(), verbose=False)
+        sig_types = SL.stat(verbose=False).get("types") or {}
+    except Exception as e:  # noqa: BLE001
+        print("信号账本统计跳过:", e)
+        sig_types = {}
+
     ambush = {
         "etf": _stats(_ambush_rets(bars, ETF_FILE)),
         "sector": _stats(_ambush_rets(bars, AMBUSH)),
@@ -288,6 +325,7 @@ def main():
         "by_period": periods,
         "by_account": accounts,
         "ambush": ambush,
+        "signal_types": sig_types,
         "dividend": _dividend_summary(),
         "patrol": patrol,
         "th_win": WIN_T,

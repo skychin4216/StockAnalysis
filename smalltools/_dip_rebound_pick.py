@@ -115,6 +115,9 @@ def scan(store, drop5=-8.0, max_pos=0.30, min_vol_wan=5.0, top=15, need_today_do
         vol20 = float(np.mean([x for x in v[-20:] if x])) / 1e4
         if vol20 < min_vol_wan:
             continue
+        # 前低（近 20 日最低收盘，不含当日）+ 距前低位置（§26 实测：贴前低只当观察信号）
+        low20 = float(np.min(c[-21:-1])) if len(c) > 21 else float(np.min(c[:-1]))
+        to_low = (close / low20 - 1) if low20 else None
         rows.append({
             "code": code, "close": close, "pos60": round(pos60, 3),
             "chg5": round(chg5, 2),
@@ -122,6 +125,11 @@ def scan(store, drop5=-8.0, max_pos=0.30, min_vol_wan=5.0, top=15, need_today_do
             "streak": streak, "dist52": None if dist52 is None else round(dist52, 3),
             "rsi6": rsi(c), "vol20_wan": round(vol20, 1),
             "vr": round(v[-1] / (np.mean(v[-6:-1]) or 1), 2) if len(v) > 6 else None,
+            "prev_low": round(low20, 2),
+            "to_low": None if to_low is None else round(to_low, 4),
+            "break_stop": round(low20 * 0.99, 2),
+            "signal": ("观察·贴前低" if (to_low is not None and 0.98 <= close / low20 <= 1.02)
+                       else "候选"),
         })
     # 实时价补今日涨跌 + 名字
     try:
@@ -168,23 +176,25 @@ def report(idx, rows, args):
                         "别按主战场满仓"))
     print("\n【候选】条件：5日跌幅 ≤%.1f%% / pos60 ≤%.2f / 连跌 / 20日均量≥%.0f万手 / 今日仍在跌"
           % (args.drop5, args.pos, args.min_vol))
-    hdr = ("%-6s %-8s %7s %7s %7s %4s %6s %7s %5s %7s %7s %7s %7s"
+    hdr = ("%-6s %-8s %7s %7s %7s %4s %6s %7s %5s %7s %7s %7s %7s %8s %-12s"
            % ("名称", "代码", "现价", "今日%", "5日%", "连跌", "pos60", "距52高",
-              "RSI6", "均量万手", "低吸价", "目标+1%", "目标+2%"))
+              "RSI6", "均量万手", "低吸价", "目标+1%", "目标+2%", "前低", "信号"))
     print(hdr)
     print("-" * len(hdr))
     for r in rows:
         p = r["price"]
-        print("%-6s %-8s %7.2f %7s %7.2f %4d %6.2f %7s %5s %7.0f %7.2f %7.2f %7.2f"
+        print("%-6s %-8s %7.2f %7s %7.2f %4d %6.2f %7s %5s %7.0f %7.2f %7.2f %7.2f %8.2f %-12s"
               % (r["name"][:6], r["code"], p,
                  "—" if r["today_pct"] is None else "%+.2f" % r["today_pct"],
                  r["chg5"], r["streak"], r["pos60"],
                  "—" if r["dist52"] is None else "%.0f%%" % (r["dist52"] * 100),
                  "—" if r["rsi6"] is None else "%.0f" % r["rsi6"],
-                 r["vol20_wan"], p * 0.985, p * 1.01, p * 1.02))
-    print("\n打法（依据 §16 实测）：① 只做 T+1~T+3，第 3 日不创新高就走；② 首日跌破当日低点 %.1f%% 止损；"
-          "③ 本月 5 日胜率仅 36.2%%，不许拿 5 日；④ 单票小仓（弱势期≤2 成、中继期≤1 成）。"
-          % 1.0)
+                 r["vol20_wan"], p * 0.985, p * 1.01, p * 1.02,
+                 r.get("prev_low") or 0, r.get("signal") or "候选"))
+    print("\n打法（依据 §16/§26 实测）：① 只做 T+1~T+3，第 3 日不创新高就走；"
+          "② 「观察·贴前低」不是买点——§26 实测贴前低后 58% 继续破低，首仓分 3 笔；"
+          "③ 收盘跌破前低×0.99 无条件止损、不补仓不摊薄；"
+          "④ 本月 5 日胜率仅 36.2%，不许拿 5 日；⑤ 单票小仓（弱势期≤2 成、中继期≤1 成）。")
 
 
 def main(argv=None):

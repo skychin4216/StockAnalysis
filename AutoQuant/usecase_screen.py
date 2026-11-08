@@ -65,6 +65,28 @@ PERIODS = [("short", "短线"), ("mid", "中线"), ("long", "长线")]
 DEFAULT_OUT = os.path.join(_AUTOQUANT, "data", "dag_screen_latest.json")
 INDEX_PREFIX = ("sh000", "sz399")  # 引擎大盘研判/市场MA所需的指数键，过滤时始终保留
 
+
+def _market_stake(cache, asof):
+    """当日大盘 regime -> 三态 stake（与四相 A 相同口径 `_market_env.state3`）。
+
+    四相链把「哪种行情」做成 usecase 的一部分：结构由 period 定，
+    stake 定仓位上限与止损档。这里按实测 regime 选，避免「已经跌透还按
+    bullish 的 15% 仓位干」。
+    """
+    label = "中线"
+    try:
+        from _market_env import state3
+        snaps = (cache.get("sh000001") or {}).get("snaps") or []
+        if not snaps:
+            snaps = (cache.get("sh000300") or {}).get("snaps") or []
+        if asof:
+            snaps = [s for s in snaps if (s.get("date") or "") <= asof]
+        st = state3(snaps) if snaps else {}
+        label = st.get("label") or "中线"
+    except Exception:  # noqa: BLE001
+        pass
+    return {"强势": "bullish", "跌透": "bearish"}.get(label, "oscillation")
+
 # ───────────────────────── 单调判死预筛 ─────────────────────────
 _STOP_WORDS = ("ST", "退", "PT")
 
@@ -250,9 +272,21 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
 
     result = {}
     notes_all = []
+    # 2026-11-01 四相五层：选股主入口可切到 phase_{period}_{stake}。
+    #   period 决定结构（同一套 5 层 XML）+ 周期档位；
+    #   stake   决定仓位上限/止损档，按当日实测大盘 regime 选，不写死。
+    # 2026-11-04 用户口径（定稿）：**只有长线走四相**，短线/中线继续三态链。
+    #   长线：四相净值 1.06 vs 三态 0.61（三态长线 18 年负收益、胜率 47.1%）
+    #   短线：三态 20 日净值 4.27 vs 四相 2.85（5 日 7.70 vs 1.46）→ 三态
+    #   中线：打平（1.35 vs 1.24）→ 沿用三态
+    #   旧的旧长线链 XML 已删除，长线不再有"回退三态"的路径。
+    PHASE_ONLY_PERIODS = {"long"}
+    _stake = _market_stake(cache, asof)
+    print("[链路] 长线→四相 phase_long_%s；短/中线→三态" % _stake)
     for pkey, label in PERIODS:
         try:
-            runner = UseCaseRunner(pkey, cache=cache, asof=asof, period=pkey)
+            uid = ("phase_%s_%s" % (pkey, _stake)) if pkey in PHASE_ONLY_PERIODS else pkey
+            runner = UseCaseRunner(uid, cache=cache, asof=asof, period=pkey)
             res = runner.run()
             items = []
             for o in res.get("orders") or []:
@@ -273,6 +307,46 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
         except Exception as e:  # noqa: BLE001
             print("[%s] XML DAG 执行失败: %s" % (label, e), file=sys.stderr)
             result[label] = []
+
+    # ── 9:25 竞价直达订单（2026-11-05）────────────────────────────────
+    # 数据：core.auction_feed（统一 wrapper：券商 L2 / 东财 / 腾讯 L1 / 离线）→
+    #       smalltools/_auction_leader 打分 → data/_auction_leaders/YYYY-MM-DD.jsonl 台账。
+    # 合并到 result["短线"] 的**最前面**，下游 build_candidates / 推送 / APK 精选
+    # 全都消费同一份 dag_screen_latest.json，所以这里并入 = 真正进入当日生成订单。
+    # 开关：AUCTION_DIRECT=on(默认，只放 stable 层) / report(只记录不并入) / off
+    #       AUCTION_DIRECT_LEADER=1 才额外放行「竞价龙头打分」层（该层仅 2024 后有 alpha）。
+    # 台账不存在（历史 asof / 未到 9:25 / 非交易日）时 direct_hits 返回空，零影响。
+    _auction_mode = os.environ.get("AUCTION_DIRECT", "on").strip().lower()
+    if _auction_mode != "off":
+        try:
+            import _auction_leader as _AL
+            _hits = _AL.direct_hits(
+                asof=asof, mode=_auction_mode,
+                leader_boost=(os.environ.get("AUCTION_DIRECT_LEADER") == "1"))
+            if _hits and _auction_mode == "report":
+                notes_all.append("[auction_direct] 观察模式 %d 只（未并入订单）: %s" % (
+                    len(_hits), "、".join(x["name"] for x in _hits[:5])))
+                print("[竞价] report 模式：%d 只只记录不并入" % len(_hits))
+            elif _hits:
+                _short = result.setdefault("短线", [])
+                _have = {it.get("code") for it in _short}
+                _added = []
+                for h in _hits:
+                    if h["code"] in _have:
+                        continue
+                    _short.insert(0, {
+                        "code": h["code"], "name": h["name"],
+                        "score": h.get("score", 0), "reason": h["reason"],
+                        "extra": h.get("extra") or {}, "limit_up": False,
+                    })
+                    _have.add(h["code"])
+                    _added.append("%s(%s)" % (h["name"], h.get("tier")))
+                if _added:
+                    notes_all.append("[auction_direct] 竞价直达 %d 只 → 短线订单: %s" %
+                                     (len(_added), "、".join(_added)))
+                    print("[竞价] 直达 %d 只并入短线订单: %s" % (len(_added), "、".join(_added)))
+        except Exception as e:  # noqa: BLE001
+            print("[竞价] 直达合并失败（不影响原 DAG 订单）: %s" % e, file=sys.stderr)
 
     # 恐慌日抄底并入当日选股（gate 关闭时返回空，不影响日常）
     dip_items, dip_gate = _dip_items()

@@ -1,0 +1,38 @@
+{
+ "period": "long",
+ "n": 226,
+ "kill": {
+  "B相之前(未入池)": {
+   "n": 13,
+   "mean_fwd": 17.481861392610583
+  },
+  "n_score2": {
+   "n": 26,
+   "mean_fwd": 11.337451601936582
+  },
+  "n_score1": {
+   "n": 14,
+   "mean_fwd": 12.151063052506425
+  }
+ },
+ "admit": {
+  "n_screen": {
+   "n": 47,
+   "passed": {
+    "n_cyc_tag": 47,
+    "n_mf_score": 47,
+    "n_veto": 47,
+    "n_orders": 47,
+    "n_merge_pos": 47,
+    "n_swap": 47
+   }
+  }
+ },
+ "failed": {
+  "phase:n_direction": 226,
+  "phase:n_d5gate": 226,
+  "legacy:n_direction": 226,
+  "legacy:n_season": 226,
+  "legacy:n_leader": 226
+ }
+}

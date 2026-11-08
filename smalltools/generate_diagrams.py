@@ -55,9 +55,6 @@ PIPELINE_CONFIGS = [
         "title": "中線量化 DAG Pipeline（持倉1-2週，板塊+跨日聚合+防禦分紅）",
     },
     {
-        "xml": "long_term_pipeline.xml",
-        "svg": "long_term_pipeline.svg",
-        "mermaid": "long_term_pipeline.mermaid",
         "title": "長線量化 DAG Pipeline（持倉2週以上，板塊+防禦分紅，無騰龍換鳥）",
     },
 ]

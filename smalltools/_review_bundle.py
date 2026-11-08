@@ -78,6 +78,125 @@ def run_one(cmd, days=None, timeout=600):
         return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
 
 
+_KS_CACHE = None
+
+
+def _ks():
+    global _KS_CACHE
+    if _KS_CACHE is None:
+        import _kline_store
+        _KS_CACHE = _kline_store.load_store() or {}
+    return _KS_CACHE
+
+
+def _bars_of(code):
+    d = _ks().get(code) or {}
+    return d.get("snaps") or d.get("bars") or []
+
+
+def _fwd_of(secid, asof, entry):
+    bs = _bars_of(str(secid))
+    if not bs:
+        c6 = str(secid)[-6:]
+        for pre in ("sh", "sz", "bj"):
+            if _bars_of(pre + c6):
+                bs = _bars_of(pre + c6)
+                break
+    if not bs:
+        return "", ""
+    dates = [str(b.get("date") or "")[:10] for b in bs]
+    i = dates.index(asof) if asof in dates else next((k for k, d in enumerate(dates) if d >= asof), None)
+    if i is None or i + 1 >= len(bs):
+        return "", ""
+    try:
+        c0 = float(bs[i].get("close") or entry or 0)
+        c1 = float(bs[i + 1].get("close") or 0)
+    except (TypeError, ValueError):
+        return "", ""
+    if c0 <= 0 or c1 <= 0:
+        return "", ""
+    fwd1 = (c1 / c0 - 1.0) * 100.0
+    bench = 0.0
+    idx = _bars_of("sh000001")
+    idates = [str(b.get("date") or "")[:10] for b in idx]
+    if asof in idates:
+        k = idates.index(asof)
+        if k + 1 < len(idx):
+            try:
+                a0 = float(idx[k].get("close") or 0)
+                a1 = float(idx[k + 1].get("close") or 0)
+                if a0 > 0 and a1 > 0:
+                    bench = (a1 / a0 - 1.0) * 100.0
+            except (TypeError, ValueError):
+                pass
+    highs = []
+    for b in bs[i + 1:i + 6]:
+        try:
+            h = float(b.get("high") or b.get("close") or 0)
+            if h > 0:
+                highs.append(h)
+        except (TypeError, ValueError):
+            pass
+    short5 = (max(highs) / c0 - 1.0) * 100.0 if highs else None
+    return (format(short5, ".3f") if short5 is not None else "",
+            format(fwd1 - bench, ".3f"))
+
+
+def _reason_of(p):
+    src = str(p.get("src") or p.get("source") or "")
+    tags = str(p.get("tags") or p.get("reason") or "")
+    if "auction" in src or "竞价" in tags:
+        return "竞价龙头"
+    if "reso" in tags or "共振" in tags:
+        return "主力共振"
+    if "dag" in src:
+        return "DAG共振"
+    if "round" in src:
+        return "轮次选股"
+    if tags:
+        return tags[:20]
+    return "量价入选"
+
+
+def pick_detail_section(days=6):
+    import datetime as _dt
+    led = os.path.join(ROOT, "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
+    pct = chr(37)
+    header = ["日期", "选入时间", "名称", "代码", "周期", "入选价", "短5高均" + pct, "T+1超额" + pct, "来源", "入选理由"]
+    rows = []
+    cutoff = (_dt.date.today() - _dt.timedelta(days=days)).isoformat()
+    try:
+        with open(led, encoding="utf-8") as f:
+            lines = f.readlines()[-800:]
+    except OSError:
+        lines = []
+    if lines:
+        _ks()
+    for ln in lines:
+        try:
+            d = json.loads(ln)
+        except ValueError:
+            continue
+        asof = str(d.get("asof") or "")[:10]
+        if asof < cutoff:
+            continue
+        ts = str(d.get("recorded_at") or d.get("time") or "")[11:16]
+        for p in (d.get("picks") or []):
+            if not isinstance(p, dict):
+                continue
+            secid = str(p.get("secid") or p.get("code") or "")
+            entry = p.get("close") or p.get("price") or p.get("entry") or ""
+            s5, ex1 = _fwd_of(secid, asof, entry)
+            rows.append([asof, ts, str(p.get("name") or ""), secid[-6:],
+                         str(p.get("period") or ""), str(entry), s5, ex1,
+                         str(p.get("src") or p.get("source") or ""), _reason_of(p)])
+    rows = rows[-MAX_ROWS:]
+    return {"title": "逐票选股复盘(具体票/日期/价格/短5高均/T+1超额)",
+            "header": header, "rows": rows,
+            "note": "短5高均=入选后5日内最高价相对入选价; T+1超额=次日个股涨幅减上证涨幅; 均保留3位小数。",
+            "png": "", "ok": bool(rows), "error": ""}
+
+
 def build(keys, days=None):
     items = {}
     for k in keys:
@@ -96,6 +215,7 @@ def build(keys, days=None):
             "ok": ok,
             "error": res.get("error") or "",
         }
+    items["pick_detail"] = pick_detail_section()
     doc = {"generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
            "source": "review_bundle", "days": days, "items": items}
     os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
@@ -199,6 +319,12 @@ def upload(path=None, with_history=True):
     ok = _put(path, (cfg.get("review_key") or REVIEW_KEY).lstrip("/"))
     if with_history:
         _put(HISTORY_PATH, (cfg.get("review_history_key") or HISTORY_KEY).lstrip("/"))
+    # 2026-11-06：推送表（选股/做T）结构化旁路导出，与复盘包一起上行。
+    try:
+        import _push_bundle
+        _push_bundle.publish_push_bundle("review_bundle", force=True)
+    except Exception as e:
+        print("推送表打包跳过:", type(e).__name__, e)
     if ok:
         print("手机端：工作台 → 📝 复盘 → ☁ 云同步（拉最新）/ ⟳ 刷新（含历史）")
     return ok

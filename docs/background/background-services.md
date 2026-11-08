@@ -79,3 +79,15 @@ resumeAfterQuant()     // 量化结束，取消定时器并立即触发一次监
 - [做T系统](../topology/t-trade-system.md)
 - [策略 · 实仓](../strategy/strategy-real-position.md)
 - [股票 TAB 架构](../ui/stock-tab-architecture.md)
+
+
+## 2026-11-07 后台选股与通知可视化
+- StockApp → AutoPickDaemon.start 无条件启动 PushBundleIngest 15 秒轮询；即便关闭后台自动选股总开关，也保留 PC 远程精选写 pc 精选。
+- AutoPickForegroundService/AutoPickWatchdogWorker 继续维持交易时段墙钟节奏；AutoPickScheduler 每轮刷新 PC 主算 candidates.json、写 apk 精选、上行 apk_picks_latest.json。
+- 通知中心、通知详情、工作台内联通知统一为外层 HorizontalScrollView + 内层 ScrollView；DownloadResultView.renderSections 统一图→表→原文渲染，文字全文保留。
+
+## 2026-11-07 第二批：轮间隔、悬浮提醒与四类推送演练
+- PC publish 守护由 `_daemon_ctl.py` 显式 `--interval 600`（原来 `--daemon` 用 CLI 默认 300s，与时刻表注释/APK 不符）；`_publish_candidates.py` CLI 默认同步改 600。
+- `AutoPickRhythm.nextWakeAt()` 唤醒点从 `08:00/09:30/13:00/15:20` 扩到 `08:00/09:00/09:30/13:00/15:00/15:10/15:20`，与 PC 盘段时刻表对齐。
+- 新增 `PickAlertOverlayService`（前台服务 `dataSync` + `SYSTEM_ALERT_WINDOW` 授权自检）：App 退后台 (`MainActivity.onStop`) 才启动，回前台 (`onStart`) 停止；划掉任务卡不 stopSelf（浮窗常驻）；每 60 秒读一次本地 `push_latest.json` 重绘，`🔄 更新` 才强制下载一次。开关与授权入口在设置页守护面板。
+- `smalltools/_push_drill.py --push` 已实测四类推送全部成功（盘前 52.5s / 盘中选股 117.4s / 盘中总结 70.8s / 收盘总结 55.1s），记录见 `data/_stats/push_drill_20261107.json`。

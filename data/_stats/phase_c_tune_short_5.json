@@ -1,0 +1,182 @@
+[
+ {
+  "scorePct": 0.0,
+  "minScore": 20.0,
+  "topK": 2,
+  "n": 55,
+  "mean": 0.43,
+  "win": 45.5,
+  "pl": 1.33
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 20.0,
+  "topK": 1,
+  "n": 30,
+  "mean": 0.61,
+  "win": 43.3,
+  "pl": 1.51
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 20.0,
+  "topK": 5,
+  "n": 90,
+  "mean": 0.49,
+  "win": 43.3,
+  "pl": 1.42
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 20.0,
+  "topK": 3,
+  "n": 73,
+  "mean": 0.5,
+  "win": 41.1,
+  "pl": 1.52
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 0.0,
+  "topK": 1,
+  "n": 45,
+  "mean": 0.33,
+  "win": 40.0,
+  "pl": 1.58
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 10.0,
+  "topK": 1,
+  "n": 45,
+  "mean": 0.33,
+  "win": 40.0,
+  "pl": 1.58
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 15.0,
+  "topK": 1,
+  "n": 43,
+  "mean": 0.28,
+  "win": 39.5,
+  "pl": 1.58
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 15.0,
+  "topK": 2,
+  "n": 85,
+  "mean": -0.25,
+  "win": 38.8,
+  "pl": 1.33
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 0.0,
+  "topK": 5,
+  "n": 225,
+  "mean": -0.64,
+  "win": 38.2,
+  "pl": 1.18
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 10.0,
+  "topK": 5,
+  "n": 218,
+  "mean": -0.57,
+  "win": 38.1,
+  "pl": 1.21
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 0.0,
+  "topK": 2,
+  "n": 90,
+  "mean": -0.49,
+  "win": 37.8,
+  "pl": 1.29
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 10.0,
+  "topK": 2,
+  "n": 90,
+  "mean": -0.49,
+  "win": 37.8,
+  "pl": 1.29
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 25.0,
+  "topK": 2,
+  "n": 16,
+  "mean": -0.61,
+  "win": 37.5,
+  "pl": 1.16
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 15.0,
+  "topK": 5,
+  "n": 199,
+  "mean": -0.55,
+  "win": 37.2,
+  "pl": 1.28
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 0.0,
+  "topK": 3,
+  "n": 135,
+  "mean": -0.73,
+  "win": 35.6,
+  "pl": 1.26
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 10.0,
+  "topK": 3,
+  "n": 133,
+  "mean": -0.69,
+  "win": 35.3,
+  "pl": 1.29
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 25.0,
+  "topK": 3,
+  "n": 17,
+  "mean": -0.67,
+  "win": 35.3,
+  "pl": 1.25
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 25.0,
+  "topK": 5,
+  "n": 17,
+  "mean": -0.67,
+  "win": 35.3,
+  "pl": 1.25
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 15.0,
+  "topK": 3,
+  "n": 125,
+  "mean": -0.57,
+  "win": 34.4,
+  "pl": 1.4
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 25.0,
+  "topK": 1,
+  "n": 12,
+  "mean": -1.14,
+  "win": 33.3,
+  "pl": 1.15
+ }
+]

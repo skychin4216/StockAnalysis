@@ -63,8 +63,11 @@ DAEMONS = [
     {"name": "relay", "module": "autoquant.relay_worker", "args": [],
      "log": os.path.join("AutoQuant", "logs", "autoquant.log"),
      "desc": "APK↔PC 命令中继（COS 轮询，对话/guard/status）"},
-    {"name": "publish", "script": "_publish_candidates.py", "args": ["--daemon"],
-     "desc": "盘段推送（选股/情报/复盘）"},
+    # 2026-11-07 与 APK AutoPickRhythm.DEFAULT_INTERVAL_MS=10min 及 daemon 时刻表对齐：
+    # `--daemon` 不带 --interval 时旧默认是 300s(5min)，与注释/APK 的「每10分钟一轮」不一致。
+    {"name": "publish", "script": "_publish_candidates.py",
+     "args": ["--daemon", "--interval", "600"],
+     "desc": "盘段推送（选股/情报/复盘，每10分钟一轮，与 APK 一致）"},
     {"name": "scan", "script": "_market_scan.py", "args": ["--daemon"],
      "desc": "盘中情报扫描（快讯/研报/亚太）"},
     {"name": "holdings_flow", "script": "_holdings_flow_daemon.py", "args": ["--daemon"],

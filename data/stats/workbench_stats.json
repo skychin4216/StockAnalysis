@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-10-29",
+  "generated_at": "2026-11-06",
   "by_period": [
     {
-      "n": 1,
-      "win%": 0.0,
-      "qual%": 0.0,
-      "avg%": -2.4,
-      "pl": 0.0,
-      "win_n": 0,
-      "qual_n": 0,
+      "n": 3,
+      "win%": 66.7,
+      "qual%": 66.7,
+      "avg%": 2.85,
+      "pl": 2.28,
+      "win_n": 2,
+      "qual_n": 2,
       "loss_avg%": 2.4,
       "period": "短线",
       "fwd_horizon": 5
@@ -26,14 +26,14 @@
       "fwd_horizon": 10
     },
     {
-      "n": 1,
-      "win%": 0.0,
-      "qual%": 0.0,
-      "avg%": -6.95,
-      "pl": 0.0,
-      "win_n": 0,
-      "qual_n": 0,
-      "loss_avg%": 6.95,
+      "n": 2,
+      "win%": 50.0,
+      "qual%": 50.0,
+      "avg%": -0.48,
+      "pl": 0.76,
+      "win_n": 1,
+      "qual_n": 1,
+      "loss_avg%": 3.99,
       "period": "长线",
       "fwd_horizon": 20
     }
@@ -43,69 +43,22 @@
       "n": 1,
       "win%": 100.0,
       "qual%": 100.0,
-      "avg%": 7.47,
+      "avg%": 1.39,
       "pl": null,
       "win_n": 1,
       "qual_n": 1,
       "loss_avg%": 0.0,
-      "net%": 7.47,
-      "net_abs": 122.1,
+      "net%": 1.39,
+      "net_abs": 31.9,
       "account": "main",
       "id": "main",
       "label": "apk精选",
       "holdings": [
         {
-          "code": "601398",
-          "name": "工商银行",
-          "pnl%": 7.47,
-          "cost": 1634.0
-        }
-      ]
-    },
-    {
-      "n": 5,
-      "win%": 20.0,
-      "qual%": 20.0,
-      "avg%": -17.19,
-      "pl": 1.33,
-      "win_n": 1,
-      "qual_n": 1,
-      "loss_avg%": 32.2,
-      "net%": -32.63,
-      "net_abs": -60821.2,
-      "account": "acc_1790471495857",
-      "id": "acc_1790471495857",
-      "label": "账户22CE7B",
-      "holdings": [
-        {
-          "code": "603986",
-          "name": "兆易创新",
-          "pnl%": -20.73,
-          "cost": 69633.4
-        },
-        {
-          "code": "002156",
-          "name": "通富微电",
-          "pnl%": 42.83,
-          "cost": 2959.5
-        },
-        {
-          "code": "000977",
-          "name": "浪潮信息",
-          "pnl%": -16.73,
-          "cost": 6746.8
-        },
-        {
-          "code": "600460",
-          "name": "士兰微",
-          "pnl%": -48.36,
-          "cost": 9365.2
-        },
-        {
-          "code": "002837",
-          "name": "英维克",
-          "pnl%": -42.98,
-          "cost": 97710.6
+          "code": "000001",
+          "name": "上证指数",
+          "pnl%": 1.39,
+          "cost": 2296.0
         }
       ]
     },
@@ -113,22 +66,45 @@
       "n": 1,
       "win%": 0.0,
       "qual%": 0.0,
-      "avg%": -5.31,
+      "avg%": -1.48,
       "pl": 0.0,
       "win_n": 0,
       "qual_n": 0,
-      "loss_avg%": 5.31,
-      "net%": -5.31,
-      "net_abs": -5482.4,
-      "account": "acc_1790186079061",
-      "id": "acc_1790186079061",
-      "label": "账户E6D077",
+      "loss_avg%": 1.48,
+      "net%": -1.48,
+      "net_abs": -63.9,
+      "account": "ShortTermQuant",
+      "id": "ShortTermQuant",
+      "label": "ShortTermQuant",
       "holdings": [
         {
-          "code": "600188",
-          "name": "兖矿能源",
-          "pnl%": -5.31,
-          "cost": 103246.0
+          "code": "600036",
+          "name": "招商银行",
+          "pnl%": -1.48,
+          "cost": 4318.0
+        }
+      ]
+    },
+    {
+      "n": 1,
+      "win%": 100.0,
+      "qual%": 100.0,
+      "avg%": 1.39,
+      "pl": null,
+      "win_n": 1,
+      "qual_n": 1,
+      "loss_avg%": 0.0,
+      "net%": 1.39,
+      "net_abs": 16.0,
+      "account": "LongTermQuant",
+      "id": "LongTermQuant",
+      "label": "LongTermQuant",
+      "holdings": [
+        {
+          "code": "000001",
+          "name": "上证指数",
+          "pnl%": 1.39,
+          "cost": 1148.0
         }
       ]
     }
@@ -146,10 +122,80 @@
       "loss_avg%": 4.76
     }
   },
+  "signal_types": {
+    "热门埋伏": {
+      "d3": {
+        "n": 1,
+        "avg": -5.71,
+        "median": -5.71,
+        "win%": 0.0,
+        "qual%": 0.0,
+        "pl": null
+      },
+      "d5": {
+        "n": 1,
+        "avg": -6.12,
+        "median": -6.12,
+        "win%": 0.0,
+        "qual%": 0.0,
+        "pl": null
+      },
+      "d10": {
+        "n": 1,
+        "avg": -8.78,
+        "median": -8.78,
+        "win%": 0.0,
+        "qual%": 0.0,
+        "pl": null
+      },
+      "d20": {
+        "n": 1,
+        "avg": -20.41,
+        "median": -20.41,
+        "win%": 0.0,
+        "qual%": 0.0,
+        "pl": null
+      }
+    },
+    "高息": {
+      "d3": {
+        "n": 6,
+        "avg": 1.43,
+        "median": 1.36,
+        "win%": 66.7,
+        "qual%": 100.0,
+        "pl": null
+      },
+      "d5": {
+        "n": 6,
+        "avg": 2.63,
+        "median": 2.41,
+        "win%": 100.0,
+        "qual%": 100.0,
+        "pl": null
+      },
+      "d10": {
+        "n": 6,
+        "avg": 2.63,
+        "median": 2.41,
+        "win%": 100.0,
+        "qual%": 100.0,
+        "pl": null
+      },
+      "d20": {
+        "n": 6,
+        "avg": 2.63,
+        "median": 2.41,
+        "win%": 100.0,
+        "qual%": 100.0,
+        "pl": null
+      }
+    }
+  },
   "dividend": {
-    "n": 10,
-    "high": 7,
-    "generated_at": "2026-10-29 15:33:45"
+    "n": 20,
+    "high": 13,
+    "generated_at": "2026-11-05 15:32:24"
   },
   "patrol": [
     {
@@ -157,6 +203,7 @@
       "code": "sh600089",
       "period": "短线",
       "asof": "2026-10-12",
+      "entry_time": "15:04",
       "entry": 17.7,
       "days": [
         {
@@ -196,6 +243,7 @@
       "code": "sh600101",
       "period": "中线",
       "asof": "2026-10-12",
+      "entry_time": "15:04",
       "entry": 7.75,
       "days": [
         {
@@ -235,6 +283,7 @@
       "code": "sz300142",
       "period": "超短",
       "asof": "2026-09-28",
+      "entry_time": "",
       "entry": 13.51,
       "days": [
         {
@@ -274,6 +323,7 @@
       "code": "sz300384",
       "period": "超短",
       "asof": "2026-09-28",
+      "entry_time": "",
       "entry": 11.81,
       "days": [
         {
@@ -313,6 +363,7 @@
       "code": "sz300979",
       "period": "超短",
       "asof": "2026-09-28",
+      "entry_time": "",
       "entry": 33.75,
       "days": [
         {
@@ -352,6 +403,7 @@
       "code": "sh603501",
       "period": "超短",
       "asof": "2026-09-24",
+      "entry_time": "",
       "entry": 81.18,
       "days": [
         {
@@ -391,6 +443,7 @@
       "code": "sh688122",
       "period": "超短",
       "asof": "2026-09-24",
+      "entry_time": "",
       "entry": 51.11,
       "days": [
         {
@@ -430,6 +483,7 @@
       "code": "sh688300",
       "period": "超短",
       "asof": "2026-09-24",
+      "entry_time": "",
       "entry": 166.0,
       "days": [
         {
@@ -469,6 +523,7 @@
       "code": "sz000858",
       "period": "超短",
       "asof": "2026-09-24",
+      "entry_time": "",
       "entry": 69.5,
       "days": [
         {
@@ -508,6 +563,7 @@
       "code": "sz002422",
       "period": "超短",
       "asof": "2026-09-24",
+      "entry_time": "",
       "entry": 38.86,
       "days": [
         {
@@ -547,6 +603,7 @@
       "code": "sz301217",
       "period": "超短",
       "asof": "2026-09-24",
+      "entry_time": "",
       "entry": 110.0,
       "days": [
         {
@@ -586,6 +643,7 @@
       "code": "sz301291",
       "period": "超短",
       "asof": "2026-09-24",
+      "entry_time": "",
       "entry": 34.92,
       "days": [
         {
@@ -625,6 +683,7 @@
       "code": "sh600895",
       "period": "超短",
       "asof": "2026-09-23",
+      "entry_time": "",
       "entry": 28.57,
       "days": [
         {
@@ -664,6 +723,7 @@
       "code": "sh603799",
       "period": "超短",
       "asof": "2026-09-23",
+      "entry_time": "",
       "entry": 35.9,
       "days": [
         {
@@ -703,6 +763,7 @@
       "code": "sz001696",
       "period": "超短",
       "asof": "2026-09-23",
+      "entry_time": "",
       "entry": 16.12,
       "days": [
         {
@@ -742,6 +803,7 @@
       "code": "sz002230",
       "period": "超短",
       "asof": "2026-09-23",
+      "entry_time": "",
       "entry": 38.76,
       "days": [
         {
@@ -781,6 +843,7 @@
       "code": "sz300009",
       "period": "超短",
       "asof": "2026-09-23",
+      "entry_time": "",
       "entry": 8.44,
       "days": [
         {
@@ -820,6 +883,7 @@
       "code": "sz300113",
       "period": "超短",
       "asof": "2026-09-23",
+      "entry_time": "",
       "entry": 16.61,
       "days": [
         {
@@ -859,6 +923,7 @@
       "code": "sz300277",
       "period": "超短",
       "asof": "2026-09-23",
+      "entry_time": "",
       "entry": 13.07,
       "days": [
         {
@@ -898,6 +963,7 @@
       "code": "sz301025",
       "period": "超短",
       "asof": "2026-09-23",
+      "entry_time": "",
       "entry": 10.05,
       "days": [
         {
@@ -937,6 +1003,7 @@
       "code": "sz301555",
       "period": "超短",
       "asof": "2026-09-23",
+      "entry_time": "",
       "entry": 38.0,
       "days": [
         {
@@ -976,6 +1043,7 @@
       "code": "sz301606",
       "period": "超短",
       "asof": "2026-09-23",
+      "entry_time": "",
       "entry": 54.46,
       "days": [
         {
@@ -1015,6 +1083,7 @@
       "code": "sh600549",
       "period": "超短",
       "asof": "2026-09-21",
+      "entry_time": "",
       "entry": 49.78,
       "days": [
         {
@@ -1054,6 +1123,7 @@
       "code": "sh600879",
       "period": "超短",
       "asof": "2026-09-21",
+      "entry_time": "",
       "entry": 14.78,
       "days": [
         {
@@ -1093,6 +1163,7 @@
       "code": "sh600895",
       "period": "超短",
       "asof": "2026-09-21",
+      "entry_time": "",
       "entry": 28.84,
       "days": [
         {
@@ -1132,6 +1203,7 @@
       "code": "sh688521",
       "period": "超短",
       "asof": "2026-09-21",
+      "entry_time": "",
       "entry": 213.99,
       "days": [
         {
@@ -1171,6 +1243,7 @@
       "code": "sh688757",
       "period": "超短",
       "asof": "2026-09-21",
+      "entry_time": "",
       "entry": 32.01,
       "days": [
         {
@@ -1210,6 +1283,7 @@
       "code": "sz000593",
       "period": "超短",
       "asof": "2026-09-21",
+      "entry_time": "",
       "entry": 22.86,
       "days": [
         {
@@ -1249,6 +1323,7 @@
       "code": "sz002179",
       "period": "超短",
       "asof": "2026-09-21",
+      "entry_time": "",
       "entry": 36.0,
       "days": [
         {
@@ -1288,37 +1363,38 @@
       "code": "sz300690",
       "period": "超短",
       "asof": "2026-09-21",
+      "entry_time": "",
       "entry": 24.35,
       "days": [
         {
           "date": "2026-09-22",
-          "lo": 23.67,
-          "hi": 24.36
+          "lo": 23.79,
+          "hi": 24.48
         },
         {
           "date": "2026-09-23",
-          "lo": 23.5,
-          "hi": 23.89
+          "lo": 23.62,
+          "hi": 24.01
         },
         {
           "date": "2026-09-24",
-          "lo": 23.49,
-          "hi": 25.26
+          "lo": 23.61,
+          "hi": 25.38
         },
         {
           "date": "2026-09-28",
-          "lo": 24.34,
-          "hi": 25.88
+          "lo": 24.46,
+          "hi": 26.0
         },
         {
           "date": "2026-09-29",
-          "lo": 24.46,
-          "hi": 27.23
+          "lo": 24.58,
+          "hi": 27.35
         }
       ],
-      "max_gain%": 11.83,
-      "min_lo": 23.49,
-      "max_dd%": -3.53,
+      "max_gain%": 12.32,
+      "min_lo": 23.61,
+      "max_dd%": -3.04,
       "judge": "成功",
       "src": "prepared"
     },
@@ -1327,6 +1403,7 @@
       "code": "sz301015",
       "period": "超短",
       "asof": "2026-09-21",
+      "entry_time": "",
       "entry": 26.0,
       "days": [
         {
@@ -1366,6 +1443,7 @@
       "code": "sz301095",
       "period": "超短",
       "asof": "2026-09-21",
+      "entry_time": "",
       "entry": 79.0,
       "days": [
         {
@@ -1405,17 +1483,18 @@
       "code": "sz301377",
       "period": "超短",
       "asof": "2026-09-21",
+      "entry_time": "",
       "entry": 405.0,
       "days": [
         {
           "date": "2026-09-22",
-          "lo": 396.8,
-          "hi": 418.99
+          "lo": 397.8,
+          "hi": 419.99
         },
         {
           "date": "2026-09-23",
-          "lo": 390.06,
-          "hi": 400.78
+          "lo": 391.06,
+          "hi": 401.78
         },
         {
           "date": "2026-09-24",
@@ -1433,7 +1512,7 @@
           "hi": 352.78
         }
       ],
-      "max_gain%": 3.45,
+      "max_gain%": 3.7,
       "min_lo": 342.0,
       "max_dd%": -15.56,
       "judge": "尚可",
@@ -1444,6 +1523,7 @@
       "code": "sz301580",
       "period": "超短",
       "asof": "2026-09-21",
+      "entry_time": "",
       "entry": 57.5,
       "days": [
         {
@@ -1483,6 +1563,7 @@
       "code": "sh600246",
       "period": "超短",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 13.69,
       "days": [
         {
@@ -1522,6 +1603,7 @@
       "code": "sh603019",
       "period": "超短",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 84.62,
       "days": [
         {
@@ -1561,6 +1643,7 @@
       "code": "sh603986",
       "period": "超短",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 396.0,
       "days": [
         {
@@ -1600,6 +1683,7 @@
       "code": "sz002008",
       "period": "超短",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 99.67,
       "days": [
         {
@@ -1639,6 +1723,7 @@
       "code": "sz002339",
       "period": "超短",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 8.0,
       "days": [
         {
@@ -1678,6 +1763,7 @@
       "code": "sz300401",
       "period": "超短",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 16.45,
       "days": [
         {
@@ -1717,6 +1803,7 @@
       "code": "sz300570",
       "period": "超短",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 228.25,
       "days": [
         {
@@ -1756,37 +1843,38 @@
       "code": "sz300690",
       "period": "超短",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 24.31,
       "days": [
         {
           "date": "2026-09-21",
-          "lo": 24.19,
-          "hi": 24.59
+          "lo": 24.31,
+          "hi": 24.71
         },
         {
           "date": "2026-09-22",
-          "lo": 23.67,
-          "hi": 24.36
+          "lo": 23.79,
+          "hi": 24.48
         },
         {
           "date": "2026-09-23",
-          "lo": 23.5,
-          "hi": 23.89
+          "lo": 23.62,
+          "hi": 24.01
         },
         {
           "date": "2026-09-24",
-          "lo": 23.49,
-          "hi": 25.26
+          "lo": 23.61,
+          "hi": 25.38
         },
         {
           "date": "2026-09-28",
-          "lo": 24.34,
-          "hi": 25.88
+          "lo": 24.46,
+          "hi": 26.0
         }
       ],
-      "max_gain%": 6.46,
-      "min_lo": 23.49,
-      "max_dd%": -3.37,
+      "max_gain%": 6.95,
+      "min_lo": 23.61,
+      "max_dd%": -2.88,
       "judge": "成功",
       "src": "prepared"
     },
@@ -1795,6 +1883,7 @@
       "code": "sz300776",
       "period": "超短",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 128.55,
       "days": [
         {
@@ -1834,6 +1923,7 @@
       "code": "sz300907",
       "period": "超短",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 54.49,
       "days": [
         {
@@ -1873,6 +1963,7 @@
       "code": "sz301607",
       "period": "超短",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 44.44,
       "days": [
         {
@@ -1912,6 +2003,7 @@
       "code": "sh600246",
       "period": "短线",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 13.69,
       "days": [
         {
@@ -1951,6 +2043,7 @@
       "code": "sh600392",
       "period": "短线",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 21.9,
       "days": [
         {
@@ -1990,6 +2083,7 @@
       "code": "sh603986",
       "period": "短线",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 396.0,
       "days": [
         {
@@ -2029,6 +2123,7 @@
       "code": "sz000538",
       "period": "短线",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 49.962,
       "days": [
         {
@@ -2068,6 +2163,7 @@
       "code": "sz002008",
       "period": "短线",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 99.67,
       "days": [
         {
@@ -2107,6 +2203,7 @@
       "code": "sz002339",
       "period": "短线",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 8.0,
       "days": [
         {
@@ -2146,6 +2243,7 @@
       "code": "sz300401",
       "period": "短线",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 16.45,
       "days": [
         {
@@ -2185,6 +2283,7 @@
       "code": "sz300570",
       "period": "短线",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 228.25,
       "days": [
         {
@@ -2224,37 +2323,38 @@
       "code": "sz300690",
       "period": "短线",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 24.19,
       "days": [
         {
           "date": "2026-09-21",
-          "lo": 24.19,
-          "hi": 24.59
+          "lo": 24.31,
+          "hi": 24.71
         },
         {
           "date": "2026-09-22",
-          "lo": 23.67,
-          "hi": 24.36
+          "lo": 23.79,
+          "hi": 24.48
         },
         {
           "date": "2026-09-23",
-          "lo": 23.5,
-          "hi": 23.89
+          "lo": 23.62,
+          "hi": 24.01
         },
         {
           "date": "2026-09-24",
-          "lo": 23.49,
-          "hi": 25.26
+          "lo": 23.61,
+          "hi": 25.38
         },
         {
           "date": "2026-09-28",
-          "lo": 24.34,
-          "hi": 25.88
+          "lo": 24.46,
+          "hi": 26.0
         }
       ],
-      "max_gain%": 6.99,
-      "min_lo": 23.49,
-      "max_dd%": -2.89,
+      "max_gain%": 7.48,
+      "min_lo": 23.61,
+      "max_dd%": -2.4,
       "judge": "成功",
       "src": "round"
     },
@@ -2263,6 +2363,7 @@
       "code": "sz300776",
       "period": "短线",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 128.55,
       "days": [
         {
@@ -2302,6 +2403,7 @@
       "code": "sz300907",
       "period": "短线",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 54.49,
       "days": [
         {
@@ -2341,6 +2443,7 @@
       "code": "sz301607",
       "period": "短线",
       "asof": "2026-09-18",
+      "entry_time": "",
       "entry": 44.44,
       "days": [
         {
@@ -2380,6 +2483,7 @@
       "code": "sh600176",
       "period": "超短",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 48.0,
       "days": [
         {
@@ -2419,6 +2523,7 @@
       "code": "sh600246",
       "period": "超短",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 13.24,
       "days": [
         {
@@ -2458,6 +2563,7 @@
       "code": "sh600392",
       "period": "超短",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 21.59,
       "days": [
         {
@@ -2497,6 +2603,7 @@
       "code": "sh600667",
       "period": "超短",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 21.18,
       "days": [
         {
@@ -2536,6 +2643,7 @@
       "code": "sh603803",
       "period": "超短",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 11.57,
       "days": [
         {
@@ -2575,6 +2683,7 @@
       "code": "sh688758",
       "period": "超短",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 31.55,
       "days": [
         {
@@ -2614,6 +2723,7 @@
       "code": "sz300005",
       "period": "超短",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 11.2,
       "days": [
         {
@@ -2653,6 +2763,7 @@
       "code": "sz300207",
       "period": "超短",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 20.0,
       "days": [
         {
@@ -2692,6 +2803,7 @@
       "code": "sz300221",
       "period": "超短",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 14.44,
       "days": [
         {
@@ -2731,6 +2843,7 @@
       "code": "sz300819",
       "period": "超短",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 50.38,
       "days": [
         {
@@ -2770,6 +2883,7 @@
       "code": "sz300907",
       "period": "超短",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 54.57,
       "days": [
         {
@@ -2809,6 +2923,7 @@
       "code": "sz301280",
       "period": "超短",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 44.88,
       "days": [
         {
@@ -2848,6 +2963,7 @@
       "code": "sz301589",
       "period": "超短",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 157.41,
       "days": [
         {
@@ -2887,6 +3003,7 @@
       "code": "sh600176",
       "period": "短线",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 48.0,
       "days": [
         {
@@ -2926,6 +3043,7 @@
       "code": "sh600246",
       "period": "短线",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 13.24,
       "days": [
         {
@@ -2965,6 +3083,7 @@
       "code": "sh600392",
       "period": "短线",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 21.59,
       "days": [
         {
@@ -3004,6 +3123,7 @@
       "code": "sh600522",
       "period": "短线",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 36.9,
       "days": [
         {
@@ -3043,6 +3163,7 @@
       "code": "sh603290",
       "period": "短线",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 86.98,
       "days": [
         {
@@ -3082,6 +3203,7 @@
       "code": "sh603803",
       "period": "短线",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 11.57,
       "days": [
         {
@@ -3121,6 +3243,7 @@
       "code": "sh688758",
       "period": "短线",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 31.55,
       "days": [
         {
@@ -3160,6 +3283,7 @@
       "code": "sz300005",
       "period": "短线",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 11.2,
       "days": [
         {
@@ -3199,6 +3323,7 @@
       "code": "sz300207",
       "period": "短线",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 20.0,
       "days": [
         {
@@ -3238,6 +3363,7 @@
       "code": "sz300819",
       "period": "短线",
       "asof": "2026-09-17",
+      "entry_time": "",
       "entry": 50.38,
       "days": [
         {

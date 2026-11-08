@@ -26,8 +26,9 @@ def is_st(name):
     return "ST" in str(name).upper()
 
 # ── 配置（与 Kotlin AutoTradePortfolioEngine 一致） ──
+# 2026-11-03 用户口径：持仓上限 5→6（股票 1~5 + 基金 1~2），单次开仓仍最多 5 只股票。
 TOTAL = 1_000_000
-MAX_HOLD = 5
+MAX_HOLD = 6
 MAX_OPEN = 5
 SINGLE_RATIO = 0.20
 MIN_CASH_RATIO = 0.10

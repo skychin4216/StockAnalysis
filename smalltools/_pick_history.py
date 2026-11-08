@@ -65,14 +65,57 @@ def compute_fwd5(cache, code, asof):
     return fwd, reached
 
 
-def load_ledger():
+def is_full_date(d):
+    """账本 date 是否为完整交易日 `YYYY-MM-DD`。
+
+    ⚠ 本账本绝大多数记录来自 `selected_YYYY-MM.json`（_walk_forward.py 的
+    月度窗口标签），date 是 `YYYY-MM` **不是交易日**。任何按日K对齐/逐日连板
+    判定的脚本必须先过这道校验，否则 "2008-08" 会在 ISO 日序列里落到 7 月
+    最后一根 K 线 → 特征全错位，或整批被过滤成「零命中」假象（§37.7）。
+    """
+    import re
+    return bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(d or "")))
+
+
+def resolve_month_anchor(d):
+    """月度锚点 `YYYY-MM` → 该月最后一天（bisect 会落到该月最后交易日）。
+
+    给月度特征统计用：它们本来就想要「月末」，不能简单跳过，也不能让
+    `YYYY-MM` 直接进 bisect（会落到上月）。完整日期原样返回。
+    """
+    import datetime
+    import re
+    s = str(d or "")
+    if is_full_date(s) or not re.fullmatch(r"\d{4}-\d{2}", s):
+        return s
+    y, m = int(s[:4]), int(s[5:7])
+    ny, nm = (y + 1, 1) if m == 12 else (y, m + 1)
+    return (datetime.date(ny, nm, 1) - datetime.timedelta(days=1)).isoformat()
+
+
+def load_ledger(daily_only=False, resolve_month=False):
+    """账本加载器（2026-11-05 修接线陷阱）。
+
+    daily_only=True    只保留完整日期记录 —— 连板覆盖率 / 日级回测必须用这个。
+    resolve_month=True 把 `YYYY-MM` 改写成该月最后一天并保留 `_raw_date`
+                       —— 月度特征统计用，避免 bisect 落到上月。
+    两个都不传 = 原样返回（向后兼容 cmd_review / 去重键）。
+    """
     if not os.path.exists(LEDGER):
         return []
     out = []
     for line in open(LEDGER, encoding="utf-8"):
         line = line.strip()
-        if line:
-            out.append(json.loads(line))
+        if not line:
+            continue
+        r = json.loads(line)
+        d = str(r.get("date") or "")
+        if daily_only and not is_full_date(d):
+            continue
+        if resolve_month and not is_full_date(d):
+            r["_raw_date"] = d
+            r["date"] = resolve_month_anchor(d)
+        out.append(r)
     return out
 
 

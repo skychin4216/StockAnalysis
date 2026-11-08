@@ -55,7 +55,7 @@ INDEXES = ["sh000001", "sz399001", "sz399006", "sh000688"]
 PERIODS = [
     ("短线", "short_term_period", "short"),
     ("中线", "mid_term_period", "mid"),
-    ("长线", "long_term_period", "long"),
+    ("长线", "phase_long_oscillation", "long"),
     ("基金", "etf_five_condition", "mid"),
 ]
 TYPE_ORDER = [p[0] for p in PERIODS]
@@ -340,6 +340,8 @@ def main():
     ap.add_argument("--reuse-partial", action="store_true", help="不重跑，只聚合已有明细")
     ap.add_argument("--compare", action="store_true", help="只打印历史对比")
     ap.add_argument("--no-save", action="store_true", help="不写归档")
+    ap.add_argument("--json-out", default=None,
+                    help="额外把本次结果写 JSON（供拟合脚本消费；--no-save 时仍写）")
     args = ap.parse_args()
 
     if args.no_agent:
@@ -422,10 +424,6 @@ def main():
         print("⚠ 上次条目口径不同（source/window/step 不一致）→ pp 差值只看方向，不能当精确提升。")
     print_compare(summary, (prev or {}).get("types"), "上次(%s)" % (prev["ts"][:16] if prev else ""))
 
-    if args.no_save:
-        print("\n--no-save：未写归档")
-        return
-
     entry = {
         "ts": _now(),
         "source": "usecase",
@@ -439,6 +437,17 @@ def main():
         "types": summary,
         "elapsed_s": round(time.time() - t_all, 1),
     }
+    if args.json_out:
+        jp = os.path.abspath(args.json_out)
+        os.makedirs(os.path.dirname(jp), exist_ok=True)
+        with open(jp, "w", encoding="utf-8") as f:
+            json.dump(entry, f, ensure_ascii=False, indent=1)
+        print("已写 JSON：%s" % jp)
+
+    if args.no_save:
+        print("\n--no-save：未写归档")
+        return
+
     path = save_entry(entry)
     print("\n已归档：%s\n          %s\n           %s" % (HIST_JSONL, LATEST_JSON, path))
     print("提示：以后回测先读 data/backtest_accuracy/README.md，再用 --compare 看历史基线。")

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""大盘5指数日K蜡烛同轴图（2026-10-13 四指数→五指数，开盘前/收盘后推送配图）。
+"""大盘5指数+黄金日K蜡烛同轴图（2026-10-13 四指数→五指数，开盘前/收盘后推送配图）。
 
 把 上证指数 / 中证A500 / 科创50 / 沪深300 / 创业板指 的日K蜡烛画在**同一张图、同一个
 真实点位 Y 轴（0 ~ 最高）**上：
@@ -51,6 +51,17 @@ DEV_PNG_PATH = os.path.join(HERE, "data", "大盘指数图_相对偏离.png")
 CACHE_PATH = os.path.join(HERE, "data", "_index_market.json")
 MAX_KEEP = 600           # 本地缓存每指数最多保留根数（支持 1 年 K 线 250 根）
 RET_NATURAL_DAYS = 620   # 每次在线拉取的自然日跨度（≈250+ 个交易日，满足 --days 250）
+
+# ── 2026-11-07 用户需求：两张大盘图都并入黄金走势 ──────────────────────
+# 数据源 = AutoQuant 的 akshare 外盘黄金日线缓存（COMEX GC，OHLC 全，
+# 2016-10-31 起 2590 根），量级 1000~4000 美元/盎司与 A 股五大指数点位接近，
+# 所以「同轴真实点位日K蜡烛图」可以直接共用一根 Y 轴，不需要双轴。
+# 归一化折线图天然支持不同量级，黄金以窗口首日=0% 与五指数同图对比。
+GOLD_KEY = "gold"
+GOLD_NAME = "黄金(COMEX)"
+GOLD_CSV = os.path.join(os.path.dirname(HERE), "AutoQuant", "data", "cache", "macro_gold.csv")
+GOLD_CACHE = os.path.join(os.path.dirname(HERE), "data", "_index_gold.json")
+COLORS[GOLD_NAME] = "#D4A017"
 
 # K线蜡烛配色（中国习惯：红涨 绿跌）
 UP_COLOR = "#E53935"
@@ -113,8 +124,83 @@ def fetch_snaps(code):
         return []
 
 
+def load_gold_snaps():
+    """读黄金日K（COMEX GC）→ [{date,open,high,low,close}] 升序，并落缓存供 exe 用。
+
+    主源 `AutoQuant/data/cache/macro_gold.csv`（akshare futures_foreign_hist(GC)），
+    读不到时退回 `data/_index_gold.json`。黄金只是叠加展示，取不到返回 []，
+    **绝不阻塞五指数主图**。
+    """
+    import csv as _csv
+    snaps = []
+    try:
+        with open(GOLD_CSV, encoding="utf-8") as f:
+            for r in _csv.DictReader(f):
+                d = (r.get("date") or "")[:10]
+                try:
+                    o, h = float(r.get("open") or 0), float(r.get("high") or 0)
+                    l, c = float(r.get("low") or 0), float(r.get("close") or 0)
+                except ValueError:
+                    continue
+                if not d or min(o, h, l, c) <= 0:
+                    continue
+                snaps.append({"date": d, "open": o, "high": h, "low": l, "close": c})
+    except (OSError, ValueError):
+        snaps = []
+    if not snaps:
+        try:
+            with open(GOLD_CACHE, encoding="utf-8") as f:
+                snaps = json.load(f) or []
+        except (OSError, ValueError):
+            return []
+    else:
+        try:
+            os.makedirs(os.path.dirname(GOLD_CACHE), exist_ok=True)
+            with open(GOLD_CACHE, "w", encoding="utf-8") as f:
+                json.dump(snaps[-MAX_KEEP:], f, ensure_ascii=False)
+        except OSError:
+            pass
+    return sorted(snaps, key=lambda s: s["date"])[-MAX_KEEP:]
+
+
+def _gold_series(out, window):
+    """黄金日K按 A 股交易日窗口对齐：缺失日沿用前一收盘的**平盘**蜡烛（不造上下影）。
+
+    美国交易日与 A 股节假日不同，直接求日期交集会把窗口砍掉一大截，这里用前值
+    填充保持与五指数同一 X 轴；黄金数据截止日之后的交易日走平，图上会标注截止日。
+    """
+    import bisect
+    g = (out.get(GOLD_KEY) or {}).get("snaps") or []
+    if len(g) < 10 or len(window) < 10:
+        return None
+    by = {str(s.get("date") or "")[:10]: s for s in g
+          if s.get("date") and float(s.get("close") or 0) > 0}
+    keys = sorted(by)
+    if not keys:
+        return None
+    snaps = []
+    for d in window:
+        s = by.get(d)
+        if s is None:
+            k = max(0, bisect.bisect_right(keys, d) - 1)
+            c = float(by[keys[k]]["close"])
+            o = h = l = c
+        else:
+            c = float(s["close"])
+            o = float(s.get("open") or c)
+            h = float(s.get("high") or c)
+            l = float(s.get("low") or c)
+        snaps.append({"date": d, "open": o,
+                      "high": max(h, o, c), "low": min(l, o, c), "close": c})
+    cl = [s["close"] for s in snaps]
+    return {"label": GOLD_NAME, "color": COLORS[GOLD_NAME], "snaps": snaps,
+            "last_close": cl[-1],
+            "p5": (cl[-1] / cl[-6] - 1) * 100 if len(cl) > 5 else 0.0,
+            "p10": (cl[-1] / cl[-11] - 1) * 100 if len(cl) > 10 else 0.0}
+
+
 def refresh(force_online=True):
-    """拉取5指数并合并本地缓存。返回 {code: {"name", "snaps"}}（snaps 时间升序）。"""
+    """拉取5指数 + 黄金日K，合并本地缓存。返回 {code: {"name", "snaps"}}。"""
     cache = _load_cache()
     old_codes = cache.get("codes") or {}
     out = {}
@@ -132,6 +218,14 @@ def refresh(force_online=True):
     cache["codes"] = out
     _save_cache(cache)
     _patch_realtime(out)   # 当日实时末端补丁（不落盘：OHLC 为近似值，避免污染缓存）
+    # 黄金在 _save_cache 之后才并入：不写进 _index_market.json（保持五指数缓存纯净），
+    # 但 refresh() 的返回值带黄金，两张图与文本共用同一份快照。
+    try:
+        gs = load_gold_snaps()
+        if gs:
+            out[GOLD_KEY] = {"name": GOLD_NAME, "snaps": gs}
+    except Exception as e:  # noqa: BLE001
+        print("黄金序列载入失败（不影响主图）:", type(e).__name__, e)
     return out
 
 
@@ -215,6 +309,14 @@ def _build_series(out, days=60, start=None):
             "p5": (snaps[-1]["close"] / snaps[-6]["close"] - 1) * 100 if len(snaps) > 5 else 0.0,
             "p10": (snaps[-1]["close"] / snaps[-11]["close"] - 1) * 100 if len(snaps) > 10 else 0.0,
         })
+    # 2026-11-07：黄金作为第 6 条序列并入；归一化折线图与同轴蜡烛图共用这一份 series。
+    # date_sets 仍只取五大指数求交集 → 黄金缺日走平，不会缩短窗口。
+    try:
+        gold = _gold_series(out, window)
+        if gold:
+            series.append(gold)
+    except Exception as e:  # noqa: BLE001
+        print("黄金序列对齐失败（不影响主图）:", type(e).__name__, e)
     return window, series
 
 
@@ -319,7 +421,7 @@ def _draw_png(window, series, out, hi_res=True):
         matplotlib.ticker.FuncFormatter(lambda v, _p: "{:,.0f}".format(v)))
     ax.set_yticks(range(y_floor, int(y_top) + 1, ystep))
     ax.set_ylabel("指数真实点位（%s ~ %s，动态起点）" % (_fmt_pt(y_floor), _fmt_pt(y_max)), fontsize=13)
-    ax.set_title("大盘5指数 日K蜡烛同轴图（Y从%s起=真实点位，越高越靠上；红涨绿跌，色线=MA5/20）截至 %s"
+    ax.set_title("大盘5指数+黄金 日K蜡烛同轴图（Y从%s起=真实点位，越高越靠上；红涨绿跌，色线=MA5/20）截至 %s"
                  % (_fmt_pt(y_floor), window[-1]), fontsize=16, loc="left")
     ax.grid(alpha=0.25, lw=0.7, ls=":")
     # 图底强弱清单（文字列, 与曲线同色）
@@ -381,7 +483,7 @@ def _export_html(window, series, out_html):
     _ybase = y_min if (y_min is not None and y_min > 0) else y_max
     _yf = int(_ybase // 1000) * 1000
     fig.update_layout(
-        title=dict(text="大盘5指数 日K蜡烛同轴图(Y=真实点位0~最高; 红涨绿跌) 截至 %s"
+        title=dict(text="大盘5指数+黄金 日K蜡烛同轴图(Y=真实点位0~最高; 红涨绿跌) 截至 %s"
                        % window[-1], font=dict(size=18)),
         yaxis=dict(title="指数真实点位（动态起点%s）" % _fmt_pt(_yf), range=[_yf, y_max * 1.05],
                    tickformat=","),
@@ -504,7 +606,7 @@ def _draw_pct_png(window, series, out):
     ax.yaxis.set_major_formatter(
         matplotlib.ticker.FuncFormatter(lambda v, _p: "%+.1f%%" % v))
     ax.set_ylabel("相对窗口起点涨跌幅 %", fontsize=13)
-    ax.set_title("大盘5指数 起点归一化涨跌幅折线（0%% 对齐看相对强弱/背离）截至 %s"
+    ax.set_title("大盘5指数+黄金 起点归一化涨跌幅折线（0%% 对齐看相对强弱/背离）截至 %s"
                  % window[-1], fontsize=16, loc="left")
     ax.grid(alpha=0.3, lw=0.7, ls=":")
     tick_step = max(1, n // 9)
@@ -783,7 +885,7 @@ def verdict_text(force_online=True, table=True, data=None):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="大盘5指数同轴日K蜡烛图(真实点位)/强弱文本")
+    ap = argparse.ArgumentParser(description="大盘5指数+黄金同轴日K蜡烛图(真实点位)/强弱文本")
     ap.add_argument("--days", type=int, default=DEFAULT_DAYS,
                     help="K线窗口交易日数(55~250，默认60=3个月)")
     ap.add_argument("--text", action="store_true", help="只输出强弱文本")

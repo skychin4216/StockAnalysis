@@ -123,7 +123,8 @@ def collect_from_ledger(cache, cdates, use_gates=True, periods=None, dip_pct=Non
     import _pick_history as ph
     signals = []
     total = 0                                    # 通过闸门、但未必成交的信号数（算成交率）
-    for r in ph.load_ledger():
+    # §37.7：月度锚点解析到月末交易日，避免生成「次日开盘买入」的伪日级信号
+    for r in ph.load_ledger(resolve_month=True):
         if periods and r.get("period") not in periods:
             continue
         rd = str(r.get("date") or "")

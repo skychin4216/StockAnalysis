@@ -223,7 +223,19 @@ def ex_div_check(code, snaps, live_open=None, asof=None):
         raw_prev = snaps[-2].get("close") if (len(snaps) >= 2 and last_date == asof) else snaps[-1].get("close")
         if raw_prev:
             gap = live_open / raw_prev - 1
-            if gap < -0.015:
+            # 2026-10-31 修：原判据「gap < -1.5% 即除权」在**指数大跌日会把整池票误判**——
+            # 10-30 全池 7 只票都带上「今日除权除息」提示（实际是普跌）。
+            # 除权是**个股特异性**缺口，必须显著弱于大盘：要求 (个股缺口 - 指数缺口) < -1.5pp。
+            idx_gap = 0.0
+            try:
+                _im = _idx_map()
+                _isn = (_im.get("sh000001") or next(iter(_im.values()), []) or [])
+                if _isn:
+                    if len(_isn) >= 2 and _isn[-1].get("date") == asof:
+                        idx_gap = float(_isn[-1]["open"]) / float(_isn[-2]["close"]) - 1
+            except Exception:  # noqa: BLE001
+                idx_gap = 0.0
+            if gap < -0.015 and (gap - idx_gap) < -0.015:
                 tight, hname = holiday_tight(asof)
                 env, _ = market_env(_idx_map(), asof)
                 return {"is_ex_div": True, "code": code, "asof": asof,

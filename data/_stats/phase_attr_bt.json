@@ -1,0 +1,387 @@
+{
+ "source": "smalltools/_phase_attr.py --report-all",
+ "window": "2008-01 ~ 2026-10 月度锚点, top-5, 前向20日收盘",
+ "note": "kline_store 生存者偏差 + 53 只复权坏票已按 |ret|<=60% 过滤",
+ "periods": {
+  "short": {
+   "anchors": 226,
+   "range": [
+    "2026-09-30",
+    "2026-08-31"
+   ],
+   "牛": {
+    "phase": {
+     "rounds": 37,
+     "open_rounds": 16,
+     "open_rate": 43.2,
+     "picks": 20,
+     "unique_codes": 4,
+     "per_round": 1.25,
+     "mean20": 4.54,
+     "win20": 55.0,
+     "nav20": 1.623
+    },
+    "state3": {
+     "rounds": 37,
+     "open_rounds": 10,
+     "open_rate": 27.0,
+     "picks": 12,
+     "unique_codes": 12,
+     "per_round": 1.2,
+     "mean20": 3.93,
+     "win20": 54.5,
+     "nav20": 1.249
+    }
+   },
+   "震荡": {
+    "phase": {
+     "rounds": 146,
+     "open_rounds": 36,
+     "open_rate": 24.7,
+     "picks": 44,
+     "unique_codes": 4,
+     "per_round": 1.22,
+     "mean20": 2.11,
+     "win20": 61.4,
+     "nav20": 1.515
+    },
+    "state3": {
+     "rounds": 146,
+     "open_rounds": 59,
+     "open_rate": 40.4,
+     "picks": 123,
+     "unique_codes": 85,
+     "per_round": 2.08,
+     "mean20": 1.63,
+     "win20": 52.1,
+     "nav20": 2.705
+    }
+   },
+   "熊": {
+    "phase": {
+     "rounds": 43,
+     "open_rounds": 3,
+     "open_rate": 7.0,
+     "picks": 4,
+     "unique_codes": 3,
+     "per_round": 1.33,
+     "mean20": 4.15,
+     "win20": 75.0,
+     "nav20": 1.158
+    },
+    "state3": {
+     "rounds": 43,
+     "open_rounds": 20,
+     "open_rate": 46.5,
+     "picks": 48,
+     "unique_codes": 42,
+     "per_round": 2.4,
+     "mean20": 0.7,
+     "win20": 50.0,
+     "nav20": 0.712
+    }
+   },
+   "ALL": {
+    "phase": {
+     "rounds": 226,
+     "open_rounds": 55,
+     "open_rate": 24.3,
+     "picks": 68,
+     "unique_codes": 4,
+     "per_round": 1.24,
+     "mean20": 2.94,
+     "win20": 60.3,
+     "nav20": 2.847
+    },
+    "state3": {
+     "rounds": 226,
+     "open_rounds": 89,
+     "open_rate": 39.4,
+     "picks": 183,
+     "unique_codes": 111,
+     "per_round": 2.06,
+     "mean20": 1.53,
+     "win20": 51.7,
+     "nav20": 2.406
+    }
+   },
+   "kill": {
+    "n_score1": {
+     "n": 43,
+     "mean_fwd": 11.2
+    },
+    "n_score2": {
+     "n": 28,
+     "mean_fwd": 15.89
+    },
+    "B相之前(未入池)": {
+     "n": 6,
+     "mean_fwd": 28.01
+    }
+   },
+   "admit": {
+    "n_screen": 24
+   },
+   "failed_nodes": {
+    "phase:n_direction": 226,
+    "phase:n_d5gate": 226,
+    "state3:n_direction": 226,
+    "state3:n_d5gate": 226
+   }
+  },
+  "mid": {
+   "anchors": 226,
+   "range": [
+    "2008-01-31",
+    "2026-10-30"
+   ],
+   "牛": {
+    "phase": {
+     "rounds": 37,
+     "open_rounds": 20,
+     "open_rate": 54.1,
+     "picks": 28,
+     "unique_codes": 4,
+     "per_round": 1.4,
+     "mean20": 2.04,
+     "win20": 48.1,
+     "nav20": 1.857
+    },
+    "state3": {
+     "rounds": 37,
+     "open_rounds": 9,
+     "open_rate": 24.3,
+     "picks": 10,
+     "unique_codes": 9,
+     "per_round": 1.11,
+     "mean20": -0.54,
+     "win20": 62.5,
+     "nav20": 0.928
+    }
+   },
+   "震荡": {
+    "phase": {
+     "rounds": 146,
+     "open_rounds": 54,
+     "open_rate": 37.0,
+     "picks": 74,
+     "unique_codes": 4,
+     "per_round": 1.37,
+     "mean20": 0.89,
+     "win20": 52.7,
+     "nav20": 1.813
+    },
+    "state3": {
+     "rounds": 146,
+     "open_rounds": 70,
+     "open_rate": 47.9,
+     "picks": 98,
+     "unique_codes": 39,
+     "per_round": 1.4,
+     "mean20": -0.47,
+     "win20": 46.9,
+     "nav20": 0.451
+    }
+   },
+   "熊": {
+    "phase": {
+     "rounds": 43,
+     "open_rounds": 4,
+     "open_rate": 9.3,
+     "picks": 6,
+     "unique_codes": 4,
+     "per_round": 1.5,
+     "mean20": 2.49,
+     "win20": 66.7,
+     "nav20": 1.128
+    },
+    "state3": {
+     "rounds": 43,
+     "open_rounds": 22,
+     "open_rate": 51.2,
+     "picks": 31,
+     "unique_codes": 20,
+     "per_round": 1.41,
+     "mean20": 2.33,
+     "win20": 63.3,
+     "nav20": 1.568
+    }
+   },
+   "ALL": {
+    "phase": {
+     "rounds": 226,
+     "open_rounds": 78,
+     "open_rate": 34.5,
+     "picks": 108,
+     "unique_codes": 4,
+     "per_round": 1.38,
+     "mean20": 1.27,
+     "win20": 52.3,
+     "nav20": 3.796
+    },
+    "state3": {
+     "rounds": 226,
+     "open_rounds": 101,
+     "open_rate": 44.7,
+     "picks": 139,
+     "unique_codes": 50,
+     "per_round": 1.38,
+     "mean20": 0.14,
+     "win20": 51.5,
+     "nav20": 0.656
+    }
+   },
+   "kill": {
+    "B相之前(未入池)": {
+     "n": 11,
+     "mean_fwd": 19.16
+    },
+    "n_score1": {
+     "n": 29,
+     "mean_fwd": 10.54
+    },
+    "n_score2": {
+     "n": 16,
+     "mean_fwd": 10.95
+    }
+   },
+   "admit": {
+    "n_screen": 44
+   },
+   "failed_nodes": {
+    "phase:n_direction": 226,
+    "phase:n_d5gate": 226,
+    "state3:n_direction": 226,
+    "state3:n_season": 226,
+    "state3:n_leader": 226
+   }
+  },
+  "long": {
+   "anchors": 226,
+   "range": [
+    "2008-01-31",
+    "2026-10-30"
+   ],
+   "牛": {
+    "phase": {
+     "rounds": 37,
+     "open_rounds": 21,
+     "open_rate": 56.8,
+     "picks": 29,
+     "unique_codes": 4,
+     "per_round": 1.38,
+     "mean20": 1.03,
+     "win20": 46.4,
+     "nav20": 1.374
+    },
+    "state3": {
+     "rounds": 37,
+     "open_rounds": 10,
+     "open_rate": 27.0,
+     "picks": 11,
+     "unique_codes": 10,
+     "per_round": 1.1,
+     "mean20": 2.03,
+     "win20": 55.6,
+     "nav20": 1.148
+    }
+   },
+   "震荡": {
+    "phase": {
+     "rounds": 146,
+     "open_rounds": 55,
+     "open_rate": 37.7,
+     "picks": 79,
+     "unique_codes": 4,
+     "per_round": 1.44,
+     "mean20": 1.08,
+     "win20": 53.2,
+     "nav20": 2.765
+    },
+    "state3": {
+     "rounds": 146,
+     "open_rounds": 73,
+     "open_rate": 50.0,
+     "picks": 99,
+     "unique_codes": 38,
+     "per_round": 1.36,
+     "mean20": -1.12,
+     "win20": 41.4,
+     "nav20": 0.206
+    }
+   },
+   "熊": {
+    "phase": {
+     "rounds": 43,
+     "open_rounds": 6,
+     "open_rate": 14.0,
+     "picks": 8,
+     "unique_codes": 4,
+     "per_round": 1.33,
+     "mean20": -2.32,
+     "win20": 50.0,
+     "nav20": 0.78
+    },
+    "state3": {
+     "rounds": 43,
+     "open_rounds": 22,
+     "open_rate": 51.2,
+     "picks": 31,
+     "unique_codes": 18,
+     "per_round": 1.41,
+     "mean20": 3.58,
+     "win20": 62.1,
+     "nav20": 1.367
+    }
+   },
+   "ALL": {
+    "phase": {
+     "rounds": 226,
+     "open_rounds": 82,
+     "open_rate": 36.3,
+     "picks": 116,
+     "unique_codes": 4,
+     "per_round": 1.41,
+     "mean20": 0.83,
+     "win20": 51.3,
+     "nav20": 2.963
+    },
+    "state3": {
+     "rounds": 226,
+     "open_rounds": 105,
+     "open_rate": 46.5,
+     "picks": 141,
+     "unique_codes": 48,
+     "per_round": 1.34,
+     "mean20": 0.08,
+     "win20": 46.7,
+     "nav20": 0.323
+    }
+   },
+   "kill": {
+    "B相之前(未入池)": {
+     "n": 13,
+     "mean_fwd": 17.48
+    },
+    "n_score2": {
+     "n": 26,
+     "mean_fwd": 11.34
+    },
+    "n_score1": {
+     "n": 14,
+     "mean_fwd": 12.15
+    }
+   },
+   "admit": {
+    "n_screen": 47
+   },
+   "failed_nodes": {
+    "phase:n_direction": 226,
+    "phase:n_d5gate": 226,
+    "state3:n_direction": 226,
+    "state3:n_season": 226,
+    "state3:n_leader": 226
+   }
+  }
+ }
+}

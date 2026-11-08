@@ -42,10 +42,13 @@ MAINLINE_KEYWORDS = ["AI", "人工智能", "半导体", "芯片", "集成电路"
                      "卫星", "商业航天", "军工", "创新药", "CXO", "中药",
                      "光伏", "储能", "风电", "锂电", "新能源汽车", "华为",
                      "算力租赁", "数据要素", "信创", "量子", "脑机",
-                     # 名称片段兜底（PC 端暂无行业映射，先用名称粗匹配）
-                     "科技", "电子", "光电", "通信", "传媒", "医药", "生物", "制药",
-                     "医疗", "健康", "能源", "新材", "材料", "装备", "智能", "软件",
-                     "网络", "数据", "云", "信息", "电力设备", "新能源", "高清", "视觉"]
+                     # 行业名片段（东财一级/二级行业：电子元件/光学光电子/通信设备/
+                     # 医疗器械/生物制品/化学制药/传媒…）。2026-10-30 用户口径修正：
+                     # 删掉「能源 / 材料 / 新材 / 装备 / 智能 / 软件 / 网络 / 数据 / 云 /
+                     # 信息 / 科技 / 视觉 / 高清」这批过宽片段 —— 「能源金属」曾因含「能源」
+                     # 被打成「产业主线(近期热门)」，导致锂矿这种应回避的周期票混进主线。
+                     "电子", "光电", "通信", "传媒", "医药", "生物", "制药",
+                     "医疗", "健康", "电力设备"]
 
 
 def _last(snaps, n):
@@ -63,10 +66,13 @@ def classify_category(name, industry, snaps):
     nm = name or ""
     ind = industry or ""
     # 周期股：行业 or 名称命中周期关键词
-    if any(k in ind or k in nm for k in CYCLICAL_KEYWORDS):
+    is_cyclical = any(k in ind or k in nm for k in CYCLICAL_KEYWORDS)
+    if is_cyclical:
         cats.append("周期股")
     # 产业主线(近期热门)：行业 or 名称命中主线关键词
-    if any(k in ind or k in nm for k in MAINLINE_KEYWORDS):
+    # 2026-10-30 用户口径：**周期优先** —— 已判周期（煤炭/化工/有色/能源金属/锂钴镍…）
+    # 就不再同时打「产业主线」标签。否则「锂矿」会一边进主线、一边在因子页被回避，自相矛盾。
+    if (not is_cyclical) and any(k in ind or k in nm for k in MAINLINE_KEYWORDS):
         cats.append("产业主线(近期热门)")
     # 主力控盘 heuristic：低波动 + OBV 上行 + 未处 120 日高位
     score = 0.0
@@ -172,28 +178,15 @@ def _task_cmd(action):
     return [["schtasks", "/Query", "/TN", TASK_NAME]]
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--dry", action="store_true", help="只打印统计不落盘")
-    ap.add_argument("--install-task", action="store_true", help="注册收盘定时任务(每日15:35)")
-    ap.add_argument("--remove-task", action="store_true", help="删除收盘定时任务")
-    ap.add_argument("--status", action="store_true", help="查看定时任务状态")
-    args = ap.parse_args()
-
-    if args.install_task or args.remove_task or args.status:
-        action = "install" if args.install_task else ("remove" if args.remove_task else "status")
-        ok = True
-        for c in _task_cmd(action):
-            print(">", " ".join(c))
-            rc = subprocess.run(c).returncode
-            ok = ok and rc == 0
-        print("定时任务%s%s" % (action, "完成" if ok else "失败"))
-        return
-
+def refresh(upload=True, save=True, log=None):
+    """扫描全宇宙(714) -> 写 data/dip_universe_cache.json -> 可选上传 COS。
+    2026-10-31：从 main() 抽出，供守护收盘直接调用；原来只有 schtasks(Interactive only)，
+    机器未登录那天就整周不刷新。返回 payload(落盘/上传完成)，save=False 时 return {"dry": True}。"""
+    lg = log or print
     store = load_store()
     if not isinstance(store, dict):
-        print("kline_store 加载失败")
-        return
+        lg("kline_store 加载失败")
+        return {"error": "kline_store 加载失败"}
     industry_map = build_industry()  # 代码→东财行业（约 200+ 条，覆盖池内主要票）
     out = {"主力控盘": [], "产业主线(近期热门)": [], "周期股": [], "其他抄底": []}
     total = 0
@@ -219,17 +212,43 @@ def main():
         total += 1
 
     for k, lst in out.items():
-        print("%s: %d 只" % (k, len(lst)))
-    print("抄底候选合计: %d 只（全宇宙 %d 只）" % (total, len(store)))
-    if args.dry:
-        return
+        lg("%s: %d 只" % (k, len(lst)))
+    lg("抄底候选合计: %d 只（全宇宙 %d 只）" % (total, len(store)))
+    if not save:
+        return {"dry": True}
     dst = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "dip_universe_cache.json")
     dst = os.path.abspath(dst)
     payload = {"as_of": _today(), "universe": len(store), "total": total, "groups": out}
     with open(dst, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
-    print("已落盘:", dst)
-    _upload_cos(dst)
+    lg("已落盘: " + dst)
+    if upload:
+        _upload_cos(dst)
+    return payload
+
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dry", action="store_true", help="只打印统计不落盘")
+    ap.add_argument("--install-task", action="store_true", help="注册收盘定时任务(每日15:35)")
+    ap.add_argument("--remove-task", action="store_true", help="删除收盘定时任务")
+    ap.add_argument("--status", action="store_true", help="查看定时任务状态")
+    args = ap.parse_args()
+
+    if args.install_task or args.remove_task or args.status:
+        action = "install" if args.install_task else ("remove" if args.remove_task else "status")
+        ok = True
+        for c in _task_cmd(action):
+            print(">", " ".join(c))
+            rc = subprocess.run(c).returncode
+            ok = ok and rc == 0
+        print("定时任务%s%s" % (action, "完成" if ok else "失败"))
+        return
+
+    payload = refresh(upload=not args.dry, save=not args.dry)
+    if payload.get("error"):
+        print(payload["error"])
 
 
 if __name__ == "__main__":

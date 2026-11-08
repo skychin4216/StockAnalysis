@@ -29,7 +29,7 @@ class Period(str, Enum):
 PERIOD_USECASE = {
     Period.SHORT: "short_term_period",
     Period.MID: "mid_term_period",
-    Period.LONG: "long_term_period",
+    Period.LONG: "phase_long_oscillation",
     Period.FUND: "etf_five_condition",
 }
 

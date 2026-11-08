@@ -594,6 +594,12 @@ def main():
         best_phase = dict(best_all.get(period) or {})  # 保留已搜到的阶段，支持分段续跑
         for p in PHASES:
             best_phase.setdefault(p, None)
+        # 旧缓存可能出现 strict/tf=None（尤其牛市阶段无提升时），联合验证会 AttributeError。
+        for p, bp in list(best_phase.items()):
+            if isinstance(bp, dict):
+                bp["strict"] = bp.get("strict") or base_strict
+                bp["tf"] = bp.get("tf") or base_tf
+                bp["top_n"] = bp.get("top_n") or 3
 
         def _s(r_):
             if r_["n"] < 5:      # 样本不足直接拒绝（防止 1 个样本 100% 虚高）
@@ -612,6 +618,15 @@ def main():
             else:
                 space, label, is_tf = STRICT_SPACE, "strict", False
             kw_key = "tf" if is_tf else "strict"
+
+            def _pack(kw, top_n, res):
+                # 牛市阶段搜的是 tf+guard；strict 必须保持 base_strict，不能把 tf 参数塞进 strict。
+                if is_tf:
+                    return dict(strict=base_strict, tf=kw or base_tf,
+                                top_n=top_n, res=res)
+                return dict(strict=kw or base_strict, tf=base_tf,
+                            top_n=top_n, res=res)
+
             res0 = eval_params(cache, all_dates, date_to_idx, period, base_strict,
                                base_tf, phases=[phase], top_n=3)[phase]
             print("\n[%s] %s基线: 胜率=%.1f%% 样本=%d" % (period, phase, res0["wr"], res0["n"]))
@@ -654,15 +669,11 @@ def main():
                     print("  [%s] #%d 提升 胜率=%.1f%% 样本=%d %s=%s top_n=%d"
                           % (phase, it, r["wr"], r["n"], label,
                              json.dumps(kw, ensure_ascii=False), top_n))
-                    best_phase[phase] = dict(
-                        strict=cur_kw or base_strict, tf=cur_kw if is_tf else base_tf,
-                        top_n=cur_top, res=cur_res)
+                    best_phase[phase] = _pack(cur_kw, cur_top, cur_res)
                     best_all[period] = best_phase
                     _flush_saved(args.save, best_all)   # 每有提升即落盘
             print("[%s] %s最优: 胜率=%.1f%% 样本=%d top_n=%d" % (period, phase, cur_res["wr"], cur_res["n"], cur_top))
-            best_phase[phase] = dict(
-                strict=cur_kw or base_strict, tf=cur_kw if is_tf else base_tf,
-                top_n=cur_top, res=cur_res)
+            best_phase[phase] = _pack(cur_kw, cur_top, cur_res)
             best_all[period] = best_phase
             _flush_saved(args.save, best_all)
 

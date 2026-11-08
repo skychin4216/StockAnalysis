@@ -2,7 +2,7 @@
 
 > 本文件供 CodeBuddy/Claude/Codex 等 IDE Agent 启动时自动加载，作为本项目 AI 协作的统一上下文。
 > 目的：减少重复上下文加载、明确轻量任务路由、固化已确认的设计口径。
-> 最近更新：2026-09-17
+> 最近更新：2026-11-07
 
 ## 1. 项目一句话
 
@@ -31,6 +31,36 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 ## 3. 已确认的设计口径（不要质疑，直接遵守）
 
 - **选股主链**：XML DAG = 单一事实源；Kotlin/PC 双端读同一份 XML。
+- **四相五层链（2026-11-01，两端已对齐）**：`assets/usecases/phase_a_prior / phase_b_screen /
+  phase_c_score / phase_d_veto / phase_e_exec`（5 个层文件）+ 10 个 `phase_*_usecase.xml`，
+  两端都注册了 `phase_prior / phase_screen / phase_score / phase_veto`
+  （PC=`usecase_pipeline._register_phase_nodes`→`smalltools/_phase_core.py`；
+  APK=`topology/nodes/PhaseNodes.kt` + 算法镜像 `PhaseAlgo.kt`）。
+  三条铁律：①层 XML **不写**周期参数（minBars/c1MaxOut/chasePos/expScale/wLaunch/launchSign），
+  走 `PERIOD_TUNE`/`PERIOD_DEF` 档位；②`launchSign` 三周期统一 **+1**，强度只调 `wLaunch`
+  （"sign 取 −1"是覆盖率 30.8% 时代的假结论，已翻案，见 docs §30）；③5 层是 5 条独立 pipeline，
+  层间靠 `stageOutputs`（`n_prior` / `phase_feats` / `phase_hard`）传参，E 相 `n_orders` 是根节点，
+  必须用 `sourceNode` 取 `n_veto` 输出。
+  **✅ 2026-11-01 已接入每日自动选股主链（PC + APK 两端）**：
+  · PC：`AutoQuant/usecase_screen.py` 跑 `phase_{period}_{stake}`，stake 由 `_market_env.state3` 定；
+    回退 `PHASE_CHAIN=0` → `short/mid/long` 三态链。
+  · APK：`UseCaseLoader.resolvePhaseId()` 把旧 `*_period` id 自动解析成 `phase_{period}_{stake}`
+    （stake 用 `PhaseAlgo.state3` 镜像判定，按天缓存）；XML 缺失时自动回退旧 id。
+    `AutoPickScheduler` 显式传 `phase_*`；`AiSelectionQualityGate` 改为按周期前缀判到齐。
+  · **三态验证节点未丢弃**：`phase_c_score_pipeline.xml` 的 C2 段之后接回
+    `n_strict → n_ancestral → n_idiom → n_inst_tips → n_direction → n_news_str → n_rot_pen →
+     n_finance → n_d5gate → n_ai → n_smart → n_candle → n_cyc_tag → n_mf_score → n_newsguard`
+    （node id 与三态一致，参数走 `_xml_params` 按周期自动取，所以 9 个 usecase 共用一份结构）。
+    删掉这一段 = 只跑四相原生打分（`phase_veto.srcNode` 会自动回落 `n_score2`）。
+  · 对照回测：`smalltools/_phase_chain_bt.py`（四相 vs 三态，同锚点前向 5/10/20）。
+- **四相轮次闸门（2026-11-01，用户口径「不是每天都买」）**：`_market_env.trend3`（科创50 趋势三档）
+  + `_phase_core.gate_of(regime, kc, mode)`（stock/etf/dividend/dip 四套规则集中一处）
+  + `phase_score.minScore`（短65/中60/长55）+ `phase_veto.gate`（不放行→整轮空仓）
+  + 通用 `phase_gate` 节点（ETF/高息/抄底链前置 A 相后挂它）。
+  实测（69 锚点）：**科创50 空头排列时个股 20日 −7.6%、胜率 16.7% → 一律不新开仓**；
+  大盘中线+科创不下+分≥65 取 2~3 只：+6.3%/20日、胜率 60%、盈亏比 1.8、开仓率 35%。
+  ⚠ 胜率天花板 60~66%（20日收盘口径），80% 只能靠小止盈/命中率口径凑，不要对外承诺。
+  回测 `_phase_gate_bt.py` / 网格 `_phase_gate_grid.py`，结论见 docs §31。
 - **⚠️ pipeline 就是函数调用，无 AI/prompt 参与**（2026-09-17 澄清）：
   `usecase_pipeline.py` 是普通 Python 模块，选股走 `run_pipeline(xml)` 之类的**直接函数调用**；
   `_market_scan` / `_offhour_watch` / `_daily_intel` / `_publish_candidates` 全部是**零 LLM 调用的规则脚本**。
@@ -66,6 +96,22 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   （火山方舟 / 通义 / 硅基流动 / 智谱 / 讯飞等，见 `smalltools/ai_config.py`），
   禁止以"只用 DeepSeek"为由删改这些端点——2026-09-19 用户明确澄清。
 
+## 3.2 APK 后台自动选股守护（2026-11-06 定稿）
+
+- **PC = 唯一主算，APK = 跟随者**：PC 有 714 只全历史 K 线 / 拟合 / 宏观情报 / COS；
+  APK 默认消费 `candidates.json`（PC 已并入 9:25 竞价直达票），文件缺失 / 非当日 / 解析失败才本地 DAG 兜底。
+  source 标 `auto_pc_*` / `auto_auction_*` / `auto_local_*` —— 禁止两端各自全量选股（会污染胜率台账）。
+- **守护入口**：`StockApp`(Application) → `AutoPickDaemon`（应用级 scope，不绑 Activity lifecycleScope）
+  + `AutoPickForegroundService`(START_STICKY + 常驻 WakeLock) + `BootReceiver` + `AutoPickWatchdogWorker`(15min 兜底)。
+- **节奏规范**（移植 PC `_publish_candidates.py`）：`AutoPickRhythm` 墙钟对齐 / 跨日重置 / 段首必跑 /
+  唤醒补跑 `>= interval-30s` / **finally 必须 markRound（失败也标记）** / 推送指纹去重 + 空池节流 /
+  COS 15min 限频 / 盘中只轻活，收盘后 `afterClose` 做参数回流 + 胜率回写 + 上传。
+- **开关**：设置页「⚙ 后台盘段守护」面板（总开关 / PC 主算优先 / 自动做T / 轮间隔 / 忽略电池优化 / 立即跑一轮）。
+- **打分口径**：`PhaseScoreNode` 已接 `StockCheckPipeline.analyzeSnaps` 六项严选，与 PC
+  `_phase_core.phase_score` 对齐；`scorePct` 与 `minScore` 串联；短线 minScore=15。改任一端必须同步另一端。
+- 结论与统计见 `docs/大盘环境与节日统计手册.md` §43。
+
+---
 ## 4. 本会话已读取的「大文件」摘要（不要重复读）
 
 读取过的文件如需再次引用，按下方摘要复用，**除非明确要求看新内容**：
@@ -100,3 +146,37 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 - **APK 界面控件尺寸（2026-10-28 定规）**：一律「刚好覆盖文字」—— 按钮压掉默认 `minHeight/minWidth`，
   横向 padding ≤10dp、纵向 ≤4dp，参考 `EtfHoldingsFragment` 控制条；折叠区点标题即展开、**不加 ▶/▼ 三角**。
   详见 `.codebuddy/skills/apk-ui-style/SKILL.md`。
+
+## 3.1 选股链路分工（2026-11-04 定稿，覆盖此前"全局开关"口径）
+
+- **长线 → 四相五层链**：`phase_long_{bullish,oscillation,bearish}`（PC `usecase_screen.py` +
+  APK `UseCaseLoader.resolvePhaseId` / `AutoPickScheduler` 均已硬切）。
+  依据：长线四相净值 **1.06** vs 三态 **0.61**（三态长线 18 年负收益、胜率 47.1%）。
+- **短线 / 中线 → 三态链**：`short/mid_term_{bullish,oscillation,bearish}_pipeline`。
+  依据：短线三态 20 日净值 **4.27** vs 四相 2.85（5 日 7.70 vs 1.46）；中线打平（1.35 vs 1.24）。
+- **已删除**：`long_term_pipeline.xml`、`long_term_{bullish,oscillation,bearish}_pipeline.xml`、
+  `long_term_usecase.xml`、`long_term_period_usecase.xml`（备份 `data/_deleted_20261104/`）。
+  连带清理：`complete_closed_loop_usecase.xml` / `direction_usecase.xml` 的长线步骤、
+  `_gen_env_pipelines.py` 的长线 spec、`_phase_migration_map.py` / `generate_diagrams.py` 引用。
+- **已移除**：选股页「四相/三态」胶囊开关 + prefs `strategy.phase_chain`（不再允许手动切）；
+  PC `usecase_screen.py` 的 `PHASE_CHAIN` 环境变量同步废弃。
+- **四相 C 相新增三态加权层**（2026-11-04）：`n_vp` 量价 → `n_boost` 板块 → `n_reversal` 反转 →
+  `n_channel_weave` 通道软罚，D 相 `srcNode=n_channel_weave`。只加权/只罚分不剔除。
+  节点取候选统一走 `_in_or(ctx, inputs, *keys)`（inputs 优先），否则四相没有 `n_merge` 会静默空转。
+  A/B 开关：`PHASE_LEGACY_WEIGHT=0` = 退回纯四相（C2 原生分）；变量名沿用旧称，含义是「三态加权层」。
+
+
+## 3.3 最近三个月回测拟合与结构化链路（2026-11-07）
+- 回测/拟合主基线一律查 data/backtest_accuracy/；本次三个月窗口结论见 docs/大盘环境与节日统计手册.md §48 与 data/_stats/recent3_fit_20261107.json。
+- 三个月只有 3 个月度锚点，候选门槛 applied_to_production=false；禁止把 usecase 正确率/盈亏比与台账合格率/盈亏比横向相减。
+- PC 远程 candidates 推送前走 _push_bundle.publish_push_bundle 统一出口；APK 由 PushBundleIngest 统一消费 push_latest 并写 quant_auto（pc 精选），不再三处各自 refine。
+- APK 后台自动选股结果写 ai_selected_stock + main（apk 精选），并上行 apk_picks_latest.json；PC cloud_download.sync_apk_picks_latest 每轮同步到 data/apk_picks/orders.jsonl。
+- 架构地图：生成文档由 smalltools/_arch_map.py 刷新；链路说明见 docs/architecture/dual-end-overview.md、docs/background/background-services.md。
+
+## 3.4 2026-11-07 口径修正、黄金图与 APK 悬浮提醒
+- **「最近选了几只票」以实际推送表为准**：`_usecase_bt_accuracy.py` 是月度锚点引擎回测（3 个月 3 锚点→2 笔），不代表实际选股数。统计真实推送票走 `smalltools/_pick_accuracy_real.py`（吃 `smalltools/data/round_tables/*.csv` + APK 订单 + 2008 起历史台账），结论见 `docs/大盘环境与节日统计手册.md §49`：最近 3 个月 366 只 D+5 合格率 34.5%/盈亏比 0.78，2008 全历史 26287 条 D+5 48.8%/1.48。
+- **PC/APK 轮间隔已对齐 10 分钟**：`_daemon_ctl.py` 的 publish 显式传 `--interval 600`，`_publish_candidates.py` CLI 默认 300→600，与 `AutoPickRhythm.DEFAULT_INTERVAL_MS` 及 daemon 时刻表注释一致。`AutoPickRhythm.nextWakeAt()` 唤醒点补齐 09:00/15:00/15:10（对齐 PC `_next_slot_at()`），保留 APK 独有 15:20 afterClose。
+- **maosheng 悬浮设计已移植**：`origin/maosheng` 的 `SsaAlertOverlayService/View` 骨架（授权自检 / 小浮窗 marquee / 展开表格 / 拖拽 / 前台服务 / 退后台才显示）落成 `service/PickAlertOverlay{Service,View}.kt` + `PickAlertStore.kt`；数据改为 PC 主算 `filesDir/push_latest.json` 的 picks/tplan（dev 端无 SSA 体系）。开关与授权按钮在 `SettingsFragment.setupDaemonControls()`，`MainActivity.onStop/onStart` 启停，`PushBundleIngest.ingest()` 成功后调 `render()` 即时重绘（只重绘不下载，避免递归）。
+- **两张大盘图并入黄金**：`_index_market_chart.py` 以 `AutoQuant/data/cache/macro_gold.csv`（COMEX GC，OHLC）为第 6 条序列，`_gold_series()` 按 A 股交易日 ffill 对齐（不缩短窗口）；归一化折线图与同轴真实点位日K蜡烛图都带黄金，量级 1000~4000 美元与指数点位接近故共用一根 Y 轴。缓存 `data/_index_gold.json`。
+- **盘前 pre_pick 空列已修**：根因是 `_daily_intel._save_json_intel()` 只落 5 个字段而候选表要 10 列，且 09:00 空 picks 覆盖 08:00 结果。现落 `PICK_FIELDS` 全字段 + `enrich_picks()` 用 kline_store 兜底 + 同日空池防覆盖；`_publish_candidates._pre_market_pick_table()` 再空池时回退渲染 `push_latest.json` 的 19 列主表。
+- **四类推送演练**：`smalltools/_push_drill.py --push`（盘前/盘中选股/盘中总结/收盘总结），非交易日靠 `PUSH_DEBUG=1` 放行门控，结果落 `data/_stats/push_drill_YYYYMMDD.json`。

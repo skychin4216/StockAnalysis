@@ -811,10 +811,14 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
             ).apply { rightMargin = px(6) }
         }
 
-    /** 圆形 + / −：26dp 视觉圆点，点击事件不变；圆外不撑高工具条。 */
+    /**
+     * 圆形 + / −：2026-11-08 用户口径「圈太大，参考旁边的报告字体缩小」——
+     * 直径 26dp → **20dp**，字号 15f → **12f**（与 [toolBtn] 的「报告」完全同号），
+     * 保证圆点视觉高度≈文字行高，不再顶高工具条。
+     */
     private fun circleToolBtn(glyph: String, desc: String, onClick: () -> Unit): TextView =
         TextView(requireContext()).apply {
-            text = glyph; textSize = 15f
+            text = glyph; textSize = 12f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor("#E65100"))
             gravity = Gravity.CENTER
@@ -829,7 +833,7 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
             setPadding(0, 0, 0, 0)
             isClickable = true
             setOnClickListener { onClick() }
-            layoutParams = LinearLayout.LayoutParams(px(26), px(26)).apply { rightMargin = px(6) }
+            layoutParams = LinearLayout.LayoutParams(px(20), px(20)).apply { rightMargin = px(6) }
         }
 
     /** 账户设置（长按账户名）：改名 + 总资金。替代已删除的「账户管理」页。 */

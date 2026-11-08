@@ -1,0 +1,327 @@
+{
+  "date": "2026-11-05",
+  "plans": {
+    "sh510500": {
+      "base": 6.661,
+      "pred_low": 6.561,
+      "pred_high": 6.74,
+      "amp_pct": 2.69,
+      "up_share": 0.441,
+      "enough": true,
+      "amp_regime": {
+        "grp": "常态",
+        "rel": 1.1,
+        "a20": 2.6,
+        "zone": "中位",
+        "pos60": -19.0,
+        "t_ok": true,
+        "note": "常态+中位：振幅 2.60%（自身常态 1.10 倍）"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-11-04",
+      "buy_tiers": [
+        6.583,
+        6.606,
+        6.628
+      ],
+      "sell_tiers": [
+        6.673,
+        6.695,
+        6.718
+      ],
+      "code": "sh510500",
+      "name": "",
+      "created_at": "2026-11-05 15:28:37",
+      "pos_advice": {
+        "ok": true,
+        "action": "SELL",
+        "sell_pct": 0.7,
+        "keep_pct": 0.3,
+        "action_cn": "减仓",
+        "reasons": [
+          "个股跌破 MA20 且 MA20 下行"
+        ],
+        "line": "⚖ 仓位建议：减仓  卖7成/留3成 ← 个股跌破 MA20 且 MA20 下行",
+        "label": "中线",
+        "mkt5": 1.05,
+        "weak_mkt": false,
+        "price": 6.661,
+        "trend": "下跌",
+        "ma5": 6.4584,
+        "ma10": 6.5792,
+        "ma20": 6.7894000000000005,
+        "ma60": 7.471333333333334,
+        "ma20_slope": -3.9362725677740684,
+        "chg5": -0.16486810551559206,
+        "chg20": -10.85385438972164,
+        "pos60": 0.188,
+        "from_high": -18.738562888861775
+      },
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sz159928": {
+      "base": 0.707,
+      "pred_low": 0.702,
+      "pred_high": 0.716,
+      "amp_pct": 1.85,
+      "up_share": 0.654,
+      "enough": false,
+      "amp_regime": {
+        "grp": "常态",
+        "rel": 1.09,
+        "a20": 1.87,
+        "zone": "高位",
+        "pos60": -0.1,
+        "t_ok": false,
+        "note": "高位+极静：无人问津易阴跌（60日 -5.14%%），做T空间也不足"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-11-05",
+      "buy_tiers": [
+        0.704,
+        0.706,
+        0.707
+      ],
+      "sell_tiers": [
+        0.711,
+        0.712,
+        0.714
+      ],
+      "code": "sz159928",
+      "name": "",
+      "created_at": "2026-11-05 15:29:00",
+      "pos_advice": {
+        "ok": true,
+        "action": "SELL",
+        "sell_pct": 0.7,
+        "keep_pct": 0.3,
+        "action_cn": "减仓",
+        "reasons": [
+          "接近 60 日高位"
+        ],
+        "line": "⚖ 仓位建议：减仓  卖7成/留3成 ← 接近 60 日高位",
+        "label": "中线",
+        "mkt5": 1.05,
+        "weak_mkt": false,
+        "price": 0.707,
+        "trend": "上升",
+        "ma5": 0.6954,
+        "ma10": 0.6789,
+        "ma20": 0.6702,
+        "ma60": 0.6670333333333333,
+        "ma20_slope": 1.7304189435336959,
+        "chg5": 7.121212121212106,
+        "chg20": 8.26952526799387,
+        "pos60": 1.0,
+        "from_high": 0.0
+      },
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sh600036": {
+      "base": 42.54,
+      "pred_low": 42.07,
+      "pred_high": 42.941,
+      "amp_pct": 2.05,
+      "up_share": 0.46,
+      "enough": false,
+      "amp_regime": {
+        "grp": "常态",
+        "rel": 1.44,
+        "a20": 2.08,
+        "zone": "高位",
+        "pos60": -3.3,
+        "t_ok": false,
+        "note": "常态+高位：多为派发/高潮，只做反T高抛不格局（20日 -0.68%/胜率41.1%）"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-11-05",
+      "buy_tiers": [
+        42.179,
+        42.288,
+        42.397
+      ],
+      "sell_tiers": [
+        42.614,
+        42.723,
+        42.832
+      ],
+      "code": "sh600036",
+      "name": "",
+      "created_at": "2026-11-05 15:28:51",
+      "pos_advice": {
+        "ok": true,
+        "action": "SELL",
+        "sell_pct": 0.7,
+        "keep_pct": 0.3,
+        "action_cn": "减仓",
+        "reasons": [
+          "接近 60 日高位"
+        ],
+        "line": "⚖ 仓位建议：减仓  卖7成/留3成 ← 接近 60 日高位",
+        "label": "中线",
+        "mkt5": 1.05,
+        "weak_mkt": false,
+        "price": 42.54,
+        "trend": "震荡",
+        "ma5": 42.9,
+        "ma10": 42.683,
+        "ma20": 42.563,
+        "ma60": 40.94733333333333,
+        "ma20_slope": 1.1514193709376341,
+        "chg5": -0.9315323707498768,
+        "chg20": 1.9899304723087985,
+        "pos60": 0.811,
+        "from_high": -2.3191733639494783
+      },
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sz159915": {
+      "base": 2.584,
+      "pred_low": 2.535,
+      "pred_high": 2.63,
+      "amp_pct": 3.67,
+      "up_share": 0.484,
+      "enough": true,
+      "amp_regime": {
+        "grp": "扩张启动",
+        "rel": 1.19,
+        "a20": 3.39,
+        "zone": "低位",
+        "pos60": -31.4,
+        "t_ok": true,
+        "note": "扩张启动+低位：主力进场概率高，优先做T（20日 +9.05%/胜率62.8%）"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-11-05",
+      "buy_tiers": [
+        2.547,
+        2.559,
+        2.571
+      ],
+      "sell_tiers": [
+        2.594,
+        2.606,
+        2.618
+      ],
+      "code": "sz159915",
+      "name": "",
+      "created_at": "2026-11-05 15:29:19",
+      "pos_advice": {
+        "ok": true,
+        "action": "SELL",
+        "sell_pct": 0.7,
+        "keep_pct": 0.3,
+        "action_cn": "减仓",
+        "reasons": [
+          "个股跌破 MA20 且 MA20 下行"
+        ],
+        "line": "⚖ 仓位建议：减仓  卖7成/留3成 ← 个股跌破 MA20 且 MA20 下行",
+        "label": "中线",
+        "mkt5": 1.05,
+        "weak_mkt": false,
+        "price": 2.584,
+        "trend": "下跌",
+        "ma5": 2.4912,
+        "ma10": 2.5556,
+        "ma20": 2.6943,
+        "ma60": 3.17815,
+        "ma20_slope": -5.908852802514408,
+        "chg5": 1.9329388560157756,
+        "chg20": -15.361939076318375,
+        "pos60": 0.134,
+        "from_high": -31.203407880724164
+      },
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      },
+      "ex_div": {
+        "gap_pct": -2.94,
+        "env": "OSC",
+        "holiday_tight": false,
+        "holiday": ""
+      },
+      "ex_div_note": "⚠️ 今日除权除息(XD)：机械下杀 -2.94%（昨收已被交易所下调，非真跌）—不恐慌止损/反T；做T以高抛低吸摊成本为主（填权率≈43%非稳赚），大盘转强可低吸等填权"
+    },
+    "sz000001": {
+      "base": 11.64,
+      "pred_low": 11.516,
+      "pred_high": 11.781,
+      "amp_pct": 2.28,
+      "up_share": 0.532,
+      "enough": false,
+      "amp_regime": {
+        "grp": "常态",
+        "rel": 1.47,
+        "a20": 2.26,
+        "zone": "高位",
+        "pos60": -2.1,
+        "t_ok": false,
+        "note": "常态+高位：多为派发/高潮，只做反T高抛不格局（20日 -0.68%/胜率41.1%）"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-11-05",
+      "buy_tiers": [
+        11.549,
+        11.582,
+        11.615
+      ],
+      "sell_tiers": [
+        11.682,
+        11.715,
+        11.748
+      ],
+      "code": "sz000001",
+      "name": "",
+      "created_at": "2026-11-05 15:29:11",
+      "pos_advice": {
+        "ok": true,
+        "action": "SELL",
+        "sell_pct": 0.7,
+        "keep_pct": 0.3,
+        "action_cn": "减仓",
+        "reasons": [
+          "接近 60 日高位"
+        ],
+        "line": "⚖ 仓位建议：减仓  卖7成/留3成 ← 接近 60 日高位",
+        "label": "中线",
+        "mkt5": 1.05,
+        "weak_mkt": false,
+        "price": 11.64,
+        "trend": "上升",
+        "ma5": 11.666,
+        "ma10": 11.515,
+        "ma20": 11.5125,
+        "ma60": 11.393583333333334,
+        "ma20_slope": 0.4493499694616432,
+        "chg5": 0.8665511265164794,
+        "chg20": -1.1884550084889534,
+        "pos60": 0.857,
+        "from_high": -1.1884550084889534
+      },
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    }
+  }
+}

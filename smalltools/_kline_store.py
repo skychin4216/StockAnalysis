@@ -180,6 +180,78 @@ def save_store(data: dict) -> None:
         _STORE_MEMO["size"] = -1
 
 
+MAX_DAY_CHG = 0.21   # A 股单日最大 20%（创业/科创），>21% 必属复权/拼接脏点
+
+
+def sanitize_snaps(snaps, max_chg: float = MAX_DAY_CHG):
+    """消费端 K 线消毒：把「不可能是真实单日行情」的跳变根压回前一根收盘。
+
+    2026-11-04 修 bug（对应四相/三态回测的假收益来源）：
+    `kline_store` 有 125 只票的复权段拼接不连续 —— 例：
+      · 山西汾酒 sh600809 2010-11-11 单日 +796%（0.13 → 1.13）
+      · 兖矿能源 sh600188 2021-07-12~14 连续 +41%/+49%/+45%
+      · 中国神华 sh601088 2008-08 连续 -29%/-36%
+    直接喂给回测会产生 ±40%~800% 的假收益，把任何策略的胜率/盈亏比算歪。
+
+    **不改数据文件**（改 240MB 源文件风险太高，另见 `_kline_sanitize.py --fix`），
+    只在消费端：该根 OHLC 全部贴近前一根收盘、changePct 记 0，
+    于是收益率序列不再出现 ±21% 以上的单日跳变（振幅同步归零，避免误判"高振幅"）。
+
+    开关：环境变量 `KLINE_SANITIZE=0` 关闭（返回原对象，零拷贝）。
+    """
+    if not snaps:
+        return snaps
+    if os.environ.get("KLINE_SANITIZE", "1").strip().lower() in ("0", "false", "off", "no"):
+        return snaps
+    out = None
+    prev = None
+    for i, s in enumerate(snaps):
+        try:
+            c = float(s.get("close") or 0)
+        except (TypeError, ValueError):
+            c = 0.0
+        if prev is not None and prev > 0 and c > 0 and abs(c / prev - 1) > max_chg:
+            if out is None:
+                out = [dict(x) for x in snaps[:i]]
+            fixed = dict(s)
+            for k in ("open", "high", "low", "close"):
+                if k in fixed:
+                    fixed[k] = prev
+            fixed["changePct"] = 0.0
+            out.append(fixed)
+            c = prev
+        elif out is not None:
+            out.append(s)
+        if c > 0:
+            prev = c
+    return out if out is not None else snaps
+
+
+def sanitize_report(store: dict, max_chg: float = MAX_DAY_CHG) -> dict:
+    """体检汇总（不修改任何数据）：返回 {dirty, codes: [...]}。"""
+    dirty = []
+    for code, v in store.items():
+        snaps = v.get("snaps") if isinstance(v, dict) else v
+        if not snaps:
+            continue
+        prev, n = None, 0
+        for s in snaps:
+            try:
+                c = float(s.get("close") or 0)
+            except (TypeError, ValueError):
+                c = 0.0
+            if prev is not None and prev > 0 and c > 0 and abs(c / prev - 1) > max_chg:
+                n += 1
+            if c > 0:
+                prev = c
+        if n:
+            dirty.append({"code": code,
+                          "name": (v.get("name") if isinstance(v, dict) else "") or "",
+                          "jumps": n})
+    dirty.sort(key=lambda x: -x["jumps"])
+    return {"dirty": len(dirty), "codes": dirty}
+
+
 if __name__ == "__main__":
     p = store_path()
     print("store_path:", p)
@@ -187,3 +259,5 @@ if __name__ == "__main__":
     if os.path.isfile(p):
         d = load_store()
         print("股票数:", len(d))
+        h = sanitize_report(d)
+        print("脏票数:", h["dirty"], "前5:", h["codes"][:5])

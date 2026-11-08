@@ -988,22 +988,25 @@ def render_pre9_text(snap, verd, picks, slot):
 
 
 def render_pick_table(picks, out_path, title, sec_title="候选标的"):
-    """候选标的 → PNG 表格。失败返回 None。"""
+    """候选标的 → PNG 表格。失败返回 None。
+
+    2026-11-07 用户口径：所有股票表统一按 `_useful_cols.COLS` 19 列展示。
+    这里用 `from_records(extra_to_note=True)` 投影，19 列外的情报字段（形态/
+    市值/5日%/20日%/评分/触发/证伪线等）并进「备注」，不再自造一套 10 列表头。
+    渲染前仍先做字段兜底，避免盘前未开盘时整片「—」。
+    """
     try:
+        picks = enrich_picks(list(picks or []))
         import _table_img as ti
+        import _useful_cols as uc
         os.makedirs(os.path.dirname(out_path), exist_ok=True)
-        header = ["名称", "板块", "现价", "PE", "PB", "市值(亿)", "5日%", "20日%", "距60高%", "形态"]
-        rows = []
-        for p in picks:
-            rows.append([p.get("name", "—"), p.get("board", "—"), _fmt_num(p.get("price")),
-                         _fmt_num(p.get("pe"), 1), _fmt_num(p.get("pb"), 2),
-                         _fmt_num(p.get("mcap"), 0), _fmt_pct(p.get("chg5")),
-                         _fmt_pct(p.get("chg20")), _fmt_pct(p.get("dd60")),
-                         p.get("shape") or "—"])
+        header, rows = uc.from_records(picks, section="盘前情报候选", extra_to_note=True)
         if not rows:
             return None
-        ti.render_multi_table(title, [{"title": sec_title, "header": header, "rows": rows}],
-                              out_path, note="六维过滤：市值40-6000亿 / PB≤3.2 / PE≤45 / 20日涨幅<50% / 非空头 / 距60高>-20%")
+        ti.render_multi_table(
+            title, [{"title": sec_title, "header": header, "rows": rows}],
+            out_path,
+            note="19 列统一展示口径（_useful_cols.COLS）；六维过滤：市值40-6000亿 / PB≤3.2 / PE≤45 / 20日涨幅<50% / 非空头 / 距60高>-20%")
         return out_path
     except Exception as e:  # noqa: BLE001
         print("候选表格渲染失败: %s" % type(e).__name__)
@@ -1062,27 +1065,99 @@ def render_board_table(verd, out_path, title):
 
 
 # ────────────────────────── 落库 + 推送 ──────────────────────────
+# 2026-11-07 修「盘前 pre_pick 大面积空格」：候选表要 10 列，落盘字段必须全留。
+PICK_FIELDS = ("secid", "name", "board", "price", "pct", "pe", "pb", "mcap",
+               "turn", "chg5", "chg20", "dd60", "shape", "score",
+               "logic", "trigger", "falsify", "strength")
+
+
+def enrich_picks(picks):
+    """候选字段兜底：用本地 kline_store 补齐盘前实时行情取不到的量价字段。
+
+    `screen()` 的 quotes()/kline_stats() 在 08:00~09:00 未开盘时常常拿不到价，
+    或候选不在日线池 → PE/PB/市值/5日%/20日%/距60高%/形态 全变「—」。
+    这里只用**当日及之前**的日线（无未来函数）把能算的补上，最多 6 只票，开销可忽略。
+    """
+    import re as _re
+    try:
+        import _kline_store as KS
+        store = KS.load_store()
+    except Exception:
+        store = {}
+    for p in picks or []:
+        code = str(p.get("secid") or "").lower()
+        bare = _re.sub(r"^(sh|sz|bj)", "", code)
+        snaps = []
+        for k in (code, "sh" + bare, "sz" + bare, bare):
+            e = store.get(k)
+            if e and e.get("snaps"):
+                snaps = e["snaps"]
+                break
+        closes = [float(s.get("close") or 0) for s in snaps]
+        closes = [c for c in closes if c > 0]
+        if len(closes) < 21:
+            continue
+        last = closes[-1]
+        if p.get("price") is None:
+            p["price"] = round(last, 2)
+        if p.get("chg5") is None and len(closes) > 5:
+            p["chg5"] = round((last / closes[-6] - 1) * 100, 2)
+        if p.get("chg20") is None and len(closes) > 20:
+            p["chg20"] = round((last / closes[-21] - 1) * 100, 2)
+        if p.get("dd60") is None:
+            hi = max((float(s.get("high") or s.get("close") or 0) for s in snaps[-60:]),
+                     default=0)
+            if hi > 0:
+                p["dd60"] = round((last / hi - 1) * 100, 2)
+        if not p.get("shape"):
+            ma5, ma20 = sum(closes[-5:]) / 5, sum(closes[-20:]) / 20
+            p["shape"] = "多头" if ma5 > ma20 and last > ma5 else (
+                "空头" if last < ma20 else "震荡")
+        if p.get("mcap") in (None, 0, 0.0):
+            p["mcap"] = None   # 无实时市值时留空，不伪造
+    return picks
+
+
 def _save_json_intel(snap, verd, picks, content, slot):
-    """写 _daily_intel.json（供盘中轮正文前导 _intel_lines 展示）。"""
+    """写 _daily_intel.json（盘中正文前导 + 盘前候选表共用）。
+
+    2026-11-07 两处修复：
+      ① 原实现只落 5 个字段，而 `render_pick_table()` 要 10 列 → 7 列必然全「—」；
+         现落 `PICK_FIELDS` 全字段，并在写入前做一次本地日线兜底。
+      ② 09:00 pre9 重算 picks 为空时会覆盖 08:00 pre8 的非空结果 → 候选表整张消失；
+         同一天内「新 picks 空、旧 picks 非空」时保留旧值。
+    """
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
+        out_picks = [{k: p.get(k) for k in PICK_FIELDS}
+                     for p in enrich_picks(list(picks or []))]
+        old = {}
+        try:
+            with open(INTEL_JSON, encoding="utf-8") as f:
+                old = json.load(f) or {}
+        except (OSError, ValueError):
+            old = {}
+        same_day = str(old.get("ts") or "")[:10] == str(snap.get("ts") or "")[:10]
+        if not out_picks and same_day and (old.get("picks") or []):
+            out_picks = old["picks"]
         with open(INTEL_JSON, "w", encoding="utf-8") as f:
             json.dump({"ts": snap.get("ts"), "slot": slot,
                        "boards": [{k: v[k] for k in ("board", "side", "strength", "logic",
                                                      "trigger", "falsify")} for v in verd],
-                       "picks": [{k: p.get(k) for k in
-                                  ("secid", "name", "board", "price", "pct")} for p in picks],
+                       "picks": out_picks,
                        "content": content}, f, ensure_ascii=False, indent=1)
     except OSError as e:
         print("_daily_intel.json 写入失败: %s" % e)
 
 
-def run_slot(slot, dry=False, log=print, prefetched=None):
-    """执行一个情报时段：采集 → 判定 → 选股 → 推送 → 存库。
+def build_slot(slot, log=print, prefetched=None):
+    """构建一个情报时段的全部内容（采集 → 判定 → 选股 → 渲染表格），**不推送、不写库**。
 
     prefetched（2026-09-17）：复用上游已抓数据，透传给 snapshot()。仅 offhour 哨兵用。
+    返回 part = {slot, title, content, images[], snap, verd, picks}：
+      · run_slot() 拿它单发（推送 + 邮件镜像 + 存库）；
+      · 早盘合集拿它并入一封邮件（push_channel.send_mail_digest）。
     """
-    t0 = time.time()
     log("[%s] %s 情报采集…" % (datetime.datetime.now().strftime("%H:%M:%S"), slot))
     snap = snapshot(slot, prefetched=prefetched)
     verd = verdicts(snap)
@@ -1114,6 +1189,20 @@ def run_slot(slot, dry=False, log=print, prefetched=None):
         png_board = render_board_table(verd, os.path.join(TABLE_DIR, "_board_%s.png" % tag), title)
         png_pick = render_pick_table(picks, os.path.join(TABLE_DIR, "_picks_%s.png" % tag), title)
 
+    return dict(slot=slot, title=title, content=content,
+                images=[x for x in (png_board, png_pick) if x],
+                snap=snap, verd=verd, picks=picks)
+
+
+def run_slot(slot, dry=False, log=print, prefetched=None):
+    """执行一个情报时段：build_slot() 构建 → 推送 → 存库。"""
+    t0 = time.time()
+    part = build_slot(slot, log=log, prefetched=prefetched)
+    title, content, images = part["title"], part["content"], part["images"]
+    snap, verd, picks = part["snap"], part["verd"], part["picks"]
+    png_board = images[0] if images else None
+    png_pick = images[-1] if len(images) > 1 else None
+
     pushed = False
     err = ""
     if dry:
@@ -1133,28 +1222,34 @@ def run_slot(slot, dry=False, log=print, prefetched=None):
             err = repr(e)
             log("推送失败：%s" % e)
 
-    # 存库（dry 只渲染不写账本，避免污染复盘「板块判定对错」核对）
     if not dry:
-        try:
-            conn = mdb.get_conn()
-            mdb.save_intel_report(conn, slot=slot, title=title,
-                                  digest="利好%d/利空%d，候选%d只" % (
-                                      sum(1 for v in verd if v["side"] == "利好"),
-                                      sum(1 for v in verd if v["side"] == "利空"), len(picks)),
-                                  macro=snap, sectors=verd, picks=picks,
-                                  news=snap.get("news"), content=content, pushed=pushed)
-            mdb.save_push_record(conn, slot=slot, kind="intel", title=title,
-                                 codes=[p["secid"] for p in picks], ok=pushed, err=err,
-                                 content=content)
-            conn.close()
-        except Exception as e:  # noqa: BLE001
-            log("存库失败：%s" % e)
+        persist_slot(part, pushed=pushed, err=err, log=log)
 
-    _save_json_intel(snap, verd, picks, content, slot)
     log("[%s] %s 完成，候选%d只，推送%s（耗时%.0fs）" % (
         datetime.datetime.now().strftime("%H:%M:%S"), slot, len(picks),
         "成功" if pushed else ("跳过" if dry else "失败"), time.time() - t0))
     return picks
+
+
+def persist_slot(part, pushed=False, err="", log=print):
+    """把 build_slot 的结果落库 + 落 json（合集发送时由调用方在发完后调用一次）。"""
+    slot, title, content = part["slot"], part["title"], part["content"]
+    snap, verd, picks = part["snap"], part["verd"], part["picks"]
+    try:
+        conn = mdb.get_conn()
+        mdb.save_intel_report(conn, slot=slot, title=title,
+                              digest="利好%d/利空%d，候选%d只" % (
+                                  sum(1 for v in verd if v["side"] == "利好"),
+                                  sum(1 for v in verd if v["side"] == "利空"), len(picks)),
+                              macro=snap, sectors=verd, picks=picks,
+                              news=snap.get("news"), content=content, pushed=pushed)
+        mdb.save_push_record(conn, slot=slot, kind="intel", title=title,
+                             codes=[p["secid"] for p in picks], ok=pushed, err=err,
+                             content=content)
+        conn.close()
+    except Exception as e:  # noqa: BLE001
+        log("存库失败：%s" % e)
+    _save_json_intel(snap, verd, picks, content, slot)
 
 
 # ────────────────────────── 15:20 表格化复盘 ──────────────────────────
@@ -1511,6 +1606,10 @@ _REVIEW_TAILS = [
     "💬 每天收盘后的十分钟复盘，胜过盘中盯四个小时的分时图。",
 ]
 _REVIEW_TAIL_LOG = os.path.join(HERE, "_records", "_review_tails.json")
+# 2026-11-06 用户口径：停用「📋 收盘复盘」独立邮件 —— 只保留 15:11「收盘总结」。
+# 复盘表格 / XLSX / 复盘包仍生成落盘并上传 COS，供 APK「📝 复盘」查看；
+# REVIEW_MAIL=1 可临时恢复推送（仅供调试）。
+REVIEW_PUSH_ENABLED = os.environ.get("REVIEW_MAIL", "0") == "1"
 
 
 def _pick_review_tail():
@@ -1586,10 +1685,10 @@ def push_review(dry=False, log=print):
     except Exception as e:  # noqa: BLE001
         log("复盘 XLSX 生成失败：%s" % e)
 
+    # 2026-11-06 用户口径：「· xxx：2 行 / 1 行 / 10 行」这类行数摘要无意义，删掉。
     brief = ["（表格见下方合并长图 / XLSX，两者内容一致）", ""]
     for s in sections:
-        brief.append("· %s：%d 行" % (s.get("title") or "",
-                                     len(s.get("rows") or s.get("body") or [])))
+        brief.append("· %s" % (s.get("title") or ""))
     brief.append("")
     brief.append("口径：a 当日选股与盘中同一构建器（主线DAG / smalltool / ETF全行业扫描 / ETF "
                  "top5 / ETF当日）；b 实仓镜像逐笔建议 + 组合纪律；c 用板块内权重股当日均涨"
@@ -1600,8 +1699,8 @@ def push_review(dry=False, log=print):
     content = "\n".join(brief)
 
     pushed, err = False, ""
-    if dry:
-        log("[dry] 复盘预览：\n%s" % content)
+    if dry or not REVIEW_PUSH_ENABLED:
+        log("[复盘邮件已停用] 只生成表格 / 存库，不推送（REVIEW_MAIL=1 可临时恢复）：\n%s" % content)
     else:
         cfg = load_notify_cfg()
         try:
@@ -1661,7 +1760,7 @@ def push_review(dry=False, log=print):
                                     ("跳过" if dry else "失败")))
     # 2026-09-18：返回推送是否成功（dry 视为成功），守护据此决定是否 mark rhythm——
     # 推送失败不置位，2 分钟后自动重试，避免「标记完成但用户没收到」
-    return bool(pushed) or bool(dry)
+    return bool(pushed) or bool(dry) or (not REVIEW_PUSH_ENABLED)
 
 
 # ────────────────────────────── 入口 ──────────────────────────────

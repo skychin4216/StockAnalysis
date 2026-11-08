@@ -198,7 +198,12 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
                 val ts = c.optLong("_ts", 0L)
                 val data = c.optJSONObject("data")
                 if (ts > 0 && now - ts < ttlHours * 3600_000L && data != null) {
-                    return@withContext decodeDivs(data)
+                    val decoded = decodeDivs(data)
+                    // 2026-11-08 用户报「高息只剩一两只」：缓存可能是上次**部分批次失败**时写的，
+                    // 只覆盖少量票却仍被当成完整缓存复用 → 整页只剩那几只。
+                    // 覆盖率不足一半就视为不完整，走网络重新拉（拉完会覆盖缓存）。
+                    if (decoded.size * 2 >= codes.size) return@withContext decoded
+                    Log.w(TAG, "分红缓存不完整(${decoded.size}/${codes.size})，重新拉取")
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "分红缓存损坏: ${e.message}")
@@ -223,10 +228,23 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
             val qs = params.entries.joinToString("&") {
                 URLEncoder.encode(it.key, "UTF-8") + "=" + URLEncoder.encode(it.value, "UTF-8")
             }
-            val body = httpGet(
+            var body = httpGet(
                 "https://datacenter-web.eastmoney.com/api/data/v1/get?$qs",
                 mapOf("Referer" to "https://data.eastmoney.com/")
-            ) ?: continue
+            )
+            if (body.isNullOrBlank()) {
+                // 2026-11-08：单批失败直接 continue 会让后半池的票「近 4 年无分红记录」→
+                // 命中只剩一两只。这里重试一次（300ms），仍失败才跳过该批。
+                try { Thread.sleep(300) } catch (_: Exception) { }
+                body = httpGet(
+                    "https://datacenter-web.eastmoney.com/api/data/v1/get?$qs",
+                    mapOf("Referer" to "https://data.eastmoney.com/")
+                )
+            }
+            if (body.isNullOrBlank()) {
+                Log.w(TAG, "分红批次失败，跳过 ${chunk.size} 只")
+                continue
+            }
             try {
                 val arr = JSONObject(body).optJSONObject("result")?.optJSONArray("data") ?: continue
                 for (i in 0 until arr.length()) {
@@ -378,7 +396,7 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
     // ── 主扫描 ──
 
     /** 与 PC `scan()` 同口径；返回结构也相同，可直接被 PC 复用/上传 COS。 */
-    suspend fun scan(ctx: Context, capital: Double = 100000.0, top: Int = 20): JSONObject =
+    suspend fun scan(ctx: Context, capital: Double = 100000.0, top: Int = 40): JSONObject =
         withContext(Dispatchers.IO) {
             val items = pool()
             val codes = items.map { it.first }
@@ -394,21 +412,51 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
             // 分红源整体失败时 divs 为空 → 每只票 divYield=0 → 全被 2% 底线筛掉 →
             // 页面显示「0 只命中」，看不出是数据源挂了。这里把失败原因写进 doc，页面明确报错。
             if (divs.isEmpty()) {
+                // 2026-11-08 修「高息页突然没有数据、日期还停在昨天」：
+                // 原来分红源失败就直接用 rows=[] **覆盖**掉上一次成功的文件 —— 雷达页点一次
+                // 「刷新」调本方法，只要分红接口抖一下，整页高息表就被清空（用户看到的 0 只命中）。
+                // 现在：旧文件里有数据就**沿用旧 rows**（标 stale=true + 错误原因），绝不覆盖成空。
+                val oldRows = try {
+                    val f = File(ctx.filesDir, OUT_NAME)
+                    if (f.exists() && f.length() >= 4) {
+                        JSONObject(f.readText()).optJSONArray("rows") ?: JSONArray()
+                    } else JSONArray()
+                } catch (e: Exception) {
+                    JSONArray()
+                }
+                val oldDoc = try {
+                    val f = File(ctx.filesDir, OUT_NAME)
+                    if (f.exists() && f.length() >= 4) JSONObject(f.readText()) else null
+                } catch (e: Exception) {
+                    null
+                }
                 val bad = JSONObject().apply {
                     put("generated_at", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA)
                         .format(Date()))
                     put("capital", capital)
                     put("n_pool", items.size)
-                    put("n_hit", 0)
+                    put("n_hit", oldRows.length())
                     put("skipped_no_bars", 0)
                     put("source", "apk")
                     put("div_source_ok", false)
                     put("div_error", if (divErr.isNotBlank()) divErr
                     else "东财分红接口返回空（RPT_SHAREBONUS_DET）")
-                    put("rows", JSONArray())
+                    if (oldRows.length() > 0) {
+                        // 沿用上一次成功的行，日期也沿用（页面显示「数据 <日期> · 本次刷新失败」）
+                        put("rows", oldRows)
+                        put("stale", true)
+                        put("data_date", oldDoc?.optString("data_date") ?: "")
+                        put("generated_at", oldDoc?.optString("generated_at")
+                            ?: getString("generated_at"))
+                    } else {
+                        put("rows", JSONArray())
+                    }
                 }
                 try {
-                    File(ctx.filesDir, OUT_NAME).writeText(bad.toString())
+                    // 只有在「旧文件也没有可用 rows」时才写盘；有旧数据就不动它
+                    if (oldRows.length() == 0) {
+                        File(ctx.filesDir, OUT_NAME).writeText(bad.toString())
+                    }
                 } catch (e: Exception) {
                     Log.w(TAG, "落盘失败: ${e.message}")
                 }
@@ -526,13 +574,31 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
                 { -(it.optDouble("div_yield", 0.0)) },
                 { -(it.optDouble("score", 0.0)) }
             ))
-            val kept = if (rows.size > top) rows.subList(0, top) else rows
+            // 2026-11-08 用户报「刷新一下就没数据」：本次算出 0 只（行情/日线短暂失败）
+            // **不覆盖**上次成功的 rows，沿用并标 stale —— 表里始终有内容，不至于被一次刷新清空。
+            var kept: List<JSONObject> = if (rows.size > top) rows.subList(0, top) else rows
+            var stale = false
+            var oldDoc: JSONObject? = null
+            if (kept.isEmpty()) {
+                oldDoc = runCatching {
+                    val f = File(ctx.filesDir, OUT_NAME)
+                    if (f.exists() && f.length() >= 4) JSONObject(f.readText()) else null
+                }.getOrNull()
+                val oldRows = oldDoc?.optJSONArray("rows") ?: JSONArray()
+                if (oldRows.length() > 0) {
+                    val tmp = ArrayList<JSONObject>(oldRows.length())
+                    for (i in 0 until oldRows.length()) oldRows.optJSONObject(i)?.let { tmp.add(it) }
+                    kept = tmp
+                    stale = true
+                }
+            }
             val doc = JSONObject().apply {
                 put("generated_at", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA)
                     .format(Date()))
                 put("capital", capital)
                 put("n_pool", items.size)
                 put("n_hit", rows.size)
+                put("stale", stale)
                 put("skipped_no_bars", skippedNoBars)
                 put("div_source_ok", true)
                 // 2026-10-31：诊断计数 —— 池里有多少票「近4年无分红记录」被跳过，
@@ -541,7 +607,8 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
                 put("n_st", stSkipped)
                 put("n_low_yield", lowYieldSkipped)
                 put("n_em_quotes", emQuotes.size)
-                put("data_date", dataDate)
+                put("data_date", if (dataDate.isNotBlank()) dataDate
+                else oldDoc?.optString("data_date") ?: "")
                 put("div_codes", divs.size)
                 put("source", "apk")
                 put("rows", JSONArray().also { a -> kept.forEach { a.put(it) } })

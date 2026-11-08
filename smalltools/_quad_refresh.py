@@ -35,7 +35,7 @@ INDEXES = ["sh000001", "sz399001", "sz399006", "sh000688"]
 PERIODS = [
     ("短线", "short_term_period", "short"),
     ("中线", "mid_term_period", "mid"),
-    ("长线", "long_term_period", "long"),
+    ("长线", "phase_long_oscillation", "long"),
     ("基金", "etf_five_condition", "mid"),
 ]
 

@@ -222,7 +222,20 @@ def limit_up_flag(snaps, code="", name="", asof=None):
 
 def load_cache():
     with open(CACHE, "r", encoding="utf-8") as f:
-        return json.load(f)
+        cache = json.load(f)
+    # 2026-11-04 修 bug：kline_store 有 125 只票的复权段拼接不连续
+    # （汾酒 2010-11-11 单日 +796%、兖矿 2021-07 连续 +41%/+49%…），
+    # 直接拿来算前向收益会出现假收益，把胜率/盈亏比/回归系数全带偏。
+    # 这里统一走消费端消毒（异常根压回前一根收盘），不改 240MB 源文件；
+    # 关掉：KLINE_SANITIZE=0。
+    try:
+        from _kline_store import sanitize_snaps
+        for v in cache.values():
+            if isinstance(v, dict) and v.get("snaps"):
+                v["snaps"] = sanitize_snaps(v["snaps"])
+    except Exception:
+        pass
+    return cache
 
 
 def filter_asof(snaps, asof):

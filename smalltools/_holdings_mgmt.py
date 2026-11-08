@@ -38,6 +38,11 @@ from _holdings_flow_daemon import (  # noqa: E402
 )
 from _dynamic_sell import build_plan as ds_build_plan  # noqa: E402
 from _t_decision import decide  # noqa: E402
+try:
+    import _account_labels as AL
+except ImportError:
+    import importlib
+    AL = importlib.import_module("smalltools._account_labels")
 from _t_range import predict_range, mood_of, apply_mood, tiers, build_plan as tr_build_plan  # noqa: E402
 
 
@@ -386,32 +391,127 @@ def hm_sync(ctx, node, inputs):
     return {"synced": True}
 
 
+def _monitor_groups(msgs):
+    """Group monitor messages by APK holding account (main / quant_auto / IDx)."""
+    import re
+    groups = {}
+    for m in msgs or []:
+        txt = str(m or "")
+        codes = re.findall(r"[0-9]{6}", txt)
+        acc = "_market_"
+        if codes:
+            try:
+                accs = AL.accounts_of_code(codes[0][-6:])
+                acc = accs[0] if accs else "main"
+            except Exception:
+                acc = "main"
+        groups.setdefault(acc, []).append(txt)
+    order = ["main", "quant_auto", "FundQuant"]
+    keys = [k for k in order if k in groups]
+    keys += sorted(k for k in groups if k not in order and k != "_market_")
+    if "_market_" in groups:
+        keys.append("_market_")
+    out = []
+    for k in keys:
+        lab = "\u5927\u76d8/\u677f\u5757" if k == "_market_" else AL.label(k)
+        out.append((lab, groups[k]))
+    return out
+
+
+def _monitor_rows(groups):
+    """2026-11-06：同一账户+同一只票的多条闸消息合并到一行（用户「下面为啥会分开」）。
+
+    例：云南白药同时被 _check_trim_advice 出「🟡 浮亏」、_check_unwind 出「🔓 解套」，
+    旧实现是两行两条纯文本；现在合成一行，多条用换行拼进「监控内容」格。
+    板块级消息（无 6 位代码）保持各自独立行，不误合并。
+    """
+    import re
+    by, order, names = {}, [], {}
+    for lab, ms in groups:
+        for txt in ms:
+            m = re.search(r"([^ (]{2,10})[(]([0-9]{6})[)]", txt)
+            nm = m.group(1) if m else ""
+            cd = m.group(2) if m else ""
+            key = (lab, cd) if cd else (lab, "", txt)
+            if key not in by:
+                by[key] = []
+                order.append(key)
+                names[key] = nm
+            by[key].append(txt)
+    return [[k[0], names[k], k[1], "\n".join(by[k])] for k in order]
+
+
+def _monitor_html(groups):
+    import html as _h
+    e = _h.escape
+    rows = _monitor_rows(groups)
+    total = max(1, len(rows))
+    out = ["<html><body style=\"font-family:Consolas,Microsoft YaHei,sans-serif;font-size:13px\">"]
+    out.append("<h2>Holdings monitor by account</h2><h3>Stats</h3>")
+    for lab, ms in groups:
+        pct = round(len(ms) / total * 100.0, 1)
+        out.append("<div>" + e(lab) + " " + str(len(ms)) + " <div style=\"display:inline-block;height:10px;width:" + str(int(pct * 2)) + "px;background:#FFB74D\"></div> " + str(pct) + chr(37) + "</div>")
+    out.append("<h3>Detail</h3><table border=\"1\" cellspacing=\"0\" cellpadding=\"4\" style=\"border-collapse:collapse\">")
+    out.append("<tr><th>账户</th><th>名称</th><th>代码</th><th>监控内容</th></tr>")
+    for r in rows:
+        out.append("<tr>" + "".join("<td>" + e(str(x)) + "</td>" for x in r) + "</tr>")
+    out.append("</table></body></html>")
+    return "\n".join(out)
+
+
+def _monitor_dump(groups, path):
+    rows = _monitor_rows(groups)
+    doc = {"generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
+           "title": "Holdings monitor", "header": ["账户", "名称", "代码", "监控内容"], "rows": rows}
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False, indent=2)
+    except OSError:
+        pass
+
+
 @up.register("hm_publish")
 def hm_publish(ctx, node, inputs):
-    """推送两路（与历史格式保持一致）：
-      A. 持仓做T定性建议 {asof}（来自 t_trade 步骤的 _TT_LAST 建议）
-      B. 持仓/板块监控 {now}（来自各闸消息汇总）
+    """持仓闭环出口（2026-11-06 用户口径）：**只有一封邮件**。
+
+    旧实现 A（做T定性建议纯文本）+ B（监控纯文本 + 监控 HTML 表格）共发 3 条，
+    且同一只票由两个闸各占一行 → 用户看到「表格下面为啥会分开」。
+    现在 A/B 只写片段，由 `_holdings_daily_mail.push_once()` 按账户 + 按票
+    合并成一张 HTML 表格单封发出；其它两类（做T计划 / 解套）也汇入同一出口。
     """
     asof = ctx.asof or _tt_next_trade_date()
     scale, slabel = _tt_slot_scale()
-    cli = os.path.join(ROOT, "smalltools", "_push_text_cli.py")
-
-    # A. 做T定性建议
     recs = _TT_LAST.get("recommendations") or []
-    if recs:
-        text = _tt_render(recs, asof, slabel)
-        title = "持仓做T定性建议 %s" % asof
-        _push_text(title, text, cli, node, ctx)
+    advice_text = _tt_render(recs, asof, slabel) if recs else ""
+    advice_by = {}
+    for r in recs:
+        if not isinstance(r, dict):
+            continue
+        c6 = str(r.get("code") or r.get("secid") or "")[-6:]
+        if not c6:
+            continue
+        line = str(r.get("advice") or r.get("conclusion") or r.get("summary")
+                   or r.get("text") or "")
+        advice_by.setdefault(c6, {"line": line})
 
-    # B. 持仓/板块监控
     msgs = list(ctx.hm_all_msgs or [])
     if hasattr(ctx, "hm_sector_msgs_deferred") and in_trading_time():
         msgs.extend(ctx.hm_sector_msgs_deferred)
     msgs.extend(ctx.hm_clear_msgs or [])
-    if msgs:
-        now = datetime.datetime.now().strftime("%m-%d %H:%M")
-        title = "持仓/板块监控 %s（%d 条）" % (now, len(msgs))
-        _push_text(title, "\n".join(msgs), cli, node, ctx)
+    try:
+        import _holdings_daily_mail as HDM
+        if advice_text or advice_by:
+            HDM.write_part("advice", {"text": advice_text, "by_code": advice_by})
+        if msgs:
+            _groups = _monitor_groups(msgs)
+            _monitor_dump(_groups, os.path.join(ROOT, "data", "hm_monitor_latest.json"))
+        cfg = ctx.node_configs.get("hm_publish") or {}
+        push_on = str(cfg.get("pushMonitor", node.config.get("pushMonitor", "true"))).lower() != "false"
+        dry = bool(getattr(ctx, "hm_dry", False))
+        if push_on and (msgs or recs):
+            HDM.push_once(tag="持仓监控/定性", dry=dry, log=print)
+    except Exception as _e:
+        print("holdings daily mail failed:", _e)
     return {"monitor_msgs": len(msgs or []), "ttrade_recs": len(recs)}
 
 

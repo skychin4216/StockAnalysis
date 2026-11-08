@@ -1,4 +1,4 @@
-"""缺口做T信号算法(tt_gap)（2026-10-21 整合）。
+"""开盘跳空缺口做T信号算法(tt_gap)（2026-10-21 整合）。
 
 
 
@@ -12,7 +12,7 @@
 
 
 
-缺口做T算法 = C 为核心 + A 轻量反向否决。
+开盘跳空缺口做T算法 = C 为核心 + A 轻量反向否决。
 
 对外只暴露 tt_gap_signal(snaps, prev_close, open_, code=None) -> dict(action, buy_zone, sell_zone, conf, source)。
 

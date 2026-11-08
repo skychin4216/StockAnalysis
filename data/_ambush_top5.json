@@ -1,0 +1,165 @@
+{
+ "generated_at": "2026-11-06 01:46:52",
+ "note": "四路聚合（抄底/ETF持仓/高息/ETF低吸）+ 趋势加分 展示层排序；技术指标为单票工具不参与",
+ "inputs": {
+  "_dip_rebound_pick.json": "10-30 23:05",
+  "dip_universe_cache.json": "11-05 15:34",
+  "_etf_holdings.json": "09-06 03:26",
+  "_dividend_watch.json": "11-05 15:32",
+  "_etf_live_picks.json": ""
+ },
+ "total": 10,
+ "items": [
+  {
+   "code": "sh688521",
+   "name": "芯原股份",
+   "score": 99.0,
+   "price": 98.19,
+   "zone": "96.23~100.15",
+   "reason": "抄底(5日-21.3% 20日-52.7%) · ETF持仓(距60高-50.5% 3只ETF共持)",
+   "sources": [
+    "抄底",
+    "ETF持仓"
+   ],
+   "trend_bonus": 0.0,
+   "trend_label": "",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "sz000858",
+   "name": "五粮液",
+   "score": 85.0,
+   "price": 75.82,
+   "zone": "74.30~77.34",
+   "reason": "高息(股息6.80% 🔴 高位勿追) · 趋势+12(趋势多头)",
+   "sources": [
+    "高息"
+   ],
+   "trend_bonus": 12.0,
+   "trend_label": "趋势多头",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "sz300757",
+   "name": "罗博特科",
+   "score": 83.0,
+   "price": 296.0,
+   "zone": "290.08~301.92",
+   "reason": "抄底(5日-21.1% 20日-44.8% RSI6=9)",
+   "sources": [
+    "抄底"
+   ],
+   "trend_bonus": 0.0,
+   "trend_label": "",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "sz301207",
+   "name": "华兰疫苗",
+   "score": 83.0,
+   "price": 13.95,
+   "zone": "13.67~14.23",
+   "reason": "抄底(5日-22.5% 20日-28.8% 连跌6)",
+   "sources": [
+    "抄底"
+   ],
+   "trend_bonus": 0.0,
+   "trend_label": "",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "sh601318",
+   "name": "中国平安",
+   "score": 81.0,
+   "price": 54.35,
+   "zone": "53.26~55.44",
+   "reason": "高息(股息5.02% ⚪ 等回落) · 趋势+8(均线向上)",
+   "sources": [
+    "高息"
+   ],
+   "trend_bonus": 8.0,
+   "trend_label": "均线向上",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "sz000568",
+   "name": "泸州老窖",
+   "score": 81.0,
+   "price": 81.1,
+   "zone": "79.48~82.72",
+   "reason": "高息(股息7.12% 🔴 高位勿追) · 趋势+8(均线向上)",
+   "sources": [
+    "高息"
+   ],
+   "trend_bonus": 8.0,
+   "trend_label": "均线向上",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "sh600016",
+   "name": "民生银行",
+   "score": 80.0,
+   "price": 3.41,
+   "zone": "3.34~3.48",
+   "reason": "高息(股息5.01% 🟢 埋伏区)",
+   "sources": [
+    "高息"
+   ],
+   "trend_bonus": 0.0,
+   "trend_label": "",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "sz000807",
+   "name": "云铝股份",
+   "score": 80.0,
+   "price": 25.3,
+   "zone": "24.79~25.81",
+   "reason": "高息(股息5.00% 🟡 可小仓)",
+   "sources": [
+    "高息"
+   ],
+   "trend_bonus": 0.0,
+   "trend_label": "",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "sz300765",
+   "name": "石药创新",
+   "score": 78.0,
+   "price": 32.35,
+   "zone": "31.70~33.00",
+   "reason": "抄底(5日-20.5% 20日-25.8%)",
+   "sources": [
+    "抄底"
+   ],
+   "trend_bonus": 0.0,
+   "trend_label": "",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "sh688248",
+   "name": "南网科技",
+   "score": 77.0,
+   "price": 35.88,
+   "zone": "35.16~36.60",
+   "reason": "抄底(5日-19.5% 20日-23.9% RSI6=1)",
+   "sources": [
+    "抄底"
+   ],
+   "trend_bonus": 0.0,
+   "trend_label": "",
+   "limit_n": 0,
+   "limit_hint": ""
+  }
+ ]
+}

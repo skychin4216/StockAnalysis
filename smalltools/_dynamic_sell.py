@@ -79,8 +79,11 @@ def _day_params(period, day, severe, atr=None):
     return stop, tp_lo, tp_hi
 
 
-def _ladder(period, day, stop, tp_lo, tp_hi, severe, last_day):
-    """返回当日价格阶梯（按时间→价格排序的档位列表，不含 qty_frac）。"""
+def _ladder(period, day, stop, tp_lo, tp_hi, severe, last_day, stop_note=None):
+    """返回当日价格阶梯（按时间→价格排序的档位列表，不含 qty_frac）。
+
+    stop_note：止损档的说明覆盖（2026-10-30 §26：贴前低买入时改用「破前低」口径）。
+    """
     if period == "SHORT":
         if severe:
             lad = [
@@ -103,6 +106,9 @@ def _ladder(period, day, stop, tp_lo, tp_hi, severe, last_day):
             ("10:30-14:30", tp_hi, "走强至+%.1f%% 了结1档" % tp_hi),
             ("14:30-15:00", stop, "尾盘硬止损兜底"),
         ]
+    if stop_note and lad:
+        slot0, pct0, _old = lad[0]
+        lad[0] = (slot0, pct0, stop_note)
     if last_day:
         # 第 4 日：收盘强制清仓（5 日容忍到期），覆盖最后一档
         lad[-1] = ("14:30-15:00", 0.0, "5日容忍到期：收盘强制清仓")
@@ -110,7 +116,8 @@ def _ladder(period, day, stop, tp_lo, tp_hi, severe, last_day):
 
 
 def build_plan(entry, period="SHORT", day=0, lots=1,
-               mkt_open_chg=0.0, sector_open_chg=None, bad_news=False, atr=None):
+               mkt_open_chg=0.0, sector_open_chg=None, bad_news=False, atr=None,
+               prev_low=None, bear_rebound=False):
     """核心：生成动态卖出计划。
 
     entry         买入价（计划入场价）
@@ -120,15 +127,33 @@ def build_plan(entry, period="SHORT", day=0, lots=1,
     mkt_open_chg  大盘开盘涨跌%（代理：用上证昨收vs今收；实盘用次日开盘）
     sector_open_chg 板块开盘涨跌%（None=未知，按正常处理）
     bad_news      重大利空（大盘或板块级）标志
+    bear_rebound  True=熊市超跌反弹票，强制「弹了就跑」档（峰值止盈 +0.5~1% + 紧止损 -3%，固定、不用波动率止损）
     返回 dict: {period, day, severe, lots, tiers:[{slot,kind,pct,price,qty_frac,note}]}
     """
+    if bear_rebound:
+        # 2026-11-03 用户口径：熊市超跌反弹票「弹了就跑」——短跌长涨，死拿会被 fwd5 阴跌吞掉，
+        # 必须快进快出（`_bear_rebound_bt`/`_bear_sector_bt`：深跌超跌峰值口径 94%、fwd5 常仍阴跌）。
+        # 固定「峰值止盈 +0.5~1% + 紧止损 -3%」，不用 ATR 波动率止损（确定性优先），不管周期档位。
+        period = "SHORT"
+        atr = None
+        day = 0
     period = PERIOD_MAP.get(period, "SHORT")
     mkt_bad = mkt_open_chg <= MAJOR_BAD_MARKET
     sec_bad = (sector_open_chg is not None) and (sector_open_chg <= MAJOR_BAD_SECTOR)
     severe = bool(bad_news) or (mkt_bad and sec_bad)
     stop, tp_lo, tp_hi = _day_params(period, day, severe, atr)
     last_day = (int(day) >= 4)
-    lad = _ladder(period, day, stop, tp_lo, tp_hi, severe, last_day)
+    # 2026-10-30 §26：贴前低买入的票，收盘跌破前低 -1% 才是真正失效 → 优先于固定百分比止损
+    break_note = None
+    break_stop = None
+    if prev_low and entry and prev_low > 0:
+        pl_pct = round((prev_low * 0.99 / entry - 1) * 100, 2)
+        break_stop = round(prev_low * 0.99, 2)
+        if stop < pl_pct < 0:
+            stop = pl_pct
+            break_note = ("破前低 %.2f（-1%%）止损：§26 实测 58%% 会继续破低，"
+                          "破位后不补仓不摊薄" % prev_low)
+    lad = _ladder(period, day, stop, tp_lo, tp_hi, severe, last_day, stop_note=break_note)
 
     n = max(1, int(lots))
     m = len(lad)
@@ -163,7 +188,9 @@ def build_plan(entry, period="SHORT", day=0, lots=1,
                           "note": "余量收盘强制清仓"})
 
     return {"period": period, "day": int(day), "severe": severe,
-            "lots": n, "entry": round(entry, 2), "tiers": tiers}
+            "lots": n, "entry": round(entry, 2), "tiers": tiers,
+            "prev_low": prev_low, "break_stop": break_stop,
+            "no_add_after_break": bool(break_note)}
 
 
 def _fmt_plan(plan):

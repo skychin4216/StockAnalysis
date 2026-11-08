@@ -1,0 +1,70 @@
+{
+  "generated_at": "2026-11-01",
+  "tool": "smalltools/_phase_factor_bt.py",
+  "purpose": "四相链 C 相「经验因子(exp) + 板块启动系数(launch ±1)」的前向增益对照，用来定 launchSign 方向与 expScale/wLaunch 强度",
+  "forward_ret": "锚点次日开盘 -> 第 5/10/20 个交易日收盘",
+  "coverage": {
+    "industry_map": "98.3% (702/714，_phase_core._industry_ext)",
+    "note": "覆盖率 30.8% 时代的结论已废弃；当时板块系数只落到三成候选，等于随机扰动"
+  },
+  "run_short_81anchors": {
+    "args": "--types 短线 --sample 1 --k 1,2,3",
+    "anchors": 81,
+    "paired_n": 63,
+    "label_dist": {"中线": 60, "跌透": 3, "强势": 18},
+    "board_stat": {"boards": 236, "launched": 152,
+                   "states": {"分化": 45, "共振": 119, "衰竭": 59, "萌芽": 13}},
+    "hard_hits": 2,
+    "k": {
+      "1": {
+        "avg20": {"tech": -1.06, "exp": -0.01, "launch": -0.46, "launchI": -1.90,
+                  "both": 1.25, "bothI": -0.57},
+        "paired_20d": {"exp": [1.04, 0.50], "launch": [0.60, 0.76],
+                       "launchI": [-0.85, -1.04], "both": [2.31, 0.96], "bothI": [0.49, 0.25]}
+      },
+      "2": {
+        "avg20": {"tech": 0.86, "exp": 1.08, "launch": 1.72, "launchI": 1.23,
+                  "both": 0.98, "bothI": 1.48},
+        "paired_20d": {"exp": [0.20, 0.26], "launch": [0.80, 1.24],
+                       "launchI": [0.34, 0.52], "both": [0.11, 0.14], "bothI": [0.58, 0.66]}
+      },
+      "3": {
+        "avg20": {"tech": 1.53, "exp": 0.47, "launch": 1.94, "launchI": 1.19,
+                  "both": 0.58, "bothI": 0.80},
+        "paired_20d": {"exp": [-0.94, -1.81], "launch": [0.37, 0.97],
+                       "launchI": [-0.30, -0.64], "both": [-0.85, -1.55], "bothI": [-0.65, -1.22]}
+      }
+    }
+  },
+  "run_three_period_sample2": {
+    "args": "--types 短线,中线,长线 --sample 2 --k 1,2,3",
+    "anchors": 41,
+    "paired_n": {"短线": 33, "中线": 16, "长线": 35},
+    "launch_paired_20d": {
+      "短线": {"1": [1.74, 1.13], "2": [0.19, 0.66], "3": [-0.41, -0.78]},
+      "中线": {"1": [1.52, 1.00], "2": [0.00, 0.00], "3": [0.00, 0.00]},
+      "长线": {"1": [-0.83, -1.01], "2": [0.43, 1.57], "3": [0.00, 0.00]}
+    },
+    "launchI_paired_20d": {
+      "短线": {"1": [0.77, 0.93], "2": [-0.47, -0.55], "3": [-0.06, -0.17]},
+      "中线": {"1": [2.22, 1.00], "2": [0.00, 0.00], "3": [0.00, 0.00]},
+      "长线": {"1": [-0.89, -0.76], "2": [0.03, 0.12], "3": [-0.57, -1.48]}
+    },
+    "note": "配对差记为 [pp, t]。中/长线多数为 0 是因为候选板块未进 maxBoards=12 快照，系数恒 1.0，不是无效应"
+  },
+  "conclusion": {
+    "launchSign": "+1 全周期（81 锚点三个 k 上 +1 均优于 -1；无任何周期支持 -1）",
+    "wLaunch": {"short": 0.5, "mid": 1.0, "long": 1.0},
+    "expScale": {"short": 0.5, "mid": 1.0, "long": 1.0},
+    "why_short_exp_half": "全权重在 k=3 配对差 -0.94pp (t=-1.81)，显著为负 -> 只弱化强度",
+    "why_launch_not_dropped": "|t|<1.3 但方向一致；板块层只作 0.90~1.12 排序微调，不硬筛",
+    "single_source_of_truth": "smalltools/_phase_core.PERIOD_DEF"
+  },
+  "superseded": {
+    "claim": "launch sign 要取 -1（+1 全部 -2pp、0% 锚点跑赢）",
+    "reason": "在行业映射覆盖率仅 30.8% 时测出，板块系数只落到三成候选，属样本偏置假结论",
+    "where_fixed": ["smalltools/_sector_launch.py board_coef docstring",
+                    "smalltools/_phase_core.py PERIOD_DEF 注释",
+                    "docs/大盘环境与节日统计手册.md §30 复核定案"]
+  }
+}

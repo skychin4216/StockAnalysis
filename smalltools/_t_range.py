@@ -411,6 +411,77 @@ def regime_shift_pct(down_streak, up_streak):
     return max(-0.6, min(0.30, s))
 
 
+def live_levels(plan, price, label="", prev_close=None, now_open=None):
+    """**当日盘面修正**（2026-10-31 用户需求：次日计划不能照搬，要结合当时盘面）。
+
+    思路：T-1 的计划只是「昨日收盘视角的区间」。真到 T 日盘中，价格已经动了，
+    必须用**实时价 + 当日缺口 + 大盘三态**重算档位，否则会出现「价格已跌破昨日低吸档
+    还在等更低」「日内已冲高却仍按昨日高抛档等」的错配。
+
+    参数
+      plan        : build_plan 的产物（含 base/amp_pct/pred_low/pred_high/up_share）
+      price       : 实时价
+      label       : 大盘三态（跌透/中线/强势），决定低吸/高抛的偏置
+      prev_close  : 昨收（可选，用于算当日缺口）
+      now_open    : 今开（可选，优先于 prev_close 算缺口）
+
+    返回 {"low","high","amp_pct","bias","gap_pct","label"}，价格 3 位小数。
+    """
+    try:
+        price = float(price)
+    except (TypeError, ValueError):
+        return None
+    if price <= 0:
+        return None
+    amp = float(plan.get("amp_pct") or 0.0)
+    if amp <= 0:
+        return None
+    # 三态偏置：跌透 → 更愿意在下方接（低吸档更宽）、高抛别指望太高；
+    #           强势 → 反过来（高抛档更宽、低吸别追）。
+    k_low, k_high = {"跌透": (0.55, 0.38), "强势": (0.38, 0.55)}.get(label, (0.46, 0.46))
+    gap = 0.0
+    ref = None
+    try:
+        if now_open:
+            ref = float(now_open)
+        elif prev_close:
+            ref = float(prev_close)
+    except (TypeError, ValueError):
+        ref = None
+    if ref and ref > 0:
+        gap = (price / ref - 1.0) * 100.0
+        g = max(-3.0, min(3.0, gap)) / 100.0
+        # 低开 → 低吸更难（下移）、高抛更难（下移）；高开反之
+        k_low *= (1 + 0.35 * g)
+        k_high *= (1 - 0.35 * g)
+    low = price * (1 - amp * k_low / 100.0)
+    high = price * (1 + amp * k_high / 100.0)
+    # 用 T-1 区间做护栏：修正不得偏离昨日计划 ±3%（防日内跑飞/数据毛刺）。
+    # ⚠ 护栏只在「仍在现价正确一侧」时生效 —— 否则会出现 low > price 的荒诞档位
+    #   （首次实测 002837 现价 37.80 而修正低吸 38.40，等于让用户「往下买更贵」）。
+    pl, ph = plan.get("pred_low"), plan.get("pred_high")
+    try:
+        if pl:
+            _floor = float(pl) * 0.97
+            if _floor < price:
+                low = max(low, _floor)
+        if ph:
+            _cap = float(ph) * 1.03
+            if _cap > price:
+                high = min(high, _cap)
+    except (TypeError, ValueError):
+        pass
+    if low >= price:
+        low = price * (1 - max(0.3, amp * 0.2) / 100.0)
+    if high <= price:
+        high = price * (1 + max(0.3, amp * 0.2) / 100.0)
+    if high <= low:
+        return None
+    return {"low": round(low, 3), "high": round(high, 3),
+            "amp_pct": round(amp, 2), "gap_pct": round(gap, 2), "label": label,
+            "bias_low": round(k_low, 2), "bias_high": round(k_high, 2)}
+
+
 def tiers(rng, n=3):
     """把范围切成低吸档/高抛档（做T挂单参考）。
 
@@ -485,6 +556,24 @@ def build_plan(code, lookback=20, market_shift=None):
     plan["code"] = full_code(code)
     plan["name"] = (snaps[-1].get("name") if snaps else "") or ""
     plan["created_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    # 仓位建议（2026-11-02 用户需求）：高位大胆多卖、下跌趋势不长期持有、确定上涨少卖防踏空。
+    # T-1 收盘态用「大盘连跌/连涨天数」近似三态（不额外加载指数库）。
+    try:
+        import _t_position as TP
+        _dn = int((ms or {}).get("down_streak") or 0)
+        _up = int((ms or {}).get("up_streak") or 0)
+        _label = "跌透" if _dn >= 4 else ("强势" if _up >= 6 else "中线")
+        _bench = []
+        try:                              # 优先用大盘三态（与选股 push 同一口径）
+            import _market_env as _ME
+            _bench = snaps_of("sh000001")
+            _label = _ME.state3(_bench).get("label") or _label
+        except Exception:
+            pass
+        plan["pos_advice"] = TP.advice(snaps, price=plan.get("base"), label=_label,
+                                       bench=_bench)
+    except Exception as e:  # noqa: BLE001
+        plan["pos_advice"] = {"ok": False, "reason": "%s: %s" % (type(e).__name__, e)}
     if ms and ms.get("ok"):
         plan["regime"] = {"down_streak": ms["down_streak"], "up_streak": ms["up_streak"], "label": ms["label"]}
         if ms["down_streak"] >= 6:

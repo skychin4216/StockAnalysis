@@ -24,7 +24,7 @@ USECASE_DIR = os.path.join(ROOT, "app", "src", "main", "assets", "usecases")
 PERIOD_USECASE = {
     "short": "short_term_period",
     "mid": "mid_term_period",
-    "long": "long_term_period",
+    "long": "phase_long_oscillation",
     "fund": "etf_five_condition",
 }
 

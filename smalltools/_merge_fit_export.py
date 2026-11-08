@@ -141,6 +141,9 @@ def main():
         "select_params": base.get("select_params") or {},
         "seasonality": base.get("seasonality") or {},
         "rank_factors": base.get("rank_factors") or {},
+        # 2026-11-06：指标页拟合参数不能被 APK 导出合并冲掉
+        "tech_signal_weights": base.get("tech_signal_weights") or {},
+        "tech_extras": base.get("tech_extras") or {},
         "sell_rules": merged_rules,
         "meta": {
             "fitted_months": base.get("meta", {}).get("fitted_months", 36),

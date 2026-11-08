@@ -306,6 +306,77 @@ def control_bar(only_main: bool = True, date_text: str = "",
     return row, sw, date_lbl, btn
 
 
+def radar_top_bar(p: Palette = DARK, date_text: str = "", only_main: bool = True,
+                   pos120: bool = False, search_submit=None, search_text_cb=None,
+                   refresh_cb=None):
+    """雷达子页第一行（APK §9 统一模板）：时间(日期) | 仅主板 | pos120 | 搜索 | 刷新。
+
+    返回 (container, date_label, only_main_cb, pos120_cb, search_row, search_et,
+           search_toggle, refresh_btn) —— 业务侧用回调接自己的过滤/刷新逻辑。
+    pos120 打开 = 只保留 pos120<0.5（剔除高位票）。搜索行默认隐藏，点「搜索」toggle。
+    """
+    import datetime
+    container = QWidget()
+    v = QVBoxLayout(container)
+    v.setContentsMargins(0, 0,0, 0)
+    v.setSpacing(4)
+
+    r1 = QWidget()
+    h = QHBoxLayout(r1)
+    h.setContentsMargins(0, 0, 0, 0)
+    date = QLabel(date_text or datetime.date.today().isoformat())
+    date.setStyleSheet("font-size:11px; color:%s; padding-right:8px;" % p.subText)
+    h.addWidget(date)
+    om = QCheckBox("仅主板")
+    om.setChecked(only_main)
+    om.setStyleSheet("font-size:11px; color:%s;" % p.subText)
+    h.addWidget(om)
+    p120 = QCheckBox("pos120")
+    p120.setChecked(pos120)
+    p120.setToolTip("只保留 pos120 < 0.5（剔除高位票）")
+    p120.setStyleSheet("font-size:11px; color:%s;" % p.subText)
+    h.addWidget(p120)
+    h.addStretch(1)
+    sr, et = search_bar(p=p, submit_cb=search_submit, text_cb=search_text_cb)
+    sr.setVisible(False)
+    search_toggle = QLabel("搜索")
+    search_toggle.setStyleSheet("font-size:11px; color:%s; padding:2px 8px;" % p.accent)
+    search_toggle.setCursor(Qt.PointingHandCursor)
+    search_toggle.mousePressEvent = lambda _e: sr.setVisible(not sr.isVisible())
+    h.addWidget(search_toggle)
+    refresh = button("刷新", "#1565C0", p=p)
+    if refresh_cb:
+        refresh.clicked.connect(refresh_cb)
+    h.addWidget(refresh)
+    v.addWidget(r1)
+    v.addWidget(sr)
+    return container, date, om, p120, sr, et, search_toggle, refresh
+
+
+def radar_tab_row(p: Palette = DARK, toggles=None, extras=None):
+    """雷达子页第二行（APK §9 统一模板）：持仓成分 | 可以埋伏 (+ 页专属 extras)。
+
+    toggles: list[(label, checked, slot)]；extras: list[QWidget]。
+    返回 (row_widget, {label: QCheckBox})，业务侧可后续读取状态。
+    """
+    row = QWidget()
+    h = QHBoxLayout(row)
+    h.setContentsMargins(0, 0,0, 4)
+    boxes = {}
+    for label, checked, slot in (toggles or []):
+        cb = QCheckBox(label)
+        cb.setChecked(checked)
+        cb.setStyleSheet("font-size:11px; color:%s;" % p.subText)
+        if slot:
+            cb.stateChanged.connect(slot)
+        h.addWidget(cb)
+        boxes[label] = cb
+    h.addStretch(1)
+    for w in (extras or []):
+        h.addWidget(w)
+    return row, boxes
+
+
 def search_bar(p: Palette = DARK, submit_cb=None, text_cb=None,
                label: str = "输入股票代码/名称") -> (QWidget, QLineEdit):
     """统一搜索行：标签 + 输入框 + 🔍 按钮（默认隐藏，业务侧 toggle 显隐）。"""

@@ -18,6 +18,7 @@ from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem,
     QPushButton, QHeaderView, QCheckBox, QMessageBox, QApplication, QLabel
 )
+from autoquant.gui.gui_kit import DARK, radar_top_bar, radar_tab_row
 
 
 class _DipScanWorker(QThread):
@@ -88,17 +89,20 @@ class DipTab(QWidget):
 
     def _init_ui(self):
         root = QVBoxLayout(self)
-
-        top = QHBoxLayout()
-        self.btn_refresh = QPushButton("⟳ 刷新")
-        self.btn_refresh.setFixedWidth(90)
-        self.btn_refresh.clicked.connect(self.refresh)
-        top.addWidget(self.btn_refresh)
-        self.chk_usecase = QCheckBox("含 ETF低吸/埋伏 来源标记（联网，较慢）")
-        top.addWidget(self.chk_usecase)
-        top.addStretch()
-        top.addWidget(QLabel("扫描池 = ETF持仓 ∪ 近一年成交额Top300；短线反弹·持≤3日"))
-        root.addLayout(top)
+        # 第一行（APK §9 雷达统一模板）：时间 | 仅主板 | pos120 | 搜索 | 刷新
+        (bar, self.date_lbl, self.om_cb, self.p120_cb, self.search_row,
+         self.search_et, _, self.refresh_btn) = radar_top_bar(
+            p=DARK, refresh_cb=self.refresh,
+            search_submit=self._on_search, search_text_cb=self._on_search)
+        root.addWidget(bar)
+        # 第二行（APK §9）：持仓成分 | 可以埋伏
+        row2, self.toggles = radar_tab_row(
+            p=DARK,
+            toggles=[("持仓成分", False, self._on_filter_change),
+                     ("可以埋伏", False, self._on_filter_change)])
+        root.addWidget(row2)
+        self.om_cb.stateChanged.connect(self._on_filter_change)
+        self.p120_cb.stateChanged.connect(self._on_filter_change)
 
         # 大盘定档 / 情绪分 / 抄底口径（与 APK MarketSupport.dipConfirm 同口径）
         self.market_label = QLabel("大盘定档：计算中…")
@@ -120,29 +124,74 @@ class DipTab(QWidget):
         self.table.itemDoubleClicked.connect(self._on_double_click)
         root.addWidget(self.table)
 
+        self._last_rows = []
+        self._query = ""
+
     def refresh(self):
         """扫描放后台线程（2026-10-29）：联网扫全池要 10~20s，主线程做会把窗口卡死。"""
         if self._worker is not None and self._worker.isRunning():
             return
-        self.btn_refresh.setEnabled(False)
-        self.btn_refresh.setText("⟳ 扫描中…")
-        w = _DipScanWorker(self.chk_usecase.isChecked(), self)
+        self.refresh_btn.setEnabled(False)
+        self.refresh_btn.setText("扫描中…")
+        # 始终带全来源（含 ETF低吸/埋伏），是否过滤由「可以埋伏」开关决定
+        w = _DipScanWorker(True, self)
         w.done.connect(self._on_scan_done)
         self._worker = w
         w.start()
 
     def _on_scan_done(self, result):
-        self.btn_refresh.setEnabled(True)
-        self.btn_refresh.setText("⟳ 刷新")
+        self.refresh_btn.setEnabled(True)
+        self.refresh_btn.setText("刷新")
         if isinstance(result, Exception):
             # 2026-10-26：启动自动扫描失败不弹窗，悬浮提示原因
-            self.btn_refresh.setToolTip("扫描失败: %s" % str(result)[-300:])
+            self.refresh_btn.setToolTip("扫描失败: %s" % str(result)[-300:])
             self.setToolTip("扫描失败: %s" % str(result)[-300:])
             rows = []
         else:
             rows = result or []
+        self._last_rows = rows
         self._refresh_market_label()
         self._fill(rows)
+
+    def _on_search(self, q=None):
+        self._query = (q or "").strip().lower()
+        self._on_filter_change()
+
+    def _on_filter_change(self, *_a):
+        if self._last_rows is not None:
+            self._fill(self._last_rows)
+
+    def _holdings_codes(self):
+        try:
+            import json
+            p = os.path.normpath(os.path.join(_HERE, "..", "..", "..", "data", "_holdings.json"))
+            if os.path.exists(p):
+                with open(p, encoding="utf-8") as f:
+                    d = json.load(f)
+                return set(str(r.get("code", "")) for r in d if isinstance(r, dict))
+        except Exception:  # noqa: BLE001
+            pass
+        return set()
+
+    def _filter(self, rows):
+        q = self._query
+        holdings = self._holdings_codes() if self.toggles["持仓成分"].isChecked() else set()
+        out = []
+        for r in rows:
+            if self.om_cb.isChecked() and not r.get("main", True):
+                continue
+            if self.p120_cb.isChecked():
+                pv = r.get("pos120")
+                if pv is None or not (pv < 0.5):
+                    continue
+            if self.toggles["持仓成分"].isChecked() and str(r.get("code", "")) not in holdings:
+                continue
+            if self.toggles["可以埋伏"].isChecked() and "埋伏" not in ("+".join(r.get("sources") or [])):
+                continue
+            if q and q not in ((r.get("name", "") + r.get("code", "")).lower()):
+                continue
+            out.append(r)
+        return out
 
     def _refresh_market_label(self):
         """顶部显示大盘定档 / 情绪分 / 抄底口径（与 APK MarketSupport.dipConfirm 同口径）。"""
@@ -155,9 +204,10 @@ class DipTab(QWidget):
             self.market_label.setText("大盘定档：—（%s）" % e)
 
     def _fill(self, rows):
+        rows = self._filter(rows)
         self.table.setRowCount(len(rows))
         for i, r in enumerate(rows):
-            etf = ("✅" + "·".join(r["etf_funds"])) if r["etf_funds"] else "❌无"
+            etf = ("有ETF持有:" + "·".join(r["etf_funds"])) if r["etf_funds"] else "无ETF持有"
             confirm = r.get("confirm", "—")
             vals = [
                 "+".join(r["sources"]),

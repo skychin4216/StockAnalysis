@@ -16,6 +16,13 @@ description: StockAnalysis 算法源码与双端同步架构（选股/做T/解�
 两份文档是「已落地 vs 仅方案」的唯一事实源，不要凭记忆答成"已实现"。
 配套 skill：`vnpy-qlib-algo`。
 
+## 要找 maosheng 分支的代码？
+
+**先加载 skill `maosheng-branch-map`**（`.codebuddy/skills/maosheng-branch-map/SKILL.md`）。
+要点：本地 `maosheng` 是 2026-09-21 旧快照，**最新代码在 `origin/maosheng`**，
+只读用 `git show/git grep origin/maosheng`，禁止 checkout（会污染 dev 工作区）。
+SSA / 三层做T / 情景风控 / 相空间 / ARMA / VCP 全部只在 maosheng，dev 只有精简版 `smalltools/_ssa.py`。
+
 ## 单一事实源（务必遵守）
 
 | 端 | 角色 | 算法来源 |
@@ -37,6 +44,29 @@ description: StockAnalysis 算法源码与双端同步架构（选股/做T/解�
   ① **Python 端** = `smalltools/` 模块（exe 自动共用，无需改 exe 逻辑）
   ② **Kotlin 端** = APK 镜像实现（保持参数、公式、列结构、口径与 PC 一致）
   ③ **exe 打包** = `AutoQuant/build_exe.bat` 必须 `--add-data` 打包 `smalltools/`（含 usecases），且 `--hidden-import` 所有被 GUI import 的模块，否则 frozen 态 import 失败（`ModuleNotFoundError`）。
+
+## 四相选股链：两端共用同一份 5 层 XML（2026-11-01）
+
+`assets/usecases/phase_a_prior / phase_b_screen / phase_c_score / phase_d_veto / phase_e_exec`
++ 10 个 `phase_*_usecase.xml` 是**两端共用**的（PC 与 APK 读同一份 assets）。
+
+| 位置 | PC（单一事实源） | APK（镜像） |
+|---|---|---|
+| 节点实现 | `usecase_pipeline.py` 的 `_register_phase_nodes()` → `smalltools/_phase_core.py` | `topology/nodes/PhaseNodes.kt`（4 个 Node 类） |
+| 算法 | `_phase_core` / `_phase_factors` / `_sector_launch` / `_gsp_diffusion` / `_market_env.state3` | `topology/nodes/PhaseAlgo.kt`（一比一镜像） |
+| 板块扩散 | `_gsp_diffusion.board_features` | `strategy/gsp/SectorResonanceEngine.analyze`（同源） |
+| 周期档位 | `_phase_core.PERIOD_TUNE` / `PERIOD_DEF` | `PhaseAlgo.PERIOD_TUNE` / `PERIOD_DEF` |
+
+**改算法顺序**：先改 `smalltools/` 并跑 `_phase_factor_bt.py` / `_bt_2020.py` 验证 → 再改 `PhaseAlgo.kt`
+→ `gradlew :app:compileDebugKotlin`。APK 没有回测能力，反着改必然两端分叉。
+
+⚠ **两端都不能"想当然"的三点**：
+1. **层 XML 里不要写周期参数**（minBars/maxDrop20/c1MaxOut/chasePos/expScale/wLaunch/launchSign），
+   写了就永远用 XML 值、`PERIOD_TUNE` 档位失效。要改就写进 usecase 的 `<config>`。
+2. **`launchSign` 三周期统一 +1**，强度只调 `wLaunch`。历史上"sign 取 −1"的结论产自行业映射覆盖率
+   仅 30.8% 的时期，已翻案（见 `docs/大盘环境与节日统计手册.md` §30 复核定案）。
+3. **E 相 `n_orders` 是根节点**（5 层是 5 条独立 pipeline），必须靠 `sourceNode="n_veto"` 从
+   stageOutputs 取上游 —— APK 的 `GenerateOrdersNode` 已为此新增 `sourceNode` / `orderTypeExplicit`。
 
 ## 开发流程（用户 2026-10-14 明确约定）
 

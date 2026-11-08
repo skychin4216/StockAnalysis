@@ -133,6 +133,13 @@ def push_wechat(images: List[str], text: str, max_imgs: int = 6, codes=None) -> 
         except Exception as e:                       # noqa: BLE001
             print("  选股清单构建失败（仍按纯文本推送）:", e)
             payload = None
+    # 2026-11-07 用户口径：远程中继每推一次精选，push_latest.json 先即时刷新并上传 COS，
+    # APK 3 秒轮询收到 candidates 后下载同一份 19 列主表 → 立即写入「持仓 → pc 精选」。
+    try:
+        import _push_bundle as PB                    # noqa: PLC0415
+        PB.publish_push_bundle("remote_candidates", codes=codes or {})
+    except Exception as e:                           # noqa: BLE001
+        print("  push_latest 即时刷新失败（仍继续中继）:", e)
     try:
         PC2.push("当日选股（子编码下单）", text, cfg,
                  kind="candidates", payload=payload)

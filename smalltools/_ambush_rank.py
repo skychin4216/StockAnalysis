@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""📡 雷达 TOP5 —— 多路聚合打分（2026-11-05）
+"""📡 雷达 TOP10 —— 多路聚合打分（2026-11-05）
 
 对齐 APK「策略 → 📡 雷达」页（`AmbushFragment`，`buildTop5View()` 读 `filesDir/ambush_top5.json`）：
 把已经落盘的几路结果 —— **抄底 / ETF 持仓低位 / 高息 / ETF 低吸** —— 去重合并、统一打分、取前 5，
@@ -53,24 +53,71 @@ def _bare(code):
     return c[-6:] if len(c) > 6 else c
 
 
-def _price_map():
-    """ETF 持仓那一路没有现价，用 kline_store 最新收盘兜底（有 pickle 缓存，秒级）。"""
+def _store_maps():
+    """从 kline_store 一次性取「现价」与「趋势加分」（有 pickle 缓存，秒级；只读一次避免重复解析）。
+
+    返回 (prices, trends)：prices[bare] = 最新收盘；trends[bare] = (bonus, label)。
+    """
+    prices, trends = {}, {}
     try:
         sys.path.insert(0, HERE)
         import _kline_store  # type: ignore
 
         store = _kline_store.load_store() or {}
-        out = {}
         for k, v in store.items():
-            rows = (v or {}).get("rows") or (v or {}).get("bars") or []
-            if rows:
-                try:
-                    out[_bare(k)] = float(rows[-1].get("close"))
-                except Exception:  # noqa: BLE001
-                    pass
-        return out
+            # ⚠ 2026-11-05 修：kline_store 的 K 线键是 **snaps**（不是 rows/bars）。
+            # 原来只认 rows/bars → 这里永远取不到数据，ETF持仓那一路的「现价兜底」一直是空的。
+            rows = (v or {}).get("snaps") or (v or {}).get("rows") or (v or {}).get("bars") or []
+            if not rows:
+                continue
+            bare = _bare(k)
+            try:
+                prices[bare] = float(rows[-1].get("close"))
+            except Exception:  # noqa: BLE001
+                pass
+            t = _trend_of(rows)
+            if t[0] > 0:
+                trends[bare] = t
     except Exception:  # noqa: BLE001
-        return {}
+        return {}, {}
+    return prices, trends
+
+
+def _price_map():
+    """兼容旧调用：只要现价。"""
+    return _store_maps()[0]
+
+
+def _ma(xs, n):
+    return sum(xs[-n:]) / n if len(xs) >= n else None
+
+
+def _trend_of(bars):
+    """#5 雷达加分（2026-11-05）：均线多头 / 趋势向上 → (bonus, label)。
+
+    **只加分不扣分**，且只作用于雷达排序（展示层），不参与任何选股 DAG。
+    阈值刻意保守：均线没走顺就是 0 分，避免把刚破位的票排上来。
+    """
+    try:
+        closes = [float(b.get("close")) for b in bars if b.get("close") is not None]
+    except Exception:  # noqa: BLE001
+        return 0.0, ""
+    if len(closes) < 65:
+        return 0.0, ""
+    ma5, ma10 = _ma(closes, 5), _ma(closes, 10)
+    ma20, ma60 = _ma(closes, 20), _ma(closes, 60)
+    if None in (ma5, ma10, ma20, ma60):
+        return 0.0, ""
+    prev20 = _ma(closes[:-5], 20)          # 5 日前的 MA20，用来判断斜率方向
+    up20 = (prev20 is not None) and (ma20 > prev20)
+    c = closes[-1]
+    if ma5 > ma10 > ma20 > ma60 and up20:
+        return 12.0, "趋势多头"
+    if ma5 > ma20 and up20:
+        return 8.0, "均线向上"
+    if c > ma20 and up20:
+        return 5.0, "站上MA20"
+    return 0.0, ""
 
 
 def collect():
@@ -150,38 +197,75 @@ def collect():
 
 
 def score_of(row):
-    """打分（可解释，改这里就是改权重，不影响任何选股链）。"""
-    score = 50.0 + sum(h[2] for h in row["hits"])
+    """打分（可解释，改这里就是改权重，不影响任何选股链）。
+
+    #5（2026-11-05）：新增**趋势加分** `row["trend_bonus"]`（均线多头 12 / 均线向上 8 / 站上MA20 5），
+    只加分不扣分；仍然只影响雷达排序，不进选股 DAG。
+    """
+    score = 50.0 + sum(h[2] for h in row["hits"]) + _f(row.get("trend_bonus"))
     extra = len(row["sources"]) - 1           # 多路共振
     if extra > 0:
         score += 8.0 * extra
     return min(score, 99.0)
 
 
-def rank(top=5):
+def rank(top=10):
     pool = collect()
-    prices = _price_map()
+    prices, trends = _store_maps()
     rows = []
     for k, r in pool.items():
         price = r["price"] or prices.get(k)
+        t_bonus, t_label = trends.get(k, (0.0, ""))
+        r["trend_bonus"] = t_bonus
+        reason = " · ".join("%s(%s)" % (src, why) for src, why, _b in r["hits"])
+        if t_label:
+            reason += " · 趋势+%d(%s)" % (int(t_bonus), t_label)
         rows.append({
             "code": r["code"] if len(r["code"]) > 6 else k,
             "name": r["name"] or k,
             "score": round(score_of(r), 1),
             "price": round(price, 2) if price else 0.0,
             "zone": ("%.2f~%.2f" % (price * 0.98, price * 1.02)) if price else "—",
-            "reason": " · ".join("%s(%s)" % (src, why) for src, why, _b in r["hits"]),
+            "reason": reason,
             "sources": r["sources"],
+            "trend_bonus": t_bonus,
+            "trend_label": t_label,
         })
+    # §37 A 软标注：把连板高度/提示随 TOP10 一起下发，APK 雷达页直接展示。
+    # 只加字段，不参与 score_of / 排序，纯展示层。
+    try:
+        from _limit_streak_hint import hints_for, streak_of, norm_code
+        _hm = hints_for([x["code"] for x in rows])
+        for _r in rows:
+            _n, _i, _s = streak_of(norm_code(_r["code"]))
+            _r["limit_n"] = _n
+            _r["limit_hint"] = _hm.get(_r["code"], "")
+    except Exception:  # noqa: BLE001
+        for _r in rows:
+            _r.setdefault("limit_n", 0)
+            _r.setdefault("limit_hint", "")
     rows.sort(key=lambda x: (-x["score"], len(x["sources"]) * -1, x["code"]))
     return rows[:max(1, int(top))]
 
 
-def build(top=5):
+def _inputs_meta():
+    """各路输入文件的最后修改时间 —— 回答「点重算真的重算了吗」：
+    排序每次都会重算，但输入若是几天前的文件，结果当然一样。把时间摊开给用户看。"""
+    out = {}
+    for n in ("_dip_rebound_pick.json", "dip_universe_cache.json",
+              "_etf_holdings.json", "_dividend_watch.json", "_etf_live_picks.json"):
+        p = os.path.join(DATA, n)
+        out[n] = (time.strftime("%m-%d %H:%M", time.localtime(os.path.getmtime(p)))
+                  if os.path.isfile(p) else "")
+    return out
+
+
+def build(top=10):
     items = rank(top)
     return {
         "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "note": "四路聚合（抄底/ETF持仓/高息/ETF低吸）展示层排序；技术指标为单票工具不参与",
+        "note": "四路聚合（抄底/ETF持仓/高息/ETF低吸）+ 趋势加分 展示层排序；技术指标为单票工具不参与",
+        "inputs": _inputs_meta(),
         "total": len(items),
         "items": items,
     }
@@ -191,7 +275,7 @@ UPLOAD_KEY = "stockanalysis/quant/ambush_top5.json"
 
 
 def upload(log=print):
-    """把 data/_ambush_top5.json PUT 到 COS，供手机「📡 远程 → 下载 → 雷达TOP5」拉取。
+    """把 data/_ambush_top5.json PUT 到 COS，供手机「📡 远程 → 下载 → 雷达TOP10」拉取。
 
     与 `_dividend_watch.upload()` 同套路：先用 configured() 判，避免 require_config()
     的 sys.exit(2) 把调用方（守护/GUI）打死。
@@ -228,12 +312,12 @@ def upload(log=print):
 
 def main(argv=None):
     argv = list(argv if argv is not None else sys.argv[1:])
-    top = 5
+    top = 10
     if "--top" in argv:
         try:
             top = int(argv[argv.index("--top") + 1])
         except Exception:  # noqa: BLE001
-            top = 5
+            top = 10
     data = build(top)
     if "--save" in argv or "--upload" in argv:
         os.makedirs(DATA, exist_ok=True)

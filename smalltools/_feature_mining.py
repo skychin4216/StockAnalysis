@@ -149,7 +149,9 @@ def main():
     ap.add_argument("--min-n", type=int, default=40)
     args = ap.parse_args()
 
-    ledger = ph.load_ledger()
+    # §37.7：账本里 `YYYY-MM` 是月度窗口标签，直接进 bisect 会落到上月最后一根日K
+    # → 特征全错位。这里解析成该月最后一天（月末交易日），保留月度统计样本。
+    ledger = ph.load_ledger(resolve_month=True)
     if args.period:
         want = set(args.period.split(","))
         ledger = [r for r in ledger if r.get("period") in want]

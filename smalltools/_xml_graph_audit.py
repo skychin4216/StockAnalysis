@@ -70,7 +70,11 @@ SINK_MODULES = {"generate_orders", "position_merge", "crosstab_publish",
 
 # PC 侧管线（对应 usecase 的 env="pc"）：由 **Python 的 core/algorithms/quant_pick.py** 实现并驱动，
 # 不经 App 的 NodeRegistry —— 曾把它的 module 误报成「未注册会炸」，特此豁免。
-PC_ONLY_PIPELINES = {"quant_pick_pipeline.xml"}
+PC_ONLY_PIPELINES = {"quant_pick_pipeline.xml",
+                     # 2026-11-01：四相五层链仅 PC/exe（GSP 扩散快照由 PC 算，APK 待接缓存）
+                     "phase_a_prior_pipeline.xml", "phase_b_screen_pipeline.xml",
+                     "phase_c_score_pipeline.xml", "phase_d_veto_pipeline.xml",
+                     "phase_e_exec_pipeline.xml"}
 
 
 # ── 代码引用自动定位（2026-09-26 用户连续问「这些配置真的没被引用吗」）──

@@ -300,13 +300,13 @@ def _brief(all_rows, stat, top=10):
     return "\n".join(lines)
 
 
-def run(dry=False, log=print, kinds=DEFAULT_KINDS, top=10):
-    t0 = time.time()
+def build(kinds=DEFAULT_KINDS, top=10, log=print):
+    """构建板块 PEG 早报（**不推送**）。返回 part = {title, body, paths[]}，无数据返回 None。"""
     log("[%s] 板块 PEG 早报构建…" % datetime.datetime.now().strftime("%H:%M:%S"))
     sections, stat, all_rows = build_rows(kinds=kinds, top=top, log=log)
     if not all_rows:
         log("板块 PEG 早报：无数据，跳过")
-        return False
+        return None
     os.makedirs(OUT_DIR, exist_ok=True)
     today = datetime.date.today().strftime("%Y%m%d")
     xlsx_path = os.path.join(OUT_DIR, "板块PEG早报_%s.xlsx" % today)
@@ -317,20 +317,30 @@ def run(dry=False, log=print, kinds=DEFAULT_KINDS, top=10):
         log("  xlsx：%s" % xlsx_out)
     except Exception as e:  # noqa: BLE001
         log("  xlsx 生成失败：%s" % e)
-    content = _brief(all_rows, stat)
+    return dict(title="📊 板块PEG早报 %s" % today, body=_brief(all_rows, stat),
+                paths=[xlsx_out] if xlsx_out else [], rows=stat["rows"],
+                header=PEG_HEAD, table_rows=[r["cells"] for r in all_rows])
+
+
+def run(dry=False, log=print, kinds=DEFAULT_KINDS, top=10):
+    """单发：build() → 微信文本 + xlsx 文件。"""
+    t0 = time.time()
+    part = build(kinds=kinds, top=top, log=log)
+    if not part:
+        return False
     if dry:
-        log("[dry] 摘要预览：\n%s" % content)
-        return bool(xlsx_out)
+        log("[dry] 摘要预览：\n%s" % part["body"])
+        return bool(part["paths"])
     pushed = False
     try:
         cfg = push_channel.load_notify_cfg()
-        pushed = bool(push_channel.push("📊 板块PEG早报 %s" % today, content, cfg))
-        if xlsx_out and os.path.isfile(xlsx_out):
-            pushed = bool(push_channel.send_file(xlsx_out, cfg)) and pushed
+        pushed = bool(push_channel.push(part["title"], part["body"], cfg))
+        for f in part["paths"]:
+            pushed = bool(push_channel.send_file(f, cfg)) and pushed
     except Exception as e:  # noqa: BLE001
         log("  推送失败：%s" % e)
     log("[%s] 板块 PEG 早报完成：%d 行，推送%s（耗时%.0fs）" % (
-        datetime.datetime.now().strftime("%H:%M:%S"), stat["rows"],
+        datetime.datetime.now().strftime("%H:%M:%S"), part["rows"],
         "成功" if pushed else "失败", time.time() - t0))
     return pushed
 

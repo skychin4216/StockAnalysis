@@ -203,6 +203,18 @@ def main():
               % (len(t_trade), os.path.join(RECORD_DIR, "ttrade_params.json")))
     else:
         print("  做T参数(t_trade)：无拟合记录，跳过（APK 将用内置默认）")
+    # 2026-11-06：指标页权重 / 其它可拟合参数由 _tech_signal_weight_fit.py 单独校准，
+    # 每周 walk-forward 重导出本文件时必须**原样保留**，不能被覆盖丢失。
+    if os.path.isfile(args.out):
+        try:
+            with open(args.out, encoding="utf-8") as f:
+                old = json.load(f)
+            for k in ("tech_signal_weights", "tech_extras"):
+                if old.get(k):
+                    payload[k] = old[k]
+                    print("  保留已有 %s（指标页拟合参数）" % k)
+        except (OSError, ValueError):
+            pass
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=1)

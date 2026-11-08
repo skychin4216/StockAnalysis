@@ -28,6 +28,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from collections import defaultdict
 from datetime import date
 
@@ -605,6 +606,59 @@ def _llm_stub_select(pairs, asof_cache):
 # ──────────────────────────────────────────────────────────────────────────
 # 三口径 AI精选
 # ──────────────────────────────────────────────────────────────────────────
+def gate_pairs(pairs, asof_cache):
+    """把 regime 系数乘到候选分数上（2026-10-31 带闸门回测）。
+
+    pairs=[(sig, score)]；sig=[code, name, asof, buy_idx, state]。
+    只改排序不删票（系数版）。
+
+    ⚠ 2026-10-31 首版直接复用 `apply_regime_coef(scored, asof_cache)` 时闸门**完全无效**：
+    asof_cache 的键是 `sh600188/sz000001` 形式，而 sig 里的代码不一定带前缀 →
+    `cache.get(secid)` 取不到 snaps → dd=0、pos=None → 所有票同乘一个系数 →
+    排序不变（回测结果与无闸门逐笔完全一致，76 笔 / 32.9%）。故这里**按 sig 自己解析 snaps**。
+    """
+    if not pairs:
+        return pairs
+    try:
+        import _regime_gate as RG
+        import _market_env as ME
+    except Exception:
+        return pairs
+    bench = ((asof_cache or {}).get("sh000001") or (asof_cache or {}).get("sh000300")
+             or {}).get("snaps") or []
+    st = ME.state3(bench)
+    label = st.get("label") or "中线"
+    pe_map = {}
+    try:
+        pe_map = RG._load_pe_map()
+    except Exception:
+        pass
+    newp = []
+    for sig, score in pairs:
+        code = str(sig[0] if isinstance(sig, (list, tuple)) else sig)
+        snaps = _get_snaps(asof_cache, code)
+        dd = RG.consecutive_down_days(snaps, 12)
+        oversold = dd >= 8
+        pos = RG._pos60(snaps)
+        pe = pe_map.get(code) or pe_map.get(_norm(code))
+        high_pe = pe is not None and pe > 60.0
+        coef = 1.0
+        if label == "跌透":
+            coef = 1.05 if oversold else 0.75
+            if high_pe:
+                coef *= 0.80
+        elif label == "强势":
+            if oversold:
+                coef *= 0.95
+            if pos is not None and pos >= 80:
+                coef *= 1.05
+        else:
+            if high_pe:
+                coef *= 0.90
+        newp.append((sig, float(score or 0.0) * coef))
+    return newp
+
+
 def ai_select(pairs, mode, anchor=None, asof_cache=None, no_truncate=False):
     """pairs=[(sig, score)] → 返回筛选后的 [(sig, score)]。
     (a) det: 候选>3 取 top AI_TAKE(按真实复合分降序)，否则全留
@@ -663,6 +717,8 @@ def anchor_of(all_dates, ws, we):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--months", type=int, default=0, help="只跑前 N 个窗口（0=全部）")
+    ap.add_argument("--recent", type=int, default=0,
+                    help="只跑**最近** N 个窗口（0=不启用）。拟合最近 1~2 月用这个，秒级出结果")
     ap.add_argument("--sample", type=int, default=1, help="每 N 个锚点取 1（默认全跑）")
     ap.add_argument("--types", default="", help="逗号指定类型子集，如 ,ETF全景,埋伏周期")
     ap.add_argument("--anchor", default="weekly", choices=("monthly", "weekly", "daily"),
@@ -678,6 +734,9 @@ def main():
                          "≥1.01@30min 可兑现空间命中即记成功（胜率=空间命中率，与卖出时机无关）")
     ap.add_argument("--start", default=None,
                     help="覆盖回测起点（默认 2020-01-01），如 2008-01-01 跑全历史")
+    # 2026-10-31 用户需求：regime 系数接入选股闸门 → 带闸门回测（同一套信号，只改排序）
+    ap.add_argument("--regime-gate", default="off", choices=("off", "coef"),
+                    help="coef=对候选分数乘 regime 系数（跌透/中线/强势 + PE）后再AI精选")
     args = ap.parse_args()
 
     global _START
@@ -706,6 +765,14 @@ def main():
     wins = month_windows()
     if args.months > 0:
         wins = wins[:args.months]
+    # 2026-10-31 用户需求：「回测拟合这两个月的选股太难熬」→ 支持只跑最近 N 个窗口，
+    # 不必从 2020 一路算过来（--months 取前 N 个，语义相反，容易搞错）。
+    recent_start = None
+    if getattr(args, "recent", 0) and args.recent > 0:
+        wins = wins[-args.recent:]
+        recent_start = wins[0][0]
+        print("⏱ --recent %d：只跑最近 %d 个窗口（%s 起）"
+              % (args.recent, len(wins), wins[0][0]))
 
     # 锚点：4 周期恒用月度（信号频繁，月度代表性足）；
     # ETF/埋伏受 --anchor 控制（weekly/daily/monthly），日度锚点解决埋伏信号稀缺(task1)
@@ -719,8 +786,9 @@ def main():
                       if _START <= date.fromisoformat(d) <= _END and (i % WEEKLY_STEP) == 0]
     if args.sample > 1:
         weekly_anchors = weekly_anchors[::args.sample]
-    last_end = wins[args.months - 1][1] if args.months > 0 else _END.isoformat()
-    daily_anchors = [d for d in all_dates if d <= last_end]
+    last_end = wins[-1][1] if args.months > 0 or recent_start else _END.isoformat()
+    daily_anchors = [d for d in all_dates
+                     if (d <= last_end and (recent_start is None or d >= recent_start))]
     if args.sample > 1:
         daily_anchors = daily_anchors[::args.sample]
     monthly_set = set(monthly_anchors)
@@ -745,7 +813,14 @@ def main():
     done = 0
     per_sig = [] if args.per_signal else None
     all_anchors = sorted(monthly_set | ambush_set)
-    for asof in all_anchors:
+    _t_all = time.time()
+    for _ai, asof in enumerate(all_anchors):
+        # 2026-10-31：进度 + 预估剩余时间（此前跑 81 月全程无反馈，用户「太难熬」）
+        if all_anchors:
+            _el = time.time() - _t_all
+            _eta = _el / max(1, _ai) * (len(all_anchors) - _ai) if _ai else 0
+            print("⏳ %d/%d 锚点 | 已用 %.1fs | 预计剩余 %.1fs"
+                  % (_ai + 1, len(all_anchors), _el, _eta))
         is_monthly = asof in monthly_set
         is_ambush = asof in ambush_set
         if is_monthly and is_ambush:
@@ -798,6 +873,8 @@ def main():
             pairs = typed.get(t, [])
             if not pairs:
                 continue
+            if args.regime_gate == "coef":
+                pairs = gate_pairs(pairs, a_cache)
             rule = RULES[t]
             for mode in ("det", "raw", "llm"):
                 if mode == "llm" and LLM_MODE == "off":
@@ -885,9 +962,14 @@ def main():
         print("\n  说明：上表『正确率』即空间命中率；日常回测的 close-to-close 胜率请去掉 --caliber 复跑。")
 
     os.makedirs(RECORD_DIR, exist_ok=True)
-    with open(OUT_JSON, "w", encoding="utf-8") as f:
+    out_path = OUT_JSON if args.regime_gate == "off" else OUT_JSON.replace(
+        ".json", "_gate.json")
+    if getattr(args, "recent", 0):
+        # --recent 只是「快速看最近两个月」，不能覆盖全量汇总（否则基线全丢）
+        out_path = out_path.replace(".json", "_recent%d.json" % args.recent)
+    with open(out_path, "w", encoding="utf-8") as f:
         json.dump(summary, f, ensure_ascii=False, indent=1)
-    print(f"\n汇总已写 {OUT_JSON}")
+    print(f"\n汇总已写 {out_path}（regime闸门={args.regime_gate}）")
 
     # 逐笔信号台账（task5：每只票每笔信号盈亏）
     if per_sig is not None:

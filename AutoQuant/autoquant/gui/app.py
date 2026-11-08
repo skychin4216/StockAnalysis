@@ -281,16 +281,16 @@ class ChatWidget(QWidget):
         # ══ 顶部标题栏（对齐 APK ChatTabFragment 顶部栏）══
         header = QHBoxLayout()
         header.setContentsMargins(10, 8, 10, 8)
-        title = QLabel("🤖 AI 助手")
+        title = QLabel("AI 助手")
         title.setStyleSheet("font-weight:bold; font-size:15px; color:#FF8A50;")
         header.addWidget(title)
         header.addStretch(1)
-        self.history_btn = QPushButton("≡ 历史")
+        self.history_btn = QPushButton("历史")
         self.history_btn.setMaximumHeight(28)
         self.history_btn.setToolTip("历史会话（APK 多会话管理，exe 端暂以本地日志呈现）")
         self.history_btn.clicked.connect(self.open_history)
         header.addWidget(self.history_btn)
-        self.agent_btn = QPushButton("🤖 智能体")
+        self.agent_btn = QPushButton("智能体")
         self.agent_btn.setMaximumHeight(28)
         self.agent_btn.setToolTip("打开 Agent 多智能体（APK AgentHostDialog）")
         self.agent_btn.clicked.connect(self.open_agent)
@@ -322,7 +322,7 @@ class ChatWidget(QWidget):
         self.send_button.clicked.connect(self.send_message)
         bl.addWidget(self.send_button)
         # 🧠 记忆体（镜像 APK 对话页「智能体」旁的记忆体入口）
-        self.memory_btn = QPushButton("🧠 记忆体")
+        self.memory_btn = QPushButton("记忆体")
         self.memory_btn.setMaximumHeight(30)
         self.memory_btn.setToolTip("录入 板块/个股/方向 → 落 data/_memory_body.json → 每次 AI 请求自动带上")
         self.memory_btn.clicked.connect(self.open_memory_body)
@@ -2702,9 +2702,47 @@ class MainWindow(QMainWindow):
         self.pos_commit_btn.setEnabled(False)
 
 
+def _ensure_defender_exclusion():
+    """冻结态 exe 启动时，若本目录尚未加入 Windows Defender 排除，则自提升（UAC）加排除项，
+    消除每次启动逐个扫描 .pyd/.dll 的 20~125s 卡顿（与 smalltools/tasks/enable_defender_exclusion.ps1 同源）。
+
+    仅在 frozen 态执行（dev 模式启动已够快，无需排除）；已排除则跳过，不重复弹 UAC。
+    失败（无管理员授权 / 第三方杀软接管）静默忽略，绝不阻塞启动。
+    """
+    if not getattr(sys, "frozen", False):
+        return
+    exe_dir = os.path.dirname(sys.executable)
+    if not exe_dir:
+        return
+    import subprocess  # 局部导入，避免影响模块级依赖
+    ps = (
+        "$ep = '__EXE_DIR__'.TrimEnd('\\\\');"
+        "try { $cur = (Get-MpPreference).ExclusionPath } catch { $cur = $null };"
+        "if ($cur -contains $ep) { exit 0 };"
+        "if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole("
+        "  [Security.Principal.WindowsBuiltInRole]::Administrator)) {"
+        "  $psi = New-Object System.Diagnostics.ProcessStartInfo 'powershell.exe';"
+        "  $psi.Arguments = '-ExecutionPolicy Bypass -Command &{ Add-MpPreference -ExclusionPath ''__EXE_DIR__'' ; Add-MpPreference -ExclusionProcess AutoQuant-GUI.exe }';"
+        "  $psi.Verb = 'runas'; $psi.UseShellExecute = $true;"
+        "  try { [System.Diagnostics.Process]::Start($psi) | Out-Null } catch {};"
+        "  exit 0;"
+        "};"
+        "Add-MpPreference -ExclusionPath $ep;"
+        "Add-MpPreference -ExclusionProcess 'AutoQuant-GUI.exe'"
+    ).replace("__EXE_DIR__", exe_dir)
+    try:
+        subprocess.Popen(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=0x08000000)  # CREATE_NO_WINDOW
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def main():
     app = QApplication(sys.argv)
     app.setStyle('Fusion')
+    _ensure_defender_exclusion()
     
     # 设置深色主题（对齐 APK QuantUiKit.DARK：navy#0E1116 / 橙#E65100 选中）
     palette = QPalette()

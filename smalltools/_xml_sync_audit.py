@@ -31,6 +31,11 @@ REG_KT = os.path.join(ROOT, "app", "src", "main", "java", "com", "chin", "stocka
 PC_ONLY_PIPELINES = {"etf_dip_pipeline.xml", "etf_industry_scan_pipeline.xml",
                      "etf_holdings_top5_pipeline.xml", "main_force_focus_pipeline.xml",
                      "quant_pick_pipeline.xml"}
+# 2026-11-01：四相五层选股链（A先验/B粗筛/C打分/D否决/E执行）**已从 PC_ONLY 移出**——
+# APK 侧 `PhaseNodes.kt` 已镜像 phase_prior / phase_screen / phase_score / phase_veto
+# （算法在 `PhaseAlgo.kt`，与 smalltools 一比一对齐），E 相复用既有节点。
+# A 相的 GSP 板块扩散在手机端走 `SectorResonanceEngine`（与 PC `_gsp_diffusion` 同源），
+# 并带 25s 预算：超预算的板块退化为「只有龙头启动、无 GSP 状态」，不会拖垮整条链。
 # 无输入依赖的控制/环境类节点：作为孤儿也安全（Layer0 并行执行）
 NO_INPUT_MODULES = {"bg_manager", "adaptive_params", "data_import", "market_context",
                     "news_strength", "a_market_analysis", "fitting_save", "data_export_sync",

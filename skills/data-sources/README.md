@@ -44,7 +44,7 @@
 ### 热力图 & 资金流
 | 需求 | 入口 | 说明 |
 |------|------|------|
-| 板块资金流热力图(UI) | `SectorFlowHeatmapFragment.kt` | 「热门行情 → 热力图」 |
+| 板块资金流热力图(UI) | `SectorFlowHeatmapFragment.kt` | **「股票 → K线趋势 → 顶部『热力图』按钮」**（2026-10-25 由热门行情迁入，默认未选中；热门行情页已不再有此 Tab）。数据源 = 本机 Room `sector_daily_record`，断更时 `SectorRotationEngine.rebuildSectorDailyFromSnapshots()` 可从 `daily_snapshot` 反推 60 日 |
 | 板块资金流(PC) | `smalltools/_sector_fundflow.py` | 东财板块主力净流入 |
 | 资金流统计 | `smalltools/_sector_flow_stats.py` | 板块资金流统计口径 |
 | 热力图数据(PC) | `smalltools/_sector_heatmap.py` | 板块热度图数据 |
@@ -68,7 +68,7 @@
 | 大盘 regime 统计 | `smalltools/_market_regime_stats.py` | 大盘档位统计 |
 | 大盘变盘/背离 | `smalltools/_d5_isolation.py` / `_regime_exit_bt.py` | 变盘统计 |
 | 情绪因子 | `smalltools/_sentiment_factor.py` | 财经新闻情绪分(-1~1)，可热插 BERT；**大盘级情绪需自行聚合** |
-| SSA 趋势 | `smalltools/_ssa.py` + APK `SsaAnalyzer.kt` | 奇异谱分析：重构趋势斜率判上行/下行/震荡 |
+| SSA 趋势 | `smalltools/_ssa.py` | 奇异谱分析：重构趋势斜率判上行/下行/震荡（`ssa_trend`/`index_trend`），被 `_dip_confirm`/`_dip_scan`/`_launch_signal` 消费。⚠️ APK 端 SSA 页与 `SsaAnalyzer.kt` 已于 2026-10-29 删除；完整 SSA 体系（SsaEngine/三层做T/情景风控）只在 `origin/maosheng` 分支，见 skill `maosheng-branch-map` |
 | 恐慌/连跌统计 | `backtest_logs/_dip_rebound_report.md` | 连跌反弹胜率（抄底链统计支撑） |
 
 ### 用法约定

@@ -1,0 +1,27 @@
+{
+ "asof": "2026-11-02",
+ "state": "CRASH",
+ "engine_fp": "4358856b5d269392",
+ "generated_at": "2026-11-02T15:35:09",
+ "types": {
+  "短线": [
+   {
+    "code": "sz000545",
+    "name": "",
+    "score": 8.25,
+    "price": null,
+    "reason": "pipeline"
+   },
+   {
+    "code": "sh600985",
+    "name": "",
+    "score": 8.25,
+    "price": null,
+    "reason": "pipeline"
+   }
+  ],
+  "中线": [],
+  "长线": []
+ },
+ "elapsed_s": 30.2
+}

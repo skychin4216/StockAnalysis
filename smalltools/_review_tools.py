@@ -401,9 +401,23 @@ def _emit(title, header, rows, png_name, note="", push=False, log=print,
                 cfg)) or pushed
         except Exception as e:  # noqa: BLE001
             log("推送失败: %r" % e)
-    return {"ok": True, "title": title, "header": header, "rows": rows,
-            "png": png, "note": note, "pushed": pushed,
-            "color_cols": color_cols or []}
+    out = {"ok": True, "title": title, "header": header, "rows": rows,
+           "png": png, "note": note, "pushed": pushed,
+           "color_cols": color_cols or []}
+    # 2026-11-07 用户口径：推送/持仓/巡诊/埋伏等所有股票表附一份 19 列统一视图。
+    # 只**附加字段**（unified_header / unified_rows），不替换原表：
+    # 原表 header/rows 与 color_cols 是按下标绑定的，直接改列会打断配色与 GUI。
+    # 19 列之外的特有列由 extra_to_note 并进「备注」，信息不丢。
+    try:
+        import _useful_cols as uc
+        hs = {str(h).strip() for h in header}
+        if hs & {"代码", "股票名称", "名称"}:
+            uh, ur = uc.from_table(header, rows, section=title, extra_to_note=True)
+            out["unified_header"] = uh
+            out["unified_rows"] = ur
+    except Exception:  # noqa: BLE001
+        pass
+    return out
 
 
 def _pct_color(val):
@@ -439,14 +453,23 @@ def cmd_pick(days=6, push=False):
         return {"ok": False, "error": "台账无选股记录"}
 
     bars = _Bars()
+    from _pick_eval import max_high_window as _maxhi, reached_breakeven as _rb
     quotes = _tx_quotes(sorted({p.get("secid") for d in days_list
                                 for p in by_day[d] if p.get("secid")}))
-    header = ["日期", "只数", "T+1胜%", "T+1均%", "T+1超额%", "T+3胜%",
-              "T+3均%", "T+3超额%", "至今均%", "高PE/亏损%", "最差票"]
+    # 2026-10-30 用户口径：
+    #  · 短线：只统计「入选后 5 个交易日内最高点」与买入价的差值（× 股数，缺股数按 1 手=100 股）
+    #  · 中线/长线：仍按原算法（T+1/T+3/至今 收盘口径）
+    #  · 所有周期（含基金）：5 日内最高价从未高于买入价 → 判「选股失败」
+    header = ["日期", "只数", "短5高胜%", "短5高均%", "短￥/手",
+              "T+1胜%", "T+1均%", "T+1超额%", "T+3胜%", "T+3均%", "T+3超额%",
+              "至今均%", "5日未保本%", "高PE/亏损%", "最差票"]
     rows = []
+    all_short, all_short_amt, all_fail = [], [], [0, 0]
     for d in days_list:
         picks = {p["secid"]: p for p in by_day[d] if p.get("secid")}
         t1, t3, to_now, hi_pe = [], [], [], 0
+        shr, sam = [], []                   # 短线：5 日内最高点收益% / 差值金额
+        n_fail = n_base = 0                 # 5 日未保本（=选股失败）计数
         worst = ("—", 0.0)
         for sid, p in picks.items():
             r1 = bars.ret_fwd(sid, d, 1)
@@ -460,6 +483,24 @@ def cmd_pick(days=6, push=False):
                 to_now.append(rn)
                 if rn < worst[1]:
                     worst = (p.get("name") or sid, rn)
+            # ── 5 日窗口：最高点（短线口径） + 保本判定（全周期判失败）──
+            snaps = bars.snaps(sid)
+            ds = [s.get("date") for s in snaps]
+            idx = ds.index(d) if d in ds else -1
+            entry = p.get("close") or (snaps[idx].get("close") if idx >= 0 else None)
+            if idx >= 0 and entry:
+                qty = int(p.get("qty") or p.get("quantity") or 100)
+                if p.get("period") == "短线":
+                    hs = _maxhi(snaps, idx, 5)
+                    if hs:
+                        hi = max(hs)
+                        shr.append((hi / entry - 1) * 100)
+                        sam.append((hi - entry) * qty)
+                flag = _rb(snaps, idx, entry, 5)
+                if flag is not None:
+                    n_base += 1
+                    if not flag:
+                        n_fail += 1
             pe = (quotes.get(sid) or {}).get("pe")
             if pe is None or pe < 0 or pe > 50:
                 hi_pe += 1
@@ -472,22 +513,35 @@ def cmd_pick(days=6, push=False):
         def _win(xs):
             return (len([x for x in xs if x > 0]) / len(xs) * 100) if xs else None
 
+        all_short += shr
+        all_short_amt += sam
+        all_fail[0] += n_fail
+        all_fail[1] += n_base
         rows.append([
             d[5:], len(picks),
+            _fmt(_win(shr), 0), _fmt(_avg(shr)),
+            ("%+.0f" % _avg(sam)) if sam else "—",
             _fmt(_win(t1), 0), _fmt(_avg(t1)), _sub(_avg(t1), i1),
             _fmt(_win(t3), 0), _fmt(_avg(t3)), _sub(_avg(t3), i3),
             _fmt(_avg(to_now)),
+            ("%.0f%%" % (n_fail / n_base * 100)) if n_base else "—",
             "%.0f%%" % (hi_pe / len(picks) * 100) if picks else "—",
             "%s %.1f%%" % worst if worst[1] < 0 else worst[0],
         ])
     all_t1 = [x for d in days_list for x in _day_list(bars, by_day[d], d, 1)]
     all_t3 = [x for d in days_list for x in _day_list(bars, by_day[d], d, 3)]
     rows.append(["合计%d日" % len(days_list), "",
+                 _fmt(_win(all_short), 0), _fmt(_avg(all_short)),
+                 ("%+.0f" % _avg(all_short_amt)) if all_short_amt else "—",
                  _fmt(_win(all_t1), 0), _fmt(_avg(all_t1)), "",
-                 _fmt(_win(all_t3), 0), _fmt(_avg(all_t3)), "", "", "", ""])
-    note = ("口径：T+n=选股日收盘→n个交易日后收盘；超额=同口径上证对比；"
-            "高PE/亏损=当前PE>50或<0（A2杀估值闸口径）。数据=kline_store+新浪兜底。")
-    return _emit("选股复盘（近%d日 T+1/T+3）" % len(days_list), header, rows,
+                 _fmt(_win(all_t3), 0), _fmt(_avg(all_t3)), "",
+                 "", ("%.0f%%" % (all_fail[0] / all_fail[1] * 100)) if all_fail[1] else "—",
+                 "", ""])
+    note = ("口径（2026-10-30 改）：短线=入选后 5 个交易日内**最高价** vs 入选价的收益，"
+            "「短￥/手」=(最高价−入选价)×股数（台账无股数按 1 手=100 股）；"
+            "中线/长线仍为 T+n 收盘口径；「5日未保本%」=入选后 5 日内最高价从未超过入选价×1.001 的占比"
+            "（所有周期含基金 → 即选股失败）；高PE/亏损=当前PE>50或<0。数据=kline_store+新浪兜底。")
+    return _emit("选股复盘（近%d日 短线5日最高点 / 中长线收盘）" % len(days_list), header, rows,
                  "选股复盘_%s.png" % datetime.now().strftime("%Y%m%d_%H%M%S"),
                  note, push=push)
 
@@ -526,8 +580,17 @@ def _ledger_days(days):
                     continue
                 d = str(r.get("asof") or "")[:10]
                 if d:
-                    by_day[d] = {p["secid"]: p for p in (r.get("picks") or [])
-                                 if p.get("secid")}
+                    # 2026-11-06：把行级 recorded_at 的 HH:mm 带给每个 pick，
+                    # 供信号巡诊「入选时分」列（PC 侧入选时刻 = 当日选股账本记录时刻）。
+                    hhmm = str(r.get("recorded_at") or "")[11:16]
+                    picks = {}
+                    for p in (r.get("picks") or []):
+                        if not p.get("secid"):
+                            continue
+                        q = dict(p)
+                        q["_time"] = hhmm
+                        picks[p["secid"]] = q
+                    by_day[d] = picks
     return {d: by_day[d] for d in sorted(by_day)[-days:] if by_day[d]}
 
 
@@ -544,11 +607,12 @@ def cmd_signal(days=5, push=False, xlsx=False):
             first.setdefault(sid, (d, p))
     fund = _fund_map(list(first))
     header = ["名称", "代码", "主力成本", "PE静", "PB", "营收%", "净利%", "ROE%",
-              "PEG", "距60高", "周期", "入选日", "入选价",
+              "PEG", "距60高", "周期", "入选日", "入选时分", "入选价",
               "1日低~高", "2日低~高", "3日低~高", "4日低~高", "5日低~高",
               "至今", "来源"]
     rows, colors = [], []
-    color_cols = list(range(13, 19))            # 1日 ~ 至今：涨红跌绿
+    # 2026-11-06：加「入选时分」列 → 上色列与 None 前缀整体右移一位
+    color_cols = list(range(14, 20))            # 1日 ~ 至今：涨红跌绿
     # ⚠ 2026-09-19 用户明确：**巡诊不过滤 ST**（它是选股漏检的证据）。
     # 这里只统计 ST 数量用于提示，不做剔除。
     _st_drop = 0
@@ -571,7 +635,7 @@ def cmd_signal(days=5, push=False, xlsx=False):
                _f1(fu.get("pe_static")), _f2(fu.get("pb")),
                _pct(fu.get("ystz")), _pct(fu.get("sjltz")), _f1(fu.get("roe")),
                _f2(fu.get("peg")), _pct1(dd), str(p.get("period") or "—"),
-               d[5:], _f2(base)]
+               d[5:], str(p.get("_time") or "—"), _f2(base)]
         row += [("%s~%s" % (_f2(r[0]), _f2(r[1]))) if r else "·" for r in rngs]
         row.append(_pct1(rt_now))
         row.append(str(p.get("src") or "—"))
@@ -583,7 +647,7 @@ def cmd_signal(days=5, push=False, xlsx=False):
                 _cc.append(_pct_color((r[1] / base - 1) * 100))
             else:
                 _cc.append(None)
-        colors.append([None] * 13 + _cc + [_pct_color(rt_now), None])
+        colors.append([None] * 14 + _cc + [_pct_color(rt_now), None])
     note = ("近%d日信号票 %d 只（同票取最早入选日，已剔除 ST/退市%s）。"
             "主力成本=移动筹码(前30%%大成交日量加权)；PE静/PB/换手=腾讯；"
             "营收/净利/ROE=东财最新报告期；1~5日=该交易日最低~最高价区间（非收盘价）；"
@@ -856,6 +920,10 @@ def main():
     else:
         res = cmd_ambush(universe=a.universe, push=a.push)
     res["elapsed_s"] = round(time.time() - t0, 1)
+    _sh = _streak_note(res)
+    if _sh:
+        res["streak_hint"] = _sh
+        res["note"] = ("%s ｜ %s" % (res.get("note") or "", _sh)).strip(" ｜")
     if not a.no_archive:
         _archive_review(a.cmd, res)
     if a.no_json or not res.get("ok", True):
@@ -863,6 +931,26 @@ def main():
     else:
         print("__JSON__" + json.dumps(res, ensure_ascii=False))
     return 0 if res.get("ok") else 1
+
+
+def _streak_note(res):
+    """§37 A 软标注：扫描复盘结果里的股票代码，汇总连板提示（只展示、不改动表格数据）。
+
+    输出 `streak_hint` 给 APK 复盘页读取，同时追加到 `note` 供 PC 复盘页直接显示。
+    池外票/取数失败返回空串，绝不阻断复盘。
+    """
+    try:
+        import re
+        from _limit_streak_hint import hints_for
+        txt = json.dumps(res, ensure_ascii=False)
+        codes = set(re.findall(r"(?<![0-9])(?:sh|sz|bj)?[0-9]{6}(?![0-9])", txt))
+        hm = hints_for(sorted(codes))
+        if not hm:
+            return ""
+        return "连板提示(§37)：" + "、".join(
+            "%s %s" % (c, h) for c, h in sorted(hm.items())[:12])
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 if __name__ == "__main__":

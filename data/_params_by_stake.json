@@ -1,0 +1,170 @@
+{
+  "bullish": {
+    "short": {
+      "_meta": {
+        "stake": "bullish",
+        "stake_cn": "上升期",
+        "period": "short",
+        "period_cn": "短线",
+        "usecase": "phase_short_bullish",
+        "pipeline": "phase_select_short_pipeline.xml",
+        "note": "三态=参数，周期=结构；先按 stake 锁定块，再按 period 取参数"
+      },
+      "positionCap": 0.15,
+      "stopLossPct": -1.5,
+      "takeProfitPct": 1.5,
+      "maxHoldings": 5,
+      "maxStocksPerStrategy": 15,
+      "holdingPeriod": "short",
+      "orderType": "ShortTermQuant"
+    },
+    "mid": {
+      "_meta": {
+        "stake": "bullish",
+        "stake_cn": "上升期",
+        "period": "mid",
+        "period_cn": "中线",
+        "usecase": "phase_mid_bullish",
+        "pipeline": "phase_select_mid_pipeline.xml",
+        "note": "三态=参数，周期=结构；先按 stake 锁定块，再按 period 取参数"
+      },
+      "positionCap": 0.15,
+      "stopLossPct": -8,
+      "takeProfitPct": 8,
+      "maxHoldings": 5,
+      "maxStocksPerStrategy": 15,
+      "holdingPeriod": "mid",
+      "orderType": "MidTermQuant"
+    },
+    "long": {
+      "_meta": {
+        "stake": "bullish",
+        "stake_cn": "上升期",
+        "period": "long",
+        "period_cn": "长线",
+        "usecase": "phase_long_bullish",
+        "pipeline": "phase_select_long_pipeline.xml",
+        "note": "三态=参数，周期=结构；先按 stake 锁定块，再按 period 取参数"
+      },
+      "positionCap": 0.15,
+      "stopLossPct": -12,
+      "takeProfitPct": 12,
+      "maxHoldings": 5,
+      "maxStocksPerStrategy": 15,
+      "holdingPeriod": "long",
+      "orderType": "LongTermQuant"
+    }
+  },
+  "oscillation": {
+    "short": {
+      "_meta": {
+        "stake": "oscillation",
+        "stake_cn": "震荡期",
+        "period": "short",
+        "period_cn": "短线",
+        "usecase": "phase_short_oscillation",
+        "pipeline": "phase_select_short_pipeline.xml",
+        "note": "三态=参数，周期=结构；先按 stake 锁定块，再按 period 取参数"
+      },
+      "positionCap": 0.1,
+      "stopLossPct": -1.5,
+      "takeProfitPct": 1.5,
+      "maxHoldings": 5,
+      "maxStocksPerStrategy": 15,
+      "holdingPeriod": "short",
+      "orderType": "ShortTermQuant"
+    },
+    "mid": {
+      "_meta": {
+        "stake": "oscillation",
+        "stake_cn": "震荡期",
+        "period": "mid",
+        "period_cn": "中线",
+        "usecase": "phase_mid_oscillation",
+        "pipeline": "phase_select_mid_pipeline.xml",
+        "note": "三态=参数，周期=结构；先按 stake 锁定块，再按 period 取参数"
+      },
+      "positionCap": 0.1,
+      "stopLossPct": -8,
+      "takeProfitPct": 8,
+      "maxHoldings": 5,
+      "maxStocksPerStrategy": 15,
+      "holdingPeriod": "mid",
+      "orderType": "MidTermQuant"
+    },
+    "long": {
+      "_meta": {
+        "stake": "oscillation",
+        "stake_cn": "震荡期",
+        "period": "long",
+        "period_cn": "长线",
+        "usecase": "phase_long_oscillation",
+        "pipeline": "phase_select_long_pipeline.xml",
+        "note": "三态=参数，周期=结构；先按 stake 锁定块，再按 period 取参数"
+      },
+      "positionCap": 0.1,
+      "stopLossPct": -12,
+      "takeProfitPct": 12,
+      "maxHoldings": 5,
+      "maxStocksPerStrategy": 15,
+      "holdingPeriod": "long",
+      "orderType": "LongTermQuant"
+    }
+  },
+  "bearish": {
+    "short": {
+      "_meta": {
+        "stake": "bearish",
+        "stake_cn": "下跌期",
+        "period": "short",
+        "period_cn": "短线",
+        "usecase": "phase_short_bearish",
+        "pipeline": "phase_select_short_pipeline.xml",
+        "note": "三态=参数，周期=结构；先按 stake 锁定块，再按 period 取参数"
+      },
+      "positionCap": 0.05,
+      "stopLossPct": -5,
+      "takeProfitPct": 1.5,
+      "maxHoldings": 5,
+      "maxStocksPerStrategy": 15,
+      "holdingPeriod": "short",
+      "orderType": "ShortTermQuant"
+    },
+    "mid": {
+      "_meta": {
+        "stake": "bearish",
+        "stake_cn": "下跌期",
+        "period": "mid",
+        "period_cn": "中线",
+        "usecase": "phase_mid_bearish",
+        "pipeline": "phase_select_mid_pipeline.xml",
+        "note": "三态=参数，周期=结构；先按 stake 锁定块，再按 period 取参数"
+      },
+      "positionCap": 0.05,
+      "stopLossPct": -8,
+      "takeProfitPct": 8,
+      "maxHoldings": 5,
+      "maxStocksPerStrategy": 15,
+      "holdingPeriod": "mid",
+      "orderType": "MidTermQuant"
+    },
+    "long": {
+      "_meta": {
+        "stake": "bearish",
+        "stake_cn": "下跌期",
+        "period": "long",
+        "period_cn": "长线",
+        "usecase": "phase_long_bearish",
+        "pipeline": "phase_select_long_pipeline.xml",
+        "note": "三态=参数，周期=结构；先按 stake 锁定块，再按 period 取参数"
+      },
+      "positionCap": 0.05,
+      "stopLossPct": -12,
+      "takeProfitPct": 12,
+      "maxHoldings": 5,
+      "maxStocksPerStrategy": 15,
+      "holdingPeriod": "long",
+      "orderType": "LongTermQuant"
+    }
+  }
+}

@@ -59,7 +59,7 @@ python smalltools\_arch_map.py --check    # 只比对不写盘，CI/自检用
 
 ## 已知骨架事实（2026-10-25，仅供快速定位；以生成文档为准）
 
-- **三态变体链才是线上主链**：`{short,mid,long}_term_{bullish,oscillation,bearish}_pipeline.xml`，由 `*_period_usecase.xml` / `*_term_usecase.xml` / `complete_closed_loop_usecase.xml` 按大盘方向路由。
+- **2026-11-04 起链路分工**：短线/中线仍走三态变体链 `short_term_{bullish,oscillation,bearish}_pipeline.xml` / `mid_term_{bullish,oscillation,bearish}_pipeline.xml`；长线改走四相五层链 `phase_long_{bullish,oscillation,bearish}`。旧的 `long_term_*` 三态链已删除；不要再写「三态变体链是全周期唯一线上主链」。
 - `short_term_pipeline.xml`（legacy 基线）**未被任何 usecase 引用** → 改它对生产零影响。超短线链已整体删除（见 `ultra-short-removal` skill），`usecases/` 下已无 `ultra_short*`。
 - `agent_score_{agent,deep,expert}_pipeline.xml` 目前**未被引用**（仅文档提及）。
 - `complete_closed_loop_usecase.xml` 是最大的编排入口（13 个步骤），`holdings_mgmt_pipeline.xml` 边最密（22 边）。
@@ -67,3 +67,7 @@ python smalltools\_arch_map.py --check    # 只比对不写盘，CI/自检用
 ## 与 `stock-algo-sync` 的关系
 
 `stock-algo-sync` 讲**算法写在哪、怎么双端同步**；本 skill 讲**这些算法被谁串起来调用**。改完算法（尤其新增 DAG module / 新 XML）后，两个 skill 都要过一遍。
+
+
+## 2026-11-07 口径刷新
+本 skill 只生成 XML/usecase 骨架与 UI→usecase/exe→smalltools 调用点；PC→APK push_latest、APK→COS apk_picks_latest、通知图表横滑、三个月回测拟合属于链路/统计说明，不扩进 _arch_map.py 扫描口径。改完代码仍按 python smalltools/_arch_map.py --check 然后 python smalltools/_arch_map.py 刷新生成文档。

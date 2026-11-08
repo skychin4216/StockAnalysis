@@ -167,12 +167,15 @@ def _last_valid(seq, default=_NAN):
 # ═══════════════════════ 入口 ═══════════════════════
 
 
-def evaluate(bars, enabled=None):
+def evaluate(bars, enabled=None, weights=None):
     """返回 dict：
     {total, hit_count, enabled_count, evals:[{sig,label,enabled,bullish,score,state}], plots:{sig:{...}}}
 
     bars: to_bars() 后的元组列表（或 dict 列表），旧→新。
     enabled: 启用的信号 key 集合，默认全开。
+    weights: {sig_key: 买入分}，2026-11-06 新增，来自 backtest_params.json 的
+             tech_signal_weights（与 APK TechSignalEngine 同口径）。
+             None/空 = 历史等权 20 分口径，所有旧调用点零影响。
     """
     if enabled is None:
         enabled = set(SIGS)
@@ -321,8 +324,15 @@ def evaluate(bars, enabled=None):
     evals.append(_eval("bias", enabled, bull, "BIAS 金叉多头" if bull else "无金叉"))
 
     enabled_evals = [e for e in evals if e["enabled"]]
+    # 2026-11-06：weights 来自 backtest_params.json 的 tech_signal_weights，
+    # 与 APK TechSignalEngine 同口径；未提供时保持历史等权 20 分（旧调用零影响）。
+    if weights:
+        total = sum(weights.get(e["sig"], SCORE_PER_SIGNAL)
+                    for e in enabled_evals if e["bullish"])
+    else:
+        total = sum(e["score"] for e in enabled_evals)
     return {
-        "total": sum(e["score"] for e in enabled_evals),
+        "total": total,
         "hit_count": sum(1 for e in enabled_evals if e["bullish"]),
         "enabled_count": len(enabled_evals),
         "evals": evals,

@@ -399,7 +399,7 @@ def qqmail_ready(cfg=None) -> bool:
                 (c.get("qqmail_auth") or "").strip())
 
 
-def _push_qqmail(title, content, cfg, attachments=None):
+def _push_qqmail(title, content, cfg, attachments=None, html=False):
     """QQ 邮箱发送（SMTP_SSL 465）。
 
     @param attachments 本地文件路径列表 —— **这是它相对 pushplus/serverchan
@@ -430,7 +430,7 @@ def _push_qqmail(title, content, cfg, attachments=None):
         msg["From"] = formataddr(("StockAnalysis", user))
         msg["To"] = to
         msg["Date"] = formatdate(localtime=True)
-        msg.attach(MIMEText(str(content or ""), "plain", "utf-8"))
+        msg.attach(MIMEText(str(content or ""), ("html" if html else "plain"), "utf-8"))
         for p in (attachments or []):
             if not p or not os.path.isfile(p):
                 continue
@@ -488,18 +488,89 @@ def _is_major_news(title, content):
 def push_gate_ok(title, content, force=False):
     """返回 (allowed, reason)。
 
-    2026-10-26 用户口径：**收盘后 17:00~08:00 不推送**（原「夜间重大新闻仍推」
-    已取消 —— 深夜推一条醒来看也不及时，反而干扰）。调试设 PUSH_DEBUG=1 放行。
+    2026-11-06 用户口径：收盘后 17:00~08:00 不推例行消息；重大新闻例外放行，
+    但标题含「做T/计划/区间/持仓/日志/监控」的一律不放行。调试 PUSH_DEBUG=1 放行。
     """
     if force:
         return True, "force"
     if os.environ.get("PUSH_DEBUG") == "1":
         return True, "debug"
     if _in_quiet_window():
+        if _is_major_news(title, content) and not any(k in (title or "") for k in ("\u505aT", "\u8ba1\u5212", "\u533a\u95f4", "\u6301\u4ed3", "\u65e5\u5fd7", "\u76d1\u63a7")):
+            return True, "major_news"
         return False, "quiet_17to08"
     if _push_in_window():
         return True, "in_window"
     return False, "gated_offhour"
+
+
+def push_html_mail(title, html, cfg=None, attachments=None):
+    """Send a full HTML mail (tables / charts) via the QQ SMTP mirror."""
+    cfg = cfg or load_notify_cfg() or {}
+    if not qqmail_ready(cfg):
+        return False
+    _ok, _reason = push_gate_ok(title, html)
+    if not _ok:
+        print("[推送门控] 跳过非交易时段 HTML 邮件: %s | %s" % (title, _reason))
+        return False
+    try:
+        return _push_qqmail(title, html, cfg, attachments=attachments, html=True)
+    except Exception as e:
+        print("HTML mail failed:", type(e).__name__, e)
+        return False
+
+
+def tplan_time_ok(now=None):
+    """Trading-plan pushes are only allowed 08:30-15:30 on weekdays."""
+    now = now or _dt.datetime.now()
+    if now.weekday() >= 5:
+        return False
+    hm = now.hour * 60 + now.minute
+    return 8 * 60 + 30 <= hm <= 15 * 60 + 30
+
+
+def parts_to_html(title, parts, paths=None):
+    """Render digest parts as a complete HTML mail body (header/rows stay a table)."""
+    import html as _html
+    e = _html.escape
+    buf = ['<html><body style="font-family:Consolas,Microsoft YaHei,sans-serif;font-size:13px">']
+    buf.append('<h2>' + e(str(title or '')) + '</h2>')
+    for p in parts or []:
+        if not isinstance(p, dict):
+            continue
+        buf.append('<h3>' + e(str(p.get('title') or '')) + '</h3>')
+        hdr = p.get('header') or []
+        raw_rows = p.get('table_rows') or p.get('rows') or []
+        rows = raw_rows if isinstance(raw_rows, list) else []
+        if hdr and rows:
+            buf.append('<table border="1" cellspacing="0" cellpadding="4" style="border-collapse:collapse">')
+            buf.append('<tr>' + ''.join('<th>' + e(str(x)) + '</th>' for x in hdr) + '</tr>')
+            for r in rows:
+                buf.append('<tr>' + ''.join('<td>' + e(str(x)) + '</td>' for x in r) + '</tr>')
+            buf.append('</table>')
+        body = str(p.get('body') or '')
+        if body:
+            buf.append('<pre style="white-space:pre-wrap">' + e(body) + '</pre>')
+    buf.append("<h3>Charts (inline)</h3>")
+    for p in parts or []:
+        if not isinstance(p, dict):
+            continue
+        for f in (p.get("paths") or []):
+            if not isinstance(f, str) or not f.lower().endswith((".png", ".jpg", ".jpeg")):
+                continue
+            if not os.path.isfile(f):
+                continue
+            try:
+                import base64
+                raw = base64.b64encode(open(f, "rb").read()).decode("ascii")
+                mime = "image/jpeg" if f.lower().endswith((".jpg", ".jpeg")) else "image/png"
+                buf.append('<div><img style="max-width:900px;height:auto" src="data:' + mime + ';base64,' + raw + '"></div>')
+            except OSError:
+                pass
+    if paths:
+        buf.append('<p>Attachments: ' + e(', '.join(os.path.basename(str(x)) for x in paths)) + '</p>')
+    buf.append('</body></html>')
+    return '\n'.join(buf)
 
 
 def push_email_mirror(title, content, file_path=None, cfg=None):
@@ -532,6 +603,13 @@ def send_file_mail(file_path, cfg, title=None, body=None):
     而你又需要把文件留档/发给自己时，走这里。
     body：邮件正文（图片/文件随附的文本说明，如大盘四指数强弱结论）。
     """
+    # 2026-11-06 用户口径：非交易时段不再发「盘外选股」文件/截图。
+    _t = title or os.path.basename(str(file_path or ""))
+    if "盘外选股" in _t or "盘外选股" in os.path.basename(str(file_path or "")):
+        _ok, _why = push_gate_ok(_t, "")
+        if not _ok:
+            print("[推送门控] 跳过非交易时段盘外选股文件: %s | %s" % (_t, _why))
+            return False
     if not qqmail_ready(cfg) or not os.path.isfile(file_path):
         return False
     name = os.path.basename(file_path)
@@ -562,7 +640,16 @@ def send_image(png_path, cfg, body=None, title=None):
     现改为三段式：① QQ群机器人 → ② 企微机器人 → ③ **QQ邮箱附件兜底**。
     因 QQ 邮箱 SMTP 是**唯一合规且支持附件**的通道（pushplus/serverchan 都无附件能力），
     只要 qqmail 配好，图片必定送达；三路全无才返回 False。
+
+    ★ 2026-11-06：非交易时段「盘外选股」图片一律不发（远程 push.round 调试
+    曾导致 22:21 发出「图片 · 盘外选股_*.png」）。这类选股表格已改为邮件正文。
     """
+    _t = title or os.path.basename(str(png_path or ""))
+    if "盘外选股" in _t or "盘外选股" in os.path.basename(str(png_path or "")):
+        _ok, _why = push_gate_ok(_t, "")
+        if not _ok:
+            print("[推送门控] 跳过非交易时段盘外选股图片: %s | %s" % (_t, _why))
+            return False
     # ① QQ 群机器人（合规通道，用户 2026-09-27 选型）
     if qqbot_ready(cfg) and os.path.isfile(png_path) and not attach_disabled():
         try:
@@ -963,7 +1050,8 @@ def _push_qqbot(title, content, cfg, attachments=None):
     return ok
 
 
-def push(title, content, cfg, kind="notice", relay=True, payload=None):
+def push(title, content, cfg, kind="notice", relay=True, payload=None,
+         email_fallback=True):
     """统一微信推送入口。渠道顺序：企业微信机器人 > pushplus > serverchan。
 
     cfg 为 app_config.json 的 notify 段（dict）。返回是否至少一路发送成功。
@@ -972,6 +1060,9 @@ def push(title, content, cfg, kind="notice", relay=True, payload=None):
                    notice / candidates(选股) / intel / signal
     @param relay   False = 只走微信通道，不写 PC→APK 中继箱
     @param payload 结构化附加数据，原样透传给中继箱（见 relay_push）
+    @param email_fallback  False = 三路微信通道全失败时**不回落 QQ 邮箱、
+                   也不落盘排队**（2026-11-06 用户口径：盘前合集已有 HTML
+                   邮件，汇总文本再走邮箱兜底会变成第二封同标题邮件）。
 
     2026-09-15 加固（「无论如何都要推送」）：三通道全失败时消息**落盘排队**
     （_records/_push_queue.jsonl，同 title 去重），之后任一次推送成功自动补发
@@ -1002,7 +1093,7 @@ def push(title, content, cfg, kind="notice", relay=True, payload=None):
         sent = _push_pushplus(title, content, cfg)
     if not sent and not serverchan_disabled(cfg):
         sent = _push_serverchan(title, content, cfg)
-    if not sent:
+    if not sent and email_fallback:
         sent = _push_qqmail(title, content, cfg)
     # ★ QQ 群官方机器人（2026-09-27 用户选型）：**并行**发送，不参与上面的兜底链。
     #   原因是兜底链里 pushplus 一旦成功，排在后面的 QQ 就永远不会触发；
@@ -1012,10 +1103,12 @@ def push(title, content, cfg, kind="notice", relay=True, payload=None):
             _push_qqbot(title, content, cfg)
         except Exception as e:  # noqa: BLE001
             print("QQ群机器人推送异常: %s: %s" % (type(e).__name__, e))
-    if not sent:
+    if not sent and email_fallback:
         print("未配置推送(notify.wecom_key / pushplus_token / serverchan_key)或通道故障，"
               "已落盘排队待补发：\n%s\n%s" % (title, content))
         _enqueue_failed(title, content, kind, payload)
+    elif not sent:
+        print("[推送] 微信通道全部失败，按要求不回落 QQ邮箱 / 不排队补发：%s" % title)
     else:
         try:
             flush_pending()
@@ -1102,3 +1195,75 @@ def flush_pending(max_n=10):
     if sent:
         print("↩️ 已自动补发积压推送 %d 条（余 %d 条待通道恢复）" % (sent, len(remain)))
     return sent
+
+
+# ═══════════ 邮件整合发送（2026-10-30）═══════════
+# 约定：业务侧每个 build_xxx() 只「构建并返回内容」，一律不发送；
+# 由一个流程函数把几份内容收进 list，最后调 send_mail_digest() 一次发出：
+#   parts = [build_a(), build_b(), build_c()]
+#   push_channel.send_mail_digest("🌅 盘前合集", parts)
+def merge_parts(parts):
+    """[{title, body, paths}] → (正文, 附件路径列表)；同标题+同正文只留一份，附件去重。"""
+    bodies, paths, seen_t, seen_p = [], [], set(), set()
+    for p in parts or []:
+        if not isinstance(p, dict):
+            continue
+        t = (p.get("title") or "").strip()
+        b = (p.get("body") or "").strip()
+        if t or b:
+            key = (t, b)
+            if key not in seen_t:
+                seen_t.add(key)
+                bodies.append(("[%s]\n%s" % (t, b)) if (t and b) else (t or b))
+        for f in (p.get("paths") or []):
+            if f and os.path.isfile(f) and f not in seen_p:
+                seen_p.add(f)
+                paths.append(f)
+    return "\n\n".join(bodies), paths
+
+
+_DIGEST_SENT = os.path.join(_ROOT, "data", "_mail_digest_sent.json")
+
+
+def send_mail_digest(title, parts, cfg=None, force=False):
+    """把多份内容整合成**一封**邮件（多附件）一次发出。返回是否成功。
+
+    2026-11-06 用户口径：同一天同一标题**只发一次**。rhythm 标记丢失、
+    09:00 分支被 pre9/pre_msg 两个 flag 重复触发、或网络抖动重试，都靠这个
+    幂等锁兜住；force=True 才手动补发（锁文件按天覆盖，跨日自动失效）。
+    """
+    body, paths = merge_parts(parts)
+    if not body and not paths:
+        print("[邮件整合] 无内容可发: %s" % title)
+        return False
+    day = _dt.datetime.now().strftime("%Y-%m-%d")
+    key = day + "|" + str(title)
+    if not force:
+        try:
+            with open(_DIGEST_SENT, encoding="utf-8") as f:
+                sent = json.load(f) or {}
+        except (OSError, ValueError):
+            sent = {}
+        if sent.get(key):
+            print("[邮件整合] 今日已发过，跳过（幂等锁）：%s" % title)
+            return True
+    cfg = cfg or load_notify_cfg() or {}
+    try:
+        html_body = parts_to_html(title, parts, paths)
+        ok = bool(_push_qqmail(title, html_body, cfg, attachments=paths or None, html=True))
+    except Exception as e:  # noqa: BLE001
+        print("[邮件整合] 发送失败 %s: %s: %s" % (title, type(e).__name__, e))
+        return False
+    if ok:
+        try:
+            os.makedirs(os.path.dirname(_DIGEST_SENT), exist_ok=True)
+            with open(_DIGEST_SENT, "w", encoding="utf-8") as f:
+                json.dump({key: _dt.datetime.now().isoformat(timespec="seconds")},
+                          f, ensure_ascii=False)
+        except OSError:
+            pass
+    names = ", ".join(os.path.basename(x) for x in paths)
+    print("[邮件整合] %s → %d 字 / 附件 %d 个%s"
+          % (title, len(body), len(paths), (" (" + names + ")") if names else ""))
+    return ok
+

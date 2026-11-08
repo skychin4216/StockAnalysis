@@ -159,3 +159,108 @@ def gate_adjust(env, max_pos60=None, bypass=None):
     elif d == "BOTTOM":
         mp = max(mp, -3.0) if mp is not None else None
     return mp, bp
+
+
+# ──────────────────────────────────────────────────────────────────────────
+# 三态周期：跌透 / 中线 / 强势（2026-10-31 用户需求）
+#
+# 用户口径：推送里要直接看出「现在是大盘跌透、走到中线、还是强势」——
+# 这三个词对应三种截然不同的操作（跌透=左侧分批/只做T不追；中线=正常做；
+# 强势=可加仓但忌追高）。判定只用指数自身位置与动量，不看个股，避免与选股口径耦合。
+#
+# 阈值依据（与 docs/大盘环境与节日统计手册.md 一致）：
+#   · 跌透：指数近5日 ≤ -4%（统计上「跌透」窗口 5 日胜率 65.4%、中位 +4.86%），
+#     或 收盘在 MA60 下方且 60 日位置 ≤ 20 且近20日 ≤ -5%。
+#   · 强势：收盘 > MA20 > MA60 且近20日 ≥ +3%。
+#   · 其余 = 中线（含「反弹中但未成趋势」「高位滞涨」）。
+# ──────────────────────────────────────────────────────────────────────────
+def _ma(closes, n):
+    if len(closes) < n:
+        return None
+    return sum(closes[-n:]) / n
+
+
+def state3(snaps):
+    """大盘三态判定（snaps=指数日K，建议上证 sh000001）。
+
+    返回 {"label": "跌透"/"中线"/"强势", "pos60": 0~100, "chg5", "chg20",
+          "ma20", "ma60", "note": 一句话操作口径}
+    """
+    if not snaps or len(snaps) < 25:
+        return {"label": "中线", "pos60": None, "chg5": 0.0, "chg20": 0.0,
+                "ma20": None, "ma60": None, "note": "指数数据不足，按中线处理"}
+    closes = [_f(s.get("close")) for s in snaps]
+    c = closes[-1]
+    if c <= 0:
+        return {"label": "中线", "pos60": None, "chg5": 0.0, "chg20": 0.0,
+                "ma20": None, "ma60": None, "note": "收盘价缺失，按中线处理"}
+
+    def _chg(n):
+        if len(closes) <= n or closes[-1 - n] <= 0:
+            return 0.0
+        return (c / closes[-1 - n] - 1) * 100
+
+    chg5, chg20 = _chg(5), _chg(20)
+    ma20, ma60 = _ma(closes, 20), _ma(closes, 60)
+    win = closes[-60:] if len(closes) >= 60 else closes
+    lo, hi = min(win), max(win)
+    pos60 = ((c - lo) / (hi - lo) * 100) if hi > lo else 50.0
+
+    if chg5 <= -4.0 or (ma60 is not None and c < ma60 and pos60 <= 20 and chg20 <= -5.0):
+        label = "跌透"
+        note = "跌透：左侧分批、只做T不追高；等放量承接再加大仓位"
+    elif ma20 is not None and ma60 is not None and c > ma20 > ma60 and chg20 >= 3.0:
+        label = "强势"
+        note = "强势：可持股/加仓，但忌追高，回踩 MA20 再接"
+    else:
+        label = "中线"
+        note = "中线：正常做，涨了减、跌了低吸，不重仓单边"
+    return {"label": label, "pos60": round(pos60, 1), "chg5": round(chg5, 2),
+            "chg20": round(chg20, 2),
+            "ma20": round(ma20, 2) if ma20 else None,
+            "ma60": round(ma60, 2) if ma60 else None,
+            "note": note}
+
+
+def trend3(snaps, fast=20, slow=60):
+    """趋势三档（用于科创50 等**指数趋势**，比 state3 的绝对涨跌阈值稳）。
+
+    state3 的「跌透」用「近 5 日 ≤ −4%」，对科创50 这种 ±3% 日常波动太敏感、
+    会频繁误判；趋势层改用均线排列，与 `_phase_gate_bt` 回测口径一致：
+
+      上 = close > MA20 > MA60（多头排列）
+      下 = close < MA20 < MA60（空头排列）
+      平 = 其余（纠缠）
+
+    返回 {"label","chg20","pos60","ma20","ma60","note"}
+    """
+    if not snaps or len(snaps) < slow:
+        return {"label": "平", "chg20": 0.0, "pos60": 50.0,
+                "ma20": None, "ma60": None, "note": "指数数据不足，按平处理"}
+    closes = [_f(s.get("close")) for s in snaps]
+    c = closes[-1]
+    if c <= 0:
+        return {"label": "平", "chg20": 0.0, "pos60": 50.0,
+                "ma20": None, "ma60": None, "note": "收盘缺失，按平处理"}
+    m20 = sum(closes[-fast:]) / float(fast)
+    m60 = sum(closes[-slow:]) / float(slow)
+    chg20 = (c / closes[-21] - 1) * 100 if len(closes) > 21 and closes[-21] > 0 else 0.0
+    win = closes[-60:] if len(closes) >= 60 else closes
+    lo, hi = min(win), max(win)
+    pos60 = ((c - lo) / (hi - lo) * 100) if hi > lo else 50.0
+    if c > m20 > m60:
+        label, note = "上", "趋势↑：可进攻，回踩不破 MA20 有效"
+    elif c < m20 < m60:
+        label, note = "下", "趋势↓：不新开仓（题材追高最容易在这里亏）"
+    else:
+        label, note = "平", "趋势纠缠：只做强势板块内的低吸，不追高"
+    return {"label": label, "chg20": round(chg20, 2), "pos60": round(pos60, 1),
+            "ma20": round(m20, 2), "ma60": round(m60, 2), "note": note}
+
+
+def state3_line(snaps, prefix="🧭 大盘周期"):
+    """一行话术（供推送正文/通知复用）。"""
+    st = state3(snaps)
+    return "%s: %s（5日%+.1f%% / 20日%+.1f%% / 60日位置%s）｜%s" % (
+        prefix, st["label"], st["chg5"], st["chg20"],
+        ("%.0f%%" % st["pos60"]) if st["pos60"] is not None else "—", st["note"])

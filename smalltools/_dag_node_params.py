@@ -39,6 +39,10 @@ STRICT_SELECTION_REF = "select_params"
 
 # ── 各节点参数（按周期；缺省表示该周期未挂此节点）──────────────────────────────
 NODE_PARAMS = {
+    "streak_gate": {       # §37 B 连板闸门（默认值；运行时以 XML <config> 为准）
+        "": {"mode": "on", "sourceNode": "n_ai", "allowN3": True, "hardFilter": True},
+        "短线": {"mode": "on", "sourceNode": "n_ai", "allowN3": True, "hardFilter": True},
+    },
     "financial_health": {      # FinancialHealthNode 默认值（周期 pipeline 均挂载）
         "minScore": 60,        # 财务健康分及格线（满分 100）
         "maxDebtRatio": 70,    # 最大资产负债率 %
@@ -49,16 +53,16 @@ NODE_PARAMS = {
         "中线": {"minScore": 55},
         "长线": {"minScore": 55},
     },
-    "generate_orders": {       # GenerateOrdersNode：单次最大持仓数（2026-09-18 3→5 全周期统一）
-        "": {"maxHoldings": 5},
-        "短线": {"maxHoldings": 5},
-        "中线": {"maxHoldings": 5},
-        "长线": {"maxHoldings": 5},
+    "generate_orders": {       # GenerateOrdersNode：单次最大持仓数（2026-11-03 5→6：股票1~5 + 基金1~2）
+        "": {"maxHoldings": 6},
+        "短线": {"maxHoldings": 6},
+        "中线": {"maxHoldings": 6},
+        "长线": {"maxHoldings": 6},
     },
-    "swap_weak": {             # SwapWeakNode：换弱最大持仓数
-        "": {"maxHoldings": 5},
-        "短线": {"maxHoldings": 5},
-        "中线": {"maxHoldings": 5},
+    "swap_weak": {             # SwapWeakNode：换弱最大持仓数（2026-11-03 5→6）
+        "": {"maxHoldings": 6},
+        "短线": {"maxHoldings": 6},
+        "中线": {"maxHoldings": 6},
         # 长线 pipeline 未挂 swap_weak
     },
     "defensive_dividend": {    # DefensiveDividendNode（中线/长线）

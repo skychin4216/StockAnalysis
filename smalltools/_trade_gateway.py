@@ -52,9 +52,14 @@ ORDER_LOG = os.path.join(ROOT, "data", "_trade_orders.jsonl")
 PAPER_STATE = os.path.join(ROOT, "data", "_paper_account.json")
 
 # ── 风控阈值（与 _publish_candidates 的组合纪律同口径）──
-RISK_SINGLE_MAX = 0.30      # 单票占持仓市值上限
+RISK_SINGLE_MAX = 0.30      # 单票占持仓市值上限（2026-10-31 用户口径：单票 ≤30%）
 RISK_TOP2_MAX = 0.55        # 前 2 大合计
 RISK_DRAWDOWN_STOP = -0.08  # 组合整体浮亏线：跌破后禁开新仓
+# 2026-10-31 用户口径：**尽量半仓，尤其是下跌时期**。
+# 总仓位 = 持仓市值 / 总权益；正常上限 50%，组合浮亏 ≤ -3%（下跌期）收紧到 35%。
+RISK_MAX_GROSS = 0.50
+RISK_MAX_GROSS_DOWN = 0.35
+RISK_DOWN_DD = -0.03
 
 
 class Order(object):
@@ -90,12 +95,20 @@ def risk_check(orders, positions, account):
                 ok.append(o)
         return ok, rejects
     mv = {p["symbol"]: float(p.get("market_value") or 0) for p in (positions or [])}
+    gross = sum(mv.values())
+    # 2026-10-31：下跌期收紧要半仓（浮亏 ≤ -3% 时总仓位上限 35%，否则 50%）
+    cap_gross = RISK_MAX_GROSS_DOWN if dd <= RISK_DOWN_DD else RISK_MAX_GROSS
     for o in orders:
         if o.side != "buy":
             ok.append(o)
             continue
         add = o.qty * (o.price or 0)
         after = (mv.get(o.symbol, 0) + add)
+        if total > 0 and (gross + add) / total > cap_gross:
+            rejects.append((o, "总仓位将达 %.1f%% > %.0f%%（%s）"
+                            % ((gross + add) / total * 100, cap_gross * 100,
+                               "下跌期半仓" if cap_gross == RISK_MAX_GROSS_DOWN else "常态半仓")))
+            continue
         if total > 0 and after / total > RISK_SINGLE_MAX:
             rejects.append((o, "单票占比将达 %.1f%% > %.0f%%"
                             % (after / total * 100, RISK_SINGLE_MAX * 100)))
@@ -205,7 +218,8 @@ class PaperGateway(TradeGateway):
             with open(PAPER_STATE, encoding="utf-8") as f:
                 return json.load(f)
         except Exception:  # noqa: BLE001
-            return {"cash": 100000.0, "positions": {}}
+            # 2026-10-31 用户口径：每个账户初始资金 20 万（原 10 万）
+            return {"cash": 200000.0, "positions": {}}
 
     def _save(self, st):
         os.makedirs(os.path.dirname(PAPER_STATE), exist_ok=True)

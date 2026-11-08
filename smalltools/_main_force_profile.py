@@ -5,11 +5,11 @@
 与环境适配后接入 `_publish_candidates.build_candidates` 的共振重排。
 
 合成维度（对应 用户诉求：高控盘 + 主力资金 + 建仓时间 + 趋势 + 买卖点）：
-  . 控盘度/性质   <- `_control_identify.classify`（高控盘单主力 / 机构票 / 游资 / 多主力互掐）
-  . 主力生命周期   <- `_main_force.detect`（BUILD/PULL/WASH/DUMP，含 conf，即趋势+买卖点）
-  . 主力类型       <- `_holder_signals.json`（国家队/社保/北向 + 建仓时间=最早新进/加仓报告期）
-  . 游资席位级     <- `data/_lhb.json`（机构净买/游资上榜，补足量价代理）
-  . 主力资金       <- `_stock_fflow_*.json`（最新主力净额）
+  · 控盘度/性质   ← `_control_identify.classify`（高控盘单主力 / 机构票 / 游资 / 多主力互掐）
+  · 主力生命周期   ← `_main_force.detect`（BUILD/PULL/WASH/DUMP，含 conf，即趋势+买卖点）
+  · 主力类型       ← `_holder_signals.json`（国家队/社保/北向 + 建仓时间=最早新进/加仓报告期）
+  · 游资席位级     ← `data/_lhb.json`（机构净买/游资上榜，补足量价代理）
+  · 主力资金       ← `_stock_fflow_*.json`（最新主力净额）
 
 输出：data/_main_force_profile.jsonl
   {code,name,control,main_force,holder,lhb,fflow_main,score_delta(oscillation参考),reasons}
@@ -25,7 +25,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import _control_identify as ci
+import control_identify as ci
 import _main_force as MF
 import _review_nodes as RN
 
@@ -130,6 +130,7 @@ def build_profile(code, store, snap, inst, holder_map, lhb_map, fflow_map):
         "fflow_main": fflow_main,
         "reasons": [],
     }
+    # 参考分（oscillation），live 由 profile_adjust(env) 重算
     try:
         adj = RN.profile_adjust(prof, "oscillation")
         prof["score_delta"] = adj["score_delta"]
@@ -165,7 +166,7 @@ def main():
     for r in rows:
         for t in (r["holder"].get("types") or []):
             htypes[t] += 1
-    print("主力画像 -> %s (%d 只)" % (out, len(rows)))
+    print("主力画像 → %s (%d 只)" % (out, len(rows)))
     print("  控盘分布:", dict(lab))
     print("  长线资金:", dict(htypes))
     return 0

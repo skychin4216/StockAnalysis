@@ -55,7 +55,7 @@ class AmbushTab(QWidget):
         lay.setSpacing(6)
 
         top = QHBoxLayout()
-        title = QLabel("📡 雷达 TOP10（抄底 × ETF持仓 × 高息 × ETF低吸）")
+        title = QLabel("雷达 TOP10（抄底 × ETF持仓 × 高息 × ETF低吸）")
         title.setStyleSheet("font-weight:bold; font-size:13px; color:#FFB74D;")
         top.addWidget(title)
         top.addStretch(1)
@@ -87,11 +87,11 @@ class AmbushTab(QWidget):
         nav = QHBoxLayout()
         nav.addWidget(QLabel("进入："))
         for text, kw in (
-            ("🎯 抄底", "🎯 抄底"),
-            ("🧲 ETF", "🧲 ETF"),
-            ("💰 高息", "💰 高息"),
-            ("🧪 因子", "🧪 因子"),
-            ("📈 技术指标", "📈 K线趋势"),
+            ("抄底", "🎯 抄底"),
+            ("ETF", "🧲 ETF"),
+            ("高息", "💰 高息"),
+            ("因子", "🧪 因子"),
+            ("技术指标", "📈 K线趋势"),
         ):
             b = QPushButton(text)
             b.setMinimumWidth(0)

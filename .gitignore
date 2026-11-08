@@ -275,3 +275,6 @@ smalltools/_macro_sentinel_cache.json
 # 2026-10-30: pickle 二级缓存（155MB x2，本地生成物，不入库）
 data/kline_store.json.pkl
 data/kline_store.json.pklcache
+# 2026-11-01 分相运行日志（生成物，一天一相一个文件，天天增长不入库）。
+# 参数不另存：XML 仍是唯一参数源，不落 data/_params/ 之类派生物。
+data/_logs/

@@ -37,6 +37,17 @@ DAEMON_LOGS = [
 ]
 
 
+
+def relay_time_ok(now=None):
+    """Only forward daemon logs inside 08:30-15:30 on weekdays."""
+    import datetime as _dt
+    now = now or _dt.datetime.now()
+    if now.weekday() >= 5:
+        return False
+    hm = now.hour * 60 + now.minute
+    return 8 * 60 + 30 <= hm <= 15 * 60 + 30
+
+
 def load_state():
     try:
         if os.path.isfile(STATE_FILE):
@@ -105,13 +116,17 @@ def main():
                     state[name] = len(lines)
                     changed = True
                     continue
+                if not relay_time_ok():
+                    state[name] = len(lines)
+                    changed = True
+                    continue
                 show = new[-MAX_LINES:]
                 content = "\n".join(show)
                 title = "守护日志 · " + name
                 try:
                     import relay_push as rp
                     rp.push(title, content, kind="daemon_log",
-                            payload={"daemon": name, "lines": show}, keep=50)
+                            payload={"daemon": name, "lines": [content]}, keep=50)
                 except Exception as e:
                     print("守护日志推送失败 " + str(name) + ": " + str(e))
                 state[name] = len(lines)

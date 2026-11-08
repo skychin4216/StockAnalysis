@@ -1,0 +1,23 @@
+{
+ "generated_at": "2026-11-07T03:17:18",
+ "window": {
+  "start": "2026-08-07",
+  "end": "2026-11-07"
+ },
+ "status": "thin_sample",
+ "applied_to_production": false,
+ "min_n": 30,
+ "anchors": 16,
+ "best": {
+  "sl": 0.0,
+  "top_k": 1,
+  "src": "all",
+  "n": 7,
+  "qual_pct": 57.1,
+  "pl": 1.22,
+  "avg": 0.39,
+  "win_pct": 42.9,
+  "objective": 63.55
+ },
+ "note": "三个月窗口只作为候选门槛；未写生产参数，需下一窗口样本外复验。"
+}

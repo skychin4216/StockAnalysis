@@ -379,8 +379,22 @@ def scan(capital=100000.0, top=20):
     rows.sort(key=lambda r: (0 if r["div_yield"] >= HIGH_DIV_YIELD else 1,
                              -r["div_yield"],
                              -r["score"]))
+    # 2026-11-08：补 `data_date`（**行情数据日期**，不是生成时间）—— APK 高息页读它显示
+    # 「数据 <日期>」；此前文件里只有 generated_at，页面只能退回生成日期，看起来像「日期不对」。
+    data_date = ""
+    try:
+        import _kline_store as _KS
+        # ⚠ 变量名不能叫 _snaps —— 本模块有同名函数 `_snaps(store, code)`，会被当成局部变量
+        _idx = ((_KS.load_store() or {}).get("sh000001") or {}).get("snaps") or []
+        data_date = _idx[-1]["date"] if _idx else ""
+    except Exception:  # noqa: BLE001
+        data_date = ""
+    if not data_date:
+        _dates = [str(r.get("date") or "") for r in rows[:top]]
+        data_date = max([d for d in _dates if d], default="")
     return {
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "data_date": data_date,
         "capital": capital,
         "n_pool": len(items),
         "n_hit": len(rows),

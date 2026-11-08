@@ -81,3 +81,102 @@ Button(ctx).apply {
 
 **验证闭环（缺一不可）**：`gradlew :app:compileDebugKotlin`（APK）+ `python -m py_compile`（exe 改动文件）
 + 离屏构造 `MainWindow()._build_ui_phase2()`，打印新页行数与 `goto_deep` 跳转结果。
+
+## 7. 同类子页骨架：控制条**本页手写（照抄 ETF）** + 各页只画自己的表格（2026-11-05 修订）
+
+> ⚠ 本节 2026-11-05 被推翻重写。旧结论是「上半部分统一由 `QuantUiKit.topBar()/pageHeader()` 生成，
+> 禁止各页手搓一份」—— **这条本身就是 bug 的源头**，不要再按它做。
+
+### 7.1 事实：ETF 页不坏，是因为它**压根没用 `topBar`**
+
+- `EtfHoldingsFragment.buildXxxView()` 里的三行（`仅主板|日期|spacer|刷新` / `tab|spacer|🔍搜索` /
+  搜索行）全部是**本页手写**的 `LinearLayout` + `WRAP_CONTENT` 子控件，一次都没调 `QuantUiKit.topBar`。
+- 参考实现：`EtfHoldingsFragment`（控制条 ≈ L99~L160）、`DipPageFragment.buildDipView()`（L91~L182）、
+  `FactorInsightFragment.buildTopBars()`（2026-11-05 由 topBar 改为手写）。
+
+### 7.2 「照抄 ETF 就行」为什么会失败
+
+只抄了**外观**（几行、胶囊、tab 字样），却仍调用 `QuantUiKit.topBar(...)` 并直接 `addView(tb.root)`：
+
+- `topBar` 返回的 `root` **自带 `layoutParams`**；在 `ScrollView(isFillViewport = true)` 里
+  会被测量成**整页高**（实测 h≈1599px）；
+- 于是后面的 tab 行 / 表格全被挤成 **0 高** → 观感就是「整页只剩顶栏」「刷新/仅主板悬在页面中间」。
+
+规则（按优先级）：
+
+1. 子页控制条**本页手写**，不要调 `QuantUiKit.topBar`（ETF 页就是唯一可信模板）。
+2. 万一仍要复用：`host.addView(tb.root, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))`
+   显式覆写高度，**永远不要** `addView(tb.root)` 裸加（指标页就是这种写法，也安全）。
+3. 根 `ScrollView` 一律 `MATCH_PARENT × MATCH_PARENT`；写 `WRAP_CONTENT` 再挂进
+   「0 高 + weight=1」的宿主容器必定塌成「只有顶栏」。
+4. 表格区**先同步铺占位**（`⏳ 正在扫描…`），扫描完成 `removeAllViews()` 再替换；
+   否则扫描那几秒整页只剩控制条。
+
+### 7.3 各页只画自己的表格
+
+- 「抄底 / ETF持仓 / 高息 / 因子 / 指标」这类平级子页，**下半部分各页单独绘制自己的表格**
+  （`renderDipRight` / `renderContent` / `renderUniverse` / `renderIdleHint`），不复用别人的容器。
+- 抄底页表格口径（2026-11-05）：每类别一张表，列 = `名称|代码|来源|连跌|段跌%|RSI|量比|收盘|低吸区|高抛区`；
+  主力启动段 = `名称|代码|评分|标签`。
+- 因子页表格口径（2026-11-05）：全池打分按 `>0 偏多 / =0 中性 / <0 回避` 三段各一张表，
+  列 = `名称|代码|现价|动量20|距60高|振幅20|打分|结论`。
+- **禁止把「我的工作台」`QuantWorkbenchFragment` 整个塞进子页再切 `tradeMode`**：
+  工作台自己的圆形导航行（选股/持仓/回测/统计/通知）、公共「周期」行、每页外部参数条
+  全都会被带进来，形成不属于该子页的第二套上半部分，把真正的控制条挤到屏幕中部。
+  若暂时必须复用：用 `initial_mode` 标记嵌入，在 `setViewMode()` 末尾统一 `applyRadarEmbeddedChrome()`
+  剥离外壳（导航行 / 周期行 / 参数条 GONE + rootLayout 刷深色），
+  并给所有可能把外壳设回 VISIBLE 的异步回调（`updateCommonRowsForTab` 等）加守卫。
+- 表格数据异步时**同步先铺占位**（指标页 `renderIdleHint()` / 因子页 `tableHost` 占位是范式），
+  否则扫描那几秒整页只剩控制条 —— 这就是「总在页面中间先显示刷新/仅主板」的观感来源之一。
+
+### 7.4 已按本规范改造的页面（2026-11-05）
+
+| 页面 | 控制条 | 自己的表格 |
+|---|---|---|
+| `EtfHoldingsFragment` | 手写（基准） | ETF 持仓/埋伏表 |
+| `DipPageFragment`（抄底） | 手写（照抄 ETF） | 每类别一张 `addDipTable` / `addLaunchTable` |
+| `FactorInsightFragment`（因子） | 手写（本轮由 topBar 改为手写） | `renderUniverse()` 三段打分表 / `render(pack)` 单票画像 |
+| `TechIndicatorQuantFragment`（指标） | `topBar` + 显式 WRAP 覆写 | `rerenderResultRows()` |
+| `DividendWatchFragment`（高息） | 手写 | 高息表 |
+| `AmbushFragment`（雷达TOP10） | 手写（2026-11-08 由 `controlBar` 改为照抄 ETF） | `renderRows()` 一张横滑表 |
+
+### 7.5 点击控件时「中间闪一帧」的根因（2026-11-08，用户多次反馈）
+
+用 `QuantUiKit.controlBar` 的页面，**每次点 tab / 刷新都会重建整块控制条**；
+重建首帧里行1 的 `spacer(weight=1)` 还没拿到剩余宽度 → 「刷新」按钮先停在行中央一帧，
+视觉上就是「中间闪一下」。修复只有一种：**控制条在 `onCreateView` 里建一次**，点击只重渲染内容区。
+
+配套两条硬规则：
+1. **不要 `body.removeAllViews()` 再等异步结果**——先清空会让表「消失→出现」，同样闪。
+   正确做法：状态行写「…（下方为上次结果）」，新结果到了再整体替换内容区。
+2. 内容区必须是 `WRAP_CONTENT`，页面结构（控制条/标题/状态行/tab/搜索）**永不重建**。
+
+## 8. 搜索框 / 全池扫描取数：走「单一来源」共享构件（2026-11-07）
+
+抄底/高息/因子/指标/ETF 的「🔍 搜索」行**必须全部调用同一个 `QuantUiKit.wrapSearchBar(ctx, et, onSubmit, onTextChanged)`**
+（标签固定 `输入股票代码/名称` + EditText + 🔍 按钮，默认 GONE），**禁止各页手搓**——
+本次修复前 4 个页面把搜索框各写一遍，结果 抄底🔍误绑 `toggleSearch()`、因子用 `↩︎` 代替🔍、高息/指标缺标签。
+全池因子扫描枚举代码也必须走 `DailySnapshotDao.getAllCodes()`（全样本宇宙），**禁止 `getStockCodesByDate(单日)`**
+（非交易日/部分同步时单日代码表会塌成 1 只）。
+
+完整 API、反例表、取数诊断见 **`apk-shared-controls` SKILL.md**（搜索框与取数的单一来源规范）。
+
+## 8. 禁止 emoji（2026-11-08 用户硬性要求）
+
+**未经用户明确要求，界面文案一律不加 emoji** —— tab 名、按钮、标题、状态行、卡片标题、提示语全算在内。
+
+- 用户原话：「我让你加 emoji 了么？以后未经允许，不能加 emoji」。
+- 唯一例外：用户在需求里**自己写出来**的 emoji（例如他写的「🔍搜索」）才可保留。
+- 已清理（2026-11-08）：持仓成分 / 可以埋伏 / 精选 / 分红操作 / 雷达 TOP10 标题 / 信号巡诊。
+- 历史遗留的 📊 🌐 ✅ 🧧 📡 🩺 📌 之类，凡是改到那一行就顺手删掉，**不要新增**。
+
+## 9. 雷达各子页第一行/第二行统一模板（2026-11-08）
+
+雷达（雷达top10 / 抄底 / ETF / 高息 / 因子 / 指标）第一行与第二行**必须**由公共函数生成，禁止各页手写：
+
+    第一行：  时间   仅主板开关   pos120 开关   🔍搜索   刷新
+    第二行：  持仓成分   可以埋伏            （高息追加：精选  分红操作）
+
+- 时间只放日期 `yyyy-MM-dd`，不加「数据 / 本机 / 星期」等前缀后缀。
+- pos120 开关打开 = **只保留 pos120 < 0.5**（剔除高位票），文案固定为「pos120」。
+- 公共函数：`QuantUiKit.radarTopBar(...)` / `QuantUiKit.radarTabRow(...)`（见后文实现记录）。

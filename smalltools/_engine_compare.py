@@ -88,6 +88,10 @@ def ledger_stats(path):
         if not line:
             continue
         r = json.loads(line)
+        # §37.7：这里只做字符串区间比较、不做日K对齐，故月度锚点不会造成
+        # 「零命中」误判；但它们是 selected_YYYY-MM.json 的月度窗口标签（非交易日），
+        # 与完整日期实盘记录混在同一统计里，结论须标注口径混合。日级/连板逻辑请用
+        # _pick_history.load_ledger(daily_only=True) 或 resolve_month=True。
         if r.get("date", "") >= "2020-01":
             recs.append(r)
     by_period = {}
