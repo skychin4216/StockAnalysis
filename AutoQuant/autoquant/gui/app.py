@@ -1429,6 +1429,14 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 高息 tab 加载失败(不影响其它页): {_e}")
 
+        # 指标（K线趋势 / 六信号打分，镜像 APK TechIndicatorQuantFragment）
+        try:
+            from autoquant.gui.indicator_tab import IndicatorTab
+            self.indicator_tab = IndicatorTab()
+            right_panel.addTab(self.indicator_tab, "指标")
+        except Exception as _e:  # noqa: BLE001
+            print(f"[gui] 指标(K线趋势) tab 加载失败(不影响其它页): {_e}")
+
         # 自动交易 Tab（PC 自动化买卖 · 模拟盘骨架；灵魂=core.algorithms.auto_trader + _vpaper）
         # 2026-10-26：由「我的 → 工具与设置」提升为一级 Tab，位置紧随「量化选股」（见 apk_layout.TREE）
         try:

@@ -91,7 +91,7 @@ class AmbushTab(QWidget):
             ("ETF", "ETF"),
             ("高息", "高息"),
             ("因子", "因子"),
-            ("技术指标", "K线趋势"),
+            ("技术指标", "指标"),
         ):
             b = QPushButton(text)
             b.setMinimumWidth(0)
