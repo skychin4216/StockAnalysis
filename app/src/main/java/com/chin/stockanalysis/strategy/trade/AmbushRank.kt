@@ -2,10 +2,12 @@ package com.chin.stockanalysis.strategy.trade
 
 import android.content.Context
 import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
+import com.chin.stockanalysis.strategy.topology.nodes.PhaseAlgo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import kotlin.math.abs
 
 /**
  * ## 📡 雷达 TOP10 —— **APK 纯本机实现**。
@@ -15,19 +17,36 @@ import java.io.File
  *
  * | 来源 | 本机数据 | 加分 |
  * |---|---|---|
- * | 抄底 | `daily_snapshot` 全池扫连跌/超跌（连跌≥5 / 段跌≥10+RSI6≤30 / 连跌≥4+段跌≥8），取最深 40 只 | 15 |
- * | ETF持仓 | **assets 内置** `data/_etf_holdings.json` 只取清单与共持数，pos60 由本机日线现算；≤-35 加 20，否则 14，≥2 只共持再 +6 | 14~26 |
- * | 高息 | `filesDir/dividend_local.json`（本机 `DividendScanner`），S 25 / A 18 / 入场 10，股息率≥5% 再 +5 | 10~30 |
- * | 本机低吸 | 本机日线算 60 日回撤 + RSI6：dd60∈[-25,-12] 且 RSI6<30 → 22；dd60∈[-12,-8] 且 RSI6<40 → 10 | 10~22 |
+ * | 抄底 | `daily_snapshot` 全池扫连跌/超跌 + **大盘/科创50 闸门** + 跌势衰竭 | 15×闸门系数 |
+ * | ETF持仓 | **assets 内置** `data/_etf_holdings.json` 只取清单与共持数，pos60 由本机日线现算 | 14~26 |
+ * | 高息 | `filesDir/dividend_local.json`（本机 `DividendScanner`） | 10~30 |
+ * | 本机低吸 | 本机日线算 60 日回撤 + RSI6 | 10~22 |
  *
  * ⑤ 趋势加分同样用本机日线现算（MA5/10/20/60，只加不扣）。
  * 打分：基础 50 + 各路加分 + 多路共振（每多一路 +8）+ 趋势，上限 99，取前 N。
  * ⚠ 纯展示层排序，不参与也不改动任何选股链路。
  *
- * 已移除的 PC 依赖：`dip_universe_cache.json`、`etf_live_picks.json`、
- * `filesDir/_etf_holdings.json`（PC 推的覆盖副本）、`dividend_watch.json`。
+ * ## 2026-11-08 抄底路优化（用户口径）
+ * 「熊市突然从最高点下跌、反弹几次后可能连跌十几次都不反弹，纯连跌博反弹赌博太大，
+ * 需要配合上证或者科创50（科技相关）」。因此：
+ * 1. **指数分档**：主板票看上证 `sh000001`，科技票（300/301/688）看科创50 `sh000688`，
+ *    各算 `PhaseAlgo.state3`（跌透/中线/强势）与 `trend3`（上/下/平）。
+ * 2. **企稳判定**：站上 MA20 / 近 3 日不再创 20 日新低且收阳 / 放量长下影承接，三者之一。
+ * 3. **硬关**：指数空头排列（`trend3=下`）且未企稳 → **整路抄底关闭**（连跌十几根也不进雷达）。
+ *    依据 `docs/大盘环境与节日统计手册.md §16/§17`：冰点当天抢 5 日胜率仅 57.2%、破低率
+ *    81.7%；跌透（指数近 5 日≤-4%）后再吸 65.4%，跌透+指数>MA20 更优。
+ * 4. **软系数**：跌透且企稳 ×1.0；跌透未企稳 ×0.5；中线站上 MA20 ×0.8；中线偏弱 ×0.4；
+ *    强势 ×0.6（强势市场超跌反弹力度弱）。系数只作用于抄底路加分。
+ * 5. **个股跌势衰竭**：闸门系数 <1 时，个股还须命中 ≥2 个衰竭信号
+ *    （缩量止跌 / 近 3 日不新低 / RSI6 拐头 / 长下影收阳），否则跳过。
+ *
+ * 闸门摘要写进 [lastGateNote]，雷达页状态行展示，便于看出「为什么候选变少了」。
  */
 object AmbushRank {
+
+    /** 最近一次聚合的指数闸门摘要（供雷达页状态行显示）。 */
+    @Volatile
+    var lastGateNote: String = ""
 
     data class Row(
         val code: String,
@@ -39,7 +58,6 @@ object AmbushRank {
         val sources: List<String>,
         /** 兼容旧字段（原 PC 连板提示），本机自算恒为空。纯展示，不参与打分。 */
         val limitHint: String = "",
-        /** #5（2026-11-05）：趋势加分（12 趋势多头 / 8 均线向上 / 5 站上MA20），只加不扣。 */
         val trendBonus: Double = 0.0,
         val trendLabel: String = ""
     )
@@ -69,13 +87,26 @@ object AmbushRank {
         val rsi6: Double,
         val pos60: Double,
         val trend: Double,
-        val trendLabel: String
+        val trendLabel: String,
+        /** 跌势衰竭信号个数 0~4：缩量止跌 / 近3日不新低 / RSI6拐头 / 长下影收阳。 */
+        val exhaust: Int
     )
 
+    /** 指数闸门：主板看上证，科技票看科创50。scale=0 表示整路抄底关闭。 */
+    private data class IdxGate(
+        val name: String,
+        val state: String,
+        val trend: String,
+        val scale: Double,
+        val note: String
+    )
+
+    private fun isTech(bare: String): Boolean =
+        bare.startsWith("300") || bare.startsWith("301") || bare.startsWith("688")
+
     /**
-     * #5 趋势加分（原 PC `_ambush_rank._trend_of` 同口径）：
-     * MA5>MA10>MA20>MA60 且 MA20 上行 → 12「趋势多头」；MA5>MA20 且 MA20 上行 → 8「均线向上」；
-     * 站上 MA20 且 MA20 上行 → 5。均线没走顺 = 0，**不扣分**（只在雷达排序里加分，不进选股 DAG）。
+     * 趋势加分（原 PC `_ambush_rank._trend_of` 同口径）：MA5>MA10>MA20>MA60 且 MA20 上行 → 12；
+     * MA5>MA20 且 MA20 上行 → 8；站上 MA20 且 MA20 上行 → 5。均线没走顺 = 0，**不扣分**。
      */
     private fun trendOf(bars: List<DailySnapshotEntity>): Pair<Double, String> {
         if (bars.size < 65) return 0.0 to ""
@@ -103,17 +134,87 @@ object AmbushRank {
         }
     }
 
-    /** 近 6 日涨跌额口径的 RSI（与 DipPageFragment / EtfDipNodes 的 RSI6 一致）。 */
-    private fun rsi6(c: List<Double>): Double {
-        if (c.size < 7) return 50.0
+    /** 近 6 日涨跌额口径的 RSI；skip=1 取前一日，用于判 RSI6 拐头。 */
+    private fun rsi6(c: List<Double>, skip: Int = 0): Double {
+        val end = c.size - skip
+        if (end < 7) return 50.0
         var up = 0.0
         var dn = 0.0
-        for (i in c.size - 6 until c.size) {
+        for (i in end - 6 until end) {
             val d = c[i] - c[i - 1]
             if (d > 0) up += d else dn -= d
         }
         val s = up + dn
         return if (s <= 0) 50.0 else up / s * 100
+    }
+
+    /** 个股跌势衰竭信号数（0~4），弱市里用来过滤「还在阴跌的接飞刀」。 */
+    private fun exhaustOf(bars: List<DailySnapshotEntity>, streak: Int, c: List<Double>): Int {
+        if (bars.size < 25) return 0
+        val last = bars.last()
+        var n = 0
+        // ① 缩量止跌：连跌段均量 / 更早 20 日均量 <= 0.9
+        if (streak >= 3) {
+            val seg = bars.takeLast(streak).map { it.volume }.average()
+            val prior = bars.dropLast(streak).takeLast(20).map { it.volume }.average()
+            if (prior > 0 && seg / prior <= 0.9) n++
+        }
+        // ② 近 3 日不再创前 20 日新低
+        val recent3 = bars.takeLast(3)
+        val priorLows = bars.dropLast(3).takeLast(20).map { it.low }
+        val minPrior = priorLows.minOrNull() ?: Double.MAX_VALUE
+        if (recent3.all { it.low > minPrior }) n++
+        // ③ RSI6 拐头
+        if (rsi6(c, 0) > rsi6(c, 1)) n++
+        // ④ 长下影 + 收阳（下方有买盘承接）
+        val body = abs(last.close - last.open)
+        val lower = minOf(last.open, last.close) - last.low
+        if (last.close >= last.open && lower >= body * 1.5) n++
+        return n
+    }
+
+    /**
+     * 指数闸门。bars 必须**日期升序**且 ≥25 根；`getByCode` 返回倒序，调用方需 sortedBy。
+     * 熊市空头排列且未企稳 → scale=0，整路抄底关闭，避免「连跌十几次也不反弹」。
+     */
+    private fun indexGate(name: String, bars: List<DailySnapshotEntity>): IdxGate {
+        if (bars.size < 25) {
+            return IdxGate(name, "中线", "平", 0.4, "$name 指数数据不足，抄底路降档")
+        }
+        val b = PhaseAlgo.barsOf(bars)
+        val st = PhaseAlgo.state3(b)
+        val kc = PhaseAlgo.trend3(b)
+        val last = bars.last()
+        val c = last.close
+        val m20 = st.ma20 ?: c
+        val sunYang = last.close > last.open
+
+        // 企稳三选一：站上 MA20 / 近3日不新低且收阳 / 放量长下影承接
+        val recent3 = bars.takeLast(3)
+        val minPrior = bars.dropLast(3).takeLast(20).minOfOrNull { it.low } ?: Double.MAX_VALUE
+        val noNewLow = recent3.all { it.low > minPrior }
+        val v5 = bars.dropLast(1).takeLast(5).map { it.volume }.average()
+        val body = abs(last.close - last.open)
+        val lower = minOf(last.open, last.close) - last.low
+        val volSupport = v5 > 0 && last.volume >= v5 * 1.3 && lower >= body * 1.5 && sunYang
+        val stabilized = c > m20 || (noNewLow && sunYang) || volSupport
+
+        val (scale, why) = when {
+            kc.label == "下" && !stabilized ->
+                0.0 to "空头排列且未企稳，连跌反弹博弈风险大 → 抄底路关闭"
+            st.label == "跌透" && stabilized ->
+                1.0 to "跌透后企稳，弱势期低吸胜率最高"
+            st.label == "跌透" ->
+                0.5 to "跌透但未企稳，只给半档"
+            st.label == "强势" ->
+                0.6 to "强势市场超跌反弹力度弱，降档"
+            c > m20 ->
+                0.8 to "中线且站上MA20"
+            else ->
+                0.4 to "中线偏弱，谨慎"
+        }
+        val note = "$name ${st.label}/${kc.label} 近5日%.1f%% → 抄底×%.1f（%s）".format(st.chg5, scale, why)
+        return IdxGate(name, st.label, kc.label, scale, note)
     }
 
     private fun readJson(f: File): JSONObject? = try {
@@ -130,11 +231,26 @@ object AmbushRank {
     }
 
     suspend fun rank(ctx: Context, top: Int = 10): List<Row> = withContext(Dispatchers.IO) {
-        // ── ⓪ 一次全池扫描，本机算出所有后续要用的指标 ──
-        val metrics = LinkedHashMap<String, M>()   // bare 6 位 -> 指标
         val dao = runCatching {
             com.chin.stockanalysis.stock.database.StockDatabase.getInstance(ctx).dailySnapshotDao()
         }.getOrNull()
+
+        // ── ⓪a 指数闸门（主板=上证 / 科技=科创50）──
+        val shGate = indexGate(
+            "上证",
+            runCatching { dao?.getByCode("sh000001", 70) ?: emptyList() }
+                .getOrDefault(emptyList()).sortedBy { it.date }
+        )
+        val kcGate = indexGate(
+            "科创50",
+            runCatching { dao?.getByCode("sh000688", 70) ?: emptyList() }
+                .getOrDefault(emptyList()).sortedBy { it.date }
+        )
+        lastGateNote = "${shGate.note} ｜ ${kcGate.note}"
+        fun gateFor(bare: String): IdxGate = if (isTech(bare)) kcGate else shGate
+
+        // ── ⓪b 一次全池扫描，本机算出所有后续要用的指标 ──
+        val metrics = LinkedHashMap<String, M>()   // bare 6 位 -> 指标
         if (dao != null) {
             val codes = runCatching { dao.getAllCodes() }.getOrDefault(emptyList())
             for (code in codes) {
@@ -160,7 +276,7 @@ object AmbushRank {
                 metrics[bare] = M(
                     code = code, bare = bare, name = bars.last().name, price = last,
                     streak = streak, drop = drop, rsi6 = rsi6(c), pos60 = pos60,
-                    trend = tb, trendLabel = tl
+                    trend = tb, trendLabel = tl, exhaust = exhaustOf(bars, streak, c)
                 )
             }
         }
@@ -173,21 +289,27 @@ object AmbushRank {
             a.add(src, why, bonus)
         }
 
-        // ── ① 本机抄底（连跌 / 超跌），只取跌得最深的前 40 只，避免淹没其它路 ──
+        // ── ① 本机抄底（连跌 / 超跌）+ 指数闸门 + 跌势衰竭 ──
         val dip = metrics.values.filter { m ->
             m.streak >= 5 ||
                 (m.streak >= 4 && m.drop >= 10 && m.rsi6 <= 30) ||
                 (m.streak >= 4 && m.drop >= 8)
         }.sortedBy { it.drop }.take(40)
         for (m in dip) {
+            val g = gateFor(m.bare)
+            if (g.scale <= 0.0) continue                       // 熊市阴跌未企稳：整路关闭
+            if (g.scale < 1.0 && m.exhaust < 2) continue       // 弱市必须有跌势衰竭
             val cat = when {
                 m.streak >= 4 && m.drop >= 10 && m.rsi6 <= 30 -> "超跌"
                 m.streak >= 5 -> "连跌"
                 else -> "短线连跌"
             }
+            val bonus = 15.0 * g.scale * (if (m.exhaust >= 2) 1.0 else 0.9)
             put(
                 m.bare, m.name, m.price, "抄底",
-                "$cat ${m.streak}连跌 段跌%.1f%% RSI6=%.1f".format(m.drop, m.rsi6), 15.0
+                "$cat ${m.streak}连跌 段跌%.1f%% RSI6=%.1f ｜ ${g.name}${g.state}/${g.trend} ×%.1f 衰竭%d/4"
+                    .format(m.drop, m.rsi6, g.scale, m.exhaust),
+                bonus
             )
         }
 

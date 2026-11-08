@@ -481,7 +481,7 @@ python _year_backtest.py > out_year.txt
   手机看不到。本脚本逐个调 `_review_tools.py <cmd>`（pick/signal/holdings/fedhike/ambush，同一份实现），
   解析其 `__JSON__` 输出 → 合并写 `data/review_latest.json`（items.header/rows/note/png/generated_at）
   → `--upload` PUT 到 COS `stockanalysis/quant/review_latest.json`。
-  手机端：工作台 → 📊 统计 → 「📝 复盘」第三页（`ReviewFragment`）→ 「☁ 拉取最新」（`CloudSyncManager.downloadReview`）。
+  手机端：**复盘页已于 2026-11-08 删除**（`ReviewFragment` / `CloudSyncManager.downloadReview` / 远程面板下载行一并清理）；本脚本产物现仅供 PC / exe 复盘页使用。
   用法 `python _review_bundle.py [--keys pick,holdings] [--days 5] [--with-ambush] [--upload] [--only-upload]`。
   实测：fedhike 4.7s/22 行、holdings 27.1s/7 行×18 列。
   **已挂自动（2026-10-27）**：`_publish_candidates.py` 15:20 复盘推送成功分支末尾自动 `build(DEFAULT_KEYS)` + `upload()`，

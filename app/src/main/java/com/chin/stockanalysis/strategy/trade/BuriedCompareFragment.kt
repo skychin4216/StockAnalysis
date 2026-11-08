@@ -27,7 +27,7 @@ import java.util.Locale
  * 2026-11-08 用户需求（item 5「工作台整页双向滚动 + 对照显股」）：
  * 在「我的工作台」新增一节，把四个埋伏源的具体股票并排列出，便于一眼看出共振。
  *
- * 四源（与 ReviewFragment.ambushBlock / 雷达聚合同口径）：
+ * 四源（与雷达聚合同口径；原复盘页 ReviewFragment 已于 2026-11-08 删除）：
  *  - ETF持仓  → filesDir/etf_holdings.json        （stocks: code→{name,pos60,n,sum_ratio}，取 pos60≤-25 低位）
  *  - 高息     → filesDir/dividend_watch.json       （rows: {name,code,grade,state,price,div_yield,score}，取 S/A/入场）
  *  - 因子     → filesDir/factor_universe.json      （rows: [code,name,price,mom20,dist60,amp20,score]）

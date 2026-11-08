@@ -75,12 +75,8 @@ class CloudSyncManager(private val context: Context) {
         val sectorFlowKey: String,
         val downStreakKey: String,
         val dipUniverseKey: String,
-        /** 2026-10-27 复盘包（PC `_review_bundle.py` 生成，供工作台「📝 复盘」页渲染） */
-        val reviewKey: String,
         /** 2026-10-27 高股息扫描结果（PC `_dividend_watch.py --upload`，供「股息」页渲染） */
         val dividendKey: String,
-        /** 2026-10-27 复盘历史（PC 近 10 天合并包，供「📝 复盘 → ⟳ 刷新」看历史推送） */
-        val reviewHistoryKey: String,
         /** 2026-10-27 APK 自算高股息结果上行（「股息 → ☁ 云同步」上传给 PC） */
         val dividendApkKey: String,
         /** 2026-10-28 持仓分红操盘卡（PC `_dividend_hold.py --upload`） */
@@ -92,7 +88,11 @@ class CloudSyncManager(private val context: Context) {
         /** 2026-11-06 PC 推送结构化表（选股/做T），远程下载后自动出表格+图表 */
         val pushKey: String = "stockanalysis/quant/push_latest.json",
         /** 2026-11-07 APK 后台自动选股即时上行，PC 每轮同步进 APK精选台账 */
-        val apkPicksKey: String = "stockanalysis/quant/apk_picks_latest.json"
+        val apkPicksKey: String = "stockanalysis/quant/apk_picks_latest.json",
+        /** 2026-11-08 板块资金流强度快照（PC `_sector_flow_strength.py --upload`），供 SectorFlowStore */
+        val sectorFlowStrengthKey: String = "stockanalysis/quant/sector_flow_strength.json",
+        /** 2026-11-08 个股级板块位置映射（同脚本 --export），供 BoardPosGate 的 coef/标记 */
+        val boardPosKey: String = "stockanalysis/quant/board_pos_map.json"
     )
 
     /** 读取 cloud_sync 配置 */
@@ -111,11 +111,7 @@ class CloudSyncManager(private val context: Context) {
         sectorFlowKey = DataConfig.get("cloud_sync.sector_flow_key", "stockanalysis/quant/sector_flow_daily.json"),
         downStreakKey = DataConfig.get("cloud_sync.down_streak_key", "stockanalysis/quant/_down_streak_picks.json"),
         dipUniverseKey = DataConfig.get("cloud_sync.dip_universe_key", "dip_universe_cache.json"),
-        reviewKey = DataConfig.get("cloud_sync.review_key", "stockanalysis/quant/review_latest.json"),
         dividendKey = DataConfig.get("cloud_sync.dividend_key", "stockanalysis/quant/dividend_watch.json"),
-        reviewHistoryKey = DataConfig.get(
-            "cloud_sync.review_history_key", "stockanalysis/quant/review_history.json"
-        ),
         dividendApkKey = DataConfig.get(
             "cloud_sync.dividend_apk_key", "stockanalysis/quant/dividend_apk.json"
         ),
@@ -134,6 +130,14 @@ class CloudSyncManager(private val context: Context) {
         ),
         apkPicksKey = DataConfig.get(
             "cloud_sync.apk_picks_key", "stockanalysis/quant/apk_picks_latest.json"
+        ),
+        // 2026-11-08：板块位置闸的两个数据包（PC smalltools/_sector_flow_strength.py --upload）
+        sectorFlowStrengthKey = DataConfig.get(
+            "cloud_sync.sector_flow_strength_key",
+            "stockanalysis/quant/sector_flow_strength.json"
+        ),
+        boardPosKey = DataConfig.get(
+            "cloud_sync.board_pos_key", "stockanalysis/quant/board_pos_map.json"
         )
     )
 
@@ -562,63 +566,6 @@ class CloudSyncManager(private val context: Context) {
             }
         }
 
-    // ═══════════════════════════════════════════════════════════
-    // 4b. 复盘包：PC `_review_bundle.py` 生成的 review_latest.json（2026-10-27）
-    // ═══════════════════════════════════════════════════════════
-
-    /** 从 COS 下载复盘包（review_key），落盘 review_latest.json 并返回 JSON 文本。 */
-    suspend fun downloadReview(cfg: CloudConfig, onStatus: (String) -> Unit = {}): Result<String> =
-        withContext(Dispatchers.IO) {
-            if (cfg.bucket.isBlank() || cfg.reviewKey.isBlank()) {
-                return@withContext Result.failure(IllegalStateException("复盘包未配置（bucket/review_key 缺失）"))
-            }
-            onStatus("正在下载复盘包…")
-            try {
-                val key = cfg.reviewKey.lstripSlash()
-                val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
-                val url = "https://$host/$key"
-                val now = System.currentTimeMillis() / 1000
-                val auth = CosSigner.sign(
-                    secretId = cfg.secretId,
-                    secretKey = cfg.secretKey,
-                    method = "get",
-                    uriPathname = "/$key",
-                    httpParameters = emptyMap(),
-                    httpHeaders = mapOf("host" to host),
-                    startTime = now,
-                    endTime = now + 600
-                )
-                val request = Request.Builder()
-                    .url(url)
-                    .get()
-                    .header("Authorization", auth)
-                    .header("Host", host)
-                    .build()
-                client.newCall(request).execute().use { resp ->
-                    if (!resp.isSuccessful) {
-                        onStatus("复盘包下载失败: HTTP ${resp.code}")
-                        return@withContext Result.failure(RuntimeException("下载复盘包失败 HTTP ${resp.code}"))
-                    }
-                    val jsonText = resp.body?.string() ?: ""
-                    if (jsonText.isBlank()) {
-                        return@withContext Result.failure(RuntimeException("复盘包为空"))
-                    }
-                    java.io.File(context.filesDir, "review_latest.json").writeText(jsonText)
-                    onStatus("复盘包下载成功 ✓")
-                    Result.success(jsonText)
-                }
-            } catch (e: Exception) {
-                onStatus("复盘包下载失败: ${e.message}")
-                Result.failure(e)
-            }
-        }
-
-    /**
-     * 通用 JSON 下载（2026-10-27）：签名 GET → 落盘 `filesDir/<fileName>`。
-     *
-     * 复盘历史「⟳ 刷新」要展示「APK 自算 + PC 历史推送」，历史包由 PC
-     * `_review_bundle.py` 每天归档并合并成近 10 天的 review_history.json。
-     */
     /** 2026-11-06：PC 推送结构化表（选股/做T）→ filesDir/push_latest.json。
        下载完由 DownloadResultView 自动渲染表格 + JsonChartView 图表。 */
     suspend fun downloadPushBundle(cfg: CloudConfig): Result<String> =
@@ -676,12 +623,22 @@ class CloudSyncManager(private val context: Context) {
         }
     }
 
-    /** 复盘历史包（PC 近 10 天合并）→ filesDir/review_history.json */
-    suspend fun downloadReviewHistory(
+    /** 板块资金流强度快照 → filesDir/sector_flow_strength.json（SectorFlowStore 读）。 */
+    suspend fun downloadSectorFlowStrength(
         cfg: CloudConfig,
         onStatus: (String) -> Unit = {}
-    ): Result<String> =
-        downloadJsonTo(cfg, cfg.reviewHistoryKey, "review_history.json", "复盘历史", onStatus)
+    ): Result<String> = downloadJsonTo(
+        cfg, cfg.sectorFlowStrengthKey, "sector_flow_strength.json", "板块资金流强度", onStatus
+    )
+
+    /** 个股级板块位置映射 → filesDir/board_pos_map.json（BoardPosGate 读）。 */
+    suspend fun downloadBoardPosMap(
+        cfg: CloudConfig,
+        onStatus: (String) -> Unit = {}
+    ): Result<String> = downloadJsonTo(
+        cfg, cfg.boardPosKey, "board_pos_map.json", "板块位置映射", onStatus
+    )
+
 
     /** 通用小 JSON 上传（官方 SDK，带 Content-Type: application/json）。 */
     suspend fun uploadJsonTo(

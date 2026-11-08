@@ -36,8 +36,8 @@ import org.json.JSONObject
 /**
  * 远程控制面板（C/S · APK 客户端 · 可复用 View）
  *
- * 同一套面板可内嵌在两种入口：
- * - RemoteControlDialog（全屏）：AI 对话框「📡 远程」按钮等打开，含任务列表
+ * 同一套面板可内嵌（RemoteControlDialog 已于 2026-11-08 清理）：
+ * - MainActivity 底部「📡 远程」Tab（RemoteTabFragment）
  * - StrategyImportFragment「🎛 远程」卡片（compact=true）：数据→PC参数 页
  *
  * ## 布局（2026-09-22 精简版）
@@ -721,10 +721,6 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     .consumePcCandidatesFile(ctx, keepFile = true)
                 Result.success((r.getOrNull() ?: "已下载") + " · 并入 pc 精选 $n 只")
             }
-        }
-        row("复盘包 + 历史", "review_latest / review_history → 复盘页", "下载", "review_latest.json") {
-            val a = cloud.downloadReview(cfg)
-            if (a.isSuccess) cloud.downloadReviewHistory(cfg) else a
         }
         // 2026-11-06：PC 推送（选股/做T）→ 结构化 JSON → 表格 + 图表
         // 2026-11-07：手动下载也立即把 items.picks 写入「持仓 → pc 精选」。
