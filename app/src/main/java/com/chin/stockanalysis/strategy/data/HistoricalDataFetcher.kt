@@ -197,7 +197,9 @@ class HistoricalDataFetcher(private val context: Context) {
         try {
             val realtimeUrl = "${DataConfig.eastmoneyPush2}/clist/get?" +
                     "pn=1&pz=200&po=1&np=1&fltt=2&invt=2&fid=f3&fs=m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23" +
-                    "&fields=f2,f3,f4,f5,f6,f8,f9,f12,f14,f15,f16,f17,f18,f20,f23"
+                    // 2026-11-08 加 f13（市场：1=沪 0=深）：原来只按代码首字母判前缀，
+                    // 上证指数 000001 被写成 sz000001 → 与平安银行同码互相覆盖（平安银行价格一度变成 3649）。
+                    "&fields=f2,f3,f4,f5,f6,f8,f9,f12,f13,f14,f15,f16,f17,f18,f20,f23"
             val req = Request.Builder().url(realtimeUrl)
                 .addHeader("User-Agent", "Mozilla/5.0")
                 .addHeader("Referer", DataConfig.eastmoneyQuote)
@@ -215,7 +217,11 @@ class HistoricalDataFetcher(private val context: Context) {
                     for (i in 0 until diffList.length()) {
                         val item = diffList.getJSONObject(i)
                         val code = item.optString("f12", "")
+                        // f13: 1=沪 0=深；缺失(-1)时退回按代码首字母判断
+                        val mkt = item.optInt("f13", -1)
                         val prefix = when {
+                            mkt == 1 -> "sh"
+                            mkt == 0 -> "sz"
                             code.startsWith("6") || code.startsWith("9") -> "sh"
                             code.startsWith("4") || code.startsWith("8") -> "bj"
                             else -> "sz"
@@ -233,8 +239,10 @@ class HistoricalDataFetcher(private val context: Context) {
                             close = item.optDouble("f2", 0.0),
                             high = item.optDouble("f15", 0.0),
                             low = item.optDouble("f16", 0.0),
-                            volume = item.optLong("f5", 0L) * 100,
-                            amount = item.optDouble("f6", 0.0) * 10000,
+                            volume = item.optLong("f5", 0L) * 100,   // f5=手 → 股
+                            // 2026-11-08 修：f6 本身就是「元」（实测 闽发铝业 f6=5.39e8 ↔ 5.01×1.077亿股），
+                            // 原 *10000 把成交额放大 1e4 倍（工作台一度显示「成交 5.39万亿」）。
+                            amount = item.optDouble("f6", 0.0),
                             changePct = item.optDouble("f3", 0.0),
                             turnoverRate = item.optDouble("f8", 0.0),
                             mainNetInflow = 0.0,

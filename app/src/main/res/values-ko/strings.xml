@@ -5,8 +5,8 @@
     <!-- 하단 네비게이션 -->
     <string name="nav_chat">채팅</string>
     <string name="nav_agent">에이전트</string>
-    <string name="nav_stock">주식</string>
-    <string name="nav_strategy">퀀트 선정</string>
+    <string name="nav_stock">종목풀</string>
+    <string name="nav_strategy">워크벤치</string>
     <string name="nav_mine">나의</string>
 
     <!-- AI 채팅 -->

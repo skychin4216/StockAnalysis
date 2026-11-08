@@ -5,8 +5,8 @@
     <!-- Bottom Navigation -->
     <string name="nav_chat">Chat</string>
     <string name="nav_agent">Agent</string>
-    <string name="nav_stock">Stocks</string>
-    <string name="nav_strategy">Quant Picks</string>
+    <string name="nav_stock">StockPool</string>
+    <string name="nav_strategy">Workbench</string>
     <string name="nav_mine">Me</string>
 
     <!-- AI Chat -->

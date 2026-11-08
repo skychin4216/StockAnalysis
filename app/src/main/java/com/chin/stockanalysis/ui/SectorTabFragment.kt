@@ -37,9 +37,14 @@ class SectorTabFragment : Fragment() {
             it.arguments = Bundle().apply { putInt(ARG_TYPE, type) }
         }
 
-        /** 列权重（合计 7.85）：板块 / 涨跌 / 热度 / 主力 / 领涨 */
-        private val W = floatArrayOf(2.70f, 1.15f, 0.80f, 1.35f, 1.85f)
+        /**
+         * 列权重（合计 7.85）：板块 / 涨跌 / 热度 / 主力 / 领涨
+         * 2026-11-08：板块列 2.70 → 1.85 —— 原来板块名只有 2~4 个字，列太宽导致「板块」和「涨跌」之间一大片空白。
+         */
+        private val W = floatArrayOf(1.85f, 1.10f, 0.85f, 1.45f, 2.60f)
         private val HEAD = arrayOf("板块", "涨跌", "热度", "主力", "领涨")
+        /** 可排序列（对应 HEAD 下标）；空串=不可排序 */
+        private val SORT_KEYS = arrayOf("", "chg", "heat", "flow", "")
 
         private val C_UP = Color.parseColor("#E53935")
         private val C_DOWN = Color.parseColor("#43A047")
@@ -54,7 +59,12 @@ class SectorTabFragment : Fragment() {
 
     private var refreshJob: Job? = null
     private lateinit var listBox: LinearLayout
+    private lateinit var headBox: LinearLayout
     private var sectorType: Int = 2
+    /** 2026-11-08：排序状态 "" | chg(涨跌) | heat(热度) | flow(主力) */
+    private var sortKey: String = ""
+    private var sortAsc: Boolean = true
+    private var lastSectors: List<EastMoneyHotSectorSource.HotSector> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,14 +81,14 @@ class SectorTabFragment : Fragment() {
         }
 
         // ── 固定表头（不随列表滚动）──
-        val headWrap = LinearLayout(requireContext()).apply {
+        headBox = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(C_HEAD_BG)
             setPadding(dp(12), 0, dp(12), 0)
         }
-        headWrap.addView(buildHeadRow())
-        headWrap.addView(divider(Color.parseColor("#E6E8EF")))
-        root.addView(headWrap)
+        headBox.addView(buildHeadRow())
+        headBox.addView(divider(Color.parseColor("#E6E8EF")))
+        root.addView(headBox)
 
         // ── 列表 ──
         listBox = LinearLayout(requireContext()).apply {
@@ -181,11 +191,19 @@ class SectorTabFragment : Fragment() {
 
     private fun updateGrid(sectors: List<EastMoneyHotSectorSource.HotSector>) {
         if (!isAdded) return
+        lastSectors = sectors
         listBox.removeAllViews()
         if (sectors.isEmpty()) { showHint("暂无数据"); return }
-        sectors.forEachIndexed { i, s ->
+        // 2026-11-08：按表头选中的列排序（默认保持东财原顺序 = 涨幅榜）
+        val ordered = when (sortKey) {
+            "chg" -> sectors.sortedBy { it.changePercent }
+            "heat" -> sectors.sortedBy { it.hotScore }
+            "flow" -> sectors.sortedBy { it.mainNetInflow }
+            else -> sectors
+        }.let { if (sortKey.isNotBlank() && !sortAsc) it.reversed() else it }
+        ordered.forEachIndexed { i, s ->
             listBox.addView(createSectorRow(s, i % 2 == 1))
-            if (i < sectors.size - 1) listBox.addView(divider(C_LINE))
+            if (i < ordered.size - 1) listBox.addView(divider(C_LINE))
         }
     }
 
@@ -203,11 +221,41 @@ class SectorTabFragment : Fragment() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(8), 0, dp(8))
         }
+        // 2026-11-08：表头全部左对齐；涨跌/热度/主力 可点排序（⇅ → ▲ → ▼ → 取消）
         for (i in HEAD.indices) {
-            row.addView(cell(HEAD[i], 10f, C_HEAD_TX, true,
-                if (i == 0) Gravity.START else Gravity.END, W[i]))
+            val k = SORT_KEYS[i]
+            val sortable = k.isNotEmpty()
+            val active = sortable && sortKey == k
+            val tv = cell(
+                when {
+                    !sortable -> HEAD[i]
+                    active -> HEAD[i] + if (sortAsc) " ▲" else " ▼"
+                    else -> HEAD[i] + " ⇅"
+                },
+                10f, if (active) Color.parseColor("#1565C0") else C_HEAD_TX, true,
+                Gravity.START, W[i]
+            )
+            if (sortable) {
+                tv.isClickable = true
+                tv.setOnClickListener { toggleSort(k) }
+            }
+            row.addView(tv)
         }
         return row
+    }
+
+    /** 表头点击：同列 递增 → 递减 → 取消；换列从递增开始。重建表头 + 列表。 */
+    private fun toggleSort(key: String) {
+        if (sortKey == key) {
+            if (sortAsc) sortAsc = false else { sortKey = ""; sortAsc = true }
+        } else {
+            sortKey = key
+            sortAsc = true
+        }
+        headBox.removeAllViews()
+        headBox.addView(buildHeadRow())
+        headBox.addView(divider(Color.parseColor("#E6E8EF")))
+        updateGrid(lastSectors)
     }
 
     private fun cell(text: String, size: Float, color: Int, bold: Boolean, align: Int, weight: Float): TextView =
@@ -243,16 +291,16 @@ class SectorTabFragment : Fragment() {
 
         val cSign = if (s.changePercent >= 0) "+" else ""
         row.addView(cell("$cSign${"%.2f".format(s.changePercent)}%", 12f,
-            if (s.changePercent >= 0) C_UP else C_DOWN, true, Gravity.END, W[1]))
+            if (s.changePercent >= 0) C_UP else C_DOWN, true, Gravity.START, W[1]))
 
-        row.addView(cell("%.0f".format(s.hotScore), 11f, C_HEAT, false, Gravity.END, W[2]))
+        row.addView(cell("%.0f".format(s.hotScore), 11f, C_HEAT, false, Gravity.START, W[2]))
 
         val fSign = if (s.mainNetInflow >= 0) "+" else ""
         row.addView(cell("$fSign${"%.1f".format(s.mainNetInflow)}亿", 11f,
-            if (s.mainNetInflow >= 0) C_UP else C_DOWN, false, Gravity.END, W[3]))
+            if (s.mainNetInflow >= 0) C_UP else C_DOWN, false, Gravity.START, W[3]))
 
         row.addView(cell(if (s.top1StockName.isNotBlank()) s.top1StockName else "—",
-            10f, C_LEADER, false, Gravity.END, W[4]))
+            10f, C_LEADER, false, Gravity.START, W[4]))
         return row
     }
 }

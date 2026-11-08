@@ -43,8 +43,11 @@ class TopInstitutionNewsCollector(private val context: Context) {
 
         /** 全球 Top10 投资银行（东方财富研报中心 orgSName 匹配关键字） */
         private val TOP_INSTITUTIONS = listOf(
+            // 美国头部投行
             "高盛", "摩根士丹利", "摩根大通", "美银", "花旗",
-            "瑞银", "瑞信", "德意志银行", "巴克莱", "汇丰"
+            "瑞银", "瑞信", "德意志银行", "巴克莱", "汇丰",
+            // 中国头部券商（2026-11-08：用户要求覆盖「中美前三投研机构」）
+            "中金", "中信", "华泰"
         )
 
         private val DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd")

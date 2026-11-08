@@ -1067,12 +1067,11 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
         ))
         statusRow.addView(TextView(requireContext()).apply {
-            text = "🧹 清空"; textSize = 11f
-            setTextColor(Color.WHITE)
-            setPadding(dp(10), dp(4), dp(10), dp(4))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor("#37474F")); cornerRadius = dp(8).toFloat()
-            }
+            // 2026-11-08：与「通知」页的扫把统一——无深色背景，纯图标蓝字，不再突兀
+            text = "🧹"; textSize = 14f
+            setTextColor(Color.parseColor("#1565C0"))
+            setPadding(dp(10), dp(2), dp(6), dp(2))
+            contentDescription = "清空显示"
             isClickable = true
             setOnClickListener {
                 if (::statsContainer.isInitialized) statsContainer.removeAllViews()
@@ -1105,74 +1104,17 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
     }
 
     /**
-     * 统计页：🔄 刷新 / 📒 经验笔记 / 📝 复盘 三页切换（Tab 点击 + 横向滑动手势）。
-     * 2026-10-24：把原堆在统计页底部的经验笔记提升为与「刷新」平行的独立页。
-     * 2026-10-27：新增「📝 复盘」页（与 exe「统计 → 📝 复盘」同层级），内容 = ReviewFragment，
-     *             数据来自 PC `_review_bundle.py` 上传的 review_latest.json。
+     * 统计页（2026-11-08 结构简化，用户口径）：
+     *
+     *   「工作台 → 统计 → 工作台统计 / 经验笔记 / 复盘」三层结构砍成两层：
+     *   · **复盘页删除** —— 内容与「工作台统计」重复，没有独立价值；
+     *   · **经验笔记搬走** —— 移到「策略库 → 经验笔记」（策略库 = 策略 + 经验笔记）；
+     *   · 统计页只保留统计本体，不再有二级 Tab。
      */
     private fun buildSwipeableStatsNotes() {
-        val statsContent = buildStatsPage()
-        val notesPage = EtfNotesPanel.buildNotesPage(this@StrategyImportFragment)
-        val reviewHost = FrameLayout(requireContext()).apply {
-            id = View.generateViewId()
-            visibility = View.GONE
-        }
-        val tabLayout = TabLayout(requireContext()).apply {
-            setSelectedTabIndicatorColor(Color.parseColor("#E65100"))
-            setTabTextColors(Color.parseColor("#999999"), Color.parseColor("#E65100"))
-            setBackgroundColor(Color.WHITE); elevation = 2f
-            tabMode = TabLayout.MODE_FIXED
-            addTab(newTab().setText("工作台统计"))
-            addTab(newTab().setText("经验笔记"))
-            addTab(newTab().setText("复盘"))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        }
-        val frame = FrameLayout(requireContext()).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        }
-        frame.addView(statsContent)
-        frame.addView(notesPage)
-        frame.addView(reviewHost)
-        notesPage.visibility = View.GONE
-        tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabSelected(tab: TabLayout.Tab) {
-                val showStats = tab.position == 0
-                val showNotes = tab.position == 1
-                val showReview = tab.position == 2
-                statsContent.visibility = if (showStats) View.VISIBLE else View.GONE
-                notesPage.visibility = if (showNotes) View.VISIBLE else View.GONE
-                reviewHost.visibility = if (showReview) View.VISIBLE else View.GONE
-                if (showStats) fetchWorkbenchStats()   // 切到「刷新」页自动执行刷新
-                if (showReview && childFragmentManager.findFragmentByTag("wap_review") == null) {
-                    childFragmentManager.beginTransaction()
-                        .add(reviewHost.id,
-                            com.chin.stockanalysis.strategy.trade.ReviewFragment(), "wap_review")
-                        .commit()
-                }
-            }
-            override fun onTabUnselected(tab: TabLayout.Tab) {}
-            override fun onTabReselected(tab: TabLayout.Tab) {}
-        })
-        var downX = 0f
-        frame.setOnTouchListener { _, ev ->
-            when (ev.action) {
-                MotionEvent.ACTION_DOWN -> downX = ev.x
-                MotionEvent.ACTION_UP -> {
-                    val dx = ev.x - downX
-                    if (dx < -80 || dx > 80) {
-                        val cur = tabLayout.selectedTabPosition
-                        val next = if (dx < 0) kotlin.math.min(cur + 1, 2) else kotlin.math.max(cur - 1, 0)
-                        if (next != cur) tabLayout.selectTab(tabLayout.getTabAt(next))
-                    }
-                }
-            }
-            false
-        }
         pageStats.removeAllViews()
-        pageStats.addView(tabLayout)
-        pageStats.addView(frame)
+        pageStats.addView(buildStatsPage(), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
     }
 
     /**
@@ -1268,6 +1210,15 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
         fun statsTable(headers: List<String>, rows: List<List<String>>, colW: List<Int>): View {
             val ctx = requireContext()
             val table = TableLayout(ctx)
+            // 2026-11-08 用户口径：**每张表都跟页面同宽**。
+            // 原来列宽是写死的 dp（窄表比屏窄、宽表比屏宽），于是同一页里各 view 宽度参差。
+            // 现在：总宽 < 页面可用宽 → 按比例放大到铺满；总宽 > 可用宽 → 保持原宽，由表格自己的
+            // HorizontalScrollView 左右滑动（页面本身永远 = 屏宽）。
+            val availPx = resources.displayMetrics.widthPixels - dp(24)   // statsContainer 左右各 12dp
+            val totalDp = colW.sum()
+            val totalPx = dp(totalDp)
+            val scale = if (totalPx in 1 until availPx) availPx.toFloat() / totalPx else 1f
+            val ws = colW.map { (it * scale).toInt() }
             fun addRow(cells: List<String>, header: Boolean, bg: Int) {
                 val tr = TableRow(ctx)
                 cells.forEachIndexed { i, c ->
@@ -1279,7 +1230,7 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
                         gravity = Gravity.CENTER
                         setPadding(dp(6), dp(4), dp(6), dp(4))
                     }
-                    val w = if (i < colW.size) colW[i] else 72
+                    val w = if (i < ws.size) ws[i] else 72
                     tr.addView(tv, TableRow.LayoutParams(dp(w), TableRow.LayoutParams.WRAP_CONTENT))
                 }
                 table.addView(tr)
@@ -1288,11 +1239,10 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             rows.forEachIndexed { idx, r ->
                 addRow(r, false, if (idx % 2 == 0) Color.WHITE else Color.parseColor("#EEF3F8"))
             }
-            // 2026-10-28：表格自己套一层 HSV（外层整页不再横滚）→ 页面宽度恒等于屏宽，与笔记页一致
-            val totalDp = colW.sum()
+            // 表格自己套一层 HSV（外层整页不再横滚）→ 页面宽度恒等于屏宽
             if (totalDp > statsMaxWidthDp) statsMaxWidthDp = totalDp
             table.layoutParams = ViewGroup.LayoutParams(
-                dp(totalDp), ViewGroup.LayoutParams.WRAP_CONTENT)
+                if (scale > 1f) availPx else dp(totalDp), ViewGroup.LayoutParams.WRAP_CONTENT)
             val wrap = HorizontalScrollView(ctx).apply {
                 isHorizontalScrollBarEnabled = true
                 isScrollbarFadingEnabled = false

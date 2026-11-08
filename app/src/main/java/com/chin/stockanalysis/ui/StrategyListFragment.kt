@@ -93,7 +93,75 @@ class StrategyListFragment : Fragment() {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#F5F6FA"))
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
         }
-        initEngine(); buildUI(); return layout
+        initEngine(); buildUI()
+        // 2026-11-08：策略库升级为「策略 + 经验笔记」两个页签（笔记从「统计」页搬过来，见 StrategyFragment Tab2）
+        return wrapWithNotesTabs(layout)
+    }
+
+    /**
+     * 在外面套一层 TabLayout：0 = 策略（原策略库全部内容），1 = 经验笔记（EtfNotesPanel）。
+     * 直接返回外层 root，`layout` 本身不改动，避免动到 buildUI 里那一大堆既有控件。
+     */
+    private fun wrapWithNotesTabs(strategyRoot: View): View {
+        val ctx = requireContext()
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#F5F6FA"))
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+        }
+        // 2026-11-08：**不再用 Material TabLayout**（高度 48dp，两个页签占掉一大条）。
+        // 改成与「雷达」二级页签同款：11sp 纯文字 + 8/4dp 内边距，行高约 30dp。
+        val tabRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(6), dp(4), dp(6), dp(4))
+        }
+        val labels = listOf("策略", "经验笔记")
+        val tabViews = labels.map { label ->
+            TextView(ctx).apply {
+                text = label
+                textSize = 11f
+                setPadding(dp(8), dp(4), dp(8), dp(4))
+                isClickable = true
+            }
+        }
+        tabViews.forEachIndexed { i, tv ->
+            tabRow.addView(tv)
+            if (i < tabViews.size - 1) {
+                tabRow.addView(TextView(ctx).apply {
+                    text = "|"; textSize = 11f
+                    setTextColor(Color.parseColor("#D0D7DE"))
+                    setPadding(dp(2), 0, dp(2), 0)
+                })
+            }
+        }
+        root.addView(tabRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+
+        val frame = FrameLayout(ctx)
+        frame.addView(strategyRoot, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        val notes = ScrollView(ctx).apply {
+            isVerticalScrollBarEnabled = false
+            visibility = View.GONE
+            addView(com.chin.stockanalysis.strategy.trade.ui.EtfNotesPanel.buildNotesPage(this@StrategyListFragment))
+        }
+        frame.addView(notes, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        root.addView(frame, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+
+        fun select(i: Int) {
+            tabViews.forEachIndexed { idx, tv ->
+                tv.setTextColor(Color.parseColor(if (idx == i) "#E65100" else "#999999"))
+                tv.setTypeface(null, if (idx == i) Typeface.BOLD else Typeface.NORMAL)
+            }
+            val showNotes = i == 1
+            notes.visibility = if (showNotes) View.VISIBLE else View.GONE
+            strategyRoot.visibility = if (showNotes) View.GONE else View.VISIBLE
+        }
+        tabViews.forEachIndexed { i, tv -> tv.setOnClickListener { select(i) } }
+        select(0)
+        return root
     }
 
     private fun initEngine() {

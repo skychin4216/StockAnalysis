@@ -153,11 +153,6 @@ class ChatTabFragment : Fragment() {
     // 2026-10-24：控件收敛为两个 —— 🧠 深度（专家+深度融合，默认）/ 🤖 智能体（独立触发）
     private var analysisMode = AnalysisMode.DEEP
 
-    // HotSectors 缓存 — 30s 内不重复查 DB
-    private var cachedHotSectorsText: String? = null
-    private var cachedHotSectorsTime: Long = 0L
-    private var hotSectorsHideJob: Job? = null
-
     // ═══ 媒体与档案选择器 ═══
     private var photoUri: Uri? = null
 
@@ -226,9 +221,6 @@ class ChatTabFragment : Fragment() {
         setupTitleBar()
         initTts()
         showWelcomeMessage()
-        showHotSectors()
-        // 热门板块关闭按钮
-        binding.btnCloseHotSectors.setOnClickListener { binding.frameHotSectors.visibility = View.GONE }
         preloadMarketData()
         observeCrossTabBus()
         // 🧠 记忆体：进入对话页即把本地记忆刷进缓存，供 StockAIPromptBuilder 拼进 system prompt
@@ -240,7 +232,7 @@ class ChatTabFragment : Fragment() {
     override fun onResume() { super.onResume(); initProvider() }
     override fun onPause() { super.onPause(); saveCurrentConversation() }
     override fun onStop() { super.onStop(); saveCurrentConversation() }
-    override fun onDestroyView() { super.onDestroyView(); _binding = null; hotSectorsHideJob?.cancel() }
+    override fun onDestroyView() { super.onDestroyView(); _binding = null }
     override fun onDestroy() {
         super.onDestroy()
         cancelApiCall()
@@ -378,7 +370,6 @@ class ChatTabFragment : Fragment() {
                 val fetcher = com.chin.stockanalysis.strategy.data.HistoricalDataFetcher(requireContext())
                 val count = fetcher.fetchAllHistoricalData(days = 1)
                 Log.i(TAG, "📊 预取完成: $count 条")
-                cachedHotSectorsTime = 0L
             } catch (e: Exception) { Log.w(TAG, "预取失败: ${e.message}") }
         }
     }
@@ -535,7 +526,6 @@ class ChatTabFragment : Fragment() {
                 updateStockSuggest(s?.toString().orEmpty())
                 val hasText = !s.isNullOrBlank()
                 if (hasText) {
-                    binding.frameHotSectors.visibility = View.GONE
                     // 有输入：隐藏🎤，+变成↑发送箭头
                     binding.btnVoice.visibility = View.GONE
                     binding.btnSend.setImageResource(com.chin.stockanalysis.R.drawable.ic_send_arrow_up)
@@ -547,7 +537,6 @@ class ChatTabFragment : Fragment() {
                     binding.btnSend.setImageResource(android.R.drawable.ic_input_add)
                     binding.btnSend.setColorFilter(android.graphics.Color.parseColor("#FFFFFF"))
                     intentEngine.cancel()
-                    showHotSectors()
                 }
             }
         })
@@ -559,21 +548,43 @@ class ChatTabFragment : Fragment() {
         // 并入左侧两条杠菜单。第二轮补充：数据源诊断入口放回左侧两条杠菜单（不再是纯 logcat），
         // 点击后实时跑一次多源健康检查并以弹窗展示，便于现场排查行情拉取问题。
         binding.btnDrawer.setOnClickListener { view ->
-            val popup = PopupMenu(requireContext(), view)
-            popup.menu.add(0, 1, 0, "历史对话")
-            popup.menu.add(0, 2, 1, "修改标题")
-            popup.menu.add(0, 3, 2, "清空对话")
-            popup.menu.add(0, 4, 3, "数据源诊断")
-            popup.setOnMenuItemClickListener { item ->
-                when (item.itemId) {
-                    1 -> { showConversationHistory(); true }
-                    2 -> { showEditTitleDialog(); true }
-                    3 -> { startNewConversation(); true }
-                    4 -> { showDataSourceDiagnostics(); true }
-                    else -> false
-                }
+            // 2026-11-08：原 PopupMenu 被系统预留的图标列撑得很宽（4 个 4 字菜单却占掉大半屏）。
+            // 改为自绘 wrap_content 弹层：宽度严格 = 文字宽度 + 左右各 16dp。
+            val ctx = requireContext()
+            val dens = resources.displayMetrics.density
+            val box = android.widget.LinearLayout(ctx).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setBackgroundColor(android.graphics.Color.WHITE)
+                setPadding(0, (4 * dens).toInt(), 0, (4 * dens).toInt())
             }
-            popup.show()
+            val popup = android.widget.PopupWindow(
+                box,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                true
+            ).apply {
+                elevation = 8 * dens
+                setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.WHITE))
+                isOutsideTouchable = true
+            }
+            fun addItem(label: String, action: () -> Unit) {
+                box.addView(android.widget.TextView(ctx).apply {
+                    text = label
+                    textSize = 13f
+                    setTextColor(android.graphics.Color.parseColor("#333333"))
+                    setPadding((16 * dens).toInt(), (9 * dens).toInt(), (16 * dens).toInt(), (9 * dens).toInt())
+                    isClickable = true
+                    setOnClickListener {
+                        popup.dismiss()
+                        action()
+                    }
+                })
+            }
+            addItem("历史对话") { showConversationHistory() }
+            addItem("修改标题") { showEditTitleDialog() }
+            addItem("清空对话") { startNewConversation() }
+            addItem("数据源诊断") { showDataSourceDiagnostics() }
+            popup.showAsDropDown(view, 0, (4 * dens).toInt())
         }
     }
 
@@ -606,110 +617,6 @@ class ChatTabFragment : Fragment() {
         }
     }
 
-    fun toggleHotSectors(show: Boolean) {
-        if (show) showHotSectors() else { hotSectorsHideJob?.cancel(); binding.frameHotSectors.visibility = View.GONE }
-    }
-
-    private fun showHotSectors() {
-        hotSectorsHideJob?.cancel()
-        binding.frameHotSectors.visibility = View.VISIBLE
-        binding.tvHotSectors.text = "📊 正在加载热门板块数据..."
-        hotSectorsHideJob = lifecycleScope.launch {
-            delay(30_000L)
-            if (isAdded) requireActivity().runOnUiThread { binding.frameHotSectors.visibility = View.GONE }
-        }
-        val now = System.currentTimeMillis()
-        if (cachedHotSectorsText != null && (now - cachedHotSectorsTime) < 30_000L) { binding.tvHotSectors.text = cachedHotSectorsText; return }
-
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                // 第一步：获取10个东方财富概念板块涨幅
-                var hotSectors = com.chin.stockanalysis.stock.data.sources.EastMoneyHotSectorSource.conceptSectors
-                    .sortedByDescending { it.changePercent }.take(10)
-                if (hotSectors.isEmpty()) {
-                    val source = com.chin.stockanalysis.stock.data.sources.EastMoneyHotSectorSource()
-                    hotSectors = source.fetchSectorsByTypeDirect(type = 3, topN = 10).sortedByDescending { it.changePercent }.take(10)
-                }
-
-                // 第二步：对每个板块获取涨幅前5的成分股
-                val eastSource = com.chin.stockanalysis.stock.data.sources.EastMoneyHotSectorSource()
-                val allLeaders = mutableMapOf<String, List<com.chin.stockanalysis.stock.data.sources.EastMoneyHotSectorSource.LeaderStock>>()
-                for (s in hotSectors) {
-                    try {
-                        allLeaders[s.name] = eastSource.fetchSectorLeaders(s.code, 5)
-                    } catch (_: Exception) { allLeaders[s.name] = emptyList() }
-                }
-
-                // 第三步：格式化输出
-                val sectorLines = if (hotSectors.isNotEmpty()) {
-                    val lines = mutableListOf<String>()
-                    for (s in hotSectors) {
-                        val emoji = if (s.changePercent > 0) "📈" else "📉"
-                        val sign = if (s.changePercent > 0) "+" else ""
-                        lines.add("$emoji ${s.name} $sign${"%.2f".format(s.changePercent)}%")
-                        val leaders = allLeaders[s.name] ?: emptyList()
-                        if (leaders.isNotEmpty()) {
-                            val stockStr = leaders.map { l ->
-                                val cpSign = if (l.changePercent > 0) "+" else ""
-                                "${l.name} $cpSign${"%.2f".format(l.changePercent)}%"
-                            }.joinToString(" ")
-                            lines.add("  ├─ $stockStr")
-                        }
-                    }
-                    // Top5 个股汇总
-                    val allStocks = allLeaders.values.flatten().sortedByDescending { it.changePercent }
-                    if (allStocks.isNotEmpty()) {
-                        lines.add("")
-                        lines.add("🔥 涨幅Top5个股:")
-                        allStocks.take(5).forEach { l ->
-                            val emoji2 = if (l.changePercent > 0) "📈" else "📉"
-                            val sign2 = if (l.changePercent > 0) "+" else ""
-                            lines.add("$emoji2 ${l.name}(${l.code}) $sign2${"%.2f".format(l.changePercent)}%")
-                        }
-                    }
-                    lines.joinToString("\n")
-                } else "暂无实时板块数据"
-
-                // 第五步仍需要 db
-                val db = com.chin.stockanalysis.stock.database.StockDatabase.getInstance(requireContext())
-
-                // 第五步：保持 Top5 个股行不变
-                val recentTradingDay = com.chin.stockanalysis.ui.TradingDayPickerView.recentTradingDay().toString()
-                val allDates = db.dailySnapshotDao().getAvailableDates(5).sorted()
-                val effectiveDate = if (allDates.contains(recentTradingDay)) recentTradingDay else allDates.lastOrNull() ?: recentTradingDay
-                Log.i(TAG, "📊 showHotSectors: recentTradingDay=$recentTradingDay, effectiveDate=$effectiveDate, availableDates=${allDates.take(5)}")
-                val snapshots = db.dailySnapshotDao().getByDate(effectiveDate)
-                Log.i(TAG, "📊 showHotSectors: snapshots.size=${snapshots.size}, effectiveDate=$effectiveDate")
-                val checker = DataCompletenessChecker(db)
-                val hasEnoughData = snapshots.size >= 5
-                val stockLines = if (snapshots.isNotEmpty()) {
-                    val top5 = snapshots.sortedByDescending { it.changePct }.take(5)
-                    if (!hasEnoughData) {
-                        lifecycleScope.launch(Dispatchers.IO) {
-                            try { com.chin.stockanalysis.strategy.data.HistoricalDataFetcher(requireContext()).fetchAllHistoricalData(days = 1); cachedHotSectorsTime = 0L } catch (_: Exception) {}
-                        }
-                    }
-                    val sectorCache = mutableMapOf<String, String>()
-                    for (snap in top5) {
-                        sectorCache[snap.code] = lookupSectorLabel(snap.code, snap.name, db)
-                    }
-                    top5.joinToString("\n") { snap ->
-                        val emoji = if (snap.changePct > 0) "📈" else "📉"
-                        val sign = if (snap.changePct > 0) "+" else ""
-                        val sector = (sectorCache[snap.code] ?: "").replace("null", "").trim()
-                        val sectorSuffix = if (sector.isNotEmpty()) " [$sector]" else ""
-                        val codeShort = snap.code.takeLast(6)
-                        "$emoji ${snap.name}($codeShort) $sign${"%.2f".format(snap.changePct)}%$sectorSuffix"
-                    }
-                } else { lifecycleScope.launch(Dispatchers.IO) { try { com.chin.stockanalysis.strategy.data.HistoricalDataFetcher(requireContext()).fetchAllHistoricalData(days = 1); cachedHotSectorsTime = 0L } catch (_: Exception) {} }; "暂无交易日数据（后台拉取中...）" }
-
-                val text = if (!hasEnoughData) "$sectorLines\n\n🔥 最近交易日($effectiveDate) 涨幅Top5:\n$stockLines\n\n📥 数据拉取中" else "$sectorLines\n\n🔥 最近交易日($effectiveDate) 涨幅Top5:\n$stockLines"
-                Log.i(TAG, "📊 showHotSectors: effectiveDate=$effectiveDate, top5Snapshot: $stockLines")
-                if (hasEnoughData) { cachedHotSectorsText = text; cachedHotSectorsTime = System.currentTimeMillis() }
-                if (isAdded) requireActivity().runOnUiThread { binding.tvHotSectors.text = text; binding.tvHotSectors.minHeight = dpToPx(160); binding.tvHotSectors.requestLayout() }
-            } catch (e: Exception) { Log.w(TAG, "热门板块获取失败: ${e.message}") }
-        }
-    }
 
 
     private fun showWelcomeMessage() {
@@ -749,7 +656,7 @@ class ChatTabFragment : Fragment() {
         saveCurrentConversation(); messages.clear(); adapter.notifyItemRangeRemoved(0, messages.size.coerceAtLeast(0))
         hasAutoTitle = false; currentConvId = System.currentTimeMillis().toString(); sessionStartTime = System.currentTimeMillis()
         binding.tvChatTitle.text = getString(com.chin.stockanalysis.R.string.app_name)
-        showWelcomeMessage(); showHotSectors()
+        showWelcomeMessage()
     }
 
     // ════════════════════════════════════════

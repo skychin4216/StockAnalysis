@@ -6,8 +6,8 @@
     <string name="nav_chat">对话</string>
     <string name="nav_remote">远程</string>
     <string name="nav_agent">智能体</string>
-    <string name="nav_stock">股票</string>
-    <string name="nav_strategy">量化选股</string>
+    <string name="nav_stock">股池</string>
+    <string name="nav_strategy">工作台</string>
     <string name="nav_mine">我的</string>
 
     <!-- AI 聊天 -->

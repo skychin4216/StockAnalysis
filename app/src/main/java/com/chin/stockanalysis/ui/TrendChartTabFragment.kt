@@ -125,8 +125,7 @@ class TrendChartTabFragment : Fragment() {
         heatmapToggle = createToggle("热力图", selected = false) { showFeature("heatmap") { SectorFlowHeatmapFragment() } }
         toggleRow.addView(scanToggle)
         toggleRow.addView(trendToggle)
-        toggleRow.addView(rotationToggle)
-        toggleRow.addView(heatmapToggle)
+        // 2026-11-08：轮动/热力图 与「板块/热力」重复，技术扫描只保留 扫描/趋势
         root.addView(toggleRow)
 
         // ── 工具行：扫描 | 截图 | 搜索（仅「扫描股票池」子页显示；🔍 改为点击弹出输入框） ──

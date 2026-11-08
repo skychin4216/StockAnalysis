@@ -40,7 +40,8 @@ import java.util.Locale
  * - **刷新**：本机用 `DividendScanner.scan()` 现算（东财分红 + 腾讯实时价 + 设备端日线）。
  * - **持仓成分**：仅在「实仓」里的高息票（与 real_positions 取交集）。
  * - **可埋伏**：全部候选（默认），按股息率降序、≥5% 高息线与 2%~5% 参考段用分隔行隔开。
- * - **分红操作**：本机算持仓分红操盘方案（除权/红利税/建议手数/做T），见 [showHoldPlan]。
+ * - **分红操作**（2026-11-08 改）：**针对高息精选候选**（不是实仓）——按评分给出的建议金额折算拟建仓手数，
+ *   再算除权/红利税/填权概率/做T降本，回答「现在买这只高息票怎么操作收益最大」，见 [showHoldPlan]。
  * - **✅精选**：严苛高股息池（股息率≥4% + 连续分红≥5年 + 负债≤65% + 距52周高≤-15% + 经营现金流为正），
  *   一键写入股票池中心（user_watchlist, source=highdiv），自选页可按来源筛选。
  * - **🔍搜索**：模糊搜索（代码/名称/拼音/板块）。
@@ -277,7 +278,7 @@ class DividendWatchFragment : Fragment() {
             try {
                 val r = DividendScanner.scan(requireContext(), capital = 100000.0)
                 doc = r
-                dateTv.text = todayLabel()
+                // 日期由 render() 用 doc.data_date（本机日线最新交易日）回填，不再写「今天」
                 renderContent()
             } catch (e: Exception) {
                 Log.w(TAG, "本机扫描失败: ${e.message}")
@@ -367,12 +368,24 @@ class DividendWatchFragment : Fragment() {
         list.sortWith(compareByDescending { it.optDouble("div_yield", 0.0) })
 
         val gen = obj.optString("generated_at")
+        val dataDate = obj.optString("data_date").ifBlank { gen.take(10) }
         val pool = obj.optInt("n_pool", 0)
         val skip = obj.optInt("skipped_no_bars", 0)
+        val noDiv = obj.optInt("n_no_div", 0)
+        val stSkip = obj.optInt("n_st", 0)
+        val lowY = obj.optInt("n_low_yield", 0)
+        val divErr = obj.optString("div_error")
+        // 2026-11-08：日期显示「数据日期」（本机日线最新交易日），不再固定显示今天
+        if (dataDate.isNotBlank()) dateTv.text = "数据 $dataDate"
         val tag = if (mode == 2) "严苛高股息池" else (if (cached) "本机结果" else "刚算完")
-        statusTv.text = "%s %s ｜ 池 %d ｜ 命中 %d ｜ 无日线跳过 %d%s".format(
-            tag, gen, pool, list.size, skip,
-            if (searchActive && searchQuery.isNotBlank()) " ｜ 搜索:$searchQuery" else ""
+        statusTv.text = "%s %s ｜ 池 %d ｜ 命中 %d ｜ 无价 %d ｜ 无分红 %d ｜ 息<2%% %d%s".format(
+            tag, gen, pool, list.size, skip, noDiv, lowY,
+            when {
+                divErr.isNotBlank() -> " ｜ ⚠ 分红接口失败：$divErr"
+                stSkip > 0 -> " ｜ ST跳过 $stSkip"
+                searchActive && searchQuery.isNotBlank() -> " ｜ 搜索:$searchQuery"
+                else -> ""
+            }
         )
 
         if (list.isEmpty()) {
@@ -380,8 +393,12 @@ class DividendWatchFragment : Fragment() {
                 QuantUiKit.emptyHint(
                     requireContext(), p,
                     when {
+                        divErr.isNotBlank() -> "分红数据源失败：$divErr（网络恢复后点「刷新」重算）"
                         mode == 0 -> "「持仓成分」筛选后为空（当前持仓里没有高息票，或持仓代码不匹配）"
                         searchActive -> "没有匹配「$searchQuery」的高息票"
+                        skip >= pool && pool > 0 -> "池内 ${pool} 只全部拿不到现价（腾讯/东财行情都没返回），请检查网络后重试"
+                        (skip + noDiv + lowY) > 0 -> "池 $pool 只里：无现价 $skip、近4年无分红记录 $noDiv、" +
+                            "股息率<2% $lowY —— 所以 0 命中"
                         else -> "本次 0 只命中（都不在埋伏区，或本机缺日线数据）。"
                     }
                 )
@@ -512,42 +529,60 @@ class DividendWatchFragment : Fragment() {
     }
 
     // ── 🧧 分红操盘（2026-10-28：APK 本机自算，不再依赖 PC 上传/COS 下载）──
+    /**
+     * 🧧 分红操盘（2026-11-08 用户口径变更）
+     *
+     * 原来算的是**实仓持仓**的分红方案；改为算**高息精选候选 / 埋伏票**——
+     * 即「如果现在按建议金额买进这只高息票，除权能拿多少、打多少税、填权概率多少、
+     * 需不需要做T摊薄」，回答「怎么操作获取最大效益」。
+     * 拟持手数 = 评分给出的建议金额 / 现价（向下取整到手），不读实仓。
+     */
     private fun showHoldPlan() {
         val ctx = requireContext()
         mode = -1
         holdPlanShown = true
         updateTab()
-        statusTv.text = "🧧 分红操盘：本机计算中…"
+        val src = doc ?: highDivDoc
+        val rows = src?.optJSONArray("rows")
+        if (rows == null || rows.length() == 0) {
+            tableHost.removeAllViews()
+            tableHost.addView(
+                QuantUiKit.emptyHint(ctx, p, "还没有高息候选（先点「刷新」或「✅精选」算一遍）")
+            )
+            statusTv.text = "🧧 分红操盘：暂无可操作的高息候选"
+            return
+        }
+        statusTv.text = "🧧 分红操盘（高息精选候选）：本机计算中…"
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val db = StockDatabase.getInstance(ctx)
-                val pos = db.realPositionDao().getAllActive()
-                if (pos.isEmpty()) {
-                    tableHost.removeAllViews()
-                    tableHost.addView(QuantUiKit.emptyHint(ctx, p, "无活跃持仓（先到「实仓」录入）"))
-                    statusTv.text = "🧧 分红操盘：无活跃持仓"
-                    return@launch
-                }
-                fun nameMissing(n: String, code: String): Boolean =
-                    n.isBlank() || n == code || n == code.takeLast(6) || n.all { ch -> ch.isDigit() }
-                val nameFix: Map<String, String> =
-                    if (pos.any { nameMissing(it.stockName, it.stockCode) }) {
-                        runCatching {
-                            db.stockBasicDao().getAll().associate { b -> b.code to b.name }
-                        }.getOrDefault(emptyMap())
-                    } else emptyMap()
-                val holds = pos.map {
-                    val nm = if (nameMissing(it.stockName, it.stockCode))
-                        (nameFix[it.stockCode] ?: nameFix[it.stockCode.takeLast(6)] ?: "")
-                    else it.stockName
+                // 候选排序：评级 S>A>B，再按评分降序；取前 8 只（够看够操作）
+                val cands = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                    .sortedWith(
+                        compareBy<JSONObject> {
+                            when (it.optString("grade")) { "S" -> 0; "A" -> 1; else -> 2 }
+                        }.thenByDescending { it.optDouble("score", 0.0) }
+                    ).take(8)
+                val today = LocalDate.now().toString()
+                val holds = cands.map { o ->
+                    val price = o.optDouble("price", 0.0)
+                    val budget = o.optDouble("suggest_amount", 0.0).takeIf { it > 0 } ?: 10000.0
+                    val qty = if (price > 0) {
+                        ((budget / price / 100).toInt() * 100).coerceAtLeast(100)
+                    } else 0
                     DividendScanner.HoldInput(
-                        name = nm,
-                        bare = it.stockCode.takeLast(6),
-                        qty = it.quantity,
-                        cost = it.avgBuyPrice,
-                        buyDate = it.buyDate,
-                        price0 = it.currentPrice
+                        name = o.optString("name"),
+                        bare = o.optString("code").takeLast(6),
+                        qty = qty,
+                        cost = price,          // 按现价建仓
+                        buyDate = today,
+                        price0 = price
                     )
+                }.filter { it.qty > 0 }
+                if (holds.isEmpty()) {
+                    tableHost.removeAllViews()
+                    tableHost.addView(QuantUiKit.emptyHint(ctx, p, "候选缺少现价，无法折算手数（请点刷新重算）"))
+                    statusTv.text = "🧧 分红操盘：候选无现价"
+                    return@launch
                 }
                 val cap = try {
                     HoldingsAccountStore.getCapital(ctx, HoldingsAccountStore.ID_MAIN)
@@ -567,7 +602,7 @@ class DividendWatchFragment : Fragment() {
         tableHost.removeAllViews()
         val arr = doc.optJSONArray("cards")
         val n = arr?.length() ?: 0
-        statusTv.text = "🧧 持仓分红操盘 %d 只 ｜ 生成 %s（红利税差别化：<1月20%% / 1月~1年10%% / ≥1年0）"
+        statusTv.text = "🧧 高息埋伏分红操盘 %d 只（拟建仓口径）｜ 生成 %s（红利税差别化：<1月20%% / 1月~1年10%% / ≥1年0）"
             .format(n, doc.optString("generated_at"))
         if (n == 0) {
             tableHost.addView(

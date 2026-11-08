@@ -59,6 +59,10 @@ class SectorLeaderMapFragment : Fragment() {
 
         private val cache = ConcurrentHashMap<String, Entry>()
 
+        /** 2026-11-08：列权重（去掉「分」列后 5 列）板块/涨幅/主力/涨停/龙头 */
+        private val COL_W = floatArrayOf(2.05f, 1.0f, 1.10f, 0.75f, 2.60f)
+        private val COL_KEYS = arrayOf("", "chg", "flow", "lu", "")
+
         private const val C_BG = "#F5F6FA"
         private const val C_CARD = "#FFFFFF"
         private const val C_UP = "#E53935"
@@ -77,6 +81,9 @@ class SectorLeaderMapFragment : Fragment() {
     private val rows = LinkedHashMap<String, RowHolder>()
     private var expandedCode: String? = null
     private var builtFor = ""          // 已建表的板块集合指纹（变了才重建，否则只刷新数字）
+    /** 2026-11-08：排序状态 "" | chg(涨幅) | flow(主力) | lu(涨停) */
+    private var sortKey: String = ""
+    private var sortAsc: Boolean = true
 
     /** 板块成分 + 打分结果缓存条目（按板块代码，10 分钟） */
     private class Entry(
@@ -93,13 +100,11 @@ class SectorLeaderMapFragment : Fragment() {
         val flowTv: TextView,
         val luTv: TextView,
         val leaderTv: TextView,
-        val scoreTv: TextView,
         val detail: LinearLayout,
     )
 
     override fun onCreateView(inflater: LayoutInflater, c: ViewGroup?, b: Bundle?): View {
         val ctx = requireContext()
-        val title = arguments?.getString(ARG_TITLE) ?: "行业龙头（打分）"
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.parseColor(C_BG))
@@ -115,10 +120,7 @@ class SectorLeaderMapFragment : Fragment() {
         val t1 = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         }
-        t1.addView(TextView(ctx).apply {
-            text = "🐉 $title"
-            textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor(C_TEXT))
-        })
+        // 2026-11-08：去掉「🐉 行业龙头（打分）」标题（用户要求删掉），只留右上角更新时间
         t1.addView(View(ctx), LayoutParams(0, 1, 1f))
         updateTv = TextView(ctx).apply {
             text = "加载中…"; textSize = 10f; setTextColor(Color.parseColor(C_SUB))
@@ -126,7 +128,7 @@ class SectorLeaderMapFragment : Fragment() {
         t1.addView(updateTv)
         top.addView(t1)
         summaryTv = TextView(ctx).apply {
-            text = "点板块行展开评分榜；🐉=真龙头（放板块第一位）。分数=技术3+情绪4+板块3"
+            text = "点板块行展开评分榜；🐉=真龙头（放板块第一位）｜ 涨幅/主力/涨停 可点表头排序"
             textSize = 10f; setTextColor(Color.parseColor(C_SUB)); setPadding(0, dp(2), 0, 0)
         }
         top.addView(summaryTv)
@@ -173,7 +175,8 @@ class SectorLeaderMapFragment : Fragment() {
 
     private fun renderSectors(sectors: List<EastMoneyHotSectorSource.HotSector>) {
         if (!isAdded || view == null) return
-        val key = sectors.joinToString(",") { it.code }
+        // 2026-11-08：指纹带上排序状态 —— 点表头排序时自动重建（分数有 10 分钟缓存，重建很快）
+        val key = sectors.joinToString(",") { it.code } + "|" + sortKey + "|" + sortAsc
         if (key == builtFor) {          // 同一批板块：只更新数字，不重建（避免闪一下）
             for (s in sectors) {
                 val h = rows[s.code] ?: continue
@@ -190,11 +193,19 @@ class SectorLeaderMapFragment : Fragment() {
         // 汇总行
         val upCnt = sectors.count { it.changePercent > 0 }
         summaryTv.text = "活跃行业 ${sectors.size} 个 ｜ 上涨 $upCnt 个 ｜ " +
-            "分数=技术3+情绪4+板块3，🐉真龙头排板块第一位（回测：真龙头 T+5 +1.28% vs 跟风 +1.06%）"
+            "🐉真龙头排板块第一位（回测：真龙头 T+5 +1.28% vs 跟风 +1.06%）" +
+            if (sortKey.isNotBlank()) " ｜ 排序：${sortKeyLabel(sortKey)}${if (sortAsc) "↑" else "↓"}" else ""
         updateTv.text = "更新于 " + nowHms()
 
         column.addView(tableHead())
-        for (s in sectors) {
+        // 2026-11-08：按表头选中的列排序（涨停取已缓存的分板块涨停数，未算出时按 -1 排最后）
+        val ordered = when (sortKey) {
+            "chg" -> sectors.sortedBy { it.changePercent }
+            "flow" -> sectors.sortedBy { it.mainNetInflow }
+            "lu" -> sectors.sortedBy { cache[it.code]?.luCnt ?: -1 }
+            else -> sectors
+        }.let { if (sortKey.isNotBlank() && !sortAsc) it.reversed() else it }
+        for (s in ordered) {
             val row = buildRow(s)
             column.addView(row.row)
             column.addView(row.detail)
@@ -212,16 +223,41 @@ class SectorLeaderMapFragment : Fragment() {
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
                 .apply { setMargins(0, 0, 0, dp(4)) }
         }
-        val labels = listOf("板块", "涨幅", "主力", "涨停", "🐉 龙头(真龙头优先)", "分")
-        val w = floatArrayOf(2.0f, 1.0f, 1.05f, 0.75f, 2.5f, 0.6f)
+        // 2026-11-08：标题全部左对齐；「🐉 龙头(真龙头优先)」→「龙头」；删掉「分」列；
+        // 涨幅/主力/涨停 可点排序（⇅ → ▲ → ▼ → 取消）
+        val labels = listOf("板块", "涨幅", "主力", "涨停", "龙头")
+        val keys = arrayOf("", "chg", "flow", "lu", "")
         labels.forEachIndexed { i, t ->
+            val sortable = keys[i].isNotEmpty()
+            val active = sortable && sortKey == keys[i]
             head.addView(TextView(ctx).apply {
-                text = t; textSize = 9.5f; setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor(C_HEAD_TX)); gravity = Gravity.CENTER
-                layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, w[i])
+                text = when {
+                    !sortable -> t
+                    active -> t + if (sortAsc) " ▲" else " ▼"
+                    else -> t + " ⇅"
+                }
+                textSize = 9.5f; setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor(if (active) "#C62828" else C_HEAD_TX))
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, COL_W[i])
+                if (sortable) {
+                    isClickable = true
+                    setOnClickListener { toggleSort(keys[i]) }
+                }
             })
         }
         return head
+    }
+
+    /** 表头点击：同列 递增 → 递减 → 取消；换列从递增开始 */
+    private fun toggleSort(key: String) {
+        if (sortKey == key) {
+            if (sortAsc) sortAsc = false else { sortKey = ""; sortAsc = true }
+        } else {
+            sortKey = key
+            sortAsc = true
+        }
+        renderSectors(EastMoneyHotSectorSource.industrySectors.take(MAX_SECTORS))
     }
 
     private fun buildRow(s: EastMoneyHotSectorSource.HotSector): RowHolder {
@@ -235,7 +271,7 @@ class SectorLeaderMapFragment : Fragment() {
             isClickable = true
             setOnClickListener { toggle(s.code) }
         }
-        val w = floatArrayOf(2.0f, 1.0f, 1.05f, 0.75f, 2.5f, 0.6f)
+        val w = COL_W
 
         row.addView(TextView(ctx).apply {
             text = s.name
@@ -260,9 +296,8 @@ class SectorLeaderMapFragment : Fragment() {
             setPadding(dp(3), 0, 0, 0)
             layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, w[4])
         }
-        val scoreTv = numCell(w[5], 11f, bold = true)
         row.addView(chgTv); row.addView(flowTv); row.addView(luTv)
-        row.addView(leaderTv); row.addView(scoreTv)
+        row.addView(leaderTv)
 
         val detail = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -272,7 +307,7 @@ class SectorLeaderMapFragment : Fragment() {
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
                 .apply { setMargins(0, 0, 0, dp(3)) }
         }
-        val h = RowHolder(row, chgTv, flowTv, luTv, leaderTv, scoreTv, detail)
+        val h = RowHolder(row, chgTv, flowTv, luTv, leaderTv, detail)
         bindNumbers(h, s)
         return h
     }
@@ -325,10 +360,6 @@ class SectorLeaderMapFragment : Fragment() {
                                 else -> "#455A64"
                             }
                         )
-                    )
-                    h.scoreTv.text = top?.score?.toString() ?: "—"
-                    h.scoreTv.setTextColor(
-                        Color.parseColor(if ((top?.score ?: 0) >= 7) C_UP else C_SUB)
                     )
                     h.luTv.text = e.luCnt.toString()
                     h.luTv.setTextColor(Color.parseColor(if (e.luCnt >= 3) C_UP else C_SUB))
@@ -498,7 +529,7 @@ class SectorLeaderMapFragment : Fragment() {
 
     private fun numCell(weight: Float, size: Float, bold: Boolean = false): TextView =
         TextView(requireContext()).apply {
-            text = "—"; textSize = size; gravity = Gravity.CENTER
+            text = "—"; textSize = size; gravity = Gravity.START or Gravity.CENTER_VERTICAL
             setTextColor(Color.parseColor(C_SUB))
             if (bold) setTypeface(null, Typeface.BOLD)
             layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, weight)
@@ -507,6 +538,13 @@ class SectorLeaderMapFragment : Fragment() {
     private fun note(t: String): TextView = TextView(requireContext()).apply {
         text = t; textSize = 10f; setTextColor(Color.parseColor(C_SUB))
         setPadding(dp(2), dp(3), dp(2), dp(3))
+    }
+
+    private fun sortKeyLabel(k: String): String = when (k) {
+        "chg" -> "涨幅"
+        "flow" -> "主力"
+        "lu" -> "涨停"
+        else -> ""
     }
 
     private fun fmtPct(v: Double): String = "${if (v >= 0) "+" else ""}${"%.2f".format(v)}%"

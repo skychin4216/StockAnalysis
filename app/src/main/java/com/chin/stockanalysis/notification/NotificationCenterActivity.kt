@@ -14,8 +14,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import com.chin.stockanalysis.strategy.trade.ui.DownloadResultView
-import org.json.JSONObject
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -34,8 +32,9 @@ import kotlinx.coroutines.withContext
  *   1. **历史列表**：所有通知按时间倒序，带来源徽标与未读红点；
  *   2. **列表 ↔ 详情 直接切换**：点一条即在原位全屏展开详情（含「← 返回」按钮，
  *      无需系统返回键），像「做T」页一样即点即看；
- *   3. **详情双向滚动**：纵向 ScrollView 包横向 HorizontalScrollView，长文/宽表均可滚动并显滚动条；
- *   4. **精致卡片**：详情为圆角白卡，列表项带分隔线。
+ *   3. **详情双向滚动**：纵向 ScrollView 包横向 HorizontalScrollView；正文 `setHorizontallyScrolling`
+ *      不自动换行（推送里的对齐文本表格换行会散架），可左右拖 + 显示横向滚动条；
+ *   4. **纯文字详情**（2026-11-08）：图表/表格渲染先下线，只显示原文，后续再单独加回。
  *
  * 入口：点击系统通知（`TradeNotifier` 带 `EXTRA_NOTIF_ID` 直达该条）/「工作台 → 通知」圆形钮。
  * 存储：Room 表 `notif_record`（`NotifEntity`），仅保留最近 30 天。
@@ -149,8 +148,10 @@ class NotificationCenterActivity : AppCompatActivity() {
         }
         detailContainer.addView(detailTitle)
         detailContainer.addView(detailMeta)
-        // 正文：纵向 ScrollView 包 横向 HorizontalScrollView（双向滚动条），
-        // 2026-11-07 再加「图 → 表 → 原文全文」宿主；宽表不再压缩成一行。
+        // 正文：纵向 ScrollView 包 横向 HorizontalScrollView（双向滚动条）。
+        // 2026-11-08：① 正文 text 不再自动换行（setHorizontallyScrolling），推送里的对齐文本表格
+        //             换行会散架，改为整体左右滚动；② 去掉原来写死的 minimumWidth（屏宽-28dp），
+        //             它和卡片实际内宽对不上，右侧才会留一截空白。
         detailScroll = ScrollView(this@NotificationCenterActivity).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             isVerticalScrollBarEnabled = true
@@ -162,15 +163,16 @@ class NotificationCenterActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT)
             isHorizontalScrollBarEnabled = true
             isScrollbarFadingEnabled = false
+            setPadding(0, 0, 0, dp(4))      // 给横向滚动条留位置，避免压住最后一行文字
         }
         val contentBox = LinearLayout(this@NotificationCenterActivity).apply {
             orientation = LinearLayout.VERTICAL
-            minimumWidth = resources.displayMetrics.widthPixels - dp(28)
         }
         detailBody = TextView(this@NotificationCenterActivity).apply {
             textSize = 13f; setTextColor(Color.parseColor("#333333"))
             setTextIsSelectable(true); typeface = Typeface.MONOSPACE
             setLineSpacing(0f, 1.35f)
+            setHorizontallyScrolling(true)  // 关键：不换行，宽度随内容增长 → 可左右滚动
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -183,15 +185,17 @@ class NotificationCenterActivity : AppCompatActivity() {
         }
         contentBox.addView(detailBody)
         contentBox.addView(detailExtra)
+        // 子容器必须 WRAP_CONTENT，MATCH_PARENT 会把内容钉死在屏宽 → 横向永远滚不动
         hScroll.addView(contentBox, FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT))
         detailScroll.addView(hScroll, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT))
         detailContainer.addView(detailScroll)
+        // 2026-11-08：去掉左右 10dp 外边距——详情卡直接贴到屏幕两侧，右侧不再有空白条
         root.addView(detailContainer, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { setMargins(dp(10), dp(10), dp(10), dp(10)) })
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { setMargins(0, dp(8), 0, 0) })
 
         return root
     }
@@ -295,27 +299,9 @@ class NotificationCenterActivity : AppCompatActivity() {
             DateFormat.format("yyyy-MM-dd HH:mm:ss", e.ts), e.kindLabel,
             if (e.read) "已读" else "未读")
         detailBody.text = e.content
-        // 图 → 表放在原文下方；有需要复制/核对的文字仍由 detailBody 全文保留。
-        runCatching {
-            val v = DownloadResultView.buildInline(
-                this, e.content, "通知正文（图表 / 表格）", includeText = false)
-            v.layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT)
-            detailExtra.addView(v)
-        }
-        val pushFile = java.io.File(filesDir, "push_latest.json")
-        if (pushFile.isFile) {
-            runCatching {
-                val v = DownloadResultView.buildInlineFromRoot(
-                    this, JSONObject(pushFile.readText()),
-                    "PC 推送表（图表 / 表格）", includeText = false)
-                v.layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT)
-                detailExtra.addView(v)
-            }
-        }
+        // 2026-11-08（用户口径）：**先把图表去掉，只显示文字版**。
+        // 原先是 DownloadResultView.buildInline(content) + push_latest.json 的图表/表格；
+        // 图表渲染效果还不成熟，后续再单独加回来。此处保留 detailExtra 容器不删，方便后续挂新视图。
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()

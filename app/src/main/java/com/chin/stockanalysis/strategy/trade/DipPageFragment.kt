@@ -37,7 +37,8 @@ import kotlinx.coroutines.withContext
  * `root` 自带的 layoutParams 带进 ScrollView(fillViewport)，被量成整页高，
  * 下面的 tab 行 / 表格全变 0 高。详见 .codebuddy/skills/apk-ui-style/SKILL.md。
  *
- * 数据源与算法原样搬自原 QuantWorkbenchFragment（本机收盘缓存优先，无缓存则扫本机日线）。
+ * 数据源与算法：**全部本机自算**（2026-11-08 去掉 PC 收盘缓存/COS 依赖），
+ * 扫描池 = 本机 daily_snapshot 全样本 ∪ ETF 持有 ∪ 股票池 ∪ 自选 ∪ AI精选。
  */
 class DipPageFragment : Fragment() {
 
@@ -395,6 +396,7 @@ class DipPageFragment : Fragment() {
         lifecycleScope.launch(Dispatchers.IO) {
             val rows = LinkedHashMap<String, DipRow>()
             var launchPicks = emptyList<LaunchSignal.Pick>()
+            var poolSize = 0          // 状态行展示用（pool 在 try 内声明）
             try {
                 val db = StockDatabase.getInstance(ctx)
             val idx = IndexBeta.series(ctx)   // 上证指数序列（叠加上证算高低点）
@@ -437,13 +439,22 @@ class DipPageFragment : Fragment() {
                     try {
                         db.aiSelectedStockDao().getAll().forEach { if (it.stockCode.isNotBlank()) pool.add(it.stockCode.takeLast(6)) }
                     } catch (_: Exception) { }
+                    // 2026-11-08：补「本机全样本」——不再依赖 PC 收盘缓存给候选，
+                    // 凡是本机 daily_snapshot 有日线的票都进扫描池（PC 只负责把日线种子下来）。
+                    try {
+                        db.dailySnapshotDao().getAllCodes().forEach { c ->
+                            if (c.isNotBlank()) pool.add(if (c.length >= 6) c.takeLast(6) else c)
+                        }
+                    } catch (_: Exception) { }
                 }
                 val nameOf = all.associate { it.code.takeLast(6) to it.name } + (cacheNames ?: emptyMap())
+                // 裸码 → 全码 一次建表（原来在 700 只的循环里 firstOrNull 扫 5000 条 basic，O(n²)）
+                val fullCodeOf = all.associate { it.code.takeLast(6) to it.code }
+                poolSize = pool.size
 
                 // ── ② 扫描：连跌/超跌 ──
                 for (bare in pool) {
-                    val code = all.firstOrNull { it.code.takeLast(6) == bare }?.code
-                        ?: guessFullCode(bare) ?: continue
+                    val code = fullCodeOf[bare] ?: guessFullCode(bare) ?: continue
                     val snaps = try {
                         db.dailySnapshotDao().getByCode(code, 250)
                     } catch (_: Exception) { emptyList() }
@@ -578,10 +589,9 @@ class DipPageFragment : Fragment() {
                 val dc = MarketSupport.dipConfirm(ctx)
                 // 2026-11-05：状态行写清「来源 / 只数 / 本机缺日线几只」，避免只看表格以为算法没跑
                 val synth = if (dipSynthCount > 0) "（其中 $dipSynthCount 只本机无日线，区间显示 —）" else ""
-                val asOf = if (dipCacheAsOf.isNotBlank()) " $dipCacheAsOf" else ""
-                statusTv.text = if (forceCodes != null)
-                    "抄底候选（PC 收盘缓存$asOf）：共 ${list.size} 只$synth · 短线反弹持≤3日"
-                else dc.note() + "\n本机扫描：共 ${list.size} 只（连跌≥5 / 超跌 / 短线连跌）· 短线反弹持≤3日"
+                // 2026-11-08：不再显示「PC 收盘缓存 …」，雷达全部本机自算
+                statusTv.text = dc.note() +
+                    "\n本机扫描（全样本 $poolSize 只）：命中 ${list.size} 只$synth（连跌≥5 / 超跌 / 短线连跌）· 短线反弹持≤3日"
                 dipAllRows = rows
                 dipLaunchPicks = launchPicks
                 dipScanFinished = true
@@ -590,54 +600,16 @@ class DipPageFragment : Fragment() {
         }
     }
 
-    /** 抄底页 ⟳ 刷新：**先读本地收盘缓存（秒出，不等网络）**；无缓存立即本地扫描、网络下载放后台。
-     *  2026-11-03 修「第一次打开 app 抄底页空白/卡住」：旧逻辑第一步就联网下载 dip_universe_cache，
-     *  云已配置但网络慢/超时时会长时间卡在「拉取收盘抄底缓存…」，首次装 app 又无本地缓存 → 再叠全池扫描。
-     *  现改为「本地优先 + 网络后台」，进页立刻有内容或立刻开始扫描。 */
+    /**
+     * 抄底页 ⟳ 刷新（2026-11-08 用户口径：**雷达全部本机自算，不再读 PC 收盘缓存/COS**）。
+     *
+     * 扫描池 = 本机 daily_snapshot 全样本 ∪ ETF 持有 top10 ∪ 统一股票池 ∪ 自选 ∪ AI精选，
+     * 形态/连跌/RSI/振幅/低吸高抛区间全部在设备上现算，PC 只作为日线数据源（kline_store 种子）。
+     * 保留原方法名只是为了不改动既有调用点。
+     */
     private fun runDipFromCache(statusTv: TextView) {
-        val ctx = requireContext()
-        statusTv.text = "读取本机收盘缓存…"
-        lifecycleScope.launch(Dispatchers.IO) {
-            // ① 本地缓存优先
-            val f = java.io.File(ctx.filesDir, "dip_universe_cache.json")
-            val parsed = if (f.exists() && f.length() > 17L) {
-                try {
-                    parseDipCache(f)
-                } catch (_: Exception) {
-                    null
-                }
-            } else null
-            if (parsed != null && parsed.first.isNotEmpty()) {
-                val (codes, catMap, nameMap) = parsed
-                withContext(Dispatchers.Main) {
-                    statusTv.text = "读取收盘缓存：${codes.size} 只候选（主力/近期热门/周期股）…"
-                    runDipConsolidated(statusTv, cacheCats = catMap, cacheNames = nameMap, forceCodes = codes)
-                }
-            } else {
-                // ② 无本地缓存：立即本地扫描（不等网络）
-                withContext(Dispatchers.Main) {
-                    statusTv.text = "首次扫描中（本机无收盘缓存，约 5~15 秒）…"
-                    runDipConsolidated(statusTv)
-                }
-            }
-            // ③ 后台静默更新缓存（失败不打扰，不影响已渲染结果）
-            try {
-                val mgr = com.chin.stockanalysis.cloud.CloudSyncManager(ctx)
-                val cfg = mgr.loadConfig()
-                if (mgr.isConfigured(cfg)) {
-                    val hadLocal = parsed != null && parsed.first.isNotEmpty()
-                    val r = mgr.downloadDipUniverse(cfg) {}
-                    // 2026-11-05：**首次装机/缓存过期**时本地没有候选 → 下载成功后立刻用新缓存重跑一次，
-                    // 否则要等下次进页才有数据（用户看到的就是"抄底页一只股票都没有"）。dipAutoRerun 防重入。
-                    if (r.isSuccess && !hadLocal && !dipAutoRerun) {
-                        dipAutoRerun = true
-                        withContext(Dispatchers.Main) {
-                            if (isAdded) dipStatusTv?.let { runDipFromCache(it) }
-                        }
-                    }
-                }
-            } catch (_: Exception) { }
-        }
+        statusTv.text = "本机扫描中（全样本，约 5~20 秒）…"
+        runDipConsolidated(statusTv)
     }
 
     /** 解析 dip_universe_cache.json：返回 (候选裸码集合, 裸码→分类列表, 裸码→名称)。 */
@@ -779,7 +751,7 @@ class DipPageFragment : Fragment() {
         // 这里只负责本页自己的表格：扫描未完成时先给一行状态，避免整页只剩控制条。
         if (!dipScanFinished && dipAllRows.isEmpty() && dipLaunchPicks.isEmpty()) {
             dipRightBox.addView(TextView(requireContext()).apply {
-                text = "⏳ 正在扫描抄底候选…（先读本机收盘缓存，无缓存则扫本机日线，约 2~15 秒）"
+                text = "⏳ 正在扫描抄底候选…（本机全样本日线，约 5~20 秒）"
                 textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
                 setPadding(dp(8), dp(12), dp(8), dp(12))
             })

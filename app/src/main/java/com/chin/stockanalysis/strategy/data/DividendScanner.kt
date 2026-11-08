@@ -420,19 +420,40 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
                 Log.w(TAG, "实时行情失败（回落到日线收盘）: ${e.message}")
                 emptyMap()
             }
+            // 2026-11-08：腾讯实时整体不可用时（本机实测偶发），用东财 ulist.np 兜底取价，
+            // 避免「价格全 0 → 全被 skipped_no_bars 跳过 → 页面命中 0」。
+            val emQuotes: Map<String, com.chin.stockanalysis.stock.StockRealtime> =
+                if (quotes.size < codes.size / 2) {
+                    runCatching {
+                        com.chin.stockanalysis.stock.data.sources.EastMoneyStockSource().fetchRealtime(codes)
+                    }.getOrDefault(emptyMap())
+                } else emptyMap()
+            fun priceOf(fullCode: String): Double {
+                val b = if (fullCode.length > 6) fullCode.takeLast(6) else fullCode
+                return quotes[fullCode]?.price?.takeIf { it > 0 }
+                    ?: emQuotes[fullCode]?.price?.takeIf { it > 0 }
+                    ?: emQuotes[b]?.price?.takeIf { it > 0 }
+                    ?: 0.0
+            }
             val cutoff12 = sdf().format(Date(System.currentTimeMillis() - 365L * 24 * 3600 * 1000))
             val rows = ArrayList<JSONObject>()
             val db = StockDatabase.getInstance(ctx)
             val idx = IndexBeta.series(ctx)   // 上证指数序列（叠加上证算高低点）
+            // 2026-11-08：数据日期（本机日线最新交易日）——页面用它代替「今天」，避免缓存/周末显示串日期
+            val dataDate = runCatching {
+                db.dailySnapshotDao().getAvailableDates(1).firstOrNull()
+            }.getOrNull() ?: ""
             var skippedNoBars = 0
             var noDivRec = 0
+            var stSkipped = 0
+            var lowYieldSkipped = 0
             for ((code, sector) in items) {
                 val bs = bars(ctx, code)
                 val bare = if (code.length > 6) code.substring(2) else code
                 // 2026-10-30 用户口径修正：原要求本机有 ≥80 根日线才入池，而 APK 只有部分票
                 // （主要是做过的持仓/自选）日线够深度 → 格力/海尔/神华这类 ≥5% 高息票被整片筛掉，
                 // 表里只剩兖矿能源。现改为「有实时价就能算股息率」，pos60/距52周高 在根数不足时按「—」展示。
-                val price = quotes[code]?.price?.takeIf { it > 0 }
+                val price = priceOf(code).takeIf { it > 0 }
                     ?: bs.lastOrNull()?.close ?: 0.0
                 if (price <= 0) {
                     skippedNoBars++
@@ -447,8 +468,8 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
                 val years = recs.map { it.first.take(4) }.toSet().size
                 val divYield = dps12 / price * 100.0
                 val name = quotes[code]?.name?.takeIf { it.isNotBlank() } ?: code
-                if (name.uppercase().contains("ST")) continue     // 风险警示直接排除
-                if (divYield < MIN_DIV_YIELD) continue             // 低于 2%（银行定存参考线）不值当收息票
+                if (name.uppercase().contains("ST")) { stSkipped++; continue }   // 风险警示直接排除
+                if (divYield < MIN_DIV_YIELD) { lowYieldSkipped++; continue }     // 低于 2%（银行定存参考线）
                 val pos = posInRange(bs)
                 val dist = dist52w(bs)
                 // 叠加指数后的值：失败/缺指数则回退原始值（优雅降级）
@@ -517,6 +538,10 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
                 // 2026-10-31：诊断计数 —— 池里有多少票「近4年无分红记录」被跳过，
                 // 页面把这三个数（池/无日线/无分红）都显示出来，才能定位"为什么没股息"。
                 put("n_no_div", noDivRec)
+                put("n_st", stSkipped)
+                put("n_low_yield", lowYieldSkipped)
+                put("n_em_quotes", emQuotes.size)
+                put("data_date", dataDate)
                 put("div_codes", divs.size)
                 put("source", "apk")
                 put("rows", JSONArray().also { a -> kept.forEach { a.put(it) } })

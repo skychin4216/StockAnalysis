@@ -206,6 +206,14 @@ interface DailySnapshotDao {
     @Query("DELETE FROM daily_snapshot WHERE date < :beforeDate")
     suspend fun deleteOlderThan(beforeDate: String): Int
 
+    /**
+     * 2026-11-08 一次性修复：历史 amount 被放大 1e4 倍
+     * （EastMoney clist 的 f6 本来就是「元」，旧代码又乘了 10000）。
+     * 判据：单只股票/指数单日成交额不可能 ≥ 1 万亿元，命中即视为 ×1e4 脏数据。
+     */
+    @Query("UPDATE daily_snapshot SET amount = amount / 10000.0 WHERE amount >= 1e12")
+    suspend fun repairInflatedAmounts(): Int
+
     /** 批量更新股票名称（覆盖空名和错名） */
     @Query("UPDATE daily_snapshot SET name = :name WHERE code = :code")
     suspend fun updateName(code: String, name: String)

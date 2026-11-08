@@ -52,6 +52,12 @@ object StockDataService {
         val snaps = try { db.dailySnapshotDao().getByDate(targetDate) } catch (_: Exception) { emptyList() }
         val snapMap = snaps.associateBy { normalizeCode(it.code) }.toMutableMap()
 
+        // ── 1b. ATR14%（2026-11-08，取代原「最高/最低」两列，做T 的振幅尺度）──
+        // 一次取最近 20 个交易日的全市场快照，本地算 TR 均值 / 现价，比逐只查询省上百次 IO。
+        val atrMap = try {
+            buildAtrMap(db.dailySnapshotDao().getRecentDays(20))
+        } catch (_: Exception) { emptyMap() }
+
         // ── 2. 从 stock_basics 获取名称 ──
         val basicsMap = try {
             db.stockBasicDao().getAll().associateBy { it.code }
@@ -117,11 +123,12 @@ object StockDataService {
                 turnoverRate = rt?.turnoverRate ?: snap?.turnoverRate ?: 0.0,
                 marketCap = { val cap = rt?.marketCap ?: 0.0; if (cap > 0) cap / 1_0000_0000.0 else 0.0 }(),
                 changeAmount = rt?.changeAmount ?: if (snap != null) (snap.close - snap.open) else 0.0,
-                high = rt?.high ?: 0.0,
-                low = rt?.low ?: 0.0,
+                high = rt?.high ?: snap?.high ?: 0.0,
+                low = rt?.low ?: snap?.low ?: 0.0,
                 volume = rt?.volume ?: snap?.volume ?: 0,
-                amount = rt?.amount ?: 0.0,
+                amount = rt?.amount ?: snap?.amount ?: 0.0,
                 pb = rt?.pb ?: 0.0,
+                atrPct = atrMap[key] ?: 0.0,
                 hasSnapshot = snap != null || rt != null,
                 source = "",
                 score = 0
@@ -130,6 +137,32 @@ object StockDataService {
     }
 
     // ── 辅助 ──
+
+    /**
+     * ATR14%：按 code 分组，TR = max(H-L, |H-前收|, |L-前收|)，取最近 14 根均值 / 最新收盘 ×100。
+     * 历史不足 2 根的票直接缺席（保持 0，表格显示 "-"）。
+     */
+    private fun buildAtrMap(
+        rows: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>
+    ): Map<String, Double> {
+        if (rows.isEmpty()) return emptyMap()
+        val out = HashMap<String, Double>()
+        rows.groupBy { normalizeCode(it.code) }.forEach { (code, list) ->
+            val bars = list.filter { it.close > 0 && it.high > 0 && it.low > 0 }.sortedBy { it.date }
+            if (bars.size < 2) return@forEach
+            val trs = ArrayList<Double>(bars.size - 1)
+            for (i in 1 until bars.size) {
+                val b = bars[i]
+                val pc = bars[i - 1].close
+                trs.add(maxOf(b.high - b.low, kotlin.math.abs(b.high - pc), kotlin.math.abs(b.low - pc)))
+            }
+            val use = if (trs.size >= 14) trs.takeLast(14) else trs
+            val atr = use.average()
+            val last = bars.last().close
+            if (atr > 0 && last > 0) out[code] = atr / last * 100.0
+        }
+        return out
+    }
 
     /**
      * 查找股票所属板块（三级 fallback）

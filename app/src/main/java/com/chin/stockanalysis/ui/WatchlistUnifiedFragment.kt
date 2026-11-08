@@ -71,7 +71,8 @@ class WatchlistUnifiedFragment : Fragment() {
     private lateinit var headerRow: LinearLayout
     /** 切换模式 */
     private enum class ViewMode { WATCHLIST, AI, CANDIDATE }
-    private var currentMode = ViewMode.WATCHLIST
+    // 2026-11-08 重构：备选池成为唯一视图（2 层结构），默认进备选池
+    private var currentMode = ViewMode.CANDIDATE
 
     /** 仅主板开关（仅备选池模式可见）；默认关闭以显示中小票（科创/创业），2026-09-06 */
     private var showOnlyMainBoard = false
@@ -113,6 +114,29 @@ class WatchlistUnifiedFragment : Fragment() {
     /** 渲染代数：切换模式/过滤时递增，旧协程结果不再应用（避免串台覆盖） */
     private var displayGen = 0
 
+    /** 2026-11-08：表头点击排序状态（空 = 默认顺序，涨幅优先） */
+    private var sortKey: String = ""
+    private var sortAsc: Boolean = true
+
+    /** 点击表头：同列切 asc → desc → 取消；换列从 asc 开始 */
+    private fun onHeaderSort(key: String) {
+        if (sortKey == key) {
+            when {
+                sortAsc -> sortAsc = false
+                else -> { sortKey = ""; sortAsc = true }
+            }
+        } else {
+            sortKey = key
+            sortAsc = true
+        }
+        renderList()
+    }
+
+    /** 应用当前排序（空 key 时原样返回，保持各列表默认顺序） */
+    private fun applySort(items: List<StockTableHelper.StockDisplayItem>) =
+        if (sortKey.isBlank()) items
+        else StockTableHelper.sortItems(items, sortKey, sortAsc)
+
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
     ): View {
@@ -133,6 +157,8 @@ class WatchlistUnifiedFragment : Fragment() {
         }
         sv.addView(rootLayout)
         buildUI()
+        // 2026-11-08：初始化即同步一次模式相关控件显隐（默认备选池：显示仅主板开关、隐藏来源筛选）
+        updateToggleState()
         // loadData 由 onResume 统一触发，避免重复
         return sv
     }
@@ -367,6 +393,8 @@ class WatchlistUnifiedFragment : Fragment() {
         }
         toggleRow.addView(addBtn)
         rootLayout.addView(toggleRow)
+        // 2026-11-08 重构：隐藏 自选/AI精选/备选池 切换行 —— 备选池为唯一视图（发现→备选池 仅 2 层）
+        toggleRow.visibility = View.GONE
 
         // ── 来源过滤行（自选模式下可见）──
         val sourceFilterScroll = HorizontalScrollView(requireContext()).apply {
@@ -722,6 +750,33 @@ class WatchlistUnifiedFragment : Fragment() {
         return c
     }
 
+    /**
+     * 本地 ATR14%（2026-11-08）：最近 20 个交易日全市场快照一次算完，
+     * 这样离线/秒开的第一遍渲染也能显示 ATR%，不必等联网。
+     */
+    private suspend fun localAtrMap(): Map<String, Double> {
+        return try {
+            val rows = StockDatabase.getInstance(requireContext()).dailySnapshotDao().getRecentDays(20)
+            val out = HashMap<String, Double>()
+            rows.groupBy { normalizeCode(it.code) }.forEach { (code, list) ->
+                val bars = list.filter { it.close > 0 && it.high > 0 && it.low > 0 }.sortedBy { it.date }
+                if (bars.size < 2) return@forEach
+                val trs = (1 until bars.size).map { i ->
+                    val b = bars[i]
+                    val pc = bars[i - 1].close
+                    maxOf(b.high - b.low, kotlin.math.abs(b.high - pc), kotlin.math.abs(b.low - pc))
+                }
+                val use = if (trs.size >= 14) trs.takeLast(14) else trs
+                val last = bars.last().close
+                val atr = use.average()
+                if (atr > 0 && last > 0) out[code] = atr / last * 100.0
+            }
+            out
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
     /** 最近一个可用交易日的本地日快照（≤今天，无网络依赖）；DAO 为挂起函数 */
     private suspend fun latestDailySnapshots(codes: List<String>): Map<String, DailySnapshotEntity> {
         if (codes.isEmpty()) return emptyMap()
@@ -755,6 +810,7 @@ class WatchlistUnifiedFragment : Fragment() {
                     .forEach { if (it.name.isNotBlank()) names.putIfAbsent(it.code, it.name) }
             } catch (_: Exception) {}
         }
+        val atrMap = localAtrMap()
         return codes.mapNotNull { code ->
             val snap = snapshotCache[normalizeCode(code)]
             StockTableHelper.StockDisplayItem(
@@ -765,7 +821,9 @@ class WatchlistUnifiedFragment : Fragment() {
                 high = snap?.high ?: 0.0,
                 low = snap?.low ?: 0.0,
                 volume = snap?.volume ?: 0L,
+                amount = snap?.amount ?: 0.0,
                 turnoverRate = snap?.turnoverRate ?: 0.0,
+                atrPct = atrMap[normalizeCode(code)] ?: 0.0,
                 hasSnapshot = snap != null
             )
         }
@@ -777,7 +835,7 @@ class WatchlistUnifiedFragment : Fragment() {
         listContainer.addView(StockTableHelper.createDynamicTable(
             context = requireContext(),
             columns = StockTableHelper.extendedColumns(),
-            items = items,
+            items = applySort(items),
             onItemClick = { item ->
                 StockDetailNavigator.navigateFromFragment(
                     this@WatchlistUnifiedFragment,
@@ -806,7 +864,10 @@ class WatchlistUnifiedFragment : Fragment() {
                         }
                     } catch (_: Exception) {}
                 }
-            }
+            },
+            sortKey = sortKey,
+            sortAsc = sortAsc,
+            onSortClick = { onHeaderSort(it) }
         ))
     }
 
@@ -817,7 +878,7 @@ class WatchlistUnifiedFragment : Fragment() {
         listContainer.addView(StockTableHelper.createDynamicTable(
             context = ctx,
             columns = StockTableHelper.extendedColumns(),
-            items = items,
+            items = applySort(items),
             onItemClick = { item ->
                 StockDetailNavigator.navigateFromFragment(
                     this@WatchlistUnifiedFragment,
@@ -839,7 +900,10 @@ class WatchlistUnifiedFragment : Fragment() {
                 poolCodes.remove(deleted.code)
                 prefs.edit().putStringSet("pool_codes", poolCodes).apply()
                 renderList()
-            }
+            },
+            sortKey = sortKey,
+            sortAsc = sortAsc,
+            onSortClick = { onHeaderSort(it) }
         ))
     }
 
@@ -1037,6 +1101,7 @@ class WatchlistUnifiedFragment : Fragment() {
             val localCodes = filteredStocks.map { it.code }
             val snaps = latestDailySnapshots(localCodes)
             snapshotCache.putAll(snaps)
+            val atrMap = localAtrMap()
             val localItems = filteredStocks.map { c ->
                 val s = snaps[normalizeCode(c.code)]
                 StockTableHelper.StockDisplayItem(
@@ -1049,7 +1114,9 @@ class WatchlistUnifiedFragment : Fragment() {
                     high = s?.high ?: 0.0,
                     low = s?.low ?: 0.0,
                     volume = s?.volume ?: 0L,
+                    amount = s?.amount ?: 0.0,
                     turnoverRate = if (c.turnoverRate > 0) c.turnoverRate else s?.turnoverRate ?: 0.0,
+                    atrPct = atrMap[normalizeCode(c.code)] ?: 0.0,
                     hasSnapshot = s != null || c.changePct != 0.0 || c.price > 0
                 )
             }
@@ -1097,11 +1164,11 @@ class WatchlistUnifiedFragment : Fragment() {
         loadData()
     }
 
-    /** 切换到自选模式并过滤 AI 推荐来源（从 AI 对话框导航过来时调用） */
+    /** 2026-11-08：改为落到「备选池」（AI 精选结果后续直接并入备选池，不再单设自选/AI 模式） */
     fun switchToInstitutionalMode() {
-        currentMode = ViewMode.WATCHLIST
-        selectedSource = "AI推荐"
+        currentMode = ViewMode.CANDIDATE
+        selectedSource = ""
         updateToggleState()
-        loadData()
+        loadCandidatePool(forceRefresh = false)
     }
 }

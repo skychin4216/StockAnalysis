@@ -152,6 +152,10 @@ class QuantWorkbenchFragment : Fragment() {
     private var compareBtn: TextView? = null
     private lateinit var compareContainer: FrameLayout
 
+    /** 2026-11-08 行情页（mode 14）—— 全球指数 + A股状态 + 沪深成交额 */
+    private var marketBtn: TextView? = null
+    private lateinit var marketContainer: FrameLayout
+
     // 2026-10-20：每页独立的公共参数条（交易日/仅主板/刷新/☁同步），随各自 mode 显隐、视图独立但共享 QuantWorkbenchState
     private lateinit var selectParamsBar: LinearLayout
     private lateinit var tradeParamsBar: LinearLayout
@@ -161,6 +165,9 @@ class QuantWorkbenchFragment : Fragment() {
 
     /** 「🚀 一键建仓」行右侧的沪深300 门控小字（公共前提：三周期/ETF 同用，见 QuantWorkbenchState） */
     private var etfGateTv: TextView? = null
+
+    /** 2026-11-08：公共周期行右侧的「沪深成交额」读数（随刷新从最近交易日全市场快照汇总） */
+    private var turnoverTv: TextView? = null
 
     /** 门控监听实例：固定引用，便于 onDestroyView 时按同一实例清空共享单例里的静态引用 */
     private val etfGateListener: (String, String, Boolean) -> Unit = { l1, l2, ok ->
@@ -197,6 +204,7 @@ class QuantWorkbenchFragment : Fragment() {
             QuantWorkbenchState.etfGateListener = null
         }
         etfGateTv = null
+        turnoverTv = null
         super.onDestroyView()
     }
 
@@ -239,6 +247,7 @@ class QuantWorkbenchFragment : Fragment() {
         val showFactor = mode == 11            // 2026-10-28 因子画像页（对齐 exe「🧪 因子」）
         val showTech = mode == 12              // 2026-10-30 技术指标页（6 信号 x 20 分打分，移植 maosheng）
         val showCompare = mode == 13           // 2026-11-08 埋伏对照（四源共振）
+        val showMarket = mode == 14            // 2026-11-08 行情（全球指数+A股状态+成交额）
         if (showSelect) ensureSelectPager()   // 2026-11-05：首次进选股页时才建三周期 pager
         periodTabLayout.visibility = if (showSelect) View.VISIBLE else View.GONE
         periodPager.visibility = if (showSelect) View.VISIBLE else View.GONE
@@ -255,6 +264,8 @@ class QuantWorkbenchFragment : Fragment() {
             techContainer.visibility = if (showTech) View.VISIBLE else View.GONE
         }
         compareContainer.visibility = if (showCompare) View.VISIBLE else View.GONE
+        marketContainer.visibility = if (showMarket) View.VISIBLE else View.GONE
+        if (showMarket && ::periodRow.isInitialized) periodRow.visibility = View.GONE
         // 2026-10-20：每页独立参数条随各自 mode 显隐；切回某页时把共享状态回灌到该页控件
         if (::selectParamsBar.isInitialized) {
             selectParamsBar.visibility = if (showSelect) View.VISIBLE else View.GONE
@@ -270,18 +281,20 @@ class QuantWorkbenchFragment : Fragment() {
                 showMerged -> syncBarFromState(signalParamsBar)
             }
         }
-        selectBtn?.setBackgroundColor(Color.parseColor(if (showSelect) "#E65100" else "#9E9E9E"))
-        tradeBtn?.setBackgroundColor(Color.parseColor(if (mode == 1) "#6A1B9A" else "#9E9E9E"))
-        unwindBtn?.setBackgroundColor(Color.parseColor(if (mode == 2) "#00838F" else "#9E9E9E"))
-        backtestBtn?.setBackgroundColor(Color.parseColor(if (showBack) "#2E7D32" else "#9E9E9E"))
-        statsBtn?.setBackgroundColor(Color.parseColor(if (showStats) "#00897B" else "#9E9E9E"))
-        signalBtn?.setBackgroundColor(Color.parseColor(if (mode == 6) "#EF6C00" else "#9E9E9E"))
-        notifBtn?.setBackgroundColor(Color.parseColor(if (showNotif) "#5E35B1" else "#9E9E9E"))
-        etfHoldBtn?.setBackgroundColor(Color.parseColor(if (showEtfHold) "#00695C" else "#9E9E9E"))
-        dividendBtn?.setBackgroundColor(Color.parseColor(if (showDividend) "#B8860B" else "#9E9E9E"))
-        factorBtn?.setBackgroundColor(Color.parseColor(if (showFactor) "#6A1B9A" else "#9E9E9E"))
-        techBtn?.setBackgroundColor(Color.parseColor(if (showTech) "#0277BD" else "#9E9E9E"))
-        compareBtn?.setBackgroundColor(Color.parseColor(if (showCompare) "#C62828" else "#9E9E9E"))
+        // 2026-11-08：统一走 styleTopChip（重建圆角 Drawable，不再用 setBackgroundColor 抹掉形状）
+        styleTopChip(selectBtn, "#E65100", showSelect)
+        styleTopChip(tradeBtn, "#6A1B9A", mode == 1)
+        styleTopChip(unwindBtn, "#00838F", mode == 2)
+        styleTopChip(backtestBtn, "#2E7D32", showBack)
+        styleTopChip(statsBtn, "#00897B", showStats)
+        styleTopChip(signalBtn, "#EF6C00", mode == 6)
+        styleTopChip(notifBtn, "#5E35B1", showNotif)
+        styleTopChip(etfHoldBtn, "#00695C", showEtfHold)
+        styleTopChip(dividendBtn, "#B8860B", showDividend)
+        styleTopChip(factorBtn, "#6A1B9A", showFactor)
+        styleTopChip(techBtn, "#0277BD", showTech)
+        styleTopChip(compareBtn, "#C62828", showCompare)
+        styleTopChip(marketBtn, "#1565C0", showMarket)
         if (showMerged && signalContainer.childCount == 0) {
             // 2026-10-22：合并「持仓」页（做T/解套/持仓 三页合一），按 mode 定位默认子 Tab
             val merged = com.chin.stockanalysis.strategy.trade.HoldingsMergedFragment().apply {
@@ -335,6 +348,11 @@ class QuantWorkbenchFragment : Fragment() {
         if (showCompare && compareContainer.childCount == 0) {
             childFragmentManager.beginTransaction()
                 .add(compareContainer.id, BuriedCompareFragment(), "buried_compare")
+                .commit()
+        }
+        if (showMarket && marketContainer.childCount == 0) {
+            childFragmentManager.beginTransaction()
+                .add(marketContainer.id, MarketOverviewFragment(), "market_overview")
                 .commit()
         }
     }
@@ -930,23 +948,33 @@ class QuantWorkbenchFragment : Fragment() {
     private fun renderNotifInline(container: FrameLayout) {
         container.removeAllViews()
         val ctx = requireContext()
+        // 2026-11-08 修「右侧一直有一截空白」：
+        // 原先把 vScroll 用 MATCH_PARENT 塞进 hScroll → 内容被钉死在屏宽，
+        // 而 list 又写死 minimumWidth=屏宽-24dp、内边距左右各 12dp，两者对不齐就漏白。
+        // 现改为 vScroll 宽度 WRAP_CONTENT（内容多宽就多宽），行宽 >= 屏宽-24dp，
+        // 这样默认贴满整屏，行内单行超长时才横向溢出并出现横向滚动条。
+        // 行最小宽度 = 整屏宽（**不再减 24dp 内边距**）：list 左右不留 padding，改由每行自己留 12dp，
+        // 这样短内容的白卡也铺到屏幕右边缘，右边不会再剩一条灰底空白（实时 dump 验证：旧版卡片止于 x=1044）。
+        val minRowW = resources.displayMetrics.widthPixels
         val list = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(12))
+            setPadding(0, dp(10), 0, dp(12))
             setBackgroundColor(Color.parseColor("#F5F6FA"))
-            // 2026-11-07：默认正好贴满屏宽，宽表/长单行才横向溢出（apk-ui-style §3）。
-            minimumWidth = resources.displayMetrics.widthPixels - dp(24)
         }
         val vScroll = ScrollView(ctx).apply {
             isFillViewport = false
+            isVerticalScrollBarEnabled = true
+            isScrollbarFadingEnabled = false
             addView(list, FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         val hScroll = HorizontalScrollView(ctx).apply {
             isFillViewport = false
+            isHorizontalScrollBarEnabled = true
+            isScrollbarFadingEnabled = false
             addView(vScroll, FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.MATCH_PARENT))
         }
         container.addView(hScroll, FrameLayout.LayoutParams(
@@ -963,56 +991,82 @@ class QuantWorkbenchFragment : Fragment() {
                         text = "（暂无通知）"; textSize = 12f; setTextColor(Color.parseColor("#999999"))
                     })
                 } else {
-                    list.addView(TextView(ctx).apply {
-                        text = "最近 8 条自动图 / 表化；全部通知保留文字，可左右滑动或复制。"
+                    // ① 提示行 + 右侧 🧹（2026-11-08 用户要求：在「可左右滑动或复制」右边加清扫图标）
+                    val hintRow = LinearLayout(ctx).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(12), 0, dp(6), 0)
+                        layoutParams = LinearLayout.LayoutParams(
+                            minRowW, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) }
+                    }
+                    hintRow.addView(TextView(ctx).apply {
+                        text = "全部通知保留文字，可左右滑动或复制。"
                         textSize = 10f; setTextColor(Color.parseColor("#78909C"))
-                        setPadding(0, 0, 0, dp(6))
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                     })
-                    rows.forEachIndexed { idx, e ->
+                    hintRow.addView(TextView(ctx).apply {
+                        text = "🧹"; textSize = 14f
+                        setTextColor(Color.parseColor("#1565C0"))
+                        setPadding(dp(10), dp(2), dp(2), dp(2))
+                        contentDescription = "清空通知"
+                        isClickable = true
+                        setOnClickListener { clearAllNotifications() }
+                    })
+                    list.addView(hintRow)
+
+                    // ② 通知条目：**只显示文字**（图表/表格渲染 2026-11-08 先下线，后续再加回）
+                    rows.forEach { e ->
                         val row = LinearLayout(ctx).apply {
                             orientation = LinearLayout.VERTICAL
                             setBackgroundColor(Color.WHITE)
-                            setPadding(dp(8), dp(6), dp(8), dp(6))
+                            setPadding(dp(12), dp(6), dp(12), dp(6))
+                            minimumWidth = minRowW       // 短内容也铺满整行，右侧不留空
+                            layoutParams = LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) }
                         }
-                        val tv = TextView(ctx).apply {
-                            // 不再 take(120)、不再 weight=1f 压缩：同一行数据可横滑看全。
+                        row.addView(TextView(ctx).apply {
                             text = "· ${fmt.format(java.util.Date(e.ts))}  ${e.title}\n${e.content}"
                             textSize = 11.5f; setTextColor(Color.parseColor("#333333"))
                             setLineSpacing(2f, 1.0f); setPadding(0, dp(4), 0, dp(4))
                             setTextIsSelectable(true)
+                            // 不自动换行 → 单行超长时横向溢出，配合外层 hScroll 左右拖动
+                            setHorizontallyScrolling(true)
                             layoutParams = LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
                                 ViewGroup.LayoutParams.WRAP_CONTENT)
                             isClickable = true
                             setOnClickListener { copyNotif(e.title, e.content) }
-                        }
-                        row.addView(tv)
+                        })
                         row.addView(TextView(ctx).apply {
                             text = "📋 复制"; textSize = 11f
                             setTextColor(Color.parseColor("#1565C0"))
                             setPadding(0, dp(2), 0, dp(2))
+                            // 固定成「可视宽度」的框 + 文本右对齐：正文不换行会撑宽整行，
+                            // 若用 WRAP + gravity=END，复制会被推到屏幕外（实测 bounds 只剩 9px 可见）。
+                            gravity = Gravity.END
                             layoutParams = LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.WRAP_CONTENT,
-                                ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.END }
+                                minRowW - dp(24),
+                                ViewGroup.LayoutParams.WRAP_CONTENT)
                             isClickable = true; setOnClickListener { copyNotif(e.title, e.content) }
                         })
-                        if (idx < 8) {
-                            runCatching {
-                                val extra = DownloadResultView.buildInline(
-                                    ctx, e.content, "图表 / 表格 · ${e.title.take(12)}", includeText = false)
-                                extra.layoutParams = LinearLayout.LayoutParams(
-                                    ViewGroup.LayoutParams.MATCH_PARENT,
-                                    ViewGroup.LayoutParams.WRAP_CONTENT)
-                                row.addView(extra)
-                            }
-                        }
-                        list.addView(row, LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) })
+                        list.addView(row)
                     }
                 }
                 notifBadgeTv?.visibility = View.GONE
             }
+        }
+    }
+
+    /** 🧹 清空通知（2026-11-08）：只删 notif_record 表，不动选股/做T 台账；清完立即重渲。 */
+    private fun clearAllNotifications() {
+        val ctx = requireContext()
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching { StockDatabase.getInstance(ctx).notifDao().clearAll() }
+            }
+            notifBadgeTv?.visibility = View.GONE
+            renderNotifInline(notifContainer)
         }
     }
 
@@ -1236,23 +1290,23 @@ class QuantWorkbenchFragment : Fragment() {
         rootLayout.addView(LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setPadding(dp(6), dp(3), dp(6), dp(3))
             setBackgroundColor(Color.WHITE)
-            // 选股（圆形）
+            // 选股
             addView(TextView(requireContext()).apply {
                 // 2026-09-26 用户需求：工作台顶部这颗改名为「选股」（页面内的那颗已统一叫「建仓」）
                 text = "选股"; textSize = 10f; setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#E65100")) }
                 isClickable = true; setOnClickListener { setViewMode(0) }
-            }.also { selectBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)))
+            }.also { selectBtn = it }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) })
             // 持仓（圆形，2026-10-12 由「信号」改名「账户」，2026-10-16 用户需求再改名「持仓」：
             // 一级账户概览 + 点账户名内联展开该账户持仓页（不再跳「选股 → 持仓」页签）
             addView(TextView(requireContext()).apply {
                 text = "持仓"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#EF6C00")) }
                 isClickable = true; setOnClickListener { setViewMode(6) }
-            }.also { signalBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            }.also { signalBtn = it }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) })
 
 
             // 回测（圆形）
@@ -1260,43 +1314,43 @@ class QuantWorkbenchFragment : Fragment() {
                 text = "回测"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#2E7D32")) }
                 isClickable = true; setOnClickListener { setViewMode(3) }
-            }.also { backtestBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            }.also { backtestBtn = it }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) })
             // 统计（圆形，工作台统计，置于行末最右侧，2026-10-11 自「数据」tab 迁入）
             addView(TextView(requireContext()).apply {
                 text = "统计"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#00897B")) }
                 isClickable = true; setOnClickListener { setViewMode(5) }
-            }.also { statsBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            }.also { statsBtn = it }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) })
             // ETF持仓成分（圆形，2026-10-21 新增：每个ETF前十大重仓股表格，作短线/中线/长线选股参考输入源）
             addView(TextView(requireContext()).apply {
                 text = "ETF"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#00695C")) }
                 isClickable = true; setOnClickListener { setViewMode(9) }
-            }.also { etfHoldBtn = it; it.visibility = View.GONE }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            }.also { etfHoldBtn = it; it.visibility = View.GONE }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) })
             // 高息（圆形，2026-10-27；2026-10-29 由「股息」更名「高息」与 exe 同步，读 PC 同步的 _dividend_watch.json）
             addView(TextView(requireContext()).apply {
                 text = "高息"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#B8860B")) }
                 isClickable = true; setOnClickListener { setViewMode(10) }
-            }.also { dividendBtn = it; it.visibility = View.GONE }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            }.also { dividendBtn = it; it.visibility = View.GONE }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) })
             // 因子画像（圆形，2026-10-28：对齐 exe「🧪 因子」，手机端做单票因子历史分位）
             addView(TextView(requireContext()).apply {
                 text = "因子"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#6A1B9A")) }
                 isClickable = true; setOnClickListener { setViewMode(11) }
-            }.also { factorBtn = it; it.visibility = View.GONE }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            }.also { factorBtn = it; it.visibility = View.GONE }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) })
             // 技术指标（圆形，2026-10-30 移植 maosheng 的「技术指标」页：6 信号 x 20 分打分）
             addView(TextView(requireContext()).apply {
                 text = "指标"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#0277BD")) }
                 isClickable = true; setOnClickListener { setViewMode(12) }
-            }.also { techBtn = it; it.visibility = View.GONE }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            }.also { techBtn = it; it.visibility = View.GONE }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) })
             // 埋伏对照（圆形，2026-11-08：四源共振对照 —— ETF持仓/高息/因子/信号低吸 具体股票并排，可见）
             addView(TextView(requireContext()).apply {
                 text = "对照"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#C62828")) }
                 isClickable = true; setOnClickListener { setViewMode(13) }
-            }.also { compareBtn = it }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            }.also { compareBtn = it; it.visibility = View.GONE }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) })
             // 通知中心（圆形，2026-10-12 自「我的」迁入，置于「统计」之后）
             val ncBadge = TextView(requireContext()).apply {
                 text = ""; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
@@ -1310,11 +1364,18 @@ class QuantWorkbenchFragment : Fragment() {
                     isClickable = true
                     // 2026-10-13：不再 startActivity 跳全屏页，改为当前视图下方内联展开（mode 7）
                     setOnClickListener { setViewMode(7) }
-                }.also { notifBtn = it }, FrameLayout.LayoutParams(dp(32), dp(32)))
+                }.also { notifBtn = it }, FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                 addView(ncBadge, FrameLayout.LayoutParams(dp(16), dp(16)).apply { gravity = Gravity.TOP or Gravity.END })
             }
             notifBadgeTv = ncBadge
-            addView(ncFrame, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(6) })
+            addView(ncFrame, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) })
+            // 行情（圆形，2026-11-08：全球指数 + A股状态 + 沪深成交额 汇总页）
+            addView(TextView(requireContext()).apply {
+                text = "行情"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#1565C0")) }
+                isClickable = true; setOnClickListener { setViewMode(14) }
+            }.also { marketBtn = it }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) })
             // 未读角标（与通知中心同源，总数）
             lifecycleScope.launch {
                 val unread = runCatching {
@@ -1352,6 +1413,14 @@ class QuantWorkbenchFragment : Fragment() {
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ))
+            // 2026-11-08：右侧「沪深成交额」读数（随工作台刷新更新）
+            addView(TextView(requireContext()).apply {
+                text = "成交 --"
+                textSize = 10f
+                setTextColor(Color.parseColor("#5C6BC0"))
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                setPadding(8, 0, 0, 0)
+            }.also { turnoverTv = it }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }.also { periodRow = it })
 
         // ── 周期集成区：内嵌 短/中/长 三周期页 + 实仓（复用周期 Fragment）──
@@ -1447,6 +1516,14 @@ class QuantWorkbenchFragment : Fragment() {
             setBackgroundColor(Color.parseColor("#0E1116"))
         }
         rootLayout.addView(compareContainer, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        // 2026-11-08 行情 视图容器（mode 14，默认隐藏）
+        marketContainer = FrameLayout(requireContext()).apply {
+            id = View.generateViewId(); visibility = View.GONE
+            setBackgroundColor(Color.parseColor("#F5F6FA"))
+        }
+        rootLayout.addView(marketContainer, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         // 2026-10-20：为各子页创建独立公共参数条（视图独立，共享 QuantWorkbenchState）。
@@ -1619,6 +1696,25 @@ class QuantWorkbenchFragment : Fragment() {
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
+
+    /**
+     * 2026-11-08：顶部功能条统一样式（参考「雷达」二级页签：无空隙、等宽分段）。
+     * 选中 = 实心主题色 + 白字加粗；未选中 = 浅灰底 + 灰字。
+     *
+     * 之前是用 `setBackgroundColor(...)` 直接刷背景，会把创建时的 OVAL 圆角 Drawable
+     * 整个替换成纯色矩形 —— 于是圆形没了、且「通知」那颗外面套了 FrameLayout 装角标，
+     * 只有 32dp 的 TextView 上色、右侧留白，看起来「一半灰一半白」。现在统一走这里重建 Drawable。
+     */
+    private fun styleTopChip(tv: TextView?, activeHex: String, active: Boolean) {
+        if (tv == null) return
+        tv.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = dp(7).toFloat()
+            setColor(Color.parseColor(if (active) activeHex else "#F1F3F5"))
+        }
+        tv.setTextColor(if (active) Color.WHITE else Color.parseColor("#607D8B"))
+        tv.setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
+    }
 
     /**
      * 2026-10-11：后台运行做T信号计算，把信号数量更新到「做T」圆钮右上角角标。
@@ -1957,12 +2053,27 @@ class QuantWorkbenchFragment : Fragment() {
             QuantWorkbenchState.etfGateLine1, QuantWorkbenchState.etfGateLine2,
             QuantWorkbenchState.etfGateOk
         )
+        refreshTurnover()
         childFragmentManager.executePendingTransactions()
         for (i in 0 until 6) {
             when (val f = childFragmentManager.findFragmentByTag("f$i")) {
                 is QuantFragmentBase -> f.refreshPositions()
                 else -> Unit
             }
+        }
+    }
+
+    /**
+     * 2026-11-08：刷新「沪深成交额」读数。
+     * 口径统一走 [com.chin.stockanalysis.common.MarketTurnover]（沪指+深成指，且只认覆盖度足够的交易日）。
+     */
+    private fun refreshTurnover() {
+        if (turnoverTv == null) return
+        val ctx = context ?: return
+        lifecycleScope.launch {
+            val snap = com.chin.stockanalysis.common.MarketTurnover.latest(ctx) ?: return@launch
+            val t = turnoverTv ?: return@launch
+            t.text = com.chin.stockanalysis.common.MarketTurnover.label(snap.amountYuan)
         }
     }
 

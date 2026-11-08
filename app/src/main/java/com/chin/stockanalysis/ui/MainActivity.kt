@@ -438,13 +438,13 @@ class MainActivity : AppCompatActivity() {
         }, 300)
     }
 
-    /** 导航到「股票 → K线趋势」页并聚焦某只股票的形态图谱（个股详情页等联动入口） */
+    /** 导航到「工作台 → 技术扫描」页并聚焦某只股票的形态图谱（个股详情页等联动入口） */
     fun navigateToTrendPattern(stockCode: String, stockName: String) {
-        switchToStockTab()
+        switchToStrategyTab()
         viewPager.postDelayed({
-            val stockTab = supportFragmentManager.fragments
-                .firstOrNull { it is StockTabFragment } as? StockTabFragment
-            stockTab?.openTrendPattern(stockCode, stockName)
+            val strat = supportFragmentManager.fragments
+                .firstOrNull { it is StrategyFragment } as? StrategyFragment
+            strat?.openTrendPattern(stockCode, stockName)
         }, 350)
     }
 

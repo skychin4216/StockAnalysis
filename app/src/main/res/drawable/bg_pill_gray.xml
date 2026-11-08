@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2026-11-08：次级胶囊按钮（浅灰底 + 深灰字），用于「＋ 新建对话」 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#F1F3F5" />
+    <corners android:radius="8dp" />
+</shape>

@@ -310,6 +310,21 @@ object AppBackgroundRunner {
             } catch (_: Exception) {}
         }
 
+        // 启动时一次性修复历史成交额被放大 1e4 倍（2026-11-08，EastMoney f6 本就是元却被乘了 10000）
+        scope.launch(Dispatchers.IO) {
+            try {
+                val prefs = context.getSharedPreferences("data_import", Context.MODE_PRIVATE)
+                if (!prefs.getBoolean("amount_repair_v1", false)) {
+                    val n = StockDatabase.getInstance(context.applicationContext)
+                        .dailySnapshotDao().repairInflatedAmounts()
+                    prefs.edit().putBoolean("amount_repair_v1", true).apply()
+                    Log.i(TAG, "💰 daily_snapshot 成交额清洗完成: $n 行（÷10000）")
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "成交额清洗失败: ${e.message}")
+            }
+        }
+
         // 启动时增量同步 daily_snapshot（拉取缺失的交易日数据），并据此反推板块每日热度
         scope.launch(Dispatchers.IO) {
             syncMissingTradingDays(context.applicationContext)
