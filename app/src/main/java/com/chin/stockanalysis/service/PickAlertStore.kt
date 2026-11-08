@@ -14,17 +14,19 @@ import java.util.Locale
 /**
  * 后台悬浮提醒的数据与开关（2026-11-07）。
  *
- * 2026-11-08 用户口径：
- *  - **优先 PC 实时推送**：`push_latest.json` 的 `generated_at` 必须是当日且 10 分钟内
- *    （[PUSH_FRESH_MIN]），才算实时；此时选股段直接读 PC 19 列主表。
- *  - PC 拿不到最新的（未配置 / 断网 / 包过期 / 非交易日 PC 没推）→ APK 自己跑一轮选股，
- *    结果落 `local_picks_latest.json`（[saveLocalPicks]），浮窗显示本机结果。
- *  - 时间一律带分钟：`yyyy-MM-dd HH:mm`；做T段始终读 PC 包的 `items.tplan`（T-1 计划，
- *    本来就不是实时的，不参与新鲜度判断）。
+ * ## 2026-11-08 用户口径（本轮修订，覆盖此前「PC 实时优先」的判定）
+ * 1. **刚打开只读缓存，绝不自动跑选股**（由 `PickAlertOverlayService.ACTION_START` 保证）。
+ * 2. 选股段**优先 PC 推送包** `items.picks`；只有当 APK 本机结果
+ *    `local_picks_latest.json` 的 `generated_at` **比 PC 包更新且非空**时才切到 APK 显示。
+ *    ⚠ 旧版用「PC 包是否 10 分钟内实时」决定选源，非交易日本机选股 0 条会把
+ *    PC 的选股结果盖掉 → 浮窗只剩做T计划、「选股 0 只」，本轮已修。
+ * 3. 点【🔄 更新】才去拉 PC / 跑 APK 选股（同样 PC 优先）；做T段始终读 PC 包的
+ *    `items.tplan`（T-1 计划，不参与选源比较）。
+ * 4. 时间 = **数据生成时间**（`generated_at`），不是当前时间，格式 `yyyy-MM-dd HH:mm`
+ *    （日期 + 小时 + 分钟）。浮窗收缩态与展开态第一行都要显示。
  *
- * 2026-11-08 修「做T计划名称显示代码」：PC `_push_bundle.tplan_section()` 在
- * data/t_plans 下的计划 JSON 没有 name 字段时，会把 6 位代码填进「名称」列，
- * 这里用 PC 包里 `picks / monitor / daily` 段的「代码→名称」索引回填（[nameIndex]）。
+ * 另修「做T计划名称显示代码」：PC `_push_bundle.tplan_section()` 在计划 JSON 缺 name
+ * 时会把 6 位代码填进「名称」列，这里用 PC 包 `picks/monitor/daily` 段的代码→名称索引回填。
  */
 object PickAlertStore {
     private const val PREFS = "pick_alert_overlay"
@@ -32,7 +34,7 @@ object PickAlertStore {
     private const val LOCAL_PICKS = "local_picks_latest.json"
     private const val PUSH_BUNDLE = "push_latest.json"
 
-    /** PC 推送包「实时」判定窗口（分钟）。PC 守护 10 分钟一轮，故取 10。 */
+    /** PC 推送包「实时」判定窗口（分钟）；仅用于决定点更新时要不要跑本机选股。 */
     private const val PUSH_FRESH_MIN = 10L
     private val TS_MIN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.CHINA)
     private val TS_SEC = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.CHINA)
@@ -46,14 +48,17 @@ object PickAlertStore {
     }
 
     data class Data(
+        /** 数据生成时间 `yyyy-MM-dd HH:mm`（不是当前时间）。 */
         val generatedAt: String,
         val asOf: String,
         val header: List<String>,
         val rows: List<List<String>>,
         val tplanHeader: List<String>,
         val tplanRows: List<List<String>>,
-        val marquee: String,
-        /** "PC 实时" / "本机重跑" / "PC 缓存"，展示用，方便一眼看出数据来源。 */
+        /** 选股/做T 的**真实总行数**（rows 展示会截断到 12 行，计数不能用 rows.size）。 */
+        val pickTotal: Int = 0,
+        val tplanTotal: Int = 0,
+        /** "PC 选股" / "本机选股" / "PC 缓存"，展示用。 */
         val sourceLabel: String = ""
     ) {
         fun isEmpty(): Boolean = rows.isEmpty() && tplanRows.isEmpty()
@@ -86,7 +91,8 @@ object PickAlertStore {
 
     /**
      * 本机重跑选股后调用（IO 线程 / suspend）：把当日 Room `auto_*` 结果写成浮窗数据源。
-     * 返回本轮候选数。即使本轮没有产出候选也会刷新时间戳，避免一直显示隔日 asof。
+     * ⚠ 本轮 0 候选时**不覆盖**已有本机文件，避免用「更新时间戳但空表」把 PC 选股结果顶掉。
+     * 返回本轮候选数。
      */
     suspend fun saveLocalPicks(c: Context): Int {
         val now = LocalDateTime.now().format(TS_MIN)
@@ -95,6 +101,7 @@ object PickAlertStore {
             StockDatabase.getInstance(c.applicationContext).aiSelectedStockDao()
                 .getByDate(today).filter { it.source.startsWith("auto_") }
         }.getOrDefault(emptyList())
+        if (list.isEmpty()) return 0
         val header = listOf("名称", "代码", "周期", "入选价", "评分", "来源")
         val rows = JSONArray()
         for (e in list.take(20)) {
@@ -136,26 +143,52 @@ object PickAlertStore {
 
     /** 只读本地缓存，必须在 IO 线程调用；渲染回主线程。 */
     fun load(c: Context): Data {
-        val empty = Data("", "", emptyList(), emptyList(), emptyList(), emptyList(), "")
+        val empty = Data("", "", emptyList(), emptyList(), emptyList(), emptyList())
         val push = readJson(File(c.filesDir, PUSH_BUNDLE))
         val local = readJson(File(c.filesDir, LOCAL_PICKS))
-        val pushFresh = pushIsFresh(c)
-        // ① PC 实时 → 直接用 PC 主表；② 否则本机重跑结果；③ 都没数据才回落旧 PC 包
-        val pickRoot = (if (pushFresh) push else (local ?: push)) ?: return empty
-        val source = if (pushFresh) "PC 实时" else if (local != null) "本机重跑" else "PC 缓存(非实时)"
+
+        val pushRows = picksCount(push)
+        val localRows = picksCount(local)
+        val pushTs = parseTs(push?.optString("generated_at").orEmpty())
+        val localTs = parseTs(local?.optString("generated_at").orEmpty())
+        val apkNewer = pushTs != null && localTs != null && localTs.isAfter(pushTs)
+
+        // ① PC 有选股结果 → 优先用；② APK 结果更晚且非空 → 换成 APK；
+        // ③ 只有一方有数据 → 用那一方；④ 都空 → 仍给 PC 的 header，不编造当前时间。
+        val pickRoot: JSONObject?
+        val source: String
+        when {
+            localRows > 0 && (pushRows == 0 || apkNewer) -> {
+                pickRoot = local; source = "本机选股"
+            }
+            pushRows > 0 -> {
+                pickRoot = push; source = "PC 选股"
+            }
+            localRows > 0 -> {
+                pickRoot = local; source = "本机选股"
+            }
+            else -> {
+                pickRoot = push ?: local
+                source = if (push != null) "PC 缓存" else "暂无数据"
+            }
+        }
+        if (pickRoot == null) return empty
         val names = nameIndex(push)
 
+        /** 返回 (展示列, 展示行(截断), 真实总行数)。 */
         fun section(root: JSONObject?, key: String, wanted: List<String>, limit: Int):
-                Pair<List<String>, List<List<String>>> {
+                Triple<List<String>, List<List<String>>, Int> {
             val sec = root?.optJSONObject("items")?.optJSONObject(key)
-                ?: return Pair(emptyList(), emptyList())
-            val hdr = sec.optJSONArray("header") ?: return Pair(emptyList(), emptyList())
+                ?: return Triple(emptyList(), emptyList(), 0)
+            val hdr = sec.optJSONArray("header")
+                ?: return Triple(emptyList(), emptyList(), 0)
             val idx = HashMap<String, Int>()
             for (i in 0 until hdr.length()) idx[hdr.optString(i)] = i
             val cols = wanted.filter { idx.containsKey(it) }
             val ci = cols.map { idx[it] ?: 0 }
             val codeIdx = idx["代码"]
-            val rowsArr = sec.optJSONArray("rows") ?: return cols to emptyList()
+            val rowsArr = sec.optJSONArray("rows")
+                ?: return Triple(cols, emptyList(), 0)
             val out = ArrayList<List<String>>()
             for (i in 0 until minOf(rowsArr.length(), limit)) {
                 val r = rowsArr.optJSONArray(i) ?: continue
@@ -167,34 +200,20 @@ object PickAlertStore {
                     } else raw
                 })
             }
-            return cols to out
+            return Triple(cols, out, rowsArr.length())
         }
 
-        val (ph, pr) = section(pickRoot, "picks", PICK_COLS, 12)
-        val (th, tr) = section(push, "tplan", TPLAN_COLS, 12)
-        val picksSec = pickRoot.optJSONObject("items")?.optJSONObject("picks")
-        val rowsArr = picksSec?.optJSONArray("rows")
-        // marquee 读的是**原始行**，必须用原始 header 的索引，不能用投影后 ph 的索引
-        val rawHdr = picksSec?.optJSONArray("header")
-        val rawIdx = HashMap<String, Int>()
-        if (rawHdr != null) for (i in 0 until rawHdr.length()) rawIdx[rawHdr.optString(i)] = i
-        val ni = rawIdx["名称"] ?: 0
-        val ci = rawIdx["代码"] ?: 1
-        val marquee = if (rowsArr == null || rowsArr.length() == 0) {
-            "本轮暂无候选 · 点开查看  |  "
-        } else {
-            (0 until minOf(rowsArr.length(), 8)).joinToString("   |   ") { i ->
-                val r = rowsArr.optJSONArray(i) ?: return@joinToString ""
-                val name = if (ni >= 0) r.optString(ni) else r.optString(0)
-                val code = if (ci >= 0) r.optString(ci) else ""
-                "$name($code)"
-            } + "   |   "
-        }
-        // 统一到「分钟」口径（PC 写的是 yyyy-MM-dd HH:mm:ss，本机写的是 HH:mm）
+        val (ph, pr, pTotal) = section(pickRoot, "picks", PICK_COLS, 12)
+        val (th, tr, tTotal) = section(push, "tplan", TPLAN_COLS, 12)
+        // 时间 = 选股段数据的生成时间；PC 写 yyyy-MM-dd HH:mm:ss，本机写 HH:mm，统一到分钟
         val gen = minuteOf(pickRoot.optString("generated_at"))
         val asOf = minuteOf(pickRoot.optString("asof").ifBlank { pickRoot.optString("generated_at") })
-        return Data(gen, asOf, ph, pr, th, tr, marquee, source)
+        return Data(gen, asOf, ph, pr, th, tr, pTotal, tTotal, source)
     }
+
+    private fun picksCount(root: JSONObject?): Int =
+        root?.optJSONObject("items")?.optJSONObject("picks")
+            ?.optJSONArray("rows")?.length() ?: 0
 
     /** 代码 → 名称索引：从 PC 包的 picks / monitor / daily 段按列名抓，兼容各段列序不同。 */
     private fun nameIndex(root: JSONObject?): Map<String, String> {

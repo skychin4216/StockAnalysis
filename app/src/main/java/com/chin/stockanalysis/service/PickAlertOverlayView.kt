@@ -20,14 +20,18 @@ import kotlin.math.abs
 /**
  * 悬浮提醒视图（纯代码构建，无 XML）。
  *
- * 小浮窗：单行 marquee 滚动选股代码，点一下展开；
- * 展开面板：当日选股主表 + 持仓做T计划两张紧凑表格，含【🔄 更新】【收起】【✕ 关闭】；
- * 可拖拽（位移超过 SLOP_DP 视为拖拽，否则视为点击）。
+ * 收缩态：**两行且只显示两行** —— 第一行数据生成时间 `yyyy-MM-dd HH:mm`，
+ * 第二行 `选股 x 只 · 做T y 行`（x/y 用真实总行数，不是截断后的展示行数）；
+ * 宽高按内容自适应（WRAP_CONTENT），不再固定 240dp 大卡片。
+ * 展开态：第一行同样显示数据生成时间 + 来源，下面选股主表 + 持仓做T计划。
  *
- * 2026-11-08 新增（用户需求）：
- *  ① 展开面板底部【⇲ 拖动调整大小】手柄，手动拉伸宽高，尺寸落 SharedPreferences；
- *  ② 在浮窗上左右快滑 -> 收缩到屏幕左/右侧边栏：宽高减小、只留一行 marquee 滚动显示；
- *  ③ 侧边栏点一下恢复滑动前形态；侧边栏拖动只改 y（贴边不跑偏）。
+ * 2026-11-08 本轮交互修订：
+ *  ① 拖拽逻辑从 `root.setOnTouchListener` 改到 `OverlayRoot.onInterceptTouchEvent`
+ *     —— 旧写法下子 View（卡片/按钮）先消费 ACTION_DOWN，父级收不到 MOVE/UP，
+ *     导致「收缩/侧边栏时无法移动」；现在水平拖动一定拦截，表格纵向滚动仍交给 ScrollView。
+ *  ② 侧边栏（左右快滑贴边）也能拖动：x 可移动、松手吸附到最近的一侧，y 可上下拖。
+ *  ③ 展开后单击（标题/空白区）可收缩；表格区点击被 ScrollView 吞掉，不会误收。
+ *  ④ 展开态宽高按内容列数/行数计算，除非用户手动拉伸过（尺寸落 SharedPreferences）。
  */
 @SuppressLint("ViewConstructor")
 class PickAlertOverlayView(
@@ -45,13 +49,16 @@ class PickAlertOverlayView(
         private const val PREFS = "pick_alert_overlay"
         private const val KEY_W = "panel_w"
         private const val KEY_H = "panel_h"
-        private const val DEF_W_DP = 310
-        private const val DEF_H_DP = 340
+        private const val KEY_USER_SIZED = "panel_user_sized"
         private const val MIN_W_DP = 210
         private const val MIN_H_DP = 170
-        private const val SMALL_W_DP = 240
         private const val SIDE_W_DP = 132
-        private const val SIDE_H_DP = 26
+        private const val SIDE_H_DP = 40
+        private const val COL_W_DP = 54
+        private const val HEAD_H_DP = 76
+        private const val FOOT_H_DP = 40
+        private const val ROW_H_DP = 20
+        private const val SECTION_H_DP = 20
     }
 
     val root: View
@@ -60,8 +67,9 @@ class PickAlertOverlayView(
     private val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
     private val collapsedCard: LinearLayout
     private val expandedCard: LinearLayout
-    private val marqueeTv: TextView
-    private val updatedTv: TextView
+    private val timeTv: TextView
+    private val countTv: TextView
+    private val headTimeTv: TextView
     private val listBox: LinearLayout
     private val bodyScroll: ScrollView
     private val updateBtn: Button
@@ -70,10 +78,15 @@ class PickAlertOverlayView(
     private var expanded = false
     private var sidebar = false
     private var expandedBeforeSidebar = false
+    private var userSized = false
     private var panelW = 0
     private var panelH = 0
     private var normalX = 0
     private var normalY = 0
+
+    private var contentCols = 6
+    private var contentRows = 0
+    private var contentSections = 0
 
     private var downRawX = 0f
     private var downRawY = 0f
@@ -86,45 +99,63 @@ class PickAlertOverlayView(
     private var rsRawY = 0f
     private var rsStartW = 0
     private var rsStartH = 0
+    private var slopPx = 0
+    private var swipePx = 0
 
     init {
-        val slop = dp(SLOP_DP)
-        val swipe = dp(SWIPE_DP)
+        slopPx = dp(SLOP_DP)
+        swipePx = dp(SWIPE_DP)
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        panelW = prefs.getInt(KEY_W, dp(DEF_W_DP)).coerceAtLeast(dp(MIN_W_DP))
-        panelH = prefs.getInt(KEY_H, dp(DEF_H_DP)).coerceAtLeast(dp(MIN_H_DP))
+        panelW = prefs.getInt(KEY_W, 0)
+        panelH = prefs.getInt(KEY_H, 0)
+        userSized = prefs.getBoolean(KEY_USER_SIZED, false) && panelW > 0 && panelH > 0
+        if (!userSized) {
+            panelW = dp(MIN_W_DP)
+            panelH = dp(MIN_H_DP)
+        }
 
-        marqueeTv = TextView(ctx).apply {
+        timeTv = TextView(ctx).apply {
+            text = "—"
             textSize = 11f
+            setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.WHITE)
             setSingleLine(true)
-            ellipsize = TextUtils.TruncateAt.MARQUEE
-            marqueeRepeatLimit = -1
-            isSelected = true
-            setPadding(dp(10), dp(7), dp(10), dp(7))
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(10), dp(6), dp(10), 0)
         }
-        updatedTv = TextView(ctx).apply {
-            textSize = 9f
+        countTv = TextView(ctx).apply {
+            text = "选股 0 只 · 做T 0 行"
+            textSize = 10f
             setTextColor(Color.parseColor("#B2EBF2"))
-            setPadding(dp(10), 0, dp(10), dp(6))
+            setSingleLine(true)
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(10), dp(2), dp(10), dp(6))
         }
         collapsedCard = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = roundedBg(TEAL, "#FFFFFF", 8)
-            addView(marqueeTv)
-            addView(updatedTv)
+            addView(timeTv)
+            addView(countTv)
             setOnClickListener {
                 if (sidebar) exitSidebar() else setExpanded(true)
             }
         }
 
+        headTimeTv = TextView(ctx).apply {
+            text = "数据生成 —"
+            textSize = 10.5f
+            setTextColor(Color.parseColor("#B2EBF2"))
+            setSingleLine(true)
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(8), dp(5), dp(8), 0)
+        }
         updateBtn = flatButton("🔄 更新", BLUE).apply { setOnClickListener { onUpdate() } }
         val collapseBtn = flatButton("收起", GRAY).apply { setOnClickListener { setExpanded(false) } }
         val closeBtn = flatButton("✕", GRAY).apply { setOnClickListener { onClose() } }
         val headRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(6), dp(8), dp(4))
+            setPadding(dp(8), dp(3), dp(8), dp(2))
             addView(TextView(ctx).apply {
                 text = "⚠ 选股 / 做T 悬浮提醒"
                 textSize = 12f
@@ -134,7 +165,7 @@ class PickAlertOverlayView(
         }
         val btnRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(8), dp(2), dp(8), dp(4))
+            setPadding(dp(8), dp(2), dp(8), dp(2))
             addView(updateBtn)
             addView(collapseBtn)
             addView(closeBtn)
@@ -145,26 +176,32 @@ class PickAlertOverlayView(
             addView(listBox, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT))
+            // 表格区点击自己吞掉，避免冒泡到 expandedCard 触发「点一下就收起」
+            isClickable = true
+            setOnClickListener { }
         }
         resizeHandle = TextView(ctx).apply {
             text = "⇲ 拖动调整大小"
             textSize = 8.5f
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             setTextColor(Color.parseColor("#90A4AE"))
-            setPadding(dp(8), dp(2), dp(10), dp(4))
+            setPadding(dp(8), dp(2), dp(10), dp(3))
             setOnTouchListener { _, e -> onResizeTouch(e) }
         }
         expandedCard = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = roundedBg(DARK, "#FFFFFF", 8)
+            addView(headTimeTv)
             addView(headRow)
             addView(btnRow)
             addView(bodyScroll)
             addView(resizeHandle)
             visibility = View.GONE
+            // 展开后单击（标题 / 时间行 / 空白区）即可收缩
+            setOnClickListener { setExpanded(false) }
         }
 
-        root = LinearLayout(ctx).apply {
+        root = OverlayRoot(ctx).apply {
             orientation = LinearLayout.VERTICAL
             addView(collapsedCard)
             addView(expandedCard)
@@ -179,62 +216,111 @@ class PickAlertOverlayView(
             gravity = Gravity.TOP or Gravity.START
             x = dp(8)
             y = dp(120)
-            width = dp(SMALL_W_DP)
         }
         normalX = params.x
         normalY = params.y
         applyBodyHeight()
-
-        root.setOnTouchListener { _, e ->
-            when (e.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    downRawX = e.rawX; downRawY = e.rawY
-                    startX = params.x; startY = params.y
-                    dragging = false; swipeArmed = false
-                    false
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = e.rawX - downRawX
-                    val dy = e.rawY - downRawY
-                    if (!dragging && (abs(dx) > slop || abs(dy) > slop)) dragging = true
-                    if (dragging && !resizing) {
-                        if (sidebar) {
-                            params.y = (startY + dy.toInt())
-                                .coerceIn(0, (screenH() - dp(SIDE_H_DP)).coerceAtLeast(0))
-                        } else {
-                            if (abs(dx) > swipe && abs(dx) > abs(dy) * 1.2f) swipeArmed = true
-                            params.x = startX + dx.toInt()
-                            params.y = startY + dy.toInt()
-                        }
-                        sync()
-                        true
-                    } else false
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    // ⚠ 拉伸手柄自己要收 ACTION_UP（落盘尺寸），父级绝不能在这里消费掉
-                    if (resizing) {
-                        dragging = false; swipeArmed = false
-                        return@setOnTouchListener false
-                    }
-                    if (swipeArmed && !sidebar && e.action == MotionEvent.ACTION_UP) {
-                        enterSidebar(e.rawX - downRawX > 0)
-                    }
-                    val was = dragging || swipeArmed
-                    dragging = false; swipeArmed = false
-                    was
-                }
-                else -> false
-            }
-        }
     }
 
-    /** 手柄拖拽：改面板宽高（不改位置），松手时落盘。 */
+    /**
+     * 触摸统一由 root 拦截：子 View（卡片 / 按钮）会先消费 ACTION_DOWN，
+     * 旧版 `setOnTouchListener` 因此收不到 MOVE/UP，收缩态根本拖不动。
+     * 表格区以纵向为主的滑动不拦截，保留 ScrollView 滚动；横向快滑一律拦截。
+     */
+    private inner class OverlayRoot(c: Context) : LinearLayout(c) {
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    beginTouch(ev)
+                    return false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (resizing) return false
+                    val dx = ev.rawX - downRawX
+                    val dy = ev.rawY - downRawY
+                    if (abs(dx) <= slopPx && abs(dy) <= slopPx) return false
+                    val inTable = expanded && !sidebar &&
+                        ev.y >= bodyScroll.top && ev.y <= bodyScroll.bottom
+                    if (inTable && abs(dy) > abs(dx)) return false
+                    return true
+                }
+            }
+            return false
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(ev: MotionEvent): Boolean = handleDrag(ev)
+    }
+
+    private fun beginTouch(e: MotionEvent) {
+        downRawX = e.rawX
+        downRawY = e.rawY
+        startX = params.x
+        startY = params.y
+        dragging = false
+        swipeArmed = false
+    }
+
+    private fun handleDrag(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                beginTouch(e)
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = e.rawX - downRawX
+                val dy = e.rawY - downRawY
+                if (!dragging && (abs(dx) > slopPx || abs(dy) > slopPx)) dragging = true
+                if (!dragging || resizing) return true
+                if (sidebar) {
+                    // 侧边栏也能移动：x 拖到另一侧、y 上下拖，松手吸附最近边
+                    params.x = (startX + dx.toInt())
+                        .coerceIn(0, (screenW() - dp(SIDE_W_DP)).coerceAtLeast(0))
+                    params.y = (startY + dy.toInt())
+                        .coerceIn(0, (screenH() - dp(SIDE_H_DP)).coerceAtLeast(0))
+                } else {
+                    if (abs(dx) > swipePx && abs(dx) > abs(dy) * 1.2f) swipeArmed = true
+                    params.x = startX + dx.toInt()
+                    params.y = startY + dy.toInt()
+                }
+                sync()
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (resizing) {
+                    dragging = false
+                    swipeArmed = false
+                    return false
+                }
+                if (e.actionMasked == MotionEvent.ACTION_UP) {
+                    if (swipeArmed && !sidebar) {
+                        enterSidebar(e.rawX - downRawX > 0)
+                    } else if (sidebar) {
+                        params.x = if (params.x + dp(SIDE_W_DP) / 2 > screenW() / 2) {
+                            (screenW() - dp(SIDE_W_DP)).coerceAtLeast(0)
+                        } else 0
+                        sync()
+                    }
+                }
+                val was = dragging || swipeArmed
+                dragging = false
+                swipeArmed = false
+                return was
+            }
+        }
+        return false
+    }
+
+    /** 手柄拖拽：改面板宽高（不改位置），松手时落盘并标记「用户手动调整过」。 */
     private fun onResizeTouch(e: MotionEvent): Boolean {
         when (e.action) {
             MotionEvent.ACTION_DOWN -> {
-                rsRawX = e.rawX; rsRawY = e.rawY
-                rsStartW = panelW; rsStartH = panelH
+                rsRawX = e.rawX
+                rsRawY = e.rawY
+                rsStartW = panelW
+                rsStartH = panelH
                 resizing = true
+                userSized = true
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
@@ -254,14 +340,18 @@ class PickAlertOverlayView(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 resizing = false
                 ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                    .edit().putInt(KEY_W, panelW).putInt(KEY_H, panelH).apply()
+                    .edit()
+                    .putInt(KEY_W, panelW)
+                    .putInt(KEY_H, panelH)
+                    .putBoolean(KEY_USER_SIZED, true)
+                    .apply()
                 return true
             }
         }
         return false
     }
 
-    /** 左右滑动 -> 收缩到侧边栏（宽高减小 + 贴边 + 单行滚动）。 */
+    /** 左右快滑 -> 收缩到侧边栏：宽度减小，两行小字，第二行滚动显示。 */
     private fun enterSidebar(toRight: Boolean) {
         normalX = params.x
         normalY = params.y
@@ -270,12 +360,16 @@ class PickAlertOverlayView(
         expanded = false
         collapsedCard.visibility = View.VISIBLE
         expandedCard.visibility = View.GONE
-        updatedTv.visibility = View.GONE
-        marqueeTv.setPadding(dp(6), dp(3), dp(6), dp(3))
-        marqueeTv.textSize = 9.5f
-        marqueeTv.isSelected = true
+        timeTv.setPadding(dp(6), dp(2), dp(6), 0)
+        countTv.setPadding(dp(6), dp(1), dp(6), dp(2))
+        timeTv.textSize = 9f
+        countTv.textSize = 9f
+        countTv.ellipsize = TextUtils.TruncateAt.MARQUEE
+        countTv.marqueeRepeatLimit = -1
+        countTv.isSelected = true
+        timeTv.isSelected = true
         params.width = dp(SIDE_W_DP)
-        params.height = dp(SIDE_H_DP)
+        params.height = WindowManager.LayoutParams.WRAP_CONTENT
         params.x = if (toRight) (screenW() - dp(SIDE_W_DP)).coerceAtLeast(0) else 0
         params.y = normalY.coerceIn(0, (screenH() - dp(SIDE_H_DP)).coerceAtLeast(0))
         sync()
@@ -283,27 +377,54 @@ class PickAlertOverlayView(
 
     private fun exitSidebar() {
         sidebar = false
-        updatedTv.visibility = View.VISIBLE
-        marqueeTv.setPadding(dp(10), dp(7), dp(10), dp(7))
-        marqueeTv.textSize = 11f
+        restoreCollapsedStyle()
         params.x = normalX
         params.y = normalY
         setExpanded(expandedBeforeSidebar)
     }
 
+    private fun restoreCollapsedStyle() {
+        timeTv.setPadding(dp(10), dp(6), dp(10), 0)
+        countTv.setPadding(dp(10), dp(2), dp(10), dp(6))
+        timeTv.textSize = 11f
+        countTv.textSize = 10f
+        countTv.ellipsize = TextUtils.TruncateAt.END
+        countTv.isSelected = false
+        timeTv.isSelected = false
+    }
+
     private fun setExpanded(expand: Boolean) {
         expanded = expand
+        sidebar = false
         collapsedCard.visibility = if (expand) View.GONE else View.VISIBLE
         expandedCard.visibility = if (expand) View.VISIBLE else View.GONE
+        restoreCollapsedStyle()
         if (expand) {
+            autoSize()
             params.width = panelW
             params.height = panelH
             applyBodyHeight()
         } else {
-            params.width = dp(SMALL_W_DP)
+            // 收缩态宽高按内容自适应，不再固定 240dp 宽卡片
+            params.width = WindowManager.LayoutParams.WRAP_CONTENT
             params.height = WindowManager.LayoutParams.WRAP_CONTENT
         }
         sync()
+    }
+
+    /** 展开态尺寸 = 列数 × 每列宽 / 行数 × 行高；用户手动拉伸过则完全听用户的。 */
+    private fun autoSize() {
+        val maxW = (screenW() - dp(16)).coerceAtLeast(dp(MIN_W_DP))
+        val maxH = (screenH() - dp(32)).coerceAtLeast(dp(MIN_H_DP))
+        val w = (dp(COL_W_DP) * contentCols.coerceAtLeast(2) + dp(12))
+            .coerceIn(dp(MIN_W_DP), maxW)
+        val h = (dp(HEAD_H_DP) + dp(SECTION_H_DP) * contentSections * 2 +
+                dp(ROW_H_DP) * contentRows + dp(FOOT_H_DP))
+            .coerceIn(dp(MIN_H_DP), maxH)
+        if (!userSized) {
+            panelW = w
+            panelH = h
+        }
     }
 
     private fun applyBodyHeight() {
@@ -312,7 +433,7 @@ class PickAlertOverlayView(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT))
         lp.width = LinearLayout.LayoutParams.MATCH_PARENT
-        lp.height = (panelH - dp(84)).coerceAtLeast(dp(60))
+        lp.height = (panelH - dp(HEAD_H_DP) - dp(FOOT_H_DP)).coerceAtLeast(dp(30))
         bodyScroll.layoutParams = lp
     }
 
@@ -346,38 +467,52 @@ class PickAlertOverlayView(
         updateBtn.text = if (updating) "更新中…" else "🔄 更新"
     }
 
-    /** 主线程调用。 */
+    /** 主线程调用。时间 = 数据生成时间，计数 = 真实总行数。 */
     fun render(d: PickAlertStore.Data) {
-        marqueeTv.text = if (d.marquee.isBlank()) "暂无选股数据 · 点开查看  |  " else d.marquee
-        updatedTv.text = "选股 ${d.rows.size} 只 · 做T ${d.tplanRows.size} 行 · " +
-            (d.generatedAt.ifBlank { "尚未更新" })
+        val time = d.generatedAt.ifBlank { "—" }
+        timeTv.text = time
+        countTv.text = "选股 ${d.pickTotal} 只 · 做T ${d.tplanTotal} 行"
+        headTimeTv.text = "数据生成 $time" +
+            (if (d.sourceLabel.isNotBlank()) " · ${d.sourceLabel}" else "")
         listBox.removeAllViews()
+        contentCols = maxOf(d.header.size, d.tplanHeader.size, 6)
+        contentSections = 0
+        contentRows = 0
         if (d.rows.isEmpty() && d.tplanRows.isEmpty()) {
             listBox.addView(TextView(ctx).apply {
-                text = "本机还没有产生选股结果，点【🔄 更新】重新执行一轮选股。"
+                text = "暂无选股 / 做T 数据 · 点【🔄 更新】获取"
                 textSize = 10f
                 setTextColor(Color.parseColor("#B0BEC5"))
                 setPadding(dp(8), dp(6), dp(8), dp(6))
             })
         }
         if (d.header.isNotEmpty() && d.rows.isNotEmpty()) {
-            sectionTitle("📊 当日选股结果（${d.sourceLabel} · asof ${d.asOf}）")
+            contentSections++
+            sectionTitle("📊 当日选股结果（${d.sourceLabel}）")
             tableRow(d.header, header = true)
             d.rows.forEach { tableRow(it, header = false) }
+            contentRows += d.rows.size
         }
         if (d.tplanHeader.isNotEmpty() && d.tplanRows.isNotEmpty()) {
+            contentSections++
             sectionTitle("⏱ 持仓做T计划")
             tableRow(d.tplanHeader, header = true)
             d.tplanRows.forEach { tableRow(it, header = false) }
+            contentRows += d.tplanRows.size
         }
         listBox.addView(TextView(ctx).apply {
-            text = "选股 = 本机重跑结果（带分钟）· 做T = PC 推送计划 · 仅提示，不构成投资建议"
+            text = "时间 = 数据生成时间 · 点标题收起 · 拖动可移动 / 快滑贴边"
             textSize = 8.5f
             setTextColor(Color.parseColor("#B0BEC5"))
             setPadding(dp(6), dp(4), dp(6), dp(6))
         })
-        applyBodyHeight()
-        if (expanded && !sidebar) sync()
+        if (expanded && !sidebar) {
+            autoSize()
+            params.width = panelW
+            params.height = panelH
+            applyBodyHeight()
+        }
+        sync()
     }
 
     private fun sectionTitle(text: String) {

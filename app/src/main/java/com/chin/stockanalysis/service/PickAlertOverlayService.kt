@@ -34,11 +34,13 @@ import java.util.Calendar
  *    回前台（onStart）停止；③ App 被划掉任务也不 stopSelf，浮窗常驻；
  *    ④ 前台服务 + 定时重算（本地缓存秒开）。
  *
- * 2026-11-08 用户口径：点【🔄 更新】= **重新执行一轮选股**并用本机当前时间
- * （`yyyy-MM-dd HH:mm`，带分钟）显示结果，不能再显示 PC 旧包的隔日 asof。
- * 因此更新流程 = 拉一次 PC 推送包（做T计划）→ `AutoPickScheduler.triggerRound()`
- * 重跑选股（PC 主算优先 / 断网本机 DAG 兜底）→ `PickAlertStore.saveLocalPicks()`
- * 把当日 Room `auto_*` 结果投影成浮窗数据源 → 重绘。
+ * 2026-11-08 用户口径（本轮修订）：
+ *  ① **刚打开只读缓存**（`ACTION_START` → `forceDownload=false`），绝不自动跑选股；
+ *  ② 只有用户点【🔄 更新】才去拉 PC / 跑 APK 选股，**PC 优先**；
+ *  ③ 显示时间 = **数据生成时间** `yyyy-MM-dd HH:mm`（`PickAlertStore.load()` 从
+ *     `generated_at` 取，不是当前时间）；
+ *  ④ 选源在 `PickAlertStore.load()` 内统一决定：PC 有选股结果优先，只有 APK 结果
+ *     更新且非空才切到 APK —— 非交易日本机 0 候选不会再把 PC 主表顶掉。
  * 定时循环（交易时段每 60 秒）只重绘本地缓存，不自动重跑选股。
  */
 class PickAlertOverlayService : Service() {
@@ -139,7 +141,7 @@ class PickAlertOverlayService : Service() {
         when (intent?.action) {
             ACTION_START -> {
                 // 「重新打开」通知 / 桌面快捷方式带 FORCE_ENABLE：先把开关恢复，再走自检
-                if (intent?.getBooleanExtra(EXTRA_FORCE_ENABLE, false) == true) {
+                if (intent.getBooleanExtra(EXTRA_FORCE_ENABLE, false)) {
                     PickAlertStore.setEnabled(this, true)
                 }
                 if (!canRun(this)) {
@@ -150,10 +152,9 @@ class PickAlertOverlayService : Service() {
                     ?.cancel(REOPEN_NOTIFICATION_ID)
                 isStarted = true
                 attachOverlay()
-                // 首次启用（本机结果文件还没生成）就先重跑一轮，避免一直显示 PC 旧包隔日 asof；
-                // 之后每次退到后台只重绘缓存，不重复全量选股。
-                val hasLocal = java.io.File(filesDir, "local_picks_latest.json").exists()
-                doRefresh(forceDownload = !hasLocal)
+                // 刚打开只读缓存（PC 优先 / APK 更新才换），不自动下载、不重跑选股；
+                // 用户点【🔄 更新】才走 forceDownload=true。
+                doRefresh(forceDownload = false)
                 startLoop()
             }
             ACTION_REFRESH -> {
@@ -238,10 +239,11 @@ class PickAlertOverlayService : Service() {
     }
 
     /**
-     * forceDownload=true = 用户点【🔄 更新】/ 首次启用：
-     *   先拉 PC 推送包 → **PC generated_at 当日且 10 分钟内才算实时** → 实时就用 PC 主表，
-     *   不实时（断网 / 包过期 / 非交易日 PC 没推）才让 APK 自己跑一轮选股并显示结果。
-     * false = 定时循环 / 新推送到达：只重绘已有缓存，不跑选股。
+     * forceDownload=true = **仅用户点【🔄 更新】**：
+     *   ① 拉 PC 推送包（做T计划 + PC 选股主表）→ ② PC 包不实时（断网 / 过期 /
+     *   非交易日没推）才让 APK 重跑一轮选股 → ③ `PickAlertStore.load()` 统一决定显示
+     *   「PC 优先 / APK 更新且非空才换」。APK 本轮 0 候选不写空文件，PC 主表不会被顶掉。
+     * false = 刚打开 / 定时循环 / 新推送到达：只重绘已有缓存，不跑选股。
      */
     private fun doRefresh(forceDownload: Boolean) {
         if (refreshing) return
@@ -274,7 +276,7 @@ class PickAlertOverlayService : Service() {
                 val nm = getSystemService(NotificationManager::class.java)
                 nm?.notify(
                     NOTIFICATION_ID,
-                    buildNotification("${d.sourceLabel} · 选股 ${d.rows.size} 只 · 做T ${d.tplanRows.size} 行 · ${d.generatedAt}")
+                    buildNotification("${d.sourceLabel} · 选股 ${d.pickTotal} 只 · 做T ${d.tplanTotal} 行 · ${d.generatedAt}")
                 )
             } catch (e: Exception) {
                 Log.w(TAG, "刷新失败: ${e.message}")
@@ -298,8 +300,8 @@ class PickAlertOverlayService : Service() {
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val ch = NotificationChannel(
-                CHANNEL_ID, "PC 精选悬浮提醒", NotificationManager.IMPORTANCE_LOW
-            ).apply { description = "后台展示 PC 主算选股与做T计划" }
+                CHANNEL_ID, "选股 / 做T 悬浮提醒", NotificationManager.IMPORTANCE_LOW
+            ).apply { description = "后台展示选股结果与持仓做T计划" }
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(ch)
         }
     }
@@ -313,7 +315,7 @@ class PickAlertOverlayService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("PC 精选悬浮提醒")
+            .setContentTitle("选股 / 做T 悬浮提醒")
             .setContentText(text)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentIntent(pi)
