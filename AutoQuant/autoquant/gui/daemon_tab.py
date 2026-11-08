@@ -1,23 +1,20 @@
 # -*- coding: utf-8 -*-
-"""选股推送守护（daemon）面板：GUI 内一键启动/停止。
+"""选股推送守护面板（exe 内嵌于「🎯 选股建仓」页）。
 
-节奏（对应 smalltools/_publish_candidates.py 的 daemon_serve）：
-- 交易时段分两个盘段：上午 9:30-11:30 / 下午 13:00-15:00
-- 每盘段开始先自动「下载K线 + 回溯+拟合」（约 6~13 分钟，完成即进入选股节奏），
-  之后每 15 分钟整轮选股：推送微信(pushplus/serverchan) + 上传 COS，
-  APK「PC 候选 / 📡 远程」实时可见
-- 非交易时段自动挂起，下一开盘自动续跑（无需重启 GUI）
-
-实现说明：
-- 以 QThread 后台线程运行，不阻塞 GUI；停止按钮通过事件标志优雅退出
-- frozen(exe) 模式复用 PyInstaller 已收集的 _publish_candidates 模块；
-  源码模式自动把 smalltools 加入 sys.path
+⚠️ 统一口径（2026-11-07）：
+- 此前本面板用「进程内 QThread 跑 _publish_candidates.daemon_serve」，
+  与 daemon_center_tab（🛡 守护总控，经 smalltools/_daemon_ctl.py 拉起**独立常驻进程**）
+  **同时控制 publish** → 会双开、每 15 分钟跑两轮选股推送。
+- 现统一：本面板与「🛡 守护总控」**共用同一套独立常驻进程**（_daemon_ctl.py），
+  二者只是同一 publish 守护的两个前端，不再各跑一份。
+- exe 启动**不会**自动 spawn 任何守护；需用户在面板点「▶ 启动守护」，或由 CLI/计划任务拉起。
+  （守护进程是独立 python 进程，exe 退出不随其退出。）
 """
 import os
 import sys
-from typing import Optional
+import time
 
-from PyQt5.QtCore import QThread, pyqtSignal, Qt
+from PyQt5.QtCore import QThread, pyqtSignal, Qt, QTimer
 from PyQt5.QtWidgets import (QHBoxLayout, QLabel, QPlainTextEdit,
                              QPushButton, QVBoxLayout, QWidget)
 
@@ -26,96 +23,71 @@ _SMALLTOOLS_DIR = os.path.normpath(os.path.join(
     os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'smalltools'))
 
 
-def _load_publish_module():
-    """加载 smalltools._publish_candidates（frozen 已收集；源码模式补 sys.path）。"""
-    if "_publish_candidates" not in sys.modules:
+def _load_ctl():
+    """加载 smalltools._daemon_ctl（frozen 已收集；源码模式补 sys.path）。"""
+    if "_daemon_ctl" not in sys.modules:
         try:
-            import _publish_candidates  # noqa: PLC0415  (frozen: PyInstaller 已收集)
+            import _daemon_ctl  # noqa: PLC0415  (frozen: PyInstaller 已收集)
         except ImportError:
             if os.path.isdir(_SMALLTOOLS_DIR) and _SMALLTOOLS_DIR not in sys.path:
                 sys.path.insert(0, _SMALLTOOLS_DIR)
-            import _publish_candidates  # noqa: PLC0415
-    return sys.modules["_publish_candidates"]
+            import _daemon_ctl  # noqa: PLC0415
+    return sys.modules["_daemon_ctl"]
 
 
-class PublishDaemonWorker(QThread):
-    """选股推送守护线程：盘段首刷「下载+回溯+拟合」→ 每 15 分钟整轮选股+推送微信。
+_PUBLISH = "publish"
 
-    mode="daemon": 调用 _publish_candidates.daemon_serve 节奏引擎持续循环；
-    mode="once": 立即执行一轮选股推送后退出（不做下载/回溯拟合）。
-    """
+
+class _OnceWorker(QThread):
+    """单轮推送：独立子进程跑一次 _publish_candidates.py（不带 --daemon），不影响常驻守护。"""
     log_signal = pyqtSignal(str)
     state_signal = pyqtSignal(str)
 
-    def __init__(self, mode: str = "daemon", interval_sec: int = 900,
-                 use_ctx: bool = True, parent=None):
-        super().__init__(parent)
-        self.mode = mode
-        self.interval_sec = interval_sec
-        self.use_ctx = use_ctx
-        self._stop = False
-
-    def stop(self):
-        self._stop = True
-
     def run(self):
         try:
-            pc = _load_publish_module()
-        except Exception as e:  # noqa: BLE001
-            self.log_signal.emit(f"❌ 无法加载 _publish_candidates: {e}")
-            self.state_signal.emit("模块加载失败")
-            return
-        try:
-            if self.mode == "once":
-                self.state_signal.emit("正在执行一轮选股推送…")
-                self._run_round(pc)
+            import subprocess
+            self.log_signal.emit("[单轮] 启动一次性选股推送（不影响常驻守护）…")
+            self.state_signal.emit("正在执行一轮选股推送…")
+            proc = subprocess.run(
+                [sys.executable, "_publish_candidates.py"],
+                cwd=_SMALLTOOLS_DIR, capture_output=True, text=True,
+                encoding="utf-8", timeout=600)
+            tail = (proc.stdout or proc.stderr or "")[-800:]
+            if proc.returncode == 0:
+                self.log_signal.emit("[单轮] 完成: " + tail)
                 self.state_signal.emit("单轮推送完成")
-                return
-            self.state_signal.emit("守护已启动（每盘段先下载+回溯+拟合，后每15分钟选股）")
-            # 统一节奏引擎（daemon_serve）：段首 prep → 每 interval_sec 选股 → 非交易时段挂起
-            pc.daemon_serve(
-                prep=True,
-                interval=self.interval_sec,
-                use_ctx=self.use_ctx,
-                log=self.log_signal.emit,
-                stop_check=lambda: self._stop,
-            )
-            self.state_signal.emit("已停止")
+            else:
+                self.log_signal.emit("[单轮] 失败(%d): %s" % (proc.returncode, tail))
+                self.state_signal.emit("单轮推送失败")
         except Exception as e:  # noqa: BLE001
-            import traceback  # noqa: PLC0415
-            self.log_signal.emit(f"❌ 守护异常: {e}\n{traceback.format_exc()}")
-            self.state_signal.emit("异常停止")
-
-    def _run_round(self, pc):
-        self.log_signal.emit(f"[{pc.datetime.datetime.now().strftime('%H:%M:%S')}] 开始整轮选股…")
-        rc = pc.run_once(dry=False, candidates_key=None,
-                         timed_push=True, use_ctx=self.use_ctx)
-        self.log_signal.emit(f"[{pc.datetime.datetime.now().strftime('%H:%M:%S')}] "
-                             f"整轮选股+推送完成 (rc={rc})")
+            self.log_signal.emit("[单轮] 异常: %s" % e)
+            self.state_signal.emit("单轮推送异常")
 
 
 class DaemonTab(QWidget):
-    """选股推送守护面板（GUI 内启动/停止）。"""
+    """选股推送守护面板 —— 统一经 _daemon_ctl.py 控制独立常驻进程（与 🛡 守护总控 同一套）。"""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.worker: Optional[PublishDaemonWorker] = None
+        self.worker = None
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self._refresh_status)
         self._init_ui()
+        self._refresh_status()
+        self._timer.start(5000)
 
     def _init_ui(self):
         layout = QVBoxLayout(self)
 
-        # ── 顶部说明 ──
         tip = QLabel(
-            "选股推送守护：上午 9:30 / 下午 13:00 开盘后先自动「下载当日K线 +\n"
-            "回溯 + 拟合」(约6~13分钟，期间不选股)，完成后每 15 分钟整轮选股\n"
-            "→ 微信(pushplus/serverchan)推送 + 上传 COS，APK「PC候选 / 📡远程」\n"
-            "实时可见。非交易时段自动挂起、下一开盘续跑。")
+            "选股推送守护（publish）：与「🛡 守护总控」共用同一套独立常驻进程\n"
+            "（smalltools/_daemon_ctl.py，盘段每 10 分钟一轮选股 → 微信推送 + 上传 COS，\n"
+            "APK「PC候选 / 📡远程」实时可见）。本面板与守护总控只是同一守护的两个前端，不会双开。\n"
+            "⚠ exe 启动不会自动拉起守护；退出 exe 也不影响已在跑的守护进程。")
         tip.setWordWrap(True)
-        tip.setStyleSheet("color:#9aa0a6;")
+        tip.setStyleSheet("color:#8A8F98; font-size:11px;")
         layout.addWidget(tip)
 
-        # ── 控制行 ──
         ctl = QHBoxLayout()
         self.status_label = QLabel("● 未启动")
         self.status_label.setStyleSheet("font-weight:bold;")
@@ -129,63 +101,81 @@ class DaemonTab(QWidget):
         self.stop_btn.clicked.connect(self.stop_daemon)
         ctl.addWidget(self.stop_btn)
         self.once_btn = QPushButton("单轮推送")
-        self.once_btn.setToolTip("立即执行一轮选股并推送（交易时段内使用）")
+        self.once_btn.setToolTip("独立子进程跑一次选股推送（不影响常驻守护）")
         self.once_btn.clicked.connect(self.run_once)
         ctl.addWidget(self.once_btn)
         layout.addLayout(ctl)
 
-        # ── 日志区 ──
         self.log_view = QPlainTextEdit()
         self.log_view.setReadOnly(True)
         self.log_view.setMaximumBlockCount(2000)
         layout.addWidget(self.log_view, 1)
 
-    # ── 对外接口 ────────────────────────────────────────────
+    # ── 控制（统一经 _daemon_ctl）───────────────────────────
     def start_daemon(self):
-        if self.worker is not None and self.worker.isRunning():
-            return
-        self.worker = PublishDaemonWorker(mode="daemon", parent=self)
-        self._bind(self.worker)
-        self._set_running(True)
-        self.worker.start()
+        try:
+            ctl = _load_ctl()
+            d = ctl.BY_NAME[_PUBLISH]
+            if ctl._alive(ctl._read_pid(_PUBLISH)):
+                self.log_view.appendPlainText("守护已在运行")
+            else:
+                ctl.start_one(d)
+                self.log_view.appendPlainText("已提交启动 publish 守护（独立进程）")
+        except Exception as e:  # noqa: BLE001
+            self.log_view.appendPlainText("启动失败: %s" % e)
+        self._refresh_status()
 
     def stop_daemon(self):
-        if self.worker is not None and self.worker.isRunning():
-            self.log_view.appendPlainText("正在停止（当前轮完成后退出）…")
-            self.worker.stop()
+        try:
+            ctl = _load_ctl()
+            ctl.stop_one(ctl.BY_NAME[_PUBLISH])
+            self.log_view.appendPlainText("已提交停止 publish 守护")
+        except Exception as e:  # noqa: BLE001
+            self.log_view.appendPlainText("停止失败: %s" % e)
+        self._refresh_status()
 
     def run_once(self):
         if self.worker is not None and self.worker.isRunning():
-            self.log_view.appendPlainText("守护运行中，请勿重复触发单轮推送")
             return
-        self.worker = PublishDaemonWorker(mode="once", parent=self)
-        self._bind(self.worker)
+        self.worker = _OnceWorker()
+        self.worker.log_signal.connect(self._on_log)
+        self.worker.state_signal.connect(self._on_state)
         self.worker.start()
 
     def shutdown(self):
-        """GUI 关闭时调用：优雅停止守护线程。"""
-        if self.worker is not None and self.worker.isRunning():
-            self.worker.stop()
-            self.worker.wait(5000)
+        """GUI 关闭：本面板不管理守护生命周期（守护是独立进程），无需停止。"""
+        self._timer.stop()
+
+    # ── 状态轮询 ────────────────────────────────────────────
+    def _refresh_status(self):
+        try:
+            ctl = _load_ctl()
+            st = ctl.status_of(ctl.BY_NAME[_PUBLISH])
+            state = st["state"]
+            running = state == "running"
+            self.start_btn.setEnabled(not running)
+            self.stop_btn.setEnabled(running)
+            self.once_btn.setEnabled(True)
+            txt = {"running": "🟢 运行中", "stale": "🟡 心跳陈旧", "stopped": "⚪ 未启动"}.get(state, state)
+            extra = ""
+            if st.get("started_at"):
+                extra = "（启动 %s）" % st["started_at"]
+            if not running and st.get("log_age_min") is not None:
+                extra += " 日志 %s 分钟前" % st["log_age_min"]
+            self.status_label.setText(txt + extra)
+            for line in (st.get("tail") or [])[-3:]:
+                self._last_tail = line
+        except Exception as e:  # noqa: BLE001
+            self.status_label.setText("⚪ 状态读取失败: %s" % e)
 
     # ── 内部 ────────────────────────────────────────────────
-    def _bind(self, w: PublishDaemonWorker):
-        w.log_signal.connect(self._on_log)
-        w.state_signal.connect(self._on_state)
-
-    def _set_running(self, running: bool):
-        self.start_btn.setEnabled(not running)
-        self.stop_btn.setEnabled(running)
-        self.once_btn.setEnabled(not running)
-
     def _on_log(self, msg: str):
         self.log_view.appendPlainText(msg)
         sb = self.log_view.verticalScrollBar()
         sb.setValue(sb.maximum())
 
     def _on_state(self, text: str):
-        running = text.startswith("守护运行中") or text.startswith("正在执行") \
-            or text.startswith("守护已启动") or text.startswith("非交易时段挂起")
+        running = text.startswith("正在执行") or text.startswith("守护运行中")
         self.status_label.setText(("🟢 " if running else "⚪ ") + text)
-        if text in ("已停止", "单轮推送完成", "异常停止", "模块加载失败"):
-            self._set_running(False)
+        if text in ("单轮推送完成", "单轮推送失败", "单轮推送异常"):
+            self.once_btn.setEnabled(True)

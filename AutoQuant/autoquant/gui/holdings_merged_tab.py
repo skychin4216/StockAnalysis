@@ -18,10 +18,12 @@ import os
 import sys
 
 from PyQt5.QtCore import Qt, QTimer
-from PyQt5.QtGui import QFont
+from PyQt5.QtGui import QFont, QColor
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QTableWidget,
     QTableWidgetItem, QPushButton, QHeaderView, QMessageBox, QTextEdit, QLabel,
+    QDialog, QFormLayout, QLineEdit, QDoubleSpinBox, QSpinBox, QCheckBox,
+    QDialogButtonBox, QComboBox,
 )
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -34,12 +36,97 @@ import _trade_params as tp  # noqa: E402
 from autoquant.paths import app_path  # noqa: E402
 
 
+class PositionEditDialog(QDialog):
+    """编辑持仓（逐字段，镜像 APK ✏️ 编辑持仓 表单）。
+
+    APK 口径（QuantFragmentBase.showEditRealPositionForm）：代码 / 名称（代码↔名称自动补全）/
+    数量 / 均价 / 板块 / 备注 / 核心仓。PC 端写 data/_holdings.json（账户概览与 smalltools 的真实源），
+    不再靠「编辑 holdings.csv」间接改。
+    """
+
+    def __init__(self, parent=None, item=None, accounts=None):
+        super().__init__(parent)
+        self.setWindowTitle("编辑持仓")
+        self.setMinimumWidth(380)
+        item = dict(item or {})
+        form = QFormLayout(self)
+        self.ed_code = QLineEdit(str(item.get("code") or ""))
+        self.ed_name = QLineEdit(str(item.get("name") or item.get("stock_name") or ""))
+        self.sp_qty = QSpinBox()
+        self.sp_qty.setRange(0, 100000000)
+        self.sp_qty.setValue(int(float(item.get("qty") or item.get("quantity") or 0)))
+        self.sp_cost = QDoubleSpinBox()
+        self.sp_cost.setDecimals(3)
+        self.sp_cost.setRange(0.0, 100000.0)
+        self.sp_cost.setValue(float(item.get("avg") or item.get("avg_buy_price")
+                                    or item.get("avgBuyPrice") or 0))
+        self.cb_acc = QComboBox()
+        self.cb_acc.setEditable(True)
+        accs = [a for a in (accounts or []) if a] or ["main"]
+        self.cb_acc.addItems(accs)
+        cur_acc = str(item.get("account") or "main")
+        self.cb_acc.setCurrentText(cur_acc if cur_acc in accs else accs[0])
+        self.ed_sector = QLineEdit(str(item.get("sector") or ""))
+        self.ed_note = QLineEdit(str(item.get("note") or ""))
+        self.ck_core = QCheckBox("核心仓（长期持有，不做T）")
+        self.ck_core.setChecked(bool(item.get("core")))
+        form.addRow("代码", self.ed_code)
+        form.addRow("名称", self.ed_name)
+        form.addRow("数量", self.sp_qty)
+        form.addRow("成本价", self.sp_cost)
+        form.addRow("账户", self.cb_acc)
+        form.addRow("板块", self.ed_sector)
+        form.addRow("备注", self.ed_note)
+        form.addRow("", self.ck_core)
+        bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        form.addRow(bb)
+        # 代码 ↔ 名称自动补全（与 APK 一致：输了代码自动带出名称）
+        self.ed_code.editingFinished.connect(self._guess_name)
+
+    def _guess_name(self):
+        code = self.ed_code.text().strip()
+        if not code or self.ed_name.text().strip():
+            return
+        try:
+            import _review_tools as RT
+            bars = RT._Bars()
+            nm = bars.name(code) if hasattr(bars, "name") else ""
+            if nm:
+                self.ed_name.setText(str(nm))
+        except Exception:  # noqa: BLE001
+            pass
+
+    def value(self):
+        return {"code": self.ed_code.text().strip(),
+                "name": self.ed_name.text().strip(),
+                "qty": self.sp_qty.value(),
+                "avg": round(self.sp_cost.value(), 3),
+                "account": self.cb_acc.currentText().strip() or "main",
+                "sector": self.ed_sector.text().strip(),
+                "note": self.ed_note.text().strip(),
+                "core": self.ck_core.isChecked()}
+
+
 class AccountOverviewTab(QWidget):
-    """账户概览（对应 APK 账户 tab）：账户名 / 持仓数 / 成功率。"""
+    """账户工作台（2026-11-02 按 APK 账户页 9 列改版）。
+
+    对齐 APK `UnwindWorkbenchFragment`：
+      · 表头 9 列：账户 | 操作 | 持仓 | 成本 | 盈亏 | 振幅 | 适宜度 | 参数 | 备注；
+      · 账户行 = 账户级汇总（持仓N只 / 加权成本 / 账户盈亏% / 振幅均值 / 可T只数 / 成功率）；
+      · 双击「账户名」→ 账户编辑；点账户行其它列 → 折叠/展开下面股票行（不加三角）；
+      · 双击股票行 → 该票历史做T明细。
+    """
+
+    HEAD = ["账户", "操作", "持仓", "成本", "盈亏", "振幅", "适宜度", "参数", "备注"]
+    WIDTH = [110, 130, 55, 80, 60, 55, 90, 150, 150]
 
     def __init__(self, parent=None, auto_refresh=True):
         super().__init__(parent)
-        self.rows = []
+        self.rows = []          # 股票行（按账户顺序）
+        self.groups = []        # [{label, rate, codes, rows, collapsed}]
+        self._row_owner = []    # 每行属于哪个 group（-1=账户行）
         self._on_goto_manage = None
         self._loaded = False
         self._init_ui()
@@ -62,49 +149,241 @@ class AccountOverviewTab(QWidget):
         self.btn_refresh.setFixedWidth(90)
         self.btn_refresh.clicked.connect(self.refresh)
         top.addWidget(self.btn_refresh)
-        self.btn_manage = QPushButton("✏ 账户管理")
+        self.btn_edit = QPushButton("✏ 编辑持仓")
+        self.btn_edit.setFixedWidth(100)
+        self.btn_edit.clicked.connect(self._edit_selected)
+        top.addWidget(self.btn_edit)
+        self.btn_manage = QPushButton("📄 账户管理")
         self.btn_manage.setFixedWidth(100)
         self.btn_manage.clicked.connect(self._goto_manage)
         top.addWidget(self.btn_manage)
         top.addStretch()
         root.addLayout(top)
 
-        head = ["账户", "持仓数", "成功率"]
-        self.table = QTableWidget(0, len(head))
-        self.table.setHorizontalHeaderLabels(head)
+        self.table = QTableWidget(0, len(self.HEAD))
+        self.table.setHorizontalHeaderLabels(self.HEAD)
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
+        for i, w in enumerate(self.WIDTH):
+            self.table.setColumnWidth(i, w)
         self.table.itemDoubleClicked.connect(self._on_double)
+        self.table.cellClicked.connect(self._on_click)
         root.addWidget(self.table)
 
+    # ── 数据 ────────────────────────────────────────────────────────
     def refresh(self):
         self._loaded = True
         try:
             store = tp.load_store()
             rows = tp.build_rows(False, store)  # 解套侧即可拿到账户分组
-            self.rows = [r for r in rows if r.get("kind") == "account"]
         except Exception as e:  # noqa: BLE001
             # 2026-10-26：启动时会自动 refresh，失败不再弹模态框（会挡住主界面）
             self.setToolTip("刷新失败: %s" % str(e)[-300:])
-            self.rows = []
+            rows = []
+        collapsed = {g["label"]: g["collapsed"] for g in self.groups}
+        self.groups = []
+        cur = None
+        for r in rows:
+            if r.get("kind") == "account":
+                cur = {"label": str(r.get("label") or ""), "rate": str(r.get("rate") or "—"),
+                       "codes": r.get("codes") or [], "rows": [],
+                       "collapsed": collapsed.get(str(r.get("label") or ""), False)}
+                self.groups.append(cur)
+            elif cur is not None:
+                cur["rows"].append(r)
         self._fill()
 
+    @staticmethod
+    def _f(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return 0.0
+
     def _fill(self):
-        self.table.setRowCount(len(self.rows))
-        for i, r in enumerate(self.rows):
-            self.table.setItem(i, 0, QTableWidgetItem(str(r.get("label", ""))))
-            self.table.setItem(i, 1, QTableWidgetItem(str(r.get("count", 0))))
-            self.table.setItem(i, 2, QTableWidgetItem(str(r.get("rate", "—"))))
+        # 先算总行数
+        total = sum(1 + (0 if g["collapsed"] else len(g["rows"])) for g in self.groups)
+        self.table.setRowCount(total)
+        self._row_owner = []
+        i = 0
+        for gi, g in enumerate(self.groups):
+            self._fill_account(i, gi, g)
+            i += 1
+            if g["collapsed"]:
+                continue
+            for r in g["rows"]:
+                self._fill_stock(i, gi, r)
+                i += 1
+
+    def _fill_account(self, row, gi, g):
+        rs = g["rows"]
+        n = len(rs)
+        cost_val = sum(self._f(x.get("cost")) * self._f(x.get("qty")) for x in rs)
+        mv = sum(self._f(x.get("cur")) * self._f(x.get("qty")) for x in rs)
+        tot_qty = sum(self._f(x.get("qty")) for x in rs)
+        wcost = (cost_val / tot_qty) if tot_qty else 0.0
+        pnl = ((mv - cost_val) / cost_val * 100.0) if cost_val else 0.0
+        amps = [self._f(x.get("amp")) for x in rs if self._f(x.get("amp")) > 0]
+        avg_amp = (sum(amps) / len(amps)) if amps else 0.0
+        can_t = sum(1 for x in rs if self._f(x.get("amp")) >= 2.0)
+        low_n = sum(1 for x in rs if "低吸" in str(x.get("action") or "")
+                    or "加仓" in str(x.get("action") or ""))
+        tt_n = sum(1 for x in rs if "做T" in str(x.get("action") or ""))
+        cut_n = sum(1 for x in rs if "减仓" in str(x.get("action") or ""))
+        ops = " ".join(x for x in (
+            ("低吸%d" % low_n) if low_n else "",
+            ("做T%d" % tt_n) if tt_n else "",
+            ("减仓%d" % cut_n) if cut_n else "") if x) or "—"
+        cells = [g["label"], ops, "%d只" % n,
+                 ("%.2f" % wcost) if n else "—",
+                 ("%+.2f%%" % pnl) if n else "—",
+                 ("%.1f" % avg_amp) if avg_amp > 0 else "—",
+                 ("可T%d/%d" % (can_t, n)) if n else "—",
+                 ("合计市值 %.0f" % mv) if mv else "—",
+                 ("持有%d只 成功率%s" % (n, g["rate"]))]
+        for c, txt in enumerate(cells):
+            it = QTableWidgetItem(txt)
+            it.setBackground(QColor("#FFF3E0"))
+            if c == 0:
+                f = QFont()
+                f.setBold(True)
+                it.setFont(f)
+                it.setForeground(QColor("#E65100"))
+                it.setToolTip("双击：编辑该账户持仓")
+            if c == 4 and txt.startswith("+"):
+                it.setForeground(QColor("#C62828"))
+            elif c == 4 and txt.startswith("-"):
+                it.setForeground(QColor("#1B7A3D"))
+            self.table.setItem(row, c, it)
+        self._row_owner.append(-1)
+        self.table.setRowHidden(row, False)
+
+    def _fill_stock(self, row, gi, r):
+        code = str(r.get("code") or "")
+        name = str(r.get("name") or "")
+        amp = self._f(r.get("amp"))
+        cells = [
+            "  %s(%s)" % (name, code[-6:]) if name else "  (%s)" % code[-6:],
+            str(r.get("action") or "—"),
+            "%d股" % int(self._f(r.get("qty"))),
+            "%s\n成本%.2f" % (("%.2f" % self._f(r.get("cur"))), self._f(r.get("cost"))),
+            "%+.2f%%" % self._f(r.get("pnl")),
+            ("%.1f" % amp) if amp > 0 else "—",
+            "可T" if amp >= 2.0 else "观望",
+            str(r.get("params") or "—"),
+            str(r.get("note") or "—"),
+        ]
+        for c, txt in enumerate(cells):
+            it = QTableWidgetItem(txt)
+            if c == 4:
+                v = self._f(r.get("pnl"))
+                it.setForeground(QColor("#C62828" if v > 0 else
+                                              ("#1B7A3D" if v < 0 else "#37474F")))
+            self.table.setItem(row, c, it)
+        self._row_owner.append(gi)
+        self.table.setRowHidden(row, False)
+
+    # ── 交互 ────────────────────────────────────────────────────────
+    def _on_click(self, item):
+        """点账户行（非账户名列）→ 折叠/展开下面的股票行（APK 同款，不加三角）。"""
+        if item is None:
+            return
+        row = item.row()
+        if row >= len(self._row_owner) or self._row_owner[row] != -1:
+            return
+        if item.column() == 0:
+            return
+        gi = sum(1 for x in self._row_owner[:row + 1] if x == -1) - 1
+        if 0 <= gi < len(self.groups):
+            self.groups[gi]["collapsed"] = not self.groups[gi]["collapsed"]
+            self._fill()
 
     def _on_double(self, item):
         if item is None:
             return
         row = item.row()
-        if 0 <= row < len(self.rows):
-            self._show_history(self.rows[row].get("label", ""),
-                              self.rows[row].get("codes") or [])
+        if row >= len(self._row_owner):
+            return
+        gi = self._row_owner[row]
+        if gi == -1:                     # 账户行 → 编辑该账户第一只票（等价 APK「进编辑页」）
+            idx = sum(1 for x in self._row_owner[:row + 1] if x == -1) - 1
+            if 0 <= idx < len(self.groups) and self.groups[idx]["rows"]:
+                self._show_history(self.groups[idx]["label"], self.groups[idx]["codes"])
+            return
+        # 股票行 → 历史做T明细
+        for g in self.groups:
+            for r in g["rows"]:
+                if str(r.get("code") or "")[-6:] == str(
+                        self.table.item(row, 0).text()).split("(")[-1].rstrip(")"):
+                    self._show_history("%s(%s)" % (r.get("name") or "", str(r.get("code"))[-6:]),
+                                       [r.get("code")])
+                    return
+
+    def _selected_code(self):
+        it = self.table.currentItem()
+        if it is None:
+            return None
+        txt = str(self.table.item(it.row(), 0).text() or "")
+        if "(" in txt and txt.endswith(")"):
+            return txt[txt.rfind("(") + 1:-1]
+        return None
+
+    def _edit_selected(self):
+        """✏ 编辑持仓：选中股票行直接改；未选中则按代码查找。"""
+        code = self._selected_code()
+        holdings = tp.load_holdings()
+        item = None
+        if code:
+            for h in holdings:
+                if str(h.get("code") or "")[-6:] == code[-6:]:
+                    item = h
+                    break
+        dlg = PositionEditDialog(self, item=item,
+                                 accounts=list({str(h.get("account") or "main")
+                                                for h in holdings}) + ["main"])
+        if code and item is None:
+            dlg.ed_code.setText(code)
+        if dlg.exec_() != QDialog.Accepted:
+            return
+        v = dlg.value()
+        if not v["code"]:
+            QMessageBox.warning(self, "缺少代码", "请填写股票代码")
+            return
+        self._save_holding(v, old_code=(item or {}).get("code"))
+        self.refresh()
+
+    def _save_holding(self, v, old_code=None):
+        import json
+        p = tp.HOLDINGS
+        data = tp.load_holdings()
+        idx = None
+        for i, h in enumerate(data):
+            if old_code and str(h.get("code")) == str(old_code):
+                idx = i
+                break
+            if str(h.get("code") or "")[-6:] == v["code"][-6:]:
+                idx = i
+                break
+        rec = {"code": v["code"], "name": v["name"], "qty": v["qty"],
+               "avg": v["avg"], "account": v["account"]}
+        if v.get("sector"):
+            rec["sector"] = v["sector"]
+        if v.get("note"):
+            rec["note"] = v["note"]
+        if v.get("core"):
+            rec["core"] = True
+        if idx is None:
+            data.append(rec)
+        else:
+            data[idx] = dict(data[idx], **rec)
+        try:
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=1)
+            self.setToolTip("已保存 %s → %s" % (v["code"], p))
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "保存失败", str(e))
 
     def _show_history(self, label, codes):
         """双击账户行 → 弹出该账户历史做T记录（与 APK 点「成功率」弹历史一致）。"""

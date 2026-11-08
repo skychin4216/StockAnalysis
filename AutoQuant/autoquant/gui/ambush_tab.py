@@ -2,15 +2,15 @@
 """📡 雷达（2026-11-05）
 
 对齐 APK「策略 → 📡 雷达」页（`AmbushFragment`）：APK 把原先散在工作台的
-抄底 / ETF / 高息 / 因子 / 指标 收拢成一页，并在最前面加「雷达 TOP5」。
+抄底 / ETF / 高息 / 因子 / 指标 收拢成一页，并在最前面加「雷达 TOP10」。
 
 PC 端在本就是多 Tab，不需要隐藏旧入口，本页做两件事：
-1. **展示雷达 TOP5** —— 读 `data/_ambush_top5.json`（`smalltools/_ambush_rank.py` 产出，
+1. **展示雷达 TOP10** —— 读 `data/_ambush_top5.json`（`smalltools/_ambush_rank.py` 产出，
    守护经 COS 下发到手机 `filesDir/ambush_top5.json`，两端同一份数据、同一套打分）；
 2. **五路入口跳转** —— 抄底 / ETF / 高息 / 因子 / K线趋势（技术指标），
    等价于 APK 雷达页的二级页签。
 
-⚠ 只展示与跳转，不重写任何算法；TOP5 的打分口径全在 `_ambush_rank.py` 里。
+⚠ 只展示与跳转，不重写任何算法；TOP10 的打分口径全在 `_ambush_rank.py` 里。
 """
 from __future__ import annotations
 
@@ -29,7 +29,8 @@ _SMALLTOOLS = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."
 if _SMALLTOOLS not in sys.path:
     sys.path.insert(0, _SMALLTOOLS)
 
-_HEADER = ["#", "名称", "代码", "埋伏分", "现价", "参考买区", "依据（命中来源）"]
+# 2026-11-05 #5：加「趋势」列（均线多头 12 / 均线向上 8 / 站上MA20 5，只加不扣）
+_HEADER = ["#", "名称", "代码", "埋伏分", "趋势", "现价", "参考买区", "依据（命中来源）"]
 
 
 def _data_dir():
@@ -39,7 +40,7 @@ def _data_dir():
 
 
 class AmbushTab(QWidget):
-    """📡 雷达：TOP5 列表 + 五路跳转。"""
+    """📡 雷达：TOP10 列表 + 五路跳转。"""
 
     def __init__(self, root_getter=None, parent=None):
         super().__init__(parent)
@@ -54,7 +55,7 @@ class AmbushTab(QWidget):
         lay.setSpacing(6)
 
         top = QHBoxLayout()
-        title = QLabel("📡 雷达 TOP5（抄底 × ETF持仓 × 高息 × ETF低吸）")
+        title = QLabel("📡 雷达 TOP10（抄底 × ETF持仓 × 高息 × ETF低吸）")
         title.setStyleSheet("font-weight:bold; font-size:13px; color:#FFB74D;")
         top.addWidget(title)
         top.addStretch(1)
@@ -131,9 +132,12 @@ class AmbushTab(QWidget):
         items = data.get("items") or []
         self.table.setRowCount(len(items))
         for i, r in enumerate(items):
+            _tb = float(r.get("trend_bonus") or 0)
+            _tl = r.get("trend_label") or ""
             vals = [
                 str(i + 1), r.get("name", ""), r.get("code", ""),
                 "%.0f" % float(r.get("score") or 0),
+                ("+%d %s" % (int(_tb), _tl)).strip() if _tb else "—",
                 ("%.2f" % float(r.get("price"))) if r.get("price") else "—",
                 r.get("zone", "—"), r.get("reason", ""),
             ]
@@ -142,14 +146,25 @@ class AmbushTab(QWidget):
                 if c == 3:
                     item.setForeground(QColor("#C62828") if float(r.get("score") or 0) >= 85 else QColor("#EF6C00"))
                     item.setTextAlignment(Qt.AlignCenter)
+                if c == 4:
+                    item.setForeground(QColor("#2E7D32") if _tb else QColor("#90A4AE"))
+                    item.setTextAlignment(Qt.AlignCenter)
                 if c == 0:
                     item.setTextAlignment(Qt.AlignCenter)
                 self.table.setItem(i, c, item)
-        self.status.setText("生成时间 %s · %d 条 · %s"
-                            % (data.get("generated_at", "—"), len(items), data.get("note", "")))
+        # 2026-11-05：把「各路输入文件的时间」也摊开 —— 回答用户「点重算是不是真的重算」：
+        # 排序每次都会重算，但输入文件不刷新的话结果必然一样。
+        _ins = data.get("inputs") or {}
+        _ins_txt = ""
+        if _ins:
+            _ins_txt = " ｜ 输入: " + " · ".join(
+                "%s %s" % (k.replace(".json", ""), v) for k, v in _ins.items() if v)
+        self.status.setText("生成时间 %s · %d 条 · %s%s"
+                            % (data.get("generated_at", "—"), len(items),
+                               data.get("note", ""), _ins_txt))
 
     def rebuild(self):
-        self.status.setText("正在重算雷达 TOP5…")
+        self.status.setText("正在重算雷达 TOP10…")
         self.btn_rank.setEnabled(False)
         try:
             import _ambush_rank  # type: ignore

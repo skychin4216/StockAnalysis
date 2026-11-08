@@ -1,3 +1,10 @@
+# 2026-11-05 启动提速：pandas / numpy / matplotlib / 四个引擎模块全部改成**惰性导入**。
+#  实测 `import autoquant.gui.app` 3.76s（pandas 1.0 + matplotlib 0.9 + numpy 0.26 + 引擎 0.35），
+#  冻结成 exe 还要为每个 .pyd 付一次杀软扫描，双击到窗口可达 20~125s。现在主窗口只依赖 PyQt5。
+#  ⚠ `from __future__ import annotations` 必须放第一行：让 `data: pd.DataFrame` 这类注解不求值，
+#  否则 def 时就会触发 pandas 导入（注解是运行期求值的）。
+from __future__ import annotations
+
 import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -7,8 +14,8 @@ import json
 import threading
 from datetime import datetime
 from typing import Optional, Dict, List
-import pandas as pd
-import numpy as np
+
+from autoquant.lazyimports import pd, np   # 惰性模块代理，第一次用到才 import
 
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -21,24 +28,12 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtCore import Qt, QDate, QThread, pyqtSignal, QTimer
 from PyQt5.QtGui import QFont, QColor, QPalette, QTextCursor
 
-import matplotlib
-matplotlib.use('Qt5Agg')
-from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
-from matplotlib.figure import Figure
-
-# matplotlib 中文字体（避免图内中文标题/标签显示为方框）
-for _f in ("Microsoft YaHei", "SimHei", "PingFang SC", "Noto Sans CJK SC"):
-    try:
-        matplotlib.rcParams["font.sans-serif"] = [_f]
-        matplotlib.rcParams["axes.unicode_minus"] = False
-        break
-    except Exception:  # noqa: BLE001
-        continue
-
-from autoquant.data import DataFeed
-from autoquant.strategy import StrategyEngine, BaseStrategy, SignalType
-from autoquant.backtest import BackTestEngine
-from autoquant.analyzer import PerformanceAnalyzer
+# matplotlib 也改成惰性（见 `_canvas_class()`）：图表只在「回测/拟合」页用到，
+# 启动时不必为它加载几十个 .pyd。
+# 另：`from autoquant.data/strategy/backtest/analyzer import ...` 已删除 —— 这 4 个模块
+# 模块级就 `import pandas`，一 import 就等于把 pandas 拉起来。真实使用点只有 4 处，
+# 改成函数内 `from ... import ...`（见 DataFeed / BackTestEngine / strategy_engine）。
+# PerformanceAnalyzer 原本就只 import 未使用，已彻底移除。
 
 
 class AIAssistant:
@@ -280,88 +275,106 @@ class ChatWidget(QWidget):
     
     def init_ui(self):
         layout = QVBoxLayout(self)
-        
-        # 聊天历史显示
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        # ══ 顶部标题栏（对齐 APK ChatTabFragment 顶部栏）══
+        header = QHBoxLayout()
+        header.setContentsMargins(10, 8, 10, 8)
+        title = QLabel("🤖 AI 助手")
+        title.setStyleSheet("font-weight:bold; font-size:15px; color:#FF8A50;")
+        header.addWidget(title)
+        header.addStretch(1)
+        self.history_btn = QPushButton("≡ 历史")
+        self.history_btn.setMaximumHeight(28)
+        self.history_btn.setToolTip("历史会话（APK 多会话管理，exe 端暂以本地日志呈现）")
+        self.history_btn.clicked.connect(self.open_history)
+        header.addWidget(self.history_btn)
+        self.agent_btn = QPushButton("🤖 智能体")
+        self.agent_btn.setMaximumHeight(28)
+        self.agent_btn.setToolTip("打开 Agent 多智能体（APK AgentHostDialog）")
+        self.agent_btn.clicked.connect(self.open_agent)
+        header.addWidget(self.agent_btn)
+        header_widget = QWidget()
+        header_widget.setLayout(header)
+        header_widget.setStyleSheet("background:#141A24; border-bottom:1px solid #232B36;")
+        layout.addWidget(header_widget)
+
+        # 聊天历史显示（气泡式，对齐 APK 对话页）
         self.chat_display = QTextEdit()
         self.chat_display.setReadOnly(True)
         self.chat_display.setFont(QFont('Microsoft YaHei', 10))
-        self.chat_display.setStyleSheet("""
-            QTextEdit {
-                background-color: #1e1e1e;
-                color: #d4d4d4;
-                border: 1px solid #3c3c3c;
-                border-radius: 5px;
-            }
-        """)
+        self.chat_display.setStyleSheet(
+            "QTextEdit{background:#0E1116; color:#E0E0E0; border:none;}")
         layout.addWidget(self.chat_display, 1)
-        
-        # 输入区域
-        input_layout = QHBoxLayout()
-        
-        self.input_field = QLineEdit()
-        self.input_field.setPlaceholderText("输入您的问题或策略需求...")
-        self.input_field.setStyleSheet("""
-            QLineEdit {
-                background-color: #2d2d2d;
-                color: #d4d4d4;
-                border: 1px solid #3c3c3c;
-                border-radius: 5px;
-                padding: 8px;
-            }
-        """)
-        self.input_field.returnPressed.connect(self.send_message)
-        input_layout.addWidget(self.input_field, 1)
-        
-        self.send_button = QPushButton("发送")
-        self.send_button.setStyleSheet("""
-            QPushButton {
-                background-color: #0e639c;
-                color: white;
-                border: none;
-                border-radius: 5px;
-                padding: 8px 15px;
-            }
-            QPushButton:hover {
-                background-color: #1177bb;
-            }
-        """)
-        self.send_button.clicked.connect(self.send_message)
 
-        # 🧠 记忆体（2026-11-05，镜像 APK 对话页「智能体」旁的记忆体入口）
+        # ══ 底部输入栏 ══
+        bottom = QWidget()
+        bottom.setStyleSheet("background:#141A24; border-top:1px solid #232B36;")
+        bl = QHBoxLayout(bottom)
+        bl.setContentsMargins(10, 8, 10, 8)
+        self.input_field = QLineEdit()
+        self.input_field.setPlaceholderText("输入您的问题或策略需求…")
+        self.input_field.returnPressed.connect(self.send_message)
+        bl.addWidget(self.input_field, 1)
+        self.send_button = QPushButton("发送")
+        self.send_button.setMaximumHeight(30)
+        self.send_button.clicked.connect(self.send_message)
+        bl.addWidget(self.send_button)
+        # 🧠 记忆体（镜像 APK 对话页「智能体」旁的记忆体入口）
         self.memory_btn = QPushButton("🧠 记忆体")
+        self.memory_btn.setMaximumHeight(30)
         self.memory_btn.setToolTip("录入 板块/个股/方向 → 落 data/_memory_body.json → 每次 AI 请求自动带上")
         self.memory_btn.clicked.connect(self.open_memory_body)
-        input_layout.addWidget(self.memory_btn)
+        bl.addWidget(self.memory_btn)
+        layout.addWidget(bottom)
 
-        input_layout.addWidget(self.send_button)
-        
-        layout.addWidget(QWidget())  # 占位
-        layout.addLayout(input_layout)
-        
-        # 添加欢迎消息
-        self.add_message("AI助手", "欢迎使用AutoQuant AI助手！我可以帮您创建策略、优化参数、分析回测结果。请问有什么可以帮助您的？", "#4ec9b0")
-    
-    def add_message(self, sender: str, message: str, color: str = "#d4d4d4"):
-        """添加消息到聊天显示"""
-        timestamp = datetime.now().strftime("%H:%M:%S")
-        formatted_message = f"""
-        <div style="margin: 5px 0;">
-            <span style="color: {color}; font-weight: bold;">{sender}</span>
-            <span style="color: #808080; font-size: 9px;"> [{timestamp}]</span>
-        </div>
-        <div style="margin-left: 10px; color: #d4d4d4; white-space: pre-wrap;">{message}</div>
-        <hr style="border: none; border-top: 1px solid #3c3c3c; margin: 5px 0;">
-        """
-        self.chat_display.append(formatted_message)
+        self.add_message("AI助手",
+                         "欢迎使用 AutoQuant AI 助手！我可以帮您创建策略、优化参数、分析回测结果。"
+                         "请问有什么可以帮助您的？", is_ai=True)
+
+    def add_message(self, sender: str, message: str, color: str = "#E0E0E0",
+                   is_ai: bool = False):
+        """气泡式消息（对齐 APK：AI 左 / 用户右）。"""
+        timestamp = datetime.now().strftime("%H:%M")
+        if sender == "您":
+            bubble = (
+                '<div style="text-align:right; margin:6px 4px;">'
+                '<span style="display:inline-block; background:#1B3A5C; color:#E0E0E0; '
+                'padding:7px 11px; border-radius:10px; max-width:80%; text-align:left; '
+                'white-space:pre-wrap;">%s</span>'
+                '<div style="color:#8A8F98; font-size:9px; margin-top:2px;">%s</div></div>'
+                % (self._esc(message), timestamp))
+        else:
+            bubble = (
+                '<div style="text-align:left; margin:6px 4px;">'
+                '<span style="display:inline-block; background:#171E28; color:%s; '
+                'padding:7px 11px; border-radius:10px; max-width:80%; border:1px solid #232B36; '
+                'white-space:pre-wrap;">%s</span>'
+                '<div style="color:#8A8F98; font-size:9px; margin-top:2px;">%s · %s</div></div>'
+                % (color, self._esc(message), sender, timestamp))
+        self.chat_display.append(bubble)
         self.chat_display.moveCursor(QTextCursor.End)
-    
+
+    @staticmethod
+    def _esc(text: str) -> str:
+        return (text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+    def open_history(self):
+        self.add_message("系统", "历史会话：APK 端支持多会话管理（≡ 历史 → 新建/搜索/删除）。"
+                               "exe 端当前会话即本地日志，多会话管理将在后续对齐 APK。", is_ai=True)
+
+    def open_agent(self):
+        self.add_message("系统", "🤖 智能体：多智能体 / 主线研究 / 自动复盘 控制在「🤖 自动交易」"
+                               "页与 Agent 面板。exe 端暂以该面板承载，详见对应页。", is_ai=True)
+
     def open_memory_body(self):
         """🧠 记忆体：录入 板块/个股/方向（与 APK 对话页「记忆体」同口径）。"""
         try:
             from autoquant.gui.memory_body_dialog import MemoryBodyDialog
             MemoryBodyDialog(self).exec_()
         except Exception as e:  # noqa: BLE001
-            self.add_message("系统", "记忆体打开失败: %s" % e, "#f48771")
+            self.add_message("系统", "记忆体打开失败: %s" % e, is_ai=True)
 
     def send_message(self):
         """发送用户消息"""
@@ -386,48 +399,114 @@ class ChatWidget(QWidget):
         self.send_button.setDisabled(False)
 
 
-class MatplotlibCanvas(FigureCanvas):
-    """Matplotlib图表画布"""
-    
+_CANVAS_CLS = None
+
+
+def _apply_cjk_font(matplotlib):
+    """matplotlib 中文字体（避免图内中文标题/标签显示为方框）。"""
+    for _f in ("Microsoft YaHei", "SimHei", "PingFang SC", "Noto Sans CJK SC"):
+        try:
+            matplotlib.rcParams["font.sans-serif"] = [_f]
+            matplotlib.rcParams["axes.unicode_minus"] = False
+            return
+        except Exception:  # noqa: BLE001
+            continue
+
+
+def _canvas_class():
+    """惰性构造 Matplotlib 画布基类 —— 第一次真正画图时才 import matplotlib。
+
+    2026-11-05：原来 `class MatplotlibCanvas(FigureCanvas)` 在模块级继承，
+    等价于 import app 就 import matplotlib（0.9s + 冻结版一堆 .pyd 被杀软扫）。
+    """
+    global _CANVAS_CLS
+    if _CANVAS_CLS is not None:
+        return _CANVAS_CLS
+    import matplotlib
+    matplotlib.use('Qt5Agg')
+    from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg
+    from matplotlib.figure import Figure
+    _apply_cjk_font(matplotlib)
+
+    class _MatplotlibCanvas(FigureCanvasQTAgg):
+        """Matplotlib图表画布（深色主题）"""
+
+        def __init__(self, parent=None, width=5, height=4, dpi=100):
+            self.fig = Figure(figsize=(width, height), dpi=dpi)
+            self.axes = self.fig.add_subplot(111)
+            super().__init__(self.fig)
+            self.fig.patch.set_facecolor('#1e1e1e')
+            self.axes.set_facecolor('#1e1e1e')
+            self.axes.tick_params(colors='#d4d4d4')
+            for _side in ('bottom', 'top', 'left', 'right'):
+                self.axes.spines[_side].set_color('#3c3c3c')
+
+        def plot_equity(self, data):
+            """绘制收益曲线"""
+            self.axes.clear()
+            self.axes.plot(data['date'], data['total_assets'], color='#4ec9b0', linewidth=2)
+            self.axes.fill_between(data['date'], data['total_assets'], alpha=0.3, color='#4ec9b0')
+            self.axes.set_title('收益曲线', color='#d4d4d4')
+            self.axes.set_xlabel('日期', color='#d4d4d4')
+            self.axes.set_ylabel('资产价值', color='#d4d4d4')
+            self.axes.grid(True, alpha=0.3)
+            self.draw()
+
+        def plot_drawdown(self, data):
+            """绘制回撤图"""
+            self.axes.clear()
+            drawdown = (data['total_assets'] - data['total_assets'].cummax()) / data['total_assets'].cummax()
+            self.axes.plot(data['date'], drawdown, color='#f14c4c', linewidth=2)
+            self.axes.fill_between(data['date'], drawdown, alpha=0.3, color='#f14c4c')
+            self.axes.set_title('最大回撤', color='#d4d4d4')
+            self.axes.set_xlabel('日期', color='#d4d4d4')
+            self.axes.set_ylabel('回撤', color='#d4d4d4')
+            self.axes.grid(True, alpha=0.3)
+            self.draw()
+
+    _CANVAS_CLS = _MatplotlibCanvas
+    return _CANVAS_CLS
+
+
+def MatplotlibCanvas(parent=None, width=5, height=4, dpi=100):
+    """工厂函数（调用点无需改）：惰性创建画布实例。"""
+    return _canvas_class()(parent, width, height, dpi)
+
+
+class _LazyCanvas(QWidget):
+    """画布占位：**第一次真正画图**时才创建 matplotlib 画布（2026-11-05）。
+
+    原来 phase2 阶段就 new 了 4 个画布（权益/回撤/3D/对比），等于启动时就把
+    matplotlib 拉起来（0.9s + 冻结版几十个 .pyd 被杀软逐个扫）。现在只放一个空 QWidget，
+    任何属性访问/方法调用才实例化真画布。
+    """
+
     def __init__(self, parent=None, width=5, height=4, dpi=100):
-        self.fig = Figure(figsize=(width, height), dpi=dpi)
-        self.axes = self.fig.add_subplot(111)
-        super(MatplotlibCanvas, self).__init__(self.fig)
-        self.fig.patch.set_facecolor('#1e1e1e')
-        self.axes.set_facecolor('#1e1e1e')
-        self.axes.tick_params(colors='#d4d4d4')
-        self.axes.spines['bottom'].set_color('#3c3c3c')
-        self.axes.spines['top'].set_color('#3c3c3c')
-        self.axes.spines['left'].set_color('#3c3c3c')
-        self.axes.spines['right'].set_color('#3c3c3c')
-    
-    def plot_equity(self, data: pd.DataFrame):
-        """绘制收益曲线"""
-        self.axes.clear()
-        self.axes.plot(data['date'], data['total_assets'], color='#4ec9b0', linewidth=2)
-        self.axes.fill_between(data['date'], data['total_assets'], alpha=0.3, color='#4ec9b0')
-        self.axes.set_title('收益曲线', color='#d4d4d4')
-        self.axes.set_xlabel('日期', color='#d4d4d4')
-        self.axes.set_ylabel('资产价值', color='#d4d4d4')
-        self.axes.grid(True, alpha=0.3)
-        self.draw()
-    
-    def plot_drawdown(self, data: pd.DataFrame):
-        """绘制回撤图"""
-        self.axes.clear()
-        drawdown = (data['total_assets'] - data['total_assets'].cummax()) / data['total_assets'].cummax()
-        self.axes.plot(data['date'], drawdown, color='#f14c4c', linewidth=2)
-        self.axes.fill_between(data['date'], drawdown, alpha=0.3, color='#f14c4c')
-        self.axes.set_title('最大回撤', color='#d4d4d4')
-        self.axes.set_xlabel('日期', color='#d4d4d4')
-        self.axes.set_ylabel('回撤', color='#d4d4d4')
-        self.axes.grid(True, alpha=0.3)
-        self.draw()
+        super().__init__(parent)
+        self._args = (width, height, dpi)
+        self._canvas = None
+        self._lay = QVBoxLayout(self)
+        self._lay.setContentsMargins(0, 0, 0, 0)
+
+    def _ensure(self):
+        if self._canvas is None:
+            w, h, d = self._args
+            self._canvas = MatplotlibCanvas(self, width=w, height=h, dpi=d)
+            self._lay.addWidget(self._canvas)
+        return self._canvas
+
+    def __getattr__(self, item):
+        # 只转发业务属性（plot_equity / fig / axes / draw…）；下划线开头的是自身字段，
+        # 必须直接抛 AttributeError，否则构造期会无限递归。
+        if item.startswith("_"):
+            raise AttributeError(item)
+        return getattr(self._ensure(), item)
 
 
 class BacktestThread(QThread):
     """回测线程"""
-    finished_signal = pyqtSignal(pd.DataFrame, dict)
+    # 2026-11-05：惰性 pandas 代理不能当 Qt 类型用，改成 object（emit 时不做类型检查即可）
+    finished_signal = pyqtSignal(object, dict)
     progress_signal = pyqtSignal(int)
     
     def __init__(self, data: pd.DataFrame, strategy: BaseStrategy, initial_capital: float):
@@ -437,6 +516,7 @@ class BacktestThread(QThread):
         self.initial_capital = initial_capital
     
     def run(self):
+        from autoquant.backtest import BackTestEngine   # 2026-11-05 惰性导入
         engine = BackTestEngine(initial_capital=self.initial_capital)
         results = engine.run(self.data, self.strategy)
         summary = engine.get_summary()
@@ -536,6 +616,7 @@ class HoldingWorker(QThread):
         try:
             from autoquant.holding_evaluator import HoldingEvaluator, load_holdings
             holdings = load_holdings(self.holdings_file)
+            from autoquant.data import DataFeed   # 2026-11-05 惰性导入
             feed = DataFeed(source='csv', data_dir=self.data_dir)
             end = pd.Timestamp.today().strftime('%Y-%m-%d')
             start = (pd.Timestamp.today() - pd.Timedelta(days=600)).strftime('%Y-%m-%d')
@@ -831,12 +912,24 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.ai_assistant = AIAssistant()
-        self.strategy_engine = StrategyEngine()
+        # 2026-11-05：改成惰性属性（见 strategy_engine property）—— StrategyEngine 会连带 import pandas
+        self._strategy_engine = None
         self.current_strategy = None
         self.backtest_results = None
         self.backtest_thread = None
         self.init_ui()
-    
+
+    # ── 2026-11-05 启动提速：老策略引擎惰性化 ──
+    @property
+    def strategy_engine(self):
+        """老策略引擎（6 个内置策略）。`autoquant.strategy` 模块级 import pandas，
+        原来在 __init__ 里直接构造 → 主窗口出现前就要付 pandas 的 1s + 冻结版的 .pyd 扫描。
+        现在第一次真正用到（打开策略列表/跑回测）才创建。"""
+        if self._strategy_engine is None:
+            from autoquant.strategy import StrategyEngine
+            self._strategy_engine = StrategyEngine()
+        return self._strategy_engine
+
     def init_ui(self):
         self.setWindowTitle("AutoQuant - 智能量化交易系统")
         self.setGeometry(100, 100, 1400, 900)
@@ -1143,29 +1236,30 @@ class MainWindow(QMainWindow):
         # 图表区域
         charts_splitter = QSplitter(Qt.Horizontal)
 
-        self.equity_canvas = MatplotlibCanvas(self, width=5, height=3)
+        # 2026-11-05：延迟到第一次画图才创建（见 _LazyCanvas）
+        self.equity_canvas = _LazyCanvas(self, width=5, height=3)
         charts_splitter.addWidget(self.equity_canvas)
 
-        self.drawdown_canvas = MatplotlibCanvas(self, width=5, height=3)
+        self.drawdown_canvas = _LazyCanvas(self, width=5, height=3)
         charts_splitter.addWidget(self.drawdown_canvas)
 
         results_layout.addWidget(charts_splitter)
         self._bt_result_dialog = None
         
-        # 策略列表标签页
-        strategies_widget = QWidget()
-        strategies_layout = QVBoxLayout(strategies_widget)
-        
-        self.strategy_list = QListWidget()
-        for name in self.strategy_engine.get_available_strategies():
-            self.strategy_list.addItem(name)
-        strategies_layout.addWidget(self.strategy_list)
-        
-        self.add_strategy_btn = QPushButton("从AI添加策略")
-        self.add_strategy_btn.clicked.connect(self.add_strategy_from_ai)
-        strategies_layout.addWidget(self.add_strategy_btn)
-        
-        right_panel.addTab(strategies_widget, "📋 策略列表")
+        # 策略页（2026-11-05 重写：**完全镜像 APK `ui/StrategyListFragment`**）
+        #   旧实现只是 QListWidget + 6 个硬编码玩具策略（sma/macd/rsi/bollinger/crossover/multifactor），
+        #   用户反馈「exe 的策略怎么只有几个」即此。新页读 `assets/usecases/*_usecase.xml`
+        #   —— 与 APK/PC 选股同一条链的单一事实源，按 短线/中线/长线/基金 分组折叠，
+        #   带「热门周期 / 交易日 / 仅主板 / 执行策略 / 导出报告」等与 APK 同款控件。
+        try:
+            from autoquant.gui.strategy_list_tab import StrategyListTab
+            self.strategy_tab = StrategyListTab()
+            right_panel.addTab(self.strategy_tab, "📋 策略列表")
+        except Exception as _e:  # noqa: BLE001
+            print(f"[gui] 策略页加载失败: {_e}")
+        # 旧属性保留为 None，避免历史代码误引用（真正的「从AI添加策略」仍可用 add_strategy_from_ai）
+        self.strategy_list = None
+        self.add_strategy_btn = None
 
         # 注：选股推送守护已并入「选股建仓」页（self.daemon_tab 在那里创建，带 ⏰ 定时开关）
 
@@ -1307,14 +1401,14 @@ class MainWindow(QMainWindow):
         self.workbench_tab = WorkbenchBacktestTab()
         right_panel.addTab(self.workbench_tab, "🧰 工作台回测")
 
-        # 我的工作台着陆页（镜像 APK QuantWorkbenchFragment：圆形动作钮 + 周期 Tab；
-        # 动作触发统一走 smalltools/_workbench_actions.py，GUI 仅做编排）
+        # 2026-11-05 用户口径：**不要「着陆页」** —— APK 没有这一页，进「量化选股」直接落在
+        # 「我的工作台 → 选股」。对象仍然创建（供 goto_deep/深链复用），但**不再挂进标签树**，
+        # 否则它会被 apk_layout 的"未归类"逻辑收进「⚙️ 我的 → 🧰 未归类」。
         try:
             from autoquant.gui.workbench_home_tab import WorkbenchHomeTab
             self.workbench_home = WorkbenchHomeTab(main_tabs=right_panel)
-            right_panel.insertTab(0, self.workbench_home, "🏠 我的工作台")
         except Exception as _e:  # noqa: BLE001
-            print(f"[gui] 我的工作台 tab 加载失败(不影响其它页): {_e}")
+            print(f"[gui] 我的工作台着陆页加载失败(不影响其它页): {_e}")
 
         # 🧪 因子研究（2026-10-27，工作台内页）：Alpha158 因子体检(IC/ICIR/分层) +
         # LGBM 排序选股回测；算法全在 smalltools/_alpha158|_factor_ic|_lgb_rank.py，
@@ -2074,9 +2168,9 @@ class MainWindow(QMainWindow):
 
         # 三维数据图（收益+拟合+时间）与周/月对比图
         charts_row = QHBoxLayout()
-        self.wf_3d_canvas = MatplotlibCanvas(self, width=6.5, height=4.2, dpi=100)
+        self.wf_3d_canvas = _LazyCanvas(self, width=6.5, height=4.2, dpi=100)
         charts_row.addWidget(self.wf_3d_canvas, 6)
-        self.wf_compare_canvas = MatplotlibCanvas(self, width=5.5, height=4.2, dpi=100)
+        self.wf_compare_canvas = _LazyCanvas(self, width=5.5, height=4.2, dpi=100)
         charts_row.addWidget(self.wf_compare_canvas, 5)
         layout.addLayout(charts_row)
 
@@ -2358,6 +2452,7 @@ class MainWindow(QMainWindow):
         
         # 获取数据目录中的所有股票（基于包位置动态推导）
         data_dir = resource_path('data')
+        from autoquant.data import DataFeed   # 2026-11-05 惰性导入
         feed = DataFeed(source='csv', data_dir=data_dir)
         all_symbols = feed.get_symbols()
         
@@ -2401,6 +2496,7 @@ class MainWindow(QMainWindow):
         
         # 获取数据
         try:
+            from autoquant.data import DataFeed   # 2026-11-05 惰性导入
             feed = DataFeed(source=self.data_source_combo.currentText())
             data = feed.get_price(symbol, start_date, end_date)
             
@@ -2610,19 +2706,19 @@ def main():
     app = QApplication(sys.argv)
     app.setStyle('Fusion')
     
-    # 设置深色主题
+    # 设置深色主题（对齐 APK QuantUiKit.DARK：navy#0E1116 / 橙#E65100 选中）
     palette = QPalette()
-    palette.setColor(QPalette.Window, QColor(30, 30, 30))
-    palette.setColor(QPalette.WindowText, QColor(212, 212, 212))
-    palette.setColor(QPalette.Base, QColor(45, 45, 45))
-    palette.setColor(QPalette.AlternateBase, QColor(30, 30, 30))
-    palette.setColor(QPalette.ToolTipBase, QColor(212, 212, 212))
-    palette.setColor(QPalette.ToolTipText, QColor(212, 212, 212))
-    palette.setColor(QPalette.Text, QColor(212, 212, 212))
-    palette.setColor(QPalette.Button, QColor(45, 45, 45))
-    palette.setColor(QPalette.ButtonText, QColor(212, 212, 212))
+    palette.setColor(QPalette.Window, QColor(14, 17, 22))      # #0E1116
+    palette.setColor(QPalette.WindowText, QColor(224, 224, 224))  # #E0E0E0
+    palette.setColor(QPalette.Base, QColor(20, 26, 36))       # #141A24 card
+    palette.setColor(QPalette.AlternateBase, QColor(23, 30, 40))  # #171E28 cell
+    palette.setColor(QPalette.ToolTipBase, QColor(224, 224, 224))
+    palette.setColor(QPalette.ToolTipText, QColor(224, 224, 224))
+    palette.setColor(QPalette.Text, QColor(224, 224, 224))
+    palette.setColor(QPalette.Button, QColor(27, 36, 48))     # #1B2430
+    palette.setColor(QPalette.ButtonText, QColor(224, 224, 224))
     palette.setColor(QPalette.BrightText, QColor(255, 255, 255))
-    palette.setColor(QPalette.Highlight, QColor(14, 99, 156))
+    palette.setColor(QPalette.Highlight, QColor(230, 81, 0))  # #E65100 橙
     palette.setColor(QPalette.HighlightedText, QColor(255, 255, 255))
     app.setPalette(palette)
 
@@ -2638,12 +2734,28 @@ def main():
     window = MainWindow()
     window.show()
 
+    # 关闭 PyInstaller 启动画面(仅 --splash 打包的 exe 存在该模块)
+    # 前置检查环境变量，避免无 splash 的 exe import 时打印 KeyError 噪音
+    if "_PYI_SPLASH_IPC" in os.environ:
+        try:
+            import pyi_splash  # noqa: PLC0415
+            pyi_splash.close()
+        except Exception:
+            pass
+
     # 启动局域网数据服务(供 APK 客户端直连: 候选/轮动/实时推送)
+    # 2026-11-07：延迟到事件循环启动后再起，避免阻塞首屏绘制与 splash 关闭。
+    QTimer.singleShot(800, lambda: _start_data_service(window))
+
+    sys.exit(app.exec_())
+
+
+def _start_data_service(window):
+    """后台启动局域网数据服务（不阻塞首屏）。"""
     try:
         from autoquant.data_service import DataService  # noqa: PLC0415
         ds = DataService(host='0.0.0.0', port=8888)
         ds.start()
-        # 计算本机局域网 IP 便于 APK 连接
         try:
             import socket  # noqa: PLC0415
             s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -2656,17 +2768,6 @@ def main():
         window.statusBar().showMessage(f'实时服务已启动: http://{lan_ip}:8888  (APK 候选/轮动/推送)')
     except Exception as e:
         print('[DataService] 启动失败:', e)
-
-    # 关闭 PyInstaller 启动画面(仅 --splash 打包的 exe 存在该模块)
-    # 前置检查环境变量，避免无 splash 的 exe import 时打印 KeyError 噪音
-    if "_PYI_SPLASH_IPC" in os.environ:
-        try:
-            import pyi_splash  # noqa: PLC0415
-            pyi_splash.close()
-        except Exception:
-            pass
-
-    sys.exit(app.exec_())
 
 
 if __name__ == '__main__':

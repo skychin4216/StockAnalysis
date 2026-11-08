@@ -12,8 +12,9 @@ import os
 import re
 import sys
 
-import numpy as np
-import pandas as pd
+# 2026-11-05 启动提速：pandas/numpy/matplotlib 全部改成惰性 —— 本页只在主窗口出现后的
+# phase2 才构造，但模块级 import 会连带 1.2s（pandas+numpy）+ matplotlib 一堆 .pyd。
+from autoquant.lazyimports import pd, np
 
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QPushButton,
@@ -22,9 +23,21 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtCore import Qt, QThread, pyqtSignal, QTimer
 from PyQt5.QtGui import QColor
 
-from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
-from matplotlib.figure import Figure
-from matplotlib.patches import Rectangle
+
+def Figure(*args, **kwargs):          # noqa: N802  (保持与原 matplotlib 同名调用点)
+    from matplotlib.figure import Figure as _F
+    return _F(*args, **kwargs)
+
+
+def FigureCanvas(fig, *args, **kwargs):   # noqa: N802
+    from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg
+    return FigureCanvasQTAgg(fig, *args, **kwargs)
+
+
+def Rectangle(*args, **kwargs):       # noqa: N802
+    from matplotlib.patches import Rectangle as _R
+    return _R(*args, **kwargs)
+
 
 from autoquant.technicals import analyze, make_tag, compute_series
 

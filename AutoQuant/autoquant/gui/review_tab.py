@@ -161,6 +161,11 @@ class ReviewTab(QWidget):
             self.segs[key] = b
             top.addWidget(b)
         top.addStretch()
+        # 2026-11-06 用户口径：复盘工具台加「清空」小控件（只清显示，不删任何账本/统计）
+        self.clear_btn = QPushButton("🧹 清空")
+        self.clear_btn.setToolTip("只清当前表格显示，不删任何数据；点任意分段可重新加载")
+        self.clear_btn.clicked.connect(self.clear_table)
+        top.addWidget(self.clear_btn)
         self.push_check = QCheckBox("推送企微")
         top.addWidget(self.push_check)
         layout.addLayout(top)
@@ -200,6 +205,14 @@ class ReviewTab(QWidget):
         self.open_btn.clicked.connect(self.open_png)
         bottom.addWidget(self.open_btn)
         layout.addLayout(bottom)
+
+    def clear_table(self):
+        """2026-11-06：只清当前页面显示，不删 workbench_stats / 任何台账。"""
+        self.table.setRowCount(0)
+        self.table.clearSpans()
+        self.note.setText("")
+        self.open_btn.setEnabled(False)
+        self.status.setText("状态: 已清空（仅清显示，数据未删）· 点任意分段重新加载")
 
     # ── 执行 ──
     def run_pick(self):
@@ -258,6 +271,50 @@ class ReviewTab(QWidget):
                        "header": header, "rows": rows, "color_cols": [4],
                        "note": "来源手机镜像 %s 的 real_positions；现价取 kline_store 最新收盘" % mirror})
 
+    def _ledger_pick_fallback(self, days=7):
+        """回退：PC 选股台账 `_pick_ledger.jsonl`（{asof, picks:[{secid,name,period,close}]}）
+        → APK精选同形行（stock_code / stock_name / buy_price / trade_date / quantity）。
+
+        2026-10-30 修 bug：手机 `strategy_trade_orders` 近一个月为空（归档断流），
+        `data/apk_picks/orders.jsonl` 一直停在 2026-09-21，用户看到「选股选到的票
+        没更新到 APK 精选」。这里用 PC 台账兜底，保证 PC 选股也能出现在本段。
+        """
+        p = os.path.join(_data_dir(), "selection_records", "engine_live", "_pick_ledger.jsonl")
+        if not os.path.isfile(p):
+            return {}, ""
+        by_day = {}
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        r = json.loads(line)
+                    except Exception:  # noqa: BLE001
+                        continue
+                    d0 = str(r.get("asof") or "")[:10]
+                    if d0:
+                        by_day[d0] = [x for x in (r.get("picks") or []) if x.get("secid")]
+        except Exception:  # noqa: BLE001
+            return {}, ""
+        # 只取「有票」的最近 N 天，避免空记录占用窗口
+        days_list = [d for d in sorted(by_day) if by_day[d]][-days:]
+        if not days_list:
+            return {}, ""
+        out = {}
+        for d0 in days_list:
+            for x in by_day[d0]:
+                c0 = str(x.get("secid") or "")
+                if not c0 or c0 in out:        # 同票取最早一次入选（成本更准）
+                    continue
+                out[c0] = {"stock_code": c0, "stock_name": x.get("name") or "",
+                           "buy_price": x.get("close") or 0, "trade_date": d0,
+                           "quantity": x.get("qty") or x.get("quantity") or 0,
+                           "order_type": x.get("period") or "", "src": "pc_ledger"}
+        return out, ("PC 选股台账 _pick_ledger.jsonl 近 %d 个有票交易日（%s~%s）"
+                     % (len(days_list), days_list[0], days_list[-1]))
+
     def run_apk_picks(self):
         """📱 APK精选：读 APK→PC 归档 data/apk_picks/orders.jsonl。
         2026-10-29 用户口径：选股以 APK 为准 —— PC 端复盘按 APK 实盘入选记录算盈亏。"""
@@ -285,59 +342,82 @@ class ReviewTab(QWidget):
         except Exception as e:  # noqa: BLE001
             self.status.setText("状态: ⚠ 读取失败 %r" % e)
             return
-        cut = (_dt.date.today() - _dt.timedelta(days=7)).strftime("%Y-%m-%d")
-        used_cut = cut
+        # ★ 2026-11-06 用户口径：📱 APK精选 只保留**当日入选**。
+        #   近 5 日轨迹已由「🩺信号巡诊」段负责，这里不再堆老票、不再回落近一周、
+        #   不再用 PC 台账兜底 —— 「新希望/长江电力/海油发展」就是旧版这几层兜底搬出来的。
+        today = _dt.date.today().strftime("%Y-%m-%d")
         latest = {}
         for o in all_recs:
-            d0 = str(o.get("trade_date") or "")
+            d0 = str(o.get("trade_date") or "")[:10]
             c0 = str(o.get("stock_code") or "")
-            if d0 < cut:
+            if d0 != today:
                 continue
             if c0 not in latest:      # 同票取最早一次入选（成本更准）
                 latest[c0] = o
-        if not latest and all_recs:
-            # 归档不是最新的（APK 近期没上传新包）→ 回落到「最近有数据的那一周」
-            maxd = max(str(o.get("trade_date") or "") for o in all_recs)
-            try:
-                used_cut = (_dt.datetime.strptime(maxd, "%Y-%m-%d").date()
-                            - _dt.timedelta(days=6)).strftime("%Y-%m-%d")
-            except Exception:  # noqa: BLE001
-                used_cut = cut
-            for o in all_recs:
-                d0 = str(o.get("trade_date") or "")
-                c0 = str(o.get("stock_code") or "")
-                if d0 < used_cut:
-                    continue
-                if c0 not in latest:
-                    latest[c0] = o
         close_map = {}
+        src_note = "data/apk_picks/orders.jsonl（APK 当日精选）"
+        if not latest:
+            self.table.setRowCount(0)
+            self.status.setText("状态: 当日（%s）无 APK 精选入选记录" % today)
+            self.note.setText("APK 选股后上传数据包，PC 侧由 smalltools/_apk_picks.py 归档；"
+                              "历史轨迹请看「🩺信号巡诊」段")
+            return
+        # 价格视图统一走 smalltools/_review_tools._Bars（kline_store + 新浪兜底，两种 store 形态都吃）
+        bars_view = None
         try:
-            from _kline_store import load_store
-            store = load_store()
-            for c0 in latest:
-                bars = store.get(c0) or store.get(c0[2:]) or []
-                if bars:
-                    close_map[c0] = float(bars[-1].get("close") or 0)
+            sys.path.insert(0, _SMALLTOOLS)
+            from _review_tools import _Bars
+            bars_view = _Bars()
         except Exception:  # noqa: BLE001
-            pass
-        header = ["名称", "代码", "现价", "成本", "盈亏", "应对/提示"]
+            bars_view = None
+        try:
+            from _pick_eval import max_high_window, reached_breakeven
+        except Exception:  # noqa: BLE001
+            max_high_window = reached_breakeven = None
+        header = ["名称", "代码", "周期", "现价", "成本", "盈亏",
+                  "5日最高%", "￥/手", "应对/提示"]
         rows = []
         for c0, o in latest.items():
             cost = float(o.get("buy_price") or 0)
-            cur = close_map.get(c0) or 0
+            snaps = bars_view.snaps(c0) if bars_view else []
+            cur = float(snaps[-1].get("close") or 0) if snaps else 0
             pnl = (cur / cost - 1) * 100 if cost > 0 and cur > 0 else None
+            # 2026-10-30 用户口径：入选后 5 个交易日内最高点 vs 买入价（短线主指标）
+            hi_pct, hi_amt = "—", "—"
+            try:
+                if snaps and cost > 0 and max_high_window:
+                    d0 = str(o.get("trade_date") or "")
+                    ds = [s.get("date") for s in snaps]
+                    idx = ds.index(d0) if d0 in ds else -1
+                    hs = max_high_window(snaps, idx, 5) if idx >= 0 else []
+                    if hs:
+                        hi = max(hs)
+                        qty = int(o.get("quantity") or o.get("qty") or 100)
+                        hi_pct = "%+.2f%%" % ((hi / cost - 1) * 100)
+                        hi_amt = "%+.0f" % ((hi - cost) * qty)
+                    elif reached_breakeven and idx >= 0 and reached_breakeven(snaps, idx, cost, 5) is False:
+                        hi_pct, hi_amt = "未保本", "失败"
+            except Exception:  # noqa: BLE001
+                pass
             rows.append([
                 o.get("stock_name") or "",
                 c0[2:] if c0[:2] in ("sh", "sz") else c0,
+                str(o.get("order_type") or "—"),
                 ("%.2f" % cur) if cur else "—",
                 ("%.2f" % cost) if cost else "—",
                 ("%+.2f%%" % pnl) if pnl is not None else "—",
+                hi_pct, hi_amt,
                 _advice(pnl),
             ])
-        self._on_done({"ok": True, "title": "📱 APK精选（近5交易日入选）",
-                       "header": header, "rows": rows, "color_cols": [4],
-                       "note": "来源 data/apk_picks/orders.jsonl（APK 实盘选股归档，选股以 APK 为准）；"
-                               "现价取 kline_store 最新收盘"})
+        n_fail = len([r for r in rows if r[6] == "未保本"])
+        self._on_done({"ok": True,
+                       "title": "📱 APK当日精选（%d 只，其中 5 日未保本 %d 只）" % (len(rows), n_fail),
+                       "header": header, "rows": rows, "color_cols": [5, 6],
+                       "note": "来源 %s；现价取 kline_store 最新收盘；"
+                               "「5日最高%」=入选后 5 个交易日内最高价 vs 入选价，"
+                               "「￥/手」=(最高价−入选价)×股数（无股数按 1 手=100 股）；"
+                               "标「未保本」=5 日内最高价从未超过入选价×1.001 → 选股失败"
+                               % src_note})
 
     def run_ambush_all(self):
         """🎯 埋伏：ETF持仓 + 高息 + 低吸（本地文件聚合，秒出；不跑 DAG）。"""

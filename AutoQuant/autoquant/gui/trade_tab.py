@@ -30,8 +30,8 @@ for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "smalltools"))
 import _trade_params as tp  # noqa: E402
 
 
-HEAD_TT = ["账户(持仓)", "操作", "持仓", "成本", "现价", "盈亏%", "振幅%", "参数", "备注"]
-HEAD_UN = ["账户(持仓)", "操作", "持仓", "成本", "现价", "盈亏%", "振幅%", "参数", "备注"]
+HEAD_TT = ["账户(持仓)", "操作", "持仓", "成本", "现价", "盈亏%", "振幅%", "参数", "备注", "仓位建议"]
+HEAD_UN = ["账户(持仓)", "操作", "持仓", "成本", "现价", "盈亏%", "振幅%", "参数", "备注", "仓位建议"]
 
 
 class TradeWorkbenchTab(QWidget):
@@ -102,6 +102,14 @@ class TradeWorkbenchTab(QWidget):
         QApplication.processEvents()
         try:
             self.store = tp.load_store()
+            # 仓位建议用的大盘三态（2026-11-02）：跌透/中线/强势，决定"敢卖多狠"
+            self._bench = ((self.store.get("sh000001") or {}).get("snaps") or [])
+            try:
+                import _market_env as _me
+                self._mkt_label = _me.state3(self._bench).get("label") or "中线"
+            except Exception:  # noqa: BLE001
+                self._mkt_label = "中线"
+            self._adv_cache = {}
             if self.mode in ("both", "tt"):
                 self.rows_tt = tp.build_rows(True, self.store)
                 self._fill(self.table_tt, self.rows_tt, HEAD_TT)
@@ -133,6 +141,29 @@ class TradeWorkbenchTab(QWidget):
         except Exception as e:  # noqa: BLE001
             self.market_label.setText("大盘支撑：—（%s）" % e)
 
+    def _adv_text(self, r):
+        """仓位建议（2026-11-02）：高位大胆多卖 / 下跌趋势不长期持有 / 确定上涨少卖防踏空。"""
+        code = str(r.get("code") or "")
+        cache = getattr(self, "_adv_cache", None)
+        if cache is None:
+            cache = self._adv_cache = {}
+        if code in cache:
+            return cache[code]
+        txt = "—"
+        try:
+            import _t_position as tpos
+            snaps = ((getattr(self, "store", {}) or {}).get(tp.full_code(code)) or {}).get("snaps") or []
+            a = tpos.advice(snaps, price=float(r.get("cur") or 0) or None,
+                            label=getattr(self, "_mkt_label", "中线"),
+                            bench=getattr(self, "_bench", []))
+            if a.get("ok"):
+                txt = "%s %d成\n%s" % (a["action_cn"], round(a["sell_pct"] * 10),
+                                       "；".join(a.get("reasons") or [])[:24])
+        except Exception:  # noqa: BLE001
+            pass
+        cache[code] = txt
+        return txt
+
     def _fill(self, table, rows, head):
         table.setRowCount(len(rows))
         table.clearSpans()
@@ -159,6 +190,7 @@ class TradeWorkbenchTab(QWidget):
                 r["amp"],
                 r["params"],
                 r["note"],
+                self._adv_text(r),
             ]
             for c, v in enumerate(vals):
                 it = QTableWidgetItem(v)
