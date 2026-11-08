@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""选股推送守护面板（exe 内嵌于「🎯 选股建仓」页）。
+"""选股推送守护面板（exe 内嵌于「选股建仓」页）。
 
-⚠️ 统一口径（2026-11-07）：
+统一口径（2026-11-07）：
 - 此前本面板用「进程内 QThread 跑 _publish_candidates.daemon_serve」，
-  与 daemon_center_tab（🛡 守护总控，经 smalltools/_daemon_ctl.py 拉起**独立常驻进程**）
+  与 daemon_center_tab（守护总控，经 smalltools/_daemon_ctl.py 拉起**独立常驻进程**）
   **同时控制 publish** → 会双开、每 15 分钟跑两轮选股推送。
-- 现统一：本面板与「🛡 守护总控」**共用同一套独立常驻进程**（_daemon_ctl.py），
+- 现统一：本面板与「守护总控」**共用同一套独立常驻进程**（_daemon_ctl.py），
   二者只是同一 publish 守护的两个前端，不再各跑一份。
 - exe 启动**不会**自动 spawn 任何守护；需用户在面板点「▶ 启动守护」，或由 CLI/计划任务拉起。
   （守护进程是独立 python 进程，exe 退出不随其退出。）
@@ -65,7 +65,7 @@ class _OnceWorker(QThread):
 
 
 class DaemonTab(QWidget):
-    """选股推送守护面板 —— 统一经 _daemon_ctl.py 控制独立常驻进程（与 🛡 守护总控 同一套）。"""
+    """选股推送守护面板 —— 统一经 _daemon_ctl.py 控制独立常驻进程（与 守护总控 同一套）。"""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -80,10 +80,10 @@ class DaemonTab(QWidget):
         layout = QVBoxLayout(self)
 
         tip = QLabel(
-            "选股推送守护（publish）：与「🛡 守护总控」共用同一套独立常驻进程\n"
+            "选股推送守护（publish）：与「守护总控」共用同一套独立常驻进程\n"
             "（smalltools/_daemon_ctl.py，盘段每 10 分钟一轮选股 → 微信推送 + 上传 COS，\n"
-            "APK「PC候选 / 📡远程」实时可见）。本面板与守护总控只是同一守护的两个前端，不会双开。\n"
-            "⚠ exe 启动不会自动拉起守护；退出 exe 也不影响已在跑的守护进程。")
+            "APK「PC候选 / 远程」实时可见）。本面板与守护总控只是同一守护的两个前端，不会双开。\n"
+            "exe 启动不会自动拉起守护；退出 exe 也不影响已在跑的守护进程。")
         tip.setWordWrap(True)
         tip.setStyleSheet("color:#8A8F98; font-size:11px;")
         layout.addWidget(tip)
@@ -156,7 +156,7 @@ class DaemonTab(QWidget):
             self.start_btn.setEnabled(not running)
             self.stop_btn.setEnabled(running)
             self.once_btn.setEnabled(True)
-            txt = {"running": "🟢 运行中", "stale": "🟡 心跳陈旧", "stopped": "⚪ 未启动"}.get(state, state)
+            txt = {"running": "运行中", "stale": "🟡 心跳陈旧", "stopped": "⚪ 未启动"}.get(state, state)
             extra = ""
             if st.get("started_at"):
                 extra = "（启动 %s）" % st["started_at"]
@@ -176,6 +176,6 @@ class DaemonTab(QWidget):
 
     def _on_state(self, text: str):
         running = text.startswith("正在执行") or text.startswith("守护运行中")
-        self.status_label.setText(("🟢 " if running else "⚪ ") + text)
+        self.status_label.setText(("" if running else "⚪ ") + text)
         if text in ("单轮推送完成", "单轮推送失败", "单轮推送异常"):
             self.once_btn.setEnabled(True)

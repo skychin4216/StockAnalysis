@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""⚙️ 我的 → 设置（PyQt 版，镜像 APK ui/SettingsFragment 的 AI 配置）
+"""我的 → 设置（PyQt 版，镜像 APK ui/SettingsFragment 的 AI 配置）
 
 APK 对应实现：com.chin.stockanalysis.ui.SettingsFragment
     - 卡片展示：当前 AI 提供商 / 模型 / API Key 来源（用户自定义 or 服务器默认）
@@ -7,7 +7,7 @@ APK 对应实现：com.chin.stockanalysis.ui.SettingsFragment
     - 保存到本机（APK=SharedPreferences；exe=ai_keys.properties，运行时同步 ai_config）
 
 约定（2026-10-26 用户要求）：AI 的 Provider / API Key / 模型**只在这里配置**，
-🤖 AI 分析（AgentTab）页内不再重复放这些设置项。
+AI 分析（AgentTab）页内不再重复放这些设置项。
 """
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from PyQt5.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFormLayout,
@@ -54,7 +54,7 @@ class ApiConfigDialog(QDialog):
         form = QFormLayout()
         self.provider_combo = QComboBox()
         for pid, name, has_key in ai_config.get_available_providers():
-            self.provider_combo.addItem(f"{name}{' ✅' if has_key else ''}", pid)
+            self.provider_combo.addItem(f"{name}{' ' if has_key else ''}", pid)
         cur = ai_config.get_selected_provider()
         idx = self.provider_combo.findData(cur)
         if idx >= 0:
@@ -127,7 +127,7 @@ class SettingsTab(QWidget):
         root = QVBoxLayout(self)
         root.setContentsMargins(16, 16, 16, 16)
 
-        box = QGroupBox("🤖 AI 服务")
+        box = QGroupBox("AI 服务")
         lay = QVBoxLayout(box)
         self.lbl_provider = QLabel("当前 AI 提供商: —")
         self.lbl_provider.setStyleSheet("font-weight:bold;")
@@ -135,7 +135,7 @@ class SettingsTab(QWidget):
         self.lbl_model = QLabel("模型: —")
         self.lbl_model.setWordWrap(True)
         lay.addWidget(self.lbl_model)
-        hint = QLabel("AI 分析（🤖 Agent）只用这里配置的 Provider/Key，页内不再重复设置。")
+        hint = QLabel("AI 分析（Agent）只用这里配置的 Provider/Key，页内不再重复设置。")
         hint.setStyleSheet("color:#888;")
         lay.addWidget(hint)
 
@@ -177,7 +177,7 @@ class SettingsTab(QWidget):
         dlg = ApiConfigDialog(self)
         if dlg.exec_():
             self.refresh()
-            self.lbl_probe.setText("✅ 配置已保存")
+            self.lbl_probe.setText("配置已保存")
 
     def probe_conn(self):
         if self.probe is not None and self.probe.isRunning():
@@ -190,4 +190,4 @@ class SettingsTab(QWidget):
 
     def _on_probe_done(self, ok: bool, msg: str):
         self.btn_probe.setEnabled(True)
-        self.lbl_probe.setText(("✅ 连接正常: " if ok else "❌ 连接失败: ") + (msg or ""))
+        self.lbl_probe.setText(("连接正常: " if ok else "连接失败: ") + (msg or ""))

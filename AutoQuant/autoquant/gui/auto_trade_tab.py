@@ -27,7 +27,7 @@ from PyQt5.QtWidgets import (
 
 from autoquant import auto_jobs as AJ
 
-STATUS_ON = "🟢 运行中"
+STATUS_ON = "运行中"
 STATUS_OFF = "⚪ 已暂停"
 
 
@@ -240,7 +240,7 @@ class StopTakeForm(_FormBase):
         self.code.setInsertPolicy(QComboBox.NoInsert)
         row = QHBoxLayout()
         row.addWidget(self.code, 1)
-        self.load_pos_btn = QPushButton("📊 带入持仓")
+        self.load_pos_btn = QPushButton("带入持仓")
         self.load_pos_btn.setFixedWidth(100)
         self.load_pos_btn.clicked.connect(self._fill_from_positions)
         row.addWidget(self.load_pos_btn)
@@ -331,7 +331,7 @@ class TGridForm(_FormBase):
         self.mode.currentIndexChanged.connect(self._on_mode)
         form.addRow("区间来源:", self.mode)
 
-        self.predict_btn = QPushButton("🧠 用 T-1 预测填充区间")
+        self.predict_btn = QPushButton("用 T-1 预测填充区间")
         self.predict_btn.clicked.connect(self._predict)
         form.addRow("", self.predict_btn)
 
@@ -517,7 +517,7 @@ class PickAutoForm(_FormBase):
         self.once.setChecked(True)
         form.addRow("", self.once)
 
-        self.preview_btn = QPushButton("👀 预览当前账本 Top N")
+        self.preview_btn = QPushButton("预览当前账本 Top N")
         self.preview_btn.clicked.connect(self._preview)
         form.addRow("", self.preview_btn)
         self.preview_lbl = QLabel("—")
@@ -643,7 +643,7 @@ class AutoTradeTab(QWidget):
         # ① 顶部：模式 + 账户 + 控制
         head = QHBoxLayout()
         self.mode_combo = QComboBox()
-        self.mode_combo.addItem("🟢 PAPER 模拟盘", "paper")
+        self.mode_combo.addItem("PAPER 模拟盘", "paper")
         self.mode_combo.addItem("🔴 QMT 实盘", "qmt")
         self.mode_combo.setFixedWidth(160)
         self.mode_combo.currentIndexChanged.connect(self._switch_gateway)
@@ -668,7 +668,7 @@ class AutoTradeTab(QWidget):
         self.stop_btn.clicked.connect(self._kill_switch)
         head.addWidget(self.stop_btn)
 
-        self.refresh_btn = QPushButton("⟳ 刷新")
+        self.refresh_btn = QPushButton("刷新")
         self.refresh_btn.clicked.connect(self.refresh_all)
         head.addWidget(self.refresh_btn)
         root.addLayout(head)
@@ -693,7 +693,7 @@ class AutoTradeTab(QWidget):
         self.toggle_btn = QPushButton("▶ 启用")
         self.toggle_btn.clicked.connect(self._toggle_job)
         toolbar.addWidget(self.toggle_btn)
-        self.clone_btn = QPushButton("📋 复制")
+        self.clone_btn = QPushButton("复制")
         self.clone_btn.clicked.connect(self._clone_job)
         toolbar.addWidget(self.clone_btn)
         self.del_btn = QPushButton("🗑 删除")
@@ -741,7 +741,7 @@ class AutoTradeTab(QWidget):
         self.tpl_lbl = QLabel("新建或选择左侧任务开始配置")
         self.tpl_lbl.setStyleSheet("color:#888;")
         pv.addWidget(self.tpl_lbl)
-        right.addTab(page, "📝 任务设置")
+        right.addTab(page, "任务设置")
 
         # 流水
         self.log_table = QTableWidget(0, 8)
@@ -772,10 +772,10 @@ class AutoTradeTab(QWidget):
     def _init_engine(self):
         try:
             self.engine = AJ.JobEngine("paper", dry_run=True)
-            self._log("✅ 交易网关就绪：paper 模拟盘（%s）" % AJ.JOBS_PATH)
+            self._log("交易网关就绪：paper 模拟盘（%s）" % AJ.JOBS_PATH)
         except Exception as e:  # noqa: BLE001
             self.engine = None
-            self._log("❌ 交易网关初始化失败：%s" % e)
+            self._log("交易网关初始化失败：%s" % e)
             self.run_chk.setEnabled(False)
             self.tick_btn.setEnabled(False)
         self.refresh_all()
@@ -985,7 +985,7 @@ class AutoTradeTab(QWidget):
                 return
         try:
             self.engine = AJ.JobEngine(name, dry_run=(name != "qmt"))
-            self._log("🔄 已切换交易通道：%s" % name)
+            self._log("已切换交易通道：%s" % name)
         except Exception as e:  # noqa: BLE001
             QMessageBox.critical(self, "通道不可用", str(e))
             self.mode_combo.setCurrentIndex(0)

@@ -63,7 +63,7 @@ class TradeWorkbenchTab(QWidget):
         root = QVBoxLayout(self)
 
         top = QHBoxLayout()
-        self.btn_refresh = QPushButton("⟳ 刷新")
+        self.btn_refresh = QPushButton("刷新")
         self.btn_refresh.setFixedWidth(90)
         self.btn_refresh.clicked.connect(self.refresh)
         top.addWidget(self.btn_refresh)
@@ -98,7 +98,7 @@ class TradeWorkbenchTab(QWidget):
     def refresh(self):
         self._loaded = True
         self.btn_refresh.setEnabled(False)
-        self.btn_refresh.setText("⟳ 刷新中…")
+        self.btn_refresh.setText("刷新中…")
         QApplication.processEvents()
         try:
             self.store = tp.load_store()
@@ -123,7 +123,7 @@ class TradeWorkbenchTab(QWidget):
             self.setToolTip("刷新失败: %s" % str(e)[-300:])
         finally:
             self.btn_refresh.setEnabled(True)
-            self.btn_refresh.setText("⟳ 刷新")
+            self.btn_refresh.setText("刷新")
 
     def _refresh_market_label(self):
         """顶部显示大盘支撑位与偏向（贴近强支撑→低吸可积极；破位→谨慎）。"""

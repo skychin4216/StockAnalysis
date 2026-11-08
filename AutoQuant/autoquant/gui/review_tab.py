@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
-"""📝 复盘工具台（2026-09-18 新增；核心引擎 = smalltools/_review_tools.py）。
+"""复盘工具台（2026-09-18 新增；核心引擎 = smalltools/_review_tools.py）。
 
 一键按钮 → 子进程运行 _review_tools.py 对应子命令（--json）→ 渲染表格：
-  📋 选股复盘   近N日选股 T+1/T+3 胜率/超额 vs 上证 + 高PE/亏损占比（A2闸口径）
-  🩺 信号票巡诊 近N日逐票：主力成本/PE静/PB/营收/净利/ROE/PEG/距60高 + 入选后
+  选股复盘   近N日选股 T+1/T+3 胜率/超额 vs 上证 + 高PE/亏损占比（A2闸口径）
+  信号票巡诊 近N日逐票：主力成本/PE静/PB/营收/净利/ROE/PEG/距60高 + 入选后
                 1~5日/至今涨跌（涨红跌绿；统一表基本面口径，2026-09-18 需求）
-  💼 实仓扫描   持仓基本面8列+主力成本+浮盈+风险级（A2 杀估值口径）
+  实仓扫描   持仓基本面8列+主力成本+浮盈+风险级（A2 杀估值口径）
   🏛 加息影响表 美联储加息核心结论 + 时间轴板块矩阵 + 实仓动态扫描
-  🎯 埋伏扫描   XML DAG usecase（ETF全景/热门板块；含 KDJ/BOLL/均线粘合/换手/量比/VOL）
+  埋伏扫描   XML DAG usecase（ETF全景/热门板块；含 KDJ/BOLL/均线粘合/换手/量比/VOL）
 
 每个命令同时落盘 PNG 到 data/review_tables/（涨红跌绿同款渲染），
 「🖼 打开图片」调系统看图，「推送企微」勾选后执行时同步推送。
@@ -144,11 +144,11 @@ class ReviewTab(QWidget):
         # 2026-10-29 用户口径：两端统一成 5 段
         #   APK精选 / PC精选 / 实仓镜像 / 信号巡诊 / 埋伏（ETF持仓+高息+低吸）
         for key, label, fn in [
-            ("pick_apk", "📱 APK精选", self.run_apk_picks),
-            ("pick", "☁ PC精选", self.run_pick),
-            ("holdings", "💼 实仓镜像", self.run_holdings_apk),
-            ("signal", "🩺 信号巡诊", self.run_signal),
-            ("ambush", "🎯 埋伏", self.run_ambush_all),
+            ("pick_apk", "APK精选", self.run_apk_picks),
+            ("pick", "PC精选", self.run_pick),
+            ("holdings", "实仓镜像", self.run_holdings_apk),
+            ("signal", "信号巡诊", self.run_signal),
+            ("ambush", "埋伏", self.run_ambush_all),
         ]:
             b = QPushButton(label)
             b.setCheckable(True)
@@ -226,7 +226,7 @@ class ReviewTab(QWidget):
         self._run(["ambush", "--universe", u])
 
     def run_holdings_apk(self):
-        """💼 实仓镜像：**以 APK 上传的持仓为准**（_records/cloud/phone_*/data.json → real_positions）。
+        """实仓镜像：**以 APK 上传的持仓为准**（_records/cloud/phone_*/data.json → real_positions）。
         没找到手机镜像时回退 PC 侧 `_review_tools.py holdings`（PC holdings.csv）。
         2026-10-29 用户口径：选股、持仓都以 APK 端为准，PC 只做展示/复盘。
         """
@@ -267,7 +267,7 @@ class ReviewTab(QWidget):
                          ("%.2f" % cost) if cost else "—",
                          ("%+.2f%%" % pnl) if pnl is not None else "—",
                          _advice(pnl)])
-        self._on_done({"ok": True, "title": "💼 实仓镜像（APK 持仓为准）",
+        self._on_done({"ok": True, "title": "实仓镜像（APK 持仓为准）",
                        "header": header, "rows": rows, "color_cols": [4],
                        "note": "来源手机镜像 %s 的 real_positions；现价取 kline_store 最新收盘" % mirror})
 
@@ -316,13 +316,13 @@ class ReviewTab(QWidget):
                      % (len(days_list), days_list[0], days_list[-1]))
 
     def run_apk_picks(self):
-        """📱 APK精选：读 APK→PC 归档 data/apk_picks/orders.jsonl。
+        """APK精选：读 APK→PC 归档 data/apk_picks/orders.jsonl。
         2026-10-29 用户口径：选股以 APK 为准 —— PC 端复盘按 APK 实盘入选记录算盈亏。"""
         self._set_busy(False, "pick_apk")
         path = os.path.join(_data_dir(), "apk_picks", "orders.jsonl")
         if not os.path.isfile(path):
             self.table.setRowCount(0)
-            self.status.setText("状态: ⚠ 无 APK 选股归档（data/apk_picks/orders.jsonl）")
+            self.status.setText("状态: 无 APK 选股归档（data/apk_picks/orders.jsonl）")
             self.note.setText("APK 上传数据包后，PC 侧由 smalltools/_apk_picks.py 自动归档")
             return
         import datetime as _dt
@@ -340,10 +340,10 @@ class ReviewTab(QWidget):
                     if o.get("stock_code"):
                         all_recs.append(o)
         except Exception as e:  # noqa: BLE001
-            self.status.setText("状态: ⚠ 读取失败 %r" % e)
+            self.status.setText("状态: 读取失败 %r" % e)
             return
-        # ★ 2026-11-06 用户口径：📱 APK精选 只保留**当日入选**。
-        #   近 5 日轨迹已由「🩺信号巡诊」段负责，这里不再堆老票、不再回落近一周、
+        # ★ 2026-11-06 用户口径：APK精选 只保留**当日入选**。
+        #   近 5 日轨迹已由「信号巡诊」段负责，这里不再堆老票、不再回落近一周、
         #   不再用 PC 台账兜底 —— 「新希望/长江电力/海油发展」就是旧版这几层兜底搬出来的。
         today = _dt.date.today().strftime("%Y-%m-%d")
         latest = {}
@@ -360,7 +360,7 @@ class ReviewTab(QWidget):
             self.table.setRowCount(0)
             self.status.setText("状态: 当日（%s）无 APK 精选入选记录" % today)
             self.note.setText("APK 选股后上传数据包，PC 侧由 smalltools/_apk_picks.py 归档；"
-                              "历史轨迹请看「🩺信号巡诊」段")
+                              "历史轨迹请看「信号巡诊」段")
             return
         # 价格视图统一走 smalltools/_review_tools._Bars（kline_store + 新浪兜底，两种 store 形态都吃）
         bars_view = None
@@ -411,7 +411,7 @@ class ReviewTab(QWidget):
             ])
         n_fail = len([r for r in rows if r[6] == "未保本"])
         self._on_done({"ok": True,
-                       "title": "📱 APK当日精选（%d 只，其中 5 日未保本 %d 只）" % (len(rows), n_fail),
+                       "title": "APK当日精选（%d 只，其中 5 日未保本 %d 只）" % (len(rows), n_fail),
                        "header": header, "rows": rows, "color_cols": [5, 6],
                        "note": "来源 %s；现价取 kline_store 最新收盘；"
                                "「5日最高%」=入选后 5 个交易日内最高价 vs 入选价，"
@@ -420,7 +420,7 @@ class ReviewTab(QWidget):
                                % src_note})
 
     def run_ambush_all(self):
-        """🎯 埋伏：ETF持仓 + 高息 + 低吸（本地文件聚合，秒出；不跑 DAG）。"""
+        """埋伏：ETF持仓 + 高息 + 低吸（本地文件聚合，秒出；不跑 DAG）。"""
         self._set_busy(False, "ambush")
         d = _data_dir()
         rows = []
@@ -480,25 +480,25 @@ class ReviewTab(QWidget):
             except Exception:  # noqa: BLE001
                 pass
         header = ["分类", "名称", "代码", "现价", "依据", "建议"]
-        self._on_done({"ok": True, "title": "🎯 埋伏（ETF持仓 + 高息 + 低吸）",
+        self._on_done({"ok": True, "title": "埋伏（ETF持仓 + 高息 + 低吸）",
                        "header": header, "rows": rows, "color_cols": [],
                        "note": "来源：_etf_holdings.json / _dividend_watch.json / _etf_live_picks.json"
                                "（均在本机 data/ 下，缺失则该类为空）"})
 
     def run_dividend(self):
-        """💰 高息：直接读 PC 守护落盘的 data/_dividend_watch.json（不跑引擎，秒出）。"""
+        """高息：直接读 PC 守护落盘的 data/_dividend_watch.json（不跑引擎，秒出）。"""
         self._set_busy(False, "dividend")
         path = os.path.join(_data_dir(), "_dividend_watch.json")
         if not os.path.isfile(path):
             self.table.setRowCount(0)
-            self.status.setText("状态: ⚠ 没有高息结果（先跑 python smalltools/_dividend_watch.py --daily）")
+            self.status.setText("状态: 没有高息结果（先跑 python smalltools/_dividend_watch.py --daily）")
             self.note.setText("文件：%s" % path)
             return
         try:
             with open(path, "r", encoding="utf-8") as f:
                 d = json.load(f)
         except Exception as e:  # noqa: BLE001
-            self.status.setText("状态: ⚠ 读取失败 %r" % e)
+            self.status.setText("状态: 读取失败 %r" % e)
             return
         rows_in = d.get("rows") or []
         header = ["名称", "代码", "现价", "股息率", "得分", "级", "建议买入", "状态"]
@@ -526,7 +526,7 @@ class ReviewTab(QWidget):
                 r.get("state", ""),
             ])
         self._on_done({
-            "ok": True, "title": "💰 高息扫描", "header": header, "rows": rows,
+            "ok": True, "title": "高息扫描", "header": header, "rows": rows,
             "color_cols": [3], "sep_rows": sep_rows,
             "note": "口径（2026-10-29）：股息率≥2% 入池（2% ≈ 银行定存利率）；≥5% 为高息线（合格，"
                     "才给 S/A 与建议买入），2%~5% 排分隔线下方仅参考；pos60≤0.45 且距 52 周高≤-25% 属入场区。文件 "
@@ -539,7 +539,7 @@ class ReviewTab(QWidget):
             return
         if not getattr(sys, "frozen", False) and not os.path.isfile(_TOOL):
             self.status.setText(
-                "状态: ⚠ 找不到引擎 smalltools/_review_tools.py"
+                "状态: 找不到引擎 smalltools/_review_tools.py"
                 "（开发态需在仓库根目录运行；exe 版已内置引擎，不依赖该文件）")
             return
         if self.push_check.isChecked():
@@ -567,7 +567,7 @@ class ReviewTab(QWidget):
     def _on_done(self, res):
         self._set_busy(False)
         if not res.get("ok"):
-            self.status.setText("状态: ⚠ " + str(res.get("error") or "执行失败"))
+            self.status.setText("状态: " + str(res.get("error") or "执行失败"))
             return
         header = res.get("header") or []
         rows = res.get("rows") or []
@@ -607,14 +607,14 @@ class ReviewTab(QWidget):
         self.last_png = png if png and os.path.isfile(png) else ""
         self.open_btn.setEnabled(bool(self.last_png))
         self.note.setText(res.get("note") or "")
-        self.status.setText("状态: ✅ %s · %d 行 · 耗时 %ss%s"
+        self.status.setText("状态: %s · %d 行 · 耗时 %ss%s"
                             % (res.get("title", ""), len(rows),
                                res.get("elapsed_s", "?"),
                                " · 已推送企微" if res.get("pushed") else ""))
 
     def _on_error(self, msg):
         self._set_busy(False)
-        self.status.setText("状态: ⚠ 执行失败")
+        self.status.setText("状态: 执行失败")
         self.note.setText(msg)
 
     def open_png(self):
@@ -622,4 +622,4 @@ class ReviewTab(QWidget):
             try:
                 os.startfile(self.last_png)  # noqa: S606 (Windows)
             except Exception as e:  # noqa: BLE001
-                self.status.setText("状态: ⚠ 打开图片失败: %r" % e)
+                self.status.setText("状态: 打开图片失败: %r" % e)

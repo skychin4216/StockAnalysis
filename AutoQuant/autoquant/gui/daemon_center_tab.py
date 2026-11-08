@@ -28,7 +28,7 @@ _SMALLTOOLS_DIR = os.path.normpath(os.path.join(
     os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'smalltools'))
 
 _STATE_TEXT = {
-    "running": "🟢 运行中",
+    "running": "运行中",
     "stale": "🟡 心跳超时(疑假死)",
     "stopped": "⚪ 未运行",
 }
@@ -78,7 +78,7 @@ class DaemonCenterTab(QWidget):
 
         # 控制行
         ctl = QHBoxLayout()
-        self.refresh_btn = QPushButton("🔄 刷新")
+        self.refresh_btn = QPushButton("刷新")
         self.refresh_btn.clicked.connect(self.refresh)
         ctl.addWidget(self.refresh_btn)
         self.auto_chk = QCheckBox("⏰ 自动刷新(10s)")
@@ -148,7 +148,7 @@ class DaemonCenterTab(QWidget):
             ctl = _load_daemon_ctl()
             rows = ctl.status_all()
         except Exception as e:  # noqa: BLE001
-            self.status_label.setText("❌ 无法加载 _daemon_ctl：%s" % e)
+            self.status_label.setText("无法加载 _daemon_ctl：%s" % e)
             return
         self._rows = rows or []
         if self.log_pick.count() != len(self._rows):
@@ -214,7 +214,7 @@ class DaemonCenterTab(QWidget):
         try:
             ctl = _load_daemon_ctl()
         except Exception as e:  # noqa: BLE001
-            self.status_label.setText("❌ 无法加载 _daemon_ctl：%s" % e)
+            self.status_label.setText("无法加载 _daemon_ctl：%s" % e)
             return
         errs = []
         for n in names:
@@ -227,7 +227,7 @@ class DaemonCenterTab(QWidget):
             except Exception as e:  # noqa: BLE001
                 errs.append("%s: %s" % (n, e))
         self.refresh()
-        self.status_label.setText(("⚠ " + "; ".join(errs)) if errs else done_msg)
+        self.status_label.setText(("" + "; ".join(errs)) if errs else done_msg)
 
     def _all_names(self):
         return [r.get("name") for r in self._rows if r.get("name")]
@@ -267,7 +267,7 @@ class DaemonCenterTab(QWidget):
             self.cmd_input.clear()
             QTimer.singleShot(1200, self.refresh_log)
         except Exception as e:  # noqa: BLE001
-            self.status_label.setText("❌ 发送失败：%s" % e)
+            self.status_label.setText("发送失败：%s" % e)
 
     # ── 生命周期 ──────────────────────────────────────────
     def shutdown(self):

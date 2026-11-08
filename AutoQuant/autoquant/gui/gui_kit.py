@@ -92,7 +92,7 @@ def divider(parent=None, p: Palette = DARK) -> QFrame:
 
 def title_row(title: str, subtitle: str = None, trailing: str = None,
               trailing_cb=None, p: Palette = DARK, size: int = 13) -> QWidget:
-    """`📊 标题   副标题 ............ 尾部动作`。"""
+    """`标题   副标题 ............ 尾部动作`。"""
     row = QWidget()
     h = QHBoxLayout(row)
     h.setContentsMargins(0, 4, 0, 2)

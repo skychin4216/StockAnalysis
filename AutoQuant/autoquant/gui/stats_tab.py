@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""📊 统计与信号（2026-10-26 新增，exe 为主）
+"""统计与信号（2026-10-26 新增，exe 为主）
 
 两个子页，全部读 smalltools 落的文件 / 用 smalltools 跑，exe 只做展示：
   ① 正确率基线：`data/backtest_accuracy/history.jsonl`（每次 usecase 回测一行，
@@ -35,8 +35,8 @@ class StatsTab(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(4, 4, 4, 4)
         self.inner = QTabWidget()
-        self.inner.addTab(self._build_bt(), "📈 正确率基线")
-        self.inner.addTab(self._build_scan(), "🔥 低位大阳线")
+        self.inner.addTab(self._build_bt(), "正确率基线")
+        self.inner.addTab(self._build_scan(), "低位大阳线")
         lay.addWidget(self.inner)
         self.st_dir = py_runner.smalltools_dir()
         self.py = py_runner.python_exe()
@@ -54,7 +54,7 @@ class StatsTab(QWidget):
         self.bt_status = QLabel("读 data/backtest_accuracy/history.jsonl")
         self.bt_status.setStyleSheet("color:#666;")
         top.addWidget(self.bt_status, 1)
-        self.bt_reload = QPushButton("🔄 重载")
+        self.bt_reload = QPushButton("重载")
         self.bt_reload.clicked.connect(self.reload_bt)
         top.addWidget(self.bt_reload)
         self.bt_run = QPushButton("▶ 跑一次回测（2020→今 / step=2）")
@@ -84,7 +84,7 @@ class StatsTab(QWidget):
     def reload_bt(self):
         path = os.path.join(self.data or "", "backtest_accuracy", "history.jsonl")
         if not os.path.isfile(path):
-            self.bt_status.setText("⚠ 未找到 %s（先跑 _usecase_bt_accuracy.py）" % path)
+            self.bt_status.setText("未找到 %s（先跑 _usecase_bt_accuracy.py）" % path)
             return
         entries = []
         try:
@@ -94,7 +94,7 @@ class StatsTab(QWidget):
                     if ln:
                         entries.append(json.loads(ln))
         except Exception as e:  # noqa: BLE001
-            self.bt_status.setText("⚠ 解析失败: %r" % (e,))
+            self.bt_status.setText("解析失败: %r" % (e,))
             return
 
         # 每个类型上一次的 wr（按时间顺序扫，用于算 Δ）
@@ -136,11 +136,11 @@ class StatsTab(QWidget):
                                   last.get("source") or "usecase", last.get("engine_fp")))
         if len(entries) > 1 and entries[-2].get("window") != last.get("window"):
             self.bt_status.setText(self.bt_status.text() +
-                                   "  ⚠ 窗口/口径与上次不同，Δ 只看方向")
+                                   "  窗口/口径与上次不同，Δ 只看方向")
 
     def run_bt(self):
         if not self.st_dir or not self.py:
-            self.bt_status.setText("⚠ 需要 smalltools 目录 + python 解释器")
+            self.bt_status.setText("需要 smalltools 目录 + python 解释器")
             return
         script = os.path.join(self.st_dir, "_usecase_bt_accuracy.py")
         self.bt_log.clear()
@@ -152,7 +152,7 @@ class StatsTab(QWidget):
                                      for k, v in py_runner.make_env().items()])
         self.bt_proc.readyReadStandardOutput.connect(self._bt_out)
         self.bt_proc.finished.connect(lambda c, s: (self.bt_status.setText(
-            "✅ 回测结束 exit=%s" % c), self.reload_bt()))
+            "回测结束 exit=%s" % c), self.reload_bt()))
         self.bt_proc.start(self.py, [script, "--start", "2020-01-01", "--step", "2"])
 
     def _bt_out(self):
@@ -191,7 +191,7 @@ class StatsTab(QWidget):
         self.scan_btn.clicked.connect(self.run_scan)
         top.addWidget(self.scan_btn)
         top.addStretch(1)
-        self.scan_reload = QPushButton("🔄 重载结果")
+        self.scan_reload = QPushButton("重载结果")
         self.scan_reload.clicked.connect(self.reload_scan)
         top.addWidget(self.scan_reload)
         v.addLayout(top)
@@ -211,7 +211,7 @@ class StatsTab(QWidget):
 
     def run_scan(self):
         if not self.st_dir or not self.py:
-            self.scan_status.setText("⚠ 需要 smalltools 目录 + python 解释器")
+            self.scan_status.setText("需要 smalltools 目录 + python 解释器")
             return
         script = os.path.join(self.st_dir, "_big_yang_low_pos.py")
         self.scan_status.setText("⏳ 扫描中（加载 kline_store 约 20s）…")
@@ -229,13 +229,13 @@ class StatsTab(QWidget):
     def reload_scan(self):
         path = os.path.join(self.data or "", "_big_yang_scan.json")
         if not os.path.isfile(path):
-            self.scan_status.setText("⚠ 未找到 %s（点「🔍 扫描当日」）" % path)
+            self.scan_status.setText("未找到 %s（点「🔍 扫描当日」）" % path)
             return
         try:
             with open(path, encoding="utf-8") as f:
                 obj = json.load(f)
         except Exception as e:  # noqa: BLE001
-            self.scan_status.setText("⚠ 解析失败: %r" % (e,))
+            self.scan_status.setText("解析失败: %r" % (e,))
             return
         rows = obj.get("rows") or []
         p = obj.get("params") or {}

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """ETF 选股思路实验室 · exe 视图（2026-09-11 新增）
 
-与 APK 侧 `EtfStrategyLabPanel.kt` 对应的 PC 版视图：由 ETF 页签「🧪 思路实验室」
+与 APK 侧 `EtfStrategyLabPanel.kt` 对应的 PC 版视图：由 ETF 页签「思路实验室」
 按钮唤起，专门分析「如何选择 ETF」。五个区块：
 
   ① 参数        生效参数展示 + 编辑 / 恢复默认 / 重新运行
@@ -64,7 +64,7 @@ class ParamDialog(QDialog):
 
     def __init__(self, params, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("📝 ETF 思路参数")
+        self.setWindowTitle("ETF 思路参数")
         self.setMinimumWidth(380)
         self.p = params
         form = QFormLayout(self)
@@ -141,7 +141,7 @@ class EtfLabDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("🧪 ETF 选股思路实验室")
+        self.setWindowTitle("ETF 选股思路实验室")
         self.resize(1180, 760)
         self.worker = None
         self.report = {}
@@ -155,15 +155,15 @@ class EtfLabDialog(QDialog):
         self.status = QLabel("状态: —")
         top.addWidget(self.status)
         top.addStretch()
-        self.edit_btn = QPushButton("📝 编辑参数")
+        self.edit_btn = QPushButton("编辑参数")
         self.edit_btn.clicked.connect(self._edit_params)
         self.reset_btn = QPushButton("♻ 恢复默认")
         self.reset_btn.clicked.connect(self._reset_params)
-        self.fit_btn = QPushButton("✅ 应用最佳拟合")
+        self.fit_btn = QPushButton("应用最佳拟合")
         self.fit_btn.clicked.connect(self._apply_best)
-        self.refresh_btn = QPushButton("🔄 重新运行")
+        self.refresh_btn = QPushButton("重新运行")
         self.refresh_btn.clicked.connect(self.rerun)
-        self.fetch_btn = QPushButton("📈 刷新行情并重跑")
+        self.fetch_btn = QPushButton("刷新行情并重跑")
         self.fetch_btn.clicked.connect(lambda: self.rerun(fetch=True))
         for b in (self.edit_btn, self.reset_btn, self.fit_btn,
                   self.refresh_btn, self.fetch_btn):
@@ -234,13 +234,13 @@ class EtfLabDialog(QDialog):
         for b in (self.edit_btn, self.reset_btn, self.fit_btn,
                   self.refresh_btn, self.fetch_btn):
             b.setEnabled(True)
-        self.status.setText("状态: ⚠ 运行失败")
+        self.status.setText("状态: 运行失败")
         self.foot.setText("错误: " + msg)
 
     # ---------------- 渲染 ----------------
     def _render(self, r):
         if r.get("error"):
-            self.status.setText("状态: ⚠ " + str(r["error"]))
+            self.status.setText("状态: " + str(r["error"]))
             return
         p = r.get("params", {})
         self.status.setText(
@@ -335,7 +335,7 @@ class EtfLabDialog(QDialog):
 
         if not self.tab_fits.rowCount():
             self.foot.setText("⑤ 无可应用拟合结果：历史样本不足以形成 ≥8 笔回合，"
-                              "请点「📈 刷新行情并重跑」拉更长历史。")
+                              "请点「刷新行情并重跑」拉更长历史。")
 
     # ---------------- 交互 ----------------
     def _edit_params(self):
@@ -349,7 +349,7 @@ class EtfLabDialog(QDialog):
             os.makedirs(os.path.dirname(_PARAMS), exist_ok=True)
             with open(_PARAMS, "w", encoding="utf-8") as fp:
                 json.dump(np, fp, ensure_ascii=False, indent=1)
-            self.foot.setText("✅ 参数已保存为生效参数，正在重跑…")
+            self.foot.setText("参数已保存为生效参数，正在重跑…")
             self.rerun()
 
     def _reset_params(self):
@@ -359,7 +359,7 @@ class EtfLabDialog(QDialog):
         self.rerun()
 
     def _apply_best(self):
-        self.foot.setText("✅ 正在把拟合最佳参数写回生效参数并重跑…")
+        self.foot.setText("正在把拟合最佳参数写回生效参数并重跑…")
         self.rerun(extra_args=["--json", "--no-fetch", "--apply-best"])
 
     def _on_fit_double_click(self, row, _col):
@@ -375,5 +375,5 @@ class EtfLabDialog(QDialog):
                 "--set", f"tp={f['tp']}",
                 "--set", f"sl={f['sl']}",
                 "--set", f"hold={int(f['hold'])}"]
-        self.foot.setText(f"✅ 已应用第 {row + 1} 行拟合参数并重跑…")
+        self.foot.setText(f"已应用第 {row + 1} 行拟合参数并重跑…")
         self.rerun(extra_args=args)

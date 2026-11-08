@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""📋 策略 —— 完全镜像 APK `ui/StrategyListFragment`（2026-11-05）。
+"""策略 —— 完全镜像 APK `ui/StrategyListFragment`（2026-11-05）。
 
 ## 为什么重写
 
-旧的「📋 策略列表」只是一个 `QListWidget`，内容来自 `autoquant/strategy.py` 里
+旧的「策略列表」只是一个 `QListWidget`，内容来自 `autoquant/strategy.py` 里
 **6 个硬编码玩具策略**（sma/macd/rsi/bollinger/crossover/multifactor），
 和 APK 的「策略」页（真实选股链 + 分组折叠 + 执行/导出）完全对不上 ——
 用户反馈「exe 的策略怎么只有几个」就是这个原因。
@@ -11,9 +11,9 @@
 ## 结构（与 APK 一一对应）
 
 ```
-标题行：📋 策略清单 · N 条 · 多维度综合打分 · 热门板块驱动      [日期]
-控制条：📌热门[当日▾]  交易日[日期]  [重置]  [仅主板]
-按钮行：[执行策略][+添加策略][🧹清空报告][📋导出策略报告][📊量化选股报告]
+标题行：策略清单 · N 条 · 多维度综合打分 · 热门板块驱动      [日期]
+控制条：热门[当日▾]  交易日[日期]  [重置]  [仅主板]
+按钮行：[执行策略][+添加策略][🧹清空报告][导出策略报告][量化选股报告]
 状态行 + 进度条
 ┌ 分组树：周期分组 ▸ 策略(usecase)                 ┐
 └ 执行日志（QPlainTextEdit）                        ┘
@@ -83,14 +83,14 @@ class StrategyListTab(QWidget):
         v.setSpacing(4)
 
         # 标题行
-        self.title = QLabel("📋 策略清单")
+        self.title = QLabel("策略清单")
         self.title.setStyleSheet("font-size:14px;font-weight:bold;color:#FFB74D;")
         v.addWidget(self.title)
 
         # 控制条：热门周期 | 交易日 | 重置 | 仅主板
         row1 = QHBoxLayout()
         row1.setSpacing(6)
-        row1.addWidget(QLabel("📌热门"))
+        row1.addWidget(QLabel("热门"))
         self.hot_combo = QComboBox()
         self.hot_combo.addItems(["当日", "近三日", "近10日", "近30日", "近50日", "近100日"])
         self.hot_combo.setMaximumWidth(110)
@@ -120,8 +120,8 @@ class StrategyListTab(QWidget):
         self.run_btn = self._btn("执行策略", "#E65100", self.run_selected)
         self.add_btn = self._btn("+添加策略", "#1565C0", self._on_add)
         self.clear_btn = self._btn("🧹清空报告", "#C62828", self._on_clear)
-        self.export_btn = self._btn("📋导出策略报告", "#455A64", self._on_export)
-        self.pick_report_btn = self._btn("📊量化选股报告", "#455A64", self._on_pick_report)
+        self.export_btn = self._btn("导出策略报告", "#455A64", self._on_export)
+        self.pick_report_btn = self._btn("量化选股报告", "#455A64", self._on_pick_report)
         for b in (self.run_btn, self.add_btn, self.clear_btn, self.export_btn, self.pick_report_btn):
             row2.addWidget(b)
         row2.addStretch(1)
@@ -180,7 +180,7 @@ class StrategyListTab(QWidget):
         self._items = found
         self._fill_tree()
         self.title.setText(
-            "📋 策略清单 · %d 条 · 多维度综合打分 · 热门板块驱动      %s"
+            "策略清单 · %d 条 · 多维度综合打分 · 热门板块驱动      %s"
             % (len(found), time.strftime("%Y-%m-%d %a"))
         )
         self._log("扫描 usecase：%s" % (usdir if os.path.isdir(usdir) else "（目录不存在）"))
@@ -248,7 +248,7 @@ class StrategyListTab(QWidget):
         name = os.path.basename(path)[: -len("_usecase.xml")]
         self._items.append((_group_of(name), name, path))
         self._fill_tree()
-        self.title.setText("📋 策略清单 · %d 条 · 多维度综合打分 · 热门板块驱动"
+        self.title.setText("策略清单 · %d 条 · 多维度综合打分 · 热门板块驱动"
                            % len(self._items))
         self._log("+ 添加策略：%s" % name)
 
@@ -290,7 +290,7 @@ class StrategyListTab(QWidget):
                     if newest is None or os.path.getmtime(p) > os.path.getmtime(newest):
                         newest = p
         if not newest:
-            self._log("⚠ 还没有选股台账（先点「执行策略」跑一轮）")
+            self._log("还没有选股台账（先点「执行策略」跑一轮）")
             return
         self._log("选股台账：%s（%s）" % (newest, time.strftime(
             "%m-%d %H:%M", time.localtime(os.path.getmtime(newest)))))
@@ -338,7 +338,7 @@ class StrategyListTab(QWidget):
         st_dir = os.path.join(_app_root(), "smalltools")
         script = os.path.join(st_dir, "_quad_refresh.py")
         if not os.path.isfile(script):
-            self._log("⚠ 找不到 %s" % script)
+            self._log("找不到 %s" % script)
             return
         py = sys.executable or "python"
         args = [script, "--types", ",".join(types)]
@@ -355,7 +355,7 @@ class StrategyListTab(QWidget):
         self._proc.readyReadStandardOutput.connect(self._drain)
         self._proc.finished.connect(self._on_finished)
         self._proc.errorOccurred.connect(
-            lambda e: self._log("⚠ QProcess 错误: %s" % e))
+            lambda e: self._log("QProcess 错误: %s" % e))
         self._proc.start(py, args)
 
     def _drain(self):

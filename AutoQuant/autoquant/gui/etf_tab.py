@@ -20,6 +20,8 @@ from PyQt5.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QPushButton,
                              QTableWidget, QTableWidgetItem, QVBoxLayout,
                              QWidget)
 
+from autoquant.gui.gui_kit import DARK, radar_top_bar, radar_tab_row
+
 _SMALLTOOLS = os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
                  "smalltools"))
@@ -55,38 +57,48 @@ class EtfTab(QWidget):
 
     def _init_ui(self):
         layout = QVBoxLayout(self)
-        top = QHBoxLayout()
-        self.status = QLabel("状态: —")
-        top.addWidget(self.status)
+        # 第一行（APK §9 雷达统一模板）：时间 | 仅主板 | pos120 | 搜索 | 刷新
+        (bar, self.date_lbl, self.om_cb, self.p120_cb, self.search_row, self.search_et,
+         _, self.refresh_btn) = radar_top_bar(
+            p=DARK, refresh_cb=self.refresh,
+            search_submit=self._on_search, search_text_cb=self._on_search)
+        layout.addWidget(bar)
+        # 第二行（APK §9）：持仓成分 | 可以埋伏 + 页专属 extras
+        self.search_btn = QPushButton("票↔ETF")
+        self.search_btn.setToolTip("票 ↔ ETF 互查（与 APK ETF 页搜索同源：data/_etf_holdings.json）")
+        self.search_btn.clicked.connect(self.open_search)
+        self.lab_btn = QPushButton("思路实验室")
+        self.lab_btn.setToolTip("打开「ETF 选股思路实验室」")
+        self.lab_btn.clicked.connect(self.open_lab)
+        row2, self.toggles = radar_tab_row(
+            p=DARK,
+            toggles=[("持仓成分", False, self._on_filter_change),
+                     ("可以埋伏", False, self._on_filter_change)],
+            extras=[self.lab_btn, self.search_btn])
+        layout.addWidget(row2)
+        self.om_cb.stateChanged.connect(self._on_filter_change)
+        self.p120_cb.stateChanged.connect(self._on_filter_change)
+
         self.gate_label = QLabel("大盘门控: —")
         self.gate_label.setStyleSheet(
             "font-size:14px;font-weight:bold;padding:2px 8px;")
-        top.addWidget(self.gate_label)
-        top.addStretch()
-        self.refresh_btn = QPushButton("🔄 刷新名单(重新扫描)")
-        self.refresh_btn.clicked.connect(self.refresh)
-        top.addWidget(self.refresh_btn)
-        # 🧪 选股思路实验室（与 APK ETF 页「🧪思路」同源；引擎 smalltools/_etf_strategy_lab.py）
-        self.lab_btn = QPushButton("🧪 思路实验室")
-        self.lab_btn.clicked.connect(self.open_lab)
-        top.addWidget(self.lab_btn)
-        # 2026-10-29 用户口径：APK ETF 页有「搜某票被哪些基金持有」，PC 也要有
-        self.search_btn = QPushButton("🔍 搜索(票↔ETF)")
-        self.search_btn.clicked.connect(self.open_search)
-        top.addWidget(self.search_btn)
-        layout.addLayout(top)
+        layout.addWidget(self.gate_label)
+        self.status = QLabel("状态: —")
+        layout.addWidget(self.status)
 
-        layout.addWidget(QLabel("⚡ 今日可低吸（dip_buy v0.3 信号，次日开盘可买，止盈+2%/止损-6%/30日）"))
+        layout.addWidget(QLabel("今日可低吸（dip_buy v0.3 信号，次日开盘可买，止盈+2%/止损-6%/30日）"))
         self.sig_table = self._make_table()
         layout.addWidget(self.sig_table, 3)
 
-        layout.addWidget(QLabel("👀 接近低吸区观察池（dd60≤-8% 且 RSI6<45，供提前跟踪）"))
+        layout.addWidget(QLabel("接近低吸区观察池（dd60≤-8% 且 RSI6<45，供提前跟踪）"))
         self.watch_table = self._make_table()
         layout.addWidget(self.watch_table, 2)
 
         self.foot = QLabel("")
         self.foot.setWordWrap(True)
         layout.addWidget(self.foot)
+        self._last = None
+        self._query = ""
 
     def _make_table(self) -> QTableWidget:
         t = QTableWidget(0, 7)
@@ -98,6 +110,7 @@ class EtfTab(QWidget):
         return t
 
     def _fill(self, table: QTableWidget, rows, sig=True):
+        rows = self._filter(rows, sig)
         table.setRowCount(0)
         for r in rows:
             i = table.rowCount()
@@ -107,7 +120,7 @@ class EtfTab(QWidget):
                     f'{r.get("close", 0):.3f}', f'{r.get("dd60", 0):.1f}',
                     f'{r.get("rsi6", 0):.1f}']
             ok = bool(r.get("dip")) if sig else True
-            vals.append("🟢 信号" if ok else "观察")
+            vals.append("信号" if ok else "观察")
             for c, v in enumerate(vals):
                 item = QTableWidgetItem(str(v))
                 item.setTextAlignment(Qt.AlignCenter)
@@ -132,10 +145,11 @@ class EtfTab(QWidget):
         self.worker.start()
 
     def _render(self, data):
+        self._last = data
         gate = data.get("gate") or {}
         ok = bool(gate.get("ok"))
         self.gate_label.setText(
-            f"大盘门控: {'✅ 结构多头（可低吸）' if ok else '⛔ 空头（暂停低吸）'}  {gate.get('date', '')}")
+            f"大盘门控: {'结构多头（可低吸）' if ok else '空头（暂停低吸）'}  {gate.get('date', '')}")
         self.gate_label.setStyleSheet(
             "font-size:14px;font-weight:bold;padding:2px 8px;background:%s;"
             % ("#1d3a1d" if ok else "#3a1d1d"))
@@ -152,9 +166,48 @@ class EtfTab(QWidget):
 
     def _on_error(self, msg):
         self.refresh_btn.setEnabled(True)
-        self.status.setText("状态: ⚠ 生成失败")
+        self.status.setText("状态: 生成失败")
         self.foot.setText(f"错误: {msg}\n提示: 请先确认 smalltools 缓存可用 "
                           "(python smalltools/_etf_buy.py --fetch-only 拉数据一次)")
+
+    def _holdings_codes(self):
+        try:
+            with open(os.path.normpath(os.path.join(
+                    os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
+                    "data", "_holdings.json")), encoding="utf-8") as f:
+                d = json.load(f)
+            return set(str(r.get("code", "")) for r in d if isinstance(r, dict))
+        except Exception:  # noqa: BLE001
+            return set()
+
+    def _on_search(self, q=None):
+        self._query = (q or "").strip().lower()
+        self._on_filter_change()
+
+    def _on_filter_change(self, *_a):
+        if self._last is not None:
+            self._render(self._last)
+
+    def _filter(self, rows, sig):
+        q = self._query
+        holdings = (self._holdings_codes()
+                    if self.toggles["持仓成分"].isChecked() else set())
+        out = []
+        for r in rows:
+            if sig and self.toggles["可以埋伏"].isChecked() and not r.get("dip"):
+                continue
+            if holdings and str(r.get("code", "")) not in holdings:
+                continue
+            if self.om_cb.isChecked() and not r.get("main", True):
+                continue
+            if self.p120_cb.isChecked():
+                pv = r.get("pos120")
+                if pv is None or not (pv < 0.5):
+                    continue
+            if q and q not in ((r.get("name", "") + r.get("code", "")).lower()):
+                continue
+            out.append(r)
+        return out
 
     def open_search(self):
         """票 ↔ ETF 互查（与 APK ETF 页搜索同源：data/_etf_holdings.json）。"""

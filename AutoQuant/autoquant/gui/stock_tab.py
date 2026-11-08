@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """股票 Tab（参考 APK「股票」栏）：本地日K数据浏览器。
 
-子页1「📈 K线趋势」：扫描本地股票池(cache/ + 龙头csv)，按 MA5/10/20 多头排列分类，
+子页1「K线趋势」：扫描本地股票池(cache/ + 龙头csv)，按 MA5/10/20 多头排列分类，
   最右侧给出「上升趋势 / 震荡 / 下降趋势」标签（对应 APK 扫描行右侧标签），双击行开 K线图；
 子页2「🏆 龙头自选」：列出 data/ 根目录的龙头/自选 csv（可直接双击看 K线）。
 
@@ -454,12 +454,12 @@ class StockTab(QWidget):
         layout = QVBoxLayout(self)
 
         inner = QTabWidget()
-        inner.addTab(self._build_trend_tab(), "📈 K线趋势（扫描+标签）")
+        inner.addTab(self._build_trend_tab(), "K线趋势（扫描+标签）")
         inner.addTab(self._build_pool_tab(), "🏆 龙头/自选")
         inner.addTab(self._build_pattern_tab(), "🧭 形态图谱")
-        inner.addTab(self._build_market_tab(), "🌐 市场图")
+        inner.addTab(self._build_market_tab(), "市场图")
         # 2026-10-25 用户需求：热力图与 K线趋势/趋势图并行（APK 同口径迁移）
-        inner.addTab(self._build_heatmap_tab(), "🔥 热力图（板块活跃度）")
+        inner.addTab(self._build_heatmap_tab(), "热力图（板块活跃度）")
         layout.addWidget(inner, 1)
 
         hint = QLabel("双击任一行打开该股 K线全景图（蜡烛+MA5/10/20+量+MACD+RSI+OBV+SAR）。"
@@ -473,7 +473,7 @@ class StockTab(QWidget):
         w = QWidget()
         lay = QVBoxLayout(w)
         row = QHBoxLayout()
-        self.scan_btn = QPushButton("📡 扫描股票池")
+        self.scan_btn = QPushButton("扫描股票池")
         self.scan_btn.clicked.connect(self.scan)
         row.addWidget(self.scan_btn)
         row.addWidget(QLabel("标签筛选:"))
@@ -517,14 +517,14 @@ class StockTab(QWidget):
             self._items = items
             self._idle(self.scan_btn)
             self.trend_status.setText(
-                "✅ 扫描完成: 共 %d 只 (%.1fs)，双击行打开 K线图" % (len(items), dt))
+                "扫描完成: 共 %d 只 (%.1fs)，双击行打开 K线图" % (len(items), dt))
             self._apply_filter()
             if _chain:
                 QTimer.singleShot(0, _chain)
 
         def on_fail(msg):
             self._idle(self.scan_btn)
-            self.trend_status.setText("❌ 扫描失败: " + msg)
+            self.trend_status.setText("扫描失败: " + msg)
 
         self._start_bg(job, on_done, on_fail,
                        self.scan_btn, self.trend_status, "扫描中")
@@ -573,7 +573,7 @@ class StockTab(QWidget):
         w = QWidget()
         lay = QVBoxLayout(w)
         row = QHBoxLayout()
-        self.pool_btn = QPushButton("🔄 刷新龙头/自选列表")
+        self.pool_btn = QPushButton("刷新龙头/自选列表")
         self.pool_btn.clicked.connect(self._load_pool)
         row.addWidget(self.pool_btn)
         self.pool_status = QLabel("未加载")
@@ -637,11 +637,11 @@ class StockTab(QWidget):
                             item.setForeground(QColor("#e0b94f"))
                     self.pool_table.setItem(i, col, item)
                 self._pool_shown.append((sym, name, None))
-            self.pool_status.setText("✅ 共 %d 只龙头/自选（双击打开K线）" % len(items))
+            self.pool_status.setText("共 %d 只龙头/自选（双击打开K线）" % len(items))
 
         def on_fail(msg):
             self._idle(self.pool_btn)
-            self.pool_status.setText("❌ 加载失败: " + msg)
+            self.pool_status.setText("加载失败: " + msg)
 
         self._start_bg(job, on_done, on_fail,
                        self.pool_btn, self.pool_status, "加载龙头/自选中")
@@ -720,12 +720,12 @@ class StockTab(QWidget):
             self._pattern_rows = rows
             self._idle(self.pattern_btn)
             self.pattern_status.setText(
-                "✅ 共识别到 %d 条形态（%.1fs），可筛选或双击打开K线" % (len(rows), dt))
+                "共识别到 %d 条形态（%.1fs），可筛选或双击打开K线" % (len(rows), dt))
             self._apply_pattern()
 
         def on_fail(msg):
             self._idle(self.pattern_btn)
-            self.pattern_status.setText("❌ 形态识别失败: " + msg)
+            self.pattern_status.setText("形态识别失败: " + msg)
 
         self._start_bg(job, on_done, on_fail,
                        self.pattern_btn, self.pattern_status, "识别中")
@@ -767,7 +767,7 @@ class StockTab(QWidget):
         self.heat_canvas = FigureCanvas(self.heat_fig)
 
         row = QHBoxLayout()
-        self.heat_btn = QPushButton("🔥 刷新热力图")
+        self.heat_btn = QPushButton("刷新热力图")
         self.heat_btn.clicked.connect(self._refresh_heatmap)
         row.addWidget(self.heat_btn)
         row.addWidget(QLabel("回看天数:"))
@@ -811,13 +811,13 @@ class StockTab(QWidget):
             try:
                 self._draw_heatmap(rows)          # 绘图留主线程
                 self.heat_status.setText(
-                    "✅ %d 个板块 · 最近 %d 日（红=资金活跃 / 绿=冷清）" % (len(rows), ds))
+                    "%d 个板块 · 最近 %d 日（红=资金活跃 / 绿=冷清）" % (len(rows), ds))
             except Exception as e:                # noqa: BLE001
-                self.heat_status.setText("❌ 绘图失败: %s" % e)
+                self.heat_status.setText("绘图失败: %s" % e)
 
         def on_fail(msg):
             self._idle(self.heat_btn)
-            self.heat_status.setText("❌ 热力图失败: " + msg)
+            self.heat_status.setText("热力图失败: " + msg)
 
         self._start_bg(job, on_done, on_fail,
                        self.heat_btn, self.heat_status, "计算板块活跃度中")
@@ -854,7 +854,7 @@ class StockTab(QWidget):
         self.market_canvas = FigureCanvas(self.market_fig)
 
         row = QHBoxLayout()
-        self.market_btn = QPushButton("🔄 刷新市场图")
+        self.market_btn = QPushButton("刷新市场图")
         self.market_btn.clicked.connect(self._refresh_market)
         row.addWidget(self.market_btn)
         row.addWidget(QLabel("回看窗口:"))
@@ -897,13 +897,13 @@ class StockTab(QWidget):
                 self.market_status.setText("数据不足，无法计算宽度（请检查候选池日K数量）")
                 return
             self.market_status.setText(
-                "✅ 候选池 %d 只 · 共 %d 个交易日 · 红涨/绿跌家数 + 强势占比"
+                "候选池 %d 只 · 共 %d 个交易日 · 红涨/绿跌家数 + 强势占比"
                 % (len(self._items), len(adv)))
             self._draw_market(adv, dec, strong, dates)  # 绘图留主线程
 
         def on_fail(msg):
             self._idle(self.market_btn)
-            self.market_status.setText("❌ 市场图刷新失败: " + msg)
+            self.market_status.setText("市场图刷新失败: " + msg)
 
         self._start_bg(job, on_done, on_fail,
                        self.market_btn, self.market_status, "计算市场宽度中")

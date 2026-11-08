@@ -163,7 +163,7 @@ class PipelineEditorTab(QWidget):
         self.ed_filter.setFixedWidth(260)
         self.ed_filter.textChanged.connect(self.reload_list)
         top.addWidget(self.ed_filter)
-        for txt, fn, w in (("⟳ 重载", self._load_current, 80),
+        for txt, fn, w in (("重载", self._load_current, 80),
                            ("💾 保存", self._save, 80),
                            ("🧾 校验", self._validate, 80),
                            ("📂 打开目录", self._open_dir, 100)):
@@ -223,7 +223,7 @@ class PipelineEditorTab(QWidget):
             self.tb_links.setColumnWidth(i, w)
         rl.addWidget(self.tb_links, 2)
 
-        tip = QLabel("⚠ 这份 XML 是三端共用单一事实源：PC/exe 直接读，APK 打包进 assets。"
+        tip = QLabel("这份 XML 是三端共用单一事实源：PC/exe 直接读，APK 打包进 assets。"
                      "改完请提交仓库并重新打包 APK；PC 侧守护需 restart 才加载新 XML。")
         tip.setStyleSheet("color:#B26A00;")
         tip.setWordWrap(True)
@@ -414,27 +414,27 @@ class PipelineEditorTab(QWidget):
         ids = [n["id"] for n in d["nodes"]]
         msgs = []
         if len(set(ids)) != len(ids):
-            msgs.append("❌ NodeId 有重复")
+            msgs.append("NodeId 有重复")
         for n in d["nodes"]:
             if not n["module"]:
-                msgs.append("❌ %s 缺少 module" % n["id"])
+                msgs.append("%s 缺少 module" % n["id"])
         indeg = {i: 0 for i in ids}
         linked = set()
         for s, _sp, t, _tp in d["links"]:
             if s not in indeg or t not in indeg:
-                msgs.append("❌ 连线指向不存在的节点：%s → %s" % (s, t))
+                msgs.append("连线指向不存在的节点：%s → %s" % (s, t))
                 continue
             if s == t:
-                msgs.append("⚠ 自环：%s" % s)
+                msgs.append("自环：%s" % s)
             indeg[t] += 1
             linked.add(s)
             linked.add(t)
         if len(ids) > 1:
             for i in ids:
                 if i not in linked:
-                    msgs.append("⚠ 孤立节点（未连线，会落在 Layer0 并行执行）：%s" % i)
+                    msgs.append("孤立节点（未连线，会落在 Layer0 并行执行）：%s" % i)
             roots = [i for i, v in indeg.items() if v == 0]
             if len(roots) > 1:
                 msgs.append("ℹ 入口节点 %d 个：%s" % (len(roots), ", ".join(roots[:6])))
         QMessageBox.information(self, "校验结果",
-                                "\n".join(msgs) if msgs else "✅ 结构检查通过（无重复/无悬空连线）")
+                                "\n".join(msgs) if msgs else "结构检查通过（无重复/无悬空连线）")

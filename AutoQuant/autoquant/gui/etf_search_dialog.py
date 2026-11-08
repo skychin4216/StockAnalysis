@@ -75,7 +75,7 @@ class EtfSearchDialog(QDialog):
     def _load(self):
         path = os.path.join(_data_dir(), "_etf_holdings.json")
         if not os.path.isfile(path):
-            self.status.setText("状态: ⚠ 没有 ETF 持仓数据（先跑 smalltools/_etf_holdings.py）\n%s" % path)
+            self.status.setText("状态: 没有 ETF 持仓数据（先跑 smalltools/_etf_holdings.py）\n%s" % path)
             return
         try:
             with open(path, "r", encoding="utf-8") as f:
@@ -85,7 +85,7 @@ class EtfSearchDialog(QDialog):
             self.status.setText("状态: 已载入 %d 只股票 / %d 只 ETF（更新于 %s）"
                                 % (n_s, n_f, self._data.get("updated", "-")))
         except Exception as e:  # noqa: BLE001
-            self.status.setText("状态: ⚠ 读取失败 %r" % e)
+            self.status.setText("状态: 读取失败 %r" % e)
 
     # ── 搜索 ──
     def search(self):
@@ -139,7 +139,7 @@ class EtfSearchDialog(QDialog):
                 hit = f
                 break
         if hit is None:
-            self.status.setText("状态: ⚠ 未找到「%s」（股票 %d 只 / ETF %d 只可搜）"
+            self.status.setText("状态: 未找到「%s」（股票 %d 只 / ETF %d 只可搜）"
                                 % (q, len(stocks), len(funds)))
             return
         tops = hit.get("top") or []

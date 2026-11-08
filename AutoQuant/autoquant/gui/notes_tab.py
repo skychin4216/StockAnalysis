@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""📒 经验笔记（2026-10-25 新增，与 APK 同源）
+"""经验笔记（2026-10-25 新增，与 APK 同源）
 
-数据源与 APK「我的工作台 → 统计 → 📒 经验笔记」完全同一份：
+数据源与 APK「我的工作台 → 统计 → 经验笔记」完全同一份：
     app/src/main/assets/data/experience_notes.json
 （frozen 时由 build_exe_gui.bat 的 --add-data 打包进 exe；也可放 exe 同级 data/ 覆盖）
 
@@ -169,7 +169,7 @@ class NotesTab(QWidget):
         self.combo.setMinimumWidth(520)
         self.combo.currentIndexChanged.connect(self._show)
         top.addWidget(self.combo, 1)
-        self.reload_btn = QPushButton("🔄 重新读取")
+        self.reload_btn = QPushButton("重新读取")
         self.reload_btn.clicked.connect(self.reload)
         top.addWidget(self.reload_btn)
         lay.addLayout(top)
@@ -197,7 +197,7 @@ class NotesTab(QWidget):
         if not self._path:
             self.notes = []
             self.combo.clear()
-            self.hint.setText("⚠ 未找到 experience_notes.json"
+            self.hint.setText("未找到 experience_notes.json"
                               "（源码模式应为 ../app/src/main/assets/data/）")
             self.view.setPlainText("")
             return
@@ -207,7 +207,7 @@ class NotesTab(QWidget):
         except Exception as e:  # noqa: BLE001
             self.notes = []
             self.combo.clear()
-            self.hint.setText("⚠ 解析失败: %r" % (e,))
+            self.hint.setText("解析失败: %r" % (e,))
             self.view.setPlainText("")
             return
         self.notes = [x for x in data if isinstance(x, dict)]

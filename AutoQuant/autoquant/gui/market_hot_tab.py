@@ -234,7 +234,7 @@ class MarketHotTab(QWidget):
         top.addWidget(self.type_combo)
         self.status = QLabel("状态: 加载中…")
         top.addWidget(self.status, 1)
-        self.refresh_btn = QPushButton("🔄 刷新")
+        self.refresh_btn = QPushButton("刷新")
         self.refresh_btn.clicked.connect(self.refresh)
         top.addWidget(self.refresh_btn)
         lay.addLayout(top)
@@ -242,7 +242,7 @@ class MarketHotTab(QWidget):
         split = QSplitter(Qt.Vertical)
 
         # 上：板块榜
-        lay.addWidget(QLabel("📊 板块实时热度（涨跌幅 ↓ 领涨股）"))
+        lay.addWidget(QLabel("板块实时热度（涨跌幅 ↓ 领涨股）"))
         self.board_table = self._make_table(
             ["名称", "代码", "涨跌幅%", "换手%", "主力净流入(万)", "上涨", "下跌", "领涨股"])
         self.board_table.cellClicked.connect(self._on_board_clicked)
@@ -293,12 +293,12 @@ class MarketHotTab(QWidget):
         # 2026-10-26：启动时的自动刷新失败**不再弹模态框**（会挡住主界面，且 APK 的
         # 热门行情页失败只显示状态条）。改为状态栏提示 + 悬浮显示原因，手动点刷新可重试。
         brief = str(msg).strip().splitlines()[0][:80] if str(msg).strip() else "未知原因"
-        self.status.setText("状态: ⚠ 获取失败（%s）· 可点「🔄 刷新」重试" % brief)
+        self.status.setText("状态: 获取失败（%s）· 可点「刷新」重试" % brief)
         self.status.setToolTip(str(msg)[-800:])
 
     def _msg(self, title, detail):
         QMessageBox.warning(self, title, str(detail)[-400:] +
-                            "\n\n提示: 请检查网络后点「🔄 刷新」。")
+                            "\n\n提示: 请检查网络后点「刷新」。")
 
     # ── 填充 ────────────────────────────────────────────────────────
     def _fill_boards(self, rows):
@@ -420,7 +420,7 @@ class MarketHotTab(QWidget):
             if df is not None:
                 break
         if df is None:
-            self.status.setText("本地无 %s 日K缓存（≥30根）；请先在「📊 股票」扫描/缓存后双击查看。"
+            self.status.setText("本地无 %s 日K缓存（≥30根）；请先在「股票」扫描/缓存后双击查看。"
                                 % code)
             return
         KlineDialog(df, "%s %s" % (code, name), self).exec_()

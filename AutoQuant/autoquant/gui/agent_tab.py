@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Agent 控制面板：计划-执行循环 / 自动复盘 / 下一步建议。
 
-- Provider / 模型 / API Key 统一在「⚙️ 我的 → ⚙️ 设置」配置（2026-10-26，对齐 APK），
-  本页只读展示当前配置 + 「⟳ 刷新配置」，不再重复放设置项
+- Provider / 模型 / API Key 统一在「我的 → 设置」配置（2026-10-26，对齐 APK），
+  本页只读展示当前配置 + 「刷新配置」，不再重复放设置项
 - 目标指令输入 → LLM 计划 → 工具执行 → 结论（日志实时显示）
 - 自动复盘：读取 journal 决策日志 + 当日市场 → LLM 复盘
 """
@@ -71,12 +71,12 @@ class AgentTab(QWidget):
     def _init_ui(self):
         layout = QVBoxLayout(self)
 
-        # 顶部：当前 AI 配置（只读，配置入口统一在「⚙️ 我的 → ⚙️ 设置」）
+        # 顶部：当前 AI 配置（只读，配置入口统一在「我的 → 设置」）
         cfg = QHBoxLayout()
         self.provider_label = QLabel("Provider: —")
         cfg.addWidget(self.provider_label)
-        self.refresh_cfg_btn = QPushButton("⟳ 刷新配置")
-        self.refresh_cfg_btn.setToolTip("重新读取「⚙️ 我的 → ⚙️ 设置」里保存的 Provider / 模型 / Key")
+        self.refresh_cfg_btn = QPushButton("刷新配置")
+        self.refresh_cfg_btn.setToolTip("重新读取「我的 → 设置」里保存的 Provider / 模型 / Key")
         self.refresh_cfg_btn.clicked.connect(self._refresh_provider_label)
         cfg.addWidget(self.refresh_cfg_btn)
         cfg.addStretch()
@@ -90,12 +90,12 @@ class AgentTab(QWidget):
         self.suggest_chk = QCheckBox("下一步建议")
         self.suggest_chk.setToolTip("先查板块信号+选股，再给出今日操作建议")
         mode_row.addWidget(self.suggest_chk)
-        self.multi_chk = QCheckBox("🤖 多Agent")
+        self.multi_chk = QCheckBox("多Agent")
         self.multi_chk.setToolTip(
             "父规划器把需求自动拆成多个子Agent（板块/选股/持仓/复盘…）各自执行后汇总")
         self.multi_chk.setStyleSheet("QCheckBox{color:#7b2ff7;font-weight:bold}")
         mode_row.addWidget(self.multi_chk)
-        self.mainline_chk = QCheckBox("📊 主线研究")
+        self.mainline_chk = QCheckBox("主线研究")
         self.mainline_chk.setToolTip(
             "研报/宏观→主线提取→主板代码+轮动确认漏斗+概率排序+卖出铁律+价位区间（类似元宝主线研究）")
         self.mainline_chk.setStyleSheet("QCheckBox{color:#0a7d3b;font-weight:bold}")
@@ -106,13 +106,13 @@ class AgentTab(QWidget):
         mode_row.addWidget(self.goal_edit, 1)
         self.pdf_btn = QPushButton("📎 PDF")
         self.pdf_btn.setToolTip(
-            "载入研报/宏观 PDF，提取文字并切 📊主线研究（图片型 PDF 需 tesseract，或用 APK 端 ML Kit 中文 OCR）")
+            "载入研报/宏观 PDF，提取文字并切 主线研究（图片型 PDF 需 tesseract，或用 APK 端 ML Kit 中文 OCR）")
         self.pdf_btn.clicked.connect(self.load_pdf)
         mode_row.addWidget(self.pdf_btn)
         self.run_btn = QPushButton("▶ 运行Agent")
         self.run_btn.clicked.connect(self.run_agent)
         mode_row.addWidget(self.run_btn)
-        self.journal_btn = QPushButton("📒 决策日志")
+        self.journal_btn = QPushButton("决策日志")
         self.journal_btn.clicked.connect(self.open_journal)
         mode_row.addWidget(self.journal_btn)
         layout.addLayout(mode_row)
@@ -144,7 +144,7 @@ class AgentTab(QWidget):
         model = ai_config.get_model(pid) or p.get("default_model", "—")
         self.provider_label.setText(
             f"Provider: {p.get('name', pid)} {'' if has_key else '（未配 Key）'} | 模型: {model}"
-            "　·　在 ⚙️ 我的 → ⚙️ 设置 中修改")
+            "　·　在 我的 → 设置 中修改")
 
     def _current_provider_id(self) -> str:
         return ai_config.get_selected_provider()
@@ -157,7 +157,7 @@ class AgentTab(QWidget):
         pid = self._current_provider_id()
         if not ai_config.get_api_key(pid):
             self.log_view.appendPlainText(
-                "⚠ 未配置 API Key：请到 ⚙️ 我的 → ⚙️ 设置 → ✏ 修改 AI 配置 填写后重试")
+                "未配置 API Key：请到 我的 → 设置 → ✏ 修改 AI 配置 填写后重试")
             return
         if self.review_chk.isChecked():
             mode = "review"
@@ -189,11 +189,11 @@ class AgentTab(QWidget):
             self.log_view.appendPlainText("\n━━ 结论 ━━\n" + result["conclusion"])
         elif result.get("review"):
             self.log_view.appendPlainText("\n━━ 复盘结论 ━━\n" + result["review"])
-        self.log_view.appendPlainText("\n✅ Agent 完成")
+        self.log_view.appendPlainText("\nAgent 完成")
 
     def _on_error(self, msg):
         self.run_btn.setEnabled(True)
-        self.log_view.appendPlainText(f"\n❌ {msg}")
+        self.log_view.appendPlainText(f"\n{msg}")
 
     def open_journal(self):
         try:
@@ -207,7 +207,7 @@ class AgentTab(QWidget):
             self.log_view.appendPlainText("无法打开日志目录")
 
     def load_pdf(self):
-        """载入研报/宏观 PDF：提取文字 → 预填目标并切到 📊主线研究。"""
+        """载入研报/宏观 PDF：提取文字 → 预填目标并切到 主线研究。"""
         path, _ = QFileDialog.getOpenFileName(
             self, "选择 PDF / 研报", "", "PDF Files (*.pdf)")
         if not path:
@@ -216,7 +216,7 @@ class AgentTab(QWidget):
             import fitz  # pymupdf
         except Exception as ie:  # noqa: BLE001
             self.log_view.appendPlainText(
-                "⚠ 当前 exe 未包含 PDF 解析库（PyMuPDF 的 onnx 子模块会让 PyInstaller 打包进程崩溃，"
+                "当前 exe 未包含 PDF 解析库（PyMuPDF 的 onnx 子模块会让 PyInstaller 打包进程崩溃，"
                 "已在 build_exe 中排除）：\n"
                 f"   {ie}\n"
                 "   → 源码环境（python run_gui.py）可用；或用 APK 端 PDF/OCR 上传后再同步。")
@@ -238,17 +238,17 @@ class AgentTab(QWidget):
                     except Exception as oe:  # noqa: BLE001
                         t = ""
                         self.log_view.appendPlainText(
-                            f"⚠ 第{i+1}页无文本层且 OCR 不可用: {oe}")
+                            f"第{i+1}页无文本层且 OCR 不可用: {oe}")
                 if t:
                     parts.append(f"--- 第 {i+1} 页 ---\n{t}")
             doc.close()
             text = "\n\n".join(parts)
         except Exception as e:  # noqa: BLE001
-            self.log_view.appendPlainText(f"❌ 读取 PDF 失败: {e}")
+            self.log_view.appendPlainText(f"读取 PDF 失败: {e}")
             return
         if not text.strip():
             self.log_view.appendPlainText(
-                "⚠ 未能从 PDF 提取文字（图片型 PDF 需 OCR；PC 端请安装 tesseract，"
+                "未能从 PDF 提取文字（图片型 PDF 需 OCR；PC 端请安装 tesseract，"
                 "或用 APK 端 ML Kit 中文 OCR 上传）。")
             return
         if len(text) > 16000:
@@ -256,4 +256,4 @@ class AgentTab(QWidget):
         self.goal_edit.setText(text)
         self.mainline_chk.setChecked(True)
         self.log_view.appendPlainText(
-            f"📎 已载入 PDF 文本（{len(text)} 字），已切 📊主线研究，点击「▶ 运行Agent」开始。")
+            f"📎 已载入 PDF 文本（{len(text)} 字），已切 主线研究，点击「▶ 运行Agent」开始。")

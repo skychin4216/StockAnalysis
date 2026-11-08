@@ -8,7 +8,7 @@ APK 对应实现：com.chin.stockanalysis.ui.WatchlistUnifiedFragment
 PC 数据来源：手机 CloudSyncManager 上传到 COS 的 phone_*.zip
   → cloud_download 解压到 smalltools/_records/cloud/<zip>/data.json；
   本页读最新一份镜像的 ai_selected_stock / user_watchlist。
-  （若尚未同步：点「⟳ 刷新」前请先运行 cloud_download 拉取最新手机包）
+  （若尚未同步：点「刷新」前请先运行 cloud_download 拉取最新手机包）
 
 周期分组 canonicalSource 与 APK 完全同口径。
 """
@@ -58,13 +58,13 @@ class WatchlistTab(QWidget):
 
         # 顶部 模式切换
         top = QHBoxLayout()
-        self.btn_ai = QPushButton("🤖 AI精选")
-        self.btn_watch = QPushButton("⭐ 自选")
+        self.btn_ai = QPushButton("AI精选")
+        self.btn_watch = QPushButton("自选")
         self.btn_ai.setCheckable(True)
         self.btn_watch.setCheckable(True)
         self.btn_ai.clicked.connect(lambda: self._set_mode("ai"))
         self.btn_watch.clicked.connect(lambda: self._set_mode("watch"))
-        self.btn_refresh = QPushButton("⟳ 刷新")
+        self.btn_refresh = QPushButton("刷新")
         self.btn_refresh.clicked.connect(self.refresh)
         top.addWidget(self.btn_ai)
         top.addWidget(self.btn_watch)

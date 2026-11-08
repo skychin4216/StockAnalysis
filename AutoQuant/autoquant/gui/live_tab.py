@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""📡 实盘监控页（exe 内页；2026-10-27 新增，参考 vnpy 自带交易终端的布局）
+"""实盘监控页（exe 内页；2026-10-27 新增，参考 vnpy 自带交易终端的布局）
 
 出处（UI 结构与数据来源都对齐 vnpy，命名沿用其对象名）：
 - 交易终端布局：vnpy 自带 `vnpy/trader/ui/mainwindow.py :: MainWindow`
@@ -10,8 +10,8 @@
   （同名接口来自我们已删的 `autoquant/vnpy_integration.py :: VnpyTrader`）
 - 对象字段：`vnpy/trader/object.py` 的 OrderData / TradeData / PositionData / AccountData
 
-**与「🤖 自动交易」页的分工**
-- 「🤖 自动交易」= 策略层（选股→建仓计划→自动执行/模拟盘）
+**与「自动交易」页的分工**
+- 「自动交易」= 策略层（选股→建仓计划→自动执行/模拟盘）
 - 本页 = 执行层监控（真实柜台的持仓/委托/成交/撤单），两者互补、不重叠。
 
 配置文件：`AutoQuant/data/_vnpy_cfg.json`（缺省不存在 → 未配置状态，不影响其它页面）。
@@ -48,7 +48,7 @@ class _ConnectWorker(QThread):
 
 
 class LiveTab(QWidget):
-    """🤖 自动交易 → 📡 实盘监控"""
+    """自动交易 → 实盘监控"""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -64,7 +64,7 @@ class LiveTab(QWidget):
         root.setSpacing(8)
 
         head = QHBoxLayout()
-        title = QLabel("📡 实盘监控（vnpy MainEngine · 持仓/委托/成交）")
+        title = QLabel("实盘监控（vnpy MainEngine · 持仓/委托/成交）")
         title.setStyleSheet("font-size:15px;font-weight:bold;")
         head.addWidget(title)
         head.addStretch()
@@ -83,7 +83,7 @@ class LiveTab(QWidget):
         self.disconnect_btn.clicked.connect(self.disconnect_broker)
         head.addWidget(self.disconnect_btn)
 
-        self.refresh_btn = QPushButton("⟳ 刷新")
+        self.refresh_btn = QPushButton("刷新")
         self.refresh_btn.clicked.connect(self.refresh)
         head.addWidget(self.refresh_btn)
 
@@ -106,7 +106,7 @@ class LiveTab(QWidget):
         self.trade_table = self._make_table(
             ["成交号", "合约", "方向", "开平", "价格", "数量", "时间"])
         self.tabs.addTab(self.pos_table, "📦 持仓")
-        self.tabs.addTab(self.order_table, "📋 委托")
+        self.tabs.addTab(self.order_table, "委托")
         self.tabs.addTab(self.trade_table, "🧾 成交")
         root.addWidget(self.tabs, 1)
 
@@ -120,7 +120,7 @@ class LiveTab(QWidget):
             "· 配置文件 AutoQuant/data/_vnpy_cfg.json：\n"
             '  {"gateway":"ctp","setting":{"用户名":"","密码":"","经纪商代码":"9999",'
             '"交易服务器":"tcp://...","行情服务器":"tcp://...","产品名称":"","授权编码":""}}\n'
-            "· 本页只做执行层监控；选股/建仓策略在「🤖 自动交易」页。")
+            "· 本页只做执行层监控；选股/建仓策略在「自动交易」页。")
         root.addWidget(self.log)
 
     def _make_table(self, headers):
@@ -264,7 +264,7 @@ class LiveTab(QWidget):
             return
         row = self.order_table.currentRow()
         if row < 0:
-            QMessageBox.information(self, "提示", "先在「📋 委托」里选中一行")
+            QMessageBox.information(self, "提示", "先在「委托」里选中一行")
             return
         item = self.order_table.item(row, 0)
         vt_orderid = item.text() if item else ""

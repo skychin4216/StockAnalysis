@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""🧠 记忆体编辑对话框（2026-11-05）
+"""记忆体编辑对话框（2026-11-05）
 
-镜像 APK 对话页「🧠 记忆体」（`MemoryBodyDialog.kt`）：
+镜像 APK 对话页「记忆体」（`MemoryBodyDialog.kt`）：
 输入 **板块 / 个股 / 方向** → 落 `data/_memory_body.json` → `AIAssistant` 每次请求自动拼进
 system prompt（前置上下文，不用每轮重复交代）。同关键词再次保存视为覆盖。
 """
@@ -15,13 +15,13 @@ from PyQt5.QtWidgets import (
 
 from autoquant import memory_body
 
-_CATS = [("📌 板块", "sector"), ("🔍 个股", "stock_focus"), ("🧭 方向", "direction")]
+_CATS = [("板块", "sector"), ("🔍 个股", "stock_focus"), ("🧭 方向", "direction")]
 
 
 class MemoryBodyDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("🧠 记忆体")
+        self.setWindowTitle("记忆体")
         self.resize(560, 470)
         self._build()
         self.reload()

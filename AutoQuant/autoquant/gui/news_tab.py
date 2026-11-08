@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""📰 热点新闻（2026-10-26 新增，对应 APK「股票 → 热点新闻」）
+"""热点新闻（2026-10-26 新增，对应 APK「股票 → 热点新闻」）
 
 数据源与 PC 守护完全同一份：`smalltools/_news_authoritative.json`
 （六类权威源：美国 1财经+1政治+1机构 / 中国 1财经+1政治+1机构；由 `_news_watch.collect_authoritative()` 采集）。
-exe 只负责展示；点「🔄 重新采集」时 QProcess 调 smalltools 采集一次。
+exe 只负责展示；点「重新采集」时 QProcess 调 smalltools 采集一次。
 """
 import json
 import os
@@ -36,10 +36,10 @@ class NewsTab(QWidget):
         self.status = QLabel("读 smalltools/_news_authoritative.json")
         self.status.setStyleSheet("color:#666;")
         top.addWidget(self.status, 1)
-        self.reload_btn = QPushButton("🔄 重新读取")
+        self.reload_btn = QPushButton("重新读取")
         self.reload_btn.clicked.connect(self.reload)
         top.addWidget(self.reload_btn)
-        self.collect_btn = QPushButton("📡 重新采集（六类权威源）")
+        self.collect_btn = QPushButton("重新采集（六类权威源）")
         self.collect_btn.clicked.connect(self.collect)
         top.addWidget(self.collect_btn)
         lay.addLayout(top)
@@ -69,13 +69,13 @@ class NewsTab(QWidget):
     def reload(self):
         p = self._json_path()
         if not p:
-            self.status.setText("⚠ 未找到 smalltools/_news_authoritative.json")
+            self.status.setText("未找到 smalltools/_news_authoritative.json")
             return
         try:
             with open(p, encoding="utf-8") as f:
                 d = json.load(f)
         except Exception as e:  # noqa: BLE001
-            self.status.setText("⚠ 解析失败: %r" % (e,))
+            self.status.setText("解析失败: %r" % (e,))
             return
         total = 0
         for key, _ in _GROUPS:
@@ -107,7 +107,7 @@ class NewsTab(QWidget):
         st = py_runner.smalltools_dir()
         py = py_runner.python_exe()
         if not st or not py:
-            self.status.setText("⚠ 需要 smalltools 目录 + python 解释器")
+            self.status.setText("需要 smalltools 目录 + python 解释器")
             return
         self.status.setText("⏳ 采集中（六类权威源，约 10~60s）…")
         code = ("import sys;sys.path.insert(0,r'%s');"

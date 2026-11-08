@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""💰 高息埋伏（PC · 工作台内页；2026-10-29 由「高股息」更名「高息」与 APK 同步）
+"""高息埋伏（PC · 工作台内页；2026-10-29 由「高股息」更名「高息」与 APK 同步）
 
 对应 PDF《高股息周期股埋伏策略》+ `_dividend_cycle_bt.py` 的回测结论，落在
 `smalltools/_dividend_watch.py`（算法单一事实源），本页只做展示与动作：
@@ -8,7 +8,7 @@
     → 股息率 × 位置 × 深跌 × 分红连续性 打分
     → 剔除 ST / 高位 / 低息（<2%，2% ≈ 银行定存）；≥5% 高息线在上，2%~5% 排分隔线下方
     → 给建议买入金额、历史中位预期收益、预期持有期、做T提示
-    → 一键把 S/A 级候选写成「🤖 自动交易」的单票条件买入任务（模拟盘先跑）
+    → 一键把 S/A 级候选写成「自动交易」的单票条件买入任务（模拟盘先跑）
 
 UI 参考 APK 卡片式：顶部结论卡（池/命中/等级分布/状态）+ 候选表 + 底部口径说明。
 """
@@ -95,7 +95,7 @@ class _ScanThread(QThread):
 
 
 class _PullThread(QThread):
-    """取手机端自算结果（APK「💰 高息 → ☁ 云同步」上传到 COS 的那份）。"""
+    """取手机端自算结果（APK「高息 → 云同步」上传到 COS 的那份）。"""
     done = pyqtSignal(object)
     fail = pyqtSignal(str)
 
@@ -390,7 +390,7 @@ class DividendTab(QWidget):
                                     "没有新增的 S/A 级候选（可能都已存在对应任务）。")
 
     def upload_cloud(self):
-        """把当前结果上传 COS，供手机「高息 → ☁ 拉取」使用。"""
+        """把当前结果上传 COS，供手机「高息 → 拉取」使用。"""
         if not self.result:
             QMessageBox.information(self, "提示", "先扫描一次")
             return

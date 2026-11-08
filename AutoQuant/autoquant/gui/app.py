@@ -1,7 +1,7 @@
 # 2026-11-05 启动提速：pandas / numpy / matplotlib / 四个引擎模块全部改成**惰性导入**。
 #  实测 `import autoquant.gui.app` 3.76s（pandas 1.0 + matplotlib 0.9 + numpy 0.26 + 引擎 0.35），
 #  冻结成 exe 还要为每个 .pyd 付一次杀软扫描，双击到窗口可达 20~125s。现在主窗口只依赖 PyQt5。
-#  ⚠ `from __future__ import annotations` 必须放第一行：让 `data: pd.DataFrame` 这类注解不求值，
+#  `from __future__ import annotations` 必须放第一行：让 `data: pd.DataFrame` 这类注解不求值，
 #  否则 def 时就会触发 pandas 导入（注解是运行期求值的）。
 from __future__ import annotations
 
@@ -66,7 +66,7 @@ class StrategyName(BaseStrategy):
 请用中文回复，保持专业和友好。"""
 
     def sys_prompt(self) -> str:
-        """系统提示 + 🧠 记忆体（2026-11-05，与 APK 对话页「记忆体」同口径）。
+        """系统提示 + 记忆体（2026-11-05，与 APK 对话页「记忆体」同口径）。
 
         每次请求前动态读取 data/_memory_body.json，用户刚编辑的记忆体立即生效。
         """
@@ -224,10 +224,10 @@ class MomentumStrategy(BaseStrategy):
         else:
             return """我是AutoQuant的AI助手，可以帮您：
 
-✅ **创建策略** - 描述您的交易想法，我生成代码
-✅ **优化参数** - 分析最佳参数组合
-✅ **解释结果** - 解读回测绩效指标
-✅ **风险建议** - 提供风控建议
+**创建策略** - 描述您的交易想法，我生成代码
+**优化参数** - 分析最佳参数组合
+**解释结果** - 解读回测绩效指标
+**风险建议** - 提供风控建议
 
 请告诉我您需要什么帮助？"""
 
@@ -321,7 +321,7 @@ class ChatWidget(QWidget):
         self.send_button.setMaximumHeight(30)
         self.send_button.clicked.connect(self.send_message)
         bl.addWidget(self.send_button)
-        # 🧠 记忆体（镜像 APK 对话页「智能体」旁的记忆体入口）
+        # 记忆体（镜像 APK 对话页「智能体」旁的记忆体入口）
         self.memory_btn = QPushButton("记忆体")
         self.memory_btn.setMaximumHeight(30)
         self.memory_btn.setToolTip("录入 板块/个股/方向 → 落 data/_memory_body.json → 每次 AI 请求自动带上")
@@ -361,15 +361,15 @@ class ChatWidget(QWidget):
         return (text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
 
     def open_history(self):
-        self.add_message("系统", "历史会话：APK 端支持多会话管理（≡ 历史 → 新建/搜索/删除）。"
+        self.add_message("系统", "历史会话：APK 端支持多会话管理（历史 → 新建/搜索/删除）。"
                                "exe 端当前会话即本地日志，多会话管理将在后续对齐 APK。", is_ai=True)
 
     def open_agent(self):
-        self.add_message("系统", "🤖 智能体：多智能体 / 主线研究 / 自动复盘 控制在「🤖 自动交易」"
+        self.add_message("系统", "智能体：多智能体 / 主线研究 / 自动复盘 控制在「自动交易」"
                                "页与 Agent 面板。exe 端暂以该面板承载，详见对应页。", is_ai=True)
 
     def open_memory_body(self):
-        """🧠 记忆体：录入 板块/个股/方向（与 APK 对话页「记忆体」同口径）。"""
+        """记忆体：录入 板块/个股/方向（与 APK 对话页「记忆体」同口径）。"""
         try:
             from autoquant.gui.memory_body_dialog import MemoryBodyDialog
             MemoryBodyDialog(self).exec_()
@@ -1180,7 +1180,7 @@ class MainWindow(QMainWindow):
         self.run_backtest_btn.clicked.connect(self.run_backtest)
         button_layout.addWidget(self.run_backtest_btn)
         
-        self.compare_btn = QPushButton("📊 策略对比")
+        self.compare_btn = QPushButton("策略对比")
         self.compare_btn.clicked.connect(self.compare_strategies)
         button_layout.addWidget(self.compare_btn)
         
@@ -1199,19 +1199,19 @@ class MainWindow(QMainWindow):
         left_layout.addStretch()
         main_layout.addWidget(left_panel)
         # 2026-10-26：APK 没有这块老参数栏（策略设置/回测设置/数据源/股票筛选）。
-        # 为了「exe UI = APK UI」，默认隐藏，需要时点状态栏「🧰 参数面板」再展开。
+        # 为了「exe UI = APK UI」，默认隐藏，需要时点状态栏「参数面板」再展开。
         self.left_panel = left_panel
         left_panel.setVisible(False)
         _mark("左侧参数面板")
         
         # 右侧主区域
         right_panel = QTabWidget()
-        # 2026-11-05：「📡 雷达」页要按关键字在（重排后的）标签树里跳转，保留主标签树引用
+        # 2026-11-05：「雷达」页要按关键字在（重排后的）标签树里跳转，保留主标签树引用
         self.right_panel = right_panel
         
         # AI对话标签页
         self.chat_widget = ChatWidget(self.ai_assistant)
-        right_panel.addTab(self.chat_widget, "🤖 AI助手")
+        right_panel.addTab(self.chat_widget, "AI助手")
         
         # Agent 智能体标签页（计划-执行循环 / 自动复盘 / 工具集）
         # 2026-11-05 用户要求：删除「量化选股 → AI 分析」页（即本 Agent 页），不再挂进主标签树。
@@ -1221,7 +1221,7 @@ class MainWindow(QMainWindow):
         _mark("AI助手+Agent(不上屏)")
         
         # 回测结果（老策略引擎）：2026-10-26 取消独立 Tab。
-        # 原因：APK 无此页；回测能力已由「🔬 回测与拟合」「🧰 工作台回测」覆盖。
+        # 原因：APK 无此页；回测能力已由「回测与拟合」「工作台回测」覆盖。
         # 控件与导出能力保留，回测结束后以弹窗呈现（见 _show_bt_result_dialog）。
         self._bt_result_host = QWidget()
         results_layout = QVBoxLayout(self._bt_result_host)
@@ -1254,7 +1254,7 @@ class MainWindow(QMainWindow):
         try:
             from autoquant.gui.strategy_list_tab import StrategyListTab
             self.strategy_tab = StrategyListTab()
-            right_panel.addTab(self.strategy_tab, "📋 策略列表")
+            right_panel.addTab(self.strategy_tab, "策略列表")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 策略页加载失败: {_e}")
         # 旧属性保留为 None，避免历史代码误引用（真正的「从AI添加策略」仍可用 add_strategy_from_ai）
@@ -1263,28 +1263,28 @@ class MainWindow(QMainWindow):
 
         # 注：选股推送守护已并入「选股建仓」页（self.daemon_tab 在那里创建，带 ⏰ 定时开关）
 
-        # APK↔PC 登录即聊消息消费者（APK 📡 远程发消息 → AI 回复回传 APK）
+        # APK↔PC 登录即聊消息消费者（APK 远程发消息 → AI 回复回传 APK）
         from autoquant.gui.msg_consumer_tab import MsgConsumerTab
         self.msg_consumer_tab = MsgConsumerTab()
-        right_panel.addTab(self.msg_consumer_tab, "💬 消息消费")
+        right_panel.addTab(self.msg_consumer_tab, "消息消费")
         
-        # 持仓评估：2026-10-26 取消独立 Tab（APK 无此页，持仓相关已由「💼 合并持仓」承载），
-        # 降级为「合并持仓 → 🩺 评估」子页，保留三维评分/健康度/卖出信号这些独有能力。
+        # 持仓评估：2026-10-26 取消独立 Tab（APK 无此页，持仓相关已由「合并持仓」承载），
+        # 降级为「合并持仓 → 评估」子页，保留三维评分/健康度/卖出信号这些独有能力。
         # 合并持仓页（2026-10-23 镜像 APK HoldingsMergedFragment：账户/做T/解套/账户管理 四合一，
         # 复用既有 TradeWorkbenchTab(mode=tt/un) + 账户概览 + 账户管理）
         try:
             from autoquant.gui.holdings_merged_tab import HoldingsMergedTab
             self.holdings_merged_tab = HoldingsMergedTab()
             try:
-                self.holdings_merged_tab.addTab(self._build_holding_tab(), "🩺 评估")
+                self.holdings_merged_tab.addTab(self._build_holding_tab(), "评估")
             except Exception as _e2:  # noqa: BLE001
                 print(f"[gui] 持仓评估子页加载失败(不影响其它页): {_e2}")
-            right_panel.addTab(self.holdings_merged_tab, "💼 合并持仓")
+            right_panel.addTab(self.holdings_merged_tab, "合并持仓")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 合并持仓 tab 加载失败(不影响其它页): {_e}")
             # 兜底：合并持仓不可用时，评估页退回独立 Tab（不丢功能）
             try:
-                right_panel.addTab(self._build_holding_tab(), "💼 持仓评估")
+                right_panel.addTab(self._build_holding_tab(), "持仓评估")
             except Exception:  # noqa: BLE001
                 pass
         _mark("合并持仓(懒加载)")
@@ -1294,16 +1294,16 @@ class MainWindow(QMainWindow):
         try:
             from autoquant.gui.watchlist_tab import WatchlistTab
             self.watchlist_tab = WatchlistTab()
-            right_panel.addTab(self.watchlist_tab, "⭐ 自选/AI精选")
+            right_panel.addTab(self.watchlist_tab, "自选/AI精选")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 自选/AI精选 tab 加载失败(不影响其它页): {_e}")
 
-        # 📡 雷达（2026-11-05，镜像 APK 新页 AmbushFragment）：
+        # 雷达（2026-11-05，镜像 APK 新页 AmbushFragment）：
         # 顶部 TOP5（data/_ambush_top5.json，与手机同一份）+ 五路入口跳转（抄底/ETF/高息/因子/指标）
         try:
             from autoquant.gui.ambush_tab import AmbushTab
             self.ambush_tab = AmbushTab(root_getter=lambda: getattr(self, "right_panel", None))
-            right_panel.addTab(self.ambush_tab, "📡 雷达")
+            right_panel.addTab(self.ambush_tab, "雷达")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 雷达 tab 加载失败(不影响其它页): {_e}")
 
@@ -1311,26 +1311,26 @@ class MainWindow(QMainWindow):
         try:
             from autoquant.gui.dip_tab import DipTab
             self.dip_tab = DipTab()
-            right_panel.addTab(self.dip_tab, "🎯 抄底")
+            right_panel.addTab(self.dip_tab, "抄底")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 抄底 tab 加载失败(不影响其它页): {_e}")
 
         # ETF 低位选股标签页（紧邻实仓/持仓评估；引擎 smalltools/_etf_buy.py v0.3；2026-09-06 与 APK 工作台标题对齐为“ETF”）
         from autoquant.gui.etf_tab import EtfTab
         self.etf_tab = EtfTab()
-        right_panel.addTab(self.etf_tab, "🧲 ETF")
+        right_panel.addTab(self.etf_tab, "ETF")
 
         # 板块热度标签页（对应 APK「热门行情/龙头图谱」：东财板块实时榜+成分龙头，双击开K线）
         from autoquant.gui.market_hot_tab import MarketHotTab
         self.market_hot_tab = MarketHotTab()
-        right_panel.addTab(self.market_hot_tab, "🔥 板块热度")
+        right_panel.addTab(self.market_hot_tab, "板块热度")
         _mark("自选/抄底/ETF/板块热度")
 
-        # 热点新闻（2026-10-26：对应 APK「股票 → 📰 热点新闻」，读 smalltools/_news_authoritative.json）
+        # 热点新闻（2026-10-26：对应 APK「股票 → 热点新闻」，读 smalltools/_news_authoritative.json）
         try:
             from autoquant.gui.news_tab import NewsTab
             self.news_tab = NewsTab()
-            right_panel.addTab(self.news_tab, "📰 热点新闻")
+            right_panel.addTab(self.news_tab, "热点新闻")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 热点新闻 tab 加载失败(不影响其它页): {_e}")
 
@@ -1338,122 +1338,122 @@ class MainWindow(QMainWindow):
         # 引擎 = smalltools/_review_tools.py，GUI 与命令行同一入口）
         from autoquant.gui.review_tab import ReviewTab
         self.review_tab = ReviewTab()
-        right_panel.addTab(self.review_tab, "📝 复盘")
+        right_panel.addTab(self.review_tab, "复盘")
 
         # 经验笔记（2026-10-25：与 APK「我的工作台 → 统计 → 经验笔记」同源，
         # 读同一份 app/src/main/assets/data/experience_notes.json；只读浏览）
         try:
             from autoquant.gui.notes_tab import NotesTab
             self.notes_tab = NotesTab()
-            right_panel.addTab(self.notes_tab, "📒 经验笔记")
+            right_panel.addTab(self.notes_tab, "经验笔记")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 经验笔记 tab 加载失败(不影响其它页): {_e}")
 
-        # ⚡ 四周期刷新（2026-10-26：等价 APK 工作台「选股 → ⟳ 刷新」，
+        # 四周期刷新（2026-10-26：等价 APK 工作台「选股 → 刷新」，
         # 引擎 smalltools/_quad_refresh.py，与 APK 同一份 usecase XML，日志实时）
         try:
             from autoquant.gui.refresh_tab import RefreshTab
             self.refresh_tab = RefreshTab()
-            right_panel.addTab(self.refresh_tab, "⚡ 四周期刷新")
+            right_panel.addTab(self.refresh_tab, "四周期刷新")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 四周期刷新 tab 加载失败(不影响其它页): {_e}")
 
-        # 🔧 Pipeline 编辑器（2026-11-02：PC 端从零补上，镜像 APK TopologyEditorActivity）
+        # Pipeline 编辑器（2026-11-02：PC 端从零补上，镜像 APK TopologyEditorActivity）
         # 直接读写三端共用的 app/src/main/assets/usecases/*.xml —— 这是选股单一事实源。
         try:
             from autoquant.gui.pipeline_tab import PipelineEditorTab
             self.pipeline_tab = PipelineEditorTab()
-            right_panel.addTab(self.pipeline_tab, "🔧 Pipeline")
+            right_panel.addTab(self.pipeline_tab, "Pipeline")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] Pipeline 编辑器 tab 加载失败(不影响其它页): {_e}")
 
-        # 📊 统计与信号（2026-10-26：正确率基线 history.jsonl + 低位大阳线扫描）
+        # 统计与信号（2026-10-26：正确率基线 history.jsonl + 低位大阳线扫描）
         try:
             from autoquant.gui.stats_tab import StatsTab
             self.stats_tab = StatsTab()
-            right_panel.addTab(self.stats_tab, "📊 统计与信号")
+            right_panel.addTab(self.stats_tab, "统计与信号")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 统计与信号 tab 加载失败(不影响其它页): {_e}")
 
         # 股票标签页（参考 APK「股票」栏：K线趋势扫描+趋势标签 / 龙头自选，双击开K线图）
         from autoquant.gui.stock_tab import StockTab
         self.stock_tab = StockTab()
-        right_panel.addTab(self.stock_tab, "📊 股票")
+        right_panel.addTab(self.stock_tab, "股票")
 
         # 后台守护总控（2026-09-19：publish/scan/holdings_flow/bridge 四守护统一面板，
         # 与 codebuddy skill、命令行共用 smalltools/_daemon_ctl.py）
         from autoquant.gui.daemon_center_tab import DaemonCenterTab
         self.daemon_center_tab = DaemonCenterTab()
-        right_panel.addTab(self.daemon_center_tab, "🛡 守护")
+        right_panel.addTab(self.daemon_center_tab, "守护")
         _mark("新闻/复盘/笔记/刷新/统计/股票/守护")
         
         # 选股建仓标签页（合并原「多周期选股」+「建仓计划」：
         # ①多周期选股 → ②基于选股结果按资金规则生成整手订单）
-        right_panel.addTab(self._build_selection_position_tab(), "🎯 选股建仓")
+        right_panel.addTab(self._build_selection_position_tab(), "选股建仓")
 
         # 回测与拟合标签页（合并原「四周期回测」+「回溯拟合」：
         # 子页1 参数评估=固定参数逐日回放（含昨日验证）；子页2 滚动拟合=样本外滚动调参）
-        right_panel.addTab(self._build_bt_wf_tab(), "🔬 回测与拟合")
+        right_panel.addTab(self._build_bt_wf_tab(), "回测与拟合")
         _mark("选股建仓+回测与拟合")
 
         # 工作台统一回测标签页（对应 APK 我的工作台 回测能力，封装 smalltools/_workbench.py 四策略）
         from autoquant.gui.workbench_tab import WorkbenchBacktestTab
         self.workbench_tab = WorkbenchBacktestTab()
-        right_panel.addTab(self.workbench_tab, "🧰 工作台回测")
+        right_panel.addTab(self.workbench_tab, "工作台回测")
 
         # 2026-11-05 用户口径：**不要「着陆页」** —— APK 没有这一页，进「量化选股」直接落在
         # 「我的工作台 → 选股」。对象仍然创建（供 goto_deep/深链复用），但**不再挂进标签树**，
-        # 否则它会被 apk_layout 的"未归类"逻辑收进「⚙️ 我的 → 🧰 未归类」。
+        # 否则它会被 apk_layout 的"未归类"逻辑收进「我的 → 未归类」。
         try:
             from autoquant.gui.workbench_home_tab import WorkbenchHomeTab
             self.workbench_home = WorkbenchHomeTab(main_tabs=right_panel)
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 我的工作台着陆页加载失败(不影响其它页): {_e}")
 
-        # 🧪 因子研究（2026-10-27，工作台内页）：Alpha158 因子体检(IC/ICIR/分层) +
+        # 因子研究（2026-10-27，工作台内页）：Alpha158 因子体检(IC/ICIR/分层) +
         # LGBM 排序选股回测；算法全在 smalltools/_alpha158|_factor_ic|_lgb_rank.py，
         # 与 CLI 同一份实现（方法论出处 Qlib，不是 import qlib）
         try:
             from autoquant.gui.factor_tab import FactorTab
             self.factor_tab = FactorTab()
-            right_panel.addTab(self.factor_tab, "🧪 因子")
+            right_panel.addTab(self.factor_tab, "因子")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 因子研究 tab 加载失败(不影响其它页): {_e}")
 
-        # 💰 高息埋伏（2026-10-27；2026-10-29 由「高股息」更名「高息」与 APK 同步）
+        # 高息埋伏（2026-10-27；2026-10-29 由「高股息」更名「高息」与 APK 同步）
         # 算法 = smalltools/_dividend_watch.py，与 APK 共用 usecase/dividend_watch_pipeline.xml
         try:
             from autoquant.gui.dividend_tab import DividendTab
             self.dividend_tab = DividendTab()
-            right_panel.addTab(self.dividend_tab, "💰 高息")
+            right_panel.addTab(self.dividend_tab, "高息")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 高息 tab 加载失败(不影响其它页): {_e}")
 
         # 自动交易 Tab（PC 自动化买卖 · 模拟盘骨架；灵魂=core.algorithms.auto_trader + _vpaper）
-        # 2026-10-26：由「我的 → 工具与设置」提升为一级 Tab，位置紧随「🎯 量化选股」（见 apk_layout.TREE）
+        # 2026-10-26：由「我的 → 工具与设置」提升为一级 Tab，位置紧随「量化选股」（见 apk_layout.TREE）
         try:
             from autoquant.gui.auto_trade_tab import AutoTradeTab
             self.auto_trade_tab = AutoTradeTab()
-            right_panel.addTab(self.auto_trade_tab, "🤖 自动交易")
+            right_panel.addTab(self.auto_trade_tab, "自动交易")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 自动交易 tab 加载失败(不影响其它页): {_e}")
 
-        # 📡 实盘监控（2026-10-27）：vnpy MainEngine 执行层监控——持仓/委托/成交/撤单。
-        # 与「🤖 自动交易」互补：自动交易页管策略与模拟盘，本页管真实柜台执行结果。
+        # 实盘监控（2026-10-27）：vnpy MainEngine 执行层监控——持仓/委托/成交/撤单。
+        # 与「自动交易」互补：自动交易页管策略与模拟盘，本页管真实柜台执行结果。
         # 未装 vnpy 或未配 data/_vnpy_cfg.json 时静默降级，不影响其它页。
         try:
             from autoquant.gui.live_tab import LiveTab
             self.live_tab = LiveTab()
-            right_panel.addTab(self.live_tab, "📡 实盘监控")
+            right_panel.addTab(self.live_tab, "实盘监控")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 实盘监控 tab 加载失败(不影响其它页): {_e}")
 
-        # ⚙️ 设置（2026-10-26：镜像 APK「我的 → 设置」，AI 的 Provider/模型/API Key 统一在这里配，
-        # 🤖 AI 分析页内不再重复放设置项）
+        # 设置（2026-10-26：镜像 APK「我的 → 设置」，AI 的 Provider/模型/API Key 统一在这里配，
+        # AI 分析页内不再重复放设置项）
         try:
             from autoquant.gui.settings_tab import SettingsTab
             self.settings_tab = SettingsTab()
-            right_panel.addTab(self.settings_tab, "⚙️ 设置")
+            right_panel.addTab(self.settings_tab, "设置")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 设置 tab 加载失败(不影响其它页): {_e}")
 
@@ -1476,13 +1476,13 @@ class MainWindow(QMainWindow):
             f"界面第二阶段构建完成, 耗时 {_time.perf_counter()-_t0:.2f}s"
             + " | 分段: " + ", ".join("%s=%.2fs" % (k, v) for k, v in _marks))
         self.statusBar().showMessage("就绪 | AutoQuant v1.0.0")
-        self.sync_btn = QPushButton("☁️ 云端同步")
+        self.sync_btn = QPushButton("云端同步")
         self.sync_btn.setToolTip("检查 COS 新数据 → 自动拟合 → 参数回流手机端")
         self.sync_btn.clicked.connect(self._sync_now)
         self.statusBar().addPermanentWidget(self.sync_btn)
 
         # 2026-10-26：老参数面板默认隐藏（APK 无此栏），状态栏留一个开关，功能不丢
-        self.panel_btn = QPushButton("🧰 参数面板")
+        self.panel_btn = QPushButton("参数面板")
         self.panel_btn.setCheckable(True)
         self.panel_btn.setToolTip("显示/隐藏左侧旧参数面板（策略设置/回测设置/数据源/股票筛选）")
         self.panel_btn.toggled.connect(
@@ -1496,7 +1496,7 @@ class MainWindow(QMainWindow):
     def _start_cloud_sync(self):
         if self.cloud_thread is not None and self.cloud_thread.isRunning():
             return
-        self.statusBar().showMessage("☁️ 云端同步：检查新数据…")
+        self.statusBar().showMessage("云端同步：检查新数据…")
         self.sync_btn.setEnabled(False)
         self.cloud_thread = CloudSyncWorker(max_packages=7, parent=self)
         self.cloud_thread.progress_signal.connect(self._on_cloud_progress)
@@ -1508,7 +1508,7 @@ class MainWindow(QMainWindow):
         self._start_cloud_sync()
 
     def _on_cloud_progress(self, msg: str):
-        self.statusBar().showMessage("☁️ " + msg)
+        self.statusBar().showMessage("" + msg)
 
     def _hint_cloud_config(self):
         """未配置云密钥时的可操作提示（给出配置来源优先级）。"""
@@ -1529,34 +1529,34 @@ class MainWindow(QMainWindow):
         msgs = summary.get("messages") or []
         if summary.get("skipped") == "not_configured":
             self.statusBar().showMessage(
-                "☁️ 云端同步：未配置密钥（在 exe 同级放 cloud_config.json，或设置 COS_* 环境变量）")
+                "云端同步：未配置密钥（在 exe 同级放 cloud_config.json，或设置 COS_* 环境变量）")
             self._hint_cloud_config()
             return
         if summary.get("skipped") == "disabled":
             self.statusBar().showMessage(
-                "☁️ 云端同步：cloud_sync.enabled=false，已跳过（可在 cloud_config.json 开启）")
+                "云端同步：cloud_sync.enabled=false，已跳过（可在 cloud_config.json 开启）")
             return
         if summary.get("uploaded"):
             self.statusBar().showMessage(
-                "☁️ 云端同步完成：新参数已回流手机端 ✅")
+                "云端同步完成：新参数已回流手机端 ")
             QMessageBox.information(
                 self, "云端同步完成",
                 "已自动完成「下载新数据 → 拟合 → 上传新参数」闭环。\n\n"
                 "手机端打开「参数同步」即可生效（无需重装 APK）。\n\n"
                 + "\n".join(msgs[-5:]))
         elif summary.get("params_updated"):
-            self.statusBar().showMessage("☁️ 云端同步：新参数已生成待上传")
+            self.statusBar().showMessage("云端同步：新参数已生成待上传")
         elif summary.get("downloaded"):
             self.statusBar().showMessage(
-                "☁️ 云端同步：已下载 %d 个新数据包，拟合未产生新参数" % summary.get("downloaded", 0))
+                "云端同步：已下载 %d 个新数据包，拟合未产生新参数" % summary.get("downloaded", 0))
         else:
             self.statusBar().showMessage(
-                "☁️ 云端同步：无新数据，无需拟合")
+                "云端同步：无新数据，无需拟合")
 
     def _on_cloud_error(self, err: str):
         self.sync_btn.setEnabled(True)
         # 2026-10-26：启动 2s 后的自动云同步出错不再弹模态框（会挡住主界面），只落状态栏
-        self.statusBar().showMessage("☁️ 云端同步出错：" + err[:120])
+        self.statusBar().showMessage("云端同步出错：" + err[:120])
         self.sync_btn.setToolTip("上次同步出错：\n" + str(err)[-800:])
 
     def closeEvent(self, event):
@@ -1647,7 +1647,7 @@ class MainWindow(QMainWindow):
         self.pos_export_btn.clicked.connect(self.export_position_csv)
         self.pos_export_btn.setEnabled(False)
         row2.addWidget(self.pos_export_btn)
-        self.pos_commit_btn = QPushButton("✅ 写入持仓(holdings.csv)")
+        self.pos_commit_btn = QPushButton("写入持仓(holdings.csv)")
         self.pos_commit_btn.clicked.connect(self.commit_position_holdings)
         self.pos_commit_btn.setEnabled(False)
         row2.addWidget(self.pos_commit_btn)
@@ -1655,7 +1655,7 @@ class MainWindow(QMainWindow):
         layout.addLayout(row2)
 
         hint = QLabel("① 先跑四周期选股（每个周期一个子页签查看）；"
-                      "② 再按勾选周期与资金规则生成整手订单（可导出CSV / 写入 holdings.csv 供「💼 合并持仓」使用）。")
+                      "② 再按勾选周期与资金规则生成整手订单（可导出CSV / 写入 holdings.csv 供「合并持仓」使用）。")
         hint.setStyleSheet("color:#888;")
         layout.addWidget(hint)
 
@@ -1703,7 +1703,7 @@ class MainWindow(QMainWindow):
         self.daemon_tab.stop_btn.hide()
         self.daemon_tab.once_btn.hide()
         push_box = QGroupBox(
-            "📡 选股推送（综合报告：四大周期选股+板块轮动+资金流+实仓止损 → 微信 + COS）")
+            "选股推送（综合报告：四大周期选股+板块轮动+资金流+实仓止损 → 微信 + COS）")
         push_layout = QVBoxLayout(push_box)
         push_layout.setContentsMargins(8, 4, 8, 4)
         push_row = QHBoxLayout()
@@ -1725,7 +1725,7 @@ class MainWindow(QMainWindow):
         # 2026-10-27 清理脏点：DaemonTab 的「启动/停止/单轮」三个按钮已被 ⏰/📤 接管（上面 hide 掉），
         # 但整块面板（空按钮行 + 状态行 + 大日志框）仍占版面。改为**默认折叠**的「守护状态/日志」，
         # 需要看日志时点开，默认不占空间。
-        self.daemon_toggle_btn = QPushButton("🛡 守护状态 / 日志 ▾")
+        self.daemon_toggle_btn = QPushButton("守护状态 / 日志 ▾")
         self.daemon_toggle_btn.setCheckable(True)
         self.daemon_toggle_btn.toggled.connect(self._toggle_daemon_panel)
         push_layout.addWidget(self.daemon_toggle_btn)
@@ -1742,7 +1742,7 @@ class MainWindow(QMainWindow):
     def _toggle_daemon_panel(self, on: bool):
         """展开/收起守护状态与日志面板（默认收起，避免空按钮行占版面）。"""
         self.daemon_tab.setVisible(bool(on))
-        self.daemon_toggle_btn.setText("🛡 守护状态 / 日志 ▴" if on else "🛡 守护状态 / 日志 ▾")
+        self.daemon_toggle_btn.setText("守护状态 / 日志 ▴" if on else "守护状态 / 日志 ▾")
 
     def _on_push_auto_toggled(self, on: bool):
         """⏰ 定时自动推送开关：开→启动守护线程；关→停止（当前轮完成后退出）。"""
@@ -1756,7 +1756,7 @@ class MainWindow(QMainWindow):
         self.daemon_tab.run_once()
 
     def _build_holding_tab(self) -> QWidget:
-        """构建持仓评估子页（2026-10-26 起挂在「💼 合并持仓 → 🩺 评估」下，不再独立成 Tab）。"""
+        """构建持仓评估子页（2026-10-26 起挂在「合并持仓 → 评估」下，不再独立成 Tab）。"""
         widget = QWidget()
         layout = QVBoxLayout(widget)
 
@@ -1771,7 +1771,7 @@ class MainWindow(QMainWindow):
         self.hold_period_combo.addItems(["short", "mid", "long"])
         self.hold_period_combo.setCurrentText("short")
         controls.addWidget(self.hold_period_combo)
-        self.hold_run_btn = QPushButton("🩺 评估持仓")
+        self.hold_run_btn = QPushButton("评估持仓")
         self.hold_run_btn.clicked.connect(self.run_holding_eval)
         controls.addWidget(self.hold_run_btn)
         self.hold_manual_btn = QPushButton("➕ 手动录入")
@@ -1861,7 +1861,7 @@ class MainWindow(QMainWindow):
         dlg = ManualHoldingsDialog(self, names=names)
         if dlg.exec_():
             self.holdings_file_edit.setText(app_path("holdings.csv"))
-            self.hold_status_label.setText("持仓已更新，点击「🩺 评估持仓」开始评估")
+            self.hold_status_label.setText("持仓已更新，点击「评估持仓」开始评估")
 
     def run_holding_eval(self):
         """启动持仓评估。"""
@@ -1918,7 +1918,7 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(container)
         layout.setContentsMargins(0, 0, 0, 0)
         inner = QTabWidget()
-        inner.addTab(self._build_bt4_tab(), "🔬 参数评估（固定参数回测）")
+        inner.addTab(self._build_bt4_tab(), "参数评估（固定参数回测）")
         inner.addTab(self._build_walkforward_tab(), "🔁 滚动拟合（样本外调参）")
         layout.addWidget(inner)
         return container
@@ -2245,7 +2245,7 @@ class MainWindow(QMainWindow):
         self.wf_upload_btn.setText("↗ 上传拟合参数到云端")
         if summary.get("uploaded"):
             self.wf_status_label.setText("已上传拟合参数到云端，手机端「参数同步」即可生效")
-            self.wf_log.append("[云端] ✅ 上传成功")
+            self.wf_log.append("[云端] 上传成功")
         else:
             self.wf_status_label.setText("上传已跳过：%s" % (summary.get("skipped") or "?"))
 
@@ -2290,8 +2290,8 @@ class MainWindow(QMainWindow):
         self.wf_uploadfile_btn.setEnabled(True)
         self.wf_uploadfile_btn.setText("↗ 上传参数文件到云端")
         if summary.get("ok"):
-            self.wf_status_label.setText("✅ 参数文件已上传到云端，手机端「参数同步」即可生效")
-            self.wf_log.append("[云端] ✅ 上传成功")
+            self.wf_status_label.setText("参数文件已上传到云端，手机端「参数同步」即可生效")
+            self.wf_log.append("[云端] 上传成功")
         else:
             self.wf_status_label.setText("上传参数文件失败，见日志")
 
@@ -2549,12 +2549,12 @@ class MainWindow(QMainWindow):
         self._show_bt_result_dialog(summary)
 
     def _show_bt_result_dialog(self, summary: dict = None):
-        """老策略引擎回测结果弹窗（原「📈 回测结果」Tab，2026-10-26 取消独立页）。"""
+        """老策略引擎回测结果弹窗（原「回测结果」Tab，2026-10-26 取消独立页）。"""
         try:
             from PyQt5.QtWidgets import QDialog
             if self._bt_result_dialog is None:
                 dlg = QDialog(self)
-                dlg.setWindowTitle("📈 回测结果（老策略引擎）")
+                dlg.setWindowTitle("回测结果（老策略引擎）")
                 dlg.resize(900, 700)
                 lay = QVBoxLayout(dlg)
                 lay.addWidget(self._bt_result_host)
@@ -2562,7 +2562,7 @@ class MainWindow(QMainWindow):
             dlg = self._bt_result_dialog
             if summary:
                 dlg.setWindowTitle(
-                    f"📈 回测结果 · 总收益 {summary.get('total_return', 0):.2%}")
+                    f"回测结果 · 总收益 {summary.get('total_return', 0):.2%}")
             dlg.show()
             dlg.raise_()
             dlg.activateWindow()
@@ -2698,7 +2698,7 @@ class MainWindow(QMainWindow):
             self, "写入持仓",
             f"已写入 {len(new_rows)} 笔到 holdings.csv"
             + (f"（{skipped} 笔已持有跳过）" if skipped else "")
-            + "\n可在「💼 合并持仓 → 🩺 评估」页跟踪卖出信号")
+            + "\n可在「合并持仓 → 评估」页跟踪卖出信号")
         self.pos_commit_btn.setEnabled(False)
 
 

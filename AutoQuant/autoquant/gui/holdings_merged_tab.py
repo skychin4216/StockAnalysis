@@ -37,7 +37,7 @@ from autoquant.paths import app_path  # noqa: E402
 
 
 class PositionEditDialog(QDialog):
-    """编辑持仓（逐字段，镜像 APK ✏️ 编辑持仓 表单）。
+    """编辑持仓（逐字段，镜像 APK ✏编辑持仓 表单）。
 
     APK 口径（QuantFragmentBase.showEditRealPositionForm）：代码 / 名称（代码↔名称自动补全）/
     数量 / 均价 / 板块 / 备注 / 核心仓。PC 端写 data/_holdings.json（账户概览与 smalltools 的真实源），
@@ -145,7 +145,7 @@ class AccountOverviewTab(QWidget):
     def _init_ui(self):
         root = QVBoxLayout(self)
         top = QHBoxLayout()
-        self.btn_refresh = QPushButton("⟳ 刷新")
+        self.btn_refresh = QPushButton("刷新")
         self.btn_refresh.setFixedWidth(90)
         self.btn_refresh.clicked.connect(self.refresh)
         top.addWidget(self.btn_refresh)

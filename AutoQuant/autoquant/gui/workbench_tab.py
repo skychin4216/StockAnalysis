@@ -110,7 +110,7 @@ class CostAnalysisTab(QWidget):
         top.addWidget(QLabel("代码(逗号分隔)"))
         self.ed = QLineEdit(self._default_codes())
         top.addWidget(self.ed)
-        self.btn = QPushButton("💰 分析成本")
+        self.btn = QPushButton("分析成本")
         self.btn.setFixedWidth(100)
         self.btn.clicked.connect(self.run)
         top.addWidget(self.btn)

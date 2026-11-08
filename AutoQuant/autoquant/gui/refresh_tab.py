@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""⚡ 四周期刷新（2026-10-26 新增，exe 为主）
+"""四周期刷新（2026-10-26 新增，exe 为主）
 
-等价 APK「我的工作台 → 选股 → ⟳ 刷新」：一键跑 短线/中线/长线/基金 四条 usecase，
+等价 APK「我的工作台 → 选股 → 刷新」：一键跑 短线/中线/长线/基金 四条 usecase，
 实时日志 + 结果表。算法全部在 smalltools（引擎 = `_quad_refresh.py`，与 APK 同一份 XML usecase），
 exe 只负责编排与展示。
 """
@@ -49,7 +49,7 @@ class RefreshTab(QWidget):
         self.clear_btn = QPushButton("◻ 清空日志")
         self.clear_btn.clicked.connect(lambda: self.log.clear())
         top.addWidget(self.clear_btn)
-        self.reload_btn = QPushButton("🔄 读上次结果")
+        self.reload_btn = QPushButton("读上次结果")
         self.reload_btn.clicked.connect(lambda: self.load_result(""))
         top.addWidget(self.reload_btn)
         lay.addLayout(top)
@@ -81,10 +81,10 @@ class RefreshTab(QWidget):
         self.st_dir = py_runner.smalltools_dir()
         self.py = py_runner.python_exe()
         if not self.st_dir:
-            self.status.setText("⚠ 未找到 smalltools 目录（exe 需与仓库同级部署）")
+            self.status.setText("未找到 smalltools 目录（exe 需与仓库同级部署）")
             self.run_btn.setEnabled(False)
         elif not self.py:
-            self.status.setText("⚠ 未找到 python 解释器（exe 模式需要一个 python 在 PATH 里）")
+            self.status.setText("未找到 python 解释器（exe 模式需要一个 python 在 PATH 里）")
             self.run_btn.setEnabled(False)
         else:
             self.status.setText("就绪 · smalltools=%s · python=%s" % (self.st_dir, self.py))
@@ -94,7 +94,7 @@ class RefreshTab(QWidget):
     def start(self):
         types = [t for t in _TYPES if self.checks[t].isChecked()]
         if not types:
-            self.status.setText("⚠ 请至少勾选一个周期")
+            self.status.setText("请至少勾选一个周期")
             return
         script = os.path.join(self.st_dir, "_quad_refresh.py")
         args = [script, "--types", ",".join(types)]
@@ -111,7 +111,7 @@ class RefreshTab(QWidget):
         self.proc.readyReadStandardOutput.connect(self._on_out)
         self.proc.finished.connect(self._on_done)
         self.proc.errorOccurred.connect(
-            lambda e: self.status.setText("⚠ QProcess 错误: %s" % e))
+            lambda e: self.status.setText("QProcess 错误: %s" % e))
         self.proc.start(self.py, args)
         self.run_btn.setEnabled(False)
         self.stop_btn.setEnabled(True)
@@ -132,7 +132,7 @@ class RefreshTab(QWidget):
     def _on_done(self, code, _status):
         self.run_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
-        self.status.setText("✅ 执行结束（exit=%s）" % code)
+        self.status.setText("执行结束（exit=%s）" % code)
         self.load_result("")
 
     # ────────────────────────── 结果 ──────────────────────────
@@ -151,7 +151,7 @@ class RefreshTab(QWidget):
             with open(path, encoding="utf-8") as f:
                 obj = json.load(f)
         except Exception as e:  # noqa: BLE001
-            self.status.setText("⚠ 读结果失败: %r" % (e,))
+            self.status.setText("读结果失败: %r" % (e,))
             return
         rows = []
         for t, picks in (obj.get("types") or {}).items():

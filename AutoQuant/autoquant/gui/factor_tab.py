@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""🧪 因子研究页（exe 内页；2026-10-27 新增）
+"""因子研究页（exe 内页；2026-10-27 新增）
 
 移植自 Qlib 的方法论（**不是** import qlib）：
 - 因子集：microsoft/qlib → `qlib/contrib/data/loader.py :: Alpha158DL.get_feature_config()`（158 个）
@@ -69,7 +69,7 @@ class _MLWorker(QThread):
 
 
 class FactorTab(QWidget):
-    """🎯 量化选股 → 🏠 我的工作台 → 🧪 因子研究"""
+    """量化选股 → 我的工作台 → 因子研究"""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -85,7 +85,7 @@ class FactorTab(QWidget):
         root.setSpacing(8)
 
         head = QHBoxLayout()
-        title = QLabel("🧪 因子研究（Alpha158 + LightGBM，方法论出处 Qlib）")
+        title = QLabel("因子研究（Alpha158 + LightGBM，方法论出处 Qlib）")
         title.setStyleSheet("font-size:15px;font-weight:bold;")
         head.addWidget(title)
         head.addStretch()
@@ -105,7 +105,7 @@ class FactorTab(QWidget):
         self.label.setFixedWidth(80)
         head.addWidget(self.label)
 
-        self.ic_btn = QPushButton("📊 跑因子体检（IC/ICIR/分层）")
+        self.ic_btn = QPushButton("跑因子体检（IC/ICIR/分层）")
         self.ic_btn.clicked.connect(self.run_ic)
         head.addWidget(self.ic_btn)
 
@@ -116,7 +116,7 @@ class FactorTab(QWidget):
         self.topk.setFixedWidth(70)
         head.addWidget(self.topk)
 
-        self.ml_btn = QPushButton("🤖 LGBM + TopkDropout 回测")
+        self.ml_btn = QPushButton("LGBM + TopkDropout 回测")
         self.ml_btn.clicked.connect(self.run_ml)
         head.addWidget(self.ml_btn)
         root.addLayout(head)
@@ -140,7 +140,7 @@ class FactorTab(QWidget):
         hh.setSectionResizeMode(QHeaderView.ResizeToContents)
         hh.setSectionResizeMode(0, QHeaderView.Stretch)
         self.ic_table.setSortingEnabled(True)
-        self.tabs.addTab(self.ic_table, "📊 因子体检（158 个）")
+        self.tabs.addTab(self.ic_table, "因子体检（158 个）")
         # ② ML 结果
         self.ml_table = QTableWidget(0, 3)
         self.ml_table.setHorizontalHeaderLabels(["项目", "策略", "等权基准"])
@@ -149,7 +149,7 @@ class FactorTab(QWidget):
         self.ml_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.ml_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
         self.ml_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
-        self.tabs.addTab(self.ml_table, "🤖 LGBM + TopkDropout")
+        self.tabs.addTab(self.ml_table, "LGBM + TopkDropout")
         root.addWidget(self.tabs, 1)
 
         self.log = QTextEdit()
@@ -200,7 +200,7 @@ class FactorTab(QWidget):
         self.ml_worker.start()
 
     def _on_failed(self, msg):
-        self._set_busy(False, "状态：❌ 失败（见下方日志）")
+        self._set_busy(False, "状态：失败（见下方日志）")
         self._append_log(msg)
         QMessageBox.warning(self, "失败", msg[:500])
 
@@ -228,7 +228,7 @@ class FactorTab(QWidget):
                         it.setForeground(Qt.darkRed if r["ic_mean"] > 0 else Qt.darkGreen)
                     self.ic_table.setItem(row, j, it)
         self.ic_table.setSortingEnabled(True)
-        self._set_busy(False, "状态：✅ 因子体检完成 %d 个（样本 %s 只 / %s 行）｜报告 data/factor_ic_report.csv"
+        self._set_busy(False, "状态：因子体检完成 %d 个（样本 %s 只 / %s 行）｜报告 data/factor_ic_report.csv"
                        % (len(rep) if rep is not None else 0,
                           meta.get("codes"), meta.get("rows")))
         self.tabs.setCurrentIndex(0)
@@ -269,7 +269,7 @@ class FactorTab(QWidget):
             self.ml_table.setItem(r, 1, QTableWidgetItem(
                 "  ".join(list(imp)[:10])))
             self.ml_table.setItem(r, 2, QTableWidgetItem(""))
-        self._set_busy(False, "状态：✅ LGBM 回测完成 ｜ 落盘 data/ml_rank_result.json")
+        self._set_busy(False, "状态：LGBM 回测完成 ｜ 落盘 data/ml_rank_result.json")
         self.tabs.setCurrentIndex(1)
 
     # 供外部（工作台首页）调用
