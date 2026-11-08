@@ -23,6 +23,8 @@ from PyQt5.QtWidgets import (QCheckBox, QDialog, QDoubleSpinBox, QFileDialog, QH
                              QTableWidget, QTableWidgetItem, QTextEdit,
                              QVBoxLayout, QWidget)
 
+from autoquant.gui.gui_kit import DARK, radar_top_bar, radar_tab_row
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SMALL = os.path.join(ROOT, "..", "smalltools")
 
@@ -121,8 +123,32 @@ class DividendTab(QWidget):
         root.setContentsMargins(10, 10, 10, 10)
         root.setSpacing(8)
 
+        # 第一行（APK §9 雷达统一模板）：时间 | 仅主板 | pos120 | 搜索 | 刷新
+        (bar, self.date_lbl, self.om_cb, self.p120_cb, self.search_row, self.search_et,
+         _, self.refresh_btn) = radar_top_bar(
+            p=DARK, refresh_cb=self.scan,
+            search_submit=self._on_search, search_text_cb=self._on_search)
+        root.addWidget(bar)
+        # 第二行（APK §9）：持仓成分 | 可以埋伏 （高息追加：精选 分红操作）
+        self.hold_btn = QPushButton("分红操作")
+        self.hold_btn.setToolTip("对实仓（data/_holdings.json）出一张分红操盘卡：下次除权日、"
+                                 "每股派息、税后到手、除权参考价、填权概率、做T摊薄所需次数")
+        self.hold_btn.clicked.connect(self.show_hold_plan)
+        self.essence_btn = QPushButton("精选")
+        self.essence_btn.setCheckable(True)
+        self.essence_btn.setToolTip("只显示 S/A 级精选候选")
+        self.essence_btn.toggled.connect(self._on_filter_change)
+        row2, self.toggles = radar_tab_row(
+            p=DARK,
+            toggles=[("持仓成分", False, self._on_filter_change),
+                     ("可以埋伏", False, self._on_filter_change)],
+            extras=[self.essence_btn, self.hold_btn])
+        root.addWidget(row2)
+        self.om_cb.stateChanged.connect(self._on_filter_change)
+        self.p120_cb.stateChanged.connect(self._on_filter_change)
+
         head = QHBoxLayout()
-        title = QLabel("💰 高息埋伏（股息率 × 位置 × 不漏雷）")
+        title = QLabel("高息埋伏（股息率 × 位置 × 不漏雷）")
         title.setStyleSheet("font-size:15px;font-weight:bold;")
         head.addWidget(title)
         head.addStretch()
@@ -137,34 +163,22 @@ class DividendTab(QWidget):
         self.capital.setFixedWidth(120)
         head.addWidget(self.capital)
 
-        self.scan_btn = QPushButton("🔍 立即扫描")
-        self.scan_btn.clicked.connect(lambda: self.scan(force=True))
-        head.addWidget(self.scan_btn)
-
-        self.buy_btn = QPushButton("🤖 生成自动交易任务")
+        self.buy_btn = QPushButton("生成自动交易任务")
         self.buy_btn.setToolTip("把 S/A 级候选写成「自动交易 → 单票条件买入」任务（paper 模拟盘）")
         self.buy_btn.clicked.connect(self.make_jobs)
         head.addWidget(self.buy_btn)
 
-        # 2026-10-27：把当前结果上传 COS → 手机「高息」页「☁ 拉取」
-        self.upload_btn = QPushButton("☁ 上传手机")
-        self.upload_btn.setToolTip("上传 COS stockanalysis/quant/dividend_watch.json（手机「高息 → ☁ 拉取」）")
+        # 把当前结果上传 COS → 手机「高息」页「拉取」
+        self.upload_btn = QPushButton("上传手机")
+        self.upload_btn.setToolTip("上传 COS stockanalysis/quant/dividend_watch.json（手机「高息 → 拉取」）")
         self.upload_btn.clicked.connect(self.upload_cloud)
         head.addWidget(self.upload_btn)
 
-        # 2026-10-27：APK 也已能自算（DividendScanner.kt），手机「☁ 云同步」上传到
-        # COS dividend_apk.json，这里取回来对比/复用（手机算的=同一套阈值）
-        self.pull_btn = QPushButton("📱 取手机结果")
-        self.pull_btn.setToolTip("取 APK「💰 高息 → ☁ 云同步」上传的自算结果（COS dividend_apk.json）")
+        # APK 也已能自算（DividendScanner.kt），手机「云同步」上传到 COS dividend_apk.json，这里取回
+        self.pull_btn = QPushButton("取手机结果")
+        self.pull_btn.setToolTip("取 APK「高息 → 云同步」上传的自算结果（COS dividend_apk.json）")
         self.pull_btn.clicked.connect(self.pull_phone)
         head.addWidget(self.pull_btn)
-
-        # 2026-10-28：选中之后怎么操盘 —— 分红日程 / 红利税 / 除权跳空 / 填权概率 / 做T摊薄
-        self.hold_btn = QPushButton("🧧 分红操盘")
-        self.hold_btn.setToolTip("对实仓（data/_holdings.json）出一张分红操盘卡：下次除权日、"
-                                 "每股派息、税后到手、除权参考价、填权概率、做T摊薄所需次数")
-        self.hold_btn.clicked.connect(self.show_hold_plan)
-        head.addWidget(self.hold_btn)
 
         self.daily_chk = QCheckBox("每日 08:10 自动扫描")
         self.daily_chk.setToolTip("注册 Windows 计划任务 StockAnalysis_DividendWatch")
@@ -228,7 +242,7 @@ class DividendTab(QWidget):
     def scan(self, force=False):
         if self.worker is not None and self.worker.isRunning():
             return
-        self.scan_btn.setEnabled(False)
+        self.refresh_btn.setEnabled(False)
         self.summary.setText("状态: 正在扫描（拉分红 + 实时价 + 计算位置，约 20~40 秒）…")
         self.worker = _ScanThread(self.capital.value(), self)
         self.worker.done.connect(self._on_done)
@@ -236,7 +250,7 @@ class DividendTab(QWidget):
         self.worker.start()
 
     def _on_done(self, res):
-        self.scan_btn.setEnabled(True)
+        self.refresh_btn.setEnabled(True)
         self.result = res
         try:
             _dw().save(res)
@@ -245,11 +259,12 @@ class DividendTab(QWidget):
         self._render(res)
 
     def _on_fail(self, msg):
-        self.scan_btn.setEnabled(True)
-        self.summary.setText("状态: ❌ 扫描失败（%s）" % msg[:120])
+        self.refresh_btn.setEnabled(True)
+        self.summary.setText("状态: 扫描失败（%s）" % msg[:120])
 
     def _render(self, res, cached=False):
-        rows = res.get("rows") or []
+        self._last_res = res
+        rows = self._filter(res.get("rows") or [])
         cnt = {}
         for r in rows:
             cnt[r.get("grade")] = cnt.get(r.get("grade"), 0) + 1
@@ -313,6 +328,48 @@ class DividendTab(QWidget):
                     it.setForeground(DOWN if r["dist52w"] <= -0.25 else QColor(200, 200, 200))
                 t.setItem(i, c, it)
 
+    # ── 过滤（APK §9 第二行：持仓成分 / 可以埋伏 / 精选）──
+    def _holdings_codes(self):
+        try:
+            import json
+            p = os.path.normpath(os.path.join(_HERE, "..", "..", "..", "data", "_holdings.json"))
+            if os.path.exists(p):
+                with open(p, encoding="utf-8") as f:
+                    d = json.load(f)
+                return set(str(r.get("code", "")) for r in d if isinstance(r, dict))
+        except Exception:  # noqa: BLE001
+            pass
+        return set()
+
+    def _on_search(self, q=None):
+        self._query = (q or "").strip().lower()
+        self._on_filter_change()
+
+    def _on_filter_change(self, *_a):
+        if getattr(self, "_last_res", None) is not None:
+            self._render(self._last_res)
+
+    def _filter(self, rows):
+        q = getattr(self, "_query", "")
+        holdings = self._holdings_codes() if self.toggles["持仓成分"].isChecked() else set()
+        sa = self.toggles["可以埋伏"].isChecked() or self.essence_btn.isChecked()
+        out = []
+        for r in rows:
+            if holdings and str(r.get("code", "")) not in holdings:
+                continue
+            if sa and r.get("grade") not in ("S", "A"):
+                continue
+            if self.om_cb.isChecked() and not r.get("main", True):
+                continue
+            if self.p120_cb.isChecked():
+                pv = r.get("pos120")
+                if pv is None or not (pv < 0.5):
+                    continue
+            if q and q not in ((r.get("name", "") + r.get("code", "")).lower()):
+                continue
+            out.append(r)
+        return out
+
     # ── 动作 ──
     def make_jobs(self):
         if not self.result:
@@ -326,8 +383,8 @@ class DividendTab(QWidget):
         if n:
             QMessageBox.information(
                 self, "已生成",
-                "已把 %d 只 S/A 级候选写成「🤖 自动交易 → 单票条件买入」任务（模拟盘）。\n"
-                "去「🤖 自动交易」页检查参数并点「▶ 启用」。" % n)
+                "已把 %d 只 S/A 级候选写成「自动交易 → 单票条件买入」任务（模拟盘）。\n"
+                "去「自动交易」页检查参数并点「启用」。" % n)
         else:
             QMessageBox.information(self, "无需生成",
                                     "没有新增的 S/A 级候选（可能都已存在对应任务）。")
@@ -343,10 +400,10 @@ class DividendTab(QWidget):
             QMessageBox.warning(self, "上传失败", str(e)[-400:])
             return
         if ok:
-            self.summary.setText(self.summary.text() + "\n☁ 已上传 COS（手机「高息 → ☁ 拉取」可取）")
+            self.summary.setText(self.summary.text() + "\n已上传 COS（手机「高息 → 拉取」可取）")
             QMessageBox.information(
                 self, "已上传",
-                "已上传 COS：手机「📊 量化选股 → 高息 → ☁ 拉取」即可看到。")
+                "已上传 COS：手机「量化选股 → 高息 → 拉取」即可看到。")
         else:
             QMessageBox.warning(
                 self, "上传跳过",
@@ -358,7 +415,7 @@ class DividendTab(QWidget):
         if self.pull_worker is not None and self.pull_worker.isRunning():
             return
         self.pull_btn.setEnabled(False)
-        self.summary.setText("状态: 正在取手机端自算结果（APK「☁ 云同步」上传的那份）…")
+        self.summary.setText("状态: 正在取手机端自算结果（APK「云同步」上传的那份）…")
         self.pull_worker = _PullThread(self)
         self.pull_worker.done.connect(self._on_pulled)
         self.pull_worker.fail.connect(self._on_pull_fail)
@@ -368,7 +425,7 @@ class DividendTab(QWidget):
         self.pull_btn.setEnabled(True)
         if not res:
             self.summary.setText(
-                "状态: 没取到手机结果（手机端先点「💰 高息 → ☁ 云同步」，或云端未配置）")
+                "状态: 没取到手机结果（手机端先点「高息 → 云同步」，或云端未配置）")
             return
         self.result = res
         self._render(res)
@@ -376,10 +433,10 @@ class DividendTab(QWidget):
 
     def _on_pull_fail(self, msg):
         self.pull_btn.setEnabled(True)
-        self.summary.setText("状态: ❌ 取手机结果失败（%s）" % msg[:120])
+        self.summary.setText("状态: 取手机结果失败（%s）" % msg[:120])
 
     def show_hold_plan(self):
-        """🧧 分红操盘：实仓逐只出「能拿多少分红 + 除权怎么应付 + 做T摊到成本要几次」。"""
+        """分红操盘：实仓逐只出「能拿多少分红 + 除权怎么应付 + 做T摊到成本要几次」。"""
         self.hold_btn.setEnabled(False)
         try:
             dh = _dh()
@@ -390,7 +447,7 @@ class DividendTab(QWidget):
             return
         finally:
             self.hold_btn.setEnabled(True)
-        _TextDialog("🧧 持仓分红操盘", text, self).exec_()
+        _TextDialog("持仓分红操盘", text, self).exec_()
 
     def toggle_daily(self, checked):
         try:
