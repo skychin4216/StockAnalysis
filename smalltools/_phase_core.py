@@ -144,16 +144,21 @@ _STAKE_ALIAS = {"bullish": "强势", "oscillation": "中线", "bearish": "跌透
 GATE_MODES = ("stock", "etf", "dividend", "dip")
 
 
-def gate_of(regime, kc_label, mode="stock", idx_chg5=0.0):
+def gate_of(regime, kc_label, mode="stock", idx_chg5=0.0, resonance=None):
     """顶层闸门：返回 (allow, capScale, level, reason)。
 
     regime   : 大盘 state3 标签（跌透/中线/强势）
     kc_label : 科创50 趋势（上/平/下，`_market_env.trend3`）
     mode     : stock 个股 / etf 基金 / dividend 高息 / dip 恐慌抄底
     idx_chg5 : 大盘近 5 日涨跌（%，dip 模式用来判「恐慌」）
+    resonance: 三指数(上证/深成/创业) 共振（`_market_env.index_resonance`），
+               三顶共振 → 个股强制只卖不买（参考文档「高估共振只卖不买」）
     """
     mode = str(mode or "stock").strip().lower()
     kc = kc_label or "平"
+    # 参考文档「三顶共振」：三指数全高位 → 只卖不买（严格控仓，不追高）
+    if mode == "stock" and resonance == "三顶共振":
+        return False, 0.0, "只卖不买", "三指数高估共振(上证/深成/创业全高位)：只卖不买，控仓等沉淀"
 
     if mode == "dip":
         # 抄底是**逆势**策略：只在恐慌/跌透时开，其余时间空仓（与 stock 完全相反的闸门）
@@ -456,7 +461,7 @@ def build_prior(cache, max_boards=40, max_stocks=40, pool_codes=None, stake=None
     gate_mode: stock/etf/dividend/dip —— 同一份大盘/科创状态，四种策略的闸门规则不同
     （个股在科创空头时必须空仓；抄底恰恰只在恐慌时开仓；高息永不空仓）。
     """
-    from _market_env import state3, trend3
+    from _market_env import state3, trend3, index_resonance
 
     bench = _snaps(cache, "sh000001") or _snaps(cache, "sh000300")
     st = state3(bench) if bench else {"label": "中线", "pos60": None,
@@ -465,8 +470,10 @@ def build_prior(cache, max_boards=40, max_stocks=40, pool_codes=None, stake=None
     kc = _snaps(cache, "sh000688")
     kc_st = trend3(kc) if kc else {"label": "平", "chg20": 0.0, "pos60": 50.0,
                                    "ma20": None, "ma60": None, "note": "科创50 数据缺失"}
+    reso = index_resonance(cache)
     allow, cap_scale, level, g_reason = gate_of(
-        label, kc_st.get("label"), mode=gate_mode, idx_chg5=st.get("chg5") or 0.0)
+        label, kc_st.get("label"), mode=gate_mode,
+        idx_chg5=st.get("chg5") or 0.0, resonance=reso.get("resonance"))
 
     boards, cand_map = _board_snapshot(cache, max_boards, max_stocks, pool_codes=pool_codes)
     declared = _STAKE_ALIAS.get(str(stake or "").strip().lower(), label)
@@ -481,6 +488,7 @@ def build_prior(cache, max_boards=40, max_stocks=40, pool_codes=None, stake=None
         "chg5": st.get("chg5"),
         "chg20": st.get("chg20"),
         "kc": kc_st,
+        "resonance": reso,
         "gate": {"allow": bool(allow), "mode": str(gate_mode or "stock"),
                  "level": level, "capScale": cap_scale, "reason": g_reason},
         "positionCap": cap,

@@ -264,3 +264,44 @@ def state3_line(snaps, prefix="🧭 大盘周期"):
     return "%s: %s（5日%+.1f%% / 20日%+.1f%% / 60日位置%s）｜%s" % (
         prefix, st["label"], st["chg5"], st["chg20"],
         ("%.0f%%" % st["pos60"]) if st["pos60"] is not None else "—", st["note"])
+
+
+def index_resonance(cache=None):
+    """三指数(上证/深成/创业) 位置共振 —— proxy 参考文档《股票筛选和买卖思路》的「三底/三顶共振」。
+
+    返回 {"resonance": "三顶共振"/"三底共振"/"非共振"/"UNKNOWN",
+          "labels": [...], "pos": [...]}。
+    - 三底共振 = 三指数 state3 标签全为「跌透」（低估共振，可建仓）；
+    - 三顶共振 = 三指数全「强势」且 60 日位置均 >= 75（高估共振，只卖不买）；
+    其余 = 非共振（控仓）。
+    接入见 `_phase_core.gate_of`（三顶共振 → 个股闸门强制只卖不买）。
+    """
+    codes = ["sh000001", "sz399001", "sz399006"]
+    if cache is None:
+        try:
+            from _kline_store import load_store
+            cache = load_store()
+        except Exception:  # noqa: BLE001
+            return {"resonance": "UNKNOWN", "labels": [], "pos": []}
+    labels, pos = [], []
+    for c in codes:
+        ent = {}
+        try:
+            ent = cache.get(c) or {}
+        except Exception:  # noqa: BLE001
+            ent = {}
+        snaps = ent.get("snaps") if isinstance(ent, dict) else None
+        if not snaps:
+            continue
+        st = state3(snaps)
+        labels.append(st.get("label"))
+        if st.get("pos60") is not None:
+            pos.append(st["pos60"])
+    if not labels:
+        return {"resonance": "UNKNOWN", "labels": labels, "pos": pos}
+    if all(l == "跌透" for l in labels):
+        return {"resonance": "三底共振", "labels": labels, "pos": pos}
+    if (all(l == "强势" for l in labels)
+            and len(pos) == 3 and all(p >= 75 for p in pos)):
+        return {"resonance": "三顶共振", "labels": labels, "pos": pos}
+    return {"resonance": "非共振", "labels": labels, "pos": pos}
