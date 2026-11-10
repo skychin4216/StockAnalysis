@@ -75,7 +75,7 @@ class LongTermQuantFragment : QuantFragmentBase() {
     // ── buildUI ──
 
     override fun buildUI() {
-        addTitleRow(getString(com.chin.stockanalysis.R.string.title_long_system))
+        addTitleRow("长线投资，持仓6月-1年+")
         rootLayout.addView(createExecLogPanel())
         rootLayout.addView(createButtonRow())
         addSeparator()

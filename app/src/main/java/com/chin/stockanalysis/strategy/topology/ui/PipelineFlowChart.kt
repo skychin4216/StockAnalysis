@@ -96,7 +96,12 @@ object PipelineFlowChart {
         false
     }
 
-    /** 打开某页面的链路：单段直接展示，多段（三态/A~E 相）先让用户选。 */
+    /**
+     * 打开某页面的链路：直接在一页展示完整 pipeline 数据流。
+     * 2026-11-11 用户口径：不再弹「选择链路」让用户选段（四相引入的多段弹窗），
+     * 而是把多段（四相 A~E 相 / 三态）按 DAG 拓扑顺序合并到同一页展示。
+     * 单段直接展示；多段合并展示。
+     */
     fun showChainPicker(
         context: Context,
         useCaseId: String,
@@ -110,17 +115,31 @@ object PipelineFlowChart {
         }
         if (steps.size == 1) {
             showFlowChart(context, useCaseId, steps[0].assetPath, onOpenEditor)
+        } else {
+            showCombinedFlowChart(context, useCaseId, steps, onOpenEditor)
+        }
+    }
+
+    /** 多段链路（四相 A~E 相）合并成一张流程图，按阶段分隔展示。 */
+    fun showCombinedFlowChart(
+        context: Context,
+        useCaseId: String,
+        steps: List<ChainStep>,
+        onOpenEditor: (() -> Unit)? = null
+    ) {
+        val dags = steps.mapNotNull { PipelineXmlParser.loadDagPipelineFromAssets(context, it.assetPath) }
+        if (dags.isEmpty()) {
+            Toast.makeText(context, "未找到 DAG Pipeline 配置", Toast.LENGTH_SHORT).show()
+            onOpenEditor?.invoke()
             return
         }
-        val labels = steps.map { it.label }.toTypedArray()
-        AlertDialog.Builder(context)
-            .setTitle("选择链路（共 " + steps.size + " 段）")
-            .setItems(labels) { _, i ->
-                showFlowChart(context, useCaseId + " · " + steps[i].label,
-                    steps[i].assetPath, onOpenEditor)
-            }
-            .setNegativeButton("取消", null)
-            .show()
+        val chartHtml = buildPipelineFlowHtml(dags, useCaseId, steps)
+        val textHtml = buildPipelineFlowText(dags, useCaseId, steps)
+        presentFlow(
+            context,
+            useCaseId.uppercase() + " 完整流程（${steps.size} 段合并）",
+            chartHtml, textHtml, onOpenEditor
+        )
     }
 
     /**
@@ -146,8 +165,17 @@ object PipelineFlowChart {
         }
         val chartHtml = buildPipelineFlowHtml(dag, useCaseId)
         val textHtml = buildPipelineFlowText(dag, useCaseId)
+        presentFlow(context, "${useCaseId.uppercase()} 完整流程", chartHtml, textHtml, onOpenEditor)
+    }
 
-        // Tab1：流程图（WebView）
+    /** 把流程图/文字版 HTML 渲染进一个带「流程图/选股思路」双 Tab 的弹窗（单段与合并展示共用）。 */
+    private fun presentFlow(
+        context: Context,
+        title: String,
+        chartHtml: String,
+        textHtml: String,
+        onOpenEditor: (() -> Unit)? = null
+    ) {
         val chartView = WebView(context).apply {
             setBackgroundColor(0xFF1A1D29.toInt())
             settings.javaScriptEnabled = true
@@ -157,7 +185,6 @@ object PipelineFlowChart {
                 (context.resources.displayMetrics.heightPixels * 0.72f).toInt()
             )
         }
-        // Tab2：文字版选股思路（与流程图同源，改 DAG 即同步）
         val textView = WebView(context).apply {
             setBackgroundColor(0xFF1A1D29.toInt())
             settings.javaScriptEnabled = true
@@ -195,7 +222,7 @@ object PipelineFlowChart {
         }
 
         val builder = AlertDialog.Builder(context)
-            .setTitle("📊 ${useCaseId.uppercase()} 完整流程")
+            .setTitle("📊 $title")
             .setView(container)
             .setNegativeButton("关闭", null)
         if (onOpenEditor != null) {
@@ -378,4 +405,41 @@ object PipelineFlowChart {
     private fun escapeHtml(s: String): String = s
         .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         .replace("\"", "&quot;").replace("'", "&#39;")
+
+    /** 抽取 HTML 的 <style> 与 <body> 内部内容，供多段链路拼接。 */
+    private fun extractStyleBody(html: String): Pair<String, String> {
+        val style = html.substringAfter("<style>").substringBefore("</style>")
+        val body = html.substringAfter("<body>").substringBefore("</body>")
+        return style to body
+    }
+
+    /** 多段链路（四相 A~E 相）合并成一张流程图：每段各取 DAG 分层 HTML，按阶段分隔拼接。 */
+    fun buildPipelineFlowHtml(
+        dags: List<DagPipeline>, useCaseId: String, steps: List<ChainStep>
+    ): String {
+        val parts = ArrayList<String>()
+        var css = ""
+        dags.forEachIndexed { i, dag ->
+            val (c, b) = extractStyleBody(buildPipelineFlowHtml(dag, useCaseId))
+            if (i == 0) css = c + ".stage-sep{text-align:center;color:#FFD54F;font-size:13px;font-weight:700;margin:14px 0 6px;}"
+            parts.add("<div class=\"stage-sep\">── ${escapeHtml(steps[i].label)} ──</div>$b")
+        }
+        return "<!DOCTYPE html><html><head><meta charset=\"UTF-8\">$css</head><body>" +
+                parts.joinToString("") + "</body></html>"
+    }
+
+    /** 多段链路合并文字版。 */
+    fun buildPipelineFlowText(
+        dags: List<DagPipeline>, useCaseId: String, steps: List<ChainStep>
+    ): String {
+        val parts = ArrayList<String>()
+        var css = ""
+        dags.forEachIndexed { i, dag ->
+            val (c, b) = extractStyleBody(buildPipelineFlowText(dag, useCaseId))
+            if (i == 0) css = c + ".stage-sep{color:#FFD54F;font-size:13px;font-weight:700;margin:14px 0 6px;}"
+            parts.add("<div class=\"stage-sep\">── ${escapeHtml(steps[i].label)} ──</div>$b")
+        }
+        return "<!DOCTYPE html><html><head><meta charset=\"UTF-8\">$css</head><body>" +
+                parts.joinToString("") + "</body></html>"
+    }
 }

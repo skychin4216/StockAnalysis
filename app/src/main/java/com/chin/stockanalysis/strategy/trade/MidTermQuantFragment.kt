@@ -63,7 +63,7 @@ class MidTermQuantFragment : QuantFragmentBase() {
     }
 
     override fun buildUI() {
-        addTitleRow(getString(com.chin.stockanalysis.R.string.title_mid_system), textSize = 18f)
+        addTitleRow("中线投资，持仓1-6个月")
         rootLayout.addView(createExecLogPanel())
         rootLayout.addView(createButtonRow())
         addSeparator()

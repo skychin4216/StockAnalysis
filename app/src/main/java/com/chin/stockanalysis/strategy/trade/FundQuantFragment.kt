@@ -45,7 +45,7 @@ class FundQuantFragment : QuantFragmentBase() {
 
     // ── buildUI：与短线/中线/长线 完全一致的共享构件 ──
     override fun buildUI() {
-        addTitleRow("📊 基金量化选股", textSize = 16f)
+        addTitleRow("ETF投资")
         rootLayout.addView(createButtonRow())
         rootLayout.addView(createExecLogPanel())
         addSeparator()
@@ -85,6 +85,6 @@ class FundQuantFragment : QuantFragmentBase() {
 
     /** 供外部调用的自动触发 Pipeline */
     override fun autoRunPipeline(saveAsAiOnly: Boolean) {
-        if (buildBtn.isEnabled) onBuildClick(saveAsAiOnly)
+        if (buildBtnReady()) onBuildClick(saveAsAiOnly)
     }
 }

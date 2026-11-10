@@ -125,6 +125,10 @@ abstract class QuantFragmentBase : Fragment() {
     /** 建仓按钮 */
     protected lateinit var buildBtn: Button
 
+    /** 子类判断建仓按钮是否可用：`::lateinit.isInitialized` 的 backing field 在子类不可直接访问。
+     *  2026-11-10 供 ShortTermQuantFragment / FundQuantFragment 覆写 autoRunPipeline 使用。 */
+    protected fun buildBtnReady(): Boolean = ::buildBtn.isInitialized && buildBtn.isEnabled
+
     /** 清除按钮 */
     protected lateinit var clearBtn: Button
 
@@ -280,6 +284,20 @@ abstract class QuantFragmentBase : Fragment() {
             val pnlColor = if (totalPnl >= 0) "#D32F2F" else "#2E7D32"
             val pnlStr = "${if (totalPnl >= 0) "+" else ""}¥${"%.0f".format(totalPnl)} (${"%.2f".format(totalPnlPct)}%)"
 
+            // ── 盈亏比（2026-11-09 用户需求④：盈利单均额 / |亏损单均额|；无亏损单=∞）──
+            val pnls = orders.map { o ->
+                val lastPrice = priceMap[o.stockCode]?.get(lastDate) ?: o.buyPrice
+                (lastPrice - o.buyPrice) * o.quantity
+            }
+            val wins = pnls.filter { it > 0 }
+            val losses = pnls.filter { it < 0 }
+            val plRatioStr = when {
+                orders.isEmpty() -> "--"
+                losses.isEmpty() && wins.isEmpty() -> "--"
+                losses.isEmpty() -> "∞"
+                else -> "%.2f".format(wins.sum() / wins.size / (-losses.sum() / losses.size))
+            }
+
             // ── 标题行 ──
             val titleRow = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -296,12 +314,12 @@ abstract class QuantFragmentBase : Fragment() {
                 text = "总持仓 ${orders.size} 只"; textSize = 10f
                 setTextColor(Color.parseColor("#666666")); setPadding(0, 0, 6, 0)
             })
-            if (showClear) {
-                titleRow.addView(TextView(ctx).apply {
-                    text = "清空"; textSize = 10f; setTextColor(Color.parseColor("#C62828"))
-                    setPadding(0, 0, 6, 0); isClickable = true; setOnClickListener { clearAction() }
-                })
-            }
+            // 2026-11-09 用户口径：删「清空」控件（clearAction 参数保留兼容旧调用，不再渲染）
+            titleRow.addView(TextView(ctx).apply {
+                text = "盈亏比 $plRatioStr"; textSize = 10f
+                setTextColor(Color.parseColor("#E65100")); setPadding(0, 0, 6, 0)
+                setTypeface(null, Typeface.BOLD)
+            })
             titleRow.addView(TextView(ctx).apply {
                 text = "总盈亏 $pnlStr"; textSize = 10f
                 setTextColor(Color.parseColor(pnlColor)); setPadding(0, 0, 4, 0)
@@ -720,18 +738,21 @@ abstract class QuantFragmentBase : Fragment() {
             setPadding(4, 1, 4, 1)
         }
 
-        // ── 1. 📈建仓（2汉字=4单位，权重4） ──
+        // ── 1. 📈选股（2026-11-11 用户口径：选股模块不再需要独立「选股」按钮，
+        //    选股由下拉刷新 / 顶部「⟳ 刷新」触发（createContentScrollArea 已接 DAG）。
+        //    保留 buildBtn 初始化（工作台 runParallelBuild / autoRunPipeline 依赖 isInitialized 守卫），
+        //    但不挂入布局，避免误导用户还有「建仓/选股」入口。）──
         buildBtn = Button(requireContext()).apply {
-            text = getString(com.chin.stockanalysis.R.string.btn_build_position)
+            text = "选股"
             textSize = 10f
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#E65100"))
             setPadding(4, 1, 4, 1)
             setMinWidth(0); setMinimumWidth(0)
             layoutParams = LinearLayout.LayoutParams(0, dpToPx(22), 4.0f).apply { marginEnd = 1 }
-            setOnClickListener { onBuildClick() }
+            setOnClickListener { onBuildClick(true) }
         }
-        row.addView(buildBtn)
+        // row.addView(buildBtn)  // 2026-11-11：选股钮移出布局，改由下拉/刷新触发选股
 
         // ── 2. 🔀Pipeline（8英文=8单位，视觉偏长故降至5） ──
         val pipelineBtn = Button(requireContext()).apply {
@@ -757,7 +778,9 @@ abstract class QuantFragmentBase : Fragment() {
             layoutParams = LinearLayout.LayoutParams(0, dpToPx(22), 5.0f).apply { marginEnd = 1 }
             setOnClickListener { showTradeEvaluationMenu(it) }
         }
-        row.addView(tTradeBtn)
+        // 2026-11-11 用户口径：移除选股模块里的「买卖评估」（属于持仓页职责），
+        // 不再加入周期页按钮行（变量仍赋值，仅不挂入布局，避免 lateinit 未初始化）。
+        // row.addView(tTradeBtn)
 
         // ── 4. 📦持仓（2汉字=4单位，权重4） ──
         val holdingBtn = Button(requireContext()).apply {
@@ -770,7 +793,8 @@ abstract class QuantFragmentBase : Fragment() {
             layoutParams = LinearLayout.LayoutParams(0, dpToPx(22), 4.0f).apply { marginEnd = 1 }
             setOnClickListener { showHoldingMenu() }
         }
-        row.addView(holdingBtn)
+        // 2026-11-11 用户口径：移除选股模块里的「持仓」展示（与持仓页重复），不再挂入布局。
+        // row.addView(holdingBtn)
 
         // ── 5. 📊报告（2汉字=4单位，权重4） ──
         val reportBtn = Button(requireContext()).apply {
@@ -797,7 +821,9 @@ abstract class QuantFragmentBase : Fragment() {
         // UninitializedPropertyAccessException，持仓→账户曾因此在 onCreateView 崩溃）。
         // 某些子类（如账户概览页）不建大按钮行 → 这里必须用 isInitialized 保护。
         if (::buildBtn.isInitialized) {
-            buildBtn.text = getString(com.chin.stockanalysis.R.string.btn_build_position)
+            // 2026-11-11 用户口径：选股模块只跑 pipeline + 报告（点击恒 saveAsAiOnly=true），
+            // 文案统一为「选股」，不再出现「建仓」语义。
+            buildBtn.text = "选股"
         }
     }
 
@@ -1359,17 +1385,52 @@ abstract class QuantFragmentBase : Fragment() {
         return Triple(row, datePicker, mainBoardSwitch)
     }
 
-    /** 创建持仓显示区（ScrollView + positionContainer） */
-    protected fun createContentScrollArea(): ScrollView {
+    /** 下拉刷新指示器（2026-11-09 用户需求③：股池各周期页统一 SwipeRefresh） */
+    protected var swipeRefresh: androidx.swiperefreshlayout.widget.SwipeRefreshLayout? = null
+
+    /**
+     * 创建持仓显示区（SwipeRefresh + ScrollView + positionContainer）。
+     * 2026-11-11 用户需求①：下拉 = 真正跑一次选股 DAG（与顶部「⟳ 刷新」同一条路径），
+     * 而不是只重画持仓。切换页签本身绝不触发选股。
+     */
+    protected fun createContentScrollArea(): android.view.View {
         positionContainer = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL; setPadding(8, 4, 8, 4)
         }
-        return ScrollView(requireContext()).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        val sv = ScrollView(requireContext()).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = true
             addView(positionContainer)
         }
+        val sr = androidx.swiperefreshlayout.widget.SwipeRefreshLayout(requireContext()).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+            addView(sv, ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            setOnRefreshListener {
+                // 下拉优先交给工作台统一调度四个周期；不在工作台内（如独立页）才退回刷持仓
+                val handled = runCatching {
+                    (parentFragment as? QuantWorkbenchFragment)?.onPullRefreshFromTab() ?: false
+                }.getOrElse {
+                    android.util.Log.w("QuantFragmentBase", "下拉刷新失败: ${it.message}")
+                    false
+                }
+                if (!handled) {
+                    runCatching { refreshPositions() }
+                        .onFailure { android.util.Log.w("QuantFragmentBase", "下拉刷新失败: ${it.message}") }
+                    postDelayed({ isRefreshing = false }, 1500)
+                } else {
+                    // DAG 正常完成由工作台 finishPullRefresh() 主动收起；异常时 20s 强制兜底
+                    postDelayed({ isRefreshing = false }, 20_000)
+                }
+            }
+        }
+        swipeRefresh = sr
+        return sr
+    }
+
+    /** 供工作台在选股 DAG 结束后收起本页下拉指示器（protected 字段跨类不可见，故开方法）。 */
+    fun finishPullRefresh() {
+        runCatching { swipeRefresh?.isRefreshing = false }
     }
 
     /** 添加分隔线 */
@@ -5775,7 +5836,7 @@ abstract class QuantFragmentBase : Fragment() {
             return
         }
         val header = PickSignalReview.HEADER
-        val widths = intArrayOf(62, 50, 68, 52, 52, 50, 82)
+        val widths = intArrayOf(78, 56, 68, 52, 52, 50, 82)
         val t = QuantUiKit.table(ctx, QuantUiKit.LIGHT, header, widths, positionContainer)
         for (r in rows) {
             t.addView(

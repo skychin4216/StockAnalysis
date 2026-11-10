@@ -70,7 +70,7 @@ class ShortTermQuantFragment : QuantFragmentBase() {
     // ── buildUI ──
 
     override fun buildUI() {
-        addTitleRow(getString(com.chin.stockanalysis.R.string.title_short_system), textSize = 16f)
+        addTitleRow("题材投资，持仓1个月")
         rootLayout.addView(createButtonRow())
         rootLayout.addView(createExecLogPanel())
         addSeparator()
@@ -93,6 +93,8 @@ class ShortTermQuantFragment : QuantFragmentBase() {
 
     /** 供外部调用的自动触发 Pipeline */
     override fun autoRunPipeline(saveAsAiOnly: Boolean) {
-        if (buildBtn.isEnabled) onBuildClick(saveAsAiOnly)
+        // 基类 lateinit buildBtn 在 Fragment view 尚未创建时访问会抛
+        // UninitializedPropertyAccessException（见 QuantFragmentBase.autoRunPipeline 同款守卫）。
+        if (buildBtnReady()) onBuildClick(saveAsAiOnly)
     }
 }
