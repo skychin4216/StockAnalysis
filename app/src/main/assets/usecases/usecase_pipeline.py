@@ -3200,6 +3200,131 @@ def _smart_money_filter(ctx, node, inputs):
     return scored
 
 
+# ──────────────────────────────────────────────────────────────────────────
+# leader_concept_boost：短线「优先龙头/行业/概念」加分（2026-11-11）
+#   设计：短线选股优先从 龙头(板块内动量最强)/行业(热门板块成员)/概念(热门板块) 选股，
+#         选不到（带标签票未过上游质量闸）时自然回落全量「备选池」（DAG 本就扫全量）。
+#   实现：对上游 (cid, score) 列表命中风口标签者 +bonus 后重排，交 n_ai 裁切。
+#   中长线不接本节点 → 保持全量广选（即「优先备选池」，不偏向动量热点）。
+#   标签来源：① ctx.cache 内 20 日动量（无未来函数，可历史回测）；
+#            ② 可选 data/_dragon_head.json true_dragon（useFileEnrich=true，生产日更增强）。
+#   开关：enabled(默认 on) / env LEADER_CONCEPT_BONUS=off（回测 A/B）/ bonus / topSectors /
+#        leaderPerSector / minSectorMom / useFileEnrich。
+# ──────────────────────────────────────────────────────────────────────────
+def _leader_concept_tags(ctx, node):
+    """返回风口标签集合（归一化到 sh/sz/bj 前缀）。"""
+    cfg = dict(node.config or {})
+    top_sectors = int(cfg.get("topSectors", 8) or 8)
+    leader_per = int(cfg.get("leaderPerSector", 3) or 3)
+    min_sector_mom = float(cfg.get("minSectorMom", 0.0) or 0.0)
+    cache = getattr(ctx, "cache", None) or {}
+    if not cache:
+        return set()
+    try:
+        from _industry_map import build_industry
+        IND = build_industry() or {}
+    except Exception:  # noqa: BLE001
+        IND = {}
+    # 每只票 20 日动量（取切片后最后 21 根，历史回测即 as-of 动量，无未来函数）
+    mom = {}
+    for code, ent in cache.items():
+        snaps = (ent.get("snaps") or []) if isinstance(ent, dict) else []
+        if len(snaps) < 21:
+            continue
+        try:
+            c0 = float(snaps[-21]["close"]); c1 = float(snaps[-1]["close"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not c0 or not c1:
+            continue
+        mom[code] = c1 / c0 - 1.0
+    if not mom:
+        return set()
+    # 按行业聚合板块动量（中位）。IND 用裸6位键，cache 键为 sh/sz/bj 前缀 → 取后6位匹配
+    sec_mom = {}
+    for code, m in mom.items():
+        ind = IND.get(code[-6:], "")
+        if ind:
+            sec_mom.setdefault(ind, []).append(m)
+    hot = []
+    for ind, ms in sec_mom.items():
+        med = sorted(ms)[len(ms) // 2]
+        if med > min_sector_mom:
+            hot.append((med, ind))
+    hot.sort(reverse=True)
+    hot_sectors = [ind for _, ind in hot[:top_sectors]]
+    tags = set()
+    for ind in hot_sectors:
+        members = [c for c, m in mom.items() if IND.get(c[-6:], "") == ind]
+        tags.update(members)                      # 行业/概念：板块全部成员
+        members.sort(key=lambda c: -mom[c])
+        tags.update(members[:leader_per])         # 龙头：板块内动量 top-N
+    # 可选文件增强（生产日更；回测关闭避免未来函数）
+    if str(cfg.get("useFileEnrich", "false")).lower() in ("1", "true", "yes", "on"):
+        try:
+            p = os.path.join(os.getcwd(), "data", "_dragon_head.json")
+            if os.path.exists(p):
+                dh = json.load(open(p, encoding="utf-8")) or {}
+                for row in (dh.get("true_dragon") or []):
+                    c = row.get("code") or row.get("secid")
+                    if c:
+                        tags.add(_sb_norm_code(c))
+        except Exception:  # noqa: BLE001
+            pass
+    return tags
+
+
+@register("leader_concept_boost")
+def _leader_concept_boost(ctx, node, inputs):
+    """短线「优先龙头/行业/概念」选股。
+
+    mode=priority（默认，对应需求「优先…选不到再去备选池」）：
+      在已通过上游质量闸的候选里，先取命中风口标签者（按分数），
+      不足 cap 只时再用未标签（备选池）票补齐 → 实现「优先+回退」。
+    mode=bonus：命中风口标签候选 +bonus 后整体重排（软加权）。
+    中长线不接本节点 → 保持全量广选（优先备选池）。
+    """
+    cfg = dict(node.config or {})
+    enabled = str(cfg.get("enabled", "on")).lower() in ("1", "true", "yes", "on")
+    if os.environ.get("LEADER_CONCEPT_BONUS", "on").lower() == "off":
+        enabled = False
+    src = cfg.get("sourceNode") or "n_d5gate"
+    scored = ctx.get(src) or []
+    if not scored and isinstance(inputs, list):
+        scored = inputs
+    if not enabled:
+        ctx.stage(node.id, scored)
+        return scored
+    mode = str(cfg.get("mode", "priority")).lower()
+    cap = int(cfg.get("cap", 5) or 5)
+    bonus = float(cfg.get("bonus", 8) or 8)
+    tags = _leader_concept_tags(ctx, node)
+    items = []
+    for item in scored:
+        if isinstance(item, (list, tuple)) and len(item) >= 2:
+            cid, sc = item[0], item[1]
+        elif isinstance(item, dict):
+            cid = item.get("code") or item.get("secid")
+            sc = item.get("score", 0.0)
+        else:
+            continue
+        try:
+            items.append((cid, float(sc or 0.0)))
+        except (TypeError, ValueError):
+            items.append((cid, 0.0))
+    if mode == "bonus":
+        out = sorted(((c, s + (bonus if _sb_norm_code(c) in tags else 0.0))
+                      for c, s in items), key=lambda x: -x[1])
+    else:  # priority 两阶段优先
+        tagged = sorted(((c, s) for c, s in items if _sb_norm_code(c) in tags),
+                        key=lambda x: -x[1])
+        untagged = sorted(((c, s) for c, s in items if _sb_norm_code(c) not in tags),
+                          key=lambda x: -x[1])
+        out = (tagged + untagged)[:cap]
+    ctx.stage(node.id, out)
+    return out
+
+
 @register("ai_predict")
 def _ai_predict(ctx, node, inputs):
     """AI 精选（回测近似，与 APK AIPredictNode 同语义）：
@@ -4259,7 +4384,8 @@ def _generate_orders(ctx, node, inputs):
     # 2026-11-07 选股质量闸门（样本外正向规则落地，用户授权「有正向立即落盘」）。
     #   low_pe: train alpha +2.60% / valid +2.87%、合格率 65.5%（docs §51.2）。
     #   只乘系数改排序、不删票；PE 缺失不罚。开关在 data/_pick_quality_gate.json，
-    #   env QUALITY_GATE=off/report/coef 可覆盖。APK 不读本模块（PC 唯一主算）。
+    #   env QUALITY_GATE=off/report/coef 可覆盖。当前只挂 PC 主算钩子（§3.2：PC 主算优先）；
+    #   APK 本地兜底尚未镜像该系数闸门（历史遗留，非「APK 不该算」）。
     try:
         import _quality_gate as _qg
         _scored_q, _q_report = _qg.apply_quality_coef(scored, cache)

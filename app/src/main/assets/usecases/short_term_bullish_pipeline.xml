@@ -157,7 +157,26 @@
         <param name="penalty" value="0" />
       </config>
     </Node>
-<Node id="n_ai" name="AI精选" module="ai_predict" />
+    <!-- 短线「优先龙头/行业/概念」加分（2026-11-11）：命中风口标签候选 +bonus 后重排，
+         选不到则自然回落全量备选池；中长线不接本节点 = 优先备选池（不偏动量热点）。 -->
+    <Node id="n_lc_boost" name="龙头/行业/概念加分" module="leader_concept_boost">
+      <config>
+        <param name="sourceNode" value="n_d5gate" />
+        <param name="enabled" value="true" />
+        <param name="mode" value="priority" />
+        <param name="cap" value="5" />
+        <param name="bonus" value="8" />
+        <param name="topSectors" value="8" />
+        <param name="leaderPerSector" value="3" />
+        <param name="minSectorMom" value="0.0" />
+        <param name="useFileEnrich" value="false" />
+      </config>
+    </Node>
+    <Node id="n_ai" name="AI精选" module="ai_predict">
+      <config>
+        <param name="sourceNode" value="n_lc_boost" />
+      </config>
+    </Node>
     <Node id="n_smart" name="主力资金过滤" module="smart_money_filter">
       <config>
         <param name="minScore" value="55" />
@@ -452,11 +471,17 @@
     <Link>
       <SourceNodeId>n_d5gate</SourceNodeId>
       <SourcePortId>0</SourcePortId>
-      <TargetNodeId>n_ai</TargetNodeId>
+      <TargetNodeId>n_lc_boost</TargetNodeId>
       <TargetPortId>0</TargetPortId>
     </Link>
 
     <!-- Layer 6 → 7: AI精选 → 买入订单生成 -->
+    <Link>
+      <SourceNodeId>n_lc_boost</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_ai</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
     <Link>
       <SourceNodeId>n_ai</SourceNodeId>
       <SourcePortId>0</SourcePortId>
