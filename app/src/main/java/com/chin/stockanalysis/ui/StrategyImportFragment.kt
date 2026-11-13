@@ -1720,7 +1720,7 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
         }
         // ③ 入选价 → D+1~D+5 收盘价（2026-10-31 用户需求：巡诊要看到「入选后逐日价格」，
         //    不只看最高/最低/回撤。全部由本机 daily_snapshot 补算，不依赖 PC 包字段。）
-        subTitle("③ 成本 → D+1~D+5 走势（本机日线补算）")
+        subTitle("③ 成本 → D+1~D+10 走势（本机日线补算 · 近10个交易日价格）")
         // 2026-11-08 用户口径：5 个数字列压成 1 列迷你走势图（沿用信号巡诊的思路）。
         // 2026-11-09 用户口径：同一只票（跨 PC/APK 源）只显示一行，保留最近一次入选，
         //   名称后加 (N) 标注入选次数（如「光迅科技(2)」= 入选过 2 次）。
@@ -1739,7 +1739,7 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             val stamp = asof.take(10) + if (tm.isNotBlank()) " " + tm else ""
             trackCands.add(TrackCand(
                 r.optString("name", "?"), code.takeLast(6), "PC", stamp, entry,
-                dNHighs(code, asof, 5), dNCloses(code, asof, 5), tOrd++
+                dNHighs(code, asof, 10), dNCloses(code, asof, 10), tOrd++
             ))
         }
         val apkAi = withContext(Dispatchers.IO) {
@@ -1753,8 +1753,8 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             trackCands.add(TrackCand(
                 a.stockName.take(6), a.stockCode.takeLast(6),
                 if (a.source.startsWith("auto_")) "自动" else "精选", stamp, a.buyPrice,
-                dNHighs(a.stockCode, a.selectedDate, 5),
-                dNCloses(a.stockCode, a.selectedDate, 5), tOrd++
+                dNHighs(a.stockCode, a.selectedDate, 10),
+                dNCloses(a.stockCode, a.selectedDate, 10), tOrd++
             ))
         }
         val trackRows = mutableListOf<List<String>>()
@@ -1782,11 +1782,11 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             val sRows = sortedIdx.map { trackRows[it] }
             val sCharts = sortedIdx.map { trackCharts[it] }
             statsContainer.addView(statsTrendTable(
-                listOf("名称", "代码", "源", "入选日时", "成本", "走势 D+1~D+5"),
-                sRows, listOf(110, 68, 52, 124, 64, 168), sCharts
+                listOf("名称", "代码", "源", "入选日时", "成本", "走势 D+1~D+10"),
+                sRows, listOf(110, 68, 52, 124, 64, 220), sCharts
             ))
             line("   · 黑色横线=入选价；当日最高价高于入选价画红柱、低于画绿柱；白点=当日收盘。点走势图看精确值。")
-            line("   · 同一只票多次入选只显示最近一次，名称后 (N)=入选次数；与 ①APK精选 的区别：① 是【当前持仓视角的盈亏】；③ 是【逐票入场后 5 天轨迹】。")
+            line("   · 同一只票多次入选只显示最近一次，名称后 (N)=入选次数；与 ①APK精选 的区别：① 是【当前持仓视角的盈亏】；③ 是【逐票入场后 10 个交易日价格轨迹】。")
         }
         // 六、信号类型对照（2026-10-31 用户口径：抄底/ETF低吸/埋伏/高息/因子Top 的前向表现）
         //  数据源 = PC `smalltools/_signal_ledger.py` 统计结果（workbench_stats.signal_types）；
