@@ -130,8 +130,12 @@ private data class FactorPack(
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(if (embedded) Color.TRANSPARENT else Color.parseColor(p.bg))
+            // 2026-11-13 修（3b「因子打分没有数据」）：内嵌详情页时高度必须 WRAP。
+            // 原来固定 MATCH_PARENT，放进 ScrollView 内的 WRAP FrameLayout 会被测量成 0 高 →
+            // 卡片只剩标题、正文一片空白（apk-ui-style §7 同类坑）。standalone 页仍用 MATCH。
             layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                if (embedded) ViewGroup.LayoutParams.WRAP_CONTENT else ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
         rootScroll = ScrollView(ctx).apply { isFillViewport = false }
@@ -150,7 +154,8 @@ private data class FactorPack(
         root.addView(QuantUiKit.swipeWrap(requireContext(), rootScroll, onRefresh = {
             if (mode == 1) { uniCache = null; scanUniverse() } else calc()
         }), LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            if (embedded) LinearLayout.LayoutParams.WRAP_CONTENT else LinearLayout.LayoutParams.MATCH_PARENT
         ))
 
         codeEdt = com.chin.stockanalysis.strategy.trade.ui.QuantUiKit

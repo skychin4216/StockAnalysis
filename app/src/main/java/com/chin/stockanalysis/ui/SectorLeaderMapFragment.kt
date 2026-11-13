@@ -28,6 +28,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
@@ -369,32 +371,54 @@ class SectorLeaderMapFragment : Fragment() {
 
     // ══════════════ 打分（IO 取数 → 主线程填表）══════════════
 
+    /** 把一条打分结果写入某行（龙头名 + 涨停数）。 */
+    private fun bindLeader(h: RowHolder, e: Entry) {
+        val top = e.rows.firstOrNull()
+        h.leaderTv.text = if (top == null) "—" else
+            "${if (top.trueDragon) "🐉" else ""}${top.name} ${"%d".format(top.score)}分"
+        h.leaderTv.setTextColor(
+            Color.parseColor(
+                when {
+                    top == null -> C_SUB
+                    top.trueDragon -> "#C62828"
+                    top.score >= 7 -> "#E65100"
+                    else -> "#455A64"
+                }
+            )
+        )
+        h.luTv.text = e.luCnt.toString()
+        h.luTv.setTextColor(Color.parseColor(if (e.luCnt >= 3) C_UP else C_SUB))
+    }
+
+    /**
+     * 2026-11-13 优化（用户反馈「龙头页要加载很久」）：
+     *  - 其他页签（ETF/抄底）读本地缓存 JSON 一次性渲染所以快；龙头每个板块都要**网络取成分再打分**，
+     *    原来 `for` 串行等待 → 12 个板块逐个 1~2s 累加，整页要几十秒才填满。
+     *  - 改为：① 先用内存里上一次的分数**秒回填**（stale-while-revalidate，重进页面立刻有内容）；
+     *          ② 再以信号量限 4 并发地并行打分，**算好一个显示一个**，整体耗时降到约 1/4。
+     */
     private fun fillScores(sectors: List<EastMoneyHotSectorSource.HotSector>) {
+        // ① 秒回填：内存里已有（可能上一次的）分数先铺上，避免一片「…」
+        for (s in sectors) {
+            val e = cache[s.code] ?: continue
+            rows[s.code]?.let { bindLeader(it, e) }
+        }
+        // ② 并行刷新（限 4 并发，避免打爆东财），每个算完立即回填
         fillJob?.cancel()
         fillJob = viewLifecycleOwner.lifecycleScope.launch {
             val appCtx = requireContext().applicationContext
             val db = StockDatabase.getInstance(appCtx)
-            for (s in sectors) {
-                if (!isAdded) return@launch
-                val e = ensureScored(db, s, appCtx) ?: continue
-                val h = rows[s.code] ?: continue
-                withContext(Dispatchers.Main) {
-                    if (!isAdded || !rows.containsKey(s.code)) return@withContext
-                    val top = e.rows.firstOrNull()
-                    h.leaderTv.text = if (top == null) "—" else
-                        "${if (top.trueDragon) "🐉" else ""}${top.name} ${"%d".format(top.score)}分"
-                    h.leaderTv.setTextColor(
-                        Color.parseColor(
-                            when {
-                                top == null -> C_SUB
-                                top.trueDragon -> "#C62828"
-                                top.score >= 7 -> "#E65100"
-                                else -> "#455A64"
-                            }
-                        )
-                    )
-                    h.luTv.text = e.luCnt.toString()
-                    h.luTv.setTextColor(Color.parseColor(if (e.luCnt >= 3) C_UP else C_SUB))
+            val sem = Semaphore(4)
+            coroutineScope {
+                for (s in sectors) launch {
+                    sem.withPermit {
+                        if (!isAdded) return@withPermit
+                        val e = ensureScored(db, s, appCtx) ?: return@withPermit
+                        withContext(Dispatchers.Main) {
+                            if (!isAdded) return@withContext
+                            rows[s.code]?.let { bindLeader(it, e) }
+                        }
+                    }
                 }
             }
         }

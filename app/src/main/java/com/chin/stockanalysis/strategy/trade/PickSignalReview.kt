@@ -28,10 +28,12 @@ object PickSignalReview {
         val last: Double,      // 最新收盘（窗口内最后一个交易日）
         val pct: Double,       // 至今涨跌 %
         val spark: String,     // 走势 sparkline
-        val days: Int          // 窗口内实际交易日数
+        val days: Int,         // 窗口内实际交易日数
+        // 2026-11-13 用户口径：除成本/现价外，还要看到「近 10 个交易日的具体收盘价」（升序）
+        val prices: List<Double>
     )
 
-    val HEADER = listOf("名称", "代码", "入选日", "成本", "现价", "涨跌%", "走势")
+    val HEADER = listOf("名称", "代码", "入选日", "成本", "现价", "涨跌%", "走势", "近10日价")
 
     /** 周期 → (窗口交易日数, 窗口文案) */
     fun windowOf(quantType: String): Pair<Int, String> = when (quantType) {
@@ -75,7 +77,8 @@ object PickSignalReview {
                 last = last,
                 pct = if (entry > 0) (last / entry - 1) * 100 else 0.0,
                 spark = sparkline(after.map { it.second }),
-                days = after.size
+                days = after.size,
+                prices = after.takeLast(10).map { it.second }
             )
         }
     }
@@ -85,7 +88,8 @@ object PickSignalReview {
         r.name, r.code, r.date,
         fmt(r.entry), fmt(r.last),
         String.format("%+.2f", r.pct),
-        r.spark
+        r.spark,
+        if (r.prices.isEmpty()) "—" else r.prices.joinToString(" ") { fmt(it) }
     )
 
     private fun fmt(v: Double): String =

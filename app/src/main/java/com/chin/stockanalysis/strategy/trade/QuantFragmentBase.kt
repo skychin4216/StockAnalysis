@@ -5870,7 +5870,8 @@ abstract class QuantFragmentBase : Fragment() {
             return
         }
         val header = PickSignalReview.HEADER
-        val widths = intArrayOf(78, 56, 68, 52, 52, 50, 82)
+        // 名称/代码/入选日/成本/现价/涨跌%/走势/近10日价（表格横向可滑动，末列放宽以容纳 10 个价格）
+        val widths = intArrayOf(78, 56, 68, 52, 52, 50, 82, 216)
         val t = QuantUiKit.table(ctx, QuantUiKit.LIGHT, header, widths, positionContainer)
         for (r in rows) {
             // 2026-11-13 用户口径：信号巡诊逐行点击跳股票详情页

@@ -161,17 +161,20 @@ class StockDetailFragment : Fragment() {
     private var holdBand: String? = null
     private var holdQty = 0
     private var holdCost = 0.0
+    // 3a：header「当前市值」（行情加载后回填）
+    private var lastMarketCap = 0.0
     // 2026-11-11：本地 DAG 深度分析报告（零 LLM），供 AI 综合分析注入量化上下文 / 失败兜底
     @Volatile private var localDagReport: String = ""
 
     // K 线图时间范围状态
     private var allKlineSnaps: List<DailySnapshotEntity> = emptyList()
     private var klineRangeDays = 90  // 默认显示近3月
-    // 2026-11-12：用户要求「详情页直接显示 MACD/WR/RSI6/OBV/SKDJ/BIAS/BOLL 全部图，
-    // 不跳转其它页面」。把「指标信号」提到第 1 位并作为默认（klineSubMode=0），
-    // 进页即一次渲染 K线 + 7 张信号副图；其余单图 tab 保留可切换。
-    private val klineSubTabs = listOf("指标信号", "量", "MACD", "RSI", "OBV", "BB/WR", "匹配趋势", "SAR主图")
+    // 2026-11-13 用户口径：副图「指标信号」本身已含 量/MACD/RSI6/OBV/SKDJ/BIAS/BOLL 全部信号副图，
+    // 其余单图页签属重复 → 只保留「指标信号」并默认显示。
+    private val klineSubTabs = listOf("指标信号")
     private var klineSubMode = 0  // 默认 0=指标信号（K线+7信号副图，进页即见，用户认为最重要）；1=量 2=MACD 3=RSI 4=OBV 5=BB/WR 6=匹配趋势 7=SAR主图
+    // 3c：当前 K 线可视根数（缩放后更新），决定 X 轴日期显示精度（长跨度显示「年-月」，放大显示「月-日」）
+    private var curVisibleSpan = 90
     private var lastSubChart: BarLineChartBase<*>? = null
     private var klineIsIntraday = false  // true=当日分时模式（腾讯→东财双源）
     private var minuteLoading = false
@@ -416,6 +419,8 @@ class StockDetailFragment : Fragment() {
         if (initialSector.isNotEmpty()) {
             codeSectorRow.addView(createTagChip(initialSector, "#1565C0"))
         }
+        // 3a：所属板块右侧显示「当前市值」（行情加载后回填）
+        addCapLabel(codeSectorRow)
         headerCard.addView(codeSectorRow)
 
         root.addView(headerCard)
@@ -544,7 +549,23 @@ class StockDetailFragment : Fragment() {
                 codeSectorRow.addView(createTagChip(sector, "#1565C0"))
             }
         }
+        // 3a：板块标签重建后，重新追加「当前市值」（清空时被一并移除）
+        addCapLabel(codeSectorRow)
     }
+
+    /** 3a：所属板块右侧的「当前市值」小标签（随行情数据回填）。 */
+    private fun addCapLabel(row: LinearLayout) {
+        row.addView(TextView(requireContext()).apply {
+            tag = "capTv"
+            text = capText()
+            textSize = 10f
+            setTextColor(Color.parseColor("#607D8B"))
+            setPadding((6 * resources.displayMetrics.density).toInt(), 0, 0, 0)
+        })
+    }
+
+    private fun capText(): String =
+        if (lastMarketCap > 0) "市值 ${String.format("%.0f", lastMarketCap)}亿" else "市值 —"
 
     // ── AI 分析展开区域 ──
     private var aiExpanded = false
@@ -844,7 +865,10 @@ class StockDetailFragment : Fragment() {
             valueFormatter = object : com.github.mikephil.charting.formatter.ValueFormatter() {
                 override fun getFormattedValue(value: Float): String {
                     val idx = value.toInt()
-                    return if (idx in snaps.indices) snaps[idx].date.takeLast(5) else ""
+                    if (idx !in snaps.indices) return ""
+                    val full = snaps[idx].date            // yyyy-MM-dd
+                    // 3c：跨度大→「年-月」(带年份防混淆)；放大后→「月-日」(更细)
+                    return if (curVisibleSpan >= 180) full.substring(2, 7) else full.takeLast(5)
                 }
             }
         }
@@ -947,6 +971,7 @@ class StockDetailFragment : Fragment() {
         val low = chart.lowestVisibleX
         val high = chart.highestVisibleX
         val visible = ((high - low + 1f).coerceIn(1f, snaps.size.toFloat())).toInt()
+        curVisibleSpan = visible  // 3c：供 X 轴日期 formatter 决定「年-月 / 月-日」
         val step = when {
             visible >= 90 -> 22   // 3月/6月/1年/全部：约一月一根（90根≈4个、250根≈11个刻度）
             visible >= 45 -> 10
@@ -1001,6 +1026,10 @@ class StockDetailFragment : Fragment() {
     // 2026-11-11：子页签（量/MACD/RSI/OBV/BB·WR/指标信号/匹配趋势/SAR主图 共 8 个）包进横向滚动，
     // 避免一行放不下导致「指标信号」「匹配趋势」被挤出屏幕看不到。
     private fun buildSubToolRow(): View {
+        // 2026-11-13：只保留「指标信号」一个页签时，切换条无意义 → 用零高占位代替（不显示「← 横滑看全 →」）
+        if (klineSubTabs.size <= 1) {
+            return View(requireContext()).apply { layoutParams = LayoutParams(0, 0) }
+        }
         val row = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1908,6 +1937,10 @@ class StockDetailFragment : Fragment() {
         }
         klineContentContainer.addView(chart)
 
+        // ── 3d（2026-11-13 用户口径）：K线形态 / 匹配图谱 从「副图下方」上移到
+        //    「K线走势」与「副图」之间 ──
+        if (klineTabIndex == 0) appendTrendMatchPanel()
+
         // ── 指标副图切换行 + 副图（量/MACD/RSI/OBV；SAR 为叠加主图） ──
         klineContentContainer.addView(buildSubToolRow())
         klineContentContainer.addView(buildIndicatorPane(displaySnaps))
@@ -1928,9 +1961,6 @@ class StockDetailFragment : Fragment() {
             setLineSpacing(2f, 1f)
             setPadding(0, 2, 0, 8)
         })
-
-        // ── 匹配趋势区：任何入口进详情都检测，有匹配形态则在 K 线下方展示 ──
-        if (klineTabIndex == 0) appendTrendMatchPanel()
 
         // 确保容器重新布局
         klineContentContainer.requestLayout()
@@ -2771,6 +2801,11 @@ class StockDetailFragment : Fragment() {
 
     /** 实时行情数据卡片 */
     private fun buildRealtimeSection(data: EastMoneyHotSectorSource.LeaderStock) {
+        // 3a：行情到货后回填 header「当前市值」
+        if (data.marketCap > 0) {
+            lastMarketCap = data.marketCap
+            root.findViewWithTag<TextView>("capTv")?.text = capText()
+        }
         val card = createSectionCard()
         card.addView(createSectionTitle("📊 实时行情"))
 
