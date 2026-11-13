@@ -168,6 +168,9 @@ class StockDetailFragment : Fragment() {
     private var holdParam: String? = null
     // 2026-11-13：实时价（行情到货后记录；本仓分析算浮盈 / 自取兜底用）
     private var lastPrice = 0.0
+    // 2026-11-14：智能体决策矩阵用的估值（行情/因子回填；0=未取到）
+    private var lastPe = 0.0
+    private var lastPb = 0.0
     // 3a：header「当前市值」（行情加载后回填）
     private var lastMarketCap = 0.0
     // 2026-11-11：本地 DAG 深度分析报告（零 LLM），供 AI 综合分析注入量化上下文 / 失败兜底
@@ -3150,6 +3153,67 @@ class StockDetailFragment : Fragment() {
             appendLine("不要臆造行情数字，也不要把本地打分改写成相反的结论。")
         }
         
+        // 2026-11-14 用户澄清：这里说的「智能体」= AI 对话框用的 agent/v2 决策体系
+        //（仓位水阀 + 利润质量 + V2 决策矩阵），本地确定性计算、零 LLM、不依赖网络。
+        val agentLabel = TextView(ctx).apply {
+            text = "⏳ 智能体决策计算中…"
+            textSize = 11f
+            setTextColor(Color.parseColor("#37474F"))
+            setLineSpacing(4f, 1.2f)
+            setPadding(4, 4, 4, 10)
+            tag = "v2Agent"
+        }
+        aiQuickHost.addView(agentLabel)
+        lifecycleScope.launch(Dispatchers.IO) {
+            val txt = runCatching {
+                val q = com.chin.stockanalysis.agent.v2.ProfitQualityAnalyzer.analyze(stockCode)
+                // 大盘三态（本地日线，口径同 PhaseAlgo.state3）
+                val bars = StockDatabase.getInstance(requireContext().applicationContext)
+                    .dailySnapshotDao().getByCode("sh000001", 90).sortedBy { it.date }
+                    .map {
+                        com.chin.stockanalysis.strategy.topology.nodes.PhaseAlgo.Bar(
+                            date = it.date, open = it.open.toDouble(), high = it.high.toDouble(),
+                            low = it.low.toDouble(), close = it.close.toDouble(),
+                            volume = it.volume.toDouble(), turnover = 0.0, marketCap = 0.0
+                        )
+                    }
+                val st3 = if (bars.size >= 25)
+                    com.chin.stockanalysis.strategy.topology.nodes.PhaseAlgo.state3(bars).label else "中线"
+                val dir = when (st3) {
+                    "强势" -> "BULLISH"
+                    "跌透" -> "BEARISH"
+                    else -> "OSCILLATION"
+                }
+                val capPct = when (dir) {
+                    "BULLISH" -> 90
+                    "BEARISH" -> 20
+                    else -> 50
+                }
+                val pe = if (lastPe > 0) lastPe else 0.0
+                val pb = if (lastPb > 0) lastPb else 0.0
+                val env = com.chin.stockanalysis.agent.v2.MarketEnvironment(
+                    direction = dir, strength = if (dir == "BULLISH") 70 else if (dir == "BEARISH") 30 else 50,
+                    description = "详情页本地判定：大盘三态=$st3", sellType = "NONE"
+                )
+                val d = com.chin.stockanalysis.agent.v2.V2DecisionMatrix.evaluate(
+                    com.chin.stockanalysis.agent.v2.V2DecisionMatrix.DecisionInput(env, capPct, q, pe, pb)
+                )
+                buildString {
+                    appendLine("🤖 智能体结论（V2 决策矩阵 · 本地零 LLM）")
+                    appendLine("动作：${d.action}　仓位建议 ${d.positionPercent}%（大盘三态=$st3）")
+                    appendLine("策略：${d.strategy}")
+                    appendLine("止损：${d.stopLossRule}")
+                    if (!d.tTradingAdvice.isNullOrBlank()) appendLine("做T：${d.tTradingAdvice}")
+                    if (!d.riskWarning.isNullOrBlank()) appendLine("风险：${d.riskWarning}")
+                    appendLine("利润质量：${q.qualityLevel.name}｜营收同比 ${"%.1f".format(q.revenueYoY)}%｜净利同比 ${"%.1f".format(q.netProfitYoY)}%")
+                    if (pe <= 0) appendLine("备注：本页未取到 PE（估值折扣未计入，仓位按基准档）")
+                }.trim()
+            }.getOrElse { "🤖 智能体结论：数据不足（${it.message ?: "未知"}）" }
+            withContext(Dispatchers.Main) {
+                if (isAdded) agentLabel.text = txt
+            }
+        }
+
         // 先显示加载提示
         val loadingLabel = TextView(ctx).apply {
             text = "⏳ 正在载入 AI 分析..."
