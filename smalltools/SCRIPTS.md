@@ -1107,3 +1107,12 @@ python _year_backtest.py > out_year.txt
 - 用法：`python smalltools/_postmortem_agents.py --days 120`（纯规则，零 LLM）
   `python smalltools/_postmortem_agents.py --days 120 --llm auto`（走 AutoQuant/autoquant/ai_config 的 provider）
   ⚠ ai_config 的模型字段是 `default_model`（不是 `model`），key 不全时脚本会自动退化为规则归因并打印原因。
+
+## _ma_stack_bt.py（2026-11-14 新增）
+
+均线多头排列（MA5>MA10>MA20>MA60）前向收益回测，回答「选股是否该全部改成多头排列」。
+- 全池 726 只 / 每 5 个交易日采样 / 前向 5·10·20 日 / 剔除负价与 |日涨跌|>21% 坏点 / 无未来函数
+- 分组：多头 vs 非多头、pos60 位置档、排列x位置、按年、按年x排列x位置
+- 产出：`data/_stats/ma_stack_bt.json`；结论写 `docs/大盘环境与节日统计手册.md §61`
+- 结论：多头排列只抬均值不抬胜率（47.1% vs 49.4%），2022/2023/2026 反而更差；2026 最差格=多头+中位(f20 -2.31%)，最好格=非多头+低位(+0.30%)。不要当硬门槛。
+- 用法：`python smalltools/_ma_stack_bt.py --step 5 --start 2015-01-01`（`--since 2021-01-01` 只看近年）

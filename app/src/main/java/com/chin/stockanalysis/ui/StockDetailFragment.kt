@@ -266,13 +266,14 @@ class StockDetailFragment : Fragment() {
         dividendHost = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
         contentContainer.addView(dividendHost)
 
+        // 🧠 综合分析（2026-11-14 用户口径）：本地 DAG 三周期打分（确定性，先出）
+        //  + LLM 智能体（StockAnalysisAgent，语义补充，后出）合并为**一张卡**，避免两处结论互相打架。
         aiQuickHost = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
-        contentContainer.addView(aiQuickHost)
-
-        // 🧠 深度分析（本地 DAG 三周期打分，零 LLM；与 AI 对话框「快速分析」同源）
         val aiResultCard = createSectionCard()
-        aiResultCard.addView(createSectionTitle("🧠 深度分析（本地 DAG · 进页自动 · 零 LLM）"))
+        aiResultCard.addView(createSectionTitle("🧠 综合分析（本地 DAG + LLM 智能体）"))
         aiResultCard.addView(aiResultContainer)
+        aiResultCard.addView(sectionDivider("LLM 智能体补充（StockAnalysisAgent · 失败自动回落本地结论）"))
+        aiResultCard.addView(aiQuickHost)
         contentContainer.addView(aiResultCard)
 
         // 📈 K线走势 + 机构评级 + 基金持仓
@@ -2769,13 +2770,20 @@ class StockDetailFragment : Fragment() {
                     }
                     if (leaderData != null) buildRealtimeSection(leaderData)
                     buildSectorSection(sectors, subSector)
+                    // 2026-11-14 用户口径：新闻只在「重大」时显示 —— 影响强度≥60，或带明确多空(±1)且强度≥50
+                    val majorNews = newsFactors.filter {
+                        if (it.impactStrength >= 60) true
+                        else if (it.sentiment != 0) it.impactStrength >= 50
+                        else false
+                    }
+                    if (majorNews.isNotEmpty()) buildNewsSection(majorNews)
+                    buildAIAnalysisSection(leaderData, sectors, subSector, newsFactors)
+                    // 相似股票纯参考 → 移到页面末尾（放最后 addView，位于 K线/机构评级之后）
                     if (similarStocks.isNotEmpty())
                         buildSimilarStocksSection(
                             similarStocks,
                             initialSector.ifBlank { sectors.firstOrNull().orEmpty() }
                         )
-                    if (newsFactors.isNotEmpty()) buildNewsSection(newsFactors)
-                    buildAIAnalysisSection(leaderData, sectors, subSector, newsFactors)
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
@@ -3123,9 +3131,6 @@ class StockDetailFragment : Fragment() {
         subSector: String,
         newsFactors: List<NewsFactorEntity>
     ) {
-        val card = createSectionCard()
-        card.addView(createSectionTitle("🤖 AI 综合分析（LLM + 本机量化上下文）"))
-
         val ctx = requireContext()
         // 2026-11-11 b：四个入参以前一个都没用 → LLM 只能凭空泛谈。
         // 现在把板块/子板块/新闻因子/本地三周期打分拼成量化上下文喂进去，
@@ -3152,7 +3157,7 @@ class StockDetailFragment : Fragment() {
             setPadding(4, 4, 4, 8)
             tag = "aiQuickLoading"
         }
-        card.addView(loadingLabel)
+        aiQuickHost.addView(loadingLabel)
 
         // 结果容器
         val resultLabel = TextView(ctx).apply {
@@ -3162,9 +3167,7 @@ class StockDetailFragment : Fragment() {
             visibility = View.GONE
             tag = "aiQuickResult"
         }
-        card.addView(resultLabel)
-
-        aiQuickHost.addView(card)
+        aiQuickHost.addView(resultLabel)
 
         // 自动触发单次 LLM 分析（带本机量化上下文；不是「快速分析」，也非豆包体系）
         lifecycleScope.launch(Dispatchers.IO) {
@@ -3242,6 +3245,14 @@ class StockDetailFragment : Fragment() {
             elevation = 2f
             (layoutParams as? LayoutParams)?.setMargins(0, 0, 0, 10)
         }
+    }
+
+    /** 卡片内小节分隔行（用于「本地结论 / LLM 补充」两段共存于一张卡） */
+    private fun sectionDivider(title: String): TextView = TextView(requireContext()).apply {
+        text = "── $title ──"
+        textSize = 10f
+        setTextColor(Color.parseColor("#7A8794"))
+        setPadding(4, 8, 4, 2)
     }
 
     private fun createSectionTitle(title: String): TextView {

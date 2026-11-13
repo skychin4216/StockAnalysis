@@ -661,12 +661,49 @@ def write_report(tag, brief, buckets, cf, hyps, aqa, scl, exps, ledger_path):
     return p
 
 
+TASK_NAME = "StockAnalysis_Postmortem"
+
+
+def _task_cmd():
+    return f'"{sys.executable}" "{os.path.join(SMALL, "_postmortem_agents.py")}" --days 120 --llm auto'
+
+
+def task_action(action):
+    """Windows 计划任务：每日 15:35（收盘复盘之后）自动跑一次多 Agent 复盘。"""
+    import subprocess
+    if action == "install":
+        args = ["schtasks", "/Create", "/F", "/SC", "DAILY", "/ST", "15:35", "/TN", TASK_NAME, "/TR", _task_cmd()]
+    elif action == "remove":
+        args = ["schtasks", "/Delete", "/F", "/TN", TASK_NAME]
+    else:
+        args = ["schtasks", "/Query", "/TN", TASK_NAME]
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, encoding="gbk", errors="ignore")
+        print((r.stdout or "").strip())
+        if r.stderr:
+            print((r.stderr or "").strip())
+        return r.returncode
+    except Exception as e:
+        print("schtasks 调用失败:", e)
+        return 1
+
+
 def main():
     ap = argparse.ArgumentParser(description="多 Agent 深度复盘（v3 框架 MVP）")
+    ap.add_argument("--install-task", action="store_true", help="注册每日 15:35 计划任务")
+    ap.add_argument("--remove-task", action="store_true", help="删除计划任务")
+    ap.add_argument("--task-status", action="store_true", help="查看计划任务状态")
     ap.add_argument("--days", type=int, default=90, help="只取最近 N 个交易日的台账（默认 90）")
     ap.add_argument("--llm", default="off", choices=["off", "auto", "on"], help="off=只跑规则；auto=有 key 才调")
     ap.add_argument("--roles", default="择时,选股,风控,反事实,AQA,SCL,进化", help="启用的 agent 角色")
     args = ap.parse_args()
+
+    if args.install_task:
+        return task_action("install")
+    if args.remove_task:
+        return task_action("remove")
+    if args.task_status:
+        return task_action("status")
 
     roles = [x.strip() for x in args.roles.split(",") if x.strip()]
     store = load_store()
