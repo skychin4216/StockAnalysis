@@ -826,6 +826,13 @@ class CloudSyncManager(private val context: Context) {
     ): Result<String> =
         downloadJsonTo(cfg, cfg.placementKey, "placement_plan.json", "事件拦截表", onStatus)
 
+    /** 🧠 多 Agent 复盘摘要（PC `smalltools/_postmortem_agents.py` → COS postmortem.json，2026-11-14） */
+    suspend fun downloadPostmortem(
+        cfg: CloudConfig,
+        onStatus: (String) -> Unit = {}
+    ): Result<String> =
+        downloadJsonTo(cfg, "postmortem.json", "postmortem.json", "多Agent复盘", onStatus)
+
     /** 📡 雷达 TOP10（PC `smalltools/_ambush_rank.py --save --upload`）→ filesDir/ambush_top5.json（2026-11-05） */
     suspend fun downloadAmbushTop5(
         cfg: CloudConfig,

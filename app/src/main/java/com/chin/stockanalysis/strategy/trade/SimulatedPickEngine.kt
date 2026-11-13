@@ -41,7 +41,7 @@ object SimulatedPickEngine {
     //   基金账户 1~2 只；股票账户（apk 精选 / pc 精选 / 自建）1~5 只；
     //   「股票 + 基金」综合最多 6 只 → 基金占了名额，股票账户就相应少 1~2 只。
     const val STOCK_MAX_HOLD = 5      // 股票类账户单账户上限（1~5）
-    const val TOTAL_MAX_HOLD = 6      // 股票 + 基金 综合上限（1~5 股票 + 1~2 基金）
+    const val TOTAL_MAX_HOLD = 5      // 2026-11-14 用户口径：账户最多 5 只（1 基金 + 1 中长线 + 其余短线）
     const val MAX_HOLD = STOCK_MAX_HOLD   // 兼容旧引用（等同股票类账户上限）
     const val MAX_HOLD_DAYS = 5       // 最多持有交易日
     /** 腾笼换鸟门槛（2026-11-09）：新票得分 ≥ 最弱持仓 + 15 才换（与一键建仓/_portfolio_sim 同口径） */
@@ -53,7 +53,7 @@ object SimulatedPickEngine {
     // 参考做法：Qlib `TopkDropoutStrategy`（TopK + 掉出榜才换）+ buffer 区间滞回，
     // 避免"每天按排名重排"造成的无谓换手（换手成本吃掉超额收益）。
     const val FUND_ACCOUNT = "FundQuant"
-    const val FUND_MAX_HOLD = 2           // 只留最好的 2 只（2026-10-31 用户口径：基金 1~2 只）
+    const val FUND_MAX_HOLD = 1           // 2026-11-14 用户口径：基金只留 1 只（简单一点）
     /** 参与「综合上限 5 只」计算的本引擎管理账户（apk 精选 / pc 精选 / 基金）。 */
     val MANAGED_ACCOUNTS = listOf("main", "quant_auto", FUND_ACCOUNT)
     const val FUND_HOLD_DAYS = 20         // 持有 20 交易日才到期（原 5 日对基金太频繁）
@@ -148,6 +148,31 @@ object SimulatedPickEngine {
      * 规则：先处理到期清仓；账户已满（≥3 只持有）则跳过；否则按得分取前 N 只补足，
      * 排除「5 交易日窗口内已持/已选」的同票。
      */
+    /**
+     * 2026-11-14 用户口径：账户满仓、腾龙换鸟挤不进来时，候选**不丢弃** →
+     * 追加到 filesDir/overflow_candidates.jsonl（保留最近 200 条），由「信号巡诊」页展示。
+     */
+    fun recordOverflow(
+        ctx: android.content.Context, accountId: String,
+        code: String, name: String, score: Int, reason: String
+    ) {
+        runCatching {
+            val f = java.io.File(ctx.filesDir, "overflow_candidates.jsonl")
+            val line = org.json.JSONObject().apply {
+                put("ts", System.currentTimeMillis())
+                put("date", LocalDate.now().toString())
+                put("account", accountId)
+                put("code", code)
+                put("name", name)
+                put("score", score)
+                put("reason", reason)
+            }.toString()
+            f.appendText(line + "\n")
+            val lines = f.readLines()
+            if (lines.size > 200) f.writeText(lines.takeLast(200).joinToString("\n") + "\n")
+        }
+    }
+
     suspend fun refine(
         ctx: Context,
         accountId: String,
@@ -191,17 +216,20 @@ object SimulatedPickEngine {
                     Log.i(TAG, "💡 $accountId 已满仓($activeCount/$maxHold)，且无新候选")
                     return@withContext
                 }
+                // 2026-11-14：满仓 + 挤不进来 → 候选写到「巡诊候选池」（overflow_candidates.jsonl），不丢弃
                 val heldList = all.filter { it.isActive }
                     .mapNotNull { p -> parseSim(p.notes)?.let { p to it } }
                     .filter { tradingDaysBetween(parseDate(it.first.buyDate), today) >= 1 }
                 val weakest = heldList.minByOrNull { it.second.score }
                 if (weakest == null) {
                     Log.i(TAG, "💡 $accountId 已满仓，持仓均未满 1 交易日，不换仓")
+                    recordOverflow(ctx, accountId, best.code, best.name, best.score, "满仓且持仓未满1日")
                     return@withContext
                 }
                 if (best.score < weakest.second.score + SWAP_MARGIN) {
                     Log.i(TAG, "💡 $accountId 腾笼换鸟不足：新票 ${best.name}(${best.score}) < " +
                         "最弱 ${weakest.first.stockName}(${weakest.second.score})+$SWAP_MARGIN")
+                    recordOverflow(ctx, accountId, best.code, best.name, best.score, "满仓且换鸟不足")
                     return@withContext
                 }
                 Log.i(TAG, "🔁 $accountId 腾笼换鸟：卖 ${weakest.first.stockName}(${weakest.second.score}) " +

@@ -590,6 +590,60 @@ def write_ledger(brief, hyps, aqa, scl, exps):
     return p
 
 
+def write_apk_json(tag, cf, hyps, exps, report_path):
+    """APK 统计页「多Agent复盘」读这份摘要（远程 → 下载 → 多Agent复盘）。"""
+    _ensure_dir(os.path.join(BASE, "data"))
+    cf_rows = []
+    for key, label in [("baseline", "基线（全部照做）"), ("skip_bear_storm", "跳过「下行+高波」"),
+                       ("only_best_period", "只做最强周期"), ("stop_loss_5", "紧止损 -5%"),
+                       ("dist60_-20_0", "只买距高 -20%~0")]:
+        v = cf.get(key)
+        if not v:
+            continue
+        cf_rows.append({"label": (label + ("（" + v["period"] + "）" if v.get("period") else "")),
+                        "n": v["n"], "mean5": v["mean5"], "win5": v["win5"]})
+    out = {
+        "tag": tag,
+        "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "baseline": cf.get("baseline") or {},
+        "counterfactual": cf_rows,
+        "hypotheses": [{"claim": h.get("claim"), "confidence": h.get("confidence"),
+                        "evidence": h.get("evidence") or []} for h in hyps],
+        "experiments": [{"param": e.get("param"), "old": str(e.get("old")), "new": str(e.get("new")),
+                         "expect": e.get("expect"), "falsify": e.get("falsify")} for e in exps],
+        "report": os.path.relpath(report_path, BASE).replace("\\", "/"),
+    }
+    p = os.path.join(BASE, "data", "postmortem.json")
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, indent=1)
+    return p
+
+
+def upload_apk_json():
+    """把 data/postmortem.json 传到 COS（key=postmortem.json），供 APK 远程下载。"""
+    try:
+        import cos_utils
+        cfg = cos_utils.load_cloud_config()
+        if not cos_utils.configured(cfg):
+            print("COS 未配置，跳过上传")
+            return
+        p = os.path.join(BASE, "data", "postmortem.json")
+        if not os.path.exists(p):
+            print("postmortem.json 不存在，跳过上传")
+            return
+        with open(p, "rb") as f:
+            body = f.read()
+        host = "%s.cos.%s.myqcloud.com" % (cfg["bucket"], cfg["region"])
+        st, _, _ = cos_utils.request(
+            cfg["secret_id"], cfg["secret_key"], cfg["bucket"], cfg["region"],
+            "put", "/postmortem.json",
+            http_headers={"host": host, "Content-Type": "application/json"},
+            body=body)
+        print("COS 上传 postmortem.json -> HTTP", st)
+    except Exception as e:
+        print("上传失败:", e)
+
+
 def write_report(tag, brief, buckets, cf, hyps, aqa, scl, exps, ledger_path):
     _ensure_dir(DOC_DIR)
     p = os.path.join(DOC_DIR, f"postmortem_{tag}.md")
@@ -694,6 +748,7 @@ def main():
     ap.add_argument("--remove-task", action="store_true", help="删除计划任务")
     ap.add_argument("--task-status", action="store_true", help="查看计划任务状态")
     ap.add_argument("--days", type=int, default=90, help="只取最近 N 个交易日的台账（默认 90）")
+    ap.add_argument("--upload", action="store_true", help="把 data/postmortem.json 上传 COS（APK 远程下载用）")
     ap.add_argument("--llm", default="off", choices=["off", "auto", "on"], help="off=只跑规则；auto=有 key 才调")
     ap.add_argument("--roles", default="择时,选股,风控,反事实,AQA,SCL,进化", help="启用的 agent 角色")
     args = ap.parse_args()
@@ -744,11 +799,15 @@ def main():
     ledger_path = write_ledger(brief, hyps, ag["aqa"], ag["scl"], exps)
     tag = now_tag()
     rep = write_report(tag, brief, buckets, cf, hyps, ag["aqa"], ag["scl"], exps, ledger_path)
+    apk_json = write_apk_json(tag, cf, hyps, exps, rep)
+    if args.upload:
+        upload_apk_json()
 
     print(f"样本 {len(snaps)} 笔 ｜ 基线 5日均值 {cf['baseline']['mean5']}{PCT} 胜率 {cf['baseline']['win5']}{PCT}")
     print(f"假设 {len(hyps)} 条 ｜ 实验提案 {len(exps)} 条")
     print(f"账本 {ledger_path}")
     print(f"报告 {rep}")
+    print(f"APK 摘要 {apk_json}")
     return 0
 
 

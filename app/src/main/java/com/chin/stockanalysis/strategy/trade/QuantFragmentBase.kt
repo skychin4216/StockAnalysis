@@ -813,6 +813,41 @@ abstract class QuantFragmentBase : Fragment() {
     }
 
     /** 根据 A 股交易时段更新建仓按钮文字（交易时间=建仓，非交易时间=选股） */
+    /**
+     * 2026-11-14（用户需求 9）：选股完成后按**科创50 趋势**给一次闸门提示。
+     * 依据 `phase_gate` 回测：科创50 空头排列时个股 20 日 −7.63%、胜率 16.7% → 一律不新开仓。
+     * 只在「下」时弹 Toast，其余状态静默（不打扰）。
+     */
+    private fun notifyGateHint() {
+        if (!isAdded) return
+        val ctx = requireContext()
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            val label = runCatching {
+                val bars = StockDatabase.getInstance(ctx).dailySnapshotDao()
+                    .getByCode("sh000688", 90).sortedBy { it.date }
+                    .map {
+                        com.chin.stockanalysis.strategy.topology.nodes.PhaseAlgo.Bar(
+                            date = it.date,
+                            open = it.open.toDouble(), high = it.high.toDouble(),
+                            low = it.low.toDouble(), close = it.close.toDouble(),
+                            volume = it.volume.toDouble(), turnover = 0.0, marketCap = 0.0
+                        )
+                    }
+                if (bars.size < 60) ""
+                else com.chin.stockanalysis.strategy.topology.nodes.PhaseAlgo.trend3(bars).label
+            }.getOrDefault("")
+            if (label != "下") return@launch
+            withContext(Dispatchers.Main) {
+                if (!isAdded) return@withContext
+                Toast.makeText(
+                    ctx,
+                    "⚠ 科创50 空头排列：今日不建议新开仓（历史该状态 20 日 −7.6%、胜率 16.7%）",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
     protected fun updateBuildButtonText() {
         // 2026-09-26 用户需求：原先「交易中=📈建仓 / 非交易=📈选股」双文案，
         // 现统一为「📈建仓」（非交易时间点它同样走 DAG pipeline，只是 saveAsAiOnly 跳过下单落库）。
@@ -1656,6 +1691,8 @@ abstract class QuantFragmentBase : Fragment() {
                     buildBtn.isEnabled = true; updateBuildButtonText()
                     progressBar.visibility = View.GONE
                     refreshPositions()
+                    // 2026-11-14 用户需求：选股完成后提示当前闸门（科创50 空头 → 不建议新开仓）
+                    notifyGateHint()
                 }
                 // 一键建仓批量会话：上报本周期选中结果（非批量期间 no-op）
                 QuantWorkbenchState.onPeriodDone(titlePrefix, r.selectedStocks)

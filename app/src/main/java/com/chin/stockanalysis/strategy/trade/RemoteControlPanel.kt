@@ -867,6 +867,11 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             cosKey = "workbench_stats.json") {
             cloud.downloadWorkbenchStats(cfg)
         }
+        // 2026-11-14 用户需求：PC 端「多 Agent 复盘」摘要 → 统计页末尾
+        row("多Agent复盘", "postmortem → 统计页末尾", "下载", "postmortem.json",
+            cosKey = "postmortem.json") {
+            cloud.downloadPostmortem(cfg)
+        }
         row("高息扫描", "dividend_watch → 高息页", "下载", "dividend_watch.json",
             cosKey = cfg.dividendKey) {
             cloud.downloadDividend(cfg)

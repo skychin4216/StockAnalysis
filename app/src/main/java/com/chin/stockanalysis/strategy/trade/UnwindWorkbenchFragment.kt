@@ -47,7 +47,8 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
     // 列：账户 | 操作 | 持仓 | 成本 | 盈亏 | 振幅 | 适宜度 | 参数 | 备注
     // 2026-11-13 续：用户口径删除「参数 / 备注」两列（其信息已整合进股票详情页「本仓分析」卡片），
     // 表头与列宽收敛为 11 列。
-    private val W_DP = intArrayOf(76, 108, 34, 52, 48, 44, 44, 44, 40, 38, 72)
+    // 2026-11-14 用户反馈：入选日(2026-11-13)在 52dp 放不下会与成本列粘连 → 放宽 + 每列留 4dp 间隙
+    private val W_DP = intArrayOf(76, 104, 34, 68, 58, 46, 46, 46, 42, 40, 70)
     private val HEAD_COLS = listOf(
         "账户", "操作", "持仓", "入选日", "成本", "现价", "主力", "套牢",
         "盈亏", "振幅", "适宜度"
@@ -490,9 +491,9 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
                 "成功率 %.0f%%".format(rate.first * 100.0 / rate.second) else "成功率 —"
             // 账户级汇总：列序与 HEAD_COLS 对齐（账户 | 操作 | 持仓 | 入选日 | 成本 | 现价 | 主力 | 套牢 | 盈亏 | 振幅 | 适宜度）。
             // 入选日/现价/主力/套牢 是单票维度，账户行填「—」；资金/仓位/满仓/成功率 并入「操作」列第二行。
-            val acctLine = (if (cap > 0)
-                "${HoldingsAccountStore.formatCapital(cap)}·仓%.0f%%".format(mv / cap * 100)
-            else "资金未设") + " · $stateText ${rows.size}/$capHold · $rateText"
+            // 2026-11-14 用户口径：账户行「操作」列只保留「成功率 xx%」
+            //（原先 "资金未设·满仓 9/5·成功率…" 太长，且资金/仓位在报告与账户设置里已有）
+            val acctLine = rateText
             val cells = listOf(
                 if (ops == "—") acctLine else "$ops\n$acctLine",
                 "${rows.size}只",
@@ -649,6 +650,7 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
             row.addView(TextView(requireContext()).apply {
                 text = t; textSize = 10.5f; setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.parseColor("#333333"))
+                setPadding(0, 0, px(4), 0)
                 layoutParams = LinearLayout.LayoutParams(px(W_DP[i]), LinearLayout.LayoutParams.WRAP_CONTENT)
             })
         }
@@ -700,6 +702,7 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
             val tv = TextView(ctx).apply {
                 text = t; textSize = 10f
                 setTextColor(if (i == 7) pnlColorInt(t) else 0xFF37474F.toInt())
+                setPadding(0, 0, px(4), 0)
                 layoutParams = LinearLayout.LayoutParams(px(W_DP[i + 1]), ViewGroup.LayoutParams.WRAP_CONTENT)
             }
             mid.addView(tv)
@@ -1150,6 +1153,7 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
                     else -> 0xFF263238.toInt()
                 }
                 setTextColor(color)
+                setPadding(0, 0, px(4), 0)
                 layoutParams = LinearLayout.LayoutParams(px(W_DP[i + 1]), LinearLayout.LayoutParams.WRAP_CONTENT)
             }
             row.addView(tv)

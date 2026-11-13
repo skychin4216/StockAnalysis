@@ -1060,7 +1060,7 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             gravity = android.view.Gravity.CENTER_VERTICAL
         }
         statsStatusTv = TextView(requireContext()).apply {
-            text = "下拉刷新 · 数据: —"; textSize = 11f; setTextColor(Color.parseColor("#888888"))
+            text = "下拉刷新"; textSize = 11f; setTextColor(Color.parseColor("#888888"))
             setPadding(dp(12), dp(2), dp(12), dp(2))
         }
         statusRow.addView(statsStatusTv, LinearLayout.LayoutParams(
@@ -1073,6 +1073,16 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             setTextColor(Color.parseColor("#1565C0"))
             setPadding(dp(4), dp(2), dp(4), dp(2))
         }.also { statsDataTv = it })
+        // 2026-11-14 用户需求：「下拉刷新」后面加「多Agent复盘」，结果显示在统计末尾
+        statusRow.addView(TextView(requireContext()).apply {
+            text = "🧠 多Agent复盘"; textSize = 11f
+            setTextColor(Color.parseColor("#1565C0"))
+            setBackgroundColor(Color.parseColor("#E3F2FD"))
+            setPadding(dp(8), dp(3), dp(8), dp(3))
+            minimumHeight = 0; minHeight = 0
+            isClickable = true
+            setOnClickListener { renderPostmortem() }
+        })
         statusRow.addView(TextView(requireContext()).apply {
             text = "🧹"; textSize = 14f
             setTextColor(Color.parseColor("#1565C0"))
@@ -1120,6 +1130,81 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             "数据: " + java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
                 .format(java.util.Date(f.lastModified()))
         } else "数据: 无"
+    }
+
+    /**
+     * 2026-11-14 用户需求：把 PC 端「多 Agent 复盘」摘要（filesDir/postmortem.json）渲染到统计页末尾。
+     * 数据来源：PC `smalltools/_postmortem_agents.py` → COS postmortem.json → 远程「下载」拉取。
+     */
+    private fun renderPostmortem() {
+        val ctx = requireContext()
+        val f = java.io.File(ctx.filesDir, "postmortem.json")
+        if (!f.exists() || f.length() == 0L) {
+            android.widget.Toast.makeText(
+                ctx, "本机没有 postmortem.json，请到「远程 → 下载 → 多Agent复盘」拉取",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        val obj = runCatching { org.json.JSONObject(f.readText()) }.getOrNull()
+        if (obj == null) {
+            android.widget.Toast.makeText(ctx, "postmortem.json 解析失败", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!this::statsContainer.isInitialized) return
+        statsContainer.findViewWithTag<View>("pmBox")?.let { statsContainer.removeView(it) }
+
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            tag = "pmBox"
+            setPadding(0, dp(10), 0, dp(8))
+        }
+        fun addLine(t: String, color: Int = 0xFF37474F.toInt(), size: Float = 11f) {
+            box.addView(TextView(ctx).apply {
+                text = t; textSize = size; setTextColor(color)
+                setPadding(dp(2), dp(2), dp(2), dp(2))
+            })
+        }
+        addLine("八、🧠 多Agent复盘（PC 生成 " + obj.optString("tag", "—") + "）", 0xFFE65100.toInt(), 12.5f)
+        val base = obj.optJSONObject("baseline")
+        if (base != null) {
+            addLine("基线：n=%d ｜ 5日均值 %.2f%% ｜ 胜率 %.1f%%".format(
+                base.optInt("n"), base.optDouble("mean5"), base.optDouble("win5")))
+        }
+        val cf = obj.optJSONArray("counterfactual") ?: org.json.JSONArray()
+        if (cf.length() > 0) {
+            addLine("反事实对照（代码重算）：", 0xFF1565C0.toInt())
+            for (i in 0 until cf.length()) {
+                val o = cf.optJSONObject(i) ?: continue
+                addLine("  · %s：n=%d ｜ 5日均值 %.2f%% ｜ 胜率 %.1f%%".format(
+                    o.optString("label"), o.optInt("n"), o.optDouble("mean5"), o.optDouble("win5")))
+            }
+        }
+        val hyps = obj.optJSONArray("hypotheses") ?: org.json.JSONArray()
+        if (hyps.length() > 0) {
+            addLine("归因假设（多 Agent）：", 0xFF1565C0.toInt())
+            for (i in 0 until hyps.length()) {
+                val o = hyps.optJSONObject(i) ?: continue
+                addLine("  %d. %s（置信度 %.2f）".format(
+                    i + 1, o.optString("claim"), o.optDouble("confidence")))
+                val ev = o.optJSONArray("evidence")
+                if (ev != null) for (k in 0 until ev.length()) addLine("     证据：" + ev.optString(k), 0xFF546E7A.toInt(), 10f)
+            }
+        }
+        val exps = obj.optJSONArray("experiments") ?: org.json.JSONArray()
+        if (exps.length() > 0) {
+            addLine("进化提案（单变量实验，需人工确认）：", 0xFF1565C0.toInt())
+            for (i in 0 until exps.length()) {
+                val o = exps.optJSONObject(i) ?: continue
+                addLine("  · %s：%s → %s　预期：%s".format(
+                    o.optString("param"), o.optString("old"), o.optString("new"), o.optString("expect")))
+                addLine("    证伪：" + o.optString("falsify"), 0xFF546E7A.toInt(), 10f)
+            }
+        }
+        val rep = obj.optString("report", "")
+        if (rep.isNotBlank()) addLine("完整报告：" + rep, 0xFF90A4AE.toInt(), 10f)
+        statsContainer.addView(box)
+        android.widget.Toast.makeText(ctx, "多Agent复盘已加载到统计末尾", android.widget.Toast.LENGTH_SHORT).show()
     }
 
     /** 2026-10-28：页面宽度恒为屏宽（与「经验笔记」页一致），宽表由 statsTable 内部横滚。

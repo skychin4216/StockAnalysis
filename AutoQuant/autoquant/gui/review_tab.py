@@ -123,6 +123,31 @@ class ReviewWorker(QThread):
             self.error_signal.emit(str(e))
 
 
+class PostmortemWorker(QThread):
+    """2026-11-14：多 Agent 深度复盘（进程内跑 smalltools/_postmortem_agents.py 的 main()）。"""
+    done_signal = pyqtSignal(object)
+    error_signal = pyqtSignal(str)
+
+    def run(self):
+        try:
+            import io
+            import _postmortem_agents as pm
+            buf = io.StringIO()
+            old_out, old_argv = sys.stdout, sys.argv
+            sys.stdout = buf
+            sys.argv = ["_postmortem_agents.py", "--days", "120"]
+            try:
+                pm.main()
+            except SystemExit:
+                pass
+            finally:
+                sys.stdout = old_out
+                sys.argv = old_argv
+            self.done_signal.emit(buf.getvalue())
+        except Exception as e:  # noqa: BLE001
+            self.error_signal.emit(str(e))
+
+
 class ReviewTab(QWidget):
     """复盘工具台页签。"""
 
@@ -161,6 +186,11 @@ class ReviewTab(QWidget):
             self.segs[key] = b
             top.addWidget(b)
         top.addStretch()
+        # 2026-11-14 用户口径：复盘 Tab 加「多Agent复盘」按钮（跑 _postmortem_agents，结果直接填表）
+        self.pm_btn = QPushButton("🧠 多Agent复盘")
+        self.pm_btn.setToolTip("跑一次多 Agent 深度复盘（择时/选股/风控/反事实 -> AQA -> SCL -> 进化提案）")
+        self.pm_btn.clicked.connect(self.run_postmortem)
+        top.addWidget(self.pm_btn)
         # 2026-11-06 用户口径：复盘工具台加「清空」小控件（只清显示，不删任何账本/统计）
         self.clear_btn = QPushButton("🧹 清空")
         self.clear_btn.setToolTip("只清当前表格显示，不删任何数据；点任意分段可重新加载")
@@ -527,6 +557,54 @@ class ReviewTab(QWidget):
             "note": "口径（2026-11-11）：按「派息概率25 + 股息率25 + 距低位20 + 距高位15 + "
                     "板块前景15」综合分降序；state 仅状态标签不参与排序。股息率≥2% 入池，"
                     "pos60≤0.45 且距 52 周高≤-25% 属入场区。文件 " + path,
+        })
+
+    def run_postmortem(self):
+        """2026-11-14：多 Agent 复盘（后台线程；完成后把反事实对照填成表）。"""
+        if self.worker is not None and self.worker.isRunning():
+            self.status.setText("状态: ⏳ 上一个任务还在跑…")
+            return
+        self._set_busy(True, "postmortem")
+        self.status.setText("状态: ⏳ 多 Agent 复盘运行中（含 LLM 角色调用，约 10~60 秒）…")
+        self.pm_worker = PostmortemWorker()
+        self.pm_worker.done_signal.connect(self._on_postmortem_done)
+        self.pm_worker.error_signal.connect(self._on_error)
+        self.pm_worker.start()
+
+    def _on_postmortem_done(self, out):
+        self._set_busy(False)
+        p = os.path.join(_data_dir(), "postmortem.json")
+        d = {}
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                d = json.load(f)
+        except Exception:  # noqa: BLE001
+            pass
+        rows = []
+        b0 = d.get("baseline") or {}
+        if b0:
+            rows.append(["基线（全部照做）", str(b0.get("n", "")),
+                         "%.2f%%" % float(b0.get("mean5") or 0),
+                         "%.1f%%" % float(b0.get("win5") or 0), "5 日前向，关闭任何附加条件"])
+        for c in (d.get("counterfactual") or []):
+            rows.append([c.get("label", ""), str(c.get("n", "")),
+                         "%.2f%%" % float(c.get("mean5") or 0),
+                         "%.1f%%" % float(c.get("win5") or 0),
+                         "代码重算的反事实对照"])
+        for h in (d.get("hypotheses") or []):
+            rows.append(["假设·" + str(h.get("claim", ""))[:40], "—", "—",
+                         "置信 %.2f" % float(h.get("confidence") or 0),
+                         "，".join((h.get("evidence") or [])[:2])])
+        for e in (d.get("experiments") or []):
+            rows.append(["实验·" + str(e.get("param", "")), str(e.get("old", "")),
+                         str(e.get("new", "")), "—",
+                         "预期 " + str(e.get("expect", "")) + " ｜ 证伪 " + str(e.get("falsify", ""))])
+        self._on_done({
+            "ok": True, "title": "🧠 多Agent复盘 " + str(d.get("tag", "")),
+            "header": ["方案 / 假设 / 实验", "n / 旧值", "5日均值 / 新值", "胜率 / 置信度", "说明"],
+            "rows": rows, "color_cols": [],
+            "note": "报告 " + str(d.get("report", "")) + " ｜ 账本 data/_postmortem/ledger.jsonl"
+                    + (" ｜ " + (out or "").strip().splitlines()[-1] if (out or "").strip() else ""),
         })
 
     def _run(self, args):

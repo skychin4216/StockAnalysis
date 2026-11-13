@@ -54,7 +54,22 @@ class AutoPickForegroundService : Service() {
                 .setContentTitle("StockAnalysis 盘段守护")
                 .setContentText(text)
                 .setOngoing(true)
+                // 2026-11-14 用户反馈：点通知没任何反应（原先没有 contentIntent）→
+                // 现在点通知 = 打开 App 并弹出「守护状态」对话框（MainActivity.handleDaemonStatusIntent）
+                .setContentIntent(daemonStatusIntent(c))
                 .build()
+        }
+
+        /** 点通知 → 打开 App + 弹守护状态框 */
+        private fun daemonStatusIntent(c: Context): android.app.PendingIntent {
+            val i = c.packageManager.getLaunchIntentForPackage(c.packageName)
+                ?: android.content.Intent().setClassName(c.packageName, "com.chin.stockanalysis.ui.MainActivity")
+            i.flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+            i.putExtra("open_daemon_status", true)
+            return android.app.PendingIntent.getActivity(
+                c, 9102, i,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
         }
     }
 

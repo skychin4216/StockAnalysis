@@ -84,6 +84,8 @@ class MainActivity : AppCompatActivity() {
         handleShareIntent(intent)
         // 处理通知点击：直接切到对应工作台 tab（不再打开全屏通知中心）
         handleTradeModeIntent(intent)
+        // 2026-11-14：点「盘段守护」通知 → 弹出守护状态框
+        handleDaemonStatusIntent(intent)
         // 返回键：智能体对话页返回时应回到智能体列表，而非退出 App
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -107,6 +109,22 @@ class MainActivity : AppCompatActivity() {
         setIntent(intent)
         handleShareIntent(intent)
         handleTradeModeIntent(intent)
+        handleDaemonStatusIntent(intent)
+    }
+
+    /** 2026-11-14：点「盘段守护」通知后的状态框（原先通知没有 contentIntent，点了没反应）。 */
+    private fun handleDaemonStatusIntent(intent: android.content.Intent?) {
+        if (intent == null) return
+        if (!intent.getBooleanExtra("open_daemon_status", false)) return
+        intent.removeExtra("open_daemon_status")
+        val msg = runCatching {
+            com.chin.stockanalysis.daemon.AutoPickRhythm.status(this)
+        }.getOrDefault("守护状态未知（服务可能未启动）")
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("盘段守护状态")
+            .setMessage(msg)
+            .setPositiveButton("知道了", null)
+            .show()
     }
 
     /**
