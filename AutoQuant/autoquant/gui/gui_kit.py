@@ -284,6 +284,35 @@ def collapsible(title: str, p: Palette = DARK, expanded: bool = False):
 
 # ══════════════════ 控制条 / 搜索框 ════════════════
 
+# ── 全局「仅主板」唯一状态源（2026-11-12，对齐 APK QuantWorkbenchState）──
+# 雷达 TOP10 / 抄底 / ETF / 高息 / 指标 / 因子 以及工作台的所有「仅主板」开关
+# 全部读写这里：任一切换广播给所有已建页面，避免各页各自记一份状态。
+_MAIN_BOARD_ONLY = True
+_MAIN_BOARD_LISTENERS = []
+
+
+def main_board_only() -> bool:
+    return _MAIN_BOARD_ONLY
+
+
+def set_main_board_only(v: bool):
+    global _MAIN_BOARD_ONLY
+    v = bool(v)
+    if v == _MAIN_BOARD_ONLY:
+        return
+    _MAIN_BOARD_ONLY = v
+    for cb in list(_MAIN_BOARD_LISTENERS):
+        try:
+            cb(v)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def observe_main_board(cb):
+    _MAIN_BOARD_LISTENERS.append(cb)
+    return lambda: _MAIN_BOARD_LISTENERS.remove(cb) if cb in _MAIN_BOARD_LISTENERS else None
+
+
 def control_bar(only_main: bool = True, date_text: str = "",
                 refresh_cb=None, p: Palette = DARK):
     """行1 公共控制条：仅主板 Switch + 日期 + 刷新按钮（对齐 APK QuantUiKit.topBar）。"""
@@ -292,8 +321,10 @@ def control_bar(only_main: bool = True, date_text: str = "",
     h = QHBoxLayout(row)
     h.setContentsMargins(0, 0, 0, 6)
     sw = QCheckBox("仅主板")
-    sw.setChecked(only_main)
+    sw.setChecked(main_board_only())
     sw.setStyleSheet("font-size:11px; color:%s;" % p.subText)
+    sw.stateChanged.connect(lambda _s: set_main_board_only(sw.isChecked()))
+    observe_main_board(lambda v: sw.setChecked(v) if sw.isChecked() != v else None)
     h.addWidget(sw)
     date_lbl = QLabel(date_text or datetime.date.today().isoformat())
     date_lbl.setStyleSheet("font-size:11px; color:%s; padding-left:8px;" % p.subText)
@@ -327,14 +358,24 @@ def radar_top_bar(p: Palette = DARK, date_text: str = "", only_main: bool = True
     date = QLabel(date_text or datetime.date.today().isoformat())
     date.setStyleSheet("font-size:11px; color:%s; padding-right:8px;" % p.subText)
     h.addWidget(date)
-    om = QCheckBox("仅主板")
-    om.setChecked(only_main)
+    # 2026-11-08 用户口径：与 APK 的胶囊开关同款 —— 文案直接写「开/关」，点一次翻转。
+    # 仍是 QCheckBox，业务侧 om.isChecked() / p120.isChecked() 不用改。
+    _om0 = main_board_only()
+    om = QCheckBox("仅主板 开" if _om0 else "仅主板 关")
+    om.setChecked(_om0)
     om.setStyleSheet("font-size:11px; color:%s;" % p.subText)
+    om.stateChanged.connect(
+        lambda _s: om.setText("仅主板 开" if om.isChecked() else "仅主板 关"))
+    # 2026-11-12：仅主板全局唯一状态（pos120 保持本页独立，不动）
+    om.stateChanged.connect(lambda _s: set_main_board_only(om.isChecked()))
+    observe_main_board(lambda v: om.setChecked(v) if om.isChecked() != v else None)
     h.addWidget(om)
-    p120 = QCheckBox("pos120")
+    p120 = QCheckBox("pos120 开" if pos120 else "pos120 关")
     p120.setChecked(pos120)
     p120.setToolTip("只保留 pos120 < 0.5（剔除高位票）")
     p120.setStyleSheet("font-size:11px; color:%s;" % p.subText)
+    p120.stateChanged.connect(
+        lambda _s: p120.setText("pos120 开" if p120.isChecked() else "pos120 关"))
     h.addWidget(p120)
     h.addStretch(1)
     sr, et = search_bar(p=p, submit_cb=search_submit, text_cb=search_text_cb)

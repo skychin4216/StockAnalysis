@@ -16,8 +16,8 @@
   PE 取不到（数据未拉到）时系数 1.0，不误伤。
   `mode` = off / report（只记录）/ coef（默认，实际改分）；
   由 `data/_pick_quality_gate.json` 的 `applied_to_production` + `mode` 控制，
-  env `QUALITY_GATE` 可覆盖。APK(Kotlin) 不读本模块，按 §3.2「PC 唯一主算」
-  只影响 PC 主算结果，符合架构口径。
+  env `QUALITY_GATE` 可覆盖。本模块目前只挂 PC 主算钩子（§3.2：PC 主算优先）；
+  APK 本地 DAG 兜底尚未镜像该系数闸门（历史遗留，并非「APK 不该独立算」）。
 """
 from __future__ import annotations
 

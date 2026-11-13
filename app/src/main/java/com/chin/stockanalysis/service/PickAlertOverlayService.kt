@@ -264,19 +264,23 @@ class PickAlertOverlayService : Service() {
                                 com.chin.stockanalysis.stock.database.AutoPickScheduler
                                     .triggerRound(this@PickAlertOverlayService, allowStale = true)
                             }
-                            // ③ 投影成本机结果 + 当前时间（yyyy-MM-dd HH:mm）
-                            PickAlertStore.saveLocalPicks(this@PickAlertOverlayService)
                         } else {
-                            Log.i(TAG, "PC 包实时 → 直接用 PC 主表")
+                            Log.i(TAG, "PC 包实时 → 主表用 PC，本机选股段照常刷新")
                         }
+                        // ③ 始终刷新「本机 APK 选股」段（读取后台守护已产出的 auto_* 候选），
+                        //    使悬浮框无论 PC 是否推送都并排展示本机选股结果（Item 2）。
+                        PickAlertStore.saveLocalPicks(this@PickAlertOverlayService)
                     }
                 }
                 val d = withContext(Dispatchers.IO) { PickAlertStore.load(this@PickAlertOverlayService) }
-                overlayView?.render(d)
+                // 大盘异动只读本机缓存，不触发 PC 下载 / 不跑选股；时间仍取各自 generated_at。
+                val shock = withContext(Dispatchers.IO) { MarketShockStore.load(this@PickAlertOverlayService) }
+                overlayView?.render(d, shock)
+                val shockNote = shock?.let { " · 大盘异动${it.direction}" }.orEmpty()
                 val nm = getSystemService(NotificationManager::class.java)
                 nm?.notify(
                     NOTIFICATION_ID,
-                    buildNotification("${d.sourceLabel} · 选股 ${d.pickTotal} 只 · 做T ${d.tplanTotal} 行 · ${d.generatedAt}")
+                    buildNotification("${d.sourceLabel} · 选股 ${d.pickTotal} 只 · 做T ${d.tplanTotal} 行 · ${d.generatedAt}$shockNote")
                 )
             } catch (e: Exception) {
                 Log.w(TAG, "刷新失败: ${e.message}")

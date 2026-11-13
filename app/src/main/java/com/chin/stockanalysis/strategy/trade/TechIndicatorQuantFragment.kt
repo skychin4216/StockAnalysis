@@ -75,9 +75,11 @@ class TechIndicatorQuantFragment : Fragment() {
     private lateinit var statusTv: TextView
     private lateinit var bodyBox: LinearLayout
     /** 顶部「刷新」胶囊（原「扫描」按钮） */
-    private lateinit var scanBtn: TextView
+    private var scanBtn: TextView? = null
     // 2026-10-31 用户口径：顶部参考 ETF 页重建（仅主板 / 时间 / 刷新 + tab / 搜索）
-    private var onlyMain = true
+    private var onlyMain: Boolean
+        get() = QuantWorkbenchState.mainBoardOnly
+        set(v) { QuantWorkbenchState.mainBoardOnly = v }
     private var filterQuery = ""
     /** 结果展示上限（2026-11-06 用户口径：满分/高分票太多，最多显示 30 只）。
      *  可由 backtest_params.json 的 tech_extras.max_shown 下发覆盖。 */
@@ -123,7 +125,7 @@ class TechIndicatorQuantFragment : Fragment() {
         // 2026-11-01：持仓成分 = 只过滤展示，信号判定口径与全池完全一致
         if (holdOnly) list = list.filter { holdCodes.contains(it.code) }
         if (filterQuery.isNotBlank()) {
-            list = com.chin.stockanalysis.util.FuzzySearch.rank(filterQuery, list) {
+            list = com.chin.stockanalysis.util.StockSearch.rank(filterQuery, list) {
                 listOf(it.code, it.name)
             }
         }
@@ -179,7 +181,6 @@ class TechIndicatorQuantFragment : Fragment() {
                 holdSelected = holdOnly,
                 onHold = { setTab(true) },
                 onAmbush = { setTab(false) },
-                onRefresh = { startScan() },
                 onSearchText = { q ->
                     filterQuery = q
                     if (lastResults.isNotEmpty()) rerenderResultRows()
@@ -188,7 +189,7 @@ class TechIndicatorQuantFragment : Fragment() {
                 onPos120 = { if (lastResults.isNotEmpty()) rerenderResultRows() }
             )
             techBar = irb
-            scanBtn = irb.refreshBtn
+            scanBtn = null
             // ⚠ 显式 MATCH×WRAP：复用自带 lp 会被 ScrollView 量成整页高
             addView(irb.root, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
@@ -222,7 +223,10 @@ class TechIndicatorQuantFragment : Fragment() {
         scroll.addView(column, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
-        root.addView(scroll, LinearLayout.LayoutParams(
+        // 2026-11-09 用户需求③：指标页下拉刷新（重扫全池）
+        root.addView(com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.swipeWrap(ctx, scroll) {
+            startScan()
+        }, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.MATCH_PARENT
         ))
@@ -268,8 +272,8 @@ class TechIndicatorQuantFragment : Fragment() {
         // 2026-10-31 用户口径：不再让用户勾选信号 —— 7 个信号默认全部启用
         val enabled: Set<Sig> = Sig.values().toSet()
         val serial = ++scanSerial
-        scanBtn.isEnabled = false
-        scanBtn.alpha = 0.5f
+        scanBtn?.isEnabled = false
+        scanBtn?.alpha = 0.5f
         bodyBox.removeAllViews()
         lifecycleScope.launch {
             val ctx = requireContext()
@@ -333,7 +337,7 @@ class TechIndicatorQuantFragment : Fragment() {
             } catch (e: Exception) {
                 status("⚠️ 扫描失败：${e.message}")
             } finally {
-                if (serial == scanSerial) { scanBtn.isEnabled = true; scanBtn.alpha = 1f }
+                if (serial == scanSerial) { scanBtn?.isEnabled = true; scanBtn?.alpha = 1f }
             }
         }
     }
@@ -623,7 +627,7 @@ class TechIndicatorQuantFragment : Fragment() {
         chart.setBackgroundColor(Color.parseColor("#0E1116"))
         chart.description.isEnabled = false
         chart.legend.isEnabled = false
-        chart.setScaleEnabled(true); chart.setPinchZoom(true); chart.setDragEnabled(true)
+        chart.setScaleEnabled(false); chart.setPinchZoom(false); chart.setDragEnabled(false)
         chart.setHighlightPerTapEnabled(false); chart.setHighlightPerDragEnabled(false)
         chart.setVisibleXRangeMaximum((bars.size + 2).toFloat())
         chart.moveViewToX((bars.size - 1).toFloat())
@@ -682,8 +686,8 @@ class TechIndicatorQuantFragment : Fragment() {
             chart.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(h))
             chart.setBackgroundColor(Color.parseColor("#0E1116"))
             chart.description.isEnabled = false
-            chart.legend.textSize = 8f; chart.legend.textColor = GRAY
-            chart.setScaleEnabled(true); chart.setPinchZoom(true); chart.setDragEnabled(true)
+            chart.legend.isEnabled = false
+            chart.setScaleEnabled(false); chart.setPinchZoom(false); chart.setDragEnabled(false)
             chart.setHighlightPerTapEnabled(false); chart.setHighlightPerDragEnabled(false)
             chart.setVisibleXRangeMaximum((n + 2).toFloat())
             chart.moveViewToX((n - 1).toFloat())
@@ -714,8 +718,8 @@ class TechIndicatorQuantFragment : Fragment() {
             chart.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(h))
             chart.setBackgroundColor(Color.parseColor("#0E1116"))
             chart.description.isEnabled = false
-            chart.legend.textSize = 8f; chart.legend.textColor = GRAY
-            chart.setScaleEnabled(true); chart.setPinchZoom(true); chart.setDragEnabled(true)
+            chart.legend.isEnabled = false
+            chart.setScaleEnabled(false); chart.setPinchZoom(false); chart.setDragEnabled(false)
             chart.setHighlightPerTapEnabled(false); chart.setHighlightPerDragEnabled(false)
             chart.setVisibleXRangeMaximum((n + 2).toFloat())
             chart.moveViewToX((n - 1).toFloat())
@@ -731,11 +735,9 @@ class TechIndicatorQuantFragment : Fragment() {
     private fun arrowSet(es: List<Entry>, up: Boolean, color: Int): LineDataSet =
         LineDataSet(es, if (up) "买" else "卖").apply {
             this.color = Color.TRANSPARENT
-            setDrawCircles(false); setDrawValues(true)
-            valueTextSize = 11f; valueTextColor = color; isHighlightEnabled = false
-            valueFormatter = object : ValueFormatter() {
-                override fun getPointLabel(entry: Entry?): String = if (up) "▲" else "▼"
-            }
+            setDrawCircles(true); circleRadius = 3f; setCircleColor(color)
+            setDrawValues(false)
+            isHighlightEnabled = false
         }
 
     private fun styleX(chart: com.github.mikephil.charting.charts.BarLineChartBase<*>, bars: List<TechBar>) {

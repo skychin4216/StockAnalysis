@@ -1,8 +1,8 @@
 """自动选股买卖引擎（core.algorithms.auto_trader）。
 
 场景1（已实现）：拉取 K 线 → XML DAG 选股 → AutoQuant/data/candidates_quant.json。
-本模块消费选股结果，模拟自动买卖，把持仓写入「量化持仓」仓库（real_positions 主账户等价物），
-对应 APK 路径：量化选股 → 我的工作台 → 实仓 → 量化持仓（main 账户 = 自动买卖仓库）。
+本模块消费选股结果，模拟自动买卖，把持仓写入「量化持仓」仓库（quant_auto 账户，即 APK 的 pc 精选），
+对应 APK 路径：工作台 → 持仓 → pc 精选（quant_auto = 自动买卖虚拟盘记账，非券商实盘）。
 
 场景2 架构（本仓库）：券商 API 实时数据 + 真实交易 走 core.broker_api。
   真实券商未接入前，交易通道用 paper 模拟盘（_trade_gateway.PaperGateway，含风控+落盘），
@@ -126,7 +126,8 @@ def build_orders(buy_list, price_map, capital: float = VIRTUAL_CAPITAL):
 
 def apply_orders(orders, live: bool = False):
     import _trade_gateway as tg
-    gw = tg.build("paper", dry_run=not live)
+    # 2026-11-11：--live 必须真正接 QMT 实盘通道（旧实现写死 paper，--live 形同虚设）
+    gw = tg.build("qmt" if live else "paper", dry_run=not live)
     built = [tg.Order(symbol=o["symbol"], side="buy", qty=o["qty"],
                       price=o["price"], order_type="limit", reason=o["reason"])
              for o in orders]
@@ -232,7 +233,8 @@ def manage_positions(store, live=False):
     if not positions:
         return ""
     import _trade_gateway as tg
-    gw = tg.build("paper", dry_run=not live)
+    # 2026-11-11：--live 时持仓管理（到期平仓/做T卖出）也必须走 QMT 实盘
+    gw = tg.build("qmt" if live else "paper", dry_run=not live)
     msgs = []
     remain = []
     for p in positions:
@@ -411,6 +413,22 @@ def main():
     if args.install_task:
         print(install_task())
         return
+    if args.live:
+        # 2026-11-11：真实报单前的硬闸 + 安全检测（fail-closed，不静默）
+        import os
+        if (os.environ.get("TRADE_LIVE") or "").strip() not in ("1", "true", "yes"):
+            print("⚠ --live 已给但 TRADE_LIVE≠1 → 安全闸门强制 dry_run，不会真实报单")
+        else:
+            try:
+                from core.trading.security import security_audit
+                rep = security_audit()
+                print("🔒 交易安全检测: %s（高风险 %d 项）"
+                      % ("通过" if rep["ok"] else "未通过", rep["n_high"]))
+                for f in rep["findings"]:
+                    if f["level"] == "HIGH":
+                        print("   ⚠ " + f["msg"])
+            except Exception as e:                              # noqa: BLE001
+                print("安全检测跳过: %s" % e)
     print(run(reselect=args.reselect, live=args.live))
 
 

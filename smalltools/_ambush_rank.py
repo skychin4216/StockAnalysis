@@ -252,7 +252,7 @@ def _inputs_meta():
     """各路输入文件的最后修改时间 —— 回答「点重算真的重算了吗」：
     排序每次都会重算，但输入若是几天前的文件，结果当然一样。把时间摊开给用户看。"""
     out = {}
-    for n in ("_dip_rebound_pick.json", "dip_universe_cache.json",
+    for n in ("_dip_rebound_pick.json",
               "_etf_holdings.json", "_dividend_watch.json", "_etf_live_picks.json"):
         p = os.path.join(DATA, n)
         out[n] = (time.strftime("%m-%d %H:%M", time.localtime(os.path.getmtime(p)))
@@ -272,6 +272,115 @@ def build(top=10):
 
 
 UPLOAD_KEY = "stockanalysis/quant/ambush_top5.json"
+
+# ── 雷达 TOP10 历史 + 入榜后走势（2026-11-09 用户需求 #2）──────────────
+# 统计页要「雷达 TOP10 5 个交易日内的走势」：每天收盘后记一条 TOP10 快照（同日覆盖），
+# 再对当前 TOP10 逐票给出 首次入榜日/入榜价/现价/入榜后 D+1~D+5 收盘。
+HIST = os.path.join(DATA, "_radar_top10_hist.jsonl")
+
+
+def record_history(items=None, log=print):
+    """每日一条雷达 TOP10 快照（同日覆盖写）。失败只返回 False，不打断调用方。"""
+    if items is None:
+        try:
+            items = rank(10)
+        except Exception:                      # noqa: BLE001
+            return False
+    if not items:
+        return False
+    today = time.strftime("%Y-%m-%d")
+    recs = []
+    try:
+        if os.path.isfile(HIST):
+            with open(HIST, encoding="utf-8") as f:
+                for ln in f:
+                    ln = ln.strip()
+                    if not ln:
+                        continue
+                    try:
+                        o = json.loads(ln)
+                    except ValueError:
+                        continue
+                    if str(o.get("date")) != today:
+                        recs.append(o)
+    except OSError:
+        pass
+    recs.append({
+        "date": today, "ts": time.strftime("%H:%M:%S"),
+        "items": [{"code": r["code"], "name": r.get("name", ""),
+                   "price": r.get("price"), "score": r.get("score")} for r in items],
+    })
+    try:
+        with open(HIST, "w", encoding="utf-8") as f:
+            for o in recs:
+                f.write(json.dumps(o, ensure_ascii=False) + "\n")
+        log("  雷达 TOP10 已记录快照（第 %d 天）" % len(recs))
+        return True
+    except OSError as e:
+        log("  雷达快照写入失败: %r" % e)
+        return False
+
+
+def track_stats(items=None):
+    """当前 TOP10 逐票：首次入榜日 + 入榜价 + 现价 + 入榜后 D+1~D+5 收盘（kline_store）。
+
+    快照历史不足的票 listed_date 为空（今天刚上榜，没有「入榜后」走势可言）。
+    """
+    if items is None:
+        try:
+            items = rank(10)
+        except Exception:                      # noqa: BLE001
+            return []
+    hist = []
+    try:
+        if os.path.isfile(HIST):
+            with open(HIST, encoding="utf-8") as f:
+                for ln in f:
+                    ln = ln.strip()
+                    if ln:
+                        try:
+                            hist.append(json.loads(ln))
+                        except ValueError:
+                            pass
+    except OSError:
+        pass
+    first_seen = {}
+    for o in hist:                             # 文件按时间升序追加 → 首次出现即最早入榜
+        for it in (o.get("items") or []):
+            k = _bare(it.get("code"))
+            if k and k not in first_seen:
+                first_seen[k] = (str(o.get("date") or ""), _f(it.get("price")) or None)
+    store = {}
+    try:
+        import _kline_store as _KS
+        store = _KS.load_store() or {}
+    except Exception:                          # noqa: BLE001
+        store = {}
+    out = []
+    for r in items:
+        k = _bare(r["code"])
+        snaps = ((store.get(r["code"]) or {}).get("snaps")
+                 or (store.get("sh" + k) or {}).get("snaps")
+                 or (store.get("sz" + k) or {}).get("snaps")
+                 or (store.get("bj" + k) or {}).get("snaps") or [])
+        dates = [str(s.get("date") or "") for s in snaps]
+        closes = [_f(s.get("close")) for s in snaps]
+        listed, entry = first_seen.get(k, ("", None))
+        fwd = None
+        if listed and snaps:
+            idx = next((i for i, d in enumerate(dates) if d >= listed), None)
+            if idx is not None:
+                after = closes[idx + 1: idx + 6]
+                base = entry or closes[idx]
+                if after and base:
+                    fwd = {"dates": dates[idx + 1: idx + 6], "closes": after,
+                           "chg%": round((after[-1] / base - 1) * 100, 2)}
+        now = r.get("price") or closes[-1] if closes else r.get("price")
+        total = round((now / entry - 1) * 100, 2) if (now and entry) else None
+        out.append({"code": r["code"], "name": r.get("name", ""), "score": r.get("score"),
+                    "listed_date": listed, "entry": entry, "now": now,
+                    "total_chg%": total, "fwd": fwd})
+    return out
 
 
 def upload(log=print):
@@ -324,6 +433,7 @@ def main(argv=None):
         with open(OUT, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
         print("已写入 %s（%d 条）" % (OUT, data["total"]))
+        record_history(data["items"])   # 2026-11-09：每日 TOP10 快照（同日覆盖）
     if "--upload" in argv:
         print("上传%s" % ("成功" if upload() else "跳过/失败"))
     for i, r in enumerate(data["items"], 1):

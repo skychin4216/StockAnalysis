@@ -1,5 +1,6 @@
 package com.chin.stockanalysis.ui
 
+import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
 import android.app.AlertDialog
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -75,7 +76,9 @@ class WatchlistUnifiedFragment : Fragment() {
     private var currentMode = ViewMode.CANDIDATE
 
     /** 仅主板开关（仅备选池模式可见）；默认关闭以显示中小票（科创/创业），2026-09-06 */
-    private var showOnlyMainBoard = false
+    private var showOnlyMainBoard: Boolean
+        get() = com.chin.stockanalysis.strategy.trade.QuantWorkbenchState.mainBoardOnly
+        set(v) { com.chin.stockanalysis.strategy.trade.QuantWorkbenchState.mainBoardOnly = v }
     private lateinit var mainBoardSwitch: Switch
     private lateinit var mainBoardRow: LinearLayout
 
@@ -160,7 +163,7 @@ class WatchlistUnifiedFragment : Fragment() {
         // 2026-11-08：初始化即同步一次模式相关控件显隐（默认备选池：显示仅主板开关、隐藏来源筛选）
         updateToggleState()
         // loadData 由 onResume 统一触发，避免重复
-        return sv
+        return QuantUiKit.swipeWrap(requireContext(), sv, onRefresh = { loadData() })
     }
 
     /** 每次切换回此 Tab 时检查是否需要刷新（2分钟内不重复加载数据） */
@@ -423,13 +426,8 @@ class WatchlistUnifiedFragment : Fragment() {
             setTextColor(Color.parseColor("#333333"))
             setPadding(0, 0, 8, 0)
         })
-        mainBoardSwitch = Switch(requireContext()).apply {
-            isChecked = false
-            setOnCheckedChangeListener { _, isChecked ->
-                showOnlyMainBoard = isChecked
-                renderList()
-            }
-        }
+        mainBoardSwitch = Switch(requireContext())
+        com.chin.stockanalysis.strategy.trade.QuantWorkbenchState.bindMainBoardSwitch(mainBoardSwitch) { renderList() }
         mainBoardRow.addView(mainBoardSwitch)
         // 2026-11-08：板块位置胶囊（默认关；开=备选池筛掉高位 + 按加减分重排 + 名称后加档位标记）
         // 2026-11-08 二次（用户报「关的时候是黑色的」）：去掉 🧭 图标，关闭态改透明 + 淡边框（offBg="clear"）

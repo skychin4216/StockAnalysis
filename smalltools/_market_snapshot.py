@@ -176,8 +176,12 @@ def build_layers(snapshot, min_mv=20.0, max_count_per_sector=120):
     return sectors
 
 
-def export_small_pool(snapshot, mv_min=20.0, mv_max=120.0, price_max=40.0, need_cache=True):
-    """导出「低价小市值分析池」：20~120亿流通市值且现价<=40元。
+def export_small_pool(snapshot, mv_min=20.0, mv_max=120.0, price_max=None, need_cache=True):
+    """导出「中小市值分析池」：**只按总市值 20~120 亿，不看股价**（2026-11-11 用户口径）。
+
+    旧口径曾有 price_max=40.0（把 96 元的卓易信息、145 元的裕太微这类中小市值票
+    误挡在池外），用户明确「我们只考虑市值，不考虑股价」，故默认 price_max=None。
+    仍保留该参数仅为兼容历史调用（传入数值时才会启用股价上限）。
     need_cache=True 时过滤掉已在核心池(data/kline_store.json)的股票，得到待补清单。
     供轮动规律统计 / 小票轮动实验使用（仅分析层，选股 pipeline 不自动放开）。
     """
@@ -189,7 +193,10 @@ def export_small_pool(snapshot, mv_min=20.0, mv_max=120.0, price_max=40.0, need_
     rows = []
     for secid, v in snapshot.items():
         mv = v["mv_total_yi"]
-        if mv_min <= mv <= mv_max and v["price"] <= price_max and v["price"] > 0:
+        if mv_min <= mv <= mv_max and v["price"] > 0:
+            # 只按市值；price_max 仅兼容历史调用（默认 None = 不设股价上限）
+            if price_max is not None and v["price"] > price_max:
+                continue
             if need_cache and secid in cache:
                 continue
             rows.append({"secid": secid, "name": v["name"], "price": v["price"],

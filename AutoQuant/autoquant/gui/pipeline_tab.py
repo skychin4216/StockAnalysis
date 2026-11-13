@@ -166,6 +166,7 @@ class PipelineEditorTab(QWidget):
         for txt, fn, w in (("重载", self._load_current, 80),
                            ("💾 保存", self._save, 80),
                            ("🧾 校验", self._validate, 80),
+                           ("📊 流程图", self._preview_flow, 100),
                            ("📂 打开目录", self._open_dir, 100)):
             b = QPushButton(txt)
             b.setFixedWidth(w)
@@ -256,6 +257,25 @@ class PipelineEditorTab(QWidget):
             os.startfile(USECASE_DIR)  # noqa: S606 (Windows)
         except Exception as e:  # noqa: BLE001
             QMessageBox.information(self, "目录", "%s\n(%s)" % (USECASE_DIR, e))
+
+    def _preview_flow(self):
+        """渲染当前 pipeline 为流程图 HTML（真实 SVG 连线）并用默认浏览器打开。"""
+        if not self.path or not os.path.isfile(self.path):
+            QMessageBox.information(self, "流程图", "请先在左侧选择一个 pipeline XML")
+            return
+        try:
+            if _HERE not in sys.path:
+                sys.path.insert(0, _HERE)
+            import pipeline_flow
+            info = pipeline_flow.render_xml(self.path)
+            import webbrowser
+            webbrowser.open("file:///" + info["out"].replace("\\", "/"))
+            QMessageBox.information(
+                self, "流程图",
+                "已生成：%s\n节点 %d / 连线 %d / %d 段\n已在默认浏览器打开"
+                % (info["out"], info["nodes"], info["edges"], info["stages"]))
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "流程图", "渲染失败：%s" % e)
 
     # ── 载入 / 保存 ─────────────────────────────────────────────────
     def _load_current(self):

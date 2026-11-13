@@ -542,6 +542,13 @@ class SettingsFragment : Fragment() {
         panel.addView(sw("自动做T / 自动买新（虚拟盘）", AutoPickDaemon.isAutoTradeEnabled(ctx)) { v ->
             AutoPickDaemon.setAutoTradeEnabled(ctx, v)
         })
+        // 2026-11-10 §58.5：PC 主算结果默认优先消费；push_latest 缺失 / 非当日走本地 DAG 兜底时，
+        // APK 用 daily_snapshot 本机数据独立算同口径首板三闸（Kotlin 镜像 PC _first_limit_gate.py，
+        // AGENTS.md §3.2：PC 主算优先、APK 同算法独立实现）。
+        panel.addView(sw("本地兜底启用首板三闸（§58.5）",
+            AutoPickDaemon.isFirstLimitGateEnabled(ctx)) { v ->
+            AutoPickDaemon.setFirstLimitGateEnabled(ctx, v)
+        })
         // 2026-11-07：参考 origin/maosheng 的悬浮预警设计，退到后台显示 PC 精选/做T。
         panel.addView(sw("后台悬浮提醒（PC 精选 / 做T）",
             com.chin.stockanalysis.service.PickAlertStore.isEnabled(ctx)) { v ->

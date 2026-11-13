@@ -3,7 +3,6 @@
  "note": "四路聚合（抄底/ETF持仓/高息/ETF低吸）+ 趋势加分 展示层排序；技术指标为单票工具不参与",
  "inputs": {
   "_dip_rebound_pick.json": "10-30 23:05",
-  "dip_universe_cache.json": "11-05 15:34",
   "_etf_holdings.json": "09-06 03:26",
   "_dividend_watch.json": "11-05 15:32",
   "_etf_live_picks.json": ""

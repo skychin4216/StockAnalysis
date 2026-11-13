@@ -22,9 +22,60 @@ object QuantWorkbenchState {
     @Volatile
     var tradeDate: LocalDate = TradingDayPickerView.recentTradingDay()
 
-    /** 公共「仅主板」开关 */
+    /**
+     * 公共「仅主板」开关 —— **全局唯一状态源**（2026-11-12 用户口径）。
+     *
+     * 雷达公共控制条 `QuantUiKit.radarBar`、六个雷达子页、工作台周期页，以及自选/备选池/
+     * 策略列表/AI 分析各自建的 Switch，全部读写这里：任一切换立即广播，所有已注册
+     * 开关与页面同步。这样「仅主板 开/关」这一颗开关就能作用到全部「仅主板」的地方。
+     *
+     * ⚠ 不动 `pos120` / `BoardPosGate`（用户明确「只是这个开关哈」）；
+     * ⚠ `PipelineConfig.onlyMainBoard` / `DataFeedConfig.onlyMainBoard` 是 DAG 节点与
+     *   单次查询的参数，由 XML/调用点显式指定，不是这个 UI 开关，保持原样。
+     */
     @Volatile
-    var mainBoardOnly: Boolean = true
+    private var _mainBoardOnly: Boolean = true
+
+    private val mainBoardListeners =
+        java.util.concurrent.CopyOnWriteArrayList<(Boolean) -> Unit>()
+
+    var mainBoardOnly: Boolean
+        get() = _mainBoardOnly
+        set(v) {
+            if (_mainBoardOnly == v) return
+            _mainBoardOnly = v
+            mainBoardListeners.forEach { runCatching { it(v) } }
+        }
+
+    /** 监听全局「仅主板」变化，返回注销函数（View detach / onDestroyView 时调用）。 */
+    fun observeMainBoard(l: (Boolean) -> Unit): () -> Unit {
+        mainBoardListeners.add(l)
+        return { mainBoardListeners.remove(l) }
+    }
+
+    /**
+     * 把一个自建 `Switch` 接到全局状态：初始化读共享、点击写共享、其它页改动时自动同步显示，
+     * View detach 时自动注销监听（WeakReference 防泄漏）。[onChange] 供页面重渲染。
+     */
+    fun bindMainBoardSwitch(
+        sw: android.widget.Switch,
+        onChange: (Boolean) -> Unit = {}
+    ) {
+        sw.isChecked = mainBoardOnly
+        sw.setOnCheckedChangeListener { _, c ->
+            mainBoardOnly = c
+            onChange(c)
+        }
+        val ref = java.lang.ref.WeakReference(sw)
+        val listener: (Boolean) -> Unit = { on ->
+            ref.get()?.let { if (it.isChecked != on) it.isChecked = on }
+        }
+        val unreg = observeMainBoard(listener)
+        sw.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) {}
+            override fun onViewDetachedFromWindow(v: android.view.View) { unreg() }
+        })
+    }
 
     /** 各周期页的周期选择（Key = 周期页固定 key，如 "short" / "mid"） */
     private val periodSelections = ConcurrentHashMap<String, Int>()

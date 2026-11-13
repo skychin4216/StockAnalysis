@@ -52,29 +52,35 @@ fun gapPctOf(prevClose: Double, openPrice: Double): Double =
  * @param marketCrash 大盘是否暴跌（CRASH）。APP 侧代理：上证实时跌幅 ≤ -3%；
  *                    Python 侧用三指数近 6 日跌幅 ≤ -4%（_full_cycle_backtest.market_state）。
  */
-fun gapTDecision(gap: Double, marketCrash: Boolean): GapTDecision = when {
-    marketCrash -> GapTDecision(
-        "RT_SELL", 0,
-        "大盘暴跌：收阳率仅30~42%、open→close全负，一律先卖后买，不接低开", "开盘附近直接卖")
-    gap >= 5.0 -> GapTDecision(
-        "RT_SELL", 0,
-        "≥+5%大幅高开：收阳率仅35.9%、下影>上影，高开即最高，开盘就卖", "开盘附近直接卖")
-    gap >= 3.0 -> GapTDecision(
-        "RT_SELL", 0,
-        "+3~5%高开：open→close仍+0.24%，开盘卖会卖飞，等冲高(上影2.0%)卖", "等冲高再卖")
-    gap >= 0.5 -> GapTDecision(
-        "RT_SELL", 0,
-        "+0.5~3%高开：收阳率46%、open→close仍为正，等早盘冲高(上影1.1~1.7%)卖", "等早盘冲高再卖")
-    gap >= -0.5 -> GapTDecision(
-        "HOLD", 0, "平开：收阳率48.4%，正反T都无边际，按支撑/阻力与时段决定", "观察")
-    gap >= -1.0 -> GapTDecision(
-        "HOLD", 0, "-0.5~-1%微低开：open→close仅+0.25%，扣成本0.3%后不划算", "观察")
-    gap >= -5.0 -> GapTDecision(
-        "T_BUY", 0,
-        "-1~-5%低开：收阳率53.5~54.3%方向对；下影1.08~1.58%说明开盘后还要再探约1%", "等回踩企稳再买")
-    else -> GapTDecision(
-        "T_BUY", 0,
-        "≤-5%深低开：正T空间最大(6.39%)但收阳率仅48.7%，快进快出，冲高必走", "等回踩买+冲高必走")
+fun gapTDecision(gap: Double, marketCrash: Boolean, launchCoef: Double = 1.0): GapTDecision {
+    val d = when {
+        marketCrash -> GapTDecision(
+            "RT_SELL", 0,
+            "大盘暴跌：收阳率仅30~42%、open→close全负，一律先卖后买，不接低开", "开盘附近直接卖")
+        gap >= 5.0 -> GapTDecision(
+            "RT_SELL", 0,
+            "≥+5%大幅高开：收阳率仅35.9%、下影>上影，高开即最高，开盘就卖", "开盘附近直接卖")
+        gap >= 3.0 -> GapTDecision(
+            "RT_SELL", 0,
+            "+3~5%高开：open→close仍+0.24%，开盘卖会卖飞，等冲高(上影2.0%)卖", "等冲高再卖")
+        gap >= 0.5 -> GapTDecision(
+            "RT_SELL", 0,
+            "+0.5~3%高开：收阳率46%、open→close仍为正，等早盘冲高(上影1.1~1.7%)卖", "等早盘冲高再卖")
+        gap >= -0.5 -> GapTDecision(
+            "HOLD", 0, "平开：收阳率48.4%，正反T都无边际，按支撑/阻力与时段决定", "观察")
+        gap >= -1.0 -> GapTDecision(
+            "HOLD", 0, "-0.5~-1%微低开：open→close仅+0.25%，扣成本0.3%后不划算", "观察")
+        gap >= -5.0 -> GapTDecision(
+            "T_BUY", 0,
+            "-1~-5%低开：收阳率53.5~54.3%方向对；下影1.08~1.58%说明开盘后还要再探约1%", "等回踩企稳再买")
+        else -> GapTDecision(
+            "T_BUY", 0,
+            "≤-5%深低开：正T空间最大(6.39%)但收阳率仅48.7%，快进快出，冲高必走", "等回踩买+冲高必走")
+    }
+    // 龙头启动软提示（2026-11-13 落地）：仅标注，绝不翻转 action。
+    // launchCoef<1 → 板块已启动/已透支，谨慎；=1 中性。
+    return if (launchCoef == 1.0) d
+    else d.copy(note = d.note + " · 龙头启动软提示(×%.2f)".format(launchCoef))
 }
 
 /**
@@ -141,7 +147,14 @@ data class TTradeStats(
     val openCount: Int,
     val totalProfit: Double,
     val winRate: Double,
-    val totalTrades: Int
+    val totalTrades: Int,
+    // 2026-11-12：做T/反T 分拆
+    val tCount: Int = 0,          // 正T 完成笔数（开仓腿 T_BUY）
+    val tWin: Int = 0,            // 正T 盈利笔数
+    val tProfit: Double = 0.0,    // 正T 累计盈亏
+    val rtCount: Int = 0,         // 反T 完成笔数（开仓腿 RT_SELL）
+    val rtWin: Int = 0,           // 反T 盈利笔数
+    val rtProfit: Double = 0.0    // 反T 累计盈亏
 )
 
 /**
@@ -943,12 +956,21 @@ class TTradeEngine(private val context: Context) {
         val winCount = db.tTradeRecordDao().getWinCount(periodType)
         val totalClosed = db.tTradeRecordDao().getTotalClosedCount(periodType)
         val winRate = if (totalClosed > 0) winCount.toDouble() / totalClosed * 100 else 0.0
+        // 2026-11-12：做T/反T 分拆（开仓腿 T_BUY=正T、RT_SELL=反T）
+        val tClose = db.tTradeRecordDao().getTCloseCount(periodType)
+        val tWin = db.tTradeRecordDao().getTWinCount(periodType)
+        val tProfit = db.tTradeRecordDao().getTTotalProfit(periodType) ?: 0.0
+        val rtClose = db.tTradeRecordDao().getRtCloseCount(periodType)
+        val rtWin = db.tTradeRecordDao().getRtWinCount(periodType)
+        val rtProfit = db.tTradeRecordDao().getRtTotalProfit(periodType) ?: 0.0
 
         return TTradeStats(
             openCount = openCount,
             totalProfit = totalProfit,
             winRate = winRate,
-            totalTrades = totalClosed
+            totalTrades = totalClosed,
+            tCount = tClose, tWin = tWin, tProfit = tProfit,
+            rtCount = rtClose, rtWin = rtWin, rtProfit = rtProfit
         )
     }
 

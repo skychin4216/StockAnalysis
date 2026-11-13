@@ -444,12 +444,24 @@ class RemoteControl:
 
     @staticmethod
     def _build_adb_cmd(params: Dict):
-        """构造 adb 广播命令：触发手机 StockAnalysis 刷新/上传。"""
-        broadcast = params.get('broadcast') or 'com.chin.stockanalysis.action.REFRESH_DATA'
-        extra = params.get('extra') or ''
-        base = ['adb', 'shell', 'am', 'broadcast', '-a', broadcast]
-        if extra:
-            base += ['-e', 'cmd', extra]
+        """构造 adb 广播命令：触发手机 StockAnalysis 刷新/上传。
+
+        2026-11-12 修：APK `CommandReceiver` 监听的是
+        action=`com.chin.stockanalysis.CMD`、String extra 名=`command`；
+        旧默认 action `com.chin.stockanalysis.action.REFRESH_DATA` + `-e cmd`，
+        手机端根本收不到 → 「触发 APK 数据刷新」任务长期空转、日线不同步。
+        command 可选 status/sync/upload/download/kline/refresh 等；
+        --ez force true 对应 APK 的强制刷新分支。
+        """
+        params = params or {}
+        broadcast = params.get('broadcast') or 'com.chin.stockanalysis.CMD'
+        command = params.get('extra') or params.get('command') or 'refresh'
+        base = ['adb', 'shell', 'am', 'broadcast', '-a', broadcast,
+                '--es', 'command', str(command)]
+        if params.get('force'):
+            base += ['--ez', 'force', 'true']
+        if params.get('code') and str(command) == 'kline':
+            base += ['--es', 'code', str(params['code'])]
         return base
 
     # ── 辅助 ──────────────────────────────────────────────

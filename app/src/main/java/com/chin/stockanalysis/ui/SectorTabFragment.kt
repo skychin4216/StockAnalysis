@@ -1,5 +1,6 @@
 package com.chin.stockanalysis.ui
 
+import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
@@ -96,11 +97,12 @@ class SectorTabFragment : Fragment() {
             setPadding(dp(12), 0, dp(12), dp(28))
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
         }
-        root.addView(ScrollView(requireContext()).apply {
+        val sv = ScrollView(requireContext()).apply {
             isVerticalScrollBarEnabled = false
             addView(listBox)
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f)
-        })
+        }
+        val swipe = QuantUiKit.swipeWrap(requireContext(), sv, onRefresh = { refreshFromCache() })
+        root.addView(swipe, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         startRefresh()
         return root
     }

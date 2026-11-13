@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.TableLayout
 import android.widget.TableRow
 import android.widget.TextView
+import com.chin.stockanalysis.strategy.trade.QuantWorkbenchState
 
 /**
  * ## 工作台统一 UI 构件（公共类 · 2026-09-10 抽取）
@@ -58,6 +59,32 @@ class QuantPalette(
 )
 
 object QuantUiKit {
+
+    /**
+     * 2026-11-09 用户需求③：下拉刷新推广到所有列表页（雷达/抄底/ETF/高息/因子/指标…）。
+     * 把页面滚动容器包进 SwipeRefreshLayout；刷新回调触发后 2.5s 自动收起指示器
+     *（各页刷新多为异步重算，统一超时收起比逐页挂完成回调简单可靠）。
+     */
+    fun swipeWrap(
+        ctx: android.content.Context,
+        content: android.view.View,
+        onRefresh: () -> Unit
+    ): androidx.swiperefreshlayout.widget.SwipeRefreshLayout =
+        androidx.swiperefreshlayout.widget.SwipeRefreshLayout(ctx).apply {
+            layoutParams = android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            addView(content, android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            ))
+            setOnRefreshListener {
+                runCatching { onRefresh() }
+                    .onFailure { android.util.Log.w("QuantUiKit", "下拉刷新失败: ${it.message}") }
+                postDelayed({ isRefreshing = false }, 2500)
+            }
+        }
 
     /** ETF 页：深色底（#0E1116），红涨绿跌沿用 A 股盘面习惯。 */
     val DARK = QuantPalette(
@@ -459,10 +486,10 @@ object QuantUiKit {
             )
         }
         val sw = android.widget.Switch(ctx).apply {
-            text = "仅主板"; textSize = 11f; isChecked = onlyMain
+            text = "仅主板"; textSize = 11f
             setTextColor(color(labelColor))
-            setOnCheckedChangeListener { _, c -> onOnlyMain(c) }
         }
+        QuantWorkbenchState.bindMainBoardSwitch(sw) { c -> onOnlyMain(c) }
         val dateTv = TextView(ctx).apply {
             text = dateText; textSize = 11f; setTextColor(color(labelColor))
             setPadding(dp(ctx, 8), 0, 0, 0)
@@ -507,10 +534,9 @@ object QuantUiKit {
         val root: LinearLayout,
         val holdTab: TextView,
         val ambushTab: TextView,
-        val mainSwitch: android.widget.Switch,
+        val mainSwitch: TextView,
         val pos120Pill: TextView,
         val searchPill: TextView,
-        val refreshBtn: TextView,
         val actionRow: LinearLayout,
         val actionViews: List<TextView>,
         val searchBar: LinearLayout,
@@ -567,7 +593,6 @@ object QuantUiKit {
         holdSelected: Boolean,
         onHold: () -> Unit,
         onAmbush: () -> Unit,
-        onRefresh: () -> Unit,
         onSearchText: (String) -> Unit,
         /** 回车/搜索键单独回调（ETF 页要「跳聊天问 AI」）；不传则与 [onSearchText] 同。 */
         onSubmitText: ((String) -> Unit)? = null,
@@ -578,6 +603,9 @@ object QuantUiKit {
         actionSelected: Int = -1,
         onPos120: (Boolean) -> Unit = {}
     ): RadarBar {
+        // 2026-11-12：板块索引在公共控制条里统一加载一次（六个雷达子页共用），
+        // 之后 StockSearch 才能按「消费 / 光通信」等板块名搜出成分股。
+        com.chin.stockanalysis.util.BoardIndex.ensure(ctx.applicationContext)
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
 
         // ── 行1：持仓成分 · 仅主板 · pos120 · 🔍 · 埋伏 · …… · 刷新 ──
@@ -589,11 +617,23 @@ object QuantUiKit {
         var self: RadarBar? = null
         val holdTab = segBtn(ctx, labelHold) { self?.setSelected(true); onHold() }
         val ambushTab = segBtn(ctx, labelAmbush) { self?.setSelected(false); onAmbush() }
-        val sw = android.widget.Switch(ctx).apply {
-            text = "仅主板"; textSize = 11f; isChecked = onlyMain
-            setTextColor(color("#E0E0E0"))
-            setOnCheckedChangeListener { _, c -> onOnlyMain(c) }
+        // 2026-11-08 用户口径：「仅主板」不再是 Switch 图标，改成与 pos120 同款胶囊开关，
+        // 显示「仅主板 开」/「仅主板 关」，点一次翻转；字段名保留 mainSwitch（各页只用它的显隐）。
+        // 2026-11-12 用户口径：「仅主板 开/关」这一颗开关要作用到所有「仅主板」的地方。
+        // 状态源 = QuantWorkbenchState.mainBoardOnly（全局单例）；任一页切换会广播，
+        // 这里用 WeakReference + detach 注销把本胶囊也同步重绘，避免多页状态走形。
+        val sw = pillToggle(ctx, "仅主板", QuantWorkbenchState.mainBoardOnly, "#E0E0E0", "clear") { on ->
+            QuantWorkbenchState.mainBoardOnly = on
+            onOnlyMain(on)
         }
+        val swRef = java.lang.ref.WeakReference(sw)
+        val unregPill = QuantWorkbenchState.observeMainBoard { on ->
+            swRef.get()?.let { paintPill(it, on, "仅主板", "#E0E0E0", "clear") }
+        }
+        sw.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {}
+            override fun onViewDetachedFromWindow(v: View) { unregPill() }
+        })
         val posOn = com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx)
         val posPill = pillToggle(ctx, "pos120", posOn, "#E0E0E0", "clear") { on ->
             com.chin.stockanalysis.strategy.gate.BoardPosGate.setOn(ctx, on)
@@ -608,27 +648,22 @@ object QuantUiKit {
                 setColor(color("#37474F")); cornerRadius = dp(ctx, 14).toFloat()
             }
         }
-        val refresh = TextView(ctx).apply {
-            text = "刷新"; textSize = 13f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            setPadding(dp(ctx, 12), dp(ctx, 3), dp(ctx, 12), dp(ctx, 3)); isClickable = true
-            background = GradientDrawable().apply {
-                setColor(color("#1565C0")); cornerRadius = dp(ctx, 8).toFloat()
-            }
-            setOnClickListener { onRefresh() }
-        }
+        // 2026-11-13：顺序 = 持仓成分 · 仅主板 · pos120 · 埋伏 ·（弹簧）· 🔍
+        // 把搜索图标移到最右侧并加一段弹簧，让它显得独立一点（用户口径）。
         row1.addView(holdTab)
         row1.addView(sw, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { leftMargin = dp(ctx, 6) })
         row1.addView(posPill)
-        row1.addView(searchPill, LinearLayout.LayoutParams(
+        row1.addView(ambushTab, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { leftMargin = dp(ctx, 6) })
-        row1.addView(ambushTab)
         row1.addView(View(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        row1.addView(refresh)
+        row1.addView(searchPill, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { leftMargin = dp(ctx, 6) })
         root.addView(row1, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
@@ -651,23 +686,40 @@ object QuantUiKit {
 
         // ── 搜索条（默认隐藏，点 🔍 展开）──
         val et = searchEditText(ctx, searchHint)
+        // 2026-11-12：命中板块提示行 —— 公共 UI 单一来源，六个雷达子页输入「消费」/
+        // 「光通信」都会看到「板块：消费电子(10) · …」，而不是「无结果」。
+        val sectorHintTv = TextView(ctx).apply {
+            textSize = 11f
+            setTextColor(color("#FFB74D"))
+            setPadding(dp(ctx, 2), dp(ctx, 2), dp(ctx, 2), dp(ctx, 2))
+            visibility = View.GONE
+        }
+        fun showSectorHint(q: String) {
+            val h = com.chin.stockanalysis.util.StockSearch.sectorHint(q)
+            sectorHintTv.text = h
+            sectorHintTv.visibility = if (h.isBlank()) View.GONE else View.VISIBLE
+        }
         val bar = wrapSearchBar(
             ctx, et,
             onSubmit = {
                 val t = et.text.toString()
+                showSectorHint(t)
                 if (onSubmitText != null) onSubmitText.invoke(t) else onSearchText(t)
             },
-            onTextChanged = { q -> onSearchText(q) }
+            onTextChanged = { q -> showSectorHint(q); onSearchText(q) }
         )
         bar.visibility = View.GONE
         root.addView(bar)
+        root.addView(sectorHintTv)
         searchPill.setOnClickListener {
             val show = bar.visibility != View.VISIBLE
             bar.visibility = if (show) View.VISIBLE else View.GONE
-            if (show) et.requestFocus() else { et.setText(""); onSearchText("") }
+            if (show) et.requestFocus() else {
+                et.setText(""); showSectorHint(""); onSearchText("")
+            }
         }
 
-        val rb = RadarBar(root, holdTab, ambushTab, sw, posPill, searchPill, refresh, actionRow, actionViews, bar, et)
+        val rb = RadarBar(root, holdTab, ambushTab, sw, posPill, searchPill, actionRow, actionViews, bar, et)
         self = rb
         rb.setSelected(holdSelected)
         return rb
@@ -826,10 +878,10 @@ object QuantUiKit {
             )
         }
         val sw = android.widget.Switch(ctx).apply {
-            text = "仅主板"; textSize = 11f; isChecked = onlyMain
+            text = "仅主板"; textSize = 11f
             setTextColor(color(labelColor))
-            setOnCheckedChangeListener { _, c -> onOnlyMain(c) }
         }
+        QuantWorkbenchState.bindMainBoardSwitch(sw) { c -> onOnlyMain(c) }
         val dateTv = TextView(ctx).apply {
             text = dateText; textSize = 11f; setTextColor(color(labelColor))
             layoutParams = LinearLayout.LayoutParams(

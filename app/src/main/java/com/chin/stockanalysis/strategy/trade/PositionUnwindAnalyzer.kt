@@ -97,7 +97,11 @@ object PositionUnwindAnalyzer {
         val bottoming = !stillFalling && signals.isNotEmpty()
 
         // ── 关键支撑位 ──
-        val support = listOf(recentLow, ma10 * 0.99, ma20 * 0.98).maxOrNull() ?: price
+        // 2026-11-11：深跌票 MA10/MA20 仍在现价上方 → max(...) 会把「支撑」抬到市价之上，
+        // 文案给出「于 19.93 补仓」而现价 18.00，挂低价单永远不可能以更高价成交。
+        // 与 PC smalltools/_unwind.py 同口径：补仓参考必须落在现价下方。
+        val supportRaw = listOf(recentLow, ma10 * 0.99, ma20 * 0.98).maxOrNull() ?: price
+        val support = supportRaw.coerceIn(price * 0.90, price * 0.995)
 
         return if (!bottoming) {
             // 下跌中：禁止补仓，等待止跌

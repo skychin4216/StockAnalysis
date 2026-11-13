@@ -419,6 +419,12 @@ class StockCheckPipeline(
 
     suspend fun analyze(context: Context, stockCode: String): StockCheckResult {
         val db = StockDatabase.getInstance(context)
+        // 2026-11-11 用户口径「主库有就直接读，缺的按需拉」：
+        // Room daily_snapshot 已有 ≥20 根 → 零网络直接读；缺的才补拉该票历史并落库。
+        // 走共享组件单一来源（DynamicKline），带限量/预算/失败冷却/ST 清理，不阻塞打分。
+        try {
+            com.chin.stockanalysis.strategy.data.DynamicKline.ensureOne(context, stockCode)
+        } catch (_: Exception) { }
         return analyze(db, stockCode)
     }
 

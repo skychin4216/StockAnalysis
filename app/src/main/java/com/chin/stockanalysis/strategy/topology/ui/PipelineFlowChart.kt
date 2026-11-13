@@ -16,11 +16,12 @@ import com.chin.stockanalysis.strategy.topology.xml.PipelineXmlParser
 /**
  * ## Pipeline 竖屏分层流程图公共工具
  *
- * 参考 57c2215 新版 UI 的显示方式：动态读取 `assets/usecases/{useCaseId}_pipeline.xml`，
- * Kahn 拓扑分层后用 WebView + HTML 弹窗展示（竖屏友好）：
- * - 每一层左侧显示分类名（L0 数据 / L1 环境 / L2 股票池 …）
- * - 层与层之间显示向下的箭头（↓），表达数据流向（从上往下）
- * - 每个节点卡片显示名称 + 模块小字
+ * 2026-11-11 重做（先在 exe 的 `AutoQuant/autoquant/gui/pipeline_flow.py` 验证，
+ * 同一套布局/配色再 port 到此）。动态读取 `assets/usecases/{useCaseId}_pipeline.xml`：
+ * - 最长路径分层（比 Kahn 入度分层更紧凑）+ 层内按上游平均列排序减少连线交叉
+ * - **每条 DAG 边画一条贝塞尔曲线 + 箭头**，可追踪真实数据依赖（旧版只画层间通用 ↓）
+ * - 深色渐变节点卡片（名称 + module 小字）+ 六类配色图例
+ * - 窄屏 JS 自动等比缩放，保证手机竖屏一屏看全；四相 A~E 多段共用一份 CSS
  *
  * 供 [QuantFragmentBase.openPipelineEditor] 与 [TopologyEditorActivity] 复用：
  * 当点击某个 Usecase 或 Pipeline 时，调用 [showFlowChart] 加载并按分层显示；
@@ -178,7 +179,12 @@ object PipelineFlowChart {
     ) {
         val chartView = WebView(context).apply {
             setBackgroundColor(0xFF1A1D29.toInt())
-            settings.javaScriptEnabled = true
+            settings.javaScriptEnabled = true       // 新版流程图靠 JS 做窄屏自适应
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = false  // 禁止把长链整页压进一屏（字会不可读）
+            settings.setSupportZoom(true)
+            settings.setDisplayZoomControls(false)
+            settings.textZoom = 110   // 2026-11-12：手机竖屏再放大 10%，配合 CSS 字号
             loadDataWithBaseURL(null, chartHtml, "text/html", "UTF-8", null)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -188,6 +194,7 @@ object PipelineFlowChart {
         val textView = WebView(context).apply {
             setBackgroundColor(0xFF1A1D29.toInt())
             settings.javaScriptEnabled = true
+            settings.textZoom = 110
             loadDataWithBaseURL(null, textHtml, "text/html", "UTF-8", null)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -313,59 +320,195 @@ object PipelineFlowChart {
         }
     }
 
-    /** 生成分层流程图 HTML（参考 57c2215 新版 UI：层标签 + 层间箭头 + 节点卡片）。 */
-    fun buildPipelineFlowHtml(dag: DagPipeline, useCaseId: String): String {
-        val layers = kahnLayers(dag)
-        // 层间边的统计：source 在上层、target 在下层
-        val edgeBetween = HashMap<Pair<Int, Int>, Int>()
-        dag.edges.forEach { e: DagEdge ->
-            val si = layers.indexOfFirst { it.any { n -> n.nodeId == e.sourceNodeId } }
-            val ti = layers.indexOfFirst { it.any { n -> n.nodeId == e.targetNodeId } }
-            if (si >= 0 && ti >= 0 && si < ti) {
-                val k = si to ti
-                edgeBetween[k] = (edgeBetween[k] ?: 0) + 1
+    // ── 2026-11-11 新版流程图：最长路径分层 + 节点间真实 SVG 连线 ──────────
+    // 与 PC 端 AutoQuant/autoquant/gui/pipeline_flow.py 同一套布局/配色逻辑：
+    //   · 最长路径分层（比 Kahn 入度分层更紧凑）；层内按上游平均列排序减少交叉
+    //   · 每条 DAG 边画一条贝塞尔曲线 + 箭头，可追踪真实数据依赖（旧版只画层间通用 ↓）
+    //   · 深色渐变卡片 + 六类配色 + 图例；窄屏自动等比缩放
+
+    private const val F_NW = 176
+    private const val F_NH = 68
+    private const val F_CG = 48
+    private const val F_RG = 56
+
+    private data class FlowPos(val col: Int, val layer: Int)
+    private data class FlowLayout(
+        val pos: Map<String, FlowPos>,
+        val edges: List<Pair<String, String>>,
+        val maxLayer: Int,
+        val maxCol: Int
+    )
+
+    /** 计算节点坐标（对齐 PC 端 layout()）。 */
+    private fun flowLayout(dag: DagPipeline): FlowLayout {
+        val ids = dag.nodes.map { it.nodeId }
+        val idset = ids.toSet()
+        val adj = HashMap<String, MutableList<String>>()
+        val rev = HashMap<String, MutableList<String>>()
+        val edges = ArrayList<Pair<String, String>>()
+        dag.edges.forEach { e ->
+            if (e.sourceNodeId in idset && e.targetNodeId in idset && e.sourceNodeId != e.targetNodeId) {
+                adj.getOrPut(e.sourceNodeId) { ArrayList() }.add(e.targetNodeId)
+                rev.getOrPut(e.targetNodeId) { ArrayList() }.add(e.sourceNodeId)
+                edges.add(e.sourceNodeId to e.targetNodeId)
             }
         }
+        val indeg = HashMap<String, Int>()
+        ids.forEach { indeg[it] = 0 }
+        edges.forEach { indeg[it.second] = (indeg[it.second] ?: 0) + 1 }
+        val queue = java.util.ArrayDeque<String>()
+        ids.forEach { if ((indeg[it] ?: 0) == 0) queue.addLast(it) }
+        val order = ArrayList<String>()
+        while (!queue.isEmpty()) {
+            val u = queue.removeFirst()
+            order.add(u)
+            adj[u]?.forEach { v ->
+                val d = (indeg[v] ?: 1) - 1
+                indeg[v] = d
+                if (d == 0) queue.addLast(v)
+            }
+        }
+        ids.forEach { if (it !in order) order.add(it) }   // 环保护
+        val layer = HashMap<String, Int>()
+        ids.forEach { layer[it] = 0 }
+        order.forEach { u ->
+            val lu = layer[u] ?: 0
+            adj[u]?.forEach { v -> layer[v] = maxOf(layer[v] ?: 0, lu + 1) }
+        }
+        val byLayer = HashMap<Int, MutableList<String>>()
+        ids.forEach { byLayer.getOrPut(layer[it] ?: 0) { ArrayList() }.add(it) }
+        val col = HashMap<String, Int>()
+        val maxLayer = layer.values.maxOrNull() ?: 0
+        for (L in 0..maxLayer) {
+            val members = byLayer[L] ?: continue
+            members.sortWith(compareBy<String> { id ->
+                val ps = rev[id]
+                if (ps == null || ps.isEmpty()) 0.0
+                else ps.map { (col[it] ?: 0).toDouble() }.average()
+            }.thenBy { it })
+            members.forEachIndexed { idx, id -> col[id] = idx }
+        }
+        val pos = HashMap<String, FlowPos>()
+        ids.forEach { pos[it] = FlowPos(col[it] ?: 0, layer[it] ?: 0) }
+        return FlowLayout(pos, edges, maxLayer, col.values.maxOrNull() ?: 0)
+    }
 
+    private val FLOW_CSS = """
+      *{box-sizing:border-box;}
+      body{background:#1A1D29;color:#E6EDF7;font-family:-apple-system,Segoe UI,Roboto,sans-serif;margin:0;padding:14px;}
+      h2{font-size:17px;text-align:center;color:#7EB6FF;margin:0 0 6px;}
+      .legend{text-align:center;margin:4px 0 12px;}
+      .lg{display:inline-block;color:#fff;font-size:12px;padding:2px 9px;border-radius:10px;margin:0 3px;}
+      .stg{text-align:center;color:#9FB4D6;font-size:13px;font-weight:700;margin:14px 0 8px;letter-spacing:1px;}
+      .fit{width:100%;overflow-x:auto;overflow-y:hidden;}
+      .stagewrap{position:relative;margin:0 auto;transform-origin:top left;}
+      svg{position:absolute;left:0;top:0;}
+      .edge{fill:none;stroke:#6E92C0;stroke-width:1.7;opacity:.72;}
+      .node{position:absolute;border-radius:11px;padding:6px 9px;color:#fff;
+            box-shadow:0 3px 8px rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.20);
+            display:flex;flex-direction:column;justify-content:center;overflow:hidden;}
+      .node .nm{font-size:14px;font-weight:700;line-height:1.25;
+            display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+            white-space:normal;word-break:break-all;overflow:hidden;}
+      .node .sub{font-size:11px;opacity:.85;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .n-data{background:linear-gradient(160deg,#2D6A4F,#1E4D39);}
+      .n-env{background:linear-gradient(160deg,#1B4965,#123247);}
+      .n-pool{background:linear-gradient(160deg,#6C4AB6,#4A3180);}
+      .n-strat{background:linear-gradient(160deg,#B3541E,#7E3A14);}
+      .n-ai{background:linear-gradient(160deg,#9B2226,#6B1417);}
+      .n-order{background:linear-gradient(160deg,#0B525B,#073A41);}
+      .note{font-size:12px;color:#8FA3C0;margin-top:8px;line-height:1.6;}
+      .stage-sep{text-align:center;color:#FFD54F;font-size:15px;font-weight:700;margin:14px 0 6px;}
+    """.trimIndent()
+
+    /** 窄屏适配：等比缩放但设 0.72 下限；再窄就改为横向滚动，绝不把字压到看不清。 */
+    private val FLOW_FIT_JS = """
+      (function(){var fits=document.querySelectorAll('.fit');
+        for(var k=0;k<fits.length;k++){var fit=fits[k],inner=fit.querySelector('.stagewrap');
+          if(!inner)continue;var avail=fit.clientWidth||document.body.clientWidth,w=inner.offsetWidth;
+          var s=(w>avail&&avail>0)?avail/w:1;
+          if(s<0.72){inner.style.transform='none';fit.style.overflowX='auto';
+            fit.style.height=(inner.offsetHeight+8)+'px';}
+          else{inner.style.transform='scale('+s+')';
+            fit.style.height=(inner.offsetHeight*s+8)+'px';}}})();
+    """.trimIndent()
+
+    private fun flowLegend(): String {
+        val items = listOf(
+            "n-data" to "数据", "n-env" to "环境", "n-pool" to "股票池",
+            "n-strat" to "策略", "n-ai" to "AI过滤", "n-order" to "交易操作"
+        )
+        val colors = mapOf(
+            "n-data" to "#2D6A4F", "n-env" to "#1B4965", "n-pool" to "#6C4AB6",
+            "n-strat" to "#B3541E", "n-ai" to "#9B2226", "n-order" to "#0B525B"
+        )
+        val sb = StringBuilder("<div class=\"legend\">")
+        items.forEach { (k, v) ->
+            sb.append("<span class=\"lg\" style=\"background:").append(colors[k]).append("\">")
+                .append(v).append("</span>")
+        }
+        return sb.append("</div>").toString()
+    }
+
+    /** 生成一段 DAG 的画布：SVG 贝塞尔连线 + 绝对定位节点卡片。 */
+    private fun buildFlowStage(dag: DagPipeline): String {
+        val lay = flowLayout(dag)
+        val W = lay.maxCol * (F_NW + F_CG) + F_NW + 36
+        val H = lay.maxLayer * (F_NH + F_RG) + F_NH + 36
+        val sb = StringBuilder()
+        sb.append("<div class=\"fit\"><div class=\"stagewrap\" style=\"width:").append(W)
+            .append("px;height:").append(H).append("px\">")
+        sb.append("<svg width=\"").append(W).append("\" height=\"").append(H).append("\">")
+        sb.append("<defs><marker id=\"arw\" markerWidth=\"9\" markerHeight=\"9\" refX=\"6.5\" ")
+            .append("refY=\"3\" orient=\"auto\"><path d=\"M0,0 L6.5,3 L0,6 Z\" fill=\"#6E92C0\"/>")
+            .append("</marker></defs>")
+        lay.edges.forEach { (s, t) ->
+            val a = lay.pos[s] ?: return@forEach
+            val b = lay.pos[t] ?: return@forEach
+            val sx = a.col * (F_NW + F_CG) + F_NW / 2
+            val sy = a.layer * (F_NH + F_RG) + F_NH
+            val tx = b.col * (F_NW + F_CG) + F_NW / 2
+            val ty = b.layer * (F_NH + F_RG)
+            val cy = (ty - sy) / 2
+            sb.append("<path class=\"edge\" marker-end=\"url(#arw)\" d=\"M")
+                .append(sx).append(" ").append(sy).append(" C ")
+                .append(sx).append(" ").append(sy + cy).append(" ")
+                .append(tx).append(" ").append(ty - cy).append(" ")
+                .append(tx).append(" ").append(ty).append("\"/>")
+        }
+        sb.append("</svg>")
+        dag.nodes.forEach { n ->
+            val p = lay.pos[n.nodeId] ?: FlowPos(0, 0)
+            val tip = escapeHtml(n.nodeName.ifBlank { n.nodeId })
+            var sub = escapeHtml(n.node.nodeId.ifBlank { n.nodeId })
+            if (sub.length > 22) sub = sub.substring(0, 21) + "…"
+            sb.append("<div class=\"node ").append(nodeCssClass(n)).append("\" style=\"left:")
+                .append(p.col * (F_NW + F_CG)).append("px;top:")
+                .append(p.layer * (F_NH + F_RG)).append("px;width:").append(F_NW)
+                .append("px;height:").append(F_NH).append("px\">")
+                .append("<div class=\"nm\">").append(tip).append("</div>")
+                .append("<div class=\"sub\">").append(sub).append("</div></div>")
+        }
+        sb.append("</div></div>")
+        return sb.toString()
+    }
+
+    /** 生成分层流程图 HTML：真实节点间连线（2026-11-11 新版，对齐 PC 端）。 */
+    fun buildPipelineFlowHtml(dag: DagPipeline, useCaseId: String): String {
         val sb = StringBuilder()
         sb.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\">")
         sb.append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">")
-        sb.append("<style>")
-        sb.append("body{background:#1A1D29;color:#E6EDF7;font-family:sans-serif;margin:0;padding:12px;}")
-        sb.append("h2{font-size:15px;text-align:center;margin:4px 0 12px;color:#7EB6FF;}")
-        sb.append(".layer{display:flex;align-items:flex-start;margin-bottom:2px;}")
-        sb.append(".lbl{min-width:58px;font-size:11px;color:#8FA3C0;padding-top:6px;font-weight:600;flex-shrink:0;}")
-        sb.append(".nodes{flex:1;display:flex;flex-wrap:wrap;gap:6px;}")
-        sb.append(".node{padding:5px 9px;border-radius:8px;font-size:11px;font-weight:600;color:#fff;")
-        sb.append("border:1px solid rgba(255,255,255,.22);min-width:86px;text-align:center;line-height:1.25;}")
-        sb.append(".node .sub{display:block;font-size:9px;font-weight:400;color:rgba(255,255,255,.72);margin-top:2px;word-break:break-all;}")
-        sb.append(".arrow{display:flex;align-items:center;gap:10px;margin:0 0 2px 58px;padding-left:8px;color:#4E7DB3;font-size:13px;line-height:1.2;}")
-        sb.append(".n-data{background:#2D6A4F;}.n-env{background:#1B4965;}.n-pool{background:#6C4AB6;}")
-        sb.append(".n-strat{background:#B3541E;}.n-ai{background:#9B2226;}.n-order{background:#0B525B;}")
-        sb.append(".note{font-size:10px;color:#8FA3C0;margin-top:8px;line-height:1.6;}")
-        sb.append("</style></head><body>")
-        sb.append("<h2>${escapeHtml(dag.name)}（$useCaseId）</h2>")
-        if (dag.description.isNotBlank()) sb.append("<div class=\"note\">${escapeHtml(dag.description)}</div>")
-
-        layers.forEachIndexed { i, layer ->
-            sb.append("<div class=\"layer\"><div class=\"lbl\">L$i ${layerCategory(layer)}</div><div class=\"nodes\">")
-            layer.forEach { n ->
-                val cls = nodeCssClass(n)
-                val tip = n.nodeName.ifBlank { n.nodeId }
-                val sub = n.node.nodeId.ifBlank { n.nodeId }
-                sb.append("<div class=\"node $cls\">${escapeHtml(tip)}<span class=\"sub\">${escapeHtml(sub)}</span></div>")
-            }
-            sb.append("</div></div>")
-            // 层间箭头：统计从本层指向更下层的边数，决定向下箭头数量
-            if (i < layers.size - 1) {
-                var down = 0
-                for (j in (i + 1) until layers.size) down += edgeBetween[i to j] ?: 0
-                val arrowCount = down.coerceIn(1, 6)
-                sb.append("<div class=\"arrow\">${"↓ ".repeat(arrowCount)}</div>")
-            }
+        sb.append("<style>").append(FLOW_CSS).append("</style></head><body>")
+        sb.append("<h2>").append(escapeHtml(dag.name)).append("（")
+            .append(escapeHtml(useCaseId)).append("） · 流程图</h2>")
+        sb.append(flowLegend())
+        if (dag.description.isNotBlank()) {
+            sb.append("<div class=\"note\">").append(escapeHtml(dag.description)).append("</div>")
         }
-
-        sb.append("<div class=\"note\">颜色分类：数据 / 环境 / 股票池 / 策略 / AI 过滤 / 交易操作；箭头表示上层向下层的数据流向。</div>")
+        sb.append(buildFlowStage(dag))
+        sb.append("<div class=\"note\">颜色分类：数据 / 环境 / 股票池 / 策略 / AI 过滤 / 交易操作；")
+            .append("曲线箭头为节点间真实数据依赖。</div>")
+        sb.append("<script>").append(FLOW_FIT_JS).append("</script>")
         sb.append("</body></html>")
         return sb.toString()
     }
@@ -378,13 +521,13 @@ object PipelineFlowChart {
         sb.append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">")
         sb.append("<style>")
         sb.append("body{background:#1A1D29;color:#E6EDF7;font-family:sans-serif;margin:0;padding:12px;}")
-        sb.append("h2{font-size:15px;color:#7EB6FF;margin:4px 0 10px;}")
+        sb.append("h2{font-size:17px;color:#7EB6FF;margin:4px 0 10px;}")
         sb.append(".stage{margin:0 0 10px;padding:8px 10px;border-left:3px solid #4E7DB3;background:rgba(126,182,255,.06);border-radius:4px;}")
-        sb.append(".t{font-size:12px;font-weight:700;color:#9EC5FF;}")
-        sb.append(".node{font-size:12px;margin:3px 0 0 10px;line-height:1.5;}")
+        sb.append(".t{font-size:14px;font-weight:700;color:#9EC5FF;}")
+        sb.append(".node{font-size:14px;margin:3px 0 0 10px;line-height:1.6;}")
         sb.append(".node b{color:#FFD9A0;}")
-        sb.append(".sub{color:#8FA3C0;font-size:10px;}")
-        sb.append(".desc{color:#A9BBD6;font-size:11px;margin-top:8px;line-height:1.6;}")
+        sb.append(".sub{color:#8FA3C0;font-size:12px;}")
+        sb.append(".desc{color:#A9BBD6;font-size:13px;margin-top:8px;line-height:1.6;}")
         sb.append("</style></head><body>")
         sb.append("<h2>${escapeHtml(dag.name)}（$useCaseId）选股思路</h2>")
         if (dag.description.isNotBlank()) sb.append("<div class=\"desc\">${escapeHtml(dag.description)}</div>")
@@ -413,19 +556,25 @@ object PipelineFlowChart {
         return style to body
     }
 
-    /** 多段链路（四相 A~E 相）合并成一张流程图：每段各取 DAG 分层 HTML，按阶段分隔拼接。 */
+    /** 多段链路（四相 A~E 相）合并成一张流程图：共用一份 CSS/图例，每段一块 SVG 画布。 */
     fun buildPipelineFlowHtml(
         dags: List<DagPipeline>, useCaseId: String, steps: List<ChainStep>
     ): String {
-        val parts = ArrayList<String>()
-        var css = ""
+        val sb = StringBuilder()
+        sb.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\">")
+        sb.append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">")
+        sb.append("<style>").append(FLOW_CSS).append("</style></head><body>")
+        sb.append("<h2>").append(escapeHtml(useCaseId.uppercase())).append(" · 完整流程（")
+            .append(dags.size).append(" 段合并）</h2>")
+        sb.append(flowLegend())
         dags.forEachIndexed { i, dag ->
-            val (c, b) = extractStyleBody(buildPipelineFlowHtml(dag, useCaseId))
-            if (i == 0) css = c + ".stage-sep{text-align:center;color:#FFD54F;font-size:13px;font-weight:700;margin:14px 0 6px;}"
-            parts.add("<div class=\"stage-sep\">── ${escapeHtml(steps[i].label)} ──</div>$b")
+            val label = steps.getOrNull(i)?.label ?: ("段 " + (i + 1))
+            sb.append("<div class=\"stage-sep\">── ").append(escapeHtml(label)).append(" ──</div>")
+            sb.append(buildFlowStage(dag))
         }
-        return "<!DOCTYPE html><html><head><meta charset=\"UTF-8\">$css</head><body>" +
-                parts.joinToString("") + "</body></html>"
+        sb.append("<script>").append(FLOW_FIT_JS).append("</script>")
+        sb.append("</body></html>")
+        return sb.toString()
     }
 
     /** 多段链路合并文字版。 */
@@ -439,7 +588,11 @@ object PipelineFlowChart {
             if (i == 0) css = c + ".stage-sep{color:#FFD54F;font-size:13px;font-weight:700;margin:14px 0 6px;}"
             parts.add("<div class=\"stage-sep\">── ${escapeHtml(steps[i].label)} ──</div>$b")
         }
-        return "<!DOCTYPE html><html><head><meta charset=\"UTF-8\">$css</head><body>" +
+        // 2026-11-12 修「满屏乱码」：extractStyleBody 返回的是去掉 <style> 标签的纯 CSS，
+        // 旧代码直接塞进 <head> 会被 WebView 当普通文本渲染出来 → 必须重新包 <style>。
+        return "<!DOCTYPE html><html><head><meta charset=\"UTF-8\">" +
+                "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">" +
+                "<style>$css</style></head><body>" +
                 parts.joinToString("") + "</body></html>"
     }
 }

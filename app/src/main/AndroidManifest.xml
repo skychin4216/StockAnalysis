@@ -112,7 +112,7 @@
         <!-- 通知点击打开的独立执行结果界面（不进入 App 主界面） -->
         <activity
             android:name=".strategy.trade.TradeResultActivity"
-            android:exported="false"
+            android:exported="true"
             android:label="执行结果"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize"
@@ -121,7 +121,7 @@
         <!-- 通知点击打开的独立详情界面（自主决策等信息类推送，不进入 App 主界面） -->
         <activity
             android:name=".notification.PushDetailActivity"
-            android:exported="false"
+            android:exported="true"
             android:label="通知详情"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize"

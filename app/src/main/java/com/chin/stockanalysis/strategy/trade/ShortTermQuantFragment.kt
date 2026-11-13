@@ -70,8 +70,7 @@ class ShortTermQuantFragment : QuantFragmentBase() {
     // ── buildUI ──
 
     override fun buildUI() {
-        addTitleRow("题材投资，持仓1个月")
-        rootLayout.addView(createButtonRow())
+        addTitleRowWithButtons("题材投资，持仓1个月", createButtonRow())
         rootLayout.addView(createExecLogPanel())
         addSeparator()
         rootLayout.addView(createContentScrollArea())

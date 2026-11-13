@@ -102,7 +102,6 @@ class DipPageFragment : Fragment() {
             holdSelected = dipHoldOnly,
             onHold = { setDipTab(true) },
             onAmbush = { setDipTab(false) },
-            onRefresh = { dipStatusTv?.let { s -> runDipFromCache(s) } },
             onSearchText = { q -> dipQuery = q; renderDipRight() },
             searchHint = "代码/名称/拼音/板块 · 输入即筛选",
             onPos120 = { renderDipRight() }
@@ -173,7 +172,7 @@ class DipPageFragment : Fragment() {
         statusTv.text = "正在自动扫描抄底候选…"
         renderDipRight()
         rootScroll.post { if (isAdded && view != null) runDipFromCache(statusTv) }
-        return rootScroll
+        return QuantUiKit.swipeWrap(requireContext(), rootScroll, onRefresh = { dipStatusTv?.let { s -> runDipFromCache(s) } })
     }
 
     // 2026-10-20 抄底策略目录（顶部可点击表）：连跌榜 / ETF低吸 / 热门埋伏 / 周期埋伏 / 主力启动
@@ -257,7 +256,9 @@ class DipPageFragment : Fragment() {
 
 
     // 2026-11-01：抄底页顶栏与 ETF 页统一 —— 仅主板 / 持仓成分 / 可埋伏 / 搜索（都只过滤展示）
-    private var dipOnlyMain = true
+    private var dipOnlyMain: Boolean
+        get() = QuantWorkbenchState.mainBoardOnly
+        set(v) { QuantWorkbenchState.mainBoardOnly = v }
     private var dipHoldOnly = false
     private var dipQuery = ""
     private var dipHoldCodes: Set<String> = emptySet()
@@ -581,7 +582,7 @@ class DipPageFragment : Fragment() {
             return
         }
         // 2026-11-01：与 ETF 页统一 —— 仅主板 / 持仓成分 / 搜索词，全部只过滤展示，不改扫描口径
-        var base = com.chin.stockanalysis.util.FuzzySearch.rank(
+        var base = com.chin.stockanalysis.util.StockSearch.rank(
             dipQuery,
             dipAllRows.values.filter { r ->
                 (!dipOnlyMain || isDipMainBoard(r.code)) &&
@@ -596,7 +597,7 @@ class DipPageFragment : Fragment() {
         // 「主力启动」同样受 仅主板 / 持仓成分 / 搜索 过滤（先算好，供下面判断"是否全被过滤掉"）
         val launchAll = com.chin.stockanalysis.strategy.gate.BoardPosGate.filterOutHigh(
             requireContext(),
-            com.chin.stockanalysis.util.FuzzySearch.rank(
+            com.chin.stockanalysis.util.StockSearch.rank(
                 dipQuery,
                 dipLaunchPicks.filter { p ->
                     (!dipOnlyMain || isDipMainBoard(p.code)) &&
@@ -716,37 +717,42 @@ class DipPageFragment : Fragment() {
                     com.chin.stockanalysis.strategy.gate.BoardPosGate.tagOf(ctx, r.code) else ""
                 val adjHL = if (r.high52Adj != null && r.low52Adj != null)
                     "%.2f/%.2f".format(r.high52Adj, r.low52Adj) else "—"
-                t.addView(
-                    QuantUiKit.row(
-                        ctx, p,
-                        listOf(
-                            (if (ft != null) "★" else "") + r.name + gateTag,
-                            r.code,
-                            r.sources.joinToString("+").ifBlank { "—" },
-                            if (r.streak > 0) r.streak.toString() else "—",
-                            "%.1f".format(r.drop),
-                            // 缓存兜底行没有本机日线 → rsi/vr 为 0，显示 "—" 而不是假的 "0"
-                            if (r.rsi > 0) "%.0f".format(r.rsi) else "—",
-                            if (r.vr > 0) "%.2f".format(r.vr) else "—",
-                            if (r.close > 0) "%.2f".format(r.close) else "—",
-                            r.low,
-                            r.high,
-                            r.confirm.ifBlank { "—" },
-                            adjHL
-                        ),
-                        widths, aligns = aligns,
-                        colorOf = { idx, _ ->
-                            when {
-                                idx == 0 && ft != null -> Color.parseColor("#FFB300")
-                                idx == 3 || idx == 4 ->
-                                    if (r.drop >= 10 || r.streak >= 5) Color.parseColor("#E57373") else null
-                                idx == 8 || idx == 9 -> Color.parseColor("#64B5F6")
-                                idx == 11 -> Color.parseColor("#90A4AE")
-                                else -> null
-                            }
+                val dr = QuantUiKit.row(
+                    ctx, p,
+                    listOf(
+                        (if (ft != null) "★" else "") + r.name + gateTag,
+                        r.code,
+                        r.sources.joinToString("+").ifBlank { "—" },
+                        if (r.streak > 0) r.streak.toString() else "—",
+                        "%.1f".format(r.drop),
+                        // 缓存兜底行没有本机日线 → rsi/vr 为 0，显示 "—" 而不是假的 "0"
+                        if (r.rsi > 0) "%.0f".format(r.rsi) else "—",
+                        if (r.vr > 0) "%.2f".format(r.vr) else "—",
+                        if (r.close > 0) "%.2f".format(r.close) else "—",
+                        r.low,
+                        r.high,
+                        r.confirm.ifBlank { "—" },
+                        adjHL
+                    ),
+                    widths, aligns = aligns,
+                    colorOf = { idx, _ ->
+                        when {
+                            idx == 0 && ft != null -> Color.parseColor("#FFB300")
+                            idx == 3 || idx == 4 ->
+                                if (r.drop >= 10 || r.streak >= 5) Color.parseColor("#E57373") else null
+                            idx == 8 || idx == 9 -> Color.parseColor("#64B5F6")
+                            idx == 11 -> Color.parseColor("#90A4AE")
+                            else -> null
                         }
-                    )
+                    }
                 )
+                // 2026-11-13 用户口径：抄底逐行点击跳股票详情页
+                dr.isClickable = true
+                dr.setOnClickListener {
+                    com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
+                        this@DipPageFragment, r.code, r.name, price = r.close)
+                }
+                t.addView(dr)
             }
     }
 
@@ -760,17 +766,22 @@ class DipPageFragment : Fragment() {
         val widths = intArrayOf(66, 54, 44, 240)
         val t = QuantUiKit.table(ctx, p, cols, widths, card)
         picks.sortedByDescending { it.score }.forEach { pk ->
-            t.addView(
-                QuantUiKit.row(
-                    ctx, p,
-                    listOf(pk.name, pk.code, pk.score.toString(), pk.tags),
-                    widths,
-                    aligns = intArrayOf(Gravity.START, Gravity.START, Gravity.END, Gravity.START),
-                    colorOf = { idx, _ ->
-                        if (idx == 2 && pk.score >= 55) Color.parseColor("#69F0AE") else null
-                    }
-                )
+            val lr = QuantUiKit.row(
+                ctx, p,
+                listOf(pk.name, pk.code, pk.score.toString(), pk.tags),
+                widths,
+                aligns = intArrayOf(Gravity.START, Gravity.START, Gravity.END, Gravity.START),
+                colorOf = { idx, _ ->
+                    if (idx == 2 && pk.score >= 55) Color.parseColor("#69F0AE") else null
+                }
             )
+            // 2026-11-13 用户口径：主力启动逐行点击跳股票详情页
+            lr.isClickable = true
+            lr.setOnClickListener {
+                com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
+                    this@DipPageFragment, pk.code, pk.name)
+            }
+            t.addView(lr)
         }
     }
 

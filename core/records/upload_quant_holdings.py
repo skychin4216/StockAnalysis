@@ -1,7 +1,7 @@
 """把自动交易「量化持仓仓库」上传到 COS，供 APK 量化持仓 tab 消费。
 
-PC 写 data/_quant_holdings.json（account=main，字段与 real_positions 同构）；
-APK CloudSyncManager.downloadQuantHoldings 下载并并入 real_positions(main)。
+PC 写 data/_quant_holdings.json（account=quant_auto，即 APK 的 pc 精选账户，字段与 real_positions 同构）；
+APK CloudSyncManager.downloadQuantHoldings 下载并并入 real_positions 的 quant_auto 账户（pc 精选），绕过 refine() 直接 upsert。
 
 key: stockanalysis/quant/quant_holdings.json（覆盖最新一份）。
 """

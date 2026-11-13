@@ -1163,6 +1163,11 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
             }
             row.addView(tv)
         }
+        // 2026-11-13 用户口径：逐股点击跳股票详情页
+        row.isClickable = true
+        row.setOnClickListener {
+            com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(this@UnwindWorkbenchFragment, code, name)
+        }
         return row
     }
 

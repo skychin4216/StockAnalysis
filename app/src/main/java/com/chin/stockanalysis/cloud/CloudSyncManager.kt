@@ -25,6 +25,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.isActive
 
 /**
  * ## 手机端 → 腾讯云 COS 数据闭环
@@ -74,7 +75,6 @@ class CloudSyncManager(private val context: Context) {
         val quantKey: String,
         val sectorFlowKey: String,
         val downStreakKey: String,
-        val dipUniverseKey: String,
         /** 2026-10-27 高股息扫描结果（PC `_dividend_watch.py --upload`，供「股息」页渲染） */
         val dividendKey: String,
         /** 2026-10-27 APK 自算高股息结果上行（「股息 → ☁ 云同步」上传给 PC） */
@@ -110,7 +110,6 @@ class CloudSyncManager(private val context: Context) {
         quantKey = DataConfig.get("cloud_sync.quant_key", "stockanalysis/quant/quant_holdings.json"),
         sectorFlowKey = DataConfig.get("cloud_sync.sector_flow_key", "stockanalysis/quant/sector_flow_daily.json"),
         downStreakKey = DataConfig.get("cloud_sync.down_streak_key", "stockanalysis/quant/_down_streak_picks.json"),
-        dipUniverseKey = DataConfig.get("cloud_sync.dip_universe_key", "dip_universe_cache.json"),
         dividendKey = DataConfig.get("cloud_sync.dividend_key", "stockanalysis/quant/dividend_watch.json"),
         dividendApkKey = DataConfig.get(
             "cloud_sync.dividend_apk_key", "stockanalysis/quant/dividend_apk.json"
@@ -452,119 +451,103 @@ class CloudSyncManager(private val context: Context) {
     // 3. 行情库同步：下载 PC 端上传的市场库，导入 Room daily_snapshot
     // ═══════════════════════════════════════════════════════════
 
-    /** 下载市场库文件并导入本地。 */
+    /**
+     * 下载市场库文件并导入本地。
+     * 2026-11-08：PC 侧两个上传脚本历史上分别用 `market_data.db` / `kline_store.db`，
+     * 只按 cfg.dbKey 取一个必然 404（用户报「行情库无法下载」）。主 key 未命中自动回退备用 key。
+     */
     suspend fun downloadMarketDb(cfg: CloudConfig, onStatus: (String) -> Unit = {}): Result<String> =
         withContext(Dispatchers.IO) {
             if (cfg.bucket.isBlank() || cfg.dbKey.isBlank()) {
                 return@withContext Result.failure(IllegalStateException("行情库同步未配置（bucket/db_key 缺失）"))
             }
-            onStatus("正在下载行情库…")
-            try {
-                val url = "https://${cfg.bucket}.cos.${cfg.region}.myqcloud.com/${cfg.dbKey}"
-                val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
-                val now = System.currentTimeMillis() / 1000
-                val end = now + 600
-                val auth = CosSigner.sign(
-                    secretId = cfg.secretId,
-                    secretKey = cfg.secretKey,
-                    method = "get",
-                    uriPathname = "/${cfg.dbKey}",
-                    httpParameters = emptyMap(),
-                    httpHeaders = mapOf("host" to host),
-                    startTime = now,
-                    endTime = end
-                )
-                val request = Request.Builder()
-                    .url(url)
-                    .get()
-                    .header("Authorization", auth)
-                    .header("Host", host)
-                    .build()
-                client.newCall(request).execute().use { resp ->
-                    if (!resp.isSuccessful) {
-                        onStatus("行情库下载失败: HTTP ${resp.code}")
-                        return@withContext Result.failure(RuntimeException("下载行情库失败 HTTP ${resp.code}"))
-                    }
-                    val bytes = resp.body?.bytes() ?: byteArrayOf()
-                    if (bytes.size < 4096) {
-                        onStatus("行情库文件异常（过小）")
-                        return@withContext Result.failure(RuntimeException("行情库文件异常（过小 ${bytes.size} B）"))
-                    }
-                    // 落盘（盘后同步的 K 线库：与 PC 端 kline_store 同命名，保持 SQLite 格式）
-                    val file = java.io.File(context.filesDir, "kline_store.db")
-                    file.writeBytes(bytes)
-
-                    // 导入 Room daily_snapshot
-                    onStatus("正在导入行情数据（${bytes.size / 1048576} MB）…")
-                    val msg = importMarketDb(file)
-                    onStatus("行情库同步完成 ✓")
-                    Result.success(msg)
-                }
-            } catch (e: Exception) {
-                onStatus("行情库下载失败: ${e.message}")
-                Result.failure(e)
-            }
+            val primary = cfg.dbKey.lstripSlash()
+            val alt = if (primary.contains("market_data.db"))
+                "stockanalysis/db/kline_store.db" else "stockanalysis/db/market_data.db"
+            val r1 = downloadDbByKey(cfg, primary, onStatus)
+            if (r1.isSuccess) return@withContext r1
+            onStatus("主 key 未命中，改用备用 key…")
+            val r2 = downloadDbByKey(cfg, alt, onStatus)
+            if (r2.isSuccess) return@withContext r2
+            Result.failure(RuntimeException(
+                "行情库下载失败（已尝试 $primary 与 $alt）：${r2.exceptionOrNull()?.message}"))
         }
 
-    // ═══════════════════════════════════════════════════════════
-    // 4. PC 候选清单：下载 smalltools 发布的 candidates.json
-    // ═══════════════════════════════════════════════════════════
-
-    /** 上次成功下载 PC 候选的时间戳（毫秒），无记录返回 0。 */
-    fun lastCandidatesFetchedAt(): Long =
-        context.getSharedPreferences("cloud_sync", Context.MODE_PRIVATE)
-            .getLong("last_candidates_fetched_at", 0L)
-
-    /** 从 COS 下载 PC 候选清单（candidates_key），落盘并返回 JSON 文本。 */
-    suspend fun downloadCandidates(cfg: CloudConfig, onStatus: (String) -> Unit = {}): Result<String> =
-        withContext(Dispatchers.IO) {
-            if (cfg.bucket.isBlank() || cfg.candidatesKey.isBlank()) {
-                return@withContext Result.failure(IllegalStateException("PC 候选未配置（bucket/candidates_key 缺失）"))
-            }
-            onStatus("正在下载 PC 候选清单…")
-            try {
-                val url = "https://${cfg.bucket}.cos.${cfg.region}.myqcloud.com/${cfg.candidatesKey}"
-                val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
-                val now = System.currentTimeMillis() / 1000
-                val end = now + 600
-                val auth = CosSigner.sign(
-                    secretId = cfg.secretId,
-                    secretKey = cfg.secretKey,
-                    method = "get",
-                    uriPathname = "/${cfg.candidatesKey}",
-                    httpParameters = emptyMap(),
-                    httpHeaders = mapOf("host" to host),
-                    startTime = now,
-                    endTime = end
-                )
-                val request = Request.Builder()
-                    .url(url)
-                    .get()
-                    .header("Authorization", auth)
-                    .header("Host", host)
-                    .build()
-                client.newCall(request).execute().use { resp ->
-                    if (!resp.isSuccessful) {
-                        onStatus("候选下载失败: HTTP ${resp.code}")
-                        return@withContext Result.failure(RuntimeException("下载 PC 候选失败 HTTP ${resp.code}"))
-                    }
-                    val jsonText = resp.body?.string() ?: ""
-                    if (jsonText.isBlank()) {
-                        onStatus("候选文件为空")
-                        return@withContext Result.failure(RuntimeException("PC 候选文件为空"))
-                    }
-                    val file = java.io.File(context.filesDir, "pc_candidates.json")
-                    file.writeText(jsonText)
-                    context.getSharedPreferences("cloud_sync", Context.MODE_PRIVATE)
-                        .edit().putLong("last_candidates_fetched_at", System.currentTimeMillis()).apply()
-                    onStatus("PC 候选下载成功 ✓")
-                    Result.success(jsonText)
+    private suspend fun downloadDbByKey(
+        cfg: CloudConfig, key: String, onStatus: (String) -> Unit
+    ): Result<String> = withContext(Dispatchers.IO) {
+        onStatus("正在下载行情库（$key）…")
+        try {
+            val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
+            val now = System.currentTimeMillis() / 1000
+            val auth = CosSigner.sign(
+                secretId = cfg.secretId,
+                secretKey = cfg.secretKey,
+                method = "get",
+                uriPathname = "/$key",
+                httpParameters = emptyMap(),
+                httpHeaders = mapOf("host" to host),
+                startTime = now,
+                endTime = now + 600
+            )
+            val request = Request.Builder()
+                .url("https://$host/$key")
+                .get()
+                .header("Authorization", auth)
+                .header("Host", host)
+                .build()
+            client.newCall(request).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    onStatus("$key 下载失败: HTTP ${resp.code}")
+                    return@withContext Result.failure(RuntimeException("下载行情库失败 HTTP ${resp.code}"))
                 }
-            } catch (e: Exception) {
-                onStatus("候选下载失败: ${e.message}")
-                Result.failure(e)
+                // 2026-11-08 关键修复：原来 `resp.body.bytes()` 把 130MB+ 的库一次性读进
+                // byte[]，Android 上必然 OOM / 下载失败（用户报「行情库无法下载」）。
+                // 改成 64KB 缓冲流式写临时文件，写完再原子替换，内存占用恒定。
+                val body = resp.body
+                    ?: return@withContext Result.failure(RuntimeException("行情库响应体为空"))
+                val file = java.io.File(context.filesDir, "kline_store.db")
+                val tmp = java.io.File(context.filesDir, "kline_store.db.tmp")
+                var written = 0L
+                try {
+                    body.byteStream().use { input ->
+                        java.io.FileOutputStream(tmp).use { out ->
+                            val buf = ByteArray(64 * 1024)
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                out.write(buf, 0, n)
+                                written += n
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    tmp.delete()
+                    return@withContext Result.failure(RuntimeException("行情库写入失败：${e.message}"))
+                }
+                if (written < 4096) {
+                    tmp.delete()
+                    return@withContext Result.failure(RuntimeException("行情库文件异常（过小 $written B）"))
+                }
+                if (file.exists()) file.delete()
+                if (!tmp.renameTo(file)) {
+                    return@withContext Result.failure(RuntimeException("行情库落盘失败"))
+                }
+                onStatus("正在导入行情数据（${written / 1048576} MB，可能要几分钟）…")
+                val msg = importMarketDb(file)
+                onStatus("行情库同步完成 ✓")
+                Result.success("$msg（来源 $key）")
             }
+        } catch (e: Exception) {
+            onStatus("行情库下载失败: ${e.message}")
+            Result.failure(e)
         }
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 4. PC 候选清单（2026-11-09 用户需求⑥：candidates.json 通道已整体删除，
+    //    PC 主算候选统一走 push_latest.json → PushBundleIngest）
+    // ═══════════════════════════════════════════════════════════
 
     /** 2026-11-06：PC 推送结构化表（选股/做T）→ filesDir/push_latest.json。
        下载完由 DownloadResultView 自动渲染表格 + JsonChartView 图表。 */
@@ -613,7 +596,31 @@ class CloudSyncManager(private val context: Context) {
                 if (text.isBlank()) {
                     return@withContext Result.failure(RuntimeException("$label 为空"))
                 }
-                java.io.File(context.filesDir, fileName).writeText(text)
+                // 2026-11-12：配合远程页「暂停/取消」。旧实现 writeText 直接覆盖目标文件，
+                // 中断/失败会留下半个 JSON。现改为：落盘前查协程活跃 → 写 .tmp →
+                // 成功后原子替换；取消或异常都不破坏已有好文件。
+                if (!isActive) {
+                    return@withContext Result.failure(RuntimeException("$label 已取消"))
+                }
+                val target = java.io.File(context.filesDir, fileName)
+                val tmp = java.io.File(context.filesDir, "$fileName.tmp")
+                try {
+                    tmp.writeText(text)
+                    if (!isActive) {
+                        tmp.delete()
+                        return@withContext Result.failure(RuntimeException("$label 已取消"))
+                    }
+                    if (!tmp.renameTo(target)) {
+                        tmp.copyTo(target, overwrite = true)
+                        tmp.delete()
+                    }
+                    if (!target.exists() || target.length() == 0L) {
+                        return@withContext Result.failure(RuntimeException("$label 落盘校验失败"))
+                    }
+                } catch (e: Exception) {
+                    tmp.delete()
+                    throw e
+                }
                 onStatus("$label 下载成功 ✓")
                 Result.success(text)
             }
@@ -719,6 +726,47 @@ class CloudSyncManager(private val context: Context) {
     }
 
     private fun String.lstripSlash(): String = trimStart('/')
+
+    /**
+     * 取远端对象最后修改时间（epoch 毫秒），用于「本机缓存是否过期」判断。
+     * 2026-11-13 用户口径：远程下载行要按「数据是否更新」决定要不要重新下载——
+     * 远端修改时间比本机新才下载，否则直接用缓存。
+     *
+     * 实现用 GET + `Range: bytes=0-0`：只拉首字节（行情库 130MB 也不会全量下载），
+     * 复用已验证可用的 GET 签名路径，同时仍能拿到响应头里的 `Last-Modified`。
+     * 失败（签名/网络/404）返回 null，调用方据此回退「用缓存」。
+     *
+     * @param keys 候选 key（行情库主/备 key 都传，取较新者）
+     */
+    suspend fun remoteLastModified(cfg: CloudConfig, vararg keys: String?): Long? =
+        withContext(Dispatchers.IO) {
+            if (cfg.bucket.isBlank() || keys.isEmpty()) return@withContext null
+            var best: Long? = null
+            for (rawKey in keys) {
+                val k = rawKey?.lstripSlash()
+                if (k.isNullOrBlank()) continue
+                try {
+                    val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
+                    val now = System.currentTimeMillis() / 1000
+                    val auth = CosSigner.sign(
+                        secretId = cfg.secretId, secretKey = cfg.secretKey, method = "get",
+                        uriPathname = "/$k", httpParameters = emptyMap(),
+                        httpHeaders = mapOf("host" to host), startTime = now, endTime = now + 600
+                    )
+                    val request = Request.Builder().url("https://$host/$k").get()
+                        .header("Authorization", auth).header("Host", host)
+                        .header("Range", "bytes=0-0")
+                        .build()
+                    client.newCall(request).execute().use { resp ->
+                        if (!resp.isSuccessful && resp.code != 206) return@use
+                        val t = resp.headers.getDate("Last-Modified")?.time ?: return@use
+                        val cur = best
+                        best = if (cur == null) t else maxOf(cur, t)
+                    }
+                } catch (_: Exception) { /* 单 key 失败不影响其它候选 */ }
+            }
+            best
+        }
 
     // ═══════════════════════════════════════════════════════════
     // 4c. 高股息包：PC `_dividend_watch.py --upload` 生成的 dividend_watch.json（2026-10-27）
@@ -837,68 +885,6 @@ class CloudSyncManager(private val context: Context) {
 
 
     // ═══════════════════════════════════════════════════════════
-    // 4.5 抄底全宇宙缓存：下载 PC 收盘扫描产物 dip_universe_cache.json
-    // ═══════════════════════════════════════════════════════════
-
-    /** 上次成功下载抄底缓存的时间戳（毫秒），无记录返回 0。 */
-    fun lastDipUniverseFetchedAt(): Long =
-        context.getSharedPreferences("cloud_sync", Context.MODE_PRIVATE)
-            .getLong("last_dip_universe_fetched_at", 0L)
-
-    /** 从 COS 下载抄底全宇宙缓存（dip_universe_key），落盘 filesDir/dip_universe_cache.json 并返回 JSON 文本。2026-10-24。 */
-    suspend fun downloadDipUniverse(cfg: CloudConfig, onStatus: (String) -> Unit = {}): Result<String> =
-        withContext(Dispatchers.IO) {
-            if (cfg.bucket.isBlank()) {
-                return@withContext Result.failure(IllegalStateException("云同步未配置（bucket 缺失）"))
-            }
-            onStatus("正在下载抄底候选缓存…")
-            try {
-                val key = cfg.dipUniverseKey
-                val url = "https://${cfg.bucket}.cos.${cfg.region}.myqcloud.com/$key"
-                val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
-                val now = System.currentTimeMillis() / 1000
-                val end = now + 600
-                val auth = CosSigner.sign(
-                    secretId = cfg.secretId,
-                    secretKey = cfg.secretKey,
-                    method = "get",
-                    uriPathname = "/$key",
-                    httpParameters = emptyMap(),
-                    httpHeaders = mapOf("host" to host),
-                    startTime = now,
-                    endTime = end
-                )
-                val request = Request.Builder()
-                    .url(url)
-                    .get()
-                    .header("Authorization", auth)
-                    .header("Host", host)
-                    .build()
-                client.newCall(request).execute().use { resp ->
-                    if (!resp.isSuccessful) {
-                        onStatus("抄底缓存下载失败: HTTP ${resp.code}")
-                        return@withContext Result.failure(RuntimeException("下载抄底缓存失败 HTTP ${resp.code}"))
-                    }
-                    val jsonText = resp.body?.string() ?: ""
-                    if (jsonText.isBlank()) {
-                        onStatus("抄底缓存文件为空")
-                        return@withContext Result.failure(RuntimeException("抄底缓存文件为空"))
-                    }
-                    val file = java.io.File(context.filesDir, "dip_universe_cache.json")
-                    file.writeText(jsonText)
-                    context.getSharedPreferences("cloud_sync", Context.MODE_PRIVATE)
-                        .edit().putLong("last_dip_universe_fetched_at", System.currentTimeMillis()).apply()
-                    onStatus("抄底候选缓存下载成功 ✓")
-                    Result.success(jsonText)
-                }
-            } catch (e: Exception) {
-                onStatus("抄底缓存下载失败: ${e.message}")
-                Result.failure(e)
-            }
-        }
-
-
-    // ═══════════════════════════════════════════════════════════
     // 5. PC 自动量化持仓：下载 quant_holdings.json 并入 real_positions(quant_auto)
     // ═══════════════════════════════════════════════════════════
 
@@ -1010,13 +996,38 @@ class CloudSyncManager(private val context: Context) {
                 srcFile.absolutePath, null,
                 android.database.sqlite.SQLiteDatabase.OPEN_READONLY
             )
+            // 2026-11-10 审计修复：只更新纯行情列，不再覆盖 name / turnover_rate。
+            // PC kline.name 多为 ""（_market_db.py:337 `name or ""`），turnover 对指数/ETF 为 0；
+            // 本地 HistoricalDataStore 专门有 updateName / CASE WHEN 保护这两列，导入却把它们洗掉。
             val upd = dest.compileStatement(
-                "UPDATE daily_snapshot SET name=?, open=?, close=?, high=?, low=?, volume=?, change_pct=?, turnover_rate=? " +
+                "UPDATE daily_snapshot SET open=?, close=?, high=?, low=?, volume=?, change_pct=? " +
                     "WHERE code=? AND date=?"
             )
+            // 2026-11-10 真机实测修复：Room Entity 的 Kotlin 默认值**不会**写进 SQLite DDL，
+            // 所有 NOT NULL 且无 DEFAULT 的列在裸 SQL INSERT 时必须显式给值，否则报
+            // `NOT NULL constraint failed: daily_snapshot.main_net_inflow`（行情库能下载但导入全失败）。
+            // 改从 PRAGMA 动态读补列，以后 Entity 再加字段也不会漏。
+            val baseCols = listOf("code", "name", "date", "open", "close", "high", "low",
+                "volume", "amount", "change_pct", "turnover_rate")
+            val extraCols = mutableListOf<Pair<String, String>>()
+            dest.query("PRAGMA table_info(daily_snapshot)", emptyArray<Any>()).use { p ->
+                val iName = p.getColumnIndexOrThrow("name")
+                val iNotNull = p.getColumnIndexOrThrow("notnull")
+                val iDflt = p.getColumnIndexOrThrow("dflt_value")
+                val iPk = p.getColumnIndexOrThrow("pk")
+                val iType = p.getColumnIndexOrThrow("type")
+                while (p.moveToNext()) {
+                    val nm = p.getString(iName) ?: continue
+                    if (nm in baseCols || p.getInt(iPk) > 0) continue
+                    if (p.getInt(iNotNull) == 1 && p.isNull(iDflt)) {
+                        extraCols += nm to (p.getString(iType) ?: "REAL")
+                    }
+                }
+            }
+            val allCols = baseCols + extraCols.map { it.first }
+            val placeholders = allCols.joinToString(",") { "?" }
             val ins = dest.compileStatement(
-                "INSERT INTO daily_snapshot (code, name, date, open, close, high, low, volume, amount, change_pct, turnover_rate) " +
-                    "VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+                "INSERT INTO daily_snapshot (${allCols.joinToString(",")}) VALUES ($placeholders)"
             )
             src.rawQuery(
                 "SELECT secid, name, date, open, high, low, close, volume, change_pct, turnover FROM kline ORDER BY secid, date",
@@ -1026,31 +1037,32 @@ class CloudSyncManager(private val context: Context) {
                 try {
                     while (c.moveToNext()) {
                         val code = c.getString(0)
-                        val name = c.getString(1)
+                        val name = c.getString(1) ?: ""   // PC kline.name 可空，Room name 是 NOT NULL
                         val date = c.getString(2)
                         val open = c.getDouble(3)
                         val high = c.getDouble(4)
                         val low = c.getDouble(5)
                         val close = c.getDouble(6)
-                        val volume = c.getLong(7)
+                        // PC kline.volume 单位=手（_update_cache_inc.py:234），本地
+                        // daily_snapshot.volume 单位=股（HistoricalDataFetcher.kt:242 ×100）。
+                        // 原 getLong(7) 既小 100 倍又截断 REAL 小数。
+                        val volume = (c.getDouble(7) * 100.0).toLong()
                         val changePct = c.getDouble(8)
                         val turnover = c.getDouble(9)
 
-                        // 1) 尝试更新已有行
-                        upd.bindString(1, name)
-                        upd.bindDouble(2, open)
-                        upd.bindDouble(3, close)
-                        upd.bindDouble(4, high)
-                        upd.bindDouble(5, low)
-                        upd.bindLong(6, volume)
-                        upd.bindDouble(7, changePct)
-                        upd.bindDouble(8, turnover)
-                        upd.bindString(9, code)
-                        upd.bindString(10, date)
+                        // 1) 尝试更新已有行（name / turnover_rate 由 upd SQL 保留本地值）
+                        upd.bindDouble(1, open)
+                        upd.bindDouble(2, close)
+                        upd.bindDouble(3, high)
+                        upd.bindDouble(4, low)
+                        upd.bindLong(5, volume)
+                        upd.bindDouble(6, changePct)
+                        upd.bindString(7, code)
+                        upd.bindString(8, date)
                         if (upd.executeUpdateDelete() > 0) {
                             updated++
                         } else {
-                            // 2) 不存在则插入（基本面字段用默认 0）
+                            // 2) 不存在则插入（基本面/资金流字段用默认 0，按列类型绑定）
                             ins.bindString(1, code)
                             ins.bindString(2, name)
                             ins.bindString(3, date)
@@ -1059,9 +1071,19 @@ class CloudSyncManager(private val context: Context) {
                             ins.bindDouble(6, high)
                             ins.bindDouble(7, low)
                             ins.bindLong(8, volume)
-                            ins.bindDouble(9, 0.0) // amount 无数据
+                            ins.bindDouble(9, volume * close) // amount 估算：股数 × 收盘价
                             ins.bindDouble(10, changePct)
                             ins.bindDouble(11, turnover)
+                            var xi = 12
+                            for ((_, type) in extraCols) {
+                                when {
+                                    type.contains("CHAR", true) || type.contains("TEXT", true) ||
+                                        type.contains("CLOB", true) -> ins.bindString(xi, "")
+                                    type.contains("INT", true) -> ins.bindLong(xi, 0L)
+                                    else -> ins.bindDouble(xi, 0.0)
+                                }
+                                xi++
+                            }
                             ins.executeInsert()
                             inserted++
                         }

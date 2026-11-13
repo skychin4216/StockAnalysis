@@ -173,7 +173,9 @@ def fetch_dividends(codes, ttl_hours=12):
             data = ((r.json() or {}).get("result") or {}).get("data") or []
         except Exception:  # noqa: BLE001
             continue
-        cutoff = (datetime.now() - timedelta(days=1500)).strftime("%Y-%m-%d")
+        # 2026-11-09 修「年≥5 恒 ✗」：1500 天（≈4.1 年）自然年去重最多 ~4 年，
+        # 与 APK DividendScanner（cutoffDays=4500）同步拉长到近 12 年。
+        cutoff = (datetime.now() - timedelta(days=4500)).strftime("%Y-%m-%d")
         for x in data:
             exd = (x.get("EX_DIVIDEND_DATE") or "")[:10]
             if not exd or exd < cutoff:
@@ -281,6 +283,64 @@ def score_row(div_yield, pos, dist, div_years):
     return round(min(100.0, s), 1)
 
 
+# ── 2026-11-11 用户需求⑥：综合评分 grade_score（PC / APK 双端同式）──────────
+# 五要素权重 = 派息概率 25 + 股息率 25 + 距低位 20 + 距高位 15 + 板块前景 15。
+# 旧 5 维 score_row 保留为「基础分」用于兼容既有台账/CSV；评级、排序、精选、
+# 换仓一律改用 grade_score。state 只是状态标签，不参与排序（用户指出 state 不一定对）。
+# ⚠ 改这张表或任一权重，必须同步 app/.../strategy/data/DividendScanner.kt。
+SECTOR_OUTLOOK = {
+    "银行": 7.0, "煤炭": 7.5, "石油": 7.5, "电力": 7.0, "高速": 6.5,
+    "港口": 6.5, "铁路": 6.5, "水务燃气": 7.0, "通信运营": 7.0,
+    "保险": 6.0, "白酒": 6.0, "消费": 6.0, "化工资源": 6.5,
+    "有色": 6.0, "家电": 6.0, "汽车零部件": 5.5, "医药商业": 5.0,
+    "出版传媒": 5.0, "券商": 4.5, "钢铁": 4.0, "建材": 3.5, "地产": 3.0,
+}
+
+
+def sector_outlook_of(sector):
+    """0~10 板块景气先验（未知板块 = 5 中性，不硬过滤）。双端同表。"""
+    s = str(sector or "")
+    for k, v in SECTOR_OUTLOOK.items():
+        if k in s:
+            return v
+    return 5.0
+
+
+def payout_prob_of(div_years, payout):
+    """0~1 未来 12 个月继续派息的概率估计。
+
+    连续性为主（≥5年 .92 / 3~4年 .82 / 2年 .68 / 1年 .50 / 0年 .35），
+    派息率 payout%（= 股息率% × PE）做健康度修正：30~70% 最健康。
+    无 PE/派息率数据时只看连续性，不惩罚缺数据。
+    """
+    base = (0.92 if div_years >= 5 else 0.82 if div_years >= 3
+            else 0.68 if div_years == 2 else 0.50 if div_years == 1 else 0.35)
+    try:
+        p = float(payout or 0)
+    except (TypeError, ValueError):
+        p = 0.0
+    if p <= 0:
+        return base
+    if p > 100:
+        base -= 0.15
+    elif p < 20:
+        base -= 0.05
+    elif 30 <= p <= 70:
+        base += 0.05
+    return round(max(0.05, min(1.0, base)), 3)
+
+
+def grade_score_of(div_yield, pos, dist, div_years, sector, payout=0.0):
+    """0~100 综合分：派息概率 / 股息率 / 距低位 / 距高位 / 板块前景。"""
+    prob = payout_prob_of(div_years, payout) * 100.0
+    yld = min(max(div_yield, 0.0) / 8.0, 1.0) * 100.0
+    low = (1.0 - min(max(pos, 0.0), 1.0)) * 100.0 if pos is not None else 50.0
+    high = min(abs(dist) / 0.45, 1.0) * 100.0 if dist is not None else 50.0
+    outlook = sector_outlook_of(sector) * 10.0
+    return round(0.25 * prob + 0.25 * yld + 0.20 * low + 0.15 * high
+                 + 0.15 * outlook, 1)
+
+
 def grade_of(score):
     for th, g in GRADE_TH:
         if score >= th:
@@ -352,9 +412,14 @@ def scan(capital=100000.0, top=20):
         pos = pos_in_range(snaps)
         dist = dist_52w(snaps)
         score = score_row(div_yield, pos, dist, years)
-        grade = grade_of(score)
-        # 2026-11-08：取消「股息率<5% 一律压 B」硬闸（不能只按股息率定级）；
-        # 评级改由 5 维评分决定，股息率≥5% 仅作「合格高息线」标签。
+        # 2026-11-11：综合分 = 派息概率+股息率+距低位+距高位+板块前景；评级/排序全用它
+        # 派息率 = 股息率 × PE（PE 取腾讯实时 f[39]）。实时 PE 偶发脏值（如某股 PE 瞬时上千），
+        # 仅 0<PE<200 计入，否则置 0（不入「最高派息率」组、不污染评级）。
+        _pe = float(q.get("pe") or 0)
+        payout = round(div_yield * _pe, 1) if 0 < _pe < 200 else 0.0
+        grade_score = grade_score_of(div_yield, pos, dist, years, sector, payout)
+        grade = grade_of(grade_score)
+        # 股息率低于银行定存才兜底压 B（入池底线 2.0% 实际不触发）
         if div_yield < BANK_DEPOSIT_YIELD and grade != "B":
             grade = "B"
         exp_ret, exp_days = expect_of(pos)
@@ -367,18 +432,20 @@ def scan(capital=100000.0, top=20):
             "pos60": None if pos is None else round(pos, 3),
             "dist52w": None if dist is None else round(dist, 3),
             "ma20": None if ma(snaps, 20) is None else round(ma(snaps, 20), 2),
-            "score": score, "grade": grade,
+            "score": score, "grade_score": grade_score, "grade": grade,
+            "payout": payout, "payout_prob": payout_prob_of(years, payout),
+            "dist_low": None if pos is None else round(1.0 - pos, 3),
+            "dist_high": None if dist is None else round(abs(dist), 3),
+            "sector_outlook": sector_outlook_of(sector),
             "state": state_of(pos, dist),
             "suggest_amount": round(amount, 0),
             "exp_ret_pct": exp_ret, "exp_days": exp_days,
             "tt_hint": tt_hint(pos),
             "stale_days": stale_days(snaps),
         })
-    # 2026-10-29 用户口径（二次修正）：先按「高息线 5.0%」分组（≥5.0% 在上，2%~5.0% 在下），
-    # **组内按股息率从高到低排**（原来按得分排，会出现 5.67% 排在 4.x% 下面的错觉）
-    rows.sort(key=lambda r: (0 if r["div_yield"] >= HIGH_DIV_YIELD else 1,
-                             -r["div_yield"],
-                             -r["score"]))
+    # 2026-11-11 用户需求⑥：按「派息概率+股息率+距低位+距高位+板块前景」综合分降序。
+    # state 只作状态标签，不参与排序（用户指出 state 不一定对）；同分再按股息率降序。
+    rows.sort(key=lambda r: (-r["grade_score"], -r["div_yield"]))
     # 2026-11-08：补 `data_date`（**行情数据日期**，不是生成时间）—— APK 高息页读它显示
     # 「数据 <日期>」；此前文件里只有 generated_at，页面只能退回生成日期，看起来像「日期不对」。
     data_date = ""
@@ -399,6 +466,7 @@ def scan(capital=100000.0, top=20):
         "n_pool": len(items),
         "n_hit": len(rows),
         "rows": rows[:top],
+        "rows_all": rows,
     }
 
 
@@ -412,7 +480,7 @@ def sep_line(text, width=92):
 def print_table(res):
     rows = res["rows"]
     hdr = ("%-6s %-6s %-5s %7s %7s %6s %8s %5s %4s %9s %7s %5s"
-           % ("名称", "代码", "板块", "现价", "股息率", "pos60", "距52高", "得分", "级",
+           % ("名称", "代码", "板块", "现价", "股息率", "pos60", "距52高", "综合分", "级",
               "建议买入", "预期", "持有"))
     print(hdr)
     print("-" * len(hdr))
@@ -427,14 +495,14 @@ def print_table(res):
               % (r["name"][:6], r["code"], r["sector"], r["price"], r["div_yield"],
                  "—" if r["pos60"] is None else "%.2f" % r["pos60"],
                  "—" if r["dist52w"] is None else "%.0f%%" % (r["dist52w"] * 100),
-                 r["score"], r["grade"], r["suggest_amount"], r["exp_ret_pct"],
+                 r["grade_score"], r["grade"], r["suggest_amount"], r["exp_ret_pct"],
                  r["exp_days"], r["state"]))
 
 
 def to_markdown(res):
     L = ["## 高息 + 周期股埋伏候选（%s）" % res["generated_at"],
          "",
-         "| 名称 | 代码 | 板块 | 现价 | 股息率 | pos60 | 距52周高 | 得分 | 级 | 建议买入 | 预期(中位) | 预期持有 | 状态 |",
+         "| 名称 | 代码 | 板块 | 现价 | 股息率 | pos60 | 距52周高 | 综合分 | 级 | 建议买入 | 预期(中位) | 预期持有 | 状态 |",
          "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     rows = res["rows"]
     n_high = sum(1 for r in rows if (r["div_yield"] or 0) >= HIGH_DIV_YIELD)
@@ -446,10 +514,11 @@ def to_markdown(res):
                  % (r["name"], r["code"], r["sector"], r["price"], r["div_yield"],
                     "—" if r["pos60"] is None else "%.2f" % r["pos60"],
                     "—" if r["dist52w"] is None else "%.0f%%" % (r["dist52w"] * 100),
-                    r["score"], r["grade"], r["suggest_amount"], r["exp_ret_pct"],
+                    r["grade_score"], r["grade"], r["suggest_amount"], r["exp_ret_pct"],
                     r["exp_days"], r["state"]))
     L.append("")
-    L.append("> 规则（5 维评分，2026-11-08）：股息率(绝对)25 + 相对银行利息的超额收益15 + 位置35 + 距52周高(深跌)15 + 分红连续性10；"
+    L.append("> 排序与评级口径（综合分 grade_score，2026-11-11）：派息概率25 + 股息率25 + "
+             "距低位20 + 距高位15 + 板块前景15，降序排列；`state` 仅为状态标签不参与排序。"
              "已排除 ST 与股息率<%g%%。预期收益为 `_dividend_cycle_bt` 的历史中位近似，非承诺。"
         % MIN_DIV_YIELD)
     return "\n".join(L)
@@ -520,6 +589,185 @@ def save(res):
         return True
     except Exception:  # noqa: BLE001
         return False
+
+
+# ── 高息精选跟踪（2026-11-09 用户需求）─────────────────────────────────
+# 用户口径：① 选中太多不行，最多 5 只；② 选中后要观察很久——每隔 10 个交易日统计一次价格，
+#   至少观察一年（250 交易日 ≈ 25+ 次快照）；③ 有更好的才替换，替换必须写记录。
+SEL_FILE = os.path.join(DATA_DIR, "_dividend_selection.json")
+TRACK_FILE = os.path.join(DATA_DIR, "_dividend_track.json")
+REPL_LOG = os.path.join(DATA_DIR, "_dividend_replacements.jsonl")
+TOP_SELECT = 5          # 精选组上限（综合分最高，长期跟踪）
+TOP_YIELD = 5           # 最高股息率组上限
+TOP_PAYOUT = 5          # 最高派息率组上限
+TRACK_INTERVAL = 10     # 每隔 N 个交易日快照一次价格
+REPLACE_MARGIN = 1.5    # 新候选得分须高出被换者这么多分才允许替换（防抖动）
+
+# 高息精选三组（2026-11 用户需求）：track/replacements 换仓逻辑只作用于「精选」组；
+# 另两组每次重算、跨组去重。写进 _dividend_selection.json.groups 供 APK 不猜标题/顺序。
+PICK_GROUPS = [
+    {"key": "精选",      "title": "💰 高息精选（综合分最高 · 入选后长期跟踪）", "sep": True},
+    {"key": "最高股息",  "title": "📈 最高股息率", "sep": True},
+    {"key": "最高派息率", "title": "💸 最高派息率", "sep": True},
+]
+
+
+def _read_json(p, dft):
+    try:
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:  # noqa: BLE001
+        return dft
+
+
+def _write_json(p, obj):
+    try:
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False, indent=1)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _grade_rank(g):
+    return {"S": 3, "A": 2}.get(g, 1 if g == "B" else 0)
+
+
+def candidate_pool(rows):
+    """精选候选池：S/A 级优先（B 级只在高息线以上才入池），组内按得分降序。"""
+    pool = [r for r in rows
+            if r.get("grade") in ("S", "A")
+            or (r.get("grade") == "B" and (r.get("div_yield") or 0) >= HIGH_DIV_YIELD)]
+    # 2026-11-11：精选按综合分降序（旧 _dividend_selection.json 无 grade_score 时回落 score）
+    pool.sort(key=lambda r: -(r.get("grade_score")
+                              if r.get("grade_score") is not None else (r.get("score") or 0)))
+    return pool
+
+
+def update_selection_and_track(res, log=None):
+    """每日复盘后调用（守护 15:20 / --daily，午间 update_selection=False 仅刷新命中名单）：
+    ① 维护「精选」组 ≤5 只——有更好的（得分高出 REPLACE_MARGIN）才换，换仓写 REPL_LOG；
+    ② 每隔 TRACK_INTERVAL 个交易日对精选票快照一次价格（入选当天先记一笔）；
+    ③ 派生「最高股息率 / 最高派息率」两组（每次重算、跨组去重、不持久化状态）；
+    ④ picks 落盘 15 只带 group，groups 元信息供双端不猜标题/顺序。"""
+    log = log or (lambda s: None)
+    # 用全量命中池（保证「最高股息/最高派息率」在全池里挑，而非仅 top20）
+    rows = res.get("rows_all") or res.get("rows") or []
+    if not rows:
+        return {"picks": [], "snapshots": 0, "note": "扫描结果为空，跳过"}
+    today = str(res.get("data_date") or res.get("generated_at", "")[:10])
+    sel = _read_json(SEL_FILE, {"picks": []})
+    pool = candidate_pool(rows)
+    all_by_code = {r["code"]: r for r in rows}
+
+    # 兼容旧精选文件（无 grade_score）：换门槛回落到旧 score，避免第一天全量换仓
+    def _gs(d):
+        v = d.get("grade_score")
+        return v if v is not None else (d.get("score") or 0)
+
+    # ① 精选组（≤5，唯一持久化 since/entry_price；换仓/跟踪只作用于此组）
+    def _is_sel(p):
+        return p.get("group", "精选") == "精选"
+    sel_sel = [p for p in (sel.get("picks") or []) if _is_sel(p)]
+    picks = []
+    for p in sel_sel:
+        r = all_by_code.get(p.get("code"))
+        if r is not None:
+            picks.append({**p, "price": r.get("price"), "grade": r.get("grade"),
+                          "score": r.get("score"), "grade_score": r.get("grade_score"),
+                          "div_yield": r.get("div_yield"), "payout": r.get("payout"),
+                          "group": "精选"})
+    held = {p["code"] for p in picks}
+    for r in pool:
+        if len(picks) >= TOP_SELECT:
+            break
+        if r["code"] not in held:
+            picks.append({"code": r["code"], "name": r.get("name", ""), "grade": r.get("grade", ""),
+                          "score": r.get("score"), "grade_score": r.get("grade_score"),
+                          "div_yield": r.get("div_yield"), "payout": r.get("payout"),
+                          "price": r.get("price"), "since": today, "entry_price": r.get("price"),
+                          "group": "精选"})
+            held.add(r["code"])
+
+    # ② 替换（仅精选组，保持原逻辑；换入项补 "group":"精选"）
+    if len(picks) == TOP_SELECT and pool:
+        worst_i = min(range(len(picks)), key=lambda i: _gs(picks[i]))
+        worst = picks[worst_i]
+        cand = pool[0]
+        if cand["code"] not in held and _gs(cand) >= _gs(worst) + REPLACE_MARGIN:
+            rec = {"date": today,
+                   "out": {k: worst.get(k) for k in ("code", "name", "grade", "grade_score")},
+                   "in": {k: cand.get(k) for k in ("code", "name", "grade", "grade_score")},
+                   "out_since": worst.get("since"),
+                   "reason": "候选综合分 %.1f 高出现任最低 %.1f（≥%.1f 防抖线才换）"
+                             % (_gs(cand), _gs(worst), REPLACE_MARGIN)}
+            picks[worst_i] = {"code": cand["code"], "name": cand.get("name", ""),
+                              "grade": cand.get("grade", ""), "score": cand.get("score"),
+                              "grade_score": cand.get("grade_score"),
+                              "div_yield": cand.get("div_yield"), "payout": cand.get("payout"),
+                              "price": cand.get("price"), "since": today,
+                              "entry_price": cand.get("price"), "group": "精选"}
+            try:
+                with open(REPL_LOG, "a", encoding="utf-8") as f:
+                    f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                log("  高息精选换仓：%s → %s（%s）"
+                    % (worst.get("name"), cand.get("name"), rec["reason"]))
+            except OSError:
+                pass
+    extra = _derived_groups(rows, set(held))
+    if picks != sel_sel:
+        sel = {"updated": today, "picks": picks + extra, "groups": PICK_GROUPS}
+        _write_json(SEL_FILE, sel)
+
+    # ③ 每 10 个交易日快照一次价格（只快照精选组 5 只）
+    trk = _read_json(TRACK_FILE, {"snapshots": []})
+    snaps = trk.get("snapshots") or []
+    tdates = []
+    try:
+        import _kline_store as _KS
+        _idx = ((_KS.load_store() or {}).get("sh000001") or {}).get("snaps") or []
+        tdates = [str(s.get("date") or "") for s in _idx if s.get("date")]
+    except Exception:  # noqa: BLE001
+        tdates = []
+    if not snaps:
+        need = True
+    elif today in tdates and str(snaps[-1].get("date")) in tdates:
+        need = (tdates.index(today) - tdates.index(str(snaps[-1]["date"]))) >= TRACK_INTERVAL
+    else:
+        need = True   # 交易日历缺失时宁可多记
+    if need and picks:
+        snap = {"date": today, "prices": {}}
+        for p in picks:
+            r = all_by_code.get(p["code"])
+            snap["prices"][p["code"]] = {"name": p.get("name", ""),
+                                         "price": None if r is None else r.get("price")}
+        snaps.append(snap)
+        _write_json(TRACK_FILE, {"snapshots": snaps})
+        log("  高息精选第 %d 次跟踪快照（每 %d 交易日一次，长期观察）" % (len(snaps), TRACK_INTERVAL))
+    return {"picks": picks + extra, "snapshots": len(snaps)}
+
+
+def _derived_groups(rows, used):
+    """派生「最高股息率 / 最高派息率」两组（每次重算、跨组去重、不持久化状态）。"""
+    extra = []
+    dy = sorted((r for r in rows if r["code"] not in used),
+                key=lambda r: -(r.get("div_yield") or 0.0))
+    for r in dy[:TOP_YIELD]:
+        extra.append({"code": r["code"], "name": r.get("name", ""), "grade": r.get("grade", ""),
+                      "score": r.get("score"), "grade_score": r.get("grade_score"),
+                      "div_yield": r.get("div_yield"), "payout": r.get("payout"),
+                      "price": r.get("price"), "group": "最高股息"})
+        used.add(r["code"])
+    po = sorted((r for r in rows if r["code"] not in used and (r.get("payout") or 0) > 0),
+                key=lambda r: -(r.get("payout") or 0.0))
+    for r in po[:TOP_PAYOUT]:
+        extra.append({"code": r["code"], "name": r.get("name", ""), "grade": r.get("grade", ""),
+                      "score": r.get("score"), "grade_score": r.get("grade_score"),
+                      "div_yield": r.get("div_yield"), "payout": r.get("payout"),
+                      "price": r.get("price"), "group": "最高派息率"})
+        used.add(r["code"])
+    return extra
 
 
 def upload(res=None, log=None):
@@ -622,9 +870,12 @@ def run_dag(capital=100000.0):
         return json.load(f)
 
 
-def run_daily(capital=100000.0, top=20, upload_file=True, use_dag=True, log=None):
-    """守护 15:20 用：优先走 DAG（让 XML 成为唯一执行路径）→ 兜底直接 scan → 上传。
+def run_daily(capital=100000.0, top=20, upload_file=True, use_dag=True,
+              update_selection=True, log=None):
+    """守护 15:20 / 午间 11:35 用：优先走 DAG → 兜底直接 scan → 上传。
 
+    午间统计传 update_selection=False：只刷新命中名单（midday 价）并上传，不写精选/
+    跟踪快照（快照只在 15:20 收盘发生），picks 仍取上次收盘口径。
     返回 {"res": dict, "uploaded": bool, "via": "dag"|"scan"}。
     """
     log = log or (lambda s: None)
@@ -642,6 +893,14 @@ def run_daily(capital=100000.0, top=20, upload_file=True, use_dag=True, log=None
         save(res)
         via = "scan"
         log("  直接扫描完成 %d 只" % len(res.get("rows") or []))
+    # 2026-11-09 用户需求：精选 ≤5 只 + 每 10 交易日跟踪 + 换仓写记录（失败不阻塞上传）
+    # 午间统计（update_selection=False）跳过精选/跟踪，只刷新命中名单。
+    if update_selection:
+        try:
+            st = update_selection_and_track(res, log=log)
+            log("  高息精选 %d 只（跟踪快照累计 %d 次）" % (len(st.get("picks") or []), st.get("snapshots") or 0))
+        except Exception as e:  # noqa: BLE001
+            log("  高息精选跟踪失败（不阻塞）：%s %s" % (type(e).__name__, e))
     up_ok = upload(log=log) if upload_file else False
     return {"res": res, "uploaded": up_ok, "via": via}
 

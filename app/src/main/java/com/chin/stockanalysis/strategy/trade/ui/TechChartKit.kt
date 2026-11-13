@@ -1,0 +1,319 @@
+package com.chin.stockanalysis.strategy.trade.ui
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.drawable.GradientDrawable
+import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.chin.stockanalysis.strategy.techsignal.TechSignalEngine
+import com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.TechBar
+import com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Outcome
+import com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Plot
+import com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Eval
+import com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Sig
+import com.github.mikephil.charting.charts.BarLineChartBase
+import com.github.mikephil.charting.charts.CombinedChart
+import com.github.mikephil.charting.charts.LineChart
+import com.github.mikephil.charting.components.LimitLine
+import com.github.mikephil.charting.components.XAxis
+import com.github.mikephil.charting.components.YAxis
+import com.github.mikephil.charting.data.*
+import com.github.mikephil.charting.formatter.ValueFormatter
+
+/**
+ * 技术指标图共享渲染器：把「K线 + 7 信号副图（MACD/WR/RSI6/OBV/SKDJ/BIAS/BOLL）」
+ * 画成可直接塞进任意 Fragment 的 View。
+ *
+ * 买卖点标注（2026-11-11 用户需求）：
+ * - K 线图：在**真实价格位置**画红▲/绿▼圆点，并标注「买X.XX / 卖X.XX」（对应颜色）。
+ * - 各信号副图：在底部/顶部画时间标记的 ▲(红)/▼(绿) 箭头（指示该信号触发的位置）。
+ *
+ * TechIndicatorQuantFragment 与 StockDetailFragment 共用本对象，保证两端口径一致。
+ */
+object TechChartKit {
+    private val RED = Color.parseColor("#E53935")
+    private val GREEN = Color.parseColor("#43A047")
+    private val GRAY = Color.parseColor("#999999")
+    private val signalColors = intArrayOf(
+        Color.parseColor("#E65100"), Color.parseColor("#1976D2"),
+        Color.parseColor("#43A047"), Color.parseColor("#8E24AA"),
+        Color.parseColor("#FBC02D"), Color.parseColor("#00ACC1"),
+        Color.parseColor("#E53935")
+    )
+
+    private fun dp(ctx: Context, v: Int) =
+        (v * ctx.resources.displayMetrics.density + 0.5f).toInt()
+
+    /** 主入口：返回 K线 + 7 信号副图的竖直 LinearLayout（不含返回/标题卡）。 */
+    fun renderSignalCharts(ctx: Context, bars: List<TechBar>, outcome: Outcome): View {
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(ctx, 4), dp(ctx, 4), dp(ctx, 4), dp(ctx, 4))
+        }
+        // 2026-11-12：详情页是浅色底、这套图是深色卡片且挂在主 K 线之后，
+        // 用户反馈「找不到类似指标的图」→ 明确标出数据截至 + 下面有几张图。
+        box.addView(TextView(ctx).apply {
+            text = "📅 数据截至 ${bars.lastOrNull()?.date ?: "—"}（本机日线）· " +
+                "下方 ${1 + outcome.plots.size} 张深色卡片 = K线 + 各信号副图，往下滚动查看"
+            textSize = 10f
+            setTextColor(Color.parseColor("#90A4AE"))
+            setPadding(0, 0, 0, dp(ctx, 6))
+        })
+        // 合并所有信号的买卖点（去重）用于 K 线价格标注
+        val buys = LinkedHashSet<Int>()
+        val sells = LinkedHashSet<Int>()
+        outcome.plots.values.forEach { p -> buys.addAll(p.buys); sells.addAll(p.sells) }
+        box.addView(card(ctx) { c ->
+            c.addView(cardTitle(ctx, "📈 K线（最近 ${bars.size} 根）· 红▲买 / 绿▼卖（标注价格）"))
+            c.addView(buildCandle(ctx, bars, 220, buys.toList(), sells.toList()))
+            c.addView(TextView(ctx).apply {
+                text = "红▲=买点(标注买入价) / 绿▼=卖点(标注卖出价)，圆点落在真实价格位置"
+                textSize = 9f; setTextColor(Color.parseColor("#90A4AE"))
+                setPadding(0, dp(ctx, 2), 0, dp(ctx, 2))
+            })
+        })
+        for (sig in Sig.values()) {
+            val plot = outcome.plots[sig] ?: continue
+            val ev = outcome.eval(sig) ?: continue
+            box.addView(card(ctx) { c ->
+                c.addView(cardTitle(ctx, chartTitle(sig, ev)))
+                c.addView(buildPlot(ctx, bars, plot, sig == Sig.MACD || plot.bars != null, 150))
+                c.addView(TextView(ctx).apply {
+                    text = hintOf(sig)
+                    textSize = 9f; setTextColor(Color.parseColor("#90A4AE"))
+                    setPadding(0, dp(ctx, 2), 0, dp(ctx, 2))
+                })
+            })
+        }
+        return box
+    }
+
+    /** 各信号副图的极简买点解读（字符少，便于在图下一眼看懂）。 */
+    private fun hintOf(sig: Sig): String = when (sig) {
+        Sig.MACD -> "DIF上穿DEA(金叉)→买；下穿(死叉)→卖；柱由绿转红=转强"
+        Sig.WR -> "WR<20 超卖→买点；WR>80 超买→卖（越低越超卖）"
+        Sig.RSI -> "RSI<30 超卖→买；RSI>70 超买→卖"
+        Sig.OBV -> "OBV创新高/量能持续放大→买；与价背离→警惕"
+        Sig.SKDJ -> "K上穿D(金叉)→买；K下穿D→卖；<20超卖/>80超买"
+        Sig.BIAS -> "BIAS>+6% 短期超买易回踩；<-6% 超卖易反弹"
+        Sig.BOLL -> "触下轨+收口→买点；触上轨→卖点；喇叭口=变盘"
+    }
+
+    private fun chartTitle(sig: Sig, ev: Eval): String {
+        val scoreTxt = if (ev.enabled) "${ev.score}分" else "未启用"
+        val flag = if (ev.enabled && ev.bullish) "🔴 买入确认" else if (!ev.enabled) "⚪" else "⚫"
+        return "$flag ${sig.label} · $scoreTxt · ${ev.state}"
+    }
+
+    private fun card(ctx: Context, block: (LinearLayout) -> Unit): LinearLayout {
+        val c = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            val bg = GradientDrawable().apply {
+                setColor(Color.parseColor("#121A24"))
+                cornerRadius = dp(ctx, 10).toFloat()
+                setStroke(dp(ctx, 1), Color.parseColor("#1C2530"))
+            }
+            background = bg
+            setPadding(dp(ctx, 8), dp(ctx, 6), dp(ctx, 8), dp(ctx, 6))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(ctx, 8) }
+        }
+        block(c)
+        return c
+    }
+
+    private fun cardTitle(ctx: Context, t: String) = TextView(ctx).apply {
+        text = t; textSize = 13f
+        setTextColor(Color.parseColor("#FFB74D")); setPadding(0, 0, 0, dp(ctx, 4))
+    }
+
+    /** K线 + 均线 + 买卖点价格标注（红▲买 / 绿▼卖，标注价格）。 */
+    private fun buildCandle(
+        ctx: Context, bars: List<TechBar>, h: Int, buys: List<Int>, sells: List<Int>
+    ): CombinedChart {
+        val chart = CombinedChart(ctx)
+        chart.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, h))
+        chart.setBackgroundColor(Color.parseColor("#0E1116"))
+        chart.description.isEnabled = false
+        chart.legend.isEnabled = false
+        // 2026-11-12：详情页一次叠 8 张图，副图禁用缩放/拖拽，否则与外层 ScrollView 抢 touch
+            chart.setScaleEnabled(false); chart.setPinchZoom(false); chart.setDragEnabled(false)
+        chart.setHighlightPerTapEnabled(false); chart.setHighlightPerDragEnabled(false)
+        chart.setVisibleXRangeMaximum((bars.size + 2).toFloat())
+        chart.moveViewToX((bars.size - 1).toFloat())
+        val es = ArrayList<CandleEntry>(bars.size)
+        bars.forEachIndexed { i, b ->
+            es.add(CandleEntry(i.toFloat(), b.high.toFloat(), b.low.toFloat(), b.open.toFloat(), b.close.toFloat()))
+        }
+        val ds = CandleDataSet(es, "").apply {
+            shadowColor = Color.parseColor("#999999"); shadowWidth = 1f
+            increasingPaintStyle = Paint.Style.FILL; decreasingPaintStyle = Paint.Style.FILL
+            increasingColor = RED; decreasingColor = GREEN
+            isHighlightEnabled = false; setDrawValues(false)
+        }
+        val data = CombinedData()
+        data.setData(CandleData(ds))
+        // 买卖点：在真实价格位置画圆点 + 「买X.XX / 卖X.XX」价格文字（对应颜色）
+        val lineData = LineData()
+        if (buys.isNotEmpty()) {
+            val be = ArrayList<Entry>()
+            buys.forEach { i -> if (i in bars.indices) be.add(Entry(i.toFloat(), (bars[i].low * 0.985).toFloat())) }
+            lineData.addDataSet(LineDataSet(be, "买").apply {
+                color = Color.TRANSPARENT; setDrawCircles(true); circleRadius = 4f; setCircleColor(RED)
+                setDrawValues(true); valueTextColor = RED; valueTextSize = 9f; isHighlightEnabled = false
+                valueFormatter = object : ValueFormatter() {
+                    override fun getPointLabel(e: Entry?): String {
+                        val i = e?.x?.toInt() ?: return ""
+                        return if (i in bars.indices) "买${"%.2f".format(bars[i].low)}" else "买"
+                    }
+                }
+            })
+        }
+        if (sells.isNotEmpty()) {
+            val se = ArrayList<Entry>()
+            sells.forEach { i -> if (i in bars.indices) se.add(Entry(i.toFloat(), (bars[i].high * 1.015).toFloat())) }
+            lineData.addDataSet(LineDataSet(se, "卖").apply {
+                color = Color.TRANSPARENT; setDrawCircles(true); circleRadius = 4f; setCircleColor(GREEN)
+                setDrawValues(true); valueTextColor = GREEN; valueTextSize = 9f; isHighlightEnabled = false
+                valueFormatter = object : ValueFormatter() {
+                    override fun getPointLabel(e: Entry?): String {
+                        val i = e?.x?.toInt() ?: return ""
+                        return if (i in bars.indices) "卖${"%.2f".format(bars[i].high)}" else "卖"
+                    }
+                }
+            })
+        }
+        if (lineData.dataSetCount > 0) data.setData(lineData)
+        chart.data = data
+        styleX(chart, bars)
+        chart.axisLeft.textSize = 8f; chart.axisLeft.textColor = GRAY
+        chart.axisLeft.gridColor = Color.parseColor("#222B36")
+        chart.axisRight.isEnabled = false
+        chart.post { chart.invalidate() }
+        return chart
+    }
+
+    /** 通用信号副图：bars!=null 用柱+线组合（MACD），否则纯多线；底部/顶部带买卖箭头。 */
+    private fun buildPlot(ctx: Context, bars: List<TechBar>, plot: Plot, combined: Boolean, h: Int): View {
+        val n = bars.size
+        var yMin = Double.MAX_VALUE; var yMax = -Double.MAX_VALUE
+        fun consider(v: Double) { if (!v.isNaN()) { if (v < yMin) yMin = v; if (v > yMax) yMax = v } }
+        plot.lines.forEach { ln -> ln.second.forEach { consider(it) } }
+        plot.bars?.forEach { consider(it) }
+        if (yMin == Double.MAX_VALUE) { yMin = 0.0; yMax = 100.0 }
+        val pad = (yMax - yMin).coerceAtLeast(1.0) * 0.06
+
+        val dates = bars.map { it.date }
+        val lineData = LineData()
+        plot.lines.forEachIndexed { li, (name, arr) ->
+            val es = ArrayList<Entry>()
+            arr.forEachIndexed { i, v -> if (!v.isNaN()) es.add(Entry(i.toFloat(), v.toFloat())) }
+            lineData.addDataSet(LineDataSet(es, name).apply {
+                color = signalColors[li % signalColors.size]; lineWidth = 1.2f
+                setDrawCircles(false); setDrawValues(false); isHighlightEnabled = false
+            })
+        }
+        lineData.addDataSet(arrowSet(plot.buys.map { Entry(it.toFloat(), (yMin - pad).toFloat()) }, true, RED))
+        lineData.addDataSet(arrowSet(plot.sells.map { Entry(it.toFloat(), (yMax + pad).toFloat()) }, false, GREEN))
+
+        val refs = plot.refs
+        if (combined) {
+            val chart = CombinedChart(ctx)
+            chart.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, h))
+            chart.setBackgroundColor(Color.parseColor("#0E1116"))
+            chart.description.isEnabled = false
+            // 2026-11-12 修「MACD 图下方一堆红绿方块」：多色 BarDataSet 会被 MPAndroidChart
+            // 展开成几十个无标签的小色块图例，必须关闭 Legend
+            chart.legend.isEnabled = false
+            // 2026-11-12：详情页一次叠 8 张图，副图禁用缩放/拖拽，否则与外层 ScrollView 抢 touch
+            chart.setScaleEnabled(false); chart.setPinchZoom(false); chart.setDragEnabled(false)
+            chart.setHighlightPerTapEnabled(false); chart.setHighlightPerDragEnabled(false)
+            chart.setVisibleXRangeMaximum((n + 2).toFloat())
+            chart.moveViewToX((n - 1).toFloat())
+            chart.drawOrder = arrayOf(CombinedChart.DrawOrder.BAR, CombinedChart.DrawOrder.LINE)
+            if (plot.bars != null) {
+                val be = ArrayList<BarEntry>(); val cs = ArrayList<Int>()
+                plot.bars.forEachIndexed { i, v ->
+                    if (!v.isNaN()) {
+                        be.add(BarEntry(i.toFloat(), v.toFloat()))
+                        cs.add(if (v >= 0) RED else GREEN)
+                    }
+                }
+                val bds = BarDataSet(be, "柱").apply { setColors(cs); setDrawValues(false); isHighlightEnabled = false }
+                val bd = BarData(bds).apply { barWidth = 0.6f }
+                val cd = CombinedData()
+                cd.setData(bd); cd.setData(lineData)
+                chart.data = cd
+            } else {
+                chart.data = CombinedData().apply { setData(lineData) }
+            }
+            styleX(chart, bars)
+            applyAxis(chart.axisLeft, refs, plot.inverted)
+            chart.axisRight.isEnabled = false
+            chart.post { chart.invalidate() }
+            return chart
+        } else {
+            val chart = LineChart(ctx)
+            chart.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, h))
+            chart.setBackgroundColor(Color.parseColor("#0E1116"))
+            chart.description.isEnabled = false
+            // 2026-11-12 修「MACD 图下方一堆红绿方块」：多色 BarDataSet 会被 MPAndroidChart
+            // 展开成几十个无标签的小色块图例，必须关闭 Legend
+            chart.legend.isEnabled = false
+            // 2026-11-12：详情页一次叠 8 张图，副图禁用缩放/拖拽，否则与外层 ScrollView 抢 touch
+            chart.setScaleEnabled(false); chart.setPinchZoom(false); chart.setDragEnabled(false)
+            chart.setHighlightPerTapEnabled(false); chart.setHighlightPerDragEnabled(false)
+            chart.setVisibleXRangeMaximum((n + 2).toFloat())
+            chart.moveViewToX((n - 1).toFloat())
+            chart.data = lineData
+            styleX(chart, bars)
+            applyAxis(chart.axisLeft, refs, plot.inverted)
+            chart.axisRight.isEnabled = false
+            chart.post { chart.invalidate() }
+            return chart
+        }
+    }
+
+    private fun arrowSet(es: List<Entry>, up: Boolean, color: Int): LineDataSet =
+        LineDataSet(es, if (up) "买" else "卖").apply {
+            this.color = Color.TRANSPARENT
+            // 2026-11-12：旧实现每个买卖点画一个 "▲"/"▼" 值标签（MACD 有几十上百个），
+            // 挤在一条带上；系统字体缺 U+25B2/U+25BC 字形时全部退化成红/绿豆腐方块。
+            // 改成红/绿小圆点标注，不依赖任何特殊字形。
+            setDrawCircles(true); circleRadius = 3f; setCircleColor(color)
+            setDrawValues(false)
+            isHighlightEnabled = false
+        }
+
+    private fun styleX(chart: BarLineChartBase<*>, bars: List<TechBar>) {
+        chart.xAxis.apply {
+            position = XAxis.XAxisPosition.BOTTOM
+            granularity = (bars.size / 5).coerceAtLeast(1).toFloat()
+            labelCount = 5; textSize = 8f; textColor = GRAY
+            setDrawGridLines(false); setAvoidFirstLastClipping(true)
+            val dates = bars.map { it.date }
+            valueFormatter = object : ValueFormatter() {
+                override fun getFormattedValue(value: Float): String {
+                    val i = value.toInt(); return if (i in dates.indices) dates[i].takeLast(5) else ""
+                }
+            }
+        }
+    }
+
+    private fun applyAxis(axis: YAxis, refs: List<Pair<Double, String>>, inverted: Boolean) {
+        axis.textSize = 8f; axis.textColor = GRAY
+        axis.gridColor = Color.parseColor("#222B36")
+        axis.removeAllLimitLines()
+        refs.forEach { (v, lbl) ->
+            axis.addLimitLine(LimitLine(v.toFloat(), lbl).apply {
+                lineColor = Color.parseColor("#3A4756"); lineWidth = 1f
+                textSize = 7f; textColor = GRAY
+            })
+        }
+        if (inverted) { axis.axisMinimum = 0f; axis.axisMaximum = 100f; axis.isInverted = true }
+    }
+}

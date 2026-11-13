@@ -40,6 +40,22 @@ def get_quote_source(name: str = "tencent", **kw):
         "继承 QuoteSource 的源并 @register；当前可用 %s 等框架源。" % (name, "/".join(_KNOWN_QUOTE)))
 
 
+def get_full_api(allow_trade: bool = False, **kw):
+    """2026-11-11：迅投 xtquant **原生接口全量入口**。
+
+    行情（K线/Tick/历史）默认可用；交易需 `allow_trade=True` + `TRADE_LIVE=1`。
+    见 `core.broker_api.xtquant_full.XtquantFull`。
+    """
+    from .xtquant_full import XtquantFull                  # noqa: PLC0415
+    return XtquantFull(allow_trade=allow_trade, **kw)
+
+
+def capabilities() -> dict:
+    """对外声明已开放的 QMT 能力（供 UI / 自检）。"""
+    from .xtquant_full import capabilities as _cap        # noqa: PLC0415
+    return _cap()
+
+
 def get_trade_channel(name: str = "paper", **kw):
     """交易通道工厂。
 

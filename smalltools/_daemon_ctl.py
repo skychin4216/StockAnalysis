@@ -177,11 +177,34 @@ def stale_limit():
         return STALE_MIN
 
 
-def status_of(d, stale_min=None):
+def _effective_pid(d, heal=True):
+    """返回本守护真实存活的 pid；pid 文件失效时按进程扫描兜底并回写（自愈）。
+
+    2026-11-13：module 型守护（relay/data_api）曾被「接管」写成已退出的旧 pid，
+    导致 status 恒报 stopped、stop/restart 又管不到真进程。这里统一在 pid 文件
+    不存活时用 _proc_alive_for 找真实进程并回写 pid 文件，返回 0 表示确实没在跑。
+    """
     tag = d["tag"] if "tag" in d else d["name"]
     pid = _read_pid(tag)
+    if pid and _alive(pid):
+        return pid
+    real = _proc_alive_for(d)
+    if real:
+        if heal:
+            try:
+                with open(_pid_file(tag), "w", encoding="utf-8") as f:
+                    f.write(str(real))
+            except Exception:                                        # noqa: BLE001
+                pass
+        return real
+    return 0
+
+
+def status_of(d, stale_min=None):
+    tag = d["tag"] if "tag" in d else d["name"]
+    pid = _effective_pid(d)
     log = _log_file(tag)
-    alive = _alive(pid)
+    alive = pid > 0
     mt = os.path.getmtime(log) if os.path.exists(log) else 0
     age_min = (time.time() - mt) / 60.0 if mt else None
     if not alive:
@@ -367,7 +390,8 @@ def start_one(d):
 
 def stop_one(d):
     tag = d["name"]
-    pid = _read_pid(tag)
+    # 与 status 一致：pid 文件失效时也按进程扫描找真实进程，避免「杀不到→又接管」循环。
+    pid = _effective_pid(d, heal=False) or _read_pid(tag)
     if not pid or not _alive(pid):
         try:
             os.remove(_pid_file(tag))

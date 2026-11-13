@@ -10,6 +10,7 @@ import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.TaskStackBuilder
 import androidx.core.content.ContextCompat
 import com.chin.stockanalysis.R
 import com.chin.stockanalysis.config.DataConfig
@@ -277,32 +278,42 @@ object TradeNotifier {
                 }
             }
 
-            // 点击通知后的跳转目标：
-            // - 做T信号(KIND_T_TRADE)：打开独立结果界面 TradeResultActivity（直接展示执行结果，不进入 App 主界面）
-            // - 其它：回到主界面并切到对应工作台 tab
-            val intent = if (kind == KIND_T_TRADE) {
+            // 点击通知后的跳转目标（统一用 TaskStackBuilder 补 MainActivity 根，
+            // 保证从通知栏冷启也能「立即进入对应页面」，且返回键回到 App 主界面）：
+            // - 做T信号(KIND_T_TRADE)：独立结果界面 TradeResultActivity
+            // - 其它信息类：独立详情界面 PushDetailActivity（直接展示全文，不进主界面）
+            // - 建仓信号(KIND_SIGNAL)：回到主界面并切到对应工作台 tab
+            val target = if (kind == KIND_T_TRADE) {
                 Intent(ctx, com.chin.stockanalysis.strategy.trade.TradeResultActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                     putExtra(com.chin.stockanalysis.strategy.trade.TradeResultActivity.EXTRA_USECASE, "signal_ttrade")
                 }
             } else if (kind != KIND_SIGNAL) {
-                // 2026-10-14 用户需求：自主决策等信息类通知点击后打开**独立详情界面**展示全文，
-                // 不再跳进 App 主界面（与做T结果界面同一套「开界面不进 App」的模式）。
                 Intent(ctx, PushDetailActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                     putExtra(PushDetailActivity.EXTRA_TITLE, title)
                     putExtra(PushDetailActivity.EXTRA_BODY, body)
                 }
             } else {
                 Intent(ctx, com.chin.stockanalysis.ui.MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                     putExtra(com.chin.stockanalysis.ui.MainActivity.EXTRA_TRADE_MODE, kindToMode(kind))
                 }
             }
-            val pendingIntent = PendingIntent.getActivity(
-                ctx, rowId.toInt(), intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+
+            val pendingIntent = if (kind == KIND_SIGNAL) {
+                PendingIntent.getActivity(
+                    ctx, rowId.toInt(), target,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            } else {
+                val stackBuilder = androidx.core.app.TaskStackBuilder.create(ctx)
+                stackBuilder.addNextIntent(Intent(ctx, com.chin.stockanalysis.ui.MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
+                stackBuilder.addNextIntent(target)
+                stackBuilder.getPendingIntent(
+                    rowId.toInt(),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            }
 
             val notification = NotificationCompat.Builder(ctx, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -316,7 +327,7 @@ object TradeNotifier {
 
             NotificationManagerCompat.from(ctx).notify(
                 tag.ifBlank { title },
-                NOTIFICATION_ID_BASE + title.hashCode() % 1000,
+                NOTIFICATION_ID_BASE + (rowId % 100000).toInt(),
                 notification
             )
             Log.i(TAG, "系统通知已发送: $title")

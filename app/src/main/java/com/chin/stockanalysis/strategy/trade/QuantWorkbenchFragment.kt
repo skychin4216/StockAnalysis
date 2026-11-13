@@ -73,11 +73,15 @@ class QuantWorkbenchFragment : Fragment() {
 
     companion object {
         private const val TAG = "QuantWorkbench"
-        // 2026-09-05 收敛为三档：引擎保留，命中并入短线（推送侧 flash 标注）
+        // 2026-11-11 用户口径：工作台四个 Tab = 短线 / 中线 / 长线 / 基金。
+        // 适配器 getItemCount=4 与 TabLayoutMediator 第4位早已预留（FundQuant 基金五条件选股）。
+        // 注意：只改显示标签，周期 key 仍为 ShortTermQuant/MidTermQuant/LongTermQuant/FundQuant，
+        // 落库与算法口径不受影响。
         private val PERIODS = listOf(
             PeriodInfo("ShortTermQuant", null, "短线"),
             PeriodInfo("MidTermQuant", null, "中线"),
-            PeriodInfo("LongTermQuant", HoldingPeriod.LONG, "长线")
+            PeriodInfo("LongTermQuant", HoldingPeriod.LONG, "长线"),
+            PeriodInfo("FundQuant", null, "基金")
         )
 
         /** 解析信号行 → bare → (名称, 参数文本(管道前), 结论文本(管道后)) */
@@ -735,6 +739,12 @@ class QuantWorkbenchFragment : Fragment() {
                 } else "#1A1A2E"
                 tr.addView(mkCell(ctx, t, w[i], color, 8.5f, false))
             }
+            // 2026-11-13 用户口径：账户计划表逐行点击跳股票详情页
+            tr.isClickable = true
+            tr.setOnClickListener {
+                com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
+                    this@QuantWorkbenchFragment, p.stockCode, p.stockName, price = cur)
+            }
             table.addView(tr)
         }
         scroll.addView(table)
@@ -1138,18 +1148,30 @@ class QuantWorkbenchFragment : Fragment() {
             selectedDate = QuantWorkbenchState.tradeDate
             onDateChanged = { d -> QuantWorkbenchState.tradeDate = d }
         }
-        val boardSwitch = Switch(ctx).apply {
-            text = "仅主板"; textSize = 11f; isChecked = QuantWorkbenchState.mainBoardOnly
-            setPadding(0, 0, 0, 0); setTextColor(Color.parseColor("#333333"))
-            setOnCheckedChangeListener { _, checked -> QuantWorkbenchState.mainBoardOnly = checked }
+        // 2026-11-13：工作台「仅主板」由 Switch 改为与雷达一致的胶囊「仅主板 开/关」（用户口径）
+        val boardPill = com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.pillToggle(
+            ctx, "仅主板", QuantWorkbenchState.mainBoardOnly, "#E0E0E0", "clear"
+        ) { on ->
+            QuantWorkbenchState.mainBoardOnly = on
+            onRefresh()
         }
+        val boardPillRef = java.lang.ref.WeakReference(boardPill)
+        val unregBoardPill = QuantWorkbenchState.observeMainBoard { on ->
+            boardPillRef.get()?.let {
+                com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.paintPill(it, on, "仅主板", "#E0E0E0", "clear")
+            }
+        }
+        boardPill.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) {}
+            override fun onViewDetachedFromWindow(v: android.view.View) { unregBoardPill() }
+        })
         val refreshBtn = TextView(ctx).apply {
             text = "刷新"; textSize = 13f; setTextColor(Color.parseColor("#1565C0"))
             gravity = android.view.Gravity.CENTER
             setPadding(dp(10), 0, dp(6), 0); isClickable = true
             setOnClickListener { onRefresh() }
         }
-        bar.addView(datePicker); bar.addView(boardSwitch); bar.addView(refreshBtn)
+        bar.addView(datePicker); bar.addView(boardPill); bar.addView(refreshBtn)
         // 2026-11-04 用户口径：选股页「四相/三态」胶囊已移除 ——
         //   长线固定走四相（phase_long_{stake}），短线/中线固定走三态链，不再让用户切。
         when (trailing) {
@@ -1187,7 +1209,7 @@ class QuantWorkbenchFragment : Fragment() {
             TrailingBtn.NONE -> { /* 回测页不显示第 4 按钮 */ }
         }
         // 记录内部控件引用，供切回该页时从共享状态回灌
-        bar.tag = Pair<View, View>(datePicker, boardSwitch)
+        bar.tag = Pair<View, View>(datePicker, boardPill)
         return bar
     }
 
@@ -1195,7 +1217,9 @@ class QuantWorkbenchFragment : Fragment() {
     private fun syncBarFromState(bar: LinearLayout) {
         val pair = bar.tag as? Pair<*, *> ?: return
         (pair.first as? TradingDayPickerView)?.selectedDate = QuantWorkbenchState.tradeDate
-        (pair.second as? Switch)?.isChecked = QuantWorkbenchState.mainBoardOnly
+        (pair.second as? android.widget.TextView)?.let {
+            com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.paintPill(it, QuantWorkbenchState.mainBoardOnly, "仅主板", "#E0E0E0", "clear")
+        }
     }
 
     /**
@@ -1217,9 +1241,30 @@ class QuantWorkbenchFragment : Fragment() {
     @Volatile
     private var selectionRefreshRunning = false
 
+    /** 2026-11-11 用户需求①：周期页下拉 → 与顶部「⟳ 刷新」完全同一条选股路径。
+     *  返回 true 表示工作台已接管（子页不自己刷持仓、不提前收指示器）。 */
+    fun onPullRefreshFromTab(): Boolean {
+        if (selectionRefreshRunning) {
+            Log.w(TAG, "下拉选股刷新：上一轮仍在执行，忽略")
+            releaseRefreshUi()
+            return true
+        }
+        runSelectionRefresh()
+        return true
+    }
+
+    /** 选股 DAG 结束/异常时统一收起四个周期页的下拉指示器。 */
+    private fun releaseRefreshUi() {
+        runCatching {
+            childFragmentManager.fragments.filterIsInstance<QuantFragmentBase>()
+                .forEach { it.finishPullRefresh() }
+        }
+    }
+
     private fun runSelectionRefresh() {
         if (selectionRefreshRunning) {
             Log.w(TAG, "选股刷新：上一轮仍在执行，忽略重复点击")
+            releaseRefreshUi()
             return
         }
         selectionRefreshRunning = true
@@ -1227,6 +1272,7 @@ class QuantWorkbenchFragment : Fragment() {
         lifecycleScope.launch {
             kotlinx.coroutines.delay(5 * 60 * 1000L)
             selectionRefreshRunning = false
+            releaseRefreshUi()
         }
         val ctx = requireContext()
         val isTrading = com.chin.stockanalysis.stock.database.ChinaMarketTradingHours.a股是否交易中()
@@ -1270,6 +1316,7 @@ class QuantWorkbenchFragment : Fragment() {
             Log.i(TAG, "[刷新] 公共研判 stage=${seed.size}（空则四页各跑完整流程）")
             // ③ 四页各自执行：每页 runDagPipeline → log view 实时打印节点日志
             withContext(Dispatchers.Main) {
+                val keepPage = periodPager.currentItem
                 periodPager.setCurrentItem(1, false)   // 触发中间页创建；offscreenPageLimit=4 保证四页存活
                 childFragmentManager.executePendingTransactions()
                 jobs.forEach { (idx, uc, title) ->
@@ -1279,7 +1326,13 @@ class QuantWorkbenchFragment : Fragment() {
                         useCaseId = uc, seedStageOutputs = seed
                     )
                 }
+                // 2026-11-11：刷新不应把用户当前所在周期页强行跳走，稍后还原
+                periodPager.post { runCatching { periodPager.setCurrentItem(keepPage, false) } }
+                releaseRefreshUi()
             }
+            // 2026-11-10 审计修复：原来只靠 5 分钟 delay 复位，
+            // 刷新正常完成后 5 分钟内再点「刷新」会被重入检查吞掉。
+            selectionRefreshRunning = false
         }
     }
 
@@ -1300,14 +1353,13 @@ class QuantWorkbenchFragment : Fragment() {
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#E65100")) }
                 isClickable = true; setOnClickListener { setViewMode(0) }
             }.also { selectBtn = it }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) })
-            // 持仓（圆形，2026-10-12 由「信号」改名「账户」，2026-10-16 用户需求再改名「持仓」：
-            // 一级账户概览 + 点账户名内联展开该账户持仓页（不再跳「选股 → 持仓」页签）
+            // 持仓（圆形）：2026-11-11 之后恢复 —— 用户要求工作台顶栏保留「持仓」入口
+            // （账户/持仓管理统一在持仓页，但顶栏直达入口仍须存在，否则进不去持仓页）。
             addView(TextView(requireContext()).apply {
                 text = "持仓"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#EF6C00")) }
                 isClickable = true; setOnClickListener { setViewMode(6) }
             }.also { signalBtn = it }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) })
-
 
             // 回测（圆形）
             addView(TextView(requireContext()).apply {
@@ -1555,6 +1607,7 @@ class QuantWorkbenchFragment : Fragment() {
      * f0/f1/f2 三个周期页并各自跑选股刷新 —— 抄底/因子等页从雷达进来时白等这几秒。
      * 现在只有用户真正切到「选股」（mode 0）才建 adapter 与 TabLayoutMediator。
      */
+
     private fun ensureSelectPager() {
         if (periodPager.adapter != null) return
         periodPager.adapter = PeriodTabAdapter(this)
@@ -1575,6 +1628,7 @@ class QuantWorkbenchFragment : Fragment() {
                 val frag = childFragmentManager.findFragmentByTag("f$position") as? QuantFragmentBase
                 updateCommonRowsForTab(position, frag)
                 frag?.refreshPositions()
+                // 2026-11-10: switching period tabs must NOT auto-run selection; only the refresh button / pull-to-refresh does.
             }
         })
     }
@@ -1860,10 +1914,13 @@ class QuantWorkbenchFragment : Fragment() {
             Log.w(TAG, "一键建仓仍在执行中，忽略重复点击")
             return
         }
-        val isTrading = com.chin.stockanalysis.stock.database.ChinaMarketTradingHours.a股是否交易中()
+        // 2026-11-11 用户口径：选股模块不再自动调腾龙换鸟/进账户。一键建仓退化为「一键选股」
+        // （始终 saveAsAiOnly：跳过下单/持仓合并/换仓/拟合，只跑 pipeline 出报告 + 写候选池）。
+        val isTrading = false
         val selected = PERIODS
-        // 批量会话：三周期（短线/中线/长线）Pipeline 全部完成后回调聚合窗口
-        QuantWorkbenchState.startQuickBuild(3)
+        // 批量会话：按实际档数（短线/中线/长线/基金）计数，不能写死 3，
+        // 否则第 4 档完成后 quickBuildDone 超过 total，聚合窗口永不弹出。
+        QuantWorkbenchState.startQuickBuild(selected.size)
         QuantWorkbenchState.quickBuildAllDone = { showQuickBuildAggregateWindow() }
         // 超时兜底：个别周期异常未上报时，8 分钟后按已完成周期提前汇总
         lifecycleScope.launch {
@@ -1910,17 +1967,22 @@ class QuantWorkbenchFragment : Fragment() {
                 childFragmentManager.executePendingTransactions()
             }
 
-            // ③ 三周期并行触发（周期专属 pipeline + 公共研判播种；公共失败则回退完整 usecase 串行）
-            val periodUseCaseIds = arrayOf("short_term_period", "mid_term_period", "long_term_period")
+            // ③ 四档并行触发（短线/中线/长线/基金；与 runSelectionRefresh 的 jobs 同口径）。
+            //    2026-11-11 修复：PERIODS 加了第 4 档 FundQuant 后，这里仍只有 3 个 usecase id，
+            //    periodUseCaseIds[3] 会数组越界 → 「多运行几次就崩」。补齐并用 getOrNull 兜底。
+            val periodUseCaseIds = arrayOf(
+                "short_term_period", "mid_term_period", "long_term_period", "etf_five_condition"
+            )
             withContext(Dispatchers.Main) {
                 var triggered = 0
                 selected.forEach { p ->
                     val periodIdx = PERIODS.indexOf(p)
                     if (periodIdx < 0) return@forEach
-                    if (useCommon) {
+                    val uc = periodUseCaseIds.getOrNull(periodIdx)
+                    if (useCommon && uc != null) {
                         runOnPeriodTab(
                             periodIdx, "build", saveAsAiOnly = !isTrading,
-                            useCaseId = periodUseCaseIds[periodIdx],
+                            useCaseId = uc,
                             seedStageOutputs = commonOutputs
                         )
                     } else {
@@ -1928,8 +1990,7 @@ class QuantWorkbenchFragment : Fragment() {
                     }
                     triggered++
                 }
-                // 结果统一由「三周期聚合结果窗」展示，不再弹 Toast
-                Log.i(TAG, "一键建仓已触发 $triggered 个周期（${if (useCommon) "公共研判已完成" else "公共研判失败已回退完整流程"}），等待全部完成...")
+                Log.i(TAG, "一键选股已触发 $triggered 档（${if (useCommon) "公共研判已完成" else "公共研判失败已回退完整流程"}），等待全部完成...")
             }
         }
     }
@@ -2025,7 +2086,8 @@ class QuantWorkbenchFragment : Fragment() {
             }
             "SWITCH_PERIOD_TAB" -> {
                 val p = period ?: 0
-                if (p !in 0..2) return
+                // 2026-11-11：四档（短线/中线/长线/基金），不能再写死 0..2
+                if (p !in PERIODS.indices) return
                 ensureSelectPager()
                 periodPager.setCurrentItem(p, true)
                 runOnPeriodTab(p, op ?: "refresh")

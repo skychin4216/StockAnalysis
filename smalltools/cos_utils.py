@@ -196,7 +196,9 @@ def load_cloud_config():
         "secret_key": cfg.get("secret_key", ""),
         "prefix": cfg.get("prefix", "stockanalysis/phone"),
         "params_key": cfg.get("params_key", "stockanalysis/params/backtest_params.json"),
-        "db_key": cfg.get("db_key", "stockanalysis/db/kline_store.db"),
+        # 2026-11-08：与 APK app_config.json / AutoQuant 上传脚本统一为 market_data.db。
+        # 原来默认 kline_store.db，APK 去取 market_data.db 必然 404（「行情库无法下载」）。
+        "db_key": cfg.get("db_key", "stockanalysis/db/market_data.db"),
         "config_source": source,
     }
 

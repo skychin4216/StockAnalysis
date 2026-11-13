@@ -721,3 +721,373 @@ python _year_backtest.py > out_year.txt
   **结论：增益在噪声内且方向不稳（短线 k=1 换个采样就从 +0.43pp 翻成 −0.44pp），
   且 81 锚点里短线只有 21/62 轮、中线 5/29 轮排序真正被改变 → 选股链保持 `mode=report`，不要切 coef。**
 - ⚠ 更正旧认知：`_sector_heatmap.py` / `_sector_fundflow.py` 里「push2his 本机长期不可达、资金流只能靠每日快照累积」已过期 —— 2026-11-08 实测可达，lmt 封顶 120 交易日。`data/_sector_flow_daily.json`（守护 15:20 固化）继续保留作备份/APK 同步源。
+
+## 2026-11-09：高息精选跟踪 + 雷达 TOP10 走势（APK 统计页 #1/#2）
+
+- `smalltools/_dividend_watch.py`（增）：**高息精选 ≤5 只**（TOP_SELECT，S/A 优先组内按分）+
+  **每 10 个交易日价格快照**（`data/_dividend_track.json`，永久保留 → 一年 ≈25 次，满足「至少观察一年」）+
+  **换仓写记录**（`data/_dividend_replacements.jsonl`；新候选得分须高出现任最低 ≥ REPLACE_MARGIN=1.5 才换，防抖）。
+  `update_selection_and_track()` 已挂 `run_daily()`（守护 15:20 复盘分支）。
+- `smalltools/_ambush_rank.py`（增）：`record_history()` 每日 TOP10 快照（`data/_radar_top10_hist.jsonl`，同日覆盖）
+  + `track_stats()` 当前 TOP10 逐票「首次入榜日/入榜价/现价/入榜后 D+1~D+5」。
+  `--save/--upload` 时自动记快照；守护 15:20 也兜底调用。
+- `smalltools/_stats_workbench.py`（增）：`dividend.{top,picks,track,replacements,track_interval}`
+  （top=命中名单前 10，回应「命中 20 只具体是哪些」）+ 新 `radar` 段（TOP10 + 榜后 5 日走势）。
+- `smalltools/_publish_candidates.py`（增）：15:20 复盘分支追加 雷达快照 + 后台子进程重跑
+  `_stats_workbench.py --upload`（APK 统计页自动拿到新字段）。
+- `smalltools/_signal_ledger.py`（修）：`_agg` 的 `round((mean/abs,2))` 括号错位把元组丢给 round
+  → 信号类型统计一直崩溃（「信号账本统计跳过: type tuple doesn't define __round__」），
+  修正后 `workbench_stats.signal_types` 恢复。
+- APK `StrategyImportFragment` 统计页：三、高股息段加 命中名单/精选5只(入选日·入选价·至今%)/
+  跟踪快照表(行=快照日期,列=5票价格+累计%)/换仓记录；新增 七、📡 雷达 TOP10
+  （入榜日/入榜价/现价/至今/榜后5日）。compileDebugKotlin BUILD SUCCESSFUL。
+- `smalltools/_first_limit_bt.py`（新）：**首板（第一次涨停）后 D+1~D+5 实绩**。
+  涨停=主板9.8%/创业科创19.8%；首板=当日涨停且前W日(5/10)无涨停；双买入口径
+  （E1=触发日收盘≈涨停价 / E2=D+1开盘）；盈利=d1胜/5日最高≥+1%/d5胜；连板=d1再板/d1&d2连板。
+  样本=全池716只×近250交易日（W5 n=740, W10 n=580）。结果 `data/_stats/first_limit_bt.json`，
+  结论见手册 §58：连2板 11~13%、连3板 1.6~2%、5日内最高≥+1% 约92%、D5收盘胜约50%、
+  次日开盘追买中位数为负 → **低吸>打板**。
+
+## 2026-11-09 晚：冷门板块闸门 + 推送表精简 + 下载弹窗修复 + 高息排序 + 统计页下拉刷新
+
+- \smalltools/_publish_candidates.py\（增）：**冷门板块闸门** \pply_cold_sector_gate()\——短线订单剔除
+  房地产/银行/保险/电力/公用事业等无题材防御板块（保利发展 11-06 纯技术分入选引出）；
+  行业=AutoQuant CSV 映射优先 + 东财 f127 兜底（\data/_records/_industry_em.json\ 日缓存）；
+  名单 \data/selection_cold_sectors.json\ 可编辑，开关 COLD_GATE。中线/长线/埋伏/高息不受影响。
+- \smalltools/_push_bundle.py\（重构，重大）：items 只保留 **picks（当日选股主表）+ tplan（持仓做T计划）**；
+  tplan 只列 PC 精选（main=APK精选 不混入），**风险级**列由复盘包 holdings 合并进做T计划；
+  accounts/monitor/daily/risk 四段全部下线。
+- APK \DownloadResultView\：① \widths()\ 由固定 74dp 改为**按内容自适应**（40~170dp，CJK≈1单位）——
+  修「下载弹窗表格挤在一起」；② 新增 \workbenchSections()\：workbench_stats 多段聚合 JSON 显式拆段
+  （各周期/账户/信号类型/巡诊/高息名单+精选/雷达/首板），修「工作台统计数据压缩成一坨」。
+- APK \DividendScanner\：分红窗口 1500→4500 天（修「年≥5 恒 ✗」），缓存换名 v2 强制重拉；
+  行 JSON 加 \state_score\（深度埋伏5/埋伏区4/可小仓3/等回落2/高位1/数据不足0）。
+- APK \DividendWatchFragment\：**点表头排序**（首点降序→再点升序→三点取消；排序时平铺不分组），
+  支持 股息率/pos60/得分/状态分/建议买入/派息率/距高 等全部 19+2 列。
+- APK \StrategyImportFragment\ 统计页：**切页不再自动更新**，外层套 SwipeRefreshLayout **下拉刷新**；
+  扫把旁显示数据最新时间（workbench_stats.json mtime）；巡诊三表列宽再加大（96/116/110+）。
+- APK 持仓（adb 实测）：real_positions 已全是 2026-11-09 买入的 4 笔（中国核电/广核/510500）；
+  PC \data/_holdings.json\ 清仓非今日选中（保留今日 ETF 五条件 3 只 + 上证指数防守底仓），
+  备份 \data/_records/_holdings_before_clear_20261109.json\。
+- adb 实机验证：新版 push 弹窗只剩两段（选股 3 只 + 做T 仅PC精选 3 行）✓。
+- 首板分桶统计（近3日~近半年，手册§58 增补 + \_first_limit_bins.py\ + \data/_stats/first_limit_bins.json  + 经验笔记）：近1个月触发首板/大涨 5日实绩全负（-2~-7%）、连板率腰斩 → 打板 regime 恶劣，等修复再恢复。
+
+## 2026-11-09 深夜批次：冷门闸门软模式 + 首板全历史 + 下拉刷新推广 + 盈亏比 + 成交额口径 + 删候选通道 + 换鸟
+
+- _publish_candidates.py：①冷门板块闸门 apply_cold_sector_gate 改 soft/veto 双模式（默认 soft：
+  短线 ratio×0.55 降权不剔除；房地产按用户口径移出名单——政策题材脉冲可做短线；中线/长线不动）；
+  ②「PC 选股候选」独立 COS 通道下线：upload_candidates 只保留资金流时序上传副作用（candidates.json 不再写 COS）。
+- _first_limit_bt.py：新增 --since 2008-01-01 全历史模式（last_lu 索引法 O(天数)）+ W5 E1 分年表。
+  实测 n=8938：E1 D+5 均 +4.86%/胜54.1%/连2板14.4%；2014 牛市年 +19.4%/连2板23.3%，
+  2023 最弱 +1.58%/8.2% → 连板率=情绪温度计。手册 §58.1 + APK 经验笔记已更。
+- APK QuantFragmentBase：①周期页头部 总持仓 后新增「盈亏比 x.xx」（盈利单均/|亏损单均|，无亏损=∞），
+  删「清空」控件（clearAction 参数保留兼容）；②createContentScrollArea 包 SwipeRefreshLayout
+  → 股池5页（短/中/长/基金/实仓）统一下拉刷新（触发 refreshPositions，1.5s 收起）。
+- APK QuantUiKit.swipeWrap() 公共构件 + 接线：雷达(AmbushFragment→refreshRadar)、抄底(DipPageFragment→refresh)、
+  ETF(EtfHoldingsFragment→reload)、高息(DividendWatchFragment→scanLocal)、因子(FactorInsightFragment→scanUniverse quiet)、
+  指标(TechIndicatorQuantFragment→startScan) —— 2026-11-09 用户需求③全页面下拉刷新。
+- APK MarketTurnover：修「成交 7912 亿」统计错误——深证成指 sz399001 是 500 只成分不是深市全量；
+  新口径=个股求和（单行脏数据 >5e12 过滤）优先，指数和兜底改为 sh000001+sz399106（深证综指）且两指都在场才用。
+- APK 删「PC 选股候选」通道（用户需求⑥）：PcCandidatesDialog.kt 删除；downloadCandidates/
+  lastCandidatesFetchedAt/RemoteControlPanel 下载行/StrategyImportFragment「📋 PC 候选」按钮/
+  AutoPickScheduler·AutoPickDaemon 下载调用/SimulatedPickEngine.consumePcCandidatesFile 全删。
+  PcCandidateBridge 改读 push_latest.json items.picks（PC 主算跟随一条通道：推送表=精选=候选）。
+- APK SimulatedPickEngine.refine：股票类账户满仓不再跳过 → 腾笼换鸟（新票 ≥ 最弱+15 且最弱已持≥1日，
+  换 1 只，exitOne 记「腾笼换鸟」）；基金滞回换仓口径不变。选到即入精选，放不进的留候选下轮再比。
+- compileDebugKotlin + assembleDebug BUILD SUCCESSFUL；守护 8/8 重启加载新代码。
+
+## 2026-11-10 凌晨：下载弹窗通用化（用户需求⑦，实机待验）
+
+- DownloadResultView.extract() 原来只认 items 对象 + rows/cards/picks/list/funds 五个数组键，
+  其它下载 JSON 数据整段被吞：雷达 _ambush_top5.json 的 items 是数组 → 10 只票全不显示；
+  _board_pos_map.json / _sector_flow_strength.json 的 ambush_boards/top/bottom/sectors/codes
+  非白名单 → 弹窗只剩 3 行时间戳。
+- 通用化：① items 对象或数组 ② 顶层任意 JSONArray（键名作标题）③ 顶层 map-of-object
+  出表（前 200 行防卡）④ 文件信息摘要（标量 + 嵌套 N 条）。
+  ⚠ push_latest 有标准两段时**不追加摘要**，保持用户「推送表只保留两段」口径。
+- 静态模拟：雷达→清单10；板块位置→ambush20/avoid11/codes200；资金流→top15/bottom15/ambush20/avoid11/sectors200；
+  高息→rows20；ETF持仓→funds27/stocks193；push_latest→仍只两段。compileDebugKotlin + assembleDebug 通过。
+
+## 2026-11-10：首板年度温度计 + 三思路组合回测（统计沉淀 §58.2/§58.3）
+
+- smalltools/_first_limit_bt.py：_stats() 增加 合格率/良率/优秀率/出色率（沿用 _pick_grade 四档
+  0.1/1/3/5%，判定=D+1~D+5 区间最高价）+ 持有口径三率（D+5 收盘）+ 盈亏比；
+  --since 2008-01-01 全历史 + rows_by_year_W5 分年表；JSON 补 n/conclusion 规范字段。
+- smalltools/_stats_workbench.py：_first_limit_section() 透传 by_year/since/stocks → workbench_stats.json（--upload 已上传 COS）。
+- APK StrategyImportFragment：新增「九、🌡 首板年度温度计（2008~今）」表（年份/n/合格率/良率/优秀率/优(持有)/连2板/连3板/D5胜/均D5）；
+  DownloadResultView.workbenchSections 同款年度表。
+- smalltools/_first_limit_combo_bt.py（新，正式脚本）：首板 × 新龙头(_dragon_head.score_at confirm=False) ×
+  滚动60日连板温度计(热≥12%/冷<10%) × 板块扩散代理(sector_series) × 不追高开，11 组对照；
+  2008~今 + 2021~今 双窗口，n=11664 → data/_stats/first_limit_combo_bt.json（含 rows[]/conclusion）。
+- 结论：三思路叠加在「首板次日开盘买」均不提效；唯一稳定改善=冷+不追高开（近5年均+0.46→+1.66%、盈亏比1.31→1.46）；
+  连板率=反向择时（热=高开接盘，冷=低吸窗口），修正 §58.1 操作措辞。手册 §58.2/§58.3 + 经验笔记已同步。
+
+## 2026-11-10 追加：统计页「只有前三段」回归修复（实机 adb 验证）
+
+- 根因：上一轮给统计页加下拉刷新时，SwipeRefreshLayout 直接包 LinearLayout（不可滚动），
+  SwipeRefreshLayout 自身不提供垂直滚动 → 第一屏之后的段（信号巡诊/雷达/首板/年度温度计）
+  全部渲染了但滚不到，用户看到「只有工作台各周期/ETF/高股息」。
+- 修：swipe 与 content 之间补 ScrollView（MATCH×MATCH，content MATCH×WRAP）。
+  实机（R5CX73TA50W）装新包后下拉刷新 → 六、七、九段全部可见 ✓。
+- 同步修正第九段文案：连板率=【反向择时】（热追板亏、冷+不追高开才买），删掉错误的「≥15%才允许追板」。
+- 手机 filesDir/workbench_stats.json 已推入新版（含 by_year 19 年）。
+
+## 2026-11-10：首板间隔×连板概率 + 盈亏比对比（统计沉淀 §58.4）
+
+- smalltools/_first_limit_gap_bt.py（新，正式脚本）：用户放宽口径「连板=未来 5 个交易日内任一日再封板」；
+  17241 个涨停事件 / 11664 个 W5 首板（2008-01~2026-11，720 只）。输出
+  `data/_stats/first_limit_gap_bt.json`（rows[] / data 12 个视图 / vs_shortline 统一口径对比 / conclusion）。
+- 五个视角：A·A2 全部涨停按 gap 粗桶与逐日（1~15 日）；B·B2 W5 首板按 gap；C 首板后首次再板日
+  k=1~5 分布；D 按 k 分组收益（含前视，仅描述）；E 可事前闸门对照
+  （gap × 滚动 60 日连板温度计 × 开盘溢价，逐交易日推进严格无前视）。全历史 + 2021~今 双窗口。
+- 修两处口径坑：① last_lu 从面板首根起累计（原从 t=70 起会把 2008 年涨停误判成「首秀」）；
+  ② `pl`(平均盈/平均亏) 与生产 `pf`(总盈/总亏) 分开输出，避免与 `data/backtest_accuracy/` 误比
+  （关系 pf = pl × 胜率/(1−胜率)）。
+- 结论：放宽后连板率 25.8%（严格 D+1 仅 12.2%；近5年 22.6%）；首次再板日 D+1 最高且随 k 单调下降；
+  距上一涨停 gap 6~10 日峰值 37.9%（近5年 10 日 36.3%），长期沉寂 >120 日仅 19.4%；
+  收益分水岭是「有没有再板」（再板组 pf 3.77~10.39，未再板 0.61），但 k 事后不可作信号。
+- 可落地三闸（全部事前、未改生产链）：gap∈[6,20] + 连板率<10% + 开盘溢价≤1% →
+  全历史 n=759 胜53.5%/均+3.80%/pf1.72，近5年 n=215 胜53.0%/均+3.70%/pf2.07
+  （基线 1.11 / §58.3 的 F=1.57）；热期追板（J 组）连板率最高但全历史 pf 仅 1.06。
+- 盈亏比对比（统一 pf 口径）：当前生产短线 0.62（usecase 57 锚点 n=32） < 首板基线 1.11~1.30
+  < §58.3 F 1.57 < §58.4 G 2.07；但样本量差 2 个数量级、无资金约束，只能看方向。
+- 手册 §58.4 + APK 经验笔记已同步。复现：`python smalltools/_first_limit_gap_bt.py`（约 15 秒）。
+
+## 2026-11-10：首板三闸接到「短线」（用户确认落地，统计沉淀 §58.5）
+
+- `smalltools/_first_limit_gate.py`（新，**三闸单一事实源**）：
+  `lu_flags/gap_of/thermo_rate/check_premium/scan/apply_first_limit/_in_auction_window`。
+  判据与 §58.4 回测同源（`_dragon_head.limit_thr`，CHG≥阈值−0.3，剔除 close≤0 与 |CHG|>21%）；
+  按 `(数据末根日期, kline_store mtime)` 缓存，守护每 10 分钟一轮不重扫全池。
+  asof 取**数据末根交易日**而非系统今天（盘前/非交易日不会算错）。
+- 分层：T-1 选股层 = W5首板 + gap∈[6,20] + 滚动60日连板率<10%（冷期）；
+  T 日 09:25~09:45 = `_auction.gap_batch()` 今开/昨收−1 ≤1% 才放行（溢价闸）。
+  `FIRST_LIMIT_GATE` = report(默认，只写 `data['first_limit_gate']`+日志，零改池) / on / off；
+  **on 只在竞价窗口并入 `groups['短线']`**，避免 EOD 推送绕过成本闸被 APK 建仓。
+- 接线：`_publish_candidates.build_candidates()` 在 `apply_auction_direct` 之后调
+  `apply_first_limit(data, cache)` + 日志；`AutoQuant/build_exe.bat` 加
+  `--hidden-import _first_limit_gate`（exe 直接 import，不重写）。
+  **XML 有意不改**（新增信号源不是过滤既有池；挂 XML 需 APK NodeRegistry 同名注册，且溢价闸需当日开盘价）。
+  **Kotlin 必须改**：按 AGENTS.md §3.2「PC 主算优先、APK 同算法独立实现」，新增
+  `app/.../strategy/trade/FirstLimitGate.kt`（涨停判据/W5首板/gap/60日温度计/开盘溢价逐式镜像，
+  source=`auto_local_first_limit`），接 `AutoPickScheduler.runRound()` 的本地 DAG 兜底分支，
+  加 `AutoPickDaemon.isFirstLimitGateEnabled` + 设置页开关；两端结果用不同 source 前缀分开记账。
+- `smalltools/_first_limit_gate_bt.py`（新，正式脚本）→ `data/_stats/first_limit_gate_bt.json`：
+  复用 `_first_limit_gap_bt.scan/optimize_gate`，统计按交易日命中频率、收益复核、
+  与生产短线台账（`pick_history_ledger.jsonl`，清洗 |fwd5|>100 毛刺）重合度。
+- 实测：3299 个有首板交易日里仅 543 天(16.5%)命中、日均 1.40 只、平均空窗 5.1 日/最长 170 日
+  → 低频补充源而非每日主链；命中票 pf 1.72(全)/1.98(近5年)；
+  与生产短线池重合仅 32.9%（**67.1% 是增量票**）。当日 08:47 实测温度计 7.37% 冷期、命中 0；
+  09:00 盘前轮保鲜补齐 11-09 全池日线后，09:13 复算命中 4 只 → 仍是低频来源。
+- 验证：3 个 py 文件 py_compile 通过；离线模拟 report 不改池 / on 命中 2 只池 1→3 /
+  高开 +3.5% 全被溢价闸拦截；守护 dry 轮报 `mode=report 冷期=True(7.4% n=217) 命中=0`；
+  `gradlew :app:compileDebugKotlin --offline` **BUILD SUCCESSFUL**（Kotlin 镜像已编译）。
+  ⚠ APK 必须重新打包安装才吃到 `FirstLimitGate.kt` 与设置页开关。
+- 观察：`Get-Content smalltools\_daemon_publish.log -Tail 80 | Select-String first_limit_gate`；
+  手动 `python smalltools/_first_limit_gate.py [--all]`；切 on 需设环境变量并重启守护。
+- 手册 §58.5 + §5 命令已同步。
+
+## 2026-11-10：开盘封板「没炸板 vs 炸板」合格/盈利率（用户需求③④，统计沉淀 §58.6）
+
+- `smalltools/_first_limit_open_bt.py`（新，正式脚本）→ `data/_stats/first_limit_open_bt.json`：
+  全历史 715 只 / 3389 个「开盘立刻封板」事件，按「全天没炸板(A) / 当天炸板(B，含回封·未回封)」分组；
+  买点 = T+1 9:30 open（判定 T+2）/ T 日 close 或 `(low+close)/2` 炸板均价（判定 T+1）；
+  合格 ≥+0.1%（`_pick_grade.QUA_T`）/ 盈利 ≥+0.5%（2026-11-10 用户口径，1 万赚 50；
+  旧 `_stats_workbench.WIN_T=1.0%` 保留一列对照，**全局常量未改**），
+  同时给收盘时点、当日最高价、裸胜率、同交易日全池等权基准与**超额 pp**；含 6 个视图 + 分年表。
+- 实测（0.5% 口径）：A 1261 次 合格66.1%/盈利64.9%（旧口径63.8%，超额+16.7/+19.3pp），
+  但 T+1 可买进率仅 38.0% —— 可执行子集 479 次降到 47.4%/45.7%（超额 **−3.6pp**）
+  → 高合格率主要是买不到的一字板贡献；B 2128 次 40.9%/39.6%（超额−1.1/+0.5pp）。
+  炸板当日按区间均价买、T+1 判定：回封 66.4%/64.8%（超额 **+8.0/+10.3pp**）
+  显著优于未回封 39.4%/38.3%（超额 **−8.4/−5.6pp**）。降到 0.5% 只抬高 1.1~1.6pp，结论不变。
+- 关键教训：2024 年 B 组绝对合格率仅 12.9%，但同口径全池基准 13.1% → 超额 −0.2pp，
+  是市场性下跌不是策略失效，再次印证 §50「必须减同口径基准」。
+- 本脚本是**离线统计**，未改任何生产链/参数；首板在生产里不是单一 pipeline
+  （只有 3 条短线三态链的 `n_streak_gate` 连板高度过滤节点 + PC/APK 钩子 + 离线脚本，
+  详见手册 §58.6 末段），本次新增统计不接线。
+- 复现：`python smalltools/_first_limit_open_bt.py`；手册 §58.6 + §5 命令已同步。
+
+## 2026-11-10：「不做腾笼换鸟」容量对照评估（用户需求③，手册 §58.7，仅评估未改生产）
+
+- `smalltools/_swap_gate_bt.py`（新，正式脚本）→ `data/_stats/swap_gate_bt.json`：
+  读 `pick_history_ledger.jsonl`，过滤已删除的「超短」，按 (date, period) 分组，
+  对比「全量订单 / TopK 保留 / 随机 K 只 / 第 K 名之后被丢弃」的前向 5 日收益、
+  胜率、好票率(≥3%)、盈亏比；台账顺序代理 DAG 分数降序。
+- 实测 513 组 / 13434 笔：全量(按票等权) 0.79%/胜49.4%；
+  Top6(按组等权) 0.08% vs 随机6只 −0.05%（差 +0.13pp）→ 分数排序几乎无提纯能力；
+  第6名之后被丢弃 0.98%/胜50.3% **不比保留的差**；组内候选>6只占 76.0%(390组)。
+  三周期 TopK 全不优于全量。⚠ 全量按票等权、TopK 按组等权，+0.7pp 不是净收益承诺。
+- 结论：腾笼换鸟不产生选股 alpha，只减少样本、放大方差；其价值在仓位/风控（本回测未度量）。
+  用户「选股全量记账 + 账户与精选分开 + 收盘转信号巡诊」方向合理；
+  收盘链路已存在（`_self_review.py` → `_stats_workbench.patrol` → APK 第五段信号巡诊）。
+- 缺口与建议：现有台账**无「被换出」标记**，无法逐笔定论；先在 `refine()` 换鸟/到期分支
+  落旁路台账（weakest/best/swap_margin/reason），观察 2~4 周再决定是否切生产。
+- 复现：`python smalltools/_swap_gate_bt.py`；手册 §58.7 + §5 命令已同步。
+
+## 2026-11-10：2008 年起全历史信号巡诊回溯（用户需求①，手册 §58.8）
+
+- `smalltools/_patrol_history_bt.py`（新，正式脚本）→ `data/_stats/patrol_history_bt.json`：
+  读 `pick_history_ledger.jsonl`（26449 条，2008-08~2026-09）+ `kline_store` 全历史，
+  按 (date, period) 分组模拟账户上限 K=3/5/6，统计「被腾笼换鸟挡掉」的票里的好票数、
+  占比与收益；另按 `_stats_workbench._patrol_rows` 口径复算 D+1~D+5 巡诊 judge。
+  含分年表、分周期表、漏掉好票 Top80 清单。
+  **复权二次消毒**：台账 fwd5 自身未消毒（sh600809 2012-02 =95.07% 是加法复权毛刺），
+  用 kline_store 复算 D+1~D+5 时把坏点剔除 676 笔，主分析只用干净样本。
+- 实测台账有效 13434 笔 → 干净 **508 组 / 12758 笔**：全量均 fwd5 0.78%/胜49.4%；
+  K=5 挡掉 10453 笔(81.9%)，其中 fwd5≥3% 好票 **3287 只（占全部好票 84.6%）**、好票均 +10.00%；
+  保留组好票率 25.9% < 被挡掉组 31.4%；巡诊 judge 成功率 50.4%，
+  被挡掉好票 **57.4% 判成功**。17 个年份逐年都有漏票，不是某年特例。
+  阈值敏感性：好票阈值 1/3/5/8% 四档下被挡掉组好票率全部高于保留组，
+  「全部好票中被挡掉占比」稳定 83.6~84.6%，结论不依赖阈值。
+- 结论：容量/换鸟把大量好票挡在巡诊之外且被挡掉组不差（保留组好票率 26.1% < 被挡掉组 32.0%），
+  支持「选股全量记账 + 账户与精选分开 + 收盘转全量信号巡诊」。
+  ⚠ 被挡掉好票收益合计是等权累加，不是可实现收益。
+- 口径限制：月度记录用「该月首个交易日」作代理信号日；台账无换出标记与分数；非样本外。
+- 复现：`python smalltools/_patrol_history_bt.py`；手册 §58.8 + §5 命令已同步。
+
+## 2026-11-12：真实名单回测 + 数据新鲜度闸门 + 悬浮框/指标图（用户需求 1~5）
+
+- `smalltools/_signal_list_bt.py`（新，正式脚本）→ `data/_stats/signal_list_bt.json`：
+  严格区分「真实名单 / PC 同口径重建 / 旧代理」三种来源，按 D+1/2/3/5/10/20 前向收益统计。
+  组 = 雷达 TOP10 真实快照、指标页设备台账（`--tech`，adb 无设备时为空）、
+  指标页同式历史月末 Top30（47 锚点，2023-01~2026-11）、旧代理等权 total>=100、
+  同锚点全池等权基线、随机 10 只 ×200 次 bootstrap。路径含复权毛刺的样本剔除。
+  实测：历史 Top30 D+5 +0.13%/46.6%/1.19、D+20 +1.83%/45.3%/1.64；
+  全池基线 D+5 +0.14%/47.4%/1.17、D+20 +1.75%/47.8%/1.51；
+  旧代理 D+5 **-0.19%**/44.7%/1.16、D+20 +1.13%/43.0%/1.60 →
+  **代理会低估指标页，但真实 Top30 相对全池仍无稳健 alpha**。
+  近期雷达 TOP10 只有 D+1 9 笔（+0.41%/55.6%/1.20），随机对照落 11 分位，样本极小仅记录。
+- 结论：不把 6/7 信号打分接进 `n_orders`、不重调 `tech_signal_weights`、BOLL 触轨不进自动买卖；
+  只做展示层赔率标签。口径纠错：「52.6% / +4.75%」来自 `80-100|2019` 分桶而非 MACD 单信号。
+  见 `docs/经验笔记.md` 第八节 + 手册 §59。
+- 复现：`python smalltools/_signal_list_bt.py --topk 30 --trials 200 --since 2023-01-01`
+  （补设备台账：`adb pull` → `data/pick_signals.jsonl` → 加 `--tech data/pick_signals.jsonl`）。
+- 同批 APK 改动（`gradlew :app:compileDebugKotlin` BUILD SUCCESSFUL）：
+  · `PickAlertOverlayView.kt`：缩放倍率落 SharedPreferences、收缩态不再被撑成固定宽高、
+    缩小下限从 210×170dp 放开到 120×96dp、边缘缩放移到 `onSingleTapConfirmed`
+    （双击任意区域含右上角 -/▢ 都只打开 App，不误触发缩放）。
+  · `DataFreshness.kt`（新）：统一日线新鲜度判定 = 全表 MAX(date) ≥ 最近交易日；
+    `TrendChartTabFragment.restoreScanCache` 改「缓存日期 + 日线日期」双闸门，落后即强制重扫；
+    `AutoPickScheduler.runRound` 的数据就绪判定由 `LocalDate.now()` 改 `recentTradingDay()`
+    （修周末/节假日/盘前恒判未同步而跳过选股）。
+  · `StockDetailFragment.kt`：「指标信号」tab 补副图标题 + 数据截至；主 K 线标题补数据截至；
+    深度分析新增「📊 指标已入选」并列行（读 `pick_signals.jsonl` 真实台账，与 AI 精选行拆开）；
+    顺带修今晚遗留的 `aiSelectedStockDao().getRecentDays(8)` 编译错（参数应为日期字符串、字段 `stockCode`）。
+  · `TechChartKit.kt`：指标图顶部补「数据截至 + 共几张卡片」提示（用户反馈找不到图）。
+  · `PipelineFlowChart.kt`：CSS 字号 12/9→14/11px + WebView textZoom 110 + 节点两行中文；
+    JS 缩放设 0.72 下限（再窄改横滑）；多段文字版补 `<style>` 包裹（修 CSS 裸文本「乱码」）。
+
+## 2026-11-12 第二轮：详情页直出指标图 / 趋势状态机纠错 / 远程暂停取消 / 缩量低市值（需求 1~9）
+
+- 【1】`StockDetailFragment.kt` K 线子页签顺序改为「指标信号 / 量 / MACD / RSI / OBV / BB·WR /
+  匹配趋势 / SAR主图」，默认 `klineSubMode=0` 进页直接显示 7 张信号副图，不再跳指标页。
+  `TechChartKit.kt` / `TechIndicatorQuantFragment.kt`：关 `chart.legend`（多色 `BarDataSet`
+  自动图例正是「卖」字右侧一堆红绿小方块的根因）、买卖点 `arrowSet()` 由 `▲/▼` 改红绿圆点
+  （系统字体缺三角形字形→豆腐块）、`setDrawValues(false)`、禁缩放/拖拽避免与 ScrollView 抢 touch。
+- 【2】`TrendPatternEngine.kt` 整文件重写：`stateOf(ascCandles)` 成为 `match()`/`isBullish()`
+  单一事实源；输入必须时间正序；MA 窗口不足返回 `NaN`，不再用累计均值冒充 MA20；
+  **最新一根跌破 MA5 一律看空**。修保利发展「这两天跌却绿转红且得分最高」（旧状态机
+  「近 3 根任意一次上穿」优先级压过最新 K 线）。`TrendChartTabFragment.kt`：方向小图
+  30×20→24×16dp、行内补「数据截至/最新涨跌/MA5·MA20/量能/状态判据」；`ScanHit.score()`
+  加单票新鲜度 -150 与最新跌幅扣分；缓存需重扫时不再先铺旧行；内存池加 10 分钟 TTL；
+  `saveScanCache()` 写 `asof_date`。`MiniTrendView.kt` 箭头缩小、线宽 3→2f。
+- 【3】`DataFreshness.kt` 新增 `checkCode(ctx, code)` 单票判定；
+  `HistoricalDataFetcher.fetchStockLatest()` 验收 `actualMax >= expectedDay` 才写 `sync_upto`
+  （原来 records 非空就假同步成功）。`PcCandidateBridge.kt` 新鲜度改 `recentTradingDay()`、
+  逐行读「周期」列、`auction` 改判「来源/信号来源」；`AutoPickScheduler.kt` 整轮统一交易日口径；
+  `AiSelectionQualityGate.kt` 加 `periodOf()`/`seen`/`untouched` 支持四相+三态混合链，
+  避免 `deleteByDate()` 误清空 PC 主算/手动/竞价候选。`HoldingsManagementNodes.kt`：
+  加仓候选先过基本面风险闸（破净/亏损/高PE），发布出口按票码抑制同票 `💡` 建议
+  （修「亏损/破净 + 加仓候选」矛盾通知）。
+- 【4】`smalltools/_shrink_smallcap.py`（新，正式脚本）：缩量（上证当日量/前5日均量 <0.95）时
+  扫「当日涨停 + 近 10 日内有过 ≤-8% 大跌」超跌反包票，按腾讯**实时**总市值升序给分
+  并并入短线候选。`_fund_guard.py` 加 `volume_shrink()` / `regime_params(shrink=)` /
+  `apply_fund_guards(small_cap_boost=)`：缩量档 `min_cap` 100/120→30 亿、关龙头加权、
+  市值分位最低 35% +0.08；正常量能零影响。`_publish_candidates.apply_fund_gate()` 传 cache
+  + ③a 接 `merge_into()`。**顺带修真 bug**：`load_market_cap_map()` 缓存无限期复用
+  （东山 3427 亿 vs 实时 1791 亿、剑桥 769 亿 vs 实时 452 亿）→ 加 6 小时 TTL。
+  当日实测全池 726 只命中 9 只：剑桥科技 452 亿（第 2，87.5 分）、东山精密 1791 亿
+  （第 8，72.5 分），已追加 `data/push_latest.json` 19 列主表（共 14 行，原有 5 只保留）
+  并上传 COS。机器可读 `data/_stats/shrink_smallcap_scan.json`；手册 §60 + 经验笔记第九节。
+  **双端镜像（AGENTS.md §3.2）**：APK 新增 `ShrinkSmallCapGate.kt`（一比一同式，读本机
+  `daily_snapshot.marketCap` / `sh000001` 量能，source=`auto_local_shrink_smallcap`），
+  接 `AutoPickScheduler.runRound()` 本地 DAG 兜底分支 + `AutoPickDaemon.isShrinkSmallCapEnabled()`
+  开关（默认开）。改任一端必须同步另一端。
+  ⚠ 未做样本外回测、不承诺胜率；全部命中票当日涨停，按 §58 不追次日高开。
+- 【5】`PickAlertOverlayView.kt`：删「⚠ 选股 / 做T 悬浮提醒」标题与「收起」按钮
+  （已有 -/▢ 缩放）、「数据生成 …」去掉 `.本机选股` 后缀、主表标题简化、底部提示更新。
+  `PickAlertStore.kt`：按 `auto_pc_*`/`auto_auction_*` 前缀写 `origin` 与真实 `localLabel`
+  （`PC 主算 / 本机兜底 / PC主算+本机兜底`），修「本机选股」与「APK 自动选股」同内容的
+  误导标签 —— 用户口径「本机选股应该是 PC 端」。
+- 【6】`RemoteControlPanel.kt`：默认停在「📥 下载」；点击任一任务后出现「⏸ 暂停 / ✕ 取消」，
+  暂停 = 中断本次传输并保留「▶ 继续」重跑，取消 = 清状态并恢复按钮。
+  **不是 OkHttp 级真正挂起**。`CloudSyncManager.downloadJsonTo()`：加 `isActive` 检查
+  + `.tmp` 原子替换 `renameTo()`（失败回落 `copyTo`），取消/异常删 tmp，避免写坏 JSON。
+- 【7】`AutoQuant/autoquant/remote_control.py`：修 adb 广播与 APK `CommandReceiver` 对齐
+  （action `com.chin.stockanalysis.CMD`、`--es command`，`force`/`kline` 附加参数），
+  此前 action / `-e cmd` 不匹配导致 PC 远程命令长期空转。
+- 【8】数据新鲜度「现成工具」核实确实存在且已执行：
+  `smalltools/_update_cache_inc.py --force --workers 30`（725/726 成功，`sz000831` 单票失败，
+  kline_store 最新仍 2026-11-11）、`cloud_upload_db.py` / `_push_bundle.py` /
+  `verify_market_db.py` / `AutoQuant/autoquant/data_freshness.py` / `remote_runner.py`。
+  `smalltools/_first_limit_gate.py` 顺带修：北交所涨停毛刺阈值 `max(21, th+1)`、
+  竞价窗口拿不到溢价时 `on` 档标 `premium_pending` 并跳过（不再无条件放行）。
+- 【9】设备已连（adb 有设备）：`adb exec-out run-as com.chin.stockanalysis cat
+  files/pick_signals.jsonl` → `data/pick_signals.jsonl`（2366 行）→ 重跑
+  `python smalltools/_signal_list_bt.py --tech data/pick_signals.jsonl --topk 30 --trials 200
+  --since 2023-01-01`。指标页真实名单 531 行：D+1 +0.46%/46.5%/1.78、
+  D+2 +0.62%/52.9%、**D+5 +1.06%/58.1%/1.48 (n=105)**；历史同口径 Top30
+  D+5 +0.13%/46.6%/1.19、全池基线 +0.14%/47.4%/1.17。
+  ⚠ 设备台账只覆盖 2026-10-31~11-09 单段反弹行情、D+5 仅 105 笔已走完样本，
+  **不推翻「无稳健 alpha」结论**。`_signal_list_bt.py` 结论改为按台账是否存在动态生成，
+  并修掉硬编码「adb 无设备」文案；`docs/经验笔记.md` 第八节 / 手册 §59 同步刷新。
+- 验证：`gradlew :app:compileDebugKotlin` BUILD SUCCESSFUL（24s）；`py_compile` 覆盖
+  `_shrink_smallcap/_fund_guard/_publish_candidates/_first_limit_gate/_signal_list_bt/_sector_quote`。
+  ⚠ APK 所有 UI/Kotlin 改动需**重新打包安装**才在设备上生效。
+
+## 2026-11-12 第三轮：仅主板全局开关 / 板块搜索 / 雷达刷新闪烁 / exe 同步（需求 1~4）
+
+- 【1】「仅主板 开/关」全局唯一状态源：`QuantWorkbenchState.mainBoardOnly` 升级为带广播的
+  共享属性（`observeMainBoard` / `bindMainBoardSwitch`）；公共 `QuantUiKit.radarBar` 胶囊
+  与 `topBar`/`controlBar` 的 Switch 全部读写它；六个雷达子页（雷达TOP10/ETF/高息/抄底/
+  因子/指标）的私有 `onlyMain`/`dipOnlyMain` 改成计算属性；工作台、周期页、自选、备选池、
+  策略列表、AI 分析各自建的 Switch 统一 `bindMainBoardSwitch`，过滤口径全部读共享值。
+  任一切换即时广播给所有已建页面（WeakReference + detach 注销）。
+  ⚠ 用户强调「只是这个开关哈」：`pos120`/`BoardPosGate` 完全未动；
+  `PipelineConfig.onlyMainBoard` / `DataFeedConfig.onlyMainBoard` 是 DAG 节点与单次查询参数，
+  由 XML/调用点显式指定，不属这个 UI 开关，保持原样。
+- 【2】板块搜索 + 搜索跳 AI 的 bug：
+  · 根因：`FuzzySearch.score` 早预留 `vararg tags`（板块标签 480 分），但六页 `fields`
+    只给 `[code,name]`；雷达页甚至只做 `String.contains` → 输入「消费」「消费电子」
+    「光」「光通信」必然无结果。ETF 页 `onSubmitText` 绑了 `submitSearch()` →
+    `MainActivity.switchToChatAndSend()`，点搜索就跳 AI 对话框。
+  · 单一事实源：PC `data/board_index.json`（102 行业 + 18 概念 + 20 子行业）→
+    `smalltools/_sync_board_index.py` 同步精简副本到 `app/src/main/assets/data/board_index.json`；
+    APK `util/BoardIndex.kt` + `util/StockSearch.kt`，exe `autoquant/board_search.py`。
+    两端都把个股所属板块名作为 tags 交给搜索，并显式显示「板块：消费电子(10) · …」。
+  · 公共 `QuantUiKit.radarBar` 加板块提示行（六页统一），`BoardIndex.ensure()` 在控制条
+    构造时加载一次；六页 `FuzzySearch.*` 统一换成 `StockSearch.*`。
+  · ETF 页删掉 `switchToChatAndSend`，搜索只在本页筛选/展示；需要问 AI 请去聊天页。
+- 【3】雷达 TOP10 刷新「中间闪一下」：`AmbushFragment.loadTop5` 协程里仍有
+  `body.removeAllViews()`（注释说不再清空但代码没删），之后还有 suspend 的 `applyFilters`
+  （内部切 IO 查实仓）才重绘，且 `renderRows` 二次清空逐行 add → 空白中间帧。
+  修：删掉异步前清空；`renderRows` 先在**离屏容器**构造完整表格，再一次性替换内容区
+  （同帧、无挂起点）；空结果也走 `renderRows(emptyList())`，不留旧表。
+  页面结构（控制条/状态行/tab/搜索）仍只在 `onCreateView` 建一次，不复建。
+- 【4】同步 apk 与 exe 的功能（按 `apk-ui-style` §6 功能对齐口径）：
+  · exe `gui_kit.py` 加 `main_board_only/set_main_board_only/observe_main_board` 全局状态，
+    `control_bar`/`radar_top_bar` 的「仅主板」接入广播（pos120 保持独立）。
+  · `ambush_tab.py`（雷达TOP10）与 `factor_tab.py` 补上 §9 公共控制条
+    （时间/仅主板/pos120/搜索/刷新），此前这两页没套模板；雷达表新增
+    仅主板 + pos120 + 板块搜索过滤与状态行板块提示。
+  · `dip_tab.py`/`etf_tab.py`/`dividend_tab.py` 的 `_filter` 由
+    `q not in (name+code)` 换成 `board_search.matches(q, code, name)`，exe 也能搜板块。
+  · 关于另一种解读「两端数据同步功能」：入口仍在 `app.py:_sync_now()`（状态栏云端同步）、
+    `autoquant/remote_control.py`（PC 服务端，无对应 GUI Tab）、
+    `msg_consumer_tab.py`（APK↔PC 消息消费）；本轮按功能对齐执行，未改同步链路。
+- 验证：`gradlew :app:compileDebugKotlin` + `assembleDebug` BUILD SUCCESSFUL；
+  `py_compile` 覆盖 exe 7 个改动文件；离屏构造 `AmbushTab()`/`FactorTab()` 成功，
+  雷达表 5 行、仅主板广播（雷达页关 → 因子页同步关）通过；
+  `board_search.sector_hint('消费')` = 消费电子(10)·消费-家电(3)·消费-白酒(2)，
+  `'光'` = 光伏设备/光学光电子/CPO光模块/光伏/光通信/新能源-光伏。
+  ⚠ APK 需重新安装 `app-debug.apk` 才生效。

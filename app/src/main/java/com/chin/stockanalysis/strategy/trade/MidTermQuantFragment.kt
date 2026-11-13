@@ -63,9 +63,8 @@ class MidTermQuantFragment : QuantFragmentBase() {
     }
 
     override fun buildUI() {
-        addTitleRow("中线投资，持仓1-6个月")
+        addTitleRowWithButtons("中线投资，持仓1-6个月", createButtonRow())
         rootLayout.addView(createExecLogPanel())
-        rootLayout.addView(createButtonRow())
         addSeparator()
         rootLayout.addView(createContentScrollArea())
         refreshPositions()

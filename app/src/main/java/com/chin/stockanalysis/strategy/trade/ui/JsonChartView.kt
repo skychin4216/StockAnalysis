@@ -5,7 +5,10 @@ import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import com.github.mikephil.charting.charts.BarChart
 import com.github.mikephil.charting.charts.HorizontalBarChart
@@ -20,22 +23,29 @@ import com.github.mikephil.charting.data.LineDataSet
 import com.github.mikephil.charting.formatter.IndexAxisValueFormatter
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.abs
 
 /**
  * 「远程 → 下载」结果自动图表化（2026-10-31 用户口径：**不加按钮，下载完直接用图显示**）。
  *
- * 只做「结构识别 + 通用渲染」，不绑死某个文件名，所以 PC 端新增 JSON 也能自动出图：
- * 1) `by_period` / `by_account`（周期/账户统计）→ 分组柱（赚率·合格）+ 折线（盈亏比）；
- * 2) 顶层任意「对象数组」（rows/history/funds/signal_today/patrol…）→
- *    文本字段当 X 轴、首选数值字段当 Y 轴：标签像日期 → 折线；否则 → 条形（>6 项转横向）；
- * 3) 没有数组时，退化成「顶层数值字段 → 柱状图」；
- * 4) 全都没有数值 → 返回空（调用方保留原来的表格/字段视图）。
+ * 2026-11-08 用户口径重写（原来「一张图塞 60 个名称 + 只挑一个数值列」看不懂、刻度太挤）：
+ * - **一指标一张图**：表格里每个数值列各出一张图，最多 4 张，每张只取前 12 行；
+ * - **一图一刻度**：Y 轴按该列自身 min/max 自适应，不再被别的列量纲拉爆；
+ * - **坐标轴说明**：每张图下方写明 X=什么、Y=什么（含数值范围与单位）；
+ * - **单图独立滚动**：每张图自带横向 + 纵向滚动容器，弹窗整体不再被宽表撑宽，
+ *   不用为了看一张图把整个页面左右拖。
  *
- * 图只做“看一眼形状”，精确值仍看下方表格。
+ * 结构识别保持通用，不绑死文件名：
+ * 1) `by_period` / `by_account` → 分组柱（赚率·合格）+ 折线（盈亏比）；
+ * 2) `items.*.{header,rows}` / `sections[]` 型表格 → 按数值列拆图；
+ * 3) 顶层任意对象数组 → 文本字段当 X 轴、首选数值字段当 Y 轴；
+ * 4) 只有顶层数值字段 → 柱状图。
  */
 object JsonChartView {
 
     private const val MAX_POINTS = 60
+    private const val MAX_TABLE_POINTS = 12
+    private const val MAX_TABLE_CHARTS = 4
     private val PALETTE = intArrayOf(
         Color.parseColor("#1565C0"), Color.parseColor("#E65100"),
         Color.parseColor("#2E7D32"), Color.parseColor("#6A1B9A")
@@ -70,7 +80,7 @@ object JsonChartView {
         }
         if (out.isNotEmpty()) return out
 
-        // ①.5 header/rows 型表格（复盘包 / push_bundle）直接出图
+        // ①.5 header/rows 型表格（复盘包 / push_bundle）按数值列拆成多张图
         out.addAll(tableCharts(ctx, root))
         if (out.isNotEmpty()) return out
 
@@ -101,16 +111,17 @@ object JsonChartView {
             .filter { k -> root.opt(k) is Number }
             .take(10).toList()
         if (nums.size >= 2) {
-            out.add(bar(
-                ctx, "字段值",
-                nums,
-                nums.map { root.optDouble(it, 0.0).toFloat() }
-            ))
+            out.add(bar(ctx, "字段值", nums, nums.map { root.optDouble(it, 0.0).toFloat() }))
         }
         return out
     }
 
-    /** 把 items.{k}.{header,rows} / sections[] 的二维数组按数值列画成条形图。 */
+    /**
+     * 表格型 JSON：**每个数值列一张图、每张图自己的刻度**。
+     * X 轴固定 = 每行第 0 列（推送表即「名称」），Y 轴 = 该数值列。
+     * 一次最多 [MAX_TABLE_CHARTS] 张、每张最多 [MAX_TABLE_POINTS] 行，
+     * 避免 60 个股票名挤在一根轴上要来回拖。
+     */
     private fun tableCharts(ctx: Context, root: JSONObject): List<View> {
         val out = ArrayList<View>()
         val sources = ArrayList<JSONObject>()
@@ -132,17 +143,16 @@ object JsonChartView {
                 val a = rr.optJSONArray(i) ?: continue
                 rows.add((0 until a.length()).map { a.optString(it) })
             }
-            var bestCol = -1
-            var bestCnt = 0
-            for (c in 1 until headers.size) {
-                val cnt = rows.count { numOf(it.getOrNull(c)) != null }
-                if (cnt > bestCnt) { bestCnt = cnt; bestCol = c }
+            val numericCols = (1 until headers.size)
+                .filter { c -> rows.count { numOf(it.getOrNull(c)) != null } >= 2 }
+                .take(MAX_TABLE_CHARTS)
+            val shown = rows.take(MAX_TABLE_POINTS)
+            for (c in numericCols) {
+                val labels = shown.map { (it.getOrNull(0) ?: "").take(6) }
+                val values = shown.map { numOf(it.getOrNull(c)) ?: 0f }
+                val extra = if (rows.size > shown.size) "（前 ${shown.size}/${rows.size} 行）" else ""
+                out.add(bar(ctx, "$title · ${headers[c]}$extra", labels, values))
             }
-            if (bestCol < 0 || bestCnt < 2) continue
-            val take = rows.take(MAX_POINTS)
-            out.add(bar(ctx, "$title · ${headers[bestCol]}",
-                take.map { it.getOrNull(0) ?: "" },
-                take.map { numOf(it.getOrNull(bestCol)) ?: 0f }))
         }
         return out
     }
@@ -150,15 +160,31 @@ object JsonChartView {
     private fun numOf(s: String?): Float? = s?.replace("%", "")
         ?.replace("+", "")?.replace(",", "")?.trim()?.toFloatOrNull()
 
+    /** 每张图的固定画布宽度：至少屏宽，点多时按点数展开（图内横向滚动）。 */
+    private fun chartWidth(ctx: Context, n: Int): Int =
+        maxOf(ctx.resources.displayMetrics.widthPixels - dp(ctx, 32), n * dp(ctx, 46))
+
+    /** 单列自身刻度：min/max 各留 15% 余量，负值列不强制从 0 起。 */
+    private fun yBounds(values: List<Float>): Pair<Float, Float> {
+        val mn = values.minOrNull() ?: 0f
+        val mx = values.maxOrNull() ?: 1f
+        val pad = ((mx - mn).coerceAtLeast(abs(mx) * 0.05f + 0.01f)) * 0.15f
+        return (mn - pad) to (mx + pad)
+    }
+
+    private fun axisNote(title: String, labels: List<String>, values: List<Float>): String {
+        val (lo, hi) = yBounds(values)
+        return "X＝名称（每行一只，共 ${labels.size} 行，按表顺序）　" +
+            "Y＝${title.substringAfterLast("·").trim()}（%.2f ~ %.2f）".format(lo, hi)
+    }
+
     // ── 图 ──
 
     private fun groupedBar(
         ctx: Context, title: String, labels: List<String>, sets: List<Pair<String, FloatArray>>
     ): View {
         val chart = BarChart(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 190)
-            )
+            layoutParams = LinearLayout.LayoutParams(chartWidth(ctx, labels.size), dp(ctx, 190))
             description.isEnabled = false
             legend.isEnabled = sets.size > 1
             legend.textColor = AXIS
@@ -173,10 +199,12 @@ object JsonChartView {
             xAxis.granularity = 1f
             xAxis.valueFormatter = IndexAxisValueFormatter(labels)
         }
+        val all = sets.flatMap { it.second.toList() }
+        val (lo, hi) = yBounds(all)
+        chart.axisLeft.axisMinimum = lo
+        chart.axisLeft.axisMaximum = hi
         val dataSets = sets.mapIndexed { i, (name, vals) ->
-            BarDataSet(
-                vals.mapIndexed { idx, v -> BarEntry(idx.toFloat(), v) }, name
-            ).apply {
+            BarDataSet(vals.mapIndexed { idx, v -> BarEntry(idx.toFloat(), v) }, name).apply {
                 color = PALETTE[i % PALETTE.size]
                 valueTextSize = 9f
                 valueTextColor = Color.parseColor("#455A64")
@@ -187,15 +215,18 @@ object JsonChartView {
         chart.xAxis.axisMinimum = -0.5f
         chart.xAxis.axisMaximum = labels.size - 0.5f
         chart.invalidate()
-        return wrap(ctx, title, chart)
+        return wrap(ctx, title, chart, "X＝${labels.size} 个分组　Y＝百分比 / 盈亏比（%.2f ~ %.2f）".format(lo, hi))
     }
 
     private fun bar(ctx: Context, title: String, labels: List<String>, values: List<Float>): View {
+        val note = axisNote(title, labels, values)
+        val (lo, hi) = yBounds(values)
+        val w = chartWidth(ctx, labels.size)
         val horizontal = labels.size > 6 || labels.any { it.length > 5 }
         if (horizontal) {
             val chart = HorizontalBarChart(ctx).apply {
                 layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, (values.size * 26 + 40).coerceIn(140, 320))
+                    w, dp(ctx, (values.size * 26 + 40).coerceIn(140, 320))
                 )
                 description.isEnabled = false
                 legend.isEnabled = false
@@ -203,6 +234,8 @@ object JsonChartView {
                 axisRight.isEnabled = false
                 axisLeft.textColor = AXIS
                 axisLeft.gridColor = Color.TRANSPARENT
+                axisLeft.axisMinimum = lo
+                axisLeft.axisMaximum = hi
                 xAxis.position = XAxis.XAxisPosition.BOTTOM
                 xAxis.textColor = AXIS
                 xAxis.gridColor = GRID
@@ -216,18 +249,18 @@ object JsonChartView {
                 valueTextColor = Color.parseColor("#455A64")
             })
             chart.invalidate()
-            return wrap(ctx, title, chart)
+            return wrap(ctx, title, chart, note)
         }
         val chart = BarChart(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 190)
-            )
+            layoutParams = LinearLayout.LayoutParams(w, dp(ctx, 190))
             description.isEnabled = false
             legend.isEnabled = false
             setScaleEnabled(false)
             axisRight.isEnabled = false
             axisLeft.textColor = AXIS
             axisLeft.gridColor = GRID
+            axisLeft.axisMinimum = lo
+            axisLeft.axisMaximum = hi
             xAxis.position = XAxis.XAxisPosition.BOTTOM
             xAxis.textColor = AXIS
             xAxis.gridColor = Color.TRANSPARENT
@@ -242,20 +275,21 @@ object JsonChartView {
             }
         ).apply { barWidth = 0.55f }
         chart.invalidate()
-        return wrap(ctx, title, chart)
+        return wrap(ctx, title, chart, note)
     }
 
     private fun line(ctx: Context, title: String, labels: List<String>, values: List<Float>): View {
+        val (lo, hi) = yBounds(values)
         val chart = LineChart(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 180)
-            )
+            layoutParams = LinearLayout.LayoutParams(chartWidth(ctx, labels.size), dp(ctx, 180))
             description.isEnabled = false
             legend.isEnabled = false
             setScaleEnabled(false)
             axisRight.isEnabled = false
             axisLeft.textColor = AXIS
             axisLeft.gridColor = GRID
+            axisLeft.axisMinimum = lo
+            axisLeft.axisMaximum = hi
             xAxis.position = XAxis.XAxisPosition.BOTTOM
             xAxis.textColor = AXIS
             xAxis.gridColor = Color.TRANSPARENT
@@ -274,10 +308,11 @@ object JsonChartView {
             valueTextColor = Color.parseColor("#455A64")
         })
         chart.invalidate()
-        return wrap(ctx, title, chart)
+        return wrap(ctx, title, chart, axisNote(title, labels, values))
     }
 
-    private fun wrap(ctx: Context, title: String, chart: View): LinearLayout =
+    /** 每张图**自带**横向 + 纵向滚动，宽度恒等于屏宽，不再把整个弹窗撑宽。 */
+    private fun wrap(ctx: Context, title: String, chart: View, note: String): LinearLayout =
         LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(ctx, 6), 0, dp(ctx, 2))
@@ -288,7 +323,26 @@ object JsonChartView {
                 setTextColor(Color.parseColor("#455A64"))
                 setPadding(0, 0, 0, dp(ctx, 2))
             })
-            addView(chart)
+            addView(TextView(ctx).apply {
+                text = note
+                textSize = 9.5f
+                setTextColor(Color.parseColor("#78909C"))
+                setPadding(0, 0, 0, dp(ctx, 3))
+            })
+            val hsv = HorizontalScrollView(ctx).apply {
+                isHorizontalScrollBarEnabled = true
+                isScrollbarFadingEnabled = false
+                isFillViewport = false
+            }
+            hsv.addView(chart, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+            // 2026-11-10 真机修复：原来外层再套 ScrollView 且固定 230dp，
+            // 190dp 的图表被塞进 230dp 空白盒，视觉上「一大片白 + 极小的图」。
+            // 图表本身自带横向滚动即可，高度按内容自适应。
+            addView(hsv, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
         }
 
     // ── 结构识别 ──

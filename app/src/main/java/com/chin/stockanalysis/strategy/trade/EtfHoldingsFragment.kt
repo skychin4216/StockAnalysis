@@ -21,6 +21,7 @@ import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.chin.stockanalysis.stock.data.StockDataSourceFactory
+import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.topology.nodes.EtfHoldingsStore
 import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
 import com.chin.stockanalysis.ui.MainActivity
@@ -49,7 +50,9 @@ import java.util.Locale
  */
 class EtfHoldingsFragment : Fragment() {
 
-    private var onlyMain = true             // 2026-10-28 用户口径：ETF 页默认打开「仅主板」
+    private var onlyMain: Boolean
+        get() = QuantWorkbenchState.mainBoardOnly
+        set(v) { QuantWorkbenchState.mainBoardOnly = v }             // 2026-10-28 用户口径：ETF 页默认打开「仅主板」
     private var tabMode = 0                    // 0=持仓成分 1=可埋伏
     private var searchActive = false
     private var searchQuery = ""
@@ -111,7 +114,6 @@ class EtfHoldingsFragment : Fragment() {
             holdSelected = tabMode == 0,
             onHold = { setEtfTab(0) },
             onAmbush = { setEtfTab(1) },
-            onRefresh = { reload() },
             onSearchText = { q ->
                 searchQuery = q
                 searchActive = q.isNotEmpty()
@@ -141,7 +143,7 @@ class EtfHoldingsFragment : Fragment() {
             }
         }
         installSelfHeal()
-        return rootScroll
+        return QuantUiKit.swipeWrap(requireContext(), rootScroll, onRefresh = { reload() })
     }
 
     /** 自愈：若整页高度被宿主容器压塌（<200px），强制容器 MATCH_PARENT 并重排。 */
@@ -212,16 +214,20 @@ class EtfHoldingsFragment : Fragment() {
         etfBar.searchBar.visibility = View.GONE
     }
 
-    /** 回车/搜索键：先刷新结果，再跳聊天 Tab 发问（MainActivity.switchToChatAndSend）。 */
+    /**
+     * 回车/搜索键：只在本页刷新结果。
+     * 2026-11-12 用户报「点搜索会跑到 AI 对话框」——旧实现末尾无条件
+     * `MainActivity.switchToChatAndSend(prompt)`，等于把搜索当成问 AI 的入口。
+     * 现在搜索就只是筛选/展示（含板块名），需要问 AI 请用聊天页。
+     */
     private fun submitSearch(q0: String) {
         val q = q0.trim()
         if (q.isBlank()) { toast("请输入股票代码或名称"); return }
         searchQuery = q
         searchActive = true
         rawJson?.let { renderSearch(it, inner, q) }
-        val name = resolveStock(rawJson, q)?.second ?: q
-        val prompt = "分析$name 基本面/资金面/PE估值/成长潜力 → 操作建议(低吸/埋伏/回避)+大致低吸区间"
-        (activity as? MainActivity)?.switchToChatAndSend(prompt)
+        val sh = com.chin.stockanalysis.util.StockSearch.sectorHint(q)
+        if (sh.isNotBlank()) toast(sh)
     }
 
     /** 搜索词 → (code, name)，优先在 ETF 持仓 JSON 内匹配，否则 6 位纯数字兜底。 */
@@ -235,7 +241,7 @@ class EtfHoldingsFragment : Fragment() {
                 val s = top.optJSONObject(k) ?: continue
                 val code = s.optString("code", "")
                 val name = s.optString("name", "?")
-                if (com.chin.stockanalysis.util.FuzzySearch.matches(ql, code, name)) return Pair(code, name)
+                if (com.chin.stockanalysis.util.StockSearch.matches(ql, code, name)) return Pair(code, name)
             }
         }
         if (ql.all { it.isDigit() } && ql.length == 6) return Pair(ql, ql)
@@ -246,6 +252,10 @@ class EtfHoldingsFragment : Fragment() {
     private fun renderSearch(j: JSONObject, container: LinearLayout, q: String) {
         container.removeAllViews()
         if (q.isBlank()) { container.addView(hint("🔍 输入股票代码或名称，查看哪些基金持有它")); return }
+        // 2026-11-12：输入板块名（消费 / 消费电子 / 光 / 光通信）要显式「显示板块」，
+        // 不能只靠成分股名称匹配；命中的板块名直接列在结果最上方。
+        val sectorLine = com.chin.stockanalysis.util.StockSearch.sectorHint(q)
+        if (sectorLine.isNotBlank()) container.addView(title(sectorLine))
         val funds = j.optJSONArray("funds")
         if (funds == null) { container.addView(hint("无 ETF 持仓数据")); return }
 
@@ -260,7 +270,7 @@ class EtfHoldingsFragment : Fragment() {
                 val scode = s.optString("code", "")
                 val sname = s.optString("name", "?")
                 val bare = if (scode.length >= 6) scode.takeLast(6) else scode
-                if (com.chin.stockanalysis.util.FuzzySearch.matches(q, scode, sname)) {
+                if (com.chin.stockanalysis.util.StockSearch.matches(q, scode, sname)) {
                     hits.add(SearchHit(
                         "$fname($fcode)",
                         s.optDouble("ratio", Double.NaN),
@@ -272,7 +282,12 @@ class EtfHoldingsFragment : Fragment() {
             }
         }
         if (hits.isEmpty()) {
-            container.addView(hint("未找到持有「$q」的基金（代码/名称不匹配）")); return
+            val sh = com.chin.stockanalysis.util.StockSearch.sectorHint(q)
+            container.addView(hint(
+                if (sh.isNotBlank()) "$sh · 该板块成分股未出现在 ETF 持仓中"
+                else "未找到持有「$q」的基金（代码/名称/板块不匹配）"
+            ))
+            return
         }
         container.addView(title("🔍 「$q」被以下基金持有（共 ${hits.size} 处）"))
         // 2026-10-29：搜索结果表整张放进横滑容器
@@ -371,7 +386,7 @@ class EtfHoldingsFragment : Fragment() {
         })
         // 2026-10-29：整张表放进横滑容器（表头与数据行同宽，一起左右滑动）
         val tbl = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        tbl.addView(etfRow(ctx, "股票", "现价", "占比%", "操作", "建议", header = true))
+        tbl.addView(etfRow(ctx, "股票", "实时价", "占比%", "操作", "建议", header = true))
         // 2026-11-08：🧭板块位置开启时给成分股名称加 🧭 标记（中位/高位票），不改列宽
         val gateOn = com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx)
         for (r in rows) {
@@ -387,13 +402,18 @@ class EtfHoldingsFragment : Fragment() {
             val isA = bare.length == 6 && bare.all { it.isDigit() }
             val gateTag = if (gateOn)
                 com.chin.stockanalysis.strategy.gate.BoardPosGate.tagOf(ctx, r.code) else ""
-            tbl.addView(
-                etfRow(
-                    ctx, "${r.name}$gateTag(${r.code})", if (isA) "—" else nonAShareLabel(bare),
-                    ratioTxt, chgTxt, r.sugg,
-                    header = false, priceKey = if (isA) bare else null
-                )
+            val er = etfRow(
+                ctx, "${r.name}$gateTag(${r.code})", if (isA) "—" else nonAShareLabel(bare),
+                ratioTxt, chgTxt, r.sugg,
+                header = false, priceKey = if (isA) bare else null
             )
+            // 2026-11-13 用户口径：ETF 持仓成分股逐行点击跳股票详情页
+            er.isClickable = true
+            er.setOnClickListener {
+                com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
+                    this@EtfHoldingsFragment, r.code, r.name)
+            }
+            tbl.addView(er)
         }
         card.addView(hscroll(tbl))
         return card
@@ -454,6 +474,20 @@ class EtfHoldingsFragment : Fragment() {
         val targets = LinkedHashMap(priceViews)
         val seq = ++priceSeq
         viewLifecycleOwner.lifecycleScope.launch {
+            // 首帧兜底：先用本机日线最新收盘价填列（避免实时价回来前一片「—」），实时价回来再覆盖
+            val dao = StockDatabase.getInstance(ctx).dailySnapshotDao()
+            val closes = withContext(Dispatchers.IO) {
+                targets.keys.mapNotNull { b ->
+                    runCatching { dao.getByCode(prefixOf(b) + b, 1) }
+                        .getOrNull()?.lastOrNull()?.close
+                        ?.let { b to it }
+                }.toMap()
+            }
+            if (seq != priceSeq || !isAdded) return@launch
+            for ((bare, views) in targets) {
+                val c = closes[bare] ?: continue
+                views.forEach { v -> v.text = "%.2f".format(c); v.setTextColor(Color.parseColor("#90A4AE")) }
+            }
             val repo = runCatching { StockDataSourceFactory.createDefaultRepository(ctx) }.getOrNull()
                 ?: return@launch
             val primary = targets.keys.map { prefixOf(it) + it }.distinct()

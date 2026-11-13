@@ -24,6 +24,7 @@ from PyQt5.QtWidgets import (QCheckBox, QDialog, QDoubleSpinBox, QFileDialog, QH
                              QVBoxLayout, QWidget)
 
 from autoquant.gui.gui_kit import DARK, radar_top_bar, radar_tab_row
+from autoquant import board_search as BS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SMALL = os.path.join(ROOT, "..", "smalltools")
@@ -195,7 +196,7 @@ class DividendTab(QWidget):
 
         # 候选表
         cols = ["级", "名称", "代码", "板块", "现价", "股息率", "pos60", "距52周高",
-                "得分", "状态", "建议买入", "预期(中位)", "预期持有", "做T提示"]
+                "综合分", "状态", "建议买入", "预期(中位)", "预期持有", "做T提示"]
         self.table = QTableWidget(0, len(cols))
         self.table.setHorizontalHeaderLabels(cols)
         self.table.verticalHeader().setVisible(False)
@@ -308,7 +309,8 @@ class DividendTab(QWidget):
                 "%.2f%%" % (r.get("div_yield") or 0),
                 "—" if r.get("pos60") is None else "%.2f" % r["pos60"],
                 "—" if r.get("dist52w") is None else "%.0f%%" % (r["dist52w"] * 100),
-                "%.1f" % (r.get("score") or 0),
+                "%.1f" % (r.get("grade_score") if r.get("grade_score") is not None
+                          else (r.get("score") or 0)),
                 r.get("state", ""),
                 "%.0f" % (r.get("suggest_amount") or 0),
                 "+%.1f%%" % (r.get("exp_ret_pct") or 0),
@@ -365,7 +367,7 @@ class DividendTab(QWidget):
                 pv = r.get("pos120")
                 if pv is None or not (pv < 0.5):
                     continue
-            if q and q not in ((r.get("name", "") + r.get("code", "")).lower()):
+            if q and not BS.matches(q, str(r.get("code", "")), str(r.get("name", ""))):
                 continue
             out.append(r)
         return out

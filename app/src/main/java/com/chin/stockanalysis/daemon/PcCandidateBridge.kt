@@ -6,15 +6,18 @@ import java.io.File
 import java.time.LocalDate
 
 /**
- * ## P2：APK 作为「PC 主算跟随者」的候选桥
+ * ## P2：PC 主算候选桥（2026-11-09 用户需求⑥：candidates.json 通道已删）
  *
- * 分工口径：PC 有 714 只全历史 K 线 + 周拟合 + 宏观情报 + COS 中枢，是唯一主算；
- * APK 只有 daily_snapshot 种子，且两端四相打分口径历史上不一致 —— 若两端各自全量
- * 自动选股，会产生两套 `auto_*` 结果污染台账，胜率/收益/盈亏比都测不准。
+ * 分工口径（AGENTS.md §3.2，2026-11-10 用户澄清）：PC 有 714 只全历史 K 线 +
+ * 周拟合 + 宏观情报 + COS 中枢，是**主算（优先、最主要）**；APK **默认优先**消费本桥
+ * 读到的 PC 结果，但**不是纯消费者** —— 文件缺失 / 非当日 / 解析失败时
+ * `AutoPickScheduler` 用本机 daily_snapshot 跑完整同口径本地 DAG 兜底（同算法独立实现）。
+ * 两端结果用不同 source 前缀分开记账，避免污染台账。
  *
- * 因此：PC `candidates.json`（schema2，`groups.{短线/中线/长线}[].secid`）当日新鲜时
- * 直接作为本轮选股结果，本地 DAG 只在断网 / PC 未运行 / 候选过旧时兜底（source 带
- * `auto_local_*` 标记，便于事后区分统计口径）。
+ * **数据源切换**：旧 `pc_candidates.json`（独立 COS 通道）已随「PC 选股候选」下载行一起删除；
+ * PC 每轮本来就把同一份精选写进 `push_latest.json` 的 `items.picks`（19 列主表），
+ * 本桥改读 push_latest，一条通道同时服务 ①pc 精选账户 ingest（PushBundleIngest）
+ * ②后台自动选股跟随（AutoPickScheduler → 本桥），不再两套。
  */
 object PcCandidateBridge {
 
@@ -27,31 +30,60 @@ object PcCandidateBridge {
         val auction: Boolean = false
     )
 
-    /** 返回当日 PC 候选；文件缺失 / 非当日 / 解析失败 / 空池一律返回 null（触发本地兜底）。 */
+    /** 返回当日 PC 精选；文件缺失 / 非当日 / 解析失败 / 空池一律返回 null（触发本地兜底）。 */
     fun readToday(c: Context): List<Pick>? {
-        val f = File(c.filesDir, "pc_candidates.json")
+        val f = File(c.filesDir, "push_latest.json")
         if (!f.exists() || f.length() < 20) return null
-        val o = runCatching { JSONObject(f.readText()) }.getOrNull() ?: return null
-        val today = LocalDate.now().toString()
-        val generated = o.optString("generated_at", "")
-        val asof = o.optString("asof", "")
-        if (!generated.startsWith(today) && asof != today) return null
-        val groups = o.optJSONObject("groups") ?: return null
-        val out = LinkedHashMap<String, Pick>()
-        for (period in groups.keys()) {
-            val arr = groups.optJSONArray(period) ?: continue
-            for (i in 0 until arr.length()) {
-                val it = arr.optJSONObject(i) ?: continue
-                val sid = it.optString("secid").ifBlank { it.optString("code") }
-                if (sid.length < 6) continue
-                val code = sid.takeLast(6)
-                if (!code.all { it.isDigit() }) continue
-                val name = it.optString("name").ifBlank { code }
-                val score = it.optInt("score", it.optInt("total", 60))
-                val price = it.optDouble("price", it.optDouble("buy_price", 0.0))
-                val auction = it.optString("auction_direct", "").isNotBlank()
-                if (!out.containsKey(code)) out[code] = Pick(code, name, period, score, price, auction)
+        val root = runCatching { JSONObject(f.readText()) }.getOrNull() ?: return null
+        // 2026-11-12 B2：旧判定用 LocalDate.now()，而 PC 每次 build() 都写
+        // generated_at=now / asof=date.today() → 闸门恒放行，昨天的旧包也会被当成
+        // 「当日 PC 主算」，先清空本地 auto_* 再插入旧名单并 return，跳过本地 DAG 与首板三闸。
+        // 改为按「最近交易日」判：数据日与生成日均早于最近交易日 → 判陈旧，触发本地兜底。
+        val minDay = com.chin.stockanalysis.ui.TradingDayPickerView.recentTradingDay()
+            .format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE)
+        val generated = root.optString("generated_at", "")
+        val asof = root.optString("asof", "")
+        val genDay = generated.take(10)
+        val asofDay = asof.take(10)
+        if ((asofDay.isBlank() || asofDay < minDay) && (genDay.isBlank() || genDay < minDay)) {
+            return null
+        }
+        val picks = root.optJSONObject("items")?.optJSONObject("picks") ?: return null
+        val hdr = picks.optJSONArray("header") ?: return null
+        val rows = picks.optJSONArray("rows") ?: return null
+        // 列名 → 下标（19/13 列兼容，按列名取值不依赖顺序）
+        val idx = HashMap<String, Int>()
+        for (i in 0 until hdr.length()) idx[hdr.optString(i).trim()] = i
+        fun col(r: org.json.JSONArray, vararg names: String): String {
+            for (n in names) {
+                val i = idx[n]
+                if (i != null && i >= 0 && i < r.length()) {
+                    val v = r.optString(i, "").trim()
+                    if (v.isNotBlank() && v != "—") return v
+                }
             }
+            return ""
+        }
+        val out = LinkedHashMap<String, Pick>()
+        // 2026-11-12 B3：旧代码从「主表 title」推一个 period 给全表所有行，
+        // 逐行「周期」列被忽略 → 短/中/长全被打成同一周期，胜率台账口径污染。
+        val defaultPeriod = picks.optString("title", "短线")
+            .replace(Regex("（.*?）"), "").replace("当日选股主表", "短线").trim().ifBlank { "短线" }
+        for (i in 0 until rows.length()) {
+            val r = rows.optJSONArray(i) ?: continue
+            val name = col(r, "名称", "股票名称")
+            if (name.isBlank()) continue
+            val codeRaw = col(r, "代码", "股票代码", "secid")
+            val code = codeRaw.takeLast(6)
+            if (!code.all { it.isDigit() }) continue
+            val scoreStr = col(r, "评分", "总分", "score")
+            val score = scoreStr.toDoubleOrNull()?.toInt()?.coerceIn(0, 100) ?: 60
+            val priceStr = col(r, "买点", "现价", "收盘", "入选价", "price")
+            val price = priceStr.toDoubleOrNull() ?: 0.0
+            val period = col(r, "周期", "持仓周期").ifBlank { defaultPeriod }
+            // 竞价直达票用 auto_auction_ 前缀单独记账（旧代码 auction 恒 false，该分支是死的）
+            val auction = col(r, "来源", "信号来源").contains("竞价")
+            if (!out.containsKey(code)) out[code] = Pick(code, name, period, score, price, auction)
         }
         return out.values.toList().takeIf { it.isNotEmpty() }
     }

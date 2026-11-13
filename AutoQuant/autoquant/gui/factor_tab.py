@@ -20,6 +20,8 @@ from PyQt5.QtGui import QFont
 from PyQt5.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton,
                              QSpinBox, QComboBox, QTableWidget, QTableWidgetItem,
                              QTabWidget, QTextEdit, QVBoxLayout, QWidget)
+from autoquant.gui.gui_kit import DARK, radar_top_bar
+from autoquant import board_search as BS
 
 SMALLTOOLS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))), "smalltools")
@@ -83,6 +85,14 @@ class FactorTab(QWidget):
         root = QVBoxLayout(self)
         root.setContentsMargins(10, 10, 10, 10)
         root.setSpacing(8)
+
+        # 2026-11-12 §9 统一模板（与 APK 雷达子页一致）：时间 | 仅主板 | pos120 | 搜索 | 刷新
+        (bar, self.date_lbl, self.om_cb, self.p120_cb, self.search_row,
+         self.search_et, _, self.radar_refresh) = radar_top_bar(
+            p=DARK, refresh_cb=lambda _=False: self.refreshWorkbench(),
+            search_submit=self._on_search, search_text_cb=self._on_search)
+        root.addWidget(bar)
+        self._query = ""
 
         head = QHBoxLayout()
         title = QLabel("因子研究（Alpha158 + LightGBM，方法论出处 Qlib）")
@@ -165,6 +175,15 @@ class FactorTab(QWidget):
         root.addWidget(self.log)
 
     # ── 动作 ──
+    def _on_search(self, q=None):
+        """2026-11-12：与 APK 因子页同口径 —— 搜索时明确显示命中板块。"""
+        self._query = (q or "").strip()
+        if not self._query:
+            self.status.setText("状态：就绪")
+            return
+        sh = BS.sector_hint(self._query)
+        self.status.setText(("命中 " + sh) if sh else ("搜索：" + self._query))
+
     def _set_busy(self, busy, text=None):
         self.ic_btn.setEnabled(not busy)
         self.ml_btn.setEnabled(not busy)

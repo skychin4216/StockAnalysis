@@ -98,15 +98,21 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 
 ## 3.2 APK 后台自动选股守护（2026-11-06 定稿）
 
-- **PC = 唯一主算，APK = 跟随者**：PC 有 714 只全历史 K 线 / 拟合 / 宏观情报 / COS；
-  APK 默认消费 `candidates.json`（PC 已并入 9:25 竞价直达票），文件缺失 / 非当日 / 解析失败才本地 DAG 兜底。
-  source 标 `auto_pc_*` / `auto_auction_*` / `auto_local_*` —— 禁止两端各自全量选股（会污染胜率台账）。
+- **PC = 主算（优先），APK = 同算法独立实现**（2026-11-10 用户口径澄清，覆盖此前「唯一主算 / 跟随者」表述）：
+  PC 有 714 只全历史 K 线 / 拟合 / 宏观情报 / COS，是**最主要**的算者；APK **默认优先**消费
+  `push_latest.json`（PC 已并入 9:25 竞价直达票），但**不是纯消费者** —— 文件缺失 / 非当日 / 解析失败时，
+  APK 必须用本机 `daily_snapshot` 跑**完整同口径算法**本地 DAG 兜底，具备独立运行能力。
+  ⚠ 四大功能（选股/做T/解套/回测）新增或修改算法，**必须双端镜像**：PC `smalltools/_*.py` ↔ APK Kotlin
+  同名同式（参数/公式/列结构/判据一致），禁止以「APK 是跟随者」为由跳过 Kotlin 实现
+  （2026-11-10 首板三闸曾踩此坑，当日补上 `FirstLimitGate.kt`）。
+  source 标 `auto_pc_*` / `auto_auction_*` / `auto_local_*`（含 `auto_local_first_limit`）——
+  两端各自算的结果用不同 source 前缀**分开记账**避免污染胜率台账，而不是禁止 APK 独立算。
 - **守护入口**：`StockApp`(Application) → `AutoPickDaemon`（应用级 scope，不绑 Activity lifecycleScope）
   + `AutoPickForegroundService`(START_STICKY + 常驻 WakeLock) + `BootReceiver` + `AutoPickWatchdogWorker`(15min 兜底)。
 - **节奏规范**（移植 PC `_publish_candidates.py`）：`AutoPickRhythm` 墙钟对齐 / 跨日重置 / 段首必跑 /
   唤醒补跑 `>= interval-30s` / **finally 必须 markRound（失败也标记）** / 推送指纹去重 + 空池节流 /
   COS 15min 限频 / 盘中只轻活，收盘后 `afterClose` 做参数回流 + 胜率回写 + 上传。
-- **开关**：设置页「⚙ 后台盘段守护」面板（总开关 / PC 主算优先 / 自动做T / 轮间隔 / 忽略电池优化 / 立即跑一轮）。
+- **开关**：设置页「⚙ 后台盘段守护」面板（总开关 / PC 主算优先 / 自动做T / 本地兜底启用首板三闸 / 轮间隔 / 忽略电池优化 / 立即跑一轮）。
 - **打分口径**：`PhaseScoreNode` 已接 `StockCheckPipeline.analyzeSnaps` 六项严选，与 PC
   `_phase_core.phase_score` 对齐；`scorePct` 与 `minScore` 串联；短线 minScore=15。改任一端必须同步另一端。
 - 结论与统计见 `docs/大盘环境与节日统计手册.md` §43。

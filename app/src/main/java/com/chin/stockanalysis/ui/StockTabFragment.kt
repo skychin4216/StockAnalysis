@@ -65,10 +65,10 @@ class StockTabFragment : Fragment() {
 
         TabLayoutMediator(tabLayout, viewPager) { tab, position ->
             tab.text = when (position) {
-                0 -> "备选池"
-                1 -> "龙头"
-                2 -> "行业"
-                3 -> "概念"
+                0 -> "龙头"
+                1 -> "行业"
+                2 -> "概念"
+                3 -> "备选池"
                 else -> ""
             }
         }.attach()
@@ -78,12 +78,12 @@ class StockTabFragment : Fragment() {
 
     /** 切到「备选池」 */
     fun switchToWatchlist() {
-        viewPager.setCurrentItem(0, false)
+        viewPager.setCurrentItem(3, false)
     }
 
     /** 切到「备选池」并落到 AI 精选并入的备选池视图 */
     fun switchToInstitutional() {
-        viewPager.setCurrentItem(0, false)
+        viewPager.setCurrentItem(3, false)
         viewPager.postDelayed({ getWatchlistFragment()?.switchToInstitutionalMode() }, 300)
     }
 
@@ -95,10 +95,10 @@ class StockTabFragment : Fragment() {
         override fun getItemCount() = 4
 
         override fun createFragment(position: Int): Fragment = when (position) {
-            0 -> WatchlistUnifiedFragment()
-            1 -> SectorLeaderMapFragment.newInstance("行业龙头（打分）")
-            2 -> SectorTabFragment.newInstance(2)
-            3 -> SectorTabFragment.newInstance(3)
+            0 -> SectorLeaderMapFragment.newInstance("行业龙头（打分）")
+            1 -> SectorTabFragment.newInstance(2)
+            2 -> SectorTabFragment.newInstance(3)
+            3 -> WatchlistUnifiedFragment()
             else -> throw IllegalArgumentException("Unknown position: $position")
         }
     }

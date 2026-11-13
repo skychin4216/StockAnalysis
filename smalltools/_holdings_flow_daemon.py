@@ -829,6 +829,14 @@ def _check_unwind(h, quote, state, force_push=False):
         return [], []
     if price >= avg:
         return [], []   # 未套牢不分析
+    # 2026-11-11：T+0 新仓 / 浅亏不推「解套·补仓·摊薄」（用户「刚买入就说怎么解套」）
+    try:
+        import _hold_age as HA
+        _ok, _gw, _age = HA.unwind_eligible(h, (price / avg - 1) * 100.0)
+        if not _ok:
+            return [], []
+    except ImportError:
+        pass
     snaps = _snaps_of(h.get("secid") or ("1." + code))
     if not snaps or len(snaps) < 25:
         return [], []

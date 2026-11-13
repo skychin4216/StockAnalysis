@@ -24,6 +24,8 @@ from PyQt5.QtWidgets import (
     QAbstractItemView, QHBoxLayout, QHeaderView, QLabel, QPushButton,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
+from autoquant.gui.gui_kit import DARK, radar_top_bar
+from autoquant import board_search as BS
 
 _SMALLTOOLS = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "smalltools"))
 if _SMALLTOOLS not in sys.path:
@@ -37,6 +39,13 @@ def _data_dir():
     if getattr(sys, "frozen", False):
         return os.path.join(os.path.dirname(sys.executable), "data")
     return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "data"))
+
+
+def _is_main_board(code):
+    """与 APK isMainBoard 同口径：沪市 60x / 深市 00x·001·002·003，剔除双创与北交。"""
+    c = str(code or "")
+    b = c[-6:] if len(c) >= 6 else c
+    return b[:3] in ("600", "601", "603", "605", "000", "001", "002", "003")
 
 
 class AmbushTab(QWidget):
@@ -54,6 +63,14 @@ class AmbushTab(QWidget):
         lay.setContentsMargins(8, 6, 8, 6)
         lay.setSpacing(6)
 
+        # 2026-11-12 §9 统一模板（与 APK 雷达页一致）：时间 | 仅主板 | pos120 | 搜索 | 刷新
+        (bar, self.date_lbl, self.om_cb, self.p120_cb, self.search_row,
+         self.search_et, _, self.radar_refresh) = radar_top_bar(
+            p=DARK, refresh_cb=lambda _=False: self.reload(),
+            search_submit=self._on_search, search_text_cb=self._on_search)
+        lay.addWidget(bar)
+        self._query = ""
+
         top = QHBoxLayout()
         title = QLabel("雷达 TOP10（抄底 × ETF持仓 × 高息 × ETF低吸）")
         title.setStyleSheet("font-weight:bold; font-size:13px; color:#FFB74D;")
@@ -63,11 +80,9 @@ class AmbushTab(QWidget):
         self.btn_rank.setToolTip("跑 smalltools/_ambush_rank.py 重新聚合打分并落盘 data/_ambush_top5.json")
         self.btn_rank.clicked.connect(self.rebuild)
         top.addWidget(self.btn_rank)
-        self.btn_refresh = QPushButton("刷新")
-        self.btn_refresh.setToolTip("只重读 data/_ambush_top5.json（不重算）")
-        self.btn_refresh.clicked.connect(self.reload)
-        top.addWidget(self.btn_refresh)
         lay.addLayout(top)
+        self.om_cb.stateChanged.connect(lambda _s: self.reload())
+        self.p120_cb.stateChanged.connect(lambda _s: self.reload())
 
         self.status = QLabel("")
         self.status.setStyleSheet("color:#90A4AE; font-size:11px;")
@@ -105,6 +120,11 @@ class AmbushTab(QWidget):
         lay.addWidget(self.note)
 
     # ── 行为 ──────────────────────────────────────────────────────────
+    def _on_search(self, q=None):
+        """2026-11-12：与 APK 雷达页同口径 —— 代码 / 名称 / 板块名都能搜。"""
+        self._query = (q or "").strip()
+        self.reload()
+
     def goto(self, keyword: str):
         root = self._root_getter() if callable(self._root_getter) else None
         if root is None:
@@ -129,7 +149,17 @@ class AmbushTab(QWidget):
         except Exception as e:  # noqa: BLE001
             self.status.setText("读取失败：%s" % e)
             return
-        items = data.get("items") or []
+        items = list(data.get("items") or [])
+        q = getattr(self, "_query", "")
+        # 2026-11-12：与 APK 雷达页同口径的「仅主板 / pos120 / 搜索（含板块名）」
+        if getattr(self, "om_cb", None) is not None and self.om_cb.isChecked():
+            items = [r for r in items if _is_main_board(r.get("code", ""))]
+        if getattr(self, "p120_cb", None) is not None and self.p120_cb.isChecked():
+            items = [r for r in items if r.get("pos120") is None
+                     or float(r.get("pos120") or 0) < 0.5]
+        if q:
+            items = BS.rank(q, items,
+                            lambda r: [str(r.get("code", "")), str(r.get("name", ""))])
         self.table.setRowCount(len(items))
         for i, r in enumerate(items):
             _tb = float(r.get("trend_bonus") or 0)
@@ -159,9 +189,11 @@ class AmbushTab(QWidget):
         if _ins:
             _ins_txt = " ｜ 输入: " + " · ".join(
                 "%s %s" % (k.replace(".json", ""), v) for k, v in _ins.items() if v)
-        self.status.setText("生成时间 %s · %d 条 · %s%s"
+        sh = BS.sector_hint(q) if q else ""
+        self.status.setText("生成时间 %s · %d 条 · %s%s%s"
                             % (data.get("generated_at", "—"), len(items),
-                               data.get("note", ""), _ins_txt))
+                               data.get("note", ""), _ins_txt,
+                               (" ｜ " + sh) if sh else ""))
 
     def rebuild(self):
         self.status.setText("正在重算雷达 TOP10…")

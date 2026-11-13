@@ -128,7 +128,7 @@ def _match(gap, state):
 
 
 def decide(prev_close, open_, state="OSCILLATION", slot="", amplitude_ok=True,
-           ex_div=False, down_streak=0, up_streak=0):
+           ex_div=False, down_streak=0, up_streak=0, launch_score=1.0):
     """做T开盘决策。
 
     参数：
@@ -140,6 +140,8 @@ def decide(prev_close, open_, state="OSCILLATION", slot="", amplitude_ok=True,
       ex_div      True=今日除权除息（开盘下杀是机械除权，非真跌）
       down_streak 大盘连跌天数（>=6 且 state=CRASH → 降级为震荡，允许正T低吸）
       up_streak   大盘连涨天数（>=9 且 state=BULLISH → 降级为震荡，防追高）
+      launch_score 龙头启动软提示输入∈[0,1]（1=板块已启动/已透支）：仅小幅缩放置信度，
+                  绝不改变 action；默认 1.0 中性。落地"龙头启动=软提示非硬闸"结论。
 
     返回 dict：
       action      T_BUY / RT_SELL / HOLD
@@ -183,6 +185,14 @@ def decide(prev_close, open_, state="OSCILLATION", slot="", amplitude_ok=True,
         if r["action"] in adj:
             conf += adj[r["action"]] / 100.0
         slot_note = "时段[%s] 修正 %+d" % (slot, adj.get(r["action"], 0))
+
+    # ── 龙头启动软提示（2026-11-13 落地：仅调置信度，绝不翻转 action）──
+    # 回测结论：龙头已启动的板块做T方向前向收益反而更低（已透支），故"已启动"→小幅降置信；
+    # 未启动→中性 1.0。launch_score∈[0,1]，1=完全启动。
+    if launch_score != 1.0:
+        launch_coef = max(0.75, min(1.0, 1.0 - 0.2 * launch_score))
+        conf *= launch_coef
+        slot_note += " 龙头软提示×%.2f" % launch_coef
 
     conf = max(0.0, min(1.0, round(conf, 2)))
 

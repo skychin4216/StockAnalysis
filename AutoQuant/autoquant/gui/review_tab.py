@@ -454,8 +454,10 @@ class ReviewTab(QWidget):
                     price = r.get("price")
                     rows.append(["高息", r.get("name", ""), r.get("code", ""),
                                  ("%.2f" % price) if isinstance(price, (int, float)) and price else "—",
-                                 "股息%.2f%% 得分%.0f %s"
-                                 % (float(r.get("div_yield") or 0), float(r.get("score") or 0), st),
+                                 "股息%.2f%% 综合分%.1f %s"
+                                 % (float(r.get("div_yield") or 0),
+                                    float(r.get("grade_score") if r.get("grade_score") is not None
+                                          else r.get("score") or 0), st),
                                  "分批低吸"])
             except Exception:  # noqa: BLE001
                 pass
@@ -501,36 +503,30 @@ class ReviewTab(QWidget):
             self.status.setText("状态: 读取失败 %r" % e)
             return
         rows_in = d.get("rows") or []
-        header = ["名称", "代码", "现价", "股息率", "得分", "级", "建议买入", "状态"]
+        # 2026-11-11 用户需求⑥：PC 已按综合分降序写文件，exe 平铺展示即可；
+        # 旧版按股息率 5% 分组会与综合分排序交错，分隔行来回插入。
+        header = ["名称", "代码", "现价", "股息率", "综合分", "级", "建议买入", "状态"]
         rows = []
-        sep_rows = {}
-        sep_done = False
         for r in rows_in:
             amt = r.get("suggest_amount") or 0
             price = r.get("price")
             dy = r.get("div_yield")
-            sc = r.get("score")
-            # 2026-10-29 用户口径：≥5.0%（高息线，二次上调 4.0→5.0）在上，2.0%~5.0% 在下，中间插分隔行
-            if not sep_done and isinstance(dy, (int, float)) and rows and dy < 5.0:
-                sep_rows[len(rows)] = ("✂ 高息线 5.0% ｜ 下方 2.0%~5.0% 仅参考"
-                                       "（2.0% ≈ 银行定存利率）")
-                rows.append([""] * len(header))     # 占位，渲染时整行合并成分隔带
-                sep_done = True
+            sc = r.get("grade_score") if r.get("grade_score") is not None else r.get("score")
             rows.append([
                 r.get("name", ""), r.get("code", ""),
                 ("%.2f" % price) if isinstance(price, (int, float)) and price else "—",
                 ("%.2f%%" % dy) if isinstance(dy, (int, float)) else "—",
-                ("%.0f" % sc) if isinstance(sc, (int, float)) else "—",
+                ("%.1f" % sc) if isinstance(sc, (int, float)) else "—",
                 r.get("grade", ""),
                 ("%.0f元" % amt) if isinstance(amt, (int, float)) and amt else "—",
                 r.get("state", ""),
             ])
         self._on_done({
             "ok": True, "title": "高息扫描", "header": header, "rows": rows,
-            "color_cols": [3], "sep_rows": sep_rows,
-            "note": "口径（2026-10-29）：股息率≥2% 入池（2% ≈ 银行定存利率）；≥5% 为高息线（合格，"
-                    "才给 S/A 与建议买入），2%~5% 排分隔线下方仅参考；pos60≤0.45 且距 52 周高≤-25% 属入场区。文件 "
-                    + path,
+            "color_cols": [3], "sep_rows": {},
+            "note": "口径（2026-11-11）：按「派息概率25 + 股息率25 + 距低位20 + 距高位15 + "
+                    "板块前景15」综合分降序；state 仅状态标签不参与排序。股息率≥2% 入池，"
+                    "pos60≤0.45 且距 52 周高≤-25% 属入场区。文件 " + path,
         })
 
     def _run(self, args):

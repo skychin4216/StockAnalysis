@@ -112,9 +112,10 @@ class AIAnalysisFragment : Fragment() {
         }
         inputRow.addView(inputEt)
         mainBoardSwitch = Switch(requireContext()).apply {
-            text = "主板"; textSize = 11f; isChecked = true
+            text = "主板"; textSize = 11f
             layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(4) }
         }
+        com.chin.stockanalysis.strategy.trade.QuantWorkbenchState.bindMainBoardSwitch(mainBoardSwitch)
         inputRow.addView(mainBoardSwitch)
         analyzeBtn = Button(requireContext()).apply {
             text = "🚀 分析"; textSize = 13f; setTextColor(Color.WHITE); setBackgroundColor(Color.parseColor("#6A1B9A"))
@@ -364,7 +365,7 @@ class AIAnalysisFragment : Fragment() {
             try {
                 val feed = com.chin.stockanalysis.strategy.data.StrategyDataFeed(requireContext())
                 val today = TradingDayPickerView.recentTradingDay().toString()
-                val stocks = feed.prepareFromDb(today, com.chin.stockanalysis.strategy.data.StrategyDataFeed.DataFeedConfig(onlyMainBoard = mainBoardSwitch.isChecked))
+                val stocks = feed.prepareFromDb(today, com.chin.stockanalysis.strategy.data.StrategyDataFeed.DataFeedConfig(onlyMainBoard = com.chin.stockanalysis.strategy.trade.QuantWorkbenchState.mainBoardOnly))
                 val allSignals = mutableListOf<StrategySignal>()
                 for (strategy in eng.getStrategies()) {
                     if (!eng.isEnabled(strategy.id) || strategy.id == "ai_prediction") continue
@@ -622,7 +623,7 @@ class AIAnalysisFragment : Fragment() {
         val codes = db.sectorStockDao().getStockCodesBySector(sectorKey)
         val basics = db.stockBasicDao().getByCodes(codes)
         val candidates = basics
-            .filter { !mainBoardSwitch.isChecked || isMainBoard(it.code) }
+            .filter { !com.chin.stockanalysis.strategy.trade.QuantWorkbenchState.mainBoardOnly || isMainBoard(it.code) }
             .sortedBy { it.code }
             .take(10)
 

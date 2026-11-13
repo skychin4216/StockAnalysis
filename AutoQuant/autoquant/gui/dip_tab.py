@@ -19,6 +19,7 @@ from PyQt5.QtWidgets import (
     QPushButton, QHeaderView, QCheckBox, QMessageBox, QApplication, QLabel
 )
 from autoquant.gui.gui_kit import DARK, radar_top_bar, radar_tab_row
+from autoquant import board_search as BS
 
 
 class _DipScanWorker(QThread):
@@ -188,7 +189,7 @@ class DipTab(QWidget):
                 continue
             if self.toggles["可以埋伏"].isChecked() and "埋伏" not in ("+".join(r.get("sources") or [])):
                 continue
-            if q and q not in ((r.get("name", "") + r.get("code", "")).lower()):
+            if q and not BS.matches(q, str(r.get("code", "")), str(r.get("name", ""))):
                 continue
             out.append(r)
         return out

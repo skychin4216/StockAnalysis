@@ -249,14 +249,70 @@ object BackupManager {
     // ───────────────────────────────────────────────────────────
     private fun mirrorDir(): String = "${Environment.DIRECTORY_DOWNLOADS}/StockAnalysis"
 
+    // ── 镜像读写改为**流式**（2026-11-12 修 OOM）：原先 backupMirror 用 f.readBytes()
+    // 把整个 DB（可达 200MB+）一次性读进内存 → onStop 触发时直接 OutOfMemoryError 崩。
+    // 改为 FileInputStream → MediaStore/文件 的流式 copy，恒定小块内存占用；restore 同理。
+    private fun openMirrorOutputStream(context: Context, name: String): java.io.OutputStream? =
+        if (Build.VERSION.SDK_INT >= 29) openMirrorOutApi29(context, name) else openMirrorOutLegacy(name)
+
+    @androidx.annotation.RequiresApi(29)
+    private fun openMirrorOutApi29(context: Context, name: String): java.io.OutputStream? {
+        val resolver = context.contentResolver
+        val coll = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val sel = "${MediaStore.Downloads.RELATIVE_PATH}=? AND ${MediaStore.Downloads.DISPLAY_NAME}=?"
+        val selArgs = arrayOf(mirrorDir(), name)
+        resolver.query(coll, arrayOf(MediaStore.Downloads._ID), sel, selArgs, null)?.use { c ->
+            while (c.moveToNext()) resolver.delete(ContentUris.withAppendedId(coll, c.getLong(0)), null, null)
+        }
+        val cv = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            put(MediaStore.Downloads.RELATIVE_PATH, mirrorDir())
+            put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
+        }
+        val uri = resolver.insert(coll, cv) ?: return null
+        return resolver.openOutputStream(uri)
+    }
+
+    private fun openMirrorOutLegacy(name: String): java.io.OutputStream? {
+        val dir = java.io.File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "StockAnalysis")
+        if (!dir.exists()) dir.mkdirs()
+        return try { java.io.FileOutputStream(java.io.File(dir, name)) } catch (e: Exception) { null }
+    }
+
+    private fun openMirrorInputStream(context: Context, name: String): java.io.InputStream? =
+        if (Build.VERSION.SDK_INT >= 29) openMirrorInApi29(context, name) else openMirrorInLegacy(name)
+
+    @androidx.annotation.RequiresApi(29)
+    private fun openMirrorInApi29(context: Context, name: String): java.io.InputStream? {
+        val resolver = context.contentResolver
+        val coll = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val sel = "${MediaStore.Downloads.RELATIVE_PATH}=? AND ${MediaStore.Downloads.DISPLAY_NAME}=?"
+        val selArgs = arrayOf(mirrorDir(), name)
+        return resolver.query(coll, arrayOf(MediaStore.Downloads._ID), sel, selArgs, null)?.use { c ->
+            if (c.moveToFirst()) {
+                val uri = ContentUris.withAppendedId(coll, c.getLong(0))
+                resolver.openInputStream(uri)
+            } else null
+        }
+    }
+
+    private fun openMirrorInLegacy(name: String): java.io.InputStream? {
+        val f = java.io.File(java.io.File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "StockAnalysis"), name)
+        return if (f.exists()) java.io.FileInputStream(f) else null
+    }
+
     private fun backupMirror(context: Context): Boolean {
         val db = getInternalDbFile(context)
         val files = listOf(db, File(db.parent, "$DB_NAME-wal"), File(db.parent, "$DB_NAME-shm"))
         var ok = true
         for (f in files) {
             if (!f.exists()) continue
-            val bytes = try { f.readBytes() } catch (e: Exception) { Log.w(TAG, "读DB失败 ${f.name}: ${e.message}"); continue }
-            ok = writeMirrorFile(context, f.name, bytes) && ok
+            val copied = try {
+                java.io.FileInputStream(f).use { input ->
+                    openMirrorOutputStream(context, f.name)?.use { out -> input.copyTo(out); true } ?: false
+                }
+            } catch (e: Exception) { Log.w(TAG, "镜像写失败 ${f.name}: ${e.message}"); false }
+            ok = ok && copied
         }
         for (name in SP_NAMES) {
             val sp = context.getSharedPreferences(name, Context.MODE_PRIVATE)
@@ -269,39 +325,46 @@ object BackupManager {
     }
 
     private fun restoreFromMirror(context: Context): Boolean {
-        val dbBytes = readMirrorFile(context, DB_NAME) ?: return false // 主库不存在 = 无备份
-        return try {
-            val db = getInternalDbFile(context)
-            db.parentFile?.mkdirs()
-            FileOutputStream(db).use { it.write(dbBytes) }
-            for (name in listOf("$DB_NAME-wal", "$DB_NAME-shm")) {
-                readMirrorFile(context, name)?.let { bytes ->
-                    FileOutputStream(File(db.parent, name)).use { it.write(bytes) }
-                }
-            }
-            for (spName in SP_NAMES) {
-                readMirrorFile(context, "sp_$spName.json")?.let { bytes ->
-                    val j = JSONObject(bytes.toString(Charsets.UTF_8))
-                    val sp = context.getSharedPreferences(spName, Context.MODE_PRIVATE).edit()
-                    val it = j.keys()
-                    while (it.hasNext()) {
-                        val k = it.next()
-                        when (val v = j.opt(k)) {
-                            is Boolean -> sp.putBoolean(k, v)
-                            is Int -> sp.putInt(k, v)
-                            is Long -> sp.putLong(k, v)
-                            is Float -> sp.putFloat(k, v)
-                            is Double -> sp.putFloat(k, v.toFloat())
-                            is String -> sp.putString(k, v)
-                        }
+        val db = getInternalDbFile(context)
+        db.parentFile?.mkdirs()
+        if (!restoreMirrorFile(context, DB_NAME, db)) return false
+        for (name in listOf("$DB_NAME-wal", "$DB_NAME-shm")) {
+            restoreMirrorFile(context, name, File(db.parent, name))
+        }
+        for (spName in SP_NAMES) {
+            val ins = openMirrorInputStream(context, "sp_$spName.json") ?: continue
+            val text = try { ins.bufferedReader().readText() } catch (e: Exception) { "" } finally { ins.close() }
+            if (text.isBlank()) continue
+            try {
+                val j = JSONObject(text)
+                val sp = context.getSharedPreferences(spName, Context.MODE_PRIVATE).edit()
+                val it = j.keys()
+                while (it.hasNext()) {
+                    val k = it.next()
+                    when (val v = j.opt(k)) {
+                        is Boolean -> sp.putBoolean(k, v)
+                        is Int -> sp.putInt(k, v)
+                        is Long -> sp.putLong(k, v)
+                        is Float -> sp.putFloat(k, v)
+                        is Double -> sp.putFloat(k, v.toFloat())
+                        is String -> sp.putString(k, v)
                     }
-                    sp.apply()
                 }
-            }
-            com.chin.stockanalysis.stock.database.StockDatabase.clearInstance()
-            Log.i(TAG, "✅ 从本机镜像恢复完成")
+                sp.apply()
+            } catch (e: Exception) { Log.w(TAG, "镜像恢复 SP $spName 失败: ${e.message}") }
+        }
+        com.chin.stockanalysis.stock.database.StockDatabase.clearInstance()
+        Log.i(TAG, "✅ 从本机镜像恢复完成")
+        return true
+    }
+
+    private fun restoreMirrorFile(context: Context, name: String, target: File): Boolean {
+        val ins = openMirrorInputStream(context, name) ?: return false
+        return try {
+            java.io.FileOutputStream(target).use { out -> ins.copyTo(out) }
             true
-        } catch (e: Exception) { Log.e(TAG, "❌ 镜像恢复失败: ${e.message}"); false }
+        } catch (e: Exception) { Log.e(TAG, "镜像恢复 $name 失败: ${e.message}"); false }
+        finally { ins.close() }
     }
 
     private fun writeMirrorFile(context: Context, name: String, bytes: ByteArray): Boolean =

@@ -45,8 +45,7 @@ class FundQuantFragment : QuantFragmentBase() {
 
     // ── buildUI：与短线/中线/长线 完全一致的共享构件 ──
     override fun buildUI() {
-        addTitleRow("ETF投资")
-        rootLayout.addView(createButtonRow())
+        addTitleRowWithButtons("ETF投资", createButtonRow())
         rootLayout.addView(createExecLogPanel())
         addSeparator()
         rootLayout.addView(createContentScrollArea())

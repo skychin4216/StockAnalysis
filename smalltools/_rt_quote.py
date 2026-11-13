@@ -48,6 +48,10 @@ def _parse_line(line):
             "turnover": float(f[37]) if len(f) > 37 and f[37] else 0.0,    # 换手率%
             "chg_pct": float(f[32]) if len(f) > 32 and f[32] else 0.0,
             "time": f[30] if len(f) > 30 else "",
+            # 2026-11-12：补充 PE(TTM)/PB（腾讯实时串 f[39]=市盈率, f[43]=市净率），
+            # 供 _dividend_watch 的派息率(=股息率×PE) 与 APK 估值列使用
+            "pe": float(f[39]) if len(f) > 39 and f[39] else 0.0,
+            "pb": float(f[43]) if len(f) > 43 and f[43] else 0.0,
         }
     except (ValueError, IndexError):
         return code, None

@@ -30,6 +30,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -146,6 +147,16 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         const val PREF_LAST_PURGE = "last_purge_day"
         const val HISTORY_MAX = 300      // 超过则丢弃最旧的，避免无限膨胀
         const val STOCK_MAX = 500        // 「股票」Tab 最多保留的条数
+        // 跨日环形缓存：每日自动清空(PREF_HISTORY/PREF_STOCKS)时保留最近 N 条，
+        // 让「对话/日志/推送明细/精选」跨天仍有内容（手动清空仍会清掉）。
+        const val PREF_PUSH_CACHE = "push_cache"
+        const val PUSH_CACHE_MAX = 300
+        const val PREF_STOCK_CACHE = "stock_cache"
+        const val STOCK_CACHE_MAX = 500
+        // 2026-11-13：跨日清空窗口改为「次日早上 8:00~9:00」。
+        // 原实现一过 00:00 打开面板就清（今天 00:15 那次），凌晨/早盘前用户看不到昨夜推送。
+        const val PURGE_HOUR_START = 8
+        const val PURGE_HOUR_END = 9
 
         /**
          * 手机上**内联显示**的关键列（按名在表头里定位）。
@@ -198,7 +209,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // buildView() 内部已把子视图 addView 到 this（root），这里不能再 addView 返回值，
         // 否则会把自己添加为自己，形成父子循环引用 → resetResolvedLayoutDirection 无限递归 → StackOverflowError
         buildView()
-        dailyPurge()       // 2026-11-06：远程四个 Tab 每天自动清空一次
+        // 2026-11-13：跨日清空只在次日早上 8:00~9:00 窗口执行；清空后 restoreHistory
+        // 会自动从跨日环形缓存回放最近记录，面板不会突然变空。
+        dailyPurge()
         restoreHistory()   // 恢复上一次的聊天/日志记录（2026-09-21：不要每次打开都从零开始）
     }
 
@@ -249,8 +262,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
 
         // ── 2026-10-28 用户口径：远程页拆成三页 ──
         //   ①「命令」= 快捷任务 + 风控闸门 + 会话区（原全部内容）
-        //   ②「上传」= APK→PC 对比包（选股/做T/回测/AI精选/持仓）+ 高股息自算
-        //   ③「下载」= PC→APK 各数据包（选股候选/复盘/统计/股息/参数/行情库/抄底宇宙/量化持仓）
+        //   ②「下载」= PC→APK 各数据包（选股候选/复盘/统计/股息/参数/行情库/量化持仓）
+        //   ③「下载」= PC→APK 各数据包（选股候选/复盘/统计/股息/参数/行情库/量化持仓）
         // 原来散落在工作台各页的「☁ 云同步」与「我的」页「云端数据同步」分区统一收口到这里。
         val cmdPage = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         fun mkPage() = LinearLayout(context).apply {
@@ -274,8 +287,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         val switchCmd = mkSwitch("⚡ 命令")
         val switchUp = mkSwitch("📤 上传")
         val switchDown = mkSwitch("📥 下载")
-        val pages = listOf(cmdPage, uploadPage, downloadPage)
-        val switchViews = listOf(switchCmd, switchUp, switchDown)
+        val pages = listOf(cmdPage, downloadPage, uploadPage)
+        val switchViews = listOf(switchCmd, switchDown, switchUp)
         fun applyPage(idx: Int) {
             pages.forEachIndexed { i, v -> v.visibility = if (i == idx) View.VISIBLE else View.GONE }
             switchViews.forEachIndexed { i, v ->
@@ -286,7 +299,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         }
         switchViews.forEachIndexed { i, v -> v.setOnClickListener { applyPage(i) } }
         switchViews.forEach { pageBar.addView(it) }
-        applyPage(0)
+        // 2026-11-12 用户口径：远程页默认停在「📥 下载」（pages[1]），不再默认「⚡ 命令」
+        applyPage(1)
         root.addView(pageBar, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(cmdPage, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         root.addView(uploadPage, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
@@ -546,7 +560,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
      *
      * 背景：原来「☁ 云同步」按钮散落在工作台选股页/持仓页、复盘页、股息页，
      * 用户觉得乱。现在统一收到远程页第 2 页：
-     * - **PC → APK**：各数据包一键下载（选股候选/复盘/统计/高股息/参数/行情库/抄底宇宙/量化持仓）
+     * - **PC → APK**：各数据包一键下载（选股候选/复盘/统计/高股息/参数/行情库/量化持仓）
      * - **APK → PC**：只上传值得做对比的 6 类（选股、做T、持仓、回测、AI精选、高股息自算）
      */
     private fun buildSyncPage(upload: Boolean): View {
@@ -635,6 +649,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
 
         fun row(label: String, note: String, btnText: String, file: String? = null,
                 requireCloud: Boolean = true,
+                cosKey: String? = null, cosKeyAlt: String? = null,
                 run: suspend () -> Result<String>) {
             val card = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -671,19 +686,59 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 setPadding(14.dp(), 6.dp(), 14.dp(), 6.dp())
                 background = rnd(0xFF2E7D32.toInt(), 8.dp())
             }
-            btn.setOnClickListener {
-                // 走中继（如「同步 APK 持仓」）的行不依赖 COS 配置，不受云同步门禁限制
-                if (requireCloud && !ok) {
-                    Toast.makeText(ctx, "云同步未配置（设置 → 云端同步）", Toast.LENGTH_SHORT).show()
-                    return@setOnClickListener
-                }
-                btn.isEnabled = false
-                btn.text = "…"
+            // 2026-11-12 用户口径：点一次「下载/上传」后出现「⏸ 暂停 / ✕ 取消」两个控件。
+            // 说明：OkHttp 同步请求无法真正挂起，「暂停」= 中断本次传输并保留「▶ 继续」重跑；
+            // 取消后不写盘、不弹结果视图、不刷新 mtime（配合 CloudSyncManager 原子写保护）。
+            val ctrlBox = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                visibility = View.GONE
+            }
+            fun smallBtn(t: String, color: Int) = TextView(ctx).apply {
+                text = t; textSize = 11f; gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setPadding(8.dp(), 5.dp(), 8.dp(), 5.dp())
+                background = rnd(color, 6.dp())
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { marginStart = 4.dp() }
+            }
+            val pauseBtn = smallBtn("⏸ 暂停", 0xFFF57C00.toInt())
+            val cancelBtn = smallBtn("✕ 取消", 0xFFC62828.toInt())
+            ctrlBox.addView(pauseBtn)
+            ctrlBox.addView(cancelBtn)
+            var job: kotlinx.coroutines.Job? = null
+            var paused = false
+
+            fun restore() {
+                btn.visibility = View.VISIBLE
+                btn.isEnabled = true
+                btn.text = btnText
+                ctrlBox.visibility = View.GONE
+                pauseBtn.text = "⏸ 暂停"
+                paused = false
+                job = null
+            }
+
+            fun start() {
+                btn.visibility = View.GONE
+                ctrlBox.visibility = View.GONE
+                pauseBtn.text = "⏸ 暂停"
+                paused = false
                 hint.text = "$label：执行中…"
-                scope.launch {
+                val dl = scope.launch {
+                    // 2026-11-13 用户口径：下载很快（<5s）时不显示 暂停/取消 控件，
+                    // 只有超过 5s 仍未完成的「长下载」才把这两个控件亮出来。
+                    val ctrlJob = launch {
+                        delay(5000)
+                        // ctrlJob 是 dl 的子协程：dl 完成即被取消 → isActive 仍可正确判断下载仍在进行
+                        if (isActive) ctrlBox.visibility = View.VISIBLE
+                    }
                     val r = runCatching { run() }.getOrElse { Result.failure(it) }
-                    btn.isEnabled = true
-                    btn.text = btnText
+                    ctrlJob.cancel()
+                    // 被暂停/取消：UI 由两个控件自己管理，这里不 restore、不展示结果
+                    if (!isActive) return@launch
                     val msg = r.getOrNull() ?: (r.exceptionOrNull()?.message ?: "失败")
                     // 2026-11-01 用户口径：**不要显示 JSON 文件名/字段** —— 下载只负责落到本机，
                     // 结果一律由 DownloadResultView 转成表格展示；卡片上只留一句「已保存」。
@@ -692,7 +747,6 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     if (r.isSuccess) {
                         timeTv.text = fmtMtime(file)
                         detailTv.visibility = View.GONE
-                        // 2026-10-31 起：下载完弹出结果视图（表格化）
                         try {
                             com.chin.stockanalysis.strategy.trade.ui.DownloadResultView.show(
                                 ctx, label, file, msg
@@ -704,24 +758,92 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                         Toast.makeText(ctx, "$label 下载失败：${msg.take(80)}", Toast.LENGTH_LONG).show()
                     }
                     Log.i(TAG, "同步 $label → $msg")
+                    restore()
+                }
+                job = dl
+            }
+
+            // 2026-11-13 用户口径（修订）：已下载过（本机有缓存）时，先比对远端修改时间 ——
+            // 远端更新了（时间不一样）才重新下载；没更新就直接用缓存打开，不重复下载。
+            // 长按 = 强制刷新（忽略远端时间，必定重新下载）。
+            fun openCache(fname: String, lbl: String) {
+                val mt = fmtMtime(fname)
+                hint.text = "$lbl：📂 使用本机缓存${mt.removePrefix("上次 ")}"
+                try {
+                    com.chin.stockanalysis.strategy.trade.ui.DownloadResultView.show(
+                        ctx, lbl, fname, "已使用本机缓存（$mt）"
+                    )
+                } catch (e: Exception) {
+                    Log.w(TAG, "缓存打开失败: ${e.message}")
                 }
             }
+
+            btn.setOnClickListener {
+                // 走中继（如「同步 APK 持仓」）的行不依赖 COS 配置，不受云同步门禁限制
+                if (requireCloud && !ok) {
+                    Toast.makeText(ctx, "云同步未配置（设置 → 云端同步）", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                // 2026-11-13 用户口径（修订）：仅「有远端 COS key」的下载行做"缓存 vs 重新下载"判断；
+                // 中继/本地型行（无 cosKey，如同步 APK 持仓、选股/做T推送表）一律走原逻辑 start()。
+                if (file != null && cosKey != null) {
+                    val fname = file
+                    val cached = java.io.File(ctx.filesDir, fname)
+                    if (cached.exists() && cached.length() > 0L) {
+                        // 异步比对远端最后修改时间，决定「下载」还是「用缓存」（避免 130MB 行情库无谓重拉）
+                        scope.launch {
+                            val remoteMt = withContext(Dispatchers.IO) {
+                                cloud.remoteLastModified(cfg, cosKey, cosKeyAlt)
+                            }
+                            withContext(Dispatchers.Main) {
+                                val localMt = cached.lastModified()
+                                if (remoteMt == null || remoteMt <= localMt) {
+                                    openCache(fname, label)
+                                } else {
+                                    hint.text = "$label：🌐 远端已更新，重新下载…"
+                                    start()
+                                }
+                            }
+                        }
+                        return@setOnClickListener
+                    }
+                }
+                start()
+            }
+            btn.setOnLongClickListener {
+                if (requireCloud && !ok) {
+                    Toast.makeText(ctx, "云同步未配置（设置 → 云端同步）", Toast.LENGTH_SHORT).show()
+                    return@setOnLongClickListener true
+                }
+                hint.text = "$label：🔄 强制刷新（忽略远端时间）…"
+                start()
+                true
+            }
+            pauseBtn.setOnClickListener {
+                if (job?.isActive == true) {
+                    job?.cancel()
+                    paused = true
+                    pauseBtn.text = "▶ 继续"
+                    hint.text = "$label：⏸ 已暂停（本次传输已中断，点继续重跑）"
+                } else if (paused) {
+                    start()
+                }
+            }
+            cancelBtn.setOnClickListener {
+                job?.cancel()
+                restore()
+                hint.text = "$label：✕ 已取消"
+            }
             card.addView(btn)
+            card.addView(ctrlBox)
             box.addView(card)
         }
 
         if (!upload) {
         section("PC → APK（下载）")
-        // 2026-10-29：下载完直接并入「工作台 → 持仓 → pc 精选(quant_auto)」账户，
-        // 不再只是落个文件（原来 consumePcCandidatesFile 全工程零调用 = 半断链）。
-        row("PC 选股候选", "下载后自动并入 工作台→持仓→pc 精选", "下载", "pc_candidates.json") {
-            val r = cloud.downloadCandidates(cfg)
-            if (!r.isSuccess) r else {
-                val n = com.chin.stockanalysis.strategy.trade.SimulatedPickEngine
-                    .consumePcCandidatesFile(ctx, keepFile = true)
-                Result.success((r.getOrNull() ?: "已下载") + " · 并入 pc 精选 $n 只")
-            }
-        }
+        // 2026-11-09 用户需求⑥：「PC 选股候选」行已删（candidates.json 通道整体下线）。
+        // PC 每轮精选 = push_latest.json 的 items.picks，后台 15s 自动并入 pc 精选（PushBundleIngest），
+        // 不再需要手动下载候选。
         // 2026-11-06：PC 推送（选股/做T）→ 结构化 JSON → 表格 + 图表
         // 2026-11-07：手动下载也立即把 items.picks 写入「持仓 → pc 精选」。
         row("选股/做T推送表", "push_latest → 表格/图表 + 持仓→pc 精选", "下载", "push_latest.json") {
@@ -729,40 +851,46 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             Result.success("已下载 push_latest.json · 并入 pc 精选 $n 只")
         }
 
-        row("工作台统计", "workbench_stats → 统计页", "下载", "workbench_stats.json") {
+        row("工作台统计", "workbench_stats → 统计页", "下载", "workbench_stats.json",
+            cosKey = "workbench_stats.json") {
             cloud.downloadWorkbenchStats(cfg)
         }
-        row("高息扫描", "dividend_watch → 高息页", "下载", "dividend_watch.json") {
+        row("高息扫描", "dividend_watch → 高息页", "下载", "dividend_watch.json",
+            cosKey = cfg.dividendKey) {
             cloud.downloadDividend(cfg)
         }
         // 2026-11-05：📡 雷达 TOP10（PC smalltools/_ambush_rank.py --save --upload）→ 策略页「📡雷达」
-        row("雷达TOP10", "ambush_top5 → 雷达页", "下载", "ambush_top5.json") {
+        row("雷达TOP10", "ambush_top5 → 雷达页", "下载", "ambush_top5.json",
+            cosKey = cfg.ambushTop5Key) {
             cloud.downloadAmbushTop5(cfg)
         }
         // 2026-11-08：板块位置闸两个包（PC smalltools/_sector_flow_strength.py --upload）
         //   board_pos_map → 「板块位置」胶囊的档位/加减分；sector_flow_strength → 板块强度快照
         row("板块位置映射", "board_pos_map → 板块位置（低位 +8 / 中位 −4 / 高位 −12）",
-            "下载", "board_pos_map.json") {
+            "下载", "board_pos_map.json",
+            cosKey = cfg.boardPosKey) {
             cloud.downloadBoardPosMap(cfg)
         }
-        row("板块资金流强度", "sector_flow_strength → 板块强度/位置快照",
-            "下载", "sector_flow_strength.json") {
+        row("板块资金流强度", "板块强度/位置快照（PC 收盘跑 _sector_flow_strength.py 自动上传）",
+            "下载", "sector_flow_strength.json",
+            cosKey = cfg.sectorFlowStrengthKey) {
             cloud.downloadSectorFlowStrength(cfg)
         }
         // 2026-10-31：事件拦截表（定增/减持/问询/立案）→ GenerateOrdersNode 直接拦单
-        row("事件拦截表", "placement_plan → 下单前拦截（定增/减持/问询/立案）", "下载", "placement_plan.json") {
+        row("事件拦截表", "placement_plan → 下单前拦截（定增/减持/问询/立案）", "下载", "placement_plan.json",
+            cosKey = cfg.placementKey) {
             cloud.downloadPlacement(cfg)
         }
-        row("拟合参数", "backtest_params → 导入并立即生效", "下载", "cloud_backtest_params.json") {
+        row("拟合参数", "backtest_params → 导入并立即生效", "下载", "cloud_backtest_params.json",
+            cosKey = cfg.paramsKey) {
             cloud.downloadParams(cfg)
         }
-        row("行情库", "daily_snapshot → 导入 Room（较慢）", "下载", "kline_store.db") {
+        row("行情库", "PC 日线库 → 导入 Room（自动试 market_data.db / kline_store.db 两个 key，较慢）", "下载", "kline_store.db",
+            cosKey = cfg.dbKey, cosKeyAlt = "stockanalysis/db/market_data.db") {
             cloud.downloadMarketDb(cfg)
         }
-        row("抄底宇宙", "dip_universe_cache → 抄底页", "下载", "dip_universe_cache.json") {
-            cloud.downloadDipUniverse(cfg)
-        }
-        row("PC 自动量化持仓", "quant_auto 虚拟盘账户 → 工作台持仓→pc 精选", "下载", "quant_holdings.json") {
+        row("PC 自动量化持仓", "PC 虚拟盘【已成交记账】(数量/成本/买入日) → 直接写入 real_positions，非券商实盘", "下载", "quant_holdings.json",
+            cosKey = cfg.quantKey) {
             cloud.downloadQuantHoldings(cfg)
         }
 
@@ -1371,18 +1499,20 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                               fromApk: Boolean, card: Boolean = false, ts: String = "") {
         try {
             var arr = loadHistory()
-            arr.put(JSONObject().apply {
+            val obj = JSONObject().apply {
                 put("t", text); put("p", prefix)
                 put("c", category); put("me", fromApk)
                 if (card) put("card", true)
                 put("ts", ts.ifBlank { nowTs() })
-            })
+            }
+            arr.put(obj)
             if (arr.length() > HISTORY_MAX) {          // 超出上限 → 丢弃最旧的
                 val trimmed = JSONArray()
                 for (i in arr.length() - HISTORY_MAX until arr.length()) trimmed.put(arr.get(i))
                 arr = trimmed
             }
             prefs().edit().putString(PREF_HISTORY, arr.toString()).apply()
+            appendRing(PREF_PUSH_CACHE, obj, PUSH_CACHE_MAX)
         } catch (_: Exception) {
             // 持久化失败不应影响 UI 正常使用
         }
@@ -1392,7 +1522,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     private fun restoreHistory() {
         restoring = true
         try {
-            val arr = loadHistory()
+            var arr = loadHistory()
+            if (arr.length() == 0) arr = loadRing(PREF_PUSH_CACHE)   // 跨日缓存兜底
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
                 addMsgRow(o.optString("t"), o.optString("p"),
@@ -1421,7 +1552,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     /** 清空历史（同时重置 Tab 计数与容器；**「任务」Tab 不受影响**）。 */
     fun clearHistory(keepSeq: Boolean = false) {
         val ed = prefs().edit().remove(PREF_HISTORY).remove(PREF_STOCKS)
-        if (!keepSeq) ed.putInt(PREF_SEQ, 0)
+        if (!keepSeq) ed.remove(PREF_PUSH_CACHE).remove(PREF_STOCK_CACHE).putInt(PREF_SEQ, 0)
         ed.apply()
         if (!keepSeq) lastReplySeq = 0
         chatBoxes.forEach { (cat, box) -> if (cat != CAT_TASK) box.removeAllViews() }
@@ -1902,14 +2033,16 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                             reason: String, ts: String) {
         try {
             val arr = loadStocks()
-            arr.put(JSONObject().apply {
+            val obj = JSONObject().apply {
                 put("code", code); put("name", name); put("price", price)
                 put("pct", pct); put("reason", reason); put("ts", ts)
-            })
+            }
+            arr.put(obj)
             val trimmed = JSONArray()
             val from = if (arr.length() > STOCK_MAX) arr.length() - STOCK_MAX else 0
             for (i in from until arr.length()) trimmed.put(arr.get(i))
             prefs().edit().putString(PREF_STOCKS, trimmed.toString()).apply()
+            appendRing(PREF_STOCK_CACHE, obj, STOCK_CACHE_MAX)
         } catch (_: Exception) {
             // 持久化失败不影响 UI
         }
@@ -1920,11 +2053,46 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         return try { JSONArray(s) } catch (_: Exception) { JSONArray() }
     }
 
+    /** 读取跨日环形缓存。 */
+    private fun loadRing(key: String): JSONArray {
+        val s = prefs().getString(key, null) ?: return JSONArray()
+        return try { JSONArray(s) } catch (_: Exception) { JSONArray() }
+    }
+
+    /** 环形追加（按 ts+text+code 去重，超过 max 丢弃最旧）。 */
+    private fun appendRing(key: String, obj: JSONObject, max: Int) {
+        try {
+            val arr = loadRing(key)
+            val sig = obj.optString("t") + "|" + obj.optString("ts") + "|" + obj.optString("code")
+            for (i in 0 until arr.length()) {
+                val ex = arr.getJSONObject(i)
+                if (ex.optString("t") + "|" + ex.optString("ts") + "|" + ex.optString("code") == sig) {
+                    arr.remove(i); break
+                }
+            }
+            arr.put(obj)
+            val trimmed = JSONArray()
+            val from = if (arr.length() > max) arr.length() - max else 0
+            for (i in from until arr.length()) trimmed.put(arr.get(i))
+            prefs().edit().putString(key, trimmed.toString()).apply()
+        } catch (_: Exception) { }
+    }
+
     /** 回放已保存的选股结果（panel 创建时调用）。 */
     private fun restoreStocks() {
         try {
             val arr = loadStocks()
             if (arr.length() == 0) {
+                val cache = loadRing(PREF_STOCK_CACHE)
+                if (cache.length() > 0) {
+                    for (i in 0 until cache.length()) {
+                        val o = cache.getJSONObject(i)
+                        addStockPick(o.optString("code"), o.optString("name"),
+                            o.optString("price"), o.optString("pct"),
+                            o.optString("reason"), o.optString("ts"), persist = false)
+                    }
+                    return
+                }
                 chatBoxes[CAT_STOCK]?.addView(TextView(context).apply {
                     text = "暂无量化精选记录。\nPC 端推送选股结果（kind=candidates）后会自动出现在这里，并保留在本地。"
                     textSize = 11f

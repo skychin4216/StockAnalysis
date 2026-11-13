@@ -81,10 +81,12 @@ def get_gateway(account_id: str = "", path: str = "", dry_run: bool = True):
     if not info["ready"]:
         raise NotReadyError("QMT 未就绪：%s" % (info["hint"] or "未知原因"))
     import _trade_gateway as tg  # noqa: PLC0415
+    # 2026-11-11 安全修复：不能让 TRADE_LIVE 反向解除调用方显式要求的 dry_run。
+    # 未开 env → 一律 dry；开了 env 且调用方显式 dry_run=False → 才允许真实报单。
     return tg.build("qmt",
                     account_id=account_id or info["account"],
                     path=path or info["path"],
-                    dry_run=dry_run and not info["live_env"])
+                    dry_run=(not info["live_env"]) or bool(dry_run))
 
 
 def guard_snapshot() -> dict:
@@ -139,7 +141,22 @@ def main() -> int:
     ap.add_argument("--selftest", action="store_true", help="依赖/配置/连接/账号 逐项体检")
     ap.add_argument("--positions", action="store_true", help="查真实持仓")
     ap.add_argument("--guard", action="store_true", help="打印交易风控闸门当前值")
+    ap.add_argument("--capabilities", action="store_true", help="列出已开放的 xtquant 原生接口")
+    ap.add_argument("--security", action="store_true", help="实盘交易安全检测报告")
+    ap.add_argument("--boll", default="", help="用 QMT 行情本地计算 BB/WR（零外部 API），如 sh600000")
     a = ap.parse_args()
+    if a.capabilities:
+        from .xtquant_full import capabilities
+        print(json.dumps(capabilities(), ensure_ascii=False, indent=2))
+        return 0
+    if a.security:
+        from core.trading.security import security_audit
+        print(json.dumps(security_audit(), ensure_ascii=False, indent=2))
+        return 0
+    if a.boll:
+        from core.algorithms.boll_signal import compute
+        print(json.dumps(compute(a.boll, source="qmt"), ensure_ascii=False, indent=2))
+        return 0
     if a.guard:
         print(json.dumps(guard_snapshot(), ensure_ascii=False, indent=2))
         return 0

@@ -698,6 +698,12 @@ def cmd_holdings(push=False):
               "PEG", "距60高", "现价", "持仓成本", "浮盈%", "风险级", "提示"]
     rows, colors, n_hi = [], [], 0
     unwind_lines = []   # 2026-10-10：被套持仓解套方案
+    # 2026-11-11：T+0 新仓 / 浅亏不产出「解套·摊薄」文案（用户「刚买入就说怎么解套」）
+    try:
+        import _hold_age as HA
+    except ImportError:
+        HA = None
+    excluded_unwind = []
     for h, c in zip(hs, codes):
         snaps = bars.snaps(c)
         q = quotes.get(c) or {}
@@ -709,6 +715,10 @@ def cmd_holdings(push=False):
             n_hi += 1
             why += " · A2杀估值窗口(T+10~60)优先处理"
         _per = h.get("period") or h.get("period_type") or _LP.get(c[2:]) or "—"
+        if HA is not None:
+            _ok, _gw, _age = HA.unwind_eligible(h, pnl)
+            why += (" ｜ 🆕 " + _gw) if not _ok else (
+                " ｜ 持有%d日" % _age if _age is not None else "")
         rows.append([h.get("name", ""), c[2:], _per, _f2(_main_cost(snaps)),
                      _f2(_trapped_cost(snaps)), _floor_str(snaps),
                      _f1(fu.get("pe_static")), _f2(fu.get("pb")),
@@ -717,7 +727,13 @@ def cmd_holdings(push=False):
                      _f2(q.get("price")), _f2(avg), _pct1(pnl), lvl, why])
         colors.append([None] * 15 + [_pct_color(pnl), None, None])
         # 2026-10-10：被套持仓解套分析（跌不动了才设计）
+        # 2026-11-11：先过持仓年龄闸门 —— 今天刚买的票一律不进解套方案
         if pnl is not None and pnl < 0 and snaps:
+            if HA is not None:
+                _ok, _gw, _age = HA.unwind_eligible(h, pnl)
+                if not _ok:
+                    excluded_unwind.append((h.get("name", ""), _gw))
+                    continue
             try:
                 import _unwind as uw
                 uv = uw.analyze_snaps(snaps, q.get("price"), avg,
@@ -734,6 +750,10 @@ def cmd_holdings(push=False):
             % (len(hs), n_hi))
     if unwind_lines:
         note += "\n\n解套方案（跌不动了才设计，禁止下跌中补仓）:\n" + "\n".join(unwind_lines)
+    if excluded_unwind:
+        note += "\n\n🆕 新仓/浅亏不出解套建议（%d 只，闸门 UNWIND_MIN_HOLD_DAYS / "
+        note += "UNWIND_LOSS_GATE）: " + "；".join(
+            "%s %s" % (n, w) for n, w in excluded_unwind[:8])
     return _emit("实仓风险扫描（A2 杀估值口径）", header, rows,
                  "实仓风险扫描_%s.png" % datetime.now().strftime("%Y%m%d_%H%M%S"),
                  note, push=push, cell_colors=colors, color_cols=[15])

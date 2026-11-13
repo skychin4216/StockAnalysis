@@ -15,7 +15,7 @@ class EastMoneyHotSectorSource {
     companion object {
         private val INDEX_CODES = listOf(
             "1.000001" to "上证指数", "0.399001" to "深证成指",
-            "0.399006" to "创业板指", "1.000300" to "沪深300",
+            "0.399106" to "深证综指", "0.399006" to "创业板指", "1.000300" to "沪深300",
             "100.KS11" to "韩国KOSPI", "100.NDX" to "纳斯达克",
             "100.DJI" to "道琼斯", "100.SPX" to "标普500",
             "100.HSI" to "恒生指数", "1.510050" to "ETF", "1.159915" to "ETF"
@@ -85,7 +85,8 @@ class EastMoneyHotSectorSource {
         val sectorType: Int = 2,
         val change5d: Double = 0.0, val change10d: Double = 0.0, val change20d: Double = 0.0
     )
-    data class GlobalIndex(val code: String, val name: String, val price: Double, val changePercent: Double, val changeAmount: Double)
+    /** 2026-11-13：新增 `amount`（成交额，元）= 东财 f6；用于「沪深成交相加」（上证指数=沪全量 + 深证综指=深市全量）。 */
+    data class GlobalIndex(val code: String, val name: String, val price: Double, val changePercent: Double, val changeAmount: Double, val amount: Double = 0.0)
     data class LeaderStock(
         val code: String, val name: String, val price: Double, val changePercent: Double,
         val turnoverRate: Double, val mainNetInflow: Double, val marketCap: Double = 0.0,
@@ -187,7 +188,7 @@ class EastMoneyHotSectorSource {
         try {
             val codes = INDEX_CODES.joinToString(",") { it.first }
             val timestamp = System.currentTimeMillis()
-            val url = "${DataConfig.eastmoneyPush2}/ulist.np/get?fltt=2&invt=2&fields=f2,f3,f4,f12,f14&secids=$codes&_=$timestamp"
+            val url = "${DataConfig.eastmoneyPush2}/ulist.np/get?fltt=2&invt=2&fields=f2,f3,f4,f6,f12,f14&secids=$codes&_=$timestamp"
             val req = Request.Builder()
                 .url(url)
                 .addHeader("User-Agent", "Mozilla/5.0")
@@ -202,7 +203,8 @@ class EastMoneyHotSectorSource {
                 val item = diffs.getJSONObject(i); val code = item.optString("f12", "")
                 val mapped = INDEX_CODES.firstOrNull { it.first.endsWith(code) }?.second ?: ""
                 GlobalIndex(code = code, name = mapped.ifEmpty { item.optString("f14", "") },
-                    price = item.optDouble("f2", 0.0), changePercent = item.optDouble("f3", 0.0), changeAmount = item.optDouble("f4", 0.0))
+                    price = item.optDouble("f2", 0.0), changePercent = item.optDouble("f3", 0.0),
+                    changeAmount = item.optDouble("f4", 0.0), amount = item.optDouble("f6", 0.0))
             }
         } catch (_: Exception) { return emptyList() }
     }

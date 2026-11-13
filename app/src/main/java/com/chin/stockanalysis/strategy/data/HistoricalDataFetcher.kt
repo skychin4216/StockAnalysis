@@ -744,12 +744,18 @@ class HistoricalDataFetcher(private val context: Context) {
             val start = end.minusDays((days * 1.5).toLong())
             val (records, name) = fetchOneStock(code, start, end)
             if (records.isEmpty()) return@withContext false
+            // 2026-11-12：验收数据源**实际**最新日期。旧逻辑只判 records 非空就写
+            // sync_upto=期望日并返回 true，接口只回到 11-10 也会被当成「已同步」，
+            // 配合扫描内存池把陈旧日线永久固化（保利发展问题的第二个断点）。
+            val actualMax = records.maxOfOrNull { it.date }.orEmpty()
+            val expectedDay = TradingDayPickerView.recentTradingDay().format(STORE_FMT)
+            if (actualMax.isBlank() || actualMax < expectedDay) {
+                Log.w(TAG, "fetchStockLatest $code 数据源最新 $actualMax < 期望 $expectedDay，判为未同步")
+                return@withContext false
+            }
             db.dailySnapshotDao().insertAll(records)
             val prefs = context.getSharedPreferences("data_import", Context.MODE_PRIVATE)
-            prefs.edit().putString(
-                "sync_upto_${records.first().code}",
-                TradingDayPickerView.recentTradingDay().format(STORE_FMT)
-            ).apply()
+            prefs.edit().putString("sync_upto_${records.first().code}", actualMax).apply()
             if (name.isNotBlank()) {
                 try {
                     db.stockBasicDao().insert(StockBasicEntity(code = records.first().code, name = name, business = ""))

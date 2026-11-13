@@ -282,16 +282,32 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
     #   旧的旧长线链 XML 已删除，长线不再有"回退三态"的路径。
     PHASE_ONLY_PERIODS = {"long"}
     _stake = _market_stake(cache, asof)
+
+    # 2026-11-11 短线专用宇宙：独立短线库 + 运行时按需拉取缺 K 线的候选票。
+    # 只作用于短线链，中/长线与回测仍走主库 714（主库体积、行为零变化）。
+    # 外网被墙时单轮最多 10 只 × 3s + 8s 总预算，且失败冷却 24h，不拖慢守护。
+    short_cache = cache
+    try:
+        import _dynamic_kline as _dk
+        short_cache, _dk_stat = _dk.prepare(cache, period="short")
+        if _dk_stat["merged"] or _dk_stat["fetched"]:
+            print("[短线宇宙] 独立库并入 %d 只 / 动态拉取 %d 只（失败%d 冷却%d 垃圾%d）→ 池 %d 只"
+                  % (_dk_stat["merged"], _dk_stat["fetched"], _dk_stat["failed"],
+                     _dk_stat["cooled"], _dk_stat["junk"], len(short_cache)))
+    except Exception as e:  # noqa: BLE001
+        print("[短线宇宙] 跳过（不影响主线）: %s" % e, file=sys.stderr)
+
     print("[链路] 长线→四相 phase_long_%s；短/中线→三态" % _stake)
     for pkey, label in PERIODS:
         try:
+            _cache = short_cache if pkey == "short" else cache
             uid = ("phase_%s_%s" % (pkey, _stake)) if pkey in PHASE_ONLY_PERIODS else pkey
-            runner = UseCaseRunner(uid, cache=cache, asof=asof, period=pkey)
+            runner = UseCaseRunner(uid, cache=_cache, asof=asof, period=pkey)
             res = runner.run()
             items = []
             for o in res.get("orders") or []:
                 sid = o["secid"]
-                ent = cache.get(sid, {}) or {}
+                ent = _cache.get(sid, {}) or {}
                 items.append({
                     "code": sid,
                     "name": ent.get("name") or sid,

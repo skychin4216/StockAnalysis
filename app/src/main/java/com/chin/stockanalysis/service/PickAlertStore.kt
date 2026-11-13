@@ -59,7 +59,11 @@ object PickAlertStore {
         val pickTotal: Int = 0,
         val tplanTotal: Int = 0,
         /** "PC 选股" / "本机选股" / "PC 缓存"，展示用。 */
-        val sourceLabel: String = ""
+        val sourceLabel: String = "",
+        /** 📱 本机 APK 自动选股结果（悬浮框常驻展示，与 PC 主表并列，不被 PC 优先级顶掉）。 */
+        val apkHeader: List<String> = emptyList(),
+        val apkRows: List<List<String>> = emptyList(),
+        val apkTotal: Int = 0
     ) {
         fun isEmpty(): Boolean = rows.isEmpty() && tplanRows.isEmpty()
     }
@@ -97,11 +101,34 @@ object PickAlertStore {
     suspend fun saveLocalPicks(c: Context): Int {
         val now = LocalDateTime.now().format(TS_MIN)
         val today = LocalDate.now().toString()
+        // 写全部 auto_*（PC 主算下发的 auto_pc_*/auto_auction_* + 本机 DAG 的 auto_local_* 都在）。
+        // 两段「谁算的」由 load() 按来源列拆分：PC 主表走推送包、APK 独立段只抽 auto_local_*，
+        // 避免把 PC 镜像重复当成「本机选股」冒充（2026-11-12 用户口径：两段都要、中间分隔、数据要真）。
         val list = runCatching {
             StockDatabase.getInstance(c.applicationContext).aiSelectedStockDao()
                 .getByDate(today).filter { it.source.startsWith("auto_") }
         }.getOrDefault(emptyList())
-        if (list.isEmpty()) return 0
+        val pcCount = list.count {
+            it.source.startsWith("auto_pc") || it.source.startsWith("auto_auction")
+        }
+        val origin = when {
+            list.isEmpty() -> "empty"
+            pcCount == list.size -> "pc_primary"
+            pcCount == 0 -> "local_fallback"
+            else -> "mixed"
+        }
+        if (list.isEmpty()) {
+            // 本轮 0 候选也写「空标记」，避免用旧文件把过期本机选股顶上来
+            val doc = JSONObject().apply {
+                put("generated_at", now)
+                put("asof", now)
+                put("source", origin)
+                put("items", JSONObject().put("picks",
+                    JSONObject().put("header", JSONArray()).put("rows", JSONArray())))
+            }
+            runCatching { File(c.filesDir, LOCAL_PICKS).writeText(doc.toString()) }
+            return 0
+        }
         val header = listOf("名称", "代码", "周期", "入选价", "评分", "来源")
         val rows = JSONArray()
         for (e in list.take(20)) {
@@ -117,7 +144,7 @@ object PickAlertStore {
         val doc = JSONObject().apply {
             put("generated_at", now)
             put("asof", now)
-            put("source", "apk_local")
+            put("source", origin)
             put("items", JSONObject().put("picks", JSONObject()
                 .put("header", JSONArray(header))
                 .put("rows", rows)))
@@ -152,20 +179,28 @@ object PickAlertStore {
         val pushTs = parseTs(push?.optString("generated_at").orEmpty())
         val localTs = parseTs(local?.optString("generated_at").orEmpty())
         val apkNewer = pushTs != null && localTs != null && localTs.isAfter(pushTs)
+        // 2026-11-12：标签按真实来源，不再一律写「本机选股」。
+        val localOrigin = local?.optString("source").orEmpty()
+        val localLabel = when (localOrigin) {
+            "pc_primary" -> "PC 主算"
+            "local_fallback" -> "本机兜底"
+            "mixed" -> "PC主算+本机兜底"
+            else -> "候选池"
+        }
 
-        // ① PC 有选股结果 → 优先用；② APK 结果更晚且非空 → 换成 APK；
-        // ③ 只有一方有数据 → 用那一方；④ 都空 → 仍给 PC 的 header，不编造当前时间。
+        // PC 主表优先用推送包（PC 独立计算的结果）；仅当推送缺失时才回退到本机 auto_local_*。
+        // 注意：本机 auto_pc_*/auto_auction_* 是 PC 推送的镜像，不能当作「主表」来源
+        // （否则与 PC 段重复冒充）。APK 独立段单独抽 auto_local_*（见下方 apkRows）。
         val pickRoot: JSONObject?
         val source: String
         when {
-            localRows > 0 && (pushRows == 0 || apkNewer) -> {
-                pickRoot = local; source = "本机选股"
-            }
             pushRows > 0 -> {
-                pickRoot = push; source = "PC 选股"
+                pickRoot = push
+                source = if (pushIsFresh(c)) "PC 选股" else "PC 缓存"
             }
             localRows > 0 -> {
-                pickRoot = local; source = "本机选股"
+                pickRoot = local
+                source = "本机独立计算"
             }
             else -> {
                 pickRoot = push ?: local
@@ -205,10 +240,16 @@ object PickAlertStore {
 
         val (ph, pr, pTotal) = section(pickRoot, "picks", PICK_COLS, 12)
         val (th, tr, tTotal) = section(push, "tplan", TPLAN_COLS, 12)
+        // 📱 APK 本机独立计算段：只抽 local 里 auto_local_*（来源列=本机DAG/本机），
+        // 与 PC 主表「中间分隔」并列展示；auto_pc_*/auto_auction_* 是 PC 镜像，已在 PC 主表。
+        val (ahRaw, arAll, aTotalAll) = section(local, "picks",
+            listOf("名称", "代码", "周期", "入选价", "评分", "来源"), 12)
+        val ar = arAll.filter { row -> row.lastOrNull() in setOf("本机DAG", "本机") }
+        val (ah, aTotal) = if (ar.isEmpty()) (emptyList<String>() to 0) else (ahRaw to ar.size)
         // 时间 = 选股段数据的生成时间；PC 写 yyyy-MM-dd HH:mm:ss，本机写 HH:mm，统一到分钟
         val gen = minuteOf(pickRoot.optString("generated_at"))
         val asOf = minuteOf(pickRoot.optString("asof").ifBlank { pickRoot.optString("generated_at") })
-        return Data(gen, asOf, ph, pr, th, tr, pTotal, tTotal, source)
+        return Data(gen, asOf, ph, pr, th, tr, pTotal, tTotal, source, ah, ar, aTotal)
     }
 
     private fun picksCount(root: JSONObject?): Int =

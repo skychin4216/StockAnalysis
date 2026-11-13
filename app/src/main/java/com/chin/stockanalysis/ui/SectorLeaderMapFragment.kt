@@ -1,5 +1,6 @@
 package com.chin.stockanalysis.ui
 
+import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
@@ -24,6 +25,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -92,6 +98,7 @@ class SectorLeaderMapFragment : Fragment() {
         val luCnt: Int,
         val height: Int,
         val upRatio: Double,
+        val fromCache: Boolean = false,
     )
 
     private class RowHolder(
@@ -142,7 +149,15 @@ class SectorLeaderMapFragment : Fragment() {
         sv.addView(column, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
-        root.addView(sv, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        val swipe = QuantUiKit.swipeWrap(requireContext(), sv, onRefresh = {
+            lifecycleScope.launch {
+                val s = withContext(Dispatchers.IO) {
+                    EastMoneyHotSectorSource().fetchSectorsByTypeDirect(2, MAX_SECTORS)
+                }
+                if (s.isNotEmpty()) renderSectors(s)
+            }
+        })
+        root.addView(swipe, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         return root
     }
 
@@ -156,6 +171,9 @@ class SectorLeaderMapFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        // 2026-11-12：确保热门板块调度器在跑（否则 industrySectors 永不更新 → 龙头长期空白/不刷新）。
+        // 之前只有「热门行情」页会启动它，龙头页自己从不启动，这就是「龙头没有刷新」的根因。
+        runCatching { EastMoneyHotSectorSource.startPoolScheduler(viewLifecycleOwner.lifecycleScope) }
         job = viewLifecycleOwner.lifecycleScope.launch {
             var fail = 0
             while (isActive) {
@@ -165,10 +183,23 @@ class SectorLeaderMapFragment : Fragment() {
                     renderSectors(sectors.take(MAX_SECTORS))
                 } else {
                     fail++
+                    // 自愈：调度器未提供数据时直拉一次兜底（行业 type=2），避免「龙头空白/不刷新」
+                    runCatching {
+                        withContext(Dispatchers.IO) {
+                            EastMoneyHotSectorSource().fetchSectorsByTypeDirect(2, MAX_SECTORS)
+                        }
+                    }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { renderSectors(it) }
                 }
-                delay(when (fail) { 1 -> 2_000L; 2 -> 5_000L; else -> 10 * 60_000L })
+                // 成功分支 30s 轮询（之前 10 分钟，导致列表长期不更新）；失败按 2s/5s 递增重试
+                delay(when (fail) { 1 -> 2_000L; 2 -> 5_000L; else -> 30_000L })
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 回到本页时强制重建表格（分数仍走 10 分钟缓存、不重算，所以很快），让数字/排序立即生效
+        builtFor = ""
     }
 
     // ══════════════ 建表 / 刷新 ══════════════
@@ -341,10 +372,11 @@ class SectorLeaderMapFragment : Fragment() {
     private fun fillScores(sectors: List<EastMoneyHotSectorSource.HotSector>) {
         fillJob?.cancel()
         fillJob = viewLifecycleOwner.lifecycleScope.launch {
-            val db = StockDatabase.getInstance(requireContext().applicationContext)
+            val appCtx = requireContext().applicationContext
+            val db = StockDatabase.getInstance(appCtx)
             for (s in sectors) {
                 if (!isAdded) return@launch
-                val e = ensureScored(db, s) ?: continue
+                val e = ensureScored(db, s, appCtx) ?: continue
                 val h = rows[s.code] ?: continue
                 withContext(Dispatchers.Main) {
                     if (!isAdded || !rows.containsKey(s.code)) return@withContext
@@ -370,8 +402,9 @@ class SectorLeaderMapFragment : Fragment() {
 
     private suspend fun loadDetail(code: String, h: RowHolder) {
         val s = EastMoneyHotSectorSource.industrySectors.firstOrNull { it.code == code }
-        val db = StockDatabase.getInstance(requireContext().applicationContext)
-        val e = if (s != null) ensureScored(db, s) else null
+        val appCtx = requireContext().applicationContext
+        val db = StockDatabase.getInstance(appCtx)
+        val e = if (s != null) ensureScored(db, s, appCtx) else null
         withContext(Dispatchers.Main) {
             if (!isAdded) return@withContext
             h.detail.removeAllViews()
@@ -379,14 +412,19 @@ class SectorLeaderMapFragment : Fragment() {
                 h.detail.addView(note("⚠ 取不到板块成分（东财接口超时/限流），稍后再点一次"))
                 return@withContext
             }
+            // 2026-11-13 用户口径：东财限流回落到本地缓存时，明确标注「非实时」，不误导。
+            if (e.fromCache) {
+                h.detail.addView(note("⚠ 东财接口限流，显示白天缓存成分（非实时）"))
+            }
             renderDetail(h.detail, e)
         }
     }
 
-    /** 取成分 + 算分（带 10 分钟缓存）。必须在协程里调用。 */
+    /** 取成分 + 算分（带 10 分钟内存缓存 + 本地持久化缓存回落）。必须在协程里调用。 */
     private suspend fun ensureScored(
         db: StockDatabase,
         s: EastMoneyHotSectorSource.HotSector,
+        appCtx: android.content.Context,
     ): Entry? {
         val now = System.currentTimeMillis()
         cache[s.code]?.let { if (now - it.time < CACHE_TTL_MS) return it }
@@ -396,29 +434,41 @@ class SectorLeaderMapFragment : Fragment() {
                 EastMoneyHotSectorSource().fetchSectorLeaders(s.code, LEADERS_TOP_N, "f3")
             }.getOrDefault(emptyList())
         }
-        if (leaders.isEmpty()) return null
+        // 2026-11-13 用户口径：半夜东财限流/超时 → 回落本地持久化缓存（板块成分不常变，
+        // 白天成功抓取过即可离线查看），不再直接报「取不到板块成分」。
+        // 注意：缓存读写放在 IO 调度器，避免在主线程做文件 I/O。
+        val fromCache = leaders.isEmpty()
+        val effectiveLeaders =
+            if (fromCache) withContext(Dispatchers.IO) { loadCachedLeaders(appCtx, s.code) } ?: emptyList() else leaders
+        if (leaders.isNotEmpty()) withContext(Dispatchers.IO) { saveCachedLeaders(appCtx, s.code, s.name, leaders) }
+        if (effectiveLeaders.isEmpty()) return null
 
-        // 本地日线（每只 320 根，够 60 日均线 + 20 日涨幅）
+        // 本地日线：并行拉取（每只 130 根≈半年，足够 60 日均线 + 20 日涨幅），避免逐只串行读 DB 拖慢展开
         val barsMap = withContext(Dispatchers.IO) {
-            val m = HashMap<String, List<DailySnapshotEntity>>()
-            for (l in leaders) {
-                val b = runCatching {
-                    db.dailySnapshotDao().getByCode(DragonHeadEngine.fullCode(l.code), 320)
-                }.getOrDefault(emptyList()).sortedBy { it.date }
-                if (b.isNotEmpty()) m[DragonHeadEngine.bare(l.code)] = b
+            coroutineScope {
+                val deferreds = effectiveLeaders.map { l ->
+                    async {
+                        val b = runCatching {
+                            db.dailySnapshotDao().getByCode(DragonHeadEngine.fullCode(l.code), 130)
+                        }.getOrDefault(emptyList()).sortedBy { it.date }
+                        if (b.isNotEmpty()) DragonHeadEngine.bare(l.code) to b else null
+                    }
+                }
+                val m = HashMap<String, List<DailySnapshotEntity>>()
+                deferreds.awaitAll().forEach { it?.let { (k, v) -> m[k] = v } }
+                m
             }
-            m
         }
         // 板块上下文（用 Top20 成分近似）
-        val upRatio = leaders.count { it.changePercent > 0 }.toDouble() / leaders.size
-        val luCnt = leaders.count { it.isBoard || it.limitDays >= 1 }
-        val height = leaders.maxOfOrNull { it.limitDays } ?: 0
-        val ret3List = leaders.mapNotNull { l ->
+        val upRatio = effectiveLeaders.count { it.changePercent > 0 }.toDouble() / effectiveLeaders.size
+        val luCnt = effectiveLeaders.count { it.isBoard || it.limitDays >= 1 }
+        val height = effectiveLeaders.maxOfOrNull { it.limitDays } ?: 0
+        val ret3List = effectiveLeaders.mapNotNull { l ->
             val b = barsMap[DragonHeadEngine.bare(l.code)] ?: return@mapNotNull null
             if (b.size < 4) null else (b.last().close / b[b.size - 4].close - 1.0) * 100.0
         }
         val ret3 = if (ret3List.isEmpty()) 0.0 else ret3List.average()
-        val c20List = leaders.mapNotNull { l ->
+        val c20List = effectiveLeaders.mapNotNull { l ->
             barsMap[DragonHeadEngine.bare(l.code)]?.let { DragonHeadEngine.chg20Of(it) }
         }
         val medianC20 = if (c20List.isEmpty()) 0.0 else c20List.sorted()[c20List.size / 2]
@@ -428,16 +478,74 @@ class SectorLeaderMapFragment : Fragment() {
             }.getOrDefault(emptyList()).sortedBy { it.date }
             if (b.size < 4) 0.0 else (b.last().close / b[b.size - 4].close - 1.0) * 100.0
         }
-        val ctx = DragonHeadEngine.SectorCtx(
+        val sctx = DragonHeadEngine.SectorCtx(
             upRatio = upRatio, luCnt = luCnt, height = height,
             ret3 = ret3, idxRet3 = idxRet3, medianC20 = medianC20,
         )
         val scored = withContext(Dispatchers.Default) {
-            DragonHeadEngine.scoreSector(leaders, barsMap, ctx)
+            DragonHeadEngine.scoreSector(effectiveLeaders, barsMap, sctx)
         }
-        val e = Entry(now, scored, luCnt, height, upRatio)
+        val e = Entry(now, scored, luCnt, height, upRatio, fromCache)
         cache[s.code] = e
         return e
+    }
+
+    // ════════════════ 板块成分本地持久化缓存（东财限流/超时回落用）═══════════════
+    // 板块成分不常变，白天成功抓取一次即可离线查看；文件落在 filesDir，跨进程/跨 midnight 保留。
+    private fun leadersCacheFile(ctx: android.content.Context): java.io.File =
+        java.io.File(ctx.filesDir, "sector_leaders_cache.json")
+
+    // 缓存文件读写并发保护：fillScores 批量 + loadDetail 单列可能同时写同一文件
+    private val cacheLock = Any()
+
+    private fun saveCachedLeaders(
+        ctx: android.content.Context, code: String, name: String, leaders: List<LeaderStock>,
+    ) {
+        runCatching {
+            synchronized(cacheLock) {
+                val f = leadersCacheFile(ctx)
+                val root = if (f.exists()) runCatching { JSONObject(f.readText()) }.getOrDefault(JSONObject())
+                else JSONObject()
+                val arr = JSONArray()
+                for (l in leaders) {
+                    arr.put(JSONObject().apply {
+                        put("code", l.code); put("name", l.name); put("price", l.price)
+                        put("chg", l.changePercent); put("turn", l.turnoverRate)
+                        put("flow", l.mainNetInflow); put("cap", l.marketCap)
+                        put("board", l.isBoard); put("lim", l.limitDays)
+                    })
+                }
+                root.put(code, JSONObject().apply {
+                    put("time", System.currentTimeMillis()); put("name", name); put("leaders", arr)
+                })
+                f.writeText(root.toString())
+            }
+        }
+    }
+
+    private fun loadCachedLeaders(ctx: android.content.Context, code: String): List<LeaderStock>? {
+        return runCatching {
+            synchronized(cacheLock) {
+                val f = leadersCacheFile(ctx)
+                if (!f.exists()) return@synchronized emptyList()
+                val root = JSONObject(f.readText())
+                val o = root.optJSONObject(code) ?: return@synchronized emptyList()
+                val arr = o.optJSONArray("leaders") ?: return@synchronized emptyList()
+                if (arr.length() == 0) return@synchronized emptyList()
+                val out = ArrayList<LeaderStock>()
+                for (i in 0 until arr.length()) {
+                    val j = arr.optJSONObject(i) ?: continue
+                    out.add(LeaderStock(
+                        code = j.optString("code"), name = j.optString("name"),
+                        price = j.optDouble("price"), changePercent = j.optDouble("chg"),
+                        turnoverRate = j.optDouble("turn"), mainNetInflow = j.optDouble("flow"),
+                        marketCap = j.optDouble("cap"), isBoard = j.optBoolean("board"),
+                        limitDays = j.optInt("lim"),
+                    ))
+                }
+                out
+            }
+        }.getOrNull()?.ifEmpty { null }
     }
 
     private fun renderDetail(box: LinearLayout, e: Entry) {

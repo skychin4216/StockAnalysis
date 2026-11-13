@@ -51,21 +51,24 @@ object PickSignalReview {
             .getOrDefault(emptyList())
         if (dates.isEmpty()) return emptyList()
         val start = dates.last()
+        // 2026-11-09 用户口径：同一只票多次入选只显示一行（保留最早入选日），
+        // 名称后加 (N) 标注入选次数，如「光迅科技(2)」= 入选过 2 次。
         val picks = runCatching { db.userWatchlistDao().getBySource(source) }
             .getOrDefault(emptyList())
             .filter { it.addedDate >= start }
             .groupBy { bare(it.stockCode) }
-            .mapNotNull { (_, list) -> list.minByOrNull { it.addedDate } }
-            .sortedByDescending { it.addedDate }
+            .mapNotNull { (_, list) -> list.minByOrNull { it.addedDate }?.let { it to list.size } }
+            .sortedByDescending { it.first.addedDate }
             .take(limit)
-        return picks.mapNotNull { p ->
+        return picks.mapNotNull { (p, cnt) ->
             val snaps = snapsOf(db, p.stockCode, windowDays + 5)
             if (snaps.isEmpty()) return@mapNotNull null
             val after = snaps.filter { it.first >= p.addedDate }.ifEmpty { snaps }
             val entry = if (p.buyPrice > 0) p.buyPrice else after.first().second
             val last = after.last().second
+            val nm = p.stockName.ifBlank { bare(p.stockCode) }
             Row(
-                name = p.stockName.ifBlank { bare(p.stockCode) },
+                name = if (cnt > 1) "$nm($cnt)" else nm,
                 code = bare(p.stockCode),
                 date = p.addedDate,
                 entry = entry,

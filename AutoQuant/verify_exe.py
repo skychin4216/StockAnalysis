@@ -82,17 +82,43 @@ def verify_gui_exe(path):
     return alive, time.time() - t0, markers, errors, highlights
 
 
+def _find_exes():
+    """2026-11-11：build_exe.bat 自 2026-10-29 起改 --onedir，
+    产物变成 dist/<name>/<name>.exe，旧脚本只扫 dist/*.exe 会误报「无匹配 exe」。
+    备份目录 _legacy_ref / *.old / *.bak 不参与验证。
+    """
+    out = []
+    if not os.path.isdir(DIST):
+        return out
+    for name in os.listdir(DIST):
+        p = os.path.join(DIST, name)
+        if os.path.isfile(p) and name.lower().endswith(".exe"):
+            out.append(p)
+    for root, dirs, files in os.walk(DIST):
+        dirs[:] = [d for d in dirs
+                   if "_legacy" not in d.lower()
+                   and not d.lower().startswith(("_new", "_bak", "_old"))
+                   and not d.lower().endswith(("_old", ".bak"))]
+        for f in files:
+            lf = f.lower()
+            if lf.endswith(".exe") and "_old" not in lf and not lf.endswith(".bak"):
+                out.append(os.path.join(root, f))
+    return sorted(set(out))
+
+
 def main():
     filters = sys.argv[1:]
-    exes = sorted(f for f in os.listdir(DIST) if f.endswith(".exe"))
+    exes = _find_exes()
     if filters:
-        exes = [e for e in exes if any(k.lower() in e.lower() for k in filters)]
+        exes = [e for e in exes if any(k.lower() in os.path.basename(e).lower()
+                                       for k in filters)]
     if not exes:
         print("dist/ 无匹配 exe")
         return 1
 
     print("=" * 70)
-    print("验证 %d 个 exe: %s" % (len(exes), ", ".join(exes)))
+    print("验证 %d 个 exe: %s" % (len(exes),
+                                  ", ".join(os.path.relpath(e, DIST) for e in exes)))
     report = []
     for name in exes:
         path = os.path.join(DIST, name)

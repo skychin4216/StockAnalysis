@@ -81,6 +81,10 @@ class CommandReceiver : BroadcastReceiver() {
                     "download" -> runDownload(appContext)
                     "news" -> runNewsUpdate(appContext)
                     "backtest", "fit" -> runBacktest(appContext, force)
+                    // 2026-11-11：短线 K 线按需补齐（PC `_dynamic_kline.prepare` 的 APK 镜像）
+                    // 用法：adb shell am broadcast -a com.chin.stockanalysis.CMD --es command kline
+                    //       可加 --es code sh605488 指定单票验证「缺的按需拉」
+                    "kline" -> runKlineEnsure(appContext, intent.getStringExtra("code"))
                     else -> runFullRefresh(appContext, force) // refresh / 未知命令默认走完整闭环
                 }
             } catch (e: Exception) {
@@ -94,6 +98,17 @@ class CommandReceiver : BroadcastReceiver() {
     // ══════════════════════════════════════
     // 命令实现
     // ══════════════════════════════════════
+
+    /**
+     * 短线 K 线按需补齐：主库 Room 有 ≥20 根直接读（零网络），缺的才补拉并落库。
+     * 不指定 code 时用「龙头/行业/概念」三源候选；指定 code 时对单票验证。
+     */
+    private suspend fun runKlineEnsure(context: Context, code: String?) {
+        val dk = com.chin.stockanalysis.strategy.data.DynamicKline
+        val codes = if (code.isNullOrBlank()) dk.localCandidates(context) else listOf(code)
+        val st = dk.ensure(context, codes)
+        Log.i(TAG, "📊 [kline] code=${code ?: "三源候选"} -> $st")
+    }
 
     /** 完整闭环：检查数据新鲜度 → 增量下载 → 同步 COS */
     private suspend fun runFullRefresh(context: Context, force: Boolean) {

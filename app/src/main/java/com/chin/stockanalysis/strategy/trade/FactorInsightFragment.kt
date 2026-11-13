@@ -58,7 +58,9 @@ class FactorInsightFragment : Fragment() {
     // 2026-10-30 用户口径：全池综合打分表加「仅主板」开关，且**默认打开**
     // （排除创业板 sz300/sz301、科创板 sh688、北交所 bj）。缓存里存全量，切换只重渲染。
     // 2026-10-30 二次：开关移到输入行、紧贴 ↩︎ 右侧（输入框相应缩短），不再单独占一行。
-    private var onlyMain = true
+    private var onlyMain: Boolean
+        get() = QuantWorkbenchState.mainBoardOnly
+        set(v) { QuantWorkbenchState.mainBoardOnly = v }
 
     // 2026-11-08 用户定稿：控制条统一走 QuantUiKit.radarBar（六页共用，禁止各页手写）
     //   行1：持仓成分  仅主板●  pos120●  🔍  埋伏   ……   刷新
@@ -145,7 +147,9 @@ private data class FactorPack(
         rootScroll.addView(column, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
-        root.addView(rootScroll, LinearLayout.LayoutParams(
+        root.addView(QuantUiKit.swipeWrap(requireContext(), rootScroll, onRefresh = {
+            if (mode == 1) { uniCache = null; scanUniverse() } else calc()
+        }), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT
         ))
 
@@ -256,7 +260,6 @@ private data class FactorPack(
             holdSelected = mode == 0,
             onHold = { setMode(0) },
             onAmbush = { setMode(1) },
-            onRefresh = { if (mode == 1) { uniCache = null; scanUniverse() } else calc() },
             onSearchText = { q ->
                 uniQuery = q
                 codeEdt.setText(q)
@@ -692,7 +695,7 @@ private data class FactorPack(
             all = all.filterNot { com.chin.stockanalysis.strategy.gate.BoardPosGate.isHigh(ctx, it.code) }
         // 2026-10-31：搜索词（🔍搜索）只过滤展示，不影响缓存与统计口径
         if (uniQuery.isNotBlank()) {
-            all = com.chin.stockanalysis.util.FuzzySearch.rank(uniQuery, all) {
+            all = com.chin.stockanalysis.util.StockSearch.rank(uniQuery, all) {
                 listOf(it.code, it.name)
             }
         }
@@ -724,7 +727,7 @@ private data class FactorPack(
                 (if (gHint.isNotBlank()) "\n$gHint" else "")
         }
 
-        val cols = listOf("名称", "代码", "现价", "动量20", "距60高", "振幅20", "打分", "结论")
+        val cols = listOf("名称", "代码", "收盘价", "动量20", "距60高", "振幅20", "打分", "结论")
         val widths = intArrayOf(74, 60, 54, 54, 54, 54, 40, 66)
         val aligns = intArrayOf(
             Gravity.START, Gravity.START, Gravity.END, Gravity.END,
@@ -752,27 +755,32 @@ private data class FactorPack(
             val t = QuantUiKit.table(ctx, p, cols, widths, card)
             for (r in list.take(cap)) {
                 val sv = r.score
-                t.addView(
-                    QuantUiKit.row(
-                        ctx, p,
-                        listOf(
-                            r.name + (if (com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx))
-                                com.chin.stockanalysis.strategy.gate.BoardPosGate.tagOf(ctx, r.code)
-                            else ""),
-                            r.code.takeLast(6), "%.2f".format(r.price),
-                            "%.1f%%".format(r.mom20), "%.1f%%".format(r.dist60),
-                            "%.1f%%".format(r.amp20v), sv.toString(), verdict(sv)
-                        ),
-                        widths, aligns = aligns,
-                        colorOf = { idx, _ ->
-                            when {
-                                (idx == 6 || idx == 7) && sv > 0 -> Color.parseColor(p.ok)
-                                (idx == 6 || idx == 7) && sv < 0 -> Color.parseColor(p.bad)
-                                else -> null
-                            }
+                val fr = QuantUiKit.row(
+                    ctx, p,
+                    listOf(
+                        r.name + (if (com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx))
+                            com.chin.stockanalysis.strategy.gate.BoardPosGate.tagOf(ctx, r.code)
+                        else ""),
+                        r.code.takeLast(6), "%.2f".format(r.price),
+                        "%.1f%%".format(r.mom20), "%.1f%%".format(r.dist60),
+                        "%.1f%%".format(r.amp20v), sv.toString(), verdict(sv)
+                    ),
+                    widths, aligns = aligns,
+                    colorOf = { idx, _ ->
+                        when {
+                            (idx == 6 || idx == 7) && sv > 0 -> Color.parseColor(p.ok)
+                            (idx == 6 || idx == 7) && sv < 0 -> Color.parseColor(p.bad)
+                            else -> null
                         }
-                    )
+                    }
                 )
+                // 2026-11-13 用户口径：因子逐行点击跳股票详情页
+                fr.isClickable = true
+                fr.setOnClickListener {
+                    com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
+                        this@FactorInsightFragment, r.code, r.name, price = r.price)
+                }
+                t.addView(fr)
             }
             if (list.size > cap) {
                 card.addView(
@@ -955,7 +963,7 @@ private data class FactorPack(
         statusTv.text = "${pack.code} 因子画像（%d 个因子，分位=近250日百分位）".format(rows.size)
 
         // ── ① 基本行情（表头 + 一行数据）── 卡片化（2026-10-31）
-        val headCols = listOf("名称", "代码", "现价", "MA5", "MA10", "MA60", "高息", "周期")
+        val headCols = listOf("名称", "代码", "收盘价", "MA5", "MA10", "MA60", "高息", "周期")
         val headW = intArrayOf(52, 52, 50, 44, 44, 44, 50, 58)
         val c1 = cardView("📊 基本行情")
         tableHost.addView(c1)

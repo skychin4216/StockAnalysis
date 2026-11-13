@@ -34,6 +34,19 @@ except ImportError:
 # 改回 0.0.0.0 会把 PC 端口暴露给整个局域网，请勿回退。
 DEFAULT_HOST = '127.0.0.1'
 DEFAULT_PORT = 8888
+
+
+def _allowed_cors_origin(origin: str) -> str:
+    """2026-11-11 安全收敛：CORS 不再通配 `*`。
+
+    通配 `*` 会让任意网页在用户浏览器里跨域调用本机 8888 端口的
+    task/submit（远程选股/交易任务）接口，属 CSRF 面。这里只允许本机
+    调试页；需要额外来源时显式设 DATA_API_CORS_ORIGINS（逗号分隔）。
+    """
+    allow = [x.strip() for x in (
+        os.environ.get('DATA_API_CORS_ORIGINS') or
+        'http://127.0.0.1,http://localhost').split(',') if x.strip()]
+    return origin if origin in allow else ''
 if getattr(sys, 'frozen', False):
     # PyInstaller onefile：可写数据目录 = exe 同级/data（防止写入临时解压目录重启丢失）
     DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(sys.executable)), 'data')
@@ -501,7 +514,10 @@ class DataService:
                         
                         self.send_response(200)
                         self.send_header('Content-Type', 'application/json; charset=utf-8')
-                        self.send_header('Access-Control-Allow-Origin', '*')
+                        _cors = _allowed_cors_origin(self.headers.get('Origin') or '')
+                        if _cors:
+                            self.send_header('Access-Control-Allow-Origin', _cors)
+                            self.send_header('Vary', 'Origin')
                         self.end_headers()
                         self.wfile.write(json.dumps(response, ensure_ascii=False).encode('utf-8'))
                         
@@ -537,7 +553,10 @@ class DataService:
                 def _write_json(self, obj, code=200):
                     self.send_response(code)
                     self.send_header('Content-Type', 'application/json; charset=utf-8')
-                    self.send_header('Access-Control-Allow-Origin', '*')
+                    _cors = _allowed_cors_origin(self.headers.get('Origin') or '')
+                    if _cors:
+                        self.send_header('Access-Control-Allow-Origin', _cors)
+                        self.send_header('Vary', 'Origin')
                     self.end_headers()
                     self.wfile.write(json.dumps(obj, ensure_ascii=False).encode('utf-8'))
 

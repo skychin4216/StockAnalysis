@@ -1347,7 +1347,7 @@ abstract class QuantFragmentBase : Fragment() {
         tipText: String,
         tipColor: String = "#E65100",
         mainBoardDefault: Boolean = true
-    ): Triple<LinearLayout, TradingDayPickerView, Switch> {
+    ): Triple<LinearLayout, TradingDayPickerView, android.widget.TextView> {
         val ctx = requireContext()
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -1371,18 +1371,28 @@ abstract class QuantFragmentBase : Fragment() {
             }
         }
         row.addView(datePicker)
-        val mainBoardSwitch = Switch(ctx).apply {
-            text = "仅主板"; textSize = 11f; isChecked = mainBoardDefault
-            setTextColor(Color.parseColor("#333333"))
+        // 2026-11-13 用户口径：仅主板 由 Switch 改为与雷达一致的胶囊「仅主板 开/关」
+        val mainBoardPill = com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.pillToggle(
+            ctx, "仅主板", mainBoardDefault, "#37474F", "clear"
+        ) { on -> applyMainBoardOnly(on) }
+        val mainBoardPillRef = java.lang.ref.WeakReference(mainBoardPill)
+        val unregPill = QuantWorkbenchState.observeMainBoard { on ->
+            mainBoardPillRef.get()?.let {
+                com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.paintPill(it, on, "仅主板", "#37474F", "clear")
+            }
         }
-        row.addView(mainBoardSwitch)
+        mainBoardPill.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) {}
+            override fun onViewDetachedFromWindow(v: android.view.View) { unregPill() }
+        })
+        row.addView(mainBoardPill)
         if (tipText.isNotBlank()) {
             row.addView(TextView(ctx).apply {
                 text = tipText; textSize = 10f
                 setTextColor(Color.parseColor(tipColor)); setPadding(8, 0, 0, 0)
             })
         }
-        return Triple(row, datePicker, mainBoardSwitch)
+        return Triple(row, datePicker, mainBoardPill)
     }
 
     /** 下拉刷新指示器（2026-11-09 用户需求③：股池各周期页统一 SwipeRefresh） */
@@ -1449,6 +1459,30 @@ abstract class QuantFragmentBase : Fragment() {
             setTextColor(Color.parseColor(textColor)); setTypeface(null, Typeface.BOLD)
             setPadding(16, 12, 16, 6)
         })
+    }
+
+    /**
+     * 标题 + 右侧按钮行（同一行）：标题居左，pipeline/报告 等按钮居右。
+     * 2026-11-11 用户口径：pipeline 与 报告 应位于标题右侧，不要单独另起一行。
+     */
+    protected fun addTitleRowWithButtons(text: String, buttonRow: LinearLayout,
+                                         textSize: Float = 14f, textColor: String = "#1A1A2E") {
+        val row = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dpToPx(16), dpToPx(10), dpToPx(8), dpToPx(6))
+        }
+        val title = TextView(requireContext()).apply {
+            this.text = text; this.textSize = textSize
+            setTextColor(Color.parseColor(textColor)); setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        }
+        row.addView(title)
+        row.addView(buttonRow, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginStart = dpToPx(8)
+        })
+        rootLayout.addView(row)
     }
 
     /**
@@ -4207,24 +4241,24 @@ abstract class QuantFragmentBase : Fragment() {
     private fun showRealPositionTStats() {
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             try {
-                val db = StockDatabase.getInstance(requireContext().applicationContext)
                 val periodType = getQuantType()
-                val totalProfit = db.tTradeRecordDao().getTotalProfit(periodType) ?: 0.0
-                val winCount = db.tTradeRecordDao().getWinCount(periodType)
-                val totalClosed = db.tTradeRecordDao().getTotalClosedCount(periodType)
-                val openCount = db.tTradeRecordDao().getOpenCount(periodType)
-                val winRate = if (totalClosed > 0) winCount * 100.0 / totalClosed else 0.0
+                val st = TTradeEngine(requireContext().applicationContext).getTTradeStats(periodType)
+                val tRate = if (st.tCount > 0) st.tWin * 100.0 / st.tCount else 0.0
+                val rtRate = if (st.rtCount > 0) st.rtWin * 100.0 / st.rtCount else 0.0
 
                 withContext(Dispatchers.Main) {
                     val sb = StringBuilder()
                     sb.appendLine("📊 做T统计 ($periodType)")
                     sb.appendLine("─".repeat(40))
-                    sb.appendLine("💰 总盈亏: ${"%.2f".format(totalProfit)}")
-                    sb.appendLine("📈 胜率: ${"%.1f".format(winRate)}% ($winCount/$totalClosed)")
-                    sb.appendLine("✅ 已完成: $totalClosed 笔")
-                    sb.appendLine("⏳ 未平仓: $openCount 笔")
+                    sb.appendLine("💰 总盈亏: ${"%.2f".format(st.totalProfit)}")
+                    sb.appendLine("📈 总胜率: ${"%.1f".format(st.winRate)}%")
+                    sb.appendLine("✅ 已完成: ${st.totalTrades} 笔 ｜ ⏳ 未平仓: ${st.openCount} 笔")
                     sb.appendLine()
-                    sb.appendLine("💡 做T统计包含模拟持仓和真实持仓的做T记录")
+                    // 2026-11-12：做T/反T 分开统计
+                    sb.appendLine("🟢 做T(正T·先买后卖): ${st.tWin}/${st.tCount} 笔 胜率 ${"%.1f".format(tRate)}% 盈亏 ${"%.2f".format(st.tProfit)}")
+                    sb.appendLine("🔵 反T(反T·先卖后买): ${st.rtWin}/${st.rtCount} 笔 胜率 ${"%.1f".format(rtRate)}% 盈亏 ${"%.2f".format(st.rtProfit)}")
+                    sb.appendLine()
+                    sb.appendLine("💡 含真实+模拟持仓；正T看低吸后反弹，反T看高抛后回落")
                     showDialog("做T统计", sb.toString())
                 }
             } catch (e: Exception) {
@@ -5839,6 +5873,7 @@ abstract class QuantFragmentBase : Fragment() {
         val widths = intArrayOf(78, 56, 68, 52, 52, 50, 82)
         val t = QuantUiKit.table(ctx, QuantUiKit.LIGHT, header, widths, positionContainer)
         for (r in rows) {
+            // 2026-11-13 用户口径：信号巡诊逐行点击跳股票详情页
             t.addView(
                 QuantUiKit.row(ctx, QuantUiKit.LIGHT, PickSignalReview.cells(r), widths,
                     colorOf = { i, v ->
@@ -5847,7 +5882,11 @@ abstract class QuantFragmentBase : Fragment() {
                             v.startsWith("-") -> android.graphics.Color.rgb(0x1B, 0x7A, 0x3D)
                             else -> null
                         } else null
-                    }, padV = 3, gap = 0)
+                    }, padV = 3, gap = 0,
+                    onClick = {
+                        com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
+                            this@QuantFragmentBase, r.code, r.name, price = r.last, changePct = r.pct)
+                    })
             )
         }
     }
@@ -5909,12 +5948,17 @@ abstract class QuantFragmentBase : Fragment() {
         val widths = intArrayOf(64, 52, 46, 50, 62, 50, 48)
         val t = QuantUiKit.table(ctx, QuantUiKit.LIGHT, header, widths, positionContainer)
         for (r in rows) {
+            // 2026-11-13 用户口径：账户持仓逐行点击跳股票详情页
             t.addView(QuantUiKit.row(ctx, QuantUiKit.LIGHT, r, widths,
                 colorOf = { i, v -> if (i == 6) when {
                     v.startsWith("+") -> android.graphics.Color.rgb(0xC6, 0x28, 0x28)
                     v.startsWith("-") -> android.graphics.Color.rgb(0x1B, 0x7A, 0x3D)
                     else -> null
-                } else null }, padV = 3, gap = 0))
+                } else null }, padV = 3, gap = 0,
+                onClick = {
+                    com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
+                        this@QuantFragmentBase, r[1], r[0])
+                }))
         }
     }
 

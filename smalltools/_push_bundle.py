@@ -222,6 +222,29 @@ def risk_section():
             "note": "周期/成本/PE静/PB/浮盈来自复盘包 holdings 表; 入选时间与理由由 _pick_ledger 反查补齐。"}
 
 
+def _risk_level_map():
+    """从复盘包 holdings 表抽 {代码6: 风险级}，供做T计划合并「风险级」列（2026-11-09 用户需求）。"""
+    try:
+        rs = risk_section()
+        hdr = [str(h) for h in (rs.get("header") or [])]
+        ri = next((i for i, h in enumerate(hdr) if "风险" in h), None)
+        if ri is None:
+            return {}
+        out = {}
+        for r in (rs.get("rows") or []):
+            c6 = ""
+            for cell in r[:4]:
+                m = re.findall(r"[0-9]{6}", str(cell))
+                if m:
+                    c6 = m[0]
+                    break
+            if c6:
+                out.setdefault(c6, str(r[ri]) if ri < len(r) else "")
+        return out
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 def tplan_section():
     fs = sorted(glob.glob(os.path.join(TPLAN_DIR, "*.json")))
     if not fs:
@@ -231,7 +254,13 @@ def tplan_section():
             doc = json.load(f)
     except (OSError, ValueError):
         return {"title": "⏱ 持仓做T计划（结构化）", "header": [], "rows": []}
-    header = ["名称", "代码", "账户", "昨收", "低吸", "高抛", "振幅%", "仓位建议"]
+    # 2026-11-09 用户口径：此表只列 PC 精选（apk 精选/main 账户不混入）；风险级并入做T计划。
+    try:
+        import _account_labels as _al
+    except ImportError:
+        import importlib
+        _al = importlib.import_module("smalltools._account_labels")
+    header = ["名称", "代码", "账户", "昨收", "低吸", "高抛", "振幅%", "仓位建议", "风险级"]
     # 2026-11-08：修「做T计划名称列显示 6 位代码」——data/t_plans 某些生成批次不带
     # name 字段，原来直接 `or str(secid)[-6:]` 把代码当名称。先用实仓 _holdings.json 补名称。
     name_map = {}
@@ -245,26 +274,33 @@ def tplan_section():
                     name_map[c6] = nm
     except (OSError, ValueError):
         pass
+    risk_map = _risk_level_map()
     rows = []
     for secid, p in (doc.get("plans") or {}).items():
         if not isinstance(p, dict) or p.get("error"):
             continue
+        acc = _al.of_code(str(secid)[-6:])
+        if acc == "main":
+            continue                      # 2026-11-09 用户口径：apk 精选持仓不进做T计划表
         buy = p.get("buy_tiers") or []
         sell = p.get("sell_tiers") or []
         adv = p.get("pos_advice") or {}
+        c6 = str(secid)[-6:]
         rows.append([
-            str(p.get("name") or "").strip() or name_map.get(str(secid)[-6:], "") or str(secid)[-6:],
-            str(secid)[-6:],
+            str(p.get("name") or "").strip() or name_map.get(c6, "") or c6,
+            c6,
             _account_label(secid),
             str(p.get("base") or ""),
             "/".join(str(x) for x in buy[:3]),
             "/".join(str(x) for x in sell[:3]),
             ("%.2f" % float(p["amp_pct"])) if p.get("amp_pct") is not None else "",
             str(adv.get("action_cn") or "") if isinstance(adv, dict) else "",
+            risk_map.get(c6, "—"),
         ])
-    return {"title": "⏱ 持仓做T计划（结构化） %s" % str(doc.get("date") or ""),
+    return {"title": "⏱ 持仓做T计划（结构化 · 仅PC精选） %s" % str(doc.get("date") or ""),
             "header": header, "rows": rows,
-            "note": "源：data/t_plans 最新文件；账户分类与 PC 做T文本推送一致。"}
+            "note": "源：data/t_plans 最新文件；只列 PC 精选等 PC 账户（apk 精选/main 不在此表）；"
+                    "风险级由复盘包 holdings 表合并（2026-11-09 用户需求）。"}
 
 
 def accounts_section():
@@ -328,13 +364,11 @@ def build(skip_picks=False):
     不再重复跑一次账本版 19 列主表，避免一次发布算两遍 `_useful_cols.project()`。
     """
     empty_picks = {"title": "", "header": [], "rows": [], "note": ""}
+    # 2026-11-09 用户口径（重大精简）：推送表只保留 ①当日选股主表 ②持仓做T计划（仅PC精选+风险级）。
+    # 账户分类 / 持仓监控 / 综合日报 / 风险扫描 4 段全部下线（风险级已并入做T计划）。
     items = {
         "picks": empty_picks if skip_picks else pick_section(),
         "tplan": tplan_section(),
-        "accounts": accounts_section(),
-        "monitor": monitor_section(),
-        "daily": daily_section(),
-        "risk": risk_section(),
     }
     # 2026-11-07：08:30 轻量段写进任意一次 build，避免盘中即时刷新把它覆盖掉。
     try:
@@ -361,9 +395,9 @@ def build(skip_picks=False):
     }
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=2)
-    print("已生成 %s（选股 %d 行 / 做T %d 行 / 账户 %d 行）" % (
+    print("已生成 %s（选股 %d 行 / 做T %d 行）" % (
         os.path.relpath(OUT, ROOT), len(items["picks"]["rows"]),
-        len(items["tplan"]["rows"]), len(items["accounts"]["rows"])))
+        len(items["tplan"]["rows"])))
     return doc
 
 

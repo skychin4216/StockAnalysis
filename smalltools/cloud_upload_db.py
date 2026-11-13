@@ -66,7 +66,8 @@ def main():
         sys.exit(1)
 
     body = open(path, "rb").read()
-    key = cfg.get("db_key") or "stockanalysis/db/kline_store.db"
+    # 2026-11-08：与 APK cfg.dbKey / cos_utils 默认值保持一致，否则手机端 404。
+    key = cfg.get("db_key") or "stockanalysis/db/market_data.db"
     key = key.lstrip("/")
     headers = {"content-type": "application/octet-stream"}
     status, _, resp = request(

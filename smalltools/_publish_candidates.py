@@ -737,12 +737,112 @@ def _load_dag_screen(asof):
     return dag.get("result") or {}
 
 
-def apply_fund_gate(groups, trend, industry, periods=("短线", "中线", "长线")):
+# ── 冷门板块降权（2026-11-09 用户需求 #1，11-09 晚按用户反馈改软模式）────────
+# 初版是「短线硬剔除」，用户反馈：①房地产倒可以做做短线（有政策题材脉冲）→ 移出名单；
+# ②水电/银行有的短线挺有弹性（但确实偏中长线）→ 不硬删，改**短线降权**；
+# ③中长线满足条件要保留 → 本闸门只作用于短线（中线/长线/埋伏/高息不动）。
+# 名单 data/selection_cold_sectors.json 可编辑：mode=soft(默认,ratio×COLD_PENALTY)/veto(剔除)/off。
+COLD_SECTOR_FILE = os.path.join(ROOT, "data", "selection_cold_sectors.json")
+COLD_SECTORS_DEFAULT = [
+    "银行", "保险", "电力", "公用事业", "高速公路", "港口", "航运港口",
+    "水务", "燃气", "水泥", "钢铁", "基建", "工程设计", "铁路公路",
+]
+COLD_PENALTY = 0.55          # soft 模式：短线 ratio × 该系数（排名后移但保留）
+COLD_IND_CACHE = os.path.join(ROOT, "data", "_records", "_industry_em.json")
+
+
+def _em_industry_map(secids):
+    """{sh600048: 房地产开发}：优先本地映射（AutoQuant/data CSV 的东财行业，bare6 键），
+    缺的用东财 f127 行业字段补（按日缓存）。行业抓不到的票保留（宁可不删不误删）。"""
+    import urllib.request
+    import datetime as _dt
+    ind = {}
+    try:
+        from _industry_map import build_industry
+        ind.update(build_industry())          # bare6 → 行业名
+    except Exception:  # noqa: BLE001
+        pass
+    today = _dt.date.today().isoformat()
+    try:
+        j = json.load(open(COLD_IND_CACHE, encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        j = {}
+    if j.get("date") != today:
+        j = {"date": today, "map": {}}
+    m = j.get("map") or {}
+    ind.update({k: v for k, v in m.items() if v})
+    need = [s for s in secids if s[2:] not in ind and s not in m]
+    for sid in need:
+        try:
+            mkt = "1" if sid.startswith("sh") else "0"
+            url = ("https://push2.eastmoney.com/api/qt/stock/get?secid=%s.%s"
+                   "&fields=f127&invt=2&fltt=2" % (mkt, sid[2:]))
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=6) as r:
+                d = json.loads(r.read().decode("utf-8"))
+            v = (d.get("data") or {}).get("f127")
+            if v:
+                m[sid] = str(v)
+        except Exception:  # noqa: BLE001
+            pass
+    j["map"] = m
+    try:
+        os.makedirs(os.path.dirname(COLD_IND_CACHE), exist_ok=True)
+        json.dump(j, open(COLD_IND_CACHE, "w", encoding="utf-8"), ensure_ascii=False)
+    except Exception:  # noqa: BLE001
+        pass
+    return ind
+
+
+def apply_cold_sector_gate(groups, periods=("短线",)):
+    """冷门板块闸门：短线订单对防御行业降权（soft，默认）或剔除（veto）。返回 (新groups, note)。"""
+    try:
+        cfg = json.load(open(COLD_SECTOR_FILE, encoding="utf-8"))
+        cold = cfg.get("sectors") or COLD_SECTORS_DEFAULT
+        mode = str(cfg.get("mode") or os.environ.get("COLD_GATE", "soft")).strip().lower()
+    except Exception:  # noqa: BLE001
+        cold = COLD_SECTORS_DEFAULT
+        mode = str(os.environ.get("COLD_GATE", "soft")).strip().lower()
+    if mode in ("off", "0", "false", "no"):
+        return groups, None
+    sids = sorted({it.get("secid") for k in periods for it in (groups.get(k) or []) if it.get("secid")})
+    if not sids:
+        return groups, None
+    ind = _em_industry_map(sids)
+    out = dict(groups)
+    hit = []       # (名称(行业), 是否被剔除)
+    for k in periods:
+        lst = []
+        for it in (groups.get(k) or []):
+            sid = it.get("secid")
+            ind_name = ind.get(sid) or ind.get(sid[2:]) or ""
+            if ind_name and any(c in str(ind_name) for c in cold):
+                hit.append("%s(%s)" % (it.get("name") or sid, ind_name))
+                if mode == "veto":
+                    continue
+                try:                       # soft：ratio 降权，保留在订单里但排名后移
+                    it = dict(it)
+                    it["ratio"] = round(max(0.0, min(1.0, float(it.get("ratio") or 0) * COLD_PENALTY)), 4)
+                except Exception:  # noqa: BLE001
+                    pass
+            lst.append(it)
+        out[k] = lst
+    if not hit:
+        return groups, None
+    verb = "剔除" if mode == "veto" else "降权×%.2f" % COLD_PENALTY
+    return out, "短线%s %d 只防御板块：%s" % (
+        verb, len(hit), "、".join(hit[:8]) + ("…" if len(hit) > 8 else ""))
+
+
+def apply_fund_gate(groups, trend, industry, cache=None,
+                    periods=("短线", "中线", "长线")):
     """基本面闸门接入生产（2026-10-25）：剔小票 / 龙头加权 / 利润正增加权，阈值按大盘 regime 动态。
 
     - 开关 FUND_GUARD=on(默认) / report(只统计不改动) / off
-    - 阈值来自 _fund_guard.regime_params(trend)：弱市 min_cap 抬到 120 亿、利润下滑罚更重；
+    - 阈值来自 _fund_guard.regime_params(trend, shrink)：弱市 min_cap 抬到 120 亿、利润下滑罚更重；
       牛市降到 60 亿、罚更轻（依据见 _fund_guard.FUND_GUARD_REGIME 注释）
+    - 2026-11-12 用户口径：大盘缩量（上证当日量/前5日均量 < 0.95）时切「低市值优先」档
+      —— min_cap 降到 30 亿、关闭大市值龙头加权、市值分位最低 35% 加 small_cap_boost。
     - **抓不到市值/利润时整体跳过**（不误删候选）；未知市值的单票保留
     返回 (新 groups, note 字符串或 None)。
     """
@@ -753,7 +853,8 @@ def apply_fund_gate(groups, trend, industry, periods=("短线", "中线", "长�
         import _fund_guard as fg
     except Exception as e:  # noqa: BLE001
         return groups, "基本面闸门不可用：%s" % e
-    p = fg.regime_params(trend)
+    vol_ratio, shrink = fg.volume_shrink(cache)
+    p = fg.regime_params(trend, shrink=shrink)
     sids = sorted({it.get("secid") for k in periods for it in (groups.get(k) or [])
                    if it.get("secid")})
     if not sids:
@@ -774,11 +875,14 @@ def apply_fund_gate(groups, trend, industry, periods=("短线", "中线", "长�
     keep, stats = fg.apply_fund_guards(box, cap, prof, industry,
                                        min_cap=p["min_cap"],
                                        cap_boost=p["cap_boost"],
-                                       profit_boost=p["profit_boost"])
-    note = ("regime=%s min_cap=%.0f亿 leader+%.2f profit+%.2f → 剔小票 %d / 龙头加权 %d / "
-            "利润正增 %d / 利润下滑 %d / 保留 %d"
-            % (trend, p["min_cap"], p["cap_boost"], p["profit_boost"],
+                                       profit_boost=p["profit_boost"],
+                                       small_cap_boost=p["small_cap_boost"])
+    note = ("regime=%s 量比=%s%s min_cap=%.0f亿 leader+%.2f smallcap+%.2f profit+%.2f "
+            "→ 剔小票 %d / 龙头加权 %d / 低市值加权 %d / 利润正增 %d / 利润下滑 %d / 保留 %d"
+            % (trend, vol_ratio, "(缩量)" if shrink else "", p["min_cap"],
+               p["cap_boost"], p["small_cap_boost"], p["profit_boost"],
                stats.get("dropped_cap", 0), stats.get("leader_boost", 0),
+               stats.get("small_cap_boost", 0),
                stats.get("profit_up", 0), stats.get("profit_down", 0),
                stats.get("kept", 0)))
     if mode == "report":
@@ -991,13 +1095,33 @@ def build_candidates(cache, industry, ctx=None):
         print("[候选] ⚠️ XML DAG 仍不可用，三周期候选为空（检查 usecase_screen.py / 行情库）")
 
     # ③ 基本面闸门（2026-10-25 接入生产，动态 regime 阈值）：剔小票 / 龙头加权 / 利润正增加权。
+    #    2026-11-12：传 cache 让闸门自己判大盘缩量 → 切「低市值优先」档。
     #    必须在 prepared 之前执行，让三周期与并集同步生效；抓不到市值时自动跳过。
     try:
-        groups, _fg_note = apply_fund_gate(groups, trend, industry)
+        groups, _fg_note = apply_fund_gate(groups, trend, industry, cache)
         if _fg_note:
             print("[基本面闸门] %s" % _fg_note)
     except Exception as _e:  # noqa: BLE001
         print("[基本面闸门] 跳过：%s" % _e)
+
+    # ③a 缩量低市值 + 超跌反包涨停信号源（2026-11-12 用户口径：资金缩量优先低市值）
+    #    正常量能整组不启用；开关 SHRINK_SMALLCAP=on(默认)/report/off。
+    try:
+        from _shrink_smallcap import merge_into as _shrink_merge
+        groups, _sk_note = _shrink_merge(groups, cache)
+        if _sk_note:
+            print("[缩量低市值] %s" % _sk_note)
+    except Exception as _e:  # noqa: BLE001
+        print("[缩量低市值] 跳过：%s" % _e)
+
+    # ③b 冷门板块排除（2026-11-09 用户需求 #1）：短线订单剔除房地产/银行/公用事业等无题材防御板块
+    #    （保利发展 11-06 被选入短线：纯技术多头分，但板块无题材、PE 高 → 占坑不涨）
+    try:
+        groups, _cs_note = apply_cold_sector_gate(groups)
+        if _cs_note:
+            print("[冷门板块闸门] %s" % _cs_note)
+    except Exception as _e:  # noqa: BLE001
+        print("[冷门板块闸门] 跳过：%s" % _e)
 
     # prepared：三周期订单并集，按 ratio 取前 PREPARED_SIZE
     prepared = []
@@ -1085,6 +1209,20 @@ def build_candidates(cache, industry, ctx=None):
         data = apply_auction_direct(data, cache)
     except Exception as _e:  # noqa: BLE001
         print("[auction_direct] 跳过：%s" % _e)
+    # 2026-11-10：首板三闸「二次启动」信号源（手册 §58.4/§58.5）
+    #   开关 FIRST_LIMIT_GATE=report(默认，只记录命中不改池) / on(并入短线建仓) / off。
+    #   T-1 两闸 = gap∈[6,20]交易日 + 滚动60日连板率<10%；9:25 溢价闸只在竞价窗口生效。
+    try:
+        from _first_limit_gate import apply_first_limit
+        data = apply_first_limit(data, cache)
+        _fl = data.get("first_limit_gate") or {}
+        print("[first_limit_gate] mode=%s 冷期=%s(%.1f%% n=%s) 命中=%s 并入=%s%s"
+              % (_fl.get("mode"), _fl.get("cold"),
+                 round((_fl.get("thermo_rate") or 0) * 100, 1), _fl.get("thermo_n"),
+                 _fl.get("final_hits"), _fl.get("added", 0),
+                 ("（" + str(_fl.get("skipped")) + "）") if _fl.get("skipped") else ""))
+    except Exception as _e:  # noqa: BLE001
+        print("[first_limit_gate] 跳过：%s" % _e)
     return data
 
 
@@ -1319,16 +1457,16 @@ def _cos_put_json(cfg, key, obj):
     return ok
 
 
-def upload_candidates(data, candidates_key=None):
+def upload_candidates(data=None, candidates_key=None):
+    """2026-11-09 用户需求⑥：独立 candidates.json 通道已下线（APK 端下载/对话框/消费全部删除，
+    PC 主算候选统一走 push_latest.json）。本函数仅保留板块资金流时序上传（原副作用）。"""
     cfg = cos_utils.load_cloud_config()
     if not cos_utils.configured(cfg):
         print("跳过上传：cloud_sync 未配置（bucket/secret_id/secret_key）")
         return False
-    key = candidates_key or os.environ.get("COS_CANDIDATES_KEY") or DEFAULT_CANDIDATES_KEY
-    ok = _cos_put_json(cfg, key, data)
     # 2026-09-27 顺带固化「板块资金流」时序：与候选同步上传，APK cloud_sync 一并拉取
     upload_sector_flow(cfg)
-    return ok
+    return True
 
 
 def upload_sector_flow(cfg=None):
@@ -4456,6 +4594,8 @@ def send_wechat_round(data, ctx, cfg, old_secids=None, pos_advice=True,
     - 实仓段内嵌本轮消息（2026-09-06）：与上轮建议指纹相同仅一行概要「无新操作」，
       有变化(verdict/建议内容变化)才展开逐笔详情——每轮评估但不刷屏。
     """
+    # relay_force 只给中继通道用，不能透传 round_pages（它没有 **kwargs）
+    force_relay = bool(kw.pop("relay_force", False))
     # 2026-09-08：候选表默认渲染成图片推送（微信文本表非等宽 → 错乱），文本给占位提示。
     if table_img_dir is None:
         table_img_dir = TABLE_IMG_DIR
@@ -4495,7 +4635,64 @@ def send_wechat_round(data, ctx, cfg, old_secids=None, pos_advice=True,
         _push_etf_scan_quant(cfg, log=print)
     except Exception as e:  # noqa: BLE001
         print("ETF扫描→量化精选 失败（不阻塞）:", e)
+    # 2026-11-11：远程「命令 → 选股」此前 PC 只回 ACK，APK 收不到结构化候选。
+    # 整轮推送后把本轮主线候选以 kind="candidates" 写进 PC→APK 中继箱。
+    try:
+        _push_main_candidates(data, cfg, force=force_relay, log=print)
+    except Exception as e:  # noqa: BLE001
+        print("主候选→APK 中继失败（不阻塞）:", e)
     return ok
+
+
+def _push_main_candidates(data, cfg, force=False, log=print):
+    """本轮主线候选 → APK「量化精选/股票」Tab（kind="candidates"）。
+
+    2026-11-11 修复：远程 select.run 只跑 `--once` + 普通微信推送，
+    APK 的 `RemoteControlPanel.consumePush` 只认 method/kind=candidates 的
+    `params.payload.list`，所以一直「点了选股、手机没反应」。
+    这里直接吃 `data["groups"]` 的结构化对象（不解析中文正文），与
+    `_push_etf_scan_quant` 同一条中继通道。
+    """
+    groups = data.get("groups") or {}
+    seen, items = set(), []
+    for period, rows in groups.items():
+        if not isinstance(rows, list):
+            continue
+        for it in rows:
+            if not isinstance(it, dict):
+                continue
+            sid = str(it.get("secid") or "")
+            code = sid[-6:] if len(sid) >= 6 else str(it.get("code") or "")
+            if len(code) != 6 or not code.isdigit() or code in seen:
+                continue
+            seen.add(code)
+            items.append({
+                "code": code,
+                "secid": sid or secid_of(code),
+                "name": str(it.get("name") or code),
+                "period": str(period or ""),
+                "price": it.get("price") or it.get("close") or "",
+                "pct": it.get("pct") or it.get("chg") or "",
+                "reason": str(it.get("reason") or it.get("signal")
+                              or it.get("flash") or period or ""),
+            })
+    if not items:
+        log("主候选→APK：本轮 0 只，跳过中继")
+        return False
+    payload = {"list": items, "asof": str(data.get("asof") or ""),
+               "source": "pc_main", "n": len(items)}
+    title = "⭐ 本轮主候选（%d只 · %s）" % (len(items), data.get("asof") or "")
+    content = "\n".join("%s(%s) %s" % (i["name"], i["code"], i["period"])
+                        for i in items[:20])
+    try:
+        n = push_channel.relay_push(title, content, cfg or load_notify_cfg(),
+                                    kind="candidates", payload=payload, force=force)
+    except Exception as e:  # noqa: BLE001
+        log("主候选→APK 中继异常: %s" % e)
+        return False
+    if n:
+        log("✓ 主候选 %d 只已推 APK（candidates, delivered=%d）" % (len(items), n))
+    return bool(n)
 
 
 def _push_etf_scan_quant(cfg, log=print):
@@ -4534,7 +4731,10 @@ def _push_etf_scan_quant(cfg, log=print):
     return bool(ok)
 
 
-def run_once(dry=False, candidates_key=None, timed_push=False, use_ctx=True, pos_advice=True):
+def run_once(dry=False, candidates_key=None, timed_push=False, use_ctx=True,
+            pos_advice=True, force_push=False):
+    """force_push=True = 用户主动触发（远程「命令→选股」/ `--once`）：
+    绕过守护节拍指纹去重，整轮微信推送 + 中继候选都强制发出。"""
     cache = load_cache()
     industry = build_industry()
     ctx = build_context() if use_ctx else None
@@ -4602,9 +4802,11 @@ def run_once(dry=False, candidates_key=None, timed_push=False, use_ctx=True, pos
         sig = _cand_sig(data)
         rhythm = _load_rhythm()
         seg = "am" if current_session() == "am" else "pm"
-        if rhythm.get("cand_sig") != sig or rhythm.get("push_seg") != seg:
+        # 2026-11-11：force_push（远程 select.run / --once）不受「与上轮相同就跳过」限制，
+        # 否则用户主动点「选股」时因候选没变化，整轮推送连中继 candidate 都被吞掉。
+        if force_push or rhythm.get("cand_sig") != sig or rhythm.get("push_seg") != seg:
             send_wechat_round(data, ctx, cfg, old_secids=old_secids, pos_advice=pos_advice,
-                              cache=cache)
+                              cache=cache, relay_force=force_push)
             rhythm["cand_sig"] = sig
             rhythm["push_seg"] = seg
             rhythm["last_full_push_at"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -4637,7 +4839,8 @@ def run_once(dry=False, candidates_key=None, timed_push=False, use_ctx=True, pos
     else:
         # 盘中新信号：仅在新买点出现时推送
         send_wechat(data, old_secids, cfg)
-    # 2026-10-22：COS 上传限频（每 5 分钟选股不必每次写 COS；APK「PC候选」Tab 容忍 15 分钟刷新）
+    # 2026-11-09 用户需求⑥：独立 candidates.json 上传已下线（APK 通道全删）。
+    # 每轮资金流时序仍随节流上传（原 upload_candidates 副作用保留）。
     _upload_candidates_throttled(data, candidates_key)
     # 2026-11-07：每轮推送后立即刷新 push_latest.json，供 APK 写入「持仓 → pc 精选」。
     _push_latest_now()
@@ -4646,13 +4849,13 @@ def run_once(dry=False, candidates_key=None, timed_push=False, use_ctx=True, pos
     return 0
 
 
-# 2026-10-22：COS 上传限频（每 5 分钟选股不必每次写 COS；APK「PC候选」Tab 容忍 15 分钟刷新）
+# 2026-10-22：COS 上传限频（原候选上传用；现仅承载板块资金流时序上传）
 _UPLOAD_LAST_TS = [0.0]
 _UPLOAD_LAST_SIG = [None]
 
 
-def _upload_candidates_throttled(data, candidates_key):
-    """候选指纹变化或距上次上传 ≥15 分钟才写 COS，降低 APK 远程推送频率。"""
+def _upload_candidates_throttled(data, candidates_key=None):
+    """候选指纹变化或距上次上传 ≥15 分钟才上传一次（现只做 upload_candidates 的资金流副作用）。"""
     sig = _cand_sig(data)
     now_ts = time.time()
     if _UPLOAD_LAST_TS[0] > 0 and (now_ts - _UPLOAD_LAST_TS[0]) < 900 \
@@ -5948,11 +6151,24 @@ def _t_unwind_round(log, dry=False, tag="选股轮随推", with_t=True):
     unwind_lines, unwind_by = [], {}
     try:
         import json as _j, _unwind as UW
+        try:
+            import _hold_age as HA
+        except ImportError:
+            HA = None
         _hp = os.path.join(os.path.dirname(HERE), "data", "_holdings.json")
         hold = _j.load(open(_hp, encoding="utf-8")) if os.path.exists(_hp) else []
         for h in hold:
+            # 2026-11-11：今天刚买的票不进「做T/解套」段的解套行
+            if HA is not None:
+                _a0 = float(h.get("avg_buy_price") or h.get("avg") or 0)
+                _p0 = float(h.get("last_price") or h.get("price") or 0)
+                _pnl0 = ((_p0 / _a0 - 1) * 100.0) if _a0 > 0 and _p0 > 0 else None
+                _ok, _gw, _age = HA.unwind_eligible(h, _pnl0)
+                if not _ok:
+                    continue
             try:
-                r = UW.analyze(h.get("code"), float(h.get("avg_buy_price") or 0),
+                # ⚠ _holdings.json 实际字段是 avg / qty，旧代码只读 avg_buy_price → 成本恒为 0
+                r = UW.analyze(h.get("code"), float(h.get("avg_buy_price") or h.get("avg") or 0),
                                float(h.get("quantity") or h.get("qty") or 0))
             except Exception:  # noqa: BLE001
                 continue
@@ -6666,7 +6882,43 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
             else:
                 log("午间盘中总结失败，2 分钟后重试")
                 _interruptible_sleep(120, stop_check)
+            # 2026-11-12 用户需求：午间收盘也统计一次高息（仅刷新命中名单，不写精选/跟踪快照）
+            if rhythm_need_flag("dw_lunch"):
+                _dw_ok = False
+                try:
+                    import _dividend_watch as _dw
+                    _dwout = _dw.run_daily(upload_file=not dry, update_selection=False, log=log)
+                    log("✓ 午间高息扫描完成 %d 只（via %s%s）"
+                        % (len((_dwout.get("res") or {}).get("rows") or []), _dwout.get("via"),
+                           "，已上传 COS" if _dwout.get("uploaded") else "，上传跳过"))
+                    _dw_ok = True
+                except Exception as _e5:  # noqa: BLE001
+                    log("午间高息扫描失败（不阻塞）：%s %s" % (type(_e5).__name__, _e5))
+                if _dw_ok:
+                    try:
+                        import subprocess as _sp
+                        _sp.Popen([sys.executable, "-u", os.path.join(HERE, "_stats_workbench.py"), "--upload"],
+                                  cwd=HERE, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
+                        log("✓ 午间工作台统计重生成已后台启动")
+                    except Exception as _e6:  # noqa: BLE001
+                        log("午间工作台统计启动失败（不阻塞）：%s %s" % (type(_e6).__name__, _e6))
+                    rhythm_mark_flag("dw_lunch")
             continue
+        # 2026-11-12：收盘自我反思 agent（15:20 复盘之后跑一次，不阻塞、不 continue 以免跳过收盘复盘）
+        # 用户口径：不要按钮，自动调用 + 落盘 + 推送到通知。
+        if 15 * 60 + 15 <= hm <= 15 * 60 + 45 and rhythm_need_flag("eod_reflect"):
+            try:
+                import _eod_reflect as _er
+                rep, _llm = _er.reflect(log=log)
+                log("✓ 收盘自我反思完成（写 data/_records/_eod_reflect_%s.md，llm=%s）" % (_er._today(), _llm))
+                try:
+                    import _push_text_cli as P
+                    P.push_text_cli(rep[:1500], title="收盘自我反思 %s" % _er._today())
+                except Exception as _e8:  # noqa: BLE001
+                    log("收盘自我反思推送失败（不阻塞）：%s %s" % (type(_e8).__name__, _e8))
+            except Exception as _e7:  # noqa: BLE001
+                log("收盘自我反思失败（不阻塞）：%s %s" % (type(_e7).__name__, _e7))
+            rhythm_mark_flag("eod_reflect")
         if hm >= 15 * 60:
             if rhythm_need_flag("tail"):
                 if run_tail_kline(log=log, stop_check=stop_check):
@@ -6731,21 +6983,18 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                                 log("✓ 次日做T范围已生成 %d 只 → data/t_plans/" % len(_tout))
                         except Exception as e:  # noqa: BLE001
                             log("做T计划生成失败（不阻塞）：%s %s" % (type(e).__name__, e))
-                        # 2026-10-31：抄底全宇宙缓存（714 只）收盘重算 + 上传 COS
-                        #   原来只有 schtasks(Interactive only，未登录不跑) -> 缓存曾停在 10-24；
-                        #   改由守护收盘刷新，APK「远程 -> 下载 -> 抄底宇宙」拿到当天数据。
+                        # 2026-11-08：板块资金流强度 / 板块位置映射收盘重算 + 上传 COS。
+                        #   原来只有手工 `--upload` 才推，守护/定时任务都不带该参数，
+                        #   COS 上根本没有对象 → APK「远程 → 下载」两个包必然 404。
                         try:
-                            import _dip_universe_cache as _duc
-                            _dp = _duc.refresh(upload=not dry,
-                                               log=lambda _s: log("  抄底宇宙 " + str(_s)))
-                            if _dp.get("error"):
-                                log("抄底宇宙缓存跳过：" + str(_dp["error"]))
-                            elif _dp.get("dry"):
-                                log("抄底宇宙缓存（dry，不落盘）")
-                            else:
-                                log("✓ 抄底宇宙缓存已刷新 " + str(_dp.get("total") or 0) + " 只 -> dip_universe_cache.json")
-                        except Exception as _ed:  # noqa: BLE001
-                            log("抄底宇宙缓存刷新失败（不阻塞）：" + str(_ed))
+                            import _sector_flow_strength as _sfs
+                            _sst = _sfs.build()
+                            _sfs.export_map(_sst)
+                            if not dry:
+                                _sfs.upload()
+                            log("板块资金流强度/板块位置映射已刷新" + ("（dry 未上传）" if dry else "并上传"))
+                        except Exception as _es:  # noqa: BLE001
+                            log("板块资金流刷新失败（不阻塞）：" + str(_es))
                         # 2026-10-07：收盘复盘必推次日做T计划（T-1）
                         # PC 实现见 smalltools/_t_trade_usecase.py（与 APK 同一份 t_trade_pipeline.xml）
                         # 2026-10-31：改推「持仓做T计划（次日区间）」排版（用户指定 2026-10-07 02:05 格式），
@@ -6805,6 +7054,23 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                                    "，已上传 COS" if _dwout.get("uploaded") else "，上传跳过"))
                         except Exception as _e4:  # noqa: BLE001
                             log("高股息扫描失败（不阻塞）：%s %s" % (type(_e4).__name__, _e4))
+                        # 2026-11-09 用户需求：① 高息精选跟踪（run_daily 内已做）+ ② 雷达 TOP10 每日快照
+                        try:
+                            import _ambush_rank as _ar
+                            _ar.record_history(log=log)
+                        except Exception as _e4:  # noqa: BLE001
+                            log("雷达快照失败（不阻塞）：%s %s" % (type(_e4).__name__, _e4))
+                        # ③ 重生成工作台统计（APK 统计页读 COS 的 workbench_stats.json）
+                        #    失败/慢不阻塞复盘推送，后台子进程方式跑。
+                        if not dry:
+                            try:
+                                import subprocess as _sp
+                                _sp.Popen([sys.executable, "-u", os.path.join(HERE, "_stats_workbench.py"),
+                                           "--upload"],
+                                          cwd=HERE, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
+                                log("✓ 工作台统计重生成已后台启动（含高息精选跟踪 + 雷达 TOP10 走势）")
+                            except Exception as _e4:  # noqa: BLE001
+                                log("工作台统计重生成启动失败（不阻塞）：%s %s" % (type(_e4).__name__, _e4))
 
                     else:
                         # 2026-09-24 修复：复盘推送失败加次数上限，避免非交易时段无限重试刷屏
@@ -6915,7 +7181,8 @@ def main():
         print("⚠ --timed 与 --no-push 同时给出：以 --no-push 为准（不推送）")
         timed = False
     return run_once(dry=args.dry, candidates_key=args.key, timed_push=timed,
-                    use_ctx=not args.no_ctx, pos_advice=not args.no_pos)
+                    use_ctx=not args.no_ctx, pos_advice=not args.no_pos,
+                    force_push=args.once and timed)
 
 
 if __name__ == "__main__":

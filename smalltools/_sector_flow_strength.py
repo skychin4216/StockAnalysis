@@ -739,6 +739,8 @@ def main():
     ap.add_argument("--sector", help="逗号分隔，只看指定板块")
     ap.add_argument("--export", action="store_true", help="导出个股级板块位置映射")
     ap.add_argument("--upload", action="store_true", help="导出并上传 COS（APK 拉取）")
+    ap.add_argument("--no-upload", action="store_true",
+                    help="只本地出报表，不推 COS（2026-11-08 起默认自动上传）")
     ap.add_argument("--members", action="store_true",
                     help="抓板块成分（覆盖率≈全市场；--limit 调试时默认不抓）")
     a = ap.parse_args()
@@ -748,9 +750,14 @@ def main():
     # 一律用本地 hist 重算（秒级），避免读到过期快照
     st = build()
     report(st, top=a.top, sectors=a.sector)
-    if a.export or a.upload:
+    # 2026-11-08 用户口径：远程「板块资金流强度」一直下载失败，根因是守护/定时任务
+    # 跑本脚本时都不带 --upload，COS 上根本没有对象（APK 拿到 404）。
+    # 改为正常收盘跑就自动导出 + 上传；--report（只读本地）/ --no-upload 仍不联网。
+    # 未配置 COS 时 upload() 内部会打印「COS 未配置，跳过上传」，不影响本地报表。
+    auto_upload = (not a.no_upload) and (not a.report)
+    if a.export or a.upload or auto_upload:
         export_map(st)
-    if a.upload:
+    if a.upload or auto_upload:
         upload()
 
 

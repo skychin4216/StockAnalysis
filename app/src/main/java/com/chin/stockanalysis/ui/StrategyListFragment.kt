@@ -260,10 +260,11 @@ class StrategyListFragment : Fragment() {
         resetBtn = Button(requireContext()).apply { text = "重置"; textSize = 11f; setTextColor(Color.WHITE); setBackgroundColor(Color.parseColor("#EF6C00")); setPadding(dp(4),dp(0),dp(4),dp(0)); setMinWidth(0); setMinimumWidth(0); visibility = View.GONE; layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(20)).apply { marginStart = 2 }; setOnClickListener { resetToRecent() } }; hotSectorRow.addView(resetBtn)
         // 主板开关
         val mainBoardSwitch = Switch(requireContext()).apply {
-            text = "主板"; textSize = 10f; isChecked = true; setPadding(dp(2),0,0,0); setMinWidth(0); setMinimumWidth(0)
+            text = "主板"; textSize = 10f; setPadding(dp(2),0,0,0); setMinWidth(0); setMinimumWidth(0)
             setTextColor(Color.parseColor("#999999")); layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(20)).apply { marginStart = 2 }
             tag = "mainBoardSwitch"
         }; hotSectorRow.addView(mainBoardSwitch)
+        com.chin.stockanalysis.strategy.trade.QuantWorkbenchState.bindMainBoardSwitch(mainBoardSwitch)
         header.addView(hotSectorRow)
         layout.addView(header)
 
@@ -555,7 +556,7 @@ class StrategyListFragment : Fragment() {
         // 合并股票池：热门 + 用户关注 + 回弹
         val allSectorCodes = sectorStockCodes + userFocusCodes + bounceCodes
 
-        val onlyMainBoard = (view?.findViewWithTag<Switch>("mainBoardSwitch")?.isChecked == true)
+        val onlyMainBoard = com.chin.stockanalysis.strategy.trade.QuantWorkbenchState.mainBoardOnly
         val feed = com.chin.stockanalysis.strategy.data.StrategyDataFeed(requireContext())
         val allStocks = feed.convertSnapshots(effectiveSnapshots, com.chin.stockanalysis.strategy.data.StrategyDataFeed.DataFeedConfig(onlyMainBoard = onlyMainBoard))
         val stockList = if (allSectorCodes.isEmpty()) allStocks else allStocks.filter { it.code in allSectorCodes }

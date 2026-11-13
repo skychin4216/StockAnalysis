@@ -34,7 +34,8 @@ import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
  * 2026-11-08 用户口径：雷达页只保留「🖥 PC 推送精选（统一 19 列）」这一处 PC 展示，
  * 其余 PC 兜底 / PC 包回落全部删除；四路输入缓存仍是本机聚合所需的数据源。
  *
- * 二级页签：埋伏TOP10 | 抄底 | ETF | 高息 | 因子 | 指标（子页复用已有 Fragment）
+ * 二级页签：雷达top10 | 抄底 | ETF | 高息 | 因子（子页复用已有 Fragment）
+ * 2026-11-08 用户口径：「指标」移到「技术扫描」下（TrendChartTabFragment 第三个子页）。
  */
 class AmbushFragment : Fragment() {
 
@@ -42,7 +43,7 @@ class AmbushFragment : Fragment() {
     private lateinit var host: FrameLayout
     // 2026-11-08 用户需求：删掉「📡 雷达图标」那一格，文案简化为「雷达top10」；
     // 同时这一行页签与工作台顶部一级导航（选股/持仓/回测…）统一为：等分屏宽、高度 dp(32)、textSize=10f。
-    private val tabs = listOf("雷达top10", "抄底", "ETF", "高息", "因子", "指标")
+    private val tabs = listOf("雷达top10", "抄底", "ETF", "高息", "因子")
     private var current = -1
     private var tabViews: List<TextView> = emptyList()
 
@@ -86,7 +87,9 @@ class AmbushFragment : Fragment() {
         buildTabs()
         // 2026-11-05：宿主 View 重建后要恢复到用户原来那一路（原来固定 select(0)，
         // 会把正在看「抄底/ETF/高息/因子」的用户硬拽回 TOP10）。
-        select(if (current < 0) 0 else current)
+        // 2026-11-08：指标页移出后 tabs 由 6 变 5，旧 current=5 要夹到最后一页，
+        // 否则重建时会落进 else 分支且没有任何 tab 高亮。
+        select(if (current < 0) 0 else current.coerceAtMost(tabs.size - 1))
         return root
     }
 
@@ -150,8 +153,7 @@ class AmbushFragment : Fragment() {
             1 -> DipPageFragment()
             2 -> EtfHoldingsFragment()
             3 -> DividendWatchFragment()
-            4 -> FactorInsightFragment()
-            else -> TechIndicatorQuantFragment()
+            else -> FactorInsightFragment()   // 4 = 因子；「指标」已移到技术扫描
         }
         // commitNow：必须在本帧内把子页 View 挂进 host，否则 ViewPager2 本轮 layout 拿不到子页，
         // 会出现「顶栏画了、内容区全黑」的中间态（2026-11-05）。
@@ -212,7 +214,6 @@ class AmbushFragment : Fragment() {
             holdSelected = holdOnly,
             onHold = { holdOnly = true; reloadTop() },
             onAmbush = { holdOnly = false; reloadTop() },
-            onRefresh = { refreshRadar() },
             onSearchText = { q -> searchQuery = q; reloadTop() },
             onPos120 = { reloadTop() }
         )
@@ -235,7 +236,7 @@ class AmbushFragment : Fragment() {
 
         loadTop5(statusTv!!, inner)
         installSelfHeal()
-        return rootScroll
+        return QuantUiKit.swipeWrap(requireContext(), rootScroll, onRefresh = { refreshRadar() })
     }
 
     /** 表体横滑容器（表头与数据行同宽，一起左右拖动）——ETF 页同款。 */
@@ -320,10 +321,20 @@ class AmbushFragment : Fragment() {
                 val r = rows.optJSONArray(i) ?: continue
                 val vals = (0 until r.length()).map { r.optString(it) }
                 val fixed = List(cols.size) { j -> vals.getOrElse(j) { "—" } }
+                val ci = cols.indexOf("代码")
+                val ni = cols.indexOf("名称")
                 table.addView(
                     QuantUiKit.row(
                         ctx, QuantUiKit.DARK, fixed, widths,
-                        aligns = aligns, padV = 5
+                        aligns = aligns, padV = 5,
+                        onClick = {
+                            // 2026-11-13 用户口径：PC 推送主表逐行点击跳股票详情页
+                            val code = if (ci >= 0) fixed[ci] else ""
+                            val name = if (ni >= 0) fixed[ni] else ""
+                            if (code.isNotBlank() && code != "—")
+                                com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
+                                    this@AmbushFragment, code, name)
+                        }
                     )
                 )
             }
@@ -366,7 +377,9 @@ class AmbushFragment : Fragment() {
     private lateinit var rootScroll: ScrollView
     private lateinit var inner: LinearLayout
     /** 雷达默认显示全部候选（含创业板/科创板）；与 ETF 页不同，雷达要覆盖所有埋伏候选。 */
-    private var onlyMain = false
+    private var onlyMain: Boolean
+        get() = QuantWorkbenchState.mainBoardOnly
+        set(v) { QuantWorkbenchState.mainBoardOnly = v }
     /** 2026-11-08：与 ETF 页口径对齐的两个展示过滤（只影响展示，不改打分/聚合口径）。 */
     private var holdOnly = false                  // 📊持仓成分（只看实仓票）
     private var searchQuery = ""                  // 🔍搜索（代码/名称包含匹配）
@@ -404,11 +417,13 @@ class AmbushFragment : Fragment() {
                 emptyList()
             }
             if (!isAdded) return@launch
-            // 2026-11-08 用户定稿：第一行不再放日期（dateTv 已删）
-            body.removeAllViews()
+            // 2026-11-12：**不要在异步结果前清空内容区**。旧写法在这里 removeAllViews，
+            // 后面还有 suspend 的 applyFilters（内部又切 IO 查实仓），中间出现一帧空白
+            // → 用户报「点刷新中间闪一下」。旧表一直留到 renderRows 构造完新表后整体替换。
             lastRows = rows
             if (rows.isEmpty()) {
                 status.text = "本机暂无候选：先点「刷新」用本机日线重算一次\n" + inputsAgeText()
+                renderRows(body, emptyList())
                 return@launch
             }
             val shown = applyFilters(rows)
@@ -444,7 +459,7 @@ class AmbushFragment : Fragment() {
         }
         if (searchQuery.isNotBlank()) {
             val q = searchQuery.trim()
-            list = list.filter { it.code.contains(q, true) || it.name.contains(q, true) }
+            list = com.chin.stockanalysis.util.StockSearch.rank(q, list) { listOf(it.code, it.name) }
         }
         // 2026-11-08：🧭板块位置（开启时按 分×系数 降序稳定重排，一票不删）
         list = BoardPosGate.order(requireContext(), list, { it.code }, { it.score })
@@ -514,7 +529,19 @@ class AmbushFragment : Fragment() {
      */
     private fun renderRows(body: LinearLayout, rows: List<AmbushRank.Row>) {
         val ctx = requireContext()
+        // 2026-11-12：整张表先在**离屏容器**构造完，再一次性替换内容区。
+        // 旧写法清空后逐行 add，与前面的异步挂起点叠加，出现「表消失→表出现」的空白帧。
+        val offscreen = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        renderInto(offscreen, rows)
         body.removeAllViews()
+        body.addView(offscreen, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+    }
+
+    /** 表格内容（只往给定容器 add，不要 removeAllViews）。 */
+    private fun renderInto(body: LinearLayout, rows: List<AmbushRank.Row>) {
+        val ctx = requireContext()
         if (rows.isEmpty()) {
             body.addView(TextView(ctx).apply {
                 text = "（当前过滤条件下 0 只）"; textSize = 10.5f
@@ -548,20 +575,25 @@ class AmbushFragment : Fragment() {
                 if (r.reason.isNotBlank()) append(r.reason)
                 if (isBlank()) append("—")
             }
-            tbl.addView(
-                radarRow(
-                    ctx,
-                    "%d.%s%s".format(i + 1, r.name, tag),
-                    r.code,
-                    if (r.price > 0) "%.2f".format(r.price) else "—",
-                    "%.0f".format(r.score),
-                    if (r.trendBonus > 0) "+%.0f %s".format(r.trendBonus, r.trendLabel) else "—",
-                    r.zone.ifBlank { "—" },
-                    why,
-                    header = false,
-                    score = r.score
-                )
+            val rr = radarRow(
+                ctx,
+                "%d.%s%s".format(i + 1, r.name, tag),
+                r.code,
+                if (r.price > 0) "%.2f".format(r.price) else "—",
+                "%.0f".format(r.score),
+                if (r.trendBonus > 0) "+%.0f %s".format(r.trendBonus, r.trendLabel) else "—",
+                r.zone.ifBlank { "—" },
+                why,
+                header = false,
+                score = r.score
             )
+            // 2026-11-13 用户口径：雷达 TOP10 逐行点击跳股票详情页
+            rr.isClickable = true
+            rr.setOnClickListener {
+                com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
+                    this@AmbushFragment, r.code, r.name, price = r.price)
+            }
+            tbl.addView(rr)
         }
         card.addView(hscroll(tbl))
         body.addView(card, LinearLayout.LayoutParams(

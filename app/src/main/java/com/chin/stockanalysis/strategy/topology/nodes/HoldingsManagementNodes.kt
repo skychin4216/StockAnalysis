@@ -175,7 +175,13 @@ class HmAddSignalNode : PipelineNode<Any?, Any?> {
         val hs = (context.stageOutputs["hm_holdings"] as? List<HmHolding>) ?: return emptyMap<String, Any>()
         val msgs = mutableListOf<String>()
         for (h in hs) {
-            if (h.avg > 0 && h.currentPrice > 0 && h.currentPrice >= h.avg * 0.97 && h.period != "短线") {
+            // 2026-11-12：旧判据只看「现价贴近成本 + 非短线」，与 HmHoldingCheckNode 的
+            // 破净/亏损/高估值判据完全不交叉 → 同一只票在一条通知里既「⚠️ 亏损/破净」
+            // 又「💡 加仓候选」，方向自相矛盾。基本面风险票一律不出加仓建议。
+            val fundamentalRisky = (h.pb > 0 && h.pb < 1.0) || h.pe <= 0 || h.pe > 50
+            if (h.avg > 0 && h.currentPrice > 0 && h.currentPrice >= h.avg * 0.97 &&
+                h.period != "短线" && !fundamentalRisky
+            ) {
                 msgs.add("💡 加仓候选：%s(%s) 现价%.2f 处成本附近（%s），可分批加仓摊薄"
                     .format(h.name, h.code, h.currentPrice, h.period))
             }
@@ -298,12 +304,27 @@ class HmPublishNode : PipelineNode<Any?, Any?> {
             "hm_sector_msgs", "hm_mainforce_msgs", "hm_fedhike_msgs",
             "hm_regime_msgs", "hm_export_msgs", "hm_clear_msgs"
         )
-        val msgs = keys.flatMap { (context.stageOutputs[it] as? List<*>) ?: emptyList() }
+        val all = keys.flatMap { (context.stageOutputs[it] as? List<*>) ?: emptyList() }
             .map { it.toString() }
+        // 2026-11-12：出口再做一次按票裁决，防止后续新增闸绕过源头检查。
+        // 同一只票有风险提示（破净/亏损/高估值/减仓/解套/板块承压）时，抑制它的加仓建议。
+        val codeRe = Regex("\\(([a-zA-Z]{2}\\d{6}|\\d{6})\\)")
+        fun codeOf(s: String): String = codeRe.find(s)?.groupValues?.getOrNull(1).orEmpty()
+        val risky = all.filter {
+            it.startsWith("⚠️") || it.startsWith("🔻") ||
+                it.startsWith("🪢") || it.startsWith("📉")
+        }.map { codeOf(it) }.filter { it.isNotBlank() }.toSet()
+        var suppressed = 0
+        val msgs = all.filterNot {
+            if (it.startsWith("💡") && codeOf(it) in risky) {
+                suppressed++
+                true
+            } else false
+        }
         if (msgs.isEmpty()) return mapOf("monitor_msgs" to 0)
-        val header = if ((context.stageOutputs["hm_clear_msgs"] as? List<*>)?.isNotEmpty() == true) {
+        val header = (if ((context.stageOutputs["hm_clear_msgs"] as? List<*>)?.isNotEmpty() == true) {
             "【短线10日清仓闸】已执行\n"
-        } else ""
+        } else "") + (if (suppressed > 0) "【同票风险优先】已抑制 $suppressed 条加仓建议\n" else "")
         val body = header + msgs.joinToString("\n")
         try {
             TradeNotifier.send(context.androidContext, "持仓/板块监控", body, "hm_monitor", TradeNotifier.KIND_SIGNAL)

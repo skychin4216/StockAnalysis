@@ -20,7 +20,7 @@ import androidx.lifecycle.lifecycleScope
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.data.DividendScanner
 import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
-import com.chin.stockanalysis.util.FuzzySearch
+import com.chin.stockanalysis.util.StockSearch
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -67,16 +67,29 @@ class DividendWatchFragment : Fragment() {
     private var docSource = "apk"
     /** 自动扫描只触发一次，防止空数据 → 扫描 → 仍空 → 再扫描 的死循环。 */
     private var autoScanTried = false
-    private var onlyMain = true
+    private var onlyMain: Boolean
+        get() = QuantWorkbenchState.mainBoardOnly
+        set(v) { QuantWorkbenchState.mainBoardOnly = v }
     private var mode = 1                  // 0=持仓成分 1=可埋伏 2=精选（-1=分红操盘卡片）
     private var holdPlanShown = false
     private var searchActive = false
     private var searchQuery = ""
+    // 2026-11-09 用户需求：点表头排序（首点=降序 → 再点=升序 → 三点=取消）；排序时平铺不分组
+    private var sortIdx = -1
+    private var sortAsc = false
+    /** 列索引 → JSON 键（排序键）。 */
+    private val sortKeys = arrayOf(
+        "grade", "name", "code", "sector", "price", "div_yield", "pos60", "dist52w", "grade_score",
+        "state_score", "suggest_amount", "tt_hint", "div_yield", "div_years", "debt",
+        "dist52w_adj", "ocf", "payout", "dist52w_adj", "high52_adj"
+    )
+    /** 数值列（按数字比，其余按字符串比）。 */
+    private val numericSortCols = setOf(4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16, 17, 18, 19)
     private var holdingsCodes: Set<String> = emptySet()
 
     /** 2026-11-07：新增严苛标准列（股息率≥4% / 连续分红≥5年 / 负债≤65% / 距52周高≤-15% / 经营现金流为正 / 派息率 30~70%）。 */
     private val cols = listOf(
-        "级", "名称", "代码", "板块", "现价", "股息率", "pos60", "距高①", "得分", "状态",
+        "级", "名称", "代码", "板块", "现价", "股息率", "pos60", "距高①", "综合分", "状态",
         "建议买入", "做T提示",
         "息≥4%", "年≥5", "债%", "距≤-15", "现流+", "派息%",
         "叠距高②", "叠高/低②"
@@ -113,8 +126,9 @@ class DividendWatchFragment : Fragment() {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             )
         )
+        // 2026-11-09 用户需求③：高息页下拉刷新（本机扫描）
         root.addView(
-            rootScroll,
+            com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.swipeWrap(ctx, rootScroll) { scanLocal() },
             ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
             )
@@ -131,7 +145,6 @@ class DividendWatchFragment : Fragment() {
             holdSelected = mode == 0,
             onHold = { selectMode(0) },
             onAmbush = { selectMode(1) },
-            onRefresh = { scanLocal() },
             onSearchText = { q ->
                 searchQuery = q
                 searchActive = q.isNotEmpty()
@@ -139,7 +152,7 @@ class DividendWatchFragment : Fragment() {
             },
             searchHint = "代码/名称/拼音/板块 · 输入即筛选",
             actions = listOf(
-                "精选" to { selectMode(2) },
+                "精选" to { if (mode == 2) selectMode(1) else selectMode(2) },
                 "分红操作" to { showHoldPlan() }
             ),
             onPos120 = { renderContent() }
@@ -323,22 +336,31 @@ class DividendWatchFragment : Fragment() {
         if (mode == 0 && holdingsCodes.isNotEmpty())
             all.retainAll { holdingsCodes.contains(bare(it.optString("code"))) }
         val list = if (searchActive && searchQuery.isNotBlank()) {
-            FuzzySearch.rank(searchQuery, all) {
+            StockSearch.rank(searchQuery, all) {
                 listOf(it.optString("code"), it.optString("name"), it.optString("sector"))
             }.toMutableList()
         } else {
             all.toMutableList()
         }
-        // 2026-11-08：板块位置开启时，排序键 = 股息率 **+** 板块位置加减分。
-        // 本页分数是股息率（量纲 0~10%），而加减分是 0~100 分制 → 按 0.5 折算
-        // （低位 +4 / 中位 −2 / 高位 −6），相当于把半步档位的股息率差距抹平；一票不删。
-        if (com.chin.stockanalysis.strategy.gate.BoardPosGate.on(requireContext())) {
-            list.sortWith(compareByDescending {
-                it.optDouble("div_yield", 0.0) + 0.5 * com.chin.stockanalysis.strategy.gate.BoardPosGate
-                    .bonusOf(requireContext(), it.optString("code"))
-            })
+        // 2026-11-11 用户需求⑥：默认按综合分 grade_score 降序（派息概率+股息率+距低位+
+        // 距高位+板块前景）。state 只是状态标签，不参与排序。旧数据无综合分时回落 score。
+        // 板块位置开启时仍作为小幅加减分叠加（0.5 折算，一票不删）。
+        fun gs(o: org.json.JSONObject): Double =
+            if (o.isNull("grade_score")) o.optDouble("score", 0.0)
+            else o.optDouble("grade_score", 0.0)
+        if (sortIdx < 0) {
+            if (com.chin.stockanalysis.strategy.gate.BoardPosGate.on(requireContext())) {
+                list.sortWith(compareByDescending<org.json.JSONObject> {
+                    gs(it) + 0.5 * com.chin.stockanalysis.strategy.gate.BoardPosGate
+                        .bonusOf(requireContext(), it.optString("code"))
+                }.thenByDescending { it.optDouble("div_yield", 0.0) })
+            } else {
+                list.sortWith(compareByDescending<org.json.JSONObject> { gs(it) }
+                    .thenByDescending { it.optDouble("div_yield", 0.0) })
+            }
         } else {
-            list.sortWith(compareByDescending { it.optDouble("div_yield", 0.0) })
+            // 2026-11-09 用户需求：点表头排序（首次点=降序，再点=升序，第三次=取消），排序时平铺不分组
+            sortList(list)
         }
 
         val gen = obj.optString("generated_at")
@@ -372,7 +394,8 @@ class DividendWatchFragment : Fragment() {
                 else -> ""
             }
         ) + com.chin.stockanalysis.strategy.gate.BoardPosGate.statusHint(requireContext())
-            .let { if (it.isNotBlank()) "\n" + it else "" }
+            .let { if (it.isNotBlank()) "\n" + it else "" } +
+            (if (sortIdx >= 0) " ｜ 排序:${cols[sortIdx]} ${if (sortAsc) "↑" else "↓"}（再点切升序/取消）" else "")
 
         if (list.isEmpty()) {
             tableHost.addView(
@@ -403,26 +426,18 @@ class DividendWatchFragment : Fragment() {
             )
             var table = QuantUiKit.table(requireContext(), p, cols, widths, tableHost)
             for (o in list) table.addView(addRow(o))
+            attachHeaderSort(table)
+        } else if (sortIdx >= 0) {
+            // 排序模式：平铺单表，不打断分组
+            val table = QuantUiKit.table(requireContext(), p, cols, widths, tableHost)
+            for (o in list) table.addView(addRow(o))
+            attachHeaderSort(table)
         } else {
-            // 可埋伏 / 持仓成分：≥5% 高息段在上，2%~5% 参考段在下，分隔行隔开
-            var table = QuantUiKit.table(requireContext(), p, cols, widths, tableHost)
-            var curGroup = -1
-            for (o in list) {
-                val g = if (o.optDouble("div_yield", 0.0) >= HIGH_YIELD_LINE) 0 else 1
-                if (g != curGroup) {
-                    if (g == 1) {
-                        tableHost.addView(
-                            dividerRow(
-                                "✂ 高息线 %.1f%% ｜ 下方 %.1f%%~%.1f%% 仅参考（%.1f%% ≈ 银行定存利率）"
-                                    .format(HIGH_YIELD_LINE, LOW_YIELD_LINE, HIGH_YIELD_LINE, LOW_YIELD_LINE)
-                            )
-                        )
-                        table = QuantUiKit.table(requireContext(), p, cols, widths, tableHost)
-                    }
-                    curGroup = g
-                }
-                table.addView(addRow(o))
-            }
+            // 2026-11-11：默认已按综合分降序，高息线上下会交错；再按股息率分段会来回
+            // 插分隔行 → 改为平铺单表。想看高息线分段可点「股息率」表头排序。
+            val table = QuantUiKit.table(requireContext(), p, cols, widths, tableHost)
+            for (o in list) table.addView(addRow(o))
+            attachHeaderSort(table)
         }
 
         tableHost.addView(
@@ -438,6 +453,39 @@ class DividendWatchFragment : Fragment() {
                 textSize = 10f, colorHex = p.tip
             )
         )
+    }
+
+    /** 2026-11-09：表头点按排序。首点=降序，再点=升序，第三点=取消（恢复默认股息率排序）。 */
+    private fun attachHeaderSort(table: android.widget.TableLayout) {
+        val head = table.getChildAt(0) as? android.widget.TableRow ?: return
+        for (i in 0 until head.childCount) {
+            val cell = head.getChildAt(i)
+            cell.setOnClickListener {
+                if (sortIdx != i) { sortIdx = i; sortAsc = false }
+                else if (!sortAsc) sortAsc = true
+                else sortIdx = -1
+                renderContent()
+            }
+        }
+    }
+
+    private fun gradeRank(g: String): Int = when (g) {
+        "S" -> 3; "A" -> 2; "B" -> 1; else -> 0
+    }
+
+    private fun sortList(list: MutableList<JSONObject>) {
+        if (sortIdx < 0 || sortIdx >= sortKeys.size) return
+        val key = sortKeys[sortIdx]
+        val cmp: Comparator<JSONObject> = when (sortIdx) {
+            0 -> compareBy { gradeRank(it.optString("grade")) }
+            in numericSortCols -> compareBy {
+                val d = it.optDouble(key, Double.NaN)
+                if (d.isNaN() || it.isNull(key)) -Double.MAX_VALUE else d
+            }
+            else -> compareBy { it.optString(key) }
+        }
+        val sorted = if (sortAsc) list.sortedWith(cmp) else list.sortedWith(cmp.reversed())
+        list.clear(); list.addAll(sorted)
     }
 
     /** 单行：18 基础+严苛列 + 2 叠加指数列（②）。 */
@@ -466,7 +514,8 @@ class DividendWatchFragment : Fragment() {
             fmt("%.2f%%", divY),
             if (posV.isNaN()) "—" else fmt("%.2f", posV),
             if (distRaw.isNaN()) "—" else fmt("%.0f%%", distRaw * 100),
-            fmt("%.1f", o.optDouble("score", Double.NaN)),
+            fmt("%.1f", if (o.isNull("grade_score")) o.optDouble("score", Double.NaN)
+                        else o.optDouble("grade_score", Double.NaN)),
             o.optString("state"),
             fmt("%.0f", o.optDouble("suggest_amount", Double.NaN)),
             o.optString("tt_hint"),
@@ -479,7 +528,7 @@ class DividendWatchFragment : Fragment() {
             if (distAdj.isNaN()) "—" else fmt("%.0f%%", distAdj * 100),
             if (highAdj.isNaN() || lowAdj.isNaN()) "—" else "%.2f/%.2f".format(highAdj, lowAdj)
         )
-        return QuantUiKit.row(
+        val tr = QuantUiKit.row(
             requireContext(), p, vals, widths,
             aligns = intArrayOf(
                 Gravity.CENTER, Gravity.START, Gravity.START, Gravity.CENTER,
@@ -516,6 +565,13 @@ class DividendWatchFragment : Fragment() {
                 }
             }
         )
+        // 2026-11-13 用户口径：高息逐行点击跳股票详情页
+        tr.isClickable = true
+        tr.setOnClickListener {
+            com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
+                this@DividendWatchFragment, o.optString("code"), o.optString("name"))
+        }
+        return tr
     }
 
     // ── 🧧 分红操盘（2026-10-28：APK 本机自算，不再依赖 PC 上传/COS 下载）──

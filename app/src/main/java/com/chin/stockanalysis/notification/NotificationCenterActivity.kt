@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.chin.stockanalysis.stock.database.StockDatabase
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -69,7 +70,20 @@ class NotificationCenterActivity : AppCompatActivity() {
                     .clearBefore(System.currentTimeMillis() - KEEP_DAYS * 24 * 3600 * 1000L)
             }
         }
-        reload()
+        // 实时刷新：监听 notif_record 变化，新通知到到达即出现在列表（用户 2026-11-12：需实时验证）。
+        // 已打开的详情随数据保持最新；其条目被清掉时自动退回列表。
+        lifecycleScope.launch {
+            runCatching {
+                dao().recentFlow(200).collect { list ->
+                    items.clear(); items.addAll(list); adapter.notifyDataSetChanged()
+                    emptyView.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+                    if (detailContainer.visibility == View.VISIBLE && currentId > 0) {
+                        val e = items.firstOrNull { it.id == currentId }
+                        if (e != null) showDetail(e) else { currentId = -1L; showListMode(); showDetail(null) }
+                    }
+                }
+            }
+        }
     }
 
     // ═══════════════════════════
@@ -94,14 +108,15 @@ class NotificationCenterActivity : AppCompatActivity() {
             addView(TextView(this@NotificationCenterActivity).apply {
                 text = "全部已读"; setTextColor(Color.WHITE); textSize = 13f; gravity = Gravity.CENTER
                 setPadding(dp(10), 0, dp(10), 0)
-                setOnClickListener { lifecycleScope.launch { withContext(Dispatchers.IO) { dao().markAllRead() }; reload() } }
+                setOnClickListener { lifecycleScope.launch(Dispatchers.IO) { dao().markAllRead() } }
             })
             addView(TextView(this@NotificationCenterActivity).apply {
                 text = "清空"; setTextColor(Color.WHITE); textSize = 13f; gravity = Gravity.CENTER
                 setPadding(dp(10), 0, dp(4), 0)
                 setOnClickListener {
+                    currentId = -1L
                     lifecycleScope.launch(Dispatchers.IO) { dao().clearAll() }
-                    items.clear(); adapter.notifyDataSetChanged(); showListMode(); showDetail(null)
+                    showListMode(); showDetail(null)
                 }
             })
         })

@@ -139,7 +139,11 @@ class TradeGateway(object):
 
     def __init__(self, dry_run=True, log_path=ORDER_LOG):
         env_live = (os.environ.get("TRADE_LIVE") or "").strip() in ("1", "true", "yes")
-        self.dry_run = bool(dry_run) and not env_live
+        # 2026-11-11 安全修复（fail-closed）：必须「调用方显式 dry_run=False」
+        # **且**「TRADE_LIVE=1」同时满足才允许真实报单。
+        # 旧实现 `dry_run and not env_live` 会让环境变量**反向解除**默认 dry_run：
+        # 守护里任何没显式传参的 build() 都会因 TRADE_LIVE=1 静默变成真单。
+        self.dry_run = (not env_live) or bool(dry_run)
         self.log_path = log_path
 
     # ── 子类需实现 ────────────────────────────────────────
@@ -294,12 +298,28 @@ class QmtGateway(TradeGateway):
         from xtquant import xtconstant                       # noqa: PLC0415
         if self._trader is None:
             self.connect()
-        code = ("%s.%s" % (order.symbol[2:], order.symbol[:2].upper())
-                if order.symbol[:2] in ("sh", "sz") else order.symbol)
+        # 2026-11-11：统一走证券类型单一事实源（支持裸码 / ETF / 可转债 / 北交所）
+        try:
+            import sys as _sys
+            if ROOT not in _sys.path:
+                _sys.path.insert(0, ROOT)
+            from core.trading.instrument import normalize, round_qty
+            ins = normalize(order.symbol)
+            if not ins.tradable:
+                raise ValueError("证券类型不可交易: %s (%s)" % (ins.xt, ins.kind))
+            code = ins.xt
+            vol = round_qty(order.symbol, order.qty,
+                            selling=(order.side == "sell"))
+            if vol <= 0:
+                raise ValueError("数量不足最小单位 %d（%s）" % (ins.lot, ins.kind))
+        except ImportError:
+            code = ("%s.%s" % (order.symbol[2:], order.symbol[:2].upper())
+                    if order.symbol[:2] in ("sh", "sz") else order.symbol)
+            vol = order.qty
         typ = xtconstant.STOCK_BUY if order.side == "buy" else xtconstant.STOCK_SELL
         ptype = (xtconstant.FIX_PRICE if order.order_type == "limit"
                  else xtconstant.LATEST_PRICE)
-        oid = self._trader.order_stock(self._acc, code, typ, order.qty, ptype,
+        oid = self._trader.order_stock(self._acc, code, typ, vol, ptype,
                                        order.price or 0, "stockanalysis", order.reason or "")
         return {"ok": bool(oid and oid > 0), "order_id": oid}
 

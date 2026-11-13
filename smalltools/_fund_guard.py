@@ -16,6 +16,7 @@
 import os
 import json
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _sector_quote import quotes as _quotes          # noqa: E402
@@ -30,13 +31,31 @@ LEADER_TOPN = 10            # 行业内总市值前 N = 龙头（用户说前5/�
 CAP_BOOST = 0.06            # 龙头命中率软加权（与 sentiment_boost 同量级）
 PROFIT_BOOST = 0.06         # 利润正增长软加权；利润下滑等幅惩罚
 
+# ── 2026-11-12 用户口径：资金缩量时优先低市值 ──
+#   背景：11-11 上证当日量/前5日均量 = 0.873（缩量），当日「超跌反包涨停」的
+#   剑桥科技(sh603083, 452亿) 与 东山精密(sz002384, 1791亿) 都没进选股主表。
+#   旧闸「剔 <100亿小票 + 行业内大市值龙头加权」在缩量环境方向相反：
+#   缩量 = 增量资金不足，拉大市值票需要的资金更多 → 应优先低市值、不再因「非龙头」降权。
+#   ⚠ 这是 regime 条件分支，**不推翻** _fund_gate_backtest 的「质量/赔率」结论：
+#   正常量能下仍走 min_cap 100/120 + 龙头加权；只有 shrink=True 才切档。
+SHRINK_VOL_RATIO = 0.95        # 上证当日量 / 前5日均量 < 0.95 = 缩量
+SHRINK_MIN_CAP_YI = 30.0       # 缩量档只剔微盘（流动性/退市风险），不再 100/120 亿
+SHRINK_SMALL_CAP_BOOST = 0.08  # 市值分位最低 35% 的命中率加权
+SHRINK_SMALL_CAP_PCT = 0.35    # 低市值分位线
+
 
 def load_market_cap_map(secids, force=False):
-    """{secid: 总市值(亿)}；腾讯批量行情，按日缓存。缺失返回空字典对应键。"""
+    """{secid: 总市值(亿)}；腾讯批量行情，6 小时缓存。缺失返回空字典对应键。
+
+    2026-11-12 修：原「只要文件存在就无限期复用」会拿旧市值做闸门与排序 —— 实测
+    `_fund_cap.json` 里东山精密 3427 亿（实时 1791 亿）、剑桥科技 769 亿（实时 452 亿），
+    直接让「缩量低市值优先」排错序。现加 TTL，过期即重抓并回写。
+    """
     cap = {}
     if not force and os.path.exists(CAP_CACHE):
         try:
-            cap = json.load(open(CAP_CACHE, encoding="utf-8"))
+            if time.time() - os.path.getmtime(CAP_CACHE) < 6 * 3600:
+                cap = json.load(open(CAP_CACHE, encoding="utf-8"))
         except Exception:
             cap = {}
     need = [s for s in secids if s not in cap]
@@ -96,18 +115,43 @@ FUND_GUARD_REGIME = {
 }
 
 
-def regime_params(trend, **over):
-    """按大盘 regime 返回 {min_cap, cap_boost, profit_boost}。
+def volume_shrink(cache):
+    """→ (ratio, is_shrink)。与 `_publish_candidates.score_pool.market_vol_ratio` 同口径：
+    上证当日量 / 前 5 日均量；数据不足返回 (None, False)（不确定就不切档，避免误判）。
+    """
+    sn = ((cache or {}).get("sh000001") or {}).get("snaps") or []
+    if len(sn) < 6:
+        return None, False
+    try:
+        v5 = sum(float(s.get("volume") or 0) for s in sn[-6:-1]) / 5.0
+        cur = float(sn[-1].get("volume") or 0)
+    except (TypeError, ValueError):
+        return None, False
+    if v5 <= 0:
+        return None, False
+    r = cur / v5
+    return round(r, 4), r < SHRINK_VOL_RATIO
+
+
+def regime_params(trend, shrink=False, **over):
+    """按大盘 regime 返回 {min_cap, cap_boost, profit_boost, small_cap_boost}。
 
     trend: BULLISH / OSCILLATION / BEARISH / NO_DATA（来自 market_state_trend）。
-    over：调用方显式覆盖（None 忽略）；环境变量 FUND_GUARD_MIN_CAP / _CAP_BOOST / _PROFIT_BOOST 最高优先。
+    shrink: 大盘缩量（volume_shrink）→ 切「低市值优先」档：min_cap 降到 30 亿、
+        关闭大市值龙头加权、对市值分位最低 35% 加 small_cap_boost。
+    over：调用方显式覆盖（None 忽略）；环境变量 FUND_GUARD_MIN_CAP / _CAP_BOOST /
+        _PROFIT_BOOST / _SMALL_CAP_BOOST 最高优先。
     """
     p = dict(FUND_GUARD_REGIME.get(str(trend or "").upper())
              or FUND_GUARD_REGIME["OSCILLATION"])
+    p["small_cap_boost"] = SHRINK_SMALL_CAP_BOOST if shrink else 0.0
+    if shrink:
+        p["min_cap"] = SHRINK_MIN_CAP_YI
+        p["cap_boost"] = 0.0
     for k, v in (over or {}).items():
         if v is not None:
             p[k] = v
-    for k in ("min_cap", "cap_boost", "profit_boost"):
+    for k in ("min_cap", "cap_boost", "profit_boost", "small_cap_boost"):
         env = os.environ.get("FUND_GUARD_" + k.upper())
         if env not in (None, ""):
             try:
@@ -134,29 +178,37 @@ def leader_set(cap_map, industry, leader_topn=LEADER_TOPN):
 
 def apply_fund_guards(score, cap_map, profit_map, industry,
                      min_cap=MIN_MARKET_CAP_YI, leader_topn=LEADER_TOPN,
-                     cap_boost=CAP_BOOST, profit_boost=PROFIT_BOOST):
+                     cap_boost=CAP_BOOST, profit_boost=PROFIT_BOOST,
+                     small_cap_boost=0.0):
     """对 score_pool 的 {secid: {period, ratio, pass, total, ...}} 施加基本面闸门：
 
       - 已知总市值且 < min_cap → 剔除小票（未知市值保留，避免误删）
-      - 行业内总市值前 leader_topn → leader=True 且命中率 +cap_boost（优先龙头）
-      - 净利同比 > 0 → 命中率 +profit_boost（利润正增长优先）
-      - 净利同比 < 0 → 命中率 -profit_boost（利润下滑降权）
+      - 正常量能：行业内总市值前 leader_topn → +cap_boost（优先龙头）
+      - 缩量档（small_cap_boost>0）：关闭龙头加权，市值分位最低 35% → +small_cap_boost
+      - 净利同比 > 0 → +profit_boost；< 0 → -profit_boost
 
     返回 (新score字典, 统计dict)。ratio 上限 1.0 / 下限 0.0。
     """
-    leaders = leader_set(cap_map, industry, leader_topn)
+    leaders = leader_set(cap_map, industry, leader_topn) if cap_boost > 0 else set()
+    caps = sorted(c for c in cap_map.values() if c is not None and c > 0)
+    cap_cut = (caps[min(len(caps) - 1, int(len(caps) * SHRINK_SMALL_CAP_PCT))]
+               if caps else None)
     out, stats = {}, dict(dropped_cap=0, leader_boost=0,
-                          profit_up=0, profit_down=0, kept=0)
+                          profit_up=0, profit_down=0, small_cap_boost=0, kept=0)
     for sid, rec in score.items():
         cap = cap_map.get(sid)
         if cap is not None and cap < min_cap:
             stats["dropped_cap"] += 1
-            continue  # 剔除小票
+            continue  # 剔除微盘/小票（缩量档阈值已降到 30 亿）
         r = dict(rec)
         if sid in leaders:
             r["ratio"] = round(min(1.0, r.get("ratio", 0) + cap_boost), 2)
             r["leader"] = True
             stats["leader_boost"] += 1
+        if small_cap_boost > 0 and cap_cut is not None and cap is not None and cap <= cap_cut:
+            r["ratio"] = round(min(1.0, r.get("ratio", 0) + small_cap_boost), 2)
+            r["small_cap_pref"] = True
+            stats["small_cap_boost"] += 1
         sjltz = profit_map.get(sid)
         if sjltz is not None:
             if sjltz > 0:

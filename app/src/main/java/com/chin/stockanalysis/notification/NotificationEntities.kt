@@ -6,6 +6,7 @@ import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
 
 /**
  * ## 通知中心账本（2026-09-25 用户需求）
@@ -52,6 +53,9 @@ interface NotifDao {
 
     @Query("SELECT * FROM notif_record ORDER BY ts DESC LIMIT :limit")
     suspend fun recent(limit: Int = 200): List<NotifEntity>
+
+    @Query("SELECT * FROM notif_record ORDER BY ts DESC LIMIT :limit")
+    fun recentFlow(limit: Int = 200): Flow<List<NotifEntity>>
 
     @Query("SELECT * FROM notif_record WHERE kind = :kind ORDER BY ts DESC LIMIT :limit")
     suspend fun listByKind(kind: String, limit: Int = 50): List<NotifEntity>

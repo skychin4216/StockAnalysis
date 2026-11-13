@@ -90,7 +90,7 @@ class BuriedCompareFragment : Fragment() {
             if (!isAdded) return@launch
             body.removeAllViews()
             if (data.isEmpty()) {
-                statusTv.text = "本机无埋伏源数据：去「远程 → 📥 下载」拉取 ETF持仓 / 高息扫描 / 因子 / 抄底宇宙（信号低吸），或先刷新各源页面"
+                statusTv.text = "本机无埋伏源数据：去「远程 → 📥 下载」拉取 ETF持仓 / 高息扫描 / 因子 / ETF低吸，或先刷新各源页面"
                 return@launch
             }
             val parts = data.map { "${it.label} ${it.rows.size}" }

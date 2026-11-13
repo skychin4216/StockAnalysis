@@ -164,6 +164,28 @@ def pairs(rows):
 
 # ────────────────────────── XY 点状态图 ──────────────────────────
 
+def stat_all(with_apk=False):
+    """做T/反T 分开统计：正T(先买后卖, diff>0 盈) / 反T(先卖后买, 买回更低=盈)。"""
+    rows = load()
+    if with_apk:
+        rows = rows + apk_trades()
+    pr = [p for p in pairs(rows) if p[1] is not None and p[2] is not None]
+    t_n = t_w = rt_n = rt_w = 0
+    t_sum = rt_sum = 0.0
+    for b, s, d in pr:
+        side0 = (b.get("side") or "").upper()
+        if side0 in ("T_BUY", "BUY"):
+            profit = d; t_n += 1; t_sum += profit
+            if profit > 0: t_w += 1
+        elif side0 == "RT_SELL":
+            profit = -d; rt_n += 1; rt_sum += profit   # 反T：卖高买低 → diff 为负=盈利
+            if profit > 0: rt_w += 1
+    def _blk(n, w, sm):
+        return {"n": n, "win": w, "rate": round(w * 100.0 / n, 1) if n else 0.0,
+                "sum_pct": round(sm, 2), "avg_pct": round(sm / n, 2) if n else 0.0}
+    return {"正T": _blk(t_n, t_w, t_sum), "反T": _blk(rt_n, rt_w, rt_sum)}
+
+
 def plot(code, days=60, out=None, with_apk=False, show_plan=True):
     """画 XY 点状态图：X=交易日，Y=价格。
 
@@ -275,7 +297,7 @@ def plot(code, days=60, out=None, with_apk=False, show_plan=True):
 
 def main():
     ap = argparse.ArgumentParser(description="做T 买卖点台账 + XY 图")
-    ap.add_argument("cmd", choices=["record", "list", "plot", "pairs"])
+    ap.add_argument("cmd", choices=["record", "list", "plot", "pairs", "stat"])
     ap.add_argument("code", nargs="?", default="")
     ap.add_argument("side", nargs="?", default="")
     ap.add_argument("price", nargs="?", type=float, default=0.0)
@@ -326,6 +348,16 @@ def main():
     if args.cmd == "plot":
         p = plot(args.code, args.days, args.out or None, args.with_apk)
         print(p or "(无数据/无买卖点，未出图)")
+
+    if args.cmd == "stat":
+        out = stat_all(args.with_apk)
+        t, rt = out["正T"], out["反T"]
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+        print("\n正T: %d 轮 胜率 %.1f%% 累计盈亏 %+.2f%% 均值 %+.2f%%" %
+              (t["n"], t["rate"], t["sum_pct"], t["avg_pct"]))
+        print("反T: %d 轮 胜率 %.1f%% 累计盈亏 %+.2f%% 均值 %+.2f%%" %
+              (rt["n"], rt["rate"], rt["sum_pct"], rt["avg_pct"]))
+        return
 
 
 if __name__ == "__main__":

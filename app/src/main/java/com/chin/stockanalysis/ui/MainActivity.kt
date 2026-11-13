@@ -51,10 +51,10 @@ class MainActivity : AppCompatActivity() {
     // 因此「智能体」不进底栏，改为对话页「🧠 专家」旁的 🤖 按钮（AgentHostDialog 全屏弹窗）。
     private val tabFragments: List<Fragment> by lazy {
         listOf(
-            ChatTabFragment(),     // 0 - 对话
-            RemoteTabFragment(),   // 1 - 远程
-            StockTabFragment(),    // 2 - 股票
-            StrategyFragment(),    // 3 - 策略
+            StrategyFragment(),    // 0 - 工作台
+            StockTabFragment(),    // 1 - 股池
+            ChatTabFragment(),     // 2 - 对话
+            RemoteTabFragment(),   // 3 - 远程
             SettingsFragment()     // 4 - 我的
         )
     }
@@ -76,6 +76,8 @@ class MainActivity : AppCompatActivity() {
         // 加载三年 walk-forward 固化参数（assets/backtest_params.json），失败时静默降级到代码默认
         BacktestParamsLoader.load(applicationContext)
         setupSystemBars()
+        // 2026-11-12：大盘突发异动走系统通知；Android 13+ 首次进入补运行时通知权限申请。
+        com.chin.stockanalysis.service.MarketShockStore.requestNotificationPermissionIfNeeded(this)
         setupViewPager()
         setupBottomNavigation()
         // 处理启动时的分享意图
@@ -140,7 +142,7 @@ class MainActivity : AppCompatActivity() {
 
         // 切换到 AI 对话 Tab
         viewPager.postDelayed({
-            viewPager.setCurrentItem(0, false) // Chat tab
+            viewPager.setCurrentItem(2, false) // Chat tab
             bottomNav.selectedItemId = R.id.nav_chat
 
             viewPager.postDelayed({
@@ -377,21 +379,21 @@ class MainActivity : AppCompatActivity() {
         viewPager.adapter = MainTabAdapter(this, tabFragments)
         viewPager.isUserInputEnabled = true   // 允许左右滑动切换 Tab
         viewPager.offscreenPageLimit = tabFragments.size - 1
-        viewPager.setCurrentItem(0, false)   // 默认「对话」tab
+        viewPager.setCurrentItem(0, false)   // 默认「工作台」tab
     }
 
     private fun setupBottomNavigation() {
         bottomNav = binding.bottomNav
         // 服务端/布局已用 app:menu 注入菜单；Material 底栏**硬上限 5 项**，
         // 故菜单里不放「智能体」（它已移到对话页 🤖 按钮 → AgentHostDialog）
-        bottomNav.selectedItemId = R.id.nav_chat
+        bottomNav.selectedItemId = R.id.nav_strategy
 
         bottomNav.setOnItemSelectedListener { item ->
             val pageIndex = when (item.itemId) {
-                R.id.nav_chat     -> 0
-                R.id.nav_remote   -> 1
-                R.id.nav_stock    -> 2
-                R.id.nav_strategy -> 3
+                R.id.nav_strategy -> 0
+                R.id.nav_stock    -> 1
+                R.id.nav_chat     -> 2
+                R.id.nav_remote   -> 3
                 R.id.nav_mine     -> 4
                 else -> -1
             }
@@ -404,12 +406,12 @@ class MainActivity : AppCompatActivity() {
         viewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 val itemId = when (position) {
-                    0 -> R.id.nav_chat
-                    1 -> R.id.nav_remote
-                    2 -> R.id.nav_stock
-                    3 -> R.id.nav_strategy
+                    0 -> R.id.nav_strategy
+                    1 -> R.id.nav_stock
+                    2 -> R.id.nav_chat
+                    3 -> R.id.nav_remote
                     4 -> R.id.nav_mine
-                    else -> R.id.nav_chat
+                    else -> R.id.nav_strategy
                 }
                 if (bottomNav.selectedItemId != itemId) {
                     bottomNav.selectedItemId = itemId
@@ -419,12 +421,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun switchToStrategyTab() {
-        viewPager.setCurrentItem(4, false)     // 2026-09-26：插入「远程」tab 后索引整体 +1
+        viewPager.setCurrentItem(0, false)     // 工作台
         bottomNav.selectedItemId = R.id.nav_strategy
     }
 
     fun switchToStockTab() {
-        viewPager.setCurrentItem(3, false)     // 2026-09-26：插入「远程」tab 后索引 +1
+        viewPager.setCurrentItem(1, false)     // 股池
         bottomNav.selectedItemId = R.id.nav_stock
     }
 
@@ -449,7 +451,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun switchToChatAndSend(message: String) {
-        viewPager.setCurrentItem(0, false)
+        viewPager.setCurrentItem(2, false)
         bottomNav.selectedItemId = R.id.nav_chat
         viewPager.postDelayed({
             val chatFragment = supportFragmentManager.fragments

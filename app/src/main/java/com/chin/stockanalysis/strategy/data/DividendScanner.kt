@@ -43,7 +43,8 @@ import java.util.Locale
 object DividendScanner {
 
     private const val TAG = "DividendScanner"
-    private const val CACHE_NAME = "dividend_div_cache.json"
+    // 2026-11-09：分红窗口 1500→4500 天，旧缓存是 4 年截断数据，换文件名强制重拉
+    private const val CACHE_NAME = "dividend_div_cache_v2.json"
     private const val OUT_NAME = "dividend_local.json"
     private const val OUT_HIGH_DIV = "dividend_highdiv.json"
     private const val TTL_HOURS = 12
@@ -107,6 +108,52 @@ object DividendScanner {
     const val BANK_DEPOSIT_YIELD = 2.0
 
 private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
+
+// ── 2026-11-11 用户需求⑥：综合评分 grade_score（PC _dividend_watch.py 同式）──
+// 五要素 = 派息概率25 + 股息率25 + 距低位20 + 距高位15 + 板块前景15。
+// 旧 scoreRow 保留为基础分；评级、排序一律用 gradeScore。state 只作标签不参与排序。
+// ⚠ 改这张表或任一权重，必须同步 smalltools/_dividend_watch.py。
+private val SECTOR_OUTLOOK = mapOf(
+    "银行" to 7.0, "煤炭" to 7.5, "石油" to 7.5, "电力" to 7.0, "高速" to 6.5,
+    "港口" to 6.5, "铁路" to 6.5, "水务燃气" to 7.0, "通信运营" to 7.0,
+    "保险" to 6.0, "白酒" to 6.0, "消费" to 6.0, "化工资源" to 6.5,
+    "有色" to 6.0, "家电" to 6.0, "汽车零部件" to 5.5, "医药商业" to 5.0,
+    "出版传媒" to 5.0, "券商" to 4.5, "钢铁" to 4.0, "建材" to 3.5, "地产" to 3.0
+)
+
+private fun sectorOutlookOf(sector: String): Double {
+    for ((k, v) in SECTOR_OUTLOOK) if (k in sector) return v
+    return 5.0
+}
+
+private fun payoutProbOf(divYears: Int, payout: Double): Double {
+    var base = when {
+        divYears >= 5 -> 0.92
+        divYears >= 3 -> 0.82
+        divYears == 2 -> 0.68
+        divYears == 1 -> 0.50
+        else -> 0.35
+    }
+    if (payout > 0) {
+        when {
+            payout > 100 -> base -= 0.15
+            payout < 20 -> base -= 0.05
+            payout in 30.0..70.0 -> base += 0.05
+        }
+    }
+    return Math.round(base.coerceIn(0.05, 1.0) * 1000) / 1000.0
+}
+
+private fun gradeScoreOf(divYield: Double, pos: Double?, dist: Double?, divYears: Int,
+                         sector: String, payout: Double): Double {
+    val prob = payoutProbOf(divYears, payout) * 100.0
+    val yld = (divYield / 8.0).coerceAtMost(1.0).coerceAtLeast(0.0) * 100.0
+    val low = if (pos != null) (1.0 - pos.coerceIn(0.0, 1.0)) * 100.0 else 50.0
+    val high = if (dist != null) (kotlin.math.abs(dist) / 0.45).coerceAtMost(1.0) * 100.0 else 50.0
+    val outlook = sectorOutlookOf(sector) * 10.0
+    val s = 0.25 * prob + 0.25 * yld + 0.20 * low + 0.15 * high + 0.15 * outlook
+    return Math.round(s * 10) / 10.0
+}
 
     private fun sdf(): SimpleDateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA)
 
@@ -183,12 +230,16 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
         return if (dps > 0) dps / price * 100 else null
     }
 
-    /** 东财分红（近 4 年），12h 文件缓存。返回 bare6 → [{date, dps}]。 */
+    /**
+     * 东财分红（近 12 年），12h 文件缓存。返回 bare6 → [{date, dps}]。
+     * 2026-11-09 用户报「年≥5 全是 ✗」：原来 cutoffDays=1500（≈4.1 年），自然年去重最多 ~4 年，
+     * 「连续分红≥5 年」永远不达标。拉长到 4500 天（≈12 年）后 years 才可能 ≥5。
+     */
     private suspend fun fetchDividends(
         ctx: Context,
         codes: List<String>,
         ttlHours: Int = TTL_HOURS,
-        cutoffDays: Int = 1500
+        cutoffDays: Int = 4500
     ): Map<String, List<Pair<String, Double>>> = withContext(Dispatchers.IO) {
         val cacheFile = File(ctx.filesDir, CACHE_NAME)
         val now = System.currentTimeMillis()
@@ -386,6 +437,16 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
         else -> "🔴 高位勿追"
     }
 
+    /** 2026-11-09 用户需求：状态转成分数（可排序），埋伏区得分高于高位。 */
+    fun stateScoreOf(pos: Double?, dist: Double?): Int = when {
+        pos == null -> 0
+        pos <= 0.20 && (dist == null || dist <= -0.35) -> 5   // 深度埋伏
+        pos <= 0.35 -> 4                                     // 埋伏区
+        pos <= 0.45 -> 3                                     // 可小仓
+        pos <= 0.60 -> 2                                     // 等回落
+        else -> 1                                            // 高位勿追
+    }
+
     private fun ttHint(pos: Double?): String = when {
         pos == null -> "—"
         pos <= 0.45 -> "底仓不动吃趋势（回测：埋伏段做T是负贡献）"
@@ -509,7 +570,7 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
                 }
                 val recs = divs[bare] ?: emptyList()
                 if (recs.isEmpty()) {
-                    noDivRec++          // 该票近 4 年无分红记录（或接口缺该票）
+                    noDivRec++          // 该票近 12 年无分红记录（或接口缺该票）
                     continue
                 }
                 val dps12 = recs.filter { it.first >= cutoff12 }.sumOf { it.second }
@@ -532,9 +593,9 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
                 val debt = snap?.debtToAsset ?: Double.NaN
                 val ocf = snap?.operatingCashFlow ?: Double.NaN
                 val score = scoreRow(divYield, posUse, distUse, years)
-                var grade = gradeOf(score)
-                // 2026-11-08：取消「股息率<5% 一律压 B」硬闸（不能只按股息率定级）；
-                // 评级完全由 5 维评分决定，股息率≥5% 仅作「合格高息线」标签。
+                // 2026-11-11：综合分 = 派息概率+股息率+距低位+距高位+板块前景，评级/排序全用它
+                val gradeScore = gradeScoreOf(divYield, posUse, distUse, years, sector, payout)
+                var grade = gradeOf(gradeScore)
                 // 仅当股息率低于银行定存(BANK_DEPOSIT_YIELD) 才兜底压 B（入池底线=2.0% 实际不触发）。
                 if (divYield < BANK_DEPOSIT_YIELD && grade != "B") grade = "B"
                 val (expRet, expDays) = expectOf(posUse)
@@ -558,8 +619,13 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
                     put("idx_now", if (adj != null) Math.round(adj.idxNow * 100) / 100.0 else JSONObject.NULL)
                     put("ma20", ma(bs, 20)?.let { Math.round(it * 100) / 100.0 } ?: JSONObject.NULL)
                     put("score", score)
+                    put("grade_score", gradeScore)
+                    put("payout_prob", payoutProbOf(years, payout))
+                    put("sector_outlook", sectorOutlookOf(sector))
                     put("grade", grade)
                     put("state", stateOf(posUse, distUse))
+                    // 2026-11-09 用户需求：状态转成分数，可排序（埋伏区得分高于高位）
+                    put("state_score", stateScoreOf(posUse, distUse))
                     put("suggest_amount", Math.round(amount))
                     put("exp_ret_pct", expRet)
                     put("exp_days", expDays)
@@ -567,13 +633,11 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
                     put("source", "apk")
                 })
             }
-            // 2026-10-29 用户口径（二次修正）：先按「高息线 5.0%」分组（≥5.0% 在上，2%~5.0% 在下），
-            // **组内按股息率从高到低排**（原来按得分排，会出现 5.67% 排在 4.x% 下面的错觉）。
-            rows.sortWith(compareBy(
-                { if (it.optDouble("div_yield", 0.0) >= HIGH_DIV_YIELD) 0 else 1 },
-                { -(it.optDouble("div_yield", 0.0)) },
-                { -(it.optDouble("score", 0.0)) }
-            ))
+            // 2026-11-11 用户需求⑥：按综合分 grade_score 降序；state 只作状态标签，不参与排序。
+            rows.sortWith(compareByDescending<JSONObject> {
+                if (it.isNull("grade_score")) it.optDouble("score", 0.0)
+                else it.optDouble("grade_score", 0.0)
+            }.thenByDescending { it.optDouble("div_yield", 0.0) })
             // 2026-11-08 用户报「刷新一下就没数据」：本次算出 0 只（行情/日线短暂失败）
             // **不覆盖**上次成功的 rows，沿用并标 stale —— 表里始终有内容，不至于被一次刷新清空。
             var kept: List<JSONObject> = if (rows.size > top) rows.subList(0, top) else rows
@@ -846,9 +910,9 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
                     val distUse = adj?.dist52wAdj ?: dist
                     if (distUse != null && distUse > opts.maxDist52w) { highPos++; continue }
                     val score = scoreRow(divYield, posUse, distUse, years)
-                    var grade = gradeOf(score)
-                    // 2026-11-08：取消「股息率<5% 一律压 B」硬闸（不能只按股息率定级）；
-                    // 评级改由 5 维评分决定，股息率≥5% 仅作「合格高息线」标签。
+                    // 2026-11-11：与 scan 同口径，评级/排序统一用综合分
+                    val gradeScore = gradeScoreOf(divYield, posUse, distUse, years, sector, payout)
+                    var grade = gradeOf(gradeScore)
                     if (divYield < BANK_DEPOSIT_YIELD && grade != "B") grade = "B"
                     val (expRet, expDays) = expectOf(posUse)
                     val amount = minOf(GRADE_AMOUNT[grade] ?: 0.0, opts.capital * 0.15)
@@ -867,7 +931,10 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
                         put("high52_adj", r3(adj?.high52Adj))
                         put("low52_adj", r3(adj?.low52Adj))
                         put("idx_now", if (adj != null) Math.round(adj.idxNow * 100) / 100.0 else JSONObject.NULL)
-                        put("score", score); put("grade", grade)
+                        put("score", score); put("grade_score", gradeScore)
+                        put("payout_prob", payoutProbOf(years, payout))
+                        put("sector_outlook", sectorOutlookOf(sector))
+                        put("grade", grade)
                         put("state", stateOf(posUse, distUse))
                         put("suggest_amount", Math.round(amount))
                         put("exp_ret_pct", expRet); put("exp_days", expDays)
@@ -875,11 +942,11 @@ private val GRADE_AMOUNT = mapOf("S" to 15000.0, "A" to 10000.0, "B" to 5000.0)
                         put("source", HIGH_DIV_SOURCE)
                     })
                 }
-                rows.sortWith(compareBy(
-                    { if (it.optDouble("div_yield", 0.0) >= HIGH_DIV_YIELD) 0 else 1 },
-                    { -(it.optDouble("div_yield", 0.0)) },
-                    { -(it.optDouble("score", 0.0)) }
-                ))
+                // 2026-11-11 用户需求⑥：按综合分降序（state 仅状态标签，不参与排序）
+                rows.sortWith(compareByDescending<JSONObject> {
+                    if (it.isNull("grade_score")) it.optDouble("score", 0.0)
+                    else it.optDouble("grade_score", 0.0)
+                }.thenByDescending { it.optDouble("div_yield", 0.0) })
                 val kept = if (rows.size > opts.top) rows.subList(0, opts.top) else rows
                 val doc = JSONObject().apply {
                     put("generated_at", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA).format(Date()))

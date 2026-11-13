@@ -149,6 +149,12 @@ def analyze_snaps(snaps, price, cost, qty, vol=None, t_qty_ratio=0.4):
     bottoming = near_bottom and strong_bottom and drop5 > -0.15
 
     support = max(recent_low, ma10 * 0.99, ma20 * 0.98)
+    # 2026-11-11 修复（selfcheck --strict 抓到的真 bug）：深跌票里 MA10/MA20 还在现价上方，
+    # 上面的 max(...) 会把「支撑」抬到市价之上 → 文案写「于 19.93 补仓」而现价只有 18.00，
+    # 挂低价单永远不可能以更高价成交，属于不可执行建议（PC 与 APK 同病）。
+    # 补仓参考/关键支撑必须落在现价下方；同时给 0.90 下限，避免挂到跌停外的无效价位。
+    support = min(support, price * 0.995)
+    support = max(support, price * 0.90)
     # 2026-10-23：低吸/高抛统一用最佳口径 _t_range.predict_range（与做T操作表一致），避免与做T页区间口径分裂
     try:
         from _t_range import predict_range

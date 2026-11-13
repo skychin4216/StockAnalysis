@@ -142,6 +142,14 @@ def build_rows():
         adv = p.get("pos_advice") or {}
         a = advice_by.get(code) or {}
         u = unwind_by.get(code) or {}
+        # 2026-11-11：即使 parts 里残留旧解套片段，T+0 新仓也不显示「解套/补仓」
+        try:
+            import _hold_age as HA
+            _ok, _gw, _age = HA.unwind_eligible(h)
+            if not _ok:
+                u = {"line": "🆕 " + _gw}
+        except ImportError:
+            pass
         rows.append([
             acc_lab,
             str(h.get("name") or p.get("name") or ""),

@@ -489,6 +489,11 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
                 layoutParams = LinearLayout.LayoutParams(px(W_DP[i + 1]), LinearLayout.LayoutParams.WRAP_CONTENT)
             })
         }
+        // 2026-11-13 用户口径：逐股点击跳股票详情页
+        row.isClickable = true
+        row.setOnClickListener {
+            com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(this@SignalWorkbenchFragment, code, name)
+        }
         return row
     }
 

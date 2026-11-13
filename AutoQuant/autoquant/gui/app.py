@@ -337,22 +337,26 @@ class ChatWidget(QWidget):
                    is_ai: bool = False):
         """气泡式消息（对齐 APK：AI 左 / 用户右）。"""
         timestamp = datetime.now().strftime("%H:%M")
+        # 2026-11-11：原实现用 `%` 格式化拼 HTML，CSS 里的 `max-width:80%;`
+        # 会被当成格式符 → ValueError: unsupported format character ';'，
+        # 导致 ChatWidget 初始化抛异常（exe 启动日志里两条 Traceback）。
+        # 改为纯字符串拼接，彻底避开字面 `%` 与 `%s` 冲突。
         if sender == "您":
             bubble = (
                 '<div style="text-align:right; margin:6px 4px;">'
                 '<span style="display:inline-block; background:#1B3A5C; color:#E0E0E0; '
                 'padding:7px 11px; border-radius:10px; max-width:80%; text-align:left; '
-                'white-space:pre-wrap;">%s</span>'
-                '<div style="color:#8A8F98; font-size:9px; margin-top:2px;">%s</div></div>'
-                % (self._esc(message), timestamp))
+                'white-space:pre-wrap;">' + self._esc(message) + '</span>'
+                '<div style="color:#8A8F98; font-size:9px; margin-top:2px;">'
+                + timestamp + '</div></div>')
         else:
             bubble = (
                 '<div style="text-align:left; margin:6px 4px;">'
-                '<span style="display:inline-block; background:#171E28; color:%s; '
+                '<span style="display:inline-block; background:#171E28; color:' + color + '; '
                 'padding:7px 11px; border-radius:10px; max-width:80%; border:1px solid #232B36; '
-                'white-space:pre-wrap;">%s</span>'
-                '<div style="color:#8A8F98; font-size:9px; margin-top:2px;">%s · %s</div></div>'
-                % (color, self._esc(message), sender, timestamp))
+                'white-space:pre-wrap;">' + self._esc(message) + '</span>'
+                '<div style="color:#8A8F98; font-size:9px; margin-top:2px;">'
+                + sender + ' · ' + timestamp + '</div></div>')
         self.chat_display.append(bubble)
         self.chat_display.moveCursor(QTextCursor.End)
 

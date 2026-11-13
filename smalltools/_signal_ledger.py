@@ -20,7 +20,7 @@
 数据源（sync）：
   smalltools/data/_etf_live_picks.json   → ETF低吸
   smalltools/data/_ambush_live_picks.json→ 热门埋伏
-  data/dip_universe_cache.json           → 抄底（若含 signals/rows）
+  data/_dip_rebound_pick.json           → 抄底（若含 signals/rows）
   data/_dividend_watch.json              → 高息（A/S 级）
   data/_score_layer_cache.json           → 因子Top（LLM 打分层的 Top）
 """
@@ -164,11 +164,11 @@ def sync_from_sources(today, verbose=True):
         _add("热门埋伏", code, name, score, "_ambush_live_picks.json",
              date=(r.get("date") or td))
 
-    # ③ 抄底（连跌/超跌宇宙）
-    o = _load_json(_p("data", "dip_universe_cache.json"))
+    # ③ 抄底（跌透候选（四大指数闸门））
+    o = _load_json(_p("data", "_dip_rebound_pick.json"))
     td = _top_date(o)
     for code, name, score, r in _rows_of(o):
-        _add("抄底", code, name, score, "dip_universe_cache.json",
+        _add("抄底", code, name, score, "_dip_rebound_pick.json",
              date=(r.get("date") or td))
 
     # ④ 高息（A/S 级）
@@ -253,7 +253,7 @@ def _agg(xs):
         "median": round(median(xs), 2),
         "win%": round(len(gains) / len(xs) * 100, 1),
         "qual%": round(sum(1 for x in xs if x >= QUA_T) / len(xs) * 100, 1),
-        "pl": round((mean(gains) / abs(mean(losses)), 2)) if gains and losses else None,
+        "pl": round(mean(gains) / abs(mean(losses)), 2) if gains and losses else None,
     }
 
 

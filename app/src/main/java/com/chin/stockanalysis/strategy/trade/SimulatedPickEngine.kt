@@ -44,6 +44,8 @@ object SimulatedPickEngine {
     const val TOTAL_MAX_HOLD = 6      // 股票 + 基金 综合上限（1~5 股票 + 1~2 基金）
     const val MAX_HOLD = STOCK_MAX_HOLD   // 兼容旧引用（等同股票类账户上限）
     const val MAX_HOLD_DAYS = 5       // 最多持有交易日
+    /** 腾笼换鸟门槛（2026-11-09）：新票得分 ≥ 最弱持仓 + 15 才换（与一键建仓/_portfolio_sim 同口径） */
+    const val SWAP_MARGIN = 15
 
     // ── 基金账户（FundQuant）专属规则（2026-10-27 用户口径）─────────────────
     // 「基金只选最好的 3 只；已持 3 只时，除非新预期好很多否则不换仓；
@@ -180,13 +182,53 @@ object SimulatedPickEngine {
         val ranked = candidates.filter { !recentCodes.contains(bare(it.code)) }
             .sortedByDescending { it.score }
         if (activeCount >= maxHold) {
+            // 2026-11-09 用户需求⑥：股票类账户满仓不再直接跳过 → **腾笼换鸟**
+            //（与 QuantFragmentBase 一键建仓/_portfolio_sim 同口径：新票得分 ≥ 最弱持仓+15 才换 1 只；
+            //  最弱票须已持 ≥1 交易日防当日反复换手）。换不掉的新票留在候选（下一轮再比）。
+            if (!isFund) {
+                val best = ranked.firstOrNull()
+                if (best == null) {
+                    Log.i(TAG, "💡 $accountId 已满仓($activeCount/$maxHold)，且无新候选")
+                    return@withContext
+                }
+                val heldList = all.filter { it.isActive }
+                    .mapNotNull { p -> parseSim(p.notes)?.let { p to it } }
+                    .filter { tradingDaysBetween(parseDate(it.first.buyDate), today) >= 1 }
+                val weakest = heldList.minByOrNull { it.second.score }
+                if (weakest == null) {
+                    Log.i(TAG, "💡 $accountId 已满仓，持仓均未满 1 交易日，不换仓")
+                    return@withContext
+                }
+                if (best.score < weakest.second.score + SWAP_MARGIN) {
+                    Log.i(TAG, "💡 $accountId 腾笼换鸟不足：新票 ${best.name}(${best.score}) < " +
+                        "最弱 ${weakest.first.stockName}(${weakest.second.score})+$SWAP_MARGIN")
+                    return@withContext
+                }
+                Log.i(TAG, "🔁 $accountId 腾笼换鸟：卖 ${weakest.first.stockName}(${weakest.second.score}) " +
+                    "→ 买 ${best.name}(${best.score})")
+                exitOne(
+                    db, weakest.first, todayStr,
+                    tradingDaysBetween(parseDate(weakest.first.buyDate), today), "腾笼换鸟"
+                )
+                val swapEntry = if (best.price > 0) best.price else lastClose(db, best.code)
+                db.realPositionDao().insert(
+                    RealPositionEntity(
+                        stockCode = best.code,
+                        stockName = best.name,
+                        quantity = SIM_QTY,
+                        avgBuyPrice = swapEntry,
+                        buyDate = todayStr,
+                        notes = packNotes(SimMeta(src = source, score = best.score, entry = swapEntry)),
+                        isActive = true,
+                        accountId = accountId
+                    )
+                )
+                Log.i(TAG, "📥 $accountId 换鸟买入 ${best.name}(${best.code}) 得分${best.score}")
+                return@withContext
+            }
             // 2026-10-27：基金不做「满仓就跳过」，而是**滞回换仓**（用户：已持 3 只时
             // 除非新预期好很多否则不换；基金动态买卖但不要太频繁）：
             // 仅当「新票得分 > 持仓最弱得分 ×(1+30%)」且「最弱那只已持 ≥5 交易日」时换 1 只。
-            if (!isFund) {
-                Log.i(TAG, "💡 $accountId 已满仓($activeCount/$maxHold)，跳过本次精炼")
-                return@withContext
-            }
             val best = ranked.firstOrNull()
             if (best == null) {
                 Log.i(TAG, "💡 $accountId 已满仓，且无新候选可换")
@@ -348,7 +390,7 @@ object SimulatedPickEngine {
         val win = exited.count { (it.pnl ?: 0.0) > 0 }
         val failed = exited.count { it.reached5 == false }
         val src = exited.first().src
-        "📈 模拟精选($src) 累计${exited.size}只 · 5日均${"%+.2f".format(avg)}% · 胜率${win * 100 / exited.size}% · 5日未保本${failed}只"
+        "📈 模拟精选($src) 累计${exited.size}只 · 5日均${"%+.2f".format(avg)}% · 胜率${"%.1f".format(win * 100.0 / exited.size)}% · 5日未保本${failed}只"
     }
 
     /**
@@ -407,29 +449,6 @@ object SimulatedPickEngine {
             }
         }
         0
-    }
-
-    /**
-     * 消费云端同步下载的 `pc_candidates.json`（CloudSyncManager.downloadCandidates 落盘，
-     * 字段同为 [{code,name,score,price}]），精炼写入 pc 精选(quant_auto)。
-     * 2026-10-12 修复「点同步后 PC精选 不更新」：此前下载只落文件、从不进 quant_auto 账户。
-     * @return 消费到的只数
-     */
-    suspend fun consumePcCandidatesFile(ctx: Context, keepFile: Boolean = false): Int = withContext(Dispatchers.IO) {
-        val f = java.io.File(ctx.filesDir, "pc_candidates.json")
-        if (!f.exists() || f.length() == 0L) return@withContext 0
-        return@withContext try {
-            val text = f.readText(Charsets.UTF_8)
-            // 2026-10-29：远程「下载」页下载后立即自动并入时传 keepFile=true，
-            // 保留文件供 PcCandidatesDialog 在下次下载失败时兜底展示上次缓存。
-            if (!keepFile) f.delete()
-            val n = consumePcRefined(ctx, text)
-            Log.i(TAG, "📥 消费 pc_candidates.json: $n 只已写入 pc 精选")
-            n
-        } catch (e: Exception) {
-            Log.w(TAG, "pc_candidates.json 消费失败: ${e.message}")
-            0
-        }
     }
 
     /**

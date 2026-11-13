@@ -209,8 +209,26 @@ class QmtAdapter(BrokerAdapter):
             side = xtconstant.STOCK_BUY if o.side == "buy" else xtconstant.STOCK_SELL
             px_type = (xtconstant.FIX_PRICE if (o.order_type == "limit" and o.price > 0)
                        else xtconstant.LATEST_PRICE)
+            # 2026-11-11：xtquant 只认 600000.SH；裸码/ETF/可转债统一规范化
             try:
-                oid = t.order_stock(_account_obj(), o.code, side, int(o.qty), px_type,
+                from core.trading.instrument import normalize, round_qty
+                ins = normalize(o.code)
+                if not ins.tradable:
+                    out.append(Fill(code=o.code, side=o.side, qty=o.qty, status="rejected",
+                                    error="证券类型不可交易: %s (%s)" % (ins.xt, ins.kind),
+                                    reason=o.reason, ts=time.time()))
+                    continue
+                xt_code = ins.xt
+                vol = round_qty(o.code, o.qty, selling=(o.side == "sell"))
+                if vol <= 0:
+                    out.append(Fill(code=o.code, side=o.side, qty=o.qty, status="rejected",
+                                    error="数量不足最小单位 %d（%s）" % (ins.lot, ins.kind),
+                                    reason=o.reason, ts=time.time()))
+                    continue
+            except ImportError:
+                xt_code, vol = o.code, int(o.qty)
+            try:
+                oid = t.order_stock(_account_obj(), xt_code, side, vol, px_type,
                                     float(o.price or 0), "alpha-trading", str(o.reason or ""))
             except Exception as e:  # noqa: BLE001
                 out.append(Fill(code=o.code, side=o.side, qty=o.qty, status="rejected",

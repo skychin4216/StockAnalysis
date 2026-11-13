@@ -89,6 +89,25 @@ interface TTradeRecordDao {
     @Query("SELECT COUNT(*) FROM t_trade_records WHERE periodType = :period AND status = 'CLOSED'")
     suspend fun getTotalClosedCount(period: String): Int
 
+    // 2026-11-12：做T/反T 分开统计（开仓腿承载 profit：正T=T_BUY，反T=RT_SELL，避免双腿重复计）
+    @Query("SELECT COUNT(*) FROM t_trade_records WHERE periodType = :period AND status = 'CLOSED' AND tradeType = 'T_BUY'")
+    suspend fun getTCloseCount(period: String): Int
+
+    @Query("SELECT COUNT(*) FROM t_trade_records WHERE periodType = :period AND status = 'CLOSED' AND tradeType = 'T_BUY' AND profit > 0")
+    suspend fun getTWinCount(period: String): Int
+
+    @Query("SELECT SUM(profit) FROM t_trade_records WHERE periodType = :period AND status = 'CLOSED' AND tradeType = 'T_BUY'")
+    suspend fun getTTotalProfit(period: String): Double?
+
+    @Query("SELECT COUNT(*) FROM t_trade_records WHERE periodType = :period AND status = 'CLOSED' AND tradeType = 'RT_SELL'")
+    suspend fun getRtCloseCount(period: String): Int
+
+    @Query("SELECT COUNT(*) FROM t_trade_records WHERE periodType = :period AND status = 'CLOSED' AND tradeType = 'RT_SELL' AND profit > 0")
+    suspend fun getRtWinCount(period: String): Int
+
+    @Query("SELECT SUM(profit) FROM t_trade_records WHERE periodType = :period AND status = 'CLOSED' AND tradeType = 'RT_SELL'")
+    suspend fun getRtTotalProfit(period: String): Double?
+
     @Query("DELETE FROM t_trade_records")
     suspend fun deleteAll()
 

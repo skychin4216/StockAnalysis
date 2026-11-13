@@ -3,6 +3,8 @@ package com.chin.stockanalysis.daemon
 import android.content.Context
 import android.util.Log
 import com.chin.stockanalysis.cloud.CloudSyncManager
+import com.chin.stockanalysis.notification.TradeNotifier
+import com.chin.stockanalysis.service.PickAlertStore
 import com.chin.stockanalysis.stock.database.AutoPickScheduler
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.trade.trading.AutoTradeExecutor
@@ -47,6 +49,10 @@ object AutoPickDaemon {
     @Volatile
     private var pushPollJob: Job? = null
 
+    /** 2026-11-12 大盘突发异动本机监控；复用应用级 scope，不新增第四个前台服务。 */
+    @Volatile
+    private var shockJob: Job? = null
+
     @Volatile
     private var started = false
 
@@ -74,6 +80,24 @@ object AutoPickDaemon {
         prefs(c).edit().putBoolean(TAG_FOLLOW, on).apply()
     }
 
+    /** 2026-11-10 §58.5：APK 本地 DAG 兜底时启用首板三闸（PC 主算分支在上面已 return，不重复算）。
+     *  PC = 主算（优先），APK = 同算法独立实现；本开关只管 APK 自己那一套。 */
+    fun isFirstLimitGateEnabled(c: Context): Boolean =
+        prefs(c).getBoolean("first_limit_gate", true)
+
+    fun setFirstLimitGateEnabled(c: Context, on: Boolean) {
+        prefs(c).edit().putBoolean("first_limit_gate", on).apply()
+    }
+
+    /** 2026-11-12 §60：APK 本地 DAG 兜底时启用「缩量低市值 + 超跌反包涨停」信号源
+     *  （PC `smalltools/_shrink_smallcap.py` 的同算法镜像，见 ShrinkSmallCapGate.kt）。 */
+    fun isShrinkSmallCapEnabled(c: Context): Boolean =
+        prefs(c).getBoolean("shrink_smallcap_gate", true)
+
+    fun setShrinkSmallCapEnabled(c: Context, on: Boolean) {
+        prefs(c).edit().putBoolean("shrink_smallcap_gate", on).apply()
+    }
+
     fun intervalMs(c: Context): Long =
         prefs(c).getLong("interval_ms", AutoPickRhythm.DEFAULT_INTERVAL_MS).coerceIn(60_000L, 3600_000L)
 
@@ -91,7 +115,7 @@ object AutoPickDaemon {
         return s
     }
 
-    fun isRunning(): Boolean = started && job?.isActive == true
+    fun isRunning(): Boolean = (started && job?.isActive == true) || shockJob?.isActive == true
 
     /**
      * 2026-11-07：远程精选即时写入 pc 精选不能依赖用户打开「远程」页。
@@ -112,11 +136,42 @@ object AutoPickDaemon {
         }
     }
 
+    /**
+     * 2026-11-12 大盘异动提醒：复用应用级 scope + 现有前台服务，不新建第四个 FGS。
+     * 启用条件 = 后台守护开启 +（系统通知或悬浮提醒任一开启）。
+     * 只跑本机 MarketShockMonitor，不接 PC/COS、不触发选股轮。
+     */
+    @Synchronized
+    private fun startMarketShock(c: Context) {
+        val ctx = c.applicationContext
+        val enabled = isEnabled(ctx) &&
+            (PickAlertStore.isEnabled(ctx) || TradeNotifier.isSystemEnabled(ctx))
+        if (!enabled) {
+            shockJob?.cancel()
+            shockJob = null
+            return
+        }
+        if (shockJob?.isActive == true) return
+        shockJob = scope(ctx).launch(Dispatchers.IO) {
+            Log.i(TAG, "大盘异动监控启动（本机行情 / 60s / 不读 PC-COS）")
+            while (isActive) {
+                try {
+                    MarketShockMonitor.tick(ctx)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "大盘异动监控失败: ${t.message}")
+                }
+                delay(60_000L)
+            }
+        }
+    }
+
     @Synchronized
     fun start(c: Context) {
         val ctx = c.applicationContext
         // 即便用户关掉「后台自动选股」总开关，也保留 PC 远程精选 → pc 精选的即时消费。
         startPushIngest(ctx)
+        // 大盘异动是本机行情轻监控；仍跟随后台守护总开关，但不拉 PC 包 / 不跑选股。
+        startMarketShock(ctx)
         if (!isEnabled(ctx)) return
         if (started && job?.isActive == true) return
         started = true
@@ -146,6 +201,8 @@ object AutoPickDaemon {
         started = false
         job?.cancel()
         job = null
+        shockJob?.cancel()
+        shockJob = null
         runCatching { AutoPickForegroundService.stop(c.applicationContext) }
     }
 
@@ -201,8 +258,8 @@ object AutoPickDaemon {
         if (cfg != null && cfg.enabled) {
             runCatching { mgr.downloadParams(cfg) }
                 .onFailure { Log.w(TAG, "参数回流失败: ${it.message}") }
-            runCatching { mgr.downloadCandidates(cfg) }
-                .onFailure { Log.w(TAG, "PC 候选下载失败: ${it.message}") }
+            // 2026-11-09 用户需求⑥：candidates.json 通道已删（PC 主算候选统一走 push_latest，
+            // 由 15s PushBundleIngest 轮询下载），这里不再重复下载。
         }
 
         // 胜率 / 平均收益回写（旧实现 accuracy/avgReturn 恒为 0）

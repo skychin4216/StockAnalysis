@@ -114,19 +114,130 @@ def _ambush_rets(bars, path, keys=("signal_today", "approach")):
 def _dividend_summary():
     """高股息概要（2026-10-29：与 APK 统计页「三、ETF/高股息/因子」对齐）。
 
-    读 `data/_dividend_watch.json`（高息自算产物），返回命中数与 ≥5% 高息线条数。
+    2026-11-09 用户需求扩展：
+    · `top`：命中名单前 10（统计页要「具体选了哪些股」，不再只给命中数）；
+    · `picks`：精选 ≤5 只（_dividend_selection.json，入选后长期跟踪）；
+    · `track`：每 10 个交易日一次的价格快照（data/_dividend_track.json，≥1 年 ≈ 25+ 次）；
+    · `replacements`：换仓记录（data/_dividend_replacements.jsonl，最近 10 条）。
     """
     try:
         p = os.path.join(ROOT, "data", "_dividend_watch.json")
         if not os.path.isfile(p):
             return None
         j = json.load(open(p, encoding="utf-8"))
-        rows = j.get("rows") or []
+        rows = j.get("rows_all") or j.get("rows") or []   # 用全量命中池，n/high 更准确
         high = sum(1 for r in rows if (r.get("div_yield") or 0) >= 5.0)
-        return {"n": len(rows), "high": high,
-                "generated_at": j.get("generated_at", "")}
+        d = {"n": len(rows), "high": high,
+             "generated_at": j.get("generated_at", ""),
+             "top": [{"name": r.get("name", ""), "code": r.get("code", ""),
+                      "price": r.get("price"), "div_yield": r.get("div_yield"),
+                      "grade": r.get("grade"), "pos60": r.get("pos60")}
+                     for r in rows[:10]]}
+        sel = None
+        try:
+            sel = json.load(open(os.path.join(ROOT, "data", "_dividend_selection.json"),
+                                 encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            sel = None
+        if sel:
+            d["picks"] = sel.get("picks") or []
+            d["picks_updated"] = sel.get("updated", "")
+            # groups 元信息来自 _dividend_selection.json（三组标题/顺序单一事实源），双端不猜
+            d["groups"] = sel.get("groups") or [
+                {"key": "精选",      "title": "💰 高息精选（综合分最高 · 入选后长期跟踪）", "sep": True},
+                {"key": "最高股息",  "title": "📈 最高股息率", "sep": True},
+                {"key": "最高派息率", "title": "💸 最高派息率", "sep": True},
+            ]
+        try:
+            trk = json.load(open(os.path.join(ROOT, "data", "_dividend_track.json"),
+                                 encoding="utf-8"))
+            d["track"] = (trk.get("snapshots") or [])[-30:]   # 全量保留，统计页只带最近 30 次
+            d["track_interval"] = 10
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            rp = os.path.join(ROOT, "data", "_dividend_replacements.jsonl")
+            if os.path.isfile(rp):
+                lines = [ln.strip() for ln in open(rp, encoding="utf-8") if ln.strip()]
+                d["replacements"] = [json.loads(x) for x in lines[-10:]]
+        except Exception:  # noqa: BLE001
+            pass
+        return d
     except Exception:
         return None
+
+
+def _radar_section():
+    """雷达 TOP10 + 入榜后 5 日走势（2026-11-09 用户需求 #2）。
+
+    数据源 `_ambush_rank`：当前 TOP10（read data/_ambush_top5.json，无则现算）+
+    `track_stats()`（首次入榜日/入榜价/现价/D+1~D+5，来自 _radar_top10_hist.jsonl 快照）。
+    """
+    try:
+        import _ambush_rank as AR
+    except Exception as e:  # noqa: BLE001
+        print("雷达段跳过（_ambush_rank 导入失败）:", e)
+        return None
+    items = None
+    try:
+        p = os.path.join(ROOT, "data", "_ambush_top5.json")
+        if os.path.isfile(p):
+            j = json.load(open(p, encoding="utf-8"))
+            if (j.get("generated_at") or "")[:10] == datetime.date.today().isoformat():
+                items = j.get("items") or []
+    except Exception:  # noqa: BLE001
+        items = None
+    if not items:
+        try:
+            items = AR.rank(10)
+        except Exception as e:  # noqa: BLE001
+            print("雷达现算失败:", e)
+            return None
+    if not items:
+        return None
+    try:
+        track = AR.track_stats(items)
+    except Exception as e:  # noqa: BLE001
+        print("雷达走势统计失败:", e)
+        track = []
+    return {"items": [{"code": r.get("code"), "name": r.get("name", ""),
+                       "score": r.get("score"), "price": r.get("price")} for r in items],
+            "track": track,
+            "generated_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+
+
+def _first_limit_section():
+    """首板（第一次涨停）后 D+1~D+5 实绩（2026-11-09 §58，用户要求加进统计页）。
+
+    数据源 `data/_stats/first_limit_bt.json`（_first_limit_bt.py 产物）；
+    超过 7 天自动重算（kline_store 每日更新，重算 ≈ 秒级）。
+    """
+    p = os.path.join(ROOT, "data", "_stats", "first_limit_bt.json")
+    j = None
+    try:
+        j = json.load(open(p, encoding="utf-8"))
+        ts = str(j.get("ts", ""))[:10]
+        if not ts or (datetime.date.today() - datetime.date.fromisoformat(ts)).days > 7:
+            j = None
+    except Exception:  # noqa: BLE001
+        j = None
+    if j is None:
+        try:
+            import _first_limit_bt as FL
+            FL.run()
+            j = json.load(open(p, encoding="utf-8"))
+        except Exception as e:  # noqa: BLE001
+            print("首板统计跳过:", e)
+            return None
+    # 2026-11-10 用户需求①：把 2008~今「按年连板率 + 合格/良/优秀率」透传给 APK 统计页
+    return {
+        "rows": j.get("rows") or {},
+        "by_year": j.get("rows_by_year_W5") or {},
+        "since": j.get("since", ""),
+        "stocks": j.get("stocks", 0),
+        "ts": j.get("ts", ""),
+        "caliber": j.get("caliber", ""),
+    }
 
 
 def _patrol_rows(bars, limit=80):
@@ -228,6 +339,15 @@ def _patrol_rows(bars, limit=80):
     return rows[:limit]
 
 
+def _hold_age_gate():
+    """持仓年龄闸门参数（单一事实源 = smalltools/_hold_age.py）。"""
+    try:
+        import _hold_age as HA
+        return HA.MIN_HOLD_DAYS, HA.LOSS_GATE
+    except ImportError:
+        return 3, -3.0
+
+
 def main():
     bars = _Bars()
     by_period = {}
@@ -263,6 +383,7 @@ def main():
     periods.sort(key=lambda x: HORIZON.get(x["period"], 99))
 
     accounts = []
+    new_excluded = []   # 2026-11-11：被持仓年龄闸门挡下的新仓/浅亏
     if os.path.isfile(HOLDINGS):
         hs = json.load(open(HOLDINGS, encoding="utf-8"))
         g = {}
@@ -289,8 +410,20 @@ def main():
                 pnl = (cur - avg) / avg * 100.0
                 rets.append(pnl)
                 cost = qty * avg
-                detail.append({"code": code, "name": h.get("name") or code,
-                               "pnl%": round(pnl, 2), "cost": round(cost, 1)})
+                _d = {"code": code, "name": h.get("name") or code,
+                      "pnl%": round(pnl, 2), "cost": round(cost, 1)}
+                try:
+                    import _hold_age as HA
+                    _d.update(HA.annotate(h, pnl))
+                    if _d.get("unwind_gate") != "eligible":
+                        new_excluded.append({
+                            "code": code, "name": _d["name"],
+                            "held_days": _d.get("held_days"),
+                            "buy_date": _d.get("buy_date"),
+                            "excluded_reason": _d.get("excluded_reason", "")})
+                except ImportError:
+                    pass
+                detail.append(_d)
             s = _stats(rets)
             if s:
                 tot_cost = sum(d.get("cost", 0.0) for d in detail)
@@ -327,7 +460,21 @@ def main():
         "ambush": ambush,
         "signal_types": sig_types,
         "dividend": _dividend_summary(),
+        "radar": _radar_section(),
+        "first_limit": _first_limit_section(),
         "patrol": patrol,
+        # 2026-11-11：统计与选股口径对齐 —— 今天刚买的票不当套牢盘分析
+        "unwind_gate": {
+            "min_hold_days": (_hold_age_gate()[0]),
+            "loss_gate": (_hold_age_gate()[1]),
+            "n_new_excluded": len(new_excluded),
+            "held_days_field": "by_account[].holdings[].held_days",
+            "excluded_reason_field": "by_account[].holdings[].excluded_reason",
+            "excluded": new_excluded[:20],
+            "note": "T+%d 内新仓或浮亏未达 %.1f%% 不产出解套/摊薄/回本/补仓文案；"
+                    "买入日缺失按存量老仓处理。"
+                    % (_hold_age_gate()[0], _hold_age_gate()[1]),
+        },
         "th_win": WIN_T,
         "th_qual": QUA_T,
         "note": "赚率=收益≥%.2f%%笔/总笔；合格=收益≥%.2f%%笔/总笔（真实交易费≈盈亏平衡0.07%%，取整0.1%%含微滑点）；盈亏比=均值(≥赚)/|均值(<合格)|；前向窗口 3/短5/中10/长20；账户用未实现浮盈；巡诊=D+1~D+5 日高低区间判成功/尚可/失败。" % (WIN_T, QUA_T),

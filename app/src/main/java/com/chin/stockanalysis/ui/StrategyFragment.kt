@@ -74,8 +74,8 @@ class StrategyFragment : Fragment() {
             tab.text = when (position) {
                 0 -> "工作台"
                 1 -> "📡雷达"
-                2 -> "策略库"
-                3 -> "技术扫描"
+                2 -> "技术扫描"
+                3 -> "策略库"
                 else -> ""
             }
         }.attach()
@@ -107,14 +107,14 @@ class StrategyFragment : Fragment() {
 
     /** 切到「技术扫描」并把指定股票聚焦（个股详情页联动入口） */
     fun openTrendPattern(stockCode: String, stockName: String) {
-        viewPager.setCurrentItem(3, false)
+        viewPager.setCurrentItem(2, false)
         viewPager.postDelayed({
-            val tf = childFragmentManager.findFragmentByTag("f3") as? TrendChartTabFragment
+            val tf = childFragmentManager.findFragmentByTag("f2") as? TrendChartTabFragment
             if (tf != null) {
                 tf.focusStockOnTrend(stockCode, stockName)
             } else {
                 viewPager.postDelayed({
-                    (childFragmentManager.findFragmentByTag("f3") as? TrendChartTabFragment)
+                    (childFragmentManager.findFragmentByTag("f2") as? TrendChartTabFragment)
                         ?.focusStockOnTrend(stockCode, stockName)
                 }, 400)
             }
@@ -193,8 +193,8 @@ class StrategyFragment : Fragment() {
             return when (position) {
                 0 -> com.chin.stockanalysis.strategy.trade.QuantWorkbenchFragment()
                 1 -> com.chin.stockanalysis.strategy.trade.AmbushFragment()
-                2 -> StrategyListFragment()
-                3 -> TrendChartTabFragment()
+                2 -> TrendChartTabFragment()
+                3 -> StrategyListFragment()
                 else -> throw IllegalStateException("Unknown position: $position")
             }
         }

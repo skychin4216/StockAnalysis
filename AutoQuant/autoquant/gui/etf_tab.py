@@ -21,6 +21,7 @@ from PyQt5.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QPushButton,
                              QWidget)
 
 from autoquant.gui.gui_kit import DARK, radar_top_bar, radar_tab_row
+from autoquant import board_search as BS
 
 _SMALLTOOLS = os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
@@ -204,7 +205,7 @@ class EtfTab(QWidget):
                 pv = r.get("pos120")
                 if pv is None or not (pv < 0.5):
                     continue
-            if q and q not in ((r.get("name", "") + r.get("code", "")).lower()):
+            if q and not BS.matches(q, str(r.get("code", "")), str(r.get("name", ""))):
                 continue
             out.append(r)
         return out
