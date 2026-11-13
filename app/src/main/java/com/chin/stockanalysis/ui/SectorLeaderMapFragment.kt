@@ -176,6 +176,14 @@ class SectorLeaderMapFragment : Fragment() {
         // 2026-11-12：确保热门板块调度器在跑（否则 industrySectors 永不更新 → 龙头长期空白/不刷新）。
         // 之前只有「热门行情」页会启动它，龙头页自己从不启动，这就是「龙头没有刷新」的根因。
         runCatching { EastMoneyHotSectorSource.startPoolScheduler(viewLifecycleOwner.lifecycleScope) }
+        // 2026-11-13（任务2）：龙头页首屏先出**上次板块列表盘缓存**，再后台刷新。
+        // 之前 industrySectors 是进程内静态、冷启必为空 → 必须等一次网络（下班后/弱网时就是长时间「加载中…」），
+        // 这也是「其他页签先出、只有龙头慢」的根因（行业/概念/指数页有本地缓存兜底）。
+        val cachedFirst = readSectorListCache(requireContext())
+        if (cachedFirst.isNotEmpty()) {
+            renderSectors(cachedFirst.take(MAX_SECTORS), fromCache = true)
+            summaryTv.text = "⏳ 显示上次缓存，正在刷新板块数据…"
+        }
         job = viewLifecycleOwner.lifecycleScope.launch {
             var fail = 0
             while (isActive) {
@@ -206,7 +214,49 @@ class SectorLeaderMapFragment : Fragment() {
 
     // ══════════════ 建表 / 刷新 ══════════════
 
-    private fun renderSectors(sectors: List<EastMoneyHotSectorSource.HotSector>) {
+    // ── 2026-11-13（任务2）：板块列表盘缓存（龙头页首屏秒出）──
+    private fun sectorListCacheFile(ctx: android.content.Context) =
+        java.io.File(ctx.filesDir, "sector_leader_list.json")
+
+    private fun saveSectorListCache(ctx: android.content.Context, sectors: List<EastMoneyHotSectorSource.HotSector>) {
+        runCatching {
+            val arr = org.json.JSONArray()
+            for (s in sectors.take(MAX_SECTORS)) {
+                arr.put(org.json.JSONObject().apply {
+                    put("code", s.code); put("name", s.name)
+                    put("chg", s.changePercent); put("idx", s.sectorIndex)
+                    put("flow", s.mainNetInflow); put("tr", s.turnoverRate)
+                    put("cap", s.marketCap)
+                    put("t1n", s.top1StockName); put("t1c", s.top1StockCode)
+                    put("t1chg", s.top1ChangePercent); put("type", s.sectorType)
+                    put("c5", s.change5d); put("c10", s.change10d); put("c20", s.change20d)
+                })
+            }
+            sectorListCacheFile(ctx).writeText(arr.toString())
+        }
+    }
+
+    private fun readSectorListCache(ctx: android.content.Context): List<EastMoneyHotSectorSource.HotSector> = runCatching {
+        val f = sectorListCacheFile(ctx)
+        if (!f.exists()) return emptyList()
+        val arr = org.json.JSONArray(f.readText())
+        (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            EastMoneyHotSectorSource.HotSector(
+                code = o.optString("code"), name = o.optString("name"),
+                changePercent = o.optDouble("chg", 0.0), sectorIndex = o.optDouble("idx", 0.0),
+                turnoverRate = o.optDouble("tr", 0.0), mainNetInflow = o.optDouble("flow", 0.0),
+                marketCap = o.optDouble("cap", 0.0),
+                top1StockName = o.optString("t1n"), top1StockCode = o.optString("t1c"),
+                top1ChangePercent = o.optDouble("t1chg", 0.0),
+                sectorType = o.optInt("type", 2),
+                change5d = o.optDouble("c5", 0.0), change10d = o.optDouble("c10", 0.0),
+                change20d = o.optDouble("c20", 0.0)
+            )
+        }
+    }.getOrDefault(emptyList())
+
+    private fun renderSectors(sectors: List<EastMoneyHotSectorSource.HotSector>, fromCache: Boolean = false) {
         if (!isAdded || view == null) return
         // 2026-11-08：指纹带上排序状态 —— 点表头排序时自动重建（分数有 10 分钟缓存，重建很快）
         val key = sectors.joinToString(",") { it.code } + "|" + sortKey + "|" + sortAsc
@@ -219,6 +269,7 @@ class SectorLeaderMapFragment : Fragment() {
             return
         }
         builtFor = key
+        if (!fromCache) saveSectorListCache(requireContext(), sectors)
         rows.clear()
         column.removeAllViews()
         expandedCode = null

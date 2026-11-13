@@ -868,9 +868,10 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         val head = listOf(
             "名称", "代码", "主力成本", "ETF抄底", "国家队", "机构股", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
             "距60高", "今日", "所属ETF", "做T计划区间", "趋势图谱", "星后形态", "RSI", "MACD", "OBV", "KDJ", "BOLL",
-            "均线粘合", "换手", "量比", "VOL", "趋势", "合同", "市值", "备注", "死猫跳", "成本"
+            "均线粘合", "换手", "量比", "VOL", "趋势", "合同", "市值", "死猫跳", "成本"
         )
-        val w = intArrayOf(72, 60, 70, 84, 84, 84, 52, 48, 52, 52, 50, 46, 58, 58, 70, 116, 104, 76, 44, 76, 64, 84, 52, 58, 52, 48, 56, 104, 70, 70, 120, 84, 96)
+        // 2026-11-13 用户口径：删除「备注」列（有用信息整合进股票详情页「本仓分析」）
+        val w = intArrayOf(72, 60, 70, 84, 84, 84, 52, 48, 52, 52, 50, 46, 58, 58, 70, 116, 104, 76, 44, 76, 64, 84, 52, 58, 52, 48, 56, 104, 70, 70, 84, 96)
 
         val scroll = HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = true }
         val table = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -905,7 +906,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             23 -> if (v == "粘合") U_UP else U_FLAT   // 均线粘合
             27 -> if (v.contains("↑") || v.contains("上涨")) U_UP
             else if (v.contains("↓") || v.contains("下跌")) U_DOWN else U_FLAT            // 趋势
-            31 -> when (v) {   // 死猫跳诊断列
+            30 -> when (v) {   // 死猫跳诊断列（删备注列后左移一位）
                 "死猫跳" -> U_UP          // 红=卖出信号
                 "底部" -> U_DOWN          // 绿=持有/加仓
                 "观察" -> 0xFFFF8A65.toInt()
@@ -992,7 +993,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             }
             val contract = (r.pos?.periodType ?: "").ifBlank { "—" }
             val vals = listOf(
-                r.name, r.code.takeLast(6),
+                r.name + (if (note == "模拟") "·模拟" else ""), r.code.takeLast(6),
                 if (cost > 0) "%.2f".format(cost) else "—",                  // 主力成本 = 动态口径（dynamicMainCost，按行情阶段切换）
                 sbValue,                                                    // ETF抄底价（slo 支撑带下沿 + 日期；✅=当前处低点区可抄底）
                 guojia, inst,
@@ -1020,7 +1021,6 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 tech?.dir ?: "—",
                 contract,
                 if (cap > 0) fmtCap(cap) else "—",                           // 市值（实时/持仓估算）
-                note,
                 dcStatus(dc),                                               // 死猫跳诊断（与个股一一对应列）
                 run {
                     val trapc = CostMetrics.trappedCost(snaps, cur.toDouble())

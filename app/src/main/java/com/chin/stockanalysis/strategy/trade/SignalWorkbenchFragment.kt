@@ -54,7 +54,8 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
 
     // 固定列宽(dp)，总和 > 屏宽 → 横向滚动
     // 列：账户(持仓) | 操作 | 死猫跳 | 参数（做T/解套合并进「操作」；死猫跳可后续扩展其他分析）
-    private val W_DP = intArrayOf(72, 150, 58, 232)
+    // 2026-11-13 用户口径：删除「参数」列（内容整合进股票详情页「本仓分析」）
+    private val W_DP = intArrayOf(96, 210, 72)
 
     private companion object {
         const val TAG_DETAIL = "acct_holdings"
@@ -418,7 +419,7 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
                     (unMap[bare]?.second?.takeIf { it.isNotBlank() })?.let { "套 ${unParams(it)}" }
                 ).joinToString("\n")
                 val dc = dcMap[p.stockCode] ?: "—"
-                container.addView(overviewRow(name, p.stockCode, opCell, dc, params))
+                container.addView(overviewRow(name, p.stockCode, opCell, dc, params, p.quantity, p.avgBuyPrice))
             }
         }
     }
@@ -429,7 +430,7 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
             setBackgroundColor(Color.parseColor("#ECEFF1"))
             setPadding(dp(2), dp(6), dp(2), dp(6))
         }
-        listOf("账户(持仓)", "操作", "死猫跳", "参数").forEachIndexed { i, t ->
+        listOf("账户(持仓)", "操作", "死猫跳").forEachIndexed { i, t ->
             row.addView(TextView(requireContext()).apply {
                 text = t; textSize = 10.5f; setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.parseColor("#333333"))
@@ -455,7 +456,10 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
         return row
     }
 
-    private fun overviewRow(name: String, code: String, op: String, dc: String, params: String): LinearLayout {
+    private fun overviewRow(
+        name: String, code: String, op: String, dc: String, params: String,
+        qty: Int = 0, cost: Double = 0.0
+    ): LinearLayout {
         val row = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(2), dp(7), dp(2), dp(7))
@@ -470,20 +474,19 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
             text = code; textSize = 9f; setTextColor(Color.parseColor("#90A4AE")); setPadding(0, dp(2), 0, 0)
         })
         row.addView(c0, LinearLayout.LayoutParams(px(W_DP[0]), LinearLayout.LayoutParams.WRAP_CONTENT))
-        // 操作 | 死猫跳 | 参数
-        listOf(op, dc, params).forEachIndexed { i, t ->
+        // 操作 | 死猫跳（2026-11-13：参数列已删除 → 参数改为随跳转传给详情页「本仓分析」）
+        listOf(op, dc).forEachIndexed { i, t ->
             row.addView(TextView(requireContext()).apply {
                 text = t
                 textSize = if (i >= 1) 10f else 10.5f
                 val color = when (i) {
                     0 -> 0xFF37474F.toInt()                              // 操作
-                    1 -> when (t) {                                       // 死猫跳：红=死猫跳(卖出)/绿=底部(持有)/橙=观察/灰=—
+                    else -> when (t) {                                    // 死猫跳：红=死猫跳(卖出)/绿=底部(持有)/橙=观察/灰=—
                         "死猫跳" -> 0xFFFF5A5A.toInt()
                         "底部" -> 0xFF34C759.toInt()
                         "观察" -> 0xFFFF8A65.toInt()
                         else -> 0xFF8A8F98.toInt()
                     }
-                    else -> 0xFF263238.toInt()                           // 参数
                 }
                 setTextColor(color)
                 layoutParams = LinearLayout.LayoutParams(px(W_DP[i + 1]), LinearLayout.LayoutParams.WRAP_CONTENT)
@@ -492,7 +495,13 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
         // 2026-11-13 用户口径：逐股点击跳股票详情页
         row.isClickable = true
         row.setOnClickListener {
-            com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(this@SignalWorkbenchFragment, code, name)
+            com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
+                this@SignalWorkbenchFragment, code, name,
+                holdOp = op.takeIf { it.isNotBlank() },
+                holdParam = params.takeIf { it.isNotBlank() },
+                holdQty = qty,
+                holdCost = cost
+            )
         }
         return row
     }

@@ -44,7 +44,8 @@ object StockDetailNavigator {
         holdTrapCost: Double = Double.NaN,
         holdBand: String? = null,
         holdQty: Int = 0,
-        holdCost: Double = 0.0
+        holdCost: Double = 0.0,
+        holdParam: String? = null
     ) {
         val detail = StockDetailFragment.newInstance(
             stockCode = resolveAndNormalize(stockCode),
@@ -61,7 +62,8 @@ object StockDetailNavigator {
             holdTrapCost = holdTrapCost,
             holdBand = holdBand,
             holdQty = holdQty,
-            holdCost = holdCost
+            holdCost = holdCost,
+            holdParam = holdParam
         )
         fragment.activity?.supportFragmentManager
             ?.beginTransaction()

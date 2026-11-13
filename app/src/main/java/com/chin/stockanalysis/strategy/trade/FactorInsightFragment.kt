@@ -64,6 +64,8 @@ class FactorInsightFragment : Fragment() {
 
     // 2026-11-08 用户定稿：控制条统一走 QuantUiKit.radarBar（六页共用，禁止各页手写）
     //   行1：持仓成分  仅主板●  pos120●  🔍  埋伏   ……   刷新
+    /** 2026-11-13：被股票详情页内嵌（传了代码）= 单票画像模式，用于隐藏与详情页重复的区块 */
+    private var embedded = false
     private var mode = 1                     // 0=持仓成分，1=埋伏（原「全池打分」，默认）
     private var holdOnly = false             // 持仓成分：只显示当前实仓票
     private var holdCodes: Set<String> = emptySet()
@@ -114,7 +116,7 @@ private data class FactorPack(
         // 内嵌场景必须换 LIGHT 调色板：DARK 的文字是 #E0E0E0、单元格 #171E28，放到浅色详情页
         // 白卡片上会变成「深色块 + 近白字」，与整页割裂且状态行几乎看不清。
         val preset = arguments?.getString(ARG_CODE).orEmpty()
-        val embedded = preset.isNotBlank()
+        embedded = preset.isNotBlank()
         p = if (embedded) QuantUiKit.LIGHT else QuantUiKit.DARK
         // ═══════════════════════════════════════════════════════════════════════
         // 2026-11-05 三次返工（用户口径：**照「指标」页实现**）——
@@ -370,6 +372,12 @@ private data class FactorPack(
                 if (res == null) {
                     statusTv.text = "$code 本机无日线数据（未同步该票）"
                     tableHost.removeAllViews()
+                    tableHost.addView(QuantUiKit.note(
+                        requireContext(), p,
+                        "⚠ 本机没有 $code 的日线（因子需 ≥80 根）。\n" +
+                            "请到「远程 → 下载 → 行情库」补齐日线后回到本页。",
+                        textSize = 11f, colorHex = p.bad
+                    ))
                     return@launch
                 }
                 render(res)
@@ -970,8 +978,10 @@ private data class FactorPack(
         // ── ① 基本行情（表头 + 一行数据）── 卡片化（2026-10-31）
         val headCols = listOf("名称", "代码", "收盘价", "MA5", "MA10", "MA60", "高息", "周期")
         val headW = intArrayOf(52, 52, 50, 44, 44, 44, 50, 58)
-        val c1 = cardView("📊 基本行情")
-        tableHost.addView(c1)
+        // 2026-11-13（11 精简）：内嵌详情页时「基本行情」与详情页「实时行情 / 股息」重复 → 不显示
+        if (!embedded) {
+            val c1 = cardView("📊 基本行情")
+            tableHost.addView(c1)
         val head = QuantUiKit.table(ctx, p, headCols, headW, c1)
         val yieldTxt = pack.yieldPct?.let { "%.2f%%".format(it) } ?: "—"
         head.addView(QuantUiKit.row(
@@ -992,6 +1002,8 @@ private data class FactorPack(
                 }
             }
         ))
+
+        }
 
         // ── ② 因子明细：因子 | 当前 | 分位 | 参数 | 备注 ── 卡片化（2026-10-31）
         val cols = listOf("因子", "当前", "分位", "参数", "备注")

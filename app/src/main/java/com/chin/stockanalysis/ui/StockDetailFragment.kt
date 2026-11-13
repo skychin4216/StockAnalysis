@@ -100,6 +100,8 @@ class StockDetailFragment : Fragment() {
         private const val ARG_HOLD_BAND = "hold_band"
         private const val ARG_HOLD_QTY = "hold_qty"
         private const val ARG_HOLD_COST = "hold_cost"
+        // 2026-11-13：原持仓表「参数」列（做T买卖区间/套牢%/VWAP/ATR 等）整合进本仓分析
+        private const val ARG_HOLD_PARAM = "hold_param"
 
         fun newInstance(
             stockCode: String,
@@ -116,7 +118,8 @@ class StockDetailFragment : Fragment() {
             holdTrapCost: Double = Double.NaN,
             holdBand: String? = null,
             holdQty: Int = 0,
-            holdCost: Double = 0.0
+            holdCost: Double = 0.0,
+            holdParam: String? = null
         ): StockDetailFragment {
             return StockDetailFragment().apply {
                 arguments = Bundle().apply {
@@ -135,6 +138,7 @@ class StockDetailFragment : Fragment() {
                     putString(ARG_HOLD_BAND, holdBand)
                     putInt(ARG_HOLD_QTY, holdQty)
                     putDouble(ARG_HOLD_COST, holdCost)
+                    putString(ARG_HOLD_PARAM, holdParam)
                 }
             }
         }
@@ -161,6 +165,9 @@ class StockDetailFragment : Fragment() {
     private var holdBand: String? = null
     private var holdQty = 0
     private var holdCost = 0.0
+    private var holdParam: String? = null
+    // 2026-11-13：实时价（行情到货后记录；本仓分析算浮盈 / 自取兜底用）
+    private var lastPrice = 0.0
     // 3a：header「当前市值」（行情加载后回填）
     private var lastMarketCap = 0.0
     // 2026-11-11：本地 DAG 深度分析报告（零 LLM），供 AI 综合分析注入量化上下文 / 失败兜底
@@ -206,6 +213,7 @@ class StockDetailFragment : Fragment() {
             holdBand = it.getString(ARG_HOLD_BAND)
             holdQty = it.getInt(ARG_HOLD_QTY, 0)
             holdCost = it.getDouble(ARG_HOLD_COST, 0.0)
+            holdParam = it.getString(ARG_HOLD_PARAM)
         }
     }
 
@@ -318,7 +326,8 @@ class StockDetailFragment : Fragment() {
                 (!holdBand.isNullOrBlank() && holdBand != "—") || holdQty > 0
         if (!hasData) return null
         val card = createSectionCard()
-        card.addView(createSectionTitle("📦 本仓分析（数据来自 工作台→持仓）"))
+        card.tag = "holdCard"
+        card.addView(createSectionTitle("📦 本仓分析"))
         fun addLine(t: String, color: Int = 0xFF37474F.toInt(), bold: Boolean = false) {
             card.addView(TextView(requireContext()).apply {
                 text = t; textSize = 12f; setTextColor(color)
@@ -344,6 +353,7 @@ class StockDetailFragment : Fragment() {
         if (!holdTrapCost.isNaN()) sub.add("套牢% ${"%.2f".format(holdTrapCost)}")
         if (!holdBand.isNullOrBlank() && holdBand != "—") sub.add("适宜度 $holdBand")
         if (sub.isNotEmpty()) addLine(sub.joinToString(" · "))
+        if (!holdParam.isNullOrBlank()) addLine("📐 参数：$holdParam", 0xFF455A64.toInt())
         if (!holdDisc.isNullOrBlank()) addLine("⚠ 纪律：$holdDisc", 0xFFC62828.toInt(), bold = true)
         if (!holdOp.isNullOrBlank()) {
             card.addView(TextView(requireContext()).apply {
@@ -353,6 +363,37 @@ class StockDetailFragment : Fragment() {
             })
         }
         return card
+    }
+
+    /**
+     * 2026-11-13 用户口径：原持仓表「参数 / 备注」两列删除后，有用信息统一在详情页「本仓分析」呈现。
+     * 从自选/搜索/板块等入口进页时 bundle 不带本仓数据 —— 这里按代码自取一次实仓（real_positions），
+     * 保证任何入口都能看到持仓成本、浮盈亏与备注（备注以「参数」行展示）。
+     */
+    private fun ensureHoldCard() {
+        if (holdQty > 0 && holdCost > 0) return
+        if (!this::contentContainer.isInitialized) return
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            val bare = stockCode.replace(Regex("^[a-z]{2}"), "")
+            val pos = runCatching {
+                StockDatabase.getInstance(requireContext().applicationContext)
+                    .realPositionDao().getAllActive()
+                    .firstOrNull { it.stockCode.replace(Regex("^[a-z]{2}"), "") == bare }
+            }.getOrNull() ?: return@launch
+            withContext(Dispatchers.Main) {
+                if (!isAdded && view == null) return@withContext
+                holdQty = pos.quantity
+                holdCost = pos.avgBuyPrice
+                holdBuyDate = pos.buyDate
+                if (lastPrice > 0 && holdCost > 0) holdPnl = (lastPrice / holdCost - 1) * 100
+                if (holdParam.isNullOrBlank() && pos.notes.isNotBlank() && !pos.notes.startsWith("SIMJSON::"))
+                    holdParam = pos.notes.take(60)
+                val card = buildHoldCard() ?: return@withContext
+                contentContainer.removeView(contentContainer.findViewWithTag("holdCard"))
+                contentContainer.addView(card, 0)
+                contentContainer.requestLayout()
+            }
+        }
     }
 
     private fun buildHeader() {
@@ -2808,6 +2849,9 @@ class StockDetailFragment : Fragment() {
             lastMarketCap = data.marketCap
             root.findViewWithTag<TextView>("capTv")?.text = capText()
         }
+        // 2026-11-13：实时价（本仓分析算浮盈）+ 未带本仓数据时按代码自取
+        if (data.price > 0) lastPrice = data.price
+        ensureHoldCard()
         val card = createSectionCard()
         card.addView(createSectionTitle("📊 实时行情"))
 

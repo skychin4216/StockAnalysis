@@ -1091,3 +1091,19 @@ python _year_backtest.py > out_year.txt
   `board_search.sector_hint('消费')` = 消费电子(10)·消费-家电(3)·消费-白酒(2)，
   `'光'` = 光伏设备/光学光电子/CPO光模块/光伏/光通信/新能源-光伏。
   ⚠ APK 需重新安装 `app-debug.apk` 才生效。
+
+## _postmortem_agents.py（2026-11-13 新增）
+
+多 Agent 深度复盘（`refer_docs/quant-agent-deep-postmortem-framework.md` v3 的 MVP 落地）。
+数值全部由代码计算，LLM 只做语义归因（假设/质量评估/链路自检/进化提案）。
+
+- 输入：`data/selection_records/engine_live/_pick_ledger.jsonl`（PC 守护批次）+ `data/apk_picks/orders.jsonl`（APK 选股归档）
+- 快照：kline_store 前向 1/3/5/10 日收益 + 超额（vs sh000001）+ 带 -5% 硬止损的路径收益
+- 状态：确定性 regime（20 日趋势 / 20 日年化波动率的滚动分位 / 成交额偏离），逐 asof 取最近交易日，无未来函数
+- 预归因：周期 x 趋势 x 波动 分桶（n / 均值 / 胜率 / 盈亏比）
+- 反事实（代码重算）：跳过「下行+高波」/ 只做最强周期 / 紧止损 -5% / 只买距 60 日高 -20%~0
+- 多 Agent：择时 / 选股 / 风控 / 反事实 归因官 -> AQA 置信度+打回 -> SCL 链路自检 -> 进化提案（白名单参数单变量）
+- 产出：`data/_postmortem/ledger.jsonl`（证据账本，可回填实验结果）+ `docs/refer_docs/postmortem_YYYYMMDD.md`
+- 用法：`python smalltools/_postmortem_agents.py --days 120`（纯规则，零 LLM）
+  `python smalltools/_postmortem_agents.py --days 120 --llm auto`（走 AutoQuant/autoquant/ai_config 的 provider）
+  ⚠ ai_config 的模型字段是 `default_model`（不是 `model`），key 不全时脚本会自动退化为规则归因并打印原因。

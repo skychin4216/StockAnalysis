@@ -76,6 +76,8 @@ object TechChartKit {
                 setPadding(0, dp(ctx, 2), 0, dp(ctx, 2))
             })
         })
+        // 10（2026-11-13 用户需求）：多指标共振卡 —— 哪些信号同时/相邻给买卖点，便于互相验证
+        box.addView(buildResonanceCard(ctx, bars, outcome))
         for (sig in Sig.values()) {
             val plot = outcome.plots[sig] ?: continue
             val ev = outcome.eval(sig) ?: continue
@@ -90,6 +92,91 @@ object TechChartKit {
             })
         }
         return box
+    }
+
+    /**
+     * 10（2026-11-13 用户需求）：**多指标共振**分析。
+     *
+     * - 共振 = 两个不同信号在 ±[TOL_DAYS] 天内给出同向买卖点 → 互相验证，可信度高于单信号。
+     * - 同时给出「哪个信号看趋势、哪个信号定买卖点」的定位表（这是各指标的固有属性，非统计结论）。
+     * - 与既有免责一致：单信号及合并打分均未证明正向 alpha，共振只作观察参考。
+     */
+    private fun buildResonanceCard(ctx: Context, bars: List<TechBar>, outcome: Outcome): View {
+        val n = bars.size
+        val from = maxOf(0, n - 60)
+        val TOL = 2
+        fun hits(sel: (Plot) -> List<Int>): Map<Sig, List<Int>> =
+            outcome.plots.entries
+                .map { (sig, pl) -> sig to sel(pl).filter { it in from until n } }
+                .filter { it.second.isNotEmpty() }
+                .toMap()
+
+        fun pairStats(m: Map<Sig, List<Int>>): List<Triple<String, Int, Int>> {
+            val keys = m.keys.toList()
+            val out = ArrayList<Triple<String, Int, Int>>()
+            for (i in keys.indices) for (j in i + 1 until keys.size) {
+                val a = m[keys[i]] ?: continue
+                val b = m[keys[j]] ?: continue
+                var cnt = 0
+                var lastHit = -1
+                for (x in a) {
+                    val y = b.minByOrNull { kotlin.math.abs(it - x) } ?: continue
+                    if (kotlin.math.abs(y - x) <= TOL) {
+                        cnt++
+                        lastHit = maxOf(lastHit, maxOf(x, y))
+                    }
+                }
+                if (cnt > 0) {
+                    out.add(Triple("${keys[i].label} + ${keys[j].label}", cnt, lastHit))
+                }
+            }
+            return out.sortedByDescending { it.second }
+        }
+
+        val buyPairs = pairStats(hits { it.buys })
+        val sellPairs = pairStats(hits { it.sells })
+
+        // 最近 3 根内同时给买点的信号（当日共振）
+        val recentFrom = maxOf(0, n - 3)
+        val recentSigs = outcome.plots.entries
+            .filter { (_, pl) -> pl.buys.any { it >= recentFrom } }
+            .map { it.key.label }
+
+        fun fmt(px: List<Triple<String, Int, Int>>): String =
+            if (px.isEmpty()) "（近60日无共振）"
+            else px.take(3).joinToString("\n") { (k, c, last) ->
+                val d = if (last in bars.indices) bars[last].date.takeLast(5) else "—"
+                "· $k：$c 次（最近 $d）"
+            }
+
+        val card = card(ctx) { c ->
+            c.addView(cardTitle(ctx, "🔗 信号共振（近60日 · 买卖点相差 ≤${TOL}日）"))
+            c.addView(TextView(ctx).apply {
+                text = "买点共振：\n" + fmt(buyPairs) + "\n卖点共振：\n" + fmt(sellPairs)
+                textSize = 10f; setTextColor(Color.parseColor("#C7D0DA"))
+                setPadding(0, 0, 0, dp(ctx, 4))
+            })
+            c.addView(TextView(ctx).apply {
+                text = when {
+                    recentSigs.size >= 3 -> "🔴 最近 3 日 ${recentSigs.size} 个信号同时给买点：${recentSigs.joinToString("/")}（强共振，优先看清仓风险）"
+                    recentSigs.size == 2 -> "🟠 最近 3 日 2 个信号给买点：${recentSigs.joinToString("/")}（弱共振）"
+                    recentSigs.isEmpty() -> "⚪ 最近 3 日无买点信号"
+                    else -> "⚪ 最近 3 日仅 1 个信号（${recentSigs.joinToString("/")}），不足以共振"
+                }
+                textSize = 10f; setTextColor(Color.parseColor("#FFB74D"))
+                setPadding(0, 0, 0, dp(ctx, 4))
+            })
+            c.addView(TextView(ctx).apply {
+                text = "各信号定位（固有属性，非统计结论）：\n" +
+                    "· 看趋势：MACD（DIF/DEA 方向+柱）、BOLL（中轨/开口）、OBV（量能趋势）\n" +
+                    "· 定买卖点：RSI6、WR、SKDJ、BIAS（超买超卖反转）\n" +
+                    "· 兼用：MACD 金叉/死叉也常作买卖点；BOLL 触轨可作高低吸参考\n" +
+                    "共振 = 多信号同向，可信度高于单信号；但单信号与合并打分均未证明正向 alpha，仅作参考。"
+                textSize = 9f; setTextColor(Color.parseColor("#90A4AE"))
+                setLineSpacing(dp(ctx, 2).toFloat(), 1f)
+            })
+        }
+        return card
     }
 
     /** 各信号副图的极简买点解读（字符少，便于在图下一眼看懂）。 */
