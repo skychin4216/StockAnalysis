@@ -1134,6 +1134,8 @@ class StockDetailFragment : Fragment() {
                 paneWrap("BB(20,2) / WR(10) · 轨道+解析", inner)
             }
             "指标信号" -> {
+                // 3f（2026-11-13）：副图改为**独立缩放**，主图缩放不再驱动副图视口（lastSubChart 置空）
+                lastSubChart = null
                 // 复刻指标页：K线 + WR/RSI6/OBV/SKDJ/BIAS/BOLL 7 信号副图，买卖点按真实价格标注
                 // 2026-11-12：补统一的「副图·」标题 + 数据截至，避免用户以为该 tab 没有图
                 val asOf = snaps.maxByOrNull { it.date }?.date ?: "—"

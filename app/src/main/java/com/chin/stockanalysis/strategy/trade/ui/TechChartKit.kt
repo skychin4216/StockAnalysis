@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -140,9 +141,8 @@ object TechChartKit {
         chart.setBackgroundColor(Color.parseColor("#0E1116"))
         chart.description.isEnabled = false
         chart.legend.isEnabled = false
-        // 2026-11-12：详情页一次叠 8 张图，副图禁用缩放/拖拽，否则与外层 ScrollView 抢 touch
-            chart.setScaleEnabled(false); chart.setPinchZoom(false); chart.setDragEnabled(false)
-        chart.setHighlightPerTapEnabled(false); chart.setHighlightPerDragEnabled(false)
+        // 3f（2026-11-13）：每张图各自可双指缩放/横向平移，不与主图联动；竖向滑动仍交外层 ScrollView
+        enableIndependentZoom(chart)
         chart.setVisibleXRangeMaximum((bars.size + 2).toFloat())
         chart.moveViewToX((bars.size - 1).toFloat())
         val es = ArrayList<CandleEntry>(bars.size)
@@ -217,8 +217,11 @@ object TechChartKit {
                 setDrawCircles(false); setDrawValues(false); isHighlightEnabled = false
             })
         }
-        lineData.addDataSet(arrowSet(plot.buys.map { Entry(it.toFloat(), (yMin - pad).toFloat()) }, true, RED))
-        lineData.addDataSet(arrowSet(plot.sells.map { Entry(it.toFloat(), (yMax + pad).toFloat()) }, false, GREEN))
+        // 3f：买卖点默认隐藏，放大到 ≤40 根时才显示（否则几十上百个点全挤成一条带）
+        val buyDs = arrowSet(plot.buys.map { Entry(it.toFloat(), (yMin - pad).toFloat()) }, true, RED)
+        val sellDs = arrowSet(plot.sells.map { Entry(it.toFloat(), (yMax + pad).toFloat()) }, false, GREEN)
+        lineData.addDataSet(buyDs)
+        lineData.addDataSet(sellDs)
 
         val refs = plot.refs
         if (combined) {
@@ -229,9 +232,8 @@ object TechChartKit {
             // 2026-11-12 修「MACD 图下方一堆红绿方块」：多色 BarDataSet 会被 MPAndroidChart
             // 展开成几十个无标签的小色块图例，必须关闭 Legend
             chart.legend.isEnabled = false
-            // 2026-11-12：详情页一次叠 8 张图，副图禁用缩放/拖拽，否则与外层 ScrollView 抢 touch
-            chart.setScaleEnabled(false); chart.setPinchZoom(false); chart.setDragEnabled(false)
-            chart.setHighlightPerTapEnabled(false); chart.setHighlightPerDragEnabled(false)
+            // 3f（2026-11-13）：副图独立缩放（双指 zoom / 横向平移），不与主图联动
+            enableIndependentZoom(chart)
             chart.setVisibleXRangeMaximum((n + 2).toFloat())
             chart.moveViewToX((n - 1).toFloat())
             chart.drawOrder = arrayOf(CombinedChart.DrawOrder.BAR, CombinedChart.DrawOrder.LINE)
@@ -254,6 +256,7 @@ object TechChartKit {
             styleX(chart, bars)
             applyAxis(chart.axisLeft, refs, plot.inverted)
             chart.axisRight.isEnabled = false
+            attachZoomReveal(chart, buyDs, sellDs, n)
             chart.post { chart.invalidate() }
             return chart
         } else {
@@ -264,15 +267,15 @@ object TechChartKit {
             // 2026-11-12 修「MACD 图下方一堆红绿方块」：多色 BarDataSet 会被 MPAndroidChart
             // 展开成几十个无标签的小色块图例，必须关闭 Legend
             chart.legend.isEnabled = false
-            // 2026-11-12：详情页一次叠 8 张图，副图禁用缩放/拖拽，否则与外层 ScrollView 抢 touch
-            chart.setScaleEnabled(false); chart.setPinchZoom(false); chart.setDragEnabled(false)
-            chart.setHighlightPerTapEnabled(false); chart.setHighlightPerDragEnabled(false)
+            // 3f（2026-11-13）：副图独立缩放（双指 zoom / 横向平移），不与主图联动
+            enableIndependentZoom(chart)
             chart.setVisibleXRangeMaximum((n + 2).toFloat())
             chart.moveViewToX((n - 1).toFloat())
             chart.data = lineData
             styleX(chart, bars)
             applyAxis(chart.axisLeft, refs, plot.inverted)
             chart.axisRight.isEnabled = false
+            attachZoomReveal(chart, buyDs, sellDs, n)
             chart.post { chart.invalidate() }
             return chart
         }
@@ -285,9 +288,79 @@ object TechChartKit {
             // 挤在一条带上；系统字体缺 U+25B2/U+25BC 字形时全部退化成红/绿豆腐方块。
             // 改成红/绿小圆点标注，不依赖任何特殊字形。
             setDrawCircles(true); circleRadius = 3f; setCircleColor(color)
+            // 3f：默认隐藏，等放大后由 attachZoomReveal 打开（含「买/卖」文字标签）
             setDrawValues(false)
+            valueTextColor = color; valueTextSize = 7f
+            val label = if (up) "买" else "卖"
+            valueFormatter = object : ValueFormatter() {
+                override fun getPointLabel(e: Entry?): String = label
+            }
+            isVisible = false
             isHighlightEnabled = false
         }
+
+    /** 放大到该根数以内时显示买卖点（阈值越小越干净，40 根在手机宽度上约 10px/根）。 */
+    private const val ZOOM_REVEAL_SPAN = 40f
+
+    /**
+     * 3f（2026-11-13）：副图**独立缩放**（各自 zoom，不与主图联动）。
+     * - 双指 pinch 缩放、单指横向拖拽平移；竖向滑动仍交外层 ScrollView（ScrollView 只拦竖向手势）。
+     * - 双指按下时抢占父容器拦截，否则 pinch 会被 ScrollView 吃掉。
+     */
+    private fun enableIndependentZoom(chart: BarLineChartBase<*>) {
+        chart.setScaleEnabled(true)
+        chart.setPinchZoom(true)
+        chart.setDragEnabled(true)
+        chart.setDoubleTapToZoomEnabled(false)
+        chart.setHighlightPerTapEnabled(false)
+        chart.setHighlightPerDragEnabled(false)
+        chart.setVisibleXRangeMinimum(8f)
+        installZoomTouch(chart, null)
+    }
+
+    /**
+     * 统一的手势监听：双指时抢占父容器拦截（否则 pinch 被 ScrollView 吃掉），
+     * 抬手/单指抬起时回调 [onGesture]（用于刷新买卖点显隐）。
+     */
+    private fun installZoomTouch(chart: BarLineChartBase<*>, onGesture: (() -> Unit)?) {
+        chart.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_MOVE ->
+                    if (e.pointerCount > 1) {
+                        chart.parent?.requestDisallowInterceptTouchEvent(true)
+                        onGesture?.invoke()
+                    }
+                MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    chart.parent?.requestDisallowInterceptTouchEvent(false)
+                    onGesture?.invoke()
+                }
+            }
+            false   // 交回 MPAndroidChart 自己处理（缩放/平移）
+        }
+    }
+
+    /**
+     * 买卖点显隐门控：可见范围 ≤ 阈值（=放大）时显示圆点 + 买/卖标签。
+     * 阈值 = max(40, 总根数×0.35) —— 总根数越多，放大到约 1/3 视角即可见，符合「放大才显示」直觉。
+     */
+    private fun attachZoomReveal(
+        chart: BarLineChartBase<*>, buyDs: LineDataSet?, sellDs: LineDataSet?, total: Int = 0
+    ) {
+        val threshold = maxOf(ZOOM_REVEAL_SPAN, total * 0.35f)
+        val apply = {
+            val span = chart.highestVisibleX - chart.lowestVisibleX
+            val show = span > 1f && span <= threshold
+            listOfNotNull(buyDs, sellDs).forEach { ds ->
+                if (ds.isVisible != show) {
+                    ds.isVisible = show
+                    ds.setDrawValues(show)
+                }
+            }
+            chart.invalidate()
+        }
+        installZoomTouch(chart, apply)
+        chart.post { apply() }
+    }
 
     private fun styleX(chart: BarLineChartBase<*>, bars: List<TechBar>) {
         chart.xAxis.apply {
