@@ -238,14 +238,17 @@ object PickAlertStore {
             return Triple(cols, out, rowsArr.length())
         }
 
-        val (ph, pr, pTotal) = section(pickRoot, "picks", PICK_COLS, 12)
+        val (phRaw, pr, pTotal) = section(pickRoot, "picks", PICK_COLS, 12)
+        // 2026-11-13 用户口径：展示列「入选价」改名为「成本」（匹配键 PICK_COLS 仍用「入选价」，不影响取数）
+        val ph = phRaw.map { if (it == "入选价") "成本" else it }
         val (th, tr, tTotal) = section(push, "tplan", TPLAN_COLS, 12)
         // 📱 APK 本机独立计算段：只抽 local 里 auto_local_*（来源列=本机DAG/本机），
         // 与 PC 主表「中间分隔」并列展示；auto_pc_*/auto_auction_* 是 PC 镜像，已在 PC 主表。
         val (ahRaw, arAll, aTotalAll) = section(local, "picks",
             listOf("名称", "代码", "周期", "入选价", "评分", "来源"), 12)
         val ar = arAll.filter { row -> row.lastOrNull() in setOf("本机DAG", "本机") }
-        val (ah, aTotal) = if (ar.isEmpty()) (emptyList<String>() to 0) else (ahRaw to ar.size)
+        val (ah, aTotal) = if (ar.isEmpty()) (emptyList<String>() to 0)
+        else (ahRaw.map { if (it == "入选价") "成本" else it } to ar.size)
         // 时间 = 选股段数据的生成时间；PC 写 yyyy-MM-dd HH:mm:ss，本机写 HH:mm，统一到分钟
         val gen = minuteOf(pickRoot.optString("generated_at"))
         val asOf = minuteOf(pickRoot.optString("asof").ifBlank { pickRoot.optString("generated_at") })

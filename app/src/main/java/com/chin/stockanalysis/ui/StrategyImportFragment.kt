@@ -1581,7 +1581,7 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
                 subTitle(gtitle + (if (gkey == "精选" && updated.isNotEmpty()) " ｜ 更新 $updated" else ""))
                 if (gkey == "精选") {
                     statsContainer.addView(statsTable(
-                        listOf("名称", "代码", "级", "入选日", "入选价", "现价", "至今", "股息率"),
+                        listOf("名称", "代码", "级", "入选日", "成本", "现价", "至今", "股息率"),
                         gRows, listOf(88, 64, 40, 78, 60, 60, 62, 62)))
                 } else {
                     statsContainer.addView(statsTable(
@@ -1659,7 +1659,7 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             }
         }
         // 2026-11-06 用户口径：① 只显示 apk 当日精选；近 5 日轨迹交给下面 ③ 巡诊表，别再堆老票。
-        subTitle("① 📱 " + accLabel(HoldingsAccountStore.ID_MAIN, "APK 当日精选") + "（入选价→现价，逐票跟踪）")
+        subTitle("① 📱 " + accLabel(HoldingsAccountStore.ID_MAIN, "APK 当日精选") + "（成本→现价，逐票跟踪）")
         val apkPatrol = apkBlocks.filter { it.first.startsWith("b.") }
         if (apkPatrol.isEmpty() || apkPatrol.all { it.second.second.isEmpty() }) {
             line("   · 当日无 APK 精选（非交易日 / 今日尚未选股）；近 5 日轨迹见下方 ③")
@@ -1720,7 +1720,7 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
         }
         // ③ 入选价 → D+1~D+5 收盘价（2026-10-31 用户需求：巡诊要看到「入选后逐日价格」，
         //    不只看最高/最低/回撤。全部由本机 daily_snapshot 补算，不依赖 PC 包字段。）
-        subTitle("③ 入选价 → D+1~D+5 走势（本机日线补算）")
+        subTitle("③ 成本 → D+1~D+5 走势（本机日线补算）")
         // 2026-11-08 用户口径：5 个数字列压成 1 列迷你走势图（沿用信号巡诊的思路）。
         // 2026-11-09 用户口径：同一只票（跨 PC/APK 源）只显示一行，保留最近一次入选，
         //   名称后加 (N) 标注入选次数（如「光迅科技(2)」= 入选过 2 次）。
@@ -1782,7 +1782,7 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             val sRows = sortedIdx.map { trackRows[it] }
             val sCharts = sortedIdx.map { trackCharts[it] }
             statsContainer.addView(statsTrendTable(
-                listOf("名称", "代码", "源", "入选日时", "入选价", "走势 D+1~D+5"),
+                listOf("名称", "代码", "源", "入选日时", "成本", "走势 D+1~D+5"),
                 sRows, listOf(110, 68, 52, 124, 64, 168), sCharts
             ))
             line("   · 黑色横线=入选价；当日最高价高于入选价画红柱、低于画绿柱；白点=当日收盘。点走势图看精确值。")

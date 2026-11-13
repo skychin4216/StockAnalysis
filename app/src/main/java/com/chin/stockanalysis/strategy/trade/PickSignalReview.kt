@@ -24,14 +24,14 @@ object PickSignalReview {
         val name: String,
         val code: String,
         val date: String,      // 入选日
-        val entry: Double,     // 入选价
+        val entry: Double,     // 成本（入选时的价格）
         val last: Double,      // 最新收盘（窗口内最后一个交易日）
         val pct: Double,       // 至今涨跌 %
         val spark: String,     // 走势 sparkline
         val days: Int          // 窗口内实际交易日数
     )
 
-    val HEADER = listOf("名称", "代码", "入选日", "入选价", "现价", "涨跌%", "走势")
+    val HEADER = listOf("名称", "代码", "入选日", "成本", "现价", "涨跌%", "走势")
 
     /** 周期 → (窗口交易日数, 窗口文案) */
     fun windowOf(quantType: String): Pair<Int, String> = when (quantType) {

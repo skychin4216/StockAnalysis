@@ -298,7 +298,7 @@ object DownloadResultView {
             add("🧭 信号类型对照（前向 D+5）", h, rows)
         }
         root.optJSONArray("patrol")?.let { pa ->
-            val h = listOf("名称", "代码", "周期", "入选日", "入选价", "5日最高%", "回撤%", "判")
+            val h = listOf("名称", "代码", "周期", "入选日", "成本", "5日最高%", "回撤%", "判")
             val rows = ArrayList<List<String>>()
             for (i in 0 until minOf(pa.length(), 15)) {
                 val o = pa.optJSONObject(i) ?: continue
@@ -328,7 +328,7 @@ object DownloadResultView {
                 add("💰 高息命中名单（前10）", h, rows)
             }
             dv.optJSONArray("picks")?.let { pk ->
-                val h = listOf("名称", "代码", "级", "入选日", "入选价", "现价", "股息率")
+                val h = listOf("名称", "代码", "级", "入选日", "成本", "现价", "股息率")
                 val rows = ArrayList<List<String>>()
                 for (i in 0 until pk.length()) {
                     val o = pk.optJSONObject(i) ?: continue

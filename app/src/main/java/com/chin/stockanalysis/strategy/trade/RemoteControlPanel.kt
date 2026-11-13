@@ -168,7 +168,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
          * **点行**再看全部字段；两组都找不到时兜底前 8 列。
          */
         val TABLE_INLINE_COLS_19 = listOf(
-            "名称", "代码", "入选价", "低吸", "高抛", "振幅%", "仓位建议/止损", "距60日高", "入选理由"
+            "名称", "代码", "成本", "低吸", "高抛", "振幅%", "仓位建议/止损", "距60日高", "入选理由"
         )
         val TABLE_INLINE_COLS = listOf(
             "股票名称", "代码", "主力成本", "机构股", "国家队", "PE静", "距60日高", "今日", "备注"
@@ -706,10 +706,16 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             }
             val pauseBtn = smallBtn("⏸ 暂停", 0xFFF57C00.toInt())
             val cancelBtn = smallBtn("✕ 取消", 0xFFC62828.toInt())
+            val resumeBtn = smallBtn("▶ 继续", 0xFF2E7D32.toInt()).apply { isEnabled = false }
             ctrlBox.addView(pauseBtn)
             ctrlBox.addView(cancelBtn)
+            ctrlBox.addView(resumeBtn)
             var job: kotlinx.coroutines.Job? = null
             var paused = false
+            fun updBtn() {
+                pauseBtn.isEnabled = !paused
+                resumeBtn.isEnabled = paused
+            }
 
             fun restore() {
                 btn.visibility = View.VISIBLE
@@ -718,6 +724,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 ctrlBox.visibility = View.GONE
                 pauseBtn.text = "⏸ 暂停"
                 paused = false
+                updBtn()
                 job = null
             }
 
@@ -726,6 +733,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 ctrlBox.visibility = View.GONE
                 pauseBtn.text = "⏸ 暂停"
                 paused = false
+                updBtn()
                 hint.text = "$label：执行中…"
                 val dl = scope.launch {
                     // 2026-11-13 用户口径：下载很快（<5s）时不显示 暂停/取消 控件，
@@ -823,9 +831,13 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 if (job?.isActive == true) {
                     job?.cancel()
                     paused = true
-                    pauseBtn.text = "▶ 继续"
                     hint.text = "$label：⏸ 已暂停（本次传输已中断，点继续重跑）"
-                } else if (paused) {
+                    updBtn()
+                }
+            }
+            resumeBtn.setOnClickListener {
+                if (paused) {
+                    hint.text = "$label：▶ 继续（重新下载）…"
                     start()
                 }
             }

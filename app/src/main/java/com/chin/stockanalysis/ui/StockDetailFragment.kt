@@ -90,6 +90,16 @@ class StockDetailFragment : Fragment() {
         private const val ARG_CHANGE_PCT = "change_pct"
         private const val ARG_SECTOR_NAME = "sector_name"
         private const val ARG_AUTO_EXPAND_AI = "auto_expand_ai"
+        // 2026-11-13：从「工作台→持仓」跳转时携带的本仓分析（原表格「参数/备注」整合而来）
+        private const val ARG_HOLD_OP = "hold_op"
+        private const val ARG_HOLD_DISC = "hold_disc"
+        private const val ARG_HOLD_BUY_DATE = "hold_buy_date"
+        private const val ARG_HOLD_PNL = "hold_pnl"
+        private const val ARG_HOLD_MAIN_COST = "hold_main_cost"
+        private const val ARG_HOLD_TRAP_COST = "hold_trap_cost"
+        private const val ARG_HOLD_BAND = "hold_band"
+        private const val ARG_HOLD_QTY = "hold_qty"
+        private const val ARG_HOLD_COST = "hold_cost"
 
         fun newInstance(
             stockCode: String,
@@ -97,7 +107,16 @@ class StockDetailFragment : Fragment() {
             price: Double = 0.0,
             changePct: Double = 0.0,
             sectorName: String = "",
-            autoExpandAi: Boolean = true
+            autoExpandAi: Boolean = true,
+            holdOp: String? = null,
+            holdDisc: String? = null,
+            holdBuyDate: String? = null,
+            holdPnl: Double = 0.0,
+            holdMainCost: Double = 0.0,
+            holdTrapCost: Double = Double.NaN,
+            holdBand: String? = null,
+            holdQty: Int = 0,
+            holdCost: Double = 0.0
         ): StockDetailFragment {
             return StockDetailFragment().apply {
                 arguments = Bundle().apply {
@@ -107,6 +126,15 @@ class StockDetailFragment : Fragment() {
                     putDouble(ARG_CHANGE_PCT, changePct)
                     putString(ARG_SECTOR_NAME, sectorName)
                     putBoolean(ARG_AUTO_EXPAND_AI, autoExpandAi)
+                    putString(ARG_HOLD_OP, holdOp)
+                    putString(ARG_HOLD_DISC, holdDisc)
+                    putString(ARG_HOLD_BUY_DATE, holdBuyDate)
+                    putDouble(ARG_HOLD_PNL, holdPnl)
+                    putDouble(ARG_HOLD_MAIN_COST, holdMainCost)
+                    putDouble(ARG_HOLD_TRAP_COST, holdTrapCost)
+                    putString(ARG_HOLD_BAND, holdBand)
+                    putInt(ARG_HOLD_QTY, holdQty)
+                    putDouble(ARG_HOLD_COST, holdCost)
                 }
             }
         }
@@ -123,6 +151,16 @@ class StockDetailFragment : Fragment() {
     private var initialChangePct = 0.0
     private var initialSector = ""
     private var autoExpandAi = true
+    // 2026-11-13：本仓分析（从工作台持仓表跳转携带；为空则不显示该卡片）
+    private var holdOp: String? = null
+    private var holdDisc: String? = null
+    private var holdBuyDate: String? = null
+    private var holdPnl = 0.0
+    private var holdMainCost = 0.0
+    private var holdTrapCost = Double.NaN
+    private var holdBand: String? = null
+    private var holdQty = 0
+    private var holdCost = 0.0
     // 2026-11-11：本地 DAG 深度分析报告（零 LLM），供 AI 综合分析注入量化上下文 / 失败兜底
     @Volatile private var localDagReport: String = ""
 
@@ -156,6 +194,15 @@ class StockDetailFragment : Fragment() {
             initialChangePct = it.getDouble(ARG_CHANGE_PCT, 0.0)
             initialSector = it.getString(ARG_SECTOR_NAME, "")
             autoExpandAi = it.getBoolean(ARG_AUTO_EXPAND_AI, true)
+            holdOp = it.getString(ARG_HOLD_OP)
+            holdDisc = it.getString(ARG_HOLD_DISC)
+            holdBuyDate = it.getString(ARG_HOLD_BUY_DATE)
+            holdPnl = it.getDouble(ARG_HOLD_PNL, 0.0)
+            holdMainCost = it.getDouble(ARG_HOLD_MAIN_COST, 0.0)
+            holdTrapCost = it.getDouble(ARG_HOLD_TRAP_COST, Double.NaN)
+            holdBand = it.getString(ARG_HOLD_BAND)
+            holdQty = it.getInt(ARG_HOLD_QTY, 0)
+            holdCost = it.getDouble(ARG_HOLD_COST, 0.0)
         }
     }
 
@@ -180,6 +227,9 @@ class StockDetailFragment : Fragment() {
             orientation = LinearLayout.VERTICAL
             setPadding(12, 8, 12, 24)
         }
+
+        // 2026-11-13：本仓分析卡片（从工作台持仓表跳转时置顶显示；原「参数/备注」两列整合而来）
+        buildHoldCard()?.let { contentContainer.addView(it) }
 
         loadingTv = TextView(requireContext()).apply {
             text = "⏳ 加载中..."; textSize = 14f; setTextColor(Color.GRAY)
@@ -252,6 +302,54 @@ class StockDetailFragment : Fragment() {
         }
 
         return root
+    }
+
+    /**
+     * 2026-11-13：「本仓分析」卡片 —— 原工作台持仓表「参数 / 备注」两列的**整合版**，
+     * 只保留对持仓决策真正有用的信息：持仓概况、浮盈亏、主力成本/套牢、纪律标记、操作建议。
+     * 技术指标细节（MACD/RSI/BOLL/量比等）本页 K 线副图已完整呈现，此处不再重复。
+     * 非持仓票（无 hold 参数）返回 null，不显示。
+     */
+    private fun buildHoldCard(): View? {
+        val hasData = !holdOp.isNullOrBlank() || !holdBuyDate.isNullOrBlank() ||
+                (!holdBand.isNullOrBlank() && holdBand != "—") || holdQty > 0
+        if (!hasData) return null
+        val card = createSectionCard()
+        card.addView(createSectionTitle("📦 本仓分析（数据来自 工作台→持仓）"))
+        fun addLine(t: String, color: Int = 0xFF37474F.toInt(), bold: Boolean = false) {
+            card.addView(TextView(requireContext()).apply {
+                text = t; textSize = 12f; setTextColor(color)
+                if (bold) setTypeface(null, Typeface.BOLD)
+                setPadding(6, 4, 6, 2)
+            })
+        }
+        val head = ArrayList<String>()
+        if (holdQty > 0) head.add("持仓 ${holdQty}股")
+        if (holdCost > 0) head.add("成本 ${"%.2f".format(holdCost)}")
+        if (!holdBuyDate.isNullOrBlank()) head.add("入选日 $holdBuyDate")
+        if (head.isNotEmpty()) addLine(head.joinToString(" · "))
+        if (holdCost > 0) {
+            val c = when {
+                holdPnl > 0.01 -> 0xFFC62828.toInt()
+                holdPnl < -0.01 -> 0xFF1B7A3D.toInt()
+                else -> 0xFF37474F.toInt()
+            }
+            addLine("浮盈亏 %+.2f%%".format(holdPnl), c, bold = true)
+        }
+        val sub = ArrayList<String>()
+        if (holdMainCost > 0) sub.add("主力成本 ${"%.2f".format(holdMainCost)}")
+        if (!holdTrapCost.isNaN()) sub.add("套牢% ${"%.2f".format(holdTrapCost)}")
+        if (!holdBand.isNullOrBlank() && holdBand != "—") sub.add("适宜度 $holdBand")
+        if (sub.isNotEmpty()) addLine(sub.joinToString(" · "))
+        if (!holdDisc.isNullOrBlank()) addLine("⚠ 纪律：$holdDisc", 0xFFC62828.toInt(), bold = true)
+        if (!holdOp.isNullOrBlank()) {
+            card.addView(TextView(requireContext()).apply {
+                text = "操作建议\n$holdOp"; textSize = 12.5f; setTextColor(0xFF263238.toInt())
+                setTypeface(null, Typeface.BOLD)
+                setPadding(6, 8, 6, 6)
+            })
+        }
+        return card
     }
 
     private fun buildHeader() {

@@ -34,7 +34,17 @@ object StockDetailNavigator {
         price: Double = 0.0,
         changePct: Double = 0.0,
         sectorName: String = "",
-        autoExpandAi: Boolean = true
+        autoExpandAi: Boolean = true,
+        // 2026-11-13：从「工作台→持仓」跳转时携带的「本仓分析」（原表格「参数/备注」两列整合而来）
+        holdOp: String? = null,
+        holdDisc: String? = null,
+        holdBuyDate: String? = null,
+        holdPnl: Double = 0.0,
+        holdMainCost: Double = 0.0,
+        holdTrapCost: Double = Double.NaN,
+        holdBand: String? = null,
+        holdQty: Int = 0,
+        holdCost: Double = 0.0
     ) {
         val detail = StockDetailFragment.newInstance(
             stockCode = resolveAndNormalize(stockCode),
@@ -42,7 +52,16 @@ object StockDetailNavigator {
             price = price,
             changePct = changePct,
             sectorName = sectorName,
-            autoExpandAi = autoExpandAi
+            autoExpandAi = autoExpandAi,
+            holdOp = holdOp,
+            holdDisc = holdDisc,
+            holdBuyDate = holdBuyDate,
+            holdPnl = holdPnl,
+            holdMainCost = holdMainCost,
+            holdTrapCost = holdTrapCost,
+            holdBand = holdBand,
+            holdQty = holdQty,
+            holdCost = holdCost
         )
         fragment.activity?.supportFragmentManager
             ?.beginTransaction()
