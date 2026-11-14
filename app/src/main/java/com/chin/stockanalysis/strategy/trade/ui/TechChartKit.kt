@@ -445,6 +445,10 @@ object TechChartKit {
         val dates = bars.map { it.date }
         val ctx = chart.context
         var zoomed = false
+        // 2026-11-14 用户口径：「放大后要能看到每一个日期」「不要高高的蜡烛」。
+        // 关掉自动 Y 缩放（它按可见窗口取 min/max，窗口一窄就把 0.2% 的波动拉满整块 →
+        // 蜡烛变又高又细），改由 apply() 手动算 Y 并给一个 **3% 价格地板**。
+        chart.setAutoScaleMinMaxEnabled(false)
         val apply = {
             try {
                 val d = chart.data
@@ -452,10 +456,12 @@ object TechChartKit {
                 if (d != null && d.dataSetCount > 0) {
                     val span = chart.highestVisibleX - chart.lowestVisibleX
                     if (span > 0.5f) {
-                        // ② 日期密度：可见范围内保持约 4 个刻度
-                        chart.xAxis.granularity = (span / 4f).coerceAtLeast(1f)
+                        // ② 日期密度：放大到 ≤12 根时**每根都标日期**，否则保持约 4~6 个刻度
+                        val everyBar = span <= 12f
                         chart.xAxis.isGranularityEnabled = true
-                        chart.xAxis.setLabelCount(4, false)
+                        chart.xAxis.granularity = if (everyBar) 1f else (span / 5f).coerceAtLeast(1f)
+                        chart.xAxis.setLabelCount(
+                            if (everyBar) (span.toInt() + 1).coerceIn(2, 13) else 5, false)
                         if (dates.isNotEmpty()) {
                             val withYear = span > 160f
                             chart.xAxis.valueFormatter = object : ValueFormatter() {
@@ -468,6 +474,7 @@ object TechChartKit {
                             }
                         }
                         chart.setVisibleXRangeMinimum(minOf(8f, maxOf(2f, total * 0.2f)))
+                        applyMinYSpan(chart)
                         // ③ 放大 → 卡片长高
                         val wantZoom = span <= threshold
                         if (baseH > 0 && wantZoom != zoomed) {
@@ -492,6 +499,44 @@ object TechChartKit {
         }
         installZoomTouch(chart, apply)
         chart.post { apply() }
+    }
+
+    /**
+     * 手动 Y 轴范围（替代 `setAutoScaleMinMaxEnabled`）。
+     *
+     * 2026-11-14 用户反馈「放最大 Zoom 还有高高的蜡烛」：自动缩放按可见窗口取 min/max，
+     * 窗口一窄（3~5 根）就把 0.3% 的波动拉满整块画布 → 蜡烛又高又细、看着像大阳大阴。
+     * 这里按**可见索引区间**跨所有可见数据集取 min/max，再给一个
+     * `跨度 ≥ 中价 × 3%` 的地板 + 上下 8% 呼吸，保证放大后形态比例不失真。
+     */
+    private fun applyMinYSpan(chart: BarLineChartBase<*>) {
+        try {
+            val d = chart.data ?: return
+            val lo = Math.floor(chart.lowestVisibleX.toDouble()).toInt()
+            val hi = Math.ceil(chart.highestVisibleX.toDouble()).toInt() + 1
+            var mn = Double.MAX_VALUE
+            var mx = -Double.MAX_VALUE
+            for (k in 0 until d.dataSetCount) {
+                val ds = d.getDataSetByIndex(k) ?: continue
+                if (!ds.isVisible || ds.entryCount == 0) continue
+                val a = maxOf(0, lo)
+                val b = minOf(hi, ds.entryCount - 1)
+                for (j in a..b) {
+                    val e = ds.getEntryForIndex(j) ?: continue
+                    val y = e.y.toDouble()
+                    if (y < mn) mn = y
+                    if (y > mx) mx = y
+                }
+            }
+            if (mn >= mx) return
+            val mid = ((mn + mx) / 2.0).toFloat()
+            val floorHalf = kotlin.math.abs(mid) * 0.03f / 2f     // 3% 价格地板的一半
+            val half = kotlin.math.max(((mx - mn) / 2.0).toFloat(), floorHalf) * 1.08f
+            chart.axisLeft.axisMinimum = mid - half
+            chart.axisLeft.axisMaximum = mid + half
+        } catch (_: Exception) {
+            // 数据换帧/未就绪 —— 保持上一次范围，不崩
+        }
     }
 
     private fun styleX(chart: BarLineChartBase<*>, bars: List<TechBar>) {

@@ -10,7 +10,7 @@
 
 为什么走本机回环 HTTP 而不是重构 handler：
     `data_service.py` 的鉴权/路由/业务逻辑已经稳定，回环调用**等价且零重构风险**；
-    `docs/bridge-relay-design.md` §6.2 亦要求 HTTP 监听降为仅本机。
+    `docs/桥接中继设计.md` §6.2 亦要求 HTTP 监听降为仅本机。
 
 用法:
     python relay_worker.py --once        # 跑一轮（排障/自检）

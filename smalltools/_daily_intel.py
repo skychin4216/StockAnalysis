@@ -348,7 +348,7 @@ _RATE_HIST_CASES = (
      "④滞胀环境（油价90+且加息）→ 能源/红利最强、成长最弱"),
 )
 
-# 2026-09-17 量化实证（kline_store 4 大指数实测，详见 docs/fed_hike_a_share_impact.md
+# 2026-09-17 量化实证（kline_store 4 大指数实测，详见 docs/美联储加息对A股影响.md
 # 与 event_library.json → learned_history.fed_rate_hike）：
 # C1=2015-12-17→2018-12-19(+225bp)；C2=2022-03-17→2023-07-26(+525bp)。
 _RATE_EMPIRICAL = (

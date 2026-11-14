@@ -271,7 +271,7 @@ object NodeRegistry {
                 maxRows = config["maxRows"]?.toIntOrNull() ?: 200
             )
         }
-        // ══════════ 国家队 / 大基金持有进出（2026-09-13；national_flow_research.md + institutional_breakout_guide.md） ══════════
+        // ══════════ 国家队 / 大基金持有进出（2026-09-13；国家队资金研究.md + 机构突破指南.md） ══════════
         // 数据资产 data/_national_flow_hist.json（smalltools/_national_flow.py --build 产出并同步 assets）。
         // 判定算法单一事实源 = smalltools/_national_flow.py；资产内 snap 已含结果，双端只读不算，避免口径漂移。
         // 已挂入：etf_holdings_top5_pipeline.xml（阶段2）/ etf_industry_scan_pipeline.xml（阶段3）/

@@ -44,7 +44,7 @@ def main():
          "> 自动生成（smalltools/_bt_all.py）。数据源：kline_store 长历史指数（基金方案，离线可复现）+ 腾讯日K（ETF五条件，依赖网络）。", ""]
 
     if fp:
-        L += ["", "## 一、基金买卖实操方案（三策略，fund-investment-plan.md）", ""]
+        L += ["", "## 一、基金买卖实操方案（三策略，基金投资方案.md）", ""]
         d = fp.get("dca", {})
         L.append(f"- ① 智能定投（{d.get('name')}，MA偏离法）：累计投入 {d.get('total_invested')}，期末 {d.get('final_value')}，"
                  f"总收益 {d.get('total_return_pct')}%，年化 {d.get('cagr_pct')}%；一次性投入对照 {d.get('lumpsum_return_pct')}% → 定投纪律跑赢择时。")

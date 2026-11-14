@@ -3,7 +3,7 @@
 > 实现文件：
 > - 引擎：`strategy/trade/TTradeEngine.kt`、`strategy/trade/TTradeModels.kt`
 > - Pipeline 节点：`strategy/topology/pipelines/TTradePipelineNodes.kt`
-> - 时段策略：`strategy/topology/pipelines/TTimeSlotStrategy.kt`（**完整权重表已并入本文档第八节**，专项见 `t-trade-time-slots.md`）
+> - 时段策略：`strategy/topology/pipelines/TTimeSlotStrategy.kt`（**完整权重表已并入本文档第八节**，专项见 `做T时段.md`）
 > - 日内分析：`strategy/data/IntradayAnalyzer.kt`
 > - Pipeline 定义：`assets/usecases/t_trade_pipeline.xml`、`t_trade_usecase.xml`
 > - 执行器：`strategy/topology/xml/DagTradeExecutor.kt`（`executeTTradePipeline`）
@@ -300,7 +300,7 @@ confidence    = (rawConfidence × timeAdj.confidenceScale).coerceIn(0.0, 1.0)
 | 14:00-14:30 方向选择 | 盯 | +10 | +10 | 100% |
 | 14:30-15:00 定调时刻 | 决 | +15 | +15 | 110% |
 
-> 详见 `docs/topology/t-trade-time-slots.md`。
+> 详见 `docs/topology/做T时段.md`。
 
 ---
 

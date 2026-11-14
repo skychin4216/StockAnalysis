@@ -388,7 +388,7 @@ def _check_mainforce(h, state, force_push=False):
 def _fed_hike_phase(today=None):
     """读事件库，判定当前是否处于美联储加息周期及所处阶段。
 
-    实证依据（learned_history.fed_rate_hike / docs/fed_hike_a_share_impact.md）：
+    实证依据（learned_history.fed_rate_hike / docs/美联储加息对A股影响.md）：
       T+5 内   落地期（利空提前定价，勿恐慌）
       T+10~60  杀估值期（高 PE / 亏损票跌幅最深 → 高估值持仓要提示）
       T+60+    周期中段（冲击递减）

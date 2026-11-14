@@ -2,8 +2,8 @@
 """国家队（中央汇金/证金）与大基金（国家集成电路产业投资基金等）进出检测。
 
 规则出处：
-  · 《national_flow_research.md》—— 国家队 ETF 行为与十大持有人规律（附核查：本实现只用个股层面法定披露）
-  · 《institutional_breakout_guide.md》§8/§9 —— FundFlowAnalyzer 流入/流出扫描口径
+  · 《国家队资金研究.md》—— 国家队 ETF 行为与十大持有人规律（附核查：本实现只用个股层面法定披露）
+  · 《机构突破指南.md》§8/§9 —— FundFlowAnalyzer 流入/流出扫描口径
   · 《institutional_breakout.py》—— NATIONAL_AUTHORITY 权威性加权 / 连续两期确认
 
 数据源（与 _holder_signals.py 同一接口，可回溯 2008，季度粒度）：

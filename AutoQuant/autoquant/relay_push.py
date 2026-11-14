@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """PC → APK 主动推送（P3）—— 与既有企业微信推送**并联**，不是替换。
 
-设计定稿见 `docs/bridge-relay-design.md` §6.2：
+设计定稿见 `docs/桥接中继设计.md` §6.2：
     「推送落点增加：企业微信推送的同时写 `pc/push/{deviceId}/`」
 
 为什么两条都要

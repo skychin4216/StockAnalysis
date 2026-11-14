@@ -101,7 +101,7 @@ taskLogs(id, cursor)         // 增量日志
    `python -m autoquant.relay_worker`。
 3. **APK**：📡 远程 → 「🔗 测试中继连接」→ 成功后点快捷任务（如「📊 每日选股+发布」）→ 实时看日志 → 任务结束查看结果。
 
-逐步图解见 [cs-login-chat-guide.md](cs-login-chat-guide.md)。
+逐步图解见 [CloudStudio登录与对话指南.md](CloudStudio登录与对话指南.md)。
 
 ## 6. 后续演进（Roadmap）
 
@@ -111,7 +111,7 @@ taskLogs(id, cursor)         // 增量日志
 | P1 | WebSocket 实时日志推送（替代 2s 轮询） | ⏳ 待做 |
 | P2 | CodeBuddy CLI 桥接（PC 安装 codebuddy 后自动可用） | ⏳ 依赖安装 |
 | P3 | COS 中转通道（跨网：APK ⇄ COS ⇄ relay_worker ⇄ PC） | ✅ 已实现（2026-09-13；局域网/IP 方案已删除） |
-| P4 | 任务结果结构化回传（候选 JSON 直接落 APK 工作台） | ✅ 已实现（2026-09-14：`candidates.fetch` 回拉 + `pc/push` 主动推送落 `PcCandidatesDialog`；详见 [bridge-relay-design.md](bridge-relay-design.md)） |
+| P4 | 任务结果结构化回传（候选 JSON 直接落 APK 工作台） | ✅ 已实现（2026-09-14：`candidates.fetch` 回拉 + `pc/push` 主动推送落 `PcCandidatesDialog`；详见 [桥接中继设计.md](桥接中继设计.md)） |
 
 ## 7. 安全注意
 

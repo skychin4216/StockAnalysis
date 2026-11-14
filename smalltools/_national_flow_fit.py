@@ -2,8 +2,8 @@
 """国家队/大基金持有进出 —— 回溯拟合（回答「按这个思路选到的股票，后期起飞的概率是多少」）。
 
 规则出处：
-  · E:\\Android\\work\\dev\\选股思路\\national_flow_research.md
-  · E:\\Android\\work\\dev\\选股思路\\institutional_breakout_guide.md（§8 FundFlowAnalyzer）
+  · E:\\Android\\work\\dev\\选股思路\\国家队资金研究.md
+  · E:\\Android\\work\\dev\\选股思路\\机构突破指南.md（§8 FundFlowAnalyzer）
   · E:\\Android\\work\\dev\\选股思路\\institutional_breakout.py（NATIONAL_AUTHORITY / 连续两期确认）
 
 口径（与线上 node 同源，全部无未来函数）：

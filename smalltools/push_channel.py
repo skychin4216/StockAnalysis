@@ -830,7 +830,7 @@ def relay_push(title, content, cfg, kind="notice", payload=None, force=False):
     """P3：并联「PC → APK 中继箱」通道（best-effort，绝不影响企微结果）。
 
     企业微信把消息推给**人**，中继箱把消息推给**APK 本身** —— 两者职责不同，
-    故并联而非替换（见 docs/bridge-relay-design.md §6.2）。
+    故并联而非替换（见 docs/桥接中继设计.md §6.2）。
     缺 COS 配置 / relay 模块不可用 / 无已登记设备时静默跳过，绝不抛异常。
 
     @param payload 结构化附加数据。APK 端**优先读它**：选股结果应传

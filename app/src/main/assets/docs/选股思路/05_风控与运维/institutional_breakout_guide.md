@@ -407,7 +407,7 @@ python institutional_breakout.py --mode single --codes 300308  # 单只完整诊
 | 文件 | 作用 |
 |---|---|
 | **`institutional_breakout.py`** | 🎯 **整合脚本（本文件配套）**：起飞选股池 + 机构加仓 + 趋势规律 + 止损价 + ETF资金流 + 国家队进出 + 业绩埋伏，全部在一个文件 |
-| `institutional_breakout_guide.md` | 本思路文档 |
+| `机构突破指南.md` | 本思路文档 |
 
 ### 11.2 数据缓存（填真实季报即可被自动加载）
 

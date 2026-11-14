@@ -2,7 +2,7 @@
 
 > 日期：2026-07-29
 > 狀態：設計中
-> 關聯文檔：`agent-architecture-refactoring-plan.md`（技術實施方案）
+> 關聯文檔：`智能体架构重构方案.md`（技術實施方案）
 
 ---
 
@@ -20,7 +20,7 @@
 ### 1.2 與現有系統的關係
 
 ```
-現有架構（agent-architecture-refactoring-plan.md）:
+現有架構（智能体架构重构方案.md）:
   ├── 體系 A: UnifiedAgentRunner (Quick/Pipeline/V2 三模式)
   └── 體系 B: DAG Pipeline (Kahn 拓撲排序 + NodeRegistry)
 
@@ -1158,9 +1158,9 @@ object MidTermAgentCluster {
 
 ---
 
-## 十一、與 agent-architecture-refactoring-plan.md 的關係
+## 十一、與 智能体架构重构方案.md 的關係
 
-| 維度 | refactoring-plan.md | 本文檔 (deepseek_opencode.md) |
+| 維度 | refactoring-plan.md | 本文檔 (DeepSeek接入说明.md) |
 |------|--------------------|-----------------------------|
 | 定位 | 技術實施方案 | 架構設計藍圖 |
 | 重點 | DAG 統一 + 類型安全 + 註解註冊 | 雙軌制 Agent + 權限模型 + 記憶系統 |

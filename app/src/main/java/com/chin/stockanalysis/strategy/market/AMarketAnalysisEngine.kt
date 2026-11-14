@@ -14,7 +14,7 @@ import kotlin.math.min
 /**
  * ## A股大盘分析引擎（AMarketAnalysisEngine）
  *
- * 参考 agent-architecture-refactoring-plan.md §12.6 实现。
+ * 参考 智能体架构重构方案.md §12.6 实现。
  * 六维分析：
  *   1. 趋势与形态（3日不新低 / 均线粘合 / 逃顶信号）
  *   2. 量能与资金（放量/缩量/平量）

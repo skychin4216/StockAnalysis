@@ -22,7 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "fund_klines.json")
 HDR = {"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"}
 
-# 默认基金池（fund-investment-plan.md 六个 ETF + 沪深300 基准）
+# 默认基金池（基金投资方案.md 六个 ETF + 沪深300 基准）
 DEFAULT_POOL = {
     "sh510300": "沪深300ETF", "sh510880": "红利ETF", "sh510500": "中证500ETF",
     "sh513100": "纳指ETF", "sh518880": "黄金ETF", "sz159915": "创业板ETF",

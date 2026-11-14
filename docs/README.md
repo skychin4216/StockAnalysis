@@ -9,13 +9,13 @@
 |---|---|
 | 查某个**统计/回测结论**（胜率、变盘、做T、止损、首板…） | `量化统计与算法手册.md`（77 节，顶部有目录） |
 | 用某个**脚本/工具**（跑回测、推数据、看持仓） | `../smalltools/SCRIPTS.md` |
-| 搞懂**代码/XML Pipeline 怎么走**、双端怎么分工 | `ARCHITECTURE.md` → `architecture/` → `topology/` |
+| 搞懂**代码/XML Pipeline 怎么走**、双端怎么分工 | `架构总览.md` → `architecture/` → `topology/` |
 | 看**选股/板块思路原文**（人写的笔记，不是代码） | `选股思路/README.md`（二级索引） |
 | 看**做T/解套/持仓**具体参数与实操 | `持仓管理/`、`选股思路/03_技术形态与量价/做T与自动买卖完整方案.md` |
 | 看**宏观冲击**（战争/油价/黄金/加息）统计 | `战争油价黄金美元加息统计.md`（结论）+ `油价黄金每日复盘.md`（每日快照） |
 | 看**分红/填权贴权**统计 | `分红填权贴权统计.md` |
 | 看**每日/阶段复盘记录** | `复盘记录.md` |
-| 看**AI/Agent 架构**（对话、多智能体、LLM 路由） | `agent/`、`ai-multi-agent-chat-architecture.md` |
+| 看**AI/Agent 架构**（对话、多智能体、LLM 路由） | `agent/`、`多智能体对话架构.md` |
 | 看**外部研报/PDF 的分析结论** | `refer_docs/`（配套 `.codebuddy/skills/refer-docs-watch`） |
 
 ## 2. 目录结构
@@ -28,7 +28,7 @@ docs/
 ├── 油价黄金每日复盘.md             ← 【硬编码写入】每日宏观快照
 ├── 分红填权贴权统计.md             ← 【硬编码写入】
 ├── 复盘记录.md                     ← 【硬编码写入】每日/阶段复盘
-├── ARCHITECTURE.md                 ← 双仓/双端总体架构（入口文档）
+├── 架构总览.md                 ← 双仓/双端总体架构（入口文档）
 ├── 四相链节点手册.md               ← 四相五层链节点逐个说明
 ├── 选股思路/                       ← 人写的选股/板块笔记（二级索引见其 README）
 │   ├── 01_板块与资金流/  02_量化模型与系统/  03_技术形态与量价/
@@ -69,10 +69,13 @@ docs/
    不要为一次统计新建 md。
 2. **人写的思路笔记 → `选股思路/<分类>/`**：先查 `选股思路/README.md` 有没有覆盖；
    **不要建「06_思路整理」这类杂项目录**（2026-11-14 已因重复而撤销）。
-3. **代码结构变化 → `ARCHITECTURE.md` / `topology/`**：不要写进统计手册。
+3. **代码结构变化 → `架构总览.md` / `topology/`**：不要写进统计手册。
 4. **外部资料 → `refer_docs/`**：一份资料一个 md，命名 `YYYYMMDD_主题.md`。
 5. **自动生成的报告 → `strategy/` `trend_charts/` `agent-stock-picking-plan/`**：
    可以随时删了重生成，**不要手改**。
+6. **文件名一律中文**（2026-11-14 定规）：除 `README.md`、`premkt/YYYY-MM-DD.md`、
+   `refer_docs/postmortem_YYYYMMDD.md`（这几个是**脚本按日期生成**，改名会断写入）外，
+   `.md` 文档不要用英文名。新增文档若英文名被引用后再改，要全仓搜索同步。
 
 ## 5. 2026-11-14 整理记录
 
@@ -82,3 +85,9 @@ docs/
 - 删除 `选股思路/06_思路整理/`：其中 7 篇与 02/03/05 **同名重复**（分类版更完整），
   独有 6 篇按主题归入 02/03/04 与 `基金方案/`。
 - 删除 `选股思路/股票功能参数实战分析_做T_解套_选股.md`（与 `持仓管理/` 同名同大小重复）。
+- **英文名 `.md` 全部改中文名（45 个）**，全仓 63 处引用同步替换。典型：
+  `ARCHITECTURE.md`→`架构总览.md`、`agent/agent-architecture.md`→`agent/智能体架构.md`、
+  `topology/t-trade-system.md`→`topology/做T系统.md`、`strategy/stock-picking-methodology.md`→
+  `strategy/选股方法论.md`、`market-db.md`→`行情数据库.md`。
+  保持英文的只有：`README.md`、`premkt/YYYY-MM-DD.md`、`refer_docs/postmortem_*.md`（脚本按日期生成）、
+  `*.html` 与 `architecture.xml`（生成产物 / 工具依赖）。

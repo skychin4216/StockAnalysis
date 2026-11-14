@@ -24,7 +24,7 @@ docs/选股思路/
 | `国家队资金.md` | 国家队/汇金动向 | `national_etf_share`（国家队 ETF 份额节点） |
 | `机构持续加仓自动选股池.md` | 机构增持保送 | `inst_buy_recent`（`InstBuyRecentNode` + `_inst_buy_recent.py`） |
 | `资金流选股策略_优化设计方案_v2.1.md` | 个股资金流双层评分 | `fund_flow_pipeline.xml` / `_stock_fundflow.py` |
-| `national_flow_research.md` | 北向/国家队资金研究 | 同上 + `data/_inst_pool.json` |
+| `国家队资金研究.md` | 北向/国家队资金研究 | 同上 + `data/_inst_pool.json` |
 | `deepseek_ETF_选股思路.md` / `ETF选股思路.md` | ETF/行业主题选股 | `etf_ambush_pipeline.xml`（`_etf_ambush_scan`） |
 
 **整合要点**：资金流类思路高度重叠，统一收敛到两条已落地管线——
@@ -85,7 +85,7 @@ XML DAG 单一事实源（`app/src/main/assets/usecases/*.xml`）。口诀类经
 | `如何识别高控盘.md` | 游资/单主力/多机构控盘识别（仅加减分不拦截） | `smalltools/_control_identify.py` / `_control_chart.py` / `_chip_dist`（筹码）/ `_inst_holdings`（机构数）/ `control_identify_pipeline.xml` |
 | `上市公司财务健康完整核查思路.md` | 财务健康核查 | `_fund_guard`（PE/PB/营收/净利/ROE/PEG） |
 | `Alpha智投_配置与运维_部署监控手册.md` | 部署运维 | `daemon_ctl` / `tasks/` / CloudStudio 部署 |
-| `institutional_breakout_guide.md` / `institutional_breakout.py` | 机构突破 | 机构突破策略（待接入 `usecase_pipeline`） |
+| `机构突破指南.md` / `institutional_breakout.py` | 机构突破 | 机构突破策略（待接入 `usecase_pipeline`） |
 
 **整合要点**：止损/财务闸门已落地（`_dynamic_sell` / `_fund_guard`）；
 大盘自适应已落地（`_market_context` + `adaptive_params`）。机构突破类目前是**独立脚本**，

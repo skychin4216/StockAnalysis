@@ -1032,6 +1032,11 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 setPadding(0, 2, 0, 2)
             }
             vals.forEachIndexed { i, t -> tr.addView(mkUCell(ctx, t, w[i], "#%06X".format(0xFFFFFF and colorOf(i, t)), 8.5f, false)) }
+            // 2026-11-14 用户需求：长按某只票 → 加仓 / 减仓 / 删除（不用再进编辑页）
+            tr.setOnLongClickListener {
+                if (r.pos != null) showHoldingActions(ctx, r)
+                true
+            }
             table.addView(tr)
         }
         scroll.addView(table)
@@ -1054,6 +1059,129 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
     private data class UnifiedRow(
         val code: String, val name: String, val status: String, val pos: RealPositionEntity?
     )
+
+    // ── 持仓行长按：加仓 / 减仓 / 删除（2026-11-14 用户需求）────────────────────
+
+    /**
+     * 长按实仓行 → 三选一。等价于进「✏ 编辑持仓」再改数字，但少走三层页面。
+     *
+     * · 加仓：数量 + 价格 → 加权成本合并（`(旧量×旧价 + 新量×新价) / 总数量`）
+     * · 减仓：扣减数量；减到 0 自动清仓（markInactive），不留 0 股僵尸行
+     * · 删除：直接清仓（二次确认）
+     *
+     * 全部写 `real_positions`（与编辑页同一张表，页面刷新即生效）；
+     * 锁定仓（is_core）照样能改 —— 锁定只约束**程序自动交易**，不约束人工操作。
+     */
+    private fun showHoldingActions(ctx: android.content.Context, r: UnifiedRow) {
+        val pos = r.pos ?: return
+        val bare = r.code.takeLast(6)
+        val title = "%s %s ｜ %d股 成本%.3f".format(r.name, bare, pos.quantity, pos.avgBuyPrice)
+        val items = arrayOf("➕ 加仓", "➖ 减仓", "🗑 删除（清仓）")
+        AlertDialog.Builder(ctx)
+            .setTitle(title)
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> askQtyPrice(ctx, r, pos, add = true)
+                    1 -> askQtyPrice(ctx, r, pos, add = false)
+                    else -> AlertDialog.Builder(ctx)
+                        .setTitle("删除持仓")
+                        .setMessage("把 %s %s 从持仓里清掉？\n（= 清仓，数量归 0；不是卖出委托）".format(r.name, bare))
+                        .setPositiveButton("删除") { _, _ -> applyHoldingChange(ctx, r, pos, 0, 0.0, add = false) }
+                        .setNegativeButton("取消", null)
+                        .show()
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    /** 弹「数量 + 价格」输入框（价格默认取现价/成本，减少手输）。 */
+    private fun askQtyPrice(ctx: android.content.Context, r: UnifiedRow, pos: RealPositionEntity, add: Boolean) {
+        val dp = { v: Int -> (v * ctx.resources.displayMetrics.density).toInt() }
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), 0)
+        }
+        val qtyEt = EditText(ctx).apply {
+            hint = if (add) "加仓数量（股，100 的整数倍）" else "减仓数量（股，最多 ${pos.quantity}）"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText(if (add) "100" else "")
+        }
+        val priceEt = EditText(ctx).apply {
+            hint = "成交价（默认现价）"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+                android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            val px = if (pos.currentPrice > 0) pos.currentPrice else pos.avgBuyPrice
+            setText("%.3f".format(px))
+        }
+        box.addView(qtyEt)
+        box.addView(priceEt)
+        box.addView(TextView(ctx).apply {
+            text = if (add) "加仓后成本按加权平均重算" else "减到 0 会自动清仓"
+            textSize = 10f
+            setTextColor(android.graphics.Color.parseColor("#90A4AE"))
+            setPadding(0, dp(4), 0, 0)
+        })
+        AlertDialog.Builder(ctx)
+            .setTitle((if (add) "加仓 " else "减仓 ") + r.name + " " + r.code.takeLast(6))
+            .setView(box)
+            .setPositiveButton("确定") { _, _ ->
+                val q = qtyEt.text.toString().trim().toIntOrNull() ?: 0
+                val px = priceEt.text.toString().trim().toDoubleOrNull() ?: 0.0
+                if (q <= 0) {
+                    Toast.makeText(ctx, "数量要大于 0", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                if (!add && q > pos.quantity) {
+                    Toast.makeText(ctx, "最多减 ${pos.quantity} 股", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                applyHoldingChange(ctx, r, pos, q, px, add)
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    /** 真正落库 + 刷新页面。 */
+    private fun applyHoldingChange(
+        ctx: android.content.Context, r: UnifiedRow, pos: RealPositionEntity,
+        qty: Int, price: Double, add: Boolean
+    ) {
+        val db = StockDatabase.getInstance(ctx)
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                if (add) {
+                    val px = if (price > 0) price else pos.avgBuyPrice
+                    val nq = pos.quantity + qty
+                    val na = if (nq > 0) (pos.quantity * pos.avgBuyPrice + qty * px) / nq else px
+                    db.realPositionDao().updatePosition(
+                        pos.id, nq, na, pos.stockName, pos.sector, pos.notes, pos.isCore
+                    )
+                } else {
+                    val nq = pos.quantity - qty
+                    if (nq <= 0) {
+                        db.realPositionDao().markInactive(pos.id)
+                    } else {
+                        db.realPositionDao().updatePosition(
+                            pos.id, nq, pos.avgBuyPrice, pos.stockName, pos.sector, pos.notes, pos.isCore
+                        )
+                    }
+                }
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        ctx,
+                        if (add) "已加仓 %d 股".format(qty) else "已减仓 %d 股".format(qty),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    refreshPositions()   // 持仓表 / 概览 / 纪律卡片一起刷新
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(ctx, "保存失败: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 
     // ── 死猫跳诊断（连跌8-9天→弱反弹≤1.5%，本地60日K线；口径同 smalltools/_streak_rebound_bt.detect）──
     private data class DeadCatResult(

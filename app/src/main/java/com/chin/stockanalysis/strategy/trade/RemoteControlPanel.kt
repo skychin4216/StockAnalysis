@@ -354,6 +354,22 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 ).apply { rightMargin = 6.dp() })
             }
         })
+        // 2026-11-14 用户需求：把 exe 持仓页那颗「🔒 锁定/解锁」搬到远程命令页。
+        // 与 PC/exe 同语义：锁定 = 程序完全不碰（不做T / 不止损止盈 / 不参与超限削仓），
+        // 只约束自动交易，人工操作（长按加仓减仓删除）照样能做。
+        quick.addView(TextView(context).apply {
+            text = "🔒 锁定/解锁持仓"
+            textSize = 12.5f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(14.dp(), 3.dp(), 14.dp(), 3.dp())
+            minHeight = 0; minimumHeight = 0
+            minWidth = 0; minimumWidth = 0
+            background = rnd(0xFF6A1B9A.toInt(), 8.dp())
+            setOnClickListener { showLockDialog() }
+        }, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = 6.dp() })
         cmdPage.addView(quick)
 
         // ── 🛡 交易风控闸门（2026-09-26 用户需求）──
@@ -563,6 +579,64 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
      * - **PC → APK**：各数据包一键下载（选股候选/复盘/统计/高股息/参数/行情库/量化持仓）
      * - **APK → PC**：只上传值得做对比的 6 类（选股、做T、持仓、回测、AI精选、高股息自算）
      */
+    /**
+     * 🔒 锁定/解锁持仓（2026-11-14 用户需求：远程命令页也要能改）。
+     *
+     * 直接写 `real_positions.is_core`（与「★ 核心仓」勾选同一字段），**不经过 PC** ——
+     * 即使 PC 没开也能立刻让执行器停下：`AutoTradeExecutor` 的止损止盈 / 做T / 超限削仓
+     * 三处都读 isCore（见 lockedBare()）。
+     */
+    private fun showLockDialog() {
+        val ctx = context.applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            val pos = try {
+                com.chin.stockanalysis.stock.database.StockDatabase.getInstance(ctx)
+                    .realPositionDao().getAllActive().filter { it.quantity > 0 }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, "读持仓失败: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+                return@launch
+            }
+            withContext(Dispatchers.Main) {
+                if (pos.isEmpty()) {
+                    Toast.makeText(context, "当前没有持仓", Toast.LENGTH_SHORT).show()
+                    return@withContext
+                }
+                val names = pos.map {
+                    "%s %s".format(it.stockName, it.stockCode.takeLast(6)) +
+                        (if (it.isCore) "（已锁定）" else "")
+                }.toTypedArray()
+                val checked = BooleanArray(pos.size) { pos[it].isCore }
+                android.app.AlertDialog.Builder(context)
+                    .setTitle("选择要锁定的持仓（勾选=程序不碰）")
+                    .setMultiChoiceItems(names, checked) { _, which, isChecked -> checked[which] = isChecked }
+                    .setPositiveButton("保存") { _, _ ->
+                        val db = com.chin.stockanalysis.stock.database.StockDatabase.getInstance(ctx)
+                        CoroutineScope(Dispatchers.IO).launch {
+                            var n = 0
+                            pos.forEachIndexed { i, p ->
+                                if (p.isCore == checked[i]) return@forEachIndexed
+                                try {
+                                    db.realPositionDao().updatePosition(
+                                        p.id, p.quantity, p.avgBuyPrice, p.stockName,
+                                        p.sector, p.notes, checked[i]
+                                    )
+                                    n++
+                                } catch (_: Exception) {
+                                }
+                            }
+                            withContext(Dispatchers.Main) {
+                                Toast.makeText(context, "已更新 $n 只的锁定状态", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                    .setNegativeButton("取消", null)
+                    .show()
+            }
+        }
+    }
+
     private fun buildSyncPage(upload: Boolean): View {
         val ctx = context
         val cloud = com.chin.stockanalysis.cloud.CloudSyncManager(ctx)

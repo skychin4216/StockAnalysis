@@ -4,7 +4,7 @@
 
   核心: 日K读机构意图 + 外盘情绪 + 板块实时新闻 + 龙头状态
 
-  调用链（**不是孤儿节点**，2026-10-07 澄清，详见 docs/topology/t-trade-system.md 第 0 节）:
+  调用链（**不是孤儿节点**，2026-10-07 澄清，详见 docs/topology/做T系统.md 第 0 节）:
     APK: AppBackgroundRunner.monitorTTradeOpportunities（开机 + 每 5 分钟）
          → UseCaseLoader.run("t_trade") → t_trade_usecase.xml → 本文件
     PC : smalltools/_t_trade_usecase.py（守护 15:20 复盘 / 盘中选股轮 / 非交易日 20:00）

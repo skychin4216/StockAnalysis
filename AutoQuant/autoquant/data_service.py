@@ -29,7 +29,7 @@ except ImportError:
     from dragon_filter import DragonStockFilter, StockFilterConfig
     from remote_control import RemoteControl, get_token, TASK_TYPES, TASKS_FILE
 
-# ★ 2026-09-13：局域网直连已废弃（见 docs/bridge-relay-design.md）。
+# ★ 2026-09-13：局域网直连已废弃（见 docs/桥接中继设计.md）。
 # HTTP 仅监听本机回环，供 relay_worker 中继调用；APK 走 COS 中继，不再填 IP、不要求同一 WiFi。
 # 改回 0.0.0.0 会把 PC 端口暴露给整个局域网，请勿回退。
 DEFAULT_HOST = '127.0.0.1'

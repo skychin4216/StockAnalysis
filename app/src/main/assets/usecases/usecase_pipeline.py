@@ -8571,8 +8571,8 @@ def _inst_holding_judge_node(ctx, node, inputs):
 
 # ══════════════════════════════════════════════════════════════════════════
 # 国家队 / 大基金持有进出（national_flow，2026-09-13 新增；同日 v2 扩直接持股通道）
-#   规则出处：E:\Android\work\dev\选股思路\national_flow_research.md
-#             E:\Android\work\dev\选股思路\institutional_breakout_guide.md（§8 FundFlowAnalyzer）
+#   规则出处：E:\Android\work\dev\选股思路\国家队资金研究.md
+#             E:\Android\work\dev\选股思路\机构突破指南.md（§8 FundFlowAnalyzer）
 #   数据资产：data/_national_flow_hist.json（smalltools/_national_flow.py --build）
 #   三条通道 —— ①free 十大流通股东（季报）②lock 十大股东锁定部分（限售=定增锁定，季报）
 #             ③ann 股东增减持+定增获配公告（T+1）
@@ -8731,8 +8731,8 @@ def _national_flow_node(ctx, node, inputs):
 
 # ══════════════════════════════════════════════════════════════════════════
 # 国家队（汇金）宽基 ETF 份额动向（national_etf_share，2026-09-13 新增）
-#   规则出处：E:\Android\work\dev\选股思路\national_flow_research.md、
-#             institutional_breakout_guide.md（§8 FundFlowAnalyzer 流入/流出扫描）
+#   规则出处：E:\Android\work\dev\选股思路\国家队资金研究.md、
+#             机构突破指南.md（§8 FundFlowAnalyzer 流入/流出扫描）
 #   数据资产：data/_etf_share_signal.json（当日拐点信号，smalltools/_etf_share_flow.py）
 #             data/_etf_share_hist.json（逐只宽基 ETF 份额四象限 + 持有人结构）
 #   ★ 与 national_flow 的分工（互补，勿合并）：

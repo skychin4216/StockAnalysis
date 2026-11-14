@@ -12,8 +12,8 @@ import java.io.File
 /**
  * ## 国家队 / 大基金持有进出 usecase 的 APK 侧节点（2026-09-13 新增）
  *
- * 规则出处：`E:\Android\work\dev\选股思路\national_flow_research.md`、
- * `institutional_breakout_guide.md`（§8 FundFlowAnalyzer 流入/流出扫描）、
+ * 规则出处：`E:\Android\work\dev\选股思路\国家队资金研究.md`、
+ * `机构突破指南.md`（§8 FundFlowAnalyzer 流入/流出扫描）、
  * `institutional_breakout.py`（NATIONAL_AUTHORITY 权威性加权 / 连续两期确认）。
  *
  * 与 Python 引擎 `app/src/main/assets/usecases/usecase_pipeline.py` 的 `national_flow` 节点

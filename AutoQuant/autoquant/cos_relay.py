@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """COS 消息中继（PC 侧）—— APK ↔ PC 纯联网通讯：无局域网、不填 IP、不填 token。
 
-设计定稿见 `docs/bridge-relay-design.md`（2026-09-13 修订：彻底取消局域网/IP 模式）。
+设计定稿见 `docs/桥接中继设计.md`（2026-09-13 修订：彻底取消局域网/IP 模式）。
 本模块**只做运输层**：把腾讯云 COS 当消息总线，提供「按键读写 + 统一信封 + 签名 + 幂等」。
 
 键空间（prefix 默认 `stockanalysis/bridge`，与业务数据前缀隔离）:
@@ -130,7 +130,7 @@ def make_envelope(kind: str, method: str, params: Optional[Dict] = None,
                   device_id: str = DEFAULT_DEVICE, seq: int = 0,
                   reply_to: Optional[str] = None, ok: bool = True,
                   data: Optional[Dict] = None, err: Optional[str] = None) -> Dict:
-    """构造统一信封（见 docs/bridge-relay-design.md §4.2）。"""
+    """构造统一信封（见 docs/桥接中继设计.md §4.2）。"""
     return {
         "v": 1,
         "msgId": uuid.uuid4().hex,

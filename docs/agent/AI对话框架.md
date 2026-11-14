@@ -91,6 +91,6 @@ data class ConversationEntity(
 
 ## 六、相关文档
 
-- [项目 Agent 架构](agent-architecture.md)
-- [LLM 架构（legacy）](llm-architecture.md)
-- [智能体 TAB 架构](../ui/agent-tab-architecture.md)
+- [项目 Agent 架构](智能体架构.md)
+- [LLM 架构（legacy）](大模型链路架构.md)
+- [智能体 TAB 架构](../ui/智能体页架构.md)
