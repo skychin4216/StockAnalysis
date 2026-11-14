@@ -277,10 +277,10 @@ patternSummary / stockFlowLines / failureAnalysis / diagnosticSummary
 
 
 ## 十一、2026-11-07 架构变更索引
-本轮新增三个月回测拟合与结构化推送链路：统一入口 smalltools/_recent3_fit.py；PC→APK push_latest 发布/消费收敛；APK→COS apk_picks_latest 上行；通知页图→表→原文横滑。详见 docs/architecture/dual-end-overview.md、docs/background/background-services.md、docs/大盘环境与节日统计手册.md §48。
+本轮新增三个月回测拟合与结构化推送链路：统一入口 smalltools/_recent3_fit.py；PC→APK push_latest 发布/消费收敛；APK→COS apk_picks_latest 上行；通知页图→表→原文横滑。详见 docs/architecture/dual-end-overview.md、docs/background/background-services.md、docs/量化统计与算法手册.md §48。
 
 ## 十二、2026-11-07 第二批变更索引（口径 / 节奏 / 悬浮窗 / 图表）
-1. **统计口径**：新增 `smalltools/_pick_accuracy_real.py`，从真实推送 `round_tables/*.csv` 去重统计 366 只 + APK 70 单 + 2008 起 26287 条台账，结论 `docs/大盘环境与节日统计手册.md §49`。`_usecase_bt_accuracy.py` 的 n=2 只是月度锚点，不作为「选了几只票」的答案。
+1. **统计口径**：新增 `smalltools/_pick_accuracy_real.py`，从真实推送 `round_tables/*.csv` 去重统计 366 只 + APK 70 单 + 2008 起 26287 条台账，结论 `docs/量化统计与算法手册.md §49`。`_usecase_bt_accuracy.py` 的 n=2 只是月度锚点，不作为「选了几只票」的答案。
 2. **节奏对齐**：`_daemon_ctl.py` publish 显式 `--interval 600`、CLI 默认 300→600；`AutoPickRhythm.nextWakeAt()` 补 09:00/15:00/15:10 唤醒点。APK/PC 默认轮间隔统一 10 分钟。
 3. **悬浮提醒（maosheng 设计移植）**：新增 `service/PickAlertStore.kt` / `PickAlertOverlayView.kt` / `PickAlertOverlayService.kt`；Manifest 加 `SYSTEM_ALERT_WINDOW` 与 dataSync 服务；`SettingsFragment` 加开关+授权跳转；`MainActivity.onStop/onStart` 启停；`PushBundleIngest` 成功后 `render()` 即时重绘。数据 = `filesDir/push_latest.json` 的 picks/tplan，不另起一套选股。
 4. **黄金并入大盘图**：`_index_market_chart.py` 增 `load_gold_snaps()` / `_gold_series()` / `GOLD_*` 常量，归一化折线与同轴日K蜡烛均带第 6 条 COMEX 黄金；`_publish_candidates` 盘前/指数图文案同步。
@@ -289,7 +289,7 @@ patternSummary / stockFlowLines / failureAnalysis / diagnosticSummary
 
 ## 十三、2026-11-07 第三批变更索引（合格率口径 / 19 列统一 / 质量闸门）
 
-1. **合格率口径定稿（用户口径）**：`smalltools/_pick_hit_rate.py` —— 「D+1~D+5 内任一日达标即合格」，三种判定并列（D+5 时点 / 区间任一日收盘 / 区间任一日盘中最高），四档阈值 0.1/1/3/5%，并给挂止盈单的期望收益。四路信号 = 实际推送表 + 龙头节点战法 + 连板战法 + 高股息埋伏；**必须配全池等权基准** `baseline` 与同窗口 `matched_rows`，否则绝对合格率从 40.6% 跳到 91.5% 只是口径红利。结论 `docs/大盘环境与节日统计手册.md §50`。
+1. **合格率口径定稿（用户口径）**：`smalltools/_pick_hit_rate.py` —— 「D+1~D+5 内任一日达标即合格」，三种判定并列（D+5 时点 / 区间任一日收盘 / 区间任一日盘中最高），四档阈值 0.1/1/3/5%，并给挂止盈单的期望收益。四路信号 = 实际推送表 + 龙头节点战法 + 连板战法 + 高股息埋伏；**必须配全池等权基准** `baseline` 与同窗口 `matched_rows`，否则绝对合格率从 40.6% 跳到 91.5% 只是口径红利。结论 `docs/量化统计与算法手册.md §50`。
 2. **新战法信号重放**：龙头复用 `_dragon_head.score_at`（T+1 开盘买），连板复用 `_limit_streak_bt` 同规则，高息用 `_dividend_watch.POOL_GROUPS` + 历史 TTM 股息率（`data/_dividend_cache.json`）+ pos60 + 20 日冷却。三者都只做**离线统计**，不改生产 DAG。
 3. **眼光诊断与质量闸门**：`_pick_alpha_diag.py`（绝对 / 横截面 alpha / 相对指数三口径）与 `_pick_quality_gate.py`（train 2026-09 / valid 2026-10 起样本外）。`low_pe` 是唯一 train/valid 双正规则；闸门配置 `data/_pick_quality_gate.json` 为 `status=candidate` / `applied_to_production=false`，默认 report 不拦截。手册 §51。
 4. **所有股票表统一 19 列（双轨）**：`_useful_cols.py` 新增 `ALIASES` / `_v` / `_cell` / `from_records` / `from_table`（按**列名**投影、`extra_to_note` 保留特有列）。`_daily_intel.render_pick_table()` 与 `_publish_candidates._render_pre_pick_from_bundle()` 改 19 列；`_review_tools._emit()` 给巡诊/实仓/埋伏**附加** `unified_header`/`unified_rows`（原表与 `color_cols` 不动）；APK `RemoteControlPanel` 增 `TABLE_INLINE_COLS_19` 双轨兼容。**36 列归档 CSV 原样保留**——它是 `csv_meta()` 与两个统计脚本的数据源。手册 §52。

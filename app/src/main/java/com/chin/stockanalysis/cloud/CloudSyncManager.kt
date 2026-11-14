@@ -833,6 +833,19 @@ class CloudSyncManager(private val context: Context) {
     ): Result<String> =
         downloadJsonTo(cfg, "postmortem.json", "postmortem.json", "多Agent复盘", onStatus)
 
+    /**
+     * 2026-11-14：APK 本机自动复盘（LocalPostmortem）**上行** COS → 固定 key `postmortem_local.json`。
+     * PC `cloud_download.sync_apk_postmortem()` 每轮守护读取后落 `data/_postmortem/apk_local.json`，
+     * exe「复盘」Tab 的「🧠 本机复盘（APK）」段可直接看。
+     * 注意：与 PC 自己的 `postmortem.json`（多Agent复盘）**分开两个 key**，互不覆盖。
+     */
+    suspend fun uploadPostmortemLocal(
+        cfg: CloudConfig,
+        jsonText: String,
+        onStatus: (String) -> Unit = {}
+    ): Result<String> =
+        uploadJsonTo(cfg, "postmortem_local.json", jsonText, "本机复盘", onStatus)
+
     /** 📡 雷达 TOP10（PC `smalltools/_ambush_rank.py --save --upload`）→ filesDir/ambush_top5.json（2026-11-05） */
     suspend fun downloadAmbushTop5(
         cfg: CloudConfig,

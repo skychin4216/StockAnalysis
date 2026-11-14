@@ -1073,16 +1073,8 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             setTextColor(Color.parseColor("#1565C0"))
             setPadding(dp(4), dp(2), dp(4), dp(2))
         }.also { statsDataTv = it })
-        // 2026-11-14 用户需求：「下拉刷新」后面加「多Agent复盘」，结果显示在统计末尾
-        statusRow.addView(TextView(requireContext()).apply {
-            text = "🧠 多Agent复盘"; textSize = 11f
-            setTextColor(Color.parseColor("#1565C0"))
-            setBackgroundColor(Color.parseColor("#E3F2FD"))
-            setPadding(dp(8), dp(3), dp(8), dp(3))
-            minimumHeight = 0; minHeight = 0
-            isClickable = true
-            setOnClickListener { renderPostmortem() }
-        })
+        // 2026-11-14 用户口径：APK **不加「多Agent复盘」控件**（按钮/远程下载都去掉），
+        //   改为每天收盘自动算本机复盘并追加到统计末尾；对话框说「复盘」也会立即生成同一份。
         statusRow.addView(TextView(requireContext()).apply {
             text = "🧹"; textSize = 14f
             setTextColor(Color.parseColor("#1565C0"))
@@ -1133,78 +1125,74 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
     }
 
     /**
-     * 2026-11-14 用户需求：把 PC 端「多 Agent 复盘」摘要（filesDir/postmortem.json）渲染到统计页末尾。
-     * 数据来源：PC `smalltools/_postmortem_agents.py` → COS postmortem.json → 远程「下载」拉取。
+     * 2026-11-14 用户口径：APK **不加「多Agent复盘」控件**（按钮 + 远程下载 + 手工渲染全部去掉）。
+     * 统计页末尾只自动展示**本机**复盘（filesDir/postmortem_local.json ← LocalPostmortem）：
+     *   · 每天收盘后 AutoPickDaemon.afterClose 自动生成；
+     *   · 「对话」里说「复盘」立即重算并回显（同一份文件，两处同步）。
      */
-    private fun renderPostmortem() {
+    private fun renderLocalPostmortem() {
         val ctx = requireContext()
-        val f = java.io.File(ctx.filesDir, "postmortem.json")
-        if (!f.exists() || f.length() == 0L) {
-            android.widget.Toast.makeText(
-                ctx, "本机没有 postmortem.json，请到「远程 → 下载 → 多Agent复盘」拉取",
-                android.widget.Toast.LENGTH_LONG
-            ).show()
-            return
-        }
-        val obj = runCatching { org.json.JSONObject(f.readText()) }.getOrNull()
-        if (obj == null) {
-            android.widget.Toast.makeText(ctx, "postmortem.json 解析失败", android.widget.Toast.LENGTH_SHORT).show()
-            return
-        }
         if (!this::statsContainer.isInitialized) return
         statsContainer.findViewWithTag<View>("pmBox")?.let { statsContainer.removeView(it) }
-
+        val txt = com.chin.stockanalysis.strategy.review.LocalPostmortem.cachedText(ctx)
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             tag = "pmBox"
             setPadding(0, dp(10), 0, dp(8))
         }
-        fun addLine(t: String, color: Int = 0xFF37474F.toInt(), size: Float = 11f) {
-            box.addView(TextView(ctx).apply {
-                text = t; textSize = size; setTextColor(color)
-                setPadding(dp(2), dp(2), dp(2), dp(2))
-            })
-        }
-        addLine("八、🧠 多Agent复盘（PC 生成 " + obj.optString("tag", "—") + "）", 0xFFE65100.toInt(), 12.5f)
-        val base = obj.optJSONObject("baseline")
-        if (base != null) {
-            addLine("基线：n=%d ｜ 5日均值 %.2f%% ｜ 胜率 %.1f%%".format(
-                base.optInt("n"), base.optDouble("mean5"), base.optDouble("win5")))
-        }
-        val cf = obj.optJSONArray("counterfactual") ?: org.json.JSONArray()
-        if (cf.length() > 0) {
-            addLine("反事实对照（代码重算）：", 0xFF1565C0.toInt())
-            for (i in 0 until cf.length()) {
+        box.addView(TextView(ctx).apply {
+            text = "十、🧠 自动复盘（本机 · 收盘自动生成）"
+            textSize = 12.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#E65100"))
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+        })
+        box.addView(TextView(ctx).apply {
+            text = txt ?: "本机还没有复盘结果：每天收盘后自动生成；也可在「对话」里输入「复盘」立即生成。"
+            textSize = 11f
+            setTextColor(Color.parseColor("#37474F"))
+            setPadding(dp(2), dp(4), dp(2), dp(6))
+        })
+        statsContainer.addView(box)
+
+        // 2026-11-14 用户口径（更正）：远程「多Agent复盘」下载的 postmortem.json（PC 生成）也自动展示，
+        //   仍然**不加控件**，有文件就追加第十一段（PC 多角色归因 + 进化提案，本机规则复盘替代不了）。
+        statsContainer.findViewWithTag<View>("pmPcBox")?.let { statsContainer.removeView(it) }
+        val pcObj = runCatching {
+            val pf = java.io.File(ctx.filesDir, "postmortem.json")
+            if (pf.exists() && pf.length() > 0L) org.json.JSONObject(pf.readText()) else null
+        }.getOrNull()
+        if (pcObj != null) {
+            val sb = StringBuilder("十一、🤖 多Agent复盘（PC 生成 " + pcObj.optString("tag", "—") + "）\n")
+            val b = pcObj.optJSONObject("baseline")
+            if (b != null) {
+                sb.append("基线：n=%d ｜ 5日均值 %.2f%% ｜ 胜率 %.1f%%\n".format(
+                    b.optInt("n"), b.optDouble("mean5"), b.optDouble("win5")))
+            }
+            val cf = pcObj.optJSONArray("counterfactual")
+            if (cf != null) for (i in 0 until cf.length()) {
                 val o = cf.optJSONObject(i) ?: continue
-                addLine("  · %s：n=%d ｜ 5日均值 %.2f%% ｜ 胜率 %.1f%%".format(
+                sb.append("  · %s：n=%d ｜ %.2f%% ｜ 胜率 %.1f%%\n".format(
                     o.optString("label"), o.optInt("n"), o.optDouble("mean5"), o.optDouble("win5")))
             }
-        }
-        val hyps = obj.optJSONArray("hypotheses") ?: org.json.JSONArray()
-        if (hyps.length() > 0) {
-            addLine("归因假设（多 Agent）：", 0xFF1565C0.toInt())
-            for (i in 0 until hyps.length()) {
-                val o = hyps.optJSONObject(i) ?: continue
-                addLine("  %d. %s（置信度 %.2f）".format(
+            val hy = pcObj.optJSONArray("hypotheses")
+            if (hy != null) for (i in 0 until hy.length()) {
+                val o = hy.optJSONObject(i) ?: continue
+                sb.append("  %d. %s（置信度 %.2f）\n".format(
                     i + 1, o.optString("claim"), o.optDouble("confidence")))
-                val ev = o.optJSONArray("evidence")
-                if (ev != null) for (k in 0 until ev.length()) addLine("     证据：" + ev.optString(k), 0xFF546E7A.toInt(), 10f)
             }
-        }
-        val exps = obj.optJSONArray("experiments") ?: org.json.JSONArray()
-        if (exps.length() > 0) {
-            addLine("进化提案（单变量实验，需人工确认）：", 0xFF1565C0.toInt())
-            for (i in 0 until exps.length()) {
-                val o = exps.optJSONObject(i) ?: continue
-                addLine("  · %s：%s → %s　预期：%s".format(
-                    o.optString("param"), o.optString("old"), o.optString("new"), o.optString("expect")))
-                addLine("    证伪：" + o.optString("falsify"), 0xFF546E7A.toInt(), 10f)
+            val ex = pcObj.optJSONArray("experiments")
+            if (ex != null && ex.length() > 0) {
+                sb.append("进化提案 ").append(ex.length()).append(" 条（需人工确认，详见 PC 报告）\n")
             }
+            statsContainer.addView(TextView(ctx).apply {
+                tag = "pmPcBox"
+                text = sb.toString().trimEnd()
+                textSize = 11f
+                setTextColor(Color.parseColor("#37474F"))
+                setPadding(dp(2), dp(8), dp(2), dp(6))
+            })
         }
-        val rep = obj.optString("report", "")
-        if (rep.isNotBlank()) addLine("完整报告：" + rep, 0xFF90A4AE.toInt(), 10f)
-        statsContainer.addView(box)
-        android.widget.Toast.makeText(ctx, "多Agent复盘已加载到统计末尾", android.widget.Toast.LENGTH_SHORT).show()
     }
 
     /** 2026-10-28：页面宽度恒为屏宽（与「经验笔记」页一致），宽表由 statsTable 内部横滚。
@@ -1255,6 +1243,8 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
                 setTextColor(Color.parseColor("#90A4AE"))
                 setPadding(dp(8), dp(10), dp(8), dp(4))
             })
+            // 2026-11-14：即使没有 workbench_stats.json，复盘块也自动显示（有就渲染，没有就一行提示）
+            renderLocalPostmortem()
             done()
             return
         }
@@ -1264,6 +1254,8 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             try {
                 val txt = withContext(Dispatchers.IO) { f.readText() }
                 renderWorkbenchStats(txt)
+                // 2026-11-14 用户口径：统计渲染完**自动**把本机复盘追加到末尾（无控件、无点击）
+                renderLocalPostmortem()
                 val t = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
                     .format(java.util.Date(f.lastModified()))
                 setBusy(false, "✅ 统计已刷新（本地 · $t 下载）")

@@ -730,6 +730,15 @@ class ChatTabFragment : Fragment() {
             addBotMessage("✅ 指令已执行，正在分析...")
             return
         }
+        // 2026-11-14 用户口径：「对话」里说「复盘」→ 立即跑**本机**自动复盘（零 LLM 消耗），
+        //   结果回显在对话框，同时落盘（filesDir/postmortem_local.json）让统计页末尾同步。
+        if (!skipStockContext && isReviewIntent(userText)) {
+            addMessage(Message(content = userText, isUser = true))
+            binding.etInput.setText(""); hideKeyboard()
+            if (!hasAutoTitle) { hasAutoTitle = true; binding.tvChatTitle.text = "自动复盘" }
+            runLocalReview()
+            return
+        }
         addMessage(Message(content = userText, isUser = true))
         binding.etInput.setText(""); hideKeyboard()
         if (!hasAutoTitle) { hasAutoTitle = true; binding.tvChatTitle.text = extractSmartTitle(userText) }
@@ -1313,6 +1322,35 @@ class ChatTabFragment : Fragment() {
     private fun addMessage(message: Message) { binding.tvNewTopicHint.visibility = View.GONE; messages.add(message); adapter.notifyItemInserted(messages.size - 1); binding.recyclerView.scrollToPosition(messages.size - 1) }
     private fun addBotMessage(text: String) = addMessage(Message(content = text, isUser = false))
     private fun addErrorMessage(text: String) = addMessage(Message(content = text, isUser = false, isError = true))
+
+    /**
+     * 2026-11-14：复盘意图识别（**本地关键词，不调 LLM**）。
+     * 命中即执行本机复盘（LocalPostmortem：选股/做T台账 → 前向收益 → 分桶/反事实/归因）。
+     */
+    private fun isReviewIntent(t: String): Boolean {
+        val s = t.replace(" ", "").replace("\n", "")
+        if (s.length > 30) return false
+        if (s.contains("复盘")) return true
+        return s.contains("我的") && (s.contains("胜率") || s.contains("表现") || s.contains("前向"))
+    }
+
+    /** 跑本机复盘并把摘要回显到对话框（与统计页共用同一份 filesDir/postmortem_local.json）。 */
+    private fun runLocalReview() {
+        val ctx = requireContext().applicationContext
+        currentStreamingJob = viewLifecycleOwner.lifecycleScope.launch {
+            addBotMessage("⏳ 正在读本机台账做复盘（选股/做T + 日线前向收益）…")
+            val txt = runCatching {
+                withContext(Dispatchers.IO) {
+                    com.chin.stockanalysis.strategy.review.LocalPostmortem.run(ctx, days = 60)
+                }
+            }.getOrElse { "复盘失败：" + (it.message ?: "") }
+            if (messages.isNotEmpty() && !messages.last().isUser) {
+                messages.removeAt(messages.size - 1)
+                adapter.notifyItemRemoved(messages.size)
+            }
+            addBotMessage(txt + "\n\n—— 同一份结果已同步到「工作台 → 统计」第十段")
+        }
+    }
 
     // ════════════════════════════════════════════════════════════
     //  🧭 意图路由（Step 5：聊天意图 → Agent 群）

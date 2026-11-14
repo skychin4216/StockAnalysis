@@ -4247,7 +4247,7 @@ def _generate_orders(ctx, node, inputs):
         ctx.notes.append("[%s] ⚠ 丢弃 %d 条非代码候选（上游疑似传了 stage 快照）：%s"
                          % (node.id, _dropped[0], "、".join(_dropped[1][:4])))
     # 2026-11-08 板块位置闸（★2026-11-08 用户改口径：不做硬剔）
-    #   实证（docs/大盘环境与节日统计手册.md §56.3）：板块指数处 120 日区间上半部的板块
+    #   实证（docs/量化统计与算法手册.md §56.3）：板块指数处 120 日区间上半部的板块
     #   fwd20 −3.74 ~ −9.74%、亏损率 70~87%；只有 pos120≤0.20 且资金强的一格为正。
     #   但用户 2026-11-08 明确：**不要做硬剔** —— 硬剔会把整轮候选砍掉一半，而历史上
     #   硬闸（d5_gate / 趋势拦截）多次误杀好票。
@@ -4445,7 +4445,7 @@ def _generate_orders(ctx, node, inputs):
         except Exception as e:  # noqa: BLE001
             ctx.notes.append("[%s] 日历闸门不可用（按原配置执行）：%s" % (node.id, e))
 
-    # 2026-10-28 集合竞价 gap 调分（实证见 docs/大盘环境与节日统计手册.md §14）：
+    # 2026-10-28 集合竞价 gap 调分（实证见 docs/量化统计与算法手册.md §14）：
     #   全池全历史 334,303 采样、基准=开盘价买入：gap<=-5 → T+5 +4.57%/胜率50.6%（-1~0 档仅 +0.45%）；
     #   gap>=+5 → T+1 -0.84%、+3~+5 胜率 46.8% → 追高开在统计上亏钱。
     #   ⚠ 重要限制：该统计的 gap 是「**买入日**开盘 gap」。DAG 在 EOD 跑、次日开盘买时，
@@ -6835,23 +6835,28 @@ def _dip_stock_signal(ctx, node, inputs):
         if i >= 4 and all(snaps[j].get("close") for j in range(i - 4, i + 1)):
             ma5 = sum(snaps[j]["close"] for j in range(i - 4, i + 1)) / 5.0
         last_chg = snaps[i].get("changePct") or 0.0
-        right_side = bool(ma5 and ck > ma5 and last_chg > 0)
+        # 2026-11-14 修 bug：原判据要求「当日涨幅 > 0」，但本节点只在「今日仍在连跌(streak>=streakReq)」
+        #   时才会走到这里（streak 把今日 changePct<0 计入），两者互斥 → rightSide **恒为 False**，
+        #   抄底链因此永远 0 候选。改为「收盘站上 MA5 且今日接近止跌(跌幅<1%)」，作为**软标记**（不硬剔除）。
+        right_side = bool(ma5 and ck > ma5 and last_chg > -1.0)
         row = {"code": code, "name": ent.get("name", code),
                "date": snaps[i]["date"], "close": round(ck, 2),
                "ret60": round(ret60, 2), "streak": streak,
                "drop_pct": round(drop_pct, 2), "vr": round(vr, 2) if vr else None,
                "rightSide": right_side}
         rows.append(row)
-    # 右侧确认优先：左侧下跌（仍创新低）的票禁止抄底，直接剔除，仅保留右侧结构标的。
+    # 2026-11-14 回测口径（smalltools/_dip_right_side_bt.py，2018 起 25909 个超跌事件）：
+    #   左侧(不确认) 5日 +1.58%/胜52.7%/破低73.3%，右侧(收盘>MA5且翻红) 仅 +1.16%/50.8% → **硬剔除左侧反而更差**。
+    # 因此 rightSide 改为**软标记**：只做展示与优先排序，不再剔除左侧标的。
     left_cnt = sum(1 for r in rows if not r["rightSide"])
-    right_rows = [r for r in rows if r["rightSide"]]
-    right_rows.sort(key=lambda r: (-r["drop_pct"], -r["ret60"]))
-    top = right_rows[:top_n]
-    ctx.notes.append("[%s] 热门池%d只(前%.0f%% %d只,按%s) 跌透龙头%d只 → 右侧确认%d只(剔除左侧下跌%d只·禁止抄底) → top%d" %
-                     (node.id, len(scan), hot_ratio * 100, n_hot, len(rows),
-                      len(right_rows), left_cnt, len(top)))
+    right_cnt = len(rows) - left_cnt
+    rows.sort(key=lambda r: (0 if r["rightSide"] else 1, -r["drop_pct"], -r["ret60"]))
+    top = rows[:top_n]
+    ctx.notes.append("[%s] 热门池%d只(前%.0f%% %d只,按%s) 跌透龙头%d只 → 右侧确认%d只/左侧%d只(仅标记不剔除) → top%d" %
+                     (node.id, len(scan), hot_ratio * 100, n_hot, len(scan),
+                      len(rows), right_cnt, left_cnt, len(top)))
     return {"as_of": asof, "gate": gate, "rows": top, "scanned": n_hot,
-            "rightSideCount": len(right_rows), "leftDropped": left_cnt}
+            "rightSideCount": right_cnt, "leftDropped": left_cnt}
 
 
 @register("dip_exit_policy")
@@ -9637,7 +9642,7 @@ DIVIDEND_WATCH_REGISTERED = _register_dividend_watch()
 def _register_tech_signal_node():
     """6 信号 x 20 分打分（MACD(6,13,9)/WR1+WR2/RSI6/OBV+MAOBV30/SKDJ(9,3)/BIAS-QL）。
 
-    结论前置（docs/大盘环境与节日统计手册.md §17）：该评分对选股无正向 alpha
+    结论前置（docs/量化统计与算法手册.md §17）：该评分对选股无正向 alpha
     （满分 120 fwd20 +1.78% 低于基线 2.28%，T+1~T+3 近随机），
     故本节点只做「扫描/展示」，不产生订单、不进选股主链、不参与做T择时。
     """
@@ -9693,7 +9698,7 @@ def _register_tech_signal_node():
         if top_n:
             hits = hits[:top_n]
         out = {"available": True, "hits": hits, "rows": hits, "n": len(hits),
-               "note": "仅展示，不产生订单（依据 docs/大盘环境与节日统计手册.md §17）"}
+               "note": "仅展示，不产生订单（依据 docs/量化统计与算法手册.md §17）"}
         ctx.stage(node.id, out)
         return out
 

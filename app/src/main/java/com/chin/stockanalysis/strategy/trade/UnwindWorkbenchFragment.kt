@@ -266,7 +266,12 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
         } catch (_: Exception) { null }
     }
 
-    /** 做T区间：低吸档/高抛档各是一段范围（非单点），中点分界、互不重叠。 */
+    /**
+     * 做T区间：低吸档/高抛档各是一段范围（非单点）。
+     * 2026-11-14 用户问题：「低吸 2.44~2.48、高抛 2.48~2.52，中间价格一样」——
+     * 旧实现按中点对分，买入上沿 == 卖出下沿，价差为 0。
+     * 现改为走 `TTiers.split()`（中点两侧留空档），保证 buyHi < sellLo 且价差覆盖双边成本。
+     */
     private data class TRange(
         val buyLo: Double, val buyHi: Double,     // 低吸区间（下半部）
         val sellLo: Double, val sellHi: Double,   // 高抛区间（上半部）
@@ -274,8 +279,8 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
     ) {
         companion object {
             fun of(pLow: Double, pHigh: Double, amp: Double): TRange {
-                val mid = (pLow + pHigh) / 2
-                return TRange(pLow, mid, mid, pHigh, amp)
+                val z = com.chin.stockanalysis.strategy.trade.ui.TTiers.split(pLow, pHigh)
+                return TRange(z[0], z[1], z[2], z[3], amp)
             }
         }
     }
@@ -421,6 +426,8 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
         val report = StringBuilder("📊 持仓账户报告（按账户分类，${LocalDate.now()}）\n")
         var totMv = 0.0; var totCost = 0.0; var totCap = 0.0
         var canTTotal = 0; var rowTotal = 0
+        // 2026-11-14 用户口径：实盘全仓合计上限 6 只（**含基金**），超了要给减仓建议
+        val allRows = mutableListOf<Pair<String, StockRow>>()
         for (b in byAccount) {
             // ①-0 交易纪律标记（2026-11-01，A 表前 4 条）：试仓D2 / 转亏离场 / 浮亏禁加 / MA60↑↓
             val dao = StockDatabase.getInstance(requireContext()).dailySnapshotDao()
@@ -488,12 +495,14 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
             }
             val rate = rateMap[b.id]
             val rateText = if (rate != null && rate.second > 0)
-                "成功率 %.0f%%".format(rate.first * 100.0 / rate.second) else "成功率 —"
+                // 2026-11-14 用户口径：文案改「做T成功率」（口径 = 做T配对记录 CLOSED 中 profit>0 的占比）
+                "做T成功率 %.0f%%(n=%d)".format(rate.first * 100.0 / rate.second, rate.second) else "做T成功率 —"
             // 账户级汇总：列序与 HEAD_COLS 对齐（账户 | 操作 | 持仓 | 入选日 | 成本 | 现价 | 主力 | 套牢 | 盈亏 | 振幅 | 适宜度）。
             // 入选日/现价/主力/套牢 是单票维度，账户行填「—」；资金/仓位/满仓/成功率 并入「操作」列第二行。
             // 2026-11-14 用户口径：账户行「操作」列只保留「成功率 xx%」
             //（原先 "资金未设·满仓 9/5·成功率…" 太长，且资金/仓位在报告与账户设置里已有）
-            val acctLine = rateText
+            // 2026-11-14 用户口径：账户必须**严格遵守上限**（当前 9 只 > 上限时明确告警）
+            val acctLine = if (rows.size > capHold) "⚠ 超限 ${rows.size}/$capHold · $rateText" else rateText
             val cells = listOf(
                 if (ops == "—") acctLine else "$ops\n$acctLine",
                 "${rows.size}只",
@@ -574,6 +583,7 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
                 }
                 report.append("  操作：$ops\n")
             }
+            rows.forEach { allRows.add(b.label to it) }
             totMv += mv; totCost += costVal; totCap += cap
             canTTotal += canT; rowTotal += rows.size
         }
@@ -590,6 +600,31 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
             )
         ) else report.append("  总资金 未设置（长按账户名 → 账户设置）\n")
         report.append("  可T %d 只 / 共 %d 只\n".format(canTTotal, rowTotal))
+        // 2026-11-14 用户口径（改）：全仓合计 ≤ 6 只（**含基金**）。超限**自动削仓**
+        //   （AutoTradeExecutor.autoTrimOverflow：浮亏最大优先 → 同幅度取市值大的，整只清掉，
+        //    每日一次、只用实时价、虚拟盘成交回写持仓）。此处只做预告 + 名单展示。
+        val capTotal = SimulatedPickEngine.TOTAL_MAX_HOLD
+        if (rowTotal > capTotal) {
+            val over = rowTotal - capTotal
+            val suggest = allRows
+                .sortedWith(compareBy<Pair<String, StockRow>> { it.second.pnlPct }
+                    .thenByDescending { it.second.amp })
+                .take(over)
+            val sbW = StringBuilder("⚠ 全仓合计 $rowTotal 只 > 上限 $capTotal 只（含基金）→ 程序自动削仓 $over 只\n")
+            suggest.forEachIndexed { i, p ->
+                sbW.append("  ${i + 1}. ${p.second.name} ${bareCode(p.second.code)}（${p.first}）")
+                sbW.append(" 盈亏${"%+.2f".format(p.second.pnlPct)}%\n")
+            }
+            sbW.append("削仓由 AutoTradeExecutor 盘中自动执行（每交易日一次，虚拟盘成交已回写持仓）；如需真降实盘名额请手动确认。")
+            container.addView(TextView(requireContext()).apply {
+                text = sbW.toString().trimEnd()
+                textSize = 11.5f
+                setTextColor(Color.parseColor("#C62828"))
+                setBackgroundColor(Color.parseColor("#FDECEA"))
+                setPadding(px(8), px(6), px(8), px(6))
+            }, 0)
+            report.append("\n").append(sbW).append("\n")
+        }
         report.append(profitHistoryText(totMv, totPnl))
         lastReport = report.toString()
     }
@@ -751,7 +786,7 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
                     orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12))
                 }
                 box.addView(TextView(ctx).apply {
-                    text = "$label：已配对 $total 笔，盈利 $win 笔，成功率 $rate"
+                    text = "$label：已配对 $total 笔，盈利 $win 笔，做T成功率 $rate"
                     textSize = 12.5f; setTypeface(null, Typeface.BOLD)
                     setTextColor(Color.parseColor("#212121")); setPadding(0, 0, 0, dp(8))
                 })

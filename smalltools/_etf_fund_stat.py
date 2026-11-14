@@ -21,7 +21,7 @@ B. 基金选股策略对比（同一 ETF 池、同一五条件打分）
    指标：累计/年化/最大回撤/换手次数
 
 输出：data/_etf_fund_stat.json + 控制台表格；--doc 追加到
-docs/大盘环境与节日统计手册.md（该文件是统计结论的硬编码写入目标）。
+docs/量化统计与算法手册.md（该文件是统计结论的硬编码写入目标）。
 
 用法：
     python smalltools/_etf_fund_stat.py                 # 跑两段
@@ -41,7 +41,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 OUT = os.path.join(ROOT, "data", "_etf_fund_stat.json")
-DOC = os.path.join(ROOT, "docs", "大盘环境与节日统计手册.md")
+DOC = os.path.join(ROOT, "docs", "量化统计与算法手册.md")
 
 # 与生产同口径（etf_dip_pipeline.xml / _etf_buy.scan_live）
 DIP_DD_LO, DIP_DD_HI, DIP_RSI = -25.0, -12.0, 30.0
@@ -559,7 +559,7 @@ def main():
     ap = argparse.ArgumentParser(description="ETF 低吸 / 基金选股 准确率统计")
     ap.add_argument("--only", default="", choices=["", "dip", "fund"])
     ap.add_argument("--rebal", type=int, default=5)
-    ap.add_argument("--doc", action="store_true", help="追加到 docs/大盘环境与节日统计手册.md")
+    ap.add_argument("--doc", action="store_true", help="追加到 docs/量化统计与算法手册.md")
     ap.add_argument("--extra", action="store_true",
                     help="并入 data/_etf_holdings.json 的 ETF（27 只，首次需联网，之后走缓存）")
     a = ap.parse_args()

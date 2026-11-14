@@ -491,7 +491,8 @@ object AutoTradeExecutor {
             Log.i(TAG, "自动买入：虚拟盘可用资金 0，跳过")
             return@withContext 0
         }
-        val budget = cash * st.pct
+        // 2026-11-14 §64 ③：单票预算改为**按该票所属板块指数**三态（688→科创50 / 300,301→创业板 /
+        //   其余→上证），在下面循环里逐票算；`st` 仅作全市场兜底与通知文案。
         // ★ A 表③（2026-11-01）浮亏禁加仓：**已持有的票一律不再自动买入**（不加仓、不摊薄成本），
         //   只有浮盈的仓位才允许人工「＋加仓」（见 QuantFragmentBase.showAddMorePositionDialog）。
         val picks = cands.sortedByDescending { it.score }
@@ -502,12 +503,14 @@ object AutoTradeExecutor {
         val names = HashMap<String, String>()
         for (c in picks) {
             val q = TradingApi.RealtimeQuoteProvider.quote(c.stockCode) ?: continue
-            val qty = ((budget / q.price) / 100).toInt() * 100
+            // §64 ③：仓位系数按该票所属板块指数三态（创业板下行的票不该按上证"强势"给 15%）
+            val bst = com.chin.stockanalysis.strategy.trade.PositionAdvice.boardState3(ctx, c.stockCode)
+            val qty = ((cash * bst.pct / q.price) / 100).toInt() * 100
             if (qty < 100) continue
             val order = TradeOrder(
                 code = PositionSync.full(c.stockCode), side = "buy", qty = qty,
                 price = q.price, orderType = "limit",
-                reason = "auto_new ${st.label} 仓位${(st.pct * 100).toInt()}% 精选分${c.score}"
+                reason = "auto_new ${bst.idxName}${bst.label} 仓位${(bst.pct * 100).toInt()}% 精选分${c.score}"
             )
             val f = runCatching { gw.submit(listOf(order), "auto_new") }.getOrNull()
                 ?.firstOrNull() ?: continue
@@ -650,6 +653,99 @@ object AutoTradeExecutor {
         } catch (_: Exception) { }
     }
 
+    // ══════════════ ④ 超限削仓（2026-11-14 用户口径） ══════════════
+
+    private const val TRIM_STATE = "auto_trim_state.json"
+
+    private fun trimStateFile(ctx: Context) = File(ctx.filesDir, TRIM_STATE)
+
+    private fun trimmedToday(ctx: Context): Boolean = try {
+        val f = trimStateFile(ctx)
+        if (!f.exists()) false else JSONObject(f.readText()).optString("date") == LocalDate.now().toString()
+    } catch (_: Exception) { false }
+
+    private fun saveTrimToday(ctx: Context, sold: Int) {
+        try {
+            trimStateFile(ctx).writeText(JSONObject().apply {
+                put("date", LocalDate.now().toString()); put("sold", sold)
+            }.toString())
+        } catch (_: Exception) { }
+    }
+
+    /**
+     * 持仓超上限 → **自动削仓**（不再只提示「程序不碰实盘委托」）。
+     *
+     * 用户原话（2026-11-14）：「目前有大于 6 只持仓股票，你提示程序不碰委托实盘……你操作吧，
+     * 后续都是自动化操作」。
+     *
+     * 规则：
+     *  · 触发：实仓 active 总数 > [SimulatedPickEngine.TOTAL_MAX_HOLD]（默认 6，股票+基金合计）；
+     *  · 卖谁：浮亏最大优先 → 同幅度取市值大的（与持仓页「建议减仓名单」同一排序），整只清掉；
+     *  · 行情：只取实时 [TradingApi.RealtimeQuoteProvider]，取不到就跳过（绝不回落昨收）；
+     *  · 成交：走 VIRTUAL 虚拟盘 → [PositionSync.applyFills] 自动回写 real_positions；
+     *  · 频率：每交易日最多一次（[TRIM_STATE] 落盘），避免把刚买的票连着砍。
+     *
+     * @return 本日削仓成交笔数
+     */
+    suspend fun autoTrimOverflow(ctx: Context): Int = withContext(Dispatchers.IO) {
+        try {
+            val pos = StockDatabase.getInstance(ctx).realPositionDao().getAllActive()
+            val cap = com.chin.stockanalysis.strategy.trade.SimulatedPickEngine.TOTAL_MAX_HOLD
+            if (pos.size <= cap) return@withContext 0
+            if (trimmedToday(ctx)) {
+                Log.i(TAG, "今日已自动削仓，跳过（持仓 ${pos.size} > 上限 $cap）")
+                return@withContext 0
+            }
+            data class Cand(val code: String, val name: String, val qty: Int,
+                            val pnl: Double, val mv: Double)
+            val cand = pos.map { p ->
+                val px = if (p.currentPrice > 0) p.currentPrice else p.avgBuyPrice
+                val pnl = if (p.avgBuyPrice > 0) (px / p.avgBuyPrice - 1) * 100 else 0.0
+                Cand(p.stockCode, p.stockName ?: "", p.quantity, pnl, px * p.quantity)
+            }.sortedWith(compareBy<Cand> { it.pnl }.thenByDescending { it.mv })
+            val over = pos.size - cap
+            val gw = TradingApi.get(ctx, TradeMode.VIRTUAL)
+            if (gw is PaperTradingGateway) {
+                runCatching {
+                    gw.seedFromReal(pos.map {
+                        TradePosition(code = it.stockCode, name = it.stockName, qty = it.quantity,
+                            available = it.quantity, avgCost = it.avgBuyPrice, last = it.currentPrice)
+                    })
+                }
+            }
+            val fills = mutableListOf<TradeFill>()
+            val names = HashMap<String, String>()
+            for (c in cand.take(over)) {
+                if (c.qty <= 0) continue
+                val q = TradingApi.RealtimeQuoteProvider.quote(c.code) ?: continue
+                val order = TradeOrder(code = PositionSync.full(c.code), side = "sell", qty = c.qty,
+                    price = q.price, orderType = "limit",
+                    reason = "autotrim 超限削仓(浮亏%.2f%%)".format(c.pnl))
+                val r = try { gw.submit(listOf(order), "auto_trim") } catch (e: Exception) {
+                    Log.w(TAG, "削仓下单异常 ${c.code}: ${e.message}"); continue
+                }
+                r.filter { it.status == "filled" }.forEach { fills.add(it); names[c.code] = c.name }
+            }
+            if (fills.isEmpty()) return@withContext 0
+            PositionSync.applyFills(ctx, fills, names)
+            saveTrimToday(ctx, fills.size)
+            runCatching {
+                val txt = fills.joinToString("\n") {
+                    "%s %s %d股 @%.2f".format(it.code, names[it.code] ?: "", it.qty, it.price)
+                }
+                TradeNotifier.send(ctx,
+                    "✂️ 持仓超上限已自动削仓 ${fills.size} 只（上限 $cap 只）",
+                    txt + "\n（虚拟盘成交已回写持仓；如需真降实盘请手动确认）",
+                    tag = "auto_trim_${LocalDate.now()}", kind = TradeNotifier.KIND_T_TRADE)
+            }
+            Log.i(TAG, "自动削仓完成 ${fills.size} 只（原 ${pos.size} 只，上限 $cap）")
+            fills.size
+        } catch (e: Exception) {
+            Log.w(TAG, "自动削仓异常: ${e.message}")
+            0
+        }
+    }
+
     // ══════════════ 调度 ══════════════
 
     /** 进程内常驻调度：盘中每 5 分钟执行；15:20 之后生成次日计划（每日一次）。 */
@@ -666,6 +762,7 @@ object AutoTradeExecutor {
                 try {
                     if (inTradingWindow()) {
                         autoRiskExit(app)   // ① 先处理风险：止损清仓 / 止盈减半（每票每日一次）
+                        autoTrimOverflow(app) // ①b 持仓 > 上限(6) → 自动削到上限（每日一次，虚拟盘）
                         runOnce(app)        // ② 做T计划（按当日盘面修正后的档位低吸/高抛）
                         autoBuyNew(app)     // ③ 新增买入（≤3 只/日，仓位按三态自适应）
                     }

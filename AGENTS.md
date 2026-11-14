@@ -115,7 +115,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 - **开关**：设置页「⚙ 后台盘段守护」面板（总开关 / PC 主算优先 / 自动做T / 本地兜底启用首板三闸 / 轮间隔 / 忽略电池优化 / 立即跑一轮）。
 - **打分口径**：`PhaseScoreNode` 已接 `StockCheckPipeline.analyzeSnaps` 六项严选，与 PC
   `_phase_core.phase_score` 对齐；`scorePct` 与 `minScore` 串联；短线 minScore=15。改任一端必须同步另一端。
-- 结论与统计见 `docs/大盘环境与节日统计手册.md` §43。
+- 结论与统计见 `docs/量化统计与算法手册.md` §43。
 
 ---
 ## 4. 本会话已读取的「大文件」摘要（不要重复读）
@@ -147,7 +147,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 - **选股/板块「思路」在哪查**：用户提到 思路 / 选股思路 / 板块思路 等，优先去 `docs/` 下找——
   `docs/选股思路/` 子目录（原始笔记归集，`README.md` 为索引，按 `01_板块与资金流 / 02_量化模型与系统 / 03_技术形态与量价 / 04_板块专题 / 05_风控与运维` 五类，已统一为 .md）；
   顶层综合文档已并入选股思路目录：`docs/选股思路/选股思路.md` / `docs/选股思路/板块分析思路.md` / `docs/选股思路/02_量化模型与系统/策略体系完整分析.md`（`docs/选股思路/选股口诀.md` 为口诀总集）；
-  另：`docs/大盘环境与节日统计手册.md`、`docs/战争油价黄金美元加息统计.md`、`docs/油价黄金每日复盘.md`、`docs/分红填权贴权统计.md`、`docs/复盘记录.md` 为统计/复盘脚本的**硬编码写入目标**，须留在 `docs/` 根目录（勿移走，否则脚本写不进）。
+  另：`docs/量化统计与算法手册.md`、`docs/战争油价黄金美元加息统计.md`、`docs/油价黄金每日复盘.md`、`docs/分红填权贴权统计.md`、`docs/复盘记录.md` 为统计/复盘脚本的**硬编码写入目标**，须留在 `docs/` 根目录（勿移走，否则脚本写不进）。
   相关 agent skill：`.codebuddy/skills/sector-picks`、`sector-hunter`。
 - **APK 界面控件尺寸（2026-10-28 定规）**：一律「刚好覆盖文字」—— 按钮压掉默认 `minHeight/minWidth`，
   横向 padding ≤10dp、纵向 ≤4dp，参考 `EtfHoldingsFragment` 控制条；折叠区点标题即展开、**不加 ▶/▼ 三角**。
@@ -173,14 +173,14 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 
 
 ## 3.3 最近三个月回测拟合与结构化链路（2026-11-07）
-- 回测/拟合主基线一律查 data/backtest_accuracy/；本次三个月窗口结论见 docs/大盘环境与节日统计手册.md §48 与 data/_stats/recent3_fit_20261107.json。
+- 回测/拟合主基线一律查 data/backtest_accuracy/；本次三个月窗口结论见 docs/量化统计与算法手册.md §48 与 data/_stats/recent3_fit_20261107.json。
 - 三个月只有 3 个月度锚点，候选门槛 applied_to_production=false；禁止把 usecase 正确率/盈亏比与台账合格率/盈亏比横向相减。
 - PC 远程 candidates 推送前走 _push_bundle.publish_push_bundle 统一出口；APK 由 PushBundleIngest 统一消费 push_latest 并写 quant_auto（pc 精选），不再三处各自 refine。
 - APK 后台自动选股结果写 ai_selected_stock + main（apk 精选），并上行 apk_picks_latest.json；PC cloud_download.sync_apk_picks_latest 每轮同步到 data/apk_picks/orders.jsonl。
 - 架构地图：生成文档由 smalltools/_arch_map.py 刷新；链路说明见 docs/architecture/dual-end-overview.md、docs/background/background-services.md。
 
 ## 3.4 2026-11-07 口径修正、黄金图与 APK 悬浮提醒
-- **「最近选了几只票」以实际推送表为准**：`_usecase_bt_accuracy.py` 是月度锚点引擎回测（3 个月 3 锚点→2 笔），不代表实际选股数。统计真实推送票走 `smalltools/_pick_accuracy_real.py`（吃 `smalltools/data/round_tables/*.csv` + APK 订单 + 2008 起历史台账），结论见 `docs/大盘环境与节日统计手册.md §49`：最近 3 个月 366 只 D+5 合格率 34.5%/盈亏比 0.78，2008 全历史 26287 条 D+5 48.8%/1.48。
+- **「最近选了几只票」以实际推送表为准**：`_usecase_bt_accuracy.py` 是月度锚点引擎回测（3 个月 3 锚点→2 笔），不代表实际选股数。统计真实推送票走 `smalltools/_pick_accuracy_real.py`（吃 `smalltools/data/round_tables/*.csv` + APK 订单 + 2008 起历史台账），结论见 `docs/量化统计与算法手册.md §49`：最近 3 个月 366 只 D+5 合格率 34.5%/盈亏比 0.78，2008 全历史 26287 条 D+5 48.8%/1.48。
 - **PC/APK 轮间隔已对齐 10 分钟**：`_daemon_ctl.py` 的 publish 显式传 `--interval 600`，`_publish_candidates.py` CLI 默认 300→600，与 `AutoPickRhythm.DEFAULT_INTERVAL_MS` 及 daemon 时刻表注释一致。`AutoPickRhythm.nextWakeAt()` 唤醒点补齐 09:00/15:00/15:10（对齐 PC `_next_slot_at()`），保留 APK 独有 15:20 afterClose。
 - **maosheng 悬浮设计已移植**：`origin/maosheng` 的 `SsaAlertOverlayService/View` 骨架（授权自检 / 小浮窗 marquee / 展开表格 / 拖拽 / 前台服务 / 退后台才显示）落成 `service/PickAlertOverlay{Service,View}.kt` + `PickAlertStore.kt`；数据改为 PC 主算 `filesDir/push_latest.json` 的 picks/tplan（dev 端无 SSA 体系）。开关与授权按钮在 `SettingsFragment.setupDaemonControls()`，`MainActivity.onStop/onStart` 启停，`PushBundleIngest.ingest()` 成功后调 `render()` 即时重绘（只重绘不下载，避免递归）。
 - **两张大盘图并入黄金**：`_index_market_chart.py` 以 `AutoQuant/data/cache/macro_gold.csv`（COMEX GC，OHLC）为第 6 条序列，`_gold_series()` 按 A 股交易日 ffill 对齐（不缩短窗口）；归一化折线图与同轴真实点位日K蜡烛图都带黄金，量级 1000~4000 美元与指数点位接近故共用一根 Y 轴。缓存 `data/_index_gold.json`。

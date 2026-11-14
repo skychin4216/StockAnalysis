@@ -53,4 +53,4 @@ python smalltools/_ask_data.py screen --grp 扩张启动 --zone 低位 --limit 2
 
 ## 注意事项
 - 实时 / 基本面命令需要本机外网；CloudStudio 沙箱通常无外网，会返回友好错误而非崩溃。
-- 振幅体制口径见 `docs/大盘环境与节日统计手册.md` §4.9（17.2 万窗口实证）。
+- 振幅体制口径见 `docs/量化统计与算法手册.md` §4.9（17.2 万窗口实证）。

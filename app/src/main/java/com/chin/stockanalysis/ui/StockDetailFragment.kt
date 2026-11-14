@@ -1218,7 +1218,13 @@ class StockDetailFragment : Fragment() {
                     orientation = LinearLayout.VERTICAL
                     setPadding(0, 2, 0, 6)
                     addView(TextView(requireContext()).apply {
-                        text = "SAR 已叠加在主图上：青点=上升SAR(看多)，橙点=下降SAR(看空)"
+                        // 2026-11-14 用户口径：SAR 没算出来时用一行文字说明，不留空白让人以为坏了
+                        val sarArr = computeSar(snaps)
+                        val valid = sarArr.count { !it.second.isNaN() }
+                        text = if (valid == 0)
+                            "⚠ SAR 未收敛（本机日线不足 3 根或数据异常）→ 主图暂不显示 SAR 点，补齐日线后自动出现"
+                        else
+                            "SAR 已叠加在主图上：青点=上升SAR(看多)，橙点=下降SAR(看空)｜共 %d 点".format(valid)
                         textSize = 9f
                         setTextColor(Color.parseColor("#666666"))
                     })
@@ -2019,8 +2025,23 @@ class StockDetailFragment : Fragment() {
      * **直接展示匹配到的图谱**（该股最近 20 根 K 线 + MA5 迷你图），无需再点击跳转。
      */
     private fun appendTrendMatchPanel() {
-        if (allKlineSnaps.size < 20) return
-        val match = TrendPatternEngine.match(allKlineSnaps) ?: return
+        // 2026-11-14 用户口径：没匹配到图谱时**不要整块消失**（用户会以为坏了），用一行文字说明。
+        if (allKlineSnaps.size < 20) {
+            addMatchNote("🔍 未匹配图谱：本机日线仅 ${allKlineSnaps.size} 根（需 ≥20 根）。" +
+                "到「远程 → 下载 → 行情库」补齐日线后即可匹配。")
+            return
+        }
+        val match = TrendPatternEngine.match(allKlineSnaps)
+        if (match == null) {
+            val sar = computeSar(allKlineSnaps)
+            val last = sar.lastOrNull()
+            val sarTxt = if (last != null && !last.second.isNaN())
+                "SAR %s %.2f".format(if (last.first) "上升(看多)" else "下降(看空)", last.second)
+            else "SAR 未收敛"
+            addMatchNote("🔍 未匹配到形态图谱（近 ${allKlineSnaps.size} 根K线无明确形态）｜$sarTxt" +
+                "。这不算坏信号，只是没有形态加成。")
+            return
+        }
         val ctx = requireContext()
         val win = allKlineSnaps.takeLast(20)   // 与识别窗口一致（正序）
         val wrap = LinearLayout(ctx).apply {
@@ -2074,6 +2095,23 @@ class StockDetailFragment : Fragment() {
             setPadding(dpToPx(2), dpToPx(2), dpToPx(2), 0)
         })
         klineContentContainer.addView(wrap)
+    }
+
+    /** 未匹配图谱时的**一行文字**说明（替代原来整块消失）。 */
+    private fun addMatchNote(text: String) {
+        klineContentContainer.addView(TextView(requireContext()).apply {
+            this.text = text
+            textSize = 10f
+            setTextColor(Color.parseColor("#8E5B00"))
+            setPadding(dpToPx(8), dpToPx(6), dpToPx(8), dpToPx(6))
+            val bg = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dpToPx(8).toFloat()
+            }
+            bg.setColor(Color.parseColor("#FFF8E1"))
+            bg.setStroke(dpToPx(1), Color.parseColor("#FFE0B2"))
+            background = bg
+            setLineSpacing(2f, 1f)
+        })
     }
 
     /** 迷你图谱：渲染识别窗口（最近 20 根）K 线 + MA5，固定展示不可缩放拖动，避免与主K线重复交互 */

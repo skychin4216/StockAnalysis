@@ -191,6 +191,11 @@ class ReviewTab(QWidget):
         self.pm_btn.setToolTip("跑一次多 Agent 深度复盘（择时/选股/风控/反事实 -> AQA -> SCL -> 进化提案）")
         self.pm_btn.clicked.connect(self.run_postmortem)
         top.addWidget(self.pm_btn)
+        # 2026-11-14 用户需求：APK 本机自动复盘（收盘后上行 postmortem_local.json）→ PC 也能看
+        self.apk_pm_btn = QPushButton("📱 APK本机复盘")
+        self.apk_pm_btn.setToolTip("读 data/_postmortem/apk_local.json（APK 收盘自动生成并上行，零 LLM）")
+        self.apk_pm_btn.clicked.connect(self.show_apk_postmortem)
+        top.addWidget(self.apk_pm_btn)
         # 2026-11-06 用户口径：复盘工具台加「清空」小控件（只清显示，不删任何账本/统计）
         self.clear_btn = QPushButton("🧹 清空")
         self.clear_btn.setToolTip("只清当前表格显示，不删任何数据；点任意分段可重新加载")
@@ -558,6 +563,36 @@ class ReviewTab(QWidget):
                     "板块前景15」综合分降序；state 仅状态标签不参与排序。股息率≥2% 入池，"
                     "pos60≤0.45 且距 52 周高≤-25% 属入场区。文件 " + path,
         })
+
+    def show_apk_postmortem(self):
+        """2026-11-14：展示 APK 本机自动复盘（data/_postmortem/apk_local.json）。
+
+        APK 每天收盘后跑 LocalPostmortem（选股/做T台账 → 前向收益 → 分桶/反事实/归因），
+        上行 COS `postmortem_local.json`；PC `cloud_download.sync_apk_postmortem()` 落到这里。
+        """
+        p = os.path.join(_data_dir(), "_postmortem", "apk_local.json")
+        if not os.path.exists(p):
+            QMessageBox.information(
+                self, "APK 本机复盘",
+                "还没有 APK 本机复盘数据。\n\n"
+                "APK 每天收盘后自动生成并上行；也可在 APK「对话」里说「复盘」立即生成。\n"
+                "文件：" + p)
+            return
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                d = json.load(f)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "APK 本机复盘", "读取失败: " + str(e))
+            return
+        txt = str(d.get("text") or "").strip()
+        if not txt:
+            st = d.get("state") or {}
+            txt = "tag=%s\n%s" % (d.get("tag", ""), json.dumps(st, ensure_ascii=False, indent=1)[:4000])
+        box = QMessageBox(self)
+        box.setWindowTitle("📱 APK 本机复盘（" + str(d.get("tag", "")) + "）")
+        box.setText(txt)
+        box.setDetailedText("文件：" + p + "\n生成时间戳：" + str(d.get("generatedAt", "")))
+        box.exec_()
 
     def run_postmortem(self):
         """2026-11-14：多 Agent 复盘（后台线程；完成后把反事实对照填成表）。"""

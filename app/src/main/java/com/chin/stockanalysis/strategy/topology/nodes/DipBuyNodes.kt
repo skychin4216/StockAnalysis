@@ -192,18 +192,26 @@ class DipStockSignalNode(
             val altOk = altStreak > 0 && streak >= altStreak && drop >= altDrop &&
                     rsi6 != null && rsi6 <= altRsiMax && wr10 != null && wr10 >= altWrMin
             if (!(mainOk || altOk)) continue
+            // 2026-11-14 与 PC 同步（回测 smalltools/_dip_right_side_bt.py，25909 事件）：
+            //   右侧确认 = 收盘站上 MA5 且今日接近止跌(跌幅 > -1%)，**只做软标记 + 排序优先，不剔除左侧**
+            //   （回测：左侧 5日 +1.58%/胜52.7% 优于右侧 +1.16%/50.8%，硬剔除反而更差）。
+            val ma5 = if (hist.size >= 5) hist.takeLast(5).sumOf { it.close } / 5.0 else 0.0
+            val lastChg = hist.last().changePct ?: 0.0
+            val rightSide = ma5 > 0 && ck > ma5 && lastChg > -1.0
             val row = JSONObject()
             row.put("code", c.code).put("name", c.name).put("date", hist.last().date)
                 .put("close", round(ck)).put("ret60", round(c.ret60))
                 .put("streak", streak).put("drop_pct", round(drop))
+                .put("rightSide", rightSide)
                 .put("vr", if (vr != null) round(vr) else JSONObject.NULL)
             rows.put(row)
             if (hist.last().date > asOf) asOf = hist.last().date
         }
-        // 热门优先 + 跌得深者优先
+        // 右侧确认优先（仅排序，不剔除）→ 跌得深者优先
         val list = (0 until rows.length()).map { rows.getJSONObject(it) }
-            .sortedWith(compareByDescending<JSONObject> { it.optDouble("ret60", 0.0) }
-                .thenByDescending { it.optDouble("drop_pct", 0.0) })
+            .sortedWith(compareByDescending<JSONObject> { it.optBoolean("rightSide", false) }
+                .thenByDescending { it.optDouble("drop_pct", 0.0) }
+                .thenByDescending { it.optDouble("ret60", 0.0) })
             .take(topN)
         val top = JSONArray()
         list.forEach { top.put(it) }

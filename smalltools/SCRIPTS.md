@@ -29,7 +29,7 @@
 | `_usecase_bt_accuracy.py` | **最新 usecase 回测（三周期 + 基金）→ 正确率归档 + 与历史对比（2026-10-25 新增）**：直接用生产同一份 `assets/usecases/*.xml`（`UseCaseRunner`）跑月度锚点历史回测（次日开盘买入、`sell_rule_for` 生产 9 格卖出），产出各周期/基金 `n / 正确率 / 均收益 / 盈亏比 / 累计 / 回撤`，并**归档到 `data/backtest_accuracy/`（`history.jsonl` 为对比主基线）**。默认不跑 common（其 fund_flow 走网络且是当日数据=未来泄漏）、关 Agent 打分层（LLM 重试会把单锚点拖到 10+ 分钟）；`--with-common` 可完全复刻生产。 | `python _usecase_bt_accuracy.py --start 2020-01-01 --step 2` / `--compare` / `--reuse-partial` |
 | `_stock_brief.py` | **批量个股快照表（2026-10-26 转正）**：一次输出 现价/日涨/5·20·60 日涨幅/距60高(pos60)/距250高(dd250)/MA20·MA60 上下/量比/换手/PE_TTM/PB/市值/净利增速/ROE/主力阶段(mf.stage) + 筹码均成本与获利盘，落 `data/_stock_brief.json`。分析个股组合时先跑这个再谈结论。 | `python _stock_brief.py sz002050 sh603893 ...` |
 | `_big_yang_low_pos.py` | **低位埋伏识别：低位大阳线的后续上涨概率（2026-10-25 新增）**：2015 起 714 只 47144 个「涨≥7% 阳线」事件，按 位置(pos60) × 量比 × 涨停/首板/连板 × 深跌档 × 板块共振(行业映射) × 大盘三态 分桶，输出 f1/f3/f5/f10/f20 涨率、均值、10日内≥5% 概率、盈亏比；可选 `--etf` 加 ETF(板块代理)层。★ 结论：低位大阳线**缩量**才强（量比<1.0 → f5 60.0%/+5.54%），放量>3 掉到 46%；板块共振无增益；深跌+缩量+非涨停最稳（60.6%/盈亏比1.79），深跌+涨停高赔率低胜率（50.9%/+8.44%）。业绩/题材维度无历史序列不可回溯。 | `python _big_yang_low_pos.py --etf` → `data/_big_yang_low_pos.json` |
-| `_left_low_bt.py` | **左侧抄底：买在当日最低价的利差/胜率统计（2026-10-29 新增）**：全池 708 只 / 164.7 万股票-日（2015 起），口径「买入价=t 日 low」分三套：A 日内利差（到 t+1..N 最高价）、B 可执行（持到 t+N 收盘）、MAE（未来 N 日最大浮亏）；按 冰点(指数当日≤-1.5%) / 双杀 / 个股≤-5% / 低位pos60≤0.2 / 连跌≥3 / 弱势期(指数5日≤-4%) / 本月 分桶。★ 结论：A 口径「5 日内有 +0.5% 高点」97.8% 无区分度；B 口径 1日 68.2%→5日 59.2%（天数越长越差）；冰点当天抢只有 57.2%、破低 81.7%、MAE -3.2%；**弱势期(跌透) 5日 65.4%/中位+4.9% 才是最优**；2026-10 月 5 日仅 36.2% → 本月只能做当日/隔日 T。落 `data/_left_low_bt.json`，结论见 `docs/大盘环境与节日统计手册.md` §16。 | `python _left_low_bt.py --start 2015-01-01` / `--json` |
+| `_left_low_bt.py` | **左侧抄底：买在当日最低价的利差/胜率统计（2026-10-29 新增）**：全池 708 只 / 164.7 万股票-日（2015 起），口径「买入价=t 日 low」分三套：A 日内利差（到 t+1..N 最高价）、B 可执行（持到 t+N 收盘）、MAE（未来 N 日最大浮亏）；按 冰点(指数当日≤-1.5%) / 双杀 / 个股≤-5% / 低位pos60≤0.2 / 连跌≥3 / 弱势期(指数5日≤-4%) / 本月 分桶。★ 结论：A 口径「5 日内有 +0.5% 高点」97.8% 无区分度；B 口径 1日 68.2%→5日 59.2%（天数越长越差）；冰点当天抢只有 57.2%、破低 81.7%、MAE -3.2%；**弱势期(跌透) 5日 65.4%/中位+4.9% 才是最优**；2026-10 月 5 日仅 36.2% → 本月只能做当日/隔日 T。落 `data/_left_low_bt.json`，结论见 `docs/量化统计与算法手册.md` §16。 | `python _left_low_bt.py --start 2015-01-01` / `--json` |
 | `_dip_rebound_pick.py` | **跌透反弹候选（1~3 日超短，2026-10-29 新增）**：先判大盘是否「跌透」（四大指数近 5 日 ≤-4%，含今日实时），再从全池筛个股跌透（5日跌幅≤-8%、pos60≤0.30、连跌、20日均量≥5万手、今日仍在跌），实时价补今日涨跌并给 低吸价(-1.5%) / +1% / +2% 目标。依据 §16 实测：弱势期 5 日胜率 65.4%，本月只能 T+1~T+3。落 `data/_dip_rebound_pick.json`。 | `python _dip_rebound_pick.py --top 15` / `--drop5 -10 --pos 0.25` |
 | `_left_low_bt.py` | **左侧低点买入概率统计**：超短/短/中/长线各自独立回测，无未来函数（t 选股 → t+1 开盘买入），含止盈/止损/到期三种退出。 | `python _profit_backtest.py > out_profit.txt` |
 | `_year_backtest.py` | **一年回溯 + 参数拟合**：中线（选股日 2025-08-15~2026-05-15）与长线（2025-08-15~2026-02-15）窗口回溯营收率，并对持有天数×止盈×止损做网格拟合。 | `python _year_backtest.py > out_year.txt` |
@@ -407,7 +407,7 @@ python _year_backtest.py > out_year.txt
 - _intraday_pull_backtest.py  **【统计·本次新增】** 日内「低点被拉高 vs 一路拉低」超跌反弹概率回溯。
   --rp 切收盘位置分桶。全池 2015 起 173 万交易日快照 / 52 万超跌事件，落 data/_intraday_pull_stats.json。
   结论：PULL_BACK(rp>=0.6) 当日 T0 均 +6.22%（深跌 +9.19%）但次日收阳仅 48%；SELL_OFF(rp<=0.33) 当日
-  几乎无反弹但次日收阳 52.9%（深跌 53.1%）、盈亏比 0.93 -> 只做隔日小仓。详见 docs/大盘环境与节日统计手册.md §7。
+  几乎无反弹但次日收阳 52.9%（深跌 53.1%）、盈亏比 0.93 -> 只做隔日小仓。详见 docs/量化统计与算法手册.md §7。
 - _gate_isolation_intraday.py  **【回测·本次新增】** 检验 generate_orders 的「趋势=下跌直接拦截」是否拦错：
   2019 起全池 65,991 个「下跌+超跌」事件分形态对比前向收益。结论：被拦组 fwd 均值全正（在丢好票），
   最优被误杀 = SELL_OFF + pos60<=-35（fwd5 +3.60%/胜率 57.2%），唯一该拦 = PULL_BACK + (-35~-20)（fwd5 -0.01%/46.8%）。
@@ -456,7 +456,7 @@ python _year_backtest.py > out_year.txt
   「8连跌+红十字星」伪信号（n=48，T+1 45.8%）。落 `data/_nine_turn_market_bt.json`。
 - `_nine_turn.py`  **【信号库/Pipeline】** 九转抄底信号源 + `market_gate()` 大盘闸（MA20 下方 + 当日跌幅 > -3.5%），
   供 `nine_turn_scan` DAG 节点（usecase id=`nine_turn`）与 CLI 复用。CLI `python _nine_turn.py --asof 2026-10-23 [--gate]`。
-  结论已沉淀 `docs/经验笔记.md` 五/六/七节 + `docs/大盘环境与节日统计手册.md` §10/§11。
+  结论已沉淀 `docs/经验笔记.md` 五/六/七节 + `docs/量化统计与算法手册.md` §10/§11。
 - `_dividend_cycle_bt.py`  **【回测/高股息】** 高股息周期股「低位埋伏 + 做T」回测（2026-10-26，落地 PDF《高股息周期股埋伏策略》）。
   池 = PDF 白名单 8 只（神华/陕煤/兖矿/中煤/海油/中石油/中石化/长电；宝钢、海螺缺数据）。
   口径：2015 起（kline_store 未复权，2008~2014 除权假跳空多）+ 跳空异常日过滤（< -25% / > +40%）+ 中位数统计（均值/累计易被极端笔拉飞）。
@@ -603,7 +603,7 @@ python _year_backtest.py > out_year.txt
   实测 105,323 样本：满分 120 的 fwd20 +1.78% **低于**基线 2.28%，0 分反而 +2.19% → 评分本身无正向 alpha。输出 data/_tech_signal_bt.json。
 - **_tech_signal_pos.py（新）**：评分 × pos60 交叉 + 分年度（`--forwards 1,2,3` 切做 T 口径）。
   实测最强格 = 20 分 + 低位 fwd20 +3.30%/胜53.9%；最差格 = 120 分 + 高位 +1.30%/胜44.8%；T+1~T+3 近随机 → **alpha 来自位置不是评分**。输出 data/_tech_signal_pos.json。
-- **_limit_streak_bt.py（新，2026-11-05）**：**几个连板之后不能再入**。按连板高度 N 分层，买入用「次日开盘价」（开盘一字/高开板记不可成交，不计收益），统计 f1/f3/f5/f10、胜率、PF、dd5、次日再板/跌停率，并用 pos60/累计涨幅/量比/封板下影/换手/大盘三态做 N>=3 归因与条件组合对照。用法 `python smalltools/_limit_streak_bt.py --start 2008-01-01`；输出 `data/_stats/limit_streak_bt.json`，结论见 `docs/大盘环境与节日统计手册.md` §37。实测 10,568 个涨停事件：**2 板风险首次抬升、4 板是硬拐点、6+ 板可买率仅 26.8%**；「一直涨」的是一字硬板+低换手（可买率仅 21.5%）→ 幸存者偏差。
+- **_limit_streak_bt.py（新，2026-11-05）**：**几个连板之后不能再入**。按连板高度 N 分层，买入用「次日开盘价」（开盘一字/高开板记不可成交，不计收益），统计 f1/f3/f5/f10、胜率、PF、dd5、次日再板/跌停率，并用 pos60/累计涨幅/量比/封板下影/换手/大盘三态做 N>=3 归因与条件组合对照。用法 `python smalltools/_limit_streak_bt.py --start 2008-01-01`；输出 `data/_stats/limit_streak_bt.json`，结论见 `docs/量化统计与算法手册.md` §37。实测 10,568 个涨停事件：**2 板风险首次抬升、4 板是硬拐点、6+ 板可买率仅 26.8%**；「一直涨」的是一字硬板+低换手（可买率仅 21.5%）→ 幸存者偏差。
 - **_rebound_chase_bt.py（新，2026-11-05）**：普涨大反弹次日「追高开」的代价（上证单日≥2% / 创业板单日≥5% 事件，次日开盘买入指数，按高开>0.5% 分组）。用法 `python smalltools/_rebound_chase_bt.py`；输出 `data/_stats/rebound_chase_bt.json`，结论见手册 §37.6。**反直觉**：高开组反而更强（上证 n=248 高开组 f5 +1.03%/胜 65.2% vs 平低开 -0.09%/49%），指数层面动量延续成立，别机械「大反弹次日一律不追」。
 - **_limit_streak_coverage.py（新，2026-11-05）**：§37 连板规则在**真实生产选股账本**上的覆盖率（只读，不改选股）。用法 `python smalltools/_limit_streak_coverage.py`；输出 `data/_stats/limit_streak_live_coverage.json`，结论见手册 §37.7。实测短线 109 条完整日期实盘候选里涨停/连板票仅 3 条（2.8%）→ **硬闸门命中率极低，不建议接成自动选股个股硬闸门**，改作人工打板纪律/推送风险标注。⚠ 账本 7,993 条短线记录的 date 是 `YYYY-MM` 月度锚点（历史回补）必须跳过，否则会误判为「零命中」。
 - **_limit_streak_hint.py（新，2026-11-05）**：§37 连板高度的**单一事实源**，A 软标注与 B 硬闸门共用。`lu_flags / streak_of / hint_of / hints_for / features / gate_keep / norm_code`，涨停判据与 `_limit_streak_bt.py` 一致，store 按 mtime+size 缓存、逐票查询。自检 `python smalltools/_limit_streak_hint.py sh600141`。
@@ -672,7 +672,7 @@ python _year_backtest.py > out_year.txt
 - 复现：python smalltools/_recent3_fit.py --start 2026-08-07 --end 2026-11-07 --step 1 --iters 12 --workers 0。
 
 ## 2026-11-07 第二批：实际推送口径 / 黄金图 / 盘前表 / 四类推送演练
-- `smalltools/_pick_accuracy_real.py`（新）：吃 `smalltools/data/round_tables/*.csv` 真实推送主表（只保留选股段、按日期+代码去重）+ `data/apk_picks/orders.jsonl` + `pick_history_ledger.jsonl`，算 D+1/3/5/10 合格率与盈亏比。`--start/--end/--all-history/--out/--no-store`。复现见 `docs/大盘环境与节日统计手册.md §49`。
+- `smalltools/_pick_accuracy_real.py`（新）：吃 `smalltools/data/round_tables/*.csv` 真实推送主表（只保留选股段、按日期+代码去重）+ `data/apk_picks/orders.jsonl` + `pick_history_ledger.jsonl`，算 D+1/3/5/10 合格率与盈亏比。`--start/--end/--all-history/--out/--no-store`。复现见 `docs/量化统计与算法手册.md §49`。
 - `smalltools/_push_drill.py`（新）：四类推送链路演练（盘前 / 盘中选股 / 盘中总结 / 收盘总结），`--dry` 预演、`--push` 实发（进程内设 `PUSH_DEBUG=1` 放行非交易日门控）、`--no-round` 跳过整轮选股；失败降级发同类摘要。
 - `smalltools/_index_market_chart.py`：新增 `load_gold_snaps()`（读 `AutoQuant/data/cache/macro_gold.csv`，缓存 `data/_index_gold.json`）与 `_gold_series()`（按 A 股交易日 ffill 对齐），归一化折线图 / 同轴日K蜡烛图都并入 COMEX 黄金。验证：`render_png(data=...)` / `render_pct_png(data=...)` 的 series 应含 6 条。
 - `smalltools/_daily_intel.py`：`PICK_FIELDS` 全字段落盘 + `enrich_picks()` 用 kline_store 补 price/chg5/chg20/dd60/shape + 同日空池防覆盖；`render_pick_table()` 渲染前统一兜底。
@@ -682,7 +682,7 @@ python _year_backtest.py > out_year.txt
 
 ## 2026-11-07 第三批：区间命中合格率 / alpha 诊断 / 质量闸门
 
-- `smalltools/_pick_hit_rate.py`（新）：**用户定稿口径「D+1~D+5 内任一日达标即算合格」**。三种判定并列（D+5 时点 / 区间任一日收盘 / 区间任一日盘中最高），四档阈值 0.1/1/3/5%，并给 `exit_at_target_mean`（挂止盈单命中按阈值成交、未命中 D+5 平仓的期望收益）。四路信号 = 实际推送 `round_tables/*.csv` + 龙头节点战法（`_dragon_head.score_at` 重放，T+1 开盘买）+ 连板战法（`_limit_streak_bt` 同规则）+ 高股息埋伏（历史 TTM 股息率 + pos60 + 20 日冷却）。**必须配全池等权基准**：`baseline` 与 `matched_rows`（只保留实际推送发生过的交易日）用于消除口径红利与时间窗口红利。`--start/--end/--only/--skip-dragon/--out`。复现：`python smalltools/_pick_hit_rate.py --start 2025-01-01 --out data/_stats/pick_hit_rate.json`。结论见 `docs/大盘环境与节日统计手册.md §50`。
+- `smalltools/_pick_hit_rate.py`（新）：**用户定稿口径「D+1~D+5 内任一日达标即算合格」**。三种判定并列（D+5 时点 / 区间任一日收盘 / 区间任一日盘中最高），四档阈值 0.1/1/3/5%，并给 `exit_at_target_mean`（挂止盈单命中按阈值成交、未命中 D+5 平仓的期望收益）。四路信号 = 实际推送 `round_tables/*.csv` + 龙头节点战法（`_dragon_head.score_at` 重放，T+1 开盘买）+ 连板战法（`_limit_streak_bt` 同规则）+ 高股息埋伏（历史 TTM 股息率 + pos60 + 20 日冷却）。**必须配全池等权基准**：`baseline` 与 `matched_rows`（只保留实际推送发生过的交易日）用于消除口径红利与时间窗口红利。`--start/--end/--only/--skip-dragon/--out`。复现：`python smalltools/_pick_hit_rate.py --start 2025-01-01 --out data/_stats/pick_hit_rate.json`。结论见 `docs/量化统计与算法手册.md §50`。
 - `smalltools/_pick_alpha_diag.py`（新）：绝对 / 横截面 alpha（个股 − 同日全池 725 只等权）/ 相对上证 excess 三口径并列，回答「选股眼光是不是差」；`bisect` 索引 O(log n) 取前向收益，按来源 / 段内 rank / 月份分桶。输出 `data/_stats/pick_alpha_diag_20261107.json`，结论已补写进手册 §51.1。
 - `smalltools/_pick_quality_gate.py`（新）：从真实推送归档表提可观测特征 → 分桶 → train(2026-09)/valid(2026-10 起) 严格时间切分的样本外验证，规则 `all / drop_bad_src / only_etf_scan / drop_top3 / deep_dd60 / bb_oversold / low_pe`。输出 `data/_stats/pick_quality_gate.json`（分桶+规则增益）与 `data/_pick_quality_gate.json`（候选闸门配置，`status=candidate`、`applied_to_production=false`，默认 report 只记录不拦截）。结论见手册 §51.2/§51.3。
 - ⚠ 已知数据缺口：`round_tables/*.csv` 混用 **17 列旧版 / 36 列新版**表头，`BOLL/PE静/PB/机构股/振幅体制/所属ETF` 在旧版取不到 → `bb_oversold` 规则 0 样本、`bb`/`amp` 分桶全 NA。19 列展示统一须同时保留 36 列归档双轨，不能直接砍归档表（它是 `_useful_cols.csv_meta()` 的数据源）。
@@ -1113,6 +1113,50 @@ python _year_backtest.py > out_year.txt
 均线多头排列（MA5>MA10>MA20>MA60）前向收益回测，回答「选股是否该全部改成多头排列」。
 - 全池 726 只 / 每 5 个交易日采样 / 前向 5·10·20 日 / 剔除负价与 |日涨跌|>21% 坏点 / 无未来函数
 - 分组：多头 vs 非多头、pos60 位置档、排列x位置、按年、按年x排列x位置
-- 产出：`data/_stats/ma_stack_bt.json`；结论写 `docs/大盘环境与节日统计手册.md §61`
+- 产出：`data/_stats/ma_stack_bt.json`；结论写 `docs/量化统计与算法手册.md §61`
 - 结论：多头排列只抬均值不抬胜率（47.1% vs 49.4%），2022/2023/2026 反而更差；2026 最差格=多头+中位(f20 -2.31%)，最好格=非多头+低位(+0.30%)。不要当硬门槛。
 - 用法：`python smalltools/_ma_stack_bt.py --step 5 --start 2015-01-01`（`--since 2021-01-01` 只看近年）
+
+
+## _dip_right_side_bt.py（2026-11-14 新增）
+
+抄底「右侧确认」对照回测：左侧(不确认) vs 今日翻红 / 收盘>MA5且涨 / >MA10且涨 / 加放量，前向 5·10·20 日 + 5日破低率。
+- 语料：kline_store 720 只 × 2018 起，超跌事件 = 截至昨日连跌≥4 且连跌段跌幅≤-10%（25909 个）
+- 产出：`data/_stats/dip_right_side_bt.json`；结论写 `docs/量化统计与算法手册.md §62`
+- 结论：右侧确认硬剔除**不如保留左侧**（5日 +1.16%/50.8% vs +1.58%/52.7%），只能做软标记；
+  同时定位并修掉 PC `dip_stock_signal` 的 `rightSide 恒 False` bug（连跌含今日 vs 要求今日涨 互斥）。
+- 用法：`python smalltools/_dip_right_side_bt.py --start 2018-01-01 --step 1`
+
+## _slope_position_bt.py（2026-11-14 新增）
+
+做T 仓位口径回测：个股 MA20 斜率档（加速/衰减/走平/下行/破位）× 所属板块基准指数三态 × 放量，
+前向 5/10 日均值·胜率·盈亏比 + 未来 5 日 MAE 与「跌≥5% 概率」。
+- 产出：`data/_stats/slope_position_bt.json`；结论写 `docs/量化统计与算法手册.md §64`
+- 结论：①「上涨但斜率衰减」均值最差 / MAE 最差 / 破5%率最高 → 走平该降仓（非清仓）；
+  ②「破位→只留1~2成」不成立（破MA60+放量 +1.46%）；真正危险 = MA60 上方 + 板块指数下行 + 放量滞涨；
+  ③ 基准指数必须按板块（创业板下行时个股加速上涨也是 -0.61%/胜41%）。
+- 用法：`python smalltools/_slope_position_bt.py --start 2018-01-01 --step 3`
+
+## _strategy_router.py（2026-11-14 新增）
+
+走势 → 算法路由 + 仓位算法（1/4 凯利 / 固定风险 / 正金字塔加仓 / 倒金字塔减仓）。
+- 依赖 `_t_position`（趋势/斜率档/板块基准指数/量比），输出 {algo, keep_pct, cap_pct, add_plan, line}
+- 六种算法：TREND_FOLLOW / SCALE_OUT / INTRA_T / PANIC_REBOUND / LEFT_DIP_WAIT / STAND_ASIDE
+- 已接入 `_t_range.build_plan` → `data/t_plans/<date>.json` 的 `algo` 字段；APK 镜像 `PositionAdvice.route()`
+- 结论表写 `docs/量化统计与算法手册.md §65`
+- 用法：`python smalltools/_strategy_router.py 600141 300750`（不带参数=全部持仓）
+
+## _algo_ab_bt.py（2026-11-14 新增）
+
+算法级 A/B：同一批走势样本，分别跑 持有(HOLD5) / 趋势跟随(TREND) / 倒金字塔减仓(SCALE_OUT) /
+只做T(T25、T10) / 恐慌隔日卖(PANIC_T1) / **路由当前会做的(ROUTER)** / 空仓(CASH)，
+用实测收益校验 `_strategy_router` 的「走势 → 算法」映射是否真选对，并把每格期望补进路由表 `EXPECT`。
+- 语料：kline_store 717 只 × 2018 起 × 每 3 日采样（≈60 万样本），5 日前向，扣 0.16% 双边成本（按暴露摊销）
+- 分组：走势档（`_t_position.slope_stage`）× 板块指数三态（`_market_env.state3`，按代码前缀映射）
+- 同源保证：走势分档/板块映射逐样本与生产函数对比（启动自检 `stage_drift` 必须 = 0）；
+  路由决策直接调 `_strategy_router.pick_algo`（从 route() 抽出的纯函数）
+- 产出：`data/_stats/algo_ab_bt.json`（rows / summary / rules）；结论写 `docs/量化统计与算法手册.md §66`
+- 结论：①指数强势格 TREND 全胜、跌透格 TREND 全输（拿住更肥）；②破位+跌透 HOLD5 +1.03% 是全表最肥格，
+  破位不该一律减仓；③走平前兆减仓只降波动不变正期望（ratio 与 HOLD5 完全相同）；④只做T 在 15 格 ratio 全最高，
+  平衡点只需捕获 2.8~4.6% 日均振幅；⑤破位放量后「机械 T+1 出」最差（+0.10% vs 拿5日 +0.95%）。
+- 用法：`python smalltools/_algo_ab_bt.py --start 2018-01-01 --step 3`

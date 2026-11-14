@@ -284,6 +284,19 @@ object AutoPickDaemon {
                     .onFailure { Log.w(TAG, "选股包上传失败: ${it.message}") }
             }
         }
+        // 2026-11-14 用户口径：每天收盘后**自动复盘**（本机算，不依赖 PC/LLM），
+        //   结果落 filesDir/postmortem_local.json → 统计页末尾自动显示、对话框说「复盘」也读同一份；
+        //   并上行 COS（postmortem_local.json）让 PC 复盘 Tab 也能看到。
+        runCatching {
+            val txt = com.chin.stockanalysis.strategy.review.LocalPostmortem.run(c, days = 60)
+            Log.i(TAG, "🧠 收盘自动复盘完成（" + txt.lineSequence().firstOrNull() + "）")
+            val raw = com.chin.stockanalysis.strategy.review.LocalPostmortem.cachedJson(c)
+            if (cfg != null && cfg.enabled && raw != null) {
+                mgr.uploadPostmortemLocal(cfg, raw)
+                    .onFailure { Log.w(TAG, "本机复盘上行失败: ${it.message}") }
+            }
+        }.onFailure { Log.w(TAG, "收盘自动复盘失败: ${it.message}") }
+
         runCatching { AutoPickForegroundService.update(c, AutoPickRhythm.status(c) + " · 收盘闭环完成") }
     }
 

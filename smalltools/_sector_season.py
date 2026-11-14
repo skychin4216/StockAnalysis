@@ -26,7 +26,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 OUT = os.path.join(ROOT, "data", "_sector_season.json")
-DOC = os.path.join(ROOT, "docs", "大盘环境与节日统计手册.md")
+DOC = os.path.join(ROOT, "docs", "量化统计与算法手册.md")
 
 # 板块 → 代码池（bare6；与 _dividend_watch.POOL_GROUPS 对齐并补充周期板块）
 SECTORS = {

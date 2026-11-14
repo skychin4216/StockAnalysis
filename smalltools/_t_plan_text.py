@@ -173,7 +173,8 @@ def _live_map(plans):
                 try:
                     sn = ((store.get(code) or {}).get("snaps")
                           or (store.get(code[-6:]) or {}).get("snaps") or [])
-                    lv["adv"] = TP.advice(sn, price=px, label=label, bench=bench)
+                    # 2026-11-14 §64：按所属板块选基准指数（与 T-1 计划同口径）
+                    lv["adv"] = TP.advice(sn, price=px, label=label, bench=bench, code=code)
                 except Exception:
                     pass
             out[code] = lv

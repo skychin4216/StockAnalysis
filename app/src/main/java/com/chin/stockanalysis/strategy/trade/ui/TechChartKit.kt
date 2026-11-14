@@ -280,6 +280,8 @@ object TechChartKit {
         chart.axisLeft.textSize = 8f; chart.axisLeft.textColor = GRAY
         chart.axisLeft.gridColor = Color.parseColor("#222B36")
         chart.axisRight.isEnabled = false
+        // 2026-11-14：主 K 线同样支持「放大→日期变密 + 卡片长高」，且买卖点常显（点数少）
+        attachZoomReveal(chart, null, null, bars.size, bars, h)
         chart.post { chart.invalidate() }
         return chart
     }
@@ -343,7 +345,7 @@ object TechChartKit {
             styleX(chart, bars)
             applyAxis(chart.axisLeft, refs, plot.inverted)
             chart.axisRight.isEnabled = false
-            attachZoomReveal(chart, buyDs, sellDs, n)
+            attachZoomReveal(chart, buyDs, sellDs, n, bars, h)
             chart.post { chart.invalidate() }
             return chart
         } else {
@@ -362,7 +364,7 @@ object TechChartKit {
             styleX(chart, bars)
             applyAxis(chart.axisLeft, refs, plot.inverted)
             chart.axisRight.isEnabled = false
-            attachZoomReveal(chart, buyDs, sellDs, n)
+            attachZoomReveal(chart, buyDs, sellDs, n, bars, h)
             chart.post { chart.invalidate() }
             return chart
         }
@@ -427,23 +429,66 @@ object TechChartKit {
     }
 
     /**
-     * 买卖点显隐门控：可见范围 ≤ 阈值（=放大）时显示圆点 + 买/卖标签。
-     * 阈值 = max(40, 总根数×0.35) —— 总根数越多，放大到约 1/3 视角即可见，符合「放大才显示」直觉。
+     * 视口联动（2026-11-14 用户需求，替换原「只控买卖点显隐」的实现）：
+     *  ① 买卖点：可见范围 ≤ 阈值（=放大）时才显示圆点 + 买/卖标签；
+     *  ② **X 轴日期随缩放变密**（旧实现 granularity 固定 = 总数/5，放大到 20 根时几乎看不到日期）；
+     *  ③ **卡片高度随放大增长**（放大后 K 线仍挤在原高度里看不清）；
+     *  ④ 修「放大偶发 crash」：数据未就绪时不再读视口、所有重算术包 try/catch、同一帧只 invalidate 一次。
+     *
+     * @param total 总根数；@param bars 用于取日期；@param baseH 卡片原始高度(dp)，0 表示不改高度
      */
     private fun attachZoomReveal(
-        chart: BarLineChartBase<*>, buyDs: LineDataSet?, sellDs: LineDataSet?, total: Int = 0
+        chart: BarLineChartBase<*>, buyDs: LineDataSet?, sellDs: LineDataSet?, total: Int = 0,
+        bars: List<TechBar> = emptyList(), baseH: Int = 0
     ) {
         val threshold = maxOf(ZOOM_REVEAL_SPAN, total * 0.35f)
+        val dates = bars.map { it.date }
+        val ctx = chart.context
+        var zoomed = false
         val apply = {
-            val span = chart.highestVisibleX - chart.lowestVisibleX
-            val show = span > 1f && span <= threshold
-            listOfNotNull(buyDs, sellDs).forEach { ds ->
-                if (ds.isVisible != show) {
-                    ds.isVisible = show
-                    ds.setDrawValues(show)
+            try {
+                val d = chart.data
+                // ⚠ crash 根因之一：数据还没 set 就读 highestVisibleX / invalidate
+                if (d != null && d.dataSetCount > 0) {
+                    val span = chart.highestVisibleX - chart.lowestVisibleX
+                    if (span > 0.5f) {
+                        // ② 日期密度：可见范围内保持约 4 个刻度
+                        chart.xAxis.granularity = (span / 4f).coerceAtLeast(1f)
+                        chart.xAxis.isGranularityEnabled = true
+                        chart.xAxis.setLabelCount(4, false)
+                        if (dates.isNotEmpty()) {
+                            val withYear = span > 160f
+                            chart.xAxis.valueFormatter = object : ValueFormatter() {
+                                override fun getFormattedValue(value: Float): String {
+                                    val i = Math.round(value)
+                                    if (i < 0 || i >= dates.size) return ""
+                                    val s = dates[i]
+                                    return if (withYear || s.length <= 5) s else s.takeLast(5)
+                                }
+                            }
+                        }
+                        chart.setVisibleXRangeMinimum(minOf(8f, maxOf(2f, total * 0.2f)))
+                        // ③ 放大 → 卡片长高
+                        val wantZoom = span <= threshold
+                        if (baseH > 0 && wantZoom != zoomed) {
+                            zoomed = wantZoom
+                            val hh = if (zoomed) (baseH * 1.6f).toInt() else baseH
+                            chart.layoutParams = chart.layoutParams.apply { height = dp(ctx, hh) }
+                            chart.requestLayout()
+                        }
+                        // ① 买卖点显隐
+                        listOfNotNull(buyDs, sellDs).forEach { ds ->
+                            if (ds.isVisible != wantZoom) {
+                                ds.isVisible = wantZoom
+                                ds.setDrawValues(wantZoom)
+                            }
+                        }
+                    }
+                    chart.invalidate()
                 }
+            } catch (_: Exception) {
+                // 手势过程中偶发「数据已换/未就绪」— 静默忽略，绝不因缩放崩溃
             }
-            chart.invalidate()
         }
         installZoomTouch(chart, apply)
         chart.post { apply() }
@@ -453,6 +498,7 @@ object TechChartKit {
         chart.xAxis.apply {
             position = XAxis.XAxisPosition.BOTTOM
             granularity = (bars.size / 5).coerceAtLeast(1).toFloat()
+            isGranularityEnabled = true   // 缩放时由 attachZoomReveal 动态改密度
             labelCount = 5; textSize = 8f; textColor = GRAY
             setDrawGridLines(false); setAvoidFirstLastClipping(true)
             val dates = bars.map { it.date }

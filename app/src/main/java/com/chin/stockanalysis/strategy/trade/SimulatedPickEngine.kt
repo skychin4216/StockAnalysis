@@ -41,7 +41,7 @@ object SimulatedPickEngine {
     //   基金账户 1~2 只；股票账户（apk 精选 / pc 精选 / 自建）1~5 只；
     //   「股票 + 基金」综合最多 6 只 → 基金占了名额，股票账户就相应少 1~2 只。
     const val STOCK_MAX_HOLD = 5      // 股票类账户单账户上限（1~5）
-    const val TOTAL_MAX_HOLD = 5      // 2026-11-14 用户口径：账户最多 5 只（1 基金 + 1 中长线 + 其余短线）
+    const val TOTAL_MAX_HOLD = 6      // 2026-11-14 用户口径改回 6（股票 1~5 + 基金 1~2 综合上限）
     const val MAX_HOLD = STOCK_MAX_HOLD   // 兼容旧引用（等同股票类账户上限）
     const val MAX_HOLD_DAYS = 5       // 最多持有交易日
     /** 腾笼换鸟门槛（2026-11-09）：新票得分 ≥ 最弱持仓 + 15 才换（与一键建仓/_portfolio_sim 同口径） */
@@ -53,7 +53,7 @@ object SimulatedPickEngine {
     // 参考做法：Qlib `TopkDropoutStrategy`（TopK + 掉出榜才换）+ buffer 区间滞回，
     // 避免"每天按排名重排"造成的无谓换手（换手成本吃掉超额收益）。
     const val FUND_ACCOUNT = "FundQuant"
-    const val FUND_MAX_HOLD = 1           // 2026-11-14 用户口径：基金只留 1 只（简单一点）
+    const val FUND_MAX_HOLD = 2           // 2026-11-14 用户口径改回最多 2 只基金
     /** 参与「综合上限 5 只」计算的本引擎管理账户（apk 精选 / pc 精选 / 基金）。 */
     val MANAGED_ACCOUNTS = listOf("main", "quant_auto", FUND_ACCOUNT)
     const val FUND_HOLD_DAYS = 20         // 持有 20 交易日才到期（原 5 日对基金太频繁）
@@ -182,7 +182,7 @@ object SimulatedPickEngine {
         if (candidates.isEmpty()) return@withContext
         processExits(ctx, accountId)
         val db = StockDatabase.getInstance(ctx)
-        val all = db.realPositionDao().getAllByAccount(accountId)
+        var all = db.realPositionDao().getAllByAccount(accountId)
         val today = LocalDate.now()
         val todayStr = today.format(DATE_FMT)
         val isFund = accountId == FUND_ACCOUNT
@@ -198,6 +198,25 @@ object SimulatedPickEngine {
         // （旧式 maxHold=0 → activeCount(0) >= 0 成立 → 直接走「已满仓」分支，基金永远不建仓，
         //  表现就是「基金选股后只在结果里看着，基金量化持仓一直是空的」）。
         val maxHold = if (isFund) rawMax.coerceAtLeast(1) else rawMax
+        // 2026-11-14 用户口径：账户必须**严格遵守上限**。历史遗留超限（例：9 只 > 上限 5）时，
+        //   直接把超出名额的最弱持仓清掉（记「超限清理」），不留到下一轮；清理后重读持仓再往下走。
+        var held = all
+        if (held.count { it.isActive } > maxHold) {
+            val over = held.count { it.isActive } - maxHold
+            val pick = held.filter { it.isActive }
+                .map { p -> p to (parseSim(p.notes)?.score ?: 0) }
+                .sortedBy { it.second }
+                .take(over)
+            for ((pos, sc) in pick) {
+                runCatching {
+                    exitOne(db, pos, todayStr, tradingDaysBetween(parseDate(pos.buyDate), today), "超限清理")
+                    recordOverflow(ctx, accountId, pos.stockCode, pos.stockName, sc, "账户超限(${held.count { it.isActive }}/$maxHold)已移出")
+                }.onFailure { Log.w(TAG, "超限清理失败 ${pos.stockCode}: ${it.message}") }
+            }
+            Log.w(TAG, "⚠ $accountId 超限 → 已清理 $over 只（上限 $maxHold）")
+            held = db.realPositionDao().getAllByAccount(accountId)
+        }
+        all = held
         // 5 交易日窗口内出现过的代码（含仍持有 / 刚清仓）→ 不重复买入
         val dedupeDays = if (isFund) FUND_MIN_HOLD_DAYS else MAX_HOLD_DAYS
         val recentCodes = all.filter { tradingDaysBetween(parseDate(it.buyDate), today) <= dedupeDays }

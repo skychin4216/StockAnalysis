@@ -47,7 +47,7 @@ PLAN_DIR = os.path.join(REPO_ROOT, "data", "t_plans")
 
 # 做T单边成本（印花税+佣金+滑点），振幅不足以覆盖则不该做
 COST_PCT = 0.30
-# 2026-10-16 振幅体制统计落地（全池 17.2 万窗口，见 docs/大盘环境与节日统计手册.md §4.9⑩）：
+# 2026-10-16 振幅体制统计落地（全池 17.2 万窗口，见 docs/量化统计与算法手册.md §4.9⑩）：
 #   近20日振幅 A20 < 2.5% 的票，未来20日振幅仅 2.62%、只有 25% 的窗口能到 3%
 #   → 空间覆盖不了成本+利润，做T池应直接排除；原阈值只有 0.6%（≈无效）
 MIN_AMP_T = 2.5
@@ -88,7 +88,7 @@ def _median(xs):
 
 
 def amp_regime(snaps, lookback=20):
-    """振幅体制判定（2026-10-16 全池实证落地，见 docs/大盘环境与节日统计手册.md §4.9）。
+    """振幅体制判定（2026-10-16 全池实证落地，见 docs/量化统计与算法手册.md §4.9）。
 
     把「股票当前处于振幅周期的哪一段」量化出来，供做T选票与选股闸门直接用：
       · A20   近20日振幅中位数（%）
@@ -570,8 +570,21 @@ def build_plan(code, lookback=20, market_shift=None):
             _label = _ME.state3(_bench).get("label") or _label
         except Exception:
             pass
+        # 2026-11-14 §64：把 code 传进去 → advice 内部按**所属板块**选基准指数
+        #（688→科创50 / 300,301→创业板 / 其余→上证），_label 仅作兜底
         plan["pos_advice"] = TP.advice(snaps, price=plan.get("base"), label=_label,
-                                       bench=_bench)
+                                       bench=_bench, code=code)
+        # 2026-11-14 §65：走势 → 算法路由（趋势跟随/倒金字塔/日内T/恐慌反弹/左侧等右侧/不参与）
+        try:
+            import _strategy_router as SR
+            _r = SR.route(snaps, code=code, label=_label, store=None, price=plan.get("base"))
+            plan["algo"] = {"algo": _r.get("algo"), "algo_cn": _r.get("algo_cn"),
+                            "keep_pct": _r.get("keep_pct"), "cap_pct": _r.get("cap_pct"),
+                            "add_plan": _r.get("add_plan"), "line": _r.get("line"),
+                            "stage": _r.get("stage"), "idx_name": _r.get("idx_name"),
+                            "idx_label": _r.get("idx_label")}
+        except Exception as _e:
+            plan["algo"] = {"algo": "INTRA_T", "line": "算法路由失败: %s" % _e}
     except Exception as e:  # noqa: BLE001
         plan["pos_advice"] = {"ok": False, "reason": "%s: %s" % (type(e).__name__, e)}
     if ms and ms.get("ok"):
@@ -669,6 +682,7 @@ def batch(codes=None, holdings=None, lookback=20, save=True, log=print):
                 # 2026-09-25：只取 qty>0 的持仓（文件里曾有 qty=0 的僵尸条目
                 # 如隆平高科/海南橡胶，会被误当成持仓出做T计划）
                 codes = []
+                skipped = []
                 for h in json.load(f):
                     if not h.get("code"):
                         continue
@@ -677,9 +691,15 @@ def batch(codes=None, holdings=None, lookback=20, save=True, log=print):
                     except (TypeError, ValueError):
                         qty = 0.0
                     if qty > 0:
+                        # 2026-11-14：锁定仓（core/locked）不做T —— exe「🔒 锁定」与观察池配套
+                        if h.get("locked") or h.get("core"):
+                            skipped.append(str(h.get("code")))
+                            continue
                         codes.append(h.get("code"))
         except (OSError, ValueError) as e:
             return {"error": "读持仓失败: %s" % e}
+        if skipped:
+            log("  🔒 锁定仓跳过做T（%d 只）：%s" % (len(skipped), ", ".join(skipped)))
     out = {}
     for c in codes:
         plan = build_plan(c, lookback)

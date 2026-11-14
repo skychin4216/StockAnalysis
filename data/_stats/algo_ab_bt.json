@@ -1,0 +1,1647 @@
+{
+ "meta": {
+  "codes": 717,
+  "start": "2025-01-01",
+  "step": 5,
+  "cost": 0.16,
+  "t_frac": 0.3,
+  "t_cap_hi": 0.25,
+  "t_cap_lo": 0.1,
+  "t_cap_router": 0.1,
+  "max_hold_trend": 10,
+  "stage_drift": 0
+ },
+ "rows": [
+  {
+   "stage": "破位",
+   "idx": "跌透",
+   "algo": "HOLD5",
+   "n": 5207,
+   "mean": 1.14,
+   "win": 54.9,
+   "mae": 2.833,
+   "ratio": 0.403
+  },
+  {
+   "stage": "破位",
+   "idx": "跌透",
+   "algo": "TREND",
+   "n": 5207,
+   "mean": 0.163,
+   "win": 50.0,
+   "mae": 0.047,
+   "ratio": 0.544
+  },
+  {
+   "stage": "破位",
+   "idx": "跌透",
+   "algo": "SCALE_OUT",
+   "n": 5207,
+   "mean": 0.342,
+   "win": 54.9,
+   "mae": 0.85,
+   "ratio": 0.403
+  },
+  {
+   "stage": "破位",
+   "idx": "跌透",
+   "algo": "T25",
+   "n": 5207,
+   "mean": 2.708,
+   "win": 62.5,
+   "mae": 2.833,
+   "ratio": 0.956
+  },
+  {
+   "stage": "破位",
+   "idx": "跌透",
+   "algo": "T10",
+   "n": 5207,
+   "mean": 1.623,
+   "win": 57.2,
+   "mae": 2.833,
+   "ratio": 0.573
+  },
+  {
+   "stage": "破位",
+   "idx": "跌透",
+   "algo": "PANIC_T1",
+   "n": 5207,
+   "mean": 0.039,
+   "win": 51.4,
+   "mae": 0.199,
+   "ratio": 0.13
+  },
+  {
+   "stage": "破位",
+   "idx": "跌透",
+   "algo": "CASH",
+   "n": 5207,
+   "mean": 0.0,
+   "win": 0.0,
+   "mae": 0.0,
+   "ratio": 0.0
+  },
+  {
+   "stage": "破位",
+   "idx": "跌透",
+   "algo": "ROUTER",
+   "n": 5207,
+   "mean": 0.649,
+   "win": 54.9,
+   "mae": 1.48,
+   "ratio": 0.438
+  },
+  {
+   "stage": "下行",
+   "idx": "中线",
+   "algo": "HOLD5",
+   "n": 3913,
+   "mean": 1.083,
+   "win": 53.8,
+   "mae": 2.172,
+   "ratio": 0.498
+  },
+  {
+   "stage": "下行",
+   "idx": "中线",
+   "algo": "TREND",
+   "n": 3913,
+   "mean": 1.112,
+   "win": 39.0,
+   "mae": 2.305,
+   "ratio": 0.483
+  },
+  {
+   "stage": "下行",
+   "idx": "中线",
+   "algo": "SCALE_OUT",
+   "n": 3913,
+   "mean": 0.325,
+   "win": 53.8,
+   "mae": 0.652,
+   "ratio": 0.498
+  },
+  {
+   "stage": "下行",
+   "idx": "中线",
+   "algo": "T25",
+   "n": 3913,
+   "mean": 2.305,
+   "win": 61.4,
+   "mae": 2.172,
+   "ratio": 1.061
+  },
+  {
+   "stage": "下行",
+   "idx": "中线",
+   "algo": "T10",
+   "n": 3913,
+   "mean": 1.428,
+   "win": 55.5,
+   "mae": 2.172,
+   "ratio": 0.657
+  },
+  {
+   "stage": "下行",
+   "idx": "中线",
+   "algo": "PANIC_T1",
+   "n": 3913,
+   "mean": 0.173,
+   "win": 49.5,
+   "mae": 0.333,
+   "ratio": 0.52
+  },
+  {
+   "stage": "下行",
+   "idx": "中线",
+   "algo": "CASH",
+   "n": 3913,
+   "mean": 0.0,
+   "win": 0.0,
+   "mae": 0.0,
+   "ratio": 0.0
+  },
+  {
+   "stage": "下行",
+   "idx": "中线",
+   "algo": "ROUTER",
+   "n": 3913,
+   "mean": 0.857,
+   "win": 55.5,
+   "mae": 1.303,
+   "ratio": 0.657
+  },
+  {
+   "stage": "走平",
+   "idx": "中线",
+   "algo": "HOLD5",
+   "n": 3251,
+   "mean": 0.036,
+   "win": 46.7,
+   "mae": 2.408,
+   "ratio": 0.015
+  },
+  {
+   "stage": "走平",
+   "idx": "中线",
+   "algo": "TREND",
+   "n": 3251,
+   "mean": 0.184,
+   "win": 38.2,
+   "mae": 1.131,
+   "ratio": 0.163
+  },
+  {
+   "stage": "走平",
+   "idx": "中线",
+   "algo": "SCALE_OUT",
+   "n": 3251,
+   "mean": 0.011,
+   "win": 46.7,
+   "mae": 0.722,
+   "ratio": 0.015
+  },
+  {
+   "stage": "走平",
+   "idx": "中线",
+   "algo": "T25",
+   "n": 3251,
+   "mean": 1.014,
+   "win": 54.1,
+   "mae": 2.408,
+   "ratio": 0.421
+  },
+  {
+   "stage": "走平",
+   "idx": "中线",
+   "algo": "T10",
+   "n": 3251,
+   "mean": 0.283,
+   "win": 47.7,
+   "mae": 2.408,
+   "ratio": 0.118
+  },
+  {
+   "stage": "走平",
+   "idx": "中线",
+   "algo": "PANIC_T1",
+   "n": 3251,
+   "mean": -0.096,
+   "win": 44.1,
+   "mae": 0.064,
+   "ratio": -0.319
+  },
+  {
+   "stage": "走平",
+   "idx": "中线",
+   "algo": "CASH",
+   "n": 3251,
+   "mean": 0.0,
+   "win": 0.0,
+   "mae": 0.0,
+   "ratio": 0.0
+  },
+  {
+   "stage": "走平",
+   "idx": "中线",
+   "algo": "ROUTER",
+   "n": 3251,
+   "mean": 0.17,
+   "win": 47.7,
+   "mae": 1.445,
+   "ratio": 0.118
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "中线",
+   "algo": "HOLD5",
+   "n": 13219,
+   "mean": 0.235,
+   "win": 46.3,
+   "mae": 3.26,
+   "ratio": 0.072
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "中线",
+   "algo": "TREND",
+   "n": 13219,
+   "mean": 0.352,
+   "win": 35.7,
+   "mae": 2.896,
+   "ratio": 0.121
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "中线",
+   "algo": "SCALE_OUT",
+   "n": 13219,
+   "mean": 0.071,
+   "win": 46.3,
+   "mae": 0.978,
+   "ratio": 0.072
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "中线",
+   "algo": "T25",
+   "n": 13219,
+   "mean": 1.72,
+   "win": 54.5,
+   "mae": 3.26,
+   "ratio": 0.528
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "中线",
+   "algo": "T10",
+   "n": 13219,
+   "mean": 0.685,
+   "win": 48.4,
+   "mae": 3.26,
+   "ratio": 0.21
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "中线",
+   "algo": "PANIC_T1",
+   "n": 13219,
+   "mean": -0.059,
+   "win": 44.9,
+   "mae": 0.101,
+   "ratio": -0.197
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "中线",
+   "algo": "CASH",
+   "n": 13219,
+   "mean": 0.0,
+   "win": 0.0,
+   "mae": 0.0,
+   "ratio": 0.0
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "中线",
+   "algo": "ROUTER",
+   "n": 13219,
+   "mean": 0.48,
+   "win": 48.4,
+   "mae": 2.282,
+   "ratio": 0.21
+  },
+  {
+   "stage": "破位",
+   "idx": "强势",
+   "algo": "HOLD5",
+   "n": 3449,
+   "mean": -0.769,
+   "win": 39.7,
+   "mae": 2.966,
+   "ratio": -0.259
+  },
+  {
+   "stage": "破位",
+   "idx": "强势",
+   "algo": "TREND",
+   "n": 3449,
+   "mean": -0.083,
+   "win": 40.5,
+   "mae": 0.32,
+   "ratio": -0.259
+  },
+  {
+   "stage": "破位",
+   "idx": "强势",
+   "algo": "SCALE_OUT",
+   "n": 3449,
+   "mean": -0.231,
+   "win": 39.7,
+   "mae": 0.89,
+   "ratio": -0.259
+  },
+  {
+   "stage": "破位",
+   "idx": "强势",
+   "algo": "T25",
+   "n": 3449,
+   "mean": 0.388,
+   "win": 47.5,
+   "mae": 2.966,
+   "ratio": 0.131
+  },
+  {
+   "stage": "破位",
+   "idx": "强势",
+   "algo": "T10",
+   "n": 3449,
+   "mean": -0.45,
+   "win": 41.4,
+   "mae": 2.966,
+   "ratio": -0.152
+  },
+  {
+   "stage": "破位",
+   "idx": "强势",
+   "algo": "PANIC_T1",
+   "n": 3449,
+   "mean": -0.205,
+   "win": 44.4,
+   "mae": 0.045,
+   "ratio": -0.684
+  },
+  {
+   "stage": "破位",
+   "idx": "强势",
+   "algo": "CASH",
+   "n": 3449,
+   "mean": 0.0,
+   "win": 0.0,
+   "mae": 0.0,
+   "ratio": 0.0
+  },
+  {
+   "stage": "破位",
+   "idx": "强势",
+   "algo": "ROUTER",
+   "n": 3449,
+   "mean": -0.062,
+   "win": 40.8,
+   "mae": 0.188,
+   "ratio": -0.208
+  },
+  {
+   "stage": "破位",
+   "idx": "中线",
+   "algo": "HOLD5",
+   "n": 12080,
+   "mean": 0.154,
+   "win": 49.9,
+   "mae": 2.63,
+   "ratio": 0.059
+  },
+  {
+   "stage": "破位",
+   "idx": "中线",
+   "algo": "TREND",
+   "n": 12080,
+   "mean": 0.001,
+   "win": 42.6,
+   "mae": 0.174,
+   "ratio": 0.002
+  },
+  {
+   "stage": "破位",
+   "idx": "中线",
+   "algo": "SCALE_OUT",
+   "n": 12080,
+   "mean": 0.046,
+   "win": 49.9,
+   "mae": 0.789,
+   "ratio": 0.059
+  },
+  {
+   "stage": "破位",
+   "idx": "中线",
+   "algo": "T25",
+   "n": 12080,
+   "mean": 1.225,
+   "win": 56.5,
+   "mae": 2.63,
+   "ratio": 0.466
+  },
+  {
+   "stage": "破位",
+   "idx": "中线",
+   "algo": "T10",
+   "n": 12080,
+   "mean": 0.438,
+   "win": 51.3,
+   "mae": 2.63,
+   "ratio": 0.167
+  },
+  {
+   "stage": "破位",
+   "idx": "中线",
+   "algo": "PANIC_T1",
+   "n": 12080,
+   "mean": -0.08,
+   "win": 45.9,
+   "mae": 0.08,
+   "ratio": -0.268
+  },
+  {
+   "stage": "破位",
+   "idx": "中线",
+   "algo": "CASH",
+   "n": 12080,
+   "mean": 0.0,
+   "win": 0.0,
+   "mae": 0.0,
+   "ratio": 0.0
+  },
+  {
+   "stage": "破位",
+   "idx": "中线",
+   "algo": "ROUTER",
+   "n": 12080,
+   "mean": 0.077,
+   "win": 49.3,
+   "mae": 1.467,
+   "ratio": 0.052
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "跌透",
+   "algo": "HOLD5",
+   "n": 2386,
+   "mean": 0.2,
+   "win": 48.4,
+   "mae": 3.91,
+   "ratio": 0.051
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "跌透",
+   "algo": "TREND",
+   "n": 2386,
+   "mean": 0.043,
+   "win": 37.5,
+   "mae": 2.912,
+   "ratio": 0.015
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "跌透",
+   "algo": "SCALE_OUT",
+   "n": 2386,
+   "mean": 0.06,
+   "win": 48.4,
+   "mae": 1.173,
+   "ratio": 0.051
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "跌透",
+   "algo": "T25",
+   "n": 2386,
+   "mean": 2.064,
+   "win": 56.7,
+   "mae": 3.91,
+   "ratio": 0.528
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "跌透",
+   "algo": "T10",
+   "n": 2386,
+   "mean": 0.801,
+   "win": 50.8,
+   "mae": 3.91,
+   "ratio": 0.205
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "跌透",
+   "algo": "PANIC_T1",
+   "n": 2386,
+   "mean": -0.211,
+   "win": 45.9,
+   "mae": 0.051,
+   "ratio": -0.704
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "跌透",
+   "algo": "CASH",
+   "n": 2386,
+   "mean": 0.0,
+   "win": 0.0,
+   "mae": 0.0,
+   "ratio": 0.0
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "跌透",
+   "algo": "ROUTER",
+   "n": 2386,
+   "mean": 0.222,
+   "win": 48.4,
+   "mae": 2.467,
+   "ratio": 0.09
+  },
+  {
+   "stage": "走平",
+   "idx": "强势",
+   "algo": "HOLD5",
+   "n": 1567,
+   "mean": 0.573,
+   "win": 51.0,
+   "mae": 1.988,
+   "ratio": 0.288
+  },
+  {
+   "stage": "走平",
+   "idx": "强势",
+   "algo": "TREND",
+   "n": 1567,
+   "mean": 0.8,
+   "win": 40.8,
+   "mae": 1.131,
+   "ratio": 0.707
+  },
+  {
+   "stage": "走平",
+   "idx": "强势",
+   "algo": "SCALE_OUT",
+   "n": 1567,
+   "mean": 0.172,
+   "win": 51.0,
+   "mae": 0.596,
+   "ratio": 0.288
+  },
+  {
+   "stage": "走平",
+   "idx": "强势",
+   "algo": "T25",
+   "n": 1567,
+   "mean": 1.595,
+   "win": 57.8,
+   "mae": 1.988,
+   "ratio": 0.802
+  },
+  {
+   "stage": "走平",
+   "idx": "强势",
+   "algo": "T10",
+   "n": 1567,
+   "mean": 0.838,
+   "win": 52.1,
+   "mae": 1.988,
+   "ratio": 0.421
+  },
+  {
+   "stage": "走平",
+   "idx": "强势",
+   "algo": "PANIC_T1",
+   "n": 1567,
+   "mean": -0.031,
+   "win": 45.1,
+   "mae": 0.129,
+   "ratio": -0.103
+  },
+  {
+   "stage": "走平",
+   "idx": "强势",
+   "algo": "CASH",
+   "n": 1567,
+   "mean": 0.0,
+   "win": 0.0,
+   "mae": 0.0,
+   "ratio": 0.0
+  },
+  {
+   "stage": "走平",
+   "idx": "强势",
+   "algo": "ROUTER",
+   "n": 1567,
+   "mean": 0.56,
+   "win": 40.8,
+   "mae": 0.792,
+   "ratio": 0.707
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "强势",
+   "algo": "HOLD5",
+   "n": 10481,
+   "mean": 1.076,
+   "win": 51.1,
+   "mae": 2.84,
+   "ratio": 0.379
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "强势",
+   "algo": "TREND",
+   "n": 10481,
+   "mean": 1.624,
+   "win": 42.0,
+   "mae": 2.919,
+   "ratio": 0.556
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "强势",
+   "algo": "SCALE_OUT",
+   "n": 10481,
+   "mean": 0.323,
+   "win": 51.1,
+   "mae": 0.852,
+   "ratio": 0.379
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "强势",
+   "algo": "T25",
+   "n": 10481,
+   "mean": 2.66,
+   "win": 59.1,
+   "mae": 2.84,
+   "ratio": 0.937
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "强势",
+   "algo": "T10",
+   "n": 10481,
+   "mean": 1.566,
+   "win": 53.2,
+   "mae": 2.84,
+   "ratio": 0.551
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "强势",
+   "algo": "PANIC_T1",
+   "n": 10481,
+   "mean": 0.051,
+   "win": 44.9,
+   "mae": 0.211,
+   "ratio": 0.17
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "强势",
+   "algo": "CASH",
+   "n": 10481,
+   "mean": 0.0,
+   "win": 0.0,
+   "mae": 0.0,
+   "ratio": 0.0
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "强势",
+   "algo": "ROUTER",
+   "n": 10481,
+   "mean": 1.3,
+   "win": 42.0,
+   "mae": 2.336,
+   "ratio": 0.556
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "强势",
+   "algo": "HOLD5",
+   "n": 1031,
+   "mean": 0.472,
+   "win": 48.7,
+   "mae": 2.922,
+   "ratio": 0.162
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "强势",
+   "algo": "TREND",
+   "n": 1031,
+   "mean": 0.294,
+   "win": 34.3,
+   "mae": 1.138,
+   "ratio": 0.258
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "强势",
+   "algo": "SCALE_OUT",
+   "n": 1031,
+   "mean": 0.142,
+   "win": 48.7,
+   "mae": 0.877,
+   "ratio": 0.162
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "强势",
+   "algo": "T25",
+   "n": 1031,
+   "mean": 1.966,
+   "win": 55.8,
+   "mae": 2.922,
+   "ratio": 0.673
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "强势",
+   "algo": "T10",
+   "n": 1031,
+   "mean": 0.926,
+   "win": 50.7,
+   "mae": 2.922,
+   "ratio": 0.317
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "强势",
+   "algo": "PANIC_T1",
+   "n": 1031,
+   "mean": 0.015,
+   "win": 43.6,
+   "mae": 0.175,
+   "ratio": 0.05
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "强势",
+   "algo": "CASH",
+   "n": 1031,
+   "mean": 0.0,
+   "win": 0.0,
+   "mae": 0.0,
+   "ratio": 0.0
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "强势",
+   "algo": "ROUTER",
+   "n": 1031,
+   "mean": 0.094,
+   "win": 48.7,
+   "mae": 0.584,
+   "ratio": 0.162
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "中线",
+   "algo": "HOLD5",
+   "n": 1908,
+   "mean": 0.106,
+   "win": 47.7,
+   "mae": 3.353,
+   "ratio": 0.032
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "中线",
+   "algo": "TREND",
+   "n": 1908,
+   "mean": 0.266,
+   "win": 38.5,
+   "mae": 0.945,
+   "ratio": 0.281
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "中线",
+   "algo": "SCALE_OUT",
+   "n": 1908,
+   "mean": 0.032,
+   "win": 47.7,
+   "mae": 1.006,
+   "ratio": 0.032
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "中线",
+   "algo": "T25",
+   "n": 1908,
+   "mean": 1.496,
+   "win": 54.5,
+   "mae": 3.353,
+   "ratio": 0.446
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "中线",
+   "algo": "T10",
+   "n": 1908,
+   "mean": 0.518,
+   "win": 49.1,
+   "mae": 3.353,
+   "ratio": 0.155
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "中线",
+   "algo": "PANIC_T1",
+   "n": 1908,
+   "mean": -0.112,
+   "win": 45.9,
+   "mae": 0.048,
+   "ratio": -0.374
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "中线",
+   "algo": "CASH",
+   "n": 1908,
+   "mean": 0.0,
+   "win": 0.0,
+   "mae": 0.0,
+   "ratio": 0.0
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "中线",
+   "algo": "ROUTER",
+   "n": 1908,
+   "mean": 0.032,
+   "win": 47.7,
+   "mae": 1.006,
+   "ratio": 0.032
+  },
+  {
+   "stage": "下行",
+   "idx": "强势",
+   "algo": "HOLD5",
+   "n": 1115,
+   "mean": 0.307,
+   "win": 47.8,
+   "mae": 2.737,
+   "ratio": 0.112
+  },
+  {
+   "stage": "下行",
+   "idx": "强势",
+   "algo": "TREND",
+   "n": 1115,
+   "mean": 0.538,
+   "win": 33.8,
+   "mae": 2.484,
+   "ratio": 0.217
+  },
+  {
+   "stage": "下行",
+   "idx": "强势",
+   "algo": "SCALE_OUT",
+   "n": 1115,
+   "mean": 0.092,
+   "win": 47.8,
+   "mae": 0.821,
+   "ratio": 0.112
+  },
+  {
+   "stage": "下行",
+   "idx": "强势",
+   "algo": "T25",
+   "n": 1115,
+   "mean": 1.641,
+   "win": 56.4,
+   "mae": 2.737,
+   "ratio": 0.6
+  },
+  {
+   "stage": "下行",
+   "idx": "强势",
+   "algo": "T10",
+   "n": 1115,
+   "mean": 0.697,
+   "win": 50.0,
+   "mae": 2.737,
+   "ratio": 0.255
+  },
+  {
+   "stage": "下行",
+   "idx": "强势",
+   "algo": "PANIC_T1",
+   "n": 1115,
+   "mean": 0.072,
+   "win": 45.6,
+   "mae": 0.232,
+   "ratio": 0.24
+  },
+  {
+   "stage": "下行",
+   "idx": "强势",
+   "algo": "CASH",
+   "n": 1115,
+   "mean": 0.0,
+   "win": 0.0,
+   "mae": 0.0,
+   "ratio": 0.0
+  },
+  {
+   "stage": "下行",
+   "idx": "强势",
+   "algo": "ROUTER",
+   "n": 1115,
+   "mean": 0.418,
+   "win": 50.0,
+   "mae": 1.642,
+   "ratio": 0.255
+  },
+  {
+   "stage": "下行",
+   "idx": "跌透",
+   "algo": "HOLD5",
+   "n": 592,
+   "mean": 1.265,
+   "win": 56.1,
+   "mae": 2.265,
+   "ratio": 0.559
+  },
+  {
+   "stage": "下行",
+   "idx": "跌透",
+   "algo": "TREND",
+   "n": 592,
+   "mean": 1.388,
+   "win": 41.6,
+   "mae": 2.143,
+   "ratio": 0.648
+  },
+  {
+   "stage": "下行",
+   "idx": "跌透",
+   "algo": "SCALE_OUT",
+   "n": 592,
+   "mean": 0.379,
+   "win": 56.1,
+   "mae": 0.679,
+   "ratio": 0.559
+  },
+  {
+   "stage": "下行",
+   "idx": "跌透",
+   "algo": "T25",
+   "n": 592,
+   "mean": 2.788,
+   "win": 65.9,
+   "mae": 2.265,
+   "ratio": 1.231
+  },
+  {
+   "stage": "下行",
+   "idx": "跌透",
+   "algo": "T10",
+   "n": 592,
+   "mean": 1.73,
+   "win": 59.0,
+   "mae": 2.265,
+   "ratio": 0.764
+  },
+  {
+   "stage": "下行",
+   "idx": "跌透",
+   "algo": "PANIC_T1",
+   "n": 592,
+   "mean": 0.174,
+   "win": 51.5,
+   "mae": 0.334,
+   "ratio": 0.521
+  },
+  {
+   "stage": "下行",
+   "idx": "跌透",
+   "algo": "CASH",
+   "n": 592,
+   "mean": 0.0,
+   "win": 0.0,
+   "mae": 0.0,
+   "ratio": 0.0
+  },
+  {
+   "stage": "下行",
+   "idx": "跌透",
+   "algo": "ROUTER",
+   "n": 592,
+   "mean": 0.926,
+   "win": 58.8,
+   "mae": 1.318,
+   "ratio": 0.702
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "跌透",
+   "algo": "HOLD5",
+   "n": 587,
+   "mean": -0.263,
+   "win": 48.4,
+   "mae": 4.524,
+   "ratio": -0.058
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "跌透",
+   "algo": "TREND",
+   "n": 587,
+   "mean": -0.342,
+   "win": 43.1,
+   "mae": 0.979,
+   "ratio": -0.349
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "跌透",
+   "algo": "SCALE_OUT",
+   "n": 587,
+   "mean": -0.079,
+   "win": 48.4,
+   "mae": 1.357,
+   "ratio": -0.058
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "跌透",
+   "algo": "T25",
+   "n": 587,
+   "mean": 1.715,
+   "win": 56.6,
+   "mae": 4.524,
+   "ratio": 0.379
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "跌透",
+   "algo": "T10",
+   "n": 587,
+   "mean": 0.384,
+   "win": 50.8,
+   "mae": 4.524,
+   "ratio": 0.085
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "跌透",
+   "algo": "PANIC_T1",
+   "n": 587,
+   "mean": -0.288,
+   "win": 48.4,
+   "mae": 0.128,
+   "ratio": -0.959
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "跌透",
+   "algo": "CASH",
+   "n": 587,
+   "mean": 0.0,
+   "win": 0.0,
+   "mae": 0.0,
+   "ratio": 0.0
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "跌透",
+   "algo": "ROUTER",
+   "n": 587,
+   "mean": -0.078,
+   "win": 48.4,
+   "mae": 2.173,
+   "ratio": -0.036
+  },
+  {
+   "stage": "走平",
+   "idx": "跌透",
+   "algo": "HOLD5",
+   "n": 586,
+   "mean": 0.486,
+   "win": 49.7,
+   "mae": 2.627,
+   "ratio": 0.185
+  },
+  {
+   "stage": "走平",
+   "idx": "跌透",
+   "algo": "TREND",
+   "n": 586,
+   "mean": 0.17,
+   "win": 42.7,
+   "mae": 1.139,
+   "ratio": 0.15
+  },
+  {
+   "stage": "走平",
+   "idx": "跌透",
+   "algo": "SCALE_OUT",
+   "n": 586,
+   "mean": 0.146,
+   "win": 49.7,
+   "mae": 0.788,
+   "ratio": 0.185
+  },
+  {
+   "stage": "走平",
+   "idx": "跌透",
+   "algo": "T25",
+   "n": 586,
+   "mean": 1.861,
+   "win": 60.4,
+   "mae": 2.627,
+   "ratio": 0.708
+  },
+  {
+   "stage": "走平",
+   "idx": "跌透",
+   "algo": "T10",
+   "n": 586,
+   "mean": 0.892,
+   "win": 52.7,
+   "mae": 2.627,
+   "ratio": 0.34
+  },
+  {
+   "stage": "走平",
+   "idx": "跌透",
+   "algo": "PANIC_T1",
+   "n": 586,
+   "mean": -0.107,
+   "win": 48.3,
+   "mae": 0.053,
+   "ratio": -0.358
+  },
+  {
+   "stage": "走平",
+   "idx": "跌透",
+   "algo": "CASH",
+   "n": 586,
+   "mean": 0.0,
+   "win": 0.0,
+   "mae": 0.0,
+   "ratio": 0.0
+  },
+  {
+   "stage": "走平",
+   "idx": "跌透",
+   "algo": "ROUTER",
+   "n": 586,
+   "mean": 0.131,
+   "win": 49.7,
+   "mae": 0.758,
+   "ratio": 0.173
+  }
+ ],
+ "summary": [
+  {
+   "stage": "上涨加速",
+   "idx": "中线",
+   "n": 13219,
+   "best": "T25",
+   "best_mean": 1.72,
+   "best_ratio": 0.528,
+   "best_measured": "TREND",
+   "best_measured_ratio": 0.121,
+   "router_mean": 0.48,
+   "router_ratio": 0.21,
+   "router_top_algo": "INTRA_T",
+   "router_gap": 0.089,
+   "amp": 4.6,
+   "t_breakeven": 3.5
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "强势",
+   "n": 10481,
+   "best": "T25",
+   "best_mean": 2.66,
+   "best_ratio": 0.937,
+   "best_measured": "TREND",
+   "best_measured_ratio": 0.556,
+   "router_mean": 1.3,
+   "router_ratio": 0.556,
+   "router_top_algo": "TREND_FOLLOW",
+   "router_gap": 0.0,
+   "amp": 4.86,
+   "t_breakeven": 3.3
+  },
+  {
+   "stage": "上涨加速",
+   "idx": "跌透",
+   "n": 2386,
+   "best": "T25",
+   "best_mean": 2.064,
+   "best_ratio": 0.528,
+   "best_measured": "HOLD5",
+   "best_measured_ratio": 0.051,
+   "router_mean": 0.222,
+   "router_ratio": 0.09,
+   "router_top_algo": "SCALE_OUT",
+   "router_gap": 0.039,
+   "amp": 5.61,
+   "t_breakeven": 2.9
+  },
+  {
+   "stage": "下行",
+   "idx": "中线",
+   "n": 3913,
+   "best": "T25",
+   "best_mean": 2.305,
+   "best_ratio": 1.061,
+   "best_measured": "HOLD5",
+   "best_measured_ratio": 0.498,
+   "router_mean": 0.857,
+   "router_ratio": 0.657,
+   "router_top_algo": "INTRA_T",
+   "router_gap": 0.159,
+   "amp": 3.9,
+   "t_breakeven": 4.1
+  },
+  {
+   "stage": "下行",
+   "idx": "强势",
+   "n": 1115,
+   "best": "T25",
+   "best_mean": 1.641,
+   "best_ratio": 0.6,
+   "best_measured": "TREND",
+   "best_measured_ratio": 0.217,
+   "router_mean": 0.418,
+   "router_ratio": 0.255,
+   "router_top_algo": "INTRA_T",
+   "router_gap": 0.038,
+   "amp": 4.2,
+   "t_breakeven": 3.8
+  },
+  {
+   "stage": "下行",
+   "idx": "跌透",
+   "n": 592,
+   "best": "T25",
+   "best_mean": 2.788,
+   "best_ratio": 1.231,
+   "best_measured": "TREND",
+   "best_measured_ratio": 0.648,
+   "router_mean": 0.926,
+   "router_ratio": 0.702,
+   "router_top_algo": "INTRA_T",
+   "router_gap": 0.054,
+   "amp": 4.7,
+   "t_breakeven": 3.4
+  },
+  {
+   "stage": "破位",
+   "idx": "中线",
+   "n": 12080,
+   "best": "T25",
+   "best_mean": 1.225,
+   "best_ratio": 0.466,
+   "best_measured": "HOLD5",
+   "best_measured_ratio": 0.059,
+   "router_mean": 0.077,
+   "router_ratio": 0.052,
+   "router_top_algo": "LEFT_DIP_WAIT",
+   "router_gap": -0.007,
+   "amp": 3.49,
+   "t_breakeven": 4.6
+  },
+  {
+   "stage": "破位",
+   "idx": "强势",
+   "n": 3449,
+   "best": "T25",
+   "best_mean": 0.388,
+   "best_ratio": 0.131,
+   "best_measured": "CASH",
+   "best_measured_ratio": 0.0,
+   "router_mean": -0.062,
+   "router_ratio": -0.208,
+   "router_top_algo": "TREND_FOLLOW",
+   "router_gap": -0.208,
+   "amp": 3.72,
+   "t_breakeven": 4.3
+  },
+  {
+   "stage": "破位",
+   "idx": "跌透",
+   "n": 5207,
+   "best": "T25",
+   "best_mean": 2.708,
+   "best_ratio": 0.956,
+   "best_measured": "TREND",
+   "best_measured_ratio": 0.544,
+   "router_mean": 0.649,
+   "router_ratio": 0.438,
+   "router_top_algo": "LEFT_DIP_WAIT",
+   "router_gap": -0.106,
+   "amp": 4.82,
+   "t_breakeven": 3.3
+  },
+  {
+   "stage": "走平",
+   "idx": "中线",
+   "n": 3251,
+   "best": "T25",
+   "best_mean": 1.014,
+   "best_ratio": 0.421,
+   "best_measured": "TREND",
+   "best_measured_ratio": 0.163,
+   "router_mean": 0.17,
+   "router_ratio": 0.118,
+   "router_top_algo": "INTRA_T",
+   "router_gap": -0.045,
+   "amp": 3.25,
+   "t_breakeven": 4.9
+  },
+  {
+   "stage": "走平",
+   "idx": "强势",
+   "n": 1567,
+   "best": "T25",
+   "best_mean": 1.595,
+   "best_ratio": 0.802,
+   "best_measured": "TREND",
+   "best_measured_ratio": 0.707,
+   "router_mean": 0.56,
+   "router_ratio": 0.707,
+   "router_top_algo": "TREND_FOLLOW",
+   "router_gap": 0.0,
+   "amp": 3.36,
+   "t_breakeven": 4.8
+  },
+  {
+   "stage": "走平",
+   "idx": "跌透",
+   "n": 586,
+   "best": "T25",
+   "best_mean": 1.861,
+   "best_ratio": 0.708,
+   "best_measured": "HOLD5",
+   "best_measured_ratio": 0.185,
+   "router_mean": 0.131,
+   "router_ratio": 0.173,
+   "router_top_algo": "SCALE_OUT",
+   "router_gap": -0.012,
+   "amp": 4.3,
+   "t_breakeven": 3.7
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "中线",
+   "n": 1908,
+   "best": "T25",
+   "best_mean": 1.496,
+   "best_ratio": 0.446,
+   "best_measured": "TREND",
+   "best_measured_ratio": 0.281,
+   "router_mean": 0.032,
+   "router_ratio": 0.032,
+   "router_top_algo": "SCALE_OUT",
+   "router_gap": -0.249,
+   "amp": 4.35,
+   "t_breakeven": 3.7
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "强势",
+   "n": 1031,
+   "best": "T25",
+   "best_mean": 1.966,
+   "best_ratio": 0.673,
+   "best_measured": "TREND",
+   "best_measured_ratio": 0.258,
+   "router_mean": 0.094,
+   "router_ratio": 0.162,
+   "router_top_algo": "SCALE_OUT",
+   "router_gap": -0.096,
+   "amp": 4.62,
+   "t_breakeven": 3.5
+  },
+  {
+   "stage": "走平前兆",
+   "idx": "跌透",
+   "n": 587,
+   "best": "T25",
+   "best_mean": 1.715,
+   "best_ratio": 0.379,
+   "best_measured": "CASH",
+   "best_measured_ratio": 0.0,
+   "router_mean": -0.078,
+   "router_ratio": -0.036,
+   "router_top_algo": "SCALE_OUT",
+   "router_gap": -0.036,
+   "amp": 5.91,
+   "t_breakeven": 2.7
+  }
+ ],
+ "rules": [
+  {
+   "rule": "破位+未放量",
+   "arms": {
+    "HOLD5": {
+     "n": 19210,
+     "mean": 0.247,
+     "win": 49.4,
+     "mae": 2.706,
+     "ratio": 0.091,
+     "days": 5.0,
+     "daily": 0.049
+    },
+    "TREND": {
+     "n": 19210,
+     "mean": 0.039,
+     "win": 44.5,
+     "mae": 0.124,
+     "ratio": 0.128,
+     "days": 1.5,
+     "daily": 0.026
+    },
+    "CASH": {
+     "n": 19210,
+     "mean": 0.0,
+     "win": 0.0,
+     "mae": 0.0,
+     "ratio": 0.0,
+     "days": 0.0,
+     "daily": 0.0
+    },
+    "KEEP_6": {
+     "n": 19210,
+     "mean": 0.148,
+     "win": 49.4,
+     "mae": 1.623,
+     "ratio": 0.091,
+     "days": 5.0,
+     "daily": 0.03
+    }
+   }
+  },
+  {
+   "rule": "破位+放量",
+   "arms": {
+    "HOLD5": {
+     "n": 1526,
+     "mean": 0.268,
+     "win": 49.7,
+     "mae": 3.13,
+     "ratio": 0.086,
+     "days": 5.0,
+     "daily": 0.054
+    },
+    "TREND": {
+     "n": 1526,
+     "mean": -0.112,
+     "win": 39.9,
+     "mae": 0.375,
+     "ratio": -0.298,
+     "days": 1.6,
+     "daily": -0.072
+    },
+    "CASH": {
+     "n": 1526,
+     "mean": 0.0,
+     "win": 0.0,
+     "mae": 0.0,
+     "ratio": 0.0,
+     "days": 0.0,
+     "daily": 0.0
+    },
+    "REBOUND_T1": {
+     "n": 1526,
+     "mean": -0.17,
+     "win": 44.4,
+     "mae": 0.01,
+     "ratio": -0.566,
+     "days": 1.0,
+     "daily": -0.17
+    }
+   }
+  },
+  {
+   "rule": "走平前兆",
+   "arms": {
+    "HOLD5": {
+     "n": 3526,
+     "mean": 0.152,
+     "win": 48.1,
+     "mae": 3.422,
+     "ratio": 0.044,
+     "days": 5.0,
+     "daily": 0.03
+    },
+    "SCALE_OUT": {
+     "n": 3526,
+     "mean": 0.046,
+     "win": 48.1,
+     "mae": 1.027,
+     "ratio": 0.044,
+     "days": 5.0,
+     "daily": 0.009
+    },
+    "TREND": {
+     "n": 3526,
+     "mean": 0.173,
+     "win": 38.1,
+     "mae": 1.007,
+     "ratio": 0.172,
+     "days": 2.7,
+     "daily": 0.064
+    },
+    "CASH": {
+     "n": 3526,
+     "mean": 0.0,
+     "win": 0.0,
+     "mae": 0.0,
+     "ratio": 0.0,
+     "days": 0.0,
+     "daily": 0.0
+    }
+   }
+  },
+  {
+   "rule": "走平+跌透",
+   "arms": {
+    "HOLD5": {
+     "n": 586,
+     "mean": 0.486,
+     "win": 49.7,
+     "mae": 2.627,
+     "ratio": 0.185,
+     "days": 5.0,
+     "daily": 0.097
+    },
+    "SCALE_OUT": {
+     "n": 586,
+     "mean": 0.146,
+     "win": 49.7,
+     "mae": 0.788,
+     "ratio": 0.185,
+     "days": 5.0,
+     "daily": 0.029
+    },
+    "CASH": {
+     "n": 586,
+     "mean": 0.0,
+     "win": 0.0,
+     "mae": 0.0,
+     "ratio": 0.0,
+     "days": 0.0,
+     "daily": 0.0
+    }
+   }
+  },
+  {
+   "rule": "最危险格(MA60上方+跌透+放量滞涨)",
+   "arms": {
+    "HOLD5": {
+     "n": 290,
+     "mean": -0.833,
+     "win": 41.4,
+     "mae": 4.746,
+     "ratio": -0.176,
+     "days": 5.0,
+     "daily": -0.167
+    },
+    "KEEP_1": {
+     "n": 290,
+     "mean": -0.083,
+     "win": 41.4,
+     "mae": 0.475,
+     "ratio": -0.176,
+     "days": 5.0,
+     "daily": -0.017
+    },
+    "CASH": {
+     "n": 290,
+     "mean": 0.0,
+     "win": 0.0,
+     "mae": 0.0,
+     "ratio": 0.0,
+     "days": 0.0,
+     "daily": 0.0
+    }
+   }
+  }
+ ]
+}

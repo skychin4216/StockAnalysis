@@ -155,7 +155,7 @@ class TradeWorkbenchTab(QWidget):
             snaps = ((getattr(self, "store", {}) or {}).get(tp.full_code(code)) or {}).get("snaps") or []
             a = tpos.advice(snaps, price=float(r.get("cur") or 0) or None,
                             label=getattr(self, "_mkt_label", "中线"),
-                            bench=getattr(self, "_bench", []))
+                            bench=getattr(self, "_bench", []), code=code)
             if a.get("ok"):
                 txt = "%s %d成\n%s" % (a["action_cn"], round(a["sell_pct"] * 10),
                                        "；".join(a.get("reasons") or [])[:24])
@@ -169,7 +169,7 @@ class TradeWorkbenchTab(QWidget):
         table.clearSpans()
         for i, r in enumerate(rows):
             if r.get("kind") == "account":
-                item = QTableWidgetItem("%s　(%d只)　　成功率 %s"
+                item = QTableWidgetItem("%s　(%d只)　　做T成功率 %s"
                                         % (r["label"], r["count"], r["rate"]))
                 item.setBackground(QColor("#FFF3E0"))
                 f = QFont()
@@ -241,7 +241,7 @@ class TradeWorkbenchTab(QWidget):
             lines.append("（读取失败: %s）" % e)
         rate = ("%.0f%%" % (win * 100.0 / tot)) if tot else "—"
         box = QMessageBox(self)
-        box.setWindowTitle("%s · 成功率明细" % label)
-        box.setText("%s：已配对 %d 笔，盈利 %d 笔，成功率 %s" % (label, tot, win, rate))
+        box.setWindowTitle("%s · 做T成功率明细" % label)
+        box.setText("%s：已配对 %d 笔，盈利 %d 笔，做T成功率 %s" % (label, tot, win, rate))
         box.setDetailedText("\n".join(lines[:300]) if lines else "（暂无已配对记录）")
         box.exec_()

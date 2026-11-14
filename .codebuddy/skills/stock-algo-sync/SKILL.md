@@ -64,7 +64,7 @@ SSA / 三层做T / 情景风控 / 相空间 / ARMA / VCP 全部只在 maosheng�
 1. **层 XML 里不要写周期参数**（minBars/maxDrop20/c1MaxOut/chasePos/expScale/wLaunch/launchSign），
    写了就永远用 XML 值、`PERIOD_TUNE` 档位失效。要改就写进 usecase 的 `<config>`。
 2. **`launchSign` 三周期统一 +1**，强度只调 `wLaunch`。历史上"sign 取 −1"的结论产自行业映射覆盖率
-   仅 30.8% 的时期，已翻案（见 `docs/大盘环境与节日统计手册.md` §30 复核定案）。
+   仅 30.8% 的时期，已翻案（见 `docs/量化统计与算法手册.md` §30 复核定案）。
 3. **E 相 `n_orders` 是根节点**（5 层是 5 条独立 pipeline），必须靠 `sourceNode="n_veto"` 从
    stageOutputs 取上游 —— APK 的 `GenerateOrdersNode` 已为此新增 `sourceNode` / `orderTypeExplicit`。
 

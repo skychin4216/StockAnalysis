@@ -411,7 +411,14 @@ class DipPageFragment : Fragment() {
                     val hi = center * (1 + amp * upShare / 100)
                     // 抄底确认：大盘情绪分定档（与 PC _dip_confirm 同口径）
                     val dc = MarketSupport.dipConfirm(ctx)
-                    val confirm = if (dc.label == "谨慎" && drop >= 18.0) "谨慎(深超跌可小仓)" else dc.label
+                    // 2026-11-14 与回测同口径（docs §62）：右侧 = 收盘 > MA5 且 今日跌幅 < 1%。
+                    // 只做**软标记**（不剔除左侧：回测左侧 5日 +1.58%/胜52.7% 优于右侧 +1.16%/50.8%）。
+                    val ma5Now = if (snaps.size >= 5) snaps.takeLast(5).map { it.close }.average() else 0.0
+                    val prevClose = if (snaps.size >= 2) snaps[snaps.size - 2].close else 0.0
+                    val lastChgPct = if (prevClose > 0) (ck / prevClose - 1.0) * 100.0 else 0.0
+                    val rightSideNow = ma5Now > 0 && ck > ma5Now && lastChgPct > -1.0
+                    val confirm = (if (rightSideNow) "右·" else "左·") +
+                        (if (dc.label == "谨慎" && drop >= 18.0) "谨慎(深超跌可小仓)" else dc.label)
                     // 长线页「连跌榜」曾展示的 收盘/量比/近期低，这里一并算出，保证抄底页可完整查看
                     val end = snaps.size - 1
                     val s1 = (end - streak + 1).coerceAtLeast(0)

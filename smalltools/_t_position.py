@@ -39,6 +39,20 @@ HOT_CHG20 = 25.0     # ≥25% 视为涨太多（一旦转弱就允许清）
 WEAK_MKT5 = -1.5    # 大盘近 5 日 ≤-1.5% 视为走弱
 BREAK_MA60 = 0.98   # 收盘 < MA60*0.98 视为趋势破位
 
+# ── §64 校准（2026-11-14，smalltools/_slope_position_bt.py：717 只 × 2018 起 × 每 3 日采样）──
+# 实测（5 日前向）：上涨加速 +0.47%/MAE -3.39%；**上涨但斜率衰减(走平前兆) +0.31%/MAE -3.43%/跌5% 31.3%
+# = 全样本最差**；走平 +0.27%；破位(收<MA20且MA20下行) +0.55%；破MA60+放量 +1.46%（恐慌盘反弹）。
+# → 结论：走平前兆要降仓（7 成）；破位**不要砍光**；真正该只留 1 成的是
+#   「仍在 MA60 上方 + 所属板块指数下行 + 放量滞涨」（均值 ~0、MAE -3.76%、跌5% 34%）。
+SLOPE_UP = 0.3            # 近 5 日 MA20 斜率(%) > +0.3 → 上行
+SLOPE_DOWN = -0.3         # < -0.3 → 下行；破位另需 收盘 < MA20
+SLOPE_DECAY_RATIO = 0.5   # 当前斜率 < 前 5 日斜率 × 0.5 → 走平前兆
+P_SLOPE_DECAY = 0.7       # 走平前兆 → 卖 7 成
+P_DANGER = 0.9            # MA60 上方 + 板块指数下行 + 放量滞涨 → 只留 1 成
+P_BREAK_LIGHT = 0.4       # 破位但未放量 → 卖 4 成（不砍光，次日收回 MA20 再回补）
+P_BREAK_VOL = 0.3         # 破位 + 放量（恐慌盘）→ 卖 3 成，当日低吸回补
+HEAVY_VOL = 1.5           # 放量：当日量 / 前 5 日均量
+
 
 def _ma(xs, n):
     if len(xs) < n or n <= 0:
@@ -102,7 +116,101 @@ def market_chg5(snaps=None):
     return (closes[-1] / closes[-6] - 1.0) * 100.0
 
 
-def advice(snaps, price=None, label="中线", bench=None, mkt5=None):
+def _closes(snaps):
+    out = []
+    for s in snaps or []:
+        try:
+            c = float(s.get("close") or 0)
+        except (TypeError, ValueError):
+            c = 0.0
+        if c > 0:
+            out.append(c)
+    return out
+
+
+def board_index(code):
+    """所属板块 → 基准指数（§64 ③：创业板下行时个股再强也扛不住板块 β）。"""
+    c = "".join(ch for ch in str(code or "") if ch.isdigit())[-6:]
+    if c[:3] in ("688", "689"):
+        return "sh000688", "科创50"
+    if c[:3] in ("300", "301"):
+        return "sz399006", "创业板"
+    return "sh000001", "上证"
+
+
+_IDX_STORE_CACHE = {}
+
+
+def board_state(code, store=None):
+    """按个股所属板块取基准指数的三态（跌透/中线/强势）。取不到返回 中线。"""
+    idx, name = board_index(code)
+    snaps = None
+    try:
+        if isinstance(store, dict):
+            snaps = (store.get(idx) or {}).get("snaps")
+    except Exception:  # noqa: BLE001
+        snaps = None
+    if not snaps:
+        try:
+            import _kline_store  # noqa: PLC0415
+            if not _IDX_STORE_CACHE:
+                _IDX_STORE_CACHE.update(_kline_store.load_store() or {})
+            snaps = (_IDX_STORE_CACHE.get(idx) or {}).get("snaps") or []
+        except Exception:  # noqa: BLE001
+            snaps = []
+    label = "中线"
+    if snaps:
+        try:
+            import _market_env as ME  # noqa: PLC0415
+            label = (ME.state3(snaps) or {}).get("label") or "中线"
+        except Exception:  # noqa: BLE001
+            label = "中线"
+    return {"idx": idx, "idx_name": name, "idx_label": label}
+
+
+def slope_stage(snaps, price=None):
+    """§64 ①：MA20 近 5 日斜率分档（加速 / 走平前兆 / 走平 / 下行 / 破位）。"""
+    closes = _closes(snaps)
+    if len(closes) < 35:
+        return {"stage": "未知", "slope": None, "slope_prev": None}
+    ma20 = _ma(closes, 20)
+    ma20p = _ma(closes[:-5], 20)
+    ma20pp = _ma(closes[:-10], 20)
+    if not (ma20 and ma20p and ma20pp):
+        return {"stage": "未知", "slope": None, "slope_prev": None}
+    sl = (ma20 / ma20p - 1.0) * 100.0
+    prev = (ma20p / ma20pp - 1.0) * 100.0
+    try:
+        px = float(price) if price else closes[-1]
+    except (TypeError, ValueError):
+        px = closes[-1]
+    if px < ma20 and sl < SLOPE_DOWN:
+        stage = "破位"
+    elif sl > SLOPE_UP:
+        stage = "上涨加速" if (prev <= 0 or sl >= prev * SLOPE_DECAY_RATIO) else "走平前兆"
+    elif sl < SLOPE_DOWN:
+        stage = "下行"
+    else:
+        stage = "走平"
+    return {"stage": stage, "slope": round(sl, 3), "slope_prev": round(prev, 3)}
+
+
+def vol_ratio(snaps):
+    """当日量 / 前 5 日均量；无量能字段返回 0。"""
+    vs = []
+    for s in snaps or []:
+        try:
+            vs.append(float(s.get("volume") or 0))
+        except (TypeError, ValueError):
+            vs.append(0.0)
+    vs = [v for v in vs if v > 0]
+    if len(vs) < 6:
+        return 0.0
+    base = sum(vs[-6:-1]) / 5.0
+    return (vs[-1] / base) if base > 0 else 0.0
+
+
+def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, store=None, idx_label=None):
     """给出今天的仓位建议。
 
     snaps : 个股日 K（升序，最后一根=最新）
@@ -121,6 +229,16 @@ def advice(snaps, price=None, label="中线", bench=None, mkt5=None):
         px = t["price"]
     if mkt5 is None and bench:
         mkt5 = market_chg5(bench)
+    # §64 ③：基准指数**按个股所属板块**（688→科创50 / 300,301→创业板 / 其余→上证）。
+    # 实测：创业板下行 × 个股「上涨加速」5日 -0.61%/胜41%（n=13258）→ 个股 α 扛不住板块 β。
+    bs = board_state(code, store) if code else None
+    if idx_label:
+        label = idx_label
+    elif bs and bs.get("idx_label"):
+        label = bs["idx_label"]
+    sl_info = slope_stage(snaps, price=px)
+    sl_stage = sl_info.get("stage") or "未知"
+    vr = vol_ratio(snaps)
     weak_mkt = (label == "跌透") or (mkt5 is not None and mkt5 <= WEAK_MKT5)
     strong_mkt = (label == "强势")
 
@@ -137,21 +255,47 @@ def advice(snaps, price=None, label="中线", bench=None, mkt5=None):
 
     # 已跌透（位置极低 + 20 日深跌）：不砍在最低点，留底仓等反弹再减
     deep = (pos <= 0.25 and chg20 <= -20.0)
-    if t["trend"] == "下跌" and weak_mkt and broken and not deep:
-        action, pct = "SELL_ALL", P_SELL_ALL
-        reasons.append("破 MA60+下跌趋势+大盘弱，反弹即清（不长期持有）")
-    elif t["trend"] == "下跌" and weak_mkt and broken:
+    # ── §64 新增档位（比旧分支更具体，放在链首）──
+    idx_weak = weak_mkt
+    above60 = bool(ma60 and px >= ma60 * BREAK_MA60)
+    idx_name = (bs or {}).get("idx_name", "大盘")
+    if above60 and idx_weak and vr >= HEAVY_VOL and pos >= 0.6:
+        action, pct = "SELL_MORE", P_DANGER
+        reasons.append("仍在MA60上方+%s指数走弱+放量滞涨(量比%.1f)：§64 最危险格，只留1成" % (idx_name, vr))
+    elif sl_stage == "走平前兆" and pos >= 0.5:
+        action, pct = "SELL_MORE", P_SLOPE_DECAY
+        reasons.append("MA20 斜率由%+.2f%%衰减到%+.2f%%（走平前兆=§64 最差档 -3.43%% MAE）：卖7成留3成"
+                       % (sl_info.get("slope_prev") or 0.0, sl_info.get("slope") or 0.0))
+    elif sl_stage == "走平" and idx_weak:
         action, pct = "SELL", P_SELL
-        reasons.append("破位但已跌透(%+.0f%%)，反弹到 MA20 再减，不砍最低点" % chg20)
+        reasons.append("MA20 走平+%s指数走弱：卖7成" % idx_name)
+    elif t["trend"] == "下跌" and weak_mkt and broken and not deep:
+        # §64 ②：破位**不等于**该砍光（破位档 5日 +0.55%）；放量恐慌盘更是反弹买点（+1.46%）
+        action = "SELL"
+        if vr >= HEAVY_VOL:
+            pct = P_BREAK_VOL
+            reasons.append("放量破位(量比%.1f)：恐慌盘后反弹概率大，卖3成、当日低吸回补（§64）" % vr)
+        else:
+            pct = P_BREAK_LIGHT
+            reasons.append("破位但未放量：卖4成，不砍最低点，收回MA20再回补（§64）")
+    elif t["trend"] == "下跌" and weak_mkt and broken:
+        action, pct = "SELL", P_BREAK_LIGHT
+        reasons.append("破位且已跌透(%+.0f%%)：卖4成，反弹到 MA20 再减（§64 不砍光）" % chg20)
     elif t["trend"] == "下跌" and weak_mkt:
-        action, pct = "SELL_MORE", P_SELL_MORE
-        reasons.append("个股下跌趋势+大盘走弱，不长期持有")
+        # §64：破位下跌 + 指数走弱时，高位才卖 9 成；已在低位只卖 7 成（破位档不砍最低点）
+        if pos >= 0.6:
+            action, pct = "SELL_MORE", P_SELL_MORE
+            reasons.append("下跌趋势+%s指数走弱+仍在中高位：不长期持有，卖9成" % idx_name)
+        else:
+            action, pct = "SELL", P_SELL
+            reasons.append("下跌趋势+%s指数弱但已在低位(%.0f%%)：卖7成，反弹到MA20再减（§64）" % (idx_name, pos * 100))
     elif high and chg20 >= HOT_CHG20 and chg5 <= 0:
         action, pct = "SELL_ALL", P_SELL_ALL
         reasons.append("涨过头(%+.0f%%)且已转弱，先清再等低吸" % chg20)
     elif t["trend"] == "下跌":
-        action, pct = "SELL", P_SELL
-        reasons.append("个股跌破 MA20 且 MA20 下行")
+        # 破位档（收<MA20 且 MA20 下行）：5日 +0.55% / MAE -2.86%（与基准持平）→ 卖 4 成，不砍最低点
+        action, pct = "SELL", P_BREAK_LIGHT
+        reasons.append("跌破 MA20 且 MA20 下行（破位档：卖4成，收回 MA20 再回补）")
     elif high and chg20 >= STRONG_CHG20:
         if weak_mkt or chg5 <= 0:
             action, pct = "SELL_MORE", P_SELL_MORE
@@ -167,10 +311,10 @@ def advice(snaps, price=None, label="中线", bench=None, mkt5=None):
         reasons.append("确定上涨，持有为主防踏空（只在高抛档卖 2 成）")
     elif low and weak_mkt:
         action, pct = "BUY_BACK", P_T
-        reasons.append("低位+大盘跌透，低吸回补为主（高抛只做小比例）")
+        reasons.append("低位+%s指数跌透：只做日内低吸回补，**不加底仓**（§64 ③）" % idx_name)
     elif low:
         action, pct = "BUY_BACK", 0.4
-        reasons.append("60 日低位，等低吸档买回")
+        reasons.append("60 日低位，等低吸档买回（%s指数%s：加仓等指数转强）" % (idx_name, label))
     else:
         reasons.append("震荡区，常规做T")
 
@@ -184,7 +328,11 @@ def advice(snaps, price=None, label="中线", bench=None, mkt5=None):
     return {"ok": True, "action": action, "sell_pct": round(pct, 2), "keep_pct": keep,
             "action_cn": act_cn, "reasons": reasons, "line": line,
             "label": label, "mkt5": round(mkt5, 2) if mkt5 is not None else None,
-            "weak_mkt": weak_mkt, "price": px, **t}
+            "weak_mkt": weak_mkt, "price": px,
+            "slope_stage": sl_stage, "slope": sl_info.get("slope"),
+            "slope_prev": sl_info.get("slope_prev"), "vol_ratio": round(vr, 2),
+            "idx_code": (bs or {}).get("idx"), "idx_name": idx_name,
+            "idx_label": label, **t}
 
 
 def _fmt(x):
@@ -227,7 +375,10 @@ if __name__ == "__main__":
         if not snaps:
             print("%-8s 无K线" % c)
             continue
-        r = advice(snaps, label=label, bench=bench)
-        print("%-8s %s  趋势%s 位置%.0f%% 20日%+.1f%%  | %s"
+        r = advice(snaps, label=label, bench=bench, code=c, store=store)
+        print("%-8s %s 趋势%s 位%.0f%% 20日%+.1f%% 斜率档%s %+.2f/%+.2f 基准%s%s 量比%.2f | %s"
               % (c, _fmt(r["price"]), r["trend"], (r["pos60"] or 0) * 100,
-                 r["chg20"] or 0, r["line"]))
+                 r["chg20"] or 0, r.get("slope_stage"),
+                 r.get("slope_prev") or 0, r.get("slope") or 0,
+                 r.get("idx_name") or "-", r.get("idx_label") or "-",
+                 r.get("vol_ratio") or 0, r["line"]))

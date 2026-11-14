@@ -280,6 +280,46 @@ def sync_apk_picks_latest(log=print):
         return {"status": "fail", "error": "%s: %s" % (type(e).__name__, e)}
 
 
+def sync_apk_postmortem(log=print):
+    """2026-11-14：同步 APK 本机自动复盘（COS `postmortem_local.json`）→ PC `data/_postmortem/apk_local.json`。
+
+    APK 每天收盘后跑 `LocalPostmortem`（本机选股/做T台账 → daily_snapshot 补前向收益 →
+    分桶/反事实/规则归因），然后把整份 JSON 上行到固定 key（与 PC 自己的 `postmortem.json`
+    分两个 key，互不覆盖）。PC 这里只按 `generatedAt` 变化落盘，供 exe 复盘 Tab 展示。
+    """
+    try:
+        from cos_utils import configured
+        cfg = load_cloud_config()
+        if not configured(cfg):
+            return {"status": "skip"}
+        key = "postmortem_local.json"
+        status, _, body = request(
+            cfg["secret_id"], cfg["secret_key"], cfg["bucket"], cfg["region"],
+            "get", "/" + key)
+        if status != 200 or not body:
+            return {"status": "empty", "key": key}
+        doc = json.loads(body.decode("utf-8"))
+        out_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                               "data", "_postmortem")
+        os.makedirs(out_dir, exist_ok=True)
+        out = os.path.join(out_dir, "apk_local.json")
+        old_gen = None
+        if os.path.exists(out):
+            try:
+                old_gen = (json.load(open(out, encoding="utf-8")) or {}).get("generatedAt")
+            except Exception:  # noqa: BLE001
+                old_gen = None
+        if old_gen and old_gen == doc.get("generatedAt"):
+            return {"status": "same", "generatedAt": old_gen}
+        open(out, "w", encoding="utf-8").write(json.dumps(doc, ensure_ascii=False, indent=1))
+        if callable(log):
+            log("✓ APK 本机复盘同步（%s）" % str(doc.get("tag") or ""))
+        return {"status": "ok", "tag": doc.get("tag"),
+                "generatedAt": doc.get("generatedAt")}
+    except Exception as e:  # noqa: BLE001
+        return {"status": "fail", "error": "%s: %s" % (type(e).__name__, e)}
+
+
 def sync_holdings_if_changed(log=print):
     """检测 COS 最新手机数据包是否比本地镜像新（2026-09-18 用户需求：
     盘中推送前实时查看用户持仓是否变更，变更先同步再分析）。
@@ -302,6 +342,11 @@ def sync_holdings_if_changed(log=print):
             apk_stat = sync_apk_picks_latest(log=log) or {}
         except Exception:  # noqa: BLE001
             apk_stat = {}
+        # 2026-11-14：APK 本机复盘上行（postmortem_local.json → data/_postmortem/apk_local.json）
+        try:
+            sync_apk_postmortem(log=log)
+        except Exception:  # noqa: BLE001
+            pass
         apk_tail = ""
         if apk_stat.get("rows"):
             apk_tail = "；APK精选即时同步 +%d" % int(apk_stat["rows"])

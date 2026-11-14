@@ -74,6 +74,10 @@ interface TTradeRecordDao {
     @Query("SELECT * FROM t_trade_records WHERE periodType = :period AND tradeDate >= :startDate ORDER BY tradeDate DESC")
     suspend fun getRecentByPeriod(period: String, startDate: String): List<TTradeRecordEntity>
 
+    /** 2026-11-14：本机自动复盘用 —— 全周期已配对记录（不区分 periodType）。 */
+    @Query("SELECT * FROM t_trade_records WHERE status = 'CLOSED' AND tradeDate >= :startDate ORDER BY tradeDate DESC")
+    suspend fun getClosedSince(startDate: String): List<TTradeRecordEntity>
+
     @Query("UPDATE t_trade_records SET status = 'CLOSED', pairedPrice = :pairedPrice, profit = :profit, profitPct = :profitPct WHERE id = :id")
     suspend fun closeTrade(id: Long, pairedPrice: Double, profit: Double, profitPct: Double)
 

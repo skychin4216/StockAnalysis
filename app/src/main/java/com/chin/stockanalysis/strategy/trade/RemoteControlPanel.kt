@@ -867,8 +867,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             cosKey = "workbench_stats.json") {
             cloud.downloadWorkbenchStats(cfg)
         }
-        // 2026-11-14 用户需求：PC 端「多 Agent 复盘」摘要 → 统计页末尾
-        row("多Agent复盘", "postmortem → 统计页末尾", "下载", "postmortem.json",
+        // 2026-11-14 用户口径（更正）：远程页**保留**「多Agent复盘」下载 —— PC 的 LLM 多角色归因
+        //   仍是本机规则复盘补充不了的部分；本机复盘另有「APK → PC 上传」行，两者互不覆盖。
+        row("多Agent复盘", "postmortem → 统计页末尾（PC 多角色 + 进化提案）", "下载", "postmortem.json",
             cosKey = "postmortem.json") {
             cloud.downloadPostmortem(cfg)
         }
@@ -926,6 +927,12 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             if (!f.exists() || f.length() == 0L)
                 Result.failure(IllegalStateException("本机还没生成：先到高息页点 ⟳ 刷新"))
             else cloud.uploadDividendApk(cfg, f.readText())
+        }
+        // 2026-11-14 用户需求：本机自动复盘结论上行 PC（与 PC 自己的 postmortem.json 分开两个 key）
+        row("本机复盘结论", "postmortem_local → PC 复盘 Tab「本机复盘(APK)」", "上传", "postmortem_local.json") {
+            val raw = com.chin.stockanalysis.strategy.review.LocalPostmortem.cachedJson(ctx)
+            if (raw == null) Result.failure(IllegalStateException("本机还没生成：收盘后自动生成，或到「对话」说「复盘」"))
+            else com.chin.stockanalysis.cloud.CloudSyncManager(ctx).uploadPostmortemLocal(cfg, raw)
         }
         }
         // ── 批处理任务（2026-10-29 从「命令」页下沉）──
