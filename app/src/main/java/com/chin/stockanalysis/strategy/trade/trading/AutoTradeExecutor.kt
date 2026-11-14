@@ -289,8 +289,13 @@ object AutoTradeExecutor {
         var done = ordersToday(ctx)
         val st2 = marketState3(ctx)     // 当日三态：决定低吸/高抛档位偏置
         val fillsAll = mutableListOf<TradeFill>()
+        val lockedT = lockedBare(ctx)
         for (it in items) {
             if (it.status != "pending") continue
+            if (PositionSync.bare(it.code) in lockedT) {
+                it.note = "🔒 已锁定（核心仓），程序不做T"
+                continue
+            }
             if (done >= MAX_ORDERS_PER_DAY) break
             val q = TradingApi.RealtimeQuoteProvider.quote(it.code)
             if (q == null) {
@@ -302,15 +307,14 @@ object AutoTradeExecutor {
             // （与 PC `_t_range.live_levels` 同口径），昨日区间只作 ±3% 护栏。
             val ampPct = if (it.low > 0 && it.high > it.low)
                 (it.high - it.low) / it.low * 100 else 3.0
-            val (kLow, kHigh) = when (st2.label) {
-                "跌透" -> 0.55 to 0.38
-                "强势" -> 0.38 to 0.55
-                else -> 0.46 to 0.46
-            }
             val refPx = if (q.prevClose > 0) q.prevClose else q.price
-            val g = (((q.price / refPx - 1) * 100).coerceIn(-3.0, 3.0)) / 100.0
-            var buyLv = refPx * (1 - ampPct * kLow * (1 + 0.35 * g) / 100)
-            var sellLv = refPx * (1 + ampPct * kHigh * (1 - 0.35 * g) / 100)
+            val gPct = ((q.price / refPx - 1) * 100).coerceIn(-3.0, 3.0)
+            // 2026-11-14：档位算法统一到 TTiers（与解套页/信号页同一份），
+            // 触发线用**区间内沿**（低吸上沿 / 高抛下沿），中间留空档，避免「买在高抛起点」。
+            val lv = com.chin.stockanalysis.strategy.trade.ui.TTiers
+                .levels(refPx, ampPct, st2.label, gPct)
+            var buyLv = lv.buyHi
+            var sellLv = lv.sellLo
             if (it.low > 0 && it.low * 0.97 < q.price) buyLv = maxOf(buyLv, it.low * 0.97)
             if (it.high > 0 && it.high * 1.03 > q.price) sellLv = minOf(sellLv, it.high * 1.03)
             if (buyLv >= q.price) buyLv = q.price * (1 - 0.3 / 100)
@@ -554,6 +558,7 @@ object AutoTradeExecutor {
         val db = StockDatabase.getInstance(ctx)
         val held = db.realPositionDao().getAllActive().filter { it.quantity > 0 && it.avgBuyPrice > 0 }
         if (held.isEmpty()) return@withContext 0
+        val locked = lockedBare(ctx)
         val acted = riskState(ctx)
         val gw = TradingApi.get(ctx, TradeMode.VIRTUAL)
         if (gw is PaperTradingGateway) {
@@ -569,6 +574,7 @@ object AutoTradeExecutor {
         val today = LocalDate.now().toString()
         for (pos in held) {
             val bare = PositionSync.bare(pos.stockCode)
+            if (bare in locked) continue                // 🔒 锁定仓：程序不碰
             if (acted[bare] == today) continue          // 今日已动作过
             val q = TradingApi.RealtimeQuoteProvider.quote(pos.stockCode) ?: continue
             val pnl = (q.price / pos.avgBuyPrice - 1) * 100
@@ -653,6 +659,20 @@ object AutoTradeExecutor {
         } catch (_: Exception) { }
     }
 
+    // ══════════════ 锁定名单（与 exe「🔒 锁定」= 同一语义） ══════════════
+
+    /**
+     * 锁定名单 = `real_positions.is_core`（APK 持仓编辑里的「★ 核心仓」勾选）。
+     * 2026-11-14 统一口径：**锁定的票程序完全不碰** —— 不做T、不止损止盈、不参与超限削仓。
+     * PC 侧对应 `data/_holdings.json` 的 `core` / `locked`（`_t_range.batch` 同样跳过）。
+     */
+    private suspend fun lockedBare(ctx: Context): Set<String> = try {
+        StockDatabase.getInstance(ctx).realPositionDao().getAllActive()
+            .filter { it.isCore }.map { PositionSync.bare(it.stockCode) }.toSet()
+    } catch (_: Exception) {
+        emptySet()
+    }
+
     // ══════════════ ④ 超限削仓（2026-11-14 用户口径） ══════════════
 
     private const val TRIM_STATE = "auto_trim_state.json"
@@ -698,7 +718,7 @@ object AutoTradeExecutor {
             }
             data class Cand(val code: String, val name: String, val qty: Int,
                             val pnl: Double, val mv: Double)
-            val cand = pos.map { p ->
+            val cand = pos.filter { !it.isCore }.map { p ->
                 val px = if (p.currentPrice > 0) p.currentPrice else p.avgBuyPrice
                 val pnl = if (p.avgBuyPrice > 0) (px / p.avgBuyPrice - 1) * 100 else 0.0
                 Cand(p.stockCode, p.stockName ?: "", p.quantity, pnl, px * p.quantity)

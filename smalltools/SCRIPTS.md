@@ -1160,3 +1160,18 @@ python _year_backtest.py > out_year.txt
   破位不该一律减仓；③走平前兆减仓只降波动不变正期望（ratio 与 HOLD5 完全相同）；④只做T 在 15 格 ratio 全最高，
   平衡点只需捕获 2.8~4.6% 日均振幅；⑤破位放量后「机械 T+1 出」最差（+0.10% vs 拿5日 +0.95%）。
 - 用法：`python smalltools/_algo_ab_bt.py --start 2018-01-01 --step 3`
+
+## _watchlist.py（2026-11-14 新增）
+
+观察池：**看好但还没买、等时机**的票单独放一处（与持仓分开，不混）。
+
+- 数据 `data/_watchlist.json`（[{code,name,note,target_low,target_high,source,added}]）
+- 档位与做T计划**同源**：直接调 `_t_range.predict_range`（20日振幅中位 + 上行占比），
+  所以观察池显示的「低吸区」= 做T计划里的低吸区，不会两套数。
+- 结论分档：`到手价`（到你设的目标价）/ `低吸区`（≤pred_low）/ `接近`（≤pred_low×1.02）/
+  `中位` / `高抛区`（≥pred_high，别追）/ `无现价`（取不到实时价，**不回落昨收**）。
+- CLI：`add <代码> --name 名称 --note 备注 --low 目标买入价` / `list` / `check` / `rm <代码>` / `path`
+- 入口：exe「我的工作台 → 持仓 → 观察池」tab（`WatchlistTab`），与 CLI 共用本模块。
+- 配套「锁定」：持仓 `data/_holdings.json` 的 `core`/`locked`（exe「🔒 锁定/解锁」按钮）＝
+  程序完全不碰（`_t_range.batch` 跳过、APK `is_core` 跳过做T/止损/削仓）。
+
