@@ -983,14 +983,11 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             cosKey = cfg.paramsKey) {
             cloud.downloadParams(cfg)
         }
-        row("行情库", "①优先读电脑 USB push 的 market_data.db（快，免流量）；②无 push 文件才走 COS 下载（较慢）", "下载", "kline_store.db",
-            cosKey = cfg.dbKey, cosKeyAlt = "stockanalysis/db/market_data.db",
-            pushFile = com.chin.stockanalysis.cloud.CloudSyncManager.PUSH_DB_NAME) {
-            // 2026-11-15：>1MB 大文件改「命名 push」——电脑 adb push 到固定目录后，本机直接导入，
-            // 不再每次走 COS 拉 170MB。push 目录无文件才回落 COS（保持老链路可用）。
-            val pushed = cloud.importMarketDbFromPush { hint.text = it }
-            if (pushed.isSuccess) pushed
-            else cloud.downloadMarketDb(cfg) { hint.text = it }
+        row("行情库", "只走电脑 USB push 的 market_data.db（>1MB 不再上传/下载 COS，省钱）；无 push 文件会提示，不联网", "下载", null,
+            requireCloud = false, pushFile = com.chin.stockanalysis.cloud.CloudSyncManager.PUSH_DB_NAME) {
+            // 2026-11-15 用户硬口径：>1MB 大文件**完全不走 COS**（上传/下载都不做，浪费钱）。
+            // 只从电脑 adb push 的固定目录导入；无文件明确报错，不回落 COS。
+            cloud.importMarketDbFromPush { hint.text = it }
         }
         row("PC 自动量化持仓", "PC 虚拟盘【已成交记账】(数量/成本/买入日) → 直接写入 real_positions，非券商实盘", "下载", "quant_holdings.json",
             cosKey = cfg.quantKey) {

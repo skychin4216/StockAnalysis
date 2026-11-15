@@ -32,6 +32,11 @@ def upload_market_db(cfg, path, key=None, keep_timestamped=True):
     Returns:
         (ok: bool, detail: str)
     """
+    # 2026-11-15 用户硬口径：>1MB 大文件（行情库 ~170MB）不再上传 COS，上传/下载双向都停。
+    # 改用 USB 直连：`python smalltools/push_bigfile.py db`
+    return False, (
+        "已停用 COS 上传（2026-11-15，>1MB 省钱口径）：请改用 USB 直连 "
+        "python smalltools/push_bigfile.py db；APK 下载页已改为只从 push 目录读取")
     key = key or cfg.get("db_key") or DEFAULT_DB_KEY
     if not os.path.exists(path):
         return False, "文件不存在: %s" % path

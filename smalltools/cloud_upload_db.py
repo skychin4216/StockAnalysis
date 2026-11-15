@@ -17,6 +17,11 @@ PC 市场库上传到腾讯云 COS（供 APK「设置 → 云端数据同步 →
   python smalltools/cloud_upload_db.py                       # 上传当前市场库
   python smalltools/cloud_upload_db.py --public-read         # 上传并设公有读（可选）
 """
+DEPRECATED_20261115 = True
+
+# 2026-11-15 用户硬口径：>1MB 大文件（行情库 market_data.db ~170MB）不再上传 COS，
+# 上传/下载双向都停，改用 USB 直连 adb push：python smalltools/push_bigfile.py db
+
 import argparse
 import os
 import sys
@@ -41,6 +46,12 @@ def set_public_read(cfg, key):
 
 
 def main():
+    if DEPRECATED_20261115:
+        print("⛔ 2026-11-15 起 >1MB 大文件不再上传 COS（省钱）：行情库请改用 USB 直连 push：")
+        print("     python smalltools/push_bigfile.py db")
+        print("   （APK「远程→下载→行情库」已改为只从 push 目录读取，不再联网下载 COS）")
+        return
+
     ap = argparse.ArgumentParser(description="上传市场库 market_data.db 到 COS（行情库回流）")
     ap.add_argument("--file", default=DEFAULT_DB, help="市场库路径（默认 data/market_data.db）")
     ap.add_argument("--db-key", help="覆盖 COS 对象 key（默认 stockanalysis/db/market_data.db）")

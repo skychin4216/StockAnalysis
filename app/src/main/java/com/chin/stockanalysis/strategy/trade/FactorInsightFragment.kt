@@ -156,12 +156,20 @@ private data class FactorPack(
         rootScroll.addView(column, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
-        root.addView(QuantUiKit.swipeWrap(requireContext(), rootScroll, onRefresh = {
-            if (mode == 1) { uniCache = null; scanUniverse() } else calc()
-        }), LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            if (embedded) LinearLayout.LayoutParams.WRAP_CONTENT else LinearLayout.LayoutParams.MATCH_PARENT
-        ))
+        // 2026-11-15 修「详情页因子卡空白」：embedded 时**不套 SwipeRefreshLayout**。
+        // swipeWrap 内部把 content 设成 MATCH×MATCH；外层给它 WRAP_CONTENT（本页 embedded）时
+        // 构成「WRAP 父 + MATCH 子」测量死锁 → 高度被量成 0 → 卡片只剩标题、正文空白
+        // （apk-ui-style §7 同款坑，2026-11-13 修过 root 高度但漏了 swipeWrap 内部）。
+        // 详情页外层本就可滚动，无需再套一层下拉刷新，直接按 WRAP×WRAP 挂 rootScroll。
+        if (embedded) {
+            root.addView(rootScroll, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        } else {
+            root.addView(QuantUiKit.swipeWrap(requireContext(), rootScroll, onRefresh = {
+                if (mode == 1) { uniCache = null; scanUniverse() } else calc()
+            }), LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT))
+        }
 
         codeEdt = com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
             .searchEditText(ctx, "代码/名称/拼音 · 模糊搜索", 13f).apply {
@@ -375,6 +383,7 @@ private data class FactorPack(
 
     private fun calc() {
         val raw = codeEdt.text.toString().trim()
+        android.util.Log.d(TAG, "calc: embedded=$embedded raw=[$raw] preset=[${arguments?.getString(ARG_CODE)}]")
         if (raw.isEmpty()) {
             // 2026-10-29 用户口径：不输代码 = 默认视图 → 回到全池综合打分三段表
             scanUniverse()
@@ -393,6 +402,7 @@ private data class FactorPack(
                 }
                 statusTv.text = "正在计算 $code …"
                 val res = withContext(Dispatchers.IO) { compute(code) }
+                android.util.Log.d(TAG, "calc: code=$code res=${if (res == null) "null" else "rows=" + res.rows.size} status=${statusTv.text}")
                 if (res == null) {
                     statusTv.text = "$code 本机无日线数据（未同步该票）"
                     tableHost.removeAllViews()
@@ -1006,6 +1016,7 @@ private data class FactorPack(
      */
     private fun render(pack: FactorPack) {
         val ctx = requireContext()
+        android.util.Log.d(TAG, "render: code=${pack.code} rows=${pack.rows.size} tableHostBefore=${tableHost.childCount} embedded=$embedded")
         tableHost.removeAllViews()
         if (::fiBar.isInitialized) fiBar.mainSwitch.visibility = View.GONE   // 单票画像不受「仅主板」影响
         val rows = pack.rows
