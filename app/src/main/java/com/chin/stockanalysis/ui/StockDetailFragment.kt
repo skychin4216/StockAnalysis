@@ -37,6 +37,7 @@ import com.chin.stockanalysis.strategy.techsignal.TechSignalEngine
 import com.chin.stockanalysis.strategy.trade.ui.TechChartKit
 import com.chin.stockanalysis.strategy.trade.ui.TrendMatchKit
 import com.github.mikephil.charting.charts.CombinedChart
+import com.chin.stockanalysis.ui.SafeCombinedChart
 import com.github.mikephil.charting.components.XAxis
 import com.github.mikephil.charting.components.YAxis
 import com.github.mikephil.charting.components.MarkerView
@@ -471,28 +472,7 @@ class StockDetailFragment : Fragment() {
         root.addView(headerCard)
     }
 
-    /**
-     * 将交易动作（加仓/减仓/清仓）路由到 AI 对话闭环：
-     * 若宿主为 MainActivity 则切换对话 Tab 并发送指令，否则提示用户。
-     */
-    private fun routeTradeAction(action: String) {
-        val activity = activity
-        if (activity is MainActivity) {
-            val prompt = when (action) {
-                "加仓" -> "帮我分析 $stockName（$stockCode）现在是否适合加仓，并给出加仓建议"
-                "减仓" -> "帮我分析 $stockName（$stockCode）现在是否适合减仓，并给出减仓建议"
-                else   -> "帮我分析 $stockName（$stockCode）现在是否适合清仓离场"
-            }
-            Toast.makeText(requireContext(), "${action}指令已发送给 AI", Toast.LENGTH_SHORT).show()
-            activity.switchToChatAndSend(prompt)
-        } else {
-            Toast.makeText(
-                requireContext(),
-                "请在策略页使用「建仓/持仓」功能对 $stockName 执行$action",
-                Toast.LENGTH_LONG
-            ).show()
-        }
-    }
+
 
     private fun buildMarketStatusBar() {
         val statusBar = LinearLayout(requireContext()).apply {
@@ -703,16 +683,22 @@ class StockDetailFragment : Fragment() {
                         .dailySnapshotDao().getByCode(stockCode, 5)
                         .maxByOrNull { it.date }?.close ?: 0.0
                 }
-                val yld = if (price > 0) DividendScanner.yieldOf(requireContext(), bare, price) else null
-                val lines = mutableListOf<String>()
-                lines.add("高息池: " + (sector?.let { "是 · $it（周期/高息池）" } ?: "否（不在股息池）"))
+                // 优先取「💰高息」页已算好的缓存（dividend_local.json，同源），
+                // 避免详情页单独联网失败而显示「—」；取不到再回退到实时 fetchDividends。
+                val localRow = DividendScanner.localRow(requireContext(), bare)
+                val yld = localRow?.optDouble("div_yield")?.takeIf { it > 0 }
+                    ?: if (price > 0) DividendScanner.yieldOf(requireContext(), bare, price) else null
                 val pe = StockDatabase.getInstance(requireContext())
                     .dailySnapshotDao().getByCode(stockCode, 5)
                     .maxByOrNull { it.date }?.pe ?: 0.0
+                val payout = localRow?.optDouble("payout")?.takeIf { it > 0 }
+                    ?: (if (yld != null && pe > 0.0) yld * pe else null)
+                val lines = mutableListOf<String>()
+                lines.add("高息池: " + (sector?.let { "是 · $it（周期/高息池）" } ?: "否（不在股息池）"))
                 lines.add("股息率: " + (yld?.let { String.format("%.2f%%", it) } ?: "—（无近一年派息或数据缺失）"))
                 lines.add(
-                    if (yld != null && pe > 0.0)
-                        String.format("派息率: %.0f%%（股息率×PE 估算）", yld * pe)
+                    if (payout != null && payout > 0.0)
+                        String.format("派息率: %.0f%%（股息率×PE 估算）", payout)
                     else "派息率: —（缺 PE 或派息数据）"
                 )
                 lines.add(when {
@@ -721,6 +707,13 @@ class StockDetailFragment : Fragment() {
                     yld >= 3.0 -> "🟠 中高息（3~5%）：可做防守仓位，注意填权/贴权（docs/分红填权贴权统计.md）"
                     else -> "🟢 低息（<3%）：股息不构成安全垫，按趋势口径交易"
                 })
+                if (localRow != null) {
+                    val grade = localRow.optString("grade", "")
+                    val state = localRow.optString("state", "")
+                    if (grade.isNotBlank()) {
+                        lines.add("高息评级: $grade" + if (state.isNotBlank()) " · $state" else "")
+                    }
+                }
                 withContext(Dispatchers.Main) {
                     tv.text = lines.joinToString("\n")
                     tv.setTextColor(Color.parseColor("#333333"))
@@ -742,7 +735,7 @@ class StockDetailFragment : Fragment() {
         bollOverlay: Boolean = false,
         onViewport: ((low: Float, high: Float) -> Unit)? = null
     ): CombinedChart {
-        val chart = CombinedChart(requireContext())
+        val chart = SafeCombinedChart(requireContext())
         chart.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dpToPx(280))
         chart.setBackgroundColor(Color.WHITE)
         chart.description.isEnabled = false
@@ -1390,7 +1383,7 @@ class StockDetailFragment : Fragment() {
             difEntries.add(Entry(i.toFloat(), dif[i].toFloat()))
             deaEntries.add(Entry(i.toFloat(), dea[i].toFloat()))
         }
-        val cc = CombinedChart(requireContext())
+        val cc = SafeCombinedChart(requireContext())
         cc.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dpToPx(100))
         cc.setScaleEnabled(false)
         cc.setDragEnabled(false)
@@ -2118,7 +2111,7 @@ class StockDetailFragment : Fragment() {
     private fun buildPatternMiniChart(
         snaps: List<DailySnapshotEntity>, tag: String
     ): CombinedChart {
-        val chart = CombinedChart(requireContext())
+        val chart = SafeCombinedChart(requireContext())
         chart.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dpToPx(150))
         chart.setBackgroundColor(Color.parseColor("#FFFDF7"))
         chart.description.isEnabled = false
@@ -2727,44 +2720,8 @@ class StockDetailFragment : Fragment() {
                     gravity = Gravity.CENTER
                     setPadding(0, 2, 0, 2)
                 })
-                // 底部按钮行：加仓/减仓/清仓（2026-10-29 去掉「◀ 返回K线」——一页全展示无需返回）
-                val bottomRow = LinearLayout(requireContext()).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER
-                    setPadding(0, 4, 0, 2)
-                }
-                // 操作按钮（跳转 AI 对话闭环：将加仓/减仓/清仓指令发给 AI 执行）
-                val recommendation = result.recommendation
-                if (recommendation != null) {
-                    if (recommendation in listOf("BUY", "WATCH")) {
-                        bottomRow.addView(Button(requireContext()).apply {
-                            text = "➕ 加仓"; textSize = 9f
-                            setBackgroundColor(Color.parseColor("#1565C0"))
-                            setPadding(10, 4, 10, 4)
-                            minimumHeight = 0; minHeight = 0
-                            setOnClickListener { routeTradeAction("加仓") }
-                        })
-                    }
-                    if (recommendation in listOf("HOLD", "SELL", "WATCH")) {
-                        bottomRow.addView(Button(requireContext()).apply {
-                            text = "➖ 减仓"; textSize = 9f
-                            setBackgroundColor(Color.parseColor("#F9A825"))
-                            setPadding(10, 4, 10, 4)
-                            minimumHeight = 0; minHeight = 0
-                            setOnClickListener { routeTradeAction("减仓") }
-                        })
-                    }
-                    if (recommendation in listOf("HOLD", "SELL")) {
-                        bottomRow.addView(Button(requireContext()).apply {
-                            text = "❌ 清仓"; textSize = 9f
-                            setBackgroundColor(Color.parseColor("#C62828"))
-                            setPadding(10, 4, 10, 4)
-                            minimumHeight = 0; minHeight = 0
-                            setOnClickListener { routeTradeAction("清仓") }
-                        })
-                    }
-                }
-                aiResultContainer.addView(bottomRow)
+                // 2026-11-14：移除「加仓/减仓/清仓」按钮组——无实际下单动作，仅把一句话丢给 AI 聊天，
+                // 与详情页已有的「综合分析（本地 DAG + LLM 智能体）」重复且易误导，故删除。
 
                 // 2026-11-11 f：本地 DAG 报告只写自己的 aiResultContainer，
                 // 不再抢写 AI 综合分析区的 "aiQuickResult"（原来 LLM 结果与本地报告互相覆盖，

@@ -31,8 +31,8 @@ import com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Outcome
 import com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Plot
 import com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Sig
 import com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.TechBar
-import com.github.mikephil.charting.charts.BarLineChartBase
 import com.github.mikephil.charting.charts.CombinedChart
+import com.chin.stockanalysis.ui.SafeCombinedChart
 import com.github.mikephil.charting.charts.LineChart
 import com.github.mikephil.charting.components.LimitLine
 import com.github.mikephil.charting.components.XAxis
@@ -623,15 +623,39 @@ class TechIndicatorQuantFragment : Fragment() {
 
     // ═══════════════════════ 图表 ═══════════════════════
 
+    /**
+     * 指标页图表交互：原生 pinch 缩放（聚焦手势中心、只缩放数据、不放大整张图卡）
+     * + 横向拖拽平移（把边缘内容拖入可视中心）。双指/拖拽时抢占父容器拦截，避免被外层 ScrollView 吃掉。
+     */
+    private fun enableChartInteraction(chart: com.github.mikephil.charting.charts.BarLineChartBase<*>) {
+        chart.setScaleEnabled(true)            // 原生 pinch 缩放（只缩放数据，焦点在捏合中心）
+        chart.setPinchZoom(true)
+        chart.setDragEnabled(true)             // 横向拖拽平移
+        chart.setDoubleTapToZoomEnabled(false) // 关闭双击放大，避免误触
+        chart.setHighlightPerTapEnabled(false)
+        chart.setHighlightPerDragEnabled(false)
+        chart.setVisibleXRangeMinimum(8f)      // 限制最大放大程度，避免单根占满
+        chart.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_MOVE ->
+                    chart.parent?.requestDisallowInterceptTouchEvent(true)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL ->
+                    chart.parent?.requestDisallowInterceptTouchEvent(false)
+            }
+            false // 交回 MPAndroidChart 处理缩放/平移
+        }
+    }
+
     private fun buildCandle(bars: List<TechBar>, h: Int): CombinedChart {
-        val chart = CombinedChart(requireContext())
+        val chart = SafeCombinedChart(requireContext())
         chart.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(h))
         chart.setBackgroundColor(Color.parseColor("#0E1116"))
         chart.description.isEnabled = false
         chart.legend.isEnabled = false
-        // 3f（2026-11-13）：每张图独立缩放（双指 zoom / 横向平移），不与主图联动
-        enableIndependentZoom(chart)
-        chart.setVisibleXRangeMaximum((bars.size + 2).toFloat())
+        // 原生 pinch 缩放（聚焦手势中心、只缩放数据、不放大整卡）+ 横向拖拽平移（把边缘内容拖入可视中心）
+        enableChartInteraction(chart)
+        // 只显示近段窗口：横向拖拽可把更早的历史（边缘内容）拖入可视中心；不启用 pinch 放大
+        chart.setVisibleXRangeMaximum(Math.min(bars.size, 150).toFloat())
         chart.moveViewToX((bars.size - 1).toFloat())
         val es = ArrayList<CandleEntry>(bars.size)
         bars.forEachIndexed { i, b -> es.add(CandleEntry(i.toFloat(), b.high.toFloat(), b.low.toFloat(), b.open.toFloat(), b.close.toFloat())) }
@@ -686,13 +710,14 @@ class TechIndicatorQuantFragment : Fragment() {
         val refs = plot.refs
 
         if (combined) {
-            val chart = CombinedChart(requireContext())
+            val chart = SafeCombinedChart(requireContext())
             chart.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(h))
             chart.setBackgroundColor(Color.parseColor("#0E1116"))
             chart.description.isEnabled = false
             chart.legend.isEnabled = false
-            enableIndependentZoom(chart)
-            chart.setVisibleXRangeMaximum((n + 2).toFloat())
+            enableChartInteraction(chart)
+            // 只显示近段窗口：横向拖拽可把更早的历史（边缘内容）拖入可视中心；不启用 pinch 放大
+            chart.setVisibleXRangeMaximum(Math.min(n, 150).toFloat())
             chart.moveViewToX((n - 1).toFloat())
             chart.drawOrder = arrayOf(CombinedChart.DrawOrder.BAR, CombinedChart.DrawOrder.LINE)
             if (plot.bars != null) {
@@ -714,7 +739,7 @@ class TechIndicatorQuantFragment : Fragment() {
             styleX(chart, bars)
             applyAxis(chart.axisLeft, refs, plot.inverted)
             chart.axisRight.isEnabled = false
-            attachZoomReveal(chart, buyDs, sellDs, n)
+
             chart.post { chart.invalidate() }
             return chart
         } else {
@@ -723,14 +748,15 @@ class TechIndicatorQuantFragment : Fragment() {
             chart.setBackgroundColor(Color.parseColor("#0E1116"))
             chart.description.isEnabled = false
             chart.legend.isEnabled = false
-            enableIndependentZoom(chart)
-            chart.setVisibleXRangeMaximum((n + 2).toFloat())
+            enableChartInteraction(chart)
+            // 只显示近段窗口：横向拖拽可把更早的历史（边缘内容）拖入可视中心；不启用 pinch 放大
+            chart.setVisibleXRangeMaximum(Math.min(n, 150).toFloat())
             chart.moveViewToX((n - 1).toFloat())
             chart.data = lineData
             styleX(chart, bars)
             applyAxis(chart.axisLeft, refs, plot.inverted)
             chart.axisRight.isEnabled = false
-            attachZoomReveal(chart, buyDs, sellDs, n)
+
             chart.post { chart.invalidate() }
             return chart
         }
@@ -740,75 +766,16 @@ class TechIndicatorQuantFragment : Fragment() {
         LineDataSet(es, if (up) "买" else "卖").apply {
             this.color = Color.TRANSPARENT
             setDrawCircles(true); circleRadius = 3f; setCircleColor(color)
-            // 3f：默认隐藏，放大后由 attachZoomReveal 打开（含「买/卖」文字标签）
+            // 买卖点圆点常显（不再随缩放显隐）
             setDrawValues(false)
             valueTextColor = color; valueTextSize = 7f
             val label = if (up) "买" else "卖"
             valueFormatter = object : ValueFormatter() {
                 override fun getPointLabel(e: Entry?): String = label
             }
-            isVisible = false
+            isVisible = true
             isHighlightEnabled = false
         }
-
-    /** 放大到该根数以内时显示买卖点。 */
-    private val ZOOM_REVEAL_SPAN = 40f
-
-    /**
-     * 3f（2026-11-13）：副图**独立缩放**（各自 zoom，不与主图联动）。
-     * 双指 pinch 缩放 + 单指横向拖拽平移；竖向滑动仍交外层 ScrollView。
-     */
-    private fun enableIndependentZoom(chart: BarLineChartBase<*>) {
-        chart.setScaleEnabled(true)
-        chart.setPinchZoom(true)
-        chart.setDragEnabled(true)
-        chart.setDoubleTapToZoomEnabled(false)
-        chart.setHighlightPerTapEnabled(false)
-        chart.setHighlightPerDragEnabled(false)
-        chart.setVisibleXRangeMinimum(8f)
-        installZoomTouch(chart, null)
-    }
-
-    /** 双指时抢占父容器拦截，否则 pinch 被 ScrollView 吃掉；抬手时回调刷新买卖点显隐。 */
-    private fun installZoomTouch(chart: BarLineChartBase<*>, onGesture: (() -> Unit)?) {
-        chart.setOnTouchListener { _, e ->
-            when (e.actionMasked) {
-                MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_MOVE ->
-                    if (e.pointerCount > 1) {
-                        chart.parent?.requestDisallowInterceptTouchEvent(true)
-                        onGesture?.invoke()
-                    }
-                MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    chart.parent?.requestDisallowInterceptTouchEvent(false)
-                    onGesture?.invoke()
-                }
-            }
-            false   // 交回 MPAndroidChart 处理缩放/平移
-        }
-    }
-
-    /**
-     * 买卖点显隐门控：可见范围 ≤ 阈值（=放大）时显示圆点 + 买/卖标签。
-     * 阈值 = max(40, 总根数×0.35)，放大到约 1/3 视角即可见。
-     */
-    private fun attachZoomReveal(
-        chart: BarLineChartBase<*>, buyDs: LineDataSet?, sellDs: LineDataSet?, total: Int = 0
-    ) {
-        val threshold = maxOf(ZOOM_REVEAL_SPAN, total * 0.35f)
-        val apply = {
-            val span = chart.highestVisibleX - chart.lowestVisibleX
-            val show = span > 1f && span <= threshold
-            listOfNotNull(buyDs, sellDs).forEach { ds ->
-                if (ds.isVisible != show) {
-                    ds.isVisible = show
-                    ds.setDrawValues(show)
-                }
-            }
-            chart.invalidate()
-        }
-        installZoomTouch(chart, apply)
-        chart.post { apply() }
-    }
 
     private fun styleX(chart: com.github.mikephil.charting.charts.BarLineChartBase<*>, bars: List<TechBar>) {
         chart.xAxis.apply {

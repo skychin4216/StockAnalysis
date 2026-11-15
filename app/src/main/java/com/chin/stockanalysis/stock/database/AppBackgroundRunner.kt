@@ -357,7 +357,12 @@ object AppBackgroundRunner {
         scope.launch(Dispatchers.IO) {
             monitorTTradeOpportunities(context.applicationContext)
             // 持仓管理最大闭环（与 PC 端 _holdings_mgmt.py 同源：做T+持仓/板块监控/清仓闸）
-            runHoldingsManagement(context.applicationContext)
+            // 改为按盘前双窗口触发：若启动时恰在窗口内则补一次，否则等循环到窗口再发，避免每次启动都推送
+            maybeRunHoldingsMonitor(
+                context.applicationContext,
+                java.time.LocalDate.now().format(DATE_FMT),
+                java.time.LocalDateTime.now()
+            )
         }
 
         // 启动时更新板块周期摘要（每周/每月主要板块追踪）
@@ -767,15 +772,50 @@ object AppBackgroundRunner {
         }
     }
 
+    /** 持仓监控（含板块监控推送）每日已推送日期：每交易日仅一次，避免频繁打扰 */
+    private var lastHmMonitorDate: String? = null
+    /** 持仓/板块监控通知（HmPublishNode）发送栏：每交易日只在「上午盘前」「下午盘前」各一次 */
+    private var lastHmAmDate: String? = null
+    private var lastHmPmDate: String? = null
+
+    /**
+     * 持仓/板块监控（holdings_management 闭环）只在交易日的两个盘前窗口触发，每窗口至多一次：
+     *  · 上午盘前 08:00~09:30（开盘前）
+     *  · 下午盘前 11:30~13:00（午后开盘前）
+     * 其余时间（盘中/盘后/非交易日）不触发，避免像"每次启动/每5分钟"那样频繁推送打扰。
+     */
+    private suspend fun maybeRunHoldingsMonitor(context: Context, todayStr: String, now: java.time.LocalDateTime) {
+        val m = now.hour * 60 + now.minute
+        val inAm = m in 8 * 60..9 * 30
+        val inPm = m in 11 * 60 + 30..13 * 60
+        if (inAm && lastHmAmDate != todayStr) {
+            runHoldingsManagement(context); lastHmAmDate = todayStr
+        } else if (inPm && lastHmPmDate != todayStr) {
+            runHoldingsManagement(context); lastHmPmDate = todayStr
+        }
+    }
+
     private fun startPositionMonitor(context: Context, scope: CoroutineScope) {
         monitorJob?.cancel()
         monitorJob = scope.launch(Dispatchers.IO) {
             while (isActive) {
-                try { monitorWatchlist(context) }
-                catch (e: Exception) { Log.w(TAG, "监控异常: ${e.message}") }
-                // 每5分钟同时检查做T机会
-                try { monitorTTradeOpportunities(context) }
-                catch (e: Exception) { Log.w(TAG, "做T监控异常: ${e.message}") }
+                try {
+                    val today = LocalDate.now()
+                    // 非交易日（周末/节假日）不监控、不推送持仓信息
+                    if (TradingDayPickerView.isTradingDay(today)) {
+                        val todayStr = today.format(DATE_FMT)
+                        val now = java.time.LocalDateTime.now()
+                        // 持仓/板块监控通知：仅交易日「上午盘前 / 下午盘前」各一次（见 maybeRunHoldingsMonitor）
+                        maybeRunHoldingsMonitor(context, todayStr, now)
+                        // 持仓监控：每个交易日只发一次（当日首轮，通常在开盘前）
+                        if (lastHmMonitorDate != todayStr) {
+                            monitorWatchlist(context)
+                            lastHmMonitorDate = todayStr
+                        }
+                        // 做T机会监控：盘中持续
+                        monitorTTradeOpportunities(context)
+                    }
+                } catch (e: Exception) { Log.w(TAG, "监控异常: ${e.message}") }
                 delay(5 * 60 * 1000L)
             }
         }

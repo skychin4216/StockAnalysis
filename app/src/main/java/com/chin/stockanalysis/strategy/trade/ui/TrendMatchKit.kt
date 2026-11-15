@@ -11,6 +11,7 @@ import com.chin.stockanalysis.strategy.analysis.PatternProbability
 import com.chin.stockanalysis.strategy.analysis.TrendPatternEngine
 import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
 import com.github.mikephil.charting.charts.CombinedChart
+import com.chin.stockanalysis.ui.SafeCombinedChart
 import com.github.mikephil.charting.components.XAxis
 import com.github.mikephil.charting.data.*
 import com.github.mikephil.charting.formatter.ValueFormatter
@@ -108,7 +109,7 @@ object TrendMatchKit {
         snaps: List<DailySnapshotEntity>, heightDp: Int, lines: List<Int>,
         up: List<Double>, mid: List<Double>, dn: List<Double>
     ): CombinedChart {
-        val chart = CombinedChart(ctx)
+        val chart = SafeCombinedChart(ctx)
         chart.layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, heightDp)
         )

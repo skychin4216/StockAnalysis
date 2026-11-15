@@ -25,6 +25,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import com.github.mikephil.charting.charts.CombinedChart
+import com.chin.stockanalysis.ui.SafeCombinedChart
 import com.github.mikephil.charting.charts.LineChart
 import com.github.mikephil.charting.listener.OnChartGestureListener
 import com.github.mikephil.charting.data.CandleData
@@ -879,7 +880,7 @@ class TrendChartTabFragment : Fragment() {
         snaps: List<DailySnapshotEntity>, heightDp: Int, lines: List<Int>
     ): CombinedChart {
         val ctx = requireContext()
-        val chart = CombinedChart(ctx)
+        val chart = SafeCombinedChart(ctx)
         chart.layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(heightDp)
         )
@@ -1104,7 +1105,7 @@ class TrendChartTabFragment : Fragment() {
     ): CombinedChart {
         val ctx = requireContext()
         val future = 5
-        val chart = CombinedChart(ctx)
+        val chart = SafeCombinedChart(ctx)
         chart.layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(heightDp)
         )

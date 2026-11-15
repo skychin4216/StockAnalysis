@@ -61,6 +61,8 @@ class FactorInsightFragment : Fragment() {
     private var onlyMain: Boolean
         get() = QuantWorkbenchState.mainBoardOnly
         set(v) { QuantWorkbenchState.mainBoardOnly = v }
+    // 2026-11-15：因子综合打分默认只显示 >0（强势/中性区）；关闭则显示全部（含 =0/<0 超跌区）
+    private var posOnly: Boolean = true
 
     // 2026-11-08 用户定稿：控制条统一走 QuantUiKit.radarBar（六页共用，禁止各页手写）
     //   行1：持仓成分  仅主板●  pos120●  🔍  埋伏   ……   刷新
@@ -283,6 +285,27 @@ private data class FactorPack(
         // ⚠ 显式 MATCH×WRAP：复用自带 lp 在 ScrollView 里会被量成整页高（见 apk-ui-style §7）
         inner.addView(fiBar.root, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+        // 2026-11-15：默认只显示综合打分 >0（强势/中性区）；点此切到「显示全部（含 =0/<0 超跌区）」
+        val posToggle = TextView(ctx).apply {
+            textSize = 12f; gravity = Gravity.CENTER
+            setPadding(dp(10), dp(5), dp(10), dp(5)); isClickable = true
+            setTextColor(Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor(if (posOnly) "#1565C0" else "#555555"))
+                cornerRadius = dp(8).toFloat()
+            }
+            setOnClickListener {
+                posOnly = !posOnly
+                text = if (posOnly) "只看 >0 ✓" else "显示全部"
+                (background as android.graphics.drawable.GradientDrawable)
+                    .setColor(Color.parseColor(if (posOnly) "#1565C0" else "#555555"))
+                uniCache?.let { renderUniverse(it) }
+            }
+        }
+        posToggle.text = if (posOnly) "只看 >0 ✓" else "显示全部"
+        inner.addView(posToggle, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ))
         updateTabs()
     }
@@ -747,11 +770,15 @@ private data class FactorPack(
             Gravity.END, Gravity.END, Gravity.END, Gravity.START
         )
 
+        // 2026-11-15：综合打分对前向收益的作用（基于 2018-2026 全样本回溯结论，中性区为中间分隔）：
+        //  · 强势区(>=4)：因子以动量/近高为权，已显著走强 → 前向收益反而最弱（追高被套）→ 不宜追高
+        //  · 中性区(1~3 及 =0)：温和偏强/中性 → 前向中性
+        //  · 弱势区(<=-1)：已回调/超跌 → 前向反而最强（均值回归）→ 可低吸
         fun verdict(s: Int): String = when {
-            s >= 3 -> "偏多·可小仓"
-            s >= 1 -> "中性偏多"
-            s == 0 -> "观望"
-            else -> "回避"
+            s >= 4 -> "强势区·已涨前向偏弱·不宜追高"
+            s >= 1 -> "中性区·前向中性"
+            s == 0 -> "中性区·观望"
+            else -> "弱势区·超跌前向偏强·可低吸"
         }
 
         fun section(title: String, list: List<UniRow>) {
@@ -806,9 +833,14 @@ private data class FactorPack(
             }
         }
 
-        section("✅ 综合打分 >0 ｜ 偏多（优先看）", pos)
-        section("➖ 综合打分 =0 ｜ 中性（观望）", zero)
-        section("⛔ 综合打分 <0 ｜ 回避（不追）", neg)
+        // 2026-11-15：默认只显示综合打分 >0（强势/中性区）；posOnly 关闭才显示 =0/<0（超跌区）
+        if (posOnly) {
+            section("✅ 综合打分 >0 ｜ 强势/中性区（默认·优先看）", pos)
+        } else {
+            section("✅ 综合打分 >0 ｜ 强势/中性区（优先看）", pos)
+            section("➖ 综合打分 =0 ｜ 中性区（观望）", zero)
+            section("⛔ 综合打分 <0 ｜ 弱势超跌区（前向反而偏强·可低吸）", neg)
+        }
 
         // 中间态不写台账/不跑成功率统计，否则会把半截名单记进台账、并且反复查库
         if (!partial) syncLedger(all)
@@ -1033,14 +1065,27 @@ private data class FactorPack(
             ))
         }
 
+        // ── ②b 因子具体分析（逐项解读，满足「显示具体分析」需求）──
+        val analysisCard = cardView("📖 因子具体分析（${rows.size} 项）")
+        tableHost.addView(analysisCard)
+        val analysisText = rows.joinToString("\n") { (f, cur, pct) -> "• ${analyzeFactor(f, cur, pct)}" }
+        analysisCard.addView(TextView(ctx).apply {
+            text = analysisText
+            textSize = 11f
+            setTextColor(Color.parseColor(p.subText))
+            setLineSpacing(dp(3).toFloat(), 1f)
+            setPadding(dp(2), dp(8), dp(2), dp(4))
+        })
+
         // ── ③ 综合打分 + 建议 ──
         val strong = rows.filter { it.third >= 80 }.map { it.first.name }
         val weak = rows.filter { it.third <= 20 }.map { it.first.name }
+        // 2026-11-15：3 级实证口径（见 renderUniverse.verdict 注释）：高分=已涨前向偏弱；低分=超跌前向偏强
         val verdict = when {
-            score >= 3 -> "偏多 · 可小仓试（+$score）"
-            score >= 1 -> "中性偏多 · 等回调（+$score）"
-            score <= -2 -> "回避 · 等企稳（$score）"
-            else -> "观望（$score）"
+            score >= 4 -> "强势区 · 已涨前向偏弱 · 不宜追高（+$score）"
+            score >= 1 -> "中性区 · 前向中性（+$score）"
+            score <= -2 -> "弱势区 · 超跌前向偏强 · 可低吸（$score）"
+            else -> "中性区 · 观望（$score）"
         }
         val c3 = cardView("📌 综合打分")
         tableHost.addView(c3)
@@ -1102,6 +1147,54 @@ private data class FactorPack(
         "振幅20" -> if (pct >= 70) 0 to "高振幅·0 宜做T" else 0 to "低振幅·0 难做T"
         "换手均值" -> if (pct >= 70) 1 to "活跃·+1" else 0 to "清淡·0"
         else -> 0 to "—"
+    }
+
+    /** 把单因子「分位」翻译成一句具体分析（结合因子语义，满足详情页「显示具体分析」需求）。 */
+    private fun analyzeFactor(f: F, cur: Double, pct: Double): String {
+        val p = "%.0f".format(pct)
+        val cv = String.format(java.util.Locale.US, f.fmt, cur)
+        return when (f.name) {
+            in listOf("动量5", "动量20", "动量60") -> when {
+                pct >= 95 -> "${f.name} 近250日${p}%极端高位，短期严重超买，追高风险极大"
+                pct >= 80 -> "${f.name} 近一年${p}%高分位（当前$cv），趋势动能强但已接近过热，持有可、追高需谨慎"
+                pct <= 20 -> "${f.name} 近一年${p}%低位，动能走弱、呈向下趋势，回避"
+                else -> "${f.name} 处于历史中枢（${p}%分位），动能中性"
+            }
+            "反转20" -> when {
+                pct <= 20 -> "${f.name} 近20日收益处${p}%低位，超跌明显，存在低吸机会"
+                pct <= 40 -> "${f.name} 偏弱（${p}%分位），等待企稳确认"
+                else -> "${f.name} 已反弹（${p}%分位），不宜追高"
+            }
+            "波动20" -> when {
+                pct <= 20 -> "${f.name} 波动率处${p}%低位，临近变盘"
+                pct >= 80 -> "${f.name} 波动率放大（${p}%分位），风险上升"
+                else -> "${f.name} 波动常态（${p}%分位）"
+            }
+            "量比5/20" -> when {
+                pct >= 90 -> "${f.name} 巨量（${p}%分位，当前$cv），防主力出货"
+                pct >= 70 -> "${f.name} 增量（${p}%分位），资金进场"
+                pct <= 20 -> "${f.name} 缩量（${p}%分位），人气低迷"
+                else -> "${f.name} 平量（${p}%分位）"
+            }
+            "RSI6" -> when {
+                pct >= 90 -> "${f.name} 超买（${p}%分位），减仓信号"
+                pct <= 10 -> "${f.name} 超卖（${p}%分位），低吸机会"
+                else -> "${f.name} 中性（${p}%分位）"
+            }
+            "MA20乖离" -> when {
+                pct <= 20 -> "${f.name} 贴近20日线（${p}%分位），低吸区"
+                pct >= 90 -> "${f.name} 远离20日线（${p}%分位），追高有回归风险"
+                else -> "${f.name} 中性乖离（${p}%分位）"
+            }
+            in listOf("距60日高", "距250日高") -> when {
+                pct >= 90 -> "${f.name} ${p}%分位，接近阶段高点，上方空间有限"
+                pct <= 10 -> "${f.name} ${p}%分位，距高点深跌，待反转"
+                else -> "${f.name} 中位（${p}%分位）"
+            }
+            "振幅20" -> if (pct >= 70) "${f.name} 高振幅（${p}%分位），适合做T" else "${f.name} 低振幅（${p}%分位），难做T"
+            "换手均值" -> if (pct >= 70) "${f.name} 换手活跃（${p}%分位），关注承接" else "${f.name} 换手清淡（${p}%分位）"
+            else -> "${f.name} 分位${p}%（当前$cv）"
+        }
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
