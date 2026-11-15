@@ -724,6 +724,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         fun row(label: String, note: String, btnText: String, file: String? = null,
                 requireCloud: Boolean = true,
                 cosKey: String? = null, cosKeyAlt: String? = null,
+                pushFile: String? = null,
                 run: suspend () -> Result<String>) {
             val card = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -866,9 +867,14 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     Toast.makeText(ctx, "云同步未配置（设置 → 云端同步）", Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
+                // 2026-11-15：走「命名 push」的行（pushFile 有值）且电脑已 push 好文件 → 直接 start() 导入，
+                // 跳过「缓存 vs 远端时间」比对，否则本地有旧 kline_store.db 时会误用缓存、不读新 push 文件。
+                val pushReady = pushFile != null &&
+                    java.io.File(com.chin.stockanalysis.cloud.CloudSyncManager.pushDir(), pushFile)
+                        .let { it.exists() && it.length() > 4096L }
                 // 2026-11-13 用户口径（修订）：仅「有远端 COS key」的下载行做"缓存 vs 重新下载"判断；
                 // 中继/本地型行（无 cosKey，如同步 APK 持仓、选股/做T推送表）一律走原逻辑 start()。
-                if (file != null && cosKey != null) {
+                if (file != null && cosKey != null && !pushReady) {
                     val fname = file
                     val cached = java.io.File(ctx.filesDir, fname)
                     if (cached.exists() && cached.length() > 0L) {
@@ -977,9 +983,14 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             cosKey = cfg.paramsKey) {
             cloud.downloadParams(cfg)
         }
-        row("行情库", "PC 日线库 → 导入 Room（自动试 market_data.db / kline_store.db 两个 key，较慢）", "下载", "kline_store.db",
-            cosKey = cfg.dbKey, cosKeyAlt = "stockanalysis/db/market_data.db") {
-            cloud.downloadMarketDb(cfg)
+        row("行情库", "①优先读电脑 USB push 的 market_data.db（快，免流量）；②无 push 文件才走 COS 下载（较慢）", "下载", "kline_store.db",
+            cosKey = cfg.dbKey, cosKeyAlt = "stockanalysis/db/market_data.db",
+            pushFile = com.chin.stockanalysis.cloud.CloudSyncManager.PUSH_DB_NAME) {
+            // 2026-11-15：>1MB 大文件改「命名 push」——电脑 adb push 到固定目录后，本机直接导入，
+            // 不再每次走 COS 拉 170MB。push 目录无文件才回落 COS（保持老链路可用）。
+            val pushed = cloud.importMarketDbFromPush { hint.text = it }
+            if (pushed.isSuccess) pushed
+            else cloud.downloadMarketDb(cfg) { hint.text = it }
         }
         row("PC 自动量化持仓", "PC 虚拟盘【已成交记账】(数量/成本/买入日) → 直接写入 real_positions，非券商实盘", "下载", "quant_holdings.json",
             cosKey = cfg.quantKey) {

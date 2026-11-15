@@ -252,8 +252,9 @@ class StockDetailFragment : Fragment() {
         }
         contentContainer.addView(loadingTv)
 
-        // 2026-10-29 用户口径：详情页「一页全展示」
-        // 所有分区按固定顺序进同一条主滚动流：行情 → 因子 → 股息 → AI → K线，
+        // 2026-11-15 用户口径：详情页「一页全展示」，卡片顺序 = 行情(含所属板块) → K线/机构评级/基金持仓 →
+        // 股息 → 因子打分 → 综合分析(本地DAG+LLM智能体，最下方)。
+        // 依据：综合分析/因子耗时最长，放下方不挡前面的查看体验；K线/评级/持仓上移到所属板块下方。
         // 进页从上往下依次可见，不再互斥切换、不再需要点按钮才看得到。
         quoteHost = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
         contentContainer.addView(quoteHost)
@@ -265,10 +266,8 @@ class StockDetailFragment : Fragment() {
         val factorCard = createSectionCard()
         factorCard.addView(createSectionTitle("🧪 因子打分（近250日分位，下方为各因子分值与强弱）"))
         factorCard.addView(factorHost)
-        contentContainer.addView(factorCard)
 
         dividendHost = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
-        contentContainer.addView(dividendHost)
 
         // 🧠 综合分析（2026-11-14 用户口径）：本地 DAG 三周期打分（确定性，先出）
         //  + LLM 智能体（StockAnalysisAgent，语义补充，后出）合并为**一张卡**，避免两处结论互相打架。
@@ -278,13 +277,15 @@ class StockDetailFragment : Fragment() {
         aiResultCard.addView(aiResultContainer)
         aiResultCard.addView(sectionDivider("LLM 智能体补充（StockAnalysisAgent · 失败自动回落本地结论）"))
         aiResultCard.addView(aiQuickHost)
-        contentContainer.addView(aiResultCard)
 
         // 📈 K线走势 + 机构评级 + 基金持仓
         val klineCard = createSectionCard()
         klineCard.addView(createSectionTitle("📈 K线走势 / 机构评级 / 基金持仓"))
         klineCard.addView(aiDetailContainer)
         contentContainer.addView(klineCard)
+        contentContainer.addView(dividendHost)
+        contentContainer.addView(factorCard)
+        contentContainer.addView(aiResultCard)
 
         contentScrollView.addView(contentContainer)
         root.addView(contentScrollView)

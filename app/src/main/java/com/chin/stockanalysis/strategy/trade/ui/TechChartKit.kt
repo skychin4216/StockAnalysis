@@ -522,7 +522,11 @@ object TechChartKit {
      */
     private fun enableIndependentZoom(chart: BarLineChartBase<*>) {
         chart.setScaleEnabled(true)
-        chart.setPinchZoom(true)
+        // 2026-11-15 用户口径：Zoom 只放大 X 轴（时间轴），Y 轴不放大。
+        // pinchZoom=false → 双指可分别控制 X/Y；再关掉 Y 缩放，水平捏合只动 X。
+        chart.setPinchZoom(false)
+        chart.setScaleXEnabled(true)
+        chart.setScaleYEnabled(false)
         chart.setDragEnabled(true)
         chart.setDoubleTapToZoomEnabled(false)
         chart.setHighlightPerTapEnabled(false)
@@ -541,7 +545,10 @@ object TechChartKit {
     private fun installElasticPan(chart: BarLineChartBase<*>, onGesture: (() -> Unit)?) {
         chart.isDragEnabled = true
         chart.setScaleEnabled(true)
-        chart.setPinchZoom(true)
+        // 2026-11-15：只缩放 X 轴，Y 轴锁定（与 enableIndependentZoom 同口径）
+        chart.setPinchZoom(false)
+        chart.setScaleXEnabled(true)
+        chart.setScaleYEnabled(false)
         chart.setDoubleTapToZoomEnabled(false)
         var startMatrix: android.graphics.Matrix? = null
         var pinching = false
@@ -647,6 +654,7 @@ object TechChartKit {
                         }
                         chart.setVisibleXRangeMinimum(minOf(5f, maxOf(2f, total * 0.2f)))
                         applyMinYSpan(chart)
+                        keepBarPixelWidth(chart, span, total)
                         // ① 放大到阈值内才显示买卖点；卡片高度保持原始，不随放大突增（避免体感突兀）
                         val wantZoom = span <= threshold
                         listOfNotNull(buyDs, sellDs).forEach { ds ->
@@ -679,16 +687,13 @@ object TechChartKit {
     private fun applyMinYSpan(chart: BarLineChartBase<*>) {
         try {
             val d = chart.data ?: return
-            val lo = Math.floor(chart.lowestVisibleX.toDouble()).toInt()
-            val hi = Math.ceil(chart.highestVisibleX.toDouble()).toInt() + 1
+            // 2026-11-15：Y 按全量数据固定，X 缩放不再重算 Y（Y 不放大）
             var mn = Double.MAX_VALUE
             var mx = -Double.MAX_VALUE
             for (k in 0 until d.dataSetCount) {
                 val ds = d.getDataSetByIndex(k) ?: continue
                 if (!ds.isVisible || ds.entryCount == 0) continue
-                val a = maxOf(0, lo)
-                val b = minOf(hi, ds.entryCount - 1)
-                for (j in a..b) {
+                for (j in 0 until ds.entryCount) {
                     val e = ds.getEntryForIndex(j) ?: continue
                     val y = e.y.toDouble()
                     if (y < mn) mn = y
@@ -703,6 +708,31 @@ object TechChartKit {
             chart.axisLeft.axisMaximum = mid + half
         } catch (_: Exception) {
             // 数据换帧/未就绪 —— 保持上一次范围，不崩
+        }
+    }
+
+    /**
+     * 2026-11-15：保持蜡烛/柱体的屏幕像素宽度恒定。
+     * barWidth 以 X 轴单位计：X 放大后每单位占更多像素 → 蜡烛会被"拉宽"。
+     * 按可见跨度等比缩 barWidth（unit = 0.7 * span / total），屏幕宽度即不变。
+     * 线的线宽/圆点半径本就是像素单位，不随缩放变化，无需处理。
+     */
+    private fun keepBarPixelWidth(chart: BarLineChartBase<*>, span: Float, total: Int) {
+        if (total <= 0) return
+        val d = chart.data ?: return
+        val unit = (0.7f * span / total).coerceIn(0.02f, 0.95f)
+        try {
+            for (k in 0 until d.dataSetCount) {
+                val ds = d.getDataSetByIndex(k) ?: continue
+                // v3.1.0：CandleDataSet 用 barSpace(0~1 占比)，线 DataSet 不受影响
+                if (ds is com.github.mikephil.charting.data.CandleDataSet) {
+                    ds.barSpace = (0.8f * span / total).coerceIn(0.1f, 0.9f)
+                }
+            }
+            // 柱体（MACD 等）宽度在 CombinedData.barData 层，不是 DataSet 层
+            val barData = (d as? com.github.mikephil.charting.data.CombinedData)?.barData
+            if (barData != null) barData.barWidth = unit
+        } catch (_: Exception) {
         }
     }
 

@@ -61,8 +61,9 @@ class FactorInsightFragment : Fragment() {
     private var onlyMain: Boolean
         get() = QuantWorkbenchState.mainBoardOnly
         set(v) { QuantWorkbenchState.mainBoardOnly = v }
-    // 2026-11-15：因子综合打分默认只显示 >0（强势/中性区）；关闭则显示全部（含 =0/<0 超跌区）
-    private var posOnly: Boolean = true
+    // 2026-11-15：低分优先——回溯证明 <0 超跌区前向反而偏强、可低吸，埋伏默认把低分放上面。
+    // true=低分区(<0)置顶三段(neg→zero→pos)；false=高分优先(pos→zero→neg)。
+    private var lowFirst: Boolean = true
 
     // 2026-11-08 用户定稿：控制条统一走 QuantUiKit.radarBar（六页共用，禁止各页手写）
     //   行1：持仓成分  仅主板●  pos120●  🔍  埋伏   ……   刷新
@@ -286,24 +287,24 @@ private data class FactorPack(
         inner.addView(fiBar.root, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ))
-        // 2026-11-15：默认只显示综合打分 >0（强势/中性区）；点此切到「显示全部（含 =0/<0 超跌区）」
+        // 2026-11-15：低分(<0超跌)优先置顶——回溯证明其前向收益反而最强、可低吸。点此切「高分优先」。
         val posToggle = TextView(ctx).apply {
             textSize = 12f; gravity = Gravity.CENTER
             setPadding(dp(10), dp(5), dp(10), dp(5)); isClickable = true
             setTextColor(Color.WHITE)
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor(if (posOnly) "#1565C0" else "#555555"))
+                setColor(Color.parseColor(if (lowFirst) "#2E7D32" else "#555555"))
                 cornerRadius = dp(8).toFloat()
             }
             setOnClickListener {
-                posOnly = !posOnly
-                text = if (posOnly) "只看 >0 ✓" else "显示全部"
+                lowFirst = !lowFirst
+                text = if (lowFirst) "低分优先 ✓" else "高分优先"
                 (background as android.graphics.drawable.GradientDrawable)
-                    .setColor(Color.parseColor(if (posOnly) "#1565C0" else "#555555"))
+                    .setColor(Color.parseColor(if (lowFirst) "#2E7D32" else "#555555"))
                 uniCache?.let { renderUniverse(it) }
             }
         }
-        posToggle.text = if (posOnly) "只看 >0 ✓" else "显示全部"
+        posToggle.text = if (lowFirst) "低分优先 ✓" else "高分优先"
         inner.addView(posToggle, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ))
@@ -833,13 +834,16 @@ private data class FactorPack(
             }
         }
 
-        // 2026-11-15：默认只显示综合打分 >0（强势/中性区）；posOnly 关闭才显示 =0/<0（超跌区）
-        if (posOnly) {
-            section("✅ 综合打分 >0 ｜ 强势/中性区（默认·优先看）", pos)
-        } else {
-            section("✅ 综合打分 >0 ｜ 强势/中性区（优先看）", pos)
+        // 2026-11-15：低分优先（默认）——回溯证明 <0 超跌区前向反而偏强、可低吸，埋伏置顶先看它。
+        // neg 已按 score 升序（最负/最超跌在前）；高分优先档才是 pos→zero→neg。
+        if (lowFirst) {
+            section("⛔ 综合打分 <0 ｜ 超跌区（前向偏强·可低吸·优先看）", neg)
             section("➖ 综合打分 =0 ｜ 中性区（观望）", zero)
-            section("⛔ 综合打分 <0 ｜ 弱势超跌区（前向反而偏强·可低吸）", neg)
+            section("✅ 综合打分 >0 ｜ 强势区（已涨前向偏弱·不宜追高）", pos)
+        } else {
+            section("✅ 综合打分 >0 ｜ 强势区（已涨前向偏弱·不宜追高）", pos)
+            section("➖ 综合打分 =0 ｜ 中性区（观望）", zero)
+            section("⛔ 综合打分 <0 ｜ 超跌区（前向偏强·可低吸）", neg)
         }
 
         // 中间态不写台账/不跑成功率统计，否则会把半截名单记进台账、并且反复查库

@@ -452,6 +452,24 @@ class CloudSyncManager(private val context: Context) {
     // ═══════════════════════════════════════════════════════════
 
     /**
+     * 2026-11-15：从「命名 push」固定目录导入行情库（USB 直连 push，免 COS 大流量）。
+     * 目录无文件返回 failure，调用方据此回落到 downloadMarketDb。
+     */
+    suspend fun importMarketDbFromPush(onStatus: (String) -> Unit = {}): Result<String> =
+        withContext(Dispatchers.IO) {
+            val src = java.io.File(pushDir(), PUSH_DB_NAME)
+            if (!src.exists() || src.length() < 4096L)
+                return@withContext Result.failure(IllegalStateException("push 目录无行情库：${src.absolutePath}"))
+            try {
+                onStatus("从电脑 push 导入行情库（${src.length() / 1048576} MB）…")
+                val msg = importMarketDb(src)
+                Result.success("$msg（来源 USB push）")
+            } catch (e: Exception) {
+                Result.failure(RuntimeException("push 行情库导入失败：${e.message}"))
+            }
+        }
+
+    /**
      * 下载市场库文件并导入本地。
      * 2026-11-08：PC 侧两个上传脚本历史上分别用 `market_data.db` / `kline_store.db`，
      * 只按 cfg.dbKey 取一个必然 404（用户报「行情库无法下载」）。主 key 未命中自动回退备用 key。
@@ -1152,24 +1170,33 @@ class CloudSyncManager(private val context: Context) {
 
     private suspend fun queryTTrades(today: String): JSONArray {
         val arr = JSONArray()
+        val seen = HashSet<String>()
+        fun emit(t: com.chin.stockanalysis.strategy.trade.TTradeRecordEntity) {
+            val k = "${t.tradeDate}|${t.stockCode}|${t.tradeType}|${t.price}|${t.quantity}|${t.status}"
+            if (!seen.add(k)) return
+            arr.put(JSONObject().apply {
+                put("stock_code", t.stockCode)
+                put("stock_name", t.stockName)
+                put("trade_date", t.tradeDate)
+                put("trade_type", t.tradeType)
+                put("quantity", t.quantity)
+                put("price", t.price)
+                put("paired_price", t.pairedPrice)
+                put("profit", t.profit)
+                put("profit_pct", t.profitPct)
+                put("status", t.status)
+                put("period_type", t.periodType)
+            })
+        }
         try {
-            for (period in PERIODS) {
-                for (t in db.tTradeRecordDao().getByPeriodAndDate(period, today)) {
-                    arr.put(JSONObject().apply {
-                        put("stock_code", t.stockCode)
-                        put("stock_name", t.stockName)
-                        put("trade_date", t.tradeDate)
-                        put("trade_type", t.tradeType)
-                        put("quantity", t.quantity)
-                        put("price", t.price)
-                        put("paired_price", t.pairedPrice)
-                        put("profit", t.profit)
-                        put("profit_pct", t.profitPct)
-                        put("status", t.status)
-                        put("period_type", t.periodType)
-                    })
-                }
-            }
+            // 今天各周期（含 OPEN 开仓腿，供实时对比）
+            for (period in PERIODS) for (t in db.tTradeRecordDao().getByPeriodAndDate(period, today)) emit(t)
+            // 2026-11-15 用户需求：历史已配对(CLOSED)做T记录也要上传，否则 PC 端做T成功率永远无数据
+            // （原实现只导出 today，历史记录永远传不上去）。取近 365 天。
+            val cal = java.util.Calendar.getInstance()
+            cal.add(java.util.Calendar.DAY_OF_YEAR, -365)
+            val since = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(cal.time)
+            for (t in db.tTradeRecordDao().getClosedSince(since)) emit(t)
         } catch (e: Exception) { Log.w(TAG, "queryTTrades: ${e.message}") }
         return arr
     }
@@ -1387,6 +1414,16 @@ class CloudSyncManager(private val context: Context) {
     companion object {
         private const val TAG = "CloudSyncManager"
         private val PERIODS = listOf("ShortTermQuant", "MidTermQuant", "LongTermQuant")
+
+        /**
+         * 2026-11-15「命名 push」固定目录：PC 用 `python smalltools/push_bigfile.py db`
+         * 经 USB 把大文件 adb push 到这里，下载页「行情库」优先读它导入，免走 COS 流量。
+         * 用 app 外部私有目录：targetSdk34 下读写无需存储权限，adb push 可达。
+         */
+        const val PUSH_DIR_REL = "Android/data/com.chin.stockanalysis/files/push"
+        const val PUSH_DB_NAME = "market_data.db"
+        fun pushDir(): java.io.File =
+            java.io.File(android.os.Environment.getExternalStorageDirectory(), PUSH_DIR_REL)
         /** 持仓编辑自动 force 上传的节流时间戳（60s 内多次编辑只传最后一次触发的包） */
         private var lastAutoSyncAt = 0L
 

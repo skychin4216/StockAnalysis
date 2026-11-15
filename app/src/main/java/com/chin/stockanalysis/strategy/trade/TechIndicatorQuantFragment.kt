@@ -624,17 +624,21 @@ class TechIndicatorQuantFragment : Fragment() {
     // ═══════════════════════ 图表 ═══════════════════════
 
     /**
-     * 指标页图表交互：原生 pinch 缩放（聚焦手势中心、只缩放数据、不放大整张图卡）
-     * + 横向拖拽平移（把边缘内容拖入可视中心）。双指/拖拽时抢占父容器拦截，避免被外层 ScrollView 吃掉。
+     * 指标页图表交互（2026-11-15 用户口径）：Zoom **只放大 X 轴**（时间轴），
+     * Y 轴锁定全量范围不放大，蜡烛/线的视觉大小也不随缩放变化。
+     * 横向拖拽平移（把边缘内容拖入可视中心）。双指/拖拽时抢占父容器拦截，避免被外层 ScrollView 吃掉。
      */
     private fun enableChartInteraction(chart: com.github.mikephil.charting.charts.BarLineChartBase<*>) {
-        chart.setScaleEnabled(true)            // 原生 pinch 缩放（只缩放数据，焦点在捏合中心）
-        chart.setPinchZoom(true)
+        chart.setScaleEnabled(true)
+        chart.setPinchZoom(false)              // 双指分别控 X/Y；关掉 Y 缩放后，捏合只放大 X
+        chart.setScaleXEnabled(true)
+        chart.setScaleYEnabled(false)          // ★ Y 轴不放大
         chart.setDragEnabled(true)             // 横向拖拽平移
         chart.setDoubleTapToZoomEnabled(false) // 关闭双击放大，避免误触
         chart.setHighlightPerTapEnabled(false)
         chart.setHighlightPerDragEnabled(false)
         chart.setVisibleXRangeMinimum(8f)      // 限制最大放大程度，避免单根占满
+        chart.isAutoScaleMinMaxEnabled = false // Y 固定，不随可见 X 区间重算
         chart.setOnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_MOVE ->
@@ -643,6 +647,28 @@ class TechIndicatorQuantFragment : Fragment() {
                     chart.parent?.requestDisallowInterceptTouchEvent(false)
             }
             false // 交回 MPAndroidChart 处理缩放/平移
+        }
+    }
+
+    /** Y 轴锁定为全量数据 min/max（+上下 6% 呼吸），X 缩放不牵动 Y。 */
+    private fun lockFullRangeY(chart: com.github.mikephil.charting.charts.BarLineChartBase<*>) {
+        try {
+            val d = chart.data ?: return
+            var mn = Double.MAX_VALUE; var mx = -Double.MAX_VALUE
+            for (k in 0 until d.dataSetCount) {
+                val ds = d.getDataSetByIndex(k) ?: continue
+                if (!ds.isVisible || ds.entryCount == 0) continue
+                for (j in 0 until ds.entryCount) {
+                    val y = ds.getEntryForIndex(j)?.y?.toDouble() ?: continue
+                    if (y < mn) mn = y
+                    if (y > mx) mx = y
+                }
+            }
+            if (mn >= mx) return
+            val pad = (mx - mn) * 0.06
+            chart.axisLeft.axisMinimum = (mn - pad).toFloat()
+            chart.axisLeft.axisMaximum = (mx + pad).toFloat()
+        } catch (_: Exception) {
         }
     }
 
@@ -664,9 +690,11 @@ class TechIndicatorQuantFragment : Fragment() {
             increasingPaintStyle = Paint.Style.FILL; decreasingPaintStyle = Paint.Style.FILL
             increasingColor = RED; decreasingColor = GREEN
             isHighlightEnabled = false; setDrawValues(false)
+            barSpace = 0.8f   // 蜡烛占比固定，X 缩小时不因每单位变宽而被"拉宽"
         }
         chart.data = CombinedData().apply { setData(CandleData(ds)) }
         styleX(chart, bars)
+        lockFullRangeY(chart)
         chart.axisLeft.textSize = 8f; chart.axisLeft.textColor = GRAY
         chart.axisLeft.gridColor = Color.parseColor("#222B36")
         chart.axisRight.isEnabled = false
@@ -738,6 +766,7 @@ class TechIndicatorQuantFragment : Fragment() {
             }
             styleX(chart, bars)
             applyAxis(chart.axisLeft, refs, plot.inverted)
+            if (!plot.inverted) lockFullRangeY(chart)  // Y 锁定全量，X 缩放不放大 Y
             chart.axisRight.isEnabled = false
 
             chart.post { chart.invalidate() }
@@ -755,6 +784,7 @@ class TechIndicatorQuantFragment : Fragment() {
             chart.data = lineData
             styleX(chart, bars)
             applyAxis(chart.axisLeft, refs, plot.inverted)
+            if (!plot.inverted) lockFullRangeY(chart)  // Y 锁定全量，X 缩放不放大 Y
             chart.axisRight.isEnabled = false
 
             chart.post { chart.invalidate() }
