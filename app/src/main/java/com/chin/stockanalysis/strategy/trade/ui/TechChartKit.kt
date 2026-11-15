@@ -69,14 +69,17 @@ object TechChartKit {
         val buys = LinkedHashSet<Int>()
         val sells = LinkedHashSet<Int>()
         outcome.plots.values.forEach { p -> buys.addAll(p.buys); sells.addAll(p.sells) }
-        // 2026-11-15：把共振买卖标到第一张 K 线；⭐=≥2 信号、🔥=≥3 信号（强共振，回测胜率更高）
+        // 2026-11-16：K 线只标强共振 ≥2（单信号不再画圈），三档图标：○=2 / ⭐=3 / 🔥=≥4
         val (resBuy, resSell) = resonanceStrength(outcome, bars.size)
         box.addView(card(ctx) { c ->
-            c.addView(cardTitle(ctx, "📈 K线（最近 ${bars.size} 根）· 红▲买 / 绿▼卖 / ⭐🔥=共振"))
+            c.addView(cardTitle(ctx, "📈 K线（最近 ${bars.size} 根）· 只标强共振 ○○○"))
             c.addView(buildCandle(ctx, bars, 220, buys.toList(), sells.toList(), resBuy, resSell))
             c.addView(TextView(ctx).apply {
-                text = "红▲=买点 / 绿▼=卖点（标注价格）· ⭐=≥2指标共振、🔥=≥3指标强共振（回测：≥3信号 fwd5 胜率≈55%、≥4≈59%）"
+                text = "只标 ≥2 指标共振：○=2信号 / ⭐=3信号 / 🔥=≥4信号；红=共振买、绿=共振卖。" +
+                    "单信号不标（太乱）。回测：≥3信号 fwd5 胜率≈55%、≥4≈59%，共振只提高可信度。\n" +
+                    "定性：趋势=MACD/BOLL/OBV 看方向，买卖点=RSI6/WR/SKDJ/BIAS 定超买超卖。"
                 textSize = 9f; setTextColor(Color.parseColor("#90A4AE"))
+                setLineSpacing(dp(ctx, 2).toFloat(), 1f)
                 setPadding(0, dp(ctx, 2), 0, dp(ctx, 2))
             })
         })
@@ -335,67 +338,36 @@ object TechChartKit {
         }
         val data = CombinedData()
         data.setData(CandleData(ds))
-        // 买卖点：在真实价格位置画圆点 + 「买X.XX / 卖X.XX」价格文字（对应颜色）
+        // 2026-11-16 用户口径：单信号不再画红/绿圈+价格文字（太乱）。只标强共振 ≥2。
         val lineData = LineData()
-        if (buys.isNotEmpty()) {
-            val be = ArrayList<Entry>()
-            buys.forEach { i -> if (i in bars.indices) be.add(Entry(i.toFloat(), (bars[i].low * 0.985).toFloat())) }
-            lineData.addDataSet(LineDataSet(be, "买").apply {
-                color = Color.TRANSPARENT; setDrawCircles(true); circleRadius = 4f; setCircleColor(RED)
-                setDrawValues(true); valueTextColor = RED; valueTextSize = 9f; isHighlightEnabled = false
-                valueFormatter = object : ValueFormatter() {
-                    override fun getPointLabel(e: Entry?): String {
-                        val i = e?.x?.toInt() ?: return ""
-                        return if (i in bars.indices) "买${"%.2f".format(bars[i].low)}" else "买"
-                    }
-                }
-            })
-        }
-        if (sells.isNotEmpty()) {
-            val se = ArrayList<Entry>()
-            sells.forEach { i -> if (i in bars.indices) se.add(Entry(i.toFloat(), (bars[i].high * 1.015).toFloat())) }
-            lineData.addDataSet(LineDataSet(se, "卖").apply {
-                color = Color.TRANSPARENT; setDrawCircles(true); circleRadius = 4f; setCircleColor(GREEN)
-                setDrawValues(true); valueTextColor = GREEN; valueTextSize = 9f; isHighlightEnabled = false
-                valueFormatter = object : ValueFormatter() {
-                    override fun getPointLabel(e: Entry?): String {
-                        val i = e?.x?.toInt() ?: return ""
-                        return if (i in bars.indices) "卖${"%.2f".format(bars[i].high)}" else "卖"
-                    }
-                }
-            })
-        }
-        // 2026-11-15：共振买/卖按强度分级标到 K 线 —— ⭐=2 信号、🔥=≥3 信号（强共振）
+        // 共振买/卖按强度三档：2=○ / 3=⭐ / ≥4=🔥；买红、卖绿。图标即点标签，圆点本身隐藏。
         fun addRes(map: Map<Int, Int>, isBuy: Boolean) {
-            fun mk(days: List<Int>, strong: Boolean) {
+            // level: 2=○ / 3=⭐ / ≥4=🔥；只画图标不画圆点，避免叠色块
+            fun mk(days: List<Int>, level: Int) {
                 if (days.isEmpty()) return
                 val re = ArrayList<Entry>()
                 days.forEach { i ->
                     if (i in bars.indices) {
-                        val y = if (isBuy) bars[i].low * 0.975 else bars[i].high * 1.025
+                        val y = if (isBuy) bars[i].low * 0.972 else bars[i].high * 1.028
                         re.add(Entry(i.toFloat(), y.toFloat()))
                     }
                 }
-                val col = if (strong) Color.parseColor("#FF5252") else Color.parseColor("#FFD700")
-                lineData.addDataSet(LineDataSet(re, if (strong) "强共振" else "共振").apply {
-                    color = Color.TRANSPARENT; setDrawCircles(true)
-                    circleRadius = if (strong) 7f else 5.5f
-                    setDrawCircleHole(true); setCircleColor(col)
-                    circleHoleColor = Color.parseColor("#FFB300")
-                    setDrawValues(true); valueTextColor = col; valueTextSize = 9f
+                if (re.isEmpty()) return
+                val icon = when (level) { 2 -> "○"; 3 -> "⭐"; else -> "🔥" }
+                val col = if (isBuy) RED else GREEN
+                lineData.addDataSet(LineDataSet(re, "${level}共振").apply {
+                    color = Color.TRANSPARENT; setDrawCircles(false)
+                    setDrawValues(true); valueTextColor = col
+                    valueTextSize = if (level == 2) 11f else 13f
                     isHighlightEnabled = false
                     valueFormatter = object : ValueFormatter() {
-                        override fun getPointLabel(e: Entry?): String {
-                            val i = e?.x?.toInt() ?: return if (strong) "🔥" else "⭐"
-                            if (i !in bars.indices) return if (strong) "🔥" else "⭐"
-                            val px = if (isBuy) bars[i].low else bars[i].high
-                            return (if (strong) "🔥强" else "⭐") + (if (isBuy) "共振买" else "共振卖") + "%.2f".format(px)
-                        }
+                        override fun getPointLabel(e: Entry?): String = icon
                     }
                 })
             }
-            mk(map.filterValues { it >= 3 }.keys.toList(), true)
-            mk(map.filterValues { it == 2 }.keys.toList(), false)
+            mk(map.filterValues { it >= 4 }.keys.toList(), 4)
+            mk(map.filterValues { it == 3 }.keys.toList(), 3)
+            mk(map.filterValues { it == 2 }.keys.toList(), 2)
         }
         addRes(resBuy, true)
         addRes(resSell, false)

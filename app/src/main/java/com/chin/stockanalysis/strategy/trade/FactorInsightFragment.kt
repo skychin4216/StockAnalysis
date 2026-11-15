@@ -383,7 +383,6 @@ private data class FactorPack(
 
     private fun calc() {
         val raw = codeEdt.text.toString().trim()
-        android.util.Log.d(TAG, "calc: embedded=$embedded raw=[$raw] preset=[${arguments?.getString(ARG_CODE)}]")
         if (raw.isEmpty()) {
             // 2026-10-29 用户口径：不输代码 = 默认视图 → 回到全池综合打分三段表
             scanUniverse()
@@ -402,7 +401,6 @@ private data class FactorPack(
                 }
                 statusTv.text = "正在计算 $code …"
                 val res = withContext(Dispatchers.IO) { compute(code) }
-                android.util.Log.d(TAG, "calc: code=$code res=${if (res == null) "null" else "rows=" + res.rows.size} status=${statusTv.text}")
                 if (res == null) {
                     statusTv.text = "$code 本机无日线数据（未同步该票）"
                     tableHost.removeAllViews()
@@ -1016,7 +1014,6 @@ private data class FactorPack(
      */
     private fun render(pack: FactorPack) {
         val ctx = requireContext()
-        android.util.Log.d(TAG, "render: code=${pack.code} rows=${pack.rows.size} tableHostBefore=${tableHost.childCount} embedded=$embedded")
         tableHost.removeAllViews()
         if (::fiBar.isInitialized) fiBar.mainSwitch.visibility = View.GONE   // 单票画像不受「仅主板」影响
         val rows = pack.rows

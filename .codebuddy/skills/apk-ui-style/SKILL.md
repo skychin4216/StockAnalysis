@@ -151,6 +151,31 @@ Button(ctx).apply {
    正确做法：状态行写「…（下方为上次结果）」，新结果到了再整体替换内容区。
 2. 内容区必须是 `WRAP_CONTENT`，页面结构（控制条/标题/状态行/tab/搜索）**永不重建**。
 
+### 7.6 内嵌 Fragment「只剩标题、正文一片空白」= 嵌套 SwipeRefreshLayout 的 WRAP+MATCH 测量死锁（2026-11-15）
+
+**症状**：股票详情页内嵌的因子卡（`StockDetailFragment` 里 `replace(factorHost.id, FactorInsightFragment.newInstance(code))`）
+只显示标题「🧪 因子打分」，下面正文全空；但独立因子页正常、本机日线数据齐全、代码链路
+`newInstance→preset→calc→render` 全对（诊断日志证明 render 已执行、rows>0）。
+
+**根因**：`QuantUiKit.swipeWrap(ctx, content, onRefresh)` 内部把 `content` 的 layoutParams
+**写死成 `MATCH_PARENT × MATCH_PARENT`**（QuantUiKit.kt:74-81）。而内嵌页为了塞进外层可滚动卡片，
+把整个 swipeWrap 的根设成 `WRAP_CONTENT`（FactorInsightFragment embedded 分支）——
+形成 **WRAP 父 + MATCH 子** 的测量死锁：父要子先给高度、子要父先给高度 → 子被量成 **0 高** → 正文不可见。
+这与 §7.2 的「WRAP ScrollView 挂 0 高 weight 宿主」是同一类坑，只是这次藏在 swipeWrap 内部。
+
+**排查法（别再从头读代码）**：
+1. 先排除数据：用 `run-as <pkg> cat databases/*.db` 查该票 `daily_snapshot` 行数（因子需 ≥80 根）；
+2. 再看 render 是否执行：临时加 `Log.d(TAG,"render rows=... tableHost=${tableHost.childCount}")`（定位后删掉）；
+3. 若 render 执行了但 UI 空白 → **100% 是高度被量成 0**，直接查外层链每个容器的 layoutParams。
+
+**修复（二选一）**：
+- ✅ 首选：**内嵌场景不套 `SwipeRefreshLayout`**（外层详情页本就可滚）——直接
+  `root.addView(rootScroll, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))`。
+- 备选：保留 swipeWrap，但 addView 时显式覆写 `WRAP_CONTENT`；或改 swipeWrap 让 content 也用 WRAP。
+
+**铁律**：`SwipeRefreshLayout`/`ScrollView` 作子 View 时，若父是 `WRAP_CONTENT`，子**绝不能**维持 `MATCH_PARENT`；
+任何「内嵌页只显示标题/空白」先怀疑这一条，再看数据。
+
 ## 8. 搜索框 / 全池扫描取数：走「单一来源」共享构件（2026-11-07）
 
 抄底/高息/因子/指标/ETF 的「🔍 搜索」行**必须全部调用同一个 `QuantUiKit.wrapSearchBar(ctx, et, onSubmit, onTextChanged)`**
