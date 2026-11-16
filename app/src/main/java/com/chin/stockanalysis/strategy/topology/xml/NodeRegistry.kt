@@ -70,7 +70,10 @@ object NodeRegistry {
                 deadCatEnabled = config["deadCatEnabled"]?.toBooleanStrictOrNull() ?: true,
                 deadCatPenalty = config["deadCatPenalty"]?.toDoubleOrNull() ?: -8.0,
                 deadCatWeakMax = config["deadCatWeakMax"]?.toDoubleOrNull() ?: 0.015,
-                deadCatMaxGap = config["deadCatMaxGap"]?.toIntOrNull() ?: 5
+                deadCatMaxGap = config["deadCatMaxGap"]?.toIntOrNull() ?: 5,
+                applyResonance = config["applyResonance"]?.toBooleanStrictOrNull() ?: true,
+                resonanceBuyBonus = config["resonanceBuyBonus"]?.toDoubleOrNull() ?: 3.0,
+                resonanceSellPenalty = config["resonanceSellPenalty"]?.toDoubleOrNull() ?: -3.0
             )
         }
         register("ancestral_rules") { _, config ->
@@ -541,6 +544,18 @@ object NodeRegistry {
                 hardFilter = (config["hardFilter"] ?: "true").lowercase() !in listOf("0", "false", "no", "off")
             )
         }
+        // 个股买共振闸（2026-11-17）：PC smalltools/_resonance_gate(.py)/_resonance_gate_run.py 镜像。
+        // 用户口径「买共振出现后还没出现卖点共振」；mode 默认 report（XML 内定）。
+        register("resonance_gate") { _, config ->
+            ResonanceGateNode(
+                mode = config["mode"] ?: "report",
+                sourceNode = config["sourceNode"] ?: "n_d5gate",
+                minStrong = config["minStrong"]?.toIntOrNull() ?: 3,
+                fresh = config["fresh"]?.toIntOrNull() ?: 10,
+                resBuyBonus = config["resBuyBonus"]?.toDoubleOrNull() ?: 3.0,
+                resPenalty = config["resPenalty"]?.toDoubleOrNull() ?: 0.0
+            )
+        }
         // 板块位置闸（2026-11-08）：PC `smalltools/_board_pos_gate.py` 的 APK 镜像。
         // mode 默认 report（只记命中量）；切 bonus = 低位+8 / 中位−4 / 高位−12 的独立因子加减分，
         // 只改排序不删票（coef 乘系数为旧口径，仅对照）。
@@ -835,6 +850,15 @@ object NodeRegistry {
                 thrHot = config["thrHot"]?.toDoubleOrNull() ?: 10.0,
                 thrCold = config["thrCold"]?.toDoubleOrNull() ?: -8.0,
                 slopeDays = config["slopeDays"]?.toIntOrNull() ?: 20
+            )
+        }
+        // 2026-11-15 三维背离检测（Python 端 smalltools/_divergence.py 同构）
+        //   价格↔MACD(DIF)/OBV/RSI(6) 三维顶/底背离；输出 stageOutputs["n_divergence"]，供选股打分节点消费。
+        //   code 留空则从 input（候选代码）取；缺日K/不足 40 根优雅降级。
+        register("divergence") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.DivergenceNode(
+                code = config["code"] ?: "",
+                maxBars = config["maxBars"]?.toIntOrNull() ?: 260
             )
         }
         register("stock_deep_analysis") { _, _ ->

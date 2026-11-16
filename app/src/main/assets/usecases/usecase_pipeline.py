@@ -3299,6 +3299,27 @@ def _leader_concept_boost(ctx, node, inputs):
     cap = int(cfg.get("cap", 5) or 5)
     bonus = float(cfg.get("bonus", 8) or 8)
     tags = _leader_concept_tags(ctx, node)
+    # 2026-11-16 用户口径：短线优先「当天 9:30 就封板」的龙头板块。
+    # 数据源 smalltools/_open_lock_leader.py → data/_open_lock_leader.json（当日有效），
+    # 命中「真龙头板块」的成员直接进 tags（软优先，不改硬规则/不硬剔）。
+    if str(os.environ.get("OPEN_LOCK_BOOST", "on")).lower() != "off":
+        try:
+            import json as _json2
+            _p = os.path.join(_REPO_ROOT, "data", "_open_lock_leader.json")
+            with open(_p, encoding="utf-8") as _f:
+                _ol = _json2.load(_f)
+            if str(_ol.get("date") or "") == time.strftime("%Y%m%d"):
+                _n = 0
+                for _s in (_ol.get("sectors") or []):
+                    for _c in (_s.get("open_codes") or []) + (_s.get("all_codes") or []):
+                        tags.add(_sb_norm_code(_c))
+                        _n += 1
+                if _n:
+                    ctx.notes.append("[%s] 🔥 9:30 封板龙头板块优先：%s（%d 只入优先标签）"
+                                     % (node.id, "、".join(s.get("sector", "")
+                                                           for s in (_ol.get("sectors") or [])[:4]), _n))
+        except Exception:  # noqa: BLE001
+            pass
     items = []
     for item in scored:
         if isinstance(item, (list, tuple)) and len(item) >= 2:
@@ -4633,6 +4654,21 @@ def _generate_orders(ctx, node, inputs):
             ctx.notes.append("[%s] Agent打分排序不可用（按原 DAG 分执行）：%s"
                              % (node.id, e))
 
+    # ── 2026-11-16 大盘闸（用户口径「非常重要」；算法单一事实源 = smalltools/_bench_gate.py）──
+    #   基准：688→科创50 / 300·301→创业板 / 其余(传统·高息·能源)→上证；本机缺指数日线回落上证
+    #   放行：基准买点共振 >= benchMinStrong(默认2) 档 **或** 基准收盘站上 MA20
+    #         两者都不满足 → 这只票不建仓（股价下跌时做T价差补不回持仓亏损）
+    #   benchGate = on(默认) / report(只记录不拦) / off；env BENCH_GATE 可全局覆盖
+    _bg_mode = str(node.config.get("benchGate") or os.environ.get("BENCH_GATE", "on")).strip().lower()
+    _bench_min = int(node.config.get("benchMinStrong") or 2)
+    _bench_states = {}
+    _bench_blocked = []
+
+    def _bench_allow(cid, nm):
+        import _bench_gate as _BG  # noqa: PLC0415
+        _a, _t, _b, _st = _BG.gate_from_cache(cache, cid, nm, "", _bench_min, _bench_states)
+        return _a, _t
+
     orders = []
     for cid, sc in scored:
         snaps = (cache.get(cid) or {}).get("snaps") or []
@@ -4654,6 +4690,21 @@ def _generate_orders(ctx, node, inputs):
                 continue
         except Exception:  # noqa: BLE001
             pass
+        # ── 大盘闸（在直达保送之前，属于择时硬约束：大盘不走强，保送票也不买）──
+        if _bg_mode != "off":
+            try:
+                _bg_ok, _bg_txt = _bench_allow(cid, name)
+                if not _bg_ok:
+                    if _bg_mode == "report":
+                        ctx.notes.append("[%s] 📝 %s(%s) 大盘闸本应拦截（%s），report 档放行"
+                                         % (node.id, name, cid, _bg_txt))
+                    else:
+                        ctx.notes.append("[%s] ⛔ %s(%s) 大盘闸拦截：%s"
+                                         % (node.id, name, cid, _bg_txt))
+                        _bench_blocked.append(cid)
+                        continue
+            except Exception as _bge:  # noqa: BLE001
+                ctx.notes.append("[%s] 大盘闸不可用（放行）：%s" % (node.id, _bge))
         if cid in direct_reason:
             ctx.notes.append("[%s] 🚨 %s(%s) %s：跳过趋势/形态/口诀三重拦截直接生成订单"
                              "（机构增持回测2022-2026放行组fwd10胜率57%%均+2.2%%优于拦截组）"
@@ -4743,6 +4794,19 @@ def _generate_orders(ctx, node, inputs):
         orders.append({"secid": cid, "score": sc_use, "reason": "pipeline"})
         if len(orders) >= loop_cap:
             break
+    if _bg_mode != "off" and scored:
+        _bg_bench_txt = ""
+        try:
+            _first_b = _bench_states.get("sh000001") or _bench_states.get("sz399006") \
+                or _bench_states.get("sh000688")
+            if _first_b:
+                _bg_bench_txt = "｜上证 %.2f %sMA20" % (
+                    _first_b["close"], "站上" if _first_b["above"] else "跌破")
+        except Exception:  # noqa: BLE001
+            pass
+        ctx.notes.append("[%s] 🧭 大盘闸(%s)%s：候选 %d 只，拦截 %d 只%s"
+                         % (node.id, _bg_mode, _bg_bench_txt, len(scored), len(_bench_blocked),
+                            ("（%s）" % "、".join(_bench_blocked[:6])) if _bench_blocked else ""))
     # 2026-10-28：TopK + buffer 滞回（放在硬截断之后，用完整候选跟持仓比）
     if hold_aware and orders:
         try:
@@ -10468,3 +10532,27 @@ def _register_streak_gate():
 
 
 STREAK_GATE_REGISTERED = _register_streak_gate()
+
+
+def _register_resonance_gate():
+    """个股买共振闸（2026-11-17 用户需求）：lazy import + @register 装饰器。
+
+    算法单一事实源 = smalltools/_resonance_gate.py（状态）+ _resonance_gate_run.py（DAG 适配）。
+    接线：三条三态短线 XML n_d5gate → n_resgate → n_lc_boost，mode 默认 report 只记 notes；
+    env RESONANCE_GATE = boost/filter 可全局切换（回测 A/B）。
+    ⚠ 不能用 NODE_IMPLS["resonance_gate"] = fn 自注册 —— _xml_sync_audit.py 的
+    py_registered() 只扫本文件里的 @register(...) 字面量。
+    """
+    try:
+        from _resonance_gate_run import run as _rg_run
+
+        @register("resonance_gate")
+        def _resonance_gate_node(ctx, node, inputs):
+            return _rg_run(ctx, node, inputs)
+
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+RESONANCE_GATE_REGISTERED = _register_resonance_gate()

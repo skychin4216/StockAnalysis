@@ -1176,3 +1176,57 @@ python _year_backtest.py > out_year.txt
 - 配套「锁定」：持仓 `data/_holdings.json` 的 `core`/`locked`（exe「🔒 锁定/解锁」按钮）＝
   程序完全不碰（`_t_range.batch` 跳过、APK `is_core` 跳过做T/止损/削仓）。
 
+
+
+## _watch_resonance_buy.py（2026-11-16）
+
+关注池「低位强共振」建仓 + APK 通知。读 `data/_watch_pool.json`（明日关注池，7 只票）。
+
+判据（全满足）：个股买点共振 >=3（7 信号 ±2 日聚类压缩） + pos60 <=55% + 现价 <= 当日均价
++ **大盘闸**（传统/高息看上证、688 看科创50、300/301 看创业板；大盘跌破 MA20 且无买点共振则跳过）
++ 未在模拟盘持仓 + 今日未建仓（状态 `data/_watch_pool_state.json`）+ 单日 <=3 只。
+
+动作：PaperGateway 模拟盘买入（`data/_paper_account.json`）+ push_channel 推送（微信群 + APK 中继）。
+真单需 `--live` 且 `TRADE_LIVE=1`（默认不开）。
+
+用法：`--check` 只检测 / `--run` 执行（自动限交易时段，`--force` 强制）/ `--status` / `--install-task` / `--remove-task`。
+计划任务名 `StockAnalysis_WatchPoolBuy`（交易日 09:35-14:55 每 10 分钟）。
+
+
+### _bench_gate.py  大盘闸（双端统一，2026-11-16）
+基准：688→科创50 / 300·301→创业板 / 其余→上证（缺日线回落上证）；放行 = 基准买点共振≥2 档 **或** 站上 MA20。
+共振口径不压缩（idx∈[n-1-2, n-1] 直接数信号），窗口 120 根（与 APK 一致）。
+调用：usecase_pipeline.generate_orders（benchGate=on/report/off）、_watch_resonance_buy。
+用法：python smalltools/_bench_gate.py sh600141 sz300750 → 打印每只票的基准判定。
+
+### _add_kline_codes.py  池外票补日线（2026-11-16）
+python smalltools/_add_kline_codes.py --from-watch --from-holdings / 直接给代码。
+把关注池/持仓里不在 kline_store 的票（如伊利 sh600887）抓全历史 merge 进 store（按 date 去重、只增不删）。
+⚠ 守护在跑时会用内存旧 store 覆盖 → 先 _daemon_ctl.py restart all 再补，补完再重启。
+
+### _open_lock_leader.py  9:30 封板龙头 / 板块真龙头确认（2026-11-16）
+读东财涨停池（含首次封板时间 fbt），筛「开盘即封」（fbt≤09:30:59），按行业聚合成梯队：
+涨停家数≥3 + 开盘即封≥1 + 最高连板≥1 + 炸板率≤50% → 判为「真龙头板块」，给龙头/跟随票/对应 ETF。
+输出 data/_open_lock_leader.json。用法 python smalltools/_open_lock_leader.py [--date 20261114]。
+
+### _resonance_hold_vs_t.py  共振「做T vs 持有」回测（2026-11-16）
+8.3 万事件的结论见 docs/量化统计与算法手册.md §65。状态机记账（含卖飞/被套），叠加对应基准指数同期收益。
+用法 python smalltools/_resonance_hold_vs_t.py [--since 2019-01-01] [--min-strong 3] [--t-ratio 0.3]；
+结果 data/_stats/resonance_hold_vs_t.json。
+### _resonance_gate.py / _resonance_gate_run.py / ResonanceGateNode.kt  个股买共振闸（2026-11-17）
+用户口径：短线只在「有买点共振、且买共振后还没出现卖点共振」的票里选。
+PC 算法单一事实源 = _resonance_gate.py（state_of_snaps/res_maps，7 信号 ±2 日扩散、
+min_strong=3 / fresh=10 / lookback=120，与 APK TechSignalEngine 同判据）；
+DAG 适配 = _resonance_gate_run.py（resonance_gate 节点，mode=report/boost/filter，env RESONANCE_GATE 覆盖）；
+APK 镜像 = strategy/topology/nodes/ResonanceGateNode.kt + NodeRegistry 注册。
+接线：三条三态短线链 n_d5gate -> n_resgate -> n_lc_boost（默认 report 只记录）。
+
+### _resonance_timing_bt.py  共振买入时效 x 保鲜期全市场回测（2026-11-17）
+回答「买共振出现后多少天内买入最优」「未卖共振过滤是否有增益」。全池 95 万事件，
+结论见 docs/量化统计与算法手册.md §64。用法 python smalltools/_resonance_timing_bt.py；
+输出 data/_stats/resonance_timing.json。
+
+### _resonance_pipeline_bt.py  共振闸位置 x regime A/B（2026-11-17）
+对比 screen（闸在 n_d5gate->n_lc_boost）vs order（闸只作用于最终订单）两位置，
+按牛市/熊市/震荡分桶。用法 python smalltools/_resonance_pipeline_bt.py --count 40；
+输出 data/_stats/resonance_pipeline_bt.json。

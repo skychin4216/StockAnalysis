@@ -180,15 +180,15 @@ object PipelineFlowChart {
         val chartView = WebView(context).apply {
             setBackgroundColor(0xFF1A1D29.toInt())
             settings.javaScriptEnabled = true       // 新版流程图靠 JS 做窄屏自适应
-            settings.useWideViewPort = true
-            settings.loadWithOverviewMode = false  // 禁止把长链整页压进一屏（字会不可读）
-            settings.setSupportZoom(true)
+            settings.useWideViewPort = false  // 2026-11-17：CSS 视口内自行 transform，禁用 WebView 桌面视口
+            settings.loadWithOverviewMode = false
+            settings.setSupportZoom(false)    // 关闭内置缩放，避免与 JS pointer 手势冲突
             settings.setDisplayZoomControls(false)
-            settings.textZoom = 110   // 2026-11-12：手机竖屏再放大 10%，配合 CSS 字号
+            settings.textZoom = 100           // 节点字号已在 CSS 内缩小，不再二次放大
             loadDataWithBaseURL(null, chartHtml, "text/html", "UTF-8", null)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                (context.resources.displayMetrics.heightPixels * 0.72f).toInt()
+                (context.resources.displayMetrics.heightPixels * 0.62f).toInt()
             )
         }
         val textView = WebView(context).apply {
@@ -326,10 +326,12 @@ object PipelineFlowChart {
     //   · 每条 DAG 边画一条贝塞尔曲线 + 箭头，可追踪真实数据依赖（旧版只画层间通用 ↓）
     //   · 深色渐变卡片 + 六类配色 + 图例；窄屏自动等比缩放
 
-    private const val F_NW = 176
-    private const val F_NH = 68
-    private const val F_CG = 48
-    private const val F_RG = 56
+    // 2026-11-17：用户反馈「图太大，尤其那个框」——节点框与间距整体缩到约一半，
+    // 配合下方 JS 画布的 zoom/pan（缩小后仍可双指放大看细节）。
+    private const val F_NW = 96
+    private const val F_NH = 42
+    private const val F_CG = 26
+    private const val F_RG = 30
 
     private data class FlowPos(val col: Int, val layer: Int)
     private data class FlowLayout(
@@ -400,17 +402,27 @@ object PipelineFlowChart {
       .legend{text-align:center;margin:4px 0 12px;}
       .lg{display:inline-block;color:#fff;font-size:12px;padding:2px 9px;border-radius:10px;margin:0 3px;}
       .stg{text-align:center;color:#9FB4D6;font-size:13px;font-weight:700;margin:14px 0 8px;letter-spacing:1px;}
-      .fit{width:100%;overflow-x:auto;overflow-y:hidden;}
-      .stagewrap{position:relative;margin:0 auto;transform-origin:top left;}
+      /* 2026-11-17：固定高度视口 + 隐藏溢出，平移/缩放全部交给 JS（支持上下左右拖动） */
+      .fit{width:100%;height:52vh;min-height:240px;overflow:hidden;position:relative;
+           touch-action:none;user-select:none;border:1px solid #33415C;border-radius:8px;
+           background:#141824;}
+      .stagewrap{position:absolute;left:0;top:0;transform-origin:top left;
+                 will-change:transform;cursor:grab;}
+      .stagewrap.dragging{cursor:grabbing;}
+      .zoombar{position:absolute;right:8px;bottom:8px;z-index:9;display:inline-flex;gap:6px;
+               align-items:center;background:rgba(26,29,41,.88);padding:4px 6px;border-radius:8px;}
+      .zoombar button{color:#E6EDF7;background:#2D4263;border:1px solid #4A6A99;
+               border-radius:6px;font-size:13px;padding:3px 10px;cursor:pointer;}
+      .zoomtip{color:#8FA3C0;font-size:10px;margin-right:4px;white-space:nowrap;}
       svg{position:absolute;left:0;top:0;}
-      .edge{fill:none;stroke:#6E92C0;stroke-width:1.7;opacity:.72;}
-      .node{position:absolute;border-radius:11px;padding:6px 9px;color:#fff;
-            box-shadow:0 3px 8px rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.20);
+      .edge{fill:none;stroke:#6E92C0;stroke-width:1.5;opacity:.72;}
+      .node{position:absolute;border-radius:8px;padding:3px 6px;color:#fff;
+            box-shadow:0 2px 6px rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.20);
             display:flex;flex-direction:column;justify-content:center;overflow:hidden;}
-      .node .nm{font-size:14px;font-weight:700;line-height:1.25;
+      .node .nm{font-size:11px;font-weight:700;line-height:1.2;
             display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
             white-space:normal;word-break:break-all;overflow:hidden;}
-      .node .sub{font-size:11px;opacity:.85;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .node .sub{font-size:8px;opacity:.8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
       .n-data{background:linear-gradient(160deg,#2D6A4F,#1E4D39);}
       .n-env{background:linear-gradient(160deg,#1B4965,#123247);}
       .n-pool{background:linear-gradient(160deg,#6C4AB6,#4A3180);}
@@ -421,16 +433,102 @@ object PipelineFlowChart {
       .stage-sep{text-align:center;color:#FFD54F;font-size:15px;font-weight:700;margin:14px 0 6px;}
     """.trimIndent()
 
-    /** 窄屏适配：等比缩放但设 0.72 下限；再窄就改为横向滚动，绝不把字压到看不清。 */
+    /**
+     * 2026-11-17 画布交互：固定视口内 transform 缩放/平移。
+     *  · 初始按视口宽度整体适配（缩小版节点也能看全貌）
+     *  · 单指/鼠标拖动 = 上下左右平移；双指捏合 = 以两指中点为锚缩放；滚轮 = 桌面缩放
+     *  · +/−/复位 按钮供不熟悉手势的用户使用
+     */
     private val FLOW_FIT_JS = """
-      (function(){var fits=document.querySelectorAll('.fit');
-        for(var k=0;k<fits.length;k++){var fit=fits[k],inner=fit.querySelector('.stagewrap');
-          if(!inner)continue;var avail=fit.clientWidth||document.body.clientWidth,w=inner.offsetWidth;
-          var s=(w>avail&&avail>0)?avail/w:1;
-          if(s<0.72){inner.style.transform='none';fit.style.overflowX='auto';
-            fit.style.height=(inner.offsetHeight+8)+'px';}
-          else{inner.style.transform='scale('+s+')';
-            fit.style.height=(inner.offsetHeight*s+8)+'px';}}})();
+      (function(){
+        function setup(fit){
+          var inner=fit.querySelector('.stagewrap'); if(!inner) return;
+          var sc=1,tx=0,ty=0,MIN=0.25,MAX=3;
+          var bar=document.createElement('div'); bar.className='zoombar';
+          var hint=document.createElement('span'); hint.className='zoomtip';
+          hint.textContent='双指缩放·拖动平移';
+          bar.appendChild(hint);
+          var names=['+','−','复位'];
+          for(var bi=0;bi<names.length;bi++){
+            var btn=document.createElement('button'); btn.textContent=names[bi];
+            (function(idx){ btn.onclick=function(e){
+              e.stopPropagation();
+              if(idx===0) sc=Math.min(MAX,sc*1.25);
+              else if(idx===1) sc=Math.max(MIN,sc/1.25);
+              else { fitInit(); return; }
+              apply();
+            };})(bi);
+            bar.appendChild(btn);
+          }
+          fit.appendChild(bar);   // 放进视口内部，absolute 定位固定在右下角
+          // 按钮区域的 pointer/touch/click 不得冒泡到画布，否则点按钮会触发拖动
+          ['pointerdown','pointermove','touchstart','touchmove','mousedown','click'].forEach(
+            function(ev){ bar.addEventListener(ev,function(e){ e.stopPropagation(); }); });
+          function clamp(){
+            var fw=fit.clientWidth||1, fh=fit.clientHeight||1;
+            var iw=inner.offsetWidth*sc, ih=inner.offsetHeight*sc, m=56;
+            if(iw<=fw) tx=(fw-iw)/2; else tx=Math.min(m,Math.max(fw-iw-m,tx));
+            if(ih<=fh) ty=8; else ty=Math.min(m,Math.max(fh-ih-m,ty));
+          }
+          function apply(){ clamp(); inner.style.transform='translate('+tx+'px,'+ty+'px) scale('+sc+')'; }
+          function fitInit(){
+            var avail=(fit.clientWidth||document.body.clientWidth)-16;
+            var w=inner.offsetWidth||1;
+            sc=Math.max(MIN,Math.min(1.35,avail/w)); tx=0; ty=0; apply();
+          }
+          fitInit();
+          var pts={}, lastD=0, lastCx=0, lastCy=0, lastX=0, lastY=0;
+          function list(){ var a=[]; for(var k in pts) a.push(pts[k]); return a; }
+          fit.addEventListener('pointerdown',function(e){
+            try{fit.setPointerCapture(e.pointerId);}catch(err){}
+            pts[e.pointerId]={x:e.clientX,y:e.clientY};
+            inner.classList.add('dragging');
+            var t=list();
+            if(t.length===1){ lastX=e.clientX; lastY=e.clientY; }
+            else if(t.length===2){
+              lastD=Math.hypot(t[0].x-t[1].x,t[0].y-t[1].y);
+              lastCx=(t[0].x+t[1].x)/2; lastCy=(t[0].y+t[1].y)/2;
+            }
+            e.preventDefault();
+          });
+          fit.addEventListener('pointermove',function(e){
+            if(!(e.pointerId in pts)) return;
+            pts[e.pointerId]={x:e.clientX,y:e.clientY};
+            var t=list();
+            if(t.length===1){
+              tx+=e.clientX-lastX; ty+=e.clientY-lastY;
+              lastX=e.clientX; lastY=e.clientY;
+            } else if(t.length>=2){
+              var d=Math.hypot(t[0].x-t[1].x,t[0].y-t[1].y);
+              var cx=(t[0].x+t[1].x)/2, cy=(t[0].y+t[1].y)/2;
+              if(lastD>0){
+                var ns=Math.max(MIN,Math.min(MAX,sc*d/lastD));
+                var r=fit.getBoundingClientRect();
+                var ox=cx-r.left-tx, oy=cy-r.top-ty;
+                tx-=ox*(ns/sc-1); ty-=oy*(ns/sc-1); sc=ns;
+              }
+              tx+=cx-lastCx; ty+=cy-lastCy;
+              lastD=d; lastCx=cx; lastCy=cy;
+            }
+            apply(); e.preventDefault();
+          });
+          function end(e){
+            delete pts[e.pointerId]; var t=list();
+            if(t.length===1){ lastX=t[0].x; lastY=t[0].y; }
+            if(t.length<2) lastD=0;
+            if(!t.length) inner.classList.remove('dragging');
+          }
+          fit.addEventListener('pointerup',end);
+          fit.addEventListener('pointercancel',end);
+          fit.addEventListener('wheel',function(e){
+            e.preventDefault();
+            sc=Math.max(MIN,Math.min(MAX,sc*(e.deltaY>0 ? 0.9 : 1.1)));
+            apply();
+          },{passive:false});
+        }
+        var fits=document.querySelectorAll('.fit');
+        for(var i=0;i<fits.length;i++) setup(fits[i]);
+      })();
     """.trimIndent()
 
     private fun flowLegend(): String {
