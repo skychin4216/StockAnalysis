@@ -169,7 +169,8 @@ object PipelineFlowChart {
         presentFlow(context, "${useCaseId.uppercase()} 完整流程", chartHtml, textHtml, onOpenEditor)
     }
 
-    /** 把流程图/文字版 HTML 渲染进一个带「流程图/选股思路」双 Tab 的弹窗（单段与合并展示共用）。 */
+    /** 把流程图/文字版 HTML 渲染进一个全屏 Dialog（带「流程图/选股思路」双 Tab）。
+     *  2026-11-17 用户口径「工作台显示 pipeline 用全屏，目前屏幕太小」。 */
     private fun presentFlow(
         context: Context,
         title: String,
@@ -186,20 +187,16 @@ object PipelineFlowChart {
             settings.setDisplayZoomControls(false)
             settings.textZoom = 100           // 节点字号已在 CSS 内缩小，不再二次放大
             loadDataWithBaseURL(null, chartHtml, "text/html", "UTF-8", null)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                (context.resources.displayMetrics.heightPixels * 0.62f).toInt()
-            )
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)   // 全屏 Dialog：占满剩余高度
         }
         val textView = WebView(context).apply {
             setBackgroundColor(0xFF1A1D29.toInt())
             settings.javaScriptEnabled = true
             settings.textZoom = 110
             loadDataWithBaseURL(null, textHtml, "text/html", "UTF-8", null)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                (context.resources.displayMetrics.heightPixels * 0.72f).toInt()
-            )
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)   // 全屏 Dialog：占满剩余高度
         }
         textView.visibility = View.GONE
 
@@ -223,19 +220,43 @@ object PipelineFlowChart {
             orientation = LinearLayout.HORIZONTAL; setBackgroundColor(0xFF1A1D29.toInt())
             addView(tabChart); addView(tabText)
         }
+        // 全屏 Dialog 没有系统按钮区 → 把「关闭/打开编辑器」放进顶栏
+        val btnClose = TextView(context).apply {
+            text = "✕"; textSize = 16f; setTextColor(0xFFFFFFFF.toInt())
+            setPadding(14, 8, 14, 8); setBackgroundColor(0xFF5C3341.toInt())
+        }
+        val topRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(0xFF12151F.toInt())
+            addView(tabRow)
+            addView(TextView(context).apply {
+                text = "📊 $title"; textSize = 12f; setTextColor(0xFF7EB6FF.toInt())
+                setPadding(10, 8, 6, 8)
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            if (onOpenEditor != null) {
+                addView(TextView(context).apply {
+                    text = "编辑器"; textSize = 12f; setTextColor(0xFFE6EDF7.toInt())
+                    setPadding(12, 8, 12, 8); setBackgroundColor(0xFF33415C.toInt())
+                    setOnClickListener { onOpenEditor() }
+                })
+            }
+            addView(btnClose)
+        }
         val container = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(tabRow); addView(chartView); addView(textView)
+            setBackgroundColor(0xFF1A1D29.toInt())
+            addView(topRow, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(chartView, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(textView, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         }
 
-        val builder = AlertDialog.Builder(context)
-            .setTitle("📊 $title")
-            .setView(container)
-            .setNegativeButton("关闭", null)
-        if (onOpenEditor != null) {
-            builder.setPositiveButton("打开编辑器") { _, _ -> onOpenEditor() }
-        }
-        builder.show()
+        val dialog = android.app.Dialog(context, android.R.style.Theme_NoTitleBar_Fullscreen)
+        dialog.setContentView(container)
+        btnClose.setOnClickListener { dialog.dismiss() }
+        dialog.show()
     }
 
     /**
@@ -315,7 +336,7 @@ object PipelineFlowChart {
             "n-env" -> "环境"
             "n-pool" -> "股票池"
             "n-ai" -> "AI 过滤"
-            "n-order" -> "交易操作"
+            "n-order" -> ""   // 2026-11-17 用户口径：删除「交易操作」四字
             else -> "策略"
         }
     }
@@ -534,7 +555,7 @@ object PipelineFlowChart {
     private fun flowLegend(): String {
         val items = listOf(
             "n-data" to "数据", "n-env" to "环境", "n-pool" to "股票池",
-            "n-strat" to "策略", "n-ai" to "AI过滤", "n-order" to "交易操作"
+            "n-strat" to "策略", "n-ai" to "AI过滤"  // 2026-11-17：删除「交易操作」四字
         )
         val colors = mapOf(
             "n-data" to "#2D6A4F", "n-env" to "#1B4965", "n-pool" to "#6C4AB6",
@@ -604,7 +625,7 @@ object PipelineFlowChart {
             sb.append("<div class=\"note\">").append(escapeHtml(dag.description)).append("</div>")
         }
         sb.append(buildFlowStage(dag))
-        sb.append("<div class=\"note\">颜色分类：数据 / 环境 / 股票池 / 策略 / AI 过滤 / 交易操作；")
+        sb.append("<div class=\"note\">颜色分类：数据 / 环境 / 股票池 / 策略 / AI 过滤；")
             .append("曲线箭头为节点间真实数据依赖。</div>")
         sb.append("<script>").append(FLOW_FIT_JS).append("</script>")
         sb.append("</body></html>")
