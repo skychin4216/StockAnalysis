@@ -95,7 +95,8 @@ class DividendWatchFragment : Fragment() {
         "叠距高②", "叠高/低②"
     )
     private val widths = intArrayOf(
-        26, 56, 66, 46, 48, 48, 40, 42, 36, 60, 48, 156,
+        // 2026-11-17：做T提示列 156→96dp（原列过宽，中间大片留白）；其余保持表头与数据行对齐
+        26, 56, 66, 46, 48, 48, 40, 42, 36, 60, 48, 96,
         32, 28, 42, 36, 28, 38, 46, 62
     )
 
@@ -426,18 +427,18 @@ class DividendWatchFragment : Fragment() {
             )
             var table = QuantUiKit.table(requireContext(), p, cols, widths, tableHost)
             for (o in list) table.addView(addRow(o))
-            attachHeaderSort(table)
+            attachHeaderSort(table, cols)
         } else if (sortIdx >= 0) {
             // 排序模式：平铺单表，不打断分组
             val table = QuantUiKit.table(requireContext(), p, cols, widths, tableHost)
             for (o in list) table.addView(addRow(o))
-            attachHeaderSort(table)
+            attachHeaderSort(table, cols)
         } else {
             // 2026-11-11：默认已按综合分降序，高息线上下会交错；再按股息率分段会来回
             // 插分隔行 → 改为平铺单表。想看高息线分段可点「股息率」表头排序。
             val table = QuantUiKit.table(requireContext(), p, cols, widths, tableHost)
             for (o in list) table.addView(addRow(o))
-            attachHeaderSort(table)
+            attachHeaderSort(table, cols)
         }
 
         tableHost.addView(
@@ -456,10 +457,20 @@ class DividendWatchFragment : Fragment() {
     }
 
     /** 2026-11-09：表头点按排序。首点=降序，再点=升序，第三点=取消（恢复默认股息率排序）。 */
-    private fun attachHeaderSort(table: android.widget.TableLayout) {
+    private fun attachHeaderSort(table: android.widget.TableLayout, cols: List<String>) {
         val head = table.getChildAt(0) as? android.widget.TableRow ?: return
         for (i in 0 until head.childCount) {
             val cell = head.getChildAt(i)
+            // 2026-11-18：加升/降序方向箭头 —— 当前排序列显示 ↑(升序)/↓(降序)，其余列无箭头。
+            // 与雷达/ETF/因子页方向约定统一：↑=升序(小→大)，↓=降序(大→小)。
+            if (i < cols.size && cell is android.widget.TextView) {
+                val base = cols[i]
+                cell.text = base + when {
+                    sortIdx == i && sortAsc -> " ↑"
+                    sortIdx == i && !sortAsc -> " ↓"
+                    else -> ""
+                }
+            }
             cell.setOnClickListener {
                 if (sortIdx != i) { sortIdx = i; sortAsc = false }
                 else if (!sortAsc) sortAsc = true

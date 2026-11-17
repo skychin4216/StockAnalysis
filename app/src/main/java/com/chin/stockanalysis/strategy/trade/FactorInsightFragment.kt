@@ -61,9 +61,8 @@ class FactorInsightFragment : Fragment() {
     private var onlyMain: Boolean
         get() = QuantWorkbenchState.mainBoardOnly
         set(v) { QuantWorkbenchState.mainBoardOnly = v }
-    // 2026-11-15：低分优先——回溯证明 <0 超跌区前向反而偏强、可低吸，埋伏默认把低分放上面。
-    // true=低分区(<0)置顶三段(neg→zero→pos)；false=高分优先(pos→zero→neg)。
-    private var lowFirst: Boolean = true
+    // 2026-11-17：删「低分优先」控件，改为打分表头点升/降。true=升序(低分在前)，false=降序(高分在前)
+    private var uniScoreAsc: Boolean = true
 
     // 2026-11-08 用户定稿：控制条统一走 QuantUiKit.radarBar（六页共用，禁止各页手写）
     //   行1：持仓成分  仅主板●  pos120●  🔍  埋伏   ……   刷新
@@ -295,27 +294,7 @@ private data class FactorPack(
         inner.addView(fiBar.root, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ))
-        // 2026-11-15：低分(<0超跌)优先置顶——回溯证明其前向收益反而最强、可低吸。点此切「高分优先」。
-        val posToggle = TextView(ctx).apply {
-            textSize = 12f; gravity = Gravity.CENTER
-            setPadding(dp(10), dp(5), dp(10), dp(5)); isClickable = true
-            setTextColor(Color.WHITE)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor(if (lowFirst) "#2E7D32" else "#555555"))
-                cornerRadius = dp(8).toFloat()
-            }
-            setOnClickListener {
-                lowFirst = !lowFirst
-                text = if (lowFirst) "低分优先 ✓" else "高分优先"
-                (background as android.graphics.drawable.GradientDrawable)
-                    .setColor(Color.parseColor(if (lowFirst) "#2E7D32" else "#555555"))
-                uniCache?.let { renderUniverse(it) }
-            }
-        }
-        posToggle.text = if (lowFirst) "低分优先 ✓" else "高分优先"
-        inner.addView(posToggle, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
+        // 2026-11-17：删除「低分优先」控件——改为直接在「打分」表头点升序/降序（见 renderUniverse）
         updateTabs()
     }
 
@@ -756,6 +735,9 @@ private data class FactorPack(
         val zero = all.filter { it.score == 0 }
         val neg = (if (gateOn) sorted(all.filter { it.score < 0 }).reversed()
                    else all.filter { it.score < 0 }.sortedBy { it.score })
+        // 2026-11-17：打分表头升/降序 → 段顺序（升序=neg→zero→pos；降序=pos→zero→neg）
+        val sections = if (uniScoreAsc) listOf("弱势区·可低吸(<0)" to neg, "中性区(=0)" to zero, "强势区(>0)·不宜追高" to pos)
+                       else listOf("强势区(>0)·不宜追高" to pos, "中性区(=0)" to zero, "弱势区·可低吸(<0)" to neg)
         val scope = if (onlyMain) "仅主板 %d 只 ｜ 全池 %d 只" else "全池 %d 只"
         if (partial) {
             statusTv.text = "⏳ 扫描中… $scanned/$uniTotal 只 ｜ 有效 ${all.size} 只（表格会边扫边增长）"
@@ -772,7 +754,8 @@ private data class FactorPack(
                 (if (gHint.isNotBlank()) "\n$gHint" else "")
         }
 
-        val cols = listOf("名称", "代码", "收盘价", "动量20", "距60高", "振幅20", "打分", "结论")
+        val cols = listOf("名称", "代码", "收盘价", "动量20", "距60高", "振幅20",
+            "打分" + if (uniScoreAsc) "↑" else "↓", "结论")
         val widths = intArrayOf(74, 60, 54, 54, 54, 54, 40, 66)
         val aligns = intArrayOf(
             Gravity.START, Gravity.START, Gravity.END, Gravity.END,
@@ -802,6 +785,14 @@ private data class FactorPack(
             }
             val cap = 40
             val t = QuantUiKit.table(ctx, p, cols, widths, card)
+            // 2026-11-17：打分表头（索引6）点升序↓/降序↑ —— 切换全页段顺序（删了原低分优先控件）
+            (t.getChildAt(0) as? android.widget.TableRow)?.getChildAt(6)?.apply {
+                isClickable = true
+                setOnClickListener {
+                    uniScoreAsc = !uniScoreAsc
+                    uniCache?.let { renderUniverse(it) }
+                }
+            }
             for (r in list.take(cap)) {
                 val sv = r.score
                 val fr = QuantUiKit.row(
@@ -843,16 +834,13 @@ private data class FactorPack(
         }
 
         // 2026-11-15：低分优先（默认）——回溯证明 <0 超跌区前向反而偏强、可低吸，埋伏置顶先看它。
-        // neg 已按 score 升序（最负/最超跌在前）；高分优先档才是 pos→zero→neg。
-        if (lowFirst) {
-            section("⛔ 综合打分 <0 ｜ 超跌区（前向偏强·可低吸·优先看）", neg)
-            section("➖ 综合打分 =0 ｜ 中性区（观望）", zero)
-            section("✅ 综合打分 >0 ｜ 强势区（已涨前向偏弱·不宜追高）", pos)
-        } else {
-            section("✅ 综合打分 >0 ｜ 强势区（已涨前向偏弱·不宜追高）", pos)
-            section("➖ 综合打分 =0 ｜ 中性区（观望）", zero)
-            section("⛔ 综合打分 <0 ｜ 超跌区（前向偏强·可低吸）", neg)
-        }
+        // 2026-11-17：段顺序由打分升/降决定（打分表头点击切换 uniScoreAsc，见下方 header 点击）
+        val sectionTitles = mapOf(
+            "弱势区·可低吸(<0)" to "⛔ 综合打分 <0 ｜ 超跌区（前向偏强·可低吸）",
+            "中性区(=0)" to "➖ 综合打分 =0 ｜ 中性区（观望）",
+            "强势区(>0)·不宜追高" to "✅ 综合打分 >0 ｜ 强势区（已涨前向偏弱·不宜追高）"
+        )
+        for ((k, list) in sections) section(sectionTitles[k] ?: k, list)
 
         // 中间态不写台账/不跑成功率统计，否则会把半截名单记进台账、并且反复查库
         if (!partial) syncLedger(all)

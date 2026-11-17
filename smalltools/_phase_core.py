@@ -200,8 +200,11 @@ def gate_of(regime, kc_label, mode="stock", idx_chg5=0.0, resonance=None):
         "0", "off", "false", "no")
     if kc == "下":
         if _bear_rebound:
-            return True, 0.30, "超跌反弹", "科创50空头：不追趋势，只博超跌β反弹（弹了就跑）"
-        return False, 0.0, "空仓", "科创50 空头排列：个股一律不新开仓"
+            return True, 0.30, "超跌反弹", (
+                "科创50空头：科创板票只博超跌β反弹；上证主板/深证/创业非科创票"
+                "按大盘自身趋势正常选（不受科创50一票否决），弹了就跑")
+        return False, 0.0, "空仓", (
+            "科创50空头排列：仅禁科创板票新开仓；非科创票按大盘趋势正常选")
     if regime == "跌透":
         if _bear_rebound:
             return True, 0.30, "超跌反弹", "大盘跌透：超跌博反弹，小仓弹了就跑"
@@ -800,9 +803,14 @@ def phase_score(ctx, node, inputs):
                         _kc_label = _kc.get("label") or "平"
                         _p60 = prior.get("pos60Index")
                         _c20 = prior.get("chg20")
-                        if _ma_bear or (_kc_label == "下") or (_c20 is not None and _c20 < -3.0) or (_p60 is not None and _p60 <= 30.0):
+                        # 2026-11-18 用户口径：科创50空头只收紧**科创板票**，不得一刀切到上证主板/
+                        # 深证/创业非科创票。非科创票的方向完全由上证自身均线+位置+涨跌决定。
+                        _is_star = str(cid or "").startswith(("sh688", "sh689"))
+                        _kc_bear = _is_star and _kc_label == "下"
+                        _kc_bull = _is_star and _kc_label == "上"
+                        if _ma_bear or _kc_bear or (_c20 is not None and _c20 < -3.0) or (_p60 is not None and _p60 <= 30.0):
                             _adir = "BEARISH"
-                        elif (_kc_label == "上" and (_c20 is None or _c20 > 0)) or (_c20 is not None and _c20 > 3.0) or (_p60 is not None and _p60 >= 70.0):
+                        elif (_kc_bull and (_c20 is None or _c20 > 0)) or (_c20 is not None and _c20 > 3.0) or (_p60 is not None and _p60 >= 70.0):
                             _adir = "BULLISH"
                         else:
                             _adir = "OSCILLATION"

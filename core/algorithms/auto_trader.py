@@ -124,14 +124,36 @@ def build_orders(buy_list, price_map, capital: float = VIRTUAL_CAPITAL):
     return orders
 
 
-def apply_orders(orders, live: bool = False):
+def apply_orders(orders, live: bool = False, period: str = None):
     import _trade_gateway as tg
-    # 2026-11-11：--live 必须真正接 QMT 实盘通道（旧实现写死 paper，--live 形同虚设）
+    # 2026-11-18 统一实盘开关（券商API接入准备）：调用方 live=True 也必须先过
+    # _live_trade_switch 三闸（TRADE_LIVE + LIVE_TRADING + LIVE_STOCK），默认全关=模拟。
+    if live:
+        try:
+            from smalltools._live_trade_switch import should_live, source_tag
+            ok, why = should_live("stock", period=period)
+        except Exception:
+            try:
+                import _live_trade_switch as _lts
+                ok, why = _lts.should_live("stock", period=period)
+            except Exception as e:  # 开关模块缺失 → fail-closed
+                ok, why = False, "实盘开关模块不可用：%s" % e
+        if not ok:
+            print("[实盘闸] 拒绝真下单，回落模拟：%s" % why)
+            live = False
+    # 2026-11-11：--live 且三闸全开才接 QMT，否则 paper（默认）
     gw = tg.build("qmt" if live else "paper", dry_run=not live)
+    tag = ""
+    try:
+        import _live_trade_switch as _lts
+        tag = _lts.source_tag("stock", period=period, side="buy")
+    except Exception:
+        pass
     built = [tg.Order(symbol=o["symbol"], side="buy", qty=o["qty"],
-                      price=o["price"], order_type="limit", reason=o["reason"])
+                      price=o["price"], order_type="limit",
+                      reason=(("[%s] " % tag) if tag else "") + str(o.get("reason", "")))
              for o in orders]
-    res = gw.place(built, reason="auto_trader 自动买入")
+    res = gw.place(built, reason="auto_trader 自动买入" + (" [%s]" % tag if tag else ""))
     return gw, res
 
 

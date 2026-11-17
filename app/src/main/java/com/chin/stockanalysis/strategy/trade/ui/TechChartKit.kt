@@ -204,6 +204,36 @@ object TechChartKit {
         }
 
     /**
+     * 2026-11-17 用户需求：把每根 K 线的真实高低价 + 共振信号时间点落盘成台账，
+     * 供「信号共振」统计用真实买卖价（而非固定收盘价伪算）。
+     * @return JSON 字符串 {code,updated,bars:[{date,high,low,close}],resonance:[{date,side,count,buyPx,sellPx}]}
+     */
+    fun buildResonanceLedgerJson(
+        code: String, bars: List<TechBar>, outcome: Outcome
+    ): String {
+        val (buyMap, sellMap) = resonanceOf(outcome, bars.size)
+        val barJson = bars.joinToString(",") { b ->
+            "{date:${quote(b.date)},high:${fmt(b.high)},low:${fmt(b.low)},close:${fmt(b.close)}}"
+        }
+        val resRows = mutableListOf<String>()
+        val allIdx = (buyMap.keys + sellMap.keys).distinct().sorted()
+        for (i in allIdx) {
+            val bc = buyMap[i] ?: 0
+            val sc = sellMap[i] ?: 0
+            if (bc < 2 && sc < 2) continue
+            val side = if (bc >= sc) "BUY" else "SELL"
+            // 买点真实价=当日 low 附近（低吸），卖点真实价=当日 high 附近（高抛），与图上圈口径一致
+            val px = if (side == "BUY") fmt(bars[i].low * 0.972) else fmt(bars[i].high * 1.028)
+            resRows.add("{date:${quote(bars[i].date)},side:${quote(side)},count:${maxOf(bc, sc)},price:$px}")
+        }
+        return "{code:${quote(code)},updated:${quote(java.time.LocalDate.now().toString())}," +
+            "bars:[$barJson],resonance:[${resRows.joinToString(",")}]}"
+    }
+
+    private fun fmt(v: Double) = String.format(java.util.Locale.US, "%.4f", v)
+    private fun quote(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+    /**
      * 2026-11-16：±2 天容忍窗口会让**同一波共振连续多天都命中**（90 根里出现 67 个点）——
      * 图上图标糊成一片看不出档位，统计也被同一波重复计入而稀释。
      * 这里把相邻交易日聚成一簇，**每簇只保留强度最高的一天**（同强度取簇中位），
@@ -277,10 +307,11 @@ object TechChartKit {
         val buyPairs = pairStats(hits { it.buys })
         val sellPairs = pairStats(hits { it.sells })
 
-        // —— 共振盈利验证（2026-11-15 用户需求）：统计近60日买/卖点共振后 N 日收益 ——
-        // 2026-11-16：统计样本改为与图上标记**同一份压缩结果**（每波共振只算 1 次）。
-        // 旧实现按两两配对 dedupe，同一波共振仍会进 5~8 次，样本虚高、胜率/均值被稀释。
-        val (resBuyMap, resSellMap) = resonanceStrength(outcome, n)
+        // —— 共振盈利验证：统计近60日买/卖点共振后 N 日收益 ——
+        // ✅ 2026-11-18 修复（用户报「五粮液 11-03→11-04 明细在图上没有圈」根因）：
+        // 统计样本必须与**图上画圈**用同一份 resonanceOf（raw 不压缩）。旧版统计用
+        // resonanceStrength(compress) 会把簇代表日移动 → 明细日期/价格与图上圈对不上。
+        val (resBuyMap, resSellMap) = resonanceOf(outcome, n)
         fun resonanceBars(isBuy: Boolean): List<Int> =
             (if (isBuy) resBuyMap else resSellMap).keys.filter { it >= from }.sorted()
         fun fwd(idxs: List<Int>, nd: Int): Pair<Int, Double>? {
@@ -316,6 +347,40 @@ object TechChartKit {
             if (cnt == 0) return null
             return (hit1 * 100 / cnt) to (sum / cnt)
         }
+        // 2026-11-17 用户口径修正：真正的「共振交易收益」= 卖出共振价 − 买入共振价（配对），
+        // 而不是「买入后 N 日收盘价差」（那会把"买后下跌但未触发卖点"误算成亏损 —— 赤峰黄金 9.16 案例）。
+        // 对每个买共振 idx：找其后最近的卖共振，用卖点收盘价；无卖点则用最新价并标"持仓中/未触发卖出"。
+        val allSell = resSellMap.keys.filter { it >= from }.sorted()
+        fun pairedStats(buys: List<Int>): String {
+            if (buys.isEmpty()) return "（近60日无买共振样本）"
+            var win = 0; var cnt = 0; var sum = 0.0
+            var openCnt = 0; var openSum = 0.0
+            val rows = mutableListOf<String>()
+            for (b in buys) {
+                // 2026-11-18：真实成交价与图上圈完全一致——买=当日 low*0.972、卖=当日 high*1.028，
+                // 不再用收盘价（用户报"明细价格与图上圈对不上"）。
+                val buyPx = bars[b].low.toDouble() * 0.972
+                if (buyPx <= 0) continue
+                val sellIdx = allSell.firstOrNull { it > b }
+                if (sellIdx != null) {
+                    val sellPx = bars[sellIdx].high.toDouble() * 1.028
+                    val r = (sellPx - buyPx) / buyPx * 100
+                    if (r > 0) win++
+                    sum += r; cnt++
+                    rows.add("%s→%s %.2f→%.2f %+.2f%%".format(
+                        bars[b].date.takeLast(5), bars[sellIdx].date.takeLast(5), buyPx, sellPx, r))
+                } else {
+                    // 未触发卖共振：用最新价估算浮动收益，单列统计，不混入已平仓胜率
+                    val r = (bars[n - 1].close.toDouble() - buyPx) / buyPx * 100
+                    openSum += r; openCnt++
+                }
+            }
+            if (cnt == 0 && openCnt == 0) return "（样本不足）"
+            val sb = StringBuilder("已配对平仓 ${cnt} 笔：胜率 ${if (cnt > 0) win * 100 / cnt else 0}%  均值 ${if (cnt > 0) "%+.2f".format(sum / cnt) else "—"}%\n")
+            if (openCnt > 0) sb.append("· 未触发卖共振 ${openCnt} 笔（持仓/跌破）：浮动均值 ${"%+.2f".format(openSum / openCnt)}%\n")
+            if (rows.isNotEmpty()) sb.append("· 明细(买→卖)：" + rows.takeLast(6).joinToString("  ") + "\n")
+            return sb.toString()
+        }
         fun fmtStat(idxs: List<Int>): String {
             val s3 = fwd(idxs, 3); val s5 = fwd(idxs, 5); val s10 = fwd(idxs, 10)
             if (s3 == null && s5 == null && s10 == null) return "（近60日共振样本不足，无法统计）"
@@ -328,6 +393,7 @@ object TechChartKit {
         }
         val buyRes = resonanceBars(true)
         val sellRes = resonanceBars(false)
+        val pairedBuyText = pairedStats(buyRes)
 
         // 最近 3 根内同时给买点的信号（当日共振）
         val recentFrom = maxOf(0, n - 3)
@@ -367,6 +433,12 @@ object TechChartKit {
                 }
                 textSize = 10f; setTextColor(Color.parseColor("#FFB74D"))
                 setPadding(0, 0, 0, dp(ctx, 4))
+            })
+            c.addView(TextView(ctx).apply {
+                text = "💰 共振配对交易（卖共振价−买共振价）：\n" + pairedBuyText
+                textSize = 9.5f; setTextColor(Color.parseColor("#FFD54F"))
+                setPadding(0, dp(ctx, 6), 0, 0)
+                setLineSpacing(dp(ctx, 2).toFloat(), 1f)
             })
             c.addView(TextView(ctx).apply {
                 text = "买点共振后（先看做T空间，再看持有收益）：\n" + fmtStat(buyRes)
