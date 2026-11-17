@@ -473,6 +473,10 @@ def build_prior(cache, max_boards=40, max_stocks=40, pool_codes=None, stake=None
     kc = _snaps(cache, "sh000688")
     kc_st = trend3(kc) if kc else {"label": "平", "chg20": 0.0, "pos60": 50.0,
                                    "ma20": None, "ma60": None, "note": "科创50 数据缺失"}
+    # 2026-11-18 用户口径：创业板票(sz300/sz301)方向看创业板指(sz399006)，不看科创50
+    cyb = _snaps(cache, "sz399006")
+    cyb_st = trend3(cyb) if cyb else {"label": "平", "chg20": 0.0, "pos60": 50.0,
+                                      "ma20": None, "ma60": None, "note": "创业板指 数据缺失"}
     reso = index_resonance(cache)
     allow, cap_scale, level, g_reason = gate_of(
         label, kc_st.get("label"), mode=gate_mode,
@@ -491,6 +495,7 @@ def build_prior(cache, max_boards=40, max_stocks=40, pool_codes=None, stake=None
         "chg5": st.get("chg5"),
         "chg20": st.get("chg20"),
         "kc": kc_st,
+        "cyb": cyb_st,
         "resonance": reso,
         "gate": {"allow": bool(allow), "mode": str(gate_mode or "stock"),
                  "level": level, "capScale": cap_scale, "reason": g_reason},
@@ -803,11 +808,20 @@ def phase_score(ctx, node, inputs):
                         _kc_label = _kc.get("label") or "平"
                         _p60 = prior.get("pos60Index")
                         _c20 = prior.get("chg20")
-                        # 2026-11-18 用户口径：科创50空头只收紧**科创板票**，不得一刀切到上证主板/
-                        # 深证/创业非科创票。非科创票的方向完全由上证自身均线+位置+涨跌决定。
-                        _is_star = str(cid or "").startswith(("sh688", "sh689"))
-                        _kc_bear = _is_star and _kc_label == "下"
-                        _kc_bull = _is_star and _kc_label == "上"
+                        # 2026-11-18 用户口径：按板块选对应指数——
+                        #   科创板(sh688/689)→科创50；创业板(sz300/301)→创业板指(sz399006)；其余→上证自身。
+                        #   不得用科创50一刀切到主板/创业板票。
+                        _code = str(cid or "")
+                        _is_star = _code.startswith(("sh688", "sh689"))
+                        _is_chinext = _code.startswith(("sz300", "sz301"))
+                        if _is_star:
+                            _board_label = _kc_label
+                        elif _is_chinext:
+                            _board_label = ((prior.get("cyb") or {}).get("label") or "平")
+                        else:
+                            _board_label = "平"   # 主板只看上证均线（_ma_bear/_c20/_p60）
+                        _kc_bear = _board_label == "下"
+                        _kc_bull = _board_label == "上"
                         if _ma_bear or _kc_bear or (_c20 is not None and _c20 < -3.0) or (_p60 is not None and _p60 <= 30.0):
                             _adir = "BEARISH"
                         elif (_kc_bull and (_c20 is None or _c20 > 0)) or (_c20 is not None and _c20 > 3.0) or (_p60 is not None and _p60 >= 70.0):
@@ -839,7 +853,12 @@ def phase_score(ctx, node, inputs):
             # 熊市深跌超跌豁免（2026-11-03）：科创50空头/大盘跌透时，5日跌≥8%且pos60≤20
             # 的票即使不过六项严选也给保底分，让「超跌博β反弹」能进候选（否则熊市0开仓）。
             _bear_oversold = False
-            if _bear_bias and (_rg == "跌透" or _kc_lbl == "下"):
+            # 2026-11-18：熊市超跌豁免的板块指数也按票选（创业→cyb，科创→kc，主板→跌透rg）
+            _cc = str(cid or "")
+            _board_bear = ((_kc_lbl == "下") if _cc.startswith(("sh688", "sh689"))
+                           else (((prior.get("cyb") or {}).get("label") == "下")
+                                 if _cc.startswith(("sz300", "sz301")) else False))
+            if _bear_bias and (_rg == "跌透" or _board_bear):
                 if -m5 >= 8.0 and pos <= 20.0:
                     _bear_oversold = True
             if period in ("mid", "long") and cid in _def_set and not an_passed:
@@ -953,7 +972,8 @@ def phase_score(ctx, node, inputs):
         #   实测 708 票/43.9 万样本：5日跌≥8% 且 pos60≤20 → 峰值口径 94.2%、收盘5日
         #   +3.44%/胜 58.5%；熊市追动量（20日仍涨）20 日 −7.6%/胜 16.7% 是唯一该避开的。
         #   故熊市给深跌超跌票加分、给「仍在高位上涨」的票减分，把候选拉到超跌侧。
-        if _bear_bias and (_rg == "跌透" or _kc_lbl == "下"):
+        # 2026-11-18：熊市 bias 也按板块指数（复用上方 _board_bear，不再用科创50一刀切）
+        if _bear_bias and (_rg == "跌透" or _board_bear):
             _drop5 = -(_chg(cl, 5) or 0.0)          # 5 日跌幅（正=跌）
             _c20 = _chg(cl, 20) or 0.0
             if _drop5 >= 8.0 and pos <= 20.0:

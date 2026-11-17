@@ -1262,6 +1262,15 @@ class StockDetailFragment : Fragment() {
                 val title = "指标信号（K线 + 7 信号副图）· 📅 数据截至 $asOf · ↓ 图在下方"
                 val bars = com.chin.stockanalysis.strategy.trade.ui.TechChartKit.barsOf(resSnaps)
                 val outcome = TechSignalEngine.evaluate(bars, TechSignalEngine.Sig.values().toSet(), null)
+                // 2026-11-17：把每根柱真实高低价 + 共振信号时间点落盘台账（供统计用真实买卖价）
+                if (outcome != null) {
+                    try {
+                        val dir = java.io.File(requireContext().filesDir, "resonance_ledger").apply { mkdirs() }
+                        val json = com.chin.stockanalysis.strategy.trade.ui.TechChartKit
+                            .buildResonanceLedgerJson(stockCode, bars, outcome)
+                        java.io.File(dir, "${stockCode.replace(Regex("[^A-Za-z0-9]"), "_")}.json").writeText(json)
+                    } catch (_: Exception) { /* 台账落盘失败不影响展示 */ }
+                }
                 val inner = if (outcome == null) {
                     LinearLayout(requireContext()).apply {
                         orientation = LinearLayout.VERTICAL
@@ -1273,7 +1282,7 @@ class StockDetailFragment : Fragment() {
                         })
                     }
                 } else {
-                    TechChartKit.renderSignalCharts(requireContext(), bars, outcome, benchLine)
+                    TechChartKit.renderSignalCharts(requireContext(), bars, outcome, benchLine, stockCode)
                 }
                 paneWrap(title, inner)
             }

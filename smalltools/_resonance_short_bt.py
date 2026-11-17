@@ -4,11 +4,11 @@
 用户口径：
 1. 候选票**必须从股池页签获取**：龙头/行业/概念（data/hot_stock_pool.json + candidate_universe.json.leaders）
    和备选池（data/_watchlist.json + APK 云镜像 user_watchlist）。不是全池乱扫。
-2. 趋势优先：买入票必须有支撑/整体向上。回测对比不同均线档位作必要条件：
-   none / MA5 / MA10 / MA20 / MA30 / MA60（站上均线 + 均线走平向上），
-   验证用户直觉「5日线要求太高、对下跌趋势选股不友好」。
-3. 只用共振信号买卖：买共振≥3 买入（T+1 开盘，避未来函数），
-   卖共振≥3 卖出（当日收盘）；无卖共振则最多持有 max_hold 日强制平仓。
+2. 趋势优先：回测对比 none / MA10 / MA20 / MA30 / MA60（已按用户口径去掉 MA5——
+   要求太高、对下跌趋势选股不友好）。
+3. 只用共振信号买卖（2026-11-18 可执行算法 _resonance_trade）：
+   买共振≥3 → T+1 开盘买入（涨停买不到则跳过）；卖共振≥3 → 次日开盘卖（站MA20可延后1日）；
+   无卖共振则最多持有 max_hold 日强制平仓。全部无未来函数。
 4. 逐信号入账（同日多票各算一笔），统计胜率/均值/盈亏比/累计净值，落盘 data/_stats/resonance_short_bt.json。
 
 用法：
@@ -33,6 +33,7 @@ for p in (HERE, ROOT):
 from _kline_store import load_store                    # noqa: E402
 from _watch_resonance_buy import _signal_points        # noqa: E402
 import _trend_gate                                     # noqa: E402
+import _resonance_trade as _rt                         # noqa: E402  2026-11-18 可执行交易算法
 
 STATS_DIR = os.path.join(ROOT, "data", "_stats")
 OUT = os.path.join(STATS_DIR, "resonance_short_bt.json")
@@ -111,7 +112,8 @@ def ma_ok(snaps, upto, period):
 def run(store, codes, start, max_hold, min_strong):
     """按锚点（每隔 20 交易日）回测；每锚点对每票：买共振→T+1开盘买→卖共振/到期卖。"""
     results = {}
-    modes = [("none", 0), ("MA5", 5), ("MA10", 10), ("MA20", 20), ("MA30", 30), ("MA60", 60)]
+    # 2026-11-18：按用户口径去掉 MA5（要求太高、对下跌趋势选股不友好），保留 MA10/20/30/60
+    modes = [("none", 0), ("MA10", 10), ("MA20", 20), ("MA30", 30), ("MA60", 60)]
     for mode, period in modes:
         trades = []
         for code, src in sorted(codes.items()):
@@ -143,18 +145,19 @@ def run(store, codes, start, max_hold, min_strong):
                 if not ma_ok(full, i, period):
                     i += 1
                     continue
-                # T+1 开盘买入（避未来函数）
-                if i + 1 >= n:
-                    break
-                entry = float(full[i + 1]["open"])
-                if entry <= 0:
+                # 2026-11-18 用统一算法：T+1开盘买 + 涨停买不到过滤（可执行、无未来函数）
+                ok, entry, reason_entry = _rt.plan_entry(full, i, code)
+                if not ok or entry <= 0:
                     i += 1
                     continue
                 exit_i = next((j for j in sell_idx if i < j <= i + max_hold), None)
                 if exit_i is not None:
-                    exit_px = float(full[exit_i]["close"])
-                    exit_d = full[exit_i]["date"]
-                    reason = "卖共振"
+                    exit_px, reason, real_exit = _rt.plan_exit(full, i, exit_i, code, use_trailing=True)
+                    if not exit_px:
+                        i += 1
+                        continue
+                    exit_i = real_exit if real_exit is not None else exit_i + 1
+                    exit_d = full[min(exit_i, n - 1)]["date"]
                 else:
                     exit_i = min(i + max_hold, n - 1)
                     exit_px = float(full[exit_i]["close"])
@@ -232,7 +235,7 @@ def main():
                      for k, v in res.items() if v.get("n", 0) >= 5), key=lambda x: -x[1])
     if ranked:
         best = ranked[0]
-        out["conclusion"] = "最优均线档=%s（稳健均收益 %+.2f%%，n=%d）；5日线%s" % (
+        out["conclusion"] = "最优均线档=%s（稳健均收益 %+.2f%%，n=%d）；%s" % (
             best[0], best[1], best[2],
             "优于无均线档" if best[1] > res.get("none", {}).get("avg_ret_clipped", 0) else "不如无均线档")
     try:
@@ -243,7 +246,7 @@ def main():
         print("落盘失败:", e)
     print("=" * 60)
     print("%-8s %6s %8s %9s %8s %9s" % ("档位", "笔数", "胜率%", "均收益%", "盈亏比", "稳健均%"))
-    for mode, _ in [("none", 0), ("MA5", 5), ("MA10", 10), ("MA20", 20), ("MA30", 30), ("MA60", 60)]:
+    for mode, _ in [("none", 0), ("MA10", 10), ("MA20", 20), ("MA30", 30), ("MA60", 60)]:
         v = res.get(mode, {})
         if not v.get("n"):
             print("%-8s %6d" % (mode, 0))

@@ -119,7 +119,8 @@ private fun buildCheckPipeline(period: String, marketTrend: String?): StockCheck
 private suspend fun resolveAnalyzeDirection(
     context: PipelineContext,
     period: String,
-    prior: JSONObject
+    prior: JSONObject,
+    code: String = ""
 ): String {
     if (period != "mid" && period != "long") return "OSCILLATION"
     val regime = prior.optString("regime", "")
@@ -129,7 +130,7 @@ private suspend fun resolveAnalyzeDirection(
         else -> null
     }
     if (dir0 != null) return dir0
-    // 中线细分：上证 MA5<10<20 空头排列 + 科创50 标签 + 大盘 20 日涨跌 + 60 日位置
+    // 中线细分：上证 MA5<10<20 空头排列 + 板块指数标签 + 大盘 20 日涨跌 + 60 日位置
     var maBear = false
     val bench = readBars(context, "sh000001", 40)
     if (bench.size >= 20) {
@@ -139,12 +140,20 @@ private suspend fun resolveAnalyzeDirection(
         val m20 = bcl.takeLast(20).average()
         maBear = m5 < m10 && m10 < m20
     }
-    val kcLabel = prior.optJSONObject("kc")?.optString("label", "") ?: "平"
+    // 2026-11-18：按板块选指数（镜像 PC _phase_core）：
+    // 科创板(sh688/689)→科创50；创业板(sz300/301)→创业板指(sz399006)；主板→平(只看上证均线)
+    val boardLabel = when {
+        code.startsWith("sh688") || code.startsWith("sh689") ->
+            prior.optJSONObject("kc")?.optString("label", "平") ?: "平"
+        code.startsWith("sz300") || code.startsWith("sz301") ->
+            prior.optJSONObject("cyb")?.optString("label", "平") ?: "平"
+        else -> "平"
+    }
     val p60 = prior.optDouble("pos60Index", 50.0)
     val c20 = prior.optDouble("chg20", 0.0)
     return when {
-        maBear || kcLabel == "下" || c20 < -3.0 || p60 <= 30.0 -> "BEARISH"
-        (kcLabel == "上" && c20 > 0.0) || c20 > 3.0 || p60 >= 70.0 -> "BULLISH"
+        maBear || boardLabel == "下" || c20 < -3.0 || p60 <= 30.0 -> "BEARISH"
+        (boardLabel == "上" && c20 > 0.0) || c20 > 3.0 || p60 >= 70.0 -> "BULLISH"
         else -> "OSCILLATION"
     }
 }
@@ -350,6 +359,9 @@ class PhasePriorNode(
         // 三指数(深成/创业)共振：与 PC `_market_env.index_resonance` 对齐
         val szBars = readBars(context, "sz399001", BENCH_BARS)
         val cyBars = readBars(context, "sz399006", BENCH_BARS)
+        // 2026-11-18：创业板指趋势（创业板票 sz300/301 方向看它，不看科创50）
+        val cyb = if (cyBars.isNotEmpty()) PhaseAlgo.trend3(cyBars)
+        else PhaseAlgo.Trend("平", 0.0, 50.0, null, null, "创业板指 数据缺失，按平处理")
         val reso = PhaseAlgo.indexResonance(bench, szBars, cyBars)
         val gateMode = context.config.gateMode.ifBlank { "stock" }
         val gate = PhaseAlgo.gateOf(st.label, kc.label, gateMode, st.chg5, reso)
@@ -382,6 +394,11 @@ class PhasePriorNode(
                 .put("chg20", kc.chg20)
                 .put("pos60", kc.pos60)
                 .put("note", kc.note))
+            .put("cyb", JSONObject()
+                .put("label", cyb.label)
+                .put("chg20", cyb.chg20)
+                .put("pos60", cyb.pos60)
+                .put("note", cyb.note))
             .put("gate", JSONObject()
                 .put("allow", gate.allow)
                 .put("mode", gate.mode)
@@ -608,8 +625,23 @@ class PhaseScoreNode(
 
         // 2026-11-06 P0: 与 PC _phase_core.phase_score 对齐，C1/C2 基础分改走三态六项严选。
         // 此前 useAnalyze 参数已声明但从未接线，两端四相打分口径不一致。
-        val analyzeDir = if (useAnalyze) resolveAnalyzeDirection(context, period, prior) else "OSCILLATION"
-        val checkPipe = if (useAnalyze) runCatching { buildCheckPipeline(period, analyzeDir) }.getOrNull() else null
+        // 2026-11-18：方向按票选（科创→kc / 创业→cyb / 主板→上证），故预建 3 个方向的 pipeline，
+        // 循环内按票 code 选对应方向（避免每票重建）。不使用 analyze 时全部走 OSCILLATION。
+        // 2026-11-18 性能优化：方向判定预计算成 3 档（科创/创业/主板），循环内纯查表，
+        // 避免 mid/long+中线 时每票重复 readBars("sh000001")（2000票=2000次DB查询）。
+        val dirByBoard = if (useAnalyze && (period == "mid" || period == "long")) {
+            mapOf(
+                "kc" to resolveAnalyzeDirection(context, period, prior, "sh688000"),
+                "cyb" to resolveAnalyzeDirection(context, period, prior, "sz300000"),
+                "main" to resolveAnalyzeDirection(context, period, prior, "")
+            )
+        } else if (useAnalyze) {
+            mapOf("kc" to "OSCILLATION", "cyb" to "OSCILLATION", "main" to "OSCILLATION")
+        } else emptyMap()
+        val dirSet = dirByBoard.values.toSet().ifEmpty { setOf("OSCILLATION") }
+        val pipeMap = if (useAnalyze) dirSet.associateWith { d ->
+            runCatching { buildCheckPipeline(period, d) }.getOrNull()
+        } else emptyMap()
         @Suppress("UNCHECKED_CAST")
         val defensiveCodes: Set<String> = runCatching {
             context.stageOutputs["defensive_codes"] as? Set<String> ?: emptySet()
@@ -646,6 +678,15 @@ class PhaseScoreNode(
             var s = 50.0
             var usedAnalyze = false
             var analyzeKeep = true
+            val checkPipe = if (useAnalyze) {
+                // 纯查表：按板块取预计算的方向（不重复读指数日线）
+                val board = when {
+                    code.startsWith("sh688") || code.startsWith("sh689") -> "kc"
+                    code.startsWith("sz300") || code.startsWith("sz301") -> "cyb"
+                    else -> "main"
+                }
+                pipeMap[dirByBoard[board]] ?: pipeMap["OSCILLATION"]
+            } else null
             if (checkPipe != null) {
                 try {
                     val bare = code.takeLast(6)
@@ -654,9 +695,16 @@ class PhaseScoreNode(
                         val r = checkPipe.analyzeSnaps(snaps, null)
                         val isMidLong = period == "mid" || period == "long"
                         val sAn = if (isMidLong) r.passCount * 6.0 else 0.0
+                        // 2026-11-18：熊市超跌豁免的板块指数按票选（创业→cyb / 科创→kc）
+                        val boardBear = when {
+                            code.startsWith("sh688") || code.startsWith("sh689") ->
+                                (prior.optJSONObject("kc")?.optString("label", "") ?: "") == "下"
+                            code.startsWith("sz300") || code.startsWith("sz301") ->
+                                (prior.optJSONObject("cyb")?.optString("label", "") ?: "") == "下"
+                            else -> false
+                        }
                         val bearOversold =
-                            (prior.optString("regime", "") == "跌透" ||
-                                (prior.optJSONObject("kc")?.optString("label", "") ?: "") == "下") &&
+                            (prior.optString("regime", "") == "跌透" || boardBear) &&
                                 (-m5 >= 8.0) && (pos <= 20.0)
                         usedAnalyze = true
                         when {
@@ -739,8 +787,15 @@ class PhaseScoreNode(
             //   数据 `_bear_rebound_bt`/`_bear_sector_bt`：深跌(5日跌≥8%且pos60≤20) 峰值94.2%/收盘+3.44%；
             //   熊市追动量(20日仍涨) 20日 -7.6%/胜16.7% 是唯一该避开的。
             val _rg = prior.optString("regime", "")
-            val _kcLbl = prior.optJSONObject("kc")?.optString("label", "") ?: ""
-            if (_rg == "跌透" || _kcLbl == "下") {
+            // 2026-11-18：熊市 bias 按板块指数（科创→kc / 创业→cyb / 主板→仅大盘跌透）
+            val boardBearBias = when {
+                code.startsWith("sh688") || code.startsWith("sh689") ->
+                    (prior.optJSONObject("kc")?.optString("label", "") ?: "") == "下"
+                code.startsWith("sz300") || code.startsWith("sz301") ->
+                    (prior.optJSONObject("cyb")?.optString("label", "") ?: "") == "下"
+                else -> false
+            }
+            if (_rg == "跌透" || boardBearBias) {
                 val drop5 = -m5                     // 5 日跌幅（正=跌）
                 if (drop5 >= 8.0 && pos <= 20.0) s += 16.0
                 else if (drop5 >= 5.0) s += 6.0
