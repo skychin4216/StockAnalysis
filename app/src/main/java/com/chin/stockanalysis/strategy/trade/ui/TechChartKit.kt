@@ -457,6 +457,15 @@ object TechChartKit {
                         setPadding(0, dp(ctx, 6), 0, 0)
                         setLineSpacing(dp(ctx, 2).toFloat(), 1f)
                     })
+                    // 2026-11-18：动态挂单建议——趋势向下挂低吸档等尾盘，趋势向上挂中档怕踏空
+                    val op = ResonanceTradeAlgo.dynamicOrder(bars, resBuyMap[lastBuy] ?: 3, 0.0)
+                    if (op.price > 0) {
+                        c.addView(TextView(ctx).apply {
+                            text = "📌 挂单策略（${op.action}）：${op.reason}"
+                            textSize = 9f; setTextColor(Color.parseColor("#FFCC80"))
+                            setPadding(0, dp(ctx, 2), 0, 0)
+                        })
+                    }
                 }
             }
             if (effWarning.isNotBlank()) {

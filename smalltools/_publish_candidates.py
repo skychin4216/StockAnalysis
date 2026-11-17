@@ -6268,6 +6268,34 @@ def _do_round(slot, dry, use_ctx, log):
         _t_unwind_round(log, dry=dry, tag="%s第%d轮" % (label, n_next))
     except Exception as e:  # noqa: BLE001
         log("做T/解套随轮推送异常（不阻塞）：" + str(e))
+    # 2026-11-16：每轮顺带产出「强共振埋伏」JSON（近1-3日强共振买且信号日没涨），
+    # 与 APK 股池/雷达埋伏页同算法（_resonance_ambush → _t_resonance）。失败不阻塞主推送。
+    try:
+        import _resonance_ambush as _RA
+        _rr = _RA.scan_and_save(quiet=True)
+        if _rr:
+            log("🔥 共振埋伏：命中 %d 只 / %d 个交易日 → data/_resonance_ambush.json"
+                % (_rr.get("hit_count", 0), len(_rr.get("groups", []))))
+    except Exception as e:  # noqa: BLE001
+        log("共振埋伏扫描异常（不阻塞）：%s" % e)
+    # 2026-11-18：共振动态挂单→真实下单（用户要求把动态挂单思路应用到实盘）。
+    # 安全：只有 LIVE_TRADING=1 + LIVE_RESONANCE=1 + TRADE_LIVE=1 三闸全开才下的真单；
+    # 默认（含 dry）只走 paper 网关记台账，绝不误下单。卖共振检查同理，卖信号出现前不卖。
+    try:
+        import _resonance_executor as _RE
+        _sells = _RE.sell_candidates(_RE.load_store())
+        if _sells:
+            log("🛑 共振卖信号 %d 只（卖共振前不卖）：%s"
+                % (len(_sells), ",".join(s["code"] for s in _sells[:5])))
+        _ok, _why = _RE.live_allowed()
+        if _ok and not dry:
+            _res = _RE.place_buys(_RE.candidates(_RE.load_store(), max_items=3), do_order=True)
+            log("🔥 共振实盘下单：ok=%d rejected=%d" % (
+                len(_res.get("ok") or []), len(_res.get("rejected") or [])))
+        else:
+            log("共振挂单：模拟/未开实盘闸（%s）" % _why)
+    except Exception as e:  # noqa: BLE001
+        log("共振下单hook异常（不阻塞）：%s" % e)
 
 
 def _push_eod_summary(dry, use_ctx, log):

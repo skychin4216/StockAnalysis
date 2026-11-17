@@ -1230,3 +1230,10 @@ APK 镜像 = strategy/topology/nodes/ResonanceGateNode.kt + NodeRegistry 注册�
 对比 screen（闸在 n_d5gate->n_lc_boost）vs order（闸只作用于最终订单）两位置，
 按牛市/熊市/震荡分桶。用法 python smalltools/_resonance_pipeline_bt.py --count 40；
 输出 data/_stats/resonance_pipeline_bt.json。
+
+### _resonance_range.py / _resonance_order.py / _resonance_executor.py  共振动态挂单→真实下单（2026-11-18）
+用户口径：卖共振前不卖；买价按实时趋势两手准备（向下挂低吸档、向上挂中档、尾盘上调抢成交）。
+- _resonance_range.py：低吸区间预测（复用做T振幅中位+up_share，上界锁MA10/MA20更低者下方，绝不追高）。用法 python smalltools/_resonance_range.py sh600188 [--idx 62] [--strength 4]。
+- _resonance_order.py：动态挂单决策（实时价≤下沿 BUY_NOW / 趋势向下 ORDER_LOW / 向上 ORDER_MID / 尾盘≥14:30 ORDER_TAIL）。用法 python smalltools/_resonance_order.py sh600188 [--price 17.5] [--hm 10:30]。
+- _resonance_executor.py：真实下单执行器（候选有效性过滤→动态挂单→_live_trade_switch三闸→_trade_gateway qmt/paper；卖共振→次日开盘卖）。用法 --check（只看候选）/ --dry（paper记账）/ 默认走闸；--sell（卖信号）。台账 data/_resonance_orders.jsonl。已挂 publish 守护每轮（默认 paper，三闸全开才真单）。
+- 全池实证 data/_stats/resonance_order_bt.json：动态挂单胜率54.2%/+1.71%（vs 收盘买39.4%/+0.50%），有效性过滤后+1.85%；成交率30%。口径对比 data/_stats/resonance_pnl_method.json。

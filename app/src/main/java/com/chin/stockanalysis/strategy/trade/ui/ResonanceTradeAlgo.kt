@@ -17,6 +17,27 @@ object ResonanceTradeAlgo {
     data class Entry(val ok: Boolean, val price: Double, val reason: String)
     data class Exit(val price: Double, val reason: String, val exitIdx: Int)
     data class BuyRange(val low: Double, val high: Double, val tiers: List<Double>, val note: String)
+    data class OrderPlan(val action: String, val price: Double, val trend: String, val reason: String)
+
+    /** 2026-11-18 动态挂单（镜像 PC _resonance_order.dynamic_order）：
+     *  实时价≤下沿→BUY_NOW；趋势向下→ORDER_LOW(等尾盘更低)；趋势向上→ORDER_MID(怕踏空)。 */
+    fun dynamicOrder(bars: List<TechBar>, strength: Int, livePrice: Double): OrderPlan {
+        val r = buyRange(bars, bars.size - 1, strength)
+        if (r.high <= 0) return OrderPlan("SKIP", 0.0, "未知", r.note)
+        val cl = bars.map { it.close.toDouble() }
+        val ma10 = if (cl.size >= 10) cl.takeLast(10).average() else 0.0
+        val ma10p = if (cl.size >= 13) cl.subList(cl.size - 13, cl.size - 3).average() else ma10
+        val trend = if (ma10 < ma10p * 0.999 || cl.last() < ma10 * 0.995) "向下"
+                    else if (ma10 > ma10p * 1.001 && cl.last() >= ma10) "向上" else "平"
+        if (livePrice > 0 && livePrice <= r.low)
+            return OrderPlan("BUY_NOW", livePrice, trend,
+                "实时价${"%.2f".format(livePrice)}≤低吸下沿${"%.2f".format(r.low)}：直接买")
+        if (trend == "向下")
+            return OrderPlan("ORDER_LOW", r.tiers[0], trend,
+                "趋势向下：挂低吸档${"%.2f".format(r.tiers[0])}，等更低/尾盘")
+        return OrderPlan("ORDER_MID", r.tiers[1], trend,
+            "趋势$trend：挂中档${"%.2f".format(r.tiers[1])}，怕踏空")
+    }
 
     /** 次日低吸区间（镜像 PC _resonance_range.predict_resonance_range，用户口径：锁在均线以下）。
      *  只用 idx 及之前数据，无未来函数。 */
