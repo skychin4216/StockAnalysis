@@ -21,6 +21,9 @@ import com.github.mikephil.charting.charts.CombinedChart
 import com.chin.stockanalysis.ui.SafeCombinedChart
 import com.github.mikephil.charting.charts.LineChart
 import com.github.mikephil.charting.components.LimitLine
+import com.github.mikephil.charting.components.MarkerView
+import com.github.mikephil.charting.highlight.Highlight
+import com.github.mikephil.charting.utils.MPPointF
 import com.github.mikephil.charting.components.XAxis
 import com.github.mikephil.charting.components.YAxis
 import com.github.mikephil.charting.data.*
@@ -441,6 +444,21 @@ object TechChartKit {
                 textSize = 10f; setTextColor(Color.parseColor("#FFB74D"))
                 setPadding(0, 0, 0, dp(ctx, 4))
             })
+            // 2026-11-18：低吸区间（复用做T区间法+均线锚，保证在均线下方挂单，不追高）
+            val lastBuy = buyRes.lastOrNull()
+            if (lastBuy != null) {
+                val br = ResonanceTradeAlgo.buyRange(bars, lastBuy, resBuyMap[lastBuy] ?: 3)
+                if (br.high > 0) {
+                    val tierText = br.tiers.joinToString(" / ") { t -> "%.2f".format(t) }
+                    c.addView(TextView(ctx).apply {
+                        text = "🎯 共振低吸区间（信号日 ${bars[lastBuy].date.takeLast(5)} · ${br.note}）：\n" +
+                            "　%.2f ~ %.2f　挂单档：%s".format(br.low, br.high, tierText)
+                        textSize = 9.5f; setTextColor(Color.parseColor("#4DD0E1"))
+                        setPadding(0, dp(ctx, 6), 0, 0)
+                        setLineSpacing(dp(ctx, 2).toFloat(), 1f)
+                    })
+                }
+            }
             if (effWarning.isNotBlank()) {
                 c.addView(TextView(ctx).apply {
                     text = effWarning
@@ -450,15 +468,18 @@ object TechChartKit {
                 })
             }
             c.addView(TextView(ctx).apply {
-                text = "💰 共振配对交易（T+1开盘买→卖共振次日开盘卖，无卖点用最新价）：\n" + pairedBuyText
+                text = "💰 共振配对交易【真实收益口径】（买共振T+1开盘买→卖共振次日开盘卖；无卖点用最新价）：\n" + pairedBuyText
                 textSize = 9.5f; setTextColor(Color.parseColor("#FFD54F"))
                 setPadding(0, dp(ctx, 6), 0, 0)
                 setLineSpacing(dp(ctx, 2).toFloat(), 1f)
             })
             c.addView(TextView(ctx).apply {
-                // 明确口径：这段是「固定持有N日收盘价差」，不是等卖出信号；等卖信号的在上方配对交易段。
-                text = "买点共振后·固定持有N日（非等卖信号）：\n" + fmtStat(buyRes)
-                textSize = 9.5f; setTextColor(Color.parseColor("#9CCC65"))
+                // 2026-11-18 用户口径：固定持有N日收盘价差 ≠ 交易收益，只能说明"买入后趋势方向"。
+                // 真正收益看上方「共振配对交易」（买共振→卖共振的完整闭环）。这里降级为趋势参考，
+                // 并加醒目说明，避免用户把负值误读为"共振策略亏损"。
+                text = "📉 买入后趋势参考（信号收盘→N日后收盘，非卖出价、不代表实际收益）：\n" +
+                    fmtStat(buyRes) + "※ 实际收益请看上方「共振配对交易」（等卖共振信号卖出）"
+                textSize = 9f; setTextColor(Color.parseColor("#78909C"))
                 setPadding(0, dp(ctx, 4), 0, 0)
                 setLineSpacing(dp(ctx, 2).toFloat(), 1f)
             })
@@ -558,11 +579,16 @@ object TechChartKit {
             } else listOf(od, hd, ld, cd)
             es.add(CandleEntry(i.toFloat(), h.toFloat(), l.toFloat(), o.toFloat(), c.toFloat()))
         }
-        val ds = CandleDataSet(es, "").apply {
+        val ds = CandleDataSet(es, "K线").apply {
             shadowColor = Color.parseColor("#999999"); shadowWidth = 1f
             increasingPaintStyle = Paint.Style.FILL; decreasingPaintStyle = Paint.Style.FILL
             increasingColor = RED; decreasingColor = GREEN
-            isHighlightEnabled = false; setDrawValues(false)
+            // 2026-11-18：点蜡烛/共振圈 → 竖虚线连到 X 轴日期（与详情页主K线同一交互）
+            isHighlightEnabled = true; setDrawValues(false)
+            setDrawHighlightIndicators(true)
+            setHighLightColor(Color.parseColor("#B0BEC5"))
+            highlightLineWidth = 1f
+            enableDashedHighlightLine(7f, 4f, 0f)
         }
         val data = CombinedData()
         data.setData(CandleData(ds))
@@ -616,7 +642,12 @@ object TechChartKit {
                             return "%.2f".format(p.toFloat())
                         }
                     }
-                    isHighlightEnabled = false
+                    // 2026-11-18：共振圈也可点 → 竖虚线连到 X 轴对应日期（用户要求）
+                    isHighlightEnabled = true
+                    setDrawHighlightIndicators(true)
+                    setHighLightColor(Color.parseColor("#B0BEC5"))
+                    highlightLineWidth = 1f
+                    enableDashedHighlightLine(7f, 4f, 0f)
                 })
             }
             mk(map.filterValues { it >= 4 }.keys.toList(), 4)
@@ -635,6 +666,40 @@ object TechChartKit {
         // 只留 8dp（压缩后每图仅 5~8 个点），留太多会在卡片右侧露出大片黑底
         chart.setExtraRightOffset(dp(ctx, 8).toFloat())
         chart.setExtraLeftOffset(0f)
+        // 2026-11-18：点蜡烛/共振圈 → 竖虚线连到 X 轴日期 + 弹窗显示日期/OHLC/共振信息
+        chart.setHighlightPerTapEnabled(true)
+        chart.setHighlightPerDragEnabled(true)
+        chart.marker = object : MarkerView(ctx, android.R.layout.simple_list_item_1) {
+            private val tv: TextView = findViewById(android.R.id.text1)
+            private val d = ctx.resources.displayMetrics.density
+            init {
+                tv.apply {
+                    textSize = 9f; setTextColor(Color.WHITE)
+                    setBackgroundColor(Color.parseColor("#CC333333"))
+                    setPadding((8 * d).toInt(), (4 * d).toInt(), (8 * d).toInt(), (4 * d).toInt())
+                }
+            }
+            override fun refreshContent(e: Entry?, highlight: Highlight?) {
+                val idx = when (e) {
+                    is com.github.mikephil.charting.data.CandleEntry -> e.x.toInt()
+                    else -> e?.x?.toInt() ?: -1     // 共振圈 Entry.x 就是 bar 下标
+                }
+                if (idx in bars.indices) {
+                    val b = bars[idx]
+                    val chg = if (b.open > 0) " %+.2f%%".format((b.close - b.open) / b.open * 100) else ""
+                    val res = if (e !is com.github.mikephil.charting.data.CandleEntry) {
+                        val dsLabel = if (highlight != null)
+                            (chart.data as? com.github.mikephil.charting.data.CombinedData)
+                                ?.lineData?.getDataSetByIndex(highlight.dataSetIndex)?.label else null
+                        "\n共振圈·${dsLabel ?: "信号"}"
+                    } else ""
+                    tv.text = ("${b.date.takeLast(5)}$chg\n开%.2f 高%.2f\n低%.2f 收%.2f" +
+                        res).format(b.open, b.high, b.low, b.close)
+                }
+                super.refreshContent(e, highlight)
+            }
+            override fun getOffset(): MPPointF = MPPointF.getInstance(-(width / 2f), -(height + 6 * d))
+        }
         // 2026-11-14：主 K 线同样支持「放大→日期变密 + 卡片长高」，且买卖点常显（点数少）
         attachZoomReveal(chart, null, null, bars.size, bars, h)
         return chart

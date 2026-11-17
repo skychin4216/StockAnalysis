@@ -16,6 +16,49 @@ object ResonanceTradeAlgo {
 
     data class Entry(val ok: Boolean, val price: Double, val reason: String)
     data class Exit(val price: Double, val reason: String, val exitIdx: Int)
+    data class BuyRange(val low: Double, val high: Double, val tiers: List<Double>, val note: String)
+
+    /** 次日低吸区间（镜像 PC _resonance_range.predict_resonance_range，用户口径：锁在均线以下）。
+     *  只用 idx 及之前数据，无未来函数。 */
+    fun buyRange(bars: List<TechBar>, idx: Int, strength: Int = 3): BuyRange {
+        if (bars.size < 41) return BuyRange(0.0, 0.0, emptyList(), "数据不足")
+        val i = idx.coerceIn(0, bars.size - 1)
+        val sub = bars.take(i + 1)
+        val cl = sub.map { it.close.toDouble() }
+        // 近20日振幅中位 + 上行占比
+        val amps = mutableListOf<Double>(); val ups = mutableListOf<Double>()
+        for (k in (sub.size - 20) until sub.size) {
+            if (k <= 0) continue
+            val hi = sub[k].high.toDouble(); val lo = sub[k].low.toDouble()
+            val op = if (sub[k].open > 0) sub[k].open.toDouble() else cl[k]
+            val pc = cl[k - 1]
+            if (pc > 0 && hi > lo) {
+                amps.add((hi - lo) / pc * 100)
+                ups.add(((hi - op) / (hi - lo)).coerceIn(0.15, 0.85))
+            }
+        }
+        if (amps.isEmpty()) return BuyRange(0.0, 0.0, emptyList(), "振幅数据不足")
+        val sortedA = amps.sorted(); val amp = sortedA[sortedA.size / 2]
+        val up = ups.sorted()[ups.size / 2]
+        val base = cl.last()
+        val predLow = base * (1 - amp * (1 - up) / 100)
+        val predHigh = base * (1 + amp * up / 100)
+        // 均线锚：MA10/MA20 更低者；MA10 下行再降 1%
+        fun ma(n: Int): Double? = if (cl.size >= n) cl.takeLast(n).average() else null
+        val ma10 = ma(10); val ma20 = ma(20)
+        val ma10prev = if (cl.size >= 13) cl.subList(cl.size - 13, cl.size - 3).average() else null
+        val falling = ma10 != null && ma10prev != null && ma10 < ma10prev * 0.999
+        var anchor = listOfNotNull(ma10, ma20).minOrNull() ?: base
+        if (falling) anchor *= 0.99
+        var buyHigh = minOf(predHigh, anchor * 0.998)
+        var buyLow = minOf(predLow, buyHigh * 0.995)
+        if (buyLow >= buyHigh) { buyHigh = anchor * 0.998; buyLow = buyHigh * (1 - amp / 100 * 0.6) }
+        val span = buyHigh - buyLow
+        val skew = if (strength >= 4) 0.35 else 0.65
+        val tiers = (0..2).map { buyLow + span * (skew + (1 - skew) * it / 2.0) }
+        val note = (if (falling) "MA10下行·区间下移; " else "") + "低吸上界锁MA${if ((ma10 ?: 0.0) <= (ma20 ?: 0.0)) 10 else 20}下方"
+        return BuyRange(buyLow, buyHigh, tiers, note)
+    }
 
     /** 执行模式：CLOSE=收盘复盘(次日开盘买)；INTRADAY=盘中实时(当前价即刻买)。 */
     enum class Mode { CLOSE, INTRADAY }
