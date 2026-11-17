@@ -730,6 +730,9 @@ object TechChartKit {
     /** 放大到该根数以内时显示买卖点（阈值越小越干净，40 根在手机宽度上约 10px/根）。 */
     private const val ZOOM_REVEAL_SPAN = 40f
 
+    /** Y 轴平滑过渡动画的 View tag key（用系统 id，避免依赖自定义资源）。 */
+    private const val Y_AXIS_ANIM_TAG = android.R.id.background
+
     /**
      * 3f（2026-11-13）：副图**独立缩放**（各自 zoom，不与主图联动）。
      * - 双指 pinch 缩放、单指横向拖拽平移；竖向滑动仍交外层 ScrollView（ScrollView 只拦竖向手势）。
@@ -751,14 +754,11 @@ object TechChartKit {
         }
 
     /**
-     * 统一手势（2026-11-16 重写，修「图形消失/左右滑不出来」+ 新增「边缘橡皮筋」）：
-     * - 双指 pinch 缩放：抢占父容器拦截，回调 [onGesture] 刷新买卖点/日期密度；
-     * - 单指拖动：**X 平移永久保留**（松手不归位——旧版把 X 弹回按下点是「滑不出来」的根因）；
-     * - **边缘橡皮筋**：拖到数据两端后继续拉，用 View 级 `translationX/Y` 施加阻尼位移
-     *   （最多 ±12% 卡宽），像橡皮筋一样能被拉出一小段；松手动画弹回 0。
-     *   用 translation 而非改 `matrixTouch`：完全不干扰 MPAndroidChart 自身的边界钳制/缩放，
-     *   从根上消除旧版 springBack「多动画并存写绝对像素 → 视口错乱 → 偶发空图」的 bug（需求③）。
-     * - 单指长按 ≥350ms：进入自由平移，抢占父容器，Y 位移限幅 ±15% 卡高（保留，看指标细节）。
+     * 统一手势（2026-11-18 定稿：XY 轴位置固定，刻度随数据变）：
+     * - 双指 pinch 缩放：抢占父容器拦截，回调 [onGesture] 刷新买卖点/日期密度（X 轴刻度随之变密）；
+     * - 单指拖动：X 平移走 MPAndroidChart 原生 drag（只改数据视口 matrixTouch），
+     *   **轴位置由 viewPortOffsets 固定、不受手势影响**（旧版 View 级 translationX/Y 会连轴一起搬走，已删除）；
+     * - 单指长按 ≥350ms：Y 数据平移（限幅 ±15% 卡高），轴刻度范围不变、仅数据上下移，便于看指标细节。
      */
     internal fun installElasticPan(chart: BarLineChartBase<*>, onGesture: (() -> Unit)?) {
         chart.isDragEnabled = true
@@ -772,11 +772,8 @@ object TechChartKit {
         var longPressActive = false
         var lastX = 0f
         var lastY = 0f
-        var rubberAnim: android.animation.ValueAnimator? = null
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
         val yLimitPx = { chart.height.coerceAtLeast(1) * 0.15f }
-        val maxRubberX = { chart.width.coerceAtLeast(1) * 0.12f }
-        val maxRubberY = { chart.height.coerceAtLeast(1) * 0.10f }
         val enterLongPress = Runnable {
             longPressActive = true
             chart.parent?.requestDisallowInterceptTouchEvent(true)
@@ -785,7 +782,6 @@ object TechChartKit {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     if (e.pointerCount == 1) {
-                        rubberAnim?.cancel(); rubberAnim = null
                         startMatrix = android.graphics.Matrix(chart.viewPortHandler.matrixTouch)
                         lastX = e.x; lastY = e.y
                         pinching = false
@@ -806,8 +802,6 @@ object TechChartKit {
                         chart.parent?.requestDisallowInterceptTouchEvent(true)
                         onGesture?.invoke()
                     } else {
-                        val dx = e.x - lastX
-                        val dy = e.y - lastY
                         lastX = e.x; lastY = e.y
                         if (longPressActive) {
                             chart.parent?.requestDisallowInterceptTouchEvent(true)
@@ -815,36 +809,18 @@ object TechChartKit {
                             val start = startMatrix
                             if (start != null) chart.post { clampYPan(chart, start, yLimitPx()) }
                         }
-                        // 边缘阻尼：下一帧读 MPAndroidChart 处理后的可见范围，
-                        // 若已到左/右端且手指仍朝外拉，则把超出量按 0.45 阻尼累加到 translation。
-                        chart.post {
-                            if (chart.data == null || pinching) return@post
-                            val xMax = chart.data.xMax
-                            var ox = 0f
-                            if (chart.lowestVisibleX <= 0.5f && dx < 0f) ox = dx
-                            else if (chart.highestVisibleX >= xMax - 0.5f && dx > 0f) ox = dx
-                            if (ox != 0f) {
-                                val nx = (chart.translationX + ox * 0.45f)
-                                    .coerceIn(-maxRubberX(), maxRubberX())
-                                chart.translationX = nx
-                            }
-                            // 长按态 Y 也做边缘阻尼（上/下端继续拉）
-                            if (longPressActive && dy != 0f) {
-                                val ny = (chart.translationY + dy * 0.30f)
-                                    .coerceIn(-maxRubberY(), maxRubberY())
-                                chart.translationY = ny
-                            }
-                        }
+                        // 2026-11-18 用户口径：XY 轴位置必须固定，不允许被手势整体位移。
+                        // 旧版用 View 级 translationX/Y 做「边缘橡皮筋」，那会把整张图连同坐标轴一起平移，
+                        // 松手前用户看到轴在移动 —— 已彻底移除。X 平移只走 MPAndroidChart 原生 drag
+                        // （只改数据视口 matrixTouch，轴位置由 viewPortOffsets 固定，不动）。
+                        // 刻度随缩放变化由 attachZoomReveal.apply 负责，与轴位置无关。
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     handler.removeCallbacks(enterLongPress)
                     chart.parent?.requestDisallowInterceptTouchEvent(false)
-                    if (pinching) {
-                        onGesture?.invoke()   // pinch 结束最终刷新买卖点显隐
-                    } else {
-                        springBackTranslation(chart) { rubberAnim = it }
-                    }
+                    if (pinching) onGesture?.invoke()   // pinch 结束最终刷新买卖点显隐
+                    // 2026-11-18：不再做 translation 橡皮筋回弹（会让轴位移）——X 视口由原生 drag 保留
                     startMatrix = null
                     longPressActive = false
                     pinching = false
@@ -871,39 +847,6 @@ object TechChartKit {
     }
 
     /**
-     * 橡皮筋回弹：把 View 级 translationX/Y 动画归零（回到边缘）。
-     * 只动 translation，不碰 matrixTouch → 不会引入视口错乱/空图。
-     */
-    private fun springBackTranslation(
-        chart: BarLineChartBase<*>, keep: (android.animation.ValueAnimator) -> Unit
-    ) {
-        val fromX = chart.translationX
-        val fromY = chart.translationY
-        if (kotlin.math.abs(fromX) < 0.5f && kotlin.math.abs(fromY) < 0.5f) {
-            chart.translationX = 0f; chart.translationY = 0f
-            return
-        }
-        val anim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply { duration = 260 }
-        anim.interpolator = android.view.animation.OvershootInterpolator(0.9f)
-        anim.addUpdateListener { a ->
-            val t = a.animatedValue as Float
-            val inv = 1f - t
-            chart.translationX = fromX * inv
-            chart.translationY = fromY * inv
-        }
-        anim.addListener(object : android.animation.Animator.AnimatorListener {
-            override fun onAnimationStart(a: android.animation.Animator) {}
-            override fun onAnimationEnd(a: android.animation.Animator) {
-                chart.translationX = 0f; chart.translationY = 0f
-            }
-            override fun onAnimationCancel(a: android.animation.Animator) {}
-            override fun onAnimationRepeat(a: android.animation.Animator) {}
-        })
-        keep(anim)
-        anim.start()
-    }
-
-    /**
      * 视口联动（2026-11-14 用户需求，替换原「只控买卖点显隐」的实现）：
      *  ① 买卖点：可见范围 ≤ 阈值（=放大）时才显示圆点 + 买/卖标签；
      *  ② **X 轴日期随缩放变密**（旧实现 granularity 固定 = 总数/5，放大到 20 根时几乎看不到日期）；
@@ -919,9 +862,9 @@ object TechChartKit {
         val threshold = maxOf(ZOOM_REVEAL_SPAN, total * 0.35f)
         val dates = bars.map { it.date }
         val ctx = chart.context
-        // 2026-11-14 用户口径：「放大后要能看到每一个日期」「不要高高的蜡烛」。
-        // 关掉自动 Y 缩放（它按可见窗口取 min/max，窗口一窄就把 0.2% 的波动拉满整块 →
-        // 蜡烛变又高又细），改由 apply() 手动算 Y 并给一个 **3% 价格地板**。
+        // 2026-11-18：Y 轴改为按可见区间自适应（auto-fit）+ 1.5% 最小跨度地板 + 平滑过渡，
+        // 对齐 TradingView/同花顺的 Zoom 体验（放大后蜡烛撑满垂直空间，而非挤在全程范围的1/6）。
+        // 仍关闭 MPAndroidChart 自带 autoScale——它的范围跳变无平滑、且不管共振圈边界，由 applyMinYSpan 手动控制。
         chart.setAutoScaleMinMaxEnabled(false)
         val apply = {
             try {
@@ -961,7 +904,7 @@ object TechChartKit {
                                 ds.setDrawValues(wantZoom)
                             }
                         }
-                        applyMinYSpan(chart)
+                        applyMinYSpan(chart, span)
                         keepBarPixelWidth(chart, span, total)
                     }
                     chart.invalidate()
@@ -977,61 +920,73 @@ object TechChartKit {
     }
 
     /**
-     * 手动 Y 轴范围（替代 `setAutoScaleMinMaxEnabled`）。
+     * Y 轴按**可见区间**自适应（2026-11-18 按用户要求对齐 TradingView/同花顺 K 线 Zoom 体验）。
      *
-     * 2026-11-14 用户反馈「放最大 Zoom 还有高高的蜡烛」：自动缩放按可见窗口取 min/max，
-     * 窗口一窄（3~5 根）就把 0.3% 的波动拉满整块画布 → 蜡烛又高又细、看着像大阳大阴。
-     * 这里按**可见索引区间**跨所有可见数据集取 min/max，再给一个
-     * `跨度 ≥ 中价 × 3%` 的地板 + 上下 8% 呼吸，保证放大后形态比例不失真。
+     * 旧实现 Y 取全量数据 min/max（值10在全程60里只占1/6，放大后仍看不清）——用户抱怨点。
+     * 业界做法：X 缩放 → Y auto-fit 可见高低点（蜡烛撑满垂直空间）+ 三约束防畸变：
+     *   ① 最小跨度地板 = 可见中价 × 1.5%（窄窗口 0.3% 波动不会被拉满成"高高蜡烛"）
+     *   ② 上下 6% 留白（不贴边）
+     *   ③ 平滑过渡（Y 范围变化用动画，避免缩放时跳变）
+     * 共振圈（画在 low*0.972/high*1.028）的 y 也纳入可见区间的 min/max，防止放大后圈被裁消失。
      */
-    private fun applyMinYSpan(chart: BarLineChartBase<*>) {
+    private fun applyMinYSpan(chart: BarLineChartBase<*>, span: Float) {
         try {
             val d = chart.data ?: return
-            // 2026-11-15：Y 按全量数据固定，X 缩放不再重算 Y（Y 不放大）
+            // 可见 index 区间（MPAndroidChart 的 x 就是 bar 下标）
+            val fromIdx = kotlin.math.max(0, kotlin.math.floor(chart.lowestVisibleX.toDouble()).toInt())
+            val toIdx = kotlin.math.min(d.xMax.toInt(), kotlin.math.ceil(chart.highestVisibleX.toDouble()).toInt())
             var mn = Double.MAX_VALUE
             var mx = -Double.MAX_VALUE
             for (k in 0 until d.dataSetCount) {
                 val ds = d.getDataSetByIndex(k) ?: continue
                 if (!ds.isVisible || ds.entryCount == 0) continue
-                for (j in 0 until ds.entryCount) {
-                    val e = ds.getEntryForIndex(j) ?: continue
-                    val y = e.y.toDouble()
+                for (j in fromIdx..toIdx) {
+                    if (j < 0 || j >= ds.entryCount) continue
+                    val y = ds.getEntryForIndex(j)?.y?.toDouble() ?: continue
+                    if (!y.isFinite()) continue
                     if (y < mn) mn = y
                     if (y > mx) mx = y
                 }
             }
             if (mn >= mx) return
-            // 2026-11-16 修「放大后某个红圈消失」：共振圈画在 low*0.972（买）/high*1.028（卖），
-            // 半径最大 7f。若只用 K 线 min/max 算 Y，圈几乎贴着 axisMinimum，放大时那几个像素被裁 →
-            // 看起来"圈没了"。这里把共振数据点的 y 单独记录，并在下/上边界额外预留 ≥ 圈半径对应的价格。
-            var resMn = Double.MAX_VALUE
-            var resMx = -Double.MAX_VALUE
-            for (k in 0 until d.dataSetCount) {
-                val ds = d.getDataSetByIndex(k) ?: continue
-                // 共振圈 DataSet：color=TRANSPARENT + drawCircles=true（见 addRes）
-                if (!ds.isVisible || ds.entryCount == 0) continue
-                if (ds.color == android.graphics.Color.TRANSPARENT && ds is com.github.mikephil.charting.data.LineDataSet) {
-                    for (j in 0 until ds.entryCount) {
-                        val y = ds.getEntryForIndex(j)?.y?.toDouble() ?: continue
-                        if (y < resMn) resMn = y
-                        if (y > resMx) resMx = y
-                    }
-                }
+            val mid = (mn + mx) / 2.0
+            // ① 最小跨度地板：可见中价 × 1.5%（比旧版 3% 更松，让局部波动撑开，但不放到畸高）
+            val floorHalf = kotlin.math.abs(mid) * 0.015
+            val half = kotlin.math.max((mx - mn) / 2.0, floorHalf) * 1.06   // ② 6% 留白
+            var lo = (mid - half).toFloat()
+            var hi = (mid + half).toFloat()
+            // 共振圈半径余量：圈画在 low*0.972/high*1.028，above 算法已含大部分；再留 1% 防裁边
+            val pad = kotlin.math.max((mx - mn) * 0.01, kotlin.math.abs(mid) * 0.002)
+            lo = (lo - pad).toFloat(); hi = (hi + pad).toFloat()
+            // ③ 平滑过渡：变化极小(<2%)直接设（不值得动画/避免抖动），
+            //    变化较大时用 200ms 动画平滑，避免 Y 范围跳变（这才是"平滑"的本意）。
+            val curLo = chart.axisLeft.axisMinimum
+            val curHi = chart.axisLeft.axisMaximum
+            val curSpan = (curHi - curLo).toDouble()
+            val tinyChange = curSpan > 0 && kotlin.math.abs(lo - curLo) < curSpan * 0.02
+            if (tinyChange) {
+                chart.axisLeft.axisMinimum = lo
+                chart.axisLeft.axisMaximum = hi
+            } else {
+                animateYAxis(chart, curLo, curHi, lo, hi)
             }
-            val mid = ((mn + mx) / 2.0).toFloat()
-            val floorHalf = kotlin.math.abs(mid) * 0.03f / 2f     // 3% 价格地板的一半
-            val half = kotlin.math.max(((mx - mn) / 2.0).toFloat(), floorHalf) * 1.08f
-            var lo = mid - half
-            var hi = mid + half
-            // 圈的完整半径必须落在轴范围内：至少留 span 的 2%（≈ 半径 7px @220dp）余量
-            val circlePad = kotlin.math.max(((mx - mn) * 0.02), kotlin.math.abs(mid) * 0.005)
-            if (resMn < Double.MAX_VALUE) lo = kotlin.math.min(lo, (resMn - circlePad).toFloat())
-            if (resMx > -Double.MAX_VALUE) hi = kotlin.math.max(hi, (resMx + circlePad).toFloat())
-            chart.axisLeft.axisMinimum = lo
-            chart.axisLeft.axisMaximum = hi
         } catch (_: Exception) {
             // 数据换帧/未就绪 —— 保持上一次范围，不崩
         }
+    }
+
+    /** Y 轴范围平滑过渡（200ms），避免缩放时 Y 跳变；同一轴只保留一个动画。 */
+    private fun animateYAxis(chart: BarLineChartBase<*>, fromLo: Float, fromHi: Float, toLo: Float, toHi: Float) {
+        val anim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply { duration = 200 }
+        anim.addUpdateListener { a ->
+            val t = a.animatedValue as Float
+            chart.axisLeft.axisMinimum = fromLo + (toLo - fromLo) * t
+            chart.axisLeft.axisMaximum = fromHi + (toHi - fromHi) * t
+            chart.invalidate()
+        }
+        (chart.getTag(Y_AXIS_ANIM_TAG) as? android.animation.ValueAnimator)?.cancel()
+        chart.setTag(Y_AXIS_ANIM_TAG, anim)
+        anim.start()
     }
 
     /**

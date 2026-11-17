@@ -40,21 +40,34 @@ object ResonanceTradeAlgo {
         if (idx < 0 || idx >= bars.size) return 0.0 to "无信号bar"
         val low = bars[idx].low.toDouble()
         val close = bars[idx].close.toDouble()
+        val ceiling = close * 0.99            // 硬上限：不追高
+        // ── 三因子支撑价（2026-11-18 用户问"BOLL/WR够不够"→ 不够，加 MA10 + BIAS）──
+        // ① BOLL 下轨：波动率下沿；下跌趋势中会持续下移，单独用会接飞刀 → 需其它因子交叉验证
         val loBoll = outcome?.plots?.get(TechSignalEngine.Sig.BOLL)
             ?.lines?.firstOrNull { it.first == "下轨" }?.second?.getOrNull(idx) ?: Double.NaN
-        val wrPlot = outcome?.plots?.get(TechSignalEngine.Sig.WR)
-        val wr1 = wrPlot?.lines?.firstOrNull { it.first == "WR1" }?.second?.getOrNull(idx) ?: Double.NaN
-        val oversold = wr1 > 65.0
-        val ceiling = close * 0.99
-        val target = when {
-            loBoll.isFinite() && loBoll > 0 && oversold ->
-                minOf(ceiling, low + (loBoll - low).coerceAtLeast(0.0) * 0.3)
-            loBoll.isFinite() && loBoll > 0 ->
-                minOf(ceiling, low + (loBoll - low).coerceAtLeast(0.0) * 0.6)
-            else -> minOf(ceiling, low * 1.005)
-        }
-        val label = if (loBoll.isFinite()) "BOLL下轨${"%.2f".format(loBoll)}${if (oversold) "·WR超卖" else ""}" else "WR/低位估算"
-        return target to label
+        // ② WR 超卖度：>65 深度超卖，>80 极度超卖（下跌途中会钝化，仅作加权不作唯一依据）
+        val wr1 = outcome?.plots?.get(TechSignalEngine.Sig.WR)
+            ?.lines?.firstOrNull { it.first == "WR1" }?.second?.getOrNull(idx) ?: Double.NaN
+        // ③ MA10 支撑（用户已回测验证 MA10 最优档）：买价不宜低于 MA10 太多，否则是下跌趋势接刀
+        val ma10 = if (idx - 9 >= 0) (idx - 9..idx).map { bars[it].close.toDouble() }.average() else Double.NaN
+        // ④ BIAS6 负乖离：close 偏离 MA6 的程度，<-4% 才算超跌可低吸（避免温和回调就买）
+        val ma6 = if (idx - 5 >= 0) (idx - 5..idx).map { bars[it].close.toDouble() }.average() else Double.NaN
+        val bias6 = if (ma6 > 0) (close - ma6) / ma6 * 100 else Double.NaN
+        val deepOversold = wr1 > 65.0 && bias6.isFinite() && bias6 < -3.0
+
+        // 支撑候选：取所有有效支撑里**最高的**（最接近现价的有效支撑 = 强支撑，不接飞刀）
+        val supports = mutableListOf<Double>()
+        if (loBoll.isFinite() && loBoll > 0 && loBoll >= low * 0.9) supports.add(loBoll)
+        if (ma10.isFinite() && ma10 > 0 && ma10 <= close * 1.01) supports.add(ma10 * 0.995)
+        if (deepOversold) supports.add(low + (close - low) * 0.2)   // 极致超卖：靠近日内低点挂单
+        supports.add(low * 1.005)                                   // 兜底：日内低点上方
+        val target = minOf(ceiling, supports.maxOrNull() ?: (low * 1.005))
+        val factors = mutableListOf<String>()
+        if (loBoll.isFinite()) factors.add("BOLL下轨${"%.2f".format(loBoll)}")
+        if (ma10.isFinite()) factors.add("MA10${"%.2f".format(ma10)}")
+        if (wr1.isFinite()) factors.add("WR${"%.0f".format(wr1)}")
+        if (bias6.isFinite()) factors.add("BIAS${"%.1f".format(bias6)}%")
+        return target to factors.joinToString("·")
     }
 
     /**

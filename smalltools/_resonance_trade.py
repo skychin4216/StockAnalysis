@@ -46,23 +46,45 @@ def _limit_pct(code):
 
 
 def best_buy_price(snaps, buy_idx, boll_lower=None, wr1=None):
-    """2026-11-18 用户口径②：共振定买不买，BOLL/WR 定挂什么价。
-    目标价 = BOLL下轨 与 当日low 之间（WR>65超卖取靠近low），不超 close×0.99。
-    boll_lower/wr1 由调用方从信号引擎取；取不到时回落 low*1.005。"""
+    """2026-11-18 用户口径②增强：BOLL/WR 两个不够 → 加 MA10 + BIAS6 三/四因子交叉验证。
+    - BOLL 下轨：波动率下沿（下跌趋势会下移，单独用=接飞刀）
+    - WR>65：超卖（下跌途中会钝化，仅作加权）
+    - MA10 支撑：买价不宜低于 MA10 太多（用户回测验证 MA10 最优档）
+    - BIAS6<-3%：负乖离够深才值得低吸
+    目标价 = 所有有效支撑里**最高的**（最接近现价的强支撑，不接飞刀），不超 close×0.99。"""
     if buy_idx < 0 or buy_idx >= len(snaps):
         return 0.0, "无信号bar"
     low = float(snaps[buy_idx].get("low") or 0)
     close = float(snaps[buy_idx].get("close") or 0)
     ceiling = close * 0.99
-    bl = boll_lower if (boll_lower is not None and math.isfinite(boll_lower) and boll_lower > 0) else None
-    oversold = wr1 is not None and math.isfinite(wr1) and wr1 > 65
-    if bl is not None and bl >= low:
-        target = min(ceiling, low + (bl - low) * (0.3 if oversold else 0.6))
-        basis = "BOLL下轨%.2f%s" % (bl, "·WR超卖" if oversold else "")
-    else:
-        target = min(ceiling, low * 1.005)
-        basis = "WR/低位估算"
-    return target, basis
+    bl = boll_lower if (boll_lower is not None and math.isfinite(boll_lower)
+                        and boll_lower > 0 and boll_lower >= low * 0.9) else None
+    wr_ok = wr1 is not None and math.isfinite(wr1)
+    # MA10 / BIAS6（用 snaps 自身算，不依赖引擎）
+    ma10 = (_ma(snaps, buy_idx + 1, 10) if buy_idx >= 9 else float("nan"))
+    ma6 = (_ma(snaps, buy_idx + 1, 6) if buy_idx >= 5 else float("nan"))
+    bias6 = ((close - ma6) / ma6 * 100) if (math.isfinite(ma6) and ma6 > 0) else float("nan")
+    deep_oversold = (wr_ok and wr1 > 65 and math.isfinite(bias6) and bias6 < -3.0)
+
+    supports = []
+    if bl is not None:
+        supports.append(bl)
+    if math.isfinite(ma10) and ma10 > 0 and ma10 <= close * 1.01:
+        supports.append(ma10 * 0.995)
+    if deep_oversold:
+        supports.append(low + (close - low) * 0.2)
+    supports.append(low * 1.005)
+    target = min(ceiling, max(supports))
+    factors = []
+    if bl is not None:
+        factors.append("BOLL下轨%.2f" % bl)
+    if math.isfinite(ma10):
+        factors.append("MA10%.2f" % ma10)
+    if wr_ok:
+        factors.append("WR%.0f" % wr1)
+    if math.isfinite(bias6):
+        factors.append("BIAS%.1f%%" % bias6)
+    return target, "·".join(factors)
 
 
 def plan_entry(snaps, buy_idx, code="", mode="close", live_price=0.0,
