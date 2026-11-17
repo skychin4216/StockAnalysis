@@ -37,6 +37,8 @@ object ResonanceAmbushKit {
     const val MAX_GAIN_PCT = 3.0      // 仅展示用（涨幅不再筛选，用户口径）
     const val LOOKBACK_DAYS = 0       // 2026-11-16 用户最终口径：**只看交易日当天**（前几日太远不要）
     const val MIN_RESONANCE = 3       // ≥3 个信号同日共振才显示
+    /** P0 修复：埋伏扫描与详情页「指标信号」页必须同根数，否则 MACD/RSI/OBV 递推到末根的值不同 → 圈对不上。 */
+    const val RESONANCE_BARS = 80
 
     data class Hit(
         val code: String,
@@ -47,7 +49,8 @@ object ResonanceAmbushKit {
         val buyCount: Int,          // 买共振信号数
         val benchText: String,
         val latestGainPct: Double = 0.0,  // 2026-11-17：最新交易日涨幅（表格新增列）
-        val score: Int = 0                // 2026-11-17：综合排序分（共振×10 + 涨幅惩罚）
+        val score: Int = 0,               // 2026-11-17：综合排序分（共振×10 + 涨幅惩罚）
+        val trendLabel: String = ""       // 2026-11-17：趋势判定标签（必要条件闸）
     )
 
     data class Group(val date: String, val hits: List<Hit>)
@@ -86,12 +89,13 @@ object ResonanceAmbushKit {
             return@withContext ScanResult(emptyList(), 0, "⚠ 本机无日线数据（kline_universe 未同步）")
         }
         val hits = mutableListOf<Hit>()
+        val weakTrend = mutableListOf<Pair<String, String>>()   // 共振达标但趋势弱的自选票（进观察区标注）
         // 基准状态最多算 3 次（科创50/创业板/上证），避免每只票都查一次指数日线
         val benchCache = HashMap<String, String>()
         var scanned = 0
         for (code in codes) {
             val snaps = try {
-                dao.getByCode(code, 80).sortedBy { it.date }
+                dao.getByCode(code, RESONANCE_BARS).sortedBy { it.date }
             } catch (_: Exception) { emptyList() }
             if (snaps.size < 40) continue
             scanned++
@@ -114,6 +118,24 @@ object ResonanceAmbushKit {
             val lastSellD = (n - 1 downTo lowest).firstOrNull { (sellMap[it] ?: 0) >= MIN_RESONANCE }
             if (lastBuyD == null) continue                       // 近3日无 ≥3 信号共振买
             if (lastSellD != null && lastSellD > lastBuyD) continue  // 最新共振是卖 → 排除
+            // 2026-11-17 趋势必要条件（用户口径）：共振≥3 还不够，趋势必须向上/有支撑。
+            // 剑桥科技这类中枢持续下移的票，即使最低位共振买也不入选 —— 风险太大。
+            val trend = com.chin.stockanalysis.strategy.gate.TrendGate.evaluate(bars)
+            if (!trend.pass) {
+                // 自选票的弱趋势共振 → 观察区标注原因（让用户理解"为何没入选"），非自选直接跳过
+                if (code in allWatch) {
+                    weakTrend.add(code to trend.label)
+                }
+                continue
+            }
+            // 2026-11-18 用户口径①：历史「买共振后均收益≤0」的票不能买（有效性过滤）。
+            // 样本不足(<2笔)保守放行，不误杀新票；已验证无效的进观察区标注。
+            val eff = ResonanceTradeAlgo.effectiveness(bars, buyMap, sellMap, code)
+            if (eff.n >= 2 && !eff.valid) {
+                if (code in allWatch) weakTrend.add(code to
+                    "共振历史均收益${"%.2f".format(eff.avgPct)}%·胜率${"%.0f".format(eff.winPct)}%（买入无效）")
+                continue
+            }
             val d = lastBuyD
             val strength = buyMap[d] ?: 0
             val sigDate = snaps[d].date
@@ -132,11 +154,12 @@ object ResonanceAmbushKit {
                 BenchGate.evaluate(ctx.applicationContext, code, last.name).text
             } catch (_: Exception) { "" }.also { benchCache[benchCode] = it }
             hits.add(Hit(code, last.name, last.close, sigDate, gain, strength, bench,
-                latestGainPct = latestGain, score = score))
+                latestGainPct = latestGain, score = score, trendLabel = trend.label))
         }
         // 2026-11-17 方案A：自选里当日「无 ≥3 共振」的票 → 观察区（如赤峰黄金这类机构票）。
         // 已命中共振的自选票不重复列；本机无日线的票也列出（标注"缺日线"），让用户搜到加上后立刻可见。
         val hitCodes = hits.map { it.code }.toSet()
+        val weakTrendMap = weakTrend.toMap()
         val watching = mutableListOf<Hit>()
         for (wc in allWatch) {
             if (wc in hitCodes) continue
@@ -149,7 +172,9 @@ object ResonanceAmbushKit {
             val last = sn.last()
             val prev = if (sn.size >= 2) sn[sn.size - 2].close else 0.0
             val g = if (prev > 0) (last.close / prev - 1.0) * 100.0 else 0.0
-            watching.add(Hit(wc, last.name, last.close, "观察中", g, 0, "当日无≥${MIN_RESONANCE}买共振",
+            val watchNote = weakTrendMap[wc]?.let { "共振达标·$it（趋势闸拦截）" }
+                ?: "当日无≥${MIN_RESONANCE}买共振"
+            watching.add(Hit(wc, last.name, last.close, "观察中", g, 0, watchNote,
                 latestGainPct = g))
         }
         // 按信号交易日分组（日期倒序 = 最新在前），组内按涨幅升序（越没涨/跌得越多越靠前）
@@ -331,7 +356,11 @@ object ResonanceAmbushKit {
         row.addView(cell(h.name, 92, "#FFFFFF"))
         row.addView(cell(h.code.takeLast(6), 58, "#90A4AE"))
         row.addView(cell("%+.2f%%".format(h.latestGainPct), 60, gainColor))
-        row.addView(cell("🔥${h.buyCount}", 52, resColor))
+        row.addView(cell("🔥${h.buyCount}", 52, resColor).apply {
+            if (h.trendLabel.isNotBlank()) {
+                tooltipText = "趋势：${h.trendLabel}"
+            }
+        })
         row.addView(cell("%.2f".format(h.price), 58, "#CFD8DC"))
         row.addView(cell(h.signalDate.takeLast(5), 56, "#78909C"))
         row.addView(TextView(ctx).apply {
@@ -345,6 +374,34 @@ object ResonanceAmbushKit {
     }
 
     private fun dp(ctx: Context, v: Int) = QuantUiKit.dp(ctx, v)
+
+    /**
+     * 加自选（单一来源）：股池四页 Controller 与雷达第6页 ResonanceAmbushFragment 共用。
+     * @param afterAdded 加成功后回主线程执行的重扫回调（可空）。
+     */
+    fun addToWatchlist(ctx: Context, fragment: Fragment, h: Hit, afterAdded: (() -> Unit)? = null) {
+        fragment.viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val today = java.time.LocalDate.now().toString()
+                val dao = StockDatabase.getInstance(ctx.applicationContext).userWatchlistDao()
+                if (dao.getByCode(h.code) != null) {
+                    withContext(Dispatchers.Main) { Toast.makeText(ctx, "${h.name} 已在自选", Toast.LENGTH_SHORT).show() }
+                    return@launch
+                }
+                dao.insertAll(listOf(UserWatchlistEntity(
+                    stockCode = h.code, stockName = h.name, source = "resonance_ambush",
+                    addedDate = today, buyPrice = 0.0, scoreAtAdd = 0,
+                    status = "WATCHING", notes = "共振埋伏(信号${h.signalDate})"
+                )))
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(ctx, "✅ ${h.name} 已加入自选", Toast.LENGTH_SHORT).show()
+                    afterAdded?.invoke()
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { Toast.makeText(ctx, "加入失败：${e.message}", Toast.LENGTH_SHORT).show() }
+            }
+        }
+    }
 
     /**
      * 页签控制器：在列表容器位置插入同名覆盖层，show/hide 切换。
@@ -362,6 +419,8 @@ object ResonanceAmbushKit {
         fun invalidate() {
             overlay?.let { ov -> (ov.parent as? ViewGroup)?.removeView(ov) }
             overlay = null
+            // P1 修复：若当前正显示埋伏面板，清缓存后必须恢复 anchor，否则控制条下方一片空白。
+            if (showing) anchor.visibility = View.VISIBLE
             showing = false
         }
 
@@ -391,11 +450,19 @@ object ResonanceAmbushKit {
                 if (!fragment.isAdded || overlay != ov) return@launch
                 val panel = buildPanel(ctx, r,
                     onOpen = { hit ->
-                        com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
-                            fragment, hit.code, hit.name, hit.price, 0.0
-                        )
+                        if (hit.price <= 0) {
+                            Toast.makeText(ctx, "本机无 ${hit.name} 日线，请先下拉或到远程补数", Toast.LENGTH_SHORT).show()
+                        } else {
+                            com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
+                                fragment, hit.code, hit.name, hit.price, hit.latestGainPct
+                            )
+                        }
                     },
-                    onAdd = { hit -> addToWatchlist(ctx, hit) }
+                    onAdd = { hit ->
+                        addToWatchlist(ctx, fragment, hit, afterAdded = {
+                            if (showing) { ov.removeAllViews(); doScan() }
+                        })
+                    }
                 )
                 ov.removeAllViews()
                 ov.addView(panel)
@@ -415,32 +482,6 @@ object ResonanceAmbushKit {
             showing = false
             overlay?.visibility = View.GONE
             anchor.visibility = View.VISIBLE
-        }
-
-        private fun addToWatchlist(ctx: Context, h: Hit) {
-            fragment.viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-                try {
-                    val today = java.time.LocalDate.now().toString()
-                    val dao = StockDatabase.getInstance(ctx.applicationContext).userWatchlistDao()
-                    val exists = dao.getByCode(h.code)
-                    if (exists != null) {
-                        withContext(Dispatchers.Main) { Toast.makeText(ctx, "${h.name} 已在自选", Toast.LENGTH_SHORT).show() }
-                        return@launch
-                    }
-                    dao.insertAll(listOf(UserWatchlistEntity(
-                        stockCode = h.code, stockName = h.name, source = "resonance_ambush",
-                        addedDate = today, buyPrice = 0.0, scoreAtAdd = 0,
-                        status = "WATCHING", notes = "强共振埋伏(信号${h.signalDate})"
-                    )))
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(ctx, "✅ ${h.name} 已加入自选", Toast.LENGTH_SHORT).show()
-                        // 2026-11-17 方案A：加入自选后立即重扫，新票即出现在「观察中」区。
-                        if (showing) { overlay?.let { (it.parent as? ViewGroup)?.removeView(it) }; overlay = null; doScan() }
-                    }
-                } catch (e: Exception) {
-                    withContext(Dispatchers.Main) { Toast.makeText(ctx, "加入失败：${e.message}", Toast.LENGTH_SHORT).show() }
-                }
-            }
         }
     }
 }

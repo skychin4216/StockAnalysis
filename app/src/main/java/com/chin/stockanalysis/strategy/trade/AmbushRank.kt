@@ -59,7 +59,9 @@ object AmbushRank {
         /** 兼容旧字段（原 PC 连板提示），本机自算恒为空。纯展示，不参与打分。 */
         val limitHint: String = "",
         val trendBonus: Double = 0.0,
-        val trendLabel: String = ""
+        val trendLabel: String = "",
+        /** 2026-11-16：当日共振买信号数（>=3 才进 top10，见 rank 的 filter）。 */
+        val resonanceBuy: Int = 0
     )
 
     private class Acc(val code: String) {
@@ -89,7 +91,9 @@ object AmbushRank {
         val trend: Double,
         val trendLabel: String,
         /** 跌势衰竭信号个数 0~4：缩量止跌 / 近3日不新低 / RSI6拐头 / 长下影收阳。 */
-        val exhaust: Int
+        val exhaust: Int,
+        /** 2026-11-16：当日同指标共振买信号数（与详情页红圈/埋伏同算法，>=3 才算共振）。 */
+        val resonanceBuy: Int = 0
     )
 
     /** 指数闸门：主板看上证，科技票看科创50。scale=0 表示整路抄底关闭。 */
@@ -108,7 +112,7 @@ object AmbushRank {
      * 趋势加分（原 PC `_ambush_rank._trend_of` 同口径）：MA5>MA10>MA20>MA60 且 MA20 上行 → 12；
      * MA5>MA20 且 MA20 上行 → 8；站上 MA20 且 MA20 上行 → 5。均线没走顺 = 0，**不扣分**。
      */
-    private fun trendOf(bars: List<DailySnapshotEntity>): Pair<Double, String> {
+    fun trendOf(bars: List<DailySnapshotEntity>): Pair<Double, String> {
         if (bars.size < 65) return 0.0 to ""
         val c = bars.map { it.close }
         fun ma(off: Int, n: Int): Double {
@@ -230,7 +234,11 @@ object AmbushRank {
         null
     }
 
-    suspend fun rank(ctx: Context, top: Int = 10): List<Row> = withContext(Dispatchers.IO) {
+    /**
+     * @param mainBoardOnly 2026-11-16：仅主板模式下由 Fragment 传入 —— 最终 take 前剔除
+     *   创业板/科创板/北交所，保证凑满 top 只全是主板票（否则 UI 过滤后 TOP 会不满 10）。
+     */
+    suspend fun rank(ctx: Context, top: Int = 10, mainBoardOnly: Boolean = false): List<Row> = withContext(Dispatchers.IO) {
         val dao = runCatching {
             com.chin.stockanalysis.stock.database.StockDatabase.getInstance(ctx).dailySnapshotDao()
         }.getOrNull()
@@ -273,10 +281,29 @@ object AmbushRank {
                 val pos60 = if (max60 > 0) (last / max60 - 1) * 100 else 0.0
                 val (tb, tl) = trendOf(bars)
                 val bare = code.takeLast(6)
+                // 2026-11-16：当日共振买信号数（与详情页红圈/共振埋伏完全同算法：
+                // 2026-11-18：买卖共振统一走 TechChartKit.barsOf + resonanceOf（唯一入口，
+                // 与详情页/埋伏/回测同口径，不再用 ResonanceAlgo.toBars + raw 分裂）。
+                var resonanceBuy = 0
+                try {
+                    val tbars = com.chin.stockanalysis.strategy.trade.ui.TechChartKit.barsOf(bars)
+                    val outcome = com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.evaluate(
+                        tbars, com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Sig.values().toSet())
+                    if (outcome != null) {
+                        val (bm, sm) = com.chin.stockanalysis.strategy.trade.ui.TechChartKit
+                            .resonanceOf(outcome, tbars.size)
+                        val lastIdx = tbars.size - 1
+                        // 买共振必须没被同日卖共振抵消
+                        if ((bm[lastIdx] ?: 0) >= 3 && (sm[lastIdx] ?: 0) == 0) {
+                            resonanceBuy = bm[lastIdx] ?: 0
+                        }
+                    }
+                } catch (_: Exception) { }
                 metrics[bare] = M(
                     code = code, bare = bare, name = bars.last().name, price = last,
                     streak = streak, drop = drop, rsi6 = rsi6(c), pos60 = pos60,
-                    trend = tb, trendLabel = tl, exhaust = exhaustOf(bars, streak, c)
+                    trend = tb, trendLabel = tl, exhaust = exhaustOf(bars, streak, c),
+                    resonanceBuy = resonanceBuy
                 )
             }
         }
@@ -385,10 +412,15 @@ object AmbushRank {
             if (a.name.isBlank() || a.name == bare) a.name = m.name.ifBlank { bare }
         }
 
+        // 2026-11-16 用户口径：共振信号(>=3)优先；若共振票不足 top 数，
+        // 用「现有评分方案最高且未入选」的票补足（不强行留空）。
+        // 实现：把"是否共振"作为第一排序键（共振在前），其余按原评分 —— 取 top 即自动补足。
         pool.values.map { a ->
+            val rb = metrics[a.code.takeLast(6)]?.resonanceBuy ?: 0
             var score = 50.0 + a.hits.sumOf { it.third } + a.trendBonus
             val extra = a.sources.size - 1
             if (extra > 0) score += 8.0 * extra
+            if (rb >= 3) score += 6.0   // 共振强加分（已 filter，这里拉开档内顺序）
             Row(
                 code = a.code,
                 name = a.name.ifBlank { a.code },
@@ -400,15 +432,53 @@ object AmbushRank {
                     if (a.trendLabel.isNotBlank()) {
                         append(" · 趋势+%d(%s)".format(a.trendBonus.toInt(), a.trendLabel))
                     }
+                    if (rb >= 3) append(" · 🔥共振%d".format(rb))
                 },
                 sources = a.sources,
                 trendBonus = a.trendBonus,
-                trendLabel = a.trendLabel
+                trendLabel = a.trendLabel,
+                resonanceBuy = rb
             )
+        }.let { all ->
+            // 2026-11-16：仅主板模式在排序前剔除非主板（保证 TOP 满额全是主板票）
+            if (mainBoardOnly) all.filter { r ->
+                when (r.code.takeLast(6).take(3)) {
+                    "600", "601", "603", "605", "000", "001", "002", "003" -> true
+                    else -> false
+                }
+            } else all
         }.sortedWith(
-            compareByDescending<Row> { it.score }
+            // ① 共振≥3 的排最前（档内按共振数、再按评分）；② 其余按评分降序补足空缺
+            compareByDescending<Row> { it.resonanceBuy >= 3 }
+                .thenByDescending { it.resonanceBuy }
+                .thenByDescending { it.score }
                 .thenByDescending { it.sources.size }
                 .thenBy { it.code }
-        ).take(top.coerceAtLeast(1))
+        ).take(top.coerceAtLeast(1)).let { picked ->
+            // 2026-11-16：若仍不足 top，从全池 metrics 补足（共振优先→主板优先→低位优先）
+            if (picked.size >= top) return@let picked
+            val have = picked.map { it.code.takeLast(6) }.toSet()
+            val fill = metrics.values
+                .filter { it.bare !in have }
+                .sortedWith(compareByDescending<M> { it.resonanceBuy >= 3 }
+                    .thenByDescending { it.resonanceBuy }
+                    // 主板票优先：与 mainBoardOnly 同口径，防 UI 过滤后 TOP 不满
+                    .thenByDescending { (it.bare[0] == '6' && it.bare[1] == '0') || it.bare[0] == '0' }
+                    .thenBy { it.pos60 }   // 低位优先（pos60 越小越接近低点，埋伏口径）
+                    .thenBy { it.bare })
+                .take(top - picked.size)
+                .map { m ->
+                    Row(
+                        code = m.code, name = m.name, price = m.price,
+                        score = 50.0 + m.trend + if (m.resonanceBuy >= 3) 6.0 else 0.0,
+                        zone = if (m.price > 0) "%.2f~%.2f".format(m.price * 0.98, m.price * 1.02) else "—",
+                        reason = "全池补充" + if (m.resonanceBuy >= 3) " · 🔥共振%d".format(m.resonanceBuy) else "",
+                        sources = listOf("全池"),
+                        trendBonus = m.trend, trendLabel = m.trendLabel,
+                        resonanceBuy = m.resonanceBuy
+                    )
+                }
+            picked + fill
+        }
     }
 }

@@ -27,6 +27,8 @@ sys.path.insert(0, os.path.join(ROOT, "smalltools"))
 from _kline_store import load_store                 # noqa: E402
 from _t_resonance import WIN, MIN_STRONG              # noqa: E402
 from _watch_resonance_buy import _signal_points      # noqa: E402
+import _trend_gate                                    # noqa: E402  2026-11-17 趋势必要条件闸
+import _resonance_trade as _rt                        # noqa: E402  2026-11-18 共振买入有效性过滤
 from collections import defaultdict                  # noqa: E402
 
 OUT = os.path.join(ROOT, "data", "_resonance_ambush.json")
@@ -97,6 +99,17 @@ def scan(store=None, max_codes=0):
             continue
         if last_sell is not None and last_sell > last_buy:
             continue
+        # 2026-11-17 趋势必要条件（与 APK TrendGate.kt 同口径）：共振≥3 还不够，
+        # 趋势必须向上/有支撑；剑桥科技这类中枢持续下移的票即使最低位共振也不入选。
+        trend_ok, trend_label, _, _ = _trend_gate.evaluate(win)
+        if not trend_ok:
+            continue
+        # 2026-11-18 用户口径①：历史「买共振后均收益≤0」的票不能买（有效性过滤）。
+        # 样本不足(<2笔)保守放行；与 APK ResonanceTradeAlgo.effectiveness 同口径。
+        _avg, _wr, _en, _valid = _rt.eval_effectiveness(win, min_strong=MIN_RESONANCE,
+                                                        max_hold=10, code=code)
+        if _en >= 2 and not _valid:
+            continue
         d = last_buy
         sig = win[d]
         sig_close = float(sig["close"])
@@ -114,6 +127,7 @@ def scan(store=None, max_codes=0):
             "signal_gain_pct": round(gain, 3),
             "buy_count": len(buy[d]),
             "bench": bench_cache[bc],
+            "trend_label": trend_label,
         })
     # 只看「全市场最新交易日」这一天：各票日线新鲜度不同（有的到11-16、有的只到11-13），
     # 必须按全局最新日期对齐，否则会混入几天前的旧信号（与 APK 本机统一最新日口径一致）。

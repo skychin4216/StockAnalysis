@@ -1,5 +1,6 @@
 package com.chin.stockanalysis.strategy.trade.ui
 
+import com.chin.stockanalysis.strategy.techsignal.TechSignalEngine
 import com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.TechBar
 
 /**
@@ -16,28 +17,77 @@ object ResonanceTradeAlgo {
     data class Entry(val ok: Boolean, val price: Double, val reason: String)
     data class Exit(val price: Double, val reason: String, val exitIdx: Int)
 
+    /** 执行模式：CLOSE=收盘复盘(次日开盘买)；INTRADAY=盘中实时(当前价即刻买)。 */
+    enum class Mode { CLOSE, INTRADAY }
+
     private fun isStar(code: String) =
         code.startsWith("sh688") || code.startsWith("sh689") ||
             code.startsWith("sz300") || code.startsWith("sz301")
-    // 2026-11-18 审查修：北交所 30% 涨停，不能误用主板 9.5%
     private fun limitPct(code: String) = when {
         code.startsWith("bj") -> 0.295
         isStar(code) -> 0.195
         else -> 0.095
     }
 
-    /** 买共振确认日 idx → 次日开盘可执行买入。 */
-    fun planEntry(bars: List<TechBar>, idx: Int, code: String): Entry {
-        if (idx < 0 || idx + 1 >= bars.size) return Entry(false, 0.0, "信号在最后一根/无次日")
+    /**
+     * 2026-11-18 用户口径②：共振定「要不要买」，BOLL/WR 定「挂什么价」。
+     * 目标挂单价 = BOLL 下轨 与 信号日 low 之间（超卖 WR>65 取靠近 low，否则取下轨略上），
+     * 且不超过信号日收盘×0.99（不追高）。取不到 BOLL 时回落 low×1.005。
+     */
+    fun bestBuyPrice(
+        bars: List<TechBar>, outcome: TechSignalEngine.Outcome?, idx: Int
+    ): Pair<Double, String> {
+        if (idx < 0 || idx >= bars.size) return 0.0 to "无信号bar"
+        val low = bars[idx].low.toDouble()
+        val close = bars[idx].close.toDouble()
+        val loBoll = outcome?.plots?.get(TechSignalEngine.Sig.BOLL)
+            ?.lines?.firstOrNull { it.first == "下轨" }?.second?.getOrNull(idx) ?: Double.NaN
+        val wrPlot = outcome?.plots?.get(TechSignalEngine.Sig.WR)
+        val wr1 = wrPlot?.lines?.firstOrNull { it.first == "WR1" }?.second?.getOrNull(idx) ?: Double.NaN
+        val oversold = wr1 > 65.0
+        val ceiling = close * 0.99
+        val target = when {
+            loBoll.isFinite() && loBoll > 0 && oversold ->
+                minOf(ceiling, low + (loBoll - low).coerceAtLeast(0.0) * 0.3)
+            loBoll.isFinite() && loBoll > 0 ->
+                minOf(ceiling, low + (loBoll - low).coerceAtLeast(0.0) * 0.6)
+            else -> minOf(ceiling, low * 1.005)
+        }
+        val label = if (loBoll.isFinite()) "BOLL下轨${"%.2f".format(loBoll)}${if (oversold) "·WR超卖" else ""}" else "WR/低位估算"
+        return target to label
+    }
+
+    /**
+     * 买共振确认 → 可执行买入。
+     * - CLOSE 模式（收盘复盘）：执行价=次日开盘（无未来函数）；涨停买不到跳过。
+     * - INTRADAY 模式（盘中实时）：用户口径①——信号确认后当即可按实时价买，不追高（实时价 > 目标价×1.02 放弃）。
+     */
+    fun planEntry(
+        bars: List<TechBar>, idx: Int, code: String,
+        mode: Mode = Mode.CLOSE, livePrice: Double = 0.0,
+        outcome: TechSignalEngine.Outcome? = null
+    ): Entry {
+        if (idx < 0 || idx >= bars.size) return Entry(false, 0.0, "无信号bar")
         val closeD = bars[idx].close.toDouble()
+        val lim = limitPct(code)
+        val (target, basis) = bestBuyPrice(bars, outcome, idx)
+        if (mode == Mode.INTRADAY) {
+            if (livePrice <= 0) return Entry(false, 0.0, "盘中模式需实时价")
+            if (livePrice >= closeD * (1 + lim))
+                return Entry(false, livePrice, "已封涨停/涨超阈值(${"%.1f".format(lim * 100)}%)：买不到")
+            if (livePrice > target * 1.02)
+                return Entry(false, livePrice, "实时价${"%.2f".format(livePrice)}>目标${"%.2f".format(target)}×1.02：不追高，放弃")
+            return Entry(true, livePrice, "盘中即时买入（$basis，目标${"%.2f".format(target)}）")
+        }
+        // CLOSE 模式：收盘确认 → 次日开盘
+        if (idx + 1 >= bars.size) return Entry(false, 0.0, "信号在最后一根/无次日")
         val openNext = bars[idx + 1].open.toDouble()
         if (closeD <= 0 || openNext <= 0) return Entry(false, 0.0, "价格数据缺失")
-        val lim = limitPct(code)
         if (openNext >= closeD * (1 + lim))
             return Entry(false, openNext, "次日开盘≥涨停阈值(${"%.1f".format(lim * 100)}%)：买不到")
-        if (openNext >= closeD * 1.03)
-            return Entry(true, openNext, "次日高开>3%：可买但警惕追高")
-        return Entry(true, openNext, "次日开盘买入")
+        if (openNext > target * 1.02)
+            return Entry(true, openNext, "次日高开>目标($basis ${"%.2f".format(target)})×1.02：可买但追高警惕")
+        return Entry(true, openNext, "次日开盘买入（$basis 目标${"%.2f".format(target)}）")
     }
 
     private fun ma(bars: List<TechBar>, endExclusive: Int, period: Int): Double {
@@ -47,10 +97,25 @@ object ResonanceTradeAlgo {
         return s / period
     }
 
-    /** 卖共振确认日 sellIdx → 次日开盘卖；站MA20 且次日不低开可延后1日。 */
-    fun planExit(bars: List<TechBar>, sellIdx: Int, code: String, trailing: Boolean = true): Exit? {
+    /**
+     * 卖共振确认 → 卖出。
+     * - CLOSE 模式：次日开盘卖（收盘复盘口径）；
+     * - INTRADAY 模式：用户口径①——盘中确认卖共振即刻按实时价卖（跌停卖不出则标注）。
+     */
+    fun planExit(
+        bars: List<TechBar>, sellIdx: Int, code: String, trailing: Boolean = true,
+        mode: Mode = Mode.CLOSE, livePrice: Double = 0.0
+    ): Exit? {
         val n = bars.size
-        if (sellIdx < 0 || sellIdx + 1 >= n) return null
+        if (sellIdx < 0 || sellIdx >= n) return null
+        if (mode == Mode.INTRADAY) {
+            if (livePrice <= 0) return null
+            val lim = limitPct(code)
+            if (livePrice <= bars[sellIdx].close.toDouble() * (1 - lim))
+                return Exit(livePrice, "已跌停/跌超阈值：卖不出，挂单等开板", sellIdx)
+            return Exit(livePrice, "盘中卖共振即时卖出", sellIdx)
+        }
+        if (sellIdx + 1 >= n) return null
         fun nextOpen(i: Int): Double? = if (i + 1 < n) bars[i + 1].open.toDouble() else null
         var px = nextOpen(sellIdx) ?: return null
         var reason = "卖共振次日开盘卖出"

@@ -56,7 +56,8 @@ object TechChartKit {
      */
     fun lastResonance(outcome: Outcome, bars: List<TechBar>): Pair<Int, Int> {
         if (bars.isEmpty()) return 0 to 0
-        val (b, s) = resonanceStrength(outcome, bars.size)
+        // 2026-11-18：买卖共振唯一入口 resonanceOf（不再用 compress 的 resonanceStrength）
+        val (b, s) = resonanceOf(outcome, bars.size)
         val last = bars.size - 1
         return (b[last] ?: 0) to (s[last] ?: 0)
     }
@@ -145,6 +146,7 @@ object TechChartKit {
      * 共振事件下标（与共振卡同口径）：两个不同信号在 ±[tol] 日内给出同向买卖点 → 取两者较大日。
      * @return (买点共振日, 卖点共振日)，均在 [from, n) 内、去重升序。
      */
+    @Deprecated("全项目已统一用 resonanceOf（真实同日不压缩），本函数保留仅为历史兼容，禁止新代码调用")
     internal fun resonanceStrength(outcome: Outcome, n: Int, tol: Int = 0): Pair<Map<Int, Int>, Map<Int, Int>> {
         // 2026-11-16 用户口径：共振必须发生在**真实有信号的当天**。
         // 旧实现 tol=2 把每个信号点 ±2 日扩散，导致「海康威视 11-11/11-12 根本没有信号，
@@ -168,14 +170,12 @@ object TechChartKit {
     }
 
     /**
-     * 逐日共振强度（**不 compress**），供「埋伏扫描」等需要精确定位真实信号日的场景。
-     * 与 [resonanceStrength] 同一算法（真实同日、同信号数），只是不做相邻聚簇——
-     * compress 会把簇代表日左移/右移，导致「近3日窗口」误判（潞安环能 11-09 的共振被算进窗口）。
-     * @return 两个 map：key=bar下标，value=当日同向不同信号数（>=2 才算共振）
+     * 2026-11-18：买卖共振**唯一入口**（全项目统一，禁止再分 resonanceStrength/resonanceRaw）。
+     * 口径固定：真实同日、不扩散、不 compress。详情页画圈 / 卡片统计 / 埋伏扫描 / 雷达TOP10 /
+     * 回测 / 台账 全部调本函数，确保「图上圈 = 明细 = 埋伏 = 统计」四处严格一致。
+     * @return 逐日 (买共振map, 卖共振map)：key=bar下标, value=当日同向不同信号数（>=2）
      */
-    internal fun resonanceStrengthRaw(
-        outcome: Outcome, n: Int
-    ): Pair<Map<Int, Int>, Map<Int, Int>> {
+    fun resonanceOf(outcome: Outcome, n: Int): Pair<Map<Int, Int>, Map<Int, Int>> {
         fun one(sel: (Plot) -> List<Int>): Map<Int, Int> {
             val cnt = HashMap<Int, MutableSet<Sig>>()
             outcome.plots.forEach { (sig, pl) ->
@@ -187,15 +187,6 @@ object TechChartKit {
         }
         return one { it.buys } to one { it.sells }
     }
-
-    /**
-     * 2026-11-17：详情页K线共振圈 与 共振埋伏扫描 的**唯一公开入口**（双端匹配）。
-     * 口径固定：真实同日、不扩散、不 compress，open==0 用 close 兜底（与详情页 buildIndicatorPane 一致）。
-     * 传入的 bars 需与扫描端同源（同为 daily_snapshot 升序、根数一致），否则末根下标对不上。
-     * @return 逐日 (买共振map, 卖共振map)：key=bar下标, value=当日同向不同信号数（>=2）
-     */
-    fun resonanceOf(outcome: Outcome, n: Int): Pair<Map<Int, Int>, Map<Int, Int>> =
-        resonanceStrengthRaw(outcome, n)
 
     /** 由日线快照直接构造与详情页同源的 bars（open==0 兜底 close），供埋伏扫描调用以对齐末根。 */
     fun barsOf(snaps: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>): List<TechBar> =

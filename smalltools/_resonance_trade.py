@@ -19,8 +19,10 @@
 与 APK Kotlin `ResonanceTradeAlgo.kt` 同口径，修改必须双端同步。
 
 暴露函数：
-  plan_entry(snaps, buy_idx)        → (可执行?, 买入价, 原因)
-  plan_exit(snaps, buy_idx, sell_idx) → (卖出价, 原因, 持有天数)
+  best_buy_price(snaps, buy_idx, boll_lower, wr1) → (挂单价, 依据)   BOLL/WR 定买点
+  plan_entry(snaps, buy_idx, code, mode, live_price, ...) → (ok, 买入价, 原因)
+      mode=close(默认,次日开盘) / intraday(盘中实时即刻买，用户口径①)
+  plan_exit(snaps, buy_idx, sell_idx, code, ..., mode, live_price) → (卖出价, 原因, bar下标)
   eval_effectiveness(snaps, max_hold) → (均收益, 胜率, 笔数, 是否valid)
 """
 from __future__ import print_function
@@ -43,21 +45,57 @@ def _limit_pct(code):
     return LIMIT_STAR if _is_star(code) else LIMIT_MAIN
 
 
-def plan_entry(snaps, buy_idx, code=""):
-    """买共振确认日 buy_idx → 次日开盘可执行买入。返回 (ok, price, reason)。"""
+def best_buy_price(snaps, buy_idx, boll_lower=None, wr1=None):
+    """2026-11-18 用户口径②：共振定买不买，BOLL/WR 定挂什么价。
+    目标价 = BOLL下轨 与 当日low 之间（WR>65超卖取靠近low），不超 close×0.99。
+    boll_lower/wr1 由调用方从信号引擎取；取不到时回落 low*1.005。"""
+    if buy_idx < 0 or buy_idx >= len(snaps):
+        return 0.0, "无信号bar"
+    low = float(snaps[buy_idx].get("low") or 0)
+    close = float(snaps[buy_idx].get("close") or 0)
+    ceiling = close * 0.99
+    bl = boll_lower if (boll_lower is not None and math.isfinite(boll_lower) and boll_lower > 0) else None
+    oversold = wr1 is not None and math.isfinite(wr1) and wr1 > 65
+    if bl is not None and bl >= low:
+        target = min(ceiling, low + (bl - low) * (0.3 if oversold else 0.6))
+        basis = "BOLL下轨%.2f%s" % (bl, "·WR超卖" if oversold else "")
+    else:
+        target = min(ceiling, low * 1.005)
+        basis = "WR/低位估算"
+    return target, basis
+
+
+def plan_entry(snaps, buy_idx, code="", mode="close", live_price=0.0,
+               boll_lower=None, wr1=None):
+    """买共振确认 → 可执行买入。
+    mode=close(默认)：次日开盘买（收盘复盘，无未来函数）；
+    mode=intraday：盘中实时按 live_price 即刻买（不追高）。
+    返回 (ok, price, reason)。"""
     n = len(snaps)
-    if buy_idx < 0 or buy_idx + 1 >= n:
-        return False, 0.0, "信号在最后一根/无次日，无法执行"
+    if buy_idx < 0 or buy_idx >= n:
+        return False, 0.0, "无信号bar"
     close_d = float(snaps[buy_idx].get("close") or 0)
+    limit = _limit_pct(code)
+    target, basis = best_buy_price(snaps, buy_idx, boll_lower, wr1)
+    if mode == "intraday":
+        if live_price <= 0:
+            return False, 0.0, "盘中模式需实时价"
+        if live_price >= close_d * (1 + limit):
+            return False, live_price, "已封涨停/涨超阈值(%.1f%%)：买不到" % (limit * 100)
+        if live_price > target * 1.02:
+            return False, live_price, "实时价%.2f>目标%.2f×1.02：不追高放弃" % (live_price, target)
+        return True, live_price, "盘中即时买入（%s 目标%.2f）" % (basis, target)
+    # close 模式
+    if buy_idx + 1 >= n:
+        return False, 0.0, "信号在最后一根/无次日"
     open_next = float(snaps[buy_idx + 1].get("open") or 0)
     if close_d <= 0 or open_next <= 0:
         return False, 0.0, "价格数据缺失"
-    limit = _limit_pct(code)
     if open_next >= close_d * (1 + limit):
-        return False, open_next, "次日开盘≥涨停阈值(%.1f%%)：买不到，跳过" % (limit * 100)
-    if open_next >= close_d * 1.03:
-        return True, open_next, "次日高开>3%：可买但需警惕追高"
-    return True, open_next, "次日开盘买入"
+        return False, open_next, "次日开盘≥涨停阈值(%.1f%%)：买不到" % (limit * 100)
+    if open_next > target * 1.02:
+        return True, open_next, "次日高开>目标(%s %.2f)×1.02：可买但追高警惕" % (basis, target)
+    return True, open_next, "次日开盘买入（%s 目标%.2f）" % (basis, target)
 
 
 def _ma(snaps, end_exclusive, period):
@@ -70,12 +108,22 @@ def _ma(snaps, end_exclusive, period):
     return sum(vals) / period
 
 
-def plan_exit(snaps, buy_idx, sell_idx, code="", use_trailing=True):
-    """卖共振确认日 sell_idx → 次日开盘卖；动态止盈可延后1~2日。
+def plan_exit(snaps, buy_idx, sell_idx, code="", use_trailing=True,
+              mode="close", live_price=0.0):
+    """卖共振确认 → 卖出。mode=close 次日开盘；mode=intraday 盘中实时即刻卖。
     返回 (卖出价, 原因, 实际卖出bar下标)。"""
     n = len(snaps)
-    if sell_idx is None or sell_idx <= buy_idx:
+    if sell_idx is None or sell_idx < 0 or sell_idx >= n:
         return None, "无有效卖点", None
+    if mode == "intraday":
+        if live_price <= 0:
+            return None, "盘中模式需实时价", None
+        limit = _limit_pct(code)
+        if live_price <= float(snaps[sell_idx].get("close") or 0) * (1 - limit):
+            return live_price, "已跌停/跌超阈值：卖不出，挂单等开板", sell_idx
+        return live_price, "盘中卖共振即时卖出", sell_idx
+    if sell_idx <= buy_idx:
+        return None, "卖点早于买点", None
     # 基础：卖信号次日开盘
     def next_open(idx):
         if idx + 1 >= n:
