@@ -1253,16 +1253,14 @@ class StockDetailFragment : Fragment() {
                 // 3f（2026-11-13）：副图改为**独立缩放**，主图缩放不再驱动副图视口（lastSubChart 置空）
                 lastSubChart = null
                 // 复刻指标页：K线 + WR/RSI6/OBV/SKDJ/BIAS/BOLL 7 信号副图，买卖点按真实价格标注
-                // 2026-11-12：补统一的「副图·」标题 + 数据截至，避免用户以为该 tab 没有图
-                val asOf = snaps.maxByOrNull { it.date }?.date ?: "—"
+                // P0 修复（2026-11-17）：本页两处共用——①共振圈必须与「共振埋伏」扫描完全同源，
+                // ②固定取最近 RESONANCE_BARS 根（不跟随 K 线时间范围），否则 MACD/RSI/OBV 全序列
+                // 递推到末根的值随根数变化 → 埋伏列≥3、详情页圈数对不上。两端统一 barsOf + 同根数。
+                val resSnaps = allKlineSnaps.takeLast(
+                    com.chin.stockanalysis.strategy.trade.ui.ResonanceAmbushKit.RESONANCE_BARS)
+                val asOf = resSnaps.maxByOrNull { it.date }?.date ?: "—"
                 val title = "指标信号（K线 + 7 信号副图）· 📅 数据截至 $asOf · ↓ 图在下方"
-                val bars = snaps.map { b ->
-                    TechSignalEngine.TechBar(
-                        b.date,
-                        if (b.open == 0.0) b.close else b.open,
-                        b.high, b.low, b.close, b.volume.toDouble()
-                    )
-                }
+                val bars = com.chin.stockanalysis.strategy.trade.ui.TechChartKit.barsOf(resSnaps)
                 val outcome = TechSignalEngine.evaluate(bars, TechSignalEngine.Sig.values().toSet(), null)
                 val inner = if (outcome == null) {
                     LinearLayout(requireContext()).apply {

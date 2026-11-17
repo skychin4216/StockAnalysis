@@ -1311,6 +1311,15 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 雷达 tab 加载失败(不影响其它页): {_e}")
 
+        # 共振埋伏（2026-11-17，镜像 APK「雷达 → 共振埋伏」页）：
+        # 强共振表（当日≥3买共振无卖，可点列排序）+ 观察中区，数据源 data/_resonance_ambush.json
+        try:
+            from autoquant.gui.resonance_ambush_tab import ResonanceAmbushTab
+            self.resonance_ambush_tab = ResonanceAmbushTab(root_getter=lambda: getattr(self, "right_panel", None))
+            right_panel.addTab(self.resonance_ambush_tab, "共振埋伏")
+        except Exception as _e:  # noqa: BLE001
+            print(f"[gui] 共振埋伏 tab 加载失败(不影响其它页): {_e}")
+
         # 抄底标签页（2026-10-14 与 APK 同步：连跌榜/超跌/ETF低吸/埋伏 四源合并 + ETF持有标注）
         try:
             from autoquant.gui.dip_tab import DipTab
