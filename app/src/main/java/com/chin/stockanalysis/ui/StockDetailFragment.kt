@@ -179,6 +179,8 @@ class StockDetailFragment : Fragment() {
     // 2026-11-16：属性速览卡各异步数据（到货即回填 fillAttrBox）
     private var attrRating = ""
     private var attrFunds = ""
+    // 2026-11-16：基准大盘环境（传统看上证 / 科技看创业板·科创50），共振卡顶部提示
+    private var benchLine = ""
     private var attrYield = ""
 
     // K 线图时间范围状态
@@ -266,9 +268,20 @@ class StockDetailFragment : Fragment() {
         // 2026-11-16 用户口径：属性速览（MA5.. / K线形态 / 基金持仓 / 机构评级 / 高息）放**卡片最上方、
         // 所属板块下方**——进页一眼看全，不必滚到 K线/评级/股息各卡里翻。异步数据到货后由
         // loadKlineAndRatings / buildDividendSection 回填 attrBox。
+        // 2026-11-16 用户口径：所属板块并入属性速览一张卡，删去独立的"所属板块"标题行。
+        // 卡内顺序 = 板块(含实时趋势) → MA/形态 → 评级 → 持仓 → 股息。
         attrBox = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
-        val attrCard = createSectionCard()
-        attrCard.addView(createSectionTitle("📋 属性速览（MA · 形态 · 评级 · 持仓 · 高息）"))
+        sectorHost = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+        attrInfoBox = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+        trendDetailHost = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+        dividendHost = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+        attrBox.addView(sectorHost)
+        attrBox.addView(attrInfoBox)
+        attrBox.addView(trendDetailHost)
+        attrBox.addView(dividendHost)
+        // 2026-11-16：属性速览改用指标信号同款深色卡片；高息详情也剪切进本卡，不再单独一张卡
+        val attrCard = createDarkCard()
+        attrCard.addView(createDarkCardTitle("属性速览（板块.MA.形态.评级.持仓.股息）"))
         attrCard.addView(attrBox)
         contentContainer.addView(attrCard)
 
@@ -280,8 +293,6 @@ class StockDetailFragment : Fragment() {
         factorCard.addView(createSectionTitle("🧪 因子打分（近250日分位，下方为各因子分值与强弱）"))
         factorCard.addView(factorHost)
 
-        dividendHost = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
-
         // 🧠 综合分析（2026-11-14 用户口径）：本地 DAG 三周期打分（确定性，先出）
         //  + LLM 智能体（StockAnalysisAgent，语义补充，后出）合并为**一张卡**，避免两处结论互相打架。
         aiQuickHost = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
@@ -291,12 +302,11 @@ class StockDetailFragment : Fragment() {
         aiResultCard.addView(sectionDivider("LLM 智能体补充（StockAnalysisAgent · 失败自动回落本地结论）"))
         aiResultCard.addView(aiQuickHost)
 
-        // 📈 K线走势 + 机构评级 + 基金持仓
+        // 2026-11-16：评级/持仓/股息摘要已并入上方属性速览卡，下方只保留 K线图，不再重复文字版
         val klineCard = createSectionCard()
-        klineCard.addView(createSectionTitle("📈 K线走势 / 机构评级 / 基金持仓"))
+        klineCard.addView(createSectionTitle("K线走势"))
         klineCard.addView(aiDetailContainer)
         contentContainer.addView(klineCard)
-        contentContainer.addView(dividendHost)
         contentContainer.addView(factorCard)
         contentContainer.addView(aiResultCard)
 
@@ -579,11 +589,11 @@ class StockDetailFragment : Fragment() {
         while (codeSectorRow.childCount > 1) {
             codeSectorRow.removeViewAt(codeSectorRow.childCount - 1)
         }
-        // 添加新板块标签
-        if (subSector.isNotEmpty() && subSector != "-") {
+        // 添加新板块标签（2026-11-16：过滤纯英文/拼音板块代码）
+        if (isDisplaySector(subSector)) {
             codeSectorRow.addView(createTagChip(subSector, "#E65100"))
         }
-        for (sector in sectors.take(2)) {
+        for (sector in sectors.filter { isDisplaySector(it) }.take(2)) {
             if (sector != subSector) {
                 codeSectorRow.addView(createTagChip(sector, "#1565C0"))
             }
@@ -606,6 +616,13 @@ class StockDetailFragment : Fragment() {
     private fun capText(): String =
         if (lastMarketCap > 0) "市值 ${String.format("%.0f", lastMarketCap)}亿" else "市值 —"
 
+    /** 板块名是否值得展示：过滤纯英文/拼音代码（如 noferro / nonferrous_metals）与占位词。 */
+    private fun isDisplaySector(s: String): Boolean {
+        val t = s.trim()
+        if (t.isEmpty() || t == "-" || t == "其他" || t.equals("null", true)) return false
+        return t.any { it.code in 0x4E00..0x9FFF }   // 至少含一个汉字
+    }
+
     // ── AI 分析展开区域 ──
     private var aiExpanded = false
     private var aiContentAdded = false
@@ -616,8 +633,11 @@ class StockDetailFragment : Fragment() {
     private lateinit var aiBtnRow: LinearLayout             // 底部「向AI追问」按钮行（常驻 root 底部）
 
     // ── 2026-10-29 一页全展示：主滚动流固定分区顺序 行情 → 因子 → 股息 → AI → K线 ──
-    private lateinit var quoteHost: LinearLayout     // 行情/板块/相似/新闻
-    private lateinit var attrBox: LinearLayout       // 2026-11-16：属性速览（MA/形态/评级/持仓/高息），紧跟所属板块下方
+    private lateinit var quoteHost: LinearLayout     // 行情/相似/新闻
+    private lateinit var attrBox: LinearLayout       // 2026-11-16：属性速览合并卡（板块+MA+形态+评级+持仓+股息）
+    private lateinit var sectorHost: LinearLayout    // 卡内"板块"区（原独立所属板块卡的内容）
+    private lateinit var attrInfoBox: LinearLayout   // 卡内"MA/评级/持仓/股息"文字区
+    private lateinit var trendDetailHost: LinearLayout // 卡内"趋势研判/BOLL·WR"区（原散落在 K线副图下方）
     private lateinit var factorHost: FrameLayout     // 因子画像（内嵌 FactorInsightFragment）
     private lateinit var dividendHost: LinearLayout  // 股息/高息属性
     private lateinit var aiQuickHost: LinearLayout   // AI 综合分析
@@ -698,16 +718,19 @@ class StockDetailFragment : Fragment() {
             arr.append("  · $shape")
             arr.toString()
         }
+        // 2026-11-16：🧧 高息摘要行删除（股息详情已并入下方 dividendHost，避免同一卡里重复）；
+        // 顶部先给「市值」——比英文板块代码更有用。
+        val capLine = if (lastMarketCap > 0) "市值 %.0f亿".format(lastMarketCap) else "市值 —（未取到实时）"
         val rows = listOf(
+            capLine,
             maLine,
             if (attrRating.isNotBlank()) "🏦 $attrRating" else "🏦 机构评级 —（加载中/无覆盖）",
-            if (attrFunds.isNotBlank()) "💰 $attrFunds" else "💰 基金持仓 —（加载中/未收录）",
-            if (attrYield.isNotBlank()) "🧧 $attrYield" else "🧧 高息 —（加载中/无派息）"
+            if (attrFunds.isNotBlank()) "💰 $attrFunds" else "💰 基金持仓 —（加载中/未收录）"
         )
         withContextMainIfNeeded {
-            attrBox.removeAllViews()
-            for (line in rows) attrBox.addView(TextView(requireContext()).apply {
-                text = line; textSize = 11f; setTextColor(Color.parseColor("#333333")); setPadding(4, 2, 4, 2)
+            attrInfoBox.removeAllViews()
+            for (line in rows) attrInfoBox.addView(TextView(requireContext()).apply {
+                text = line; textSize = 11f; setTextColor(Color.parseColor("#E0E0E0")); setPadding(4, 2, 4, 2)
             })
         }
     }
@@ -717,17 +740,14 @@ class StockDetailFragment : Fragment() {
         else requireActivity().runOnUiThread { block() }
     }
 
-    /** 💰 股息 / 高息属性（2026-10-29 新增：一页全展示的「股息」分区） */
+    /** 高息详情：2026-11-16 并入属性速览卡，不再单独建卡/标题 */
     private fun buildDividendSection() {
-        val card = createSectionCard()
-        card.addView(createSectionTitle("💰 股息 / 高息属性"))
         val tv = TextView(requireContext()).apply {
             text = "⏳ 股息数据载入中..."
-            textSize = 11f; setTextColor(Color.parseColor("#999999"))
+            textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
             setPadding(4, 2, 4, 2)
         }
-        card.addView(tv)
-        dividendHost.addView(card)
+        dividendHost.addView(tv)
 
         lifecycleScope.launch(Dispatchers.IO) {
             try {
@@ -773,14 +793,14 @@ class StockDetailFragment : Fragment() {
                 }
                 withContext(Dispatchers.Main) {
                     tv.text = lines.joinToString("\n")
-                    tv.setTextColor(Color.parseColor("#333333"))
+                    tv.setTextColor(Color.parseColor("#CFD8DC"))
                     tv.setLineSpacing(3f, 1f)
                 }
                 fillAttrBox()   // 高息到货，速览卡再刷一次
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     tv.text = "股息数据载入失败: ${e.message}"
-                    tv.setTextColor(Color.parseColor("#C62828"))
+                    tv.setTextColor(Color.parseColor("#EF9A9A"))
                 }
             }
         }
@@ -1255,7 +1275,7 @@ class StockDetailFragment : Fragment() {
                         })
                     }
                 } else {
-                    TechChartKit.renderSignalCharts(requireContext(), bars, outcome)
+                    TechChartKit.renderSignalCharts(requireContext(), bars, outcome, benchLine)
                 }
                 paneWrap(title, inner)
             }
@@ -2049,22 +2069,21 @@ class StockDetailFragment : Fragment() {
         klineContentContainer.addView(buildSubToolRow())
         klineContentContainer.addView(buildIndicatorPane(displaySnaps))
 
-        // ── 综合趋势分析（自动识别，用户无需自行判断） ──
-        val trendText = buildTrendAnalysis(displaySnaps)
-        klineContentContainer.addView(TextView(requireContext()).apply {
-            text = trendText
-            textSize = 10f; setTextColor(Color.parseColor("#666666"))
-            setLineSpacing(2f, 1f)
-            setPadding(0, 4, 0, 8)
-        })
-
-        // ── 2026-11-11 e：BB / WR（所有 K 线子页都可见，本机现算零外部 API）──
-        klineContentContainer.addView(TextView(requireContext()).apply {
-            text = bollWrLine(displaySnaps)
-            textSize = 9f; setTextColor(Color.parseColor("#1565C0"))
-            setLineSpacing(2f, 1f)
-            setPadding(0, 2, 0, 8)
-        })
+        // ── 2026-11-16 用户口径：趋势研判 / BOLL·WR 文字从 K线卡下移到「属性速览」卡内，
+        //    指标副图与因子打分之间不再堆一大段 MA/股息文字。K线卡只留图表。
+        if (this::trendDetailHost.isInitialized) {
+            trendDetailHost.removeAllViews()
+            trendDetailHost.addView(TextView(requireContext()).apply {
+                text = buildTrendAnalysis(displaySnaps)
+                textSize = 10f; setTextColor(Color.parseColor("#B0BEC5"))
+                setLineSpacing(2f, 1f); setPadding(0, 4, 0, 2)
+            })
+            trendDetailHost.addView(TextView(requireContext()).apply {
+                text = bollWrLine(displaySnaps)
+                textSize = 9f; setTextColor(Color.parseColor("#64B5F6"))
+                setLineSpacing(2f, 1f); setPadding(0, 2, 0, 4)
+            })
+        }
 
         // 确保容器重新布局
         klineContentContainer.requestLayout()
@@ -2531,7 +2550,6 @@ class StockDetailFragment : Fragment() {
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val db = StockDatabase.getInstance(requireContext())
-                val sb = StringBuilder()
 
                 // ── 1. K 线走势（用 CandleStickChart 真正的图表） ──
                 // 一次性拉取 500 天历史数据，按时间范围按钮动态裁剪
@@ -2556,6 +2574,38 @@ class StockDetailFragment : Fragment() {
                     }
                     Log.d(TAG, "⏱ K线网络补充 ${System.currentTimeMillis()-t0}ms")
                 }
+                // 2026-11-17 修复「国城矿业 000688 头部现价明显不对」：
+                // initialPrice 来自 PC 推送快照（可能陈旧数月），leaderData 只覆盖龙头池票，
+                // 不在龙头池的票陈旧价残留。这里独立拉一次腾讯实时价覆盖头部，
+                // 同时把末根 snaps 的 close 校正为实时价（只改本次显示，不入库），
+                // 让 K 线最后一根与头部现价一致。
+                val rt = runCatching {
+                    com.chin.stockanalysis.stock.data.StockDataFacade
+                        .getInstance(requireContext()).getRealtimeQuote(stockCode)
+                }.getOrNull()
+                if (rt != null && rt.price > 0) {
+                    initialPrice = rt.price
+                    if (initialChangePct == 0.0 && rt.changePercent != 0.0) {
+                        initialChangePct = rt.changePercent
+                    }
+                    val lastSnap = allKlineSnaps.lastOrNull()
+                    if (lastSnap != null && kotlin.math.abs(lastSnap.close - rt.price) / rt.price > 0.03) {
+                        allKlineSnaps = allKlineSnaps.dropLast(1) + lastSnap.copy(close = rt.price)
+                    }
+                    withContext(Dispatchers.Main) {
+                        val tv = root.findViewWithTag<TextView>("tvPrice")
+                        tv?.text = " ¥${String.format("%.2f", rt.price)}"
+                        val cp = root.findViewWithTag<TextView>("tvChangePct")
+                        if (cp != null && initialChangePct != 0.0) {
+                            val sign = if (initialChangePct >= 0) "+" else ""
+                            cp.text = " $sign${String.format("%.2f", initialChangePct)}%"
+                            cp.setTextColor(if (initialChangePct >= 0)
+                                Color.parseColor("#E53935") else Color.parseColor("#43A047"))
+                        }
+                    }
+                }
+                // 2026-11-16：先算基准大盘环境（共振卡顶部要用），再画 K线/指标图
+                benchLine = runCatching { computeBenchLine() }.getOrDefault("")
                 withContext(Dispatchers.Main) { aiDetailContainer.removeAllViews() }
 
                 if (allKlineSnaps.size >= 5) {
@@ -2577,9 +2627,8 @@ class StockDetailFragment : Fragment() {
                     }
                 }
 
-                // ── 2. 机构评级 ──
+                // ── 2. 机构评级（只算摘要回填上方属性速览卡，下方 K线图不再重复文字版） ──
                 val tRating = System.currentTimeMillis()
-                sb.appendLine("## 🏦 机构评级（近90天）")
                 val ratingProvider = com.chin.stockanalysis.strategy.data.InstitutionalRatingProvider()
                 val ratingSummary = ratingProvider.getRatingSummary(stockCode, days = 90)
                 Log.d(TAG, "⏱ 机构评级 ${System.currentTimeMillis()-tRating}ms")
@@ -2587,48 +2636,8 @@ class StockDetailFragment : Fragment() {
                     else "${ratingSummary.consensusRating}（${ratingSummary.totalReports}份研报）" +
                         ratingSummary.avgTargetPrice?.let { " · 目标¥${"%.2f".format(it)}" }.orEmpty()
 
-                if (ratingSummary.totalReports == 0) {
-                    sb.appendLine("⚠️ 暂无机构评级覆盖（该股票近90天无研究报告）")
-                } else {
-                    val emoji = when (ratingSummary.consensusRating) {
-                        "买入" -> "🔴"
-                        "增持" -> "🟠"
-                        "中性" -> "⚪"
-                        else -> "🟢"
-                    }
-                    sb.appendLine("共识评级: $emoji ${ratingSummary.consensusRating}（${ratingSummary.totalReports}份研报）")
-                    sb.appendLine("买入${ratingSummary.buyCount} / 增持${ratingSummary.overweightCount} / 中性${ratingSummary.neutralCount} / 卖出${ratingSummary.sellCount}")
-
-                    if (ratingSummary.avgTargetPrice != null) {
-                        val upside = if (ratingSummary.avgTargetPrice > 0 && allKlineSnaps.isNotEmpty()) {
-                            val last = allKlineSnaps.last().close
-                            (ratingSummary.avgTargetPrice - last) / last * 100
-                        } else 0.0
-                        sb.appendLine("平均目标价: ¥${"%.2f".format(ratingSummary.avgTargetPrice)}（空间${if (upside >= 0) "↑" else "↓"}${"%.1f".format(kotlin.math.abs(upside))}%）")
-                    }
-
-                    if (ratingSummary.latestOrgs.isNotEmpty()) {
-                        sb.appendLine("最近评级机构: ${ratingSummary.latestOrgs.take(3).joinToString("、")}")
-                    }
-
-                    val topRatings = ratingSummary.detailList.take(8)
-                    sb.appendLine()
-                    sb.appendLine("### 详细评级")
-                    for (r in topRatings) {
-                        val target = r.targetPriceHigh?.let { "目标¥${"%.1f".format(it)}" } ?: ""
-                        val change = if (r.ratingChange != "未知") "【${r.ratingChange}】" else ""
-                        val eps = mutableListOf<String>()
-                        r.predictEpsThisYear?.let { eps.add("今年¥${"%.2f".format(it)}") }
-                        r.predictEpsNextYear?.let { eps.add("明年¥${"%.2f".format(it)}") }
-                        sb.appendLine("• ${r.orgName}: ${r.rating} $change $target (${r.publishDate})")
-                        if (eps.isNotEmpty()) sb.appendLine("  EPS: ${eps.joinToString(" / ")}")
-                    }
-                }
-                sb.appendLine()
-
-                // ── 3. 基金持仓（来自 ETF 页签持仓矩阵，2026-11-13） ──
+                // ── 3. 基金持仓（只算摘要回填上方属性速览卡） ──
                 val tEtf = System.currentTimeMillis()
-                sb.appendLine("## 💰 基金持仓（来自 ETF 持仓矩阵）")
                 val bare = stockCode.takeLast(6)
                 val etfJson = com.chin.stockanalysis.strategy.topology.nodes.EtfHoldingsStore.loadBuiltIn(requireContext())
                 Log.d(TAG, "⏱ 基金持仓loadBuiltIn ${System.currentTimeMillis()-tEtf}ms")
@@ -2652,24 +2661,8 @@ class StockDetailFragment : Fragment() {
                 val uniq = etfHolders.distinct()
                 attrFunds = if (uniq.isEmpty()) "未收录（不在 ETF 前五重仓）"
                     else "${uniq.size} 只 ETF 重仓：${uniq.take(3).joinToString("、")}"
-                if (uniq.isEmpty()) {
-                    sb.appendLine("⚠️ ETF 持仓矩阵中未收录该股票（不在任何行业/主题 ETF 前五重仓）")
-                } else {
-                    for (nm in uniq) sb.appendLine("• $nm")
-                    sb.appendLine("\n共 ${uniq.size} 只 ETF 重仓持有（数据口径：季报级 ETF 前五重仓）")
-                }
-                sb.appendLine()
                 Log.d(TAG, "⏱ loadKlineAndRatings TOTAL ${System.currentTimeMillis()-t0}ms")
                 fillAttrBox()   // 属性速览回填（MA/形态/评级/持仓；高息另在股息卡回填）
-
-                withContext(Dispatchers.Main) {
-                    aiDetailContainer.addView(TextView(requireContext()).apply {
-                        text = sb.toString()
-                        textSize = 11f; setTextColor(Color.parseColor("#333333"))
-                        setLineSpacing(3f, 1f)
-                    })
-                    // 按钮行已在 buildAiAnalysisSection() 中创建，此处不再重复
-                }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     aiDetailContainer.removeAllViews()
@@ -2847,6 +2840,8 @@ class StockDetailFragment : Fragment() {
                         updateHeaderSectorTags(sectors, subSector)
                     }
                     if (leaderData != null) buildRealtimeSection(leaderData)
+                    // 2026-11-16：东财板块龙头接口常不带市值 → 腾讯实时兜底，属性速览要显示「市值 xx亿」
+                    ensureMarketCap()
                     buildSectorSection(sectors, subSector)
                     // 2026-11-14 用户口径：新闻只在「重大」时显示 —— 影响强度≥60，或带明确多空(±1)且强度≥50
                     val majorNews = newsFactors.filter {
@@ -2869,6 +2864,41 @@ class StockDetailFragment : Fragment() {
                 }
             }
         }
+    }
+
+    /**
+     * 市值补齐（2026-11-16）：东财板块龙头接口常不带市值，用腾讯实时（字段45=总市值亿）兜底；
+     * 到货后刷新 header 市值标签 + 属性速览卡。
+     */
+    private suspend fun ensureMarketCap() {
+        if (lastMarketCap > 0) return
+        runCatching {
+            val rt = withContext(Dispatchers.IO) {
+                com.chin.stockanalysis.stock.data.sources.TencentStockSource()
+                    .fetchRealtime(listOf(stockCode))[stockCode]
+            } ?: return@runCatching
+            if (rt.marketCap > 0) lastMarketCap = rt.marketCap / 1e8
+            if (lastPe <= 0 && rt.pe > 0) lastPe = rt.pe
+            if (lastPb <= 0 && rt.pb > 0) lastPb = rt.pb
+            if (lastPrice <= 0 && rt.price > 0) lastPrice = rt.price
+            root.findViewWithTag<TextView>("capTv")?.text = capText()
+            fillAttrBox()
+        }.onFailure { Log.w(TAG, "市值补齐失败: ${it.message}") }
+    }
+
+    /**
+     * 2026-11-16 用户口径：强共振买入前先看**对应大盘**——
+     * 传统/高息/能源看上证，科技（688）看科创50、(300/301) 看创业板。
+     * 大盘跌破 MA20 且没有买点共振 → 提示不建仓（股价下跌时做T价差补不回持仓亏损）。
+     */
+    private suspend fun computeBenchLine(): String {
+        // 2026-11-16：口径下沉到 `strategy/gate/BenchGate`（唯一实现），
+        // 与本页共振卡、自动买入、选股订单节点共用同一份判定，避免两处各算一套而对不上。
+        val r = runCatching {
+            com.chin.stockanalysis.strategy.gate.BenchGate
+                .evaluate(requireContext(), stockCode, stockName)
+        }.getOrNull() ?: return ""
+        return r.text
     }
 
     /** 拉取东方财富实时龙头股数据 */
@@ -2981,30 +3011,32 @@ class StockDetailFragment : Fragment() {
         quoteHost.addView(card)
     }
 
-    /** 所属板块区域（含趋势 + 热度 + 资金流向） */
+    /** 所属板块区域（含趋势 + 热度 + 资金流向）—— 2026-11-16 并入属性速览卡，不再单独建卡/标题 */
     private fun buildSectorSection(sectors: List<String>, subSector: String) {
-        val card = createSectionCard()
-        card.addView(createSectionTitle("🏷 所属板块"))
-
+        if (!this::sectorHost.isInitialized) return
+        val card = sectorHost
+        card.removeAllViews()
         val tagsLayout = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(4, 6, 4, 4)
             tag = "sectorTags"
         }
 
-        if (subSector.isNotEmpty() && subSector != "-") {
+        // 2026-11-16：过滤纯英文/拼音板块代码（如 noferro / nonferrous_metals），只留中文板块名
+        val showSectors = sectors.filter { isDisplaySector(it) }
+        if (isDisplaySector(subSector)) {
             tagsLayout.addView(createTagChip(subSector, "#E65100"))
         }
 
-        for (sector in sectors.take(3)) {
+        for (sector in showSectors.take(3)) {
             if (sector != subSector) {
                 tagsLayout.addView(createTagChip(sector, "#1565C0"))
             }
         }
 
-        if (sectors.isEmpty()) {
+        if (showSectors.isEmpty() && !isDisplaySector(subSector)) {
             tagsLayout.addView(TextView(requireContext()).apply {
-                text = "暂无板块数据"; textSize = 12f; setTextColor(Color.GRAY)
+                text = "暂无板块数据"; textSize = 12f; setTextColor(Color.parseColor("#B0BEC5"))
             })
         }
 
@@ -3019,7 +3051,7 @@ class StockDetailFragment : Fragment() {
             }
             val loadingTv = TextView(requireContext()).apply {
                 text = "⏳ 板块趋势载入中..."
-                textSize = 11f; setTextColor(Color.parseColor("#999999"))
+                textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
                 tag = "sectorLoading"
             }
             detailLayout.addView(loadingTv)
@@ -3043,7 +3075,7 @@ class StockDetailFragment : Fragment() {
                                 }
                                 row.addView(TextView(requireContext()).apply {
                                     text = hot.name
-                                    textSize = 11f; setTextColor(Color.parseColor("#333333"))
+                                    textSize = 11f; setTextColor(Color.parseColor("#E0E0E0"))
                                     layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
                                 })
                                 val trendColor = if (hot.changePercent >= 0) "#E53935" else "#43A047"
@@ -3079,7 +3111,7 @@ class StockDetailFragment : Fragment() {
                         } else {
                             detailLayout.addView(TextView(requireContext()).apply {
                                 text = "板块实时数据暂不可用"
-                                textSize = 11f; setTextColor(Color.parseColor("#999999"))
+                                textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
                             })
                         }
                     }
@@ -3091,7 +3123,7 @@ class StockDetailFragment : Fragment() {
             }
         }
 
-        quoteHost.addView(card)
+        // 2026-11-16：card 即 sectorHost（已在属性速览卡内），无需再 addView 到 quoteHost
     }
 
     /** 相似股票区域 */
@@ -3386,6 +3418,26 @@ class StockDetailFragment : Fragment() {
             elevation = 2f
             (layoutParams as? LayoutParams)?.setMargins(0, 0, 0, 10)
         }
+    }
+
+    /** 指标信号同款深色卡片（#121A24 圆角10 细描边），用于属性速览。 */
+    private fun createDarkCard(): LinearLayout = LinearLayout(requireContext()).apply {
+        orientation = LinearLayout.VERTICAL
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(Color.parseColor("#121A24"))
+            cornerRadius = dpToPx(10).toFloat()
+            setStroke(dpToPx(1), Color.parseColor("#1C2530"))
+        }
+        setPadding(dpToPx(10), dpToPx(8), dpToPx(10), dpToPx(8))
+        layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+            setMargins(0, 0, 0, dpToPx(8))
+        }
+    }
+
+    private fun createDarkCardTitle(title: String): TextView = TextView(requireContext()).apply {
+        text = title; textSize = 13f
+        setTextColor(Color.parseColor("#FFB74D"))
+        setPadding(0, 0, 0, dpToPx(4))
     }
 
     /** 卡片内小节分隔行（用于「本地结论 / LLM 补充」两段共存于一张卡） */
