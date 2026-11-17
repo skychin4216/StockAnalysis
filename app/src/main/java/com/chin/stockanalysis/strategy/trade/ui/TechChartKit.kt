@@ -395,6 +395,12 @@ object TechChartKit {
         val buyRes = resBuyMap.filter { it.key >= from && it.value >= 3 }.keys.sorted()
         val sellRes = resSellMap.filter { it.key >= from && it.value >= 3 }.keys.sorted()
         val pairedBuyText = pairedStats(buyRes, code)
+        // 2026-11-18：有效性结论上卡片——历史「买共振→T+1开盘→卖共振/到期」均收益≤0 的票
+        // （如兖矿持续阴跌）直接标"共振买入无效"，与埋伏扫描口径一致，避免用户误买。
+        val eff = ResonanceTradeAlgo.effectiveness(bars, resBuyMap, resSellMap, code)
+        val effWarning = if (eff.n >= 2 && !eff.valid)
+            "⛔ 共振买入无效：历史 ${eff.n} 笔均收益 ${"%.2f".format(eff.avgPct)}% / 胜率 ${"%.0f".format(eff.winPct)}%，此票不适合按共振买（持续下跌风险）"
+        else ""
 
         // 最近 3 根内同时给买点的信号（当日共振）
         val recentFrom = maxOf(0, n - 3)
@@ -435,14 +441,23 @@ object TechChartKit {
                 textSize = 10f; setTextColor(Color.parseColor("#FFB74D"))
                 setPadding(0, 0, 0, dp(ctx, 4))
             })
+            if (effWarning.isNotBlank()) {
+                c.addView(TextView(ctx).apply {
+                    text = effWarning
+                    textSize = 10f; setTextColor(Color.parseColor("#FF5252"))
+                    setPadding(0, dp(ctx, 6), 0, 0)
+                    setLineSpacing(dp(ctx, 2).toFloat(), 1f)
+                })
+            }
             c.addView(TextView(ctx).apply {
-                text = "💰 共振配对交易（卖共振价−买共振价）：\n" + pairedBuyText
+                text = "💰 共振配对交易（T+1开盘买→卖共振次日开盘卖，无卖点用最新价）：\n" + pairedBuyText
                 textSize = 9.5f; setTextColor(Color.parseColor("#FFD54F"))
                 setPadding(0, dp(ctx, 6), 0, 0)
                 setLineSpacing(dp(ctx, 2).toFloat(), 1f)
             })
             c.addView(TextView(ctx).apply {
-                text = "买点共振后（先看做T空间，再看持有收益）：\n" + fmtStat(buyRes)
+                // 明确口径：这段是「固定持有N日收盘价差」，不是等卖出信号；等卖信号的在上方配对交易段。
+                text = "买点共振后·固定持有N日（非等卖信号）：\n" + fmtStat(buyRes)
                 textSize = 9.5f; setTextColor(Color.parseColor("#9CCC65"))
                 setPadding(0, dp(ctx, 4), 0, 0)
                 setLineSpacing(dp(ctx, 2).toFloat(), 1f)
@@ -517,6 +532,8 @@ object TechChartKit {
         chart.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, h))
         // 2026-11-16：自定义绘制共振圈价格（画在圈下方），因 LineDataSet value 在 CombinedChart 不渲染
         chart.drawResonancePrices = true
+        // 2026-11-18：每根 K 线柱顶标 high / 柱底标 low（放大到可见≤30根时才画，避免全图糊成一片）
+        chart.drawBarPrices = true
         // 2026-11-16：背景透明 → 卡片色 #121A24 透出来，setExtraRightOffset 留的右边距
         // 不再形成一条比卡片更深的「黑边」
         chart.setBackgroundColor(Color.TRANSPARENT)
