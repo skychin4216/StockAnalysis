@@ -50,8 +50,21 @@ object TechChartKit {
     private fun dp(ctx: Context, v: Int) =
         (v * ctx.resources.displayMetrics.density + 0.5f).toInt()
 
+    /**
+     * 最近一根的买/卖点共振强度（供外部做「大盘环境」判断，口径与本卡完全一致）。
+     * 2026-11-16 用户口径：个股共振买入前先看基准指数（传统看上证、科技看创业板/科创50）。
+     */
+    fun lastResonance(outcome: Outcome, bars: List<TechBar>): Pair<Int, Int> {
+        if (bars.isEmpty()) return 0 to 0
+        val (b, s) = resonanceStrength(outcome, bars.size)
+        val last = bars.size - 1
+        return (b[last] ?: 0) to (s[last] ?: 0)
+    }
+
     /** 主入口：返回 K线 + 7 信号副图的竖直 LinearLayout（不含返回/标题卡）。 */
-    fun renderSignalCharts(ctx: Context, bars: List<TechBar>, outcome: Outcome): View {
+    fun renderSignalCharts(
+        ctx: Context, bars: List<TechBar>, outcome: Outcome, benchLine: String = ""
+    ): View {
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(ctx, 4), dp(ctx, 4), dp(ctx, 4), dp(ctx, 4))
@@ -69,14 +82,19 @@ object TechChartKit {
         val buys = LinkedHashSet<Int>()
         val sells = LinkedHashSet<Int>()
         outcome.plots.values.forEach { p -> buys.addAll(p.buys); sells.addAll(p.sells) }
-        // 2026-11-16：K 线只标强共振 ≥2（单信号不再画圈），三档图标：○=2 / ⭐=3 / 🔥=≥4
-        val (resBuy, resSell) = resonanceStrength(outcome, bars.size)
+        // 2026-11-16 用户口径：详情页「哪天有共振信号就画哪天」，埋伏也用这同一份结果。
+        // 共振 = 同一天有 ≥2 个不同信号给出同向买卖点（resonanceStrength，真实同日、不扩散）。
+        // 已删除上一版「用 ResonanceAlgo 另算一遍写回末根」的补圈逻辑——那会让两处口径分叉，
+        // 且正是「没信号的日子被画成大红圈」的来源。现在详情页只有一个共振算法。
+        // 2026-11-17：详情页K线共振圈与共振埋伏扫描统一走 resonanceOf（真实同日、不压缩）。
+        // 旧版用 resonanceStrength(compress) 会把末根并入前一日的簇 → 埋伏列出≥3、详情页末根却没圈，
+        // 用户明确要求两处匹配。raw 只在真实有信号的当天画圈，不会扩散到无信号日。
+        val (resBuy, resSell) = resonanceOf(outcome, bars.size)
         box.addView(card(ctx) { c ->
-            c.addView(cardTitle(ctx, "📈 K线（最近 ${bars.size} 根）· 只标强共振 ○○○"))
+            c.addView(cardTitle(ctx, "K线（最近 ${bars.size} 根）· 只标强共振"))
             c.addView(buildCandle(ctx, bars, 220, buys.toList(), sells.toList(), resBuy, resSell))
             c.addView(TextView(ctx).apply {
-                text = "只标 ≥2 指标共振：○=2信号 / ⭐=3信号 / 🔥=≥4信号；红=共振买、绿=共振卖。" +
-                    "单信号不标（太乱）。回测：≥3信号 fwd5 胜率≈55%、≥4≈59%，共振只提高可信度。\n" +
+                text = "只标 ≥2 指标共振（红=买、绿=卖，颜色统一）：小圆=2 信号 / 中圆=3 信号 / 大圆=≥4 信号，圆越大=共振越强。\n" +
                     "定性：趋势=MACD/BOLL/OBV 看方向，买卖点=RSI6/WR/SKDJ/BIAS 定超买超卖。"
                 textSize = 9f; setTextColor(Color.parseColor("#90A4AE"))
                 setLineSpacing(dp(ctx, 2).toFloat(), 1f)
@@ -84,7 +102,7 @@ object TechChartKit {
             })
         })
         // 10（2026-11-13 用户需求）：多指标共振卡 —— 哪些信号同时/相邻给买卖点，便于互相验证
-        box.addView(buildResonanceCard(ctx, bars, outcome))
+        box.addView(buildResonanceCard(ctx, bars, outcome, benchLine))
         for (sig in Sig.values()) {
             val plot = outcome.plots[sig] ?: continue
             val ev = outcome.eval(sig) ?: continue
@@ -102,19 +120,65 @@ object TechChartKit {
     }
 
     /**
+     * 2026-11-16：**最后一天的共振档位（不压缩）**，供大盘闸等「当日判定」使用。
+     *
+     * 为什么不能复用 [lastResonance]：它走 [compress]（每簇只留强度最高的一天），
+     * 最后一根常常被并入前一天的簇而**在 map 里消失** → 当日档位读成 0，
+     * 与 PC `smalltools/_bench_gate.py`（按 idx ∈ [n-1-tol, n-1] 直接数信号，不压缩）对不上。
+     * 大盘闸必须两端同口径，故单独提供裸口径入口。
+     */
+    fun lastResonanceRaw(outcome: Outcome, n: Int, tol: Int = 2): Pair<Int, Int> {
+        fun one(sel: (Plot) -> List<Int>): Int {
+            val names = HashSet<Sig>()
+            outcome.plots.forEach { (sig, pl) ->
+                for (idx in sel(pl)) {
+                    if (idx in (n - 1 - tol)..(n - 1)) { names.add(sig); break }
+                }
+            }
+            return names.size
+        }
+        return one { it.buys } to one { it.sells }
+    }
+
+    /**
      * 共振事件下标（与共振卡同口径）：两个不同信号在 ±[tol] 日内给出同向买卖点 → 取两者较大日。
      * @return (买点共振日, 卖点共振日)，均在 [from, n) 内、去重升序。
      */
-    private fun resonanceStrength(outcome: Outcome, n: Int, tol: Int = 2): Pair<Map<Int, Int>, Map<Int, Int>> {
-        // 每个下标：±tol 日内有多少个不同信号给出同向点（>=2 才算共振，值即强度）
+    internal fun resonanceStrength(outcome: Outcome, n: Int, tol: Int = 0): Pair<Map<Int, Int>, Map<Int, Int>> {
+        // 2026-11-16 用户口径：共振必须发生在**真实有信号的当天**。
+        // 旧实现 tol=2 把每个信号点 ±2 日扩散，导致「海康威视 11-11/11-12 根本没有信号，
+        // 却被前几天的点扩散成 6 信号共振」——图上在无信号的日子画圈，用户明确反对。
+        // 现在默认 tol=0（只认同一天）；tol>0 仍可显式传（兼容旧调用），但扩散方向改为
+        // **只向后看**（信号 idx 只影响 idx..idx+tol，不用未来 idx-tol 污染过去）。
         fun one(sel: (Plot) -> List<Int>): Map<Int, Int> {
             val cnt = HashMap<Int, MutableSet<Sig>>()
             outcome.plots.forEach { (sig, pl) ->
                 sel(pl).forEach { idx ->
-                    for (d in maxOf(0, idx - tol)..minOf(n - 1, idx + tol)) {
+                    for (d in idx..minOf(n - 1, idx + tol)) {
                         cnt.getOrPut(d) { HashSet() }.add(sig)
                     }
                 }
+            }
+            val res = HashMap<Int, Int>()
+            cnt.forEach { (d, sigs) -> if (sigs.size >= 2) res[d] = sigs.size }
+            return compress(res)
+        }
+        return one { it.buys } to one { it.sells }
+    }
+
+    /**
+     * 逐日共振强度（**不 compress**），供「埋伏扫描」等需要精确定位真实信号日的场景。
+     * 与 [resonanceStrength] 同一算法（真实同日、同信号数），只是不做相邻聚簇——
+     * compress 会把簇代表日左移/右移，导致「近3日窗口」误判（潞安环能 11-09 的共振被算进窗口）。
+     * @return 两个 map：key=bar下标，value=当日同向不同信号数（>=2 才算共振）
+     */
+    internal fun resonanceStrengthRaw(
+        outcome: Outcome, n: Int
+    ): Pair<Map<Int, Int>, Map<Int, Int>> {
+        fun one(sel: (Plot) -> List<Int>): Map<Int, Int> {
+            val cnt = HashMap<Int, MutableSet<Sig>>()
+            outcome.plots.forEach { (sig, pl) ->
+                sel(pl).forEach { idx -> cnt.getOrPut(idx) { HashSet() }.add(sig) }
             }
             val res = HashMap<Int, Int>()
             cnt.forEach { (d, sigs) -> if (sigs.size >= 2) res[d] = sigs.size }
@@ -124,13 +188,61 @@ object TechChartKit {
     }
 
     /**
+     * 2026-11-17：详情页K线共振圈 与 共振埋伏扫描 的**唯一公开入口**（双端匹配）。
+     * 口径固定：真实同日、不扩散、不 compress，open==0 用 close 兜底（与详情页 buildIndicatorPane 一致）。
+     * 传入的 bars 需与扫描端同源（同为 daily_snapshot 升序、根数一致），否则末根下标对不上。
+     * @return 逐日 (买共振map, 卖共振map)：key=bar下标, value=当日同向不同信号数（>=2）
+     */
+    fun resonanceOf(outcome: Outcome, n: Int): Pair<Map<Int, Int>, Map<Int, Int>> =
+        resonanceStrengthRaw(outcome, n)
+
+    /** 由日线快照直接构造与详情页同源的 bars（open==0 兜底 close），供埋伏扫描调用以对齐末根。 */
+    fun barsOf(snaps: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>): List<TechBar> =
+        snaps.map { b ->
+            TechBar(b.date, if (b.open == 0.0) b.close else b.open,
+                b.high, b.low, b.close, b.volume.toDouble())
+        }
+
+    /**
+     * 2026-11-16：±2 天容忍窗口会让**同一波共振连续多天都命中**（90 根里出现 67 个点）——
+     * 图上图标糊成一片看不出档位，统计也被同一波重复计入而稀释。
+     * 这里把相邻交易日聚成一簇，**每簇只保留强度最高的一天**（同强度取簇中位），
+     * 让「一个共振事件 = 一个标记」，档位与胜率统计才有意义。
+     */
+    private fun compress(m: Map<Int, Int>): Map<Int, Int> {
+        if (m.size <= 1) return m
+        val keys = m.keys.sorted()
+        val out = HashMap<Int, Int>()
+        var i = 0
+        while (i < keys.size) {
+            var j = i
+            while (j + 1 < keys.size && keys[j + 1] - keys[j] <= 1) j++
+            var best = keys[j]
+            var bestV = -1
+            for (k in i..j) {
+                val v = m[keys[k]] ?: 0
+                // 强度更高优先；同强度取**簇内最新的一天**（最靠右）——圈标在最近信号日，
+                // 且避免"左移到无信号日/左移后被裁"的观感（用户口径）。
+                if (v > bestV || (v == bestV && keys[k] > best)) {
+                    bestV = v; best = keys[k]
+                }
+            }
+            out[best] = bestV
+            i = j + 1
+        }
+        return out
+    }
+
+    /**
      * 10（2026-11-13 用户需求）：**多指标共振**分析。
      *
      * - 共振 = 两个不同信号在 ±[TOL_DAYS] 天内给出同向买卖点 → 互相验证，可信度高于单信号。
      * - 同时给出「哪个信号看趋势、哪个信号定买卖点」的定位表（这是各指标的固有属性，非统计结论）。
      * - 免责：买点共振后历史均值转正（弱市下仍约 +1~3%/段）、胜率≈50%，已明显跑赢弱市随机基准（远低于50%），属有正向超额的买入观察信号；共振只提高可信度，单信号仍仅供参考、须结合量价与位置。
      */
-    private fun buildResonanceCard(ctx: Context, bars: List<TechBar>, outcome: Outcome): View {
+    private fun buildResonanceCard(
+        ctx: Context, bars: List<TechBar>, outcome: Outcome, benchLine: String = ""
+    ): View {
         val n = bars.size
         val from = maxOf(0, n - 60)
         val TOL = 2
@@ -165,21 +277,12 @@ object TechChartKit {
         val buyPairs = pairStats(hits { it.buys })
         val sellPairs = pairStats(hits { it.sells })
 
-        // —— 共振盈利验证（2026-11-15 用户需求）：统计近60日买/卖点共振后 N 日收益，回答"共振后是否真盈利" ——
-        fun resonanceBars(sel: (Plot) -> List<Int>): List<Int> {
-            val m = hits(sel)
-            val keys = m.keys.toList()
-            val out = ArrayList<Int>()
-            for (i in keys.indices) for (j in i + 1 until keys.size) {
-                val a = m[keys[i]] ?: continue
-                val b = m[keys[j]] ?: continue
-                for (x in a) {
-                    val y = b.minByOrNull { kotlin.math.abs(it - x) } ?: continue
-                    if (kotlin.math.abs(y - x) <= TOL) out.add(maxOf(x, y))
-                }
-            }
-            return out.distinct().sorted()
-        }
+        // —— 共振盈利验证（2026-11-15 用户需求）：统计近60日买/卖点共振后 N 日收益 ——
+        // 2026-11-16：统计样本改为与图上标记**同一份压缩结果**（每波共振只算 1 次）。
+        // 旧实现按两两配对 dedupe，同一波共振仍会进 5~8 次，样本虚高、胜率/均值被稀释。
+        val (resBuyMap, resSellMap) = resonanceStrength(outcome, n)
+        fun resonanceBars(isBuy: Boolean): List<Int> =
+            (if (isBuy) resBuyMap else resSellMap).keys.filter { it >= from }.sorted()
         fun fwd(idxs: List<Int>, nd: Int): Pair<Int, Double>? {
             if (idxs.isEmpty()) return null
             var win = 0; var sum = 0.0; var cnt = 0
@@ -193,16 +296,38 @@ object TechChartKit {
             if (cnt == 0) return null
             return (win * 100 / cnt) to (sum / cnt * 100)
         }
+        // 2026-11-16 用户口径：持有 N 日收益 ≠ 做T收益。这里额外给「做T空间」——
+        // 共振点后 N 日内最高价相对买入收盘的涨幅（即日内/次日能否高抛兑现），
+        // 回答「共振后做T到底有没有肉」，不受持有期趋势拖累。
+        fun fwdHigh(idxs: List<Int>, nd: Int): Pair<Int, Double>? {
+            if (idxs.isEmpty()) return null
+            var cnt = 0; var sum = 0.0; var hit1 = 0
+            for (idx in idxs) {
+                if (idx + 1 >= n) continue
+                val end = minOf(n - 1, idx + nd)
+                var mx = -Double.MAX_VALUE
+                for (j in idx + 1..end) if (bars[j].high > mx) mx = bars[j].high
+                val base = bars[idx].close.toDouble()
+                if (base <= 0) continue
+                val r = (mx - base) / base * 100
+                if (r >= 1.0) hit1++
+                sum += r; cnt++
+            }
+            if (cnt == 0) return null
+            return (hit1 * 100 / cnt) to (sum / cnt)
+        }
         fun fmtStat(idxs: List<Int>): String {
             val s3 = fwd(idxs, 3); val s5 = fwd(idxs, 5); val s10 = fwd(idxs, 10)
             if (s3 == null && s5 == null && s10 == null) return "（近60日共振样本不足，无法统计）"
             fun line(nd: Int, s: Pair<Int, Double>?): String =
-                if (s == null) "" else "· ${nd}日 胜率 ${s.first}%  均值 ${"%+.2f".format(s.second)}%\n"
+                if (s == null) "" else "· 持有${nd}日 胜率 ${s.first}%  均值 ${"%+.2f".format(s.second)}%\n"
+            val t3 = fwdHigh(idxs, 3)
             return "样本 ${idxs.size} 次\n" + line(3, s3) + line(5, s5) +
-                (if (s10 != null) "· 10日 胜率 ${s10.first}%  均值 ${"%+.2f".format(s10.second)}%" else "")
+                (if (s10 != null) line(10, s10) else "") +
+                (if (t3 != null) "· 做T空间(3日内最高价) 均值 +${"%.2f".format(t3.second)}%  冲高≥+1%占 ${t3.first}%" else "")
         }
-        val buyRes = resonanceBars { it.buys }
-        val sellRes = resonanceBars { it.sells }
+        val buyRes = resonanceBars(true)
+        val sellRes = resonanceBars(false)
 
         // 最近 3 根内同时给买点的信号（当日共振）
         val recentFrom = maxOf(0, n - 3)
@@ -218,7 +343,16 @@ object TechChartKit {
             }
 
         val card = card(ctx) { c ->
-            c.addView(cardTitle(ctx, "🔗 信号共振（近60日 · 买卖点相差 ≤${TOL}日）"))
+            c.addView(cardTitle(ctx, "信号共振（近60日 · 买卖点相差 ≤${TOL}日）"))
+            // 2026-11-16 用户口径：共振买入前先看基准大盘（传统看上证 / 科技看创业板·科创50）
+            if (benchLine.isNotBlank()) {
+                c.addView(TextView(ctx).apply {
+                    text = benchLine
+                    textSize = 10f; setTextColor(Color.parseColor("#FFB74D"))
+                    setPadding(0, 0, 0, dp(ctx, 4))
+                    setLineSpacing(dp(ctx, 2).toFloat(), 1f)
+                })
+            }
             c.addView(TextView(ctx).apply {
                 text = "买点共振：\n" + fmt(buyPairs) + "\n卖点共振：\n" + fmt(sellPairs)
                 textSize = 10f; setTextColor(Color.parseColor("#C7D0DA"))
@@ -235,7 +369,7 @@ object TechChartKit {
                 setPadding(0, 0, 0, dp(ctx, 4))
             })
             c.addView(TextView(ctx).apply {
-                text = "🔎 买点共振后收益（验证是否真盈利）：\n" + fmtStat(buyRes)
+                text = "买点共振后（先看做T空间，再看持有收益）：\n" + fmtStat(buyRes)
                 textSize = 9.5f; setTextColor(Color.parseColor("#9CCC65"))
                 setPadding(0, dp(ctx, 4), 0, 0)
                 setLineSpacing(dp(ctx, 2).toFloat(), 1f)
@@ -308,7 +442,11 @@ object TechChartKit {
     ): CombinedChart {
         val chart = SafeCombinedChart(ctx)
         chart.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, h))
-        chart.setBackgroundColor(Color.parseColor("#0E1116"))
+        // 2026-11-16：自定义绘制共振圈价格（画在圈下方），因 LineDataSet value 在 CombinedChart 不渲染
+        chart.drawResonancePrices = true
+        // 2026-11-16：背景透明 → 卡片色 #121A24 透出来，setExtraRightOffset 留的右边距
+        // 不再形成一条比卡片更深的「黑边」
+        chart.setBackgroundColor(Color.TRANSPARENT)
         chart.description.isEnabled = false
         chart.legend.isEnabled = false
         // 3f（2026-11-13）：每张图各自可双指缩放/横向平移，不与主图联动；竖向滑动仍交外层 ScrollView
@@ -340,6 +478,9 @@ object TechChartKit {
         data.setData(CandleData(ds))
         // 2026-11-16 用户口径：单信号不再画红/绿圈+价格文字（太乱）。只标强共振 ≥2。
         val lineData = LineData()
+        // 2026-11-16：共振圈的价格文字要显示，必须在 LineData(图表数据) 层也开启 drawValues——
+        // 只设 DataSet.setDrawValues(true) 不够，MPAndroidChart 会先看 data.setDrawValues()。
+        lineData.setDrawValues(true)
         // 共振买/卖按强度三档：2=○ / 3=⭐ / ≥4=🔥；买红、卖绿。图标即点标签，圆点本身隐藏。
         fun addRes(map: Map<Int, Int>, isBuy: Boolean) {
             // level: 2=○ / 3=⭐ / ≥4=🔥；只画图标不画圆点，避免叠色块
@@ -348,21 +489,44 @@ object TechChartKit {
                 val re = ArrayList<Entry>()
                 days.forEach { i ->
                     if (i in bars.indices) {
+                        // 图标画在 K线外避免遮挡；Entry.data 存真实成交价位供标签显示
                         val y = if (isBuy) bars[i].low * 0.972 else bars[i].high * 1.028
-                        re.add(Entry(i.toFloat(), y.toFloat()))
+                        val actual = if (isBuy) bars[i].low else bars[i].high
+                        Entry(i.toFloat(), y.toFloat()).apply { this.data = actual.toFloat() }.let { re.add(it) }
                     }
                 }
                 if (re.isEmpty()) return
-                val icon = when (level) { 2 -> "○"; 3 -> "⭐"; else -> "🔥" }
-                val col = if (isBuy) RED else GREEN
-                lineData.addDataSet(LineDataSet(re, "${level}共振").apply {
-                    color = Color.TRANSPARENT; setDrawCircles(false)
-                    setDrawValues(true); valueTextColor = col
-                    valueTextSize = if (level == 2) 11f else 13f
-                    isHighlightEnabled = false
-                    valueFormatter = object : ValueFormatter() {
-                        override fun getPointLabel(e: Entry?): String = icon
+                // 2026-11-16 用户审美定稿：颜色**统一**（买=红、卖=绿），档位只用**半径**编码；
+                // 圆中心留白（白心圆），比实心深浅更好看、也不混淆强度语义。
+                val col = if (isBuy) Color.parseColor("#E53935") else Color.parseColor("#2E7D32")
+                lineData.addDataSet(LineDataSet(re, "${level}共振${if (isBuy) "买" else "卖"}").apply {
+                    color = Color.TRANSPARENT
+                    setDrawCircles(true)
+                    circleRadius = when { level >= 4 -> 7f; level == 3 -> 5f; else -> 3.5f }
+                    setCircleColor(col)
+                    // 白心圆：统一色 + 白色内洞（用户口径「中心可以用白色」）
+                    setDrawCircleHole(true)
+                    circleHoleRadius = 2.2f
+                    setCircleHoleColor(Color.WHITE)
+                    // 价格文字改由 SafeCombinedChart.onDraw 手动画在圈下方（LineDataSet value
+                    // 在 CombinedChart 里不渲染）。这里关掉避免无效绘制。
+                    setDrawValues(false)
+                    valueTextColor = col
+                    valueTextSize = 9f
+                    valueFormatter = object : com.github.mikephil.charting.formatter.ValueFormatter() {
+                        // MPAndroidChart 画 value 走 getFormattedValue（不是 getPointLabel），
+                        // 必须同时重写两者：entry.data 存的是真实成交价（建 Entry 时写入）。
+                        override fun getFormattedValue(value: Float): String {
+                            // Entry.y 是画圈的偏移价（买 low*0.972 / 卖 high*1.028），反推真实成交价
+                            val real = if (isBuy) value / 0.972f else value / 1.028f
+                            return if (real > 0f) "%.2f".format(real) else ""
+                        }
+                        override fun getPointLabel(entry: com.github.mikephil.charting.data.Entry?): String {
+                            val p = entry?.data as? Number ?: return ""
+                            return "%.2f".format(p.toFloat())
+                        }
                     }
+                    isHighlightEnabled = false
                 })
             }
             mk(map.filterValues { it >= 4 }.keys.toList(), 4)
@@ -377,6 +541,10 @@ object TechChartKit {
         chart.axisLeft.textSize = 8f; chart.axisLeft.textColor = GRAY
         chart.axisLeft.gridColor = Color.parseColor("#222B36")
         chart.axisRight.isEnabled = false
+        // 2026-11-16：共振标签「图标+价格」末端会溢出 → 留一点边距；
+        // 只留 8dp（压缩后每图仅 5~8 个点），留太多会在卡片右侧露出大片黑底
+        chart.setExtraRightOffset(dp(ctx, 8).toFloat())
+        chart.setExtraLeftOffset(0f)
         // 2026-11-14：主 K 线同样支持「放大→日期变密 + 卡片长高」，且买卖点常显（点数少）
         attachZoomReveal(chart, null, null, bars.size, bars, h)
         return chart
@@ -412,7 +580,8 @@ object TechChartKit {
         if (combined) {
             val chart = SafeCombinedChart(ctx)
             chart.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, h))
-            chart.setBackgroundColor(Color.parseColor("#0E1116"))
+            // 2026-11-16：与 K 线卡统一为透明背景 → 卡片色 #121A24 一致，不出现比卡片更深/更浅的色块
+            chart.setBackgroundColor(Color.TRANSPARENT)
             chart.description.isEnabled = false
             // 2026-11-12 修「MACD 图下方一堆红绿方块」：多色 BarDataSet 会被 MPAndroidChart
             // 展开成几十个无标签的小色块图例，必须关闭 Legend
@@ -447,7 +616,8 @@ object TechChartKit {
         } else {
             val chart = LineChart(ctx)
             chart.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, h))
-            chart.setBackgroundColor(Color.parseColor("#0E1116"))
+            // 2026-11-16：同 combined 分支，透明背景让卡片色透出
+            chart.setBackgroundColor(Color.TRANSPARENT)
             chart.description.isEnabled = false
             // 2026-11-12 修「MACD 图下方一堆红绿方块」：多色 BarDataSet 会被 MPAndroidChart
             // 展开成几十个无标签的小色块图例，必须关闭 Legend
@@ -492,7 +662,7 @@ object TechChartKit {
      * - 双指 pinch 缩放、单指横向拖拽平移；竖向滑动仍交外层 ScrollView（ScrollView 只拦竖向手势）。
      * - 双指按下时抢占父容器拦截，否则 pinch 会被 ScrollView 吃掉。
      */
-    private fun enableIndependentZoom(chart: BarLineChartBase<*>) {
+    internal fun enableIndependentZoom(chart: BarLineChartBase<*>) {
         chart.setScaleEnabled(true)
         // 2026-11-15 用户口径：Zoom 只放大 X 轴（时间轴），Y 轴不放大。
         // pinchZoom=false → 双指可分别控制 X/Y；再关掉 Y 缩放，水平捏合只动 X。
@@ -508,31 +678,51 @@ object TechChartKit {
         }
 
     /**
-     * 统一手势（2026-11-15 重写）：
-     * - 双指 pinch 缩放（抢占父容器拦截，否则被 ScrollView 吃掉），缩放时回调 [onGesture] 刷新买卖点/日期密度；
-     * - 单指原生平移（内容跟随手指，[setDragEnabled] 已开）；
-     * - **松手弹性归位**：记录按下时的视口矩阵，抬手后把平移（MTRANS）动画回原位、保留缩放比例。
-     *   即「原中心数据仍在中心、原边缘回到边缘」的弹性效果；pinch 缩放后不回弹（pinching 标记跳过）。
+     * 统一手势（2026-11-16 重写，修「图形消失/左右滑不出来」+ 新增「边缘橡皮筋」）：
+     * - 双指 pinch 缩放：抢占父容器拦截，回调 [onGesture] 刷新买卖点/日期密度；
+     * - 单指拖动：**X 平移永久保留**（松手不归位——旧版把 X 弹回按下点是「滑不出来」的根因）；
+     * - **边缘橡皮筋**：拖到数据两端后继续拉，用 View 级 `translationX/Y` 施加阻尼位移
+     *   （最多 ±12% 卡宽），像橡皮筋一样能被拉出一小段；松手动画弹回 0。
+     *   用 translation 而非改 `matrixTouch`：完全不干扰 MPAndroidChart 自身的边界钳制/缩放，
+     *   从根上消除旧版 springBack「多动画并存写绝对像素 → 视口错乱 → 偶发空图」的 bug（需求③）。
+     * - 单指长按 ≥350ms：进入自由平移，抢占父容器，Y 位移限幅 ±15% 卡高（保留，看指标细节）。
      */
-    private fun installElasticPan(chart: BarLineChartBase<*>, onGesture: (() -> Unit)?) {
+    internal fun installElasticPan(chart: BarLineChartBase<*>, onGesture: (() -> Unit)?) {
         chart.isDragEnabled = true
         chart.setScaleEnabled(true)
-        // 2026-11-15：只缩放 X 轴，Y 轴锁定（与 enableIndependentZoom 同口径）
         chart.setPinchZoom(false)
         chart.setScaleXEnabled(true)
         chart.setScaleYEnabled(false)
         chart.setDoubleTapToZoomEnabled(false)
-        var startMatrix: android.graphics.Matrix? = null
+        var startMatrix: android.graphics.Matrix? = null   // 仅长按 Y 限幅用
         var pinching = false
+        var longPressActive = false
+        var lastX = 0f
+        var lastY = 0f
+        var rubberAnim: android.animation.ValueAnimator? = null
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        val yLimitPx = { chart.height.coerceAtLeast(1) * 0.15f }
+        val maxRubberX = { chart.width.coerceAtLeast(1) * 0.12f }
+        val maxRubberY = { chart.height.coerceAtLeast(1) * 0.10f }
+        val enterLongPress = Runnable {
+            longPressActive = true
+            chart.parent?.requestDisallowInterceptTouchEvent(true)
+        }
         chart.setOnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     if (e.pointerCount == 1) {
+                        rubberAnim?.cancel(); rubberAnim = null
                         startMatrix = android.graphics.Matrix(chart.viewPortHandler.matrixTouch)
+                        lastX = e.x; lastY = e.y
                         pinching = false
+                        longPressActive = false
+                        handler.postDelayed(enterLongPress, 350L)
                     }
                 }
                 MotionEvent.ACTION_POINTER_DOWN -> {
+                    handler.removeCallbacks(enterLongPress)
+                    longPressActive = false
                     pinching = true
                     chart.parent?.requestDisallowInterceptTouchEvent(true)
                     onGesture?.invoke()
@@ -542,41 +732,101 @@ object TechChartKit {
                         pinching = true
                         chart.parent?.requestDisallowInterceptTouchEvent(true)
                         onGesture?.invoke()
+                    } else {
+                        val dx = e.x - lastX
+                        val dy = e.y - lastY
+                        lastX = e.x; lastY = e.y
+                        if (longPressActive) {
+                            chart.parent?.requestDisallowInterceptTouchEvent(true)
+                            chart.parent?.parent?.requestDisallowInterceptTouchEvent(true)
+                            val start = startMatrix
+                            if (start != null) chart.post { clampYPan(chart, start, yLimitPx()) }
+                        }
+                        // 边缘阻尼：下一帧读 MPAndroidChart 处理后的可见范围，
+                        // 若已到左/右端且手指仍朝外拉，则把超出量按 0.45 阻尼累加到 translation。
+                        chart.post {
+                            if (chart.data == null || pinching) return@post
+                            val xMax = chart.data.xMax
+                            var ox = 0f
+                            if (chart.lowestVisibleX <= 0.5f && dx < 0f) ox = dx
+                            else if (chart.highestVisibleX >= xMax - 0.5f && dx > 0f) ox = dx
+                            if (ox != 0f) {
+                                val nx = (chart.translationX + ox * 0.45f)
+                                    .coerceIn(-maxRubberX(), maxRubberX())
+                                chart.translationX = nx
+                            }
+                            // 长按态 Y 也做边缘阻尼（上/下端继续拉）
+                            if (longPressActive && dy != 0f) {
+                                val ny = (chart.translationY + dy * 0.30f)
+                                    .coerceIn(-maxRubberY(), maxRubberY())
+                                chart.translationY = ny
+                            }
+                        }
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    handler.removeCallbacks(enterLongPress)
                     chart.parent?.requestDisallowInterceptTouchEvent(false)
                     if (pinching) {
                         onGesture?.invoke()   // pinch 结束最终刷新买卖点显隐
-                    } else if (startMatrix != null) {
-                        springBack(chart, startMatrix!!)
+                    } else {
+                        springBackTranslation(chart) { rubberAnim = it }
                     }
                     startMatrix = null
+                    longPressActive = false
+                    pinching = false
                 }
             }
-            false   // 交回 MPAndroidChart 自己处理平移/缩放
+            false   // 交回 MPAndroidChart 自己处理平移/缩放（X 平移结果保留，不归位）
         }
     }
 
-    /** 弹性归位：把平移分量从当前矩阵动画回 [start]（保留缩放比例）。 */
-    private fun springBack(chart: BarLineChartBase<*>, start: android.graphics.Matrix) {
-        val cur = android.graphics.Matrix(chart.viewPortHandler.matrixTouch)
-        val v = FloatArray(9); cur.getValues(v)
+    /** 长按态 Y 平移限幅：把当前 MTRANS_Y 限制在 [startY ± maxPx]。 */
+    private fun clampYPan(chart: BarLineChartBase<*>, start: android.graphics.Matrix, maxPx: Float) {
+        val m = android.graphics.Matrix(chart.viewPortHandler.matrixTouch)
+        val v = FloatArray(9); m.getValues(v)
         val s = FloatArray(9); start.getValues(s)
-        val ax = v[android.graphics.Matrix.MTRANS_X]; val ay = v[android.graphics.Matrix.MTRANS_Y]
-        val bx = s[android.graphics.Matrix.MTRANS_X]; val by = s[android.graphics.Matrix.MTRANS_Y]
-        if (kotlin.math.abs(ax - bx) < 0.5f && kotlin.math.abs(ay - by) < 0.5f) return
-        val anim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply { duration = 240 }
-        anim.addUpdateListener {
-            val t = it.animatedValue as Float
-            val m = android.graphics.Matrix(cur)
-            val nv = FloatArray(9); m.getValues(nv)
-            nv[android.graphics.Matrix.MTRANS_X] = ax + (bx - ax) * t
-            nv[android.graphics.Matrix.MTRANS_Y] = ay + (by - ay) * t
-            m.setValues(nv)
+        val base = s[android.graphics.Matrix.MTRANS_Y]
+        val cur = v[android.graphics.Matrix.MTRANS_Y]
+        val clamped = cur.coerceIn(base - maxPx, base + maxPx)
+        if (kotlin.math.abs(clamped - cur) > 0.5f) {
+            v[android.graphics.Matrix.MTRANS_Y] = clamped
+            m.setValues(v)
             chart.viewPortHandler.matrixTouch.set(m)
             chart.viewPortHandler.refresh(m, chart, true)
         }
+    }
+
+    /**
+     * 橡皮筋回弹：把 View 级 translationX/Y 动画归零（回到边缘）。
+     * 只动 translation，不碰 matrixTouch → 不会引入视口错乱/空图。
+     */
+    private fun springBackTranslation(
+        chart: BarLineChartBase<*>, keep: (android.animation.ValueAnimator) -> Unit
+    ) {
+        val fromX = chart.translationX
+        val fromY = chart.translationY
+        if (kotlin.math.abs(fromX) < 0.5f && kotlin.math.abs(fromY) < 0.5f) {
+            chart.translationX = 0f; chart.translationY = 0f
+            return
+        }
+        val anim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply { duration = 260 }
+        anim.interpolator = android.view.animation.OvershootInterpolator(0.9f)
+        anim.addUpdateListener { a ->
+            val t = a.animatedValue as Float
+            val inv = 1f - t
+            chart.translationX = fromX * inv
+            chart.translationY = fromY * inv
+        }
+        anim.addListener(object : android.animation.Animator.AnimatorListener {
+            override fun onAnimationStart(a: android.animation.Animator) {}
+            override fun onAnimationEnd(a: android.animation.Animator) {
+                chart.translationX = 0f; chart.translationY = 0f
+            }
+            override fun onAnimationCancel(a: android.animation.Animator) {}
+            override fun onAnimationRepeat(a: android.animation.Animator) {}
+        })
+        keep(anim)
         anim.start()
     }
 
@@ -589,7 +839,7 @@ object TechChartKit {
      *
      * @param total 总根数；@param bars 用于取日期；@param baseH 卡片原始高度(dp)，0 表示不改高度
      */
-    private fun attachZoomReveal(
+    internal fun attachZoomReveal(
         chart: BarLineChartBase<*>, buyDs: LineDataSet?, sellDs: LineDataSet?, total: Int = 0,
         bars: List<TechBar> = emptyList(), baseH: Int = 0
     ) {
@@ -607,12 +857,15 @@ object TechChartKit {
                 if (d != null && d.dataSetCount > 0) {
                     val span = chart.highestVisibleX - chart.lowestVisibleX
                     if (span > 0.5f) {
-                        // ② 日期密度：放大到 ≤12 根时**每根都标日期**，否则保持约 4~6 个刻度
+                        // ② 日期密度（2026-11-17 修「放大后只显示到 11.03」）：
+                        // 旧实现 granularity=span/5 + force=false：刻度锚定在 axisMinimum(≈0) 的
+                        // 整数倍上（0,20,40,…,80），最新一根（index 89=11.17）几乎永远轮不到，
+                        // 且 interval 会被 roundToNextSignificant 向上取整（16→20）加剧漏标。
+                        // 改 force=true：刻度均匀铺满**可见窗口**、首尾对齐边缘 → 最右一根恒有日期。
                         val everyBar = span <= 12f
-                        chart.xAxis.isGranularityEnabled = true
-                        chart.xAxis.granularity = if (everyBar) 1f else (span / 5f).coerceAtLeast(1f)
+                        chart.xAxis.isGranularityEnabled = false
                         chart.xAxis.setLabelCount(
-                            if (everyBar) (span.toInt() + 1).coerceIn(2, 13) else 5, false)
+                            if (everyBar) span.toInt().coerceIn(1, 24) + 1 else 6, true)
                         if (dates.isNotEmpty()) {
                             val withYear = span > 160f
                             chart.xAxis.valueFormatter = object : ValueFormatter() {
@@ -625,9 +878,9 @@ object TechChartKit {
                             }
                         }
                         chart.setVisibleXRangeMinimum(minOf(5f, maxOf(2f, total * 0.2f)))
-                        applyMinYSpan(chart)
-                        keepBarPixelWidth(chart, span, total)
                         // ① 放大到阈值内才显示买卖点；卡片高度保持原始，不随放大突增（避免体感突兀）
+                        // 2026-11-16：visibility 切换必须在 applyMinYSpan 之前 —— 否则新变可见的
+                        // DataSet 的 entry 不参与 Y 范围计算，箭头/圈会被画到轴范围外（放大后消失）。
                         val wantZoom = span <= threshold
                         listOfNotNull(buyDs, sellDs).forEach { ds ->
                             if (ds.isVisible != wantZoom) {
@@ -635,6 +888,8 @@ object TechChartKit {
                                 ds.setDrawValues(wantZoom)
                             }
                         }
+                        applyMinYSpan(chart)
+                        keepBarPixelWidth(chart, span, total)
                     }
                     chart.invalidate()
                 }
@@ -673,11 +928,34 @@ object TechChartKit {
                 }
             }
             if (mn >= mx) return
+            // 2026-11-16 修「放大后某个红圈消失」：共振圈画在 low*0.972（买）/high*1.028（卖），
+            // 半径最大 7f。若只用 K 线 min/max 算 Y，圈几乎贴着 axisMinimum，放大时那几个像素被裁 →
+            // 看起来"圈没了"。这里把共振数据点的 y 单独记录，并在下/上边界额外预留 ≥ 圈半径对应的价格。
+            var resMn = Double.MAX_VALUE
+            var resMx = -Double.MAX_VALUE
+            for (k in 0 until d.dataSetCount) {
+                val ds = d.getDataSetByIndex(k) ?: continue
+                // 共振圈 DataSet：color=TRANSPARENT + drawCircles=true（见 addRes）
+                if (!ds.isVisible || ds.entryCount == 0) continue
+                if (ds.color == android.graphics.Color.TRANSPARENT && ds is com.github.mikephil.charting.data.LineDataSet) {
+                    for (j in 0 until ds.entryCount) {
+                        val y = ds.getEntryForIndex(j)?.y?.toDouble() ?: continue
+                        if (y < resMn) resMn = y
+                        if (y > resMx) resMx = y
+                    }
+                }
+            }
             val mid = ((mn + mx) / 2.0).toFloat()
             val floorHalf = kotlin.math.abs(mid) * 0.03f / 2f     // 3% 价格地板的一半
             val half = kotlin.math.max(((mx - mn) / 2.0).toFloat(), floorHalf) * 1.08f
-            chart.axisLeft.axisMinimum = mid - half
-            chart.axisLeft.axisMaximum = mid + half
+            var lo = mid - half
+            var hi = mid + half
+            // 圈的完整半径必须落在轴范围内：至少留 span 的 2%（≈ 半径 7px @220dp）余量
+            val circlePad = kotlin.math.max(((mx - mn) * 0.02), kotlin.math.abs(mid) * 0.005)
+            if (resMn < Double.MAX_VALUE) lo = kotlin.math.min(lo, (resMn - circlePad).toFloat())
+            if (resMx > -Double.MAX_VALUE) hi = kotlin.math.max(hi, (resMx + circlePad).toFloat())
+            chart.axisLeft.axisMinimum = lo
+            chart.axisLeft.axisMaximum = hi
         } catch (_: Exception) {
             // 数据换帧/未就绪 —— 保持上一次范围，不崩
         }
@@ -711,9 +989,11 @@ object TechChartKit {
     private fun styleX(chart: BarLineChartBase<*>, bars: List<TechBar>) {
         chart.xAxis.apply {
             position = XAxis.XAxisPosition.BOTTOM
-            granularity = (bars.size / 5).coerceAtLeast(1).toFloat()
-            isGranularityEnabled = true   // 缩放时由 attachZoomReveal 动态改密度
-            labelCount = 5; textSize = 8f; textColor = GRAY
+            // 2026-11-17：初始也用 force=true（全图时=全范围均匀铺满，最右=最新日期恒可见）；
+            // 缩放时由 attachZoomReveal.apply 按可见跨度重算数量。force 模式忽略 granularity。
+            setLabelCount(6, true)
+            isGranularityEnabled = false
+            textSize = 8f; textColor = GRAY
             setDrawGridLines(false); setAvoidFirstLastClipping(true)
             val dates = bars.map { it.date }
             valueFormatter = object : ValueFormatter() {

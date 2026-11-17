@@ -114,6 +114,9 @@ class WatchlistUnifiedFragment : Fragment() {
     /** 自选页「＋」手动添加按钮（仅自选模式可见，2026-10-25） */
     private var addBtn: TextView? = null
 
+    /** 2026-11-16：搜索无结果时解析并临时加入的票（内存，仅本页可见，刷新后并入 user_watchlist 持久化） */
+    private val manualAddedStocks = mutableListOf<StockTableHelper.StockDisplayItem>()
+
     /** 渲染代数：切换模式/过滤时递增，旧协程结果不再应用（避免串台覆盖） */
     private var displayGen = 0
 
@@ -163,7 +166,68 @@ class WatchlistUnifiedFragment : Fragment() {
         // 2026-11-08：初始化即同步一次模式相关控件显隐（默认备选池：显示仅主板开关、隐藏来源筛选）
         updateToggleState()
         // loadData 由 onResume 统一触发，避免重复
-        return QuantUiKit.swipeWrap(requireContext(), sv, onRefresh = { loadData() })
+
+        // 2026-11-14 用户口径：股池四页统一控制条（与雷达各子页/龙头/行业/概念同一份构造器）。
+        // 放在 ScrollView 之外固定，避免随列表滚走。
+        val rb = QuantUiKit.radarBar(
+            requireContext(),
+            onlyMain = showOnlyMainBoard,
+            onOnlyMain = { renderList() },
+            holdSelected = holdOnly,
+            onHold = { ambushCtl?.hide(); setHoldOnly(true) },
+            onAmbush = { ambushCtl?.show() ?: setHoldOnly(false) },
+            onSearchText = { q -> filterQuery = q; renderList() },
+            // 2026-11-16：回车/点🔍 → 先查「PC池 + 手动添加 + 自选表」三处，
+            // 真的没有才弹添加确认框（已添加过的不重复弹，直接在列表里显示）。
+            onSubmitText = { q ->
+                filterQuery = q
+                renderList()
+                if (q.isNotBlank()) maybeShowAddDialog(q.trim())
+            },
+            onPos120 = { renderList() },
+            searchHint = "代码/名称/拼音 · 模糊搜索",
+        )
+        bar = rb
+        val d = resources.displayMetrics.density
+        rb.root.setPadding((8 * d).toInt(), (4 * d).toInt(), (8 * d).toInt(), 0)
+        val wrap = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+        wrap.addView(rb.root, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+        val listSwipe = QuantUiKit.swipeWrap(requireContext(), sv, onRefresh = { loadData() })
+        wrap.addView(
+            listSwipe,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        )
+        ambushCtl = com.chin.stockanalysis.strategy.trade.ui.ResonanceAmbushKit.Controller(this, wrap, listSwipe)
+        restoreManualAdded()   // 2026-11-16：重启后恢复手动添加的备选池票
+        return wrap
+    }
+
+    // ══════════════ 2026-11-14：统一控制条状态（持仓成分 / 埋伏 / 搜索）══════════════
+
+    /** true = 只看实仓持仓股（备选池里）。 */
+    private var holdOnly = false
+    /** 搜索词（代码/名称/拼音/板块名）。 */
+    private var filterQuery = ""
+    /** 实仓持仓裸码集合（holdOnly 用） */
+    private var holdCodes: Set<String> = emptySet()
+    private var bar: QuantUiKit.RadarBar? = null
+    /** 2026-11-16：点「埋伏」→ 显示强共振埋伏扫描面板（四页签共用单一来源） */
+    private var ambushCtl: com.chin.stockanalysis.strategy.trade.ui.ResonanceAmbushKit.Controller? = null
+
+    private fun setHoldOnly(hold: Boolean) {
+        holdOnly = hold
+        bar?.setSelected(hold)
+        if (!hold) { renderList(); return }
+        viewLifecycleOwner.lifecycleScope.launch {
+            // 先取实仓再重绘，避免「持仓集合还没读到」时先闪一次「没有持仓股」
+            statusTv.text = "读取实仓持仓…"
+            holdCodes = withContext(Dispatchers.IO) {
+                com.chin.stockanalysis.strategy.gate.SectorHoldIndex.holdCodes(requireContext())
+            }
+            renderList()
+        }
     }
 
     /** 每次切换回此 Tab 时检查是否需要刷新（2分钟内不重复加载数据） */
@@ -298,6 +362,7 @@ class WatchlistUnifiedFragment : Fragment() {
                                 lastLoadTime = 0L
                                 dataLoaded = false
                                 renderList()
+                                ambushCtl?.invalidate()   // 2026-11-17：下次点「埋伏」重扫，新票立即出现在观察区
                             }
                         } catch (e: Exception) {
                             withContext(Dispatchers.Main) {
@@ -548,8 +613,8 @@ class WatchlistUnifiedFragment : Fragment() {
         aiSelectBtn.setTypeface(null, if (currentMode == ViewMode.AI) Typeface.BOLD else Typeface.NORMAL)
         candidateBtn.setTypeface(null, if (currentMode == ViewMode.CANDIDATE) Typeface.BOLD else Typeface.NORMAL)
 
-        // 仅主板开关仅在备选池模式可见
-        mainBoardRow.visibility = if (currentMode == ViewMode.CANDIDATE) View.VISIBLE else View.GONE
+        // 2026-11-14：仅主板 / pos120 已并入顶部统一控制条（QuantUiKit.radarBar），旧行恒隐藏
+        mainBoardRow.visibility = View.GONE
         // 来源过滤（周期分组）仅在 AI 精选模式可见；自选为纯平面清单（2026-10-23 交换）
         (sourceFilterRow.parent as? View)?.visibility = if (currentMode == ViewMode.AI && availableSources.size > 1) View.VISIBLE else View.GONE
         // 「＋」手动添加按钮仅自选模式可见（2026-10-25）
@@ -740,6 +805,226 @@ class WatchlistUnifiedFragment : Fragment() {
         setPadding(0, 48, 0, 48)
     }
 
+    /**
+     * 2026-11-16 完善版（用户反馈「添加过瑞芯微再搜还弹一次」）：
+     * 回车搜索时查 **三处** 是否已有该票 —— ①PC下发池 ②本次会话手动添加 ③自选表（持久化）。
+     * 已有 → 不弹框，确保它在备选池列表里显示（重启后手动列表会空，这里从自选表补回）；
+     * 真的没有 → 才弹「＋添加」确认框。
+     */
+    private fun maybeShowAddDialog(q: String) {
+        if (!isAdded) return
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            val full = fullCodeOf(q)
+            // ① PC 下发池（名称包含或代码相等）
+            val poolHit = candidatePoolSnapshot?.stocks?.any {
+                it.code.equals(full, true) || it.name.contains(q)
+            } == true
+            // ② 本次会话手动添加
+            val manualHit = manualAddedStocks.any {
+                it.code.equals(full, true) || it.name.contains(q)
+            }
+            // ③ 自选表（持久化，含 search_add / manual / resonance_ambush 来源）
+            var wl: UserWatchlistEntity? = null
+            try {
+                val dao = StockDatabase.getInstance(requireContext()).userWatchlistDao()
+                wl = dao.getByCode(full)
+                if (wl == null) wl = dao.getAll().firstOrNull { it.stockName.contains(q) }
+            } catch (_: Exception) { }
+            if (poolHit || manualHit) return@launch          // 列表已显示，不弹
+            if (wl != null) {
+                // 已在自选但不在备选池显示 → 补进手动列表（并持久化），让搜索直接出结果
+                ensureManualPersisted(wl.stockCode, wl.stockName)
+                if (manualAddedStocks.none { it.code.equals(wl.stockCode, true) }) {
+                    manualAddedStocks.add(0, StockTableHelper.StockDisplayItem(
+                        code = wl.stockCode, name = wl.stockName, source = "search_add"))
+                }
+                withContext(Dispatchers.Main) {
+                    filterQuery = ""
+                    renderList()
+                    ambushCtl?.invalidate()   // 2026-11-17：重扫埋伏，确保已在自选的票进观察区
+                    Toast.makeText(requireContext(), "✅ ${wl.stockName}(${wl.stockCode}) 已在备选池", Toast.LENGTH_SHORT).show()
+                }
+                return@launch
+            }
+            withContext(Dispatchers.Main) { if (isAdded) showAddStockDialog(q) }
+        }
+    }
+
+    /** 手动添加的票持久化到 prefs（重启后 restoreManualAdded 恢复）。 */
+    private fun ensureManualPersisted(code: String, name: String) {
+        try {
+            val prefs = requireContext().getSharedPreferences("candidate_pool_prefs", android.content.Context.MODE_PRIVATE)
+            val set = (prefs.getStringSet("manual_pool_codes", emptySet()) ?: emptySet()).toMutableSet()
+            set.add(code)
+            prefs.edit().putStringSet("manual_pool_codes", set).apply()
+        } catch (_: Exception) { }
+    }
+
+    /** 重启后从 prefs + 自选表恢复手动添加的票（名称查自选表）。 */
+    private fun restoreManualAdded() {
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            val codes = try {
+                requireContext().getSharedPreferences("candidate_pool_prefs", android.content.Context.MODE_PRIVATE)
+                    .getStringSet("manual_pool_codes", emptySet()) ?: emptySet()
+            } catch (_: Exception) { emptySet() }
+            if (codes.isEmpty()) return@launch
+            val dao = try { StockDatabase.getInstance(requireContext()).userWatchlistDao() } catch (_: Exception) { null }
+            var changed = false
+            for (c in codes) {
+                if (manualAddedStocks.any { it.code.equals(c, true) }) continue
+                val name = try { dao?.getByCode(c)?.stockName } catch (_: Exception) { null }
+                manualAddedStocks.add(StockTableHelper.StockDisplayItem(
+                    code = c, name = name ?: c, source = "search_add"))
+                changed = true
+            }
+            if (changed && isAdded && currentMode == ViewMode.CANDIDATE) {
+                withContext(Dispatchers.Main) { renderList() }
+            }
+        }
+    }
+
+    /**
+     * 2026-11-16：搜索无结果时弹**独立确认弹窗**（不会被列表重绘刷掉）。
+     * 联网解析股票 → 加入备选池。
+     */
+    private fun showAddStockDialog(query: String) {
+        val ctx = requireContext()
+        if (!isAdded) return
+        val msg = TextView(ctx).apply {
+            text = "备选池里没有「$query」\n\n将联网查询股票代码并添加到备选池（含自选）。"
+            textSize = 13f; setTextColor(Color.parseColor("#333333"))
+            setPadding(QuantUiKit.dp(ctx, 20), QuantUiKit.dp(ctx, 12),
+                QuantUiKit.dp(ctx, 20), QuantUiKit.dp(ctx, 8))
+        }
+        androidx.appcompat.app.AlertDialog.Builder(ctx)
+            .setTitle("＋ 添加股票到备选池")
+            .setView(msg)
+            .setPositiveButton("添加") { _, _ -> resolveAndAddFromSearch(query) }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    /**
+     * 2026-11-16 用户需求：备选池搜索无结果（如「瑞芯微」「晋控煤业」）→ 一键解析添加。
+     * 用 StockEntityExtractor（本地 Trie+Fuzzy，支持中文名/拼音/代码）解析成代码，
+     * 加入临时列表（当前页立即显示）+ 持久化到 user_watchlist（source=search_add）。
+     */
+    private fun buildAddOnSearchMissView(query: String): View {
+        val ctx = requireContext()
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(0, 64, 0, 48)
+        }
+        box.addView(TextView(ctx).apply {
+            text = "⚠ 备选池里没有匹配「$query」的股票"
+            textSize = 14f; setTextColor(Color.parseColor("#999999")); gravity = Gravity.CENTER
+        })
+        val btn = TextView(ctx).apply {
+            text = "＋ 添加「$query」到备选池"
+            textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(QuantUiKit.dp(ctx, 20), QuantUiKit.dp(ctx, 12),
+                QuantUiKit.dp(ctx, 20), QuantUiKit.dp(ctx, 12))
+            val gd = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#1565C0")); cornerRadius = QuantUiKit.dp(ctx, 8).toFloat()
+            }
+            background = gd
+            isClickable = true
+            setOnClickListener { resolveAndAddFromSearch(query) }
+        }
+        box.addView(btn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = QuantUiKit.dp(ctx, 20) })
+        return box
+    }
+
+    /**
+     * 2026-11-16：按名称/代码搜股票（**联网东财 searchapi**，不依赖本机 stock_basics 表）。
+     * 返回 Pair(带前缀代码, 名称)。本地表缺「晋控煤业」这类票时，这是唯一可靠路径。
+     */
+    private suspend fun searchStockOnline(query: String): Pair<String, String>? = withContext(Dispatchers.IO) {
+        try {
+            val url = com.chin.stockanalysis.config.DataConfig.eastmoneySearchUrl(query, "14", 5)
+            val req = okhttp3.Request.Builder().url(url)
+                .addHeader("User-Agent", "Mozilla/5.0").build()
+            val resp = com.chin.stockanalysis.stock.data.HttpClientProvider.realtimeClient
+                .newCall(req).execute()
+            if (!resp.isSuccessful) return@withContext null
+            val body = resp.body?.string() ?: return@withContext null
+            val root = org.json.JSONObject(body)
+            // 兼容两种返回：{"Data":{"14":[...]}} 与 {"QuotationCodeTable":{"Data":[...]}}
+            val arr = root.optJSONObject("Data")?.optJSONArray("14")
+                ?: root.optJSONObject("QuotationCodeTable")?.optJSONArray("Data")
+                ?: return@withContext null
+            for (i in 0 until arr.length()) {
+                val it = arr.getJSONObject(i)
+                val code6 = it.optString("Code", "").trim()
+                val nm = it.optString("Name", "").trim()
+                if (code6.length == 6 && code6.all { c -> c.isDigit() }) {
+                    val market = it.optInt("MarketType", 0)
+                    val prefix = when {
+                        market == 1 || code6[0] == '6' -> "sh"
+                        market == 2 || code6[0] in arrayOf('0', '3') -> "sz"
+                        code6[0] in arrayOf('4', '8') -> "bj"
+                        else -> "sh"
+                    }
+                    return@withContext (prefix + code6) to nm.ifBlank { query }
+                }
+            }
+            null
+        } catch (e: Exception) { null }
+    }
+
+    /** 解析搜索词成股票并加入备选池（临时+持久化）。联网优先，本地兜底。 */
+    private fun resolveAndAddFromSearch(query: String) {
+        val ctx = requireContext()
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            // 1) 联网东财（能识别本机表没有的票，如「晋控煤业」）
+            val found = searchStockOnline(query)
+            // 2) 本地索引兜底
+            val local = if (found == null) try {
+                com.chin.stockanalysis.ai.StockEntityExtractor.extract(query, ctx)
+                    .firstOrNull { it.code.length == 6 && it.code.all { c -> c.isDigit() } }
+                    ?.let { fullCodeOf(it.code) to it.name.ifBlank { query } }
+            } catch (e: Exception) { null } else null
+            val (code, name) = found ?: local ?: run {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(ctx, "无法识别「$query」，请检查网络或输入完整代码", Toast.LENGTH_LONG).show()
+                }
+                return@launch
+            }
+            if (manualAddedStocks.none { it.code.equals(code, true) }) {
+                manualAddedStocks.add(0, StockTableHelper.StockDisplayItem(
+                    code = code, name = name, source = "search_add"
+                ))
+                ensureManualPersisted(code, name)   // 持久化到 prefs（重启后恢复）
+                // 自选表去重：已有就不重复写（用户反馈「添加过再搜还提示」的一半根因）
+                var already = false
+                try {
+                    val db = StockDatabase.getInstance(ctx)
+                    if (db.userWatchlistDao().getByCode(code) == null) {
+                        db.userWatchlistDao().insertAll(listOf(UserWatchlistEntity(
+                            stockCode = code, stockName = name, source = "search_add",
+                            addedDate = java.time.LocalDate.now().toString(), buyPrice = 0.0,
+                            scoreAtAdd = 0, status = "WATCHING", notes = "搜索添加"
+                        )))
+                    } else already = true
+                } catch (_: Exception) { }
+                if (already) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(ctx, "$name($code) 已在自选，无需重复添加", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            withContext(Dispatchers.Main) {
+                Toast.makeText(ctx, "✅ 已添加 $name($code) 到备选池", Toast.LENGTH_SHORT).show()
+                filterQuery = ""      // 清空搜索词，让新票显示出来
+                renderList()
+                ambushCtl?.invalidate()   // 2026-11-17：下次点「埋伏」重扫，新票立即出现在观察区
+            }
+        }
+    }
+
     private fun nowTime(): String =
         java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
 
@@ -888,12 +1173,40 @@ class WatchlistUnifiedFragment : Fragment() {
         listContainer.removeAllViews()
         // 2026-11-08：板块位置开启时 —— 股池**先筛掉 pos120 高位（>0.50）**，
         // 再按「打分 + 加减分」稳定重排，并在名称后加档位标记（用户口径：股池里也要筛）。
+        // 2026-11-14：顶部统一控制条 —— 持仓成分 / 搜索（只影响展示，不改备选池本身）
+        // 2026-11-16：并入「搜索无结果→自动解析添加」的临时票（去重）
+        val existingCodes = items.map { it.code }.toSet()
+        var list = items + manualAddedStocks.filter { it.code !in existingCodes }
+        if (holdOnly) {
+            val holds = holdCodes
+            list = if (holds.isEmpty()) emptyList() else list.filter {
+                com.chin.stockanalysis.strategy.gate.SectorHoldIndex.bare(it.code) in holds
+            }
+        }
+        if (filterQuery.isNotBlank()) {
+            list = com.chin.stockanalysis.util.StockSearch.rank(filterQuery, list) { listOf(it.code, it.name) }
+        }
+        if (list.isEmpty()) {
+            // 2026-11-16：搜索无结果 → 提供「＋ 添加」按钮，自动解析代码/名称并加入备选池
+            if (filterQuery.isNotBlank()) {
+                listContainer.addView(buildAddOnSearchMissView(filterQuery))
+            } else {
+                listContainer.addView(emptyHintView(
+                    when {
+                        holdOnly && holdCodes.isEmpty() -> "⚠ 当前没有实仓持仓，无法按「持仓成分」筛选（切「埋伏」看全部）"
+                        holdOnly -> "⚠ 备选池里没有你的持仓股（切「埋伏」看全部）"
+                        else -> "暂无数据"
+                    }
+                ))
+            }
+            return
+        }
         val gateOn = com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx)
         val pool = if (gateOn) {
-            com.chin.stockanalysis.strategy.gate.BoardPosGate.filterOutHigh(ctx, items, { it.code })
-        } else items
+            com.chin.stockanalysis.strategy.gate.BoardPosGate.filterOutHigh(ctx, list, { it.code })
+        } else list
         val rows = if (!gateOn) {
-            applySort(items)
+            applySort(list)
         } else {
             com.chin.stockanalysis.strategy.gate.BoardPosGate
                 .order(ctx, applySort(pool), { it.code })
@@ -1178,9 +1491,8 @@ class WatchlistUnifiedFragment : Fragment() {
         }
     }
 
-    private fun isMainBoard(code: String): Boolean {
-        return code.startsWith("sh6") || code.startsWith("sz0") || code.startsWith("sz2")
-    }
+    /** 主板口径统一走 BoardUtils（旧实现 sh6 会把科创板 688 误判为主板，且不兼容裸码）。 */
+    private fun isMainBoard(code: String): Boolean = com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
 
     // ═══════════════════════════════════════
     /**

@@ -13,7 +13,6 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.stock.database.UserWatchlistEntity
-import com.chin.stockanalysis.strategy.ResonanceAlgo
 import com.chin.stockanalysis.strategy.gate.BenchGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -30,7 +29,8 @@ import kotlinx.coroutines.withContext
  * [Controller]，点「埋伏」调 [Controller.show]、点「持仓成分」调 [Controller.hide]。
  *
  * 数据源约束：只扫**本机** daily_snapshot（APK 本机口径），不读任何 PC 下发候选名单。
- * 强共振判定直接复用 [ResonanceAlgo.resonance]（=做T闸同一实现，避免双端口径分裂）。
+ * 强共振判定统一走 [TechChartKit.resonanceOf]（与详情页 K 线红圈同一实现，2026-11-17 起），
+ * 保证「埋伏列出≥3共振 → 详情页同日必画同数量圈」。
  */
 object ResonanceAmbushKit {
 
@@ -52,7 +52,11 @@ object ResonanceAmbushKit {
 
     data class Group(val date: String, val hits: List<Hit>)
 
-    data class ScanResult(val groups: List<Group>, val scanned: Int, val note: String)
+    data class ScanResult(
+        val groups: List<Group>, val scanned: Int, val note: String,
+        /** 2026-11-17 方案A：自选里当日无 ≥3 共振的票，单列「观察中」，搜索添加后立即可见。 */
+        val watching: List<Hit> = emptyList()
+    )
 
     /** 扫描本机全池。所有重活在 IO 线程。 */
     suspend fun scan(ctx: Context): ScanResult = withContext(Dispatchers.IO) {
@@ -62,8 +66,10 @@ object ResonanceAmbushKit {
         // 本机日线为空 → getAllCodes 扫不到。补数：用户自选里本机日线不足 40 根的票，
         // 联网补近 2 年日线（限量 30 只，避免首次进入埋伏页长时间等待）。
         var replenished = 0
+        // 2026-11-17 方案A：全部自选代码（供末尾生成「观察中」列表），补数仍限量 30 只。
+        val allWatch = try { db.userWatchlistDao().getAll().map { it.stockCode }.distinct() } catch (_: Exception) { emptyList() }
         try {
-            val watch = db.userWatchlistDao().getAll().map { it.stockCode }.distinct().take(30)
+            val watch = allWatch.take(30)
             val fetcher = com.chin.stockanalysis.strategy.data.HistoricalDataFetcher(ctx.applicationContext)
             val endDate = java.time.LocalDate.now()
             val startDate = endDate.minusDays(800)
@@ -93,15 +99,16 @@ object ResonanceAmbushKit {
             // 2026-11-16 用户口径：埋伏只是「详情页共振 + 一个涨幅过滤」，共振算法必须**完全一致**。
             // 直接用详情页的 TechSignalEngine.evaluate + TechChartKit.resonanceStrength（图上红圈同源），
             // 得到逐日买共振强度图（key=bar下标, value=不同信号数，>=2 算共振），不再用 ResonanceAlgo。
-            val bars = ResonanceAlgo.toBars(snaps)
+            // 2026-11-17：与详情页 K 线共振圈同源——bars 用 barsOf（open==0 兜底 close），
+            // 共振用 resonanceOf（真实同日、不压缩），保证「埋伏列出≥3 → 详情页同日必画同数量圈」。
+            // 旧版用 ResonanceAlgo.toBars(open 不兜底) + 各自 raw，与详情页 compress 口径分叉，
+            // 导致埋伏有信号而详情页 K 线圈对不上。
+            val bars = TechChartKit.barsOf(snaps)
             val outcome = com.chin.stockanalysis.strategy.techsignal.TechSignalEngine
                 .evaluate(bars, com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Sig.values().toSet())
                 ?: continue
-            // 2026-11-16 用户最终口径：
-            //   埋伏 = 最近 1~3 日出现 **≥3 信号同日共振买** 且 **无卖出信号**；不看涨幅。
-            //   用 resonanceStrengthRaw（不 compress）——避免簇代表日漂移把 4 天前的共振算进窗口
-            //   （潞安环能 11-09 的2信号共振就被错误算进近3日）。≥2 命中全池26%太泛，用户要求≥3。
-            val (buyMap, sellMap) = TechChartKit.resonanceStrengthRaw(outcome, n)
+            // 2026-11-16 用户最终口径：埋伏 = 当日 **≥3 信号共振买** 且 **无卖共振**；不看涨幅。
+            val (buyMap, sellMap) = TechChartKit.resonanceOf(outcome, n)
             val lowest = maxOf(0, n - 1 - LOOKBACK_DAYS)
             val lastBuyD = (n - 1 downTo lowest).firstOrNull { (buyMap[it] ?: 0) >= MIN_RESONANCE }
             val lastSellD = (n - 1 downTo lowest).firstOrNull { (sellMap[it] ?: 0) >= MIN_RESONANCE }
@@ -127,6 +134,24 @@ object ResonanceAmbushKit {
             hits.add(Hit(code, last.name, last.close, sigDate, gain, strength, bench,
                 latestGainPct = latestGain, score = score))
         }
+        // 2026-11-17 方案A：自选里当日「无 ≥3 共振」的票 → 观察区（如赤峰黄金这类机构票）。
+        // 已命中共振的自选票不重复列；本机无日线的票也列出（标注"缺日线"），让用户搜到加上后立刻可见。
+        val hitCodes = hits.map { it.code }.toSet()
+        val watching = mutableListOf<Hit>()
+        for (wc in allWatch) {
+            if (wc in hitCodes) continue
+            val sn = try { dao.getByCode(wc, 2).sortedBy { it.date } } catch (_: Exception) { emptyList() }
+            if (sn.isEmpty()) {
+                val nm = try { db.userWatchlistDao().getByCode(wc)?.stockName } catch (_: Exception) { null } ?: wc
+                watching.add(Hit(wc, nm, 0.0, "缺日线", 0.0, 0, "本机无日线·下拉可补"))
+                continue
+            }
+            val last = sn.last()
+            val prev = if (sn.size >= 2) sn[sn.size - 2].close else 0.0
+            val g = if (prev > 0) (last.close / prev - 1.0) * 100.0 else 0.0
+            watching.add(Hit(wc, last.name, last.close, "观察中", g, 0, "当日无≥${MIN_RESONANCE}买共振",
+                latestGainPct = g))
+        }
         // 按信号交易日分组（日期倒序 = 最新在前），组内按涨幅升序（越没涨/跌得越多越靠前）
         val groups = hits.groupBy { it.signalDate }
             .toSortedMap(compareByDescending { it })
@@ -135,7 +160,7 @@ object ResonanceAmbushKit {
         val note = if (groups.isEmpty())
             "今日无「≥${MIN_RESONANCE}信号共振买且无卖」的票$replenishNote"
         else "扫描 $scanned 只 · 今日命中 ${hits.size} 只（≥${MIN_RESONANCE}信号共振买且无卖）$replenishNote"
-        ScanResult(groups, scanned, note)
+        ScanResult(groups, scanned, note, watching)
     }
 
     /** 排序列：默认按共振信号数降序；点表头切换升/降。 */
@@ -167,12 +192,58 @@ object ResonanceAmbushKit {
             textSize = 11f; setTextColor(Color.parseColor("#FFB74D"))
             setPadding(dp(ctx, 4), 0, dp(ctx, 4), dp(ctx, 8))
         })
+
+        // 2026-11-17 方案A：自选里无共振的票单列「观察中」，与强共振区分开；点行进详情。
+        fun appendWatching() {
+            if (r.watching.isEmpty()) return
+            box.addView(TextView(ctx).apply {
+                text = "👀 观察中（自选 · 今日无≥${MIN_RESONANCE}买共振，${r.watching.size} 只）"
+                textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
+                setPadding(dp(ctx, 4), dp(ctx, 12), dp(ctx, 4), dp(ctx, 4))
+            })
+            for (h in r.watching) {
+                box.addView(LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(ctx, 8), dp(ctx, 6), dp(ctx, 8), dp(ctx, 6))
+                    background = GradientDrawable().apply { setColor(Color.parseColor("#121A24")) }
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(ctx, 2) }
+                    isClickable = true
+                    setOnClickListener { onOpen(h) }
+                    addView(TextView(ctx).apply {
+                        text = h.name; textSize = 11f; setTextColor(Color.parseColor("#CFD8DC"))
+                        layoutParams = LinearLayout.LayoutParams(dp(ctx, 92),
+                            ViewGroup.LayoutParams.WRAP_CONTENT)
+                    })
+                    addView(TextView(ctx).apply {
+                        text = h.code.takeLast(6); textSize = 10f; setTextColor(Color.parseColor("#78909C"))
+                        layoutParams = LinearLayout.LayoutParams(dp(ctx, 58),
+                            ViewGroup.LayoutParams.WRAP_CONTENT)
+                    })
+                    addView(TextView(ctx).apply {
+                        text = if (h.price > 0) "%.2f".format(h.price) else "—"
+                        textSize = 10f; setTextColor(Color.parseColor("#CFD8DC"))
+                        layoutParams = LinearLayout.LayoutParams(dp(ctx, 58),
+                            ViewGroup.LayoutParams.WRAP_CONTENT)
+                    })
+                    addView(TextView(ctx).apply {
+                        text = h.benchText; textSize = 9f; setTextColor(Color.parseColor("#607D8B"))
+                        layoutParams = LinearLayout.LayoutParams(0,
+                            ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    })
+                })
+            }
+        }
+
         if (allHits.isEmpty()) {
             box.addView(TextView(ctx).apply {
                 text = "😴 ${r.note}\n可稍后下拉刷新，或调低共振阈值后再看。"
                 textSize = 12f; setTextColor(Color.parseColor("#90A4AE"))
                 setPadding(dp(ctx, 8), dp(ctx, 24), dp(ctx, 8), dp(ctx, 24))
             })
+            appendWatching()
             return scroll
         }
 
@@ -229,6 +300,7 @@ object ResonanceAmbushKit {
         box.addView(headRow)
         box.addView(rowsBox)
         render()   // 默认按共振数降序
+        appendWatching()
         return scroll
     }
 
@@ -286,45 +358,56 @@ object ResonanceAmbushKit {
         private var overlay: View? = null
         private var showing = false
 
+        /** 2026-11-17 方案A：丢弃缓存的覆盖层，下次 show() 会重新扫描全池（搜索/加自选后调用）。 */
+        fun invalidate() {
+            overlay?.let { ov -> (ov.parent as? ViewGroup)?.removeView(ov) }
+            overlay = null
+            showing = false
+        }
+
+        /** 真正建覆盖层 + 扫描。抽出来供 show() 与加自选后重扫复用。 */
+        private fun doScan() {
+            val lp = anchor.layoutParams
+            val w = lp?.width ?: LinearLayout.LayoutParams.MATCH_PARENT
+            val h = lp?.height ?: 0
+            val wt = (lp as? LinearLayout.LayoutParams)?.weight ?: 1f
+            val ov = LinearLayout(fragment.requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(Color.parseColor("#0E1116"))
+                layoutParams = LinearLayout.LayoutParams(w, h, wt)
+            }
+            overlay = ov
+            val idx = root.indexOfChild(anchor).coerceAtLeast(0)
+            root.addView(ov, idx)
+            val ctx = fragment.requireContext()
+            val status = TextView(ctx).apply {
+                text = "⏳ 扫描本机全池近 ${LOOKBACK_DAYS} 日强共振信号…"
+                textSize = 12f; setTextColor(Color.parseColor("#90A4AE"))
+                setPadding(dp(ctx, 12), dp(ctx, 12), dp(ctx, 12), dp(ctx, 12))
+            }
+            ov.addView(status)
+            fragment.viewLifecycleOwner.lifecycleScope.launch {
+                val r = scan(ctx)
+                if (!fragment.isAdded || overlay != ov) return@launch
+                val panel = buildPanel(ctx, r,
+                    onOpen = { hit ->
+                        com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
+                            fragment, hit.code, hit.name, hit.price, 0.0
+                        )
+                    },
+                    onAdd = { hit -> addToWatchlist(ctx, hit) }
+                )
+                ov.removeAllViews()
+                ov.addView(panel)
+            }
+        }
+
         fun show() {
             if (!fragment.isAdded) return
             if (showing) { hide(); return }
             showing = true
             anchor.visibility = View.GONE
-            if (overlay == null) {
-                val lp = anchor.layoutParams
-                val w = lp?.width ?: LinearLayout.LayoutParams.MATCH_PARENT
-                val h = lp?.height ?: 0
-                val wt = (lp as? LinearLayout.LayoutParams)?.weight ?: 1f
-                overlay = LinearLayout(fragment.requireContext()).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setBackgroundColor(Color.parseColor("#0E1116"))
-                    layoutParams = LinearLayout.LayoutParams(w, h, wt)
-                }
-                val idx = root.indexOfChild(anchor).coerceAtLeast(0)
-                root.addView(overlay, idx)
-                val ctx = fragment.requireContext()
-                val status = TextView(ctx).apply {
-                    text = "⏳ 扫描本机全池近 ${LOOKBACK_DAYS} 日强共振信号…"
-                    textSize = 12f; setTextColor(Color.parseColor("#90A4AE"))
-                    setPadding(dp(ctx, 12), dp(ctx, 12), dp(ctx, 12), dp(ctx, 12))
-                }
-                (overlay as LinearLayout).addView(status)
-                fragment.viewLifecycleOwner.lifecycleScope.launch {
-                    val r = scan(ctx)
-                    if (!fragment.isAdded || overlay == null) return@launch
-                    val panel = buildPanel(ctx, r,
-                        onOpen = { h ->
-                            com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
-                                fragment, h.code, h.name, h.price, 0.0
-                            )
-                        },
-                        onAdd = { h -> addToWatchlist(ctx, h) }
-                    )
-                    (overlay as LinearLayout).removeAllViews()
-                    (overlay as LinearLayout).addView(panel)
-                }
-            }
+            if (overlay == null) doScan()
             overlay?.visibility = View.VISIBLE
         }
 
@@ -349,7 +432,11 @@ object ResonanceAmbushKit {
                         addedDate = today, buyPrice = 0.0, scoreAtAdd = 0,
                         status = "WATCHING", notes = "强共振埋伏(信号${h.signalDate})"
                     )))
-                    withContext(Dispatchers.Main) { Toast.makeText(ctx, "✅ ${h.name} 已加入自选", Toast.LENGTH_SHORT).show() }
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(ctx, "✅ ${h.name} 已加入自选", Toast.LENGTH_SHORT).show()
+                        // 2026-11-17 方案A：加入自选后立即重扫，新票即出现在「观察中」区。
+                        if (showing) { overlay?.let { (it.parent as? ViewGroup)?.removeView(it) }; overlay = null; doScan() }
+                    }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) { Toast.makeText(ctx, "加入失败：${e.message}", Toast.LENGTH_SHORT).show() }
                 }
