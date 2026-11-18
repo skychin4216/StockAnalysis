@@ -469,7 +469,8 @@ def trade_records(code, limit=200):
     """某只票的历史做T记录（已配对/未配对都返回，供成功率明细弹窗用）。"""
     out = []
     for p in (os.path.join(ROOT, "data", "_quant_winrate.jsonl"),
-              os.path.join(ROOT, "data", "t_ledger", "trades.jsonl")):
+              os.path.join(ROOT, "data", "t_ledger", "trades.jsonl"),
+              os.path.join(ROOT, "data", "apk_picks", "t_trades.jsonl")):
         if not os.path.isfile(p):
             continue
         try:
@@ -481,10 +482,17 @@ def trade_records(code, limit=200):
                     r = json.loads(line)
                 except Exception:
                     continue
-                c = str(r.get("code") or r.get("stockCode") or "")
+                c = str(r.get("code") or r.get("stockCode") or r.get("stock_code") or "")
                 if c[-6:] != str(code)[-6:]:
                     continue
-                out.append(r)
+                # 2026-11-15：apk_picks 台账是 snake_case，补齐 camelCase 供「成功率明细」弹窗读取
+                row = dict(r)
+                for sn, cm in (("stock_code", "stockCode"), ("stock_name", "stockName"),
+                               ("trade_date", "tradeDate"), ("trade_type", "tradeType"),
+                               ("paired_price", "pairedPrice"), ("profit_pct", "profitPct")):
+                    if cm not in row and sn in r:
+                        row[cm] = r[sn]
+                out.append(row)
                 if len(out) >= limit:
                     return out
         except Exception:
@@ -493,9 +501,10 @@ def trade_records(code, limit=200):
 
 
 def win_rate(codes):
-    """成功率（做T已配对记录里盈利占比）。PC 侧无 t_trade_records 时返回 None。"""
+    """成功率（做T已配对记录里盈利占比）。来源依次：_quant_winrate / t_ledger / apk_picks(t_trades)。"""
     for p in (os.path.join(ROOT, "data", "_quant_winrate.jsonl"),
-              os.path.join(ROOT, "data", "t_ledger", "trades.jsonl")):
+              os.path.join(ROOT, "data", "t_ledger", "trades.jsonl"),
+              os.path.join(ROOT, "data", "apk_picks", "t_trades.jsonl")):
         if not os.path.isfile(p):
             continue
         win = tot = 0
@@ -508,15 +517,15 @@ def win_rate(codes):
                     r = json.loads(line)
                 except Exception:
                     continue
-                code = str(r.get("code") or r.get("stockCode") or "")
+                code = str(r.get("code") or r.get("stockCode") or r.get("stock_code") or "")
                 if codes and code[-6:] not in {str(c)[-6:] for c in codes}:
                     continue
                 st = str(r.get("status") or "")
-                if st and st != "CLOSED":
+                if st != "CLOSED":
                     continue
                 pf = r.get("profit") or r.get("pnl") or 0
-                if pf == 0 and "profitPct" in r:
-                    pf = r.get("profitPct")
+                if pf == 0 and ("profitPct" in r or "profit_pct" in r):
+                    pf = r.get("profitPct") or r.get("profit_pct")
                 tot += 1
                 if (pf or 0) > 0:
                     win += 1
@@ -527,11 +536,14 @@ def win_rate(codes):
     return None
 
 
-ACCOUNT_LABEL = {"main": "apk 精选", "quant_auto": "pc 精选"}
-
-
+# 2026-11-18 冗余清理：账户标签统一走 _account_labels（读 data/_holdings_accounts.json），
+# 不再写死 main/quant_auto —— PC 新增账户也能同步显示。
 def account_label(acc):
-    return ACCOUNT_LABEL.get(acc, acc or "apk 精选")
+    try:
+        import _account_labels as _AL
+        return _AL.label(acc or "main")
+    except Exception:  # noqa: BLE001
+        return acc or "apk 精选"
 
 
 def build_rows(is_tt=True, store=None):
@@ -549,8 +561,10 @@ def build_rows(is_tt=True, store=None):
     rows = []
     for acc, hs in by_acc.items():
         wr = win_rate([h["code"] for h in hs])
+        # 2026-11-15 对齐 APK：样本量过小（n<3）时 100% 是统计假象（全库仅 1 笔 CLOSED 也显示 100%），故 n<3 显示「样本不足」
+        rate = ("%.0f%%(n=%d)" % (wr[0] * 100.0 / wr[1], wr[1])) if (wr and wr[1] >= 3) else ("样本不足(n=%d)" % wr[1]) if wr else "—"
         rows.append({"kind": "account", "label": account_label(acc), "count": len(hs),
-                     "rate": ("%.0f%%" % (wr[0] * 100.0 / wr[1])) if wr else "—",
+                     "rate": rate,
                      "codes": [h.get("code") for h in hs if h.get("code")]})
         for h in hs:
             code = h["code"]

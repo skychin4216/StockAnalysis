@@ -151,6 +151,10 @@ def candidates(store, max_items=5, min_strong=None):
         # 主板开关（GUI 可改，默认开）：只买主板标的，排除科创/创业/北交
         if bool(c["main_board_only"]) and not is_main_board(code):
             continue
+        # 2026-11-18 同步 APK：ST/*ST/退市/PT 垃圾股不进候选（与 _resonance_ambush.is_tradeable 同口径）
+        raw_name = str(item.get("name", "")) if isinstance(item, dict) else ""
+        if "ST" in raw_name.upper() or "退" in raw_name or "PT" in raw_name.upper():
+            continue
         snaps = [s for s in (item.get("snaps") or []) if s.get("close") and s.get("date", "") >= "2022-01-01"]
         if len(snaps) < 90:
             continue

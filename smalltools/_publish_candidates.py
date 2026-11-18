@@ -31,7 +31,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cos_utils  # noqa: E402
 from _full_cycle_backtest import INDEXES, load_cache, limit_up_flag, market_state  # noqa: E402
-from backtest_guangmo import PARAMS, analyze_snaps  # noqa: E402
+# 2026-11-18: backtest_guangmo(analyze_snaps/PARAMS/score_pool) 死代码已删（三周期严格走 XML DAG）
 from _industry_map import build_industry  # noqa: E402
 from _rotation_engine import rotate as rotation_rotate, load_cache as rotation_load_cache  # noqa: E402
 from _rotation_engine import macro_div_pref, HIGH_DIVIDEND_SECTORS, oil_high, OIL_HIGH_SECTORS  # noqa: E402
@@ -148,59 +148,6 @@ def board_of(code):
         return "创业板"
     return "主板"
 
-
-def score_pool(cache, asof, trend):
-    """每只池内股四周期命中率，返回 {secid: {period, ratio, pass, total}}。"""
-    # v10: 大盘量能——上证指数当日量/前5日均量（<1 大盘缩量，个股量能阈值动态下调）
-    market_vol_ratio = None
-    try:
-        idx_snaps = (cache.get("sh000001", {}) or {}).get("snaps") or []
-        if len(idx_snaps) >= 6:
-            vol5 = sum(s["volume"] for s in idx_snaps[-6:-1]) / 5.0
-            if vol5 > 0:
-                market_vol_ratio = idx_snaps[-1]["volume"] / vol5
-    except Exception:
-        market_vol_ratio = None
-    score = {}
-    for code, ent in cache.items():
-        if code.startswith("sh000") or code.startswith("sz399"):
-            continue
-        snaps = ent.get("snaps") or []
-        if not snaps or snaps[-1]["date"] != asof:
-            continue
-        sub = [dict(s) for s in snaps]
-        sub[-1]["name"] = ent.get("name") or code
-        # 事件库注入：活跃宏观事件的强受益词 → analyze 放宽通道（macroSectorKeywords）
-        try:
-            from _event_kb import boost_keywords  # noqa: PLC0415
-            _ekws = boost_keywords(asof)
-        except Exception:
-            _ekws = None
-        best = None
-        ambush = False
-        for period, p in PARAMS.items():
-            try:
-                if _ekws:
-                    p["macroSectorKeywords"] = _ekws or []
-                else:
-                    p.pop("macroSectorKeywords", None)
-                r = analyze_snaps(sub, p, trend, market_vol_ratio=market_vol_ratio)
-            except Exception:
-                continue
-            # 数据不足（<20 根，统一池含次新股）时 analyze_snaps 返回 {"error":...}
-            if "passCount" not in r:
-                continue
-            ratio = r["passCount"] / max(r["totalChecks"], 1)
-            # v9: 低位埋伏通过直接记录（中长线：均线粘合+三日不新低）
-            if r.get("passed") and p.get("allowLowAmbush", False):
-                ambush = True
-            if best is None or ratio > best[1]:
-                best = (period, ratio, r["passCount"], r["totalChecks"])
-        if best:
-            score[code] = {"period": best[0], "ratio": round(best[1], 2),
-                           "pass": best[2], "total": best[3],
-                           "ambush": ambush}
-    return score
 
 
 def hot_sectors(cache, industry, asof, top=8, window=20):
@@ -3271,8 +3218,6 @@ def _pos_advice_lines(data):
 
 
 # 2026-09-28：账户（「工作台-持仓」各 tab）显示名；未登记的直接用 id（ID1 / D2…）
-ACCOUNT_LABEL = {"main": "apk 精选", "quant_auto": "pc 精选"}
-
 def _account_label(acc):
     """2026-11-06：账户显示名统一走 _account_labels（读 _holdings_accounts.json），       不再写死 main/quant_auto 两个汉字标签，PC 新增账户也能同步。"""
     try:
@@ -3283,7 +3228,11 @@ def _account_label(acc):
             _AL = importlib.import_module("smalltools._account_labels")
         return _AL.label(acc)
     except Exception:
-        return ACCOUNT_LABEL.get(str(acc), str(acc))
+        try:
+            import _account_labels as _AL2
+            return _AL2.FALLBACK.get(str(acc), str(acc))
+        except Exception:
+            return str(acc)
 
 # 2026-09-28：本轮「ETF 全行业扫描」命中票（SAR 绿转红低吸口径），
 # 供 _push_etf_scan_quant() 同步到 APK「量化精选」Tab（此前该 Tab 只有主线选出的票）。

@@ -32,7 +32,9 @@ import _resonance_trade as _rt                        # noqa: E402  2026-11-18 �
 from collections import defaultdict                  # noqa: E402
 
 OUT = os.path.join(ROOT, "data", "_resonance_ambush.json")
-LOOKBACK_DAYS = 0   # 2026-11-16 用户最终口径：只看交易日当天（前几日太远不要）
+# 2026-11-18 同步 APK：埋伏从"只看当天"改为近5日持续展示（APK ResonanceAmbushKit.LOOKBACK_DAYS=5），
+# 按日期分组展示；强共振票不再隔天消失。
+LOOKBACK_DAYS = 5
 MAX_GAIN_PCT = 3.0
 MIN_RESONANCE = 3   # ≥3 信号同日共振才显示（与 APK ResonanceAmbushKit 一致）
 
@@ -61,6 +63,17 @@ def _bench_text(store, code):
         return ""
 
 
+def is_tradeable(code, name):
+    """2026-11-18 同步 APK：ST/*ST/退市/PT/北交 垃圾股不进埋伏（APK ResonanceAmbushKit.isTradeable）。
+    保留 ETF（APK 备用池保留 ETF 独立页，PC 这里只滤 ST/退市/北交）。"""
+    n = str(name or "").upper()
+    if "ST" in n or "退" in n or "PT" in n:
+        return False
+    if str(code or "").startswith("bj8"):
+        return False
+    return True
+
+
 def scan(store=None, max_codes=0):
     store = store if store is not None else load_store()
     codes = [c for c in store.keys() if not str(c).startswith(("sh000", "sz399", "sh000688"))]
@@ -71,8 +84,12 @@ def scan(store=None, max_codes=0):
     scanned = 0
     for code in codes:
         item = store.get(code) or {}
-        snaps = item.get("snaps") if isinstance(item, dict) else item
-        snaps = [s for s in (snaps or []) if s.get("close") and s.get("high") and s.get("low")]
+        raw_snaps = (item.get("snaps") or []) if isinstance(item, dict) else (item or [])
+        # 2026-11-18 同步 APK：ST/退市垃圾股不进埋伏
+        raw_name = (raw_snaps[-1].get("name") if raw_snaps else "") or (item.get("name", "") if isinstance(item, dict) else "")
+        if not is_tradeable(code, raw_name):
+            continue
+        snaps = [s for s in raw_snaps if s.get("close") and s.get("high") and s.get("low")]
         if len(snaps) < 40:
             continue
         scanned += 1
@@ -129,14 +146,8 @@ def scan(store=None, max_codes=0):
             "bench": bench_cache[bc],
             "trend_label": trend_label,
         })
-    # 只看「全市场最新交易日」这一天：各票日线新鲜度不同（有的到11-16、有的只到11-13），
-    # 必须按全局最新日期对齐，否则会混入几天前的旧信号（与 APK 本机统一最新日口径一致）。
-    if hits:
-        latest_date = max(h["signal_date"] for h in hits if h.get("signal_date"))
-        drops = len(hits)
-        hits = [h for h in hits if h.get("signal_date") == latest_date]
-        if drops != len(hits) and os.environ.get("AMBUSH_DEBUG"):
-            print("  剔除过期日期 %d 只（非 %s）" % (drops - len(hits), latest_date))
+    # 2026-11-18 同步 APK：删除"只留全市场最新交易日"的强制对齐——
+    # APK 已改为近5日按日期分组持续展示，PC 不再剔除前几天信号。
     # 按信号交易日分组（最新在前），组内按涨幅升序
     groups_map = {}
     for h in hits:

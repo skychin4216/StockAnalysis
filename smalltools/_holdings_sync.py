@@ -38,7 +38,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
 # 2026-09-28：按账户（「工作台-持仓」各 tab）分组的持仓，供分批分析
 ACCOUNTS = os.path.join(ROOT, "data", "_holdings_accounts.json")
-ACCOUNT_LABELS = {"main": "apk 精选", "quant_auto": "pc 精选"}
+# 2026-11-18 冗余清理：账户标签统一走 _account_labels（FALLBACK 保持 main/quant_auto 同值，
+# 账本分组键不变，无需迁移历史 records.jsonl）。
+try:
+    import _account_labels as _ACCT_LABELS
+    ACCOUNT_LABELS = dict(_ACCT_LABELS.FALLBACK)
+except Exception:  # noqa: BLE001
+    ACCOUNT_LABELS = {"main": "apk 精选", "quant_auto": "pc 精选"}
 
 
 def acct_key(account_id, account_name=""):
