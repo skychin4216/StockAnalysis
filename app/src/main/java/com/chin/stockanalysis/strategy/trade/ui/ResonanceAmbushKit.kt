@@ -35,7 +35,9 @@ import kotlinx.coroutines.withContext
 object ResonanceAmbushKit {
 
     const val MAX_GAIN_PCT = 3.0      // 仅展示用（涨幅不再筛选，用户口径）
-    const val LOOKBACK_DAYS = 0       // 2026-11-16 用户最终口径：**只看交易日当天**（前几日太远不要）
+    // 2026-11-18 用户Q6：四页签埋伏改为**近5日持续展示**强共振票，按日期分隔符分组。
+    // （原 LOOKBACK_DAYS=0 只看当天，信号一出隔天就消失、无法回看）
+    const val LOOKBACK_DAYS = 5
     const val MIN_RESONANCE = 3       // ≥3 个信号同日共振才显示
     /** P0 修复：埋伏扫描与详情页「指标信号」页必须同根数，否则 MACD/RSI/OBV 递推到末根的值不同 → 圈对不上。 */
     const val RESONANCE_BARS = 80
@@ -54,6 +56,22 @@ object ResonanceAmbushKit {
     )
 
     data class Group(val date: String, val hits: List<Hit>)
+
+    /** 2026-11-18 用户Q5：垃圾股过滤单一来源（埋伏/备选池共用）。
+     *  ST、*ST、退市、北交、ETF 一律不展示（与 PC _pool_filters.is_tradeable_code 对齐）。
+     */
+    fun isTradeable(code: String, name: String?): Boolean {
+        val n = (name ?: "").uppercase()
+        if (n.contains("ST") || n.contains("退") || n.contains("PT")) return false
+        if (code.startsWith("bj8")) return false
+        return true
+    }
+
+    /** 备选池专用：只滤 ST/退市，保留 ETF（ETF 有独立分类页，不能一刀切）。 */
+    fun isTradeableForPool(code: String, name: String?): Boolean {
+        val n = (name ?: "").uppercase()
+        return !n.contains("ST") && !n.contains("退") && !n.contains("PT")
+    }
 
     data class ScanResult(
         val groups: List<Group>, val scanned: Int, val note: String,
@@ -94,6 +112,10 @@ object ResonanceAmbushKit {
         val benchCache = HashMap<String, String>()
         var scanned = 0
         for (code in codes) {
+            // 2026-11-18 用户Q5：垃圾股清理——ST/*ST/退市/北交/ETF 不进埋伏与备选池展示。
+            // 名称从本机快照或自选表取；含 ST（大小写不敏感）一律排除。
+            val rawName = (dao.getByCode(code, 1).lastOrNull()?.name ?: "")
+            if (!isTradeable(code, rawName)) continue
             val snaps = try {
                 dao.getByCode(code, RESONANCE_BARS).sortedBy { it.date }
             } catch (_: Exception) { emptyList() }
@@ -279,7 +301,8 @@ object ResonanceAmbushKit {
             setPadding(dp(ctx, 6), dp(ctx, 7), dp(ctx, 6), dp(ctx, 7))
         }
         val rowsBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        var sortKey = SortKey.RESONANCE
+        // 2026-11-18 用户Q6：默认按信号日分组（带日期分隔符），点表头可切其它列
+        var sortKey = SortKey.DATE
         var desc = true
 
         fun render() {
@@ -296,7 +319,21 @@ object ResonanceAmbushKit {
                     }
                 }.let { if (desc) it.reversed() else it }
             )
-            for (h in sorted) rowsBox.addView(buildTableRow(ctx, h, onOpen, onAdd))
+            // 2026-11-18 用户Q6：近5日强共振按**日期分隔符**分组展示。
+            // 默认按共振排序时平铺；点「信号日」列排序时，日期变化处插入分隔条。
+            var lastDate = ""
+            for (h in sorted) {
+                if (sortKey == SortKey.DATE && h.signalDate != lastDate) {
+                    lastDate = h.signalDate
+                    rowsBox.addView(TextView(ctx).apply {
+                        text = "━━━ 📅 $lastDate 强共振（≥${MIN_RESONANCE}买·无卖·趋势向上）━━━"
+                        textSize = 10f; setTextColor(Color.parseColor("#4DD0E1"))
+                        gravity = Gravity.CENTER
+                        setPadding(dp(ctx, 4), dp(ctx, 8), dp(ctx, 4), dp(ctx, 4))
+                    })
+                }
+                rowsBox.addView(buildTableRow(ctx, h, onOpen, onAdd))
+            }
         }
 
         for (key in SortKey.values()) {

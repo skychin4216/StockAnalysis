@@ -2565,8 +2565,14 @@ class StockDetailFragment : Fragment() {
                 allKlineSnaps = db.dailySnapshotDao().getByCode(stockCode, 500).sortedBy { it.date }
                 Log.d(TAG, "⏱ K线本地查询 ${System.currentTimeMillis()-t0}ms (${allKlineSnaps.size}根)")
 
-                // 如果本地数据不足 250 天（约1年），尝试从网络补充日K数据
-                if (allKlineSnaps.size < 250) {
+                // 2026-11-18 用户Q4：中国电影K线只到13号 —— 旧版只在 <250 根时补数，
+                // 若本机已有几百根但末根陈旧（停更/补数中断）就永远不补。改为「根数不足 OR 末根距今>3天」都补。
+                val lastDateStr = allKlineSnaps.lastOrNull()?.date ?: ""
+                val stale = runCatching {
+                    val ld = java.time.LocalDate.parse(lastDateStr)
+                    java.time.temporal.ChronoUnit.DAYS.between(ld, java.time.LocalDate.now()) > 3
+                }.getOrDefault(false)
+                if (allKlineSnaps.size < 250 || stale) {
                     try {
                         val fetcher = com.chin.stockanalysis.strategy.data.HistoricalDataFetcher(requireContext())
                         val endDate = java.time.LocalDate.now()

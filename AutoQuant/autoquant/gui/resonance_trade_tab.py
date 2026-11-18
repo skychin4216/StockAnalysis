@@ -157,6 +157,64 @@ class ResonanceTradeTab(QWidget):
         lay.addWidget(qgb)
         self._fill_qmt()
 
+        # ── 用户保险箱（2026-11-18 用户Q7：统一加密库，exe/smalltools/QMT 同一份）──
+        vgb = QGroupBox("🔐 用户保险箱（AES-256-GCM 加密 · 三端共用 data/.user_vault.enc）")
+        vform = QFormLayout(vgb)
+        self.vault_broker = QLineEdit(); self.vault_broker.setPlaceholderText("券商名称")
+        self.vault_acc = QLineEdit(); self.vault_acc.setPlaceholderText("资金账号（加密保存）")
+        self.vault_env = QLabel("")
+        self.vault_order_code = QLineEdit(); self.vault_order_code.setPlaceholderText("代码 如 sh600519")
+        self.vault_order_json = QLineEdit()
+        self.vault_order_json.setPlaceholderText('条件单JSON 如 {"mode":"limit","buy_tiers":[40,39.5],"stop_loss":-8,"take_profit":15}')
+        self.vault_status = QLabel("")
+        vform.addRow("券商", self.vault_broker)
+        vform.addRow("资金账号", self.vault_acc)
+        vform.addRow("环境", self.vault_env)
+        bv = QHBoxLayout()
+        b_savev = QPushButton("💾 保存账户/条件单")
+        b_savev.clicked.connect(self._save_vault)
+        bv.addWidget(b_savev)
+        b_showv = QPushButton("🔍 刷新")
+        b_showv.clicked.connect(self._fill_vault)
+        bv.addWidget(b_showv)
+        vform.addRow(bv)
+        vform.addRow("条件单", self.vault_order_code)
+        vform.addRow("", self.vault_order_json)
+        vform.addRow("状态", self.vault_status)
+        lay.addWidget(vgb)
+        self._fill_vault()
+
+    def _fill_vault(self):
+        try:
+            import _user_vault as V
+            a = V.get("account") or {}
+            self.vault_broker.setText(a.get("broker", ""))
+            self.vault_acc.setText(a.get("account_id", ""))
+            self.vault_env.setText("当前环境：%s（密码不落盘，QMT客户端登录态提供）" % a.get("env", "SIM"))
+            self.vault_status.setText("加密库：%s（存在=%s）" % (V.VAULT, os.path.exists(V.VAULT)))
+        except Exception as e:
+            self.vault_status.setText("保险箱读取失败：%s" % e)
+
+    def _save_vault(self):
+        try:
+            import _user_vault as V
+            V.update("account", {"broker": self.vault_broker.text().strip(),
+                                 "account_id": self.vault_acc.text().strip()})
+            code = self.vault_order_code.text().strip()
+            raw = self.vault_order_json.text().strip()
+            if code and raw:
+                import json as _J
+                ords = V.get("orders") or {}
+                ords[code] = _J.loads(raw)
+                V.update("orders", ords)
+            # 同步 QMT 分区账号（QMT 内置策略通过桥接读同一份）
+            if self.vault_acc.text().strip():
+                V.update("account", {"account_id": self.vault_acc.text().strip()})
+            self._fill_vault()
+            self.log_lbl.setText("✅ 账户/条件单已加密写入 UserVault（exe/smalltools/QMT 三端共用）")
+        except Exception as e:
+            self.vault_status.setText("保存失败：%s" % e)
+
     def _fill_qmt(self):
         q = QMT.load()
         self.qmt_cb.setChecked(bool(q["enabled"]))

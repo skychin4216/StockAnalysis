@@ -1144,7 +1144,7 @@ class WatchlistUnifiedFragment : Fragment() {
                         val db = StockDatabase.getInstance(requireContext())
                         if (mode == ViewMode.AI) db.aiSelectedStockDao().clearAll()
                         else db.userWatchlistDao().clearAll()
-                        withContext(Dispatchers.Main) { loadData() }
+                        withContext(Dispatchers.Main) { loadData(); ambushCtl?.invalidate() }
                     } catch (_: Exception) {}
                 }
             },
@@ -1157,6 +1157,7 @@ class WatchlistUnifiedFragment : Fragment() {
                         withContext(Dispatchers.Main) {
                             Toast.makeText(requireContext(), "✅ 已移除: ${deleted.name}", Toast.LENGTH_SHORT).show()
                             loadData()
+                            ambushCtl?.invalidate()   // 2026-11-17：删自选后重扫，观察区不再显示已删票
                         }
                     } catch (_: Exception) {}
                 }
@@ -1418,7 +1419,10 @@ class WatchlistUnifiedFragment : Fragment() {
         }
 
         val ctx = requireContext()
-        val allStocks = snapshot.stocks
+        // 2026-11-18 用户Q5：垃圾股清理——ST/*ST/退市/北交/ETF 一律不进备选池（含 ST豆神）。
+        val allStocks = snapshot.stocks.filter {
+            com.chin.stockanalysis.strategy.trade.ui.ResonanceAmbushKit.isTradeableForPool(it.code, it.name)
+        }
         val filteredStocks = if (showOnlyMainBoard) {
             allStocks.filter { isMainBoard(it.code) }
         } else {

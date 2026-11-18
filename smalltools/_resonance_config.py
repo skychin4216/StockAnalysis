@@ -34,13 +34,21 @@ DEFAULTS = {
 def load():
     """读配置；缺字段用默认值补齐（向前兼容）。"""
     cfg = dict(DEFAULTS)
+    # 旧 JSON 先读（兜底兼容）
     try:
         with open(PATH, "r", encoding="utf-8") as f:
             user = json.load(f)
         if isinstance(user, dict):
             for k in DEFAULTS:
-                if k in user:
+                if k in user and not k.startswith("_"):
                     cfg[k] = user[k]
+    except Exception:  # noqa: BLE001
+        pass
+    # 2026-11-18 用户Q7：统一加密库**最后读覆盖**（exe/smalltools/QMT 同一份，为权威源）
+    try:
+        import _user_vault as _UV
+        cfg.update({k: v for k, v in (_UV.get("prefs") or {}).items()
+                    if k in DEFAULTS and not k.startswith("_")})
     except Exception:  # noqa: BLE001
         pass
     # 类型/范围纠偏（GUI 输入或手工改错时保护实盘）
@@ -76,6 +84,12 @@ def save(patch):
         if os.path.exists(tmp):
             os.remove(tmp)
         raise
+    # 2026-11-18 用户Q7：同步写统一加密库（GUI/执行器/QMT 三端同一份）
+    try:
+        import _user_vault as _UV
+        _UV.update("prefs", {k: cfg[k] for k in DEFAULTS})
+    except Exception:  # noqa: BLE001
+        pass
     return cfg
 
 

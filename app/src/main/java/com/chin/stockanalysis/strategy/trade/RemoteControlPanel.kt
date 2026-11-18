@@ -1478,10 +1478,19 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     addStockPick(code = it.toString(), ts = ts)
                 }
             }
-            // 一行摘要也进**日志**（不进对话）—— 让「对话」只剩真正的问答。
+            // 2026-11-18 用户Q2/Q3：批量候选**一次性汇总展示**在「推送明细」，
+            // 不再只写一行"见量化精选Tab"（用户找不到、且每次一行要向上翻）。
             if (title.isNotBlank()) {
-                addMsgRow("$title（${list.length()} 只）→ 见「量化精选」Tab", prefix = STOCK_PREFIX,
-                    category = CAT_LOG, fromApk = false)
+                val names = (0 until list.length()).joinToString("、") { i ->
+                    val it = list.get(i)
+                    if (it is JSONObject) {
+                        val nm = it.optString("name").ifBlank { it.optString("code") }
+                        val cd = it.optString("code").ifBlank { it.optString("symbol") }.takeLast(6)
+                        "$nm($cd)"
+                    } else it.toString()
+                }
+                addMsgRow("$title（${list.length()} 只）：\n$names\n👉 完整卡片见「精选」Tab",
+                    prefix = STOCK_PREFIX, category = CAT_LOG, fromApk = false)
             }
             // ★ 2026-09-22：附件（合并长图 PNG / XLSX）—— 这是本轮新增的主通道。
             //   企业微信被屏蔽后，图片/文件**只有企微支持**，所以 APK 这条才是主通道。
@@ -1522,8 +1531,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 pct = "", reason = bits.joinToString(" / "), ts = ts)
         }
         if (title.isNotBlank()) {
-            addMsgRow("$title（${lines.size} 只）→ 见「量化精选」Tab", prefix = STOCK_PREFIX,
-                category = CAT_LOG, fromApk = false)
+            // 2026-11-18 用户Q3：推送明细里直接列出全部股票名，不再只写"见量化精选Tab"
+            addMsgRow("$title（${lines.size} 只）：\n${lines.joinToString("\n")}\n👉 完整卡片见「精选」Tab",
+                prefix = STOCK_PREFIX, category = CAT_LOG, fromApk = false)
         }
     }
 

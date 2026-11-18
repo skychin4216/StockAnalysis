@@ -61,6 +61,19 @@ def load():
                     cfg[k] = u[k]
     except Exception:  # noqa: BLE001
         pass
+    # 2026-11-18 用户Q7：统一加密库为权威源（account_id 存 account 分区，其余存 qmt 分区）
+    try:
+        import _user_vault as _UV
+        qv = _UV.get("qmt") or {}
+        av = _UV.get("account") or {}
+        for k in DEFAULTS:
+            if k == "account_id":
+                if av.get("account_id"):
+                    cfg[k] = av["account_id"]
+            elif k in qv and not k.startswith("_"):
+                cfg[k] = qv[k]
+    except Exception:  # noqa: BLE001
+        pass
     return cfg
 
 
@@ -71,6 +84,15 @@ def save(patch):
             if k in patch and k != "note":
                 cfg[k] = patch[k]
     _atomic_write(CFG_PATH, cfg)
+    # 同步写加密库（GUI/QMT/执行器同一份）
+    try:
+        import _user_vault as _UV
+        _UV.update("qmt", {k: v for k, v in cfg.items()
+                           if k in DEFAULTS and k != "account_id"})
+        if cfg.get("account_id"):
+            _UV.update("account", {"account_id": cfg["account_id"]})
+    except Exception:  # noqa: BLE001
+        pass
     return cfg
 
 
