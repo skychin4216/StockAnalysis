@@ -358,6 +358,17 @@ abstract class StockDatabase : RoomDatabase() {
         }
 
         /**
+         * 2026-11-18 审查修：v18 → v19 迁移断链。旧版 addMigrations 缺 18→19，
+         * v18 用户覆盖安装到 v34 时 Room 找不到路径 → fallbackToDestructiveMigration 清库，
+         * 自选股/持仓全丢。当前 18→19 无 schema 变更（版本 bump 用于其它用途），补空迁移即可保住数据。
+         */
+        private val MIGRATION_18_19 = object : androidx.room.migration.Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // v18→v19 无表结构变更：显式空迁移，阻止 destructive fallback 清库
+            }
+        }
+
+        /**
          * v19 → v20 迁移：新增 user_focus_sectors 表（用户关注板块历史记录）
          */
         private val MIGRATION_19_20 = object : androidx.room.migration.Migration(19, 20) {
@@ -680,7 +691,7 @@ abstract class StockDatabase : RoomDatabase() {
                     StockDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34)
+                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34)
                     .fallbackToDestructiveMigration()
                     .addCallback(destructiveCallback)
                     .build()

@@ -220,8 +220,13 @@ def _build_watching(store, hit_codes):
 def scan_and_save(store=None, max_codes=0, quiet=False):
     try:
         res = scan(store=store, max_codes=max_codes)
-        with open(OUT, "w", encoding="utf-8") as f:
+        # 2026-11-18 审查修：原子写（守护每轮 + GUI 重算可能并发），避免残缺 JSON
+        import tempfile as _tf
+        os.makedirs(os.path.dirname(OUT), exist_ok=True)
+        fd, tmp = _tf.mkstemp(prefix="_ambush_", suffix=".json", dir=os.path.dirname(OUT))
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(res, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, OUT)
         if not quiet:
             print("共振埋伏：扫描 %d 只，命中 %d 只，%d 个交易日 → %s"
                   % (res["scanned"], res["hit_count"], len(res["groups"]), OUT))

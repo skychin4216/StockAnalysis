@@ -410,7 +410,9 @@ class StockDetailFragment : Fragment() {
                     .firstOrNull { it.stockCode.replace(Regex("^[a-z]{2}"), "") == bare }
             }.getOrNull() ?: return@launch
             withContext(Dispatchers.Main) {
-                if (!isAdded && view == null) return@withContext
+                // 2026-11-18 审查修：旧版 && 逻辑错误——Fragment 已 detach 但 View 未 null 时不拦截，
+            // 会在 onDestroyView 后操作已销毁视图。应为 ||（任一失效即退出）。
+            if (!isAdded || view == null) return@withContext
                 holdQty = pos.quantity
                 holdCost = pos.avgBuyPrice
                 holdBuyDate = pos.buyDate
@@ -2606,6 +2608,7 @@ class StockDetailFragment : Fragment() {
                         )
                     }
                     withContext(Dispatchers.Main) {
+                        if (!isAdded || view == null) return@withContext   // 2026-11-18 生命周期守卫
                         val tv = root.findViewWithTag<TextView>("tvPrice")
                         tv?.text = " ¥${String.format("%.2f", rt.price)}"
                         val cp = root.findViewWithTag<TextView>("tvChangePct")

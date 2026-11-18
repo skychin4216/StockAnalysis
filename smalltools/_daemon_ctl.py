@@ -57,23 +57,21 @@ TAIL_LINES = 30
 DAEMONS = [
     # module 型守护的日志由 AutoQuant 自己的 logging 写入 AutoQuant/logs/autoquant.log，
     # 不写 smalltools/_daemon_<tag>.log → 必须显式指定 log，否则心跳恒陈旧（stale 误报）。
-    {"name": "data_api", "module": "autoquant.data_service", "args": [],
-     "log": os.path.join("AutoQuant", "logs", "autoquant.log"),
-     "desc": "本机远程控制 API（:8888，relay_worker 调用）"},
-    {"name": "relay", "module": "autoquant.relay_worker", "args": [],
-     "log": os.path.join("AutoQuant", "logs", "autoquant.log"),
-     "desc": "APK↔PC 命令中继（COS 轮询，对话/guard/status）"},
+    # 2026-11-18 审查修 P0：data_api/relay 由 bridge 守护(_bridge_daemon.py)作为子进程统一管理，
+    # 曾在此单列导致 restart all 双起两份（抢 8888 端口 + 双 COS 轮询 + taskkill 误杀 bridge 进程树）。
+    # 如需单独看它们的状态，看 bridge 日志/子进程，不再作为独立守护项。
+    # 2026-11-18 审查修 P0：按依赖拓扑排序——bridge(含 data_api/relay 子进程)必须先起，
+    # scan 依赖 bridge；publish 依赖 scan 产出的情报。旧顺序 publish→scan→bridge 是反的。
+    {"name": "bridge", "script": "_bridge_daemon.py", "args": [],
+     "desc": "手机桥（含data_api/relay子进程，与 scan 强依赖）"},
+    {"name": "scan", "script": "_market_scan.py", "args": ["--daemon"],
+     "desc": "盘中情报扫描（快讯/研报/亚太）"},
     # 2026-11-07 与 APK AutoPickRhythm.DEFAULT_INTERVAL_MS=10min 及 daemon 时刻表对齐：
-    # `--daemon` 不带 --interval 时旧默认是 300s(5min)，与注释/APK 的「每10分钟一轮」不一致。
     {"name": "publish", "script": "_publish_candidates.py",
      "args": ["--daemon", "--interval", "600"],
      "desc": "盘段推送（选股/情报/复盘，每10分钟一轮，与 APK 一致）"},
-    {"name": "scan", "script": "_market_scan.py", "args": ["--daemon"],
-     "desc": "盘中情报扫描（快讯/研报/亚太）"},
     {"name": "holdings_flow", "script": "_holdings_flow_daemon.py", "args": ["--daemon"],
      "desc": "持仓+板块资金流监控"},
-    {"name": "bridge", "script": "_bridge_daemon.py", "args": [],
-     "desc": "手机桥（与 scan 强依赖）"},
     {"name": "responder", "script": "_msg_responder.py", "args": ["--daemon"],
      "desc": "APK消息常驻应答（秒级ACK+AI分析）"},
     {"name": "log_relay", "script": "_daemon_log_relay.py", "args": [],

@@ -4989,11 +4989,22 @@ def _load_rhythm():
 
 
 def _save_rhythm(d):
+    # 2026-11-18 审查修 P1：守护/手工 --once/双实例可能并发读写 rhythm JSON，
+    # 旧版 open("w") 直接截断，崩溃会留残缺 JSON → _load_rhythm 回落 {} → rounds 归零 →
+    # 触发重复首轮推送。改为 tmp + os.replace 原子替换（与 _kline_store 同标准）。
     try:
-        with open(RHYTHM_FILE, "w", encoding="utf-8") as f:
+        import tempfile as _tf
+        os.makedirs(os.path.dirname(RHYTHM_FILE), exist_ok=True)
+        fd, tmp = _tf.mkstemp(prefix="_rhythm_", suffix=".json", dir=os.path.dirname(RHYTHM_FILE))
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(d, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, RHYTHM_FILE)
     except OSError as e:  # noqa: BLE001
         print("节奏状态写入失败:", e)
+        try:
+            ops_note("rhythm_write_fail", str(e))
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def rhythm_need_prep(session):
@@ -6288,12 +6299,14 @@ def _do_round(slot, dry, use_ctx, log):
             log("🛑 共振卖信号 %d 只（卖共振前不卖）：%s"
                 % (len(_sells), ",".join(s["code"] for s in _sells[:5])))
         _ok, _why = _RE.live_allowed()
-        if _ok and not dry:
-            _res = _RE.place_buys(_RE.candidates(_RE.load_store(), max_items=3), do_order=True)
-            log("🔥 共振实盘下单：ok=%d rejected=%d" % (
-                len(_res.get("ok") or []), len(_res.get("rejected") or [])))
-        else:
-            log("共振挂单：模拟/未开实盘闸（%s）" % _why)
+        # 守护统一走 API_SIM（真实接口+模拟）记账；只有用户显式设 RESONANCE_MODE=API_LIVE
+        # 且三闸全开才真下单 —— 测试阶段绝不误下真单。
+        _mode = _RE.mode_of()
+        _res = _RE.place_buys(_RE.candidates(_RE.load_store(), max_items=3),
+                              mode=_mode, log=log)
+        _RE.log_mode(log, _mode, "守护轮下单 ok=%d rejected=%d%s" % (
+            len(_res.get("ok") or []), len(_res.get("rejected") or []),
+            "" if _ok else "（实盘闸关：%s）" % _why))
     except Exception as e:  # noqa: BLE001
         log("共振下单hook异常（不阻塞）：%s" % e)
 
@@ -6877,15 +6890,21 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
             r = _load_rhythm()
             n_r = r.get("rounds", {}).get(slot, 0)
             last_at = r.get("round_at", {}).get(slot)
-            do_round = (n_r == 0)   # 本段首轮：首刷完成后立即选股
-            if not do_round and last_at:
+            # 2026-11-18 审查修 P0：旧版 n_r==0 短路 → run_once 失败时 rounds 不增，
+            # last_at 再新也无视 → 每轮循环立刻重跑（刷屏/重复推送）。
+            # 修复：首轮判定必须同时满足 rounds==0 **且没有本段轮次时间**。
+            do_round = (n_r == 0 and not last_at)
+            if last_at:
                 # 距上轮 ≥ interval 即轮（不限于整刻）：守护短轮询若被系统休眠
                 # 冻结，唤醒后只要仍在本段内即可补跑错过的轮，避免整段缺轮。
                 try:
                     lt = datetime.datetime.combine(
                         now.date(),
                         datetime.datetime.strptime(last_at, "%H:%M:%S").time())
-                    if (now - lt).total_seconds() >= interval - 30:
+                    elapsed = (now - lt).total_seconds()
+                    # 失败轮次用 60s 最小退避（成功轮仍按 interval-30），避免异常时刷屏
+                    retry_floor = 60 if n_r == 0 else interval - 30
+                    if elapsed >= retry_floor:
                         do_round = True
                 except ValueError:
                     do_round = True

@@ -556,6 +556,16 @@ object NodeRegistry {
                 resPenalty = config["resPenalty"]?.toDoubleOrNull() ?: 0.0
             )
         }
+        // 2026-11-18 审查修 P0：leader_concept_boost 此前 APK 未注册 → 三条短线链解析时
+        // 跳过节点但保留 Link → 幽灵入度 → 拓扑排序失败 → 整链 0 订单。
+        // APK 暂用透传节点保链路可跑（PC 端仍有完整加分逻辑），将来可镜像真实加分。
+        register("leader_concept_boost") { _, config ->
+            LeaderConceptBoostNode(
+                sourceNode = config["sourceNode"] ?: "n_resgate",
+                enabled = (config["enabled"] ?: "true").lowercase() !in listOf("0", "false", "no", "off"),
+                mode = config["mode"] ?: "priority"
+            )
+        }
         // 板块位置闸（2026-11-08）：PC `smalltools/_board_pos_gate.py` 的 APK 镜像。
         // mode 默认 report（只记命中量）；切 bonus = 低位+8 / 中位−4 / 高位−12 的独立因子加减分，
         // 只改排序不删票（coef 乘系数为旧口径，仅对照）。

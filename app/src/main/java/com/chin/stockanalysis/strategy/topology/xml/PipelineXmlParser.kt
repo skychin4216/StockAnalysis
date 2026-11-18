@@ -515,7 +515,17 @@ object PipelineXmlParser {
                 return null
             }
 
-            Log.i(TAG, "DAG Pipeline 解析: $pipelineId ($pipelineName) — ${dagNodes.size} nodes, ${dagEdges.size} edges" +
+            // 2026-11-18 审查修 P0：过滤端点不在 nodes 中的幽灵边。
+            // 旧版未注册 module 的节点被 createNode 跳过，但指向它的 Link 仍保留 →
+            // 下游节点入度永远消不掉 → 拓扑排序失败 → 整链 0 订单。
+            val nodeIds = dagNodes.map { it.nodeId }.toSet()
+            val validEdges = dagEdges.filter { e ->
+                val ok = e.sourceNodeId in nodeIds && e.targetNodeId in nodeIds
+                if (!ok) Log.w(TAG, "DAG 丢弃幽灵边：${e.sourceNodeId} -> ${e.targetNodeId}（端点节点未注册/不存在）")
+                ok
+            }
+
+            Log.i(TAG, "DAG Pipeline 解析: $pipelineId ($pipelineName) — ${dagNodes.size} nodes, ${validEdges.size} edges" +
                 if (pipelineGroups.isNotEmpty()) ", ${pipelineGroups.size} groups" else "")
 
             DagPipeline(
@@ -523,7 +533,7 @@ object PipelineXmlParser {
                 name = pipelineName,
                 description = pipelineDesc,
                 nodes = dagNodes,
-                edges = dagEdges,
+                edges = validEdges,
                 pipelineGroups = pipelineGroups
             )
         } catch (e: Exception) {
