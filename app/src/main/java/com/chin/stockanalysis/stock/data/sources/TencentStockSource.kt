@@ -27,7 +27,7 @@ class TencentStockSource : StockDataSource {
     private val tag = "TencentSource"
 
     companion object {
-        private const val MAX_RETRIES = 2
+        private const val MAX_RETRIES = 0  // 2026-11-18: 只走 OkHttp RetryInterceptor 单层重试(原2层叠加最多9次请求)
         private const val RETRY_DELAY_MS = 300L
     }
 

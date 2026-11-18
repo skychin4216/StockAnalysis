@@ -157,15 +157,17 @@ class CloudSyncManager(private val context: Context) {
             val now = System.currentTimeMillis()
             synchronized(lastAutoSyncAt) {
                 if (now - lastAutoSyncAt < 60_000L) return
-                lastAutoSyncAt = now
             }
+            // 2026-11-18 审查修：旧版发请求前就更新 lastAutoSyncAt，失败不回滚 →
+            // 弱网失败后 60s 内再编辑被节流跳过，持仓改动永不上传。改为只在成功后更新时间戳。
             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                 try {
                     val r = uploadData(cfg, force = true) { }
                     if (r.isSuccess) {
+                        synchronized(lastAutoSyncAt) { lastAutoSyncAt = System.currentTimeMillis() }
                         Log.i(TAG, "☁️ 持仓编辑自动上传成功: ${r.getOrDefault("")}")
                     } else {
-                        Log.w(TAG, "☁️ 持仓编辑自动上传失败: ${r.exceptionOrNull()?.message}")
+                        Log.w(TAG, "☁️ 持仓编辑自动上传失败(未更新时间戳，可重试): ${r.exceptionOrNull()?.message}")
                     }
                 } catch (e: Exception) {
                     Log.w(TAG, "☁️ 持仓编辑自动上传异常(忽略): ${e.message}")

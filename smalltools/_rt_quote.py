@@ -48,10 +48,11 @@ def _parse_line(line):
             "turnover": float(f[37]) if len(f) > 37 and f[37] else 0.0,    # 换手率%
             "chg_pct": float(f[32]) if len(f) > 32 and f[32] else 0.0,
             "time": f[30] if len(f) > 30 else "",
-            # 2026-11-12：补充 PE(TTM)/PB（腾讯实时串 f[39]=市盈率, f[43]=市净率），
-            # 供 _dividend_watch 的派息率(=股息率×PE) 与 APK 估值列使用
+            # 2026-11-18 审查修：腾讯 PB 下标统一为 f[46]（与 APK TencentStockSource:131、
+            # _sector_quote.py:88、_holdings_flow_daemon.py:263 一致）；旧版 f[43] 取错字段，
+            # 导致 _dividend_watch 派息率排序异常。
             "pe": float(f[39]) if len(f) > 39 and f[39] else 0.0,
-            "pb": float(f[43]) if len(f) > 43 and f[43] else 0.0,
+            "pb": float(f[46]) if len(f) > 46 and f[46] else 0.0,
         }
     except (ValueError, IndexError):
         return code, None
