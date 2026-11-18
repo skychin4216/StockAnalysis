@@ -1237,3 +1237,9 @@ APK 镜像 = strategy/topology/nodes/ResonanceGateNode.kt + NodeRegistry 注册�
 - _resonance_order.py：动态挂单决策（实时价≤下沿 BUY_NOW / 趋势向下 ORDER_LOW / 向上 ORDER_MID / 尾盘≥14:30 ORDER_TAIL）。用法 python smalltools/_resonance_order.py sh600188 [--price 17.5] [--hm 10:30]。
 - _resonance_executor.py：真实下单执行器（候选有效性过滤→动态挂单→_live_trade_switch三闸→_trade_gateway qmt/paper；卖共振→次日开盘卖）。用法 --check（只看候选）/ --dry（paper记账）/ 默认走闸；--sell（卖信号）。台账 data/_resonance_orders.jsonl。已挂 publish 守护每轮（默认 paper，三闸全开才真单）。
 - 全池实证 data/_stats/resonance_order_bt.json：动态挂单胜率54.2%/+1.71%（vs 收盘买39.4%/+0.50%），有效性过滤后+1.85%；成交率30%。口径对比 data/_stats/resonance_pnl_method.json。
+
+### _resonance_config.py / _resonance_quality.py / resonance_trade_tab.py  共振交易控制台（2026-11-18）
+PC exe 专属（APK 不真实下单）。配置单一源 data/_resonance_config.json（GUI 可改：仓位上限50000/半仓0.5/股价≤50/只做1只）；
+_resonance_quality.py 候选评分 = 0.35趋势+0.35有效性+0.20基本面代理+0.10共振强度，只选最优一只；
+resonance_trade_tab.py = 雷达→共振交易 tab（仓位/持仓显示+可改参数+候选质量+三模式 WEB_SIM/API_SIM/API_LIVE）。
+用法 python smalltools/_resonance_config.py [--set capital_limit=30000 position_ratio=0.6]；默认可用=50000×0.5=25000。

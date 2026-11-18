@@ -33,9 +33,68 @@ from _kline_store import load_store                       # noqa: E402
 from _watch_resonance_buy import _signal_points           # noqa: E402
 from _resonance_trade import eval_effectiveness           # noqa: E402
 from _resonance_order import dynamic_order                # noqa: E402
+from _resonance_range import predict_resonance_range      # noqa: E402  多档挂单价
+import _resonance_config as _cfg                          # noqa: E402  GUI可改配置单一来源
+import _resonance_quality as _quality                     # noqa: E402  趋势+基本面评分
+from _resonance_quality import load_snapshot as _load_snapshot  # noqa: E402
 
 ORDER_LOG = os.path.join(ROOT, "data", "_resonance_orders.jsonl")
 HOLDINGS = os.path.join(ROOT, "data", "_quant_holdings.json")
+
+# ── 2026-11-18 用户口径：三模式 + 资金约束（参数从 _resonance_config 读，GUI 可改）───
+# WEB_SIM  = 抓网页数据 + 模拟买卖（旧模式，零接口依赖）
+# API_SIM  = 真实行情接口 + 模拟买卖（当前测试阶段用这个：真实数据，不真下单）
+# API_LIVE = 真实行情接口 + 真实交易（需三闸全开）
+MODE_WEB_SIM, MODE_API_SIM, MODE_API_LIVE = "WEB_SIM", "API_SIM", "API_LIVE"
+
+
+def cfg():
+    """每次调用读最新配置（GUI 改完立即生效，不需重启守护）。"""
+    return _cfg.load()
+
+
+def available_capital():
+    """每轮实际可用资金 = 仓位上限 × 半仓比例。"""
+    return _cfg.available_capital()
+
+
+def mode_of(arg=None):
+    """解析模式：默认 API_SIM（真实接口+模拟买卖，测试阶段安全）。"""
+    m = (arg or os.environ.get("RESONANCE_MODE") or MODE_API_SIM).strip().upper()
+    return m if m in (MODE_WEB_SIM, MODE_API_SIM, MODE_API_LIVE) else MODE_API_SIM
+
+
+def log_mode(log, mode, msg):
+    """每条日志带模式标识，一眼看清在执行哪种。"""
+    tag = {"WEB_SIM": "📄网页+模拟", "API_SIM": "🔌真实接口+模拟", "API_LIVE": "🔴真实接口+实盘"}[mode]
+    if log:
+        log("[MODE=%s %s] %s" % (mode, tag, msg))
+    else:
+        print("[MODE=%s %s] %s" % (mode, tag, msg))
+
+
+def build_ladder(price, buy_range, total=None, max_ladder=None):
+    """多档挂单：价越低档越多；每档资金 = 可用资金/档数，按手数取整。
+    可用资金 = 配置仓位上限 × 半仓比例（默认 50000×0.5=25000）。"""
+    c = cfg()
+    total = available_capital() if total is None else total
+    max_ladder = int(c["ladder_max"]) if max_ladder is None else max_ladder
+    tiers = buy_range.get("tiers") or [buy_range.get("low")]
+    tiers = [t for t in tiers if t and t > 0]
+    if not tiers:
+        return []
+    if price >= float(c["max_price"]):     # GUI 可改的股价上限
+        return []
+    n_ladder = 6 if price < 10 else (5 if price < 20 else (4 if price < 35 else 3))
+    n_ladder = min(n_ladder, max_ladder, len(tiers))
+    use_tiers = tiers[:n_ladder] if len(tiers) >= n_ladder else tiers
+    per = total / n_ladder
+    out = []
+    for i, px in enumerate(use_tiers):
+        qty = max(100, int(per / px / 100) * 100)
+        out.append({"tier": i + 1, "price": round(px, 3),
+                    "qty": qty, "amount": round(qty * px, 2)})
+    return out
 
 
 def _today():
@@ -61,8 +120,11 @@ def _log(rec):
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
-def candidates(store, max_items=5, min_strong=3):
-    """从全池挑：当日买共振≥3、趋势非下跌、历史共振有效、给出动态挂单价。"""
+def candidates(store, max_items=5, min_strong=None):
+    """从全池挑：当日买共振≥N、趋势/基本面综合评分最优，只返回配置只数（默认1）。"""
+    c = cfg()
+    min_strong = int(c["min_resonance"]) if min_strong is None else min_strong
+    snapshot = _load_snapshot()
     out = []
     for code, item in store.items():
         if code.startswith(("sh000", "sz399")):
@@ -85,19 +147,45 @@ def candidates(store, max_items=5, min_strong=3):
         order = dynamic_order(win, idx=last, live_price=0.0, strength=buy[last], code=code)
         if order.get("action") == "SKIP":
             continue
-        # 有效性过滤（均收益≤0 的票不买）
+        # 有效性过滤（均收益≤0 的票不买）——但下跌趋势票走「波段模式」例外：
+        # 用户口径：兖矿这类虽然下跌，但波段底买/波段高卖也赚钱，共振低吸"得一点是一点"。
+        # 波段模式条件：趋势向下 + 共振≥3 + 低吸价距当前价有 ≥1.5% 折价（确保真低吸不追高）。
         avg, wr, n, valid = eval_effectiveness(win, min_strong=min_strong, max_hold=10, code=code)
+        wave_mode = False
         if n >= 2 and not valid:
+            if order.get("trend") == "向下" and buy[last] >= min_strong:
+                cur = float(win[-1]["close"])
+                if cur > 0 and order["price"] <= cur * 0.985:
+                    wave_mode = True   # 波段例外：深折价低吸可做
+                else:
+                    continue
+            else:
+                continue
+        price = round(order["price"], 3)
+        # GUI 可改：股价上限（默认 50），超过不买
+        if price > float(c["max_price"]):
             continue
+        # 多档挂单：资金 = 仓位上限×半仓比例（默认 25000），档数 GUI 可改
+        rng = predict_resonance_range(snaps[-80:], idx=last, buy_strength=buy[last])
+        ladder = build_ladder(price, rng)
+        if not ladder:
+            continue
+        # 趋势+基本面综合评分（只做一只，必须选最优）
+        quality = _quality.score_candidate(code, snaps[-80:], item, order.get("trend", ""),
+                                           avg, wr, n, buy[last], snapshot)
         out.append({
             "code": code, "name": item.get("name", ""), "resonance": buy[last],
             "trend": order.get("trend"), "action": order["action"],
-            "price": round(order["price"], 3), "reason": order["reason"],
+            "price": price,
             "eff_avg": avg, "eff_win": wr, "eff_n": n,
+            "wave_mode": wave_mode,
+            "reason": ("[波段低吸] " if wave_mode else "") + order["reason"],
+            "ladder": ladder, "total_amount": round(sum(x["amount"] for x in ladder), 2),
+            "quality": quality, "score": quality["score"],
         })
-    # 排序：共振强 → 历史有效收益高
-    out.sort(key=lambda x: (-x["resonance"], -x["eff_avg"]))
-    return out[:max_items]
+    # 只做一只票：按「趋势+基本面综合评分」降序选最优（用户明确要求）
+    out.sort(key=lambda x: (-x["score"], -x["resonance"]))
+    return out[:int(cfg()["max_stocks"])]
 
 
 def sell_candidates(store):
@@ -135,41 +223,60 @@ def live_allowed():
         return False, "实盘开关模块不可用：%s" % e
 
 
-def place_buys(cands, do_order=False, capital_each=10000.0):
+def place_buys(cands, mode=None, log=None):
+    """按模式下单：API_SIM(默认,真实接口+模拟) / API_LIVE(真实+实盘) / WEB_SIM(抓网页+模拟)。
+    只做一只票，多档挂单，总额≤MAX_CAPITAL，剩余冻结。"""
     import _trade_gateway as tg
+    mode = mode_of(mode)
     ok_live, why = live_allowed()
-    gateway = "qmt" if (ok_live and do_order) else "paper"
-    gw = tg.build(gateway, dry_run=not (ok_live and do_order))
+    # 模式与闸双重判定：只有 API_LIVE 且三闸全开才真下单
+    real = (mode == MODE_API_LIVE and ok_live)
+    gateway = "qmt" if real else "paper"
+    gw = tg.build(gateway, dry_run=not real)
+    log_mode(log, mode, "网关=%s 真实下单=%s%s" % (
+        gateway, real, ("（闸未开：%s）" % why) if (mode == MODE_API_LIVE and not ok_live) else ""))
     today = _today()
     built = []
-    for c in cands:
+    for c in cands[:int(cfg()["max_stocks"])]:   # GUI 可改：默认只做一只票
         if _already_bought(c["code"], today):
+            log_mode(log, mode, "%s 今日已买过，跳过" % c["code"])
             continue
-        px = c["price"]
-        if px <= 0:
+        ladder = c.get("ladder") or []
+        if not ladder:
             continue
-        qty = max(100, int(capital_each / px / 100) * 100)
-        built.append(tg.Order(
-            symbol=c["code"], side="buy", qty=qty, price=px, order_type="limit",
-            reason="共振动态挂单[%s] res%d trend%s eff%.2f%%" % (
-                c["action"], c["resonance"], c["trend"], c["eff_avg"])))
+        for rung in ladder:
+            built.append(tg.Order(
+                symbol=c["code"], side="buy", qty=rung["qty"], price=rung["price"],
+                order_type="limit",
+                reason="共振多档[%s/%d档] %s res%d trend%s eff%.2f%% [%s]" % (
+                    c["action"], rung["tier"], mode, c["resonance"], c["trend"],
+                    c["eff_avg"], c["code"])))
     if not built:
-        return {"gateway": gateway, "reason": why if do_order else "dry", "ok": [], "rejected": []}
-    res = gw.place(built, reason="resonance dynamic order")
+        log_mode(log, mode, "无有效挂单档位")
+        return {"gateway": gateway, "mode": mode, "real": real, "ok": [], "rejected": []}
+    total = sum(o.qty * o.price for o in built)
+    log_mode(log, mode, "多档挂单 %d 档 总额%.0f/上限%.0f（剩余冻结）" % (
+        len(built), total, cfg()["capital_limit"]))
+    res = gw.place(built, reason="resonance ladder [%s]" % mode)
     for o in built:
         _log({"date": today, "code": o.symbol, "side": "buy", "price": o.price,
-              "qty": o.qty, "gateway": gateway, "live": (ok_live and do_order),
+              "qty": o.qty, "gateway": gateway, "mode": mode, "live": real,
               "reason": o.reason})
-    return dict(res, gateway=gateway, reason=why if do_order else "dry")
+    return dict(res, gateway=gateway, mode=mode, real=real)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dry", action="store_true", help="强制模拟（默认行为，安全）")
+    ap.add_argument("--mode", default=None,
+                    help="WEB_SIM(网页抓+模拟) / API_SIM(真实接口+模拟,默认) / API_LIVE(真实接口+实盘)")
+    ap.add_argument("--dry", action="store_true", help="强制模拟（等价 API_SIM，安全）")
     ap.add_argument("--check", action="store_true", help="只检查候选/挂单价，不下单")
     ap.add_argument("--sell", action="store_true", help="卖共振平仓检查")
     ap.add_argument("--max", type=int, default=5)
     a = ap.parse_args()
+
+    mode = MODE_API_SIM if a.dry else mode_of(a.mode)
+    log_mode(None, mode, "启动")
 
     store = load_store()
     if a.sell:
@@ -183,21 +290,29 @@ def main():
         return
 
     cands = candidates(store, max_items=a.max)
-    print("=== 共振买入候选（动态挂单）===")
+    _c = cfg()
+    log_mode(None, mode, "共振买入候选（最多%d只，股价≤%.0f，仓位≤%.0f×%.0f%%=%.0f可用）" % (
+        int(_c["max_stocks"]), float(_c["max_price"]), float(_c["capital_limit"]),
+        float(_c["position_ratio"]) * 100, available_capital()))
     for c in cands:
-        print("  %s %s 共振%d 趋势%s → %s %.2f (eff %.2f%%/%d笔)" % (
-            c["code"], c["name"], c["resonance"], c["trend"],
-            c["action"], c["price"], c["eff_avg"], c["eff_n"]))
+        print("  %s %s 质量%.1f(趋势%.0f/有效%.0f/基本面%.0f) 共振%d 趋势%s → %s %.2f" % (
+            c["code"], c["name"], c["score"], c["quality"]["trend_score"],
+            c["quality"]["eff_score"], c["quality"]["fundamental_proxy"],
+            c["resonance"], c["trend"], c["action"], c["price"]))
+        for rung in c.get("ladder") or []:
+            print("     第%d档 %.2f × %d股 = %.0f元" % (
+                rung["tier"], rung["price"], rung["qty"], rung["amount"]))
+        print("     合计投资 %.0f 元（剩余冻结）" % c.get("total_amount", 0))
     if not cands:
-        print("  无符合条件的候选")
+        log_mode(None, mode, "无符合条件的候选")
         return
     if a.check:
-        print("  --check：只检查不下单")
+        log_mode(None, mode, "--check 只检查不下单")
         return
-    do_order = (not a.dry)
-    res = place_buys(cands, do_order=do_order)
-    print("下单结果 gateway=%s reason=%s ok=%d rejected=%d" % (
-        res.get("gateway"), res.get("reason"), len(res.get("ok") or []), len(res.get("rejected") or [])))
+    res = place_buys(cands, mode=mode)
+    log_mode(None, mode, "下单结果 gateway=%s real=%s ok=%d rejected=%d" % (
+        res.get("gateway"), res.get("real"),
+        len(res.get("ok") or []), len(res.get("rejected") or [])))
 
 
 if __name__ == "__main__":

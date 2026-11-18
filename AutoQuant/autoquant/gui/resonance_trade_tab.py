@@ -1,0 +1,230 @@
+# -*- coding: utf-8 -*-
+"""共振交易控制台（2026-11-18）——PC exe 专属（APK 不真实下单）。
+
+用户口径：
+  - 总仓位上限 50000（账户有余钱也只用这些），尽量半仓（2~30000）操作；
+  - 股价 >50 不买；只做一只票，选趋势+基本面最优；
+  - 这些参数 UI 可改；UI 要显示当前仓位与持有哪些股票。
+
+单一事实源：smalltools/_resonance_config.py（配置）+ _resonance_executor.py（候选/下单）。
+三模式：WEB_SIM / API_SIM / API_LIVE，log 带 [MODE=] 标识。
+"""
+from __future__ import annotations
+import json
+import os
+import sys
+
+from PyQt5.QtCore import Qt
+from PyQt5.QtWidgets import (
+    QCheckBox, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
+    QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
+    QHeaderView, QAbstractItemView, QMessageBox,
+)
+
+_SMALLTOOLS = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "smalltools"))
+if _SMALLTOOLS not in sys.path:
+    sys.path.insert(0, _SMALLTOOLS)
+
+import _resonance_config as CFG            # noqa: E402
+import _resonance_executor as EX           # noqa: E402
+
+
+def _data_dir():
+    if getattr(sys, "frozen", False):
+        return os.path.join(os.path.dirname(sys.executable), "data")
+    return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "data"))
+
+
+class ResonanceTradeTab(QWidget):
+    """共振交易：仓位/持仓 + 可改配置 + 候选(趋势+基本面最优) + 三模式。"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._build_ui()
+        self.reload()
+
+    def _build_ui(self):
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(10, 8, 10, 8)
+
+        # ── 配置区（GUI 可改，保存即生效，不需重启）──
+        gb = QGroupBox("⚙️ 交易参数（可修改，保存后守护下轮生效）")
+        form = QFormLayout(gb)
+        self.sp_capital = QDoubleSpinBox(); self.sp_capital.setRange(1000, 1000000); self.sp_capital.setSingleStep(1000)
+        self.sp_ratio = QDoubleSpinBox(); self.sp_ratio.setRange(0.1, 1.0); self.sp_ratio.setSingleStep(0.1); self.sp_ratio.setDecimals(2)
+        self.sp_price = QDoubleSpinBox(); self.sp_price.setRange(1, 1000); self.sp_price.setSingleStep(5)
+        self.sp_stocks = QSpinBox(); self.sp_stocks.setRange(1, 5)
+        self.sp_ladder = QSpinBox(); self.sp_ladder.setRange(1, 10)
+        self.sp_minres = QSpinBox(); self.sp_minres.setRange(2, 7)
+        self.cb_wave = QCheckBox("允许下跌趋势票波段低吸（深折价）")
+        form.addRow("仓位上限(元)", self.sp_capital)
+        form.addRow("实际使用比例(半仓=0.5)", self.sp_ratio)
+        form.addRow("股价上限(元)", self.sp_price)
+        form.addRow("最多持股数", self.sp_stocks)
+        form.addRow("单票最多挂单档数", self.sp_ladder)
+        form.addRow("买共振门槛", self.sp_minres)
+        form.addRow("", self.cb_wave)
+        btn_row = QHBoxLayout()
+        self.btn_save = QPushButton("💾 保存参数")
+        self.btn_save.clicked.connect(self._save_cfg)
+        btn_row.addWidget(self.btn_save)
+        self.cap_lbl = QLabel("")
+        self.cap_lbl.setStyleSheet("color:#4DD0E1; font-weight:bold;")
+        btn_row.addWidget(self.cap_lbl)
+        btn_row.addStretch(1)
+        form.addRow(btn_row)
+        lay.addWidget(gb)
+
+        # ── 仓位/持仓区 ──
+        pos_title = QHBoxLayout()
+        self.pos_lbl = QLabel("📊 当前仓位：加载中…")
+        self.pos_lbl.setStyleSheet("font-weight:bold; color:#FFD54F;")
+        pos_title.addWidget(self.pos_lbl)
+        pos_title.addStretch(1)
+        btn_reload = QPushButton("🔄 刷新")
+        btn_reload.clicked.connect(self.reload)
+        pos_title.addWidget(btn_reload)
+        lay.addLayout(pos_title)
+
+        self.pos_table = QTableWidget(0, 6)
+        self.pos_table.setHorizontalHeaderLabels(["代码", "名称", "数量", "成本", "现值", "盈亏%"])
+        self.pos_table.verticalHeader().setVisible(False)
+        self.pos_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.pos_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.pos_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        lay.addWidget(self.pos_table, 2)
+
+        # ── 候选区（最优一只）──
+        cand_title = QLabel("🎯 今日候选（趋势+基本面评分最优，默认只做1只）")
+        cand_title.setStyleSheet("font-weight:bold; color:#FFB74D;")
+        lay.addWidget(cand_title)
+        self.cand_table = QTableWidget(0, 10)
+        self.cand_table.setHorizontalHeaderLabels([
+            "代码", "名称", "质量分", "趋势", "有效性", "基本面", "共振", "策略", "挂单价", "投资额"])
+        self.cand_table.verticalHeader().setVisible(False)
+        self.cand_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.cand_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        lay.addWidget(self.cand_table, 3)
+
+        # ── 模式与操作 ──
+        mode_row = QHBoxLayout()
+        self.mode_lbl = QLabel("模式：API_SIM（真实接口+模拟，当前测试）")
+        self.mode_lbl.setStyleSheet("color:#90A4AE;")
+        mode_row.addWidget(self.mode_lbl)
+        mode_row.addStretch(1)
+        self.btn_check = QPushButton("👀 只看候选")
+        self.btn_check.clicked.connect(lambda: self._run("check"))
+        mode_row.addWidget(self.btn_check)
+        self.btn_sim = QPushButton("▶️ 模拟下单")
+        self.btn_sim.clicked.connect(lambda: self._run("sim"))
+        mode_row.addWidget(self.btn_sim)
+        self.btn_live = QPushButton("🔴 真实下单（三闸全开才生效）")
+        self.btn_live.clicked.connect(self._live_confirm)
+        mode_row.addWidget(self.btn_live)
+        lay.addLayout(mode_row)
+
+        self.log_lbl = QLabel("")
+        self.log_lbl.setStyleSheet("color:#78909C; font-size:10px;")
+        lay.addWidget(self.log_lbl)
+
+    def _fill_cfg(self):
+        c = CFG.load()
+        self.sp_capital.setValue(float(c["capital_limit"]))
+        self.sp_ratio.setValue(float(c["position_ratio"]))
+        self.sp_price.setValue(float(c["max_price"]))
+        self.sp_stocks.setValue(int(c["max_stocks"]))
+        self.sp_ladder.setValue(int(c["ladder_max"]))
+        self.sp_minres.setValue(int(c["min_resonance"]))
+        self.cb_wave.setChecked(bool(c["wave_allow"]))
+        self.cap_lbl.setText("可用资金 ≈ %.0f 元" % CFG.available_capital(c))
+
+    def _save_cfg(self):
+        CFG.save({
+            "capital_limit": self.sp_capital.value(), "position_ratio": self.sp_ratio.value(),
+            "max_price": self.sp_price.value(), "max_stocks": self.sp_stocks.value(),
+            "ladder_max": self.sp_ladder.value(), "min_resonance": self.sp_minres.value(),
+            "wave_allow": self.cb_wave.isChecked(),
+        })
+        self._fill_cfg()
+        self.log_lbl.setText("✅ 参数已保存 → data/_resonance_config.json（守护下轮生效）")
+
+    def reload(self):
+        self._fill_cfg()
+        self._load_positions()
+        self._load_candidates()
+
+    def _load_positions(self):
+        path = os.path.join(_data_dir(), "_quant_holdings.json")
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                positions = (json.load(f).get("positions") or [])
+        except Exception:  # noqa: BLE001
+            positions = []
+        store = EX.load_store()
+        total_cost = total_val = 0.0
+        self.pos_table.setRowCount(0)
+        for p in positions:
+            code = p.get("stockCode") or p.get("code") or ""
+            qty = int(p.get("quantity") or p.get("qty") or 0)
+            cost = float(p.get("avgBuyPrice") or p.get("avg") or 0)
+            snaps = (store.get(code, {}).get("snaps") or [])
+            cur = float(snaps[-1].get("close") or 0) if snaps else 0.0
+            pnl = ((cur - cost) / cost * 100) if cost > 0 and cur > 0 else 0.0
+            total_cost += cost * qty; total_val += cur * qty
+            r = self.pos_table.rowCount(); self.pos_table.insertRow(r)
+            for col, v in enumerate([code, p.get("stockName", ""), str(qty),
+                                     "%.2f" % cost, "%.2f" % cur, "%+.2f%%" % pnl]):
+                self.pos_table.setItem(r, col, QTableWidgetItem(v))
+        c = CFG.load()
+        self.pos_lbl.setText(
+            "📊 当前持仓 %d 只 ｜ 市值≈%.0f ｜ 成本≈%.0f ｜ 本策略仓位上限 %.0f（可用 %.0f）"
+            % (len(positions), total_val, total_cost, float(c["capital_limit"]), CFG.available_capital(c)))
+
+    def _load_candidates(self):
+        try:
+            cands = EX.candidates(EX.load_store())
+        except Exception as e:  # noqa: BLE001
+            cands = []
+            self.log_lbl.setText("候选读取失败：%s" % e)
+        self.cand_table.setRowCount(0)
+        for c in cands:
+            q = c.get("quality") or {}
+            r = self.cand_table.rowCount(); self.cand_table.insertRow(r)
+            vals = [c["code"], c["name"], "%.1f" % c.get("score", 0),
+                    "%.0f" % q.get("trend_score", 0), "%.0f" % q.get("eff_score", 0),
+                    "%.0f" % q.get("fundamental_proxy", 0), str(c["resonance"]),
+                    c.get("action", ""), "%.2f" % c["price"], "%.0f" % c.get("total_amount", 0)]
+            for col, v in enumerate(vals):
+                self.cand_table.setItem(r, col, QTableWidgetItem(v))
+
+    def _run(self, kind):
+        try:
+            if kind == "check":
+                self.log_lbl.setText("👀 只检查候选（不下单）；详细挂单档见日志/命令行 --check")
+                self._load_candidates()
+            else:
+                res = EX.place_buys(EX.candidates(EX.load_store()), mode=EX.MODE_API_SIM)
+                self.log_lbl.setText("✅ 模拟下单：网关=%s ok=%d rejected=%d（未真实报单）" % (
+                    res.get("gateway"), len(res.get("ok") or []), len(res.get("rejected") or [])))
+                self._load_positions()
+        except Exception as e:  # noqa: BLE001
+            self.log_lbl.setText("执行异常：%s" % e)
+
+    def _live_confirm(self):
+        c = CFG.load()
+        reply = QMessageBox.warning(
+            self, "真实下单确认",
+            "即将按 API_LIVE 模式报单。\n"
+            "① 三闸需全开（TRADE_LIVE / LIVE_TRADING / LIVE_RESONANCE）\n"
+            "② 仓位上限 %.0f、实际可用 %.0f、股价≤%.0f、最多%d只\n"
+            "③ 确认券商接口已就绪？" % (
+                float(c["capital_limit"]), CFG.available_capital(c),
+                float(c["max_price"]), int(c["max_stocks"])),
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if reply != QMessageBox.Yes:
+            return
+        res = EX.place_buys(EX.candidates(EX.load_store()), mode=EX.MODE_API_LIVE)
+        self.log_lbl.setText("🔴 实盘尝试：gateway=%s real=%s ok=%d rejected=%d（看 [MODE=API_LIVE] 日志）" % (
+            res.get("gateway"), res.get("real"),
+            len(res.get("ok") or []), len(res.get("rejected") or [])))
+        self._load_positions()

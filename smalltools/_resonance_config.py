@@ -1,0 +1,101 @@
+# -*- coding: utf-8 -*-
+"""共振交易配置（2026-11-18）——PC exe GUI 可改的实盘参数单一事实源。
+
+用户口径：
+  - 账户虽然有钱，但总仓位只给 50000，且尽量最多半仓操作（2~30000）；
+  - 股价 >50 元不买；
+  - 只做一只票，必须从候选中选趋势 + 基本面最好的那只；
+  - 这些参数 GUI 可改（不改代码）。
+
+落盘 data/_resonance_config.json，缺省值安全（半仓、低股价、单票）。
+"""
+from __future__ import print_function
+import json
+import os
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+PATH = os.path.join(ROOT, "data", "_resonance_config.json")
+
+DEFAULTS = {
+    "capital_limit": 50000.0,   # 账户分配给该策略的总仓位上限（其余冻结）
+    "position_ratio": 0.5,      # 实际可用仓位比例（半仓=0.5 → 25000；用户要 2~30000）
+    "max_price": 50.0,          # 股价上限，>此价不买
+    "max_stocks": 1,            # 最多同时持有几只（用户：只做一只）
+    "ladder_max": 6,            # 单票最多分几档挂单
+    "min_resonance": 3,         # 买共振门槛
+    "wave_allow": True,         # 下跌趋势票是否允许波段低吸例外
+    "note": "GUI 可改；capital_limit×position_ratio = 实际每轮可用资金",
+}
+
+
+def load():
+    """读配置；缺字段用默认值补齐（向前兼容）。"""
+    cfg = dict(DEFAULTS)
+    try:
+        with open(PATH, "r", encoding="utf-8") as f:
+            user = json.load(f)
+        if isinstance(user, dict):
+            for k in DEFAULTS:
+                if k in user:
+                    cfg[k] = user[k]
+    except Exception:  # noqa: BLE001
+        pass
+    # 类型/范围纠偏（GUI 输入或手工改错时保护实盘）
+    try:
+        cfg["capital_limit"] = max(1000.0, float(cfg["capital_limit"]))
+        cfg["position_ratio"] = min(1.0, max(0.1, float(cfg["position_ratio"])))
+        cfg["max_price"] = max(1.0, float(cfg["max_price"]))
+        cfg["max_stocks"] = int(min(5, max(1, int(cfg["max_stocks"]))))
+        cfg["ladder_max"] = int(min(10, max(1, int(cfg["ladder_max"]))))
+        cfg["min_resonance"] = int(min(7, max(2, int(cfg["min_resonance"]))))
+        cfg["wave_allow"] = bool(cfg["wave_allow"])
+    except Exception:  # noqa: BLE001
+        return dict(DEFAULTS)
+    return cfg
+
+
+def save(patch):
+    """合并更新并原子落盘。返回最终配置。"""
+    cfg = load()
+    if isinstance(patch, dict):
+        for k in DEFAULTS:
+            if k in patch and k != "note":
+                cfg[k] = patch[k]
+    os.makedirs(os.path.dirname(PATH), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix="_resonance_config_", suffix=".json",
+                               dir=os.path.dirname(PATH))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, PATH)
+    except Exception:  # noqa: BLE001
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+    return cfg
+
+
+def available_capital(cfg=None):
+    """每轮实际可用资金 = 仓位上限 × 比例（半仓默认 25000）。"""
+    cfg = cfg or load()
+    return round(float(cfg["capital_limit"]) * float(cfg["position_ratio"]), 2)
+
+
+if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--set", nargs="*", default=[], help="key=value 如 capital_limit=30000 position_ratio=0.5")
+    a = ap.parse_args()
+    if a.set:
+        patch = {}
+        for kv in a.set:
+            if "=" in kv:
+                k, v = kv.split("=", 1)
+                if k in DEFAULTS and k != "note":
+                    patch[k] = float(v) if k in ("capital_limit", "position_ratio", "max_price") else v
+        print(json.dumps(save(patch), ensure_ascii=False, indent=2))
+    else:
+        print(json.dumps(load(), ensure_ascii=False, indent=2))
+        print("available:", available_capital())

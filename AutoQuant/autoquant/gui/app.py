@@ -1320,6 +1320,15 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 共振埋伏 tab 加载失败(不影响其它页): {_e}")
 
+        # 共振交易控制台（2026-11-18，PC exe 专属：仓位/持仓 + 可改资金参数 + 候选优选 + 三模式）
+        # APK 不真实下单，本页只在 PC/exe 出现。
+        try:
+            from autoquant.gui.resonance_trade_tab import ResonanceTradeTab
+            self.resonance_trade_tab = ResonanceTradeTab()
+            right_panel.addTab(self.resonance_trade_tab, "共振交易")
+        except Exception as _e:  # noqa: BLE001
+            print(f"[gui] 共振交易 tab 加载失败(不影响其它页): {_e}")
+
         # 抄底标签页（2026-10-14 与 APK 同步：连跌榜/超跌/ETF低吸/埋伏 四源合并 + ETF持有标注）
         try:
             from autoquant.gui.dip_tab import DipTab
