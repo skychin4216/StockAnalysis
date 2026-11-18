@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.chin.stockanalysis.notification.TradeNotifier
 import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.strategy.ResonanceAlgo
 import com.chin.stockanalysis.strategy.trade.StrategyTradeFittingParamEntity
 import com.chin.stockanalysis.strategy.trade.TPlanCache
 import kotlinx.coroutines.CoroutineScope
@@ -302,6 +303,45 @@ object AutoTradeExecutor {
                 it.note = "无实时行情，跳过（不回落缓存）"
                 continue
             }
+            // 2026-11-15 个股趋势闸 + 强共振闸（与 PC decide() 同口径）：
+            // ① 低吸腿 require 个股 MA20 不下行（避免接飞刀）；② 做T 方向须与 买/卖共振 一致才触发。
+            // 风控止损（autoRiskExit）不在此闸范围内，照常执行。
+            val full = PositionSync.full(it.code)
+            val snaps = runCatching {
+                StockDatabase.getInstance(ctx).dailySnapshotDao().getByCode(full, 120)
+            }.getOrNull() ?: emptyList()
+            if (it.side == "buy" && snaps.size >= 25 && !ma20NotDown(snaps)) {
+                it.status = "skipped"
+                it.note = "个股MA20下行(趋势向下)，低吸腿暂缓"
+                Log.d(TAG, "MA20闸跳过 ${it.code}: ${it.note}")
+                continue
+            }
+            // 2026-11-16 大盘闸（PC _t_decision 同口径）：基准跌破 MA20 且无买点共振 → 弱势不做T。
+            // 依据 docs/量化统计与算法手册.md §65（8.3 万事件）：基准站上 MA20 时 20 日做T 净 +3.44pp，
+            // 跌破 MA20 时 −0.23pp（共振≥3 时 −0.71pp）—— 高抛后常回不来，做T 是负期望。
+            val bgT = runCatching {
+                com.chin.stockanalysis.strategy.gate.BenchGate.evaluate(ctx, it.code, "")
+            }.getOrNull()
+            if (bgT != null && !bgT.above && bgT.strength < 2) {
+                it.status = "skipped"
+                it.note = "大盘闸：${bgT.text}（弱势不做T）"
+                Log.d(TAG, "大盘闸跳过做T ${it.code}: ${it.note}")
+                continue
+            }
+            val res = if (snaps.size >= 35) runCatching {
+                ResonanceAlgo.resonance(ResonanceAlgo.toBars(snaps))
+            }.getOrNull() else null
+            if (res != null) {
+                val need = if (it.side == "buy") res.strongBuy else res.strongSell
+                if (!need) {
+                    it.status = "skipped"
+                    it.note = "无强共振(" +
+                            (if (it.side == "buy") "买${res.buyCount}/卖${res.sellCount}" else "卖${res.sellCount}/买${res.buyCount}") +
+                            ")，强共振才触发做T"
+                    Log.d(TAG, "强共振闸跳过 ${it.code}: ${it.note}")
+                    continue
+                }
+            }
             // 2026-10-31 用户需求：「到真正操作时也要结合当时盘面，不能完全照搬前一天的想法」。
             // 因此触发档位不直接用 T-1 的 low/high，而是用**昨收 + 当日缺口 + 三态偏置**动态重算
             // （与 PC `_t_range.live_levels` 同口径），昨日区间只作 ±3% 护栏。
@@ -346,7 +386,13 @@ object AutoTradeExecutor {
                     it.filledQty = f.qty; it.note = "成交"
                     fillsAll.add(f); done++
                 }
-                "pending" -> { it.note = "限价未穿越，挂单等下一轮" }
+                // 2026-11-18 审查修 P0：旧版只改 note、status 仍 "pending" →
+                // 下一轮(5分钟后)同一条目再次 submit，累积多笔同向在途委托。
+                // 改为 "submitted" 状态：已挂单未成交不再重复提交（超时撤单重挂留给专门流程）。
+                "pending" -> {
+                    it.status = "submitted"
+                    it.note = "限价已挂单，等待成交（不重复提交）"
+                }
                 else -> {
                     it.status = "rejected"; it.note = f?.error ?: "未知原因"
                 }
@@ -399,9 +445,18 @@ object AutoTradeExecutor {
 
     private fun saveOrdersToday(ctx: Context, n: Int) {
         try {
-            stateFile(ctx).writeText(JSONObject().apply {
-                put("date", LocalDate.now().toString()); put("orders", n)
-            }.toString())
+            // 2026-11-18 审查修 P0：旧版只写 date/orders，覆盖掉 newBuys 字段 →
+            // runOnce 成交后 newBuys 清零 → autoBuyNew 每轮可再买 3 只，一天 20+ 只远超上限。
+            // 必须先读旧 JSON 合并，保留 newBuys。
+            val f = stateFile(ctx)
+            val old = if (f.exists()) runCatching { JSONObject(f.readText()) }.getOrNull() else null
+            val sameDay = old?.optString("date") == LocalDate.now().toString()
+            val merged = JSONObject().apply {
+                put("date", LocalDate.now().toString())
+                put("orders", n)
+                put("newBuys", if (sameDay) old!!.optInt("newBuys", 0) else 0)
+            }
+            f.writeText(merged.toString())
         } catch (_: Exception) { }
     }
 
@@ -455,6 +510,17 @@ object AutoTradeExecutor {
         }
     }
 
+    /** 个股 MA20 不下行（APK 镜像 PC decide 的 _ma20_not_down）：当前 MA20 >= 5 日前 MA20。
+     *  snaps 为降序（最新在前），函数内反转成升序再算 MA。数据不足 → 返回 true（保守放行）。 */
+    private fun ma20NotDown(snaps: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>): Boolean {
+        if (snaps.size < 25) return true
+        val closes = snaps.asReversed().map { it.close }   // 降序 → 升序
+        if (closes.size < 25) return true
+        val maNow = closes.takeLast(20).average()
+        val maPrev = closes.dropLast(5).takeLast(20).average()
+        return maNow >= maPrev
+    }
+
     /**
      * 自动买入新票：从 AI 精选（复盘入选）里挑**未持有**的票，按三态仓位比例买入。
      *
@@ -506,6 +572,13 @@ object AutoTradeExecutor {
         val fillsAll = mutableListOf<TradeFill>()
         val names = HashMap<String, String>()
         for (c in picks) {
+            // 2026-11-16 大盘闸（PC smalltools/_bench_gate.py 镜像）：基准不走强就不建仓
+            val bg = com.chin.stockanalysis.strategy.gate.BenchGate
+                .evaluate(ctx, c.stockCode, c.stockName)
+            if (!bg.allow) {
+                Log.i(TAG, "自动买入：${c.stockName}(${c.stockCode}) 大盘闸拦截 → ${bg.text}")
+                continue
+            }
             val q = TradingApi.RealtimeQuoteProvider.quote(c.stockCode) ?: continue
             // §64 ③：仓位系数按该票所属板块指数三态（创业板下行的票不该按上证"强势"给 15%）
             val bst = com.chin.stockanalysis.strategy.trade.PositionAdvice.boardState3(ctx, c.stockCode)

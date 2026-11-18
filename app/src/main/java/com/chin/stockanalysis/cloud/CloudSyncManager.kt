@@ -203,6 +203,9 @@ class CloudSyncManager(private val context: Context) {
         root.put("ai_selected_stock", queryAiSelectedStock())          // AI 精选 → 对比 PC 精华池
         root.put("real_positions", queryRealPositions())               // 实仓持仓（必备）
         root.put("holding_accounts", queryHoldingAccounts())  // 2026-11-06：账户清单+删除墓碑
+        // 2026-11-18 审查修 P0：queryUserWatchlist() 早已定义但从未接入 ZIP →
+        // PC cloud_download.TABLE_KEYS 有 user_watchlist 却永远收到空 → PC 自选页恒空。
+        root.put("user_watchlist", queryUserWatchlist())               // 自选池 → PC 镜像
 
         // ZIP 压缩
         val baos = ByteArrayOutputStream()

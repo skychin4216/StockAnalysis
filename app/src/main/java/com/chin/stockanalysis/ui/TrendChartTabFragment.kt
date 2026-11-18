@@ -469,15 +469,20 @@ class TrendChartTabFragment : Fragment() {
     }
 
     private fun status(s: String) {
-        requireActivity().runOnUiThread {
-            if (!isAdded) return@runOnUiThread
+        // 2026-11-18 审查修：requireActivity() 在 isAdded 判断之前 → Fragment detach 后
+        // JS 异步回调到达会抛 IllegalStateException。先取可空 activity。
+        val a = activity ?: return
+        a.runOnUiThread {
+            if (!isAdded || view == null) return@runOnUiThread
             statusTv.apply { text = s; visibility = View.VISIBLE }
         }
     }
 
     private fun toast(s: String) {
-        requireActivity().runOnUiThread {
-            if (isAdded) Toast.makeText(requireContext(), s, Toast.LENGTH_SHORT).show()
+        val a = activity ?: return
+        a.runOnUiThread {
+            if (!isAdded) return@runOnUiThread
+            Toast.makeText(a, s, Toast.LENGTH_SHORT).show()
         }
     }
 
