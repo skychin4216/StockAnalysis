@@ -185,6 +185,8 @@ class StockDetailFragment : Fragment() {
 
     // K 线图时间范围状态
     private var allKlineSnaps: List<DailySnapshotEntity> = emptyList()
+    // 2026-11-18 用户Q4：K线补数失败/数据陈旧提醒（渲染时显示在图顶部）
+    private var klineStaleWarning: String = ""
     private var klineRangeDays = 90  // 默认显示近3月
     // 2026-11-13 用户口径：副图「指标信号」本身已含 量/MACD/RSI6/OBV/SKDJ/BIAS/BOLL 全部信号副图，
     // 其余单图页签属重复 → 只保留「指标信号」并默认显示。
@@ -2057,6 +2059,16 @@ class StockDetailFragment : Fragment() {
             setTypeface(null, Typeface.BOLD)
             setPadding(0, 0, 0, 4)
         })
+        // 2026-11-18 用户Q4：数据陈旧/补数失败醒目提醒（不能静默显示半截K线）
+        if (klineStaleWarning.isNotBlank()) {
+            klineContentContainer.addView(TextView(requireContext()).apply {
+                text = klineStaleWarning
+                textSize = 11f; setTextColor(Color.parseColor("#D32F2F"))
+                setTypeface(null, Typeface.BOLD)
+                setPadding(24, 18, 24, 18)
+                setBackgroundColor(Color.parseColor("#FFEBEE"))
+            })
+        }
 
         // ── 时间范围 / 分时选择按钮行 ──
         addRangeRowTo(klineContentContainer, intradayActive = false)
@@ -2572,7 +2584,10 @@ class StockDetailFragment : Fragment() {
                     val ld = java.time.LocalDate.parse(lastDateStr)
                     java.time.temporal.ChronoUnit.DAYS.between(ld, java.time.LocalDate.now()) > 3
                 }.getOrDefault(false)
+                // 2026-11-18 用户Q4：补数状态 → K线图顶部醒目提醒（数据不足/补数失败不能静默）
+                var klineStaleNote = ""
                 if (allKlineSnaps.size < 250 || stale) {
+                    var fetchedOk = false
                     try {
                         val fetcher = com.chin.stockanalysis.strategy.data.HistoricalDataFetcher(requireContext())
                         val endDate = java.time.LocalDate.now()
@@ -2583,12 +2598,23 @@ class StockDetailFragment : Fragment() {
                             db.dailySnapshotDao().insertAll(fetched)
                             // 重新读取
                             allKlineSnaps = db.dailySnapshotDao().getByCode(stockCode, 500).sortedBy { it.date }
+                            fetchedOk = true
                         }
                     } catch (e: Exception) {
                         Log.w(TAG, "网络补充K线数据失败: ${e.message}")
                     }
-                    Log.d(TAG, "⏱ K线网络补充 ${System.currentTimeMillis()-t0}ms")
+                    // 补数后仍陈旧 or 补数失败 → 提醒
+                    val afterLast = allKlineSnaps.lastOrNull()?.date ?: ""
+                    val stillStale = runCatching {
+                        val ld = java.time.LocalDate.parse(afterLast)
+                        java.time.temporal.ChronoUnit.DAYS.between(ld, java.time.LocalDate.now()) > 3
+                    }.getOrDefault(false)
+                    klineStaleNote = if (!fetchedOk || stillStale)
+                        "⚠️ 本机K线数据截至 $afterLast（可能非最新）· 补数${if (fetchedOk) "后仍陈旧" else "失败"}，指标/共振结果可能失真，请检查网络或下拉刷新"
+                    else ""
+                    Log.d(TAG, "⏱ K线网络补充 ${System.currentTimeMillis()-t0}ms fetched=$fetchedOk")
                 }
+                this@StockDetailFragment.klineStaleWarning = klineStaleNote
                 // 2026-11-17 修复「国城矿业 000688 头部现价明显不对」：
                 // initialPrice 来自 PC 推送快照（可能陈旧数月），leaderData 只覆盖龙头池票，
                 // 不在龙头池的票陈旧价残留。这里独立拉一次腾讯实时价覆盖头部，

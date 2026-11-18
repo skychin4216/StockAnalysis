@@ -4679,9 +4679,21 @@ def _push_main_candidates(data, cfg, force=False, log=print):
     if not items:
         log("主候选→APK：本轮 0 只，跳过中继")
         return False
+    # 2026-11-18 用户Q3：DAG 候选太多（17只）→ 共振≥3 + 趋势向上 + 无强卖 二次过滤。
+    # 单一事实源 smalltools/_candidate_resonance_filter.py；CAND_RES_FILTER=0 可关闭对照。
+    try:
+        import _candidate_resonance_filter as _CRF
+        items, fstats = _CRF.filter_items(items, log=log)
+        log("主候选共振+趋势过滤：%s" % fstats)
+    except Exception as e:  # noqa: BLE001
+        log("共振过滤异常（不过滤，保留全部）：%s" % e)
+        fstats = {"error": str(e)}
+    if not items:
+        log("主候选→APK：共振+趋势过滤后 0 只，跳过中继")
+        return False
     payload = {"list": items, "asof": str(data.get("asof") or ""),
-               "source": "pc_main", "n": len(items)}
-    title = "⭐ 本轮主候选（%d只 · %s）" % (len(items), data.get("asof") or "")
+               "source": "pc_main", "n": len(items), "filter": fstats}
+    title = "⭐ 本轮主候选（%d只 · 共振+趋势过滤 · %s）" % (len(items), data.get("asof") or "")
     content = "\n".join("%s(%s) %s" % (i["name"], i["code"], i["period"])
                         for i in items[:20])
     try:

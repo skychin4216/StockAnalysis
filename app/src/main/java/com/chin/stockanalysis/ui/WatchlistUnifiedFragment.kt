@@ -1420,6 +1420,16 @@ class WatchlistUnifiedFragment : Fragment() {
 
         val ctx = requireContext()
         // 2026-11-18 用户Q5：垃圾股清理——ST/*ST/退市/北交/ETF 一律不进备选池（含 ST豆神）。
+        // 2026-11-18 用户Q5：ST/退市垃圾股——不只隐藏，直接从候选池持久化清单(prefs)移除。
+        val junk = snapshot.stocks.filter {
+            !com.chin.stockanalysis.strategy.trade.ui.ResonanceAmbushKit.isTradeableForPool(it.code, it.name)
+        }
+        if (junk.isNotEmpty()) {
+            val prefs = ctx.getSharedPreferences("candidate_pool_prefs", android.content.Context.MODE_PRIVATE)
+            val codes = (prefs.getStringSet("pool_codes", emptySet()) ?: emptySet()).toMutableSet()
+            junk.forEach { codes.remove(it.code) }
+            prefs.edit().putStringSet("pool_codes", codes).apply()
+        }
         val allStocks = snapshot.stocks.filter {
             com.chin.stockanalysis.strategy.trade.ui.ResonanceAmbushKit.isTradeableForPool(it.code, it.name)
         }

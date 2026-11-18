@@ -182,6 +182,10 @@ interface DailySnapshotDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(snapshots: List<DailySnapshotEntity>)
 
+    /** 2026-11-18 用户Q5：删除某票全部日线（ST/退市垃圾股清理，扫描时发现即删） */
+    @Query("DELETE FROM daily_snapshot WHERE code = :code")
+    suspend fun deleteByCode(code: String): Int
+
     /** Pipeline 回溯用：获取最近的交易日列表 */
     @Query("SELECT DISTINCT date FROM daily_snapshot ORDER BY date DESC LIMIT :limit")
     suspend fun getRecentTradeDates(limit: Int = 30): List<String>

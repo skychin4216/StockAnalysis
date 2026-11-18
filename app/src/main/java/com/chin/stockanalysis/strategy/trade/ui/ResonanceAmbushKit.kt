@@ -115,7 +115,12 @@ object ResonanceAmbushKit {
             // 2026-11-18 用户Q5：垃圾股清理——ST/*ST/退市/北交/ETF 不进埋伏与备选池展示。
             // 名称从本机快照或自选表取；含 ST（大小写不敏感）一律排除。
             val rawName = (dao.getByCode(code, 1).lastOrNull()?.name ?: "")
-            if (!isTradeable(code, rawName)) continue
+            if (!isTradeable(code, rawName)) {
+                // 2026-11-18 用户Q5：ST/退市票扫描时从**自选表+候选池清单**移除（垃圾股清理），
+                // 不删 daily_snapshot 历史（名称可能临时误标，保留日线避免不可逆误删）。
+                try { db.userWatchlistDao().deleteByCode(code) } catch (_: Exception) { }
+                continue
+            }
             val snaps = try {
                 dao.getByCode(code, RESONANCE_BARS).sortedBy { it.date }
             } catch (_: Exception) { emptyList() }
