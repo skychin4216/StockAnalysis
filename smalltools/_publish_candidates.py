@@ -1123,7 +1123,8 @@ def build_candidates(cache, industry, ctx=None):
     except Exception as _e:  # noqa: BLE001
         print("[冷门板块闸门] 跳过：%s" % _e)
 
-    # prepared：三周期订单并集，按 ratio 取前 PREPARED_SIZE
+    # 2026-11-18 用户Q1：砍掉 prepared 预备队组（APK不消费、选股太复杂）。
+    # prepared 仍计算给微信文案/命中判定用，但不再作为独立组推给APK（下方 groups 不再放它）。
     prepared = []
     for p in ("短线", "中线", "长线"):
         prepared.extend(groups[p])
@@ -1138,27 +1139,9 @@ def build_candidates(cache, industry, ctx=None):
     rotation = rotation_rotate(rotation_load_cache(), asof, industry, top=10)
     # ② 外部板块信号合并：APK 扫描的池外强势板块（如农业种植）并入轮动
     rotation = merge_apk_rotation(rotation, apk_rotation, cache)
-    # 轮动龙头并入「板块轮动」组：强势板块的龙头（策略可能选不出，但板块动量已确认）
-    rot_group = []
-    for r in rotation:
-        for l in r.get("leaders", []):
-            rot_group.append({
-                "secid": l["secid"], "name": l["name"],
-                "industry": r["industry"],
-                "board": l.get("board") or board_of((l.get("secid") or "")[2:]),
-                "sector_mom": r["sec_mom"], "mom20": l.get("mom20"),
-                "catalyst": r.get("catalyst_reason") or r.get("catalyst") or "",
-            })
-    # 去重 + 排序(板块动量×个股动量)
-    seen = set()
+    # 2026-11-18 用户Q1：删掉「板块轮动」独立组（APK龙头/行业/概念页东财直连，不消费此组）。
+    # rotation 变量本身保留 —— 下方 ctx["rot_sectors"] 用它给三周期排序加权，不能删。
     rot_unique = []
-    for it in rot_group:
-        if it["secid"] in seen:
-            continue
-        seen.add(it["secid"])
-        rot_unique.append(it)
-    rot_unique.sort(key=lambda r: (r["sector_mom"], r["mom20"] if r["mom20"] is not None else -999), reverse=True)
-    groups["板块轮动"] = rot_unique[:GROUP_SIZE * 2]
     # 涨停标注：候选当日收盘涨停（无法买入）→ limit_up=True，供推送标注并置后展示
     try:
         for _grp in list(groups.values()) + [prepared]:
@@ -1517,7 +1500,8 @@ def next_trading_start(now=None):
 def send_wechat_timed(data, cfg):
     """定时(每30分钟)概览推送：大盘 + 各周期候选 + 板块轮动，无论有无新信号都发。"""
     lines = []
-    for period in DISPLAY_PERIODS + ("板块轮动",):
+    # 2026-11-18 用户Q1：板块轮动组已删除，概览只遍历三周期
+    for period in DISPLAY_PERIODS:
         items = (data.get("groups") or {}).get(period, [])
         if not items:
             continue
@@ -1662,7 +1646,8 @@ def _round_legacy(data, ctx, cfg, old_secids=None):
     groups = data.get("groups") or {}
     # 资金流出候选单独归组（2026-09-04 用户决策：不硬排除，但不再混在正常候选里）
     flow_out = {}
-    for period in DISPLAY_PERIODS + ("板块轮动",):
+    # 2026-11-18 用户Q1：板块轮动组已删除
+    for period in DISPLAY_PERIODS:
         items = groups.get(period) or []
         if not items:
             continue

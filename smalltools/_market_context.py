@@ -323,6 +323,10 @@ def load_real_positions():
             pos = data.get("real_positions") or []
             if not isinstance(pos, list):
                 continue
+            # 2026-11-18 用户Q2：只保留真实持仓账户，排除 PC 推送给 APK 的 quant_auto(pc精选)，
+            # 防止"PC→APK→PC"环路污染推送文案的持仓分析。
+            pos = [p for p in pos if isinstance(p, dict)
+                   and str(p.get("account_id") or p.get("account") or "main").strip() != "quant_auto"]
             return pos, d
         except (OSError, ValueError):
             continue

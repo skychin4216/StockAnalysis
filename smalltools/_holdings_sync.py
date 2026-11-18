@@ -138,6 +138,10 @@ def read_mirror(path):
         if qty <= 0:
             continue
         acct = str(r.get("account_id") or r.get("account") or "main").strip() or "main"
+        # 2026-11-18 用户Q2：切断环路——quant_auto(pc精选)是 PC 推送给 APK 的虚拟账户，
+        # 不能再当作 APK 实仓镜像回写 PC（否则 PC→APK→PC 循环，持仓被污染）。
+        if acct == "quant_auto":
+            continue
         out.append((c6, r.get("stock_name") or "", qty, avg, acct))
     return out
 

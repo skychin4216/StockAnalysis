@@ -76,8 +76,8 @@ def filter_items(items, store=None, log=None):
         full = code if isinstance(code, str) and code.startswith(("sh", "sz", "bj")) \
             else _full_code(code)
         item = store.get(full) or {}
-        snaps = [s for s in (item.get("snaps") if isinstance(item, dict) else item or [])
-                 if s.get("close")]
+        raw_snaps = (item.get("snaps") or []) if isinstance(item, dict) else (item or [])
+        snaps = [s for s in raw_snaps if isinstance(s, dict) and s.get("close")]
         if len(snaps) < 40:
             # 数据不足不误杀，保留并标注
             it2 = dict(it, res_filter="数据不足·保留")
