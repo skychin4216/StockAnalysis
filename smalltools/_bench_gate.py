@@ -6,9 +6,10 @@
      其余（传统/高息/能源）→上证(sh000001)；本机缺该指数日线 → 回落上证。
   2. 放行条件：**基准买点共振 ≥ min_strong(默认2) 档** 或 **基准收盘站上 MA20**；
      两者都不满足 → 该只票不建仓。
-  3. 共振口径与 APK TechChartKit / `_resonance_signals._resonance` 完全一致
-     （7 信号 MACD/WR/RSI/OBV/SKDJ/BIAS/BOLL，±2 日聚类，>=2 个不同信号算共振），
+  3. 共振口径与 APK TechChartKit / `_resonance_signals._signal_points` 完全一致
+     （7 信号 MACD/WR/RSI/OBV/SKDJ/BIAS/BOLL，raw 同日计数不压缩，>=2 个不同信号算共振），
      且**只用当日及之前**的 K 线（无未来函数）。
+     注：旧 `_resonance._compress`（±2日聚类压缩）已废弃，勿再引用。
 
 调用方：
   · PC 选股 DAG：`usecase_pipeline.generate_orders`（benchGate=on/report/off）
@@ -55,7 +56,7 @@ def _signal_points(snaps):
     return f(snaps)
 
 
-LOOKBACK = 120   # 与 APK `dao.getByCode(idxCode, 120)` / `_resonance_signals._bench_state` 同窗口
+LOOKBACK = 120   # 与 APK `dao.getByCode(idxCode, 120)` 同窗口
 
 
 def state_of_snaps(snaps, min_strong=DEFAULT_MIN_STRONG, tol=TOL, lookback=LOOKBACK):

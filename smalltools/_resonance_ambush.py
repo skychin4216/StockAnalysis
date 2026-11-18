@@ -63,15 +63,8 @@ def _bench_text(store, code):
         return ""
 
 
-def is_tradeable(code, name):
-    """2026-11-18 同步 APK：ST/*ST/退市/PT/北交 垃圾股不进埋伏（APK ResonanceAmbushKit.isTradeable）。
-    保留 ETF（APK 备用池保留 ETF 独立页，PC 这里只滤 ST/退市/北交）。"""
-    n = str(name or "").upper()
-    if "ST" in n or "退" in n or "PT" in n:
-        return False
-    if str(code or "").startswith("bj8"):
-        return False
-    return True
+# 2026-11-19：ST 过滤统一走 _resonance_signals.is_tradeable（埋伏/执行器单一来源）
+from _resonance_signals import is_tradeable  # noqa: E402
 
 
 def scan(store=None, max_codes=0):
@@ -85,9 +78,9 @@ def scan(store=None, max_codes=0):
     for code in codes:
         item = store.get(code) or {}
         raw_snaps = (item.get("snaps") or []) if isinstance(item, dict) else (item or [])
-        # 2026-11-18 同步 APK：ST/退市垃圾股不进埋伏
-        raw_name = (raw_snaps[-1].get("name") if raw_snaps else "") or (item.get("name", "") if isinstance(item, dict) else "")
-        if not is_tradeable(code, raw_name):
+        # 2026-11-19 审查修：ST 过滤多来源取值（item/snaps末根），脏数据加 isinstance 守卫，
+        # 避免单点缺失导致 ST 漏检或 AttributeError 让整份 JSON 变空。
+        if not is_tradeable(code, item=item, snaps=raw_snaps):
             continue
         snaps = [s for s in raw_snaps if s.get("close") and s.get("high") and s.get("low")]
         if len(snaps) < 40:

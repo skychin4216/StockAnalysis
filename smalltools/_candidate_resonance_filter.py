@@ -79,10 +79,12 @@ def filter_items(items, store=None, log=None):
         raw_snaps = (item.get("snaps") or []) if isinstance(item, dict) else (item or [])
         snaps = [s for s in raw_snaps if isinstance(s, dict) and s.get("close")]
         if len(snaps) < 40:
-            # 数据不足不误杀，保留并标注
-            it2 = dict(it, res_filter="数据不足·保留")
-            kept.append(it2)
+            # 2026-11-19 审查修：数据不足不再直接放行（会绕过整个共振+趋势过滤目的）。
+            # 改为按共振0分进 scored，只参与"降级top3"且标注清楚；整体数据全无时下方 fail-closed。
+            scored.append((0, False, it))
             by_reason["nodata"] = by_reason.get("nodata", 0) + 1
+            if log:
+                log("  过滤 %s %s：数据不足(<40根)" % (code, it.get("name", "")))
             continue
         buy, sell = _buy_sell_resonance(snaps)
         trend_ok, trend_label = _trend_ok(snaps)
@@ -101,6 +103,13 @@ def filter_items(items, store=None, log=None):
     # 2026-11-18：若一个都没过（如今天17只全共振<3），不让 APK 精选全空——
     # 降级保留共振分最高的前3只（标注"共振不足·仅参考"），既收敛数量又不丢信息。
     degraded = False
+    # 2026-11-19 审查修：若整体数据不可用（store空/全部<40根，scored全为0分），
+    # fail-closed 返回空并明确告警——不能把"数据故障"伪装成"降级参考"推给用户。
+    if scored and all(x[0] == 0 for x in scored):
+        if log:
+            log("⚠️ 共振过滤 fail-closed：全部 %d 只候选无日线数据，本轮不推送候选" % len(scored))
+        return [], {"input": len(items), "kept": 0, "by_reason": by_reason,
+                    "degraded": False, "fail_closed": "no_data"}
     if not kept and scored:
         degraded = True
         top = sorted(scored, key=lambda x: (-x[0], -int(x[1])))[:3]

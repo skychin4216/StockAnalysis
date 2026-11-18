@@ -62,16 +62,18 @@ def load():
     except Exception:  # noqa: BLE001
         pass
     # 2026-11-18 用户Q7：统一加密库为权威源（account_id 存 account 分区，其余存 qmt 分区）
+    # 2026-11-19 审查修：vault 不存在时不用其默认值覆盖旧 JSON（换机保护）
     try:
         import _user_vault as _UV
-        qv = _UV.get("qmt") or {}
-        av = _UV.get("account") or {}
-        for k in DEFAULTS:
-            if k == "account_id":
-                if av.get("account_id"):
-                    cfg[k] = av["account_id"]
-            elif k in qv and not k.startswith("_"):
-                cfg[k] = qv[k]
+        if os.path.exists(_UV.VAULT):
+            qv = _UV.get("qmt") or {}
+            av = _UV.get("account") or {}
+            for k in DEFAULTS:
+                if k == "account_id":
+                    if av.get("account_id"):
+                        cfg[k] = av["account_id"]
+                elif k in qv and not k.startswith("_"):
+                    cfg[k] = qv[k]
     except Exception:  # noqa: BLE001
         pass
     return cfg

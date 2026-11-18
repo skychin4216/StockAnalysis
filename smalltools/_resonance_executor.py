@@ -31,6 +31,7 @@ ROOT = os.path.dirname(HERE)
 
 from _kline_store import load_store                       # noqa: E402
 from _resonance_signals import _signal_points           # noqa: E402
+import _resonance_signals as _RS                          # noqa: E402  ST过滤单一来源
 from _resonance_trade import eval_effectiveness           # noqa: E402
 from _resonance_order import dynamic_order                # noqa: E402
 from _resonance_range import predict_resonance_range      # noqa: E402  多档挂单价
@@ -151,9 +152,10 @@ def candidates(store, max_items=5, min_strong=None):
         # 主板开关（GUI 可改，默认开）：只买主板标的，排除科创/创业/北交
         if bool(c["main_board_only"]) and not is_main_board(code):
             continue
-        # 2026-11-18 同步 APK：ST/*ST/退市/PT 垃圾股不进候选（与 _resonance_ambush.is_tradeable 同口径）
-        raw_name = str(item.get("name", "")) if isinstance(item, dict) else ""
-        if "ST" in raw_name.upper() or "退" in raw_name or "PT" in raw_name.upper():
+        # 2026-11-19 审查修：ST 过滤统一走 _resonance_signals.is_tradeable（多来源取值），
+        # 与埋伏/APK 同口径，避免 item.name 缺失时 ST 票进实盘下单候选。
+        _sn = (item.get("snaps") or []) if isinstance(item, dict) else []
+        if not _RS.is_tradeable(code, item=item, snaps=_sn):
             continue
         snaps = [s for s in (item.get("snaps") or []) if s.get("close") and s.get("date", "") >= "2022-01-01"]
         if len(snaps) < 90:

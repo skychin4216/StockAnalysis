@@ -1,36 +1,12 @@
 # -*- coding: utf-8 -*-
-"""共振信号算法单一事实源（2026-11-19 从 _watch_resonance_buy.py 拆出）。
+"""共振信号算法单一事实源（2026-11-19 从已删除的 _watch_resonance_buy.py 拆出）。
 
-用户口径：明天重点关注 7 只票（格力/美的/海尔/伊利/陕煤/晋控/兖矿），
-**符合共振建仓就 PC 端买入并发送通知到 APK**。
-
-判据（全部满足才算「符合共振建仓」）：
-  1. 买点共振强度 >= MIN_STRONG(默认 3) —— ±2 日聚类压缩（⚠️ 2026-11-18 口径澄清：
-     本脚本是独立的"关注池建仓"旧用途，APK 埋伏/详情页与 _resonance_executor 已统一为
-     **真实同日不压缩**（TechChartKit.resonanceOf / _signal_points raw）；两者不是同一算法。
-     本脚本≠埋伏主链，勿把它的"共振N档"当成埋伏/交易口径。）
-  2. pos60 <= 0.55（低位；追高不买）
-  3. 现价 <= 当日均价（不追高）
-  4. 不在模拟盘持仓里（避免重复买）
-  5. 该票今日未建过仓（状态文件去重）
-  6. 单日最多 max_items_per_day 只
-
-安全默认：
-  - 网关 = PaperGateway 模拟盘（落 data/_paper_account.json），零风险；
-    要真单必须同满足「--live + TRADE_LIVE=1」，否者不报单。
-  - 推送经 push_channel（微信群 + APK 中继箱）。
-
-用法：
-  python smalltools/_watch_resonance_buy.py --check    # 只检测（不下单、不推送）
-  python smalltools/_watch_resonance_buy.py --run      # 检测→下单→推送 APK（默认模拟盘）
-  python smalltools/_watch_resonance_buy.py --status   # 看今日状态
-  python smalltools/_watch_resonance_buy.py --install-task / --remove-task
+供 _resonance_ambush / _resonance_executor / _resonance_gate / _bench_gate / 各回测脚本共用。
+口径：7 信号（MACD/WR/RSI/OBV/SKDJ/BIAS/BOLL）逐日判定，raw 同日计数，与 APK
+TechChartKit.resonanceOf 一致（不扩散、不 compress）。
 """
 from __future__ import print_function
 
-import argparse
-import datetime as _dt
-import json
 import os
 import sys
 
@@ -40,13 +16,35 @@ for _p in (_HERE, _ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-POOL_PATH = os.path.join(_ROOT, "data", "_watch_pool.json")
-STATE_PATH = os.path.join(_ROOT, "data", "_watch_pool_state.json")
-
-MIN_STRONG = 3          # 强共振门槛（>=3 个信号同向）
-MIN_BENCH_STRONG = 2    # 大盘买点共振门槛（比个股低一档；不满足则要求站上 MA20）
-MAX_POS60 = 0.55        # 低位门槛
 TOL = 2                 # 共振聚类窗口（与 APK 一致）
+
+
+def is_tradeable(code, item=None, snaps=None, extra_names=()):
+    """2026-11-19 垃圾股过滤单一来源（埋伏/执行器共用，与 APK ResonanceAmbushKit.isTradeable 同口径）。
+    ST、*ST、退市、PT、北交所 一律排除。名字从 item.name / snaps末根.name / extra_names 三个来源取，
+    任一命中即排除（避免单一来源缺失导致 ST 漏检进实盘下单候选）。
+    """
+    names = []
+    if isinstance(item, dict):
+        n = item.get("name") or item.get("stock_name") or ""
+        if isinstance(n, str):
+            names.append(n)
+    if snaps:
+        try:
+            last = snaps[-1]
+            if isinstance(last, dict) and isinstance(last.get("name"), str):
+                names.append(last["name"])
+        except Exception:  # noqa: BLE001
+            pass
+    for n in extra_names:
+        if isinstance(n, str):
+            names.append(n)
+    joined = " ".join(names).upper()
+    if "ST" in joined or "退" in joined or "PT" in joined:
+        return False
+    if str(code or "").startswith("bj8"):
+        return False
+    return True
 
 
 # ══════════════════════════ 基础指标（与 TechSignalEngine 同口径） ══════════════════════════
@@ -290,38 +288,3 @@ def _bench_code_of(code, name="", note=""):
     if any(k in s for k in BENCH_TECH_KEYS):
         return "sz399006"
     return "sh000001"
-
-
-def _bench_state(store, bench_code):
-    """大盘状态 → (买点共振强度, 是否站上MA20, 收盘, MA20)；数据不足返回 None。
-
-    2026-11-16：口径下沉到 `_bench_gate.state_of_snaps`（唯一实现）。
-    旧实现用 `_resonance()`（内部 `_compress` 每簇只留一天），最后一根常被并进前一天
-    的簇 → 当日档位读成 0，与 APK/大盘闸对不上；新实现按 idx∈[n-1-tol, n-1] 直接数信号。
-    """
-    d = store.get(bench_code) or {}
-    snaps = list(d.get("snaps") or [])
-    if len(snaps) < 40:
-        return None
-    try:
-        from _bench_gate import state_of_snaps
-        st = state_of_snaps(snaps)
-    except Exception:  # noqa: BLE001
-        st = None
-    if not st:
-        return None
-    return st["strength"], st["above"], st["close"], st["ma20"]
-
-
-def _pos60(snaps, w=60):
-    tail = snaps[-w:]
-    if not tail:
-        return 0.0
-    hi = max(s["high"] for s in tail)
-    lo = min(s["low"] for s in tail)
-    if hi <= lo:
-        return 0.0
-    return (tail[-1]["close"] - lo) / (hi - lo)
-
-
-# ══════════════════════════ 数据 ══════════════════════════

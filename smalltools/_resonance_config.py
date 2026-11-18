@@ -45,10 +45,13 @@ def load():
     except Exception:  # noqa: BLE001
         pass
     # 2026-11-18 用户Q7：统一加密库**最后读覆盖**（exe/smalltools/QMT 同一份，为权威源）
+    # 2026-11-19 审查修：vault 文件不存在时其 get() 返回默认值，会覆盖旧 JSON 的用户真实配置
+    # （换机/删库即触发，实盘资金参数被静默重置）→ 仅当 vault 文件存在时才覆盖。
     try:
         import _user_vault as _UV
-        cfg.update({k: v for k, v in (_UV.get("prefs") or {}).items()
-                    if k in DEFAULTS and not k.startswith("_")})
+        if os.path.exists(_UV.VAULT):
+            cfg.update({k: v for k, v in (_UV.get("prefs") or {}).items()
+                        if k in DEFAULTS and not k.startswith("_")})
     except Exception:  # noqa: BLE001
         pass
     # 类型/范围纠偏（GUI 输入或手工改错时保护实盘）
