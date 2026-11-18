@@ -31,7 +31,7 @@ for p in (HERE, ROOT):
         sys.path.insert(0, p)
 
 from _kline_store import load_store, sanitize_snaps   # noqa: E402  2026-11-18：消费端消毒假跳变
-from _watch_resonance_buy import _signal_points        # noqa: E402
+from _resonance_signals import _signal_points        # noqa: E402
 import _trend_gate                                     # noqa: E402
 import _resonance_trade as _rt                         # noqa: E402  2026-11-18 可执行交易算法
 

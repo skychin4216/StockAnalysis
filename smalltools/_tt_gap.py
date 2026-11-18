@@ -84,7 +84,8 @@ def tt_gap_signal(snaps, prev_close, open_, code=None, market_state="OSCILLATION
 
     pr = predict_range(snaps)
 
-    d = decide(prev_close=prev_close, open_=open_, state=market_state, slot="", amplitude_ok=True)
+    d = decide(prev_close=prev_close, open_=open_, state=market_state, slot="",
+               amplitude_ok=True, snaps=snaps)
 
     a = {"T_BUY": "正T", "RT_SELL": "反T", "HOLD": "震荡"}.get(d["action"], "震荡")
 

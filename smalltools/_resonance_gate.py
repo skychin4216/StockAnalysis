@@ -7,7 +7,7 @@
   2. 未被卖点共振抵消：买共振日 t0 之后 (t0, now] 未出现卖点共振；
   3. 保鲜期：买共振距今 <= FRESH(默认 10) 个交易日（最优时效由回测定）。
 
-判据实现：`_watch_resonance_buy._signal_points`（7 信号 MACD/WR/RSI/OBV/SKDJ/BIAS/BOLL，
+判据实现：`_resonance_signals._signal_points`（7 信号 MACD/WR/RSI/OBV/SKDJ/BIAS/BOLL，
 与 Kotlin TechSignalEngine 逐条同判据）+ **不压缩**扩散计数（末根档位与 APK
 TechChartKit.resonanceStrengthRaw 对齐；压缩版会把末根并进前簇 → 档位读 0）。
 
@@ -29,7 +29,7 @@ def res_maps(snaps, tol=TOL):
 
     @return (buy_m, sell_m)：{idx: 参与共振的不同信号数(>=2 才收录)}
     """
-    from _watch_resonance_buy import _signal_points  # noqa: PLC0415 延迟导入避免循环
+    from _resonance_signals import _signal_points  # noqa: PLC0415 延迟导入避免循环
     n = len(snaps)
     sig = _signal_points(snaps)
 

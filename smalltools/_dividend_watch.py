@@ -30,6 +30,7 @@ import os
 import subprocess
 import sys
 import time
+import time
 from datetime import datetime, timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -93,6 +94,72 @@ POOL_GROUPS = {
 
 GRADE_TH = [(70, "S"), (55, "A"), (42, "B")]
 AMOUNT = {"S": 15000.0, "A": 10000.0, "B": 5000.0}
+
+# 2026-11-15 用户需求③：高息精选「稀释风险」标记（银行结构性 / 非银行频繁定增）。
+# · 银行：分红≈左口袋出右口袋进（年年分红转头再融资补资本），且 ROE 高 ROA 低=高杠杆，
+#   地产/地方债/小微坏账看不透 → 诚实标签「银行·分红再融资」+ 限仓（单列、压低建议仓位）。
+#   ⚠ 不再谎称「定增」——银行的稀释来自配股/可转债/永续债等再融资，并非定向增发。
+# · 非银行「频繁定增」：由 data/_dilution_history.json 真实数据驱动（_dilution_feed.py 抓东财
+#   RPT_SEO_DETAIL 定向增发历史，取近 ~7 年 >=2 次的非银行票），命中即「定增频繁」+ 限仓。
+# · 想直接剔除（而非标记+限仓），把 EXCLUDE_DILUTION 改成 True。
+EXCLUDE_DILUTION = False
+DILUTION_WATCH = set()   # 非银行、历史上频繁定增的高息票裸码；由 _load_dilution_watch() 从
+                         # data/_dilution_history.json 自动载入（_dilution_feed.py 抓东财定向增发历史生成）。
+
+
+def _load_dilution_watch():
+    """载入 data/_dilution_history.json（_dilution_feed.py 抓东财 RPT_SEO_DETAIL 定向增发历史生成）。
+
+    只取「非银行 + 近 ~7 年定向增发 >=2 次」的票，作为高息精选的稀释风险标记。
+    网络不可达时该文件为空/缺失 → 名单为空，不影响扫描运行。
+    """
+    global DILUTION_WATCH
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "_dilution_history.json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            j = json.load(f)
+        codes = [str(c) for c in (j.get("codes") or [])]
+        DILUTION_WATCH = set(codes)
+        if codes:
+            print("[dilution] 已载入 %d 只频繁定增(非银行)名单（阈值>=%s，自 %s）"
+                  % (len(codes), j.get("freq_threshold"), j.get("since")))
+    except FileNotFoundError:
+        pass
+    except Exception as e:  # noqa: BLE001
+        print("[warn] 定增名单载入失败: %s" % e)
+
+
+_load_dilution_watch()
+
+
+def _refresh_dilution_feed():
+    """每日自动保鲜定增名单（不新建进程——由高息扫描同进程调用）。
+
+    调 _dilution_feed.main() 重抓东财定向增发历史并覆盖 data/_dilution_history.json，
+    成功后再重载 DILUTION_WATCH。网络不可达/失败则保留旧名单，不阻塞本次扫描。
+    今日已刷新（JSON 的 generated==今天）则直接跳过，避免一天内多次扫描重复抓东财；
+    失败日文件日期仍是旧的，后续扫描会继续重试直到成功。
+    """
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "_dilution_history.json")
+    today = time.strftime("%Y-%m-%d")
+    try:
+        if os.path.exists(p):
+            with open(p, encoding="utf-8") as f:
+                if str((json.load(f)).get("generated")) == today:
+                    return
+    except Exception:
+        pass
+    try:
+        import _dilution_feed as _df
+        _df.main()
+        _load_dilution_watch()
+        print("[dilution] 名单已自动保鲜（%s）" % today)
+    except Exception as e:  # noqa: BLE001
+        print("[warn] 定增名单自动刷新失败，沿用旧名单: %s" % e)
+
+
+def _is_bank(code, name, sector):
+    return (str(sector or "") == "银行") or ("银行" in (name or ""))
 
 
 def full_code(bare):
@@ -424,8 +491,22 @@ def scan(capital=100000.0, top=20):
             grade = "B"
         exp_ret, exp_days = expect_of(pos)
         amount = min(AMOUNT.get(grade, 0.0), capital * 0.15)
+        # 稀释风险标记（2026-11-15 起）：银行结构性「分红≈再融资补资本」+ 非银行「频繁定增」。
+        # 2026-11-15 修正：① 银行不再谎称「定增」——其稀释来自配股/可转债/永续债等再融资，
+        #   标签改为诚实的「分红再融资」；② 标记仅文字描述、不使用装饰图标；③ 定增标记由
+        #   data/_dilution_history.json 真实数据驱动（_dilution_feed.py 抓东财定向增发历史）。
+        bare6 = code[2:] if len(code) > 6 else code
+        is_bank = _is_bank(code, name, sector)
+        dilution = is_bank or (bare6 in DILUTION_WATCH)
+        flag = ""
+        if dilution:
+            flag = "银行·分红再融资" if is_bank else "定增频繁"
+        if dilution:
+            amount = amount * 0.6          # 限仓：压低建议仓位（单列，避免拖累组合）
+        if EXCLUDE_DILUTION and dilution:
+            continue                        # 兜底选项：直接剔除而非标记
         rows.append({
-            "code": code, "name": name, "sector": sector,
+            "code": code, "name": name, "sector": sector, "flag": flag,
             "price": round(price, 2),
             "div_yield": round(div_yield, 2),
             "div_years": years,
@@ -496,7 +577,7 @@ def print_table(res):
                  "—" if r["pos60"] is None else "%.2f" % r["pos60"],
                  "—" if r["dist52w"] is None else "%.0f%%" % (r["dist52w"] * 100),
                  r["grade_score"], r["grade"], r["suggest_amount"], r["exp_ret_pct"],
-                 r["exp_days"], r["state"]))
+                 r["exp_days"], r["state"] + (" " + r["flag"] if r.get("flag") else "")))
 
 
 def to_markdown(res):
@@ -515,7 +596,7 @@ def to_markdown(res):
                     "—" if r["pos60"] is None else "%.2f" % r["pos60"],
                     "—" if r["dist52w"] is None else "%.0f%%" % (r["dist52w"] * 100),
                     r["grade_score"], r["grade"], r["suggest_amount"], r["exp_ret_pct"],
-                    r["exp_days"], r["state"]))
+                    r["exp_days"], r["state"] + (" " + r["flag"] if r.get("flag") else "")))
     L.append("")
     L.append("> 排序与评级口径（综合分 grade_score，2026-11-11）：派息概率25 + 股息率25 + "
              "距低位20 + 距高位15 + 板块前景15，降序排列；`state` 仅为状态标签不参与排序。"
@@ -539,7 +620,8 @@ def push_summary(res):
             lines.append("%s %s %s 股息%.1f%% pos%.2f 距高%.0f%% 建议%.0f元 预期+%.1f%%/%d日 %s"
                          % (r["grade"], r["name"], r["code"], r["div_yield"],
                             r["pos60"] or 0, (r["dist52w"] or 0) * 100,
-                            r["suggest_amount"], r["exp_ret_pct"], r["exp_days"], r["state"]))
+                            r["suggest_amount"], r["exp_ret_pct"], r["exp_days"],
+                 r["state"] + (" " + r["flag"] if r.get("flag") else "")))
         push("\n".join(lines))
         return True
     except Exception as e:  # noqa: BLE001
@@ -677,7 +759,7 @@ def update_selection_and_track(res, log=None):
             picks.append({**p, "price": r.get("price"), "grade": r.get("grade"),
                           "score": r.get("score"), "grade_score": r.get("grade_score"),
                           "div_yield": r.get("div_yield"), "payout": r.get("payout"),
-                          "group": "精选"})
+                          "flag": r.get("flag", ""), "group": "精选"})
     held = {p["code"] for p in picks}
     for r in pool:
         if len(picks) >= TOP_SELECT:
@@ -686,8 +768,8 @@ def update_selection_and_track(res, log=None):
             picks.append({"code": r["code"], "name": r.get("name", ""), "grade": r.get("grade", ""),
                           "score": r.get("score"), "grade_score": r.get("grade_score"),
                           "div_yield": r.get("div_yield"), "payout": r.get("payout"),
-                          "price": r.get("price"), "since": today, "entry_price": r.get("price"),
-                          "group": "精选"})
+                          "flag": r.get("flag", ""), "price": r.get("price"), "since": today,
+                          "entry_price": r.get("price"), "group": "精选"})
             held.add(r["code"])
 
     # ② 替换（仅精选组，保持原逻辑；换入项补 "group":"精选"）
@@ -706,7 +788,7 @@ def update_selection_and_track(res, log=None):
                               "grade": cand.get("grade", ""), "score": cand.get("score"),
                               "grade_score": cand.get("grade_score"),
                               "div_yield": cand.get("div_yield"), "payout": cand.get("payout"),
-                              "price": cand.get("price"), "since": today,
+                              "flag": cand.get("flag", ""), "price": cand.get("price"), "since": today,
                               "entry_price": cand.get("price"), "group": "精选"}
             try:
                 with open(REPL_LOG, "a", encoding="utf-8") as f:
@@ -757,7 +839,7 @@ def _derived_groups(rows, used):
         extra.append({"code": r["code"], "name": r.get("name", ""), "grade": r.get("grade", ""),
                       "score": r.get("score"), "grade_score": r.get("grade_score"),
                       "div_yield": r.get("div_yield"), "payout": r.get("payout"),
-                      "price": r.get("price"), "group": "最高股息"})
+                      "flag": r.get("flag", ""), "price": r.get("price"), "group": "最高股息"})
         used.add(r["code"])
     po = sorted((r for r in rows if r["code"] not in used and (r.get("payout") or 0) > 0),
                 key=lambda r: -(r.get("payout") or 0.0))
@@ -765,7 +847,7 @@ def _derived_groups(rows, used):
         extra.append({"code": r["code"], "name": r.get("name", ""), "grade": r.get("grade", ""),
                       "score": r.get("score"), "grade_score": r.get("grade_score"),
                       "div_yield": r.get("div_yield"), "payout": r.get("payout"),
-                      "price": r.get("price"), "group": "最高派息率"})
+                      "flag": r.get("flag", ""), "price": r.get("price"), "group": "最高派息率"})
         used.add(r["code"])
     return extra
 
@@ -879,6 +961,7 @@ def run_daily(capital=100000.0, top=20, upload_file=True, use_dag=True,
     返回 {"res": dict, "uploaded": bool, "via": "dag"|"scan"}。
     """
     log = log or (lambda s: None)
+    _refresh_dilution_feed()   # 高息扫描同进程自动保鲜定增名单（今日已刷则跳过）
     res, via = None, "scan"
     if use_dag:
         try:
@@ -971,6 +1054,7 @@ def main(argv=None):
     if a.install_task:
         return 0 if install_task() else 1
 
+    _refresh_dilution_feed()   # 08:10 每日任务同进程保鲜定增名单（今日已刷则跳过）
     res = None
     if a.dag:
         try:

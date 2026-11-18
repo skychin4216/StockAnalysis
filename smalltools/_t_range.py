@@ -373,6 +373,34 @@ def market_streak():
             "per": per, "rebound": rebound, "exhaust": exhaust, "label": label}
 
 
+_BENCH_SNAPS_CACHE = {}
+
+
+def bench_snaps(bench="sh000001", ttl=600):
+    """基准指数日线（做T 大盘闸用）：10 分钟进程内缓存，取不到回落上证，再取不到返回 None。
+
+    口径与 `_bench_gate` 一致（120 根窗口，判定也由 _bench_gate.state_of_snaps 做）。
+    """
+    import time as _time
+    now = _time.time()
+    hit = _BENCH_SNAPS_CACHE.get(bench)
+    if hit and now - hit[0] < ttl:
+        return hit[1]
+    try:
+        from _kline_store import load_store
+        st = load_store()
+    except Exception:  # noqa: BLE001
+        return None
+    sn = (st.get(bench) or {}).get("snaps") or []
+    if not sn and bench != "sh000001":
+        bench = "sh000001"     # 本机缺该指数 → 回落上证（用户口径）
+        sn = (st.get(bench) or {}).get("snaps") or []
+    if not sn:
+        return None
+    _BENCH_SNAPS_CACHE[bench] = (now, sn)
+    return sn
+
+
 def streak_bias(down_streak, up_streak):
     """连跌/连涨 → 情绪偏移（叠加到 mood_of 的 score）。"""
     bias = 0.0
@@ -499,7 +527,7 @@ def tiers(rng, n=3):
 
 
 def refine(rng, stock_open, market_gap=0.0, sector_chg=0.0, breadth=None,
-           state="OSCILLATION", slot="", down_streak=None, up_streak=None):
+           state="OSCILLATION", slot="", down_streak=None, up_streak=None, snaps=None):
     """T 日早盘修正：情绪(+大盘多日regime) → 区间；再交 _t_decision 定方向。"""
     if down_streak is None or up_streak is None:
         try:
@@ -523,9 +551,16 @@ def refine(rng, stock_open, market_gap=0.0, sector_chg=0.0, breadth=None,
             ex_div = bool(ctx.get("is_ex_div"))
         except Exception:
             pass
+        _bc = "sh000001"
+        try:
+            from _bench_gate import bench_of
+            _bc = bench_of(full_code(code))
+        except Exception:
+            pass
         d = decide(rng["base"], stock_open, state=state, slot=slot,
                    amplitude_ok=adj["amp_pct"] >= COST_PCT * 2, ex_div=ex_div,
-                   down_streak=down_streak, up_streak=up_streak)
+                   down_streak=down_streak, up_streak=up_streak, snaps=snaps,
+                   bench_snaps=bench_snaps(_bc), bench_code=_bc)  # 2026-11-16 大盘闸：弱势不做T
         out["decision"] = d
     except Exception as e:  # noqa: BLE001
         out["decision"] = {"error": "%s: %s" % (type(e).__name__, e)}

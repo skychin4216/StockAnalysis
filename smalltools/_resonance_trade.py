@@ -176,9 +176,9 @@ def eval_effectiveness(snaps, min_strong=3, max_hold=10, code=""):
     """个股历史共振买入有效性：每次买共振→T+1开盘买→卖共振/到期卖，统计均收益/胜率。
     per-signal 用 raw 共振（与图上圈同源）；返回 (avg%, win%, n, valid)。"""
     try:
-        from ._watch_resonance_buy import _signal_points
+        from ._resonance_signals import _signal_points
     except ImportError:
-        from _watch_resonance_buy import _signal_points
+        from _resonance_signals import _signal_points
     sig = _signal_points(snaps)
     buy = {}
     sell = {}

@@ -1243,3 +1243,8 @@ PC exe 专属（APK 不真实下单）。配置单一源 data/_resonance_config.
 _resonance_quality.py 候选评分 = 0.35趋势+0.35有效性+0.20基本面代理+0.10共振强度，只选最优一只；
 resonance_trade_tab.py = 雷达→共振交易 tab（仓位/持仓显示+可改参数+候选质量+三模式 WEB_SIM/API_SIM/API_LIVE）。
 用法 python smalltools/_resonance_config.py [--set capital_limit=30000 position_ratio=0.6]；默认可用=50000×0.5=25000。
+
+### _bt_regression_select.py  选股链路回溯验证（2026-11-19）
+删除板块轮动/预备队/关注池脚本后的回归自检：core模块import、7信号、埋伏近5日、候选评分、
+groups结构、push_latest无rotation/prepared，6项全PASS。
+用法 python smalltools/_bt_regression_select.py。

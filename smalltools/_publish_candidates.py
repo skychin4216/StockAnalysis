@@ -33,7 +33,8 @@ import cos_utils  # noqa: E402
 from _full_cycle_backtest import INDEXES, load_cache, limit_up_flag, market_state  # noqa: E402
 # 2026-11-18: backtest_guangmo(analyze_snaps/PARAMS/score_pool) 死代码已删（三周期严格走 XML DAG）
 from _industry_map import build_industry  # noqa: E402
-from _rotation_engine import rotate as rotation_rotate, load_cache as rotation_load_cache  # noqa: E402
+# 2026-11-19: 板块轮动(rotation_rotate/merge_apk_rotation)已全删——APK无此候选组 concept，
+# 龙头/行业/概念靠前票的共振趋势过滤在 APK 侧完成
 from _rotation_engine import macro_div_pref, HIGH_DIVIDEND_SECTORS, oil_high, OIL_HIGH_SECTORS  # noqa: E402
 from _market_context import (  # noqa: E402
     build_context, resonance_for, secid_of, flow_match, fetch_intraday_prices)
@@ -88,7 +89,7 @@ APK_SCAN_FILE = os.path.join(HERE, "_last_scan.json")
 # 每日节奏情报（_daily_intel.py 产出：08:00 宏观/美股、09:00 亚太 → 利好利空板块 + 候选）
 DAILY_INTEL_FILE = os.path.join(HERE, "data", "_daily_intel.json")
 MARKET_DB = os.path.join(ROOT, "data", "market_data.db")
-APK_MIN_SEC_MOM = 10.0  # APK 外部板块动量阈值，低于此不并入候选
+APK_MIN_SEC_MOM = 10.0  # 2026-11-19: 仅 enrich_cache_from_db 动态补池用，不再做轮动合并
 
 # 2026-09-06 个股基本面画像（逻辑票分档柔性建议）：_holding_thesis.json
 #   soft=true  → 有中期逻辑/预期：破 -8% 不机械喊清仓，按 risk_pct(逻辑止损) 分档：
@@ -125,7 +126,7 @@ _FLASH_PERIODS = {"超短", "超短线", "ultra_short", "UltraShortQuant"}
 def fold_period(period):
     """内部周期键 → 展示档: 超短类 → (短线, True)，其余原样。"""
     return ("短线", True) if period in _FLASH_PERIODS else (period, False)
-PREPARED_SIZE = 15
+PREPARED_SIZE = 0  # 2026-11-19: 预备队已删，保留常量仅为兼容引用
 
 
 # ── 1. 大盘状态与评分 ───────────────────────────────────────────────────
@@ -249,38 +250,6 @@ def enrich_cache_from_db(cache, apk_rotation):
     if added:
         print("APK 外部信号动态补池 +%d 只: %s" % (added, ", ".join(need)))
     return cache
-
-
-def merge_apk_rotation(pc_rotation, apk_rotation, cache, min_mom=APK_MIN_SEC_MOM):
-    """PC 轮动 + APK 外部板块信号合并（板块去重，PC 优先；池外板块补龙头数据）。"""
-    out = list(pc_rotation or [])
-    seen = {r.get("industry") for r in out if r.get("industry")}
-    for r in apk_rotation or []:
-        ind = r.get("industry")
-        if not ind or ind in seen:
-            continue
-        sec_mom = r.get("sec_mom") or 0
-        if sec_mom < min_mom:
-            continue
-        leaders = []
-        for l in (r.get("leaders") or [])[:3]:
-            sid = l.get("secid")
-            nm = l.get("name") or sid
-            board = board_of(sid[2:]) if sid else "主板"
-            # 补池内个股动量（供排序/展示）
-            mom20 = None
-            ent = cache.get(sid, {}) if sid else {}
-            snaps = ent.get("snaps") or []
-            if len(snaps) >= 21 and snaps[-21]["close"] > 0:
-                mom20 = round((snaps[-1]["close"] / snaps[-21]["close"] - 1) * 100, 1)
-            leaders.append({"secid": sid, "name": nm, "board": board, "mom20": mom20})
-        out.append({"industry": ind, "sec_mom": round(sec_mom, 1),
-                    "catalyst": r.get("catalyst") or r.get("catalyst_reason") or "",
-                    "catalyst_reason": r.get("catalyst") or r.get("catalyst_reason") or "",
-                    "leaders": leaders, "asof": r.get("asof"),
-                    "source": "apk_scan"})
-        seen.add(ind)
-    return out
 
 
 # ── 1.8 共振评分：市场上下文融合到候选 ─────────────────────────────────
@@ -512,8 +481,7 @@ def assess_positions(ctx, cache, data):
     for pname, items in (data.get("groups") or {}).items():
         for it in items:
             hit.setdefault(it["secid"], []).append(pname)
-    for it in data.get("prepared") or []:
-        hit.setdefault(it["secid"], []).append("预备队")
+    # 2026-11-19：预备队命中判定已删（prepared 字段恒空，仅兼容读取保留）
     out = []
     for p in pos:
         raw_code = str(p.get("stock_code") or "").strip()
@@ -1070,28 +1038,20 @@ def build_candidates(cache, industry, ctx=None):
     except Exception as _e:  # noqa: BLE001
         print("[冷门板块闸门] 跳过：%s" % _e)
 
-    # 2026-11-18 用户Q1：砍掉 prepared 预备队组（APK不消费、选股太复杂）。
-    # prepared 仍计算给微信文案/命中判定用，但不再作为独立组推给APK（下方 groups 不再放它）。
+    # 2026-11-19 用户最终口径：APK 没有板块轮动/预备队候选组（龙头/行业/概念页东财直连，
+    # 选股走 common+三周期+基金+首板+缩量）。PC 的 prepared/rotation 全部删除，
+    # 字段保留空数组仅为兼容下游读取（所有 `or []` 自动跳过，零崩溃）。
     prepared = []
-    for p in ("短线", "中线", "长线"):
-        prepared.extend(groups[p])
-    prepared.sort(key=lambda r: r["ratio"], reverse=True)
-    prepared = prepared[:PREPARED_SIZE]
+    rotation = []
     advice = {
         "BULLISH": "大盘多头排列，可积极操作，优先强势板块龙头回踩买点",
         "BEARISH": "大盘弱势，防守为主，只做高确定性买点，控制仓位",
         "OSCILLATION": "震荡市，结构性行情，聚焦板块轮动，快进快出",
         "NO_DATA": "数据不足，等待行情库更新",
     }[trend]
-    rotation = rotation_rotate(rotation_load_cache(), asof, industry, top=10)
-    # ② 外部板块信号合并：APK 扫描的池外强势板块（如农业种植）并入轮动
-    rotation = merge_apk_rotation(rotation, apk_rotation, cache)
-    # 2026-11-18 用户Q1：删掉「板块轮动」独立组（APK龙头/行业/概念页东财直连，不消费此组）。
-    # rotation 变量本身保留 —— 下方 ctx["rot_sectors"] 用它给三周期排序加权，不能删。
-    rot_unique = []
     # 涨停标注：候选当日收盘涨停（无法买入）→ limit_up=True，供推送标注并置后展示
     try:
-        for _grp in list(groups.values()) + [prepared]:
+        for _grp in list(groups.values()):
             for _x in _grp:
                 _sid = _x.get("secid") or ""
                 _ent = cache.get(_sid) or {}
@@ -1111,26 +1071,17 @@ def build_candidates(cache, industry, ctx=None):
         "rotation": rotation,
         "pool_total": len(cache),
     }
-    # ③ 市场上下文融合：轮动索引注入 ctx → 候选叠加共振分 → 重排
+    # ③ 市场上下文融合（2026-11-19：删除 PC 板块轮动加权，APK 本地 StrategyMarketContext
+    #    predictTomorrow 已做同款板块打分；resonance_for 无 rot_sectors 时自动降级为中性）
     if ctx is not None:
-        ctx["rot_sectors"] = {r.get("industry"): float(r.get("sec_mom") or 0)
-                              for r in rotation if r.get("industry")}
-        ctx["rot_catalyst"] = {r.get("industry"): (r.get("catalyst_reason") or r.get("catalyst") or "")
-                               for r in rotation if r.get("industry")}
         data = decorate_with_ctx(data, ctx)
     data["market_context"] = summarize_context(ctx)
     data["positions"] = assess_positions(ctx, cache, data)
     data["portfolio"] = assess_portfolio(data["positions"])
     data = _attach_tech(data, cache)
     data = _quality_gate(data, cache)
-    # 2026-11-18 用户Q1：板块轮动+预备队不再单独推送，作为"半精选"经共振+趋势过滤后
-    # 并入短线竞争（与其它短线候选一起生成订单）。PREFILTERED_MERGE=0 可关闭。
-    try:
-        import _prefiltered_merge as _PM
-        _pm_stats = _PM.merge(data, log=print)
-        data["prefiltered_merge"] = _pm_stats
-    except Exception as _e:  # noqa: BLE001
-        print("[prefiltered_merge] 跳过：%s" % _e)
+    # 2026-11-19：板块轮动+预备队已全删（APK 无此概念），_prefiltered_merge 不再调用。
+    # 短线竞争的输入 = XML DAG 三周期 + APK本机板块/概念靠前票的共振趋势过滤（APK侧完成）。
     # 2026-10-28：执行层 gap 闸门（仅 09:25–09:45 生效；EOD 轮次自动跳过）
     try:
         data = apply_auction_gate(data, cache)
@@ -1330,15 +1281,7 @@ def send_wechat(new_data, old_data, cfg):
     title = "📈 新买入点 %s 共%d只" % (new_data["asof"], sum(len(v) for v in added.values()))
     content = ("大盘:%s | 池:%d只\n" % (new_data["market_state"], new_data["pool_total"])
                + "\n".join(lines))
-    rotation = new_data.get("rotation") or []
-    if rotation:
-        rot_lines = ["\n🎡 板块轮动 TOP%d:" % min(len(rotation), 5)]
-        for r in rotation[:5]:
-            tag = "[催化剂]" if r.get("catalyst_reason") else ""
-            names = " ".join(l["name"] for l in r["leaders"][:3])
-            rot_lines.append("  %s %s %+.1f%% %s\n    %s" % (
-                r["industry"], tag, r["sec_mom"], r["catalyst_reason"] or "", names))
-        content += "\n".join(rot_lines)
+    # 2026-11-19：板块轮动文案段已删（APK 板块页东财直连，不消费 PC 轮动分析）
     return _push_wechat(title, content, cfg)
 
 
@@ -1463,15 +1406,7 @@ def send_wechat_timed(data, cfg):
                                       it.get("industry", ""))
                 for it in items[:5]]
         lines.append(head + "\n" + "\n".join(body))
-    rotation = data.get("rotation") or []
-    if rotation:
-        rot_lines = ["\n🎡 板块轮动 TOP%d:" % min(len(rotation), 5)]
-        for r in rotation[:5]:
-            tag = "[催化剂]" if r.get("catalyst_reason") else ""
-            names = " ".join(l["name"] for l in r["leaders"][:3])
-            rot_lines.append("  %s %s %+.1f%%\n    %s" % (
-                r["industry"], tag, r["sec_mom"], names))
-        lines.append("\n".join(rot_lines))
+    # 2026-11-19：板块轮动文案段已删
     title = "⏰ 定时选股 %s %s" % (
         data.get("asof", ""),
         datetime.datetime.now().strftime("%H:%M"))
@@ -1519,12 +1454,7 @@ def send_wechat_daily(data, cfg, old_secids=None):
             if sid in old_secids or sid in sent_secids:
                 continue
             new_cands.setdefault(period, []).append(it)
-    for it in (data.get("prepared") or []):
-        sid = it["secid"]
-        if sid in old_secids or sid in sent_secids:
-            continue
-        if all(sid not in v for v in (data.get("groups") or {}).values()):
-            new_cands.setdefault("预备队", []).append(it)
+    # 2026-11-19：预备队分组已删（APK 无此概念）
     # ② 板块异动：新进轮动 TOP 或动量较上次 +2pct
     new_sec = []
     prev_sec = digest.get("sectors") or {}
@@ -1603,38 +1533,28 @@ def _round_legacy(data, ctx, cfg, old_secids=None):
         items = groups.get(period) or []
         if not items:
             continue
-        if period != "板块轮动":
-            keep, drop = [], []
-            for it in items:
-                tags = (it.get("reso") or {}).get("tags") or []
-                if any(str(t).startswith("资金流出") for t in tags):
-                    drop.append(it)
-                else:
-                    keep.append(it)
-            if drop:
-                flow_out.setdefault(period, drop)
-            items = keep
-            if not items:
-                continue
-        # 2026-09-18：每周期展示 3→5（与买入上限 5 对齐）
-        show = items[:5] if period != "板块轮动" else items[:5]
+        # 2026-11-19：只剩三周期，板块轮动分支已删
+        keep, drop = [], []
+        for it in items:
+            tags = (it.get("reso") or {}).get("tags") or []
+            if any(str(t).startswith("资金流出") for t in tags):
+                drop.append(it)
+            else:
+                keep.append(it)
+        if drop:
+            flow_out.setdefault(period, drop)
+        items = keep
+        if not items:
+            continue
+        show = items[:5]   # 每周期展示 5（与买入上限对齐）
         head = "🟢 %s" % period
-        if period == "板块轮动":
-            body = []
-            for it in show:
-                extra = " [催化]" if it.get("catalyst") else ""
-                body.append("  %s %s(%s) %s动%+.1f%%%s" % (
-                    it.get("name", ""), it.get("board", ""), it["secid"][2:],
-                    it.get("industry", ""), it.get("sector_mom") or 0, extra))
-            head = "🎡 %s" % period
-        else:
-            body = []
-            for it in show:
-                mark = "🆕" if it["secid"] not in old_secids else ""
-                body.append("  %s %s%s" % (
-                    mark, "⚡" if it.get("flash") else "", _fmt_cand(it)))
-            if len(items) > len(show):
-                body.append("  …另 %d 只" % (len(items) - len(show)))
+        body = []
+        for it in show:
+            mark = "🆕" if it["secid"] not in old_secids else ""
+            body.append("  %s %s%s" % (
+                mark, "⚡" if it.get("flash") else "", _fmt_cand(it)))
+        if len(items) > len(show):
+            body.append("  …另 %d 只" % (len(items) - len(show)))
         lines.append(head + ("(%d)" % len(items)) + "\n" + "\n".join(body))
     if flow_out:
         fo_total = sum(len(v) for v in flow_out.values())
@@ -5883,8 +5803,7 @@ def _acc_round_picks(log=print):
     for period, items in (data.get("groups") or {}).items():
         for it in items:
             _acc(period, it)
-    for it in data.get("prepared") or []:
-        _acc("预备队", it)
+    # 2026-11-19：预备队 rhythm 记录已删
     _save_rhythm(d)
 
 

@@ -31,7 +31,7 @@ def enabled():
 def _buy_sell_resonance(snaps):
     """末根买/卖共振数（raw 同日，与 _resonance_executor.candidates 同口径）。"""
     try:
-        from _watch_resonance_buy import _signal_points
+        from _resonance_signals import _signal_points
         sig = _signal_points(snaps[-80:])
         buy, sell = {}, {}
         for _name, (bs, ss) in sig.items():

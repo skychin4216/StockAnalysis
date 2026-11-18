@@ -128,8 +128,20 @@ def _match(gap, state):
 
 
 def decide(prev_close, open_, state="OSCILLATION", slot="", amplitude_ok=True,
-           ex_div=False, down_streak=0, up_streak=0, launch_score=1.0):
+           ex_div=False, down_streak=0, up_streak=0, launch_score=1.0,
+           snaps=None, resonance_min=3, resonance_win=3,
+           apply_resonance_gate=True, apply_ma20_gate=True,
+           bench_snaps=None, apply_bench_gate=True, bench_min_strong=2,
+    bench_code="sh000001"):
     """做T开盘决策。
+
+    新增参数（2026-11-15 强共振闸）：
+      snaps          个股日K窗口（无未来函数）。传入后施加「强共振闸」：
+                    做T 方向须与 买/卖共振 一致（近 resonance_win 日 ≥resonance_min
+                    个同向信号且无反向），否则降级为 HOLD —— 既降频又提正确率。
+                    不传（None）则保持原缺口+大盘口径，向后兼容。
+      resonance_min 强共振阈值（默认 3；想更严可传 4）。
+      resonance_win 共振统计窗口（默认 3 日）。
 
     参数：
       prev_close  昨收
@@ -209,6 +221,51 @@ def decide(prev_close, open_, state="OSCILLATION", slot="", amplitude_ok=True,
         out["note"] += "；⚠ 日内振幅不足以覆盖成本 %.2f%%，降级为观察" % COST_PCT
         out["confidence"] = round(conf * 0.5, 2)
         return out
+    # ── 强共振闸（2026-11-15）：做T 方向须与 买/卖共振 一致，否则降级观察 ──
+    if apply_resonance_gate and snaps is not None and r["action"] != HOLD:
+        try:
+            from _t_resonance import resonance_gate
+            g = resonance_gate(snaps, win=resonance_win, min_strong=resonance_min)
+            out["resonance"] = g
+            if r["action"] == T_BUY and not g["strong_buy"]:
+                out["action"] = HOLD
+                out["note"] += "；⚠ 非强共振买(近%d日买%d/卖%d,需≥%d且无反向)→观察" % (
+                    resonance_win, g["buy_count"], g["sell_count"], resonance_min)
+                out["confidence"] = round(conf * 0.5, 2)
+            elif r["action"] == RT_SELL and not g["strong_sell"]:
+                out["action"] = HOLD
+                out["note"] += "；⚠ 非强共振卖(近%d日卖%d/买%d,需≥%d且无反向)→观察" % (
+                    resonance_win, g["sell_count"], g["buy_count"], resonance_min)
+                out["confidence"] = round(conf * 0.5, 2)
+        except Exception:
+            out["resonance"] = None
+    # ── 大盘闸（2026-11-16 回测落地）：基准跌破 MA20 且无买点共振 → **不做T**，改持有/减仓 ──
+    #   依据 docs/量化统计与算法手册.md §65（smalltools/_resonance_hold_vs_t.py，83422 事件）：
+    #     基准站上 MA20：20 日纯持有 +3.10% → 做T后 +6.54%（净 +3.44pp）
+    #     基准跌破 MA20：20 日纯持有 +2.32% → 做T后 +2.09%（净 **−0.23pp**；共振≥3 时 −0.71pp）
+    #   → 弱势高抛后常回不来（期末 45% 仍持现金），做T 是负期望，只在强势做。
+    if apply_bench_gate and bench_snaps is not None and r["action"] != HOLD:
+        try:
+            from _bench_gate import state_of_snaps, text_of
+            bst = state_of_snaps(bench_snaps, bench_min_strong)
+            if bst is not None:
+                out["bench"] = bst
+                if not bst["above"] and bst["strength"] < bench_min_strong:
+                    out["action"] = HOLD
+                    out["note"] += "；⚠ 大盘%s → 弱势不做T（回测20日做T净贡献−0.23pp）" % (
+                        text_of("", bench_code, bst, bench_min_strong).split(" → ")[0])
+                    out["confidence"] = round(conf * 0.5, 2)
+        except Exception:
+            pass
+    # ── 个股趋势闸（2026-11-15）：做T 低吸腿 require 个股 MA20 不下行，避免接飞刀 ──
+    if apply_ma20_gate and snaps is not None and r["action"] == T_BUY:
+        try:
+            if not _ma20_not_down(snaps):
+                out["action"] = HOLD
+                out["note"] += "；⚠ 个股MA20下行(趋势向下)，低吸腿暂缓"
+                out["confidence"] = round(conf * 0.5, 2)
+        except Exception:
+            pass
     if r["action"] == T_BUY:
         out["buy_zone"] = round(open_ * (1 - lo_sh * 0.5 / 100), 3)
         out["sell_zone"] = round(open_ * (1 + up_sh * 0.5 / 100), 3)
@@ -232,6 +289,37 @@ def _shadow_est(g):
         if lo <= g < hi:
             return lsh, ush
     return 0.9, 1.0
+
+
+def _ma20_not_down(snaps):
+    """个股 MA20 不下行：当前 MA20 >= 约 5 根前的 MA20（抗噪声）。
+
+    snaps：日K列表（元素为 dict，含 close/date）。数据不足/异常 → 返回 True（保守放行，不阻挡）。
+    用于 decide() 的低吸腿硬闸：个股处于下行通道时不做正T低吸，避免接飞刀。
+    """
+    closes = []
+    for s in snaps:
+        if not isinstance(s, dict):
+            return True
+        try:
+            c = float(s.get("close"))
+        except (TypeError, ValueError):
+            return True
+        if c <= 0:
+            return True
+        closes.append(c)
+    if len(closes) < 25:
+        return True
+    # snaps 多为降序（最新在前），反转成升序再算 MA
+    d0 = snaps[0].get("date")
+    d1 = snaps[-1].get("date")
+    if d0 and d1 and d0 > d1:
+        closes = list(reversed(closes))
+    if len(closes) < 25:
+        return True
+    ma20_now = sum(closes[-20:]) / 20.0
+    ma20_prev = sum(closes[-25:-5]) / 20.0
+    return ma20_now >= ma20_prev
 
 
 def selftest():

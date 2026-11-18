@@ -180,6 +180,58 @@ def _mark_pushed(state_dict, key):
     state_dict[key] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
+# ── 推送时间窗（2026-11-15 用户口径）──────────────────────────────────
+# 持仓/板块监控：每天仅「早盘 09:30 前」「午盘 13:00 前」各推一次；13:00 后当天不再推。
+# 与原来的「每 1h 循环 + 24h/4h 去重」叠加：窗口内只放行 1 次，信号被节流时保留下个窗口再发。
+PUSH_WINDOW_FILE = os.path.join(HERE, "_records", "_holdings_flow_pushwin.json")
+
+
+def _window_key(now=None):
+    """当前推送窗口键：'YYYY-MM-DD:am'（<09:30）/ 'YYYY-MM-DD:pm'（09:30~13:00）；
+    13:00 之后或周末返回 None（不放行）。"""
+    now = now or datetime.datetime.now()
+    if now.weekday() >= 5:      # 周六/日
+        return None
+    hm = now.hour * 60 + now.minute
+    if hm < 9 * 60 + 30:
+        win = "am"
+    elif hm < 13 * 60:
+        win = "pm"
+    else:
+        return None             # 13:00 之后当天不再推
+    return now.strftime("%Y-%m-%d") + ":" + win
+
+
+def _window_push_ok(now=None):
+    """本窗口是否还没推过（True=可推）。只读判定，真正推成功后调 _mark_window_pushed。"""
+    key = _window_key(now)
+    if not key:
+        return False
+    try:
+        if os.path.isfile(PUSH_WINDOW_FILE):
+            with open(PUSH_WINDOW_FILE, encoding="utf-8") as f:
+                d = json.load(f) or {}
+            if d.get("last_key") == key:
+                return False
+    except Exception:
+        return True             # 状态读取异常时宁可放行，避免彻底静默
+    return True
+
+
+def _mark_window_pushed(now=None):
+    """推送成功后记录本窗口已推（避免同窗口重复推）。"""
+    key = _window_key(now)
+    if not key:
+        return
+    try:
+        os.makedirs(os.path.dirname(PUSH_WINDOW_FILE), exist_ok=True)
+        with open(PUSH_WINDOW_FILE, "w", encoding="utf-8") as f:
+            json.dump({"last_key": key,
+                       "at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")}, f)
+    except Exception:
+        pass
+
+
 # ── 持仓维度：实时行情（PB/PE） ──────────────────────────────────────
 def _tencent_one(code6):
     """拉 1 只票的腾讯实时字段。返回 {price, pct, pe_rate, pb_rate} 或 {}。
@@ -1138,17 +1190,27 @@ def run_once(force_push=False, dry=False):
     push_s = s_msgs if trading else []  # 板块 only push if trading
     push_msgs = push_h + push_s
 
+    pushed = False
     if push_msgs:
         now = datetime.datetime.now().strftime("%m-%d %H:%M")
         title = "持仓/板块监控 %s（%d 条）" % (now, len(push_msgs))
-        body = "\n".join(push_msgs)
-        print("\n[推送预览] %s\n%s" % (title, body))
         if dry:
-            print("  [dry] 跳过推送")
+            print("\n[推送预览] %s\n%s" % (title, "\n".join(push_msgs)))
+            print("  [dry] 跳过推送（不消耗推送窗口）")
+        elif not _window_push_ok():
+            # 2026-11-15 用户口径：持仓/板块监控仅「早盘 09:30 前」「午盘 13:00 前」各推一次，
+            # 13:00 后当天不再推；被节流时信号不标记已推，保留下个窗口再发。
+            print("[节流] 持仓/板块监控仅限 09:30 前 / 13:00 前各一次；当前跳过（%d 条信号保留至下个窗口）"
+                  % len(push_msgs))
         else:
+            body = "\n".join(push_msgs)
+            print("\n[推送预览] %s\n%s" % (title, body))
             cfg = push_channel.load_notify_cfg()
             sent = push_channel.push(title, body, cfg, kind="notice")
             print("  推送结果:", "成功" if sent else "失败")
+            if sent:
+                _mark_window_pushed()
+            pushed = bool(sent)
     else:
         # 静默也要写明非交易时段板块没推，避免误判守护异常
         if s_msgs and not trading:
@@ -1158,10 +1220,12 @@ def run_once(force_push=False, dry=False):
                 len(holdings), len(flow)))
 
     # ── 写状态（去重）+ 写 last_report（环比基线） ─────────────────
-    for k in h_marks:
-        _mark_pushed(state["holdings"], k)
-    for k in s_marks:
-        _mark_pushed(state["sectors"], k)
+    # 仅在真正推送后标记已推；被时间闸/失败跳过的信号保留，下个窗口再推。
+    if pushed:
+        for k in h_marks:
+            _mark_pushed(state["holdings"], k)
+        for k in s_marks:
+            _mark_pushed(state["sectors"], k)
     _write_state(state)
     try:
         with open(LAST_REPORT, "w", encoding="utf-8") as f:

@@ -48,6 +48,32 @@ import usecase_pipeline as up  # noqa: E402
 from _maintain_caliber import caliber_check, fetch_m5, _shift, DUAL_TIERS  # noqa: E402
 from _pick_eval import PICK_FEE_RATE  # noqa: E402
 
+# ── 选股侧背离/共振加分开关（2026-11-15 回测用）──
+# 默认 False = 保基线（analyze_snaps 路径不含背离/共振）；--div 开启后镜像
+# dag_selection.select() 的打分（背离±3/维×regime系数 + 强共振≥3 +6分），用于看选股侧前后对比。
+try:
+    from _divergence import divergence_3d, divergence_score, divergence_regime_coef
+    _HAS_DIV = True
+except Exception:  # noqa: BLE001
+    _HAS_DIV = False
+try:
+    from _resonance_engine_bt import signal_points
+    _HAS_RES = True
+except Exception:  # noqa: BLE001
+    _HAS_RES = False
+DIV_BONUS = False
+
+
+def _trend_to_regime(trend):
+    """大盘趋势 → 背离 regime 档位（与 dag_selection 同口径）。"""
+    t = (trend or "").upper()
+    if t in ("DOWN", "CRASH", "BEARISH"):
+        return "跌透"
+    if t in ("UP", "BULLISH"):
+        return "强势"
+    return "中线"
+
+
 # 三口径 AI精选 的 take（与 APK AIPredictNode 默认一致）
 AI_TAKE = 5
 
@@ -256,6 +282,30 @@ def collect_four(cache, all_dates, date_to_idx, period, asof, idx_snaps, state,
         # 基线分 = 通过检查占比（0~1），让 det 排序有据可依（task4③ 反向优化）
         base = r.get("passCount", 0) / max(1, r.get("totalChecks", 1))
         score = base
+        # ── 背离 + 强共振 加分（--div 开关；镜像 dag_selection.select，分制按 /100 归一到 0~1 口径）──
+        if DIV_BONUS and len(sub) >= 40:
+            try:
+                if _HAS_DIV:
+                    divs = divergence_3d(sub)
+                    dpts, _ = divergence_score(divs)
+                    if dpts:
+                        coef = divergence_regime_coef(divs, _trend_to_regime(state))
+                        score += (dpts * coef) / 100.0
+                if _HAS_RES and len(sub) >= 35:
+                    _hi = [x.get("high") for x in sub]; _lo = [x.get("low") for x in sub]
+                    _cl = [x.get("close") for x in sub]; _vo = [x.get("volume") or 0 for x in sub]
+                    if all(c is not None and c > 0 for c in _cl):
+                        buys, _ = signal_points(_hi, _lo, _cl, _vo)
+                        cnt = {}
+                        for k, pts in buys.items():
+                            for idx in pts:
+                                for d in range(max(0, idx - 2), min(len(sub), idx + 3)):
+                                    cnt.setdefault(d, set()).add(k)
+                        best = max((len(s) for s in cnt.values()), default=0)
+                        if best >= 3:
+                            score += 0.06
+            except Exception:  # noqa: BLE001
+                pass
         if period == "" and bad is not None:
             if _norm(code) in bad:
                 continue  # 已知失败硬拒(task2)
@@ -729,6 +779,8 @@ def main():
     ap.add_argument("--ambush-mode", default="prod", choices=("prod", "native"),
                     help="埋伏扫描器：prod=生产函数 / native=实用化(板块轮动/均值回归,参考网上算法)")
     ap.add_argument("--per-signal", action="store_true", help="逐笔落盘(每只票每笔信号盈亏)")
+    ap.add_argument("--div", action="store_true",
+                    help="选股侧接入背离/共振加分（镜像 dag_selection.select），用于看选股侧前后对比")
     ap.add_argument("--caliber", action="store_true",
                     help="短线改用『维持口径』判定成功：T+1~T+N 内 ≥1.02@10min 或 "
                          "≥1.01@30min 可兑现空间命中即记成功（胜率=空间命中率，与卖出时机无关）")
@@ -747,6 +799,9 @@ def main():
     LLM_MODE = args.use_llm
     if args.use_llm == "on":
         os.environ["BT_LLM"] = "1"
+
+    global DIV_BONUS
+    DIV_BONUS = bool(args.div)
 
     types = ALL_TYPES
     if args.types:

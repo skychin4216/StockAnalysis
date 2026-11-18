@@ -33,6 +33,33 @@ from backtest_guangmo import analyze_snaps, get_index_dir, compute_hotness, ensu
 from _full_cycle_backtest import INDEXES, load_cache       # noqa: E402
 import _dag_node_params as D                               # noqa: E402
 
+try:
+    from _resonance_engine_bt import signal_points  # 7 指标买卖点（与 APK TechSignalEngine 同口径）
+    _HAS_RESONANCE = True
+except Exception:
+    _HAS_RESONANCE = False
+
+try:
+    from _divergence import divergence_3d, divergence_score, divergence_regime_coef
+    _HAS_DIVERGENCE = True
+except Exception:
+    _HAS_DIVERGENCE = False
+
+# ⚠ 口径（2026-11-15）：背离/共振只当「闸/过滤」用，不进选股正式加分。下方 RESONANCE/DIVERGENCE
+# 加分仅用于回测对比（--div / _bt_2020），生产选股默认不调用；勿把这里当正式打分口径。
+RESONANCE_BONUS_PTS = 6.0   # ≥3 信号同向(±2日)强共振加分；弱共振(2信号)不加分（回测对比用，非生产）
+DIVERGENCE_BONUS_PTS = 3.0  # 单维度底背离加分（顶背离为负，见 _divergence.BOTTOM_PTS/TOP_PTS）（回测对比用）
+
+
+def _trend_to_regime(trend):
+    """市场趋势 → 背离 regime 闸用的中文档位：跌透/中线/强势。"""
+    t = (trend or "").upper()
+    if t in ("DOWN", "CRASH", "BEARISH"):
+        return "跌透"
+    if t in ("UP", "BULLISH"):
+        return "强势"
+    return "中线"
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PARAMS_JSON = os.path.normpath(os.path.join(
     ROOT, "app", "src", "main", "assets", "backtest_params.json"))
@@ -116,6 +143,29 @@ def bounce_bonus(cache, asof):
     return all(s["low"] >= prev_low for s in snaps[-3:])
 
 
+def resonance_bonus(sub):
+    """共振加分（2026-11-15）：复刻 APK 多指标共振口径——≥3 个指标在 ±2 日内同向给买点 = 强共振。
+    返回 (是否强共振≥3, 最大同向信号数)。信号口径见 _resonance_engine_bt.signal_points / TechSignalEngine。"""
+    if not _HAS_RESONANCE or len(sub) < 35:
+        return False, 0
+    try:
+        high = [x.get("high") for x in sub]; low = [x.get("low") for x in sub]
+        close = [x.get("close") for x in sub]
+        vol = [x.get("volume") or 0 for x in sub]
+        if any(c is None or c <= 0 for c in close):
+            return False, 0
+        buys, _ = signal_points(high, low, close, vol)
+        cnt = {}
+        for k, pts in buys.items():
+            for idx in pts:
+                for d in range(max(0, idx - 2), min(len(sub), idx + 3)):
+                    cnt.setdefault(d, set()).add(k)
+        best = max((len(s) for s in cnt.values()), default=0)
+        return (best >= 3), best
+    except Exception:
+        return False, 0
+
+
 def select(period, cache, asof, engine, top=10, gated_feed=None):
     """
     DAG 选股核心链执行。
@@ -166,6 +216,18 @@ def select(period, cache, asof, engine, top=10, gated_feed=None):
         score = 100.0 - r["convergenceDegree"]
         if bonus:
             score += bonus_pts
+        res_ok, res_best = resonance_bonus(sub)
+        if res_ok:
+            score += RESONANCE_BONUS_PTS
+        # ── 三维背离加分 + regime 闸（2026-11-15）──
+        ddetail = {}
+        if _HAS_DIVERGENCE and len(sub) >= 40:
+            divs = divergence_3d(sub)
+            dpts, ddetail = divergence_score(divs)
+            if dpts:
+                coef = divergence_regime_coef(divs, _trend_to_regime(trend))
+                score += dpts * coef
+                ddetail = {"kinds": ddetail, "coef": round(coef, 2)}
         hits.append({
             "code": code,
             "name": e.get("name", ""),
@@ -178,6 +240,8 @@ def select(period, cache, asof, engine, top=10, gated_feed=None):
             "volumeRatio": round(r["volumeRatio"], 2),
             "score": round(score, 1),
             "bounceBonus": bonus,
+            "resonance": res_best,   # ≥3 强共振信号数（0=无/弱共振）
+            "divergence": ddetail,   # {kinds:{dim:top/bottom}, coef}；空={} 表示无背离
             "regime": r["regime"],
         })
     hits.sort(key=lambda h: (-h["score"], h["convergenceDegree"]))

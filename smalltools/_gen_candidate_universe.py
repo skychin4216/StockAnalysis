@@ -51,11 +51,53 @@ def main():
         if lst:
             etf_top10[k] = lst
 
+    # 4) 关注池 + 实仓（2026-11-16 用户口径：伊利这类「池外必需票」不能因为
+    #    市值>中市值上限、又不是ETF前五就被备选池漏掉 → 强制并入）
+    def _codes_from(path, key):
+        try:
+            d = json.load(open(os.path.join(ROOT, 'data', path), encoding='utf-8'))
+        except Exception:
+            return []
+        rows = d.get(key) if isinstance(d, dict) else d
+        out_c = []
+        for x in (rows or []):
+            c = (x.get('code') or x.get('stock_code')) if isinstance(x, dict) else x
+            if c:
+                out_c.append(str(c))
+        return out_c
+
+    watch = _codes_from('_watch_pool.json', 'items')
+    holding = _codes_from('_holdings.json', 'holdings')
+
+    def _norm(c):
+        c = str(c or '').strip().lower()
+        if c[:2] in ('sh', 'sz') and len(c) == 8:
+            return c
+        if len(c) == 6 and c.isdigit():
+            return ('sh' if c[0] == '6' else 'sz') + c
+        return ''
+
+    def _is_stock(c):
+        b = c[2:]
+        if b[:2] in ('15', '16', '51', '56', '58'):
+            return False          # ETF
+        if c.startswith('sh000') or c.startswith('sz399'):
+            return False          # 指数
+        return b[0] in ('6', '0', '3') and len(b) == 6
+
+    watch = [x for x in (_norm(c) for c in watch) if x and _is_stock(x)]
+    holding = [x for x in (_norm(c) for c in holding) if x and _is_stock(x)]
+    for c in list(reversed(watch + holding)):
+        if c not in midcap and c not in lead_set:
+            midcap.insert(0, c)   # 放最前，APK 截断 midcap 时也一定保留
+
     out = {
         'updated': date.today().isoformat(),
         'leaders': leaders,
         'midcap': midcap,
         'etf_top10': etf_top10,
+        'watch': watch,
+        'holdings': holding,
     }
     dst = os.path.join(ROOT, 'data', 'candidate_universe.json')
     json.dump(out, open(dst, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

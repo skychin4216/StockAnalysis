@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.join(ROOT, "smalltools"))
 
 from _kline_store import load_store                 # noqa: E402
 from _t_resonance import WIN, MIN_STRONG              # noqa: E402
-from _watch_resonance_buy import _signal_points      # noqa: E402
+from _resonance_signals import _signal_points      # noqa: E402
 import _trend_gate                                    # noqa: E402  2026-11-17 趋势必要条件闸
 import _resonance_trade as _rt                        # noqa: E402  2026-11-18 共振买入有效性过滤
 from collections import defaultdict                  # noqa: E402

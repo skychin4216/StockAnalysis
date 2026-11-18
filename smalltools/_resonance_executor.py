@@ -30,7 +30,7 @@ sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 
 from _kline_store import load_store                       # noqa: E402
-from _watch_resonance_buy import _signal_points           # noqa: E402
+from _resonance_signals import _signal_points           # noqa: E402
 from _resonance_trade import eval_effectiveness           # noqa: E402
 from _resonance_order import dynamic_order                # noqa: E402
 from _resonance_range import predict_resonance_range      # noqa: E402  多档挂单价
