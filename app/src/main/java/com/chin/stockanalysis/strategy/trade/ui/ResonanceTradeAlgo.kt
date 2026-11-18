@@ -16,15 +16,19 @@ object ResonanceTradeAlgo {
 
     data class Entry(val ok: Boolean, val price: Double, val reason: String)
     data class Exit(val price: Double, val reason: String, val exitIdx: Int)
-    data class BuyRange(val low: Double, val high: Double, val tiers: List<Double>, val note: String)
+    data class BuyRange(val low: Double, val high: Double, val tiers: List<Double>, val note: String,
+                        val enough: Boolean = true)
     data class OrderPlan(val action: String, val price: Double, val trend: String, val reason: String)
 
-    /** 2026-11-18 动态挂单（镜像 PC _resonance_order.dynamic_order）：
-     *  实时价≤下沿→BUY_NOW；趋势向下→ORDER_LOW(等尾盘更低)；趋势向上→ORDER_MID(怕踏空)。 */
-    fun dynamicOrder(bars: List<TechBar>, strength: Int, livePrice: Double): OrderPlan {
-        val r = buyRange(bars, bars.size - 1, strength)
-        if (r.high <= 0) return OrderPlan("SKIP", 0.0, "未知", r.note)
-        val cl = bars.map { it.close.toDouble() }
+    /** 2026-11-18 动态挂单（镜像 PC _resonance_order.dynamic_order，2026-11-18 审查补 ORDER_TAIL）：
+     *  BUY_NOW / ORDER_LOW / ORDER_MID / ORDER_TAIL(尾盘≥14:30抢成交) 四分支。 */
+    fun dynamicOrder(bars: List<TechBar>, strength: Int, livePrice: Double,
+                     idx: Int = bars.size - 1, nowHm: Pair<Int, Int>? = null,
+                     tailBias: Double? = null): OrderPlan {
+        val at = idx.coerceIn(0, bars.size - 1)
+        val r = buyRange(bars, at, strength)
+        if (r.high <= 0 || !r.enough) return OrderPlan("SKIP", 0.0, "未知", r.note)
+        val cl = bars.take(at + 1).map { it.close.toDouble() }
         val ma10 = if (cl.size >= 10) cl.takeLast(10).average() else 0.0
         val ma10p = if (cl.size >= 13) cl.subList(cl.size - 13, cl.size - 3).average() else ma10
         val trend = if (ma10 < ma10p * 0.999 || cl.last() < ma10 * 0.995) "向下"
@@ -35,6 +39,18 @@ object ResonanceTradeAlgo {
         if (trend == "向下")
             return OrderPlan("ORDER_LOW", r.tiers[0], trend,
                 "趋势向下：挂低吸档${"%.2f".format(r.tiers[0])}，等更低/尾盘")
+        // Kotlin Pair 无 CompareTo，用分钟数比较（与 PC 的 now_hm tuple 比较等价）
+        val nowMin = nowHm?.let { it.first * 60 + it.second } ?: -1
+        val tailMin = 14 * 60 + 30
+        // 趋势向上 + 该票低点偏尾盘 + 未到14:30 → 低吸档等尾盘（与 PC 一致）
+        if (trend == "向上" && (tailBias ?: 0.0) >= 0.6 &&
+            (nowHm == null || nowMin < tailMin))
+            return OrderPlan("ORDER_LOW", r.tiers[0], trend,
+                "趋势向上但低点偏尾盘${"%.0f".format((tailBias ?: 0.0) * 100)}%：挂低吸档等尾盘")
+        // 尾盘≥14:30 仍未成交 → 上调最高档抢成交（与 PC ORDER_TAIL 一致）
+        if (nowMin >= tailMin)
+            return OrderPlan("ORDER_TAIL", r.tiers[2], trend,
+                "尾盘≥14:30：上调最高档${"%.2f".format(r.tiers[2])}抢成交")
         return OrderPlan("ORDER_MID", r.tiers[1], trend,
             "趋势$trend：挂中档${"%.2f".format(r.tiers[1])}，怕踏空")
     }
@@ -55,12 +71,18 @@ object ResonanceTradeAlgo {
             val pc = cl[k - 1]
             if (pc > 0 && hi > lo) {
                 amps.add((hi - lo) / pc * 100)
-                ups.add(((hi - op) / (hi - lo)).coerceIn(0.15, 0.85))
+                ups.add((hi - op) / (hi - lo))   // 2026-11-18：先不 clamp，取中位后再 clamp（与 PC 一致）
             }
         }
-        if (amps.isEmpty()) return BuyRange(0.0, 0.0, emptyList(), "振幅数据不足")
-        val sortedA = amps.sorted(); val amp = sortedA[sortedA.size / 2]
-        val up = ups.sorted()[ups.size / 2]
+        if (amps.isEmpty()) return BuyRange(0.0, 0.0, emptyList(), "振幅数据不足", false)
+        // 2026-11-18 审查修：Python 偶数样本取两中位平均，Kotlin 旧版取上中位数——必现差异。
+        fun median(xs: List<Double>): Double {
+            val s = xs.sorted(); val m = s.size / 2
+            return if (s.size % 2 == 1) s[m] else (s[m - 1] + s[m]) / 2.0
+        }
+        val amp = median(amps)
+        val up = median(ups).coerceIn(0.15, 0.85)
+        if (amp < 2.5) return BuyRange(0.0, 0.0, emptyList(), "振幅${"%.2f".format(amp)}%<2.5%·空间不足", false)
         val base = cl.last()
         val predLow = base * (1 - amp * (1 - up) / 100)
         val predHigh = base * (1 + amp * up / 100)

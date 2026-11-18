@@ -359,12 +359,16 @@ object TechChartKit {
             val rows = mutableListOf<String>()
             for (b in buys) {
                 if ((resBuyMap[b] ?: 0) < minStrongTrade) continue   // 与回测 min_strong 对齐
-                val e = ResonanceTradeAlgo.planEntry(bars, b, code)
+                // 2026-11-18 审查修：传 outcome —— 否则 bestBuyPrice 的 BOLL/WR/MA 因子全退化为兜底价
+                val e = ResonanceTradeAlgo.planEntry(bars, b, code, outcome = outcome)
                 if (!e.ok) { skipLimit++; continue }
                 val buyPx = e.price
-                val sellIdx = allSell.firstOrNull { it >= b && it <= b + maxHoldTrade }
+                // 2026-11-18 审查修：统一 s>b（与 ResonanceTradeAlgo.effectiveness / PC eval_effectiveness 一致）
+                val sellIdx = allSell.firstOrNull { it > b && it <= b + maxHoldTrade }
                 if (sellIdx != null) {
-                    val ex = ResonanceTradeAlgo.planExit(bars, sellIdx, code, trailing = true)
+                    // 2026-11-18 审查修：与 effectiveness/有效性过滤口径一致（trailing=false），
+                    // 避免"卡片显示盈利但埋伏因有效性判定排除"的自相矛盾。
+                    val ex = ResonanceTradeAlgo.planExit(bars, sellIdx, code, trailing = false)
                     if (ex == null) continue
                     val r = (ex.price - buyPx) / buyPx * 100
                     if (r > 0) win++
@@ -373,7 +377,9 @@ object TechChartKit {
                         bars[b].date.takeLast(5), bars[minOf(ex.exitIdx, n - 1)].date.takeLast(5),
                         buyPx, ex.price, r))
                 } else {
-                    val r = (bars[n - 1].close.toDouble() - buyPx) / buyPx * 100
+                    // 未触发卖共振：按到期日估值（与 effectiveness 一致），不用最新一根
+                    val endIdx = minOf(b + maxHoldTrade, n - 1)
+                    val r = (bars[endIdx].close.toDouble() - buyPx) / buyPx * 100
                     openSum += r; openCnt++
                 }
             }
@@ -458,7 +464,9 @@ object TechChartKit {
                         setLineSpacing(dp(ctx, 2).toFloat(), 1f)
                     })
                     // 2026-11-18：动态挂单建议——趋势向下挂低吸档等尾盘，趋势向上挂中档怕踏空
-                    val op = ResonanceTradeAlgo.dynamicOrder(bars, resBuyMap[lastBuy] ?: 3, 0.0)
+                    // 2026-11-18 审查修：挂单策略与低吸区间必须同一信号日（此前 dynamicOrder 内部写死
+                    // bars.size-1，导致"区间是信号日、策略是今天"根基不同，价格对不上）。
+                    val op = ResonanceTradeAlgo.dynamicOrder(bars, resBuyMap[lastBuy] ?: 3, 0.0, idx = lastBuy)
                     if (op.price > 0) {
                         c.addView(TextView(ctx).apply {
                             text = "📌 挂单策略（${op.action}）：${op.reason}"
@@ -586,7 +594,11 @@ object TechChartKit {
                 val hi = Math.min(hd, med * 1.1); val lo = Math.max(ld, med * 0.9)
                 listOf(med, Math.max(med, hi), Math.min(med, lo), med)
             } else listOf(od, hd, ld, cd)
-            es.add(CandleEntry(i.toFloat(), h.toFloat(), l.toFloat(), o.toFloat(), c.toFloat()))
+            // 2026-11-18 审查修 M2：离群柱显示被压平，但柱顶/底价标注要用真实 high/low。
+            // 把真实价存进 Entry.data（Pair<Float,Float>），SafeCombinedChart 绘制时优先读它。
+            es.add(CandleEntry(i.toFloat(), h.toFloat(), l.toFloat(), o.toFloat(), c.toFloat()).apply {
+                data = Pair(hd.toFloat(), ld.toFloat())
+            })
         }
         val ds = CandleDataSet(es, "K线").apply {
             shadowColor = Color.parseColor("#999999"); shadowWidth = 1f
@@ -617,7 +629,10 @@ object TechChartKit {
                         // 图标画在 K线外避免遮挡；Entry.data 存真实成交价位供标签显示
                         val y = if (isBuy) bars[i].low * 0.972 else bars[i].high * 1.028
                         val actual = if (isBuy) bars[i].low else bars[i].high
-                        Entry(i.toFloat(), y.toFloat()).apply { this.data = actual.toFloat() }.let { re.add(it) }
+                        // 2026-11-18 审查修 M4：data 直接存共振标签，Marker 不再依赖脆弱的 dataSetIndex
+                        Entry(i.toFloat(), y.toFloat()).apply {
+                            this.data = "${level}共振${if (isBuy) "买" else "卖"}·真实价${"%.2f".format(actual)}"
+                        }.let { re.add(it) }
                     }
                 }
                 if (re.isEmpty()) return
@@ -696,12 +711,10 @@ object TechChartKit {
                 if (idx in bars.indices) {
                     val b = bars[idx]
                     val chg = if (b.open > 0) " %+.2f%%".format((b.close - b.open) / b.open * 100) else ""
-                    val res = if (e !is com.github.mikephil.charting.data.CandleEntry) {
-                        val dsLabel = if (highlight != null)
-                            (chart.data as? com.github.mikephil.charting.data.CombinedData)
-                                ?.lineData?.getDataSetByIndex(highlight.dataSetIndex)?.label else null
-                        "\n共振圈·${dsLabel ?: "信号"}"
-                    } else ""
+                    // 2026-11-18 审查修 M4：直接读 Entry.data（构造时写入标签+真实价），
+                    // 不再依赖 highlight.dataSetIndex（CombinedChart 内语义不稳定，会取错相邻 DataSet）。
+                    val res = if (e !is com.github.mikephil.charting.data.CandleEntry)
+                        "\n${e?.data as? String ?: "共振信号"}" else ""
                     tv.text = ("${b.date.takeLast(5)}$chg\n开%.2f 高%.2f\n低%.2f 收%.2f" +
                         res).format(b.open, b.high, b.low, b.close)
                 }
@@ -773,8 +786,14 @@ object TechChartKit {
             }
             styleX(chart, bars)
             applyAxis(chart.axisLeft, refs, plot.inverted)
+            // 2026-11-18 修「BOLL线只显示到10.22」：显式锁定全量 Y 范围（含买卖箭头padding），
+            // 不让 MPAndroidChart autoscale 与 applyMinYSpan 的可见区间算法互相覆盖导致后半段被裁。
+            if (!plot.inverted && yMin.isFinite() && yMax.isFinite() && yMin < yMax) {
+                chart.axisLeft.axisMinimum = (yMin - pad * 1.5).toFloat()
+                chart.axisLeft.axisMaximum = (yMax + pad * 1.5).toFloat()
+            }
             chart.axisRight.isEnabled = false
-            attachZoomReveal(chart, buyDs, sellDs, n, bars, h)
+            attachZoomReveal(chart, buyDs, sellDs, n, bars, h, fixYAxis = true)
             chart.post { chart.invalidate() }
             return chart
         } else {
@@ -794,7 +813,7 @@ object TechChartKit {
             styleX(chart, bars)
             applyAxis(chart.axisLeft, refs, plot.inverted)
             chart.axisRight.isEnabled = false
-            attachZoomReveal(chart, buyDs, sellDs, n, bars, h)
+            attachZoomReveal(chart, buyDs, sellDs, n, bars, h, fixYAxis = true)
             chart.post { chart.invalidate() }
             return chart
         }
@@ -948,7 +967,7 @@ object TechChartKit {
      */
     internal fun attachZoomReveal(
         chart: BarLineChartBase<*>, buyDs: LineDataSet?, sellDs: LineDataSet?, total: Int = 0,
-        bars: List<TechBar> = emptyList(), baseH: Int = 0
+        bars: List<TechBar> = emptyList(), baseH: Int = 0, fixYAxis: Boolean = false
     ) {
         val threshold = maxOf(ZOOM_REVEAL_SPAN, total * 0.35f)
         val dates = bars.map { it.date }
@@ -995,7 +1014,7 @@ object TechChartKit {
                                 ds.setDrawValues(wantZoom)
                             }
                         }
-                        applyMinYSpan(chart, span)
+                        if (!fixYAxis) applyMinYSpan(chart, span)   // 副图固定全量Y，不随可见区间裁切
                         keepBarPixelWidth(chart, span, total)
                     }
                     chart.invalidate()
@@ -1031,9 +1050,12 @@ object TechChartKit {
             for (k in 0 until d.dataSetCount) {
                 val ds = d.getDataSetByIndex(k) ?: continue
                 if (!ds.isVisible || ds.entryCount == 0) continue
-                for (j in fromIdx..toIdx) {
-                    if (j < 0 || j >= ds.entryCount) continue
-                    val y = ds.getEntryForIndex(j)?.y?.toDouble() ?: continue
+                // 2026-11-18 审查修 H2：共振圈是稀疏 DataSet（x=5/20/33），不能用 j 当
+                // getEntryForIndex 的下标——必须遍历 Entry 并检查 e.x 落在可见区间。
+                for (j in 0 until ds.entryCount) {
+                    val e = ds.getEntryForIndex(j) ?: continue
+                    if (e.x < fromIdx || e.x > toIdx) continue
+                    val y = e.y.toDouble()
                     if (!y.isFinite()) continue
                     if (y < mn) mn = y
                     if (y > mx) mx = y

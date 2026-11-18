@@ -460,7 +460,13 @@ object ResonanceAmbushKit {
                     },
                     onAdd = { hit ->
                         addToWatchlist(ctx, fragment, hit, afterAdded = {
-                            if (showing) { ov.removeAllViews(); doScan() }
+                            // 2026-11-18 审查修 H1：旧实现只 removeAllViews 不清 overlay，
+                            // doScan() 又 addView 一个新覆盖层 → 双层叠加空白。必须先从父容器移除旧层。
+                            if (showing) {
+                                (ov.parent as? ViewGroup)?.removeView(ov)
+                                overlay = null
+                                doScan()
+                            }
                         })
                     }
                 )

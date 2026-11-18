@@ -110,7 +110,8 @@ def plan_entry(snaps, buy_idx, code="", mode="close", live_price=0.0,
     # close 模式
     if buy_idx + 1 >= n:
         return False, 0.0, "信号在最后一根/无次日"
-    open_next = float(snaps[buy_idx + 1].get("open") or 0)
+    # 2026-11-18 审查修：与 APK barsOf 对齐——open==0 用 close 兜底（停牌/补数缺失日）
+    open_next = float(snaps[buy_idx + 1].get("open") or snaps[buy_idx + 1].get("close") or 0)
     if close_d <= 0 or open_next <= 0:
         return False, 0.0, "价格数据缺失"
     if open_next >= close_d * (1 + limit):

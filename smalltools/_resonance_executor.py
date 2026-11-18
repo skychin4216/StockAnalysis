@@ -101,7 +101,10 @@ def build_ladder(price, buy_range, total=None, max_ladder=None):
     per = total / n_ladder
     out = []
     for i, px in enumerate(use_tiers):
-        qty = max(100, int(per / px / 100) * 100)
+        # 2026-11-18：去掉 max(100) —— 资金不足100股时该档直接丢弃，不能强行买一手超预算。
+        qty = int(per / px / 100) * 100
+        if qty <= 0:
+            continue
         out.append({"tier": i + 1, "price": round(px, 3),
                     "qty": qty, "amount": round(qty * px, 2)})
     return out
@@ -116,7 +119,9 @@ def _already_bought(code, today):
         with open(ORDER_LOG, "r", encoding="utf-8") as f:
             for line in f:
                 r = json.loads(line)
-                if r.get("code") == code and r.get("date") == today and r.get("side") == "buy":
+                # 2026-11-18：只有成功报单(FILLED)才阻止当日重复买；被拒单不该让"今日已买"误判。
+                if (r.get("code") == code and r.get("date") == today and r.get("side") == "buy"
+                        and r.get("status", "FILLED") == "FILLED"):
                     return True
     except Exception:  # noqa: BLE001
         pass
@@ -170,7 +175,8 @@ def candidates(store, max_items=5, min_strong=None):
         avg, wr, n, valid = eval_effectiveness(win, min_strong=min_strong, max_hold=10, code=code)
         wave_mode = False
         if n >= 2 and not valid:
-            if order.get("trend") == "向下" and buy[last] >= min_strong:
+            # 2026-11-18：wave_allow GUI 开关必须生效（之前无条件放行，取消勾选仍买下跌票）。
+            if bool(c["wave_allow"]) and order.get("trend") == "向下" and buy[last] >= min_strong:
                 cur = float(win[-1]["close"])
                 if cur > 0 and order["price"] <= cur * 0.985:
                     wave_mode = True   # 波段例外：深折价低吸可做
@@ -255,31 +261,43 @@ def place_buys(cands, mode=None, log=None):
         gateway, real, ("（闸未开：%s）" % why) if (mode == MODE_API_LIVE and not ok_live) else ""))
     today = _today()
     built = []
+    # 2026-11-18 安全：全局预算池（不因 max_stocks>1 放大 N 倍），逐票逐档按剩余额度裁剪。
+    remaining = available_capital()
+    budget0 = remaining
     for c in cands[:int(cfg()["max_stocks"])]:   # GUI 可改：默认只做一只票
         if _already_bought(c["code"], today):
             log_mode(log, mode, "%s 今日已买过，跳过" % c["code"])
             continue
-        ladder = c.get("ladder") or []
-        if not ladder:
-            continue
-        for rung in ladder:
+        for rung in (c.get("ladder") or []):
+            px, qty = float(rung["price"]), int(rung["qty"])
+            while qty > 0 and qty * px > remaining:
+                qty -= 100                     # 按手递减直到装进剩余预算
+            if qty <= 0:
+                log_mode(log, mode, "%s 第%d档超出剩余预算%.0f，跳过" % (
+                    c["code"], rung["tier"], remaining))
+                continue
+            remaining -= qty * px
             built.append(tg.Order(
-                symbol=c["code"], side="buy", qty=rung["qty"], price=rung["price"],
-                order_type="limit",
+                symbol=c["code"], side="buy", qty=qty, price=px, order_type="limit",
                 reason="共振多档[%s/%d档] %s res%d trend%s eff%.2f%% [%s]" % (
                     c["action"], rung["tier"], mode, c["resonance"], c["trend"],
                     c["eff_avg"], c["code"])))
     if not built:
-        log_mode(log, mode, "无有效挂单档位")
+        log_mode(log, mode, "无有效挂单档位（或预算不足）")
         return {"gateway": gateway, "mode": mode, "real": real, "ok": [], "rejected": []}
     total = sum(o.qty * o.price for o in built)
-    log_mode(log, mode, "多档挂单 %d 档 总额%.0f/上限%.0f（剩余冻结）" % (
-        len(built), total, cfg()["capital_limit"]))
+    log_mode(log, mode, "多档挂单 %d 档 总额%.0f/预算%.0f（剩余%.0f冻结）" % (
+        len(built), total, budget0, remaining))
     res = gw.place(built, reason="resonance ladder [%s]" % mode)
+    # 2026-11-18：只把**成功报单**记入台账；被风控/闸门拒绝的不写入"今日已买"，
+    # 否则当日后续轮次会误跳过该票导致真漏买。
+    ok_symbols = {(o.get("order") or {}).get("symbol") for o in (res.get("ok") or [])}
     for o in built:
-        _log({"date": today, "code": o.symbol, "side": "buy", "price": o.price,
-              "qty": o.qty, "gateway": gateway, "mode": mode, "live": real,
-              "reason": o.reason})
+        log_rec = {"date": today, "code": o.symbol, "side": "buy", "price": o.price,
+                   "qty": o.qty, "gateway": gateway, "mode": mode, "live": real,
+                   "status": "FILLED" if o.symbol in ok_symbols else "REJECTED",
+                   "reason": o.reason}
+        _log(log_rec)
     return dict(res, gateway=gateway, mode=mode, real=real)
 
 

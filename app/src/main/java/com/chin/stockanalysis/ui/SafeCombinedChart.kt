@@ -22,8 +22,9 @@ import com.github.mikephil.charting.data.LineDataSet
 class SafeCombinedChart @JvmOverloads constructor(context: Context) : CombinedChart(context) {
     private var badFrames = 0
     private var healing = false
-    /** 2026-11-18：自愈冷却——避免异常反复触发 zoom(0.85) 把用户缩放一路缩回全图（"zoom自动退出"根因）。 */
+    /** 2026-11-18：自愈冷却 + 累计封顶——避免异常反复触发 zoom 把用户缩放一路缩回全图。 */
     private var lastHealMs = 0L
+    private var healCount = 0
 
     /** true = 在「共振」LineDataSet 的圆点下方绘制价格文字。 */
     var drawResonancePrices = false
@@ -52,9 +53,10 @@ class SafeCombinedChart @JvmOverloads constructor(context: Context) : CombinedCh
             // 2026-11-18 修「zoom 会自动退出」根因：旧版每 3 帧异常就 zoom(0.85)，
             // 异常帧持续出现时会**反复乘 0.85**，几秒内把用户缩放一路缩回全图（等同 fitScreen）。
             // 现加 2 秒冷却 + 只缩一档 0.97（几乎不改变观感），且不再 fallback fitScreen。
-            if (badFrames >= HEAL_AFTER && !healing && now - lastHealMs > 2000L) {
+            if (badFrames >= HEAL_AFTER && !healing && now - lastHealMs > 2000L && healCount < 3) {
                 healing = true
                 lastHealMs = now
+                healCount++     // 整个 View 生命周期最多自愈 3 次，杜绝缩回全图/空转
                 post {
                     val scaleX = runCatching {
                         val v = FloatArray(9); viewPortHandler.matrixTouch.getValues(v); v[0]
@@ -91,9 +93,14 @@ class SafeCombinedChart @JvmOverloads constructor(context: Context) : CombinedCh
         val to = kotlin.math.min(ds.entryCount - 1, kotlin.math.ceil(highestVisibleX.toDouble()).toInt())
         for (i in from..to) {
             val e = ds.getEntryForIndex(i) ?: continue
-            // CandleEntry.high / low 是真实价格（未被复权压平——显示层已在 buildCandle 处理）
+            // 2026-11-18 审查修 M2：显示层会压平离群柱的 high/low，真实价存在 Entry.data(Pair) 里。
+            val real = e.data as? Pair<*, *>
             for (isHigh in listOf(true, false)) {
-                val price = if (isHigh) e.high.toDouble() else e.low.toDouble()
+                val price = if (isHigh) {
+                    (real?.first as? Float)?.toDouble() ?: e.high.toDouble()
+                } else {
+                    (real?.second as? Float)?.toDouble() ?: e.low.toDouble()
+                }
                 pts[0] = e.x; pts[1] = (price * phase).toFloat()
                 trans.pointValuesToPixel(pts)
                 val x = pts[0]; val y = pts[1]

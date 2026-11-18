@@ -2597,7 +2597,13 @@ class StockDetailFragment : Fragment() {
                     }
                     val lastSnap = allKlineSnaps.lastOrNull()
                     if (lastSnap != null && kotlin.math.abs(lastSnap.close - rt.price) / rt.price > 0.03) {
-                        allKlineSnaps = allKlineSnaps.dropLast(1) + lastSnap.copy(close = rt.price)
+                        // 2026-11-18 审查修 H3：只改 close 会产生 close>high / close<low 的畸形蜡烛，
+                        // 且被实时价污染的 close 会进入指标信号页台账。同步校正 high/low 保证 OHLC 自洽。
+                        allKlineSnaps = allKlineSnaps.dropLast(1) + lastSnap.copy(
+                            close = rt.price,
+                            high = kotlin.math.max(lastSnap.high, rt.price),
+                            low = kotlin.math.min(if (lastSnap.low > 0) lastSnap.low else rt.price, rt.price)
+                        )
                     }
                     withContext(Dispatchers.Main) {
                         val tv = root.findViewWithTag<TextView>("tvPrice")

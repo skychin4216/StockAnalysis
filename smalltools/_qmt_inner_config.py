@@ -74,8 +74,25 @@ def save(patch):
     return cfg
 
 
-def write_orders(orders, meta=None):
-    """PC 侧写指令文件。orders=[{code,side,qty,price,tag}]；code 转成 QMT 的 XXXXXX.SH/SZ。"""
+def live_token():
+    """PC 侧签发的一次性真单令牌：只有三闸全开 + 用户显式启用桥接才非空。
+    QMT 内置策略无法自签，以此阻断「模拟下单 → 桥接真买」的通道。"""
+    try:
+        import _live_trade_switch as lts
+        ok, _ = lts.should_live("resonance")
+    except Exception:  # noqa: BLE001
+        ok = False
+    cfg = load()
+    if not (ok and cfg.get("enabled") and cfg.get("account_id")):
+        return ""
+    return "%s|%s|%s" % (int(time.time()), cfg["account_id"], cfg["strategy_name"])
+
+
+def write_orders(orders, meta=None, live=False):
+    """PC 侧写指令文件。
+    ★ 2026-11-18 安全修复：只有 live=True **且三闸全开+桥接启用**才写真单指令；
+      live=False（模拟）一律清空 orders.json，QMT 策略拿不到任何可报单数据。
+    code 转成 QMT 的 XXXXXX.SH/SZ。"""
     def qmt_code(c):
         c = str(c or "")
         if "." in c:
@@ -83,11 +100,12 @@ def write_orders(orders, meta=None):
         digits = "".join(ch for ch in c if ch.isdigit())[-6:]
         mkt = "SH" if digits[0] in "69" else ("BJ" if digits[0] in "48" else "SZ")
         return digits + "." + mkt
+    token = live_token() if live else ""
     payload = {
         "updated": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "meta": meta or {},
-        "orders": [dict(o, qmt_code=qmt_code(o.get("code")), consumed=False)
-                   for o in orders],
+        "meta": dict(meta or {}, live=bool(live and token), token=token),
+        "orders": ([dict(o, qmt_code=qmt_code(o.get("code")), consumed=False)
+                    for o in orders] if (live and token) else []),
     }
     _atomic_write(ORDERS_PATH, payload)
     return payload

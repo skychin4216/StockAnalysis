@@ -267,8 +267,10 @@ class ResonanceTradeTab(QWidget):
             else:
                 cands = EX.candidates(EX.load_store())
                 res = EX.place_buys(cands, mode=EX.MODE_API_SIM)
-                self._bridge_orders(cands, tag="API_SIM")
-                self.log_lbl.setText("✅ 模拟下单：网关=%s ok=%d rejected=%d（未真实报单；已写QMT桥接供其模拟盘执行）" % (
+                # 2026-11-18 安全：模拟模式绝不写 QMT 桥接（否则 QMT 连实盘账号会真买）；
+                # 同时清空 orders.json 防止历史真单指令残留被轮询。
+                QMT.write_orders([], meta={"from": "resonance_trade_tab", "tag": "API_SIM"}, live=False)
+                self.log_lbl.setText("✅ 模拟下单：网关=%s ok=%d rejected=%d（paper记账，QMT桥接已清空，绝不真买）" % (
                     res.get("gateway"), len(res.get("ok") or []), len(res.get("rejected") or [])))
                 self._load_positions()
         except Exception as e:  # noqa: BLE001
@@ -288,20 +290,26 @@ class ResonanceTradeTab(QWidget):
         if reply != QMessageBox.Yes:
             return
         cands = EX.candidates(EX.load_store())
-        res = EX.place_buys(cands, mode=EX.MODE_API_LIVE)
-        self._bridge_orders(cands, tag="API_LIVE")
-        self.log_lbl.setText("🔴 实盘尝试：gateway=%s real=%s ok=%d rejected=%d（看 [MODE=API_LIVE] 日志 + QMT fills）" % (
-            res.get("gateway"), res.get("real"),
-            len(res.get("ok") or []), len(res.get("rejected") or [])))
+        # 2026-11-18 安全：真单只走 QMT 内置策略桥接一条路，避免外部 xtquant 网关 + 桥接双路重复报单。
+        # 这里用 paper 走流程/风控/审计（不计真单），真实成交由 QMT passorder 完成。
+        res = EX.place_buys(cands, mode=EX.MODE_API_SIM)
+        ok_live, why = EX.live_allowed()
+        self._bridge_orders(cands, tag="API_LIVE", live=True)
+        self.log_lbl.setText("🔴 实盘指令：三闸%s；QMT桥接=%s；paper审计 ok=%d（真实成交看QMT fills）" % (
+            "全开" if ok_live else "未开(" + why + ")",
+            "已签发" if QMT.live_token() else "未签发(闸未开/账号未填)",
+            len(res.get("ok") or [])))
         self._load_positions()
 
-    def _bridge_orders(self, cands, tag):
-        """把候选的多档挂单写成 QMT 内置策略可消费的 orders.json（仅 QMT 桥接开关开时）。"""
+    def _bridge_orders(self, cands, tag, live=False):
+        """真单指令写桥接（必须 live=True 且三闸全开+桥接启用，否则写空单）。"""
         q = QMT.load()
-        if not q.get("enabled"):
+        if not live:
+            QMT.write_orders([], meta={"from": "resonance_trade_tab", "tag": tag}, live=False)
             return
-        if not q.get("account_id"):
-            self.qmt_status.setText("⚠️ QMT桥接已开但未填资金账号，未写指令")
+        if not q.get("enabled") or not q.get("account_id"):
+            QMT.write_orders([], meta={"from": "resonance_trade_tab", "tag": tag}, live=False)
+            self.qmt_status.setText("⚠️ QMT桥接未启用/未填账号，未签发真单指令")
             return
         orders = []
         for c in cands:
@@ -312,6 +320,7 @@ class ResonanceTradeTab(QWidget):
                     "qty": rung["qty"], "price": rung["price"],
                     "tag": "%s_%s_t%d" % (tag, c["code"], rung["tier"]),
                 })
-        QMT.write_orders(orders, meta={"from": "resonance_trade_tab", "tag": tag,
-                                       "account": q["account_id"]})
-        self.qmt_status.setText("✅ 已写 %d 档到 QMT 桥接 orders.json（策略轮询后 passorder）" % len(orders))
+        payload = QMT.write_orders(orders, meta={"from": "resonance_trade_tab", "tag": tag,
+                                                 "account": q["account_id"]}, live=True)
+        n = len(payload["orders"])
+        self.qmt_status.setText("🔴 已签发 %d 档真单到 QMT 桥接（三闸全开+token，策略轮询后 passorder）" % n)

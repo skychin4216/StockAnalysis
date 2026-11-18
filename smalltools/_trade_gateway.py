@@ -166,17 +166,29 @@ class TradeGateway(object):
         dry_run 只落盘，不受闸门拦截（保证回测与模拟测试可跑）。
         """
         pos, acc = self._do_query_positions(), self._do_query_account()
-        ok, rej = risk_check(orders, pos, acc)
+        # 2026-11-18 安全：账户查询失败(total<=0)时风控无法计算 → fail-closed 拒单，
+        # 不再"全部跳过校验直接放行"（QMT断线但 trader 对象还在会误下单）。
+        total = float(acc.get("total_value") or 0) if isinstance(acc, dict) else 0.0
+        if not self.dry_run and total <= 0:
+            rej = list(rej) + [(o, "🛡 账户资产查询失败(total<=0)：风控拒绝，防误下单") for o in orders]
+            ok = []
+        ok, rej = risk_check(orders, pos, acc) if ok else ([], rej)
         if not self.dry_run and ok:
             guard = _load_guard()
             if guard is not None:
-                passed, blocked = [], []
+                passed, blocked, shadow = [], [], []
                 for o in ok:
                     g = guard.check_order(int(o.qty), float(o.price or 0), kind=o.side)
-                    (passed if g.get("ok") else blocked).append(
-                        o if g.get("ok") else (o, "🛡 交易闸门拒单：%s" % g.get("reason")))
+                    # 2026-11-18：trade_guard 的 dryRun=影子模式必须生效——
+                    # 返回 ok=True 但 dryRun=True 的订单只记审计，不实际报单（此前被忽略，用户以为影子实际真买）。
+                    if g.get("ok") and g.get("dryRun"):
+                        shadow.append((o, "🛡 影子模式(dryRun)：只记审计不真报单"))
+                    elif g.get("ok"):
+                        passed.append(o)
+                    else:
+                        blocked.append((o, "🛡 交易闸门拒单：%s" % g.get("reason")))
                 ok = passed
-                rej = list(rej) + blocked
+                rej = list(rej) + blocked + shadow
         filled = []
         for o in ok:
             rec = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "gateway": self.name,

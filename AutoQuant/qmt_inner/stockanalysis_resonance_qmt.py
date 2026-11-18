@@ -22,27 +22,14 @@ STRATEGY_NAME = 'StockAnalysisResonance'
 CHECK_INTERVAL_SEC = 10
 MAX_ORDER_AMOUNT = 30000.0
 MAIN_BOARD_ONLY = True
-BRIDGE_DIR = ''                       # 留空 = 自动探测（见 _bridge_dir）
+BRIDGE_DIR = r'D:\StockAnalysis\data\_qmt_bridge'   # ★ 部署时改成 PC 仓库 data/_qmt_bridge 的绝对路径
 
 # QMT 内置全局：ContextInfo 由客户端注入
 
 
 def _bridge_dir():
-    """定位桥接目录：优先显式 BRIDGE_DIR，否则仓库 data/_qmt_bridge。"""
-    if BRIDGE_DIR and os.path.isdir(BRIDGE_DIR):
-        return BRIDGE_DIR
-    here = os.path.dirname(os.path.abspath(__file__))
-    root = os.path.abspath(os.path.join(here, '..', '..'))
-    d = os.path.join(root, 'data', '_qmt_bridge')
-    if os.path.isdir(d):
-        return d
-    try:
-        user_dir = os.path.abspath(os.path.join(os.environ.get('USERPROFILE', ''), 'StockAnalysis', 'data', '_qmt_bridge'))
-        if os.path.isdir(user_dir):
-            return user_dir
-    except Exception:
-        pass
-    return d
+    """必须用显式绝对路径：脚本粘贴进 QMT 后 __file__ 指向 QMT 模型目录，无法推断仓库位置。"""
+    return BRIDGE_DIR
 
 
 def _is_main_board(code):
@@ -79,20 +66,47 @@ def init(ContextInfo):
         ContextInfo.set_account(ACCOUNT_ID)
     ContextInfo.bridge_dir = _bridge_dir()
     ContextInfo.processed = set()      # 防重复消费
+    ContextInfo.token = ''
+    if not os.path.isdir(ContextInfo.bridge_dir):
+        print('[StockAnalysis] ❌ 桥接目录不存在，策略不会工作：', ContextInfo.bridge_dir,
+              '→ 请把 BRIDGE_DIR 常量改成 PC 仓库 data/_qmt_bridge 的绝对路径')
+        return
     ContextInfo.run_time('resonance_poll', '{}nSecond'.format(max(1, CHECK_INTERVAL_SEC)),
                          time.strftime('%Y-%m-%d %H:%M:%S'))
     print('[StockAnalysis] init ok, bridge=', ContextInfo.bridge_dir,
           'account=', ACCOUNT_ID or '(未设置)')
 
 
+def _mark_consumed(ContextInfo, path, doc, keys):
+    """消费后立即原子回写 consumed=True，防止 QMT 模型重启重放历史真单。"""
+    for o in (doc.get('orders') or []):
+        if str(o.get('id')) in keys:
+            o['consumed'] = True
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(doc, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+
+
 def resonance_poll(ContextInfo):
-    """定时器回调：读 orders.json → passorder（quickTrade 必须 2）。"""
+    """定时器回调：读 orders.json → 校验 live+token → passorder（quickTrade=2）。"""
     path = os.path.join(ContextInfo.bridge_dir, 'orders.json')
     try:
         with open(path, 'r', encoding='utf-8') as f:
             doc = json.load(f)
     except Exception:
         return
+    meta = doc.get('meta') or {}
+    # ★ 安全总闸：meta.live 必须为 True 且 token 非空，否则一律不报单。
+    #   token 由 PC 侧三闸全开时签发（含时间+账号+策略名），QMT 端无法自签，
+    #   彻底阻断「模拟下单 → 桥接真买」与「旧指令重启重放」。
+    if not meta.get('live') or not meta.get('token'):
+        return
+    token = str(meta['token'])
+    if not hasattr(ContextInfo, 'token') or ContextInfo.token != token:
+        ContextInfo.token = token
+        ContextInfo.processed = set()   # 新 token = 新批次，重置去重集
+    consumed_now = set()
     for o in (doc.get('orders') or []):
         key = str(o.get('id') or (str(o.get('qmt_code')) + str(o.get('price')) + str(o.get('qty'))))
         if key in ContextInfo.processed or o.get('consumed'):
@@ -105,19 +119,16 @@ def resonance_poll(ContextInfo):
         if not code or qty <= 0 or price <= 0 or not ACCOUNT_ID:
             _append_fill({'id': key, 'status': 'REJECTED', 'reason': '参数不全/账号未设置',
                           'code': code, 'qty': qty, 'price': price})
-            ContextInfo.processed.add(key)
-            continue
+            ContextInfo.processed.add(key); consumed_now.add(key); continue
         if MAIN_BOARD_ONLY and not _is_main_board(code):
             _append_fill({'id': key, 'status': 'REJECTED', 'reason': '非主板标的（UI 主板开关）',
                           'code': code, 'qty': qty, 'price': price})
-            ContextInfo.processed.add(key)
-            continue
+            ContextInfo.processed.add(key); consumed_now.add(key); continue
         if amount > MAX_ORDER_AMOUNT:
             _append_fill({'id': key, 'status': 'REJECTED',
                           'reason': '单笔金额%.0f>上限%.0f' % (amount, MAX_ORDER_AMOUNT),
                           'code': code, 'qty': qty, 'price': price})
-            ContextInfo.processed.add(key)
-            continue
+            ContextInfo.processed.add(key); consumed_now.add(key); continue
         # opType: 23 买 / 24 卖；orderType 1101 按股；prType 11 指定价；quickTrade 2 定时器必须
         op = 23 if side == 'buy' else 24
         try:
@@ -125,11 +136,16 @@ def resonance_poll(ContextInfo):
                             STRATEGY_NAME, 2, str(o.get('tag') or key), ContextInfo)
             _append_fill({'id': key, 'status': 'SENT' if ret == 0 else 'FAILED',
                           'ret': ret, 'code': code, 'qty': qty, 'price': price,
-                          'tag': o.get('tag', '')})
+                          'tag': o.get('tag', ''), 'token': token})
         except Exception as e:
             _append_fill({'id': key, 'status': 'ERROR', 'reason': str(e),
-                          'code': code, 'qty': qty, 'price': price})
-        ContextInfo.processed.add(key)
+                          'code': code, 'qty': qty, 'price': price, 'token': token})
+        ContextInfo.processed.add(key); consumed_now.add(key)
+    if consumed_now:
+        try:
+            _mark_consumed(ContextInfo, path, doc, consumed_now)
+        except Exception as e:
+            _append_fill({'status': 'WARN', 'reason': 'consumed回写失败: %s' % e})
 
 
 def deal_callback(ContextInfo, dealInfo):
