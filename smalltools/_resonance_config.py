@@ -26,6 +26,7 @@ DEFAULTS = {
     "ladder_max": 6,            # 单票最多分几档挂单
     "min_resonance": 3,         # 买共振门槛
     "wave_allow": True,         # 下跌趋势票是否允许波段低吸例外
+    "main_board_only": True,    # 主板开关（默认开：只买 sh60*/sz00*，排除科创/创业/北交）
     "note": "GUI 可改；capital_limit×position_ratio = 实际每轮可用资金",
 }
 
@@ -51,6 +52,7 @@ def load():
         cfg["ladder_max"] = int(min(10, max(1, int(cfg["ladder_max"]))))
         cfg["min_resonance"] = int(min(7, max(2, int(cfg["min_resonance"]))))
         cfg["wave_allow"] = bool(cfg["wave_allow"])
+        cfg["main_board_only"] = bool(cfg["main_board_only"])
     except Exception:  # noqa: BLE001
         return dict(DEFAULTS)
     return cfg

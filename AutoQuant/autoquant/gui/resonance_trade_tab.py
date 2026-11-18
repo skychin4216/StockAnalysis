@@ -57,6 +57,7 @@ class ResonanceTradeTab(QWidget):
         self.sp_ladder = QSpinBox(); self.sp_ladder.setRange(1, 10)
         self.sp_minres = QSpinBox(); self.sp_minres.setRange(2, 7)
         self.cb_wave = QCheckBox("允许下跌趋势票波段低吸（深折价）")
+        self.cb_main = QCheckBox("只买主板标的（sh60*/sz00*，排除科创/创业/北交）")
         form.addRow("仓位上限(元)", self.sp_capital)
         form.addRow("实际使用比例(半仓=0.5)", self.sp_ratio)
         form.addRow("股价上限(元)", self.sp_price)
@@ -64,6 +65,7 @@ class ResonanceTradeTab(QWidget):
         form.addRow("单票最多挂单档数", self.sp_ladder)
         form.addRow("买共振门槛", self.sp_minres)
         form.addRow("", self.cb_wave)
+        form.addRow("", self.cb_main)
         btn_row = QHBoxLayout()
         self.btn_save = QPushButton("💾 保存参数")
         self.btn_save.clicked.connect(self._save_cfg)
@@ -98,9 +100,9 @@ class ResonanceTradeTab(QWidget):
         cand_title = QLabel("🎯 今日候选（趋势+基本面评分最优，默认只做1只）")
         cand_title.setStyleSheet("font-weight:bold; color:#FFB74D;")
         lay.addWidget(cand_title)
-        self.cand_table = QTableWidget(0, 10)
+        self.cand_table = QTableWidget(0, 11)
         self.cand_table.setHorizontalHeaderLabels([
-            "代码", "名称", "质量分", "趋势", "有效性", "基本面", "共振", "策略", "挂单价", "投资额"])
+            "代码", "名称", "股池来源", "质量分", "趋势", "有效性", "基本面", "共振", "策略", "挂单价", "投资额"])
         self.cand_table.verticalHeader().setVisible(False)
         self.cand_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.cand_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
@@ -136,6 +138,7 @@ class ResonanceTradeTab(QWidget):
         self.sp_ladder.setValue(int(c["ladder_max"]))
         self.sp_minres.setValue(int(c["min_resonance"]))
         self.cb_wave.setChecked(bool(c["wave_allow"]))
+        self.cb_main.setChecked(bool(c["main_board_only"]))
         self.cap_lbl.setText("可用资金 ≈ %.0f 元" % CFG.available_capital(c))
 
     def _save_cfg(self):
@@ -144,6 +147,7 @@ class ResonanceTradeTab(QWidget):
             "max_price": self.sp_price.value(), "max_stocks": self.sp_stocks.value(),
             "ladder_max": self.sp_ladder.value(), "min_resonance": self.sp_minres.value(),
             "wave_allow": self.cb_wave.isChecked(),
+            "main_board_only": self.cb_main.isChecked(),
         })
         self._fill_cfg()
         self.log_lbl.setText("✅ 参数已保存 → data/_resonance_config.json（守护下轮生效）")
@@ -190,7 +194,7 @@ class ResonanceTradeTab(QWidget):
         for c in cands:
             q = c.get("quality") or {}
             r = self.cand_table.rowCount(); self.cand_table.insertRow(r)
-            vals = [c["code"], c["name"], "%.1f" % c.get("score", 0),
+            vals = [c["code"], c["name"], c.get("pool_source", ""), "%.1f" % c.get("score", 0),
                     "%.0f" % q.get("trend_score", 0), "%.0f" % q.get("eff_score", 0),
                     "%.0f" % q.get("fundamental_proxy", 0), str(c["resonance"]),
                     c.get("action", ""), "%.2f" % c["price"], "%.0f" % c.get("total_amount", 0)]

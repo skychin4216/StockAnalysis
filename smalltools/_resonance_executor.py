@@ -37,6 +37,7 @@ from _resonance_range import predict_resonance_range      # noqa: E402  多档�
 import _resonance_config as _cfg                          # noqa: E402  GUI可改配置单一来源
 import _resonance_quality as _quality                     # noqa: E402  趋势+基本面评分
 from _resonance_quality import load_snapshot as _load_snapshot  # noqa: E402
+from _resonance_pool import pool_codes as _pool_codes           # noqa: E402  股池四页候选（龙头/行业/概念/备选）
 
 ORDER_LOG = os.path.join(ROOT, "data", "_resonance_orders.jsonl")
 HOLDINGS = os.path.join(ROOT, "data", "_quant_holdings.json")
@@ -56,6 +57,15 @@ def cfg():
 def available_capital():
     """每轮实际可用资金 = 仓位上限 × 半仓比例。"""
     return _cfg.available_capital()
+
+
+def is_main_board(code):
+    """主板判定（用户：目前只能买主板标的）。
+    主板 = sh600/601/603/605 + sz000/001/002/003；
+    排除 sh688/689 科创、sz300/301 创业、bj 北交。"""
+    c = str(code or "")
+    return c.startswith(("sh600", "sh601", "sh603", "sh605",
+                         "sz000", "sz001", "sz002", "sz003"))
 
 
 def mode_of(arg=None):
@@ -126,8 +136,15 @@ def candidates(store, max_items=5, min_strong=None):
     min_strong = int(c["min_resonance"]) if min_strong is None else min_strong
     snapshot = _load_snapshot()
     out = []
-    for code, item in store.items():
+    # 2026-11-18 用户口径：必须从股池页签获取（龙头/行业/概念/备选池热门 + 共振≥3），
+    # 不再全池乱扫。pool 给 (code, source) 且已按优先级排序，与 pipeline 的分工见 _resonance_pool 文档。
+    pool = _pool_codes(store)
+    for code, source in pool:
+        item = store.get(code) or {}
         if code.startswith(("sh000", "sz399")):
+            continue
+        # 主板开关（GUI 可改，默认开）：只买主板标的，排除科创/创业/北交
+        if bool(c["main_board_only"]) and not is_main_board(code):
             continue
         snaps = [s for s in (item.get("snaps") or []) if s.get("close") and s.get("date", "") >= "2022-01-01"]
         if len(snaps) < 90:
@@ -175,6 +192,7 @@ def candidates(store, max_items=5, min_strong=None):
                                            avg, wr, n, buy[last], snapshot)
         out.append({
             "code": code, "name": item.get("name", ""), "resonance": buy[last],
+            "pool_source": source,
             "trend": order.get("trend"), "action": order["action"],
             "price": price,
             "eff_avg": avg, "eff_win": wr, "eff_n": n,
