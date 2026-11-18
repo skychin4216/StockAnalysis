@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 
-from _kline_store import load_store                       # noqa: E402
+from _kline_store import load_store, sanitize_snaps  # 2026-11-18 消费端消毒                       # noqa: E402
 from _watch_resonance_buy import _signal_points           # noqa: E402
 from _resonance_trade import eval_effectiveness           # noqa: E402
 from _resonance_order import dynamic_order                # noqa: E402
@@ -83,6 +83,9 @@ def main():
     ap.add_argument("--max-codes", type=int, default=120)
     a = ap.parse_args()
     store = load_store()
+    # 2026-11-18 审查修：消费端消毒假跳变（±21% 复权拼接点）
+    store = {c: (dict(it, snaps=sanitize_snaps(it.get("snaps") or []))
+                 if isinstance(it, dict) else it) for c, it in store.items()}
     all_rows_a, all_rows_b = [], []
     codes = [c for c in store if not c.startswith(("sh000", "sz399"))][:a.max_codes]
     for code in codes:

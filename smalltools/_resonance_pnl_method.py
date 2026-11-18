@@ -25,13 +25,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 
-from _kline_store import load_store                    # noqa: E402
+from _kline_store import load_store, sanitize_snaps  # 2026-11-18 消费端消毒                    # noqa: E402
 from _watch_resonance_buy import _signal_points        # noqa: E402
 from _resonance_range import predict_resonance_range   # noqa: E402
 from _resonance_order import dynamic_order             # noqa: E402  动态挂单(趋势决定低吸/中档)
 
 
-def analyze(snaps, min_strong=3, max_hold=20, code=""):
+# 2026-11-18 审查修 #15：max_hold 与生产/其它回测统一为 10（旧版 20 导致结论不可横比）
+def analyze(snaps, min_strong=3, max_hold=10, code=""):
     sig = _signal_points(snaps)
     buy = {}
     sell = {}
@@ -71,11 +72,16 @@ def analyze(snaps, min_strong=3, max_hold=20, code=""):
         def r(entry):
             return round((sp - entry) / entry * 100, 2) if (sp and entry and entry > 0) else None
 
+        # 2026-11-18 审查修 #4：A 口径应是「信号日收盘 → N 日后收盘」的趋势参考，
+        # 旧版误用 r(close_b)（=卖共振次日开盘 sp），导致 A 与 B 完全相同。
+        def r_fixed(entry, exit_px):
+            return round((exit_px - entry) / entry * 100, 2) if (exit_px and entry and entry > 0) else None
+
         rows.append({
             "buy_date": snaps[b]["date"], "res": buy[b],
             "sell_date": snaps[s]["date"] if s is not None else None,
-            "A_收盘→3日": r(close_b) if b + 3 < n else None,
-            "A_收盘→5日": r(close_b) if b + 5 < n else None,
+            "A_收盘→3日": r_fixed(close_b, float(snaps[b + 3]["close"])) if b + 3 < n else None,
+            "A_收盘→5日": r_fixed(close_b, float(snaps[b + 5]["close"])) if b + 5 < n else None,
             "B_收盘→卖": r(close_b),
             "C_T1开盘→卖": r(open_n),
             "D_当日low→卖": r(low_b),
@@ -108,9 +114,12 @@ def summarize(rows):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("code", nargs="?", default="sh600188")
-    ap.add_argument("--max-hold", type=int, default=20)
+    ap.add_argument("--max-hold", type=int, default=10)
     a = ap.parse_args()
     store = load_store()
+    # 2026-11-18 审查修：消费端消毒假跳变（±21% 复权拼接点）
+    store = {c: (dict(it, snaps=sanitize_snaps(it.get("snaps") or []))
+                 if isinstance(it, dict) else it) for c, it in store.items()}
     item = store.get(a.code) or {}
     snaps = [s for s in item.get("snaps") or [] if s.get("close")][-120:]
     rows = analyze(snaps, max_hold=a.max_hold, code=a.code)

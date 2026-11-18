@@ -104,11 +104,16 @@ PC exe「雷达 → 共振交易」点下单
    ```
 4. 保存模型，命名为比如 `StockAnalysisResonance`。
 
-### 步骤 4：先用模拟盘跑通
-1. QMT 切到**模拟账号**（券商一般同时提供）。
-2. 启动刚建的模型。看到日志打印 `[StockAnalysis] init ok, bridge=...` 即策略在跑。
-3. 回到 PC exe 共振交易页 → 点「▶️ 模拟下单」（此时走 API_SIM，只写桥接供 QMT 模拟盘执行）。
-4. 等 10~30 秒 → 点「📥 查看QMT成交回写」，应看到 `SENT` / `DEAL` 状态，说明 orders→fills 链路通了。
+### 步骤 4：先用券商模拟账号跑通 orders→fills 链路
+> ⚠️ 2026-11-18 安全修复后口径已变（旧文档的"模拟下单写桥接"已作废）：
+> **API_SIM 只走 paper 风控/审计，并清空 orders.json，绝不向 QMT 报单。**
+> 要验证 QMT 桥接链路，必须用「真实下单」按钮 + 三闸全开 + **QMT 里登的是券商模拟账号**。
+
+1. QMT 切到**模拟账号**（券商一般同时提供），启动刚建的模型。看到日志打印 `[StockAnalysis] init ok, bridge=...` 即策略在跑。
+2. 本项目三闸全开（`TRADE_LIVE=1 + LIVE_TRADING=1 + LIVE_RESONANCE=1`，见 §6），GUI 勾选桥接启用并填好账号。
+3. PC exe 共振交易页 → 点「🔴 真实下单」→ 二次确认。此时 PC 侧用 `live_token()`（含三闸状态）签发非空 token 写入 orders.json。
+4. 等 10~30 秒 → 点「📥 查看QMT成交回写」，应看到 `SENT` / `DEAL` 状态，说明 token 校验 + orders→fills 链路通了。
+5. 验证完成后，如需切回纯模拟：关闭三闸，并在 GUI 点「▶️ 模拟下单」（会清空 orders.json）。
 
 ### 步骤 5：确认无误后再切实盘
 1. QMT 切回真实账号。
@@ -122,8 +127,8 @@ PC exe「雷达 → 共振交易」点下单
 | 模式 | 数据来源 | 买卖 | log 前缀 | 何时用 |
 |---|---|---|---|---|
 | WEB_SIM | 抓网页 | 模拟 | `[MODE=WEB_SIM 📄网页+模拟]` | 零接口依赖的旧方式 |
-| **API_SIM（默认）** | 真实行情接口 | 模拟 | `[MODE=API_SIM 🔌真实接口+模拟]` | **测试阶段**，只写桥接供 QMT 模拟盘执行 |
-| API_LIVE | 真实行情接口 | 真实 | `[MODE=API_LIVE 🔴真实接口+实盘]` | 三闸全开 + 二次确认后 |
+| **API_SIM（默认）** | 真实行情接口 | 模拟 | `[MODE=API_SIM 🔌真实接口+模拟]` | 日常模拟：只走 paper 审计，**清空 orders.json，不向 QMT 报单**（token 为空，QMT 强制校验） |
+| API_LIVE | 真实行情接口 | 真实 | `[MODE=API_LIVE 🔴真实接口+实盘]` | 三闸全开 + 二次确认后；PC 签发 token 写 orders.json，QMT 校验 token 后才 passorder（真实成交看 QMT fills） |
 
 命令行也可指定：`python smalltools/_resonance_executor.py --mode API_SIM --check`（只看候选不下单）。
 
@@ -145,10 +150,11 @@ PC exe「雷达 → 共振交易」点下单
 ## 7. 常见问题
 
 **Q1：点了下单，QMT 没反应？**
-1. 看 exe 状态栏是否显示「已写 N 档到 QMT 桥接」——没有说明 QMT 开关没勾或账号没填。
-2. 看 `data/_qmt_bridge/orders.json` 的 `orders` 是否有内容、`consumed` 是否为 false。
-3. QMT 策略是否在跑（日志有 `init ok`）；
-4. `run_time` 的间隔是否设太长。
+1. **先确认模式**：如果点的是「▶️ 模拟下单」(API_SIM)，QMT 没反应是**预期行为**——模拟模式会清空 orders.json（token 为空），QMT 强制校验后直接返回，绝不报单。要测桥接链路必须用「🔴 真实下单」+ 三闸全开 + QMT 登模拟账号。
+2. 真实下单模式下看 exe 状态栏是否显示「已签发 N 档真单到 QMT 桥接」——没有说明三闸未开/桥接开关没勾/账号没填（token 不会签发）。
+3. 看 `data/_qmt_bridge/orders.json`：`meta.live=true`、`meta.token` 非空、`orders` 非空且 `consumed=false`——三项缺一 QMT 都不会报单。
+4. QMT 策略是否在跑（日志有 `init ok`，且桥接目录存在——目录不存在的报错会明确打印）；
+5. `run_time` 的间隔是否设太长。
 
 **Q2：QMT 报"废单"（status 57）？**
 - 看 `fills.json` 的 `reason`；常见原因：账号没绑定（`set_account` 没调）、代码格式错（应是 `603650.SH` 不是 `sh603650`）、数量不是 100 整数倍、超出涨跌停价。

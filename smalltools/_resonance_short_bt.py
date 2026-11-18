@@ -30,7 +30,7 @@ for p in (HERE, ROOT):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from _kline_store import load_store                    # noqa: E402
+from _kline_store import load_store, sanitize_snaps   # noqa: E402  2026-11-18：消费端消毒假跳变
 from _watch_resonance_buy import _signal_points        # noqa: E402
 import _trend_gate                                     # noqa: E402
 import _resonance_trade as _rt                         # noqa: E402  2026-11-18 可执行交易算法
@@ -175,29 +175,35 @@ def run(store, codes, start, max_hold, min_strong):
             continue
         rets = [t["ret"] for t in trades]
         wins = [r for r in rets if r > 0]
-        losses = [r for r in rets if r <= 0]
+        losses = [r for r in rets if r < 0]      # 2026-11-18 审查修：0 收益不算亏损（旧版 r<=0 压低均亏抬高盈亏比）
+        flat = [r for r in rets if r == 0]
         avg_win = sum(wins) / len(wins) if wins else 0.0
         avg_loss = abs(sum(losses) / len(losses)) if losses else 0.0
-        clipped = [max(-5.0, min(10.0, r)) for r in rets]   # 单笔极值裁剪后的稳健统计
+        # 2026-11-18 审查修：分位数 winsorize 5%/95%（旧版 +10/-5 非对称抬高均值；
+        # 固定±10% 又会系统性截断盈利长尾使稳健均转负，都不能反映真实分布）。
+        if len(rets) >= 20:
+            sr = sorted(rets)
+            lo_q, hi_q = sr[int(len(sr) * 0.05)], sr[min(len(sr) - 1, int(len(sr) * 0.95))]
+            clipped = [max(lo_q, min(hi_q, r)) for r in rets]
+            clip_rule = "winsorize 5%%/95%% (%.2f~%.2f)" % (lo_q, hi_q)
+        else:
+            clipped = list(rets)
+            clip_rule = "样本<20 不裁剪"
         results[mode] = {
             "n": len(trades),
             "win_rate": round(len(wins) * 100.0 / len(trades), 2),
+            "flat_n": len(flat),
             "avg_ret": round(sum(rets) / len(trades), 3),
             "median_ret": round(sorted(rets)[len(rets) // 2], 3),
             "pl_ratio": round(avg_win / avg_loss, 2) if avg_loss > 0 else None,
             "avg_ret_clipped": round(sum(clipped) / len(clipped), 3),
-            "nav": round(_nav(clipped), 4),
+            "clip_rule": clip_rule,
+            # 2026-11-18 审查修：删除无意义 nav —— trades 是跨股票并行的逐信号列表，
+            # 逐笔复利隐含"同一笔资金 sequential 满仓 N 次"，nav 会虚高到 2e30，无经济含义。
             "by_src": _by_src(trades),
             "samples": trades[:12],
         }
     return results
-
-
-def _nav(rets):
-    v = 1.0
-    for r in rets:
-        v *= (1 + r / 100.0)
-    return v
 
 
 def _by_src(trades):
@@ -217,6 +223,10 @@ def main():
     a = ap.parse_args()
 
     store = load_store()
+    # 2026-11-18 审查修 #5：消费端消毒——125 只票存在 ±21% 复权拼接假跳变，
+    # 不消毒会产生 +796% 假收益污染胜率/均值（_kline_store.sanitize_snaps，不改源文件）。
+    store = {c: (dict(it, snaps=sanitize_snaps(it.get("snaps") or []))
+                 if isinstance(it, dict) else it) for c, it in store.items()}
     codes = pool_codes()
     print("候选池 %d 只（股池四页来源）" % len(codes))
     res = run(store, codes, a.start, a.max_hold, a.min_strong)
@@ -235,9 +245,16 @@ def main():
                      for k, v in res.items() if v.get("n", 0) >= 5), key=lambda x: -x[1])
     if ranked:
         best = ranked[0]
-        out["conclusion"] = "最优均线档=%s（稳健均收益 %+.2f%%，n=%d）；%s" % (
-            best[0], best[1], best[2],
-            "优于无均线档" if best[1] > res.get("none", {}).get("avg_ret_clipped", 0) else "不如无均线档")
+        # 2026-11-18 审查修：最优档就是 none 时，旧版输出"最优=none；不如无均线档"自相矛盾。
+        if best[0] == "none":
+            out["conclusion"] = "无均线闸档最优（稳健均收益 %+.2f%%，n=%d）：均线闸未带来增益" % (best[1], best[2])
+        else:
+            out["conclusion"] = "最优均线档=%s（稳健均收益 %+.2f%%，n=%d）；%s" % (
+                best[0], best[1], best[2],
+                "优于无均线档" if best[1] > res.get("none", {}).get("avg_ret_clipped", 0) else "不如无均线档")
+        # 2026-11-18：幸存者偏差/股池快照 caveat（审查发现）- 本回测用当前股池快照回测历史，
+        # 存在 survivorship bias，结论仅作方向性参考，不可当点估计。
+        out["caveat"] = "用当前股池快照回测历史，存在幸存者/选择偏差；逐信号独立，非资金曲线；结论仅方向性参考。"
     try:
         os.makedirs(STATS_DIR, exist_ok=True)
         with open(OUT, "w", encoding="utf-8") as f:

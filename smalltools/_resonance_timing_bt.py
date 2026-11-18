@@ -18,7 +18,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _kline_store import load_store  # noqa: E402
+from _kline_store import load_store, sanitize_snaps  # 2026-11-18 消费端消毒  # noqa: E402
 
 FWD = (5, 10, 20)
 DELAYS = (0, 1, 2, 3, 5)
@@ -54,6 +54,9 @@ def bucket_of(d2s):
 def collect(args):
     from _resonance_gate import res_maps  # noqa: E402
     store = load_store()
+    # 2026-11-18 审查修：消费端消毒假跳变（±21% 复权拼接点）
+    store = {c: (dict(it, snaps=sanitize_snaps(it.get("snaps") or []))
+                 if isinstance(it, dict) else it) for c, it in store.items()}
     codes = sorted(store.keys())
     if args.top:
         codes = codes[:args.top]

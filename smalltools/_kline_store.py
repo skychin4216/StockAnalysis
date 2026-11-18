@@ -219,12 +219,41 @@ def sanitize_snaps(snaps, max_chg: float = MAX_DAY_CHG):
                     fixed[k] = prev
             fixed["changePct"] = 0.0
             out.append(fixed)
-            c = prev
+            # 2026-11-18 审查修（雪崩 bug）：旧版此处 c=prev，导致 prev 永远停在跳变前的值，
+            # 若跳变是永久性价格台阶（复权因子切换），其后所有正常价格都差>21% → 被无限压平
+            # （实测兖矿 2310 根被压成 0.271 元）。正确做法：修正该根显示后，prev 接受原收盘
+            # 作为新台阶基准，后续正常数据不再误判。
+            c_raw = float(s.get("close") or 0) or prev
+            prev = c_raw      # 接受新价格台阶
         elif out is not None:
             out.append(s)
-        if c > 0:
-            prev = c
+            if c > 0:
+                prev = c
+        else:
+            if c > 0:
+                prev = c
     return out if out is not None else snaps
+
+
+def load_store_sanitized(max_chg: float = MAX_DAY_CHG, **kwargs):
+    """2026-11-18 审查修：回测/统计消费端统一入口——load_store + 逐票消毒。
+    防止 125 只票的复权拼接假跳变（±21% 单日）污染胜率/收益/timing。
+    """
+    store = load_store(**kwargs)
+    out = {}
+    fixed = 0
+    for code, item in (store or {}).items():
+        if not isinstance(item, dict):
+            out[code] = item
+            continue
+        snaps = item.get("snaps") or []
+        clean = sanitize_snaps(snaps, max_chg)
+        if clean is not snaps:
+            fixed += 1
+        cp = dict(item)
+        cp["snaps"] = clean
+        out[code] = cp
+    return out, fixed
 
 
 def sanitize_report(store: dict, max_chg: float = MAX_DAY_CHG) -> dict:
