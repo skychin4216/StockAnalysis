@@ -27,6 +27,7 @@ if _SMALLTOOLS not in sys.path:
 
 import _resonance_config as CFG            # noqa: E402
 import _resonance_executor as EX           # noqa: E402
+import _qmt_inner_config as QMT            # noqa: E402  内置QMT桥接配置
 
 
 def _data_dir():
@@ -129,6 +130,63 @@ class ResonanceTradeTab(QWidget):
         self.log_lbl.setStyleSheet("color:#78909C; font-size:10px;")
         lay.addWidget(self.log_lbl)
 
+        # ── QMT 内置策略桥接（用户从 UI 输入非敏感信息；密码不落盘）──
+        qgb = QGroupBox("🔌 QMT 内置策略桥接（只存账号/策略名，密码由QMT登录态提供）")
+        qform = QFormLayout(qgb)
+        self.qmt_cb = QCheckBox("启用 QMT 内置桥接（需另外在 QMT 里加载策略）")
+        from PyQt5.QtWidgets import QLineEdit
+        self.qmt_acc_ed = QLineEdit(); self.qmt_acc_ed.setPlaceholderText("资金账号（QMT客户端可见，如 12345678）")
+        self.qmt_strategy_ed = QLineEdit()
+        self.qmt_interval = QSpinBox(); self.qmt_interval.setRange(1, 60)
+        self.qmt_maxamt = QDoubleSpinBox(); self.qmt_maxamt.setRange(1000, 1000000); self.qmt_maxamt.setSingleStep(1000)
+        self.qmt_status = QLabel("")
+        qform.addRow("", self.qmt_cb)
+        qform.addRow("资金账号", self.qmt_acc_ed)
+        qform.addRow("策略名(strategyName)", self.qmt_strategy_ed)
+        qform.addRow("轮询间隔(秒)", self.qmt_interval)
+        qform.addRow("单笔上限(元)", self.qmt_maxamt)
+        btnq = QHBoxLayout()
+        b_saveq = QPushButton("💾 保存QMT设置")
+        b_saveq.clicked.connect(self._save_qmt)
+        btnq.addWidget(b_saveq)
+        b_fill = QPushButton("📥 查看QMT成交回写")
+        b_fill.clicked.connect(self._show_qmt_fills)
+        btnq.addWidget(b_fill)
+        qform.addRow(btnq)
+        qform.addRow("状态", self.qmt_status)
+        lay.addWidget(qgb)
+        self._fill_qmt()
+
+    def _fill_qmt(self):
+        q = QMT.load()
+        self.qmt_cb.setChecked(bool(q["enabled"]))
+        self.qmt_acc_ed.setText(q.get("account_id", ""))
+        self.qmt_strategy_ed.setText(q.get("strategy_name", ""))
+        self.qmt_interval.setValue(int(q["check_interval_sec"]))
+        self.qmt_maxamt.setValue(float(q["max_order_amount"]))
+        self.qmt_status.setText("桥接目录 %s（策略模板 AutoQuant/qmt_inner/...）" % QMT.BRIDGE_DIR)
+
+    def _save_qmt(self):
+        QMT.save({
+            "enabled": self.qmt_cb.isChecked(),
+            "account_id": self.qmt_acc_ed.text().strip(),
+            "strategy_name": self.qmt_strategy_ed.text().strip() or "StockAnalysisResonance",
+            "check_interval_sec": self.qmt_interval.value(),
+            "max_order_amount": self.qmt_maxamt.value(),
+        })
+        self._fill_qmt()
+        self.log_lbl.setText("✅ QMT 设置已保存 → data/_qmt_inner_config.json（密码不落盘）")
+
+    def _show_qmt_fills(self):
+        fills = QMT.read_fills()
+        if not fills:
+            self.qmt_status.setText("暂无 QMT 成交/状态回写")
+            return
+        last = fills[-1]
+        self.qmt_status.setText("最近回写：%s %s %s @%s ×%s" % (
+            last.get("ts", ""), last.get("status", ""), last.get("code", ""),
+            last.get("price", ""), last.get("qty", "")))
+
     def _fill_cfg(self):
         c = CFG.load()
         self.sp_capital.setValue(float(c["capital_limit"]))
@@ -207,8 +265,10 @@ class ResonanceTradeTab(QWidget):
                 self.log_lbl.setText("👀 只检查候选（不下单）；详细挂单档见日志/命令行 --check")
                 self._load_candidates()
             else:
-                res = EX.place_buys(EX.candidates(EX.load_store()), mode=EX.MODE_API_SIM)
-                self.log_lbl.setText("✅ 模拟下单：网关=%s ok=%d rejected=%d（未真实报单）" % (
+                cands = EX.candidates(EX.load_store())
+                res = EX.place_buys(cands, mode=EX.MODE_API_SIM)
+                self._bridge_orders(cands, tag="API_SIM")
+                self.log_lbl.setText("✅ 模拟下单：网关=%s ok=%d rejected=%d（未真实报单；已写QMT桥接供其模拟盘执行）" % (
                     res.get("gateway"), len(res.get("ok") or []), len(res.get("rejected") or [])))
                 self._load_positions()
         except Exception as e:  # noqa: BLE001
@@ -227,8 +287,31 @@ class ResonanceTradeTab(QWidget):
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if reply != QMessageBox.Yes:
             return
-        res = EX.place_buys(EX.candidates(EX.load_store()), mode=EX.MODE_API_LIVE)
-        self.log_lbl.setText("🔴 实盘尝试：gateway=%s real=%s ok=%d rejected=%d（看 [MODE=API_LIVE] 日志）" % (
+        cands = EX.candidates(EX.load_store())
+        res = EX.place_buys(cands, mode=EX.MODE_API_LIVE)
+        self._bridge_orders(cands, tag="API_LIVE")
+        self.log_lbl.setText("🔴 实盘尝试：gateway=%s real=%s ok=%d rejected=%d（看 [MODE=API_LIVE] 日志 + QMT fills）" % (
             res.get("gateway"), res.get("real"),
             len(res.get("ok") or []), len(res.get("rejected") or [])))
         self._load_positions()
+
+    def _bridge_orders(self, cands, tag):
+        """把候选的多档挂单写成 QMT 内置策略可消费的 orders.json（仅 QMT 桥接开关开时）。"""
+        q = QMT.load()
+        if not q.get("enabled"):
+            return
+        if not q.get("account_id"):
+            self.qmt_status.setText("⚠️ QMT桥接已开但未填资金账号，未写指令")
+            return
+        orders = []
+        for c in cands:
+            for rung in (c.get("ladder") or []):
+                orders.append({
+                    "id": "%s_%s_%s" % (c["code"], tag, rung["tier"]),
+                    "code": c["code"], "side": "buy",
+                    "qty": rung["qty"], "price": rung["price"],
+                    "tag": "%s_%s_t%d" % (tag, c["code"], rung["tier"]),
+                })
+        QMT.write_orders(orders, meta={"from": "resonance_trade_tab", "tag": tag,
+                                       "account": q["account_id"]})
+        self.qmt_status.setText("✅ 已写 %d 档到 QMT 桥接 orders.json（策略轮询后 passorder）" % len(orders))

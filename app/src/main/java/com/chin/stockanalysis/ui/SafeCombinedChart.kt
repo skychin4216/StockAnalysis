@@ -13,7 +13,8 @@ import com.github.mikephil.charting.data.LineDataSet
  * LineChartRenderer.drawValues -> generateTransformedValuesLine 内部 new float[(to-from)*2]
  * 得到负长度抛 NegativeArraySizeException 使整页闪退。
  *
- * 2026-11-16 加固：连续 [HEAL_AFTER] 帧异常就 post 一次 [fitScreen] 自愈，避免永久空图。
+ * 2026-11-18 加固：连续 [HEAL_AFTER] 帧异常才自愈，且加 2 秒冷却 + 极轻微 zoom(0.97)，
+ * 保留用户缩放（旧版每 3 帧 zoom(0.85) 会反复缩小导致「zoom 自动退出」）；仅在 scale≈1 时不动。
  *
  * 同时承载「共振圈价格文字」（2026-11-16 用户需求）：MPAndroidChart 的 LineDataSet value
  * 机制在 CombinedChart 不渲染，改为 super.onDraw 之后手动把价格画在**圈下方**。
@@ -21,6 +22,8 @@ import com.github.mikephil.charting.data.LineDataSet
 class SafeCombinedChart @JvmOverloads constructor(context: Context) : CombinedChart(context) {
     private var badFrames = 0
     private var healing = false
+    /** 2026-11-18：自愈冷却——避免异常反复触发 zoom(0.85) 把用户缩放一路缩回全图（"zoom自动退出"根因）。 */
+    private var lastHealMs = 0L
 
     /** true = 在「共振」LineDataSet 的圆点下方绘制价格文字。 */
     var drawResonancePrices = false
@@ -45,25 +48,24 @@ class SafeCombinedChart @JvmOverloads constructor(context: Context) : CombinedCh
             if (drawResonancePrices) drawResPrices(canvas)
         } catch (_: NegativeArraySizeException) {
             badFrames++
-            if (badFrames >= HEAL_AFTER && !healing) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            // 2026-11-18 修「zoom 会自动退出」根因：旧版每 3 帧异常就 zoom(0.85)，
+            // 异常帧持续出现时会**反复乘 0.85**，几秒内把用户缩放一路缩回全图（等同 fitScreen）。
+            // 现加 2 秒冷却 + 只缩一档 0.97（几乎不改变观感），且不再 fallback fitScreen。
+            if (badFrames >= HEAL_AFTER && !healing && now - lastHealMs > 2000L) {
                 healing = true
+                lastHealMs = now
                 post {
-                    // 2026-11-17 修「放大后放手立刻缩回原始大小」：旧版 fitScreen() 把视口重置为全图，
-                    // 用户 zoom 全部丢失。改为轻微缩小 X（zoomOut 一档）脱离 to<from 反转区，
-                    // 保留用户当前缩放——只有当缩放已接近 1（没有可缩的）才退回全图兜底。
                     val scaleX = runCatching {
-                        val v = FloatArray(9)
-                        viewPortHandler.matrixTouch.getValues(v)
-                        v[0]
+                        val v = FloatArray(9); viewPortHandler.matrixTouch.getValues(v); v[0]
                     }.getOrDefault(1f)
-                    if (scaleX > 1.05f) {
-                        runCatching { zoom(0.85f, 1f, width / 2f, height / 2f) }
-                    } else {
-                        runCatching { fitScreen() }
+                    if (scaleX > 1.02f) {
+                        // 极轻微脱离 to<from 反转区，保留用户当前缩放中心与比例
+                        runCatching { zoom(0.97f, 1f, width / 2f, height / 2f) }
                     }
-                    invalidate()
-                    healing = false
                     badFrames = 0
+                    healing = false
+                    invalidate()
                 }
             }
         }

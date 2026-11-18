@@ -1,0 +1,159 @@
+# coding:utf-8
+"""QMT 内置 Python 策略：共振交易文件桥接执行器（2026-11-18）。
+
+部署方法：
+  1. QMT 客户端 → 模型研究 → Python 模型 → 新建策略 → 粘贴本文件；
+  2. 在 init() 里把 ACCOUNT_ID 改成你的资金账号（或从界面参数读）；
+  3. 启动策略（模拟/实盘均可）。PC exe「共振交易」页下单时写 data/_qmt_bridge/orders.json，
+     本策略 run_time 每 CHECK_INTERVAL_SEC 秒读一次 → passorder → 成交回调写回 fills.json。
+
+安全：
+  - 本脚本只读 orders.json，不改 PC 配置；账号只从 UI/常量来，密码不落盘（QMT 客户端登录态）。
+  - prType=11（指定价）、quickTrade=2（定时器回调必须传 2，传 0/1 会被丢弃）。
+  - 主板限制由 PC 侧负责（main_board_only），本脚本再兜底校验一次。
+"""
+import json
+import os
+import time
+
+# ── 用户在 UI 填好后会同步到这些常量；也可在 QMT 模型参数界面直接改 ──
+ACCOUNT_ID = ''                       # 资金账号（必填，QMT 客户端可见）
+STRATEGY_NAME = 'StockAnalysisResonance'
+CHECK_INTERVAL_SEC = 10
+MAX_ORDER_AMOUNT = 30000.0
+MAIN_BOARD_ONLY = True
+BRIDGE_DIR = ''                       # 留空 = 自动探测（见 _bridge_dir）
+
+# QMT 内置全局：ContextInfo 由客户端注入
+
+
+def _bridge_dir():
+    """定位桥接目录：优先显式 BRIDGE_DIR，否则仓库 data/_qmt_bridge。"""
+    if BRIDGE_DIR and os.path.isdir(BRIDGE_DIR):
+        return BRIDGE_DIR
+    here = os.path.dirname(os.path.abspath(__file__))
+    root = os.path.abspath(os.path.join(here, '..', '..'))
+    d = os.path.join(root, 'data', '_qmt_bridge')
+    if os.path.isdir(d):
+        return d
+    try:
+        user_dir = os.path.abspath(os.path.join(os.environ.get('USERPROFILE', ''), 'StockAnalysis', 'data', '_qmt_bridge'))
+        if os.path.isdir(user_dir):
+            return user_dir
+    except Exception:
+        pass
+    return d
+
+
+def _is_main_board(code):
+    """600/601/603/605.SH + 000/001/002/003.SZ；排除科创/创业/北交。"""
+    if '.' not in code:
+        return False
+    num, mkt = code.split('.')
+    return (mkt == 'SH' and num[:3] in ('600', '601', '603', '605')) or \
+           (mkt == 'SZ' and num[:3] in ('000', '001', '002', '003'))
+
+
+def _append_fill(rec):
+    """成交/拒单写回 fills.json（供 PC GUI 显示）。"""
+    path = os.path.join(_bridge_dir(), 'fills.json')
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            d = json.load(f)
+    except Exception:
+        d = {'fills': []}
+    rec = dict(rec)
+    rec['ts_epoch'] = time.time()
+    rec['ts'] = time.strftime('%Y-%m-%d %H:%M:%S')
+    d.setdefault('fills', []).append(rec)
+    d['fills'] = d['fills'][-500:]
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(d, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+
+
+def init(ContextInfo):
+    ContextInfo.accid = ACCOUNT_ID
+    if ACCOUNT_ID:
+        ContextInfo.set_account(ACCOUNT_ID)
+    ContextInfo.bridge_dir = _bridge_dir()
+    ContextInfo.processed = set()      # 防重复消费
+    ContextInfo.run_time('resonance_poll', '{}nSecond'.format(max(1, CHECK_INTERVAL_SEC)),
+                         time.strftime('%Y-%m-%d %H:%M:%S'))
+    print('[StockAnalysis] init ok, bridge=', ContextInfo.bridge_dir,
+          'account=', ACCOUNT_ID or '(未设置)')
+
+
+def resonance_poll(ContextInfo):
+    """定时器回调：读 orders.json → passorder（quickTrade 必须 2）。"""
+    path = os.path.join(ContextInfo.bridge_dir, 'orders.json')
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            doc = json.load(f)
+    except Exception:
+        return
+    for o in (doc.get('orders') or []):
+        key = str(o.get('id') or (str(o.get('qmt_code')) + str(o.get('price')) + str(o.get('qty'))))
+        if key in ContextInfo.processed or o.get('consumed'):
+            continue
+        code = o.get('qmt_code') or ''
+        side = str(o.get('side') or 'buy').lower()
+        qty = int(o.get('qty') or 0)
+        price = float(o.get('price') or 0)
+        amount = qty * price
+        if not code or qty <= 0 or price <= 0 or not ACCOUNT_ID:
+            _append_fill({'id': key, 'status': 'REJECTED', 'reason': '参数不全/账号未设置',
+                          'code': code, 'qty': qty, 'price': price})
+            ContextInfo.processed.add(key)
+            continue
+        if MAIN_BOARD_ONLY and not _is_main_board(code):
+            _append_fill({'id': key, 'status': 'REJECTED', 'reason': '非主板标的（UI 主板开关）',
+                          'code': code, 'qty': qty, 'price': price})
+            ContextInfo.processed.add(key)
+            continue
+        if amount > MAX_ORDER_AMOUNT:
+            _append_fill({'id': key, 'status': 'REJECTED',
+                          'reason': '单笔金额%.0f>上限%.0f' % (amount, MAX_ORDER_AMOUNT),
+                          'code': code, 'qty': qty, 'price': price})
+            ContextInfo.processed.add(key)
+            continue
+        # opType: 23 买 / 24 卖；orderType 1101 按股；prType 11 指定价；quickTrade 2 定时器必须
+        op = 23 if side == 'buy' else 24
+        try:
+            ret = passorder(op, 1101, ACCOUNT_ID, code, 11, price, qty,
+                            STRATEGY_NAME, 2, str(o.get('tag') or key), ContextInfo)
+            _append_fill({'id': key, 'status': 'SENT' if ret == 0 else 'FAILED',
+                          'ret': ret, 'code': code, 'qty': qty, 'price': price,
+                          'tag': o.get('tag', '')})
+        except Exception as e:
+            _append_fill({'id': key, 'status': 'ERROR', 'reason': str(e),
+                          'code': code, 'qty': qty, 'price': price})
+        ContextInfo.processed.add(key)
+
+
+def deal_callback(ContextInfo, dealInfo):
+    """成交回调（仅实盘）→ 写回 fills.json。"""
+    try:
+        code = dealInfo.m_strInstrumentID + '.' + dealInfo.m_strExchangeID
+        _append_fill({'status': 'DEAL', 'code': code,
+                      'qty': int(dealInfo.m_nVolume), 'price': float(dealInfo.m_dPrice),
+                      'remark': getattr(dealInfo, 'm_strRemark', '')})
+    except Exception:
+        pass
+
+
+def order_callback(ContextInfo, orderInfo):
+    """委托状态回调（50已报/55部成/56已成/57废单）。"""
+    try:
+        if int(orderInfo.m_nOrderStatus) == 57:
+            _append_fill({'status': 'INVALID',
+                          'code': getattr(orderInfo, 'm_strInstrumentID', ''),
+                          'reason': getattr(orderInfo, 'm_strErrorMsg', '')})
+    except Exception:
+        pass
+
+
+def handlebar(ContextInfo):
+    """策略骨架要求实现；本策略只用定时器，handlebar 留空。"""
+    pass

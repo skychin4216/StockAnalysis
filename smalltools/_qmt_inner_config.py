@@ -1,0 +1,127 @@
+# -*- coding: utf-8 -*-
+"""QMT 内置 Python 桥接配置 + 指令文件（2026-11-18）。
+
+架构（为什么这样设计）：
+  QMT 内置策略运行在 QMT 客户端自己的 Python 进程里（ContextInfo/passorder），
+  无法 import 我们的 smalltools 模块。因此用**文件桥接**：
+    PC exe/GUI（共振交易控制台）→ 写 data/_qmt_bridge/orders.json
+    QMT 内置策略（run_time 定时）→ 读 orders.json → passorder → 写 fills.json
+    PC exe/GUI → 读 fills.json 显示成交
+  用户信息只存**非敏感项**（资金账号/QMT_PATH/策略名），
+  **绝不存密码**——QMT 客户端已登录，内置策略只需 accid + set_account。
+
+配置文件：data/_qmt_inner_config.json
+"""
+from __future__ import print_function
+import json
+import os
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+CFG_PATH = os.path.join(ROOT, "data", "_qmt_inner_config.json")
+BRIDGE_DIR = os.path.join(ROOT, "data", "_qmt_bridge")
+ORDERS_PATH = os.path.join(BRIDGE_DIR, "orders.json")
+FILLS_PATH = os.path.join(BRIDGE_DIR, "fills.json")
+
+DEFAULTS = {
+    "enabled": False,           # 总开关（默认关）
+    "account_id": "",           # 资金账号（用户从 UI 输入；QMT 客户端内可见）
+    "qmt_path": "",             # QMT 安装路径（可选，内置策略通常不需要）
+    "strategy_name": "StockAnalysisResonance",  # passorder 的 strategyName（追踪来源）
+    "check_interval_sec": 10,   # QMT 内置策略轮询 orders.json 间隔
+    "max_order_amount": 30000,  # 单轮最大金额（与半仓 25000 呼应）
+    "allow_main_board_only": True,  # 主板限制
+    "note": "只存非敏感信息；密码不落盘，由 QMT 客户端登录态提供",
+}
+
+
+def _atomic_write(path, obj):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix="_qmt_", suffix=".json", dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, path)
+    except Exception:  # noqa: BLE001
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+
+
+def load():
+    cfg = dict(DEFAULTS)
+    try:
+        with open(CFG_PATH, "r", encoding="utf-8") as f:
+            u = json.load(f)
+        if isinstance(u, dict):
+            for k in DEFAULTS:
+                if k in u:
+                    cfg[k] = u[k]
+    except Exception:  # noqa: BLE001
+        pass
+    return cfg
+
+
+def save(patch):
+    cfg = load()
+    if isinstance(patch, dict):
+        for k in DEFAULTS:
+            if k in patch and k != "note":
+                cfg[k] = patch[k]
+    _atomic_write(CFG_PATH, cfg)
+    return cfg
+
+
+def write_orders(orders, meta=None):
+    """PC 侧写指令文件。orders=[{code,side,qty,price,tag}]；code 转成 QMT 的 XXXXXX.SH/SZ。"""
+    def qmt_code(c):
+        c = str(c or "")
+        if "." in c:
+            return c
+        digits = "".join(ch for ch in c if ch.isdigit())[-6:]
+        mkt = "SH" if digits[0] in "69" else ("BJ" if digits[0] in "48" else "SZ")
+        return digits + "." + mkt
+    payload = {
+        "updated": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "meta": meta or {},
+        "orders": [dict(o, qmt_code=qmt_code(o.get("code")), consumed=False)
+                   for o in orders],
+    }
+    _atomic_write(ORDERS_PATH, payload)
+    return payload
+
+
+def read_fills(since_ts=0):
+    """PC 侧读 QMT 回写的成交/状态。"""
+    try:
+        with open(FILLS_PATH, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        fills = d.get("fills") or []
+        return [x for x in fills if float(x.get("ts_epoch", 0)) >= since_ts]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--set", nargs="*", default=[])
+    a = ap.parse_args()
+    if a.set:
+        patch = {}
+        for kv in a.set:
+            if "=" in kv:
+                k, v = kv.split("=", 1)
+                if k in DEFAULTS and k != "note":
+                    if k in ("enabled", "allow_main_board_only"):
+                        patch[k] = v.lower() in ("1", "true", "yes")
+                    elif k in ("check_interval_sec", "max_order_amount"):
+                        patch[k] = float(v)
+                    else:
+                        patch[k] = v
+        print(json.dumps(save(patch), ensure_ascii=False, indent=2))
+    else:
+        print(json.dumps(load(), ensure_ascii=False, indent=2))
+        print("bridge dir:", BRIDGE_DIR)
