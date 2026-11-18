@@ -1123,6 +1123,14 @@ def build_candidates(cache, industry, ctx=None):
     data["portfolio"] = assess_portfolio(data["positions"])
     data = _attach_tech(data, cache)
     data = _quality_gate(data, cache)
+    # 2026-11-18 用户Q1：板块轮动+预备队不再单独推送，作为"半精选"经共振+趋势过滤后
+    # 并入短线竞争（与其它短线候选一起生成订单）。PREFILTERED_MERGE=0 可关闭。
+    try:
+        import _prefiltered_merge as _PM
+        _pm_stats = _PM.merge(data, log=print)
+        data["prefiltered_merge"] = _pm_stats
+    except Exception as _e:  # noqa: BLE001
+        print("[prefiltered_merge] 跳过：%s" % _e)
     # 2026-10-28：执行层 gap 闸门（仅 09:25–09:45 生效；EOD 轮次自动跳过）
     try:
         data = apply_auction_gate(data, cache)
@@ -1309,10 +1317,7 @@ def send_wechat(new_data, old_data, cfg):
         for it in items:
             if it["secid"] not in old_data:
                 added.setdefault(period, []).append(it)
-    for it in new_data["prepared"]:
-        if it["secid"] not in old_data and all(
-                it["secid"] not in v for v in new_data["groups"].values()):
-            added.setdefault("预备队", []).append(it)
+    # 2026-11-18 用户Q1：预备队已并入短线竞争，不再单独推送
     if not added:
         return False
     lines = []
