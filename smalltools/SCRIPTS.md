@@ -1279,6 +1279,19 @@ resonance_trade_tab.py = 雷达→共振交易 tab（仓位/持仓显示+可改�
 用法 python smalltools/_resonance_config.py [--set capital_limit=30000 position_ratio=0.6]；默认可用=50000×0.5=25000。
 
 ### _bt_regression_select.py  选股链路回溯验证（2026-11-19）
-删除板块轮动/预备队/关注池脚本后的回归自检：core模块import、7信号、埋伏近5日、候选评分、
+删除板块轮动/预备队/关注池脚本后的回归自检：core模块import、8信号(含TREND)、埋伏近5日、候选评分、
 groups结构、push_latest无rotation/prepared，6项全PASS。
 用法 python smalltools/_bt_regression_select.py。
+
+### _bugfix_ab_bt.py  串码脏数据收益对照（2026-11-20）
+在干净 kline_store 人工注入 11-13 平安银行串码脏点(×300)，对比消毒前后共振买点/ATR。
+结论：199只中57只(28.6%)共振买点被脏点吞掉，消毒后恢复；ATR 中位膨胀 922.9 倍。
+用法 python smalltools/_bugfix_ab_bt.py；输出 data/_stats/bugfix_ab_bt.json。
+
+### _resonance_dedupe_ab.py  同族摆动指标去重 A/B（2026-11-20）
+参考外部文档「多指标共振买卖点体系」的同族去重(WR/RSI/SKDJ取max)+RSI6>80否决，
+全池700只 A/B 对照（信号预计算5变体共享）。结论：两改动均无提升——
+baseline(现状阈值3) 均+1.021%/稳健+0.607%/盈亏比1.84 全面优于去重变体(1.72~1.81)，
+RSI6>80否决与baseline完全一致(买点天然不在超买区)。按「有提升才改」约定不改生产。
+用法 python smalltools/_resonance_dedupe_ab.py [--max-codes 700]；输出 data/_stats/resonance_dedupe_ab.json。
+分析全文 docs/refer_docs/20261120_多指标共振买卖点体系.md。
