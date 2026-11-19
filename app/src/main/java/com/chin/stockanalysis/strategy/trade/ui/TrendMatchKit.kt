@@ -58,7 +58,9 @@ object TrendMatchKit {
             }
         } catch (_: Exception) {}
         box.addView(TextView(ctx).apply {
-            text = "匹配趋势：$tag" + (if (!state.isNullOrBlank()) " · SAR·$state" else "") +
+            // 2026-11-20：SAR→BB 口径统一（BB 中轨上方/下方）
+            text = "匹配趋势：$tag" +
+                (if (!state.isNullOrBlank()) " · BB·${if (bullish) "中轨上方" else "中轨下方"}" else "") +
                 (if (bullish) " · 方向:偏多" else " · 方向:震荡/谨慎") +
                 (PatternProbability.of(tag, state)
                     ?.let { " · " + PatternProbability.format(it) } ?: "")

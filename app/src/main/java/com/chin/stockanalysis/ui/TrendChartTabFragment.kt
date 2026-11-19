@@ -1068,7 +1068,9 @@ class TrendChartTabFragment : Fragment() {
             }
         } catch (_: Exception) {}
         box.addView(TextView(ctx).apply {
-            text = "匹配趋势：$tag" + (if (!state.isNullOrBlank()) " · SAR·$state" else "") +
+            // 2026-11-20：SAR→BB 口径统一
+            text = "匹配趋势：$tag" +
+                (if (!state.isNullOrBlank()) " · BB·${if (bullish) "中轨上方" else "中轨下方"}" else "") +
                 (if (bullish) " · 方向:偏多" else " · 方向:震荡/谨慎") +
                 (com.chin.stockanalysis.strategy.analysis.PatternProbability.of(tag, state)
                     ?.let { " · " + com.chin.stockanalysis.strategy.analysis.PatternProbability.format(it) } ?: "")

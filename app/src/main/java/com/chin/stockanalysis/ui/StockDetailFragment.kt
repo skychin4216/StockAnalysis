@@ -2176,12 +2176,13 @@ class StockDetailFragment : Fragment() {
         }
         val match = TrendPatternEngine.match(allKlineSnaps)
         if (match == null) {
-            val sar = computeSar(allKlineSnaps)
-            val last = sar.lastOrNull()
-            val sarTxt = if (last != null && !last.second.isNaN())
-                "SAR %s %.2f".format(if (last.first) "上升(看多)" else "下降(看空)", last.second)
-            else "SAR 未收敛"
-            addMatchNote("🔍 未匹配到形态图谱（近 ${allKlineSnaps.size} 根K线无明确形态）｜$sarTxt" +
+            // 2026-11-20：SAR(滞后)→BB 状态（近20日收盘 vs 中轨MA20，更贴近当下位置）
+            val recent = allKlineSnaps.takeLast(20).map { it.close }
+            val bbTxt = if (recent.size >= 20) {
+                val mid = recent.average()
+                "BB ${if (recent.last() > mid) "中轨上方(偏强)" else "中轨下方(偏弱)"}"
+            } else "BB 数据不足"
+            addMatchNote("🔍 未匹配到形态图谱（近 ${allKlineSnaps.size} 根K线无明确形态）｜$bbTxt" +
                 "。这不算坏信号，只是没有形态加成。")
             return
         }
@@ -2219,7 +2220,8 @@ class StockDetailFragment : Fragment() {
         })
         if (!match.stateLabel.isNullOrBlank()) {
             titleRow.addView(TextView(ctx).apply {
-                text = " SAR·${match.stateLabel}"
+                // 2026-11-20：SAR 滞后严重 → BB 布林位置状态（与扫描页口径统一）
+                text = " BB·${if (match.stateBull) "中轨上方" else "中轨下方"}"
                 textSize = 11f
                 setTextColor(if (match.stateBull) Color.parseColor("#E53935") else Color.parseColor("#43A047"))
                 setTypeface(null, Typeface.BOLD)
