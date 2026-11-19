@@ -157,8 +157,10 @@ private fun mapPeriod(p: String?): String = when (p) {
 
 private suspend fun snapsOf(ctx: PipelineContext, code: String, n: Int = 60): List<DailySnapshotEntity> {
     return try {
-        StockDatabase.getInstance(ctx.androidContext).dailySnapshotDao().getByCode(code, n)
-            .sortedBy { it.date }
+        // 2026-11-20：统一消毒——原始表里平安银行11-13串码(high=3634)会让 ATR 算成 4320%
+        com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(
+            StockDatabase.getInstance(ctx.androidContext).dailySnapshotDao().getByCode(code, n)
+                .sortedBy { it.date })
     } catch (_: Exception) {
         emptyList()
     }

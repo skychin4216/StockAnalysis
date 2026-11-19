@@ -640,13 +640,18 @@ class QuantWorkbenchFragment : Fragment() {
             TPlanCache.load(requireContext())
             val db = StockDatabase.getInstance(requireContext())
             val positions = runCatching { db.realPositionDao().getAllActive() }.getOrDefault(emptyList())
-            val accounts = positions.groupBy { it.accountId }
+            // 2026-11-20：以固定账户表为基底 merge 持仓——qmt_live 等无持仓账户也要显示
+            // （旧版 distinct accountId，无持仓的账户整块消失）。
+            val byAccount = positions.groupBy { it.accountId }.toMutableMap()
+            for (acc in com.chin.stockanalysis.strategy.trade.HoldingsAccountStore.load(requireContext())) {
+                if (!byAccount.containsKey(acc.id)) byAccount[acc.id] = emptyList()
+            }
             withContext(Dispatchers.Main) {
                 list.removeAllViews()
-                if (accounts.isEmpty()) {
+                if (byAccount.isEmpty()) {
                     list.addView(loadingTv(requireContext(), "（暂无实仓，先到「账户」录入持仓）"))
                 } else {
-                    accounts.forEach { (accId, ps) -> list.addView(buildAccountBlock(accId, ps, isTt, usecaseId)) }
+                    byAccount.forEach { (accId, ps) -> list.addView(buildAccountBlock(accId, ps, isTt, usecaseId)) }
                 }
             }
         }

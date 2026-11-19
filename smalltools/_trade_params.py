@@ -558,6 +558,18 @@ def build_rows(is_tt=True, store=None):
         if not h.get("code"):
             continue
         by_acc.setdefault(h.get("account") or "main", []).append(h)
+    # 2026-11-20：并入 QMT 实盘账户（独立事实源 _qmt_live_positions.json，不在 _holdings.json）
+    try:
+        from _qmt_live import load as _qmt_load
+        _qp = _qmt_load()
+        if _qp:
+            by_acc["qmt_live"] = [
+                {"code": str(p.get("code") or "")[-6:], "name": p.get("name") or "",
+                 "qty": int(p.get("qty") or 0), "avg": float(p.get("avg") or 0.0)}
+                for p in _qp if str(p.get("code") or "")[-6:].isdigit()
+            ]
+    except Exception:  # noqa: BLE001
+        pass
     rows = []
     for acc, hs in by_acc.items():
         wr = win_rate([h["code"] for h in hs])

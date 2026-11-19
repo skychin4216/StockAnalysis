@@ -146,7 +146,9 @@ object ResonanceAmbushKit {
                 continue
             }
             val snaps = try {
-                dao.getByCode(code, RESONANCE_BARS).sortedBy { it.date }
+                // 2026-11-20：统一消毒——与详情页 bars 同源同口径，防串码脏点造成假共振/圈圈错位
+                com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(
+                    dao.getByCode(code, RESONANCE_BARS).sortedBy { it.date })
             } catch (_: Exception) { emptyList() }
             if (snaps.size < 40) continue
             scanned++

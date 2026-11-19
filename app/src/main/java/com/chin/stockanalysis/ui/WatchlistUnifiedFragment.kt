@@ -1059,7 +1059,9 @@ class WatchlistUnifiedFragment : Fragment() {
             val rows = StockDatabase.getInstance(requireContext()).dailySnapshotDao().getRecentDays(20)
             val out = HashMap<String, Double>()
             rows.groupBy { normalizeCode(it.code) }.forEach { (code, list) ->
-                val bars = list.filter { it.close > 0 && it.high > 0 && it.low > 0 }.sortedBy { it.date }
+                // 2026-11-20：先消毒（原始表含11-13串码high=3634会让ATR爆到4320%）
+                val bars = com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(
+                    list.filter { it.close > 0 && it.high > 0 && it.low > 0 }.sortedBy { it.date })
                 if (bars.size < 2) return@forEach
                 val trs = (1 until bars.size).map { i ->
                     val b = bars[i]

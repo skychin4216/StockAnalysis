@@ -29,8 +29,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 
-from _kline_store import load_store                       # noqa: E402
+from _kline_store import load_store, sanitize_snaps       # noqa: E402
 from _resonance_signals import _signal_points           # noqa: E402
+
+# 2026-11-20：共振选股数据新鲜度硬闸——末根K线距今超过该天数则整票跳过，
+# 防止用陈旧日线（如停在11-13）算「假共振」选中下跌票。
+FRESH_MAX_DAYS = 5
 import _resonance_signals as _RS                          # noqa: E402  ST过滤单一来源
 from _resonance_trade import eval_effectiveness           # noqa: E402
 from _resonance_order import dynamic_order                # noqa: E402
@@ -186,8 +190,20 @@ def candidates(store, max_items=5, min_strong=None):
         _sn = (item.get("snaps") or []) if isinstance(item, dict) else []
         if not _RS.is_tradeable(code, item=item, snaps=_sn):
             continue
-        snaps = [s for s in (item.get("snaps") or []) if s.get("close") and s.get("date", "") >= "2022-01-01"]
+        raw_snaps = [s for s in (item.get("snaps") or [])
+                     if s.get("close") and s.get("date", "") >= "2022-01-01"]
+        # 2026-11-20：① 消费端消毒（平安银行11-13串码3634等脏点，否则共振/ATR全错）
+        snaps = sanitize_snaps(raw_snaps)
         if len(snaps) < 90:
+            continue
+        # ② 末根新鲜度硬闸：陈旧日线（如停在几天前）算出来的共振是假的，绝不下单
+        try:
+            import datetime as _dt
+            last_date = str(snaps[-1].get("date", ""))
+            days_old = (_dt.date.today() - _dt.datetime.strptime(last_date, "%Y-%m-%d").date()).days
+            if days_old > FRESH_MAX_DAYS:
+                continue
+        except (ValueError, TypeError, IndexError):
             continue
         sig = _signal_points(snaps[-80:])
         buy = {}; sell = {}

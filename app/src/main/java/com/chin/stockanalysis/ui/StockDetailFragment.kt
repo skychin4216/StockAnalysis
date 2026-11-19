@@ -1129,7 +1129,10 @@ class StockDetailFragment : Fragment() {
             val near = list.subList(i - 3, i + 4).map { it.close }
                 .filterIndexed { idx, _ -> idx != 3 }.sorted()
             val med = near[near.size / 2]
-            if (med > 0 && (c > med * 8 || c < med / 8)) {
+            // 2026-11-20：补 high 判据——close正常但 high=3634（分时价混入）同样要清，
+            // 否则 ATR(用high算TR)仍会爆到4320%（用户实测）。
+            val highBad = list[i].high > med * 8 || list[i].high < med / 8
+            if (med > 0 && (c > med * 8 || c < med / 8 || highBad)) {
                 bad.add(list[i].date to c)
             }
         }
