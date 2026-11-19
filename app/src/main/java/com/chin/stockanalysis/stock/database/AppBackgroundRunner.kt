@@ -270,12 +270,11 @@ object AppBackgroundRunner {
         }
     }
 
-    @Volatile
-    private var started = false
+    /** 2026-11-19 修 APK 双开：原子守卫，多入口并发调用只启动一次。 */
+    private val started = java.util.concurrent.atomic.AtomicBoolean(false)
 
     fun start(context: Context, scope: CoroutineScope) {
-        if (started) return
-        started = true
+        if (!started.compareAndSet(false, true)) return
         Log.i(TAG, "🚀 启动后台任务")
         EastMoneyHotSectorSource.startPoolScheduler(scope)
         StockDataCenter.init(context.applicationContext, scope)

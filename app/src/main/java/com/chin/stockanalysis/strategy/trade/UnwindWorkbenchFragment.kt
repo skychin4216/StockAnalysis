@@ -494,9 +494,13 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
                 else -> "持有"
             }
             val rate = rateMap[b.id]
-            val rateText = if (rate != null && rate.second > 0)
-                // 2026-11-14 用户口径：文案改「做T成功率」（口径 = 做T配对记录 CLOSED 中 profit>0 的占比）
-                "做T成功率 %.0f%%(n=%d)".format(rate.first * 100.0 / rate.second, rate.second) else "做T成功率 —"
+            // 2026-11-15：样本量过小（n<3）时 100% 是统计假象（全库仅 1 笔 CLOSED 时也显示 100%(n=1)），
+            // 故 n<3 显示「样本不足」，避免误导。口径 = 做T配对记录 CLOSED 中 profit>0 的占比。
+            val rateText = if (rate != null && rate.second >= 3) {
+                "做T成功率 %.0f%%(n=%d)".format(rate.first * 100.0 / rate.second, rate.second)
+            } else if (rate != null && rate.second > 0) {
+                "做T成功率 样本不足(n=%d)".format(rate.second)
+            } else "做T成功率 —"
             // 账户级汇总：列序与 HEAD_COLS 对齐（账户 | 操作 | 持仓 | 入选日 | 成本 | 现价 | 主力 | 套牢 | 盈亏 | 振幅 | 适宜度）。
             // 入选日/现价/主力/套牢 是单票维度，账户行填「—」；资金/仓位/满仓/成功率 并入「操作」列第二行。
             // 2026-11-14 用户口径：账户行「操作」列只保留「成功率 xx%」
@@ -529,7 +533,7 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
             val pair = accountRow(
                 b, cells,
                 onEdit = toggleAccount,
-                onSettings = { showAccountSettings(b) },
+                onSettings = { showAccountOps(b) },
                 onToggle = toggleAccount
             )
             // 备注列：单击仍归「折叠/展开」，长按才看成功率明细（避免抢占中间区域的折叠手势）
@@ -600,31 +604,6 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
             )
         ) else report.append("  总资金 未设置（长按账户名 → 账户设置）\n")
         report.append("  可T %d 只 / 共 %d 只\n".format(canTTotal, rowTotal))
-        // 2026-11-14 用户口径（改）：全仓合计 ≤ 6 只（**含基金**）。超限**自动削仓**
-        //   （AutoTradeExecutor.autoTrimOverflow：浮亏最大优先 → 同幅度取市值大的，整只清掉，
-        //    每日一次、只用实时价、虚拟盘成交回写持仓）。此处只做预告 + 名单展示。
-        val capTotal = SimulatedPickEngine.TOTAL_MAX_HOLD
-        if (rowTotal > capTotal) {
-            val over = rowTotal - capTotal
-            val suggest = allRows
-                .sortedWith(compareBy<Pair<String, StockRow>> { it.second.pnlPct }
-                    .thenByDescending { it.second.amp })
-                .take(over)
-            val sbW = StringBuilder("⚠ 全仓合计 $rowTotal 只 > 上限 $capTotal 只（含基金）→ 程序自动削仓 $over 只\n")
-            suggest.forEachIndexed { i, p ->
-                sbW.append("  ${i + 1}. ${p.second.name} ${bareCode(p.second.code)}（${p.first}）")
-                sbW.append(" 盈亏${"%+.2f".format(p.second.pnlPct)}%\n")
-            }
-            sbW.append("削仓由 AutoTradeExecutor 盘中自动执行（每交易日一次，虚拟盘成交已回写持仓）；如需真降实盘名额请手动确认。")
-            container.addView(TextView(requireContext()).apply {
-                text = sbW.toString().trimEnd()
-                textSize = 11.5f
-                setTextColor(Color.parseColor("#C62828"))
-                setBackgroundColor(Color.parseColor("#FDECEA"))
-                setPadding(px(8), px(6), px(8), px(6))
-            }, 0)
-            report.append("\n").append(sbW).append("\n")
-        }
         report.append(profitHistoryText(totMv, totPnl))
         lastReport = report.toString()
     }
@@ -868,6 +847,37 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
             setOnClickListener { onClick() }
             layoutParams = LinearLayout.LayoutParams(px(20), px(20)).apply { rightMargin = px(6) }
         }
+
+    /** 长按账户名 → 操作菜单：账户设置 / 清空账户。复用与「持仓页清空账户」相同的 deleteByAccount。 */
+    private fun showAccountOps(b: AccBlock) {
+        val ctx = requireContext()
+        val ops = arrayOf("账户设置（改名/资金）", "清空账户持仓")
+        AlertDialog.Builder(ctx)
+            .setTitle("账户操作 · ${b.label}")
+            .setItems(ops) { _, which ->
+                when (which) {
+                    0 -> showAccountSettings(b)
+                    1 -> AlertDialog.Builder(ctx)
+                        .setTitle("确认清空 · ${b.label}")
+                        .setMessage("将删除该账户全部持仓记录（不可恢复）。")
+                        .setPositiveButton("清空") { _, _ ->
+                            lifecycleScope.launch(Dispatchers.IO) {
+                                runCatching {
+                                    StockDatabase.getInstance(ctx).realPositionDao().deleteByAccount(b.id)
+                                }
+                                withContext(Dispatchers.Main) {
+                                    toast("已清空 ${b.label}")
+                                    refresh()
+                                }
+                            }
+                        }
+                        .setNegativeButton("取消", null)
+                        .show()
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
 
     /** 账户设置（长按账户名）：改名 + 总资金。替代已删除的「账户管理」页。 */
     private fun showAccountSettings(b: AccBlock) {

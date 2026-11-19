@@ -69,6 +69,44 @@ inner.addView(searchBar)                                 // 挂到内容区；�
 - `gradlew :app:compileDebugKotlin` BUILD SUCCESSFUL；
 - 真机打开 抄底/高息/因子/指标 → 各点 🔍搜索 → 应都是同一套「输入股票代码/名称 + 输入框 + 🔍」。
 
+### 1.6 顶部控制条 = `QuantUiKit.radarBar`（雷达 6 页 + 股池 4 页共用）
+
+行1 固定顺序：`持仓成分 · 仅主板(开/关) · pos120 · 埋伏 ·（弹簧）· 🔍`（**禁止各页手搓**）。
+
+| 页面族 | 成员 | 语义 |
+|---|---|---|
+| 雷达 | 雷达TOP10 / 抄底 / ETF / 高息 / 因子 / 指标 | 过滤**股票行** |
+| 股池 | 龙头 `SectorLeaderMapFragment` / 行业+概念 `SectorTabFragment` / 备选池 `WatchlistUnifiedFragment` | 见下 |
+
+股池四页（2026-11-14 接入）：
+- **持仓成分 / 埋伏**（互斥）：持仓成分 = 只留含持仓股的板块。判定统一走
+  `strategy/gate/SectorHoldIndex`（持仓 → `BoardPosGate.info().boards` 板块名；映射缺失时回落
+  `filesDir/sector_leaders_cache.json`），取不到数据要明确提示「未下载板块映射」，不许瞎猜。
+- **仅主板 / pos120**：作用在**展开后的成分股**（龙头页评分榜、行业/概念页点行展开的 Top20 成分）。
+- **🔍**：过滤板块行（板块名 / 代码 / 领涨股；`StockSearch.rank` 自带 `BoardIndex` 板块 tag 反查）。
+- 备选池（股票页）两个开关直接筛股票行，pos120 走 `BoardPosGate.filterOutHigh`。
+
+布局坑：控制条必须挂在 **ScrollView 之外**（否则随列表滚走），`addView` 时显式
+`LayoutParams(MATCH_PARENT, WRAP_CONTENT)`，不要把 root 自带 layoutParams 带进 ScrollView。
+
+### 1.7 板块成分取数 = `SectorLeaderCache` + 「非交易时段不联网」（2026-11-14 用户口径）
+
+读写点**只有一个**：`strategy/gate/SectorLeaderCache`（`filesDir/sector_leaders_cache.json`，
+`{BK: {time,name,leaders[{code,name,price,chg,turn,flow,cap,board,lim,brd}]}}`）。
+龙头页 / 行业概念页 / 板块详情页 / 持仓成分判定（`SectorHoldIndex`）全部走它，禁止再各写一份 JSON 逻辑。
+
+取数时序（**不许改成"每次打开都联网"**）：
+
+| 时段 | 行为 | 提示语 |
+|---|---|---|
+| 交易中（`ChinaMarketTradingHours.a股是否交易中()`） | 先联网 `fetchSectorLeaders`，失败回落缓存 | 回落时「⚠ 东财取数失败，显示本地缓存成分（非实时）」 |
+| 非交易（收盘后/周末/节假日/午休） | **直接读缓存，不联网**；缓存缺失才联网补一次 | 「📴 非交易时段：显示本地缓存的板块成分（不联网）」 |
+
+- 内存 TTL：交易中 10 分钟 / 非交易 60 分钟（成分收盘后不变，别每 30 秒重算）。
+- 网络层已加**双域名回退**：`fetchSectorLeaders` 先 `push2delay`、空再 `push2`（`DataConfig.eastmoneyPush2Raw`），
+  两次都空才判「取不到」；`push2` 直连在多数网络不可用，仅作限流时的机会性重试。
+- 注意别把"非交易时段读缓存"写成"限流"提示——用户会以为是故障，实际是正常行为。
+
 ## 2. 全池/因子扫描取数 = `getAllCodes()` 全样本宇宙（禁止单日 `getStockCodesByDate`）
 
 ### 2.1 何时用

@@ -108,6 +108,8 @@ object PositionAdvice {
     // ───────────────────── ② 斜率档 / 量比 ─────────────────────
 
     fun slopeStage(bars: List<DailySnapshotEntity>, price: Double): Stage {
+        // DAO getByCode 返回 date DESC，必须按升序使用
+        val bars = bars.sortedBy { it.date }
         val cl = bars.map { it.close }.filter { it > 0 }
         if (cl.size < 35) return Stage("未知", 0.0, 0.0)
         fun ma(list: List<Double>, n: Int): Double =
@@ -143,6 +145,8 @@ object PositionAdvice {
         label: String = "中线",
         code: String = ""
     ): Adv {
+        // DAO getByCode 返回 date DESC，必须按升序使用（同 boardState3 / UnwindWorkbenchFragment）
+        val bars = bars.sortedBy { it.date }
         val (_, idxName) = boardIndex(code)
         val cl = bars.map { it.close }.filter { it > 0 }
         if (cl.size < 25) {
@@ -336,6 +340,8 @@ object PositionAdvice {
         label: String = "中线",
         code: String = ""
     ): Route {
+        // DAO getByCode 返回 date DESC，必须按升序使用（同 boardState3 / UnwindWorkbenchFragment）
+        val bars = bars.sortedBy { it.date }
         val (_, idxName) = boardIndex(code)
         val cl = bars.map { it.close }.filter { it > 0 }
         if (cl.size < 25) {
@@ -389,7 +395,7 @@ object PositionAdvice {
                 // §66：走平+指数强势 = 上升中继，TREND +0.63% 远优于只做T +0.38%
                 algo = "TREND_FOLLOW"; keep = 0.7
                 addPlan = "不再减仓；破 MA20 才出（正金字塔小仓加）"
-                why = "MA20走平但${idxName}指数强势：实测 TREND +0.63%% / 只做T +0.38%%，按趋势跟随"
+                why = "MA20走平但${idxName}指数强势：实测 TREND +0.63% / 只做T +0.38%，按趋势跟随"
             }
             stage == "破位" -> {
                 if (vr >= HEAVY_VOL) {
@@ -401,7 +407,7 @@ object PositionAdvice {
                     // §66：破位+指数强势，左侧等待最差（减仓 -0.05%）vs TREND +0.05%
                     algo = "TREND_FOLLOW"; keep = 0.6
                     addPlan = "按趋势跟随，收回 MA20 即持有，再破再出"
-                    why = "破位但${idxName}指数强势：实测 TREND +0.05%% vs 减仓 -0.05%%，不该在此左侧等待"
+                    why = "破位但${idxName}指数强势：实测 TREND +0.05% vs 减仓 -0.05%，不该在此左侧等待"
                 } else {
                     algo = "LEFT_DIP_WAIT"; keep = 0.6
                     addPlan = "等收回MA20再谈加仓"
@@ -423,7 +429,7 @@ object PositionAdvice {
                 // §66：该格 HOLD5 +0.52% 最肥（减到 0.3 只剩 +0.15%）→ 只降一档防补跌
                 algo = "SCALE_OUT"; keep = 0.7
                 addPlan = "禁止加仓（板块走弱，但不建议砍到半仓以下）"
-                why = "个股上涨加速但${idxName}指数${label}：实测该格 HOLD5 +0.52%% 最肥，只降一档"
+                why = "个股上涨加速但${idxName}指数${label}：实测该格 HOLD5 +0.52% 最肥，只降一档"
             }
             pos <= LOW_POS && idxWeak -> {
                 algo = "INTRA_T"; keep = 0.6

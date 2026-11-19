@@ -109,6 +109,9 @@ object CandidatePool {
         // 1.5 并入 PC 统一备选项池（核心龙头已在 Leaders；补 中市值 + ETF 每板块 top10），对齐 PC 口径
         val uni = loadUniverse(context)
         if (uni != null) {
+            // 关注池/实仓最优先（必须先于 midcap 截断，否则会被 150 上限挤掉）
+            var addedWatch = 0
+            for (c in (uni.watch + uni.holdings)) if (pool.add(c)) addedWatch++
             val midcapCap = 150
             var addedMid = 0
             for (c in uni.midcap.take(midcapCap)) if (pool.add(c)) addedMid++
@@ -117,7 +120,7 @@ object CandidatePool {
             for ((_, codes) in uni.etfTop10) {
                 for (c in codes.take(5)) if (seenEtf.add(c)) { pool.add(c); addedEtf++ }
             }
-            Log.i(TAG, "✅ PC统一池: 中市值+${addedMid}只, ETF板块top10+${addedEtf}只")
+            Log.i(TAG, "✅ PC统一池: 关注/实仓+${addedWatch}只, 中市值+${addedMid}只, ETF板块top10+${addedEtf}只")
         }
 
         // 2. 🤖 AI 查询热门板块（年度/月度/周度/昨日）
@@ -233,7 +236,11 @@ object CandidatePool {
     private data class Universe(
         val leaders: List<Pair<String, List<String>>>,
         val midcap: List<String>,
-        val etfTop10: Map<String, List<String>>
+        val etfTop10: Map<String, List<String>>,
+        // 2026-11-16 用户口径：关注池 + 实仓强制并入备选池（伊利这类「市值超中市值上限、
+        // 又不是 ETF 前五」的必需票不能被漏掉）
+        val watch: List<String> = emptyList(),
+        val holdings: List<String> = emptyList()
     )
 
     private fun loadUniverse(context: Context): Universe? = try {
@@ -261,7 +268,14 @@ object CandidatePool {
             for (k in 0 until arr.length()) lst.add(arr.getString(k))
             etfTop10[key] = lst
         }
-        Universe(leaders, midcap, etfTop10)
+        fun arr(name: String): List<String> {
+            val out = mutableListOf<String>()
+            if (!root.has(name)) return out
+            val a = root.optJSONArray(name) ?: return out
+            for (k in 0 until a.length()) out.add(a.getString(k))
+            return out
+        }
+        Universe(leaders, midcap, etfTop10, arr("watch"), arr("holdings"))
     } catch (_: Exception) { null }
 
     private suspend fun buildSnapshotFromCodes(

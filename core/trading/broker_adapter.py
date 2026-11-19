@@ -250,6 +250,50 @@ class QmtAdapter(BrokerAdapter):
                     order_ref=str(order_ref), error="" if r == 0 else "ret=%s" % r,
                     ts=time.time())
 
+    def positions(self) -> List[Position]:
+        """QMT 持仓（2026-11-19 补缺口）：xtquant 返回 QMT 格式，统一转内部 secid。
+
+        此前 QmtAdapter 未覆写，继承基类空实现 → LiveTradeChannel 查持仓恒为空。
+        不依赖真实 QMT：未就绪时抛 NotReadyError，绝不静默返回空假装无持仓。
+        """
+        t = self._ensure()
+        from xtquant.xttype import StockAccount
+        account_id = os.environ.get("QMT_ACCOUNT", "")
+        ps = t.query_stock_positions(StockAccount(account_id)) or []
+        try:
+            from core.trading.instrument import to_secid
+        except ImportError:  # noqa: BLE001
+            def to_secid(code):
+                c = str(code or "")
+                return (c.split(".", 1)[1].lower() + c.split(".", 1)[0]) if "." in c else c
+        out = []
+        for p in ps:
+            xt = str(getattr(p, "stock_code", "") or "")
+            code = to_secid(xt)
+            out.append(Position(
+                code=code, qty=int(getattr(p, "volume", 0) or 0),
+                available=int(getattr(p, "can_use_volume", getattr(p, "volume", 0)) or 0),
+                avg_cost=float(getattr(p, "open_price", 0.0) or 0.0),
+                market_value=float(getattr(p, "market_value", 0.0) or 0.0),
+                pnl_pct=float(getattr(p, "profit_rate", 0.0) or 0.0),
+            ))
+        return out
+
+    def account(self) -> Account:
+        """QMT 资金（2026-11-19 补缺口）：总权益/现金/市值，未就绪抛 NotReadyError。"""
+        t = self._ensure()
+        from xtquant.xttype import StockAccount
+        account_id = os.environ.get("QMT_ACCOUNT", "")
+        a = t.query_stock_asset(StockAccount(account_id))
+        mv = float(getattr(a, "market_value", 0.0) or 0.0)
+        cash = float(getattr(a, "cash", 0.0) or 0.0)
+        frozen = float(getattr(a, "frozen_cash", 0.0) or 0.0)
+        return Account(
+            cash=cash, frozen=frozen, market_value=mv,
+            total=float(getattr(a, "total_asset", 0.0) or (cash + frozen + mv)),
+            gateway=self.name,
+        )
+
     def close(self) -> None:
         if self._trader is not None:
             try:

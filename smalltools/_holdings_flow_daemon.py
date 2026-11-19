@@ -1000,6 +1000,16 @@ def run_once(force_push=False, dry=False):
     smalltools/_holdings_mgmt.py 编排，exe/apk/pc 三端同源。
     本函数仅做委派；守护的调度/心跳/睡眠逻辑保持不变。
     """
+    # 2026-11-19：先处理 QMT 完整版策略的成交回报 → 回写 qmt_live 事实源 → 推 APK。
+    # 无 fills/无成交时是廉价的空读，不影响主流程；失败不阻塞持仓监控。
+    try:
+        from _qmt_fills_apply import apply as _qmt_fills
+        _qr = _qmt_fills(dry=dry) or {}
+        if _qr.get("n"):
+            sys.stderr.write("[qmt_live] 成交回写 %d 笔 apk_push=%s\n"
+                             % (_qr["n"], _qr.get("apk_push")))
+    except Exception:  # noqa: BLE001
+        pass
     from _holdings_mgmt import run_holdings_management
     try:
         m, t = run_holdings_management(force_push=force_push, dry=dry)

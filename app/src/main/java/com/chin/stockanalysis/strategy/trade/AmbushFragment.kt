@@ -36,6 +36,8 @@ import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
  *
  * 二级页签：雷达top10 | 抄底 | ETF | 高息 | 因子（子页复用已有 Fragment）
  * 2026-11-08 用户口径：「指标」移到「技术扫描」下（TrendChartTabFragment 第三个子页）。
+ * 2026-11-16：「共振埋伏」并入雷达top10——当日≥3信号共振买为必要条件+新增「共振」列，
+ *              独立 ResonanceAmbushFragment 页签已删除。
  */
 class AmbushFragment : Fragment() {
 
@@ -43,8 +45,12 @@ class AmbushFragment : Fragment() {
     private lateinit var host: FrameLayout
     // 2026-11-08 用户需求：删掉「📡 雷达图标」那一格，文案简化为「雷达top10」；
     // 同时这一行页签与工作台顶部一级导航（选股/持仓/回测…）统一为：等分屏宽、高度 dp(32)、textSize=10f。
+    // 2026-11-16：共振埋伏已并入「雷达top10」(共振>=3为必要条件+共振列)，删除独立页签
     private val tabs = listOf("雷达top10", "抄底", "ETF", "高息", "因子")
     private var current = -1
+    // 2026-11-17 用户口径：雷达TOP10 表头点列排序（埋伏分/共振），默认升序（低分在前=埋伏机会）
+    private var topSortKey = "score"      // score / resonance / price
+    private var topSortAsc = true
     private var tabViews: List<TextView> = emptyList()
 
     companion object {
@@ -153,7 +159,7 @@ class AmbushFragment : Fragment() {
             1 -> DipPageFragment()
             2 -> EtfHoldingsFragment()
             3 -> DividendWatchFragment()
-            else -> FactorInsightFragment()   // 4 = 因子；「指标」已移到技术扫描
+            else -> FactorInsightFragment()   // 4 = 因子
         }
         // commitNow：必须在本帧内把子页 View 挂进 host，否则 ViewPager2 本轮 layout 拿不到子页，
         // 会出现「顶栏画了、内容区全黑」的中间态（2026-11-05）。
@@ -411,7 +417,7 @@ class AmbushFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             val rows = try {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    AmbushRank.rank(requireContext(), 10)
+                    AmbushRank.rank(requireContext(), 10, mainBoardOnly = onlyMain)
                 }
             } catch (e: Exception) {
                 android.util.Log.w("Ambush", "聚合失败: ${e.message}")
@@ -557,15 +563,36 @@ class AmbushFragment : Fragment() {
             setBackgroundColor(Color.parseColor("#0E1116"))
         }
         card.addView(TextView(ctx).apply {
-            text = "TOP ${rows.size} · 多路共振加权 + 趋势加分" +
+            text = "TOP ${rows.size} · 共振信号≥3 优先 + 趋势加分" +
                 (if (gateOn) " · 板块位置已加减分" else "")
             textSize = 12f; setTextColor(Color.parseColor("#FFB74D")); setPadding(0, 0, 0, dp(4))
         })
         val tbl = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        tbl.addView(
-            radarRow(ctx, "名称", "代码", "现价", "埋伏分", "趋势", "买区", "依据", header = true)
-        )
-        rows.forEachIndexed { i, r ->
+        // 2026-11-17：表头点列排序（埋伏分/共振/现价），箭头提示当前列与方向
+        fun arrow(key: String) = if (topSortKey == key) (if (topSortAsc) "↑" else "↓") else ""
+        val headRow = radarRow(ctx, "名称", "代码", "现价" + arrow("price"),
+            "埋伏分" + arrow("score"), "趋势", "买区", "依据",
+            c8 = "共振" + arrow("resonance"), header = true)
+        fun bindSort(idx: Int, key: String) {
+            (headRow.getChildAt(idx) as? android.widget.TextView)?.apply {
+                isClickable = true
+                setOnClickListener {
+                    if (topSortKey == key) topSortAsc = !topSortAsc
+                    else { topSortKey = key; topSortAsc = true }
+                    reloadTop()  // 用新排序键重绘整个表格（避免嵌套容器）
+                }
+            }
+        }
+        bindSort(3, "score")      // 埋伏分（listOf 第4个）
+        bindSort(4, "resonance")  // 共振（listOf 第5个）
+        bindSort(2, "price")      // 现价
+        tbl.addView(headRow)
+        val sortedRows = when (topSortKey) {
+            "resonance" -> rows.sortedBy { it.resonanceBuy }
+            "price" -> rows.sortedBy { it.price }
+            else -> rows.sortedBy { it.score }
+        }.let { if (topSortAsc) it else it.reversed() }
+        sortedRows.forEachIndexed { i, r ->
             val tag = if (gateOn) BoardPosGate.tagOf(ctx, r.code) else ""
             val why = buildString {
                 if (gateOn) {
@@ -585,8 +612,10 @@ class AmbushFragment : Fragment() {
                 if (r.trendBonus > 0) "+%.0f %s".format(r.trendBonus, r.trendLabel) else "—",
                 r.zone.ifBlank { "—" },
                 why,
+                c8 = if (r.resonanceBuy >= 3) "🔥${r.resonanceBuy}" else "—",
                 header = false,
-                score = r.score
+                score = r.score,
+                resonance = r.resonanceBuy
             )
             // 2026-11-13 用户口径：雷达 TOP10 逐行点击跳股票详情页
             rr.isClickable = true
@@ -606,8 +635,10 @@ class AmbushFragment : Fragment() {
     private fun radarRow(
         ctx: android.content.Context,
         c1: String, c2: String, c3: String, c4: String, c5: String, c6: String, c7: String,
+        c8: String = "",
         header: Boolean,
-        score: Double = 0.0
+        score: Double = 0.0,
+        resonance: Int = 0
     ): LinearLayout {
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         fun cell(t: String, w: Int, gravity: Int): TextView = TextView(ctx).apply {
@@ -616,15 +647,17 @@ class AmbushFragment : Fragment() {
             setPadding(dp(3), dp(2), dp(3), dp(2))
             layoutParams = LinearLayout.LayoutParams(dp(w), LinearLayout.LayoutParams.WRAP_CONTENT)
         }
-        val v1 = cell(c1, 104, Gravity.START)
-        val v2 = cell(c2, 54, Gravity.START)
+        // 2026-11-16：名称/代码间距收紧，共振列(两字)只需 44dp
+        val v1 = cell(c1, 86, Gravity.START)
+        val v2 = cell(c2, 48, Gravity.START)
         val v3 = cell(c3, 52, Gravity.END)
         val v4 = cell(c4, 50, Gravity.END)
-        val v5 = cell(c5, 78, Gravity.START)
-        val v6 = cell(c6, 70, Gravity.END)
-        val v7 = cell(c7, 150, Gravity.START)
+        val v5 = cell(c5, 70, Gravity.START)
+        val v6 = cell(c6, 66, Gravity.END)
+        val v7 = cell(c7, 140, Gravity.START)
+        val v8 = cell(c8, 44, Gravity.END)
         if (header) {
-            listOf(v1, v2, v3, v4, v5, v6, v7).forEach {
+            listOf(v1, v2, v3, v4, v5, v6, v7, v8).forEach {
                 it.setTextColor(Color.parseColor("#90A4AE"))
             }
         } else {
@@ -639,8 +672,15 @@ class AmbushFragment : Fragment() {
             v5.setTextColor(Color.parseColor("#69F0AE"))
             v6.setTextColor(Color.parseColor("#4DD0E1"))
             v7.setTextColor(Color.parseColor("#90A4AE"))
+            // 共振买信号数：>=4 大红圈级、=3 橙红，醒目
+            v8.setTextColor(when {
+                resonance >= 4 -> Color.parseColor("#FF5252")
+                resonance >= 3 -> Color.parseColor("#FF8A65")
+                else -> Color.parseColor("#546E7A")
+            })
         }
-        listOf(v1, v2, v3, v4, v5, v6, v7).forEach { row.addView(it) }
+        // 2026-11-16：共振信号列(v8)紧跟埋伏分(v4)显示，避免被宽「依据」列挤出可视区
+        listOf(v1, v2, v3, v4, v8, v5, v6, v7).forEach { row.addView(it) }
         return row
     }
 

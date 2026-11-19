@@ -1603,8 +1603,10 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
                 val rows = mutableListOf<List<String>>()
                 for (i in 0 until minOf(10, dRowsArr.length())) {
                     val r = dRowsArr.optJSONObject(i) ?: continue
+                    val dFlagTop = r.optString("flag", "")
                     rows.add(listOf(
-                        r.optString("name", "?"), r.optString("code", ""),
+                        (r.optString("name", "?") + if (dFlagTop.isNotEmpty()) " " + dFlagTop else ""),
+                        r.optString("code", ""),
                         String.format("%.2f", r.optDouble("price", 0.0)),
                         String.format("%.2f%%", r.optDouble("div_yield", 0.0)),
                         r.optString("grade", "—"),
@@ -1641,13 +1643,15 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
                     val chg = if (entry > 0 && now > 0)
                         String.format("%+.1f%%", (now / entry - 1) * 100) else "—"
                     if (gkey == "精选") {
-                        gRows.add(listOf(r.optString("name", "?"), r.optString("code", ""),
+                        val dFlag = r.optString("flag", "")
+                        gRows.add(listOf((r.optString("name", "?") + if (dFlag.isNotEmpty()) " " + dFlag else ""), r.optString("code", ""),
                             r.optString("grade", "—"), r.optString("since", "—"),
                             if (entry > 0) String.format("%.2f", entry) else "—",
                             if (now > 0) String.format("%.2f", now) else "—", chg,
                             String.format("%.2f%%", r.optDouble("div_yield", 0.0))))
                     } else {
-                        gRows.add(listOf(r.optString("name", "?"), r.optString("code", ""),
+                        val dFlag = r.optString("flag", "")
+                        gRows.add(listOf((r.optString("name", "?") + if (dFlag.isNotEmpty()) " " + dFlag else ""), r.optString("code", ""),
                             r.optString("grade", "—"),
                             if (now > 0) String.format("%.2f", now) else "—",
                             String.format("%.2f%%", r.optDouble("div_yield", 0.0)),

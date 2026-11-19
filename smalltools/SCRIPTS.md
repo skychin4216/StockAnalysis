@@ -1176,7 +1176,41 @@ python _year_backtest.py > out_year.txt
 - 配套「锁定」：持仓 `data/_holdings.json` 的 `core`/`locked`（exe「🔒 锁定/解锁」按钮）＝
   程序完全不碰（`_t_range.batch` 跳过、APK `is_core` 跳过做T/止损/削仓）。
 
+## _qmt_live.py（2026-11-19 新增）
 
+QMT 实盘持仓（`qmt_live` 账户，银泰证券）独立事实源 + 边界转换：
+- 事实源 `data/_qmt_live_positions.json`（**不被 APK 镜像全量重建覆盖**）；
+  `_holdings_mirror_apply.apply()` 末尾调 `merge_into_view()` 把它并回 `_holdings.json` +
+  `_holdings_accounts.json`（单向 QMT→PC，账户标签 `QMT实盘·银泰证券`）。
+- 代码格式：xtquant 返回 600000.SH → 统一经 `core.trading.instrument.to_secid` 转内部 sh600000
+  （`_trade_gateway.QmtGateway._do_query_positions` / `QmtAdapter.positions()` 已修，
+  此前直接塞 QMT 码导致下游取不到数据）。
+- APK 端 `HoldingsAccountStore.ID_QMT_LIVE` 注册为只读固定账户。
+- **PC→APK 下发（2026-11-19 补）**：`_push_bundle.build()` 加 `items.qmt_holdings` 段（读事实源），
+  `--sync`/`--merge` 成功后 `publish_push_bundle("qmt_live_sync", force=True)` 立即推；
+  APK `PushBundleIngest.signatureOf()` 纳入该段指纹、`consumePushQmtHoldings()` 按
+  (accountId=qmt_live) 全量覆盖写 real_positions（**不走 refine() 模拟建仓**，卖出票不残留）。
+- CLI：`--sync`(查QMT写事实源+推APK) / `--merge`(并回视图) / `--show` / `--selftest`(mock 测试)。
+
+## _qmt_fills_apply.py（2026-11-19 新增）
+
+完整版 QMT 成交回报 → qmt_live 持仓闭环（补上此前 fills.json 只显示不回写的缺口）：
+- QMT 内置策略 `passorder` 时把买卖方向编码进 userOrderId(`B|`/`S|`)，`deal_callback` 带 side 写 fills.json；
+- 本模块读 DEAL 回报（已挂 `_holdings_flow_daemon.run_once()` 每轮自动跑）：买加权成本/卖减仓，
+  更新 `data/_qmt_live_positions.json` → merge 进 PC 视图 → 推 APK；按订单 id 去重(`_qmt_fills_applied.json`)。
+- CLI：`--dry`(只看不写) / `--selftest`(mock 买卖+去重，已隔离不污染生产COS)。
+- ⚠ 部署：QMT 内置策略脚本须用最新版 `AutoQuant/qmt_inner/stockanalysis_resonance_qmt.py`（带 side 编码）。
+
+## _watchlist_sync.py（2026-11-19 新增）
+
+APK 用户备选池 → PC 备选池**单向**同步：APK 用户新增股票（手动/搜索添加）后
+`CloudSyncManager.autoSyncWatchlistFromUi()` 立即把 user_watchlist 用户主动票 PUT 到 COS
+固定键 `stockanalysis/quant/watchlist_latest.json`；PC `cloud_download.sync_holdings_if_changed()`
+每轮守护（10分钟）读固定键 → 本模块 `apply()` 按代码合并进 `data/_watchlist.json`（source=apk）。
+- 只同步用户主动 source（manual/search_add/sector_search/apk），程序选股(midterm/shortterm)不进；
+- 只增不删、PC 手工票保留；绝不回写 APK（防环路）。
+- CLI：`python smalltools/_watchlist_sync.py`（COS 拉取合并）/ `--file X`（本地 JSON 离线测试）。
+- APK key 可在 `cloud_sync.watchlist_key` 覆盖。
 
 ## _watch_resonance_buy.py（2026-11-16）
 

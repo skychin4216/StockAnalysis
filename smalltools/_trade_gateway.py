@@ -353,11 +353,35 @@ class QmtGateway(TradeGateway):
     def _do_query_positions(self):
         if self._trader is None:
             self.connect()
+        # 2026-11-19 边界转换：xtquant 返回 QMT 格式(600000.SH)，而本模块 Order.symbol
+        # 约定内部格式(sh600000)。旧版直接把 p.stock_code 塞进 symbol，导致下游
+        # （做T/风控/kline_store 查询）按 sh600000 取不到数据。统一走 instrument 单一事实源。
+        try:
+            import sys as _sys
+            if ROOT not in _sys.path:
+                _sys.path.insert(0, ROOT)
+            from core.trading.instrument import to_secid
+        except ImportError:  # 兜底：无 instrument 时手工转（仅影响展示，不报单）
+            def to_secid(code):
+                c = str(code or "")
+                if "." in c:
+                    num, mkt = c.split(".", 1)
+                    return mkt.lower() + num
+                return c
         out = []
         for p in (self._trader.query_stock_positions(self._acc) or []):
-            out.append({"symbol": p.stock_code, "qty": p.volume,
-                        "market_value": p.market_value,
-                        "pnl_pct": getattr(p, "profit_rate", 0.0)})
+            xt = str(getattr(p, "stock_code", "") or "")
+            secid = to_secid(xt)
+            out.append({
+                "symbol": secid,            # 统一内部格式 sh600000（与 Order.symbol 一致）
+                "xt": xt,                   # 保留 QMT 原码 600000.SH 供报单/追溯
+                "secid": secid,
+                "qty": getattr(p, "volume", 0),
+                "available": getattr(p, "can_use_volume", getattr(p, "volume", 0)),
+                "avg_cost": getattr(p, "open_price", 0.0),
+                "market_value": getattr(p, "market_value", 0.0),
+                "pnl_pct": getattr(p, "profit_rate", 0.0),
+            })
         return out
 
     def _do_query_account(self):
@@ -365,7 +389,9 @@ class QmtGateway(TradeGateway):
             self.connect()
         a = self._trader.query_stock_asset(self._acc)
         return {"total_value": getattr(a, "total_asset", 0.0),
-                "cash": getattr(a, "cash", 0.0), "drawdown": 0.0}
+                "cash": getattr(a, "cash", 0.0),
+                "market_value": getattr(a, "market_value", 0.0),
+                "drawdown": 0.0}
 
 
 GATEWAYS = {"paper": PaperGateway, "qmt": QmtGateway}

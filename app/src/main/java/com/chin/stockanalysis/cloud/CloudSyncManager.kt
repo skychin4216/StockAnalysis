@@ -92,7 +92,9 @@ class CloudSyncManager(private val context: Context) {
         /** 2026-11-08 板块资金流强度快照（PC `_sector_flow_strength.py --upload`），供 SectorFlowStore */
         val sectorFlowStrengthKey: String = "stockanalysis/quant/sector_flow_strength.json",
         /** 2026-11-08 个股级板块位置映射（同脚本 --export），供 BoardPosGate 的 coef/标记 */
-        val boardPosKey: String = "stockanalysis/quant/board_pos_map.json"
+        val boardPosKey: String = "stockanalysis/quant/board_pos_map.json",
+        /** 2026-11-19 用户备选池新增即时上行，PC 每轮同步进 data/_watchlist.json */
+        val watchlistKey: String = "stockanalysis/quant/watchlist_latest.json"
     )
 
     /** 读取 cloud_sync 配置 */
@@ -137,6 +139,9 @@ class CloudSyncManager(private val context: Context) {
         ),
         boardPosKey = DataConfig.get(
             "cloud_sync.board_pos_key", "stockanalysis/quant/board_pos_map.json"
+        ),
+        watchlistKey = DataConfig.get(
+            "cloud_sync.watchlist_key", "stockanalysis/quant/watchlist_latest.json"
         )
     )
 
@@ -745,6 +750,90 @@ class CloudSyncManager(private val context: Context) {
             }
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    /**
+     * 2026-11-19：用户备选池新增股票 → 固定键即时上行（不走每日 ZIP）。
+     * 与 [uploadApkPicksLatest] 同构；PC `cloud_download.sync_watchlist_latest()`
+     * 每轮守护读取后合并进 `data/_watchlist.json`，做到「加完即同步、PC 自动下载」。
+     */
+    suspend fun uploadWatchlistLatest(cfg: CloudConfig, jsonText: String): Result<String> =
+        withContext(Dispatchers.IO) {
+            if (!isConfigured(cfg) || cfg.watchlistKey.isBlank()) {
+                return@withContext Result.failure(IllegalStateException("云端未配置（bucket/密钥/watchlist_key 缺失）"))
+            }
+            val key = cfg.watchlistKey.lstripSlash()
+            val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
+            val url = "https://$host/$key"
+            val now = System.currentTimeMillis() / 1000
+            val headers = mapOf("host" to host, "content-type" to "application/json")
+            return@withContext try {
+                val auth = CosSigner.sign(
+                    secretId = cfg.secretId, secretKey = cfg.secretKey, method = "put",
+                    uriPathname = "/$key", httpParameters = emptyMap(),
+                    httpHeaders = headers, startTime = now, endTime = now + 600
+                )
+                val body: RequestBody = jsonText.toRequestBody("application/json".toMediaType())
+                val request = Request.Builder().url(url).put(body)
+                    .header("Authorization", auth)
+                    .header("Content-Type", "application/json").build()
+                client.newCall(request).execute().use { resp ->
+                    if (resp.isSuccessful) Result.success(key)
+                    else Result.failure(RuntimeException(
+                        "备选池上行失败 HTTP ${resp.code}: ${resp.body?.string().orEmpty()}"))
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+    /** 用户主动新增的 source（只同步这些，避免程序自动选股污染 PC 备选池）。 */
+    private val USER_ADDED_SOURCES = setOf("manual", "search_add", "sector_search", "apk")
+
+    /**
+     * 供 UI 在「用户新增股票成功后」调用：把 user_watchlist 里用户主动新增的票
+     * 打包成固定键 JSON 即时上行。异步 fire-and-forget，未配置静默跳过，失败仅 Log。
+     * 独立 1 秒防抖（连续添加只传最后一份全量快照，传的是全量所以顺序无关）。
+     */
+    @Volatile
+    private var lastWatchlistSyncAt = 0L
+
+    fun autoSyncWatchlistFromUi() {
+        try {
+            val cfg = loadConfig()
+            if (!isConfigured(cfg)) return
+            val now = System.currentTimeMillis()
+            synchronized(lastWatchlistSyncAt) {
+                if (now - lastWatchlistSyncAt < 1_000L) return
+                lastWatchlistSyncAt = now
+            }
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                try {
+                    val rows = org.json.JSONArray()
+                    for (w in db.userWatchlistDao().getAll()) {
+                        if (w.source !in USER_ADDED_SOURCES) continue
+                        rows.put(org.json.JSONObject().apply {
+                            put("stock_code", w.stockCode)
+                            put("stock_name", w.stockName)
+                            put("source", w.source)
+                            put("added_date", w.addedDate)
+                            put("notes", w.notes)
+                        })
+                    }
+                    val doc = org.json.JSONObject().apply {
+                        put("asof", nowTimestamp())
+                        put("items", rows)
+                    }
+                    val r = uploadWatchlistLatest(cfg, doc.toString())
+                    if (r.isSuccess) Log.i(TAG, "☁ 备选池新增即时上行 ${rows.length()} 只 → ${cfg.watchlistKey}")
+                    else Log.w(TAG, "备选池上行失败(可重试): ${r.exceptionOrNull()?.message}")
+                } catch (e: Exception) {
+                    Log.w(TAG, "备选池上行异常(忽略): ${e.message}")
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "备选池上行触发失败(忽略): ${e.message}")
         }
     }
 

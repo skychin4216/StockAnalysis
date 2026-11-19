@@ -590,7 +590,10 @@ object TechChartKit {
             val from = Math.max(0, i - 5); val to = Math.min(bars.size, i + 6)
             val w = closesAll.subList(from, to).sorted()
             val med = w[w.size / 2]
-            val (o, h, l, c) = if (med > 0 && Math.abs(cd - med) / med > 0.5) {
+            // 2026-11-19：high/low 单根尖峰同样压平（防 Y 轴被异常 high 撑爆，口径与详情页一致）
+            val outlier = med > 0 && (
+                Math.abs(cd - med) / med > 0.5 || hd > med * 2.0 || (ld > 0 && ld < med * 0.5))
+            val (o, h, l, c) = if (outlier) {
                 val hi = Math.min(hd, med * 1.1); val lo = Math.max(ld, med * 0.9)
                 listOf(med, Math.max(med, hi), Math.min(med, lo), med)
             } else listOf(od, hd, ld, cd)

@@ -225,7 +225,7 @@ class TradeWorkbenchTab(QWidget):
             for c in codes:
                 recs = _tp.trade_records(c)
                 for r in recs:
-                    if r.get("status") not in ("CLOSED", None, ""):
+                    if r.get("status") != "CLOSED":
                         continue
                     pf = r.get("profit") or r.get("pnl") or 0
                     tot += 1
@@ -239,7 +239,7 @@ class TradeWorkbenchTab(QWidget):
                                     r.get("pairedPrice") or "", pf or 0))
         except Exception as e:  # noqa: BLE001
             lines.append("（读取失败: %s）" % e)
-        rate = ("%.0f%%" % (win * 100.0 / tot)) if tot else "—"
+        rate = ("%.0f%%(n=%d)" % (win * 100.0 / tot, tot)) if tot >= 3 else ("样本不足(n=%d)" % tot) if tot else "—"
         box = QMessageBox(self)
         box.setWindowTitle("%s · 做T成功率明细" % label)
         box.setText("%s：已配对 %d 笔，盈利 %d 笔，做T成功率 %s" % (label, tot, win, rate))

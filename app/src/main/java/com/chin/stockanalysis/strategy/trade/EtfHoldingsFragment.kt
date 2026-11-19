@@ -74,6 +74,9 @@ class EtfHoldingsFragment : Fragment() {
     private lateinit var inner: LinearLayout
     private lateinit var etfBar: QuantUiKit.RadarBar
 
+    // 2026-11-17 用户口径：ETF 占比% 点表头升/降序
+    private var etfRatioAsc = false
+
     private data class HoldingRow(
         val code: String, val name: String, val ratio: Double,
         val ctype: String, val cpct: Double, val cdate: String, val sugg: String
@@ -386,7 +389,20 @@ class EtfHoldingsFragment : Fragment() {
         })
         // 2026-10-29：整张表放进横滑容器（表头与数据行同宽，一起左右滑动）
         val tbl = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        tbl.addView(etfRow(ctx, "股票", "实时价", "占比%", "操作", "建议", header = true))
+        val head = etfRow(ctx, "股票", "实时价", "占比%" + if (etfRatioAsc) "↑" else "↓", "操作", "建议", header = true)
+        // 2026-11-17：点「占比%」表头升/降序 —— 对 tbl 现有数据行按占比重排（view tag 存 ratio），不重载数据
+        head.getChildAt(2).apply {
+            isClickable = true
+            setOnClickListener {
+                etfRatioAsc = !etfRatioAsc
+                val items = (1 until tbl.childCount).map { tbl.getChildAt(it) }.toMutableList()
+                items.sortBy { it.tag as? Double ?: 0.0 }
+                if (!etfRatioAsc) items.reverse()
+                tbl.removeAllViews(); tbl.addView(head); items.forEach { tbl.addView(it) }
+                head.getChildAt(2).let { tv -> if (tv is android.widget.TextView) tv.text = "占比%" + if (etfRatioAsc) "↑" else "↓" }
+            }
+        }
+        tbl.addView(head)
         // 2026-11-08：🧭板块位置开启时给成分股名称加 🧭 标记（中位/高位票），不改列宽
         val gateOn = com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx)
         for (r in rows) {
@@ -407,6 +423,7 @@ class EtfHoldingsFragment : Fragment() {
                 ratioTxt, chgTxt, r.sugg,
                 header = false, priceKey = if (isA) bare else null
             )
+            er.tag = if (r.ratio.isNaN()) 0.0 else r.ratio   // 2026-11-17 占比%排序用
             // 2026-11-13 用户口径：ETF 持仓成分股逐行点击跳股票详情页
             er.isClickable = true
             er.setOnClickListener {
@@ -451,8 +468,9 @@ class EtfHoldingsFragment : Fragment() {
         row.addView(col1, LinearLayout.LayoutParams(dp(116), LinearLayout.LayoutParams.WRAP_CONTENT))
         row.addView(colP, LinearLayout.LayoutParams(dp(52), LinearLayout.LayoutParams.WRAP_CONTENT))
         row.addView(col2, LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.WRAP_CONTENT))
-        row.addView(col3, LinearLayout.LayoutParams(dp(112), LinearLayout.LayoutParams.WRAP_CONTENT))
-        row.addView(col4, LinearLayout.LayoutParams(dp(72), LinearLayout.LayoutParams.WRAP_CONTENT))
+        // 2026-11-17：操作(机构增减)列 112→84dp、建议列 72→62dp，去掉两列间过大留白（左对齐不变）
+        row.addView(col3, LinearLayout.LayoutParams(dp(84), LinearLayout.LayoutParams.WRAP_CONTENT))
+        row.addView(col4, LinearLayout.LayoutParams(dp(62), LinearLayout.LayoutParams.WRAP_CONTENT))
         // 2026-11-05：一个代码可能出现在多只基金里 → 必须登记**所有**行，否则只有最后一行被回填
         if (!header && priceKey != null) {
             priceViews.getOrPut(priceKey) { ArrayList(2) }.add(colP)

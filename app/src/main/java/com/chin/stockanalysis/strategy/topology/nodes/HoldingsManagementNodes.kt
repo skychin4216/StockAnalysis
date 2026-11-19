@@ -2,6 +2,7 @@ package com.chin.stockanalysis.strategy.topology.nodes
 
 import com.chin.stockanalysis.notification.TradeNotifier
 import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.stock.database.StockNameResolver
 import com.chin.stockanalysis.strategy.topology.core.PipelineContext
 import com.chin.stockanalysis.strategy.topology.core.PipelineNode
 import com.chin.stockanalysis.strategy.topology.core.NodeType
@@ -68,11 +69,22 @@ private fun tradingDaysBetween(d1: String, d2: String): Int {
 private suspend fun loadHoldings(ctx: PipelineContext): List<HmHolding> {
     return try {
         val dao: RealPositionDao = StockDatabase.getInstance(ctx.androidContext).realPositionDao()
-        dao.getAllActive().map { e: RealPositionEntity ->
+        // 2026-11-19 修「持仓/板块监控还显示成都先导」：只监控真实券商持仓，
+        // 排除 apk精选/pc精选/基金三个模拟账户（成都先导是 pc 精选(quant_auto) 的模拟票，
+        // 用户已手动删除真实持仓，不应再被当实仓监控推送）。
+        val simulated = setOf(
+            com.chin.stockanalysis.strategy.trade.HoldingsAccountStore.ID_MAIN,
+            com.chin.stockanalysis.strategy.trade.HoldingsAccountStore.ID_PC,
+            com.chin.stockanalysis.strategy.trade.SimulatedPickEngine.FUND_ACCOUNT
+        )
+        dao.getAllActive().filter { e ->
+            (e.accountId ?: "").let { it.isBlank() || it !in simulated }
+        }.map { e: RealPositionEntity ->
             HmHolding(
                 id = e.id,
                 code = e.stockCode,
-                name = e.stockName ?: e.stockCode,
+                name = e.stockName?.takeIf { it.isNotBlank() }
+                    ?: StockNameResolver.resolve(ctx.androidContext, e.stockCode) ?: e.stockCode,
                 qty = e.quantity,
                 avg = e.avgBuyPrice,
                 period = mapPeriod(e.periodType),

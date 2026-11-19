@@ -629,16 +629,10 @@ class TechIndicatorQuantFragment : Fragment() {
      * 横向拖拽平移（把边缘内容拖入可视中心）。双指/拖拽时抢占父容器拦截，避免被外层 ScrollView 吃掉。
      */
     private fun enableChartInteraction(chart: com.github.mikephil.charting.charts.BarLineChartBase<*>) {
-        chart.setScaleEnabled(true)
-        chart.setPinchZoom(false)              // 双指分别控 X/Y；关掉 Y 缩放后，捏合只放大 X
-        chart.setScaleXEnabled(true)
-        chart.setScaleYEnabled(false)          // ★ Y 轴不放大
-        chart.setDragEnabled(true)             // 横向拖拽平移
-        chart.setDoubleTapToZoomEnabled(false) // 关闭双击放大，避免误触
-        chart.setHighlightPerTapEnabled(false)
-        chart.setHighlightPerDragEnabled(false)
+        // 2026-11-16：缩放/拖拽口径改为复用公共实现（与「指标信号」K线 + 7 副图同一份代码），
+        // 后续手势调整只改 TechChartKit 一处。本页只额外加自己的父容器拦截策略。
+        com.chin.stockanalysis.strategy.trade.ui.TechChartKit.enableIndependentZoom(chart)
         chart.setVisibleXRangeMinimum(8f)      // 限制最大放大程度，避免单根占满
-        chart.isAutoScaleMinMaxEnabled = false // Y 固定，不随可见 X 区间重算
         chart.setOnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_MOVE ->

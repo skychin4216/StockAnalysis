@@ -205,3 +205,49 @@ Button(ctx).apply {
 - 时间只放日期 `yyyy-MM-dd`，不加「数据 / 本机 / 星期」等前缀后缀。
 - pos120 开关打开 = **只保留 pos120 < 0.5**（剔除高位票），文案固定为「pos120」。
 - 公共函数：`QuantUiKit.radarTopBar(...)` / `QuantUiKit.radarTabRow(...)`（见后文实现记录）。
+
+## 10. 真机 adb 验证：进个股详情页最快路径（2026-11-16 实测）
+
+需要真机验证详情页/因子卡/K线等**任何个股相关 UI** 时，**不要**在持仓页找股票行
+（那些行 `clickable=false`，点了没反应），也不要试图从"对话"页发股票名（AI 慢且不确定）。
+最稳路径（设备 R5CX73TA50W 实测成功）：
+
+1. `adb shell monkey -p com.chin.stockanalysis -c android.intent.category.LAUNCHER 1` 起 app；
+2. 底部导航点「工作台」(x≈50,y≈1015) → 顶部 tab 点「雷达」(x≈180,y≈80，**坐标以
+   `uiautomator dump` 为准，dump 出来的 text+bounds 才是真的，肉眼看的高亮常滞后**)；
+3. 雷达页「📊雷达top10」列表里点任一行股票名（如 `1.中国铝业` x≈196,y≈589）
+   → 即进 `StockDetailFragment` 详情页。
+   - 股池路径（2026-11-16 实测）：底部「股池」→ 顶部「**备选池**」tab → 点任一行股票名（如山西汾酒）进详情；
+     ⚠「龙头/行业/概念」tab 里的板块行/龙头名点开是**板块成分**（且常因东财限流提示取不到），**不进详情**；
+4. 进详情页后**立刻**抓日志（不要先 `uiautomator dump`——它会刷屏
+   `AccessibilityNodeInfoDumper` 把 logcat 缓冲区冲爆，把 app 日志冲没）：
+   `adb logcat -d -s StockDetailFragment` 或 `adb logcat -d | Select-String "⏱"`。
+
+坑：top tab 坐标会随页面状态变，**先 dump 再点**，不要凭上一页的截图坐标盲点。
+
+## 11. MPAndroidChart value 标签：非 ASCII 字形会被吞（2026-11-16 实测）
+
+现象：`valueFormatter.getPointLabel(e)` 明明返回了 `"○8.86"`，日志也确认 price/data 都正确，
+但图上只画出 1 个像素点。换成纯 ASCII（`"B4 9.48"`）立刻正常。
+
+结论：**value Paint 对非 ASCII 字形（○ ★ ◆ 🔥 ⭐ 等）不渲染**（连 U+25CB 都不行），
+不要把图标编码进 value 字符串。正确做法：
+
+- 强度用**圆点半径 + 颜色深浅**编码（`setDrawCircles(true)` / `circleRadius` / `setCircleColor`）；
+- 最高档用 `setDrawCircleHole(true)` + `circleHoleRadius` + 白色洞（靶心，最醒目）；
+- 价格用 value 标签只放数字 `"%.2f"`（ASCII）。
+- 验证手段：`adb logcat -s TechChartKit` 打 `resBuy/resSell/dsCount` 与 `getPointLabel` 实参。
+
+另一个坑：`setExtraRightOffset(dp)` 会在卡片右侧留出一条比卡片更深的色带（看着像「黑边」）。
+把图表 `setBackgroundColor(Color.TRANSPARENT)` 让卡片色透出即可消除。
+
+## 12. 图表手势单一来源（2026-11-16）
+
+`TechChartKit.enableIndependentZoom / installElasticPan / attachZoomReveal` 已改为 `internal`，
+是**全项目图表手势的唯一实现**（只放 X、Y 锁定、单指平移、长按自由平移 Y 限幅 15%、松手弹性归位）。
+指标页 `TechIndicatorQuantFragment.enableChartInteraction` 已改为委托调用，不要再另写一套。
+
+2026-11-16 复验：新版 APK 从「雷达 → 📊雷达top10 → 1.中国铝业」一步进详情成功；
+详情页顶部顺序已定稿 = 头部 → 状态条 → **属性速览（板块.MA.形态.评级.持仓.股息，无独立"所属板块"标题）**
+→ K线走势（只留图表，文字版评级/持仓已剪切）→ 指标信号 → 因子打分 → 综合分析。
+验证时不要再去持仓页找股票行，也不要从"对话"页搜股票名。

@@ -47,24 +47,34 @@ class SafeCombinedChart @JvmOverloads constructor(context: Context) : CombinedCh
             badFrames = 0
             if (drawBarPrices) drawBarHighLow(canvas)
             if (drawResonancePrices) drawResPrices(canvas)
-        } catch (_: NegativeArraySizeException) {
+        } catch (_: Exception) {
+            // 2026-11-19 修「共振K线偶发闪退」：MPAndroidChart 在极端缩放/数据换帧时会抛
+            // NegativeArraySizeException / IndexOutOfBounds / IllegalArgumentException 等多种异常，
+            // 旧版只捕获 NegativeArraySizeException，其余直接冒泡导致 App 退出。统一兜底。
             badFrames++
             val now = android.os.SystemClock.elapsedRealtime()
-            // 2026-11-18 修「zoom 会自动退出」根因：旧版每 3 帧异常就 zoom(0.85)，
-            // 异常帧持续出现时会**反复乘 0.85**，几秒内把用户缩放一路缩回全图（等同 fitScreen）。
-            // 现加 2 秒冷却 + 只缩一档 0.97（几乎不改变观感），且不再 fallback fitScreen。
-            if (badFrames >= HEAL_AFTER && !healing && now - lastHealMs > 2000L && healCount < 3) {
+            // 保留 2 秒冷却，避免连续异常帧反复 zoom（旧版每 3 帧 zoom(0.85) 会缩回全图）。
+            // 取消 healCount<3 的硬上限：偶发异常若在冷却后仍复现，必须能继续自愈，否则必然闪退。
+            if (badFrames >= HEAL_AFTER && !healing && now - lastHealMs > 2000L) {
                 healing = true
                 lastHealMs = now
-                healCount++     // 整个 View 生命周期最多自愈 3 次，杜绝缩回全图/空转
+                healCount++
                 post {
-                    val scaleX = runCatching {
-                        val v = FloatArray(9); viewPortHandler.matrixTouch.getValues(v); v[0]
-                    }.getOrDefault(1f)
-                    if (scaleX > 1.02f) {
-                        // 极轻微脱离 to<from 反转区，保留用户当前缩放中心与比例
-                        runCatching { zoom(0.97f, 1f, width / 2f, height / 2f) }
-                    }
+                    try {
+                        val v = FloatArray(9); viewPortHandler.matrixTouch.getValues(v)
+                        val scaleX = v[0]; val transX = v[2]
+                        // 参考东方财富/同花顺的稳定视口：异常源于缩放过度导致可见索引 to<from 反转。
+                        // 只要 scaleX 异常（<1 或 NaN/Inf）或平移失控，就把 X 视口复位到全量安全范围；
+                        // 正常缩放（scaleX 在 1.02~8、平移有限）只做极轻微回退，保留用户视角。
+                        val badScale = !scaleX.isFinite() || scaleX < 1f
+                        if (badScale) {
+                            runCatching { zoomReset(); fitScreen() }
+                        } else if (scaleX > 1.02f) {
+                            runCatching { zoom(0.97f, 1f, width / 2f, height / 2f) }
+                        }
+                        // transX 仅供诊断：越界平移同样按复位处理
+                        if (!transX.isFinite()) runCatching { zoomReset(); fitScreen() }
+                    } catch (_: Exception) {}
                     badFrames = 0
                     healing = false
                     invalidate()

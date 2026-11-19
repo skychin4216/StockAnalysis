@@ -33,11 +33,13 @@ object PushBundleIngest {
             val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             if (!force && sig == prefs.getString(KEY_SIG, "")) return 0
             val n = SimulatedPickEngine.consumePushBundlePicks(ctx)
+            // 2026-11-19：QMT 实盘持仓（qmt_live）按真实数量/成本只读写入（不走 refine 模拟建仓）
+            val qmtN = SimulatedPickEngine.consumePushQmtHoldings(ctx)
             CrossTabBus.postHoldingsChanged()
             // 2026-11-07：新推送到达时让后台浮窗立刻重绘（只重绘、不再下载，避免递归）。
             com.chin.stockanalysis.service.PickAlertOverlayService.render(ctx)
             prefs.edit().putString(KEY_SIG, sig).apply()
-            Log.i(TAG, "push_latest 已消费: $n 只候选已写入 pc 精选")
+            Log.i(TAG, "push_latest 已消费: $n 只候选→pc精选；$qmtN 只→qmt_live")
             n
         } catch (e: Exception) {
             Log.w(TAG, "push_latest 消费失败: ${e.message}")
@@ -64,6 +66,19 @@ object PushBundleIngest {
             val r = rows.optJSONArray(i) ?: continue
             sb.append(r.optString(codeIdx)).append(',')
                 .append(r.optString(nameIdx)).append(';')
+        }
+        // 2026-11-19：把 QMT 实盘持仓段并入指纹——只变持仓、picks 没变时也要消费，
+        // 否则 APK 会因指纹相同跳过，新持仓永远不生效。
+        val qh = root.optJSONObject("items")?.optJSONObject("qmt_holdings")
+        if (qh != null) {
+            val qhRows = qh.optJSONArray("rows")
+            sb.append("|QMT|").append(qhRows?.length() ?: 0)
+            if (qhRows != null) {
+                for (i in 0 until qhRows.length()) {
+                    val r = qhRows.optJSONArray(i) ?: continue
+                    sb.append(r.optString(0)).append(':').append(r.optString(2)).append(';')
+                }
+            }
         }
         return sb.toString().hashCode().toString()
     }

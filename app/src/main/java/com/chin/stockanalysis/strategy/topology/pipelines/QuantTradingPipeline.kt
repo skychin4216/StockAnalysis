@@ -1924,6 +1924,23 @@ class GenerateOrdersNode(
                     context.log(nodeId, "🚨 ${pick.stockName}(${pick.stockCode}) ${pick.reason}：跳过趋势/形态/口诀三重拦截（机构增持回测2022-2026放行组fwd10胜率57%均+2.2%优于拦截组）")
                 }
 
+                // 1.45 大盘闸（2026-11-16 用户口径「非常重要」，PC `usecase_pipeline.generate_orders`
+                //      同口径，算法源 smalltools/_bench_gate.py）：
+                //      基准 688→科创50 / 300·301→创业板 / 其余→上证（缺日线回落上证）；
+                //      放行 = 基准买点共振 ≥2 档 或 收盘站上 MA20，两者都不满足 → 不建仓。
+                //      回测旁证（_resonance_hold_vs_t.py，8.3 万事件）：基准跌破 MA20 时
+                //      20 日做T 净贡献 −0.23pp，站上 MA20 时 +3.44pp。
+                val bgRes = runCatching {
+                    com.chin.stockanalysis.strategy.gate.BenchGate
+                        .evaluate(context.androidContext, pick.stockCode, pick.stockName)
+                }.getOrNull()
+                if (bgRes != null && !bgRes.allow) {
+                    filteredCount++
+                    filteredReasons.add("${pick.stockName}(${pick.stockCode}): 大盘闸 ${bgRes.text}")
+                    context.log(nodeId, "⛔ ${pick.stockName}(${pick.stockCode}) 大盘闸拦截：${bgRes.text}")
+                    continue
+                }
+
                 // 1.5 个股级三类趋势匹配门控（需求①：趋势图三类 上涨/中性/下跌 均匹配，四周期统一）
                 //     下跌 → 直接拦截；上涨 → 放行（买入 node 内再判断是否生成订单）；中性 → 继续原流程
                 val candles60 = try { db.dailySnapshotDao().getByCode(pick.stockCode, 60) } catch (_: Exception) { emptyList() }

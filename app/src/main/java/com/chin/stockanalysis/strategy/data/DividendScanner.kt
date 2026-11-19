@@ -457,7 +457,9 @@ private fun gradeScoreOf(divYield: Double, pos: Double?, dist: Double?, divYears
     // ── 主扫描 ──
 
     /** 与 PC `scan()` 同口径；返回结构也相同，可直接被 PC 复用/上传 COS。 */
-    suspend fun scan(ctx: Context, capital: Double = 100000.0, top: Int = 40): JSONObject =
+    // 2026-11-16 修「格力电器搜不到」：池 94 只但原来只存前 40 名，格力(综合分64.7)排到 40 名外被截断
+    // → rows 直接覆盖全池命中（页面本来就全量渲染、不额外截断）
+    suspend fun scan(ctx: Context, capital: Double = 100000.0, top: Int = 200): JSONObject =
         withContext(Dispatchers.IO) {
             val items = pool()
             val codes = items.map { it.first }
@@ -686,6 +688,19 @@ private fun gradeScoreOf(divYield: Double, pos: Double?, dist: Double?, divYears
         }
 
     fun localFile(ctx: Context): File = File(ctx.filesDir, OUT_NAME)
+
+    /** 读本机高息扫描结果（dividend_local.json）中指定票的行；用于详情页与「💰高息」页同源展示。 */
+    fun localRow(ctx: Context, bare: String): JSONObject? {
+        val f = localFile(ctx)
+        if (!f.isFile) return null
+        val doc = try { JSONObject(f.readText()) } catch (_: Exception) { return null }
+        val rows = doc.optJSONArray("rows") ?: return null
+        for (i in 0 until rows.length()) {
+            val r = rows.optJSONObject(i) ?: continue
+            if (r.optString("code").takeLast(6) == bare) return r
+        }
+        return null
+    }
 
     // ══════════════════════════════════════════════════════════════════════════
     // 🧧 分红操盘（2026-10-28 新增）—— **本机自算，不再依赖 PC 下载**

@@ -253,35 +253,69 @@ class EastMoneyHotSectorSource {
      * @param fid 排序字段：f20=按总市值（默认），f3=按当日涨幅（板块龙头异动监测推荐）
      */
     fun fetchSectorLeaders(blockCode: String, topN: Int = 10, fid: String = "f20"): List<LeaderStock> {
-        return try {
-            val timestamp = System.currentTimeMillis()
-            val url = "${DataConfig.eastmoneyPush2}/clist/get?" +
-                "pn=1&pz=$topN&po=1&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281" +
-                "&fltt=2&invt=2&fid=$fid&fs=b:${blockCode}+f:!50" +
-                "&fields=f2,f3,f8,f12,f14,f20,f62,f184,f192&_=$timestamp"
-            val req = Request.Builder()
-                .url(url)
-                .addHeader("User-Agent", "Mozilla/5.0")
-                .addHeader("Cache-Control", "no-cache, no-store, must-revalidate")
-                .addHeader("Pragma", "no-cache")
-                .addHeader("Expires", "0")
-                .build()
-            val resp = client.newCall(req).execute()
-            if (!resp.isSuccessful) return emptyList()
-            val diffs = JSONObject(resp.body?.string() ?: "").optJSONObject("data")?.optJSONArray("diff") ?: return emptyList()
-            (0 until diffs.length()).map { i ->
-                val item = diffs.getJSONObject(i)
-                LeaderStock(code = item.optString("f12", ""), name = item.optString("f14", ""),
-                    price = item.optDouble("f2", 0.0), changePercent = item.optDouble("f3", 0.0),
-                    turnoverRate = item.optDouble("f8", 0.0),
-                    mainNetInflow = item.optDouble("f62", 0.0) / 1_0000_0000,
-                    marketCap = item.optDouble("f20", 0.0) / 1_0000_0000,
-                    isBoard = (item.optDouble("f3", 0.0) >= 9.8),
-                    limitDays = item.optInt("f192", 0),
-                    threeDayInflow = item.optDouble("f184", 0.0) / 1_0000_0000,
-                    board = boardOf(item.optString("f12", "")))
+        if (blockCode.isBlank()) return emptyList()
+        // 2026-11-14：push2delay 偶发限流/超时 → 双域名回退；
+        // 2026-11-15：域名间加 300ms 间隔，避免连续猛打。两域名都空才判「取不到」。
+        val bases = listOf(DataConfig.eastmoneyPush2, DataConfig.eastmoneyPush2Raw)
+            .filter { it.isNotBlank() }.distinct()
+        for (base in bases) {
+            val list = fetchSectorLeadersFrom(base, blockCode, topN, fid)
+            if (list.isNotEmpty()) return list
+            if (base != bases.last()) runCatching { Thread.sleep(300L) }
+        }
+        return emptyList()
+    }
+
+    /** [fetchSectorLeaders] 的单域名实现（拆出来只为做多域名回退）。
+     *  2026-11-15：东财限流常表现为 200 空 diff / 连接重置（unexpected end of stream）。
+     *  同域名重试 2 次、退避 0.5s/1s；仍空才判「取不到」，缓解偶发限流。 */
+    private fun fetchSectorLeadersFrom(
+        base: String, blockCode: String, topN: Int, fid: String,
+    ): List<LeaderStock> {
+        val timestamp = System.currentTimeMillis()
+        val url = "$base/clist/get?" +
+            "pn=1&pz=$topN&po=1&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281" +
+            "&fltt=2&invt=2&fid=$fid&fs=b:${blockCode}+f:!50" +
+            "&fields=f2,f3,f8,f12,f14,f20,f62,f184,f192&_=$timestamp"
+        val req = Request.Builder()
+            .url(url)
+            .addHeader("User-Agent", "Mozilla/5.0")
+            .addHeader("Cache-Control", "no-cache, no-store, must-revalidate")
+            .addHeader("Pragma", "no-cache")
+            .addHeader("Expires", "0")
+            .build()
+        for (attempt in 0 until 3) {
+            try {
+                val resp = client.newCall(req).execute()
+                if (!resp.isSuccessful) {
+                    if (attempt < 2) { Thread.sleep(500L * (attempt + 1)); continue }
+                    return emptyList()
+                }
+                val body = resp.body?.string() ?: ""
+                val diffs = runCatching {
+                    JSONObject(body).optJSONObject("data")?.optJSONArray("diff")
+                }.getOrNull()
+                if (diffs != null && diffs.length() > 0) {
+                    return (0 until diffs.length()).map { i ->
+                        val item = diffs.getJSONObject(i)
+                        LeaderStock(code = item.optString("f12", ""), name = item.optString("f14", ""),
+                            price = item.optDouble("f2", 0.0), changePercent = item.optDouble("f3", 0.0),
+                            turnoverRate = item.optDouble("f8", 0.0),
+                            mainNetInflow = item.optDouble("f62", 0.0) / 1_0000_0000,
+                            marketCap = item.optDouble("f20", 0.0) / 1_0000_0000,
+                            isBoard = (item.optDouble("f3", 0.0) >= 9.8),
+                            limitDays = item.optInt("f192", 0),
+                            threeDayInflow = item.optDouble("f184", 0.0) / 1_0000_0000,
+                            board = boardOf(item.optString("f12", "")))
+                    }
+                }
+                // 空 diff（限流）→ 退避重试
+                if (attempt < 2) Thread.sleep(500L * (attempt + 1))
+            } catch (e: Exception) {
+                if (attempt < 2) runCatching { Thread.sleep(500L * (attempt + 1)) } else return emptyList()
             }
-        } catch (e: Exception) { emptyList() }
+        }
+        return emptyList()
     }
 
     /**

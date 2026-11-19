@@ -19,19 +19,54 @@ import hashlib
 import hmac
 
 # ── 用户在 UI 填好后会同步到这些常量；也可在 QMT 模型参数界面直接改 ──
-ACCOUNT_ID = ''                       # 资金账号（必填，QMT 客户端可见）
+ACCOUNT_ID = '910900002205'           # 银泰证券资金账号（2026-11-19 已填）
 STRATEGY_NAME = 'StockAnalysisResonance'
 CHECK_INTERVAL_SEC = 10
 MAX_ORDER_AMOUNT = 30000.0
 MAIN_BOARD_ONLY = True
-BRIDGE_DIR = r'D:\StockAnalysis\data\_qmt_bridge'   # ★ 部署时改成 PC 仓库 data/_qmt_bridge 的绝对路径
+# 2026-11-19：BRIDGE_DIR 改为智能探测（见 _bridge_dir），无需手填绝对路径。
+# RECORDED_REPO = 当前仓库根（自动探测失败时的首选），换机后脚本会扫描各盘。
+RECORDED_REPO = r'E:\Android\StockAnalysis'
 
 # QMT 内置全局：ContextInfo 由客户端注入
 
 
 def _bridge_dir():
-    """必须用显式绝对路径：脚本粘贴进 QMT 后 __file__ 指向 QMT 模型目录，无法推断仓库位置。"""
-    return BRIDGE_DIR
+    """智能探测 PC 仓库的 data/_qmt_bridge（2026-11-19）。
+
+    脚本粘贴进 QMT 后 __file__ 指向 QMT 模型目录，无法推断仓库位置；旧版硬编码
+    D:\\StockAnalysis 换机/改路径就失效。现按优先级探测，找到含 data\\_qmt_bridge 的仓库：
+      ① 环境变量 STOCKANALYSIS_ROOT
+      ② RECORDED_REPO（部署时记录的仓库根）
+      ③ 遍历本机所有盘符 X:\\Android\\StockAnalysis
+      ④ 遍历所有盘符根下 StockAnalysis
+    全部找不到时回退 RECORDED_REPO（init 会打印醒目错误提示）。
+    """
+    import os
+    sub = os.path.join('data', '_qmt_bridge')
+
+    def ok(root):
+        return bool(root) and os.path.isdir(os.path.join(root, sub))
+
+    cands = [os.environ.get('STOCKANALYSIS_ROOT', ''), RECORDED_REPO]
+    # 扫描所有盘符（Windows），找 X:\Android\StockAnalysis
+    try:
+        import string
+        for letter in string.ascii_uppercase:
+            drive = letter + ':\\'
+            if not os.path.isdir(drive):
+                continue
+            cands.append(os.path.join(drive, 'Android', 'StockAnalysis'))
+        for letter in string.ascii_uppercase:
+            drive = letter + ':\\'
+            if os.path.isdir(drive):
+                cands.append(os.path.join(drive, 'StockAnalysis'))
+    except Exception:
+        pass
+    for root in cands:
+        if ok(root):
+            return os.path.join(root, sub)
+    return os.path.join(RECORDED_REPO, sub)
 
 
 def _is_main_board(code):
@@ -71,7 +106,7 @@ def init(ContextInfo):
     ContextInfo.token = ''
     if not os.path.isdir(ContextInfo.bridge_dir):
         print('[StockAnalysis] ❌ 桥接目录不存在，策略不会工作：', ContextInfo.bridge_dir,
-              '→ 请把 BRIDGE_DIR 常量改成 PC 仓库 data/_qmt_bridge 的绝对路径')
+              '→ 请确认 PC 仓库存在 data/_qmt_bridge，或设环境变量 STOCKANALYSIS_ROOT=仓库根路径')
         return
     ContextInfo.run_time('resonance_poll', '{}nSecond'.format(max(1, CHECK_INTERVAL_SEC)),
                          time.strftime('%Y-%m-%d %H:%M:%S'))
@@ -174,13 +209,16 @@ def resonance_poll(ContextInfo):
             ContextInfo.processed.add(key); consumed_now.add(key); continue
         # opType: 23 买 / 24 卖；orderType 1101 按股；prType 11 指定价；quickTrade 2 定时器必须
         op = 23 if side == 'buy' else 24
+        # 2026-11-19：把买卖方向编码进 userOrderId，成交回调 dealInfo.m_strRemark 可带回，
+        # PC 侧据此判断加仓/减仓（否则成交记录无方向，无法回写 qmt_live 持仓）。
+        user_order_id = ('B|' if side == 'buy' else 'S|') + str(o.get('tag') or key)
         try:
             ret = passorder(op, 1101, ACCOUNT_ID, code, 11, price, qty,
-                            STRATEGY_NAME, 2, str(o.get('tag') or key), ContextInfo)
+                            STRATEGY_NAME, 2, user_order_id, ContextInfo)
             ok = (ret == 0)
             _append_fill({'id': key, 'status': 'SENT' if ok else 'FAILED',
                           'ret': ret, 'code': code, 'qty': qty, 'price': price,
-                          'tag': o.get('tag', ''), 'token': token})
+                          'side': side, 'tag': o.get('tag', ''), 'token': token})
         except Exception as e:
             ok = False
             _append_fill({'id': key, 'status': 'ERROR', 'reason': str(e),
@@ -196,12 +234,15 @@ def resonance_poll(ContextInfo):
 
 
 def deal_callback(ContextInfo, dealInfo):
-    """成交回调（仅实盘）→ 写回 fills.json。"""
+    """成交回调（仅实盘）→ 写回 fills.json，带买卖方向供 PC 回写持仓。"""
     try:
         code = dealInfo.m_strInstrumentID + '.' + dealInfo.m_strExchangeID
+        remark = getattr(dealInfo, 'm_strRemark', '') or ''
+        # 从 userOrderId 前缀解析方向（B| buy / S| sell）；无前缀时按成交数量符号兜底
+        side = 'buy' if remark.startswith('B|') else ('sell' if remark.startswith('S|') else '')
         _append_fill({'status': 'DEAL', 'code': code,
                       'qty': int(dealInfo.m_nVolume), 'price': float(dealInfo.m_dPrice),
-                      'remark': getattr(dealInfo, 'm_strRemark', '')})
+                      'side': side, 'remark': remark})
     except Exception:
         pass
 

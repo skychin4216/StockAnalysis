@@ -114,15 +114,19 @@ object StockDataCenter {
         return emptyList()
     }
 
-    /** 常用股票 → 板块的硬编码映射（DB 无数据时的降级方案） */
+    /**
+     * 常用股票 → 板块的硬编码映射（DB 的 sector_stock 表无数据时的降级方案）。
+     * 上半为「精确名称」，下半为「行业关键词」：降级匹配时按 name.contains(key) 子串命中，
+     * 且会收集所有命中的关键词（而非命中第一个就返回），所以中国铝业→有色金属、兖矿能源→煤炭/矿业/能源。
+     */
     private val FALLBACK_NAME_SECTOR = mapOf(
-        "兆易创新" to listOf("存储芯片", "半导体"),
-        "兆易创新" to listOf("存储芯片", "半导体"),
+        // —— 精确名称（优先）——
         "贵州茅台" to listOf("白酒"),
-        "宁德时代" to listOf("电池"),
+        "五粮液" to listOf("白酒"),
+        "宁德时代" to listOf("电池", "新能源汽车"),
         "比亚迪" to listOf("新能源汽车"),
         "中芯国际" to listOf("半导体"),
-        "韦尔股份" to listOf("存储芯片", "半导体"),
+        "韦尔股份" to listOf("半导体", "存储芯片"),
         "北方华创" to listOf("半导体设备"),
         "中际旭创" to listOf("光模块", "通信设备"),
         "立讯精密" to listOf("消费电子"),
@@ -133,8 +137,45 @@ object StockDataCenter {
         "药明康德" to listOf("CXO"),
         "美的集团" to listOf("家电"),
         "格力电器" to listOf("家电"),
-        "五粮液" to listOf("白酒"),
-        "中国平安" to listOf("保险")
+        "中国平安" to listOf("保险"),
+        "兆易创新" to listOf("存储芯片", "半导体"),
+        // —— 行业关键词（子串匹配，覆盖更广）——
+        "铝" to listOf("有色金属"),
+        "铜" to listOf("有色金属"),
+        "钢" to listOf("钢铁"),
+        "煤" to listOf("煤炭"),
+        "矿" to listOf("煤炭", "矿业"),
+        "能源" to listOf("能源"),
+        "油" to listOf("石油"),
+        "药" to listOf("医药"),
+        "医" to listOf("医药"),
+        "生物" to listOf("生物科技"),
+        "芯片" to listOf("半导体"),
+        "半导" to listOf("半导体"),
+        "硅" to listOf("半导体"),
+        "电子" to listOf("消费电子"),
+        "通信" to listOf("通信设备"),
+        "光模" to listOf("光模块"),
+        "软件" to listOf("软件"),
+        "云" to listOf("云计算"),
+        "智能" to listOf("人工智能"),
+        "AI" to listOf("人工智能"),
+        "数据" to listOf("大数据"),
+        "银行" to listOf("银行"),
+        "证券" to listOf("券商"),
+        "保险" to listOf("保险"),
+        "地产" to listOf("房地产"),
+        "置业" to listOf("房地产"),
+        "水泥" to listOf("建材"),
+        "汽车" to listOf("汽车"),
+        "车" to listOf("汽车"),
+        "食品" to listOf("食品饮料"),
+        "酒" to listOf("白酒"),
+        "农" to listOf("农业"),
+        "机" to listOf("机械"),
+        "航" to listOf("航空", "航天"),
+        "军" to listOf("军工"),
+        "券" to listOf("券商")
     )
 
     suspend fun getSectorsByStock(stockCode: String): List<String> {
@@ -150,11 +191,14 @@ object StockDataCenter {
         try {
             val snap = db.dailySnapshotDao().getByCode(stockCode).firstOrNull()
             val name = snap?.name ?: ""
+            val fb = mutableSetOf<String>()
             for ((key, value) in FALLBACK_NAME_SECTOR) {
-                if (name.contains(key) || key.contains(name)) {
-                    stockSectorCache[stockCode] = value
-                    return value
-                }
+                if (name.contains(key) || key.contains(name)) fb.addAll(value)
+            }
+            if (fb.isNotEmpty()) {
+                val list = fb.toList()
+                stockSectorCache[stockCode] = list
+                return list
             }
         } catch (_: Exception) {}
         return emptyList()

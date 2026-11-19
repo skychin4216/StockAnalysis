@@ -47,6 +47,9 @@ object AutoTradeExecutor {
     private const val MAX_ORDERS_PER_DAY = 8
     private const val LOOP_MS = 5 * 60 * 1000L
 
+    /** 2026-11-19 修 APK 双开：原子守卫，保证进程内只有一条执行循环（compareAndSet 而非 check-then-set）。 */
+    private val loopStarted = java.util.concurrent.atomic.AtomicBoolean(false)
+
     // ══════════════ 参数（落 DB） ══════════════
 
     /** 复盘入选参数（落 Room `strategy_trade_fitting_params`，strategy_id=[STRATEGY_ID]）。 */
@@ -196,7 +199,7 @@ object AutoTradeExecutor {
                 put("params", JSONObject(params.toJson()))
                 put("items", arr)
             }
-            planFile(ctx).writeText(o.toString())
+            atomicWrite(planFile(ctx), o.toString())
         } catch (e: Exception) {
             Log.w(TAG, "计划写盘失败: ${e.message}")
         }
@@ -435,6 +438,27 @@ object AutoTradeExecutor {
     // 当日已下单计数（简单落盘，防重启后重复）
     private fun stateFile(ctx: Context) = File(ctx.filesDir, STATE_FILE)
 
+    /**
+     * 2026-11-19：状态文件原子写（temp + rename）。
+     * 直接 writeText 若中途崩溃/被系统杀死会留下半截 JSON，读侧 catch 后返回 0
+     * → 当日计数丢失 → 重复下单。temp 写完整再 rename 保证文件要么旧值要么新值。
+     */
+    private fun atomicWrite(f: File, text: String) {
+        val tmp = File(f.parentFile, f.name + ".tmp")
+        try {
+            tmp.writeText(text)
+            if (f.exists() && !f.delete()) {
+                // 删除失败（Windows 文件占用）时退回直接写，至少不丢本次状态
+                f.writeText(text); return
+            }
+            if (!tmp.renameTo(f)) f.writeText(text)
+        } catch (_: Exception) {
+            try { f.writeText(text) } catch (_: Exception) {}
+        } finally {
+            try { if (tmp.exists()) tmp.delete() } catch (_: Exception) {}
+        }
+    }
+
     private fun ordersToday(ctx: Context): Int = try {
         val f = stateFile(ctx)
         if (!f.exists()) 0 else {
@@ -456,7 +480,7 @@ object AutoTradeExecutor {
                 put("orders", n)
                 put("newBuys", if (sameDay) old!!.optInt("newBuys", 0) else 0)
             }
-            f.writeText(merged.toString())
+            atomicWrite(f, merged.toString())
         } catch (_: Exception) { }
     }
 
@@ -707,7 +731,7 @@ object AutoTradeExecutor {
 
     private fun saveRiskState(ctx: Context, m: Map<String, String>) {
         try {
-            File(ctx.filesDir, RISK_STATE).writeText(JSONObject().apply {
+            atomicWrite(File(ctx.filesDir, RISK_STATE), JSONObject().apply {
                 m.forEach { (k, v) -> put(k, v) }
             }.toString())
         } catch (_: Exception) { }
@@ -728,7 +752,7 @@ object AutoTradeExecutor {
                 put("orders", ordersToday(ctx))
                 put("newBuys", n)
             }
-            stateFile(ctx).writeText(o.toString())
+            atomicWrite(stateFile(ctx), o.toString())
         } catch (_: Exception) { }
     }
 
@@ -759,7 +783,7 @@ object AutoTradeExecutor {
 
     private fun saveTrimToday(ctx: Context, sold: Int) {
         try {
-            trimStateFile(ctx).writeText(JSONObject().apply {
+            atomicWrite(trimStateFile(ctx), JSONObject().apply {
                 put("date", LocalDate.now().toString()); put("sold", sold)
             }.toString())
         } catch (_: Exception) { }
@@ -845,6 +869,11 @@ object AutoTradeExecutor {
     fun start(ctx: Context, scope: CoroutineScope) {
         if (!com.chin.stockanalysis.daemon.AutoPickDaemon.isAutoTradeEnabled(ctx)) {
             Log.i(TAG, "全自动做T已在设置页关闭，跳过启动")
+            return
+        }
+        // 原子抢占：并发调用/多入口只保留一条常驻循环，杜绝双开导致重复下单。
+        if (!loopStarted.compareAndSet(false, true)) {
+            Log.i(TAG, "全自动做T循环已启动，忽略重复调用")
             return
         }
         val app = ctx.applicationContext

@@ -56,7 +56,15 @@ class SectorTabFragment : Fragment() {
         private val C_HEAD_BG = Color.parseColor("#F7F8FC")
         private val C_ALT = Color.parseColor("#FAFBFE")
         private val C_LINE = Color.parseColor("#EFF1F6")
+        private val C_SUB_TX = Color.parseColor("#5A6270")
+
+        /** 2026-11-14：展开成分的拉取只数 / 缓存时长（与龙头页 LEADERS_TOP_N 同口径） */
+        private const val LEADERS_TOP_N = 20
+        private const val MEMBER_TTL = 10 * 60_000L
     }
+
+    /** 板块代码 → (抓取时间, 成分)，避免每次展开/切过滤都重新打东财 */
+    private val memberCache = HashMap<String, Pair<Long, List<EastMoneyHotSectorSource.LeaderStock>>>()
 
     private var refreshJob: Job? = null
     private lateinit var listBox: LinearLayout
@@ -66,6 +74,22 @@ class SectorTabFragment : Fragment() {
     private var sortKey: String = ""
     private var sortAsc: Boolean = true
     private var lastSectors: List<EastMoneyHotSectorSource.HotSector> = emptyList()
+
+    // ── 2026-11-14：股池四页统一控制条（与龙头页同一份 QuantUiKit.radarBar）──
+    private var bar: QuantUiKit.RadarBar? = null
+    private var holdOnly = false
+    /** 2026-11-16：点「埋伏」→ 显示强共振埋伏扫描面板（四页签共用单一来源） */
+    private var ambushCtl: com.chin.stockanalysis.strategy.trade.ui.ResonanceAmbushKit.Controller? = null
+    private var holdBoards: Set<String> = emptySet()
+    private var query = ""
+    /** 2026-11-19：搜索框命中/添加的个股，在板块页顶部单独显示（板块行仍是板块） */
+    private var searchResultBox: LinearLayout? = null
+    private var searchedStock: com.chin.stockanalysis.util.StockSearchResolver.Result? = null
+    /** 已展开成分的板块代码（同一时间只展开一个，与龙头页一致） */
+    private var expandedCode: String? = null
+    /** 板块代码 → 展开的成分容器 */
+    private val detailBoxes = HashMap<String, LinearLayout>()
+    private var memberJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,6 +105,24 @@ class SectorTabFragment : Fragment() {
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
         }
 
+        // ── 2026-11-14 用户口径：股池四页统一控制条（与雷达各子页/龙头页同一份构造器）──
+        // 行1：持仓成分 · 仅主板 · pos120 · 埋伏 ·（弹簧）· 🔍
+        val rb = QuantUiKit.radarBar(
+            requireContext(),
+            onlyMain = com.chin.stockanalysis.strategy.trade.QuantWorkbenchState.mainBoardOnly,
+            onOnlyMain = { rebuildForFilter() },
+            holdSelected = holdOnly,
+            onHold = { ambushCtl?.hide(); setHoldOnly(true) },
+            onAmbush = { ambushCtl?.show() ?: setHoldOnly(false) },
+            onSearchText = { q -> query = q; rebuildForFilter() },
+            onSubmitText = { q -> onStockSearch(q) },
+            onPos120 = { rebuildForFilter() },
+            searchHint = "板块名 / 个股代码/名称 · 回车查个股",
+        )
+        bar = rb
+        rb.root.setPadding(dp(8), dp(4), dp(8), 0)
+        root.addView(rb.root, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+
         // ── 固定表头（不随列表滚动）──
         headBox = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
@@ -90,6 +132,13 @@ class SectorTabFragment : Fragment() {
         headBox.addView(buildHeadRow())
         headBox.addView(divider(Color.parseColor("#E6E8EF")))
         root.addView(headBox)
+
+        // ── 2026-11-19：个股搜索结果卡片（回车搜个股时显示，默认隐藏）──
+        searchResultBox = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        root.addView(searchResultBox, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
         // ── 列表 ──
         listBox = LinearLayout(requireContext()).apply {
@@ -103,8 +152,27 @@ class SectorTabFragment : Fragment() {
         }
         val swipe = QuantUiKit.swipeWrap(requireContext(), sv, onRefresh = { refreshFromCache() })
         root.addView(swipe, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        ambushCtl = com.chin.stockanalysis.strategy.trade.ui.ResonanceAmbushKit.Controller(this, root, swipe)
         startRefresh()
         return root
+    }
+
+    /**
+     * 2026-11-19：搜索框回车 → 解析个股。命中即在当前页顶部显示该票卡片；
+     * 未命中（本机+联网都识别不出）弹确认，用户确认后写入自选并在当前页显示。
+     */
+    private fun onStockSearch(q: String) {
+        val ctx = requireContext()
+        com.chin.stockanalysis.util.StockSearchCardUI.handleQuery(
+            q, ctx, viewLifecycleOwner.lifecycleScope
+        ) { r ->
+            searchedStock = r
+            com.chin.stockanalysis.util.StockSearchCardUI.renderInto(
+                searchResultBox, ctx, r,
+                onOpenDetail = { com.chin.stockanalysis.util.StockSearchCardUI.openDetail(ctx, it) },
+                onClose = { searchedStock = null }
+            )
+        }
     }
 
     private fun startRefresh() {
@@ -187,7 +255,12 @@ class SectorTabFragment : Fragment() {
         }
     }
 
-    override fun onDestroyView() { super.onDestroyView(); refreshJob?.cancel() }
+    override fun onDestroyView() {
+        super.onDestroyView()
+        refreshJob?.cancel()
+        memberJob?.cancel()
+        detailBoxes.clear()
+    }
 
     // ======================== 渲染 ========================
 
@@ -195,18 +268,218 @@ class SectorTabFragment : Fragment() {
         if (!isAdded) return
         lastSectors = sectors
         listBox.removeAllViews()
-        if (sectors.isEmpty()) { showHint("暂无数据"); return }
+        detailBoxes.clear()
+        val shown = visibleSectors(sectors)
+        if (shown.isEmpty()) { showHint(emptyHintText(sectors)); return }
         // 2026-11-08：按表头选中的列排序（默认保持东财原顺序 = 涨幅榜）
         val ordered = when (sortKey) {
-            "chg" -> sectors.sortedBy { it.changePercent }
-            "heat" -> sectors.sortedBy { it.hotScore }
-            "flow" -> sectors.sortedBy { it.mainNetInflow }
-            else -> sectors
+            "chg" -> shown.sortedBy { it.changePercent }
+            "heat" -> shown.sortedBy { it.hotScore }
+            "flow" -> shown.sortedBy { it.mainNetInflow }
+            else -> shown
         }.let { if (sortKey.isNotBlank() && !sortAsc) it.reversed() else it }
         ordered.forEachIndexed { i, s ->
             listBox.addView(createSectorRow(s, i % 2 == 1))
+            // 2026-11-14：每行下面挂一个成分容器（默认收起，点行展开）
+            val detail = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(Color.parseColor("#FBFCFE"))
+                setPadding(dp(12), dp(2), dp(12), dp(6))
+                visibility = View.GONE
+            }
+            listBox.addView(detail)
+            detailBoxes[s.code] = detail
             if (i < ordered.size - 1) listBox.addView(divider(C_LINE))
         }
+        // 重建后恢复原来展开的板块（被过滤掉的自动收起）
+        // 注意：必须先清空 expandedCode 再展开，否则 toggleMembers 会把它当成"再次点击=收起"，
+        // 导致点「仅主板」开关时展开的板块（如畜牧饲料）自动折叠。
+        expandedCode?.let { code ->
+            val box = detailBoxes[code]
+            if (box != null) {
+                expandedCode = null
+                box.visibility = View.VISIBLE
+                val s = lastSectors.firstOrNull { it.code == code }
+                if (s != null) loadMembers(s, box)
+                expandedCode = code
+            }
+        }
+    }
+
+    // ══════════════ 2026-11-14：统一控制条（持仓成分 / 埋伏 / 仅主板 / pos120 / 搜索）══════════════
+
+    /** 板块行过滤：持仓成分 → 只留含持仓股的板块；搜索 → 板块名/代码/领涨股模糊匹配。 */
+    private fun visibleSectors(all: List<EastMoneyHotSectorSource.HotSector>): List<EastMoneyHotSectorSource.HotSector> {
+        var list = all
+        if (holdOnly) list = list.filter { it.name in holdBoards }
+        if (query.isNotBlank()) {
+            list = com.chin.stockanalysis.util.StockSearch.rank(query, list) {
+                listOf(it.name, it.code, it.top1StockName,
+                    com.chin.stockanalysis.util.PinyinUtils.toPinyinFullLower(it.name),
+                    com.chin.stockanalysis.util.PinyinUtils.toPinyinAbbrLower(it.name))
+            }
+        }
+        return list
+    }
+
+    private fun emptyHintText(all: List<EastMoneyHotSectorSource.HotSector>): String = when {
+        holdOnly && holdBoards.isEmpty() ->
+            "⚠ 没有可用的板块位置映射，无法按持仓筛选（远程 → 下载 → 板块位置映射）；先切「埋伏」看全部 ${all.size} 个"
+        holdOnly -> "⚠ 当前没有含持仓股的板块"
+        query.isNotBlank() -> "⚠ 没有匹配「$query」的板块"
+        else -> "暂无数据"
+    }
+
+    private fun setHoldOnly(hold: Boolean) {
+        holdOnly = hold
+        bar?.setSelected(hold)
+        if (!hold) { rebuildForFilter(); return }
+        showHint("⏳ 读取实仓持仓与板块映射…")
+        viewLifecycleOwner.lifecycleScope.launch {
+            val ctx = requireContext().applicationContext
+            val holds = com.chin.stockanalysis.strategy.gate.SectorHoldIndex.holdCodes(ctx)
+            holdBoards = withContext(Dispatchers.IO) {
+                com.chin.stockanalysis.strategy.gate.SectorHoldIndex.holdBoards(ctx, holds)
+            }
+            rebuildForFilter()
+        }
+    }
+
+    /** 过滤条件变化后重建（保留展开态）。 */
+    private fun rebuildForFilter() {
+        if (!isAdded) return
+        updateGrid(lastSectors)
+    }
+
+    /** 主板口径统一走 BoardUtils（兼容裸码 300498 与带前缀 sz300498 两种入参）。 */
+    private fun isMainBoard(code: String): Boolean = com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
+
+    /** 点行展开/收起成分（同一时间只展开一个）。 */
+    private fun toggleMembers(code: String) {
+        val box = detailBoxes[code] ?: return
+        if (expandedCode == code) {
+            box.visibility = View.GONE
+            expandedCode = null
+            return
+        }
+        expandedCode?.let { detailBoxes[it]?.visibility = View.GONE }
+        expandedCode = code
+        box.visibility = View.VISIBLE
+        val s = lastSectors.firstOrNull { it.code == code } ?: return
+        loadMembers(s, box)
+    }
+
+    /** 取板块成分（Top20，10 分钟内存缓存）并按 仅主板/pos120 过滤展示。 */
+    private fun loadMembers(s: EastMoneyHotSectorSource.HotSector, box: LinearLayout) {
+        box.removeAllViews()
+        box.addView(note("⏳ 正在取成分…"))
+        memberJob?.cancel()
+        memberJob = viewLifecycleOwner.lifecycleScope.launch {
+            val ctx = requireContext().applicationContext
+            val now = System.currentTimeMillis()
+            // 2026-11-14 用户口径：非交易时段板块成分不会变 → 只读本地缓存，不联网；
+            // 只有交易时段才拉最新（失败再回落缓存）。
+            val trading = runCatching {
+                com.chin.stockanalysis.stock.database.ChinaMarketTradingHours.a股是否交易中()
+            }.getOrDefault(true)
+            val ttl = if (trading) MEMBER_TTL else 60 * 60_000L
+            val mem = memberCache[s.code]
+            var leaders: List<EastMoneyHotSectorSource.LeaderStock> = emptyList()
+            var offline = false
+            if (mem != null && now - mem.first < ttl) {
+                leaders = mem.second
+                offline = !trading
+            } else {
+                val disk = withContext(Dispatchers.IO) {
+                    com.chin.stockanalysis.strategy.gate.SectorLeaderCache.load(ctx, s.code)
+                }
+                if (!trading && disk.isNotEmpty()) {
+                    leaders = disk
+                    offline = true
+                } else {
+                    val live = withContext(Dispatchers.IO) {
+                        runCatching {
+                            EastMoneyHotSectorSource().fetchSectorLeaders(s.code, LEADERS_TOP_N, "f3")
+                        }.getOrDefault(emptyList())
+                    }
+                    if (live.isNotEmpty()) {
+                        withContext(Dispatchers.IO) {
+                            com.chin.stockanalysis.strategy.gate.SectorLeaderCache.save(ctx, s.code, s.name, live)
+                        }
+                        leaders = live
+                    } else if (disk.isNotEmpty()) {
+                        leaders = disk
+                        offline = !trading
+                    }
+                }
+                if (leaders.isNotEmpty()) memberCache[s.code] = now to leaders
+            }
+            if (!isAdded || detailBoxes[s.code] !== box) return@launch
+            box.removeAllViews()
+            if (leaders.isEmpty()) {
+                box.addView(note("⚠ 取不到板块成分（东财限流/超时），且该板块还没有本地缓存，稍后重点一次"))
+                return@launch
+            }
+            if (offline) {
+                box.addView(note("📴 非交易时段：显示本地缓存的板块成分（最近一次抓取的收盘数据，不联网）"))
+            }
+            val onlyMain = com.chin.stockanalysis.strategy.trade.QuantWorkbenchState.mainBoardOnly
+            val posOn = com.chin.stockanalysis.strategy.gate.BoardPosGate.on(requireContext())
+            val shown = leaders.filter { l ->
+                (!onlyMain || isMainBoard(l.code)) &&
+                    (!posOn || !com.chin.stockanalysis.strategy.gate.BoardPosGate.isHigh(requireContext(), l.code))
+            }
+            box.addView(note(
+                "成分 ${leaders.size} 只" + if (onlyMain || posOn) {
+                    " → 过滤后 ${shown.size} 只（仅主板${if (onlyMain) "开" else "关"} · pos120${if (posOn) "开" else "关"}）"
+                } else ""
+            ))
+            if (shown.isEmpty()) {
+                box.addView(note("⚠ 当前过滤条件下没有成分股，关掉「仅主板」或「pos120」再看"))
+                return@launch
+            }
+            // 成分小表头：名称 / 涨幅 / 主力 / 换手
+            val head = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setBackgroundColor(Color.parseColor("#EEF3FA"))
+                setPadding(dp(4), dp(3), dp(4), dp(3))
+            }
+            listOf("成分" to 2.6f, "涨幅" to 1.2f, "主力" to 1.3f, "换手" to 1.0f).forEach { (t, w) ->
+                head.addView(cell(t, 9f, C_HEAD_TX, true, Gravity.START, w))
+            }
+            box.addView(head)
+            shown.forEach { l ->
+                val line = LinearLayout(requireContext()).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(4), dp(4), dp(4), dp(4))
+                    isClickable = true
+                    setOnClickListener {
+                        StockDetailNavigator.navigateFromFragment(
+                            this@SectorTabFragment, l.code, l.name, l.price, l.changePercent
+                        )
+                    }
+                }
+                line.addView(cell(l.name, 11f, C_NAME, true, Gravity.START, 2.6f))
+                line.addView(cell(
+                    "${if (l.changePercent >= 0) "+" else ""}${"%.2f".format(l.changePercent)}%",
+                    10.5f, if (l.changePercent >= 0) C_UP else C_DOWN, true, Gravity.START, 1.2f
+                ))
+                line.addView(cell(
+                    "${if (l.mainNetInflow >= 0) "+" else ""}${"%.1f".format(l.mainNetInflow)}亿",
+                    10f, if (l.mainNetInflow >= 0) C_UP else C_DOWN, false, Gravity.START, 1.3f
+                ))
+                line.addView(cell("%.1f%%".format(l.turnoverRate), 10f, C_SUB_TX, false, Gravity.START, 1.0f))
+                box.addView(line)
+            }
+            box.addView(note("点成分看个股详情 ｜ 点板块名进板块详情"))
+        }
+    }
+
+    private fun note(t: String): TextView = TextView(requireContext()).apply {
+        text = t; textSize = 10f; setTextColor(C_SUB_TX)
+        setPadding(dp(2), dp(3), dp(2), dp(3))
     }
 
     private fun showHint(msg: String) {
@@ -283,13 +556,20 @@ class SectorTabFragment : Fragment() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(10), 0, dp(10))
             if (alt) setBackgroundColor(C_ALT)
-            setOnClickListener {
-                val d = SectorDetailFragment.newInstance(s.name, s.code)
-                activity?.supportFragmentManager?.beginTransaction()
-                    ?.replace(android.R.id.content, d)?.addToBackStack(null)?.commit()
-            }
+            // 2026-11-14：点行 = 展开/收起成分（仅主板 / pos120 在成分上生效）；
+            // 点板块名 = 进板块详情（保留原入口）
+            setOnClickListener { toggleMembers(s.code) }
         }
-        row.addView(cell(s.name, 12f, C_NAME, true, Gravity.START, W[0]))
+        row.addView(cell(s.name, 12f, C_NAME, true, Gravity.START, W[0]).apply {
+            isClickable = true
+            setOnClickListener {
+                if (s.code.isNotEmpty()) {
+                    val d = SectorDetailFragment.newInstance(s.name, s.code)
+                    activity?.supportFragmentManager?.beginTransaction()
+                        ?.replace(android.R.id.content, d)?.addToBackStack(null)?.commit()
+                }
+            }
+        })
 
         val cSign = if (s.changePercent >= 0) "+" else ""
         row.addView(cell("$cSign${"%.2f".format(s.changePercent)}%", 12f,

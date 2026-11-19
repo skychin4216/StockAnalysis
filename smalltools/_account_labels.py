@@ -22,6 +22,7 @@ ACCOUNTS = os.path.join(ROOT, "data", "_holdings_accounts.json")
 FALLBACK = {
     "main": "apk 精选",
     "quant_auto": "pc 精选",
+    "qmt_live": "QMT实盘·银泰证券",   # 2026-11-19：QMT 真实持仓（独立事实源，非 APK 镜像）
     "FundQuant": "基金量化",
     "ShortTermQuant": "短线量化",
     "MidTermQuant": "中线量化",

@@ -32,6 +32,7 @@ from _holdings_sync import (
 FALLBACK_LABEL = {
     "main": "APK精选",
     "quant_auto": "PC精选",
+    "qmt_live": "QMT实盘·银泰证券",
     "FundQuant": "基金量化",
     "ShortTermQuant": "短线量化",
     "MidTermQuant": "中线量化",
@@ -139,8 +140,19 @@ def apply(mirror=None, log=print):
         json.dump(out, f, ensure_ascii=False, indent=2)
     with open(ACCOUNTS, "w", encoding="utf-8") as f:
         json.dump(acc_doc, f, ensure_ascii=False, indent=2)
-    msg = "持仓重建 %d 只 / %d 账户（%s）" % (
-        len(out), len(groups), os.path.basename(os.path.dirname(mir)))
+    # 2026-11-19：合并 QMT 实盘(qmt_live)持仓。APK 镜像全量重建会抹掉它，
+    # 故重建后把独立事实源 data/_qmt_live_positions.json 并回视图（单向，镜像不碰）。
+    try:
+        from _qmt_live import merge_into_view as _merge_qmt
+        qr = _merge_qmt(log=log) or {}
+        if qr.get("ok") and qr.get("n"):
+            msg_q = "；qmt_live +%d" % qr["n"]
+        else:
+            msg_q = ""
+    except Exception:  # noqa: BLE001
+        msg_q = ""
+    msg = "持仓重建 %d 只 / %d 账户（%s）%s" % (
+        len(out), len(groups), os.path.basename(os.path.dirname(mir)), msg_q)
     log(msg)
     return len(out), msg
 

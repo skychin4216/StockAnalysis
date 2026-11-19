@@ -311,6 +311,7 @@ class MainActivity : AppCompatActivity() {
                 } catch (e: Exception) {
                     android.util.Log.w("MainActivity", "预热板块[$kw]失败: ${e.message}")
                 }
+                runCatching { Thread.sleep(350L) }   // 节流：避免一次性猛拉 45 个板块触发东财限流
             }
             // 一次性清理历史"别名键"脏数据（旧版把板块别名当 key 落库，
             // BK 代码漂移时污染了 稀土/钢铁/AI 等键；官方名入库后别名键已无意义）

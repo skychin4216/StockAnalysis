@@ -39,6 +39,7 @@ import _resonance_config as _cfg                          # noqa: E402  GUI可�
 import _resonance_quality as _quality                     # noqa: E402  趋势+基本面评分
 from _resonance_quality import load_snapshot as _load_snapshot  # noqa: E402
 from _resonance_pool import pool_codes as _pool_codes           # noqa: E402  股池四页候选（龙头/行业/概念/备选）
+from _proc_lock import try_lock as _try_lock                    # noqa: E402  跨进程下单锁（2026-11-19）
 
 ORDER_LOG = os.path.join(ROOT, "data", "_resonance_orders.jsonl")
 HOLDINGS = os.path.join(ROOT, "data", "_quant_holdings.json")
@@ -136,6 +137,32 @@ def _log(rec):
     rec.setdefault("ts", dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     with open(ORDER_LOG, "a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        f.flush()
+        try:
+            os.fsync(f.fileno())       # 落盘：防止并发/崩溃时半行被下一进程读到
+        except Exception:
+            pass
+
+
+def today_spent(today=None):
+    """当日已成功买入的总金额（跨进程共享预算池的事实源）。
+
+    多进程各自从配置读完整预算会重复占用同一份资金；这里从台账累加当日 FILLED 买单
+    实际成交额，place_buys 在锁内扣掉它，保证跨进程合计不超预算。台账读异常返回 0
+    （此时 _already_bought 会 fail-closed 拒买，整体仍安全）。
+    """
+    today = today or _today()
+    total = 0.0
+    try:
+        with open(ORDER_LOG, "r", encoding="utf-8") as f:
+            for line in f:
+                r = json.loads(line)
+                if (r.get("date") == today and r.get("side") == "buy"
+                        and r.get("status", "FILLED") == "FILLED"):
+                    total += float(r.get("price") or 0) * int(r.get("qty") or 0)
+    except Exception:
+        return 0.0
+    return total
 
 
 def candidates(store, max_items=5, min_strong=None):
@@ -250,9 +277,29 @@ def sell_candidates(store):
 def place_sells(sells, mode=None, log=None):
     """2026-11-19 P0 修复：卖共振→次日开盘卖单（此前只有信号无执行，该卖不卖）。
     走与买入同一网关/风控/台账；sells 由 sell_candidates() 产出。
+
+    P1：真单卖单与买入共用同一把跨进程锁，杜绝 GUI/守护同时对同一票重复卖。
     """
+    import _trade_gateway as tg
     mode = mode_of(mode)
-    real, gw, gateway = _is_live(mode), _gateway_for(mode), "qmt"
+    ok_live, why = live_allowed()
+    real = (mode == MODE_API_LIVE and ok_live)
+    gateway = "qmt" if real else "paper"
+    gw = tg.build(gateway, dry_run=not real)
+    if not sells:
+        return {"gateway": gateway, "mode": mode, "real": real, "ok": [], "rejected": []}
+    if not real:
+        return _place_sells_unlocked(sells, mode, log, gw, gateway, real)
+    with _try_lock("resonance_order") as got:
+        if not got:
+            if log:
+                log("[下单锁] 其他进程正在下单，卖单本轮跳过")
+            return {"gateway": gateway, "mode": mode, "real": True, "ok": [], "rejected": [], "skipped": "locked"}
+        return _place_sells_unlocked(sells, mode, log, gw, gateway, real)
+
+
+def _place_sells_unlocked(sells, mode, log, gw, gateway, real):
+    """place_sells 实际逻辑（调用方已按需持有跨进程锁）。"""
     if not sells:
         return {"gateway": gateway, "mode": mode, "real": real, "ok": [], "rejected": []}
     built = []
@@ -299,12 +346,32 @@ def live_allowed():
 
 def place_buys(cands, mode=None, log=None):
     """按模式下单：API_SIM(默认,真实接口+模拟) / API_LIVE(真实+实盘) / WEB_SIM(抓网页+模拟)。
-    只做一只票，多档挂单，总额≤MAX_CAPITAL，剩余冻结。"""
-    import _trade_gateway as tg
+    只做一只票，多档挂单，总额≤MAX_CAPITAL，剩余冻结。
+
+    2026-11-19 P1 修跨进程竞态：整个 check→place→log 临界区加跨进程文件锁，
+    并扣除当日其他进程已花的预算（today_spent），防止守护/GUI/CLI 三方重复下单/超预算。
+    真单（real）必须持锁；模拟单不持锁（无资金风险，避免守护模拟与手工模拟互相阻塞）。
+    """
     mode = mode_of(mode)
     ok_live, why = live_allowed()
-    # 模式与闸双重判定：只有 API_LIVE 且三闸全开才真下单
     real = (mode == MODE_API_LIVE and ok_live)
+    if not real:
+        return _place_buys_unlocked(cands, mode, log, real_override=False)
+    with _try_lock("resonance_order") as got:
+        if not got:
+            if log:
+                log("[下单锁] 其他进程正在下单，本轮跳过（防重复）")
+            else:
+                print("[下单锁] 其他进程正在下单，本轮跳过（防重复）")
+            return {"gateway": "qmt", "mode": mode, "real": True, "ok": [], "rejected": [], "skipped": "locked"}
+        return _place_buys_unlocked(cands, mode, log, real_override=True)
+
+
+def _place_buys_unlocked(cands, mode, log, real_override=False):
+    """place_buys 的实际下单逻辑（调用方已按需持有跨进程锁）。"""
+    import _trade_gateway as tg
+    ok_live, why = live_allowed()
+    real = bool(real_override and ok_live) if real_override else False
     gateway = "qmt" if real else "paper"
     gw = tg.build(gateway, dry_run=not real)
     log_mode(log, mode, "网关=%s 真实下单=%s%s" % (
@@ -312,8 +379,12 @@ def place_buys(cands, mode=None, log=None):
     today = _today()
     built = []
     # 2026-11-18 安全：全局预算池（不因 max_stocks>1 放大 N 倍），逐票逐档按剩余额度裁剪。
-    remaining = available_capital()
+    # 2026-11-19：扣掉当日其他进程已成交金额（跨进程共享预算），防止多进程各花满预算。
+    remaining = available_capital() - today_spent(today)
     budget0 = remaining
+    if remaining <= 0:
+        log_mode(log, mode, "当日跨进程预算已用尽（已花%.0f），跳过" % today_spent(today))
+        return {"gateway": gateway, "mode": mode, "real": real, "ok": [], "rejected": []}
     for c in cands[:int(cfg()["max_stocks"])]:   # GUI 可改：默认只做一只票
         if _already_bought(c["code"], today):
             log_mode(log, mode, "%s 今日已买过，跳过" % c["code"])

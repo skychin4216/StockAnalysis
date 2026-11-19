@@ -180,13 +180,28 @@ def write_orders(orders, meta=None, live=False):
     ★ 2026-11-18 安全修复：只有 live=True **且三闸全开+桥接启用**才写真单指令；
       live=False（模拟）一律清空 orders.json，QMT 策略拿不到任何可报单数据。
     code 转成 QMT 的 XXXXXX.SH/SZ。"""
+    # 2026-11-19：统一走 instrument.to_xt 单一事实源。
+    # 旧简单规则（首位6/9→SH）会把可转债 110xxx/113xxx（应 SH）误判成 SZ、
+    # 把 12xxxx 深债判对但 11xxxx 沪债判错；完整版 QMT 报单前必须修，否则发到错误市场。
+    try:
+        import sys as _sys
+        if ROOT not in _sys.path:
+            _sys.path.insert(0, ROOT)
+        from core.trading.instrument import to_xt as _to_xt
+    except ImportError:
+        def _to_xt(c):
+            c = str(c or "")
+            if "." in c:
+                return c
+            d = "".join(ch for ch in c if ch.isdigit())[-6:]
+            return d + "." + ("SH" if d[0] in "69" else "BJ" if d[0] in "48" else "SZ")
+
     def qmt_code(c):
         c = str(c or "")
-        if "." in c:
-            return c
-        digits = "".join(ch for ch in c if ch.isdigit())[-6:]
-        mkt = "SH" if digits[0] in "69" else ("BJ" if digits[0] in "48" else "SZ")
-        return digits + "." + mkt
+        if "." in c and c.split(".")[-1].upper() in ("SH", "SZ", "BJ"):
+            return c.split(".")[0] + "." + c.split(".")[-1].upper()
+        xt = _to_xt(c)          # 600000.SH 形态
+        return xt if xt else c
     token = live_token() if live else ""
     payload = {
         "updated": time.strftime("%Y-%m-%d %H:%M:%S"),

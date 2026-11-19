@@ -28,6 +28,7 @@ if _SMALLTOOLS not in sys.path:
 import _resonance_config as CFG            # noqa: E402
 import _resonance_executor as EX           # noqa: E402
 import _qmt_inner_config as QMT            # noqa: E402  内置QMT桥接配置
+from _proc_lock import try_lock as _try_lock  # noqa: E402  跨进程下单锁（2026-11-19）
 
 
 def _data_dir():
@@ -360,7 +361,11 @@ class ResonanceTradeTab(QWidget):
         self._load_positions()
 
     def _bridge_orders(self, cands, tag, live=False):
-        """真单指令写桥接（必须 live=True 且三闸全开+桥接启用，否则写空单）。"""
+        """真单指令写桥接（必须 live=True 且三闸全开+桥接启用，否则写空单）。
+
+        2026-11-19 P1：真单签发与守护/CLI 的 place_buys 共用同一把跨进程锁，
+        抢不到就不签发；预算扣除当日已成交金额（EX.today_spent），防重复真单/超预算。
+        """
         q = QMT.load()
         if not live:
             QMT.write_orders([], meta={"from": "resonance_trade_tab", "tag": tag}, live=False)
@@ -369,10 +374,24 @@ class ResonanceTradeTab(QWidget):
             QMT.write_orders([], meta={"from": "resonance_trade_tab", "tag": tag}, live=False)
             self.qmt_status.setText("⚠️ QMT桥接未启用/未填账号，未签发真单指令")
             return
+        with _try_lock("resonance_order") as got:
+            if not got:
+                QMT.write_orders([], meta={"from": "resonance_trade_tab", "tag": tag}, live=False)
+                self.qmt_status.setText("⚠️ 其他进程正在下单，本轮未签发真单（防重复）")
+                return
+            self._bridge_orders_locked(cands, tag, q)
+
+    def _bridge_orders_locked(self, cands, tag, q):
+        """已持有跨进程锁时的桥接签发（预算池 = 配置上限 − 当日已花）。"""
         # 2026-11-19 审查修 P0：桥接不得直接下发原始 ladder（会绕过预算池与风控，
-        # max_stocks=5 时可下5×25000=125000）。改为与 place_buys 同一套全局预算池裁剪。
+        # max_stocks=5 时可下5×25000=125000）。与 place_buys 同一套全局预算池裁剪。
         orders = []
-        remaining = EX.available_capital()
+        budget = EX.available_capital()
+        remaining = budget - EX.today_spent()   # 跨进程共享：扣掉当日已成交
+        if remaining <= 0:
+            QMT.write_orders([], meta={"from": "resonance_trade_tab", "tag": tag}, live=False)
+            self.qmt_status.setText("⚠️ 当日预算已用尽，未签发真单")
+            return
         for c in cands[:int(CFG.load()["max_stocks"])]:
             for rung in (c.get("ladder") or []):
                 px, qty = float(rung["price"]), int(rung["qty"])
@@ -391,7 +410,7 @@ class ResonanceTradeTab(QWidget):
                 })
         payload = QMT.write_orders(orders, meta={"from": "resonance_trade_tab", "tag": tag,
                                                  "account": q["account_id"],
-                                                 "budget": EX.available_capital(),
+                                                 "budget": budget,
                                                  "max_order_amount": q["max_order_amount"]}, live=True)
         n = len(payload["orders"])
         self.qmt_status.setText("🔴 已签发 %d 档真单到 QMT 桥接（三闸全开+token，策略轮询后 passorder）" % n)

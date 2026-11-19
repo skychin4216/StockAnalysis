@@ -856,7 +856,12 @@ class StockDetailFragment : Fragment() {
             val from = kotlin.math.max(0, i - 5); val to = kotlin.math.min(snaps.size, i + 6)
             val w = closesAll.subList(from, to).sorted()
             val med = w[w.size / 2]
-            val (o, h, l, c) = if (med > 0 && kotlin.math.abs(cd - med) / med > 0.5) {
+            // 2026-11-19 修「平安银行日K刻度1000」：除 close 离群外，high/low 单根尖峰
+            // （补数把成交量/错价写成 high）同样要压平，否则高上影把 Y 轴撑爆。
+            val outlier = med > 0 && (
+                kotlin.math.abs(cd - med) / med > 0.5 ||
+                hd > med * 2.0 || (ld > 0 && ld < med * 0.5))
+            val (o, h, l, c) = if (outlier) {
                 val hi = kotlin.math.min(hd, med * 1.1); val lo = kotlin.math.max(ld, med * 0.9)
                 listOf(med, kotlin.math.max(med, hi), kotlin.math.min(med, lo), med)
             } else listOf(od, hd, ld, cd)
@@ -1117,14 +1122,24 @@ class StockDetailFragment : Fragment() {
         val low = chart.lowestVisibleX.toInt().coerceIn(0, snaps.size - 1)
         val high = chart.highestVisibleX.toInt().coerceIn(0, snaps.size - 1)
         if (high - low + 1 < 10) return
+        // 2026-11-19 修「平安银行日K刻度 1000」：补数偶发把单根 high/low 写成异常值
+        // （如成交量/分时价混入），直接取极值会把整个 Y 轴撑爆。先用可见区间收盘中位数做锚，
+        // 过滤偏离中位数 >100% 的坏 high / <50% 的坏 low（数据正常时完全不影响）。
+        val window = snaps.subList(low, high + 1)
+        val medClose = window.map { it.close }.filter { it > 0 }.sorted()
+            .let { if (it.isEmpty()) 0.0 else it[it.size / 2] }
+        val hiCap = if (medClose > 0) medClose * 2.0 else Double.MAX_VALUE
+        val loFloor = if (medClose > 0) medClose * 0.5 else 0.0
         var mn = Double.MAX_VALUE
         var mx = -Double.MAX_VALUE
         for (i in low..high) {
             val s = snaps[i]
-            if (s.low < mn) mn = s.low
-            if (s.high > mx) mx = s.high
+            val hi = if (s.high > 0 && s.high <= hiCap) s.high else medClose
+            val lo = if (s.low > 0 && s.low >= loFloor) s.low else medClose
+            if (hi > 0) mn = minOf(mn, lo)
+            if (hi > 0) mx = maxOf(mx, hi)
         }
-        if (mn >= mx) return
+        if (mn >= mx || mn <= 0) return
         val pad = (mx - mn) * 0.05
         chart.axisLeft.axisMinimum = (mn - pad).toFloat()
         chart.axisLeft.axisMaximum = (mx + pad).toFloat()

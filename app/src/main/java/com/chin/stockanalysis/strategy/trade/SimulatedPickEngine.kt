@@ -542,4 +542,63 @@ object SimulatedPickEngine {
             0
         }
     }
+
+    /**
+     * 2026-11-19：消费 push_latest.items.qmt_holdings → real_positions.accountId="qmt_live"。
+     * QMT 真实持仓（银泰证券）按原数量/成本**只读展示**，绝不走 refine() 模拟建仓。
+     * 全量覆盖（先 deleteByAccount 再插入），保证卖出票不残留。
+     * 返回写入数量；无该段返回 0（不视为错误）。
+     */
+    suspend fun consumePushQmtHoldings(ctx: Context): Int = withContext(Dispatchers.IO) {
+        try {
+            val f = java.io.File(ctx.filesDir, "push_latest.json")
+            if (!f.exists()) return@withContext 0
+            val root = JSONObject(f.readText(Charsets.UTF_8))
+            val sec = root.optJSONObject("items")?.optJSONObject("qmt_holdings")
+                ?: return@withContext 0
+            val hdr = sec.optJSONArray("header") ?: return@withContext 0
+            val rows = sec.optJSONArray("rows") ?: return@withContext 0
+            val idx = HashMap<String, Int>()
+            for (i in 0 until hdr.length()) idx[hdr.optString(i)] = i
+            fun cell(r: org.json.JSONArray, vararg names: String): String {
+                for (n in names) {
+                    val j = idx[n] ?: continue
+                    if (j < r.length()) return r.optString(j)
+                }
+                return ""
+            }
+            val dao = StockDatabase.getInstance(ctx).realPositionDao()
+            val accountId = HoldingsAccountStore.ID_QMT_LIVE
+            // 全量覆盖：QMT 是事实源，APK 只读
+            dao.deleteByAccount(accountId)
+            val now = System.currentTimeMillis()
+            var n = 0
+            for (i in 0 until rows.length()) {
+                val r = rows.optJSONArray(i) ?: continue
+                val code = cell(r, "代码").takeLast(6)
+                if (code.length < 6 || !code.all { it.isDigit() }) continue
+                val name = cell(r, "名称").ifBlank { code }
+                val qty = cell(r, "数量").replace(",", "").toIntOrNull() ?: continue
+                if (qty <= 0) continue
+                val price = cell(r, "成本价").replace(",", "").toDoubleOrNull() ?: 0.0
+                dao.insert(
+                    com.chin.stockanalysis.stock.database.RealPositionEntity(
+                        stockCode = code, stockName = name,
+                        quantity = qty, avgBuyPrice = price,
+                        buyDate = java.time.LocalDate.now()
+                            .format(DateTimeFormatter.ofPattern("yyyy-MM-dd")),
+                        accountId = accountId, isActive = true,
+                        sector = "", notes = "QMT实盘·银泰证券（PC推送只读）",
+                        createdAt = now, updatedAt = now
+                    )
+                )
+                n++
+            }
+            Log.i(TAG, "📥 push_latest.items.qmt_holdings → qmt_live: $n 只（全量覆盖）")
+            n
+        } catch (e: Exception) {
+            Log.w(TAG, "push_latest.items.qmt 消费失败: ${e.message}")
+            0
+        }
+    }
 }

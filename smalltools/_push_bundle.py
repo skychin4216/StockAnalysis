@@ -357,6 +357,39 @@ def daily_section():
     }
 
 
+def qmt_holdings_section():
+    """2026-11-19：QMT 实盘持仓(qmt_live) 段，供 APK 按真实数量/成本只读展示。
+
+    数据源 = data/_qmt_live_positions.json（PC 独立事实源，不被 APK 镜像覆盖）。
+    与 picks 段（模拟建仓）严格分离：本段写 real_positions.accountId="qmt_live"。
+    """
+    empty = {"title": "", "header": [], "rows": [], "note": ""}
+    try:
+        _ql = os.path.join(ROOT, "data", "_qmt_live_positions.json")
+        with open(_ql, encoding="utf-8") as f:
+            doc = json.load(f)
+        pos = doc.get("positions") or []
+    except (OSError, ValueError):
+        return empty
+    if not pos:
+        return empty
+    rows = []
+    for p in pos:
+        if not isinstance(p, dict):
+            continue
+        rows.append([
+            str(p.get("code") or "")[-6:], str(p.get("name") or ""),
+            int(p.get("qty") or 0), round(float(p.get("avg") or 0.0), 3),
+            str(p.get("secid") or ""), "qmt_live",
+        ])
+    return {
+        "title": "🔴 QMT实盘持仓（银泰证券）",
+        "header": ["代码", "名称", "数量", "成本价", "secid", "账户"],
+        "rows": rows,
+        "note": "PC 独立事实源 data/_qmt_live_positions.json；APK 只读展示（account=qmt_live）",
+    }
+
+
 def build(skip_picks=False):
     """生成 push_latest.json。
 
@@ -370,6 +403,13 @@ def build(skip_picks=False):
         "picks": empty_picks if skip_picks else pick_section(),
         "tplan": tplan_section(),
     }
+    # 2026-11-19：QMT 实盘持仓段（像 PC 精选一样推给 APK，但按真实数量/成本只读展示）
+    try:
+        qh = qmt_holdings_section()
+        if qh.get("rows"):
+            items["qmt_holdings"] = qh
+    except Exception:  # noqa: BLE001
+        pass
     # 2026-11-07：08:30 轻量段写进任意一次 build，避免盘中即时刷新把它覆盖掉。
     try:
         with open(PRE8_LIGHT, encoding="utf-8") as f:

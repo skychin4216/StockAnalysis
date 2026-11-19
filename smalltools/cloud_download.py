@@ -347,9 +347,19 @@ def sync_holdings_if_changed(log=print):
             sync_apk_postmortem(log=log)
         except Exception:  # noqa: BLE001
             pass
+        # 2026-11-19：APK 用户备选池新增即时上行（watchlist_latest.json → data/_watchlist.json）。
+        # 与每日 ZIP 解耦：用户「添加股票」后 APK 立即 PUT 固定键，本轮守护就读到并合并。
+        wl_stat = {}
+        try:
+            from _watchlist_sync import apply_from_cos as _wl_sync
+            wl_stat = _wl_sync(cfg=cfg, log=log) or {}
+        except Exception:  # noqa: BLE001
+            wl_stat = {}
         apk_tail = ""
         if apk_stat.get("rows"):
             apk_tail = "；APK精选即时同步 +%d" % int(apk_stat["rows"])
+        if wl_stat.get("status") == "synced":
+            apk_tail += "；APK备选池 +%d" % int(wl_stat.get("added", 0))
         prefix = cfg["prefix"].strip("/") + "/"
         objs = [o for o in list_objects(cfg, prefix) if str(o.get("Key", "")).endswith(".zip")]
         if not objs:

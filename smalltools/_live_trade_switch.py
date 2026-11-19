@@ -23,7 +23,11 @@
   gw = build("qmt" if live else "paper", dry_run=not live)
 """
 from __future__ import print_function
+import json
 import os
+
+FLAGS_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                          "data", "_live_trade_flags.json")
 
 # 策略来源枚举
 STRATEGIES = ("stock", "fund", "resonance", "dividend", "dip")
@@ -41,8 +45,38 @@ ENV_SUB = {
 }
 
 
+def _flags():
+    """读取本地开关文件（2026-11-19）：环境变量优先，文件作便捷覆盖。"""
+    try:
+        with open(FLAGS_PATH, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 def _on(name):
-    return (os.environ.get(name) or "").strip().lower() in ("1", "true", "yes", "on")
+    env = os.environ.get(name)
+    if env is not None and str(env).strip() != "":
+        return str(env).strip().lower() in ("1", "true", "yes", "on")
+    v = _flags().get(name, False)
+    return v is True or (isinstance(v, (int, float)) and v == 1) or (
+        isinstance(v, str) and v.strip().lower() in ("1", "true", "yes", "on"))
+
+
+def set_flags(patch):
+    """写入开关文件（供 CLI / exe UI 调用）。只接受已知闸名，值 True/False。"""
+    d = _flags()
+    known = {ENV_MASTER, ENV_TRADE_LIVE} | set(ENV_SUB.values())
+    for k, v in (patch or {}).items():
+        if k in known:
+            d[k] = bool(v) if not isinstance(v, str) else v.strip().lower() in (
+                "1", "true", "yes", "on")
+    tmp = FLAGS_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, FLAGS_PATH)
+    return d
 
 
 def should_live(strategy, period=None):
@@ -86,10 +120,30 @@ def status():
         "LIVE_TRADING": _on(ENV_MASTER),
         "sub": {s: _on(v) for s, v in ENV_SUB.items()},
         "effective": {s: should_live(s)[0] for s in STRATEGIES},
-        "note": "三闸全开才真下单；APK 永远 VIRTUAL，真单经 COS 中继回 PC 落地。",
+        "flags_file": FLAGS_PATH,
+        "flags": _flags(),
+        "env_overrides": {n: os.environ.get(n) for n in (
+            ENV_TRADE_LIVE, ENV_MASTER) + tuple(ENV_SUB.values())
+            if os.environ.get(n)},
+        "note": "三闸全开才真下单；环境变量优先，其次 data/_live_trade_flags.json；"
+                "APK 永远 VIRTUAL，真单经 COS 中继回 PC 落地。",
     }
 
 
 if __name__ == "__main__":
-    import json
+    import argparse
+    ap = argparse.ArgumentParser(description="实盘三闸开关（fail-closed）")
+    ap.add_argument("--set", nargs="*", default=None,
+                    help="设置开关，如 --set TRADE_LIVE=1 LIVE_TRADING=1 LIVE_RESONANCE=1")
+    ap.add_argument("--off", action="store_true", help="全部关闭（紧急停手）")
+    a = ap.parse_args()
+    if a.off:
+        set_flags({n: False for n in (ENV_TRADE_LIVE, ENV_MASTER) + tuple(ENV_SUB.values())})
+    elif a.set:
+        patch = {}
+        for kv in a.set:
+            if "=" in kv:
+                k, v = kv.split("=", 1)
+                patch[k] = v
+        set_flags(patch)
     print(json.dumps(status(), ensure_ascii=False, indent=2))

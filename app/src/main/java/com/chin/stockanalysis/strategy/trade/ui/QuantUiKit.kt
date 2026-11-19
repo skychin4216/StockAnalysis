@@ -658,8 +658,13 @@ object QuantUiKit {
         row1.addView(ambushTab, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { leftMargin = dp(ctx, 6) })
+        // ⚠ 弹簧占位必须给**固定高度**（2026-11-14 实测）：父容器高度已确定时（如 Fragment root
+        // 是 MATCH_PARENT），LinearLayout 传给子项的是 AT_MOST(父高)，而 View.onMeasure →
+        // getDefaultSize() 对 AT_MOST 直接返回 specSize → 弹簧被量成整整一屏（实测 1737px），
+        // 整行被拉满，控制条跑到屏幕中间、下面内容全被挤出。雷达页没暴露是因为父容器是
+        // ScrollView 里的 WRAP_CONTENT（传 AT_MOST 的是小值）。
         row1.addView(View(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(ctx, 1), 1f)
         })
         row1.addView(searchPill, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -896,8 +901,10 @@ object QuantUiKit {
                 onBoardPos.invoke(on)
             }.also { row1.addView(it) }
         } else null
+        // ⚠ 同 radarBar：弹簧必须是固定高度，WRAP_CONTENT 在高度已确定的父容器里会被
+        // getDefaultSize() 量成父高，把整行拉满（2026-11-14）
         row1.addView(View(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(ctx, 1), 1f)
         })
         row1.addView(TextView(ctx).apply {
             text = "刷新"; textSize = 13f; setTextColor(Color.WHITE); gravity = Gravity.CENTER

@@ -30,13 +30,19 @@ object HoldingsAccountStore {
 
     const val ID_MAIN = "main"
     const val ID_PC = "quant_auto"
+    /** 2026-11-19：QMT 真实持仓账户（银泰证券），PC 端独立事实源，APK 只读展示 */
+    const val ID_QMT_LIVE = "qmt_live"
 
-    /** 固定账户（apk 精选 / pc 精选）：不可改名、不可删除，仅可设置总资金 */
-    fun isFixed(id: String): Boolean = id == ID_MAIN || id == ID_PC
+    /** 固定账户（apk 精选 / pc 精选 / qmt实盘）：不可改名、不可删除，仅可设置总资金 */
+    fun isFixed(id: String): Boolean = id == ID_MAIN || id == ID_PC || id == ID_QMT_LIVE
 
-    /** 读取账户列表（固定两位在前，动态账户按其保存顺序在后） */
+    /** 读取账户列表（固定三位在前，动态账户按其保存顺序在后） */
     fun load(ctx: Context): MutableList<Account> {
-        val list = mutableListOf(Account(ID_MAIN, "apk 精选"), Account(ID_PC, "pc 精选"))
+        val list = mutableListOf(
+            Account(ID_MAIN, "apk 精选"),
+            Account(ID_PC, "pc 精选"),
+            Account(ID_QMT_LIVE, "QMT实盘·银泰证券")
+        )
         val sp = ctx.getSharedPreferences(PREFS_ACCOUNTS, Context.MODE_PRIVATE)
         runCatching {
             val arr = JSONArray(sp.getString("accounts", "[]") ?: "[]")

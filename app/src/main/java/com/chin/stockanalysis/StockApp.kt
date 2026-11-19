@@ -16,8 +16,15 @@ import kotlinx.coroutines.launch
  * 后自动选股、K 线保鲜、每日节奏全部停止。现在统一由 [AutoPickDaemon] 持有。
  */
 class StockApp : Application() {
+    companion object {
+        /** 进程级 Context，供无参数据 Provider（如机构评级仓库）访问 filesDir。 */
+        @Volatile lateinit var instance: StockApp
+            private set
+    }
+
     override fun onCreate() {
         super.onCreate()
+        instance = this
         DataConfig.load(this)
 
         // 前台服务必须在 startForegroundService 后尽快 startForeground，故守护立即起
