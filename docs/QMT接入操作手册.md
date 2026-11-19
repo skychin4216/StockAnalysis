@@ -185,3 +185,18 @@ PC exe「雷达 → 共振交易」点下单
 ---
 
 > **最后提醒**：本手册只是技术接入说明，不构成投资建议。实盘前请先用模拟盘完整跑通至少 3 个交易日，确认订单/成交/风控都符合预期。
+
+
+## 2026-11-19 安全加固补充（token 验签 + 闸心跳）
+
+QMT 桥接安全从"非空 token"升级为四重校验，缺一拒绝报单：
+1. `meta.live=true`
+2. **三闸心跳** `data/_qmt_bridge/live_heartbeat.json` 的 `live=true` 且 30 秒内 —— PC 关闸后立即写心跳，QMT 下轮即停（撤回旧指令）
+3. **HMAC-SHA256 验签**：token = `时间戳|账号|策略名|签名`，密钥来自 `AutoQuant/.secret_pass`，三闸全开签发时自动落 `data/_qmt_bridge/qmt_hmac.key`
+4. 账号/策略名与 QMT 策略常量一致
+
+**部署新增一步**：把 PC 上 `data/_qmt_bridge/qmt_hmac.key` 复制到 QMT 模型能访问的同名路径；QMT 策略启动时读该文件验签，缺失则 fail-closed 不报单。
+
+**单笔上限**：QMT 策略不再用硬编码 30000，改为从 orders.json 的 `meta.max_order_amount` 读（GUI 改限额即时生效）。
+**失败重试**：`passorder` 返回非0（废单/资金不足）的档位保持 consumed=false，下轮可重试，不再"失败即永久跳过"。
+**失败单不记成功**：交易网关逐笔判定 result.ok，只有真正成功的档位才标 FILLED。

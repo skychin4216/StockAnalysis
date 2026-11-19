@@ -369,16 +369,29 @@ class ResonanceTradeTab(QWidget):
             QMT.write_orders([], meta={"from": "resonance_trade_tab", "tag": tag}, live=False)
             self.qmt_status.setText("⚠️ QMT桥接未启用/未填账号，未签发真单指令")
             return
+        # 2026-11-19 审查修 P0：桥接不得直接下发原始 ladder（会绕过预算池与风控，
+        # max_stocks=5 时可下5×25000=125000）。改为与 place_buys 同一套全局预算池裁剪。
         orders = []
-        for c in cands:
+        remaining = EX.available_capital()
+        for c in cands[:int(CFG.load()["max_stocks"])]:
             for rung in (c.get("ladder") or []):
+                px, qty = float(rung["price"]), int(rung["qty"])
+                while qty > 0 and qty * px > remaining:
+                    qty -= 100
+                if qty <= 0:
+                    continue
+                remaining -= qty * px
                 orders.append({
                     "id": "%s_%s_%s" % (c["code"], tag, rung["tier"]),
                     "code": c["code"], "side": "buy",
-                    "qty": rung["qty"], "price": rung["price"],
+                    "qty": qty, "price": px,
                     "tag": "%s_%s_t%d" % (tag, c["code"], rung["tier"]),
+                    "name": c.get("name", ""),
+                    "tradeable": True,
                 })
         payload = QMT.write_orders(orders, meta={"from": "resonance_trade_tab", "tag": tag,
-                                                 "account": q["account_id"]}, live=True)
+                                                 "account": q["account_id"],
+                                                 "budget": EX.available_capital(),
+                                                 "max_order_amount": q["max_order_amount"]}, live=True)
         n = len(payload["orders"])
         self.qmt_status.setText("🔴 已签发 %d 档真单到 QMT 桥接（三闸全开+token，策略轮询后 passorder）" % n)

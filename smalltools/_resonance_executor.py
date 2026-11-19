@@ -124,8 +124,10 @@ def _already_bought(code, today):
                 if (r.get("code") == code and r.get("date") == today and r.get("side") == "buy"
                         and r.get("status", "FILLED") == "FILLED"):
                     return True
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as e:  # noqa: BLE001
+        # 2026-11-19 审查修：台账损坏/读到半行时 fail-closed（拒买）而非放行重复下单
+        print("[resonance_executor] ⚠️ 台账读取异常，fail-closed 拒买：%s" % e)
+        return True
     return False
 
 
@@ -245,6 +247,48 @@ def sell_candidates(store):
     return out
 
 
+def place_sells(sells, mode=None, log=None):
+    """2026-11-19 P0 修复：卖共振→次日开盘卖单（此前只有信号无执行，该卖不卖）。
+    走与买入同一网关/风控/台账；sells 由 sell_candidates() 产出。
+    """
+    mode = mode_of(mode)
+    real, gw, gateway = _is_live(mode), _gateway_for(mode), "qmt"
+    if not sells:
+        return {"gateway": gateway, "mode": mode, "real": real, "ok": [], "rejected": []}
+    built = []
+    for s in sells:
+        code = s.get("code") or ""
+        px = float(s.get("next_open") or s.get("price") or 0)
+        qty = int(s.get("qty") or 0)
+        if qty <= 0:
+            # 从真实持仓取可卖数量（不计 pc精选虚拟账户）
+            try:
+                hp = json.load(open(HOLDINGS, encoding="utf-8")) if os.path.exists(HOLDINGS) else {}
+                for p in (hp.get("positions") or []):
+                    if (p.get("code") or p.get("stockCode")) == code:
+                        qty = int(p.get("quantity") or p.get("qty") or 0)
+                        break
+            except Exception:  # noqa: BLE001
+                qty = 0
+        if qty <= 0 or px <= 0:
+            if log:
+                log("卖单跳过 %s：无持仓数量或无卖价" % code)
+            continue
+        built.append(tg.Order(symbol=code, side="sell", qty=qty, price=px,
+                              order_type="limit",
+                              reason="卖共振%d(%s) → 次日开盘卖" % (
+                                  s.get("sell_signal", 0), s.get("date", ""))))
+    if not built:
+        return {"gateway": gateway, "mode": mode, "real": real, "ok": [], "rejected": []}
+    res = gw.place(built, reason="resonance sell [%s]" % mode)
+    for rec in (res.get("ok") or []):
+        od = rec.get("order") or {}
+        _log({"date": _today(), "code": od.get("symbol"), "side": "sell",
+              "price": od.get("price"), "qty": od.get("qty"), "gateway": gateway,
+              "mode": mode, "live": real, "status": "FILLED", "reason": od.get("reason", "")})
+    return dict(res, gateway=gateway, mode=mode, real=real)
+
+
 def live_allowed():
     try:
         import _live_trade_switch as lts
@@ -297,11 +341,17 @@ def place_buys(cands, mode=None, log=None):
     res = gw.place(built, reason="resonance ladder [%s]" % mode)
     # 2026-11-18：只把**成功报单**记入台账；被风控/闸门拒绝的不写入"今日已买"，
     # 否则当日后续轮次会误跳过该票导致真漏买。
-    ok_symbols = {(o.get("order") or {}).get("symbol") for o in (res.get("ok") or [])}
+    # 2026-11-19 审查修：按 (symbol, price, qty) 精确匹配成功档位，
+    # 旧版按 symbol 集合判定 → 同票6档中1档成功就把6档全标FILLED，漏买/重复买风险。
+    ok_keys = set()
+    for rec in (res.get("ok") or []):
+        od = rec.get("order") or {}
+        ok_keys.add((od.get("symbol"), round(float(od.get("price") or 0), 3), int(od.get("qty") or 0)))
     for o in built:
+        hit = (o.symbol, round(float(o.price), 3), int(o.qty)) in ok_keys
         log_rec = {"date": today, "code": o.symbol, "side": "buy", "price": o.price,
                    "qty": o.qty, "gateway": gateway, "mode": mode, "live": real,
-                   "status": "FILLED" if o.symbol in ok_symbols else "REJECTED",
+                   "status": "FILLED" if hit else "REJECTED",
                    "reason": o.reason}
         _log(log_rec)
     return dict(res, gateway=gateway, mode=mode, real=real)

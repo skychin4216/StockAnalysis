@@ -15,6 +15,8 @@
 import json
 import os
 import time
+import hashlib
+import hmac
 
 # ── 用户在 UI 填好后会同步到这些常量；也可在 QMT 模型参数界面直接改 ──
 ACCOUNT_ID = ''                       # 资金账号（必填，QMT 客户端可见）
@@ -97,15 +99,56 @@ def resonance_poll(ContextInfo):
     except Exception:
         return
     meta = doc.get('meta') or {}
-    # ★ 安全总闸：meta.live 必须为 True 且 token 非空，否则一律不报单。
-    #   token 由 PC 侧三闸全开时签发（含时间+账号+策略名），QMT 端无法自签，
-    #   彻底阻断「模拟下单 → 桥接真买」与「旧指令重启重放」。
+    # ★ 2026-11-19 安全加固：四重校验，全部通过才报单
+    #   ① meta.live=True  ② 三闸心跳 live=True 且未过期  ③ HMAC验签  ④ 账号/策略名匹配
     if not meta.get('live') or not meta.get('token'):
         return
+    # ① 闸状态心跳（PC 关闸后立即写 live=False，QMT 下轮即停报，撤回旧指令）
+    try:
+        hb_path = os.path.join(ContextInfo.bridge_dir, 'live_heartbeat.json')
+        with open(hb_path, 'r', encoding='utf-8') as f:
+            hb = json.load(f)
+        if not hb.get('live') or (time.time() - float(hb.get('ts', 0))) > 30:
+            _append_fill({'status': 'BLOCKED', 'reason': '三闸心跳关闭/过期(>30s)，拒绝报单'})
+            return
+    except Exception:
+        _append_fill({'status': 'BLOCKED', 'reason': '三闸心跳文件缺失/损坏，fail-closed 拒绝报单'})
+        return
     token = str(meta['token'])
-    if not hasattr(ContextInfo, 'token') or ContextInfo.token != token:
-        ContextInfo.token = token
-        ContextInfo.processed = set()   # 新 token = 新批次，重置去重集
+    # ② HMAC 验签（token = ts|account|strategy|sig，QMT 无法自造）
+    parts = token.split('|')
+    if len(parts) != 4:
+        _append_fill({'status': 'BLOCKED', 'reason': 'token格式非法'})
+        return
+    ts, tacc, tst, sig = parts
+    try:
+        if abs(time.time() - float(ts)) > 30:
+            _append_fill({'status': 'BLOCKED', 'reason': 'token过期(>30s)'})
+            return
+    except Exception:
+        _append_fill({'status': 'BLOCKED', 'reason': 'token时间戳非法'})
+        return
+    # 密钥来自 PC 部署时复制的 .secret_pass（同 UserVault 口令源）
+    try:
+        with open(os.path.join(ContextInfo.bridge_dir, 'qmt_hmac.key'), 'rb') as f:
+            key = hashlib.sha256(f.read().strip()).digest()
+    except Exception:
+        _append_fill({'status': 'BLOCKED', 'reason': 'qmt_hmac.key 缺失，无法验签，fail-closed'})
+        return
+    expect = hmac.new(key, ('|'.join(parts[:3])).encode('utf-8'), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expect):
+        _append_fill({'status': 'BLOCKED', 'reason': 'token签名不匹配（伪造？）'})
+        return
+    if tacc != ACCOUNT_ID or tst != STRATEGY_NAME:
+        _append_fill({'status': 'BLOCKED', 'reason': 'token账号/策略名不匹配'})
+        return
+    # ③ token 相同 = 同一批次，不重置去重集；只有批次 ID 变化才重置（用签名前3段做批次键）
+    batch = '|'.join(parts[:3])
+    if not hasattr(ContextInfo, 'batch') or ContextInfo.batch != batch:
+        ContextInfo.batch = batch
+        # 注意：不再清空 processed —— 防止"换批次重放旧订单"，去重集按订单 id 永久保留（进程内）
+    # ④ 单笔上限从 meta 读取（GUI 改限额即时生效，不再用硬编码常量）
+    limit = float(meta.get('max_order_amount') or MAX_ORDER_AMOUNT)
     consumed_now = set()
     for o in (doc.get('orders') or []):
         key = str(o.get('id') or (str(o.get('qmt_code')) + str(o.get('price')) + str(o.get('qty'))))
@@ -124,9 +167,9 @@ def resonance_poll(ContextInfo):
             _append_fill({'id': key, 'status': 'REJECTED', 'reason': '非主板标的（UI 主板开关）',
                           'code': code, 'qty': qty, 'price': price})
             ContextInfo.processed.add(key); consumed_now.add(key); continue
-        if amount > MAX_ORDER_AMOUNT:
+        if amount > limit:
             _append_fill({'id': key, 'status': 'REJECTED',
-                          'reason': '单笔金额%.0f>上限%.0f' % (amount, MAX_ORDER_AMOUNT),
+                          'reason': '单笔金额%.0f>上限%.0f' % (amount, limit),
                           'code': code, 'qty': qty, 'price': price})
             ContextInfo.processed.add(key); consumed_now.add(key); continue
         # opType: 23 买 / 24 卖；orderType 1101 按股；prType 11 指定价；quickTrade 2 定时器必须
@@ -134,13 +177,17 @@ def resonance_poll(ContextInfo):
         try:
             ret = passorder(op, 1101, ACCOUNT_ID, code, 11, price, qty,
                             STRATEGY_NAME, 2, str(o.get('tag') or key), ContextInfo)
-            _append_fill({'id': key, 'status': 'SENT' if ret == 0 else 'FAILED',
+            ok = (ret == 0)
+            _append_fill({'id': key, 'status': 'SENT' if ok else 'FAILED',
                           'ret': ret, 'code': code, 'qty': qty, 'price': price,
                           'tag': o.get('tag', ''), 'token': token})
         except Exception as e:
+            ok = False
             _append_fill({'id': key, 'status': 'ERROR', 'reason': str(e),
                           'code': code, 'qty': qty, 'price': price, 'token': token})
-        ContextInfo.processed.add(key); consumed_now.add(key)
+        if ok:
+            ContextInfo.processed.add(key); consumed_now.add(key)
+        # 2026-11-19：失败单保持 consumed=false，下轮可重试（不计入 processed）
     if consumed_now:
         try:
             _mark_consumed(ContextInfo, path, doc, consumed_now)

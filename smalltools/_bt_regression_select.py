@@ -13,9 +13,17 @@ sys.path.insert(0, HERE)
 results = {}
 
 def check(name, fn):
+    """2026-11-19 审查修：旧版只捕获异常就报PASS（假阳性），改为必须返回 bool 或 (bool, msg)。"""
     try:
-        results[name] = fn()
-        print("[OK] %s: %s" % (name, str(results[name])[:120]))
+        r = fn()
+        if isinstance(r, tuple):
+            ok, msg = bool(r[0]), r[1]
+        elif isinstance(r, bool):
+            ok, msg = r, "assertion"
+        else:
+            ok, msg = False, "回归函数未返回断言(bool)！结果=%s" % str(r)[:80]
+        results[name] = "PASS" if ok else "FAIL: %s" % msg
+        print("[%s] %s: %s" % ("PASS" if ok else "FAIL", name, msg))
     except Exception as e:  # noqa: BLE001
         results[name] = "FAIL: %s" % e
         print("[FAIL] %s: %s" % (name, e))
@@ -28,7 +36,7 @@ def t_import():
     import _bench_gate as B
     import _candidate_resonance_filter as C
     import _publish_candidates as P
-    return "all core modules import OK"
+    return True, "all core modules import OK"
 
 def t_signal():
     from _kline_store import load_store
@@ -36,13 +44,16 @@ def t_signal():
     st = load_store()
     snaps = [s for s in (st.get('sh600188', {}).get('snaps') or []) if s.get('close')][-80:]
     sig = S._signal_points(snaps)
-    return "7 signals=%s, last-day buys=%d" % (len(sig), sum(1 for bs, ss in sig.values() for i in bs if i == len(snaps[-80:]) - 1))
+    n_buy = sum(1 for bs, ss in sig.values() for i in bs if i == len(snaps[-80:]) - 1)
+    return len(sig) == 7, "7 signals=%s, last-day buys=%d (need 7 signals)" % (len(sig), n_buy)
 
 def t_ambush():
     import _resonance_ambush as A
     r = A.scan(max_codes=0)
     dates = sorted(set(h['signal_date'] for g in r['groups'] for h in g['hits']))
-    return "lookback=%d hits=%d dates=%d ST_filter=%s" % (
+    ok = (r.get('lookback_days') == 5 and r.get('hit_count', 0) > 0
+          and callable(getattr(A, 'is_tradeable', None)))
+    return ok, "lookback=%d hits=%d dates=%d ST_filter=%s" % (
         r.get('lookback_days'), r.get('hit_count'), len(dates),
         callable(getattr(A, 'is_tradeable', None)))
 
@@ -50,23 +61,35 @@ def t_quality():
     from _kline_store import load_store
     import _resonance_executor as E
     cands = E.candidates(load_store())
-    return "candidates=%d %s" % (len(cands), [(x['code'], x['name']) for x in cands[:3]])
+    return len(cands) > 0, "candidates=%d %s (need >0)" % (
+        len(cands), [(x['code'], x['name']) for x in cands[:3]])
 
 def t_groups():
-    p = os.path.join(HERE, '_last_publish.json')
-    if not os.path.exists(p):
-        return "no cache"
-    d = json.load(open(p, encoding='utf-8'))
-    g = d.get('groups') or {}
-    return "groups=%s prepared=%d rotation=%d" % (
-        list(g.keys()), len(d.get('prepared') or []), len(d.get('rotation') or []))
+    # 2026-11-19：改验**新产出**（build_candidates 实时结果），不再用可能陈旧的 _last_publish 缓存
+    try:
+        import _publish_candidates as P
+        import _kline_store as K
+        import io as _io
+        industry = {}
+        try:
+            industry = json.load(_io.open(os.path.join(ROOT, 'data', 'board_index.json'), encoding='utf-8'))
+        except Exception:
+            pass
+        d = P.build_candidates(cache=K.load_store(), industry=industry)
+        g = d.get('groups') or {}
+        ok = ('板块轮动' not in g and not d.get('prepared') and not d.get('rotation'))
+        return ok, "LIVE groups=%s prepared=%d rotation=%d" % (
+            list(g.keys()), len(d.get('prepared') or []), len(d.get('rotation') or []))
+    except Exception as e:
+        return False, "build_candidates 失败: %s" % e
 
 def t_nostale():
     p = os.path.join(ROOT, 'data', 'push_latest.json')
     d = json.load(open(p, encoding='utf-8'))
     s = json.dumps(d, ensure_ascii=False)
-    return "push_latest generated=%s has rotation=%s prepared=%s" % (
-        d.get('generated_at'), '"rotation"' in s, '"prepared"' in s)
+    return ('"rotation"' not in s and '"prepared"' not in s,
+            "push_latest generated=%s has rotation=%s prepared=%s (must both False)" % (
+                d.get('generated_at'), '"rotation"' in s, '"prepared"' in s))
 
 for n, f in [('import', t_import), ('signal', t_signal), ('ambush', t_ambush),
              ('quality', t_quality), ('groups', t_groups), ('push', t_nostale)]:

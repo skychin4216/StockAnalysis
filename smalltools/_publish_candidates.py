@@ -6164,15 +6164,19 @@ def _do_round(slot, dry, use_ctx, log):
     # 默认（含 dry）只走 paper 网关记台账，绝不误下单。卖共振检查同理，卖信号出现前不卖。
     try:
         import _resonance_executor as _RE
-        _sells = _RE.sell_candidates(_RE.load_store())
-        if _sells:
-            log("🛑 共振卖信号 %d 只（卖共振前不卖）：%s"
-                % (len(_sells), ",".join(s["code"] for s in _sells[:5])))
+        _store = _RE.load_store()
+        _sells = _RE.sell_candidates(_store)
         _ok, _why = _RE.live_allowed()
         # 守护统一走 API_SIM（真实接口+模拟）记账；只有用户显式设 RESONANCE_MODE=API_LIVE
         # 且三闸全开才真下单 —— 测试阶段绝不误下真单。
         _mode = _RE.mode_of()
-        _res = _RE.place_buys(_RE.candidates(_RE.load_store(), max_items=3),
+        # 2026-11-19 P0 修复：卖共振不再只log——生成次日开盘卖单（走同一风控/台账/模式）
+        _sres = _RE.place_sells(_sells, mode=_mode, log=log)
+        if _sells:
+            log("🛑 共振卖信号 %d 只 → 卖单ok=%d rejected=%d：%s" % (
+                len(_sells), len(_sres.get("ok") or []), len(_sres.get("rejected") or []),
+                ",".join(s["code"] for s in _sells[:5])))
+        _res = _RE.place_buys(_RE.candidates(_store, max_items=3),
                               mode=_mode, log=log)
         _RE.log_mode(log, _mode, "守护轮下单 ok=%d rejected=%d%s" % (
             len(_res.get("ok") or []), len(_res.get("rejected") or []),

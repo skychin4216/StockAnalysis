@@ -120,11 +120,15 @@ def risk_check(orders, positions, account):
                             % (sum(top2) / total * 100, RISK_TOP2_MAX * 100)))
             continue
         ok.append(o)
+        # 2026-11-19 安全修复：已放行订单必须累加进敞口快照，否则同一票6档各自拿
+        # 同一基线判断，6笔全过后单票占比72%、总仓位72%（三道风控线全被穿透）。
+        mv[o.symbol] = after
+        gross += add
     return ok, rejects
 
 
 def _load_guard():
-    """懒加载交易风控闸门（smalltools/_trade_guard.py）；不可用返回 None（不阻断交易）。"""
+    """懒加载交易风控闸门；不可用返回 None（调用方在真单时必须 fail-closed 拒单）。"""
     try:
         import _trade_guard as g  # noqa: PLC0415
         return g
@@ -170,17 +174,24 @@ class TradeGateway(object):
         # 不再"全部跳过校验直接放行"（QMT断线但 trader 对象还在会误下单）。
         total = float(acc.get("total_value") or 0) if isinstance(acc, dict) else 0.0
         if not self.dry_run and total <= 0:
-            rej = list(rej) + [(o, "🛡 账户资产查询失败(total<=0)：风控拒绝，防误下单") for o in orders]
+            # 2026-11-19 审查修：旧版引用未定义的 rej 抛 UnboundLocalError，记账全丢
+            rej = [(o, "🛡 账户资产查询失败(total<=0)：风控拒绝，防误下单") for o in orders]
             ok = []
-        ok, rej = risk_check(orders, pos, acc) if ok else ([], rej)
+            return {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "gateway": self.name,
+                    "dry_run": self.dry_run, "filled": [], "ok": [], "rejected": rej}
+        ok2, rej2 = risk_check(orders, pos, acc) if ok else ([], [])
+        rej = list(rej) + rej2
+        ok = ok2
         if not self.dry_run and ok:
             guard = _load_guard()
-            if guard is not None:
+            # 2026-11-19：真单时 guard 不可用必须 fail-closed（旧版跳过闸门直接报单）
+            if guard is None:
+                rej = list(rej) + [(o, "🛡 交易闸门模块不可用：真单fail-closed拒单") for o in ok]
+                ok = []
+            else:
                 passed, blocked, shadow = [], [], []
                 for o in ok:
                     g = guard.check_order(int(o.qty), float(o.price or 0), kind=o.side)
-                    # 2026-11-18：trade_guard 的 dryRun=影子模式必须生效——
-                    # 返回 ok=True 但 dryRun=True 的订单只记审计，不实际报单（此前被忽略，用户以为影子实际真买）。
                     if g.get("ok") and g.get("dryRun"):
                         shadow.append((o, "🛡 影子模式(dryRun)：只记审计不真报单"))
                     elif g.get("ok"):
@@ -189,7 +200,7 @@ class TradeGateway(object):
                         blocked.append((o, "🛡 交易闸门拒单：%s" % g.get("reason")))
                 ok = passed
                 rej = list(rej) + blocked + shadow
-        filled = []
+        filled, failed = [], []
         for o in ok:
             rec = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "gateway": self.name,
                    "dry_run": self.dry_run, "order": o.to_dict(),
@@ -201,12 +212,16 @@ class TradeGateway(object):
                     rec["result"] = {"ok": False, "err": "%s: %s" % (type(e).__name__, e)}
             else:
                 rec["result"] = {"ok": True, "note": "dry_run 未真实报单"}
-            filled.append(rec)
             self._log(rec)
-        for o, why in rej:
+            # 2026-11-19 审查修：只有 result.ok=True 才算成功，失败单进 rejected
+            if rec["result"].get("ok"):
+                filled.append(rec)
+            else:
+                failed.append((o, "报单失败：%s" % rec["result"].get("err", rec["result"])))
+        for o, why in list(rej) + failed:
             self._log({"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "gateway": self.name,
                        "order": o.to_dict(), "rejected": why})
-        return {"ok": filled, "rejected": [(o.to_dict(), w) for o, w in rej],
+        return {"ok": filled, "rejected": [(o.to_dict(), w) for o, w in list(rej) + failed],
                 "dry_run": self.dry_run}
 
     def positions(self):

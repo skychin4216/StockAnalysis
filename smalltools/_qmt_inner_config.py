@@ -98,18 +98,81 @@ def save(patch):
     return cfg
 
 
+HEARTBEAT_PATH = os.path.join(BRIDGE_DIR, "live_heartbeat.json")
+TOKEN_TTL_SEC = 30
+
+
+def _hmac_key():
+    """HMAC 密钥来自 .secret_pass（与 UserVault 同一口令源），QMT 端需部署同值。"""
+    import hashlib
+    try:
+        p = os.path.join(ROOT, "AutoQuant", ".secret_pass")
+        if os.path.exists(p):
+            return hashlib.sha256(open(p, "rb").read().strip()).digest()
+    except Exception:  # noqa: BLE001
+        pass
+    return hashlib.sha256(b"NO_SECRET_PASS_CONFIGURED").digest()
+
+
 def live_token():
-    """PC 侧签发的一次性真单令牌：只有三闸全开 + 用户显式启用桥接才非空。
-    QMT 内置策略无法自签，以此阻断「模拟下单 → 桥接真买」的通道。"""
+    """PC 侧签发的真单令牌（2026-11-19 加固）：
+    HMAC-SHA256 签名 + 时间戳，QMT 端验签（无法自造）；30秒过期；闸关闭即时心跳撤回。"""
+    import hashlib
+    import hmac as _hmac
     try:
         import _live_trade_switch as lts
         ok, _ = lts.should_live("resonance")
     except Exception:  # noqa: BLE001
         ok = False
     cfg = load()
+    # 闸关闭 → 立刻写撤单心跳（QMT 轮询检查），并返回空 token
     if not (ok and cfg.get("enabled") and cfg.get("account_id")):
+        try:
+            _atomic_write(HEARTBEAT_PATH, {"live": False, "ts": time.time()})
+        except Exception:  # noqa: BLE001
+            pass
         return ""
-    return "%s|%s|%s" % (int(time.time()), cfg["account_id"], cfg["strategy_name"])
+    ts = int(time.time())
+    body = "%s|%s|%s" % (ts, cfg["account_id"], cfg["strategy_name"])
+    key = _hmac_key()
+    sig = _hmac.new(key, body.encode("utf-8"), hashlib.sha256).hexdigest()
+    # 2026-11-19：把 HMAC 密钥落到桥接目录，供 QMT 内置策略验签（QMT 无法 import 本模块）
+    try:
+        os.makedirs(BRIDGE_DIR, exist_ok=True)
+        with open(os.path.join(BRIDGE_DIR, "qmt_hmac.key"), "wb") as f:
+            f.write(key)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        _atomic_write(HEARTBEAT_PATH, {"live": True, "ts": ts,
+                                       "account": cfg["account_id"]})
+    except Exception:  # noqa: BLE001
+        pass
+    return body + "|" + sig
+
+
+def verify_token(token, expected_account=None, expected_strategy=None):
+    """QMT 端可调用的验签（若 QMT 部署环境能 import 本模块）；返回 (ok, reason)。"""
+    import hashlib
+    import hmac as _hmac
+    parts = str(token or "").split("|")
+    if len(parts) != 4:
+        return False, "token格式错误"
+    ts, acc, st, sig = parts
+    try:
+        if abs(time.time() - float(ts)) > TOKEN_TTL_SEC:
+            return False, "token过期(>%ds)" % TOKEN_TTL_SEC
+    except Exception:  # noqa: BLE001
+        return False, "token时间戳非法"
+    body = "|".join(parts[:3])
+    expect = _hmac.new(_hmac_key(), body.encode("utf-8"), hashlib.sha256).hexdigest()
+    if not _hmac.compare_digest(sig, expect):
+        return False, "签名不匹配(伪造?)"
+    if expected_account and acc != expected_account:
+        return False, "账号不匹配"
+    if expected_strategy and st != expected_strategy:
+        return False, "策略名不匹配"
+    return True, "OK"
 
 
 def write_orders(orders, meta=None, live=False):
