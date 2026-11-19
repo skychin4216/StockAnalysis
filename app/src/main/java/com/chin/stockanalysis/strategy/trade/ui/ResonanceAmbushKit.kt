@@ -473,8 +473,10 @@ object ResonanceAmbushKit {
         // 避免用已销毁 Activity Context 弹窗导致 BadTokenException / 内存泄漏。
         fragment.viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             val lines = try {
-                val snaps = StockDatabase.getInstance(ctx.applicationContext)
-                    .dailySnapshotDao().getByCode(h.code, 120).sortedBy { it.date }
+                // 2026-11-20：消毒——未来窗口里的脏 high 会算出 +30000% 假巡诊
+                val snaps = com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(
+                    StockDatabase.getInstance(ctx.applicationContext)
+                        .dailySnapshotDao().getByCode(h.code, 120).sortedBy { it.date })
                 val idx = snaps.indexOfFirst { it.date >= h.signalDate }
                 if (idx < 0 || idx >= snaps.size) listOf("⚠ 本机无信号日 ${h.signalDate} 的日线，无法巡诊")
                 else {

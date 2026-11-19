@@ -142,9 +142,10 @@ object AutoQuantAgentRunner {
                 // 解套：被套（未到止损）→ 解套分析（等跌不动了再设计，禁止下跌中补仓）
                 pnlPct < 0 -> {
                     val unwind = try {
-                        val usnaps = com.chin.stockanalysis.stock.database.StockDatabase
-                            .getInstance(context).dailySnapshotDao().getByCode(pos.stockCode, 60)
-                            .sortedBy { it.date }
+                        val usnaps = com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(
+                            com.chin.stockanalysis.stock.database.StockDatabase
+                                .getInstance(context).dailySnapshotDao().getByCode(pos.stockCode, 60)
+                                .sortedBy { it.date })
                         val uq = quotes[pos.stockCode]
                         com.chin.stockanalysis.strategy.trade.PositionUnwindAnalyzer
                             .analyze(context, pos, usnaps, uq)

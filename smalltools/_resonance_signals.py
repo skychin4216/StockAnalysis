@@ -227,6 +227,24 @@ def _signal_points(snaps):
         if c[t - 1] >= mid[t - 1] > c[t]:
             s.append(t)
     sig["BOLL"] = (b, s)
+
+    # 2026-11-20 第8路信号 TREND：经典多头排列(MA5>10>20>60且收盘>MA5且MA20上行)
+    # 进入排列当天=买点，跌出排列当天=卖点。与 APK TrendGate.classicUptrend 同口径。
+    # 只做状态翻转检测，触发日落在翻转当天（不滞后）。
+    try:
+        from _trend_gate import classic_uptrend as _cu
+        b, s = [], []
+        prev_up = False
+        for t in range(59, n):
+            up = _cu(snaps[:t + 1])
+            if up and not prev_up:
+                b.append(t)
+            if prev_up and not up:
+                s.append(t)
+            prev_up = up
+        sig["TREND"] = (b, s)
+    except Exception:  # noqa: BLE001
+        pass
     return sig
 
 

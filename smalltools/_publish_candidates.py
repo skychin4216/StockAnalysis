@@ -3345,7 +3345,7 @@ def _reversal_patterns_lines(asof=None, max_lines=8):
         import _reversal_patterns as rp
         import _kline_store
         # 2026-09-16：load_store 已带 mtime 单例缓存，此处不额外传 store 也几乎零成本
-        store = _kline_store.load_store()
+        store = _kline_store.load_store_sanitized()[0]   # 2026-11-20：形态扫描消毒(脏high污染振幅/dd60)
         rows = rp.scan(store, asof=asof or _today_str(), top=max_lines)
     except Exception as e:
         return ["🔁 底部反转形态：扫描失败(%s)" % (type(e).__name__, e)]
@@ -5960,7 +5960,7 @@ def _t_plan_push(log, dry=False, force=False, tag="", next_day=False, only_enoug
     try:
         import _market_env as _ME
         import _kline_store as _KS
-        _b = ((_KS.load_store() or {}).get("sh000001") or {}).get("snaps") or []
+        _b = ((_KS.load_store_sanitized()[0] or {}).get("sh000001") or {}).get("snaps") or []
         _line3 = _ME.state3_line(_b, prefix="🧭 大盘周期")
         if _line3:
             text = _line3 + "\n\n" + text

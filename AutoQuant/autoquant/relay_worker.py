@@ -58,6 +58,9 @@ METHODS: Dict[str, Tuple[str, str, Optional[Tuple[str, ...]]]] = {
     # ★ 2026-09-26 交易风控闸门（手机「远程」面板改 PC 单一事实源 data/trade_guard.json）
     "guard.get":        ("GET",  "guard", None),
     "guard.set":        ("POST", "guard/set", None),
+    # ★ 2026-11-20 实盘三闸（手机远程页紧急停手）
+    "gate.get":         ("GET",  "gate", None),
+    "gate.set":         ("POST", "gate/set", None),
     "candidates.fetch": ("GET",  "candidates", None),
     "rotation.fetch":   ("GET",  "rotation", None),
     "etf.live":         ("GET",  "etf_live", None),

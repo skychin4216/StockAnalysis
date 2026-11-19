@@ -311,7 +311,10 @@ object AutoTradeExecutor {
             // 风控止损（autoRiskExit）不在此闸范围内，照常执行。
             val full = PositionSync.full(it.code)
             val snaps = runCatching {
-                StockDatabase.getInstance(ctx).dailySnapshotDao().getByCode(full, 120)
+                // 2026-11-20：统一消毒+排序——脏 high 会让共振假信号直接触发真实下单
+                com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(
+                    StockDatabase.getInstance(ctx).dailySnapshotDao().getByCode(full, 120)
+                        .sortedBy { it.date })
             }.getOrNull() ?: emptyList()
             if (it.side == "buy" && snaps.size >= 25 && !ma20NotDown(snaps)) {
                 it.status = "skipped"
@@ -505,8 +508,10 @@ object AutoTradeExecutor {
     suspend fun marketState3(ctx: Context): MarketState = withContext(Dispatchers.IO) {
         try {
             val dao = StockDatabase.getInstance(ctx).dailySnapshotDao()
-            var bars = dao.getByCode("sh000001", 70).sortedBy { it.date }
-            if (bars.size < 25) bars = dao.getByCode("sh000300", 70).sortedBy { it.date }
+            var bars = com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(
+                dao.getByCode("sh000001", 70).sortedBy { it.date })
+            if (bars.size < 25) bars = com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(
+                dao.getByCode("sh000300", 70).sortedBy { it.date })
             if (bars.size < 25) return@withContext MarketState("中线", PCT_MID, "指数数据不足")
             val cl = bars.map { it.close }
             val c = cl.last()

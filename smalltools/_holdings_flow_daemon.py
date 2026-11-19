@@ -325,7 +325,8 @@ def _store():
     now = time.time()
     if _STORE_CACHE["store"] is None or now - _STORE_CACHE["ts"] > 600:
         import _kline_store as ks
-        _STORE_CACHE["store"] = ks.load_store()
+        # 2026-11-20：消毒入口（持仓监控算MACD/振幅，脏数据会误触发风险提示）
+        _STORE_CACHE["store"] = ks.load_store_sanitized()[0]
         _STORE_CACHE["ts"] = now
     return _STORE_CACHE["store"]
 

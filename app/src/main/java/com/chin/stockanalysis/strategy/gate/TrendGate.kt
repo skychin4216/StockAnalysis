@@ -56,4 +56,24 @@ object TrendGate {
         }
         return Result(pass, label, ma20Up, aboveMa20)
     }
+
+    /**
+     * 2026-11-20：经典上升趋势（多头排列）单一事实源——供技术扫描页详情列 + 共振信号共用。
+     * 判据：MA5>MA10>MA20>MA60 且 收盘>MA5 且 MA20 上行。
+     * 数据不足（<60根）返回 false（不误报）。与 PC _trend_gate.classic_uptrend 同口径。
+     */
+    fun classicUptrend(bars: List<TechBar>): Boolean {
+        if (bars.size < 60) return false
+        val c = bars.map { it.close.toDouble() }
+        fun ma(n: Int) = (c.size - n until c.size).sumOf { c[it] } / n
+        val m5 = ma(5); val m10 = ma(10); val m20 = ma(20); val m60 = ma(60)
+        val prevM20 = (c.size - 5 - 20 until c.size - 5).sumOf { c[it] } / 20.0
+        return m5 > m10 && m10 > m20 && m20 > m60 && c.last() > m5 && m20 > prevM20
+    }
+
+    /** 经典上升趋势的文案（扫描页详情列用）。 */
+    fun trendLabel(bars: List<TechBar>): String = when {
+        classicUptrend(bars) -> "经典多头排列（MA5>10>20>60）"
+        else -> evaluate(bars).label
+    }
 }

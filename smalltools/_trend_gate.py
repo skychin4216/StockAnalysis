@@ -51,3 +51,18 @@ def evaluate(snaps):
     else:
         label = "站上MA10·有支撑"
     return bool(ok), label, bool(ma20_up), bool(above)
+
+
+def classic_uptrend(snaps):
+    """2026-11-20：经典上升趋势（多头排列）单一事实源——与 APK TrendGate.classicUptrend 同口径。
+
+    判据：MA5>MA10>MA20>MA60 且 收盘>MA5 且 MA20 上行。数据不足(<60根)返回 False。
+    """
+    if not snaps or len(snaps) < 60:
+        return False
+    c = [float(s.get("close") or 0) for s in snaps]
+    def ma(a, b):
+        return sum(c[a:b]) / (b - a)
+    m5, m10, m20, m60 = ma(len(c)-5, len(c)), ma(len(c)-10, len(c)), ma(len(c)-20, len(c)), ma(len(c)-60, len(c))
+    prev_m20 = ma(len(c)-5-20, len(c)-5)
+    return bool(m5 > m10 > m20 > m60 and c[-1] > m5 and m20 > prev_m20)

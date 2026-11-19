@@ -45,7 +45,8 @@ def t_signal():
     snaps = [s for s in (st.get('sh600188', {}).get('snaps') or []) if s.get('close')][-80:]
     sig = S._signal_points(snaps)
     n_buy = sum(1 for bs, ss in sig.values() for i in bs if i == len(snaps[-80:]) - 1)
-    return len(sig) == 7, "7 signals=%s, last-day buys=%d (need 7 signals)" % (len(sig), n_buy)
+    # 2026-11-20：新增第8路 TREND（经典多头排列），预期从7改8
+    return len(sig) == 8, "8 signals=%s, last-day buys=%d (need 8 signals; TREND added)" % (len(sig), n_buy)
 
 def t_ambush():
     import _resonance_ambush as A

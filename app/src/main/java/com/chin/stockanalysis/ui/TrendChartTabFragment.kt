@@ -289,6 +289,13 @@ class TrendChartTabFragment : Fragment() {
         }
         scroll.addView(box)
 
+        // 2026-11-20：列标题行（放在 listBox 外，避免影响 resortScanRows 的 childCount 重排）
+        box.addView(TextView(ctx).apply {
+            text = "股票名称/代码        数据日期        BB状态        详情(趋势)"
+            textSize = 10f
+            setTextColor(Color.parseColor("#78909C"))
+            setPadding(dp(10), dp(2), dp(8), dp(3))
+        })
         val listBox = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 2, 0, 0)
@@ -597,10 +604,11 @@ class TrendChartTabFragment : Fragment() {
             }
             row.addView(left)
 
-            // SAR 趋势状态标签（仅展示；已注入 WebView 的行保留跳转定位）
+            // 2026-11-20：SAR(滞后严重) → BB 布林状态标签（更灵敏，贴近当下价格位置）
+            // stateBull=多头→价在中轨上方；空头→中轨下方；stateLabel 原形态状态并入详情列。
             if (!stateLabel.isNullOrBlank()) {
                 row.addView(TextView(ctx).apply {
-                    text = "SAR·$stateLabel"
+                    text = "BB·${if (stateBull) "中轨上方" else "中轨下方"}"
                     textSize = 10f
                     setTextColor(if (stateBull) Color.parseColor("#E53935") else Color.parseColor("#43A047"))
                     setPadding(dp(4), dp(2), dp(4), dp(2))
@@ -629,7 +637,10 @@ class TrendChartTabFragment : Fragment() {
                 }
             })
             rightCol.addView(TextView(ctx).apply {
-                text = patternTip(tag)
+                // 2026-11-20：详情列补趋势描述——让用户一眼看到状态依据（不只看形态名）
+                val trendDesc = if (stateLabel.isNullOrBlank()) ""
+                    else " · ${if (stateBull) "偏强" else "偏弱"}:${stateLabel}"
+                text = patternTip(tag) + trendDesc
                 textSize = 9.5f
                 setTextColor(Color.parseColor("#78909C"))
                 gravity = Gravity.END

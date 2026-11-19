@@ -328,6 +328,35 @@ class DataService:
         except Exception as e:                                   # noqa: BLE001
             return {'ok': False, 'error': '写入风控闸门失败: %s' % e}
 
+    # ───────────────────────── 实盘三闸（2026-11-20，手机紧急停手）─────────────────────────
+    @staticmethod
+    def _live_switch():
+        import sys as _sys
+        here = os.path.dirname(os.path.abspath(__file__))
+        small = os.path.join(os.path.dirname(os.path.dirname(here)), 'smalltools')
+        if small not in _sys.path:
+            _sys.path.insert(0, small)
+        import _live_trade_switch as lts                        # noqa: PLC0415
+        return lts
+
+    def get_gates(self) -> Dict:
+        """读实盘三闸状态（手机远程页显示用）。"""
+        try:
+            return {'ok': True, 'gates': self._live_switch().status()}
+        except Exception as e:                                   # noqa: BLE001
+            return {'ok': False, 'error': '读取实盘闸失败: %s' % e}
+
+    def set_gates(self, patch: Dict, by: str = 'apk') -> Dict:
+        """写实盘闸（手机远程页紧急停手/开启）。拒绝无效键，写后返回状态。"""
+        try:
+            lts = self._live_switch()
+            lts.set_flags(patch or {})
+            st = lts.status()
+            self.logger.info('实盘闸已更新(by=%s): effective=%s' % (by, st.get('effective')))
+            return {'ok': True, 'gates': st}
+        except Exception as e:                                   # noqa: BLE001
+            return {'ok': False, 'error': '写入实盘闸失败: %s' % e}
+
     def get_outbox(self, after: int = 0, limit: int = 50, device_id: str = None) -> Dict:
         """APK 拉取 CodeBuddy 回复：after 为已读的最后一条序号(0 起)。
 
@@ -596,6 +625,9 @@ class DataService:
                     if path == 'guard/set':
                         # 交易风控闸门写入（2026-09-26）：手机改开关/股数/单价上限
                         return service.set_guard(payload)
+                    if path == 'gate/set':
+                        # 实盘三闸写入（2026-11-20）：手机远程紧急停手/开启
+                        return service.set_gates(payload)
                     return {'ok': False, 'error': f'未知POST路径: {path}'}
                 
                 def _handle_request(self, path: str, params: Dict) -> Dict:
@@ -619,6 +651,8 @@ class DataService:
                     #    放进去会直接落到 handlers → 返回「未知路径: guard」（踩过一次）
                     if path == 'guard':
                         return service.get_guard()
+                    if path == 'gate':
+                        return service.get_gates()
 
                     # 远程任务查询类端点（GET 只读，do_GET 已做鉴权）
                     if path.startswith('task/') or path.startswith('remote'):

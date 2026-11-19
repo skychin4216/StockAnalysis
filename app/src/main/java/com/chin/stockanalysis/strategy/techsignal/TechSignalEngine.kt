@@ -32,7 +32,8 @@ object TechSignalEngine {
         OBV("obv", "OBV/MAOBV"),
         SKDJ("skdj", "SKDJ(9,3)"),
         BIAS("bias", "BIAS-QL"),
-        BOLL("boll", "BOLL(20,2)")
+        BOLL("boll", "BOLL(20,2)"),
+        TREND("trend", "经典多头排列")   // 2026-11-20：上升趋势共振信号（与 PC _trend_gate 同口径）
     }
 
     data class TechBar(
@@ -91,7 +92,7 @@ object TechSignalEngine {
         val low = DoubleArray(n) { bars[it].low }
         val vol = DoubleArray(n) { bars[it].volume }
 
-        val evals = ArrayList<Eval>(7)
+        val evals = ArrayList<Eval>(8)
         val plots = LinkedHashMap<Sig, Plot>()
 
         // ── 1. MACD(6,13,9) ──
@@ -303,9 +304,36 @@ object TechSignalEngine {
             evals += Eval(Sig.BOLL, Sig.BOLL in enabled, bull, if (bull && Sig.BOLL in enabled) SCORE_PER_SIGNAL else 0, state)
         }
 
+        // ── 8. TREND 经典多头排列（2026-11-20，上升/下降趋势共振信号）──
+        // 状态型信号：当前处于 MA5>MA10>MA20>MA60 且收盘>MA5 且 MA20 上行 = 多头。
+        // plots 标"进入/跌出多头排列"的翻转日，与 PC _resonance_signals.sig["TREND"] 同口径。
+        run {
+            val tb = com.chin.stockanalysis.strategy.gate.TrendGate
+            val bull = tb.classicUptrend(bars)
+            val buys = mutableListOf<Int>()
+            val sells = mutableListOf<Int>()
+            if (bars.size >= 60) {
+                var prev = false
+                for (t in 59 until bars.size) {
+                    val up = tb.classicUptrend(bars.subList(0, t + 1))
+                    if (up && !prev) buys.add(t)
+                    if (prev && !up) sells.add(t)
+                    prev = up
+                }
+            }
+            plots[Sig.TREND] = Plot(
+                lines = emptyList(),   // 状态型信号无需画线，只用买卖翻转点+refs 标记
+                refs = listOf(0.0 to if (bull) "多头排列✓" else "非多头"),
+                buys = buys, sells = sells
+            )
+            val state = if (bull) "经典多头排列（MA5>10>20>60·MA20上行）" else "非多头排列"
+            evals += Eval(Sig.TREND, Sig.TREND in enabled, bull,
+                if (bull && Sig.TREND in enabled) SCORE_PER_SIGNAL else 0, state)
+        }
+
         val enabledEvals = evals.filter { it.enabled }
         // 2026-11-06：权重由 _tech_signal_weight_fit.py 回测拟合后随参数文件下发；
-        // 未配置时保持等权 20×7（旧行为），避免影响其它调用点。
+        // 未配置时保持等权 20×8（旧行为 7），避免影响其它调用点。
         val total = if (weights.isNullOrEmpty()) {
             enabledEvals.sumOf { it.score }
         } else {

@@ -376,6 +376,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         //    单一事实源在 PC（data/trade_guard.json，smalltools/_trade_guard.py），
         //    这里只是遥控器：改完保存即写 PC，PC/APK 执行层下次读取即生效。
         cmdPage.addView(buildGuardBox())
+        // 2026-11-20：实盘三闸状态 + 紧急停手（PC data/_live_trade_flags.json 单一事实源）
+        cmdPage.addView(buildGateBox())
 
         // ── 💬 会话区（微信/QQ 气泡式：对话记录 + PC 端 exe 日志；输入框在下方） ──
         val msgPanel = LinearLayout(context).apply {
@@ -1153,6 +1155,118 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         gBody.addView(status)
         loadGuard(swAuto, etQty, etAmount, status)
         return box
+    }
+
+    /**
+     * 2026-11-20：实盘三闸（手机远程紧急停手）。
+     * 单一事实源在 PC data/_live_trade_flags.json；这里只读状态 + 一键停/开，
+     * 与「交易风控闸门」(trade_guard.json) 是两套独立配置，不可混淆。
+     */
+    private fun buildGateBox(): LinearLayout {
+        val box = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12.dp(), 6.dp(), 12.dp(), 8.dp())
+            setBackgroundColor(0xFFFDE7E7.toInt())
+        }
+        val title = TextView(context).apply {
+            text = "🔴 实盘三闸（点标题展开 · 紧急停手）"
+            textSize = 12f; setTextColor(0xFFB71C1C.toInt())
+            setTypeface(null, Typeface.BOLD)
+        }
+        val body = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        title.setOnClickListener {
+            body.visibility = if (body.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+        box.addView(title)
+        box.addView(body)
+        val status = TextView(context).apply {
+            text = "…读取中"; textSize = 11f; setTextColor(0xFF8E0000.toInt())
+            setPadding(0, 4.dp(), 0, 4.dp())
+        }
+        body.addView(status)
+
+        fun applyPatch(patch: JSONObject, tip: String) {
+            status.text = tip
+            scope.launch {
+                try {
+                    val j = JSONObject(PcBridgeClient.gateSet(patch))
+                    if (j.optBoolean("ok")) showGateStatus(j.optJSONObject("gates"), status)
+                    else status.text = "❌ " + j.optString("error", "写入失败")
+                } catch (e: Exception) {
+                    status.text = "❌ ${e.message}"
+                }
+            }
+        }
+        val btnRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        btnRow.addView(TextView(context).apply {
+            text = "🔴 一键开实盘"; textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(12.dp(), 8.dp(), 12.dp(), 8.dp())
+            background = rnd(0xFFC62828.toInt(), 6.dp())
+            setOnClickListener {
+                applyPatch(JSONObject()
+                    .put("TRADE_LIVE", true).put("LIVE_RESONANCE", true)
+                    .put("LIVE_STOCK", true).put("LIVE_FUND", true), "开启中…")
+            }
+        })
+        btnRow.addView(TextView(context).apply {
+            text = "🛑 紧急停手"; textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(12.dp(), 8.dp(), 12.dp(), 8.dp())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = 6.dp() }
+            background = rnd(0xFF2E7D32.toInt(), 6.dp())
+            setOnClickListener {
+                applyPatch(JSONObject()
+                    .put("TRADE_LIVE", false).put("LIVE_RESONANCE", false)
+                    .put("LIVE_STOCK", false).put("LIVE_FUND", false), "停手中…")
+            }
+        })
+        btnRow.addView(TextView(context).apply {
+            text = "🔄"; textSize = 13f; setTextColor(0xFF1565C0.toInt()); gravity = Gravity.CENTER
+            setPadding(10.dp(), 8.dp(), 10.dp(), 8.dp())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = 6.dp() }
+            setOnClickListener { loadGateStatus(status, title) }
+        })
+        body.addView(btnRow)
+        body.addView(TextView(context).apply {
+            text = "⚠ 开闸后 PC 共振/三周期/基金可真实下单；APK 永远虚拟盘。"; textSize = 10f
+            setTextColor(0xFF8E0000.toInt())
+        })
+        loadGateStatus(status, title)
+        return box
+    }
+
+    /** 拉 PC 实盘闸状态 → 更新标题色 + 状态文本。 */
+    private fun loadGateStatus(status: TextView, title: TextView) {
+        scope.launch {
+            try {
+                val j = JSONObject(PcBridgeClient.gateGet())
+                if (j.optBoolean("ok")) showGateStatus(j.optJSONObject("gates"), status, title)
+                else status.text = "❌ " + j.optString("error", "读取失败")
+            } catch (e: Exception) {
+                status.text = "❌ 读取失败：${e.message}"
+            }
+        }
+    }
+
+    private fun showGateStatus(g: JSONObject?, status: TextView, title: TextView? = null) {
+        if (g == null) { status.text = "⚠ PC 未返回闸状态"; return }
+        val eff = g.optJSONObject("effective") ?: JSONObject()
+        val live = listOf("resonance", "stock", "fund").any { eff.optBoolean(it, false) }
+        title?.setTextColor(if (live) 0xFFC62828.toInt() else 0xFF2E7D32.toInt())
+        title?.text = if (live) "🔴 实盘已开（点标题展开 · 紧急停手）"
+                      else "🔒 实盘全关（点标题展开 · 一键开）"
+        val sub = g.optJSONObject("sub") ?: JSONObject()
+        status.text = "总闸 ${if (g.optBoolean("TRADE_LIVE")) "开" else "关"} · " +
+            "共振${if (sub.optBoolean("resonance")) "开" else "关"} / " +
+            "三周期${if (sub.optBoolean("stock")) "开" else "关"} / " +
+            "基金${if (sub.optBoolean("fund")) "开" else "关"} · " +
+            "生效 ${if (live) "🔴允许真单" else "🔒模拟"}"
     }
 
     /** 读 PC 风控闸门并回填控件。 */

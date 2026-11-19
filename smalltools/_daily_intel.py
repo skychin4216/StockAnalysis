@@ -1081,7 +1081,7 @@ def enrich_picks(picks):
     import re as _re
     try:
         import _kline_store as KS
-        store = KS.load_store()
+        store = KS.load_store_sanitized()[0]   # 2026-11-20：消毒(脏high会污染dd60/振幅)
     except Exception:
         store = {}
     for p in picks or []:
@@ -1405,8 +1405,8 @@ def review_sections(log=print, trade_date=None):
         # 本机实测）kmap 全空 → rows_d 为空 → **巡诊整段消失**（用户反馈「表格没有巡诊」）。
         store = {}
         try:
-            from _kline_store import load_store
-            store = load_store() or {}
+            from _kline_store import load_store, load_store_sanitized
+            store = load_store_sanitized()[0] or {}   # 2026-11-20：消毒(巡诊hi)
         except Exception as e:  # noqa: BLE001
             log("巡诊：K线库不可用 %s（回退腾讯日K）" % e)
         try:

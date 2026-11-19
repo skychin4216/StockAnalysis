@@ -239,7 +239,9 @@ class TTradeEngine(private val context: Context) {
         val p = com.chin.stockanalysis.strategy.backtest.BacktestParamsLoader
             .tTradeParams(context)
         val db = StockDatabase.getInstance(context)
-        val snaps = db.dailySnapshotDao().getByCode(stockCode, 60).sortedBy { it.date }
+        // 2026-11-20：统一消毒（脏 high 会让振幅/做T区间/模拟结算失真）
+        val snaps = com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(
+            db.dailySnapshotDao().getByCode(stockCode, 60).sortedBy { it.date })
         if (snaps.size < 10) return emptyList()
 
         // ── v3 弹性识别：低波动股票（如银行/中字头）波动太小无做T差价，直接跳过 ──
@@ -627,7 +629,8 @@ class TTradeEngine(private val context: Context) {
         if (realtime == null || realtime.price <= 0) return emptyList()
         val p = BacktestParamsLoader.tTradeParams(context)
         val db = StockDatabase.getInstance(context)
-        val snaps = db.dailySnapshotDao().getByCode(stockCode, 30).sortedBy { it.date }
+        val snaps = com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(
+            db.dailySnapshotDao().getByCode(stockCode, 30).sortedBy { it.date })
         if (snaps.size < 10) return emptyList()
 
         // 弹性识别：低波动股票无做T差价
@@ -969,7 +972,9 @@ class TTradeEngine(private val context: Context) {
         var settled = 0
         var totalProfitPct = 0.0
         for (rec in opens) {
-            val snaps = db.dailySnapshotDao().getByCode(rec.stockCode, 120).sortedBy { it.date }
+            // 2026-11-20：消毒——脏 high 会误触发止盈，污染模拟收益入账
+            val snaps = com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(
+                db.dailySnapshotDao().getByCode(rec.stockCode, 120).sortedBy { it.date })
             val next = snaps.firstOrNull { it.date > rec.tradeDate } ?: snaps.lastOrNull() ?: continue
             val high = next.high
             val close = next.close

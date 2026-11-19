@@ -187,7 +187,9 @@ class RiskManagementAgent(context: Context) : AgentBase(
                 }
 
                 // ── 4. 计算 ATR（14日）用于动态止损止盈 ──
-                val history = db.dailySnapshotDao().getByCode(stockCode, limit = 20)
+                // 2026-11-20：统一消毒（脏 high 会让 ATR 失真 → 止损止盈价错误）
+                val history = com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(
+                    db.dailySnapshotDao().getByCode(stockCode, limit = 20).sortedBy { it.date })
                 val atr14 = computeAtr(history)
 
                 // ── 5. 计算最大回撤（持仓期间） ──
