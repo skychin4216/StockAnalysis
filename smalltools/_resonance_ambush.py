@@ -103,11 +103,11 @@ def scan(store=None, max_codes=0):
         lowest = max(0, m - 1 - LOOKBACK_DAYS)
         last_buy = next((d for d in range(m - 1, lowest - 1, -1)
                          if len(buy[d]) >= MIN_RESONANCE), None)
-        last_sell = next((d for d in range(m - 1, lowest - 1, -1)
-                          if len(sell[d]) >= MIN_RESONANCE), None)
         if last_buy is None:
             continue
-        if last_sell is not None and last_sell > last_buy:
+        # 2026-11-19 与 APK 埋伏统一：卖共振阈值≥2（K线绿点=2信号卖共振），
+        # 且"买日及之后有任何卖共振"就排除（用户口径：买入强共振后没有卖出信号）。
+        if any(len(sell.get(d, ())) >= 2 for d in range(last_buy, m)):
             continue
         # 2026-11-17 趋势必要条件（与 APK TrendGate.kt 同口径）：共振≥3 还不够，
         # 趋势必须向上/有支撑；剑桥科技这类中枢持续下移的票即使最低位共振也不入选。

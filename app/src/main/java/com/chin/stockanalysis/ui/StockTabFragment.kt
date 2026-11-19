@@ -64,11 +64,12 @@ class StockTabFragment : Fragment() {
         ))
 
         TabLayoutMediator(tabLayout, viewPager) { tab, position ->
+            // 2026-11-19 用户口径：备选池放第一
             tab.text = when (position) {
-                0 -> "龙头"
-                1 -> "行业"
-                2 -> "概念"
-                3 -> "备选池"
+                0 -> "备选池"
+                1 -> "龙头"
+                2 -> "行业"
+                3 -> "概念"
                 else -> ""
             }
         }.attach()
@@ -76,14 +77,14 @@ class StockTabFragment : Fragment() {
         return root
     }
 
-    /** 切到「备选池」 */
+    /** 切到「备选池」（2026-11-19 起为 Tab 0） */
     fun switchToWatchlist() {
-        viewPager.setCurrentItem(3, false)
+        viewPager.setCurrentItem(0, false)
     }
 
     /** 切到「备选池」并落到 AI 精选并入的备选池视图 */
     fun switchToInstitutional() {
-        viewPager.setCurrentItem(3, false)
+        viewPager.setCurrentItem(0, false)
         viewPager.postDelayed({ getWatchlistFragment()?.switchToInstitutionalMode() }, 300)
     }
 
@@ -95,10 +96,10 @@ class StockTabFragment : Fragment() {
         override fun getItemCount() = 4
 
         override fun createFragment(position: Int): Fragment = when (position) {
-            0 -> SectorLeaderMapFragment.newInstance("行业龙头（打分）")
-            1 -> SectorTabFragment.newInstance(2)
-            2 -> SectorTabFragment.newInstance(3)
-            3 -> WatchlistUnifiedFragment()
+            0 -> WatchlistUnifiedFragment()                       // 备选池（2026-11-19 置顶）
+            1 -> SectorLeaderMapFragment.newInstance("行业龙头（打分）")
+            2 -> SectorTabFragment.newInstance(2)                  // 行业
+            3 -> SectorTabFragment.newInstance(3)                  // 概念
             else -> throw IllegalArgumentException("Unknown position: $position")
         }
     }

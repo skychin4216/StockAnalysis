@@ -95,7 +95,17 @@ object ResonanceAmbushKit {
             val endDate = java.time.LocalDate.now()
             val startDate = endDate.minusDays(800)
             for (wc in watch) {
-                if (dao.getByCode(wc, 40).size >= 40) continue
+                val sn = dao.getByCode(wc, 40).sortedBy { it.date }
+                // 2026-11-19 审查修（中国电影绿点根因之一）：旧版只看根数≥40就跳过补数，
+                // 末根停在13号的陈旧票照样算共振 → 与详情页(会查末根日期补数)取到不同80根窗口。
+                // 与详情页口径一致：根数不足 OR 末根距今>3天 都补数。
+                val stale = sn.lastOrNull()?.date?.let { lastDate ->
+                    runCatching {
+                        java.time.temporal.ChronoUnit.DAYS.between(
+                            java.time.LocalDate.parse(lastDate), java.time.LocalDate.now()) > 3
+                    }.getOrDefault(false)
+                } ?: true
+                if (sn.size >= 40 && !stale) continue
                 val (fetched, _) = fetcher.fetchOneStock(wc, startDate, endDate)
                 if (fetched.isNotEmpty()) { dao.insertAll(fetched); replenished++ }
             }
@@ -142,9 +152,13 @@ object ResonanceAmbushKit {
             val (buyMap, sellMap) = TechChartKit.resonanceOf(outcome, n)
             val lowest = maxOf(0, n - 1 - LOOKBACK_DAYS)
             val lastBuyD = (n - 1 downTo lowest).firstOrNull { (buyMap[it] ?: 0) >= MIN_RESONANCE }
-            val lastSellD = (n - 1 downTo lowest).firstOrNull { (sellMap[it] ?: 0) >= MIN_RESONANCE }
-            if (lastBuyD == null) continue                       // 近3日无 ≥3 信号共振买
-            if (lastSellD != null && lastSellD > lastBuyD) continue  // 最新共振是卖 → 排除
+            val lastBuy = lastBuyD
+            if (lastBuy == null) continue                        // 近5日无 ≥3 信号共振买
+            // 2026-11-19 审查修：卖共振阈值与详情页K线统一到 ≥2（K线 green 点=2信号卖共振）。
+            // 旧版用 ≥3，导致"买3+卖2同日"埋伏列出、详情页却画绿点，视觉对不上。
+            // 且用户口径是"买入强共振后没有卖出信号" → 买日及之后有任何 ≥2 卖共振就排除。
+            val hasSellAfter = (lastBuy until n).any { (sellMap[it] ?: 0) >= 2 }
+            if (hasSellAfter) continue
             // 2026-11-17 趋势必要条件（用户口径）：共振≥3 还不够，趋势必须向上/有支撑。
             // 剑桥科技这类中枢持续下移的票，即使最低位共振买也不入选 —— 风险太大。
             val trend = com.chin.stockanalysis.strategy.gate.TrendGate.evaluate(bars)
@@ -163,7 +177,7 @@ object ResonanceAmbushKit {
                     "共振历史均收益${"%.2f".format(eff.avgPct)}%·胜率${"%.0f".format(eff.winPct)}%（买入无效）")
                 continue
             }
-            val d = lastBuyD
+            val d = lastBuy
             val strength = buyMap[d] ?: 0
             val sigDate = snaps[d].date
             val sigClose = snaps[d].close
