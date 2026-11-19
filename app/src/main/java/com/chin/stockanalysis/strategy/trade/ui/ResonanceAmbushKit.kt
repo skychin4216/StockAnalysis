@@ -79,8 +79,12 @@ object ResonanceAmbushKit {
         val watching: List<Hit> = emptyList()
     )
 
-    /** 扫描本机全池。所有重活在 IO 线程。 */
-    suspend fun scan(ctx: Context): ScanResult = withContext(Dispatchers.IO) {
+    /**
+     * 扫描本机日线池。所有重活在 IO 线程。
+     * 2026-11-19：加 [scopeCodes] 范围过滤——非 null 时只扫该范围内的票（裸码/带前缀均可），
+     * null=全池（备选池/雷达页保持原逻辑）。按裸码匹配，避免 scope 给裸码、DB 存 sh/sz 全码零命中。
+     */
+    suspend fun scan(ctx: Context, scopeCodes: Set<String>? = null): ScanResult = withContext(Dispatchers.IO) {
         val db = StockDatabase.getInstance(ctx.applicationContext)
         val dao = db.dailySnapshotDao()
         // 2026-11-17 修复「华贸物流 603128 无共振信号」：该票不在 kline_store 727 池，
@@ -112,9 +116,19 @@ object ResonanceAmbushKit {
         } catch (e: Exception) {
             android.util.Log.w("ResonanceAmbush", "自选日线补数失败: ${e.message}")
         }
-        val codes = try { dao.getAllCodes() } catch (_: Exception) { emptyList() }
+        val allCodes = try { dao.getAllCodes() } catch (_: Exception) { emptyList() }
+        val codes = if (scopeCodes.isNullOrEmpty()) {
+            allCodes
+        } else {
+            // 纯数字取末6位：兼容裸码/sh/sz 前缀/QMT 后缀(.SZ) 三种格式
+            fun bare6(c: String) = c.filter { it.isDigit() }.takeLast(6)
+            val scopeBare = scopeCodes.map(::bare6).toSet()
+            allCodes.filter { bare6(it) in scopeBare }
+        }
         if (codes.isEmpty()) {
-            return@withContext ScanResult(emptyList(), 0, "⚠ 本机无日线数据（kline_universe 未同步）")
+            return@withContext ScanResult(emptyList(), 0,
+                if (scopeCodes.isNullOrEmpty()) "⚠ 本机无日线数据（kline_universe 未同步）"
+                else "⚠ 本页范围(${scopeCodes.size}只)暂无本机日线，请先在对应页加载/补数")
         }
         val hits = mutableListOf<Hit>()
         val weakTrend = mutableListOf<Pair<String, String>>()   // 共振达标但趋势弱的自选票（进观察区标注）
@@ -378,8 +392,22 @@ object ResonanceAmbushKit {
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(dp(ctx, 20), ViewGroup.LayoutParams.WRAP_CONTENT)
         })
-        box.addView(headRow)
-        box.addView(rowsBox)
+        // 2026-11-19：表格支持左右滑（列宽合计 396dp + 左右padding 12dp = 408dp，窄屏不再裁切）。
+        // 参考 AmbushFragment.hscroll()，外层横滑 + 内层固定宽度；外层 scroll 仍管上下滚。
+        val tableInner = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(dp(ctx, 408),
+                ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        tableInner.addView(headRow)
+        tableInner.addView(rowsBox)
+        val hscroll = android.widget.HorizontalScrollView(ctx).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(tableInner, ViewGroup.LayoutParams(dp(ctx, 408),
+                ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        box.addView(hscroll, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         render()   // 默认按共振数降序
         appendWatching()
         return scroll
@@ -432,6 +460,60 @@ object ResonanceAmbushKit {
     private fun dp(ctx: Context, v: Int) = QuantUiKit.dp(ctx, v)
 
     /**
+     * 2026-11-19：埋伏项选中 → 前5交易日信号巡诊（D+1~D+5 最高涨幅）。
+     * 口径与 PC _pick_eval.max_high_window 一致：入选价=信号日收盘，
+     * 未来5个交易日每日最高价/入选价-1，取最大值展示（最高价口径）。
+     * watching 区的 signalDate 是占位文本，调用方需排除。
+     */
+    fun showPatrolDialog(fragment: Fragment, h: Hit, onGotoDetail: () -> Unit) {
+        val ctx = fragment.context ?: return
+        // 用 viewLifecycleOwner.lifecycleScope：Fragment 销毁后协程自动取消，
+        // 避免用已销毁 Activity Context 弹窗导致 BadTokenException / 内存泄漏。
+        fragment.viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            val lines = try {
+                val snaps = StockDatabase.getInstance(ctx.applicationContext)
+                    .dailySnapshotDao().getByCode(h.code, 120).sortedBy { it.date }
+                val idx = snaps.indexOfFirst { it.date >= h.signalDate }
+                if (idx < 0 || idx >= snaps.size) listOf("⚠ 本机无信号日 ${h.signalDate} 的日线，无法巡诊")
+                else {
+                    val entry = snaps[idx].close
+                    if (entry <= 0) listOf("⚠ 信号日收盘价异常，无法巡诊")
+                    else {
+                        val out = mutableListOf<String>()
+                        var maxHigh = 0.0
+                        for (d in 1..5) {
+                            val j = idx + d
+                            if (j >= snaps.size) { out.add("D+$d  —（未来数据不足）"); continue }
+                            val s = snaps[j]
+                            val hi = if (s.high > 0) s.high else s.close
+                            val gain = (hi / entry - 1) * 100
+                            if (gain > maxHigh) maxHigh = gain
+                            // 带符号：正显示 +x%，负显示 -x%（避免 "+-2.35%"）
+                            out.add("D+$d  ${s.date.takeLast(5)}  最高 ${"%.2f".format(hi)}  ${"%+.2f".format(gain)}%")
+                        }
+                        out.add(0, "入选价(信号日收盘) ${"%.2f".format(entry)}")
+                        out.add("━━━━━━━━━━━━")
+                        val verdict = if (maxHigh >= 5) "✅ 达标(+5%)" else if (maxHigh >= 1) "🟡 尚可(+1%)" else "🔴 未保本"
+                        out.add("5日内最高 ${"%+.2f".format(maxHigh)}%  $verdict")
+                        out
+                    }
+                }
+            } catch (e: Exception) {
+                listOf("巡诊失败：${e.message}")
+            }
+            withContext(Dispatchers.Main) {
+                if (!fragment.isAdded || fragment.context == null) return@withContext
+                androidx.appcompat.app.AlertDialog.Builder(ctx)
+                    .setTitle("🔍 ${h.name} ${h.code.takeLast(6)} · 信号巡诊")
+                    .setMessage(lines.joinToString("\n"))
+                    .setPositiveButton("进详情") { _, _ -> onGotoDetail() }
+                    .setNegativeButton("关闭", null)
+                    .show()
+            }
+        }
+    }
+
+    /**
      * 加自选（单一来源）：股池四页 Controller 与雷达第6页 ResonanceAmbushFragment 共用。
      * @param afterAdded 加成功后回主线程执行的重扫回调（可空）。
      */
@@ -466,7 +548,9 @@ object ResonanceAmbushKit {
     class Controller(
         private val fragment: Fragment,
         private val root: LinearLayout,
-        private val anchor: View
+        private val anchor: View,
+        /** 2026-11-19：埋伏范围提供者（延迟到 show() 调用，避免异步缓存未就绪）。null/空=全池。 */
+        private val scopeProvider: (() -> Set<String>?)? = null
     ) {
         private var overlay: View? = null
         private var showing = false
@@ -502,16 +586,24 @@ object ResonanceAmbushKit {
             }
             ov.addView(status)
             fragment.viewLifecycleOwner.lifecycleScope.launch {
-                val r = scan(ctx)
+                // 2026-11-19：show() 时才取 scope（此时异步加载的龙头/成分缓存已就绪）
+                val r = scan(ctx, scopeProvider?.invoke())
                 if (!fragment.isAdded || overlay != ov) return@launch
                 val panel = buildPanel(ctx, r,
                     onOpen = { hit ->
                         if (hit.price <= 0) {
                             Toast.makeText(ctx, "本机无 ${hit.name} 日线，请先下拉或到远程补数", Toast.LENGTH_SHORT).show()
                         } else {
-                            com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
-                                fragment, hit.code, hit.name, hit.price, hit.latestGainPct
-                            )
+                            val gotoDetail = {
+                                com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
+                                    fragment, hit.code, hit.name, hit.price, hit.latestGainPct
+                                )
+                            }
+                            // 2026-11-19：有真实信号日的票先弹 D+1~D+5 巡诊；
+                            // watching 区占位日期("缺日线"/"观察中")直接进详情。
+                            val hasRealDate = hit.signalDate.length == 10 && hit.signalDate[4] == '-'
+                            if (hasRealDate) showPatrolDialog(fragment, hit, gotoDetail)
+                            else gotoDetail()
                         }
                     },
                     onAdd = { hit ->

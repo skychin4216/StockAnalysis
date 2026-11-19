@@ -68,12 +68,12 @@ class SafeCombinedChart @JvmOverloads constructor(context: Context) : CombinedCh
                         // 正常缩放（scaleX 在 1.02~8、平移有限）只做极轻微回退，保留用户视角。
                         val badScale = !scaleX.isFinite() || scaleX < 1f
                         if (badScale) {
-                            runCatching { zoomReset(); fitScreen() }
+                            runCatching { fitScreen() }   // 复位到全量安全视口（MPAndroidChart 无 zoomReset API）
                         } else if (scaleX > 1.02f) {
                             runCatching { zoom(0.97f, 1f, width / 2f, height / 2f) }
                         }
-                        // transX 仅供诊断：越界平移同样按复位处理
-                        if (!transX.isFinite()) runCatching { zoomReset(); fitScreen() }
+                        // transX 越界平移同样复位
+                        if (!transX.isFinite()) runCatching { fitScreen() }
                     } catch (_: Exception) {}
                     badFrames = 0
                     healing = false

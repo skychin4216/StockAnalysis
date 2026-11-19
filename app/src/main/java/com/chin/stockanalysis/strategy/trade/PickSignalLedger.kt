@@ -191,8 +191,9 @@ object PickSignalLedger {
             var ampN = 0
             for (k in 1..horizon) {
                 val s = snaps[idx + k]
-                val h = if (s.high > 0) s.high else s.close
-                val l = if (s.low > 0) s.low else s.close
+                // 2026-11-19：串码脏点钳制（与 PC _pick_eval 同口径），防收益虚高
+                val h = if (s.high > 0 && !(s.close > 0 && s.high > s.close * 1.21)) s.high else s.close
+                val l = if (s.low > 0 && !(s.close > 0 && s.low < s.close * 0.79)) s.low else s.close
                 if (h > hi) hi = h
                 if (s.close > 0 && h > 0 && l > 0) {
                     amp += (h - l) / s.close * 100

@@ -125,7 +125,7 @@ object StockSearchCardUI {
                         )))
                 }
                 // 2026-11-19：新增即自动云同步 → PC 自动下载合并进备选池
-                com.chin.stockanalysis.cloud.CloudSyncManager.autoSyncWatchlistFromUi()
+                com.chin.stockanalysis.cloud.CloudSyncManager.autoSyncWatchlistFromUi(ctx)
             } catch (_: Exception) {}
         }
     }

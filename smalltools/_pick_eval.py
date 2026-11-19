@@ -20,10 +20,26 @@ PICK_FEE_RATE = 0.001  # 0.1%
 
 
 def max_high_window(snaps, idx, n=5):
-    """snaps 升序；返回 snaps[idx+1 .. idx+n] 的 high 列表（缺失记 0）。不足返回 []。"""
+    """snaps 升序；返回 snaps[idx+1 .. idx+n] 的 high 列表（缺失记 0）。不足返回 []。
+
+    2026-11-19：high 离群钳制——单根 high 若偏离当根 close>21%（涨跌停极限），
+    视为串码/分时价脏点（如平安银行 11-13 high=3634 vs close=12），钳到 close，
+    否则「N日最高」会算出 +30000% 假收益。
+    """
     if idx < 0 or idx + n >= len(snaps):
         return []
-    return [float(s.get("high") or 0.0) for s in snaps[idx + 1: idx + n + 1]]
+    out = []
+    for s in snaps[idx + 1: idx + n + 1]:
+        try:
+            h = float(s.get("high") or 0.0)
+            c = float(s.get("close") or 0.0)
+        except (TypeError, ValueError):
+            out.append(0.0)
+            continue
+        if c > 0 and h > c * 1.21:
+            h = c                 # 脏 high 钳到当根收盘
+        out.append(h)
+    return out
 
 
 def reached_breakeven(snaps, idx, entry=None, n=5, fee=PICK_FEE_RATE):

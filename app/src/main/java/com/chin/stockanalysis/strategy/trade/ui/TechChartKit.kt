@@ -713,13 +713,20 @@ object TechChartKit {
                 }
                 if (idx in bars.indices) {
                     val b = bars[idx]
-                    val chg = if (b.open > 0) " %+.2f%%".format((b.close - b.open) / b.open * 100) else ""
+                    // 2026-11-19 修崩溃：旧版先 `chg=" %+.2f%%".format(...)`（含真实 % 字符），
+                    // 再把 chg 拼进主串做第二次 .format() → % 被当格式符，遇空格抛
+                    // UnknownFormatConversionException: Conversion=' '（Zoom 时 marker 渲染触发）。
+                    // 改为全程字符串模板 + 单值 fmt2，杜绝二次格式化。
+                    fun fmt2(v: Double) = "%.2f".format(java.util.Locale.US, v)
+                    val chg = if (b.open > 0) {
+                        val pct = (b.close - b.open) / b.open * 100
+                        " ${if (pct >= 0) "+" else ""}${fmt2(kotlin.math.abs(pct))}%"
+                    } else ""
                     // 2026-11-18 审查修 M4：直接读 Entry.data（构造时写入标签+真实价），
                     // 不再依赖 highlight.dataSetIndex（CombinedChart 内语义不稳定，会取错相邻 DataSet）。
                     val res = if (e !is com.github.mikephil.charting.data.CandleEntry)
                         "\n${e?.data as? String ?: "共振信号"}" else ""
-                    tv.text = ("${b.date.takeLast(5)}$chg\n开%.2f 高%.2f\n低%.2f 收%.2f" +
-                        res).format(b.open, b.high, b.low, b.close)
+                    tv.text = "${b.date.takeLast(5)}$chg\n开${fmt2(b.open)} 高${fmt2(b.high)}\n低${fmt2(b.low)} 收${fmt2(b.close)}$res"
                 }
                 super.refreshContent(e, highlight)
             }

@@ -206,7 +206,17 @@ class SectorLeaderMapFragment : Fragment() {
             }
         })
         root.addView(swipe, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-        ambushCtl = com.chin.stockanalysis.strategy.trade.ui.ResonanceAmbushKit.Controller(this, root, swipe)
+        // 2026-11-19：龙头页埋伏只扫「当前可见板块的龙头成分」（盘缓存+已打分并集）。
+        // 用 provider 延迟到点埋伏时再取，避开 onCreateView 时异步缓存未就绪。
+        ambushCtl = com.chin.stockanalysis.strategy.trade.ui.ResonanceAmbushKit.Controller(this, root, swipe) scope@ {
+            if (!isAdded) return@scope null
+            val shownBk = visibleSectors(lastSectors).map { it.code }.toSet()
+            val disk = com.chin.stockanalysis.strategy.gate.SectorLeaderCache
+                .loadAll(requireContext().applicationContext)
+            val codes = cache.values.flatMap { e -> e.rows.map { r -> r.code } } +
+                disk.filterKeys { it in shownBk }.values.flatten().map { it.code }
+            codes.toSet().ifEmpty { null }   // 未加载好 → null=全池，避免开天窗
+        }
         return root
     }
 

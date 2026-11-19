@@ -28,7 +28,13 @@ object PickEval {
         if (entry <= 0 || future.isEmpty()) return null
         val window = future.take(nDays)
         if (window.size < nDays) return null
-        val maxHigh = window.maxOfOrNull { it.high } ?: return null
+        // 2026-11-19：high 离群钳制（与 PC _pick_eval.max_high_window 同口径）——
+        // 单根 high 偏离当根 close>21% 视为串码脏点（平安银行11-13 high=3634），钳到 close，
+        // 否则未来窗口「最高价」虚高导致保本判定/收益统计全错。
+        val maxHigh = window.maxOfOrNull { s ->
+            val c = s.close
+            if (c > 0 && s.high > c * 1.21) c else s.high
+        } ?: return null
         return maxHigh >= entry * (1 + fee)
     }
 

@@ -152,7 +152,17 @@ class SectorTabFragment : Fragment() {
         }
         val swipe = QuantUiKit.swipeWrap(requireContext(), sv, onRefresh = { refreshFromCache() })
         root.addView(swipe, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-        ambushCtl = com.chin.stockanalysis.strategy.trade.ui.ResonanceAmbushKit.Controller(this, root, swipe)
+        // 2026-11-19：行业/概念页埋伏只扫「当前可见板块的成分股并集」（盘缓存+已展开加载）。
+        ambushCtl = com.chin.stockanalysis.strategy.trade.ui.ResonanceAmbushKit.Controller(this, root, swipe) scope@ {
+            if (!isAdded) return@scope null
+            val bkCodes = visibleSectors(lastSectors).map { it.code }.toSet()
+            val disk = com.chin.stockanalysis.strategy.gate.SectorLeaderCache
+                .loadAll(requireContext().applicationContext)
+            val codes = disk.filterKeys { it in bkCodes }.values.flatten().map { it.code } +
+                memberCache.filterKeys { it in bkCodes }.values
+                    .flatMap { it.second.map { l -> l.code } }
+            codes.toSet().ifEmpty { null }   // 未加载好 → null=全池
+        }
         startRefresh()
         return root
     }

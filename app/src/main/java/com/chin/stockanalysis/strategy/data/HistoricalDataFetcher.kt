@@ -872,6 +872,17 @@ class HistoricalDataFetcher(private val context: Context) {
                 val stockName = if (rawName.startsWith("XD") || rawName.startsWith("XR") || rawName.startsWith("DR")) {
                     rawName.removePrefix("XD").removePrefix("XR").removePrefix("DR").trim()
                 } else rawName.takeIf { it.isNotBlank() && it.length < 20 } ?: ""
+                // 2026-11-19 防串码：请求个股却返回指数名称（如 sz000001 返回"上证指数"）
+                // → 丢弃整批，绝不让指数数据(~3600)污染个股日线(~12)。
+                val isRequestedIndex = (pureCode.startsWith("000") && code.startsWith("sh")) ||
+                    pureCode.startsWith("399") || pureCode == "000688"
+                val looksIndexName = stockName.contains("指数") || stockName.contains("上证") ||
+                    stockName.contains("深证") || stockName.contains("创业") ||
+                    stockName.contains("科创") || stockName.contains("综指")
+                if (looksIndexName && !isRequestedIndex) {
+                    Log.w(TAG, "⛔ 串码防护：请求 $code 却返回指数「$stockName」，丢弃整批")
+                    return Pair(emptyList(), "")
+                }
                 val results = mutableListOf<DailySnapshotEntity>()
                 for (i in 0 until klines.length()) {
                     val line = klines.getString(i)

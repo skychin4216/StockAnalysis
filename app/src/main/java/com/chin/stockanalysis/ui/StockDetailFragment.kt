@@ -1112,6 +1112,40 @@ class StockDetailFragment : Fragment() {
     }
 
     /**
+     * 2026-11-19 自愈：清除 daily_snapshot 里「指数/个股串码」脏数据。
+     * 典型：上证指数(sh000001, ~3600) 误写成平安银行(sz000001, ~12)，
+     * 单根 high/low 暴增会把整个 Y 轴撑到 1000+。判据：某根 close 偏离邻近
+     * (前后各3根中位) 8 倍以上 → 视为串码，删除该 (code,date) 行并重读。
+     * 正常高价股(茅台1400)因相邻也是千元级，不会误判。
+     */
+    private suspend fun sanitizeOutliers(code: String): List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity> {
+        val dao = StockDatabase.getInstance(requireContext()).dailySnapshotDao()
+        var list = dao.getByCode(code, 500).sortedBy { it.date }
+        if (list.size < 9) return list
+        val bad = mutableListOf<Pair<String, Double>>()
+        for (i in 3 until list.size - 3) {
+            val c = list[i].close
+            if (c <= 0) continue
+            val near = list.subList(i - 3, i + 4).map { it.close }
+                .filterIndexed { idx, _ -> idx != 3 }.sorted()
+            val med = near[near.size / 2]
+            if (med > 0 && (c > med * 8 || c < med / 8)) {
+                bad.add(list[i].date to c)
+            }
+        }
+        for ((date, price) in bad) {
+            try {
+                dao.deleteByCodeAndDate(code, date)
+                Log.w(TAG, "🧹 自愈清除串码脏数据 $code $date close=$price（疑似指数混入个股）")
+            } catch (e: Exception) {
+                Log.w(TAG, "自愈删除失败 $code $date: ${e.message}")
+            }
+        }
+        if (bad.isNotEmpty()) list = dao.getByCode(code, 500).sortedBy { it.date }
+        return list
+    }
+
+    /**
      * Y 轴随可见区间自适应：缩放/拖动结束后按"当前可见K线的最高/最低"重新定轴，
      * 解决长跨度（近1年/全部）下近期波动被压成一条线的问题。
      * 2026-09-05：可见窗口放宽到 >=10 根即自动贴紧（原先 <45 根不贴，
@@ -2332,7 +2366,7 @@ class StockDetailFragment : Fragment() {
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val db = StockDatabase.getInstance(requireContext())
-                allKlineSnaps = db.dailySnapshotDao().getByCode(stockCode, 500).sortedBy { it.date }
+                allKlineSnaps = sanitizeOutliers(stockCode)   // 2026-11-19：切页签也先自愈串码脏数据
                 // 数据不足时从网络补充
                 if (allKlineSnaps.size < 250) {
                     try {
@@ -2342,7 +2376,7 @@ class StockDetailFragment : Fragment() {
                         val (fetched, _) = fetcher.fetchOneStock(stockCode, startDate, endDate)
                         if (fetched.isNotEmpty()) {
                             db.dailySnapshotDao().insertAll(fetched)
-                            allKlineSnaps = db.dailySnapshotDao().getByCode(stockCode, 500).sortedBy { it.date }
+                            allKlineSnaps = sanitizeOutliers(stockCode)
                         }
                     } catch (e: Exception) {
                         Log.w(TAG, "网络补充个股K线失败: ${e.message}")
@@ -2589,7 +2623,9 @@ class StockDetailFragment : Fragment() {
 
                 // ── 1. K 线走势（用 CandleStickChart 真正的图表） ──
                 // 一次性拉取 500 天历史数据，按时间范围按钮动态裁剪
-                allKlineSnaps = db.dailySnapshotDao().getByCode(stockCode, 500).sortedBy { it.date }
+                // 2026-11-19：先自愈清除指数/个股串码脏数据（平安银行11-13=上证3634），
+                // 否则单根异常 high 会把 Y 轴撑到 1000+。
+                allKlineSnaps = sanitizeOutliers(stockCode)
                 Log.d(TAG, "⏱ K线本地查询 ${System.currentTimeMillis()-t0}ms (${allKlineSnaps.size}根)")
 
                 // 2026-11-18 用户Q4：中国电影K线只到13号 —— 旧版只在 <250 根时补数，
@@ -2611,8 +2647,8 @@ class StockDetailFragment : Fragment() {
                         if (fetched.isNotEmpty()) {
                             // 写入数据库
                             db.dailySnapshotDao().insertAll(fetched)
-                            // 重新读取
-                            allKlineSnaps = db.dailySnapshotDao().getByCode(stockCode, 500).sortedBy { it.date }
+                            // 重新读取（再自愈一次：防补数偶发带回指数串码脏数据）
+                            allKlineSnaps = sanitizeOutliers(stockCode)
                             fetchedOk = true
                         }
                     } catch (e: Exception) {

@@ -364,7 +364,7 @@ class WatchlistUnifiedFragment : Fragment() {
                                 renderList()
                                 ambushCtl?.invalidate()   // 2026-11-17：下次点「埋伏」重扫，新票立即出现在观察区
                                 // 2026-11-19：新增即自动云同步 → PC 每轮守护自动下载合并进备选池
-                                com.chin.stockanalysis.cloud.CloudSyncManager.autoSyncWatchlistFromUi()
+                                com.chin.stockanalysis.cloud.CloudSyncManager.autoSyncWatchlistFromUi(ctx)
                             }
                         } catch (e: Exception) {
                             withContext(Dispatchers.Main) {
@@ -1024,7 +1024,7 @@ class WatchlistUnifiedFragment : Fragment() {
                 renderList()
                 ambushCtl?.invalidate()   // 2026-11-17：下次点「埋伏」重扫，新票立即出现在观察区
                 // 2026-11-19：新增即自动云同步 → PC 每轮守护自动下载合并进备选池
-                com.chin.stockanalysis.cloud.CloudSyncManager.autoSyncWatchlistFromUi()
+                com.chin.stockanalysis.cloud.CloudSyncManager.autoSyncWatchlistFromUi(ctx)
             }
         }
     }

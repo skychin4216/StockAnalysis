@@ -582,7 +582,7 @@ object SimulatedPickEngine {
                 if (qty <= 0) continue
                 val price = cell(r, "成本价").replace(",", "").toDoubleOrNull() ?: 0.0
                 dao.insert(
-                    com.chin.stockanalysis.stock.database.RealPositionEntity(
+                    RealPositionEntity(
                         stockCode = code, stockName = name,
                         quantity = qty, avgBuyPrice = price,
                         buyDate = java.time.LocalDate.now()

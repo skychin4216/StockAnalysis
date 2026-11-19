@@ -125,8 +125,10 @@ class _Bars:
     def _load(self):
         if self._store is None:
             try:
-                from _kline_store import load_store
-                self._store = load_store()
+                # 2026-11-19：用消毒入口——平安银行 11-13 串码(3634)等脏点若不消毒，
+                # 选股复盘「短5高」/信号巡诊会把脏 high 当 N日最高，算出 +30000% 假收益。
+                from _kline_store import load_store_sanitized
+                self._store = load_store_sanitized()[0]   # 返回 (store, fixed_count)
             except Exception as e:  # noqa: BLE001
                 print("kline_store 加载失败: %r" % e, file=sys.stderr)
                 self._store = {}

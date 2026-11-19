@@ -1510,6 +1510,16 @@ class CloudSyncManager(private val context: Context) {
         private val PERIODS = listOf("ShortTermQuant", "MidTermQuant", "LongTermQuant")
 
         /**
+         * 2026-11-19：供 UI 在用户新增股票后调用的静态入口（CloudSyncManager 是 class 非 object）。
+         * 构造临时实例转发到实例方法 autoSyncWatchlistFromUi()。失败静默，绝不阻塞 UI。
+         */
+        fun autoSyncWatchlistFromUi(context: Context) {
+            try {
+                CloudSyncManager(context.applicationContext).autoSyncWatchlistFromUi()
+            } catch (_: Exception) {}
+        }
+
+        /**
          * 2026-11-15「命名 push」固定目录：PC 用 `python smalltools/push_bigfile.py db`
          * 经 USB 把大文件 adb push 到这里，下载页「行情库」优先读它导入，免走 COS 流量。
          * 用 app 外部私有目录：targetSdk34 下读写无需存储权限，adb push 可达。

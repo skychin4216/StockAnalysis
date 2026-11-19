@@ -186,6 +186,10 @@ interface DailySnapshotDao {
     @Query("DELETE FROM daily_snapshot WHERE code = :code")
     suspend fun deleteByCode(code: String): Int
 
+    /** 2026-11-19：自愈——删除某票指定日期的脏数据（指数/个股串码污染，如 sz000001 的 11-13 = 上证指数） */
+    @Query("DELETE FROM daily_snapshot WHERE code = :code AND date = :date")
+    suspend fun deleteByCodeAndDate(code: String, date: String): Int
+
     /** Pipeline 回溯用：获取最近的交易日列表 */
     @Query("SELECT DISTINCT date FROM daily_snapshot ORDER BY date DESC LIMIT :limit")
     suspend fun getRecentTradeDates(limit: Int = 30): List<String>

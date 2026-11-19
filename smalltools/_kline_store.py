@@ -210,21 +210,49 @@ def sanitize_snaps(snaps, max_chg: float = MAX_DAY_CHG):
             c = float(s.get("close") or 0)
         except (TypeError, ValueError):
             c = 0.0
-        if prev is not None and prev > 0 and c > 0 and abs(c / prev - 1) > max_chg:
+        # 2026-11-19：整根异常(close 跳变>21%)与单根 high/low 离群分别处理，合并到同一根：
+        #  ① close 跳变(如平安银行 11-13 整根=3634, 前收12) → 原逻辑 OHLC 全压回前收；
+        #  ② close 正常但 high/low 偏离当根 close>21%(如分时价混入 high) → 钳到 close，
+        #     防止 max_high_window/信号巡诊把脏 high 当「N日最高」算出 +30000% 假收益。
+        jumped = prev is not None and prev > 0 and c > 0 and abs(c / prev - 1) > max_chg
+        # 锚点：跳变根用 prev(前收)，正常根用 c(当收)，确保整根异常和局部异常都能抓到
+        anchor = prev if jumped else c
+        ohlc_bad = False
+        fixed = None
+        if anchor and anchor > 0:
+            h = float(s.get("high") or 0)
+            l = float(s.get("low") or 0)
+            hi_bad = h > 0 and h > anchor * (1 + max_chg)
+            lo_bad = l > 0 and l < anchor * (1 - max_chg)
+            if hi_bad or lo_bad:
+                ohlc_bad = True
+                fixed = dict(s)
+                if hi_bad:
+                    fixed["high"] = anchor
+                if lo_bad:
+                    fixed["low"] = anchor
+        if jumped:
             if out is None:
                 out = [dict(x) for x in snaps[:i]]
-            fixed = dict(s)
+            if fixed is None:
+                fixed = dict(s)
             for k in ("open", "high", "low", "close"):
                 if k in fixed:
                     fixed[k] = prev
             fixed["changePct"] = 0.0
             out.append(fixed)
-            # 2026-11-18 审查修（雪崩 bug）：旧版此处 c=prev，导致 prev 永远停在跳变前的值，
-            # 若跳变是永久性价格台阶（复权因子切换），其后所有正常价格都差>21% → 被无限压平
-            # （实测兖矿 2310 根被压成 0.271 元）。正确做法：修正该根显示后，prev 接受原收盘
-            # 作为新台阶基准，后续正常数据不再误判。
-            c_raw = float(s.get("close") or 0) or prev
-            prev = c_raw      # 接受新价格台阶
+            # 2026-11-19 防雪崩：极端跳变(>5倍,如平安银行12→3634)必是单根脏点，
+            # prev 保持前收(不接受脏close)，否则后一根回到正常12会被误判成-99%再压成3634。
+            # 温和跳变(21%~5倍)才可能是真复权台阶，接受 c 作为新基准。
+            extreme = c > 0 and prev > 0 and (c / prev > 5 or c / prev < 0.2)
+            if not extreme:
+                prev = c      # 接受新价格台阶（复权因子切换）
+            # extreme=True 时 prev 不变，下一根正常价直接与旧前收比较
+        elif ohlc_bad:
+            if out is None:
+                out = [dict(x) for x in snaps[:i]]
+            out.append(fixed)
+            prev = c
         elif out is not None:
             out.append(s)
             if c > 0:
