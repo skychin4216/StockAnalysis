@@ -177,7 +177,7 @@ def verify_token(token, expected_account=None, expected_strategy=None):
 
 def write_orders(orders, meta=None, live=False):
     """PC 侧写指令文件。
-    ★ 2026-11-18 安全修复：只有 live=True **且三闸全开+桥接启用**才写真单指令；
+    ★ 2026-11-18 安全修复：只有 live=True **且总闸+子闸开+桥接启用**才写真单指令；
       live=False（模拟）一律清空 orders.json，QMT 策略拿不到任何可报单数据。
     code 转成 QMT 的 XXXXXX.SH/SZ。"""
     # 2026-11-19：统一走 instrument.to_xt 单一事实源。

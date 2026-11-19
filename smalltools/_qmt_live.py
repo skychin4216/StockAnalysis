@@ -15,7 +15,7 @@
 转内部 secid(sh600000)，与项目其余部分一致（不统一内部格式为 QMT 格式）。
 
 CLI:
-  python smalltools/_qmt_live.py --sync      # 从 QMT API 查持仓 → 写独立事实源（需三闸/QMT就绪）
+  python smalltools/_qmt_live.py --sync      # 从 QMT API 查持仓 → 写独立事实源（需总闸+子闸/QMT就绪）
   python smalltools/_qmt_live.py --merge     # 把事实源合并进 PC 持仓视图
   python smalltools/_qmt_live.py --show      # 显示当前 qmt_live 持仓
   python smalltools/_qmt_live.py --selftest  # mock 测试（不依赖 QMT）
@@ -93,7 +93,7 @@ def save(positions, account="", source="qmt_api"):
 
 
 def fetch_from_qmt(log=None):
-    """从 QMT API 查真实持仓 → 写事实源。需三闸/QMT 就绪，失败返回错误 dict。"""
+    """从 QMT API 查真实持仓 → 写事实源。需总闸+子闸/QMT 就绪，失败返回错误 dict。"""
     try:
         from _trade_gateway import build
         gw = build("qmt", dry_run=False)

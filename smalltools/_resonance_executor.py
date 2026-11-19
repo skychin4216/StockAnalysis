@@ -2,12 +2,12 @@
 """共振交易·真实下单执行器（2026-11-18 用户：「上面的思路应用到真实下单里」）。
 
 把已验证的动态挂单闭环接到真实下单链路：
-  买：候选(有效票) → 动态挂单价(_resonance_order) → 实盘开关(_live_trade_switch 三闸)
+  买：候选(有效票) → 动态挂单价(_resonance_order) → 实盘开关(_live_trade_switch 总闸+子闸)
       → _trade_gateway.build("qmt"/"paper") → 限价单
   卖：持仓 → 卖共振确认 → 次日开盘卖（用户铁律：**卖共振信号发出前不卖**）
 
 安全（fail-closed）：
-  - 真单必须 TRADE_LIVE=1 AND LIVE_TRADING=1 AND LIVE_RESONANCE=1；默认全关=模拟。
+  - 真单必须 总闸TRADE_LIVE=1 AND 子闸LIVE_RESONANCE=1（两总闸已合一，无LIVE_TRADING）；默认全关=模拟。
   - 有效性过滤：历史共振买入均收益≤0 的票不买（_resonance_trade.eval_effectiveness）。
   - 风控：复用 trade_gateway.place 的 risk_check + data/trade_guard.json 闸门。
   - 状态去重：每日每票只买一次（data/_resonance_orders.jsonl）。
@@ -15,7 +15,7 @@
 用法：
   python smalltools/_resonance_executor.py --dry              # 模拟（默认，不真下单）
   python smalltools/_resonance_executor.py --dry --check      # 只检查候选与挂单价，不下单
-  python smalltools/_resonance_executor.py                    # 走开关判定（默认仍模拟，除非三闸全开）
+  python smalltools/_resonance_executor.py                    # 走开关判定（默认仍模拟，除非总闸+子闸开）
   python smalltools/_resonance_executor.py --sell             # 卖共振平仓检查
 """
 from __future__ import print_function
@@ -47,7 +47,7 @@ HOLDINGS = os.path.join(ROOT, "data", "_quant_holdings.json")
 # ── 2026-11-18 用户口径：三模式 + 资金约束（参数从 _resonance_config 读，GUI 可改）───
 # WEB_SIM  = 抓网页数据 + 模拟买卖（旧模式，零接口依赖）
 # API_SIM  = 真实行情接口 + 模拟买卖（当前测试阶段用这个：真实数据，不真下单）
-# API_LIVE = 真实行情接口 + 真实交易（需三闸全开）
+# API_LIVE = 真实行情接口 + 真实交易（需总闸+子闸开）
 MODE_WEB_SIM, MODE_API_SIM, MODE_API_LIVE = "WEB_SIM", "API_SIM", "API_LIVE"
 
 

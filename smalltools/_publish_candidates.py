@@ -6160,7 +6160,7 @@ def _do_round(slot, dry, use_ctx, log):
     except Exception as e:  # noqa: BLE001
         log("共振埋伏扫描异常（不阻塞）：%s" % e)
     # 2026-11-18：共振动态挂单→真实下单（用户要求把动态挂单思路应用到实盘）。
-    # 安全：只有 LIVE_TRADING=1 + LIVE_RESONANCE=1 + TRADE_LIVE=1 三闸全开才下的真单；
+    # 安全：只有 总闸 TRADE_LIVE=1 + 子闸 LIVE_RESONANCE=1才下的真单；
     # 默认（含 dry）只走 paper 网关记台账，绝不误下单。卖共振检查同理，卖信号出现前不卖。
     try:
         import _resonance_executor as _RE
@@ -6168,7 +6168,7 @@ def _do_round(slot, dry, use_ctx, log):
         _sells = _RE.sell_candidates(_store)
         _ok, _why = _RE.live_allowed()
         # 守护统一走 API_SIM（真实接口+模拟）记账；只有用户显式设 RESONANCE_MODE=API_LIVE
-        # 且三闸全开才真下单 —— 测试阶段绝不误下真单。
+        # 且总闸+子闸全开才真下单 —— 测试阶段绝不误下真单。
         _mode = _RE.mode_of()
         # 2026-11-19 P0 修复：卖共振不再只log——生成次日开盘卖单（走同一风控/台账/模式）
         _sres = _RE.place_sells(_sells, mode=_mode, log=log)

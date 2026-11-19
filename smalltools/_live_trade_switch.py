@@ -5,10 +5,11 @@
 必须先把「能不能真买真卖」收口到**一个开关**，避免三周期/基金/共振各自判断导致误下单。
 
 设计（fail-closed，默认全关）：
-  - 真下单必须同时满足 3 个条件：
-      1) 全局总闸 TRADE_LIVE=1（沿用 _trade_gateway 双闸，不重复造轮子）
-      2) 本模块 LIVE_TRADING=1（新增总开关，默认 0 = 全模拟）
-      3) 对应策略子开关 =1（LIVE_STOCK / LIVE_FUND / LIVE_RESONANCE，默认 0）
+  - 真下单必须同时满足 2 个条件（2026-11-19 两总闸合一）：
+      1) 全局总闸 TRADE_LIVE=1（底层 _trade_gateway 双闸，全仓库唯一总闸）
+      2) 对应策略子闸 =1（LIVE_STOCK / LIVE_FUND / LIVE_RESONANCE…，默认 0）
+  - LIVE_TRADING 旧总闸已彻底移除（不留别名）；旧配置里若还有该键，set_flags/status 会清理/不展示。
+  - 子闸可多个同时开（共振 + 三周期 + 基金并行），不是三选一。
   - 任一不满足 → 返回 (False, 原因)，调用方必须走 PaperGateway（模拟）。
   - 所有真单打 source 标签（periodic_short/mid/long、fund、resonance_buy/sell），
     落 data/_trade_orders.jsonl 的 reason 字段，便于事后归因。
@@ -34,8 +35,7 @@ STRATEGIES = ("stock", "fund", "resonance", "dividend", "dip")
 PERIODS = ("short", "mid", "long")
 
 # 环境变量名（全部默认 0 = 模拟）
-ENV_MASTER = "LIVE_TRADING"          # 本模块总闸
-ENV_TRADE_LIVE = "TRADE_LIVE"        # _trade_gateway 既有总闸
+ENV_TRADE_LIVE = "TRADE_LIVE"        # 全局唯一总闸（_trade_gateway 既有，全仓库直接读它）
 ENV_SUB = {
     "stock": "LIVE_STOCK",
     "fund": "LIVE_FUND",
@@ -65,9 +65,12 @@ def _on(name):
 
 
 def set_flags(patch):
-    """写入开关文件（供 CLI / exe UI 调用）。只接受已知闸名，值 True/False。"""
-    d = _flags()
-    known = {ENV_MASTER, ENV_TRADE_LIVE} | set(ENV_SUB.values())
+    """写入开关文件（供 CLI / exe UI 调用）。只接受已知闸名，值 True/False。
+
+    2026-11-19：旧 LIVE_TRADING 键一律剔除（不留别名），避免历史配置复活已删除概念。
+    """
+    d = {k: v for k, v in _flags().items() if k != "LIVE_TRADING"}
+    known = {ENV_TRADE_LIVE} | set(ENV_SUB.values())
     for k, v in (patch or {}).items():
         if k in known:
             d[k] = bool(v) if not isinstance(v, str) else v.strip().lower() in (
@@ -80,17 +83,23 @@ def set_flags(patch):
 
 
 def should_live(strategy, period=None):
-    """返回 (可否真下单: bool, 原因: str)。任何一闸未开都返回 False（fail-closed）。"""
+    """返回 (可否真下单: bool, 原因: str)。fail-closed。
+
+    2026-11-19 用户口径「TRADE_LIVE 和 LIVE_TRADING 合成一个，不留别名」：
+      唯一总闸 = TRADE_LIVE（底层 _trade_gateway 45 处直接读它，不能改名）；
+      LIVE_TRADING 已彻底删除（ENV_MASTER 常量都不存在）。
+    判定 = 总闸(TRADE_LIVE) AND 该策略子闸(LIVE_RESONANCE / LIVE_STOCK / LIVE_FUND …)。
+    子闸是「每个策略各自能否真下单」，可多个同时开（共振+三周期+基金并行），
+    不是「三选一用哪个策略」。
+    """
     s = (strategy or "stock").strip().lower()
     if s not in ENV_SUB:
         return False, "未知策略 %s（应属 %s）" % (s, ",".join(STRATEGIES))
     if not _on(ENV_TRADE_LIVE):
-        return False, "TRADE_LIVE≠1（_trade_gateway 全局总闸未开）"
-    if not _on(ENV_MASTER):
-        return False, "LIVE_TRADING≠1（实盘总闸未开，当前全模拟）"
+        return False, "TRADE_LIVE≠1（实盘总闸未开，当前全模拟）"
     sub = ENV_SUB[s]
     if not _on(sub):
-        return False, "%s≠1（%s 子开关未开）" % (sub, s)
+        return False, "%s≠1（%s 子闸未开）" % (sub, s)
     if period is not None and s == "stock":
         pp = (period or "").strip().lower()
         if pp not in PERIODS:
@@ -117,28 +126,28 @@ def status():
     """给 GUI / 诊断用：当前所有闸的状态快照。"""
     return {
         "TRADE_LIVE": _on(ENV_TRADE_LIVE),
-        "LIVE_TRADING": _on(ENV_MASTER),
         "sub": {s: _on(v) for s, v in ENV_SUB.items()},
         "effective": {s: should_live(s)[0] for s in STRATEGIES},
         "flags_file": FLAGS_PATH,
-        "flags": _flags(),
-        "env_overrides": {n: os.environ.get(n) for n in (
-            ENV_TRADE_LIVE, ENV_MASTER) + tuple(ENV_SUB.values())
-            if os.environ.get(n)},
-        "note": "三闸全开才真下单；环境变量优先，其次 data/_live_trade_flags.json；"
+        "flags": {k: v for k, v in _flags().items() if k != "LIVE_TRADING"},
+        "env_overrides": {n: os.environ.get(n) for n in
+                          (ENV_TRADE_LIVE,) + tuple(ENV_SUB.values())
+                          if os.environ.get(n)},
+        "note": "总闸 TRADE_LIVE AND 策略子闸(LIVE_RESONANCE/LIVE_STOCK/LIVE_FUND…) 才真下单；"
+                "LIVE_TRADING 已删除；环境变量优先于 data/_live_trade_flags.json；"
                 "APK 永远 VIRTUAL，真单经 COS 中继回 PC 落地。",
     }
 
 
 if __name__ == "__main__":
     import argparse
-    ap = argparse.ArgumentParser(description="实盘三闸开关（fail-closed）")
+    ap = argparse.ArgumentParser(description="实盘开关（fail-closed）：总闸 TRADE_LIVE + 策略子闸")
     ap.add_argument("--set", nargs="*", default=None,
-                    help="设置开关，如 --set TRADE_LIVE=1 LIVE_TRADING=1 LIVE_RESONANCE=1")
+                    help="设置开关，如 --set TRADE_LIVE=1 LIVE_RESONANCE=1 LIVE_STOCK=1 LIVE_FUND=1")
     ap.add_argument("--off", action="store_true", help="全部关闭（紧急停手）")
     a = ap.parse_args()
     if a.off:
-        set_flags({n: False for n in (ENV_TRADE_LIVE, ENV_MASTER) + tuple(ENV_SUB.values())})
+        set_flags({n: False for n in (ENV_TRADE_LIVE,) + tuple(ENV_SUB.values())})
     elif a.set:
         patch = {}
         for kv in a.set:

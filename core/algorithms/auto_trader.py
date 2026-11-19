@@ -127,7 +127,7 @@ def build_orders(buy_list, price_map, capital: float = VIRTUAL_CAPITAL):
 def apply_orders(orders, live: bool = False, period: str = None):
     import _trade_gateway as tg
     # 2026-11-18 统一实盘开关（券商API接入准备）：调用方 live=True 也必须先过
-    # _live_trade_switch 三闸（TRADE_LIVE + LIVE_TRADING + LIVE_STOCK），默认全关=模拟。
+    # _live_trade_switch 总闸TRADE_LIVE + 子闸LIVE_STOCK（默认全关=模拟，无LIVE_TRADING）。
     if live:
         try:
             from smalltools._live_trade_switch import should_live, source_tag
@@ -141,7 +141,7 @@ def apply_orders(orders, live: bool = False, period: str = None):
         if not ok:
             print("[实盘闸] 拒绝真下单，回落模拟：%s" % why)
             live = False
-    # 2026-11-11：--live 且三闸全开才接 QMT，否则 paper（默认）
+    # 2026-11-11：--live 且总闸+子闸开才接 QMT，否则 paper（默认）
     gw = tg.build("qmt" if live else "paper", dry_run=not live)
     tag = ""
     try:

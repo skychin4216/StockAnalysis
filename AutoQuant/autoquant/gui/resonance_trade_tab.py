@@ -28,7 +28,7 @@ if _SMALLTOOLS not in sys.path:
 import _resonance_config as CFG            # noqa: E402
 import _resonance_executor as EX           # noqa: E402
 import _qmt_inner_config as QMT            # noqa: E402  内置QMT桥接配置
-import _live_trade_switch as LTS           # noqa: E402  实盘三闸开关（2026-11-19）
+import _live_trade_switch as LTS           # noqa: E402  实盘开关（2026-11-19）
 from _proc_lock import try_lock as _try_lock  # noqa: E402  跨进程下单锁（2026-11-19）
 
 
@@ -123,7 +123,7 @@ class ResonanceTradeTab(QWidget):
         self.btn_sim = QPushButton("▶️ 模拟下单")
         self.btn_sim.clicked.connect(lambda: self._run("sim"))
         mode_row.addWidget(self.btn_sim)
-        self.btn_live = QPushButton("🔴 真实下单（三闸全开才生效）")
+        self.btn_live = QPushButton("🔴 真实下单（总闸+策略子闸开才生效）")
         self.btn_live.clicked.connect(self._live_confirm)
         mode_row.addWidget(self.btn_live)
         lay.addLayout(mode_row)
@@ -159,13 +159,13 @@ class ResonanceTradeTab(QWidget):
         lay.addWidget(qgb)
         self._fill_qmt()
 
-        # ── 2026-11-19：实盘三闸开关（一键 + 精细）──
-        # 架构保留三闸纵深防御（底层TRADE_LIVE / 策略总闸LIVE_TRADING / 共振子闸LIVE_RESONANCE），
-        # UI 用「一键全开/全关」降低漏开风险；三个勾可展开做多策略精细控制。
-        lgb = QGroupBox("🔴 实盘三闸（默认全关 fail-closed · 关任一闸都不真买）")
+        # ── 2026-11-19：实盘开关（1 总闸 + 多策略子闸，可并行）──
+        # 两个总闸已合一：唯一总闸 TRADE_LIVE；LIVE_TRADING 已彻底删除（不留别名）。
+        # 子闸 = 哪些策略可以真下单（共振/三周期/基金可同时开），不是三选一。
+        lgb = QGroupBox("🔴 实盘开关（总闸 TRADE_LIVE + 策略子闸 · 默认全关 fail-closed）")
         lform = QFormLayout(lgb)
         gate_row = QHBoxLayout()
-        self.btn_gate_on = QPushButton("🔴 一键开启实盘（三闸全开）")
+        self.btn_gate_on = QPushButton("🔴 一键开启实盘（总闸+共振）")
         self.btn_gate_on.clicked.connect(self._gate_on)
         self.btn_gate_off = QPushButton("🛑 一键关闭（紧急停手）")
         self.btn_gate_off.clicked.connect(self._gate_off)
@@ -173,9 +173,10 @@ class ResonanceTradeTab(QWidget):
         gate_row.addWidget(self.btn_gate_off)
         lform.addRow(gate_row)
         self.gate_cbs = {}
-        for key, label in (("TRADE_LIVE", "底层总闸 TRADE_LIVE（所有网关最后一道）"),
-                           ("LIVE_TRADING", "策略总闸 LIVE_TRADING"),
-                           ("LIVE_RESONANCE", "共振子闸 LIVE_RESONANCE")):
+        for key, label in (("TRADE_LIVE", "总闸 TRADE_LIVE（所有网关最后一道，关=全模拟）"),
+                           ("LIVE_RESONANCE", "策略：共振信号（股池共振下单）"),
+                           ("LIVE_STOCK", "策略：三周期选股（短/中/长线）"),
+                           ("LIVE_FUND", "策略：基金量化")):
             cb = QCheckBox(label)
             cb.stateChanged.connect(self._gate_changed)
             self.gate_cbs[key] = cb
@@ -274,7 +275,7 @@ class ResonanceTradeTab(QWidget):
             last.get("price", ""), last.get("qty", "")))
 
     def _fill_gates(self):
-        """从 _live_trade_switch 读取三闸状态回填 UI（环境变量优先于配置文件）。"""
+        """从 _live_trade_switch 读取总闸+子闸状态回填 UI（环境变量优先于配置文件）。"""
         st = LTS.status()
         src = st.get("env_overrides") or {}
         for key, cb in (self.gate_cbs or {}).items():
@@ -283,29 +284,30 @@ class ResonanceTradeTab(QWidget):
             cb.blockSignals(False)
         eff = st.get("effective", {}).get("resonance", False)
         self.gate_status.setText(
-            ("🟢 共振允许实盘（三闸全开）" if eff else "🔒 当前模拟（三闸未全开，不会真买）")
+            ("🟢 共振允许实盘（总闸+共振子闸开）" if eff else "🔒 当前模拟（总闸或子闸未开，不会真买）")
             + "  · 配置 %s" % os.path.basename(LTS.FLAGS_PATH))
 
     def _gate_on(self):
-        """一键开三闸：底层+策略总闸+共振子闸。QMT enabled/账号未配则提示先配。"""
+        """一键开：总闸 TRADE_LIVE + 共振子闸（其它策略子闸按需手动勾）。"""
         q = QMT.load()
         if not q.get("enabled") or not q.get("account_id"):
             QMessageBox.warning(self, "先配 QMT", "请先在上方「QMT 内置策略桥接」启用并填资金账号，再开实盘闸。")
             return
         if QMessageBox.question(
                 self, "⚠ 一键开启实盘",
-                "即将同时打开 TRADE_LIVE + LIVE_TRADING + LIVE_RESONANCE 三闸，\n"
-                "共振策略将可真实下单（资金账号 %s）。确认已核对仓位参数、是本人操作？" % q["account_id"],
+                "即将打开总闸 TRADE_LIVE + 共振子闸 LIVE_RESONANCE，\n"
+                "共振策略将可真实下单（资金账号 %s）。三周期/基金如需实盘请另勾子闸。\n"
+                "确认已核对仓位参数、是本人操作？" % q["account_id"],
                 QMessageBox.Yes | QMessageBox.No) != QMessageBox.Yes:
             return
-        LTS.set_flags({"TRADE_LIVE": True, "LIVE_TRADING": True, "LIVE_RESONANCE": True})
+        LTS.set_flags({"TRADE_LIVE": True, "LIVE_RESONANCE": True})
         self._fill_gates()
-        self.log_lbl.setText("🔴 三闸已开（写 data/_live_trade_flags.json）——真实下单按钮现在生效")
+        self.log_lbl.setText("🔴 总闸+共振已开（写 data/_live_trade_flags.json）——真实下单按钮现在生效")
 
     def _gate_off(self):
-        LTS.set_flags({"TRADE_LIVE": False, "LIVE_TRADING": False, "LIVE_RESONANCE": False})
+        LTS.set_flags({n: False for n in ("TRADE_LIVE",) + tuple(LTS.ENV_SUB.values())})
         self._fill_gates()
-        self.log_lbl.setText("🛑 三闸已关（紧急停手）——所有真实下单立即失效")
+        self.log_lbl.setText("🛑 总闸+所有策略子闸已关（紧急停手）——真实下单立即失效")
 
     def _gate_changed(self):
         """单个勾变更：写入对应闸（精细化多策略控制用）。"""
@@ -407,7 +409,7 @@ class ResonanceTradeTab(QWidget):
         reply = QMessageBox.warning(
             self, "真实下单确认",
             "即将按 API_LIVE 模式报单。\n"
-            "① 三闸需全开（TRADE_LIVE / LIVE_TRADING / LIVE_RESONANCE）\n"
+            "① 总闸TRADE_LIVE + 对应策略子闸需开（如 LIVE_RESONANCE）\n"
             "② 仓位上限 %.0f、实际可用 %.0f、股价≤%.0f、最多%d只\n"
             "③ 确认券商接口已就绪？" % (
                 float(c["capital_limit"]), CFG.available_capital(c),
@@ -421,14 +423,14 @@ class ResonanceTradeTab(QWidget):
         res = EX.place_buys(cands, mode=EX.MODE_API_SIM)
         ok_live, why = EX.live_allowed()
         self._bridge_orders(cands, tag="API_LIVE", live=True)
-        self.log_lbl.setText("🔴 实盘指令：三闸%s；QMT桥接=%s；paper审计 ok=%d（真实成交看QMT fills）" % (
+        self.log_lbl.setText("🔴 实盘指令：闸%s；QMT桥接=%s；paper审计 ok=%d（真实成交看QMT fills）" % (
             "全开" if ok_live else "未开(" + why + ")",
             "已签发" if QMT.live_token() else "未签发(闸未开/账号未填)",
             len(res.get("ok") or [])))
         self._load_positions()
 
     def _bridge_orders(self, cands, tag, live=False):
-        """真单指令写桥接（必须 live=True 且三闸全开+桥接启用，否则写空单）。
+        """真单指令写桥接（必须 live=True 且总闸+子闸开+桥接启用，否则写空单）。
 
         2026-11-19 P1：真单签发与守护/CLI 的 place_buys 共用同一把跨进程锁，
         抢不到就不签发；预算扣除当日已成交金额（EX.today_spent），防重复真单/超预算。
@@ -480,4 +482,4 @@ class ResonanceTradeTab(QWidget):
                                                  "budget": budget,
                                                  "max_order_amount": q["max_order_amount"]}, live=True)
         n = len(payload["orders"])
-        self.qmt_status.setText("🔴 已签发 %d 档真单到 QMT 桥接（三闸全开+token，策略轮询后 passorder）" % n)
+        self.qmt_status.setText("🔴 已签发 %d 档真单到 QMT 桥接（总闸+子闸+token，策略轮询后 passorder）" % n)
