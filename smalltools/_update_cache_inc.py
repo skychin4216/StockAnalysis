@@ -113,9 +113,20 @@ def _strip_unclosed_today(snaps):
 
 def _fetch_one(secid, beg, end):
     """拉取单只：多源分组调度（东财多host/腾讯ifzq·sqt，健康序迁移）。
-    返回 (secid, name, snaps, src) 或 (secid, None, [], 'err')。"""
+    返回 (secid, name, snaps, src) 或 (secid, None, [], 'err')。
+
+    2026-11-19 防串码：数据源偶发把上证指数(~3600)错配给 sz000001(平安银行~12)。
+    若返回 name 像指数而请求 secid 不是指数 → 丢弃整批（与 APK HistoricalDataFetcher 同口径）。
+    """
     try:
         sid, name, snaps, src = fetch_one_qfq(secid, beg, end)
+        nm = str(name or "")
+        is_idx_req = str(secid).startswith(("sh000", "sz399"))
+        looks_index = any(k in nm for k in ("指数", "上证", "深证", "创业", "科创", "综指"))
+        if looks_index and not is_idx_req:
+            if os.environ.get("QMT_DEBUG_STRCODE", ""):
+                print("[串码防护] 请求 %s 却返回指数「%s」，丢弃" % (secid, nm), file=sys.stderr)
+            return secid, None, [], "err"
         return sid, name, _strip_unclosed_today(snaps), src
     except Exception:
         return secid, None, [], "err"

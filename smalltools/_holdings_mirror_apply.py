@@ -23,6 +23,12 @@ from __future__ import annotations
 import datetime
 import json
 import os
+import sys
+
+# 2026-11-19：让 core.trading.instrument 单一事实源可 import（code+name 双键校验）
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
 
 from _holdings_sync import (
     ACCOUNTS, HOLDINGS, acct_key, code6, latest_mirror,
@@ -107,6 +113,17 @@ def apply(mirror=None, log=print):
     for c6, name, qty, avg, acct in rows:
         if c6 in ex:
             continue
+        # 2026-11-19：code+name 双键校验——指数名配个股裸码(如 000001+"上证指数")是串码，
+        # 告警提示（不擅自改用户持仓数据；真正修正在 APK 录入源）。
+        try:
+            from core.trading.instrument import resolve as _resolve
+            _ins = _resolve(c6, name or "")
+            # A股指数不可直接交易，持仓里出现 index 类型即为串码（ETF 名已被 resolve 排除）
+            if _ins.kind == "index":
+                print("[持仓校验] ⚠ 代码%s 名称「%s」解析为指数（指数不可直接持有，疑似串码）" % (c6, name),
+                      file=sys.stderr)
+        except Exception:  # noqa: BLE001
+            pass
         old = old_map.get((acct, c6)) or {}
         out.append({
             "code": c6,

@@ -359,20 +359,7 @@ $lines
         )
     }
 
-    /** 6 位数字代码 → 带交易所前缀（sh/sz/bj），已有前缀原样返回 */
-    private fun normalizeStockCode(code: String): String {
-        val trimmed = code.trim()
-        if (trimmed.isEmpty()) return ""
-        if (trimmed.length > 6 &&
-            (trimmed.startsWith("sh") || trimmed.startsWith("sz") || trimmed.startsWith("bj"))
-        ) {
-            return trimmed
-        }
-        return when {
-            trimmed.startsWith("6") -> "sh$trimmed"
-            trimmed.startsWith("0") || trimmed.startsWith("3") -> "sz$trimmed"
-            trimmed.startsWith("4") || trimmed.startsWith("8") -> "bj$trimmed"
-            else -> trimmed
-        }
-    }
+    /** 6 位数字代码 → 带交易所前缀（2026-11-19 委托单一事实源） */
+    private fun normalizeStockCode(code: String): String =
+        com.chin.stockanalysis.util.SecurityCodeResolver.normalizeStockCode(code)
 }

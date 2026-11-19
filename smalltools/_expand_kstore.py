@@ -16,17 +16,31 @@
   python smalltools/_expand_kstore.py --days 1           # 只取当天热门
 """
 import os, sys, json, time, datetime, re, requests, argparse
-sys.path.insert(0, r'e:/Android/StockAnalysis/smalltools')
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(_HERE)
+for _p in (_HERE, _ROOT):   # 2026-11-19：去硬编码路径 + 让 core.trading.instrument 可 import
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 import _kline_store
 from _cybc_cache import probe_end
+try:
+    from core.trading.instrument import to_secid as _to_secid  # noqa: E402
+except ImportError:  # noqa: BLE001
+    _to_secid = None
 
-CAND = r'e:/Android/StockAnalysis/data/candidate_universe.json'
+CAND = os.path.join(_ROOT, 'data', 'candidate_universe.json')
 PROX = {'http': None, 'https': None}
 HDR = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Referer': 'https://gu.qq.com/'}
 A_RE = re.compile(r'^(sh|sz)\d{6}$')
 
 
 def secid_of(b):
+    """2026-11-19：收敛到 core.trading.instrument（可转债/北交所/ETF 市场判定更准）。"""
+    if _to_secid is not None:
+        try:
+            return _to_secid(b)
+        except Exception:  # noqa: BLE001
+            pass
     return ('sh' if b.startswith('6') else 'sz') + b
 
 

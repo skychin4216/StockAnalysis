@@ -34,7 +34,13 @@ LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "_
 HOLDINGS = os.path.join(DATA, "_holdings.json")
 
 sys.path.insert(0, HERE)
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)          # 2026-11-19：core.trading.instrument 单一事实源
 from _table_img import render_table  # noqa: E402
+try:
+    from core.trading.instrument import to_secid as _to_secid  # noqa: E402
+except ImportError:  # noqa: BLE001
+    _to_secid = None
 
 _UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 UP_RED, DN_GREEN = "#C62828", "#1B7A3D"
@@ -75,8 +81,17 @@ def _f(x):
 
 
 def _tx_code(x):
-    """任意代码格式 → 腾讯格式 sh600519。支持 em(1.600141)/裸码(600141)/前缀(sh600519)。"""
+    """任意代码格式 → 腾讯格式 sh600519。支持 em(1.600141)/裸码(600141)/前缀(sh600519)。
+
+    2026-11-19：收敛到 core.trading.instrument 单一事实源（与 QMT/APK 同口径），
+    旧版按首位猜(569→sh)与 instrument 规则有细节差异；instrument 不可用时回退原逻辑。
+    """
     c = str(x or "")
+    if _to_secid is not None:
+        try:
+            return _to_secid(c)
+        except Exception:  # noqa: BLE001
+            pass
     if "." in c:
         return ("sh" if c.startswith("1.") else "sz") + c.split(".", 1)[1]
     if c[:2] in ("sh", "sz", "bj"):

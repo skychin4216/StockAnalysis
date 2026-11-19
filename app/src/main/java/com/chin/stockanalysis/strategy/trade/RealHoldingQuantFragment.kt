@@ -2400,16 +2400,10 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
     }
 
     /**
-     * 为股票代码添加交易所前缀
+     * 为股票代码添加交易所前缀（2026-11-19 委托单一事实源）
      */
-    private fun normalizeStockCode(code: String): String {
-        return when {
-            code.startsWith("6") -> "sh$code"
-            code.startsWith("0") || code.startsWith("3") -> "sz$code"
-            code.startsWith("4") || code.startsWith("8") -> "bj$code"
-            else -> "sh$code"
-        }
-    }
+    private fun normalizeStockCode(code: String): String =
+        com.chin.stockanalysis.util.SecurityCodeResolver.normalizeStockCode(code)
 
     /**
      * 统一为「带交易所前缀」口径（幂等）：`600519`/`sh600519` → `sh600519`。

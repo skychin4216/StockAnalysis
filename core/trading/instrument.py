@@ -45,6 +45,7 @@ class Instrument:
     lot: int            # 最小买入单位（股票/ETF=100 股，可转债=10 张）
     t_plus: int         # 0=当日可卖（转债/ETF跨境），1=T+1
     limit_pct: float    # 涨跌停幅度（小数，0.10=10%）
+    name: str = ""      # 2026-11-19：来源名称（resolve 消歧用，normalize 不填）
 
     @property
     def tradable(self) -> bool:
@@ -171,6 +172,58 @@ def to_secid(raw: str) -> str:
     return normalize(raw).secid
 
 
+# 2026-11-19：指数名消歧白名单。裸码 000001 有歧义（sh=上证指数 / sz=平安银行），
+# 当调用方能提供 name 时据此消歧；字段名做 contains 匹配（兼容"上证指数"/"上证综指"）。
+INDEX_NAME_EVIDENCE = (
+    ("上证", ("sh", "000001")),
+    ("深证成指", ("sz", "399001")),
+    ("创业板指", ("sz", "399006")),
+    ("科创50", ("sh", "000688")),
+    ("沪深300", ("sh", "000300")),
+)
+# 个股名反证：命中这些则强制按裸码默认市场（防"平安银行"被误当指数）
+STOCK_NAME_EVIDENCE = ("平安银行",)
+
+
+def resolve(raw: str, name: str = "", market: str = "") -> Instrument:
+    """带证据的证券解析（2026-11-19，根治 000001 串码）。
+
+    与 normalize 的区别：normalize 只按代码猜（裸码 000001→sz000001 平安银行），
+    resolve 额外接受 name / market 证据消歧：
+      · name 命中指数白名单 → 强制指数市场+裸码（即使 raw 是裸码 000001）
+      · market 显式传入(sh/sz/bj) → 覆盖猜测
+      · 否则 → 与 normalize 完全一致（安全默认，不影响 QMT 交易链）
+
+    例：resolve("000001", "上证指数") → sh000001/INDEX；
+        resolve("000001", "平安银行") → sz000001/STOCK；
+        resolve("000001") → sz000001/STOCK（默认）。
+    """
+    n = str(name or "").strip()
+    raw_s = str(raw or "").strip().lower()
+    bare = "".join(ch for ch in raw_s if ch.isdigit())[-6:]
+    # ① 指数名证据（最高优先级）
+    # 排除 ETF/基金/联接 等派生名（"沪深300ETF"不是指数本身，不能消歧成 sh000300）
+    is_fund_name = any(k in n for k in ("ETF", "基金", "联接", "指数增强"))
+    if n and not is_fund_name and not any(k in n for k in STOCK_NAME_EVIDENCE):
+        for key, (mkt, b) in INDEX_NAME_EVIDENCE:
+            if key in n:
+                base = normalize("%s%s" % (mkt, b))
+                return Instrument(base.raw, base.xt, base.secid, base.bare,
+                                  base.market, KIND_INDEX, base.lot, base.t_plus,
+                                  base.limit_pct, name=n)
+    # ② 显式 market 证据
+    if market and market.lower() in ("sh", "sz", "bj") and len(bare) == 6:
+        base = normalize(market.lower() + bare)
+        return Instrument(base.raw, base.xt, base.secid, base.bare,
+                          base.market, base.kind, base.lot, base.t_plus,
+                          base.limit_pct, name=n)
+    # ③ 默认：与 normalize 一致
+    base = normalize(raw)
+    return Instrument(base.raw, base.xt, base.secid, base.bare,
+                      base.market, base.kind, base.lot, base.t_plus,
+                      base.limit_pct, name=n)
+
+
 def round_qty(raw: str, qty: int, selling: bool = False) -> int:
     """按最小单位整手取整（卖出允许零股，买入不足 1 手直接 0）。"""
     ins = normalize(raw)
@@ -186,6 +239,8 @@ def selftest() -> dict:
     cases = [
         ("600000", "600000.SH", KIND_STOCK),
         ("sh600000", "600000.SH", KIND_STOCK),
+        ("000001", "000001.SZ", KIND_STOCK),   # 2026-11-19：裸码默认=平安银行（无name时安全默认）
+        ("sh000001", "000001.SH", KIND_INDEX), # 上证指数需显式带 sh 前缀
         ("000001.SZ", "000001.SZ", KIND_STOCK),
         ("sz300750", "300750.SZ", KIND_STOCK),
         ("510300", "510300.SH", KIND_ETF),
