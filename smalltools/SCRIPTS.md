@@ -1295,3 +1295,17 @@ baseline(现状阈值3) 均+1.021%/稳健+0.607%/盈亏比1.84 全面优于去�
 RSI6>80否决与baseline完全一致(买点天然不在超买区)。按「有提升才改」约定不改生产。
 用法 python smalltools/_resonance_dedupe_ab.py [--max-codes 700]；输出 data/_stats/resonance_dedupe_ab.json。
 分析全文 docs/refer_docs/20261120_多指标共振买卖点体系.md。
+
+### _reversal_signal_bt.py  底部反转形态收益回测+接选股链（2026-11-20）
+验证用户「下跌中继 vs 触底反弹」疑问。_reversal_patterns.detect(R1双锤子/R2早晨之星/R3吞没/R4岛形/R5V形/R6圆弧底)。
+全池400只/7.9万采样结论：**纯形态 T+10 +1.879%/胜51.1%/PF1.47**（有alpha）；
+加趋势闸反而毁信号(T+10 +0.375%)；高分形态(≥4)最差(T+10 -0.158%)——形态是超跌左侧信号，不叠右侧趋势确认。
+据此把形态信号接进 usecase_pipeline._reversal_score（≥250根时detect命中加REVERSAL_BONUS，不硬闸不加权）。
+用法 python -u smalltools/_reversal_signal_bt.py [--max-codes 150] [--step 3]；输出 data/_stats/reversal_signal_bt.json。
+
+### _wave_allow_ab.py / _resonance_trend_filter_ab.py  下跌趋势买点过滤A/B（2026-11-20）
+用户质疑下跌票(江化微/剑桥科技)为何出买点。根因：PC wave_allow=True(_resonance_executor:227-237)放行
+下跌趋势+共振≥3+折价≥1.5%；APK共振=数信号≥2/3无趋势判断。
+A/B结论：共振≥4无提升(均+0.994%→+0.961%)；一刀切排除下跌误杀跌透反弹(均+0.982%→+0.894%)；
+trend_gate通过最优(盈亏比1.84)但样本砍58%。按「有提升才改」未动选股口径。
+用法 python -u smalltools/_wave_allow_ab.py / _resonance_trend_filter_ab.py。

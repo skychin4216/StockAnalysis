@@ -25,7 +25,7 @@ SCORE_PER_SIGNAL = 20
 RECENT_BARS = 3
 MIN_BARS = 35
 
-SIGS = ("macd", "wr", "rsi", "obv", "skdj", "bias")
+SIGS = ("macd", "wr", "rsi", "obv", "skdj", "bias", "trend", "kdj")
 SIG_LABELS = {
     "macd": "MACD(6,13,9)",
     "wr": "WR1/WR2",
@@ -33,6 +33,8 @@ SIG_LABELS = {
     "obv": "OBV/MAOBV",
     "skdj": "SKDJ(9,3)",
     "bias": "BIAS-QL",
+    "trend": "经典多头排列",     # 2026-11-20：与 APK Sig.TREND 同口径
+    "kdj": "KDJ(9,3,3)",          # 2026-11-20：与 APK Sig.KDJ 同口径（J值拐点）
 }
 
 _NAN = float("nan")
@@ -322,6 +324,50 @@ def evaluate(bars, enabled=None, weights=None):
         and _recent_confirmed(buys, n)
     plots["bias"] = {"lines": {"BIAS": bias, "BIASMA": bias_ma}, "refs": [0.0], "buys": buys, "sells": sells}
     evals.append(_eval("bias", enabled, bull, "BIAS 金叉多头" if bull else "无金叉"))
+
+    # ── 7. TREND 经典多头排列（2026-11-20，与 APK Sig.TREND / _resonance_signals 同口径）──
+    try:
+        from _trend_gate import classic_uptrend as _cu
+        tbuys, tsells, prev_up = [], [], False
+        for t in range(59, n):
+            up = _cu([{"close": c} for c in close[:t + 1]])
+            if up and not prev_up:
+                tbuys.append(t)
+            if prev_up and not up:
+                tsells.append(t)
+            prev_up = up
+        tbull = bool(prev_up) and bool(tbuys or tsells)
+        plots["trend"] = {"lines": {}, "refs": [0.0], "buys": tbuys, "sells": tsells}
+        evals.append(_eval("trend", enabled, tbull,
+                           "经典多头排列(MA5>10>20>60)" if tbull else "非多头排列"))
+    except Exception:  # noqa: BLE001
+        plots["trend"] = {"lines": {}, "refs": [], "buys": [], "sells": []}
+        evals.append(_eval("trend", enabled, False, "趋势数据不足"))
+
+    # ── 8. KDJ(9,3,3)（2026-11-20，与 APK Sig.KDJ 同口径：J上穿0买/下穿100卖）──
+    rsv = [_NAN] * n
+    for t in range(8, n):
+        hh, ll = max(high[t-8:t+1]), min(low[t-8:t+1])
+        rsv[t] = ((close[t] - ll) / (hh - ll) * 100) if hh > ll else 50.0
+    kk = [_NAN] * n; dd = [_NAN] * n; jj = [_NAN] * n
+    pk = pd = 50.0
+    for t in range(n):
+        if not _isnan(rsv[t]):
+            pk = (2 * pk + rsv[t]) / 3
+            pd = (2 * pd + pk) / 3
+            kk[t], dd[t], jj[t] = pk, pd, 3 * pk - 2 * pd
+    kbuys, ksells = [], []
+    for t in range(1, n):
+        if _isnan(jj[t]) or _isnan(jj[t-1]):
+            continue
+        if jj[t-1] <= 0 and jj[t] > 0:
+            kbuys.append(t)
+        if jj[t-1] >= 100 and jj[t] < 100:
+            ksells.append(t)
+    kbull = (not _isnan(jj[-1])) and jj[-1] > jj[-2] and _recent_confirmed(kbuys, n)
+    plots["kdj"] = {"lines": {"K": kk, "D": dd, "J": jj}, "refs": [100.0, 0.0],
+                    "buys": kbuys, "sells": ksells}
+    evals.append(_eval("kdj", enabled, kbull, "J值上拐(灵敏)" if kbull else "J值未拐头"))
 
     enabled_evals = [e for e in evals if e["enabled"]]
     # 2026-11-06：weights 来自 backtest_params.json 的 tech_signal_weights，

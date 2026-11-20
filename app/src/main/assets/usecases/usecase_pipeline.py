@@ -1055,6 +1055,18 @@ def _reversal_score(snaps):
         reb = (w[-1] / w[low_idx] - 1.0) * 100.0
         if drop <= -8.0 and reb >= 5.0:
             return REVERSAL_BONUS, "急跌拉高"
+    # 2026-11-20：接入 R1-R6 底部反转形态库（_reversal_patterns.detect）。
+    # 回测(_reversal_signal_bt, 400只/7.9万采样)：纯形态 T+10 +1.879%/胜51.1%/PF1.47，
+    # 且**加趋势闸反而毁掉信号**(T+10 +0.375%)——形态是超跌左侧信号，不叠右侧趋势确认。
+    # 形态分越高未必越好(高分组T+10 -0.158%)，故只做加分不硬闸、不按分数加权。
+    if len(snaps) >= 250:
+        try:
+            import _reversal_patterns as _RP
+            _rp = _RP.detect(snaps[-250:])
+            if _rp.get("patterns"):
+                return REVERSAL_BONUS, "形态:" + str(_rp.get("label") or "底部反转")
+        except Exception:
+            pass
     return 0, ""
 
 

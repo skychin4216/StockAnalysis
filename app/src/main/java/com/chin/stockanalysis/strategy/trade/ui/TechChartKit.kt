@@ -100,7 +100,7 @@ object TechChartKit {
             c.addView(buildCandle(ctx, bars, 220, buys.toList(), sells.toList(), resBuy, resSell))
             c.addView(TextView(ctx).apply {
                 text = "只标 ≥2 指标共振（红=买、绿=卖，颜色统一）：小圆=2 信号 / 中圆=3 信号 / 大圆=≥4 信号，圆越大=共振越强。\n" +
-                    "定性：趋势=MACD/BOLL/OBV 看方向，买卖点=RSI6/WR/SKDJ/BIAS 定超买超卖。"
+                    "定性：趋势=MACD/BOLL/OBV/TREND看方向，买卖点=RSI6/WR/SKDJ/BIAS/KDJ 定超买超卖。"
                 textSize = 9f; setTextColor(Color.parseColor("#90A4AE"))
                 setLineSpacing(dp(ctx, 2).toFloat(), 1f)
                 setPadding(0, dp(ctx, 2), 0, dp(ctx, 2))
@@ -270,7 +270,9 @@ object TechChartKit {
         code: String = ""
     ): View {
         val n = bars.size
-        val from = maxOf(0, n - 60)
+        // 2026-11-20：统计窗口 60→500——当前 bars=80 根时自动纳入全部(多33%样本)；
+        // 若将来调用方传更长 bars，最多回看 500 根(~2年)，避免 UI 线程卡顿。
+        val from = maxOf(0, n - 500)
         val TOL = 2
         fun hits(sel: (Plot) -> List<Int>): Map<Sig, List<Int>> =
             outcome.plots.entries
@@ -303,7 +305,7 @@ object TechChartKit {
         val buyPairs = pairStats(hits { it.buys })
         val sellPairs = pairStats(hits { it.sells })
 
-        // —— 共振盈利验证：统计近60日买/卖点共振后 N 日收益 ——
+        // —— 共振盈利验证：统计近500日买/卖点共振后 N 日收益 ——
         // ✅ 2026-11-18 修复（用户报「五粮液 11-03→11-04 明细在图上没有圈」根因）：
         // 统计样本必须与**图上画圈**用同一份 resonanceOf（raw 不压缩）。旧版统计用
         // resonanceStrength(compress) 会把簇代表日移动 → 明细日期/价格与图上圈对不上。
@@ -352,7 +354,7 @@ object TechChartKit {
         val maxHoldTrade = 10
         val allSell = resSellMap.filter { it.key >= from && it.value >= minStrongTrade }.keys.sorted()
         fun pairedStats(buys: List<Int>, code: String): String {
-            if (buys.isEmpty()) return "（近60日无买共振样本）"
+            if (buys.isEmpty()) return "（近500日无买共振样本）"
             var win = 0; var cnt = 0; var sum = 0.0
             var skipLimit = 0
             var openCnt = 0; var openSum = 0.0
@@ -392,7 +394,7 @@ object TechChartKit {
         }
         fun fmtStat(idxs: List<Int>): String {
             val s3 = fwd(idxs, 3); val s5 = fwd(idxs, 5); val s10 = fwd(idxs, 10)
-            if (s3 == null && s5 == null && s10 == null) return "（近60日共振样本不足，无法统计）"
+            if (s3 == null && s5 == null && s10 == null) return "（近500日共振样本不足，无法统计）"
             fun line(nd: Int, s: Pair<Int, Double>?): String =
                 if (s == null) "" else "· 持有${nd}日 胜率 ${s.first}%  均值 ${"%+.2f".format(s.second)}%\n"
             val t3 = fwdHigh(idxs, 3)
@@ -418,14 +420,14 @@ object TechChartKit {
             .map { it.key.label }
 
         fun fmt(px: List<Triple<String, Int, Int>>): String =
-            if (px.isEmpty()) "（近60日无共振）"
+            if (px.isEmpty()) "（近500日无共振）"
             else px.take(3).joinToString("\n") { (k, c, last) ->
                 val d = if (last in bars.indices) bars[last].date.takeLast(5) else "—"
                 "· $k：$c 次（最近 $d）"
             }
 
         val card = card(ctx) { c ->
-            c.addView(cardTitle(ctx, "信号共振（近60日 · 买卖点相差 ≤${TOL}日）"))
+            c.addView(cardTitle(ctx, "信号共振（近500日 · 买卖点相差 ≤${TOL}日）"))
             // 2026-11-16 用户口径：共振买入前先看基准大盘（传统看上证 / 科技看创业板·科创50）
             if (benchLine.isNotBlank()) {
                 c.addView(TextView(ctx).apply {
