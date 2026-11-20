@@ -531,6 +531,7 @@ object TechChartKit {
         Sig.BIAS -> "BIAS>+6% 短期超买易回踩；<-6% 超卖易反弹"
         Sig.BOLL -> "触下轨+收口→买点；触上轨→卖点；喇叭口=变盘"
         Sig.TREND -> "MA5>10>20>60 且 MA20 上行=经典多头→买；跌出排列→卖（滞后小但稳）"
+        Sig.KDJ -> "J上穿0=灵敏拐点→买(早于SKDJ)；J下穿100→卖；分时做T用，日线需绑定趋势"
     }
 
     private fun chartTitle(sig: Sig, ev: Eval): String {

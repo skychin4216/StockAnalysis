@@ -530,6 +530,7 @@ class TechIndicatorQuantFragment : Fragment() {
         Sig.MACD -> "MACD"; Sig.WR -> "WR"; Sig.RSI -> "RSI"
         Sig.OBV -> "OBV"; Sig.SKDJ -> "SKDJ"; Sig.BIAS -> "BIAS"; Sig.BOLL -> "BOLL"
         Sig.TREND -> "趋势"   // 2026-11-20：经典多头排列共振信号
+        Sig.KDJ -> "KDJ"     // 2026-11-20：分时做T灵敏指标
     }
 
     // ═══════════════════════ 详情（K线 + 6 信号副图） ═══════════════════════

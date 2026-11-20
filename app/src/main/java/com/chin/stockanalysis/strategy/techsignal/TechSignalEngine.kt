@@ -33,7 +33,8 @@ object TechSignalEngine {
         SKDJ("skdj", "SKDJ(9,3)"),
         BIAS("bias", "BIAS-QL"),
         BOLL("boll", "BOLL(20,2)"),
-        TREND("trend", "经典多头排列")   // 2026-11-20：上升趋势共振信号（与 PC _trend_gate 同口径）
+        TREND("trend", "经典多头排列"),  // 2026-11-20：上升趋势共振信号（与 PC _trend_gate 同口径）
+        KDJ("kdj", "KDJ(9,3,3)")        // 2026-11-20：用户要求加详情页（分时做T灵敏指标，文档 SKDJ日线/KDJ分时分工）
     }
 
     data class TechBar(
@@ -92,7 +93,7 @@ object TechSignalEngine {
         val low = DoubleArray(n) { bars[it].low }
         val vol = DoubleArray(n) { bars[it].volume }
 
-        val evals = ArrayList<Eval>(8)
+        val evals = ArrayList<Eval>(9)
         val plots = LinkedHashMap<Sig, Plot>()
 
         // ── 1. MACD(6,13,9) ──
@@ -329,6 +330,43 @@ object TechSignalEngine {
             val state = if (bull) "经典多头排列（MA5>10>20>60·MA20上行）" else "非多头排列"
             evals += Eval(Sig.TREND, Sig.TREND in enabled, bull,
                 if (bull && Sig.TREND in enabled) SCORE_PER_SIGNAL else 0, state)
+        }
+
+        // ── 9. KDJ(9,3,3)（2026-11-20 用户要求；分时做T灵敏指标，放 SKDJ 附近）──
+        // 与 SKDJ 同族摆动，但 KDJ 无二次平滑、拐点更早（文档：SKDJ日线/KDJ分时分工）。
+        run {
+            val rsv = DoubleArray(n) { Double.NaN }
+            for (t in 8 until n) {
+                var hh = Double.MIN_VALUE; var ll = Double.MAX_VALUE
+                for (j in t - 8..t) { if (high[j] > hh) hh = high[j]; if (low[j] < ll) ll = low[j] }
+                rsv[t] = if (hh > ll) (close[t] - ll) / (hh - ll) * 100 else 50.0
+            }
+            val k = DoubleArray(n) { Double.NaN }
+            val d = DoubleArray(n) { Double.NaN }
+            val j = DoubleArray(n) { Double.NaN }
+            var pk = 50.0; var pd = 50.0
+            for (t in 0 until n) {
+                if (!rsv[t].isNaN()) {
+                    pk = (2 * pk + rsv[t]) / 3
+                    pd = (2 * pd + pk) / 3
+                    k[t] = pk; d[t] = pd; j[t] = 3 * pk - 2 * pd
+                }
+            }
+            val buys = ArrayList<Int>(); val sells = ArrayList<Int>()
+            for (t in 1 until n) {
+                if (j[t].isNaN() || j[t - 1].isNaN()) continue
+                if (j[t - 1] <= 0 && j[t] > 0) buys.add(t)     // J 上穿 0 = 灵敏拐点（早于 SKDJ 金叉）
+                if (j[t - 1] >= 100 && j[t] < 100) sells.add(t)
+            }
+            val bull = (!j[n - 1].isNaN() && j[n - 1] > j[n - 2]) && recentConfirmed(buys, n)
+            plots[Sig.KDJ] = Plot(
+                lines = listOf("K" to k, "D" to d, "J" to j),
+                refs = listOf(100.0 to "100", 0.0 to "0"),
+                buys = buys, sells = sells
+            )
+            evals += Eval(Sig.KDJ, Sig.KDJ in enabled, bull,
+                if (bull && Sig.KDJ in enabled) SCORE_PER_SIGNAL else 0,
+                if (bull) "J值上拐(灵敏)" else "J值未拐头")
         }
 
         val enabledEvals = evals.filter { it.enabled }
