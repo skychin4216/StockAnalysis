@@ -1338,7 +1338,10 @@ class StockDetailFragment : Fragment() {
                         })
                     }
                 } else {
-                    TechChartKit.renderSignalCharts(requireContext(), bars, outcome, benchLine, stockCode)
+                    // 2026-11-20：共振卡统计扩到近500根(≈2年)——单独算，不影响圈圈/埋伏的80根口径
+                    val longBars = com.chin.stockanalysis.strategy.trade.ui.TechChartKit
+                        .barsOf(allKlineSnaps.takeLast(500))
+                    TechChartKit.renderSignalCharts(requireContext(), bars, outcome, benchLine, stockCode, longBars)
                 }
                 paneWrap(title, inner)
             }

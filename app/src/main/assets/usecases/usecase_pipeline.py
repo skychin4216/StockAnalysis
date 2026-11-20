@@ -994,7 +994,12 @@ def _sector_boost(ctx, node, inputs):
 #   作用对象：sector_boost 输出的 n_boost（=(cid, score) 列表），加分后重排，
 #   并同步覆写 n_merge，保证下游 strict_selection 拿到含反转加分的列表。
 # ──────────────────────────────────────────────────────────────────────────
-REVERSAL_BONUS = 15
+# 2026-11-20：env 化供 A/B 回测（不改历史默认：连跌/急跌加分仍 15）
+REVERSAL_BONUS = float(os.environ.get("REVERSAL_BONUS", "15"))
+# ⚠ 形态detect分支单独默认关：回测(_phase_chain_bt 16锚点)形态加分 ON(15/5) 均差于 OFF
+# (fwd10 -2.48 vs -1.69)，候选重合率0%——形态票单独有效(T+10+1.88%)但塞进DAG排序会挤掉更好的票。
+# 想重新评估设 REVERSAL_PATTERN=on 再跑 A/B；原有连跌/急跌逻辑不受此开关影响。
+REVERSAL_PATTERN_ON = os.environ.get("REVERSAL_PATTERN", "off").lower() in ("1", "on", "true")
 
 
 @register("reversal_pick")
@@ -1059,7 +1064,7 @@ def _reversal_score(snaps):
     # 回测(_reversal_signal_bt, 400只/7.9万采样)：纯形态 T+10 +1.879%/胜51.1%/PF1.47，
     # 且**加趋势闸反而毁掉信号**(T+10 +0.375%)——形态是超跌左侧信号，不叠右侧趋势确认。
     # 形态分越高未必越好(高分组T+10 -0.158%)，故只做加分不硬闸、不按分数加权。
-    if len(snaps) >= 250:
+    if len(snaps) >= 250 and REVERSAL_PATTERN_ON:
         try:
             import _reversal_patterns as _RP
             _rp = _RP.detect(snaps[-250:])

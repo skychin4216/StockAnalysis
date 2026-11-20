@@ -1309,3 +1309,14 @@ RSI6>80否决与baseline完全一致(买点天然不在超买区)。按「有提
 A/B结论：共振≥4无提升(均+0.994%→+0.961%)；一刀切排除下跌误杀跌透反弹(均+0.982%→+0.894%)；
 trend_gate通过最优(盈亏比1.84)但样本砍58%。按「有提升才改」未动选股口径。
 用法 python -u smalltools/_wave_allow_ab.py / _resonance_trend_filter_ab.py。
+
+### _trend_pattern_signal_bt.py  匹配趋势图作为共振信号有效性回测（2026-11-20）
+复刻 APK TrendPatternEngine.match（三白兵/看涨吞没/锤子线/上升趋势）逐日扫描。400只/7.9万采样：
+纯形态T+10 +0.967%/稳健+0.532%；形态+共振双确认稳健+0.566% 不如现有共振基线+0.577%；
+空头状态（下跌图）买入T+10仍+0.790%——不能当卖点。结论：不加入共振（与TREND信号重复，无增益）。
+用法 python -u smalltools/_trend_pattern_signal_bt.py；输出 data/_stats/trend_pattern_signal_bt.json。
+
+### 形态接选股链A/B结论（2026-11-20）
+_phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69%，bonus=5也无改善，候选重合率0%。
+形态票单独有效但塞进DAG排序会挤掉更好的票。usecase_pipeline 形态分支加 REVERSAL_PATTERN 开关默认off
+（原连跌/急跌加分15不变）。A/B: REVERSAL_BONUS=0/15 关全部；REVERSAL_PATTERN=on 单开形态。

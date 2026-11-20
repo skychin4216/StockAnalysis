@@ -68,7 +68,9 @@ object TechChartKit {
     /** 主入口：返回 K线 + 7 信号副图的竖直 LinearLayout（不含返回/标题卡）。 */
     fun renderSignalCharts(
         ctx: Context, bars: List<TechBar>, outcome: Outcome, benchLine: String = "",
-        code: String = ""
+        code: String = "",
+        /** 2026-11-20：共振卡专用长窗口(1~2年)bars；圈圈/副图仍用 80 根 bars 保持与埋伏同源 */
+        longBars: List<TechBar>? = null
     ): View {
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -107,7 +109,18 @@ object TechChartKit {
             })
         })
         // 10（2026-11-13 用户需求）：多指标共振卡 —— 哪些信号同时/相邻给买卖点，便于互相验证
-        box.addView(buildResonanceCard(ctx, bars, outcome, benchLine, code))
+        // 2026-11-20：共振卡用长窗口(≤500根≈2年)单独算 outcome 做统计，圈圈/副图仍用原 bars(80根)与埋伏同源。
+        if (longBars != null && longBars.size > bars.size) {
+            val longOutcome = com.chin.stockanalysis.strategy.techsignal.TechSignalEngine
+                .evaluate(longBars, com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Sig.values().toSet(), null)
+            if (longOutcome != null) {
+                box.addView(buildResonanceCard(ctx, longBars, longOutcome, benchLine, code))
+            } else {
+                box.addView(buildResonanceCard(ctx, bars, outcome, benchLine, code))
+            }
+        } else {
+            box.addView(buildResonanceCard(ctx, bars, outcome, benchLine, code))
+        }
         for (sig in Sig.values()) {
             val plot = outcome.plots[sig] ?: continue
             val ev = outcome.eval(sig) ?: continue
