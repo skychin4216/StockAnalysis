@@ -108,10 +108,17 @@ def init(ContextInfo):
         print('[StockAnalysis] ❌ 桥接目录不存在，策略不会工作：', ContextInfo.bridge_dir,
               '→ 请确认 PC 仓库存在 data/_qmt_bridge，或设环境变量 STOCKANALYSIS_ROOT=仓库根路径')
         return
-    ContextInfo.run_time('resonance_poll', '{}nSecond'.format(max(1, CHECK_INTERVAL_SEC)),
-                         time.strftime('%Y-%m-%d %H:%M:%S'))
+    # 2026-11-20 修：run_time 官方签名含第4参市场代码('SH')，旧版3参在部分QMT版本注册失败。
+    # 起始时间用过去时间，确保立即生效。
+    try:
+        ContextInfo.run_time('resonance_poll', '{}nSecond'.format(max(1, CHECK_INTERVAL_SEC)),
+                             '2020-01-01 00:00:00', 'SH')
+    except Exception:
+        # 兼容只接受3参的旧版QMT
+        ContextInfo.run_time('resonance_poll', '{}nSecond'.format(max(1, CHECK_INTERVAL_SEC)),
+                             '2020-01-01 00:00:00')
     print('[StockAnalysis] init ok, bridge=', ContextInfo.bridge_dir,
-          'account=', ACCOUNT_ID or '(未设置)')
+          'account=', ACCOUNT_ID or '(未设置)', 'timer=OK')
 
 
 def _mark_consumed(ContextInfo, path, doc, keys):
@@ -259,5 +266,13 @@ def order_callback(ContextInfo, orderInfo):
 
 
 def handlebar(ContextInfo):
-    """策略骨架要求实现；本策略只用定时器，handlebar 留空。"""
-    pass
+    """兜底驱动：run_time 定时器在部分环境未注册时，handlebar 也调一次轮询。
+
+    2026-11-20：用户实测编辑器「模拟模式」日志只有 [quote]start simulation mode、
+    fills.json 不生成——run_time 在该模式不触发。handlebar 在实盘/模拟运行下会触发，
+    作为兜底保证至少能轮询（processed 去重，与 run_time 重复调用安全）。
+    """
+    try:
+        resonance_poll(ContextInfo)
+    except Exception:
+        pass
