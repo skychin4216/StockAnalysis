@@ -24,9 +24,13 @@ import _phase4_indicators as PI
 
 # 两套独立参数
 WAVE_PARAMS = {'disc_min': 3.0, 'res_min': 2, 'entry': 'weak',
-               'first_atr': 3.0, 'trail_atr': 2.0, 'stop_atr': 2.0, 'hold_max': 25}
+               'first_atr': 3.0, 'trail_atr': 2.0, 'stop_atr': 2.0, 'hold_max': 25,
+               # 2026-11-22 §80：板块深跌闸门（板块20日涨幅<-4.7%时期望+5.00% vs 基线+3.95%）
+               'sector_gate': -4.7, 'use_sector_gate': True}
 PULLBACK_PARAMS = {'max_pull': 8.0, 'vol_cap': 1.0, 'chg_cap': 3.0,
-                   'first_atr': 3.0, 'trail_atr': 2.0, 'stop_atr': 2.0, 'hold_max': 25}
+                   'first_atr': 3.0, 'trail_atr': 2.0, 'stop_atr': 2.0, 'hold_max': 25,
+                   # 2026-11-22 §80：PDF大盘闸门（保留+1.32% vs 砍掉+0.90%），仅中长线用
+                   'use_index_gate': True}
 
 
 def _arrays(snaps):
@@ -151,3 +155,61 @@ if __name__ == '__main__':
     print('PULLBACK 候选', len(r['pullback']))
     for x in r['pullback'][:5]:
         print('  %s pull=%.1f%% vr=%.2f' % (x['code'], x['pull'], x['vr']))
+
+# ── 闸门实现（2026-11-22 §80）────────────────────────────
+_BOARD_RET_CACHE = {}
+_IDX_STATE_CACHE = {}
+
+
+def sector_d20(store, board, date):
+    """板块20日累计涨幅（缓存）。"""
+    key = (id(store), board)
+    if key not in _BOARD_RET_CACHE:
+        try:
+            from _sector_rotation_gate_bt import board_ret_series
+            _BOARD_RET_CACHE.clear()
+            _BOARD_RET_CACHE[key] = board_ret_series(store).get(board) or {}
+        except Exception:
+            _BOARD_RET_CACHE[key] = {}
+    d = _BOARD_RET_CACHE[key].get(date) or {}
+    return d.get('d20')
+
+
+def index_no_new_low3(store, date):
+    """上证三天不新低（PDF闸门，仅pullback用）。"""
+    if 'st' not in _IDX_STATE_CACHE:
+        try:
+            from _wave_regime_gate_bt import index_states
+            _IDX_STATE_CACHE['st'] = index_states(store)
+        except Exception:
+            _IDX_STATE_CACHE['st'] = {}
+    g = _IDX_STATE_CACHE['st'].get(date) or {}
+    return bool(g.get('no_new_low3'))
+
+
+def wave_passes_gate(store, code, snaps, params=None):
+    """wave闸门：板块20日跌幅够深才买（热门板块的低位票会继续跌）。"""
+    p = dict(WAVE_PARAMS, **(params or {}))
+    if not p.get('use_sector_gate'):
+        return True, 'no_gate'
+    try:
+        import _wave_group_profile as GP
+        board = GP.sector_of(code)
+    except Exception:
+        return True, 'no_board'
+    if not board:
+        return True, 'no_board'
+    d20 = sector_d20(store, board, snaps[-1]['date'])
+    if d20 is None:
+        return True, 'no_data'
+    ok = d20 < p['sector_gate']
+    return ok, 'sector%s %.1f%%' % ('跌' if ok else '不够深', d20)
+
+
+def pullback_passes_gate(store, code, snaps, params=None):
+    """pullback闸门：大盘三天不新低（PDF，仅中长线有效）。"""
+    p = dict(PULLBACK_PARAMS, **(params or {}))
+    if not p.get('use_index_gate'):
+        return True, 'no_gate'
+    ok = index_no_new_low3(store, snaps[-1]['date'])
+    return ok, ('大盘三天不新低' if ok else '大盘仍创新低')
