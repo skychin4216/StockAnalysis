@@ -365,6 +365,16 @@ def _export_extended(ContextInfo):
     try:
         _gsl=globals().get('get_sector_list')
         secs=_gsl() if _gsl else None
+        if secs is None:
+            # 2026-11-23：QMT部分版本全局命名空间无 get_sector_list，
+            # 回退读本地板块映射（data/params/wave_profiles/index.json 的 sector 键）
+            try:
+                _idx_p=os.path.join(os.path.dirname(_bridge_dir()),'params','wave_profiles','index.json')
+                _idx=json.load(open(_idx_p,encoding='utf-8'))
+                secs=list((_idx.get('sector') or {}).keys())
+                out["sectors_src"]="local"
+            except Exception:
+                secs=None
         if secs is not None:
             out["sectors"]=list(secs)[:200] if hasattr(secs,"__iter__") else str(secs)[:500]
     except Exception:
