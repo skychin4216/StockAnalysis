@@ -1,0 +1,40 @@
+{
+  "global": {
+    "wave_disc_pct": 4.5,
+    "wave_take_profit_pct": 0.8,
+    "wave_stop_pct": 10.0,
+    "wave_hold_max": 10,
+    "wave_res_min": 2
+  },
+  "style": {
+    "VOLATILE": {
+      "file": "style/VOLATILE.json",
+      "name": "走势-VOLATILE",
+      "n": 154,
+      "win": 93.0,
+      "updated": "2026-11-22"
+    },
+    "MID_VOL": {
+      "file": "style/MID_VOL.json",
+      "name": "走势-MID_VOL",
+      "n": 81,
+      "win": 95.2,
+      "updated": "2026-11-22"
+    },
+    "LOW_VOL": {
+      "file": "style/LOW_VOL.json",
+      "name": "走势-LOW_VOL",
+      "n": 46,
+      "win": 93.7,
+      "updated": "2026-11-22"
+    },
+    "WEAVE": {
+      "file": "style/WEAVE.json",
+      "name": "走势-WEAVE",
+      "n": 19,
+      "win": 91.1,
+      "updated": "2026-11-22"
+    }
+  },
+  "sector": {}
+}

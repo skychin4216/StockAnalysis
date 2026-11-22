@@ -232,7 +232,17 @@ def candidates(store, max_items=5, min_strong=None):
                 # 2026-11-22 网格回测(data/_stats/wave_grid_opt.json, 300只n=13720)：
                 # 3.0%低吸折扣+1.5%止盈 胜率88.1%，优于原1.5%折扣。
 
-                _wave_disc = float(cfg().get("wave_disc_pct", 3.0))
+                # 2026-11-22 §71.4：按票的走势/板块分组取参数（VOLATILE 6%/MID 5%/LOW 4%/WEAVE 2.5%）
+                _wave_disc = None
+                try:
+                    import _wave_group_profile as _WGP
+                    _gp = _WGP.profile_for(code, snaps)
+                    _wave_disc = float(_gp['params'].get('wave_disc_pct'))
+                    wave_mode_src = _gp['source']
+                except Exception:  # noqa: BLE001
+                    pass
+                if _wave_disc is None:
+                    _wave_disc = float(cfg().get("wave_disc_pct", 6.0))
                 if cur > 0 and order["price"] <= cur * (1 - _wave_disc / 100.0):
                     wave_mode = True   # 波段例外：深折价低吸可做
                 else:

@@ -1,0 +1,16 @@
+{
+  "name": "走势-MID_VOL",
+  "style": "MID_VOL",
+  "n": 81,
+  "win": 95.2,
+  "avg": 6.34,
+  "signals": 1425,
+  "params": {
+    "wave_disc_pct": 5.0,
+    "wave_take_profit_pct": 0.6,
+    "wave_stop_pct": 10,
+    "wave_hold_max": 15,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

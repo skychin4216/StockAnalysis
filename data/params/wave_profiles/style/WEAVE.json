@@ -1,0 +1,16 @@
+{
+  "name": "走势-WEAVE",
+  "style": "WEAVE",
+  "n": 19,
+  "win": 91.1,
+  "avg": 9.16,
+  "signals": 1145,
+  "params": {
+    "wave_disc_pct": 2.5,
+    "wave_take_profit_pct": 0.6,
+    "wave_stop_pct": 10,
+    "wave_hold_max": 15,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

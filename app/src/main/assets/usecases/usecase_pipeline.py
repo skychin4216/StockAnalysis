@@ -982,6 +982,44 @@ def _sector_boost(ctx, node, inputs):
                 if kw in nm:
                     bonus = max(bonus, b)
         out.append((cid, sc + bonus))
+    # 2026-11-22 短线wave化：历史wave强票+未退潮 → 加分（WAVE_BOOST=1 或 holdingPeriod=SHORT 时生效）
+    try:
+        import os as _os
+        _en = str(_os.environ.get("WAVE_BOOST", "")).lower() in ("1","true","on","yes")
+        _hp = str((getattr(getattr(ctx,"node",None),"config",{}) or {}).get("holdingPeriod") or "").upper()
+        if _en or _hp == "SHORT":
+            import json as _j, _wave_decay as _WD
+            _wp = _os.path.join(HERE, "..", "..", "..", "..", "data", "_stats", "wave_history_stats.json")
+            _sc = {}
+            try:
+                for _r in (_j.load(open(_wp, encoding="utf-8")).get("top") or []):
+                    _c = str(_r.get("code") or "")
+                    _sc[_c[2:] if _c[:2].isalpha() else _c] = float(_r.get("score") or 0)
+            except Exception:  # noqa: BLE001
+                pass
+            if _sc:
+                _m = {}
+                try:
+                    from _kline_store import load_store as _LS
+                    _m = _LS()
+                except Exception:  # noqa: BLE001
+                    pass
+                _new = []
+                for _cid, _s in out:
+                    _bare = str(_cid)[-6:]
+                    _w = _sc.get(_bare) or _sc.get(str(_cid)) or 0
+                    _add = (8 if _w >= 75 else 5.4) if _w >= 70 else 0
+                    if _add and _m:
+                        try:
+                            _sn = (_m.get(_cid) or {}).get("snaps") or []
+                            if _sn and _WD.detect(_sn).get("state") in ("DECAY", "STABLE"):
+                                _add = 0
+                        except Exception:  # noqa: BLE001
+                            pass
+                    _new.append((_cid, _s + _add))
+                out = sorted(_new, key=lambda x: -x[1])
+    except Exception:  # noqa: BLE001
+        pass
     out.sort(key=lambda x: -x[1])
     ctx.stage("n_boost", out)
     return out
@@ -10621,4 +10659,74 @@ def _register_distribution_risk():
 
 
 DISTRIBUTION_RISK_REGISTERED = _register_distribution_risk()
+
+
+def _register_wave_boost():
+    """2026-11-22 短线wave化：历史wave强票+未退潮 → 加分，让短线优先选wave票。
+    数据源 data/_stats/wave_history_stats.json + _wave_decay 退潮过滤。
+    config: sourceNode(默认n_boost), bonus(默认8), cut(退潮判定阈值)。
+    """
+    try:
+        @register("wave_boost")
+        def _wave_boost_node(ctx, node, inputs):
+            cfg = node.config or {}
+            src = cfg.get("sourceNode") or ""
+            bonus = float(cfg.get("bonus") or 8)
+            pool = ctx.get(src) if src else (inputs.get("n_merge") if isinstance(inputs, dict) else None)
+            if not pool:
+                pool = ctx.get("n_boost") or ctx.get("n_strict") or ctx.get("n_merge") or []
+            try:
+                items = list(pool or [])
+            except Exception:  # noqa: BLE001
+                items = []
+            import json as _j, os as _os
+            _root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))))
+            _wp = _os.path.join(_root, 'data', '_stats', 'wave_history_stats.json')
+            scores = {}
+            try:
+                _d = _j.load(open(_wp, encoding='utf-8'))
+                for r in (_d.get('top') or []):
+                    c = str(r.get('code') or '')
+                    bare = c[2:] if c[:2].isalpha() else c
+                    scores[bare] = float(r.get('score') or 0)
+            except Exception:  # noqa: BLE001
+                pass
+            from _kline_store import load_store
+            store = {}
+            try: store = load_store()
+            except Exception:  # noqa: BLE001
+                pass
+            out = []
+            for it in items:
+                code = it[0] if isinstance(it, (list, tuple)) else (it.get('code') if isinstance(it, dict) else None)
+                if not code: continue
+                bare = str(code)[-6:]
+                ws = scores.get(bare) or scores.get(str(code)) or 0
+                if ws < 70:
+                    out.append(it); continue
+                # 退潮检测
+                snaps = (store.get(code) or {}).get('snaps') or []
+                decayed = False
+                try:
+                    import _wave_decay as _WD
+                    if snaps:
+                        ds = _WD.detect(snaps)
+                        decayed = ds.get('state') in ('DECAY', 'STABLE')
+                except Exception:  # noqa: BLE001
+                    pass
+                if decayed:
+                    out.append(it); continue
+                add_sc = bonus if ws >= 75 else bonus * 0.6
+                if isinstance(it, dict):
+                    it['wave_score'] = ws
+                    it['score'] = float(it.get('score') or 0) + add_sc
+                out.append(it)
+            ctx.stage(node.id, out)
+            return out
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+WAVE_BOOST_REGISTERED = _register_wave_boost()
 
