@@ -363,9 +363,11 @@ def take_profit_candidates(store, target_pct=None):
         # ATR自适应出场
         try:
             import _wave_atr_exit as _WAE
-            half = bool(p.get("wave_half_sold"))
+            sold = float(p.get("wave_sold_ratio") or 0)
             peak = float(p.get("wave_peak") or 0)
-            r = _WAE.exit_signal(snaps[-60:], cost, half_sold=half, peak_price=peak,
+            # 2026-11-23：动态仓位（强度决定卖1/5~4/5，弱势清仓）
+            r = _WAE.exit_signal(snaps[-60:], cost, half_sold=sold > 0, peak_price=peak,
+                                 sold_ratio=sold,
                                  first_k=float(cfg().get("wave_first_atr", 3.0)),
                                  trail_k=float(cfg().get("wave_trail_atr", 2.0)),
                                  sl_k=float(cfg().get("wave_stop_atr", 2.0)),
@@ -373,23 +375,25 @@ def take_profit_candidates(store, target_pct=None):
             act = r.get("action")
         except Exception:  # noqa: BLE001
             act = "HOLD"; r = {"reason": "ATR出场异常"}
-        if act in ("SELL_ALL", "SELL_HALF"):
+        if act in ("SELL_ALL", "SELL_PARTIAL", "SELL_HALF"):
+            _ratio = float(r.get("ratio") or (1.0 if act == "SELL_ALL" else 0.5))
             out.append({"code": code, "name": p.get("name", ""),
-                        "reason": r.get("reason", ""), "partial": act == "SELL_HALF",
+                        "reason": r.get("reason", ""),
+                        "partial": act != "SELL_ALL", "sell_ratio": round(_ratio, 2),
+                        "strength": r.get("strength"),
                         "cost": cost, "cur": cur, "date": snaps[-1]["date"]})
-            # 2026-11-23 修bug：卖半仓后必须写回状态，否则下次又卖一半→卖光
-            if act == "SELL_HALF":
-                try:
+            # 2026-11-23：累计已卖比例写回，避免重复卖；全卖则标记待清
+            try:
+                if act == "SELL_ALL":
                     _update_hold_state(HOLDINGS, code,
-                                       {"wave_half_sold": True,
+                                       {"wave_sold_ratio": 1.0, "wave_pending_exit": True,
                                         "wave_peak": max(peak, cur)})
-                except Exception:  # noqa: BLE001
-                    pass
-            elif act == "SELL_ALL":
-                try:
-                    _update_hold_state(HOLDINGS, code, {"wave_pending_exit": True})
-                except Exception:  # noqa: BLE001
-                    pass
+                else:
+                    _update_hold_state(HOLDINGS, code,
+                                       {"wave_sold_ratio": round(min(1.0, sold + _ratio), 2),
+                                        "wave_peak": max(peak, cur)})
+            except Exception:  # noqa: BLE001
+                pass
         elif tgt > 0 and (cur / cost - 1) * 100 >= tgt:
             out.append({"code": code, "name": p.get("name", ""),
                         "reason": "止盈+%.1f%%" % ((cur / cost - 1) * 100),

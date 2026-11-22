@@ -313,17 +313,24 @@ def process_cancels(ContextInfo):
 
 
 def _export_positions(ContextInfo):
-    """2026-11-23：导出真实持仓（实盘卖出前必须核对，避免qty不符失败）。
+    """2026-11-23 修：get_trade_detail_data 是 QMT **全局函数**，不是 ContextInfo 的方法。
 
-    QMT API: get_trade_detail_data(account, 'stock', 'position')
-    返回持仓列表，写 positions_export.json 供 PC 侧核对卖出数量。
+    正确签名：get_trade_detail_data(accountid, accounttype, datatype)
+      accounttype: 'stock'/'credit'/'future'
+      datatype:    'position'/'order'/'deal'/'account'
+    若版本不支持或权限不足，静默跳过（不影响主链路）。
     """
     now=time.time()
     if getattr(ContextInfo,"_last_pos",0) and now-ContextInfo._last_pos<60: return
     ContextInfo._last_pos=now
     rows=[]
     try:
-        data=ContextInfo.get_trade_detail_data(ACCOUNT_ID, 'stock', 'position')
+        # 全局函数（QMT 内置 Python 的全局命名空间）
+        _fn=globals().get('get_trade_detail_data')
+        if _fn is None:
+            _log('POSITIONS_SKIP', reason='no get_trade_detail_data in globals')
+            return
+        data=_fn(ACCOUNT_ID, 'stock', 'position')
         for d in (data or []):
             try:
                 code=getattr(d,'m_strInstrumentID','') or ''
@@ -337,18 +344,15 @@ def _export_positions(ContextInfo):
                                  'avg':round(float(cost),3)})
             except Exception:
                 pass
-    except Exception as e:
-        _log('POSITIONS_ERR', err=str(e)[:80])
-    if rows or True:
         p=os.path.join(_bridge_dir(),"positions_export.json")
         tmp=p+".tmp"
-        try:
-            with open(tmp,"w",encoding="utf-8") as f:
-                json.dump({'ts':now,'positions':rows},f,ensure_ascii=False)
-            os.replace(tmp,p)
-            _log('POSITIONS_EXPORT', n=len(rows))
-        except Exception:
-            pass
+        with open(tmp,"w",encoding="utf-8") as f:
+            json.dump({'ts':now,'positions':rows},f,ensure_ascii=False)
+        os.replace(tmp,p)
+        _log('POSITIONS_EXPORT', n=len(rows))
+    except Exception as e:
+        # 2026-11-23：任何异常都不影响主链路（下单/行情导出）
+        _log('POSITIONS_SKIP', err=str(e)[:80])
 
 
 def _export_extended(ContextInfo):
@@ -359,7 +363,8 @@ def _export_extended(ContextInfo):
     out={}
     # ① 板块列表（get_sector_list，文档§）
     try:
-        secs=ContextInfo.get_sector_list()
+        _gsl=globals().get('get_sector_list')
+        secs=_gsl() if _gsl else None
         if secs is not None:
             out["sectors"]=list(secs)[:200] if hasattr(secs,"__iter__") else str(secs)[:500]
     except Exception:
