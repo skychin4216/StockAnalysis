@@ -59,3 +59,28 @@ def make_env() -> dict:
     env["PYTHONIOENCODING"] = "utf-8"
     env.setdefault("PYTHONUTF8", "1")
     return env
+
+# ── 子进程隐藏控制台窗口（exe --noconsole 后子进程 python.exe 仍会弹黑窗）──
+def popen_kwargs() -> dict:
+    """subprocess.Popen(...) 展开此字典即可隐藏 Windows 控制台窗口。"""
+    if os.name == "nt":
+        import subprocess
+        return {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)}
+    return {}
+
+
+def hide_qprocess_window(proc):
+    """给 QProcess 安装 Windows 启动参数修饰器，禁止子进程弹黑窗。"""
+    if os.name != "nt":
+        return proc
+    try:
+        def _modifier(proc_args):
+            si = proc_args.startupInfo()
+            si.dwFlags |= 0x00000001   # STARTF_USESHOWWINDOW
+            si.wShowWindow = 0         # SW_HIDE
+            proc_args.setStartupInfo(si)
+        proc.setCreateProcessArgumentsModifier(_modifier)
+    except Exception:  # noqa: BLE001
+        pass
+    return proc
+

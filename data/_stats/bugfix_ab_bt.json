@@ -1,0 +1,82 @@
+{
+  "note": "在干净kline_store人工注入11-13串码脏点(×300),对比消毒前后; 脏点只在手机端真实出现,PC原始库干净",
+  "stocks_tested": 199,
+  "buy_recovered_stocks": 57,
+  "buy_recovered_pct": 28.6,
+  "atr_ratio_median": 922.9,
+  "atr_ratio_max": 2747.6,
+  "examples": [
+    {
+      "code": "sh688425",
+      "dirty_buys": 1,
+      "clean_buys": 2,
+      "atr_dirty": 168.78,
+      "atr_clean": 0.06,
+      "atr_ratio": 2747.6,
+      "buy_recovered": true
+    },
+    {
+      "code": "sz300999",
+      "dirty_buys": 1,
+      "clean_buys": 2,
+      "atr_dirty": 1086.5,
+      "atr_clean": 0.49,
+      "atr_ratio": 2223.82,
+      "buy_recovered": true
+    },
+    {
+      "code": "sz300146",
+      "dirty_buys": 1,
+      "clean_buys": 2,
+      "atr_dirty": 431.19,
+      "atr_clean": 0.2,
+      "atr_ratio": 2133.08,
+      "buy_recovered": true
+    },
+    {
+      "code": "sz300140",
+      "dirty_buys": 2,
+      "clean_buys": 3,
+      "atr_dirty": 222.44,
+      "atr_clean": 0.11,
+      "atr_ratio": 2104.12,
+      "buy_recovered": true
+    },
+    {
+      "code": "sz301175",
+      "dirty_buys": 1,
+      "clean_buys": 2,
+      "atr_dirty": 241.03,
+      "atr_clean": 0.12,
+      "atr_ratio": 2045.09,
+      "buy_recovered": true
+    },
+    {
+      "code": "sz300888",
+      "dirty_buys": 1,
+      "clean_buys": 2,
+      "atr_dirty": 1261.11,
+      "atr_clean": 0.62,
+      "atr_ratio": 2029.38,
+      "buy_recovered": true
+    },
+    {
+      "code": "sz300181",
+      "dirty_buys": 1,
+      "clean_buys": 3,
+      "atr_dirty": 520.51,
+      "atr_clean": 0.26,
+      "atr_ratio": 1985.59,
+      "buy_recovered": true
+    },
+    {
+      "code": "sz300144",
+      "dirty_buys": 1,
+      "clean_buys": 2,
+      "atr_dirty": 226.93,
+      "atr_clean": 0.11,
+      "atr_ratio": 1973.29,
+      "buy_recovered": true
+    }
+  ]
+}

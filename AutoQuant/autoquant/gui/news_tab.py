@@ -8,7 +8,7 @@ exe 只负责展示；点「重新采集」时 QProcess 调 smalltools 采集一
 import json
 import os
 
-from PyQt5.QtCore import QProcess, Qt
+from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt
 from PyQt5.QtGui import QFont
 from PyQt5.QtWidgets import (QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
                              QPushButton, QTabWidget, QVBoxLayout, QWidget)
@@ -117,7 +117,10 @@ class NewsTab(QWidget):
         self.proc = QProcess(self)
         self.proc.setWorkingDirectory(st)
         self.proc.setProcessChannelMode(QProcess.MergedChannels)
-        self.proc.setEnvironment([("%s=%s" % (k, v))
-                                  for k, v in py_runner.make_env().items()])
+        py_runner.hide_qprocess_window(self.proc)
+        _penv = QProcessEnvironment.systemEnvironment()
+        for k, v in py_runner.make_env().items():
+            _penv.insert(k, v)
+        self.proc.setProcessEnvironment(_penv)
         self.proc.finished.connect(lambda c, s: self.reload())
         self.proc.start(py, ["-c", code])

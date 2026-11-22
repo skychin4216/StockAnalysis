@@ -291,6 +291,15 @@
       <Param name="weavePenalty" value="5.0" />
       <Param name="weavePeriods" value="short,mid" />
     </Node>
+    <!-- 2026-11-20 拉高出货风险识别（report旁路，只标记不改选票；模式/阈值来自 usecase_pipeline） -->
+    <Node id="n_disrisk" name="拉高出货风险识别" module="distribution_risk">
+      <config>
+        <param name="sourceNode" value="n_crosstab" />
+        <param name="mode" value="report" />
+        <param name="highCut" value="5.0" />
+        <param name="midCut" value="2.5" />
+      </config>
+    </Node>
 </NodeList>
 
   <!-- ══════════ Links ══════════ -->
@@ -553,6 +562,12 @@
       <SourceNodeId>n_merge_pos</SourceNodeId>
       <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_crosstab</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_crosstab</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_disrisk</TargetNodeId>
       <TargetPortId>0</TargetPortId>
     </Link>
   </Links>

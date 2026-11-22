@@ -1,0 +1,66 @@
+{
+  "note": "参考文档同族去重(WR/RSI/SKDJ取max)+RSI6>80否决; MA30档; 2024起; T+1开盘买/卖共振或10日到期; winsorize5/95",
+  "baseline_note": "baseline=现状raw计数阈值3; dedupe使信号数系统性下降,故同时测阈值2",
+  "variants": [
+    {
+      "mode": "baseline_thr3",
+      "threshold": 3,
+      "dedupe": false,
+      "rsi80_veto": false,
+      "n": 13280,
+      "win_rate": 43.1,
+      "avg_ret": 1.023,
+      "median_ret": -0.732,
+      "pl_ratio": 1.85,
+      "avg_ret_clipped": 0.604
+    },
+    {
+      "mode": "dedupe_thr2",
+      "threshold": 2,
+      "dedupe": true,
+      "rsi80_veto": false,
+      "n": 17727,
+      "win_rate": 43.92,
+      "avg_ret": 0.904,
+      "median_ret": -0.682,
+      "pl_ratio": 1.71,
+      "avg_ret_clipped": 0.521
+    },
+    {
+      "mode": "dedupe_thr3",
+      "threshold": 3,
+      "dedupe": true,
+      "rsi80_veto": false,
+      "n": 11661,
+      "win_rate": 43.13,
+      "avg_ret": 0.981,
+      "median_ret": -0.712,
+      "pl_ratio": 1.82,
+      "avg_ret_clipped": 0.564
+    },
+    {
+      "mode": "rsi80_veto",
+      "threshold": 3,
+      "dedupe": false,
+      "rsi80_veto": true,
+      "n": 12991,
+      "win_rate": 43.04,
+      "avg_ret": 1.007,
+      "median_ret": -0.73,
+      "pl_ratio": 1.84,
+      "avg_ret_clipped": 0.594
+    },
+    {
+      "mode": "dedupe_thr2_rsi80",
+      "threshold": 2,
+      "dedupe": true,
+      "rsi80_veto": true,
+      "n": 17081,
+      "win_rate": 44.04,
+      "avg_ret": 0.932,
+      "median_ret": -0.66,
+      "pl_ratio": 1.72,
+      "avg_ret_clipped": 0.554
+    }
+  ]
+}

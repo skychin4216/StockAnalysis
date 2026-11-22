@@ -1,0 +1,10 @@
+{
+  "enabled": true,
+  "account_id": "910900002205",
+  "qmt_path": "",
+  "strategy_name": "StockAnalysisResonance",
+  "check_interval_sec": 10,
+  "max_order_amount": 30000.0,
+  "allow_main_board_only": true,
+  "note": "只存非敏感信息；密码不落盘，由 QMT 客户端登录态提供"
+}

@@ -871,6 +871,15 @@ object NodeRegistry {
                 maxBars = config["maxBars"]?.toIntOrNull() ?: 260
             )
         }
+        // 2026-11-20 拉高出货风险识别（Python _distribution_risk.py 镜像，供多 usecase 共用）
+        register("distribution_risk") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.DistributionRiskNode(
+                mode = config["mode"] ?: "report",
+                sourceNode = config["sourceNode"] ?: "",
+                highCut = config["highCut"]?.toDoubleOrNull() ?: 5.0,
+                midCut = config["midCut"]?.toDoubleOrNull() ?: 2.5
+            )
+        }
         register("stock_deep_analysis") { _, _ ->
             com.chin.stockanalysis.strategy.topology.nodes.StockDeepAnalysisNode()
         }

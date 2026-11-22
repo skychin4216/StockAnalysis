@@ -245,6 +245,20 @@ def main():
                   % "、".join("%s %s" % (c, n) for c, n, _, _, _ in skipped))
 
     inds = industry_map()
+    # 2026-11-22：同(code,account)去重并合并qty（镜像重复行曾导致159915出现两条，
+    # 熔断清仓重复处理）。不同账户的同一票是合法分仓，保留。
+    merged = {}
+    order = []
+    for c6, name, qty, avg, acct in rows:
+        key = (c6, acct)
+        if key in merged:
+            prev = merged[key]
+            prev[2] += qty
+            prev[3] = max(prev[3], avg)
+        else:
+            merged[key] = [c6, name, qty, avg, acct]
+            order.append(key)
+    rows = [merged[k] for k in order]
     out = []
     for c6, name, qty, avg, acct in rows:
         old = by_code.get(c6) or {}

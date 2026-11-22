@@ -1320,3 +1320,38 @@ trend_gate通过最优(盈亏比1.84)但样本砍58%。按「有提升才改」�
 _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69%，bonus=5也无改善，候选重合率0%。
 形态票单独有效但塞进DAG排序会挤掉更好的票。usecase_pipeline 形态分支加 REVERSAL_PATTERN 开关默认off
 （原连跌/急跌加分15不变）。A/B: REVERSAL_BONUS=0/15 关全部；REVERSAL_PATTERN=on 单开形态。
+- \_wave_priority_bt.py\：wave_allow 特征票主动优先验证（下跌+深折价+共振 vs 普通共振买点，2024起全池）。\--max-codes 500\ → \data/_stats/wave_priority_bt.json\。实测 wave 均+1.66%/胜53.2% vs normal +1.02%/42.7%，支持主动优先找 wave 特征票；结论见 docs/量化统计与算法手册.md §44。
+- \_qmt_probe.py\：QMT 共振策略链路自检（写探针单到 orders.json，看 60s 内是否生成 fills.json）。7.5s 内出 BLOCKED 回执=策略在轮询、链路通；不出=策略未运行。自动备份/恢复 orders.json，探针单必被安全闸门拦、不真下单。
+- `_qmt_snapshot.py`：读 QMT 内置策略导出的 market_snapshot.json（指数实时价），is_fresh/last_of/index_line；外部xtquant连不上时的间接实时通道。
+- `_sort_policy_bt.py`：排序策略A/B/C回测(纯质量/质量+wave/wave优先档)，每日候选选top1对比前向5/10日；结论纯质量分胜，见手册§45。
+- `_limit_up_resonance_bt.py`：超跌+涨停+共振5+次日低吸挂单回测，回答「挂树上」概率；2022起。
+- `_distribution_risk_bt.py`：拉高出货识别判据统计（急拉后上影/放量/高位/RSI分组对比后10日收益），8266事件证明区分度有限→降权非否决；结论见手册§46。
+- `_select_t_combo_bt.py`：共振选股+持仓做T组合回测（每日选1/最多持3/最长10日，T按T-1预测区间双边界触达计）；2022起300只纯持有+0.425% vs 叠加T+1.10%。
+- `_qmt_demo_flow.py`：QMT完整链路演示(选股→挂单→撤单)，开QMT_SIM_BRIDGE不碰TRADE_LIVE；需QMT策略运行。
+- `_july2026_abc_bt.py`：2026年7月暴跌ABC浪闸门回测（科创50-29.7%/创业板-24.5%），A浪-5.52%/B浪20日+8.82%/C浪+4.58%胜73%；发现gate_of全程放行形同虚设，见手册§48。
+- `_crash_circuit.py`：暴跌熔断清仓算法(单日-3%/3日-6%清仓,站上MA5+共振恢复)；R2回撤-20.8%→-2.3%，见手册§49。
+- `_abc_wave.py`：ABC浪ZigZag识别(摆动点构成A/B/C调整浪+买卖点信号)；7月创业板A浪-21.6%/C浪-12%验证，见手册§49。
+- `_crash_circuit_bt.py`：熔断清仓三规则回测(R1现状/R2大阴线/R3严格)，2026年7月暴跌验证。
+- `_crash_auto_exit.py`：PC熔断自动清仓(CRASH_AUTO_EXIT=1才启用,默认关)，备份后写回_holdings.json，已接daemon；见手册§49.3。
+- `_user_timing_combo_bt.py`：综合择时验证；卖出=触上轨后破中轨+OBV空头(10日-0.23%/胜44.6%)。
+- `_qmt_data_source.py`：QMT反转桥接数据源，优先读QMT导出kline_export.json，回退kline_store；见手册§52。
+- `_qmt_pool_export.py`：导出我们的备选池/龙头/持仓到pool_export.json供QMT取K线(66只)；已挂守护每轮；--include-midcap含805中盘。
+- `_huabao_bb.py`：华宝BB=BIAS(6)乖离率拐头信号(用户MA19.56时BB=-3鉴别)，超卖<-6拐头向上最强买点+1.36%/5d，见手册§54。
+- `_huabao_bb_bt.py`：华宝BB(BIAS6)规律验证；超卖拐头向上+3.15%/20日胜52.2%，死叉最弱，见手册§54。
+- `_bb_family.py`：BB家族三信号(%B布林极限/BBW带宽/BBIBOLL多空线/背离)，依BB指标全解手册；变盘识别见手册§55。
+- `_bb_family_bt.py`：BB家族三信号统计；%B超卖+1.17%/5日胜52.5%，BBIBOLL变盘启动+0.59%，见手册§55。
+- `_bb_pick_boost.py`：BB家族选股加分(bonus按bb_family_bt统计标定)，已接_resonance_executor。
+- `_swing_indicators.py`：波段指标(BB% B/BIAS1-3/WR1-2/RSI1-3/OBV+MAOBV/MACD)，瑞芯微关键日验证见手册§56。
+- `_swing_signal.py`：用户波段组合买卖点(OBV峰+WR粘合+BIAS空排+BB峰+MACD平缓+RSI1最高)，SELL_TRADE做T/SELL_CLEAR清仓，见§56。
+- `_swing_signal_bt.py`：波段信号回测；卖点后仍涨(SELL_TRADE 5日-0.39%)→定位为做T信号非清仓，见§56。
+- `_t_manual_gate.py`：做T作战手册口径闸(VWAP20/KDJ5-3-3/WR10/RSI6/量比/BIAS6/MA20-60)，正T6条件/反T≥4项；接_t_trade_usecase，见§57。
+- `_style_profile.py`：走势类型参数模板系统(特征匹配+真实回测拟合)，瑞芯微首套模板得分1.052；已接_t_trade_usecase自动套用，见手册§58。
+- `_lowvol_obv_study.py`：低波动股OBV特征研究(银行股vs科技股)，发现银行股OBV信噪比低因量噪音，见手册§59。
+- `_stock_archetype.py`：股票原型分类+主力操盘足迹挖掘(吸筹/拉升/出货/洗盘频率)，按代码段/股息/ATR形态/趋势分类，见手册§61。
+- `_archetype_signal.py`：分类专属信号引擎；回测定案仅WEAVE织布机专属胜出(+1.644/5日)，其它回退默认；auto_signal生产入口。
+- `_archetype_bt.py`：分类专属vs默认回测；WEAVE全样本29只+1.333/胜53.7% vs 默认+0.756/胜50.2%。
+- `_archetype_fetch.py`：补拉94只高股息主板票K线到data/params/archetype_klines.json(补kline_store偏差)。
+- `_sector_regime_study.py`：板块行情启动特征研究(24科技vs26银行)，找超跌/带宽/OBV/RSI共同规律，见手册§62。
+- `_sector_entry.py`：板块启动识别器(TECH_CONFIRM追涨/BANK_VALUE潜伏)，20日+2.53%/+1.46%，见§62。
+- `_wave_history_stats.py`：396只wave特性历史统计(有效wave比例排名)，见手册§63。
+- `_theme_scan.py`：15题材板块连续涨≥5日行情扫描+龙头识别，见§63。

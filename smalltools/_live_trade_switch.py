@@ -36,6 +36,10 @@ PERIODS = ("short", "mid", "long")
 
 # 环境变量名（全部默认 0 = 模拟）
 ENV_TRADE_LIVE = "TRADE_LIVE"        # 全局唯一总闸（_trade_gateway 既有，全仓库直接读它）
+# 2026-11-20：QMT 客户端「模拟模式」桥接验证专用闸（独立于 TRADE_LIVE）。
+#   仅当 QMT 运行在模拟模式(编辑器模拟按钮)时可用；让 exe 签发 live 指令走 passorder→QMT模拟撮合，
+#   不碰真钱。用前必须确认 QMT 停在模拟模式，否则 passorder 会打实盘账号!
+ENV_QMT_SIM_BRIDGE = "QMT_SIM_BRIDGE"
 ENV_SUB = {
     "stock": "LIVE_STOCK",
     "fund": "LIVE_FUND",
@@ -70,7 +74,7 @@ def set_flags(patch):
     2026-11-19：旧 LIVE_TRADING 键一律剔除（不留别名），避免历史配置复活已删除概念。
     """
     d = {k: v for k, v in _flags().items() if k != "LIVE_TRADING"}
-    known = {ENV_TRADE_LIVE} | set(ENV_SUB.values())
+    known = {ENV_TRADE_LIVE, ENV_QMT_SIM_BRIDGE, "CRASH_AUTO_EXIT"} | set(ENV_SUB.values())
     for k, v in (patch or {}).items():
         if k in known:
             d[k] = bool(v) if not isinstance(v, str) else v.strip().lower() in (
@@ -126,6 +130,8 @@ def status():
     """给 GUI / 诊断用：当前所有闸的状态快照。"""
     return {
         "TRADE_LIVE": _on(ENV_TRADE_LIVE),
+        "QMT_SIM_BRIDGE": _on(ENV_QMT_SIM_BRIDGE),
+        "CRASH_AUTO_EXIT": os.environ.get("CRASH_AUTO_EXIT", "") in ("1", "on", "true"),
         "sub": {s: _on(v) for s, v in ENV_SUB.items()},
         "effective": {s: should_live(s)[0] for s in STRATEGIES},
         "flags_file": FLAGS_PATH,

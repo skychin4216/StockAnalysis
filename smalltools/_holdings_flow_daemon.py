@@ -1011,6 +1011,29 @@ def run_once(force_push=False, dry=False):
                              % (_qr["n"], _qr.get("apk_push")))
     except Exception:  # noqa: BLE001
         pass
+    # 2026-11-20 暴跌熔断自动清仓（受 CRASH_AUTO_EXIT 开关控制，默认关）
+    # 大盘单日<=-3%或3日<=-6% → 立即清掉真仓(备份后写回)，等C浪买点再进。
+    try:
+        import _crash_circuit as _CC
+        import _crash_auto_exit as _CAE
+        import _kline_store as _KST
+        if _CAE.enabled():
+            _st = _KST.load_store()
+            _idx = {"kc": [x for x in (_st.get("sh000688", {}).get("snaps") or []) if x.get("close")],
+                    "cy": [x for x in (_st.get("sz399006", {}).get("snaps") or []) if x.get("close")]}
+            _bb = None
+            try:
+                import _huabao_bb as _HBB
+                _bb = _HBB.signal([x for x in (_st.get("sh000688", {}).get("snaps") or []) if x.get("close")], n=6)
+            except Exception:
+                pass
+            _cs = _CC.state(_idx, has_signal=False, mode="r2", bb_action=_bb)
+            if _cs.get("clear") or _cs.get("halted"):
+                _res = _CAE.run(_cs, dry=dry)
+                if _res.get("acted") or _res.get("cleared"):
+                    sys.stderr.write("[crash_exit] %s\n" % _res)
+    except Exception:  # noqa: BLE001
+        pass
     from _holdings_mgmt import run_holdings_management
     try:
         m, t = run_holdings_management(force_push=force_push, dry=dry)

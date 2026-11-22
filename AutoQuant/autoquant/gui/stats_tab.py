@@ -10,7 +10,7 @@
 import json
 import os
 
-from PyQt5.QtCore import QProcess, Qt
+from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (QDoubleSpinBox, QHBoxLayout, QHeaderView, QLabel,
                              QPlainTextEdit, QPushButton, QTabWidget,
@@ -148,8 +148,11 @@ class StatsTab(QWidget):
         self.bt_proc = QProcess(self)
         self.bt_proc.setWorkingDirectory(self.st_dir)
         self.bt_proc.setProcessChannelMode(QProcess.MergedChannels)
-        self.bt_proc.setEnvironment([("%s=%s" % (k, v))
-                                     for k, v in py_runner.make_env().items()])
+        py_runner.hide_qprocess_window(self.bt_proc)
+        _penv = QProcessEnvironment.systemEnvironment()
+        for k, v in py_runner.make_env().items():
+            _penv.insert(k, v)
+        self.bt_proc.setProcessEnvironment(_penv)
         self.bt_proc.readyReadStandardOutput.connect(self._bt_out)
         self.bt_proc.finished.connect(lambda c, s: (self.bt_status.setText(
             "回测结束 exit=%s" % c), self.reload_bt()))
@@ -218,8 +221,11 @@ class StatsTab(QWidget):
         self.scan_proc = QProcess(self)
         self.scan_proc.setWorkingDirectory(self.st_dir)
         self.scan_proc.setProcessChannelMode(QProcess.MergedChannels)
-        self.scan_proc.setEnvironment([("%s=%s" % (k, v))
-                                       for k, v in py_runner.make_env().items()])
+        py_runner.hide_qprocess_window(self.scan_proc)
+        _penv = QProcessEnvironment.systemEnvironment()
+        for k, v in py_runner.make_env().items():
+            _penv.insert(k, v)
+        self.scan_proc.setProcessEnvironment(_penv)
         self.scan_proc.finished.connect(lambda c, s: self.reload_scan())
         self.scan_proc.start(self.py, [script, "--scan",
                                        "--min-pct", str(self.sp_pct.value()),

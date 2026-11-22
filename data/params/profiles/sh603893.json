@@ -1,0 +1,43 @@
+{
+  "name": "sh603893走势模板",
+  "source": "sh603893",
+  "fitted_at": "2026-11-21 21:55:46",
+  "features": {
+    "vol_ann": 57.43,
+    "atr_pct": 6.67,
+    "amp20_med": 21.54,
+    "bbw_pct": 96.8,
+    "ma20_slope": 4.61,
+    "limitup_freq": 7
+  },
+  "params": {
+    "bb_n": 20,
+    "bb_k": 2.0,
+    "bbma_n": 3,
+    "wr1_n": 10,
+    "wr2_n": 6,
+    "macd_fast": 12,
+    "macd_slow": 26,
+    "macd_signal": 9,
+    "rsi1_n": 6,
+    "rsi2_n": 12,
+    "rsi3_n": 24,
+    "bias1_n": 6,
+    "bias2_n": 12,
+    "bias3_n": 24,
+    "obv_ma": 30,
+    "sell_clear": 5,
+    "sell_half": 4,
+    "sell_t": 2,
+    "buy_build": 5,
+    "buy_probe": 4,
+    "buy_t": 2,
+    "obv_below_days": 2,
+    "bb_clear": 30
+  },
+  "backtest": {
+    "fit_score": 1.052,
+    "bars": 698,
+    "n_signals": 87
+  }
+}

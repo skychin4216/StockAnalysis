@@ -562,6 +562,11 @@ object QuantUiKit {
         fun setActionSelected(index: Int) {
             actionViews.forEachIndexed { i, tv -> paintSeg(tv, i == index) }
         }
+
+        /** 清空搜索框文本（不触发文字变化回调，避免与页面 filterQuery 互相写回）。 */
+        fun clearSearch() {
+            searchEdit.setText("")
+        }
     }
 
     private fun paintSeg(tv: TextView, on: Boolean) {

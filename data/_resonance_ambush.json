@@ -1,113 +1,147 @@
 {
- "updated": "2026-11-18 01:15:06",
- "lookback_days": 0,
+ "updated": "2026-11-20 14:32:38",
+ "lookback_days": 5,
  "max_gain_pct": 3.0,
  "min_resonance": 3,
- "scanned": 720,
- "hit_count": 10,
+ "scanned": 719,
+ "hit_count": 11,
  "groups": [
   {
-   "date": "2026-11-17",
-   "count": 10,
+   "date": "2026-11-19",
+   "count": 2,
    "hits": [
     {
-     "code": "sz301589",
-     "name": "诺瓦星云",
-     "price": 155.99,
-     "signal_date": "2026-11-17",
-     "signal_gain_pct": 2.068,
-     "buy_count": 4,
-     "bench": "创业板 2292.20 · 买点共振1档 · 跌破MA20(2510.40) → 建议不建仓",
-     "trend_label": "站上MA10·MA20走平向上"
-    },
-    {
-     "code": "sz300537",
-     "name": "广信材料",
-     "price": 17.58,
-     "signal_date": "2026-11-17",
-     "signal_gain_pct": 3.656,
-     "buy_count": 5,
-     "bench": "创业板 2292.20 · 买点共振1档 · 跌破MA20(2510.40) → 建议不建仓",
-     "trend_label": "站上MA10·有支撑"
-    },
-    {
-     "code": "sz002179",
-     "name": "中航光电",
-     "price": 34.55,
-     "signal_date": "2026-11-17",
-     "signal_gain_pct": 3.941,
-     "buy_count": 5,
-     "bench": "上证 3584.58 · 买点共振1档 · 跌破MA20(3654.66) → 建议不建仓",
-     "trend_label": "站上MA10·MA20多头"
-    },
-    {
-     "code": "sh603650",
-     "name": "彤程新材",
-     "price": 47.37,
-     "signal_date": "2026-11-17",
-     "signal_gain_pct": 4.431,
+     "code": "sz300832",
+     "name": "新产业",
+     "price": 63.2,
+     "signal_date": "2026-11-19",
+     "signal_gain_pct": 2.415,
      "buy_count": 3,
-     "bench": "上证 3584.58 · 买点共振1档 · 跌破MA20(3654.66) → 建议不建仓",
-     "trend_label": "站上MA10·有支撑"
-    },
-    {
-     "code": "sz300236",
-     "name": "上海新阳",
-     "price": 76.1,
-     "signal_date": "2026-11-17",
-     "signal_gain_pct": 4.677,
-     "buy_count": 3,
-     "bench": "创业板 2292.20 · 买点共振1档 · 跌破MA20(2510.40) → 建议不建仓",
+     "bench": "创业板 2293.34 · 买点共振3档 · 跌破MA20(2477.06) → 可建仓",
      "trend_label": "站上MA10·MA20多头"
-    },
-    {
-     "code": "sz301256",
-     "name": "华融化学",
-     "price": 8.66,
-     "signal_date": "2026-11-17",
-     "signal_gain_pct": 5.61,
-     "buy_count": 5,
-     "bench": "创业板 2292.20 · 买点共振1档 · 跌破MA20(2510.40) → 建议不建仓",
-     "trend_label": "站上MA10·有支撑"
-    },
-    {
-     "code": "sh688432",
-     "name": "有研硅",
-     "price": 33.2,
-     "signal_date": "2026-11-17",
-     "signal_gain_pct": 6.752,
-     "buy_count": 4,
-     "bench": "科创50 1221.19 · 买点共振1档 · 跌破MA20(1261.73) → 建议不建仓",
-     "trend_label": "站上MA10·有支撑"
     },
     {
      "code": "sz300905",
      "name": "宝丽迪",
-     "price": 28.67,
-     "signal_date": "2026-11-17",
-     "signal_gain_pct": 7.741,
-     "buy_count": 3,
-     "bench": "创业板 2292.20 · 买点共振1档 · 跌破MA20(2510.40) → 建议不建仓",
+     "price": 29.0,
+     "signal_date": "2026-11-19",
+     "signal_gain_pct": 6.111,
+     "buy_count": 5,
+     "bench": "创业板 2293.34 · 买点共振3档 · 跌破MA20(2477.06) → 可建仓",
      "trend_label": "站上MA10·有支撑"
-    },
+    }
+   ]
+  },
+  {
+   "date": "2026-11-18",
+   "count": 1,
+   "hits": [
     {
-     "code": "sz300346",
-     "name": "南大光电",
-     "price": 42.13,
-     "signal_date": "2026-11-17",
-     "signal_gain_pct": 8.22,
-     "buy_count": 6,
-     "bench": "创业板 2292.20 · 买点共振1档 · 跌破MA20(2510.40) → 建议不建仓",
-     "trend_label": "站上MA10·有支撑"
-    },
-    {
-     "code": "sh688775",
-     "name": "影石创新",
-     "price": 115.2,
-     "signal_date": "2026-11-17",
-     "signal_gain_pct": 14.093,
+     "code": "sh688757",
+     "name": "胜科纳米",
+     "price": 28.76,
+     "signal_date": "2026-11-18",
+     "signal_gain_pct": 20.0,
      "buy_count": 4,
-     "bench": "科创50 1221.19 · 买点共振1档 · 跌破MA20(1261.73) → 建议不建仓",
+     "bench": "科创50 1270.78 · 买点共振4档 · 站上MA20(1255.21) → 可建仓",
+     "trend_label": "站上MA10·MA20多头"
+    }
+   ]
+  },
+  {
+   "date": "2026-11-17",
+   "count": 1,
+   "hits": [
+    {
+     "code": "sh603650",
+     "name": "彤程新材",
+     "price": 49.16,
+     "signal_date": "2026-11-17",
+     "signal_gain_pct": 4.431,
+     "buy_count": 3,
+     "bench": "上证 3577.62 · 买点共振2档 · 跌破MA20(3644.38) → 建议不建仓",
+     "trend_label": "站上MA10·有支撑"
+    }
+   ]
+  },
+  {
+   "date": "2026-11-16",
+   "count": 2,
+   "hits": [
+    {
+     "code": "sh600690",
+     "name": "海尔智家",
+     "price": 23.15,
+     "signal_date": "2026-11-16",
+     "signal_gain_pct": 2.308,
+     "buy_count": 3,
+     "bench": "上证 3577.62 · 买点共振2档 · 跌破MA20(3644.38) → 建议不建仓",
+     "trend_label": "站上MA10·MA20多头"
+    },
+    {
+     "code": "sz002415",
+     "name": "海康威视",
+     "price": 35.71,
+     "signal_date": "2026-11-16",
+     "signal_gain_pct": 2.467,
+     "buy_count": 3,
+     "bench": "上证 3577.62 · 买点共振2档 · 跌破MA20(3644.38) → 建议不建仓",
+     "trend_label": "站上MA10·MA20多头"
+    }
+   ]
+  },
+  {
+   "date": "2026-11-13",
+   "count": 5,
+   "hits": [
+    {
+     "code": "sh600900",
+     "name": "长江电力",
+     "price": 30.88,
+     "signal_date": "2026-11-13",
+     "signal_gain_pct": 1.013,
+     "buy_count": 3,
+     "bench": "上证 3577.62 · 买点共振2档 · 跌破MA20(3644.38) → 建议不建仓",
+     "trend_label": "站上MA10·MA20多头"
+    },
+    {
+     "code": "sh600025",
+     "name": "华能水电",
+     "price": 11.43,
+     "signal_date": "2026-11-13",
+     "signal_gain_pct": 1.016,
+     "buy_count": 3,
+     "bench": "上证 3577.62 · 买点共振2档 · 跌破MA20(3644.38) → 建议不建仓",
+     "trend_label": "站上MA10·MA20多头"
+    },
+    {
+     "code": "sh601225",
+     "name": "陕西煤业",
+     "price": 27.66,
+     "signal_date": "2026-11-13",
+     "signal_gain_pct": 2.548,
+     "buy_count": 3,
+     "bench": "上证 3577.62 · 买点共振2档 · 跌破MA20(3644.38) → 建议不建仓",
+     "trend_label": "站上MA10·有支撑"
+    },
+    {
+     "code": "sz300677",
+     "name": "英科医疗",
+     "price": 50.95,
+     "signal_date": "2026-11-13",
+     "signal_gain_pct": 3.312,
+     "buy_count": 3,
+     "bench": "创业板 2293.34 · 买点共振3档 · 跌破MA20(2477.06) → 可建仓",
+     "trend_label": "站上MA10·MA20多头"
+    },
+    {
+     "code": "sh688696",
+     "name": "极米科技",
+     "price": 103.21,
+     "signal_date": "2026-11-13",
+     "signal_gain_pct": 3.837,
+     "buy_count": 3,
+     "bench": "科创50 1270.78 · 买点共振4档 · 站上MA20(1255.21) → 可建仓",
      "trend_label": "站上MA10·MA20多头"
     }
    ]
@@ -117,9 +151,9 @@
   {
    "code": "sh600141",
    "name": "兴发集团",
-   "price": 22.08,
+   "price": 21.63,
    "signal_date": "观察中",
-   "signal_gain_pct": 1.238,
+   "signal_gain_pct": 0.093,
    "buy_count": 0,
    "bench": "当日无≥3买共振"
   },
@@ -152,10 +186,10 @@
   },
   {
    "code": "sz000001",
-   "name": "上证指数",
-   "price": 12.25,
+   "name": "平安银行",
+   "price": 12.04,
    "signal_date": "观察中",
-   "signal_gain_pct": -0.407,
+   "signal_gain_pct": -1.311,
    "buy_count": 0,
    "bench": "当日无≥3买共振"
   }

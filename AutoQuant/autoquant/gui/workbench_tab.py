@@ -40,6 +40,7 @@ class _RunThread(QThread):
                 self.args, cwd=_ROOT,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, encoding="utf-8", errors="replace",
+                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
             )
             for ln in proc.stdout:
                 self.line.emit(ln.rstrip("\n"))

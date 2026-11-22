@@ -19,3 +19,9 @@ data/_pick_codes.json filter=git-crypt diff=git-crypt
 
 # ★ 刻意不加密、且永不入库：data/_holdings.json（个人实仓）
 #   它属于「真敏感」——即便加密也不应进公开仓库，保持 .gitignore 即可。
+
+# 2026-11-22：换行符归一化（防止 here-string 写入把 CRLF 转 LF 导致整文件 diff）
+*.py text eol=crlf
+*.kt text eol=lf
+*.xml text eol=lf
+*.md text eol=lf

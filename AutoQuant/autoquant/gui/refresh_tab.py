@@ -7,8 +7,9 @@ exe 只负责编排与展示。
 """
 import json
 import os
+import sys
 
-from PyQt5.QtCore import QProcess, Qt
+from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (QCheckBox, QHBoxLayout, QHeaderView, QLabel,
                              QPlainTextEdit, QPushButton, QSplitter,
@@ -100,18 +101,38 @@ class RefreshTab(QWidget):
         args = [script, "--types", ",".join(types)]
         if self.common_cb.isChecked():
             args.append("--common")
-        self.log.appendPlainText("$ python %s" % " ".join(args[1:]))
+        # 启动诊断：把实际用的解释器和脚本路径打到日志，便于 exe 部署排错
+        self.log.appendPlainText("$ %s %s" % (self.py, " ".join(args)))
+        if not os.path.isfile(script):
+            self.status.setText("找不到引擎脚本: %s" % script)
+            self.log.appendPlainText("✗ 引擎脚本不存在，请确认 exe 与仓库 smalltools 同级部署")
+            return
         self.status.setText("⏳ 正在执行 %s …（加载 kline_store 约 20s）" % "/".join(types))
         self.table.setRowCount(0)
         self.proc = QProcess(self)
         self.proc.setWorkingDirectory(self.st_dir)
         self.proc.setProcessChannelMode(QProcess.MergedChannels)
         env = py_runner.make_env()
-        self.proc.setEnvironment([("%s=%s" % (k, v)) for k, v in env.items()])
+        penv = QProcessEnvironment.systemEnvironment()
+        for k, v in env.items():
+            penv.insert(k, v)
+        self.proc.setProcessEnvironment(penv)
+        # Windows：禁止子进程弹控制台/PowerShell 黑窗口
+        if sys.platform == "win32":
+            try:
+                def _no_window(proc_args):
+                    si = proc_args.startupInfo()
+                    si.dwFlags |= 0x00000001  # STARTF_USESHOWWINDOW
+                    si.wShowWindow = 0        # SW_HIDE
+                    proc_args.setStartupInfo(si)
+                self.proc.setCreateProcessArgumentsModifier(_no_window)
+            except Exception:  # noqa: BLE001
+                pass
         self.proc.readyReadStandardOutput.connect(self._on_out)
         self.proc.finished.connect(self._on_done)
         self.proc.errorOccurred.connect(
-            lambda e: self.status.setText("QProcess 错误: %s" % e))
+            lambda e: (self.status.setText("QProcess 错误: %s" % e),
+                       self.log.appendPlainText("✗ QProcess 错误: %s（解释器=%s）" % (e, self.py))))
         self.proc.start(self.py, args)
         self.run_btn.setEnabled(False)
         self.stop_btn.setEnabled(True)

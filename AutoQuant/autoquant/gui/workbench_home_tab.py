@@ -50,7 +50,8 @@ class _RunThread(QThread):
             proc = subprocess.Popen(
                 [sys.executable, os.path.join(SMALL, "_workbench_actions.py"), *self.args],
                 cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                text=True, encoding="utf-8", errors="replace")
+                text=True, encoding="utf-8", errors="replace",
+                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
             for ln in proc.stdout:
                 self.line.emit(ln.rstrip("\n"))
             proc.wait()

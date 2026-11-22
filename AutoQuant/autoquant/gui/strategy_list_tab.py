@@ -32,7 +32,8 @@ import subprocess
 import sys
 import time
 
-from PyQt5.QtCore import Qt, QDate, QProcess
+from PyQt5.QtCore import Qt, QDate, QProcess, QProcessEnvironment
+from autoquant.gui import py_runner
 from PyQt5.QtWidgets import (
     QCheckBox, QComboBox, QDateEdit, QFileDialog, QHBoxLayout, QLabel,
     QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSplitter,
@@ -352,6 +353,7 @@ class StrategyListTab(QWidget):
         self._proc = QProcess(self)
         self._proc.setWorkingDirectory(st_dir)
         self._proc.setProcessChannelMode(QProcess.MergedChannels)
+        py_runner.hide_qprocess_window(self._proc)
         self._proc.readyReadStandardOutput.connect(self._drain)
         self._proc.finished.connect(self._on_finished)
         self._proc.errorOccurred.connect(

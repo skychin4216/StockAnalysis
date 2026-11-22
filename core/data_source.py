@@ -108,3 +108,67 @@ def get_intraday_bars(secid, date, n=240):
     raise NotReadyError(
         "历史分钟数据未接入：设置 REALTIME_BROKER=1 走券商分钟源，"
         "或建 data/minute_store.json 后在此加载。")
+
+# ── 2026-11-20：QMT 内置策略导出的实时快照（外部 xtquant 连不上时的间接通道）──
+def qmt_index_state():
+    """返回 QMT 快照的指数实时状态 {fresh, line, last000001,...}；无数据返回 fresh=False。
+
+    QMT 内置策略把指数实时价写到 data/_qmt_bridge/market_snapshot.json，
+    外部 Python 读该文件即可拿到「接近实时」的指数状态（不是完整K线，仅供状态/闸门用）。
+    完整K线仍走 get_bars（kline_store / LIVE_QUOTE / REALTIME_BROKER）。
+    """
+    try:
+        sys.path.insert(0, _SMALL)
+        from _qmt_snapshot import is_fresh, index_line, last_of
+        return {
+            "fresh": is_fresh(),
+            "line": index_line(),
+            "sh": last_of("000001"),
+            "sz": last_of("399001"),
+            "hs300": last_of("000300"),
+            "source": "QMT",
+        }
+    except Exception as e:  # noqa: BLE001
+        return {"fresh": False, "error": str(e), "source": "QMT"}
+
+
+
+
+# ── 2026-11-22 任务4：统一数据源开关 DATA_SOURCE=QMT|OFFLINE|AUTO ──
+# QMT=强制内置策略桥接数据(K线+快照)，OFFLINE=只用kline_store/新浪，AUTO=QMT新鲜优先否则回退
+DATA_SOURCE = os.environ.get("DATA_SOURCE", "AUTO").upper()
+
+
+def data_source_status():
+    """返回当前数据源状态（供GUI/日志显示）。"""
+    qmt_fresh=False
+    try:
+        from _qmt_data_source import is_fresh
+        qmt_fresh=is_fresh()
+    except Exception:
+        pass
+    return {'DATA_SOURCE':DATA_SOURCE,'qmt_fresh':qmt_fresh,
+            'active': 'QMT' if (DATA_SOURCE=='QMT' or (DATA_SOURCE=='AUTO' and qmt_fresh))
+                      else ('OFFLINE' if DATA_SOURCE=='OFFLINE' else 'FALLBACK')}
+
+
+def get_bars_auto(secid, n=120, force_sc=None):
+    """统一入口：DATA_SOURCE=QMT 强制桥接(fail-closed不回退)；AUTO新鲜优先否则回退；OFFLINE只用离线。"""
+    if DATA_SOURCE in ('QMT','AUTO'):
+        try:
+            sys.path.insert(0,_SMALL)
+            from _qmt_data_source import is_fresh, bars
+            fresh=is_fresh()
+            if DATA_SOURCE=='QMT' and not fresh:
+                raise RuntimeError('DATA_SOURCE=QMT 但 QMT桥接数据不新鲜/缺失，拒绝静默回退离线')
+            if fresh:
+                result=bars(secid,n)
+                if result and len(result)>=20:
+                    return result
+                if DATA_SOURCE=='QMT':
+                    raise RuntimeError('DATA_SOURCE=QMT 但 %s 无QMT K线，拒绝回退'%secid)
+        except RuntimeError:
+            raise   # QMT强制模式：断链必须暴露，不静默降级
+        except Exception:
+            pass    # AUTO模式：桥接异常静默回退
+    return get_bars(secid,n,force_sc)

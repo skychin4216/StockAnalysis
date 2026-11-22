@@ -99,6 +99,7 @@ def save(patch):
 
 
 HEARTBEAT_PATH = os.path.join(BRIDGE_DIR, "live_heartbeat.json")
+CANCEL_PATH = os.path.join(BRIDGE_DIR, "cancel_orders.json")
 TOKEN_TTL_SEC = 30
 
 
@@ -122,11 +123,15 @@ def live_token():
     try:
         import _live_trade_switch as lts
         ok, _ = lts.should_live("resonance")
+        # 2026-11-20：QMT 模拟模式桥接闸（独立 TRADE_LIVE）。
+        # 只在 TRADE_LIVE 未开时才生效（真闸优先，绝不降级）；启用时签发 sim token。
+        sim_mode = (not ok) and bool(lts._on(lts.ENV_QMT_SIM_BRIDGE))
     except Exception:  # noqa: BLE001
         ok = False
+        sim_mode = False
     cfg = load()
     # 闸关闭 → 立刻写撤单心跳（QMT 轮询检查），并返回空 token
-    if not (ok and cfg.get("enabled") and cfg.get("account_id")):
+    if not ((ok or sim_mode) and cfg.get("enabled") and cfg.get("account_id")):
         try:
             _atomic_write(HEARTBEAT_PATH, {"live": False, "ts": time.time()})
         except Exception:  # noqa: BLE001
@@ -144,8 +149,12 @@ def live_token():
     except Exception:  # noqa: BLE001
         pass
     try:
-        _atomic_write(HEARTBEAT_PATH, {"live": True, "ts": ts,
-                                       "account": cfg["account_id"]})
+        hb = {"live": True, "ts": ts, "account": cfg["account_id"]}
+        if sim_mode:
+            hb["sim"] = True
+        _atomic_write(HEARTBEAT_PATH, hb)
+        # QMT 端据此区分模拟/真单（真单写 sim=False，不再误标）
+        _atomic_write(os.path.join(BRIDGE_DIR, "sim_mode.flag"), {"sim": bool(sim_mode), "ts": ts})
     except Exception:  # noqa: BLE001
         pass
     return body + "|" + sig
@@ -203,14 +212,36 @@ def write_orders(orders, meta=None, live=False):
         xt = _to_xt(c)          # 600000.SH 形态
         return xt if xt else c
     token = live_token() if live else ""
+    _meta = dict(meta or {}, live=bool(live and token), token=token)
+    # 2026-11-20：模拟闸签发时在 meta 标 sim（供 QMT 端区分模拟/真单）
+    if live and token:
+        try:
+            import _live_trade_switch as _lts
+            ok_real, _ = _lts.should_live("resonance")
+            if not ok_real and _lts._on(_lts.ENV_QMT_SIM_BRIDGE):
+                _meta["sim"] = True
+        except Exception:  # noqa: BLE001
+            pass
     payload = {
         "updated": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "meta": dict(meta or {}, live=bool(live and token), token=token),
+        "meta": _meta,
         "orders": ([dict(o, qmt_code=qmt_code(o.get("code")), consumed=False)
                     for o in orders] if (live and token) else []),
     }
     _atomic_write(ORDERS_PATH, payload)
     return payload
+
+
+def write_cancels(remarks, ts=None):
+    """写撤单请求到桥接目录（2026-11-20），QMT 策略 process_cancels 消费。
+
+    remarks: user_order_id 列表（下单时的 B|/BS|... 标记）。
+    已 consumed 的请求会保留，QMT 端跳过；新请求追加。
+    """
+    ts = ts or time.time()
+    doc = {"ts": ts, "cancels": [{"remark": str(r), "consumed": False} for r in remarks]}
+    _atomic_write(CANCEL_PATH, doc)
+    return doc
 
 
 def read_fills(since_ts=0):

@@ -172,6 +172,17 @@ class ResonanceTradeTab(QWidget):
         gate_row.addWidget(self.btn_gate_on)
         gate_row.addWidget(self.btn_gate_off)
         lform.addRow(gate_row)
+        # 2026-11-20：QMT 模拟模式桥接闸（独立于 TRADE_LIVE，专供验证 passorder 链路）
+        sim_row = QHBoxLayout()
+        self.btn_sim_bridge_on = QPushButton("🟡 开启QMT模拟桥接（仅模拟模式！）")
+        self.btn_sim_bridge_on.clicked.connect(self._sim_bridge_on)
+        self.btn_sim_bridge_off = QPushButton("关闭模拟桥接")
+        self.btn_sim_bridge_off.clicked.connect(self._sim_bridge_off)
+        sim_row.addWidget(self.btn_sim_bridge_on)
+        sim_row.addWidget(self.btn_sim_bridge_off)
+        lform.addRow("QMT模拟", sim_row)
+        self.sim_bridge_status = QLabel("")
+        lform.addRow("", self.sim_bridge_status)
         self.gate_cbs = {}
         for key, label in (("TRADE_LIVE", "总闸 TRADE_LIVE（所有网关最后一道，关=全模拟）"),
                            ("LIVE_RESONANCE", "策略：共振信号（股池共振下单）"),
@@ -303,6 +314,30 @@ class ResonanceTradeTab(QWidget):
         LTS.set_flags({"TRADE_LIVE": True, "LIVE_RESONANCE": True})
         self._fill_gates()
         self.log_lbl.setText("🔴 总闸+共振已开（写 data/_live_trade_flags.json）——真实下单按钮现在生效")
+
+    def _sim_bridge_on(self):
+        """开 QMT 模拟桥接闸（2026-11-20）：让 exe 签发 live 指令走 QMT 模拟模式 passorder。"""
+        if QMessageBox.warning(
+                self, "⚠️ 确认 QMT 处于模拟模式",
+                "此开关会让策略向 QMT 签发可报单指令（passorder）。\n"
+                "你确认 QMT 客户端当前运行在【模拟模式】（编辑器模拟按钮），\n"
+                "且绝不在实盘模式使用？实盘账号误用将真金白银下单！\n\n"
+                "开启后可通过「真实下单」按钮发送测试单，成交看 fills.json（标记 sim）。",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        LTS.set_flags({"QMT_SIM_BRIDGE": True})
+        self._fill_gates()
+        self.sim_bridge_status.setText("🟡 模拟桥接已开（QMT_SIM_BRIDGE=1）· 请确认 QMT 停在模拟模式")
+
+    def _sim_bridge_off(self):
+        """关 QMT 模拟桥接闸，并撤回心跳。"""
+        LTS.set_flags({"QMT_SIM_BRIDGE": False})
+        try:
+            QMT.live_token()  # 闸全关时会自动写 live=false 撤回心跳
+        except Exception:  # noqa: BLE001
+            pass
+        self._fill_gates()
+        self.sim_bridge_status.setText("已关闭模拟桥接")
 
     def _gate_off(self):
         LTS.set_flags({n: False for n in ("TRADE_LIVE",) + tuple(LTS.ENV_SUB.values())})

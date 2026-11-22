@@ -22,13 +22,17 @@ DEFAULTS = {
     "capital_limit": 50000.0,   # 账户分配给该策略的总仓位上限（其余冻结）
     "position_ratio": 0.5,      # 实际可用仓位比例（半仓=0.5 → 25000；用户要 2~30000）
     "max_price": 50.0,          # 股价上限，>此价不买
-    "max_stocks": 1,            # 最多同时持有几只（用户：只做一只）
+    "max_stocks": 3,            # 2026-11-20 user: 1->3
+    "max_per_round": 1,       # 用户2026-11-20：每次选股只选1只(最优质/wave优先top1)
+    "max_per_day": 3,         # 当日最多买入3只
+    "max_holdings": 3,        # 最多同时持有3只
+    "wave_bonus": 12.0,         # wave(下跌+折价>=1.5%+共振>=3)排序加权; 统计+0.64%
     "ladder_max": 6,            # 单票最多分几档挂单
     "min_resonance": 3,         # 买共振门槛
     "wave_allow": True,         # 下跌趋势票是否允许波段低吸例外
     "main_board_only": True,    # 主板开关（默认开：只买 sh60*/sz00*，排除科创/创业/北交）
     "note": "GUI 可改；capital_limit×position_ratio = 实际每轮可用资金",
-}
+    "wave_disc_pct": 4.5, "wave_take_profit_pct": 0.8, "wave_stop_pct": 10.0, "wave_hold_max": 10,}
 
 
 def load():
@@ -60,6 +64,10 @@ def load():
         cfg["position_ratio"] = min(1.0, max(0.1, float(cfg["position_ratio"])))
         cfg["max_price"] = max(1.0, float(cfg["max_price"]))
         cfg["max_stocks"] = int(min(5, max(1, int(cfg["max_stocks"]))))
+        cfg["max_per_round"] = int(min(5, max(1, int(cfg.get("max_per_round", 1)))))
+        cfg["max_per_day"] = int(min(10, max(1, int(cfg.get("max_per_day", 3)))))
+        cfg["max_holdings"] = int(min(10, max(1, int(cfg.get("max_holdings", 3)))))
+        cfg["wave_bonus"] = float(min(30, max(0, float(cfg.get("wave_bonus", 12.0)))))
         cfg["ladder_max"] = int(min(10, max(1, int(cfg["ladder_max"]))))
         cfg["min_resonance"] = int(min(7, max(2, int(cfg["min_resonance"]))))
         cfg["wave_allow"] = bool(cfg["wave_allow"])

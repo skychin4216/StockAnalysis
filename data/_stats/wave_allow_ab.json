@@ -1,0 +1,41 @@
+{
+  "note": "wave_allow下跌票放行门槛A/B: thr3=现状(共振≥3), thr4=共振≥4, crash_strict=近5日跌>8%需≥5, off=一律不放行; 正常票不变; 2024起",
+  "variants": [
+    {
+      "mode": "thr3",
+      "n": 9832,
+      "win_rate": 42.09,
+      "avg_ret": 0.994,
+      "median_ret": -0.796,
+      "pl_ratio": 1.93,
+      "avg_ret_clipped": 0.557
+    },
+    {
+      "mode": "thr4",
+      "n": 9661,
+      "win_rate": 41.78,
+      "avg_ret": 0.961,
+      "median_ret": -0.816,
+      "pl_ratio": 1.94,
+      "avg_ret_clipped": 0.513
+    },
+    {
+      "mode": "crash_strict",
+      "n": 9713,
+      "win_rate": 41.98,
+      "avg_ret": 0.992,
+      "median_ret": -0.803,
+      "pl_ratio": 1.94,
+      "avg_ret_clipped": 0.545
+    },
+    {
+      "mode": "off",
+      "n": 9496,
+      "win_rate": 41.55,
+      "avg_ret": 0.968,
+      "median_ret": -0.839,
+      "pl_ratio": 1.97,
+      "avg_ret_clipped": 0.511
+    }
+  ]
+}

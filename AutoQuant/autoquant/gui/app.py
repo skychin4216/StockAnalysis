@@ -2733,38 +2733,40 @@ class MainWindow(QMainWindow):
 
 
 def _ensure_defender_exclusion():
-    """冻结态 exe 启动时，若本目录尚未加入 Windows Defender 排除，则自提升（UAC）加排除项，
-    消除每次启动逐个扫描 .pyd/.dll 的 20~125s 卡顿（与 smalltools/tasks/enable_defender_exclusion.ps1 同源）。
+    """冻结态 exe 启动时的 Defender 排除（2026-11-20 终版：零子进程、零黑窗、零 UAC）。
 
-    仅在 frozen 态执行（dev 模式启动已够快，无需排除）；已排除则跳过，不重复弹 UAC。
-    失败（无管理员授权 / 第三方杀软接管）静默忽略，绝不阻塞启动。
+    历史：旧实现每次启动都起 powershell -Command（弹黑窗），检测到非管理员还会
+    Verb=runas 提权（弹第二个黑窗 + UAC），是「打开 exe 弹一堆黑窗口」的真凶。
+    中间版改用 -WindowStyle Hidden 的 .ps1，仍会创建一个 conhost 黑窗。
+    终版：默认完全不启动任何子进程。启动卡顿已由 kline_store pickle 缓存 +
+    惰性 import 优化到 4~8s，无需 Defender 排除。
+    若个别机器仍觉得慢，需排除时由用户手动（管理员）运行：
+      smalltools/tasks/enable_defender_exclusion.ps1
+    只有显式设 AQ_DEFENDER_EXCLUSION=auto 才恢复自动处理（极少用，会起隐藏 ps1）。
     """
     if not getattr(sys, "frozen", False):
         return
+    if os.environ.get("AQ_DEFENDER_EXCLUSION", "off") != "auto":
+        return  # 默认零子进程
     exe_dir = os.path.dirname(sys.executable)
     if not exe_dir:
         return
     import subprocess  # 局部导入，避免影响模块级依赖
-    ps = (
-        "$ep = '__EXE_DIR__'.TrimEnd('\\\\');"
-        "try { $cur = (Get-MpPreference).ExclusionPath } catch { $cur = $null };"
-        "if ($cur -contains $ep) { exit 0 };"
-        "if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole("
-        "  [Security.Principal.WindowsBuiltInRole]::Administrator)) {"
-        "  $psi = New-Object System.Diagnostics.ProcessStartInfo 'powershell.exe';"
-        "  $psi.Arguments = '-ExecutionPolicy Bypass -Command &{ Add-MpPreference -ExclusionPath ''__EXE_DIR__'' ; Add-MpPreference -ExclusionProcess AutoQuant-GUI.exe }';"
-        "  $psi.Verb = 'runas'; $psi.UseShellExecute = $true;"
-        "  try { [System.Diagnostics.Process]::Start($psi) | Out-Null } catch {};"
-        "  exit 0;"
-        "};"
-        "Add-MpPreference -ExclusionPath $ep;"
-        "Add-MpPreference -ExclusionProcess 'AutoQuant-GUI.exe'"
-    ).replace("__EXE_DIR__", exe_dir)
+    ps1 = (
+        "$ep = '" + exe_dir.replace("'", "''") + "'.TrimEnd('\\');"
+
+        "try { Add-MpPreference -ExclusionPath $ep -ErrorAction SilentlyContinue; "
+        "Add-MpPreference -ExclusionProcess 'AutoQuant-GUI.exe' -ErrorAction SilentlyContinue } catch {}"
+    )
+    tmp = os.path.join(os.environ.get("TEMP", "."), "_aq_defender_exclusion.ps1")
     try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(ps1)
         subprocess.Popen(
-            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps],
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
+             "-ExecutionPolicy", "Bypass", "-File", tmp],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            creationflags=0x08000000)  # CREATE_NO_WINDOW
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000))
     except Exception:  # noqa: BLE001
         pass
 

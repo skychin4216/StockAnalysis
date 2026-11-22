@@ -1,0 +1,5 @@
+{"date": "2026-11-18", "code": "sz300346", "side": "buy", "price": 39.899, "qty": 200, "gateway": "paper", "live": false, "reason": "共振动态挂单[ORDER_MID] res6 trend向上 eff0.92%", "ts": "2026-11-18 02:29:00"}
+{"date": "2026-11-18", "code": "sz300537", "side": "buy", "price": 17.179, "qty": 500, "gateway": "paper", "live": false, "reason": "共振动态挂单[ORDER_MID] res5 trend向上 eff3.34%", "ts": "2026-11-18 02:29:01"}
+{"date": "2026-11-18", "code": "sh603650", "side": "buy", "price": 46.39, "qty": 100, "gateway": "paper", "mode": "API_SIM", "live": false, "reason": "共振多档[ORDER_MID/1档] API_SIM res3 trend平 eff7.96% [sh603650]", "ts": "2026-11-18 09:46:46"}
+{"date": "2026-11-18", "code": "sh603650", "side": "buy", "price": 46.507, "qty": 100, "gateway": "paper", "mode": "API_SIM", "live": false, "reason": "共振多档[ORDER_MID/2档] API_SIM res3 trend平 eff7.96% [sh603650]", "ts": "2026-11-18 09:46:46"}
+{"date": "2026-11-18", "code": "sh603650", "side": "buy", "price": 46.624, "qty": 100, "gateway": "paper", "mode": "API_SIM", "live": false, "reason": "共振多档[ORDER_MID/3档] API_SIM res3 trend平 eff7.96% [sh603650]", "ts": "2026-11-18 09:46:46"}

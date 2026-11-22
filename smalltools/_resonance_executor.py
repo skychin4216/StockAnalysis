@@ -229,7 +229,11 @@ def candidates(store, max_items=5, min_strong=None):
             # 2026-11-18：wave_allow GUI 开关必须生效（之前无条件放行，取消勾选仍买下跌票）。
             if bool(c["wave_allow"]) and order.get("trend") == "向下" and buy[last] >= min_strong:
                 cur = float(win[-1]["close"])
-                if cur > 0 and order["price"] <= cur * 0.985:
+                # 2026-11-22 网格回测(data/_stats/wave_grid_opt.json, 300只n=13720)：
+                # 3.0%低吸折扣+1.5%止盈 胜率88.1%，优于原1.5%折扣。
+
+                _wave_disc = float(cfg().get("wave_disc_pct", 3.0))
+                if cur > 0 and order["price"] <= cur * (1 - _wave_disc / 100.0):
                     wave_mode = True   # 波段例外：深折价低吸可做
                 else:
                     continue
@@ -247,6 +251,29 @@ def candidates(store, max_items=5, min_strong=None):
         # 趋势+基本面综合评分（只做一只，必须选最优）
         quality = _quality.score_candidate(code, snaps[-80:], item, order.get("trend", ""),
                                            avg, wr, n, buy[last], snapshot)
+        # 2026-11-21 BB家族三信号加成（bonus来自bb_family_bt.json统计）
+        _bbboost = {"delta": 0, "parts": [], "bb": {}}
+        try:
+            import _bb_pick_boost as _BBB
+            _bbboost = _BBB.boost(snaps[-120:])
+        except Exception:
+            pass
+        # 2026-11-22 任务4：历史wave高分票加权（当前处于wave状态额外+4）
+        _waveboost = (0, '')
+        try:
+            import _wave_boost as _WB
+            _waveboost = _WB.boost(code, cur_wave=bool(wave_mode), snaps=snaps)
+        except Exception:
+            pass
+        # 2026-11-22：板块启动信号（TECH_CONFIRM三段回测全正+1.7~2.6%，小加分+2）
+        _sectorboost = 0
+        try:
+            import _sector_entry as _SE
+            _sr = _SE.detect(snaps[-150:])
+            if _sr.get('signal') in ('TECH_CONFIRM','BANK_VALUE'):
+                _sectorboost = 2
+        except Exception:
+            pass
         out.append({
             "code": code, "name": item.get("name", ""), "resonance": buy[last],
             "pool_source": source,
@@ -254,13 +281,45 @@ def candidates(store, max_items=5, min_strong=None):
             "price": price,
             "eff_avg": avg, "eff_win": wr, "eff_n": n,
             "wave_mode": wave_mode,
-            "reason": ("[波段低吸] " if wave_mode else "") + order["reason"],
+"reason": ("[波段低吸] " if wave_mode else "") + order["reason"] + (" [BB:%s]" % ",".join(_bbboost.get("parts") or [])) + (" [WAVE:%s]" % _waveboost[1] if _waveboost[1] else ""),
             "ladder": ladder, "total_amount": round(sum(x["amount"] for x in ladder), 2),
-            "quality": quality, "score": quality["score"],
+"quality": quality,  # 保留供GUI/诊断显示，但不再参与排序
+            # 2026-11-22 选股范式回测定案(data/_stats/selection_paradigm_bt.json)：
+            # A原始(质量+共振) -0.562%/胜41.6% → B(+BB+Wave) -0.112% → C纯新 +0.527%/胜47.7%
+            # 组件分解：C无四阶段 +0.761%/胜49.1%(最优)、C无共振 +0.640%。
+            # 最终排序 = Wave历史加权 + BB加成（去掉质量分/共振/四阶段，它们只做过滤或单票风控）。
+            "score": int(_bbboost.get("delta", 0)) + int(_waveboost[0]) + _sectorboost,
         })
-    # 只做一只票：按「趋势+基本面综合评分」降序选最优（用户明确要求）
-    out.sort(key=lambda x: (-x["score"], -x["resonance"]))
-    return out[:int(cfg()["max_stocks"])]
+    out.sort(key=lambda x: -x["score"])
+    return out[:int(cfg().get("max_per_round", 1))]   # 用户2026-11-20：每轮只选1只最优质
+
+
+def take_profit_candidates(store, target_pct=None):
+    """2026-11-22 网格回测新增：持仓浮盈达 target% 即止盈（胜率关键，data/_stats/wave_grid_opt.json）。
+    300只n=13720：3%低吸+1.5%止盈 胜率88.1%。用户口径"价差为正即成功、小波动也算"。
+    """
+    tgt = float(target_pct if target_pct is not None else cfg().get("wave_take_profit_pct", 1.5))
+    try:
+        with open(HOLDINGS, "r", encoding="utf-8") as f:
+            holds = json.load(f).get("positions") or []
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for p in holds:
+        code = p.get("code") or p.get("symbol")
+        cost = float(p.get("avg") or p.get("cost") or 0)
+        if cost <= 0:
+            continue
+        snaps = [s for s in (store.get(code, {}).get("snaps") or []) if s.get("close")][-5:]
+        if not snaps:
+            continue
+        cur = float(snaps[-1]["close"])
+        gain = (cur / cost - 1) * 100
+        if gain >= tgt:
+            out.append({"code": code, "name": p.get("name", ""),
+                        "reason": "止盈+%.1f%%(≥%.1f%%)" % (gain, tgt),
+                        "cost": cost, "cur": cur, "date": snaps[-1]["date"]})
+    return out
 
 
 def sell_candidates(store):
@@ -360,6 +419,33 @@ def live_allowed():
         return False, "实盘开关模块不可用：%s" % e
 
 
+def today_bought_count(today=None):
+    """当日已成功买入的**不同票**数（跨进程共享，来自台账 FILLED 买单）。"""
+    today = today or _today()
+    codes = set()
+    try:
+        with open(ORDER_LOG, "r", encoding="utf-8") as f:
+            for line in f:
+                r = json.loads(line)
+                if (r.get("date") == today and r.get("side") == "buy"
+                        and r.get("status", "FILLED") == "FILLED"):
+                    codes.add(r.get("code"))
+    except Exception:  # noqa: BLE001
+        pass
+    return len(codes)
+
+
+def current_holdings_count():
+    """当前持仓只数（_quant_holdings.json positions 中数量>0 的票）；读失败返回0。"""
+    try:
+        with open(HOLDINGS, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        pos = (d or {}).get("positions") or []
+        return sum(1 for p in pos if float(p.get("quantity") or p.get("qty") or 0) > 0)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
 def place_buys(cands, mode=None, log=None):
     """按模式下单：API_SIM(默认,真实接口+模拟) / API_LIVE(真实+实盘) / WEB_SIM(抓网页+模拟)。
     只做一只票，多档挂单，总额≤MAX_CAPITAL，剩余冻结。
@@ -401,7 +487,50 @@ def _place_buys_unlocked(cands, mode, log, real_override=False):
     if remaining <= 0:
         log_mode(log, mode, "当日跨进程预算已用尽（已花%.0f），跳过" % today_spent(today))
         return {"gateway": gateway, "mode": mode, "real": real, "ok": [], "rejected": []}
-    for c in cands[:int(cfg()["max_stocks"])]:   # GUI 可改：默认只做一只票
+    # 2026-11-20 用户三层约束：当日最多 max_per_day 只、最多持有 max_holdings 只
+    _c = cfg()
+    bought_n = today_bought_count(today)
+    held_n = current_holdings_count()
+    if bought_n >= int(_c["max_per_day"]):
+        log_mode(log, mode, "当日已买 %d 只（上限 %d），本轮跳过" % (
+            bought_n, int(_c["max_per_day"])))
+        return {"gateway": gateway, "mode": mode, "real": real, "ok": [], "rejected": []}
+    if held_n >= int(_c["max_holdings"]):
+        log_mode(log, mode, "当前持仓 %d 只（上限 %d），本轮跳过" % (
+            held_n, int(_c["max_holdings"])))
+        return {"gateway": gateway, "mode": mode, "real": real, "ok": [], "rejected": []}
+    # 2026-11-20 暴跌熔断闸（用户口径：暴跌立刻清仓/不新开仓，回撤-20.8%->-2.3%）
+    try:
+        import _crash_circuit as CC
+        from _kline_store import load_store as _LS
+        _st = _LS()
+        _idx = {'kc': [x for x in (_st.get("sh000688", {}).get("snaps") or []) if x.get("close")],
+                'cy': [x for x in (_st.get("sz399006", {}).get("snaps") or []) if x.get("close")]}
+        # 2026-11-20：接 ABC 浪闸——只有 C 浪末端新鲜买点才允许从熔断恢复
+        _abc = None
+        try:
+            import _abc_wave as _AW
+            _abc = _AW.signal(_idx['kc'], pct=5.0, fresh_days=3)
+        except Exception as _e:  # noqa: BLE001
+            log_mode(log, mode, '[ABC/BB] 信号异常(按无信号处理): %s' % _e)
+            pass
+        # 2026-11-21 BB乖离率(BIAS6)(BIAS6)拐头：BB线拐头向下=常态清仓信号
+        _bb = None
+        try:
+            import _huabao_bb as _BT
+            _bb = _BT.signal(_idx['kc'], n=6)
+        except Exception as _e:  # noqa: BLE001
+            log_mode(log, mode, '[ABC/BB/熔断] 信号异常(按无信号处理): %s' % _e)
+            pass
+        _cs = CC.state(_idx, has_signal=bool(cands), mode="r2", abc_action=_abc, bb_action=_bb)
+        if _cs.get("halted") or _cs.get("clear"):
+            log_mode(log, mode, "暴跌熔断[%s]：暂停新开仓（%s, weight=%s）" % (mode, _cs.get("reason"), _cs.get("weight")))
+            return {"gateway": gateway, "mode": mode, "real": real, "ok": [], "rejected": [],
+                    "crash_halt": _cs.get("reason")}
+    except Exception as _e:  # noqa: BLE001
+        log_mode(log, mode, '[ABC/BB/熔断] 信号异常(按无信号处理): %s' % _e)
+        pass
+    for c in cands[:int(_c["max_per_day"]) - bought_n]:   # 只补当日剩余额度
         if _already_bought(c["code"], today):
             log_mode(log, mode, "%s 今日已买过，跳过" % c["code"])
             continue
@@ -470,12 +599,12 @@ def main():
 
     cands = candidates(store, max_items=a.max)
     _c = cfg()
-    log_mode(None, mode, "共振买入候选（最多%d只，股价≤%.0f，仓位≤%.0f×%.0f%%=%.0f可用）" % (
-        int(_c["max_stocks"]), float(_c["max_price"]), float(_c["capital_limit"]),
+    log_mode(None, mode, "共振买入候选（每轮选最优质1只·当日最多%d只，股价≤%.0f，仓位≤%.0f×%.0f%%=%.0f可用）" % (
+        int(_c["max_per_day"]), float(_c["max_price"]), float(_c["capital_limit"]),
         float(_c["position_ratio"]) * 100, available_capital()))
     for c in cands:
         print("  %s %s 质量%.1f(趋势%.0f/有效%.0f/基本面%.0f) 共振%d 趋势%s → %s %.2f" % (
-            c["code"], c["name"], c["score"], c["quality"]["trend_score"],
+            c["code"], c["name"], c["quality"]["score"], c["quality"]["trend_score"],
             c["quality"]["eff_score"], c["quality"]["fundamental_proxy"],
             c["resonance"], c["trend"], c["action"], c["price"]))
         for rung in c.get("ladder") or []:

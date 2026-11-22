@@ -41,6 +41,13 @@ import java.time.LocalTime
 object AutoTradeExecutor {
 
     private const val TAG = "AutoTradeExecutor"
+    /** 2026-11-22 §66：Wave历史Top30（PC _wave_history_stats.json），APK排序加权与PC同口径。 */
+    private val waveTop = setOf(
+        "688825","301666","301275","688428","688722","688581","301696","688796","300747","300898",
+        "300826","300708","301589","300975","688578","301531","301055","688778","688523","301081",
+        "301608","300014","300622","300040","300311","688981","300138","301183","300881","301039"
+    )
+
     private const val PLAN_FILE = "auto_trade_plan.json"
     private const val STATE_FILE = "auto_trade_state.json"
     const val STRATEGY_ID = "review_auto"
@@ -590,11 +597,28 @@ object AutoTradeExecutor {
             Log.i(TAG, "自动买入：虚拟盘可用资金 0，跳过")
             return@withContext 0
         }
+        // 2026-11-20 暴跌熔断：熔断中停止一切新买入（清仓由 autoRiskExit 执行）
+        val csBuy = crashState(ctx, hasSignal = cands.isNotEmpty())
+        if (csBuy.halted || csBuy.clear) {
+            Log.i(TAG, "[CrashCircuit] 熔断中，停止自动买入: ${csBuy.reason}")
+            return@withContext 0
+        // 2026-11-21 BB家族变盘闸：向下变盘暂停买入（向上变盘放行）
+        try {
+            val bbVar = com.chin.stockanalysis.strategy.techsignal.BBFamily.variantRisk(
+                StockDatabase.getInstance(ctx).dailySnapshotDao().getByCode("sh000001", 120)
+            )
+            if (bbVar.risk == "down" || bbVar.risk == "squeeze") {
+                Log.i(TAG, "[BBFamily] ${bbVar.reason}，暂停自动买入")
+                return@withContext 0
+            }
+        } catch (e: Exception) { /* BB闸失败不阻塞 */ }
+        }
         // 2026-11-14 §64 ③：单票预算改为**按该票所属板块指数**三态（688→科创50 / 300,301→创业板 /
         //   其余→上证），在下面循环里逐票算；`st` 仅作全市场兜底与通知文案。
         // ★ A 表③（2026-11-01）浮亏禁加仓：**已持有的票一律不再自动买入**（不加仓、不摊薄成本），
         //   只有浮盈的仓位才允许人工「＋加仓」（见 QuantFragmentBase.showAddMorePositionDialog）。
-        val picks = cands.sortedByDescending { it.score }
+        // 2026-11-22 §66 范式定案：PC=BB+Wave排序；APK无BB分，按 score + wave历史加权近似同口径
+        val picks = cands.sortedByDescending { it.score + (if (PositionSync.bare(it.stockCode) in waveTop) 5 else 0) }
             .filter { PositionSync.bare(it.stockCode) !in held }
             .distinctBy { PositionSync.bare(it.stockCode) }
             .take(MAX_NEW_BUYS_PER_DAY - bought)
@@ -654,6 +678,28 @@ object AutoTradeExecutor {
      * · 浮盈 ≥ takeProfitPct（默认 +3%）→ 减半仓（留半仓让利润奔跑）
      * 只用实时价；取不到就跳过（不回落缓存）。成交自动回写 real_positions。
      */
+    /** 2026-11-20：读科创50/创业板日K判断熔断；状态存 SharedPreferences（跨轮次）。 */
+    private suspend fun crashState(ctx: Context, hasSignal: Boolean = false): CrashCircuit.Result {
+        val dao = StockDatabase.getInstance(ctx).dailySnapshotDao()
+        suspend fun idx(codes: List<String>): List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity> {
+            for (c in codes) {
+                val full = com.chin.stockanalysis.strategy.trade.trading.PositionSync.full(c)
+                val snaps = dao.getByCode(full, 80)
+                if (snaps.size >= 6) return snaps.sortedBy { it.date }
+            }
+            return emptyList()
+        }
+        val kc = idx(listOf("sh000688", "000688"))
+        val cy = idx(listOf("sz399006", "399006"))
+        val sp = ctx.getSharedPreferences("auto_trade_state", Context.MODE_PRIVATE)
+        val halted = sp.getBoolean("crash_halted", false)
+        // 2026-11-21 BB乖离率(BIAS6)(BIAS6)闸：BB SELL清仓/BUY放行，与PC同口径
+        val bbSig = try {
+            com.chin.stockanalysis.strategy.techsignal.HuabaoBB.signal(kc, n = 6)
+        } catch (e: Exception) { null }
+        return CrashCircuit.state(kc, cy, hasSignal = hasSignal, prevHalted = halted, bbAction = bbSig)
+    }
+
     suspend fun autoRiskExit(ctx: Context): Int = withContext(Dispatchers.IO) {
         if (!inTradingWindow()) return@withContext 0
         val p = ReviewParamStore.load(ctx)
@@ -661,6 +707,33 @@ object AutoTradeExecutor {
         val held = db.realPositionDao().getAllActive().filter { it.quantity > 0 && it.avgBuyPrice > 0 }
         if (held.isEmpty()) return@withContext 0
         val locked = lockedBare(ctx)
+        // 2026-11-20 暴跌熔断：立刻清仓（非减仓），覆盖止损/止盈
+        val cs = crashState(ctx)
+        val spCrash = ctx.getSharedPreferences("auto_trade_state", Context.MODE_PRIVATE)
+        spCrash.edit().putBoolean("crash_halted", cs.halted).apply()
+        if (cs.clear && cs.halted) {
+            val gwCrash = TradingApi.get(ctx, TradeMode.VIRTUAL)
+            if (gwCrash is PaperTradingGateway) {
+                gwCrash.seedFromReal(held.map {
+                    TradePosition(code = it.stockCode, name = it.stockName, qty = it.quantity,
+                        available = it.quantity, avgCost = it.avgBuyPrice, last = it.currentPrice)
+                })
+            }
+            var n = 0
+            val fillsCrash = mutableListOf<TradeFill>()
+            val namesCrash = HashMap<String, String>()
+            for (pos in held) {
+                if (PositionSync.bare(pos.stockCode) in locked) continue
+                val q = TradingApi.RealtimeQuoteProvider.quote(pos.stockCode) ?: continue
+                val ord = TradeOrder(code = PositionSync.full(pos.stockCode), side = "sell", qty = pos.quantity,
+                    price = q.price, orderType = "limit", reason = "熔断清仓:${cs.reason}")
+                val f = runCatching { gwCrash.submit(listOf(ord), "crash_circuit") }.getOrNull()?.firstOrNull()
+                if (f != null && f.status == "filled") { fillsCrash.add(f); namesCrash[PositionSync.full(pos.stockCode)] = pos.stockName; n++ }
+            }
+            if (fillsCrash.isNotEmpty()) PositionSync.applyFills(ctx, fillsCrash, namesCrash)
+            Log.w(TAG, "[CrashCircuit] 熔断清仓 $n 只: ${cs.reason}")
+            return@withContext n
+        }
         val acted = riskState(ctx)
         val gw = TradingApi.get(ctx, TradeMode.VIRTUAL)
         if (gw is PaperTradingGateway) {

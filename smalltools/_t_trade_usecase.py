@@ -42,6 +42,20 @@ CN_PRIORITY = {"HIGH": "高", "MEDIUM": "中", "LOW": "低"}
 CN_SIGNAL = {BUY: "正T", RTS: "反T", "NONE": "无"}
 
 
+def _tt_swing(snaps):
+    """2026-11-21：自动识别股票类型选信号引擎（织布机专属，其它默认+模板参数）。"""
+    try:
+        import _archetype_signal as _AS
+        from _stock_archetype import weave_score
+        if weave_score(snaps)>=0.3:
+            return _AS.auto_signal(snaps)
+        import _swing_indicators as _SI, _swing_signal as _SS, _style_profile as _SP
+        params=(_SP.match(snaps)[1] or {}).get('params',{})
+        return _SS.state_at(_SI.compute(snaps),len(snaps)-1,params)
+    except Exception:
+        return {'action':'HOLD','score':0,'parts':[]}
+
+
 def _cn_intent(v):
     return CN_INTENT.get(v, v)
 
@@ -856,6 +870,30 @@ def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
         elif _savg >= 3.0:
             score += 5
             bd.append('板块+5(%s强)' % _slabel)
+    # (8c) 2026-11-21 波段组合信号（用户瑞芯微口径）：高抛低吸方向与做T方向一致性
+    _sw = extra.get('swing_signal') or {}
+    _swa = _sw.get('action')
+    if _swa == 'SELL_TRADE' and st == BUY:
+        score -= 8; bd.append('波段-8(高位该高抛,不宜正T买)')
+    elif _swa == 'SELL_TRADE' and st == RTS:
+        score += 8; bd.append('波段+8(高位反T卖占优)')
+    elif _swa == 'BUY' and st == BUY:
+        score += 8; bd.append('波段+8(低位正T买占优)')
+    elif _swa == 'BUY' and st == RTS:
+        score -= 8; bd.append('波段-8(低位该低吸,不宜反T卖)')
+    # (8d) 2026-11-21 做T作战手册闸：正T六条件全满足/反T高抛≥4项才动手
+    _mg = extra.get('manual_gate') or {}
+    _mact = _mg.get('action')
+    if _mact == 'SELL_FIRST' and st == BUY:
+        score -= 12; bd.append('手册闸-12(该反T高抛,不宜正T买)')
+    elif _mact == 'SELL_FIRST' and st == RTS:
+        score += 12; bd.append('手册闸+12(反T高抛成立)')
+    elif _mact == 'BUY_FIRST' and st == BUY:
+        score += 12; bd.append('手册闸+12(正T六条件成立)')
+    elif _mact == 'BUY_FIRST' and st == RTS:
+        score -= 12; bd.append('手册闸-12(该正T低吸,不宜反T卖)')
+    elif _mact == 'HOLD' and st in (BUY, RTS):
+        score -= 6; bd.append('手册闸-6(未达做T门槛,不动手)')
     # (9) 商品链（期货/库存，2026-10-07 新增）：周期/资源票吃期现联动
     try:
         import _commodity_chain as _cc
@@ -913,6 +951,8 @@ def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
         'sell_tiers': [round(x, 2) for x in sell_tiers],
         'note': note,
         'regime': regime_str,
+        'swing_signal': {'action': _sw.get('action', 'HOLD'), 'score': _sw.get('score', 0),
+                         'parts': _sw.get('parts', [])} if _sw else None,
     }
 
 
@@ -1094,6 +1134,11 @@ def _tt_n_signal_synthesize(ctx, node, inputs):
             'rt_preclose': (cur_map.get(h['code']) or {}).get('pre_close'),
             'rt_chg': (cur_map.get(h['code']) or {}).get('chg_pct', 0.0),
             'sector_trend': _tt_sector_trend(h.get('name', ''), h.get('sector', ''), h.get('code', '')),
+            # 2026-11-21 波段组合信号（用户瑞芯微口径）：做T高抛低吸，非清仓依据
+            'swing_signal': _tt_swing(h.get('snaps', [])),
+            # 2026-11-21 做T作战手册闸
+            'manual_gate': (lambda: __import__('_t_manual_gate', fromlist=['gate']).gate(
+                h.get('snaps', [])))() if len(h.get('snaps', []))>=65 else {'action':'HOLD','score':0},
         }
         rec = _tt_synthesize({'code': h['code'], 'name': h['name'], 'qty': h.get('qty', 0), 'sector': h.get('sector', '')},
                              h.get('basics'), intent_t, h.get('snaps', []), asof, extra)
@@ -1192,6 +1237,11 @@ def run_t_trade(asof=None, use_realtime=None):
             'rt_preclose': rt.get('pre_close') if rt else None,
             'rt_chg': rt.get('chg_pct') if rt else 0.0,
             'sector_trend': _tt_sector_trend(h.get('name', ''), h.get('sector', ''), h.get('code', '')),
+            # 2026-11-21 波段组合信号（做T高抛低吸）
+            'swing_signal': _tt_swing(live),
+            # 2026-11-21 做T作战手册闸
+            'manual_gate': (lambda: __import__('_t_manual_gate', fromlist=['gate']).gate(
+                live))() if len(live)>=65 else {'action':'HOLD','score':0},
         }
         results.append(_tt_synthesize(h, basics, it, live, asof, extra))
     _tt_persist(asof, results)

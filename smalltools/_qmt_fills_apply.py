@@ -62,6 +62,16 @@ def _sent_direction_map():
     return m
 
 
+def _parse_side(rid):
+    """兼容真实单 B|/S| 与模拟单 BS|/SS| 前缀（2026-11-20）。"""
+    r = str(rid or "")
+    if r.startswith("BS|") or r.startswith("B|"):
+        return "buy"
+    if r.startswith("SS|") or r.startswith("S|"):
+        return "sell"
+    return ""
+
+
 def apply(dry=False, log=None):
     """处理 fills.json 中未应用的 DEAL 回报，更新 qmt_live 事实源。"""
     import _qmt_live as QL
@@ -97,8 +107,8 @@ def apply(dry=False, log=None):
         px = float(d.get("price") or 0.0)
         side = str(d.get("side") or "")
         if not side:
-            # 兜底：remark 形如 "B|..." / "S|..."，再退回 SENT 映射
-            side = "buy" if rid.startswith("B|") else ("sell" if rid.startswith("S|") else "")
+            # 兜底：remark 形如 B|/S|/BS|/SS|，再退回 SENT 映射
+            side = _parse_side(rid)   # 2026-11-20 修：兼容 BS|/SS| 模拟单前缀
             if not side:
                 for k, v in sent_map.items():
                     if rid.endswith(k) or k in rid:

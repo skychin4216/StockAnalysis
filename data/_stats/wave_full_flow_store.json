@@ -1,0 +1,58 @@
+{
+  "兖矿能源": {
+    "name": "兖矿能源",
+    "bars": 2467,
+    "low_buy_n": 135,
+    "high_sell_n": 93,
+    "buy_r5_avg": 24.61,
+    "buy_win5": 48.1,
+    "buy_r10_avg": 35.18,
+    "sold_ratio": 8.9,
+    "sell_r_avg": 136.55,
+    "sell_win": 41.7,
+    "high_r5_avg": 7.37,
+    "high_sell_correct": 48.4
+  },
+  "晋控煤业": {
+    "name": "晋控煤业",
+    "bars": 4402,
+    "low_buy_n": 194,
+    "high_sell_n": 140,
+    "buy_r5_avg": -0.42,
+    "buy_win5": 52.6,
+    "buy_r10_avg": 1.06,
+    "sold_ratio": 6.2,
+    "sell_r_avg": 5.03,
+    "sell_win": 66.7,
+    "high_r5_avg": -0.61,
+    "high_sell_correct": 54.3
+  },
+  "陕西煤业": {
+    "name": "陕西煤业",
+    "bars": 1776,
+    "low_buy_n": 69,
+    "high_sell_n": 75,
+    "buy_r5_avg": 10.3,
+    "buy_win5": 68.1,
+    "buy_r10_avg": 33.63,
+    "sold_ratio": 10.1,
+    "sell_r_avg": -7.11,
+    "sell_win": 28.6,
+    "high_r5_avg": 0.83,
+    "high_sell_correct": 46.7
+  },
+  "格力电器": {
+    "name": "格力电器",
+    "bars": 2478,
+    "low_buy_n": 56,
+    "high_sell_n": 109,
+    "buy_r5_avg": 4.34,
+    "buy_win5": 60.7,
+    "buy_r10_avg": 5.01,
+    "sold_ratio": 3.6,
+    "sell_r_avg": 16.1,
+    "sell_win": 100.0,
+    "high_r5_avg": 0.73,
+    "high_sell_correct": 50.5
+  }
+}

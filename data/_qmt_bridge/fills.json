@@ -1,0 +1,24 @@
+{
+  "fills": [
+    {
+      "status": "CANCEL_FAILED",
+      "remark": "BS|sz000823|demo",
+      "reason": "Python argument types in\n    None.None(str, str, __PyContext)\ndid not match C++ signature:\n    None(class std::basic_str",
+      "ts_epoch": 1795176649.9821281,
+      "ts": "2026-11-20 20:10:49"
+    },
+    {
+      "id": "000823.SZ17.57100",
+      "status": "SENT",
+      "ret": 0,
+      "code": "000823.SZ",
+      "qty": 100,
+      "price": 17.57,
+      "side": "buy",
+      "tag": "DEMO",
+      "token": "1795176644|910900002205|StockAnalysisResonance|7ae2aac507aa07129ac813f38a7ca8a622cbb43f527b4569a9ea919a26a672ab",
+      "ts_epoch": 1795176650.0099053,
+      "ts": "2026-11-20 20:10:50"
+    }
+  ]
+}

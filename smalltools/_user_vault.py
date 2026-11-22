@@ -44,7 +44,7 @@ AAD = b"stockanalysis-user-vault-v1"
 DEFAULTS = {
     "account": {"broker": "", "account_id": "", "env": "SIM", "note": ""},
     "prefs": {"capital_limit": 50000.0, "position_ratio": 0.5, "max_price": 50.0,
-              "max_stocks": 1, "main_board_only": True, "wave_allow": True},
+              "max_stocks": 3, "main_board_only": True, "wave_allow": True},
     "holdings": {"positions": [], "updated": ""},
     "orders": {},     # code -> {mode, buy_tiers, sell_tiers, stop_loss, take_profit, conditions}
     "qmt": {"enabled": False, "strategy_name": "StockAnalysisResonance",

@@ -842,6 +842,7 @@ class WatchlistUnifiedFragment : Fragment() {
                 }
                 withContext(Dispatchers.Main) {
                     filterQuery = ""
+                    bar?.clearSearch()        // 2026-11-20：同步清空搜索框
                     renderList()
                     ambushCtl?.invalidate()   // 2026-11-17：重扫埋伏，确保已在自选的票进观察区
                     Toast.makeText(requireContext(), "✅ ${wl.stockName}(${wl.stockCode}) 已在备选池", Toast.LENGTH_SHORT).show()
@@ -1021,6 +1022,7 @@ class WatchlistUnifiedFragment : Fragment() {
             withContext(Dispatchers.Main) {
                 Toast.makeText(ctx, "✅ 已添加 $name($code) 到备选池", Toast.LENGTH_SHORT).show()
                 filterQuery = ""      // 清空搜索词，让新票显示出来
+                bar?.clearSearch()    // 2026-11-20：同步清空输入框，否则文字回调又把旧搜索词写回
                 renderList()
                 ambushCtl?.invalidate()   // 2026-11-17：下次点「埋伏」重扫，新票立即出现在观察区
                 // 2026-11-19：新增即自动云同步 → PC 每轮守护自动下载合并进备选池
@@ -1182,8 +1184,11 @@ class WatchlistUnifiedFragment : Fragment() {
         // 再按「打分 + 加减分」稳定重排，并在名称后加档位标记（用户口径：股池里也要筛）。
         // 2026-11-14：顶部统一控制条 —— 持仓成分 / 搜索（只影响展示，不改备选池本身）
         // 2026-11-16：并入「搜索无结果→自动解析添加」的临时票（去重）
-        val existingCodes = items.map { it.code }.toSet()
-        var list = items + manualAddedStocks.filter { it.code !in existingCodes }
+        // 2026-11-20：按裸码归一化去重（兖矿能源 sh600188/600188 曾显示两条）
+        fun bare(c: String) = com.chin.stockanalysis.strategy.gate.SectorHoldIndex.bare(c)
+        val seenBare = HashSet<String>()
+        var list = items.filter { seenBare.add(bare(it.code)) } +
+            manualAddedStocks.filter { seenBare.add(bare(it.code)) }
         if (holdOnly) {
             val holds = holdCodes
             list = if (holds.isEmpty()) emptyList() else list.filter {

@@ -6104,6 +6104,12 @@ def _do_round(slot, dry, use_ctx, log):
     label = "上午" if slot == "am" else "下午"
     n_next = _load_rhythm()["rounds"].get(slot, 0) + 1
     log("[%s] 整轮选股（%s 第%d轮）…" % (now.strftime("%H:%M:%S"), label, n_next))
+    # 2026-11-22 P2修：每轮导出股池给QMT（原仅在15:10收盘总结导出，日内池变更不同步）
+    try:
+        import _qmt_pool_export as _QPE
+        _QPE.export()
+    except Exception:
+        pass
     # 2026-09-11：按间隔先刷新今日盘中实时快照，使本轮「当日选股」主线随盘变化
     # （此前整天读 T-1 定格）。dry 预演不触发子进程；快照失败仅留痕、本轮照跑。
     if not dry and _snap_should_refresh(slot):
@@ -6166,6 +6172,16 @@ def _do_round(slot, dry, use_ctx, log):
         import _resonance_executor as _RE
         _store = _RE.load_store()
         _sells = _RE.sell_candidates(_store)
+        # 2026-11-22：止盈单并入（浮盈≥1.5%即卖，胜率关键；网格回测88.1%）
+        try:
+            _tps = _RE.take_profit_candidates(_store)
+            if _tps:
+                log("💰 止盈信号 %d 只：%s" % (len(_tps), ",".join(t["code"] for t in _tps[:5])))
+                _sells = list(_sells) + [{"code": t["code"], "name": t["name"],
+                                          "sell_signal": "止盈", "date": t["date"],
+                                          "next_open": None} for t in _tps]
+        except Exception as _e:
+            log("止盈检查异常(忽略)：%s" % _e)
         _ok, _why = _RE.live_allowed()
         # 守护统一走 API_SIM（真实接口+模拟）记账；只有用户显式设 RESONANCE_MODE=API_LIVE
         # 且总闸+子闸全开才真下单 —— 测试阶段绝不误下真单。
@@ -6187,6 +6203,12 @@ def _do_round(slot, dry, use_ctx, log):
 
 def _push_eod_summary(dry, use_ctx, log):
     """15:10 收盘总结：当日选股汇总 + 持仓回顾 + 纪律 + 鼓励（无做T/买卖点指令）。"""
+    # 2026-11-21：每轮导出我们的股池给 QMT 内置策略（它据此取K线，替代硬编码10只）
+    try:
+        import _qmt_pool_export as _QPE
+        _QPE.export()
+    except Exception:  # noqa: BLE001
+        pass
     try:
         cache = load_cache()
         industry = build_industry()

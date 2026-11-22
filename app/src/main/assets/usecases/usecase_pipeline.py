@@ -10573,3 +10573,52 @@ def _register_resonance_gate():
 
 
 RESONANCE_GATE_REGISTERED = _register_resonance_gate()
+
+# ── 2026-11-20：拉高出货风险识别节点（供选股/做T多 usecase 共用）──
+def _register_distribution_risk():
+    """注册 distribution_risk：对候选池每票算急拉出货风险，输出 [(code, risk, score)] 并降权/标记。
+    算法单一事实源 = smalltools/_distribution_risk.py；APK 镜像 = DistributionRiskNode.kt。
+    """
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'smalltools'))
+        import _distribution_risk as _dr
+
+        @register("distribution_risk")
+        def _distribution_risk_node(ctx, node, inputs):
+            cfg = node.config or {}
+            src = cfg.get("sourceNode") or ""
+            mode = cfg.get("mode") or "report"   # report=只标记 boost=降权 filter=剔除高风险
+            pool = ctx.get(src) if src else (inputs.get("n_merge") if isinstance(inputs, dict) else None)
+            out = []
+            try:
+                items = list(pool or [])
+            except Exception:  # noqa: BLE001
+                items = []
+            for it in items:
+                code = it[0] if isinstance(it, (list, tuple)) else (it.get("code") if isinstance(it, dict) else None)
+                if not code:
+                    continue
+                snaps = None
+                try:
+                    from _kline_store import load_store
+                    snaps = (load_store().get(code) or {}).get("snaps") or []
+                except Exception:  # noqa: BLE001
+                    pass
+                r = _dr.score(snaps)
+                mult = _dr.multiplier(r)
+                out.append((code, r["risk"], r["score"], mult))
+                if mode in ("boost", "filter") and isinstance(it, dict):
+                    it["risk_score"] = r["score"]
+                    it["risk_label"] = r["risk"]
+                    if mode == "boost":
+                        it["score"] = float(it.get("score") or 0) * mult
+            ctx.stage(node.id, out)
+            return out
+
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+DISTRIBUTION_RISK_REGISTERED = _register_distribution_risk()
+

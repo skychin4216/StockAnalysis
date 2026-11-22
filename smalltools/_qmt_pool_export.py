@@ -1,0 +1,75 @@
+# -*- coding: utf-8 -*-
+"""导出股池代码列表给 QMT 内置策略（2026-11-21）。
+
+QMT 策略内硬编码10只票不够用 → 改为 PC 把我们的股池（备选池 watch 为主 + 龙头 leaders + 持仓 holdings）
+写到 data/_qmt_bridge/pool_export.json，QMT 策略读它遍历调 get_market_data_ex 取全量K线导出。
+
+源：data/candidate_universe.json（watch/leaders/holdings/midcap）+ data/_watchlist.json（手工备选）
+输出：data/_qmt_bridge/pool_export.json = {ts, codes:[QMT格式 600000.SH...], meta}
+用法：python smalltools/_qmt_pool_export.py [--include-midcap]
+"""
+from __future__ import print_function
+import argparse, json, os, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+UNIV = os.path.join(ROOT, 'data', 'candidate_universe.json')
+WATCH = os.path.join(ROOT, 'data', '_watchlist.json')
+OUT = os.path.join(ROOT, 'data', '_qmt_bridge', 'pool_export.json')
+
+
+def to_qmt(code):
+    """sh600000/600000/600000.SH → 600000.SH"""
+    c = str(code or '').strip().upper()
+    if c.startswith(('SH', 'SZ', 'BJ')) and len(c) > 2 and c[2:3] != '.':
+        num, mkt = c[2:], c[:2]
+    elif '.' in c:
+        num, mkt = c.split('.', 1)
+    else:
+        num = c
+        mkt = 'SH' if num.startswith(('6', '5', '9')) else ('BJ' if num.startswith('8') else 'SZ')
+    return num + '.' + mkt
+
+
+def export(include_midcap=False):
+    """导出股池（供守护每轮调用，无 argparse 副作用）。返回 out dict。"""
+    codes = set()
+    try:
+        d = json.load(open(UNIV, encoding='utf-8'))
+        for w in (d.get('watch') or []):
+            codes.add(to_qmt(w))
+        for g in (d.get('leaders') or []):
+            for c in (g.get('codes') or []):
+                codes.add(to_qmt(c))
+        for h in (d.get('holdings') or []):
+            codes.add(to_qmt(h))
+        if include_midcap:
+            for c in (d.get('midcap') or []):
+                codes.add(to_qmt(c))
+    except Exception as e:
+        sys.stderr.write('[qmt_pool] 读 candidate_universe 失败 %s\n' % e)
+    try:
+        for w in (json.load(open(WATCH, encoding='utf-8')) or []):
+            codes.add(to_qmt(w.get('code')))
+    except Exception:
+        pass
+    out = {'ts': time.time(), 'codes': sorted(codes),
+           'meta': {'n': len(codes),
+                    'sources': ['watch', 'leaders', 'holdings', '_watchlist']
+                               + (['midcap'] if include_midcap else [])}}
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--include-midcap', action='store_true')
+    a = ap.parse_args()
+    out = export(a.include_midcap)
+    print('导出', out['meta']['n'], '只 ->', OUT)
+    print('sample', out['codes'][:10])
+
+
+if __name__ == '__main__':
+    main()
