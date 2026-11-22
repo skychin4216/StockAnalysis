@@ -308,7 +308,8 @@ def take_profit_candidates(store, target_pct=None):
     """2026-11-22 网格回测新增：持仓浮盈达 target% 即止盈（胜率关键，data/_stats/wave_grid_opt.json）。
     300只n=13720：3%低吸+1.5%止盈 胜率88.1%。用户口径"价差为正即成功、小波动也算"。
     """
-    tgt = float(target_pct if target_pct is not None else cfg().get("wave_take_profit_pct", 1.5))
+    # 2026-11-22 §72：改ATR自适应止盈（固定百分比扣成本后为负）
+    tgt = float(target_pct if target_pct is not None else cfg().get("wave_take_profit_pct", 0))
     try:
         with open(HOLDINGS, "r", encoding="utf-8") as f:
             holds = json.load(f).get("positions") or []
@@ -320,14 +321,30 @@ def take_profit_candidates(store, target_pct=None):
         cost = float(p.get("avg") or p.get("cost") or 0)
         if cost <= 0:
             continue
-        snaps = [s for s in (store.get(code, {}).get("snaps") or []) if s.get("close")][-5:]
-        if not snaps:
+        snaps = [s for s in (store.get(code, {}).get("snaps") or []) if s.get("close")]
+        if len(snaps) < 20:
             continue
         cur = float(snaps[-1]["close"])
-        gain = (cur / cost - 1) * 100
-        if gain >= tgt:
+        # ATR自适应出场
+        try:
+            import _wave_atr_exit as _WAE
+            half = bool(p.get("wave_half_sold"))
+            peak = float(p.get("wave_peak") or 0)
+            r = _WAE.exit_signal(snaps[-60:], cost, half_sold=half, peak_price=peak,
+                                 first_k=float(cfg().get("wave_first_atr", 3.0)),
+                                 trail_k=float(cfg().get("wave_trail_atr", 2.0)),
+                                 sl_k=float(cfg().get("wave_stop_atr", 2.0)),
+                                 max_hold=int(cfg().get("wave_hold_max", 25)))
+            act = r.get("action")
+        except Exception:  # noqa: BLE001
+            act = "HOLD"; r = {"reason": "ATR出场异常"}
+        if act in ("SELL_ALL", "SELL_HALF"):
             out.append({"code": code, "name": p.get("name", ""),
-                        "reason": "止盈+%.1f%%(≥%.1f%%)" % (gain, tgt),
+                        "reason": r.get("reason", ""), "partial": act == "SELL_HALF",
+                        "cost": cost, "cur": cur, "date": snaps[-1]["date"]})
+        elif tgt > 0 and (cur / cost - 1) * 100 >= tgt:
+            out.append({"code": code, "name": p.get("name", ""),
+                        "reason": "止盈+%.1f%%" % ((cur / cost - 1) * 100),
                         "cost": cost, "cur": cur, "date": snaps[-1]["date"]})
     return out
 
