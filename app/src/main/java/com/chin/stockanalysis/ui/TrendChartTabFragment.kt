@@ -621,8 +621,8 @@ class TrendChartTabFragment : Fragment() {
                 gravity = Gravity.END
                 setPadding(dp(4), dp(2), dp(4), dp(2))
                 setOnClickListener {
-                    if (jumpable) jumpToTrendAndFocus(displayName, code, en, tag)
-                    toast("$tag：${patternTip(tag)}")
+                    // 2026-11-23 用户口径：技术扫描点击 → 统一进股票详情页（不再跳趋势图子页）
+                    openStockDetail(code, displayName)
                 }
             })
             rightCol.addView(TextView(ctx).apply {

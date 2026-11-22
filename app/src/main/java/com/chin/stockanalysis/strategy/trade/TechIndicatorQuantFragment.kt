@@ -571,6 +571,8 @@ class TechIndicatorQuantFragment : Fragment() {
         })
         // 7 个信号副图（按引擎顺序，含未勾选的也展示以便观察；评分仅对勾选生效）
         for (sig in Sig.values()) {
+            // 2026-11-23 用户口径：经典多头排列(TREND)速览已展示，详情页不再重复(常为空)
+            if (sig == Sig.TREND) continue
             val plot = o.plots[sig] ?: continue
             val ev = o.evals.first { it.sig == sig }
             bodyBox.addView(card { c ->

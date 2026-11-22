@@ -195,8 +195,11 @@ object TechSignalEngine {
             if (bull && abs(maobv[n - 1]) > 0 && abs(obv[n - 1] - maobv[n - 1]) / abs(maobv[n - 1]) <= 0.03) {
                 addHint = " · 回踩均线可加仓"
             }
+            // 2026-11-23 用户反馈：OBV原始值几十万，刻度夸张 → 统一除以1万，显示"万手"
+            val obvW = DoubleArray(n) { if (obv[it].isNaN()) Double.NaN else obv[it] / 10000.0 }
+            val maobvW = DoubleArray(n) { if (maobv[it].isNaN()) Double.NaN else maobv[it] / 10000.0 }
             plots[Sig.OBV] = Plot(
-                lines = listOf("OBV" to obv, "MAOBV30" to maobv),
+                lines = listOf("OBV(万手)" to obvW, "MAOBV30" to maobvW),
                 buys = buys, sells = sells
             )
             evals += Eval(Sig.OBV, Sig.OBV in enabled, bull, if (bull && Sig.OBV in enabled) SCORE_PER_SIGNAL else 0,

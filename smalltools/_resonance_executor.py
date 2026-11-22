@@ -309,7 +309,34 @@ def candidates(store, max_items=5, min_strong=None):
             "score": int(_bbboost.get("delta", 0)) + int(_waveboost[0]) + _sectorboost,
         })
     out.sort(key=lambda x: -x["score"])
-    return out[:int(cfg().get("max_per_round", 1))]   # 用户2026-11-20：每轮只选1只最优质
+    # 2026-11-23 用户口径：当日信号>3只时只买评分最高的3只（避免分散过度）
+    _cap = int(cfg().get("max_signals_per_day", 3))
+    if _cap > 0 and len(out) > _cap:
+        out = out[:_cap]
+    return out[:int(cfg().get("max_per_round", 1))]   # 每轮选1只最优质
+
+
+def _update_hold_state(holdings_path, code, patch):
+    """更新 _holdings.json 中某票的状态字段（wave_half_sold/wave_peak等）。"""
+    try:
+        with open(holdings_path, "r", encoding="utf-8") as f:
+            doc = json.load(f)
+    except Exception:
+        return False
+    pos = doc.get("positions") or []
+    changed = False
+    for p in pos:
+        if (p.get("code") or p.get("symbol")) == code:
+            p.update(patch); changed = True
+    if changed:
+        try:
+            tmp = holdings_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(doc, f, ensure_ascii=False, indent=2)
+            os.replace(tmp, holdings_path)
+        except Exception:
+            return False
+    return changed
 
 
 def take_profit_candidates(store, target_pct=None):
@@ -350,6 +377,19 @@ def take_profit_candidates(store, target_pct=None):
             out.append({"code": code, "name": p.get("name", ""),
                         "reason": r.get("reason", ""), "partial": act == "SELL_HALF",
                         "cost": cost, "cur": cur, "date": snaps[-1]["date"]})
+            # 2026-11-23 修bug：卖半仓后必须写回状态，否则下次又卖一半→卖光
+            if act == "SELL_HALF":
+                try:
+                    _update_hold_state(HOLDINGS, code,
+                                       {"wave_half_sold": True,
+                                        "wave_peak": max(peak, cur)})
+                except Exception:  # noqa: BLE001
+                    pass
+            elif act == "SELL_ALL":
+                try:
+                    _update_hold_state(HOLDINGS, code, {"wave_pending_exit": True})
+                except Exception:  # noqa: BLE001
+                    pass
         elif tgt > 0 and (cur / cost - 1) * 100 >= tgt:
             out.append({"code": code, "name": p.get("name", ""),
                         "reason": "止盈+%.1f%%" % ((cur / cost - 1) * 100),
