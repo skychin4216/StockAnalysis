@@ -48,6 +48,30 @@ object AutoTradeExecutor {
         "301608","300014","300622","300040","300311","688981","300138","301183","300881","301039"
     )
 
+    /** 2026-11-22 §78：code->板块映射（仅主板），APK板块识别用。 */
+    private var sectorMapCache: org.json.JSONObject? = null
+    private fun sectorMap(ctx: android.content.Context): org.json.JSONObject {
+        sectorMapCache?.let { return it }
+        val o = try {
+            val txt = ctx.assets.open("data/sector_map.json").bufferedReader().use { it.readText() }
+            org.json.JSONObject(txt).also { sectorMapCache = it }
+        } catch (e: Exception) { org.json.JSONObject() }
+        return o
+    }
+
+    /** 该票的板块名（无则null）。 */
+    private fun sectorOf(ctx: android.content.Context, code: String): String? {
+        val m = sectorMap(ctx).optJSONObject("sector_of") ?: return null
+        val bare = PositionSync.bare(code)
+        return if (m.has(bare)) m.optString(bare) else null
+    }
+
+    /** 是否主板（600/601/603/605/000/001/002）。 */
+    private fun isMainBoard(code: String): Boolean {
+        val b = PositionSync.bare(code)
+        return b.startsWith("600"); b.startsWith("601"); b.startsWith("603"); b.startsWith("605"); b.startsWith("000"); b.startsWith("001"); b.startsWith("002")
+    }
+
     /** 2026-11-22 §75：分组wave参数（板块/走势/全局），与PC _wave_group_profile 同口径。 */
     private var waveParamsCache: org.json.JSONObject? = null
     private fun waveParams(ctx: android.content.Context): org.json.JSONObject {
@@ -629,7 +653,9 @@ object AutoTradeExecutor {
         // ★ A 表③（2026-11-01）浮亏禁加仓：**已持有的票一律不再自动买入**（不加仓、不摊薄成本），
         //   只有浮盈的仓位才允许人工「＋加仓」（见 QuantFragmentBase.showAddMorePositionDialog）。
         // 2026-11-22 §66 范式定案：PC=BB+Wave排序；APK无BB分，按 score + wave历史加权近似同口径
+        // 2026-11-22 §78：只买主板（用户口径：目前只能买主板标的）
         val picks = cands.sortedByDescending { it.score + (if (PositionSync.bare(it.stockCode) in waveTop) 5 else 0) }
+            .filter { isMainBoard(it.stockCode) }
             .filter { PositionSync.bare(it.stockCode) !in held }
             .distinctBy { PositionSync.bare(it.stockCode) }
             .take(MAX_NEW_BUYS_PER_DAY - bought)
