@@ -160,21 +160,11 @@
     <!-- 个股买共振闸（2026-11-17 用户口径）：只认「买共振出现后还没出现卖点共振」的票。
          mode=report 先只记录（回测 _resonance_pipeline_bt.py A/B 后再定 boost/filter）；
          env RESONANCE_GATE 可全局覆盖。 -->
-    <Node id="n_resgate" name="个股买共振闸" module="resonance_gate">
-      <config>
-        <param name="sourceNode" value="n_d5gate" />
-        <param name="mode" value="report" />
-        <param name="minStrong" value="3" />
-        <param name="fresh" value="10" />
-        <param name="resBuyBonus" value="3" />
-        <param name="resPenalty" value="0" />
-      </config>
-    </Node>
     <!-- 短线「优先龙头/行业/概念」加分（2026-11-11）：命中风口标签候选 +bonus 后重排，
          选不到则自然回落全量备选池；中长线不接本节点 = 优先备选池（不偏动量热点）。 -->
     <Node id="n_lc_boost" name="龙头/行业/概念加分" module="leader_concept_boost">
       <config>
-        <param name="sourceNode" value="n_resgate" />
+        <param name="sourceNode" value="n_d5gate" />
         <param name="enabled" value="true" />
         <param name="mode" value="priority" />
         <param name="cap" value="5" />
@@ -502,20 +492,13 @@
       <TargetNodeId>n_d5gate</TargetNodeId>
       <TargetPortId>0</TargetPortId>
     </Link>
+    <!-- Layer 6 → 7: AI精选 → 买入订单生成 -->
     <Link>
       <SourceNodeId>n_d5gate</SourceNodeId>
-      <SourcePortId>0</SourcePortId>
-      <TargetNodeId>n_resgate</TargetNodeId>
-      <TargetPortId>0</TargetPortId>
-    </Link>
-    <Link>
-      <SourceNodeId>n_resgate</SourceNodeId>
       <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_lc_boost</TargetNodeId>
       <TargetPortId>0</TargetPortId>
     </Link>
-
-    <!-- Layer 6 → 7: AI精选 → 买入订单生成 -->
     <Link>
       <SourceNodeId>n_lc_boost</SourceNodeId>
       <SourcePortId>0</SourcePortId>

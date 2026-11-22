@@ -1,0 +1,133 @@
+{
+  "updated": "2026-11-22",
+  "global": {
+    "wave_disc_pct": 4.5,
+    "wave_take_profit_pct": 0.8,
+    "wave_stop_pct": 10.0,
+    "wave_hold_max": 10,
+    "wave_res_min": 2
+  },
+  "sector": {
+    "传媒": {
+      "wave_disc_pct": 4.0,
+      "wave_take_profit_pct": 0.6,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 10,
+      "wave_res_min": 2
+    },
+    "白酒": {
+      "wave_disc_pct": 2.0,
+      "wave_take_profit_pct": 0.6,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 10,
+      "wave_res_min": 2
+    },
+    "软件开发": {
+      "wave_disc_pct": 4.5,
+      "wave_take_profit_pct": 0.6,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 10,
+      "wave_res_min": 2
+    },
+    "银行": {
+      "wave_disc_pct": 2.0,
+      "wave_take_profit_pct": 0.8,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 15,
+      "wave_res_min": 2
+    },
+    "白色家电": {
+      "wave_disc_pct": 2.5,
+      "wave_take_profit_pct": 0.8,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 15,
+      "wave_res_min": 2
+    },
+    "航运": {
+      "wave_disc_pct": 2.0,
+      "wave_take_profit_pct": 0.6,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 15,
+      "wave_res_min": 2
+    },
+    "证券": {
+      "wave_disc_pct": 2.5,
+      "wave_take_profit_pct": 0.6,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 15,
+      "wave_res_min": 2
+    },
+    "电网设备": {
+      "wave_disc_pct": 3.5,
+      "wave_take_profit_pct": 0.8,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 10,
+      "wave_res_min": 2
+    },
+    "乘用车": {
+      "wave_disc_pct": 2.5,
+      "wave_take_profit_pct": 0.6,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 15,
+      "wave_res_min": 2
+    },
+    "汽车零部件": {
+      "wave_disc_pct": 3.5,
+      "wave_take_profit_pct": 1.0,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 15,
+      "wave_res_min": 2
+    },
+    "风电设备": {
+      "wave_disc_pct": 2.0,
+      "wave_take_profit_pct": 0.6,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 15,
+      "wave_res_min": 2
+    },
+    "计算机设备": {
+      "wave_disc_pct": 2.0,
+      "wave_take_profit_pct": 0.6,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 15,
+      "wave_res_min": 2
+    },
+    "中药": {
+      "wave_disc_pct": 2.0,
+      "wave_take_profit_pct": 0.6,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 15,
+      "wave_res_min": 2
+    }
+  },
+  "style": {
+    "VOLATILE": {
+      "wave_disc_pct": 6.0,
+      "wave_take_profit_pct": 0.6,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 10,
+      "wave_res_min": 2
+    },
+    "MID_VOL": {
+      "wave_disc_pct": 5.0,
+      "wave_take_profit_pct": 0.6,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 15,
+      "wave_res_min": 2
+    },
+    "LOW_VOL": {
+      "wave_disc_pct": 4.0,
+      "wave_take_profit_pct": 0.6,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 15,
+      "wave_res_min": 2
+    },
+    "WEAVE": {
+      "wave_disc_pct": 2.5,
+      "wave_take_profit_pct": 0.6,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 15,
+      "wave_res_min": 2
+    }
+  }
+}

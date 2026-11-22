@@ -74,18 +74,36 @@ def classify_style(snaps):
         return 'UNKNOWN'
 
 
-def sector_of(code):
-    """从 leader 映射取板块。"""
+_SECTOR_CACHE=None
+
+
+def _build_sector_map():
+    """构建 code6 -> board 映射（适配 _industry_leader_map 的 sectors/core_leaders 结构）。"""
+    global _SECTOR_CACHE
+    if _SECTOR_CACHE is not None: return _SECTOR_CACHE
+    m={}
     try:
         import json as _j
-        m=_j.load(open(os.path.join(ROOT,'data','_industry_leader_map.json'),encoding='utf-8'))
-        bare=str(code)[-6:]
-        for sec,val in (m or {}).items():
-            codes=val if isinstance(val,list) else (val.get('codes') if isinstance(val,dict) else [])
-            if any(bare in str(x) for x in codes): return sec
+        d=_j.load(open(os.path.join(ROOT,'data','_industry_leader_map.json'),encoding='utf-8'))
+        for s in (d.get('sectors') or []):
+            board=s.get('board') or s.get('track')
+            if not board: continue
+            for l in (s.get('core_leaders') or []):
+                c=str(l.get('code') or '')[-6:]
+                if len(c)==6: m[c]=board
+            for k in ('day_hot','month_hot'):
+                c=str((s.get(k) or {}).get('code') or '')[-6:]
+                if len(c)==6: m[c]=board
     except Exception:
         pass
-    return None
+    _SECTOR_CACHE=m
+    return m
+
+
+def sector_of(code):
+    """code -> board（适配 core_leaders 结构）。"""
+    m=_build_sector_map()
+    return m.get(str(code)[-6:])
 
 
 def profile_for(code, snaps=None):
@@ -93,8 +111,10 @@ def profile_for(code, snaps=None):
     idx=load_index()
     sec=sector_of(code)
     if sec:
-        g=load_group('sector',sec)
-        if g and g.get('params'): return {'source':'sector:'+sec,'params':dict(GLOBAL_DEFAULT,**g['params'])}
+        # 文件名归一化（去Ⅱ/空格/斜杠），与 _wave_sector_fit 保存时一致
+        for k in (sec, sec.replace('/','_').replace('Ⅱ','').replace(' ',''), sec.replace('Ⅱ','').replace(' ',''), sec.replace('Ⅱ','')):
+            g=load_group('sector',k)
+            if g and g.get('params'): return {'source':'sector:'+k,'params':dict(GLOBAL_DEFAULT,**g['params'])}
     if snaps:
         st=classify_style(snaps)
         g=load_group('style',st)

@@ -1,0 +1,16 @@
+{
+  "name": "板块-传媒",
+  "sector": "传媒",
+  "n": 4,
+  "win": 95.9,
+  "avg": 5.27,
+  "signals": 169,
+  "params": {
+    "wave_disc_pct": 4.0,
+    "wave_take_profit_pct": 0.6,
+    "wave_stop_pct": 10,
+    "wave_hold_max": 10,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

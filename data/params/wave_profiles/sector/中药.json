@@ -1,0 +1,16 @@
+{
+  "name": "板块-中药Ⅱ",
+  "sector": "中药Ⅱ",
+  "n": 2,
+  "win": 94.7,
+  "avg": 2.52,
+  "signals": 190,
+  "params": {
+    "wave_disc_pct": 2.0,
+    "wave_take_profit_pct": 0.6,
+    "wave_stop_pct": 10,
+    "wave_hold_max": 15,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

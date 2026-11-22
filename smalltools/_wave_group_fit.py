@@ -16,7 +16,10 @@ from _resonance_signals import _signal_points
 import _wave_group_profile as GP
 
 
-def build(snaps):
+def build(snaps, since='2015-01-01'):
+    # 2015后开始（2008-2014前复权跳变严重，会污染统计）
+    if since:
+        snaps=[s for s in snaps if s.get('date','')>=since]
     ind=PI.compute(snaps); c=ind['close']; n=len(c)
     if n<200: return None
     ma10=PI.sma(c,10); v=ind['volume']
@@ -59,7 +62,7 @@ def grid(arrs):
                     if cur>=tgt: sell_i=j; pnl=cur; break
                 if sell_i is None:
                     sell_i=min(i+hold,n-1); pnl=max(-20,min(20,(c[sell_i]/buy-1)*100))
-                trades.append(pnl); i=sell_i+1
+                trades.append(max(-20,min(20,pnl))); i=sell_i+1
         if len(trades)<150: continue
         wr=sum(1 for x in trades if x>0)*100.0/len(trades)
         avg=statistics.mean(trades)

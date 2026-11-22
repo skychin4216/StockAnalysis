@@ -1,0 +1,16 @@
+{
+  "name": "板块-银行",
+  "sector": "银行",
+  "n": 2,
+  "win": 82.2,
+  "avg": 30.05,
+  "signals": 214,
+  "params": {
+    "wave_disc_pct": 2.0,
+    "wave_take_profit_pct": 0.8,
+    "wave_stop_pct": 10,
+    "wave_hold_max": 15,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

@@ -1,0 +1,16 @@
+{
+  "name": "板块-乘用车",
+  "sector": "乘用车",
+  "n": 3,
+  "win": 93.1,
+  "avg": 3.53,
+  "signals": 204,
+  "params": {
+    "wave_disc_pct": 2.5,
+    "wave_take_profit_pct": 0.6,
+    "wave_stop_pct": 10,
+    "wave_hold_max": 15,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

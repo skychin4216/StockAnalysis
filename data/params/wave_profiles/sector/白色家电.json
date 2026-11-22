@@ -1,0 +1,16 @@
+{
+  "name": "板块-白色家电",
+  "sector": "白色家电",
+  "n": 3,
+  "win": 94.4,
+  "avg": 3.99,
+  "signals": 162,
+  "params": {
+    "wave_disc_pct": 2.5,
+    "wave_take_profit_pct": 0.8,
+    "wave_stop_pct": 10,
+    "wave_hold_max": 15,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

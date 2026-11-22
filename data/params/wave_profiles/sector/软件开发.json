@@ -1,0 +1,16 @@
+{
+  "name": "板块-软件开发",
+  "sector": "软件开发",
+  "n": 4,
+  "win": 91.3,
+  "avg": 4.5,
+  "signals": 150,
+  "params": {
+    "wave_disc_pct": 4.5,
+    "wave_take_profit_pct": 0.6,
+    "wave_stop_pct": 10,
+    "wave_hold_max": 10,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

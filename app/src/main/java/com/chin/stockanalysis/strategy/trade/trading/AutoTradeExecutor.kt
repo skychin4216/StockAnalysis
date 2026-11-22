@@ -48,6 +48,17 @@ object AutoTradeExecutor {
         "301608","300014","300622","300040","300311","688981","300138","301183","300881","301039"
     )
 
+    /** 2026-11-22 §75：分组wave参数（板块/走势/全局），与PC _wave_group_profile 同口径。 */
+    private var waveParamsCache: org.json.JSONObject? = null
+    private fun waveParams(ctx: android.content.Context): org.json.JSONObject {
+        waveParamsCache?.let { return it }
+        val o = try {
+            val txt = ctx.assets.open("data/wave_params.json").bufferedReader().use { it.readText() }
+            org.json.JSONObject(txt).also { waveParamsCache = it }
+        } catch (e: Exception) { org.json.JSONObject() }
+        return o
+    }
+
     private const val PLAN_FILE = "auto_trade_plan.json"
     private const val STATE_FILE = "auto_trade_state.json"
     const val STRATEGY_ID = "review_auto"
