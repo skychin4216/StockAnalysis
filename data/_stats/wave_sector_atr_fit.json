@@ -1,0 +1,476 @@
+{
+  "note": "板块参数ATR版(盈亏比优先)",
+  "cost": 0.3,
+  "sectors": {
+    "创新药": {
+      "win": 54.3,
+      "pl": 1.76,
+      "avg": 5.42,
+      "n": 35,
+      "avg_win": 19.18,
+      "avg_loss": 10.92,
+      "days": 19.6,
+      "n_stocks": 4,
+      "params": {
+        "disc": 5.0,
+        "first_k": 3,
+        "trail_k": 2,
+        "sl_k": 2
+      }
+    },
+    "医疗器械": {
+      "win": 61.1,
+      "pl": 1.35,
+      "avg": 3.61,
+      "n": 36,
+      "avg_win": 11.14,
+      "avg_loss": 8.23,
+      "days": 22.1,
+      "n_stocks": 3,
+      "params": {
+        "disc": 2.5,
+        "first_k": 4,
+        "trail_k": 2,
+        "sl_k": 2
+      }
+    },
+    "中药": {
+      "win": 55.4,
+      "pl": 1.26,
+      "avg": 1.82,
+      "n": 65,
+      "avg_win": 9.08,
+      "avg_loss": 7.19,
+      "days": 17.0,
+      "n_stocks": 2,
+      "params": {
+        "disc": 2.0,
+        "first_k": 2,
+        "trail_k": 1.5,
+        "sl_k": 1.5
+      }
+    },
+    "化学制药": {
+      "win": 63.3,
+      "pl": 1.48,
+      "avg": 3.69,
+      "n": 49,
+      "avg_win": 9.6,
+      "avg_loss": 6.48,
+      "days": 20.6,
+      "n_stocks": 5,
+      "params": {
+        "disc": 2.0,
+        "first_k": 4,
+        "trail_k": 2,
+        "sl_k": 2
+      }
+    },
+    "化工": {
+      "win": 42.9,
+      "pl": 1.43,
+      "avg": 0.31,
+      "n": 35,
+      "avg_win": 10.83,
+      "avg_loss": 7.57,
+      "days": 18.8,
+      "n_stocks": 5,
+      "params": {
+        "disc": 2.0,
+        "first_k": 3,
+        "trail_k": 2,
+        "sl_k": 2
+      }
+    },
+    "农业种植": {
+      "win": 59.0,
+      "pl": 1.53,
+      "avg": 4.96,
+      "n": 61,
+      "avg_win": 15.38,
+      "avg_loss": 10.04,
+      "days": 21.0,
+      "n_stocks": 3,
+      "params": {
+        "disc": 3.0,
+        "first_k": 4,
+        "trail_k": 2,
+        "sl_k": 2
+      }
+    },
+    "林业": {
+      "win": 60.6,
+      "pl": 1.27,
+      "avg": 2.24,
+      "n": 33,
+      "avg_win": 7.61,
+      "avg_loss": 6.01,
+      "days": 19.5,
+      "n_stocks": 5,
+      "params": {
+        "disc": 2.0,
+        "first_k": 2,
+        "trail_k": 1.5,
+        "sl_k": 1.5
+      }
+    },
+    "渔业": {
+      "win": 33.3,
+      "pl": 1.56,
+      "avg": -0.84,
+      "n": 30,
+      "avg_win": 8.89,
+      "avg_loss": 5.7,
+      "days": 15.1,
+      "n_stocks": 5,
+      "params": {
+        "disc": 2.0,
+        "first_k": 2,
+        "trail_k": 1.5,
+        "sl_k": 1.5
+      }
+    },
+    "生猪养殖": {
+      "win": 48.5,
+      "pl": 1.6,
+      "avg": 1.7,
+      "n": 33,
+      "avg_win": 10.47,
+      "avg_loss": 6.56,
+      "days": 19.9,
+      "n_stocks": 5,
+      "params": {
+        "disc": 2.0,
+        "first_k": 3,
+        "trail_k": 2,
+        "sl_k": 2
+      }
+    },
+    "锂电池": {
+      "win": 46.3,
+      "pl": 1.56,
+      "avg": 1.61,
+      "n": 136,
+      "avg_win": 13.46,
+      "avg_loss": 8.62,
+      "days": 14.2,
+      "n_stocks": 3,
+      "params": {
+        "disc": 2.0,
+        "first_k": 2,
+        "trail_k": 1.5,
+        "sl_k": 1.5
+      }
+    },
+    "半导体": {
+      "win": 56.0,
+      "pl": 1.87,
+      "avg": 6.6,
+      "n": 91,
+      "avg_win": 20.27,
+      "avg_loss": 10.84,
+      "days": 20.4,
+      "n_stocks": 5,
+      "params": {
+        "disc": 4.0,
+        "first_k": 4,
+        "trail_k": 2,
+        "sl_k": 2
+      }
+    },
+    "光通信": {
+      "win": 58.8,
+      "pl": 2.01,
+      "avg": 8.45,
+      "n": 85,
+      "avg_win": 22.02,
+      "avg_loss": 10.94,
+      "days": 21.3,
+      "n_stocks": 5,
+      "params": {
+        "disc": 5.0,
+        "first_k": 4,
+        "trail_k": 2,
+        "sl_k": 2
+      }
+    },
+    "有色金属": {
+      "win": 63.3,
+      "pl": 1.4,
+      "avg": 6.63,
+      "n": 60,
+      "avg_win": 17.81,
+      "avg_loss": 12.69,
+      "days": 17.9,
+      "n_stocks": 5,
+      "params": {
+        "disc": 5.0,
+        "first_k": 2,
+        "trail_k": 1.5,
+        "sl_k": 1.5
+      }
+    },
+    "贵金属": {
+      "win": 64.8,
+      "pl": 1.32,
+      "avg": 6.56,
+      "n": 71,
+      "avg_win": 17.21,
+      "avg_loss": 13.04,
+      "days": 16.5,
+      "n_stocks": 5,
+      "params": {
+        "disc": 5.0,
+        "first_k": 2,
+        "trail_k": 1.5,
+        "sl_k": 1.5
+      }
+    },
+    "煤炭": {
+      "win": 70.0,
+      "pl": 1.45,
+      "avg": 14.63,
+      "n": 60,
+      "avg_win": 29.68,
+      "avg_loss": 20.48,
+      "days": 22.1,
+      "n_stocks": 4,
+      "params": {
+        "disc": 5.0,
+        "first_k": 4,
+        "trail_k": 2,
+        "sl_k": 2
+      }
+    },
+    "银行": {
+      "win": 65.6,
+      "pl": 1.48,
+      "avg": 5.77,
+      "n": 96,
+      "avg_win": 13.61,
+      "avg_loss": 9.2,
+      "days": 21.8,
+      "n_stocks": 4,
+      "params": {
+        "disc": 2.0,
+        "first_k": 4,
+        "trail_k": 2,
+        "sl_k": 2
+      }
+    },
+    "券商": {
+      "win": 62.5,
+      "pl": 1.0,
+      "avg": 3.02,
+      "n": 32,
+      "avg_win": 12.04,
+      "avg_loss": 12.03,
+      "days": 21.4,
+      "n_stocks": 4,
+      "params": {
+        "disc": 5.0,
+        "first_k": 3,
+        "trail_k": 2,
+        "sl_k": 2
+      }
+    },
+    "保险": {
+      "win": 67.4,
+      "pl": 0.98,
+      "avg": 2.96,
+      "n": 43,
+      "avg_win": 8.68,
+      "avg_loss": 8.9,
+      "days": 22.9,
+      "n_stocks": 5,
+      "params": {
+        "disc": 2.5,
+        "first_k": 3,
+        "trail_k": 2,
+        "sl_k": 2
+      }
+    },
+    "电力": {
+      "win": 71.0,
+      "pl": 1.41,
+      "avg": 5.58,
+      "n": 31,
+      "avg_win": 11.07,
+      "avg_loss": 7.86,
+      "days": 19.4,
+      "n_stocks": 3,
+      "params": {
+        "disc": 4.0,
+        "first_k": 2,
+        "trail_k": 1.5,
+        "sl_k": 1.5
+      }
+    },
+    "电网设备": {
+      "win": 63.2,
+      "pl": 1.64,
+      "avg": 6.37,
+      "n": 38,
+      "avg_win": 15.66,
+      "avg_loss": 9.55,
+      "days": 18.2,
+      "n_stocks": 4,
+      "params": {
+        "disc": 5.0,
+        "first_k": 2,
+        "trail_k": 1.5,
+        "sl_k": 1.5
+      }
+    },
+    "机器人": {
+      "win": 54.8,
+      "pl": 1.28,
+      "avg": 2.33,
+      "n": 42,
+      "avg_win": 11.99,
+      "avg_loss": 9.37,
+      "days": 17.5,
+      "n_stocks": 3,
+      "params": {
+        "disc": 4.0,
+        "first_k": 2,
+        "trail_k": 1.5,
+        "sl_k": 1.5
+      }
+    },
+    "端侧AI": {
+      "win": 53.3,
+      "pl": 1.91,
+      "avg": 4.55,
+      "n": 45,
+      "avg_win": 15.78,
+      "avg_loss": 8.28,
+      "days": 20.5,
+      "n_stocks": 5,
+      "params": {
+        "disc": 3.5,
+        "first_k": 3,
+        "trail_k": 2,
+        "sl_k": 2
+      }
+    },
+    "传媒文化": {
+      "win": 52.4,
+      "pl": 2.27,
+      "avg": 6.65,
+      "n": 42,
+      "avg_win": 21.16,
+      "avg_loss": 9.31,
+      "days": 21.4,
+      "n_stocks": 3,
+      "params": {
+        "disc": 5.0,
+        "first_k": 4,
+        "trail_k": 2,
+        "sl_k": 2
+      }
+    },
+    "军工": {
+      "win": 71.0,
+      "pl": 1.14,
+      "avg": 7.67,
+      "n": 31,
+      "avg_win": 16.84,
+      "avg_loss": 14.74,
+      "days": 16.4,
+      "n_stocks": 3,
+      "params": {
+        "disc": 5.0,
+        "first_k": 2,
+        "trail_k": 1.5,
+        "sl_k": 1.5
+      }
+    },
+    "白酒": {
+      "win": 75.0,
+      "pl": 1.61,
+      "avg": 13.16,
+      "n": 32,
+      "avg_win": 22.13,
+      "avg_loss": 13.74,
+      "days": 16.1,
+      "n_stocks": 4,
+      "params": {
+        "disc": 5.0,
+        "first_k": 2,
+        "trail_k": 1.5,
+        "sl_k": 1.5
+      }
+    },
+    "家电": {
+      "win": 50.8,
+      "pl": 2.37,
+      "avg": 5.66,
+      "n": 65,
+      "avg_win": 18.9,
+      "avg_loss": 7.99,
+      "days": 20.9,
+      "n_stocks": 3,
+      "params": {
+        "disc": 2.5,
+        "first_k": 4,
+        "trail_k": 2,
+        "sl_k": 2
+      }
+    },
+    "水泥建材": {
+      "win": 61.8,
+      "pl": 1.27,
+      "avg": 5.36,
+      "n": 34,
+      "avg_win": 16.93,
+      "avg_loss": 13.33,
+      "days": 20.6,
+      "n_stocks": 5,
+      "params": {
+        "disc": 2.5,
+        "first_k": 4,
+        "trail_k": 2,
+        "sl_k": 2
+      }
+    },
+    "房地产": {
+      "win": 56.4,
+      "pl": 2.26,
+      "avg": 6.54,
+      "n": 39,
+      "avg_win": 17.6,
+      "avg_loss": 7.77,
+      "days": 21.3,
+      "n_stocks": 3,
+      "params": {
+        "disc": 4.0,
+        "first_k": 4,
+        "trail_k": 2,
+        "sl_k": 2
+      }
+    },
+    "汽车整车": {
+      "win": 60.5,
+      "pl": 1.76,
+      "avg": 5.43,
+      "n": 38,
+      "avg_win": 14.28,
+      "avg_loss": 8.14,
+      "days": 21,
+      "n_stocks": 2,
+      "params": {
+        "disc": 2.5,
+        "first_k": 4,
+        "trail_k": 2,
+        "sl_k": 2
+      }
+    }
+  },
+  "loss_feat": {
+    "n": 621,
+    "avg_atr_pct": 7.66,
+    "avg_disc": 5.3,
+    "avg_res": 2.55
+  }
+}
