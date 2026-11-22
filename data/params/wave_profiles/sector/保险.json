@@ -1,0 +1,16 @@
+{
+  "name": "板块-保险",
+  "sector": "保险",
+  "n": 5,
+  "win": 100.0,
+  "avg": 5.06,
+  "signals": 67,
+  "params": {
+    "wave_disc_pct": 3.0,
+    "wave_take_profit_pct": 2.0,
+    "wave_stop_pct": 8,
+    "wave_hold_max": 15,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

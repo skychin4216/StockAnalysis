@@ -63,7 +63,7 @@ def grid(arrs):
                 if sell_i is None:
                     sell_i=min(i+hold,n-1); pnl=max(-20,min(20,(c[sell_i]/buy-1)*100))
                 trades.append(max(-20,min(20,pnl))); i=sell_i+1
-        if len(trades)<150: continue
+        if len(trades)<60: continue
         wr=sum(1 for x in trades if x>0)*100.0/len(trades)
         avg=statistics.mean(trades)
         if best is None or (wr,avg)>best[:2]:

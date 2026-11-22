@@ -65,8 +65,12 @@ def _trend_of(snaps):
     return "平", False
 
 
-def dynamic_order(snaps, idx=None, live_price=0.0, now_hm=None, strength=3, code=""):
-    """根据实时趋势 + 尾盘低点偏好，决定低吸档/中档挂单。now_hm=(h,m) 或 None。"""
+def dynamic_order(snaps, idx=None, live_price=0.0, now_hm=None, strength=3, code="", wave_mode=False):
+    """根据实时趋势 + 尾盘低点偏好，决定低吸档/中档挂单。now_hm=(h,m) 或 None。
+
+    wave_mode=True（2026-11-22 §76 端到端回测定案）：不走低吸档死等，
+    改「次日走弱市价」——ATR出场净期望+4.07%最优。
+    """
     rng = predict_resonance_range(snaps, idx, buy_strength=strength)
     if not rng.get("enough") or rng.get("buy_low") is None:
         return {"action": "SKIP", "price": 0.0, "reason": "低吸区间数据不足/振幅不够"}
@@ -76,6 +80,12 @@ def dynamic_order(snaps, idx=None, live_price=0.0, now_hm=None, strength=3, code
     tail = _tail_low_bias(code)   # 该票历史低点偏尾盘比例（无统计则 None）
     px = live_price if live_price > 0 else (rng["base"])
     low_bias = tail is not None and tail >= 0.6
+
+    # ⓪ wave模式：次日走弱即市价买（端到端回测最优：次日走弱+ATR分批=+4.07%）
+    if wave_mode:
+        return {"action": "BUY_WEAK", "price": round(live_price if live_price > 0 else rng["base"], 3),
+                "tiers": tiers, "trend": trend, "tail_bias": tail,
+                "reason": "wave模式:次日走弱市价买(成交率44%%>死挂33%%,ATR出场净+4.07%%)"}
 
     # ① 实时价已低于低吸下沿 → 立即买（比挂单便宜）
     if live_price > 0 and live_price <= lo:

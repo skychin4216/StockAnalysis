@@ -1,0 +1,16 @@
+{
+  "name": "板块-端侧AI",
+  "sector": "端侧AI",
+  "n": 5,
+  "win": 99.0,
+  "avg": 4.68,
+  "signals": 96,
+  "params": {
+    "wave_disc_pct": 3.5,
+    "wave_take_profit_pct": 0.6,
+    "wave_stop_pct": 5,
+    "wave_hold_max": 5,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

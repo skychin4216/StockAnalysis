@@ -1,0 +1,16 @@
+{
+  "name": "板块-家电",
+  "sector": "家电",
+  "n": 3,
+  "win": 95.4,
+  "avg": 4.13,
+  "signals": 65,
+  "params": {
+    "wave_disc_pct": 3.0,
+    "wave_take_profit_pct": 0.6,
+    "wave_stop_pct": 10,
+    "wave_hold_max": 10,
+    "wave_res_min": 3
+  },
+  "updated": "2026-11-22"
+}

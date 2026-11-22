@@ -1,0 +1,16 @@
+{
+  "name": "板块-电力",
+  "sector": "电力",
+  "n": 3,
+  "win": 100.0,
+  "avg": 4.39,
+  "signals": 66,
+  "params": {
+    "wave_disc_pct": 3.5,
+    "wave_take_profit_pct": 1.0,
+    "wave_stop_pct": 10,
+    "wave_hold_max": 10,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

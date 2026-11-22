@@ -1,0 +1,16 @@
+{
+  "name": "板块-汽车整车",
+  "sector": "汽车整车",
+  "n": 2,
+  "win": 95.1,
+  "avg": 3.76,
+  "signals": 123,
+  "params": {
+    "wave_disc_pct": 2.5,
+    "wave_take_profit_pct": 0.6,
+    "wave_stop_pct": 10,
+    "wave_hold_max": 15,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

@@ -1,0 +1,16 @@
+{
+  "name": "板块-传媒文化",
+  "sector": "传媒文化",
+  "n": 3,
+  "win": 95.5,
+  "avg": 5.47,
+  "signals": 66,
+  "params": {
+    "wave_disc_pct": 4.0,
+    "wave_take_profit_pct": 0.6,
+    "wave_stop_pct": 10,
+    "wave_hold_max": 5,
+    "wave_res_min": 3
+  },
+  "updated": "2026-11-22"
+}

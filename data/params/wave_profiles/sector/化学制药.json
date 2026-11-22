@@ -1,0 +1,16 @@
+{
+  "name": "板块-化学制药",
+  "sector": "化学制药",
+  "n": 5,
+  "win": 97.2,
+  "avg": 2.54,
+  "signals": 109,
+  "params": {
+    "wave_disc_pct": 2.0,
+    "wave_take_profit_pct": 0.6,
+    "wave_stop_pct": 10,
+    "wave_hold_max": 15,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

@@ -1,0 +1,16 @@
+{
+  "name": "板块-创新药",
+  "sector": "创新药",
+  "n": 4,
+  "win": 95.9,
+  "avg": 4.28,
+  "signals": 73,
+  "params": {
+    "wave_disc_pct": 3.5,
+    "wave_take_profit_pct": 0.6,
+    "wave_stop_pct": 8,
+    "wave_hold_max": 10,
+    "wave_res_min": 3
+  },
+  "updated": "2026-11-22"
+}

@@ -1,0 +1,16 @@
+{
+  "name": "板块-水泥建材",
+  "sector": "水泥建材",
+  "n": 5,
+  "win": 93.8,
+  "avg": 3.74,
+  "signals": 64,
+  "params": {
+    "wave_disc_pct": 2.0,
+    "wave_take_profit_pct": 0.8,
+    "wave_stop_pct": 8,
+    "wave_hold_max": 10,
+    "wave_res_min": 3
+  },
+  "updated": "2026-11-22"
+}

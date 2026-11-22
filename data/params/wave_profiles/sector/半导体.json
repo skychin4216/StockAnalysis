@@ -1,0 +1,16 @@
+{
+  "name": "板块-半导体",
+  "sector": "半导体",
+  "n": 5,
+  "win": 94.9,
+  "avg": 4.11,
+  "signals": 235,
+  "params": {
+    "wave_disc_pct": 3.5,
+    "wave_take_profit_pct": 0.6,
+    "wave_stop_pct": 10,
+    "wave_hold_max": 15,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

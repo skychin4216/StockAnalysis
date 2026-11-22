@@ -17,7 +17,12 @@ OUT=os.path.join(ROOT,'data','_stats','wave_sector_fit.json')
 
 
 def sector_codes():
-    """板块→龙头股代码列表。"""
+    """板块→代表股：优先扩展表，回落行业龙头映射。"""
+    try:
+        from _sector_extra_map import EXTRA_SECTORS
+        return {k: list(v) for k, v in EXTRA_SECTORS.items()}
+    except Exception:
+        pass
     try:
         d=json.load(open(os.path.join(ROOT,'data','_industry_leader_map.json'),encoding='utf-8'))
         out={}

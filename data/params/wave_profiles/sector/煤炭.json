@@ -1,0 +1,16 @@
+{
+  "name": "板块-煤炭",
+  "sector": "煤炭",
+  "n": 4,
+  "win": 86.9,
+  "avg": 6.15,
+  "signals": 122,
+  "params": {
+    "wave_disc_pct": 3.5,
+    "wave_take_profit_pct": 0.6,
+    "wave_stop_pct": 10,
+    "wave_hold_max": 10,
+    "wave_res_min": 3
+  },
+  "updated": "2026-11-22"
+}

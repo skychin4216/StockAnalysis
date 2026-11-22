@@ -1,0 +1,16 @@
+{
+  "name": "板块-农药化肥",
+  "sector": "农药化肥",
+  "n": 5,
+  "win": 93.3,
+  "avg": 2.15,
+  "signals": 60,
+  "params": {
+    "wave_disc_pct": 2.0,
+    "wave_take_profit_pct": 0.6,
+    "wave_stop_pct": 5,
+    "wave_hold_max": 10,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

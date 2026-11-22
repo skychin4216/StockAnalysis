@@ -1,0 +1,16 @@
+{
+  "name": "板块-化工",
+  "sector": "化工",
+  "n": 5,
+  "win": 87.7,
+  "avg": 1.25,
+  "signals": 81,
+  "params": {
+    "wave_disc_pct": 2.0,
+    "wave_take_profit_pct": 0.6,
+    "wave_stop_pct": 10,
+    "wave_hold_max": 10,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

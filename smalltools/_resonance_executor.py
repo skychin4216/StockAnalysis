@@ -245,6 +245,14 @@ def candidates(store, max_items=5, min_strong=None):
                     _wave_disc = float(cfg().get("wave_disc_pct", 6.0))
                 if cur > 0 and order["price"] <= cur * (1 - _wave_disc / 100.0):
                     wave_mode = True   # 波段例外：深折价低吸可做
+                    # 2026-11-22 §76：wave票改「次日走弱市价」入场（端到端回测最优）
+                    try:
+                        _wo = dynamic_order(win, idx=last, live_price=0.0,
+                                            strength=buy[last], code=code, wave_mode=True)
+                        if _wo.get("action") != "SKIP":
+                            order = _wo
+                    except Exception:  # noqa: BLE001
+                        pass
                 else:
                     continue
             else:

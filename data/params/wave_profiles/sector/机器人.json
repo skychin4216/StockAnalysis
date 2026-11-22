@@ -1,0 +1,16 @@
+{
+  "name": "板块-机器人",
+  "sector": "机器人",
+  "n": 3,
+  "win": 95.7,
+  "avg": 3.9,
+  "signals": 94,
+  "params": {
+    "wave_disc_pct": 3.0,
+    "wave_take_profit_pct": 0.8,
+    "wave_stop_pct": 8,
+    "wave_hold_max": 10,
+    "wave_res_min": 3
+  },
+  "updated": "2026-11-22"
+}

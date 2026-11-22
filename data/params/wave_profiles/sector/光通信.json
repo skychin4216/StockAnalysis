@@ -1,0 +1,16 @@
+{
+  "name": "板块-光通信",
+  "sector": "光通信",
+  "n": 5,
+  "win": 94.9,
+  "avg": 7.21,
+  "signals": 138,
+  "params": {
+    "wave_disc_pct": 6.0,
+    "wave_take_profit_pct": 1.5,
+    "wave_stop_pct": 8,
+    "wave_hold_max": 10,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

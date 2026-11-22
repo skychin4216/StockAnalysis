@@ -1,0 +1,16 @@
+{
+  "name": "板块-房地产",
+  "sector": "房地产",
+  "n": 3,
+  "win": 96.8,
+  "avg": 5.23,
+  "signals": 63,
+  "params": {
+    "wave_disc_pct": 3.5,
+    "wave_take_profit_pct": 1.5,
+    "wave_stop_pct": 5,
+    "wave_hold_max": 10,
+    "wave_res_min": 3
+  },
+  "updated": "2026-11-22"
+}

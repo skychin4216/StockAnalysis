@@ -1,0 +1,16 @@
+{
+  "name": "板块-军工",
+  "sector": "军工",
+  "n": 3,
+  "win": 92.9,
+  "avg": 4.74,
+  "signals": 99,
+  "params": {
+    "wave_disc_pct": 4.0,
+    "wave_take_profit_pct": 0.6,
+    "wave_stop_pct": 8,
+    "wave_hold_max": 15,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}
