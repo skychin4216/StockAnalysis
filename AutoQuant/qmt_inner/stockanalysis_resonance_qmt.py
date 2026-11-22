@@ -241,14 +241,27 @@ def init(ContextInfo):
 
 
 def _mark_consumed(ContextInfo, path, doc, keys):
-    """消费后立即原子回写 consumed=True，防止 QMT 模型重启重放历史真单。"""
-    for o in (doc.get('orders') or []):
-        if str(o.get('id')) in keys:
-            o['consumed'] = True
+    """消费后原子回写 consumed=True，防止 QMT 模型重启重放历史真单。
+
+    2026-11-23 P1-4修：原实现用【轮询开始时的旧 doc】整体覆盖，
+    会吞掉 PC 在本轮读取→回写之间新写入的订单（静默漏单）。
+    改为「重读最新文件 → 只标记 keys → 原子回写」。
+    """
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            latest = json.load(f)
+    except Exception:
+        latest = doc          # 重读失败才退回旧快照
+    n_mark = 0
+    for o in (latest.get('orders') or []):
+        if str(o.get('id')) in keys and not o.get('consumed'):
+            o['consumed'] = True; n_mark += 1
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump(doc, f, ensure_ascii=False, indent=2)
+        json.dump(latest, f, ensure_ascii=False, indent=2)
     os.replace(tmp, path)
+    if n_mark:
+        _log('MARK_CONSUMED', n=n_mark)
 
 
 def process_cancels(ContextInfo):
@@ -533,6 +546,15 @@ def resonance_poll(ContextInfo):
         key = str(o.get('id') or (str(o.get('qmt_code')) + str(o.get('price')) + str(o.get('qty'))))
         if key in ContextInfo.processed or o.get('consumed'):
             continue
+        # 2026-11-23 P1-5：当日有效性校验——拒绝跨日旧单（防策略重启重放历史真单）
+        _ots = str(o.get('ts') or '')
+        if _ots:
+            _today = time.strftime('%Y-%m-%d')
+            if _ots[:10] != _today:
+                _append_fill({'id': key, 'status': 'EXPIRED', 'reason': '非当日订单(%s)' % _ots[:10],
+                              'code': o.get('qmt_code') or '', 'qty': 0, 'price': 0})
+                ContextInfo.processed.add(key); consumed_now.add(key)
+                continue
         code = o.get('qmt_code') or ''
         side = str(o.get('side') or 'buy').lower()
         qty = int(o.get('qty') or 0)

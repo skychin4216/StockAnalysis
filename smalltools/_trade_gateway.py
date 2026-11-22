@@ -179,9 +179,10 @@ class TradeGateway(object):
             ok = []
             return {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "gateway": self.name,
                     "dry_run": self.dry_run, "filled": [], "ok": [], "rejected": rej}
-        ok2, rej2 = risk_check(orders, pos, acc) if ok else ([], [])
-        rej = list(rej) + rej2
-        ok = ok2
+        # 2026-11-23 修 P0：原代码引用未定义的 ok/rej → 必抛 UnboundLocalError，
+        # 导致每一笔下单 100% 失败（paper 与 qmt 全挂）。risk_check 返回 (ok, rejects)。
+        ok, rej = risk_check(orders, pos, acc)
+        rej = list(rej or [])
         if not self.dry_run and ok:
             guard = _load_guard()
             # 2026-11-19：真单时 guard 不可用必须 fail-closed（旧版跳过闸门直接报单）

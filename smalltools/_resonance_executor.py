@@ -245,6 +245,16 @@ def candidates(store, max_items=5, min_strong=None):
                     _wave_disc = float(cfg().get("wave_disc_pct", 6.0))
                 if cur > 0 and order["price"] <= cur * (1 - _wave_disc / 100.0):
                     wave_mode = True   # 波段例外：深折价低吸可做
+                    # 2026-11-23 §85：科创50深跌闸门（唯一「砍掉差信号」的有效过滤器）
+                    # 科创50距MA20<-5%时 胜率64.6%/期望+5.66%；≥-5%时仅49.0%/+2.74%
+                    if bool(cfg().get("wave_kechuang_gate", True)):
+                        try:
+                            import _strategy_router_v2 as _SR
+                            _ok_kc, _why_kc = _SR.wave_kechuang_gate(store, snaps)
+                            if not _ok_kc and _why_kc not in ("no_data",):
+                                continue   # 科创50不够弱 → 本轮不买
+                        except Exception:  # noqa: BLE001
+                            pass
                     # 2026-11-22 §76：wave票改「次日走弱市价」入场（端到端回测最优）
                     try:
                         _wo = dynamic_order(win, idx=last, live_price=0.0,
@@ -313,7 +323,154 @@ def candidates(store, max_items=5, min_strong=None):
     _cap = int(cfg().get("max_signals_per_day", 3))
     if _cap > 0 and len(out) > _cap:
         out = out[:_cap]
-    return out[:int(cfg().get("max_per_round", 1))]   # 每轮选1只最优质
+    _sel = out[:int(cfg().get("max_per_round", 1))]   # 每轮选1只最优质
+    # 2026-11-23 AI仓位管理：给选中票附仓位建议（总仓按科创50状态，单票按强度）
+    try:
+        import _ai_position_sizer as _APS
+        _sig = [{"code": c["code"],
+                 "strength": 85 if c.get("wave_mode") else 45} for c in _sel]
+        _ps = _APS.size_positions(store, signals=_sig,
+                                  total_capital=available_capital())
+        for c in _sel:
+            c["pos_plan"] = _ps
+        if _sel:
+            print("[AI仓位] 总仓%.0f%% | %s" % (
+                _ps["total_ratio"] * 100, "；".join(_ps["reasons"])))
+    except Exception as _e:  # noqa: BLE001
+        print("[AI仓位] 计算跳过：%s" % _e)
+    return _sel
+
+
+
+
+# ── 2026-11-23 P0修：统一持仓事实源 ──────────────────────────
+_HOLD_FILES = [
+    os.path.join(ROOT, "data", "_holdings.json"),          # QMT成交回写/实仓
+    os.path.join(ROOT, "data", "_quant_holdings.json"),    # auto_trader 旧文件
+]
+
+
+def load_positions():
+    """统一读持仓：合并两个文件，字段兼容 code/stockCode、qty/quantity、avg/avgBuyPrice。
+
+    返回 [{code, qty, avg, account, src}]
+    """
+    out = []
+    seen = set()
+    for fp in _HOLD_FILES:
+        try:
+            if not os.path.exists(fp):
+                continue
+            doc = json.load(open(fp, encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            continue
+        # 兼容 list 或 {positions:[...]}
+        pos = doc if isinstance(doc, list) else (doc.get("positions") or [])
+        for p in (pos or []):
+            if not isinstance(p, dict):
+                continue
+            code = p.get("code") or p.get("stockCode") or p.get("symbol") or ""
+            if not code:
+                continue
+            qty = p.get("qty")
+            if qty is None:
+                qty = p.get("quantity")
+            avg = p.get("avg")
+            if avg is None:
+                avg = p.get("avgBuyPrice") or p.get("cost")
+            try:
+                qty = int(float(qty or 0))
+            except Exception:  # noqa: BLE001
+                qty = 0
+            try:
+                avg = float(avg or 0)
+            except Exception:  # noqa: BLE001
+                avg = 0.0
+            if qty <= 0:
+                continue
+            key = (code, p.get("account") or p.get("accountId") or "")
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append({"code": code, "qty": qty, "avg": avg,
+                        "account": p.get("account") or p.get("accountId") or "",
+                        "src": os.path.basename(fp),
+                        "raw": p})
+    return out
+
+
+def _resolve_hold_file(code):
+    """找出该票所在的实际持仓文件（优先 _holdings.json）。"""
+    for fp in _HOLD_FILES:
+        try:
+            if not os.path.exists(fp):
+                continue
+            doc = json.load(open(fp, encoding="utf-8"))
+            pos = doc if isinstance(doc, list) else (doc.get("positions") or [])
+            for p in (pos or []):
+                if isinstance(p, dict) and ((p.get("code") or p.get("stockCode") or "") == code):
+                    return fp
+        except Exception:  # noqa: BLE001
+            continue
+    return _HOLD_FILES[0]
+
+
+def apply_sell_filled(code, filled_qty, sell_ratio=None, price=None):
+    """2026-11-23 P0-3：**成交回报**驱动——卖出成交后才减仓 + 累计 sold_ratio。
+
+    - filled_qty: 实际成交股数
+    - 同步更新 _holdings.json 的 qty 与 wave_sold_ratio/wave_peak
+    - 全卖(qty<=0)时移除该 position（避免永久占坑）
+    """
+    fp = _resolve_hold_file(code)
+    try:
+        doc = json.load(open(fp, encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return False
+    is_list = isinstance(doc, list)
+    pos = doc if is_list else (doc.get("positions") or [])
+    changed = False
+    remain = []
+    for p in (pos or []):
+        if not isinstance(p, dict):
+            remain.append(p); continue
+        pc = p.get("code") or p.get("stockCode") or ""
+        if pc != code:
+            remain.append(p); continue
+        cur_qty = int(p.get("qty") if p.get("qty") is not None else (p.get("quantity") or 0))
+        new_qty = max(0, cur_qty - int(filled_qty or 0))
+        p["qty"] = new_qty
+        if "quantity" in p:
+            p["quantity"] = new_qty
+        # 累计已卖比例
+        old_sold = float(p.get("wave_sold_ratio") or 0)
+        if sell_ratio is not None:
+            p["wave_sold_ratio"] = round(min(1.0, old_sold + float(sell_ratio)), 2)
+        elif cur_qty > 0:
+            p["wave_sold_ratio"] = round(min(1.0, old_sold + (cur_qty - new_qty) * 1.0 / cur_qty), 2)
+        if price:
+            try:
+                p["wave_peak"] = max(float(p.get("wave_peak") or 0), float(price))
+            except Exception:  # noqa: BLE001
+                pass
+        changed = True
+        if new_qty > 0:
+            remain.append(p)
+        # new_qty==0 → 不再 append（移除，释放持仓坑位）
+    if not changed:
+        return False
+    if is_list:
+        doc = remain
+    else:
+        doc["positions"] = remain
+    try:
+        tmp = fp + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, fp)
+    except Exception:  # noqa: BLE001
+        return False
+    return True
 
 
 def _update_hold_state(holdings_path, code, patch):
@@ -345,15 +502,11 @@ def take_profit_candidates(store, target_pct=None):
     """
     # 2026-11-22 §72：改ATR自适应止盈（固定百分比扣成本后为负）
     tgt = float(target_pct if target_pct is not None else cfg().get("wave_take_profit_pct", 0))
-    try:
-        with open(HOLDINGS, "r", encoding="utf-8") as f:
-            holds = json.load(f).get("positions") or []
-    except Exception:  # noqa: BLE001
-        return []
+    holds = load_positions()          # 2026-11-23 P0：统一两套持仓文件+字段
     out = []
     for p in holds:
-        code = p.get("code") or p.get("symbol")
-        cost = float(p.get("avg") or p.get("cost") or 0)
+        code = p.get("code")
+        cost = float(p.get("avg") or 0)
         if cost <= 0:
             continue
         snaps = [s for s in (store.get(code, {}).get("snaps") or []) if s.get("close")]
@@ -365,35 +518,35 @@ def take_profit_candidates(store, target_pct=None):
             import _wave_atr_exit as _WAE
             sold = float(p.get("wave_sold_ratio") or 0)
             peak = float(p.get("wave_peak") or 0)
-            # 2026-11-23：动态仓位（强度决定卖1/5~4/5，弱势清仓）
+            # 2026-11-23 P2修：出场参数按「板块→走势→全局」取（原来只读GUI全局，板块参数形同虚设）
+            _fp = {}
+            try:
+                import _wave_group_profile as _WGP
+                _fp = _WGP.profile_for(code, snaps)['params']
+            except Exception:  # noqa: BLE001
+                _fp = {}
             r = _WAE.exit_signal(snaps[-60:], cost, half_sold=sold > 0, peak_price=peak,
                                  sold_ratio=sold,
-                                 first_k=float(cfg().get("wave_first_atr", 3.0)),
-                                 trail_k=float(cfg().get("wave_trail_atr", 2.0)),
-                                 sl_k=float(cfg().get("wave_stop_atr", 2.0)),
-                                 max_hold=int(cfg().get("wave_hold_max", 25)))
+                                 first_k=float(_fp.get("wave_first_atr") or cfg().get("wave_first_atr", 3.0)),
+                                 trail_k=float(_fp.get("wave_trail_atr") or cfg().get("wave_trail_atr", 2.0)),
+                                 sl_k=float(_fp.get("wave_stop_atr") or cfg().get("wave_stop_atr", 2.0)),
+                                 max_hold=int(_fp.get("wave_hold_max") or cfg().get("wave_hold_max", 25)))
             act = r.get("action")
         except Exception:  # noqa: BLE001
             act = "HOLD"; r = {"reason": "ATR出场异常"}
         if act in ("SELL_ALL", "SELL_PARTIAL", "SELL_HALF"):
             _ratio = float(r.get("ratio") or (1.0 if act == "SELL_ALL" else 0.5))
+            _held = int(p.get("qty") or 0)
             out.append({"code": code, "name": p.get("name", ""),
                         "reason": r.get("reason", ""),
                         "partial": act != "SELL_ALL", "sell_ratio": round(_ratio, 2),
                         "strength": r.get("strength"),
-                        "cost": cost, "cur": cur, "date": snaps[-1]["date"]})
-            # 2026-11-23：累计已卖比例写回，避免重复卖；全卖则标记待清
-            try:
-                if act == "SELL_ALL":
-                    _update_hold_state(HOLDINGS, code,
-                                       {"wave_sold_ratio": 1.0, "wave_pending_exit": True,
-                                        "wave_peak": max(peak, cur)})
-                else:
-                    _update_hold_state(HOLDINGS, code,
-                                       {"wave_sold_ratio": round(min(1.0, sold + _ratio), 2),
-                                        "wave_peak": max(peak, cur)})
-            except Exception:  # noqa: BLE001
-                pass
+                        "cost": cost, "cur": cur, "price": cur,
+                        "qty": max(100, int(_held * _ratio / 100) * 100) if _held > 0 else 0,
+                        "held_qty": _held,
+                        "date": snaps[-1]["date"]})
+            # 2026-11-23 P0-3：状态改由【成交回报】写（见 apply_sell_filled），
+            # 选股阶段不再写盘 —— 否则 dry 轮/未成交轮也会累加 sold_ratio 导致卖 0 股。
         elif tgt > 0 and (cur / cost - 1) * 100 >= tgt:
             out.append({"code": code, "name": p.get("name", ""),
                         "reason": "止盈+%.1f%%" % ((cur / cost - 1) * 100),
@@ -403,14 +556,10 @@ def take_profit_candidates(store, target_pct=None):
 
 def sell_candidates(store):
     """持仓中当日出现卖共振 → 次日开盘卖（用户铁律：卖共振前不卖）。"""
-    try:
-        with open(HOLDINGS, "r", encoding="utf-8") as f:
-            holds = json.load(f).get("positions") or []
-    except Exception:  # noqa: BLE001
-        return []
+    holds = load_positions()          # 2026-11-23 P0：统一持仓
     out = []
     for p in holds:
-        code = p.get("code") or p.get("symbol")
+        code = p.get("code")
         snaps = [s for s in (store.get(code, {}).get("snaps") or []) if s.get("close")][-80:]
         if len(snaps) < 30:
             continue
@@ -420,10 +569,12 @@ def sell_candidates(store):
             for i in ss: sell[i] = sell.get(i, 0) + 1
         last = len(snaps) - 1
         if sell.get(last, 0) >= 3:
+            _px = float(snaps[last]["close"])
+            _held = int(p.get("qty") or 0)
             out.append({
                 "code": code, "name": p.get("name", ""),
                 "sell_signal": sell[last], "date": snaps[last]["date"],
-                "next_open": None,   # 实盘：次日开盘价（盘中由实时价填）
+                "price": _px, "qty": _held, "held_qty": _held, "sell_ratio": 1.0,
             })
     return out
 
@@ -457,23 +608,29 @@ def _place_sells_unlocked(sells, mode, log, gw, gateway, real):
     if not sells:
         return {"gateway": gateway, "mode": mode, "real": real, "ok": [], "rejected": []}
     built = []
+    _posmap = {}
+    try:
+        for _p in load_positions():
+            _posmap[_p["code"]] = _p
+    except Exception:  # noqa: BLE001
+        pass
     for s in sells:
         code = s.get("code") or ""
+        # 2026-11-23 P0：卖价兜底（信号源现在会给 price；再兜底用持仓/1）
         px = float(s.get("next_open") or s.get("price") or 0)
+        held = int(s.get("held_qty") or 0)
+        if held <= 0:
+            _pp = _posmap.get(code) or {}
+            held = int(_pp.get("qty") or 0)
+        ratio = float(s.get("sell_ratio") or 0)
         qty = int(s.get("qty") or 0)
-        if qty <= 0:
-            # 从真实持仓取可卖数量（不计 pc精选虚拟账户）
-            try:
-                hp = json.load(open(HOLDINGS, encoding="utf-8")) if os.path.exists(HOLDINGS) else {}
-                for p in (hp.get("positions") or []):
-                    if (p.get("code") or p.get("stockCode")) == code:
-                        qty = int(p.get("quantity") or p.get("qty") or 0)
-                        break
-            except Exception:  # noqa: BLE001
-                qty = 0
+        if qty <= 0 and held > 0:
+            _r = ratio if 0 < ratio <= 1 else 1.0
+            qty = max(100, int(held * _r / 100) * 100)   # 按100股取整
+            qty = min(qty, held)
         if qty <= 0 or px <= 0:
             if log:
-                log("卖单跳过 %s：无持仓数量或无卖价" % code)
+                log("卖单跳过 %s：持仓%d 比例%.2f 价格%.2f" % (code, held, ratio, px))
             continue
         built.append(tg.Order(symbol=code, side="sell", qty=qty, price=px,
                               order_type="limit",

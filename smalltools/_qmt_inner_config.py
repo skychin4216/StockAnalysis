@@ -222,10 +222,13 @@ def write_orders(orders, meta=None, live=False):
                 _meta["sim"] = True
         except Exception:  # noqa: BLE001
             pass
+    # 2026-11-23 P1-5：每笔订单带 ts（QMT侧据此拒绝跨日旧单，防重启重放）
+    _now = time.strftime("%Y-%m-%d %H:%M:%S")
     payload = {
-        "updated": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "updated": _now,
         "meta": _meta,
-        "orders": ([dict(o, qmt_code=qmt_code(o.get("code")), consumed=False)
+        "orders": ([dict(o, qmt_code=qmt_code(o.get("code")), consumed=False,
+                         ts=o.get("ts") or _now)
                     for o in orders] if (live and token) else []),
     }
     _atomic_write(ORDERS_PATH, payload)

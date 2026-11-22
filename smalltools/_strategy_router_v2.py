@@ -213,3 +213,29 @@ def pullback_passes_gate(store, code, snaps, params=None):
         return True, 'no_gate'
     ok = index_no_new_low3(store, snaps[-1]['date'])
     return ok, ('大盘三天不新低' if ok else '大盘仍创新低')
+
+# ── 科创50深跌闸门（2026-11-23 §85）────────────────────────
+_KC_STATE = {}
+
+
+def kechuang_dev(store, date):
+    """科创50 当日距MA20偏离度（%）。"""
+    if 'st' not in _KC_STATE:
+        try:
+            from _kechuang_gate_verify import kc_states
+            _KC_STATE['st'] = kc_states(store) or {}
+        except Exception:
+            _KC_STATE['st'] = {}
+    g = _KC_STATE['st'].get(date) or {}
+    return g.get('dev')
+
+
+def wave_kechuang_gate(store, snaps, min_dev=-5.0):
+    """wave 科创50深跌闸门：科创50距MA20 < -5% 时胜率64.6%/期望+5.66%
+    （对比 ≥-5% 时仅49.0%/+2.74%）。这是唯一「砍掉差信号」的有效过滤器。
+    """
+    dev = kechuang_dev(store, snaps[-1]['date']) if snaps else None
+    if dev is None:
+        return True, 'no_data'
+    ok = dev < min_dev
+    return ok, '科创50%+.1f%%' % dev
