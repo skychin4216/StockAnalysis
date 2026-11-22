@@ -312,6 +312,45 @@ def process_cancels(ContextInfo):
             pass
 
 
+def _export_positions(ContextInfo):
+    """2026-11-23：导出真实持仓（实盘卖出前必须核对，避免qty不符失败）。
+
+    QMT API: get_trade_detail_data(account, 'stock', 'position')
+    返回持仓列表，写 positions_export.json 供 PC 侧核对卖出数量。
+    """
+    now=time.time()
+    if getattr(ContextInfo,"_last_pos",0) and now-ContextInfo._last_pos<60: return
+    ContextInfo._last_pos=now
+    rows=[]
+    try:
+        data=ContextInfo.get_trade_detail_data(ACCOUNT_ID, 'stock', 'position')
+        for d in (data or []):
+            try:
+                code=getattr(d,'m_strInstrumentID','') or ''
+                mkt=getattr(d,'m_strExchangeID','') or ''
+                vol=getattr(d,'m_nVolume',0) or 0
+                can_use=getattr(d,'m_nCanUseVolume',vol) or vol
+                cost=getattr(d,'m_dOpenPrice',0) or 0
+                if code and vol>0:
+                    rows.append({'code':(mkt.lower() if mkt else '')+code,
+                                 'qty':int(vol),'can_use':int(can_use),
+                                 'avg':round(float(cost),3)})
+            except Exception:
+                pass
+    except Exception as e:
+        _log('POSITIONS_ERR', err=str(e)[:80])
+    if rows or True:
+        p=os.path.join(_bridge_dir(),"positions_export.json")
+        tmp=p+".tmp"
+        try:
+            with open(tmp,"w",encoding="utf-8") as f:
+                json.dump({'ts':now,'positions':rows},f,ensure_ascii=False)
+            os.replace(tmp,p)
+            _log('POSITIONS_EXPORT', n=len(rows))
+        except Exception:
+            pass
+
+
 def _export_extended(ContextInfo):
     """2026-11-22 丰富化：导出板块成分/市场情绪/账户资金（均用文档明确接口，节流120秒）。"""
     now=time.time()
@@ -401,6 +440,7 @@ def resonance_poll(ContextInfo):
     _export_minute(ContextInfo)
     _export_market_data(ContextInfo)   # 2026-11-22 P0修：日线周期下handlebar不触发，定时器兜底(内部10s节流)
     _export_extended(ContextInfo)
+    _export_positions(ContextInfo)
     path = os.path.join(ContextInfo.bridge_dir, 'orders.json')
     try:
         with open(path, 'r', encoding='utf-8') as f:
