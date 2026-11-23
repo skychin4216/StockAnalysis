@@ -653,14 +653,16 @@ object QuantUiKit {
                 setColor(color("#37474F")); cornerRadius = dp(ctx, 14).toFloat()
             }
         }
-        // 2026-11-13：顺序 = 持仓成分 · 仅主板 · pos120 · 埋伏 ·（弹簧）· 🔍
-        // 把搜索图标移到最右侧并加一段弹簧，让它显得独立一点（用户口径）。
-        row1.addView(holdTab)
+        // 2026-11-23 用户任务1a：埋伏 tab 移到行首，与下方「👀观察中」分区左对齐（UI 整齐）
+        // 原顺序 = 持仓成分 · 仅主板 · pos120 · 埋伏；新顺序 = 埋伏 · 持仓成分 · 仅主板 · pos120
+        row1.addView(ambushTab)
+        row1.addView(holdTab, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { leftMargin = dp(ctx, 6) })
         row1.addView(sw, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { leftMargin = dp(ctx, 6) })
-        row1.addView(posPill)
-        row1.addView(ambushTab, LinearLayout.LayoutParams(
+        row1.addView(posPill, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { leftMargin = dp(ctx, 6) })
         // ⚠ 弹簧占位必须给**固定高度**（2026-11-14 实测）：父容器高度已确定时（如 Fragment root

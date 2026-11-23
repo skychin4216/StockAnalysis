@@ -52,7 +52,10 @@ object ResonanceAmbushKit {
         val benchText: String,
         val latestGainPct: Double = 0.0,  // 2026-11-17：最新交易日涨幅（表格新增列）
         val score: Int = 0,               // 2026-11-17：综合排序分（共振×10 + 涨幅惩罚）
-        val trendLabel: String = ""       // 2026-11-17：趋势判定标签（必要条件闸）
+        val trendLabel: String = "",      // 2026-11-17：趋势判定标签（必要条件闸）
+        // 2026-11-23 用户任务1b：D+5 最高涨幅（信号日后5日最高价/信号日收盘-1）
+        val dnhigh: Double? = null,
+        val dnlow: Double? = null         // D+5 最低跌幅（后5日最低价/信号日收盘-1）
     )
 
     data class Group(val date: String, val hits: List<Hit>)
@@ -210,8 +213,25 @@ object ResonanceAmbushKit {
             val bench: String = benchCache[benchCode] ?: try {
                 BenchGate.evaluate(ctx.applicationContext, code, last.name).text
             } catch (_: Exception) { "" }.also { benchCache[benchCode] = it }
+            // 2026-11-23 用户任务1b：D+5 最高/最低涨幅（与 PC _pick_eval 同口径：信号日收盘为基准）
+            var dnHi: Double? = null
+            var dnLo: Double? = null
+            try {
+                val si = snaps.indexOfFirst { it.date == sigDate }
+                if (si >= 0 && snaps[si].close > 0) {
+                    val entry = snaps[si].close
+                    val fut = snaps.drop(si + 1).take(5)
+                    if (fut.isNotEmpty()) {
+                        val highs = fut.map { if (it.high > 0) it.high else it.close }
+                        val lows = fut.map { if (it.low > 0) it.low else it.close }
+                        dnHi = (highs.maxOrNull()!! / entry - 1.0) * 100.0
+                        dnLo = (lows.minOrNull()!! / entry - 1.0) * 100.0
+                    }
+                }
+            } catch (_: Exception) { }
             hits.add(Hit(code, last.name, last.close, sigDate, gain, strength, bench,
-                latestGainPct = latestGain, score = score, trendLabel = trend.label))
+                latestGainPct = latestGain, score = score, trendLabel = trend.label,
+                dnhigh = dnHi, dnlow = dnLo))
         }
         // 2026-11-17 方案A：自选里当日「无 ≥3 共振」的票 → 观察区（如赤峰黄金这类机构票）。
         // 已命中共振的自选票不重复列；本机无日线的票也列出（标注"缺日线"），让用户搜到加上后立刻可见。
@@ -374,7 +394,7 @@ object ResonanceAmbushKit {
         for (key in SortKey.values()) {
             val w = when (key) {
                 SortKey.NAME -> 92f; SortKey.CODE -> 58f; SortKey.GAIN -> 60f
-                SortKey.RESONANCE -> 52f; SortKey.PRICE -> 58f; SortKey.DATE -> 56f
+                SortKey.RESONANCE -> 58f; SortKey.PRICE -> 58f; SortKey.DATE -> 56f
             }
             headRow.addView(TextView(ctx).apply {
                 text = key.label
@@ -442,11 +462,34 @@ object ResonanceAmbushKit {
         row.addView(cell(h.name, 92, "#FFFFFF"))
         row.addView(cell(h.code.takeLast(6), 58, "#90A4AE"))
         row.addView(cell("%+.2f%%".format(h.latestGainPct), 60, gainColor))
-        row.addView(cell("🔥${h.buyCount}", 52, resColor).apply {
-            if (h.trendLabel.isNotBlank()) {
-                tooltipText = "趋势：${h.trendLabel}"
-            }
+        // 2026-11-23 用户任务1b：共振列 = 🔥N（上）+ D+5区间（下）
+        val resCell = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(ctx, 58),
+                ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        resCell.addView(TextView(ctx).apply {
+            text = "🔥${h.buyCount}"
+            textSize = 11f
+            setTextColor(Color.parseColor(resColor))
+            gravity = Gravity.CENTER
         })
+        val dnText = if (h.dnhigh != null && h.dnlow != null)
+            "D5 ${"%+.1f".format(h.dnhigh)}/${"%+.1f".format(h.dnlow)}"
+        else "D5 …"
+        val dnColor = if (h.dnhigh == null) "#9E9E9E"
+            else if (h.dnhigh >= 5) "#2E7D32"
+            else if (h.dnhigh >= 1) "#F57C00" else "#C62828"
+        resCell.addView(TextView(ctx).apply {
+            text = dnText
+            textSize = 8.5f
+            setTextColor(Color.parseColor(dnColor))
+            gravity = Gravity.CENTER
+            maxLines = 1
+        })
+        if (h.trendLabel.isNotBlank()) resCell.tooltipText = "趋势：${h.trendLabel}"
+        row.addView(resCell)
         row.addView(cell("%.2f".format(h.price), 58, "#CFD8DC"))
         row.addView(cell(h.signalDate.takeLast(5), 56, "#78909C"))
         row.addView(TextView(ctx).apply {
