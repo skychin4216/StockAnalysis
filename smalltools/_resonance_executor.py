@@ -328,6 +328,43 @@ def candidates(store, max_items=5, min_strong=None):
             "score": int(_bbboost.get("delta", 0)) + int(_waveboost[0]) + _sectorboost + int(_adj),
             "market_adj": _adj, "market_reason": _why_adj,
         })
+    # 2026-11-23 用户要求：信号质量分级（S/A/B/C）+ S/A 级提醒多买
+    try:
+        import _wave_signal_grade as _WSG
+        for _c in out:
+            try:
+                _g = _WSG.grade_signal(store, _c["code"], _c.get("date", ""),
+                                       _c.get("disc") or _c.get("wave_disc") or 0)
+                _c["grade"] = _g["grade"]
+                _c["grade_label"] = _g["label"]
+                _c["grade_reason"] = _g["reason"]
+                _c["grade_action"] = _g["action"]
+                _c["grade_win"] = _g["win"]
+                _c["grade_avg"] = _g["avg"]
+                _c["grade_alert"] = _WSG.should_alert(_g)
+                # 分级加分：S+8 A+5 B+2 C+0（让优质信号排前面）
+                _c["score"] = int(_c.get("score", 0)) + {"S": 8, "A": 5, "B": 2, "C": 0}[_g["grade"]]
+            except Exception:  # noqa: BLE001
+                pass
+        # S/A 级单独提醒（用户口径："出现这种条件你就显示提醒我多买点"）
+        try:
+            _alerts = [_WSG.alert_text(
+                {"grade": _c["grade"], "label": _c["grade_label"], "win": _c["grade_win"],
+                 "avg": _c["grade_avg"], "action": _c["grade_action"],
+                 "reason": _c["grade_reason"]}, _c["code"], _c.get("name", ""))
+                for _c in out if _c.get("grade_alert")]
+            if _alerts:
+                print("\n" + "=" * 56)
+                print("⚡ 高胜率信号提醒（建议加仓）")
+                print("=" * 56)
+                for _a in _alerts:
+                    print(_a)
+                print("=" * 56 + "\n")
+        except Exception:  # noqa: BLE001
+            pass
+    except Exception:  # noqa: BLE001
+        pass
+
     out.sort(key=lambda x: -x["score"])
     # 2026-11-23 用户口径：当日信号>3只时只买评分最高的3只（避免分散过度）
     _cap = int(cfg().get("max_signals_per_day", 3))
