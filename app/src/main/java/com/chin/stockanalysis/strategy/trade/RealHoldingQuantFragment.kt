@@ -484,22 +484,39 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         }
     }
 
-    /** 实仓的建仓按钮 → 弹出菜单：分析Pipeline / 手动添加 / 截图导入 */
+    /**
+     * 实仓的建仓按钮 → 弹出菜单：分析Pipeline / 手动添加 / 截图导入 / CSV。
+     *
+     * 2026-11-23 用户口径：**批量导入(CSV) 与 截图OCR 只对「用户新增的账户」开放**；
+     * apk精选(main) 是系统账户，只允许单只手动添加。
+     */
     override fun onBuildClick(saveAsAiOnly: Boolean) {
-        val items = arrayOf(
-            getString(com.chin.stockanalysis.R.string.real_holding_pipeline),
-            getString(com.chin.stockanalysis.R.string.real_holding_manual_add),
-            getString(com.chin.stockanalysis.R.string.real_holding_ocr_import),
-            "📋 导入表格(CSV)"
-        )
+        val allowWrite = ManualAddStockDialog.isWritable(accountId)
+        val allowImport = ManualAddStockDialog.canImport(accountId)
+        val items = when {
+            allowImport -> arrayOf(
+                getString(com.chin.stockanalysis.R.string.real_holding_pipeline),
+                getString(com.chin.stockanalysis.R.string.real_holding_manual_add),
+                getString(com.chin.stockanalysis.R.string.real_holding_ocr_import),
+                "📋 导入表格(CSV)"
+            )
+            allowWrite -> arrayOf(
+                getString(com.chin.stockanalysis.R.string.real_holding_pipeline),
+                getString(com.chin.stockanalysis.R.string.real_holding_manual_add)
+            )
+            // 系统账户（apk精选/pc精选/QMT实盘）只读：只保留「分析」，不提供任何写入入口
+            else -> arrayOf(
+                getString(com.chin.stockanalysis.R.string.real_holding_pipeline)
+            )
+        }
         android.app.AlertDialog.Builder(requireContext())
             .setTitle(com.chin.stockanalysis.R.string.real_holding_build_title)
             .setItems(items) { _, which ->
                 when (which) {
                     0 -> runRealHoldingPipeline()
                     1 -> showManualAddDialog()
-                    2 -> screenshotPicker.launch("image/*")
-                    3 -> importTableLauncher.launch("*/*")
+                    2 -> if (allowImport) screenshotPicker.launch("image/*")
+                    3 -> if (allowImport) importTableLauncher.launch("*/*")
                 }
             }
             .show()
@@ -1820,6 +1837,13 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
     /** 显示手动添加持仓对话框 */
     private fun showManualAddDialog() {
         val ctx = requireContext()
+        // 2026-11-23 用户口径：系统账户（apk精选/pc精选/QMT实盘）只读，任何路径都不得写入
+        if (!ManualAddStockDialog.isWritable(accountId)) {
+            android.widget.Toast.makeText(
+                ctx, ManualAddStockDialog.readonlyReason(accountId), android.widget.Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
         val scroll = ScrollView(ctx)
         val form = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -2093,6 +2117,13 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
     /** 处理截图 OCR：识别文字 → AI 解析持仓 → 确认添加 */
     private fun processScreenshotOcr(uri: android.net.Uri) {
         val ctx = requireContext()
+        // 2026-11-23：OCR 导入仅对「用户新增的账户」开放（系统账户只读）
+        if (!ManualAddStockDialog.canImport(accountId)) {
+            android.widget.Toast.makeText(
+                ctx, ManualAddStockDialog.readonlyReason(accountId), android.widget.Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
         statusTv.text = "🔄 正在识别截图..."
 
         try {

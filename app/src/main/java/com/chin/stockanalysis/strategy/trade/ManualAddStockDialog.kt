@@ -34,17 +34,37 @@ import java.util.Locale
  */
 object ManualAddStockDialog {
 
-    private val READONLY_ACCOUNTS = setOf(HoldingsAccountStore.ID_PC, HoldingsAccountStore.ID_QMT_LIVE)
+    /** 系统账户（全部只读）：apk精选为 APK 端选股生成，pc精选为 PC 推送，QMT实盘为券商回报。 */
+    private val READONLY_ACCOUNTS = setOf(
+        HoldingsAccountStore.ID_MAIN,
+        HoldingsAccountStore.ID_PC,
+        HoldingsAccountStore.ID_QMT_LIVE
+    )
 
+    /**
+     * 能否手动写入持仓 —— 2026-11-23 用户最终口径：
+     * **只有「用户新增的账户」(acc_*) 可写**；apk精选 / pc精选 / QMT实盘 三系统账户全部只读。
+     */
     fun isWritable(accountId: String?): Boolean {
-        if (accountId.isNullOrBlank()) return true
-        return accountId !in READONLY_ACCOUNTS
+        if (accountId.isNullOrBlank()) return false
+        if (accountId in READONLY_ACCOUNTS) return false
+        return accountId.startsWith("acc_") || accountId.startsWith("user_")
+    }
+
+    /** 能否「批量导入(CSV) / 截图OCR」—— 与可写范围一致（仅用户新增账户）。 */
+    fun canImport(accountId: String?): Boolean = isWritable(accountId)
+
+    /** 不能导入时的说明（给 UI 提示）。 */
+    fun noImportReason(accountId: String?): String = when {
+        !isWritable(accountId) -> readonlyReason(accountId)
+        else -> "批量导入 / 截图 OCR 仅对「用户新增的账户」开放"
     }
 
     fun readonlyReason(accountId: String?): String = when (accountId) {
+        HoldingsAccountStore.ID_MAIN -> "apk 精选由 APK 端选股生成，仅供查看；如需手工记账请新建账户"
         HoldingsAccountStore.ID_PC -> "pc 精选由 PC 端推送，手动修改会被下次推送覆盖，故只读"
         HoldingsAccountStore.ID_QMT_LIVE -> "QMT 实盘持仓由券商回报，请勿手动改，故只读"
-        else -> ""
+        else -> "系统账户只读；如需手工记账请新建账户"
     }
 
     private fun px(ctx: Context, v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
@@ -160,19 +180,27 @@ object ManualAddStockDialog {
             }
         })
 
-        if (onImportCsv != null) {
-            val importCsvBtn = TextView(ctx).apply {
+        // 2026-11-23 用户口径：导入/OCR 仅「用户新增的账户」有
+        val allowImport = canImport(accountId) && onImportCsv != null
+        if (allowImport) {
+            form.addView(TextView(ctx).apply {
                 text = "📋 批量导入表格(CSV)"
                 textSize = 13f
                 setTextColor(Color.parseColor("#1976D2"))
                 setPadding(0, px(ctx, 14), 0, px(ctx, 4))
-                setOnClickListener { onImportCsv.invoke() }
-            }
-            form.addView(importCsvBtn)
+                setOnClickListener { onImportCsv?.invoke() }
+            })
             form.addView(TextView(ctx).apply {
-                text = "CSV 列约定：代码,名称,数量,买入均价,买入日期(可空)"
+                text = "CSV 列约定：代码,名称,数量,买入均价,买入日期(可空)\n💡 截图 OCR 导入请在「个股建仓」页使用"
                 textSize = 10.5f
                 setTextColor(Color.parseColor("#999999"))
+            })
+        } else {
+            form.addView(TextView(ctx).apply {
+                text = "ℹ️ 批量导入 / 截图 OCR 仅对「用户新增的账户」开放"
+                textSize = 10.5f
+                setTextColor(Color.parseColor("#999999"))
+                setPadding(0, px(ctx, 14), 0, px(ctx, 2))
             })
         }
 
@@ -281,6 +309,12 @@ object ManualAddStockDialog {
         accountId: String,
         onDone: (inserted: Int, skipped: Int) -> Unit
     ) {
+        // 2026-11-23：批量导入仅对「用户新增的账户」开放，系统账户直接拒绝
+        if (!canImport(accountId)) {
+            toast(ctx, readonlyReason(accountId))
+            onDone(0, 0)
+            return
+        }
         scope.launch(Dispatchers.IO) {
             var inserted = 0
             var skipped = 0
