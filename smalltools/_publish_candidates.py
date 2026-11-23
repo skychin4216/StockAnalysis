@@ -6193,8 +6193,19 @@ def _do_round(slot, dry, use_ctx, log):
             log("🛑 共振卖信号 %d 只 → 卖单ok=%d rejected=%d：%s" % (
                 len(_sells), len(_sres.get("ok") or []), len(_sres.get("rejected") or []),
                 ",".join(s["code"] for s in _sells[:5])))
-        _res = _RE.place_buys(_RE.candidates(_store, max_items=3),
-                              mode=_mode, log=log)
+        _cands = _RE.candidates(_store, max_items=3)
+        # 2026-11-23：导出分级提醒给 APK（data/wave_alerts.json，S/A 级单独提醒）
+        try:
+            import _wave_alert_export as _WAE
+            _ad = _WAE.export(_store)
+            if _ad.get('alerts'):
+                log("⚡ 高胜率信号 %d 只：%s" % (
+                    len(_ad['alerts']),
+                    ",".join("%s(%s)" % (a.get('name') or a.get('code'), a.get('grade'))
+                             for a in _ad['alerts'][:3])))
+        except Exception as _ae:  # noqa: BLE001
+            log("提醒导出异常(忽略)：%s" % _ae)
+        _res = _RE.place_buys(_cands, mode=_mode, log=log)
         _RE.log_mode(log, _mode, "守护轮下单 ok=%d rejected=%d%s" % (
             len(_res.get("ok") or []), len(_res.get("rejected") or []),
             "" if _ok else "（实盘闸关：%s）" % _why))

@@ -1,0 +1,79 @@
+# -*- coding: utf-8 -*-
+"""导出 wave 高胜率信号提醒给 APK（2026-11-23 用户要求同步分级到 APK）。
+
+独立文件 data/wave_alerts.json，不动现有 push_latest.json 结构（零风险）。
+APK 读取后在「工作台 → 持仓」顶部显示提醒卡片。
+
+结构：
+{
+  "updated": "2026-11-23 15:30",
+  "kc_dev": -6.2,                        # 科创50距MA20
+  "alerts": [                            # 仅 S/A 级
+    {"code":"sh600188","name":"兖矿能源","grade":"S","label":"⚡ 极好",
+     "disc":6.1,"win":74.2,"avg":9.78,"action":"建议重仓（3成）",
+     "reason":"折价6.1% + 科创50跌-6.2%（双底）"}
+  ],
+  "watch": [...]                         # B/C 级（只展示不弹提醒）
+}
+"""
+from __future__ import print_function
+import json, os, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+
+OUT = os.path.join(ROOT, 'data', 'wave_alerts.json')
+
+
+def export(store=None):
+    """扫描当前 wave 候选，按分级导出提醒文件。"""
+    try:
+        import _resonance_executor as RE
+        import _wave_signal_grade as WSG
+        if store is None:
+            store = RE.load_store()
+        cands = RE.candidates(store)
+        alerts, watch = [], []
+        for c in cands:
+            g = c.get('grade')
+            if not g:
+                continue
+            item = {
+                'code': c.get('code'), 'name': c.get('name', ''),
+                'grade': g, 'label': c.get('grade_label', ''),
+                'disc': c.get('disc', 0), 'win': c.get('grade_win'),
+                'avg': c.get('grade_avg'), 'action': c.get('grade_action', ''),
+                'reason': c.get('grade_reason', ''),
+                'price': c.get('price'),
+            }
+            (alerts if g in ('S', 'A') else watch).append(item)
+        # 科创50状态
+        kc = None
+        try:
+            from _kechuang_gate_verify import kc_states
+            st = kc_states(store) or {}
+            if st:
+                kc = (st.get(max(st.keys())) or {}).get('dev')
+        except Exception:
+            pass
+        doc = {
+            'updated': time.strftime('%Y-%m-%d %H:%M'),
+            'kc_dev': kc,
+            'alerts': alerts,
+            'watch': watch,
+        }
+        os.makedirs(os.path.dirname(OUT), exist_ok=True)
+        tmp = OUT + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(doc, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, OUT)
+        return doc
+    except Exception as e:
+        return {'error': str(e)[:120]}
+
+
+if __name__ == '__main__':
+    d = export()
+    print(json.dumps(d, ensure_ascii=False, indent=2)[:900])
+    print('\n落盘', OUT)

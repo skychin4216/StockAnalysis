@@ -76,6 +76,10 @@ class TrendChartTabFragment : Fragment() {
     private lateinit var scanToggle: TextView
     private lateinit var trendToggle: TextView
     private lateinit var pager: ViewPager2
+
+    // 2026-11-23 用户要求：扫描列表指标列开关（默认都开）
+    private var showScanBbCol = true
+    private var showScanObvCol = true
     private var scanToolRow: LinearLayout? = null   // 仅「扫描股票池」子页显示的扫描/截图/搜索工具行
 
     // 2026-10-25 用户需求：热力图从「热门行情」移回本页，与「趋势图 / 轮动」并列。
@@ -106,6 +110,43 @@ class TrendChartTabFragment : Fragment() {
 
     // ── 扫描结果落盘缓存 ──
     private fun scanCacheFile() = java.io.File(requireContext().filesDir, "trend_scan_cache.json")
+
+    /** 2026-11-23：切换 BB/OBV 列开关后，用缓存重建列表（不重新联网扫描）。 */
+    private fun rebuildScanListFromCache() {
+        runCatching {
+            scanListBox?.removeAllViews()
+            restoreScanCache()
+        }
+    }
+
+    /** 计算 BB(%B 20,2) 与 OBV(相对MA10 + 方向)。返回 Triple(bbPct, obvAbove, obvUp) */
+    private fun calcBbObv(asc: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>):
+        Triple<Double?, Boolean?, Boolean?> {
+        if (asc.size < 20) return Triple(null, null, null)
+        // BB %B
+        val c20 = asc.takeLast(20).map { it.close }
+        val ma = c20.average()
+        val sd = Math.sqrt(c20.sumOf { (it - ma) * (it - ma) } / c20.size)
+        val upper = ma + 2 * sd
+        val lower = ma - 2 * sd
+        val last = asc.last().close
+        val bbPct = if (upper - lower > 1e-9) (last - lower) / (upper - lower) * 100.0 else 50.0
+        // OBV
+        val n = asc.size
+        val obv = DoubleArray(n)
+        for (k in 1 until n) {
+            val v = (asc[k].volume ?: 0).toDouble()
+            obv[k] = obv[k - 1] + when {
+                asc[k].close > asc[k - 1].close -> v
+                asc[k].close < asc[k - 1].close -> -v
+                else -> 0.0
+            }
+        }
+        val obvMa10 = obv.takeLast(minOf(10, n)).average()
+        val obvAbove = obv[n - 1] > obvMa10
+        val obvUp = if (n >= 3) obv[n - 1] > obv[n - 2] && obv[n - 2] > obv[n - 3] else null
+        return Triple(bbPct, obvAbove, obvUp)
+    }
     /** 本轮扫描命中（供保存缓存 / 排序），仅在内存里用。 */
     private var lastScanHits: List<ScanHit> = emptyList()
 
@@ -170,6 +211,42 @@ class TrendChartTabFragment : Fragment() {
         scanToolRow = toolRow
         // index=0 → 插在整页最上方，位于「扫描股票池」等子页控件之上
         root.addView(toolRow, 0)
+
+        // ── 2026-11-23 用户要求：指标列开关行（BB / OBV / 组合）──
+        val indRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), 0, dp(10), dp(3))
+            setBackgroundColor(Color.WHITE)
+        }
+        fun indToggle(label: String, get: () -> Boolean, set: (Boolean) -> Unit): TextView =
+            TextView(ctx).apply {
+                textSize = 11.5f
+                setPadding(dp(10), dp(3), dp(10), dp(3))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = dp(6) }
+                fun render() {
+                    val on = get()
+                    text = (if (on) "☑ " else "☐ ") + label
+                    setTextColor(Color.parseColor(if (on) "#1976D2" else "#9E9E9E"))
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(12).toFloat()
+                        setColor(Color.parseColor(if (on) "#E3F2FD" else "#F5F5F5"))
+                    }
+                }
+                render()
+                isClickable = true
+                setOnClickListener {
+                    set(!get()); render()
+                    // 重绘列表：清空后按缓存重扫（轻量，本地缓存）
+                    rebuildScanListFromCache()
+                }
+            }
+        indRow.addView(indToggle("BB列", { showScanBbCol }, { showScanBbCol = it }))
+        indRow.addView(indToggle("OBV列", { showScanObvCol }, { showScanObvCol = it }))
+        root.addView(indRow, 1)
 
         // ── 子页切换：扫描股票池 | 趋势图 | 指标 ──
         val toggleRow = LinearLayout(ctx).apply {
@@ -532,7 +609,11 @@ class TrendChartTabFragment : Fragment() {
         stateBull: Boolean = false,
         jumpable: Boolean = true,
         score: Int = 0,
-        extra: String = ""
+        extra: String = "",
+        // 2026-11-23 用户要求：三列显示 名称 | BB | OBV
+        bbPct: Double? = null,
+        obvAbove: Boolean? = null,
+        obvUp: Boolean? = null
     ) {
         val ctx = requireContext()
         requireActivity().runOnUiThread {
@@ -627,17 +708,57 @@ class TrendChartTabFragment : Fragment() {
                 gravity = Gravity.END
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
-            rightCol.addView(TextView(ctx).apply {
+            // 2026-11-23 用户要求：原「形态标签」并入第三列，改成 BB 列 + OBV 列
+            // 第一列(名称/代码) 已有；这里放 BB 与 OBV 两列
+            val tagView = TextView(ctx).apply {
                 text = tag + (if (score != 0) " · 分$score" else "")
                 textSize = 10.5f
                 setTextColor(Color.parseColor("#E65100"))
                 gravity = Gravity.END
                 setPadding(dp(4), dp(2), dp(4), dp(2))
-                setOnClickListener {
-                    // 2026-11-23 用户口径：技术扫描点击 → 统一进股票详情页（不再跳趋势图子页）
-                    openStockDetail(code, displayName)
+                setOnClickListener { openStockDetail(code, displayName) }
+            }
+            rightCol.addView(tagView)
+
+            // ── BB 列（%B + 家族位置）──
+            if (showScanBbCol && bbPct != null) {
+                val (bbTxt, bbColor) = when {
+                    bbPct >= 90 -> "BB%.0f 上轨".format(bbPct) to "#D32F2F"
+                    bbPct >= 70 -> "BB%.0f 偏上".format(bbPct) to "#F57C00"
+                    bbPct >= 30 -> "BB%.0f 中轨".format(bbPct) to "#616161"
+                    bbPct >= 10 -> "BB%.0f 偏下".format(bbPct) to "#1976D2"
+                    else -> "BB%.0f 下轨".format(bbPct) to "#2E7D32"
                 }
-            })
+                row.addView(TextView(ctx).apply {
+                    text = bbTxt
+                    textSize = 9.5f
+                    setTextColor(Color.parseColor(bbColor))
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    layoutParams = LinearLayout.LayoutParams(dp(62), ViewGroup.LayoutParams.WRAP_CONTENT)
+                })
+            }
+
+            // ── OBV 列（方向 + 均线位置）──
+            if (showScanObvCol && obvAbove != null) {
+                val arrow = when {
+                    obvUp == true -> "↑"
+                    obvUp == false -> "↓"
+                    else -> "→"
+                }
+                val pos = if (obvAbove) "线上" else "线下"
+                val color = if (obvAbove && obvUp == true) "#2E7D32"
+                            else if (obvAbove) "#558B2F"
+                            else if (obvUp == true) "#F57C00" else "#C62828"
+                row.addView(TextView(ctx).apply {
+                    text = "OBV$arrow$pos"
+                    textSize = 9.5f
+                    setTextColor(Color.parseColor(color))
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    layoutParams = LinearLayout.LayoutParams(dp(70), ViewGroup.LayoutParams.WRAP_CONTENT)
+                })
+            }
             rightCol.addView(TextView(ctx).apply {
                 val dirTxt = if (stateLabel.isNullOrBlank()) "" else "${if (bull) "上升" else "下降"}·BB${if (bull) "上" else "下"}方 "
                 val basis = if (stateLabel.isNullOrBlank()) patternTip(tag)
@@ -1482,6 +1603,7 @@ class TrendChartTabFragment : Fragment() {
                 val extra = "数据 ${lb?.date ?: "—"} · 涨跌 ${"%+.2f".format(chg)}% · " +
                     "MA5 ${"%.2f".format(ma5)}/MA20 ${"%.2f".format(ma20)} · " +
                     "量 ${"%.0f".format(volWan)}万手"
+                val (bbPct, obvAbove, obvUp) = calcBbObv(asc)
                 addScanRow(
                     code = code,
                     name = showName,
@@ -1491,7 +1613,10 @@ class TrendChartTabFragment : Fragment() {
                     stateBull = match.stateBull,
                     jumpable = false,
                     score = hit.score(),
-                    extra = extra
+                    extra = extra,
+                    bbPct = bbPct,
+                    obvAbove = obvAbove,
+                    obvUp = obvUp
                 )
             }
             // 全部扫完 → 按组合分重排（SAR 绿翻红 > 多头 > 上升趋势）
@@ -1979,6 +2104,9 @@ class TrendChartTabFragment : Fragment() {
         runCatching {
             val arr = JSONArray()
             for (h in hits) {
+                // 2026-11-23：连带存 BB/OBV，供开关切换后重绘
+                val _asc = h.candles.sortedBy { it.date }
+                val (bbP, obvA, obvU) = calcBbObv(_asc)
                 arr.put(JSONObject()
                     .put("code", h.code)
                     .put("name", h.name)
@@ -1986,7 +2114,10 @@ class TrendChartTabFragment : Fragment() {
                     .put("state", h.stateLabel ?: "")
                     .put("bull", h.bull)
                     .put("score", h.score())
-                    .put("asof_date", h.candles.maxOfOrNull { it.date } ?: ""))
+                    .put("asof_date", h.candles.maxOfOrNull { it.date } ?: "")
+                    .put("bb_pct", bbP ?: JSONObject.NULL)
+                    .put("obv_above", obvA ?: JSONObject.NULL)
+                    .put("obv_up", obvU ?: JSONObject.NULL))
             }
             val stamp = java.text.SimpleDateFormat(
                 "yyyy-MM-dd HH:mm", java.util.Locale.CHINA
@@ -2052,7 +2183,10 @@ class TrendChartTabFragment : Fragment() {
                         stateBull = c.optBoolean("bull"),
                         jumpable = false,
                         score = c.optInt("score"),
-                        extra = "数据 $asofDate"
+                        extra = "数据 $asofDate",
+                        bbPct = if (c.isNull("bb_pct")) null else c.optDouble("bb_pct"),
+                        obvAbove = if (c.isNull("obv_above")) null else c.optBoolean("obv_above"),
+                        obvUp = if (c.isNull("obv_up")) null else c.optBoolean("obv_up")
                     )
                 }
                 status("已载入上次扫描 ${cached.size} 只 · $stamp · 点「扫描」重算")
