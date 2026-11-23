@@ -63,6 +63,66 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
             HoldingsAccountStore.load(requireContext()).firstOrNull { it.id == accId }?.label ?: accId
         }.getOrDefault(accId)
 
+    /**
+     * 2026-11-23 用户要求：wave 信号分级提醒卡片。
+     *
+     * 数据来自 PC 推送的 push_latest.json → wave_alerts（S/A/B/C 四级）。
+     * S/A 级用醒目配色（提示加仓），B/C 级灰字仅展示；无数据返回 null 不占位。
+     */
+    private fun waveAlertCard(): android.view.View? {
+        val wa = runCatching {
+            com.chin.stockanalysis.daemon.PcCandidateBridge.readWaveAlerts(requireContext())
+        }.getOrNull() ?: return null
+        if (wa.isEmpty) return null
+        val ctx = requireContext()
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(10), px(8), px(10), px(8))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = px(8).toFloat()
+                setColor(Color.parseColor("#FFF8E1"))
+                setStroke(px(1), Color.parseColor("#FFD54F"))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(0, px(4), 0, px(6)) }
+        }
+        val kcTxt = wa.kcDev?.let { "科创50 ${"%.1f".format(it)}%" } ?: "科创50 —"
+        box.addView(TextView(ctx).apply {
+            text = "⚡ 高胜率信号提醒（$kcTxt · 更新 ${wa.updated}）"
+            textSize = 11.5f
+            setTextColor(Color.parseColor("#E65100"))
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        if (wa.alerts.isNotEmpty()) {
+            wa.alerts.take(3).forEach { a ->
+                box.addView(TextView(ctx).apply {
+                    text = "${a.label} ${a.name.ifBlank { a.code }}　" +
+                        "折价${"%.1f".format(a.disc)}%　胜率${"%.1f".format(a.win)}%　${a.action}"
+                    textSize = 11f
+                    setTextColor(Color.parseColor(if (a.grade == "S") "#D32F2F" else "#F57C00"))
+                    setPadding(0, px(3), 0, 0)
+                    isClickable = true
+                    setOnClickListener {
+                        runCatching {
+                            com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
+                                this@UnwindWorkbenchFragment, a.code, a.name
+                            )
+                        }
+                    }
+                })
+            }
+        } else {
+            box.addView(TextView(ctx).apply {
+                text = "今日无 S/A 级信号，普通信号 ${wa.watch.size} 只（小仓观察）"
+                textSize = 10.5f
+                setTextColor(Color.parseColor("#9E9E9E"))
+                setPadding(0, px(3), 0, 0)
+            })
+        }
+        return box
+    }
+
     // 固定列宽(dp)，总和 > 屏宽 → 横向滚动
     // 列：账户 | 操作 | 持仓 | 成本 | 盈亏 | 振幅 | 适宜度 | 参数 | 备注
     // 2026-11-13 续：用户口径删除「参数 / 备注」两列（其信息已整合进股票详情页「本仓分析」卡片），
@@ -435,6 +495,10 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
         val ttMap = parseSignals(tt)
         val unMap = parseSignals(un)
         container.addView(overviewHeader())
+        // 2026-11-23 用户要求：wave 分级(S/A/B/C)提醒卡片（PC 推送到 push_latest.json）
+        runCatching {
+            waveAlertCard()?.let { container.addView(it) }
+        }
         if (byAccount.isEmpty()) {
             container.addView(TextView(requireContext()).apply {
                 text = "（无持仓账户）"; textSize = 12f

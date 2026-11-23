@@ -30,6 +30,69 @@ object PcCandidateBridge {
         val auction: Boolean = false
     )
 
+    /**
+     * 2026-11-23 用户要求：wave 信号分级(S/A/B/C)同步到 APK。
+     *
+     * PC 侧 `_push_bundle.publish_push_bundle` 把 `_wave_alert_export.export()`
+     * 的结果挂在 push_latest.json 顶层 `wave_alerts`，这里读出来给 UI 展示。
+     */
+    data class WaveAlert(
+        val code: String,
+        val name: String,
+        val grade: String,       // S/A/B/C
+        val label: String,       // ⚡ 极好 / 🔥 很好 ...
+        val disc: Double,        // 折价%
+        val win: Double,         // 历史胜率%
+        val avg: Double,         // 历史期望%
+        val action: String,      // 建议重仓/多买/正常/小仓
+        val reason: String,
+        val price: Double
+    )
+
+    data class WaveAlerts(
+        val updated: String,
+        val kcDev: Double?,          // 科创50距MA20
+        val alerts: List<WaveAlert>, // S/A 级（值得提醒加仓）
+        val watch: List<WaveAlert>   // B/C 级（仅展示）
+    ) {
+        val isEmpty: Boolean get() = alerts.isEmpty() && watch.isEmpty()
+    }
+
+    private fun parseAlert(o: JSONObject): WaveAlert = WaveAlert(
+        code = o.optString("code"),
+        name = o.optString("name"),
+        grade = o.optString("grade"),
+        label = o.optString("label"),
+        disc = o.optDouble("disc", 0.0),
+        win = o.optDouble("win", 0.0),
+        avg = o.optDouble("avg", 0.0),
+        action = o.optString("action"),
+        reason = o.optString("reason"),
+        price = o.optDouble("price", 0.0)
+    )
+
+    /** 读取 PC 推送的 wave 分级提醒；文件缺失/无该字段返回 null。 */
+    fun readWaveAlerts(c: Context): WaveAlerts? {
+        val f = File(c.filesDir, "push_latest.json")
+        if (!f.exists() || f.length() < 20) return null
+        val root = runCatching { JSONObject(f.readText()) }.getOrNull() ?: return null
+        val wa = root.optJSONObject("wave_alerts") ?: return null
+        val alerts = ArrayList<WaveAlert>()
+        wa.optJSONArray("alerts")?.let { arr ->
+            for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { alerts.add(parseAlert(it)) }
+        }
+        val watch = ArrayList<WaveAlert>()
+        wa.optJSONArray("watch")?.let { arr ->
+            for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { watch.add(parseAlert(it)) }
+        }
+        return WaveAlerts(
+            updated = wa.optString("updated"),
+            kcDev = if (wa.isNull("kc_dev")) null else wa.optDouble("kc_dev"),
+            alerts = alerts,
+            watch = watch
+        )
+    }
+
     /** 返回当日 PC 精选；文件缺失 / 非当日 / 解析失败 / 空池一律返回 null（触发本地兜底）。 */
     fun readToday(c: Context): List<Pick>? {
         val f = File(c.filesDir, "push_latest.json")

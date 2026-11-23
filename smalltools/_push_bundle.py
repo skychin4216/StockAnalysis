@@ -505,6 +505,17 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0):
         build()
     with open(OUT, encoding="utf-8") as f:
         doc = json.load(f)
+    # 2026-11-23 用户要求：分级(S/A/B/C)同步到 APK。
+    # APK 已读同一份 push_latest.json → 把 wave_alerts 挂顶层即可（不动 picks 主表）。
+    try:
+        import _wave_alert_export as _WAE
+        _wa = _WAE.export()
+        if _wa and not _wa.get("error"):
+            doc["wave_alerts"] = _wa
+            with open(OUT, "w", encoding="utf-8") as _f:
+                json.dump(doc, _f, ensure_ascii=False)
+    except Exception:  # noqa: BLE001
+        pass
     sig = _stable_sig(doc)
     state = _load_push_state()
     now = time.time()
