@@ -51,6 +51,7 @@ def run(store, kc, disc_min=3.0, use_kc_gate=False):
         for code in codes:
             sn = [s for s in (store.get(code, {}).get('snaps') or []) if s.get('close')]
             A = build(sn) if len(sn) >= 250 else None
+            snaps = (A.get('snaps') if A else None) or sn
             if not A:
                 continue
             c = A['c']; n = A['n']; op = A['open']
@@ -61,7 +62,7 @@ def run(store, kc, disc_min=3.0, use_kc_gate=False):
                 if not (op[i + 1] < c[i]):
                     i += 1; continue
                 if use_kc_gate:
-                    g = kc.get(sn[i]['date']) or {}
+                    g = kc.get(snaps[i]['date']) or {}
                     dev = g.get('dev')
                     if dev is None or dev >= -5.0:
                         i += 1; continue

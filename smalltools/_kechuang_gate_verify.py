@@ -69,6 +69,7 @@ def main():
         for code in codes:
             sn = [s for s in (store.get(code, {}).get('snaps') or []) if s.get('close')]
             A = build(sn) if len(sn) >= 250 else None
+            snaps = (A.get('snaps') if A else None) or sn
             if not A:
                 continue
             c = A['c']; n = A['n']; op = A['open']
@@ -79,7 +80,7 @@ def main():
                 if not (op[i + 1] < c[i]):
                     i += 1; continue
                 pnl, d = exit_atr(A, i + 1, min(op[i + 1], c[i + 1]), 3, 2, 2, 25)
-                g = st.get(sn[i]['date'])
+                g = st.get(snaps[i]['date'])
                 if g is None:
                     i += d + 1; continue
                 rows.append({'pnl': pnl - COST, 'dev': g['dev'], 'no_low3': g['no_low3']})

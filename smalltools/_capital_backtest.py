@@ -42,6 +42,7 @@ def main():
         for code in codes:
             sn = [s for s in (store.get(code, {}).get('snaps') or []) if s.get('close')]
             A = build(sn) if len(sn) >= 250 else None
+            snaps = (A.get('snaps') if A else None) or sn
             if not A:
                 continue
             prepared[code] = (A, sn)
@@ -50,10 +51,11 @@ def main():
     # 生成所有候选信号（带出场）
     signals = []
     for code, (A, sn) in prepared.items():
+        snaps = A.get('snaps') or sn   # 2026-11-24 P0：用裁剪后的日线对齐 A['c'] 索引
         c = A['c']; n = A['n']; op = A['open']
         i = 60
         while i < n - 26:
-            d = sn[i]['date']
+            d = snaps[i]['date']
             if d < START:
                 i += 1; continue
             if not (A['islow'][i] and A['res'][i] >= 2 and A['disc'][i] >= 3.0):
@@ -71,7 +73,7 @@ def main():
             buy = min(op[i + 1], c[i + 1])
             pnl, days = exit_atr(A, entry, buy, 3, 2, 2, 25)
             net = pnl - COST
-            signals.append({'code': code, 'date': sn[entry]['date'], 'exit_date': sn[min(entry+days, n-1)]['date'],
+            signals.append({'code': code, 'date': snaps[entry]['date'], 'exit_date': snaps[min(entry+days, n-1)]['date'],
                             'pnl': net, 'days': days, 'rank': gscore + int(adj) + A['res'][i],
                             'grade': g['grade'], 'buy': buy})
             i = entry + days + 1

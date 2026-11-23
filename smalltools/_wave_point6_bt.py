@@ -43,6 +43,7 @@ def main():
         for code in codes:
             sn = [s for s in (store.get(code, {}).get('snaps') or []) if s.get('close')]
             A = build(sn) if len(sn) >= 250 else None
+            snaps = (A.get('snaps') if A else None) or sn
             if not A:
                 continue
             c = A['c']

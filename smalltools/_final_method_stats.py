@@ -57,13 +57,14 @@ def main():
     for code in codes:
         sn = [s for s in (store.get(code, {}).get('snaps') or []) if s.get('close')]
         A = build(sn) if len(sn) >= 250 else None
+        snaps = (A.get('snaps') if A else None) or sn
         ind = P6.compute_all(sn) if sn else None
         if not A or not ind:
             continue
         c = A['c']; n = A['n']; mkt = market_of(code)
         i = 80
         while i < n - 25:
-            d = sn[i]['date']
+            d = snaps[i]['date']
             if d < START:
                 i += 1; continue
             try:

@@ -71,7 +71,7 @@ def index_states(store):
                 continue
             dev = (c[i] / ma20[i] - 1) * 100
             nolow3 = all(lo[i - j] >= min(lo[max(0, i - j - 3):i - j]) for j in (1, 2, 3)) if i >= 4 else False
-            st[sn[i]['date']] = {'dev': round(dev, 2), 'nolow3': nolow3}
+            st[snaps[i]['date']] = {'dev': round(dev, 2), 'nolow3': nolow3}
         out[k] = st
     return out
 
@@ -95,6 +95,7 @@ def collect(store, ist):
         for code in codes:
             sn = [s for s in (store.get(code, {}).get('snaps') or []) if s.get('close')]
             A = build(sn) if len(sn) >= 250 else None
+            snaps = (A.get('snaps') if A else None) or sn
             if not A:
                 continue
             mkt = market_of(code)
@@ -107,7 +108,7 @@ def collect(store, ist):
                 if not (op[i + 1] < c[i]):
                     i += 1; continue
                 pnl, d = exit_atr(A, i + 1, min(op[i + 1], c[i + 1]), 3, 2, 2, 25)
-                g = idx.get(sn[i]['date']) or {}
+                g = idx.get(snaps[i]['date']) or {}
                 rows.append({'pnl': pnl - COST, 'days': d, 'mkt': mkt, 'board': board,
                              'dev': g.get('dev'), 'nolow3': g.get('nolow3'),
                              'high_div': board in HIGH_DIV_BOARDS})

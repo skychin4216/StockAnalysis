@@ -46,7 +46,9 @@ def build(snaps, since='2015-01-01'):
             islow[i]=True
             avg5=sum(c[i-4:i+1])/5
             disc[i]=(1-c[i]/avg5)*100 if avg5>0 else 0
-    return {'c':c,'n':n,'open':ind['open'],'res':res,'islow':islow,
+    # 2026-11-24 P0修：调用方必须用 A['snaps'][i]['date'] 取日期，
+    # 不能用原始 sn[i]（原始含2008年起的数据，与裁剪后的 c[i] 错位约1600根）
+    return {'snaps': snaps, 'c':c,'n':n,'open':ind['open'],'res':res,'islow':islow,
             'atr':ind['atr14'],'disc':disc,'atr_pct':ind['atr_pct']}
 
 
