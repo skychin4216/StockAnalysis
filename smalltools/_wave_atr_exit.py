@@ -64,8 +64,18 @@ def strength_score(ind, i):
     rsi = (ind.get('rsi14') or [])[i] if i < len(ind.get('rsi14') or []) else None
     if rsi is not None and 50 <= rsi <= 75:
         s += 15; parts.append('RSI强势')
-    # OBV 10
+    # OBV 10（2026-11-23 修：PI.compute 不返回 obv，需自算，否则该项永久失效）
     obv = ind.get('obv')
+    if obv is None:
+        try:
+            v = ind.get('volume') or []
+            cc = c
+            obv = [0.0] * len(cc)
+            for k in range(1, len(cc)):
+                obv[k] = obv[k - 1] + (v[k] if cc[k] > cc[k - 1]
+                                       else (-v[k] if cc[k] < cc[k - 1] else 0))
+        except Exception:  # noqa: BLE001
+            obv = None
     if obv and i >= 20:
         ma = sum(obv[i - 19:i + 1]) / 20
         if obv[i] > ma:

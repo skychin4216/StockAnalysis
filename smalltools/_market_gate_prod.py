@@ -51,8 +51,8 @@ def market_of(code):
 
 
 def _states(store, mkt):
-    """缓存各指数状态。"""
-    key = ('st', mkt)
+    """缓存各指数状态（2026-11-23 修：key 带 store id，避免换 store 后拿到旧缓存）。"""
+    key = ('st', id(store), mkt)
     if key in _CACHE:
         return _CACHE[key]
     code, name = INDEX_OF.get(mkt, (None, None))
@@ -130,6 +130,7 @@ def score_adjust(store, code, date):
 def hard_gate(store, code, date):
     """硬闸门：仅上证主板在指数深跌>10%时拒绝（历史胜44%/-1.36%）。"""
     s = index_state(store, code, date)
+    # dev=None（无指数数据）时放行：数据缺失不应阻塞交易，但由 score_adjust 记 '无指数数据'
     if s['market'] == 'sh' and s['dev'] is not None and s['dev'] < -10:
         return False, '上证跌%.1f%%<-10%%(历史胜44.4%%/-1.36%%)，本轮不买' % s['dev']
     return True, ''

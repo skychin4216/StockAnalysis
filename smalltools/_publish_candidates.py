@@ -6177,9 +6177,10 @@ def _do_round(slot, dry, use_ctx, log):
             _tps = _RE.take_profit_candidates(_store)
             if _tps:
                 log("💰 止盈信号 %d 只：%s" % (len(_tps), ",".join(t["code"] for t in _tps[:5])))
-                _sells = list(_sells) + [{"code": t["code"], "name": t["name"],
-                                          "sell_signal": "止盈", "date": t["date"],
-                                          "next_open": None} for t in _tps]
+                # 2026-11-23 P0修：原来重建 dict 只留 4 个字段，把 price/qty/sell_ratio/held_qty
+                # 全丢了 → place_sells 里 px=0、qty=0 全部被跳过（动态出场在生产链路不生效）。
+                # 改为保留 take_profit_candidates 的全部字段，只补一个 sell_signal 标记。
+                _sells = list(_sells) + [dict(t, sell_signal="止盈") for t in _tps]
         except Exception as _e:
             log("止盈检查异常(忽略)：%s" % _e)
         _ok, _why = _RE.live_allowed()

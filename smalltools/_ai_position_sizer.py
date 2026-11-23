@@ -44,7 +44,8 @@ def _crash_on():
         if len(sn) < 5:
             return False
         r = CC.state(sn)
-        return bool(r.get('halt') or r.get('clear'))
+        # 2026-11-23 修：_crash_circuit.state 返回键是 halted/clear，原来查 halt 无效
+        return bool(r.get('halted') or r.get('halt') or r.get('clear'))
     except Exception:
         return False
 

@@ -25,7 +25,7 @@ IDX=os.path.join(PDIR,'index.json')
 # 全局默认（来自 §70 网格，样本内外均92%）
 GLOBAL_DEFAULT={
     'wave_disc_pct':4.5,'wave_take_profit_pct':0.8,'wave_stop_pct':10.0,
-    'wave_hold_max':10,'wave_res_min':2,
+    'wave_hold_max':25,'wave_res_min':2,
 }
 
 

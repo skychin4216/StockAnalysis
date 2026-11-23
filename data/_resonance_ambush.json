@@ -1,9 +1,9 @@
 {
- "updated": "2026-11-23 11:31:37",
+ "updated": "2026-11-23 13:28:38",
  "lookback_days": 5,
  "max_gain_pct": 3.0,
  "min_resonance": 3,
- "scanned": 764,
+ "scanned": 765,
  "hit_count": 9,
  "groups": [
   {
@@ -137,20 +137,11 @@
   {
    "code": "sh510500",
    "name": "中证500ETF南方",
-   "price": 0.0,
-   "signal_date": "缺日线",
-   "signal_gain_pct": 0.0,
+   "price": 6.053,
+   "signal_date": "观察中",
+   "signal_gain_pct": -3.707,
    "buy_count": 0,
-   "bench": "本机无日线·可补数"
-  },
-  {
-   "code": "sh159915",
-   "name": "创业板ETF易方达",
-   "price": 0.0,
-   "signal_date": "缺日线",
-   "signal_gain_pct": 0.0,
-   "buy_count": 0,
-   "bench": "本机无日线·可补数"
+   "bench": "当日无≥3买共振"
   },
   {
    "code": "sz000001",
@@ -160,6 +151,15 @@
    "signal_gain_pct": 1.495,
    "buy_count": 0,
    "bench": "当日无≥3买共振"
+  },
+  {
+   "code": "sh159915",
+   "name": "创业板ETF易方达",
+   "price": 0.0,
+   "signal_date": "缺日线",
+   "signal_gain_pct": 0.0,
+   "buy_count": 0,
+   "bench": "本机无日线·可补数"
   }
  ]
 }

@@ -107,21 +107,21 @@ def buy_point(snaps, i=None, lookback=3, ind=None):
     # 兖矿实测：波谷当天 ok 2.4% → 波谷后2天 ok 16.3%（OBV 6%→46%, BB 39%→84%）
     LOW = ind.get('low') or ind['close']
     price_trough_ok = False
-    for lag in (1, 2, 3):
+    # 2026-11-23 P1修：is_trough(arr,t) 需要 arr[t+1]、arr[t+2]，
+    # 所以必须 t+2 <= i（lag>=2），lag=1 会读到 i+1 = 明天 → 未来函数。
+    _trough_lag = -1
+    for lag in (2, 3, 4):
         t = i - lag
         if t < 3:
             continue
-        # 价格波谷：t 前后各2根最低
         if is_trough(LOW, t) or is_trough(ind['close'], t):
             price_trough_ok = True
+            _trough_lag = lag
             break
     # 波谷确认后必须已回升（今天收盘 > 波谷日收盘）
-    if price_trough_ok:
-        for lag in (1, 2, 3):
-            t = i - lag
-            if t >= 0 and ind['close'][i] <= ind['close'][t]:
-                price_trough_ok = False
-                break
+    if price_trough_ok and _trough_lag > 0:
+        if ind['close'][i] <= ind['close'][i - _trough_lag]:
+            price_trough_ok = False
 
     # ① OBV 波谷/回升（硬附加①）—— 波谷确认后要求 OBV 已拐头向上
     obv_trough = False

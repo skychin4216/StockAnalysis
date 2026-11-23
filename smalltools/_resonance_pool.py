@@ -38,10 +38,13 @@ def _full_code(c):
         return ""
     if c[0] in ("6", "9"):
         return "sh" + c
-    if c[0] in ("0", "3"):
+    # 2026-11-23 修：1 开头（159xxx 深市ETF、1xxxxx 深市债）应为 sz，原 fallback 误判成 sh
+    if c[0] in ("0", "3", "1"):
         return "sz" + c
     if c[0] in ("4", "8"):
         return "bj" + c
+    if c[0] == "5":       # 510/511/512/513/515/518/588 沪市ETF
+        return "sh" + c
     return "sh" + c
 
 

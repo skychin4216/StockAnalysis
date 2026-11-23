@@ -3,3 +3,4 @@
 {"date": "2026-11-18", "code": "sh603650", "side": "buy", "price": 46.39, "qty": 100, "gateway": "paper", "mode": "API_SIM", "live": false, "reason": "共振多档[ORDER_MID/1档] API_SIM res3 trend平 eff7.96% [sh603650]", "ts": "2026-11-18 09:46:46"}
 {"date": "2026-11-18", "code": "sh603650", "side": "buy", "price": 46.507, "qty": 100, "gateway": "paper", "mode": "API_SIM", "live": false, "reason": "共振多档[ORDER_MID/2档] API_SIM res3 trend平 eff7.96% [sh603650]", "ts": "2026-11-18 09:46:46"}
 {"date": "2026-11-18", "code": "sh603650", "side": "buy", "price": 46.624, "qty": 100, "gateway": "paper", "mode": "API_SIM", "live": false, "reason": "共振多档[ORDER_MID/3档] API_SIM res3 trend平 eff7.96% [sh603650]", "ts": "2026-11-18 09:46:46"}
+{"date": "2026-11-23", "code": "159915", "side": "sell", "price": 2.308, "qty": 100, "gateway": "paper", "mode": "API_SIM", "live": false, "status": "FILLED", "reason": "卖共振0(2026-11-19) → 次日开盘卖", "ts": "2026-11-23 13:09:49"}

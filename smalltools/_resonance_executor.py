@@ -327,6 +327,9 @@ def candidates(store, max_items=5, min_strong=None):
             # 最终排序 = Wave历史加权 + BB加成（去掉质量分/共振/四阶段，它们只做过滤或单票风控）。
             "score": int(_bbboost.get("delta", 0)) + int(_waveboost[0]) + _sectorboost + int(_adj),
             "market_adj": _adj, "market_reason": _why_adj,
+            # 2026-11-23 P0修：分级需要 date/disc，原来没带 → grade_signal 拿空值恒为 C 级
+            "date": snaps[-1]["date"],
+            "disc": _actual_disc(snaps, cur),
         })
     # 2026-11-23 用户要求：信号质量分级（S/A/B/C）+ S/A 级提醒多买
     try:
@@ -439,11 +442,31 @@ def load_positions():
             if key in seen:
                 continue
             seen.add(key)
-            out.append({"code": code, "qty": qty, "avg": avg,
+            # 2026-11-23 P0修：持仓是 6 位裸码(159928)，K线库是带前缀(sh600000)，
+            # 不归一会导致 store.get 全 miss → 卖信号恒为空（只买不卖）。
+            try:
+                from _resonance_pool import _full_code as _fc
+                secid = _fc(code)
+            except Exception:  # noqa: BLE001
+                secid = code
+            out.append({"code": code, "secid": secid or code, "qty": qty, "avg": avg,
                         "account": p.get("account") or p.get("accountId") or "",
                         "src": os.path.basename(fp),
                         "raw": p})
     return out
+
+
+def _actual_disc(snaps, cur=None):
+    """实际折价%（相对近5日均值），与回测口径一致。"""
+    try:
+        c = [s["close"] for s in snaps[-5:]]
+        if len(c) < 5:
+            return 0.0
+        avg5 = sum(c) / len(c)
+        px = float(cur if cur else c[-1])
+        return round((1 - px / avg5) * 100, 2) if avg5 > 0 else 0.0
+    except Exception:  # noqa: BLE001
+        return 0.0
 
 
 def _resolve_hold_file(code):
@@ -553,10 +576,11 @@ def take_profit_candidates(store, target_pct=None):
     out = []
     for p in holds:
         code = p.get("code")
+        secid = p.get("secid") or code          # 2026-11-23 P0：K线库键带前缀
         cost = float(p.get("avg") or 0)
         if cost <= 0:
             continue
-        snaps = [s for s in (store.get(code, {}).get("snaps") or []) if s.get("close")]
+        snaps = [s for s in (store.get(secid, {}).get("snaps") or []) if s.get("close")]
         if len(snaps) < 20:
             continue
         cur = float(snaps[-1]["close"])
@@ -572,7 +596,7 @@ def take_profit_candidates(store, target_pct=None):
                 _fp = _WGP.profile_for(code, snaps)['params']
             except Exception:  # noqa: BLE001
                 _fp = {}
-            r = _WAE.exit_signal(snaps[-60:], cost, half_sold=sold > 0, peak_price=peak,
+            r = _WAE.exit_signal(snaps[-120:], cost, half_sold=sold > 0, peak_price=peak,
                                  sold_ratio=sold,
                                  first_k=float(_fp.get("wave_first_atr") or cfg().get("wave_first_atr", 3.0)),
                                  trail_k=float(_fp.get("wave_trail_atr") or cfg().get("wave_trail_atr", 2.0)),
@@ -589,7 +613,10 @@ def take_profit_candidates(store, target_pct=None):
                         "partial": act != "SELL_ALL", "sell_ratio": round(_ratio, 2),
                         "strength": r.get("strength"),
                         "cost": cost, "cur": cur, "price": cur,
-                        "qty": max(100, int(_held * _ratio / 100) * 100) if _held > 0 else 0,
+                        # 2026-11-23 P1修：原 max(100,…) 会把 100股*20%=20 → 强行放大到100股
+                        # 正确：按100股向下取整，但至少保留1手；若不足1手则卖全部
+                        "qty": (lambda h, r: (max(100, int(h * r / 100) * 100)
+                                              if h * r >= 100 else h))( _held, _ratio) if _held > 0 else 0,
                         "held_qty": _held,
                         "date": snaps[-1]["date"]})
             # 2026-11-23 P0-3：状态改由【成交回报】写（见 apply_sell_filled），
@@ -607,7 +634,8 @@ def sell_candidates(store):
     out = []
     for p in holds:
         code = p.get("code")
-        snaps = [s for s in (store.get(code, {}).get("snaps") or []) if s.get("close")][-80:]
+        secid = p.get("secid") or code          # 2026-11-23 P0：K线库键带前缀
+        snaps = [s for s in (store.get(secid, {}).get("snaps") or []) if s.get("close")][-80:]
         if len(snaps) < 30:
             continue
         sig = _signal_points(snaps)
@@ -652,6 +680,7 @@ def place_sells(sells, mode=None, log=None):
 
 def _place_sells_unlocked(sells, mode, log, gw, gateway, real):
     """place_sells 实际逻辑（调用方已按需持有跨进程锁）。"""
+    import _trade_gateway as tg   # 2026-11-23 实测发现：此处用 tg.Order 但未 import → NameError
     if not sells:
         return {"gateway": gateway, "mode": mode, "real": real, "ok": [], "rejected": []}
     built = []
@@ -686,11 +715,28 @@ def _place_sells_unlocked(sells, mode, log, gw, gateway, real):
     if not built:
         return {"gateway": gateway, "mode": mode, "real": real, "ok": [], "rejected": []}
     res = gw.place(built, reason="resonance sell [%s]" % mode)
+    # 2026-11-23 P0-5修：apply_sell_filled 之前全仓无调用者，
+    # wave_sold_ratio / wave_peak 永不写盘 → 追踪止盈、保本止损、防重复卖全部失效。
+    # 模拟档(paper)下单即成交 → 立即回写；真单由 QMT 成交回报(_qmt_fills_apply)回写。
+    _ratio_map = {}
+    for _s in sells:
+        _c = _s.get("code") or ""
+        if _c:
+            _ratio_map[_c] = float(_s.get("sell_ratio") or 0)
     for rec in (res.get("ok") or []):
         od = rec.get("order") or {}
-        _log({"date": _today(), "code": od.get("symbol"), "side": "sell",
-              "price": od.get("price"), "qty": od.get("qty"), "gateway": gateway,
+        _sym = od.get("symbol") or ""
+        _q = int(od.get("qty") or 0)
+        _px = float(od.get("price") or 0)
+        _log({"date": _today(), "code": _sym, "side": "sell",
+              "price": _px, "qty": _q, "gateway": gateway,
               "mode": mode, "live": real, "status": "FILLED", "reason": od.get("reason", "")})
+        if not real:
+            # 模拟：立即按成交回写持仓（减 qty + 累加 sold_ratio + 全卖则移出）
+            try:
+                apply_sell_filled(_sym, _q, sell_ratio=_ratio_map.get(_sym), price=_px)
+            except Exception:  # noqa: BLE001
+                pass
     return dict(res, gateway=gateway, mode=mode, real=real)
 
 
@@ -766,6 +812,18 @@ def _place_buys_unlocked(cands, mode, log, real_override=False):
     # 2026-11-18 安全：全局预算池（不因 max_stocks>1 放大 N 倍），逐票逐档按剩余额度裁剪。
     # 2026-11-19：扣掉当日其他进程已成交金额（跨进程共享预算），防止多进程各花满预算。
     remaining = available_capital() - today_spent(today)
+    # 2026-11-23 P1修：AI仓位原来只挂在 cands[0]["pos_plan"]，place_buys 从不读
+    # → 实际下单完全忽略 AI 仓位（会超配）。这里按总仓比例缩放本轮可用资金。
+    try:
+        _pp = (cands[0].get("pos_plan") if cands else None) or {}
+        _tr = float(_pp.get("total_ratio") if _pp.get("total_ratio") is not None else 1.0)
+        if 0 < _tr < 1.0:
+            _before = remaining
+            remaining = remaining * _tr
+            log_mode(log, mode, "AI仓位：总仓%.0f%% → 本轮可用 %.0f（原 %.0f）" % (
+                _tr * 100, remaining, _before))
+    except Exception:  # noqa: BLE001
+        pass
     budget0 = remaining
     if remaining <= 0:
         log_mode(log, mode, "当日跨进程预算已用尽（已花%.0f），跳过" % today_spent(today))
