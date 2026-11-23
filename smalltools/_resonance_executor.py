@@ -217,6 +217,7 @@ def candidates(store, max_items=5, min_strong=None):
         if sell.get(last, 0) >= min_strong:
             continue
         win = snaps[-80:]
+        _adj, _why_adj = 0, ""   # 2026-11-23：每票初始化（防 UnboundLocalError）
         order = dynamic_order(win, idx=last, live_price=0.0, strength=buy[last], code=code)
         if order.get("action") == "SKIP":
             continue
@@ -245,16 +246,20 @@ def candidates(store, max_items=5, min_strong=None):
                     _wave_disc = float(cfg().get("wave_disc_pct", 6.0))
                 if cur > 0 and order["price"] <= cur * (1 - _wave_disc / 100.0):
                     wave_mode = True   # 波段例外：深折价低吸可做
-                    # 2026-11-23 §85：科创50深跌闸门（唯一「砍掉差信号」的有效过滤器）
-                    # 科创50距MA20<-5%时 胜率64.6%/期望+5.66%；≥-5%时仅49.0%/+2.74%
-                    if bool(cfg().get("wave_kechuang_gate", True)):
+                    # 2026-11-23 §87：按市场匹配对应指数（用户纠正：兖矿是上证不该看科创50）
+                    # 各市场方向相反：上证涨时好、创业板跌时好、深证深跌时好
+                    if bool(cfg().get("wave_market_gate", True)):
                         try:
-                            import _strategy_router_v2 as _SR
-                            _ok_kc, _why_kc = _SR.wave_kechuang_gate(store, snaps)
-                            if not _ok_kc and _why_kc not in ("no_data",):
-                                continue   # 科创50不够弱 → 本轮不买
+                            import _market_gate_prod as _MG
+                            _dt = snaps[-1]["date"]
+                            _ok_mk, _why_mk = _MG.hard_gate(store, code, _dt)
+                            if not _ok_mk:
+                                continue   # 上证深跌>10% → 本轮不买（历史胜44%/-1.36%）
+                            _adj, _why_adj = _MG.score_adjust(store, code, _dt)
                         except Exception:  # noqa: BLE001
-                            pass
+                            _adj, _why_adj = 0, ""
+                    else:
+                        _adj, _why_adj = 0, ""
                     # 2026-11-22 §76：wave票改「次日走弱市价」入场（端到端回测最优）
                     try:
                         _wo = dynamic_order(win, idx=last, live_price=0.0,
@@ -316,7 +321,8 @@ def candidates(store, max_items=5, min_strong=None):
             # A原始(质量+共振) -0.562%/胜41.6% → B(+BB+Wave) -0.112% → C纯新 +0.527%/胜47.7%
             # 组件分解：C无四阶段 +0.761%/胜49.1%(最优)、C无共振 +0.640%。
             # 最终排序 = Wave历史加权 + BB加成（去掉质量分/共振/四阶段，它们只做过滤或单票风控）。
-            "score": int(_bbboost.get("delta", 0)) + int(_waveboost[0]) + _sectorboost,
+            "score": int(_bbboost.get("delta", 0)) + int(_waveboost[0]) + _sectorboost + int(_adj),
+            "market_adj": _adj, "market_reason": _why_adj,
         })
     out.sort(key=lambda x: -x["score"])
     # 2026-11-23 用户口径：当日信号>3只时只买评分最高的3只（避免分散过度）
