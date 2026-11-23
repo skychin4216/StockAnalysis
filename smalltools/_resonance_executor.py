@@ -244,6 +244,10 @@ def candidates(store, max_items=5, min_strong=None):
                     pass
                 if _wave_disc is None:
                     _wave_disc = float(cfg().get("wave_disc_pct", 6.0))
+                # 2026-11-23 档位开关：uniform = 全市场统一折价（激进档，信号少但胜率高）
+                #   默认 sector = 板块自适应，不改变现有行为
+                if str(cfg().get("wave_disc_mode", "sector")) == "uniform":
+                    _wave_disc = float(cfg().get("wave_disc_uniform", 5.0))
                 if cur > 0 and order["price"] <= cur * (1 - _wave_disc / 100.0):
                     wave_mode = True   # 波段例外：深折价低吸可做
                     # 2026-11-23 §87：按市场匹配对应指数（用户纠正：兖矿是上证不该看科创50）

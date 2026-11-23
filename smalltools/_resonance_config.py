@@ -32,7 +32,10 @@ DEFAULTS = {
     "wave_allow": True,         # 下跌趋势票是否允许波段低吸例外
     "main_board_only": True,    # 主板开关（默认开：只买 sh60*/sz00*，排除科创/创业/北交）
     "note": "GUI 可改；capital_limit×position_ratio = 实际每轮可用资金",
-    "wave_disc_pct": 4.5, "wave_take_profit_pct": 0.8, "wave_stop_pct": 10.0, "wave_hold_max": 25,
+    "wave_disc_pct": 4.5,
+        # 2026-11-23 新增档位开关：sector=板块自适应(默认,现状) / uniform=全市场统一
+        "wave_disc_mode": "sector",
+        "wave_disc_uniform": 5.0,   # uniform 档用：全市场统一折价% "wave_take_profit_pct": 0.8, "wave_stop_pct": 10.0, "wave_hold_max": 25,
     "wave_first_atr": 3.0, "wave_trail_atr": 2.0, "wave_stop_atr": 2.0,}
 
 
