@@ -103,15 +103,39 @@ def buy_point(snaps, i=None, lookback=3, ind=None):
     BIAS1 = ind['BIAS1']; BIAS2 = ind['BIAS2']
     score = 0; parts = []
 
-    # ① OBV 波谷 + 连续2根回升（硬附加①）
+    # 2026-11-23 校准：真正买点是【价格波谷后 1~2 天的回升确认点】
+    # 兖矿实测：波谷当天 ok 2.4% → 波谷后2天 ok 16.3%（OBV 6%→46%, BB 39%→84%）
+    LOW = ind.get('low') or ind['close']
+    price_trough_ok = False
+    for lag in (1, 2, 3):
+        t = i - lag
+        if t < 3:
+            continue
+        # 价格波谷：t 前后各2根最低
+        if is_trough(LOW, t) or is_trough(ind['close'], t):
+            price_trough_ok = True
+            break
+    # 波谷确认后必须已回升（今天收盘 > 波谷日收盘）
+    if price_trough_ok:
+        for lag in (1, 2, 3):
+            t = i - lag
+            if t >= 0 and ind['close'][i] <= ind['close'][t]:
+                price_trough_ok = False
+                break
+
+    # ① OBV 波谷/回升（硬附加①）—— 波谷确认后要求 OBV 已拐头向上
     obv_trough = False
-    for t in range(max(2, i - lookback), i - 1):
-        if is_trough(OBV, t) and OBV[i] > OBV[i - 1] > OBV[i - 2]:
-            obv_trough = True; break
-    if not obv_trough and i >= 22:
-        seg = OBV[i - 20:i - 1]
-        if OBV[i] > OBV[i - 1] > OBV[i - 2] and seg and min(seg) >= OBV[i - 2]:
-            obv_trough = True
+    if price_trough_ok:
+        # 优先：OBV 也出现波谷（滞后1-2根）
+        for t in range(max(2, i - 4), i):
+            if is_trough(OBV, t) and t + 1 <= i and OBV[t + 1] > OBV[t]:
+                obv_trough = True
+                break
+        # 退一步：OBV 当日回升且高于近20日均值（资金回流）
+        if not obv_trough and i >= 22 and OBV[i] > OBV[i - 1]:
+            seg = OBV[i - 20:i]
+            if seg and OBV[i] > sum(seg) / len(seg):
+                obv_trough = True
     if obv_trough:
         score += 2; parts.append('OBV波谷回升')
 
@@ -149,8 +173,11 @@ def buy_point(snaps, i=None, lookback=3, ind=None):
 
     pos = min(2, int(wr_ok) + int(rsi_ok) + int(bias_ok))
     score += pos
-    hard_ok = obv_trough and macd_ok
-    return {'score': score, 'parts': parts, 'ok': score >= 5 and hard_ok, 'hard_ok': hard_ok,
+    # 价格波谷是硬前提（用户口径："买入点是要找wave的波谷"）
+    hard_ok = obv_trough and macd_ok and price_trough_ok
+    return {'score': score, 'parts': parts,
+            'ok': score >= 5 and hard_ok, 'hard_ok': hard_ok,
+            'price_trough': price_trough_ok,
             'obv_trough': obv_trough, 'macd_shrink': macd_ok, 'wr': wr_ok, 'bb': bb_ok,
             'rsi': rsi_ok, 'bias': bias_ok, 'pos_score': pos}
 
