@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-20",
+  "generated_at": "2026-11-23",
   "by_period": [
     {
       "n": 15,
@@ -35,11 +35,11 @@
       "qual%": 0.0,
       "reliable": false,
       "hint": "样本不足(n=3),仅供参考",
-      "avg%": -2.48,
+      "avg%": -3.59,
       "pl": 0.0,
       "win_n": 0,
       "qual_n": 0,
-      "loss_avg%": 2.48,
+      "loss_avg%": 3.59,
       "period": "长线",
       "fwd_horizon": 20
     }
@@ -118,11 +118,11 @@
       },
       "d20": {
         "n": 5,
-        "avg": -12.92,
+        "avg": -14.2,
         "median": -7.42,
-        "win%": 20.0,
-        "qual%": 20.0,
-        "pl": 0.27
+        "win%": 0.0,
+        "qual%": 0.0,
+        "pl": null
       }
     },
     "热门埋伏": {
@@ -161,123 +161,123 @@
     },
     "高息": {
       "d3": {
-        "n": 154,
-        "avg": -0.47,
-        "median": -0.63,
-        "win%": 33.1,
-        "qual%": 40.9,
-        "pl": 1.12
+        "n": 156,
+        "avg": -0.39,
+        "median": -0.6,
+        "win%": 34.0,
+        "qual%": 41.0,
+        "pl": 1.19
       },
       "d5": {
-        "n": 154,
-        "avg": -0.61,
-        "median": -0.8,
-        "win%": 35.1,
-        "qual%": 41.6,
-        "pl": 1.01
+        "n": 156,
+        "avg": -0.51,
+        "median": -0.78,
+        "win%": 35.9,
+        "qual%": 41.7,
+        "pl": 1.09
       },
       "d10": {
-        "n": 154,
-        "avg": -1.0,
-        "median": -0.84,
-        "win%": 32.5,
-        "qual%": 43.5,
-        "pl": 0.81
+        "n": 156,
+        "avg": -0.88,
+        "median": -0.8,
+        "win%": 33.3,
+        "qual%": 43.6,
+        "pl": 0.92
       },
       "d20": {
-        "n": 154,
-        "avg": -0.92,
-        "median": -0.86,
-        "win%": 32.5,
+        "n": 156,
+        "avg": -0.81,
+        "median": -0.84,
+        "win%": 33.3,
         "qual%": 42.9,
-        "pl": 0.9
+        "pl": 0.99
       }
     }
   },
   "dividend": {
-    "n": 38,
-    "high": 8,
-    "generated_at": "2026-11-20 15:22:25",
+    "n": 47,
+    "high": 13,
+    "generated_at": "2026-11-23 11:35:24",
     "top": [
       {
         "name": "云铝股份",
         "code": "sz000807",
-        "price": 21.01,
-        "div_yield": 6.03,
+        "price": 21.23,
+        "div_yield": 5.96,
         "grade": "S",
-        "pos60": 0.028
+        "pos60": 0.032
       },
       {
         "name": "中国铝业",
         "code": "sh601600",
-        "price": 7.75,
-        "div_yield": 5.46,
+        "price": 7.72,
+        "div_yield": 5.48,
         "grade": "S",
         "pos60": 0.082
       },
       {
+        "name": "新华保险",
+        "code": "sh601336",
+        "price": 50.78,
+        "div_yield": 5.38,
+        "grade": "S",
+        "pos60": 0.099
+      },
+      {
+        "name": "云天化",
+        "code": "sh600096",
+        "price": 25.15,
+        "div_yield": 5.57,
+        "grade": "S",
+        "pos60": 0.154
+      },
+      {
         "name": "铜陵有色",
         "code": "sz000630",
-        "price": 4.3,
-        "div_yield": 3.72,
+        "price": 4.33,
+        "div_yield": 3.7,
         "grade": "S",
         "pos60": 0.015
       },
       {
         "name": "洋河股份",
         "code": "sz002304",
-        "price": 34.94,
-        "div_yield": 4.21,
+        "price": 35.08,
+        "div_yield": 4.19,
         "grade": "S",
         "pos60": 0.079
       },
       {
         "name": "兴发集团",
         "code": "sh600141",
-        "price": 21.38,
-        "div_yield": 3.27,
+        "price": 21.27,
+        "div_yield": 3.29,
         "grade": "S",
         "pos60": 0.055
       },
       {
         "name": "江西铜业",
         "code": "sh600362",
-        "price": 28.4,
-        "div_yield": 3.52,
+        "price": 28.63,
+        "div_yield": 3.49,
         "grade": "S",
         "pos60": 0.019
       },
       {
-        "name": "中国海油",
-        "code": "sh600938",
-        "price": 30.29,
-        "div_yield": 4.27,
-        "grade": "S",
-        "pos60": 0.12
-      },
-      {
         "name": "兖矿能源",
         "code": "sh600188",
-        "price": 16.97,
-        "div_yield": 3.06,
+        "price": 16.79,
+        "div_yield": 3.1,
         "grade": "S",
         "pos60": 0.049
       },
       {
-        "name": "中海油服",
-        "code": "sh601808",
-        "price": 12.27,
-        "div_yield": 2.3,
+        "name": "中国海油",
+        "code": "sh600938",
+        "price": 30.08,
+        "div_yield": 4.3,
         "grade": "S",
-        "pos60": 0.144
-      },
-      {
-        "name": "五粮液",
-        "code": "sz000858",
-        "price": 72.55,
-        "div_yield": 7.11,
-        "grade": "S",
-        "pos60": 0.495
+        "pos60": 0.12
       }
     ],
     "picks": [
@@ -553,16 +553,16 @@
         "price": 98.19
       },
       {
-        "code": "sh600809",
-        "name": "山西汾酒",
-        "score": 85.0,
-        "price": 129.0
-      },
-      {
         "code": "sz000568",
         "name": "泸州老窖",
         "score": 85.0,
-        "price": 79.74
+        "price": 79.41
+      },
+      {
+        "code": "sh601319",
+        "name": "中国人保",
+        "score": 83.0,
+        "price": 7.11
       },
       {
         "code": "sz300757",
@@ -577,34 +577,34 @@
         "price": 13.95
       },
       {
-        "code": "sh601318",
-        "name": "中国平安",
+        "code": "sh600096",
+        "name": "云天化",
         "score": 80.0,
-        "price": 55.46
+        "price": 25.15
+      },
+      {
+        "code": "sh601336",
+        "name": "新华保险",
+        "score": 80.0,
+        "price": 50.78
       },
       {
         "code": "sh601600",
         "name": "中国铝业",
         "score": 80.0,
-        "price": 7.75
+        "price": 7.72
       },
       {
         "code": "sz000807",
         "name": "云铝股份",
         "score": 80.0,
-        "price": 21.01
+        "price": 21.23
       },
       {
         "code": "sz000858",
         "name": "五粮液",
         "score": 80.0,
-        "price": 72.55
-      },
-      {
-        "code": "601689",
-        "name": "拓普集团",
-        "score": 78.0,
-        "price": 48.11
+        "price": 72.5
       }
     ],
     "track": [
@@ -635,39 +635,13 @@
         }
       },
       {
-        "code": "sh600809",
-        "name": "山西汾酒",
-        "score": 85.0,
-        "listed_date": "2026-11-11",
-        "entry": 124.08,
-        "now": 129.0,
-        "total_chg%": 3.97,
-        "fwd": {
-          "dates": [
-            "2026-11-12",
-            "2026-11-13",
-            "2026-11-16",
-            "2026-11-17",
-            "2026-11-18"
-          ],
-          "closes": [
-            125.0,
-            129.25,
-            130.8,
-            131.97,
-            130.46
-          ],
-          "chg%": 5.14
-        }
-      },
-      {
         "code": "sz000568",
         "name": "泸州老窖",
         "score": 85.0,
         "listed_date": "2026-11-09",
         "entry": 80.18,
-        "now": 79.74,
-        "total_chg%": -0.55,
+        "now": 79.41,
+        "total_chg%": -0.96,
         "fwd": {
           "dates": [
             "2026-11-10",
@@ -685,6 +659,16 @@
           ],
           "chg%": 0.31
         }
+      },
+      {
+        "code": "sh601319",
+        "name": "中国人保",
+        "score": 83.0,
+        "listed_date": "",
+        "entry": null,
+        "now": 7.11,
+        "total_chg%": null,
+        "fwd": null
       },
       {
         "code": "sz300757",
@@ -739,30 +723,24 @@
         }
       },
       {
-        "code": "sh601318",
-        "name": "中国平安",
+        "code": "sh600096",
+        "name": "云天化",
         "score": 80.0,
-        "listed_date": "2026-11-11",
-        "entry": 53.41,
-        "now": 55.46,
-        "total_chg%": 3.84,
-        "fwd": {
-          "dates": [
-            "2026-11-12",
-            "2026-11-13",
-            "2026-11-16",
-            "2026-11-17",
-            "2026-11-18"
-          ],
-          "closes": [
-            53.33,
-            53.8,
-            54.65,
-            54.65,
-            54.4
-          ],
-          "chg%": 1.85
-        }
+        "listed_date": "",
+        "entry": null,
+        "now": 25.15,
+        "total_chg%": null,
+        "fwd": null
+      },
+      {
+        "code": "sh601336",
+        "name": "新华保险",
+        "score": 80.0,
+        "listed_date": "",
+        "entry": null,
+        "now": 50.78,
+        "total_chg%": null,
+        "fwd": null
       },
       {
         "code": "sh601600",
@@ -770,8 +748,8 @@
         "score": 80.0,
         "listed_date": "2026-11-11",
         "entry": 8.14,
-        "now": 7.75,
-        "total_chg%": -4.79,
+        "now": 7.72,
+        "total_chg%": -5.16,
         "fwd": {
           "dates": [
             "2026-11-12",
@@ -796,8 +774,8 @@
         "score": 80.0,
         "listed_date": "2026-11-09",
         "entry": 24.87,
-        "now": 21.01,
-        "total_chg%": -15.52,
+        "now": 21.23,
+        "total_chg%": -14.64,
         "fwd": {
           "dates": [
             "2026-11-10",
@@ -822,8 +800,8 @@
         "score": 80.0,
         "listed_date": "2026-11-09",
         "entry": 74.74,
-        "now": 72.55,
-        "total_chg%": -2.93,
+        "now": 72.5,
+        "total_chg%": -3.0,
         "fwd": {
           "dates": [
             "2026-11-10",
@@ -841,33 +819,9 @@
           ],
           "chg%": -1.39
         }
-      },
-      {
-        "code": "601689",
-        "name": "拓普集团",
-        "score": 78.0,
-        "listed_date": "2026-11-16",
-        "entry": 50.28,
-        "now": 48.11,
-        "total_chg%": -4.32,
-        "fwd": {
-          "dates": [
-            "2026-11-17",
-            "2026-11-18",
-            "2026-11-19",
-            "2026-11-20"
-          ],
-          "closes": [
-            48.6,
-            48.11,
-            49.44,
-            48.11
-          ],
-          "chg%": -4.32
-        }
       }
     ],
-    "generated_at": "2026-11-20 15:24:18"
+    "generated_at": "2026-11-23 11:37:16"
   },
   "first_limit": {
     "rows": {

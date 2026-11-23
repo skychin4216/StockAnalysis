@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-20",
+ "generated": "2026-11-23",
  "since": "2019-01-01",
  "freq_threshold": 2,
  "source": "eastmoney RPT_SEO_DETAIL (SEO_TYPE=1 定向增发, 按年分窗避免接口截断)",
@@ -4115,7 +4115,7 @@
   },
   {
    "code": "603955",
-   "name": "大千生态",
+   "name": "灵动股份",
    "count": 2,
    "dates": [
     "2020-05-21",

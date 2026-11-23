@@ -1,147 +1,115 @@
 {
- "updated": "2026-11-20 14:32:38",
+ "updated": "2026-11-23 11:31:37",
  "lookback_days": 5,
  "max_gain_pct": 3.0,
  "min_resonance": 3,
- "scanned": 719,
- "hit_count": 11,
+ "scanned": 764,
+ "hit_count": 9,
  "groups": [
   {
-   "date": "2026-11-19",
+   "date": "2026-11-20",
    "count": 2,
+   "hits": [
+    {
+     "code": "sz002157",
+     "name": "正邦科技",
+     "price": 2.98,
+     "signal_date": "2026-11-20",
+     "signal_gain_pct": 3.472,
+     "buy_count": 3,
+     "bench": "上证 3533.79 · 买点共振2档 · 跌破MA20(3636.54) → 建议不建仓",
+     "trend_label": "站上MA10·MA20多头"
+    },
+    {
+     "code": "sz000823",
+     "name": "超声电子",
+     "price": 18.51,
+     "signal_date": "2026-11-20",
+     "signal_gain_pct": 9.982,
+     "buy_count": 5,
+     "bench": "上证 3533.79 · 买点共振2档 · 跌破MA20(3636.54) → 建议不建仓",
+     "trend_label": "站上MA10·有支撑"
+    }
+   ]
+  },
+  {
+   "date": "2026-11-19",
+   "count": 4,
    "hits": [
     {
      "code": "sz300832",
      "name": "新产业",
-     "price": 63.2,
+     "price": 63.84,
      "signal_date": "2026-11-19",
      "signal_gain_pct": 2.415,
      "buy_count": 3,
-     "bench": "创业板 2293.34 · 买点共振3档 · 跌破MA20(2477.06) → 可建仓",
+     "bench": "创业板 2212.13 · 买点共振2档 · 跌破MA20(2453.47) → 建议不建仓",
      "trend_label": "站上MA10·MA20多头"
+    },
+    {
+     "code": "sh688569",
+     "name": "铁科轨道",
+     "price": 20.12,
+     "signal_date": "2026-11-19",
+     "signal_gain_pct": 5.995,
+     "buy_count": 3,
+     "bench": "科创50 1231.09 · 买点共振3档 · 跌破MA20(1249.49) → 可建仓",
+     "trend_label": "站上MA10·有支撑"
     },
     {
      "code": "sz300905",
      "name": "宝丽迪",
-     "price": 29.0,
+     "price": 30.05,
      "signal_date": "2026-11-19",
      "signal_gain_pct": 6.111,
      "buy_count": 5,
-     "bench": "创业板 2293.34 · 买点共振3档 · 跌破MA20(2477.06) → 可建仓",
+     "bench": "创业板 2212.13 · 买点共振2档 · 跌破MA20(2453.47) → 建议不建仓",
      "trend_label": "站上MA10·有支撑"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-18",
-   "count": 1,
-   "hits": [
-    {
-     "code": "sh688757",
-     "name": "胜科纳米",
-     "price": 28.76,
-     "signal_date": "2026-11-18",
-     "signal_gain_pct": 20.0,
-     "buy_count": 4,
-     "bench": "科创50 1270.78 · 买点共振4档 · 站上MA20(1255.21) → 可建仓",
-     "trend_label": "站上MA10·MA20多头"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-17",
-   "count": 1,
-   "hits": [
-    {
-     "code": "sh603650",
-     "name": "彤程新材",
-     "price": 49.16,
-     "signal_date": "2026-11-17",
-     "signal_gain_pct": 4.431,
-     "buy_count": 3,
-     "bench": "上证 3577.62 · 买点共振2档 · 跌破MA20(3644.38) → 建议不建仓",
-     "trend_label": "站上MA10·有支撑"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-16",
-   "count": 2,
-   "hits": [
-    {
-     "code": "sh600690",
-     "name": "海尔智家",
-     "price": 23.15,
-     "signal_date": "2026-11-16",
-     "signal_gain_pct": 2.308,
-     "buy_count": 3,
-     "bench": "上证 3577.62 · 买点共振2档 · 跌破MA20(3644.38) → 建议不建仓",
-     "trend_label": "站上MA10·MA20多头"
     },
     {
-     "code": "sz002415",
-     "name": "海康威视",
-     "price": 35.71,
-     "signal_date": "2026-11-16",
-     "signal_gain_pct": 2.467,
-     "buy_count": 3,
-     "bench": "上证 3577.62 · 买点共振2档 · 跌破MA20(3644.38) → 建议不建仓",
-     "trend_label": "站上MA10·MA20多头"
+     "code": "sz301095",
+     "name": "广立微",
+     "price": 58.5,
+     "signal_date": "2026-11-19",
+     "signal_gain_pct": 6.532,
+     "buy_count": 4,
+     "bench": "创业板 2212.13 · 买点共振2档 · 跌破MA20(2453.47) → 建议不建仓",
+     "trend_label": "站上MA10·有支撑"
     }
    ]
   },
   {
    "date": "2026-11-13",
-   "count": 5,
+   "count": 3,
    "hits": [
     {
      "code": "sh600900",
      "name": "长江电力",
-     "price": 30.88,
+     "price": 31.62,
      "signal_date": "2026-11-13",
      "signal_gain_pct": 1.013,
      "buy_count": 3,
-     "bench": "上证 3577.62 · 买点共振2档 · 跌破MA20(3644.38) → 建议不建仓",
+     "bench": "上证 3533.79 · 买点共振2档 · 跌破MA20(3636.54) → 建议不建仓",
      "trend_label": "站上MA10·MA20多头"
     },
     {
      "code": "sh600025",
      "name": "华能水电",
-     "price": 11.43,
+     "price": 11.59,
      "signal_date": "2026-11-13",
      "signal_gain_pct": 1.016,
      "buy_count": 3,
-     "bench": "上证 3577.62 · 买点共振2档 · 跌破MA20(3644.38) → 建议不建仓",
+     "bench": "上证 3533.79 · 买点共振2档 · 跌破MA20(3636.54) → 建议不建仓",
      "trend_label": "站上MA10·MA20多头"
     },
     {
      "code": "sh601225",
      "name": "陕西煤业",
-     "price": 27.66,
+     "price": 27.9,
      "signal_date": "2026-11-13",
      "signal_gain_pct": 2.548,
      "buy_count": 3,
-     "bench": "上证 3577.62 · 买点共振2档 · 跌破MA20(3644.38) → 建议不建仓",
-     "trend_label": "站上MA10·有支撑"
-    },
-    {
-     "code": "sz300677",
-     "name": "英科医疗",
-     "price": 50.95,
-     "signal_date": "2026-11-13",
-     "signal_gain_pct": 3.312,
-     "buy_count": 3,
-     "bench": "创业板 2293.34 · 买点共振3档 · 跌破MA20(2477.06) → 可建仓",
-     "trend_label": "站上MA10·MA20多头"
-    },
-    {
-     "code": "sh688696",
-     "name": "极米科技",
-     "price": 103.21,
-     "signal_date": "2026-11-13",
-     "signal_gain_pct": 3.837,
-     "buy_count": 3,
-     "bench": "科创50 1270.78 · 买点共振4档 · 站上MA20(1255.21) → 可建仓",
+     "bench": "上证 3533.79 · 买点共振2档 · 跌破MA20(3636.54) → 建议不建仓",
      "trend_label": "站上MA10·MA20多头"
     }
    ]
@@ -151,9 +119,9 @@
   {
    "code": "sh600141",
    "name": "兴发集团",
-   "price": 21.63,
+   "price": 21.38,
    "signal_date": "观察中",
-   "signal_gain_pct": 0.093,
+   "signal_gain_pct": -1.156,
    "buy_count": 0,
    "bench": "当日无≥3买共振"
   },
@@ -187,9 +155,9 @@
   {
    "code": "sz000001",
    "name": "平安银行",
-   "price": 12.04,
+   "price": 12.22,
    "signal_date": "观察中",
-   "signal_gain_pct": -1.311,
+   "signal_gain_pct": 1.495,
    "buy_count": 0,
    "bench": "当日无≥3买共振"
   }

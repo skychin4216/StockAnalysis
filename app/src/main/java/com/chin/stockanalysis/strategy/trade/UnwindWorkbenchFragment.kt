@@ -43,6 +43,26 @@ import java.time.LocalDate
 class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
     override fun refreshWorkbench() = refresh()
 
+    // 2026-11-23：账户块底部「＋添加股票」用的 CSV 导入 launcher（Fragment 才能注册）
+    private var pendingCsvAccountId: String = ""
+    private val csvImportLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri ->
+        val accId = pendingCsvAccountId
+        if (uri == null || accId.isBlank()) return@registerForActivityResult
+        ManualAddStockDialog.parseCsvAndInsert(
+            requireContext(), lifecycleScope, uri, accId
+        ) { inserted, skipped ->
+            toast("✅ 导入 $inserted 只（跳过 $skipped 行）→ ${accountLabelOf(accId)}")
+            refresh()
+        }
+    }
+
+    private fun accountLabelOf(accId: String): String =
+        runCatching {
+            HoldingsAccountStore.load(requireContext()).firstOrNull { it.id == accId }?.label ?: accId
+        }.getOrDefault(accId)
+
     // 固定列宽(dp)，总和 > 屏宽 → 横向滚动
     // 列：账户 | 操作 | 持仓 | 成本 | 盈亏 | 振幅 | 适宜度 | 参数 | 备注
     // 2026-11-13 续：用户口径删除「参数 / 备注」两列（其信息已整合进股票详情页「本仓分析」卡片），
@@ -562,6 +582,34 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
                     )))
                 }
             }
+            // 2026-11-23 用户口径（方案B）：账户块底部加「＋ 添加股票」行
+            // 仅可写账户显示（apk精选 main / 用户自建 acc_*）；pc精选 与 QMT实盘 只读
+            if (ManualAddStockDialog.isWritable(b.id)) {
+                body.addView(TextView(requireContext()).apply {
+                    text = "＋ 添加股票到该账户"
+                    textSize = 12f
+                    setTextColor(Color.parseColor("#1976D2"))
+                    setPadding(px(12), px(10), px(12), px(10))
+                    isClickable = true
+                    setOnClickListener {
+                        ManualAddStockDialog.show(
+                            requireContext(), lifecycleScope, b.id, b.label,
+                            onSaved = { refresh() },
+                            onImportCsv = {
+                                pendingCsvAccountId = b.id
+                                csvImportLauncher.launch("*/*")
+                            }
+                        )
+                    }
+                })
+            } else {
+                body.addView(TextView(requireContext()).apply {
+                    text = "🔒 该账户只读（${ManualAddStockDialog.readonlyReason(b.id)}）"
+                    textSize = 10.5f
+                    setTextColor(Color.parseColor("#999999"))
+                    setPadding(px(12), px(8), px(12), px(8))
+                })
+            }
             body.visibility = if (expanded) View.VISIBLE else View.GONE
             container.addView(body)
             // ④ 报告正文（「报告」按钮直接展示，按账户分类）
@@ -851,11 +899,28 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
     /** 长按账户名 → 操作菜单：账户设置 / 清空账户。复用与「持仓页清空账户」相同的 deleteByAccount。 */
     private fun showAccountOps(b: AccBlock) {
         val ctx = requireContext()
-        val ops = arrayOf("账户设置（改名/资金）", "清空账户持仓")
+        val writable = ManualAddStockDialog.isWritable(b.id)
+        val ops = if (writable)
+            arrayOf("➕ 添加股票到该账户", "账户设置（改名/资金）", "清空账户持仓")
+        else
+            arrayOf("账户设置（改名/资金）", "清空账户持仓")
         AlertDialog.Builder(ctx)
             .setTitle("账户操作 · ${b.label}")
             .setItems(ops) { _, which ->
-                when (which) {
+                // 可写账户多出索引 0「添加股票」，后面整体后移一位
+                val base = if (writable) 1 else 0
+                if (writable && which == 0) {
+                    ManualAddStockDialog.show(
+                        ctx, lifecycleScope, b.id, b.label,
+                        onSaved = { refresh() },
+                        onImportCsv = {
+                            pendingCsvAccountId = b.id
+                            csvImportLauncher.launch("*/*")
+                        }
+                    )
+                    return@setItems
+                }
+                when (which - base) {
                     0 -> showAccountSettings(b)
                     1 -> AlertDialog.Builder(ctx)
                         .setTitle("确认清空 · ${b.label}")
