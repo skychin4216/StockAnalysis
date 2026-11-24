@@ -358,8 +358,21 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         row2.addView(cmdBtn("🛑 紧急停手", 0xFFC62828.toInt()) { submit("trade.emergency_stop") },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 4.dp() })
         row2.addView(cmdBtn("🗑 一键清仓", 0xFFB71C1C.toInt()) { submit("trade.close_all") },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 4.dp() })
+        // 2026-11-25 用户要求：锁仓/解锁（锁定=程序完全不碰，防止误操作）
+        row2.addView(cmdBtn("🔒 锁仓/解锁", 0xFF6A1B9A.toInt()) { showLockDialog() },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         grid.addView(row2)
+        // 第3行：同步持仓（操作前拉最新PC/QMT持仓，避免基于陈旧数据决策）
+        val row3 = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 6.dp(), 0, 0)
+        }
+        row3.addView(cmdBtn("📋 同步持仓", 0xFF00838F.toInt()) { submit("holdings.sync") },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 4.dp() })
+        row3.addView(cmdBtn("🔄 刷新数据", 0xFF455A64.toInt()) { submit("data.refresh") },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        grid.addView(row3)
         quick.addView(grid)
         cmdPage.addView(quick)
 
@@ -1565,7 +1578,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 } catch (e: Exception) {
                     Log.w(TAG, "拉取推送失败: ${e.message}")
                 }
-                delay(3000)
+                // 2026-11-25：3秒→10秒。原3秒=每分钟20个msg.replies任务，
+                // relay_worker处理不过来导致 pc/outbox 堆积→任务提交超时90s。
+                delay(10000)
             }
         }
     }
@@ -2274,23 +2289,32 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     ): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(10.dp(), 8.dp(), 10.dp(), 8.dp())
-        setOnClickListener {
-            val detail = listOf("代码: $code", "名称: $name", "现价: $price",
-                "涨跌: $pct", "板块/买卖区间/入选理由: $reason", "时间: $ts")
-                .filter { it.isNotBlank() }.joinToString("\n")
-            android.app.AlertDialog.Builder(context)
-                .setTitle("$name $code")
-                .setView(ScrollView(context).apply {
-                    addView(TextView(context).apply {
-                        text = detail
-                        textSize = 12f
-                        setTextIsSelectable(true)
-                        setPadding(16.dp(), 12.dp(), 16.dp(), 12.dp())
-                    })
-                })
-                .setPositiveButton("关闭", null)
-                .show()
+        // 2026-11-25 用户要求：点击精选卡片直接进股票详情页
+        // 注意：子TextView setTextIsSelectable 会吞父点击 → 子view也绑定同一跳转
+        fun jumpDetail() {
+            try {
+                // ContextThemeWrapper 要逐层 unwrap 才能拿到 Activity
+                var ctx: android.content.Context? = context
+                while (ctx is android.content.ContextWrapper && ctx !is android.app.Activity) {
+                    ctx = ctx.baseContext
+                }
+                val act = ctx as? androidx.fragment.app.FragmentActivity
+                val frag = act?.supportFragmentManager?.fragments
+                    ?.firstOrNull { it is com.chin.stockanalysis.ui.RemoteTabFragment }
+                if (frag != null) {
+                    com.chin.stockanalysis.ui.StockDetailNavigator
+                        .navigateFromFragment(frag, code, name)
+                } else if (act != null) {
+                    com.chin.stockanalysis.ui.StockDetailNavigator
+                        .navigateFromActivity(act, code, name)
+                }
+            } catch (e: Exception) {
+                android.widget.Toast.makeText(context, "打开详情失败: ${e.message}",
+                    android.widget.Toast.LENGTH_SHORT).show()
+            }
         }
+        setOnClickListener { jumpDetail() }
+        // 子view可复制会拦截点击，给所有子TextView单独绑定
         background = rnd(0xFFE3F2FD.toInt(), 8.dp())
         addView(TextView(context).apply {
             text = listOf(code, name).filter { it.isNotBlank() }.joinToString(" ")
@@ -2299,6 +2323,43 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setTextColor(0xFF0D47A1.toInt())
             enableCopy()                        // ★ 代码/名称可复制
         })
+        // 2026-11-25 用户要求：加六维波谷/Wave共振分级 + 高胜率特殊标志
+        // 数据源：push_latest.json 顶层 wave_alerts（PC推送的S/A/B/C分级）
+        val alert = runCatching {
+            com.chin.stockanalysis.daemon.PcCandidateBridge
+                .readWaveAlerts(context.applicationContext)
+        }.getOrNull()?.let { wa ->
+            (wa.alerts + wa.watch).firstOrNull { a ->
+                a.code.takeLast(6) == code.takeLast(6)
+            }
+        }
+        // 优先用PC推送的分级；没有则本机算（六维+Wave共振+市场闸门+D型）
+        val gradeTxt: String
+        val gradeColor: String
+        if (alert != null) {
+            val special = when (alert.grade) {
+                "S" -> "⚡极好·建议重仓"; "A" -> "🔥很好·建议多买"
+                "B" -> "✅较好·正常仓"; else -> "○普通·小仓"
+            }
+            gradeTxt = "$special  六维胜率${alert.win.toInt()}%/期望${alert.avg}%"
+            gradeColor = when (alert.grade) {
+                "S" -> "#D32F2F"; "A" -> "#F57C00"
+                "B" -> "#1976D2"; else -> "#757575"
+            }
+        } else {
+            // 本机兜底：不阻塞查库，显示提示（完整六维判定见埋伏面板「本地」列/详情页）
+            gradeTxt = "○ 六维/Wave：本机判定见埋伏面板·详情页"
+            gradeColor = "#90A4AE"
+        }
+        addView(TextView(context).apply {
+            text = gradeTxt
+            textSize = 10.5f
+            setTextColor(android.graphics.Color.parseColor(gradeColor))
+            setPadding(0, 2.dp(), 0, 0)
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            enableCopy()
+            setOnClickListener { jumpDetail() }
+        })
         val mid = listOf(price, pct).filter { it.isNotBlank() }.joinToString("   ")
         if (mid.isNotBlank()) addView(TextView(context).apply {
             text = mid
@@ -2306,6 +2367,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setTextColor(0xFF37474F.toInt())
             setPadding(0, 2.dp(), 0, 0)
             enableCopy()
+            setOnClickListener { jumpDetail() }
         })
         if (reason.isNotBlank()) addView(TextView(context).apply {
             text = reason
@@ -2315,6 +2377,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setSingleLine(false)
             setHorizontallyScrolling(true)      // 长理由不撑破布局，可横向拖
             enableCopy()
+            setOnClickListener { jumpDetail() }
         })
         addView(TextView(context).apply {
             text = ts
@@ -2322,6 +2385,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setTextColor(0xFF90A4AE.toInt())
             setPadding(0, 3.dp(), 0, 0)
             enableCopy()
+            setOnClickListener { jumpDetail() }
         })
     }
 
