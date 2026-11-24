@@ -270,6 +270,33 @@ def candidates(store, max_items=5, min_strong=None):
                     except Exception:  # noqa: BLE001
                         _p6_ok = False
 
+                # 2026-11-25 用户要求：wave共振也检查 BB/OBV 谷拐上（像扫描股票池找低吸点）
+                # 回测: OBV谷拐上 75%/+14.24%(n=12)→S级标志; BB谷拐上 62.4%/+4.36%→A级标志
+                _obv_turn = False
+                _bb_turn = False
+                try:
+                    _cs = [float(x.get("close") or 0) for x in snaps]
+                    _vs = [float(x.get("volume") or 0) for x in snaps]
+                    _ln = len(_cs) - 1
+                    if _ln >= 10:
+                        _ov = [0.0] * (_ln + 1)
+                        for _k in range(1, _ln + 1):
+                            _ov[_k] = _ov[_k-1] + (_vs[_k] if _cs[_k] > _cs[_k-1]
+                                                    else (-_vs[_k] if _cs[_k] < _cs[_k-1] else 0))
+                        _obv_turn = (_ov[_ln-2] < _ov[_ln-1] < _ov[_ln] and
+                                     _ov[_ln] > sum(_ov[_ln-9:_ln+1]) / 10)
+                    if _ln >= 22:
+                        _w = _cs[-20:]
+                        _mu = sum(_w) / 20
+                        _sd = (sum((x-_mu)**2 for x in _w) / 20) ** 0.5
+                        if _sd > 1e-9:
+                            _pb0 = (_cs[_ln-2] - (_mu-2*_sd)) / (4*_sd)
+                            _pb1 = (_cs[_ln-1] - (_mu-2*_sd)) / (4*_sd)
+                            _pb2 = (_cs[_ln] - (_mu-2*_sd)) / (4*_sd)
+                            _bb_turn = (_pb1 <= _pb0 and _pb2 > _pb1 and _pb2 < 0.5)
+                except Exception:  # noqa: BLE001
+                    pass
+
                 if cur > 0 and (order["price"] <= cur * (1 - _wave_disc / 100.0) or _d_ok or _p6_ok):
                     wave_mode = True   # 波段例外：深折价 / D型转折 / 六维波谷 三路并列
                     # 2026-11-23 §87：按市场匹配对应指数（用户纠正：兖矿是上证不该看科创50）
@@ -340,9 +367,11 @@ def candidates(store, max_items=5, min_strong=None):
             "price": price,
             "eff_avg": avg, "eff_win": wr, "eff_n": n,
             "wave_mode": wave_mode,
-            "buy_type": ("D型转折" if _d_ok else
-                         ("六维波谷" if _p6_ok else
-                          ("深折价" if wave_mode else "趋势回踩"))),
+            "buy_type": ("S级·OBV谷拐上(胜75%)" if _obv_turn else
+                         ("D型转折" if _d_ok else
+                          ("A级·BB谷拐上(胜62%)" if _bb_turn else
+                           ("六维波谷" if _p6_ok else
+                            ("深折价" if wave_mode else "趋势回踩"))))),
 "reason": ("[波段低吸] " if wave_mode else "") + order["reason"] + (" [BB:%s]" % ",".join(_bbboost.get("parts") or [])) + (" [WAVE:%s]" % _waveboost[1] if _waveboost[1] else ""),
             "ladder": ladder, "total_amount": round(sum(x["amount"] for x in ladder), 2),
 "quality": quality,  # 保留供GUI/诊断显示，但不再参与排序
