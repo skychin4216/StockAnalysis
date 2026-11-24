@@ -109,8 +109,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     private companion object {
         const val CAT_CHAT = "chat"   // 对话（我 / CodeBuddy）
         const val CAT_LOG = "log"     // PC 端 exe 任务日志
-        const val CAT_DAEMON_LOG = "daemon_log"  // ★ PC 守护 stdout（经中继下发，独立 Tab）
-        const val CAT_ALL = "all"     // 全部（对话+日志的完整时间线）
+            const val CAT_ALL = "all"     // 全部（对话+日志的完整时间线）
         const val CAT_TASK = "task"   // 任务列表（原底部区块，已收编为 Tab）
         const val CAT_STOCK = "stock" // ★ 选到的股票（2026-09-22 新增，持久化保存选股结果）
 
@@ -188,7 +187,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
          *   改由命令页顶部一行轻量 statusTv 承载。
          * - 「全部」→ 容器保留并照常累积（完整时间线，内部排查用），只是不再显示。
          */
-        val TAB_ORDER = listOf(CAT_CHAT, CAT_STOCK, CAT_LOG, CAT_DAEMON_LOG)
+        val TAB_ORDER = listOf(CAT_CHAT, CAT_STOCK, CAT_LOG)
 
         /**
          * 不占 Tab 位、但容器必须存在以承接写入的分类。
@@ -322,62 +321,52 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setTypeface(null, Typeface.BOLD)
         }
         quick.addView(syncTv)
-        // 2026-10-29 用户口径：命令页只留两件事 —— 选股 / 做T；
-        // 「同步APK持仓」下沉到「上传」页（见 buildSyncPage upload 分支）。
-        // 控件高度只包住文字（skill apk-ui-style），不再用 9dp 上下留白的大按钮。
-        quick.addView(LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            listOf("选股" to "select.run", "做T" to "tplan.batch").forEachIndexed { i, (label, type) ->
-                addView(TextView(context).apply {
-                    text = label
-                    textSize = 12.5f
-                    setTextColor(Color.WHITE)
-                    gravity = Gravity.CENTER
-                    setPadding(14.dp(), 3.dp(), 14.dp(), 3.dp())
-                    minHeight = 0; minimumHeight = 0
-                    minWidth = 0; minimumWidth = 0
-                    val baseColor = if (i == 0) 0xFF00838F.toInt() else 0xFF4527A0.toInt()
-                    background = rnd(baseColor, 8.dp())
-                    setOnClickListener { v ->
-                        val tv = v as TextView
-                        tv.isEnabled = false
-                        tv.background = rnd(0xFF90A4AE.toInt(), 8.dp())
-                        Toast.makeText(context, "已提交：$label", Toast.LENGTH_SHORT).show()
-                        tv.postDelayed({
-                            tv.isEnabled = true
-                            tv.background = rnd(baseColor, 8.dp())
-                        }, 1500)
-                        submit(type)
-                    }
-                }, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { rightMargin = 6.dp() })
+        // 2026-11-24 用户重做：紧凑网格 2行×3列 —— 选股/加仓/减仓/紧急停手/一键清仓
+        // 实盘由PC+QMT决定，这里只发操作意图；加仓/减仓弹持仓选择+数量
+        val grid = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(8.dp(), 6.dp(), 8.dp(), 6.dp())
+        }
+        fun cmdBtn(label: String, color: Int, action: () -> Unit): TextView =
+            TextView(context).apply {
+                text = label; textSize = 12.5f; setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER; setPadding(10.dp(), 4.dp(), 10.dp(), 4.dp())
+                minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
+                background = rnd(color, 8.dp())
+                setOnClickListener { v ->
+                    v.isEnabled = false
+                    (v as TextView).background = rnd(0xFF90A4AE.toInt(), 8.dp())
+                    action()
+                    v.postDelayed({
+                        v.isEnabled = true
+                        v.background = rnd(color, 8.dp())
+                    }, 1200)
+                }
             }
-        })
-        // 2026-11-14 用户需求：把 exe 持仓页那颗「🔒 锁定/解锁」搬到远程命令页。
-        // 与 PC/exe 同语义：锁定 = 程序完全不碰（不做T / 不止损止盈 / 不参与超限削仓），
-        // 只约束自动交易，人工操作（长按加仓减仓删除）照样能做。
-        quick.addView(TextView(context).apply {
-            text = "🔒 锁定/解锁持仓"
-            textSize = 12.5f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setPadding(14.dp(), 3.dp(), 14.dp(), 3.dp())
-            minHeight = 0; minimumHeight = 0
-            minWidth = 0; minimumWidth = 0
-            background = rnd(0xFF6A1B9A.toInt(), 8.dp())
-            setOnClickListener { showLockDialog() }
-        }, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = 6.dp() })
+        val row1 = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        row1.addView(cmdBtn("📊 选股", 0xFF00838F.toInt()) { submit("select.run") },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 4.dp() })
+        row1.addView(cmdBtn("➕ 加仓", 0xFF2E7D32.toInt()) { showTradeDialog("buy") },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 4.dp() })
+        row1.addView(cmdBtn("➖ 减仓", 0xFFEF6C00.toInt()) { showTradeDialog("sell") },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        grid.addView(row1)
+        val row2 = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 6.dp(), 0, 0)
+        }
+        row2.addView(cmdBtn("🛑 紧急停手", 0xFFC62828.toInt()) { submit("trade.emergency_stop") },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 4.dp() })
+        row2.addView(cmdBtn("🗑 一键清仓", 0xFFB71C1C.toInt()) { submit("trade.close_all") },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        grid.addView(row2)
+        quick.addView(grid)
         cmdPage.addView(quick)
 
         // ── 🛡 交易风控闸门（2026-09-26 用户需求）──
         //    单一事实源在 PC（data/trade_guard.json，smalltools/_trade_guard.py），
         //    这里只是遥控器：改完保存即写 PC，PC/APK 执行层下次读取即生效。
-        cmdPage.addView(buildGuardBox())
-        // 2026-11-20：实盘三闸状态 + 紧急停手（PC data/_live_trade_flags.json 单一事实源）
-        cmdPage.addView(buildGateBox())
+        // 2026-11-24 用户要求：删除实盘闸/风控闸（实盘由PC+QMT决定），只保留操作按钮
 
         // ── 💬 会话区（微信/QQ 气泡式：对话记录 + PC 端 exe 日志；输入框在下方） ──
         val msgPanel = LinearLayout(context).apply {
@@ -404,7 +393,6 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             "对话" to CAT_CHAT,
             "精选" to CAT_STOCK,
             "推送明细" to CAT_LOG,
-            "日志" to CAT_DAEMON_LOG,
         ).forEach { (label, cat) ->
             tabs.addView(TextView(context).apply {
                 text = "$label 0"
@@ -588,6 +576,73 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
      * 即使 PC 没开也能立刻让执行器停下：`AutoTradeExecutor` 的止损止盈 / 做T / 超限削仓
      * 三处都读 isCore（见 lockedBare()）。
      */
+    /**
+     * 2026-11-24：加仓/减仓命令弹窗。
+     * 手输代码+数量（PC 是持仓事实源），发 PC 同步命令；实盘由PC+QMT决定。
+     * 支持 1/5~4/5 快捷比例（按 PC 持仓自动算）。
+     */
+    private fun showTradeDialog(side: String) {
+        val ctx = context
+        val isBuy = side == "buy"
+        val codeEt = EditText(ctx).apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            hint = "股票代码（如 600188）"
+        }
+        val qtyEt = EditText(ctx).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            hint = "数量（股）"
+        }
+        val ratios = arrayOf("全仓", "4/5", "3/5", "2/5", "1/5")
+        var pickedRatio = 0
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12.dp(), 6.dp(), 12.dp(), 6.dp())
+            addView(codeEt)
+            addView(qtyEt)
+            addView(TextView(ctx).apply {
+                text = if (isBuy) "加仓：输入数量" else "减仓：选比例或输入数量（比例由PC按持仓算）"
+                textSize = 10.5f; setTextColor(0xFF757575.toInt())
+                setPadding(0, 4.dp(), 0, 2.dp())
+            })
+            // 比例按钮行（仅减仓显示；加仓直接输数量）
+            if (!isBuy) {
+                val ratioRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+                ratios.forEachIndexed { i, r ->
+                    val tv = TextView(ctx).apply {
+                        text = r; textSize = 11f; setTextColor(Color.WHITE)
+                        gravity = Gravity.CENTER; setPadding(8.dp(), 3.dp(), 8.dp(), 3.dp())
+                        background = rnd(if (i == 0) 0xFFC62828.toInt() else 0xFF757575.toInt(), 6.dp())
+                        setOnClickListener {
+                            pickedRatio = i
+                            qtyEt.setText(listOf("ALL", "0.8", "0.6", "0.4", "0.2")[i])
+                            for (k in 0 until ratioRow.childCount) {
+                                val c = ratioRow.getChildAt(k) as TextView
+                                c.background = rnd(if (k == pickedRatio) 0xFFC62828.toInt() else 0xFF757575.toInt(), 6.dp())
+                            }
+                        }
+                    }
+                    ratioRow.addView(tv, LinearLayout.LayoutParams(0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 3.dp() })
+                }
+                addView(ratioRow)
+            }
+        }
+        androidx.appcompat.app.AlertDialog.Builder(ctx)
+            .setTitle(if (isBuy) "➕ 加仓（发送到PC）" else "➖ 减仓（发送到PC）")
+            .setView(container)
+            .setPositiveButton("发送命令") { _, _ ->
+                val code = codeEt.text.toString().trim()
+                val qty = qtyEt.text.toString().trim()
+                if (code.isBlank() || qty.isBlank()) {
+                    Toast.makeText(ctx, "请填代码和数量/比例", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                submit("trade.adjust", mapOf("side" to side, "code" to code, "qty" to qty))
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
     private fun showLockDialog() {
         val ctx = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
@@ -1530,26 +1585,6 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             }
         }
 
-        // ★ 守护日志（PC 端 _daemon_*.log 经中继实时下发的 stdout）：
-        //   逐行进「日志」Tab，并标守护名，便于在远程 tab 直接看 PC 守护在干嘛。
-        if (kind == "daemon_log") {
-            // ★ 落到独立「守护日志」Tab（不进「日志」、不进「全部」、不持久化，纯实时监视）
-            val daemon = payload?.optString("daemon") ?: ""
-            val dname = if (daemon.isNotBlank()) " · $daemon" else ""
-            addMsgRow("—— 守护日志$dname $ts ——", prefix = PC_LOG_PREFIX,
-                category = CAT_DAEMON_LOG, fromApk = false, persist = false)
-            val linesArr = payload?.optJSONArray("lines")
-            val whole = if (linesArr != null) {
-                (0 until linesArr.length()).map { linesArr.optString(it) }
-                    .filter { it.isNotBlank() }.joinToString("\n")
-            } else content
-            if (whole.isNotBlank()) {
-                addMsgRow(whole, prefix = PC_LOG_PREFIX,
-                    category = CAT_DAEMON_LOG, fromApk = false, persist = false)
-            }
-            return
-        }
-
         // ★ 2026-09-22：非选股类推送（情报 / 信号 / 复盘 / 盘中总结…）改投**日志 Tab**。
         //   原先一律进「对话」，而盘中每 10 分钟一轮选股/情报，把对话刷得看不见真正问答
         //   —— 用户要求「对话 Tab 只显示我输入的指令和 AI 的响应」。
@@ -1685,10 +1720,6 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             add(CAT_ALL, text, prefix, CAT_LOG)                 // 时间线：完整
             add(CAT_LOG, text, prefix, CAT_LOG)                 // 日志：完整过程
             bump(CAT_ALL); bump(CAT_LOG)
-        } else if (category == CAT_DAEMON_LOG) {
-            // ★ PC 守护日志：独立 Tab，只进「守护日志」，不污染对话/日志/全部时间线
-            add(CAT_DAEMON_LOG, text, prefix, CAT_DAEMON_LOG)
-            bump(CAT_DAEMON_LOG)
         } else if (card) {
             // 结构化卡片（如选股清单）：多行直接进「对话」，**不折叠**、不转日志
             add(CAT_ALL, text, prefix, CAT_CHAT)
@@ -2555,11 +2586,13 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         return "$dev · 同步时间 $t"
     }
 
-    private fun submit(taskType: String) {
+    private fun submit(taskType: String, params: Map<String, String> = emptyMap()) {
         statusTv?.text = "提交任务 $taskType …"
         scope.launch {
             try {
-                val r = PcBridgeClient.submitTask(taskType = taskType)
+                val pj = org.json.JSONObject()
+                params.forEach { (k, v) -> pj.put(k, v) }
+                val r = PcBridgeClient.submitTask(taskType = taskType, params = pj)
                 val j = JSONObject(r)
                 if (j.optBoolean("ok", false)) {
                     Toast.makeText(context, "任务已提交: ${j.optString("task_id")}", Toast.LENGTH_SHORT).show()

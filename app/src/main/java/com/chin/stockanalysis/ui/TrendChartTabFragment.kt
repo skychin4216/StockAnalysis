@@ -99,11 +99,22 @@ class TrendChartTabFragment : Fragment() {
     private var lastPullRefreshAt = 0L
     // 2026-11-24 用户要求：所有扫描入口统一 5 分钟节流（自动/按钮/下拉），避免一进页面就重扫
     private var lastAnyScanAt = 0L
-    // 排序模式：0=组合分 1=上升优先 2=下降优先
+    // 排序模式：0=波段低吸/高抛 1=上升优先 2=下降优先
     private var scanSortMode = 0
+    // 2026-11-24：波段低吸/高抛 toggle 状态
+    private var buyModeOn = false
+    private var sellModeOn = false
+    private fun updateToggleStyle(btn: TextView?, on: Boolean, label: String) {
+        btn ?: return
+        btn.text = (if (on) "☑ " else "☐ ") + label
+        btn.setTextColor(Color.parseColor(if (on) "#FFFFFF" else "#607D8B"))
+        (btn.background as? GradientDrawable)?.setColor(
+            Color.parseColor(if (on) "#E65100" else "#EEEEEE"))
+    }
     private var sortBtns = arrayOfNulls<TextView>(4)
     /** 每行携带的排序元数据（放在 cell.tag 上） */
-    private data class RowMeta(val bull: Boolean, val score: Int, val wave: Boolean = false)
+    private data class RowMeta(val bull: Boolean, val score: Int, val wave: Boolean = false,
+                               val buyPoint: Int = 0, val sellPoint: Int = 0)
 
     private val trendScanMemory = ConcurrentHashMap<String, Long>()
 
@@ -254,7 +265,7 @@ class TrendChartTabFragment : Fragment() {
             setPadding(dp(12), dp(2), dp(12), dp(3))
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-            text = "点股票名看详情 · 按买卖分排序 · 点「扫描」重算"
+            text = "点股票名看详情 · 波段低吸/高抛开关筛选 · 点「扫描」重算"
         }
         root.addView(statusTv)
 
@@ -347,15 +358,36 @@ class TrendChartTabFragment : Fragment() {
             setTextColor(Color.parseColor("#90A4AE"))
             setPadding(0, 0, dp(6), 0)
         })
-        val sortLabels = arrayOf("买卖分", "上升优先", "下降优先", "波段低吸")
-        for (m in 0..3) {
-            val btn = TextView(ctx).apply {
-                text = sortLabels[m]; textSize = 11f
+        // 2026-11-24 用户要求：两个独立 toggle（波段低吸/波段高抛），带 enable/disable 视觉效果
+        fun toggleBtn(label: String, isOn: () -> Boolean, setOn: (Boolean) -> Unit): TextView =
+            TextView(ctx).apply {
+                text = "☐ $label"; textSize = 11f
                 setPadding(dp(10), dp(4), dp(10), dp(4))
                 isClickable = true
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(12).toFloat()
+                background = GradientDrawable().apply { cornerRadius = dp(12).toFloat() }
+                setOnClickListener { v ->
+                    val now = !isOn()
+                    setOn(now)
+                    updateToggleStyle(v as? TextView, now, label)
+                    applyScanSort()
                 }
+            }
+        val lowBtn = toggleBtn("波段低吸", { buyModeOn }, { buyModeOn = it })
+        val highBtn = toggleBtn("波段高抛", { sellModeOn }, { sellModeOn = it })
+        sortBtns[0] = lowBtn
+        sortBtns[1] = highBtn
+        sortRow.addView(lowBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { marginEnd = dp(5) })
+        sortRow.addView(highBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { marginEnd = dp(5) })
+        // 保留上升/下降排序（mode 1/2 兼容旧逻辑）
+        for (m in 2..3) {
+            val btn = TextView(ctx).apply {
+                text = if (m == 2) "上升优先" else "下降优先"
+                textSize = 11f; setPadding(dp(10), dp(4), dp(10), dp(4)); isClickable = true
+                background = GradientDrawable().apply { cornerRadius = dp(12).toFloat() }
                 setOnClickListener { setScanSortMode(m) }
             }
             sortBtns[m] = btn
@@ -716,58 +748,13 @@ class TrendChartTabFragment : Fragment() {
                 setPadding(dp(4), dp(2), dp(4), dp(2))
                 setOnClickListener { openStockDetail(code, displayName) }
             }
-            // ── 买卖分（2026-11-24 六维手册 BB/OBV 组合）──
-            // 买：OBV谷拐上(2) + BB谷拐上(1) + OBV线上(1)
-            // 卖：OBV峰拐下(2) + BB峰拐下(1) + OBV线下(1)
+            // 2026-11-24：买卖点评分写入 RowMeta（不再单独占一列）
             val buyScore = (if (obvTurn == 1) 2 else 0) + (if (bbTurn == 1) 1 else 0) +
                            (if (obvAbove == true) 1 else 0)
             val sellScore = (if (obvTurn == -1) 2 else 0) + (if (bbTurn == -1) 1 else 0) +
                             (if (obvAbove == false) 1 else 0)
-            val scoreTxt = when {
-                buyScore >= 3 -> "买$buyScore"
-                sellScore >= 3 -> "卖$sellScore"
-                buyScore == 2 -> "买$buyScore?"
-                sellScore == 2 -> "卖$sellScore?"
-                else -> "—"
-            }
-            val scoreColor = if (buyScore >= 3) "#FF5252"
-                             else if (sellScore >= 3) "#69F0AE"
-                             else if (buyScore == 2 || sellScore == 2) "#FFD54F" else "#78909C"
-            cell.tag = RowMeta(bull = bull, score = score + buyScore - sellScore, wave = waveLike)
-            rightCol.addView(TextView(ctx).apply {
-                text = scoreTxt
-                textSize = 9f
-                setTextColor(Color.parseColor(scoreColor))
-                gravity = Gravity.START
-                setPadding(dp(2), 0, 0, 0)
-            })
-            rightCol.addView(tagView)
-
-            // ── BB 列（%B + 家族位置）──
-            if (bbPct != null) {
-                val (bbTxt, bbColor) = when {
-                    bbPct >= 90 -> "BB:%.0f 上轨".format(bbPct) to "#D32F2F"
-                    bbPct >= 70 -> "BB:%.0f 偏上".format(bbPct) to "#F57C00"
-                    bbPct >= 30 -> "BB:%.0f 中轨".format(bbPct) to "#616161"
-                    bbPct >= 10 -> "BB:%.0f 偏下".format(bbPct) to "#1976D2"
-                    else -> "BB:%.0f 下轨".format(bbPct) to "#2E7D32"
-                }
-                // 2026-11-24 用户要求：说明是波谷拐头向上还是波峰拐头向下（六维判定）
-                val bbTurnTxt = when (bbTurn) {
-                    1 -> "\n谷↑拐头"
-                    -1 -> "\n峰↓拐头"
-                    else -> ""
-                }
-                row.addView(TextView(ctx).apply {
-                    text = bbTxt + bbTurnTxt
-                    textSize = 9f
-                    setTextColor(Color.parseColor(bbColor))
-                    gravity = Gravity.CENTER
-                    maxLines = 2
-                    layoutParams = LinearLayout.LayoutParams(dp(66), ViewGroup.LayoutParams.WRAP_CONTENT)
-                })
-            }
-
+            cell.tag = RowMeta(bull = bull, score = score, wave = waveLike,
+                               buyPoint = buyScore, sellPoint = sellScore)
 
             // ── OBV 列（方向 + 均线位置）──
             if (obvAbove != null) {
@@ -922,13 +909,15 @@ class TrendChartTabFragment : Fragment() {
     }
 
     private fun updateSortBtnStyle() {
-        for (m in 0..2) {
+        // 0=波段低吸 toggle, 1=波段高抛 toggle，各自独立；2/3=上升/下降
+        updateToggleStyle(sortBtns[0], buyModeOn, "波段低吸")
+        updateToggleStyle(sortBtns[1], sellModeOn, "波段高抛")
+        for (m in 2..3) {
             val btn = sortBtns[m] ?: continue
             val bg = btn.background as? GradientDrawable ?: continue
             val selected = m == scanSortMode
             btn.setTextColor(Color.parseColor(if (selected) "#FFFFFF" else "#607D8B"))
             bg.setColor(Color.parseColor(if (selected) "#E65100" else "#EEEEEE"))
-            btn.setTypeface(null, if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         }
     }
 
@@ -942,6 +931,7 @@ class TrendChartTabFragment : Fragment() {
             val key: (View) -> Int = { v ->
                 val meta = v.tag as? RowMeta
                 when (scanSortMode) {
+                    0 -> (meta?.buyPoint ?: 0) - (meta?.sellPoint ?: 0)  // 波段低吸/高抛分
                     1 -> if (meta?.bull == true) 1 else 0   // 上升优先
                     2 -> if (meta?.bull == false) 1 else 0  // 下降优先
                     3 -> if (meta?.wave == true) 1 else 0     // 波段低吸(下跌中看涨形态)

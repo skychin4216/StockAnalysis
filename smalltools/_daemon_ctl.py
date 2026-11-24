@@ -74,8 +74,6 @@ DAEMONS = [
      "desc": "持仓+板块资金流监控"},
     {"name": "responder", "script": "_msg_responder.py", "args": ["--daemon"],
      "desc": "APK消息常驻应答（秒级ACK+AI分析）"},
-    {"name": "log_relay", "script": "_daemon_log_relay.py", "args": [],
-     "desc": "PC守护日志 → APK远程日志Tab中继"},
 ]
 BY_NAME = {d["name"]: d for d in DAEMONS}
 ALIAS = {"holdings": "holdings_flow", "holding_flow": "holdings_flow"}
