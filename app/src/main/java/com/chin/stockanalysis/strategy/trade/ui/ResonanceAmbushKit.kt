@@ -55,7 +55,8 @@ object ResonanceAmbushKit {
         val trendLabel: String = "",      // 2026-11-17：趋势判定标签（必要条件闸）
         // 2026-11-24 用户明确要求：信号价 + D+1~D+5 逐日涨幅（直接铺列显示）
         val signalPrice: Double = 0.0,
-        val dnGains: List<Double?> = emptyList(),
+        /** D+1~D+5：每天 (当日最高涨幅%, 当日最低跌幅%)，相对信号价 */
+        val dnRange: List<Pair<Double, Double>?> = emptyList(),
         // 2026-11-24 用户任务2：APK 本地判定结果（六维+分级+市场闸门+D型）
         val grade: String = "",
         val sixScore: Int = 0,
@@ -220,9 +221,11 @@ object ResonanceAmbushKit {
             val bench: String = benchCache[benchCode] ?: try {
                 BenchGate.evaluate(ctx.applicationContext, code, last.name).text
             } catch (_: Exception) { "" }.also { benchCache[benchCode] = it }
-            // 2026-11-24 用户要求：信号价=信号日收盘；D+1~D+5 逐日收盘涨幅
+            // 2026-11-24 用户纠正：信号价应是【得出信号那一分钟的价格】。
+            // APK 本机只有日线，暂用信号日收盘近似；QMT 分时接上后替换为真实分钟价。
+            // D+1~D+5 = 每天的 (最高涨幅, 最低跌幅)，相对信号价。
             var sigPx = 0.0
-            val dnList = mutableListOf<Double?>()
+            val dnRangeList = mutableListOf<Pair<Double, Double>?>()
             var dnHi: Double? = null
             var dnLo: Double? = null
             try {
@@ -231,8 +234,14 @@ object ResonanceAmbushKit {
                     sigPx = snaps[si].close
                     for (d in 1..5) {
                         val j = si + d
-                        dnList.add(if (j < snaps.size && snaps[j].close > 0)
-                            (snaps[j].close / sigPx - 1.0) * 100.0 else null)
+                        if (j < snaps.size && sigPx > 0) {
+                            val day = snaps[j]
+                            val hi = if (day.high > 0) day.high else day.close
+                            val lo = if (day.low > 0) day.low else day.close
+                            val hiPct = (hi / sigPx - 1.0) * 100.0
+                            val loPct = (lo / sigPx - 1.0) * 100.0
+                            dnRangeList.add(hiPct to loPct)
+                        } else dnRangeList.add(null)
                     }
                     val fut = snaps.drop(si + 1).take(5)
                     if (fut.isNotEmpty()) {
@@ -250,7 +259,7 @@ object ResonanceAmbushKit {
             } catch (_: Exception) { }
             hits.add(Hit(code, last.name, last.close, sigDate, gain, strength, bench,
                 latestGainPct = latestGain, score = score, trendLabel = trend.label,
-                signalPrice = sigPx, dnGains = dnList, dnhigh = dnHi, dnlow = dnLo,
+                signalPrice = sigPx, dnRange = dnRangeList, dnhigh = dnHi, dnlow = dnLo,
                 grade = localGrade, sixScore = localSix, localBuy = localBuy))
         }
         // 2026-11-17 方案A：自选里当日「无 ≥3 共振」的票 → 观察区（如赤峰黄金这类机构票）。
@@ -310,7 +319,8 @@ object ResonanceAmbushKit {
 
         val allHits = r.groups.flatMap { it.hits }
         box.addView(TextView(ctx).apply {
-            text = "🔥 共振埋伏 · ${r.note}\n≥${MIN_RESONANCE}指标共振买 + 无卖出 · 点表头排序 / 点行进详情"
+            text = "🔥 共振埋伏 · ${r.note}\n≥${MIN_RESONANCE}指标共振买 + 无卖出 · 点表头排序 / 点行进详情\n" +
+                "信号价≈信号日收盘(分时接入后改为分钟价) · D+n=当日最高/最低涨幅 · 六维级=APK本机分级·六维分"
             textSize = 11f; setTextColor(Color.parseColor("#FFB74D"))
             setPadding(dp(ctx, 4), 0, dp(ctx, 4), dp(ctx, 8))
         })
@@ -431,7 +441,7 @@ object ResonanceAmbushKit {
         headRow.addView(headCell("信号价", 54))
         headRow.addView(headCell("信号日", 52, SortKey.DATE))
         for (d in 1..5) headRow.addView(headCell("D+$d", 46))
-        headRow.addView(headCell("本地", 42))
+        headRow.addView(headCell("六维级", 46))
         headRow.addView(headCell("＋", 20))
         // 2026-11-19：表格支持左右滑（列宽合计 396dp + 左右padding 12dp = 408dp，窄屏不再裁切）。
         // 参考 AmbushFragment.hscroll()，外层横滑 + 内层固定宽度；外层 scroll 仍管上下滚。
@@ -482,22 +492,41 @@ object ResonanceAmbushKit {
         row.addView(cell("%.2f".format(h.price), 54, "#CFD8DC"))
         row.addView(cell(if (h.signalPrice > 0) "%.2f".format(h.signalPrice) else "—", 54, "#FFD54F"))
         row.addView(cell(h.signalDate.takeLast(5), 52, "#78909C"))
-        // D+1~D+5 逐日涨幅（收盘口径，与信号价比）
+        // D+1~D+5：当天最大涨幅 / 最低跌幅（两行小字）
         for (d in 0 until 5) {
-            val g = h.dnGains.getOrNull(d)
-            val txt = if (g == null) "—" else "%+.1f".format(g)
-            val color = if (g == null) "#546E7A"
-                        else if (g >= 5) "#69F0AE"
-                        else if (g >= 0) "#B0BEC5" else "#FF5252"
-            row.addView(cell(txt, 46, color, 8.5f))
+            val rg = h.dnRange.getOrNull(d)
+            val cellBox = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(dp(ctx, 46),
+                    ViewGroup.LayoutParams.WRAP_CONTENT)
+            }
+            if (rg == null) {
+                cellBox.addView(TextView(ctx).apply {
+                    text = "—"; textSize = 8.5f; setTextColor(Color.parseColor("#546E7A"))
+                    gravity = Gravity.CENTER
+                })
+            } else {
+                cellBox.addView(TextView(ctx).apply {
+                    text = "+%.1f".format(rg.first); textSize = 8.5f
+                    setTextColor(Color.parseColor(if (rg.first >= 5) "#69F0AE" else "#B0BEC5"))
+                    gravity = Gravity.CENTER
+                })
+                cellBox.addView(TextView(ctx).apply {
+                    text = "%.1f".format(rg.second); textSize = 8f
+                    setTextColor(Color.parseColor(if (rg.second <= -5) "#FF5252" else "#EF9A9A"))
+                    gravity = Gravity.CENTER
+                })
+            }
+            row.addView(cellBox)
         }
         // 2026-11-24：APK 本地判定（六维分 + 分级）
-        val localTxt = if (h.grade.isNotBlank()) "${h.grade}${h.sixScore}" else "—"
+        val localTxt = if (h.grade.isNotBlank()) "${h.grade}·${h.sixScore}分" else "—"
         val localColor = when (h.grade) {
             "S" -> "#FF5252"; "A" -> "#FFB74D"; "B" -> "#4DD0E1"
             "C" -> "#90A4AE"; else -> "#546E7A"
         }
-        row.addView(cell(localTxt, 42, localColor, 9f))
+        row.addView(cell(localTxt, 46, localColor, 8.5f))
         row.addView(TextView(ctx).apply {
             text = "＋"; textSize = 14f; setTextColor(Color.parseColor("#69F0AE"))
             gravity = Gravity.CENTER; isClickable = true
