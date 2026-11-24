@@ -254,7 +254,7 @@ class TrendChartTabFragment : Fragment() {
             setPadding(dp(12), dp(2), dp(12), dp(3))
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-            text = "点股票名看详情 · 按组合分排序 · 点「扫描」重算"
+            text = "点股票名看详情 · 按买卖分排序 · 点「扫描」重算"
         }
         root.addView(statusTv)
 
@@ -347,7 +347,7 @@ class TrendChartTabFragment : Fragment() {
             setTextColor(Color.parseColor("#90A4AE"))
             setPadding(0, 0, dp(6), 0)
         })
-        val sortLabels = arrayOf("组合分", "上升优先", "下降优先", "波段低吸")
+        val sortLabels = arrayOf("买卖分", "上升优先", "下降优先", "波段低吸")
         for (m in 0..3) {
             val btn = TextView(ctx).apply {
                 text = sortLabels[m]; textSize = 11f
@@ -365,6 +365,23 @@ class TrendChartTabFragment : Fragment() {
         }
         box.addView(sortRow)
         updateSortBtnStyle()
+
+        // 2026-11-24 用户要求：扫描股票池加表头（股票名称/BB/OBV/趋势）
+        val headRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(8), dp(3), dp(8), dp(3))
+            setBackgroundColor(Color.parseColor("#ECEFF1"))
+        }
+        fun th(txt: String, w: Int) {
+            headRow.addView(TextView(ctx).apply {
+                text = txt; textSize = 9.5f
+                setTextColor(Color.parseColor("#546E7A"))
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(dp(w), ViewGroup.LayoutParams.WRAP_CONTENT)
+            })
+        }
+        th("股票名称", 84); th("BB", 66); th("OBV", 72); th("趋势", 140)
+        box.addView(headRow)
 
         val listBox = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -699,6 +716,31 @@ class TrendChartTabFragment : Fragment() {
                 setPadding(dp(4), dp(2), dp(4), dp(2))
                 setOnClickListener { openStockDetail(code, displayName) }
             }
+            // ── 买卖分（2026-11-24 六维手册 BB/OBV 组合）──
+            // 买：OBV谷拐上(2) + BB谷拐上(1) + OBV线上(1)
+            // 卖：OBV峰拐下(2) + BB峰拐下(1) + OBV线下(1)
+            val buyScore = (if (obvTurn == 1) 2 else 0) + (if (bbTurn == 1) 1 else 0) +
+                           (if (obvAbove == true) 1 else 0)
+            val sellScore = (if (obvTurn == -1) 2 else 0) + (if (bbTurn == -1) 1 else 0) +
+                            (if (obvAbove == false) 1 else 0)
+            val scoreTxt = when {
+                buyScore >= 3 -> "买$buyScore"
+                sellScore >= 3 -> "卖$sellScore"
+                buyScore == 2 -> "买$buyScore?"
+                sellScore == 2 -> "卖$sellScore?"
+                else -> "—"
+            }
+            val scoreColor = if (buyScore >= 3) "#FF5252"
+                             else if (sellScore >= 3) "#69F0AE"
+                             else if (buyScore == 2 || sellScore == 2) "#FFD54F" else "#78909C"
+            cell.tag = RowMeta(bull = bull, score = score + buyScore - sellScore, wave = waveLike)
+            rightCol.addView(TextView(ctx).apply {
+                text = scoreTxt
+                textSize = 9f
+                setTextColor(Color.parseColor(scoreColor))
+                gravity = Gravity.START
+                setPadding(dp(2), 0, 0, 0)
+            })
             rightCol.addView(tagView)
 
             // ── BB 列（%B + 家族位置）──
@@ -725,6 +767,7 @@ class TrendChartTabFragment : Fragment() {
                     layoutParams = LinearLayout.LayoutParams(dp(66), ViewGroup.LayoutParams.WRAP_CONTENT)
                 })
             }
+
 
             // ── OBV 列（方向 + 均线位置）──
             if (obvAbove != null) {
