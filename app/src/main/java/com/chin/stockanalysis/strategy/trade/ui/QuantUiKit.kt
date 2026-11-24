@@ -653,9 +653,11 @@ object QuantUiKit {
                 setColor(color("#37474F")); cornerRadius = dp(ctx, 14).toFloat()
             }
         }
-        // 2026-11-23 用户任务1a：埋伏 tab 移到行首，与下方「👀观察中」分区左对齐（UI 整齐）
-        // 原顺序 = 持仓成分 · 仅主板 · pos120 · 埋伏；新顺序 = 埋伏 · 持仓成分 · 仅主板 · pos120
-        row1.addView(ambushTab)
+        // 2026-11-24 用户纠正：埋伏 tab 必须与下方「👀观察中」文字左边缘对齐。
+        // 观察区左边缘 = box padding 8dp + 标题 padding 4dp = 12dp（ResonanceAmbushKit.buildPanel）。
+        row1.addView(ambushTab, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { leftMargin = dp(ctx, 12) })
         row1.addView(holdTab, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { leftMargin = dp(ctx, 6) })

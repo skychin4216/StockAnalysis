@@ -309,12 +309,43 @@ class StockDetailFragment : Fragment() {
         klineCard.addView(createSectionTitle("K线走势"))
         klineCard.addView(aiDetailContainer)
         contentContainer.addView(klineCard)
+
+        // 2026-11-24 用户任务2：APK 本地六维波谷 + 分级 + 市场闸门 + D型转折卡片
+        val waveLocalCard = createSectionCard().apply { tag = "wave_local_card" }
+        waveLocalCard.addView(createSectionTitle("🎯 六维波谷 · 本地判定"))
+        val waveLocalBody = TextView(requireContext()).apply {
+            text = "计算中…"
+            textSize = 11f
+            setTextColor(Color.parseColor("#B0BEC5"))
+            setPadding(0, com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.dp(requireContext(), 8), 0, com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.dp(requireContext(), 4))
+        }
+        waveLocalCard.addView(waveLocalBody)
+        contentContainer.addView(waveLocalCard)
+        // 异步本机计算（不依赖 PC 推送）
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val result = try {
+                val dao = com.chin.stockanalysis.stock.database.StockDatabase
+                    .getInstance(requireContext().applicationContext).dailySnapshotDao()
+                val bars = com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(
+                    dao.getByCode(stockCode, 120).sortedBy { it.date })
+                if (bars.size >= 80) {
+                    val v = com.chin.stockanalysis.strategy.techsignal.WaveLocalEngine
+                        .evaluate(requireContext().applicationContext, stockCode, bars)
+                    buildWaveCardText(v)
+                } else "⚠ 本机日线不足 ${bars.size}/80 根，联网补数后再判定"
+            } catch (e: Exception) { "判定失败：${e.message}" }
+            withContext(kotlinx.coroutines.Dispatchers.Main) {
+                if (isAdded) waveLocalBody.text = result
+            }
+        }
+
         contentContainer.addView(factorCard)
         contentContainer.addView(aiResultCard)
 
         contentScrollView.addView(contentContainer)
         root.addView(contentScrollView)
         root.addView(aiBtnRow)                        // 底部常驻「💬 向AI追问」
+
 
         // 加载数据
         loadDetailData()
@@ -3598,4 +3629,25 @@ class StockDetailFragment : Fragment() {
             .joinToString("\n")
             .trim()
     }
+
+    /** 2026-11-24：把 APK 本地判定结果显示成可读文本（六维 + 分级 + 市场 + D型） */
+    private fun buildWaveCardText(
+        v: com.chin.stockanalysis.strategy.techsignal.WaveLocalEngine.Verdict
+    ): String {
+        val sb = StringBuilder()
+        sb.appendLine("${v.gradeLabel}  ${v.action}")
+        sb.appendLine("综合分 ${v.score}／买点：${if (v.isBuy) "✅ 成立" else "❌ 不成立"}")
+        sb.appendLine("────────────────")
+        sb.appendLine("① 六维波谷 ${v.six.score}分 ${if (v.six.ok) "✅达标" else "未达标"}：${v.six.parts.joinToString("·")}")
+        sb.appendLine("   价格波谷=${yn(v.six.priceTrough)}  OBV=${yn(v.six.obvOk)}  MACD=${yn(v.six.macdOk)}")
+        sb.appendLine("② 分级 ${v.grade}｜折价 ${"%.2f".format(v.disc)}%")
+        sb.appendLine("③ ${v.marketState.indexName} ${v.marketState.dev?.let { "%+.2f%%".format(it) } ?: "—"}" +
+            " 闸门=${if (v.marketPass) "放行" else "拒绝"}")
+        sb.appendLine("   ${v.reason}")
+        sb.appendLine("④ 转折+次日确认(D型)：${if (v.turningD) "✅ 成立（历史胜54.5%/+3.18%）" else "未成立"}")
+        return sb.toString().trimEnd()
+    }
+
+    private fun yn(b: Boolean) = if (b) "✅" else "❌"
+
 }
