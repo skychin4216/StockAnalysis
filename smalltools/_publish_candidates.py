@@ -1285,7 +1285,9 @@ def send_wechat(new_data, old_data, cfg):
     return _push_wechat(title, content, cfg)
 
 
-def _push_wechat(title, content, cfg):
+def _push_wechat(title, content, cfg, email_fallback=True):
+    """2026-11-24：email_fallback=False 时禁止 push_channel.push 内部回落邮箱
+    （避免与专门的 _email_index_charts 邮件重复发两封）。"""
     """推送微信。渠道顺序：企业微信机器人(wecom_key) > pushplus > serverchan。
 
     统一实现见 push_channel.py：企微机器人为本机 POST 直推（零审核，
@@ -1298,7 +1300,7 @@ def _push_wechat(title, content, cfg):
     ok = False
     try:
         # 2026-10-22：relay=False 关闭 COS→APK 中继箱写入（选股轮每 5 分钟跑，避免刷 COS）
-        ok = push_channel.push(title, content, cfg, relay=False)
+        ok = push_channel.push(title, content, cfg, relay=False, email_fallback=email_fallback)
     except Exception as e:  # noqa: BLE001
         err = "%s: %s" % (type(e).__name__, e)
         raise
@@ -6393,7 +6395,8 @@ def _push_eod_summary(dry, use_ctx, log):
         return True
     try:
         cfg = load_notify_cfg()
-        ok_txt = _push_wechat("📅 收盘总结 %s" % asof, content, cfg)
+        # 2026-11-24 修：禁止回落邮箱，避免与 6412 的指数图邮件重复
+        ok_txt = _push_wechat("📅 收盘总结 %s" % asof, content, cfg, email_fallback=False)
         if ok_txt:
             # 收盘后附带「大盘4指数图」两张：① 起点归一化涨跌幅折线 ② 同轴真实点位日K蜡烛
             # （图片单独一条，企微机器人支持；失败仅留痕，不影响总结本体）
@@ -6505,7 +6508,9 @@ def _push_lunch_summary(dry, use_ctx, log):
         log("[dry] 午间盘中总结预览（不推送）：\n" + content)
         return True
     try:
-        ok_txt = _push_wechat("☀️ 盘中总结 %s" % asof, content, load_notify_cfg())
+        # 2026-11-24 修：禁止微信回落邮箱——否则和下面的 _email_index_charts 重复发两封
+        ok_txt = _push_wechat("☀️ 盘中总结 %s" % asof, content, load_notify_cfg(),
+                              email_fallback=False)
         # 2026-09-29 用户需求：盘中总结邮件也附两张大盘指数图（归一化 + 同轴日K）
         try:
             _email_index_charts("☀️ 盘中总结 %s" % asof, load_notify_cfg(), dev=True)

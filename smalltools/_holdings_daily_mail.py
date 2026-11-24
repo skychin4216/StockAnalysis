@@ -174,7 +174,9 @@ def build_html():
     rows, plan_date, parts = build_rows()
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     out = ['<html><body style="font-family:Consolas,Microsoft YaHei,sans-serif;font-size:13px">']
-    out.append('<h2>持仓综合日报 ' + e(now) + '（按账户 · 单表）</h2>')
+    # 2026-11-24：15:00 后 HTML 标题也改「收盘总结」
+    _hp = "收盘总结 " if datetime.datetime.now().hour >= 15 else "持仓综合日报 "
+    out.append('<h2>' + _hp + e(now) + '（按账户 · 单表）</h2>')
     out.append('<p>监控 / 做T定性建议 / 做T计划 / 解套 已按账户+按票合并；'
                '同一只票只出现一行，不再分开发多封邮件。</p>')
     # 2026-11-07 用户口径：实测 `_TT_LAST` 定性建议不具方向预测力、
@@ -191,6 +193,11 @@ def build_html():
             cells.append('<td' + st + '>' + e(str(x)) + '</td>')
         out.append('<tr>' + ''.join(cells) + '</tr>')
     out.append('</table>')
+    # 2026-11-24 用户要求：邮件里说明减仓依据（看到"减仓"能知道为什么）
+    out.append('<div style="font-size:11px;color:#E65100;margin-top:10px;line-height:1.6">'
+               '📌 <b>减仓依据</b>：大盘 BEARISH + 个股接近 60 日高位 / 破位未放量 + 浮亏票基本面弱'
+               '（技术位 + 大盘环境双确认；非熔断）。'
+               '详见 docs/量化统计与算法手册.md §94</div>')
     tplan_text = str(((parts.get("tplan") or {}).get("data") or {}).get("text") or "")
     if tplan_text:
         out.append('<h3>✅ 做T计划明细（执行依据 · 基准 ' + e(plan_date) + '）</h3>')
@@ -231,7 +238,10 @@ def push_once(tag="", force=False, dry=False, log=print):
     if not force and (now_ts - float(st.get("ts") or 0)) < MIN_SEC:
         log("持仓日报：距上封不足 {} 分钟，跳过（{}）".format(MIN_SEC // 60, tag))
         return False
-    title = "持仓综合日报 " + datetime.date.today().isoformat() + (("（" + tag + "）") if tag else "")
+    # 2026-11-24 用户要求：15:00 收盘后改叫「收盘总结」，不再叫「持仓综合日报」
+    _hour = datetime.datetime.now().hour
+    _prefix = "收盘总结 " if _hour >= 15 else "持仓综合日报 "
+    title = _prefix + datetime.date.today().isoformat() + (("（" + tag + "）") if tag else "")
     _dump(LATEST, {"generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
                    "title": title, "plan_date": plan_date,
                    "header": HEADER, "rows": rows})
