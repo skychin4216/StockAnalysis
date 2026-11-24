@@ -97,6 +97,8 @@ class TrendChartTabFragment : Fragment() {
     private var scanSerial = 0
     // 下拉刷新 5 分钟节流（手动点「扫描」不受限）
     private var lastPullRefreshAt = 0L
+    // 2026-11-25：固定在排序栏下方的表头（不随列表滚动）
+    private var fixedHeadRow: android.view.View? = null
     // 2026-11-24 用户要求：所有扫描入口统一 5 分钟节流（自动/按钮/下拉），避免一进页面就重扫
     private var lastAnyScanAt = 0L
     // 排序模式：0=波段低吸/高抛 1=上升优先 2=下降优先
@@ -337,6 +339,7 @@ class TrendChartTabFragment : Fragment() {
         val ctx = requireContext()
         // 外层横滚套内层竖滚：内容盒最小宽 = 屏宽 - padding，默认正好贴满整屏，
         // 只有结果行内容超宽才横向溢出（apk-ui-style §3 例外写法）。
+        val outerRoot = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         val hsv = HorizontalScrollView(ctx).apply {
             isHorizontalScrollBarEnabled = true
             isScrollbarFadingEnabled = false
@@ -412,7 +415,8 @@ class TrendChartTabFragment : Fragment() {
             })
         }
         th("股票名称", 84); th("BB", 66); th("OBV", 72); th("趋势", 140)
-        box.addView(headRow)
+        fixedHeadRow = headRow
+        outerRoot.addView(headRow)
 
         val listBox = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -425,7 +429,7 @@ class TrendChartTabFragment : Fragment() {
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
         ))
         // 下拉刷新 5 分钟节流：手动点「扫描」按钮不受此限制
-        return QuantUiKit.swipeWrap(requireContext(), hsv, onRefresh = {
+        val swipe = QuantUiKit.swipeWrap(requireContext(), hsv, onRefresh = {
             val now = System.currentTimeMillis()
             if (now - lastPullRefreshAt < 5 * 60 * 1000L) {
                 toast("5 分钟内已刷新过，请稍后再下拉（或点上方「扫描」强制刷新）")
@@ -434,6 +438,10 @@ class TrendChartTabFragment : Fragment() {
                 scanPoolsAndUpdateTrends()
             }
         })
+        // 2026-11-25：表头固定在 swipe 上方，永远可见（用户不用下拉找标题）
+        outerRoot.addView(swipe, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        return outerRoot
     }
 
     /** 子页 1：大盘4指数叠加折叠卡 + 趋势图谱 WebView（2026-09-06） */

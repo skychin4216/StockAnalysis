@@ -298,11 +298,13 @@ class StockDetailFragment : Fragment() {
         // 🧠 综合分析（2026-11-14 用户口径）：本地 DAG 三周期打分（确定性，先出）
         //  + LLM 智能体（StockAnalysisAgent，语义补充，后出）合并为**一张卡**，避免两处结论互相打架。
         aiQuickHost = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+        // 2026-11-25 用户要求：综合分析 与 LLM智能体补充 各自一张卡
         val aiResultCard = createSectionCard()
-        aiResultCard.addView(createSectionTitle("🧠 综合分析（本地 DAG + LLM 智能体）"))
+        aiResultCard.addView(createSectionTitle("🧠 综合分析（本地 DAG 三周期打分）"))
         aiResultCard.addView(aiResultContainer)
-        aiResultCard.addView(sectionDivider("LLM 智能体补充（StockAnalysisAgent · 失败自动回落本地结论）"))
-        aiResultCard.addView(aiQuickHost)
+        val llmCard = createSectionCard()
+        llmCard.addView(createSectionTitle("🤖 LLM 智能体补充（StockAnalysisAgent · 失败自动回落本地结论）"))
+        llmCard.addView(aiQuickHost)
 
         // 2026-11-16：评级/持仓/股息摘要已并入上方属性速览卡，下方只保留 K线图，不再重复文字版
         val klineCard = createSectionCard()
@@ -312,9 +314,9 @@ class StockDetailFragment : Fragment() {
 
         // 2026-11-24 用户任务2：APK 本地六维波谷 + 分级 + 市场闸门 + D型转折卡片
         val waveLocalCard = createSectionCard().apply { tag = "wave_local_card" }
-        waveLocalCard.addView(createSectionTitle("🎯 六维波谷 · 本地判定"))
+        waveLocalCard.addView(createSectionTitle("🎯 六维波谷 · Wave共振（本机判定）"))
         val waveLocalBody = TextView(requireContext()).apply {
-            text = "计算中…"
+            text = "六维/Wave 计算中…"
             textSize = 11f
             setTextColor(Color.parseColor("#B0BEC5"))
             setPadding(0, com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.dp(requireContext(), 8), 0, com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.dp(requireContext(), 4))
@@ -341,7 +343,10 @@ class StockDetailFragment : Fragment() {
 
         contentContainer.addView(factorCard)
         contentContainer.addView(aiResultCard)
+        contentContainer.addView(llmCard)
 
+        // 2026-11-25：所有卡片文字可复制（内容挂载完成后统一处理）
+        enableTextSelect(contentContainer)
         contentScrollView.addView(contentContainer)
         root.addView(contentScrollView)
         root.addView(aiBtnRow)                        // 底部常驻「💬 向AI追问」
@@ -3558,6 +3563,16 @@ class StockDetailFragment : Fragment() {
         }
     }
 
+    /** 2026-11-25 用户要求：卡片内所有文字可复制（在内容挂载后调用） */
+    private fun enableTextSelect(root: android.view.View) {
+        if (root is TextView) {
+            root.setTextIsSelectable(true)
+            root.isLongClickable = true
+        } else if (root is android.view.ViewGroup) {
+            for (k in 0 until root.childCount) enableTextSelect(root.getChildAt(k))
+        }
+    }
+
     /** 指标信号同款深色卡片（#121A24 圆角10 细描边），用于属性速览。 */
     private fun createDarkCard(): LinearLayout = LinearLayout(requireContext()).apply {
         orientation = LinearLayout.VERTICAL
@@ -3638,13 +3653,20 @@ class StockDetailFragment : Fragment() {
         sb.appendLine("${v.gradeLabel}  ${v.action}")
         sb.appendLine("综合分 ${v.score}／买点：${if (v.isBuy) "✅ 成立" else "❌ 不成立"}")
         sb.appendLine("────────────────")
-        sb.appendLine("① 六维波谷 ${v.six.score}分 ${if (v.six.ok) "✅达标" else "未达标"}：${v.six.parts.joinToString("·")}")
-        sb.appendLine("   价格波谷=${yn(v.six.priceTrough)}  OBV=${yn(v.six.obvOk)}  MACD=${yn(v.six.macdOk)}")
-        sb.appendLine("② 分级 ${v.grade}｜折价 ${"%.2f".format(v.disc)}%")
-        sb.appendLine("③ ${v.marketState.indexName} ${v.marketState.dev?.let { "%+.2f%%".format(it) } ?: "—"}" +
+        // 2026-11-25 用户要求：六维分别列「达标 / 未达标」信号
+        sb.appendLine("① 六维波谷 ${v.six.score}分（≥5达标：${if (v.six.ok) "✅是" else "❌否"}）")
+        val sixDims = listOf(
+            "价格波谷" to v.six.priceTrough, "OBV拐头" to v.six.obvOk,
+            "MACD绿缩" to v.six.macdOk, "WR" to v.six.wrOk,
+            "BB抬升" to v.six.bbOk, "RSI收窄" to v.six.rsiOk, "BIAS回升" to v.six.biasOk)
+        sb.appendLine("   ✅达标：${sixDims.filter { it.second }.joinToString("·") { it.first }.ifBlank { "无" }}")
+        sb.appendLine("   ❌未达标：${sixDims.filter { !it.second }.joinToString("·") { it.first }.ifBlank { "无" }}")
+        sb.appendLine("② Wave共振：${v.gradeLabel.split(" ").firstOrNull().orEmpty()} ${v.action}｜综合${v.score}分")
+        sb.appendLine("③ 分级 ${v.grade}｜折价 ${"%.2f".format(v.disc)}%")
+        sb.appendLine("④ ${v.marketState.indexName} ${v.marketState.dev?.let { "%+.2f%%".format(it) } ?: "—"}" +
             " 闸门=${if (v.marketPass) "放行" else "拒绝"}")
         sb.appendLine("   ${v.reason}")
-        sb.appendLine("④ 转折+次日确认(D型)：${if (v.turningD) "✅ 成立（历史胜54.5%/+3.18%）" else "未成立"}")
+        sb.appendLine("⑤ 转折+次日确认(D型)：${if (v.turningD) "✅ 成立（历史胜54.5%/+3.18%）" else "未成立"}")
         return sb.toString().trimEnd()
     }
 

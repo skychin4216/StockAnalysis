@@ -121,7 +121,13 @@ object TechChartKit {
         } else {
             box.addView(buildResonanceCard(ctx, bars, outcome, benchLine, code))
         }
-        for (sig in Sig.values()) {
+        // 2026-11-25 用户要求：删TREND卡；SKDJ↔KDJ相邻；BB↔OBV相邻
+        val orderedSigs = listOf(
+            Sig.MACD, Sig.WR, Sig.RSI,
+            Sig.SKDJ, Sig.KDJ,          // 相邻（用户要求）
+            Sig.BIAS, Sig.BOLL, Sig.OBV, // BB↔OBV 相邻（用户要求）
+        )
+        for (sig in orderedSigs) {
             val plot = outcome.plots[sig] ?: continue
             val ev = outcome.eval(sig) ?: continue
             box.addView(card(ctx) { c ->
@@ -538,6 +544,7 @@ object TechChartKit {
 
     /** 各信号副图的极简买点解读（字符少，便于在图下一眼看懂）。 */
     private fun hintOf(sig: Sig): String = when (sig) {
+        Sig.TREND -> ""  // 卡片已移除（用户要求），保留分支满足 when 穷尽
         Sig.MACD -> "DIF上穿DEA(金叉)→买；下穿(死叉)→卖；柱由绿转红=转强"
         Sig.WR -> "WR<20 超卖→买点；WR>80 超买→卖（越低越超卖）"
         Sig.RSI -> "RSI<30 超卖→买；RSI>70 超买→卖"
@@ -545,7 +552,6 @@ object TechChartKit {
         Sig.SKDJ -> "K上穿D(金叉)→买；K下穿D→卖；<20超卖/>80超买"
         Sig.BIAS -> "BIAS>+6% 短期超买易回踩；<-6% 超卖易反弹"
         Sig.BOLL -> "触下轨+收口→买点；触上轨→卖点；喇叭口=变盘"
-        Sig.TREND -> "MA5>10>20>60 且 MA20 上行=经典多头→买；跌出排列→卖（滞后小但稳）"
         Sig.KDJ -> "J上穿0=灵敏拐点→买(早于SKDJ)；J下穿100→卖；分时做T用，日线需绑定趋势"
     }
 
@@ -570,6 +576,16 @@ object TechChartKit {
             ).apply { bottomMargin = dp(ctx, 8) }
         }
         block(c)
+        // 2026-11-25 用户要求：所有卡片文字可复制
+        fun enableSelect(v: android.view.View) {
+            if (v is TextView) {
+                v.setTextIsSelectable(true)
+                v.isLongClickable = true
+            } else if (v is android.view.ViewGroup) {
+                for (k in 0 until v.childCount) enableSelect(v.getChildAt(k))
+            }
+        }
+        enableSelect(c)
         return c
     }
 
