@@ -217,7 +217,14 @@ def candidates(store, max_items=5, min_strong=None):
         if sell.get(last, 0) >= min_strong:
             continue
         win = snaps[-80:]
-        _adj, _why_adj = 0, ""   # 2026-11-23：每票初始化（防 UnboundLocalError）
+        # 2026-11-25 P0审查：所有分支变量必须每票初始化，否则「有效票」走else分支
+        # 到 out.append 时 _obv_turn/_d_ok/cur 未定义 → NameError 全链路崩溃
+        _adj, _why_adj = 0, ""
+        cur = float(win[-1]["close"]) if win else 0.0
+        _d_ok = False
+        _p6_ok = False
+        _obv_turn = False
+        _bb_turn = False
         order = dynamic_order(win, idx=last, live_price=0.0, strength=buy[last], code=code)
         if order.get("action") == "SKIP":
             continue
@@ -254,7 +261,9 @@ def candidates(store, max_items=5, min_strong=None):
                 if bool(cfg().get("wave_d_enabled", True)):
                     try:
                         import _turning_d as _TD
-                        _d_ok, _d_why = _TD.turning_d_signal(snaps, last)
+                        # 2026-11-25 审查P1修：last=79是相对win的索引，
+                        # D型需昨日转折+今日确认 → 传 len(snaps)-2（完整坐标系）
+                        _d_ok, _d_why = _TD.turning_d_signal(snaps, len(snaps) - 2)
                     except Exception:  # noqa: BLE001
                         _d_ok = False
 
@@ -265,7 +274,8 @@ def candidates(store, max_items=5, min_strong=None):
                         import _wave_point6 as _P6
                         _p6_ind = _P6.compute_all(snaps)
                         if _p6_ind:
-                            _p6r = _P6.buy_point(snaps, last, ind=_p6_ind)
+                            # 2026-11-25 审查P1修：六维也用完整坐标系最新根
+                            _p6r = _P6.buy_point(snaps, len(snaps) - 1, ind=_p6_ind)
                             _p6_ok = bool(_p6r.get('ok'))
                     except Exception:  # noqa: BLE001
                         _p6_ok = False
@@ -662,16 +672,18 @@ def take_profit_candidates(store, target_pct=None):
         if act in ("SELL_ALL", "SELL_PARTIAL", "SELL_HALF"):
             _ratio = float(r.get("ratio") or (1.0 if act == "SELL_ALL" else 0.5))
             _held = int(p.get("qty") or 0)
+            # 2026-11-25 审查P2修：qty 与 sell_ratio 必须一致。
+            # 不足1手时卖全部并把 ratio 校正为 1.0，否则 apply_sell_filled 累加0.2但qty清零→状态错乱。
+            _real_qty = (int(_held * _ratio / 100) * 100
+                         if _held * _ratio >= 100 else _held) if _held > 0 else 0
+            if _held > 0:
+                _ratio = round(_real_qty * 1.0 / _held, 4)
             out.append({"code": code, "name": p.get("name", ""),
                         "reason": r.get("reason", ""),
                         "partial": act != "SELL_ALL", "sell_ratio": round(_ratio, 2),
                         "strength": r.get("strength"),
                         "cost": cost, "cur": cur, "price": cur,
-                        # 2026-11-23 P1修：原 max(100,…) 会把 100股*20%=20 → 强行放大到100股
-                        # 正确：按100股向下取整，但至少保留1手；若不足1手则卖全部
-                        "qty": (lambda h, r: (max(100, int(h * r / 100) * 100)
-                                              if h * r >= 100 else h))( _held, _ratio) if _held > 0 else 0,
-                        "held_qty": _held,
+                        "qty": _real_qty, "held_qty": _held,
                         "date": snaps[-1]["date"]})
             # 2026-11-23 P0-3：状态改由【成交回报】写（见 apply_sell_filled），
             # 选股阶段不再写盘 —— 否则 dry 轮/未成交轮也会累加 sold_ratio 导致卖 0 股。
@@ -756,7 +768,8 @@ def _place_sells_unlocked(sells, mode, log, gw, gateway, real):
         qty = int(s.get("qty") or 0)
         if qty <= 0 and held > 0:
             _r = ratio if 0 < ratio <= 1 else 1.0
-            qty = max(100, int(held * _r / 100) * 100)   # 按100股取整
+            # 2026-11-25 审查P2修：不足1手时卖全部（原max(100)会把20股放大到100股）
+            qty = (int(held * _r / 100) * 100) if held * _r >= 100 else held
             qty = min(qty, held)
         if qty <= 0 or px <= 0:
             if log:

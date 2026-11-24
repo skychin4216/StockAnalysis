@@ -96,7 +96,8 @@ object WaveLocalEngine {
         val l = bars.map { if (it.low > 0) it.low else it.close }
         val bb = percentB(c, i)
         val rsi6 = rsi(c, 6, i)
-        val bias6 = sma(c, 6)?.let { (c[i] / it - 1) * 100 }
+        // 2026-11-25 审查P1修：截至 i 的MA6（原来 sma(c,6) 含 i+1 次日数据）
+        val bias6 = sma(c.subList(0, i + 1), 6)?.let { (c[i] / it - 1) * 100 }
         val oversold = (bb != null && bb < 25) || (rsi6 != null && rsi6 < 25) || (bias6 != null && bias6 < -6)
         val prevLow = l[i - 1] <= (l.subList(maxOf(0, i - 7), i).minOrNull() ?: l[i - 1])
         val yang = c[i] > c[i - 1]
@@ -127,8 +128,11 @@ object WaveLocalEngine {
         }
 
         // B 分级：折价 × 个股对应指数（不再统一科创50）
+        // 2026-11-25 审查P1修：补 kcb(科创板)分支，与 PC _wave_signal_grade 同口径
+        // 原来 kcb 落 else=false → 科创板永远C级 → isBuy 永远false
         val deep = when (ms.market) {
             "cyb" -> dev != null && dev in -10.0..-5.0
+            "kcb" -> dev != null && dev in -10.0..-5.0
             "sz" -> dev != null && dev < -10.0
             "sh" -> dev != null && dev > 5.0
             else -> false

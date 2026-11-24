@@ -172,7 +172,9 @@ object WaveSixDimScore {
         if (rsiOk) parts.add("RSI空头收窄")
 
         // ── ⑥ BIAS1 负值回升 / BIAS1>BIAS2 ──
-        val ma6 = sma(c, 6); val ma12 = sma(c, 12)
+        // 2026-11-25 审查P1修：BIAS 必须只用截至 i 的数据（原来 sma(c,6) 取全序列末6根
+        // = 混入 i+1 次日数据 → 未来函数，与 PC _phase4_indicators 口径分叉）
+        val ma6 = sma(c.subList(0, i + 1), 6); val ma12 = sma(c.subList(0, i + 1), 12)
         val ma6p = sma(c.subList(0, i), 6)
         val bias1 = if (ma6 != null && ma6 > 0) (c[i]/ma6 - 1)*100 else null
         val bias1p = if (ma6p != null && ma6p > 0) (c[i-1]/ma6p - 1)*100 else null

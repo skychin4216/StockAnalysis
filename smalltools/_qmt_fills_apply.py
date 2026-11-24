@@ -134,6 +134,13 @@ def apply(dry=False, log=None):
                 new_ids.append(rid)
                 continue
             left = int(p.get("qty") or 0) - qty
+            # 2026-11-25 审查P0修：真单成交后回写 wave 状态机
+            # 否则 wave_sold_ratio 恒0 → ATR追踪止盈按"未卖过"处理 → 同一持仓重复卖
+            try:
+                import _resonance_executor as EX
+                EX.apply_sell_filled(code, qty, price=float(r.get("price") or 0))
+            except Exception:  # noqa: BLE001
+                pass
             if left <= 0:
                 by_code.pop(code, None)
             else:

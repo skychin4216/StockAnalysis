@@ -138,17 +138,29 @@ def merge_into_view(log=None):
         # 保留非 qmt_live 账户
         kept = [h for h in cur if isinstance(h, dict)
                 and str(h.get("account") or "") != ACCOUNT_ID]
+        # 2026-11-25 审查P0修：按 code 保留旧 wave 状态字段，否则重建会抹掉
+        # wave_sold_ratio/wave_peak → 追踪止盈状态机断裂
+        old_wave = {}
+        for h in cur:
+            if isinstance(h, dict) and str(h.get("account") or "") == ACCOUNT_ID:
+                c6old = str(h.get("code") or "")[-6:]
+                old_wave[c6old] = h
         for p in qpos:
             c6 = str(p.get("code") or "")[-6:]
             if len(c6) < 6:
                 continue
-            kept.append({
+            _ow = old_wave.get(c6) or {}
+            _item = {
                 "code": c6, "name": p.get("name") or c6,
                 "secid": p.get("secid") or ("sh" + c6 if c6[0] in "69" else "sz" + c6),
                 "qty": int(p.get("qty") or 0), "avg": float(p.get("avg") or 0.0),
                 "path": "", "sector": "", "note": p.get("note") or "QMT实盘持仓",
                 "thresholds": [], "account": ACCOUNT_ID,
-            })
+            }
+            for _wk in ("wave_sold_ratio", "wave_peak", "wave_half_sold", "wave_pending_exit"):
+                if _wk in _ow:
+                    _item[_wk] = _ow[_wk]
+            kept.append(_item)
         if kept != cur:
             with open(HOLDINGS, "w", encoding="utf-8") as f:
                 json.dump(kept, f, ensure_ascii=False, indent=2)
