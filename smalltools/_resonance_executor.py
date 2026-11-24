@@ -258,8 +258,20 @@ def candidates(store, max_items=5, min_strong=None):
                     except Exception:  # noqa: BLE001
                         _d_ok = False
 
-                if cur > 0 and (order["price"] <= cur * (1 - _wave_disc / 100.0) or _d_ok):
-                    wave_mode = True   # 波段例外：深折价低吸 / D型转折确认均可
+                # 2026-11-24 用户要求：六维波谷也接入生产，与其他算法PK（排序分决定谁出单）
+                _p6_ok = False
+                if bool(cfg().get("wave_point6_enabled", True)):
+                    try:
+                        import _wave_point6 as _P6
+                        _p6_ind = _P6.compute_all(snaps)
+                        if _p6_ind:
+                            _p6r = _P6.buy_point(snaps, last, ind=_p6_ind)
+                            _p6_ok = bool(_p6r.get('ok'))
+                    except Exception:  # noqa: BLE001
+                        _p6_ok = False
+
+                if cur > 0 and (order["price"] <= cur * (1 - _wave_disc / 100.0) or _d_ok or _p6_ok):
+                    wave_mode = True   # 波段例外：深折价 / D型转折 / 六维波谷 三路并列
                     # 2026-11-23 §87：按市场匹配对应指数（用户纠正：兖矿是上证不该看科创50）
                     # 各市场方向相反：上证涨时好、创业板跌时好、深证深跌时好
                     if bool(cfg().get("wave_market_gate", True)):
@@ -328,7 +340,9 @@ def candidates(store, max_items=5, min_strong=None):
             "price": price,
             "eff_avg": avg, "eff_win": wr, "eff_n": n,
             "wave_mode": wave_mode,
-            "buy_type": ("D型转折" if _d_ok else ("深折价" if wave_mode else "趋势回踩")),
+            "buy_type": ("D型转折" if _d_ok else
+                         ("六维波谷" if _p6_ok else
+                          ("深折价" if wave_mode else "趋势回踩"))),
 "reason": ("[波段低吸] " if wave_mode else "") + order["reason"] + (" [BB:%s]" % ",".join(_bbboost.get("parts") or [])) + (" [WAVE:%s]" % _waveboost[1] if _waveboost[1] else ""),
             "ladder": ladder, "total_amount": round(sum(x["amount"] for x in ladder), 2),
 "quality": quality,  # 保留供GUI/诊断显示，但不再参与排序

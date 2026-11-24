@@ -2399,7 +2399,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         status: String?
     ): RowRef {
         val bubble = TextView(context).apply {
-            this.text = if (prefix.isBlank()) text else "$prefix $text"
+            // 2026-11-24：老推送写「量化精选」，APK 实际 Tab 叫「精选」→ 统一显示名，避免找不到
+            val fixedText = text.replace("量化精选", "精选")
+            this.text = if (prefix.isBlank()) fixedText else "$prefix $fixedText"
             textSize = 12f
             setTextColor(
                 if (fromApk) Color.WHITE
@@ -2418,6 +2420,17 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setSingleLine(false)
             setHorizontallyScrolling(true)
             enableCopy()                        // ★ 长按可选中/复制
+            // 2026-11-24 用户反馈：「见量化精选Tab」提示点不了且Tab实际叫「精选」。
+            // 在渲染层统一处理（覆盖实时推送 + 历史回放两条路径）。
+            if ((text.contains("量化精选") || text.contains("见「精选」Tab")) &&
+                category != CAT_STOCK) {
+                setTextColor(0xFF4DD0E1.toInt())
+                setOnClickListener {
+                    chatFilter = CAT_STOCK
+                    renderTabs()
+                    autoScroll()
+                }
+            }
         }
         val hsv = HorizontalScrollView(context).apply {
             isFillViewport = false              // 短气泡保持内容宽度，长气泡才横向滚

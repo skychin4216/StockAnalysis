@@ -38,6 +38,7 @@ DEFAULTS = {
     "wave_disc_uniform": 5.0,
     # 2026-11-24 D型转折买点（左侧变右侧+次日确认）开关
     "wave_d_enabled": True,
+    "wave_point6_enabled": True,  # 2026-11-24 六维波谷接入生产（与其他算法PK）
     "wave_take_profit_pct": 0.8,
     "wave_stop_pct": 10.0,
     "wave_hold_max": 25,
