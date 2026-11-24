@@ -322,7 +322,7 @@ object ResonanceAmbushKit {
         val allHits = r.groups.flatMap { it.hits }
         box.addView(TextView(ctx).apply {
             text = "🔥 共振埋伏 · ${r.note}\n≥${MIN_RESONANCE}指标共振买 + 无卖出 · 点表头排序 / 点行进详情\n" +
-                "六维级=APK本机分级·六维分 │ 共振=同日买信号数(🔥≥3) │ 六维=波谷评分(✅≥5) │ D型=左侧变右侧+次日确认\n" +
+                "六维级: C=S/A/B/C级·数字=六维分(≥5优) │ 共振=同日买信号数(🔥≥3) │ D型=左侧变右侧+次日确认\n" +
                 "信号价≈信号日收盘(分时接入后改为分钟价) · D+n=当日最高/最低涨幅"
             textSize = 11f; setTextColor(Color.parseColor("#FFB74D"))
             setPadding(dp(ctx, 4), 0, dp(ctx, 4), dp(ctx, 8))
@@ -336,39 +336,12 @@ object ResonanceAmbushKit {
                 textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
                 setPadding(dp(ctx, 4), dp(ctx, 12), dp(ctx, 4), dp(ctx, 4))
             })
+
+            // 2026-11-24 用户要求：观察中用与主表完全相同的列结构，整页对齐
             for (h in r.watching) {
-                box.addView(LinearLayout(ctx).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(ctx, 8), dp(ctx, 6), dp(ctx, 8), dp(ctx, 6))
-                    background = GradientDrawable().apply { setColor(Color.parseColor("#121A24")) }
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = dp(ctx, 2) }
-                    isClickable = true
-                    setOnClickListener { onOpen(h) }
-                    addView(TextView(ctx).apply {
-                        text = h.name; textSize = 11f; setTextColor(Color.parseColor("#CFD8DC"))
-                        layoutParams = LinearLayout.LayoutParams(dp(ctx, 92),
-                            ViewGroup.LayoutParams.WRAP_CONTENT)
-                    })
-                    addView(TextView(ctx).apply {
-                        text = h.code.takeLast(6); textSize = 10f; setTextColor(Color.parseColor("#78909C"))
-                        layoutParams = LinearLayout.LayoutParams(dp(ctx, 58),
-                            ViewGroup.LayoutParams.WRAP_CONTENT)
-                    })
-                    addView(TextView(ctx).apply {
-                        text = if (h.price > 0) "%.2f".format(h.price) else "—"
-                        textSize = 10f; setTextColor(Color.parseColor("#CFD8DC"))
-                        layoutParams = LinearLayout.LayoutParams(dp(ctx, 58),
-                            ViewGroup.LayoutParams.WRAP_CONTENT)
-                    })
-                    addView(TextView(ctx).apply {
-                        text = h.benchText; textSize = 9f; setTextColor(Color.parseColor("#607D8B"))
-                        layoutParams = LinearLayout.LayoutParams(0,
-                            ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                    })
-                })
+                val row = buildTableRow(ctx, h, onOpen, onAdd)
+                row.alpha = 0.72f
+                box.addView(row)
             }
         }
 
@@ -428,7 +401,7 @@ object ResonanceAmbushKit {
         fun headCell(text: String, w: Int, key: SortKey? = null): TextView = TextView(ctx).apply {
             this.text = text
             textSize = 9.5f; setTextColor(Color.parseColor("#FFD54F"))
-            gravity = Gravity.CENTER
+            gravity = Gravity.START
             layoutParams = LinearLayout.LayoutParams(dp(ctx, w), ViewGroup.LayoutParams.WRAP_CONTENT)
             if (key != null) {
                 isClickable = true
@@ -439,9 +412,8 @@ object ResonanceAmbushKit {
             }
         }
         headRow.addView(headCell("名称", 92, SortKey.NAME))
-        headRow.addView(headCell("六维级", 46))
+        headRow.addView(headCell("六维级\nC级·数字分", 58))
         headRow.addView(headCell("共振", 42, SortKey.RESONANCE))
-        headRow.addView(headCell("六维", 38))
         headRow.addView(headCell("D型", 38))
         headRow.addView(headCell("涨幅", 58, SortKey.GAIN))
         headRow.addView(headCell("现价", 54, SortKey.PRICE))
@@ -453,14 +425,14 @@ object ResonanceAmbushKit {
         // 参考 AmbushFragment.hscroll()，外层横滑 + 内层固定宽度；外层 scroll 仍管上下滚。
         val tableInner = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(dp(ctx, 726),
+            layoutParams = LinearLayout.LayoutParams(dp(ctx, 704),
                 ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         tableInner.addView(headRow)
         tableInner.addView(rowsBox)
         val hscroll = android.widget.HorizontalScrollView(ctx).apply {
             isHorizontalScrollBarEnabled = false
-            addView(tableInner, ViewGroup.LayoutParams(dp(ctx, 726),
+            addView(tableInner, ViewGroup.LayoutParams(dp(ctx, 704),
                 ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         box.addView(hscroll, ViewGroup.LayoutParams(
@@ -485,27 +457,40 @@ object ResonanceAmbushKit {
             isClickable = true
             setOnClickListener { onOpen(h) }
         }
+        // 2026-11-24：各列左对齐；A股涨红跌绿
         fun cell(text: String, w: Int, color: String, size: Float = 8.8f): TextView =
             TextView(ctx).apply {
                 this.text = text; textSize = size; setTextColor(Color.parseColor(color))
-                gravity = Gravity.CENTER; maxLines = 1
+                gravity = Gravity.START; maxLines = 1
                 layoutParams = LinearLayout.LayoutParams(dp(ctx, w),
                     ViewGroup.LayoutParams.WRAP_CONTENT)
             }
-        val gainColor = if (h.latestGainPct <= 0) "#69F0AE" else "#FFB74D"
-        row.addView(cell(h.name, 92, "#FFFFFF", 9.5f))
+        val gainColor = if (h.latestGainPct > 0) "#FF5252"
+                        else if (h.latestGainPct < 0) "#69F0AE" else "#B0BEC5"
+        // 名称 + 代码（用户要求：代码在名称正下方，全局约定）
+        val nameCol = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(dp(ctx, 92), ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        nameCol.addView(TextView(ctx).apply {
+            text = h.name; textSize = 9.5f; setTextColor(Color.parseColor("#FFFFFF"))
+            maxLines = 1; gravity = Gravity.START
+        })
+        nameCol.addView(TextView(ctx).apply {
+            text = h.code.takeLast(6); textSize = 8f; setTextColor(Color.parseColor("#78909C"))
+            maxLines = 1; gravity = Gravity.START
+        })
+        row.addView(nameCol)
         // 六维级 = APK本机分级·六维分（用户要求放名称后）
         val localTxt = if (h.grade.isNotBlank()) "${h.grade}·${h.sixScore}" else "—"
         val localColor = when (h.grade) {
             "S" -> "#FF5252"; "A" -> "#FFB74D"; "B" -> "#4DD0E1"
             "C" -> "#90A4AE"; else -> "#546E7A"
         }
-        row.addView(cell(localTxt, 46, localColor, 8.5f))
+        row.addView(cell(localTxt, 58, localColor, 8.5f))
         // 三个买点指示器：🔥共振数 / 六维ok / D型
         row.addView(cell("🔥${h.buyCount}", 42,
             if (h.buyCount >= 3) "#FF8A65" else "#546E7A", 9f))
-        row.addView(cell(if (h.sixScore >= 5) "✅${h.sixScore}" else "·${h.sixScore}", 38,
-            if (h.sixScore >= 5) "#69F0AE" else "#78909C", 9f))
         row.addView(cell(if (h.localD) "✅" else "—", 38,
             if (h.localD) "#FFD54F" else "#546E7A", 9f))
         row.addView(cell("%+.2f%%".format(h.latestGainPct), 58, gainColor))
@@ -517,7 +502,7 @@ object ResonanceAmbushKit {
             val rg = h.dnRange.getOrNull(d)
             val cellBox = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
+                gravity = Gravity.START
                 layoutParams = LinearLayout.LayoutParams(dp(ctx, 46),
                     ViewGroup.LayoutParams.WRAP_CONTENT)
             }
@@ -529,13 +514,13 @@ object ResonanceAmbushKit {
             } else {
                 cellBox.addView(TextView(ctx).apply {
                     text = "+%.1f".format(rg.first); textSize = 8.5f
-                    setTextColor(Color.parseColor(if (rg.first >= 5) "#69F0AE" else "#B0BEC5"))
-                    gravity = Gravity.CENTER
+                    setTextColor(Color.parseColor(if (rg.first >= 5) "#FF5252" else "#EF9A9A"))
+                    gravity = Gravity.START
                 })
                 cellBox.addView(TextView(ctx).apply {
                     text = "%.1f".format(rg.second); textSize = 8f
-                    setTextColor(Color.parseColor(if (rg.second <= -5) "#FF5252" else "#EF9A9A"))
-                    gravity = Gravity.CENTER
+                    setTextColor(Color.parseColor(if (rg.second <= -5) "#69F0AE" else "#A5D6A7"))
+                    gravity = Gravity.START
                 })
             }
             row.addView(cellBox)

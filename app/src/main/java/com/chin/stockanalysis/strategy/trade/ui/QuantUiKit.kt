@@ -657,7 +657,7 @@ object QuantUiKit {
         // 观察区左边缘 = box padding 8dp + 标题 padding 4dp = 12dp（ResonanceAmbushKit.buildPanel）。
         row1.addView(ambushTab, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { leftMargin = dp(ctx, 12) })
+        ).apply { leftMargin = dp(ctx, 5) })
         row1.addView(holdTab, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { leftMargin = dp(ctx, 6) })
