@@ -30,43 +30,67 @@ GRADES = {
 }
 
 
-def _kc_dev(store, date):
-    """科创50 距MA20 偏离%。"""
+def _index_state(store, code, date):
+    """按个股对应市场取指数状态（2026-11-24 用户明确要求：不能只用科创50）。
+
+    沪主板60→上证 / 深主板000-002→深证 / 创业300-301→创业板指 / 科创688→科创50
+    返回 (market, idx_name, dev, nolow3)
+    """
     try:
-        from _kechuang_gate_verify import kc_states
-        st = kc_states(store) or {}
-        return (st.get(date) or {}).get('dev')
+        from _market_gate_prod import index_state
+        st = index_state(store, code, date)
+        return (st.get('market'), st.get('idx_name'), st.get('dev'), st.get('nolow3'))
     except Exception:
-        return None
+        return (None, '', None, False)
+
+
+def _favorable(market, dev):
+    """对应指数环境是否有利（方向相反，实测 §87.2）。"""
+    if dev is None:
+        return False
+    if market == 'sh':
+        return dev > 5.0          # 上证涨>5% 胜81.6%
+    if market == 'cyb':
+        return -10.0 <= dev < -5.0  # 创业板跌5-10% 胜71.1%
+    if market == 'sz':
+        return dev < -10.0        # 深证跌>10% 胜66.7%
+    if market == 'kcb':
+        return -10.0 <= dev < -5.0  # 科创50跌5-10%
+    return False
 
 
 def grade_signal(store, code, date, disc):
-    """给单条 wave 信号打级。
+    """给单条 wave 信号打级（按个股对应指数，非统一科创50）。
 
-    disc: 该票实际折价%（板块自适应算出来的那个值）
-    返回 {'grade','label','win','avg','action','reason','kc_dev','disc'}
+    disc: 该票实际折价%
+    返回 {'grade','label','win','avg','action','reason','kc_dev','disc',
+          'market','idx_name','idx_dev','favorable'}
     """
-    kc = _kc_dev(store, date)
-    kc_ok = (kc is not None and kc < -5.0)
+    market, idx_name, dev, nolow3 = _index_state(store, code, date)
+    fav = _favorable(market, dev)
     d = float(disc or 0)
 
-    if kc_ok and d >= 5.0:
+    if fav and d >= 5.0:
         g = 'S'
-    elif kc_ok and d >= 4.0:
+    elif fav and d >= 4.0:
         g = 'A'
-    elif kc_ok and d >= 3.0:
+    elif fav and d >= 3.0:
         g = 'B'
     else:
         g = 'C'
 
     meta = GRADES[g]
-    if kc_ok:
-        reason = '折价%.1f%% + 科创50跌%.1f%%（双底）' % (d, kc)
-    elif kc is not None:
-        reason = '折价%.1f%%，科创50仅%.1f%%（未深跌）' % (d, kc)
+    if fav:
+        reason = '折价%.1f%% + %s%s%%（对应指数有利）' % (
+            d, idx_name or market, ('涨' if dev > 0 else '跌') + '%.1f' % abs(dev))
+    elif dev is not None:
+        reason = '折价%.1f%%，%s%.1f%%（非最有利区间）' % (d, idx_name or market, dev)
     else:
-        reason = '折价%.1f%%（科创50无数据）' % d
-    return {'grade': g, **meta, 'reason': reason, 'kc_dev': kc, 'disc': d}
+        reason = '折价%.1f%%（对应指数无数据）' % d
+
+    return {'grade': g, **meta, 'reason': reason, 'kc_dev': dev,
+            'disc': d, 'market': market, 'idx_name': idx_name,
+            'idx_dev': dev, 'favorable': fav}
 
 
 def alert_text(g, code, name=''):

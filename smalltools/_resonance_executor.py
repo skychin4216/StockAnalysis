@@ -248,8 +248,18 @@ def candidates(store, max_items=5, min_strong=None):
                 #   默认 sector = 板块自适应，不改变现有行为
                 if str(cfg().get("wave_disc_mode", "sector")) == "uniform":
                     _wave_disc = float(cfg().get("wave_disc_uniform", 5.0))
-                if cur > 0 and order["price"] <= cur * (1 - _wave_disc / 100.0):
-                    wave_mode = True   # 波段例外：深折价低吸可做
+                # 2026-11-24 用户确认：D型「左侧变右侧+次日确认」作为 wave 并列买点
+                # 回测 n=1718 胜54.5% 期望+3.18%（优于六维确认46.5%/+1.34%）
+                _d_ok = False
+                if bool(cfg().get("wave_d_enabled", True)):
+                    try:
+                        import _turning_d as _TD
+                        _d_ok, _d_why = _TD.turning_d_signal(snaps, last)
+                    except Exception:  # noqa: BLE001
+                        _d_ok = False
+
+                if cur > 0 and (order["price"] <= cur * (1 - _wave_disc / 100.0) or _d_ok):
+                    wave_mode = True   # 波段例外：深折价低吸 / D型转折确认均可
                     # 2026-11-23 §87：按市场匹配对应指数（用户纠正：兖矿是上证不该看科创50）
                     # 各市场方向相反：上证涨时好、创业板跌时好、深证深跌时好
                     if bool(cfg().get("wave_market_gate", True)):
@@ -318,6 +328,7 @@ def candidates(store, max_items=5, min_strong=None):
             "price": price,
             "eff_avg": avg, "eff_win": wr, "eff_n": n,
             "wave_mode": wave_mode,
+            "buy_type": ("D型转折" if _d_ok else ("深折价" if wave_mode else "趋势回踩")),
 "reason": ("[波段低吸] " if wave_mode else "") + order["reason"] + (" [BB:%s]" % ",".join(_bbboost.get("parts") or [])) + (" [WAVE:%s]" % _waveboost[1] if _waveboost[1] else ""),
             "ladder": ladder, "total_amount": round(sum(x["amount"] for x in ladder), 2),
 "quality": quality,  # 保留供GUI/诊断显示，但不再参与排序
