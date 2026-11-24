@@ -110,20 +110,34 @@ class TrendChartTabFragment : Fragment() {
     // ── 扫描结果落盘缓存 ──
     private fun scanCacheFile() = java.io.File(requireContext().filesDir, "trend_scan_cache.json")
 
-    /** 计算 BB(%B 20,2) 与 OBV(相对MA10 + 方向)。返回 Triple(bbPct, obvAbove, obvUp) */
+    /** BB/OBV 拐头状态：+1=波谷拐头向上，-1=波峰拐头向下，0=无拐头 */
+    data class TurnInfo(val bbPct: Double?, val obvAbove: Boolean?, val obvUp: Boolean?,
+                        val bbTurn: Int, val obvTurn: Int)
+
+    /** 计算 BB(%B 20,2) 与 OBV(相对MA10 + 方向) + 六维拐头判定（2026-11-24） */
     private fun calcBbObv(asc: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>):
-        Triple<Double?, Boolean?, Boolean?> {
-        if (asc.size < 20) return Triple(null, null, null)
-        // BB %B
-        val c20 = asc.takeLast(20).map { it.close }
-        val ma = c20.average()
-        val sd = Math.sqrt(c20.sumOf { (it - ma) * (it - ma) } / c20.size)
-        val upper = ma + 2 * sd
-        val lower = ma - 2 * sd
-        val last = asc.last().close
-        val bbPct = if (upper - lower > 1e-9) (last - lower) / (upper - lower) * 100.0 else 50.0
-        // OBV
+        TurnInfo {
+        if (asc.size < 20) return TurnInfo(null, null, null, 0, 0)
+        // BB %B（近3日序列，用于拐头）
+        fun pctAt(idx: Int): Double {
+            val w = asc.subList(idx - 19, idx + 1).map { it.close }
+            val ma = w.average()
+            val sd = Math.sqrt(w.sumOf { (it - ma) * (it - ma) } / w.size)
+            val up = ma + 2 * sd; val dn = ma - 2 * sd
+            return if (up - dn > 1e-9) (asc[idx].close - dn) / (up - dn) * 100.0 else 50.0
+        }
         val n = asc.size
+        val bbPct = pctAt(n - 1)
+        // 拐头：前2日下降+今日上升=波谷拐头向上；前2日上升+今日下降=波峰拐头向下
+        val bbTurn = if (n >= 3) {
+            val b0 = pctAt(n - 3); val b1 = pctAt(n - 2); val b2 = pctAt(n - 1)
+            when {
+                b1 <= b0 && b2 > b1 -> 1
+                b1 >= b0 && b2 < b1 -> -1
+                else -> 0
+            }
+        } else 0
+        // OBV
         val obv = DoubleArray(n)
         for (k in 1 until n) {
             val v = (asc[k].volume ?: 0).toDouble()
@@ -136,7 +150,14 @@ class TrendChartTabFragment : Fragment() {
         val obvMa10 = obv.takeLast(minOf(10, n)).average()
         val obvAbove = obv[n - 1] > obvMa10
         val obvUp = if (n >= 3) obv[n - 1] > obv[n - 2] && obv[n - 2] > obv[n - 3] else null
-        return Triple(bbPct, obvAbove, obvUp)
+        val obvTurn = if (n >= 3) {
+            when {
+                obv[n-2] <= obv[n-3] && obv[n-1] > obv[n-2] -> 1
+                obv[n-2] >= obv[n-3] && obv[n-1] < obv[n-2] -> -1
+                else -> 0
+            }
+        } else 0
+        return TurnInfo(bbPct, obvAbove, obvUp, bbTurn, obvTurn)
     }
     /** 本轮扫描命中（供保存缓存 / 排序），仅在内存里用。 */
     private var lastScanHits: List<ScanHit> = emptyList()
@@ -571,7 +592,9 @@ class TrendChartTabFragment : Fragment() {
         // 2026-11-23 用户要求：三列显示 名称 | BB | OBV
         bbPct: Double? = null,
         obvAbove: Boolean? = null,
-        obvUp: Boolean? = null
+        obvUp: Boolean? = null,
+        bbTurn: Int = 0,
+        obvTurn: Int = 0
     ) {
         val ctx = requireContext()
         requireActivity().runOnUiThread {
@@ -611,7 +634,7 @@ class TrendChartTabFragment : Fragment() {
                 gravity = Gravity.CENTER_VERTICAL
                 isClickable = true
                 isFocusable = true
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                layoutParams = LinearLayout.LayoutParams(dp(118), ViewGroup.LayoutParams.WRAP_CONTENT)
             }
             // 2026-11-20 用户口径：去掉左侧小曲线图标（太难看），趋势改为独立一行展示
             // 名称与代码上下两行：窄屏也能同时看见，不会被右侧标签挤没。
@@ -664,7 +687,7 @@ class TrendChartTabFragment : Fragment() {
             val rightCol = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.END
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                layoutParams = LinearLayout.LayoutParams(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT)
             }
             // 2026-11-23 用户要求：原「形态标签」并入第三列，改成 BB 列 + OBV 列
             // 第一列(名称/代码) 已有；这里放 BB 与 OBV 两列
@@ -681,19 +704,25 @@ class TrendChartTabFragment : Fragment() {
             // ── BB 列（%B + 家族位置）──
             if (bbPct != null) {
                 val (bbTxt, bbColor) = when {
-                    bbPct >= 90 -> "BB%.0f 上轨".format(bbPct) to "#D32F2F"
-                    bbPct >= 70 -> "BB%.0f 偏上".format(bbPct) to "#F57C00"
-                    bbPct >= 30 -> "BB%.0f 中轨".format(bbPct) to "#616161"
-                    bbPct >= 10 -> "BB%.0f 偏下".format(bbPct) to "#1976D2"
-                    else -> "BB%.0f 下轨".format(bbPct) to "#2E7D32"
+                    bbPct >= 90 -> "BB:%.0f 上轨".format(bbPct) to "#D32F2F"
+                    bbPct >= 70 -> "BB:%.0f 偏上".format(bbPct) to "#F57C00"
+                    bbPct >= 30 -> "BB:%.0f 中轨".format(bbPct) to "#616161"
+                    bbPct >= 10 -> "BB:%.0f 偏下".format(bbPct) to "#1976D2"
+                    else -> "BB:%.0f 下轨".format(bbPct) to "#2E7D32"
+                }
+                // 2026-11-24 用户要求：说明是波谷拐头向上还是波峰拐头向下（六维判定）
+                val bbTurnTxt = when (bbTurn) {
+                    1 -> "\n谷↑拐头"
+                    -1 -> "\n峰↓拐头"
+                    else -> ""
                 }
                 row.addView(TextView(ctx).apply {
-                    text = bbTxt
-                    textSize = 9.5f
+                    text = bbTxt + bbTurnTxt
+                    textSize = 9f
                     setTextColor(Color.parseColor(bbColor))
                     gravity = Gravity.CENTER
-                    maxLines = 1
-                    layoutParams = LinearLayout.LayoutParams(dp(62), ViewGroup.LayoutParams.WRAP_CONTENT)
+                    maxLines = 2
+                    layoutParams = LinearLayout.LayoutParams(dp(66), ViewGroup.LayoutParams.WRAP_CONTENT)
                 })
             }
 
@@ -708,13 +737,18 @@ class TrendChartTabFragment : Fragment() {
                 val color = if (obvAbove && obvUp == true) "#2E7D32"
                             else if (obvAbove) "#558B2F"
                             else if (obvUp == true) "#F57C00" else "#C62828"
+                val obvTurnTxt = when (obvTurn) {
+                    1 -> "\n谷↑拐头"
+                    -1 -> "\n峰↓拐头"
+                    else -> ""
+                }
                 row.addView(TextView(ctx).apply {
-                    text = "OBV$arrow$pos"
-                    textSize = 9.5f
+                    text = "OBV$arrow$pos" + obvTurnTxt
+                    textSize = 9f
                     setTextColor(Color.parseColor(color))
                     gravity = Gravity.CENTER
-                    maxLines = 1
-                    layoutParams = LinearLayout.LayoutParams(dp(70), ViewGroup.LayoutParams.WRAP_CONTENT)
+                    maxLines = 2
+                    layoutParams = LinearLayout.LayoutParams(dp(72), ViewGroup.LayoutParams.WRAP_CONTENT)
                 })
             }
             rightCol.addView(TextView(ctx).apply {
@@ -1569,7 +1603,7 @@ class TrendChartTabFragment : Fragment() {
                 val extra = "数据 ${lb?.date ?: "—"} · 涨跌 ${"%+.2f".format(chg)}% · " +
                     "MA5 ${"%.2f".format(ma5)}/MA20 ${"%.2f".format(ma20)} · " +
                     "量 ${"%.0f".format(volWan)}万手"
-                val (bbPct, obvAbove, obvUp) = calcBbObv(asc)
+                val _ti = calcBbObv(asc)
                 addScanRow(
                     code = code,
                     name = showName,
@@ -1580,9 +1614,11 @@ class TrendChartTabFragment : Fragment() {
                     jumpable = false,
                     score = hit.score(),
                     extra = extra,
-                    bbPct = bbPct,
-                    obvAbove = obvAbove,
-                    obvUp = obvUp
+                    bbPct = _ti.bbPct,
+                    obvAbove = _ti.obvAbove,
+                    obvUp = _ti.obvUp,
+                    bbTurn = _ti.bbTurn,
+                    obvTurn = _ti.obvTurn
                 )
             }
             // 全部扫完 → 按组合分重排（SAR 绿翻红 > 多头 > 上升趋势）
