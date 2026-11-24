@@ -77,9 +77,6 @@ class TrendChartTabFragment : Fragment() {
     private lateinit var trendToggle: TextView
     private lateinit var pager: ViewPager2
 
-    // 2026-11-23 用户要求：扫描列表指标列开关（默认都开）
-    private var showScanBbCol = true
-    private var showScanObvCol = true
     private var scanToolRow: LinearLayout? = null   // 仅「扫描股票池」子页显示的扫描/截图/搜索工具行
 
     // 2026-10-25 用户需求：热力图从「热门行情」移回本页，与「趋势图 / 轮动」并列。
@@ -100,6 +97,8 @@ class TrendChartTabFragment : Fragment() {
     private var scanSerial = 0
     // 下拉刷新 5 分钟节流（手动点「扫描」不受限）
     private var lastPullRefreshAt = 0L
+    // 2026-11-24 用户要求：所有扫描入口统一 5 分钟节流（自动/按钮/下拉），避免一进页面就重扫
+    private var lastAnyScanAt = 0L
     // 排序模式：0=组合分 1=上升优先 2=下降优先
     private var scanSortMode = 0
     private var sortBtns = arrayOfNulls<TextView>(4)
@@ -110,14 +109,6 @@ class TrendChartTabFragment : Fragment() {
 
     // ── 扫描结果落盘缓存 ──
     private fun scanCacheFile() = java.io.File(requireContext().filesDir, "trend_scan_cache.json")
-
-    /** 2026-11-23：切换 BB/OBV 列开关后，用缓存重建列表（不重新联网扫描）。 */
-    private fun rebuildScanListFromCache() {
-        runCatching {
-            scanListBox?.removeAllViews()
-            restoreScanCache()
-        }
-    }
 
     /** 计算 BB(%B 20,2) 与 OBV(相对MA10 + 方向)。返回 Triple(bbPct, obvAbove, obvUp) */
     private fun calcBbObv(asc: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>):
@@ -213,40 +204,7 @@ class TrendChartTabFragment : Fragment() {
         root.addView(toolRow, 0)
 
         // ── 2026-11-23 用户要求：指标列开关行（BB / OBV / 组合）──
-        val indRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), 0, dp(10), dp(3))
-            setBackgroundColor(Color.WHITE)
-        }
-        fun indToggle(label: String, get: () -> Boolean, set: (Boolean) -> Unit): TextView =
-            TextView(ctx).apply {
-                textSize = 11.5f
-                setPadding(dp(10), dp(3), dp(10), dp(3))
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { marginEnd = dp(6) }
-                fun render() {
-                    val on = get()
-                    text = (if (on) "☑ " else "☐ ") + label
-                    setTextColor(Color.parseColor(if (on) "#1976D2" else "#9E9E9E"))
-                    background = GradientDrawable().apply {
-                        cornerRadius = dp(12).toFloat()
-                        setColor(Color.parseColor(if (on) "#E3F2FD" else "#F5F5F5"))
-                    }
-                }
-                render()
-                isClickable = true
-                setOnClickListener {
-                    set(!get()); render()
-                    // 重绘列表：清空后按缓存重扫（轻量，本地缓存）
-                    rebuildScanListFromCache()
-                }
-            }
-        indRow.addView(indToggle("BB列", { showScanBbCol }, { showScanBbCol = it }))
-        indRow.addView(indToggle("OBV列", { showScanObvCol }, { showScanObvCol = it }))
-        root.addView(indRow, 1)
+
 
         // ── 子页切换：扫描股票池 | 趋势图 | 指标 ──
         val toggleRow = LinearLayout(ctx).apply {
@@ -721,7 +679,7 @@ class TrendChartTabFragment : Fragment() {
             rightCol.addView(tagView)
 
             // ── BB 列（%B + 家族位置）──
-            if (showScanBbCol && bbPct != null) {
+            if (bbPct != null) {
                 val (bbTxt, bbColor) = when {
                     bbPct >= 90 -> "BB%.0f 上轨".format(bbPct) to "#D32F2F"
                     bbPct >= 70 -> "BB%.0f 偏上".format(bbPct) to "#F57C00"
@@ -740,7 +698,7 @@ class TrendChartTabFragment : Fragment() {
             }
 
             // ── OBV 列（方向 + 均线位置）──
-            if (showScanObvCol && obvAbove != null) {
+            if (obvAbove != null) {
                 val arrow = when {
                     obvUp == true -> "↑"
                     obvUp == false -> "↓"
@@ -1495,6 +1453,14 @@ class TrendChartTabFragment : Fragment() {
     // ═══════════════════════════ 扫描主流程 ═══════════════════════════
 
     private fun scanPoolsAndUpdateTrends() {
+        // 2026-11-24：统一 5 分钟节流（覆盖自动扫描/按钮/下拉全部入口）
+        val _nowScan = System.currentTimeMillis()
+        if (_nowScan - lastAnyScanAt < 5 * 60 * 1000L) {
+            val _left = (5 * 60 * 1000L - (_nowScan - lastAnyScanAt)) / 1000
+            runCatching { Toast.makeText(requireContext(), "扫描间隔 5 分钟，请 ${_left} 秒后再试", Toast.LENGTH_SHORT).show() }
+            return
+        }
+        lastAnyScanAt = _nowScan
         val ctx = requireContext()
         status("📡 正在整合 7 类股票池…")
         lifecycleScope.launch(Dispatchers.IO) {

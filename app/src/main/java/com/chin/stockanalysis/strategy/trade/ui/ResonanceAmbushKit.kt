@@ -322,7 +322,7 @@ object ResonanceAmbushKit {
         val allHits = r.groups.flatMap { it.hits }
         box.addView(TextView(ctx).apply {
             text = "🔥 共振埋伏 · ${r.note}\n≥${MIN_RESONANCE}指标共振买 + 无卖出 · 点表头排序 / 点行进详情\n" +
-                "六维级: C=S/A/B/C级·数字=六维分(≥5优) │ 共振=同日买信号数(🔥≥3) │ D型=左侧变右侧+次日确认\n" +
+                "六维: C级·数字=六维分(≥5优) │ 共振=同日买信号数(🔥≥3) │ D型=左侧变右侧+次日确认\n" +
                 "信号价≈信号日收盘(分时接入后改为分钟价) · D+n=当日最高/最低涨幅"
             textSize = 11f; setTextColor(Color.parseColor("#FFB74D"))
             setPadding(dp(ctx, 4), 0, dp(ctx, 4), dp(ctx, 8))
@@ -359,7 +359,7 @@ object ResonanceAmbushKit {
         val headRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Color.parseColor("#1C2A3A"))
-            setPadding(dp(ctx, 6), dp(ctx, 7), dp(ctx, 6), dp(ctx, 7))
+            setPadding(dp(ctx, 3), dp(ctx, 5), dp(ctx, 3), dp(ctx, 5))
         }
         val rowsBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         // 2026-11-18 用户Q6：默认按信号日分组（带日期分隔符），点表头可切其它列
@@ -411,12 +411,12 @@ object ResonanceAmbushKit {
                 }
             }
         }
-        headRow.addView(headCell("名称", 92, SortKey.NAME))
-        headRow.addView(headCell("六维级\nC级·数字分", 58))
-        headRow.addView(headCell("共振", 42, SortKey.RESONANCE))
-        headRow.addView(headCell("D型", 38))
-        headRow.addView(headCell("涨幅", 58, SortKey.GAIN))
-        headRow.addView(headCell("现价", 54, SortKey.PRICE))
+        headRow.addView(headCell("股票名称", 88, SortKey.NAME))
+        headRow.addView(headCell("六维", 44))
+        headRow.addView(headCell("共振", 38, SortKey.RESONANCE))
+        headRow.addView(headCell("D型", 32))
+        headRow.addView(headCell("涨幅", 50, SortKey.GAIN))
+        headRow.addView(headCell("现价", 48, SortKey.PRICE))
         headRow.addView(headCell("信号价", 54))
         headRow.addView(headCell("信号日", 52, SortKey.DATE))
         for (d in 1..5) headRow.addView(headCell("D+$d", 46))
@@ -470,7 +470,7 @@ object ResonanceAmbushKit {
         // 名称 + 代码（用户要求：代码在名称正下方，全局约定）
         val nameCol = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(dp(ctx, 92), ViewGroup.LayoutParams.WRAP_CONTENT)
+            layoutParams = LinearLayout.LayoutParams(dp(ctx, 88), ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         nameCol.addView(TextView(ctx).apply {
             text = h.name; textSize = 9.5f; setTextColor(Color.parseColor("#FFFFFF"))
@@ -487,14 +487,14 @@ object ResonanceAmbushKit {
             "S" -> "#FF5252"; "A" -> "#FFB74D"; "B" -> "#4DD0E1"
             "C" -> "#90A4AE"; else -> "#546E7A"
         }
-        row.addView(cell(localTxt, 58, localColor, 8.5f))
+        row.addView(cell(localTxt, 44, localColor, 8.5f))
         // 三个买点指示器：🔥共振数 / 六维ok / D型
-        row.addView(cell("🔥${h.buyCount}", 42,
+        row.addView(cell("🔥${h.buyCount}", 38,
             if (h.buyCount >= 3) "#FF8A65" else "#546E7A", 9f))
-        row.addView(cell(if (h.localD) "✅" else "—", 38,
+        row.addView(cell(if (h.localD) "✅" else "—", 32,
             if (h.localD) "#FFD54F" else "#546E7A", 9f))
-        row.addView(cell("%+.2f%%".format(h.latestGainPct), 58, gainColor))
-        row.addView(cell("%.2f".format(h.price), 54, "#CFD8DC"))
+        row.addView(cell("%+.2f%%".format(h.latestGainPct), 50, gainColor))
+        row.addView(cell("%.2f".format(h.price), 48, "#CFD8DC"))
         row.addView(cell(if (h.signalPrice > 0) "%.2f".format(h.signalPrice) else "—", 54, "#FFD54F"))
         row.addView(cell(h.signalDate.takeLast(5), 52, "#78909C"))
         // D+1~D+5：当天最大涨幅 / 最低跌幅（两行小字）

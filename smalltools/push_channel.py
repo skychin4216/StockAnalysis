@@ -1257,9 +1257,19 @@ def send_mail_digest(title, parts, cfg=None, force=False):
     if ok:
         try:
             os.makedirs(os.path.dirname(_DIGEST_SENT), exist_ok=True)
-            with open(_DIGEST_SENT, "w", encoding="utf-8") as f:
-                json.dump({key: _dt.datetime.now().isoformat(timespec="seconds")},
-                          f, ensure_ascii=False)
+            # 2026-11-24 修：原来是单键覆盖 → 只记住最后一封，前面的锁丢失导致重发
+            try:
+                with open(_DIGEST_SENT, encoding="utf-8") as _f:
+                    _old = json.load(_f)
+                if not isinstance(_old, dict):
+                    _old = {}
+            except Exception:
+                _old = {}
+            _old[key] = _dt.datetime.now().isoformat(timespec="seconds")
+            _tmp = _DIGEST_SENT + ".tmp"
+            with open(_tmp, "w", encoding="utf-8") as f:
+                json.dump(_old, f, ensure_ascii=False)
+            os.replace(_tmp, _DIGEST_SENT)
         except OSError:
             pass
     names = ", ".join(os.path.basename(x) for x in paths)

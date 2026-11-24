@@ -220,6 +220,11 @@ def push_once(tag="", force=False, dry=False, log=print):
                       .encode("utf-8", "ignore")).hexdigest()
     st = _load(STATE, {}) or {}
     now_ts = time.time()
+    # 2026-11-24 用户要求：同一天同一 tag 只发一次（跨小时也不重发），除非 force
+    _today = datetime.date.today().isoformat()
+    if not force and st.get("day") == _today and st.get("tag") == tag:
+        log("持仓日报：今日 [%s] 已发过，跳过（按天去重）" % tag)
+        return False
     if st.get("sig") == sig:
         log("持仓日报：内容与上封一致，跳过（" + tag + "）")
         return False
@@ -236,7 +241,7 @@ def push_once(tag="", force=False, dry=False, log=print):
     ok = PC.push_html_mail(title, htm)
     log("持仓日报推送：" + ("成功" if ok else "失败/被门控") + "（" + tag + "，" + str(len(rows)) + " 行）")
     if ok:
-        _dump(STATE, {"ts": now_ts, "sig": sig, "tag": tag})
+        _dump(STATE, {"ts": now_ts, "sig": sig, "tag": tag, "day": _today})
     return ok
 
 
