@@ -6238,6 +6238,12 @@ def _push_eod_summary(dry, use_ctx, log):
     r = _load_rhythm()
     rounds = r.get("rounds", {})
     n_am, n_pm = rounds.get("am", 0), rounds.get("pm", 0)
+    # 2026-11-24 修：rhythm 里 rounds={} 但 round_at 有 am/pm 时间 → 显示「0轮」是错的
+    _rat = r.get("round_at") or {}
+    if not n_am and _rat.get("am"):
+        n_am = 1
+    if not n_pm and _rat.get("pm"):
+        n_pm = 1
     hits = r.get("hit", {})
     asof = data.get("asof", "")
     lines = ["交易日 asof=%s" % asof,

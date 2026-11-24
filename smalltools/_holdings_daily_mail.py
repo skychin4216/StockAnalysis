@@ -174,9 +174,7 @@ def build_html():
     rows, plan_date, parts = build_rows()
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     out = ['<html><body style="font-family:Consolas,Microsoft YaHei,sans-serif;font-size:13px">']
-    # 2026-11-24：15:00 后 HTML 标题也改「收盘总结」
-    _hp = "收盘总结 " if datetime.datetime.now().hour >= 15 else "持仓综合日报 "
-    out.append('<h2>' + _hp + e(now) + '（按账户 · 单表）</h2>')
+    out.append('<h2>持仓综合日报 ' + e(now) + '（按账户 · 单表）</h2>')
     out.append('<p>监控 / 做T定性建议 / 做T计划 / 解套 已按账户+按票合并；'
                '同一只票只出现一行，不再分开发多封邮件。</p>')
     # 2026-11-07 用户口径：实测 `_TT_LAST` 定性建议不具方向预测力、
@@ -238,10 +236,14 @@ def push_once(tag="", force=False, dry=False, log=print):
     if not force and (now_ts - float(st.get("ts") or 0)) < MIN_SEC:
         log("持仓日报：距上封不足 {} 分钟，跳过（{}）".format(MIN_SEC // 60, tag))
         return False
-    # 2026-11-24 用户要求：15:00 收盘后改叫「收盘总结」，不再叫「持仓综合日报」
+    # 2026-11-24 用户明确：收盘后【不发持仓日报】，15:10 有专门的「收盘总结」。
+    # 持仓日报只在盘中使用，收盘后直接跳过（force=True 手动补发除外）。
     _hour = datetime.datetime.now().hour
-    _prefix = "收盘总结 " if _hour >= 15 else "持仓综合日报 "
-    title = _prefix + datetime.date.today().isoformat() + (("（" + tag + "）") if tag else "")
+    _min = datetime.datetime.now().minute
+    if not force and (_hour > 15 or (_hour == 15 and _min >= 10)):
+        log("持仓日报：已收盘（%02d:%02d），跳过——收盘总结由 _push_eod_summary 负责" % (_hour, _min))
+        return False
+    title = "持仓综合日报 " + datetime.date.today().isoformat() + (("（" + tag + "）") if tag else "")
     _dump(LATEST, {"generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
                    "title": title, "plan_date": plan_date,
                    "header": HEADER, "rows": rows})

@@ -634,7 +634,7 @@ class TrendChartTabFragment : Fragment() {
                 gravity = Gravity.CENTER_VERTICAL
                 isClickable = true
                 isFocusable = true
-                layoutParams = LinearLayout.LayoutParams(dp(118), ViewGroup.LayoutParams.WRAP_CONTENT)
+                layoutParams = LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT)
             }
             // 2026-11-20 用户口径：去掉左侧小曲线图标（太难看），趋势改为独立一行展示
             // 名称与代码上下两行：窄屏也能同时看见，不会被右侧标签挤没。
