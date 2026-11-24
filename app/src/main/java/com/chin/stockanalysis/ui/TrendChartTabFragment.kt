@@ -104,6 +104,8 @@ class TrendChartTabFragment : Fragment() {
     // 2026-11-24：波段低吸/高抛 toggle 状态
     private var buyModeOn = false
     private var sellModeOn = false
+    private var upModeOn = false
+    private var downModeOn = false
     private fun updateToggleStyle(btn: TextView?, on: Boolean, label: String) {
         btn ?: return
         btn.text = (if (on) "☑ " else "☐ ") + label
@@ -368,7 +370,7 @@ class TrendChartTabFragment : Fragment() {
                 setOnClickListener { v ->
                     val now = !isOn()
                     setOn(now)
-                    updateToggleStyle(v as? TextView, now, label)
+                    updateSortBtnStyle()
                     applyScanSort()
                 }
             }
@@ -382,19 +384,16 @@ class TrendChartTabFragment : Fragment() {
         sortRow.addView(highBtn, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { marginEnd = dp(5) })
-        // 保留上升/下降排序（mode 1/2 兼容旧逻辑）
-        for (m in 2..3) {
-            val btn = TextView(ctx).apply {
-                text = if (m == 2) "上升优先" else "下降优先"
-                textSize = 11f; setPadding(dp(10), dp(4), dp(10), dp(4)); isClickable = true
-                background = GradientDrawable().apply { cornerRadius = dp(12).toFloat() }
-                setOnClickListener { setScanSortMode(m) }
-            }
-            sortBtns[m] = btn
-            sortRow.addView(btn, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginEnd = dp(5) })
-        }
+        // 上升优先/下降优先也做成同款 toggle（用户要求4个控件样式一致）
+        val upBtn = toggleBtn("上升优先", { upModeOn }, { upModeOn = it; if (it) downModeOn = false })
+        val downBtn = toggleBtn("下降优先", { downModeOn }, { downModeOn = it; if (it) upModeOn = false })
+        sortBtns[2] = upBtn; sortBtns[3] = downBtn
+        sortRow.addView(upBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { marginEnd = dp(5) })
+        sortRow.addView(downBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { marginEnd = dp(5) })
         box.addView(sortRow)
         updateSortBtnStyle()
 
@@ -756,6 +755,31 @@ class TrendChartTabFragment : Fragment() {
             cell.tag = RowMeta(bull = bull, score = score, wave = waveLike,
                                buyPoint = buyScore, sellPoint = sellScore)
 
+            // ── BB 列（%B + 六维拐头）──
+            if (bbPct != null) {
+                val (bbTxt, bbColor) = when {
+                    bbPct >= 90 -> "BB:%.0f 上轨".format(bbPct) to "#D32F2F"
+                    bbPct >= 70 -> "BB:%.0f 偏上".format(bbPct) to "#F57C00"
+                    bbPct >= 30 -> "BB:%.0f 中轨".format(bbPct) to "#616161"
+                    bbPct >= 10 -> "BB:%.0f 偏下".format(bbPct) to "#1976D2"
+                    else -> "BB:%.0f 下轨".format(bbPct) to "#2E7D32"
+                }
+                val bbTurnTxt = when (bbTurn) {
+                    1 -> "\n谷↑拐头"
+                    -1 -> "\n峰↓拐头"
+                    else -> ""
+                }
+                row.addView(TextView(ctx).apply {
+                    text = bbTxt + bbTurnTxt
+                    textSize = 9f
+                    setTextColor(Color.parseColor(bbColor))
+                    gravity = Gravity.CENTER
+                    maxLines = 2
+                    layoutParams = LinearLayout.LayoutParams(dp(66),
+                        ViewGroup.LayoutParams.WRAP_CONTENT)
+                })
+            }
+
             // ── OBV 列（方向 + 均线位置）──
             if (obvAbove != null) {
                 val arrow = when {
@@ -909,16 +933,11 @@ class TrendChartTabFragment : Fragment() {
     }
 
     private fun updateSortBtnStyle() {
-        // 0=波段低吸 toggle, 1=波段高抛 toggle，各自独立；2/3=上升/下降
+        // 4 个控件统一 toggle 样式（用户要求一致）
         updateToggleStyle(sortBtns[0], buyModeOn, "波段低吸")
         updateToggleStyle(sortBtns[1], sellModeOn, "波段高抛")
-        for (m in 2..3) {
-            val btn = sortBtns[m] ?: continue
-            val bg = btn.background as? GradientDrawable ?: continue
-            val selected = m == scanSortMode
-            btn.setTextColor(Color.parseColor(if (selected) "#FFFFFF" else "#607D8B"))
-            bg.setColor(Color.parseColor(if (selected) "#E65100" else "#EEEEEE"))
-        }
+        updateToggleStyle(sortBtns[2], upModeOn, "上升优先")
+        updateToggleStyle(sortBtns[3], downModeOn, "下降优先")
     }
 
     /** 按 scanSortMode 重排 scanListBox 现有行；0=组合分 1=上升优先 2=下降优先。 */
@@ -930,13 +949,13 @@ class TrendChartTabFragment : Fragment() {
             if (!isAdded) return@runOnUiThread
             val key: (View) -> Int = { v ->
                 val meta = v.tag as? RowMeta
-                when (scanSortMode) {
-                    0 -> (meta?.buyPoint ?: 0) - (meta?.sellPoint ?: 0)  // 波段低吸/高抛分
-                    1 -> if (meta?.bull == true) 1 else 0   // 上升优先
-                    2 -> if (meta?.bull == false) 1 else 0  // 下降优先
-                    3 -> if (meta?.wave == true) 1 else 0     // 波段低吸(下跌中看涨形态)
-                    else -> 0
-                }
+                // 2026-11-24：4个 toggle 决定排序权重（低吸=买点票优先，高抛=卖点票优先）
+                var k = meta?.score ?: 0
+                if (buyModeOn && (meta?.buyPoint ?: 0) >= 2) k += 1000
+                if (sellModeOn && (meta?.sellPoint ?: 0) >= 2) k += 1000
+                if (upModeOn && meta?.bull == true) k += 500
+                if (downModeOn && meta?.bull == false) k += 500
+                k
             }
             val sorted = cells.sortedWith(
                 compareByDescending<View> { key(it) }

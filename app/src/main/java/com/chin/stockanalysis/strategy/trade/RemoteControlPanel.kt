@@ -581,66 +581,101 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
      * 手输代码+数量（PC 是持仓事实源），发 PC 同步命令；实盘由PC+QMT决定。
      * 支持 1/5~4/5 快捷比例（按 PC 持仓自动算）。
      */
+    /**
+     * 2026-11-24 用户要求：加仓/减仓【弹QMT持仓表格】，不用手输代码。
+     * 数据源 = PC 推送到本地 Room 的 qmt_live 账户持仓（股票名称+代码+数量）。
+     * 选中股票 → 输入加仓数量 或 选减仓比例 → 发 PC 命令（实盘由PC+QMT决定）。
+     */
     private fun showTradeDialog(side: String) {
-        val ctx = context
+        val ctx = context.applicationContext
         val isBuy = side == "buy"
-        val codeEt = EditText(ctx).apply {
-            inputType = android.text.InputType.TYPE_CLASS_TEXT
-            hint = "股票代码（如 600188）"
-        }
-        val qtyEt = EditText(ctx).apply {
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            hint = "数量（股）"
-        }
-        val ratios = arrayOf("全仓", "4/5", "3/5", "2/5", "1/5")
-        var pickedRatio = 0
-        val container = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(12.dp(), 6.dp(), 12.dp(), 6.dp())
-            addView(codeEt)
-            addView(qtyEt)
-            addView(TextView(ctx).apply {
-                text = if (isBuy) "加仓：输入数量" else "减仓：选比例或输入数量（比例由PC按持仓算）"
-                textSize = 10.5f; setTextColor(0xFF757575.toInt())
-                setPadding(0, 4.dp(), 0, 2.dp())
-            })
-            // 比例按钮行（仅减仓显示；加仓直接输数量）
-            if (!isBuy) {
-                val ratioRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-                ratios.forEachIndexed { i, r ->
-                    val tv = TextView(ctx).apply {
-                        text = r; textSize = 11f; setTextColor(Color.WHITE)
-                        gravity = Gravity.CENTER; setPadding(8.dp(), 3.dp(), 8.dp(), 3.dp())
-                        background = rnd(if (i == 0) 0xFFC62828.toInt() else 0xFF757575.toInt(), 6.dp())
-                        setOnClickListener {
-                            pickedRatio = i
-                            qtyEt.setText(listOf("ALL", "0.8", "0.6", "0.4", "0.2")[i])
-                            for (k in 0 until ratioRow.childCount) {
-                                val c = ratioRow.getChildAt(k) as TextView
-                                c.background = rnd(if (k == pickedRatio) 0xFFC62828.toInt() else 0xFF757575.toInt(), 6.dp())
+        // 异步读 QMT 持仓（Room DAO 是 suspend，必须在 IO 线程）
+        CoroutineScope(Dispatchers.IO).launch {
+            val pos = try {
+                val dao = com.chin.stockanalysis.stock.database.StockDatabase
+                    .getInstance(ctx).realPositionDao()
+                val qmt = dao.getAllActiveByAccount(
+                    com.chin.stockanalysis.strategy.trade.HoldingsAccountStore.ID_QMT_LIVE)
+                // QMT 无持仓时回退到全部持仓（用户可能还没同步 QMT）
+                (if (qmt.isNotEmpty()) qmt else dao.getAllActive()).filter { it.quantity > 0 }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, "读持仓失败: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+                return@launch
+            }
+            withContext(Dispatchers.Main) {
+                if (pos.isEmpty()) {
+                    Toast.makeText(context, "暂无持仓，请先同步PC/QMT持仓", Toast.LENGTH_SHORT).show()
+                    return@withContext
+                }
+                // 表格化列表：名称(代码) + 持仓数量 —— 用户一眼看到有什么票、多少股
+                val rows = pos.map { p ->
+                    "${p.stockName.padEnd(8)} ${p.stockCode.takeLast(6)}  ×${p.quantity}股"
+                }.toTypedArray()
+                val qtyEt = EditText(context).apply {
+                    inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                    hint = if (isBuy) "加仓数量（股）" else "减仓数量（股，或选下方比例）"
+                }
+                val container = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(12.dp(), 6.dp(), 12.dp(), 6.dp())
+                    addView(TextView(context).apply {
+                        text = "选择持仓股票："; textSize = 11f
+                        setTextColor(0xFF546E7A.toInt()); setPadding(0, 0, 0, 3.dp())
+                    })
+                }
+                var picked = 0
+                val ratios = arrayOf("全仓", "4/5", "3/5", "2/5", "1/5")
+                if (!isBuy) {
+                    val ratioRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+                    ratios.forEachIndexed { i, r ->
+                        val tv = TextView(context).apply {
+                            text = r; textSize = 11f; setTextColor(Color.WHITE)
+                            gravity = Gravity.CENTER; setPadding(8.dp(), 3.dp(), 8.dp(), 3.dp())
+                            background = rnd(if (i == 0) 0xFFC62828.toInt() else 0xFF757575.toInt(), 6.dp())
+                            setOnClickListener {
+                                picked = -1 - i  // 比例模式
+                                qtyEt.setText(listOf("ALL", "0.8", "0.6", "0.4", "0.2")[i])
+                                for (k in 0 until ratioRow.childCount) {
+                                    val c = ratioRow.getChildAt(k) as TextView
+                                    c.background = rnd(if (k == i) 0xFFC62828.toInt() else 0xFF757575.toInt(), 6.dp())
+                                }
                             }
                         }
+                        ratioRow.addView(tv, LinearLayout.LayoutParams(0,
+                            ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 3.dp() })
                     }
-                    ratioRow.addView(tv, LinearLayout.LayoutParams(0,
-                        ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 3.dp() })
+                    container.addView(ratioRow)
                 }
-                addView(ratioRow)
+                container.addView(qtyEt)
+                android.app.AlertDialog.Builder(context)
+                    .setTitle(if (isBuy) "➕ 加仓（QMT持仓选择）" else "➖ 减仓（QMT持仓选择）")
+                    .setSingleChoiceItems(rows, 0) { _, which ->
+                        if (picked < -1) picked = which  // 切回按股数模式时记忆选中行
+                        else picked = which
+                        qtyEt.hint = "${pos[which].stockName} 当前${pos[which].quantity}股 · 输入数量"
+                    }
+                    .setView(container)
+                    .setPositiveButton("发送命令") { _, _ ->
+                        val idx = if (picked < 0) 0 else picked
+                        val p = pos[idx]
+                        val qty = qtyEt.text.toString().trim()
+                        if (qty.isBlank()) {
+                            Toast.makeText(context, "请输入数量或选比例", Toast.LENGTH_SHORT).show()
+                            return@setPositiveButton
+                        }
+                        submit("trade.adjust", mapOf(
+                            "side" to side,
+                            "code" to p.stockCode,
+                            "name" to p.stockName,
+                            "qty" to qty,
+                            "held" to p.quantity.toString()))
+                    }
+                    .setNegativeButton("取消", null)
+                    .show()
             }
         }
-        androidx.appcompat.app.AlertDialog.Builder(ctx)
-            .setTitle(if (isBuy) "➕ 加仓（发送到PC）" else "➖ 减仓（发送到PC）")
-            .setView(container)
-            .setPositiveButton("发送命令") { _, _ ->
-                val code = codeEt.text.toString().trim()
-                val qty = qtyEt.text.toString().trim()
-                if (code.isBlank() || qty.isBlank()) {
-                    Toast.makeText(ctx, "请填代码和数量/比例", Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
-                }
-                submit("trade.adjust", mapOf("side" to side, "code" to code, "qty" to qty))
-            }
-            .setNegativeButton("取消", null)
-            .show()
     }
 
     private fun showLockDialog() {
