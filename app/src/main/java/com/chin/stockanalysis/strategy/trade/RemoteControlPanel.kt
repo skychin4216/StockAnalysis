@@ -2336,6 +2336,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // 优先用PC推送的分级；没有则本机算（六维+Wave共振+市场闸门+D型）
         val gradeTxt: String
         val gradeColor: String
+        var waveTxt = ""
         if (alert != null) {
             val special = when (alert.grade) {
                 "S" -> "⚡极好·建议重仓"; "A" -> "🔥很好·建议多买"
@@ -2345,6 +2346,12 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             gradeColor = when (alert.grade) {
                 "S" -> "#D32F2F"; "A" -> "#F57C00"
                 "B" -> "#1976D2"; else -> "#757575"
+            }
+            // 2026-11-25 双向 wave：明确显示向上/向下 + 拐头动作 + 留仓做T
+            if (alert.waveWhy.isNotBlank()) {
+                val dirEmoji = when (alert.waveDir) { "UP" -> "📈"; "DOWN" -> "📉"; else -> "➖" }
+                waveTxt = "$dirEmoji ${alert.waveWhy}" +
+                    (if (alert.buyType.isNotBlank()) " · ${alert.buyType}" else "")
             }
         } else {
             // 本机兜底：不阻塞查库，显示提示（完整六维判定见埋伏面板「本地」列/详情页）
@@ -2357,6 +2364,14 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setTextColor(android.graphics.Color.parseColor(gradeColor))
             setPadding(0, 2.dp(), 0, 0)
             setTypeface(null, android.graphics.Typeface.BOLD)
+            enableCopy()
+            setOnClickListener { jumpDetail() }
+        })
+        if (waveTxt.isNotBlank()) addView(TextView(context).apply {
+            text = waveTxt
+            textSize = 10f
+            setTextColor(android.graphics.Color.parseColor("#26C6DA"))
+            setPadding(0, 2.dp(), 0, 0)
             enableCopy()
             setOnClickListener { jumpDetail() }
         })

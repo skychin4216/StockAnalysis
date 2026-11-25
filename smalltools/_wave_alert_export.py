@@ -46,6 +46,12 @@ def export(store=None):
                 'avg': c.get('grade_avg'), 'action': c.get('grade_action', ''),
                 'reason': c.get('grade_reason', ''),
                 'price': c.get('price'),
+                # 2026-11-25 双向 wave：向上高抛留 T / 向下低吸 / 拐头回补
+                'wave_dir': c.get('wave_dir'),
+                'wave_action': c.get('wave_action'),
+                'wave_why': c.get('wave_why'),
+                'wave_keep_ratio': c.get('wave_keep_ratio', 0),
+                'buy_type': c.get('buy_type', ''),
             }
             (alerts if g in ('S', 'A') else watch).append(item)
         # 科创50状态

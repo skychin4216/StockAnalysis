@@ -157,7 +157,8 @@ def merge_into_view(log=None):
                 "path": "", "sector": "", "note": p.get("note") or "QMT实盘持仓",
                 "thresholds": [], "account": ACCOUNT_ID,
             }
-            for _wk in ("wave_sold_ratio", "wave_peak", "wave_half_sold", "wave_pending_exit"):
+            for _wk in ("wave_sold_ratio", "wave_peak", "wave_half_sold", "wave_pending_exit",
+                        "wave_t_keep"):
                 if _wk in _ow:
                     _item[_wk] = _ow[_wk]
             kept.append(_item)

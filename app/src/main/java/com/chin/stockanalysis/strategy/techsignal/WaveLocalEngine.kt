@@ -37,6 +37,10 @@ object WaveLocalEngine {
         val marketState: MarketState,
         val marketPass: Boolean,
         val turningD: Boolean,    // D型转折买点
+        val waveDir: String,      // UP / DOWN / FLAT（2026-11-25 双向波段）
+        val waveAction: String,   // LOW_BUY / HIGH_SELL_KEEP / T_SELL / T_BUY_BACK / HOLD
+        val waveKeepRatio: Double,// 高抛留仓比例（UP wave 留 3 成做 T）
+        val waveWhy: String,      // 中文理由
         val score: Int,           // 综合排序分
         val isBuy: Boolean        // 最终买点
     )
@@ -150,10 +154,16 @@ object WaveLocalEngine {
                       else "折价${"%.1f".format(disc)}% + ${ms.indexName}${"%.1f".format(dev)}%"
 
         val turningD = isTurningD(bars, i)
-        val baseScore = six.score + mapOf("S" to 8, "A" to 5, "B" to 2, "C" to 0)[g]!! + if (turningD) 6 else 0
-        val isBuy = marketPass && (six.ok || turningD) && g in setOf("S", "A", "B")
+        // 2026-11-25 双向 wave：向下低吸需折价分级 S/A/B；向上回补只需 A/B/C（回补不要求深折价）
+        val ws = WaveDirection.state(bars, i)
+        val waveBuy = (ws.action == "LOW_BUY" && g in setOf("S", "A", "B")) ||
+                      (ws.action == "T_BUY_BACK" && g in setOf("A", "B", "C"))
+        val baseScore = six.score + mapOf("S" to 8, "A" to 5, "B" to 2, "C" to 0)[g]!! +
+                        (if (turningD) 6 else 0) + (if (waveBuy) 4 else 0)
+        val isBuy = marketPass && (six.ok || turningD || waveBuy) && g in setOf("S", "A", "B", "C")
 
-        return Verdict(code, six, g, gLabel, gAct, gReason, disc, ms, marketPass, turningD, baseScore, isBuy)
+        return Verdict(code, six, g, gLabel, gAct, gReason, disc, ms, marketPass, turningD,
+            ws.dir, ws.action, ws.keepRatio, ws.why, baseScore, isBuy)
     }
 
     // ── 指标工具（与 WaveSixDimScore 同口径）──

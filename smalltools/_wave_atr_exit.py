@@ -97,10 +97,13 @@ def ratio_by_strength(score):
 
 
 def exit_signal(snaps, cost, half_sold=False, peak_price=0.0, hold_days=0,
-                first_k=3.0, trail_k=2.0, sl_k=2.0, max_hold=25, sold_ratio=0.0):
+                first_k=3.0, trail_k=2.0, sl_k=2.0, max_hold=25, sold_ratio=0.0,
+                t_keep=False):
     """按ATR自适应 + 动态仓位规则判断卖出。cost=持仓成本价。
 
     sold_ratio: 已卖出比例（0~1，之前累计卖出），避免重复卖。
+    t_keep: 2026-11-25 双向 wave 留仓做 T 标记。True 时跳过「回撤追踪/保本」
+            清仓，避免刚留的 3 成被立刻清掉；止损与到期纪律仍生效。
     """
     if not snaps or len(snaps) < 20 or cost <= 0:
         return {'action': 'HOLD', 'ratio': 0.0, 'strength': 0, 'reason': '数据不足'}
@@ -119,8 +122,8 @@ def exit_signal(snaps, cost, half_sold=False, peak_price=0.0, hold_days=0,
                 'reason': 'ATR止损-%.1f%%(%.1f×ATR)清仓' % (gain, sl_k),
                 'gain': round(gain, 2), 'atr': round(atr, 3)}
 
-    # ② 追踪止盈：从高点回撤 2×ATR → 清仓剩余
-    if sold_ratio > 0 and cur <= peak - trail_k * atr:
+    # ② 追踪止盈：从高点回撤 2×ATR → 清仓剩余（留仓做 T 除外）
+    if not t_keep and sold_ratio > 0 and cur <= peak - trail_k * atr:
         return {'action': 'SELL_ALL', 'ratio': remain, 'strength': 0,
                 'reason': '追踪止盈(距高点回撤%.1f×ATR)清仓' % trail_k,
                 'gain': round(gain, 2), 'atr': round(atr, 3)}
@@ -145,8 +148,8 @@ def exit_signal(snaps, cost, half_sold=False, peak_price=0.0, hold_days=0,
         return {'action': 'SELL_ALL', 'ratio': remain, 'strength': 0,
                 'reason': '持有到期%d日清仓' % max_hold, 'gain': round(gain, 2)}
 
-    # ⑤ 跌破成本(保本线)且之前减过半仓 → 清剩余
-    if sold_ratio > 0 and cur <= cost:
+    # ⑤ 跌破成本(保本线)且之前减过半仓 → 清剩余（留仓做 T 除外）
+    if not t_keep and sold_ratio > 0 and cur <= cost:
         return {'action': 'SELL_ALL', 'ratio': remain, 'strength': 0,
                 'reason': '保本止损回落清仓(%.1f%%)' % gain, 'gain': round(gain, 2)}
 

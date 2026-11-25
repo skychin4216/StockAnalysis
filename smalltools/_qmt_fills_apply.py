@@ -31,6 +31,24 @@ ROOT = os.path.dirname(HERE)
 APPLIED = os.path.join(ROOT, "data", "_qmt_fills_applied.json")
 FILLS = os.path.join(ROOT, "data", "_qmt_bridge", "fills.json")
 ORDERS = os.path.join(ROOT, "data", "_qmt_bridge", "orders.json")
+WAVE_ACTIONS = os.path.join(ROOT, "data", "_records", "_wave_sell_actions.json")
+
+
+def _take_wave_action(code):
+    """读取并消费 wave 卖出动作标记（2 小时内有效，读完即删防重复）。"""
+    try:
+        d = _load(WAVE_ACTIONS, {}) or {}
+        rec = d.get(code)
+        if not rec:
+            return None
+        import time
+        expired = time.time() - float(rec.get("ts") or 0) > 7200
+        act = None if expired else rec.get("action")
+        d.pop(code, None)
+        _atomic(WAVE_ACTIONS, d)
+        return act
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _load(path, default):
@@ -129,6 +147,9 @@ def apply(dry=False, log=None):
             p["avg"] = round((old_avg * old_qty + px * qty) / new_qty, 3) if new_qty else 0.0
             p["qty"] = new_qty
             p["last_buy"] = _now()
+            # 2026-11-25: 回补买入完成 → 之前的「向上 wave 留仓做 T」标记失效，
+            # 否则 ATR 追踪止盈/保本清仓会永久跳过（状态泄漏）。
+            p.pop("wave_t_keep", None)
         else:  # sell
             if p is None:
                 new_ids.append(rid)
@@ -138,7 +159,8 @@ def apply(dry=False, log=None):
             # 否则 wave_sold_ratio 恒0 → ATR追踪止盈按"未卖过"处理 → 同一持仓重复卖
             try:
                 import _resonance_executor as EX
-                EX.apply_sell_filled(code, qty, price=float(r.get("price") or 0))
+                EX.apply_sell_filled(code, qty, price=float(r.get("price") or 0),
+                                     wave_action=_take_wave_action(code))
             except Exception:  # noqa: BLE001
                 pass
             if left <= 0:

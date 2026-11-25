@@ -307,6 +307,14 @@ def candidates(store, max_items=5, min_strong=None):
                 except Exception:  # noqa: BLE001
                     pass
 
+                # 2026-11-25 用户口径：wave 双向（向上回补 / 向下低吸），不只是下跌波段
+                _wst = {"dir": "FLAT", "action": "HOLD", "keep_ratio": 0.0, "why": ""}
+                try:
+                    import _wave_direction as _WD
+                    _wst = _WD.state(snaps)
+                except Exception:  # noqa: BLE001
+                    pass
+
                 if cur > 0 and (order["price"] <= cur * (1 - _wave_disc / 100.0) or _d_ok or _p6_ok):
                     wave_mode = True   # 波段例外：深折价 / D型转折 / 六维波谷 三路并列
                     # 2026-11-23 §87：按市场匹配对应指数（用户纠正：兖矿是上证不该看科创50）
@@ -377,11 +385,17 @@ def candidates(store, max_items=5, min_strong=None):
             "price": price,
             "eff_avg": avg, "eff_win": wr, "eff_n": n,
             "wave_mode": wave_mode,
+            # 2026-11-25 双向 wave 字段（APK 精选卡片/推送消费）
+            "wave_dir": _wst.get("dir"),
+            "wave_action": _wst.get("action"),
+            "wave_keep_ratio": float(_wst.get("keep_ratio") or 0),
+            "wave_why": _wst.get("why"),
             "buy_type": ("S级·OBV谷拐上(胜75%)" if _obv_turn else
-                         ("D型转折" if _d_ok else
-                          ("A级·BB谷拐上(胜62%)" if _bb_turn else
-                           ("六维波谷" if _p6_ok else
-                            ("深折价" if wave_mode else "趋势回踩"))))),
+                         ("S级·向上Wave回补" if _wst.get("action") == "T_BUY_BACK" else
+                          ("D型转折" if _d_ok else
+                           ("A级·BB谷拐上(胜62%)" if _bb_turn else
+                            ("六维波谷" if _p6_ok else
+                             ("深折价" if wave_mode else "趋势回踩")))))),
 "reason": ("[波段低吸] " if wave_mode else "") + order["reason"] + (" [BB:%s]" % ",".join(_bbboost.get("parts") or [])) + (" [WAVE:%s]" % _waveboost[1] if _waveboost[1] else ""),
             "ladder": ladder, "total_amount": round(sum(x["amount"] for x in ladder), 2),
 "quality": quality,  # 保留供GUI/诊断显示，但不再参与排序
@@ -549,12 +563,14 @@ def _resolve_hold_file(code):
     return _HOLD_FILES[0]
 
 
-def apply_sell_filled(code, filled_qty, sell_ratio=None, price=None):
+def apply_sell_filled(code, filled_qty, sell_ratio=None, price=None, wave_action=None):
     """2026-11-23 P0-3：**成交回报**驱动——卖出成交后才减仓 + 累计 sold_ratio。
 
     - filled_qty: 实际成交股数
     - 同步更新 _holdings.json 的 qty 与 wave_sold_ratio/wave_peak
     - 全卖(qty<=0)时移除该 position（避免永久占坑）
+    - 2026-11-25: wave_action=HIGH_SELL_KEEP 时写 wave_t_keep=1，
+      让 ATR 出场的「追踪止盈/保本清仓」跳过该留仓（留仓是做 T 用，不能被立刻清掉）。
     """
     fp = _resolve_hold_file(code)
     try:
@@ -587,6 +603,10 @@ def apply_sell_filled(code, filled_qty, sell_ratio=None, price=None):
                 p["wave_peak"] = max(float(p.get("wave_peak") or 0), float(price))
             except Exception:  # noqa: BLE001
                 pass
+        if wave_action == "HIGH_SELL_KEEP" and new_qty > 0:
+            p["wave_t_keep"] = 1
+        elif wave_action == "T_SELL":
+            p.pop("wave_t_keep", None)   # 转入下跌波段卖出模式，留仓标记失效
         changed = True
         if new_qty > 0:
             remain.append(p)
@@ -661,7 +681,7 @@ def take_profit_candidates(store, target_pct=None):
             except Exception:  # noqa: BLE001
                 _fp = {}
             r = _WAE.exit_signal(snaps[-120:], cost, half_sold=sold > 0, peak_price=peak,
-                                 sold_ratio=sold,
+                                 sold_ratio=sold, t_keep=bool(p.get("wave_t_keep")),
                                  first_k=float(_fp.get("wave_first_atr") or cfg().get("wave_first_atr", 3.0)),
                                  trail_k=float(_fp.get("wave_trail_atr") or cfg().get("wave_trail_atr", 2.0)),
                                  sl_k=float(_fp.get("wave_stop_atr") or cfg().get("wave_stop_atr", 2.0)),
@@ -709,6 +729,32 @@ def sell_candidates(store):
         for name, (_, ss) in sig.items():
             for i in ss: sell[i] = sell.get(i, 0) + 1
         last = len(snaps) - 1
+        # 2026-11-25 用户口径：双向 wave 也能触发卖出
+        #  - 向上 wave + BB/OBV 峰拐下 → 高抛但留 3 成做 T
+        #  - 向下 wave + BB/OBV 峰拐下 → 不会做 T 时先卖一半
+        _wst = {}
+        try:
+            import _wave_direction as _WD
+            _wst = _WD.state(snaps)
+        except Exception:  # noqa: BLE001
+            pass
+        _wact = _wst.get("action")
+        if _wact in ("HIGH_SELL_KEEP", "T_SELL"):
+            _held = int(p.get("qty") or 0)
+            _kr = float(_wst.get("keep_ratio") or (0.0 if _wact == "T_SELL" else 0.3))
+            _ratio = round(1.0 - _kr, 4) if _wact == "HIGH_SELL_KEEP" else 0.5
+            _rqty = (int(_held * _ratio / 100) * 100 if _held * _ratio >= 100 else _held) if _held > 0 else 0
+            if _rqty > 0 and _held > 0:
+                _ratio = round(_rqty * 1.0 / _held, 4)
+                out.append({
+                    "code": code, "name": p.get("name", ""),
+                    "sell_signal": sell.get(last, 0), "date": snaps[last]["date"],
+                    "price": float(snaps[last]["close"]), "qty": _rqty,
+                    "held_qty": _held, "sell_ratio": round(_ratio, 2),
+                    "wave_action": _wact, "wave_dir": _wst.get("dir"),
+                    "reason": _wst.get("why", ""),
+                })
+                continue
         if sell.get(last, 0) >= 3:
             _px = float(snaps[last]["close"])
             _held = int(p.get("qty") or 0)
@@ -786,10 +832,28 @@ def _place_sells_unlocked(sells, mode, log, gw, gateway, real):
     # wave_sold_ratio / wave_peak 永不写盘 → 追踪止盈、保本止损、防重复卖全部失效。
     # 模拟档(paper)下单即成交 → 立即回写；真单由 QMT 成交回报(_qmt_fills_apply)回写。
     _ratio_map = {}
+    _action_map = {}
     for _s in sells:
         _c = _s.get("code") or ""
         if _c:
             _ratio_map[_c] = float(_s.get("sell_ratio") or 0)
+            _action_map[_c] = _s.get("wave_action") or ""
+    # 2026-11-25: 真单的 wave_action 经状态文件交付成交回报(_qmt_fills_apply)，
+    # 避免「向上 wave 留仓做 T」被 ATR 追踪止盈立刻清掉。2 小时内有效。
+    if real and any(_action_map.values()):
+        try:
+            import time
+            _af = os.path.join(ROOT, "data", "_records", "_wave_sell_actions.json")
+            os.makedirs(os.path.dirname(_af), exist_ok=True)
+            _prev = {}
+            if os.path.exists(_af):
+                _prev = json.load(open(_af, encoding="utf-8")) or {}
+            for _c, _a in _action_map.items():
+                if _a:
+                    _prev[_c] = {"action": _a, "ts": time.time()}
+            json.dump(_prev, open(_af, "w", encoding="utf-8"), ensure_ascii=False)
+        except Exception:  # noqa: BLE001
+            pass
     for rec in (res.get("ok") or []):
         od = rec.get("order") or {}
         _sym = od.get("symbol") or ""
@@ -801,7 +865,8 @@ def _place_sells_unlocked(sells, mode, log, gw, gateway, real):
         if not real:
             # 模拟：立即按成交回写持仓（减 qty + 累加 sold_ratio + 全卖则移出）
             try:
-                apply_sell_filled(_sym, _q, sell_ratio=_ratio_map.get(_sym), price=_px)
+                apply_sell_filled(_sym, _q, sell_ratio=_ratio_map.get(_sym), price=_px,
+                                  wave_action=_action_map.get(_sym))
             except Exception:  # noqa: BLE001
                 pass
     return dict(res, gateway=gateway, mode=mode, real=real)
