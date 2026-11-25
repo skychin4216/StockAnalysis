@@ -328,31 +328,13 @@ object ResonanceAmbushKit {
             setPadding(dp(ctx, 4), 0, dp(ctx, 4), dp(ctx, 8))
         })
 
-        // 2026-11-17 方案A：自选里无共振的票单列「观察中」，与强共振区分开；点行进详情。
-        fun appendWatching() {
-            if (r.watching.isEmpty()) return
-            box.addView(TextView(ctx).apply {
-                text = "👀 观察中（自选 · 今日无≥${MIN_RESONANCE}买共振，${r.watching.size} 只）"
-                textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
-                setPadding(dp(ctx, 4), dp(ctx, 12), dp(ctx, 4), dp(ctx, 4))
-            })
-
-            // 2026-11-24 用户要求：观察中用与主表完全相同的列结构，整页对齐
-            for (h in r.watching) {
-                val row = buildTableRow(ctx, h, onOpen, onAdd)
-                row.alpha = 0.72f
-                box.addView(row)
-            }
-        }
-
         if (allHits.isEmpty()) {
             box.addView(TextView(ctx).apply {
                 text = "😴 ${r.note}\n可稍后下拉刷新，或调低共振阈值后再看。"
                 textSize = 12f; setTextColor(Color.parseColor("#90A4AE"))
-                setPadding(dp(ctx, 8), dp(ctx, 24), dp(ctx, 8), dp(ctx, 24))
+                setPadding(dp(ctx, 8), dp(ctx, 16), dp(ctx, 8), dp(ctx, 8))
             })
-            appendWatching()
-            return scroll
+            // 2026-11-26：不再提前 return，继续构建表格让「观察中」也能同列横滑显示
         }
 
         // 表头行（可点击排序）+ 箭头提示
@@ -394,6 +376,19 @@ object ResonanceAmbushKit {
                     })
                 }
                 rowsBox.addView(buildTableRow(ctx, h, onOpen, onAdd))
+            }
+            // 2026-11-26 用户要求：观察中并入主表，同列结构 + 同左右滑动 + 同 D+1~D+5
+            if (r.watching.isNotEmpty()) {
+                rowsBox.addView(TextView(ctx).apply {
+                    text = "👀 观察中（自选 · 今日无≥${MIN_RESONANCE}买共振，${r.watching.size} 只）"
+                    textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
+                    setPadding(dp(ctx, 4), dp(ctx, 12), dp(ctx, 4), dp(ctx, 4))
+                })
+                for (h in r.watching) {
+                    val row = buildTableRow(ctx, h, onOpen, onAdd)
+                    row.alpha = 0.72f
+                    rowsBox.addView(row)
+                }
             }
         }
 
@@ -437,8 +432,7 @@ object ResonanceAmbushKit {
         }
         box.addView(hscroll, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        render()   // 默认按共振数降序
-        appendWatching()
+        render()   // 默认按共振数降序（含尾部「观察中」）
         return scroll
     }
 

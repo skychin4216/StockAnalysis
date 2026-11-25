@@ -117,14 +117,14 @@ class MainActivity : AppCompatActivity() {
         if (intent == null) return
         if (!intent.getBooleanExtra("open_daemon_status", false)) return
         intent.removeExtra("open_daemon_status")
-        val msg = runCatching {
-            com.chin.stockanalysis.daemon.AutoPickRhythm.status(this)
-        }.getOrDefault("守护状态未知（服务可能未启动）")
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("盘段守护状态")
-            .setMessage(msg)
-            .setPositiveButton("知道了", null)
-            .show()
+        // 2026-11-26 用户要求：不只显示文字，直接列出候选股票，点击进详情页
+        DaemonStatusDialog.show(this, lifecycleScope) { code, name ->
+            runCatching {
+                val frag = StockDetailFragment.newInstance(code, name)
+                supportFragmentManager.beginTransaction()
+                    .replace(android.R.id.content, frag).addToBackStack("daemon_status").commit()
+            }
+        }
     }
 
     /**
