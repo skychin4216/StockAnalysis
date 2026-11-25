@@ -35,20 +35,39 @@ object UseCaseExecution {
     }
 
     /**
- * 平台策略分组：非周期、非实仓的独立选股方案（完整闭环置顶）。
-     * 后续 deepseek / 元宝 等新方案只需在 assets/usecases/ 新增 _usecase.xml，即自动出现在该分组。
+     * 平台策略分组（2026-11-26 精简版）：按用途分类，隐藏无效益的旧方案。
+     * 用户要求：基金/做T 分开；43个旧策略精简；短线只保留 WBO。
      */
+    private val HIDDEN_PLATFORM_IDS = setOf(
+        // 旧短线三态/三态衍生（WBO 已替代，实测胜率30.6%/盈亏比1.31、raw负期望）
+        "screening", "signal_selection", "green_strong", "tech_signal", "nine_turn",
+        "direction", "quant_pick", "board_pos_gate", "main_force_focus",
+        "crash_recovery", "pre_launch", "tt_gap",
+        // 四相短/中线（WBO 替代短线；中线三态仍工作但不在平台策略重复展示）
+        "phase_select", "phase_short_bullish", "phase_short_oscillation", "phase_short_bearish",
+        "phase_mid_bullish", "phase_mid_oscillation", "phase_mid_bearish",
+        // 已并入其它模块的孤儿/诊断链
+        "control_identify", "holdings_management", "stock_deep_analysis",
+        "sector_ambush_hot", "sector_ambush_cyclical", "swing_bottom",
+    )
+
+    /** 分类顺序：WBO主战场 → 基金/ETF → 做T/解套 → 四相长线 → 其它保留 */
+    private fun platformOrder(id: String): Int = when {
+        id.startsWith("wbo") -> 0
+        id.startsWith("etf") || id.startsWith("fund") || id == "national_etf_share" -> 1
+        id.startsWith("t_trade") || id.startsWith("signal_") || id == "signal_unwind" -> 2
+        id.startsWith("phase_long") -> 3
+        id == "dividend_watch" || id.startsWith("dip_buy") -> 4
+        else -> 5
+    }
+
     fun listPlatformUseCases(): List<UseCaseLoader.UseCaseInfo> =
         UseCaseLoader.listUseCases()
             .filter {
-                it.id != "common" &&
-                    !it.id.endsWith("_period") &&
-                    it.id !in PERIOD_AND_HOLDING_IDS
-                // 2026-11-01 四相链（phase_*）已放行：NodeRegistry 已注册
-                // phase_prior / phase_screen / phase_score / phase_veto（见 PhaseNodes.kt），
-                // E 相复用 generate_orders 等既有节点，两端跑同一份 5 层 XML。
+                it.id != "common" && !it.id.endsWith("_period") &&
+                    it.id !in PERIOD_AND_HOLDING_IDS && it.id !in HIDDEN_PLATFORM_IDS
             }
-            .sortedBy { if (it.id == "complete_closed_loop") 0 else 1 }
+            .sortedBy { platformOrder(it.id) }
 
     /**
  * 个股深度分析（详情页「深度分析」/ AI 对话框 个股分析统一入口）。
