@@ -204,10 +204,10 @@ def _export_market_data(ContextInfo):
                     json.dump({"ts": now, "bars": _all}, _f, ensure_ascii=False)
                 os.replace(_tmp, _kp)
                 _log("KLINE_EXPORT", batch=len(_kl), total=len(_all), cursor=ContextInfo._kline_cursor)
-        except Exception:
-            pass
-    except Exception:
-        pass
+        except Exception as _e:
+            _log("KLINE_EXPORT_FAIL", err=str(_e)[:120])
+    except Exception as _e:
+        _log("KLINE_EXPORT_OUTER_FAIL", err=str(_e)[:120])
 
 
 def init(ContextInfo):
