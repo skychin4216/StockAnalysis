@@ -67,10 +67,9 @@ def is_buy(snaps, i=None, scheme='A', require_turn=True, down_mode='off', slope=
         return False
     tr, _ = shapes(snaps, scheme)
     # B方案：分形确认点滞后2根，允许 0~2 根前
-    if scheme == 'B':
-        hit = any(t in tr for t in range(max(0, i - 2), i + 1))
-    else:
-        hit = i in tr
+    # 2026-11-26 修：分型确认日与谷拐上常不同日（分型要低价、拐头要回升），
+    # 统一放宽到近2日内出现过底分型（与回测 B 方案同口径），否则主战场永远0笔。
+    hit = any(t in tr for t in range(max(0, i - 2), i + 1))
     if not hit:
         return False
     buy_t, sell_t = build_turn_maps(snaps)
@@ -97,7 +96,7 @@ def is_sell(snaps, i=None, scheme='A', require_turn=True):
     if i < 30 or i >= len(snaps):
         return False
     _, pk = shapes(snaps, scheme)
-    hit = any(t in pk for t in range(max(0, i - 2), i + 1)) if scheme == 'B' else i in pk
+    hit = any(t in pk for t in range(max(0, i - 2), i + 1))
     if not hit:
         return False
     _, sell_t = build_turn_maps(snaps)

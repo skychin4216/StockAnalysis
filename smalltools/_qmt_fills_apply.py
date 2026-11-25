@@ -159,7 +159,7 @@ def apply(dry=False, log=None):
             # 否则 wave_sold_ratio 恒0 → ATR追踪止盈按"未卖过"处理 → 同一持仓重复卖
             try:
                 import _resonance_executor as EX
-                EX.apply_sell_filled(code, qty, price=float(r.get("price") or 0),
+                EX.apply_sell_filled(code, qty, price=px,
                                      wave_action=_take_wave_action(code))
             except Exception:  # noqa: BLE001
                 pass

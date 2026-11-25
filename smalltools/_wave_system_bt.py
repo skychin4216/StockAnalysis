@@ -110,7 +110,8 @@ def build_turn_maps(snaps):
         sd = (sum((x - m) ** 2 for x in w) / 20.0) ** 0.5
         if sd > 1e-9:
             pb[t] = (c[t] - (m - 2 * sd)) / (4 * sd) * 100.0
-    for t in range(22, n - 1):
+    # 2026-11-26 P0修：原来 range(22,n-1) 漏末根 → 生产 is_buy(末根) 永远 False
+    for t in range(22, n):
         # 谷拐上：前一低点，今日抬升，且位置在低位
         win = [x for x in pb[max(0, t - 6):t + 1] if x is not None]
         if pb[t - 1] is not None and pb[t] is not None and win:

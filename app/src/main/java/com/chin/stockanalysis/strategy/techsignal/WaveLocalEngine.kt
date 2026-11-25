@@ -117,9 +117,12 @@ object WaveLocalEngine {
         ctx: Context,
         code: String,
         bars: List<DailySnapshotEntity>,
-        i: Int = bars.size - 2
+        i: Int = bars.size - 1   // 2026-11-26 P1修：与 PC _wave_direction.state() 末根口径一致
     ): Verdict {
-        val six = WaveSixDimScore.evaluate(bars, i)
+        // 2026-11-26 P1修：六维/wave状态用末根(n-1)与PC同口径；
+        // D型转折需次日确认单独用 n-2，不再复用到其他指标。
+        val lastIdx = maxOf(0, bars.size - 1)
+        val six = WaveSixDimScore.evaluate(bars, lastIdx)
         val disc = discOf(bars)
         val ms = kotlinx.coroutines.runBlocking { marketState(ctx, code) }
         val dev = ms.dev
@@ -153,9 +156,9 @@ object WaveLocalEngine {
         val gReason = if (dev == null) "折价${"%.1f".format(disc)}%（${ms.indexName}无数据）"
                       else "折价${"%.1f".format(disc)}% + ${ms.indexName}${"%.1f".format(dev)}%"
 
-        val turningD = isTurningD(bars, i)
+        val turningD = isTurningD(bars, maxOf(0, bars.size - 2))   // D型用 n-2（需次日确认）
         // 2026-11-25 双向 wave：向下低吸需折价分级 S/A/B；向上回补只需 A/B/C（回补不要求深折价）
-        val ws = WaveDirection.state(bars, i)
+        val ws = WaveDirection.state(bars, lastIdx)
         val waveBuy = (ws.action == "LOW_BUY" && g in setOf("S", "A", "B")) ||
                       (ws.action == "T_BUY_BACK" && g in setOf("A", "B", "C"))
         val baseScore = six.score + mapOf("S" to 8, "A" to 5, "B" to 2, "C" to 0)[g]!! +

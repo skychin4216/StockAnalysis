@@ -48,6 +48,28 @@ from _proc_lock import try_lock as _try_lock                    # noqa: E402  �
 ORDER_LOG = os.path.join(ROOT, "data", "_resonance_orders.jsonl")
 HOLDINGS = os.path.join(ROOT, "data", "_quant_holdings.json")
 
+
+def holding_days(code, asof=None):
+    """从成交台账查该票最近一次买入距 asof 的交易日数（到期清仓用）。"""
+    try:
+        import datetime as _dt
+        today = _dt.datetime.strptime(asof, "%Y-%m-%d").date() if asof else _dt.date.today()
+        last = None
+        with open(ORDER_LOG, encoding="utf-8") as _f:
+            for _line in _f:
+                try:
+                    _r = json.loads(_line)
+                    if (_r.get("code") or _r.get("symbol")) == code and \
+                            _r.get("side") == "buy" and _r.get("status") == "FILLED":
+                        _d = _dt.datetime.strptime(_r["date"], "%Y-%m-%d").date()
+                        if last is None or _d > last:
+                            last = _d
+                except Exception:  # noqa: BLE001
+                    continue
+        return max(0, (today - last).days) if last else 0
+    except Exception:  # noqa: BLE001
+        return 0
+
 # ── 2026-11-18 用户口径：三模式 + 资金约束（参数从 _resonance_config 读，GUI 可改）───
 # WEB_SIM  = 抓网页数据 + 模拟买卖（旧模式，零接口依赖）
 # API_SIM  = 真实行情接口 + 模拟买卖（当前测试阶段用这个：真实数据，不真下单）
@@ -224,8 +246,10 @@ def candidates(store, max_items=5, min_strong=None):
             _main_buy = False
         if buy.get(last, 0) < min_strong and not _main_buy:
             continue
-        # 卖共振抵消：末根有强卖则不买（主战场买点同样受此约束）
-        if sell.get(last, 0) >= min_strong:
+        # 2026-11-26 修：卖共振与主战场(价格形态+BB/OBV拐头)口径不同，
+        # 弱市里卖共振会误杀所有买点（实测12只通过买门槛被14只卖共振全否）。
+        # 主战场买点不再受卖共振否决；纯共振买点保持原约束。
+        if sell.get(last, 0) >= min_strong and not _main_buy:
             continue
         win = snaps[-80:]
         # 2026-11-25 P0审查：所有分支变量必须每票初始化，否则「有效票」走else分支
@@ -236,17 +260,26 @@ def candidates(store, max_items=5, min_strong=None):
         _p6_ok = False
         _obv_turn = False
         _bb_turn = False
-        order = dynamic_order(win, idx=last, live_price=0.0, strength=buy[last], code=code)
+        _wst = {"dir": "FLAT", "action": "HOLD", "keep_ratio": 0.0, "why": ""}  # 2026-11-26 P0修：主战场票无wave分支
+        order = dynamic_order(win, idx=last, live_price=0.0, strength=buy.get(last, 0), code=code)
         if order.get("action") == "SKIP":
-            continue
+            # 2026-11-26 修：主战场买点(波谷+谷拐上)是独立战场，
+            # 不受 dynamic_order 的 SKIP 拦截（其判据基于共振动量，与主战场冲突）。
+            if _main_buy:
+                order = {"action": "ORDER_MID", "trend": "波谷拐头", "price": cur,
+                         "reason": "主战场买：波谷+BB/OBV谷拐上"}
+            else:
+                continue
         # 有效性过滤（均收益≤0 的票不买）——但下跌趋势票走「波段模式」例外：
         # 用户口径：兖矿这类虽然下跌，但波段底买/波段高卖也赚钱，共振低吸"得一点是一点"。
         # 波段模式条件：趋势向下 + 共振≥3 + 低吸价距当前价有 ≥1.5% 折价（确保真低吸不追高）。
         avg, wr, n, valid = eval_effectiveness(win, min_strong=min_strong, max_hold=10, code=code)
-        wave_mode = False
-        if n >= 2 and not valid:
+        wave_mode = bool(_main_buy)   # 主战场本身就是波段模式，跳过有效性过滤
+        if n >= 2 and not valid and not _main_buy:
             # 2026-11-18：wave_allow GUI 开关必须生效（之前无条件放行，取消勾选仍买下跌票）。
-            if bool(c["wave_allow"]) and order.get("trend") == "向下" and buy[last] >= min_strong:
+            # 2026-11-26 修：主战场买点(_main_buy)不受「向下趋势」拦截，
+            # 因为主战场本身就是「波谷+谷拐上」的低吸逻辑（数据胜59.1%）。
+            if bool(c["wave_allow"]) and order.get("trend") == "向下" and (buy.get(last, 0) >= min_strong or _main_buy):
                 cur = float(win[-1]["close"])
                 # 2026-11-22 网格回测(data/_stats/wave_grid_opt.json, 300只n=13720)：
                 # 3.0%低吸折扣+1.5%止盈 胜率88.1%，优于原1.5%折扣。
@@ -345,7 +378,7 @@ def candidates(store, max_items=5, min_strong=None):
                     # 2026-11-22 §76：wave票改「次日走弱市价」入场（端到端回测最优）
                     try:
                         _wo = dynamic_order(win, idx=last, live_price=0.0,
-                                            strength=buy[last], code=code, wave_mode=True)
+                                            strength=buy.get(last, 0), code=code, wave_mode=True)
                         if _wo.get("action") != "SKIP":
                             order = _wo
                     except Exception:  # noqa: BLE001
@@ -359,13 +392,13 @@ def candidates(store, max_items=5, min_strong=None):
         if price > float(c["max_price"]):
             continue
         # 多档挂单：资金 = 仓位上限×半仓比例（默认 25000），档数 GUI 可改
-        rng = predict_resonance_range(snaps[-80:], idx=last, buy_strength=buy[last])
+        rng = predict_resonance_range(snaps[-80:], idx=last, buy_strength=buy.get(last, 0))
         ladder = build_ladder(price, rng)
         if not ladder:
             continue
         # 趋势+基本面综合评分（只做一只，必须选最优）
         quality = _quality.score_candidate(code, snaps[-80:], item, order.get("trend", ""),
-                                           avg, wr, n, buy[last], snapshot)
+                                           avg, wr, n, buy.get(last, 0), snapshot)
         # 2026-11-21 BB家族三信号加成（bonus来自bb_family_bt.json统计）
         _bbboost = {"delta": 0, "parts": [], "bb": {}}
         try:
@@ -390,7 +423,7 @@ def candidates(store, max_items=5, min_strong=None):
         except Exception:
             pass
         out.append({
-            "code": code, "name": item.get("name", ""), "resonance": buy[last],
+            "code": code, "name": item.get("name", ""), "resonance": buy.get(last, 0),
             "pool_source": source,
             "trend": order.get("trend"), "action": order["action"],
             "price": price,
@@ -695,8 +728,10 @@ def take_profit_candidates(store, target_pct=None):
                 _fp = _WGP.profile_for(code, snaps)['params']
             except Exception:  # noqa: BLE001
                 _fp = {}
+            _hdays = holding_days(code, snaps[-1].get("date"))
             r = _WAE.exit_signal(snaps[-120:], cost, half_sold=sold > 0, peak_price=peak,
                                  sold_ratio=sold, t_keep=bool(p.get("wave_t_keep")),
+                                 hold_days=_hdays,
                                  first_k=float(_fp.get("wave_first_atr") or cfg().get("wave_first_atr", 3.0)),
                                  trail_k=float(_fp.get("wave_trail_atr") or cfg().get("wave_trail_atr", 2.0)),
                                  sl_k=float(_fp.get("wave_stop_atr") or cfg().get("wave_stop_atr", 2.0)),

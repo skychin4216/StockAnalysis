@@ -58,13 +58,17 @@ class PushDetailActivity : AppCompatActivity() {
             textSize = 10f; setTextColor(Color.parseColor("#999999")); setPadding(0, dp(6), 0, 0)
         })
 
-        // 2026-11-07：通知正文先按「远程 → 下载」口径尝试图/表化；文字正文上方已完整保留。
-        runCatching {
-            root.addView(
-                DownloadResultView.buildInline(
-                    this, body, "通知正文（图表 / 表格）", includeText = false
+        // 2026-11-26：大盘异动等纯文本通知不做表格化（表格会变成宽表需左右滑），
+        // 正文 TextView 已左对齐完整展示；只有结构化推送(含表格分隔)才图表化。
+        val isPlainTextNotice = title.contains("大盘突然") || title.contains("提醒")
+        if (!isPlainTextNotice) {
+            runCatching {
+                root.addView(
+                    DownloadResultView.buildInline(
+                        this, body, "通知正文（图表 / 表格）", includeText = false
+                    )
                 )
-            )
+            }
         }
 
         // 2026-11-06：PC 推送的结构化表格/图表（远程 → 📥 下载 → 推送表 后落盘）
@@ -90,21 +94,16 @@ class PushDetailActivity : AppCompatActivity() {
             }
         }
 
-        // 外层横滚 + 内层竖滚：宽表/长单行不再被压缩，默认宽度仍贴满屏宽。
-        root.minimumWidth = resources.displayMetrics.widthPixels - dp(28)
+        // 2026-11-26 用户要求：正文/股票列表左对齐，不套整页横滚。
+        // 只有内层表格(DownloadResultView.buildInline)自带横滚，正文永远贴左对齐。
+        root.minimumWidth = 0
         val vScroll = ScrollView(this).apply {
             isFillViewport = false
             addView(root, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT))
         }
-        val hScroll = HorizontalScrollView(this).apply {
-            isFillViewport = false
-            addView(vScroll, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT))
-        }
-        setContentView(hScroll)
+        setContentView(vScroll)
     }
 
     private fun copyText(label: String, text: String) {

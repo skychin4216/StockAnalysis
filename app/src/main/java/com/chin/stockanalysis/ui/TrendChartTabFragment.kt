@@ -132,7 +132,8 @@ class TrendChartTabFragment : Fragment() {
     /** 计算 BB(%B 20,2) 与 OBV(相对MA10 + 方向) + 六维拐头判定（2026-11-24） */
     private fun calcBbObv(asc: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>):
         TurnInfo {
-        if (asc.size < 20) return TurnInfo(null, null, null, 0, 0)
+        // 2026-11-26 P1修：pctAt(n-3) 需 idx>=19 → n>=22，原来 n=20/21 越界崩溃
+        if (asc.size < 22) return TurnInfo(null, null, null, 0, 0)
         // BB %B（近3日序列，用于拐头）
         fun pctAt(idx: Int): Double {
             val w = asc.subList(idx - 19, idx + 1).map { it.close }
