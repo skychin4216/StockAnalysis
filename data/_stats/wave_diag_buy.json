@@ -1,0 +1,38 @@
+{
+  "B2_up6d": {
+    "n": 74,
+    "premium_vs_trough_avg": 2.77,
+    "premium_median": 2.74,
+    "premium_gt3pct": 47.3,
+    "premium_gt5pct": 29.7,
+    "days_from_trough_avg": 7.2,
+    "pnl_avg": 1.79
+  },
+  "B4_down": {
+    "n": 3892,
+    "premium_vs_trough_avg": 2.61,
+    "premium_median": 3.05,
+    "premium_gt3pct": 50.6,
+    "premium_gt5pct": 28.2,
+    "days_from_trough_avg": 5.0,
+    "pnl_avg": 3.06
+  },
+  "B10_up6d_only": {
+    "n": 2300,
+    "premium_vs_trough_avg": 5.73,
+    "premium_median": 5.25,
+    "premium_gt3pct": 73.2,
+    "premium_gt5pct": 52.5,
+    "days_from_trough_avg": 6.1,
+    "pnl_avg": -0.59
+  },
+  "B12_down_peak_res": {
+    "n": 2617,
+    "premium_vs_trough_avg": 4.0,
+    "premium_median": 3.93,
+    "premium_gt3pct": 61.6,
+    "premium_gt5pct": 36.3,
+    "days_from_trough_avg": 4.5,
+    "pnl_avg": 3.14
+  }
+}
