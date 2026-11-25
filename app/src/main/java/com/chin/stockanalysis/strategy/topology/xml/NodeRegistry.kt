@@ -923,6 +923,11 @@ object NodeRegistry {
         register("swing_bottom_load") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SwingBottomLoadNode() }
         register("swing_bottom_compute") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SwingBottomComputeNode() }
         register("swing_bottom_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SwingBottomOutputNode() }
+
+        // ══════════ WBO 短线主战场（wbo_short_pipeline.xml，2026-11-26；exe/apk 共用）═══════════
+        register("wbo_load") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.WboLoadNode() }
+        register("wbo_scan") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.WboScanNode() }
+        register("wbo_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.WboOutputNode() }
     // 高股息周期股埋伏（2026-10-27）：读 PC 同步的 data/_dividend_watch.json 缓存展示
     register("dividend_scan") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.DividendScanNode() }
     register("dividend_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.DividendOutputNode() }

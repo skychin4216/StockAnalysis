@@ -93,7 +93,7 @@ PC exe「雷达 → 共振交易」点下单
 
 ### 步骤 3：在 QMT 里新建内置策略
 1. QMT 客户端 → **模型研究 → Python 模型 → 新建策略**。
-2. 打开本项目文件 `AutoQuant/qmt_inner/stockanalysis_resonance_qmt.py`（UTF-8 编码），**全部复制**粘贴进去。
+2. 打开本项目文件 `core/qmt/WBO.py`（GBK 编码，QMT 编辑器默认 GBK），**全部复制**粘贴进去。
 3. 找到文件顶部常量区，把 `ACCOUNT_ID = ''` 改成你的资金账号（与 exe 里填的保持一致）：
    ```python
    ACCOUNT_ID = '你的资金账号'       # 例：'12345678'
@@ -178,7 +178,7 @@ PC exe「雷达 → 共振交易」点下单
 | `data/_qmt_inner_config.json` | UI 保存的非敏感配置 |
 | `data/_qmt_bridge/orders.json` | PC → QMT 的挂单指令 |
 | `data/_qmt_bridge/fills.json` | QMT → PC 的成交/状态回写 |
-| `AutoQuant/qmt_inner/stockanalysis_resonance_qmt.py` | 要粘贴进 QMT 的内置策略（UTF-8） |
+| `core/qmt/WBO.py` | 要粘贴进 QMT 的内置策略（UTF-8） |
 | `AutoQuant/autoquant/gui/resonance_trade_tab.py` | exe「共振交易」页（含 QMT 设置区） |
 | `docs/refer_docs/QMT内置Python接口使用指南.md` | 迅投官方接口参考 |
 
@@ -267,7 +267,7 @@ PC 侧 `smalltools/_qmt_snapshot.py` 读取，`core/data_source.qmt_index_state(
 ### 8.1 QMT 有两套完全不同的 Python 接口（务必分清）
 | 体系 | 运行位置 | 入口 | 能否取实时行情 | 本项目用途 |
 |---|---|---|---|---|
-| **内置策略** | QMT 客户端进程内 | `init(ContextInfo)` + `handlebar(ContextInfo)` | ✅ 能（`ContextInfo.get_full_tick` / `get_market_data_ex`） | 当前桥接 `stockanalysis_resonance_qmt.py` 走这条 |
+| **内置策略** | QMT 客户端进程内 | `init(ContextInfo)` + `handlebar(ContextInfo)` | ✅ 能（`ContextInfo.get_full_tick` / `get_market_data_ex`） | 当前桥接 `WBO.py` 走这条 |
 | **外部 xtquant** | 独立 Python 进程 | `from xtquant import xtdata/trader` | ⚠️ 需额外开启服务 | 想让 exe/回测直连走这条 |
 
 ### 8.2 实测：当前外部 xtquant 连不上
@@ -351,7 +351,7 @@ python -c "from xtquant import xtdata; xtdata.get_market_data_ex(...)"
 ## §10 QMT 执行器关键操作日志 + 撤单支持（2026-11-20）
 
 ### 10.1 日志（重新粘贴策略后，QMT 日志窗口可见）
-策略 `stockanalysis_resonance_qmt.py` 所有关键操作统一走 `_log(action, **kw)`：
+策略 `WBO.py` 所有关键操作统一走 `_log(action, **kw)`：
 - `INIT` 初始化 / `POLL_ORDERS` 每轮轮询读到订单数 / `SUBMIT` 报单参数 / `SUBMIT_RESULT` 报单返回 /
 - `ORDER_STATUS` 委托状态回调(含 remark/order_id/status) / `DEAL` 成交回调 /
 - `CANCEL_REQ` 撤单请求 / `CANCEL_RESULT` 撤单返回 / `market_snapshot OK` 实时数据导出。
@@ -366,7 +366,7 @@ python -c "from xtquant import xtdata; xtdata.get_market_data_ex(...)"
 2026-11-20 19:55 PC 侧全流程验证通过（QMT 策略当时已停，fills 为空；需策略运行才看到 SENT/CANCELLED）。
 
 ### 10.4 重要概念澄清
-`stockanalysis_resonance_qmt.py` **不是选股策略**，是 QMT 内的**下单执行器**：只读 orders.json 报单。
+`WBO.py` **不是选股策略**，是 QMT 内的**下单执行器**：只读 orders.json 报单。
 选股在 PC 侧完成（共振 `_resonance_executor` 或四周期 `_quad_refresh`），选好后写 orders.json。
 "用四周期选股"= PC 跑 `_quad_refresh` 产出候选 → 写 orders.json → QMT 执行器报单，执行器本身不改。
 

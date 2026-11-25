@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  WBO 短线主战场 DAG（2026-11-26 用户定稿）
+  WBO = Wave + BB + OBV 波谷共振（浪底三合）
+  买 = 波谷形态 + BB/OBV 谷拐上；卖 = 波峰形态 + BB/OBV 峰拐下清仓。
+  替换原 short_term_{bullish,oscillation,bearish}_pipeline.xml 三态链。
+  算法单一事实源：smalltools/_wbo_short.py（PC）/ WboShort.kt（APK 镜像）。
+-->
+<DagPipeline id="wbo_short_dag" name="WBO短线主战场" description="波谷形态+BB/OBV谷拐上买，波峰形态+BB/OBV峰拐下卖；六维做精选标记不做硬门槛">
+  <NodeList>
+    <Node id="wbo_load" name="股池+K线载入" module="wbo_load">
+      <config>
+        <param name="lookbackDays" value="3" />
+        <param name="mainBoardOnly" value="true" />
+        <param name="maxItems" value="5" />
+      </config>
+    </Node>
+    <Node id="wbo_scan" name="WBO波谷共振判定" module="wbo_scan">
+      <config>
+        <param name="buyRule" value="trough_and_turn_up" />
+        <param name="sellRule" value="peak_and_turn_down" />
+        <param name="downMode" value="dyn70" />
+        <param name="slopeRequired" value="false" />
+      </config>
+    </Node>
+    <Node id="wbo_output" name="候选输出" module="wbo_output" />
+  </NodeList>
+  <Links>
+    <Link><SourceNodeId>wbo_load</SourceNodeId><TargetNodeId>wbo_scan</TargetNodeId></Link>
+    <Link><SourceNodeId>wbo_scan</SourceNodeId><TargetNodeId>wbo_output</TargetNodeId></Link>
+  </Links>
+</DagPipeline>

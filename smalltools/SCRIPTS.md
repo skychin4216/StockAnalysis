@@ -1199,7 +1199,7 @@ QMT 实盘持仓（`qmt_live` 账户，银泰证券）独立事实源 + 边界�
 - 本模块读 DEAL 回报（已挂 `_holdings_flow_daemon.run_once()` 每轮自动跑）：买加权成本/卖减仓，
   更新 `data/_qmt_live_positions.json` → merge 进 PC 视图 → 推 APK；按订单 id 去重(`_qmt_fills_applied.json`)。
 - CLI：`--dry`(只看不写) / `--selftest`(mock 买卖+去重，已隔离不污染生产COS)。
-- ⚠ 部署：QMT 内置策略脚本须用最新版 `AutoQuant/qmt_inner/stockanalysis_resonance_qmt.py`（带 side 编码）。
+- ⚠ 部署：QMT 内置策略脚本须用最新版 `core/qmt/WBO.py`（带 side 编码）。
 
 ## _watchlist_sync.py（2026-11-19 新增）
 

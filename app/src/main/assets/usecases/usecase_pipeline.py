@@ -9449,6 +9449,27 @@ def _register_swing_bottom():
 
 SB_REGISTERED = _register_swing_bottom()
 
+
+def _register_wbo():
+    """WBO 短线主战场（2026-11-26）：替换三态短线的三节点 DAG。"""
+    try:
+        from _wbo_short import _n_wbo_load, _n_wbo_scan, _n_wbo_output
+        @register("wbo_load")
+        def _w_load(ctx, node, inputs):
+            return _n_wbo_load(ctx, node, inputs)
+        @register("wbo_scan")
+        def _w_scan(ctx, node, inputs):
+            return _n_wbo_scan(ctx, node, inputs)
+        @register("wbo_output")
+        def _w_output(ctx, node, inputs):
+            return _n_wbo_output(ctx, node, inputs)
+        return True
+    except Exception as _e:  # noqa: BLE001
+        return False
+
+
+WBO_REGISTERED = _register_wbo()
+
 def _register_pre_launch():
     try:
         from _pre_launch_scanner import _n_pl_load, _n_pl_compute, _n_pl_output

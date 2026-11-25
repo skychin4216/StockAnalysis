@@ -83,6 +83,40 @@ def sell_check(store, code, asof=None):
     return False, ''
 
 
+# ── DAG 节点（XML 注册用，2026-11-26）─────────────────────────────
+def _n_wbo_load(ctx, node, inputs):
+    """加载股池四页 + K线（store 从 ctx 或全局取）。"""
+    store = getattr(ctx, 'store', None) or getattr(ctx, 'cache', None)
+    if not store:
+        try:
+            from _kline_store import load_store
+            store = load_store()
+        except Exception:
+            store = {}
+    cfg = getattr(node, 'config', {}) or {}
+    return {'store': store, 'lookback': int(cfg.get('lookbackDays') or 3),
+            'main_board': str(cfg.get('mainBoardOnly', 'true')).lower() != 'false'}
+
+
+def _n_wbo_scan(ctx, node, inputs):
+    src = inputs.get('wbo_load') if isinstance(inputs, dict) else None
+    if not src:
+        src = {'store': {}, 'lookback': 3, 'main_board': True}
+    cfg = getattr(node, 'config', {}) or {}
+    rows = scan_short(src.get('store') or {}, lookback_days=int(cfg.get('lookbackDays') or src.get('lookback') or 3),
+                      max_items=int(cfg.get('maxItems') or 5), main_board=src.get('main_board', True))
+    return {'picks': rows, 'count': len(rows)}
+
+
+def _n_wbo_output(ctx, node, inputs):
+    src = inputs.get('wbo_scan') if isinstance(inputs, dict) else None
+    picks = (src or {}).get('picks') or []
+    # 转成 usecase_pipeline 通用 orders 结构（secid/score/reason）
+    orders = [{'secid': p['code'], 'score': p['score'],
+               'reason': p['reason'], 'extra': p.get('extra') or {}} for p in picks]
+    return {'orders': orders, 'rows': [(p['code'], p['name'], p['score']) for p in picks]}
+
+
 if __name__ == '__main__':
     from _kline_store import load_store
     st = load_store()
