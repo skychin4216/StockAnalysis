@@ -51,7 +51,10 @@ object PcCandidateBridge {
         val waveAction: String = "",    // LOW_BUY / HIGH_SELL_KEEP / T_SELL / T_BUY_BACK / HOLD
         val waveWhy: String = "",       // 中文理由
         val waveKeepRatio: Double = 0.0,// 高抛留仓比例
-        val buyType: String = ""        // S级·OBV谷拐上 等特殊标志
+        val buyType: String = "",       // S级·OBV谷拐上 等特殊标志
+        val mainFlag: String = "",      // 2026-11-25 主战场 ⚡C/📈B/▲A
+        val mainScheme: String = "",
+        val mainColor: String = ""
     )
 
     data class WaveAlerts(
@@ -78,7 +81,10 @@ object PcCandidateBridge {
         waveAction = o.optString("wave_action"),
         waveWhy = o.optString("wave_why"),
         waveKeepRatio = o.optDouble("wave_keep_ratio", 0.0),
-        buyType = o.optString("buy_type")
+        buyType = o.optString("buy_type"),
+        mainFlag = o.optString("main_flag"),
+        mainScheme = o.optString("main_scheme"),
+        mainColor = o.optString("main_color")
     )
 
     /** 读取 PC 推送的 wave 分级提醒；文件缺失/无该字段返回 null。 */

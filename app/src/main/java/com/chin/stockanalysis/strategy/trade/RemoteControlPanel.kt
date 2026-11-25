@@ -2353,6 +2353,10 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 waveTxt = "$dirEmoji ${alert.waveWhy}" +
                     (if (alert.buyType.isNotBlank()) " · ${alert.buyType}" else "")
             }
+            // 2026-11-25 主战场特殊标记：方案C陡拐 / B分形突破 / A缠论谷拐
+            if (alert.mainFlag.isNotBlank()) {
+                waveTxt = "${alert.mainFlag}  $waveTxt"
+            }
         } else {
             // 本机兜底：不阻塞查库，显示提示（完整六维判定见埋伏面板「本地」列/详情页）
             gradeTxt = "○ 六维/Wave：本机判定见埋伏面板·详情页"

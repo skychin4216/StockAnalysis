@@ -211,9 +211,20 @@ def candidates(store, max_items=5, min_strong=None):
             for i in bs: buy[i] = buy.get(i, 0) + 1
             for i in ss: sell[i] = sell.get(i, 0) + 1
         last = len(snaps[-80:]) - 1
-        if buy.get(last, 0) < min_strong:
+        # 2026-11-25 用户定稿：主战场 = 波谷+谷拐上买 / 波峰+峰拐下卖
+        # 共振不再是唯一硬门槛，而是「或」关系 + 加分项（data/_stats/wave_peak_trough_core.json）
+        _main_buy = False
+        _main_mark = {}
+        try:
+            import _wave_main_battle as _MB
+            _main_buy = _MB.is_buy(snaps)
+            if _main_buy:
+                _main_mark = _MB.mark(snaps)
+        except Exception:  # noqa: BLE001
+            _main_buy = False
+        if buy.get(last, 0) < min_strong and not _main_buy:
             continue
-        # 卖共振抵消：末根有强卖则不买
+        # 卖共振抵消：末根有强卖则不买（主战场买点同样受此约束）
         if sell.get(last, 0) >= min_strong:
             continue
         win = snaps[-80:]
@@ -390,6 +401,10 @@ def candidates(store, max_items=5, min_strong=None):
             "wave_action": _wst.get("action"),
             "wave_keep_ratio": float(_wst.get("keep_ratio") or 0),
             "wave_why": _wst.get("why"),
+            # 2026-11-25 主战场标记（APK 精选卡片显示 ⚡C/📈B/▲A）
+            "main_flag": _main_mark.get("flag"),
+            "main_scheme": _main_mark.get("scheme"),
+            "main_color": _main_mark.get("color"),
             "buy_type": ("S级·OBV谷拐上(胜75%)" if _obv_turn else
                          ("S级·向上Wave回补" if _wst.get("action") == "T_BUY_BACK" else
                           ("D型转折" if _d_ok else
@@ -729,32 +744,29 @@ def sell_candidates(store):
         for name, (_, ss) in sig.items():
             for i in ss: sell[i] = sell.get(i, 0) + 1
         last = len(snaps) - 1
-        # 2026-11-25 用户口径：双向 wave 也能触发卖出
-        #  - 向上 wave + BB/OBV 峰拐下 → 高抛但留 3 成做 T
-        #  - 向下 wave + BB/OBV 峰拐下 → 不会做 T 时先卖一半
-        _wst = {}
+        # 2026-11-25 用户定稿：卖点 = 波峰形态 + BB/OBV峰拐下 → 清仓（不留 T）
+        # 数据依据 wave_peak_trough_core.json：加峰拐卖胜率 51.2%→59.1%
+        _main_sell = False
+        _main_mark = {}
         try:
-            import _wave_direction as _WD
-            _wst = _WD.state(snaps)
+            import _wave_main_battle as _MB
+            _main_sell = _MB.is_sell(snaps)
+            if _main_sell:
+                _main_mark = _MB.mark(snaps)
         except Exception:  # noqa: BLE001
-            pass
-        _wact = _wst.get("action")
-        if _wact in ("HIGH_SELL_KEEP", "T_SELL"):
+            _main_sell = False
+        if _main_sell:
             _held = int(p.get("qty") or 0)
-            _kr = float(_wst.get("keep_ratio") or (0.0 if _wact == "T_SELL" else 0.3))
-            _ratio = round(1.0 - _kr, 4) if _wact == "HIGH_SELL_KEEP" else 0.5
-            _rqty = (int(_held * _ratio / 100) * 100 if _held * _ratio >= 100 else _held) if _held > 0 else 0
-            if _rqty > 0 and _held > 0:
-                _ratio = round(_rqty * 1.0 / _held, 4)
-                out.append({
-                    "code": code, "name": p.get("name", ""),
-                    "sell_signal": sell.get(last, 0), "date": snaps[last]["date"],
-                    "price": float(snaps[last]["close"]), "qty": _rqty,
-                    "held_qty": _held, "sell_ratio": round(_ratio, 2),
-                    "wave_action": _wact, "wave_dir": _wst.get("dir"),
-                    "reason": _wst.get("why", ""),
-                })
-                continue
+            out.append({
+                "code": code, "name": p.get("name", ""),
+                "sell_signal": sell.get(last, 0), "date": snaps[last]["date"],
+                "price": float(snaps[last]["close"]), "qty": _held,
+                "held_qty": _held, "sell_ratio": 1.0,
+                "wave_action": "MAIN_PEAK_SELL",
+                "main_flag": _main_mark.get("flag"),
+                "reason": "主战场卖：波峰+BB/OBV峰拐下→清仓",
+            })
+            continue
         if sell.get(last, 0) >= 3:
             _px = float(snaps[last]["close"])
             _held = int(p.get("qty") or 0)

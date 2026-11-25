@@ -52,6 +52,10 @@ def export(store=None):
                 'wave_why': c.get('wave_why'),
                 'wave_keep_ratio': c.get('wave_keep_ratio', 0),
                 'buy_type': c.get('buy_type', ''),
+                # 2026-11-25 主战场标记：⚡C·ZigZag陡拐 / 📈B·分形突破 / ▲A·缠论谷拐
+                'main_flag': c.get('main_flag', ''),
+                'main_scheme': c.get('main_scheme', ''),
+                'main_color': c.get('main_color', ''),
             }
             (alerts if g in ('S', 'A') else watch).append(item)
         # 科创50状态
