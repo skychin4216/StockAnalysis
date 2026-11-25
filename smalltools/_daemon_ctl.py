@@ -67,9 +67,11 @@ DAEMONS = [
     {"name": "scan", "script": "_market_scan.py", "args": ["--daemon"],
      "desc": "盘中情报扫描（快讯/研报/亚太）"},
     # 2026-11-07 与 APK AutoPickRhythm.DEFAULT_INTERVAL_MS=10min 及 daemon 时刻表对齐：
+    # 2026-11-26：间隔可由环境变量 PUBLISH_INTERVAL 覆盖（默认600=10分钟，与APK对齐；
+    #   设60=1分钟，用于 QMT 实时数据接入后的高频扫描）。
     {"name": "publish", "script": "_publish_candidates.py",
-     "args": ["--daemon", "--interval", "600"],
-     "desc": "盘段推送（选股/情报/复盘，每10分钟一轮，与 APK 一致）"},
+     "args": ["--daemon", "--interval", os.environ.get("PUBLISH_INTERVAL", "600")],
+     "desc": "盘段推送（选股/情报/复盘，默认10分钟，PUBLISH_INTERVAL可改1分钟）"},
     {"name": "holdings_flow", "script": "_holdings_flow_daemon.py", "args": ["--daemon"],
      "desc": "持仓+板块资金流监控"},
     {"name": "responder", "script": "_msg_responder.py", "args": ["--daemon"],

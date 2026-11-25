@@ -1,16 +1,16 @@
-# coding:utf-8
-"""QMT å†…ç½® Python ç­–ç•¥ï¼šå…±æŒ¯äº¤æ˜“æ–‡ä»¶æ¡¥æ¥æ‰§è¡Œå™¨ï¼ˆ2026-11-18ï¼‰ã€‚
+# coding:gbk
+"""QMT ÄÚÖÃ Python ²ßÂÔ£º¹²Õñ½»Ò×ÎÄ¼şÇÅ½ÓÖ´ĞĞÆ÷£¨2026-11-18£©¡£
 
-éƒ¨ç½²æ–¹æ³•ï¼š
-  1. QMT å®¢æˆ·ç«¯ â†’ æ¨¡å‹ç ”ç©¶ â†’ Python æ¨¡å‹ â†’ æ–°å»ºç­–ç•¥ â†’ ç²˜è´´æœ¬æ–‡ä»¶ï¼›
-  2. åœ¨ init() é‡ŒæŠŠ ACCOUNT_ID æ”¹æˆä½ çš„èµ„é‡‘è´¦å·ï¼ˆæˆ–ä»ç•Œé¢å‚æ•°è¯»ï¼‰ï¼›
-  3. å¯åŠ¨ç­–ç•¥ï¼ˆæ¨¡æ‹Ÿ/å®ç›˜å‡å¯ï¼‰ã€‚PC exeã€Œå…±æŒ¯äº¤æ˜“ã€é¡µä¸‹å•æ—¶å†™ data/_qmt_bridge/orders.jsonï¼Œ
-     æœ¬ç­–ç•¥ run_time æ¯ CHECK_INTERVAL_SEC ç§’è¯»ä¸€æ¬¡ â†’ passorder â†’ æˆäº¤å›è°ƒå†™å› fills.jsonã€‚
+²¿Êğ·½·¨£º
+  1. QMT ¿Í»§¶Ë -> Ä£ĞÍÑĞ¾¿ -> Python Ä£ĞÍ -> ĞÂ½¨²ßÂÔ -> Õ³Ìù±¾ÎÄ¼ş£»
+  2. ÔÚ init() Àï°Ñ ACCOUNT_ID ¸Ä³ÉÄãµÄ×Ê½ğÕËºÅ£¨»ò´Ó½çÃæ²ÎÊı¶Á£©£»
+  3. Æô¶¯²ßÂÔ£¨Ä£Äâ/ÊµÅÌ¾ù¿É£©¡£PC exe[¹²Õñ½»Ò×]Ò³ÏÂµ¥Ê±Ğ´ data/_qmt_bridge/orders.json£¬
+     ±¾²ßÂÔ run_time Ã¿ CHECK_INTERVAL_SEC Ãë¶ÁÒ»´Î -> passorder -> ³É½»»Øµ÷Ğ´»Ø fills.json¡£
 
-å®‰å…¨ï¼š
-  - æœ¬è„šæœ¬åªè¯» orders.jsonï¼Œä¸æ”¹ PC é…ç½®ï¼›è´¦å·åªä» UI/å¸¸é‡æ¥ï¼Œå¯†ç ä¸è½ç›˜ï¼ˆQMT å®¢æˆ·ç«¯ç™»å½•æ€ï¼‰ã€‚
-  - prType=11ï¼ˆæŒ‡å®šä»·ï¼‰ã€quickTrade=2ï¼ˆå®šæ—¶å™¨å›è°ƒå¿…é¡»ä¼  2ï¼Œä¼  0/1 ä¼šè¢«ä¸¢å¼ƒï¼‰ã€‚
-  - ä¸»æ¿é™åˆ¶ç”± PC ä¾§è´Ÿè´£ï¼ˆmain_board_onlyï¼‰ï¼Œæœ¬è„šæœ¬å†å…œåº•æ ¡éªŒä¸€æ¬¡ã€‚
+°²È«£º
+  - ±¾½Å±¾Ö»¶Á orders.json£¬²»¸Ä PC ÅäÖÃ£»ÕËºÅÖ»´Ó UI/³£Á¿À´£¬ÃÜÂë²»ÂäÅÌ£¨QMT ¿Í»§¶ËµÇÂ¼Ì¬£©¡£
+  - prType=11£¨Ö¸¶¨¼Û£©¡¢quickTrade=2£¨¶¨Ê±Æ÷»Øµ÷±ØĞë´« 2£¬´« 0/1 »á±»¶ªÆú£©¡£
+  - Ö÷°åÏŞÖÆÓÉ PC ²à¸ºÔğ£¨main_board_only£©£¬±¾½Å±¾ÔÙ¶µµ×Ğ£ÑéÒ»´Î¡£
 """
 import json
 import os
@@ -18,31 +18,31 @@ import time
 import hashlib
 import hmac
 
-# â”€â”€ ç”¨æˆ·åœ¨ UI å¡«å¥½åä¼šåŒæ­¥åˆ°è¿™äº›å¸¸é‡ï¼›ä¹Ÿå¯åœ¨ QMT æ¨¡å‹å‚æ•°ç•Œé¢ç›´æ¥æ”¹ â”€â”€
-ACCOUNT_ID = '910900002205'           # é“¶æ³°è¯åˆ¸èµ„é‡‘è´¦å·ï¼ˆ2026-11-19 å·²å¡«ï¼‰
+# ©¤©¤ ÓÃ»§ÔÚ UI ÌîºÃºó»áÍ¬²½µ½ÕâĞ©³£Á¿£»Ò²¿ÉÔÚ QMT Ä£ĞÍ²ÎÊı½çÃæÖ±½Ó¸Ä ©¤©¤
+ACCOUNT_ID = '910900002205'           # ÒøÌ©Ö¤È¯×Ê½ğÕËºÅ£¨2026-11-19 ÒÑÌî£©
 STRATEGY_NAME = 'StockAnalysisResonance'
-# 2026-11-20ï¼šå§”æ‰˜å·æ˜ å°„ remark->order_idï¼ˆç”± order_callback å¡«å……ï¼Œä¾›æ’¤å•ç”¨ï¼‰
+# 2026-11-20£ºÎ¯ÍĞºÅÓ³Éä remark->order_id£¨ÓÉ order_callback Ìî³ä£¬¹©³·µ¥ÓÃ£©
 ORDER_ID_MAP = {}
 CHECK_INTERVAL_SEC = 10
 MAX_ORDER_AMOUNT = 30000.0
 MAIN_BOARD_ONLY = True
-# 2026-11-19ï¼šBRIDGE_DIR æ”¹ä¸ºæ™ºèƒ½æ¢æµ‹ï¼ˆè§ _bridge_dirï¼‰ï¼Œæ— éœ€æ‰‹å¡«ç»å¯¹è·¯å¾„ã€‚
-# RECORDED_REPO = å½“å‰ä»“åº“æ ¹ï¼ˆè‡ªåŠ¨æ¢æµ‹å¤±è´¥æ—¶çš„é¦–é€‰ï¼‰ï¼Œæ¢æœºåè„šæœ¬ä¼šæ‰«æå„ç›˜ã€‚
+# 2026-11-19£ºBRIDGE_DIR ¸ÄÎªÖÇÄÜÌ½²â£¨¼û _bridge_dir£©£¬ÎŞĞèÊÖÌî¾ø¶ÔÂ·¾¶¡£
+# RECORDED_REPO = µ±Ç°²Ö¿â¸ù£¨×Ô¶¯Ì½²âÊ§°ÜÊ±µÄÊ×Ñ¡£©£¬»»»úºó½Å±¾»áÉ¨Ãè¸÷ÅÌ¡£
 RECORDED_REPO = r'E:\Android\StockAnalysis'
 
-# QMT å†…ç½®å…¨å±€ï¼šContextInfo ç”±å®¢æˆ·ç«¯æ³¨å…¥
+# QMT ÄÚÖÃÈ«¾Ö£ºContextInfo ÓÉ¿Í»§¶Ë×¢Èë
 
 
 def _bridge_dir():
-    """æ™ºèƒ½æ¢æµ‹ PC ä»“åº“çš„ data/_qmt_bridgeï¼ˆ2026-11-19ï¼‰ã€‚
+    """ÖÇÄÜÌ½²â PC ²Ö¿âµÄ data/_qmt_bridge£¨2026-11-19£©¡£
 
-    è„šæœ¬ç²˜è´´è¿› QMT å __file__ æŒ‡å‘ QMT æ¨¡å‹ç›®å½•ï¼Œæ— æ³•æ¨æ–­ä»“åº“ä½ç½®ï¼›æ—§ç‰ˆç¡¬ç¼–ç 
-    D:\\StockAnalysis æ¢æœº/æ”¹è·¯å¾„å°±å¤±æ•ˆã€‚ç°æŒ‰ä¼˜å…ˆçº§æ¢æµ‹ï¼Œæ‰¾åˆ°å« data\\_qmt_bridge çš„ä»“åº“ï¼š
-      â‘  ç¯å¢ƒå˜é‡ STOCKANALYSIS_ROOT
-      â‘¡ RECORDED_REPOï¼ˆéƒ¨ç½²æ—¶è®°å½•çš„ä»“åº“æ ¹ï¼‰
-      â‘¢ éå†æœ¬æœºæ‰€æœ‰ç›˜ç¬¦ X:\\Android\\StockAnalysis
-      â‘£ éå†æ‰€æœ‰ç›˜ç¬¦æ ¹ä¸‹ StockAnalysis
-    å…¨éƒ¨æ‰¾ä¸åˆ°æ—¶å›é€€ RECORDED_REPOï¼ˆinit ä¼šæ‰“å°é†’ç›®é”™è¯¯æç¤ºï¼‰ã€‚
+    ½Å±¾Õ³Ìù½ø QMT ºó __file__ Ö¸Ïò QMT Ä£ĞÍÄ¿Â¼£¬ÎŞ·¨ÍÆ¶Ï²Ö¿âÎ»ÖÃ£»¾É°æÓ²±àÂë
+    D:\\StockAnalysis »»»ú/¸ÄÂ·¾¶¾ÍÊ§Ğ§¡£ÏÖ°´ÓÅÏÈ¼¶Ì½²â£¬ÕÒµ½º¬ data\\_qmt_bridge µÄ²Ö¿â£º
+      ¢Ù »·¾³±äÁ¿ STOCKANALYSIS_ROOT
+      ¢Ú RECORDED_REPO£¨²¿ÊğÊ±¼ÇÂ¼µÄ²Ö¿â¸ù£©
+      ¢Û ±éÀú±¾»úËùÓĞÅÌ·û X:\\Android\\StockAnalysis
+      ¢Ü ±éÀúËùÓĞÅÌ·û¸ùÏÂ StockAnalysis
+    È«²¿ÕÒ²»µ½Ê±»ØÍË RECORDED_REPO£¨init »á´òÓ¡ĞÑÄ¿´íÎóÌáÊ¾£©¡£
     """
     import os
     sub = os.path.join('data', '_qmt_bridge')
@@ -51,7 +51,7 @@ def _bridge_dir():
         return bool(root) and os.path.isdir(os.path.join(root, sub))
 
     cands = [os.environ.get('STOCKANALYSIS_ROOT', ''), RECORDED_REPO]
-    # æ‰«ææ‰€æœ‰ç›˜ç¬¦ï¼ˆWindowsï¼‰ï¼Œæ‰¾ X:\Android\StockAnalysis
+    # É¨ÃèËùÓĞÅÌ·û£¨Windows£©£¬ÕÒ X:\Android\StockAnalysis
     try:
         import string
         for letter in string.ascii_uppercase:
@@ -72,7 +72,7 @@ def _bridge_dir():
 
 
 def _is_main_board(code):
-    """600/601/603/605.SH + 000/001/002/003.SZï¼›æ’é™¤ç§‘åˆ›/åˆ›ä¸š/åŒ—äº¤ã€‚"""
+    """600/601/603/605.SH + 000/001/002/003.SZ£»ÅÅ³ı¿Æ´´/´´Òµ/±±½»¡£"""
     if '.' not in code:
         return False
     num, mkt = code.split('.')
@@ -81,7 +81,7 @@ def _is_main_board(code):
 
 
 def _log(action, **kw):
-    """å…³é”®æ“ä½œç»Ÿä¸€æ—¥å¿—ï¼ˆ2026-11-20ï¼‰ï¼šQMT æ—¥å¿—çª—å£å¯ç›´æ¥çœ‹åˆ°é€‰è‚¡/ä¸‹å•/æ’¤å•/è½®è¯¢ã€‚"""
+    """¹Ø¼ü²Ù×÷Í³Ò»ÈÕÖ¾£¨2026-11-20£©£ºQMT ÈÕÖ¾´°¿Ú¿ÉÖ±½Ó¿´µ½Ñ¡¹É/ÏÂµ¥/³·µ¥/ÂÖÑ¯¡£"""
     try:
         parts = ["[StockAnalysis][%s]" % action]
         for k, v in kw.items():
@@ -92,7 +92,7 @@ def _log(action, **kw):
 
 
 def _append_fill(rec):
-    """æˆäº¤/æ‹’å•å†™å› fills.jsonï¼ˆä¾› PC GUI æ˜¾ç¤ºï¼‰ã€‚"""
+    """³É½»/¾Üµ¥Ğ´»Ø fills.json£¨¹© PC GUI ÏÔÊ¾£©¡£"""
     path = os.path.join(_bridge_dir(), 'fills.json')
     try:
         with open(path, 'r', encoding='utf-8') as f:
@@ -111,12 +111,12 @@ def _append_fill(rec):
 
 
 def _export_market_data(ContextInfo):
-    """æŠŠ QMT å†…ç½®ç­–ç•¥çš„å®æ—¶è¡Œæƒ…å¯¼å‡ºåˆ°æ¡¥æ¥ç›®å½•ï¼ˆ2026-11-20ï¼Œä¾› exe/PC é—´æ¥å–å®æ—¶æ•°æ®ï¼‰ã€‚
+    """°Ñ QMT ÄÚÖÃ²ßÂÔµÄÊµÊ±ĞĞÇéµ¼³öµ½ÇÅ½ÓÄ¿Â¼£¨2026-11-20£¬¹© exe/PC ¼ä½ÓÈ¡ÊµÊ±Êı¾İ£©¡£
 
-    å¤–éƒ¨ Python çš„ xtquant è¿ä¸ä¸Šå®¢æˆ·ç«¯ï¼Œä½† QMT å†…ç½®ç­–ç•¥èƒ½å–æ•° â†’ ç”±æœ¬ç­–ç•¥æ¡¥æ¥å¯¼å‡ºã€‚
-    ç”¨ ContextInfo.get_full_tickï¼ˆå®æ—¶å¿«ç…§ï¼‰æ‹¿æœ€æ–°ä»·ï¼›get_market_data_ex æ‹¿æ—¥Kè¡¥å……ã€‚
-    å¯¼å‡º data/_qmt_bridge/market_snapshot.jsonï¼š{ts,time,source,index_*,stock_*}ã€‚
-    å¤±è´¥é™é»˜ï¼ˆä¸å½±å“ä¸‹å•ä¸»é“¾ï¼‰ã€‚æ¯ 10 ç§’å†™ä¸€æ¬¡ï¼›æˆåŠŸæ—¶æ‰“å°æŒ‡æ•°ä»·åˆ° QMT æ—¥å¿—ä¾¿äºè¯Šæ–­ã€‚
+    Íâ²¿ Python µÄ xtquant Á¬²»ÉÏ¿Í»§¶Ë£¬µ« QMT ÄÚÖÃ²ßÂÔÄÜÈ¡Êı -> ÓÉ±¾²ßÂÔÇÅ½Óµ¼³ö¡£
+    ÓÃ ContextInfo.get_full_tick£¨ÊµÊ±¿ìÕÕ£©ÄÃ×îĞÂ¼Û£»get_market_data_ex ÄÃÈÕK²¹³ä¡£
+    µ¼³ö data/_qmt_bridge/market_snapshot.json£º{ts,time,source,index_*,stock_*}¡£
+    Ê§°Ü¾²Ä¬£¨²»Ó°ÏìÏÂµ¥Ö÷Á´£©¡£Ã¿ 10 ÃëĞ´Ò»´Î£»³É¹¦Ê±´òÓ¡Ö¸Êı¼Ûµ½ QMT ÈÕÖ¾±ãÓÚÕï¶Ï¡£
     """
     now = time.time()
     if getattr(ContextInfo, '_last_export', 0) and now - ContextInfo._last_export < 10:
@@ -124,7 +124,7 @@ def _export_market_data(ContextInfo):
     ContextInfo._last_export = now
     try:
         d = {'ts': now, 'time': time.strftime('%Y-%m-%d %H:%M:%S'), 'source': 'QMT'}
-        # â‘  å®æ—¶å¿«ç…§ï¼ˆé¦–é€‰ï¼‰ï¼šæŒ‡æ•° + å¸¸ç”¨åŸºå‡†è‚¡
+        # ¢Ù ÊµÊ±¿ìÕÕ£¨Ê×Ñ¡£©£ºÖ¸Êı + ³£ÓÃ»ù×¼¹É
         syms = ['000001.SH', '399001.SZ', '000300.SH', '399006.SZ', '600000.SH']
         try:
             ticks = ContextInfo.get_full_tick(syms)
@@ -140,11 +140,11 @@ def _export_market_data(ContextInfo):
                        'pre_close': float(t.get('lastClose') or 0),
                        'volume': float(t.get('volume') or 0),
                        'time': t.get('time', '')}
-                _stock_syms = ('600000', '000001SZ')  # ä¸ªè‚¡æ¸…å•ï¼ˆæŒ‡æ•°ç”¨ index_ï¼‰
+                _stock_syms = ('600000', '000001SZ')  # ¸ö¹ÉÇåµ¥£¨Ö¸ÊıÓÃ index_£©
                 d[('stock_' if (sym in ('600000.SH',)) else 'index_') + key] = rec
         except Exception:
             pass
-        # â‘¡ æ—¥Kæœ€è¿‘2æ ¹ï¼ˆè¡¥å……ï¼Œéå¿…é¡»ï¼‰
+        # ¢Ú ÈÕK×î½ü2¸ù£¨²¹³ä£¬·Ç±ØĞë£©
         try:
             data = ContextInfo.get_market_data_ex(
                 field_list=['close', 'open', 'high', 'low', 'volume'],
@@ -161,17 +161,17 @@ def _export_market_data(ContextInfo):
         with open(tmp, 'w', encoding='utf-8') as f:
             json.dump(d, f, ensure_ascii=False)
         os.replace(tmp, path)
-        # è¯Šæ–­ï¼šæ¯10ç§’æ‰“ä¸€è¡ŒæŒ‡æ•°ä»·ï¼Œç”¨æˆ·å¯ä» QMT æ—¥å¿—ç¡®è®¤å®æ—¶æ•°æ®æ˜¯å¦å–åˆ°
+        # Õï¶Ï£ºÃ¿10Ãë´òÒ»ĞĞÖ¸Êı¼Û£¬ÓÃ»§¿É´Ó QMT ÈÕÖ¾È·ÈÏÊµÊ±Êı¾İÊÇ·ñÈ¡µ½
         _idx = d.get('index_000001') or {}
         if _idx.get('last'):
             print('[StockAnalysis] market_snapshot OK sh=%.2f @%s' % (_idx['last'], d['time']))
-        # 2026-11-21 åè½¬æ¡¥æ¥ï¼šè¯» PC å¯¼å‡ºçš„è‚¡æ± (pool_export.json)ï¼Œåˆ†æ‰¹éå†å–Kçº¿
+        # 2026-11-21 ·´×ªÇÅ½Ó£º¶Á PC µ¼³öµÄ¹É³Ø(pool_export.json)£¬·ÖÅú±éÀúÈ¡KÏß
         try:
             _pp = os.path.join(_bridge_dir(), 'pool_export.json')
             with open(_pp, "r", encoding="utf-8") as _f:
                 _pool = json.load(_f)
             _codes = _pool.get("codes") or []
-            # åˆ†æ‰¹ï¼šæ¯è½®å¤„ç† BATCH=8 åªï¼Œè½®è¯¢è¦†ç›–å…¨æ± ï¼ˆé¿å…å•æ¬¡66åªÃ—120æ ¹å¡ä½QMTï¼‰
+            # ·ÖÅú£ºÃ¿ÂÖ´¦Àí BATCH=8 Ö»£¬ÂÖÑ¯¸²¸ÇÈ«³Ø£¨±ÜÃâµ¥´Î66Ö»¡Á120¸ù¿¨×¡QMT£©
             _idx = int(getattr(ContextInfo, "_kline_cursor", 0))
             _batch = _codes[_idx:_idx+8]
             if not _batch and _codes:
@@ -189,7 +189,7 @@ def _export_market_data(ContextInfo):
                                 "open": float(_r["open"]), "high": float(_r["high"]),
                                 "low": float(_r["low"]), "volume": float(_r["volume"])}
                                for _ix, _r in _df.iterrows()]
-            # åˆå¹¶åˆ°æœ¬åœ°ç¼“å­˜ï¼ˆè·¨è½®ç´¯ç§¯ï¼‰ï¼Œé¿å…æ¯è½®è¦†ç›–åªç•™8åª
+            # ºÏ²¢µ½±¾µØ»º´æ£¨¿çÂÖÀÛ»ı£©£¬±ÜÃâÃ¿ÂÖ¸²¸ÇÖ»Áô8Ö»
             _kp = os.path.join(_bridge_dir(), 'kline_export.json')
             _all = {}
             try:
@@ -215,43 +215,43 @@ def init(ContextInfo):
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
     ContextInfo.bridge_dir = _bridge_dir()
-    ContextInfo.processed = set()      # é˜²é‡å¤æ¶ˆè´¹
+    ContextInfo.processed = set()      # ·ÀÖØ¸´Ïû·Ñ
     ContextInfo.token = ''
     if not os.path.isdir(ContextInfo.bridge_dir):
-        print('[StockAnalysis] âŒ æ¡¥æ¥ç›®å½•ä¸å­˜åœ¨ï¼Œç­–ç•¥ä¸ä¼šå·¥ä½œï¼š', ContextInfo.bridge_dir,
-              'â†’ è¯·ç¡®è®¤ PC ä»“åº“å­˜åœ¨ data/_qmt_bridgeï¼Œæˆ–è®¾ç¯å¢ƒå˜é‡ STOCKANALYSIS_ROOT=ä»“åº“æ ¹è·¯å¾„')
+        print('[StockAnalysis] [X] ÇÅ½ÓÄ¿Â¼²»´æÔÚ£¬²ßÂÔ²»»á¹¤×÷£º', ContextInfo.bridge_dir,
+              '-> ÇëÈ·ÈÏ PC ²Ö¿â´æÔÚ data/_qmt_bridge£¬»òÉè»·¾³±äÁ¿ STOCKANALYSIS_ROOT=²Ö¿â¸ùÂ·¾¶')
         return
-    # 2026-11-20 ä¿®ï¼šrun_time å®˜æ–¹ç­¾åå«ç¬¬4å‚å¸‚åœºä»£ç ('SH')ï¼Œæ—§ç‰ˆ3å‚åœ¨éƒ¨åˆ†QMTç‰ˆæœ¬æ³¨å†Œå¤±è´¥ã€‚
-    # èµ·å§‹æ—¶é—´ç”¨è¿‡å»æ—¶é—´ï¼Œç¡®ä¿ç«‹å³ç”Ÿæ•ˆã€‚
+    # 2026-11-20 ĞŞ£ºrun_time ¹Ù·½Ç©Ãûº¬µÚ4²ÎÊĞ³¡´úÂë('SH')£¬¾É°æ3²ÎÔÚ²¿·ÖQMT°æ±¾×¢²áÊ§°Ü¡£
+    # ÆğÊ¼Ê±¼äÓÃ¹ıÈ¥Ê±¼ä£¬È·±£Á¢¼´ÉúĞ§¡£
     try:
         ContextInfo.run_time('resonance_poll', '{}nSecond'.format(max(1, CHECK_INTERVAL_SEC)),
                              '2020-01-01 00:00:00', 'SH')
     except Exception:
-        # å…¼å®¹åªæ¥å—3å‚çš„æ—§ç‰ˆQMT
+        # ¼æÈİÖ»½ÓÊÜ3²ÎµÄ¾É°æQMT
         ContextInfo.run_time('resonance_poll', '{}nSecond'.format(max(1, CHECK_INTERVAL_SEC)),
                              '2020-01-01 00:00:00')
-    # 2026-11-20 å‘¨æœŸè‡ªæ£€æç¤ºï¼šæ—¥çº¿å‘¨æœŸç›˜ä¸­ handlebar ä¸è§¦å‘ï¼Œå¿…é¡»åˆ†ç¬”çº¿
-    period = getattr(ContextInfo, 'period', None) or getattr(ContextInfo, 'cycle', None) or 'æœªçŸ¥'
+    # 2026-11-20 ÖÜÆÚ×Ô¼ìÌáÊ¾£ºÈÕÏßÖÜÆÚÅÌÖĞ handlebar ²»´¥·¢£¬±ØĞë·Ö±ÊÏß
+    period = getattr(ContextInfo, 'period', None) or getattr(ContextInfo, 'cycle', None) or 'Î´Öª'
     _log('INIT', account=ACCOUNT_ID, bridge=ContextInfo.bridge_dir)
     print('[StockAnalysis] init ok, bridge=', ContextInfo.bridge_dir,
-          'account=', ACCOUNT_ID or '(æœªè®¾ç½®)', 'timer=OK',
+          'account=', ACCOUNT_ID or '(Î´ÉèÖÃ)', 'timer=OK',
           '| period=', period,
-          '| è‹¥å‘¨æœŸä¸ºæ—¥çº¿,ç›˜ä¸­ä¸ä¼šè½®è¯¢!è¯·åœ¨QMTç­–ç•¥è¿è¡Œç•Œé¢é€‰[åˆ†ç¬”]å‘¨æœŸ')
-    # 2026-11-20 ä¿®ï¼šinit å–ä¸åˆ°å®æ—¶æ•°æ®(æ‰‹å†ŒÂ§äºŒ)ï¼Œä¸”ä¼šéœ¸å _last_exportèŠ‚æµæ—¶é—´æˆ³ï¼›åªç”± handlebar/after_init å¯¼å‡º
+          '| ÈôÖÜÆÚÎªÈÕÏß,ÅÌÖĞ²»»áÂÖÑ¯!ÇëÔÚQMT²ßÂÔÔËĞĞ½çÃæÑ¡[·Ö±Ê]ÖÜÆÚ')
+    # 2026-11-20 ĞŞ£ºinit È¡²»µ½ÊµÊ±Êı¾İ(ÊÖ²á¡ì¶ş)£¬ÇÒ»á°ÔÕ¼_last_export½ÚÁ÷Ê±¼ä´Á£»Ö»ÓÉ handlebar/after_init µ¼³ö
 
 
 def _mark_consumed(ContextInfo, path, doc, keys):
-    """æ¶ˆè´¹ååŸå­å›å†™ consumed=Trueï¼Œé˜²æ­¢ QMT æ¨¡å‹é‡å¯é‡æ”¾å†å²çœŸå•ã€‚
+    """Ïû·ÑºóÔ­×Ó»ØĞ´ consumed=True£¬·ÀÖ¹ QMT Ä£ĞÍÖØÆôÖØ·ÅÀúÊ·Õæµ¥¡£
 
-    2026-11-23 P1-4ä¿®ï¼šåŸå®ç°ç”¨ã€è½®è¯¢å¼€å§‹æ—¶çš„æ—§ docã€‘æ•´ä½“è¦†ç›–ï¼Œ
-    ä¼šåæ‰ PC åœ¨æœ¬è½®è¯»å–â†’å›å†™ä¹‹é—´æ–°å†™å…¥çš„è®¢å•ï¼ˆé™é»˜æ¼å•ï¼‰ã€‚
-    æ”¹ä¸ºã€Œé‡è¯»æœ€æ–°æ–‡ä»¶ â†’ åªæ ‡è®° keys â†’ åŸå­å›å†™ã€ã€‚
+    2026-11-23 P1-4ĞŞ£ºÔ­ÊµÏÖÓÃ¡¾ÂÖÑ¯¿ªÊ¼Ê±µÄ¾É doc¡¿ÕûÌå¸²¸Ç£¬
+    »áÍÌµô PC ÔÚ±¾ÂÖ¶ÁÈ¡->»ØĞ´Ö®¼äĞÂĞ´ÈëµÄ¶©µ¥£¨¾²Ä¬Â©µ¥£©¡£
+    ¸ÄÎª[ÖØ¶Á×îĞÂÎÄ¼ş -> Ö»±ê¼Ç keys -> Ô­×Ó»ØĞ´]¡£
     """
     try:
         with open(path, 'r', encoding='utf-8') as f:
             latest = json.load(f)
     except Exception:
-        latest = doc          # é‡è¯»å¤±è´¥æ‰é€€å›æ—§å¿«ç…§
+        latest = doc          # ÖØ¶ÁÊ§°Ü²ÅÍË»Ø¾É¿ìÕÕ
     n_mark = 0
     for o in (latest.get('orders') or []):
         if str(o.get('id')) in keys and not o.get('consumed'):
@@ -265,10 +265,10 @@ def _mark_consumed(ContextInfo, path, doc, keys):
 
 
 def process_cancels(ContextInfo):
-    """å¤„ç† PC ä¾§æ’¤å•è¯·æ±‚ï¼ˆ2026-11-20ï¼‰ï¼šè¯» cancel_orders.jsonï¼ŒæŒ‰ remark æ’¤å•ã€‚
+    """´¦Àí PC ²à³·µ¥ÇëÇó£¨2026-11-20£©£º¶Á cancel_orders.json£¬°´ remark ³·µ¥¡£
 
-    ä¿®å¤ç«æ€ï¼šæ’¤å•è¯·æ±‚å¯èƒ½æ—©äºæŠ¥å•å›è°ƒå¡«å…… ORDER_ID_MAP â†’ æ‰¾ä¸åˆ° order_id æ—¶
-    ä¸ç¡¬æ’¤ã€æ ‡è®°ç­‰å¾…ä¸‹ä¸€è½®é‡è¯•ï¼ˆæœ€å¤š MAX_CANCEL_RETRY è½®ï¼‰ï¼Œé¿å… CANCEL_FAILED è¯¯æŠ¥ã€‚
+    ĞŞ¸´¾ºÌ¬£º³·µ¥ÇëÇó¿ÉÄÜÔçÓÚ±¨µ¥»Øµ÷Ìî³ä ORDER_ID_MAP -> ÕÒ²»µ½ order_id Ê±
+    ²»Ó²³·¡¢±ê¼ÇµÈ´ıÏÂÒ»ÂÖÖØÊÔ£¨×î¶à MAX_CANCEL_RETRY ÂÖ£©£¬±ÜÃâ CANCEL_FAILED Îó±¨¡£
     """
     path = os.path.join(ContextInfo.bridge_dir, 'cancel_orders.json')
     try:
@@ -286,17 +286,17 @@ def process_cancels(ContextInfo):
         remark = str(c.get('remark') or c.get('id') or '')
         order_id = ORDER_ID_MAP.get(remark)
         if not order_id:
-            # å§”æ‰˜å›è°ƒè¿˜æ²¡åˆ° â†’ ç­‰ä¸‹ä¸€è½®ï¼ˆæŠ¥å•å¿…ç„¶ç´§éšå…¶åï¼‰
+            # Î¯ÍĞ»Øµ÷»¹Ã»µ½ -> µÈÏÂÒ»ÂÖ£¨±¨µ¥±ØÈ»½ôËæÆäºó£©
             retry = int(c.get('retry') or 0) + 1
             c['retry'] = retry
             changed = True
-            if retry <= 20:   # æœ€å¤šç­‰20è½®ï¼ˆçº¦10åˆ†é’Ÿ@1må‘¨æœŸï¼‰
+            if retry <= 20:   # ×î¶àµÈ20ÂÖ£¨Ô¼10·ÖÖÓ@1mÖÜÆÚ£©
                 _log('CANCEL_WAIT', remark=remark, retry=retry)
                 continue
-            # è¶…æ—¶ä»æœªæ‹¿åˆ° order_id â†’ è®°å¤±è´¥å¹¶æ¶ˆè´¹ï¼Œé¿å…æ°¸ä¹…å †ç§¯
+            # ³¬Ê±ÈÔÎ´ÄÃµ½ order_id -> ¼ÇÊ§°Ü²¢Ïû·Ñ£¬±ÜÃâÓÀ¾Ã¶Ñ»ı
             _log('CANCEL_TIMEOUT', remark=remark)
             _append_fill({'status': 'CANCEL_FAILED', 'remark': remark,
-                          'reason': 'ç­‰ä¸åˆ°å§”æ‰˜å·(order_callbackæœªå›æŠ¥)ï¼Œå¯èƒ½æœªæŠ¥å•æˆ–å·²æˆäº¤'})
+                          'reason': 'µÈ²»µ½Î¯ÍĞºÅ(order_callbackÎ´»Ø±¨)£¬¿ÉÄÜÎ´±¨µ¥»òÒÑ³É½»'})
             c['consumed'] = True
             continue
         try:
@@ -305,7 +305,7 @@ def process_cancels(ContextInfo):
             if ret != 0:
                 _log('CANCEL_FAIL', remark=remark, ret=ret)
                 c['retry'] = int(c.get('retry') or 0) + 1
-                continue   # ä¸æ¶ˆè´¹ï¼Œä¸‹ä¸€è½®é‡è¯•
+                continue   # ²»Ïû·Ñ£¬ÏÂÒ»ÂÖÖØÊÔ
             _append_fill({'status': 'CANCELLED', 'remark': remark,
                           'order_id': order_id, 'ret': ret})
             c['consumed'] = True
@@ -326,19 +326,19 @@ def process_cancels(ContextInfo):
 
 
 def _export_positions(ContextInfo):
-    """2026-11-23 ä¿®ï¼šget_trade_detail_data æ˜¯ QMT **å…¨å±€å‡½æ•°**ï¼Œä¸æ˜¯ ContextInfo çš„æ–¹æ³•ã€‚
+    """2026-11-23 ĞŞ£ºget_trade_detail_data ÊÇ QMT **È«¾Öº¯Êı**£¬²»ÊÇ ContextInfo µÄ·½·¨¡£
 
-    æ­£ç¡®ç­¾åï¼šget_trade_detail_data(accountid, accounttype, datatype)
+    ÕıÈ·Ç©Ãû£ºget_trade_detail_data(accountid, accounttype, datatype)
       accounttype: 'stock'/'credit'/'future'
       datatype:    'position'/'order'/'deal'/'account'
-    è‹¥ç‰ˆæœ¬ä¸æ”¯æŒæˆ–æƒé™ä¸è¶³ï¼Œé™é»˜è·³è¿‡ï¼ˆä¸å½±å“ä¸»é“¾è·¯ï¼‰ã€‚
+    Èô°æ±¾²»Ö§³Ö»òÈ¨ÏŞ²»×ã£¬¾²Ä¬Ìø¹ı£¨²»Ó°ÏìÖ÷Á´Â·£©¡£
     """
     now=time.time()
     if getattr(ContextInfo,"_last_pos",0) and now-ContextInfo._last_pos<60: return
     ContextInfo._last_pos=now
     rows=[]
     try:
-        # å…¨å±€å‡½æ•°ï¼ˆQMT å†…ç½® Python çš„å…¨å±€å‘½åç©ºé—´ï¼‰
+        # È«¾Öº¯Êı£¨QMT ÄÚÖÃ Python µÄÈ«¾ÖÃüÃû¿Õ¼ä£©
         _fn=globals().get('get_trade_detail_data')
         if _fn is None:
             _log('POSITIONS_SKIP', reason='no get_trade_detail_data in globals')
@@ -364,23 +364,23 @@ def _export_positions(ContextInfo):
         os.replace(tmp,p)
         _log('POSITIONS_EXPORT', n=len(rows))
     except Exception as e:
-        # 2026-11-23ï¼šä»»ä½•å¼‚å¸¸éƒ½ä¸å½±å“ä¸»é“¾è·¯ï¼ˆä¸‹å•/è¡Œæƒ…å¯¼å‡ºï¼‰
+        # 2026-11-23£ºÈÎºÎÒì³£¶¼²»Ó°ÏìÖ÷Á´Â·£¨ÏÂµ¥/ĞĞÇéµ¼³ö£©
         _log('POSITIONS_SKIP', err=str(e)[:80])
 
 
 def _export_extended(ContextInfo):
-    """2026-11-22 ä¸°å¯ŒåŒ–ï¼šå¯¼å‡ºæ¿å—æˆåˆ†/å¸‚åœºæƒ…ç»ª/è´¦æˆ·èµ„é‡‘ï¼ˆå‡ç”¨æ–‡æ¡£æ˜ç¡®æ¥å£ï¼ŒèŠ‚æµ120ç§’ï¼‰ã€‚"""
+    """2026-11-22 ·á¸»»¯£ºµ¼³ö°å¿é³É·Ö/ÊĞ³¡ÇéĞ÷/ÕË»§×Ê½ğ£¨¾ùÓÃÎÄµµÃ÷È·½Ó¿Ú£¬½ÚÁ÷120Ãë£©¡£"""
     now=time.time()
     if getattr(ContextInfo,"_last_ext",0) and now-ContextInfo._last_ext<120: return
     ContextInfo._last_ext=now
     out={}
-    # â‘  æ¿å—åˆ—è¡¨ï¼ˆget_sector_listï¼Œæ–‡æ¡£Â§ï¼‰
+    # ¢Ù °å¿éÁĞ±í£¨get_sector_list£¬ÎÄµµ¡ì£©
     try:
         _gsl=globals().get('get_sector_list')
         secs=_gsl() if _gsl else None
         if secs is None:
-            # 2026-11-23ï¼šQMTéƒ¨åˆ†ç‰ˆæœ¬å…¨å±€å‘½åç©ºé—´æ—  get_sector_listï¼Œ
-            # å›é€€è¯»æœ¬åœ°æ¿å—æ˜ å°„ï¼ˆdata/params/wave_profiles/index.json çš„ sector é”®ï¼‰
+            # 2026-11-23£ºQMT²¿·Ö°æ±¾È«¾ÖÃüÃû¿Õ¼äÎŞ get_sector_list£¬
+            # »ØÍË¶Á±¾µØ°å¿éÓ³Éä£¨data/params/wave_profiles/index.json µÄ sector ¼ü£©
             try:
                 _idx_p=os.path.join(os.path.dirname(_bridge_dir()),'params','wave_profiles','index.json')
                 _idx=json.load(open(_idx_p,encoding='utf-8'))
@@ -392,7 +392,7 @@ def _export_extended(ContextInfo):
             out["sectors"]=list(secs)[:200] if hasattr(secs,"__iter__") else str(secs)[:500]
     except Exception:
         pass
-    # â‘¡ å…¨å¸‚åœºæƒ…ç»ªï¼šget_full_tick éå†ä¸»è¦æŒ‡æ•°+æƒé‡è‚¡ç»Ÿè®¡æ¶¨è·Œå®¶æ•°
+    # ¢Ú È«ÊĞ³¡ÇéĞ÷£ºget_full_tick ±éÀúÖ÷ÒªÖ¸Êı+È¨ÖØ¹ÉÍ³¼ÆÕÇµø¼ÒÊı
     try:
         seed=["000001.SH","399001.SZ","000300.SH","399006.SZ","000688.SH",
               "600519.SH","601398.SH","600036.SH","601899.SH","300750.SZ",
@@ -403,10 +403,10 @@ def _export_extended(ContextInfo):
         out["breadth"]={"up":up,"down":dn,"total":len(ticks)}
     except Exception:
         pass
-    # â‘¢ è´¦æˆ·èµ„é‡‘ï¼ˆquery ç±»æ¥å£ï¼Œè‹¥ç‰ˆæœ¬æ”¯æŒï¼‰
+    # ¢Û ÕË»§×Ê½ğ£¨query Àà½Ó¿Ú£¬Èô°æ±¾Ö§³Ö£©
     try:
         acct=getattr(ContextInfo,"account",None) or ACCOUNT_ID
-        # ä¸åŒç‰ˆæœ¬æ¥å£åä¸åŒï¼Œé€ä¸ªå°è¯•ï¼›å¤±è´¥ä¸å½±å“ä¸»é“¾
+        # ²»Í¬°æ±¾½Ó¿ÚÃû²»Í¬£¬Öğ¸ö³¢ÊÔ£»Ê§°Ü²»Ó°ÏìÖ÷Á´
         for fn_name in ("get_account_info","get_trade_account","query_account"):
             fn=getattr(ContextInfo,fn_name,None)
             if fn:
@@ -429,7 +429,7 @@ def _export_extended(ContextInfo):
 
 
 def _export_minute(ContextInfo):
-    """2026-11-22 ä»»åŠ¡2ï¼šå¯¼å‡º1åˆ†é’ŸKçº¿ä¾›PCåšT/åˆ†æ—¶åˆ†æï¼ˆæ¯è½®10åªï¼ŒèŠ‚æµ60ç§’ï¼‰ã€‚"""
+    """2026-11-22 ÈÎÎñ2£ºµ¼³ö1·ÖÖÓKÏß¹©PC×öT/·ÖÊ±·ÖÎö£¨Ã¿ÂÖ10Ö»£¬½ÚÁ÷60Ãë£©¡£"""
     now=time.time()
     if getattr(ContextInfo,"_last_min",0) and now-ContextInfo._last_min<60: return
     ContextInfo._last_min=now
@@ -463,10 +463,10 @@ def _export_minute(ContextInfo):
 
 
 def resonance_poll(ContextInfo):
-    """å®šæ—¶å™¨å›è°ƒï¼šå…ˆå¤„ç†æ’¤å• â†’ è¯» orders.json â†’ æ ¡éªŒ live+token â†’ passorderã€‚"""
+    """¶¨Ê±Æ÷»Øµ÷£ºÏÈ´¦Àí³·µ¥ -> ¶Á orders.json -> Ğ£Ñé live+token -> passorder¡£"""
     process_cancels(ContextInfo)
     _export_minute(ContextInfo)
-    _export_market_data(ContextInfo)   # 2026-11-22 P0ä¿®ï¼šæ—¥çº¿å‘¨æœŸä¸‹handlebarä¸è§¦å‘ï¼Œå®šæ—¶å™¨å…œåº•(å†…éƒ¨10sèŠ‚æµ)
+    _export_market_data(ContextInfo)   # 2026-11-22 P0ĞŞ£ºÈÕÏßÖÜÆÚÏÂhandlebar²»´¥·¢£¬¶¨Ê±Æ÷¶µµ×(ÄÚ²¿10s½ÚÁ÷)
     _export_extended(ContextInfo)
     _export_positions(ContextInfo)
     path = os.path.join(ContextInfo.bridge_dir, 'orders.json')
@@ -476,24 +476,24 @@ def resonance_poll(ContextInfo):
     except Exception:
         return
     meta = doc.get('meta') or {}
-    # â˜… 2026-11-19 å®‰å…¨åŠ å›ºï¼šå››é‡æ ¡éªŒï¼Œå…¨éƒ¨é€šè¿‡æ‰æŠ¥å•
-    #   â‘  meta.live=True  â‘¡ ä¸‰é—¸å¿ƒè·³ live=True ä¸”æœªè¿‡æœŸ  â‘¢ HMACéªŒç­¾  â‘£ è´¦å·/ç­–ç•¥ååŒ¹é…
+    # ¡ï 2026-11-19 °²È«¼Ó¹Ì£ºËÄÖØĞ£Ñé£¬È«²¿Í¨¹ı²Å±¨µ¥
+    #   ¢Ù meta.live=True  ¢Ú ÈıÕ¢ĞÄÌø live=True ÇÒÎ´¹ıÆÚ  ¢Û HMACÑéÇ©  ¢Ü ÕËºÅ/²ßÂÔÃûÆ¥Åä
     if not meta.get('live') or not meta.get('token'):
         return
-    # â‘  é—¸çŠ¶æ€å¿ƒè·³ï¼ˆPC å…³é—¸åç«‹å³å†™ live=Falseï¼ŒQMT ä¸‹è½®å³åœæŠ¥ï¼Œæ’¤å›æ—§æŒ‡ä»¤ï¼‰
+    # ¢Ù Õ¢×´Ì¬ĞÄÌø£¨PC ¹ØÕ¢ºóÁ¢¼´Ğ´ live=False£¬QMT ÏÂÂÖ¼´Í£±¨£¬³·»Ø¾ÉÖ¸Áî£©
     try:
         hb_path = os.path.join(ContextInfo.bridge_dir, 'live_heartbeat.json')
         with open(hb_path, 'r', encoding='utf-8') as f:
             hb = json.load(f)
         if not hb.get('live') or (time.time() - float(hb.get('ts', 0))) > 30:
-            _append_fill({'status': 'BLOCKED', 'reason': 'ä¸‰é—¸å¿ƒè·³å…³é—­/è¿‡æœŸ(>30s)ï¼Œæ‹’ç»æŠ¥å•'})
+            _append_fill({'status': 'BLOCKED', 'reason': 'ÈıÕ¢ĞÄÌø¹Ø±Õ/¹ıÆÚ(>30s)£¬¾Ü¾ø±¨µ¥'})
             return
     except Exception:
-        _append_fill({'status': 'BLOCKED', 'reason': 'ä¸‰é—¸å¿ƒè·³æ–‡ä»¶ç¼ºå¤±/æŸåï¼Œfail-closed æ‹’ç»æŠ¥å•'})
+        _append_fill({'status': 'BLOCKED', 'reason': 'ÈıÕ¢ĞÄÌøÎÄ¼şÈ±Ê§/Ëğ»µ£¬fail-closed ¾Ü¾ø±¨µ¥'})
         return
-    # â‘ -b 2026-11-20 æ¨¡æ‹Ÿæ¡¥æ¥æ ‡è®°ï¼šmeta.sim / å¿ƒè·³.sim ä¸ºçœŸ = æ¨¡æ‹Ÿé—¸ç­¾å‘ï¼Œ
-    #   ä»…ç”¨äºç»™æˆäº¤å›å¡«æ ‡"æ¨¡æ‹Ÿ"ã€user_order_id åŠ å‰ç¼€ï¼›ä¸æ”¹å˜æ”¾è¡Œåˆ¤å®š
-    #   ï¼ˆæ”¾è¡Œä»ç”±å››é‡æ ¡éªŒ + PC é—¸å†³å®šï¼ŒçœŸé—¸ LIVE_RESONANCE ä¸æ¨¡æ‹Ÿé—¸ QMT_SIM_BRIDGE éƒ½ç­¾å‘åˆæ³• tokenï¼‰ã€‚
+    # ¢Ù-b 2026-11-20 Ä£ÄâÇÅ½Ó±ê¼Ç£ºmeta.sim / ĞÄÌø.sim ÎªÕæ = Ä£ÄâÕ¢Ç©·¢£¬
+    #   ½öÓÃÓÚ¸ø³É½»»ØÌî±ê"Ä£Äâ"¡¢user_order_id ¼ÓÇ°×º£»²»¸Ä±ä·ÅĞĞÅĞ¶¨
+    #   £¨·ÅĞĞÈÔÓÉËÄÖØĞ£Ñé + PC Õ¢¾ö¶¨£¬ÕæÕ¢ LIVE_RESONANCE ÓëÄ£ÄâÕ¢ QMT_SIM_BRIDGE ¶¼Ç©·¢ºÏ·¨ token£©¡£
     sim_mode = bool(meta.get('sim')) or bool(hb.get('sim'))
     try:
         with open(os.path.join(ContextInfo.bridge_dir, 'sim_mode.flag'), 'r', encoding='utf-8') as f:
@@ -501,44 +501,44 @@ def resonance_poll(ContextInfo):
     except Exception:
         pass
     token = str(meta['token'])
-    # â‘¡ HMAC éªŒç­¾ï¼ˆtoken = ts|account|strategy|sigï¼ŒQMT æ— æ³•è‡ªé€ ï¼‰
+    # ¢Ú HMAC ÑéÇ©£¨token = ts|account|strategy|sig£¬QMT ÎŞ·¨×ÔÔì£©
     parts = token.split('|')
     if len(parts) != 4:
-        _append_fill({'status': 'BLOCKED', 'reason': 'tokenæ ¼å¼éæ³•'})
+        _append_fill({'status': 'BLOCKED', 'reason': 'token¸ñÊ½·Ç·¨'})
         return
     ts, tacc, tst, sig = parts
     try:
         if abs(time.time() - float(ts)) > 30:
-            _append_fill({'status': 'BLOCKED', 'reason': 'tokenè¿‡æœŸ(>30s)'})
+            _append_fill({'status': 'BLOCKED', 'reason': 'token¹ıÆÚ(>30s)'})
             return
     except Exception:
-        _append_fill({'status': 'BLOCKED', 'reason': 'tokenæ—¶é—´æˆ³éæ³•'})
+        _append_fill({'status': 'BLOCKED', 'reason': 'tokenÊ±¼ä´Á·Ç·¨'})
         return
-    # å¯†é’¥å…¼å®¹ä¸¤ç§éƒ¨ç½²ï¼ˆ2026-11-20 ä¿®ï¼‰ï¼š
-    #   (a) qmt_hmac.key = PC ç”Ÿæˆçš„ sha256(secret) åŸå§‹32å­—èŠ‚ â†’ ç›´æ¥å½“ keyï¼›
-    #   (b) æ—§éƒ¨ç½²å¤åˆ¶çš„æ˜¯ .secret_pass åŸæ–‡ â†’ å¯¹å†…å®¹ sha256 å¾— keyã€‚
+    # ÃÜÔ¿¼æÈİÁ½ÖÖ²¿Êğ£¨2026-11-20 ĞŞ£©£º
+    #   (a) qmt_hmac.key = PC Éú³ÉµÄ sha256(secret) Ô­Ê¼32×Ö½Ú -> Ö±½Óµ± key£»
+    #   (b) ¾É²¿Êğ¸´ÖÆµÄÊÇ .secret_pass Ô­ÎÄ -> ¶ÔÄÚÈİ sha256 µÃ key¡£
     try:
         with open(os.path.join(ContextInfo.bridge_dir, 'qmt_hmac.key'), 'rb') as f:
             raw = f.read().strip()
     except Exception:
-        _append_fill({'status': 'BLOCKED', 'reason': 'qmt_hmac.key ç¼ºå¤±ï¼Œæ— æ³•éªŒç­¾ï¼Œfail-closed'})
+        _append_fill({'status': 'BLOCKED', 'reason': 'qmt_hmac.key È±Ê§£¬ÎŞ·¨ÑéÇ©£¬fail-closed'})
         return
     body_bytes = ('|'.join(parts[:3])).encode('utf-8')
     key_candidates = [raw, hashlib.sha256(raw).digest()]
     ok_sig = any(hmac.compare_digest(sig, hmac.new(k, body_bytes, hashlib.sha256).hexdigest())
                  for k in key_candidates)
     if not ok_sig:
-        _append_fill({'status': 'BLOCKED', 'reason': 'tokenç­¾åä¸åŒ¹é…ï¼ˆä¼ªé€ ï¼Ÿï¼‰'})
+        _append_fill({'status': 'BLOCKED', 'reason': 'tokenÇ©Ãû²»Æ¥Åä£¨Î±Ôì£¿£©'})
         return
     if tacc != ACCOUNT_ID or tst != STRATEGY_NAME:
-        _append_fill({'status': 'BLOCKED', 'reason': 'tokenè´¦å·/ç­–ç•¥åä¸åŒ¹é…'})
+        _append_fill({'status': 'BLOCKED', 'reason': 'tokenÕËºÅ/²ßÂÔÃû²»Æ¥Åä'})
         return
-    # â‘¢ token ç›¸åŒ = åŒä¸€æ‰¹æ¬¡ï¼Œä¸é‡ç½®å»é‡é›†ï¼›åªæœ‰æ‰¹æ¬¡ ID å˜åŒ–æ‰é‡ç½®ï¼ˆç”¨ç­¾åå‰3æ®µåšæ‰¹æ¬¡é”®ï¼‰
+    # ¢Û token ÏàÍ¬ = Í¬Ò»Åú´Î£¬²»ÖØÖÃÈ¥ÖØ¼¯£»Ö»ÓĞÅú´Î ID ±ä»¯²ÅÖØÖÃ£¨ÓÃÇ©ÃûÇ°3¶Î×öÅú´Î¼ü£©
     batch = '|'.join(parts[:3])
     if not hasattr(ContextInfo, 'batch') or ContextInfo.batch != batch:
         ContextInfo.batch = batch
-        # æ³¨æ„ï¼šä¸å†æ¸…ç©º processed â€”â€” é˜²æ­¢"æ¢æ‰¹æ¬¡é‡æ”¾æ—§è®¢å•"ï¼Œå»é‡é›†æŒ‰è®¢å• id æ°¸ä¹…ä¿ç•™ï¼ˆè¿›ç¨‹å†…ï¼‰
-    # â‘£ å•ç¬”ä¸Šé™ä» meta è¯»å–ï¼ˆGUI æ”¹é™é¢å³æ—¶ç”Ÿæ•ˆï¼Œä¸å†ç”¨ç¡¬ç¼–ç å¸¸é‡ï¼‰
+        # ×¢Òâ£º²»ÔÙÇå¿Õ processed -- ·ÀÖ¹"»»Åú´ÎÖØ·Å¾É¶©µ¥"£¬È¥ÖØ¼¯°´¶©µ¥ id ÓÀ¾Ã±£Áô£¨½ø³ÌÄÚ£©
+    # ¢Ü µ¥±ÊÉÏÏŞ´Ó meta ¶ÁÈ¡£¨GUI ¸ÄÏŞ¶î¼´Ê±ÉúĞ§£¬²»ÔÙÓÃÓ²±àÂë³£Á¿£©
     limit = float(meta.get('max_order_amount') or MAX_ORDER_AMOUNT)
     _log('POLL_ORDERS', n=len(doc.get('orders') or []), sim=sim_mode, limit=limit)
     consumed_now = set()
@@ -546,12 +546,12 @@ def resonance_poll(ContextInfo):
         key = str(o.get('id') or (str(o.get('qmt_code')) + str(o.get('price')) + str(o.get('qty'))))
         if key in ContextInfo.processed or o.get('consumed'):
             continue
-        # 2026-11-23 P1-5ï¼šå½“æ—¥æœ‰æ•ˆæ€§æ ¡éªŒâ€”â€”æ‹’ç»è·¨æ—¥æ—§å•ï¼ˆé˜²ç­–ç•¥é‡å¯é‡æ”¾å†å²çœŸå•ï¼‰
+        # 2026-11-23 P1-5£ºµ±ÈÕÓĞĞ§ĞÔĞ£Ñé--¾Ü¾ø¿çÈÕ¾Éµ¥£¨·À²ßÂÔÖØÆôÖØ·ÅÀúÊ·Õæµ¥£©
         _ots = str(o.get('ts') or '')
         if _ots:
             _today = time.strftime('%Y-%m-%d')
             if _ots[:10] != _today:
-                _append_fill({'id': key, 'status': 'EXPIRED', 'reason': 'éå½“æ—¥è®¢å•(%s)' % _ots[:10],
+                _append_fill({'id': key, 'status': 'EXPIRED', 'reason': '·Çµ±ÈÕ¶©µ¥(%s)' % _ots[:10],
                               'code': o.get('qmt_code') or '', 'qty': 0, 'price': 0})
                 ContextInfo.processed.add(key); consumed_now.add(key)
                 continue
@@ -561,23 +561,23 @@ def resonance_poll(ContextInfo):
         price = float(o.get('price') or 0)
         amount = qty * price
         if not code or qty <= 0 or price <= 0 or not ACCOUNT_ID:
-            _append_fill({'id': key, 'status': 'REJECTED', 'reason': 'å‚æ•°ä¸å…¨/è´¦å·æœªè®¾ç½®',
+            _append_fill({'id': key, 'status': 'REJECTED', 'reason': '²ÎÊı²»È«/ÕËºÅÎ´ÉèÖÃ',
                           'code': code, 'qty': qty, 'price': price})
             ContextInfo.processed.add(key); consumed_now.add(key); continue
         if MAIN_BOARD_ONLY and not _is_main_board(code):
-            _append_fill({'id': key, 'status': 'REJECTED', 'reason': 'éä¸»æ¿æ ‡çš„ï¼ˆUI ä¸»æ¿å¼€å…³ï¼‰',
+            _append_fill({'id': key, 'status': 'REJECTED', 'reason': '·ÇÖ÷°å±êµÄ£¨UI Ö÷°å¿ª¹Ø£©',
                           'code': code, 'qty': qty, 'price': price})
             ContextInfo.processed.add(key); consumed_now.add(key); continue
         if amount > limit:
             _append_fill({'id': key, 'status': 'REJECTED',
-                          'reason': 'å•ç¬”é‡‘é¢%.0f>ä¸Šé™%.0f' % (amount, limit),
+                          'reason': 'µ¥±Ê½ğ¶î%.0f>ÉÏÏŞ%.0f' % (amount, limit),
                           'code': code, 'qty': qty, 'price': price})
             ContextInfo.processed.add(key); consumed_now.add(key); continue
-        # opType: 23 ä¹° / 24 å–ï¼›orderType 1101 æŒ‰è‚¡ï¼›prType 11 æŒ‡å®šä»·ï¼›quickTrade 2 å®šæ—¶å™¨å¿…é¡»
+        # opType: 23 Âò / 24 Âô£»orderType 1101 °´¹É£»prType 11 Ö¸¶¨¼Û£»quickTrade 2 ¶¨Ê±Æ÷±ØĞë
         op = 23 if side == 'buy' else 24
-        # 2026-11-19ï¼šæŠŠä¹°å–æ–¹å‘ç¼–ç è¿› userOrderIdï¼Œæˆäº¤å›è°ƒ dealInfo.m_strRemark å¯å¸¦å›ï¼Œ
-        # PC ä¾§æ®æ­¤åˆ¤æ–­åŠ ä»“/å‡ä»“ï¼ˆå¦åˆ™æˆäº¤è®°å½•æ— æ–¹å‘ï¼Œæ— æ³•å›å†™ qmt_live æŒä»“ï¼‰ã€‚
-        # 2026-11-20 ä¿®ï¼šæ¨¡æ‹Ÿå•ä¹Ÿå¸¦ tag/keyï¼ˆå¦åˆ™æ‰€æœ‰æ¨¡æ‹Ÿå• remark ç›¸åŒï¼ŒORDER_ID_MAP äº’ç›¸è¦†ç›–ï¼‰
+        # 2026-11-19£º°ÑÂòÂô·½Ïò±àÂë½ø userOrderId£¬³É½»»Øµ÷ dealInfo.m_strRemark ¿É´ø»Ø£¬
+        # PC ²à¾İ´ËÅĞ¶Ï¼Ó²Ö/¼õ²Ö£¨·ñÔò³É½»¼ÇÂ¼ÎŞ·½Ïò£¬ÎŞ·¨»ØĞ´ qmt_live ³Ö²Ö£©¡£
+        # 2026-11-20 ĞŞ£ºÄ£Äâµ¥Ò²´ø tag/key£¨·ñÔòËùÓĞÄ£Äâµ¥ remark ÏàÍ¬£¬ORDER_ID_MAP »¥Ïà¸²¸Ç£©
         _pfx = ('BS|' if side == 'buy' else 'SS|') if sim_mode else (('B|' if side == 'buy' else 'S|'))
         user_order_id = _pfx + str(o.get('tag') or key)
         try:
@@ -596,20 +596,20 @@ def resonance_poll(ContextInfo):
                           'code': code, 'qty': qty, 'price': price, 'token': token})
         if ok:
             ContextInfo.processed.add(key); consumed_now.add(key)
-        # 2026-11-19ï¼šå¤±è´¥å•ä¿æŒ consumed=falseï¼Œä¸‹è½®å¯é‡è¯•ï¼ˆä¸è®¡å…¥ processedï¼‰
+        # 2026-11-19£ºÊ§°Üµ¥±£³Ö consumed=false£¬ÏÂÂÖ¿ÉÖØÊÔ£¨²»¼ÆÈë processed£©
     if consumed_now:
         try:
             _mark_consumed(ContextInfo, path, doc, consumed_now)
         except Exception as e:
-            _append_fill({'status': 'WARN', 'reason': 'consumedå›å†™å¤±è´¥: %s' % e})
+            _append_fill({'status': 'WARN', 'reason': 'consumed»ØĞ´Ê§°Ü: %s' % e})
 
 
 def deal_callback(ContextInfo, dealInfo):
-    """æˆäº¤å›è°ƒï¼ˆä»…å®ç›˜ï¼‰â†’ å†™å› fills.jsonï¼Œå¸¦ä¹°å–æ–¹å‘ä¾› PC å›å†™æŒä»“ã€‚"""
+    """³É½»»Øµ÷£¨½öÊµÅÌ£©-> Ğ´»Ø fills.json£¬´øÂòÂô·½Ïò¹© PC »ØĞ´³Ö²Ö¡£"""
     try:
         code = dealInfo.m_strInstrumentID + '.' + dealInfo.m_strExchangeID
         remark = getattr(dealInfo, 'm_strRemark', '') or ''
-        # ä» userOrderId å‰ç¼€è§£ææ–¹å‘ï¼ˆB| buy / S| sellï¼‰ï¼›æ— å‰ç¼€æ—¶æŒ‰æˆäº¤æ•°é‡ç¬¦å·å…œåº•
+        # ´Ó userOrderId Ç°×º½âÎö·½Ïò£¨B| buy / S| sell£©£»ÎŞÇ°×ºÊ±°´³É½»ÊıÁ¿·ûºÅ¶µµ×
         side = ''
         for p in ('BS|', 'B|'):
             if remark.startswith(p):
@@ -619,7 +619,7 @@ def deal_callback(ContextInfo, dealInfo):
                 if remark.startswith(p):
                     side = 'sell'; break
         if not side and dealInfo.m_nVolume < 0:
-            side = 'sell'  # å…œåº•ï¼šè´Ÿæˆäº¤é‡ä¸ºå–
+            side = 'sell'  # ¶µµ×£º¸º³É½»Á¿ÎªÂô
         _log('DEAL', code=code, qty=int(dealInfo.m_nVolume),
              price=float(dealInfo.m_dPrice), side=side, remark=remark)
         _append_fill({'status': 'DEAL', 'code': code,
@@ -630,9 +630,9 @@ def deal_callback(ContextInfo, dealInfo):
 
 
 def order_callback(ContextInfo, orderInfo):
-    """å§”æ‰˜çŠ¶æ€å›è°ƒï¼ˆ50å·²æŠ¥/55éƒ¨æˆ/56å·²æˆ/57åºŸå•ï¼‰ã€‚"""
+    """Î¯ÍĞ×´Ì¬»Øµ÷£¨50ÒÑ±¨/55²¿³É/56ÒÑ³É/57·Ïµ¥£©¡£"""
     try:
-        # 2026-11-20ï¼šæ•è· remark->order_id æ˜ å°„ä¾›æ’¤å•ï¼›å…³é”®çŠ¶æ€æ‰“æ—¥å¿—
+        # 2026-11-20£º²¶»ñ remark->order_id Ó³Éä¹©³·µ¥£»¹Ø¼ü×´Ì¬´òÈÕÖ¾
         remark = getattr(orderInfo, 'm_strRemark', '') or ''
         oid = getattr(orderInfo, 'm_strOrderSysID', '') or getattr(orderInfo, 'm_strOrderID', '')
         status = int(orderInfo.m_nOrderStatus)
@@ -648,11 +648,11 @@ def order_callback(ContextInfo, orderInfo):
 
 
 def handlebar(ContextInfo):
-    """å…œåº•é©±åŠ¨ï¼šrun_time å®šæ—¶å™¨åœ¨éƒ¨åˆ†ç¯å¢ƒæœªæ³¨å†Œæ—¶ï¼Œhandlebar ä¹Ÿè°ƒä¸€æ¬¡è½®è¯¢ã€‚
+    """¶µµ×Çı¶¯£ºrun_time ¶¨Ê±Æ÷ÔÚ²¿·Ö»·¾³Î´×¢²áÊ±£¬handlebar Ò²µ÷Ò»´ÎÂÖÑ¯¡£
 
-    2026-11-20ï¼šç”¨æˆ·å®æµ‹ç¼–è¾‘å™¨ã€Œæ¨¡æ‹Ÿæ¨¡å¼ã€æ—¥å¿—åªæœ‰ [quote]start simulation modeã€
-    fills.json ä¸ç”Ÿæˆâ€”â€”run_time åœ¨è¯¥æ¨¡å¼ä¸è§¦å‘ã€‚handlebar åœ¨å®ç›˜/æ¨¡æ‹Ÿè¿è¡Œä¸‹ä¼šè§¦å‘ï¼Œ
-    ä½œä¸ºå…œåº•ä¿è¯è‡³å°‘èƒ½è½®è¯¢ï¼ˆprocessed å»é‡ï¼Œä¸ run_time é‡å¤è°ƒç”¨å®‰å…¨ï¼‰ã€‚
+    2026-11-20£ºÓÃ»§Êµ²â±à¼­Æ÷[Ä£ÄâÄ£Ê½]ÈÕÖ¾Ö»ÓĞ [quote]start simulation mode¡¢
+    fills.json ²»Éú³É--run_time ÔÚ¸ÃÄ£Ê½²»´¥·¢¡£handlebar ÔÚÊµÅÌ/Ä£ÄâÔËĞĞÏÂ»á´¥·¢£¬
+    ×÷Îª¶µµ×±£Ö¤ÖÁÉÙÄÜÂÖÑ¯£¨processed È¥ÖØ£¬Óë run_time ÖØ¸´µ÷ÓÃ°²È«£©¡£
     """
     try:
         resonance_poll(ContextInfo)

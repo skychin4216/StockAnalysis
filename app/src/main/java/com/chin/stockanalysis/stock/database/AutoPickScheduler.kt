@@ -243,11 +243,32 @@ object AutoPickScheduler {
             }
 
             // 5) 三周期顺序执行（saveAsAiOnly + autoPick：不写自选，AI 精选用 auto_ 源标记）
-            //    2026-11-04：长线走 phase_long_{stake}，短/中线继续 *_period（三态）
+            //    2026-11-26 用户定稿：短线→WBO主战场(波谷+BB/OBV谷拐上)，中线→三态，长线→四相
             val stake = resolveStake(db)
-            Log.i(TAG, "长线→四相 stake=$stake；短/中线→三态（$startedAt）")
+            Log.i(TAG, "短线→WBO主战场；中线→三态；长线→四相 stake=$stake（$startedAt）")
             for (plan in periodPlans(stake)) {
                 try {
+                    if (plan.shortKey == "shortterm") {
+                        // WBO 短线：本机扫描主战场买点，直接落 AI 精选（跳过三态 DAG）
+                        val allCodes = try {
+                            db.dailySnapshotDao().getAllCodes().map {
+                                com.chin.stockanalysis.util.StockSearchResolver.fullCodeOf(it)
+                            }
+                        } catch (_: Exception) { emptyList() }
+                        val picks = com.chin.stockanalysis.strategy.techsignal.WboShort
+                            .scan(context, allCodes, asof = tradeDate, maxItems = 5)
+                        if (picks.isNotEmpty()) {
+                            db.aiSelectedStockDao().insertAll(picks.map { p ->
+                                com.chin.stockanalysis.stock.database.AiSelectedStockEntity(
+                                    stockCode = p.code, stockName = p.name,
+                                    source = "${AUTO_PREFIX}wbo_short",
+                                    selectedDate = today, score = p.score,
+                                    reason = p.reason, buyPrice = 0.0)
+                            })
+                        }
+                        Log.i(TAG, "[WBO短线] 主战场候选 ${picks.size} 只（$startedAt）")
+                        continue
+                    }
                     val strategies = engine.getEnabledStrategiesByPeriod(plan.holding)
                     if (strategies.isEmpty()) {
                         Log.i(TAG, "[${plan.label}] 无启用策略，跳过")

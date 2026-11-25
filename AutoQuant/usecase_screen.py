@@ -297,10 +297,18 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
     except Exception as e:  # noqa: BLE001
         print("[短线宇宙] 跳过（不影响主线）: %s" % e, file=sys.stderr)
 
-    print("[链路] 长线→四相 phase_long_%s；短/中线→三态" % _stake)
+    print("[链路] 短线→WBO主战场(波谷+BB/OBV谷拐上)；中线→三态；长线→四相 phase_long_%s" % _stake)
     for pkey, label in PERIODS:
         try:
-            _cache = short_cache if pkey == "short" else cache
+            if pkey == "short":
+                # 2026-11-26 用户定稿：短线删除三态，只保留 WBO 主战场
+                import _wbo_short as _WBO
+                items = _WBO.scan_short(short_cache, asof=asof, max_items=5)
+                result[label] = items
+                notes_all.append("[WBO短线] 主战场候选 %d 只" % len(items))
+                print("[%s] WBO主战场 %d 只" % (label, len(items)))
+                continue
+            _cache = cache
             uid = ("phase_%s_%s" % (pkey, _stake)) if pkey in PHASE_ONLY_PERIODS else pkey
             runner = UseCaseRunner(uid, cache=_cache, asof=asof, period=pkey)
             res = runner.run()

@@ -48,6 +48,14 @@ def _full_code(c):
     return "sh" + c
 
 
+# 2026-11-26 用户点名的龙头/强势票（弱市反复反包/板块带动），合并进股池数据中心
+# 这些票多数不在 kline_store，需 _dynamic_kline.prepare 按需拉取后才进候选。
+USER_LEADERS = {
+    'sh600127': '金健米业', 'sz002821': '凯莱英', 'sz002900': '哈三联',
+    'sz002242': '九阳股份', 'sh600103': '青山纸业', 'sz300024': '机器人',
+}
+
+
 def pool_codes(store=None):
     """返回 [(code, source)]，按优先级 P1→P4 去重。"""
     out = []
@@ -57,6 +65,11 @@ def pool_codes(store=None):
         c = _full_code(c)
         if c and c not in seen and (store is None or c in store):
             seen.add(c); out.append((c, src))
+
+    # P0：用户点名龙头/强势票（仅在 store 含该票时纳入，避免无 K 线票污染）
+    for c in USER_LEADERS:
+        if store is None or c in store:
+            add(c, '用户龙头')
 
     cu = _load(os.path.join(ROOT, "data", "candidate_universe.json")) or {}
     for g in cu.get("leaders") or []:
