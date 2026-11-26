@@ -110,61 +110,66 @@ def _append_fill(rec):
 
 
 def _get_mdata(ContextInfo, fields, codes, period, count, subscribe=False):
-    """ get_market_data_ex - bypass broken wrapper via get_market_data2. """
-    # PRIORITY 1: QMT get_market_data_ex internally calls get_market_data2 with
-    # a buggy field_list= in some builds. Call get_market_data2 DIRECTLY.
+    """ Fetch bars via LOW-LEVEL get_market_data2 only.
+    NEVER call get_market_data_ex: its wrapper has a field_list= bug in this QMT build.
+    """
     ctx = getattr(ContextInfo, 'context', None)
-    if ctx is not None:
-        try:
-            ori = ctx.get_market_data2(fields, codes, period, '', '', count,
-                                        'none', True, subscribe)
-            if ori:
-                import pandas as pd
-                result = {}
-                ifield = 'stime'
-                fl = fields
-                for sym in ori:
-                    if fl:
-                        fl2 = fl if ifield in fl else [ifield] + fl
-                        df = pd.DataFrame(ori[sym], columns=fl2)
-                        df2 = df[fl]
-                        df2.index = df[ifield]
-                    else:
-                        df = pd.DataFrame(ori[sym])
-                        if ifield in df:
-                            df.index = df[ifield]
-                        df2 = df
-                    result[sym] = df2
-                if not getattr(ContextInfo, "_sig_logged", False):
-                    print('[StockAnalysis][MDATA_SIG] GMD2_DIRECT OK keys=%s period=%s' %
-                          (list(result.keys())[:2], period))
-                    ContextInfo._sig_logged = True
-                return result
-        except Exception as _ge:
-            if not getattr(ContextInfo, "_gmd2_err", False):
-                print('[StockAnalysis][MDATA_SIG] GMD2_FAIL %s' % str(_ge)[:100])
-                ContextInfo._gmd2_err = True
-    # FALLBACK: original get_market_data_ex attempts
-    attempts = [
-        ("A_fields_kw", lambda: ContextInfo.get_market_data_ex(
-            fields, codes, period=period, count=count,
-            dividend_type="none", subscribe=subscribe)),
-        ("B_fields_min", lambda: ContextInfo.get_market_data_ex(
-            fields, codes, period=period, count=count)),
-        ("C_empty_fields", lambda: ContextInfo.get_market_data_ex(
-            [], codes, period=period, count=count)),
-        ("D_codes_only", lambda: ContextInfo.get_market_data_ex(
-            codes, period=period, count=count)),
-    ]
-    for tag, fn in attempts:
-        try:
-            r = fn()
-            if not getattr(ContextInfo, "_sig_logged", False):
-                print('[StockAnalysis][MDATA_SIG] %s OK period=%s' % (tag, period))
+    import pandas as pd
+
+    def _to_df(ori):
+        result = {}
+        if not ori:
+            return result
+        ifield = 'stime'
+        for sym in ori:
+            if fields:
+                fl2 = fields if ifield in fields else [ifield] + list(fields)
+                df = pd.DataFrame(ori[sym], columns=fl2)
+                df2 = df[list(fields)]
+                df2.index = df[ifield]
+            else:
+                df = pd.DataFrame(ori[sym])
+                if ifield in df:
+                    df.index = df[ifield]
+                df2 = df
+            result[sym] = df2
+        return result
+
+    if ctx is None:
+        return {}
+    # 1st attempt: direct low-level
+    try:
+        ori = ctx.get_market_data2(fields, codes, period, '', '', count,
+                                    'none', True, subscribe)
+        r = _to_df(ori)
+        if r:
+            if not getattr(ContextInfo, '_sig_logged', False):
+                print('[StockAnalysis][MDATA] GMD2_OK keys=%s period=%s n=%s' %
+                      (list(r.keys())[:2], period, len(ori.get(codes[0], [])) if codes else 0))
                 ContextInfo._sig_logged = True
             return r
-        except Exception:
-            continue
+    except Exception as _ge:
+        if not getattr(ContextInfo, '_gmd2_err', False):
+            print('[StockAnalysis][MDATA] GMD2_FAIL %s' % str(_ge)[:100])
+            ContextInfo._gmd2_err = True
+
+    # 2nd attempt: download history for each code then retry (fixes missing 1d)
+    try:
+        dl = getattr(ctx, 'download_history_data', None)
+        if dl and codes:
+            for _c in codes[:2]:
+                try:
+                    dl(_c, period, '', '')
+                except Exception:
+                    pass
+            ori = ctx.get_market_data2(fields, codes, period, '', '', count,
+                                        'none', True, subscribe)
+            r = _to_df(ori)
+            if r:
+                print('[StockAnalysis][MDATA] GMD2_AFTER_DL_OK period=%s' % period)
+                return r
+    except Exception as _de:
+        print('[StockAnalysis][MDATA] DL_FAIL %s' % str(_de)[:100])
     return {}
 
 def _export_market_data(ContextInfo):
@@ -272,7 +277,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126i | GMD2 + ERR_EMBED_TB | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261126j | GMD2_ONLY + auto_download (NO buggy wrapper) | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
