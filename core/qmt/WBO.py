@@ -178,7 +178,7 @@ def _get_mdata(ContextInfo, fields, codes, period, count, subscribe=False):
         print('[StockAnalysis][MDATA] DL_FAIL %s' % str(_de)[:100])
     return {}
 
-def _get_mdata_range(ContextInfo, fields, codes, period):
+def _get_mdata_range(ContextInfo, fields, codes, period, start=None, end=None):
     """Get ~120 daily bars via get_market_data2 with explicit date range."""
     ctx = getattr(ContextInfo, 'context', None)
     import pandas as pd
@@ -187,7 +187,9 @@ def _get_mdata_range(ContextInfo, fields, codes, period):
         return {}
     # 2026-11-26: 用户要求全历史从2008起（本地kline_store已有2009起，这里做QMT交叉验证）
     _end = _dt.date.today().strftime('%Y%m%d')
-    _start = '20080101' 
+    _start = start or '20080101'
+    if end:
+        _end = end
     try:
         ori = ctx.get_market_data2(fields, codes, period, _start, _end,
                                     -1, 'none', True, False)
@@ -293,6 +295,42 @@ def _export_market_data(ContextInfo):
                     _log("KLINE_REQUEST", n=len(_req_codes), codes=_req_codes[:5])
             except Exception:
                 pass
+            # 2026-11-26: 历史全量导出请求（一次性补2008起数据到kline_store）
+            try:
+                _hp = os.path.join(_bridge_dir(), "kline_history_request.json")
+                _hd = json.load(open(_hp, encoding="utf-8"))
+                _hcodes = [c for c in (_hd.get("codes") or []) if c]
+                if _hcodes and _hd.get("status") == "pending":
+                    _hstart = str(_hd.get("start") or "20080101")
+                    _hend = time.strftime('%Y%m%d')
+                    _allhist = {}
+                    for _hc in _hcodes[:50]:
+                        try:
+                            _hr = _get_mdata_range(ContextInfo,
+                                ['close','open','high','low','volume'], [_hc], "1d", _hstart)
+                            _df = (_hr or {}).get(_hc)
+                            if _df is not None and len(_df) > 0:
+                                _allhist[_hc] = [{"date": str(_ix).replace("-", ""),
+                                                  "close": float(_r["close"]),
+                                                  "open": float(_r["open"]),
+                                                  "high": float(_r["high"]),
+                                                  "low": float(_r["low"]),
+                                                  "volume": float(_r["volume"])}
+                                                 for _ix, _r in _df.iterrows()]
+                        except Exception:
+                            continue
+                    if _allhist:
+                        _hp2 = os.path.join(_bridge_dir(), "kline_history_export.json")
+                        json.dump({"ts": now, "start": _hstart, "bars": _allhist},
+                                  open(_hp2 + ".tmp", "w", encoding="utf-8"), ensure_ascii=False)
+                        os.replace(_hp2 + ".tmp", _hp2)
+                        _hd["status"] = "done"
+                        _hd["n"] = len(_allhist)
+                        json.dump(_hd, open(_hp + ".tmp", "w", encoding="utf-8"), ensure_ascii=False)
+                        os.replace(_hp + ".tmp", _hp)
+                        _log("HISTORY_EXPORT", n=len(_allhist))
+            except Exception:
+                pass
             # WBO BATCH=8 WBO66WBO120WBOQMT
             _idx = int(getattr(ContextInfo, "_kline_cursor", 0))
             if _req_codes:
@@ -381,7 +419,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126z | financial str-call fix | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261127a | history export request | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
