@@ -315,16 +315,12 @@ def _export_market_data(ContextInfo):
                 pass
             _kl = {}
             for _c in _batch:
-                # 2026-11-26 增量更新：本地已有该票bars时只取近10根，不做全量137根
+                # 2026-11-26 用户定稿：QMT只取当日1根，历史由本地kline_store提供。
+                # _qmt_store.sync() 每轮把这1根写回kline_store，选股只读kline_store。
                 _existing = _all.get(_c) or []
-                if len(_existing) >= 100:
-                    _d = _get_mdata(ContextInfo, ['close','open','high','low','volume'],
-                                    [_c], "1d", 10, False)
-                    _need_merge = True
-                else:
-                    _d = _get_mdata_range(ContextInfo, ['close','open','high','low','volume'],
-                                          [_c], "1d")
-                    _need_merge = False
+                _d = _get_mdata(ContextInfo, ['close','open','high','low','volume'],
+                                [_c], "1d", 1, False)
+                _need_merge = True
                 _df = (_d or {}).get(_c)
                 if _df is None and _d:
                     # key 格式差异兜底：SZ/SH 后缀或裸码互换
@@ -385,7 +381,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126w | full history from 2008 | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261126x | today-1bar only, sync to kline_store | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
