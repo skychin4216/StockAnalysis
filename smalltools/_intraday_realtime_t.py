@@ -34,10 +34,21 @@ def _vwap(bars):
     return tv/sv if sv>0 else (bars[-1].get('c') if bars else 0)
 
 
-def analyze(code, last_price=None, now_hhmm=None):
-    """实时做T决策。code 任意格式；bars 来自 QMT minute_export.json。"""
-    bars=load_minute(code)
+def analyze(code, last_price=None, now_hhmm=None, snaps=None, index_snaps=None):
+    """实时做T决策。code 任意格式；bars 来自 QMT minute_export.json。
+
+    2026-11-27：先过 _t_direction_gate 的【大盘+个股走势方向闸】（用户定稿，
+    三份手册口径），不允许或方向确定后，实时量能/趋势只用于「扣扳机」与微调，
+    不再自行决定方向。"""
+    from _t_direction_gate import direction as _dir
     empty={'action':'HOLD','reason':'','confidence':0}
+    _gate = {}
+    if snaps:
+        _gate = _dir(snaps[-120:], index_snaps, now_hhmm=now_hhmm)
+        if not _gate.get('allow'):
+            return dict(empty, reason='方向闸: '+str(_gate.get('reason') or ''),
+                        confidence=0, direction_gate=_gate)
+    bars=load_minute(code)
     if not bars or len(bars)<20:
         return dict(empty,reason='分时数据不足(<20根)')
     cs=[float(b.get('c') or 0) for b in bars]
@@ -77,7 +88,10 @@ def analyze(code, last_price=None, now_hhmm=None):
         return dict(empty,reason='尾盘≥14:30 平T仓不留隔夜',confidence=90,
                     seg=seg,vwap=round(vwap,3),dev=round(dev,2),vol_ratio=round(vr,2),
                     trend=round(slope,3),session_hint=hint)
+    # 方向闸偏好（用户定稿：大盘跌+个股向上→反T，大盘涨+个股向上→正T）
+    _prefer=_gate.get('prefer')
     score=0; bd=[]
+    if _prefer: bd.append('方向闸:%s(%s)'%(_prefer,_gate.get('reason','')))
     # 正T：低位 + 缩量企稳 + 动量转正
     if dev<=-0.4: score+=2; bd.append('VWAP下方%.2f%%'%dev)
     if vr<0.7: score+=2; bd.append('缩量%.2f(抛压衰竭)'%vr)
@@ -93,7 +107,10 @@ def analyze(code, last_price=None, now_hhmm=None):
     if slope<0 or cross_dn: rscore+=2; rd.append('VWAP下行/下穿')
     if mom5<-0.2: rscore+=1; rd.append('5分钟动量%.2f%%'%mom5)
     if conf>=30 and seg==high_seg: rscore+=2; rd.append('时段经验高点段%d'%seg)
+    if _prefer=='BUY': score+=3
+    elif _prefer=='RTS': rscore+=3
     base={'seg':seg,'vwap':round(vwap,3),'dev':round(dev,2),
+          'direction_gate':_gate,
           'vol_ratio':round(vr,2),'trend':round(slope,3),'mom5':round(mom5,2),
           'session_hint':hint,'score_buy':score,'score_sell':rscore}
     if score>=5 and score>rscore:

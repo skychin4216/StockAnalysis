@@ -1195,9 +1195,12 @@ def _tt_n_signal_synthesize(ctx, node, inputs):
                 __import__('_intraday_t_signal', fromlist=['load_minute']).load_minute(
                     h.get('code', '')),
                 (cur_map.get(h['code']) or {}).get('price')))() if cur_map is not None else {},
-            # 2026-11-27 用户定稿：盘中实时动态做T（实时量能+VWAP趋势+每票时段经验）
-            't_realtime': __import__('_intraday_realtime_t', fromlist=['analyze']).analyze(
-                h.get('code', ''), (cur_map.get(h['code']) or {}).get('price')),
+            # 2026-11-27 用户定稿：盘中实时动态做T（方向闸+实时量能+VWAP+时段经验）
+            't_realtime': (lambda: __import__('_intraday_realtime_t', fromlist=['analyze']).analyze(
+                h.get('code', ''), (cur_map.get(h['code']) or {}).get('price'),
+                snaps=h.get('snaps', []),
+                index_snaps=(lambda: __import__('_kline_store',fromlist=['load_store']).load_store()
+                             .get('sh000001',{}).get('snaps') or [])()))(),
             # 盘前计划保留作参考（不主导决策）
             't_plan': __import__('_t_plan_signal', fromlist=['plan']).plan(
                 h.get('snaps', [])[-120:], (cur_map.get(h['code']) or {}).get('price')),
@@ -1308,9 +1311,12 @@ def run_t_trade(asof=None, use_realtime=None):
             'intraday': (lambda: (lambda m: __import__('_intraday_t_signal', fromlist=['analyze']).analyze(
                 __import__('_intraday_t_signal', fromlist=['load_minute']).load_minute(
                     h.get('code', '')), (m.get(h.get('code')) or {}).get('price')))(cur_map))(),
-            # 2026-11-27 盘中实时动态做T
+            # 2026-11-27 盘中实时动态做T（含方向闸）
             't_realtime': __import__('_intraday_realtime_t', fromlist=['analyze']).analyze(
-                h.get('code', ''), (cur_map.get(h.get('code')) or {}).get('price')),
+                h.get('code', ''), (cur_map.get(h.get('code')) or {}).get('price'),
+                snaps=live,
+                index_snaps=(__import__('_kline_store',fromlist=['load_store']).load_store()
+                             .get('sh000001',{}).get('snaps') or [])),
             't_plan': __import__('_t_plan_signal', fromlist=['plan']).plan(
                 live[-120:], (cur_map.get(h.get('code')) or {}).get('price')),
         }

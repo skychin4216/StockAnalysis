@@ -33,8 +33,12 @@ if _SMALL not in sys.path:
 
 CAND_FILE = os.path.join(_ROOT, "AutoQuant", "data", "candidates_quant.json")
 HOLDINGS_FILE = os.path.join(_ROOT, "data", "_quant_holdings.json")  # 量化持仓仓库（主账户）
-VIRTUAL_CAPITAL = float(os.environ.get("QUANT_CAPITAL", "100000"))   # 模拟盘虚拟资金
-MAX_PER_ROUND = int(os.environ.get("QUANT_MAX_OPEN", "5"))           # 单轮最多开仓（与 MAX_OPEN_PER_ROUND 一致）
+# 2026-11-27 用户定稿：QMT 模拟账户最大资金 5 万、最多持股 3 只、
+# 最大仓位 6 层 = 3 万（60%）。环境变量仍可覆盖，不破坏现有部署。
+VIRTUAL_CAPITAL = float(os.environ.get("QUANT_CAPITAL", "50000"))
+MAX_PER_ROUND = int(os.environ.get("QUANT_MAX_OPEN", "3"))
+MAX_HOLDINGS = int(os.environ.get("QUANT_MAX_HOLD", "3"))            # 最多持股 3 只
+MAX_POSITION_LAYERS = 6                                              # 6层仓 = 60%
 
 
 def load_candidates(path: str = CAND_FILE):
@@ -114,13 +118,20 @@ def _price_map(secids):
         return {}
 
 
-def build_orders(buy_list, price_map, capital: float = VIRTUAL_CAPITAL):
+def build_orders(buy_list, price_map, capital: float = VIRTUAL_CAPITAL,
+                 held_count: int = 0):
+    """2026-11-27 用户定稿：总仓位6层(60%)，最多持股3只，按剩余名额均分。"""
     orders = []
+    slots = max(0, MAX_HOLDINGS - held_count)
+    if slots <= 0:
+        return orders
+    buy_list = buy_list[:slots]
     n = max(1, len(buy_list))
-    # 2026-11-27 修：单票资金硬上限 25%（风控单票 30%，留余量）。
-    # 旧版 per=capital/n 在只有 1 只候选时把全部资金押单票（实测 49.4% > 30%）
-    # → risk_check 必拒 → 持仓恒为空。至少按 4 只分散度分配。
-    per = min(capital / max(n, 4), capital * 0.25)
+    # 总可用资金 = 6层仓上限；按「最多3只」均分，单票再受风控30%约束
+    total_cap = capital * MAX_POSITION_LAYERS / 10.0
+    per = min(total_cap / MAX_HOLDINGS, capital * 0.20)
+    # 已有持仓占用资金
+    per = min(per, max(0.0, total_cap - held_count * per) / max(1, n))
     for p in buy_list:
         price = price_map.get(p["secid"]) or 0.0
         if price <= 0:
@@ -388,15 +399,28 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
     if not elig:
         return "本轮无符合买入条件的候选（pass/ratio 不足）" + (mgr and ("；" + mgr) or "")
     from core.algorithms.quant_pick import pick as _quant_pick, print_diagnosis
-    # 2026-11-27 修：六层闸门 L1(放量确认)/L2(资金净流入) 是动量口径，
-    # 与 WBO「波谷缩量低吸」天然冲突 → 候选恒被 L1 淘汰 → 持仓长期空仓。
-    # WBO 主战场候选改为只过 L3 大盘CRASH 闸（安全底线），其余按 ratio 排序取 top-N。
+    # 2026-11-27 回测定稿(data/_stats/short_gate_bt.json, 250只2018起)：
+    #   G1 pass>=5 → 0笔全否(WBO链pass恒1)，已删；
+    #   G2 放量确认 → +2.84%/盈亏1.57 优于无闸 +1.74%/1.42，保留为【软加分】；
+    #   G3 OBV资金流 → +1.70%/1.43 无增益，删除硬闸。
+    # WBO 主战场候选：只过 L3 大盘CRASH 底线 + 放量软加分，按综合分排序。
     _wbo_mode = any(str(p.get("period") or "") in ("短线", "short", "short_term") for p in elig)
     res = {}   # WBO 分支不走 _quant_pick，先初始化避免后面引用未定义
     if _wbo_mode:
         _crash = str(market_state or "").upper() in ("CRASH",)
-        ranked = [] if _crash else sorted(elig, key=lambda x: (x.get("ratio", 0), x.get("pass", 0)), reverse=True)[:MAX_PER_ROUND]
-        print("[auto_trader] WBO主战场模式：跳过L1/L2动量闸，候选 %d 只" % len(ranked))
+        if _crash:
+            ranked = []
+        else:
+            for _p in elig:
+                _sn = (store.get(_p.get("secid"), {}).get("snaps") or [])[-25:]
+                _vs = [float(s.get("volume") or 0) for s in _sn]
+                _v5 = sum(_vs[-5:])/5 if len(_vs)>=5 else 0
+                _v20 = sum(_vs[-20:])/20 if len(_vs)>=20 else 0
+                # 放量确认：近5日均量 >= 近20日*1.1 → 软加分0.15
+                _p["_vol_bonus"] = 0.15 if (_v20>0 and _v5>=_v20*1.1) else 0.0
+            ranked = sorted(elig, key=lambda x: (float(x.get("ratio") or 0)+x.get("_vol_bonus",0),
+                                                 x.get("pass") or 0), reverse=True)[:MAX_PER_ROUND]
+        print("[auto_trader] WBO模式(pass闸已删/放量软加分/无OBV硬闸)：候选 %d 只" % len(ranked))
     else:
         res = _quant_pick(elig, store, market_state, ev_map, max_per_round=1, diagnose=True)
         ranked = res["picks"]
@@ -405,7 +429,16 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
     if not ranked:
         return "本轮无可用候选（WBO主战场/六层闸门均未通过）" + (mgr and ("；" + mgr) or "")
     price_map = _price_map([p["secid"] for p in ranked])
-    orders = build_orders(ranked, price_map)
+    # 2026-11-27 通用规则：大盘下跌趋势时优先「得分高+市值小+单价低」。
+    # 只调整优先顺序，不动任何风控闸门；非下跌市原样返回。
+    try:
+        from _regime_pick_rank import rank as _regime_rank
+        ranked, _reg, _rnote = _regime_rank(ranked, price_map)
+        if _rnote: print("[regime_pick] " + _rnote)
+    except Exception:
+        pass
+    _held = len(load_holdings())
+    orders = build_orders(ranked, price_map, held_count=_held)
     if not orders:
         return "候选均无有效收盘价，无法下单" + (mgr and ("；" + mgr) or "")
     gw, res = apply_orders(orders, live=live)

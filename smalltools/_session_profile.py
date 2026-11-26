@@ -44,7 +44,7 @@ def build():
             byseg={i:[] for i in range(8)}
             for b in bars:
                 byseg[seg_of(b.get('t'))].append(b)
-            seq=[b for b in bars if b.get('c')]
+            seq=[b for b in bars if float(b.get('c') or 0)>0]   # 剔除0价脏点
             if not seq: continue
             cs=[float(b['c']) for b in seq]
             hi=max(cs); lo=min(cs)
@@ -58,8 +58,8 @@ def build():
                 ss=byseg[i]
                 if not ss: continue
                 p['seg_cnt'][i]+=1
-                sc=[float(x['c']) for x in ss]
-                if sc[0]>0 and (sc[-1]/min(sc)-1)*100>=0.6: p['pull'][i]+=1
+                sc=[float(x['c']) for x in ss if float(x.get('c') or 0)>0]
+                if sc and min(sc)>0 and (sc[-1]/min(sc)-1)*100>=0.6: p['pull'][i]+=1
             if lo>0: p['amps'].append((hi-lo)/lo*100)
             p['days']+=1
     out={}
