@@ -279,12 +279,28 @@ def _export_market_data(ContextInfo):
             with open(_pp, "r", encoding="utf-8") as _f:
                 _pool = json.load(_f)
             _codes = _pool.get("codes") or []
+            # 2026-11-26: PC requested codes take priority (e.g. sh600103 not in pool)
+            _req_codes = []
+            try:
+                _rp = os.path.join(_bridge_dir(), "kline_request.json")
+                _rd = json.load(open(_rp, encoding="utf-8"))
+                for _r in (_rd.get("requests") or []):
+                    if _r.get("status") == "pending" and _r.get("code"):
+                        _req_codes.append(_r["code"])
+                if _req_codes:
+                    _log("KLINE_REQUEST", n=len(_req_codes), codes=_req_codes[:5])
+            except Exception:
+                pass
             # WBO BATCH=8 WBO66WBO120WBOQMT
             _idx = int(getattr(ContextInfo, "_kline_cursor", 0))
-            _batch = _codes[_idx:_idx+8]
-            if not _batch and _codes:
-                _idx = 0; _batch = _codes[:8]
-            ContextInfo._kline_cursor = (_idx + 8) % max(1, len(_codes))
+            if _req_codes:
+                _batch = _req_codes[:8]
+                # mark done after fetch (below)
+            else:
+                _batch = _codes[_idx:_idx+8]
+                if not _batch and _codes:
+                    _idx = 0; _batch = _codes[:8]
+                ContextInfo._kline_cursor = (_idx + 8) % max(1, len(_codes))
             _kl = {}
             for _c in _batch:
                 # QMT get_market_data2: count 只返回当日; 用 start/end 区间拿历史120根
@@ -322,6 +338,19 @@ def _export_market_data(ContextInfo):
                     json.dump({"ts": now, "bars": _all}, _f, ensure_ascii=False)
                 os.replace(_tmp, _kp)
                 _log("KLINE_EXPORT", batch=len(_kl), total=len(_all), cursor=ContextInfo._kline_cursor)
+                # mark requested codes done
+                if _req_codes and _kl:
+                    try:
+                        _rd = json.load(open(_rp, encoding="utf-8"))
+                        for _r in (_rd.get("requests") or []):
+                            if _r.get("code") in _kl:
+                                _r["status"] = "done"
+                                _r["have_bars"] = len(_kl[_r["code"]])
+                                _r["done_ts"] = now
+                        json.dump(_rd, open(_rp + ".tmp", "w", encoding="utf-8"), ensure_ascii=False)
+                        os.replace(_rp + ".tmp", _rp)
+                    except Exception:
+                        pass
         except Exception as _e:
             try:
                 import traceback as _tb
@@ -336,7 +365,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126q | KLINE date-range (fix 1-bar) | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261126r | KLINE_REQUEST priority | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
