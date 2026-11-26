@@ -27,6 +27,21 @@ object WboShort {
     /** 从本机日线扫描近 lookback 日的主战场买点。 */
     suspend fun scan(ctx: Context, codes: List<String>, asof: String? = null,
                      lookback: Int = 3, maxItems: Int = 5): List<Pick> = withContext(Dispatchers.IO) {
+        // 2026-11-26 P0修：双端判据必须一致 → APK 优先消费 PC 下发的 WBO 候选
+        // （PC _wbo_short.py 用缠论/分形/ZigZag+BB/OBV，本机 WaveDirection 是简化镜像，
+        //  两者会选出不同票）。PC 推送缺失/过期时才走本机兜底。
+        val pcPicks = com.chin.stockanalysis.daemon.PcCandidateBridge.readToday(ctx.applicationContext)
+        if (!pcPicks.isNullOrEmpty()) {
+            return@withContext pcPicks.filter { p ->
+                // PC主算候选 = 短线周期（WBO）；中长线不进短线池
+                p.period == "短线" || p.period.equals("short", true) ||
+                    (codes.isEmpty() || p.code in codes)
+            }.take(maxItems).map { p ->
+                Pick(code = p.code, name = p.name, score = p.score,
+                     reason = "WBO主战场(PC主算·${p.period})", scheme = "PC", flag = "PC主算",
+                     signalDate = asof ?: "")
+            }
+        }
         val dao = StockDatabase.getInstance(ctx.applicationContext).dailySnapshotDao()
         val out = mutableListOf<Pick>()
         for (code in codes) {
