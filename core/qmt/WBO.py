@@ -117,11 +117,22 @@ def _get_mdata(ContextInfo, fields, codes, period, count, subscribe=False):
     kw = {"period": period, "count": count, "dividend_type": "none",
           "subscribe": subscribe}
     try:
-        return ContextInfo.get_market_data_ex(fields, codes, **kw)
-    except TypeError:
+        _r = ContextInfo.get_market_data_ex(fields, codes, **kw)
+        if not getattr(ContextInfo, "_sig_logged", False):
+            print('[StockAnalysis][MDATA_SIG] A: fields_positional OK')
+            ContextInfo._sig_logged = True
+        return _r
+    except TypeError as e1:
         try:
-            return ContextInfo.get_market_data_ex([], codes, **kw)
-        except TypeError:
+            _r = ContextInfo.get_market_data_ex([], codes, **kw)
+            if not getattr(ContextInfo, "_sig_logged", False):
+                print('[StockAnalysis][MDATA_SIG] B: empty_fields OK (err=%s)' % str(e1)[:60])
+                ContextInfo._sig_logged = True
+            return _r
+        except TypeError as e2:
+            if not getattr(ContextInfo, "_sig_logged", False):
+                print('[StockAnalysis][MDATA_SIG] C: codes_only (err1=%s err2=%s)' % (str(e1)[:40], str(e2)[:40]))
+                ContextInfo._sig_logged = True
             return ContextInfo.get_market_data_ex(codes, **kw)
 
 
@@ -223,6 +234,9 @@ def _export_market_data(ContextInfo):
 
 
 def init(ContextInfo):
+    # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
+    # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
+    print('[StockAnalysis][WBO_BUILD] v20261126c | get_market_data_ex=COMPAT | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
