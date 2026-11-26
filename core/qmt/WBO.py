@@ -251,9 +251,16 @@ def _export_market_data(ContextInfo):
                 _d = _get_mdata(ContextInfo, ['close','open','high','low','volume'],
                     [_c], "1d", 120, False)
                 _df = (_d or {}).get(_c)
+                if _df is None and _d:
+                    # key 格式差异兜底：SZ/SH 后缀或裸码互换
+                    for _k in _d:
+                        if _k.replace('.SH', '').replace('.SZ', '') == _c.replace('.SH', '').replace('.SZ', ''):
+                            _df = _d[_k]
+                            break
                 if not getattr(ContextInfo, "_kline_logged", False):
-                    print('[StockAnalysis][KLINE_DBG] code=%s df=%s rows=%s period=1d' %
-                          (_c, type(_df).__name__, (len(_df) if _df is not None else -1)))
+                    print('[StockAnalysis][KLINE_DBG] code=%s gotkeys=%s df=%s rows=%s' %
+                          (_c, list((_d or {}).keys())[:3], type(_df).__name__,
+                           (len(_df) if _df is not None else -1)))
                     ContextInfo._kline_logged = True
                 if _df is not None and len(_df) > 0:
                     _kl[_c] = [{"date": str(_ix), "close": float(_r["close"]),
@@ -289,7 +296,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126m | GMD2 empty-fallthrough + download | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261126n | GMD2 + key-normalize fallback | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
