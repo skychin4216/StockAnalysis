@@ -279,6 +279,10 @@ def _export_market_data(ContextInfo):
             with open(_pp, "r", encoding="utf-8") as _f:
                 _pool = json.load(_f)
             _codes = _pool.get("codes") or []
+            # 2026-11-26: 只拉主板(sh600/601/603/605, sz000/001/002/003)，过滤科创/创业/北交
+            _codes = [c for c in _codes if
+                      (c.startswith(("600.", "601.", "603.", "605.")) and c.endswith(".SH")) or
+                      (c.startswith(("000.", "001.", "002.", "003.")) and c.endswith(".SZ"))]
             # 2026-11-26: PC requested codes take priority (e.g. sh600103 not in pool)
             _req_codes = []
             try:
@@ -303,9 +307,16 @@ def _export_market_data(ContextInfo):
                 ContextInfo._kline_cursor = (_idx + 8) % max(1, len(_codes))
             _kl = {}
             for _c in _batch:
-                # QMT get_market_data2: count 只返回当日; 用 start/end 区间拿历史120根
-                _d = _get_mdata_range(ContextInfo, ['close','open','high','low','volume'],
-                    [_c], "1d")
+                # 2026-11-26 增量更新：本地已有该票bars时只取近10根，不做全量137根
+                _existing = _all.get(_c) or []
+                if len(_existing) >= 100:
+                    _d = _get_mdata(ContextInfo, ['close','open','high','low','volume'],
+                                    [_c], "1d", 10, False)
+                    _need_merge = True
+                else:
+                    _d = _get_mdata_range(ContextInfo, ['close','open','high','low','volume'],
+                                          [_c], "1d")
+                    _need_merge = False
                 _df = (_d or {}).get(_c)
                 if _df is None and _d:
                     # key 格式差异兜底：SZ/SH 后缀或裸码互换
@@ -319,10 +330,18 @@ def _export_market_data(ContextInfo):
                            (len(_df) if _df is not None else -1)))
                     ContextInfo._kline_logged = True
                 if _df is not None and len(_df) > 0:
-                    _kl[_c] = [{"date": str(_ix), "close": float(_r["close"]),
-                                "open": float(_r["open"]), "high": float(_r["high"]),
-                                "low": float(_r["low"]), "volume": float(_r["volume"])}
-                               for _ix, _r in _df.iterrows()]
+                    _new_rows = [{"date": str(_ix).replace("-", ""), "close": float(_r["close"]),
+                                  "open": float(_r["open"]), "high": float(_r["high"]),
+                                  "low": float(_r["low"]), "volume": float(_r["volume"])}
+                                 for _ix, _r in _df.iterrows()]
+                    if _need_merge and _existing:
+                        _by_date = {r["date"]: r for r in _existing}
+                        for _r in _new_rows:
+                            _by_date[_r["date"]] = _r
+                        _merged = sorted(_by_date.values(), key=lambda r: r["date"])
+                        _kl[_c] = _merged[-200:]
+                    else:
+                        _kl[_c] = _new_rows
             # WBO8
             _kp = os.path.join(_bridge_dir(), 'kline_export.json')
             _all = {}
@@ -365,7 +384,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126r | KLINE_REQUEST priority | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261126s | mainboard+incremental KLINE | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
