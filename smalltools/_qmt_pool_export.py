@@ -31,8 +31,11 @@ def to_qmt(code):
     return num + '.' + mkt
 
 
-def export(include_midcap=False):
-    """导出股池（供守护每轮调用，无 argparse 副作用）。返回 out dict。"""
+def export(include_midcap=False, include_all=True):
+    """导出股池（供守护每轮调用，无 argparse 副作用）。返回 out dict。
+    2026-11-26：加入股池四页(备选/龙头/行业/概念) + 用户点名龙头票；
+    include_all=True 时加入 kline_store 全池777只。
+    """
     codes = set()
     try:
         d = json.load(open(UNIV, encoding='utf-8'))
@@ -53,10 +56,32 @@ def export(include_midcap=False):
             codes.add(to_qmt(w.get('code')))
     except Exception:
         pass
+    # 2026-11-26：股池四页(备选/龙头/行业/概念) + 用户点名龙头票
+    src4 = []
+    try:
+        from _resonance_pool import pool_codes, USER_LEADERS
+        src4 = [c for c, _src in pool_codes()]
+        for c in USER_LEADERS:
+            src4.append(c)
+    except Exception:
+        pass
+    for c in src4:
+        codes.add(to_qmt(c))
+    # 可选：kline_store 全池（777只）
+    if include_all:
+        try:
+            from _kline_store import load_store
+            for c in load_store():
+                if not c.startswith(('sh000', 'sz399', 'bj899')):
+                    codes.add(to_qmt(c))
+        except Exception:
+            pass
     out = {'ts': time.time(), 'codes': sorted(codes),
            'meta': {'n': len(codes),
-                    'sources': ['watch', 'leaders', 'holdings', '_watchlist']
-                               + (['midcap'] if include_midcap else [])}}
+                    'sources': ['watch', 'leaders', 'holdings', '_watchlist',
+                                'pool4pages', 'user_leaders']
+                               + (['midcap'] if include_midcap else [])
+                               + (['all_kline_store'] if include_all else [])}}
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
     return out
@@ -65,8 +90,9 @@ def export(include_midcap=False):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--include-midcap', action='store_true')
+    ap.add_argument('--include-all', action='store_true', help='加入kline_store全池777只')
     a = ap.parse_args()
-    out = export(a.include_midcap)
+    out = export(a.include_midcap, a.include_all)
     print('导出', out['meta']['n'], '只 ->', OUT)
     print('sample', out['codes'][:10])
 
