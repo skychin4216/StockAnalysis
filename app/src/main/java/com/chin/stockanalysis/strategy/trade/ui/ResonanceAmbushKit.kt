@@ -271,7 +271,8 @@ object ResonanceAmbushKit {
         val watching = mutableListOf<Hit>()
         for (wc in allWatch) {
             if (wc in hitCodes) continue
-            val sn = try { dao.getByCode(wc, 2).sortedBy { it.date } } catch (_: Exception) { emptyList() }
+            // 2026-11-26：取8根，观察中也带信号价(=当前实时价)，D+1~D+5 用未来5根(有则显示)
+            val sn = try { dao.getByCode(wc, 8).sortedBy { it.date } } catch (_: Exception) { emptyList() }
             if (sn.isEmpty()) {
                 val nm = try { db.userWatchlistDao().getByCode(wc)?.stockName } catch (_: Exception) { null } ?: wc
                 watching.add(Hit(wc, nm, 0.0, "缺日线", 0.0, 0, "本机无日线·下拉可补"))
@@ -282,8 +283,19 @@ object ResonanceAmbushKit {
             val g = if (prev > 0) (last.close / prev - 1.0) * 100.0 else 0.0
             val watchNote = weakTrendMap[wc]?.let { "共振达标·$it（趋势闸拦截）" }
                 ?: "当日无≥${MIN_RESONANCE}买共振"
-            watching.add(Hit(wc, last.name, last.close, "观察中", g, 0, watchNote,
-                latestGainPct = g))
+            // 信号价 = 当前实时价(用户口径)；D+1~D+5 = 信号日之后若有未来根则算，否则 null
+            val dn = mutableListOf<Pair<Double, Double>?>()
+            for (d in 1..5) {
+                val k = sn.size - 1 + d
+                if (k < sn.size && last.close > 0) {
+                    val bar = sn[k]
+                    dn.add(Pair((bar.high / last.close - 1) * 100,
+                                (bar.low / last.close - 1) * 100))
+                } else dn.add(null)
+            }
+            watching.add(Hit(wc, last.name, last.close, last.date, g, 0, watchNote,
+                latestGainPct = g, signalPrice = last.close,
+                trendLabel = "观察中", dnRange = dn))
         }
         // 按信号交易日分组（日期倒序 = 最新在前），组内按涨幅升序（越没涨/跌得越多越靠前）
         val groups = hits.groupBy { it.signalDate }

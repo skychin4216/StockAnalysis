@@ -662,8 +662,8 @@ object TechChartKit {
                 val re = ArrayList<Entry>()
                 days.forEach { i ->
                     if (i in bars.indices) {
-                        // 图标画在 K线外避免遮挡；Entry.data 存真实成交价位供标签显示
-                        val y = if (isBuy) bars[i].low * 0.972 else bars[i].high * 1.028
+                        // 2026-11-26：共振圈偏移2.8%→1.2%，放大后Y轴auto-fit不易裁掉信号
+                        val y = if (isBuy) bars[i].low * 0.988 else bars[i].high * 1.012
                         val actual = if (isBuy) bars[i].low else bars[i].high
                         // 2026-11-18 审查修 M4：data 直接存共振标签，Marker 不再依赖脆弱的 dataSetIndex
                         Entry(i.toFloat(), y.toFloat()).apply {

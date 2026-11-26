@@ -148,7 +148,8 @@ class SafeCombinedChart @JvmOverloads constructor(context: Context) : CombinedCh
                 val px = x
                 val py = y + ds.circleRadius + 26f     // 圈下方
                 pricePaint.color = if (isBuy) Color.parseColor("#FF8A80") else Color.parseColor("#A5D6A7")
-                val text = String.format("%.2f", e.y / if (isBuy) buyDiv else sellDiv)
+                // 2026-11-26：共振圈偏移改为1.2%，同步反推真实价
+                val text = String.format("%.2f", e.y / if (isBuy) 0.988f else 1.012f)
                 canvas.drawText(text, px, py, pricePaint)
             }
         }

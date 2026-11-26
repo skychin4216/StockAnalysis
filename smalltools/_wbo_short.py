@@ -29,6 +29,19 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
     返回 [(dict item)]，字段与 usecase_screen 的订单 item 对齐：
       code/name/score/reason/extra/limit_up
     """
+    # 2026-11-26 用户任务6：共振埋伏信号接入短线加权
+    # 近期回溯 n=9 D+1~D+5 胜率100%/均+14.85%（样本小，仅作加分不当硬门槛）
+    resonance_bonus = {}
+    try:
+        _rp = os.path.join(ROOT, 'data', '_resonance_ambush.json')
+        _rd = json.load(open(_rp, encoding='utf-8'))
+        for _grp in (_rd.get('groups') or []):
+            for _it in (_grp.get('items') or _grp.get('hits') or []):
+                _code = _it.get('code') or ''
+                if _code:
+                    resonance_bonus[_code] = resonance_bonus.get(_code, 0) + 20
+    except Exception:
+        pass
     c = []
     for code, source in pool_codes(store):
         item = store.get(code) or {}
@@ -56,14 +69,17 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
         if hit is None:
             continue
         last = snaps[-1]
+        _bonus = resonance_bonus.get(code, 0)
         c.append({
             'code': code, 'name': item.get('name') or code,
-            'score': 80 if mark.get('scheme') == 'C' else (70 if mark.get('scheme') == 'B' else 60),
-            'reason': 'WBO主战场买(%s) %s %s' % (
-                mark.get('scheme', 'A'), snaps[hit]['date'], mark.get('flag', '')),
+            'score': (80 if mark.get('scheme') == 'C' else (70 if mark.get('scheme') == 'B' else 60)) + _bonus,
+            'reason': 'WBO主战场买(%s) %s %s%s' % (
+                mark.get('scheme', 'A'), snaps[hit]['date'], mark.get('flag', ''),
+                ' +共振埋伏' if _bonus else ''),
             'extra': {
                 'wbo_scheme': mark.get('scheme'), 'wbo_flag': mark.get('flag'),
                 'wbo_signal_date': snaps[hit]['date'], 'pool_source': source,
+                'resonance_bonus': _bonus,
             },
             'limit_up': False,
         })

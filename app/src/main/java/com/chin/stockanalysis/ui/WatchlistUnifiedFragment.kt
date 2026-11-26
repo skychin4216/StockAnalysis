@@ -176,7 +176,23 @@ class WatchlistUnifiedFragment : Fragment() {
             holdSelected = holdOnly,
             onHold = { ambushCtl?.hide(); setHoldOnly(true) },
             onAmbush = { ambushCtl?.show() ?: setHoldOnly(false) },
-            onSearchText = { q -> filterQuery = q; renderList() },
+            // 2026-11-26：搜索即时显示——输入即联网解析，命中就临时加入列表，无需再点🔍
+            onSearchText = { q ->
+                filterQuery = q
+                renderList()
+                if (q.length >= 2) {
+                    viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                        val r = com.chin.stockanalysis.util.StockSearchResolver.resolve(q, requireContext())
+                        if (r != null && r.code !in manualAddedStocks.map { it.code }) {
+                            withContext(Dispatchers.Main) {
+                                manualAddedStocks.add(0, StockTableHelper.StockDisplayItem(
+                                    code = r.code, name = r.name, source = "search_live"))
+                                if (filterQuery == q) renderList()
+                            }
+                        }
+                    }
+                }
+            },
             // 2026-11-16：回车/点🔍 → 先查「PC池 + 手动添加 + 自选表」三处，
             // 真的没有才弹添加确认框（已添加过的不重复弹，直接在列表里显示）。
             onSubmitText = { q ->
