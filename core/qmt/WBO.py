@@ -246,8 +246,9 @@ def _export_market_data(ContextInfo):
             ContextInfo._kline_cursor = (_idx + 8) % max(1, len(_codes))
             _kl = {}
             for _c in _batch:
-                _d = _get_mdata(ContextInfo, ['close','open','high','low','volume'],
-                    [_c], "1d", 120, False)
+                # QMT get_market_data2: count 只返回当日; 用 start/end 区间拿历史120根
+                _d = _get_mdata_range(ContextInfo, ['close','open','high','low','volume'],
+                    [_c], "1d")
                 _df = (_d or {}).get(_c)
                 if _df is None and _d:
                     # key 格式差异兜底：SZ/SH 后缀或裸码互换
@@ -294,7 +295,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126p | holdings-first minute export | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261126q | KLINE date-range (fix 1-bar) | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
