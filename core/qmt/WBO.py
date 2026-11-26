@@ -156,21 +156,19 @@ def _get_mdata(ContextInfo, fields, codes, period, count, subscribe=False):
 
     # 2nd attempt: download history for each code then retry (fixes missing 1d)
     try:
-        dl = getattr(ctx, 'download_history_data', None)
-        if dl and codes:
-            # QMT requires yyyymmdd date strings (not empty) for history download
-            import datetime as _dt
-            _end = _dt.date.today().strftime('%Y%m%d')
-            _start = (_dt.date.today() - _dt.timedelta(days=400)).strftime('%Y%m%d')
-            for _c in codes:
+        # QMT built-in ContextInfo.context has NO download_history_data.
+        # Correct way: subscribe_quote(code, period, dividend_type, callback) then GMD2.
+        sub = getattr(ctx, 'subscribe_quote', None)
+        if sub and codes:
+            for _c in codes[:8]:
                 try:
-                    dl(_c, period, _start, _end)
-                except Exception as _de:
-                    if not getattr(ContextInfo, '_dl_err_logged', False):
-                        print('[StockAnalysis][DL_ERR] %s %s' % (_c, str(_de)[:80]))
-                        ContextInfo._dl_err_logged = True
+                    sub(_c, period, 'none', None)
+                except Exception as _se:
+                    if not getattr(ContextInfo, '_sub_err_logged', False):
+                        print('[StockAnalysis][SUB_ERR] %s %s' % (_c, str(_se)[:80]))
+                        ContextInfo._sub_err_logged = True
             ori = ctx.get_market_data2(fields, codes, period, '', '', count,
-                                        'none', True, subscribe)
+                                        'none', True, True)
             r = _to_df(ori)
             if r and any(len(v) > 0 for v in r.values()):
                 print('[StockAnalysis][MDATA] GMD2_AFTER_DL_OK period=%s' % period)
@@ -296,7 +294,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126n | GMD2 + key-normalize fallback | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261126o | GMD2 + subscribe_quote (no download API) | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
