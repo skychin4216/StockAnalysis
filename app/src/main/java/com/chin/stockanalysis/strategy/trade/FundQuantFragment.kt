@@ -53,7 +53,7 @@ class FundQuantFragment : QuantFragmentBase() {
 
     /**
      * 2026-11-06：基金持仓落 real_positions(accountId=FundQuant)，
-     * 而基类「基金量化持仓」读 strategy_trade_order（基金链无 generate_orders 节点）→ 必然空表。
+     * 而基类「基金量化入选」读 strategy_trade_order（基金链无 generate_orders 节点）→ 必然空表。
      */
     override suspend fun loadAccountRows(
         db: com.chin.stockanalysis.stock.database.StockDatabase

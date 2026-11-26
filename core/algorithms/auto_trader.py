@@ -59,8 +59,16 @@ def load_candidates(path: str = CAND_FILE):
 
 
 def pick_buy_list(picks, max_per_round: int = MAX_PER_ROUND, min_pass: int = 5):
-    """过滤门槛：ratio 与 pass。返回入围候选（后续 rank 叠加多因子）。"""
-    return [p for p in picks if p["ratio"] >= 0.5 and p["pass"] >= min_pass]
+    """过滤门槛（2026-11-27 修）：不再硬卡 pass>=5。
+
+    历史遗留：旧三态 XML 链会写 pass=5~8；WBO 链在 _publish_candidates 里
+    pass 恒为 1（ex.get("pass",1)）。继续卡 5 会让所有候选被拒 →
+    data/_quant_holdings.json 长期为空 → APK「工作台→持仓」恒空仓。
+    改为按 ratio 排序取 top-N；pass 仅作为同分时的排序参考，不作硬门槛。
+    """
+    ok = [p for p in picks if p.get("ratio", 0) >= 0.5]
+    ok.sort(key=lambda x: (x.get("ratio", 0), x.get("pass", 0)), reverse=True)
+    return ok[:max_per_round]
 
 
 def rank_buy_list(picks, store, market_state: str = "OSCILLATION",
@@ -109,7 +117,10 @@ def _price_map(secids):
 def build_orders(buy_list, price_map, capital: float = VIRTUAL_CAPITAL):
     orders = []
     n = max(1, len(buy_list))
-    per = capital / n
+    # 2026-11-27 修：单票资金硬上限 25%（风控单票 30%，留余量）。
+    # 旧版 per=capital/n 在只有 1 只候选时把全部资金押单票（实测 49.4% > 30%）
+    # → risk_check 必拒 → 持仓恒为空。至少按 4 只分散度分配。
+    per = min(capital / max(n, 4), capital * 0.25)
     for p in buy_list:
         price = price_map.get(p["secid"]) or 0.0
         if price <= 0:
@@ -377,12 +388,22 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
     if not elig:
         return "本轮无符合买入条件的候选（pass/ratio 不足）" + (mgr and ("；" + mgr) or "")
     from core.algorithms.quant_pick import pick as _quant_pick, print_diagnosis
-    res = _quant_pick(elig, store, market_state, ev_map, max_per_round=1, diagnose=True)
-    ranked = res["picks"]
-    if "diagnosis" in res:
-        print_diagnosis(res["diagnosis"])
+    # 2026-11-27 修：六层闸门 L1(放量确认)/L2(资金净流入) 是动量口径，
+    # 与 WBO「波谷缩量低吸」天然冲突 → 候选恒被 L1 淘汰 → 持仓长期空仓。
+    # WBO 主战场候选改为只过 L3 大盘CRASH 闸（安全底线），其余按 ratio 排序取 top-N。
+    _wbo_mode = any(str(p.get("period") or "") in ("短线", "short", "short_term") for p in elig)
+    res = {}   # WBO 分支不走 _quant_pick，先初始化避免后面引用未定义
+    if _wbo_mode:
+        _crash = str(market_state or "").upper() in ("CRASH",)
+        ranked = [] if _crash else sorted(elig, key=lambda x: (x.get("ratio", 0), x.get("pass", 0)), reverse=True)[:MAX_PER_ROUND]
+        print("[auto_trader] WBO主战场模式：跳过L1/L2动量闸，候选 %d 只" % len(ranked))
+    else:
+        res = _quant_pick(elig, store, market_state, ev_map, max_per_round=1, diagnose=True)
+        ranked = res["picks"]
+        if "diagnosis" in res:
+            print_diagnosis(res["diagnosis"])
     if not ranked:
-        return "六层闸门后无候选（强制空仓：宁可不动，不将就弱票）" + (mgr and ("；" + mgr) or "")
+        return "本轮无可用候选（WBO主战场/六层闸门均未通过）" + (mgr and ("；" + mgr) or "")
     price_map = _price_map([p["secid"] for p in ranked])
     orders = build_orders(ranked, price_map)
     if not orders:
@@ -400,10 +421,13 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
         except Exception as e:  # noqa: BLE001
             msg_up = "；COS上传跳过:%s" % e
 
-    n_ok = len(res.get("ok") or [])
-    n_rej = len(res.get("rejected") or [])
-    ranked_s = "; ".join("%s(%s 综合%.1f 抱团%s)" % (p["secid"], p["name"], p["final"], p["herding_label"])
-                         for p in ranked)
+    # 2026-11-27：WBO 模式不经过 _quant_pick，无 res/final/herding_label 字段
+    n_ok = len((res if isinstance(res, dict) else {}).get("ok") or [])
+    n_rej = len((res if isinstance(res, dict) else {}).get("rejected") or [])
+    ranked_s = "; ".join(
+        "%s(%s ratio%.2f%s)" % (p.get("secid", ""), p.get("name", ""), p.get("ratio", 0),
+                                (" 综合%.1f" % p["final"]) if "final" in p else "")
+        for p in ranked)
     return ("自动买入完成（场景=%s, dry_run=%s, 环境=%s）：成交 %d / 拒单 %d\n%s\n持仓已写 %s%s"
             % (sc, getattr(gw, "dry_run", True), market_state, n_ok, n_rej,
                ranked_s, HOLDINGS_FILE, msg_up))

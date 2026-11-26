@@ -29,6 +29,18 @@ FALLBACK = {
     "LongTermQuant": "长线量化",
 }
 
+# 2026-11-27 用户口径：工作台→选股 下的四个分组叫「量化入选」（展示的是选出的票，
+# 不是持仓）；只有「工作台→持仓」保留「持仓」二字。PC 侧同名单一事实源。
+PICK_SECTION_SUFFIX = "量化入选"
+
+
+def pick_section_label(acc):
+    """账户 id → 选股分组显示名，如 ShortTermQuant → 短线量化入选。"""
+    base = FALLBACK.get(str(acc or ""), "")
+    if base in ("短线量化", "中线量化", "长线量化", "基金量化"):
+        return base.replace("量化", PICK_SECTION_SUFFIX)
+    return base
+
 
 def _load(path, default):
     try:

@@ -4630,6 +4630,15 @@ def run_once(dry=False, candidates_key=None, timed_push=False, use_ctx=True,
     os.makedirs(os.path.dirname(OUT_DEFAULT), exist_ok=True)
     with open(OUT_DEFAULT, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
+    # 2026-11-27 修：候选写盘后立即跑 auto_trader 生成「量化入选/持仓」记账，
+    # 否则 data/_quant_holdings.json 长期不更新 → APK「工作台→持仓」恒空仓。
+    # 仅在非 dry 的真实轮次执行；失败不阻塞推送。
+    if not dry:
+        try:
+            from core.algorithms import auto_trader as _AT
+            _AT.run(reselect=False, live=False, upload=True)
+        except Exception as _e:  # noqa: BLE001
+            print("[auto_trader] 跳过: %s" % str(_e)[:100])
     # 恐慌日抄底 dip_buy：大盘门控触发才出段（自 2026-09-29 接线，此前整条链在 PC 端是死的）。
     # 仅挂入内存 data 供本轮推送/上传，不写 OUT_DEFAULT（避免污染回放/自检用的归档）。
     try:
@@ -6128,6 +6137,12 @@ def _do_round(slot, dry, use_ctx, log):
     try:
         import _minute_archive as _MA
         _MA.archive()
+    except Exception:
+        pass
+    # 2026-11-27：滚动重建「每票日内时段画像」（低点/高点/拉起概率），盘中实时做T用
+    try:
+        import _session_profile as _SP
+        _SP.build()
     except Exception:
         pass
     # 2026-09-11：按间隔先刷新今日盘中实时快照，使本轮「当日选股」主线随盘变化

@@ -67,6 +67,10 @@ abstract class QuantFragmentBase : Fragment() {
     /** 持仓标题前缀（如 "短线量化" / "中线量化"） */
     protected open val positionTitlePrefix: String = ""
 
+    /** 2026-11-27 用户口径：选股页的「量化持仓」改叫「量化入选」；
+     *  只有「工作台 → 持仓」页保留「持仓」二字。内部 sectionTitle 逻辑不变，仅显示层替换。 */
+    private fun displaySection(s: String): String = if (s == "持仓") "入选" else s
+
     // ═══════════════════════════════════════════════════
     // UI 组件
     // ═══════════════════════════════════════════════════
@@ -305,7 +309,7 @@ abstract class QuantFragmentBase : Fragment() {
                 setPadding(0, 2, 0, 2)
             }
             titleRow.addView(TextView(ctx).apply {
-                text = "📌 $sectionTitle"
+                text = "📌 ${if (sectionTitle == "持仓") "入选" else sectionTitle}"
                 textSize = 12f; setTextColor(Color.parseColor(titleColor))
                 setTypeface(null, Typeface.BOLD)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -5975,7 +5979,7 @@ abstract class QuantFragmentBase : Fragment() {
     protected fun renderAccountPositionTable(rows: List<List<String>>) {
         val ctx = requireContext()
         val prefix = if (positionTitlePrefix.isNotEmpty()) positionTitlePrefix else getQuantType()
-        val fullTitle = if (prefix.contains("量化")) prefix + "持仓" else prefix + "量化持仓"
+        val fullTitle = if (prefix.contains("量化")) prefix + "入选" else prefix + "量化入选"
         positionContainer.addView(
             QuantUiKit.titleRow(ctx, QuantUiKit.LIGHT, "📌 $fullTitle",
                 subtitle = "共 " + rows.size + " 只 · 账户 " + accountId,
@@ -6004,14 +6008,15 @@ abstract class QuantFragmentBase : Fragment() {
     private fun renderEmptySection(sectionTitle: String, titleColor: String = "#1A1A2E") {
         val quantType = getQuantType()
         val titlePrefix = if (positionTitlePrefix.isNotEmpty()) positionTitlePrefix else quantType
-        val fullTitle = if (titlePrefix.contains("量化")) "${titlePrefix}${sectionTitle}" else "${titlePrefix}量化${sectionTitle}"
+        val _ds = displaySection(sectionTitle)
+        val fullTitle = if (titlePrefix.contains("量化")) "${titlePrefix}${_ds}" else "${titlePrefix}量化${_ds}"
         val isPickSection = sectionTitle == "选股"
 
         // 标题行 + 「暂无」提示 + 🔄 刷新：统一走公共构件（三周期页 = 浅色主题）
         positionContainer.addView(
             QuantUiKit.titleRow(
                 requireContext(), QuantUiKit.LIGHT, "📌 $fullTitle",
-                subtitle = "暂无${sectionTitle}",
+                subtitle = "暂无${_ds}",
                 trailing = "🔄",
                 titleColorHex = titleColor,
                 textSize = 12f,

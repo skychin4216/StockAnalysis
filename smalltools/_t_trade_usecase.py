@@ -900,12 +900,28 @@ def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
     _tpa = _tp.get('action')
     if _tpa in ('BUY', 'RTS'):
         if (_tpa == 'BUY' and st == BUY) or (_tpa == 'RTS' and st == RTS):
-            score += 15; bd.append('盘前计划+15(%s 置信%d)' % (_tpa, _tp.get('confidence') or 0))
+            score += 8; bd.append('盘前参考+8(%s)' % _tpa)
         else:
-            score -= 12; bd.append('盘前计划-12(方向冲突:%s)' % _tpa)
-        bd.append('挂单 买%s/卖%s' % (_tp.get('buy_px'), _tp.get('sell_px')))
-    elif _tp.get('reason'):
-        bd.append('盘前计划: %s' % _tp['reason'])
+            score -= 5; bd.append('盘前参考-5(方向冲突:%s)' % _tpa)
+    # (8g) 2026-11-27 用户定稿：盘中实时动态做T【主导】
+    # 实时量能+VWAP趋势+每票时段经验；权重高于盘前静态计划
+    _rt = extra.get('t_realtime') or {}
+    _rta = _rt.get('action')
+    _rtc = int(_rt.get('confidence') or 0)
+    if _rta in ('BUY', 'RTS') and _rtc >= 60:
+        if (_rta == 'BUY' and st == BUY) or (_rta == 'RTS' and st == RTS):
+            score += 20; bd.append('实时+20(%s 置信%d)' % (_rta, _rtc))
+        else:
+            score -= 15; bd.append('实时-15(方向冲突:%s)' % _rta)
+        if _rt.get('session_hint'):
+            bd.append(_rt['session_hint'])
+        bd.append('实时 买%s/卖%s' % (_rt.get('buy_px'), _rt.get('sell_px')))
+        # 实时信号置信>=80 且方向冲突 → 直接改向（时效性优先）
+        if _rtc >= 80 and ((_rta == 'BUY' and st != BUY) or (_rta == 'RTS' and st != RTS)):
+            st = BUY if _rta == 'BUY' else RTS
+            bd.append('实时改向→%s(置信%d)' % (_rta, _rtc))
+    elif _rt.get('reason'):
+        bd.append('实时: %s' % _rt['reason'])
     # (8e) 2026-11-26 分时信号（QMT实时1分钟）：数据时效性优先，方向一致加分/冲突减分
     _itd = extra.get('intraday') or {}
     _ita = _itd.get('action')
@@ -984,6 +1000,10 @@ def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
         # 2026-11-26 分时做T信号（QMT 1分钟实时）
         'intraday': {k: _itd.get(k) for k in ('action', 'reason', 'confidence', 'vwap',
                                               'pos', 'dev', 'buy_px', 'sell_px')} if _itd else None,
+        # 2026-11-27 盘中实时动态做T（主导决策）
+        't_realtime': {k: _rt.get(k) for k in ('action','reason','confidence','seg','vwap',
+                                               'dev','vol_ratio','trend','session_hint',
+                                               'buy_px','sell_px')} if _rt else None,
     }
 
 
@@ -1175,7 +1195,10 @@ def _tt_n_signal_synthesize(ctx, node, inputs):
                 __import__('_intraday_t_signal', fromlist=['load_minute']).load_minute(
                     h.get('code', '')),
                 (cur_map.get(h['code']) or {}).get('price')))() if cur_map is not None else {},
-            # 2026-11-27 盘前做T挂单计划（WR+BB+OBV+ATR 回测正期望组合 wbo_t_opt.json）
+            # 2026-11-27 用户定稿：盘中实时动态做T（实时量能+VWAP趋势+每票时段经验）
+            't_realtime': __import__('_intraday_realtime_t', fromlist=['analyze']).analyze(
+                h.get('code', ''), (cur_map.get(h['code']) or {}).get('price')),
+            # 盘前计划保留作参考（不主导决策）
             't_plan': __import__('_t_plan_signal', fromlist=['plan']).plan(
                 h.get('snaps', [])[-120:], (cur_map.get(h['code']) or {}).get('price')),
         }
@@ -1285,7 +1308,9 @@ def run_t_trade(asof=None, use_realtime=None):
             'intraday': (lambda: (lambda m: __import__('_intraday_t_signal', fromlist=['analyze']).analyze(
                 __import__('_intraday_t_signal', fromlist=['load_minute']).load_minute(
                     h.get('code', '')), (m.get(h.get('code')) or {}).get('price')))(cur_map))(),
-            # 2026-11-27 盘前做T挂单计划
+            # 2026-11-27 盘中实时动态做T
+            't_realtime': __import__('_intraday_realtime_t', fromlist=['analyze']).analyze(
+                h.get('code', ''), (cur_map.get(h.get('code')) or {}).get('price')),
             't_plan': __import__('_t_plan_signal', fromlist=['plan']).plan(
                 live[-120:], (cur_map.get(h.get('code')) or {}).get('price')),
         }
