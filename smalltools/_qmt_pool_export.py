@@ -76,8 +76,20 @@ def export(include_midcap=False, include_all=True):
                     codes.add(to_qmt(c))
         except Exception:
             pass
+    # 2026-11-26：跟随exe「仅主板」开关(默认开)过滤QMT要拉的票
+    main_only = True
+    try:
+        _cfg = os.path.join(ROOT, 'data', '_resonance_config.json')
+        if os.path.exists(_cfg):
+            main_only = bool(json.load(open(_cfg, encoding='utf-8')).get('main_board_only', True))
+    except Exception:
+        pass
+    if main_only:
+        codes = {c for c in codes if
+                 (c.startswith(('600.', '601.', '603.', '605.')) and c.endswith('.SH')) or
+                 (c.startswith(('000.', '001.', '002.', '003.')) and c.endswith('.SZ'))}
     out = {'ts': time.time(), 'codes': sorted(codes),
-           'meta': {'n': len(codes),
+           'meta': {'n': len(codes), 'main_board_only': main_only,
                     'sources': ['watch', 'leaders', 'holdings', '_watchlist',
                                 'pool4pages', 'user_leaders']
                                + (['midcap'] if include_midcap else [])

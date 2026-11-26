@@ -279,10 +279,7 @@ def _export_market_data(ContextInfo):
             with open(_pp, "r", encoding="utf-8") as _f:
                 _pool = json.load(_f)
             _codes = _pool.get("codes") or []
-            # 2026-11-26: 只拉主板(sh600/601/603/605, sz000/001/002/003)，过滤科创/创业/北交
-            _codes = [c for c in _codes if
-                      (c.startswith(("600.", "601.", "603.", "605.")) and c.endswith(".SH")) or
-                      (c.startswith(("000.", "001.", "002.", "003.")) and c.endswith(".SZ"))]
+            # 2026-11-26: 主板过滤已由PC _qmt_pool_export根据exe「仅主板」开关完成
             # 2026-11-26: PC requested codes take priority (e.g. sh600103 not in pool)
             _req_codes = []
             try:
@@ -384,7 +381,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126s | mainboard+incremental KLINE | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261126t | PC-driven mainboard + incremental | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
