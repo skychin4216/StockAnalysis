@@ -110,9 +110,15 @@ def _append_fill(rec):
 
 
 def _get_mdata(ContextInfo, fields, codes, period, count, subscribe=False):
-    """ get_market_data_ex - ultra compatible across QMT builds.
-    Try progressively simpler signatures; NEVER use keyword 'field_list'.
-    """
+    """ get_market_data_ex - ultra compatible + full diagnostics. """
+    if not getattr(ContextInfo, "_sig_inspected", False):
+        try:
+            import inspect
+            print('[StockAnalysis][MDATA_SIG] signature=%s' %
+                  str(inspect.signature(ContextInfo.get_market_data_ex))[:220])
+        except Exception as _ie:
+            print('[StockAnalysis][MDATA_SIG] signature_fail=%s' % str(_ie)[:80])
+        ContextInfo._sig_inspected = True
     attempts = [
         ("A_fields_kw", lambda: ContextInfo.get_market_data_ex(
             fields, codes, period=period, count=count,
@@ -131,15 +137,23 @@ def _get_mdata(ContextInfo, fields, codes, period, count, subscribe=False):
         try:
             r = fn()
             if not getattr(ContextInfo, "_sig_logged", False):
-                print('[StockAnalysis][MDATA_SIG] %s OK' % tag)
+                nrows = 0
+                try:
+                    nrows = len(r) if r else 0
+                except Exception:
+                    pass
+                print('[StockAnalysis][MDATA_SIG] %s OK keys=%s n=%s period=%s' %
+                      (tag, (list(r.keys())[:2] if isinstance(r, dict) else type(r).__name__),
+                       nrows, period))
                 ContextInfo._sig_logged = True
             return r
         except Exception as e:
             last_err = e
-            continue
-    if not getattr(ContextInfo, "_sig_logged", False):
-        print('[StockAnalysis][MDATA_SIG] ALL_FAIL last=%s' % str(last_err)[:100])
-        ContextInfo._sig_logged = True
+            if not getattr(ContextInfo, "_sig_all_logged", False):
+                print('[StockAnalysis][MDATA_SIG] %s FAIL %s' % (tag, str(e)[:80]))
+    if not getattr(ContextInfo, "_sig_all_logged", False):
+        print('[StockAnalysis][MDATA_SIG] ALL_FAIL last=%s' % str(last_err)[:120])
+        ContextInfo._sig_all_logged = True
     return {}
 
 def _export_market_data(ContextInfo):
@@ -234,7 +248,11 @@ def _export_market_data(ContextInfo):
                 os.replace(_tmp, _kp)
                 _log("KLINE_EXPORT", batch=len(_kl), total=len(_all), cursor=ContextInfo._kline_cursor)
         except Exception as _e:
-            _log("KLINE_EXPORT_FAIL", err=str(_e)[:120])
+            try:
+                import traceback as _tb
+                _log("KLINE_EXPORT_FAIL", err=str(_e)[:120], tb=_tb.format_exc()[-500:])
+            except Exception:
+                _log("KLINE_EXPORT_FAIL", err=str(_e)[:120])
     except Exception as _e:
         _log("KLINE_EXPORT_OUTER_FAIL", err=str(_e)[:120])
 
@@ -242,7 +260,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126d | get_market_data_ex=ULTRA_COMPAT x5 | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261126e | get_market_data_ex=DIAG x5 + signature | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
