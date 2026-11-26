@@ -296,12 +296,22 @@ def _export_market_data(ContextInfo):
             _idx = int(getattr(ContextInfo, "_kline_cursor", 0))
             if _req_codes:
                 _batch = _req_codes[:8]
+                if not hasattr(ContextInfo, "_kline_cursor"):
+                    ContextInfo._kline_cursor = 0
                 # mark done after fetch (below)
             else:
                 _batch = _codes[_idx:_idx+8]
                 if not _batch and _codes:
                     _idx = 0; _batch = _codes[:8]
                 ContextInfo._kline_cursor = (_idx + 8) % max(1, len(_codes))
+            # 2026-11-26 P0修：_all必须在循环前读取（原来在循环后用，UnboundLocalError被except吞掉）
+            _kp = os.path.join(_bridge_dir(), 'kline_export.json')
+            _all = {}
+            try:
+                with open(_kp, "r", encoding="utf-8") as _f:
+                    _all = (json.load(_f).get("bars") or {})
+            except Exception:
+                pass
             _kl = {}
             for _c in _batch:
                 # 2026-11-26 增量更新：本地已有该票bars时只取近10根，不做全量137根
@@ -340,20 +350,13 @@ def _export_market_data(ContextInfo):
                     else:
                         _kl[_c] = _new_rows
             # WBO8
-            _kp = os.path.join(_bridge_dir(), 'kline_export.json')
-            _all = {}
-            try:
-                with open(_kp,"r",encoding="utf-8") as _f:
-                    _all = (json.load(_f).get("bars") or {})
-            except Exception:
-                pass
             _all.update(_kl)
             if _all:
                 _tmp = _kp + ".tmp"
                 with open(_tmp, "w", encoding="utf-8") as _f:
                     json.dump({"ts": now, "bars": _all}, _f, ensure_ascii=False)
                 os.replace(_tmp, _kp)
-                _log("KLINE_EXPORT", batch=len(_kl), total=len(_all), cursor=ContextInfo._kline_cursor)
+                _log("KLINE_EXPORT", batch=len(_kl), total=len(_all), cursor=getattr(ContextInfo, "_kline_cursor", 0))
                 # mark requested codes done
                 if _req_codes and _kl:
                     try:
@@ -381,7 +384,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126t | PC-driven mainboard + incremental | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261126v | fix _kline_cursor getattr | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
