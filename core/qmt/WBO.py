@@ -142,12 +142,13 @@ def _get_mdata(ContextInfo, fields, codes, period, count, subscribe=False):
         ori = ctx.get_market_data2(fields, codes, period, '', '', count,
                                     'none', True, subscribe)
         r = _to_df(ori)
-        if r:
+        if r and any(len(v) > 0 for v in r.values()):
             if not getattr(ContextInfo, '_sig_logged', False):
                 print('[StockAnalysis][MDATA] GMD2_OK keys=%s period=%s n=%s' %
                       (list(r.keys())[:2], period, len(ori.get(codes[0], [])) if codes else 0))
                 ContextInfo._sig_logged = True
             return r
+        # empty result -> fall through to download path
     except Exception as _ge:
         if not getattr(ContextInfo, '_gmd2_err', False):
             print('[StockAnalysis][MDATA] GMD2_FAIL %s' % str(_ge)[:100])
@@ -171,9 +172,10 @@ def _get_mdata(ContextInfo, fields, codes, period, count, subscribe=False):
             ori = ctx.get_market_data2(fields, codes, period, '', '', count,
                                         'none', True, subscribe)
             r = _to_df(ori)
-            if r:
+            if r and any(len(v) > 0 for v in r.values()):
                 print('[StockAnalysis][MDATA] GMD2_AFTER_DL_OK period=%s' % period)
                 return r
+            print('[StockAnalysis][MDATA] GMD2_AFTER_DL_EMPTY period=%s' % period)
     except Exception as _de:
         print('[StockAnalysis][MDATA] DL_FAIL %s' % str(_de)[:100])
     return {}
@@ -287,7 +289,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126l | GMD2 + proper yyyymmdd download | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261126m | GMD2 empty-fallthrough + download | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
