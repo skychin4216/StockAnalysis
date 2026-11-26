@@ -419,7 +419,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261127a | history export request | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261127b | financial field probe | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
@@ -547,8 +547,14 @@ def _export_financial(ContextInfo):
         if ctx is None or not hasattr(ctx, 'get_financial_data'):
             return
         # QMT standard field names (English); try common set
-        fields = ['ROE', 'NetProfit', 'PB', 'PE', 'TotalOperateIncome',
-                  'GrossProfitMargin', 'HolderNum', 'AvgHoldNum']
+        # 2026-11-26: 多组字段名探测（QMT各版本字段名不同，nan说明字段不对）
+        field_sets = [
+            ['ROE','NetProfit','PB','PE','TotalOperateIncome','GrossProfitMargin','HolderNum','AvgHoldNum'],
+            ['roe','net_profit','pb','pe','total_operate_income','gross_profit_margin','holder_num'],
+            ['净资产收益率','净利润','市净率','市盈率','营业收入','毛利率','股东户数'],
+            ['f_roe','f_netprofit','f_pb','f_pe','f_totalincome','f_grossprofit','f_holdernum'],
+        ]
+        fields = field_sets[0]
         codes = []
         try:
             pool = json.load(open(os.path.join(_bridge_dir(), 'pool_export.json'), encoding='utf-8'))
@@ -560,14 +566,16 @@ def _export_financial(ContextInfo):
         # QMT内置get_financial_data只接受str字段/单票(list会报argument types错)
         out = {}
         for _c in codes[:30]:
-            for _f in fields:
-                try:
-                    raw = ctx.get_financial_data(_f, _c, '20200101', _today, 'report_time', -1)
-                    if raw is not None:
-                        out.setdefault(_c, {})[_f] = (raw.iloc[-1].to_dict() if hasattr(raw, 'iloc')
-                                                       else str(raw)[:200])
-                except Exception:
-                    continue
+            for _fs in field_sets:
+                for _f in _fs:
+                    try:
+                        raw = ctx.get_financial_data(_f, _c, '20200101', _today, 'report_time', -1)
+                        val = (raw.iloc[-1].to_dict() if hasattr(raw, 'iloc') else str(raw)[:200])
+                        vs = str(val)
+                        if vs and 'nan' not in vs.lower() and 'none' not in vs.lower():
+                            out.setdefault(_c, {})[_f] = val
+                    except Exception:
+                        continue
         def _default(o):
             try: return float(o)
             except Exception: return str(o)
