@@ -1,9 +1,26 @@
 {
-  "updated": "2026-11-20 20:10:51",
+  "updated": "2026-11-26 21:57:05",
   "meta": {
-    "tag": "cleared",
-    "live": false,
-    "token": ""
+    "source": "auto_orders",
+    "sim": true,
+    "live": true,
+    "token": "1795701425|910900002205|StockAnalysisResonance|05b38ba6a455c8c97b5b9035c58518c0cb5fbbb7fe632e815149e78ca908dcd7"
   },
-  "orders": []
+  "orders": [
+    {
+      "id": "AUTO|2026-11-26|600905",
+      "qmt_code": "600905.SH",
+      "code": "600905.SH",
+      "name": "三峡能源",
+      "side": "buy",
+      "qty": 100,
+      "price": 3.07,
+      "order_type": "limit",
+      "reason": "WBO短线候选自动模拟下单",
+      "ts": "2026-11-26 21:57:05",
+      "source": "auto_orders",
+      "tag": "WBO_AUTO",
+      "consumed": true
+    }
+  ]
 }

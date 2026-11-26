@@ -40,13 +40,62 @@ class SafeCombinedChart @JvmOverloads constructor(context: Context) : CombinedCh
         textSize = 22f
         textAlign = Paint.Align.CENTER
     }
+    // 2026-11-26 P1修：手绘圈的Paint复用，避免onDraw每帧new导致GC卡顿
+    private val circleFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val circleHolePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE; style = Paint.Style.FILL
+    }
+
+    /**
+     * 2026-11-26 决定性修复：共振圈改由本类手绘。
+     * 根因：MPAndroidChart CombinedChart 对 color=TRANSPARENT/极低alpha的 LineDataSet
+     * 会跳过整个DataSet(含setDrawCircles的circle) → 放大后圈消失。
+     * 手绘只依赖坐标变换与视口判断，不受DataSet渲染策略影响。
+     */
+    private fun drawResCircles(canvas: Canvas) {
+        val d = data as? com.github.mikephil.charting.data.CombinedData ?: return
+        val lineData = d.lineData ?: return
+        for (ds in lineData.dataSets) {
+            if (ds !is LineDataSet) continue
+            val label = ds.label ?: ""
+            if (!label.contains("共振")) continue
+            val isBuy = label.contains("买")
+            val level = when {
+                label.contains("4") -> 4
+                label.contains("3") -> 3
+                else -> 2
+            }
+            val radius = (if (level >= 4) 7f else if (level == 3) 5f else 3.5f) *
+                resources.displayMetrics.density
+            val trans = getTransformer(ds.axisDependency)
+            val pts = FloatArray(2)
+            circleFillPaint.color = if (isBuy) Color.parseColor("#E53935") else Color.parseColor("#2E7D32")
+            val paint = circleFillPaint
+            val hole = circleHolePaint
+            for (i in 0 until ds.entryCount) {
+                val e = ds.getEntryForIndex(i) ?: continue
+                pts[0] = e.x; pts[1] = e.y
+                trans.pointValuesToPixel(pts)
+                val x = pts[0]; val y = pts[1]
+                if (x < viewPortHandler.offsetLeft() - radius ||
+                    x > width - viewPortHandler.offsetRight() + radius) continue
+                if (y < viewPortHandler.offsetTop() - radius ||
+                    y > height - viewPortHandler.offsetBottom() + radius) continue
+                canvas.drawCircle(x, y, radius, paint)
+                canvas.drawCircle(x, y, radius * 0.32f, hole)
+            }
+        }
+    }
 
     override fun onDraw(canvas: Canvas) {
         try {
             super.onDraw(canvas)
             badFrames = 0
             if (drawBarPrices) drawBarHighLow(canvas)
-            if (drawResonancePrices) drawResPrices(canvas)
+            if (drawResonancePrices) {
+                drawResCircles(canvas)   // 2026-11-26：手动画圈，不依赖DataSet渲染
+                drawResPrices(canvas)
+            }
         } catch (_: Exception) {
             // 2026-11-19 修「共振K线偶发闪退」：MPAndroidChart 在极端缩放/数据换帧时会抛
             // NegativeArraySizeException / IndexOutOfBounds / IllegalArgumentException 等多种异常，

@@ -1,19 +1,27 @@
 {
-  "updated": "2026-11-24 15:22",
-  "kc_dev": -1.38,
+  "updated": "2026-11-26 15:39",
+  "kc_dev": -5.44,
   "alerts": [],
   "watch": [
     {
-      "code": "sh603920",
-      "name": "世运电路",
+      "code": "sz000593",
+      "name": "德龙汇能",
       "grade": "C",
       "label": "○ 普通",
-      "disc": -47.45,
+      "disc": -11.75,
       "win": 55.0,
       "avg": 4.1,
       "action": "小仓观察",
-      "reason": "折价-47.5%，上证指数-2.5%（非最有利区间）",
-      "price": 34.036
+      "reason": "折价-11.8%，深证成指-7.3%（非最有利区间）",
+      "price": 17.723,
+      "wave_dir": "FLAT",
+      "wave_action": "HOLD",
+      "wave_why": "",
+      "wave_keep_ratio": 0.0,
+      "buy_type": "深折价",
+      "main_flag": "🔻主战场卖",
+      "main_scheme": "A",
+      "main_color": "#26C6DA"
     }
   ]
 }

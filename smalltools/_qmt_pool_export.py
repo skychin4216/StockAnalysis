@@ -95,7 +95,10 @@ def export(include_midcap=False, include_all=True):
                                + (['midcap'] if include_midcap else [])
                                + (['all_kline_store'] if include_all else [])}}
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+    # 2026-11-26 P2修：原子写，避免QMT并发读到截断JSON
+    tmp = OUT + '.tmp'
+    json.dump(out, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+    os.replace(tmp, OUT)
     return out
 
 

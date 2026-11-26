@@ -19,6 +19,475 @@
       "token": "1795176644|910900002205|StockAnalysisResonance|7ae2aac507aa07129ac813f38a7ca8a622cbb43f527b4569a9ea919a26a672ab",
       "ts_epoch": 1795176650.0099053,
       "ts": "2026-11-20 20:10:50"
+    },
+    {
+      "id": "AUTO|2026-11-26|600905",
+      "status": "SENT",
+      "ret": 0,
+      "code": "600905.SH",
+      "qty": 100,
+      "price": 3.07,
+      "side": "buy",
+      "tag": "WBO_AUTO",
+      "token": "1795701425|910900002205|StockAnalysisResonance|05b38ba6a455c8c97b5b9035c58518c0cb5fbbb7fe632e815149e78ca908dcd7",
+      "ts_epoch": 1795701448.7086313,
+      "ts": "2026-11-26 21:57:28"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701456.0731573,
+      "ts": "2026-11-26 21:57:36"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701456.0953443,
+      "ts": "2026-11-26 21:57:36"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701456.110185,
+      "ts": "2026-11-26 21:57:36"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701456.1221654,
+      "ts": "2026-11-26 21:57:36"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701456.1384842,
+      "ts": "2026-11-26 21:57:36"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701470.0714738,
+      "ts": "2026-11-26 21:57:50"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701483.9045,
+      "ts": "2026-11-26 21:58:03"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701501.6026957,
+      "ts": "2026-11-26 21:58:21"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701514.2806501,
+      "ts": "2026-11-26 21:58:34"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701530.090406,
+      "ts": "2026-11-26 21:58:50"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701550.5646205,
+      "ts": "2026-11-26 21:59:10"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701576.350126,
+      "ts": "2026-11-26 21:59:36"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701599.5333958,
+      "ts": "2026-11-26 21:59:59"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701619.1537871,
+      "ts": "2026-11-26 22:00:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701638.8845522,
+      "ts": "2026-11-26 22:00:38"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701650.9103582,
+      "ts": "2026-11-26 22:00:50"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701665.8746734,
+      "ts": "2026-11-26 22:01:05"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701681.4034266,
+      "ts": "2026-11-26 22:01:21"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701701.8898265,
+      "ts": "2026-11-26 22:01:41"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701722.9210858,
+      "ts": "2026-11-26 22:02:02"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701742.1714687,
+      "ts": "2026-11-26 22:02:22"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701773.0418413,
+      "ts": "2026-11-26 22:02:53"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701794.824864,
+      "ts": "2026-11-26 22:03:14"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701832.1712275,
+      "ts": "2026-11-26 22:03:52"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701850.9021988,
+      "ts": "2026-11-26 22:04:10"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701858.8754346,
+      "ts": "2026-11-26 22:04:18"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701858.9443827,
+      "ts": "2026-11-26 22:04:18"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701859.011228,
+      "ts": "2026-11-26 22:04:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701859.0341785,
+      "ts": "2026-11-26 22:04:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701859.0879226,
+      "ts": "2026-11-26 22:04:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701859.1420145,
+      "ts": "2026-11-26 22:04:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701859.1570914,
+      "ts": "2026-11-26 22:04:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701859.2768328,
+      "ts": "2026-11-26 22:04:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701859.3859518,
+      "ts": "2026-11-26 22:04:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701859.4562173,
+      "ts": "2026-11-26 22:04:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701859.5342817,
+      "ts": "2026-11-26 22:04:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701859.5988827,
+      "ts": "2026-11-26 22:04:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701859.6665983,
+      "ts": "2026-11-26 22:04:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701859.7181802,
+      "ts": "2026-11-26 22:04:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701859.7521513,
+      "ts": "2026-11-26 22:04:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701859.8077238,
+      "ts": "2026-11-26 22:04:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701859.8314471,
+      "ts": "2026-11-26 22:04:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701859.8438954,
+      "ts": "2026-11-26 22:04:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701859.8608043,
+      "ts": "2026-11-26 22:04:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701859.87466,
+      "ts": "2026-11-26 22:04:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701877.308252,
+      "ts": "2026-11-26 22:04:37"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701883.852545,
+      "ts": "2026-11-26 22:04:43"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701884.9821956,
+      "ts": "2026-11-26 22:04:44"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701919.6325865,
+      "ts": "2026-11-26 22:05:19"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701945.097937,
+      "ts": "2026-11-26 22:05:45"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701971.1492102,
+      "ts": "2026-11-26 22:06:11"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701980.12506,
+      "ts": "2026-11-26 22:06:20"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701980.149358,
+      "ts": "2026-11-26 22:06:20"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701980.1689017,
+      "ts": "2026-11-26 22:06:20"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701980.1965742,
+      "ts": "2026-11-26 22:06:20"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701980.230693,
+      "ts": "2026-11-26 22:06:20"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701980.2617302,
+      "ts": "2026-11-26 22:06:20"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795701998.2659092,
+      "ts": "2026-11-26 22:06:38"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795702022.7233808,
+      "ts": "2026-11-26 22:07:02"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795702042.94445,
+      "ts": "2026-11-26 22:07:22"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795702071.0915163,
+      "ts": "2026-11-26 22:07:51"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795702084.38766,
+      "ts": "2026-11-26 22:08:04"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795702089.6055338,
+      "ts": "2026-11-26 22:08:09"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795702089.6293194,
+      "ts": "2026-11-26 22:08:09"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795702089.6472101,
+      "ts": "2026-11-26 22:08:09"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795702089.669014,
+      "ts": "2026-11-26 22:08:09"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795702089.6913807,
+      "ts": "2026-11-26 22:08:09"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795702089.7081013,
+      "ts": "2026-11-26 22:08:09"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795702101.9172535,
+      "ts": "2026-11-26 22:08:21"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795702123.2277129,
+      "ts": "2026-11-26 22:08:43"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795702132.9799252,
+      "ts": "2026-11-26 22:08:52"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795702133.0020483,
+      "ts": "2026-11-26 22:08:53"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795702145.4527342,
+      "ts": "2026-11-26 22:09:05"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795702150.480906,
+      "ts": "2026-11-26 22:09:10"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795702156.0815504,
+      "ts": "2026-11-26 22:09:16"
+    },
+    {
+      "status": "BLOCKED",
+      "reason": "WBO/WBO(>30s)WBO",
+      "ts_epoch": 1795702182.153038,
+      "ts": "2026-11-26 22:09:42"
     }
   ]
 }

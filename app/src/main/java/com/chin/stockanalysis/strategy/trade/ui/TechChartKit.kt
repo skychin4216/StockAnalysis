@@ -679,7 +679,8 @@ object TechChartKit {
                     // 2026-11-26 修：完全TRANSPARENT会被CombinedChart判定整条DataSet不可见→圆圈也不画。
                     // 用极低alpha(1/255)保持"看不见线"但DataSet仍可见、圆圈正常绘制。
                     color = Color.argb(1, 0, 0, 0)
-                    setDrawCircles(true)
+                    // 2026-11-26：圈改由 SafeCombinedChart.drawResCircles 手绘（DataSet渲染在放大后会漏画）
+                    setDrawCircles(false)
                     circleRadius = when { level >= 4 -> 7f; level == 3 -> 5f; else -> 3.5f }
                     setCircleColor(col)
                     // 白心圆：统一色 + 白色内洞（用户口径「中心可以用白色」）
@@ -1134,7 +1135,10 @@ object TechChartKit {
             // 共振圈半径余量：圈画在 low*0.988/high*1.012，再留 1.5% 防裁边
             val pad = kotlin.math.max((mx - mn) * 0.015, kotlin.math.abs(mid) * 0.003)
             lo = (lo - pad).toFloat(); hi = (hi + pad).toFloat()
-            android.util.Log.d("WBO_DBG", "applyY from=$fromIdx to=$toIdx mn=$mn mx=$mx lo=$lo hi=$hi")
+            // 2026-11-26 P2修：调试日志只在debug包输出，避免生产环境日志风暴
+            if (com.chin.stockanalysis.BuildConfig.DEBUG) {
+                android.util.Log.d("WBO_DBG", "applyY from=$fromIdx to=$toIdx mn=$mn mx=$mx lo=$lo hi=$hi")
+            }
             // ③ 平滑过渡：变化极小(<2%)直接设（不值得动画/避免抖动），
             //    变化较大时用 200ms 动画平滑，避免 Y 范围跳变（这才是"平滑"的本意）。
             val curLo = chart.axisLeft.axisMinimum

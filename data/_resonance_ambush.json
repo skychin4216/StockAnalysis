@@ -1,90 +1,86 @@
 {
- "updated": "2026-11-24 14:32:33",
+ "updated": "2026-11-26 14:44:02",
  "lookback_days": 5,
  "max_gain_pct": 3.0,
  "min_resonance": 3,
- "scanned": 766,
- "hit_count": 8,
+ "scanned": 771,
+ "hit_count": 7,
  "groups": [
   {
-   "date": "2026-11-23",
-   "count": 6,
+   "date": "2026-11-25",
+   "count": 2,
    "hits": [
     {
-     "code": "sz300346",
-     "name": "南大光电",
-     "price": 42.46,
-     "signal_date": "2026-11-23",
-     "signal_gain_pct": 3.561,
+     "code": "sh601166",
+     "name": "兴业银行",
+     "price": 20.48,
+     "signal_date": "2026-11-25",
+     "signal_gain_pct": 1.386,
      "buy_count": 3,
-     "bench": "创业板 2280.20 · 买点共振4档 · 跌破MA20(2435.56) → 可建仓",
+     "bench": "上证 3476.47 · 买点共振4档 · 跌破MA20(3613.37) → 可建仓",
      "trend_label": "站上MA10·MA20多头"
     },
     {
-     "code": "sh688775",
-     "name": "影石创新",
-     "price": 114.85,
-     "signal_date": "2026-11-23",
-     "signal_gain_pct": 5.989,
+     "code": "sh600809",
+     "name": "山西汾酒",
+     "price": 133.0,
+     "signal_date": "2026-11-25",
+     "signal_gain_pct": 3.744,
      "buy_count": 5,
-     "bench": "科创50 1227.89 · 买点共振4档 · 跌破MA20(1245.11) → 可建仓",
-     "trend_label": "站上MA10·MA20多头"
-    },
-    {
-     "code": "sh688696",
-     "name": "极米科技",
-     "price": 105.19,
-     "signal_date": "2026-11-23",
-     "signal_gain_pct": 9.516,
-     "buy_count": 6,
-     "bench": "科创50 1227.89 · 买点共振4档 · 跌破MA20(1245.11) → 可建仓",
-     "trend_label": "站上MA10·MA20多头"
-    },
-    {
-     "code": "sh601689",
-     "name": "拓普集团",
-     "price": 52.92,
-     "signal_date": "2026-11-23",
-     "signal_gain_pct": 9.998,
-     "buy_count": 5,
-     "bench": "上证 3538.95 · 买点共振3档 · 跌破MA20(3628.61) → 可建仓",
-     "trend_label": "站上MA10·MA20多头"
-    },
-    {
-     "code": "sh600467",
-     "name": "好当家",
-     "price": 3.15,
-     "signal_date": "2026-11-23",
-     "signal_gain_pct": 10.14,
-     "buy_count": 3,
-     "bench": "上证 3538.95 · 买点共振3档 · 跌破MA20(3628.61) → 可建仓",
-     "trend_label": "站上MA10·MA20多头"
-    },
-    {
-     "code": "sz301265",
-     "name": "华新科技",
-     "price": 24.79,
-     "signal_date": "2026-11-23",
-     "signal_gain_pct": 19.99,
-     "buy_count": 5,
-     "bench": "创业板 2280.20 · 买点共振4档 · 跌破MA20(2435.56) → 可建仓",
+     "bench": "上证 3476.47 · 买点共振4档 · 跌破MA20(3613.37) → 可建仓",
      "trend_label": "站上MA10·MA20多头"
     }
    ]
   },
   {
-   "date": "2026-11-20",
+   "date": "2026-11-24",
    "count": 1,
    "hits": [
     {
-     "code": "sz000823",
-     "name": "超声电子",
-     "price": 19.89,
-     "signal_date": "2026-11-20",
-     "signal_gain_pct": 9.982,
-     "buy_count": 5,
-     "bench": "上证 3538.95 · 买点共振3档 · 跌破MA20(3628.61) → 可建仓",
+     "code": "sh600519",
+     "name": "贵州茅台",
+     "price": 1474.84,
+     "signal_date": "2026-11-24",
+     "signal_gain_pct": 1.459,
+     "buy_count": 4,
+     "bench": "上证 3476.47 · 买点共振4档 · 跌破MA20(3613.37) → 可建仓",
+     "trend_label": "站上MA10·MA20多头"
+    }
+   ]
+  },
+  {
+   "date": "2026-11-23",
+   "count": 3,
+   "hits": [
+    {
+     "code": "sz300972",
+     "name": "万辰集团",
+     "price": 139.79,
+     "signal_date": "2026-11-23",
+     "signal_gain_pct": 5.675,
+     "buy_count": 4,
+     "bench": "创业板 2183.58 · 买点共振4档 · 跌破MA20(2399.55) → 可建仓",
      "trend_label": "站上MA10·有支撑"
+    },
+    {
+     "code": "sz002069",
+     "name": "獐子岛",
+     "price": 3.54,
+     "signal_date": "2026-11-23",
+     "signal_gain_pct": 5.863,
+     "buy_count": 3,
+     "bench": "上证 3476.47 · 买点共振4档 · 跌破MA20(3613.37) → 可建仓",
+     "trend_label": "站上MA10·有支撑"
+    },
+    {
+     "code": "sz002242",
+     "name": "九阳股份",
+     "price": 38.56,
+     "signal_date": "2026-11-23",
+     "signal_gain_pct": 10.014,
+     "buy_count": 3,
+     "bench": "上证 3476.47 · 买点共振4档 · 跌破MA20(3613.37) → 可建仓",
+     "trend_label": "站上MA10·MA20多头"
     }
    ]
   },
@@ -93,14 +89,14 @@
    "count": 1,
    "hits": [
     {
-     "code": "sz300905",
-     "name": "宝丽迪",
-     "price": 31.88,
+     "code": "sz002579",
+     "name": "中京电子",
+     "price": 17.82,
      "signal_date": "2026-11-19",
-     "signal_gain_pct": 6.111,
-     "buy_count": 5,
-     "bench": "创业板 2280.20 · 买点共振4档 · 跌破MA20(2435.56) → 可建仓",
-     "trend_label": "站上MA10·有支撑"
+     "signal_gain_pct": 10.036,
+     "buy_count": 4,
+     "bench": "上证 3476.47 · 买点共振4档 · 跌破MA20(3613.37) → 可建仓",
+     "trend_label": "站上MA10·MA20多头"
     }
    ]
   }
@@ -109,9 +105,9 @@
   {
    "code": "sh600141",
    "name": "兴发集团",
-   "price": 21.47,
+   "price": 20.23,
    "signal_date": "观察中",
-   "signal_gain_pct": 0.421,
+   "signal_gain_pct": -4.032,
    "buy_count": 0,
    "bench": "当日无≥3买共振"
   },
@@ -127,18 +123,18 @@
   {
    "code": "sh510500",
    "name": "中证500ETF南方",
-   "price": 6.16,
+   "price": 5.922,
    "signal_date": "观察中",
-   "signal_gain_pct": 1.768,
+   "signal_gain_pct": -3.33,
    "buy_count": 0,
    "bench": "当日无≥3买共振"
   },
   {
    "code": "sz000001",
    "name": "平安银行",
-   "price": 12.34,
+   "price": 12.4,
    "signal_date": "观察中",
-   "signal_gain_pct": 0.982,
+   "signal_gain_pct": 0.813,
    "buy_count": 0,
    "bench": "当日无≥3买共振"
   },

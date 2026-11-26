@@ -283,16 +283,9 @@ object ResonanceAmbushKit {
             val g = if (prev > 0) (last.close / prev - 1.0) * 100.0 else 0.0
             val watchNote = weakTrendMap[wc]?.let { "共振达标·$it（趋势闸拦截）" }
                 ?: "当日无≥${MIN_RESONANCE}买共振"
-            // 信号价 = 当前实时价(用户口径)；D+1~D+5 = 信号日之后若有未来根则算，否则 null
-            val dn = mutableListOf<Pair<Double, Double>?>()
-            for (d in 1..5) {
-                val k = sn.size - 1 + d
-                if (k < sn.size && last.close > 0) {
-                    val bar = sn[k]
-                    dn.add(Pair((bar.high / last.close - 1) * 100,
-                                (bar.low / last.close - 1) * 100))
-                } else dn.add(null)
-            }
+            // 信号价 = 当前实时价(用户口径)；D+1~D+5 是未来数据，今日信号还没有未来根，
+            // 显式给5个null显示"—"（原循环 k=size-1+d 恒越界，是死逻辑）。
+            val dn = List(5) { null as Pair<Double, Double>? }
             watching.add(Hit(wc, last.name, last.close, last.date, g, 0, watchNote,
                 latestGainPct = g, signalPrice = last.close,
                 trendLabel = "观察中", dnRange = dn))

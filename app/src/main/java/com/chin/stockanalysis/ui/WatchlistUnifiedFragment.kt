@@ -185,6 +185,8 @@ class WatchlistUnifiedFragment : Fragment() {
                         val r = com.chin.stockanalysis.util.StockSearchResolver.resolve(q, requireContext())
                         if (r != null && r.code !in manualAddedStocks.map { it.code }) {
                             withContext(Dispatchers.Main) {
+                                // 2026-11-26 P1修：旧搜索结果晚返回时不得污染共享列表
+                                if (filterQuery != q) return@withContext
                                 manualAddedStocks.add(0, StockTableHelper.StockDisplayItem(
                                     code = r.code, name = r.name, source = "search_live"))
                                 if (filterQuery == q) renderList()

@@ -20,11 +20,13 @@ EXPORT = os.path.join(ROOT, 'data', '_qmt_bridge', 'kline_export.json')
 
 
 def full_code(c):
+    """统一转QMT格式 600103.SH（与 _qmt_pool_export.to_qmt 同口径）。"""
     c = str(c or '').strip().upper()
     if c.startswith(('SH', 'SZ', 'BJ')) and len(c) > 2 and c[2] != '.':
-        return c[:2] + c[2:].zfill(6)
+        return c[2:].zfill(6) + '.' + c[:2]
     if '.' in c:
-        return c
+        num, mkt = c.split('.', 1)
+        return num.zfill(6) + '.' + mkt
     bare = ''.join(ch for ch in c if ch.isdigit())[-6:]
     if len(bare) < 6: return ''
     mkt = 'SH' if bare[0] in '69' else ('BJ' if bare[0] in '48' else 'SZ')
@@ -55,6 +57,10 @@ def request(codes):
     except Exception:
         pass
     added = []
+    # 2026-11-26 P1修：清理超过10分钟的pending（QMT没取到=失败，允许重新请求）
+    import time as _t
+    reqs = [r for r in reqs if not (
+        r.get('status') == 'pending' and _t.time() - float(r.get('ts') or 0) > 600)]
     for c in codes:
         fc = full_code(c)
         if not fc: continue

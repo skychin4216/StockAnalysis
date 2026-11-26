@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-24",
+ "generated": "2026-11-26",
  "since": "2019-01-01",
  "freq_threshold": 2,
  "source": "eastmoney RPT_SEO_DETAIL (SEO_TYPE=1 定向增发, 按年分窗避免接口截断)",
@@ -4025,7 +4025,7 @@
   },
   {
    "code": "603595",
-   "name": "ST东尼",
+   "name": "东尼电子",
    "count": 2,
    "dates": [
     "2019-09-16",
