@@ -264,7 +264,7 @@ def _export_market_data(ContextInfo):
                 _tbs = _tb.format_exc().replace('\n', ' | ')[-600:]
             except Exception:
                 _tbs = 'no_tb'
-            _log("KLINE_EXPORT_FAIL", err=str(_e)[:100], tb=_tbs)
+            _log("KLINE_EXPORT_FAIL", err=(str(_e)[:80] + " || TB:" + _tbs[-400:]))
     except Exception as _e:
         _log("KLINE_EXPORT_OUTER_FAIL", err=str(_e)[:120])
 
@@ -272,7 +272,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126h | GMD2_DIRECT bypass field_list bug | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261126i | GMD2 + ERR_EMBED_TB | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
