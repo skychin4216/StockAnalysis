@@ -381,7 +381,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126x | today-1bar only, sync to kline_store | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261126y | financial export (ROE/NetProfit/PB/HolderNum) | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
@@ -492,6 +492,58 @@ def process_cancels(ContextInfo):
         except Exception:
             pass
 
+
+
+def _export_financial(ContextInfo):
+    """Export fundamentals (ROE/net profit/PB/shareholders) once per day.
+    QMT get_financial_data is available only inside QMT process;
+    PC reads data/_qmt_bridge/financial_export.json.
+    """
+    now = time.time()
+    _today = time.strftime('%Y%m%d')
+    if getattr(ContextInfo, '_fin_day', '') == _today:
+        return
+    ContextInfo._fin_day = _today
+    try:
+        ctx = getattr(ContextInfo, 'context', None)
+        if ctx is None or not hasattr(ctx, 'get_financial_data'):
+            return
+        # QMT standard field names (English); try common set
+        fields = ['ROE', 'NetProfit', 'PB', 'PE', 'TotalOperateIncome',
+                  'GrossProfitMargin', 'HolderNum', 'AvgHoldNum']
+        codes = []
+        try:
+            pool = json.load(open(os.path.join(_bridge_dir(), 'pool_export.json'), encoding='utf-8'))
+            codes = (pool.get('codes') or [])[:100]
+        except Exception:
+            pass
+        if not codes:
+            return
+        raw = ctx.get_financial_data(fields, codes, '20200101', _today, 'report_time', -1)
+        out = {}
+        if raw is not None:
+            try:
+                # pandas DataFrame or dict -> json-safe
+                if hasattr(raw, 'to_dict'):
+                    out = raw.to_dict('index')
+                elif isinstance(raw, dict):
+                    out = raw
+            except Exception:
+                out = {}
+        def _default(o):
+            try: return float(o)
+            except Exception: return str(o)
+        fp = os.path.join(_bridge_dir(), 'financial_export.json')
+        tmp = fp + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump({'ts': now, 'date': _today, 'fields': fields, 'data': out},
+                      f, ensure_ascii=False, default=_default)
+        os.replace(tmp, fp)
+        _log('FINANCIAL_EXPORT', n=len(out))
+    except Exception as _e:
+        if not getattr(ContextInfo, '_fin_err', False):
+            print('[StockAnalysis][FIN_ERR] %s' % str(_e)[:100])
+            ContextInfo._fin_err = True
 
 def _export_positions(ContextInfo):
     """2026-11-23 WBOget_trade_detail_data  QMT **WBO**WBO ContextInfo WBO
@@ -646,6 +698,7 @@ def _export_minute(ContextInfo):
 
 def resonance_poll(ContextInfo):
     """WBO ->  orders.json -> WBO live+token -> passorder"""
+    _export_financial(ContextInfo)
     process_cancels(ContextInfo)
     _export_minute(ContextInfo)
     _export_market_data(ContextInfo)   # 2026-11-22 P0WBOhandlebarWBO(WBO10sWBO)
