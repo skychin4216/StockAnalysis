@@ -157,11 +157,17 @@ def _get_mdata(ContextInfo, fields, codes, period, count, subscribe=False):
     try:
         dl = getattr(ctx, 'download_history_data', None)
         if dl and codes:
-            for _c in codes[:2]:
+            # QMT requires yyyymmdd date strings (not empty) for history download
+            import datetime as _dt
+            _end = _dt.date.today().strftime('%Y%m%d')
+            _start = (_dt.date.today() - _dt.timedelta(days=400)).strftime('%Y%m%d')
+            for _c in codes:
                 try:
-                    dl(_c, period, '', '')
-                except Exception:
-                    pass
+                    dl(_c, period, _start, _end)
+                except Exception as _de:
+                    if not getattr(ContextInfo, '_dl_err_logged', False):
+                        print('[StockAnalysis][DL_ERR] %s %s' % (_c, str(_de)[:80]))
+                        ContextInfo._dl_err_logged = True
             ori = ctx.get_market_data2(fields, codes, period, '', '', count,
                                         'none', True, subscribe)
             r = _to_df(ori)
@@ -281,7 +287,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126k | GMD2_ONLY + KLINE_DBG | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261126l | GMD2 + proper yyyymmdd download | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
