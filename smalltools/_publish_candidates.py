@@ -1003,6 +1003,10 @@ def build_candidates(cache, industry, ctx=None):
                     "pass": ex.get("pass", 1), "total": ex.get("total", 1),
                     "ratio": float(o.get("score", 0) or 0),
                     "ambush": False, "flash": "", "signal_period": _PERIOD_KEY.get(p, p),
+                    # 2026-11-26：WBO主战场特殊标记（区分旧dag+round）
+                    "wbo_flag": ex.get("main_flag") or ex.get("wbo_scheme") or "",
+                    "src_label": ("WBO主战场" if (ex.get("main_flag") or ex.get("wbo_scheme"))
+                                  else "dag+round"),
                 })
             groups[p].sort(key=lambda r: r["ratio"], reverse=True)
             groups[p] = groups[p][:GROUP_SIZE]
@@ -6118,6 +6122,12 @@ def _do_round(slot, dry, use_ctx, log):
         _MA.archive()
     except Exception:
         pass
+    # 2026-11-26：候选自动写 orders.json 给 QMT 模拟下单（用户定稿，去重防重复）
+    try:
+        import _auto_orders as _AO
+        _AO.generate()
+    except Exception as _e:
+        print('[auto_orders] 跳过: %s' % str(_e)[:80])
     # 2026-09-11：按间隔先刷新今日盘中实时快照，使本轮「当日选股」主线随盘变化
     # （此前整天读 T-1 定格）。dry 预演不触发子进程；快照失败仅留痕、本轮照跑。
     if not dry and _snap_should_refresh(slot):
