@@ -313,20 +313,13 @@ class StockDetailFragment : Fragment() {
         contentContainer.addView(klineCard)
 
         // 2026-11-24 用户任务2：APK 本地六维波谷 + 分级 + 市场闸门 + D型转折卡片
+        // 2026-11-27 用户要求：卡片样式与其他卡片完全一致（直接用同一构造器），只改标题/内容
         val waveLocalCard = createSectionCard().apply { tag = "wave_local_card" }
-        // 2026-11-26 用户要求：Wave 更重要，改名「Wave共振+六维波谷」+ 黑底卡片
-        waveLocalCard.setBackgroundColor(Color.parseColor("#212121"))
-        waveLocalCard.addView(TextView(requireContext()).apply {
-            text = "🌊 Wave共振 + 六维波谷（本机判定）"
-            textSize = 15f
-            setTextColor(Color.parseColor("#4DD0E1"))
-            setTypeface(null, Typeface.BOLD)
-            setPadding(0, 0, 0, 8)
-        })
+        waveLocalCard.addView(createSectionTitle("🌊 Wave共振 + 六维波谷（本机判定）"))
         val waveLocalBody = TextView(requireContext()).apply {
             text = "六维/Wave 计算中…"
             textSize = 11f
-            setTextColor(Color.parseColor("#E0E0E0"))   // 黑底用亮字
+            setTextColor(Color.parseColor("#37474F"))
             setPadding(0, com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.dp(requireContext(), 8), 0, com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.dp(requireContext(), 4))
         }
         waveLocalCard.addView(waveLocalBody)

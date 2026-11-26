@@ -729,9 +729,13 @@ def take_profit_candidates(store, target_pct=None):
             except Exception:  # noqa: BLE001
                 _fp = {}
             _hdays = holding_days(code, snaps[-1].get("date"))
+            # 2026-11-27 回测定稿：长线用 -5%硬止损(盈亏比3.52)+持有40日(wbo_exit_opt.json)
+            _is_long = str(p.get("period") or p.get("cycle") or "").lower() in (
+                "long", "长线", "long_term", "长")
             r = _WAE.exit_signal(snaps[-120:], cost, half_sold=sold > 0, peak_price=peak,
                                  sold_ratio=sold, t_keep=bool(p.get("wave_t_keep")),
                                  hold_days=_hdays,
+                                 hard_sl_pct=5.0 if _is_long else None,
                                  first_k=float(_fp.get("wave_first_atr") or cfg().get("wave_first_atr", 3.0)),
                                  trail_k=float(_fp.get("wave_trail_atr") or cfg().get("wave_trail_atr", 2.0)),
                                  sl_k=float(_fp.get("wave_stop_atr") or cfg().get("wave_stop_atr", 2.0)),

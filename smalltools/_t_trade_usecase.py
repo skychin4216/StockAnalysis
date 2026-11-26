@@ -894,6 +894,18 @@ def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
         score -= 12; bd.append('手册闸-12(该正T低吸,不宜反T卖)')
     elif _mact == 'HOLD' and st in (BUY, RTS):
         score -= 6; bd.append('手册闸-6(未达做T门槛,不动手)')
+    # (8f) 2026-11-27 盘前强信号计划（WR<10/>90 + %B + OBV + 1.5ATR + 振幅>=3%）
+    # 回测 249笔 单笔+0.149% 胜47.4% 盈亏比1.44（data/_stats/wbo_t_opt.json）
+    _tp = extra.get('t_plan') or {}
+    _tpa = _tp.get('action')
+    if _tpa in ('BUY', 'RTS'):
+        if (_tpa == 'BUY' and st == BUY) or (_tpa == 'RTS' and st == RTS):
+            score += 15; bd.append('盘前计划+15(%s 置信%d)' % (_tpa, _tp.get('confidence') or 0))
+        else:
+            score -= 12; bd.append('盘前计划-12(方向冲突:%s)' % _tpa)
+        bd.append('挂单 买%s/卖%s' % (_tp.get('buy_px'), _tp.get('sell_px')))
+    elif _tp.get('reason'):
+        bd.append('盘前计划: %s' % _tp['reason'])
     # (8e) 2026-11-26 分时信号（QMT实时1分钟）：数据时效性优先，方向一致加分/冲突减分
     _itd = extra.get('intraday') or {}
     _ita = _itd.get('action')
@@ -1163,6 +1175,9 @@ def _tt_n_signal_synthesize(ctx, node, inputs):
                 __import__('_intraday_t_signal', fromlist=['load_minute']).load_minute(
                     h.get('code', '')),
                 (cur_map.get(h['code']) or {}).get('price')))() if cur_map is not None else {},
+            # 2026-11-27 盘前做T挂单计划（WR+BB+OBV+ATR 回测正期望组合 wbo_t_opt.json）
+            't_plan': __import__('_t_plan_signal', fromlist=['plan']).plan(
+                h.get('snaps', [])[-120:], (cur_map.get(h['code']) or {}).get('price')),
         }
         rec = _tt_synthesize({'code': h['code'], 'name': h['name'], 'qty': h.get('qty', 0), 'sector': h.get('sector', '')},
                              h.get('basics'), intent_t, h.get('snaps', []), asof, extra)
@@ -1270,6 +1285,9 @@ def run_t_trade(asof=None, use_realtime=None):
             'intraday': (lambda: (lambda m: __import__('_intraday_t_signal', fromlist=['analyze']).analyze(
                 __import__('_intraday_t_signal', fromlist=['load_minute']).load_minute(
                     h.get('code', '')), (m.get(h.get('code')) or {}).get('price')))(cur_map))(),
+            # 2026-11-27 盘前做T挂单计划
+            't_plan': __import__('_t_plan_signal', fromlist=['plan']).plan(
+                live[-120:], (cur_map.get(h.get('code')) or {}).get('price')),
         }
         results.append(_tt_synthesize(h, basics, it, live, asof, extra))
     _tt_persist(asof, results)

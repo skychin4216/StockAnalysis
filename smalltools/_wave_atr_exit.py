@@ -98,7 +98,7 @@ def ratio_by_strength(score):
 
 def exit_signal(snaps, cost, half_sold=False, peak_price=0.0, hold_days=0,
                 first_k=3.0, trail_k=2.0, sl_k=2.0, max_hold=25, sold_ratio=0.0,
-                t_keep=False):
+                t_keep=False, hard_sl_pct=None):
     """按ATR自适应 + 动态仓位规则判断卖出。cost=持仓成本价。
 
     sold_ratio: 已卖出比例（0~1，之前累计卖出），避免重复卖。
@@ -115,6 +115,14 @@ def exit_signal(snaps, cost, half_sold=False, peak_price=0.0, hold_days=0,
     peak = max(peak_price or cur, cur)
     gain = (cur / cost - 1) * 100
     remain = max(0.0, 1.0 - sold_ratio)
+
+    # ⓪ 2026-11-27 回测定稿：固定百分比硬止损（中长线传 5.0）
+    # data/_stats/wbo_exit_opt.json：-5%硬止损 胜22.5% 但盈亏比3.52（均盈+26.26/均亏-7.47）
+    # 比 ATR 止损更严格时优先生效，这是「大盈亏比」的核心。
+    if hard_sl_pct and gain <= -hard_sl_pct:
+        return {'action': 'SELL_ALL', 'ratio': remain, 'strength': 0,
+                'reason': '硬止损-%.1f%%(回测盈亏比3.52)清仓' % hard_sl_pct,
+                'gain': round(gain, 2), 'atr': round(atr, 3)}
 
     # ① 止损：跌破 2×ATR → 清仓（无条件）
     if cur <= cost - sl_k * atr:
