@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<usecase id="green_strong" name="green-strong" category="signal">
-  <description>绿盘强势：当天没涨甚至绿盘，但均线趋势没走坏（收盘站上 MA20、MA20&gt;=MA60）的票。命中者可按 bonus 加进短线候选池。</description>
-  <steps>
-    <pipeline ref="usecases/green_strong_pipeline.xml" name="green_strong_dag"/>
-  </steps>
-  <config/>
-</usecase>

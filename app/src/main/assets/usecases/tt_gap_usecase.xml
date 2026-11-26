@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<usecase id="tt_gap" name="tt-gap" category="signal">
-  <description>C(缺口规则)核心 + A(技术面)反向否决 的开盘跳空缺口做T信号（exe/apk 共用同一 XML，可独立生成）</description>
-  <steps>
-    <pipeline ref="usecases/tt_gap_pipeline.xml" name="tt_gap_dag"/>
-  </steps>
-  <config/>
-</usecase>

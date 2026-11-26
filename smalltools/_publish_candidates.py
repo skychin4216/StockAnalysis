@@ -6112,6 +6112,12 @@ def _do_round(slot, dry, use_ctx, log):
         _QPE.export()
     except Exception:
         pass
+    # 2026-11-26：归档QMT分时数据到 minute_history/YYYYMMDD.json，攒20天用于做T回测
+    try:
+        import _minute_archive as _MA
+        _MA.archive()
+    except Exception:
+        pass
     # 2026-09-11：按间隔先刷新今日盘中实时快照，使本轮「当日选股」主线随盘变化
     # （此前整天读 T-1 定格）。dry 预演不触发子进程；快照失败仅留痕、本轮照跑。
     if not dry and _snap_should_refresh(slot):

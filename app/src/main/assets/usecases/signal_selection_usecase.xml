@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<usecase id="signal_selection" name="signal-selection" category="signal">
-  <description>holdings selection signal</description>
-  <steps>
-    <pipeline ref="usecases/signal_selection_pipeline.xml" name="signal_selection_dag"/>
-  </steps>
-  <config/>
-</usecase>

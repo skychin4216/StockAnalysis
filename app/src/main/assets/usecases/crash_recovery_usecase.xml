@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<usecase id="crash_recovery" name="暴跌后龙头恢复" category="signal" pipeline="crash_recovery" schedule="manual">
-  <description>全池筛龙头崩盘(前一年涨>=2倍且崩>=35%)且处于恢复/建仓/洗盘相位的票，作为埋伏/解套候选。</description>
-  <steps>
-    <pipeline ref="usecases/crash_recovery_pipeline.xml" name="crash_recovery_dag"/>
-  </steps>
-  <config/>
-  <output format="json" file="crash_recovery_candidates.json"/>
-</usecase>

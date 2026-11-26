@@ -84,6 +84,35 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
             'limit_up': False,
         })
     c.sort(key=lambda x: (-x['score'], x['code']))
+    # 2026-11-26 用户任务1：龙头+WBO+六维 接入短线（回测 L3 18笔 胜77.8%/均+13.54%）
+    # 从用户点名龙头池里找「近3日涨停 + WBO买 + 六维买」的票，加 🐲龙头 特殊标记
+    try:
+        from _resonance_pool import USER_LEADERS
+        from _wave_point6 import compute_all as _P6c, buy_point as _P6b
+        for _lc, _ln in USER_LEADERS.items():
+            _sn = [s for s in (store.get(_lc, {}).get('snaps') or [])
+                   if s.get('close') and (asof is None or s.get('date','') <= asof)]
+            if len(_sn) < 90: continue
+            _cl = [float(s['close']) for s in _sn]
+            _i = len(_sn) - 1
+            # 近3日涨停?
+            _lu = any(_cl[k]/_cl[k-1]-1 >= 0.095 for k in range(max(1,_i-2), _i+1))
+            if not _lu: continue
+            _wbo = any(_mb_buy(_sn, k) for k in range(max(0,_i-2), _i+1))
+            if not _wbo: continue
+            _ind = _P6c(_sn)
+            _six = bool(_P6b(_sn, _i, ind=_ind).get('ok')) if _ind else False
+            if not _six: continue
+            c.append({
+                'code': _lc, 'name': _ln, 'score': 95,
+                'reason': '🐲龙头·WBO+六维 TripleConfluence（回测胜77.8%）',
+                'extra': {'wbo_scheme': 'LEADER_L3', 'main_flag': '🐲龙头L3',
+                          'buy_type': '龙头+WBO+六维', 'win_backtest': 77.8},
+                'limit_up': True,
+            })
+    except Exception:
+        pass
+    c.sort(key=lambda x: (-x['score'], x['code']))
     return c[:max_items]
 
 

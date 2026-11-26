@@ -39,10 +39,9 @@ object UseCaseExecution {
      * 用户要求：基金/做T 分开；43个旧策略精简；短线只保留 WBO。
      */
     private val HIDDEN_PLATFORM_IDS = setOf(
-        // 旧短线三态/三态衍生（WBO 已替代，实测胜率30.6%/盈亏比1.31、raw负期望）
-        "screening", "signal_selection", "green_strong", "tech_signal", "nine_turn",
-        "direction", "quant_pick", "board_pos_gate", "main_force_focus",
-        "crash_recovery", "pre_launch", "tt_gap",
+        // 2026-11-26 原11个旧短线策略(screening/signal_selection/green_strong/tech_signal/
+        // nine_turn/direction/quant_pick/main_force_focus/crash_recovery/pre_launch/tt_gap)
+        // 已物理删除其 usecase/pipeline XML（实测胜率30.6%/盈亏比1.31、raw负期望）。
         // 四相短/中线（WBO 替代短线；中线三态仍工作但不在平台策略重复展示）
         "phase_select", "phase_short_bullish", "phase_short_oscillation", "phase_short_bearish",
         "phase_mid_bullish", "phase_mid_oscillation", "phase_mid_bearish",

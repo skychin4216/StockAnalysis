@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<usecase id="nine_turn" name="nine-turn" category="signal">
-  <description>九转抄底（短线）：全池扫 TD 九转（连续9根收盘 &lt; 4日前收盘），先过「大盘闸」——指数必须在 MA20 下方且当日非自由落体（跌&gt;2% 不出信号），再生成短线订单。统计见 docs/经验笔记.md 第 5 条。</description>
-  <steps>
-    <pipeline ref="usecases/nine_turn_pipeline.xml" name="nine_turn_dag"/>
-  </steps>
-  <config/>
-</usecase>
