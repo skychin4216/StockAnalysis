@@ -869,14 +869,15 @@ object TechChartKit {
             // 挤在一条带上；系统字体缺 U+25B2/U+25BC 字形时全部退化成红/绿豆腐方块。
             // 改成红/绿小圆点标注，不依赖任何特殊字形。
             setDrawCircles(true); circleRadius = 3f; setCircleColor(color)
-            // 3f：默认隐藏，等放大后由 attachZoomReveal 打开（含「买/卖」文字标签）
-            setDrawValues(false)
+            // 2026-11-26 用户反馈：K线右侧买点小信号放大后反而看不到 →
+            // 买卖点改为常显（圆点很小，全图也不糊），不再依赖 zoom 阈值切换。
+            setDrawValues(false)   // 文字标签仍不画（避免全图几十个"买"字糊成一片）
             valueTextColor = color; valueTextSize = 7f
             val label = if (up) "买" else "卖"
             valueFormatter = object : ValueFormatter() {
                 override fun getPointLabel(e: Entry?): String = label
             }
-            isVisible = false
+            isVisible = true
             isHighlightEnabled = false
         }
 
@@ -1050,11 +1051,13 @@ object TechChartKit {
                         // ① 放大到阈值内才显示买卖点；卡片高度保持原始，不随放大突增（避免体感突兀）
                         // 2026-11-16：visibility 切换必须在 applyMinYSpan 之前 —— 否则新变可见的
                         // DataSet 的 entry 不参与 Y 范围计算，箭头/圈会被画到轴范围外（放大后消失）。
+                        // 2026-11-26：买卖点常显，不再按缩放阈值隐藏（用户报放大后信号消失）。
+                        // 保留 threshold 变量供日期密度等其它逻辑参考。
                         val wantZoom = span <= threshold
                         listOfNotNull(buyDs, sellDs).forEach { ds ->
-                            if (ds.isVisible != wantZoom) {
-                                ds.isVisible = wantZoom
-                                ds.setDrawValues(wantZoom)
+                            if (!ds.isVisible) {
+                                ds.isVisible = true
+                                ds.setDrawValues(false)
                             }
                         }
                         if (!fixYAxis) applyMinYSpan(chart, span)   // 副图固定全量Y，不随可见区间裁切

@@ -574,7 +574,7 @@ object QuantUiKit {
         tv.setTextColor(if (on) Color.WHITE else color("#90A4AE"))
         tv.background = GradientDrawable().apply {
             setColor(color(if (on) "#6A1B9A" else "#37474F"))
-            cornerRadius = dp(ctx, 13).toFloat()
+            cornerRadius = dp(ctx, 15).toFloat()   // 2026-11-26：与 pillToggle 30dp高统一圆角
         }
     }
 
@@ -582,11 +582,12 @@ object QuantUiKit {
         TextView(ctx).apply {
             text = label
             textSize = 12f
-            gravity = Gravity.CENTER
-            setPadding(dp(ctx, 9), 0, dp(ctx, 9), 0)
+            gravity = Gravity.CENTER_VERTICAL   // 2026-11-26：文字垂直居中，不再偏上
+            setPadding(dp(ctx, 10), 0, dp(ctx, 10), 0)
             isClickable = true
+            // 2026-11-26：与 pillToggle 同高 30dp，四个控件视觉统一
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(ctx, 26)
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(ctx, 30)
             ).apply { leftMargin = dp(ctx, 4) }
             setOnClickListener { onClick() }
         }
@@ -761,14 +762,15 @@ object QuantUiKit {
         val tv = TextView(ctx).apply {
             this.text = if (on) "$text 开" else "$text 关"
             textSize = 12f
-            gravity = Gravity.CENTER
-            setPadding(dp(ctx, 10), dp(ctx, 6), dp(ctx, 10), dp(ctx, 6))
+            gravity = Gravity.CENTER_VERTICAL   // 2026-11-26：文字垂直居中
+            setPadding(dp(ctx, 10), 0, dp(ctx, 10), 0)
             isClickable = true
             setTextColor(if (on) Color.WHITE else color(labelColor))
             background = pillBg(ctx, on, offBg)
             tag = on
+            // 2026-11-26：与 segBtn 同高 30dp，埋伏/持仓成分/仅主板/pos120 四控件对齐
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(ctx, 30)
             ).apply { leftMargin = dp(ctx, 8) }
         }
         tv.setOnClickListener {
