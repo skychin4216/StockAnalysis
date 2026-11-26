@@ -250,9 +250,10 @@ def _export_market_data(ContextInfo):
         except Exception as _e:
             try:
                 import traceback as _tb
-                _log("KLINE_EXPORT_FAIL", err=str(_e)[:120], tb=_tb.format_exc()[-500:])
+                print('[StockAnalysis][KLINE_TB] ' + _tb.format_exc()[-800:].replace('\n',' | '))
             except Exception:
-                _log("KLINE_EXPORT_FAIL", err=str(_e)[:120])
+                pass
+            _log("KLINE_EXPORT_FAIL", err=str(_e)[:120])
     except Exception as _e:
         _log("KLINE_EXPORT_OUTER_FAIL", err=str(_e)[:120])
 
@@ -260,7 +261,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126e | get_market_data_ex=DIAG x5 + signature | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261126f | get_market_data_ex=DIAG x5 + TB | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
