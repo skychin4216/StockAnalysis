@@ -178,6 +178,47 @@ def _get_mdata(ContextInfo, fields, codes, period, count, subscribe=False):
         print('[StockAnalysis][MDATA] DL_FAIL %s' % str(_de)[:100])
     return {}
 
+def _get_mdata_range(ContextInfo, fields, codes, period):
+    """Get ~120 daily bars via get_market_data2 with explicit date range."""
+    ctx = getattr(ContextInfo, 'context', None)
+    import pandas as pd
+    import datetime as _dt
+    if ctx is None:
+        return {}
+    _end = _dt.date.today().strftime('%Y%m%d')
+    _start = (_dt.date.today() - _dt.timedelta(days=200)).strftime('%Y%m%d')
+    try:
+        ori = ctx.get_market_data2(fields, codes, period, _start, _end,
+                                    -1, 'none', True, False)
+    except Exception as _e:
+        if not getattr(ContextInfo, '_range_err', False):
+            print('[StockAnalysis][RANGE_ERR] %s' % str(_e)[:100])
+            ContextInfo._range_err = True
+        return {}
+    result = {}
+    ifield = 'stime'
+    for sym in (ori or {}):
+        rows = ori[sym]
+        if not rows:
+            continue
+        if fields:
+            fl2 = list(fields) if ifield in fields else [ifield] + list(fields)
+            df = pd.DataFrame(rows, columns=fl2)
+            df2 = df[list(fields)]
+            df2.index = df[ifield]
+        else:
+            df = pd.DataFrame(rows)
+            if ifield in df:
+                df.index = df[ifield]
+            df2 = df
+        result[sym] = df2
+    if result and not getattr(ContextInfo, '_range_logged', False):
+        print('[StockAnalysis][KRANGE] n=%s bars=%s' %
+              (len(result), len(next(iter(result.values())))))
+        ContextInfo._range_logged = True
+    return result
+
+
 def _export_market_data(ContextInfo):
     """ QMT WBO2026-11-20WBO exe/PC WBO
 
