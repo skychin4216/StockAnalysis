@@ -294,7 +294,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126o | GMD2 + subscribe_quote (no download API) | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261126p | holdings-first minute export | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
@@ -515,12 +515,27 @@ def _export_minute(ContextInfo):
     if getattr(ContextInfo,"_last_min",0) and now-ContextInfo._last_min<60: return
     ContextInfo._last_min=now
     try:
-        pool_path=os.path.join(_bridge_dir(),"pool_export.json")
+        # 2026-11-26: holdings FIRST (T needs holdings minute bars), then pool fill.
         codes=[]
         try:
-            codes=(json.load(open(pool_path,encoding="utf-8")).get("codes") or [])[:10]
+            pos_path=os.path.join(_bridge_dir(),"positions_export.json")
+            pos=json.load(open(pos_path,encoding="utf-8"))
+            rows=pos.get("positions") or pos.get("rows") or (pos if isinstance(pos,list) else [])
+            for _r in rows:
+                _c=str((_r or {}).get("code") or (_r or {}).get("stock_code") or "")
+                _c="".join(ch for ch in _c if ch.isdigit())[-6:]
+                if len(_c)==6:
+                    _full=_c+(".SH" if _c[0] in "69" else (".BJ" if _c[0] in "48" else ".SZ"))
+                    if _full not in codes: codes.append(_full)
         except Exception:
             pass
+        try:
+            pool_path=os.path.join(_bridge_dir(),"pool_export.json")
+            for _c in (json.load(open(pool_path,encoding="utf-8")).get("codes") or []):
+                if _c not in codes: codes.append(_c)
+        except Exception:
+            pass
+        codes=codes[:20]
         min_kl={}
         for code in codes:
             d=_get_mdata(ContextInfo,

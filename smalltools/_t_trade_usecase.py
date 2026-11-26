@@ -894,6 +894,22 @@ def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
         score -= 12; bd.append('手册闸-12(该正T低吸,不宜反T卖)')
     elif _mact == 'HOLD' and st in (BUY, RTS):
         score -= 6; bd.append('手册闸-6(未达做T门槛,不动手)')
+    # (8e) 2026-11-26 分时信号（QMT实时1分钟）：数据时效性优先，方向一致加分/冲突减分
+    _itd = extra.get('intraday') or {}
+    _ita = _itd.get('action')
+    if _ita in ('BUY', 'RTS') and int(_itd.get('confidence') or 0) >= 60:
+        if _ita == 'BUY' and st == BUY:
+            score += 12; bd.append('分时+12(低位正T,%.2f%%)' % _itd.get('dev', 0))
+        elif _ita == 'RTS' and st == RTS:
+            score += 12; bd.append('分时+12(高位反T,%.2f%%)' % _itd.get('dev', 0))
+        elif _ita == 'BUY' and st == RTS:
+            score -= 10; bd.append('分时-10(低位该正T,不宜反T)')
+        elif _ita == 'RTS' and st == BUY:
+            score -= 10; bd.append('分时-10(高位该反T,不宜正T)')
+        # 分时方向强于日线意图时，直接改向
+        if int(_itd.get('confidence') or 0) >= 75 and st != _ita and _ita in ('BUY','RTS'):
+            st = BUY if _ita == 'BUY' else RTS
+            bd.append('分时改向→%s(置信%d)' % (_ita, _itd['confidence']))
     # (9) 商品链（期货/库存，2026-10-07 新增）：周期/资源票吃期现联动
     try:
         import _commodity_chain as _cc
@@ -953,6 +969,9 @@ def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
         'regime': regime_str,
         'swing_signal': {'action': _sw.get('action', 'HOLD'), 'score': _sw.get('score', 0),
                          'parts': _sw.get('parts', [])} if _sw else None,
+        # 2026-11-26 分时做T信号（QMT 1分钟实时）
+        'intraday': {k: _itd.get(k) for k in ('action', 'reason', 'confidence', 'vwap',
+                                              'pos', 'dev', 'buy_px', 'sell_px')} if _itd else None,
     }
 
 
@@ -1139,6 +1158,11 @@ def _tt_n_signal_synthesize(ctx, node, inputs):
             # 2026-11-21 做T作战手册闸
             'manual_gate': (lambda: __import__('_t_manual_gate', fromlist=['gate']).gate(
                 h.get('snaps', [])))() if len(h.get('snaps', []))>=65 else {'action':'HOLD','score':0},
+            # 2026-11-26 分时做T信号（QMT实时1分钟K线，数据时效性）
+            'intraday': (lambda: __import__('_intraday_t_signal', fromlist=['load_minute','analyze']).analyze(
+                __import__('_intraday_t_signal', fromlist=['load_minute']).load_minute(
+                    h.get('code', '')),
+                (cur_map.get(h['code']) or {}).get('price')))() if cur_map is not None else {},
         }
         rec = _tt_synthesize({'code': h['code'], 'name': h['name'], 'qty': h.get('qty', 0), 'sector': h.get('sector', '')},
                              h.get('basics'), intent_t, h.get('snaps', []), asof, extra)
@@ -1242,6 +1266,10 @@ def run_t_trade(asof=None, use_realtime=None):
             # 2026-11-21 做T作战手册闸
             'manual_gate': (lambda: __import__('_t_manual_gate', fromlist=['gate']).gate(
                 live))() if len(live)>=65 else {'action':'HOLD','score':0},
+            # 2026-11-26 分时做T信号（QMT实时1分钟K线）
+            'intraday': (lambda: (lambda m: __import__('_intraday_t_signal', fromlist=['analyze']).analyze(
+                __import__('_intraday_t_signal', fromlist=['load_minute']).load_minute(
+                    h.get('code', '')), (m.get(h.get('code')) or {}).get('price')))(cur_map))(),
         }
         results.append(_tt_synthesize(h, basics, it, live, asof, extra))
     _tt_persist(asof, results)
