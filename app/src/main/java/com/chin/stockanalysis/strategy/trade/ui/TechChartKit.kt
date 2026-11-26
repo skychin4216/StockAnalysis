@@ -663,7 +663,7 @@ object TechChartKit {
                 days.forEach { i ->
                     if (i in bars.indices) {
                         // 2026-11-26：共振圈偏移2.8%→1.2%，放大后Y轴auto-fit不易裁掉信号
-                        val y = if (isBuy) bars[i].low * 0.988 else bars[i].high * 1.012
+                        val y = if (isBuy) bars[i].low * chart.buyDiv else bars[i].high * chart.sellDiv
                         val actual = if (isBuy) bars[i].low else bars[i].high
                         // 2026-11-18 审查修 M4：data 直接存共振标签，Marker 不再依赖脆弱的 dataSetIndex
                         Entry(i.toFloat(), y.toFloat()).apply {
@@ -676,7 +676,9 @@ object TechChartKit {
                 // 圆中心留白（白心圆），比实心深浅更好看、也不混淆强度语义。
                 val col = if (isBuy) Color.parseColor("#E53935") else Color.parseColor("#2E7D32")
                 lineData.addDataSet(LineDataSet(re, "${level}共振${if (isBuy) "买" else "卖"}").apply {
-                    color = Color.TRANSPARENT
+                    // 2026-11-26 修：完全TRANSPARENT会被CombinedChart判定整条DataSet不可见→圆圈也不画。
+                    // 用极低alpha(1/255)保持"看不见线"但DataSet仍可见、圆圈正常绘制。
+                    color = Color.argb(1, 0, 0, 0)
                     setDrawCircles(true)
                     circleRadius = when { level >= 4 -> 7f; level == 3 -> 5f; else -> 3.5f }
                     setCircleColor(col)
@@ -1108,15 +1110,31 @@ object TechChartKit {
                 }
             }
             if (mn >= mx) return
+            // 2026-11-26 强制包含共振圈：即使 DataSet isVisible=false 也要纳入，
+            // 否则放大到信号那根柱子时，圈画在 low*0.988/high*1.012 会被Y轴裁掉。
+            for (k in 0 until d.dataSetCount) {
+                val ds = d.getDataSetByIndex(k) ?: continue
+                val label = ds.label ?: ""
+                if (!label.contains("共振")) continue
+                for (j in 0 until ds.entryCount) {
+                    val e = ds.getEntryForIndex(j) ?: continue
+                    if (e.x < fromIdx || e.x > toIdx) continue
+                    val y = e.y.toDouble()
+                    if (!y.isFinite()) continue
+                    if (y < mn) mn = y
+                    if (y > mx) mx = y
+                }
+            }
             val mid = (mn + mx) / 2.0
             // ① 最小跨度地板：可见中价 × 1.5%（比旧版 3% 更松，让局部波动撑开，但不放到畸高）
             val floorHalf = kotlin.math.abs(mid) * 0.015
             val half = kotlin.math.max((mx - mn) / 2.0, floorHalf) * 1.06   // ② 6% 留白
             var lo = (mid - half).toFloat()
             var hi = (mid + half).toFloat()
-            // 共振圈半径余量：圈画在 low*0.972/high*1.028，above 算法已含大部分；再留 1% 防裁边
-            val pad = kotlin.math.max((mx - mn) * 0.01, kotlin.math.abs(mid) * 0.002)
+            // 共振圈半径余量：圈画在 low*0.988/high*1.012，再留 1.5% 防裁边
+            val pad = kotlin.math.max((mx - mn) * 0.015, kotlin.math.abs(mid) * 0.003)
             lo = (lo - pad).toFloat(); hi = (hi + pad).toFloat()
+            android.util.Log.d("WBO_DBG", "applyY from=$fromIdx to=$toIdx mn=$mn mx=$mx lo=$lo hi=$hi")
             // ③ 平滑过渡：变化极小(<2%)直接设（不值得动画/避免抖动），
             //    变化较大时用 200ms 动画平滑，避免 Y 范围跳变（这才是"平滑"的本意）。
             val curLo = chart.axisLeft.axisMinimum

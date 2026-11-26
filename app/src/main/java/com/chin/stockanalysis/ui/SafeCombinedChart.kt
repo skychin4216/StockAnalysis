@@ -32,8 +32,8 @@ class SafeCombinedChart @JvmOverloads constructor(context: Context) : CombinedCh
     var drawBarPrices = false
     var barPriceMaxVisible = 30
     /** 买点 Entry.y = low*buyDiv，卖点 Entry.y = high*sellDiv（用于反推真实价）。 */
-    var buyDiv = 0.972f
-    var sellDiv = 1.028f
+    var buyDiv = 0.988f   // 2026-11-26：圈偏移1.2%(原2.8%)，放大后不易被Y轴裁掉
+    var sellDiv = 1.012f
 
     private val pricePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#E0E0E0")
@@ -148,8 +148,7 @@ class SafeCombinedChart @JvmOverloads constructor(context: Context) : CombinedCh
                 val px = x
                 val py = y + ds.circleRadius + 26f     // 圈下方
                 pricePaint.color = if (isBuy) Color.parseColor("#FF8A80") else Color.parseColor("#A5D6A7")
-                // 2026-11-26：共振圈偏移改为1.2%，同步反推真实价
-                val text = String.format("%.2f", e.y / if (isBuy) 0.988f else 1.012f)
+                val text = String.format("%.2f", e.y / if (isBuy) buyDiv else sellDiv)
                 canvas.drawText(text, px, py, pricePaint)
             }
         }
