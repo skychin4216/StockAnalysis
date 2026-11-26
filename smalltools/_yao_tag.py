@@ -1,18 +1,18 @@
 # -*- coding: utf-8 -*-
-"""题材妖股评分与标记（2026-11-26 用户任务2）。
+"""题材龙头评分与标记（2026-11-26 用户任务2）。
 
-用户口径：涨了之后买入也可以，关键是【根据信号判断它是妖股龙头】，
-做一个图标标记「题材妖股，且还可以入手」。
+用户口径：涨了之后买入也可以，关键是【根据信号判断它是题材股龙头】，
+做一个图标标记「题材龙头，且还可以入手」。
 
 核心区分（回答用户「涨停龙头≠行业龙头，可能小市值游资拉高」）：
 - 真龙头(TRUE_LEADER)：板块内≥2只涨停(联动) + 市值中等(30~500亿) + 非连续一字板
-- 游资妖(HOT_MONEY)：小市值(<30亿) + 板块无联动 + 连板≥2 + 振幅大
-- 反包妖(REBOUND)：前5日跌≥2日 + 今日涨停 + 缩量(vr<0.8) → 青山/中京型
-- 趋势妖(TREND)：坑反弹>55% + MA5>MA20 → 九阳/金健型
+- 游资龙头(HOT_MONEY)：小市值(<30亿) + 板块无联动 + 连板≥2 + 振幅大
+- 反包龙头(REBOUND)：前5日跌≥2日 + 今日涨停 + 缩量(vr<0.8) → 青山/中京型
+- 趋势龙头(TREND)：坑反弹>55% + MA5>MA20 → 九阳/金健型
 
 买点标记：
-  🔥题材龙头(可入手) / 🎯游资妖(高风险) / 🔄反包妖(低吸) / 📈趋势妖(回踩)
-输出 data/_records/_yao_tags.json（供APK精选卡片图标显示）
+  🔥题材龙头(可入手) / 🎯游资龙头(高风险) / 🔄反包龙头(低吸) / 📈趋势龙头(回踩)
+输出 data/_records/_theme_tags.json（供APK精选卡片图标显示）
 """
 from __future__ import print_function
 import json, os, sys, statistics
@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 import _kline_store as K
 
-OUT = os.path.join(ROOT, 'data', '_records', '_yao_tags.json')
+OUT = os.path.join(ROOT, 'data', '_records', '_theme_tags.json')
 
 
 def limitup(c, i):
@@ -54,11 +54,11 @@ def analyze(code, name, snaps, sector_peers_lu=0):
     if sector_peers_lu >= 2 and 2 <= lu <= 3 and pit >= 25:
         tag='🔥题材龙头(可入手)'; buyable=True; risk='中'
     elif lu >= 3 and down >= 2 and vr < 0.8:
-        tag='🎯游资妖(高风险)'; buyable=False; risk='高'
+        tag='🎯游资龙头(高风险)'; buyable=False; risk='高'
     elif down >= 2 and vr < 0.8 and 15 <= pit <= 45:
-        tag='🔄反包妖(低吸)'; buyable=True; risk='中'
+        tag='🔄反包龙头(低吸)'; buyable=True; risk='中'
     elif pit > 55 and ma5 > ma20 and amp > 4:
-        tag='📈趋势妖(回踩)'; buyable=True; risk='中低'
+        tag='📈趋势龙头(回踩)'; buyable=True; risk='中低'
     else:
         tag='⚠️涨停观察'; buyable=False; risk='未知'
     return {'code':code,'name':name,'tag':tag,'buyable':buyable,'risk':risk,
