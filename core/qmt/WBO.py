@@ -381,7 +381,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126y | financial export (ROE/NetProfit/PB/HolderNum) | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261126z | financial str-call fix | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
@@ -519,17 +519,17 @@ def _export_financial(ContextInfo):
             pass
         if not codes:
             return
-        raw = ctx.get_financial_data(fields, codes, '20200101', _today, 'report_time', -1)
+        # QMT内置get_financial_data只接受str字段/单票(list会报argument types错)
         out = {}
-        if raw is not None:
-            try:
-                # pandas DataFrame or dict -> json-safe
-                if hasattr(raw, 'to_dict'):
-                    out = raw.to_dict('index')
-                elif isinstance(raw, dict):
-                    out = raw
-            except Exception:
-                out = {}
+        for _c in codes[:30]:
+            for _f in fields:
+                try:
+                    raw = ctx.get_financial_data(_f, _c, '20200101', _today, 'report_time', -1)
+                    if raw is not None:
+                        out.setdefault(_c, {})[_f] = (raw.iloc[-1].to_dict() if hasattr(raw, 'iloc')
+                                                       else str(raw)[:200])
+                except Exception:
+                    continue
         def _default(o):
             try: return float(o)
             except Exception: return str(o)
