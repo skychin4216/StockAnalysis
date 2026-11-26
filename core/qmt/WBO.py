@@ -191,8 +191,9 @@ def _get_mdata_range(ContextInfo, fields, codes, period, start=None, end=None):
     if end:
         _end = end
     try:
+        # 全历史取本地已下载数据：subscribe=False, fill_data=True
         ori = ctx.get_market_data2(fields, codes, period, _start, _end,
-                                    -1, 'none', True, False)
+                                    -1, 'none', False, True)
     except Exception as _e:
         if not getattr(ContextInfo, '_range_err', False):
             print('[StockAnalysis][RANGE_ERR] %s' % str(_e)[:100])
@@ -319,6 +320,11 @@ def _export_market_data(ContextInfo):
                                                  for _ix, _r in _df.iterrows()]
                         except Exception:
                             continue
+                    if not getattr(ContextInfo, '_hist_logged', False):
+                        print('[StockAnalysis][HIST_PROBE] requested=%d got=%d first=%s' %
+                              (len(_hcodes), len(_allhist),
+                               (list(_allhist)[:1] if _allhist else 'none')))
+                        ContextInfo._hist_logged = True
                     if _allhist:
                         _hp2 = os.path.join(_bridge_dir(), "kline_history_export.json")
                         json.dump({"ts": now, "start": _hstart, "bars": _allhist},
@@ -419,7 +425,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261127b | financial field probe | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261127c | history gmd2 params fix | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
