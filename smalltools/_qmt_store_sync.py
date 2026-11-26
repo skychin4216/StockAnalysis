@@ -77,8 +77,20 @@ def sync():
         store[full] = entry
     if updated:
         tmp = STORE + '.tmp'
+        # 2026-11-26 P2修：跨进程文件锁，防多守护并发写覆盖
+        try:
+            import fcntl
+            lk = open(STORE + '.lock', 'w')
+            fcntl.flock(lk.fileno(), fcntl.LOCK_EX)
+        except Exception:
+            lk = None
         json.dump(store, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False)
         os.replace(tmp, STORE)
+        if lk:
+            try:
+                fcntl.flock(lk.fileno(), fcntl.LOCK_UN); lk.close()
+            except Exception:
+                pass
         print('[qmt_store_sync] 更新 %d 只 / 新增 %d 只 -> kline_store' % (updated, added))
     return updated, added
 

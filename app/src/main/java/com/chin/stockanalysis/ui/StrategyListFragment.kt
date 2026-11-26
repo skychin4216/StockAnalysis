@@ -60,7 +60,8 @@ class StrategyListFragment : Fragment() {
 
     // 分组折叠状态：key = "platform"（平台策略）或 HoldingPeriod.name（周期）；默认全部折叠
     private val collapsedKeys = mutableSetOf<String>().apply {
-        add("platform")
+        // 2026-11-26：平台策略已拆成 platform_wbo/fund/t_trade/phase_long/dividend/other
+        addAll(com.chin.stockanalysis.strategy.topology.xml.UseCaseExecution.PLATFORM_GROUPS.map { "platform_${it.first}" })
         addAll(HoldingPeriod.values().map { it.name })
     }
     // 平台策略执行进度/结果弹窗

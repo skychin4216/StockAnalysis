@@ -13,7 +13,7 @@
 卖点：波峰形态 + BB/OBV 峰拐下 → 清仓
 """
 from __future__ import print_function
-import os, sys
+import os, sys, json
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -90,6 +90,13 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
         from _resonance_pool import USER_LEADERS
         from _wave_point6 import compute_all as _P6c, buy_point as _P6b
         for _lc, _ln in USER_LEADERS.items():
+            # 2026-11-26 P1修：跟随main_board开关（机器人sz300024是创业板要排除）
+            if main_board:
+                try:
+                    from _resonance_executor import is_main_board
+                    if not is_main_board(_lc): continue
+                except Exception:
+                    pass
             _sn = [s for s in (store.get(_lc, {}).get('snaps') or [])
                    if s.get('close') and (asof is None or s.get('date','') <= asof)]
             if len(_sn) < 90: continue

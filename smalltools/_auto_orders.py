@@ -31,6 +31,11 @@ def _load(p, default):
 def generate(max_orders=5, qty=100, require_wbo=False):
     """从今日候选生成 orders.json。返回生成的订单数。"""
     push = _load(PUSH, {})
+    # 2026-11-26 P1修：只处理当日候选，绝不拿T-1的push下单
+    asof = str(push.get('asof') or '')
+    if not asof or asof != time.strftime('%Y-%m-%d'):
+        print('[auto_orders] push asof=%s 非今日，跳过' % asof)
+        return 0
     rows = ((push.get('items') or {}).get('picks') or {}).get('rows') or []
     fills = _load(FILLS, {})
     sent = set()
@@ -61,8 +66,8 @@ def generate(max_orders=5, qty=100, require_wbo=False):
             pass
         if px <= 0:
             try:
-                from _qmt_snapshot import price_of
-                px = float(price_of(full) or 0)
+                from _qmt_snapshot import last_of, is_fresh
+                px = float(last_of(full) or 0) if is_fresh() else 0
             except Exception:
                 pass
         if px <= 0:
@@ -79,12 +84,17 @@ def generate(max_orders=5, qty=100, require_wbo=False):
         if len(orders) >= max_orders: break
     if not orders:
         return 0
-    os.makedirs(os.path.dirname(ORDERS), exist_ok=True)
-    tmp = ORDERS + '.tmp'
-    json.dump({'updated': time.strftime('%Y-%m-%d %H:%M:%S'),
-               'meta': {'source': 'auto_orders', 'count': len(orders)},
-               'orders': orders}, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False)
-    os.replace(tmp, ORDERS)
+    # 2026-11-26 P0修：必须用官方write_orders签发 live+token+心跳，
+    # 否则QMT策略 meta.live 检查直接return，订单永远不执行。
+    # live=True + QMT_SIM_BRIDGE开关 = 模拟下单(sim=true)，不会真买。
+    try:
+        import _qmt_inner_config as _QC
+        meta = {'source': 'auto_orders', 'sim': True}
+        n = _QC.write_orders(orders, meta=meta, live=True)
+        print('[auto_orders] write_orders ->', n)
+    except Exception as e:
+        print('[auto_orders] write_orders失败: %s' % str(e)[:100])
+        return 0
     state['sent'] = sorted(sent)
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
     json.dump(state, open(STATE, 'w', encoding='utf-8'), ensure_ascii=False)

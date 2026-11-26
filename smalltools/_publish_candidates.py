@@ -6130,12 +6130,6 @@ def _do_round(slot, dry, use_ctx, log):
         _MA.archive()
     except Exception:
         pass
-    # 2026-11-26：候选自动写 orders.json 给 QMT 模拟下单（用户定稿，去重防重复）
-    try:
-        import _auto_orders as _AO
-        _AO.generate()
-    except Exception as _e:
-        print('[auto_orders] 跳过: %s' % str(_e)[:80])
     # 2026-09-11：按间隔先刷新今日盘中实时快照，使本轮「当日选股」主线随盘变化
     # （此前整天读 T-1 定格）。dry 预演不触发子进程；快照失败仅留痕、本轮照跑。
     if not dry and _snap_should_refresh(slot):
@@ -6161,6 +6155,12 @@ def _do_round(slot, dry, use_ctx, log):
         log("[%s] 整轮完成 rc=%d（耗时 %.0fs）" % (
             datetime.datetime.now().strftime("%H:%M:%S"), rc, time.time() - t0))
         if rc == 0:
+            # 2026-11-26：选股推送完成后才生成模拟订单（用本轮最新候选，不读昨日）
+            try:
+                import _auto_orders as _AO
+                _AO.generate()
+            except Exception as _e:
+                log("[auto_orders] 跳过: %s" % str(_e)[:80])
             _mark_round_count(slot)
             _acc_round_picks(log)
         else:
