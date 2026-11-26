@@ -86,8 +86,8 @@ def export(include_midcap=False, include_all=True):
         pass
     if main_only:
         codes = {c for c in codes if
-                 (c.startswith(('600.', '601.', '603.', '605.')) and c.endswith('.SH')) or
-                 (c.startswith(('000.', '001.', '002.', '003.')) and c.endswith('.SZ'))}
+                 (c.endswith('.SH') and c[:3] in ('600', '601', '603', '605')) or
+                 (c.endswith('.SZ') and c[:3] in ('000', '001', '002', '003'))}
     out = {'ts': time.time(), 'codes': sorted(codes),
            'meta': {'n': len(codes), 'main_board_only': main_only,
                     'sources': ['watch', 'leaders', 'holdings', '_watchlist',
