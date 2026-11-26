@@ -1007,6 +1007,8 @@ def build_candidates(cache, industry, ctx=None):
                     "wbo_flag": ex.get("main_flag") or ex.get("wbo_scheme") or "",
                     "src_label": ("WBO主战场" if (ex.get("main_flag") or ex.get("wbo_scheme"))
                                   else "dag+round"),
+                    "分段/来源": ("WBO主战场·" + str(ex.get("main_scheme") or "").upper()
+                               if (ex.get("main_flag") or ex.get("wbo_scheme")) else "dag+round"),
                 })
             groups[p].sort(key=lambda r: r["ratio"], reverse=True)
             groups[p] = groups[p][:GROUP_SIZE]
@@ -6116,6 +6118,12 @@ def _do_round(slot, dry, use_ctx, log):
         _QPE.export()
     except Exception:
         pass
+    # 2026-11-26 用户定稿：QMT当日实时写回本地kline_store（唯一数据源，不双源读取）
+    try:
+        import _qmt_store_sync as _QS
+        _QS.sync()
+    except Exception as _e:
+        print('[qmt_store_sync] 跳过: %s' % str(_e)[:80])
     # 2026-11-26：归档QMT分时数据到 minute_history/YYYYMMDD.json，攒20天用于做T回测
     try:
         import _minute_archive as _MA

@@ -1,0 +1,87 @@
+# -*- coding: utf-8 -*-
+"""QMT 当日实时 → 本地 kline_store 单一写回（2026-11-26 用户定稿架构）。
+
+用户要求：
+- 本地 kline_store 是唯一数据源（已有 777 只 × 2009 起完整历史）
+- QMT 只负责更新「当日实时价」，合并后写回 kline_store
+- 所有选股/回测只读 kline_store，不做双源判断，不做临时变量
+
+流程（publish 每轮调用）：
+  1. 读 QMT kline_export.json 的当日 bar（每只1根）
+  2. 按 code 匹配 kline_store snaps 的末根：
+     - 同日 → 覆盖（用QMT实时价）
+     - 新日 → append
+     - 无此票 → 新建（用QMT当日bar，历史后续由新浪补）
+  3. 原子写回 kline_store.json
+"""
+from __future__ import print_function
+import json, os, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+ROOT = os.path.dirname(HERE)
+STORE = os.path.join(ROOT, 'data', 'kline_store.json')
+QMT = os.path.join(ROOT, 'data', '_qmt_bridge', 'kline_export.json')
+
+
+def _bare(code):
+    return ''.join(ch for ch in str(code or '') if ch.isdigit())[-6:]
+
+
+def _fmt_date(d):
+    d = str(d or '')
+    return d[:4] + '-' + d[4:6] + '-' + d[6:8] if len(d) == 8 else d
+
+
+def sync():
+    """把QMT当日bar合并写回kline_store。返回 (更新票数, 新增票数)。"""
+    try:
+        qd = json.load(open(QMT, encoding='utf-8'))
+    except Exception:
+        return 0, 0
+    # 新鲜度检查（5分钟内）
+    if time.time() - float(qd.get('ts') or 0) > 300:
+        return 0, 0
+    bars = qd.get('bars') or {}
+    if not bars:
+        return 0, 0
+    try:
+        store = json.load(open(STORE, encoding='utf-8'))
+    except Exception:
+        return 0, 0
+    updated, added = 0, 0
+    for qcode, seq in bars.items():
+        if not seq: continue
+        b = seq[-1]
+        px = float(b.get('close') or 0)
+        if px <= 0: continue   # 脏数据跳过
+        bare = _bare(qcode)
+        date = _fmt_date(b.get('date'))
+        if not date: continue
+        full = ('sh' if bare.startswith(('6','5','9')) else
+                'bj' if bare.startswith(('4','8')) else 'sz') + bare
+        entry = store.get(full) or store.get(bare) or {'name': bare, 'snaps': []}
+        snaps = entry.get('snaps') or []
+        row = {'date': date, 'close': px,
+               'open': float(b.get('open') or px), 'high': float(b.get('high') or px),
+               'low': float(b.get('low') or px), 'volume': float(b.get('volume') or 0)}
+        if snaps and snaps[-1].get('date') == date:
+            snaps[-1] = row
+            updated += 1
+        elif not snaps or date > str(snaps[-1].get('date') or ''):
+            snaps.append(row)
+            updated += 1
+        if full not in store:
+            added += 1
+        entry['snaps'] = snaps
+        store[full] = entry
+    if updated:
+        tmp = STORE + '.tmp'
+        json.dump(store, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False)
+        os.replace(tmp, STORE)
+        print('[qmt_store_sync] 更新 %d 只 / 新增 %d 只 -> kline_store' % (updated, added))
+    return updated, added
+
+
+if __name__ == '__main__':
+    print(sync())
