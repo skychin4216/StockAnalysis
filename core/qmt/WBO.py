@@ -110,15 +110,41 @@ def _append_fill(rec):
 
 
 def _get_mdata(ContextInfo, fields, codes, period, count, subscribe=False):
-    """ get_market_data_ex - ultra compatible + full diagnostics. """
-    if not getattr(ContextInfo, "_sig_inspected", False):
+    """ get_market_data_ex - bypass broken wrapper via get_market_data2. """
+    # PRIORITY 1: QMT get_market_data_ex internally calls get_market_data2 with
+    # a buggy field_list= in some builds. Call get_market_data2 DIRECTLY.
+    ctx = getattr(ContextInfo, 'context', None)
+    if ctx is not None:
         try:
-            import inspect
-            print('[StockAnalysis][MDATA_SIG] signature=%s' %
-                  str(inspect.signature(ContextInfo.get_market_data_ex))[:220])
-        except Exception as _ie:
-            print('[StockAnalysis][MDATA_SIG] signature_fail=%s' % str(_ie)[:80])
-        ContextInfo._sig_inspected = True
+            ori = ctx.get_market_data2(fields, codes, period, '', '', count,
+                                        'none', True, subscribe)
+            if ori:
+                import pandas as pd
+                result = {}
+                ifield = 'stime'
+                fl = fields
+                for sym in ori:
+                    if fl:
+                        fl2 = fl if ifield in fl else [ifield] + fl
+                        df = pd.DataFrame(ori[sym], columns=fl2)
+                        df2 = df[fl]
+                        df2.index = df[ifield]
+                    else:
+                        df = pd.DataFrame(ori[sym])
+                        if ifield in df:
+                            df.index = df[ifield]
+                        df2 = df
+                    result[sym] = df2
+                if not getattr(ContextInfo, "_sig_logged", False):
+                    print('[StockAnalysis][MDATA_SIG] GMD2_DIRECT OK keys=%s period=%s' %
+                          (list(result.keys())[:2], period))
+                    ContextInfo._sig_logged = True
+                return result
+        except Exception as _ge:
+            if not getattr(ContextInfo, "_gmd2_err", False):
+                print('[StockAnalysis][MDATA_SIG] GMD2_FAIL %s' % str(_ge)[:100])
+                ContextInfo._gmd2_err = True
+    # FALLBACK: original get_market_data_ex attempts
     attempts = [
         ("A_fields_kw", lambda: ContextInfo.get_market_data_ex(
             fields, codes, period=period, count=count,
@@ -129,31 +155,16 @@ def _get_mdata(ContextInfo, fields, codes, period, count, subscribe=False):
             [], codes, period=period, count=count)),
         ("D_codes_only", lambda: ContextInfo.get_market_data_ex(
             codes, period=period, count=count)),
-        ("E_all_positional", lambda: ContextInfo.get_market_data_ex(
-            fields, codes, period, count, "none")),
     ]
-    last_err = None
     for tag, fn in attempts:
         try:
             r = fn()
             if not getattr(ContextInfo, "_sig_logged", False):
-                nrows = 0
-                try:
-                    nrows = len(r) if r else 0
-                except Exception:
-                    pass
-                print('[StockAnalysis][MDATA_SIG] %s OK keys=%s n=%s period=%s' %
-                      (tag, (list(r.keys())[:2] if isinstance(r, dict) else type(r).__name__),
-                       nrows, period))
+                print('[StockAnalysis][MDATA_SIG] %s OK period=%s' % (tag, period))
                 ContextInfo._sig_logged = True
             return r
-        except Exception as e:
-            last_err = e
-            if not getattr(ContextInfo, "_sig_all_logged", False):
-                print('[StockAnalysis][MDATA_SIG] %s FAIL %s' % (tag, str(e)[:80]))
-    if not getattr(ContextInfo, "_sig_all_logged", False):
-        print('[StockAnalysis][MDATA_SIG] ALL_FAIL last=%s' % str(last_err)[:120])
-        ContextInfo._sig_all_logged = True
+        except Exception:
+            continue
     return {}
 
 def _export_market_data(ContextInfo):
@@ -261,7 +272,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126g | get_market_data_ex=DIAG x5 + INLINE_TB | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261126h | GMD2_DIRECT bypass field_list bug | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
