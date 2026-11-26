@@ -1,16 +1,16 @@
 # coding:utf-8
-"""QMT [see docs/QMT_manual] Python [see docs/QMT_manual]2026-11-18[see docs/QMT_manual]
+"""QMT Built-in Python strategy: WBO file-bridge order executor (2026-11-26)
 
-[see docs/QMT_manual]
-  1. QMT [see docs/QMT_manual] -> [see docs/QMT_manual] -> Python [see docs/QMT_manual] -> [see docs/QMT_manual] -> [see docs/QMT_manual]
-  2.  init() [see docs/QMT_manual] ACCOUNT_ID [see docs/QMT_manual]
-  3. [see docs/QMT_manual]/[see docs/QMT_manual]PC exe[[see docs/QMT_manual]][see docs/QMT_manual] data/_qmt_bridge/orders.json
-     [see docs/QMT_manual] run_time  CHECK_INTERVAL_SEC [see docs/QMT_manual] -> passorder -> [see docs/QMT_manual] fills.json
+WBO
+  1. QMT WBO -> WBO -> Python WBO -> WBO -> WBO
+  2.  init() WBO ACCOUNT_ID WBO
+  3. WBO/WBOPC exe[WBO]WBO data/_qmt_bridge/orders.json
+     WBO run_time  CHECK_INTERVAL_SEC WBO -> passorder -> WBO fills.json
 
-[see docs/QMT_manual]
-  - [see docs/QMT_manual] orders.json[see docs/QMT_manual] PC [see docs/QMT_manual] UI/[see docs/QMT_manual]QMT [see docs/QMT_manual]
-  - prType=11[see docs/QMT_manual]quickTrade=2[see docs/QMT_manual] 2[see docs/QMT_manual] 0/1 [see docs/QMT_manual]
-  - [see docs/QMT_manual] PC [see docs/QMT_manual]main_board_only[see docs/QMT_manual]
+WBO
+  - WBO orders.jsonWBO PC WBO UI/WBOQMT WBO
+  - prType=11WBOquickTrade=2WBO 2WBO 0/1 WBO
+  - WBO PC WBOmain_board_onlyWBO
 """
 import json
 import os
@@ -18,31 +18,30 @@ import time
 import hashlib
 import hmac
 
-# [see docs/QMT_manual] [see docs/QMT_manual] UI [see docs/QMT_manual] QMT [see docs/QMT_manual] [see docs/QMT_manual]
-ACCOUNT_ID = '910900002205'           # [see docs/QMT_manual]2026-11-19 [see docs/QMT_manual]
+# WBO UI WBO QMT WBO
+ACCOUNT_ID = '910900002205'           # WBO2026-11-19 WBO
 STRATEGY_NAME = 'StockAnalysisResonance'
-# 2026-11-20[see docs/QMT_manual] remark->order_id[see docs/QMT_manual] order_callback [see docs/QMT_manual]
+# 2026-11-20WBO remark->order_idWBO order_callback WBO
 ORDER_ID_MAP = {}
 CHECK_INTERVAL_SEC = 10
 MAX_ORDER_AMOUNT = 30000.0
 MAIN_BOARD_ONLY = True
-# 2026-11-19BRIDGE_DIR [see docs/QMT_manual] _bridge_dir[see docs/QMT_manual]
-# RECORDED_REPO = [see docs/QMT_manual]
+# 2026-11-19BRIDGE_DIR WBO _bridge_dirWBO
+# RECORDED_REPO = WBO
 RECORDED_REPO = r'E:\Android\StockAnalysis'
 
-# QMT [see docs/QMT_manual]ContextInfo [see docs/QMT_manual]
+# QMT WBOContextInfo WBO
 
 
 def _bridge_dir():
-    """[see docs/QMT_manual] PC [see docs/QMT_manual] data/_qmt_bridge2026-11-19[see docs/QMT_manual]
+    """WBO PC WBO data/_qmt_bridge2026-11-19WBO
 
-    [see docs/QMT_manual] QMT  __file__ [see docs/QMT_manual] QMT [see docs/QMT_manual]
-    D:\\StockAnalysis [see docs/QMT_manual]/[see docs/QMT_manual] data\\_qmt_bridge [see docs/QMT_manual]
-       [see docs/QMT_manual] STOCKANALYSIS_ROOT
-       RECORDED_REPO[see docs/QMT_manual]
-       [see docs/QMT_manual] X:\\Android\\StockAnalysis
-       [see docs/QMT_manual] StockAnalysis
-    [see docs/QMT_manual] RECORDED_REPOinit [see docs/QMT_manual]
+    WBO QMT  __file__ WBO QMT WBO
+    D:\\StockAnalysis WBO/WBO data\\_qmt_bridge WBO STOCKANALYSIS_ROOT
+       RECORDED_REPOWBO
+       WBO X:\\Android\\StockAnalysis
+       WBO StockAnalysis
+    WBO RECORDED_REPOinit WBO
     """
     import os
     sub = os.path.join('data', '_qmt_bridge')
@@ -51,7 +50,7 @@ def _bridge_dir():
         return bool(root) and os.path.isdir(os.path.join(root, sub))
 
     cands = [os.environ.get('STOCKANALYSIS_ROOT', ''), RECORDED_REPO]
-    # [see docs/QMT_manual]Windows[see docs/QMT_manual] X:\Android\StockAnalysis
+    # WBOWindowsWBO X:\Android\StockAnalysis
     try:
         import string
         for letter in string.ascii_uppercase:
@@ -72,7 +71,7 @@ def _bridge_dir():
 
 
 def _is_main_board(code):
-    """600/601/603/605.SH + 000/001/002/003.SZ[see docs/QMT_manual]/[see docs/QMT_manual]/[see docs/QMT_manual]"""
+    """600/601/603/605.SH + 000/001/002/003.SZWBO/WBO/WBO"""
     if '.' not in code:
         return False
     num, mkt = code.split('.')
@@ -81,7 +80,7 @@ def _is_main_board(code):
 
 
 def _log(action, **kw):
-    """[see docs/QMT_manual]2026-11-20[see docs/QMT_manual]QMT [see docs/QMT_manual]/[see docs/QMT_manual]/[see docs/QMT_manual]/[see docs/QMT_manual]"""
+    """WBO2026-11-20WBOQMT WBO/WBO/WBO/WBO"""
     try:
         parts = ["[StockAnalysis][%s]" % action]
         for k, v in kw.items():
@@ -92,7 +91,7 @@ def _log(action, **kw):
 
 
 def _append_fill(rec):
-    """[see docs/QMT_manual]/[see docs/QMT_manual] fills.json[see docs/QMT_manual] PC GUI [see docs/QMT_manual]"""
+    """WBO/WBO fills.jsonWBO PC GUI WBO"""
     path = os.path.join(_bridge_dir(), 'fills.json')
     try:
         with open(path, 'r', encoding='utf-8') as f:
@@ -110,13 +109,29 @@ def _append_fill(rec):
     os.replace(tmp, path)
 
 
-def _export_market_data(ContextInfo):
-    """ QMT [see docs/QMT_manual]2026-11-20[see docs/QMT_manual] exe/PC [see docs/QMT_manual]
+def _get_mdata(ContextInfo, fields, codes, period, count, subscribe=False):
+    """ get_market_data_ex signature compatibility wrapper.
+    Some QMT builds: (fields, codes, period=, count=)
+    Others: (codes, period=, count=) with no field arg.
+    """
+    kw = {"period": period, "count": count, "dividend_type": "none",
+          "subscribe": subscribe}
+    try:
+        return ContextInfo.get_market_data_ex(fields, codes, **kw)
+    except TypeError:
+        try:
+            return ContextInfo.get_market_data_ex([], codes, **kw)
+        except TypeError:
+            return ContextInfo.get_market_data_ex(codes, **kw)
 
-     Python  xtquant [see docs/QMT_manual] QMT [see docs/QMT_manual] -> [see docs/QMT_manual]
-     ContextInfo.get_full_tick[see docs/QMT_manual]get_market_data_ex [see docs/QMT_manual]K[see docs/QMT_manual]
-    [see docs/QMT_manual] data/_qmt_bridge/market_snapshot.json{ts,time,source,index_*,stock_*}
-    [see docs/QMT_manual] 10 [see docs/QMT_manual] QMT [see docs/QMT_manual]
+
+def _export_market_data(ContextInfo):
+    """ QMT WBO2026-11-20WBO exe/PC WBO
+
+     Python  xtquant WBO QMT WBO -> WBO
+     ContextInfo.get_full_tickWBOget_market_data_ex WBOKWBO
+    WBO data/_qmt_bridge/market_snapshot.json{ts,time,source,index_*,stock_*}
+    WBO 10 WBO QMT WBO
     """
     now = time.time()
     if getattr(ContextInfo, '_last_export', 0) and now - ContextInfo._last_export < 10:
@@ -124,7 +139,7 @@ def _export_market_data(ContextInfo):
     ContextInfo._last_export = now
     try:
         d = {'ts': now, 'time': time.strftime('%Y-%m-%d %H:%M:%S'), 'source': 'QMT'}
-        #  [see docs/QMT_manual] + [see docs/QMT_manual]
+        #  WBO + WBO
         syms = ['000001.SH', '399001.SZ', '000300.SH', '399006.SZ', '600000.SH']
         try:
             ticks = ContextInfo.get_full_tick(syms)
@@ -140,16 +155,15 @@ def _export_market_data(ContextInfo):
                        'pre_close': float(t.get('lastClose') or 0),
                        'volume': float(t.get('volume') or 0),
                        'time': t.get('time', '')}
-                _stock_syms = ('600000', '000001SZ')  # [see docs/QMT_manual] index_
+                _stock_syms = ('600000', '000001SZ')  # WBO index_
                 d[('stock_' if (sym in ('600000.SH',)) else 'index_') + key] = rec
         except Exception:
             pass
-        #  K[see docs/QMT_manual]2[see docs/QMT_manual]
+        #  KWBO2WBO
         try:
-            data = ContextInfo.get_market_data_ex(
-                field_list=['close', 'open', 'high', 'low', 'volume'],
-                stock_list=['000001.SH'], period='1d', count=2,
-                dividend_type='none', subscribe=True)
+            data = _get_mdata(ContextInfo,
+                ['close', 'open', 'high', 'low', 'volume'],
+                ['000001.SH'], '1d', 2, True)
             df = (data or {}).get('000001.SH')
             if df is not None and len(df) > 0:
                 d['sh_daily'] = {'date': str(list(df.index)[-1]),
@@ -161,17 +175,17 @@ def _export_market_data(ContextInfo):
         with open(tmp, 'w', encoding='utf-8') as f:
             json.dump(d, f, ensure_ascii=False)
         os.replace(tmp, path)
-        # [see docs/QMT_manual]10[see docs/QMT_manual] QMT [see docs/QMT_manual]
+        # WBO10WBO QMT WBO
         _idx = d.get('index_000001') or {}
         if _idx.get('last'):
             print('[StockAnalysis] market_snapshot OK sh=%.2f @%s' % (_idx['last'], d['time']))
-        # 2026-11-21 [see docs/QMT_manual] PC [see docs/QMT_manual](pool_export.json)[see docs/QMT_manual]K
+        # 2026-11-21 WBO PC WBO(pool_export.json)WBOK
         try:
             _pp = os.path.join(_bridge_dir(), 'pool_export.json')
             with open(_pp, "r", encoding="utf-8") as _f:
                 _pool = json.load(_f)
             _codes = _pool.get("codes") or []
-            # [see docs/QMT_manual] BATCH=8 [see docs/QMT_manual]66[see docs/QMT_manual]120[see docs/QMT_manual]QMT
+            # WBO BATCH=8 WBO66WBO120WBOQMT
             _idx = int(getattr(ContextInfo, "_kline_cursor", 0))
             _batch = _codes[_idx:_idx+8]
             if not _batch and _codes:
@@ -179,17 +193,15 @@ def _export_market_data(ContextInfo):
             ContextInfo._kline_cursor = (_idx + 8) % max(1, len(_codes))
             _kl = {}
             for _c in _batch:
-                _d = ContextInfo.get_market_data_ex(
-                    field_list=['close','open','high','low','volume'],
-                    stock_list=[_c], period="1d", count=120,
-                    dividend_type="none", subscribe=False)
+                _d = _get_mdata(ContextInfo, ['close','open','high','low','volume'],
+                    [_c], "1d", 120, False)
                 _df = (_d or {}).get(_c)
                 if _df is not None and len(_df) > 0:
                     _kl[_c] = [{"date": str(_ix), "close": float(_r["close"]),
                                 "open": float(_r["open"]), "high": float(_r["high"]),
                                 "low": float(_r["low"]), "volume": float(_r["volume"])}
                                for _ix, _r in _df.iterrows()]
-            # [see docs/QMT_manual]8
+            # WBO8
             _kp = os.path.join(_bridge_dir(), 'kline_export.json')
             _all = {}
             try:
@@ -215,43 +227,42 @@ def init(ContextInfo):
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
     ContextInfo.bridge_dir = _bridge_dir()
-    ContextInfo.processed = set()      # [see docs/QMT_manual]
+    ContextInfo.processed = set()      # WBO
     ContextInfo.token = ''
     if not os.path.isdir(ContextInfo.bridge_dir):
-        print('[StockAnalysis] [X] [see docs/QMT_manual]', ContextInfo.bridge_dir,
-              '-> [see docs/QMT_manual] PC [see docs/QMT_manual] data/_qmt_bridge[see docs/QMT_manual] STOCKANALYSIS_ROOT=[see docs/QMT_manual]')
+        print('[StockAnalysis] [X] WBO', ContextInfo.bridge_dir,
+              '-> WBO PC WBO data/_qmt_bridgeWBO STOCKANALYSIS_ROOT=WBO')
         return
-    # 2026-11-20 [see docs/QMT_manual]run_time [see docs/QMT_manual]4[see docs/QMT_manual]('SH')[see docs/QMT_manual]3[see docs/QMT_manual]QMT[see docs/QMT_manual]
-    # [see docs/QMT_manual]
+    # 2026-11-20 WBOrun_time WBO4WBO('SH')WBO3WBOQMTWBO
+    # WBO
     try:
         ContextInfo.run_time('resonance_poll', '{}nSecond'.format(max(1, CHECK_INTERVAL_SEC)),
                              '2020-01-01 00:00:00', 'SH')
     except Exception:
-        # [see docs/QMT_manual]3[see docs/QMT_manual]QMT
+        # WBO3WBOQMT
         ContextInfo.run_time('resonance_poll', '{}nSecond'.format(max(1, CHECK_INTERVAL_SEC)),
                              '2020-01-01 00:00:00')
-    # 2026-11-20 [see docs/QMT_manual] handlebar [see docs/QMT_manual]
+    # 2026-11-20 WBO handlebar WBO
     period = getattr(ContextInfo, 'period', None) or getattr(ContextInfo, 'cycle', None) or ''
     _log('INIT', account=ACCOUNT_ID, bridge=ContextInfo.bridge_dir)
     print('[StockAnalysis] init ok, bridge=', ContextInfo.bridge_dir,
-          'account=', ACCOUNT_ID or '([see docs/QMT_manual])', 'timer=OK',
+          'account=', ACCOUNT_ID or '(WBO)', 'timer=OK',
           '| period=', period,
-          '| [see docs/QMT_manual],[see docs/QMT_manual]![see docs/QMT_manual]QMT[see docs/QMT_manual][[see docs/QMT_manual]][see docs/QMT_manual]')
-    # 2026-11-20 [see docs/QMT_manual]init [see docs/QMT_manual]([see docs/QMT_manual])[see docs/QMT_manual]_last_export[see docs/QMT_manual] handlebar/after_init [see docs/QMT_manual]
+          '| WBO,WBO!WBOQMTWBO[WBO]WBO')
+    # 2026-11-20 WBOinit WBO(WBO)WBO_last_exportWBO handlebar/after_init WBO
 
 
 def _mark_consumed(ContextInfo, path, doc, keys):
-    """[see docs/QMT_manual] consumed=True[see docs/QMT_manual] QMT [see docs/QMT_manual]
+    """WBO consumed=TrueWBO QMT WBO
 
-    2026-11-23 P1-4[see docs/QMT_manual] doc[see docs/QMT_manual]
-    [see docs/QMT_manual] PC [see docs/QMT_manual]->[see docs/QMT_manual]
-    [see docs/QMT_manual][[see docs/QMT_manual] -> [see docs/QMT_manual] keys -> [see docs/QMT_manual]]
+    2026-11-23 P1-4WBO docWBO
+    WBO PC WBO->WBO[WBO -> WBO keys -> WBO]
     """
     try:
         with open(path, 'r', encoding='utf-8') as f:
             latest = json.load(f)
     except Exception:
-        latest = doc          # [see docs/QMT_manual]
+        latest = doc          # WBO
     n_mark = 0
     for o in (latest.get('orders') or []):
         if str(o.get('id')) in keys and not o.get('consumed'):
@@ -265,10 +276,8 @@ def _mark_consumed(ContextInfo, path, doc, keys):
 
 
 def process_cancels(ContextInfo):
-    """[see docs/QMT_manual] PC [see docs/QMT_manual]2026-11-20[see docs/QMT_manual] cancel_orders.json[see docs/QMT_manual] remark [see docs/QMT_manual]
-
-    [see docs/QMT_manual] ORDER_ID_MAP -> [see docs/QMT_manual] order_id 
-    [see docs/QMT_manual] MAX_CANCEL_RETRY [see docs/QMT_manual] CANCEL_FAILED [see docs/QMT_manual]
+    """WBO PC WBO2026-11-20WBO cancel_orders.jsonWBO remark WBO ORDER_ID_MAP -> WBO order_id 
+    WBO MAX_CANCEL_RETRY WBO CANCEL_FAILED WBO
     """
     path = os.path.join(ContextInfo.bridge_dir, 'cancel_orders.json')
     try:
@@ -286,17 +295,17 @@ def process_cancels(ContextInfo):
         remark = str(c.get('remark') or c.get('id') or '')
         order_id = ORDER_ID_MAP.get(remark)
         if not order_id:
-            # [see docs/QMT_manual] -> [see docs/QMT_manual]
+            # WBO -> WBO
             retry = int(c.get('retry') or 0) + 1
             c['retry'] = retry
             changed = True
-            if retry <= 20:   # [see docs/QMT_manual]20[see docs/QMT_manual]10[see docs/QMT_manual]@1m[see docs/QMT_manual]
+            if retry <= 20:   # WBO20WBO10WBO@1mWBO
                 _log('CANCEL_WAIT', remark=remark, retry=retry)
                 continue
-            # [see docs/QMT_manual] order_id -> [see docs/QMT_manual]
+            # WBO order_id -> WBO
             _log('CANCEL_TIMEOUT', remark=remark)
             _append_fill({'status': 'CANCEL_FAILED', 'remark': remark,
-                          'reason': '[see docs/QMT_manual](order_callback[see docs/QMT_manual])[see docs/QMT_manual]'})
+                          'reason': 'WBO(order_callbackWBO)WBO'})
             c['consumed'] = True
             continue
         try:
@@ -305,7 +314,7 @@ def process_cancels(ContextInfo):
             if ret != 0:
                 _log('CANCEL_FAIL', remark=remark, ret=ret)
                 c['retry'] = int(c.get('retry') or 0) + 1
-                continue   # [see docs/QMT_manual]
+                continue   # WBO
             _append_fill({'status': 'CANCELLED', 'remark': remark,
                           'order_id': order_id, 'ret': ret})
             c['consumed'] = True
@@ -326,19 +335,19 @@ def process_cancels(ContextInfo):
 
 
 def _export_positions(ContextInfo):
-    """2026-11-23 [see docs/QMT_manual]get_trade_detail_data  QMT **[see docs/QMT_manual]**[see docs/QMT_manual] ContextInfo [see docs/QMT_manual]
+    """2026-11-23 WBOget_trade_detail_data  QMT **WBO**WBO ContextInfo WBO
 
-    [see docs/QMT_manual]get_trade_detail_data(accountid, accounttype, datatype)
+    WBOget_trade_detail_data(accountid, accounttype, datatype)
       accounttype: 'stock'/'credit'/'future'
       datatype:    'position'/'order'/'deal'/'account'
-    [see docs/QMT_manual]
+    WBO
     """
     now=time.time()
     if getattr(ContextInfo,"_last_pos",0) and now-ContextInfo._last_pos<60: return
     ContextInfo._last_pos=now
     rows=[]
     try:
-        # [see docs/QMT_manual]QMT [see docs/QMT_manual] Python [see docs/QMT_manual]
+        # WBOQMT WBO Python WBO
         _fn=globals().get('get_trade_detail_data')
         if _fn is None:
             _log('POSITIONS_SKIP', reason='no get_trade_detail_data in globals')
@@ -364,23 +373,23 @@ def _export_positions(ContextInfo):
         os.replace(tmp,p)
         _log('POSITIONS_EXPORT', n=len(rows))
     except Exception as e:
-        # 2026-11-23[see docs/QMT_manual]/[see docs/QMT_manual]
+        # 2026-11-23WBO/WBO
         _log('POSITIONS_SKIP', err=str(e)[:80])
 
 
 def _export_extended(ContextInfo):
-    """2026-11-22 [see docs/QMT_manual]/[see docs/QMT_manual]/[see docs/QMT_manual]120[see docs/QMT_manual]"""
+    """2026-11-22 WBO/WBO/WBO120WBO"""
     now=time.time()
     if getattr(ContextInfo,"_last_ext",0) and now-ContextInfo._last_ext<120: return
     ContextInfo._last_ext=now
     out={}
-    #  [see docs/QMT_manual]get_sector_list[see docs/QMT_manual]
+    #  WBOget_sector_listWBO
     try:
         _gsl=globals().get('get_sector_list')
         secs=_gsl() if _gsl else None
         if secs is None:
-            # 2026-11-23QMT[see docs/QMT_manual] get_sector_list
-            # [see docs/QMT_manual]data/params/wave_profiles/index.json  sector [see docs/QMT_manual]
+            # 2026-11-23QMTWBO get_sector_list
+            # WBOdata/params/wave_profiles/index.json  sector WBO
             try:
                 _idx_p=os.path.join(os.path.dirname(_bridge_dir()),'params','wave_profiles','index.json')
                 _idx=json.load(open(_idx_p,encoding='utf-8'))
@@ -392,7 +401,7 @@ def _export_extended(ContextInfo):
             out["sectors"]=list(secs)[:200] if hasattr(secs,"__iter__") else str(secs)[:500]
     except Exception:
         pass
-    #  [see docs/QMT_manual]get_full_tick [see docs/QMT_manual]+[see docs/QMT_manual]
+    #  WBOget_full_tick WBO+WBO
     try:
         seed=["000001.SH","399001.SZ","000300.SH","399006.SZ","000688.SH",
               "600519.SH","601398.SH","600036.SH","601899.SH","300750.SZ",
@@ -403,10 +412,10 @@ def _export_extended(ContextInfo):
         out["breadth"]={"up":up,"down":dn,"total":len(ticks)}
     except Exception:
         pass
-    #  [see docs/QMT_manual]query [see docs/QMT_manual]
+    #  WBOquery WBO
     try:
         acct=getattr(ContextInfo,"account",None) or ACCOUNT_ID
-        # [see docs/QMT_manual]
+        # WBO
         for fn_name in ("get_account_info","get_trade_account","query_account"):
             fn=getattr(ContextInfo,fn_name,None)
             if fn:
@@ -429,7 +438,7 @@ def _export_extended(ContextInfo):
 
 
 def _export_minute(ContextInfo):
-    """2026-11-22 [see docs/QMT_manual]2[see docs/QMT_manual]1[see docs/QMT_manual]K[see docs/QMT_manual]PCT/[see docs/QMT_manual]10[see docs/QMT_manual]60[see docs/QMT_manual]"""
+    """2026-11-22 WBO2WBO1WBOKWBOPCT/WBO10WBO60WBO"""
     now=time.time()
     if getattr(ContextInfo,"_last_min",0) and now-ContextInfo._last_min<60: return
     ContextInfo._last_min=now
@@ -442,10 +451,9 @@ def _export_minute(ContextInfo):
             pass
         min_kl={}
         for code in codes:
-            d=ContextInfo.get_market_data_ex(
-                field_list=["close","open","high","low","volume"],
-                stock_list=[code],period="1m",count=240,
-                dividend_type="none",subscribe=False)
+            d=_get_mdata(ContextInfo,
+                ["close","open","high","low","volume"],
+                [code],"1m",240,False)
             df=(d or {}).get(code)
             if df is not None and len(df)>0:
                 min_kl[code]=[{"t":str(ix),"c":float(r["close"]),"o":float(r["open"]),
@@ -463,10 +471,10 @@ def _export_minute(ContextInfo):
 
 
 def resonance_poll(ContextInfo):
-    """[see docs/QMT_manual] ->  orders.json -> [see docs/QMT_manual] live+token -> passorder"""
+    """WBO ->  orders.json -> WBO live+token -> passorder"""
     process_cancels(ContextInfo)
     _export_minute(ContextInfo)
-    _export_market_data(ContextInfo)   # 2026-11-22 P0[see docs/QMT_manual]handlebar[see docs/QMT_manual]([see docs/QMT_manual]10s[see docs/QMT_manual])
+    _export_market_data(ContextInfo)   # 2026-11-22 P0WBOhandlebarWBO(WBO10sWBO)
     _export_extended(ContextInfo)
     _export_positions(ContextInfo)
     path = os.path.join(ContextInfo.bridge_dir, 'orders.json')
@@ -476,24 +484,24 @@ def resonance_poll(ContextInfo):
     except Exception:
         return
     meta = doc.get('meta') or {}
-    #  2026-11-19 [see docs/QMT_manual]
-    #    meta.live=True   [see docs/QMT_manual] live=True [see docs/QMT_manual]   HMAC[see docs/QMT_manual]   [see docs/QMT_manual]/[see docs/QMT_manual]
+    #  2026-11-19 WBO
+    #    meta.live=True   WBO live=True WBO   HMACWBO   WBO/WBO
     if not meta.get('live') or not meta.get('token'):
         return
-    #  [see docs/QMT_manual]PC [see docs/QMT_manual] live=FalseQMT [see docs/QMT_manual]
+    #  WBOPC WBO live=FalseQMT WBO
     try:
         hb_path = os.path.join(ContextInfo.bridge_dir, 'live_heartbeat.json')
         with open(hb_path, 'r', encoding='utf-8') as f:
             hb = json.load(f)
         if not hb.get('live') or (time.time() - float(hb.get('ts', 0))) > 30:
-            _append_fill({'status': 'BLOCKED', 'reason': '[see docs/QMT_manual]/[see docs/QMT_manual](>30s)[see docs/QMT_manual]'})
+            _append_fill({'status': 'BLOCKED', 'reason': 'WBO/WBO(>30s)WBO'})
             return
     except Exception:
-        _append_fill({'status': 'BLOCKED', 'reason': '[see docs/QMT_manual]/[see docs/QMT_manual]fail-closed [see docs/QMT_manual]'})
+        _append_fill({'status': 'BLOCKED', 'reason': 'WBO/WBOfail-closed WBO'})
         return
-    # -b 2026-11-20 [see docs/QMT_manual]meta.sim / [see docs/QMT_manual].sim [see docs/QMT_manual] = [see docs/QMT_manual]
-    #   [see docs/QMT_manual]"[see docs/QMT_manual]"user_order_id [see docs/QMT_manual]
-    #   [see docs/QMT_manual] + PC [see docs/QMT_manual] LIVE_RESONANCE [see docs/QMT_manual] QMT_SIM_BRIDGE [see docs/QMT_manual] token[see docs/QMT_manual]
+    # -b 2026-11-20 WBOmeta.sim / WBO.sim WBO = WBO
+    #   WBO"WBO"user_order_id WBO
+    #   WBO + PC WBO LIVE_RESONANCE WBO QMT_SIM_BRIDGE WBO tokenWBO
     sim_mode = bool(meta.get('sim')) or bool(hb.get('sim'))
     try:
         with open(os.path.join(ContextInfo.bridge_dir, 'sim_mode.flag'), 'r', encoding='utf-8') as f:
@@ -501,44 +509,44 @@ def resonance_poll(ContextInfo):
     except Exception:
         pass
     token = str(meta['token'])
-    #  HMAC [see docs/QMT_manual]token = ts|account|strategy|sigQMT [see docs/QMT_manual]
+    #  HMAC WBOtoken = ts|account|strategy|sigQMT WBO
     parts = token.split('|')
     if len(parts) != 4:
-        _append_fill({'status': 'BLOCKED', 'reason': 'token[see docs/QMT_manual]'})
+        _append_fill({'status': 'BLOCKED', 'reason': 'tokenWBO'})
         return
     ts, tacc, tst, sig = parts
     try:
         if abs(time.time() - float(ts)) > 30:
-            _append_fill({'status': 'BLOCKED', 'reason': 'token[see docs/QMT_manual](>30s)'})
+            _append_fill({'status': 'BLOCKED', 'reason': 'tokenWBO(>30s)'})
             return
     except Exception:
-        _append_fill({'status': 'BLOCKED', 'reason': 'token[see docs/QMT_manual]'})
+        _append_fill({'status': 'BLOCKED', 'reason': 'tokenWBO'})
         return
-    # [see docs/QMT_manual]2026-11-20 [see docs/QMT_manual]
-    #   (a) qmt_hmac.key = PC [see docs/QMT_manual] sha256(secret) 32[see docs/QMT_manual] -> [see docs/QMT_manual] key
-    #   (b) [see docs/QMT_manual] .secret_pass [see docs/QMT_manual] -> [see docs/QMT_manual] sha256  key
+    # WBO2026-11-20 WBO
+    #   (a) qmt_hmac.key = PC WBO sha256(secret) 32WBO -> WBO key
+    #   (b) WBO .secret_pass WBO -> WBO sha256  key
     try:
         with open(os.path.join(ContextInfo.bridge_dir, 'qmt_hmac.key'), 'rb') as f:
             raw = f.read().strip()
     except Exception:
-        _append_fill({'status': 'BLOCKED', 'reason': 'qmt_hmac.key [see docs/QMT_manual]fail-closed'})
+        _append_fill({'status': 'BLOCKED', 'reason': 'qmt_hmac.key WBOfail-closed'})
         return
     body_bytes = ('|'.join(parts[:3])).encode('utf-8')
     key_candidates = [raw, hashlib.sha256(raw).digest()]
     ok_sig = any(hmac.compare_digest(sig, hmac.new(k, body_bytes, hashlib.sha256).hexdigest())
                  for k in key_candidates)
     if not ok_sig:
-        _append_fill({'status': 'BLOCKED', 'reason': 'token[see docs/QMT_manual]'})
+        _append_fill({'status': 'BLOCKED', 'reason': 'tokenWBO'})
         return
     if tacc != ACCOUNT_ID or tst != STRATEGY_NAME:
-        _append_fill({'status': 'BLOCKED', 'reason': 'token[see docs/QMT_manual]/[see docs/QMT_manual]'})
+        _append_fill({'status': 'BLOCKED', 'reason': 'tokenWBO/WBO'})
         return
-    #  token [see docs/QMT_manual] = [see docs/QMT_manual] ID [see docs/QMT_manual]3[see docs/QMT_manual]
+    #  token WBO = WBO ID WBO3WBO
     batch = '|'.join(parts[:3])
     if not hasattr(ContextInfo, 'batch') or ContextInfo.batch != batch:
         ContextInfo.batch = batch
-        # [see docs/QMT_manual] processed -- [see docs/QMT_manual]"[see docs/QMT_manual]"[see docs/QMT_manual] id [see docs/QMT_manual]
-    #  [see docs/QMT_manual] meta [see docs/QMT_manual]GUI [see docs/QMT_manual]
+        # WBO processed -- WBO"WBO"WBO id WBO
+    #  WBO meta WBOGUI WBO
     limit = float(meta.get('max_order_amount') or MAX_ORDER_AMOUNT)
     _log('POLL_ORDERS', n=len(doc.get('orders') or []), sim=sim_mode, limit=limit)
     consumed_now = set()
@@ -546,12 +554,12 @@ def resonance_poll(ContextInfo):
         key = str(o.get('id') or (str(o.get('qmt_code')) + str(o.get('price')) + str(o.get('qty'))))
         if key in ContextInfo.processed or o.get('consumed'):
             continue
-        # 2026-11-23 P1-5[see docs/QMT_manual]--[see docs/QMT_manual]
+        # 2026-11-23 P1-5WBO--WBO
         _ots = str(o.get('ts') or '')
         if _ots:
             _today = time.strftime('%Y-%m-%d')
             if _ots[:10] != _today:
-                _append_fill({'id': key, 'status': 'EXPIRED', 'reason': '[see docs/QMT_manual](%s)' % _ots[:10],
+                _append_fill({'id': key, 'status': 'EXPIRED', 'reason': 'WBO(%s)' % _ots[:10],
                               'code': o.get('qmt_code') or '', 'qty': 0, 'price': 0})
                 ContextInfo.processed.add(key); consumed_now.add(key)
                 continue
@@ -561,23 +569,23 @@ def resonance_poll(ContextInfo):
         price = float(o.get('price') or 0)
         amount = qty * price
         if not code or qty <= 0 or price <= 0 or not ACCOUNT_ID:
-            _append_fill({'id': key, 'status': 'REJECTED', 'reason': '[see docs/QMT_manual]/[see docs/QMT_manual]',
+            _append_fill({'id': key, 'status': 'REJECTED', 'reason': 'WBO/WBO',
                           'code': code, 'qty': qty, 'price': price})
             ContextInfo.processed.add(key); consumed_now.add(key); continue
         if MAIN_BOARD_ONLY and not _is_main_board(code):
-            _append_fill({'id': key, 'status': 'REJECTED', 'reason': '[see docs/QMT_manual]UI [see docs/QMT_manual]',
+            _append_fill({'id': key, 'status': 'REJECTED', 'reason': 'WBOUI WBO',
                           'code': code, 'qty': qty, 'price': price})
             ContextInfo.processed.add(key); consumed_now.add(key); continue
         if amount > limit:
             _append_fill({'id': key, 'status': 'REJECTED',
-                          'reason': '[see docs/QMT_manual]%.0f>[see docs/QMT_manual]%.0f' % (amount, limit),
+                          'reason': 'WBO%.0f>WBO%.0f' % (amount, limit),
                           'code': code, 'qty': qty, 'price': price})
             ContextInfo.processed.add(key); consumed_now.add(key); continue
-        # opType: 23  / 24 [see docs/QMT_manual]orderType 1101 [see docs/QMT_manual]prType 11 [see docs/QMT_manual]quickTrade 2 [see docs/QMT_manual]
+        # opType: 23  / 24 WBOorderType 1101 WBOprType 11 WBOquickTrade 2 WBO
         op = 23 if side == 'buy' else 24
-        # 2026-11-19[see docs/QMT_manual] userOrderId[see docs/QMT_manual] dealInfo.m_strRemark [see docs/QMT_manual]
-        # PC [see docs/QMT_manual]/[see docs/QMT_manual] qmt_live [see docs/QMT_manual]
-        # 2026-11-20 [see docs/QMT_manual] tag/key[see docs/QMT_manual] remark [see docs/QMT_manual]ORDER_ID_MAP [see docs/QMT_manual]
+        # 2026-11-19WBO userOrderIdWBO dealInfo.m_strRemark WBO
+        # PC WBO/WBO qmt_live WBO
+        # 2026-11-20 WBO tag/keyWBO remark WBORDER_ID_MAP WBO
         _pfx = ('BS|' if side == 'buy' else 'SS|') if sim_mode else (('B|' if side == 'buy' else 'S|'))
         user_order_id = _pfx + str(o.get('tag') or key)
         try:
@@ -596,20 +604,20 @@ def resonance_poll(ContextInfo):
                           'code': code, 'qty': qty, 'price': price, 'token': token})
         if ok:
             ContextInfo.processed.add(key); consumed_now.add(key)
-        # 2026-11-19[see docs/QMT_manual] consumed=false[see docs/QMT_manual] processed
+        # 2026-11-19WBO consumed=falseWBO processed
     if consumed_now:
         try:
             _mark_consumed(ContextInfo, path, doc, consumed_now)
         except Exception as e:
-            _append_fill({'status': 'WARN', 'reason': 'consumed[see docs/QMT_manual]: %s' % e})
+            _append_fill({'status': 'WARN', 'reason': 'consumedWBO: %s' % e})
 
 
 def deal_callback(ContextInfo, dealInfo):
-    """[see docs/QMT_manual]-> [see docs/QMT_manual] fills.json[see docs/QMT_manual] PC [see docs/QMT_manual]"""
+    """WBO-> WBO fills.jsonWBO PC WBO"""
     try:
         code = dealInfo.m_strInstrumentID + '.' + dealInfo.m_strExchangeID
         remark = getattr(dealInfo, 'm_strRemark', '') or ''
-        #  userOrderId [see docs/QMT_manual]B| buy / S| sell[see docs/QMT_manual]
+        #  userOrderId WBOB| buy / S| sellWBO
         side = ''
         for p in ('BS|', 'B|'):
             if remark.startswith(p):
@@ -619,7 +627,7 @@ def deal_callback(ContextInfo, dealInfo):
                 if remark.startswith(p):
                     side = 'sell'; break
         if not side and dealInfo.m_nVolume < 0:
-            side = 'sell'  # [see docs/QMT_manual]
+            side = 'sell'  # WBO
         _log('DEAL', code=code, qty=int(dealInfo.m_nVolume),
              price=float(dealInfo.m_dPrice), side=side, remark=remark)
         _append_fill({'status': 'DEAL', 'code': code,
@@ -630,9 +638,9 @@ def deal_callback(ContextInfo, dealInfo):
 
 
 def order_callback(ContextInfo, orderInfo):
-    """[see docs/QMT_manual]50[see docs/QMT_manual]/55[see docs/QMT_manual]/56[see docs/QMT_manual]/57[see docs/QMT_manual]"""
+    """WBO50WBO/55WBO/56WBO/57WBO"""
     try:
-        # 2026-11-20[see docs/QMT_manual] remark->order_id [see docs/QMT_manual]
+        # 2026-11-20WBO remark->order_id WBO
         remark = getattr(orderInfo, 'm_strRemark', '') or ''
         oid = getattr(orderInfo, 'm_strOrderSysID', '') or getattr(orderInfo, 'm_strOrderID', '')
         status = int(orderInfo.m_nOrderStatus)
@@ -648,11 +656,11 @@ def order_callback(ContextInfo, orderInfo):
 
 
 def handlebar(ContextInfo):
-    """[see docs/QMT_manual]run_time [see docs/QMT_manual]handlebar [see docs/QMT_manual]
+    """WBOrun_time WBOhandlebar WBO
 
-    2026-11-20[see docs/QMT_manual][[see docs/QMT_manual]][see docs/QMT_manual] [quote]start simulation mode
-    fills.json [see docs/QMT_manual]--run_time [see docs/QMT_manual]handlebar [see docs/QMT_manual]/[see docs/QMT_manual]
-    [see docs/QMT_manual]processed [see docs/QMT_manual] run_time [see docs/QMT_manual]
+    2026-11-20WBO[WBO]WBO [quote]start simulation mode
+    fills.json WBO--run_time WBOhandlebar WBO/WBO
+    WBOprocessed WBO run_time WBO
     """
     try:
         resonance_poll(ContextInfo)

@@ -713,6 +713,20 @@ class TrendChartTabFragment : Fragment() {
                 setTextColor(Color.parseColor("#888888"))
                 maxLines = 1
             })
+            // 2026-11-26 用户要求：周期性 wave 票 + 买入信号 → 突出标记。
+            // BB/OBV 双谷拐上 = 波谷确认；叠加下方 toggle 的 buyPoint 视为有效买点。
+            val _buyScoreNow = (if (obvTurn == 1) 2 else 0) + (if (bbTurn == 1) 1 else 0) +
+                               (if (obvAbove == true) 1 else 0)
+            if (bbTurn == 1 && obvTurn == 1 && _buyScoreNow >= 3) {
+                nameCol.addView(TextView(ctx).apply {
+                    text = "🌊 wave谷·双拐买"
+                    textSize = 9f
+                    setTextColor(Color.parseColor("#FF1744"))
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    setBackgroundColor(Color.parseColor("#3A0008"))
+                    setPadding(dp(3), dp(1), dp(3), dp(1))
+                })
+            }
             left.addView(nameCol)
             val chev = TextView(ctx).apply {
                 text = "▾"
