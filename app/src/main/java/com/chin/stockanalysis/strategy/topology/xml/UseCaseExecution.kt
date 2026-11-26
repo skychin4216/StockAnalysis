@@ -61,6 +61,25 @@ object UseCaseExecution {
         else -> 5
     }
 
+    /** 平台策略分类（供 UI 分组显示）。顺序：WBO → 基金/ETF → 做T/解套 → 四相长线 → 高息抄底 → 其它 */
+    val PLATFORM_GROUPS: List<Pair<String, String>> = listOf(
+        "wbo" to "🌊 WBO主战场（Wave+BB+OBV）",
+        "fund" to "💰 基金 / ETF",
+        "t_trade" to "🔄 做T / 解套",
+        "phase_long" to "🏔 四相长线",
+        "dividend" to "💎 高息 / 抄底",
+        "other" to "🛡 其它平台策略",
+    )
+
+    fun platformGroupOf(id: String): String = when {
+        id.startsWith("wbo") -> "wbo"
+        id.startsWith("etf") || id.startsWith("fund") || id == "national_etf_share" -> "fund"
+        id.startsWith("t_trade") || id.startsWith("signal_") || id == "signal_unwind" -> "t_trade"
+        id.startsWith("phase_long") -> "phase_long"
+        id == "dividend_watch" || id.startsWith("dip_buy") -> "dividend"
+        else -> "other"
+    }
+
     fun listPlatformUseCases(): List<UseCaseLoader.UseCaseInfo> =
         UseCaseLoader.listUseCases()
             .filter {

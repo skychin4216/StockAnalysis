@@ -702,14 +702,18 @@ class StrategyListFragment : Fragment() {
         engine?.let { eng ->
             // 分组：平台策略（默认展开）+ 短/中/长（默认折叠）
             val items = mutableListOf<SectionItem>()
+            // 2026-11-26 用户要求：平台策略按用途分类（基金/做T/长线/高息分开）
             val platformCases = UseCaseExecution.listPlatformUseCases()
-            if (platformCases.isNotEmpty()) {
-                items.add(SectionItem(
-                    key = "platform",
-                    title = "🛡 平台策略",
-                    isPlatform = true,
-                    useCases = platformCases
-                ))
+            UseCaseExecution.PLATFORM_GROUPS.forEach { (key, title) ->
+                val group = platformCases.filter { UseCaseExecution.platformGroupOf(it.id) == key }
+                if (group.isNotEmpty()) {
+                    items.add(SectionItem(
+                        key = "platform_$key",
+                        title = title,
+                        isPlatform = true,
+                        useCases = group
+                    ))
+                }
             }
             HoldingPeriod.values().forEach { period ->
                 val list = eng.getStrategiesByPeriod(period)
