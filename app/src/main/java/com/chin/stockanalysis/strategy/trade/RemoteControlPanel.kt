@@ -2357,6 +2357,10 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             if (alert.mainFlag.isNotBlank()) {
                 waveTxt = "${alert.mainFlag}  $waveTxt"
             }
+            // 2026-11-26 题材妖股标记（🔥题材龙头可入手 / 🎯游资妖高风险 / 🔄反包妖 / 📈趋势妖）
+            if (alert.yaoTag.isNotBlank()) {
+                waveTxt = "${alert.yaoTag}  $waveTxt"
+            }
         } else {
             // 本机兜底：不阻塞查库，显示提示（完整六维判定见埋伏面板「本地」列/详情页）
             gradeTxt = "○ 六维/Wave：本机判定见埋伏面板·详情页"

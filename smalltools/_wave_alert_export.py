@@ -28,6 +28,15 @@ OUT = os.path.join(ROOT, 'data', 'wave_alerts.json')
 
 def export(store=None):
     """扫描当前 wave 候选，按分级导出提醒文件。"""
+    # 2026-11-26 题材妖股标记（🔥龙头/🎯游资妖/🔄反包妖/📈趋势妖）
+    yao_map = {}
+    try:
+        _yp = os.path.join(ROOT, 'data', '_records', '_yao_tags.json')
+        _yd = json.load(open(_yp, encoding='utf-8'))
+        for _r in (_yd.get('tags') or []):
+            yao_map[_r.get('code')] = _r
+    except Exception:
+        pass
     try:
         import _resonance_executor as RE
         import _wave_signal_grade as WSG
@@ -56,6 +65,9 @@ def export(store=None):
                 'main_flag': c.get('main_flag', ''),
                 'main_scheme': c.get('main_scheme', ''),
                 'main_color': c.get('main_color', ''),
+                # 2026-11-26 题材妖股标记
+                'yao_tag': (yao_map.get(c.get('code')) or {}).get('tag', ''),
+                'yao_buyable': bool((yao_map.get(c.get('code')) or {}).get('buyable', False)),
             }
             (alerts if g in ('S', 'A') else watch).append(item)
         # 科创50状态
