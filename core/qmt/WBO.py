@@ -185,8 +185,9 @@ def _get_mdata_range(ContextInfo, fields, codes, period):
     import datetime as _dt
     if ctx is None:
         return {}
+    # 2026-11-26: 用户要求全历史从2008起（本地kline_store已有2009起，这里做QMT交叉验证）
     _end = _dt.date.today().strftime('%Y%m%d')
-    _start = (_dt.date.today() - _dt.timedelta(days=200)).strftime('%Y%m%d')
+    _start = '20080101' 
     try:
         ori = ctx.get_market_data2(fields, codes, period, _start, _end,
                                     -1, 'none', True, False)
@@ -384,7 +385,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261126v | fix _kline_cursor getattr | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261126w | full history from 2008 | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
