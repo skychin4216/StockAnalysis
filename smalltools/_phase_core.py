@@ -1153,8 +1153,27 @@ def phase_veto(ctx, node, inputs):
         chg1 = _chg(cl, 1)
         chg20 = _chg(cl, 20)
         if drop_downtrend and ma5 and ma10 and ma20 and ma5 < ma10 < ma20 and chg20 < -10:
-            veto.append((cid, "downtrend"))
-            continue
+            # 2026-11-27 用户口径：阳包阴豁免。下跌趋势中若今日出现阳包阴
+            #（昨阴今阳、实体完全吞没、放量），视为转折候选，不硬删、只降权保留。
+            _yby_ok = False
+            if str(os.environ.get("PHASE_YBY_EXEMPT", "1")).strip().lower() not in ("0","off","false","no") and len(snaps) >= 6:
+                _p2, _c2 = snaps[-2], snaps[-1]
+                try:
+                    _po, _pc = float(_p2.get("open") or 0), float(_p2.get("close") or 0)
+                    _o, _cl = float(_c2.get("open") or 0), float(_c2.get("close") or 0)
+                    _vol = float(_c2.get("volume") or 0)
+                    _ma5v = sum(float(s.get("volume") or 0) for s in snaps[-6:-1]) / 5.0
+                    _yby_ok = (_pc < _po and _cl > _o and _o <= _pc and _cl >= _po
+                               and _vol > 0 and _ma5v > 0 and _vol >= _ma5v)
+                except Exception:
+                    _yby_ok = False
+            if _yby_ok:
+                out.append((cid, sc - 6.0))  # 保留但降权（阳包阴是弱信号：f5 +0.48%/胜48.5%）
+                if getattr(ctx, "notes", None) is not None:
+                    ctx.notes.append("phase_veto 阳包阴豁免 %s（下跌趋势但形态转折，降权保留）" % cid)
+            else:
+                veto.append((cid, "downtrend"))
+                continue
         if pos > drop_chase_pos and chg1 > drop_chase_chg:
             veto.append((cid, "chase_high"))
             continue

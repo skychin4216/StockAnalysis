@@ -361,7 +361,8 @@ def _export_market_data(ContextInfo):
             for _c in _batch:
                 # 2026-11-26 用户定稿：QMT只取当日1根，历史由本地kline_store提供。
                 # _qmt_store.sync() 每轮把这1根写回kline_store，选股只读kline_store。
-                _existing = _all.get(_c) or []
+                # 2026-11-27 根源防假K②：历史存量里的全0占位根也过滤（旧导出遗留，否则永远滚雪球）
+                _existing = [r for r in (_all.get(_c) or []) if float(r.get("close") or 0)>0 and float(r.get("volume") or 0)>0]
                 _d = _get_mdata(ContextInfo, ['close','open','high','low','volume'],
                                 [_c], "1d", 1, False)
                 _need_merge = True
@@ -382,6 +383,8 @@ def _export_market_data(ContextInfo):
                                   "open": float(_r["open"]), "high": float(_r["high"]),
                                   "low": float(_r["low"]), "volume": float(_r["volume"])}
                                  for _ix, _r in _df.iterrows()]
+                    # 2026-11-27 根源防假K①：过滤量=0 且 OHLC全0 的占位根
+                    _new_rows = [r for r in _new_rows if float(r.get("volume") or 0) > 0 and float(r.get("close") or 0) > 0]
                     if _need_merge and _existing:
                         _by_date = {r["date"]: r for r in _existing}
                         for _r in _new_rows:
@@ -425,7 +428,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261127c | history gmd2 params fix | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261127e | volume>0 gate + minute history | field_list=NONE')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
@@ -700,6 +703,95 @@ def _export_extended(ContextInfo):
         _log("EXTENDED_EXPORT",keys=list(out.keys()))
 
 
+
+
+def _fetch_minute_history(ContextInfo):
+    """QMT 1m bars -> data/minute_history/YYYYMMDD.json (PC-side strict sanitize afterwards)."""
+    try:
+        _rp = os.path.join(_bridge_dir(), "minute_history_request.json")
+        if not os.path.exists(_rp):
+            return
+        _rd = json.load(open(_rp, encoding="utf-8"))
+        if _rd.get("status") != "pending":
+            return
+        _codes = [c for c in (_rd.get("codes") or []) if c]
+        _start = str(_rd.get("start") or "")
+        _end = str(_rd.get("end") or time.strftime("%Y%m%d"))
+        if not _codes or not _start:
+            return
+        _ctx = getattr(ContextInfo, "context", None)
+        if _ctx is None:
+            return
+        _dir = os.path.join(os.path.dirname(_bridge_dir()), "minute_history")
+        if not os.path.isdir(_dir):
+            os.makedirs(_dir)
+        _fields = ["close", "open", "high", "low", "volume"]
+        _done = 0
+        for _c in _codes[:int(_rd.get("limit", 50))]:
+            try:
+                # same signature as proven _get_mdata_range: subscribe=False, fill_data=True
+                _ori = _ctx.get_market_data2(
+                    _fields, [_c], "1m", _start, _end, -1, "none", False, True)
+                _rows = (_ori or {}).get(_c)
+                if _rows is None:
+                    continue
+                _iter = []
+                if hasattr(_rows, "iterrows"):
+                    _iter = [(str(_ix), _r) for _ix, _r in _rows.iterrows()]
+                elif isinstance(_rows, (list, tuple)):
+                    for _r in _rows:
+                        if isinstance(_r, dict):
+                            _iter.append((str(_r.get("stime") or _r.get("time") or ""), _r))
+                        elif isinstance(_r, (list, tuple)) and len(_r) >= len(_fields):
+                            _iter.append((str(_r[0]), dict(zip(_fields, _r[1:]))))
+                _byday = {}
+                for _st, _r in _iter:
+                    _digits = "".join(ch for ch in _st if ch.isdigit())
+                    if len(_digits) < 12:
+                        continue
+                    _day = _digits[:8]
+                    _hhmm = int(_digits[8:12])
+                    if _hhmm < 930 or _hhmm > 1500:
+                        continue
+                    try:
+                        _px = float(_r["close"])
+                    except Exception:
+                        continue
+                    if _px <= 0:
+                        continue
+                    _byday.setdefault(_day, []).append({
+                        "t": _digits[:12] + "00",
+                        "c": _px, "o": float(_r.get("open") or _px),
+                        "h": float(_r.get("high") or _px), "l": float(_r.get("low") or _px),
+                        "v": float(_r.get("volume") or 0)})
+                for _day, _seq in _byday.items():
+                    if len(_seq) < 100:
+                        continue
+                    _fp = os.path.join(_dir, _day + ".json")
+                    _doc = {"date": _day, "ts": time.time(), "bars": {}}
+                    if os.path.exists(_fp):
+                        try:
+                            _doc = json.load(open(_fp, encoding="utf-8"))
+                        except Exception:
+                            pass
+                    _doc.setdefault("bars", {})[_c] = sorted(_seq, key=lambda x: x["t"])
+                    _tmp = _fp + ".tmp"
+                    json.dump(_doc, open(_tmp, "w", encoding="utf-8"), ensure_ascii=False)
+                    os.replace(_tmp, _fp)
+                    _done += 1
+            except Exception as _e:
+                if not getattr(ContextInfo, "_mh_err", False):
+                    print("[StockAnalysis][MINUTE_HIST_ERR] " + str(_e)[:100])
+                    ContextInfo._mh_err = True
+        _rd["status"] = "done"
+        _rd["n_days"] = _done
+        json.dump(_rd, open(_rp + ".tmp", "w", encoding="utf-8"), ensure_ascii=False)
+        os.replace(_rp + ".tmp", _rp)
+        _log("MINUTE_HISTORY_FETCH", n=_done)
+    except Exception:
+        pass
+
+
 def _export_minute(ContextInfo):
     """2026-11-22 WBO2WBO1WBOKWBOPCT/WBO10WBO60WBO"""
     now=time.time()
@@ -751,6 +843,7 @@ def _export_minute(ContextInfo):
 def resonance_poll(ContextInfo):
     """WBO ->  orders.json -> WBO live+token -> passorder"""
     _export_financial(ContextInfo)
+    _fetch_minute_history(ContextInfo)
     process_cancels(ContextInfo)
     _export_minute(ContextInfo)
     _export_market_data(ContextInfo)   # 2026-11-22 P0WBOhandlebarWBO(WBO10sWBO)
@@ -912,6 +1005,30 @@ def deal_callback(ContextInfo, dealInfo):
         _append_fill({'status': 'DEAL', 'code': code,
                       'qty': int(dealInfo.m_nVolume), 'price': float(dealInfo.m_dPrice),
                       'side': side, 'remark': remark})
+        # 2026-11-27：模拟成交持久台账（fills 500条会滚动丢失，positions_export 只有真实账户）
+        if side in ('buy', 'sell') and str(remark).startswith(('BS|','SS|','B|','S|')):
+            try:
+                _sp = os.path.join(_bridge_dir(), 'sim_positions.json')
+                _doc = {'ts': time.time(), 'positions': {}}
+                if os.path.exists(_sp):
+                    _doc = json.load(open(_sp, encoding='utf-8'))
+                _bare = code.split('.')[0]
+                _q = abs(int(dealInfo.m_nVolume)); _px = float(dealInfo.m_dPrice)
+                _h = (_doc.get('positions') or {}).setdefault(_bare,
+                      {'code': code, 'qty': 0, 'cost': 0.0, 'trades': 0})
+                if side == 'buy':
+                    _h['cost'] = (_h['cost']*_h['qty'] + _px*_q) / (_h['qty']+_q)
+                    _h['qty'] += _q
+                else:
+                    _h['qty'] = max(0, _h['qty'] - _q)
+                _h['trades'] += 1
+                _doc['ts'] = time.time()
+                _tmp = _sp + '.tmp'
+                json.dump(_doc, open(_tmp, 'w', encoding='utf-8'), ensure_ascii=False)
+                os.replace(_tmp, _sp)
+                _log('SIM_POSITION', code=code, side=side, qty=_q)
+            except Exception:
+                pass
     except Exception:
         pass
 

@@ -183,8 +183,33 @@ def _stale_codes(cache, end_iso):
 
 
 def _backfill_stale(cache, stale_codes, end_ymd, workers, conn):
-    """只对落后个股并发补拉日K（BEG=目标日前 10 自然日）。返回补成功的 secid 列表。"""
+    """落后个股补拉（2026-11-27 用户定稿「only QMT」）：
+      DATA_SOURCE=QMT → 只读 QMT kline_export.json bars，缺失就报告「源无数据」，绝不走网络 fallback。
+      DATA_SOURCE=OFFLINE/AUTO → 保留原网络补拉（本地回测/未接入 QMT 环境例外）。
+    """
     t0 = time.time()
+    mode = os.environ.get("DATA_SOURCE", "AUTO").upper()
+    if mode == "QMT":
+        from _qmt_data_source import _bars_qmt
+        fixed = []
+        missing = []
+        for secid in stale_codes:
+            snaps = _bars_qmt(secid, 30)
+            if not snaps:
+                missing.append(secid)
+                continue
+            old = {s["date"]: s for s in (cache.get(secid, {}).get("snaps") or [])}
+            old.update({s["date"]: s for s in snaps})
+            cache.setdefault(secid, {"name": secid, "snaps": []})["snaps"] = sorted(old.values(), key=lambda x: x["date"])
+            cache[secid]["src"] = "qmt"
+            if conn:
+                with _LOCK:
+                    _market_db.upsert_kline(conn, secid, snaps, src="qmt", name=cache[secid].get("name"))
+            fixed.append(secid)
+        if missing:
+            print("  [only-QMT] QMT源无数据 %d 只（拒绝网络fallback）: %s" % (len(missing), missing[:10]))
+        return fixed, time.time() - t0
+    # 以下为 OFFLINE/AUTO 的原有网络补拉（本地回测例外）
     BEG = _beg_for(end_ymd)
     fixed = []
     with ThreadPoolExecutor(max_workers=max(1, min(workers, len(stale_codes)))) as pool:

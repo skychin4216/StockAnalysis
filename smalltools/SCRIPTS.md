@@ -1355,3 +1355,23 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 - `_sector_entry.py`：板块启动识别器(TECH_CONFIRM追涨/BANK_VALUE潜伏)，20日+2.53%/+1.46%，见§62。
 - `_wave_history_stats.py`：396只wave特性历史统计(有效wave比例排名)，见手册§63。
 - `_theme_scan.py`：15题材板块连续涨≥5日行情扫描+龙头识别，见§63。
+
+## _qmt_minute_sync.py（QMT 历史分时补拉，2026-11-27）
+
+- --request [limit] [start] [end]：生成 data/_qmt_bridge/minute_history_request.json，代码优先级=实仓持仓→龙头→备选池（347 只），QMT v20261127d+ 策略自动拉 1m 写 data/minute_history/YYYYMMDD.json。
+- --check：对导出分时执行严格校验（时间 0930~1500 + 价格中位数与当日 kline_store 收盘价相差≤50% + ≥100 根），脏票日删除、整日全脏删文件。
+- 依赖 QMT 内置 core/qmt/WBO.py 的 _fetch_minute_history()（已同步到 D:/QMT/python/WBO.py，策略统一事实源=core/qmt/WBO.py）。
+
+## _yang_bao_yin.py（阳包阴形态，2026-11-27）
+
+- 形态：昨阴今阳+实体完全吞没+放量确认，无未来函数。detect()/scan_today()/backtest()。
+- --bt 回溯全池前向收益；--asof 2026-11-27 扫描当日命中。
+- 统计结论见手册§109 + data/_stats/yang_bao_yin_bt.json：整体跑输基线，只有「低位+涨停」子集有超额（买不到），实操取「低位+3~9.5%+缩量vr<1.5」。
+- 已接入 _phase_core.phase_veto 下跌趋势豁免（PHASE_YBY_EXEMPT=0 关闭，降权6分保留）。
+
+## _qmt_sim_audit.py（QMT 模拟盘对账，2026-11-27）
+
+- 三源合并：orders.json（下发）+ fills.json（回执）+ QMT XtClient_Formula_*.log（passorder 实际执行，不滚动）+ sim_positions.json（deal_callback 持久台账）。
+- 输出每笔订单的 下发→执行→成交 三段状态，落 data/_qmt_bridge/sim_audit.json。
+- 关键事实：QMT 日志历史 passorder 5 次、DEAL 回调 0 次 → 模拟单全部「已报未成交」，持仓台账为空是正常的（不是 bug）。
+- deal_callback 的 sim_positions 写入已修 now 未定义 bug（改 time.time()），QMT 重新编译后成交会落台账。

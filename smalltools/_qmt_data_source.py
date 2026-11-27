@@ -20,7 +20,8 @@ QMT = os.path.join(ROOT, 'data', '_qmt_bridge', 'kline_export.json')
 
 
 def source():
-    return 'kline_store'
+    m = os.environ.get("DATA_SOURCE", "AUTO").upper()
+    return 'QMT' if m == 'QMT' else ('kline_store' if m == 'OFFLINE' else 'AUTO')
 
 
 def is_fresh(max_age_sec=300):
@@ -50,14 +51,55 @@ def _full(code):
 
 
 def bars(code, n=120):
-    """从唯一数据源 kline_store 取完整历史snaps。"""
+    """数据源分流（2026-11-27 用户定稿「only QMT」）：
+      DATA_SOURCE=QMT → 只读 QMT kline_export.json（断链返回空，绝不回退 kline_store）
+      DATA_SOURCE=OFFLINE → 只读 kline_store（本地回测例外）
+      DATA_SOURCE=AUTO → QMT 新鲜优先，否则 kline_store
+    绝不静默回退：QMT 档断链必须让上层 fail-closed 抛错。
+    """
+    mode = os.environ.get("DATA_SOURCE", "AUTO").upper()
+    if mode == "OFFLINE":
+        return _bars_store(code, n)
+    qmt_bars = _bars_qmt(code, n)
+    if mode == "QMT":
+        return qmt_bars  # 断链返回空，上层 get_bars_auto() 会 fail-closed
+    if mode == "AUTO" and qmt_bars and is_fresh():
+        return qmt_bars
+    return _bars_store(code, n)
+
+
+def _bars_qmt(code, n=120):
+    """从 QMT kline_export.json 读 bar（真·QMT 数据源）。"""
+    try:
+        d = json.load(open(QMT, encoding='utf-8'))
+    except Exception:
+        return []
+    bare = _bare(code)
+    rows = []
+    for qcode, seq in (d.get('bars') or {}).items():
+        if _bare(qcode) != bare:
+            continue
+        for r in (seq or []):
+            px = float(r.get('close') or 0)
+            vol = float(r.get('volume') or 0)
+            if px <= 0 or vol <= 0:
+                continue
+            dt = str(r.get('date') or '')
+            rows.append({'date': dt[:4]+'-'+dt[4:6]+'-'+dt[6:8] if len(dt)==8 else dt,
+                         'open': float(r.get('open') or px), 'high': float(r.get('high') or px),
+                         'low': float(r.get('low') or px), 'close': px, 'volume': vol})
+    return rows[-n:]
+
+
+def _bars_store(code, n=120):
+    """从 kline_store 取完整历史snaps（本地回测/OFFLINE 用）。"""
     try:
         d = json.load(open(STORE, encoding='utf-8'))
     except Exception:
         return []
     full = _full(code)
     entry = d.get(full) or d.get(_bare(code)) or {}
-    snaps = [s for s in (entry.get('snaps') or []) if s.get('close')]
+    snaps = [s for s in (entry.get('snaps') or []) if s.get('close') and float(s.get('close') or 0)>0]
     return snaps[-n:]
 
 
