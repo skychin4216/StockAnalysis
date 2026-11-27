@@ -11,16 +11,20 @@
 
 数据全部来自 smalltools/_qmt_status.py（与 CLI 单一事实源），不另写取数逻辑。
 """
+import io
 import os
 import sys
 
-from PyQt5.QtCore import QTimer, QThread, pyqtSignal
-from PyQt5.QtWidgets import (QCheckBox, QFrame, QGroupBox, QHBoxLayout, QLabel,
-                             QPlainTextEdit, QPushButton, QTableWidget,
-                             QTableWidgetItem, QVBoxLayout, QWidget)
+from PyQt5.QtWidgets import QApplication
+from PyQt5.QtCore import QTimer, QThread, pyqtSignal, Qt
+from PyQt5.QtWidgets import (QCheckBox, QFileDialog, QFrame, QGroupBox, QHBoxLayout,
+                             QLabel, QMessageBox, QPlainTextEdit, QPushButton,
+                             QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 _SMALL = os.path.normpath(os.path.join(
     os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'smalltools'))
+_REPO = os.path.normpath(os.path.join(_SMALL, '..'))
+WBO_PATH = os.path.join(_REPO, 'core', 'qmt', 'WBO.py')
 
 
 def _load_status():
@@ -122,9 +126,70 @@ class QmtMonitorTab(QWidget):
         ll.addWidget(self.log, 1)
         lay.addWidget(logbox, 1)
 
+        # WBO.py 源码查看/编辑/复制（2026-11-28：避免每次去 core/qmt 找文件）
+        wbo_box = QGroupBox("📄 WBO.py 源码（core/qmt/WBO.py · 可编辑后复制进 QMT 编辑器）")
+        wl = QVBoxLayout(wbo_box)
+        wrow = QHBoxLayout()
+        wrow.addWidget(QLabel("文件："))
+        self.wbo_path_label = QLabel(WBO_PATH)
+        self.wbo_path_label.setStyleSheet("color:#9aa0a6;")
+        wrow.addWidget(self.wbo_path_label, 1)
+        for text, slot, tip_ in (
+                ("📂 打开", self.wbo_open, "从磁盘重新加载 WBO.py"),
+                ("📋 复制全部", self.wbo_copy, "复制源码到剪贴板，粘贴进 QMT 策略编辑器"),
+                ("💾 保存", self.wbo_save, "保存编辑到 core/qmt/WBO.py（明文单一事实源）"),
+                ("💾 另存为", self.wbo_saveas, "另存到指定路径")):
+            b = QPushButton(text)
+            b.setToolTip(tip_)
+            b.clicked.connect(slot)
+            wrow.addWidget(b)
+        wl.addLayout(wrow)
+        self.wbo_edit = QPlainTextEdit()
+        self.wbo_edit.setStyleSheet(
+            "background:#0E1116; color:#CFD8E3; font-family:Consolas; font-size:11px;")
+        wl.addWidget(self.wbo_edit, 2)
+        lay.addWidget(wbo_box, 2)
+
         self.status = QLabel("就绪")
         self.status.setStyleSheet("color:#9aa0a6;")
         lay.addWidget(self.status)
+
+    # ── WBO.py 源码 ────────────────────────────────────────
+    def wbo_open(self):
+        try:
+            src = io.open(WBO_PATH, encoding='utf-8').read()
+            self.wbo_edit.setPlainText(src)
+            self.status.setText("已加载 WBO.py（%d 字符）" % len(src))
+        except Exception as e:
+            self.status.setText("加载失败：%s" % e)
+
+    def wbo_copy(self):
+        QApplication.clipboard().setText(self.wbo_edit.toPlainText())
+        self.status.setText("源码已复制到剪贴板（粘贴进 QMT 策略编辑器后重编译）")
+
+    def wbo_save(self):
+        try:
+            src = self.wbo_edit.toPlainText()
+            tmp = WBO_PATH + '.tmp'
+            io.open(tmp, 'w', encoding='utf-8', newline='').write(src)
+            os.replace(tmp, WBO_PATH)
+            # 同步明文留档
+            readable = os.path.join(_REPO, '_qmt_readonly', 'python', 'WBO_readable.py')
+            if os.path.isfile(readable):
+                io.open(readable, 'w', encoding='utf-8', newline='').write(src)
+            self.status.setText("已保存 WBO.py 到 core/qmt（%d 字符）" % len(src))
+        except Exception as e:
+            QMessageBox.warning(self, "保存失败", str(e))
+
+    def wbo_saveas(self):
+        path, _ = QFileDialog.getSaveFileName(self, "另存 WBO.py", WBO_PATH, "Python (*.py)")
+        if not path:
+            return
+        try:
+            io.open(path, 'w', encoding='utf-8', newline='').write(self.wbo_edit.toPlainText())
+            self.status.setText("已另存：%s" % path)
+        except Exception as e:
+            QMessageBox.warning(self, "另存失败", str(e))
 
     def _on_auto(self, on):
         if on:
