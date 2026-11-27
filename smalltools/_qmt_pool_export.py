@@ -84,6 +84,17 @@ def export(include_midcap=False, include_all=True):
             main_only = bool(json.load(open(_cfg, encoding='utf-8')).get('main_board_only', True))
     except Exception:
         pass
+    # 2026-11-28修：全历史导出需要 QMT 订阅全部票（get_market_data2 只返回已订阅票历史）。
+    # 有 kline_history_request.json(pending/running) 时强制全板订阅，覆盖创业/科创。
+    try:
+        _hr = os.path.join(ROOT, 'data', '_qmt_bridge', 'kline_history_request.json')
+        _hd = json.load(open(_hr, encoding='utf-8'))
+        _hist_active = str(_hd.get('status')) in ('pending', 'running') and len(_hd.get('codes') or []) > 0
+        if _hist_active:
+            codes |= set(_hd['codes'])
+            main_only = False
+    except Exception:
+        pass
     if main_only:
         codes = {c for c in codes if
                  (c.endswith('.SH') and c[:3] in ('600', '601', '603', '605')) or
