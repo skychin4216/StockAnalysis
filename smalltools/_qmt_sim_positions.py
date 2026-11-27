@@ -54,8 +54,11 @@ def rebuild():
             p['qty'] = max(0, p['qty'] - qty)
         p['trades'] += 1
     pos = {k: v for k, v in pos.items() if v['qty'] > 0}
+    # BUG7修：tmp + os.replace 原子写，与 QMT deal_callback 写同文件并发安全
+    _tmp = OUT + '.tmp'
     json.dump({'ts': __import__('time').time(), 'positions': pos},
-              io.open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+              io.open(_tmp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    os.replace(_tmp, OUT)
     return pos
 
 

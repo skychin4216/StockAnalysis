@@ -1407,7 +1407,14 @@ class MainWindow(QMainWindow):
         from autoquant.gui.daemon_center_tab import DaemonCenterTab
         self.daemon_center_tab = DaemonCenterTab()
         right_panel.addTab(self.daemon_center_tab, "守护")
-        _mark("新闻/复盘/笔记/刷新/统计/股票/守护")
+        # QMT 全景监控（2026-11-28：策略版本/日志/全历史进度/桥接文件/模拟对账）
+        try:
+            from autoquant.gui.qmt_monitor_tab import QmtMonitorTab
+            self.qmt_monitor_tab = QmtMonitorTab()
+            right_panel.addTab(self.qmt_monitor_tab, "QMT监控")
+        except Exception as _e:
+            print(f"[gui] QMT监控 tab 加载失败(不影响其它页): {_e}")
+        _mark("新闻/复盘/笔记/刷新/统计/股票/守护/QMT监控")
         
         # 选股建仓标签页（合并原「多周期选股」+「建仓计划」：
         # ①多周期选股 → ②基于选股结果按资金规则生成整手订单）

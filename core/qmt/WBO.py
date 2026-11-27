@@ -311,13 +311,20 @@ def _export_market_data(ContextInfo):
                     except Exception:
                         _qdoc = {"ts": now, "start": _hstart, "bars": {}}
                     _bars = _qdoc.setdefault("bars", {})
-                    _todo = [c for c in _hcodes if len(_bars.get(c) or []) < 100][:50]
+                    _todo = [c for c in _hcodes if len(_bars.get(c) or []) < 20][:50]
                     _got = 0
                     for _hc in _todo:
                         try:
                             _hr = _get_mdata_range(ContextInfo,
                                 ['close','open','high','low','volume'], [_hc], "1d", _hstart, _hend)
                             _df = (_hr or {}).get(_hc)
+                            if _df is None and _hr:
+                                # BUG5修：QMT 返回键可能是裸码/大小写差异，复用日线段的裸码兜底
+                                _want = ''.join(ch for ch in _hc if ch.isdigit())[-6:]
+                                for _k in _hr:
+                                    if ''.join(ch for ch in _k if ch.isdigit())[-6:] == _want:
+                                        _df = _hr[_k]
+                                        break
                             if _df is not None and len(_df) > 0:
                                 _rows = [{"date": str(_ix).replace("-", ""),
                                           "close": float(_r["close"]),
@@ -327,7 +334,7 @@ def _export_market_data(ContextInfo):
                                           "volume": float(_r["volume"])}
                                          for _ix, _r in _df.iterrows()]
                                 _rows = [r for r in _rows if float(r["close"])>0 and float(r["volume"])>0]
-                                if len(_rows) >= 100:
+                                if len(_rows) >= 20:
                                     _bars[_hc] = _rows
                                     _got += 1
                         except Exception:
@@ -336,14 +343,14 @@ def _export_market_data(ContextInfo):
                     _tmp = _qp + ".tmp"
                     json.dump(_qdoc, open(_tmp, "w", encoding="utf-8"), ensure_ascii=False)
                     os.replace(_tmp, _qp)
-                    _done = sum(1 for c in _hcodes if len(_bars.get(c) or []) >= 100)
+                    _done = sum(1 for c in _hcodes if len(_bars.get(c) or []) >= 20)
                     if not getattr(ContextInfo, '_hist_logged', False):
                         print('[StockAnalysis][QMT_HIST] round_got=%d done=%d/%d first=%s' %
                               (_got, _done, len(_hcodes), (list(_bars)[:1] if _bars else 'none')))
                         ContextInfo._hist_logged = True
                     _log("QMT_HIST", got=_got, done=_done, total=len(_hcodes))
                     _hd["status"] = "done" if _done >= len(_hcodes) else "running"
-                    _hd["n"] = _done
+                    _hd["done"] = _done   # BUG9修：独立 done 字段，n 保持总数语义
                     json.dump(_hd, open(_hp + ".tmp", "w", encoding="utf-8"), ensure_ascii=False)
                     os.replace(_hp + ".tmp", _hp)
             except Exception as e:
@@ -441,7 +448,7 @@ def _export_market_data(ContextInfo):
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261127e | volume>0 gate + minute history | field_list=NONE')
+    print('[StockAnalysis][WBO_BUILD] v20261128a | qmt_kline_store全历史 + volume>0过滤 + 模拟台账')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)

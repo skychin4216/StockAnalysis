@@ -1155,16 +1155,13 @@ def phase_veto(ctx, node, inputs):
         if drop_downtrend and ma5 and ma10 and ma20 and ma5 < ma10 < ma20 and chg20 < -10:
             # 2026-11-27 用户口径：阳包阴豁免。下跌趋势中若今日出现阳包阴
             #（昨阴今阳、实体完全吞没、放量），视为转折候选，不硬删、只降权保留。
+            # BUG8修：①默认关闭（阳包阴整体 f5 +0.48%/胜48.5% 无边际，不该默认放松硬风控）；
+            # ②统一调 _yang_bao_yin.detect()（含 high>low 非一字校验），不自己手搓口径。
             _yby_ok = False
-            if str(os.environ.get("PHASE_YBY_EXEMPT", "1")).strip().lower() not in ("0","off","false","no") and len(snaps) >= 6:
-                _p2, _c2 = snaps[-2], snaps[-1]
+            if str(os.environ.get("PHASE_YBY_EXEMPT", "0")).strip().lower() in ("1","on","true","yes") and len(snaps) >= 6:
                 try:
-                    _po, _pc = float(_p2.get("open") or 0), float(_p2.get("close") or 0)
-                    _o, _cl = float(_c2.get("open") or 0), float(_c2.get("close") or 0)
-                    _vol = float(_c2.get("volume") or 0)
-                    _ma5v = sum(float(s.get("volume") or 0) for s in snaps[-6:-1]) / 5.0
-                    _yby_ok = (_pc < _po and _cl > _o and _o <= _pc and _cl >= _po
-                               and _vol > 0 and _ma5v > 0 and _vol >= _ma5v)
+                    from _yang_bao_yin import detect as _yby_detect
+                    _yby_ok = bool(_yby_detect(snaps, len(snaps)-1, 1.0))
                 except Exception:
                     _yby_ok = False
             if _yby_ok:

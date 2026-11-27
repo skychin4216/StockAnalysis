@@ -51,11 +51,11 @@ def status():
         return
     d = json.load(open(QSTORE, encoding='utf-8'))
     bars = d.get('bars') or {}
-    good = {c: len(v) for c, v in bars.items() if len(v) >= 100}
+    good = {c: len(v) for c, v in bars.items() if len(v) >= 20}
     if not good:
         print('QMT 历史导出 bars 为空'); return
     lens = sorted(good.values())
-    print('QMT 历史: %d 只(>=100根) | 日期范围 %s ~ %s | 中位根数 %d' % (
+    print('QMT 历史: %d 只(>=20根) | 日期范围 %s ~ %s | 中位根数 %d' % (
         len(good), min((b[0]['date'] for b in bars.values() if b), default='-'),
         max((b[-1]['date'] for b in bars.values() if b), default='-'),
         lens[len(lens)//2]))
@@ -69,7 +69,7 @@ def promote():
     if not os.path.exists(QSTORE):
         print('qmt_kline_store.json 不存在，不能 promote'); return
     d = json.load(open(QSTORE, encoding='utf-8'))
-    n = sum(1 for v in (d.get('bars') or {}).values() if len(v) >= 100)
+    n = sum(1 for v in (d.get('bars') or {}).values() if len(v) >= 20)
     print('QMT 历史可用 %d 只。设置环境变量 DATA_SOURCE=QMT 即启用（无需 promote）。' % n)
     print('或在守护启动脚本里 export DATA_SOURCE=QMT；本地回测保持 OFFLINE。')
 

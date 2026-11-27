@@ -29,6 +29,36 @@ import sys
 import threading
 
 
+def _adapt_qmt_bars(doc):
+    """QMT qmt_kline_store.json bars schema -> 标准 {secid:{name,snaps}} schema。"""
+    out = {}
+    for code, rows in (doc.get("bars") or {}).items():
+        if not rows:
+            continue
+        bare = ''.join(ch for ch in str(code) if ch.isdigit())[-6:]
+        if bare.startswith(('6', '5', '9')):
+            secid = 'sh' + bare
+        elif bare.startswith(('4', '8')):
+            secid = 'bj' + bare
+        else:
+            secid = 'sz' + bare
+        snaps = []
+        for r in rows:
+            d = str(r.get('date') or '')
+            if len(d) == 8:
+                d = d[:4] + '-' + d[4:6] + '-' + d[6:8]
+            px = float(r.get('close') or 0)
+            if px <= 0:
+                continue
+            snaps.append({'date': d, 'open': float(r.get('open') or px),
+                          'high': float(r.get('high') or px),
+                          'low': float(r.get('low') or px),
+                          'close': px, 'volume': float(r.get('volume') or 0)})
+        snaps.sort(key=lambda x: x['date'])
+        out[secid] = {'name': bare, 'src': 'qmt', 'snaps': snaps}
+    return out
+
+
 def store_path() -> str:
     """返回统一存储绝对路径（frozen/源码双态感知）。
 
@@ -41,6 +71,12 @@ def store_path() -> str:
     """
     if getattr(sys, "frozen", False):
         exe_dir = os.path.dirname(os.path.abspath(sys.executable))
+        # BUG4修：QMT 档在 frozen 下也分流（原来 frozen 分支直接返回 kline_store，QMT 分流是死代码）
+        if os.environ.get("DATA_SOURCE", "AUTO").upper() == "QMT":
+            qmt_frozen = os.path.join(exe_dir, "data", "_qmt_bridge", "qmt_kline_store.json")
+            if os.path.isfile(qmt_frozen):
+                return qmt_frozen
+            raise FileNotFoundError("DATA_SOURCE=QMT 但 exe 旁 qmt_kline_store.json 不存在")
         persistent = os.path.join(exe_dir, "data", "kline_store.json")
         if os.path.isfile(persistent):
             return persistent
@@ -148,6 +184,11 @@ def load_store() -> dict:
         if data is None:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
+            # 2026-11-28 BUG1修：QMT qmt_kline_store.json 是 {"bars":{code:[{date:YYYYMMDD...}]}},
+            # 全链路消费方期望 {code:{"name","snaps":[{date:YYYY-MM-DD...}]}}。在这里统一适配，
+            # 禁止把裸 bars schema 暴露给下游（否则 ent.get("snaps") 对 float 崩溃）。
+            if isinstance(data, dict) and "bars" in data and isinstance(data["bars"], dict):
+                data = _adapt_qmt_bars(data)
             _write_cache(path, mtime, size, data)
         _STORE_MEMO["data"] = data
         _STORE_MEMO["mtime"] = mtime

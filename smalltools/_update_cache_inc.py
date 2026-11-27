@@ -39,7 +39,10 @@ import _market_db
 from _multi_source import fetch_one_qfq, realtime_fallback
 import _kline_store
 
-CACHE_FILE = _kline_store.store_path()
+# BUG3修：保鲜写端永远固定写 kline_store.json（QMT 侧独占写 qmt_kline_store.json），
+# 否则两个进程 os.replace 互覆盖，WBO 每轮 50 只的累积进度会被回退。
+CACHE_FILE = os.path.join(os.path.dirname(_kline_store.store_path().replace("qmt_kline_store.json", "kline_store.json")), "kline_store.json") \
+    if "qmt_kline_store.json" in _kline_store.store_path() else _kline_store.store_path()
 _LOCK = threading.Lock()  # 保护 SQLite 串行写（并发网络拉取 + 串行落库）
 _BATCH_SIZE = 30          # 批量实时单次请求代码数
 _SESSION = requests.Session()
