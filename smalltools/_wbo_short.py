@@ -166,6 +166,12 @@ def _n_wbo_output(ctx, node, inputs):
     # 转成 usecase_pipeline 通用 orders 结构（secid/score/reason）
     orders = [{'secid': p['code'], 'score': p['score'],
                'reason': p['reason'], 'extra': p.get('extra') or {}} for p in picks]
+    # 2026-11-28 修回测口径：把 WBO 候选提升到顶层 ctx.orders（=选到就下单）。
+    # 之前只 return dict 不写 ctx.orders → RunResult.orders 为空 → 短线回测 n=0/假亏损。
+    try:
+        ctx.orders = orders
+    except Exception:
+        pass
     return {'orders': orders, 'rows': [(p['code'], p['name'], p['score']) for p in picks]}
 
 
