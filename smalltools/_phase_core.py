@@ -1156,12 +1156,12 @@ def phase_veto(ctx, node, inputs):
             # 2026-11-27 用户口径：阳包阴豁免。下跌趋势中若今日出现阳包阴
             #（昨阴今阳、实体完全吞没、放量），视为转折候选，不硬删、只降权保留。
             # BUG8修：①默认关闭（阳包阴整体 f5 +0.48%/胜48.5% 无边际，不该默认放松硬风控）；
-            # ②统一调 _yang_bao_yin.detect()（含 high>low 非一字校验），不自己手搓口径。
+            # ②统一调 _engulf_bull.engulf_detect()（含 high>low 非一字校验），不自己手搓口径。
             _yby_ok = False
-            if str(os.environ.get("PHASE_YBY_EXEMPT", "0")).strip().lower() in ("1","on","true","yes") and len(snaps) >= 6:
+            if str(os.environ.get("PHASE_ENGULF_EXEMPT", os.environ.get("PHASE_YBY_EXEMPT", "0"))).strip().lower() in ("1","on","true","yes") and len(snaps) >= 6:
                 try:
-                    from _yang_bao_yin import detect as _yby_detect
-                    _yby_ok = bool(_yby_detect(snaps, len(snaps)-1, 1.0))
+                    from _engulf_bull import engulf_detect as _engulf_detect
+                    _yby_ok = bool(_engulf_detect(snaps, len(snaps)-1, 1.0))
                 except Exception:
                     _yby_ok = False
             if _yby_ok:

@@ -846,9 +846,14 @@ def _export_minute(ContextInfo):
                 [code],"1m",240,False)
             df=(d or {}).get(code)
             if df is not None and len(df)>0:
-                min_kl[code]=[{"t":str(ix),"c":float(r["close"]),"o":float(r["open"]),
-                              "h":float(r["high"]),"l":float(r["low"]),"v":float(r["volume"])}
-                             for ix,r in df.iterrows()]
+                _mins = [{"t":str(ix),"c":float(r["close"]),"o":float(r["open"]),
+                          "h":float(r["high"]),"l":float(r["low"]),"v":float(r["volume"])}
+                         for ix,r in df.iterrows()]
+                # 2026-11-28：分时版 volume>0 过滤（日K同款）。非交易时段 QMT 返回
+                # OHLC全等、volume=0 的占位分钟根，写回会污染做T/分时分析。
+                _mins = [m for m in _mins if m["v"] > 0 and m["c"] > 0]
+                if _mins:
+                    min_kl[code] = _mins
         if min_kl:
             mp=os.path.join(_bridge_dir(),"minute_export.json")
             tmp=mp+".tmp"

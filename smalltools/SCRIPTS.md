@@ -1362,12 +1362,12 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 - --check：对导出分时执行严格校验（时间 0930~1500 + 价格中位数与当日 kline_store 收盘价相差≤50% + ≥100 根），脏票日删除、整日全脏删文件。
 - 依赖 QMT 内置 core/qmt/WBO.py 的 _fetch_minute_history()（已同步到 D:/QMT/python/WBO.py，策略统一事实源=core/qmt/WBO.py）。
 
-## _yang_bao_yin.py（阳包阴形态，2026-11-27）
+## _engulf_bull.py（看涨吞没形态，2026-11-27）
 
 - 形态：昨阴今阳+实体完全吞没+放量确认，无未来函数。detect()/scan_today()/backtest()。
 - --bt 回溯全池前向收益；--asof 2026-11-27 扫描当日命中。
 - 统计结论见手册§109 + data/_stats/yang_bao_yin_bt.json：整体跑输基线，只有「低位+涨停」子集有超额（买不到），实操取「低位+3~9.5%+缩量vr<1.5」。
-- 已接入 _phase_core.phase_veto 下跌趋势豁免（PHASE_YBY_EXEMPT=0 关闭，降权6分保留）。
+- 已接入 _phase_core.phase_veto 下跌趋势豁免（PHASE_ENGULF_EXEMPT=0 关闭，降权6分保留）。
 
 ## _qmt_sim_audit.py（QMT 模拟盘对账，2026-11-27）
 

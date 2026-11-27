@@ -9,7 +9,7 @@
   ② 板块：近5日动量前 topN → 取前 maxSectors；板块内过半成分站上 MA20
   ③ 个股：趋势成立(MA20向上 且 收盘>MA60) + 20日涨幅前 percentile 且 ≤ maxGain20
           + 缩量回调(回调幅度 ≤ 前段涨幅 maxPullbackRatio，回调日均量 < 5日均量)
-  ④ 买点：止跌K线(长下影/十字星/阳包阴) → 次日放量阳线(收盘>前一日高点、量>前量)
+  ④ 买点：止跌K线(长下影/十字星/看涨吞没) → 次日放量阳线(收盘>前一日高点、量>前量)
           且 高开 ≤ maxGapUp → 次日收盘买入
   ⑤ 卖出：价格止损(-3%) > 时间止损(D+2仍亏减半 / D+3仍亏清仓) > 止盈(+3%减半 / +5%清仓)
           D+5 无条件清仓
@@ -229,7 +229,7 @@ def gain20(sn):
 
 # ══════════════════ ④ 买点 ══════════════════
 def is_stop_fall_kline(prev, s):
-    """止跌K线：长下影 / 十字星 / 阳包阴。"""
+    """止跌K线：长下影 / 十字星 / 看涨吞没。"""
     o, h, l, c = _o(s), _h(s), _l(s), _c(s)
     rng = h - l
     body = abs(c - o)
@@ -242,7 +242,7 @@ def is_stop_fall_kline(prev, s):
     # 十字星：实体占全幅 ≤ 10%
     if body / rng <= 0.1:
         return True
-    # 阳包阴
+    # 看涨吞没
     if prev and _c(prev) < _o(prev) and c > o and c >= _o(prev) and o <= _c(prev):
         return True
     return False

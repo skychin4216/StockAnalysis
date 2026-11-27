@@ -7,7 +7,7 @@
 判定模式（6 种多根K线组合形态，按出现顺序遍历，给每个匹配打分）：
   R1 双锤子反转（光迅案例）   连续阴跌 + 第一根放量锤子 + 第二根缩量锤子 + 当日不破双底
   R2 早晨之星            长阴 + 十字星 + 长阳（底部最经典）
-  R3 看涨吞没            阴 + 大阳包阴（强反转）
+  R3 看涨吞没            阴 + 大看涨吞没（强反转）
   R4 底部岛形反转         向下跳空 → 平台 → 向上跳空（罕见但强）
   R5 V 形底              急跌后急涨（5 根K线内 maxDD≥-15% & rebound≥+8%）
   R6 圆弧底              60日内低点先降后抬，振幅先收后放（中期底部）
@@ -200,7 +200,7 @@ def _r2_morning_star(snaps: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
 
 
 def _r3_bullish_engulf(snaps: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """R3 看涨吞没：阴 + 大阳包阴 + 阳实体覆盖阴实体。"""
+    """R3 看涨吞没：阴 + 大看涨吞没 + 阳实体覆盖阴实体。"""
     if len(snaps) < 3:
         return None
     k, p1 = snaps[-1], snaps[-2]
@@ -220,7 +220,7 @@ def _r3_bullish_engulf(snaps: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     return {
         "type": "R3_看涨吞没",
         "score": 3.5,
-        "detail": "阴→大阳包阴(实体+%.1f%%)" % chg,
+        "detail": "阴→大看涨吞没(实体+%.1f%%)" % chg,
     }
 
 
