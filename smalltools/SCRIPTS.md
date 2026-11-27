@@ -1375,3 +1375,10 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 - 输出每笔订单的 下发→执行→成交 三段状态，落 data/_qmt_bridge/sim_audit.json。
 - 关键事实：QMT 日志历史 passorder 5 次、DEAL 回调 0 次 → 模拟单全部「已报未成交」，持仓台账为空是正常的（不是 bug）。
 - deal_callback 的 sim_positions 写入已修 now 未定义 bug（改 time.time()），QMT 重新编译后成交会落台账。
+
+## _qmt_history_sync.py（QMT 全历史 qmt_kline_store，2026-11-28）
+
+- --request/--all：生成 QMT 全池 830 只历史请求(start=20080101)写 kline_history_request.json（含创业板/科创，不再仅主板）。
+- --status：查 qmt_kline_store.json 导出进度（>=100根视为完成）。
+- --promote：提示设 DATA_SOURCE=QMT 启用（无需额外转正步骤）。
+- 配套 WBO.py 每轮拉50只累积写 data/_qmt_bridge/qmt_kline_store.json（QMT唯一历史写端）；PC _kline_store.store_path() 按 DATA_SOURCE 分流 QMT/OFFLINE。

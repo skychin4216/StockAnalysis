@@ -63,6 +63,15 @@ def store_path() -> str:
                 return bundled          # 只读安装目录等场景：退化为包内只读
         return persistent               # 均无：返回目标路径（写端自行创建）
     here = os.path.dirname(os.path.abspath(__file__))
+    # 2026-11-28 全量改造：DATA_SOURCE=QMT → QMT 全历史 qmt_kline_store.json；
+    # OFFLINE/AUTO → 原有网络历史 kline_store.json（本地回测例外）。
+    mode = os.environ.get("DATA_SOURCE", "AUTO").upper()
+    if mode == "QMT":
+        qmt = os.path.normpath(os.path.join(here, "..", "data", "_qmt_bridge", "qmt_kline_store.json"))
+        if os.path.isfile(qmt):
+            return qmt
+        # QMT 源尚未就绪时 fail-closed：不静默回退 kline_store（用户「only QMT」口径）
+        raise FileNotFoundError("DATA_SOURCE=QMT 但 qmt_kline_store.json 不存在，请先运行 _qmt_history_sync.py --request 并重编译 QMT 策略")
     return os.path.normpath(os.path.join(here, "..", "data", "kline_store.json"))
 
 

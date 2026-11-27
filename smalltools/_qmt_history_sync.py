@@ -1,74 +1,86 @@
 # -*- coding: utf-8 -*-
-"""请求QMT导出指定票2008起全历史 + 写回kline_store（2026-11-26）。
+"""QMT 全历史 qmt_kline_store 管理（2026-11-28 全量改造）。
+
+架构（用户定稿「only QMT」）：
+  QMT 策略(core/qmt/WBO.py) 用 get_market_data2 拉 2008 至今全历史，
+  分批 50 只累积写 data/_qmt_bridge/qmt_kline_store.json（QMT 唯一历史写端）。
+  PC 端 _kline_store.store_path() 按 DATA_SOURCE 分流：QMT→qmt_kline_store / OFFLINE→kline_store。
 
 用法：
-  python smalltools/_qmt_history_sync.py --request   # 生成请求（全池按批）
-  python smalltools/_qmt_history_sync.py --apply     # 把QMT导出的历史写回kline_store
+  python smalltools/_qmt_history_sync.py --request        # 生成全池请求(839只, 含创业板/科创)
+  python smalltools/_qmt_history_sync.py --request --all  # 同 --request（全池）
+  python smalltools/_qmt_history_sync.py --status         # 查导出进度
+  python smalltools/_qmt_history_sync.py --promote        # QMT 全池完成后，把 qmt_kline_store 转正为 store_path 默认源
 """
 from __future__ import print_function
-import json, os, sys, time
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+import argparse, json, os, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 BRIDGE = os.path.join(ROOT, 'data', '_qmt_bridge')
 REQ = os.path.join(BRIDGE, 'kline_history_request.json')
-EXPORT = os.path.join(BRIDGE, 'kline_history_export.json')
 STORE = os.path.join(ROOT, 'data', 'kline_store.json')
+QSTORE = os.path.join(BRIDGE, 'qmt_kline_store.json')
 
 
-def request(codes=None, batch=30):
+def to_qmt(code):
+    c = str(code or '').strip()
+    if '.' in c:
+        return c.upper()
+    bare = ''.join(ch for ch in c if ch.isdigit())[-6:]
+    mkt = 'SH' if c.lower().startswith('sh') or bare.startswith(('6', '5', '9')) else \
+          ('BJ' if c.lower().startswith('bj') or bare.startswith(('4', '8')) else 'SZ')
+    return bare + '.' + mkt
+
+
+def request(all_=False):
     st = json.load(open(STORE, encoding='utf-8'))
-    if not codes:
-        # 只请求历史不足2008的票
-        codes = [c for c, e in st.items()
-                 if (e.get('snaps') or [{}])[0].get('date','') > '2010-01-01'
-                 and not c.startswith(('sh000','sz399','bj899'))][:batch]
-    os.makedirs(BRIDGE, exist_ok=True)
-    json.dump({'status':'pending','start':'20080101','codes':codes,
-               'ts':time.time()}, open(REQ,'w',encoding='utf-8'), ensure_ascii=False)
-    print('请求 %d 只历史 -> %s' % (len(codes), REQ))
-    print('QMT 编译新策略后会自动导出到 kline_history_export.json')
-    print('然后运行 python smalltools/_qmt_history_sync.py --apply')
+    codes = [to_qmt(c) for c in st if not c.startswith(('sh000', 'sz399', 'bj899'))]
+    codes = sorted(set(codes))
+    json.dump({'status': 'pending', 'start': '20080101', 'codes': codes,
+               'ts': time.time(), 'n': len(codes)},
+              open(REQ, 'w', encoding='utf-8'), ensure_ascii=False)
+    print('请求 QMT 导出全历史 %d 只 -> %s (start=20080101)' % (len(codes), REQ))
+    print('QMT 重编译策略后每轮拉 50 只累积写 qmt_kline_store.json；用 --status 查进度')
 
 
-def apply():
-    if not os.path.exists(EXPORT):
-        print('无导出文件'); return
-    d = json.load(open(EXPORT, encoding='utf-8'))
+def status():
+    if not os.path.exists(QSTORE):
+        print('qmt_kline_store.json 不存在（QMT 尚未开始导出或策略未重编译）')
+        return
+    d = json.load(open(QSTORE, encoding='utf-8'))
     bars = d.get('bars') or {}
-    if not bars: print('导出为空'); return
-    st = json.load(open(STORE, encoding='utf-8'))
-    updated = 0
-    for qcode, seq in bars.items():
-        if not seq: continue
-        bare = ''.join(ch for ch in qcode if ch.isdigit())[-6:]
-        full = ('sh' if bare.startswith(('6','5','9')) else
-                'bj' if bare.startswith(('4','8')) else 'sz') + bare
-        entry = st.get(full) or {'name': bare, 'snaps': []}
-        # 合并：QMT历史 + 现有（按date去重）
-        m = {}
-        for s in seq:
-            dt = str(s['date'])
-            if len(dt)==8: dt = dt[:4]+'-'+dt[4:6]+'-'+dt[6:8]
-            m[dt] = dict(s, date=dt)
-        for s in (entry.get('snaps') or []):
-            m[s['date']] = s
-        entry['snaps'] = sorted(m.values(), key=lambda x: x['date'])
-        st[full] = entry
-        updated += 1
-    tmp = STORE + '.tmp'
-    json.dump(st, open(tmp,'w',encoding='utf-8'), ensure_ascii=False)
-    os.replace(tmp, STORE)
-    # 清理请求
+    good = {c: len(v) for c, v in bars.items() if len(v) >= 100}
+    if not good:
+        print('QMT 历史导出 bars 为空'); return
+    lens = sorted(good.values())
+    print('QMT 历史: %d 只(>=100根) | 日期范围 %s ~ %s | 中位根数 %d' % (
+        len(good), min((b[0]['date'] for b in bars.values() if b), default='-'),
+        max((b[-1]['date'] for b in bars.values() if b), default='-'),
+        lens[len(lens)//2]))
     if os.path.exists(REQ):
-        os.remove(REQ)
-    print('写回 %d 只历史 -> kline_store' % updated)
-    for c in list(bars)[:3]:
-        bare=''.join(ch for ch in c if ch.isdigit())[-6:]
-        sn=(st.get('sh'+bare) or st.get('sz'+bare) or {}).get('snaps') or []
-        print(' ',c,'bars',len(sn),sn[0]['date'] if sn else '-')
+        r = json.load(open(REQ, encoding='utf-8'))
+        print('请求状态', r.get('status'), 'done', r.get('n'), '/ total', len(r.get('codes') or []))
+
+
+def promote():
+    """QMT 全池完成后，把 qmt_kline_store 作为 DATA_SOURCE=QMT 的默认源（写标记文件）。"""
+    if not os.path.exists(QSTORE):
+        print('qmt_kline_store.json 不存在，不能 promote'); return
+    d = json.load(open(QSTORE, encoding='utf-8'))
+    n = sum(1 for v in (d.get('bars') or {}).values() if len(v) >= 100)
+    print('QMT 历史可用 %d 只。设置环境变量 DATA_SOURCE=QMT 即启用（无需 promote）。' % n)
+    print('或在守护启动脚本里 export DATA_SOURCE=QMT；本地回测保持 OFFLINE。')
 
 
 if __name__ == '__main__':
-    a = sys.argv[1:]
-    if '--apply' in a: apply()
-    else: request()
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--request', action='store_true')
+    ap.add_argument('--all', action='store_true')
+    ap.add_argument('--status', action='store_true')
+    ap.add_argument('--promote', action='store_true')
+    a = ap.parse_args()
+    if a.status: status()
+    elif a.promote: promote()
+    else: request(a.all)

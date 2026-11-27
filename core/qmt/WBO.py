@@ -296,47 +296,60 @@ def _export_market_data(ContextInfo):
                     _log("KLINE_REQUEST", n=len(_req_codes), codes=_req_codes[:5])
             except Exception:
                 pass
-            # 2026-11-26: 历史全量导出请求（一次性补2008起数据到kline_store）
+            # 2026-11-28 全量改造：QMT 直接拉 2008 至今全历史 → qmt_kline_store.json
+            # 断点续传：每轮 50 只，已导出(>=100根)的跳过，直到全池完成；PC 端 store_path() 按 DATA_SOURCE 分流。
             try:
                 _hp = os.path.join(_bridge_dir(), "kline_history_request.json")
                 _hd = json.load(open(_hp, encoding="utf-8"))
                 _hcodes = [c for c in (_hd.get("codes") or []) if c]
-                if _hcodes and _hd.get("status") == "pending":
-                    _hstart = str(_hd.get("start") or "20080101")
-                    _hend = time.strftime('%Y%m%d')
-                    _allhist = {}
-                    for _hc in _hcodes[:50]:
+                _hstart = str(_hd.get("start") or "20080101")
+                _hend = time.strftime('%Y%m%d')
+                if _hcodes and str(_hd.get("status")) in ("pending", "running"):
+                    _qp = os.path.join(_bridge_dir(), "qmt_kline_store.json")
+                    try:
+                        _qdoc = json.load(open(_qp, encoding="utf-8"))
+                    except Exception:
+                        _qdoc = {"ts": now, "start": _hstart, "bars": {}}
+                    _bars = _qdoc.setdefault("bars", {})
+                    _todo = [c for c in _hcodes if len(_bars.get(c) or []) < 100][:50]
+                    _got = 0
+                    for _hc in _todo:
                         try:
                             _hr = _get_mdata_range(ContextInfo,
-                                ['close','open','high','low','volume'], [_hc], "1d", _hstart)
+                                ['close','open','high','low','volume'], [_hc], "1d", _hstart, _hend)
                             _df = (_hr or {}).get(_hc)
                             if _df is not None and len(_df) > 0:
-                                _allhist[_hc] = [{"date": str(_ix).replace("-", ""),
-                                                  "close": float(_r["close"]),
-                                                  "open": float(_r["open"]),
-                                                  "high": float(_r["high"]),
-                                                  "low": float(_r["low"]),
-                                                  "volume": float(_r["volume"])}
-                                                 for _ix, _r in _df.iterrows()]
+                                _rows = [{"date": str(_ix).replace("-", ""),
+                                          "close": float(_r["close"]),
+                                          "open": float(_r["open"]),
+                                          "high": float(_r["high"]),
+                                          "low": float(_r["low"]),
+                                          "volume": float(_r["volume"])}
+                                         for _ix, _r in _df.iterrows()]
+                                _rows = [r for r in _rows if float(r["close"])>0 and float(r["volume"])>0]
+                                if len(_rows) >= 100:
+                                    _bars[_hc] = _rows
+                                    _got += 1
                         except Exception:
                             continue
+                    _qdoc["ts"] = now
+                    _tmp = _qp + ".tmp"
+                    json.dump(_qdoc, open(_tmp, "w", encoding="utf-8"), ensure_ascii=False)
+                    os.replace(_tmp, _qp)
+                    _done = sum(1 for c in _hcodes if len(_bars.get(c) or []) >= 100)
                     if not getattr(ContextInfo, '_hist_logged', False):
-                        print('[StockAnalysis][HIST_PROBE] requested=%d got=%d first=%s' %
-                              (len(_hcodes), len(_allhist),
-                               (list(_allhist)[:1] if _allhist else 'none')))
+                        print('[StockAnalysis][QMT_HIST] round_got=%d done=%d/%d first=%s' %
+                              (_got, _done, len(_hcodes), (list(_bars)[:1] if _bars else 'none')))
                         ContextInfo._hist_logged = True
-                    if _allhist:
-                        _hp2 = os.path.join(_bridge_dir(), "kline_history_export.json")
-                        json.dump({"ts": now, "start": _hstart, "bars": _allhist},
-                                  open(_hp2 + ".tmp", "w", encoding="utf-8"), ensure_ascii=False)
-                        os.replace(_hp2 + ".tmp", _hp2)
-                        _hd["status"] = "done"
-                        _hd["n"] = len(_allhist)
-                        json.dump(_hd, open(_hp + ".tmp", "w", encoding="utf-8"), ensure_ascii=False)
-                        os.replace(_hp + ".tmp", _hp)
-                        _log("HISTORY_EXPORT", n=len(_allhist))
-            except Exception:
-                pass
+                    _log("QMT_HIST", got=_got, done=_done, total=len(_hcodes))
+                    _hd["status"] = "done" if _done >= len(_hcodes) else "running"
+                    _hd["n"] = _done
+                    json.dump(_hd, open(_hp + ".tmp", "w", encoding="utf-8"), ensure_ascii=False)
+                    os.replace(_hp + ".tmp", _hp)
+            except Exception as e:
+                if not getattr(ContextInfo, '_hist_err_logged', False):
+                    print('[StockAnalysis][QMT_HIST_ERR] %s' % str(e)[:120])
+                    ContextInfo._hist_err_logged = True
             # WBO BATCH=8 WBO66WBO120WBOQMT
             _idx = int(getattr(ContextInfo, "_kline_cursor", 0))
             if _req_codes:
