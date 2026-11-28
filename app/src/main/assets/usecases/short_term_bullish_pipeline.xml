@@ -4,6 +4,11 @@
   保留本文件是因为 short_term_period_usecase.xml 按环境路由到这三个 id。
   三个文件内容统一：都指向同一条 WBO 链（WBO 不区分大盘环境，波谷拐头本身就是择时）。
   算法源：smalltools/_wbo_short.py / WboShort.kt
+  2026-11-29 节点清理：旧三态链备份 short_term_bullish_pipeline.xml.bak_resgate 已物理删除。
+  已验证无贡献/互斥、不接回：idiom / stabilize / ma_squeeze / weave / flat_trough /
+  rsi_lt30 / wr_gt80 / chg20_gentle / mid_ma_bull（§120/§121 全池消融）。
+  已接回（在 scan_short 内实现，非 XML 节点）：详情页共振>=3（四档正向）、
+  市场分档补充（熊市KDJ J<20 + 已涨缩量；震荡已涨缩量+六维波峰；牛市已涨不加仓）。
 -->
 <DagPipeline id="short_term_dag_bullish" name="WBO短线主战场·牛市" description="WBO波谷+BB/OBV谷拐上买，波峰+峰拐下卖（原牛市三态链已替换）">
   <NodeList>
