@@ -6,6 +6,7 @@ import com.chin.stockanalysis.notification.TradeNotifier
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.ResonanceAlgo
 import com.chin.stockanalysis.strategy.trade.StrategyTradeFittingParamEntity
+import com.chin.stockanalysis.strategy.trade.TDirectionGate
 import com.chin.stockanalysis.strategy.trade.TPlanCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -376,6 +377,31 @@ object AutoTradeExecutor {
                 Log.d(TAG, "大盘闸跳过做T ${it.code}: ${it.note}")
                 continue
             }
+            // 2026-11-27 PC _t_direction_gate.py 镜像：先定大盘/个股方向，再决定正T/反T。
+            // 大盘跌+个股UP → 反T(先卖后买)只放行高抛腿；大盘涨+个股UP → 正T(先买后卖)只放行低吸腿。
+            // 与 PC 同口径：日线不足/大盘20日<-8%/中轨向下+大盘跌/非10:00-14:45/四维未共振 → 停做。
+            val idxSnaps = runCatching {
+                com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(
+                    StockDatabase.getInstance(ctx).dailySnapshotDao().getByCode("sh000001", 70)
+                        .sortedBy { it.date })
+            }.getOrNull() ?: emptyList()
+            val dg = TDirectionGate.direction(snaps, idxSnaps)
+            if (!dg.allow) {
+                it.status = "skipped"
+                it.note = "方向闸：${dg.reason}"
+                Log.d(TAG, "方向闸跳过做T ${it.code}: ${it.note}")
+                continue
+            }
+            if (dg.prefer == "RTS" && it.side == "buy") {
+                it.status = "skipped"
+                it.note = "反T(先卖后买)：高抛后才低吸，低吸腿暂缓"
+                continue
+            }
+            if (dg.prefer == "BUY" && it.side == "sell") {
+                it.status = "skipped"
+                it.note = "正T(先买后卖)：低吸后才高抛，高抛腿暂缓"
+                continue
+            }
             val res = if (snaps.size >= 35) runCatching {
                 ResonanceAlgo.resonance(ResonanceAlgo.toBars(snaps))
             }.getOrNull() else null
@@ -448,6 +474,10 @@ object AutoTradeExecutor {
         }
         if (fillsAll.isNotEmpty()) {
             PositionSync.applyFills(ctx, fillsAll, items.associate { it.code to it.name })
+            // §112① 买入成交累加今仓（T+1 当日不可卖）
+            fillsAll.filter { it.status == "filled" && it.side == "buy" }.forEach {
+                addTodayBuy(ctx, it.code, it.qty)
+            }
             saveOrdersToday(ctx, done)
             writePlan(ctx, date, params, items)
             runCatching {
@@ -477,7 +507,45 @@ object AutoTradeExecutor {
         val b = PositionSync.bare(code)
         val held = StockDatabase.getInstance(ctx).realPositionDao().getAllActive()
             .firstOrNull { PositionSync.bare(it.stockCode) == b }?.quantity ?: 0
-        return minOf(want, held)
+        // §112① T+1：今日买入的股份当日不可卖，可卖量 = 持仓 - 今仓买入量
+        val todayBought = todayBuys(ctx)[b] ?: 0
+        return minOf(want, maxOf(0, held - todayBought))
+    }
+
+    /** §112① 今日各票买入股数（跨日自动清零，与 ordersToday 同一状态文件）。 */
+    private fun todayBuys(ctx: Context): Map<String, Int> = try {
+        val f = stateFile(ctx)
+        if (!f.exists()) emptyMap() else {
+            val o = JSONObject(f.readText())
+            if (o.optString("date") != LocalDate.now().toString()) emptyMap()
+            else {
+                val m = o.optJSONObject("todayBuys")
+                if (m == null) emptyMap() else m.keys().asSequence().associate { k -> k to m.optInt(k, 0) }
+            }
+        }
+    } catch (_: Exception) { emptyMap() }
+
+    /** 买入成交后累加今仓（卖出不变）。 */
+    private fun addTodayBuy(ctx: Context, code: String, qty: Int) {
+        if (qty <= 0) return
+        try {
+            val f = stateFile(ctx)
+            val old = if (f.exists()) runCatching { JSONObject(f.readText()) }.getOrNull() else null
+            val sameDay = old?.optString("date") == LocalDate.now().toString()
+            val merged = JSONObject().apply {
+                put("date", LocalDate.now().toString())
+                put("orders", if (sameDay) old!!.optInt("orders", 0) else 0)
+                put("newBuys", if (sameDay) old!!.optInt("newBuys", 0) else 0)
+                val tb = JSONObject()
+                if (sameDay) old!!.optJSONObject("todayBuys")?.let { src ->
+                    src.keys().forEach { tb.put(it, src.optInt(it, 0)) }
+                }
+                val b = PositionSync.bare(code)
+                tb.put(b, tb.optInt(b, 0) + qty)
+                put("todayBuys", tb)
+            }
+            atomicWrite(f, merged.toString())
+        } catch (_: Exception) { }
     }
 
     // 当日已下单计数（简单落盘，防重启后重复）
@@ -524,6 +592,7 @@ object AutoTradeExecutor {
                 put("date", LocalDate.now().toString())
                 put("orders", n)
                 put("newBuys", if (sameDay) old!!.optInt("newBuys", 0) else 0)
+                put("todayBuys", if (sameDay) old!!.optJSONObject("todayBuys") else null)
             }
             atomicWrite(f, merged.toString())
         } catch (_: Exception) { }
@@ -533,6 +602,11 @@ object AutoTradeExecutor {
 
     /** 每日最多新增买入只数（用户口径：最多 3 只）。 */
     private const val MAX_NEW_BUYS_PER_DAY = 3
+
+    /** 2026-11-27 用户定稿（与 PC auto_trader 对齐）：资金5万、6层仓=3万、最多3只、单票≤20%。 */
+    private const val MAX_TOTAL_POSITIONS = 3
+    private const val MAX_POSITION_RATIO = 0.60     // 6/10 层 → 5万×0.6=3万
+    private const val MAX_SINGLE_RATIO = 0.20       // 单票≤1万
 
     /** 单票仓位占**可动用资金**的比例，按大盘三态自适应（用户：仓位我自己按行情定）。 */
     private const val PCT_STRONG = 0.15
@@ -632,12 +706,29 @@ object AutoTradeExecutor {
             Log.i(TAG, "自动买入：虚拟盘可用资金 0，跳过")
             return@withContext 0
         }
+        // 2026-11-27 与 PC auto_trader 对齐的仓位纪律：最多3只 + 6层仓(3万) + 单票≤20%(1万)
+        if (held.size >= MAX_TOTAL_POSITIONS) {
+            Log.i(TAG, "自动买入：已持 ${held.size} 只 ≥ 上限 $MAX_TOTAL_POSITIONS，跳过")
+            return@withContext 0
+        }
+        val capital = TradingApi.INITIAL_CASH
+        val maxTotalValue = capital * MAX_POSITION_RATIO
+        val maxSingleValue = capital * MAX_SINGLE_RATIO
+        val curValue = runCatching {
+            db.realPositionDao().getAllActive().sumOf { it.quantity * it.currentPrice }
+        }.getOrDefault(0.0)
+        if (curValue >= maxTotalValue) {
+            Log.i(TAG, "自动买入：当前持仓市值 %.0f ≥ 6层仓上限 %.0f，跳过".format(curValue, maxTotalValue))
+            return@withContext 0
+        }
         // 2026-11-20 暴跌熔断：熔断中停止一切新买入（清仓由 autoRiskExit 执行）
         val csBuy = crashState(ctx, hasSignal = cands.isNotEmpty())
         if (csBuy.halted || csBuy.clear) {
             Log.i(TAG, "[CrashCircuit] 熔断中，停止自动买入: ${csBuy.reason}")
             return@withContext 0
+        }
         // 2026-11-21 BB家族变盘闸：向下变盘暂停买入（向上变盘放行）
+        // 2026-11-27 修：原代码缺此右花括号，BB闸被包在熔断 if 内、return 后恒不可达（死代码）。
         try {
             val bbVar = com.chin.stockanalysis.strategy.techsignal.BBFamily.variantRisk(
                 StockDatabase.getInstance(ctx).dailySnapshotDao().getByCode("sh000001", 120)
@@ -647,7 +738,6 @@ object AutoTradeExecutor {
                 return@withContext 0
             }
         } catch (e: Exception) { /* BB闸失败不阻塞 */ }
-        }
         // 2026-11-14 §64 ③：单票预算改为**按该票所属板块指数**三态（688→科创50 / 300,301→创业板 /
         //   其余→上证），在下面循环里逐票算；`st` 仅作全市场兜底与通知文案。
         // ★ A 表③（2026-11-01）浮亏禁加仓：**已持有的票一律不再自动买入**（不加仓、不摊薄成本），
@@ -672,7 +762,9 @@ object AutoTradeExecutor {
             val q = TradingApi.RealtimeQuoteProvider.quote(c.stockCode) ?: continue
             // §64 ③：仓位系数按该票所属板块指数三态（创业板下行的票不该按上证"强势"给 15%）
             val bst = com.chin.stockanalysis.strategy.trade.PositionAdvice.boardState3(ctx, c.stockCode)
-            val qty = ((cash * bst.pct / q.price) / 100).toInt() * 100
+            // 单票限额 = min(三态比例预算, 总仓剩余额度, 单票20%上限, 可用现金)
+            val budget = minOf(cash * bst.pct, maxSingleValue, maxTotalValue - curValue, cash)
+            val qty = ((budget / q.price) / 100).toInt() * 100
             if (qty < 100) continue
             val order = TradeOrder(
                 code = PositionSync.full(c.stockCode), side = "buy", qty = qty,
@@ -708,6 +800,8 @@ object AutoTradeExecutor {
     // ══════════════ 自动减仓：止损 / 止盈（2026-10-31 用户「自由加仓减仓」的减仓侧） ══════════════
 
     private const val RISK_STATE = "auto_risk_state.json"
+    /** §112⑥ 日内止损≥3次熔断（账户级，与/大盘 CrashCircuit 独立）。 */
+    private const val MAX_DAILY_STOPS = 3
 
     /**
      * 逐票检查持仓盈亏，按复盘参数自动减仓（**每票每日只动作一次**）：
@@ -772,6 +866,12 @@ object AutoTradeExecutor {
             return@withContext n
         }
         val acted = riskState(ctx)
+        // §112⑥ 账户级日内熔断：当日止损≥3次，本日不再自动卖/买
+        val dailyStops = (acted["_stopCount"] ?: "0").toIntOrNull() ?: 0
+        if (dailyStops >= MAX_DAILY_STOPS) {
+            Log.w(TAG, "[DailyCircuit] 日内止损 $dailyStops 次≥$MAX_DAILY_STOPS，今日停止自动交易")
+            return@withContext 0
+        }
         val gw = TradingApi.get(ctx, TradeMode.VIRTUAL)
         if (gw is PaperTradingGateway) {
             runCatching {
@@ -815,6 +915,11 @@ object AutoTradeExecutor {
             if (f.status == "filled") {
                 fills.add(f)
                 names[PositionSync.full(pos.stockCode)] = pos.stockName
+                // §112⑥ 真止损（pnl<=stopLossPct）才计数，纪律退出/止盈减半不计
+                if (pnl <= p.stopLossPct) {
+                    val curCnt = (acted["_stopCount"] ?: "0").toIntOrNull() ?: 0
+                    acted["_stopCount"] = (curCnt + 1).toString()
+                }
                 acted[bare] = today
             } else {
                 Log.i(TAG, "自动减仓未成交 ${pos.stockCode}: ${f.status} ${f.error}")
@@ -840,6 +945,11 @@ object AutoTradeExecutor {
             val o = JSONObject(f.readText())
             val m = mutableMapOf<String, String>()
             o.keys().forEach { k -> m[k] = o.optString(k) }
+            // §112⑥ 跨日清零日内止损计数
+            if (m["_stopDate"] != LocalDate.now().toString()) {
+                m["_stopDate"] = LocalDate.now().toString()
+                m["_stopCount"] = "0"
+            }
             m
         }
     } catch (_: Exception) { mutableMapOf() }

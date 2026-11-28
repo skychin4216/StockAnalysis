@@ -117,7 +117,7 @@ def _ladder(period, day, stop, tp_lo, tp_hi, severe, last_day, stop_note=None):
 
 def build_plan(entry, period="SHORT", day=0, lots=1,
                mkt_open_chg=0.0, sector_open_chg=None, bad_news=False, atr=None,
-               prev_low=None, bear_rebound=False):
+               prev_low=None, bear_rebound=False, peak=None, trailing_pct=3.0):
     """核心：生成动态卖出计划。
 
     entry         买入价（计划入场价）
@@ -128,6 +128,8 @@ def build_plan(entry, period="SHORT", day=0, lots=1,
     sector_open_chg 板块开盘涨跌%（None=未知，按正常处理）
     bad_news      重大利空（大盘或板块级）标志
     bear_rebound  True=熊市超跌反弹票，强制「弹了就跑」档（峰值止盈 +0.5~1% + 紧止损 -3%，固定、不用波动率止损）
+    peak          §112③ 持仓期间最高价（有值时追加「回落止盈」档：从峰值回撤 trailing_pct% 即走）
+    trailing_pct  回落止盈回撤阈值（默认3%）
     返回 dict: {period, day, severe, lots, tiers:[{slot,kind,pct,price,qty_frac,note}]}
     """
     if bear_rebound:
@@ -187,9 +189,22 @@ def build_plan(entry, period="SHORT", day=0, lots=1,
                           "price": round(entry, 2), "qty_frac": rem,
                           "note": "余量收盘强制清仓"})
 
+    # §112③ 三轨止盈之「回落止盈」：peak 存在时，从峰值回撤 trailing_pct% 立即兑现，
+    # 防止浮盈全部回吐（v2.0 文档 B7：不达目标永不止盈是危险漏洞）。
+    trail_stop = None
+    if peak and float(peak) > float(entry):
+        trail_price = float(peak) * (1 - trailing_pct / 100.0)
+        trail_pct = round((trail_price / entry - 1) * 100, 2)
+        if trail_pct > 0:   # 回落止盈价仍高于成本才有意义
+            trail_stop = round(trail_price, 2)
+            tiers.append({"slot": "回落止盈", "kind": "trail_tp", "pct": trail_pct,
+                          "price": trail_stop, "qty_frac": 0.5,
+                          "note": "从峰值%.2f回撤%.1f%%即兑现50%%（防浮盈回吐）"
+                                  % (float(peak), trailing_pct)})
     return {"period": period, "day": int(day), "severe": severe,
             "lots": n, "entry": round(entry, 2), "tiers": tiers,
             "prev_low": prev_low, "break_stop": break_stop,
+            "trail_stop": trail_stop,
             "no_add_after_break": bool(break_note)}
 
 

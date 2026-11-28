@@ -236,6 +236,17 @@ def render(plans, gen_date="", only_enough=False, live_map=None):
         if not p.get("enough"):
             seg += "  ⚠振幅不足，慎做T"
         lines.append(seg)
+        # §112② 成本占比（2026-11-28）：双边成本0.2%，振幅<2%时成本占比>10% 不值得做T
+        try:
+            _ampv = float(amp) if amp is not None else 0.0
+            if _ampv > 0:
+                _cost_ratio = 0.2 / _ampv * 100
+                _net = _ampv - 0.2
+                lines.append("  💰 成本占比%.1f%%（双边0.2%%）净空间%.2f%%%s"
+                             % (_cost_ratio, _net,
+                                "  ⚠成本过高，放弃做T" if _ampv < 2.0 else ""))
+        except (TypeError, ValueError):
+            pass
         bt = p.get("buy_tiers") or []
         st = p.get("sell_tiers") or []
         if bt:
