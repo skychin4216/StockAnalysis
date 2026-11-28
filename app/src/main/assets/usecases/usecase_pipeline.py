@@ -2482,6 +2482,12 @@ def _seasonality_boost(ctx, node, inputs):
         ctx.stage(node.id, pool)
         return pool
     multiplier = float((node.config or {}).get("multiplier") or 1.0)
+    # 2026-11-28：按全池消融胜率增幅加权（用户口径：胜率增加越多加分越多）
+    try:
+        from _node_score_weights import node_weight
+        multiplier *= node_weight("season", 1.0)
+    except Exception:
+        pass
     cache = ctx.cache or {}
     out, hit_n = [], 0
     for cid, sc in pool:
@@ -3003,6 +3009,14 @@ def _kline_idiom_node(ctx, node, inputs):
     except (TypeError, ValueError):
         bull_boost, bear_pen, max_bull, max_bear = 0.6, 1.2, 6.0, 6.0
         min_bars, veto, veto_st = 30, True, 4
+    # 2026-11-28：全池消融 idiom 胜率 -1.71pp → 权重 0.697，自动降权（不硬删节点）
+    try:
+        from _node_score_weights import node_weight
+        _iw = node_weight("idiom", 1.0)
+        bull_boost *= _iw
+        bear_pen *= _iw
+    except Exception:
+        pass
 
     scored = _pool_from(ctx, "n_ancestral", "n_strict", "n_boost", "n_merge")
     cache = ctx.cache or {}
