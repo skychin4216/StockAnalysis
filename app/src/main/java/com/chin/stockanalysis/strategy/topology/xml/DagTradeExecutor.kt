@@ -261,8 +261,10 @@ object DagTradeExecutor {
                     fun takeRows(o: Any?) {
                         // rows / watch / holdings 三种键都认（stop_loss_vote 输出用 holdings）
                         val arr = (o as? org.json.JSONObject)?.let {
+                            // 2026-11-28 P1修：WBO 链 wbo_output 输出 orders（secid/score），
+                            // 与 PC ctx.orders 对齐，避免 APK 短线圈 0 入选。
                             it.optJSONArray("rows") ?: it.optJSONArray("watch")
-                                ?: it.optJSONArray("holdings")
+                                ?: it.optJSONArray("holdings") ?: it.optJSONArray("orders")
                         } ?: return
                         for (i in 0 until arr.length()) {
                             val it2 = arr.optJSONObject(i) ?: continue

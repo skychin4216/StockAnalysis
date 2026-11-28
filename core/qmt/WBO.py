@@ -311,7 +311,10 @@ def _export_market_data(ContextInfo):
                     except Exception:
                         _qdoc = {"ts": now, "start": _hstart, "bars": {}}
                     _bars = _qdoc.setdefault("bars", {})
-                    _todo = [c for c in _hcodes if len(_bars.get(c) or []) < 20][:50]
+                    # P1修：连续无进展的票标 skipped，避免永久 running 死锁
+                    _skipped = set(_qdoc.get("skipped") or [])
+                    _todo = [c for c in _hcodes if c not in _skipped
+                             and len(_bars.get(c) or []) < 20][:50]
                     _got = 0
                     for _hc in _todo:
                         try:
@@ -349,8 +352,19 @@ def _export_market_data(ContextInfo):
                               (_got, _done, len(_hcodes), (list(_bars)[:1] if _bars else 'none')))
                         ContextInfo._hist_logged = True
                     _log("QMT_HIST", got=_got, done=_done, total=len(_hcodes))
-                    _hd["status"] = "done" if _done >= len(_hcodes) else "running"
+                    if _got == 0:
+                        _qdoc["stall"] = int(_qdoc.get("stall") or 0) + 1
+                        if _qdoc["stall"] >= 3 and _todo:
+                            for _c in _todo:
+                                _skipped.add(_c)
+                            _qdoc["skipped"] = sorted(_skipped)
+                            _qdoc["stall"] = 0
+                    else:
+                        _qdoc["stall"] = 0
+                    _effective = len(_hcodes) - len(_skipped)
+                    _hd["status"] = "done" if (_done + len(_skipped)) >= len(_hcodes) else "running"
                     _hd["done"] = _done   # BUG9修：独立 done 字段，n 保持总数语义
+                    _hd["skipped"] = len(_skipped)
                     json.dump(_hd, open(_hp + ".tmp", "w", encoding="utf-8"), ensure_ascii=False)
                     os.replace(_hp + ".tmp", _hp)
             except Exception as e:
