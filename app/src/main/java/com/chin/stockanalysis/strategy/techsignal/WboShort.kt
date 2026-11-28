@@ -14,6 +14,47 @@ import kotlinx.coroutines.withContext
  */
 object WboShort {
 
+    /** 中军：MA5>MA10>MA20（镜像 _wbo_short._mid_ma_bull）。 */
+    private fun midMaBull(closes: List<Double>, i: Int): Boolean {
+        if (i < 20) return false
+        val ma5 = closes.subList(i - 4, i + 1).average()
+        val ma10 = closes.subList(i - 9, i + 1).average()
+        val ma20 = closes.subList(i - 19, i + 1).average()
+        return ma5 > ma10 && ma10 > ma20
+    }
+
+    /** OBV 近5日不拐头向下（镜像 _wbo_short._obv_not_down）。 */
+    private fun obvNotDown(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>, i: Int, n: Int = 5): Boolean {
+        if (i < n) return false
+        var obv = 0.0
+        val seq = mutableListOf<Double>()
+        for (k in i - n + 1..i) {
+            if (k <= 0) break
+            val pc = bars[k - 1].close.toDouble()
+            val cc = bars[k].close.toDouble()
+            val v = bars[k].volume.toDouble()
+            if (cc > pc) obv += v else if (cc < pc) obv -= v
+            seq.add(obv)
+        }
+        return seq.size >= n && seq.last() >= seq.first()
+    }
+
+    /** 振幅>=3%（镜像 _wbo_short._amp_ge3）。 */
+    private fun ampGe3(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>, i: Int, thr: Double = 3.0): Boolean {
+        if (i < 20) return false
+        val amps = mutableListOf<Double>()
+        for (k in i - 19..i) {
+            if (k <= 0) continue
+            val pc = bars[k - 1].close.toDouble()
+            if (pc > 0) amps.add((bars[k].high.toDouble() - bars[k].low.toDouble()) / pc * 100)
+        }
+        if (amps.isEmpty()) return false
+        val sorted = amps.sorted()
+        val med = if (sorted.size % 2 == 1) sorted[sorted.size / 2]
+                  else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
+        return med >= thr
+    }
+
     data class Pick(
         val code: String,
         val name: String,
@@ -52,6 +93,9 @@ object WboShort {
                 }
             }
             if (hit == null) continue
+            // 2026-11-28 镜像PC：中军MA多头+OBV不拐头+振幅>=3%（§114 回测最优）
+            val closes = bars.map { it.close.toDouble() }
+            if (!(midMaBull(closes, hit) && obvNotDown(bars, hit) && ampGe3(bars, hit))) continue
             val scheme = when { flag.contains("C") -> "C"; flag.contains("B") -> "B"; else -> "A" }
             out.add(Pick(
                 code = code, name = code,

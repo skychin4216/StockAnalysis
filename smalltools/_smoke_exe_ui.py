@@ -1,0 +1,76 @@
+# -*- coding: utf-8 -*-
+"""exe UI 冒烟测试（2026-11-28）：离屏启动 MainWindow，遍历所有 Tab 检查加载。
+
+用源码态 app.py（与 exe 同一份代码），不依赖打包环境。
+检查：
+  - MainWindow 构造无异常
+  - 所有 Tab 可实例化、非空
+  - QMT监控 Tab 的 refresh / WBO 编辑器可用
+"""
+import os, sys, time, traceback
+os.environ['QT_QPA_PLATFORM'] = 'offscreen'
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'AutoQuant'))
+
+from PyQt5.QtWidgets import QApplication
+from PyQt5.QtCore import QEventLoop, QTimer
+
+app = QApplication([])
+results = []
+
+try:
+    from autoquant.gui.app import MainWindow
+    t0 = time.time()
+    w = MainWindow()
+    results.append(('MainWindow 构造', True, '%.1fs' % (time.time()-t0)))
+    # 主标签树在 _build_ui_phase2 里延迟构建（main() 用 QTimer 调），冒烟测试手动触发
+    try:
+        t1 = time.time()
+        w._build_ui_phase2()
+        results.append(('_build_ui_phase2', True, '%.1fs' % (time.time()-t1)))
+    except Exception as e:
+        results.append(('_build_ui_phase2', False, str(e)[:200]))
+except Exception as e:
+    results.append(('MainWindow 构造', False, str(e)[:200]))
+    w = None
+
+if w:
+    # 找 QTabWidget（可能有多个：left/right panel）
+    from PyQt5.QtWidgets import QTabWidget
+    tabs = w.findChildren(QTabWidget)
+    total = 0
+    for ti, tw in enumerate(tabs):
+        for i in range(tw.count()):
+            name = tw.tabText(i)
+            widget = tw.widget(i)
+            total += 1
+            ok = widget is not None
+            results.append(('Tab#%d %s' % (ti, name), ok, type(widget).__name__ if widget else 'None'))
+
+    # QMT监控专项
+    qmt = getattr(w, 'qmt_monitor_tab', None)
+    if qmt:
+        try:
+            qmt.wbo_open()
+            results.append(('QMT监控 WBO加载', len(qmt.wbo_edit.toPlainText()) > 1000,
+                            '%d字符' % len(qmt.wbo_edit.toPlainText())))
+        except Exception as e:
+            results.append(('QMT监控 WBO加载', False, str(e)[:150]))
+        try:
+            loop = QEventLoop()
+            QTimer.singleShot(3000, loop.quit)
+            qmt.refresh()
+            loop.exec_()
+            results.append(('QMT监控 refresh', len(qmt.info.toPlainText()) > 50,
+                            '%d字符' % len(qmt.info.toPlainText())))
+        except Exception as e:
+            results.append(('QMT监控 refresh', False, str(e)[:150]))
+    else:
+        results.append(('QMT监控 Tab存在', False, '未找到 qmt_monitor_tab 属性'))
+
+print('=== exe UI 冒烟测试 ===')
+print('Tab 总数', total)
+n_ok = sum(1 for _, ok, _ in results if ok)
+for name, ok, detail in results:
+    print(' ', '✅' if ok else '❌', name, '|', detail)
+print('通过 %d/%d' % (n_ok, len(results)))

@@ -13,7 +13,7 @@
 卖点：波峰形态 + BB/OBV 峰拐下 → 清仓
 """
 from __future__ import print_function
-import os, sys, json
+import os, sys, json, statistics
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -21,6 +21,46 @@ ROOT = os.path.dirname(HERE)
 from _wave_main_battle import is_buy as _mb_buy, is_sell as _mb_sell, mark as _mb_mark
 from _wave_system_bt import build_turn_maps
 from _resonance_pool import pool_codes
+
+
+def _mid_ma_bull(snaps, i):
+    """中军：MA5>MA10>MA20（趋势多头）。"""
+    if i < 20:
+        return False
+    c = [float(s['close']) for s in snaps[:i+1]]
+    return sum(c[-5:])/5 > sum(c[-10:])/10 > sum(c[-20:])/20
+
+
+def _obv_not_down(snaps, i, n=5):
+    """OBV 近 n 日不拐头向下（用户硬口径）。"""
+    if i < n:
+        return False
+    obv, seq = 0.0, []
+    for k in range(i-n+1, i+1):
+        if k <= 0:
+            break
+        pc, cc = float(snaps[k-1]['close']), float(snaps[k]['close'])
+        v = float(snaps[k].get('volume') or 0)
+        if cc > pc:
+            obv += v
+        elif cc < pc:
+            obv -= v
+        seq.append(obv)
+    return len(seq) >= n and seq[-1] >= seq[0]
+
+
+def _amp_ge3(snaps, i, thr=3.0):
+    """振幅>=3%（消融回测最优单因子）。"""
+    if i < 20:
+        return False
+    amps = []
+    for k in range(i-19, i+1):
+        if k <= 0:
+            continue
+        pc = float(snaps[k-1]['close'])
+        if pc > 0:
+            amps.append((float(snaps[k]['high']) - float(snaps[k]['low'])) / pc * 100)
+    return statistics.median(amps) >= thr if amps else False
 
 
 def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
@@ -68,6 +108,11 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                 break
         if hit is None:
             continue
+        # 2026-11-28 用户确认接入：中军(MA多头)+OBV不拐头+振幅>=3%（§114 回测最优）
+        # WBO_MID_FILTER=0 可关闭作对照
+        if str(os.environ.get('WBO_MID_FILTER', '1')).strip().lower() not in ('0', 'off', 'false', 'no'):
+            if not (_mid_ma_bull(snaps, hit) and _obv_not_down(snaps, hit) and _amp_ge3(snaps, hit)):
+                continue
         last = snaps[-1]
         _bonus = resonance_bonus.get(code, 0)
         c.append({
