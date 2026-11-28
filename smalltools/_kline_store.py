@@ -106,8 +106,12 @@ def store_path() -> str:
         qmt = os.path.normpath(os.path.join(here, "..", "data", "_qmt_bridge", "qmt_kline_store.json"))
         if os.path.isfile(qmt):
             return qmt
+        # 2026-11-29：周末/盘后 QMT 登不了时，显式开关允许退到 backup（本地回测用），
+        # 不静默、不网络 fallback。生产守护不设此开关 → 仍 fail-closed（only-QMT 铁律不变）。
+        if os.environ.get("QMT_WEEKEND_BACKUP", "0").strip().lower() in ("1", "true", "yes", "on"):
+            return os.path.normpath(os.path.join(here, "..", "data", "kline_store.json"))
         # QMT 源尚未就绪时 fail-closed：不静默回退 kline_store（用户「only QMT」口径）
-        raise FileNotFoundError("DATA_SOURCE=QMT 但 qmt_kline_store.json 不存在，请先运行 _qmt_history_sync.py --request 并重编译 QMT 策略")
+        raise FileNotFoundError("DATA_SOURCE=QMT 但 qmt_kline_store.json 不存在，请先运行 _qmt_history_sync.py --request 并重编译 QMT 策略；周末回测可设 QMT_WEEKEND_BACKUP=1 用离线backup")
     return os.path.normpath(os.path.join(here, "..", "data", "kline_store.json"))
 
 

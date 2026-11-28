@@ -51,8 +51,9 @@ def _fmt_time(ts):
 def collect():
     out = {}
 
-    # 1. DATA_SOURCE 档位
+    # 1. DATA_SOURCE 档位（2026-11-29：周末backup显式标注，避免误判为QMT在线）
     out['data_source'] = os.environ.get('DATA_SOURCE', 'AUTO').upper()
+    out['weekend_backup'] = os.environ.get('QMT_WEEKEND_BACKUP', '0').strip().lower() in ('1','true','yes','on')
 
     # 2. 桥接文件新鲜度
     files = {}
