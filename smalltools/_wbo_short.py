@@ -23,32 +23,6 @@ from _wave_system_bt import build_turn_maps
 from _resonance_pool import pool_codes
 
 
-def _mid_ma_bull(snaps, i):
-    """中军：MA5>MA10>MA20（趋势多头）。"""
-    if i < 20:
-        return False
-    c = [float(s['close']) for s in snaps[:i+1]]
-    return sum(c[-5:])/5 > sum(c[-10:])/10 > sum(c[-20:])/20
-
-
-def _obv_not_down(snaps, i, n=5):
-    """OBV 近 n 日不拐头向下（用户硬口径）。"""
-    if i < n:
-        return False
-    obv, seq = 0.0, []
-    for k in range(i-n+1, i+1):
-        if k <= 0:
-            break
-        pc, cc = float(snaps[k-1]['close']), float(snaps[k]['close'])
-        v = float(snaps[k].get('volume') or 0)
-        if cc > pc:
-            obv += v
-        elif cc < pc:
-            obv -= v
-        seq.append(obv)
-    return len(seq) >= n and seq[-1] >= seq[0]
-
-
 def _amp_ge3(snaps, i, thr=3.0):
     """振幅>=3%（消融回测最优单因子）。"""
     if i < 20:

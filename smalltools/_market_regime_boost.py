@@ -46,6 +46,7 @@ def vol_ratio(snaps, i):
 def chg20(snaps,i):
     if i<20: return 0.0
     c=[float(x['close']) for x in snaps[:i+1]]
+    if c[i-20]<=0: return 0.0  # 防脏数据 close='0' 除零
     return (c[i]/c[i-20]-1)*100
 
 

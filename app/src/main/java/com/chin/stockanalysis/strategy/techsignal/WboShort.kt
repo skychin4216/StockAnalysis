@@ -16,31 +16,6 @@ import kotlinx.coroutines.withContext
  */
 object WboShort {
 
-    /** 中军：MA5>MA10>MA20（镜像 _wbo_short._mid_ma_bull）。 */
-    private fun midMaBull(closes: List<Double>, i: Int): Boolean {
-        if (i < 20) return false
-        val ma5 = closes.subList(i - 4, i + 1).average()
-        val ma10 = closes.subList(i - 9, i + 1).average()
-        val ma20 = closes.subList(i - 19, i + 1).average()
-        return ma5 > ma10 && ma10 > ma20
-    }
-
-    /** OBV 近5日不拐头向下（镜像 _wbo_short._obv_not_down）。 */
-    private fun obvNotDown(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>, i: Int, n: Int = 5): Boolean {
-        if (i < n) return false
-        var obv = 0.0
-        val seq = mutableListOf<Double>()
-        for (k in i - n + 1..i) {
-            if (k <= 0) break
-            val pc = bars[k - 1].close.toDouble()
-            val cc = bars[k].close.toDouble()
-            val v = bars[k].volume.toDouble()
-            if (cc > pc) obv += v else if (cc < pc) obv -= v
-            seq.add(obv)
-        }
-        return seq.size >= n && seq.last() >= seq.first()
-    }
-
     /** 振幅>=3%（镜像 _wbo_short._amp_ge3）。 */
     private fun ampGe3(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>, i: Int, thr: Double = 3.0): Boolean {
         if (i < 20) return false
@@ -59,24 +34,35 @@ object WboShort {
 
     /** KDJ J 值(9,3,3)，镜像 _market_regime_boost.kdj_j。 */
     private fun kdjJ(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>, i: Int): Double {
+        if (i < 8) return 50.0
         var k = 50.0; var d = 50.0
-        for (t in maxOf(8, i - 8)..i) {
-            val hh = bars.subList(maxOf(0, t - 8), t + 1).maxOfOrNull { it.high.toDouble() } ?: continue
-            val ll = bars.subList(maxOf(0, t - 8), t + 1).minOfOrNull { it.low.toDouble() } ?: continue
+        // 与 PC _market_regime_boost.kdj_j 同口径：从第8根一路递归平滑到 i（原来只算最近9根，J值偏差大）
+        for (t in 8..i) {
+            val hh = bars.subList(t - 8, t + 1).maxOfOrNull { it.high.toDouble() } ?: continue
+            val ll = bars.subList(t - 8, t + 1).minOfOrNull { it.low.toDouble() } ?: continue
             val rsv = if (hh > ll) (bars[t].close.toDouble() - ll) / (hh - ll) * 100 else 50.0
             k = (2 * k + rsv) / 3; d = (2 * d + k) / 3
         }
         return 3 * k - 2 * d
     }
 
-    /** 市场分档补充：熊市(上证跌透)KDJ超卖/已涨缩量；震荡已涨缩量；牛市不加。 */
+    /** 市场分档补充（镜像 PC _market_regime_boost.regime_boost + _market_env.state3）。 */
     private fun regimeBonus(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>,
                             i: Int, marketBars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>): Pair<Int, String> {
-        if (marketBars.size < 25) return 0 to ""
+        if (marketBars.size < 60) return 0 to ""
         val mc = marketBars.map { it.close.toDouble() }
+        val c = mc.last()
+        val m20 = mc.takeLast(20).average()
+        val m60 = mc.takeLast(60).average()
+        val ret5 = (c / mc[mc.size - 6] - 1) * 100
+        val ret20 = (c / mc[mc.size - 21] - 1) * 100
+        val lo60 = mc.takeLast(60).minOrNull() ?: c
+        val hi60 = mc.takeLast(60).maxOrNull() ?: c
+        val pos60 = if (hi60 > lo60) (c - lo60) / (hi60 - lo60) * 100 else 50.0
+        // 与 PC _market_env.state3 同档（原来用±10%简单阈值，与 PC 不一致）
         val lab = when {
-            mc.last() / mc[mc.size - 21] - 1 <= -0.10 -> "跌透"
-            mc.last() / mc[mc.size - 21] - 1 >= 0.10 -> "强势"
+            ret5 <= -4.0 || (c < m60 && pos60 <= 20.0 && ret20 <= -5.0) -> "跌透"
+            c > m20 && m20 > m60 && ret20 >= 3.0 -> "强势"
             else -> "中线"
         }
         val chg20 = if (i >= 20) bars[i].close.toDouble() / bars[i - 20].close.toDouble() - 1 else 0.0
@@ -90,10 +76,57 @@ object WboShort {
             val j = kdjJ(bars, i)
             if (j < 20) { bonus += 5; notes.append(" 熊市KDJ超卖(${j.toInt()})") }
             if (up && vr < 0.8) { bonus += 6; notes.append(" 已涨缩量惜售") }
-        } else if (lab == "中线" && up && vr < 0.8) {
-            bonus += 2; notes.append(" 已涨缩量")
+        } else if (lab == "中线") {
+            if (up && vr < 0.8) { bonus += 2; notes.append(" 已涨缩量") }
+            if (up && peak6(bars, i)) { bonus += 3; notes.append(" 六维波峰提示(减仓信号)") }
         }
         return bonus to notes.toString()
+    }
+
+    /** 六维波峰卖点（镜像 PC _market_regime_boost.peak6：build_turn_maps sell 近2日）。 */
+    private fun peak6(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>, i: Int): Boolean {
+        if (i < 30) return false
+        return try {
+            val (_, sell) = WboCore.turnMaps(bars.subList(0, i + 1))
+            (maxOf(0, i - 2)..i).any { sell.contains(it) }
+        } catch (_: Exception) { false }
+    }
+
+    /**
+     * 买共振状态（镜像 PC _resonance_gate.state_of_snaps / ResonanceGateNode.stateOf）：
+     * 7 信号点 ±TOL(2) 日扩散不压缩，末2日档>=3 且近 fresh(10) 日内存在无卖抵消的买共振。
+     * @return Triple(active, buyStrength, freshness)
+     */
+    private fun resStrongBuy(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>,
+                             i: Int): Triple<Boolean, Int, Int> {
+        val snaps = bars.subList(0, i + 1)
+        if (snaps.size < 40) return Triple(false, 0, 0)
+        val tb = ResonanceAlgo.toBars(snaps)
+        val n = tb.size
+        val outcome = TechSignalEngine.evaluate(tb, TechSignalEngine.Sig.values().toSet())
+            ?: return Triple(false, 0, 0)
+        val hi = n - 1
+        val bm = HashMap<Int, MutableSet<TechSignalEngine.Sig>>()
+        val sm = HashMap<Int, MutableSet<TechSignalEngine.Sig>>()
+        outcome.plots.forEach { (sig, pl) ->
+            pl.buys.forEach { idx ->
+                if (idx in 0..hi) for (d in maxOf(0, idx - 2)..minOf(hi, idx + 2))
+                    bm.getOrPut(d) { HashSet() }.add(sig)
+            }
+            pl.sells.forEach { idx ->
+                if (idx in 0..hi) for (d in maxOf(0, idx - 2)..minOf(hi, idx + 2))
+                    sm.getOrPut(d) { HashSet() }.add(sig)
+            }
+        }
+        val strength = (maxOf(0, hi - 2)..hi).map { bm[it]?.size ?: 0 }.maxOrNull() ?: 0
+        if (strength < 3) return Triple(false, strength, 0)
+        for (t0 in hi downTo maxOf(0, hi - 10)) {
+            if ((bm[t0]?.size ?: 0) < 3) continue
+            var sold = false
+            for (t in (t0 + 1)..hi) if ((sm[t]?.size ?: 0) >= 3) { sold = true; break }
+            if (!sold) return Triple(true, strength, hi - t0)
+        }
+        return Triple(false, strength, 0)
     }
 
     data class Pick(
@@ -148,11 +181,12 @@ object WboShort {
             val posNote = if (pos <= -0.30) " +深跌优先(${(pos*100).toInt()}%)"
                           else if (pos <= -0.15) " ⚠半吊子下跌(${(pos*100).toInt()}%)" else ""
             // 2026-11-29 §126：详情页信号共振≥3 加分（四档正向 +0.22pp/+1.7pp，不删票只提排序）
+            // 与 PC _wbo_short 用的 _resonance_gate.state_of_snaps 同口径（±TOL2 扩散+fresh10+activeBuy）
             var resBonus = 0
             var resNote = ""
             try {
-                val r = ResonanceAlgo.resonance(TechChartKit.barsOf(bars.subList(0, hit + 1)), 3, 3)
-                if (r.strongBuy) { resBonus = 8; resNote = " +共振${r.buyCount}" }
+                val (active, strength, fresh) = resStrongBuy(bars, hit)
+                if (active) { resBonus = 8; resNote = " +共振$strength(距今${fresh}日)" }
             } catch (_: Exception) { }
             val (rgBonus, rgNote) = regimeBonus(bars, hit, marketBars)
             out.add(Pick(
