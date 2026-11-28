@@ -784,6 +784,10 @@ object AutoTradeExecutor {
         }
         if (fillsAll.isNotEmpty()) {
             PositionSync.applyFills(ctx, fillsAll, names)
+            // 2026-11-28 P0修：autoBuyNew 的买入也要进 T+1 台账（否则当日买入当日可被卖出）
+            fillsAll.filter { it.status == "filled" && it.side == "buy" }.forEach {
+                addTodayBuy(ctx, it.code, it.qty)
+            }
             saveNewBuysToday(ctx, bought)
             runCatching {
                 val txt = fillsAll.joinToString("\n") {
@@ -885,6 +889,11 @@ object AutoTradeExecutor {
         val names = HashMap<String, String>()
         val today = LocalDate.now().toString()
         for (pos in held) {
+            // 2026-11-28 P2修：单轮内也要检查日内熔断，避免一轮连开多笔突破上限
+            if ((acted["_stopCount"] ?: "0").toIntOrNull() ?: 0 >= MAX_DAILY_STOPS) {
+                Log.w(TAG, "[DailyCircuit] 单轮内已达 $MAX_DAILY_STOPS 次止损，停止本轮")
+                break
+            }
             val bare = PositionSync.bare(pos.stockCode)
             if (bare in locked) continue                // 🔒 锁定仓：程序不碰
             if (acted[bare] == today) continue          // 今日已动作过
@@ -972,12 +981,17 @@ object AutoTradeExecutor {
 
     private fun saveNewBuysToday(ctx: Context, n: Int) {
         try {
+            val f = stateFile(ctx)
+            val old = if (f.exists()) runCatching { JSONObject(f.readText()) }.getOrNull() else null
+            val sameDay = old?.optString("date") == LocalDate.now().toString()
+            // 2026-11-28 P0修：必须保留 todayBuys，否则 autoBuyNew 成交会抹掉 T+1 台账
             val o = JSONObject().apply {
                 put("date", LocalDate.now().toString())
-                put("orders", ordersToday(ctx))
+                put("orders", if (sameDay) old!!.optInt("orders", 0) else 0)
                 put("newBuys", n)
+                put("todayBuys", if (sameDay) old!!.optJSONObject("todayBuys") else null)
             }
-            atomicWrite(stateFile(ctx), o.toString())
+            atomicWrite(f, o.toString())
         } catch (_: Exception) { }
     }
 

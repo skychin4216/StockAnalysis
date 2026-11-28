@@ -197,6 +197,9 @@ def build_plan(entry, period="SHORT", day=0, lots=1,
         trail_pct = round((trail_price / entry - 1) * 100, 2)
         if trail_pct > 0:   # 回落止盈价仍高于成本才有意义
             trail_stop = round(trail_price, 2)
+            # P1修：原档位 qty_frac 之和=1.0，追加前先缩放到 0.5，保持总量守恒（selfcheck 不变量）
+            for t in tiers:
+                t["qty_frac"] = round(float(t.get("qty_frac") or 0) * 0.5, 4)
             tiers.append({"slot": "回落止盈", "kind": "trail_tp", "pct": trail_pct,
                           "price": trail_stop, "qty_frac": 0.5,
                           "note": "从峰值%.2f回撤%.1f%%即兑现50%%（防浮盈回吐）"

@@ -197,8 +197,18 @@ def load_store() -> dict:
 
 
 def save_store(data: dict) -> None:
-    """原子落盘统一存储（tmp + replace，供写端使用）。"""
+    """原子落盘统一存储（tmp + replace，供写端使用）。
+
+    2026-11-28 P0修：DATA_SOURCE=QMT 时 store_path() 指向 qmt_kline_store.json
+    （QMT 策略独占写的 {"bars":...} schema）。load_store() 会把 bars 适配成
+    {secid:{"snaps"}}，若本函数原样写回会抹掉 bars/ts，导致 QMT 全历史导出清零。
+    故 QMT 档禁止任何 PC 侧写回，必须写到离线 kline_store.json。
+    """
     import tempfile
+    if os.environ.get("DATA_SOURCE", "AUTO").upper() == "QMT":
+        raise RuntimeError(
+            "DATA_SOURCE=QMT: 禁止 save_store() 写回 qmt_kline_store.json（QMT 独占写）。"
+            "维护脚本请用 DATA_SOURCE=OFFLINE 写 kline_store.json")
     path = store_path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path),

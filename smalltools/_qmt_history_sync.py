@@ -61,7 +61,9 @@ def status():
         lens[len(lens)//2]))
     if os.path.exists(REQ):
         r = json.load(open(REQ, encoding='utf-8'))
-        print('请求状态', r.get('status'), 'done', r.get('n'), '/ total', len(r.get('codes') or []))
+        # P1修：WBO 现在写独立 done 字段，n 保持总数语义；n 仅作旧文件兼容
+        _done = r.get('done', r.get('n', 0))
+        print('请求状态', r.get('status'), 'done', _done, '/ total', len(r.get('codes') or []))
 
 
 def promote():

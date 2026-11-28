@@ -21,9 +21,22 @@ from PyQt5.QtWidgets import (QCheckBox, QFileDialog, QFrame, QGroupBox, QHBoxLay
                              QLabel, QMessageBox, QPlainTextEdit, QPushButton,
                              QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
-_SMALL = os.path.normpath(os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'smalltools'))
-_REPO = os.path.normpath(os.path.join(_SMALL, '..'))
+def _find_repo():
+    """定位真实仓库根（frozen exe 时 __file__ 指向打包目录，必须多候选）。"""
+    cands = [os.environ.get('STOCKANALYSIS_ROOT', '')]
+    here = os.path.dirname(os.path.abspath(__file__))
+    cands += [os.path.normpath(os.path.join(here, '..', '..', '..')),
+              os.path.dirname(os.path.abspath(sys.executable)),
+              r'E:\Android\StockAnalysis', r'D:\StockAnalysis']
+    for root in cands:
+        if root and os.path.isfile(os.path.join(root, 'core', 'qmt', 'WBO.py')):
+            return root
+    # 找不到时退回源码推导路径（至少不崩）
+    return os.path.normpath(os.path.join(here, '..', '..', '..'))
+
+
+_REPO = _find_repo()
+_SMALL = os.path.join(_REPO, 'smalltools')
 WBO_PATH = os.path.join(_REPO, 'core', 'qmt', 'WBO.py')
 
 

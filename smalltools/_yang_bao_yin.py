@@ -4,6 +4,10 @@
 新模块 = smalltools/_engulf_bull.py（engulf_detect / scan_today / backtest）。
 本文件仅转发，旧 import 不会断；新代码请直接用 _engulf_bull。
 """
+import os as _os, sys as _sys
+_HERE = _os.path.dirname(_os.path.abspath(__file__))
+if _HERE not in _sys.path:
+    _sys.path.insert(0, _HERE)
 from _engulf_bull import engulf_detect, scan_today, backtest
 
 

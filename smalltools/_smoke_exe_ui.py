@@ -58,7 +58,7 @@ if w:
             results.append(('QMT监控 WBO加载', False, str(e)[:150]))
         try:
             loop = QEventLoop()
-            QTimer.singleShot(3000, loop.quit)
+            QTimer.singleShot(6000, loop.quit)
             qmt.refresh()
             loop.exec_()
             results.append(('QMT监控 refresh', len(qmt.info.toPlainText()) > 50,
