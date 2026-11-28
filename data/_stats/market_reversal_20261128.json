@@ -1,0 +1,384 @@
+{
+  "ts": "2026-11-28 23:58:19",
+  "asof": "2026-11-27",
+  "signals": [
+    {
+      "date": "2026-11-27",
+      "fresh": true,
+      "close": 3606.49,
+      "chg_pct": 3.73,
+      "volume": 634626966.0,
+      "vol_ratio20": 1.314,
+      "vol_ratio_prev": 1.398,
+      "close_position_pct": 97.0,
+      "ma5": 3529.432,
+      "ma20": 3605.0135,
+      "pre_day_r5_pct": -2.82,
+      "pre_day_vs_ma20_pct": -3.54,
+      "down_context": true,
+      "vol_confirm": true,
+      "no_new_low_3d": false,
+      "signals": [
+        "放量长阳",
+        "站回MA5"
+      ],
+      "reversal_confirmed": true,
+      "strength": 77,
+      "level": "反转确认",
+      "code": "sh000001",
+      "name": "上证指数",
+      "kind": "指数"
+    },
+    {
+      "date": "2026-11-27",
+      "fresh": true,
+      "close": 10814.02,
+      "chg_pct": 7.24,
+      "volume": 761605757.0,
+      "vol_ratio20": 1.327,
+      "vol_ratio_prev": 1.398,
+      "close_position_pct": 100.0,
+      "ma5": 10372.478,
+      "ma20": 10825.223,
+      "pre_day_r5_pct": -4.72,
+      "pre_day_vs_ma20_pct": -6.86,
+      "down_context": true,
+      "vol_confirm": true,
+      "no_new_low_3d": false,
+      "signals": [
+        "放量长阳",
+        "站回MA5"
+      ],
+      "reversal_confirmed": true,
+      "strength": 84,
+      "level": "强反转确认",
+      "code": "sz399001",
+      "name": "深证成指",
+      "kind": "指数"
+    },
+    {
+      "date": "2026-11-27",
+      "fresh": true,
+      "close": 1346.25,
+      "chg_pct": 15.07,
+      "volume": 14328750.0,
+      "vol_ratio20": 1.401,
+      "vol_ratio_prev": 1.63,
+      "close_position_pct": 99.2,
+      "ma5": 1236.072,
+      "ma20": 1246.526,
+      "pre_day_r5_pct": -7.93,
+      "pre_day_vs_ma20_pct": -5.44,
+      "down_context": true,
+      "vol_confirm": true,
+      "no_new_low_3d": false,
+      "signals": [
+        "放量长阳",
+        "站回MA5"
+      ],
+      "reversal_confirmed": true,
+      "strength": 100,
+      "level": "强反转确认",
+      "code": "sh000688",
+      "name": "科创50",
+      "kind": "指数"
+    },
+    {
+      "date": "2026-11-27",
+      "fresh": true,
+      "close": 2443.96,
+      "chg_pct": 11.61,
+      "volume": 237230124.0,
+      "vol_ratio20": 1.315,
+      "vol_ratio_prev": 1.51,
+      "close_position_pct": 99.7,
+      "ma5": 2275.31,
+      "ma20": 2384.6755,
+      "pre_day_r5_pct": -4.51,
+      "pre_day_vs_ma20_pct": -8.11,
+      "down_context": true,
+      "vol_confirm": true,
+      "no_new_low_3d": false,
+      "signals": [
+        "放量长阳",
+        "站回MA5"
+      ],
+      "reversal_confirmed": true,
+      "strength": 93,
+      "level": "强反转确认",
+      "code": "sz399006",
+      "name": "创业板指",
+      "kind": "指数"
+    },
+    {
+      "date": "2026-11-27",
+      "fresh": true,
+      "close": 4063.06,
+      "chg_pct": 4.17,
+      "volume": 256763815.0,
+      "vol_ratio20": 1.337,
+      "vol_ratio_prev": 1.605,
+      "close_position_pct": 97.8,
+      "ma5": 3956.792,
+      "ma20": 4010.4685,
+      "pre_day_r5_pct": -2.12,
+      "pre_day_vs_ma20_pct": -2.65,
+      "down_context": true,
+      "vol_confirm": true,
+      "no_new_low_3d": false,
+      "signals": [
+        "放量长阳",
+        "站回MA5"
+      ],
+      "reversal_confirmed": true,
+      "strength": 78,
+      "level": "反转确认",
+      "code": "sh000300",
+      "name": "沪深300",
+      "kind": "指数"
+    },
+    {
+      "date": "2026-11-27",
+      "fresh": true,
+      "close": 6.404,
+      "chg_pct": 8.76,
+      "volume": 15855976.0,
+      "vol_ratio20": 1.783,
+      "vol_ratio_prev": 3.849,
+      "close_position_pct": 95.4,
+      "ma5": 6.1,
+      "ma20": 6.3931,
+      "pre_day_r5_pct": -6.33,
+      "pre_day_vs_ma20_pct": -7.83,
+      "down_context": true,
+      "vol_confirm": true,
+      "no_new_low_3d": false,
+      "signals": [
+        "放量长阳",
+        "站回MA5"
+      ],
+      "reversal_confirmed": true,
+      "strength": 88,
+      "level": "强反转确认",
+      "code": "sh510500",
+      "name": "中证500ETF南方",
+      "kind": "宽基ETF"
+    },
+    {
+      "date": "2026-11-18",
+      "fresh": false,
+      "close": 2.883,
+      "chg_pct": -0.03,
+      "volume": 7315524.0,
+      "vol_ratio20": 0.716,
+      "vol_ratio_prev": 1.021,
+      "close_position_pct": 69.2,
+      "ma5": 2.885,
+      "ma20": 2.883,
+      "pre_day_r5_pct": -0.24,
+      "pre_day_vs_ma20_pct": 0.08,
+      "down_context": false,
+      "vol_confirm": false,
+      "no_new_low_3d": false,
+      "signals": [],
+      "reversal_confirmed": false,
+      "strength": 0,
+      "level": "无信号",
+      "code": "sh510050",
+      "name": "上证50ETF华夏",
+      "kind": "宽基ETF",
+      "note": "数据只到 2026-11-18，未更新到 2026-11-27"
+    },
+    {
+      "date": "2026-11-19",
+      "fresh": false,
+      "close": 2.308,
+      "chg_pct": -0.86,
+      "volume": 45564734.0,
+      "vol_ratio20": 0.865,
+      "vol_ratio_prev": 0.763,
+      "close_position_pct": 47.7,
+      "ma5": 2.3444,
+      "ma20": 2.4927,
+      "pre_day_r5_pct": -10.12,
+      "pre_day_vs_ma20_pct": -7.13,
+      "down_context": true,
+      "vol_confirm": false,
+      "no_new_low_3d": false,
+      "signals": [],
+      "reversal_confirmed": false,
+      "strength": 20,
+      "level": "无信号",
+      "code": "sz159915",
+      "name": "创业板ETF易方达",
+      "kind": "宽基ETF",
+      "note": "数据只到 2026-11-19，未更新到 2026-11-27"
+    }
+  ],
+  "node": "B反起点（A杀后全市场放量长阳确认）",
+  "position_pct": "3~5成",
+  "position_num": 40,
+  "position_plan": "首笔≤3成（核心龙头首板/反包低吸），确认三天不新低且梯队成型后加至5成；不追长阳上沿。",
+  "market_breadth": {
+    "turnover_yi": 20173,
+    "turnover_delta_yi": 6913,
+    "turnover_delta_pct": 52,
+    "up_count": 5382,
+    "down_count": 181,
+    "limit_up_count": 439,
+    "limit_down_count": 0,
+    "source": "web_search 2026-11-28 / 中国金融信息网"
+  },
+  "no_kline_indices": [
+    {
+      "name": "北证50",
+      "chg_pct": 13.21,
+      "source": "team-lead新闻，kline_store无北证50K线，不参与信号检测"
+    }
+  ],
+  "news": [
+    {
+      "title": "国常会：完善资本市场稳市机制，发挥国家队稳市作用，优化汇金类平准基金功能，谋划增量政策",
+      "source": "新华社/中国金融信息网",
+      "url": "https://m.cnfin.com/yw-lb//zixun/20261127/4501353_1.html",
+      "kind": "政策利好",
+      "summary": "交易时段罕见发布通稿；一个月内二次提及资本市场，稳市转向制度化。"
+    },
+    {
+      "title": "A股放量反攻：三市成交2.02万亿、放量6913亿；5382只涨、426涨停、零跌停",
+      "source": "中国金融信息网",
+      "url": "https://m.cnfin.com/yw-lb//zixun/20261127/4501353_1.html",
+      "kind": "量价广度",
+      "summary": "资金净流入约1163.87亿，普涨格局。"
+    },
+    {
+      "title": "半导体/算力/华为产业链领涨，科创50涨15.07%、创业板指涨11.61%",
+      "source": "广州日报大洋网",
+      "url": "https://news.dayoo.com/finance/202611/27/171077_55028168.htm",
+      "kind": "板块催化",
+      "summary": "芯片、算力硬件多股涨停。"
+    },
+    {
+      "title": "券商解读国常会稳市定调：增量资金入市、流动性保障、制度改革组合拳",
+      "source": "中国基金报",
+      "url": "https://www.chnfund.com/article/AR10648a6d-9c1f-c80b-d391-3a252ecf9aab",
+      "kind": "政策解读",
+      "summary": "风险偏好修复，前期调整充分的科技成长弹性最大。"
+    },
+    {
+      "title": "本地缓存：稳市政策与算力共振 科创50ETF易方达涨14.41%",
+      "source": "smalltools/_records/_news_accum_20261127.jsonl",
+      "url": "",
+      "kind": "本地缓存",
+      "summary": "14:26抓取，同日含国常会、中长期资金入市条目。"
+    },
+    {
+      "title": "国常会盘中部署资本市场：一个月内两次提及，首提国家队稳市，优化中央汇金类平准基金，引导保险/年金/社保中长期资金入市",
+      "source": "team-lead/web_search",
+      "url": "https://news.qq.com/rain/a/20261127A0BRCO00",
+      "kind": "政策超预期",
+      "summary": "稳市从应急托底转为制度化安排，盘中通稿释放明确稳预期信号。"
+    },
+    {
+      "title": "指数全线爆发：上证+3.73%(3606.49)、深证+7.24%、创业板+11.61%、科创50+15.07%(历史第三高单日)、北证50+13.21%",
+      "source": "team-lead/web_search",
+      "url": "https://www.toutiao.com/article/7712764458326327842/",
+      "kind": "指数行情",
+      "summary": "双创弹性最大，科创50单日涨幅跻身历史前三。"
+    },
+    {
+      "title": "成交2.02万亿，较前日放量近7000亿(+52%)；5382只上涨、439只涨停，仅181只下跌",
+      "source": "team-lead/web_search",
+      "url": "https://m.cnfin.com/yw-lb//zixun/20261127/4501353_1.html",
+      "kind": "量价广度",
+      "summary": "普涨格局，赚钱效应集中释放。"
+    },
+    {
+      "title": "催化叠加：第23届中国国际半导体博览会 + 1-10月电子行业工业利润同比增1倍(AI算力带动存储芯片)",
+      "source": "team-lead/web_search",
+      "url": "",
+      "kind": "产业催化",
+      "summary": "产业景气与政策共振，科技成长领涨。"
+    },
+    {
+      "title": "半导体掀涨停潮：先进封装/国产算力/CPO/人形机器人集体走强，银行煤炭逆势下跌",
+      "source": "team-lead/web_search",
+      "url": "https://news.dayoo.com/finance/202611/27/171077_55028168.htm",
+      "kind": "板块结构",
+      "summary": "资金从红利防御切向超跌科技成长，风格切换明确。"
+    },
+    {
+      "title": "算力租赁概念大面积高开 证通电子3连板",
+      "source": "本地新闻缓存",
+      "url": "",
+      "kind": "本地缓存",
+      "summary": "2026-11-27 09:30"
+    },
+    {
+      "title": "半导体材料板块走高 华海诚科涨超10%",
+      "source": "本地新闻缓存",
+      "url": "",
+      "kind": "本地缓存",
+      "summary": "2026-11-27 10:01"
+    },
+    {
+      "title": "国常会：加力发挥“国家队”稳市作用 进一步优化中央汇金公司的类“平准基金”功能",
+      "source": "本地新闻缓存",
+      "url": "",
+      "kind": "本地缓存",
+      "summary": "2026-11-27 12:39"
+    },
+    {
+      "title": "算力芯片概念再度拉升 旋极信息20cm2连板",
+      "source": "本地新闻缓存",
+      "url": "",
+      "kind": "本地缓存",
+      "summary": "2026-11-27 13:25"
+    },
+    {
+      "title": "科创创业人工智能ETF华富(588560)跟踪指数中证科创创业人工智能指数上涨7.40%，跟踪指数已",
+      "source": "本地新闻缓存",
+      "url": "",
+      "kind": "本地缓存",
+      "summary": "2026-11-27 13:25"
+    },
+    {
+      "title": "监管将全力推动中长期资金入市政策文件取得更多成效",
+      "source": "本地新闻缓存",
+      "url": "",
+      "kind": "本地缓存",
+      "summary": "2026-11-27 13:25"
+    },
+    {
+      "title": "最大跌43.5%！英伟达算力卡远期租金集体下跌 国产算力迎来新的估值窗口？",
+      "source": "本地新闻缓存",
+      "url": "",
+      "kind": "本地缓存",
+      "summary": "2026-11-27 13:25"
+    },
+    {
+      "title": "开源证券|赛英电子 北交所首次覆盖报告：功率半导体封装部件市占率前列，受益特高压",
+      "source": "本地新闻缓存",
+      "url": "",
+      "kind": "本地缓存",
+      "summary": "2026-11-27 14:26"
+    },
+    {
+      "title": "如何理解国常会对资本市场的最新定调？专家解读来了",
+      "source": "本地新闻缓存",
+      "url": "",
+      "kind": "本地缓存",
+      "summary": "2026-11-27 14:26"
+    },
+    {
+      "title": "稳市政策与算力共振 科创50ETF易方达涨14.41%",
+      "source": "本地新闻缓存",
+      "url": "",
+      "kind": "本地缓存",
+      "summary": "2026-11-27 14:26"
+    }
+  ],
+  "news_hit": true,
+  "catalyst": "11-27午间国常会稳市部署（一月内两次、首提国家队稳市/汇金平准基金/中长期资金入市）+ 第23届半导体博览会 + 1-10月电子行业利润同比翻倍；科创50 +15.07%（历史第三高单日）、北证50 +13.21%（无K线，仅新闻口径）；先进封装/国产算力/CPO/人形机器人领涨，银行煤炭逆势跌",
+  "note": "放量口径：vr20=当日量/前20日均量，vr_prev=当日量/前一日量；指数聚合量近20日基数已偏高，vr20多在1.3~1.4，故确认采用vr20>=1.5或(vr_prev>=1.35且vr20>=1.25)，并用全市场成交额2.02万亿(环比+6913亿)交叉验证。11-27放量长阳在国常会午间通稿后盘中即可实时感知，收盘量价确认最强；按core-leader-hunter节点口径属A杀后B反起点，首笔≤3成、三天不新低后加至5成，不追长阳上沿。形态参考reversal-bottom-pattern：实体收在当日振幅95%以上，非长上影诱多。"
+}
