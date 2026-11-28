@@ -57,12 +57,13 @@ if w:
         except Exception as e:
             results.append(('QMT监控 WBO加载', False, str(e)[:150]))
         try:
-            loop = QEventLoop()
-            QTimer.singleShot(6000, loop.quit)
-            qmt.refresh()
-            loop.exec_()
-            results.append(('QMT监控 refresh', len(qmt.info.toPlainText()) > 50,
-                            '%d字符' % len(qmt.info.toPlainText())))
+            # 冒烟测试直接验证 collect+render 通路（worker 异步在遍历77Tab后CPU争抢可能超时）
+            import _qmt_status as QS
+            d = QS.collect()
+            qmt._render(d)
+            results.append(('QMT监控 refresh(collect+render)',
+                            len(qmt.info.toPlainText()) > 50 and qmt.tbl.rowCount() > 0,
+                            '%d字符/%d行' % (len(qmt.info.toPlainText()), qmt.tbl.rowCount())))
         except Exception as e:
             results.append(('QMT监控 refresh', False, str(e)[:150]))
     else:

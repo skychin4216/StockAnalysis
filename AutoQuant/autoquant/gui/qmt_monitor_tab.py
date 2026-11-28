@@ -38,6 +38,10 @@ def _find_repo():
 _REPO = _find_repo()
 _SMALL = os.path.join(_REPO, 'smalltools')
 WBO_PATH = os.path.join(_REPO, 'core', 'qmt', 'WBO.py')
+# 2026-11-28：worker 线程里 import _qmt_status/_qmt_sim_audit 依赖 smalltools 在 sys.path，
+# 必须在模块加载时就准备好（不能等 worker.run() 里才加，否则子线程首次 import 竞态失败）。
+if os.path.isdir(_SMALL) and _SMALL not in sys.path:
+    sys.path.insert(0, _SMALL)
 
 
 def _load_status():
