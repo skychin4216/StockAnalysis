@@ -141,18 +141,32 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                     _res_note = ' +共振%d' % _st['buy_strength']
             except Exception:
                 pass
+        # 2026-11-29 §126：市场分档补充（熊市KDJ超卖/已涨缩量，震荡已涨缩量+波峰，牛市不加）
+        # WBO_REGIME_BOOST=0 可关闭
+        _rg_bonus, _rg_note, _rg = 0, '', ''
+        if str(os.environ.get('WBO_REGIME_BOOST', '1')).strip().lower() not in ('0', 'off', 'false', 'no'):
+            try:
+                from _market_regime_boost import regime_boost as _rg_fn
+                _mkt = [x for x in (store.get('sh000001', {}).get('snaps') or [])
+                        if str(x.get('date') or '') <= str(last.get('date') or '')]
+                _rb, _rn, _rg = _rg_fn(snaps, hit, _mkt)
+                _rg_bonus = _rb
+                _rg_note = (' +' + _rn) if _rn else ''
+            except Exception:
+                pass
         c.append({
             'code': code, 'name': item.get('name') or code,
             'score': (80 if mark.get('scheme') == 'C' else (70 if mark.get('scheme') == 'B' else 60))
-                     + _bonus + _deep_bonus + _res_bonus,
-            'reason': 'WBO主战场买(%s) %s %s%s%s%s' % (
+                     + _bonus + _deep_bonus + _res_bonus + _rg_bonus,
+            'reason': 'WBO主战场买(%s) %s %s%s%s%s%s' % (
                 mark.get('scheme', 'A'), snaps[hit]['date'], mark.get('flag', ''),
-                ' +共振埋伏' if _bonus else '', _pos_note, _res_note),
+                ' +共振埋伏' if _bonus else '', _pos_note, _res_note, _rg_note),
             'extra': {
                 'wbo_scheme': mark.get('scheme'), 'wbo_flag': mark.get('flag'),
                 'wbo_signal_date': snaps[hit]['date'], 'pool_source': source,
                 'resonance_bonus': _bonus, 'pos60': round(_pos*100, 1), 'deep_bonus': _deep_bonus,
                 'res_strong': _res_bonus > 0, 'res_bonus': _res_bonus,
+                'regime': _rg, 'regime_bonus': _rg_bonus,
             },
             'limit_up': False,
         })

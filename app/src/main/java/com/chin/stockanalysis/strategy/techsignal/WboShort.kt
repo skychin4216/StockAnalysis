@@ -57,6 +57,45 @@ object WboShort {
         return med >= thr
     }
 
+    /** KDJ J 值(9,3,3)，镜像 _market_regime_boost.kdj_j。 */
+    private fun kdjJ(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>, i: Int): Double {
+        var k = 50.0; var d = 50.0
+        for (t in maxOf(8, i - 8)..i) {
+            val hh = bars.subList(maxOf(0, t - 8), t + 1).maxOfOrNull { it.high.toDouble() } ?: continue
+            val ll = bars.subList(maxOf(0, t - 8), t + 1).minOfOrNull { it.low.toDouble() } ?: continue
+            val rsv = if (hh > ll) (bars[t].close.toDouble() - ll) / (hh - ll) * 100 else 50.0
+            k = (2 * k + rsv) / 3; d = (2 * d + k) / 3
+        }
+        return 3 * k - 2 * d
+    }
+
+    /** 市场分档补充：熊市(上证跌透)KDJ超卖/已涨缩量；震荡已涨缩量；牛市不加。 */
+    private fun regimeBonus(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>,
+                            i: Int, marketBars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>): Pair<Int, String> {
+        if (marketBars.size < 25) return 0 to ""
+        val mc = marketBars.map { it.close.toDouble() }
+        val lab = when {
+            mc.last() / mc[mc.size - 21] - 1 <= -0.10 -> "跌透"
+            mc.last() / mc[mc.size - 21] - 1 >= 0.10 -> "强势"
+            else -> "中线"
+        }
+        val chg20 = if (i >= 20) bars[i].close.toDouble() / bars[i - 20].close.toDouble() - 1 else 0.0
+        val up = chg20 > 0.10
+        val vr = if (i >= 5) {
+            val base = bars.subList(i - 5, i).map { it.volume.toDouble() }.average()
+            if (base > 0) bars[i].volume.toDouble() / base else 1.0
+        } else 1.0
+        var bonus = 0; val notes = StringBuilder()
+        if (lab == "跌透") {
+            val j = kdjJ(bars, i)
+            if (j < 20) { bonus += 5; notes.append(" 熊市KDJ超卖(${j.toInt()})") }
+            if (up && vr < 0.8) { bonus += 6; notes.append(" 已涨缩量惜售") }
+        } else if (lab == "中线" && up && vr < 0.8) {
+            bonus += 2; notes.append(" 已涨缩量")
+        }
+        return bonus to notes.toString()
+    }
+
     data class Pick(
         val code: String,
         val name: String,
@@ -71,6 +110,9 @@ object WboShort {
     suspend fun scan(ctx: Context, codes: List<String>, asof: String? = null,
                      lookback: Int = 3, maxItems: Int = 5): List<Pick> = withContext(Dispatchers.IO) {
         val dao = StockDatabase.getInstance(ctx.applicationContext).dailySnapshotDao()
+        val marketBars = try {
+            dao.getByCode("sh000001", 60).sortedBy { it.date }
+        } catch (_: Exception) { emptyList() }
         val out = mutableListOf<Pick>()
         for (code in codes) {
             if (code.startsWith("sh000") || code.startsWith("sz399")) continue
@@ -112,10 +154,11 @@ object WboShort {
                 val r = ResonanceAlgo.resonance(TechChartKit.barsOf(bars.subList(0, hit + 1)), 3, 3)
                 if (r.strongBuy) { resBonus = 8; resNote = " +共振${r.buyCount}" }
             } catch (_: Exception) { }
+            val (rgBonus, rgNote) = regimeBonus(bars, hit, marketBars)
             out.add(Pick(
                 code = code, name = code,
-                score = (if (scheme == "C") 80 else if (scheme == "B") 70 else 60) + deepBonus + resBonus,
-                reason = "WBO主战场买($scheme) ${bars[hit].date} $flag$posNote$resNote",
+                score = (if (scheme == "C") 80 else if (scheme == "B") 70 else 60) + deepBonus + resBonus + rgBonus,
+                reason = "WBO主战场买($scheme) ${bars[hit].date} $flag$posNote$resNote$rgNote",
                 scheme = scheme, flag = flag, signalDate = bars[hit].date
             ))
         }
