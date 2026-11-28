@@ -93,9 +93,9 @@ object WboShort {
                 }
             }
             if (hit == null) continue
-            // 2026-11-28 镜像PC：中军MA多头+OBV不拐头+振幅>=3%（§114 回测最优）
-            val closes = bars.map { it.close.toDouble() }
-            if (!(midMaBull(closes, hit) && obvNotDown(bars, hit) && ampGe3(bars, hit))) continue
+            // 2026-11-28 §120 方法论修正：WBO买点已含OBV谷拐上；MA多头/OBV近5日不下降
+            // 与谷拐互斥（重叠3.6%/17.6%），移除；只保留正向补充振幅>=3%（+0.394pp/+0.81pp）
+            if (!ampGe3(bars, hit)) continue
             val scheme = when { flag.contains("C") -> "C"; flag.contains("B") -> "B"; else -> "A" }
             out.add(Pick(
                 code = code, name = code,

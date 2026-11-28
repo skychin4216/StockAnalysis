@@ -108,10 +108,12 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                 break
         if hit is None:
             continue
-        # 2026-11-28 用户确认接入：中军(MA多头)+OBV不拐头+振幅>=3%（§114 回测最优）
-        # WBO_MID_FILTER=0 可关闭作对照
-        if str(os.environ.get('WBO_MID_FILTER', '1')).strip().lower() not in ('0', 'off', 'false', 'no'):
-            if not (_mid_ma_bull(snaps, hit) and _obv_not_down(snaps, hit) and _amp_ge3(snaps, hit)):
+        # 2026-11-28 方法论修正（§120）：WBO 买点本身已含 OBV谷拐上（build_turn_maps），
+        # 「MA多头」「OBV近5日不下降」与谷拐互斥（重叠仅3.6%/17.6%），必须移除。
+        # 只保留经全池验证的【正向补充】振幅>=3%（重叠65.7%，均值+0.394pp/胜率+0.81pp）。
+        # WBO_AMP_FILTER=0 可关闭作对照
+        if str(os.environ.get('WBO_AMP_FILTER', '1')).strip().lower() not in ('0', 'off', 'false', 'no'):
+            if not _amp_ge3(snaps, hit):
                 continue
         last = snaps[-1]
         _bonus = resonance_bonus.get(code, 0)
