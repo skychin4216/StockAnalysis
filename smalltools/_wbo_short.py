@@ -127,17 +127,32 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
             _deep_bonus = 12; _pos_note = ' +深跌优先(pos60%.0f%%)' % (_pos*100)
         elif _pos <= -0.15:
             _deep_bonus = -5; _pos_note = ' ⚠半吊子下跌(pos60%.0f%%)' % (_pos*100)
+        # 2026-11-29 §126：详情页信号共振≥3 加分（全池四档正向 +0.22pp均值/+1.7pp胜率，
+        # 重叠36.9%不互斥）。用 state_of_snaps 末根买共振档（与 APK TechChartKit 同口径）。
+        # 不删票、只加分+排序优先（历史教训：filter 删票伤 top3/5 覆盖）。
+        # WBO_RES_GATE=0 可关闭作对照
+        _res_bonus, _res_note = 0, ''
+        if str(os.environ.get('WBO_RES_GATE', '1')).strip().lower() not in ('0', 'off', 'false', 'no'):
+            try:
+                from _resonance_gate import state_of_snaps as _state_of
+                _st = _state_of(snaps[:hit+1], min_strong=3, fresh=10)
+                if _st and _st.get('buy_strength', 0) >= 3 and _st.get('active_buy'):
+                    _res_bonus = 8
+                    _res_note = ' +共振%d' % _st['buy_strength']
+            except Exception:
+                pass
         c.append({
             'code': code, 'name': item.get('name') or code,
             'score': (80 if mark.get('scheme') == 'C' else (70 if mark.get('scheme') == 'B' else 60))
-                     + _bonus + _deep_bonus,
-            'reason': 'WBO主战场买(%s) %s %s%s%s' % (
+                     + _bonus + _deep_bonus + _res_bonus,
+            'reason': 'WBO主战场买(%s) %s %s%s%s%s' % (
                 mark.get('scheme', 'A'), snaps[hit]['date'], mark.get('flag', ''),
-                ' +共振埋伏' if _bonus else '', _pos_note),
+                ' +共振埋伏' if _bonus else '', _pos_note, _res_note),
             'extra': {
                 'wbo_scheme': mark.get('scheme'), 'wbo_flag': mark.get('flag'),
                 'wbo_signal_date': snaps[hit]['date'], 'pool_source': source,
                 'resonance_bonus': _bonus, 'pos60': round(_pos*100, 1), 'deep_bonus': _deep_bonus,
+                'res_strong': _res_bonus > 0, 'res_bonus': _res_bonus,
             },
             'limit_up': False,
         })

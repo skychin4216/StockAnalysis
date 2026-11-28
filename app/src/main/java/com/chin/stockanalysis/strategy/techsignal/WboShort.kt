@@ -2,6 +2,8 @@ package com.chin.stockanalysis.strategy.techsignal
 
 import android.content.Context
 import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.strategy.ResonanceAlgo
+import com.chin.stockanalysis.strategy.trade.ui.TechChartKit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -103,10 +105,17 @@ object WboShort {
             val deepBonus = if (pos <= -0.30) 12 else if (pos <= -0.15) -5 else 0
             val posNote = if (pos <= -0.30) " +深跌优先(${(pos*100).toInt()}%)"
                           else if (pos <= -0.15) " ⚠半吊子下跌(${(pos*100).toInt()}%)" else ""
+            // 2026-11-29 §126：详情页信号共振≥3 加分（四档正向 +0.22pp/+1.7pp，不删票只提排序）
+            var resBonus = 0
+            var resNote = ""
+            try {
+                val r = ResonanceAlgo.resonance(TechChartKit.barsOf(bars.subList(0, hit + 1)), 3, 3)
+                if (r.strongBuy) { resBonus = 8; resNote = " +共振${r.buyCount}" }
+            } catch (_: Exception) { }
             out.add(Pick(
                 code = code, name = code,
-                score = (if (scheme == "C") 80 else if (scheme == "B") 70 else 60) + deepBonus,
-                reason = "WBO主战场买($scheme) ${bars[hit].date} $flag$posNote",
+                score = (if (scheme == "C") 80 else if (scheme == "B") 70 else 60) + deepBonus + resBonus,
+                reason = "WBO主战场买($scheme) ${bars[hit].date} $flag$posNote$resNote",
                 scheme = scheme, flag = flag, signalDate = bars[hit].date
             ))
         }
