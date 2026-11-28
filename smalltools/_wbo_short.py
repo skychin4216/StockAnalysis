@@ -117,16 +117,27 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                 continue
         last = snaps[-1]
         _bonus = resonance_bonus.get(code, 0)
+        # 2026-11-28 §122：pos60<=-30% 深跌强加分（全池 +3.332%/胜63.84%/盈亏比1.16），
+        # -30~-15% 半吊子区间降权（盈亏比仅1.02、亏本率28.3%）。
+        _hi60 = max(float(x.get('high') or 0) for x in snaps[max(0, hit-59):hit+1])
+        _pos = (float(snaps[hit]['close']) / _hi60 - 1) if _hi60 else 0
+        _deep_bonus = 0
+        _pos_note = ''
+        if _pos <= -0.30:
+            _deep_bonus = 12; _pos_note = ' +深跌优先(pos60%.0f%%)' % (_pos*100)
+        elif _pos <= -0.15:
+            _deep_bonus = -5; _pos_note = ' ⚠半吊子下跌(pos60%.0f%%)' % (_pos*100)
         c.append({
             'code': code, 'name': item.get('name') or code,
-            'score': (80 if mark.get('scheme') == 'C' else (70 if mark.get('scheme') == 'B' else 60)) + _bonus,
-            'reason': 'WBO主战场买(%s) %s %s%s' % (
+            'score': (80 if mark.get('scheme') == 'C' else (70 if mark.get('scheme') == 'B' else 60))
+                     + _bonus + _deep_bonus,
+            'reason': 'WBO主战场买(%s) %s %s%s%s' % (
                 mark.get('scheme', 'A'), snaps[hit]['date'], mark.get('flag', ''),
-                ' +共振埋伏' if _bonus else ''),
+                ' +共振埋伏' if _bonus else '', _pos_note),
             'extra': {
                 'wbo_scheme': mark.get('scheme'), 'wbo_flag': mark.get('flag'),
                 'wbo_signal_date': snaps[hit]['date'], 'pool_source': source,
-                'resonance_bonus': _bonus,
+                'resonance_bonus': _bonus, 'pos60': round(_pos*100, 1), 'deep_bonus': _deep_bonus,
             },
             'limit_up': False,
         })

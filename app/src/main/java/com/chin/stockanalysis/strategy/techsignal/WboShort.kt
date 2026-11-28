@@ -97,10 +97,16 @@ object WboShort {
             // 与谷拐互斥（重叠3.6%/17.6%），移除；只保留正向补充振幅>=3%（+0.394pp/+0.81pp）
             if (!ampGe3(bars, hit)) continue
             val scheme = when { flag.contains("C") -> "C"; flag.contains("B") -> "B"; else -> "A" }
+            // 2026-11-28 §122 深跌加分（pos60<=-30% +12；-30~-15% 半吊子 -5）
+            val hi60 = bars.subList(maxOf(0, hit - 59), hit + 1).maxOfOrNull { it.high.toDouble() } ?: 0.0
+            val pos = if (hi60 > 0) bars[hit].close.toDouble() / hi60 - 1 else 0.0
+            val deepBonus = if (pos <= -0.30) 12 else if (pos <= -0.15) -5 else 0
+            val posNote = if (pos <= -0.30) " +深跌优先(${(pos*100).toInt()}%)"
+                          else if (pos <= -0.15) " ⚠半吊子下跌(${(pos*100).toInt()}%)" else ""
             out.add(Pick(
                 code = code, name = code,
-                score = if (scheme == "C") 80 else if (scheme == "B") 70 else 60,
-                reason = "WBO主战场买($scheme) ${bars[hit].date} $flag",
+                score = (if (scheme == "C") 80 else if (scheme == "B") 70 else 60) + deepBonus,
+                reason = "WBO主战场买($scheme) ${bars[hit].date} $flag$posNote",
                 scheme = scheme, flag = flag, signalDate = bars[hit].date
             ))
         }
