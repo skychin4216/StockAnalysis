@@ -1,0 +1,3460 @@
+{
+ "ts": 1795883009.6646018,
+ "elapsed": 10.2,
+ "data_note": "kline_store 839只仅122只2008起；QMT历史导出卡140/830待登录补拉，其余按各自起始年参与",
+ "rebound_segments": 61,
+ "avg_lead_pct": 31.4,
+ "rows": [
+  {
+   "start": "2008-04-18",
+   "end": "2008-05-20",
+   "index_fwd20": 11.26,
+   "n_sectors": 0,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": []
+  },
+  {
+   "start": "2008-07-01",
+   "end": "2008-07-29",
+   "index_fwd20": 7.49,
+   "n_sectors": 0,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": []
+  },
+  {
+   "start": "2008-11-04",
+   "end": "2008-12-02",
+   "index_fwd20": 10.72,
+   "n_sectors": 0,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": []
+  },
+  {
+   "start": "2008-12-31",
+   "end": "2009-02-06",
+   "index_fwd20": 19.8,
+   "n_sectors": 3,
+   "lead": 1,
+   "lead_pct": 33.3,
+   "anchors": [
+    {
+     "sector": "有色",
+     "anchor": "山东黄金",
+     "code": "sh600547",
+     "features": {
+      "pos60": -4.7,
+      "chg20": 19.99,
+      "rsi6": 60.0,
+      "vr20": 0.57,
+      "ma5_gt_ma20": true,
+      "slope20": 19.99
+     },
+     "ret20": 14.44,
+     "sector_avg": 31.62,
+     "excess": -17.18
+    },
+    {
+     "sector": "医药",
+     "anchor": "复星医药",
+     "code": "sh600196",
+     "features": {
+      "pos60": -3.0,
+      "chg20": 13.48,
+      "rsi6": 66.7,
+      "vr20": 0.76,
+      "ma5_gt_ma20": true,
+      "slope20": 13.48
+     },
+     "ret20": 12.59,
+     "sector_avg": 1.82,
+     "excess": 10.77
+    },
+    {
+     "sector": "机器人",
+     "anchor": "三花智控",
+     "code": "sz002050",
+     "features": {
+      "pos60": -8.6,
+      "chg20": 18.72,
+      "rsi6": 64.4,
+      "vr20": 1.79,
+      "ma5_gt_ma20": true,
+      "slope20": 18.72
+     },
+     "ret20": 21.95,
+     "sector_avg": 21.95,
+     "excess": 0.0
+    }
+   ]
+  },
+  {
+   "start": "2009-03-03",
+   "end": "2009-03-31",
+   "index_fwd20": 14.57,
+   "n_sectors": 2,
+   "lead": 1,
+   "lead_pct": 50.0,
+   "anchors": [
+    {
+     "sector": "有色",
+     "anchor": "紫金矿业",
+     "code": "sh601899",
+     "features": {
+      "pos60": -16.2,
+      "chg20": 41.5,
+      "rsi6": 37.1,
+      "vr20": 0.66,
+      "ma5_gt_ma20": true,
+      "slope20": 41.5
+     },
+     "ret20": 31.73,
+     "sector_avg": 31.8,
+     "excess": -0.07
+    },
+    {
+     "sector": "医药",
+     "anchor": "复星医药",
+     "code": "sh600196",
+     "features": {
+      "pos60": -13.4,
+      "chg20": 10.74,
+      "rsi6": 21.4,
+      "vr20": 1.26,
+      "ma5_gt_ma20": true,
+      "slope20": 10.74
+     },
+     "ret20": 6.42,
+     "sector_avg": 1.61,
+     "excess": 4.81
+    }
+   ]
+  },
+  {
+   "start": "2009-04-28",
+   "end": "2009-05-27",
+   "index_fwd20": 9.64,
+   "n_sectors": 1,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": [
+    {
+     "sector": "煤炭能源",
+     "anchor": "晋控煤业",
+     "code": "sh601001",
+     "features": {
+      "pos60": -4.1,
+      "chg20": 63.41,
+      "rsi6": 63.0,
+      "vr20": 1.24,
+      "ma5_gt_ma20": true,
+      "slope20": 63.41
+     },
+     "ret20": 17.23,
+     "sector_avg": 18.5,
+     "excess": -1.27
+    }
+   ]
+  },
+  {
+   "start": "2009-06-12",
+   "end": "2009-07-10",
+   "index_fwd20": 13.49,
+   "n_sectors": 4,
+   "lead": 1,
+   "lead_pct": 25.0,
+   "anchors": [
+    {
+     "sector": "有色",
+     "anchor": "中金黄金",
+     "code": "sh600489",
+     "features": {
+      "pos60": -10.9,
+      "chg20": 63.84,
+      "rsi6": 62.1,
+      "vr20": 1.88,
+      "ma5_gt_ma20": true,
+      "slope20": 63.84
+     },
+     "ret20": 38.71,
+     "sector_avg": 16.84,
+     "excess": 21.87
+    },
+    {
+     "sector": "半导体",
+     "anchor": "通富微电",
+     "code": "sz002156",
+     "features": {
+      "pos60": -5.6,
+      "chg20": 11.17,
+      "rsi6": 76.4,
+      "vr20": 3.49,
+      "ma5_gt_ma20": true,
+      "slope20": 11.17
+     },
+     "ret20": -2.86,
+     "sector_avg": -0.32,
+     "excess": -2.54
+    },
+    {
+     "sector": "医药",
+     "anchor": "复星医药",
+     "code": "sh600196",
+     "features": {
+      "pos60": -4.8,
+      "chg20": 17.34,
+      "rsi6": 69.4,
+      "vr20": 1.04,
+      "ma5_gt_ma20": true,
+      "slope20": 17.34
+     },
+     "ret20": -0.32,
+     "sector_avg": 4.24,
+     "excess": -4.56
+    },
+    {
+     "sector": "煤炭能源",
+     "anchor": "平煤股份",
+     "code": "sh601666",
+     "features": {
+      "pos60": -9.1,
+      "chg20": 14.31,
+      "rsi6": 42.5,
+      "vr20": 0.57,
+      "ma5_gt_ma20": true,
+      "slope20": 14.31
+     },
+     "ret20": 34.48,
+     "sector_avg": 167.13,
+     "excess": -132.64
+    }
+   ]
+  },
+  {
+   "start": "2009-08-19",
+   "end": "2009-09-16",
+   "index_fwd20": 7.69,
+   "n_sectors": 0,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": []
+  },
+  {
+   "start": "2009-09-29",
+   "end": "2009-11-04",
+   "index_fwd20": 13.58,
+   "n_sectors": 3,
+   "lead": 1,
+   "lead_pct": 33.3,
+   "anchors": [
+    {
+     "sector": "有色",
+     "anchor": "赤峰黄金",
+     "code": "sh600988",
+     "features": {
+      "pos60": -15.2,
+      "chg20": 22.51,
+      "rsi6": 45.5,
+      "vr20": 0.79,
+      "ma5_gt_ma20": true,
+      "slope20": 22.51
+     },
+     "ret20": 28.7,
+     "sector_avg": 23.12,
+     "excess": 5.59
+    },
+    {
+     "sector": "医药",
+     "anchor": "云南白药",
+     "code": "sz000538",
+     "features": {
+      "pos60": -9.0,
+      "chg20": 10.94,
+      "rsi6": 30.6,
+      "vr20": 0.47,
+      "ma5_gt_ma20": true,
+      "slope20": 10.94
+     },
+     "ret20": 11.02,
+     "sector_avg": 16.43,
+     "excess": -5.41
+    },
+    {
+     "sector": "机器人",
+     "anchor": "三花智控",
+     "code": "sz002050",
+     "features": {
+      "pos60": -16.1,
+      "chg20": 10.63,
+      "rsi6": 13.3,
+      "vr20": 0.24,
+      "ma5_gt_ma20": true,
+      "slope20": 10.63
+     },
+     "ret20": 25.43,
+     "sector_avg": 25.43,
+     "excess": 0.0
+    }
+   ]
+  },
+  {
+   "start": "2010-03-15",
+   "end": "2010-04-13",
+   "index_fwd20": 6.19,
+   "n_sectors": 4,
+   "lead": 1,
+   "lead_pct": 25.0,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "红日药业",
+     "code": "sz300026",
+     "features": {
+      "pos60": -2.2,
+      "chg20": 27.76,
+      "rsi6": 73.2,
+      "vr20": 2.82,
+      "ma5_gt_ma20": true,
+      "slope20": 27.76
+     },
+     "ret20": 13.31,
+     "sector_avg": 37.41,
+     "excess": -24.1
+    },
+    {
+     "sector": "半导体",
+     "anchor": "长电科技",
+     "code": "sh600584",
+     "features": {
+      "pos60": -13.2,
+      "chg20": 18.66,
+      "rsi6": 60.0,
+      "vr20": 0.73,
+      "ma5_gt_ma20": true,
+      "slope20": 18.66
+     },
+     "ret20": 39.93,
+     "sector_avg": 26.42,
+     "excess": 13.51
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "光迅科技",
+     "code": "sz002281",
+     "features": {
+      "pos60": -13.3,
+      "chg20": 14.6,
+      "rsi6": 81.9,
+      "vr20": 2.19,
+      "ma5_gt_ma20": true,
+      "slope20": 14.6
+     },
+     "ret20": 6.29,
+     "sector_avg": 6.84,
+     "excess": -0.55
+    },
+    {
+     "sector": "煤炭能源",
+     "anchor": "广汇能源",
+     "code": "sh600256",
+     "features": {
+      "pos60": -20.4,
+      "chg20": 17.09,
+      "rsi6": 21.2,
+      "vr20": 0.65,
+      "ma5_gt_ma20": true,
+      "slope20": 17.09
+     },
+     "ret20": 27.56,
+     "sector_avg": 43.52,
+     "excess": -15.95
+    }
+   ]
+  },
+  {
+   "start": "2010-07-05",
+   "end": "2010-08-02",
+   "index_fwd20": 13.05,
+   "n_sectors": 0,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": []
+  },
+  {
+   "start": "2010-09-20",
+   "end": "2010-10-28",
+   "index_fwd20": 15.6,
+   "n_sectors": 4,
+   "lead": 1,
+   "lead_pct": 25.0,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "恒瑞医药",
+     "code": "sh600276",
+     "features": {
+      "pos60": -2.0,
+      "chg20": 17.49,
+      "rsi6": 55.7,
+      "vr20": 0.62,
+      "ma5_gt_ma20": true,
+      "slope20": 17.49
+     },
+     "ret20": -1.4,
+     "sector_avg": 8.06,
+     "excess": -9.46
+    },
+    {
+     "sector": "有色",
+     "anchor": "湖南黄金",
+     "code": "sz002155",
+     "features": {
+      "pos60": -4.2,
+      "chg20": 10.88,
+      "rsi6": 51.4,
+      "vr20": 0.88,
+      "ma5_gt_ma20": true,
+      "slope20": 10.88
+     },
+     "ret20": 35.58,
+     "sector_avg": 26.32,
+     "excess": 9.25
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "光迅科技",
+     "code": "sz002281",
+     "features": {
+      "pos60": -4.9,
+      "chg20": 12.47,
+      "rsi6": 61.3,
+      "vr20": 0.44,
+      "ma5_gt_ma20": true,
+      "slope20": 12.47
+     },
+     "ret20": -0.36,
+     "sector_avg": -0.36,
+     "excess": 0.0
+    },
+    {
+     "sector": "煤炭能源",
+     "anchor": "广汇能源",
+     "code": "sh600256",
+     "features": {
+      "pos60": -8.7,
+      "chg20": 17.92,
+      "rsi6": 47.9,
+      "vr20": 0.8,
+      "ma5_gt_ma20": true,
+      "slope20": 17.92
+     },
+     "ret20": 29.18,
+     "sector_avg": 326.49,
+     "excess": -297.3
+    }
+   ]
+  },
+  {
+   "start": "2011-01-25",
+   "end": "2011-03-01",
+   "index_fwd20": 9.02,
+   "n_sectors": 0,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": []
+  },
+  {
+   "start": "2011-03-15",
+   "end": "2011-04-14",
+   "index_fwd20": 5.05,
+   "n_sectors": 2,
+   "lead": 2,
+   "lead_pct": 100.0,
+   "anchors": [
+    {
+     "sector": "有色",
+     "anchor": "湖南黄金",
+     "code": "sz002155",
+     "features": {
+      "pos60": -10.9,
+      "chg20": 11.88,
+      "rsi6": 50.0,
+      "vr20": 1.13,
+      "ma5_gt_ma20": true,
+      "slope20": 11.88
+     },
+     "ret20": 16.82,
+     "sector_avg": 4.11,
+     "excess": 12.71
+    },
+    {
+     "sector": "煤炭能源",
+     "anchor": "兖矿能源",
+     "code": "sh600188",
+     "features": {
+      "pos60": -22.9,
+      "chg20": 20.88,
+      "rsi6": 27.8,
+      "vr20": 1.52,
+      "ma5_gt_ma20": true,
+      "slope20": 20.88
+     },
+     "ret20": 50.89,
+     "sector_avg": 38.39,
+     "excess": 12.5
+    }
+   ]
+  },
+  {
+   "start": "2011-06-20",
+   "end": "2011-07-18",
+   "index_fwd20": 7.46,
+   "n_sectors": 0,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": []
+  },
+  {
+   "start": "2011-10-10",
+   "end": "2011-11-07",
+   "index_fwd20": 7.04,
+   "n_sectors": 1,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": [
+    {
+     "sector": "煤炭能源",
+     "anchor": "平煤股份",
+     "code": "sh601666",
+     "features": {
+      "pos60": -2.1,
+      "chg20": 15.83,
+      "rsi6": 60.3,
+      "vr20": 2.5,
+      "ma5_gt_ma20": true,
+      "slope20": 15.83
+     },
+     "ret20": -1.68,
+     "sector_avg": 20.55,
+     "excess": -22.23
+    }
+   ]
+  },
+  {
+   "start": "2012-01-05",
+   "end": "2012-02-09",
+   "index_fwd20": 9.36,
+   "n_sectors": 0,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": []
+  },
+  {
+   "start": "2012-03-29",
+   "end": "2012-05-03",
+   "index_fwd20": 8.34,
+   "n_sectors": 1,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": [
+    {
+     "sector": "有色",
+     "anchor": "赤峰黄金",
+     "code": "sh600988",
+     "features": {
+      "pos60": 0.0,
+      "chg20": 45.29,
+      "rsi6": 100.0,
+      "vr20": 0.23,
+      "ma5_gt_ma20": true,
+      "slope20": 45.29
+     },
+     "ret20": 10.02,
+     "sector_avg": 11.33,
+     "excess": -1.31
+    }
+   ]
+  },
+  {
+   "start": "2012-12-03",
+   "end": "2012-12-31",
+   "index_fwd20": 15.79,
+   "n_sectors": 0,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": []
+  },
+  {
+   "start": "2013-01-11",
+   "end": "2013-02-08",
+   "index_fwd20": 8.44,
+   "n_sectors": 4,
+   "lead": 2,
+   "lead_pct": 50.0,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "泰格医药",
+     "code": "sz300347",
+     "features": {
+      "pos60": -16.0,
+      "chg20": 63.01,
+      "rsi6": 62.0,
+      "vr20": 1.63,
+      "ma5_gt_ma20": true,
+      "slope20": 63.01
+     },
+     "ret20": 18.33,
+     "sector_avg": 19.69,
+     "excess": -1.36
+    },
+    {
+     "sector": "消费",
+     "anchor": "汤臣倍健",
+     "code": "sz300146",
+     "features": {
+      "pos60": -10.9,
+      "chg20": 19.7,
+      "rsi6": 37.1,
+      "vr20": 1.01,
+      "ma5_gt_ma20": true,
+      "slope20": 19.7
+     },
+     "ret20": 50.56,
+     "sector_avg": 27.61,
+     "excess": 22.95
+    },
+    {
+     "sector": "有色",
+     "anchor": "赣锋锂业",
+     "code": "sz002460",
+     "features": {
+      "pos60": -11.9,
+      "chg20": 20.72,
+      "rsi6": 55.4,
+      "vr20": 1.15,
+      "ma5_gt_ma20": true,
+      "slope20": 20.72
+     },
+     "ret20": 8.56,
+     "sector_avg": 8.75,
+     "excess": -0.19
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "光迅科技",
+     "code": "sz002281",
+     "features": {
+      "pos60": -6.2,
+      "chg20": 19.91,
+      "rsi6": 36.2,
+      "vr20": 1.47,
+      "ma5_gt_ma20": true,
+      "slope20": 19.91
+     },
+     "ret20": 11.7,
+     "sector_avg": 10.8,
+     "excess": 0.89
+    }
+   ]
+  },
+  {
+   "start": "2013-05-02",
+   "end": "2013-05-30",
+   "index_fwd20": 6.61,
+   "n_sectors": 2,
+   "lead": 1,
+   "lead_pct": 50.0,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "安科生物",
+     "code": "sz300009",
+     "features": {
+      "pos60": -7.1,
+      "chg20": 100.62,
+      "rsi6": 57.8,
+      "vr20": 0.72,
+      "ma5_gt_ma20": true,
+      "slope20": 100.62
+     },
+     "ret20": -10.13,
+     "sector_avg": 10.64,
+     "excess": -20.77
+    },
+    {
+     "sector": "机器人",
+     "anchor": "汇川技术",
+     "code": "sz300124",
+     "features": {
+      "pos60": -9.9,
+      "chg20": 165.99,
+      "rsi6": 91.3,
+      "vr20": 1.88,
+      "ma5_gt_ma20": true,
+      "slope20": 165.99
+     },
+     "ret20": 24.75,
+     "sector_avg": 22.13,
+     "excess": 2.63
+    }
+   ]
+  },
+  {
+   "start": "2013-07-29",
+   "end": "2013-08-26",
+   "index_fwd20": 6.08,
+   "n_sectors": 6,
+   "lead": 6,
+   "lead_pct": 100.0,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "佐力药业",
+     "code": "sz300181",
+     "features": {
+      "pos60": -22.1,
+      "chg20": 119.65,
+      "rsi6": 69.4,
+      "vr20": 0.84,
+      "ma5_gt_ma20": true,
+      "slope20": 119.65
+     },
+     "ret20": 26.43,
+     "sector_avg": 4.96,
+     "excess": 21.47
+    },
+    {
+     "sector": "消费",
+     "anchor": "汤臣倍健",
+     "code": "sz300146",
+     "features": {
+      "pos60": -8.2,
+      "chg20": 14.86,
+      "rsi6": 57.4,
+      "vr20": 0.44,
+      "ma5_gt_ma20": true,
+      "slope20": 14.86
+     },
+     "ret20": 37.74,
+     "sector_avg": 32.84,
+     "excess": 4.9
+    },
+    {
+     "sector": "PCB",
+     "anchor": "沪电股份",
+     "code": "sz002463",
+     "features": {
+      "pos60": -8.0,
+      "chg20": 17.15,
+      "rsi6": 51.6,
+      "vr20": 1.52,
+      "ma5_gt_ma20": true,
+      "slope20": 17.15
+     },
+     "ret20": 3.37,
+     "sector_avg": 1.84,
+     "excess": 1.53
+    },
+    {
+     "sector": "有色",
+     "anchor": "赣锋锂业",
+     "code": "sz002460",
+     "features": {
+      "pos60": -12.5,
+      "chg20": 15.7,
+      "rsi6": 80.4,
+      "vr20": 0.78,
+      "ma5_gt_ma20": true,
+      "slope20": 15.7
+     },
+     "ret20": 7.16,
+     "sector_avg": 6.08,
+     "excess": 1.07
+    },
+    {
+     "sector": "半导体",
+     "anchor": "通富微电",
+     "code": "sz002156",
+     "features": {
+      "pos60": -6.3,
+      "chg20": 16.09,
+      "rsi6": 70.9,
+      "vr20": 1.84,
+      "ma5_gt_ma20": true,
+      "slope20": 16.09
+     },
+     "ret20": 3.46,
+     "sector_avg": 2.78,
+     "excess": 0.68
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "浪潮信息",
+     "code": "sz000977",
+     "features": {
+      "pos60": -6.1,
+      "chg20": 16.14,
+      "rsi6": 67.2,
+      "vr20": 0.74,
+      "ma5_gt_ma20": true,
+      "slope20": 16.14
+     },
+     "ret20": 49.31,
+     "sector_avg": 31.9,
+     "excess": 17.41
+    }
+   ]
+  },
+  {
+   "start": "2013-11-13",
+   "end": "2013-12-11",
+   "index_fwd20": 5.57,
+   "n_sectors": 1,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": [
+    {
+     "sector": "CPO算力",
+     "anchor": "中际旭创",
+     "code": "sz300308",
+     "features": {
+      "pos60": -14.1,
+      "chg20": 3990.91,
+      "rsi6": 82.0,
+      "vr20": 2.45,
+      "ma5_gt_ma20": true,
+      "slope20": 3990.91
+     },
+     "ret20": -32.22,
+     "sector_avg": -1.46,
+     "excess": -30.76
+    }
+   ]
+  },
+  {
+   "start": "2014-03-12",
+   "end": "2014-04-10",
+   "index_fwd20": 6.84,
+   "n_sectors": 1,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "复星医药",
+     "code": "sh600196",
+     "features": {
+      "pos60": -9.8,
+      "chg20": 15.24,
+      "rsi6": 21.0,
+      "vr20": 0.78,
+      "ma5_gt_ma20": true,
+      "slope20": 15.24
+     },
+     "ret20": -5.5,
+     "sector_avg": -1.71,
+     "excess": -3.79
+    }
+   ]
+  },
+  {
+   "start": "2014-07-10",
+   "end": "2014-08-07",
+   "index_fwd20": 7.33,
+   "n_sectors": 4,
+   "lead": 2,
+   "lead_pct": 50.0,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "佐力药业",
+     "code": "sz300181",
+     "features": {
+      "pos60": -12.0,
+      "chg20": 35.5,
+      "rsi6": 74.4,
+      "vr20": 2.86,
+      "ma5_gt_ma20": true,
+      "slope20": 35.5
+     },
+     "ret20": -4.35,
+     "sector_avg": 3.54,
+     "excess": -7.89
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "中际旭创",
+     "code": "sz300308",
+     "features": {
+      "pos60": -20.0,
+      "chg20": 33.58,
+      "rsi6": 22.3,
+      "vr20": 1.23,
+      "ma5_gt_ma20": true,
+      "slope20": 33.58
+     },
+     "ret20": -10.0,
+     "sector_avg": -7.56,
+     "excess": -2.44
+    },
+    {
+     "sector": "有色",
+     "anchor": "赣锋锂业",
+     "code": "sz002460",
+     "features": {
+      "pos60": -3.6,
+      "chg20": 28.14,
+      "rsi6": 71.3,
+      "vr20": 1.44,
+      "ma5_gt_ma20": true,
+      "slope20": 28.14
+     },
+     "ret20": 17.74,
+     "sector_avg": 15.16,
+     "excess": 2.58
+    },
+    {
+     "sector": "半导体",
+     "anchor": "长电科技",
+     "code": "sh600584",
+     "features": {
+      "pos60": -8.7,
+      "chg20": 16.54,
+      "rsi6": 60.3,
+      "vr20": 1.04,
+      "ma5_gt_ma20": true,
+      "slope20": 16.54
+     },
+     "ret20": 3.48,
+     "sector_avg": 1.68,
+     "excess": 1.8
+    }
+   ]
+  },
+  {
+   "start": "2014-08-28",
+   "end": "2014-09-26",
+   "index_fwd20": 6.92,
+   "n_sectors": 3,
+   "lead": 1,
+   "lead_pct": 33.3,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "安科生物",
+     "code": "sz300009",
+     "features": {
+      "pos60": -9.2,
+      "chg20": 19.03,
+      "rsi6": 47.0,
+      "vr20": 0.48,
+      "ma5_gt_ma20": true,
+      "slope20": 19.03
+     },
+     "ret20": 21.24,
+     "sector_avg": 16.6,
+     "excess": 4.64
+    },
+    {
+     "sector": "有色",
+     "anchor": "赤峰黄金",
+     "code": "sh600988",
+     "features": {
+      "pos60": -17.5,
+      "chg20": 54.81,
+      "rsi6": 12.4,
+      "vr20": 1.16,
+      "ma5_gt_ma20": true,
+      "slope20": 54.81
+     },
+     "ret20": 0.18,
+     "sector_avg": 4.75,
+     "excess": -4.57
+    },
+    {
+     "sector": "煤炭能源",
+     "anchor": "广汇能源",
+     "code": "sh600256",
+     "features": {
+      "pos60": 0.0,
+      "chg20": 23.52,
+      "rsi6": 76.0,
+      "vr20": 2.04,
+      "ma5_gt_ma20": true,
+      "slope20": 23.52
+     },
+     "ret20": -4.72,
+     "sector_avg": 5.78,
+     "excess": -10.5
+    }
+   ]
+  },
+  {
+   "start": "2014-10-27",
+   "end": "2014-11-24",
+   "index_fwd20": 10.58,
+   "n_sectors": 3,
+   "lead": 1,
+   "lead_pct": 33.3,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "泰格医药",
+     "code": "sz300347",
+     "features": {
+      "pos60": -1.9,
+      "chg20": 25.12,
+      "rsi6": 71.9,
+      "vr20": 1.0,
+      "ma5_gt_ma20": true,
+      "slope20": 25.12
+     },
+     "ret20": -18.14,
+     "sector_avg": 4.46,
+     "excess": -22.6
+    },
+    {
+     "sector": "PCB",
+     "anchor": "沪电股份",
+     "code": "sz002463",
+     "features": {
+      "pos60": -9.2,
+      "chg20": 18.27,
+      "rsi6": 25.7,
+      "vr20": 0.42,
+      "ma5_gt_ma20": true,
+      "slope20": 18.27
+     },
+     "ret20": 4.11,
+     "sector_avg": 1.04,
+     "excess": 3.07
+    },
+    {
+     "sector": "煤炭能源",
+     "anchor": "晋控煤业",
+     "code": "sh601001",
+     "features": {
+      "pos60": -15.9,
+      "chg20": 10.33,
+      "rsi6": 23.9,
+      "vr20": 0.47,
+      "ma5_gt_ma20": true,
+      "slope20": 10.33
+     },
+     "ret20": 5.15,
+     "sector_avg": 7.21,
+     "excess": -2.06
+    }
+   ]
+  },
+  {
+   "start": "2014-12-24",
+   "end": "2015-01-23",
+   "index_fwd20": 12.76,
+   "n_sectors": 2,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": [
+    {
+     "sector": "有色",
+     "anchor": "中国铝业",
+     "code": "sh601600",
+     "features": {
+      "pos60": -5.6,
+      "chg20": 41.77,
+      "rsi6": 69.5,
+      "vr20": 1.18,
+      "ma5_gt_ma20": true,
+      "slope20": 41.77
+     },
+     "ret20": -3.29,
+     "sector_avg": 11.31,
+     "excess": -14.6
+    },
+    {
+     "sector": "煤炭能源",
+     "anchor": "中煤能源",
+     "code": "sh601898",
+     "features": {
+      "pos60": -7.6,
+      "chg20": 29.29,
+      "rsi6": 63.0,
+      "vr20": 0.77,
+      "ma5_gt_ma20": true,
+      "slope20": 29.29
+     },
+     "ret20": -1.8,
+     "sector_avg": 0.81,
+     "excess": -2.61
+    }
+   ]
+  },
+  {
+   "start": "2015-02-06",
+   "end": "2015-03-13",
+   "index_fwd20": 9.66,
+   "n_sectors": 3,
+   "lead": 1,
+   "lead_pct": 33.3,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "泰格医药",
+     "code": "sz300347",
+     "features": {
+      "pos60": -6.4,
+      "chg20": 16.95,
+      "rsi6": 56.7,
+      "vr20": 0.68,
+      "ma5_gt_ma20": true,
+      "slope20": 16.95
+     },
+     "ret20": 36.94,
+     "sector_avg": 16.0,
+     "excess": 20.95
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "浪潮信息",
+     "code": "sz000977",
+     "features": {
+      "pos60": 0.0,
+      "chg20": 27.1,
+      "rsi6": 95.5,
+      "vr20": 2.18,
+      "ma5_gt_ma20": true,
+      "slope20": 27.1
+     },
+     "ret20": 5.01,
+     "sector_avg": 25.66,
+     "excess": -20.65
+    },
+    {
+     "sector": "半导体",
+     "anchor": "通富微电",
+     "code": "sz002156",
+     "features": {
+      "pos60": -10.7,
+      "chg20": 24.95,
+      "rsi6": 38.9,
+      "vr20": 0.97,
+      "ma5_gt_ma20": true,
+      "slope20": 24.95
+     },
+     "ret20": 7.97,
+     "sector_avg": 8.08,
+     "excess": -0.11
+    }
+   ]
+  },
+  {
+   "start": "2015-05-07",
+   "end": "2015-06-04",
+   "index_fwd20": 20.3,
+   "n_sectors": 3,
+   "lead": 2,
+   "lead_pct": 66.7,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "佐力药业",
+     "code": "sz300181",
+     "features": {
+      "pos60": -13.4,
+      "chg20": 41.75,
+      "rsi6": 30.0,
+      "vr20": 0.82,
+      "ma5_gt_ma20": true,
+      "slope20": 41.75
+     },
+     "ret20": 81.31,
+     "sector_avg": 49.95,
+     "excess": 31.36
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "中科曙光",
+     "code": "sh603019",
+     "features": {
+      "pos60": -12.6,
+      "chg20": 84.94,
+      "rsi6": 59.0,
+      "vr20": 0.49,
+      "ma5_gt_ma20": true,
+      "slope20": 84.94
+     },
+     "ret20": 10.42,
+     "sector_avg": 73.58,
+     "excess": -63.16
+    },
+    {
+     "sector": "有色",
+     "anchor": "赤峰黄金",
+     "code": "sh600988",
+     "features": {
+      "pos60": -19.9,
+      "chg20": 22.73,
+      "rsi6": 36.5,
+      "vr20": 0.41,
+      "ma5_gt_ma20": true,
+      "slope20": 22.73
+     },
+     "ret20": 41.31,
+     "sector_avg": 30.07,
+     "excess": 11.23
+    }
+   ]
+  },
+  {
+   "start": "2015-07-08",
+   "end": "2015-08-05",
+   "index_fwd20": 5.34,
+   "n_sectors": 0,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": []
+  },
+  {
+   "start": "2015-08-26",
+   "end": "2015-09-25",
+   "index_fwd20": 5.64,
+   "n_sectors": 0,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": []
+  },
+  {
+   "start": "2015-11-27",
+   "end": "2015-12-25",
+   "index_fwd20": 5.58,
+   "n_sectors": 6,
+   "lead": 3,
+   "lead_pct": 50.0,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "安科生物",
+     "code": "sz300009",
+     "features": {
+      "pos60": -11.4,
+      "chg20": 57.71,
+      "rsi6": 47.6,
+      "vr20": 1.33,
+      "ma5_gt_ma20": true,
+      "slope20": 57.71
+     },
+     "ret20": 44.86,
+     "sector_avg": 10.97,
+     "excess": 33.89
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "天孚通信",
+     "code": "sz300394",
+     "features": {
+      "pos60": -19.3,
+      "chg20": 58.42,
+      "rsi6": 52.9,
+      "vr20": 0.9,
+      "ma5_gt_ma20": true,
+      "slope20": 58.42
+     },
+     "ret20": 50.34,
+     "sector_avg": 25.71,
+     "excess": 24.64
+    },
+    {
+     "sector": "机器人",
+     "anchor": "拓普集团",
+     "code": "sh601689",
+     "features": {
+      "pos60": -14.9,
+      "chg20": 24.37,
+      "rsi6": 44.3,
+      "vr20": 0.72,
+      "ma5_gt_ma20": true,
+      "slope20": 24.37
+     },
+     "ret20": 30.22,
+     "sector_avg": 15.75,
+     "excess": 14.46
+    },
+    {
+     "sector": "PCB",
+     "anchor": "胜宏科技",
+     "code": "sz300476",
+     "features": {
+      "pos60": -10.0,
+      "chg20": 76.25,
+      "rsi6": 67.7,
+      "vr20": 1.08,
+      "ma5_gt_ma20": true,
+      "slope20": 76.25
+     },
+     "ret20": 7.37,
+     "sector_avg": 48.01,
+     "excess": -40.64
+    },
+    {
+     "sector": "有色",
+     "anchor": "天齐锂业",
+     "code": "sz002466",
+     "features": {
+      "pos60": -17.9,
+      "chg20": 88.78,
+      "rsi6": 35.2,
+      "vr20": 0.74,
+      "ma5_gt_ma20": true,
+      "slope20": 88.78
+     },
+     "ret20": -3.23,
+     "sector_avg": 12.45,
+     "excess": -15.68
+    },
+    {
+     "sector": "半导体",
+     "anchor": "通富微电",
+     "code": "sz002156",
+     "features": {
+      "pos60": -10.4,
+      "chg20": 33.92,
+      "rsi6": 68.5,
+      "vr20": 1.36,
+      "ma5_gt_ma20": true,
+      "slope20": 33.92
+     },
+     "ret20": -3.9,
+     "sector_avg": -3.9,
+     "excess": 0.0
+    }
+   ]
+  },
+  {
+   "start": "2016-01-28",
+   "end": "2016-03-03",
+   "index_fwd20": 7.69,
+   "n_sectors": 0,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": []
+  },
+  {
+   "start": "2016-06-13",
+   "end": "2016-07-11",
+   "index_fwd20": 5.71,
+   "n_sectors": 4,
+   "lead": 2,
+   "lead_pct": 50.0,
+   "anchors": [
+    {
+     "sector": "半导体",
+     "anchor": "通富微电",
+     "code": "sz002156",
+     "features": {
+      "pos60": -10.7,
+      "chg20": 19.66,
+      "rsi6": 31.1,
+      "vr20": 1.41,
+      "ma5_gt_ma20": true,
+      "slope20": 19.66
+     },
+     "ret20": 20.31,
+     "sector_avg": 20.15,
+     "excess": 0.16
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "新易盛",
+     "code": "sz300502",
+     "features": {
+      "pos60": -19.0,
+      "chg20": 19.87,
+      "rsi6": 38.3,
+      "vr20": 1.45,
+      "ma5_gt_ma20": true,
+      "slope20": 19.87
+     },
+     "ret20": 57.68,
+     "sector_avg": 26.01,
+     "excess": 31.67
+    },
+    {
+     "sector": "机器人",
+     "anchor": "埃斯顿",
+     "code": "sz002747",
+     "features": {
+      "pos60": -10.0,
+      "chg20": 24.64,
+      "rsi6": 24.9,
+      "vr20": 1.35,
+      "ma5_gt_ma20": true,
+      "slope20": 24.64
+     },
+     "ret20": 7.33,
+     "sector_avg": 12.66,
+     "excess": -5.33
+    },
+    {
+     "sector": "有色",
+     "anchor": "洛阳钼业",
+     "code": "sh603993",
+     "features": {
+      "pos60": -12.5,
+      "chg20": 27.91,
+      "rsi6": 49.2,
+      "vr20": 1.26,
+      "ma5_gt_ma20": true,
+      "slope20": 27.91
+     },
+     "ret20": 10.09,
+     "sector_avg": 33.01,
+     "excess": -22.92
+    }
+   ]
+  },
+  {
+   "start": "2016-10-17",
+   "end": "2016-11-14",
+   "index_fwd20": 5.56,
+   "n_sectors": 5,
+   "lead": 3,
+   "lead_pct": 60.0,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "花园生物",
+     "code": "sz300401",
+     "features": {
+      "pos60": -3.1,
+      "chg20": 17.38,
+      "rsi6": 94.3,
+      "vr20": 0.97,
+      "ma5_gt_ma20": true,
+      "slope20": 17.38
+     },
+     "ret20": 7.47,
+     "sector_avg": 2.9,
+     "excess": 4.57
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "中际旭创",
+     "code": "sz300308",
+     "features": {
+      "pos60": -0.3,
+      "chg20": 69.5,
+      "rsi6": 100.0,
+      "vr20": 0.34,
+      "ma5_gt_ma20": true,
+      "slope20": 69.5
+     },
+     "ret20": 20.98,
+     "sector_avg": 5.83,
+     "excess": 15.15
+    },
+    {
+     "sector": "机器人",
+     "anchor": "埃斯顿",
+     "code": "sz002747",
+     "features": {
+      "pos60": -3.0,
+      "chg20": 11.64,
+      "rsi6": 90.3,
+      "vr20": 2.83,
+      "ma5_gt_ma20": true,
+      "slope20": 11.64
+     },
+     "ret20": 0.25,
+     "sector_avg": 1.88,
+     "excess": -1.63
+    },
+    {
+     "sector": "半导体",
+     "anchor": "长电科技",
+     "code": "sh600584",
+     "features": {
+      "pos60": -7.3,
+      "chg20": 12.49,
+      "rsi6": 59.9,
+      "vr20": 0.72,
+      "ma5_gt_ma20": true,
+      "slope20": 12.49
+     },
+     "ret20": -6.72,
+     "sector_avg": -6.72,
+     "excess": 0.0
+    },
+    {
+     "sector": "煤炭能源",
+     "anchor": "平煤股份",
+     "code": "sh601666",
+     "features": {
+      "pos60": -20.0,
+      "chg20": 33.47,
+      "rsi6": 69.2,
+      "vr20": 2.38,
+      "ma5_gt_ma20": true,
+      "slope20": 33.47
+     },
+     "ret20": 95.29,
+     "sector_avg": 42.06,
+     "excess": 53.23
+    }
+   ]
+  },
+  {
+   "start": "2017-12-27",
+   "end": "2018-01-25",
+   "index_fwd20": 8.32,
+   "n_sectors": 7,
+   "lead": 5,
+   "lead_pct": 71.4,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "佐力药业",
+     "code": "sz300181",
+     "features": {
+      "pos60": -10.8,
+      "chg20": 48.96,
+      "rsi6": 70.0,
+      "vr20": 2.61,
+      "ma5_gt_ma20": true,
+      "slope20": 48.96
+     },
+     "ret20": -17.64,
+     "sector_avg": 3.27,
+     "excess": -20.91
+    },
+    {
+     "sector": "消费",
+     "anchor": "美的集团",
+     "code": "sz000333",
+     "features": {
+      "pos60": -10.4,
+      "chg20": 10.73,
+      "rsi6": 42.1,
+      "vr20": 1.02,
+      "ma5_gt_ma20": true,
+      "slope20": 10.73
+     },
+     "ret20": 20.36,
+     "sector_avg": 15.63,
+     "excess": 4.73
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "中际旭创",
+     "code": "sz300308",
+     "features": {
+      "pos60": -3.6,
+      "chg20": 41.34,
+      "rsi6": 51.3,
+      "vr20": 0.56,
+      "ma5_gt_ma20": true,
+      "slope20": 41.34
+     },
+     "ret20": 11.68,
+     "sector_avg": -6.24,
+     "excess": 17.92
+    },
+    {
+     "sector": "机器人",
+     "anchor": "三花智控",
+     "code": "sz002050",
+     "features": {
+      "pos60": -10.6,
+      "chg20": 12.69,
+      "rsi6": 48.7,
+      "vr20": 1.52,
+      "ma5_gt_ma20": true,
+      "slope20": 12.69
+     },
+     "ret20": 16.85,
+     "sector_avg": -1.84,
+     "excess": 18.69
+    },
+    {
+     "sector": "PCB",
+     "anchor": "生益科技",
+     "code": "sh600183",
+     "features": {
+      "pos60": -10.7,
+      "chg20": 25.18,
+      "rsi6": 87.0,
+      "vr20": 1.07,
+      "ma5_gt_ma20": true,
+      "slope20": 25.18
+     },
+     "ret20": 8.78,
+     "sector_avg": -3.17,
+     "excess": 11.95
+    },
+    {
+     "sector": "有色",
+     "anchor": "紫金矿业",
+     "code": "sh601899",
+     "features": {
+      "pos60": -6.2,
+      "chg20": 20.81,
+      "rsi6": 100.0,
+      "vr20": 1.92,
+      "ma5_gt_ma20": true,
+      "slope20": 20.81
+     },
+     "ret20": 35.56,
+     "sector_avg": 6.5,
+     "excess": 29.06
+    },
+    {
+     "sector": "煤炭能源",
+     "anchor": "广汇能源",
+     "code": "sh600256",
+     "features": {
+      "pos60": -21.2,
+      "chg20": 51.77,
+      "rsi6": 51.6,
+      "vr20": 1.0,
+      "ma5_gt_ma20": true,
+      "slope20": 51.77
+     },
+     "ret20": -8.85,
+     "sector_avg": 123.85,
+     "excess": -132.7
+    }
+   ]
+  },
+  {
+   "start": "2018-10-18",
+   "end": "2018-11-15",
+   "index_fwd20": 7.31,
+   "n_sectors": 0,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": []
+  },
+  {
+   "start": "2019-01-30",
+   "end": "2019-03-06",
+   "index_fwd20": 20.44,
+   "n_sectors": 7,
+   "lead": 2,
+   "lead_pct": 28.6,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "云南白药",
+     "code": "sz000538",
+     "features": {
+      "pos60": -4.3,
+      "chg20": 11.66,
+      "rsi6": 52.9,
+      "vr20": 0.6,
+      "ma5_gt_ma20": true,
+      "slope20": 11.66
+     },
+     "ret20": 18.65,
+     "sector_avg": 38.08,
+     "excess": -19.44
+    },
+    {
+     "sector": "消费",
+     "anchor": "美的集团",
+     "code": "sz000333",
+     "features": {
+      "pos60": -3.8,
+      "chg20": 32.92,
+      "rsi6": 64.7,
+      "vr20": 0.99,
+      "ma5_gt_ma20": true,
+      "slope20": 32.92
+     },
+     "ret20": 30.63,
+     "sector_avg": 79.26,
+     "excess": -48.63
+    },
+    {
+     "sector": "半导体",
+     "anchor": "长电科技",
+     "code": "sh600584",
+     "features": {
+      "pos60": -19.4,
+      "chg20": 15.61,
+      "rsi6": 26.7,
+      "vr20": 1.04,
+      "ma5_gt_ma20": true,
+      "slope20": 15.61
+     },
+     "ret20": 65.31,
+     "sector_avg": 45.99,
+     "excess": 19.32
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "新易盛",
+     "code": "sz300502",
+     "features": {
+      "pos60": -19.7,
+      "chg20": 11.35,
+      "rsi6": 30.2,
+      "vr20": 0.24,
+      "ma5_gt_ma20": true,
+      "slope20": 11.35
+     },
+     "ret20": 72.92,
+     "sector_avg": 57.07,
+     "excess": 15.85
+    },
+    {
+     "sector": "机器人",
+     "anchor": "汇川技术",
+     "code": "sz300124",
+     "features": {
+      "pos60": -12.3,
+      "chg20": 12.78,
+      "rsi6": 39.4,
+      "vr20": 0.63,
+      "ma5_gt_ma20": true,
+      "slope20": 12.78
+     },
+     "ret20": 32.38,
+     "sector_avg": 38.92,
+     "excess": -6.54
+    },
+    {
+     "sector": "PCB",
+     "anchor": "深南电路",
+     "code": "sz002916",
+     "features": {
+      "pos60": -6.6,
+      "chg20": 20.74,
+      "rsi6": 52.7,
+      "vr20": 0.8,
+      "ma5_gt_ma20": true,
+      "slope20": 20.74
+     },
+     "ret20": 36.33,
+     "sector_avg": 41.9,
+     "excess": -5.57
+    },
+    {
+     "sector": "煤炭能源",
+     "anchor": "中国神华",
+     "code": "sh601088",
+     "features": {
+      "pos60": -24.5,
+      "chg20": 84.55,
+      "rsi6": 67.6,
+      "vr20": 0.58,
+      "ma5_gt_ma20": true,
+      "slope20": 84.55
+     },
+     "ret20": 39.16,
+     "sector_avg": 51.6,
+     "excess": -12.43
+    }
+   ]
+  },
+  {
+   "start": "2019-05-23",
+   "end": "2019-06-21",
+   "index_fwd20": 5.24,
+   "n_sectors": 1,
+   "lead": 1,
+   "lead_pct": 100.0,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "花园生物",
+     "code": "sz300401",
+     "features": {
+      "pos60": -3.5,
+      "chg20": 20.2,
+      "rsi6": 100.0,
+      "vr20": 3.0,
+      "ma5_gt_ma20": true,
+      "slope20": 20.2
+     },
+     "ret20": 19.33,
+     "sector_avg": 5.25,
+     "excess": 14.07
+    }
+   ]
+  },
+  {
+   "start": "2019-08-07",
+   "end": "2019-09-04",
+   "index_fwd20": 6.82,
+   "n_sectors": 5,
+   "lead": 2,
+   "lead_pct": 40.0,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "科伦药业",
+     "code": "sz002422",
+     "features": {
+      "pos60": -2.3,
+      "chg20": 14.77,
+      "rsi6": 47.7,
+      "vr20": 1.05,
+      "ma5_gt_ma20": true,
+      "slope20": 14.77
+     },
+     "ret20": -12.62,
+     "sector_avg": 13.26,
+     "excess": -25.88
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "新易盛",
+     "code": "sz300502",
+     "features": {
+      "pos60": -11.3,
+      "chg20": 21.92,
+      "rsi6": 31.6,
+      "vr20": 1.03,
+      "ma5_gt_ma20": true,
+      "slope20": 21.92
+     },
+     "ret20": 39.24,
+     "sector_avg": 23.58,
+     "excess": 15.65
+    },
+    {
+     "sector": "PCB",
+     "anchor": "生益科技",
+     "code": "sh600183",
+     "features": {
+      "pos60": -6.8,
+      "chg20": 38.33,
+      "rsi6": 51.8,
+      "vr20": 1.28,
+      "ma5_gt_ma20": true,
+      "slope20": 38.33
+     },
+     "ret20": 53.87,
+     "sector_avg": 41.09,
+     "excess": 12.78
+    },
+    {
+     "sector": "有色",
+     "anchor": "紫金矿业",
+     "code": "sh601899",
+     "features": {
+      "pos60": -6.8,
+      "chg20": 24.79,
+      "rsi6": 64.7,
+      "vr20": 1.97,
+      "ma5_gt_ma20": true,
+      "slope20": 24.79
+     },
+     "ret20": -12.58,
+     "sector_avg": 1.78,
+     "excess": -14.36
+    },
+    {
+     "sector": "煤炭能源",
+     "anchor": "陕西煤业",
+     "code": "sh601225",
+     "features": {
+      "pos60": -27.0,
+      "chg20": 86.93,
+      "rsi6": 39.6,
+      "vr20": 1.01,
+      "ma5_gt_ma20": true,
+      "slope20": 86.93
+     },
+     "ret20": 6.36,
+     "sector_avg": 28.63,
+     "excess": -22.28
+    }
+   ]
+  },
+  {
+   "start": "2020-02-03",
+   "end": "2020-03-02",
+   "index_fwd20": 8.17,
+   "n_sectors": 6,
+   "lead": 4,
+   "lead_pct": 66.7,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "英科医疗",
+     "code": "sz300677",
+     "features": {
+      "pos60": -6.5,
+      "chg20": 129.26,
+      "rsi6": 77.9,
+      "vr20": 3.26,
+      "ma5_gt_ma20": true,
+      "slope20": 129.26
+     },
+     "ret20": 106.65,
+     "sector_avg": 15.18,
+     "excess": 91.47
+    },
+    {
+     "sector": "半导体",
+     "anchor": "通富微电",
+     "code": "sz002156",
+     "features": {
+      "pos60": -10.1,
+      "chg20": 27.92,
+      "rsi6": 66.5,
+      "vr20": 0.09,
+      "ma5_gt_ma20": true,
+      "slope20": 27.92
+     },
+     "ret20": 21.96,
+     "sector_avg": 20.6,
+     "excess": 1.36
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "新易盛",
+     "code": "sz300502",
+     "features": {
+      "pos60": -16.8,
+      "chg20": 10.18,
+      "rsi6": 60.4,
+      "vr20": 0.3,
+      "ma5_gt_ma20": true,
+      "slope20": 10.18
+     },
+     "ret20": 66.93,
+     "sector_avg": 42.4,
+     "excess": 24.53
+    },
+    {
+     "sector": "机器人",
+     "anchor": "拓普集团",
+     "code": "sh601689",
+     "features": {
+      "pos60": -12.9,
+      "chg20": 21.86,
+      "rsi6": 44.7,
+      "vr20": 1.26,
+      "ma5_gt_ma20": true,
+      "slope20": 21.86
+     },
+     "ret20": 0.77,
+     "sector_avg": 13.21,
+     "excess": -12.43
+    },
+    {
+     "sector": "PCB",
+     "anchor": "胜宏科技",
+     "code": "sz300476",
+     "features": {
+      "pos60": -17.1,
+      "chg20": 17.91,
+      "rsi6": 44.2,
+      "vr20": 0.62,
+      "ma5_gt_ma20": true,
+      "slope20": 17.91
+     },
+     "ret20": 29.27,
+     "sector_avg": 37.76,
+     "excess": -8.49
+    },
+    {
+     "sector": "有色",
+     "anchor": "赤峰黄金",
+     "code": "sh600988",
+     "features": {
+      "pos60": -13.5,
+      "chg20": 21.51,
+      "rsi6": 69.5,
+      "vr20": 1.15,
+      "ma5_gt_ma20": true,
+      "slope20": 21.51
+     },
+     "ret20": 56.99,
+     "sector_avg": 18.14,
+     "excess": 38.86
+    }
+   ]
+  },
+  {
+   "start": "2020-03-23",
+   "end": "2020-04-21",
+   "index_fwd20": 6.27,
+   "n_sectors": 2,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "晨光生物",
+     "code": "sz300138",
+     "features": {
+      "pos60": -7.9,
+      "chg20": 24.33,
+      "rsi6": 49.7,
+      "vr20": 0.6,
+      "ma5_gt_ma20": true,
+      "slope20": 24.33
+     },
+     "ret20": 4.25,
+     "sector_avg": 18.9,
+     "excess": -14.64
+    },
+    {
+     "sector": "有色",
+     "anchor": "永杉锂业",
+     "code": "sh603399",
+     "features": {
+      "pos60": -16.3,
+      "chg20": 34.11,
+      "rsi6": 99.7,
+      "vr20": 0.12,
+      "ma5_gt_ma20": true,
+      "slope20": 34.11
+     },
+     "ret20": -31.91,
+     "sector_avg": 8.45,
+     "excess": -40.35
+    }
+   ]
+  },
+  {
+   "start": "2020-05-22",
+   "end": "2020-06-19",
+   "index_fwd20": 5.47,
+   "n_sectors": 6,
+   "lead": 1,
+   "lead_pct": 16.7,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "雪榕生物",
+     "code": "sz300511",
+     "features": {
+      "pos60": -4.8,
+      "chg20": 39.53,
+      "rsi6": 96.0,
+      "vr20": 1.16,
+      "ma5_gt_ma20": true,
+      "slope20": 39.53
+     },
+     "ret20": -3.88,
+     "sector_avg": 18.92,
+     "excess": -22.8
+    },
+    {
+     "sector": "消费",
+     "anchor": "山西汾酒",
+     "code": "sh600809",
+     "features": {
+      "pos60": -5.6,
+      "chg20": 32.83,
+      "rsi6": 54.4,
+      "vr20": 1.0,
+      "ma5_gt_ma20": true,
+      "slope20": 32.83
+     },
+     "ret20": 24.25,
+     "sector_avg": 20.68,
+     "excess": 3.57
+    },
+    {
+     "sector": "半导体",
+     "anchor": "长电科技",
+     "code": "sh600584",
+     "features": {
+      "pos60": -16.3,
+      "chg20": 32.76,
+      "rsi6": 53.5,
+      "vr20": 1.03,
+      "ma5_gt_ma20": true,
+      "slope20": 32.76
+     },
+     "ret20": -3.65,
+     "sector_avg": 3.06,
+     "excess": -6.71
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "中科曙光",
+     "code": "sh603019",
+     "features": {
+      "pos60": -9.9,
+      "chg20": 10.79,
+      "rsi6": 42.3,
+      "vr20": 0.82,
+      "ma5_gt_ma20": true,
+      "slope20": 10.79
+     },
+     "ret20": 4.57,
+     "sector_avg": 13.42,
+     "excess": -8.85
+    },
+    {
+     "sector": "机器人",
+     "anchor": "汇川技术",
+     "code": "sz300124",
+     "features": {
+      "pos60": -5.3,
+      "chg20": 17.05,
+      "rsi6": 25.8,
+      "vr20": 0.92,
+      "ma5_gt_ma20": true,
+      "slope20": 17.05
+     },
+     "ret20": 1.53,
+     "sector_avg": 19.96,
+     "excess": -18.43
+    },
+    {
+     "sector": "有色",
+     "anchor": "赤峰黄金",
+     "code": "sh600988",
+     "features": {
+      "pos60": -9.0,
+      "chg20": 14.41,
+      "rsi6": 61.9,
+      "vr20": 1.13,
+      "ma5_gt_ma20": true,
+      "slope20": 14.41
+     },
+     "ret20": 2.23,
+     "sector_avg": 10.88,
+     "excess": -8.65
+    }
+   ]
+  },
+  {
+   "start": "2020-07-24",
+   "end": "2020-08-21",
+   "index_fwd20": 5.75,
+   "n_sectors": 7,
+   "lead": 4,
+   "lead_pct": 57.1,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "雪榕生物",
+     "code": "sz300511",
+     "features": {
+      "pos60": -9.7,
+      "chg20": 58.25,
+      "rsi6": 71.5,
+      "vr20": 1.14,
+      "ma5_gt_ma20": true,
+      "slope20": 58.25
+     },
+     "ret20": 5.54,
+     "sector_avg": 3.05,
+     "excess": 2.48
+    },
+    {
+     "sector": "消费",
+     "anchor": "山西汾酒",
+     "code": "sh600809",
+     "features": {
+      "pos60": -7.8,
+      "chg20": 23.08,
+      "rsi6": 61.6,
+      "vr20": 0.99,
+      "ma5_gt_ma20": true,
+      "slope20": 23.08
+     },
+     "ret20": 7.01,
+     "sector_avg": 12.0,
+     "excess": -4.99
+    },
+    {
+     "sector": "半导体",
+     "anchor": "长电科技",
+     "code": "sh600584",
+     "features": {
+      "pos60": -26.8,
+      "chg20": 27.48,
+      "rsi6": 40.2,
+      "vr20": 0.8,
+      "ma5_gt_ma20": true,
+      "slope20": 27.48
+     },
+     "ret20": 9.99,
+     "sector_avg": -2.15,
+     "excess": 12.13
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "润泽科技",
+     "code": "sz300442",
+     "features": {
+      "pos60": -12.5,
+      "chg20": 30.5,
+      "rsi6": 50.0,
+      "vr20": 0.7,
+      "ma5_gt_ma20": true,
+      "slope20": 30.5
+     },
+     "ret20": 11.4,
+     "sector_avg": 0.86,
+     "excess": 10.54
+    },
+    {
+     "sector": "机器人",
+     "anchor": "埃斯顿",
+     "code": "sz002747",
+     "features": {
+      "pos60": -11.0,
+      "chg20": 45.44,
+      "rsi6": 63.8,
+      "vr20": 1.28,
+      "ma5_gt_ma20": true,
+      "slope20": 45.44
+     },
+     "ret20": 2.24,
+     "sector_avg": 18.31,
+     "excess": -16.07
+    },
+    {
+     "sector": "有色",
+     "anchor": "紫金矿业",
+     "code": "sh601899",
+     "features": {
+      "pos60": -11.5,
+      "chg20": 63.98,
+      "rsi6": 69.9,
+      "vr20": 0.93,
+      "ma5_gt_ma20": true,
+      "slope20": 63.98
+     },
+     "ret20": 16.47,
+     "sector_avg": 5.17,
+     "excess": 11.31
+    },
+    {
+     "sector": "煤炭能源",
+     "anchor": "晋控煤业",
+     "code": "sh601001",
+     "features": {
+      "pos60": -29.2,
+      "chg20": 176.4,
+      "rsi6": 65.0,
+      "vr20": 1.0,
+      "ma5_gt_ma20": true,
+      "slope20": 176.4
+     },
+     "ret20": -8.72,
+     "sector_avg": 39.91,
+     "excess": -48.63
+    }
+   ]
+  },
+  {
+   "start": "2020-10-30",
+   "end": "2020-11-27",
+   "index_fwd20": 5.7,
+   "n_sectors": 5,
+   "lead": 2,
+   "lead_pct": 40.0,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "泰格医药",
+     "code": "sz300347",
+     "features": {
+      "pos60": -5.1,
+      "chg20": 25.04,
+      "rsi6": 63.0,
+      "vr20": 1.27,
+      "ma5_gt_ma20": true,
+      "slope20": 25.04
+     },
+     "ret20": -8.3,
+     "sector_avg": -5.65,
+     "excess": -2.65
+    },
+    {
+     "sector": "消费",
+     "anchor": "汤臣倍健",
+     "code": "sz300146",
+     "features": {
+      "pos60": -5.4,
+      "chg20": 31.02,
+      "rsi6": 83.0,
+      "vr20": 1.53,
+      "ma5_gt_ma20": true,
+      "slope20": 31.02
+     },
+     "ret20": -2.79,
+     "sector_avg": 7.83,
+     "excess": -10.62
+    },
+    {
+     "sector": "半导体",
+     "anchor": "中芯国际",
+     "code": "sh688981",
+     "features": {
+      "pos60": -29.2,
+      "chg20": 14.2,
+      "rsi6": 91.8,
+      "vr20": 2.42,
+      "ma5_gt_ma20": true,
+      "slope20": 14.2
+     },
+     "ret20": -5.32,
+     "sector_avg": 3.19,
+     "excess": -8.51
+    },
+    {
+     "sector": "机器人",
+     "anchor": "埃斯顿",
+     "code": "sz002747",
+     "features": {
+      "pos60": -10.0,
+      "chg20": 21.42,
+      "rsi6": 48.8,
+      "vr20": 1.42,
+      "ma5_gt_ma20": true,
+      "slope20": 21.42
+     },
+     "ret20": 13.14,
+     "sector_avg": 5.21,
+     "excess": 7.93
+    },
+    {
+     "sector": "有色",
+     "anchor": "紫金矿业",
+     "code": "sh601899",
+     "features": {
+      "pos60": -9.4,
+      "chg20": 25.19,
+      "rsi6": 53.2,
+      "vr20": 1.06,
+      "ma5_gt_ma20": true,
+      "slope20": 25.19
+     },
+     "ret20": 40.66,
+     "sector_avg": 26.68,
+     "excess": 13.99
+    }
+   ]
+  },
+  {
+   "start": "2020-12-11",
+   "end": "2021-01-11",
+   "index_fwd20": 5.51,
+   "n_sectors": 6,
+   "lead": 5,
+   "lead_pct": 83.3,
+   "anchors": [
+    {
+     "sector": "消费",
+     "anchor": "山西汾酒",
+     "code": "sh600809",
+     "features": {
+      "pos60": -2.2,
+      "chg20": 19.14,
+      "rsi6": 95.2,
+      "vr20": 1.53,
+      "ma5_gt_ma20": true,
+      "slope20": 19.14
+     },
+     "ret20": 37.11,
+     "sector_avg": 7.6,
+     "excess": 29.51
+    },
+    {
+     "sector": "医药",
+     "anchor": "英科医疗",
+     "code": "sz300677",
+     "features": {
+      "pos60": -1.6,
+      "chg20": 31.1,
+      "rsi6": 86.8,
+      "vr20": 1.47,
+      "ma5_gt_ma20": true,
+      "slope20": 31.1
+     },
+     "ret20": 54.49,
+     "sector_avg": 4.83,
+     "excess": 49.65
+    },
+    {
+     "sector": "半导体",
+     "anchor": "澜起科技",
+     "code": "sh688008",
+     "features": {
+      "pos60": -0.4,
+      "chg20": 22.21,
+      "rsi6": 95.2,
+      "vr20": 4.14,
+      "ma5_gt_ma20": true,
+      "slope20": 22.21
+     },
+     "ret20": -3.1,
+     "sector_avg": -3.85,
+     "excess": 0.75
+    },
+    {
+     "sector": "机器人",
+     "anchor": "绿的谐波",
+     "code": "sh688017",
+     "features": {
+      "pos60": -7.3,
+      "chg20": 16.48,
+      "rsi6": 70.3,
+      "vr20": 1.45,
+      "ma5_gt_ma20": true,
+      "slope20": 16.48
+     },
+     "ret20": 6.41,
+     "sector_avg": 16.57,
+     "excess": -10.16
+    },
+    {
+     "sector": "有色",
+     "anchor": "江西铜业",
+     "code": "sh600362",
+     "features": {
+      "pos60": -15.6,
+      "chg20": 31.69,
+      "rsi6": 39.5,
+      "vr20": 1.22,
+      "ma5_gt_ma20": true,
+      "slope20": 31.69
+     },
+     "ret20": 19.46,
+     "sector_avg": 17.62,
+     "excess": 1.83
+    },
+    {
+     "sector": "煤炭能源",
+     "anchor": "晋控煤业",
+     "code": "sh601001",
+     "features": {
+      "pos60": -21.8,
+      "chg20": 32.36,
+      "rsi6": 48.1,
+      "vr20": 0.99,
+      "ma5_gt_ma20": true,
+      "slope20": 32.36
+     },
+     "ret20": -7.64,
+     "sector_avg": -18.32,
+     "excess": 10.68
+    }
+   ]
+  },
+  {
+   "start": "2021-05-07",
+   "end": "2021-06-04",
+   "index_fwd20": 5.06,
+   "n_sectors": 5,
+   "lead": 3,
+   "lead_pct": 60.0,
+   "anchors": [
+    {
+     "sector": "消费",
+     "anchor": "汤臣倍健",
+     "code": "sz300146",
+     "features": {
+      "pos60": -3.3,
+      "chg20": 20.55,
+      "rsi6": 85.1,
+      "vr20": 1.02,
+      "ma5_gt_ma20": true,
+      "slope20": 20.55
+     },
+     "ret20": 13.33,
+     "sector_avg": 10.74,
+     "excess": 2.58
+    },
+    {
+     "sector": "医药",
+     "anchor": "复星医药",
+     "code": "sh600196",
+     "features": {
+      "pos60": -9.7,
+      "chg20": 37.3,
+      "rsi6": 63.7,
+      "vr20": 2.08,
+      "ma5_gt_ma20": true,
+      "slope20": 37.3
+     },
+     "ret20": 18.83,
+     "sector_avg": 13.42,
+     "excess": 5.4
+    },
+    {
+     "sector": "机器人",
+     "anchor": "绿的谐波",
+     "code": "sh688017",
+     "features": {
+      "pos60": -17.4,
+      "chg20": 27.49,
+      "rsi6": 55.2,
+      "vr20": 1.2,
+      "ma5_gt_ma20": true,
+      "slope20": 27.49
+     },
+     "ret20": 5.08,
+     "sector_avg": 4.96,
+     "excess": 0.12
+    },
+    {
+     "sector": "有色",
+     "anchor": "中国铝业",
+     "code": "sh601600",
+     "features": {
+      "pos60": 0.0,
+      "chg20": 45.35,
+      "rsi6": 87.8,
+      "vr20": 2.59,
+      "ma5_gt_ma20": true,
+      "slope20": 45.35
+     },
+     "ret20": -1.95,
+     "sector_avg": -1.21,
+     "excess": -0.74
+    },
+    {
+     "sector": "煤炭能源",
+     "anchor": "晋控煤业",
+     "code": "sh601001",
+     "features": {
+      "pos60": -1.9,
+      "chg20": 156.46,
+      "rsi6": 98.8,
+      "vr20": 2.19,
+      "ma5_gt_ma20": true,
+      "slope20": 156.46
+     },
+     "ret20": -7.25,
+     "sector_avg": 1.05,
+     "excess": -8.3
+    }
+   ]
+  },
+  {
+   "start": "2021-07-28",
+   "end": "2021-08-25",
+   "index_fwd20": 5.32,
+   "n_sectors": 6,
+   "lead": 2,
+   "lead_pct": 33.3,
+   "anchors": [
+    {
+     "sector": "消费",
+     "anchor": "西部牧业",
+     "code": "sz300106",
+     "features": {
+      "pos60": 0.0,
+      "chg20": 31.85,
+      "rsi6": 82.0,
+      "vr20": 5.46,
+      "ma5_gt_ma20": true,
+      "slope20": 31.85
+     },
+     "ret20": -4.63,
+     "sector_avg": 1.33,
+     "excess": -5.95
+    },
+    {
+     "sector": "医药",
+     "anchor": "沃森生物",
+     "code": "sz300142",
+     "features": {
+      "pos60": -10.0,
+      "chg20": 17.58,
+      "rsi6": 35.2,
+      "vr20": 1.15,
+      "ma5_gt_ma20": true,
+      "slope20": 17.58
+     },
+     "ret20": 15.34,
+     "sector_avg": 1.85,
+     "excess": 13.49
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "新易盛",
+     "code": "sz300502",
+     "features": {
+      "pos60": -1.0,
+      "chg20": 45.56,
+      "rsi6": 91.6,
+      "vr20": 2.15,
+      "ma5_gt_ma20": true,
+      "slope20": 45.56
+     },
+     "ret20": -13.98,
+     "sector_avg": -4.82,
+     "excess": -9.16
+    },
+    {
+     "sector": "PCB",
+     "anchor": "生益科技",
+     "code": "sh600183",
+     "features": {
+      "pos60": -2.6,
+      "chg20": 17.16,
+      "rsi6": 88.5,
+      "vr20": 5.85,
+      "ma5_gt_ma20": true,
+      "slope20": 17.16
+     },
+     "ret20": -6.83,
+     "sector_avg": -7.15,
+     "excess": 0.31
+    },
+    {
+     "sector": "有色",
+     "anchor": "招金黄金",
+     "code": "sz000506",
+     "features": {
+      "pos60": -10.2,
+      "chg20": 94.23,
+      "rsi6": 61.1,
+      "vr20": 2.27,
+      "ma5_gt_ma20": true,
+      "slope20": 94.23
+     },
+     "ret20": -12.38,
+     "sector_avg": 21.0,
+     "excess": -33.37
+    },
+    {
+     "sector": "煤炭能源",
+     "anchor": "兖矿能源",
+     "code": "sh600188",
+     "features": {
+      "pos60": -5.6,
+      "chg20": 164.3,
+      "rsi6": 77.3,
+      "vr20": 1.5,
+      "ma5_gt_ma20": true,
+      "slope20": 164.3
+     },
+     "ret20": -8.34,
+     "sector_avg": 34.66,
+     "excess": -43.0
+    }
+   ]
+  },
+  {
+   "start": "2022-03-15",
+   "end": "2022-04-14",
+   "index_fwd20": 5.28,
+   "n_sectors": 3,
+   "lead": 2,
+   "lead_pct": 66.7,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "翰宇药业",
+     "code": "sz300199",
+     "features": {
+      "pos60": -7.2,
+      "chg20": 63.84,
+      "rsi6": 61.9,
+      "vr20": 1.43,
+      "ma5_gt_ma20": true,
+      "slope20": 63.84
+     },
+     "ret20": -28.02,
+     "sector_avg": -0.43,
+     "excess": -27.59
+    },
+    {
+     "sector": "有色",
+     "anchor": "永杉锂业",
+     "code": "sh603399",
+     "features": {
+      "pos60": -25.1,
+      "chg20": 50.6,
+      "rsi6": 41.7,
+      "vr20": 0.99,
+      "ma5_gt_ma20": true,
+      "slope20": 50.6
+     },
+     "ret20": 26.91,
+     "sector_avg": 13.1,
+     "excess": 13.81
+    },
+    {
+     "sector": "煤炭能源",
+     "anchor": "平煤股份",
+     "code": "sh601666",
+     "features": {
+      "pos60": -27.5,
+      "chg20": 14.13,
+      "rsi6": 25.7,
+      "vr20": 1.26,
+      "ma5_gt_ma20": true,
+      "slope20": 14.13
+     },
+     "ret20": 61.81,
+     "sector_avg": 55.65,
+     "excess": 6.15
+    }
+   ]
+  },
+  {
+   "start": "2022-04-26",
+   "end": "2022-05-27",
+   "index_fwd20": 8.45,
+   "n_sectors": 2,
+   "lead": 1,
+   "lead_pct": 50.0,
+   "anchors": [
+    {
+     "sector": "消费",
+     "anchor": "君亭酒店",
+     "code": "sz301073",
+     "features": {
+      "pos60": -14.0,
+      "chg20": 35.97,
+      "rsi6": 48.9,
+      "vr20": 1.0,
+      "ma5_gt_ma20": true,
+      "slope20": 35.97
+     },
+     "ret20": -2.76,
+     "sector_avg": 2.88,
+     "excess": -5.64
+    },
+    {
+     "sector": "医药",
+     "anchor": "华熙生物",
+     "code": "sh688363",
+     "features": {
+      "pos60": -3.2,
+      "chg20": 12.43,
+      "rsi6": 61.1,
+      "vr20": 2.32,
+      "ma5_gt_ma20": true,
+      "slope20": 12.43
+     },
+     "ret20": 9.84,
+     "sector_avg": 8.87,
+     "excess": 0.97
+    }
+   ]
+  },
+  {
+   "start": "2022-10-31",
+   "end": "2022-11-28",
+   "index_fwd20": 6.4,
+   "n_sectors": 5,
+   "lead": 1,
+   "lead_pct": 20.0,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "惠泰医疗",
+     "code": "sh688617",
+     "features": {
+      "pos60": -4.9,
+      "chg20": 97.16,
+      "rsi6": 46.8,
+      "vr20": 0.68,
+      "ma5_gt_ma20": true,
+      "slope20": 97.16
+     },
+     "ret20": -16.08,
+     "sector_avg": 3.26,
+     "excess": -19.34
+    },
+    {
+     "sector": "半导体",
+     "anchor": "赛微电子",
+     "code": "sz300456",
+     "features": {
+      "pos60": -11.6,
+      "chg20": 25.1,
+      "rsi6": 93.2,
+      "vr20": 4.81,
+      "ma5_gt_ma20": true,
+      "slope20": 25.1
+     },
+     "ret20": -15.05,
+     "sector_avg": -0.26,
+     "excess": -14.79
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "新易盛",
+     "code": "sz300502",
+     "features": {
+      "pos60": -13.0,
+      "chg20": 24.21,
+      "rsi6": 79.4,
+      "vr20": 2.3,
+      "ma5_gt_ma20": true,
+      "slope20": 24.21
+     },
+     "ret20": -0.92,
+     "sector_avg": -5.03,
+     "excess": 4.11
+    },
+    {
+     "sector": "机器人",
+     "anchor": "汇川技术",
+     "code": "sz300124",
+     "features": {
+      "pos60": -1.9,
+      "chg20": 15.87,
+      "rsi6": 73.8,
+      "vr20": 0.9,
+      "ma5_gt_ma20": true,
+      "slope20": 15.87
+     },
+     "ret20": 2.66,
+     "sector_avg": 3.72,
+     "excess": -1.06
+    },
+    {
+     "sector": "有色",
+     "anchor": "云南铜业",
+     "code": "sz000878",
+     "features": {
+      "pos60": -9.4,
+      "chg20": 10.48,
+      "rsi6": 58.3,
+      "vr20": 2.28,
+      "ma5_gt_ma20": true,
+      "slope20": 10.48
+     },
+     "ret20": 9.18,
+     "sector_avg": 9.98,
+     "excess": -0.8
+    }
+   ]
+  },
+  {
+   "start": "2022-12-23",
+   "end": "2023-01-30",
+   "index_fwd20": 7.34,
+   "n_sectors": 3,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": [
+    {
+     "sector": "消费",
+     "anchor": "西部牧业",
+     "code": "sz300106",
+     "features": {
+      "pos60": -7.9,
+      "chg20": 17.56,
+      "rsi6": 55.5,
+      "vr20": 0.72,
+      "ma5_gt_ma20": true,
+      "slope20": 17.56
+     },
+     "ret20": -7.84,
+     "sector_avg": 0.02,
+     "excess": -7.85
+    },
+    {
+     "sector": "医药",
+     "anchor": "翰宇药业",
+     "code": "sz300199",
+     "features": {
+      "pos60": -6.0,
+      "chg20": 39.7,
+      "rsi6": 56.4,
+      "vr20": 0.89,
+      "ma5_gt_ma20": true,
+      "slope20": 39.7
+     },
+     "ret20": -37.42,
+     "sector_avg": 8.92,
+     "excess": -46.35
+    },
+    {
+     "sector": "有色",
+     "anchor": "天山铝业",
+     "code": "sz002532",
+     "features": {
+      "pos60": -10.9,
+      "chg20": 15.03,
+      "rsi6": 13.0,
+      "vr20": 0.34,
+      "ma5_gt_ma20": true,
+      "slope20": 15.03
+     },
+     "ret20": 15.78,
+     "sector_avg": 16.49,
+     "excess": -0.71
+    }
+   ]
+  },
+  {
+   "start": "2024-01-22",
+   "end": "2024-02-27",
+   "index_fwd20": 9.4,
+   "n_sectors": 1,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": [
+    {
+     "sector": "煤炭能源",
+     "anchor": "陕西煤业",
+     "code": "sh601225",
+     "features": {
+      "pos60": -3.9,
+      "chg20": 12.2,
+      "rsi6": 51.9,
+      "vr20": 0.95,
+      "ma5_gt_ma20": true,
+      "slope20": 12.2
+     },
+     "ret20": 18.15,
+     "sector_avg": 23.14,
+     "excess": -4.99
+    }
+   ]
+  },
+  {
+   "start": "2024-09-13",
+   "end": "2024-10-22",
+   "index_fwd20": 21.51,
+   "n_sectors": 1,
+   "lead": 1,
+   "lead_pct": 100.0,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "皓元医药",
+     "code": "sh688131",
+     "features": {
+      "pos60": -4.7,
+      "chg20": 20.54,
+      "rsi6": 49.6,
+      "vr20": 0.54,
+      "ma5_gt_ma20": true,
+      "slope20": 20.54
+     },
+     "ret20": 37.9,
+     "sector_avg": 28.83,
+     "excess": 9.07
+    }
+   ]
+  },
+  {
+   "start": "2025-01-13",
+   "end": "2025-02-18",
+   "index_fwd20": 5.18,
+   "n_sectors": 4,
+   "lead": 3,
+   "lead_pct": 75.0,
+   "anchors": [
+    {
+     "sector": "半导体",
+     "anchor": "兆易创新",
+     "code": "sh603986",
+     "features": {
+      "pos60": -6.0,
+      "chg20": 27.06,
+      "rsi6": 73.1,
+      "vr20": 0.59,
+      "ma5_gt_ma20": true,
+      "slope20": 27.06
+     },
+     "ret20": 4.81,
+     "sector_avg": 4.03,
+     "excess": 0.78
+    },
+    {
+     "sector": "机器人",
+     "anchor": "绿的谐波",
+     "code": "sh688017",
+     "features": {
+      "pos60": -8.1,
+      "chg20": 13.65,
+      "rsi6": 99.8,
+      "vr20": 2.98,
+      "ma5_gt_ma20": true,
+      "slope20": 13.65
+     },
+     "ret20": 21.48,
+     "sector_avg": 23.17,
+     "excess": -1.69
+    },
+    {
+     "sector": "PCB",
+     "anchor": "深南电路",
+     "code": "sz002916",
+     "features": {
+      "pos60": -7.8,
+      "chg20": 24.72,
+      "rsi6": 65.4,
+      "vr20": 0.68,
+      "ma5_gt_ma20": true,
+      "slope20": 24.72
+     },
+     "ret20": 21.78,
+     "sector_avg": 19.01,
+     "excess": 2.76
+    },
+    {
+     "sector": "有色",
+     "anchor": "招金黄金",
+     "code": "sz000506",
+     "features": {
+      "pos60": -8.6,
+      "chg20": 30.23,
+      "rsi6": 80.3,
+      "vr20": 1.24,
+      "ma5_gt_ma20": true,
+      "slope20": 30.23
+     },
+     "ret20": 23.46,
+     "sector_avg": 3.31,
+     "excess": 20.14
+    }
+   ]
+  },
+  {
+   "start": "2025-04-07",
+   "end": "2025-05-08",
+   "index_fwd20": 8.25,
+   "n_sectors": 3,
+   "lead": 1,
+   "lead_pct": 33.3,
+   "anchors": [
+    {
+     "sector": "消费",
+     "anchor": "巨星农牧",
+     "code": "sh603477",
+     "features": {
+      "pos60": -4.8,
+      "chg20": 17.5,
+      "rsi6": 54.3,
+      "vr20": 2.24,
+      "ma5_gt_ma20": true,
+      "slope20": 17.5
+     },
+     "ret20": -2.26,
+     "sector_avg": 8.81,
+     "excess": -11.06
+    },
+    {
+     "sector": "医药",
+     "anchor": "回盛生物",
+     "code": "sz300871",
+     "features": {
+      "pos60": -17.3,
+      "chg20": 191.55,
+      "rsi6": 76.1,
+      "vr20": 2.75,
+      "ma5_gt_ma20": true,
+      "slope20": 191.55
+     },
+     "ret20": -30.1,
+     "sector_avg": 10.83,
+     "excess": -40.93
+    },
+    {
+     "sector": "有色",
+     "anchor": "赤峰黄金",
+     "code": "sh600988",
+     "features": {
+      "pos60": -9.7,
+      "chg20": 10.21,
+      "rsi6": 54.0,
+      "vr20": 1.88,
+      "ma5_gt_ma20": true,
+      "slope20": 10.21
+     },
+     "ret20": 26.35,
+     "sector_avg": 10.98,
+     "excess": 15.37
+    }
+   ]
+  },
+  {
+   "start": "2025-06-20",
+   "end": "2025-07-18",
+   "index_fwd20": 5.2,
+   "n_sectors": 5,
+   "lead": 2,
+   "lead_pct": 40.0,
+   "anchors": [
+    {
+     "sector": "消费",
+     "anchor": "君亭酒店",
+     "code": "sz301073",
+     "features": {
+      "pos60": -23.1,
+      "chg20": 10.95,
+      "rsi6": 51.1,
+      "vr20": 1.33,
+      "ma5_gt_ma20": true,
+      "slope20": 10.95
+     },
+     "ret20": -1.67,
+     "sector_avg": 2.16,
+     "excess": -3.83
+    },
+    {
+     "sector": "医药",
+     "anchor": "翰宇药业",
+     "code": "sz300199",
+     "features": {
+      "pos60": -12.4,
+      "chg20": 18.19,
+      "rsi6": 38.8,
+      "vr20": 0.8,
+      "ma5_gt_ma20": true,
+      "slope20": 18.19
+     },
+     "ret20": 19.16,
+     "sector_avg": 11.26,
+     "excess": 7.9
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "天孚通信",
+     "code": "sz300394",
+     "features": {
+      "pos60": -5.6,
+      "chg20": 38.45,
+      "rsi6": 47.9,
+      "vr20": 1.04,
+      "ma5_gt_ma20": true,
+      "slope20": 38.45
+     },
+     "ret20": 22.93,
+     "sector_avg": 26.14,
+     "excess": -3.21
+    },
+    {
+     "sector": "PCB",
+     "anchor": "生益电子",
+     "code": "sh688183",
+     "features": {
+      "pos60": -7.7,
+      "chg20": 61.66,
+      "rsi6": 69.0,
+      "vr20": 0.94,
+      "ma5_gt_ma20": true,
+      "slope20": 61.66
+     },
+     "ret20": 8.56,
+     "sector_avg": 34.53,
+     "excess": -25.97
+    },
+    {
+     "sector": "有色",
+     "anchor": "招金黄金",
+     "code": "sz000506",
+     "features": {
+      "pos60": -8.1,
+      "chg20": 19.34,
+      "rsi6": 57.9,
+      "vr20": 0.8,
+      "ma5_gt_ma20": true,
+      "slope20": 19.34
+     },
+     "ret20": 24.86,
+     "sector_avg": 8.29,
+     "excess": 16.57
+    }
+   ]
+  },
+  {
+   "start": "2025-08-01",
+   "end": "2025-08-29",
+   "index_fwd20": 8.37,
+   "n_sectors": 6,
+   "lead": 4,
+   "lead_pct": 66.7,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "英科医疗",
+     "code": "sz300677",
+     "features": {
+      "pos60": -6.8,
+      "chg20": 46.07,
+      "rsi6": 99.9,
+      "vr20": 1.72,
+      "ma5_gt_ma20": true,
+      "slope20": 46.07
+     },
+     "ret20": -1.49,
+     "sector_avg": 3.13,
+     "excess": -4.61
+    },
+    {
+     "sector": "半导体",
+     "anchor": "寒武纪",
+     "code": "sh688256",
+     "features": {
+      "pos60": -6.3,
+      "chg20": 25.94,
+      "rsi6": 74.4,
+      "vr20": 0.96,
+      "ma5_gt_ma20": true,
+      "slope20": 25.94
+     },
+     "ret20": 116.84,
+     "sector_avg": 42.58,
+     "excess": 74.26
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "中际旭创",
+     "code": "sz300308",
+     "features": {
+      "pos60": -7.9,
+      "chg20": 51.56,
+      "rsi6": 82.3,
+      "vr20": 0.91,
+      "ma5_gt_ma20": true,
+      "slope20": 51.56
+     },
+     "ret20": 68.96,
+     "sector_avg": 51.96,
+     "excess": 17.0
+    },
+    {
+     "sector": "PCB",
+     "anchor": "景旺电子",
+     "code": "sh603228",
+     "features": {
+      "pos60": -10.1,
+      "chg20": 33.83,
+      "rsi6": 68.8,
+      "vr20": 0.8,
+      "ma5_gt_ma20": true,
+      "slope20": 33.83
+     },
+     "ret20": 2.82,
+     "sector_avg": 32.89,
+     "excess": -30.06
+    },
+    {
+     "sector": "有色",
+     "anchor": "天齐锂业",
+     "code": "sz002466",
+     "features": {
+      "pos60": -10.9,
+      "chg20": 18.16,
+      "rsi6": 30.7,
+      "vr20": 0.64,
+      "ma5_gt_ma20": true,
+      "slope20": 18.16
+     },
+     "ret20": 14.93,
+     "sector_avg": 13.0,
+     "excess": 1.93
+    },
+    {
+     "sector": "煤炭能源",
+     "anchor": "晋控煤业",
+     "code": "sh601001",
+     "features": {
+      "pos60": -12.1,
+      "chg20": 14.84,
+      "rsi6": 19.8,
+      "vr20": 0.62,
+      "ma5_gt_ma20": true,
+      "slope20": 14.84
+     },
+     "ret20": -0.31,
+     "sector_avg": -0.35,
+     "excess": 0.03
+    }
+   ]
+  },
+  {
+   "start": "2025-12-16",
+   "end": "2026-01-15",
+   "index_fwd20": 7.52,
+   "n_sectors": 5,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "英科医疗",
+     "code": "sz300677",
+     "features": {
+      "pos60": -12.3,
+      "chg20": 14.55,
+      "rsi6": 41.3,
+      "vr20": 0.89,
+      "ma5_gt_ma20": true,
+      "slope20": 14.55
+     },
+     "ret20": -0.92,
+     "sector_avg": 11.26,
+     "excess": -12.18
+    },
+    {
+     "sector": "半导体",
+     "anchor": "赛微电子",
+     "code": "sz300456",
+     "features": {
+      "pos60": -6.0,
+      "chg20": 142.63,
+      "rsi6": 79.0,
+      "vr20": 0.82,
+      "ma5_gt_ma20": true,
+      "slope20": 142.63
+     },
+     "ret20": -3.23,
+     "sector_avg": 20.08,
+     "excess": -23.32
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "天孚通信",
+     "code": "sz300394",
+     "features": {
+      "pos60": -17.7,
+      "chg20": 30.89,
+      "rsi6": 7.4,
+      "vr20": 0.62,
+      "ma5_gt_ma20": true,
+      "slope20": 30.89
+     },
+     "ret20": -2.84,
+     "sector_avg": 16.82,
+     "excess": -19.66
+    },
+    {
+     "sector": "机器人",
+     "anchor": "拓普集团",
+     "code": "sh601689",
+     "features": {
+      "pos60": -23.0,
+      "chg20": 10.02,
+      "rsi6": 35.6,
+      "vr20": 0.75,
+      "ma5_gt_ma20": true,
+      "slope20": 10.02
+     },
+     "ret20": 8.12,
+     "sector_avg": 17.9,
+     "excess": -9.78
+    },
+    {
+     "sector": "有色",
+     "anchor": "华峰铝业",
+     "code": "sh601702",
+     "features": {
+      "pos60": -5.7,
+      "chg20": 14.75,
+      "rsi6": 64.5,
+      "vr20": 1.41,
+      "ma5_gt_ma20": true,
+      "slope20": 14.75
+     },
+     "ret20": 3.42,
+     "sector_avg": 26.58,
+     "excess": -23.16
+    }
+   ]
+  },
+  {
+   "start": "2026-03-23",
+   "end": "2026-04-21",
+   "index_fwd20": 7.13,
+   "n_sectors": 4,
+   "lead": 0,
+   "lead_pct": 0.0,
+   "anchors": [
+    {
+     "sector": "医药",
+     "anchor": "英科医疗",
+     "code": "sz300677",
+     "features": {
+      "pos60": -18.9,
+      "chg20": 36.93,
+      "rsi6": 22.3,
+      "vr20": 0.92,
+      "ma5_gt_ma20": true,
+      "slope20": 36.93
+     },
+     "ret20": 1.66,
+     "sector_avg": 10.73,
+     "excess": -9.07
+    },
+    {
+     "sector": "CPO算力",
+     "anchor": "新易盛",
+     "code": "sz300502",
+     "features": {
+      "pos60": -6.1,
+      "chg20": 25.84,
+      "rsi6": 72.5,
+      "vr20": 1.05,
+      "ma5_gt_ma20": true,
+      "slope20": 25.84
+     },
+     "ret20": 25.7,
+     "sector_avg": 26.94,
+     "excess": -1.24
+    },
+    {
+     "sector": "PCB",
+     "anchor": "沪电股份",
+     "code": "sz002463",
+     "features": {
+      "pos60": -14.7,
+      "chg20": 16.12,
+      "rsi6": 47.7,
+      "vr20": 0.87,
+      "ma5_gt_ma20": true,
+      "slope20": 16.12
+     },
+     "ret20": 24.55,
+     "sector_avg": 27.55,
+     "excess": -3.0
+    },
+    {
+     "sector": "煤炭能源",
+     "anchor": "广汇能源",
+     "code": "sh600256",
+     "features": {
+      "pos60": -9.8,
+      "chg20": 31.42,
+      "rsi6": 30.6,
+      "vr20": 0.85,
+      "ma5_gt_ma20": true,
+      "slope20": 31.42
+     },
+     "ret20": -12.24,
+     "sector_avg": -7.33,
+     "excess": -4.9
+    }
+   ]
+  }
+ ],
+ "feature_summary": {
+  "pos60": {
+   "lead_med": -10.0,
+   "fail_med": -8.7
+  },
+  "chg20": {
+   "lead_med": 21.15,
+   "fail_med": 25.12
+  },
+  "rsi6": {
+   "lead_med": 54.8,
+   "fail_med": 61.1
+  },
+  "vr20": {
+   "lead_med": 1.02,
+   "fail_med": 1.03
+  },
+  "slope20": {
+   "lead_med": 21.15,
+   "fail_med": 25.12
+  }
+ }
+}
