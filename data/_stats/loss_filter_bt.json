@@ -1,0 +1,99 @@
+{
+ "ts": 1795874202.1975415,
+ "name": "loss_filter_bt",
+ "universe": 771,
+ "base": {
+  "n": 110145,
+  "avg": 1.846,
+  "win": 60.0,
+  "pl": 1.09,
+  "avg_win": 7.93,
+  "avg_loss": -7.29
+ },
+ "base_loss_n": 30052,
+ "elapsed": 388.5,
+ "rows": {
+  "stabilize": {
+   "overlap_pct": 1.8,
+   "n": 1939,
+   "avg": 1.337,
+   "win": 60.08,
+   "pl": 1.0,
+   "loss_rate": 24.96,
+   "verdict": "互斥排除"
+  },
+  "ma_squeeze": {
+   "overlap_pct": 3.4,
+   "n": 3726,
+   "avg": 0.803,
+   "win": 57.38,
+   "pl": 0.96,
+   "loss_rate": 27.21,
+   "verdict": "互斥排除"
+  },
+  "weave": {
+   "overlap_pct": 0.1,
+   "n": 122,
+   "avg": -0.288,
+   "win": 45.08,
+   "pl": 1.05,
+   "loss_rate": 26.23,
+   "verdict": "互斥排除"
+  },
+  "flat_trough": {
+   "overlap_pct": 50.9,
+   "n": 56061,
+   "avg": 1.667,
+   "win": 59.46,
+   "pl": 1.07,
+   "loss_rate": 27.59,
+   "verdict": "非正向-排除"
+  },
+  "rsi_lt30": {
+   "overlap_pct": 56.1,
+   "n": 61816,
+   "avg": 1.949,
+   "win": 59.53,
+   "pl": 1.12,
+   "loss_rate": 28.08,
+   "verdict": "非正向-排除"
+  },
+  "wr_gt80": {
+   "overlap_pct": 44.8,
+   "n": 49370,
+   "avg": 2.013,
+   "win": 59.04,
+   "pl": 1.17,
+   "loss_rate": 28.52,
+   "verdict": "非正向-排除"
+  },
+  "idiom_up": {
+   "overlap_pct": 1.6,
+   "n": 1774,
+   "avg": 1.31,
+   "win": 58.57,
+   "pl": 1.05,
+   "loss_rate": 25.65,
+   "verdict": "互斥排除"
+  },
+  "chg20_gentle": {
+   "overlap_pct": 37.3,
+   "n": 41035,
+   "avg": 1.272,
+   "win": 58.97,
+   "pl": 1.0,
+   "loss_rate": 27.78,
+   "verdict": "非正向-排除"
+  },
+  "pos60_deep": {
+   "overlap_pct": 29.0,
+   "n": 31952,
+   "avg": 3.332,
+   "win": 63.84,
+   "pl": 1.16,
+   "loss_rate": 25.9,
+   "verdict": "互斥排除"
+  }
+ },
+ "conclusion": "A2新基线+走平类过滤：重叠<30%互斥排除；均值/胜率/盈亏比/亏本率四维同时改善才加入"
+}

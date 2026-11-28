@@ -1,0 +1,100 @@
+{
+ "ts": 1795873758.5622134,
+ "name": "multi_algo_bt",
+ "universe": 771,
+ "cost": 0.2,
+ "elapsed": 634.4,
+ "base_note": "A1基线=OBV谷拐买+峰拐卖",
+ "results": {
+  "A1_base": {
+   "n": 168165,
+   "avg": 1.433,
+   "win": 59.2,
+   "pl": 1.07,
+   "avg_win": 6.78,
+   "avg_loss": -6.33
+  },
+  "A2_amp3": {
+   "n": 110145,
+   "avg": 1.846,
+   "win": 60.0,
+   "pl": 1.09,
+   "avg_win": 7.93,
+   "avg_loss": -7.29
+  },
+  "A3_ma_bull": {
+   "n": 6139,
+   "avg": 0.871,
+   "win": 59.7,
+   "pl": 0.89,
+   "avg_win": 5.95,
+   "avg_loss": -6.65
+  },
+  "S1_wave_res": {
+   "n": 100488,
+   "avg": 1.498,
+   "win": 59.79,
+   "pl": 1.07,
+   "avg_win": 6.72,
+   "avg_loss": -6.26
+  },
+  "S1_strong3": {
+   "n": 60938,
+   "avg": 1.646,
+   "win": 60.8,
+   "pl": 1.08,
+   "avg_win": 6.73,
+   "avg_loss": -6.24
+  },
+  "S2_point6": {
+   "n": 4669,
+   "avg": 1.601,
+   "win": 60.08,
+   "pl": 1.11,
+   "avg_win": 6.68,
+   "avg_loss": -6.04
+  },
+  "A2+S1_wave": {
+   "n": 66424,
+   "avg": 1.897,
+   "win": 60.55,
+   "pl": 1.08,
+   "avg_win": 7.85,
+   "avg_loss": -7.23
+  },
+  "A2+S1_strong": {
+   "n": 40020,
+   "avg": 2.049,
+   "win": 61.49,
+   "pl": 1.08,
+   "avg_win": 7.88,
+   "avg_loss": -7.27
+  },
+  "A2+S2_point6": {
+   "n": 3189,
+   "avg": 2.146,
+   "win": 62.03,
+   "pl": 1.12,
+   "avg_win": 7.64,
+   "avg_loss": -6.83
+  },
+  "A2+A3_ma": {
+   "n": 4474,
+   "avg": 0.979,
+   "win": 59.63,
+   "pl": 0.89,
+   "avg_win": 6.78,
+   "avg_loss": -7.58
+  },
+  "A2+S1+S2": {
+   "n": 1295,
+   "avg": 1.737,
+   "win": 61.24,
+   "pl": 1.04,
+   "avg_win": 7.27,
+   "avg_loss": -7.01
+  }
+ },
+ "losers_count": 30052,
+ "losers_file": "E:\\Android\\StockAnalysis\\data\\_stats\\multi_algo_losers.jsonl"
+}
