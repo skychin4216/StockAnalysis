@@ -811,7 +811,7 @@ class StockDetailFragment : Fragment() {
                     .maxByOrNull { it.date }?.pe ?: 0.0
                 val payout = localRow?.optDouble("payout")?.takeIf { it > 0 }
                     ?: (if (yld != null && pe > 0.0) yld * pe else null)
-                val lines = mutableListOf<String>()
+                val lines = mutableListOf<CharSequence>()
                 lines.add("高息池: " + (sector?.let { "是 · $it（周期/高息池）" } ?: "否（不在股息池）"))
                 lines.add("股息率: " + (yld?.let { String.format("%.2f%%", it) } ?: "—（无近一年派息或数据缺失）"))
                 lines.add(
@@ -819,21 +819,38 @@ class StockDetailFragment : Fragment() {
                         String.format("派息率: %.0f%%（股息率×PE 估算）", payout)
                     else "派息率: —（缺 PE 或派息数据）"
                 )
-                lines.add(when {
-                    yld == null -> "🟡 无派息记录：不适用分红填权逻辑，按趋势/题材口径交易"
-                    yld >= 5.0 -> "🔴 高息（≥5%）：类债属性强，跌下来是机会，可股息+价差双吃"
-                    yld >= 3.0 -> "🟠 中高息（3~5%）：可做防守仓位，注意填权/贴权（docs/分红填权贴权统计.md）"
-                    else -> "🟢 低息（<3%）：股息不构成安全垫，按趋势口径交易"
-                })
+                // 2026-11-29 用户口径：等级统一 [分类枚举]+当前标红（去emoji）
+                val yldLevel = when {
+                    yld == null -> "无派息"
+                    yld >= 5.0 -> "高息"
+                    yld >= 3.0 -> "中高息"
+                    else -> "低息"
+                }
+                lines.add(android.text.SpannableStringBuilder("  股息档位 ").append(
+                    com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.gradeBadge(listOf("高息", "中高息", "低息", "无派息"), yldLevel)).append(
+                    "  ").append(when {
+                        yld == null -> "不适用分红填权逻辑，按趋势/题材口径交易"
+                        yld >= 5.0 -> "类债属性强，跌下来是机会，可股息+价差双吃"
+                        yld >= 3.0 -> "可做防守仓位，注意填权/贴权"
+                        else -> "股息不构成安全垫，按趋势口径交易"
+                    }))
                 if (localRow != null) {
                     val grade = localRow.optString("grade", "")
                     val state = localRow.optString("state", "")
                     if (grade.isNotBlank()) {
-                        lines.add("高息评级: $grade" + if (state.isNotBlank()) " · $state" else "")
+                        val gb = android.text.SpannableStringBuilder("  高息评级 ")
+                        gb.append(com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.gradeBadge(listOf("S", "A", "B", "C"), grade))
+                        gb.append("  $grade" + if (state.isNotBlank()) " · $state" else "")
+                        lines.add(gb)
                     }
                 }
                 withContext(Dispatchers.Main) {
-                    tv.text = lines.joinToString("\n")
+                    val joined = android.text.SpannableStringBuilder()
+                    lines.forEachIndexed { idx, line ->
+                        if (idx > 0) joined.append("\n")
+                        joined.append(line)
+                    }
+                    tv.text = joined
                     tv.setTextColor(Color.parseColor("#CFD8DC"))
                     tv.setLineSpacing(3f, 1f)
                 }
@@ -3646,29 +3663,8 @@ class StockDetailFragment : Fragment() {
             .trim()
     }
 
-    /**
-     * 2026-11-29 用户口径：等级展示统一为 [S, A, B, C]，当前级标红。
-     * levels 可传任意等级列表（如 [S,A,B,C] / [强,中,弱]），current 为当前级。
-     */
-    private fun gradeBadge(levels: List<String>, current: String): android.text.SpannableString {
-        val parts = levels.map { " $it " }
-        val text = "[${parts.joinToString(",")}]"
-        val sp = android.text.SpannableString(text)
-        var pos = 1
-        for (i in levels.indices) {
-            val seg = parts[i]
-            if (levels[i] == current) {
-                sp.setSpan(android.text.style.ForegroundColorSpan(android.graphics.Color.parseColor("#FF5252")),
-                    pos, pos + seg.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-                sp.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
-                    pos, pos + seg.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
-            pos += seg.length + 1
-        }
-        return sp
-    }
-
-    /** 2026-11-24：把 APK 本地判定结果显示成可读文本（六维 + 分级 + 市场 + D型） */
+    /** 2026-11-24：把 APK 本地判定结果显示成可读文本（六维 + 分级 + 市场 + D型）
+     *  等级徽章统一走 QuantUiKit.gradeBadge（单一来源）。 */
     private fun buildWaveCardText(
         v: com.chin.stockanalysis.strategy.techsignal.WaveLocalEngine.Verdict
     ): CharSequence {
@@ -3676,7 +3672,7 @@ class StockDetailFragment : Fragment() {
         // 2026-11-29 用户重设计：去分隔线改留空、去重复折价、级别徽章标红、去emoji
         bld.appendLine("Wave共振 + 六维波谷")
         bld.append("  级别 ")
-        bld.append(gradeBadge(listOf("S", "A", "B", "C"), v.grade))
+        bld.append(com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.gradeBadge(listOf("S", "A", "B", "C"), v.grade))
         bld.appendLine(" 当前：${v.grade}｜${v.action}｜综合分 ${v.score}｜买点${if (v.isBuy) "成立" else "不成立"}")
         bld.appendLine("")
         // 六维分别列「达标 / 未达标」信号

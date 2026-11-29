@@ -1078,12 +1078,17 @@ private data class FactorPack(
         val analysisText = rows.joinToString("\n") { (f, cur, pct) -> "• ${analyzeFactor(f, cur, pct)}" }
         val merged = cardView("因子分析与综合打分")
         tableHost.addView(merged)
+        // 2026-11-29 用户口径：分档统一 [分类枚举]+当前标红（单一来源 QuantUiKit.gradeBadge）
+        val zone = if (score >= 1) "强势区" else if (score <= -2) "弱势区" else "中性区"
+        val head = android.text.SpannableStringBuilder("  综合分档 ")
+        head.append(QuantUiKit.gradeBadge(listOf("强势区", "中性区", "弱势区"), zone))
+        head.append("  $score 分 → $verdict\n")
+        head.append("极端维度：强 ${if (strong.isEmpty()) "无" else strong.joinToString("/")}" +
+            " ｜ 弱 ${if (weak.isEmpty()) "无" else weak.joinToString("/")}\n" +
+            "备注 = 该因子当前分位的定性判读（+1 利多 / 0 中性 / -1 利空）；" +
+            "参数 = 该因子的判读口径。")
         merged.addView(TextView(ctx).apply {
-            text = "综合打分 $score → $verdict\n" +
-                "极端维度：强 ${if (strong.isEmpty()) "无" else strong.joinToString("/")}" +
-                " ｜ 弱 ${if (weak.isEmpty()) "无" else weak.joinToString("/")}\n" +
-                "备注 = 该因子当前分位的定性判读（+1 利多 / 0 中性 / -1 利空）；" +
-                "参数 = 该因子的判读口径。"
+            text = head
             textSize = 11f
             setTextColor(Color.parseColor(p.subText))
             setLineSpacing(dp(3).toFloat(), 1f)

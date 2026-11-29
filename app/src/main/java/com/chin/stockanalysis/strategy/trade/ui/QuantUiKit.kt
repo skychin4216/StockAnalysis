@@ -61,6 +61,29 @@ class QuantPalette(
 object QuantUiKit {
 
     /**
+     * 2026-11-29 用户口径：所有「等级/分档」展示统一为 [分类枚举] + 当前级标红加粗。
+     * 单一来源，StockDetailFragment / FactorInsightFragment 等共用（禁止各页手搓）。
+     * levels 可传任意等级列表（如 [S,A,B,C] / [强势区,中性区,弱势区]），current 为当前级。
+     */
+    fun gradeBadge(levels: List<String>, current: String): android.text.SpannableString {
+        val parts = levels.map { " $it " }
+        val text = "[${parts.joinToString(",")}]"
+        val sp = android.text.SpannableString(text)
+        var pos = 1
+        for (i in levels.indices) {
+            val seg = parts[i]
+            if (levels[i] == current) {
+                sp.setSpan(android.text.style.ForegroundColorSpan(Color.parseColor("#FF5252")),
+                    pos, pos + seg.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sp.setSpan(android.text.style.StyleSpan(Typeface.BOLD),
+                    pos, pos + seg.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            pos += seg.length + 1
+        }
+        return sp
+    }
+
+    /**
      * 2026-11-09 用户需求③：下拉刷新推广到所有列表页（雷达/抄底/ETF/高息/因子/指标…）。
      * 把页面滚动容器包进 SwipeRefreshLayout；刷新回调触发后 2.5s 自动收起指示器
      *（各页刷新多为异步重算，统一超时收起比逐页挂完成回调简单可靠）。
