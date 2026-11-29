@@ -183,6 +183,23 @@ def diag(code, cost=None, qty=None, asof=None):
         why.append("宏观：加息初期（%s 起 %s 天）→ 高 PE 成长处于杀估值窗口"
                    % (macro.get("since"), macro.get("days")))
 
+    # 2026-11-29 §135：动态风控（BB/OBV/WR/KDJ/量能提前减仓，不等-12%）
+    risk = None
+    try:
+        from _position_risk import risk_action
+        risk = risk_action(snaps, cost=cost)
+        # 若动态风控判定 R1/R2 减仓，升级 verdict（避免等 -12% 硬止损）
+        if risk and risk.get("level") in ("R1", "R2") and risk.get("ratio") is not None and risk["ratio"] < 1.0:
+            if verdict in ("HOLD", "T_OK"):
+                verdict = "SELL_RALLY"
+                why.append("动态风控%s：%s（%s）" % (
+                    risk["level"], risk["action"], "；".join(risk.get("why") or [])))
+        if risk and risk.get("level") == "R0":
+            verdict = "STOP_LOSS"
+            why.append("硬止损-12%最后防线")
+    except Exception:
+        pass
+
     d = {
         "code": code, "name": name, "date": last.get("date"), "price": round(price, 2),
         "cost": cost, "qty": qty,
@@ -196,7 +213,7 @@ def diag(code, cost=None, qty=None, asof=None):
         "chg": {"5": _r(chg5), "20": _r(chg20), "60": _r(chg60)},
         "down_streak": down_streak, "vr": _r(vr), "vr5": _r(vr5),
         "main_force": mf, "market": market, "macro": macro,
-        "verdict": verdict, "why": why,
+        "verdict": verdict, "why": why, "risk": risk,
     }
     d["solutions"] = _solutions(d)
     return d

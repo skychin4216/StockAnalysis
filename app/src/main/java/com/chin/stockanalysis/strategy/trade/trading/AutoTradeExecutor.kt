@@ -1028,6 +1028,53 @@ object AutoTradeExecutor {
     }
 
     /**
+     * 2026-11-29 §135：动态风控 —— 不等 -12% 才止损，持续盯 BB/OBV/WR/KDJ/量能。
+     * 用 PositionRisk.riskAction（PC _position_risk.py 镜像）判 R1 波峰共振 / R2 趋势破坏，
+     * 提前按 ratio 减仓（R0 -12% 由 autoRiskExit 兜底）。每票每日一次，锁定仓不动。
+     */
+    suspend fun autoDynamicRisk(ctx: Context): Int = withContext(Dispatchers.IO) {
+        if (!inTradingWindow()) return@withContext 0
+        val db = StockDatabase.getInstance(ctx)
+        val gw = TradingApi.get(ctx, TradeMode.VIRTUAL)
+        val held = db.realPositionDao().getAllActive().filter { it.quantity > 0 && it.avgBuyPrice > 0 }
+        if (held.isEmpty()) return@withContext 0
+        val locked = lockedBare(ctx)
+        val acted = riskState(ctx)
+        val today = LocalDate.now().toString()
+        var n = 0
+        for (pos in held) {
+            val bare = PositionSync.bare(pos.stockCode)
+            if (bare in locked || acted[bare]?.startsWith(today) == true) continue
+            val bars = runCatching {
+                db.dailySnapshotDao().getByCode(pos.stockCode, 120).sortedBy { it.date }
+            }.getOrNull().orEmpty()
+            if (bars.size < 60) continue
+            val a = com.chin.stockanalysis.strategy.techsignal.PositionRisk
+                .riskAction(bars, pos.avgBuyPrice)
+            // 只处理 R1/R2 减仓；R0 交 autoRiskExit，R3/R4 不动
+            val ratio = a.ratio ?: continue
+            if (a.level != "R1" && a.level != "R2") continue
+            if (ratio >= 1.0) continue
+            val q = TradingApi.RealtimeQuoteProvider.quote(pos.stockCode) ?: continue
+            val want = ((pos.quantity * ratio) / 100).toInt() * 100
+            val qty = capSellQty(ctx, bare, want)
+            if (qty < 100) continue
+            val order = TradeOrder(
+                code = PositionSync.full(pos.stockCode), side = "sell", qty = qty,
+                price = q.price, orderType = "limit",
+                reason = "动态风控${a.level} ${a.action}：${a.why.joinToString("；")}"
+            )
+            val f = runCatching { gw.submit(listOf(order), "dyn_risk") }.getOrNull()
+                ?.firstOrNull() ?: continue
+            if (f.status == "filled") {
+                acted[bare] = today; saveRiskState(ctx, acted); n++
+                Log.i(TAG, "动态风控 ${a.level} $bare 减 $qty 股（${a.action}）")
+            }
+        }
+        n
+    }
+
+    /**
      * 2026-11-29 §128：中长线减半后，若 BB/OBV/趋势修复则加回原仓位。
      * 判据（与 WBO/Wave 单一事实源一致）：WboCore.turnMaps 出现买拐(谷拐上) 且 收盘>MA20。
      * 修复加回每日一次、仅对带 :trim 标记的票，避免反复买回。
@@ -1248,8 +1295,9 @@ object AutoTradeExecutor {
                 if (!com.chin.stockanalysis.daemon.AutoPickDaemon.isAutoTradeEnabled(app)) break
                 try {
                     if (inTradingWindow()) {
-                        autoRiskExit(app)   // ① 先处理风险：短线止损清仓 / 中长线减半 / 止盈减半（每票每日一次）
-                        autoWavePeakSell(app) // ①a wave峰拐卖（波峰+BB/OBV峰拐下→清仓不留T）
+                        autoRiskExit(app)   // ① 硬止损/止盈兜底（-12%/-3%、中长线减半；每票每日一次）
+                        autoDynamicRisk(app) // ①a 动态风控：BB/OBV/WR/KDJ/量能提前减仓（不等-12%）
+                        autoWavePeakSell(app) // ①b wave峰拐卖（波峰+BB/OBV峰拐下→清仓不留T）
                         autoRebuildOnRecovery(app) // ①b 中长线减半后 BB/OBV/趋势修复 → 加回
                         autoTrimOverflow(app) // ①b 持仓 > 上限(6) → 自动削到上限（每日一次，虚拟盘）
                         runOnce(app)        // ② 做T计划（按当日盘面修正后的档位低吸/高抛）
