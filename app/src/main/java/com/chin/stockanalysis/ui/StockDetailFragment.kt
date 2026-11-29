@@ -318,6 +318,7 @@ class StockDetailFragment : Fragment() {
             tag = "wave_local_card"
             text = "Wave共振 + 六维波谷：计算中…"
             textSize = 11f
+            // 级别标签用 Spannable 标红当前级（见 buildWaveCardText）
             setTextColor(Color.parseColor("#E8EAF6"))
             // 2026-11-29：与上方属性之间留白（去线改用空格），上8dp/下2dp
             setPadding(0, com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.dp(requireContext(), 8), 0, com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.dp(requireContext(), 2))
@@ -337,7 +338,7 @@ class StockDetailFragment : Fragment() {
                 } else "⚠ 本机日线不足 ${bars.size}/80 根，联网补数后再判定"
             } catch (e: Exception) { "判定失败：${e.message}" }
             withContext(kotlinx.coroutines.Dispatchers.Main) {
-                if (isAdded) waveLocalBody.text = "🌊 Wave共振 + 六维波谷：$result"
+                if (isAdded) waveLocalBody.text = result
             }
         }
 
@@ -3645,31 +3646,54 @@ class StockDetailFragment : Fragment() {
             .trim()
     }
 
+    /**
+     * 2026-11-29 用户口径：等级展示统一为 [S, A, B, C]，当前级标红。
+     * levels 可传任意等级列表（如 [S,A,B,C] / [强,中,弱]），current 为当前级。
+     */
+    private fun gradeBadge(levels: List<String>, current: String): android.text.SpannableString {
+        val parts = levels.map { " $it " }
+        val text = "[${parts.joinToString(",")}]"
+        val sp = android.text.SpannableString(text)
+        var pos = 1
+        for (i in levels.indices) {
+            val seg = parts[i]
+            if (levels[i] == current) {
+                sp.setSpan(android.text.style.ForegroundColorSpan(android.graphics.Color.parseColor("#FF5252")),
+                    pos, pos + seg.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sp.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                    pos, pos + seg.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            pos += seg.length + 1
+        }
+        return sp
+    }
+
     /** 2026-11-24：把 APK 本地判定结果显示成可读文本（六维 + 分级 + 市场 + D型） */
     private fun buildWaveCardText(
         v: com.chin.stockanalysis.strategy.techsignal.WaveLocalEngine.Verdict
-    ): String {
-        val sb = StringBuilder()
-        // 2026-11-29 用户重设计：去分隔线改留空、去重复折价、补级别说明、去emoji
-        sb.appendLine("Wave共振 + 六维波谷")
-        sb.appendLine("  ${v.gradeLabel.replace(Regex("[^\\u4e00-\\u9fa5A-Za-z]"), "").ifBlank { v.grade }}级 · ${v.action}｜综合分 ${v.score}｜买点${if (v.isBuy) "成立" else "不成立"}")
-        sb.appendLine("")
+    ): CharSequence {
+        val bld = android.text.SpannableStringBuilder()
+        // 2026-11-29 用户重设计：去分隔线改留空、去重复折价、级别徽章标红、去emoji
+        bld.appendLine("Wave共振 + 六维波谷")
+        bld.append("  级别 ")
+        bld.append(gradeBadge(listOf("S", "A", "B", "C"), v.grade))
+        bld.appendLine(" 当前：${v.grade}｜${v.action}｜综合分 ${v.score}｜买点${if (v.isBuy) "成立" else "不成立"}")
+        bld.appendLine("")
         // 六维分别列「达标 / 未达标」信号
-        sb.appendLine("  六维波谷 ${v.six.score}分（≥5达标：${if (v.six.ok) "是" else "否"}）")
+        bld.appendLine("  六维波谷 ${v.six.score}分（≥5达标：${if (v.six.ok) "是" else "否"}）")
         val sixDims = listOf(
             "价格波谷" to v.six.priceTrough, "OBV拐头" to v.six.obvOk,
             "MACD绿缩" to v.six.macdOk, "WR" to v.six.wrOk,
             "BB抬升" to v.six.bbOk, "RSI收窄" to v.six.rsiOk, "BIAS回升" to v.six.biasOk)
-        sb.appendLine("    达标：${sixDims.filter { it.second }.joinToString("·") { it.first }.ifBlank { "无" }}")
-        sb.appendLine("    未达标：${sixDims.filter { !it.second }.joinToString("·") { it.first }.ifBlank { "无" }}")
-        sb.appendLine("")
-        // 折价只在原因行出现一次（原③行重复，已合并）
-        sb.appendLine("  分级 ${v.grade}｜${v.reason}")
-        sb.appendLine("  ${v.marketState.indexName} ${v.marketState.dev?.let { "%+.2f%%".format(it) } ?: "—"} 闸门=${if (v.marketPass) "放行" else "拒绝"}")
-        sb.appendLine("  级别说明：S极好→重仓3成 / A很好→多买2成 / B较好→正常1成 / C普通→小仓观察（折价≥5/4/3%分档）")
-        sb.appendLine("")
-        sb.appendLine("  转折+次日确认(D型)：${if (v.turningD) "成立（历史胜54.5%/+3.18%）" else "未成立"}")
-        return sb.toString().trimEnd()
+        bld.appendLine("    达标：${sixDims.filter { it.second }.joinToString("·") { it.first }.ifBlank { "无" }}")
+        bld.appendLine("    未达标：${sixDims.filter { !it.second }.joinToString("·") { it.first }.ifBlank { "无" }}")
+        bld.appendLine("")
+        bld.appendLine("  ${v.reason}")
+        bld.appendLine("  ${v.marketState.indexName} ${v.marketState.dev?.let { "%+.2f%%".format(it) } ?: "—"} 闸门=${if (v.marketPass) "放行" else "拒绝"}")
+        bld.appendLine("  级别说明：S极好→重仓3成 / A很好→多买2成 / B较好→正常1成 / C普通→小仓观察（折价≥5/4/3%分档）")
+        bld.appendLine("")
+        bld.append("  转折+次日确认(D型)：${if (v.turningD) "成立（历史胜54.5%/+3.18%）" else "未成立"}")
+        return bld  // 不 trimEnd：SpannableStringBuilder.trimEnd 返回普通CharSequence会丢标红span
     }
 
     private fun yn(b: Boolean) = if (b) "✅" else "❌"
