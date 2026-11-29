@@ -12,7 +12,7 @@ import json
 import os
 import sys
 
-from PyQt5.QtCore import Qt, QThread, pyqtSignal
+from PyQt5.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem,
@@ -86,7 +86,22 @@ class DipTab(QWidget):
         self._worker = None
         self._init_ui()
         if auto_refresh:
+            # 2026-11-29 启动提速：refresh 会跑 etf_dip 全链路约 13.7s，
+            # 构造期同步启动会拖慢首屏。改为事件循环后延迟触发（主窗口先显示）。
+            QTimer.singleShot(2500, self._deferred_refresh)
+
+    def _deferred_refresh(self):
+        # 只有本 Tab 当前可见才立即刷；否则等用户切过来（showEvent 里补）
+        if self.isVisible():
             self.refresh()
+        else:
+            self._pending_refresh = True
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        if getattr(self, '_pending_refresh', False):
+            self._pending_refresh = False
+            QTimer.singleShot(0, self.refresh)
 
     def _init_ui(self):
         root = QVBoxLayout(self)

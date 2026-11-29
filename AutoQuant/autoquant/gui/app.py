@@ -1052,6 +1052,19 @@ class MainWindow(QMainWindow):
         main_layout.addWidget(self._loading_label)
         QTimer.singleShot(50, self._build_ui_phase2)
 
+    def _load_strategy_names(self):
+        """延迟填策略下拉（避开启动期 import pandas/autoquant.strategy 约0.9s）。"""
+        try:
+            names = self.strategy_engine.get_available_strategies()
+            if not names:
+                return
+            self.strategy_combo.blockSignals(True)
+            self.strategy_combo.clear()
+            self.strategy_combo.addItems(names)
+            self.strategy_combo.blockSignals(False)
+        except Exception:
+            pass
+
     def _build_ui_phase2(self):
         """第二阶段: 构建左侧面板与全部标签页(窗口已显示, 不阻塞启动)。"""
         import time as _time
@@ -1076,8 +1089,10 @@ class MainWindow(QMainWindow):
         strategy_layout = QFormLayout()
         
         self.strategy_combo = QComboBox()
-        for name in self.strategy_engine.get_available_strategies():
-            self.strategy_combo.addItem(name)
+        # 2026-11-29 启动提速：get_available_strategies() 会 import autoquant.strategy
+        # （含 pandas，冻结版约 0.9s）。先给占位让首屏先出，事件循环后再填真实列表。
+        self.strategy_combo.addItem("加载中…")
+        QTimer.singleShot(300, self._load_strategy_names)
         self.strategy_combo.currentTextChanged.connect(self.on_strategy_changed)
         strategy_layout.addRow("策略类型:", self.strategy_combo)
         

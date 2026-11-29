@@ -15,7 +15,7 @@ import os
 import subprocess
 import sys
 
-from PyQt5.QtCore import Qt, QThread, pyqtSignal
+from PyQt5.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt5.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QPushButton,
                              QTableWidget, QTableWidgetItem, QVBoxLayout,
                              QWidget)
@@ -54,7 +54,20 @@ class EtfTab(QWidget):
         super().__init__(parent)
         self.worker = None
         self._init_ui()
-        self.refresh()
+        # 2026-11-29 启动提速：构造期 refresh 跑 DAG，延迟+可见时才刷
+        QTimer.singleShot(1500, self._deferred_refresh)
+
+    def _deferred_refresh(self):
+        if self.isVisible():
+            self.refresh()
+        else:
+            self._pending_refresh = True
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        if getattr(self, '_pending_refresh', False):
+            self._pending_refresh = False
+            QTimer.singleShot(0, self.refresh)
 
     def _init_ui(self):
         layout = QVBoxLayout(self)

@@ -16,7 +16,7 @@ import os
 import sys
 import json
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QTableWidget,
     QTableWidgetItem, QLabel,
@@ -51,7 +51,20 @@ class WatchlistTab(QWidget):
         self.ai_data = []
         self.wl_data = []
         self._init_ui()
-        self.refresh()
+        # 2026-11-29 启动提速：构造期 refresh 读云包/大 JSON，延迟+可见时才刷
+        QTimer.singleShot(1500, self._deferred_refresh)
+
+    def _deferred_refresh(self):
+        if self.isVisible():
+            self.refresh()
+        else:
+            self._pending_refresh = True
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        if getattr(self, '_pending_refresh', False):
+            self._pending_refresh = False
+            QTimer.singleShot(0, self.refresh)
 
     def _init_ui(self):
         root = QVBoxLayout(self)
