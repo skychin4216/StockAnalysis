@@ -959,6 +959,46 @@ object AutoTradeExecutor {
     }
 
     /**
+     * 2026-11-29 §128：wave 峰拐卖接实仓（PC _resonance_executor 已有，APK 补齐）。
+     * 判据 WboCore.isSell（波峰形态 + BB/OBV 峰拐下）→ 清仓不留T，与 PC 单一事实源一致。
+     * 每票每日一次，锁定仓/core 不动。
+     */
+    suspend fun autoWavePeakSell(ctx: Context): Int = withContext(Dispatchers.IO) {
+        if (!inTradingWindow()) return@withContext 0
+        val db = StockDatabase.getInstance(ctx)
+        val gw = TradingApi.get(ctx, TradeMode.VIRTUAL)
+        val held = db.realPositionDao().getAllActive().filter { it.quantity > 0 }
+        val locked = lockedBare(ctx)
+        val acted = riskState(ctx)
+        val today = LocalDate.now().toString()
+        var n = 0
+        for (pos in held) {
+            val bare = PositionSync.bare(pos.stockCode)
+            if (bare in locked || acted[bare] == today) continue
+            val bars = runCatching {
+                db.dailySnapshotDao().getByCode(pos.stockCode, 120).sortedBy { it.date }
+            }.getOrNull().orEmpty()
+            if (bars.size < 30) continue
+            if (!com.chin.stockanalysis.strategy.techsignal.WboCore.isSell(bars)) continue
+            val q = TradingApi.RealtimeQuoteProvider.quote(pos.stockCode) ?: continue
+            val qty = capSellQty(ctx, bare, pos.quantity)
+            if (qty < 100) continue
+            val order = TradeOrder(
+                code = PositionSync.full(pos.stockCode), side = "sell", qty = qty,
+                price = q.price, orderType = "limit",
+                reason = "wave峰拐卖：波峰+BB/OBV峰拐下→清仓不留T"
+            )
+            val f = runCatching { gw.submit(listOf(order), "wave_peak") }.getOrNull()
+                ?.firstOrNull() ?: continue
+            if (f.status == "filled") {
+                acted[bare] = today; saveRiskState(ctx, acted); n++
+                Log.i(TAG, "wave峰拐卖 $bare $qty 股")
+            }
+        }
+        n
+    }
+
+    /**
      * 2026-11-29 §128：中长线减半后，若 BB/OBV/趋势修复则加回原仓位。
      * 判据（与 WBO/Wave 单一事实源一致）：WboCore.turnMaps 出现买拐(谷拐上) 且 收盘>MA20。
      * 修复加回每日一次、仅对带 :trim 标记的票，避免反复买回。
@@ -1180,7 +1220,8 @@ object AutoTradeExecutor {
                 try {
                     if (inTradingWindow()) {
                         autoRiskExit(app)   // ① 先处理风险：短线止损清仓 / 中长线减半 / 止盈减半（每票每日一次）
-                        autoRebuildOnRecovery(app) // ①a 中长线减半后 BB/OBV/趋势修复 → 加回
+                        autoWavePeakSell(app) // ①a wave峰拐卖（波峰+BB/OBV峰拐下→清仓不留T）
+                        autoRebuildOnRecovery(app) // ①b 中长线减半后 BB/OBV/趋势修复 → 加回
                         autoTrimOverflow(app) // ①b 持仓 > 上限(6) → 自动削到上限（每日一次，虚拟盘）
                         runOnce(app)        // ② 做T计划（按当日盘面修正后的档位低吸/高抛）
                         autoBuyNew(app)     // ③ 新增买入（≤3 只/日，仓位按三态自适应）
