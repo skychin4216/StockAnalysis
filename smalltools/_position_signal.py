@@ -107,19 +107,21 @@ def score_snapshot(snaps, i=None, peak=None):
                'amt':round(amt,2),'pb':round(pb,0),'pos60':round(pos60*100,1)}, hard
 
 
-def grade(S, dims=None, hard=None, pullback=None, hold_days=0, period='MID'):
+def grade(S, dims=None, hard=None, gain_pct=None, hold_days=0, period='MID'):
     """分级仓位：返回 (档位, 目标仓位比例, 动作说明)。
-    pullback = 自近期高点回撤百分数(正数)，用于 A4 加仓档 -3/-6。
+    2026-11-29 用户定口径：右侧突破加仓（浮盈+3%/+6%），不是越跌越买——
+    暴跌期左侧加仓会越补越死，且违反 A表③「浮亏禁加仓」铁律。
+    gain_pct = 当前浮盈百分数（正数）。
     """
     if hard and ('WAVE_PEAK_SELL' in hard or 'CHANDELIER_BREAK' in hard):
         return 'A0', 0.0, '硬信号清仓（%s）' % '/'.join(hard)
-    if period in ('LONG','MID') and pullback is not None and pullback <= -12:
+    if period in ('LONG','MID') and gain_pct is not None and gain_pct <= -12:
         return 'A0', 0.0, '中长线硬止损-12%'
     if S >= 4:
-        if pullback is not None and -3.5 <= pullback <= -2.5:
-            return 'A4', 1.5, '正金字塔加仓第1笔(回撤-3%,40%预留)'
-        if pullback is not None and -6.5 <= pullback <= -5.5:
-            return 'A4', 1.5, '正金字塔加仓第2笔(回撤-6%,60%预留)'
+        if gain_pct is not None and 2.5 <= gain_pct <= 3.5:
+            return 'A4', 1.3, '右侧突破加仓第1笔(浮盈+3%,加30%)'
+        if gain_pct is not None and 5.5 <= gain_pct <= 6.5:
+            return 'A4', 1.3, '右侧突破加仓第2笔(浮盈+6%,加30%)'
     if S >= 3 and dims and dims.get('T',0) >= 1:
         return 'A3', 1.0, '强趋势满仓持有+吊灯保护'
     if S >= 0:

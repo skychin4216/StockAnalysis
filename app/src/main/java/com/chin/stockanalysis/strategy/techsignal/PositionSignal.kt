@@ -119,18 +119,18 @@ object PositionSignal {
         return Triple(S, mapOf("T" to T, "M" to M, "V" to V, "P" to P, "W" to W), hard)
     }
 
-    /** 分级仓位。pullback=自高点回撤(负数)，holdDays 保留参数供后续时间衰减。 */
-    fun grade(S: Int, dims: Map<String, Int>, hard: List<String>, pullback: Double? = null,
+    /** 分级仓位。gainPct=当前浮盈%(正数)；2026-11-29 用户口径：右侧突破加仓，非越跌越买。 */
+    fun grade(S: Int, dims: Map<String, Int>, hard: List<String>, gainPct: Double? = null,
               holdDays: Int = 0, period: String = "MID"): Grade {
         if (hard.any { it == "WAVE_PEAK_SELL" || it == "CHANDELIER_BREAK" })
             return Grade("A0", 0.0, "硬信号清仓（${hard.joinToString("/")}）")
-        if ((period == "LONG" || period == "MID") && pullback != null && pullback <= -12)
+        if ((period == "LONG" || period == "MID") && gainPct != null && gainPct <= -12)
             return Grade("A0", 0.0, "中长线硬止损-12%")
         if (S >= 4) {
-            if (pullback != null && pullback in -3.5..-2.5)
-                return Grade("A4", 1.5, "正金字塔加仓第1笔(回撤-3%,40%预留)")
-            if (pullback != null && pullback in -6.5..-5.5)
-                return Grade("A4", 1.5, "正金字塔加仓第2笔(回撤-6%,60%预留)")
+            if (gainPct != null && gainPct in 2.5..3.5)
+                return Grade("A4", 1.3, "右侧突破加仓第1笔(浮盈+3%,加30%)")
+            if (gainPct != null && gainPct in 5.5..6.5)
+                return Grade("A4", 1.3, "右侧突破加仓第2笔(浮盈+6%,加30%)")
         }
         if (S >= 3 && (dims["T"] ?: 0) >= 1) return Grade("A3", 1.0, "强趋势满仓持有+吊灯保护")
         if (S >= 0) return Grade("A2", 0.667, "信号中性/趋弱→减1/3")

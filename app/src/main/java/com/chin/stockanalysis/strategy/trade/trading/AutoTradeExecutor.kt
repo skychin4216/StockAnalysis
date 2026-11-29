@@ -667,10 +667,31 @@ object AutoTradeExecutor {
     }
 
     /**
-     * 自动买入新票：从 AI 精选（复盘入选）里挑**未持有**的票，按三态仓位比例买入。
+     * 2026-11-29：已持有票的「右侧突破加仓」准入（用户口径：浮盈右侧加，暴跌期越跌越买禁止）。
+     * 条件：浮盈≥3% + 现价>MA20>MA60 + MA20上行 + 浮盈未超6%（超过则不在加仓窗口，避免追顶）。
+     */
+    private suspend fun canAddOnRightSide(ctx: Context, fullCode: String, avgCost: Double): Boolean {
+        if (avgCost <= 0) return false
+        val q = TradingApi.RealtimeQuoteProvider.quote(fullCode) ?: return false
+        val gain = (q.price / avgCost - 1) * 100
+        if (gain < 3 || gain > 6) return false
+        val closes = runCatching {
+            StockDatabase.getInstance(ctx).dailySnapshotDao().getByCode(fullCode, 60)
+                .sortedBy { it.date }.map { it.close.toDouble() }
+        }.getOrNull().orEmpty()
+        if (closes.size < 60) return false
+        val ma20 = closes.takeLast(20).average()
+        val ma60 = closes.takeLast(60).average()
+        val ma20Prev = closes.dropLast(5).takeLast(20).average()
+        return q.price > ma20 && ma20 > ma60 && ma20 >= ma20Prev
+    }
+
+    /**
+     * 自动买入：从 AI 精选（复盘入选）挑票，按三态仓位比例买入。
+     * 新票照买；已持有票仅【浮盈≥3%+右侧突破】才加仓（2026-11-29 改，原一律禁买误杀浮盈票）。
      *
-     * 硬约束：① 每日最多 [MAX_NEW_BUYS_PER_DAY] 只；② 已持有的不重复买；
-     * ③ 只认实时行情（取不到直接跳过）；④ 买入后即时回写 real_positions（PositionSync）。
+     * 硬约束：① 每日最多 [MAX_NEW_BUYS_PER_DAY] 只；② 已持有票须过右侧加仓闸；
+     * ③ 只认实时行情；④ 买入后即时回写 real_positions + T+1 台账；⑤ 单票≤20%/总仓≤60%/持仓≤3只。
      * @return 实际成交笔数
      */
     suspend fun autoBuyNew(ctx: Context): Int = withContext(Dispatchers.IO) {
@@ -679,8 +700,10 @@ object AutoTradeExecutor {
         var bought = newBuysToday(ctx)
         if (bought >= MAX_NEW_BUYS_PER_DAY) return@withContext 0
         val db = StockDatabase.getInstance(ctx)
-        val held = db.realPositionDao().getAllActive()
-            .map { PositionSync.bare(it.stockCode) }.toSet()
+        // 2026-11-29：held 保留完整持仓对象，供「右侧突破加仓」判浮盈用（原仅 code set 导致一律禁买）
+        val heldPos = db.realPositionDao().getAllActive()
+            .associateBy { PositionSync.bare(it.stockCode) }
+        val held = heldPos.keys
         // 候选：今日 AI 精选 → 近 3 日精选（按分数降序）
         var cands = db.aiSelectedStockDao().getByDate(today)
         if (cands.isEmpty()) {
@@ -740,18 +763,24 @@ object AutoTradeExecutor {
         } catch (e: Exception) { /* BB闸失败不阻塞 */ }
         // 2026-11-14 §64 ③：单票预算改为**按该票所属板块指数**三态（688→科创50 / 300,301→创业板 /
         //   其余→上证），在下面循环里逐票算；`st` 仅作全市场兜底与通知文案。
-        // ★ A 表③（2026-11-01）浮亏禁加仓：**已持有的票一律不再自动买入**（不加仓、不摊薄成本），
-        //   只有浮盈的仓位才允许人工「＋加仓」（见 QuantFragmentBase.showAddMorePositionDialog）。
-        // 2026-11-22 §66 范式定案：PC=BB+Wave排序；APK无BB分，按 score + wave历史加权近似同口径
-        // 2026-11-22 §78：只买主板（用户口径：目前只能买主板标的）
+        // 2026-11-29 用户定口径：A表③原意是「浮亏禁加仓」，旧实现 .filter{!in held} 把所有已持有票
+        //   一律禁买（连浮盈右侧突破也误杀）。改为：新票照买；已持有票仅当【浮盈≥3% + 现价>MA20>MA60
+        //   + MA20上行 + 有新共振信号(在 cands 里)】才允许右侧加仓。暴跌期越跌越买被明令禁止。
+        // 2026-11-22 §66 范式：PC=BB+Wave排序；APK无BB分，按 score + wave历史加权近似同口径
+        // 2026-11-22 §78：只买主板
         val picks = cands.sortedByDescending { it.score + (if (PositionSync.bare(it.stockCode) in waveTop) 5 else 0) }
             .filter { isMainBoard(it.stockCode) }
-            .filter { PositionSync.bare(it.stockCode) !in held }
             .distinctBy { PositionSync.bare(it.stockCode) }
-            .take(MAX_NEW_BUYS_PER_DAY - bought)
+            .take(MAX_NEW_BUYS_PER_DAY - bought)  // 已持有票的右侧加仓闸在下方循环内做（suspend判定）
         val fillsAll = mutableListOf<TradeFill>()
         val names = HashMap<String, String>()
         for (c in picks) {
+            // 2026-11-29：已持有票须过「浮盈≥3%+右侧突破」闸才加仓；新票直接放行
+            val heldForThis = heldPos[PositionSync.bare(c.stockCode)]
+            if (heldForThis != null && !canAddOnRightSide(ctx, c.stockCode, heldForThis.avgBuyPrice)) {
+                Log.i(TAG, "自动买入：${c.stockName}(${c.stockCode}) 已持有但未过右侧加仓闸（浮亏或趋势未确认）→ 跳过")
+                continue
+            }
             // 2026-11-16 大盘闸（PC smalltools/_bench_gate.py 镜像）：基准不走强就不建仓
             val bg = com.chin.stockanalysis.strategy.gate.BenchGate
                 .evaluate(ctx, c.stockCode, c.stockName)
