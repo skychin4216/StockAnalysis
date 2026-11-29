@@ -43,10 +43,10 @@ PIPELINE_CONFIGS = [
         "title": "線量化 DAG Pipeline（持倉1天，純技術面，快進快出）",
     },
     {
-        "xml": "short_term_pipeline.xml",
+        "xml": "short_term_bullish_pipeline.xml",
         "svg": "short_term_pipeline.svg",
         "mermaid": "short_term_pipeline.mermaid",
-        "title": "短線量化 DAG Pipeline（持倉3-5天，熱點+輪動+新聞情緒）",
+        "title": "短線量化 DAG Pipeline（WBO主戰場 2026-11-26，三態共用）",
     },
     {
         "xml": "mid_term_pipeline.xml",

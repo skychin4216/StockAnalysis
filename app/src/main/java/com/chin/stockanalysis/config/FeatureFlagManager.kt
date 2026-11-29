@@ -126,7 +126,7 @@ object FeatureFlagManager {
     /**
      * 是否使用 DAG Pipeline（高通风格拓扑引擎）动态链接，适用于所有选股方案。
      * true  → 各周期 Fragment 走 UseCaseLoader.run("<cycle>") → DagPipeline
-     *         - 短线:   short_term_pipeline.xml
+     *         - 短线:   short_term_{bullish,oscillation,bearish}_pipeline.xml（2026-11-26 起 WBO 三节点）
      *         - 中线:   mid_term_pipeline.xml
      *         - 长线:   long_term_pipeline.xml
      * false → 走各 Fragment 内 Hardcode 流程（SimulationTradeEngine / 内联逻辑）
