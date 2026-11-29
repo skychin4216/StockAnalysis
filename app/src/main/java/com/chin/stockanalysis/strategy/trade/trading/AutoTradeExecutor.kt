@@ -896,7 +896,7 @@ object AutoTradeExecutor {
             }
             val bare = PositionSync.bare(pos.stockCode)
             if (bare in locked) continue                // 🔒 锁定仓：程序不碰
-            if (acted[bare] == today) continue          // 今日已动作过
+            if (acted[bare]?.startsWith(today) == true) continue  // 今日已动作过（含 :trim 待加回标记，防同日重复减半）
             val q = TradingApi.RealtimeQuoteProvider.quote(pos.stockCode) ?: continue
             val pnl = (q.price / pos.avgBuyPrice - 1) * 100
             // ★ A 表 ①②（2026-11-01）：先判交易纪律（试仓3日未浮盈 / 曾浮盈转亏），再判硬止损止盈。
@@ -974,7 +974,7 @@ object AutoTradeExecutor {
         var n = 0
         for (pos in held) {
             val bare = PositionSync.bare(pos.stockCode)
-            if (bare in locked || acted[bare] == today) continue
+            if (bare in locked || acted[bare]?.startsWith(today) == true) continue
             val bars = runCatching {
                 db.dailySnapshotDao().getByCode(pos.stockCode, 120).sortedBy { it.date }
             }.getOrNull().orEmpty()
