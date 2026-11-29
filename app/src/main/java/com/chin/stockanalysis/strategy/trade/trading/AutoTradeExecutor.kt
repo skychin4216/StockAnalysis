@@ -906,30 +906,40 @@ object AutoTradeExecutor {
             val disc = HoldDiscipline.exitByBreakeven(
                 dao, pos.stockCode, pos.buyDate, pos.avgBuyPrice, q.price, pnl
             ) ?: HoldDiscipline.exitByTrial(dao, pos.stockCode, pos.buyDate, pnl)
+            // 2026-11-29 §128：中长线/吃息票不再 -3% 一次清仓（与实测最优 -12% 冲突），
+            // 改成减半并标记待修复加回；短线仍按原档清仓。
+            val period = pos.periodType.orEmpty()
+            val isLongHold = period.contains("Mid") || period.contains("Long") ||
+                    period.contains("中长") || period.contains("长线")
+            val isDividend = period.contains("Div") || period.contains("息")
+            val stopHit = pnl <= p.stopLossPct
             val qty = when {
                 disc != null -> pos.quantity                     // 纪律退出 → 清仓
-                pnl <= p.stopLossPct -> pos.quantity
+                stopHit && isDividend -> 0                       // 吃息票：豁免短线止损
+                stopHit && isLongHold -> ((pos.quantity / 2) / 100) * 100  // 中长线：减半（待修复加回）
+                stopHit -> pos.quantity                          // 短线：清仓
                 pnl >= p.takeProfitPct -> ((pos.quantity / 2) / 100) * 100
                 else -> 0
             }
             if (qty < 100) continue
+            val trimmed = stopHit && isLongHold
             val order = TradeOrder(
                 code = PositionSync.full(pos.stockCode), side = "sell", qty = qty,
                 price = q.price, orderType = "limit",
                 reason = disc ?: "auto_risk 盈亏%.2f%% 触发%s".format(
-                    pnl, if (pnl <= p.stopLossPct) "止损" else "止盈减半")
+                    pnl, if (trimmed) "中长线减半(待修复加回)" else if (stopHit) "止损" else "止盈减半")
             )
             val f = runCatching { gw.submit(listOf(order), "auto_risk") }.getOrNull()
                 ?.firstOrNull() ?: continue
             if (f.status == "filled") {
                 fills.add(f)
                 names[PositionSync.full(pos.stockCode)] = pos.stockName
-                // §112⑥ 真止损（pnl<=stopLossPct）才计数，纪律退出/止盈减半不计
-                if (pnl <= p.stopLossPct) {
+                // §112⑥ 真止损才计数；中长线减半不算止损（待修复加回）
+                if (stopHit && !trimmed) {
                     val curCnt = (acted["_stopCount"] ?: "0").toIntOrNull() ?: 0
                     acted["_stopCount"] = (curCnt + 1).toString()
                 }
-                acted[bare] = today
+                acted[bare] = if (trimmed) "$today:trim" else today
             } else {
                 Log.i(TAG, "自动减仓未成交 ${pos.stockCode}: ${f.status} ${f.error}")
             }
@@ -946,6 +956,53 @@ object AutoTradeExecutor {
             }
         }
         fills.size
+    }
+
+    /**
+     * 2026-11-29 §128：中长线减半后，若 BB/OBV/趋势修复则加回原仓位。
+     * 判据（与 WBO/Wave 单一事实源一致）：WboCore.turnMaps 出现买拐(谷拐上) 且 收盘>MA20。
+     * 修复加回每日一次、仅对带 :trim 标记的票，避免反复买回。
+     */
+    suspend fun autoRebuildOnRecovery(ctx: Context): Int = withContext(Dispatchers.IO) {
+        if (!inTradingWindow()) return@withContext 0
+        val acted = riskState(ctx)
+        val db = StockDatabase.getInstance(ctx)
+        val gw = TradingApi.get(ctx, TradeMode.VIRTUAL)
+        var n = 0
+        for ((k, v) in acted.toList()) {
+            if (!v.endsWith(":trim") || k == "_stopCount" || k == "_stopDate") continue
+            val bare = k.removeSuffix(":trim")
+            val full = PositionSync.full(bare)
+            val q = TradingApi.RealtimeQuoteProvider.quote(full) ?: continue
+            val bars = runCatching {
+                StockDatabase.getInstance(ctx).dailySnapshotDao().getByCode(full, 80)
+                    .sortedBy { it.date }
+            }.getOrNull().orEmpty()
+            if (bars.size < 30) continue
+            val repaired = try {
+                val (buyTurn, _) = com.chin.stockanalysis.strategy.techsignal.WboCore.turnMaps(bars)
+                val last = bars.lastIndex
+                val buyHit = (maxOf(0, last - 2)..last).any { buyTurn.contains(it) }
+                val ma20 = bars.takeLast(20).map { it.close.toDouble() }.average()
+                buyHit && bars[last].close.toDouble() > ma20
+            } catch (_: Exception) { false }
+            if (!repaired) continue
+            val held = runCatching { db.realPositionDao().getAllActive() }.getOrNull()
+                ?.firstOrNull { PositionSync.bare(it.stockCode) == bare } ?: continue
+            val qty = ((held.quantity / 2) / 100) * 100
+            if (qty < 100) continue
+            val order = TradeOrder(
+                code = full, side = "buy", qty = qty, price = q.price, orderType = "limit",
+                reason = "中长线修复加回 BB/OBV谷拐上+站回MA20"
+            )
+            val f = runCatching { gw.submit(listOf(order), "auto_rebuild") }.getOrNull()
+                ?.firstOrNull() ?: continue
+            if (f.status == "filled") {
+                acted.remove(k); saveRiskState(ctx, acted); n++
+                Log.i(TAG, "修复加回 $bare $qty 股")
+            }
+        }
+        n
     }
 
     private fun riskState(ctx: Context): MutableMap<String, String> = try {
@@ -1122,7 +1179,8 @@ object AutoTradeExecutor {
                 if (!com.chin.stockanalysis.daemon.AutoPickDaemon.isAutoTradeEnabled(app)) break
                 try {
                     if (inTradingWindow()) {
-                        autoRiskExit(app)   // ① 先处理风险：止损清仓 / 止盈减半（每票每日一次）
+                        autoRiskExit(app)   // ① 先处理风险：短线止损清仓 / 中长线减半 / 止盈减半（每票每日一次）
+                        autoRebuildOnRecovery(app) // ①a 中长线减半后 BB/OBV/趋势修复 → 加回
                         autoTrimOverflow(app) // ①b 持仓 > 上限(6) → 自动削到上限（每日一次，虚拟盘）
                         runOnce(app)        // ② 做T计划（按当日盘面修正后的档位低吸/高抛）
                         autoBuyNew(app)     // ③ 新增买入（≤3 只/日，仓位按三态自适应）
