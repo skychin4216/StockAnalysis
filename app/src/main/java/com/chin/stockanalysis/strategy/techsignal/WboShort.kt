@@ -146,6 +146,14 @@ object WboShort {
         val marketBars = try {
             dao.getByCode("sh000001", 60).sortedBy { it.date }
         } catch (_: Exception) { emptyList() }
+        // 2026-11-29 §128：PC 下发的共振埋伏+20（与 _wbo_short.resonance_bonus 同口径）
+        val ambushCodes = try {
+            val f = java.io.File(ctx.filesDir, "_resonance_ambush.json")
+            if (f.exists()) {
+                val arr = org.json.JSONObject(f.readText()).optJSONArray("codes")
+                (0 until (arr?.length() ?: 0)).mapNotNull { arr?.optString(it) }.toSet()
+            } else emptySet()
+        } catch (_: Exception) { emptySet() }
         val out = mutableListOf<Pick>()
         for (code in codes) {
             if (code.startsWith("sh000") || code.startsWith("sz399")) continue
@@ -189,10 +197,13 @@ object WboShort {
                 if (active) { resBonus = 8; resNote = " +共振$strength(距今${fresh}日)" }
             } catch (_: Exception) { }
             val (rgBonus, rgNote) = regimeBonus(bars, hit, marketBars)
+            val ambushBonus = if (ambushCodes.contains(code)) 20 else 0
+            val ambushNote = if (ambushBonus > 0) " +共振埋伏" else ""
             out.add(Pick(
                 code = code, name = code,
-                score = (if (scheme == "C") 80 else if (scheme == "B") 70 else 60) + deepBonus + resBonus + rgBonus,
-                reason = "WBO主战场买($scheme) ${bars[hit].date} $flag$posNote$resNote$rgNote",
+                score = (if (scheme == "C") 80 else if (scheme == "B") 70 else 60)
+                        + deepBonus + resBonus + rgBonus + ambushBonus,
+                reason = "WBO主战场买($scheme) ${bars[hit].date} $flag$posNote$resNote$rgNote$ambushNote",
                 scheme = scheme, flag = flag, signalDate = bars[hit].date
             ))
         }

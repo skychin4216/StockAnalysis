@@ -516,6 +516,22 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0):
                 json.dump(doc, _f, ensure_ascii=False)
     except Exception:  # noqa: BLE001
         pass
+    # 2026-11-29 §128：共振埋伏候选下发 APK（PC scan_short 的 +20 加分APK无本地数据源）
+    # 直接拷 _resonance_ambush.json 的 groups，APK 读同名顶层字段加分。
+    try:
+        _ra = os.path.join(os.path.dirname(OUT), "_resonance_ambush.json")
+        if os.path.isfile(_ra):
+            with open(_ra, encoding="utf-8") as _f:
+                _rd = json.load(_f)
+            doc["resonance_ambush"] = {
+                "updated": _rd.get("updated"), "groups": _rd.get("groups") or [],
+                "codes": sorted({it.get("code") for g in (_rd.get("groups") or [])
+                                 for it in (g.get("hits") or g.get("items") or []) if it.get("code")}),
+            }
+            with open(OUT, "w", encoding="utf-8") as _f:
+                json.dump(doc, _f, ensure_ascii=False)
+    except Exception:  # noqa: BLE001
+        pass
     sig = _stable_sig(doc)
     state = _load_push_state()
     now = time.time()

@@ -35,6 +35,8 @@ object PushBundleIngest {
             val n = SimulatedPickEngine.consumePushBundlePicks(ctx)
             // 2026-11-19：QMT 实盘持仓（qmt_live）按真实数量/成本只读写入（不走 refine 模拟建仓）
             val qmtN = SimulatedPickEngine.consumePushQmtHoldings(ctx)
+            // 2026-11-29 §128：共振埋伏候选落盘，供 WboShort.scan 读（与PC +20口径一致）
+            consumeResonanceAmbush(ctx, text)
             CrossTabBus.postHoldingsChanged()
             // 2026-11-07：新推送到达时让后台浮窗立刻重绘（只重绘、不再下载，避免递归）。
             com.chin.stockanalysis.service.PickAlertOverlayService.render(ctx)
@@ -44,6 +46,23 @@ object PushBundleIngest {
         } catch (e: Exception) {
             Log.w(TAG, "push_latest 消费失败: ${e.message}")
             0
+        }
+    }
+
+    /** 共振埋伏候选落盘（PC _push_bundle 挂顶层 resonance_ambush）。 */
+    fun consumeResonanceAmbush(ctx: Context, text: String) {
+        try {
+            val root = JSONObject(text)
+            val ra = root.optJSONObject("resonance_ambush") ?: return
+            val codes = ra.optJSONArray("codes") ?: return
+            val arr = org.json.JSONArray()
+            for (i in 0 until codes.length()) arr.put(codes.optString(i))
+            ctx.openFileOutput("_resonance_ambush.json", Context.MODE_PRIVATE).use {
+                it.write(org.json.JSONObject().put("codes", arr).toString().toByteArray())
+            }
+            Log.i(TAG, "共振埋伏候选已落盘 ${codes.length()} 只")
+        } catch (e: Exception) {
+            Log.w(TAG, "共振埋伏落盘失败: ${e.message}")
         }
     }
 
