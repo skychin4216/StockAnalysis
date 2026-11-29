@@ -1228,8 +1228,9 @@ class MainWindow(QMainWindow):
         # 2026-11-05：「雷达」页要按关键字在（重排后的）标签树里跳转，保留主标签树引用
         self.right_panel = right_panel
         
-        # AI对话标签页
-        self.chat_widget = ChatWidget(self.ai_assistant)
+        # AI对话标签页（2026-11-29 惰性构造：首屏不 import agent 相关模块）
+        from autoquant.gui.apk_layout import LazyTab
+        self.chat_widget = LazyTab(lambda: ChatWidget(self.ai_assistant), "AI助手")
         right_panel.addTab(self.chat_widget, "AI助手")
         
         # Agent 智能体标签页（计划-执行循环 / 自动复盘 / 工具集）
@@ -1272,7 +1273,7 @@ class MainWindow(QMainWindow):
         #   带「热门周期 / 交易日 / 仅主板 / 执行策略 / 导出报告」等与 APK 同款控件。
         try:
             from autoquant.gui.strategy_list_tab import StrategyListTab
-            self.strategy_tab = StrategyListTab()
+            self.strategy_tab = LazyTab(lambda: StrategyListTab(), "策略列表")
             right_panel.addTab(self.strategy_tab, "策略列表")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 策略页加载失败: {_e}")
@@ -1284,7 +1285,7 @@ class MainWindow(QMainWindow):
 
         # APK↔PC 登录即聊消息消费者（APK 远程发消息 → AI 回复回传 APK）
         from autoquant.gui.msg_consumer_tab import MsgConsumerTab
-        self.msg_consumer_tab = MsgConsumerTab()
+        self.msg_consumer_tab = LazyTab(lambda: MsgConsumerTab(), "消息消费")
         right_panel.addTab(self.msg_consumer_tab, "消息消费")
         
         # 持仓评估：2026-10-26 取消独立 Tab（APK 无此页，持仓相关已由「合并持仓」承载），
@@ -1312,7 +1313,7 @@ class MainWindow(QMainWindow):
         # 自选=纯平面清单，AI精选=按周期分组 全部/短线/中线/长线；数据=手机云同步镜像）
         try:
             from autoquant.gui.watchlist_tab import WatchlistTab
-            self.watchlist_tab = WatchlistTab()
+            self.watchlist_tab = LazyTab(lambda: WatchlistTab(), "自选/AI精选")
             right_panel.addTab(self.watchlist_tab, "自选/AI精选")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 自选/AI精选 tab 加载失败(不影响其它页): {_e}")
@@ -1339,7 +1340,7 @@ class MainWindow(QMainWindow):
         # APK 不真实下单，本页只在 PC/exe 出现。
         try:
             from autoquant.gui.resonance_trade_tab import ResonanceTradeTab
-            self.resonance_trade_tab = ResonanceTradeTab()
+            self.resonance_trade_tab = LazyTab(lambda: ResonanceTradeTab(), "共振交易")
             right_panel.addTab(self.resonance_trade_tab, "共振交易")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 共振交易 tab 加载失败(不影响其它页): {_e}")
@@ -1347,26 +1348,26 @@ class MainWindow(QMainWindow):
         # 抄底标签页（2026-10-14 与 APK 同步：连跌榜/超跌/ETF低吸/埋伏 四源合并 + ETF持有标注）
         try:
             from autoquant.gui.dip_tab import DipTab
-            self.dip_tab = DipTab()
+            self.dip_tab = LazyTab(lambda: DipTab(), "抄底")
             right_panel.addTab(self.dip_tab, "抄底")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 抄底 tab 加载失败(不影响其它页): {_e}")
 
         # ETF 低位选股标签页（紧邻实仓/持仓评估；引擎 smalltools/_etf_buy.py v0.3；2026-09-06 与 APK 工作台标题对齐为“ETF”）
         from autoquant.gui.etf_tab import EtfTab
-        self.etf_tab = EtfTab()
+        self.etf_tab = LazyTab(lambda: EtfTab(), "ETF")
         right_panel.addTab(self.etf_tab, "ETF")
 
         # 板块热度标签页（对应 APK「热门行情/龙头图谱」：东财板块实时榜+成分龙头，双击开K线）
         from autoquant.gui.market_hot_tab import MarketHotTab
-        self.market_hot_tab = MarketHotTab()
+        self.market_hot_tab = LazyTab(lambda: MarketHotTab(), "板块热度")
         right_panel.addTab(self.market_hot_tab, "板块热度")
         _mark("自选/抄底/ETF/板块热度")
 
         # 热点新闻（2026-10-26：对应 APK「股票 → 热点新闻」，读 smalltools/_news_authoritative.json）
         try:
             from autoquant.gui.news_tab import NewsTab
-            self.news_tab = NewsTab()
+            self.news_tab = LazyTab(lambda: NewsTab(), "热点新闻")
             right_panel.addTab(self.news_tab, "热点新闻")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 热点新闻 tab 加载失败(不影响其它页): {_e}")
@@ -1374,14 +1375,14 @@ class MainWindow(QMainWindow):
         # 复盘工具台标签页（2026-09-18：选股复盘/实仓扫描/加息影响表/埋伏扫描 一键PNG；
         # 引擎 = smalltools/_review_tools.py，GUI 与命令行同一入口）
         from autoquant.gui.review_tab import ReviewTab
-        self.review_tab = ReviewTab()
+        self.review_tab = LazyTab(lambda: ReviewTab(), "复盘")
         right_panel.addTab(self.review_tab, "复盘")
 
         # 经验笔记（2026-10-25：与 APK「我的工作台 → 统计 → 经验笔记」同源，
         # 读同一份 app/src/main/assets/data/experience_notes.json；只读浏览）
         try:
             from autoquant.gui.notes_tab import NotesTab
-            self.notes_tab = NotesTab()
+            self.notes_tab = LazyTab(lambda: NotesTab(), "经验笔记")
             right_panel.addTab(self.notes_tab, "经验笔记")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 经验笔记 tab 加载失败(不影响其它页): {_e}")
@@ -1390,7 +1391,7 @@ class MainWindow(QMainWindow):
         # 引擎 smalltools/_quad_refresh.py，与 APK 同一份 usecase XML，日志实时）
         try:
             from autoquant.gui.refresh_tab import RefreshTab
-            self.refresh_tab = RefreshTab()
+            self.refresh_tab = LazyTab(lambda: RefreshTab(), "四周期刷新")
             right_panel.addTab(self.refresh_tab, "四周期刷新")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 四周期刷新 tab 加载失败(不影响其它页): {_e}")
@@ -1399,33 +1400,35 @@ class MainWindow(QMainWindow):
         # 直接读写三端共用的 app/src/main/assets/usecases/*.xml —— 这是选股单一事实源。
         try:
             from autoquant.gui.pipeline_tab import PipelineEditorTab
-            self.pipeline_tab = PipelineEditorTab()
+            self.pipeline_tab = LazyTab(lambda: PipelineEditorTab(), "Pipeline")
             right_panel.addTab(self.pipeline_tab, "Pipeline")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] Pipeline 编辑器 tab 加载失败(不影响其它页): {_e}")
 
-        # 统计与信号（2026-10-26：正确率基线 history.jsonl + 低位大阳线扫描）
+        # 统计与信号（惰性构造）
         try:
-            from autoquant.gui.stats_tab import StatsTab
-            self.stats_tab = StatsTab()
+            from autoquant.gui.apk_layout import LazyTab
+            self.stats_tab = LazyTab(lambda: __import__(
+                'autoquant.gui.stats_tab', fromlist=['StatsTab']).StatsTab(), "统计与信号")
             right_panel.addTab(self.stats_tab, "统计与信号")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 统计与信号 tab 加载失败(不影响其它页): {_e}")
 
         # 股票标签页（参考 APK「股票」栏：K线趋势扫描+趋势标签 / 龙头自选，双击开K线图）
         from autoquant.gui.stock_tab import StockTab
-        self.stock_tab = StockTab()
+        self.stock_tab = LazyTab(lambda: StockTab(), "股票")
         right_panel.addTab(self.stock_tab, "股票")
 
         # 后台守护总控（2026-09-19：publish/scan/holdings_flow/bridge 四守护统一面板，
         # 与 codebuddy skill、命令行共用 smalltools/_daemon_ctl.py）
         from autoquant.gui.daemon_center_tab import DaemonCenterTab
-        self.daemon_center_tab = DaemonCenterTab()
+        self.daemon_center_tab = LazyTab(lambda: DaemonCenterTab(), "守护")
         right_panel.addTab(self.daemon_center_tab, "守护")
-        # QMT 全景监控（2026-11-28：策略版本/日志/全历史进度/桥接文件/模拟对账）
+        # QMT 全景监控（惰性构造）
         try:
-            from autoquant.gui.qmt_monitor_tab import QmtMonitorTab
-            self.qmt_monitor_tab = QmtMonitorTab()
+            from autoquant.gui.apk_layout import LazyTab
+            self.qmt_monitor_tab = LazyTab(lambda: __import__(
+                'autoquant.gui.qmt_monitor_tab', fromlist=['QmtMonitorTab']).QmtMonitorTab(), "QMT监控")
             right_panel.addTab(self.qmt_monitor_tab, "QMT监控")
         except Exception as _e:
             print(f"[gui] QMT监控 tab 加载失败(不影响其它页): {_e}")
@@ -1442,7 +1445,7 @@ class MainWindow(QMainWindow):
 
         # 工作台统一回测标签页（对应 APK 我的工作台 回测能力，封装 smalltools/_workbench.py 四策略）
         from autoquant.gui.workbench_tab import WorkbenchBacktestTab
-        self.workbench_tab = WorkbenchBacktestTab()
+        self.workbench_tab = LazyTab(lambda: WorkbenchBacktestTab(), "工作台回测")
         right_panel.addTab(self.workbench_tab, "工作台回测")
 
         # 2026-11-05 用户口径：**不要「着陆页」** —— APK 没有这一页，进「量化选股」直接落在
@@ -1459,7 +1462,7 @@ class MainWindow(QMainWindow):
         # 与 CLI 同一份实现（方法论出处 Qlib，不是 import qlib）
         try:
             from autoquant.gui.factor_tab import FactorTab
-            self.factor_tab = FactorTab()
+            self.factor_tab = LazyTab(lambda: FactorTab(), "因子")
             right_panel.addTab(self.factor_tab, "因子")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 因子研究 tab 加载失败(不影响其它页): {_e}")
@@ -1468,7 +1471,7 @@ class MainWindow(QMainWindow):
         # 算法 = smalltools/_dividend_watch.py，与 APK 共用 usecase/dividend_watch_pipeline.xml
         try:
             from autoquant.gui.dividend_tab import DividendTab
-            self.dividend_tab = DividendTab()
+            self.dividend_tab = LazyTab(lambda: DividendTab(), "高息")
             right_panel.addTab(self.dividend_tab, "高息")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 高息 tab 加载失败(不影响其它页): {_e}")
@@ -1476,7 +1479,7 @@ class MainWindow(QMainWindow):
         # 指标（K线趋势 / 六信号打分，镜像 APK TechIndicatorQuantFragment）
         try:
             from autoquant.gui.indicator_tab import IndicatorTab
-            self.indicator_tab = IndicatorTab()
+            self.indicator_tab = LazyTab(lambda: IndicatorTab(), "指标")
             right_panel.addTab(self.indicator_tab, "指标")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 指标(K线趋势) tab 加载失败(不影响其它页): {_e}")
@@ -1485,7 +1488,7 @@ class MainWindow(QMainWindow):
         # 2026-10-26：由「我的 → 工具与设置」提升为一级 Tab，位置紧随「量化选股」（见 apk_layout.TREE）
         try:
             from autoquant.gui.auto_trade_tab import AutoTradeTab
-            self.auto_trade_tab = AutoTradeTab()
+            self.auto_trade_tab = LazyTab(lambda: AutoTradeTab(), "自动交易")
             right_panel.addTab(self.auto_trade_tab, "自动交易")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 自动交易 tab 加载失败(不影响其它页): {_e}")
@@ -1495,7 +1498,7 @@ class MainWindow(QMainWindow):
         # 未装 vnpy 或未配 data/_vnpy_cfg.json 时静默降级，不影响其它页。
         try:
             from autoquant.gui.live_tab import LiveTab
-            self.live_tab = LiveTab()
+            self.live_tab = LazyTab(lambda: LiveTab(), "实盘监控")
             right_panel.addTab(self.live_tab, "实盘监控")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 实盘监控 tab 加载失败(不影响其它页): {_e}")
@@ -1504,7 +1507,7 @@ class MainWindow(QMainWindow):
         # AI 分析页内不再重复放设置项）
         try:
             from autoquant.gui.settings_tab import SettingsTab
-            self.settings_tab = SettingsTab()
+            self.settings_tab = LazyTab(lambda: SettingsTab(), "设置")
             right_panel.addTab(self.settings_tab, "设置")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 设置 tab 加载失败(不影响其它页): {_e}")

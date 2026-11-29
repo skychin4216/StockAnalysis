@@ -11,7 +11,54 @@ APK 一级导航（`res/menu/nav_menu.xml`）：对话 / 远程 / 股票 / 量�
     items = regroup_like_apk(right_panel)
 找不到归属的页面不会被删除，统一收进「我的 → 未归类」。
 """
-from PyQt5.QtWidgets import QTabWidget
+from PyQt5.QtWidgets import QTabWidget, QWidget, QVBoxLayout, QLabel
+from PyQt5.QtCore import QTimer
+
+
+class LazyTab(QWidget):
+    """惰性 Tab 占位（2026-11-29 启动提速）：切到时才调用 factory 构造真实页面。
+
+    属性代理：外部访问 `lazy.wbo_edit` 等会先触发构造再转发，
+    因此 `self.xxx_tab` 即便指向 LazyTab 也保持原有调用方式兼容。
+    """
+    def __init__(self, factory, title="", parent=None):
+        super().__init__(parent)
+        self._lazy_factory = factory
+        self._lazy_real = None
+        self._lazy_title = title
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(QLabel("加载中：%s…" % title))
+
+    def _ensure_real(self):
+        if self._lazy_real is not None:
+            return self._lazy_real
+        try:
+            real = self._lazy_factory()
+        except Exception as e:
+            real = QLabel("加载失败：%s" % e)
+        self._lazy_real = real
+        lay = self.layout()
+        while lay.count():
+            it = lay.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        lay.addWidget(real)
+        return real
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        if self._lazy_real is None:
+            QTimer.singleShot(0, self._ensure_real)
+
+    def __getattr__(self, name):
+        # 只对 _lazy_* 之外的属性代理；避免递归
+        if name.startswith('_lazy') or name.startswith('_'):
+            raise AttributeError(name)
+        real = self.__dict__.get('_lazy_real')
+        if real is None:
+            real = self._ensure_real()
+        return getattr(real, name)
 
 # 一级 → 二级 → (三级)；字符串 = 现有 tab 的标题（作为定位键）
 TREE = [
