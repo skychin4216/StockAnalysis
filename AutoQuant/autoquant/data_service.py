@@ -47,11 +47,15 @@ def _allowed_cors_origin(origin: str) -> str:
         os.environ.get('DATA_API_CORS_ORIGINS') or
         'http://127.0.0.1,http://localhost').split(',') if x.strip()]
     return origin if origin in allow else ''
-if getattr(sys, 'frozen', False):
-    # PyInstaller onefile：可写数据目录 = exe 同级/data（防止写入临时解压目录重启丢失）
-    DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(sys.executable)), 'data')
-else:
-    DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data')
+# 2026-11-29：统一走仓库 data/（唯一事实源），不再让 exe 在 dist/data 另建一份
+try:
+    from autoquant.paths import repo_data_dir as _rdd
+    DATA_DIR = _rdd()
+except Exception:
+    if getattr(sys, 'frozen', False):
+        DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(sys.executable)), 'data')
+    else:
+        DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data')
 CANDIDATES_FILE = os.path.join(DATA_DIR, 'candidates_quant.json')
 
 # ── APK ↔ CodeBuddy 消息桥 ──

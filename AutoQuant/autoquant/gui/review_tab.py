@@ -108,7 +108,7 @@ class ReviewWorker(QThread):
             proc = subprocess.run(
                 [sys.executable, _TOOL] + self.args,
                 cwd=_SMALLTOOLS, capture_output=True, text=True,
-                encoding="utf-8", errors="replace", timeout=self.timeout)
+                encoding="utf-8", errors="replace", timeout=self.timeout, creationflags=getattr(__import__("subprocess"), "CREATE_NO_WINDOW", 0x08000000))
             if proc.returncode != 0:
                 raise RuntimeError((proc.stderr or proc.stdout or "exit != 0")[-600:])
             payload = None

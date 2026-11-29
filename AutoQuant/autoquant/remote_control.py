@@ -41,7 +41,11 @@ if IS_FROZEN:
     AUTOQUANT_DIR = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(sys.executable)))
     PROJECT_DIR = AUTOQUANT_DIR
     SMALLTOOLS_DIR = AUTOQUANT_DIR
-    DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(sys.executable)), 'data')
+    try:
+        from autoquant.paths import repo_data_dir as _rdd
+        DATA_DIR = _rdd()
+    except Exception:
+        DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(sys.executable)), 'data')
 else:
     AUTOQUANT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     PROJECT_DIR = os.path.dirname(AUTOQUANT_DIR)

@@ -51,7 +51,7 @@ class _OnceWorker(QThread):
             proc = subprocess.run(
                 [sys.executable, "_publish_candidates.py"],
                 cwd=_SMALLTOOLS_DIR, capture_output=True, text=True,
-                encoding="utf-8", timeout=600)
+                encoding="utf-8", timeout=600, creationflags=getattr(__import__("subprocess"), "CREATE_NO_WINDOW", 0x08000000))
             tail = (proc.stdout or proc.stderr or "")[-800:]
             if proc.returncode == 0:
                 self.log_signal.emit("[单轮] 完成: " + tail)

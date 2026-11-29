@@ -38,7 +38,7 @@ class EtfRefreshWorker(QThread):
         try:
             cmd = [sys.executable, os.path.join(_SMALLTOOLS, "_etf_buy.py"), "--live"]
             proc = subprocess.run(cmd, cwd=_SMALLTOOLS, capture_output=True,
-                                  text=True, encoding="utf-8", timeout=120)
+                                  text=True, encoding="utf-8", timeout=120, creationflags=getattr(__import__("subprocess"), "CREATE_NO_WINDOW", 0x08000000))
             if proc.returncode != 0:
                 raise RuntimeError((proc.stderr or proc.stdout or "exit != 0")[-500:])
             with open(_LIVE_JSON, encoding="utf-8") as f:

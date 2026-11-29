@@ -30,3 +30,28 @@ def app_path(rel: str = "") -> str:
     else:
         base = _PROJECT_ROOT
     return os.path.join(base, rel) if rel else base
+
+
+def _find_repo_root() -> str:
+    """定位仓库根（含 core/qmt/WBO.py 的目录）。frozen exe 时多候选探测。"""
+    cands = [os.environ.get('STOCKANALYSIS_ROOT', '')]
+    here = os.path.dirname(os.path.abspath(__file__))
+    cands += [os.path.dirname(os.path.dirname(here)),
+              os.path.dirname(os.path.abspath(sys.executable)),
+              os.path.join(os.path.dirname(os.path.abspath(sys.executable)), '..', '..'),
+              r'E:\Android\StockAnalysis', r'D:\StockAnalysis']
+    for root in cands:
+        if root and os.path.isfile(os.path.join(root, 'core', 'qmt', 'WBO.py')):
+            return os.path.normpath(root)
+    return ''
+
+
+def repo_data_dir(rel: str = "") -> str:
+    """2026-11-29：统一数据根 —— 优先仓库 data/（唯一事实源，857MB），
+    找不到仓库才回退 exe 同级/data。避免 exe 另建 dist/data 与仓库割裂成两份。"""
+    root = _find_repo_root()
+    if root:
+        base = os.path.join(root, 'data')
+    else:
+        base = app_path('data')
+    return os.path.join(base, rel) if rel else base

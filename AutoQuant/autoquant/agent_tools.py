@@ -371,7 +371,7 @@ def tool_run_pc_task(args: dict) -> str:
         p = subprocess.run([sys.executable, "-u", script] + list(base_args),
                            cwd=_SMALLTOOLS, timeout=timeout,
                            capture_output=True, text=True,
-                           encoding="utf-8", errors="replace")
+                           encoding="utf-8", errors="replace", creationflags=getattr(__import__("subprocess"), "CREATE_NO_WINDOW", 0x08000000))
     except subprocess.TimeoutExpired:
         return "任务 %s 超过 %ds 未结束，已中止（可加大 timeout）" % (name, timeout)
     except Exception as e:  # noqa: BLE001
@@ -483,7 +483,7 @@ def tool_daemon_status(args: dict) -> str:
         p = subprocess.run(
             [sys.executable, "-u", "_daemon_ctl.py", "status", target],
             cwd=_SMALLTOOLS, timeout=int(args.get("timeout") or 60),
-            capture_output=True, text=True, encoding="utf-8", errors="replace")
+            capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=getattr(__import__("subprocess"), "CREATE_NO_WINDOW", 0x08000000))
     except subprocess.TimeoutExpired:
         return "查询后台状态超时"
     except Exception as e:  # noqa: BLE001

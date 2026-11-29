@@ -462,7 +462,7 @@ class DividendTab(QWidget):
             else:
                 import subprocess
                 subprocess.run(["schtasks", "/Delete", "/F", "/TN", DW.TASK_NAME],
-                               capture_output=True, text=True)
+                               capture_output=True, text=True, creationflags=getattr(__import__("subprocess"), "CREATE_NO_WINDOW", 0x08000000))
                 QMessageBox.information(self, "已关闭", "已删除每日自动扫描任务。")
         except Exception as e:  # noqa: BLE001
             self.daily_chk.setChecked(False)

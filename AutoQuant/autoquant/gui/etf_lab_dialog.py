@@ -45,7 +45,7 @@ class LabWorker(QThread):
         try:
             cmd = [sys.executable, _SCRIPT] + self.extra_args
             proc = subprocess.run(cmd, cwd=_SMALLTOOLS, capture_output=True,
-                                  text=True, encoding="utf-8", timeout=600)
+                                  text=True, encoding="utf-8", timeout=600, creationflags=getattr(__import__("subprocess"), "CREATE_NO_WINDOW", 0x08000000))
             if proc.returncode != 0:
                 raise RuntimeError((proc.stderr or proc.stdout or "exit != 0")[-800:])
             # --json 输出夹在日志里，取首个 '{' 到最后一个 '}'
