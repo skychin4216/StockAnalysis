@@ -312,18 +312,17 @@ class StockDetailFragment : Fragment() {
         klineCard.addView(aiDetailContainer)
         contentContainer.addView(klineCard)
 
-        // 2026-11-24 用户任务2：APK 本地六维波谷 + 分级 + 市场闸门 + D型转折卡片
-        // 2026-11-27 用户要求：卡片样式与其他卡片完全一致（直接用同一构造器），只改标题/内容
-        val waveLocalCard = createSectionCard().apply { tag = "wave_local_card" }
-        waveLocalCard.addView(createSectionTitle("🌊 Wave共振 + 六维波谷（本机判定）"))
+        // 2026-11-27 用户口径：Wave共振文字不单独成卡，移到上方「属性速览」卡内（attrBox）。
+        // 用深色卡内文字色 #E8EAF6 + 小标题，风格与属性速览一致。
         val waveLocalBody = TextView(requireContext()).apply {
-            text = "六维/Wave 计算中…"
+            tag = "wave_local_card"
+            text = "Wave共振 + 六维波谷：计算中…"
             textSize = 11f
-            setTextColor(Color.parseColor("#37474F"))
-            setPadding(0, com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.dp(requireContext(), 8), 0, com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.dp(requireContext(), 4))
+            setTextColor(Color.parseColor("#E8EAF6"))
+            // 2026-11-29：与上方属性之间留白（去线改用空格），上8dp/下2dp
+            setPadding(0, com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.dp(requireContext(), 8), 0, com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.dp(requireContext(), 2))
         }
-        waveLocalCard.addView(waveLocalBody)
-        contentContainer.addView(waveLocalCard)
+        attrBox.addView(waveLocalBody)
         // 异步本机计算（不依赖 PC 推送）
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val result = try {
@@ -338,7 +337,7 @@ class StockDetailFragment : Fragment() {
                 } else "⚠ 本机日线不足 ${bars.size}/80 根，联网补数后再判定"
             } catch (e: Exception) { "判定失败：${e.message}" }
             withContext(kotlinx.coroutines.Dispatchers.Main) {
-                if (isAdded) waveLocalBody.text = result
+                if (isAdded) waveLocalBody.text = "🌊 Wave共振 + 六维波谷：$result"
             }
         }
 
@@ -3651,23 +3650,25 @@ class StockDetailFragment : Fragment() {
         v: com.chin.stockanalysis.strategy.techsignal.WaveLocalEngine.Verdict
     ): String {
         val sb = StringBuilder()
-        sb.appendLine("${v.gradeLabel}  ${v.action}")
-        sb.appendLine("综合分 ${v.score}／买点：${if (v.isBuy) "✅ 成立" else "❌ 不成立"}")
-        sb.appendLine("────────────────")
-        // 2026-11-25 用户要求：六维分别列「达标 / 未达标」信号
-        sb.appendLine("① 六维波谷 ${v.six.score}分（≥5达标：${if (v.six.ok) "✅是" else "❌否"}）")
+        // 2026-11-29 用户重设计：去分隔线改留空、去重复折价、补级别说明、去emoji
+        sb.appendLine("Wave共振 + 六维波谷")
+        sb.appendLine("  ${v.gradeLabel.replace(Regex("[^\\u4e00-\\u9fa5A-Za-z]"), "").ifBlank { v.grade }}级 · ${v.action}｜综合分 ${v.score}｜买点${if (v.isBuy) "成立" else "不成立"}")
+        sb.appendLine("")
+        // 六维分别列「达标 / 未达标」信号
+        sb.appendLine("  六维波谷 ${v.six.score}分（≥5达标：${if (v.six.ok) "是" else "否"}）")
         val sixDims = listOf(
             "价格波谷" to v.six.priceTrough, "OBV拐头" to v.six.obvOk,
             "MACD绿缩" to v.six.macdOk, "WR" to v.six.wrOk,
             "BB抬升" to v.six.bbOk, "RSI收窄" to v.six.rsiOk, "BIAS回升" to v.six.biasOk)
-        sb.appendLine("   ✅达标：${sixDims.filter { it.second }.joinToString("·") { it.first }.ifBlank { "无" }}")
-        sb.appendLine("   ❌未达标：${sixDims.filter { !it.second }.joinToString("·") { it.first }.ifBlank { "无" }}")
-        sb.appendLine("② Wave共振：${v.gradeLabel.split(" ").firstOrNull().orEmpty()} ${v.action}｜综合${v.score}分")
-        sb.appendLine("③ 分级 ${v.grade}｜折价 ${"%.2f".format(v.disc)}%")
-        sb.appendLine("④ ${v.marketState.indexName} ${v.marketState.dev?.let { "%+.2f%%".format(it) } ?: "—"}" +
-            " 闸门=${if (v.marketPass) "放行" else "拒绝"}")
-        sb.appendLine("   ${v.reason}")
-        sb.appendLine("⑤ 转折+次日确认(D型)：${if (v.turningD) "✅ 成立（历史胜54.5%/+3.18%）" else "未成立"}")
+        sb.appendLine("    达标：${sixDims.filter { it.second }.joinToString("·") { it.first }.ifBlank { "无" }}")
+        sb.appendLine("    未达标：${sixDims.filter { !it.second }.joinToString("·") { it.first }.ifBlank { "无" }}")
+        sb.appendLine("")
+        // 折价只在原因行出现一次（原③行重复，已合并）
+        sb.appendLine("  分级 ${v.grade}｜${v.reason}")
+        sb.appendLine("  ${v.marketState.indexName} ${v.marketState.dev?.let { "%+.2f%%".format(it) } ?: "—"} 闸门=${if (v.marketPass) "放行" else "拒绝"}")
+        sb.appendLine("  级别说明：S极好→重仓3成 / A很好→多买2成 / B较好→正常1成 / C普通→小仓观察（折价≥5/4/3%分档）")
+        sb.appendLine("")
+        sb.appendLine("  转折+次日确认(D型)：${if (v.turningD) "成立（历史胜54.5%/+3.18%）" else "未成立"}")
         return sb.toString().trimEnd()
     }
 

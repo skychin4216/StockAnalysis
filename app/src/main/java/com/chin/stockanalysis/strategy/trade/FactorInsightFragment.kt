@@ -1065,19 +1065,7 @@ private data class FactorPack(
             ))
         }
 
-        // ── ②b 因子具体分析（逐项解读，满足「显示具体分析」需求）──
-        val analysisCard = cardView("📖 因子具体分析（${rows.size} 项）")
-        tableHost.addView(analysisCard)
-        val analysisText = rows.joinToString("\n") { (f, cur, pct) -> "• ${analyzeFactor(f, cur, pct)}" }
-        analysisCard.addView(TextView(ctx).apply {
-            text = analysisText
-            textSize = 11f
-            setTextColor(Color.parseColor(p.subText))
-            setLineSpacing(dp(3).toFloat(), 1f)
-            setPadding(dp(2), dp(8), dp(2), dp(4))
-        })
-
-        // ── ③ 综合打分 + 建议 ──
+        // ── ②③ 2026-11-29 用户要求：因子具体分析 + 综合打分 合并为一张卡（结论先行，明细在后）──
         val strong = rows.filter { it.third >= 80 }.map { it.first.name }
         val weak = rows.filter { it.third <= 20 }.map { it.first.name }
         // 2026-11-15：3 级实证口径（见 renderUniverse.verdict 注释）：高分=已涨前向偏弱；低分=超跌前向偏强
@@ -1087,9 +1075,10 @@ private data class FactorPack(
             score <= -2 -> "弱势区 · 超跌前向偏强 · 可低吸（$score）"
             else -> "中性区 · 观望（$score）"
         }
-        val c3 = cardView("📌 综合打分")
-        tableHost.addView(c3)
-        c3.addView(TextView(ctx).apply {
+        val analysisText = rows.joinToString("\n") { (f, cur, pct) -> "• ${analyzeFactor(f, cur, pct)}" }
+        val merged = cardView("因子分析与综合打分")
+        tableHost.addView(merged)
+        merged.addView(TextView(ctx).apply {
             text = "综合打分 $score → $verdict\n" +
                 "极端维度：强 ${if (strong.isEmpty()) "无" else strong.joinToString("/")}" +
                 " ｜ 弱 ${if (weak.isEmpty()) "无" else weak.joinToString("/")}\n" +
@@ -1098,7 +1087,14 @@ private data class FactorPack(
             textSize = 11f
             setTextColor(Color.parseColor(p.subText))
             setLineSpacing(dp(3).toFloat(), 1f)
-            setPadding(dp(2), dp(8), dp(2), 0)
+            setPadding(dp(2), dp(8), dp(2), dp(4))
+        })
+        merged.addView(TextView(ctx).apply {
+            text = "具体分析（${rows.size} 项）\n$analysisText"
+            textSize = 11f
+            setTextColor(Color.parseColor(p.subText))
+            setLineSpacing(dp(3).toFloat(), 1f)
+            setPadding(dp(2), dp(4), dp(2), dp(4))
         })
     }
 
