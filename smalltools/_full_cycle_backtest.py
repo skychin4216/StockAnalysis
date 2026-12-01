@@ -22,6 +22,8 @@ from bisect import bisect_left
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 
 from backtest_guangmo import analyze_snaps, PARAMS, get_index_dir, triple_vote
 from _pool_filters import extra_filter

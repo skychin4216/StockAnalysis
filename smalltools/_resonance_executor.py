@@ -28,6 +28,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 
 from _kline_store import load_store, sanitize_snaps       # noqa: E402
 from _resonance_signals import _signal_points           # noqa: E402

@@ -25,6 +25,8 @@ import argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 from _intraday_segment_stats import (  # noqa: E402
     seg_of, analyze_30m, aggregate, advice, SEG_LABELS, print_table)
 

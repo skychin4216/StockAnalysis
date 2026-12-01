@@ -4,6 +4,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 from pipeline_visualizer import PipelineVisualizer, ArchitectureDiagramBuilder, NodeType
 
 import pipeline_visualizer as pv
