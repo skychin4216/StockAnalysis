@@ -303,3 +303,21 @@ data/remote_tasks.json
 
 # 统一临时目录：纯可重建产物（临时日志/缓存/导出），不入库；仓库仅此一个 tmp/
 /tmp/
+
+# ===== 2026-12-02 临时调试物不入库（截图/一次性输出/锁/备份） =====
+# 调试截图与 E2E 截图
+data/_*.png
+data/_stats/e2e_shots/
+data/shot*.png
+smalltools/_jumpdetail.png
+# 一次性运行报告/输出日志（脚本重跑会重建）
+data/_*.txt
+smalltools/_tmp*.txt
+smalltools/backtest_result.txt
+smalltools/_verify_out.txt
+smalltools/_ambush_bt_out.txt
+AutoQuant/test_output.txt
+# 运行时锁、历史备份、错误输出
+*.lock
+*.bak
+*.err

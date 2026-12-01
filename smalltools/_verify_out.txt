@@ -1,4 +1,0 @@
-﻿PYCOMPILE OK 14
-DATE CHECK True False 2008-08-31 2026-09-08
-LEDGER daily_only n= 448 month_resolved n= 26449 sample= 2008-08-31
-FOUND STREAK SAMPLE ('sz300873', '2026-07-01')
