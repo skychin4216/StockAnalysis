@@ -11,6 +11,8 @@ import json,os,sys
 HERE=os.path.dirname(os.path.abspath(__file__))
 ROOT=os.path.dirname(HERE)
 STATS=os.path.join(ROOT,'data','_stats','wave_history_stats.json')
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 _cache=None
 
 

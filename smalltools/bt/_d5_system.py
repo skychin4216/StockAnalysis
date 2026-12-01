@@ -16,12 +16,13 @@
 
 成功口径：净收益 > +1%（扣 COST 摩擦成本）。文档明确：低于此值的"账面正收益"不计成功。
 """
-import os
-import sys
-
-_HERE = os.path.dirname(os.path.abspath(__file__))
-if _HERE not in sys.path:
-    sys.path.insert(0, _HERE)
+import os as _os, sys as _sys
+_HERE = _os.path.dirname(_os.path.abspath(__file__))
+_TOOLS = _os.path.dirname(_HERE)
+_ROOT = _os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in _sys.path:
+        _sys.path.insert(0, _p)
 
 COST = 0.2            # 买+卖 摩擦成本(%) 合计（佣金+过户+印花+滑点）
 IDX_CODE = "sh000001"

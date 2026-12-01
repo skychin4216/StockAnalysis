@@ -19,6 +19,8 @@ _ROOT = _os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 
 import _d5_system as d5                                   # noqa: E402
 import _bt_d5 as B                                        # noqa: E402

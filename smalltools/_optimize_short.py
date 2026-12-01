@@ -11,6 +11,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 from backtest_guangmo import get_index_dir, triple_vote, parse_market_regime
 from _trend_proto import trend_follow_scan
 from _profit_backtest import load_cache, filter_asof, market_dir_asof

@@ -37,6 +37,11 @@ else:
     SMALLTOOLS_DIR = os.path.normpath(os.path.join(HERE, "..", "smalltools"))
 if SMALLTOOLS_DIR not in sys.path:
     sys.path.insert(0, SMALLTOOLS_DIR)
+try:
+    import _bootstrap as _bs_path
+    _bs_path.ensure_path()
+except Exception:
+    pass
 
 try:
     from _full_cycle_backtest import (

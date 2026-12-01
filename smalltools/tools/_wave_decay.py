@@ -17,8 +17,13 @@
 - STABLE：已进稳定期（均线粘合+低波动），停止wave，等下一次启动
 """
 from __future__ import print_function
-import sys,os
-HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
+import os as _os, sys as _sys
+_HERE = _os.path.dirname(_os.path.abspath(__file__))
+_TOOLS = _os.path.dirname(_HERE)
+_ROOT = _os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in _sys.path:
+        _sys.path.insert(0, _p)
 from _phase4_indicators import compute, sma, stdev
 
 
@@ -88,7 +93,7 @@ if __name__=='__main__':
     from _kline_store import load_store
     st=load_store()
     try:
-        ex=json.load(open('data/params/archetype_klines.json',encoding='utf-8'))
+        ex=json.load(open(_os.path.join(_ROOT,'data','params','archetype_klines.json'),encoding='utf-8'))
         st.update({('sh'+k if k.startswith('6') else 'sz'+k):{'snaps':v} for k,v in ex.items()})
     except Exception: pass
     for code in ['sh600188','sh603893','sz300014','sz002602']:
