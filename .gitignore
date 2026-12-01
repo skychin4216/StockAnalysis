@@ -298,3 +298,6 @@ _qmt_readonly/
 # 远程会话令牌/任务（本地运行态，敏感，不入库）
 data/remote_token.txt
 data/remote_tasks.json
+
+# 统一临时目录：纯可重建产物（临时日志/缓存/导出），不入库；仓库仅此一个 tmp/
+/tmp/

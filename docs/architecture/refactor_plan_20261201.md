@@ -115,3 +115,32 @@ smalltools/
 - 仓库 dev 分支已有未提交改动、无干净回退基线；797 文件一次性搬迁难以与现有改动分离回退。
 - 物理搬迁前置（path bootstrap 统一）未完成，裸名 import 跨目录解析会断守护/CLI/exe。
 - 394MB 主 store 拆分需先备份 + 中线基线 A/B 比对，不宜在一轮内硬切写端。
+
+## 五、data 目录归置与统一 tmp（2026-12-01 盘点）
+
+### 5.1 现状分类（清单：`data/_stats/data_dir_classify_20261201.json`）
+
+| 类别 | 目录数 | 文件 | 体量 | 建议去向 |
+|---|---|---|---|---|
+| ledger 持久台账 | 7 | 105 | 34.0MB | 留 `data/`（`selection_records`/`apk_picks`/`combo_picks`/`sim_picks`/`t_plans`/`morph`/`_records`） |
+| backtest 回测统计基线 | 7 | 465 | 18.9MB | 归 `data/backtest/`（`backtest_accuracy`/`wf_2008`/`cycle`/`stats`/`_stats`/`reports`/`review_history`） |
+| review_chart 复盘/选股图表产物 | 4 | 1261 | 667.1MB | 可重建产物，归 `data/review/` 或 tmp 缓存（`review_tables`/`pick_charts`/`charts`/`control_charts`） |
+| log 日志 | 3 | 214 | 174.4MB | 拟归统一 `tmp/logs/`（`_logs`/`logs`/`_apk_logs`） |
+| cache_temp 缓存/中间态 | 16 | 276 | 20.8MB | 拟归 `tmp/`（`cache`/`_locks`/`_inbox`/`_outbox`/`_processed`/`intraday`/`minute_history`/`_auction*`/`board_peg`/`params` 等） |
+| runtime QMT 桥接运行态 | 1 | 24 | 168.4MB | 已 gitignore，留 `data/_qmt_bridge/`，不入库 |
+
+顶层另有 742 个散落文件（449 json / 103 log / 41 txt / 31 png / 30 jsonl / 14 err…），需二轮按归属归集。
+
+### 5.2 统一 tmp 约定
+- 仓库根仅设 **一个** `tmp/`（已建，已 gitignore）：放纯可重建的临时日志/缓存/导出，不入库、不进交付。
+- **不能直接搬现有日志/缓存目录的原因**：目录名在 30+ 脚本里硬编码为写/读路径（`LOG_DIR`/`RECORD_DIR`/`OUT_DIR`/`LEDGER`/`TABLE_DIR`）。直接移动会导致脚本在原地重建目录，或读不到历史台账。
+- **搬迁前置**：① 先把产物路径收口到统一 paths 常量（参照 `AutoQuant/autoquant/paths.py`）；② 批量改引用；③ 每批跑守护/回测导入冒烟；④ 持久台账（ledger）不进 tmp。
+
+### 5.3 QMT 交互文件分布现状
+- 运行态桥接：`data/_qmt_bridge/`（已单独，gitignore）。
+- 代码层已分目录：`core/qmt/WBO.py`（QMT 内置策略）、`core/broker_api/`（qmt/qmt_quote/xtquant_full/l2）、`core/trading/`（broker_adapter/live_channel/security/instrument）。
+- **未归并**：`smalltools/` 内 20+ 个 `_qmt_*.py` 及 `_auto_orders.py`/`_bridge_daemon.py`/`_live_trade_switch.py`/`_trade_gateway.py` 等交易脚本仍扁平散落，随 §二目录分组一并归到 `strategy/trade/`（或 `broker/`）。
+
+### 5.4 AutoQuant/autoquant 包职能
+PC 端 exe（PyInstaller 打包）主程序包：84 个 py，顶层 44 个引擎/服务模块 + `gui/` 40 个界面页签。
+覆盖 AI 客户端/配置、回测、选股/板块/龙头池、做T引擎、仓位规划、风控、卖出引擎、COS 中继与远程控制、数据服务、宏观管线；`gui/` 为各功能界面。与 `core/`（算法/交易内核）、`smalltools/`（CLI 脚本/守护）并列。
