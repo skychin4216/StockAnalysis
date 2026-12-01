@@ -1,29 +1,38 @@
 {
-  "status": "三批叶子搬迁已入库; 跨多轮推进, 每批编译+find_spec+导入冒烟通过再往下; 被引用模块与核心模块留待后续批次",
+  "status": "四批叶子搬迁已入库; 跨多轮推进, 每批编译+find_spec+导入冒烟通过再往下; 被引用模块与核心模块留第五批逐模块回归",
   "groups": {
     "bt": "回测/拟合/网格/消融/统计评估",
     "trade": "交易/QMT/订单/网关/风控/持仓",
     "fund": "基金/ETF/高息/分红",
     "tools": "采集/情报/监控/探针/测试/文档工具"
   },
-  "moved_batch1": ["_automations_ctl","_exe_monkey","_fit_driver","_intraday_tencent","_intraday_today","_mainforce_defense","_merge_id1","_portfolio_sim","_probe_indices","_rt_quote_check","_streak_rebound_bt","_svg_info","_verify_regex","test_em_api"],
-  "moved_batch2": {"bt":15,"trade":3,"fund":2,"tools":45,"commit":"c16563e8"},
-  "moved_batch3": {"bt":9,"tools":11,"trade":1,"commit":"aa82c556","note":"无 __file__ 纯候选; 删旧项目名/绝对路径硬编码 sys.path, 注入引导块"},
-  "moved_total": 100,
-  "remaining_counts": {"root_py": 700},
-  "layout_now": {"bt":28,"tools":68,"trade":5,"fund":3},
+  "moved": {
+    "batch1": 14,
+    "batch2": {"count": 65, "commit": "c16563e8"},
+    "batch3": {"count": 21, "commit": "aa82c556"},
+    "batch4_conservative": {"count": 32, "commit": "34425d59"},
+    "total": 132
+  },
+  "layout_now": {"bt": 48, "tools": 80, "trade": 5, "fund": 3, "root_py": 668},
+  "batch4_notes": {
+    "candidates_total": 367,
+    "conservative_moved": 32,
+    "audit_self_artifact": 68,
+    "here_var_variant": "含 HERE/_HERE/here= 变量定义、内联 ROOT=dirname(HERE)、自身目录产物写入、pathlib parents 的变体, 规则覆盖不全, 已回滚避免悬空语句, 列入后续批次人工细化",
+    "excluded_kept_root": ["_node_score_weights(被 dist usecase_pipeline 引用)", "_phase_registry(自带 12 层向上根探测, 保留根目录)", "_crash_recovery/_pre_launch_scanner/_swing_bottom(here= 老式自身目录探测需人工微调)"]
+  },
   "next_batches": [
-    "第三批补充: 367 个含 __file__ 的 indeg0 候选, 需按第二批 A/B/C 路径归一规则改造引导块后再搬",
-    "第四批: 入度 1~2 被真实 import 引用的模块(162 个), 搬迁前补 subprocess/动态字符串调用扫描, 搬迁后逐模块回归依赖方",
-    "第五批: 124 个入度>=3 核心模块, 最后搬迁, 双端镜像口径同步"
+    "细化 B-ROOT 标准变体: HERE=dirname(abspath(__file__)) + ROOT=dirname(HERE) + sys.path.insert(0,HERE) 三段式, 逐文件核对无悬空 if 后再搬",
+    "自身目录产物类: join(dirname(__file__), 产物名) 需改为 _ROOT/data/... 统一路径后再搬",
+    "第五批: 162 个入度1~2被引用模块 + 124 个入度>=3 核心模块, 补动态/字符串调用扫描, 逐模块回归依赖方, 双端镜像口径同步"
   ],
   "blockers": [
-    "PyInstaller build_exe.bat 已补 --collect-submodules smalltools; 重打包需系统终端(非 IDE 沙箱)实测子目录模块在 exe 内可解析; 打包后须同步 app/src/main/assets/usecases/*.xml 到 exe _internal",
+    "PyInstaller build_exe.bat 已补 --collect-submodules smalltools; 重打包需系统终端(非 IDE 沙箱)实测; 打包后须同步 app/src/main/assets/usecases/*.xml 到 exe _internal",
     "含相对路径(如 data/kline_store.json)的入口脚本依赖 cwd=仓库根运行, 搬迁不改此约定",
-    "QMT/交易核心网关组(_trade_gateway/_trade_params/_live_trade_switch/_resonance_order/_auto_orders/_stop_order/_crash_auto_exit/_bridge_daemon 等)耦合 core 与 AutoQuant, 随第四/五批处理"
+    "QMT/交易核心网关组(_trade_gateway/_trade_params/_live_trade_switch/_resonance_order/_auto_orders/_stop_order/_crash_auto_exit/_bridge_daemon 等)耦合 core 与 AutoQuant, 随第五批处理"
   ],
   "deferred_notes": [
-    "遗留 Kotlin/伏击/安全加固组(AndroidManifest/CommandReceiver/CosSigner/AmbushFragment/AmbushRank/LimitLeader*/network_security_config/backup_rules)未过 gradle 编译验证, 不并入架构主线提交; 待系统终端编译通过后单独成组提交",
+    "遗留 Kotlin/伏击/安全加固组未过 gradle 编译验证, 不并入架构主线提交; 待系统终端编译通过后单独成组提交",
     "运行态产物不入库: data/_live_trade_flags.json, data/_stock_fflow_20261201.json, data/_wbo_short_bt2008.jsonl, smalltools/_records/etf_wf_summary.json, data/_stats/ambush_leader_fwd5_bt.json",
     "smalltools/_qmt_import.py 为 autocrlf 换行噪声, ignore-cr 后 diff 为空, 不纳入提交"
   ]
