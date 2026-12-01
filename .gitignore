@@ -289,6 +289,9 @@ data/_logs/
 data/.user_vault.enc
 AutoQuant/.secret_pass
 
+# QMT 文件桥接运行态：订单/成交/心跳/快照/HMAC 密钥/模拟态均为本地生成物，不入库
+data/_qmt_bridge/
+
 # QMT 安装目录只读软链（本地引用，不入库）
 _qmt_readonly/
 
