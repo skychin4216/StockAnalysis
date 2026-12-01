@@ -19,6 +19,8 @@ import sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 
 from _idea_scan import (  # noqa: E402
     load_cache, collect, build_paths, sim_path, SELL_GRID, ENVS,

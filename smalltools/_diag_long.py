@@ -2,6 +2,8 @@
 """临时诊断：长线有/无2+3 买入明细差异"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 from _with23_backtest import (collect_day_signals, run_mode, EXCLUDE_DIR,
                               MAX_POSITIONS, SELL_RULES)
 from _full_cycle_backtest import load_cache, simulate_trade
