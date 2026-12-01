@@ -12,6 +12,8 @@ import os, sys, json, datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 ROOT = os.path.dirname(HERE)
 DATA_DIR = os.path.join(ROOT, "data")
 CACHE = os.path.join(DATA_DIR, "_etf_vol_avg.json")
