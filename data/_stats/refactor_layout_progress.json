@@ -1,41 +1,30 @@
 {
-  "status": "首批样板闭环已入库 b36d226a; 跨多轮推进, 每批编译+find_spec+导入冒烟通过再往下",
+  "status": "三批叶子搬迁已入库; 跨多轮推进, 每批编译+find_spec+导入冒烟通过再往下; 被引用模块与核心模块留待后续批次",
   "groups": {
     "bt": "回测/拟合/网格/消融/统计评估",
     "trade": "交易/QMT/订单/网关/风控/持仓",
     "fund": "基金/ETF/高息/分红",
     "tools": "采集/情报/监控/探针/测试/文档工具"
   },
-  "moved_batch1": [
-    "_automations_ctl",
-    "_exe_monkey",
-    "_fit_driver",
-    "_intraday_tencent",
-    "_intraday_today",
-    "_mainforce_defense",
-    "_merge_id1",
-    "_portfolio_sim",
-    "_probe_indices",
-    "_rt_quote_check",
-    "_streak_rebound_bt",
-    "_svg_info",
-    "_verify_regex",
-    "test_em_api"
-  ],
-  "remaining_counts": {
-    "bt": 228,
-    "tools": 489,
-    "trade": 48,
-    "fund": 21
-  },
+  "moved_batch1": ["_automations_ctl","_exe_monkey","_fit_driver","_intraday_tencent","_intraday_today","_mainforce_defense","_merge_id1","_portfolio_sim","_probe_indices","_rt_quote_check","_streak_rebound_bt","_svg_info","_verify_regex","test_em_api"],
+  "moved_batch2": {"bt":15,"trade":3,"fund":2,"tools":45,"commit":"c16563e8"},
+  "moved_batch3": {"bt":9,"tools":11,"trade":1,"commit":"aa82c556","note":"无 __file__ 纯候选; 删旧项目名/绝对路径硬编码 sys.path, 注入引导块"},
+  "moved_total": 100,
+  "remaining_counts": {"root_py": 700},
+  "layout_now": {"bt":28,"tools":68,"trade":5,"fund":3},
   "next_batches": [
-    "第二批: 69 个含 __file__ 路径定位的零入度叶子, 需逐文件把 dirname(dirname(__file__))/dirname(HERE) 改为 _bootstrap.repo_root() 后再搬",
-    "第三批: 入度 1~2 的弱耦合叶子, 搬迁前补扫命令行/subprocess 引用",
-    "第四批: 124 个入度>=3 核心模块, 最后搬迁, 双端镜像口径同步",
-    "trade 组(③): 待 path 闭环在 core/AutoQuant/守护/exe 四处验证后, 归独立文件夹"
+    "第三批补充: 367 个含 __file__ 的 indeg0 候选, 需按第二批 A/B/C 路径归一规则改造引导块后再搬",
+    "第四批: 入度 1~2 被真实 import 引用的模块(162 个), 搬迁前补 subprocess/动态字符串调用扫描, 搬迁后逐模块回归依赖方",
+    "第五批: 124 个入度>=3 核心模块, 最后搬迁, 双端镜像口径同步"
   ],
   "blockers": [
-    "PyInstaller build_exe.bat 仅 --paths smalltools 根 + 裸名 hidden-import; 子目录模块需补 --paths 子目录或包名 hidden-import, 重打包本轮未实测",
-    "含相对路径(如 data/kline_store.json)的入口脚本依赖 cwd=仓库根运行, 搬迁不改此约定"
+    "PyInstaller build_exe.bat 已补 --collect-submodules smalltools; 重打包需系统终端(非 IDE 沙箱)实测子目录模块在 exe 内可解析; 打包后须同步 app/src/main/assets/usecases/*.xml 到 exe _internal",
+    "含相对路径(如 data/kline_store.json)的入口脚本依赖 cwd=仓库根运行, 搬迁不改此约定",
+    "QMT/交易核心网关组(_trade_gateway/_trade_params/_live_trade_switch/_resonance_order/_auto_orders/_stop_order/_crash_auto_exit/_bridge_daemon 等)耦合 core 与 AutoQuant, 随第四/五批处理"
+  ],
+  "deferred_notes": [
+    "遗留 Kotlin/伏击/安全加固组(AndroidManifest/CommandReceiver/CosSigner/AmbushFragment/AmbushRank/LimitLeader*/network_security_config/backup_rules)未过 gradle 编译验证, 不并入架构主线提交; 待系统终端编译通过后单独成组提交",
+    "运行态产物不入库: data/_live_trade_flags.json, data/_stock_fflow_20261201.json, data/_wbo_short_bt2008.jsonl, smalltools/_records/etf_wf_summary.json, data/_stats/ambush_leader_fwd5_bt.json",
+    "smalltools/_qmt_import.py 为 autocrlf 换行噪声, ignore-cr 后 diff 为空, 不纳入提交"
   ]
 }
