@@ -18,6 +18,8 @@ import os, sys, json, statistics
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 from _wave_main_battle import is_buy as _mb_buy, is_sell as _mb_sell, mark as _mb_mark
 from _wave_system_bt import build_turn_maps
 from _resonance_pool import pool_codes

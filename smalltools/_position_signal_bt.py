@@ -8,6 +8,8 @@ import os, sys, json, time
 from collections import deque
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 import _kline_store as K
 from _position_signal import grade
 from _dynamic_sell import DAY_TABLE_LONG

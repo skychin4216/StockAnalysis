@@ -28,6 +28,8 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 
 import push_channel as P                                  # noqa: E402
 

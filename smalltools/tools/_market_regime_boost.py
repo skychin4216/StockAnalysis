@@ -14,7 +14,13 @@
 """
 from __future__ import print_function
 import os, sys
-HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
+import os as _os, sys as _sys
+_HERE = _os.path.dirname(_os.path.abspath(__file__))
+_TOOLS = _os.path.dirname(_HERE)
+_ROOT = _os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in _sys.path:
+        _sys.path.insert(0, _p)
 
 
 def kdj_j(h, l, c, n=9):
