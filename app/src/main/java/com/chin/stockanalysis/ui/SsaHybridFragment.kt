@@ -57,7 +57,7 @@ import kotlin.math.max
 /**
  * ## 🧭 SSA 混合策略 + 次日建议（PC 172 票全池回测固化）
  *
- * trend 斜率向上开买入窗口、窗口中 cycle 谷底买回；cycle 峰顶止盈、trend 死叉兜底；
+ * trend 斜率向上开买入窗口、窗口中 cycle 谷底买回；cycle 峰顶/高位钝化拐头止盈、trend 死叉兜底；
  * 每根已收盘K给出次日 买入/卖出/持有/观望 建议，并用次日开盘成交滚动评估命中率；
  * 支持底仓比例（斜率转正买、死叉卖的不动仓）。信号只用历史，t+1 开盘成交，全程无未来函数。
  */
@@ -84,7 +84,6 @@ class SsaHybridFragment : Fragment() {
     private lateinit var etBars: EditText
     private lateinit var autoFit: CheckBox
     private lateinit var optFit: CheckBox
-    private lateinit var fastCh: CheckBox
     private lateinit var cycCh: CheckBox
     private lateinit var modeBtnSingle: Button
     private lateinit var modeBtnPool: Button
@@ -99,10 +98,24 @@ class SsaHybridFragment : Fragment() {
     private lateinit var modeBtnReco: Button
     private lateinit var recoTools: LinearLayout
     private lateinit var recoTools2: LinearLayout
+    private lateinit var recoProgTv: TextView
+    // 常驻进度条（在 ScrollView 之外，滚动卡片时始终可见）
+    private lateinit var recoSticky: LinearLayout
+    private lateinit var pbReco: android.widget.ProgressBar
+    private lateinit var btnResume: Button
+    private val taskPrefs by lazy {
+        requireContext().getSharedPreferences("ssa_reco_task", android.content.Context.MODE_PRIVATE)
+    }
     private lateinit var recoInfoTv: TextView
     private lateinit var recoFilterRow: LinearLayout
     private lateinit var recoProfRow: LinearLayout
     private lateinit var recoBox: LinearLayout
+    private var recoViewMode = 0   // 0=卡片列表，1=日历表
+    private var calYear = 0
+    private var calMonth = 0
+    private var calSelected: String? = null
+    private lateinit var recoCalSwitch: LinearLayout
+    private lateinit var recoCalBox: LinearLayout
     private var inRecoMode = false
     /** 建议筛选：-1=全部，否则 SsaHybridEngine.BUY/SELL/HOLD_POS/HOLD_EMPTY */
     private var recoFilter = -1
@@ -110,6 +123,7 @@ class SsaHybridFragment : Fragment() {
     private var recoProfFilter = "ALL"
     private var recoBusy = false
     private val recoNameCache = HashMap<String, String>()
+    private val recoSectorCache = HashMap<String, String?>()
     /** 单票分析数据级别：false=日线，true=1H 小时线 */
     private var hourlyMode = false
     private val recoPipeline by lazy { SsaRecoPipeline(requireContext()) }
@@ -134,6 +148,40 @@ class SsaHybridFragment : Fragment() {
             setBackgroundColor(Color.parseColor("#F7F7F7"))
         }
         val scroll = ScrollView(ctx)
+
+        // ── 常驻吸顶进度条（在 ScrollView 之外，滚卡片时始终可见）──
+        recoSticky = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(10), dp(3), dp(10), dp(3))
+            visibility = View.GONE
+            elevation = dp(2).toFloat()
+        }
+        val progRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        }
+        recoProgTv = TextView(ctx).apply {
+            textSize = 11.5f; setTextColor(TEAL)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        btnResume = Button(ctx).apply {
+            text = "⏵ 继续"; textSize = 11f; setTextColor(Color.WHITE); setBackgroundColor(ORANGE)
+            setPadding(dp(8), 0, dp(8), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(30))
+            visibility = View.GONE
+            setOnClickListener { onResumeTask() }
+        }
+        progRow.addView(recoProgTv); progRow.addView(btnResume)
+        pbReco = android.widget.ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; progress = 0
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(4)).apply { topMargin = dp(2) }
+        }
+        recoSticky.addView(progRow); recoSticky.addView(pbReco)
+        root.addView(recoSticky, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), dp(8), dp(10), dp(16))
@@ -144,7 +192,7 @@ class SsaHybridFragment : Fragment() {
         ))
 
         box.addView(sectionTitle("🧭 SSA 混合策略 · 次日建议"))
-        box.addView(hint("短trend斜率向上=买入窗口，窗口内 cycle 谷底买入 + cycle 峰顶/死叉卖出（trend/cycle 经 EMA 平滑）。" +
+        box.addView(hint("短trend斜率向上=买入窗口，窗口内 cycle 谷底买入 + cycle 峰顶/高位钝化拐头/死叉卖出（trend/cycle 经 EMA 平滑）。" +
             "每根收盘K给出次日【买入/卖出/持有/观望】建议，次日开盘成交，滚动统计命中率，全程无未来函数。"))
 
         val inputRow = LinearLayout(ctx).apply {
@@ -215,8 +263,7 @@ class SsaHybridFragment : Fragment() {
         lvGroup.addView(rbDay); lvGroup.addView(rbHour)
         lvGroup.setOnCheckedChangeListener { _, id ->
             hourlyMode = (id == rbHour.id)
-            // 1H 默认关闭快通道、开启「仅 cycle 拐点」；日线保持默认
-            if (::fastCh.isInitialized) fastCh.isChecked = !hourlyMode
+            // 1H 默认开启「仅 cycle 拐点」；日线保持默认
             if (::cycCh.isInitialized) cycCh.isChecked = hourlyMode
         }
         lvRow.addView(lvGroup)
@@ -262,18 +309,11 @@ class SsaHybridFragment : Fragment() {
         }
         inputCard0.addView(autoFit)
         optFit = CheckBox(ctx).apply {
-            text = "🔍 参数寻优（网格扫描全组合自动选最优，忽略上方 t/周期 手动值）"
-            textSize = 10.5f; setTextColor(BLACK)
+            text = "🔍 参数寻优（网格扫描全组合自动选最优，忽略上方 t/周期 手动值；默认开启）"
+            textSize = 10.5f; setTextColor(BLACK); isChecked = true
             setPadding(dp(2), dp(2), dp(2), dp(2))
         }
         inputCard0.addView(optFit)
-        fastCh = CheckBox(ctx).apply {
-            text = "⚡ 快通道（ER10≥0.6 突破唐奇安15 → 买/跌破 → 卖；1H 默认关闭，避免高频噪声）"
-            textSize = 10.5f; setTextColor(BLACK)
-            isChecked = !hourlyMode
-            setPadding(dp(2), dp(2), dp(2), dp(2))
-        }
-        inputCard0.addView(fastCh)
         cycCh = CheckBox(ctx).apply {
             text = "🌀 仅 cycle 拐点（谷底买 / 峰顶卖；1H 默认开启，不看 trend 斜率）"
             textSize = 10.5f; setTextColor(BLACK)
@@ -354,7 +394,20 @@ class SsaHybridFragment : Fragment() {
             layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply { marginStart = dp(6) }
             setOnClickListener { renderSectorList() }
         }
-        recoTools2.addView(recoBakBtn); recoTools2.addView(recoRstBtn); recoTools2.addView(recoSecBtn)
+        val recoRepBtn = Button(ctx).apply {
+            text = "📈 报告"; textSize = 11f; setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#8D6E63"))
+            layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply { marginStart = dp(6) }
+            setOnClickListener { showRecoReport() }
+        }
+        val recoOptBtn = Button(ctx).apply {
+            text = "🔬 寻优"; textSize = 11f; setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#7B1FA2"))
+            layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply { marginStart = dp(6) }
+            setOnClickListener { confirmReoptimize() }
+        }
+        recoTools2.addView(recoBakBtn); recoTools2.addView(recoRstBtn)
+        recoTools2.addView(recoSecBtn); recoTools2.addView(recoRepBtn); recoTools2.addView(recoOptBtn)
         box.addView(recoTools2)
         recoTools2.visibility = View.GONE
         recoInfoTv = TextView(ctx).apply {
@@ -377,6 +430,15 @@ class SsaHybridFragment : Fragment() {
         recoBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         box.addView(recoBox)
         recoBox.visibility = View.GONE
+        // 视图切换：卡片列表 / 日历表
+        recoCalSwitch = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(2), 0, dp(4))
+        }
+        box.addView(recoCalSwitch)
+        recoCalSwitch.visibility = View.GONE
+        recoCalBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(recoCalBox)
+        recoCalBox.visibility = View.GONE
         sectorBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         box.addView(sectorBox)
         sectorBox.visibility = View.GONE
@@ -484,10 +546,14 @@ class SsaHybridFragment : Fragment() {
         poolBox.visibility = if (pool) View.VISIBLE else View.GONE
         recoTools.visibility = if (reco) View.VISIBLE else View.GONE
         recoTools2.visibility = if (reco) View.VISIBLE else View.GONE
+        recoProgTv.visibility = View.VISIBLE
+        recoSticky.visibility = if (reco) View.VISIBLE else View.GONE
         recoInfoTv.visibility = if (reco) View.VISIBLE else View.GONE
         recoFilterRow.visibility = if (reco) View.VISIBLE else View.GONE
         recoProfRow.visibility = if (reco) View.VISIBLE else View.GONE
-        recoBox.visibility = if (reco) View.VISIBLE else View.GONE
+        recoBox.visibility = if (reco && recoViewMode == 0) View.VISIBLE else View.GONE
+        recoCalSwitch.visibility = if (reco) View.VISIBLE else View.GONE
+        recoCalBox.visibility = if (reco && recoViewMode == 1) View.VISIBLE else View.GONE
         sectorBox.visibility = if (reco) View.VISIBLE else View.GONE
         if (reco) { inSectorDetail = false; sectorBox.removeAllViews() }
         val idle = Color.parseColor("#B0BEC5")
@@ -678,6 +744,7 @@ class SsaHybridFragment : Fragment() {
                 switchMode(0)
                 codeInput.setText(m.code)
                 prefillParams(m.params())
+                optFit.isChecked = false   // 用锁定参数，避免寻优覆盖导致与池子口径不一致
                 status("已载入 ${m.name}(${m.code}) 锁定参数，分析中…")
                 onRun()
             })
@@ -704,18 +771,35 @@ class SsaHybridFragment : Fragment() {
 
     // ═══════════════════════ 每日荐股 ═══════════════════════
 
+    /** 当前核心池（旧池含创业板/科创板时自动迁移到新版主板行业热门池） */
+    private suspend fun currentPool(): Set<String> = withContext(Dispatchers.IO) {
+        val raw = HistoricalDataFetcher.getCoreStockPool(requireContext())
+        if (raw.isEmpty() || raw.any { !HistoricalDataFetcher.isMainBoard(it) })
+            HistoricalDataFetcher.resetCorePoolFromAsset(requireContext()) else raw
+    }
+
     /** 每日荐股页：读缓存卡片即时渲染（无网络）；全量构建/每日更新手动触发 */
     private fun renderReco() {
         val ctx = requireContext()
         lifecycleScope.launch {
             val index = withContext(Dispatchers.IO) { recoPipeline.store.loadIndex() }
+            val pool = currentPool()
+            // 只显示当前核心池内的票（旧池的创业板/科创板卡片不再展示）
             val cards = withContext(Dispatchers.IO) { recoPipeline.store.loadLatestCards() }
-            recoInfoTv.text = "已建 ${index.size}/688 票 · 卡片 ${cards.size} 份 · 数据截至 " +
+                .filter { pool.isEmpty() || it.code in pool }
+            val built = index.keys.count { it in pool }
+            recoInfoTv.text = "已建 $built/${pool.size} 票 · 卡片 ${cards.size} 份 · 数据截至 " +
                 (index.values.maxOfOrNull { it.lastDate } ?: "—") +
-                " · 全量构建约20~40分钟（可中断续跑），每日更新约2~5分钟"
+                " · 全量构建约40~70分钟（可中断续跑），每日更新约3~8分钟"
+            renderResumeHint(built, pool.size)
             recoBox.removeAllViews()
+            recoCalBox.removeAllViews()
+            // 视图切换：卡片 / 日历表
+            recoCalSwitch.removeAllViews()
+            recoCalSwitch.addView(recoChip("📋 卡片", recoViewMode == 0) { recoViewMode = 0; renderReco() })
+            recoCalSwitch.addView(recoChip("📅 日历表", recoViewMode == 1) { recoViewMode = 1; renderReco() })
             if (cards.isEmpty()) {
-                recoBox.addView(hint("暂无荐股卡片。点【🏗 全量构建】初始化 688 核心池" +
+                recoBox.addView(hint("暂无荐股卡片。点【🏗 全量构建】初始化 ${pool.size} 只沪深主板行业热门池" +
                     "（逐票识别票性→锁定推荐参数→全量回测，可随时中断、下次自动续跑），" +
                     "之后每天点【▶ 每日更新】增量步进即可（无新K线自动跳过）。"))
                 if (index.isEmpty()) return@launch
@@ -747,12 +831,20 @@ class SsaHybridFragment : Fragment() {
                 (recoFilter == -1 || it.snap.advice == recoFilter) &&
                     (recoProfFilter == "ALL" || it.snap.profile.label == recoProfFilter)
             }.sortedWith(compareBy({ order[it.snap.advice] ?: 9 }, { it.code }))
-            if (shown.isEmpty() && cards.isNotEmpty()) {
-                recoBox.addView(hint("当前筛选下暂无荐股卡片"))
+            // 🏆 今日最值得买入 Top10（从「买入/持有」中按打分排序；不受上方筛选影响）
+            val top10 = cards.filter {
+                it.snap.advice == SsaHybridEngine.BUY || it.snap.advice == SsaHybridEngine.HOLD_POS
+            }.sortedByDescending { recoScore(it) }.take(10)
+            if (recoViewMode == 0 && shown.isEmpty() && top10.isEmpty()) {
+                if (cards.isNotEmpty()) recoBox.addView(hint("当前筛选下暂无荐股卡片"))
                 return@launch
             }
-            // 名称解析（缓存优先，缺失的查基础库）
-            val missing = shown.map { it.code }.filter { it !in recoNameCache }
+            // 历史荐股快照（日历表用）
+            val history = withContext(Dispatchers.IO) { recoPipeline.store.loadHistory() }
+            val histCodes = history.flatMap { it.picks }.map { it.code }
+            // 名称解析（缓存优先，缺失的查基础库；覆盖列表 + Top10 + 历史）
+            val missing = (shown + top10).map { it.code }.distinct().plus(histCodes)
+                .distinct().filter { it !in recoNameCache }
             if (missing.isNotEmpty()) {
                 val db = StockDatabase.getInstance(ctx)
                 withContext(Dispatchers.IO) {
@@ -762,8 +854,232 @@ class SsaHybridFragment : Fragment() {
                     }
                 }
             }
-            shown.forEach { c -> recoBox.addView(recoRow(c, recoNameCache[c.code] ?: c.code)) }
+            // 板块解析（缓存优先；卡片列表用，日历表不强制）
+            val secMissing = (shown + top10).map { it.code }.distinct().filter { it !in recoSectorCache }
+            if (secMissing.isNotEmpty()) {
+                withContext(Dispatchers.IO) {
+                    secMissing.forEach { c ->
+                        recoSectorCache[c] = com.chin.stockanalysis.common.StockReportHelper.getSector(ctx, c)
+                    }
+                }
+            }
+            if (recoViewMode == 0) {
+                recoBox.visibility = View.VISIBLE
+                recoCalBox.visibility = View.GONE
+                if (top10.isNotEmpty()) recoBox.addView(top10Card(top10))
+                shown.forEach { c -> recoBox.addView(recoRow(c, recoNameCache[c.code] ?: c.code, recoSectorCache[c.code])) }
+            } else {
+                recoBox.visibility = View.GONE
+                recoCalBox.visibility = View.VISIBLE
+                renderCalendar(history)
+            }
         }
+    }
+
+    private fun shiftMonth(delta: Int) {
+        var y = calYear; var m = calMonth + delta
+        if (m < 1) { m = 12; y -= 1 }
+        if (m > 12) { m = 1; y += 1 }
+        calYear = y; calMonth = m
+    }
+
+    /** 月历视图：按日查看当日 Top10 快照 + 次日收益验证 */
+    private fun renderCalendar(history: List<SsaRecoStore.DailyRecoSnapshot>) {
+        val ctx = requireContext()
+        val dark = com.chin.stockanalysis.config.UiTheme.isDark(ctx)
+        val byDate = history.associateBy { it.date }
+        if (calYear == 0) {
+            val base = history.firstOrNull()?.date
+                ?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+                ?: java.time.LocalDate.now()
+            calYear = base.year; calMonth = base.monthValue
+        }
+        if (calSelected == null) calSelected = history.firstOrNull()?.date
+        recoCalBox.removeAllViews()
+
+        // 汇总
+        val allPicks = history.flatMap { it.picks }
+        val filled = allPicks.filter { it.retPct != null }
+        val winCnt = filled.count { it.retPct!! > 0 }
+        val avgRet = if (filled.isNotEmpty()) filled.map { it.retPct!! }.average() else 0.0
+        recoCalBox.addView(card { b ->
+            b.addView(TextView(ctx).apply {
+                text = "📊 ${history.size} 天快照 · ${filled.size} 只已结算 · 胜率 " +
+                    "${if (filled.isNotEmpty()) winCnt * 100 / filled.size else 0}% · 均收益 ${"%.2f".format(avgRet)}%"
+                textSize = 12f; setTextColor(BLACK)
+            })
+        })
+
+        // 月历卡
+        recoCalBox.addView(card { b ->
+            fun nav(label: String, onClick: () -> Unit) = TextView(ctx).apply {
+                text = label; textSize = 15f; setTextColor(BLUE)
+                setPadding(dp(10), dp(2), dp(10), dp(2))
+                setOnClickListener { onClick() }
+            }
+            val head = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            }
+            head.addView(nav("◀") { shiftMonth(-1); renderCalendar(recoPipeline.store.loadHistory()) })
+            head.addView(TextView(ctx).apply {
+                text = "${calYear}年${calMonth}月"
+                textSize = 14f; setTextColor(BLACK); gravity = Gravity.CENTER
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            head.addView(nav("今") {
+                val now = java.time.LocalDate.now()
+                calYear = now.year; calMonth = now.monthValue
+                renderCalendar(recoPipeline.store.loadHistory())
+            })
+            head.addView(nav("▶") { shiftMonth(1); renderCalendar(recoPipeline.store.loadHistory()) })
+            b.addView(head)
+
+            val week = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+            listOf("日", "一", "二", "三", "四", "五", "六").forEach { w ->
+                week.addView(TextView(ctx).apply {
+                    text = w; textSize = 10.5f; setTextColor(GRAY); gravity = Gravity.CENTER
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                })
+            }
+            b.addView(week)
+
+            val first = java.time.LocalDate.of(calYear, calMonth, 1)
+            val leading = first.dayOfWeek.value % 7
+            val total = leading + first.lengthOfMonth()
+            val padded = ((total + 6) / 7) * 7
+            var row: LinearLayout? = null
+            for (i in 0 until padded) {
+                if (i % 7 == 0) {
+                    row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+                    b.addView(row!!)
+                }
+                if (i < leading || i >= total) {
+                    row!!.addView(View(ctx).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f)
+                    })
+                } else {
+                    val d = i - leading + 1
+                    val dateStr = "%04d-%02d-%02d".format(calYear, calMonth, d)
+                    row!!.addView(calendarCell(dateStr, d, byDate[dateStr], dark))
+                }
+            }
+        })
+
+        // 选中日详情
+        val sel = calSelected
+        recoCalBox.addView(card { b ->
+            if (sel == null) {
+                b.addView(TextView(ctx).apply {
+                    text = "👆 点击上方日期，查看当日推荐快照与次日验证"; textSize = 12f; setTextColor(GRAY)
+                })
+                return@card
+            }
+            val snap = byDate[sel]
+            if (snap == null) {
+                b.addView(TextView(ctx).apply {
+                    text = "📆 $sel\n该日无推荐快照（当日未执行「每日更新」）"; textSize = 12f; setTextColor(GRAY)
+                })
+                return@card
+            }
+            val settled = snap.picks.filter { it.retPct != null }
+            val win = settled.count { it.retPct!! > 0 }
+            val avg = if (settled.isNotEmpty()) settled.map { it.retPct!! }.average() else 0.0
+            b.addView(TextView(ctx).apply {
+                text = "📆 $sel · Top${snap.picks.size}"
+                textSize = 13f; setTextColor(BLUE)
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            })
+            b.addView(TextView(ctx).apply {
+                text = if (settled.isEmpty()) "⏳ 次日价格未出，暂无法验证"
+                else "✅ 次日验证：$win/${settled.size} 上涨 · 均 ${"%.2f".format(avg)}%"
+                textSize = 11.5f
+                setTextColor(if (settled.isEmpty()) GRAY else if (avg > 0) RED else if (avg < 0) GREEN else GRAY)
+            })
+            snap.picks.forEach { p ->
+                val name = recoNameCache[p.code] ?: p.code
+                val (w, ac) = advWord(p.advice)
+                val row = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(3), 0, dp(3))
+                }
+                row.addView(TextView(ctx).apply {
+                    text = "$name(${p.code})"; textSize = 11.5f; setTextColor(BLACK)
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                row.addView(TextView(ctx).apply {
+                    text = "$w ${fmt2(p.close)}"; textSize = 10.5f; setTextColor(ac)
+                    setPadding(dp(4), 0, dp(4), 0)
+                })
+                row.addView(TextView(ctx).apply {
+                    textSize = 11.5f
+                    if (p.retPct != null) {
+                        val r = p.retPct!!
+                        text = "→ ${fmt2(p.nextClose!!)}  ${if (r > 0) "+" else ""}${"%.2f".format(r)}%"
+                        setTextColor(if (r > 0) RED else if (r < 0) GREEN else GRAY)
+                        setTypeface(null, android.graphics.Typeface.BOLD)
+                    } else {
+                        text = "⏳ 待验证"; setTextColor(GRAY)
+                    }
+                })
+                row.setOnClickListener {
+                    switchMode(0); codeInput.setText(p.code)
+                    status("已载入 $name(${p.code})，分析中…"); onRun()
+                }
+                b.addView(row)
+            }
+        })
+    }
+
+    private fun calendarCell(
+        dateStr: String, day: Int,
+        snap: SsaRecoStore.DailyRecoSnapshot?,
+        dark: Boolean
+    ): View {
+        val ctx = requireContext()
+        val selected = dateStr == calSelected
+        val hasSnap = snap != null
+        val isToday = dateStr == java.time.LocalDate.now().toString()
+        val fill = when {
+            selected -> if (dark) "#1B3A5C" else "#BBDEFB"
+            hasSnap -> if (dark) "#1C2833" else "#E8F2FB"
+            else -> if (dark) "#1E1E1E" else "#FFFFFF"
+        }
+        val stroke = when {
+            selected -> "#1565C0"
+            hasSnap -> if (dark) "#2C4A63" else "#C5DFF5"
+            else -> if (dark) "#2A2A2A" else "#F0F0F0"
+        }
+        val cell = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            background = roundedBg(fill, stroke, 6)
+            layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f).apply {
+                setMargins(dp(1), dp(1), dp(1), dp(1))
+            }
+            setOnClickListener { calSelected = dateStr; renderCalendar(recoPipeline.store.loadHistory()) }
+        }
+        cell.addView(TextView(ctx).apply {
+            text = day.toString(); textSize = 12f
+            setTextColor(if (selected || isToday) BLUE else if (hasSnap) BLACK else GRAY)
+            setTypeface(null, if (selected || isToday) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+        })
+        if (snap != null) {
+            val settled = snap.picks.filter { it.retPct != null }
+            if (settled.isNotEmpty()) {
+                val avg = settled.map { it.retPct!! }.average()
+                cell.addView(TextView(ctx).apply {
+                    text = (if (avg > 0) "+" else "") + "%.1f".format(avg)
+                    textSize = 9f
+                    setTextColor(if (avg > 0) RED else if (avg < 0) GREEN else GRAY)
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                })
+            } else {
+                cell.addView(TextView(ctx).apply {
+                    text = "${snap.picks.size}只"; textSize = 9f; setTextColor(BLUE)
+                })
+            }
+        }
+        return cell
     }
 
     private fun recoChip(label: String, on: Boolean, onClick: () -> Unit): Button =
@@ -776,7 +1092,7 @@ class SsaHybridFragment : Fragment() {
             setOnClickListener { onClick() }
         }
 
-    private fun recoRow(c: SsaRecoStore.RecoCard, name: String): View {
+    private fun recoRow(c: SsaRecoStore.RecoCard, name: String, sector: String?): View {
         val ctx = requireContext()
         val s = c.snap
         val (w, ac, _) = advWord(s.advice)
@@ -786,11 +1102,17 @@ class SsaHybridFragment : Fragment() {
             val row1 = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             }
-            row1.addView(TextView(ctx).apply {
+            val nameCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL;
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
+            nameCol.addView(TextView(ctx).apply {
                 text = "$name (${c.code})"; textSize = 15f; setTextColor(BLACK)
                 setTypeface(typeface, Typeface.BOLD)
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
+            if (!sector.isNullOrBlank()) nameCol.addView(TextView(ctx).apply {
+                text = "🏷 $sector"; textSize = 10.5f; setTextColor(Color.parseColor("#6D4C41"))
+                setPadding(0, dp(1), 0, 0)
+            })
+            row1.addView(nameCol)
             row1.addView(TextView(ctx).apply {
                 text = "▶ $w"; textSize = 15f; setTextColor(ac)
                 setTypeface(typeface, Typeface.BOLD); setPadding(dp(8), 0, 0, 0)
@@ -816,7 +1138,15 @@ class SsaHybridFragment : Fragment() {
                     textSize = 10.5f; setTextColor(GRAY); setPadding(0, dp(2), 0, dp(2))
                 })
             }
-            // 行4：详情
+            // 行3.5：近一月价格 + cycle 周期迷你图（快照自带 closes30/cy30Tail；旧存档为空则跳过）
+            if (s.closes30.size >= 2) {
+                it.addView(miniChart(s.closes30, s.cy30Tail))
+                it.addView(TextView(ctx).apply {
+                    text = "近30日 价格(黑实) + cycle周期(蓝虚) · ${cycleState(s.cy30Tail)}"
+                    textSize = 10f; setTextColor(GRAY); setPadding(0, dp(1), 0, dp(2))
+                })
+            }
+            // 行4：详情 / 报告
             val row4 = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(4), 0, 0) }
             row4.addView(Button(ctx).apply {
                 text = "📊 详情"; textSize = 11f; setTextColor(Color.WHITE); setBackgroundColor(TEAL)
@@ -825,12 +1155,220 @@ class SsaHybridFragment : Fragment() {
                     switchMode(0)
                     codeInput.setText(c.code)
                     prefillParams(p)
+                    optFit.isChecked = false   // 用卡片参数，避免寻优覆盖导致与荐股榜口径不一致
                     status("已载入 $name(${c.code}) 票性推荐参数，分析中…")
                     onRun()
                 }
             })
+            row4.addView(Button(ctx).apply {
+                text = "📋 报告"; textSize = 11f; setTextColor(Color.WHITE)
+                setBackgroundColor(Color.parseColor("#5D4037"))
+                layoutParams = LinearLayout.LayoutParams(0, dp(32), 1f)
+                setOnClickListener { showReportDialog(c.code, name, sector) }
+            })
             it.addView(row4)
         }
+    }
+
+    // ─────────────────── 个股报告弹窗（板块 + 近一周消息 + AI 分析）───────────────────
+
+    private fun showReportDialog(code: String, name: String, sector: String?) =
+        com.chin.stockanalysis.common.StockReportHelper.showReportDialog(this, code, name, sector)
+
+    /** 迷你图：近30日价格（黑实）+ L30 cycle（蓝虚线），各自 min-max 归一，轻量 Canvas 实现 */
+    private fun miniChart(closes: List<Double>, cy: List<Double>): View {
+        val ctx = requireContext()
+        val v = MiniLineView(ctx)
+        v.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(90)).apply { topMargin = dp(4) }
+        val list = ArrayList<MiniLineView.Series>(2)
+        list.add(MiniLineView.Series(closes, BLACK, 1.3f, dashed = false))
+        if (cy.size >= 2) list.add(MiniLineView.Series(cy, BLUE, 1.0f, dashed = true))
+        v.setData(list)
+        return v
+    }
+
+    /** cycle 周期状态：近30日分位 + 3日斜率 → 阶段判定 */
+    private fun cycleState(cy: List<Double>): String {
+        if (cy.size < 6) return "数据不足"
+        val lo = cy.min(); val sp = (cy.max() - lo).let { if (it < 1e-12) 1.0 else it }
+        val pos = (cy.last() - lo) / sp
+        val slope = cy.last() - cy[cy.size - 4]
+        val phase = when {
+            pos < 0.30 && slope > 0 -> "🟢谷底回升"
+            pos < 0.30 -> "⚪低谷徘徊"
+            pos > 0.70 && slope < 0 -> "🔴峰顶回落"
+            pos > 0.70 -> "🟠高位钝化"
+            slope > 0 -> "🔵上升段"
+            else -> "⚫下降段"
+        }
+        return "周期位 ${(pos * 100).toInt()}% $phase"
+    }
+
+    /**
+     * Top10 打分：委托给 [SsaRecoPipeline.recoScore]（UI 排序与日历归档共用同一口径）。
+     */
+    private fun recoScore(c: SsaRecoStore.RecoCard): Double = recoPipeline.recoScore(c)
+
+    /** 🏆 今日最值得买入 Top10 卡片 */
+    private fun top10Card(top10: List<SsaRecoStore.RecoCard>): View {
+        val ctx = requireContext()
+        val date = top10.maxOfOrNull { it.snap.date } ?: ""
+        return card { box ->
+            box.addView(TextView(ctx).apply {
+                text = "🏆 今日最值得买入 Top10（$date）（买入/持有按打分排序）"
+                textSize = 14f; setTextColor(ORANGE); setTypeface(typeface, Typeface.BOLD)
+            })
+            top10.forEachIndexed { i, c ->
+                val s = c.snap
+                val name = recoNameCache[c.code] ?: c.code
+                val (w, ac, _) = advWord(s.advice)
+                val row = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(3), 0, dp(3))
+                }
+                row.addView(TextView(ctx).apply {
+                    text = "${i + 1}. $name(${c.code})"
+                    textSize = 12.5f; setTextColor(BLACK); setTypeface(typeface, Typeface.BOLD)
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                row.addView(TextView(ctx).apply {
+                    text = w; textSize = 12f; setTextColor(ac); setTypeface(typeface, Typeface.BOLD)
+                })
+                row.addView(TextView(ctx).apply {
+                    text = " ★${fmt2(recoScore(c))}"
+                    textSize = 12f; setTextColor(ORANGE); setTypeface(typeface, Typeface.BOLD)
+                })
+                box.addView(row)
+                box.addView(TextView(ctx).apply {
+                    text = "   买5日均 ${pct(s.buyStat.avgRet5Pct)} · 3日胜率 ${s.buyStat.win3Pct.toInt()}%" +
+                        " · ${cycleState(s.cy30Tail)}"
+                    textSize = 10f; setTextColor(GRAY)
+                })
+                row.setOnClickListener {
+                    switchMode(0); codeInput.setText(c.code); prefillParams(s.params)
+                    optFit.isChecked = false   // 用卡片参数，避免寻优覆盖导致与荐股榜口径不一致
+                    status("已载入 $name(${c.code}) 参数，分析中…"); onRun()
+                }
+            }
+        }
+    }
+
+    /** 全池参数重寻优确认 + 执行（未建档票自动补建后再寻优，可中断续跑） */
+    private fun confirmReoptimize() {
+        val ctx = requireContext()
+        if (recoBusy) { status("荐股任务进行中，稍后再试"); return }
+        android.app.AlertDialog.Builder(ctx)
+            .setTitle("全池参数重寻优")
+            .setMessage("先补齐池内未建档的票，再对每票跑参数网格扫描（trend×cycle×span），选历史最优参数并重建状态。\n\n荐股建议将改用寻优参数（与单票寻优同口径）。耗时取决于未建档数量，期间可正常退出，下次继续。")
+            .setPositiveButton("开始") { _, _ -> runReoptimize() }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun runReoptimize() {
+        recoBusy = true
+        setRecoButtons(false)
+        setTask(3, 0, 0, null, "补齐未建档")
+        lifecycleScope.launch {
+            try {
+                status("⏳ 参数重寻优：先补齐未建档票…")
+                val pool = currentPool()
+                val changed = withContext(Dispatchers.IO) {
+                    recoPipeline.ensureSeeded(pool) { d, t, c ->
+                        launch { setTask(3, d + 1, t, c, "补建") }
+                    }
+                    recoPipeline.store.reoptimizeAll(only = pool) { d, t, c ->
+                        launch { setTask(3, d, t, c, "寻优") }
+                    }
+                }
+                finishTask("✅ 重寻优完成：$changed 票参数已更新")
+                renderReco()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                taskPrefs.edit().putInt("last_kind", 3).apply()
+                throw e
+            } catch (e: Exception) {
+                finishTask("⚠️ 重寻优中断：${e.message}（点「继续」可续跑）")
+                taskPrefs.edit().putInt("last_kind", 3).apply()
+                btnResume.visibility = View.VISIBLE
+            } finally {
+                recoBusy = false; setRecoButtons(true)
+            }
+        }
+    }
+
+    /** 📈 荐股准确性报告：总报告（全历史统计）+ 周报（近6周按周分组） */
+    private fun showRecoReport() {
+        val ctx = requireContext()
+        val pool = HistoricalDataFetcher.getCoreStockPool(ctx)
+        val cards = runCatching { recoPipeline.store.loadLatestCards() }.getOrDefault(emptyList())
+            .filter { pool.isEmpty() || it.code in pool }
+        if (cards.isEmpty()) { status("暂无荐股卡片，请先「全量构建」或「每日更新」"); return }
+        // ── 总报告：聚合 AdviceStat（count 加权） ──
+        data class Agg(var cnt: Int = 0, var w1: Double = 0.0, var w3: Double = 0.0, var r5: Double = 0.0)
+        fun add(a: Agg, st: SsaHybridEngine.AdviceStat) {
+            if (st.count <= 0) return
+            a.cnt += st.count; a.w1 += st.win1Pct * st.count
+            a.w3 += st.win3Pct * st.count; a.r5 += st.avgRet5Pct * st.count
+        }
+        val bAgg = Agg(); val sAgg = Agg(); val hpAgg = Agg(); val heAgg = Agg()
+        cards.forEach { c ->
+            add(bAgg, c.snap.buyStat); add(sAgg, c.snap.sellStat)
+            add(hpAgg, c.snap.holdPosStat); add(heAgg, c.snap.holdEmptyStat)
+        }
+        fun fmtAgg(label: String, a: Agg, hitMode: Boolean): String {
+            if (a.cnt == 0) return "$label：暂无样本"
+            val w1 = a.w1 / a.cnt; val w3 = a.w3 / a.cnt; val r5 = a.r5 / a.cnt
+            val m = if (hitMode) "1日涨 ${fmt2(w1)}% · 3日涨 ${fmt2(w3)}%" else
+                "1日跌 ${fmt2(w1)}% · 3日跌 ${fmt2(w3)}%"
+            return "$label：${a.cnt} 次 · $m · 5日均 ${pct(r5)}"
+        }
+        // ── 周报：recentAdvices 按 ISO 周（周一起）分组，取最近 6 周 ──
+        val weekFmt = java.time.format.DateTimeFormatter.ISO_LOCAL_DATE
+        val byWeek = java.util.TreeMap<String, MutableList<SsaHybridEngine.RecentAdvice>>()
+        cards.forEach { c ->
+            c.snap.recentAdvices.forEach { ra ->
+                val wk = runCatching {
+                    java.time.LocalDate.parse(ra.date, weekFmt)
+                        .with(java.time.DayOfWeek.MONDAY).format(weekFmt)
+                }.getOrNull() ?: return@forEach
+                byWeek.getOrPut(wk) { mutableListOf() }.add(ra)
+            }
+        }
+        val sb = StringBuilder()
+        sb.append("【总报告 · 全历史建议统计（跨 ${cards.size} 票加权）】\n")
+        sb.append(fmtAgg("买入", bAgg, true)).append("\n")
+        sb.append(fmtAgg("卖出", sAgg, false)).append("\n")
+        sb.append(fmtAgg("持有", hpAgg, true)).append("\n")
+        sb.append(fmtAgg("观望", heAgg, false)).append("\n\n")
+        sb.append("【周报 · 近6周建议准确性】\n")
+        val weeks = byWeek.keys.toList().takeLast(6)
+        if (weeks.isEmpty()) sb.append("暂无近期待验证建议\n")
+        weeks.forEach { wk ->
+            val list = byWeek[wk]!!
+            val buys = list.filter { it.advice == SsaHybridEngine.BUY && it.r3 != null }
+            val sells = list.filter { it.advice == SsaHybridEngine.SELL && it.r3 != null }
+            val r5s = list.mapNotNull { it.r5 }
+            sb.append("$wk 周 建议${list.size}条")
+            if (buys.isNotEmpty())
+                sb.append(" · 买3日命中 ${buys.count { (it.r3 ?: 0.0) > 0 }}/${buys.size}")
+            if (sells.isNotEmpty())
+                sb.append(" · 卖3日避跌 ${sells.count { (it.r3 ?: 0.0) < 0 }}/${sells.size}")
+            if (r5s.isNotEmpty())
+                sb.append(" · 5日均 ${pct(r5s.average())}")
+            sb.append("\n")
+        }
+        sb.append("\n说明：买入命中=建议后3日收益>0；卖出避跌=建议后3日收益<0；r1/r3/r5 随每日更新逐步回填。")
+        val tv = TextView(ctx).apply {
+            text = sb.toString(); textSize = 12.5f; setTextColor(BLACK)
+            typeface = Typeface.MONOSPACE
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+        }
+        android.app.AlertDialog.Builder(ctx)
+            .setTitle("📈 荐股准确性报告（${cards.first().snap.date}）")
+            .setView(ScrollView(ctx).apply { addView(tv) })
+            .setPositiveButton("关闭", null)
+            .show()
     }
 
     // ═══════════════════════ 板块分析 ═══════════════════════
@@ -871,6 +1409,12 @@ class SsaHybridFragment : Fragment() {
                 text = "← 返回荐股列表"; textSize = 11f; setTextColor(Color.WHITE); setBackgroundColor(BLUE)
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34))
                 setOnClickListener { recoBox.visibility = View.VISIBLE; sectorBox.removeAllViews() }
+            })
+            backRow.addView(Button(ctx).apply {
+                text = "🌊 周期排行"; textSize = 11f; setTextColor(Color.WHITE); setBackgroundColor(TEAL)
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34))
+                    .apply { marginStart = dp(6) }
+                setOnClickListener { renderSectorCycle() }
             })
             sectorBox.addView(backRow)
             val cardMap = cards.associateBy { it.code }
@@ -939,8 +1483,224 @@ class SsaHybridFragment : Fragment() {
         }
     }
 
+    // ═══════════════ 板块周期排行（板块分类 × 混合策略 SSA） ═══════════════
+
+    private data class SectorCycleRow(
+        val name: String, val members: Int, val score: Double,
+        val advice: Int, val posPct: Int, val slopeUp: Boolean, val bull: Boolean,
+        val closes30: List<Double>, val cy30: List<Double>, val date: String
+    )
+
+    /** 板块周期排行视图：板块指数（成分等权日收益累乘）跑混合策略，按周期评分排队 */
+    private fun renderSectorCycle(force: Boolean = false) {
+        val ctx = requireContext()
+        inSectorDetail = false
+        sectorBox.removeAllViews()
+        recoBox.visibility = View.GONE
+        lifecycleScope.launch {
+            val cacheFile = java.io.File(ctx.filesDir, "ssa_sector_cycle.json")
+            val today = java.time.LocalDate.now().toString()
+            var rows: List<SectorCycleRow>? = null
+            if (!force) {
+                val cached = withContext(Dispatchers.IO) {
+                    runCatching { org.json.JSONObject(cacheFile.readText()) }.getOrNull()
+                }
+                if (cached != null && cached.optString("date") == today)
+                    rows = parseSectorCycleCache(cached)
+            }
+            if (rows == null) {
+                status("⏳ 板块周期计算中（解析成分股K线 + SSA，首次约 1~2 分钟）…")
+                rows = withContext(Dispatchers.Default) { computeSectorCycles() }
+                if (!rows.isNullOrEmpty()) withContext(Dispatchers.IO) {
+                    runCatching { cacheFile.writeText(buildSectorCycleCache(today, rows!!).toString()) }
+                }
+            }
+            // 返回行
+            val backRow = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(2), 0, dp(4))
+            }
+            backRow.addView(Button(ctx).apply {
+                text = "← 返回荐股"; textSize = 11f; setTextColor(Color.WHITE); setBackgroundColor(BLUE)
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34))
+                setOnClickListener { recoBox.visibility = View.VISIBLE; sectorBox.removeAllViews() }
+            })
+            backRow.addView(Button(ctx).apply {
+                text = "🔥 趋势热度"; textSize = 11f; setTextColor(Color.WHITE)
+                setBackgroundColor(Color.parseColor("#5C6BC0"))
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34))
+                    .apply { marginStart = dp(6) }
+                setOnClickListener { renderSectorList() }
+            })
+            backRow.addView(Button(ctx).apply {
+                text = "↻ 重算"; textSize = 11f; setTextColor(Color.WHITE); setBackgroundColor(GRAY)
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34))
+                    .apply { marginStart = dp(6) }
+                setOnClickListener { renderSectorCycle(force = true) }
+            })
+            sectorBox.addView(backRow)
+            if (rows.isNullOrEmpty()) {
+                sectorBox.addView(hint("⚠️ 板块周期计算无结果：需先完成荐股全量构建（成分K线来自荐股存档）。"))
+                status("")
+                return@launch
+            }
+            sectorBox.addView(cardTitle("🌊 板块周期排行（${rows!!.size} 个板块 · 按周期评分降序）"))
+            sectorBox.addView(hint("板块走势 = 成分股等权日收益累乘指数，跑混合策略（t10/30+c30）。" +
+                "评分 = 周期低位(40) + 周期上行(20) + 趋势多头(20) + 建议(买20/持10)；越高越值得介入。点击板块看成分股。"))
+            rows!!.forEachIndexed { i, r ->
+                sectorBox.addView(card { box ->
+                    val head = LinearLayout(ctx).apply {
+                        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    }
+                    head.addView(TextView(ctx).apply {
+                        text = "${i + 1}"; textSize = 13f; setTextColor(GRAY)
+                        layoutParams = LinearLayout.LayoutParams(dp(28), LinearLayout.LayoutParams.WRAP_CONTENT)
+                    })
+                    head.addView(TextView(ctx).apply {
+                        text = r.name; textSize = 14f; setTextColor(BLACK)
+                        setTypeface(typeface, Typeface.BOLD)
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    })
+                    val (w, ac, _) = advWord(r.advice)
+                    head.addView(TextView(ctx).apply {
+                        text = w; textSize = 11.5f; setTextColor(ac); setTypeface(typeface, Typeface.BOLD)
+                    })
+                    head.addView(TextView(ctx).apply {
+                        text = " ★${fmt2(r.score)}"; textSize = 14f
+                        setTextColor(if (r.score >= 60) GREEN else if (r.score >= 40) ORANGE else GRAY)
+                        setTypeface(typeface, Typeface.BOLD)
+                    })
+                    box.addView(head)
+                    box.addView(TextView(ctx).apply {
+                        text = "成分 ${r.members} · 周期位 ${r.posPct}% " +
+                            (if (r.slopeUp) "↗上行" else "↘下行") +
+                            (if (r.bull) " · 趋势多头" else " · 趋势空头") + " · ${r.date}"
+                        textSize = 10.5f; setTextColor(GRAY)
+                    })
+                    if (r.closes30.size >= 2) box.addView(miniChart(r.closes30, r.cy30))
+                }.apply {
+                    setOnClickListener {
+                        renderSectorDetail(SectorSummary(r.name, r.members, 0, 0, 0, 0, 0, r.score), fromCycle = true)
+                    }
+                })
+            }
+            status("板块周期排行完成：${rows!!.size} 个板块（${rows!![0].date}）")
+        }
+    }
+
+    /** 计算全部板块的周期评分：成分股 close（荐股存档）→ 等权指数 → SsaHybridEngine.run */
+    private suspend fun computeSectorCycles(): List<SectorCycleRow>? {
+        val ctx = context ?: return null
+        val db = StockDatabase.getInstance(ctx)
+        val pairs = withContext(Dispatchers.IO) {
+            runCatching { db.sectorStockDao().getAllStockSectorPairs() }.getOrDefault(emptyList())
+        }
+        if (pairs.isEmpty()) return null
+        val bySector = LinkedHashMap<String, MutableList<String>>()
+        pairs.forEach { p -> bySector.getOrPut(p.sector_name) { mutableListOf() }.add(p.stock_code) }
+        // 读成分股全历史 close 序列（升序）
+        val seqs = HashMap<String, List<Pair<String, Double>>>()
+        bySector.values.flatten().distinct().forEach { code ->
+            val st = runCatching { recoPipeline.store.loadState(code) }.getOrNull() ?: return@forEach
+            if (st.bars.size >= 130) seqs[code] = st.bars.map { it.date to it.close }
+        }
+        val params = SsaHybridEngine.Params(
+            trendShort = 10, trendLong = 30, cycleL = 30, fastErThr = 0.0, fastDonN = 0)
+        val out = ArrayList<SectorCycleRow>()
+        bySector.forEach { (name, codes0) ->
+            val codes = codes0.distinct().filter { seqs.containsKey(it) }
+            if (codes.size < 3) return@forEach
+            val axis = java.util.TreeSet<String>()
+            codes.forEach { c -> seqs[c]!!.forEach { axis.add(it.first) } }
+            if (axis.size < 150) return@forEach
+            val win = axis.toList().takeLast(430)
+            val n = win.size
+            // 成分价矩阵（forward-fill）
+            val mat = Array(codes.size) { DoubleArray(n) { Double.NaN } }
+            codes.forEachIndexed { j, c ->
+                val seq = seqs[c]!!
+                var last = Double.NaN; var k = 0
+                while (k < seq.size && seq[k].first < win[0]) { last = seq[k].second; k++ }
+                for (i in 0 until n) {
+                    while (k < seq.size && seq[k].first <= win[i]) { last = seq[k].second; k++ }
+                    mat[j][i] = last
+                }
+            }
+            // 等权日收益累乘 → 板块指数
+            val idx = DoubleArray(n) { 1000.0 }
+            for (i in 1 until n) {
+                var s = 0.0; var cnt = 0
+                for (j in mat.indices) {
+                    val a = mat[j][i - 1]; val b = mat[j][i]
+                    if (!a.isNaN() && !b.isNaN() && a > 0) { s += b / a - 1.0; cnt++ }
+                }
+                idx[i] = idx[i - 1] * (1.0 + if (cnt > 0) s / cnt else 0.0)
+            }
+            val tail = minOf(400, n)
+            if (tail < 130) return@forEach   // SSA run 最低要求 max(L)+30=120，留余量
+            val off = n - tail
+            val bars = ArrayList<SsaHybridEngine.Bar>(tail)
+            for (i in off until n) {
+                val prev = if (i > 0) idx[i - 1] else idx[i]
+                bars.add(SsaHybridEngine.Bar(win[i], prev, maxOf(prev, idx[i]), minOf(prev, idx[i]), idx[i]))
+            }
+            val r = runCatching { SsaHybridEngine.run(bars, params) }.getOrNull() ?: return@forEach
+            val cyAll = r.cycleLine.filter { !it.isNaN() }
+            if (cyAll.size < 10) return@forEach
+            val cyTail = cyAll.takeLast(60)
+            val last = cyTail.last()
+            val pos = cyTail.count { it < last }.toDouble() / cyTail.size
+            val slopeUp = cyTail.size >= 4 && last > cyTail[cyTail.size - 4]
+            val ts = r.trendShortLine.lastOrNull { !it.isNaN() } ?: Double.NaN
+            val tl = r.trendLongLine.lastOrNull { !it.isNaN() } ?: Double.NaN
+            val bull = !ts.isNaN() && !tl.isNaN() && ts > tl
+            val score = (1 - pos) * 40 + (if (slopeUp) 20.0 else 0.0) + (if (bull) 20.0 else 0.0) +
+                when (r.latestAdvice) {
+                    SsaHybridEngine.BUY -> 20.0
+                    SsaHybridEngine.HOLD_POS -> 10.0
+                    else -> 0.0
+                }
+            out.add(SectorCycleRow(
+                name = name, members = codes.size, score = score, advice = r.latestAdvice,
+                posPct = (pos * 100).toInt(), slopeUp = slopeUp, bull = bull,
+                closes30 = bars.map { it.close }.takeLast(30), cy30 = cyAll.takeLast(30),
+                date = win.last()
+            ))
+        }
+        return out.sortedByDescending { it.score }
+    }
+
+    private fun buildSectorCycleCache(today: String, rows: List<SectorCycleRow>): org.json.JSONObject {
+        val arr = org.json.JSONArray()
+        rows.forEach { r ->
+            arr.put(org.json.JSONObject().apply {
+                put("name", r.name); put("members", r.members); put("score", r.score)
+                put("advice", r.advice); put("pos", r.posPct)
+                put("up", r.slopeUp); put("bull", r.bull); put("d", r.date)
+                put("closes", org.json.JSONArray().apply { r.closes30.forEach { put(it) } })
+                put("cy", org.json.JSONArray().apply { r.cy30.forEach { put(it) } })
+            })
+        }
+        return org.json.JSONObject().apply { put("date", today); put("rows", arr) }
+    }
+
+    private fun parseSectorCycleCache(o: org.json.JSONObject): List<SectorCycleRow> {
+        val arr = o.optJSONArray("rows") ?: return emptyList()
+        return (0 until arr.length()).map { i ->
+            val it = arr.getJSONObject(i)
+            fun arr2(key: String): List<Double> =
+                it.optJSONArray(key)?.let { a -> (0 until a.length()).map { k -> a.getDouble(k) } } ?: emptyList()
+            SectorCycleRow(
+                name = it.getString("name"), members = it.getInt("members"),
+                score = it.getDouble("score"), advice = it.getInt("advice"),
+                posPct = it.getInt("pos"), slopeUp = it.getBoolean("up"),
+                bull = it.getBoolean("bull"), closes30 = arr2("closes"), cy30 = arr2("cy"),
+                date = it.getString("d")
+            )
+        }
+    }
+
     /** 板块详情：显示该板块所有成分股的荐股卡片（买入优先排序） */
-    private fun renderSectorDetail(s: SectorSummary) {
+    private fun renderSectorDetail(s: SectorSummary, fromCycle: Boolean = false) {
         val ctx = requireContext()
         inSectorDetail = true
         sectorBox.removeAllViews()
@@ -961,7 +1721,7 @@ class SsaHybridFragment : Fragment() {
             head.addView(Button(ctx).apply {
                 text = "← 返回板块"; textSize = 11f; setTextColor(Color.WHITE); setBackgroundColor(BLUE)
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34))
-                setOnClickListener { renderSectorList() }
+                setOnClickListener { if (fromCycle) renderSectorCycle() else renderSectorList() }
             })
             head.addView(TextView(ctx).apply {
                 text = "  ${s.name}（趋势分 %+.0f）".format(s.score)
@@ -987,8 +1747,16 @@ class SsaHybridFragment : Fragment() {
                 sectorBox.addView(hint("⚠️ 该板块 ${codes.size} 只成分股均无荐股快照，请先完成全量构建。"))
             } else {
                 sectorBox.addView(hint("共 ${rows.size}/${codes.size} 只成分股有荐股快照，点击「📊 详情」进入单票 SSA 分析。"))
+                val secMissing = rows.map { it.code }.distinct().filter { it !in recoSectorCache }
+                if (secMissing.isNotEmpty()) {
+                    withContext(Dispatchers.IO) {
+                        secMissing.forEach { c ->
+                            recoSectorCache[c] = com.chin.stockanalysis.common.StockReportHelper.getSector(ctx, c)
+                        }
+                    }
+                }
                 rows.forEach { c ->
-                    sectorBox.addView(recoRow(c, recoNameCache[c.code] ?: c.code))
+                    sectorBox.addView(recoRow(c, recoNameCache[c.code] ?: c.code, recoSectorCache[c.code]))
                 }
             }
         }
@@ -998,43 +1766,122 @@ class SsaHybridFragment : Fragment() {
         for (i in 0 until recoTools.childCount) (recoTools.getChildAt(i) as? Button)?.isEnabled = enabled
     }
 
-    /** 全量构建：688 核心池逐票识别票性→锁定推荐参数→seed 落盘（幂等可续跑可中断） */
+    // ── 常驻进度：taskKind 1=构建 2=每日更新 3=寻优 ──
+
+    private fun taskLabel(kind: Int) = when (kind) {
+        1 -> "构建"; 2 -> "每日更新"; 3 -> "参数寻优"; else -> "任务"
+    }
+
+    /** 更新吸顶进度条（可从任意线程调用）；[phase] 为阶段名（补建/补拉/重放…） */
+    private fun setTask(kind: Int, done: Int, total: Int, code: String? = null, phase: String? = null) {
+        if (!isAdded) return
+        taskPrefs.edit().putInt("last_kind", kind).apply()
+        val pct = if (total > 0) (done * 100 / total).coerceIn(0, 100) else 0
+        view?.post {
+            recoSticky.visibility = View.VISIBLE
+            pbReco.progress = pct
+            recoProgTv.text = buildString {
+                append("⏳ ").append(taskLabel(kind))
+                if (!phase.isNullOrEmpty()) append("·").append(phase)
+                if (total > 0) append("  $pct%  ($done/$total)")
+                if (!code.isNullOrEmpty()) append("  $code")
+            }
+            btnResume.visibility = View.GONE
+        }
+    }
+
+    /** 任务结束：清中断标记，进度 100%，提示结果 */
+    private fun finishTask(msg: String) {
+        taskPrefs.edit().remove("last_kind").apply()
+        if (!isAdded) return
+        view?.post {
+            pbReco.progress = 100
+            recoProgTv.text = msg
+            btnResume.visibility = View.GONE
+        }
+    }
+
+    /** 中断任务续跑：按上次任务类型重新启动（已完成的票不会重跑） */
+    private fun onResumeTask() {
+        when (taskPrefs.getInt("last_kind", 0)) {
+            1 -> onRecoBuild()
+            2 -> onRecoRefresh()
+            3 -> confirmReoptimize()
+            else -> status("无中断任务")
+        }
+    }
+
+    /** 渲染中断续跑入口：上次任务未完成时显示「继续」按钮 */
+    private fun renderResumeHint(built: Int, total: Int) {
+        val last = taskPrefs.getInt("last_kind", 0)
+        val needResume = last != 0 && (last == 3 || built < total)
+        if (!needResume || recoBusy) { btnResume.visibility = View.GONE; return }
+        val pct = if (total > 0) (built * 100 / total).coerceIn(0, 100) else 0
+        pbReco.progress = pct
+        recoProgTv.text = "⏸ 上次「${taskLabel(last)}」中断：已建 $built/$total，可继续（已完成的票不会重跑）"
+        btnResume.text = "⏵ 继续${taskLabel(last)}"
+        btnResume.visibility = View.VISIBLE
+    }
+
+    /** 全量构建：核心池逐票识别票性→锁定推荐参数→seed 落盘（幂等可续跑可中断） */
     private fun onRecoBuild() {
         if (recoBusy) return
-        val codes = HistoricalDataFetcher.getCoreStockPool(requireContext()).sorted()
-        if (codes.isEmpty()) { status("⚠️ 核心池为空，请先在数据管理中初始化核心池"); return }
+        // 从内置池重塑（已是沪深主板行业热门池），覆盖旧活池，排除创业板/科创板
+        val codes = HistoricalDataFetcher.resetCorePoolFromAsset(requireContext()).sorted()
+        if (codes.isEmpty()) { status("⚠️ 核心池为空，请检查 assets/core_stock_pool.json"); return }
         recoBusy = true; setRecoButtons(false)
+        val builtBefore = recoPipeline.store.loadIndex().keys.count { it in codes.toSet() }
+        setTask(1, builtBefore, codes.size)
         status("⏳ 全量构建 ${codes.size} 票启动（可离开页面中断，进度已存档）…")
         lifecycleScope.launch {
             try {
                 val done = recoPipeline.buildAll(codes, isCancelled = { !isActive },
-                    onProgress = { d, t, c -> status("⏳ 构建 $d/$t：$c") })
-                status("✅ 全量构建完成（本次 $done 票）")
+                    onProgress = { d, t, c -> setTask(1, builtBefore + d, codes.size, c) })
+                finishTask("✅ 全量构建完成（本次新建 $done 票，共 $builtBefore+$done/${codes.size}）")
                 renderReco()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // 中断（离开页面/进程回收）：保留标记，下次进入显示「继续」
+                taskPrefs.edit().putInt("last_kind", 1).apply()
+                throw e
             } catch (e: Exception) {
-                status("⚠️ 构建中断：${e.message}（进度已保存，重新点击可续跑）")
+                finishTask("⚠️ 构建中断：${e.message}（点「继续」可续跑）")
+                taskPrefs.edit().putInt("last_kind", 1).apply()
+                btnResume.visibility = View.VISIBLE
             } finally {
                 recoBusy = false; setRecoButtons(true)
             }
         }
     }
 
-    /** 每日更新：并行补拉缺口日线 → 增量步进（重复调用幂等，票性迁移自动重seed） */
+    /** 每日更新：自动补建池内未建档票 → 并行补拉缺口日线 → 增量步进（幂等可续跑） */
     private fun onRecoRefresh() {
         if (recoBusy) return
+        recoBusy = true; setRecoButtons(false)
+        setTask(2, 0, 0, null, "检查缺口")
+        status("⏳ 每日更新启动：检查未建档/缺口…")
         lifecycleScope.launch {
-            val n = withContext(Dispatchers.IO) { recoPipeline.store.loadIndex().size }
-            if (n == 0) { status("⚠️ 尚未构建：先点【🏗 全量构建】"); return@launch }
-            recoBusy = true; setRecoButtons(false)
             try {
+                val pool = currentPool()
+                if (pool.isEmpty()) { finishTask("⚠️ 核心池为空，请检查 assets/core_stock_pool.json"); return@launch }
+                val built = withContext(Dispatchers.IO) {
+                    recoPipeline.store.loadIndex().keys.count { it in pool }
+                }
+                if (built < pool.size) setTask(2, built, pool.size, null, "补建")
                 val cards = recoPipeline.refreshAll(
+                    only = pool,
                     isCancelled = { !isActive },
-                    onFetch = { d, t -> status("⏳ 补拉日线 $d/$t…") },
-                    onUpdate = { d, t, c -> status("⏳ 增量步进 $d/$t：$c") })
-                status("✅ 每日更新完成（${cards.size} 份卡片）")
+                    onSeed = { d, t, c -> setTask(2, d + 1, t, c, "补建") },
+                    onFetch = { d, t -> setTask(2, d, t, null, "补拉日线") },
+                    onUpdate = { d, t, c -> setTask(2, d, t, c, "重放") })
+                finishTask("✅ 每日更新完成（${cards.size} 份卡片）")
                 renderReco()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                taskPrefs.edit().putInt("last_kind", 2).apply()
+                throw e
             } catch (e: Exception) {
-                status("⚠️ 更新中断：${e.message}（已完成的票已保存，重新点击可续跑）")
+                finishTask("⚠️ 更新中断：${e.message}（点「继续」可续跑）")
+                taskPrefs.edit().putInt("last_kind", 2).apply()
+                btnResume.visibility = View.VISIBLE
             } finally {
                 recoBusy = false; setRecoButtons(true)
             }
@@ -1100,10 +1947,9 @@ class SsaHybridFragment : Fragment() {
         }
     }
 
-    /** 按界面开关收敛参数：未勾快通道则清零；「仅 cycle 拐点」直接透传 */
+    /** 按界面开关收敛参数：快通道已下线（固定清零）；「仅 cycle 拐点」直接透传 */
     private fun withFast(p: SsaHybridEngine.Params): SsaHybridEngine.Params =
-        if (fastCh.isChecked) p.copy(cycleOnly = cycCh.isChecked)
-        else p.copy(fastErThr = 0.0, fastDonN = 0, cycleOnly = cycCh.isChecked)
+        p.copy(fastErThr = 0.0, fastDonN = 0, cycleOnly = cycCh.isChecked)
 
     /** 自动配参后把推荐值写回输入框（K线根数不动） */
     private fun prefillParams(p: SsaHybridEngine.Params) {
@@ -1131,8 +1977,8 @@ class SsaHybridFragment : Fragment() {
                 SsaHybridEngine.BUY -> Quad("买 入", GREEN,
                     "短trend斜率转正（或多头窗口中 cycle 谷底确认）→ 次日开盘可买入")
                 SsaHybridEngine.SELL -> Quad("卖 出", RED,
-                    "cycle 峰顶确认止盈（或 trend 死叉兜底离场）→ 次日开盘卖出")
-                SsaHybridEngine.HOLD_POS -> Quad("持 有", BLUE, "多头波段未结束，持仓不动")
+                    "cycle 峰顶/高位钝化拐头止盈（或 trend 死叉兜底离场）→ 次日开盘卖出")
+                SsaHybridEngine.HOLD_POS -> Quad("持 有", BLUE, "波段未结束/仅剩底仓，持仓不动（底仓等死叉才清）")
                 else -> Quad("观 望", GRAY, "无趋势/无买点信号，空仓等待")
             }
             it.addView(TextView(requireContext()).apply {
@@ -1235,20 +2081,57 @@ class SsaHybridFragment : Fragment() {
             ch.xAxis.axisMinimum = 0f
             ch.xAxis.axisMaximum = (r.bars.size - 1).toFloat() + padBars
         }
+        // 首帧按可视窗口贴合 Y 轴（避免数据挤在中间、上下大片留白）
+        pChart.post { fitYToVisible(pChart, force = true) }
         // 1H：点击（或十字光标扫过）买卖点所在K线时，更新下方详情卡
-        linkCharts(listOf(pChart, cChart, eChart)) { src, idx ->
-            if (hourly && src === pChart &&
-                r.trades.any { it.buyIndex == idx || it.sellIndex == idx }) {
-                pointTv.text = pointDesc(r, idx)
-            }
+        linkCharts(
+            listOf(pChart, cChart, eChart),
+            onSelect = { src, idx ->
+                if (hourly && src === pChart &&
+                    r.trades.any { it.buyIndex == idx || it.sellIndex == idx }) {
+                    pointTv.text = pointDesc(r, idx)
+                }
+            },
+            onViewport = { src -> if (src === pChart) fitYToVisible(pChart) }
+        )
+        // 时间范围快捷：日线 全部/半年(120根)/三月(60根)；1H 全部/三月(240根)/一月(80根)
+        val ranges: List<Pair<String, Int>> = if (hourly)
+            listOf("全部" to 0, "三个月" to 240, "一个月" to 80)
+        else
+            listOf("全部" to 0, "半年" to 120, "三个月" to 60)
+        val rangeRow = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            setPadding(dp(4), dp(2), dp(4), 0)
+        }
+        ranges.forEach { (label, cnt) ->
+            rangeRow.addView(Button(requireContext()).apply {
+                text = label; textSize = 11f; setTextColor(Color.WHITE)
+                setBackgroundColor(if (cnt == 0) TEAL else Color.parseColor("#78909C"))
+                layoutParams = LinearLayout.LayoutParams(0, dp(32), 1f)
+                    .apply { marginStart = dp(4); marginEnd = dp(4) }
+                setOnClickListener {
+                    val total = r.bars.size
+                    // 全部：显示到 axisMaximum（含 padBars 留白）；区间：最后一根K贴右侧留白前
+                    val show = if (cnt <= 0) total.toFloat() + padBars else cnt.toFloat()
+                    val from = if (cnt <= 0) 0f else (total - cnt).coerceAtLeast(0).toFloat()
+                    listOf(pChart, cChart, eChart).forEach { ch ->
+                        ch.setVisibleXRangeMaximum(show)
+                        ch.moveViewToX(from)
+                        ch.invalidate()
+                    }
+                    // 视口变了 → Y 轴贴合新区间
+                    pChart.post { fitYToVisible(pChart, force = true) }
+                }
+            })
         }
         resultBox.addView(card {
             it.addView(cardTitle(if (hourly) "📈 1H 价格 + 买卖点" else "📈 价格 + trend 双线 + 买卖点"))
+            it.addView(rangeRow)
             it.addView(pChart)
             if (hourly) it.addView(pointTv)
         })
         resultBox.addView(card {
-            it.addView(cardTitle("🌊 周期分量 cycle L${r.params.cycleL}（EMA${r.params.smoothSpan}）"))
+            it.addView(cardTitle("🌊 周期分量 cycle L${r.params.cycleL}（EMA${r.params.smoothSpan}）+ 一阶速度(虚线)"))
             it.addView(cChart)
         })
         resultBox.addView(card {
@@ -1307,16 +2190,62 @@ class SsaHybridFragment : Fragment() {
 
     // ═══════════════════════ 图表 ═══════════════════════
 
-    private fun baseChart(setup: (LineChart) -> Unit): LineChart {
+    private var lastYFitAt = 0L
+
+    /**
+     * Y 轴贴合「当前可视窗口」的数据范围：拖动/缩放K线后不再上下大留白。
+     * 取可视 X 区间内所有数据集的 y 极值，上下各留 6% 余量。
+     */
+    private fun fitYToVisible(chart: BarLineChartBase<*>, force: Boolean = false) {
+        val data = chart.data ?: return
+        if (data.dataSetCount == 0) return
+        val now = System.currentTimeMillis()
+        if (!force && now - lastYFitAt < 60) return
+        lastYFitAt = now
+        val l = chart.lowestVisibleX
+        val r = chart.highestVisibleX
+        if (r <= l) return
+        var lo = Float.POSITIVE_INFINITY
+        var hi = Float.NEGATIVE_INFINITY
+        for (i in 0 until data.dataSetCount) {
+            val ds = data.getDataSetByIndex(i) ?: continue
+            val cnt = ds.entryCount
+            for (j in 0 until cnt) {
+                val e = ds.getEntryForIndex(j) ?: continue
+                if (e.x < l - 0.5f || e.x > r + 0.5f) continue
+                val y = e.y
+                if (y.isNaN() || y.isInfinite()) continue
+                if (y < lo) lo = y
+                if (y > hi) hi = y
+            }
+        }
+        if (lo > hi) return
+        var span = hi - lo
+        if (span < 1e-4f) span = kotlin.math.max(1f, kotlin.math.abs(hi) * 0.01f)
+        val pad = span * 0.06f
+        val newMin = lo - pad
+        val newMax = hi + pad
+        val ax = chart.axisLeft
+        if (kotlin.math.abs(ax.axisMinimum - newMin) < span * 0.004f &&
+            kotlin.math.abs(ax.axisMaximum - newMax) < span * 0.004f) return   // 变化微小不重绘
+        ax.axisMinimum = newMin
+        ax.axisMaximum = newMax
+        chart.notifyDataSetChanged()
+        chart.invalidate()
+    }
+
+
+    private fun baseChart(heightDp: Int = 230, setup: (LineChart) -> Unit): LineChart {
         val chart = LineChart(requireContext())
         chart.layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(220)
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(heightDp)
         ).apply { topMargin = dp(6) }
         chart.description.isEnabled = false
         chart.legend.textSize = 9f
         chart.setTouchEnabled(true); chart.isDragEnabled = true; chart.setScaleEnabled(true)
         chart.setPinchZoom(true)                  // 双指捏合缩放时间轴
-        chart.setAutoScaleMinMaxEnabled(true)     // Y 轴随可见区间自动重拟合 → 放大后看得清
+        chart.isDoubleTapToZoomEnabled = false    // 双击缩放易误触 → 关（点击不再引起视口变化）
+        chart.setAutoScaleMinMaxEnabled(false)    // 改由 fitYToVisible 精确贴合可视窗口（内置 autoScale 只在缩放时生效）
         chart.setVisibleXRangeMinimum(30f)        // 最多放大到 30 根K
         chart.axisRight.isEnabled = false
         chart.xAxis.position = XAxis.XAxisPosition.BOTTOM
@@ -1325,6 +2254,17 @@ class SsaHybridFragment : Fragment() {
         // 三图绘图区（content 矩形）强制一致：Y 轴标签宽度不同会让 content 宽度/左边界不同，
         // 即使视口同步，十字竖线也会错开几像素
         chart.setViewPortOffsets(dp(48).toFloat(), dp(8).toFloat(), dp(8).toFloat(), dp(40).toFloat())
+        // 创建时宽高=0，首次 layout 后重设一次偏移 —— 否则首帧 AUTO 模式渲染（无 Y 轴刻度），
+        // 要等用户点击触发 invalidate 后才变回固定偏移，出现「初始图和点击后不一样」
+        chart.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(v: View?, l: Int, t: Int, r: Int, b: Int,
+                                        ol: Int, ot: Int, or2: Int, ob: Int) {
+                if (r - l > 0) {
+                    chart.setViewPortOffsets(dp(48).toFloat(), dp(8).toFloat(), dp(8).toFloat(), dp(40).toFloat())
+                    chart.removeOnLayoutChangeListener(this)
+                }
+            }
+        })
         setup(chart)
         return chart
     }
@@ -1351,7 +2291,7 @@ class SsaHybridFragment : Fragment() {
     private fun priceChart(
         r: SsaHybridEngine.Result,
         simple: Boolean = false
-    ): LineChart = baseChart { chart ->
+    ): LineChart = baseChart(300) { chart ->
         val n = r.bars.size
         fun ds(vals: DoubleArray, label: String, color: Int, width: Float, skipNaN: Boolean = true): LineDataSet {
             val entries = ArrayList<Entry>()
@@ -1411,12 +2351,41 @@ class SsaHybridFragment : Fragment() {
         baseChart { chart ->
             val n = r.bars.size
             val entries = ArrayList<Entry>()
-            for (i in 0 until n) if (!r.cycleLine[i].isNaN())
+            val cycVals = ArrayList<Double>()
+            for (i in 0 until n) if (!r.cycleLine[i].isNaN()) {
                 entries.add(Entry(i.toFloat(), r.cycleLine[i].toFloat()))
+                cycVals.add(r.cycleLine[i])
+            }
             val ds = LineDataSet(entries, "cycle").apply {
                 color = PURPLE; lineWidth = 1.0f; setDrawCircles(false); setDrawValues(false)
             }.crosshair()
-            chart.data = LineData(ds)
+            // 一阶速度导数 v[i]=cycle[i]−cycle[i−1]；量级远小于 cycle → 按 std 归一后同轴显示形状
+            val rawVel = ArrayList<Entry>()
+            val velVals = ArrayList<Double>()
+            for (i in 1 until n) {
+                val a = r.cycleLine[i - 1]; val b = r.cycleLine[i]
+                if (!a.isNaN() && !b.isNaN()) {
+                    rawVel.add(Entry(i.toFloat(), (b - a).toFloat()))
+                    velVals.add(b - a)
+                }
+            }
+            fun std(v: List<Double>): Double {
+                if (v.size < 2) return 0.0
+                val m = v.average()
+                return kotlin.math.sqrt(v.sumOf { (it - m) * (it - m) } / (v.size - 1))
+            }
+            val k = std(velVals).let { if (it > 1e-12) std(cycVals) / it else 1.0 }
+            val velNorm = ArrayList<Entry>(rawVel.size)
+            rawVel.forEach { velNorm.add(Entry(it.x, (it.y * k).toFloat())) }
+            val dsV = LineDataSet(velNorm, "速度Δcycle×归一").apply {
+                color = TEAL; lineWidth = 0.9f; setDrawCircles(false); setDrawValues(false)
+                enableDashedLine(6f, 4f, 0f)   // 虚线区分：上穿零=cycle加速向上，下穿=减速
+            }.crosshair()
+            chart.data = LineData(ds, dsV)
+            chart.axisLeft.addLimitLine(LimitLine(0f, "").apply {
+                lineColor = Color.parseColor("#CCCCCC"); lineWidth = 0.6f
+                enableDashedLine(6f, 4f, 0f)
+            })
             chart.xAxis.valueFormatter = dateFormatter(r)
             chart.invalidate()
         }
@@ -1430,7 +2399,8 @@ class SsaHybridFragment : Fragment() {
      */
     private fun linkCharts(
         charts: List<BarLineChartBase<*>>,
-        onSelect: ((BarLineChartBase<*>, Int) -> Unit)? = null
+        onSelect: ((BarLineChartBase<*>, Int) -> Unit)? = null,
+        onViewport: ((BarLineChartBase<*>) -> Unit)? = null
     ) {
         fun syncFrom(src: BarLineChartBase<*>) {
             val sv = FloatArray(9)
@@ -1462,16 +2432,27 @@ class SsaHybridFragment : Fragment() {
         }
         var linkingHighlight = false
         charts.forEach { c ->
-            c.setHighlightPerDragEnabled(true)   // 按住拖动 = 十字扫描
+            c.setHighlightPerDragEnabled(false)   // 拖动 = 平移K线（十字光标仅单击触发）
             c.onChartGestureListener = object : OnChartGestureListener {
                 override fun onChartGestureStart(me: MotionEvent?, lastPerformedGesture: ChartGesture?) {}
-                override fun onChartGestureEnd(me: MotionEvent?, lastPerformedGesture: ChartGesture?) { syncFrom(c) }
+                override fun onChartGestureEnd(me: MotionEvent?, lastPerformedGesture: ChartGesture?) {
+                    // 轻点/长按不改视口 → 跳过 syncFrom（否则 refresh+autoScale 会让其它图重算变形）
+                    when (lastPerformedGesture) {
+                        ChartGesture.SINGLE_TAP, ChartGesture.DOUBLE_TAP,
+                        ChartGesture.LONG_PRESS, ChartGesture.NONE, null -> {}
+                        else -> { syncFrom(c); onViewport?.invoke(c) }
+                    }
+                }
                 override fun onChartLongPressed(me: MotionEvent?) {}
                 override fun onChartDoubleTapped(me: MotionEvent?) {}
                 override fun onChartSingleTapped(me: MotionEvent?) {}
                 override fun onChartFling(me: MotionEvent?, me2: MotionEvent?, vx: Float, vy: Float) {}
-                override fun onChartScale(me: MotionEvent?, scaleX: Float, scaleY: Float) { syncFrom(c) }
-                override fun onChartTranslate(me: MotionEvent?, dX: Float, dY: Float) { syncFrom(c) }
+                override fun onChartScale(me: MotionEvent?, scaleX: Float, scaleY: Float) {
+                    syncFrom(c); onViewport?.invoke(c)
+                }
+                override fun onChartTranslate(me: MotionEvent?, dX: Float, dY: Float) {
+                    syncFrom(c); onViewport?.invoke(c)
+                }
             }
             c.setOnChartValueSelectedListener(object : OnChartValueSelectedListener {
                 override fun onValueSelected(e: Entry, h: Highlight) {
@@ -1660,5 +2641,14 @@ class SsaHybridFragment : Fragment() {
         text = t; textSize = 10.5f; setTextColor(GRAY)
         setPadding(dp(2), dp(4), dp(2), dp(4))
     }
-    private fun status(t: String) { statusTv.text = t }
+    private fun status(t: String) {
+        // 进度回调来自 IO 线程，统一切回主线程再更新 UI
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            view?.post { status(t) }
+            return
+        }
+        statusTv.text = t
+        // 荐股页任务进度同步到顶部（卡片多时底部状态看不到）
+        if (inRecoMode && ::recoProgTv.isInitialized) recoProgTv.text = t
+    }
 }

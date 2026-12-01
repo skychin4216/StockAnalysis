@@ -61,6 +61,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 应用夜间模式（跟随系统/浅色/深色），须在 super.onCreate 之前
+        com.chin.stockanalysis.config.NightModeManager.apply(this)
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)

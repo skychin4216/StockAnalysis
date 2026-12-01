@@ -86,6 +86,49 @@ class SsaRecoStore(private val dir: File) {
         s.bars.last().date, s.bars.size
     )
 
+    /**
+     * 全池参数重寻优：对已建档的票用 scanGrid 重选历史最优参数，变化时全史重 seed。
+     * 幂等（未变化的跳过）；isCancelled 可中断，已完成的票已落盘。
+     * @return 参数发生变化的票数
+     */
+    @Synchronized
+    fun reoptimizeAll(
+        only: Set<String>? = null,
+        isCancelled: () -> Boolean = { false },
+        onProgress: (done: Int, total: Int, code: String) -> Unit = { _, _, _ -> }
+    ): Int {
+        val idx = loadIndex().filterValues { only == null || it.code in only }
+        val cards = latestMap().toMutableMap()
+        var done = 0; var changed = 0
+        for (e in idx.values) {
+            if (isCancelled()) break
+            onProgress(done, idx.size, e.code)
+            try {
+                val st = loadState(e.code)
+                if (st != null && st.bars.size >= minBars) {
+                    val label = RecoIncremental.restore(st).snapshot().profile.label
+                    val base = SsaHybridEngine.recommendedParams(label).copy(fastErThr = 0.0, fastDonN = 0)
+                    val p2 = runCatching {
+                        SsaHybridEngine.scanGrid(st.bars, base).firstOrNull()?.params
+                    }.getOrNull() ?: base
+                    if (p2 != st.params) {
+                        val inc = RecoIncremental.seed(st.bars, p2)
+                        val state = inc.exportState()
+                        writeSafe(stateFile(e.code), encodeState(e.code, state))
+                        cards[e.code] = RecoCard(e.code, inc.snapshot())
+                        flushIndex(loadIndex().toMutableMap().apply {
+                            put(e.code, indexEntryOf(e.code, state, label))
+                        })
+                        changed++
+                    }
+                }
+            } catch (ex: Exception) { /* 单票异常跳过 */ }
+            done++
+        }
+        flushLatest(cards.values.toList())
+        return changed
+    }
+
     // ═══════════════════════════ 单票状态 ═══════════════════════════
 
     @Synchronized
@@ -234,7 +277,9 @@ class SsaRecoStore(private val dir: File) {
             if (bars == null || bars.size < minBars) continue   // 数据不足，留待下次
             try {
                 val prof = SsaHybridEngine.classifyOnly(bars)
-                val params = SsaHybridEngine.recommendedParams(prof.label)
+                // 参数寻优：以票性推荐档为基准（底仓/费率沿用、快通道关闭），网格扫描取历史最优
+                val base = SsaHybridEngine.recommendedParams(prof.label).copy(fastErThr = 0.0, fastDonN = 0)
+                val params = SsaHybridEngine.scanGrid(bars, base).firstOrNull()?.params ?: base
                 val inc = RecoIncremental.seed(bars, params)
                 val state = inc.exportState()
                 writeSafe(stateFile(code), encodeState(code, state))
@@ -273,16 +318,25 @@ class SsaRecoStore(private val dir: File) {
                         inc.step(fresh)
                         val snap = inc.snapshot()
                         val label = snap.profile.label
-                        val rec = SsaHybridEngine.recommendedParams(label)
-                        val finalInc = if (rec == st.params) inc
-                            else RecoIncremental.seed(inc.barsCopy(), rec)   // 参数迁移：全史重 seed（罕见）
+                        // 票性 label 迁移（罕见）：以新 label 基准档重新寻优，全史重 seed
+                        val finalInc = if (label == e.label) inc
+                            else {
+                                val base = SsaHybridEngine.recommendedParams(label).copy(fastErThr = 0.0, fastDonN = 0)
+                                val p2 = runCatching {
+                                    SsaHybridEngine.scanGrid(inc.barsCopy(), base).firstOrNull()?.params
+                                }.getOrNull() ?: base
+                                RecoIncremental.seed(inc.barsCopy(), p2)
+                            }
                         val state = finalInc.exportState()
                         writeSafe(stateFile(e.code), encodeState(e.code, state))
                         newIndex[e.code] = indexEntryOf(e.code, state, label)
                         cards[e.code] = RecoCard(e.code, finalInc.snapshot())
-                    } else if (!cards.containsKey(e.code)) {
-                        // 无新K：状态不动盘；卡片缓存缺失时才重建（O(n) 拷贝，平凡）
-                        cards[e.code] = RecoCard(e.code, RecoIncremental.restore(st).snapshot())
+                    } else {
+                        val old = cards[e.code]
+                        // 无新K：状态不动盘；卡片缺失或缺新字段（旧版缓存，如 cy30Tail 不足）时重建（一次性迁移）
+                        if (old == null || old.snap.cy30Tail.size < 6 || old.snap.closes30.size < 2) {
+                            cards[e.code] = RecoCard(e.code, RecoIncremental.restore(st).snapshot())
+                        }
                     }
                 }
             } catch (e2: Exception) { /* 单票异常跳过 */ }
@@ -340,6 +394,8 @@ class SsaRecoStore(private val dir: File) {
             put("profile", prof); put("recent", rec)
             put("buyStat", stat(s.buyStat)); put("sellStat", stat(s.sellStat))
             put("hpStat", stat(s.holdPosStat)); put("heStat", stat(s.holdEmptyStat))
+            put("closes30", JSONArray().apply { s.closes30.forEach { put(it) } })
+            put("cy30Tail", JSONArray().apply { s.cy30Tail.forEach { put(it) } })
         }
     }
 
@@ -371,9 +427,116 @@ class SsaRecoStore(private val dir: File) {
             advice = o.getInt("advice"), date = o.getString("date"), close = o.getDouble("close"),
             recentAdvices = rec,
             buyStat = stat("buyStat"), sellStat = stat("sellStat"),
-            holdPosStat = stat("hpStat"), holdEmptyStat = stat("heStat")
+            holdPosStat = stat("hpStat"), holdEmptyStat = stat("heStat"),
+            closes30 = o.optJSONArray("closes30")?.let { a ->
+                (0 until a.length()).map { a.getDouble(it) } } ?: emptyList(),
+            cy30Tail = o.optJSONArray("cy30Tail")?.let { a ->
+                (0 until a.length()).map { a.getDouble(it) } } ?: emptyList()
         )
         RecoCard(o.getString("code"), snap)
+    } catch (e: Exception) { null }
+
+    // ═════════════════════════ 历史荐股日历快照 ═════════════════════════
+
+    /** 单只推荐记录（用于日历表回验次日收益） */
+    data class PickRecord(
+        val code: String,
+        val close: Double,
+        val advice: Int,
+        val score: Double,
+        var nextClose: Double? = null,
+        var retPct: Double? = null,
+        var nextDate: String? = null
+    )
+
+    /** 某一日的 TopN 推荐快照 */
+    data class DailyRecoSnapshot(val date: String, val picks: List<PickRecord>)
+
+    private val historyFile = File(dir, "reco_history.json")
+
+    /** 读取全部历史快照（按日期降序）；旧的「次收=当日收」脏数据自动作废 */
+    @Synchronized
+    fun loadHistory(): List<DailyRecoSnapshot> {
+        if (!historyFile.exists()) return emptyList()
+        return try {
+            val arr = JSONObject(historyFile.readText()).optJSONArray("history") ?: JSONArray()
+            (0 until arr.length()).mapNotNull { i -> decodeDaily(arr.getJSONObject(i)) }
+                .map { snap ->
+                    val cleaned = snap.picks.map { p ->
+                        if (p.nextClose != null && kotlin.math.abs(p.nextClose!! - p.close) < 1e-9)
+                            p.copy(nextClose = null, retPct = null, nextDate = null) else p
+                    }
+                    snap.copy(picks = cleaned)
+                }
+                .sortedByDescending { it.date }
+        } catch (e: Exception) { emptyList() }
+    }
+
+    /** 保存当日推荐快照（Top N），同日期覆盖 */
+    @Synchronized
+    fun saveDailySnapshot(date: String, picks: List<PickRecord>) {
+        if (date.isBlank() || picks.isEmpty()) return
+        val list = loadHistory().toMutableList()
+        list.removeAll { it.date == date }
+        list.add(DailyRecoSnapshot(date, picks.toList()))
+        flushHistory(list.sortedByDescending { it.date })
+    }
+
+    /** 回填历史推荐收益：最新K线日期严格晚于推荐日期才结算，避免收益恒为 0 */
+    @Synchronized
+    fun backfillReturns(latestByCode: Map<String, Pair<String, Double>>) {
+        val list = loadHistory()
+        var changed = false
+        val updated = list.map { snap ->
+            val picks = snap.picks.map { p ->
+                if (p.nextClose != null) return@map p
+                val info = latestByCode[p.code] ?: return@map p
+                val (d, nc) = info
+                if (d <= snap.date || nc <= 0 || p.close <= 0) return@map p
+                changed = true
+                p.copy(nextClose = nc, retPct = (nc / p.close - 1.0) * 100.0, nextDate = d)
+            }
+            snap.copy(picks = picks)
+        }
+        if (changed) flushHistory(updated)
+    }
+
+    private fun flushHistory(list: List<DailyRecoSnapshot>) {
+        val arr = JSONArray()
+        list.take(90).forEach { snap ->   // 最多保留 90 天
+            arr.put(JSONObject().apply {
+                put("date", snap.date)
+                put("picks", JSONArray().apply {
+                    snap.picks.forEach { p ->
+                        put(JSONObject().apply {
+                            put("code", p.code); put("close", p.close)
+                            put("advice", p.advice); put("score", p.score)
+                            put("nextClose", p.nextClose ?: JSONObject.NULL)
+                            put("retPct", p.retPct ?: JSONObject.NULL)
+                            put("nextDate", p.nextDate ?: JSONObject.NULL)
+                        })
+                    }
+                })
+            })
+        }
+        writeSafe(historyFile, JSONObject().put("history", arr).toString())
+    }
+
+    private fun decodeDaily(o: JSONObject): DailyRecoSnapshot? = try {
+        val pa = o.optJSONArray("picks") ?: JSONArray()
+        val picks = (0 until pa.length()).map { i ->
+            val p = pa.getJSONObject(i)
+            PickRecord(
+                code = p.getString("code"),
+                close = p.getDouble("close"),
+                advice = p.getInt("advice"),
+                score = p.optDouble("score", 0.0),
+                nextClose = p.optDouble("nextClose", Double.NaN).takeUnless { it.isNaN() },
+                retPct = p.optDouble("retPct", Double.NaN).takeUnless { it.isNaN() },
+                nextDate = p.optString("nextDate", "").takeUnless { it.isBlank() || it == "null" }
+            )
+        }
+        DailyRecoSnapshot(o.getString("date"), picks)
     } catch (e: Exception) { null }
 
     // ═════════════════════════ 工具 ═════════════════════════

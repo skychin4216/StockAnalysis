@@ -68,6 +68,28 @@ class HistoricalDataFetcher(private val context: Context) {
         fun getSkillPickPool(context: Context) = getPool(context, "skill_pick_pool_json", "skill_pick_pool.json")
 
         fun saveCoreStockPool(context: Context, pool: Set<String>) = savePool(context, PREFS_KEY_CORE_POOL, pool)
+
+        /**
+         * 从内置 assets 重塑核心池（覆盖 SharedPreferences 里的活池）。
+         * 只保留沪深主板：沪 600/601/603/605、深 000/001/002/003；
+         * 剔除创业板 300/301、科创板 688/689、北交所 8/4 开头。
+         */
+        fun resetCorePoolFromAsset(context: Context): Set<String> {
+            val fromAsset = loadPoolFromAssets(context, ASSET_FILE)
+            val filtered = fromAsset.filter { isMainBoard(it) }.toSet()
+            if (filtered.isNotEmpty()) savePool(context, PREFS_KEY_CORE_POOL, filtered)
+            Log.i(TAG, "[POOL] reset core from asset: ${fromAsset.size} → ${filtered.size}")
+            return filtered.ifEmpty { fromAsset }
+        }
+
+        /** 沪深主板（可交易，无需创业/科创权限） */
+        fun isMainBoard(code: String): Boolean {
+            val c = code.filter { it.isDigit() }.take(6)
+            if (c.length != 6) return false
+            return c.startsWith("600") || c.startsWith("601") || c.startsWith("603") ||
+                c.startsWith("605") || c.startsWith("000") || c.startsWith("001") ||
+                c.startsWith("002") || c.startsWith("003")
+        }
         fun saveHeaderStockPool(context: Context, pool: Set<String>) = savePool(context, "header_stock_pool_json", pool)
         fun saveUserSearchPool(context: Context, pool: Set<String>) = savePool(context, "user_search_pool_json", pool)
         fun saveSkillPickPool(context: Context, pool: Set<String>) = savePool(context, "skill_pick_pool_json", pool)

@@ -169,6 +169,7 @@ object DataConfig {
     val eastmoneySearchToken get() = get("data_sources.eastmoney.search_token")
     val eastmoneyDatacenter get() = get("data_sources.eastmoney.datacenter")
     val eastmoneyAnotice get() = get("data_sources.eastmoney.anotice")
+    val eastmoneySearchApiWeb get() = get("data_sources.eastmoney.search_api_web")
     val eastmoneyQuote get() = get("data_sources.eastmoney.quote")
     val eastmoneyData get() = get("data_sources.eastmoney.data")
     val eastmoneyGuba get() = get("data_sources.eastmoney.guba")

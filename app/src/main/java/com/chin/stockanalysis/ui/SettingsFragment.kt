@@ -27,6 +27,7 @@ import com.chin.stockanalysis.config.GlobalMode
 import com.chin.stockanalysis.config.LanguageManager
 import com.chin.stockanalysis.databinding.FragmentSettingsBinding
 import com.chin.stockanalysis.notification.TradeNotifier
+import com.chin.stockanalysis.R
 import com.chin.stockanalysis.stock.StockService
 import com.chin.stockanalysis.stock.data.StockDataSourceFactory
 import com.chin.stockanalysis.strategy.HoldingPeriod
@@ -60,6 +61,7 @@ class SettingsFragment : Fragment() {
     private fun setupUI() {
         refreshProviderInfo()
         refreshLanguageInfo()
+        setupNightMode()
         binding.apply {
             btnChangeApiKey.setOnClickListener { showApiConfigDialog() }
             btnClearCache.setOnClickListener { clearAppCache() }
@@ -70,6 +72,27 @@ class SettingsFragment : Fragment() {
         setupWechatNotification()
         setupAppUpdate()
         setupCloudSync()
+    }
+
+    /** 夜间模式设置：跟随系统 / 浅色 / 深色 */
+    private fun setupNightMode() {
+        val mode = com.chin.stockanalysis.config.NightModeManager.getMode(requireContext())
+        val rbId = when (mode) {
+            com.chin.stockanalysis.config.NightModeManager.MODE_LIGHT -> R.id.rbNightLight
+            com.chin.stockanalysis.config.NightModeManager.MODE_DARK -> R.id.rbNightDark
+            else -> R.id.rbNightFollow
+        }
+        binding.rgNightMode.check(rbId)
+        binding.rgNightMode.setOnCheckedChangeListener { _, checkedId ->
+            val newMode = when (checkedId) {
+                R.id.rbNightLight -> com.chin.stockanalysis.config.NightModeManager.MODE_LIGHT
+                R.id.rbNightDark -> com.chin.stockanalysis.config.NightModeManager.MODE_DARK
+                else -> com.chin.stockanalysis.config.NightModeManager.MODE_FOLLOW_SYSTEM
+            }
+            com.chin.stockanalysis.config.NightModeManager.setMode(requireContext(), newMode)
+            // 重建 Activity 以应用主题
+            activity?.recreate()
+        }
     }
 
     /** 绑定做T 微信通知 & 自动执行 配置（Phase 11，可折叠） */

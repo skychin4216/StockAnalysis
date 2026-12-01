@@ -95,6 +95,8 @@ class SsaAnalysisFragment : Fragment() {
         StrategyTab(5, "📈 量价策略", "板块·大盘"),
         StrategyTab(8, "🕸 板块共振", "板块·大盘"),
         StrategyTab(9, "🌡 RVG波动率", "板块·大盘"),
+        StrategyTab(10, "📉 布林极限", "回测·策略"),
+        StrategyTab(11, "🐉 龙头战法", "回测·策略"),
         StrategyTab(6, "🌀 相空间", "预测"),
         StrategyTab(7, "📡 ARMA谱", "预测"),
     )
@@ -110,6 +112,8 @@ class SsaAnalysisFragment : Fragment() {
         7 -> ArmaFragment()
         8 -> SectorResonanceFragment()
         9 -> RvgFragment()
+        10 -> BollingerFragment()
+        11 -> LeaderFragment()
         else -> null
     }
 

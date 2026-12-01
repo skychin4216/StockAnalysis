@@ -218,6 +218,9 @@ class IntradayKlineFetcher(private val context: Context) {
             val f = cacheFile(code)
             return f.exists() && System.currentTimeMillis() - f.lastModified() < 10 * 60_000L
         }
+        // 完整收盘K线 → 盘前/周末复用，但缓存不能超过 3 个自然日（覆盖周五→周一），
+        // 否则长期不打开 App 会一直停在旧日期不刷新。
+        if (lastDate.isBefore(today.minusDays(3))) return false
         val dow = today.dayOfWeek
         return dow == java.time.DayOfWeek.SATURDAY || dow == java.time.DayOfWeek.SUNDAY ||
             now.toLocalTime().isBefore(LocalTime.of(9, 35))
@@ -420,7 +423,8 @@ class IntradayKlineFetcher(private val context: Context) {
             merged
         }
 
-    /** 日线缓存可复用：今日已收盘 / 周末 / 盘前；否则触发增量补齐 */
+    /** 日线缓存可复用：今日已收盘 / 周末 / 盘前；否则触发增量补齐。
+     *  缓存超过 3 个自然日强制刷新（防止长期未启动停在旧日期）。 */
     private fun isDailyCacheFresh(bars: List<IntradayKlineEntity>): Boolean {
         if (bars.isEmpty()) return false
         val lastDate = try {
@@ -430,6 +434,7 @@ class IntradayKlineFetcher(private val context: Context) {
         val today = now.toLocalDate()
         if (lastDate.isAfter(today)) return false
         if (lastDate == today) return now.toLocalTime().isAfter(LocalTime.of(15, 5))
+        if (lastDate.isBefore(today.minusDays(3))) return false
         val dow = today.dayOfWeek
         return dow == java.time.DayOfWeek.SATURDAY || dow == java.time.DayOfWeek.SUNDAY ||
             now.toLocalTime().isBefore(LocalTime.of(9, 30))

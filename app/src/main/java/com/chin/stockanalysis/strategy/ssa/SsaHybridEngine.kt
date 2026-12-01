@@ -13,6 +13,7 @@ import kotlin.math.sqrt
  *  - 买入①：斜率由负转正瞬间（低延迟版金叉，T仓+底仓建仓）
  *  - 买入②：窗口内 cycle 谷底确认（cy[t-2]>cy[t-1]<cy[t]）
  *  - 卖出①：cycle 峰顶确认（cy[t-2]<cy[t-1]>cy[t]）
+ *  - 卖出①b：高位钝化拐头（cycle 高于趋势线 >1% 后不再创新高且回落，含平台顶；只卖交易仓，底仓留到死叉）
  *  - 卖出②：trend 死叉（最后防线，底仓同出）
  *
  * 底仓：baseFraction 资金在斜率转正买入、死叉卖出，期间不做波段；其余资金跑上述 T 策略。
@@ -169,7 +170,11 @@ object SsaHybridEngine {
         val buyStat: AdviceStat,
         val sellStat: AdviceStat,
         val holdPosStat: AdviceStat,
-        val holdEmptyStat: AdviceStat
+        val holdEmptyStat: AdviceStat,
+        /** 近30根收盘价（卡片迷你图用；旧存档兼容为空） */
+        val closes30: List<Double> = emptyList(),
+        /** 近30点 L30 cycle(EMA2) 尾部（卡片迷你图 + 周期位置打分用；旧存档兼容为空） */
+        val cy30Tail: List<Double> = emptyList()
     )
 
     /** RecoIncremental 可持久化完整状态（存储层序列化；restore 后继续 step 与不中断连续 step 逐位一致） */
@@ -475,10 +480,18 @@ object SsaHybridEngine {
                 trough = cyPrev2 > cyPrev1 && cyPrev1 < cyCur
                 peak = cyPrev2 < cyPrev1 && cyPrev1 > cyCur
             }
+            // 高位钝化拐头：cycle 明显高于趋势线（>1% 价格）后不再创新高、今日回落。
+            // 严格峰顶需要 cy[t-2] < cy[t-1]，平台顶（相等）会被漏掉，这里作为补充卖点（仅卖交易仓，底仓留到死叉）。
+            val hiRef = if (closeCur.isNaN()) 0.0 else 0.01 * closeCur
+            val stallDown = !cyPrev2.isNaN() && !cyPrev1.isNaN() && !cyCur.isNaN() &&
+                cyPrev1 > hiRef && cyCur < cyPrev1 && cyPrev2 <= cyPrev1
             if (params.cycleOnly) {
-                // 仅跟随 cycle 拐点：峰顶卖、谷底买；不看 trend 斜率、不加快通道
+                // 仅跟随 cycle 拐点：峰顶/高位钝化拐头卖、谷底买；不看 trend 斜率、不加快通道
                 if (shT > 0L) {
-                    if (peak) { pendT = 2; whyT = "周期峰顶" }
+                    when {
+                        peak -> { pendT = 2; whyT = "周期峰顶" }
+                        stallDown -> { pendT = 2; whyT = "高位钝化拐头" }
+                    }
                 } else if (trough) {
                     pendT = 1; bwhy = "周期谷底"
                 }
@@ -493,6 +506,7 @@ object SsaHybridEngine {
                 when {
                     dead -> { pendT = 2; whyT = "趋势死叉"; pendB = 2 }
                     peak -> { pendT = 2; whyT = "周期峰顶" }
+                    stallDown -> { pendT = 2; whyT = "高位钝化拐头" }
                 }
             } else {
                 when {
@@ -613,6 +627,15 @@ object SsaHybridEngine {
                 inc.hiCnt = s.hiCnt; inc.hiSum3 = s.hiSum3; inc.hiSum5 = s.hiSum5
                 inc.loCnt = s.loCnt; inc.loSum5 = s.loSum5
                 inc.cy30Hist.addAll(s.cy30Hist)
+                // 旧存档缺/短 cy30Hist（票性字段加入前构建）：O(n) 重放补齐，一次性迁移
+                if (inc.cy30Hist.size < 30 && s.bars.size >= 40) {
+                    inc.cy30Hist.clear()
+                    val (tr30r, cy30r) = rolling(s.bars, 30)
+                    val tr30er = ema(tr30r, 2); val cy30er = ema(cy30r, 2)
+                    for (t in s.bars.indices) {
+                        if (!tr30er[t].isNaN() && !cy30er[t].isNaN()) inc.cy30Hist.add(cy30er[t])
+                    }
+                }
                 inc.closeSum = s.closeSum
                 return inc
             }
@@ -700,7 +723,9 @@ object SsaHybridEngine {
                 buyStat = hit(BUY, true),
                 sellStat = hit(SELL, false),
                 holdPosStat = hit(HOLD_POS, true),
-                holdEmptyStat = hit(HOLD_EMPTY, false)
+                holdEmptyStat = hit(HOLD_EMPTY, false),
+                closes30 = (0 until n).map { bars[it].close }.takeLast(30),
+                cy30Tail = cy30Hist.takeLast(30)
             )
         }
 

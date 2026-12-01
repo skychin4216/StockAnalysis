@@ -102,16 +102,40 @@ class SsaRecoPipeline(context: Context) {
     }
 
     /**
+     * 补齐池内未建档的票（幂等：已有状态的跳过）。用于「每日更新」「寻优」前自动补建，
+     * 避免只处理已建档的一小部分（如 64/361）。
+     * @return 本次新建档票数
+     */
+    suspend fun ensureSeeded(
+        codes: Collection<String>,
+        isCancelled: () -> Boolean = { false },
+        onProgress: (done: Int, total: Int, code: String) -> Unit = { _, _, _ -> }
+    ): Int = withContext(Dispatchers.IO) {
+        val idx = store.loadIndex().keys
+        val missing = codes.filter { it !in idx }.distinct().sorted()
+        if (missing.isEmpty()) return@withContext 0
+        store.seedMissing(
+            missing,
+            barsProvider = { code -> runBlocking { loadDailyBars(code, incremental = false) } },
+            isCancelled = isCancelled,
+            onProgress = onProgress
+        )
+    }
+
+    /**
      * 每日更新：[PARALLEL] 路并行按票补拉缺口日线 → [SsaRecoStore.dailyUpdate] 增量步进
-     * （重复日期自动去重；label 迁移自动全史重 seed）。
+     * （重复日期自动去重；label 迁移自动全史重 seed）。传入 [only] 时先补建池内未建档的票。
      * @return 更新后的全部推荐卡片（含未变动票的缓存卡片）
      */
     suspend fun refreshAll(
+        only: Set<String>? = null,
         isCancelled: () -> Boolean = { false },
+        onSeed: (done: Int, total: Int, code: String) -> Unit = { _, _, _ -> },
         onFetch: (done: Int, total: Int) -> Unit = { _, _ -> },
         onUpdate: (done: Int, total: Int, code: String) -> Unit = { _, _, _ -> }
     ): List<SsaRecoStore.RecoCard> = withContext(Dispatchers.IO) {
-        val codes = store.loadIndex().keys.toList()
+        if (only != null) ensureSeeded(only, isCancelled, onSeed)
+        val codes = store.loadIndex().keys.filter { only == null || it in only }.toList()
         val barsByCode = HashMap<String, List<Bar>>(codes.size)
         val sem = Semaphore(PARALLEL)
         val done = AtomicInteger(0)
@@ -130,8 +154,53 @@ class SsaRecoPipeline(context: Context) {
                 }.joinAll()
             }
         }
-        if (isCancelled()) store.loadLatestCards()
-        else store.dailyUpdate(barsByCode, onProgress = onUpdate)
+        val cards = if (isCancelled()) store.loadLatestCards()
+            else store.dailyUpdate(barsByCode, onProgress = onUpdate)
+        runCatching { archiveDailyTop10(cards) }
+        cards
+    }
+
+    /**
+     * 推荐打分（UI 排序与日历归档共用此口径，避免不一致）：
+     *  历史买入质量(avgRet5×2 + win3×0.15) + 建议类型(买+6/持+2)
+     *  + cy 低位回升加分(谷底+10/半低位+4/高位回落-6) + 近30日买入实测 r3 均值×0.8
+     */
+    fun recoScore(c: SsaRecoStore.RecoCard): Double {
+        val s = c.snap
+        var sc = s.buyStat.avgRet5Pct * 2.0 + s.buyStat.win3Pct * 0.15
+        sc += if (s.advice == SsaHybridEngine.BUY) 6.0 else 2.0
+        val cy = s.cy30Tail
+        if (cy.size >= 6) {
+            val sp = cy.max() - cy.min()
+            if (sp > 1e-12) {
+                val pos = (cy.last() - cy.min()) / sp
+                val slope = cy.last() - cy[cy.size - 4]
+                when {
+                    pos < 0.35 && slope > 0 -> sc += 10.0
+                    pos < 0.50 && slope > 0 -> sc += 4.0
+                    pos > 0.80 && slope < 0 -> sc -= 6.0
+                }
+            }
+        }
+        val hits = s.recentAdvices.filter { it.advice == SsaHybridEngine.BUY && it.r3 != null }
+        if (hits.isNotEmpty()) sc += hits.map { it.r3!! }.average() * 0.8
+        return sc
+    }
+
+    /** 归档当日 Top10 推荐快照（日历表用），并回填历史次日收益 */
+    private fun archiveDailyTop10(cards: List<SsaRecoStore.RecoCard>) {
+        if (cards.isEmpty()) return
+        val date = cards.maxOfOrNull { it.snap.date } ?: return
+        val scored = cards.filter {
+            it.snap.advice == SsaHybridEngine.BUY || it.snap.advice == SsaHybridEngine.HOLD_POS
+        }.map { it to recoScore(it) }.sortedByDescending { it.second }
+        val picks = scored.take(10).map { (c, sc) ->
+            SsaRecoStore.PickRecord(code = c.code, close = c.snap.close, advice = c.snap.advice, score = sc)
+        }
+        if (picks.isNotEmpty()) store.saveDailySnapshot(date, picks)
+        // 回填历史收益：带 K 线日期，只有日期晚于推荐日才结算
+        val latest = cards.associate { it.code to (it.snap.date to it.snap.close) }
+        store.backfillReturns(latest)
     }
 
     /** 小工具：跨平台协程作用域（避免在 API 26 以下用 coroutineScope 嵌套问题） */
