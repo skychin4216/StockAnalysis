@@ -7,8 +7,17 @@
       不同MAOBV周期/确认窗口下的信号密度，找出低波动票需要的参数。
 """
 from __future__ import print_function
+# --- 目录重构引导块（自动注入，勿删）---
+import os as _os, sys as _sys
+_HERE = _os.path.dirname(_os.path.abspath(__file__))
+_TOOLS = _os.path.dirname(_HERE)
+_ROOT = _os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in _sys.path:
+        _sys.path.insert(0, _p)
+# --- 引导块结束 ---
+
 import json,urllib.request,sys,statistics
-sys.path.insert(0,'smalltools')
 from _swing_indicators import sma
 
 

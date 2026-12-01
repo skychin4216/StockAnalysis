@@ -2,9 +2,18 @@
 """重放埋伏共振算法，回溯最近交易日信号，算 D+1~D+5 最高价相对信号日收盘的收益。
 口径与 APK ResonanceAmbushKit 一致：≥3买信号 + 无卖出 + 趋势向上。
 """
+# --- 目录重构引导块（自动注入，勿删）---
+import os as _os, sys as _sys
+_HERE = _os.path.dirname(_os.path.abspath(__file__))
+_TOOLS = _os.path.dirname(_HERE)
+_ROOT = _os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in _sys.path:
+        _sys.path.insert(0, _p)
+# --- 引导块结束 ---
+
 import sys, json, statistics, os, io
 from collections import defaultdict
-sys.path.insert(0, 'e:/Android/StockAnalysis/smalltools')
 from _kline_store import load_store
 from _wave_sector_atr_fit import build
 

@@ -1,6 +1,15 @@
 # -*- coding: utf-8 -*-
+# --- 目录重构引导块（自动注入，勿删）---
+import os as _os, sys as _sys
+_HERE = _os.path.dirname(_os.path.abspath(__file__))
+_TOOLS = _os.path.dirname(_HERE)
+_ROOT = _os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in _sys.path:
+        _sys.path.insert(0, _p)
+# --- 引导块结束 ---
+
 import sys, statistics
-sys.path.insert(0, 'e:/Android/StockAnalysis/smalltools')
 from _kline_store import load_store
 from _wave_sector_atr_fit import build, exit_atr
 from _sector_extra_map import EXTRA_SECTORS
