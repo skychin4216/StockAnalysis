@@ -99,8 +99,8 @@ class LowValuationStrategy(
         Log.i("LV_Strategy", "pool=${pool.size} → 硬性过滤后=${candidates.size}")
 
         val signals = candidates.map { stock -> calculateSignal(stock, roeMin) }
-            .filter { it.strength >= strengthThreshold }
-            .sortedByDescending { it.strength }
+            .filter { it.signalStrength >= strengthThreshold }
+            .sortedByDescending { it.signalStrength }
             .take(config.maxResults)
 
         Log.i("LV_Strategy", "评分后 strength>=$strengthThreshold: ${signals.size}")
@@ -170,7 +170,7 @@ class LowValuationStrategy(
 
         return StrategySignal(
             stockCode = stock.code, stockName = stock.name, strategyId = id, category = category,
-            strength = strength,
+            signalStrength = strength,
             action = when { strength >= 70 -> SignalAction.BUY; strength >= 50 -> SignalAction.WATCH; else -> SignalAction.HOLD },
             reason = reason,
             currentPrice = stock.price, changePercent = stock.changePercent

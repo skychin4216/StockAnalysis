@@ -350,7 +350,7 @@ class TailLowPickStrategy(
             stockName = stock.name,
             strategyId = id,
             category = category,
-            strength = score.total,
+            signalStrength = score.total,
             action = when {
                 score.total >= 90 -> SignalAction.BUY
                 score.total >= 80 -> SignalAction.WATCH

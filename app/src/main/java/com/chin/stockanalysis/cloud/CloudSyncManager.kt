@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.chin.stockanalysis.config.DataConfig
 import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.strategy.trade.RealPositionEntity
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
@@ -69,7 +70,9 @@ class CloudSyncManager(private val context: Context) {
         val paramsKey: String,
         val dbKey: String,
         val candidatesKey: String,
-        val focusKey: String
+        val focusKey: String,
+        val quantKey: String,
+        val sectorFlowKey: String
     )
 
     /** 读取 cloud_sync 配置 */
@@ -83,7 +86,9 @@ class CloudSyncManager(private val context: Context) {
         paramsKey = DataConfig.get("cloud_sync.params_key", "stockanalysis/params/backtest_params.json"),
         dbKey = DataConfig.get("cloud_sync.db_key", "stockanalysis/db/market_data.db"),
         candidatesKey = DataConfig.get("cloud_sync.candidates_key", "stockanalysis/quant/candidates.json"),
-        focusKey = DataConfig.get("cloud_sync.focus_key", "stockanalysis/focus/user_focus_sectors.json")
+        focusKey = DataConfig.get("cloud_sync.focus_key", "stockanalysis/focus/user_focus_sectors.json"),
+        quantKey = DataConfig.get("cloud_sync.quant_key", "stockanalysis/quant/quant_holdings.json"),
+        sectorFlowKey = DataConfig.get("cloud_sync.sector_flow_key", "stockanalysis/quant/sector_flow_daily.json")
     )
 
     fun isConfigured(cfg: CloudConfig): Boolean =
@@ -499,6 +504,8 @@ class CloudSyncManager(private val context: Context) {
                     context.getSharedPreferences("cloud_sync", Context.MODE_PRIVATE)
                         .edit().putLong("last_candidates_fetched_at", System.currentTimeMillis()).apply()
                     onStatus("PC 候选下载成功 ✓")
+                    // 2026-09-27 顺带拉取 PC 固化的板块资金流时序（与候选同源，piggyback，失败不阻断）
+                    try { downloadSectorFlowFile(cfg, onStatus) } catch (e: Exception) { onStatus("板块资金流同步跳过: ${e.message}") }
                     Result.success(jsonText)
                 }
             } catch (e: Exception) {
@@ -506,6 +513,124 @@ class CloudSyncManager(private val context: Context) {
                 Result.failure(e)
             }
         }
+
+    /** 2026-09-27：顺带拉取 PC 固化的板块资金流时序（stockanalysis/quant/sector_flow_daily.json），落盘供 SectorAmbushFragment 展示。失败不阻断主流程。 */
+    private fun downloadSectorFlowFile(cfg: CloudConfig, onStatus: (String) -> Unit) {
+        if (cfg.sectorFlowKey.isBlank()) return
+        val url = "https://${cfg.bucket}.cos.${cfg.region}.myqcloud.com/${cfg.sectorFlowKey}"
+        val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
+        val now = System.currentTimeMillis() / 1000
+        val auth = CosSigner.sign(
+            secretId = cfg.secretId, secretKey = cfg.secretKey, method = "get",
+            uriPathname = "/${cfg.sectorFlowKey}", httpParameters = emptyMap(),
+            httpHeaders = mapOf("host" to host), startTime = now, endTime = now + 600
+        )
+        val request = Request.Builder().url(url).get()
+            .header("Authorization", auth).header("Host", host).build()
+        client.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) { onStatus("板块资金流拉取失败: HTTP ${resp.code}"); return }
+            val txt = resp.body?.string() ?: ""
+            if (txt.isBlank()) { onStatus("板块资金流文件为空"); return }
+            java.io.File(context.filesDir, "sector_flow_daily.json").writeText(txt)
+            onStatus("板块资金流已同步 ✓")
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 5. PC 自动量化持仓：下载 quant_holdings.json 并入 real_positions(quant_auto)
+    // ═══════════════════════════════════════════════════════════
+
+    /** 从 COS 下载自动量化持仓（quant_key），并入 real_positions（账户 quant_auto，独立于 实仓镜像 main/ID1/ID2）。 */
+    suspend fun downloadQuantHoldings(cfg: CloudConfig, onStatus: (String) -> Unit = {}): Result<String> =
+        withContext(Dispatchers.IO) {
+            if (cfg.bucket.isBlank() || cfg.quantKey.isBlank()) {
+                return@withContext Result.failure(IllegalStateException("量化持仓同步未配置（bucket/quant_key 缺失）"))
+            }
+            onStatus("正在下载自动量化持仓…")
+            try {
+                val url = "https://${cfg.bucket}.cos.${cfg.region}.myqcloud.com/${cfg.quantKey}"
+                val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
+                val now = System.currentTimeMillis() / 1000
+                val end = now + 600
+                val auth = CosSigner.sign(
+                    secretId = cfg.secretId, secretKey = cfg.secretKey, method = "get",
+                    uriPathname = "/${cfg.quantKey}", httpParameters = emptyMap(),
+                    httpHeaders = mapOf("host" to host), startTime = now, endTime = end
+                )
+                val request = Request.Builder().url(url).get()
+                    .header("Authorization", auth).header("Host", host).build()
+                client.newCall(request).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        onStatus("量化持仓下载失败: HTTP ${resp.code}")
+                        return@withContext Result.failure(RuntimeException("下载量化持仓失败 HTTP ${resp.code}"))
+                    }
+                    val jsonText = resp.body?.string() ?: ""
+                    if (jsonText.isBlank()) {
+                        onStatus("量化持仓文件为空")
+                        return@withContext Result.failure(RuntimeException("量化持仓文件为空"))
+                    }
+                    val msg = importQuantHoldings(jsonText)
+                    onStatus("量化持仓同步完成 ✓")
+                    Result.success(msg)
+                }
+            } catch (e: Exception) {
+                onStatus("量化持仓下载失败: ${e.message}")
+                Result.failure(e)
+            }
+        }
+
+    /** 把 PC 自动量化持仓 JSON 并入本地 real_positions（账户 quant_auto，自动买卖测试仓库）。
+     *  与 实仓镜像（main/ID1/ID2 人工账户）严格分离；按 (accountId, stockCode) upsert；
+     *  auto_trader 当前只买不卖，故仅新增/更新、不删除。 */
+    private suspend fun importQuantHoldings(jsonText: String): String {
+        val root = try { JSONObject(jsonText) } catch (e: Exception) { return "量化持仓 JSON 解析失败" }
+        val arr = root.optJSONArray("positions") ?: return "无 positions"
+        var upserted = 0
+        val accountId = "quant_auto"   // 自动买卖测试仓独立账户，绝不并入 实仓镜像 main/ID1/ID2
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val code = o.optString("stockCode")
+            val name = o.optString("stockName", code)
+            val qty = o.optInt("quantity", 0)
+            val price = o.optDouble("avgBuyPrice", 0.0)
+            val buyDate = o.optString("buyDate", todayDate())
+            val period = mapQuantPeriod(o.optString("periodType", ""))
+            if (code.isBlank() || qty <= 0) continue
+            val dao = db.realPositionDao()
+            val existing = dao.getByAccountAndCode(accountId, code)
+            if (existing != null) {
+                dao.updatePosition(existing.id, qty, price, name, "", "", System.currentTimeMillis())
+            } else {
+                dao.insert(
+                    RealPositionEntity(
+                        stockCode = code,
+                        stockName = name,
+                        quantity = qty,
+                        avgBuyPrice = price,
+                        buyDate = buyDate,
+                        periodType = period,
+                        accountId = accountId,
+                        isActive = true,
+                        sector = "",
+                        notes = "自动量化买入",
+                        createdAt = System.currentTimeMillis(),
+                        updatedAt = System.currentTimeMillis()
+                    )
+                )
+            }
+            upserted++
+        }
+        return "量化持仓并入 $upserted 只（账户 $accountId）"
+    }
+
+    /** PC 周期口径 → APK periodType。 */
+    private fun mapQuantPeriod(p: String): String = when (p) {
+        "短线" -> "ShortTermQuant"
+        "中线" -> "MidTermQuant"
+        "长线" -> "LongTermQuant"
+        "超短" -> "UltraShortQuant"
+        else -> "ShortTermQuant"
+    }
 
     /**
      * 把下载的市场库（表 kline: secid/date/open/high/low/close/volume/change_pct/turnover/name）

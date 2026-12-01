@@ -33,6 +33,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.time.format.DateTimeFormatter
+import com.chin.stockanalysis.ui.TradingDayPickerView
 import java.util.Date
 import java.util.Locale
 
@@ -702,7 +704,7 @@ class EtfDipFragment : Fragment() {
                 layoutParams = LinearLayout.LayoutParams(0, dp(22), weight).apply { marginEnd = dp(1) }
                 setOnClickListener { onClick() }
             }
-        row.addView(mk("📈选股", "#E65100", 4f) { refresh() })              // 重跑本地 etf_dip 引擎（含行情自同步）
+        row.addView(mk("📈建仓", "#E65100", 4f) { refresh() })              // 重跑本地 etf_dip 引擎（含行情自同步）
         row.addView(mk("🔀Pipeline", "#6A1B9A", 5f) { openEtfPipeline() })  // etf_dip XML 流程图/拓扑编辑器
         row.addView(mk("💰买卖评估 ▾", "#BF360C", 5f) { showTradeEvalMenu() })
         row.addView(mk("📦持仓", "#1565C0", 4f) { showEtfHoldings() })
@@ -795,13 +797,34 @@ class EtfDipFragment : Fragment() {
     private fun etfDao() = StockDatabase.getInstance(requireContext()).realPositionDao()
 
     /** 展示 ETF 持仓列表：点击持仓行 → 编辑/清仓；底部「添加持仓」录入 */
+    /**
+     * 展示 ETF 持仓列表：统一走基类 [QuantFragmentBase.buildHoldingTable]（与三周期/实仓 100% 同 UI）。
+     * 价格/逐日列取自 etf_cache.json（与引擎同一数据源）。
+     */
     private fun showEtfHoldings() {
         val ctx = requireContext()
         lifecycleScope.launch {
-            val (list, prices) = withContext(Dispatchers.IO) {
+            val (list, dates, priceMap) = withContext(Dispatchers.IO) {
                 val positions = runCatching { etfDao().getByPeriod(PERIOD_TYPE_ETF) }.getOrDefault(emptyList())
                 val cache = runCatching { EtfCacheSync(ctx).loadLocalCache() }.getOrNull()
-                positions to positions.associate { p -> p.stockCode to lastCloseFrom(cache, p.stockCode) }
+                val allDates = sortedSetOf<String>()
+                val pm = mutableMapOf<String, MutableMap<String, Double>>()
+                for (p in positions) {
+                    val snaps = cache?.optJSONObject(p.stockCode)?.optJSONArray("snaps")
+                        ?: cache?.optJSONObject(normalizeEtfCode(p.stockCode))?.optJSONArray("snaps")
+                    if (snaps != null) {
+                        for (i in 0 until snaps.length()) {
+                            val s = snaps.optJSONObject(i)
+                            val d = s.optString("date")
+                            val c = s.optDouble("close", 0.0)
+                            if (d.isNotBlank() && c > 0) {
+                                allDates.add(d)
+                                pm.getOrPut(p.stockCode) { mutableMapOf() }[d] = c
+                            }
+                        }
+                    }
+                }
+                Triple(positions, allDates.sorted().takeLast(10), pm)
             }
             if (!isAdded) return@launch
             val box = LinearLayout(ctx).apply {
@@ -816,43 +839,40 @@ class EtfDipFragment : Fragment() {
                     setPadding(0, dp(6), 0, dp(6))
                 })
             } else {
-                for (pos in list) {
-                    val cur = prices[pos.stockCode]
-                        ?: (if (pos.currentPrice > 0) pos.currentPrice else pos.avgBuyPrice)
-                    val pnl = if (pos.avgBuyPrice > 0 && cur > 0)
-                        (cur - pos.avgBuyPrice) / pos.avgBuyPrice * 100 else 0.0
-                    val row = LinearLayout(ctx).apply {
-                        orientation = LinearLayout.VERTICAL
-                        setPadding(dp(8), dp(6), dp(8), dp(6))
-                        background = android.graphics.drawable.GradientDrawable().apply {
-                            setColor(0x141A24.toInt()); cornerRadius = dp(6).toFloat()
-                        }
-                        isClickable = true
-                        setOnClickListener { editOrSellDialog(pos) }
-                    }
-                    row.addView(TextView(ctx).apply {
-                        text = "${pos.stockName}  ${pos.stockCode}"
-                        textSize = 14f
-                        setTextColor(Color.parseColor("#FFE0B2"))
-                        setTypeface(typeface, Typeface.BOLD)
-                    })
-                    row.addView(TextView(ctx).apply {
-                        text = "数量 ${pos.quantity} × 成本 ${"%.3f".format(pos.avgBuyPrice)}  |  现价 " +
-                            "%.3f".format(cur) + "  |  浮动 " + (if (pnl >= 0) "+" else "") +
-                            "%.2f".format(pnl) + "%"
-                        textSize = 12f
-                        setTextColor(if (pnl >= 0) Color.parseColor("#FF8A80") else Color.parseColor("#64B5F6"))
-                        setPadding(0, dp(2), 0, 0)
-                    })
-                    box.addView(row, LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = dp(6) })
+                val rows = list.map { p ->
+                    QuantFragmentBase.Companion.HoldingRow(p.stockCode, p.stockName, p.buyDate, p.avgBuyPrice, p.quantity, ref = p)
                 }
+                box.addView(
+                    QuantFragmentBase.buildHoldingTable(
+                        ctx = ctx,
+                        orders = rows,
+                        dates = dates,
+                        priceMap = priceMap,
+                        sellAction = { row ->
+                            val pos = row.ref as? RealPositionEntity
+                            if (pos != null) editOrSellDialog(pos)
+                        },
+                        clearAction = { },
+                        refreshAction = { if (isAdded) showEtfHoldings() },
+                        // 2026-09-26：三个小圆钮（＋加仓 / －编辑·卖出 / ×清仓该只）
+                        // 注：EtfDipFragment 不是 QuantFragmentBase 子类，故走本页自己的实现
+                        buyAction = { row -> (row.ref as? RealPositionEntity)?.let { editOrSellDialog(it) } },
+                        clearOneAction = { row -> (row.ref as? RealPositionEntity)?.let { confirmClearOneEtf(it) } },
+                        titleColor = "#1565C0",
+                        sectionTitle = "ETF 持仓",
+                        showClear = false,
+                        onNameClick = { row ->
+                            com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromFragment(
+                                this@EtfDipFragment, row.stockCode, row.stockName, price = row.buyPrice
+                            )
+                        }
+                    )
+                )
             }
             val scroll = ScrollView(ctx).apply { isFillViewport = true }
             scroll.addView(box)
             AlertDialog.Builder(ctx)
-                .setTitle("📦 ETF 持仓（点持仓可编辑/清仓）")
+                .setTitle("📦 ETF 持仓（操作列：＋ 加仓 / － 编辑·卖出 / × 清仓）")
                 .setView(scroll)
                 .setNeutralButton("➕ 添加持仓") { _, _ -> addEtfPositionDialog(null) }
                 .setPositiveButton("关闭", null)
@@ -861,6 +881,28 @@ class EtfDipFragment : Fragment() {
     }
 
     /** 持仓行操作：编辑数量/成本 或 卖出清仓（保留历史，标记 inactive） */
+    /** 2026-09-26：持仓表「×」清仓该只（ETF 页专用，EtfDipFragment 非 QuantFragmentBase 子类）。 */
+    private fun confirmClearOneEtf(pos: RealPositionEntity) {
+        AlertDialog.Builder(requireContext())
+            .setTitle("× 清仓")
+            .setMessage(
+                "确认清仓 ${pos.stockName}(${pos.stockCode.takeLast(6)})？\n" +
+                    "持仓 ${pos.quantity} 股 @ ¥${"%.3f".format(pos.avgBuyPrice)}"
+            )
+            .setPositiveButton("清仓") { _, _ ->
+                lifecycleScope.launch(Dispatchers.IO) {
+                    try {
+                        StockDatabase.getInstance(requireContext().applicationContext)
+                            .realPositionDao().markInactive(pos.id)
+                    } catch (_: Exception) {
+                    }
+                    kotlinx.coroutines.withContext(Dispatchers.Main) { if (isAdded) showEtfHoldings() }
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
     private fun editOrSellDialog(pos: RealPositionEntity) {
         val ctx = requireContext()
         AlertDialog.Builder(ctx)
@@ -903,7 +945,9 @@ class EtfDipFragment : Fragment() {
         val costEt = field(costText)
         costEt.inputType = android.text.InputType.TYPE_CLASS_NUMBER or
             android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        // 2026-09-27 用户需求：默认显示「最近的交易日」而非当天
+        val today = TradingDayPickerView.recentTradingDay()
+            .format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
         val dateEt = field(existing?.buyDate ?: today)
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL

@@ -9,9 +9,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.app.AlertDialog
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -71,8 +73,16 @@ class TrendChartTabFragment : Fragment() {
     private lateinit var statusTv: TextView
     private lateinit var scanToggle: TextView
     private lateinit var trendToggle: TextView
-    private lateinit var inputEt: EditText
     private lateinit var pager: ViewPager2
+    private var scanToolRow: LinearLayout? = null   // 仅「扫描股票池」子页显示的扫描/截图/搜索工具行
+
+    // 2026-09-24 重构：顶部子页切换 = 扫描股票池 / 趋势图 / ETF池 / 轮动（纯文本标签，无 emoji）。
+    // 热力图已迁至「热门行情」页（与龙头图谱并列），本页不再保留。
+    // rotation 仍是 Fragment，用 featureHost + featureShown 挂载显隐切换（WebView 重建代价高）。
+    private var rotationToggle: TextView? = null
+    private var etfToggle: TextView? = null
+    private var featureHost: FrameLayout? = null
+    private var featureShown: String? = null      // null / "rotation"
 
     private var webView: WebView? = null
     private var webReady = false
@@ -110,99 +120,41 @@ class TrendChartTabFragment : Fragment() {
             setBackgroundColor(Color.WHITE)
         }
 
-        // ── 顶部子页切换：扫描股票池 | 趋势图（紧凑） ──
+        // ── 顶部子页切换：扫描股票池 | 趋势图 | ETF池 | 轮动 ──
         val toggleRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(8, 2, 8, 0)
+            setPadding(8, 4, 8, 4)
+            setBackgroundColor(Color.WHITE)
         }
-        scanToggle = createToggle("📡 扫描股票池", selected = true) { pager.setCurrentItem(0, true) }
-        trendToggle = createToggle("📈 趋势图", selected = false) { pager.setCurrentItem(1, true) }
+        scanToggle = createToggle("扫描股票池", selected = true) { showPage(0) }
+        trendToggle = createToggle("趋势图", selected = false) { showPage(1) }
+        etfToggle = createToggle("ETF池", selected = false) { openEtfPool() }
+        rotationToggle = createToggle("轮动", selected = false) { showFeature("rotation") { SectorRotationChartFragment() } }
         toggleRow.addView(scanToggle)
         toggleRow.addView(trendToggle)
+        toggleRow.addView(etfToggle)
+        toggleRow.addView(rotationToggle)
         root.addView(toggleRow)
 
-        // ── 工具行：▶扫描 | 📷截图 | [名称/代码 搜索框 + 🔍]（整行统一高度 dp(34)，搜索框圆角并垂直居中） ──
+        // ── 工具行：扫描 | 截图 | 搜索（仅「扫描股票池」子页显示；🔍 改为点击弹出输入框） ──
         val toolRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(8, 2, 8, 2)
+            setPadding(8, 4, 8, 4)
+            setBackgroundColor(Color.WHITE)
         }
-        val toolH = dp(34)
-        val scanBtn = Button(ctx).apply {
-            text = "▶ 扫描"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#E65100"))
-            setPadding(dp(10), 0, dp(10), 0)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, toolH
-            ).apply { marginEnd = dp(5) }
-            setOnClickListener { scanPoolsAndUpdateTrends() }
-        }
-        toolRow.addView(scanBtn)
-
-        val ocrBtn = Button(ctx).apply {
-            text = "📷 截图"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#6200EA"))
-            setPadding(dp(8), 0, dp(8), 0)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, toolH
-            ).apply { marginEnd = dp(5) }
-            setOnClickListener { ocrPicker.launch("image/*") }
-        }
-        toolRow.addView(ocrBtn)
-
-        // 搜索框：与扫描/截图按钮同一高度；提示词「名称 / 代码」垂直居中，不再被挤扁/截断
-        val inputBg = GradientDrawable().apply {
-            cornerRadius = dp(6).toFloat()
-            setColor(Color.parseColor("#F5F5F5"))
-            setStroke(dp(1), Color.parseColor("#DDDDDD"))
-        }
-        inputEt = EditText(ctx).apply {
-            hint = "名称 / 代码"
-            textSize = 13f
-            isSingleLine = true
-            gravity = Gravity.CENTER_VERTICAL
-            setTextColor(Color.parseColor("#333333"))
-            setHintTextColor(Color.parseColor("#999999"))
-            background = inputBg
-            setPadding(dp(10), 0, dp(6), 0)
-            setMinHeight(toolH)
-            layoutParams = LinearLayout.LayoutParams(0, toolH, 1f)
-        }
-        toolRow.addView(inputEt)
-
-        val searchBtn = Button(ctx).apply {
-            text = "🔍"
-            textSize = 13f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#E65100"))
-            layoutParams = LinearLayout.LayoutParams(toolH, toolH)
-            setOnClickListener { onSearchAction() }
-        }
-        toolRow.addView(searchBtn)
-
-        val etfBtn = Button(ctx).apply {
-            text = "🧲 ETF池"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#1976D2"))
-            setPadding(dp(8), 0, dp(8), 0)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, toolH
-            )
-            setOnClickListener {
-                try {
-                    EtfHoldingsDialog(requireContext()).show()
-                } catch (_: Exception) {
-                    Toast.makeText(ctx, "ETF 重仓打开失败", Toast.LENGTH_SHORT).show()
-                }
+        // 2026-09-26 用户需求：「扫描 / 截图 / 搜索」三个文字按钮 → 三个小圆形控件
+        // （📡 扫描股票池 · 📷 截图识别 · 🔍 搜索个股；直径与持仓表操作列的圆钮同款）
+        fun toolCircle(glyph: String, color: String, tip: String, onClick: () -> Unit): View =
+            CircleIconButton.create(ctx, glyph, color, 16, 9f, 30, onClick).apply {
+                contentDescription = tip
+                (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(4)
             }
-        }
-        toolRow.addView(etfBtn)
+        toolRow.addView(toolCircle("📡", "#E65100", "扫描股票池") { scanPoolsAndUpdateTrends() })
+        toolRow.addView(toolCircle("📷", "#6200EA", "截图识别 K 线形态") { ocrPicker.launch("image/*") })
+        toolRow.addView(toolCircle("🔍", "#1976D2", "搜索股票（名称/代码）") { openSearchDialog() })
+        scanToolRow = toolRow
         root.addView(toolRow)
 
         // ── 状态栏（单行小字，兼作操作引导） ──
@@ -231,7 +183,43 @@ class TrendChartTabFragment : Fragment() {
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
 
+        // 功能页容器（轮动 / 热力图）：与 pager 同占内容区，互斥显隐
+        featureHost = FrameLayout(ctx).apply {
+            id = View.generateViewId()
+            visibility = View.GONE
+        }
+        root.addView(featureHost, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+
         return root
+    }
+
+    /** 切到 ViewPager2 的某个子页（并隐藏功能页容器）。 */
+    private fun showPage(pos: Int) {
+        featureHost?.visibility = View.GONE
+        pager.visibility = View.VISIBLE
+        pager.setCurrentItem(pos, true)
+        syncToggle(pos == 0, pos == 1)
+    }
+
+    /**
+     * 切到某个功能页（`rotation` 轮动 / `heatmap` 热力图）。
+     *
+     * 只在目标变化时才 replace —— 两个页面都含 WebView，重建代价高，
+     * 来回点击时保持已挂载的实例。
+     */
+    private fun showFeature(which: String, factory: () -> Fragment) {
+        pager.visibility = View.GONE
+        val host = featureHost ?: return
+        host.visibility = View.VISIBLE
+        if (featureShown != which) {
+            featureShown = which
+            childFragmentManager.beginTransaction()
+                .replace(host.id, factory())
+                .commitAllowingStateLoss()
+        }
+        syncToggle(false, false, which)
     }
 
     // ═══════════════════════════ 子页构建 ═══════════════════════════
@@ -437,11 +425,23 @@ class TrendChartTabFragment : Fragment() {
         }
     }
 
-    private fun syncToggle(scanSel: Boolean, trendSel: Boolean) {
+    /**
+     * 同步 4 个切换按钮的选中态。
+     *
+     * @param feature 当前展示的功能页：null / "rotation" / "heatmap"。
+     *   功能页不是 ViewPager2 的页，故单独按 key 高亮（不再靠"两个 pager 都没选中"推断，
+     *   否则加了第二个功能页后会同时点亮两个）。
+     */
+    private fun syncToggle(scanSel: Boolean, trendSel: Boolean, feature: String? = null) {
         val scanBg = scanToggle.background as GradientDrawable
         val trendBg = trendToggle.background as GradientDrawable
         updateToggleStyle(scanToggle, scanBg, scanSel)
         updateToggleStyle(trendToggle, trendBg, trendSel)
+        rotationToggle?.let {
+            updateToggleStyle(it, it.background as GradientDrawable, feature == "rotation")
+        }
+        // 工具行（扫描/截图/搜索）仅「扫描股票池」子页可见
+        scanToolRow?.visibility = if (scanSel) View.VISIBLE else View.GONE
     }
 
     private fun status(s: String) {
@@ -1451,9 +1451,9 @@ class TrendChartTabFragment : Fragment() {
         return chart
     }
 
-    /** 输入框定位：支持 代码(002384/sz002384) 或 股票名称 模糊匹配 */
-    private fun onSearchAction() {
-        val q = inputEt.text.toString().trim()
+    /** 名称/代码定位：支持 代码(002384/sz002384) 或 股票名称 模糊匹配 */
+    private fun onSearchAction(query: String) {
+        val q = query.trim()
         if (q.isEmpty()) { toast("请输入股票名称或代码"); return }
         lifecycleScope.launch(Dispatchers.IO) {
             val ctx = requireContext()
@@ -1497,6 +1497,32 @@ class TrendChartTabFragment : Fragment() {
                 }
             }
         }
+    }
+
+    /** ETF 池：点击顶部「ETF池」切换 → 弹出 ETF 重仓对话框 */
+    private fun openEtfPool() {
+        try {
+            EtfHoldingsDialog(requireContext()).show()
+        } catch (_: Exception) {
+            toast("ETF 池打开失败")
+        }
+    }
+
+    /** 🔍 搜索：点击后弹出输入框，输入股票名称或代码后定位 */
+    private fun openSearchDialog() {
+        val ctx = requireContext()
+        val input = EditText(ctx).apply {
+            hint = "股票名称 / 代码"
+            textSize = 14f
+            isSingleLine = true
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        AlertDialog.Builder(ctx).apply {
+            setTitle("搜索股票")
+            setView(input)
+            setPositiveButton("定位") { _, _ -> onSearchAction(input.text.toString()) }
+            setNegativeButton("取消", null)
+        }.create().show()
     }
 
     /**

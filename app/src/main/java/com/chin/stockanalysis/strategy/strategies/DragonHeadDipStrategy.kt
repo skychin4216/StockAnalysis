@@ -332,7 +332,7 @@ class DragonHeadDipStrategy(
             stockName = c.name,
             strategyId = id,
             category = category,
-            strength = c.strength,
+            signalStrength = c.strength,
             action = if (c.strength >= 70) SignalAction.BUY else SignalAction.WATCH,
             reason = reason,
             details = mapOf(

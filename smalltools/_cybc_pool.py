@@ -209,13 +209,17 @@ def _secid(code):
     return ("sh" if code.startswith("6") else "sz") + code
 
 
-def fetch_pool_history(beg="20080101"):
+def fetch_pool_history(beg="20080101", codes=None, force=False):
     """池内股票 + 创业板指/科创50 全历史日K → data/kline_store.json。
 
     数据链路（2026-09-16 实测）：东财 kline 一次全量大区间不可用、腾讯按日期
     段两年也超限 → 用 _cybc_cache.fetch_k（ifzq fqkline，640 根/段）循环前移
     直至拉完，16 线程并发。幂等增量（已有且末日≥池缓存末日的跳过）。
     供 _backtest_dip_v3.py 2008 年起长周期回测/拟合。
+
+    2026-09-26 扩展（用户需求：招金黄金等**池外**票也要能强制拉全历史 K 线）：
+      --codes 000506,600176  只拉指定代码（可含池外票，名称走腾讯 qt.gtimg 补）
+      --force                忽略「末日已新」的增量跳过，强制重拉
     """
     import sys
     from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -223,12 +227,6 @@ def fetch_pool_history(beg="20080101"):
     from _cybc_cache import fetch_k, probe_end  # noqa: E402
 
     HIST = _kline_store.store_path()
-    with open(POOL_FILE, encoding="utf-8") as f:
-        pool = json.load(f).get("pool") or []
-    targets = {_secid(p["code"]): {"name": p["name"], "industry": p["industry"]}
-               for p in pool}
-    targets["sz399006"] = {"name": "创业板指", "industry": "指数"}
-    targets["sh000688"] = {"name": "科创50", "industry": "指数"}
     cache = {}
     if os.path.isfile(HIST):
         try:
@@ -236,6 +234,37 @@ def fetch_pool_history(beg="20080101"):
                 cache = json.load(f)
         except (OSError, ValueError):
             cache = {}
+
+    if codes:
+        want = []
+        for c in codes:
+            c6 = "".join(ch for ch in str(c) if ch.isdigit())[-6:]
+            if len(c6) != 6:
+                continue
+            want.append(_secid(c6))
+        # 名称：优先沿用库内已有 meta，缺失再走腾讯批量取
+        names = {}
+        try:
+            from _fix_cache_names import fetch_names_batch
+            names = fetch_names_batch(want) or {}
+        except Exception:  # noqa: BLE001
+            names = {}
+        targets = {}
+        for s in want:
+            old = cache.get(s) or {}
+            targets[s] = {"name": old.get("name") or names.get(s) or s,
+                          "industry": old.get("industry") or ""}
+        if not targets:
+            print("❌ --codes 没解析出有效 6 位代码")
+            return
+    else:
+        with open(POOL_FILE, encoding="utf-8") as f:
+            pool = json.load(f).get("pool") or []
+        targets = {_secid(p["code"]): {"name": p["name"], "industry": p["industry"]}
+                   for p in pool}
+        targets["sz399006"] = {"name": "创业板指", "industry": "指数"}
+        targets["sh000688"] = {"name": "科创50", "industry": "指数"}
+
     ref_last = ""
     try:
         with open(CYBC_CACHE, encoding="utf-8") as f:
@@ -244,12 +273,16 @@ def fetch_pool_history(beg="20080101"):
     except (OSError, ValueError, IndexError):
         pass
     end = probe_end()
-    tasks = [s for s, m in targets.items()
-             if not (cache.get(s, {}).get("snaps")
-                     and (not ref_last
-                          or cache[s]["snaps"][-1]["date"] >= ref_last))]
-    print("全历史 %d 只（共 %d，跳过 %d）→ %s"
-          % (len(tasks), len(targets), len(targets) - len(tasks), HIST), flush=True)
+    if force:
+        tasks = list(targets)
+    else:
+        tasks = [s for s, m in targets.items()
+                 if not (cache.get(s, {}).get("snaps")
+                         and (not ref_last
+                              or cache[s]["snaps"][-1]["date"] >= ref_last))]
+    print("全历史 %d 只（共 %d，跳过 %d%s）→ %s"
+          % (len(tasks), len(targets), len(targets) - len(tasks),
+             "，--force 强制重拉" if force else "", HIST), flush=True)
 
     def work(secid):
         # 腾讯 fqkline 的 count 是「从 end 往回数 640 根」→ 从今天往 2008 倒推：
@@ -308,8 +341,13 @@ if __name__ == "__main__":
     ap.add_argument("--history", action="store_true",
                     help="拉池内全部股票+创业板指/科创50 自 2008 年起全历史日K "
                          "→ data/kline_store.json（幂等增量，回测 v3 数据源）")
+    ap.add_argument("--codes", default="",
+                    help="只拉指定代码（逗号分隔，可含池外票，如 000506,600176）")
+    ap.add_argument("--force", action="store_true",
+                    help="忽略「末日已新」的增量跳过，强制重拉（配合 --codes 用）")
     args = ap.parse_args()
     if args.history:
-        fetch_pool_history()
+        codes = [c for c in args.codes.replace(" ", "").split(",") if c] or None
+        fetch_pool_history(codes=codes, force=args.force)
     else:
         print(build_pool(args.verbose)["n"], "只入池")

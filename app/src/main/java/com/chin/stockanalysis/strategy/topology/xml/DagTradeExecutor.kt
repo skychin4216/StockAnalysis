@@ -407,6 +407,11 @@ object DagTradeExecutor {
         } catch (_: Exception) {
         }
 
+        // 7.1 收尾复位「量化运行中」标志（2026-09-25）：
+        //     bg_manager 节点在 Layer0 调 pauseForQuant()，但 resumeAfterQuant() 全项目无调用点，
+        //     不复位的话后台新闻搜索会被永久跳过。这里只清标志、不重启监控（可能就在后台任务里跑）。
+        com.chin.stockanalysis.stock.database.AppBackgroundRunner.clearQuantFlag()
+
         // 8. 失败分析：订单为 0 时定位杀手节点
         val failureAnalysis = if (ordersCount == 0) {
             PipelineFailureAnalyzer.analyze(result.pipelineResults, ordersCount)
@@ -586,14 +591,14 @@ object DagTradeExecutor {
 
                 val byStrategy = mergedPool.boostedSignals.groupBy { it.strategyId }
                 for ((sid, signals) in byStrategy) {
-                    val top3 = signals.sortedByDescending { it.strength }.take(3)
+                    val top3 = signals.sortedByDescending { it.signalStrength }.take(3)
                     val picksArr = JSONArray()
                     for ((rank, sig) in top3.withIndex()) {
                         picksArr.put(JSONObject().apply {
                             put("rank", rank + 1)
                             put("code", sig.stockCode)
                             put("name", sig.stockName)
-                            put("strength", sig.strength)
+                            put("signalStrength", sig.signalStrength)
                             put("reason", sig.reason.take(100))
                         })
                     }

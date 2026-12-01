@@ -1,0 +1,20 @@
+📐 三态回溯拟合结果（截至 2026-09-23，_self_fit_pipeline）
+样本：688 只 | K线 2008-01-02 ~ 2026-09-23
+
+── 超短 ──
+  震荡 基线 42.9%(56) → 最优 47.4%(38, top2) | 验证 胜率47.4% 均-0.00% 累计-0.15%
+  牛市 基线 55.3%(132) → 最优 61.5%(39, top3) | 验证 胜率61.5% 均+1.21% 累计+47.16%
+  熊市 基线 49.1%(171) → 最优 50.6%(172, top3) | 验证 胜率50.6% 均+1.03% 累计+177.59%
+  震荡参数 top_n=2 | convergenceThreshold=3.5 volumeBreakoutRatio=2.5 minChangePct=1.0 minDrawdownPct=5.0 minPassCount=5
+  牛市参数 top_n=3 | minPassCount=6 nearHighDrawdownPct=0.8 volumeRatio=2.0 guard_chg=0.0 guard_vr=1.5
+  熊市参数 top_n=3 | convergenceThreshold=4.0 volumeBreakoutRatio=2.5 minChangePct=1.0 minDrawdownPct=10.0 minPassCount=5
+  耗时 70 分钟
+
+── 短线 ──
+  震荡 基线 17.9%(56) → 最优 21.1%(57, top3) | 验证 胜率21.1% 均-0.79% 累计-44.99%
+  牛市 基线 54.5%(132) → 最优 70.8%(24, top1) | 验证 胜率70.8% 均+3.46% 累计+82.94%
+  熊市 基线 43.6%(163) → 最优 52.6%(57, top1) | 验证 胜率52.6% 均+5.76% 累计+328.52%
+  震荡参数 top_n=3 | convergenceThreshold=4.0 volumeBreakoutRatio=2.0 minChangePct=1.0 minDrawdownPct=5.0 minPassCount=5
+  牛市参数 top_n=1 | minPassCount=5 nearHighDrawdownPct=1.5 volumeRatio=2.0 guard_chg=2.0 guard_vr=2.5
+  熊市参数 top_n=1 | convergenceThreshold=3.5 volumeBreakoutRatio=2.5 minChangePct=0.0 minDrawdownPct=15.0 minPassCount=5
+  耗时 75 分钟

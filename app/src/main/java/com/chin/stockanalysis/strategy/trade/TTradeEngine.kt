@@ -9,6 +9,79 @@ import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
 import kotlin.math.abs
 
 /**
+ * 开盘缺口做T决策（2026-09-25 新增）
+ *
+ * 规则表与 Python `smalltools/_t_decision.py` **完全一致**（同一份实证依据：
+ * `smalltools/_gap_t_study.py`，2020-01-01 起 688 只全池，无未来函数）。
+ *
+ * 实证要点（详见 docs/做T与自动买卖完整方案.md）：
+ *  - 低开 -1~-5%：收阳率 53.5~54.3% → **正T 方向对**；但下影 1.08~1.58%
+ *    ⇒ 开盘后还要再探约 1%，**必须等回踩企稳再买，不是开盘无脑接**。
+ *  - 高开 +0.5~3%：open→close 仍为正(+0.06~0.16%) ⇒ 开盘直接卖会卖飞，
+ *    **等早盘冲高（上影 1.1~1.7%）再卖**。
+ *  - 高开 ≥+5%：收阳率仅 35.9%、下影(2.42) > 上影(2.04) ⇒ **高开即最高，开盘就卖**。
+ *  - 大盘 CRASH：收阳率掉到 30.5~41.7% ⇒ **暴跌日一律只做反T，不接低开**。
+ *
+ * @param action  T_BUY(正T) / RT_SELL(反T) / HOLD(观察不做)
+ * @param confDelta 对既有信号的置信度增减（同向 +10、反向 -20、HOLD -25）
+ * @param note    依据文案（直接进推送/UI）
+ * @param waitFor 执行提示：等回踩买 / 等冲高卖 / 开盘直接成交
+ */
+data class GapTDecision(
+    val action: String,
+    val confDelta: Int,
+    val note: String,
+    val waitFor: String
+)
+
+/** 开盘缺口 %（负=低开） */
+fun gapPctOf(prevClose: Double, openPrice: Double): Double =
+    if (prevClose > 0 && openPrice > 0) (openPrice / prevClose - 1.0) * 100 else 0.0
+
+/**
+ * 缺口 × 大盘状态 → 做T方向决策（与 _t_decision.decide() 同表，自上而下首个命中）。
+ *
+ * @param marketCrash 大盘是否暴跌（CRASH）。APP 侧代理：上证实时跌幅 ≤ -3%；
+ *                    Python 侧用三指数近 6 日跌幅 ≤ -4%（_full_cycle_backtest.market_state）。
+ */
+fun gapTDecision(gap: Double, marketCrash: Boolean): GapTDecision = when {
+    marketCrash -> GapTDecision(
+        "RT_SELL", 0,
+        "大盘暴跌：收阳率仅30~42%、open→close全负，一律先卖后买，不接低开", "开盘附近直接卖")
+    gap >= 5.0 -> GapTDecision(
+        "RT_SELL", 0,
+        "≥+5%大幅高开：收阳率仅35.9%、下影>上影，高开即最高，开盘就卖", "开盘附近直接卖")
+    gap >= 3.0 -> GapTDecision(
+        "RT_SELL", 0,
+        "+3~5%高开：open→close仍+0.24%，开盘卖会卖飞，等冲高(上影2.0%)卖", "等冲高再卖")
+    gap >= 0.5 -> GapTDecision(
+        "RT_SELL", 0,
+        "+0.5~3%高开：收阳率46%、open→close仍为正，等早盘冲高(上影1.1~1.7%)卖", "等早盘冲高再卖")
+    gap >= -0.5 -> GapTDecision(
+        "HOLD", 0, "平开：收阳率48.4%，正反T都无边际，按支撑/阻力与时段决定", "观察")
+    gap >= -1.0 -> GapTDecision(
+        "HOLD", 0, "-0.5~-1%微低开：open→close仅+0.25%，扣成本0.3%后不划算", "观察")
+    gap >= -5.0 -> GapTDecision(
+        "T_BUY", 0,
+        "-1~-5%低开：收阳率53.5~54.3%方向对；下影1.08~1.58%说明开盘后还要再探约1%", "等回踩企稳再买")
+    else -> GapTDecision(
+        "T_BUY", 0,
+        "≤-5%深低开：正T空间最大(6.39%)但收阳率仅48.7%，快进快出，冲高必走", "等回踩买+冲高必走")
+}
+
+/**
+ * 缺口决策对某条做T分支的置信度增减：
+ *   HOLD(该缺口档不划算) → -25（重罚，基本不触发）
+ *   与缺口档同向         → +10
+ *   与缺口档反向         → -20（如 CRASH 日低吸、深低开高抛）
+ */
+fun gapConfDelta(decisionAction: String, branchAction: String): Int = when (decisionAction) {
+    "HOLD" -> -25
+    branchAction -> 10
+    else -> -20
+}
+
+/**
  * 做T信号
  */
 data class TTradeSignal(
@@ -142,7 +215,7 @@ class TTradeEngine(private val context: Context) {
 
         // K线形态检测
         val patterns = com.chin.stockanalysis.strategy.analysis.CandlePatternDetector.detect(snaps)
-        val topPattern = patterns.maxByOrNull { it.strength }
+        val topPattern = patterns.maxByOrNull { it.kStrength }
         val patternName = topPattern?.patternName ?: ""
         val patternDir = topPattern?.direction?.name ?: ""
 
@@ -399,6 +472,12 @@ class TTradeEngine(private val context: Context) {
         val chgPct = if (realtime.yestClose > 0)
             (realtime.price - realtime.yestClose) / realtime.yestClose * 100 else realtime.changePercent
 
+        // ── 2026-09-25 开盘缺口决策（与 smalltools/_t_decision.py 同一张规则表）──
+        // 大盘暴跌代理：上证实时跌幅 ≤ -3%（Python 侧用三指数近6日跌幅 ≤ -4%）
+        val gap = if (realtime.yestClose > 0 && realtime.open > 0)
+            gapPctOf(realtime.yestClose, realtime.open) else 0.0
+        val gapDec = gapTDecision(gap, indexChgPct <= -3.0)
+
         val signals = mutableListOf<TTradeSignal>()
 
         // ── 拉升 ≥3% → 反T卖出（高抛）──
@@ -409,6 +488,12 @@ class TTradeEngine(private val context: Context) {
             if (inKeyWindow) { conf += p.intradayWindowConfBonus; reasons.add("关键时段(9:40/13:10)") }
             if (isOscillation) { conf += p.intradayOscillationConfBonus; reasons.add("大盘震荡市适合高抛") }
             if (isHighElasticity) { conf += p.elasticityConfBonus; reasons.add("高弹性(振幅${"%.1f".format(avgAmplitudePct)}%)") }
+            // 开盘缺口：同向加分、反向减分、HOLD 档重罚（不做T）
+            val gDelta = gapConfDelta(gapDec.action, "RT_SELL")
+            if (gDelta != 0) {
+                conf += gDelta
+                reasons.add("缺口${"%.1f".format(gap)}%：${gapDec.note}（${gapDec.waitFor}）")
+            }
             conf = conf.coerceIn(0, 100)
             // 反T卖出目标：回落 pairProfitPct 后买回
             val targetPrice = realtime.price * (1 - p.pairProfitPct / 100)
@@ -434,6 +519,12 @@ class TTradeEngine(private val context: Context) {
             if (inKeyWindow) { conf += p.intradayWindowConfBonus; reasons.add("关键时段(9:40/13:10)") }
             if (isOscillation) { conf += p.intradayOscillationConfBonus; reasons.add("大盘震荡市适合低吸") }
             if (isHighElasticity) { conf += p.elasticityConfBonus; reasons.add("高弹性(振幅${"%.1f".format(avgAmplitudePct)}%)") }
+            // 开盘缺口：同向加分、反向减分、HOLD 档重罚（不做T）
+            val gDelta = gapConfDelta(gapDec.action, "T_BUY")
+            if (gDelta != 0) {
+                conf += gDelta
+                reasons.add("缺口${"%.1f".format(gap)}%：${gapDec.note}（${gapDec.waitFor}）")
+            }
             conf = conf.coerceIn(0, 100)
             // 做T买入目标：反弹 pairProfitPct 后卖出
             val targetPrice = realtime.price * (1 + p.pairProfitPct / 100)

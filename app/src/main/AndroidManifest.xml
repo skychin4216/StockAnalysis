@@ -81,6 +81,15 @@
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Stockanalysis" />
 
+        <!-- 通知中心（2026-09-25：点击通知可看历史与全文详情） -->
+        <activity
+            android:name=".notification.NotificationCenterActivity"
+            android:exported="false"
+            android:label="通知中心"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Stockanalysis" />
+
         <!-- 量化前台服务 — pipeline 执行期间防止被系统杀死 -->
         <service
             android:name=".service.QuantForegroundService"

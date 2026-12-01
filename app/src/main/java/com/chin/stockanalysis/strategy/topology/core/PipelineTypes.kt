@@ -75,11 +75,11 @@ data class SignalPack(
     val hitCount: Int get() = signals.size
 
     /** 信号总强度 */
-    val totalStrength: Int get() = signals.sumOf { it.strength }
+    val totalStrength: Int get() = signals.sumOf { it.signalStrength }
 
     /** 有效信号数（去掉惩罚后仍为正的信号） */
     val effectiveCount: Int get() = signals.count {
-        (it.strength + newsStrengthScore - rotationPenalty) > 0
+        (it.signalStrength + newsStrengthScore - rotationPenalty) > 0
     }
 }
 

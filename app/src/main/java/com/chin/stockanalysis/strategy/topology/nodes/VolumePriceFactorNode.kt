@@ -81,11 +81,11 @@ class VolumePriceFactorNode(
                     signal
                 } else {
                     signal.copy(
-                        strength = (signal.strength + delta).roundToInt().coerceIn(0, 100),
+                        signalStrength = (signal.signalStrength + delta).roundToInt().coerceIn(0, 100),
                         details = signal.details + (DETAIL_KEY to tags.joinToString("；"))
                     )
                 }
-            }.sortedByDescending { it.strength }
+            }.sortedByDescending { it.signalStrength }
 
             context.log(nodeId, "✅ $nodeName: ${boostedCount}/${pool.boostedSignals.size} 只获量价因子修正（基准 $benchmark, N=$nDays）")
             context.setStageOutput("vp_active", boostedCount > 0)

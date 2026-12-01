@@ -1527,12 +1527,35 @@ def push_review(dry=False, log=print):
     else:
         cfg = load_notify_cfg()
         try:
+            # 主推送（正文）决定成功与否；图片/XLSX 为附件，被 _no_attach.flag 跳过或
+            # 发送失败时仅告警，不因附件未发就把整条复盘判失败而触发无限重试（2026-09-24 修复）。
             pushed = bool(push_channel.push(title, content, cfg))
             if png:
-                pushed = bool(push_channel.send_image(png, cfg)) and pushed
+                try:
+                    push_channel.send_image(png, cfg)
+                except Exception as e:  # noqa: BLE001
+                    log("复盘图片推送失败（不影响正文）：%s" % e)
             # 2026-09-15 用户要求：XLSX 与 CSV 内容一致，只发 XLSX（CSV 仍落盘，供程序消费）
             if xlsx_out and os.path.isfile(xlsx_out):
-                pushed = bool(push_channel.send_file(xlsx_out, cfg)) and pushed
+                try:
+                    push_channel.send_file(xlsx_out, cfg)
+                except Exception as e:  # noqa: BLE001
+                    log("复盘文件推送失败（不影响正文）：%s" % e)
+            # 2026-09-26 用户需求：收盘复盘长图之后再附「大盘4指数图」两张
+            # （① 起点归一化涨跌幅折线 ② 同轴真实点位日K蜡烛，Y 轴动态起点）
+            try:
+                import _index_market_chart as _imc
+                _idata = _imc.refresh()
+                for _pct in (True, False):
+                    try:
+                        _ok, _ipng = (_imc.render_pct_png(data=_idata)
+                                      if _pct else _imc.render_png(data=_idata))
+                        if _ok and os.path.isfile(_ipng):
+                            push_channel.send_image(_ipng, cfg)
+                    except Exception as _ie:  # noqa: BLE001
+                        log("复盘指数图(%s)推送失败: %s" % ("归一" if _pct else "日K", _ie))
+            except Exception as _ie:  # noqa: BLE001
+                log("复盘指数图刷新失败（不阻塞）: %s" % _ie)
         except Exception as e:  # noqa: BLE001
             err = repr(e)
             log("复盘推送失败：%s" % e)

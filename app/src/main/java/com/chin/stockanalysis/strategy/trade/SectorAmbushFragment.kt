@@ -30,8 +30,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
+import com.chin.stockanalysis.ui.TradingDayPickerView
 
 /**
  * ## 工作台 · 热门板块「埋伏」页（实仓 / ETF 旁独立 Tab，2026-09-11 新增）
@@ -55,6 +57,7 @@ class SectorAmbushFragment : Fragment() {
     private lateinit var statusLabel: TextView
     private lateinit var signalTable: TableLayout
     private lateinit var footLabel: TextView
+    private lateinit var sectorFlowLabel: TextView
 
     /** 表头与列宽（dp）—— 与埋伏节点输出字段一一对应 */
     private val colHead = listOf("名称", "代码", "板块", "连阳", "量比", "距60高%", "OBV", "洗盘", "评分", "收盘")
@@ -84,23 +87,34 @@ class SectorAmbushFragment : Fragment() {
         private const val PREFS = "sector_ambush_live"
         private const val KEY_JSON = "last_json"
         private const val KEY_JSON_ETF = "last_json_etf"
-        private const val KEY_UNIVERSE = "universe_etf"
+        private const val KEY_JSON_CYC = "last_json_cyc"
+        private const val KEY_UNIVERSE = "universe_etf"   // 旧（已弃用，保留兼容）
+        private const val KEY_UNIVERSE_MODE = "universe_mode"
         private const val TAG = "SectorAmbushFragment"
         /** 埋伏持仓在统一 real_positions 表中的 periodType（与短/中/长/ETF 同表隔离） */
         private const val PERIOD_TYPE_AMBUSH = "SectorAmbushQuant"
     }
 
     /** 候选池模式：false=热门板块Top5（sector_ambush）；true=ETF全景（etf_ambush，2026-09-17） */
-    private var universeEtf = false
-    private fun ambushUseCaseId() = if (universeEtf) "etf_ambush" else "sector_ambush"
-    private fun ambushCacheKey() = if (universeEtf) KEY_JSON_ETF else KEY_JSON
+    /** 候选池模式：0=热门板块Top5（sector_ambush）；1=ETF全景（etf_ambush）；2=周期股埋伏（cyclical_ambush，2026-09-27） */
+    private var universeMode = 0
+    private fun ambushUseCaseId() = when (universeMode) {
+        1 -> "etf_ambush"
+        2 -> "cyclical_ambush"
+        else -> "sector_ambush"
+    }
+    private fun ambushCacheKey() = when (universeMode) {
+        1 -> KEY_JSON_ETF
+        2 -> KEY_JSON_CYC
+        else -> KEY_JSON
+    }
 
     private data class LocalOutcome(val payloadJson: String?, val error: String?)
 
     override fun onCreateView(inflater: android.view.LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val ctx = requireContext()
-        universeEtf = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getBoolean(KEY_UNIVERSE, false)
+        universeMode = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(KEY_UNIVERSE_MODE, 0)
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(12))
@@ -126,8 +140,11 @@ class SectorAmbushFragment : Fragment() {
         root.addView(scroll, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        body.addView(sectionTitle(ctx, if (universeEtf) "今日埋伏信号（ETF全景 → 主力启动票）"
-        else "今日埋伏信号（热门板块 → 主力启动票）"))
+        body.addView(sectionTitle(ctx, when (universeMode) {
+            1 -> "今日埋伏信号（ETF全景 → 主力启动票）"
+            2 -> "今日埋伏信号（周期股低位 → 主力悄咪咪建仓）"
+            else -> "今日埋伏信号（热门板块 → 主力启动票）"
+        }))
         signalTable = buildScrollTable(body)
 
         footLabel = TextView(ctx).apply {
@@ -136,6 +153,13 @@ class SectorAmbushFragment : Fragment() {
             setPadding(dp(4), dp(8), dp(4), dp(4))
         }
         body.addView(footLabel)
+
+        sectorFlowLabel = TextView(ctx).apply {
+            textSize = 11f
+            setTextColor(Color.parseColor("#8A8F98"))
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        body.addView(sectorFlowLabel)
 
         return root
     }
@@ -156,6 +180,7 @@ class SectorAmbushFragment : Fragment() {
             .getString(ambushCacheKey(), null)
         if (cached != null) render(cached)
         refresh()
+        loadPcSectorFlow()
     }
 
     /**
@@ -212,6 +237,31 @@ class SectorAmbushFragment : Fragment() {
             appendLog("❌ 引擎未产出结果：${errMsg ?: "无结果"}")
             setLogStatus("❌ 引擎未产出")
             setLogBusy(false)
+        }
+    }
+
+    /** 2026-09-27：读 cloud_sync 拉取的 PC 板块资金流时序（filesDir/sector_flow_daily.json），展示最新一日 Top 板块。 */
+    private fun loadPcSectorFlow() {
+        val f = java.io.File(requireContext().filesDir, "sector_flow_daily.json")
+        if (!f.exists()) { sectorFlowLabel.text = "板块资金流：未同步（先 cloud_sync）"; return }
+        try {
+            val obj = JSONObject(f.readText())
+            val dates = obj.keys().asSequence().toList().sorted()
+            if (dates.isEmpty()) { sectorFlowLabel.text = "板块资金流：暂无数据"; return }
+            val latest = obj.optJSONObject(dates.last()) ?: JSONObject()
+            val rows = latest.keys().asSequence().mapNotNull { s ->
+                val o = latest.optJSONObject(s) ?: return@mapNotNull null
+                val yi = o.optDouble("main_yi", 0.0)
+                if (yi == 0.0) null else Triple(s, yi, o.optDouble("main_pct", 0.0))
+            }.sortedByDescending { it.second }.take(8).toList()
+            val sb = StringBuilder("📊 板块资金流(PC ${dates.last()})：")
+            rows.forEach { (name, yi, pct) ->
+                val arrow = if (pct >= 0) "↑" else "↓"
+                sb.append("$name ${"%.1f".format(yi)}亿$arrow ")
+            }
+            sectorFlowLabel.text = sb.toString()
+        } catch (e: Exception) {
+            sectorFlowLabel.text = "板块资金流解析失败：${e.message}"
         }
     }
 
@@ -589,7 +639,11 @@ class SectorAmbushFragment : Fragment() {
                 layoutParams = LinearLayout.LayoutParams(0, dp(22), weight).apply { marginEnd = dp(1) }
                 setOnClickListener { onClick() }
             }
-        row.addView(mk(if (universeEtf) "🌐ETF全景" else "🔥热门板块", "#00695C", 4f) { toggleUniverse() })
+        row.addView(mk(when (universeMode) {
+            1 -> "🌐ETF全景"
+            2 -> "🔄周期埋伏"
+            else -> "🔥热门板块"
+        }, "#00695C", 4f) { toggleUniverse() })
         row.addView(mk("📈埋伏", "#E65100", 5f) { refresh() })
         row.addView(mk("🔀Pipeline", "#6A1B9A", 4f) { openAmbushPipeline() })
         row.addView(mk("📦持仓", "#1565C0", 4f) { showAmbushHoldings() })
@@ -597,11 +651,11 @@ class SectorAmbushFragment : Fragment() {
         return row
     }
 
-    /** 🌐 候选池模式切换：热门板块Top5 ↔ 全部行业/主题ETF前五重仓（2026-09-17）。 */
+    /** 候选池模式切换：热门板块 ↔ ETF全景 ↔ 周期股埋伏（2026-09-27）。 */
     private fun toggleUniverse() {
-        universeEtf = !universeEtf
+        universeMode = (universeMode + 1) % 3
         requireContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putBoolean(KEY_UNIVERSE, universeEtf).apply()
+            .edit().putInt(KEY_UNIVERSE_MODE, universeMode).apply()
         // detach/attach 触发 onCreateView 重建（模式标签/缓存键/表格全部切换）
         parentFragmentManager.beginTransaction().detach(this).attach(this).commit()
     }
@@ -731,7 +785,9 @@ class SectorAmbushFragment : Fragment() {
         val costEt = field(costText)
         costEt.inputType = android.text.InputType.TYPE_CLASS_NUMBER or
             android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        // 2026-09-27 用户需求：默认显示「最近的交易日」而非当天
+        val today = TradingDayPickerView.recentTradingDay()
+            .format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
         val dateEt = field(existing?.buyDate ?: today)
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL

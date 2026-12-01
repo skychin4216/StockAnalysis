@@ -328,7 +328,7 @@ class StrategyEngine(
                     val topSignals = result.signals.take(5)
                     Log.i(TAG, "  📊 [数据验证] ${strategy.id} Top5信号:")
                     topSignals.forEachIndexed { i, s ->
-                        Log.i(TAG, "    [${i+1}] ${s.stockCode} ${s.stockName} strength=${s.strength}% action=${s.action} price=${"%.2f".format(s.currentPrice)} reason=${s.reason.take(50)}")
+                        Log.i(TAG, "    [${i+1}] ${s.stockCode} ${s.stockName} signalStrength=${s.signalStrength}% action=${s.action} price=${"%.2f".format(s.currentPrice)} reason=${s.reason.take(50)}")
                     }
                 }
                 if (result.hitCount == 0 && result.totalScanned > 0) {
@@ -371,7 +371,7 @@ class StrategyEngine(
                 if (result.hitCount > 0) {
                     Log.i(TAG, "  📊 [预加载数据验证] ${strategy.id} 输入${preloadedStocks.size}只, Top3信号:")
                     result.signals.take(3).forEachIndexed { i, s ->
-                        Log.i(TAG, "    [${i+1}] ${s.stockCode} ${s.stockName} strength=${s.strength}% action=${s.action} price=${"%.2f".format(s.currentPrice)}")
+                        Log.i(TAG, "    [${i+1}] ${s.stockCode} ${s.stockName} signalStrength=${s.signalStrength}% action=${s.action} price=${"%.2f".format(s.currentPrice)}")
                     }
                 }
                 onProgress?.invoke(result)
@@ -422,7 +422,7 @@ class StrategyEngine(
                 stockName = name,
                 strategyId = strategy.id,
                 category = strategy.category,
-                strength = minOf(baseStrength + (i * 2), 100),
+                signalStrength = minOf(baseStrength + (i * 2), 100),
                 action = when {
                     baseStrength >= 80 -> SignalAction.BUY
                     baseStrength >= 60 -> SignalAction.WATCH

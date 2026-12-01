@@ -1,182 +1,251 @@
 # -*- coding: utf-8 -*-
-"""选股信号回测（用户 2026-09-19 判定口径，2026-09-19 新增）。
+"""A/B/C/D 节点的因子有效性回测（2026-09-25 新增）
 
-## 判定口径（与复盘巡诊 d 段完全一致）
+用户要求「回测后再定参数」，所以这个脚本在**写 Kotlin 之前**先回答：
+  B 主力阶段接入主链后，DUMP 否决 / BUILD·WASH 加分 是否真有区分度？
+  C 逆势防御分数高的票，后续收益是否真的更好（尤其在 bearish/oscillation 环境）？
+  A 周期反转判据（需财务历史，样本受 `_cycle_stats` 缓存限制）是否有正向贡献？
 
-    ✅成功 = 5 日内价格 > 入选价×1.05 且**维持 1 小时以上**
-    ◐尚可 = 涨幅 +1%~5% 且**站稳 30 分钟以上**
-    ⚠未站稳 = 摸到 >+1% 但没站稳 30 分钟
-    ❌失败 = 5 日内最高（可成交）价 ≤ 入选价×1.01
+方法：横截面因子分组。在每个 asof（默认每 10 个交易日一个）对候选票算因子，
+再看**前瞻 N 日**收益（`_cycle_stats` 里已确认 kline 为前复权 → 收益率含息，
+但对几十年分红的老票早年价格会失真，故默认只跑 2021 年后）。
 
-## 数据与限制（重要）
-
-- 信号：`smalltools/_records/_pick_ledger.jsonl`（选股账本，每行 = 一个交易日的 picks）。
-  **账本只保留最近约 10 个交易日** → 本回测是「近期滚动」口径，不是长历史。
-- 价格：
-  · 优先 `_intraday`（5 分钟K，覆盖近 ~8 个交易日）→ 可精确算「维持 1h / 站稳 30m」；
-  · 分钟K覆盖不到的日期 → 用 kline_store 日K**近似**：
-    成功 = 某日 low ≥ 入选价×1.05（当日全程在 +5% 之上，比"维持 1h"更严），
-    尚可 = 某日 low ≥ ×1.01；收益 = 5 日内 max(high)/入选价 − 1。会被单独标注 `approx`。
-- 入选价：账本 close（缺失则回填入选日 K 线收盘）。
+复用 `_full_cycle_backtest` 的 cache/filter_asof 等工具，不重复造轮子。
 
 用法：
-    python _review_backtest.py                # 全部账本信号
-    python _review_backtest.py --days 5       # 只看最近 5 个交易日
-    python _review_backtest.py --top 15       # 明细行数
+  python smalltools/_review_backtest.py b --limit 300
+  python smalltools/_review_backtest.py c --limit 300
 """
 import argparse
-import json
-import os
+import bisect
+import statistics as st
 import sys
+from collections import defaultdict
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-DATA = os.path.join(ROOT, "data")
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)
+sys.path.insert(0, __file__.rsplit("\\", 1)[0].rsplit("/", 1)[0])
+sys.path.insert(0, __file__.rsplit("\\", 1)[0] if "\\" in __file__ else __file__.rsplit("/", 1)[0])
 
-LEDGER = os.path.join(HERE, "_records", "_pick_ledger.jsonl")
-LV_CN = {"success": "✅成功", "ok": "◐尚可", "weak": "⚠未站稳",
-         "fail": "❌失败", "nodata": "—"}
+import _review_nodes as R  # noqa: E402
+from _main_force import detect as mf_detect  # noqa: E402
+
+BENCH = "sh000001"
 
 
-def load_signals(days=None):
-    """账本 → {(secid, asof): {name, period, asof, base, src}}（同票同月取最新）。"""
-    rows = []
+def load():
     try:
-        with open(LEDGER, encoding="utf-8") as f:
-            for ln in f:
-                ln = ln.strip()
-                if ln:
-                    try:
-                        rows.append(json.loads(ln))
-                    except ValueError:
-                        continue
-    except OSError:
-        return []
-    if days:
-        rows = rows[-int(days):]
-    sig = {}
-    for lg in rows:
-        asof = (lg.get("asof") or "")[:10]
-        for p in (lg.get("picks") or []):
-            sid = p.get("secid")
-            if not sid or not asof:
-                continue
-            k = (sid, asof)
-            cur = sig.get(k)
-            if cur is None or (p.get("close") or 0):
-                sig[k] = {"secid": sid, "asof": asof, "name": p.get("name") or sid,
-                          "period": p.get("period"), "base": p.get("close"),
-                          "src": p.get("src")}
-    return list(sig.values())
-
-
-def load_kline():
-    try:
-        with open(os.path.join(DATA, "kline_store.json"), encoding="utf-8") as f:
-            return json.load(f)
+        from _full_cycle_backtest import load_cache
     except Exception:  # noqa: BLE001
-        return {}
+        from _kline_store import load_store as load_cache
+    return load_cache()
 
 
-def eval_daily(snaps, base, asof, days=5):
-    """日K近似判定（分钟K不可用时）。"""
-    fut = [s for s in (snaps or []) if str(s.get("date") or "")[:10] > asof][:days]
-    if not fut or not base:
+def dates_of(snaps):
+    return [s.get("date") for s in snaps]
+
+
+def cut(snaps, asof):
+    """返回 asof（含）之前的 snaps。"""
+    ds = dates_of(snaps)
+    i = bisect.bisect_right(ds, asof)
+    return snaps[:i]
+
+
+def fwd(snaps, asof, n):
+    """asof 后 第 n 个交易日的收益率%（前复权口径）。"""
+    ds = dates_of(snaps)
+    i = bisect.bisect_left(ds, asof)
+    if i >= len(snaps) or i + n >= len(snaps):
         return None
-    entry = base
-    hi = max((float(s.get("high") or 0) for s in fut), default=0.0)
-    lv = "fail"
-    if any(float(s.get("low") or 0) >= entry * 1.05 for s in fut):
-        lv = "success"
-    elif any(float(s.get("low") or 0) >= entry * 1.01 for s in fut):
-        lv = "ok"
-    elif hi > entry * 1.01:
-        lv = "weak"
-    return {"level": lv, "max_pct": (hi / entry - 1) * 100 if entry else 0.0,
-            "approx": True, "n": len(fut)}
+    p0 = snaps[i].get("close")
+    p1 = snaps[i + n].get("close")
+    if not p0 or not p1 or p0 <= 0.5 or p1 <= 0.5:   # 同 _dividend_stats.MIN_PX 一样的保护
+        return None
+    return (p1 / p0 - 1) * 100
+
+
+def env_of(bench_snaps, win=20, up=3.0, dn=-3.0):
+    """用大盘近 win 日涨幅粗判当时环境（bullish/oscillation/bearish）。
+
+    防御因子的意义在于「逆风时才看」，所以必须分层验，混合环境会被抵消掉。
+    """
+    vals = [float(s["close"]) for s in bench_snaps or [] if s.get("close") is not None]
+    vals = [v for v in vals if v > 0.5]
+    if len(vals) < win + 1:
+        return "oscillation"
+    r = (vals[-1] / vals[-1 - win] - 1) * 100
+    if r >= up:
+        return "bullish"
+    if r <= dn:
+        return "bearish"
+    return "oscillation"
+
+
+def qcut_groups(vals_pairs, ngroup=4):
+    """把 (key, val) 按 val 分 ngroup 组，返回 {组号: [key...]}"""
+    xs = sorted(vals_pairs, key=lambda kv: kv[1])
+    out = defaultdict(list)
+    step = max(1, len(xs) // ngroup)
+    for g in range(ngroup):
+        chunk = xs[g * step:(g + 1) * step] if g < ngroup - 1 else xs[(ngroup - 1) * step:]
+        for k, _ in chunk:
+            out[g].append(k)
+    return out
+
+
+def stat_line(label, rs):
+    if not rs:
+        return "%-22s n=0" % label
+    win = sum(1 for v in rs if v > 0) / len(rs) * 100
+    return "%-22s n=%-5d 胜率%5.1f%% 中位%7.2f%% 均值%7.2f%%" % (
+        label, len(rs), win, st.median(rs), sum(rs) / len(rs))
+
+
+def run_b(cache, limit=300, step=10, hold=(5, 10), start="2021-01-01"):
+    """B：主力阶段的前瞻收益区分度"""
+    bench = cache.get(BENCH, {}).get("snaps") or []
+    if not bench:
+        print("缺大盘 %s" % BENCH); return
+    bdates = [d for d in dates_of(bench) if d and d >= start]
+    asofs = bdates[::step]
+
+    codes = [c for c in cache if c != BENCH][:limit]
+    buckets = defaultdict(list)
+    for code in codes:
+        snaps = cache.get(code, {}).get("snaps") or []
+        if len(snaps) < 60:
+            continue
+        for d in asofs:
+            past = cut(snaps, d)
+            if len(past) < 30:
+                continue
+            r = mf_detect(past[-120:])
+            stage = r.get("stage", "NONE")
+            if stage == "NONE":
+                continue
+            f5 = fwd(snaps, d, hold[0])
+            f10 = fwd(snaps, d, hold[1])
+            if f5 is None or f10 is None:
+                continue
+            buckets[stage].append((f5, f10))
+    print("\n【B 主力阶段 → 前瞻收益】（%d 票 / %d 个 asof）" % (len(codes), len(asofs)))
+    for stage in ("BUILD", "WASH", "PULL", "DUMP"):
+        items = buckets.get(stage) or []
+        if not items:
+            continue
+        print("  " + stat_line("%s T+%d" % (stage, hold[0]), [a for a, _ in items]))
+        print("  " + stat_line("%s T+%d" % (stage, hold[1]), [b for _, b in items]))
+    allv = [v for items in buckets.values() for a, b in items for v in (a, b)]
+    print("  " + stat_line("全样本基准", allv))
+
+
+def run_c(cache, limit=300, step=10, hold=(5, 10), start="2021-01-01", ngroup=4):
+    """C：逆势防御分数的前瞻收益区分度"""
+    bench = cache.get(BENCH, {}).get("snaps") or []
+    if not bench:
+        print("缺大盘"); return
+    bdates = [d for d in dates_of(bench) if d and d >= start]
+    asofs = bdates[::step]
+
+    codes = [c for c in cache if c != BENCH][:limit]
+    rows = []   # (score, f5, f10, env)
+    for code in codes:
+        snaps = cache.get(code, {}).get("snaps") or []
+        if len(snaps) < 90:
+            continue
+        for d in asofs:
+            past = cut(snaps, d)
+            bpast = cut(bench, d)
+            if len(past) < 60 or len(bpast) < 60:
+                continue
+            res = R.countertrend_defense(past, bpast, lookback=60)
+            if not res.get("n_days"):
+                continue
+            f5 = fwd(snaps, d, hold[0])
+            f10 = fwd(snaps, d, hold[1])
+            if f5 is None or f10 is None:
+                continue
+            env = env_of(bpast)
+            rows.append((res["defense_score"], f5, f10, env))
+
+    print("\n【C 逆势防御分位 → 前瞻收益】（%d 票 / %d asof / %d 样本）"
+          % (len(codes), len(asofs), len(rows)))
+
+    def report(sub, title):
+        if len(sub) < 40:
+            print("  %s：样本不足(%d)，跳过" % (title, len(sub)))
+            return
+        groups = qcut_groups([(i, sub[i][0]) for i in range(len(sub))], ngroup)
+        print("  ── %s（n=%d）" % (title, len(sub)))
+        for g in sorted(groups):
+            idxs = groups[g]
+            tag = ("最低(高beta)" if g == 0 else
+                   ("最高(抗跌)" if g == ngroup - 1 else "第%d组" % (g + 1)))
+            print("     " + stat_line("defense %s T+%d" % (tag, hold[0]),
+                                      [sub[i][1] for i in idxs]))
+            print("     " + stat_line("defense %s T+%d" % (tag, hold[1]),
+                                      [sub[i][2] for i in idxs]))
+
+    report(rows, "混合环境")
+    # 按环境分层：防御因子只有在逆风 environments 才有意义
+    for env in ("bearish", "oscillation", "bullish"):
+        report([r for r in rows if r[3] == env], "环境=%s" % env)
+
+
+def run_a(mode="turn"):
+    """A：周期反转判据是否真有效？
+
+    用 `_cycle_stats` 缓存的真实年报序列（23 只周期票 × 2013-2025）。
+    **严格避免未来函数**：在 y 年只用 ≤y 的财务判 decide，看 y→y+1 的持有收益。
+    """
+    import _cycle_stats as CS
+    pairs = CS.all_pairs()
+    buckets = {"CYCLICAL_TURN": [], "CYCLICAL_WATCH": [], "NONE": []}
+    allret = []
+    for code, nm in pairs:
+        fin = CS.annual(code, offline=True)
+        px = CS.yearly_prices(code)
+        if len(fin) < 4:
+            continue
+        for y in sorted(fin)[:-1]:
+            upto = {k: v for k, v in fin.items() if k <= y}
+            res = R.cyclical_turn(upto, name=nm, mode=mode, this_year=y)
+            ret = CS.fwd_return(px, y, 1)
+            if ret is None:
+                continue
+            tags = res.get("tags") or []
+            key = ("CYCLICAL_TURN" if "CYCLICAL_TURN" in tags else
+                   ("CYCLICAL_WATCH" if "CYCLICAL_WATCH" in tags else "NONE"))
+            buckets[key].append(ret)
+            allret.append((res["turn_score"], ret))
+
+    print("\n【A 周期反转 → 次年收益】 mode=%s（%d 只周期票 / %d 样本年）"
+          % (mode, len(pairs), len(allret)))
+    for k in ("CYCLICAL_TURN", "CYCLICAL_WATCH", "NONE"):
+        print("  " + stat_line("%s" % k, buckets[k]))
+    print("  " + stat_line("全样本基准", [r for _, r in allret]))
+    # 按 turn_score 分位
+    groups = qcut_groups([(i, allret[i][0]) for i in range(len(allret))], 4)
+    print("  ── 按 turn_score 分位")
+    for g in sorted(groups):
+        print("     " + stat_line("score第%d组" % (g + 1), [allret[i][1] for i in groups[g]]))
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--days", type=int, default=None)
-    ap.add_argument("--top", type=int, default=12)
+    ap = argparse.ArgumentParser(description="A/B/C/D 节点因子回测")
+    ap.add_argument("target", choices=["a", "b", "c", "all"])
+    ap.add_argument("--mode", default="turn", choices=["turn", "exempt", "reverse"])
+    ap.add_argument("--limit", type=int, default=300)
+    ap.add_argument("--step", type=int, default=10)
+    ap.add_argument("--start", default="2021-01-01")
     a = ap.parse_args()
-    sigs = load_signals(a.days)
-    kl = load_kline()
-    try:
-        import _intraday
-    except Exception:  # noqa: BLE001
-        _intraday = None
-    rows = []
-    for s in sigs:
-        sid = s["secid"]
-        snaps = (kl.get(sid) or kl.get(sid[2:]) or {}).get("snaps") or []
-        base = s.get("base")
-        if not base:                       # 回填入选日收盘
-            for x in snaps:
-                if str(x.get("date") or "")[:10] == s["asof"]:
-                    base = float(x.get("close") or 0)
-                    break
-        if not base:
-            continue
-        r = None
-        if _intraday is not None:
-            try:
-                j = _intraday.eval_trade(sid, base, since=s["asof"])
-                if j.get("level") != "nodata":
-                    r = {"level": j["level"], "max_pct": j.get("best_pct") or 0.0,
-                         "approx": False, "run_1h": j.get("run_1h"), "run_30m": j.get("run_30m")}
-            except Exception:  # noqa: BLE001
-                r = None
-        if r is None:
-            r = eval_daily(snaps, base, s["asof"])
-        if r is None:
-            continue
-        r.update({"name": s["name"], "secid": sid, "asof": s["asof"],
-                  "period": s.get("period"), "base": base})
-        rows.append(r)
-
-    n = len(rows)
-    if not n:
-        print("无可用信号（账本为空或缺价）")
-        return
-    cnt = {}
-    for r in rows:
-        cnt[r["level"]] = cnt.get(r["level"], 0) + 1
-    succ = cnt.get("success", 0)
-    ok = cnt.get("ok", 0)
-    weak = cnt.get("weak", 0)
-    fail = cnt.get("fail", 0)
-    avg_max = sum(r["max_pct"] for r in rows) / n
-    avg_win = sum(r["max_pct"] for r in rows if r["max_pct"] > 0) / max(
-        1, sum(1 for r in rows if r["max_pct"] > 0))
-    print("选股信号回测（账本 %s 条信号，判定口径 = 用户 2026-09-19 版）"
-          % ("最近 %d 日 " % a.days if a.days else ""))
-    print("  ✅成功 %d (%.1f%%)  ◐尚可 %d (%.1f%%)  ⚠未站稳 %d (%.1f%%)  ❌失败 %d (%.1f%%)"
-          % (succ, succ / n * 100, ok, ok / n * 100, weak, weak / n * 100,
-             fail, fail / n * 100))
-    print("  成功率(✅/全部) = %.1f%%   ｜  ✅+◐ = %.1f%%   ｜  必亏率(❌) = %.1f%%"
-          % (succ / n * 100, (succ + ok) / n * 100, fail / n * 100))
-    print("  平均最高涨幅 = %+.2f%%  ｜  盈利样本均幅 = %+.2f%%"
-          % (avg_max, avg_win))
-    ap_cnt = sum(1 for r in rows if r.get("approx"))
-    print("  样本构成：分钟K精确 %d 条 / 日K近似 %d 条（分钟K仅覆盖近 ~8 个交易日）"
-          % (n - ap_cnt, ap_cnt))
-    rows.sort(key=lambda r: -r["max_pct"])
-    print("\n  ── 最强 %d ──" % a.top)
-    for r in rows[:a.top]:
-        print("   %-8s %-8s 入选%s base=%-8.2f %-8s 最高%+.2f%%%s"
-              % (r["name"][:8], r["secid"][2:], r["asof"], r["base"],
-                 LV_CN.get(r["level"], r["level"]), r["max_pct"],
-                 "(日K近似)" if r.get("approx") else ""))
-    print("\n  ── 最弱 %d ──" % min(8, n))
-    for r in rows[-min(8, n):]:
-        print("   %-8s %-8s 入选%s base=%-8.2f %-8s 最高%+.2f%%%s"
-              % (r["name"][:8], r["secid"][2:], r["asof"], r["base"],
-                 LV_CN.get(r["level"], r["level"]), r["max_pct"],
-                 "(日K近似)" if r.get("approx") else ""))
+    if a.target in ("a", "all"):
+        run_a(mode=a.mode)
+    if a.target in ("b", "all"):
+        cache = load()
+        run_b(cache, limit=a.limit, step=a.step, start=a.start)
+    if a.target in ("c", "all"):
+        cache = load()
+        run_c(cache, limit=a.limit, step=a.step, start=a.start)
 
 
 if __name__ == "__main__":

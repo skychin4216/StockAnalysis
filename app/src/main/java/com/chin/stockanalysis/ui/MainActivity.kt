@@ -20,9 +20,7 @@ import com.chin.stockanalysis.R
 import com.chin.stockanalysis.conversation.ConversationRepository
 import com.chin.stockanalysis.databinding.ActivityMainBinding
 import com.chin.stockanalysis.news.HotSectorNewsUpdater
-import com.chin.stockanalysis.service.SsaAlertOverlayService
 import com.chin.stockanalysis.stock.database.StockDataCenter
-import com.chin.stockanalysis.strategy.ssa.SsaAlertStore
 import com.chin.stockanalysis.storage.BackupManager
 import com.chin.stockanalysis.update.AppUpdateManager
 import com.google.android.material.bottomnavigation.BottomNavigationView
@@ -46,13 +44,15 @@ class MainActivity : AppCompatActivity() {
         private const val REQUEST_BACKUP_FOLDER = 9001
     }
 
+    // 2026-09-26：Material BottomNavigationView **硬上限 5 项**（6 项 → FATAL 打不开 App）。
+    // 因此「智能体」不进底栏，改为对话页「🧠 专家」旁的 🤖 按钮（AgentHostDialog 全屏弹窗）。
     private val tabFragments: List<Fragment> by lazy {
         listOf(
-            ChatTabFragment(),    // 0 - 对话
-            AgentTabFragment(),   // 1 - 智能体
-            StockTabFragment(),   // 2 - 股票
-            StrategyFragment(),   // 3 - 策略
-            SettingsFragment()    // 4 - 我的
+            ChatTabFragment(),     // 0 - 对话
+            RemoteTabFragment(),   // 1 - 远程
+            StockTabFragment(),    // 2 - 股票
+            StrategyFragment(),    // 3 - 策略
+            SettingsFragment()     // 4 - 我的
         )
     }
 
@@ -61,8 +61,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // 应用夜间模式（跟随系统/浅色/深色），须在 super.onCreate 之前
-        com.chin.stockanalysis.config.NightModeManager.apply(this)
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -278,8 +276,6 @@ class MainActivity : AppCompatActivity() {
     /** App 进入后台时自动备份 */
     override fun onStart() {
         super.onStart()
-        // 回到前台：收起系统悬浮小浮窗（避免遮挡）
-        SsaAlertOverlayService.stop(this)
         // App 回到前台时清扫过期 AI Provider 占用（应对系统冻结导致的释放遗漏）
         com.chin.stockanalysis.ai.AiProviderPool.sweepExpired()
     }
@@ -296,10 +292,6 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
         lifecycleScope.launch(Dispatchers.IO) {
             BackupManager.backupNow(this@MainActivity)
-        }
-        // 退出到后台：若用户已开启预警浮窗，则拉起前台服务显示系统浮窗
-        if (!isFinishing && !isChangingConfigurations && SsaAlertStore.isOverlayEnabled(this)) {
-            SsaAlertOverlayService.start(this)
         }
     }
 
@@ -338,14 +330,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupBottomNavigation() {
         bottomNav = binding.bottomNav
-        bottomNav.itemIconTintList = resources.getColorStateList(com.chin.stockanalysis.R.color.nav_item_tint)
-        bottomNav.itemTextColor = resources.getColorStateList(com.chin.stockanalysis.R.color.nav_item_tint)
+        // 服务端/布局已用 app:menu 注入菜单；Material 底栏**硬上限 5 项**，
+        // 故菜单里不放「智能体」（它已移到对话页 🤖 按钮 → AgentHostDialog）
         bottomNav.selectedItemId = R.id.nav_chat
 
         bottomNav.setOnItemSelectedListener { item ->
             val pageIndex = when (item.itemId) {
                 R.id.nav_chat     -> 0
-                R.id.nav_agent    -> 1
+                R.id.nav_remote   -> 1
                 R.id.nav_stock    -> 2
                 R.id.nav_strategy -> 3
                 R.id.nav_mine     -> 4
@@ -361,7 +353,7 @@ class MainActivity : AppCompatActivity() {
             override fun onPageSelected(position: Int) {
                 val itemId = when (position) {
                     0 -> R.id.nav_chat
-                    1 -> R.id.nav_agent
+                    1 -> R.id.nav_remote
                     2 -> R.id.nav_stock
                     3 -> R.id.nav_strategy
                     4 -> R.id.nav_mine
@@ -375,12 +367,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun switchToStrategyTab() {
-        viewPager.setCurrentItem(3, false)
+        viewPager.setCurrentItem(4, false)     // 2026-09-26：插入「远程」tab 后索引整体 +1
         bottomNav.selectedItemId = R.id.nav_strategy
     }
 
     fun switchToStockTab() {
-        viewPager.setCurrentItem(2, false)
+        viewPager.setCurrentItem(3, false)     // 2026-09-26：插入「远程」tab 后索引 +1
         bottomNav.selectedItemId = R.id.nav_stock
     }
 

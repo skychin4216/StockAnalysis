@@ -65,9 +65,16 @@ class SectorAmbushSignalNode(
     private val minETF: Int = 1
 ) : BaseNode<Any, JSONObject>("sector_ambush_signal", "热门板块埋伏信号扫描", NodeType.FACTOR_COMPUTE) {
 
+    private val CYCLICAL_KEYWORDS = listOf("煤炭", "银行", "有色", "钢铁", "化工", "化肥", "航运", "港口", "水泥", "建材",
+        "房地产", "地产", "证券", "券商", "工程机械", "专用设备", "石油", "石化", "电力", "燃气",
+        "机场", "船舶", "锂", "矿", "稀土", "铜", "铝", "钴", "镍", "黄金", "资源", "能源", "运输", "基建", "采掘")
+
     override suspend fun execute(context: PipelineContext, input: Any): JSONObject {
         if (universe.equals("etf", ignoreCase = true)) {
             return executeEtf(context)
+        }
+        if (universe.equals("cyclical", ignoreCase = true)) {
+            return executeCyclical(context)
         }
         val db = StockDatabase.getInstance(context.androidContext)
         val out = JSONObject().put("as_of", "").put("rows", JSONArray())
@@ -330,6 +337,190 @@ class SectorAmbushSignalNode(
             if (h.size >= minSnapshots + maLong) return h
         }
         return emptyList()
+    }
+
+    // ═══════════ 周期股低位 + 主力悄咪咪建仓 埋伏（universe=cyclical，2026-09-27）══════════
+    private suspend fun executeCyclical(context: PipelineContext): JSONObject {
+        val db = StockDatabase.getInstance(context.androidContext)
+        val out = JSONObject().put("as_of", "").put("rows", JSONArray())
+            .put("scanned", 0).put("hotSectors", JSONArray())
+        val records = try {
+            db.sectorDailyRecordDao().getRecentDays(lookbackDays)
+        } catch (e: Exception) {
+            Log.w(AMB_TAG, "读取板块记录失败: ${e.message}"); emptyList()
+        }
+        if (records.isEmpty()) {
+            context.log(nodeId, "⚠️ 无板块历史数据（sector_daily_record 为空），周期埋伏跳过")
+            return out
+        }
+        // 周期性板块 ∩ 有主力净流入（资金流入）；无净流入则退取低位周期板块
+        val ranked = records.groupBy { it.sectorCode }.map { (code, recs) ->
+            val name = recs.firstOrNull()?.sectorName ?: code
+            val inflow = recs.sumOf { it.mainNetInflow }
+            val comp = recs.map { it.compositeScore }.maxOrNull() ?: 0.0
+            AmbSector(code, name, 0, inflow, 0.0, comp + inflow / 1e8)
+        }.filter { it.name.containsCycle() }
+        val uniq = LinkedHashMap<String, AmbSector>()
+        ranked.filter { it.inflow > 0 }.sortedByDescending { it.inflow }
+            .take(inflowSectors).forEach { uniq.putIfAbsent(it.code, it) }
+        if (uniq.isEmpty()) {
+            ranked.sortedBy { it.score }.take(topSectors).forEach { uniq.putIfAbsent(it.code, it) }
+        }
+        val sectors = uniq.values.toList()
+        if (sectors.isEmpty()) {
+            context.log(nodeId, "⚠️ 无周期性板块数据（煤炭/银行/有色/钢铁/化工/航运/建材/地产/证券/工程机械…），周期埋伏跳过")
+            return out
+        }
+        val pairs = try { db.sectorStockDao().getAllStockSectorPairs() } catch (_: Exception) { emptyList() }
+        val byName = pairs.groupBy { it.sector_name }
+        val mergeOrder = LinkedHashSet<String>()
+        val stockSector = HashMap<String, String>()
+        sectors.forEach { s ->
+            val exact = try { db.sectorStockDao().getStockCodesBySector(s.code) } catch (_: Exception) { emptyList() }
+            val list = if (exact.isNotEmpty()) exact else byName[s.name]?.map { it.stock_code } ?: emptyList()
+            for (c in list) {
+                if (c.isBlank()) continue
+                mergeOrder.add(c); stockSector.putIfAbsent(c, s.name)
+                stockSector.putIfAbsent(c.replace(Regex("^(sh|sz|bj)"), ""), s.name)
+            }
+        }
+        if (mergeOrder.isEmpty()) {
+            context.log(nodeId, "⚠️ 周期性板块(${sectors.joinToString("、") { it.name }}) 无成分股数据，周期埋伏跳过")
+            return out
+        }
+        val rows = ArrayList<JSONObject>(); var scanned = 0; var asOf = ""
+        for (raw in mergeOrder) {
+            if (scanned >= scanCap) break
+            val bare = raw.replace(Regex("^(sh|sz|bj)"), "")
+            if (raw.startsWith("sh000") || raw.startsWith("sz399") || raw.startsWith("sh880") || raw.startsWith("bj")) continue
+            scanned++
+            val hist = loadHist(db, raw, bare)
+            if (hist.size < minSnapshots + maLong) continue
+            val name = hist.last().name.ifBlank { bare }
+            if (name.contains("ST") || name.contains("退")) continue
+            val secName = stockSector[raw] ?: stockSector[bare] ?: ""
+            val row = evalCyclical(bare, name, secName, hist) ?: continue
+            val d = row.optString("date"); if (d > asOf) asOf = d
+            rows.add(row)
+        }
+        val top = rows.sortedByDescending { it.optDouble("score", 0.0) }.take(topN)
+        val arr = JSONArray(); top.forEach { arr.put(it) }
+        out.put("as_of", asOf).put("rows", arr).put("scanned", scanned)
+            .put("hotSectors", JSONArray(sectors.map { it.name }))
+        val sb = StringBuilder()
+        sb.append("🔄 周期股低位+吸筹埋伏（近${lookbackDays}日）：")
+        sb.append(sectors.joinToString("、") { "${it.name}(资金${"%.1f".format(it.inflow / 1e8)}亿)" })
+        sb.append("\n   扫描 $scanned 只 → 命中 ${top.size} 只")
+        top.take(6).forEach { r ->
+            sb.append("\n   · ${r.optString("name")}(${r.optString("code")}) [${r.optString("sector")}] " +
+                "距60高${"%.1f".format(r.optDouble("dd60"))}% 放量${"%.0f".format(r.optDouble("volUp"))}% 价${"%.1f".format(r.optDouble("chg5"))}% " +
+                "${r.optString("reasons")} 分${"%.1f".format(r.optDouble("score"))}")
+        }
+        context.log(nodeId, sb.toString())
+        context.recordStockFlow(nodeId, nodeName, mergeOrder.size, top.size, mergeOrder.size - top.size,
+            "周期板块(资金流入) → 低位+放量不涨/吸筹/底背离", mergeOrder.take(5).toList(), top.take(5).map { it.optString("code") })
+        return out
+    }
+
+    private fun String.containsCycle(): Boolean = CYCLICAL_KEYWORDS.any { k -> this.contains(k) }
+
+    /**
+     * 周期股低位 + 主力悄咪咪建仓（多信号共振，依据 Wyckoff/VPA/Chaikin CMF/O'Neil 吸筹日）：
+     * 位置低位(硬闸) + 还没拉(硬闸) + 真实资金流入方向(CMF/VPA量价偏多/OBV) + ≥3 项共振。
+     * 不满足返回 null。
+     */
+    private fun evalCyclical(code: String, name: String, sectorName: String, hist: List<DailySnapshotEntity>): JSONObject? {
+        val n = hist.size
+        if (n < minSnapshots + maLong) return null
+        val closes = DoubleArray(n) { hist[it].close }
+        val highs = DoubleArray(n) { hist[it].high }
+        val lows = DoubleArray(n) { hist[it].low }
+        val vols = LongArray(n) { hist[it].volume ?: 0L }
+        val last = n - 1
+        val hi = (maxOf(0, last - ddWin + 1)..last).maxOf { closes[it] }
+        if (hi <= 0.0) return null
+        val dd = (closes[last] / hi - 1.0) * 100.0
+        if (dd > -18.0) return null  // 硬闸①：位置低位（高位放量=派发）
+        val v20 = avgVol(vols, maxOf(0, last - 19), last + 1)
+        val v5 = avgVol(vols, last - 4, last + 1)
+        val rvol = if (v20 > 0.0) v5 / v20 else 0.0
+        val window = vols.copyOfRange(maxOf(0, last - 19), last + 1)
+        val maxRvol = window.maxOrNull()?.toDouble()?.div(if (v20 > 0.0) v20 else 1.0) ?: 0.0
+        val gentle = rvol in 1.3..3.0 && maxRvol <= 4.0  // 温和放量(1.3~3倍)且剔除单日爆量
+        val chg5 = if (last >= 6) (closes[last] / closes[last - 5] - 1.0) * 100.0 else 0.0
+        val chg10 = if (last >= 11) (closes[last] / closes[last - 10] - 1.0) * 100.0 else 0.0
+        val chg20 = if (last >= 21) (closes[last] / closes[last - 20] - 1.0) * 100.0 else 0.0
+        // 「还没拉」硬闸：主力悄咪咪建仓(边买边卖)只会造成小幅震荡，绝不会突然暴涨；已拉完=派发末端，剔除
+        if (chg5 > 6.0 || chg10 > 12.0 || chg20 > 18.0) return null
+        // CMF(20) 蔡金货币流量：>0 表示资金在上涨交易日净流入（吸筹标准指标）
+        var cmf = 0.0
+        if (n >= 21) {
+            var num = 0.0; var den = 0.0
+            for (k in n - 20 until n) {
+                val h = highs[k]; val l = lows[k]; val c = closes[k]; val v = vols[k].toDouble()
+                val clv = if (h > l) ((c - l) - (h - c)) / (h - l) else 0.0
+                num += clv * v; den += v
+            }
+            cmf = if (den > 0.0) num / den else 0.0
+        }
+        // VPA 量价偏多（Effort vs Result）：近20日上涨日量能占比，跌时无量/涨时带量=吸筹
+        var upV = 0.0; var dnV = 0.0
+        for (k in maxOf(1, n - 20) until n) {
+            if (closes[k] >= closes[k - 1]) upV += vols[k] else dnV += vols[k]
+        }
+        val volSkew = if (upV + dnV > 0.0) upV / (upV + dnV) else 0.5
+        // O'Neil 吸筹日净额：近20日 (涨且放量) - (跌且放量)
+        var netAcc = 0
+        for (k in maxOf(1, n - 20) until n) {
+            val vup = vols[k] > vols[k - 1]
+            if (closes[k] > closes[k - 1] && vup) netAcc += 1
+            else if (closes[k] < closes[k - 1] && vup) netAcc -= 1
+        }
+        // OBV 上行（近20日）
+        var obv = 0.0
+        for (k in maxOf(1, n - 20) until n) obv += (if (closes[k] > closes[k - 1]) 1.0 else if (closes[k] < closes[k - 1]) -1.0 else 0.0) * vols[k]
+        val obvUp = obv > 0.0
+        // 结构：波幅收窄磨底 + 重心抬高(更高低点) + 弹簧震仓(Wyckoff spring)
+        val atr20 = if (n >= 20) (0..19).sumOf { highs[last - it] - lows[last - it] } / 20.0 / closes[last] else 0.0
+        val atr60 = if (n >= 60) (0..59).sumOf { highs[last - it] - lows[last - it] } / 60.0 / closes[last] else 0.0
+        val contract = atr20 > 0.0 && atr60 > 0.0 && atr20 < atr60 * 0.85
+        val recentLow = if (n >= 10) (n - 10 until n).minOf { lows[it] } else 0.0
+        val priorLow = if (n >= 30) (n - 30 until n - 10).minOf { lows[it] } else 0.0
+        val higherLow = priorLow > 0.0 && recentLow > priorLow * 0.995
+        var spring = false
+        if (n >= 25) {
+            val low20 = (n - 25 until n - 5).minOf { lows[it] }
+            var bday = -1
+            for (k in maxOf(0, n - 20) until n - 5) if (lows[k] < low20) bday = k
+            if (bday >= 0) {
+                val hr = if (highs[bday] > lows[bday]) (closes[bday] - lows[bday]) / (highs[bday] - lows[bday]) else 0.0
+                spring = hr > 0.5 && closes[last] > low20 * 1.01
+            }
+        }
+        // 多信号共振评分（单一信号不可靠，需共振；纯 churn 骗线需有真实资金流入方向）
+        val factors = ArrayList<Pair<String, Double>>()
+        if (cmf > 0.05) factors.add("CMF吸筹" to 12.0)
+        if (volSkew > 0.55) factors.add("量价偏多" to 10.0)
+        if (gentle) factors.add("温和放量" to 12.0)
+        if (obvUp) factors.add("OBV↑" to 10.0)
+        if (higherLow) factors.add("重心抬高" to 8.0)
+        if (contract) factors.add("波幅收窄磨底" to 6.0)
+        if (spring) factors.add("弹簧震仓" to 10.0)
+        if (netAcc > 0) factors.add("吸筹日+$netAcc" to 8.0)
+        // 必须有真实资金流入方向之一（否则只是放量震荡/对倒吸引注意力，非真吸筹）
+        val hasFlow = cmf > 0.05 || volSkew > 0.55 || obvUp
+        if (!hasFlow) return null
+        if (factors.size < 3) return null
+        val score = 50.0 + minOf(20.0, -dd) + factors.sumOf { it.second }
+        val reasons = factors.map { it.first }
+        return JSONObject().put("code", code).put("name", name).put("sector", sectorName)
+            .put("date", hist[last].date).put("close", round2(closes[last]))
+            .put("dd60", round2(dd)).put("volUp", round2((rvol - 1.0) * 100.0)).put("rvol", round2(rvol))
+            .put("cmf", round2(cmf)).put("volSkew", round2(volSkew)).put("netAcc", netAcc)
+            .put("chg5", round2(chg5)).put("chg10", round2(chg10)).put("chg20", round2(chg20))
+            .put("spring", spring).put("contract", contract).put("higherLow", higherLow)
+            .put("obvUp", obvUp).put("reasons", reasons.joinToString("、"))
+            .put("score", round2(score))
     }
 
     /** 单只个股埋伏信号评估；不满足任一条返回 null */

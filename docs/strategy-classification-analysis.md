@@ -543,7 +543,7 @@ sequenceDiagram
 ### 📂 保存建議
 
 - **如果你要替換原文件**：複製 **選項一** 的全部內容，粘貼到 `strategy-classification-analysis.md` 保存。
-- **如果你要拆分超短線模塊**：將 **選項二** 單獨保存為 `UltraShort_Module.md`，放在同一個 `E:\Android\work\dev\StockAnalysis\` 目錄下。
+- **如果你要拆分超短線模塊**：將 **選項二** 單獨保存為 `UltraShort_Module.md`，放在同一個 `E:\Android\alpha-quant-trading-system\` 目錄下。
 
 這兩份文檔現在完全匹配我們討論過的”動態開關”和”輕量級 Level2 過濾”邏輯，可以直接交付給 Android 開發同學進行編碼了！ 🚀
 

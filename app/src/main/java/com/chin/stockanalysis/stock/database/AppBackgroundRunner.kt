@@ -29,10 +29,42 @@ object AppBackgroundRunner {
     @Volatile
     var isQuantRunning = false
 
+    /** 暂停起始时刻（用于超时兜底） */
+    @Volatile
+    private var quantPauseAt = 0L
+
+    /** 单次暂停最长 30 分钟：即使没人调用 resume/clear（pipeline 异常提前 return），也自动恢复 */
+    private const val QUANT_PAUSE_MAX_MS = 30 * 60 * 1000L
+
+    /**
+     * 是否**当前**应暂停后台 AI 任务（2026-09-25）。
+     *
+     * 背景：DAG 的 `bg_manager` 节点（`BackgroundManagerNode`）只负责调用 [pauseForQuant]，
+     * 而 `resumeAfterQuant()` 全项目**没有调用点** —— 一旦跑过量化，标志永久为 true，
+     * 新闻搜索（HotSectorNewsUpdater）会被无限跳过。故读取一律走本属性：
+     * 带 30 分钟超时兜底，正常路径由 `DagTradeExecutor` 收尾时 [clearQuantFlag] 立即复位。
+     */
+    val isQuantPaused: Boolean
+        get() = isQuantRunning &&
+            (quantPauseAt <= 0 || System.currentTimeMillis() - quantPauseAt < QUANT_PAUSE_MAX_MS)
+
     /** 暂停后台 AI 任务（量化选股开始时调用） */
     fun pauseForQuant() {
         isQuantRunning = true
+        quantPauseAt = System.currentTimeMillis()
         Log.i(TAG, "⏸️ 量化选股开始，暂停后台 AI 任务")
+    }
+
+    /**
+     * 仅复位「量化运行中」标志（不重启监控任务）。
+     * 供 DAG 执行器收尾调用：执行器可能就在后台任务里跑，
+     * 直接调 [resumeAfterQuant] 会 cancel 掉自己的 monitorJob。
+     */
+    fun clearQuantFlag() {
+        if (isQuantRunning) {
+            isQuantRunning = false
+            Log.i(TAG, "▶️ 量化选股结束，后台 AI 任务已恢复")
+        }
     }
 
     /** 量化开始前，先确保新闻因子是最新的，然后再暂停后台 */
@@ -45,6 +77,7 @@ object AppBackgroundRunner {
             Log.w(TAG, "新闻刷新失败（不阻塞量化）: ${e.message}")
         }
         isQuantRunning = true
+        quantPauseAt = System.currentTimeMillis()
     }
 
     /** 恢复后台 AI 任务并立即触发一次（量化选股结束时调用） */
@@ -367,6 +400,10 @@ object AppBackgroundRunner {
                                     id = p.id,
                                     currentPrice = latest.close,
                                     pe = latest.pe,
+                                    // 2026-09-22 补 pb：此前该参数根本不存在，PB 永远写不进来。
+                                    // 注意日K补拉不带基本面（pe/pb 常为 0），DAO 已改为
+                                    // 「仅 >0 才覆盖」，不会再把这些字段反向清零。
+                                    pb = latest.pb,
                                     turnoverRate = latest.turnoverRate
                                 )
                             }
@@ -381,8 +418,86 @@ object AppBackgroundRunner {
             if (updatedCodes > 0) {
                 Log.i(TAG, "📈 实仓每日数据同步完成: $updatedCodes/${positions.size} 只, 新增 $totalRecords 条")
             }
+            // ★ 2026-09-22：补基本面（PE/PB/换手）。见函数注释 —— 实仓不在扫描池里，
+            //   全市场那条基本面 pipeline 覆盖不到它们，必须单独跑一次。
+            syncRealPositionFundamentals(db, positions, targetDate.format(DATE_FMT))
         } catch (e: Exception) {
             Log.w(TAG, "syncRealPositionDailyData 失败: ${e.message}")
+        }
+    }
+
+    /**
+     * 为**实仓专属代码**补基本面（PE / PB / 换手率 / 现价）。
+     *
+     * ## 为什么必须单独做（用户反馈"实仓 PE/PB 是空的"的根因）
+     *
+     * 项目里 PE/PB 有**两条**数据链路，而实仓两条都没走通：
+     *
+     * 1. **日K链路**（本类 `syncRealPositionDailyData`）走的是东财**日K接口**，
+     *    该接口**不含基本面**（没有 f9/f23）→ 逐只补日K拿到的 pe/pb 恒为 0。
+     * 2. **基本面链路**是 `EastMoneyStockSource.fetchRealtime` +
+     *    `FundamentalsProvider.fetchBulkFinance`，但它按**扫描池**批量跑
+     *    （`HistoricalDataFetcher` 里 `neededCodes = stocks`）——
+     *    手工录入 / OCR 的实仓股票**不在池内**，于是永远覆盖不到。
+     *
+     * 这里用**同一套数据源**、对实仓代码单独拉一次实时行情，保证实仓与池内
+     * 股票有同等的数据新鲜度。批量接口（50 只/次），开销很小。
+     */
+    private suspend fun syncRealPositionFundamentals(
+        db: StockDatabase,
+        positions: List<com.chin.stockanalysis.strategy.trade.RealPositionEntity>,
+        date: String
+    ) {
+        try {
+            val codes = positions.map { it.stockCode }.filter { it.isNotBlank() }.distinct()
+            if (codes.isEmpty()) return
+            val src = com.chin.stockanalysis.stock.data.sources.EastMoneyStockSource()
+            val quoteMap = src.fetchRealtime(codes)
+            if (quoteMap.isEmpty()) return
+            // 财务批量（ROE/毛利率/负债率/现金流）—— 与行情同一套 FundamentalsProvider
+            val financeMap =
+                com.chin.stockanalysis.strategy.data.FundamentalsProvider
+                    .fetchBulkFinance(neededCodes = codes)
+
+            var hit = 0
+            for (p in positions) {
+                val q = quoteMap[p.stockCode] ?: continue
+                // 三个字段全空则跳过，避免无谓的 DB 写
+                if (q.pe <= 0 && q.pb <= 0 && q.turnoverRate <= 0 && q.price <= 0) continue
+
+                // ① 实仓表：供实仓页面直接显示估值
+                db.realPositionDao().updateMarketData(
+                    id = p.id,
+                    // 实时价优先；拿不到（0）时传 0，DAO 侧保留原价
+                    currentPrice = if (q.price > 0) q.price else p.currentPrice,
+                    pe = q.pe, pb = q.pb, turnoverRate = q.turnoverRate
+                )
+
+                // ② daily_snapshot：**这一步不能省**。
+                //    选股/评估节点（DefensiveDividendNode / FinancialHealthNode /
+                //    SectorRelativePeNode / QuantFragmentBase 估值过高检查）读的都是
+                //    **daily_snapshot**，不是 real_positions；而且它们的门槛是硬过滤：
+                //        if (snap.pb <= 0 || snap.pb >= maxPb) return@mapNotNull null
+                //        if (snap.pe <= 0) return@mapNotNull null
+                //    → 实仓股票 PE/PB 为 0 时会被**直接剔除出候选**（表现为"实仓分析里
+                //      很多股票不见/数据空"）。所以必须把基本面回填到快照表。
+                val f = financeMap[p.stockCode]
+                try {
+                    db.dailySnapshotDao().updateFundamentals(
+                        code = p.stockCode, date = date,
+                        pe = q.pe, pb = q.pb, marketCap = q.marketCap,
+                        roeTTM = f?.roe ?: 0.0,
+                        grossMarginTTM = f?.grossMargin ?: 0.0,
+                        debtToAsset = f?.debtToAsset ?: 0.0,
+                        operatingCashFlow = f?.operatingCashFlow ?: 0.0,
+                        turnoverRate = q.turnoverRate
+                    )
+                } catch (_: Exception) { /* 快照行不存在等情况，不中断 */ }
+                hit++
+            }
+            if (hit > 0) Log.i(TAG, "📊 实仓基本面补齐: $hit/${positions.size} 只（PE/PB/换手 → real_positions + daily_snapshot）")
+        } catch (e: Exception) {
+            Log.w(TAG, "实仓基本面补齐失败: ${e.message}")
         }
     }
 
@@ -698,6 +813,7 @@ object AppBackgroundRunner {
                         id = p.id,
                         currentPrice = snap.close,
                         pe = snap.pe,
+                        pb = snap.pb,       // 2026-09-22：此前漏传，PB 永远写不进实仓表
                         turnoverRate = snap.turnoverRate
                     )
                 }

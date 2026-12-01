@@ -192,16 +192,16 @@ class HotSpotDrivenStrategy(
 
             StrategySignal(
                 stockCode = stock.code, stockName = stock.name, strategyId = id, category = category,
-                strength = strength.coerceAtMost(100),
+                signalStrength = strength.coerceAtMost(100),
                 action = when { strength >= 60 -> SignalAction.BUY; strength >= 35 -> SignalAction.WATCH; else -> SignalAction.HOLD },
                 reason = reason,
                 currentPrice = stock.price, changePercent = stock.changePercent
             )
-        }.filterNotNull().sortedByDescending { it.strength }.take(config.maxResults)
+        }.filterNotNull().sortedByDescending { it.signalStrength }.take(config.maxResults)
 
         if (signals.isNotEmpty()) {
             val top3 = signals.take(3)
-            Log.i("HotSpot", "Top3: ${top3.joinToString { "${it.stockName}=${it.strength}(${it.reason})" }}")
+            Log.i("HotSpot", "Top3: ${top3.joinToString { "${it.stockName}=${it.signalStrength}(${it.reason})" }}")
         }
 
         return Result.success(ScreeningResult(

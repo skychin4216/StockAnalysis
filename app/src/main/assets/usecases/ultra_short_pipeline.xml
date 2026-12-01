@@ -70,6 +70,13 @@
       <config><param name="holdingPeriod" value="ULTRA_SHORT" /></config>
     </Node>
     <Node id="n_inst_tips" name="机构线索加分" module="inst_tips" />
+    <!-- v6：先判方向（短/超短只剔除 DOWNTREND：震荡票是反弹与做T的标的，不剔除 OSCILLATION） -->
+    <Node id="n_direction" name="个股方向标签" module="direction_label">
+      <config>
+        <param name="exclude" value="DOWNTREND" />
+        <param name="penalty" value="25" />
+      </config>
+    </Node>
 
     <!-- AI+过滤 Layer 4-5 -->
     <Node id="n_ai" name="AI精选" module="ai_predict" />
@@ -79,6 +86,21 @@
       </config>
     </Node>
     <Node id="n_candle" name="K线形态侦测" module="candle_pattern" />
+    <!-- D+5 数据修正版买点闸门（Python 端已实现 module=d5_gate，待 APK 补节点后启用）
+         放量+强动量+浅回调+低开；否决 低波动/无动量/缩量/深回调/大跌票
+    <Node id="n_d5gate" name="D5数据闸门" module="d5_gate">
+      <config>
+        <param name="sourceNode" value="n_smart" />
+        <param name="amp20Min" value="2.46" />
+        <param name="gain5Min" value="0.30" />
+        <param name="volrMin" value="1.00" />
+        <param name="pull20Max" value="10.0" />
+        <param name="gain20Min" value="-11.0" />
+        <param name="gapMax" value="0.50" />
+        <param name="bonus" value="12" />
+      </config>
+    </Node>
+    -->
 
     <!-- 订单生成 Layer 6 -->
     <Node id="n_orders" name="买入订单生成" module="generate_orders">
@@ -105,8 +127,11 @@
     <Node id="n_merge_pos" name="持仓合并" module="position_merge" />
     <Node id="n_t1sell" name="T+1自动卖出" module="t1_auto_sell">
       <config>
-        <param name="stopLossPct" value="-5.0" />
-        <param name="takeProfitPct" value="3.0" />
+        <!-- 2026-09-27 按 _bt_d5 回测（生产池+闸门，1819笔）实测调参：
+             紧止损(-3)在这批票上是负期望（日振幅约3%，止损被反复打掉）。
+             宽止损 -12 + 止盈 +5 + D+5无条件清仓 = 胜率60.3%/期望+1.13%/盈亏比1.37/持仓2.0天 -->
+        <param name="stopLossPct" value="-12.0" />
+        <param name="takeProfitPct" value="5.0" />
       </config>
     </Node>
   </NodeList>
@@ -173,11 +198,19 @@
     <Link>
       <SourceNodeId>n_inst_tips</SourceNodeId>
       <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_direction</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_direction</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_smart</TargetNodeId>
       <TargetPortId>0</TargetPortId>
     </Link>
 
-    <!-- Layer 4 → 5: 主力资金过滤 → AI精选（最终裁切 take 5） -->
+    <!-- Layer 4 → 5: 主力资金过滤 → AI精选（最终裁切 take 5）
+         注：D5数据闸门(d5_gate) Python 端已实现（usecase_pipeline._d5_gate），
+         待 APK 端补 D5GateNode.kt + NodeRegistry 注册后再接线，避免 APK 未注册模块崩溃 -->
     <Link>
       <SourceNodeId>n_smart</SourceNodeId>
       <SourcePortId>0</SourcePortId>

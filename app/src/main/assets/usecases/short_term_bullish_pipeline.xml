@@ -99,6 +99,13 @@
       <config><param name="bullBoost" value="0.6" /><param name="bearPenalty" value="1.2" /><param name="veto" value="false" /><param name="vetoStrength" value="4" /><param name="minBars" value="30" /><param name="period" value="SHORT" /></config>
     </Node>
     <Node id="n_inst_tips" name="机构线索加分" module="inst_tips" />
+    <!-- v6：先判方向（短/超短只剔除 DOWNTREND：震荡票是反弹与做T的标的，不剔除 OSCILLATION） -->
+    <Node id="n_direction" name="个股方向标签" module="direction_label">
+      <config>
+        <param name="exclude" value="DOWNTREND" />
+        <param name="penalty" value="25" />
+      </config>
+    </Node>
 
     <!-- 新闻力度+轮动惩罚 Layer 3.5（并行评分，存入 context 供主力过滤读取） -->
     <Node id="n_news_str" name="新闻力度计算" module="news_strength">
@@ -123,6 +130,29 @@
       </config>
     </Node>
     <Node id="n_candle" name="K线形态侦测" module="candle_pattern" />
+
+    <!-- A 周期股标记（2026-09-25 用户需求）：回测已证「周期反转判据能预测业绩回升、
+         但预测不了股价收益」（TURN 中位 +16.59% vs 基准 +15.23%）→ 本节点只打标不改分 -->
+    <Node id="n_cyc_tag" name="周期股标记" module="cyclical_tag">
+      <config>
+        <param name="roeLow" value="8.0" />
+      </config>
+    </Node>
+
+    <!-- B 主力阶段打分（2026-09-25 用户需求 B）：把 main_force_stage 的结果接进主链。
+         它是**桥**：main_force_stage 吐 JSONObject(rows)，主链跑的是 MergedSignalPool，
+         两者不能直接 Link 串，故由本节点消费 stageOutputs["main_force_stage"] 后
+         调整 StrategySignal 强度。分数为回测标定（2026-09-25 修订：DUMP -8 只扣分，
+         仅高位 chg20>=20 + 放量滞涨 conf>=0.8 才硬剔除；WASH +9/BUILD +5/PULL 0 追高 -3）。
+         依据 _mf_dump_backtest.py：DUMP 整体 fwd5 +0.81% 优于基线（抛了就卖飞），
+         高位放量滞涨子集 fwd5 -3.12%、下跌概率 68.6%。
+         未挂 main_force_stage 时安全透传，不改变输出。 -->
+    <Node id="n_mf_score" name="主力阶段打分" module="main_force_score">
+      <config>
+        <param name="env" value="bullish" />
+        <param name="dropDump" value="1" />
+      </config>
+    </Node>
 
     <!-- 新闻拦截 Layer 6 -->
     <Node id="n_newsguard" name="新闻拦截+技术过滤" module="news_guard">
@@ -275,6 +305,12 @@
     <Link>
       <SourceNodeId>n_inst_tips</SourceNodeId>
       <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_direction</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_direction</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_smart</TargetNodeId>
       <TargetPortId>0</TargetPortId>
     </Link>
@@ -295,9 +331,23 @@
       <TargetPortId>0</TargetPortId>
     </Link>
 
-    <!-- Layer 4 → 5: 主力资金过滤 → 新闻拦截+技术过滤 -->
+    <!-- Layer 4 → 4.5: 主力资金过滤 → 周期股标记（A：只打标不改分） -->
     <Link>
       <SourceNodeId>n_smart</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_cyc_tag</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+
+    <!-- Layer 4.5 → 4.6 → 5: 周期股标记 → 主力阶段打分 → 新闻拦截+技术过滤 -->
+    <Link>
+      <SourceNodeId>n_cyc_tag</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_mf_score</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_mf_score</SourceNodeId>
       <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_newsguard</TargetNodeId>
       <TargetPortId>0</TargetPortId>

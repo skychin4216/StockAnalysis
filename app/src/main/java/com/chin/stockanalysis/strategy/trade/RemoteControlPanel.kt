@@ -1,15 +1,18 @@
 package com.chin.stockanalysis.strategy.trade
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.EditText
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -37,19 +40,24 @@ import org.json.JSONObject
  * - RemoteControlDialog（全屏）：AI 对话框「📡 远程」按钮等打开，含任务列表
  * - StrategyImportFragment「🎛 远程」卡片（compact=true）：数据→PC参数 页
  *
- * ## 布局（2026-09-22 用户指定）
+ * ## 布局（2026-09-22 精简版）
  * 1. `🌐 远程控制` 标题 + 中继状态（`设备ID · 同步时间 MM-dd HH:mm:ss`）+ 测试中继连接
  * 2. 快捷任务（预设控件，一键与 PC 端 exe 沟通）
- * 3. **五个 Tab**（各一套独立滚动容器，内容完全隔离）：`对话 股票 任务 日志 全部`，
+ * 3. **三个 Tab**（各一套独立滚动容器，内容完全隔离）：`对话 股票 日志`，
  *    行尾是 `🗑 清空`（二次点击确认；与 Tab 同基线对齐）
  * 4. 输入框 + 发送（置于会话区**下方**）
+ * 5. 任务区块（**底部常驻，默认隐藏**，仅在真有任务时显示）
+ *
+ * > ⚠️ 2026-09-22 由 5 个 Tab 减到 3 个：行内是固定高度横向 LinearLayout，
+ * > 5 个 Tab 的总宽已超常见屏宽，把行尾 `weight=1f` 的柔性间距压成 0，
+ * > **「清空」被挤出屏幕右侧**（用户反馈"清空控件没有显示"）。
  *
  * ## Tab 职责（各司其职）
  * - **对话** = 结论：`我 ↔ CodeBuddy` 的双向问答，一行摘要
  * - **股票** = ★ 选到的股票：PC 推送的选股结果，本地持久化（2026-09-22 新增）
- * - **任务** = 原底部任务区块（状态 + 取消）
  * - **日志** = 过程：仅 PC 端 exe 任务输出（`🖥`）
- * - **全部** = 完整时间线：对话 + 日志 + 选股按发生顺序穿插
+ * - ~~**任务**~~ = 移出 Tab，改**底部按需显示**（含「取消」，不能删）
+ * - ~~**全部**~~ = 移出 Tab；容器仍保留并照常累积（内部排查用时间线），只是不显示
  *
  * ## 消息来源（刻意区分）
  * - `我:` —— 本机发出（右对齐绿气泡）
@@ -74,7 +82,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
 
     private var statusTv: TextView? = null
     private var taskListBox: LinearLayout? = null
-    private var syncTv: TextView? = null
+    private var syncTv: TextView? = null   // 设备·同步时间文本（2026-09-24 起作为「快捷任务」区标题常驻显示）
+    // 2026-09-22：任务区块从「任务」Tab 回归底部。默认 GONE，只在真有任务时显示。
+    private var taskBlock: ScrollView? = null
 
     // 会话区（对话 / 日志 / 全部 / 任务 —— 四个 Tab 各自一套独立滚动容器）
     private var msgInput: EditText? = null
@@ -92,6 +102,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     /** 回放历史时置位：此期间的 addMsgRow 不再重复落盘（否则会自我叠加） */
     private var restoring = false
 
+    /** 「正在分析 ...」占位行的 view 引用（结果到达时原地更新，不新增一条）。 */
+    private var pendingAnalysisRefs: MutableList<TextView>? = null
+
     private companion object {
         const val CAT_CHAT = "chat"   // 对话（我 / CodeBuddy）
         const val CAT_LOG = "log"     // PC 端 exe 任务日志
@@ -103,6 +116,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         const val PC_LOG_PREFIX = "🖥"
 
         /** 「股票」Tab 的来源标签；PC 推送的选股结果用它标记。 */
+
+        /** PC 端「正在分析」占位文案（与 _msg_responder.py 的 ACK 保持一致）。 */
+        const val PC_ANALYZING = "收到，正在执行…"
         const val STOCK_PREFIX = "🎯"
 
         /**
@@ -116,6 +132,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         const val CHAT_SUMMARY_MAX = 60
 
         // ── 聊天记录持久化（跨 Dialog 开关 / 跨进程重启保留）──
+        private const val TAG = "RemoteControlPanel"
+
         const val PREF_FILE = "remote_control"
         const val PREF_HISTORY = "history"
         const val PREF_SEQ = "reply_seq"
@@ -125,8 +143,38 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         const val HISTORY_MAX = 300      // 超过则丢弃最旧的，避免无限膨胀
         const val STOCK_MAX = 500        // 「股票」Tab 最多保留的条数
 
-        /** Tab 展示顺序（2026-09-22 用户指定）：对话 → 股票 → 任务 → 日志 → 全部 */
-        val TAB_ORDER = listOf(CAT_CHAT, CAT_STOCK, CAT_TASK, CAT_LOG, CAT_ALL)
+        /**
+         * 手机上**内联显示**的关键列（按名在表头里定位）。
+         *
+         * 完整表有 29 列，手机上横着放会滚到看不见「股票名称」。
+         * 所以内联只放最常扫的几列，**点行**再看全部字段。
+         * 兜底：若 PC 改了表头导致这些列都找不到，则用前 8 列。
+         */
+        val TABLE_INLINE_COLS = listOf(
+            "股票名称", "代码", "主力成本", "机构股", "国家队", "PE静", "距60日高", "今日", "备注"
+        )
+
+        /**
+         * Tab 展示顺序（2026-09-22 精简为 3 个）。
+         *
+         * ## 为什么从 5 个减到 3 个
+         * Tab 行是**固定高度、横向 LinearLayout**，各 Tab 均为 `WRAP_CONTENT`。
+         * 5 个 Tab 的总宽已超过常见手机屏宽，行尾那个 `weight=1f` 的柔性间距被压成 0，
+         * **「🗑 清空」被挤出屏幕右侧 → 用户反馈"清空控件没有显示"**。
+         * 减到 3 个后留白充足，清空稳定可见（这是本次改动的直接目的）。
+         *
+         * - 「任务」→ 移出 Tab，改为**底部常驻区块**（`taskBlock`）。注意它**不能直接删**：
+         *   里面有「取消任务」按钮，关系到真金白银的撤单/止损。为不浪费空间，
+         *   该区块**只在真有任务时才显示**（见 `refreshTasks`）。
+         * - 「全部」→ 容器保留并照常累积（完整时间线，内部排查用），只是不再显示。
+         */
+        val TAB_ORDER = listOf(CAT_CHAT, CAT_STOCK, CAT_LOG)
+
+        /**
+         * 不占 Tab 位、但容器必须存在以承接写入的分类。
+         * 若容器不存在，`addTo(CAT_ALL, …)` 的时间线会静默丢失（后续排查无据可查）。
+         */
+        val HIDDEN_CATS = listOf(CAT_ALL)
     }
 
     private fun prefs() =
@@ -165,50 +213,29 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     private fun buildView(): View {
         val root = this
 
-        // ── 中继单行头部：左侧「测试中继连接」按钮 + **右侧**并入的设备/同步信息 ──
-        //
-        // ★ 面板本身**不再**无条件渲染「🌐 远程控制」标题 —— RemoteControlDialog 顶部
-        //   已有标题栏，两处都画会重复；只有 compact（StrategyImportFragment 卡片）
-        //   没有外层标题时才补一个。
+        // ── 顶部头部：标题「🌐 远程控制  🔗 中继连接」──
+        // 2026-09-24 用户：标题含双连接标识；「测试中继连接」按钮按用户要求删除（连接状态改由下方 syncTv 常驻显示）。
+        // 测试按钮上提到标题行；设备/同步文本「没必要」单独显示（连接结果走 Toast + 任务区 statusTv）。
         val cfgBox = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(12.dp(), 6.dp(), 12.dp(), 6.dp())
             setBackgroundColor(0xFFEDE7F6.toInt())
         }
-        if (compact) {
-            cfgBox.addView(TextView(context).apply {
-                text = "🌐 远程控制"
-                textSize = 15f
-                setTextColor(0xFF4527A0.toInt())
-                setTypeface(null, Typeface.BOLD)
-            })
-        }
         val headRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        headRow.addView(TextView(context).apply {
-            text = "🔗 测试中继连接"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setPadding(10.dp(), 6.dp(), 10.dp(), 6.dp())
-            background = rnd(0xFF00838F.toInt(), 6.dp())
-            setOnClickListener { saveAndTest() }
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        // 设备 ID + **具体同步时间点**：CosRelayClient.statusText() 只给相对时间
-        // （「X 分钟前」），这里改成绝对时间；已并入按钮右侧，不再单独占一行。
-        syncTv = TextView(context).apply {
-            text = syncStatusText()
-            textSize = 10f
-            setTextColor(0xFF7B1FA2.toInt())
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            maxLines = 2
-        }
-        headRow.addView(syncTv, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-            leftMargin = 8.dp()
-        })
-        cfgBox.addView(headRow)
+        if (compact) {
+            headRow.addView(TextView(context).apply {
+                text = "🌐 远程控制   🔗 中继连接"
+                textSize = 15f
+                setTextColor(0xFF4527A0.toInt())
+                setTypeface(null, Typeface.BOLD)
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    rightMargin = 8.dp()
+                })
+            }
+            cfgBox.addView(headRow)
         root.addView(cfgBox)
 
         // ── 快捷任务按钮 ──
@@ -216,21 +243,37 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             orientation = LinearLayout.VERTICAL
             setPadding(12.dp(), 8.dp(), 12.dp(), 8.dp())
         }
-        quick.addView(TextView(context).apply {
-            text = "▶ 快捷任务（预设控件，一键与 exe 沟通）"
+        // 2026-09-24：原「快捷任务（预设控件，一键与 exe 沟通）」标题，按用户要求改为
+        // 「常驻的设备·同步时间」文本（syncTv）——连接状态随时可见；下方按钮仍是一键与 exe 沟通。
+        syncTv = TextView(context).apply {
+            text = syncStatusText()
             textSize = 13f
             setTextColor(0xFF4527A0.toInt())
             setTypeface(null, Typeface.BOLD)
-        })
+        }
+        quick.addView(syncTv)
         quick.addView(flowRow(arrayOf(
             "📊 每日选股+发布" to "select.run",
             "📈 滚动回测" to "backtest.walk",
             "⚙ 自动拟合参数" to "fit.auto",
             "🗄 刷新K线缓存" to "data.refresh",
-            "☁ 上传到COS" to "cloud.upload",
+            // 2026-09-26 更名：传的是「拟合参数 backtest_params.json」，
+            // 与「📊 每日选股+发布」（选股+推送+顺带传候选）不是一回事
+            "☁ 上传拟合参数" to "cloud.upload",
             "📋 季度复盘" to "backtest.quarter",
+            // 2026-09-26 新增（用户需求③）：对应 PC 侧 TASK_TYPES 的 data.backfill /
+            //   backtest.dump / holdings.sync / tplan.batch
+            "🗂 强制拉全历史" to "data.backfill",
+            "🚦 DUMP出货回测" to "backtest.dump",
+            "📥 同步APK持仓" to "holdings.sync",
+            "🎯 生成做T计划" to "tplan.batch",
         )) { submit(it) })
         root.addView(quick)
+
+        // ── 🛡 交易风控闸门（2026-09-26 用户需求）──
+        //    单一事实源在 PC（data/trade_guard.json，smalltools/_trade_guard.py），
+        //    这里只是遥控器：改完保存即写 PC，PC/APK 执行层下次读取即生效。
+        root.addView(buildGuardBox())
 
         // ── 💬 会话区（微信/QQ 气泡式：对话记录 + PC 端 exe 日志；输入框在下方） ──
         val msgPanel = LinearLayout(context).apply {
@@ -238,28 +281,28 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setPadding(8.dp(), 6.dp(), 8.dp(), 6.dp())
             setBackgroundColor(0xFFF2F3F5.toInt())
         }
-        // ── 五个 Tab：各司其职、内容**完全隔离**（不再是一个列表做可见性过滤） ──
-        //   对话 = 仅「我 ↔ CodeBuddy」的双向问答（结论，一行摘要）
-        //   股票 = ★ 选到的股票（PC 推送的选股结果，本地持久化，2026-09-22 新增）
-        //   任务 = 原底部任务区块（状态行 + 任务卡）
+        // ── 三个 Tab（2026-09-22 精简）：内容**完全隔离**，各自一套容器 ──
+        //   对话 = 我 ↔ CodeBuddy 的双向问答（结论，一行摘要）
+        //   股票 = ★ 选到的股票（PC 推送的选股结果，本地持久化）
         //   日志 = 仅 PC 端 exe 任务输出（🖥），不含聊天
-        //   全部 = 完整时间线：对话 + 日志按发生顺序穿插，排查问题看这里
+        //
+        // 「任务」「全部」已移出 Tab 行（见 TAB_ORDER 注释：5 个 Tab 会把行尾
+        // 「清空」挤出屏幕）。Tab 内边距同时从 14dp 收到 11dp，进一步留出余量，
+        // 保证窄屏（320dp）下「清空」也完整可见。
         val tabs = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         listOf(
             "对话" to CAT_CHAT,
-            "股票" to CAT_STOCK,
-            "任务" to CAT_TASK,
+            "量化精选" to CAT_STOCK,
             "日志" to CAT_LOG,
-            "全部" to CAT_ALL,
         ).forEach { (label, cat) ->
             tabs.addView(TextView(context).apply {
                 text = "$label 0"
                 textSize = 12f
                 gravity = Gravity.CENTER
-                setPadding(14.dp(), 4.dp(), 14.dp(), 4.dp())
+                setPadding(11.dp(), 4.dp(), 11.dp(), 4.dp())
                 background = rnd(0xFFDDDDDD.toInt(), 12.dp())
                 tabLabels[cat] = label
                 tabCounts[cat] = 0
@@ -270,7 +313,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 bottomMargin = 4.dp()
             })
         }
-        // ── 🗑 清空：放在 Tab 行末尾（仅清空会话历史，不影响「任务」列表）──
+        // ── 🗑 清空：放在 Tab 行末尾（清空会话+选股记录，不动「任务」）──
         tabs.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))   // 柔性间距，把它推到最右
         var clearArmed = false
         tabs.addView(TextView(context).apply {
@@ -318,26 +361,15 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 orientation = LinearLayout.VERTICAL
                 setPadding(6.dp(), 6.dp(), 6.dp(), 6.dp())
             }
-            // 「任务」Tab 的内容 = 原底部区块（状态行 + 任务卡片）
-            if (cat == CAT_TASK) {
-                statusTv = TextView(context).apply {
-                    setPadding(4.dp(), 4.dp(), 4.dp(), 4.dp())
-                    textSize = 12f
-                    setTextColor(0xFF546E7A.toInt())
-                    text = "连接中…"
-                }
-                box.addView(statusTv)
-                taskListBox = LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(6.dp(), 4.dp(), 6.dp(), 4.dp())
-                }
-                box.addView(taskListBox, LinearLayout.LayoutParams(
-                    MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            }
             sv.addView(box, ViewGroup.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             chatScrolls[cat] = sv
             chatBoxes[cat] = box
             bodyHost.addView(sv, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        }
+        // 隐藏容器：不进 bodyHost（不占显示），但必须存在以承接写入 —— 否则
+        // 「全部」时间线会在 addTo 时静默丢弃，出问题时无从追溯。
+        HIDDEN_CATS.forEach { cat ->
+            chatBoxes[cat] = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         }
         msgPanel.addView(
             bodyHost,
@@ -348,7 +380,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // 输入行：放在会话区**下方**，与微信/QQ 一致
         val inputRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         msgInput = EditText(context).apply {
-            hint = "输入指令…（发送后由 PC 端 CodeBuddy 处理并回复）"
+            hint = "输入指令…（发送后由 PC 处理并回复）"
             textSize = 13f
             setSingleLine(false)
             maxLines = 3
@@ -370,10 +402,166 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         })
         root.addView(msgPanel, LinearLayout.LayoutParams(MATCH_PARENT, 0, if (compact) 1f else 2f))
 
+        // ── 任务区块（2026-09-22 从「任务」Tab 回归底部）──
+        // 移出 Tab 的原因见 TAB_ORDER 注释（5 个 Tab 会把行尾「清空」挤出屏幕）。
+        // **不能直接删除** —— 这里有「取消任务」按钮，关系到真金白银的撤单/止损。
+        // 为不白占空间，默认 GONE，**只在真有任务时才显示**（见 refreshTasks）。
+        statusTv = TextView(context).apply {
+            setPadding(4.dp(), 3.dp(), 4.dp(), 3.dp())
+            textSize = 11f
+            setTextColor(0xFF546E7A.toInt())
+            text = "连接中…"
+        }
+        taskListBox = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(6.dp(), 2.dp(), 6.dp(), 4.dp())
+        }
+        taskBlock = ScrollView(context).apply {
+            isFillViewport = true
+            visibility = View.GONE
+            setBackgroundColor(0xFFFAFAFA.toInt())
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(statusTv)
+                addView(taskListBox, LinearLayout.LayoutParams(
+                    MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }, ViewGroup.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        root.addView(taskBlock, LinearLayout.LayoutParams(MATCH_PARENT, 92.dp()))
+
         // 注1：原先这里还有一个独立的深色「日志区」—— 已并入会话区，成为「日志」Tab。
-        // 注2：原先底部还有「状态行 + 任务列表」两个 view —— 2026-09-21 已收编为
-        //      「任务」Tab（见上方 TAB_ORDER），底部不再单独占位。
+        // 注2：「任务」原收编为 Tab，2026-09-22 因 Tab 行溢出而回归底部，改为按需显示。
         return root
+    }
+
+    /**
+     * 🛡 交易风控闸门控件区（2026-09-26 用户需求）。
+     *
+     * 用户要能在手机上随时改：要不要自动买卖 / 单笔最多多少股 / 单价不超过多少。
+     * 配置**不放 APK**（换手机、重装就丢），而是写 PC 的 `data/trade_guard.json`；
+     * PC 与 APK 的执行层（`_trade_gateway.place()` 等）下单前统一读它。
+     */
+    private fun buildGuardBox(): LinearLayout {
+        val box = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12.dp(), 6.dp(), 12.dp(), 8.dp())
+            setBackgroundColor(0xFFFFF8E1.toInt())
+        }
+        box.addView(TextView(context).apply {
+            text = "🛡 交易风控闸门（自动买卖 · 单笔股数/单价上限）"
+            textSize = 12f
+            setTextColor(0xFF6D4C41.toInt())
+            setTypeface(null, Typeface.BOLD)
+        })
+
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val swAuto = android.widget.Switch(context).apply {
+            text = "自动买卖"; textSize = 12f
+            setTextColor(0xFF4E342E.toInt())
+        }
+        val etQty = EditText(context).apply {
+            hint = "最大股数"; textSize = 12f; isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val etAmount = EditText(context).apply {
+            hint = "限制总价（0=不限制）"; textSize = 12f; isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+                android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        row.addView(swAuto)
+        row.addView(etQty)
+        row.addView(etAmount)
+        box.addView(row)
+
+        val status = TextView(context).apply {
+            text = "…读取中"; textSize = 11f
+            setTextColor(0xFF795548.toInt())
+            setPadding(0, 4.dp(), 0, 0)
+        }
+        val btnRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+
+        btnRow.addView(TextView(context).apply {
+            text = "💾 保存到 PC"
+            textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(14.dp(), 8.dp(), 14.dp(), 8.dp())
+            background = rnd(0xFF00897B.toInt(), 6.dp())
+            setOnClickListener {
+                val patch = JSONObject()
+                    .put("enabled", swAuto.isChecked)
+                    .put("maxOrderQty",
+                        etQty.text.toString().trim().toIntOrNull() ?: 500)
+                    .put("maxOrderAmount",
+                        etAmount.text.toString().trim().toDoubleOrNull() ?: 0.0)
+                status.text = "保存中…"
+                scope.launch {
+                    try {
+                        val j = JSONObject(PcBridgeClient.guardSet(patch))
+                        status.text = if (j.optBoolean("ok"))
+                            "✅ 已写入 PC：" + describeGuard(j.optJSONObject("guard"))
+                        else "❌ " + j.optString("error", "保存失败")
+                    } catch (e: Exception) {
+                        status.text = "❌ 保存失败：${e.message}"
+                    }
+                }
+            }
+        })
+        btnRow.addView(TextView(context).apply {
+            text = "🔄 读取"
+            textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(14.dp(), 8.dp(), 14.dp(), 8.dp())
+            background = rnd(0xFF5C6BC0.toInt(), 6.dp())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = 6.dp() }
+            setOnClickListener { loadGuard(swAuto, etQty, etAmount, status) }
+        })
+        box.addView(btnRow)
+        box.addView(status)
+        loadGuard(swAuto, etQty, etAmount, status)
+        return box
+    }
+
+    /** 读 PC 风控闸门并回填控件。 */
+    private fun loadGuard(
+        swAuto: android.widget.Switch,
+        etQty: EditText,
+        etAmount: EditText,
+        status: TextView
+    ) {
+        scope.launch {
+            try {
+                val j = JSONObject(PcBridgeClient.guardGet())
+                val g = j.optJSONObject("guard")
+                if (j.optBoolean("ok") && g != null) {
+                    swAuto.isChecked = g.optBoolean("enabled", false)
+                    etQty.setText(g.optInt("maxOrderQty", 500).toString())
+                    etAmount.setText(g.optDouble("maxOrderAmount", 0.0).toString())
+                    status.text = "PC 当前：" + describeGuard(g)
+                } else {
+                    status.text = "❌ " + j.optString("error", "读取失败")
+                }
+            } catch (e: Exception) {
+                status.text = "❌ 读取失败（中继不可达）：${e.message}"
+            }
+        }
+    }
+
+    /** 把闸门 JSON 压成一行人话。 */
+    private fun describeGuard(g: JSONObject?): String {
+        if (g == null) return "—"
+        return "%s · 影子模式%s · 单笔≤%d股 · 总价≤%.0f · 每日≤%d笔（%s）".format(
+            if (g.optBoolean("enabled", false)) "自动买卖：开" else "自动买卖：关",
+            if (g.optBoolean("dryRun", true)) "开" else "关",
+            g.optInt("maxOrderQty", 0),
+            g.optDouble("maxOrderAmount", 0.0),
+            g.optInt("dailyMaxOrders", 0),
+            g.optString("updatedAt", "未更新"),
+        )
     }
 
     private fun flowRow(pairs: Array<Pair<String, String>>, onClick: (String) -> Unit): LinearLayout {
@@ -423,6 +611,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 val j = PcBridgeClient.ping()
                 statusTv?.text = "✅ 中继已连通 ${j.optString("server", "PC")}"
                 syncTv?.text = syncStatusText()      // 刷新「设备 · 同步时间」
+                Toast.makeText(context, "✅ 中继已连通", Toast.LENGTH_SHORT).show()
                 refreshTasks()
                 startMsgPolling()
             } catch (e: Exception) {
@@ -454,7 +643,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 if (j.optBoolean("ok", false)) {
                     // 已送达后淡出（4 秒），不长期占用视觉
                     setStatus(refs, "✅ 已送达", 0xFF7CB342.toInt(), clearAfterMs = 4000)
-                    Toast.makeText(context, "已发送给 CodeBuddy", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "已发送", Toast.LENGTH_SHORT).show()
                 } else {
                     val err = j.optString("error", "未知错误")
                     setStatus(refs, "❌ 失败：$err", 0xFFC62828.toInt())
@@ -472,6 +661,13 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         msgPollJob?.cancel()
         msgPollJob = scope.launch {
             while (isActive) {
+                // ── ① 拉 AI 回复（outbox）与 ② 拉 PC 主动推送，**必须各自独立 try** ──
+                //
+                // ★ 2026-09-22 修复：原先 fetchPushes 嵌在回复轮询的 try 里面
+                //   （内层还有一个自己的 catch，但**外层一抛就整段跳过**）。
+                //   后果：只要回复接口有任何一次失败（网络抖动 / 中继超时 / 返回非 JSON），
+                //   当轮的「选股推送」就完全不消费 —— 表现就是用户反馈的
+                //   **「股票 Tab 一直没有收到推送」**。两个通道本无依赖，不该互相拖累。
                 try {
                     val r = PcBridgeClient.fetchMsgReplies(after = lastReplySeq)
                     val j = JSONObject(r)
@@ -479,8 +675,29 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     for (i in 0 until msgs.length()) {
                         val m = msgs.getJSONObject(i)
                         // content = 结论 → 对话（一行摘要）；detail = 过程 → 日志（逐行）
-                        addMsgRow(m.optString("content"), prefix = "CodeBuddy:",
-                            category = CAT_CHAT, fromApk = false)
+                        // ★ 2026-09-23 用户口径：去掉「CodeBuddy:」前缀；PC 的
+                        //   「收到，正在执行…」占位行在结果到达时**原地更新**（微信式）。
+                        val text = m.optString("content")
+                        if (text == PC_ANALYZING && pendingAnalysisRefs != null) {
+                            // 重复占位，忽略
+                        } else if (text == PC_ANALYZING) {
+                            // 占位行：不持久化（结果到达时原地更新并另行落历史）
+                            pendingAnalysisRefs = addMsgRow(text, prefix = "",
+                                category = CAT_CHAT, fromApk = false, persist = false)
+                        } else if (pendingAnalysisRefs != null) {
+                            val refs = pendingAnalysisRefs!!
+                            if (refs.size >= 2) {
+                                refs[0].text = text                 // 时间线：完整
+                                refs[1].text = summarize(text, "")  // 对话：一行摘要
+                            } else {
+                                refs.forEach { it.text = text }
+                            }
+                            pendingAnalysisRefs = null
+                            appendHistory(text, "", CAT_CHAT, fromApk = false)
+                        } else {
+                            addMsgRow(text, prefix = "",
+                                category = CAT_CHAT, fromApk = false)
+                        }
                         val detail = m.optString("detail")
                         if (detail.isNotBlank()) {
                             detail.split("\n").filter { it.isNotBlank() }.forEach { line ->
@@ -491,17 +708,18 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     lastReplySeq = j.optInt("after", lastReplySeq)
                     // 持久化已读游标 → 重开面板不会把历史回复再灌一遍
                     prefs().edit().putInt(PREF_SEQ, lastReplySeq).apply()
+                } catch (e: Exception) {
+                    // 未连接 / 网络不可达 / 返回非 JSON：只记日志，**不阻断下面的推送轮询**
+                    Log.w(TAG, "拉取回复失败（不影响推送轮询）: ${e.message}")
+                }
 
-                    // ★ PC 主动推送（选股结果 / 情报 / 信号）。
-                    //   fetchPushes 内部自带 seq 游标（CosRelayClient.KEY_PUSH_SEQ），
-                    //   已消费的不会重复回来，重启也不会漏。
-                    try {
-                        for (p in PcBridgeClient.fetchPushes(limit = 30)) consumePush(p)
-                    } catch (_: Exception) {
-                        // 中继不可用/未登记设备 → 静默
-                    }
-                } catch (_: Exception) {
-                    // 未连接或网络不可达，静默继续
+                // ── ② PC 主动推送（选股结果 / 情报 / 信号）──
+                // fetchPushes 内部自带 seq 游标（CosRelayClient.KEY_PUSH_SEQ），
+                // 已消费的不会重复回来，重启也不会漏。
+                try {
+                    for (p in PcBridgeClient.fetchPushes(limit = 30)) consumePush(p)
+                } catch (e: Exception) {
+                    Log.w(TAG, "拉取推送失败: ${e.message}")
                 }
                 delay(3000)
             }
@@ -511,16 +729,24 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     /**
      * 消费一条 PC 主动推送（`pc/push/{deviceId}/`）。
      *
-     * 信封结构（`cos_relay.make_envelope`，method="push"）：
-     * `{kind, params:{title, content, payload}, seq, ts}`。
+     * ## ⚠️ 信封字段：消息类型在 `method` 而不是 `kind`（2026-09-22 修复）
      *
-     * **分流原则 —— 「股票」Tab 只放选股结果**：
-     * - kind ∈ STOCK_KINDS（candidates / stock / picks）→ 逐条进「股票」Tab
-     * - 其余（notice / intel / signal…）→ 进「对话」一行摘要
-     * 否则情报、信号会和系统通知一起把选出来的票淹没。
+     * `cos_relay.make_envelope(kind, method, params, ...)` 的信封是：
+     * ```
+     * {v, msgId, deviceId, seq, ts, kind, method, params, replyTo, ok, data, err, sig}
+     *                     ↑      ↑
+     *                  'push'   'candidates' / 'notice' / 'intel'   ← 真正的消息类型
+     * ```
+     * 即 **`kind` 恒为字符串 `"push"`（信封类型），业务类型在 `method`**。
+     *
+     * 本方法原先读的是 `p.optString("kind")` → 永远拿到 `"push"`，
+     * 永远不等于 `candidates` → **「股票」Tab 从上线起一条都收不到**
+     * （正是用户反馈的"股票 tab 没有收到推送"）。
+     * 现已改为优先读 `method`，并保留 `kind` 兜底以防 PC 侧后续改口径。
      */
     private fun consumePush(p: JSONObject) {
-        val kind = p.optString("kind")
+        // 优先 method（正确字段）；kind 仅作兜底（老格式 / 未来改动）
+        val kind = p.optString("method").ifBlank { p.optString("kind") }
         val params = p.optJSONObject("params") ?: return
         val title = params.optString("title")
         val content = params.optString("content")
@@ -528,11 +754,25 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         val stamp = p.optLong("ts", System.currentTimeMillis() / 1000) * 1000
         val ts = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(stamp))
 
+        // ★ 2026-09-22：非选股类推送（情报 / 信号 / 复盘 / 盘中总结…）改投**日志 Tab**。
+        //   原先一律进「对话」，而盘中每 10 分钟一轮选股/情报，把对话刷得看不见真正问答
+        //   —— 用户要求「对话 Tab 只显示我输入的指令和 AI 的响应」。
+        //   日志 Tab 本来就是「PC 端 exe 输出」，这些节奏性推送正属此类。
         if (kind !in STOCK_KINDS) {
             val one = listOf(title, content).filter { it.isNotBlank() }.joinToString(" — ")
             if (one.isNotBlank()) {
-                addMsgRow(one, prefix = "🔔", category = CAT_CHAT, fromApk = false)
+                addMsgRow(one, prefix = "🔔", category = CAT_LOG, fromApk = false)
             }
+            return
+        }
+
+        // ★★ 2026-09-22 用户方案A：**结构化表格段**（APK 原生渲染，不传图）。
+        //   体积 12.2 KB vs 长图 1517 KB（**降约 124 倍**），且文字可复制、可搜索、
+        //   点行看全字段。长图是当初为「微信比例字体」做的妥协，APK 没有这个约束。
+        val sections = payload?.optJSONArray("sections")
+        if (sections != null && sections.length() > 0) {
+            addStockTable(sections, ts, title)
+            appendStockFiles(payload, ts)      // 兼容：若同时带了附件（按需导出场景）
             return
         }
 
@@ -556,20 +796,27 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     addStockPick(code = it.toString(), ts = ts)
                 }
             }
+            // 一行摘要也进**日志**（不进对话）—— 让「对话」只剩真正的问答。
             if (title.isNotBlank()) {
-                addMsgRow("$title（${list.length()} 只）", prefix = STOCK_PREFIX,
-                    category = CAT_CHAT, fromApk = false)
+                addMsgRow("$title（${list.length()} 只）→ 见「量化精选」Tab", prefix = STOCK_PREFIX,
+                    category = CAT_LOG, fromApk = false)
             }
+            // ★ 2026-09-22：附件（合并长图 PNG / XLSX）—— 这是本轮新增的主通道。
+            //   企业微信被屏蔽后，图片/文件**只有企微支持**，所以 APK 这条才是主通道。
+            appendStockFiles(payload, ts)
             return
         }
+
+        // 无结构化清单时也要处理附件（有些推送只带文件不带 list）
+        appendStockFiles(payload, ts)
 
         // ② 没有结构化清单 → 正文按行退化解析，至少不让选股结果丢掉
         val lines = content.split("\n").map { it.trim() }.filter { it.isNotBlank() }
         if (lines.isEmpty()) return
         for (line in lines) addStockPick(code = line, ts = ts)
         if (title.isNotBlank()) {
-            addMsgRow("$title（${lines.size} 只）", prefix = STOCK_PREFIX,
-                category = CAT_CHAT, fromApk = false)
+            addMsgRow("$title（${lines.size} 只）→ 见「量化精选」Tab", prefix = STOCK_PREFIX,
+                category = CAT_LOG, fromApk = false)
         }
     }
 
@@ -723,6 +970,339 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         autoScroll()
     }
 
+    /**
+     * 处理推送里的附件清单（`payload.files`）。
+     *
+     * PC 端每轮选股会产出「合并长图 PNG + XLSX」，上传到
+     * `stockanalysis/bridge/files/<ascii_key>`，payload 只带 key + 元信息。
+     */
+    /**
+     * 「股票」Tab 的**原生表格**（2026-09-22 用户方案A）。
+     *
+     * ## 为什么不再显示长图
+     *
+     * 长图是当初为「**微信比例字体**」做的妥协（文本表在微信里会错乱），
+     * 但 **APK 没有这个约束** —— 它可以画出真正对齐的表。
+     * 实测结构化 payload **12.2 KB vs 长图 1517 KB（降约 124 倍）**。
+     *
+     * ## 手机上的取舍
+     *
+     * 完整表 29 列，手机上横向铺开会滚到看不见「股票名称」。
+     * 所以**内联只放关键列**（`TABLE_INLINE_COLS`），**点行**再看全部字段。
+     * 兜底：若 PC 改表头导致这些列都找不到，退化为前 8 列。
+     */
+    private fun addStockTable(sections: JSONArray, ts: String, title: String) {
+        val box = chatBoxes[CAT_STOCK] ?: return
+        for (si in 0 until sections.length()) {
+            val sec = sections.optJSONObject(si) ?: continue
+            val headArr = sec.optJSONArray("header") ?: continue
+            val rowsArr = sec.optJSONArray("rows") ?: continue
+            if (rowsArr.length() == 0) continue
+            val head = (0 until headArr.length()).map { headArr.optString(it) }
+
+            // 内联列：按名定位；一个都没命中就用前 8 列
+            var cols = TABLE_INLINE_COLS.mapNotNull { w -> head.indexOf(w).takeIf { it >= 0 } }
+            if (cols.isEmpty()) cols = (0 until minOf(head.size, 8)).toList()
+
+            val card = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(8.dp(), 8.dp(), 8.dp(), 8.dp())
+                background = rnd(0xFFE3F2FD.toInt(), 8.dp())
+            }
+            card.addView(TextView(context).apply {
+                text = "📊 ${sec.optString("title").ifBlank { title }}（${rowsArr.length()} 行）"
+                textSize = 13f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(0xFF0D47A1.toInt())
+                enableCopy()
+            })
+
+            // 表体：横向滚动（列多时必然超宽）
+            val hsv = HorizontalScrollView(context).apply { setPadding(0, 4.dp(), 0, 0) }
+            val table = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            table.addView(buildTableRow(cols.map { head.getOrElse(it) { "" } }, isHead = true))
+            for (r in 0 until rowsArr.length()) {
+                val cells = rowsArr.optJSONArray(r) ?: continue
+                val vals = cols.map { i -> if (i < cells.length()) cells.optString(i) else "" }
+                val rowView = buildTableRow(vals, isHead = false)
+                rowView.setOnClickListener { showRowDetail(sec.optString("title"), head, cells) }
+                table.addView(rowView)
+            }
+            hsv.addView(table)
+            card.addView(hsv, LinearLayout.LayoutParams(
+                MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            card.addView(TextView(context).apply {
+                text = "点击任意行 → 查看全部 ${head.size} 个字段（长按可复制）"
+                textSize = 10f
+                setTextColor(0xFF78909C.toInt())
+                setPadding(0, 4.dp(), 0, 0)
+            })
+            // ★ 按需导出 XLSX：默认**不上传**（用户方案A 省流量），点这里才让 PC 上传。
+            card.addView(TextView(context).apply {
+                text = "📥 导出 XLSX（按需上传）"
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setPadding(0, 7.dp(), 0, 7.dp())
+                background = rnd(0xFF1565C0.toInt(), 6.dp())
+                setOnClickListener { requestXlsxExport() }
+            }, LinearLayout.LayoutParams(
+                MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = 6.dp() })
+            card.addView(TextView(context).apply {
+                text = ts
+                textSize = 10f
+                setTextColor(0xFF90A4AE.toInt())
+                setPadding(0, 2.dp(), 0, 0)
+            })
+            box.addView(card, LinearLayout.LayoutParams(
+                MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 6.dp() })
+        }
+        bump(CAT_STOCK)
+        renderTabs()
+        autoScroll()
+    }
+
+    /**
+     * 请求 PC 上传本轮 XLSX（**按需**，不是每轮都传）。
+     *
+     * 用户方案A：长图不传、XLSX 也不随每轮推送上传 —— 只有点这里才让 PC 上传一次
+     * 到 COS，再把 key 以 `kind=candidates` 回传；APK 的 `appendStockFiles`
+     * 会接到并给出下载按钮。
+     *
+     * 走 `/export` 这类**确定性指令**（PC 侧 `_msg_responder` 直接处理，不进 LLM）：
+     * 省 token，且结果可预期 —— 不该让 LLM 决定"上传哪个文件"。
+     */
+    private fun requestXlsxExport() {
+        Toast.makeText(context, "已请求导出，上传完成后会自动出现下载项…", Toast.LENGTH_SHORT).show()
+        scope.launch {
+            try {
+                val r = PcBridgeClient.sendMsg(content = "/export xlsx")
+                val j = JSONObject(r)
+                if (!j.optBoolean("ok", false)) {
+                    Toast.makeText(context,
+                        "请求失败: ${j.optString("error", "未知")}", Toast.LENGTH_LONG).show()
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, "请求失败: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    /** 表格的一行（表头加粗灰底；数据行白底）。单元格可长按复制。 */
+    private fun buildTableRow(vals: List<String>, isHead: Boolean): View =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(5.dp(), 5.dp(), 5.dp(), 5.dp())
+            background = rnd(if (isHead) 0xFFD6E4F0.toInt() else 0xFFFFFFFF.toInt(), 4.dp())
+            for (v in vals) {
+                val multi = v.contains("\n")
+                addView(TextView(context).apply {
+                    text = v.ifBlank { "—" }
+                    textSize = 11f
+                    if (isHead) setTypeface(null, Typeface.BOLD)
+                    setTextColor(if (isHead) 0xFF37474F.toInt() else 0xFF263238.toInt())
+                    if (multi) {
+                        // 国家队列（国/基/社/北）用 \n 分行 → 允许换行，避免被单行截断
+                        setHorizontallyScrolling(false)
+                        maxLines = 6
+                    } else {
+                        setSingleLine(true)
+                        setHorizontallyScrolling(true)
+                    }
+                    enableCopy()
+                    setPadding(5.dp(), 0, 5.dp(), 0)
+                }, LinearLayout.LayoutParams(
+                    if (multi) 120.dp() else (if (v.length > 6) 98.dp() else 74.dp()),
+                    ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+        }
+
+    /** 点行 → 弹出全部字段（隐藏空值/占位），可长按复制。 */
+    private fun showRowDetail(title: String, head: List<String>, cells: JSONArray) {
+        val lines = ArrayList<String>()
+        for (i in head.indices) {
+            val v = if (i < cells.length()) cells.optString(i) else ""
+            if (v.isNotBlank() && v != "—") lines.add("${head[i]}: $v")
+        }
+        val tv = TextView(context).apply {
+            text = lines.joinToString("\n").ifBlank { "（无有效字段）" }
+            textSize = 12f
+            setTextColor(0xFF263238.toInt())
+            setPadding(20.dp(), 16.dp(), 20.dp(), 16.dp())
+            setTextIsSelectable(true)
+        }
+        android.app.AlertDialog.Builder(context)
+            .setTitle(title.ifBlank { "标的详情" })
+            .setView(ScrollView(context).apply { addView(tv) })
+            .setPositiveButton("关闭", null)
+            .show()
+    }
+
+    private fun appendStockFiles(payload: JSONObject?, ts: String) {
+        val files = payload?.optJSONArray("files") ?: return
+        for (i in 0 until files.length()) {
+            val f = files.optJSONObject(i) ?: continue
+            addStockFile(
+                name = f.optString("name"),
+                key = f.optString("key"),
+                type = f.optString("type"),
+                size = f.optLong("size"),
+                ts = ts,
+            )
+        }
+    }
+
+    /**
+     * 「股票」Tab 的附件卡（合并长图 / XLSX）。
+     *
+     * ## 为什么按需下载而不是随推送下发
+     *
+     * 长图几百 KB、XLSX 可达几 MB，而中继箱是给**几十 KB 的小 JSON** 用的，
+     * APK 每 3 秒轮询一次 —— 塞大文件会同时压垮 COS 流量与内存。
+     * 所以 payload 只给 key，**要看再下载**（原则：推送轻、拉取重）。
+     *
+     * 图片自动加载（一眼看到成果）；表格类手动点，避免无谓流量与误触。
+     */
+    private fun addStockFile(name: String, key: String, type: String, size: Long, ts: String) {
+        if (key.isBlank()) return
+        val box = chatBoxes[CAT_STOCK] ?: return
+
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(10.dp(), 8.dp(), 10.dp(), 8.dp())
+            background = rnd(0xFFE8F5E9.toInt(), 8.dp())
+        }
+        val szTxt = if (size > 0) "  (%.0f KB)".format(size / 1024.0) else ""
+        card.addView(TextView(context).apply {
+            text = "📎 $name$szTxt"
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(0xFF1B5E20.toInt())
+            enableCopy()
+        })
+        val status = TextView(context).apply {
+            text = if (type == "image") "⏳ 正在加载长图…" else "⏳ 未下载（点下方按钮）"
+            textSize = 11f
+            setTextColor(0xFF607D8B.toInt())
+            setPadding(0, 3.dp(), 0, 0)
+        }
+        card.addView(status)
+
+        val load: () -> Unit = {
+            status.text = "⏳ 下载中…"
+            scope.launch {
+                val bytes = try {
+                    CosRelayClient.downloadObject(context, key)
+                } catch (_: Exception) {
+                    null
+                }
+                when {
+                    bytes == null || bytes.isEmpty() ->
+                        status.text = "❌ 下载失败（中继不可用 / 对象不存在）"
+
+                    type == "image" -> {
+                        val bmp = android.graphics.BitmapFactory
+                            .decodeByteArray(bytes, 0, bytes.size)
+                        if (bmp == null) {
+                            status.text = "❌ 图片解码失败"
+                        } else {
+                            val iv = ImageView(context).apply {
+                                setImageBitmap(bmp)
+                                adjustViewBounds = true
+                                setPadding(0, 6.dp(), 0, 0)
+                                isClickable = true
+                                setOnClickListener { showZoomDialog(bmp) }
+                            }
+                            card.addView(iv, LinearLayout.LayoutParams(
+                                MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                            status.text = "🖼 长图已加载（%.0f KB，点图放大）".format(bytes.size / 1024.0)
+                        }
+                    }
+
+                    else -> {
+                        // 表格类：落盘到 cacheDir；能开就交给系统应用，不能开则给出路径
+                        val safe = name.ifBlank { "picks.xlsx" }
+                        val f = java.io.File(context.cacheDir, safe)
+                        try {
+                            f.writeBytes(bytes)
+                            status.text = "✅ 已保存 ${f.name}（%.0f KB）".format(bytes.size / 1024.0)
+                            tryOpenFile(f)
+                        } catch (e: Exception) {
+                            status.text = "❌ 保存失败：${e.message}"
+                        }
+                    }
+                }
+            }
+        }
+
+        if (type == "image") {
+            load()          // 图片自动加载
+        } else {
+            card.addView(TextView(context).apply {
+                text = "📥 下载并打开"
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setPadding(0, 7.dp(), 0, 7.dp())
+                background = rnd(0xFF2E7D32.toInt(), 6.dp())
+                setOnClickListener { load() }
+            }, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = 6.dp() })
+        }
+        card.addView(TextView(context).apply {
+            text = ts
+            textSize = 10f
+            setTextColor(0xFF90A4AE.toInt())
+            setPadding(0, 3.dp(), 0, 0)
+        })
+
+        box.addView(card, LinearLayout.LayoutParams(
+            MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 4.dp() })
+        bump(CAT_STOCK)
+        renderTabs()
+        autoScroll()
+    }
+
+    /** 全屏看图（pinch 缩放 / 双击放大 / 单击关闭）—— 微信式体验。 */
+    private fun showZoomDialog(bmp: android.graphics.Bitmap) {
+        val dialog = android.app.Dialog(context, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val iv = ZoomImageView(context).apply {
+            setImageBitmap(bmp)
+            onTap = { dialog.dismiss() }
+        }
+        dialog.setContentView(iv, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        dialog.show()
+    }
+
+    /**
+     * 尝试用系统应用打开已落盘的表格。
+     *
+     * 走 FileProvider 是正路，但**需要 manifest 声明 + paths 资源**；
+     * 若未配置会抛异常 —— 这里**不静默失败**，而是明确提示文件路径，
+     * 用户仍可在文件管理器里打开。避免为了"能打开"而在清单里加权限。
+     */
+    private fun tryOpenFile(f: java.io.File) {
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                context, context.packageName + ".fileprovider", f)
+            val mime = when {
+                f.name.endsWith(".xlsx") ->
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                f.name.endsWith(".csv") -> "text/csv"
+                else -> "*/*"
+            }
+            val it = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mime)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(it, "打开表格"))
+        } catch (e: Exception) {
+            Toast.makeText(context,
+                "已存到 ${f.absolutePath}\n（未配置 FileProvider，无法直接打开，可从文件管理器打开）",
+                Toast.LENGTH_LONG).show()
+        }
+    }
+
     /** 选股卡片：代码·名称 / 价格·涨幅 / 理由 / 时间。 */
     private fun buildStockCard(
         code: String, name: String, price: String, pct: String, reason: String, ts: String
@@ -791,7 +1371,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             val arr = loadStocks()
             if (arr.length() == 0) {
                 chatBoxes[CAT_STOCK]?.addView(TextView(context).apply {
-                    text = "暂无选股记录。\nPC 端推送选股结果（kind=candidates）后会自动出现在这里，并保留在本地。"
+                    text = "暂无量化精选记录。\nPC 端推送选股结果（kind=candidates）后会自动出现在这里，并保留在本地。"
                     textSize = 11f
                     setTextColor(0xFF90A4AE.toInt())
                     setPadding(8.dp(), 14.dp(), 8.dp(), 14.dp())
@@ -1021,7 +1601,10 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     taskListBox?.addView(taskCard(tasks.getJSONObject(i)))
                 }
                 statusTv?.text = "共 ${tasks.length()} 个任务（最近） | 中继"
-                tabCounts[CAT_TASK] = tasks.length()   // 任务数显示在「任务」Tab 上
+                tabCounts[CAT_TASK] = tasks.length()
+                // 2026-09-22：任务区块已移出 Tab、常驻底部 —— **只在真有任务时才占位**，
+                // 平时完全隐藏（不白占 92dp），但「取消任务」在任何时刻都能找到。
+                taskBlock?.visibility = if (tasks.length() > 0) View.VISIBLE else View.GONE
                 renderTabs()
             } catch (e: Exception) {
                 statusTv?.text = "⚠ 获取任务列表失败: ${e.message}"

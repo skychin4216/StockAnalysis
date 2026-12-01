@@ -51,7 +51,7 @@
         <param name="lookbackDays" value="30" />
         <param name="quietVolumeRatio" value="1.0" />
         <param name="period" value="ultra_short" />
-      <param name="convergenceThreshold" value="3.5" /><param name="volumeBreakoutRatio" value="2.5" /><param name="minChangePct" value="1.0" /><param name="minDrawdownPct" value="5.0" /><param name="minPassCount" value="5" /><param name="requireThreeDayConfirm" value="false" /><param name="requireOpenBelowMAs" value="true" /><param name="requireCloseAboveConvergenceTop" value="false" /><param name="allowQuietRise" value="false" /><!-- v11: 企稳低吸旁路(连跌后3日不新低+低点抬高→免均线粘合, 2026-09-08, _stabilize_dip_stat.py) --><param name="allowStableDip" value="true" /><!-- v12: 强势延续旁路(多头排列+近20日高回撤≤nearHigh+量比≥volRatio+RSI6∈[lo,hi]→免粘合严选, 2026-09-10 改进B；PC 引擎 usecase_pipeline._strong_continuation 实现) --><param name="strongEnable" value="true" /><param name="strongRsiLo" value="55" /><param name="strongRsiHi" value="70" /><param name="strongNearHigh" value="3.0" /><param name="strongVolRatio" value="1.5" /><param name="strongScore" value="70" /></config>
+      <param name="convergenceThreshold" value="4.0" /><param name="volumeBreakoutRatio" value="1.5" /><param name="minChangePct" value="0.5" /><param name="minDrawdownPct" value="15.0" /><param name="minPassCount" value="5" /><param name="requireThreeDayConfirm" value="true" /><param name="requireOpenBelowMAs" value="true" /><param name="requireCloseAboveConvergenceTop" value="true" /><param name="allowQuietRise" value="false" /><!-- v11: 企稳低吸旁路(连跌后3日不新低+低点抬高→免均线粘合, 2026-09-08, _stabilize_dip_stat.py) --><param name="allowStableDip" value="true" /><!-- v12: 强势延续旁路(多头排列+近20日高回撤≤nearHigh+量比≥volRatio+RSI6∈[lo,hi]→免粘合严选, 2026-09-10 改进B；PC 引擎 usecase_pipeline._strong_continuation 实现) --><param name="strongEnable" value="true" /><param name="strongRsiLo" value="55" /><param name="strongRsiHi" value="70" /><param name="strongNearHigh" value="3.0" /><param name="strongVolRatio" value="1.5" /><param name="strongScore" value="70" /></config>
     </Node>
     <Node id="n_ancestral" name="大A祖训" module="ancestral_rules">
       <config><param name="holdingPeriod" value="ULTRA_SHORT" /></config>
@@ -61,6 +61,13 @@
       <config><param name="bullBoost" value="0.6" /><param name="bearPenalty" value="1.2" /><param name="veto" value="false" /><param name="vetoStrength" value="4" /><param name="minBars" value="30" /><param name="period" value="ULTRA_SHORT" /></config>
     </Node>
     <Node id="n_inst_tips" name="机构线索加分" module="inst_tips" />
+    <!-- v6：先判方向（短/超短只剔除 DOWNTREND：震荡票是反弹与做T的标的，不剔除 OSCILLATION） -->
+    <Node id="n_direction" name="个股方向标签" module="direction_label">
+      <config>
+        <param name="exclude" value="DOWNTREND" />
+        <param name="penalty" value="25" />
+      </config>
+    </Node>
 
     
     <Node id="n_finance" name="财务健康筛选" module="financial_health" />
@@ -99,7 +106,7 @@
     <Node id="n_merge_pos" name="持仓合并" module="position_merge" />
     <Node id="n_t1sell" name="T+1自动卖出" module="t1_auto_sell">
       <config>
-        <param name="stopLossPct" value="-5.0" />
+        <param name="stopLossPct" value="-3.0" />
         <param name="takeProfitPct" value="3.0" />
       </config>
     </Node>
@@ -182,6 +189,12 @@
     <Link>
       <SourceNodeId>n_inst_tips</SourceNodeId>
       <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_direction</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_direction</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_smart</TargetNodeId>
       <TargetPortId>0</TargetPortId>
     </Link>
@@ -245,5 +258,20 @@
       <TargetNodeId>n_t1sell</TargetNodeId>
       <TargetPortId>0</TargetPortId>
     </Link>
-  </Links>
+      <!-- 修复（2026-09-25 _xml_graph_audit.py 检出）：n_news_str 原为孤儿节点，
+         声明了却从未连线 → 新闻力度从不参与打分，smart_money_filter 静默丢失该维度。
+         对齐 short_term_* 系列接法：n_boost → n_news_str → n_smart -->
+    <Link>
+      <SourceNodeId>n_boost</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_news_str</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_news_str</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_smart</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+</Links>
 </DagPipeline>

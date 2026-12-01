@@ -203,14 +203,14 @@ class MarketSentimentStrategy(
                 signals.add(StrategySignal(
                     strategyId = id, category = category,
                     stockCode = stock.code, stockName = stock.name,
-                    strength = strength, reason = reason,
+                    signalStrength = strength, reason = reason,
                     action = if (strength >= 70) SignalAction.BUY else SignalAction.WATCH,
                     currentPrice = stock.price, changePercent = stock.changePercent
                 ))
             } catch (_: Exception) { continue }
         }
 
-        val result = signals.sortedByDescending { it.strength }.take(config.maxResults)
+        val result = signals.sortedByDescending { it.signalStrength }.take(config.maxResults)
         Log.i("MS_Strategy", "计算完成: ${candidates.size} 候选 → ${result.size} 信号")
         return Result.success(ScreeningResult(
             strategyId = id, strategyName = name, category = category,

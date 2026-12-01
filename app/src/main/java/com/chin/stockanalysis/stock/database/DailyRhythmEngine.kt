@@ -448,7 +448,10 @@ object DailyRhythmEngine {
         var ok = false
         var err = ""
         try {
-            TradeNotifier.send(ctx, report.title, report.content, "intel_${slot}_${System.currentTimeMillis()}")
+            TradeNotifier.send(
+                ctx, report.title, report.content, "intel_${slot}_${System.currentTimeMillis()}",
+                TradeNotifier.KIND_INTEL
+            )
             ok = true
         } catch (e: Exception) {
             err = e.message ?: e.toString()
@@ -684,7 +687,7 @@ object DailyRhythmEngine {
         var ok = false
         var err = ""
         try {
-            TradeNotifier.send(ctx, title, content, "review_${System.currentTimeMillis()}")
+            TradeNotifier.send(ctx, title, content, "review_${System.currentTimeMillis()}", TradeNotifier.KIND_REVIEW)
             ok = true
         } catch (e: Exception) {
             err = e.message ?: e.toString()

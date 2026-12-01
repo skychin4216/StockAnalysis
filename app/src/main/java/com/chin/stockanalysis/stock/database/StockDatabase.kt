@@ -147,9 +147,10 @@ interface AiSelectedStockDao {
         BacktestMetaEntity::class,
         BacktestSelectedStockEntity::class,
         DailyIntelEntity::class,
-        PushRecordEntity::class
+        PushRecordEntity::class,
+        com.chin.stockanalysis.notification.NotifEntity::class
     ],
-    version = 28,
+    version = 31,
     exportSchema = false
 )
 abstract class StockDatabase : RoomDatabase() {
@@ -185,6 +186,9 @@ abstract class StockDatabase : RoomDatabase() {
     // 每日节奏（08:00 盘前情报 / 09:00 亚太情报 / 15:20 表格化复盘）
     abstract fun dailyIntelDao(): DailyIntelDao
     abstract fun pushRecordDao(): PushRecordDao
+
+    // 通知中心（2026-09-25：通知历史落库，点击通知可看详情）
+    abstract fun notifDao(): com.chin.stockanalysis.notification.NotifDao
 
     companion object {
         const val DATABASE_NAME = "stock_analysis.db"
@@ -548,20 +552,63 @@ abstract class StockDatabase : RoomDatabase() {
         }
 
         /**
-         * v27 → v28 迁移：修复 daily_snapshot 成交量单位混乱（纯数据修复，无表结构变更）。
+         * v27 → v28 迁移：`sector_daily_record` 增加「板块市值 / 换手率」两列。
+         *
+         * 用途：板块资金流热力图需要把**绝对净流入**归一化成跨板块可比的强度
+         * （净流入 ÷ 总市值）。老数据补默认 0，上层检测到市值<=0 时自动退化到
+         * 板块内 Z-score 归一化，不会出现除零或整片同色。
+         */
+        private val MIGRATION_27_28 = object : androidx.room.migration.Migration(27, 28) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `sector_daily_record` ADD COLUMN `market_cap` REAL NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `sector_daily_record` ADD COLUMN `turnover_rate` REAL NOT NULL DEFAULT 0")
+                // 实仓市净率：实体原先**根本没这列**，导致 PB 无论数据源有没有都存不进来
+                // （用户反馈"实仓 PE/PB 是空的"）。
+                db.execSQL("ALTER TABLE `real_positions` ADD COLUMN `pb` REAL NOT NULL DEFAULT 0")
+                Log.i(TAG, "✅ v27→v28 迁移完成：sector_daily_record +market_cap/turnover_rate（热力图）；real_positions +pb（实仓估值）")
+            }
+        }
+
+        private val MIGRATION_28_29 = object : androidx.room.migration.Migration(28, 29) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `real_positions` ADD COLUMN `accountId` TEXT NOT NULL DEFAULT 'main'")
+                Log.i(TAG, "✅ v28→v29 迁移完成：real_positions +accountId（多账号持仓：量化持仓/华宝/同花顺…）")
+            }
+        }
+
+        private val MIGRATION_29_30 = object : androidx.room.migration.Migration(29, 30) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `notif_record` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`ts` INTEGER NOT NULL, " +
+                        "`kind` TEXT NOT NULL, " +
+                        "`title` TEXT NOT NULL, " +
+                        "`content` TEXT NOT NULL, " +
+                        "`tag` TEXT NOT NULL, " +
+                        "`read` INTEGER NOT NULL)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_notif_record_ts` ON `notif_record` (`ts`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_notif_record_tag` ON `notif_record` (`tag`)")
+                Log.i(TAG, "✅ v29→v30 迁移完成：notif_record（通知中心历史，点击通知可看详情）")
+            }
+        }
+
+        /**
+         * v30 → v31 迁移：修复 daily_snapshot 成交量单位混乱（纯数据修复，无表结构变更）。
          * 历史东财K线路径 f56(手)未×100 直接入库，与新浪/clist 路径(股)混存，同一只票前后差 100 倍，
          * 导致 OBV/量价速率等量纲图表失真。
          * 判定：amount(元) ≈ close×volume(股) → 比值≈100 的行为「手」→ ×100 统一成股。
          * 幂等：修复后比值≈1，不会重复命中；amount 缺失的行（IF_MAIN 等）不动。
          */
-        private val MIGRATION_27_28 = object : androidx.room.migration.Migration(27, 28) {
+        private val MIGRATION_30_31 = object : androidx.room.migration.Migration(30, 31) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""
                     UPDATE daily_snapshot SET volume = volume * 100
                     WHERE volume > 0 AND close > 0 AND amount > 1000
                       AND amount / (close * volume) BETWEEN 50 AND 200
                 """.trimIndent())
-                Log.i(TAG, "✅ v27→v28 迁移完成：daily_snapshot 成交量单位已统一为股")
+                Log.i(TAG, "✅ v30→v31 迁移完成：daily_snapshot 成交量单位已统一为股")
             }
         }
 
@@ -572,7 +619,7 @@ abstract class StockDatabase : RoomDatabase() {
                     StockDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28)
+                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31)
                     .fallbackToDestructiveMigration()
                     .addCallback(destructiveCallback)
                     .build()

@@ -258,7 +258,7 @@ class SignalMergeNode : BaseNode<Any, MergedSignalPool>("signal_merge", "多策�
                 for (signal in pack.signals) {
                     // 聚合命中记录
                     stockHits.getOrPut(signal.stockCode) { mutableListOf() }
-                        .add(pack.strategyId to signal.strength)
+                        .add(pack.strategyId to signal.signalStrength)
                     // 记录股票名称
                     if (!stockNames.containsKey(signal.stockCode)) {
                         stockNames[signal.stockCode] = signal.stockName
@@ -270,7 +270,7 @@ class SignalMergeNode : BaseNode<Any, MergedSignalPool>("signal_merge", "多策�
 
             // 按强度降序排序 + 去重（同一股票只保留最强信号）
             val boostedSignals = allSignals
-                .sortedByDescending { it.strength }
+                .sortedByDescending { it.signalStrength }
                 .distinctBy { it.stockCode }
 
             val merged = MergedSignalPool(
@@ -367,7 +367,7 @@ class SectorBoostNode : BaseNode<Any, MergedSignalPool>("sector_boost", "板块�
                 }
 
                 if (boost > 0) {
-                    signal.copy(strength = (signal.strength + boost).coerceAtMost(100))
+                    signal.copy(signalStrength = (signal.signalStrength + boost).coerceAtMost(100))
                 } else {
                     signal
                 }
@@ -377,7 +377,7 @@ class SectorBoostNode : BaseNode<Any, MergedSignalPool>("sector_boost", "板块�
 
             val boostedCount = boosted.boostedSignals.count { newSignal ->
                 val original = signalPool.boostedSignals.find { it.stockCode == newSignal.stockCode && it.strategyId == newSignal.strategyId }
-                original != null && newSignal.strength != original.strength
+                original != null && newSignal.signalStrength != original.signalStrength
             }
 
             val heatInfo = if (heatScores.isNotEmpty()) "热度=${heatScores.size}只" else ""
@@ -404,7 +404,7 @@ class SectorBoostNode : BaseNode<Any, MergedSignalPool>("sector_boost", "板块�
  * @property minScore 最低通过分数（默认 55）
  */
 class SmartMoneyFilterNode(
-    private val minScore: Int = 55
+    private val minSignalStrength: Int = 55
 ) : BaseNode<Any, MergedSignalPool>("smart_money_filter", "主力资金过滤", NodeType.FILTER) {
 
     override suspend fun execute(context: PipelineContext, input: Any): MergedSignalPool {
@@ -419,14 +419,14 @@ class SmartMoneyFilterNode(
                         stockName = pick.stockName,
                         strategyId = "ai_predict",
                         category = com.chin.stockanalysis.strategy.StrategyCategory.MOMENTUM,
-                        strength = pick.compositeScore,
+                        signalStrength = pick.compositeScore,
                         action = com.chin.stockanalysis.strategy.models.SignalAction.BUY,
                         reason = pick.reason
                     )
                 }
                 MergedSignalPool(
                     stockHits = signals.groupBy { it.stockCode }.mapValues { (_, sigs) ->
-                        sigs.map { "ai_predict" to it.strength }
+                        sigs.map { "ai_predict" to it.signalStrength }
                     },
                     stockNames = signals.associate { it.stockCode to it.stockName },
                     boostedSignals = signals
@@ -472,8 +472,8 @@ class SmartMoneyFilterNode(
                     }
                 }
                 // 2026-09-04 用户决策：不再对防守高息股(银行/电力等)故意降阈放行——
-                // 资金面差的票同样影响防御表现，防守候选也按正常 minScore 过滤
-                if (score >= minScore) {
+                // 资金面差的票同样影响防御表现，防守候选也按正常 minSignalStrength 过滤
+                if (score >= minSignalStrength) {
                     passed.add(signal)
                 } else {
                     rejectCount++
@@ -618,7 +618,7 @@ class AIPredictNode(
         // 兼容多种上游：
         // - MergedSignalPool（超短线，无 n_newsguard）：直接使用
         // - NewsGuardResult（短/中/长线）：从 context 读取 smart_money_filter 输出，按 passedCodes 过滤
-        val signalPool: MergedSignalPool = when (input) {
+        var signalPool: MergedSignalPool = when (input) {
             is MergedSignalPool -> input
             is NewsGuardResult -> {
                 // 从 context 读取主力资金过滤后的信号池，按新闻拦截通过的代码过滤
@@ -642,6 +642,23 @@ class AIPredictNode(
                     ?: context.getStageOutput<MergedSignalPool>("sector_boost")
                     ?: context.getStageOutput<MergedSignalPool>("n_boost")
                     ?: MergedSignalPool(emptyMap(), emptyMap(), emptyList())
+            }
+        }
+
+        // 2026-09-27 重排：n_mf_consol 已在 n_ai 之前加权；将 mfFocusScore 叠加进 boostedSignals
+        // 的信号强度（不截断上限，保留排序区分度），使 AI 精选在加权信号上收敛。
+        // n_mf_consol 未产出（旧顺序/无直达信号）时跳过，兼容既有行为。
+        val mfObj = context.getStageOutput<org.json.JSONObject>("n_mf_consol")
+        if (mfObj != null) {
+            val lambda = mfObj.optDouble("lambda", 25.0)
+            val mfScore = mfObj.optJSONObject("mfFocusScore")
+            if (mfScore != null && mfScore.length() > 0) {
+                val boosted = signalPool.boostedSignals.map { sig ->
+                    val add = lambda * mfScore.optDouble(sig.stockCode, 0.0)
+                    if (add != 0.0) sig.copy(signalStrength = (sig.signalStrength + add).toInt()) else sig
+                }
+                signalPool = signalPool.copy(boostedSignals = boosted)
+                context.log(nodeId, "🎯 主力建仓+机构资金加权已并入 AI 精选信号池(λ=$lambda)")
             }
         }
 
@@ -744,15 +761,15 @@ class AIPredictNode(
         signals: List<StrategySignal>,
         takeN: Int = 5
     ): List<AIPredictionEngine.AIPick> =
-        signals.sortedByDescending { it.strength }
+        signals.sortedByDescending { it.signalStrength }
             .take(takeN)
             .mapIndexed { index, signal ->
                 AIPredictionEngine.AIPick(
                     stockCode = signal.stockCode,
                     stockName = signal.stockName,
                     rank = index + 1,
-                    compositeScore = signal.strength,
-                    upProbability = signal.strength,
+                    compositeScore = signal.signalStrength,
+                    upProbability = signal.signalStrength,
                     reason = signal.reason,
                     actionSuggestion = signal.action.label
                 )

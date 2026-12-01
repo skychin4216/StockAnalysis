@@ -276,8 +276,8 @@ object NodeRegistry {
 
         // 过滤（主力资金）
         register("smart_money_filter") { ctx, config ->
-            val minScore = config["minScore"]?.toIntOrNull() ?: 55
-            SmartMoneyFilterNode(minScore)
+            val minSignalStrength = config["minSignalStrength"]?.toIntOrNull() ?: 55
+            SmartMoneyFilterNode(minSignalStrength)
         }
 
         // K线形态侦测（非关键，透传输入）
@@ -393,6 +393,37 @@ object NodeRegistry {
             )
         }
 
+        // ══════════ 复盘沉淀节点 A/D（2026-09-25 用户需求） ══════════
+        // A cyclical_tag：周期股标记。**回测已证：周期反转判据能预测业绩反转，
+        //   但预测不了股价收益**（TURN 组中位 +16.59% vs 基准 +15.23%，胜率还更低）
+        //   → 本节点恪守结论：只打标签、不改分数、不剔除。
+        //   与 PC 侧 smalltools/_review_nodes.py::cyclical_turn() 同口径。
+        register("cyclical_tag") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.CyclicalTagNode(
+                roeLow = config["roeLow"]?.toDoubleOrNull() ?: 8.0
+            )
+        }
+        // D pick_reason：选中理由汇总（主力阶段/财务/周期标签 → 结构化可读理由），
+        //   与 PC 侧 _review_nodes.py::explain_pick() 同口径。
+        register("pick_reason") { _, _ ->
+            com.chin.stockanalysis.strategy.topology.nodes.PickReasonNode()
+        }
+
+        // B main_force_score：主力阶段接**主链**的桥。
+        //   MainForceStageNode 输出 JSONObject(rows)，而 12 条主链走 MergedSignalPool，
+        //   两者类型不通、不能直接 Link 串接 —— 本节点消费 stageOutputs["main_force_stage"]
+        //   后调整 StrategySignal.strength 并把理由写进 reason。
+        //   分数为回测标定值（2026-09-25 修订：DUMP -8 只扣分，
+        //   仅「高位 chg20>=20 + 放量滞涨 conf>=0.8」才硬剔除；WASH +9 / BUILD +5 / PULL 0 且追高 -3）。
+        //   依据 smalltools/_mf_dump_backtest.py：DUMP 整体 fwd5 +0.81%（优于基线），
+        //   只有高位放量滞涨子集 fwd5 -3.12%、下跌概率 68.6%。
+        register("main_force_score") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.MainForceScoreNode(
+                env = config["env"] ?: "oscillation",
+                dropDump = (config["dropDump"] ?: "1") != "0"
+            )
+        }
+
         // 机构增持；命中票保送 generate_orders（JSONObject 输入分支），命中即 view log
         // 红色标注（🚨）。与 Python usecase_pipeline.py inst_buy_recent 同口径。
         register("inst_buy_recent") { _, config ->
@@ -464,6 +495,17 @@ object NodeRegistry {
         register("fund_flow_level") { _, config ->
             com.chin.stockanalysis.strategy.topology.nodes.FundFlowLevelNode(
                 level = config["level"]?.toIntOrNull() ?: 2
+            )
+        }
+
+        // 主力建仓 + 机构资金 直达命中 精选（2026-09-27 用户需求）：
+        // 聚合 instBuyHits/superDirectHits/ffDirectHits/efDirectHits，按 fwd5>0 概率重排，掐 ≤maxHoldings。
+        // 与 Python usecase_pipeline.py:mf_focus_consolidate 同口径（main_force_focus_pipeline.xml 的 n_mf_consol）。
+        register("mf_focus_consolidate") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.MfFocusConsolidateNode(
+                maxHoldings = config["maxHoldings"]?.toIntOrNull() ?: 3,
+                lambda = config["lambda"]?.toDoubleOrNull() ?: 20.0,
+                sourceNode = config["sourceNode"] ?: "n_merge"
             )
         }
 

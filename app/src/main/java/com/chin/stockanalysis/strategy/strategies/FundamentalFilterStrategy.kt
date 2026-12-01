@@ -171,8 +171,8 @@ class FundamentalFilterStrategy(
             else -> base.filter { l2(it) }
         }
         val scored = filtered.map { signal(it, layer) }
-            .filter { it.strength >= strengthThreshold }
-            .sortedByDescending { it.strength }
+            .filter { it.signalStrength >= strengthThreshold }
+            .sortedByDescending { it.signalStrength }
         return success(scored.take(maxRes), pool.size, startTime)
     }
 

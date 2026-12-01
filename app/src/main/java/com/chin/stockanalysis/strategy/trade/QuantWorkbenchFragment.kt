@@ -131,7 +131,8 @@ class QuantWorkbenchFragment : Fragment() {
             setPadding(dp(10), dp(2), dp(10), dp(2))
             setBackgroundColor(Color.WHITE)
             addView(TextView(requireContext()).apply {
-                text = "建仓"
+                // 2026-09-26 用户需求：工作台顶部这颗改名为「选股」（页面内的那颗已统一叫「建仓」）
+                text = "选股"
                 textSize = 10f
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
@@ -156,6 +157,23 @@ class QuantWorkbenchFragment : Fragment() {
                 }
                 isClickable = true
                 setOnClickListener { confirmPushRound() }
+            }, LinearLayout.LayoutParams(dp(32), dp(32)).apply {
+                leftMargin = dp(6)
+            })
+            // 2026-09-24 用户需求②：把「推送实仓」从实仓 tab 移到此处（选股上下文），
+            // 点击经 PC 确定性指令 /pushholdings 推送到远程面板「量化精选」Tab。
+            addView(TextView(requireContext()).apply {
+                text = "实仓"
+                textSize = 10f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                setPadding(dp(0), dp(0), dp(0), dp(0))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor("#6A1B9A"))
+                }
+                isClickable = true
+                setOnClickListener { pushRealHoldingsToStock() }
             }, LinearLayout.LayoutParams(dp(32), dp(32)).apply {
                 leftMargin = dp(6)
             })
@@ -277,7 +295,8 @@ class QuantWorkbenchFragment : Fragment() {
                 1 -> getString(com.chin.stockanalysis.R.string.tab_mid)
                 2 -> getString(com.chin.stockanalysis.R.string.tab_long)
                 // 2026-09-09：去掉 💰/🧲 前缀图标（用户反馈难看），页签保持纯文字
-                3 -> "实仓"
+                // 2026-09-25 用户需求：页签「量化持仓」→「持仓」
+                3 -> "持仓"
                 4 -> "ETF"
                 5 -> "埋伏"
                 6 -> "技术指标"
@@ -294,6 +313,26 @@ class QuantWorkbenchFragment : Fragment() {
                 frag?.refreshPositions()
             }
         })
+    }
+
+    /**
+     * 2026-09-24 用户需求②：「推送实仓」按钮（选股上下文）。
+     * 走 PC 确定性指令 /pushholdings → _push_holdings.py 推送到远程面板「量化精选」Tab。
+     * （原在实仓 tab，现移到此处，避免与量化持仓录入混在一起。）
+     */
+    private fun pushRealHoldingsToStock() {
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val ok = try {
+                val r = com.chin.stockanalysis.stock.data.PcBridgeClient.sendMsg("/pushholdings")
+                r.contains("\"ok\":true") || r.contains("\"ok\": true")
+            } catch (_: Exception) { false }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                Toast.makeText(requireContext(),
+                    if (ok) "已请求 PC 推送实仓到「量化精选」Tab"
+                    else "发送失败（PC 中继不可达？）",
+                    Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     /**
@@ -858,7 +897,7 @@ class QuantWorkbenchFragment : Fragment() {
                 0 -> ShortTermQuantFragment()
                 1 -> MidTermQuantFragment()
                 2 -> LongTermQuantFragment()
-                3 -> RealHoldingQuantFragment()
+                3 -> HoldingsAccountsFragment()
                 4 -> EtfDipFragment()
                 5 -> SectorAmbushFragment()
                 6 -> TechIndicatorQuantFragment()

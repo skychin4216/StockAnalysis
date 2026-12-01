@@ -733,7 +733,7 @@ class RotationPenaltyNode(
             }
 
             // ── 5. 龙头豁免（v3）：受罚板块内信号强度前 N 只惩罚减半 ──
-            val strengthByCode = pool.boostedSignals.associate { it.stockCode to it.strength }
+            val strengthByCode = pool.boostedSignals.associate { it.stockCode to it.signalStrength }
             val sectorLeaders = mutableMapOf<String, List<String>>()
             if (leaderExempt > 0 && scaledSectorPenalties.isNotEmpty()) {
                 for (sector in scaledSectorPenalties.keys) {
@@ -1528,11 +1528,11 @@ object TrendClassGate {
         var bull: String? = null
         var bear: String? = null
         try {
-            val pats = CandlePatternDetector.detect(candles.takeLast(6)).filter { it.strength >= 3 }
+            val pats = CandlePatternDetector.detect(candles.takeLast(6)).filter { it.kStrength >= 3 }
             pats.filter { it.direction == CandlePatternDetector.Direction.BULLISH }
-                .maxByOrNull { it.strength }?.let { bull = it.patternName; up += it.strength }
+                .maxByOrNull { it.kStrength }?.let { bull = it.patternName; up += it.kStrength }
             pats.filter { it.direction == CandlePatternDetector.Direction.BEARISH }
-                .maxByOrNull { it.strength }?.let { bear = it.patternName; down += it.strength }
+                .maxByOrNull { it.kStrength }?.let { bear = it.patternName; down += it.kStrength }
         } catch (_: Exception) {
             // 形态检测异常不影响主流程
         }
@@ -1639,8 +1639,8 @@ class GenerateOrdersNode(
                         stockCode = signal.stockCode,
                         stockName = signal.stockName,
                         rank = index + 1,
-                        compositeScore = signal.strength,
-                        upProbability = signal.strength,
+                        compositeScore = signal.signalStrength,
+                        upProbability = signal.signalStrength,
                         reason = signal.reason,
                         actionSuggestion = signal.action.label
                     )
@@ -1654,8 +1654,8 @@ class GenerateOrdersNode(
                         stockCode = signal.stockCode,
                         stockName = signal.stockName,
                         rank = index + 1,
-                        compositeScore = signal.strength,
-                        upProbability = signal.strength,
+                        compositeScore = signal.signalStrength,
+                        upProbability = signal.signalStrength,
                         reason = signal.reason,
                         actionSuggestion = signal.action.label
                     )
@@ -1908,7 +1908,7 @@ class GenerateOrdersNode(
                         // 只看近端(最近≤6根K收口)，与 Python 引擎 usecase_pipeline._candle_veto_bearish 同口径
                         CandlePatternDetector.detect(candles60.takeLast(6))
                             .firstOrNull {
-                                it.strength >= 3 &&
+                                it.kStrength >= 3 &&
                                     it.direction ==
                                     com.chin.stockanalysis.strategy.analysis.CandlePatternDetector.Direction.BEARISH
                             }

@@ -40,6 +40,9 @@
 | `_factor_ic.py` | **选中信号因子 IC/ICIR 检验（Spearman）**：对四周期已选中信号提取粘合度/量比/跌幅/换手/近5日动量/MA乖离等因子，按月滚动算与未来收益的秩相关 IC → ICIR/IC>0占比，找最优排序因子（输出 `_records/factor_ic.json`）。结论：中线/长线反转效应（动量负 IC、跌幅正 IC），超短追涨（当日涨幅正 IC）。 | `python _factor_ic.py` / `--periods 中线,长线` |
 | `_hindsight_report.py` | **事后诸葛亮分析**：每季度对中/长线输出「实际(walk-forward) vs 事后最优」收益差距，并对季度末交易日做全池漏选归因（事后牛股被哪些检查项挡掉），输出 `_records/hindsight_Q*.json`。 | `python _hindsight_report.py` |
 | `_export_params.py` | **固化参数导出**：从 36 个月拟合历史提取各周期×各状态规则的**众数**（稳健优先），连同选股参数导出为 `app/src/main/assets/backtest_params.json`，APK 启动即代入，新用户无需导入多年K线；`--fit-cache` 从 `_refit_experiment.py` 全量拟合缓存导出（推荐，免重跑）。 | `python _export_params.py --fit-cache` |
+| `_gap_t_study.py` | **开盘缺口 × 做T方向 实证（2026-09-25 新增，正式工具；回答「低开先买还是观察 / 高开先卖对不对」）**：对全池逐日算 缺口 `open/前收-1`、正T上限 `(high-open)/open`、反T上限 `(open-low)/open`、日内方向 `(close-open)/open`、**上影/下影**（刻画日内路径：上影>下影=冲高回落→反T友好，下影>上影=探底回升→正T友好），按 11 档缺口 × 四大盘状态统计收阳率/可执行率/平均空间。★ 核心结论：①低开 -1~-5% 收阳率 53.5~54.3% **方向对**，但下影 1.08~1.58% 说明开盘后还会再探约 1% → **等回踩企稳再买，不是开盘无脑接**；②+0.5~3% 高开 open→close **仍为正**（+0.06~0.16%），开盘直接卖会卖飞，应等早盘冲高（上影 1.1~1.7%）卖；③**≥+5% 大幅高开才该开盘就卖**（收阳率仅 35.9%、下影 2.42 > 上影 2.04 = 高开即最高）；④**大盘 CRASH 推翻一切低开逻辑**（收阳率掉到 30.5~41.7%、open→close 全负 -0.68~-1.53%）→ 暴跌日一律只做反T。产物 `data/_gap_t_study.json`。 | `python _gap_t_study.py` / `--start 2015-01-01` / `--cost 0.5` / `--markdown` |
+| `_t_decision.py` | **做T开盘决策引擎（2026-09-25 新增，实证驱动，非口诀）**：把 `_gap_t_study` 的结论固化成可查表/可回测/可推送的规则表（缺口档 × 大盘状态 × 时段），输入 (昨收, 今开, 大盘状态, 时段, 振幅是否够) → 输出 `T_BUY(正T)/RT_SELL(反T)/HOLD(观察)` + 建议买卖价（买点=开盘再回踩下影×0.5、卖点=开盘再冲高上影×0.5）+ 置信度 + 依据。时段修正沿用 APK `TTimeSlotStrategy` 七段口訣（早盘冲高→反T +20/正T -25；垃圾时间→置信度 ×0.6）。`--validate` 按**限价单口径**回放 2020 起全池：挂单未触发即不成交（不送收益），实测 正T 单笔 +0.270%（成交率 77%）、反T +0.149%（75.7%），对照组「无脑天天做」分别为 -0.136% / -0.464%。 | `python _t_decision.py --selftest` / `python _t_decision.py --validate` |
+| `tasks/wf_2020_fit.bat` | **2020 起点全量 walk-forward 回溯拟合（2026-09-25 新增后台任务）**：`WF_START=2020-01-15 WF_END=2026-09-15 python -u _walk_forward.py`，81 个月度窗口增量跑（已跑窗口自动跳过），日志 `smalltools/_wf_2020.log`。比 2008 起点（216 窗口）少 135 个窗口、且 2008-08~2019-06 那 131 个窗口的成果已落 `_records/` 会被拟合直接复用。配套提速：`_full_cycle_backtest.get_day` 由 O(n) 线性扫描改为**日期二分索引**（`_snap_dates`/`_days_before`，非升序自动回退线性）——单窗口拟合 2500s → 62s，整体 66h → 约 5h；一致性已校验（get_day 3000 例、_days_before 2000 例、simulate_trade 240 例全等）。 | `tasks\wf_2020_fit.bat`（后台） | 
 | `cos_utils.py` | **COS 签名库（纯标准库）**：HMAC-SHA1 V5 签名 + 签名 GET/PUT 请求（禁用系统代理直连），与 App 端 `CosSigner.kt` 算法一致；配置加载顺序：AutoQuant `cloud_config.json`（支持 `secret_enc` 解密，主密钥来自 `ai_keys.properties`）→ 环境变量 `COS_*` → `app_config.json` 的 `cloud_sync`。被 cloud_download / cloud_upload_params / cloud_upload_market_db 复用。 | 不直接运行 |
 | `cloud_download.py` | **COS 数据下载**：列出手机会话上传的 `phone_*.zip`，下载最近 N 个（`--all` 全下），解压 `data.json` 到 `_records/cloud/`，打印各表行数摘要；`--merge` 汇总为 `cloud_export.json`；`--params` 顺带把 COS 上的 `backtest_params.json` 拉回 assets；`--list-all` 列出桶上全部对象并核对参数/市场库是否已上传；`--focus` 下载用户关注板块。**`sync_holdings_if_changed()`（2026-09-18）**：轻量探测 COS 最新 phone 包 vs 本地镜像，有新包（手机端改仓后「云同步→立即上传」force 产生）即下载落镜像并对比 real_positions 增/删/改，返回 (synced/same/skip/fail, 摘要)，绝不抛异常——被 `_publish_candidates._do_round` 每轮盘中推送前调用（先同步再分析）。 | `python cloud_download.py --max 7` / `python cloud_download.py --list-all` |
 | `cloud_upload_params.py` | **参数回流上传**：把 PC 拟合好的 `backtest_params.json` 签名 PUT 到 COS `params_key`，手机端「设置→云端数据同步→下载最新拟合参数」导入立即生效；`--public-read` 可选设公有读。 | `python cloud_upload_params.py --file xxx.json` |
@@ -79,6 +82,10 @@
 | `_intraday.py` | **分钟K数据源 + 「可成交最高价」计算（2026-09-19 新增）**：新浪 `scale=5`（300 根 ≈ 6 交易日）为主源、腾讯 proxy `mkline?m5` 为备源；`tradable_highs(code)` 每日输出 `{hi, hi_vol, tx, n, kept, med}`——**`tx`（主口径）= 连续 2 根有量 5 分钟K（≈10 分钟窗口）都达到过的最高价**，天然剔除"人手速来不及卖"的瞬时波峰（开盘/尾盘一笔拉高）；另带量能过滤（成交量 < 当日分钟量中位数×0.5 视为无量尖刺）。被 `_daily_intel.push_review` d 段（近5日信号票巡诊）消费：卖出价用 `tx` 算「5日最高可成交收益」。缓存 `data/_intraday_YYYYMMDD.json`。 | `python _intraday.py 300308`（三口径对照）/ `--check`（两源自检） |
 | `_super_holder_backtest.py` | **★超级权限(level=0) 两档口径对比回测（2026-09-19 用户需求）**：对比「A 严格=近 7 天国家队+社保**双买入**」与「B 宽松=**没卖出就能买**（最新一期仍持有且未减持）」。数据：`data/_national_flow_hist.json`（88 票持仓史，含 end/notice/state）+ `kline_store.json`；严格无未来函数（notice ≤ 信号日），买入价 = 信号日后首个交易日收盘。⚠️ 历史无分钟K → 日K近似（成功=某日 low ≥ 买入价×1.05）。**结论（2019 起）：A 档 9 笔 T+5 胜率 66.7%/均 +1.26%；B 档 1147 笔 T+5 胜率 53.6%/均 +0.75% —— 宽松档并未提高胜率与盈利，且 32.3% 的信号在下一期显示机构「已退出/减持」（披露滞后风险，印证用户担忧）**，故默认仍用严格档。 | `python _super_holder_backtest.py` / `--since 2021-01-01` |
 | `_review_backtest.py` | **选股信号回测（2026-09-19 新增，用户判定口径）**：读选股账本 `_records/_pick_ledger.jsonl` → 逐条算「✅成功(>+5%维持1h)／◐尚可(+1~5%站稳30m)／⚠未站稳／❌失败(≤+1%)」，输出分布 + 成功率 + 平均最高涨幅 + 最强/最弱明细。价格优先用 `_intraday` 5 分钟K（精确算维持时长），分钟K覆盖不到的日期回退日K近似（标注 `approx`）。⚠️ 账本仅保留约 10 个交易日 → 属「近期滚动」口径。**实测（199 条信号）：✅18.1% / ◐31.7% / ⚠21.1% / ❌29.1%，✅+◐ = 49.7%，平均最高 +4.51%**。 | `python _review_backtest.py` / `--days 5` / `--top 15` |
+| `_pick_attribution.py` | **选股归因：选到的怎么样 + 涨的为什么没选中（2026-09-22 新增）**：数据源与 `_patrol_recent.py` **不同** —— 后者读结算账本 `_records/_pick_reviews.json`（只含已结算的），本脚本直接读 `data/market_data.db` 的 **`push_record`（实盘推送账本，正文解析「名称(6位代码)」）+ `kline`（97万行日K）**，覆盖全部实盘轮次。输出三段：① 选到股票的 T+1/T+3/T+5 前向收益（均值/胜率/最好/最差）+ 逐日明细；② 同期涨幅榜前 N 与选股名单的交集，并做**板块分布对比**；③ 漏选股画像（起点前 20 日涨跌幅中位数，结论随数据自适应）。⚠️ 已知限制：推送正文自带 `⚠归档非当前引擎(fp≠)`，即名单由**旧版引擎**产出，不能直接用来评价当前引擎；且 asof 滞后一天、日K 不含当日，故用**已实现**窗口而非"未来 N 日"。**实测（asof 2026-09-15~09-21，5 个交易日）**：T+1 86 样本 均值+1.24% 胜率 68.6%；T+3 30 样本 均值+1.65% 胜率 60.0%。**涨幅榜前 18 只 100% 漏选**，板块对比：选股 76% 来自 10% 涨跌幅的主板（沪50/深26），而涨幅榜 **94% 来自 20% 涨跌幅的创业板(61%)+科创板(33%)**；漏选股起点前 20 日中位数 **-9.4%**（超跌反弹型）。 | `python _pick_attribution.py --days 5 --top 18` / `--json data/_attrib.json` |
+
+| `_vpaper.py` | **实时虚拟交易 CLI（2026-09-22 新增）**：`securities/` 框架的入口。把「行情」与「交易」收口成统一契约（`QuoteSource` / `TradeChannel` + 能力标签），并在其上实现**实时虚拟交易引擎** `RealtimePaperTrader` —— 与 `_trade_gateway.PaperGateway`（只是记账本）的区别是：它用**实时行情判能否成交**、限价单挂单等穿越、持仓**实时盯市**、T+1 可卖控制、涨跌停不可成交、佣金/印花税/过户费/滑点。★ 两条防"回测虚高"的设计：① 限价单成交价取**市场价**而非限价（取限价 = 白拿对手让价）；② `stale=True` 的**延迟行情一律拒绝撮合**（用延迟价成交会算出"买到已涨上去的价"的假收益）。状态落盘 `data/_vpaper_state.json`（原子替换）。**边界（用户 2026-09-22 决定）：本仓库只放框架，真实券商接口实现在 alpha** —— `registry` 中 `tier=alpha` 的条目（xtquant / qmt / live_broker）为占位，`make()` 时给明确指引。⚠️ 已知不足：无撤单；PE/PB 不在行情源（腾讯/新浪下标变体不一致，不猜）；`MarketClock` 不判节假日；为快照轮询非逐笔。 | `python _vpaper.py --list`（看可用源）/ `--quote "600111,000001"` / `--buy 600111:100@51.0`（@省略=市价）/ `--tick` / `--run --interval 5 [--force]` / `--status` / `--reset --cash 200000` |
+
 | `_macro_env_score.py` | **大环境多因子打分（2026-09-19 用户需求②）**：把"网上推演的黄金逻辑链"改造成**可量化打分**（而非单链推导）——权重直接取自 `_macro_gold_chain.py` 实测相关系数（**10Y TIPS 实际利率变化→黄金 r=-0.24 / 美元→黄金 -0.23 / 油价→次月CPI +0.38 仅作预警**；而 CPI→加息 -0.03、加息→黄金 -0.01 **不成立故不参与**）。输出三资产倾向（-2~+2）：`黄金=-1.2z(TIPS)-1.2z(美元)`、`能源=+z(油价)+0.5高位分`、`科技=-0.8z(TIPS)-0.8z(油价)`，并给 **CPI 预警**（WTI≥100 连续≥20 交易日 → 下月 CPI 上行风险）。已被 `_publish_candidates` 的 ②.65 段接入早盘/收盘推送。 | `python _macro_env_score.py` / `--line`（单行推送文本） |
 | `_macro_gold_chain.py` | **宏观逻辑链验证器（2026-09-19）**：用 FRED 月度数据（2015 起）检验"油价→CPI→加息→黄金"各环——H1b 油价→次月CPI变化 r=+0.38✅、H5 美元→黄金 -0.23△、H7 10Y实际利率→黄金 -0.24△，其余不成立。黄金用 **A股黄金股等权**代理（FRED 黄金序列已停更 / stooq 反爬 / 腾讯无外盘历史，逐个实测）。 | `python _macro_gold_chain.py` / `--since 2020-01-01` |
 | `_wf_2008_report.py` | **回溯结果 → xlsx + 表格PNG + 微信群推送（2026-09-20）**：读 `_records/selected_*.json` 汇总**样本外交易口径**（口径A：tp/sl/maxHold 结算），并**口径分流**展示——超短/短线用口径B（读 `data/_maintain_caliber.json`），中线/长线用口径A。`--wait` 会等回溯跑完，并**自动续跑**「导出参数 → 上传 COS」（把断掉的手动环节接上）。 | `python _wf_2008_report.py --wait --push` |\n| `_maintain_caliber.py` | **口径B「维持」胜率统计（2026-09-20）**：T+1~T+N 内是否存在「连续 6 根 5 分钟K 的 high ≥ 买入价×1.05」（= 该价位 **30 分钟** 可成交）。数据源 baostock（**2020 起**）。性能：只拉信号日 ±3~10 天小窗口（**1.5 秒/票**，比全量快 100 倍）。产出 `data/_maintain_caliber.json`。 | `python _maintain_caliber.py [--stat/--limit N]` |\n| `_patrol_recent.py` | **最近选股巡诊（口径B，2026-09-20）**：读 `_records/_pick_reviews.json`（自检结算账本，含 entry 买入价），对最近 N 天选出的票按口径B统计 T+1 / T+1~3 / T+1~5 命中率，并与口径A（`ret`）对照 —— 输出「**选对没卖好**」名单（命中但实际亏损）。 | `python _patrol_recent.py --days 30 --push` |\n| `_weekly_refit.py` | **每周参数保鲜（2026-09-20）**：增量回溯（`_walk_forward`，已跑过的窗口自动跳过）→ 导出参数（`_export_params`）→ 上传 COS（`cloud_upload_params`）→ 推送简报。因回溯是离线批量、守护管盘中节奏，**拆成独立计划任务**（每周一 16:00）避免拖死盘中推送。 | `python _weekly_refit.py [--dry/--install-task/--status/--remove-task]` |\n| `_baostock_import.py` | **baostock 分钟线导入（2026-09-20）**：免费、纯 Python、免装软件，实测覆盖 **2020-01-02 起 ≈6.7 年**（5分钟 78,192 根/票），是目前最优分钟源（新浪仅 21 交易日、腾讯 320 根、东财被断、通达信软件跑不起来）。输出 `data/intraday/{secid}_{period}.json`。 | `python _baostock_import.py --stat/--codes .../--from-store --limit N` |\n| `_qmt_import.py` | **QMT（迅投 xtquant）分钟线导入（2026-09-20 预置）**：**备用通道**，券商开户（门槛 10 万起，国金/华鑫等）后填 `QMT_PATH`/`QMT_ACCOUNT` 即可用；同一个 `xtquant` 包**既能取分钟数据又能实盘下单**。输出格式与 `_baostock_import.py` 一致。 | `python _qmt_import.py --stat/--codes-file _codes_2020.txt` |\n| `_trade_gateway.py` | **统一交易网关（exe 实时交易接口，2026-09-20）**：抽象层 + 风控前置 + 多券商适配。`PaperGateway`（模拟盘，立即可用）/ `QmtGateway`（实盘，开户后启用）。**默认 `dry_run=True` 不真实报单**（需 `TRADE_LIVE=1`）；风控与项目组合纪律同阈值（单票≤30%、前2大≤55%、浮亏≤-8% 禁开仓）；全指令落盘 `data/_trade_orders.jsonl` 可审计。 | `python _trade_gateway.py --check/--paper-demo/--positions` |\n| `_market_context.py` | **盘中市场上下文聚合（`_publish_candidates.py` 的共振数据层，15 分钟守护用）**：东财实时板块资金流 + ETF 资金走向 + 日/周/月热门榜单 + Android 实仓镜像 + exe screen_report；`resonance_for()` 给候选算多因子共振分(资金/轮动/热度/ETF/连续上榜)，全部 TTL 缓存+容错降级。 | `python _market_context.py` / `python _market_context.py --flow 半导体` |
@@ -217,3 +224,85 @@ python _year_backtest.py > out_year.txt
 - \_macro_oil_gold_review.py\ 油价/黄金事件复盘 → A股利好利空板块 + 趋势校验（内盘SC0/AU0 + 池内20日动量 + 东财当日/主力双源）；`--push` 推微信群；产出 `docs/油价黄金复盘.md`
 - \tasks/rc_daemon.bat\ / \auto_sell_daemon.bat\ / \flow_save.bat\ 守护启动器
 - 计划任务：`StockAnalysis_FlowSave`（工作日 15:10）；两个常驻守护走**启动文件夹**（onlogon 需管理员权限，实测 Access denied 后改用 Startup）
+
+## 自动化层诊断 / 消息应答（2026-09-22）
+- `_msg_responder.py`  APK 消息**常驻应答器**（无 GUI，注册为 `_daemon_ctl` 的 responder 守护）：
+  秒级 ACK + `agent_loop` 真 AI 分析 + 结论/过程分流 + 单实例锁。
+  实测：收到消息 **6 秒**回 ACK、**26 秒**出 AI 结论且成功调用工具。
+  取代了原先只在 GUI 面板里工作的 `gui/msg_consumer_tab.py`（exe 一关就无人应答）。
+- `_automations_ctl.py`  自动化运行库管理（`%APPDATA%\CodeBuddy CN\automations\automations.db`）：
+  ```python smalltools/_automations_ctl.py```            查看全部自动化状态
+  ```python smalltools/_automations_ctl.py --apply```    备份后暂停全部 ACTIVE（保留 automation-8 诊断）
+  ```python smalltools/_automations_ctl.py --restore <备份>```  从备份恢复
+  - **背景**：自动化层累计 **200 次运行、0 次成功**，190/200 次耗满 90 分钟上限报 `Run timed out`，
+    且**产出为零**（agent 被启动后从不结束）。18 天无一成功 → 判定运行时层面不可用。
+  - 已暂停 7 个 recurring 自动化，**仅留 automation-8**（07:00 单命令鉴别诊断）。
+  - 注：`automation_update` 工具不暴露 `mode`（权限模式）与 `modelId`，无法从 API 侧修复；
+    这两个开关只能在 IDE 自动化界面改。详见 `docs/` 相关记录。
+- ★ 修复 `AutoQuant/autoquant/agent_tools.py` 的 `get_tools_schema()`：原返回**扁平**结构，
+  而兼容接口要求 **OpenAI 嵌套**结构 `{type:function,function:{...}}`，导致所有 AI 调用报
+  `MissingParameter: missing tools.function` —— 即 GUI 的「AI 自动回复」**从未真正工作过**。
+  同时新增 4 个执行类工具（7→11）：run_pc_task / trade_order / query_account / push_notify。
+
+## 定时通道迁出自动化层（2026-09-22）
+- `_premkt_brief.py`  早盘策略简报（**可复用**）：宏观哨兵 + WTI 日线 + 隔夜美股 → 规则式利好/利空映射
+  → 微信推送 + 归档 `docs/premkt/<日期>.md`。`--dry` 只生成不推送，`--no-archive` 不归档。
+  （取代原先手工写死的 `data/_premkt_brief_<日期>.md`，那样计划任务无法复用）
+- `tasks\premkt_brief.bat` / `tasks\weekly_refit.bat`  计划任务包装（照 `tasks\flow_save.bat` 写法）
+- **Windows 计划任务（已实测 Last Result=0）**：
+  - `StockAnalysis_PremktBrief`  工作日 08:00  → `tasks\premkt_brief.bat`
+  - `StockAnalysis_WeeklyRefit`  每周一 16:00  → `tasks\weekly_refit.bat`
+    ★ **修复**：原任务定义是坏的 —— `<Command>` 为空串 `""`、整条命令塞进 `<Arguments>`，
+      导致 `Last Result = -2147024809`（0x80070057 参数错误），**从未真正执行过**。
+      2026-09-22 用 `/F` 重建为调用 bat，实测通过。
+  - 为什么迁出自动化：IDE 自动化层累计 200 次运行 **0 次成功**（含"只执行 1 条命令"的最小
+    诊断任务也耗满 90 分钟上限），运行时在本机无法完成任何 run；计划任务不依赖 IDE、无审批弹窗。
+
+## 守护心跳修正（2026-09-22）
+- `_bridge_daemon.py`  补 600 秒周期心跳（`[bridge][心跳] 监管中 · datasvc=UP relay=UP`）。
+  该守护是**监管进程**，原先只在子进程崩溃/重启时写日志 → 手机端不轮询时长时间无输出，
+  被 `_daemon_ctl.py status` 按日志心跳**误判为 stale**（实测进程健康）。
+- `_msg_responder.py`  同样补 600 秒心跳（`[心跳] 运行中 · 连续空转 n 次`）。
+- ⚠️ 遗留：`_holdings_flow_daemon.py` 仍会在"静默无触发"时被判 stale（同类误报），待同样处理。
+
+## 实盘选股归档（2026-09-25 新增）
+- `_pick_archive.py`  把**每天真正选了什么票**完整落盘，供复盘。
+  背景（实测缺口）：`_records/selected_YYYY-MM.json` 是 walk-forward **回溯**产出，不是实盘；
+  实盘只落在 `_records/_pick_ledger.jsonl`，且入选价 `picks[].close` 约 70% 为 null、
+  实盘 picks **从未进入** `data/pick_history/ledger.jsonl` 台账。
+  子命令：
+  - `sync`  实盘 picks 补入选价 + 算 T+5 + 写台账（`src="live_pick"` 与回溯 `src="auto"` 区分），
+    去重键 (date, code, period)，幂等；同步生成 `data/pick_history/daily/YYYY-MM-DD.json` 快照。
+  - `fill`  只把缺失的入选价回填进 `_pick_ledger.jsonl`（实测补齐 332 处）。
+  - `logs`  守护日志按日**增量**归档到 `data/logs/YYYY-MM-DD/`（偏移记在 `data/logs/_offset.json`）。
+  - `show --days N`  最近 N 天实盘选股 + 入选价 + T+5% + 判定 + 当日胜率/均值。
+  数据源：kline_store（key 形如 sh600188）优先，池外票走腾讯 qfq 日线兜底。
+  实测：448 条实盘入库，已到期 286 条 → **胜率 41%、均值 +0.51%**（与"低胜率正期望"口径一致）。
+- ⚠️ 已知：百润股份 002568 / 宁波银行 002142 不在 688 只 kline_store 池内，靠腾讯兜底取数。
+
+## APK 选股同步 + 做T 体系（2026-09-25 新增）
+
+**背景**：手机端 `CloudSyncManager.buildDataPackage()` 早已上传 `strategy_trade_orders` /
+`t_trade_records` / `t_trade_recommendations` 三张表，但 PC 侧此前**零消费**（只在
+`cloud_download.TABLE_KEYS` 里列了个名字）→「手机选出来的票」永远进不了 PC 复盘。
+与 `_pick_archive.py`（PC 守护实盘选股）互补：一个管手机选的，一个管 PC 选的。
+
+- `_apk_picks.py`  APK 选股/做T记录 → PC 台账。
+  镜像 `_records/cloud/phone_*/data.json` → 增量归档 `data/apk_picks/{orders,t_trades,t_recs}.jsonl`
+  （按 DEDUP_KEYS 去重，幂等），复盘时回填 T+1/3/5 收益（池外票走 `_Bars` 新浪兜底）。
+  已挂进 `cloud_download.sync_holdings_if_changed()`：每轮新包下载后自动归档。
+  子命令：`sync` / `picks --days N` / `ttrades` / `recs` / `stat`。
+  实测：首次归档 72 条选股（含用户说的宁波银行 sz002142）+ 7 条做T推荐。
+
+- `_t_range.py`  做T **次日交易范围预测** + 早盘情绪修正（补齐用户需求
+  「前一日预测范围，次日按大盘高开低开和情绪决定」）。
+  `predict_range()` 用近 20 日真实振幅中位数 + 振幅上行占比，非对称分配高低点（无未来函数）；
+  `mood_of()` 把 大盘缺口/板块涨跌/涨跌家数比 归成 PANIC→EUPHORIA 五档，
+  `apply_mood()` 做重心平移 + 宽度缩放；方向交 `_t_decision.decide()` 定。
+  分档：低吸档落区间下半部、高抛档落上半部（互不重叠）。`--save` 落 `data/t_plans/YYYY-MM-DD.json`。
+
+- `_t_ledger.py`  做T **买卖点台账 + XY 点状态图**。
+  `record/list/pairs/plot` 子命令。图：X=交易日 Y=价格，▲红买点 ▼绿卖点（点大小∝数量），
+  黄虚线连配对（标差价%），灰带=当日最高~最低（看买卖点落在日内什么位置），
+  蓝虚线=T-1 预测区间（读 `data/t_plans`）。`--with-apk` 可并上 APK 做T记录。
+  落 `data/t_ledger/trades.jsonl` + `data/review_tables/t_chart_<code>_<ts>.png`。

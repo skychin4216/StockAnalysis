@@ -70,6 +70,7 @@ class SettingsFragment : Fragment() {
         }
         setupAgentFramework()
         setupWechatNotification()
+        setupNotificationCenterEntry()
         setupAppUpdate()
         setupCloudSync()
     }
@@ -92,6 +93,39 @@ class SettingsFragment : Fragment() {
             com.chin.stockanalysis.config.NightModeManager.setMode(requireContext(), newMode)
             // 重建 Activity 以应用主题
             activity?.recreate()
+        }
+    }
+
+    /**
+     * 通知中心入口（2026-09-25 用户需求）：
+     * 此前系统通知点击只回主界面、看不到详情也没有历史；现在所有发出的通知都会落库，
+     * 这里给一个常驻入口翻历史（点击通知会直达对应那条）。
+     */
+    private fun setupNotificationCenterEntry() {
+        val ctx = requireContext()
+        val btn = TextView(ctx).apply {
+            text = "📬 通知中心：查看历史通知与详情"
+            textSize = 14f
+            setTextColor(Color.parseColor("#1B7A3D"))
+            setPadding(0, 4, 0, 12)
+            setOnClickListener {
+                startActivity(
+                    android.content.Intent(
+                        ctx,
+                        com.chin.stockanalysis.notification.NotificationCenterActivity::class.java
+                    )
+                )
+            }
+        }
+        binding.layoutWechatContent.addView(btn, 0)
+        lifecycleScope.launch {
+            val unread = runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.chin.stockanalysis.stock.database.StockDatabase
+                        .getInstance(ctx).notifDao().unreadCount()
+                }
+            }.getOrDefault(0)
+            if (unread > 0) btn.text = "📬 通知中心：未读 $unread 条（点击查看）"
         }
     }
 

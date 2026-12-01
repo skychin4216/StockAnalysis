@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-09-21",
-  "as_of": "2026-09-14",
+  "generated_at": "2026-09-24",
+  "as_of": "2026-09-22",
   "gate": {
     "ok": false,
-    "date": "2026-09-14",
-    "note": "沪深300 空头排列 close(4480)<MA20(4580)<MA60(4686)",
+    "date": "2026-09-22",
+    "note": "沪深300 空头排列 close(4545)<MA20(4547)<MA60(4641)",
     "available": true,
     "state": "bear"
   },

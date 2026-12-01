@@ -3,7 +3,8 @@
 
 把 上证指数 / 科创50 / 沪深300 / 创业板指 的日K蜡烛画在**同一张图、同一个
 真实点位 Y 轴（0 ~ 最高）**上：
-  - Y 轴 = 真实指数点位，刻度从 0 到窗口内最高值，越高的指数画得越靠上
+  - Y 轴 = 真实指数点位，刻度从「窗口内最低指数取整到千位」的动态起点到窗口最高值
+    （科创~1000→从1000起，创业板~2000→从2000起，上证~3000→从3000起），越高的指数画得越靠上
     （沪深300≈4559 > 上证≈3941 > 创业板≈3360 > 科创50≈1591，高度差一目了然）；
   - 每只指数一条红涨绿跌的蜡烛序列（柱状图，不再是折线），像 APP 个股趋势图
     那样带 MA5/MA20 均线，能看清近期形态；
@@ -233,6 +234,10 @@ def _draw_png(window, series, out, hi_res=True):
     # （HTML 版 _export_html 一直用 high，PNG 版保持一致）
     y_max = max((max(s["high"] for s in ser["snaps"])
                  for ser in series if ser["snaps"]), default=0)
+    # 动态起点：按窗口内最低指数点位取整到千位（科创~1000→1000，创业板~2000→2000，上证~3000→3000）
+    y_min = min((min(s["low"] for s in ser["snaps"])
+                 for ser in series if ser["snaps"]), default=0)
+    y_floor = int(y_min // 1000) * 1000 if y_min > 0 else 0
     for ser in ordered:
         col = ser["color"]
         snaps = ser["snaps"]
@@ -270,22 +275,22 @@ def _draw_png(window, series, out, hi_res=True):
                     va="center", ha="left", zorder=6)
         ax.plot([n - 1], [ly], "o", color=col, ms=5, zorder=5)
 
-    # 单轴真实点位：0 ~ 窗口最高
+    # 单轴真实点位：动态起点（y_floor，按最低指数取整到千位）~ 窗口最高
     y_top = y_max * 1.04
-    ax.set_ylim(0, y_top if y_top > 0 else 1)
+    ax.set_ylim(y_floor, y_top if y_top > y_floor else y_floor + 100)
     ax.set_xlim(-1.5, n + 12)
 
     tick_step = max(1, n // 9)
     tix = list(range(0, n, tick_step))
     ax.set_xticks(tix)
     ax.set_xticklabels([window[i][5:] for i in tix], fontsize=11)
-    ystep = _nice_step(y_max)
+    ystep = _nice_step(y_top - y_floor) if (y_top - y_floor) > 0 else 100
     ax.yaxis.set_major_formatter(
         matplotlib.ticker.FuncFormatter(lambda v, _p: "{:,.0f}".format(v)))
-    ax.set_yticks(range(0, int(y_top) + 1, ystep))
-    ax.set_ylabel("指数真实点位（0 ~ 最高 %s）" % _fmt_pt(y_max), fontsize=13)
-    ax.set_title("大盘4指数 日K蜡烛同轴图（Y=真实点位，越高越靠上；红涨绿跌，色线=MA5/20）截至 %s"
-                 % window[-1], fontsize=16, loc="left")
+    ax.set_yticks(range(y_floor, int(y_top) + 1, ystep))
+    ax.set_ylabel("指数真实点位（%s ~ %s，动态起点）" % (_fmt_pt(y_floor), _fmt_pt(y_max)), fontsize=13)
+    ax.set_title("大盘4指数 日K蜡烛同轴图（Y从%s起=真实点位，越高越靠上；红涨绿跌，色线=MA5/20）截至 %s"
+                 % (_fmt_pt(y_floor), window[-1]), fontsize=16, loc="left")
     ax.grid(alpha=0.25, lw=0.7, ls=":")
     # 图底强弱清单（文字列, 与曲线同色）
     fig.text(0.01, 0.012, "   ".join(
@@ -321,6 +326,7 @@ def _export_html(window, series, out_html):
         return False
     fig = go.Figure()
     y_max = 0.0
+    y_min = None
     for ser in series:
         snaps = ser["snaps"]
         dates = [s["date"] for s in snaps]
@@ -329,6 +335,7 @@ def _export_html(window, series, out_html):
         highs = [s["high"] for s in snaps]
         lows = [s["low"] for s in snaps]
         y_max = max(y_max, max(highs))
+        y_min = min(y_min, min(lows)) if y_min is not None else min(lows)
         fig.add_trace(go.Candlestick(
             x=dates, open=opens, high=highs, low=lows, close=closes,
             name=ser["label"],
@@ -341,10 +348,12 @@ def _export_html(window, series, out_html):
             % (ser["label"], _fmt_pt(closes[-1]), ser["p5"]),
             showarrow=False, xanchor="left", xshift=8,
             font=dict(color=ser["color"], size=14))
+    _ybase = y_min if (y_min is not None and y_min > 0) else y_max
+    _yf = int(_ybase // 1000) * 1000
     fig.update_layout(
         title=dict(text="大盘4指数 日K蜡烛同轴图(Y=真实点位0~最高; 红涨绿跌) 截至 %s"
                        % window[-1], font=dict(size=18)),
-        yaxis=dict(title="指数真实点位", range=[0, y_max * 1.05],
+        yaxis=dict(title="指数真实点位（动态起点%s）" % _fmt_pt(_yf), range=[_yf, y_max * 1.05],
                    tickformat=","),
         xaxis=dict(rangeslider=dict(visible=False)),
         template="plotly_white",

@@ -90,13 +90,13 @@ class BounceReversalNode : BaseNode<Any, MergedSignalPool>("bounce_reversal", "�
                 if (stockStable) {
                     boostedCount++
                     signal.copy(
-                        strength = (signal.strength + effectiveBoost).coerceAtMost(100),
+                        signalStrength = (signal.signalStrength + effectiveBoost).coerceAtMost(100),
                         details = signal.details + ("bounce_boost" to "三天不新低+${effectiveBoost}")
                     )
                 } else {
                     signal
                 }
-            }.sortedByDescending { it.strength }
+            }.sortedByDescending { it.signalStrength }
 
             context.log(nodeId, "✅ $nodeName: ${boostedCount}/${pool.boostedSignals.size} 只满足三天不新低，加分 +$BOOST_POINTS")
             context.recordStockFlow(nodeId, nodeName, pool.boostedSignals.size, boostedSignals.size, 0)

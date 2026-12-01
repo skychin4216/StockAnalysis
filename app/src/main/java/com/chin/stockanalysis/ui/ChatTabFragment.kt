@@ -359,9 +359,12 @@ class ChatTabFragment : Fragment() {
         binding.btnModeExpert.setOnClickListener {
             setAnalysisMode(if (analysisMode == AnalysisMode.EXPERT) AnalysisMode.QUICK else AnalysisMode.EXPERT)
         }
-        // 📡 远程：与 PC(exe) / CodeBuddy 互动
-        binding.btnModeRemote.setOnClickListener {
-            com.chin.stockanalysis.strategy.trade.RemoteControlDialog(requireContext()).show()
+        // 2026-09-26 用户要求：删除对话页的「📡 远程」按钮 —— 底栏已有独立「远程」Tab
+        // （原按钮打开 RemoteControlDialog，与 Tab 内容重复）
+        // 🤖 智能体（2026-09-26）：底栏放不下（Material 上限 5 项，6 项直接 FATAL 打不开 App），
+        // 按用户方案移到「🧠 专家」旁边，点开 AgentHostDialog 全屏弹窗
+        binding.btnAgent.setOnClickListener {
+            AgentHostDialog().show(parentFragmentManager, "agent_host")
         }
 
         // ⚡ AI增强按钮
@@ -1638,7 +1641,7 @@ $memory
                 val r = strategy.screenWithData(stocks)
                 r.getOrNull()?.signals?.firstOrNull()?.let { sig ->
                     hits.add(strategy.name)
-                    if (sig.strength > maxScore) maxScore = sig.strength
+                    if (sig.signalStrength > maxScore) maxScore = sig.signalStrength
                 }
             } catch (_: Exception) {}
         }

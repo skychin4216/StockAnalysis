@@ -340,7 +340,7 @@ class DeepAnalystEngine(
             buildString {
                 appendLine("【量化策略信号（${signals.size} 条）】")
                 for (sig in signals) {
-                    appendLine("- ${sig.emoji} [${sig.strategyId}] ${sig.stockName}: ${sig.reason} (强度:${sig.strength}%, 建议:${sig.action.label})")
+                    appendLine("- ${sig.emoji} [${sig.strategyId}] ${sig.stockName}: ${sig.reason} (强度:${sig.signalStrength}%, 建议:${sig.action.label})")
                 }
             }
         } catch (e: Exception) {

@@ -524,7 +524,7 @@ def _push_wechat(title, content, cfg):
     统一实现见 push_channel.py：企微机器人为本机 POST 直推（零审核，
     不依赖第三方公众号）；pushplus/serverchan 仅作未配 wecom 时的兜底。
     """
-    return push_channel.push(title, content, cfg)
+    return push_channel.push(title, content, cfg, kind="news")
 
 
 def format_content(cur, changes):
@@ -700,4 +700,10 @@ def main():
 
 
 if __name__ == "__main__":
+    # ★ 2026-09-23：接入代码守卫（见 _msg_responder 注释）。
+    try:
+        import _codeguard
+        _codeguard.snapshot("market_scan")
+    except Exception:  # noqa: BLE001
+        pass
     main()

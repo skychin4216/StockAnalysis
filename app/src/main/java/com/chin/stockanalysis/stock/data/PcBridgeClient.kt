@@ -33,6 +33,25 @@ object PcBridgeClient {
     @Volatile
     private var appCtx: Context? = null
 
+    @Volatile
+    private var lastWarnAt = 0L
+
+    /**
+     * 限频告警（同一分钟内只打一次）。
+     *
+     * 2026-09-26：两个轮询循环原先都是 `catch (_: Exception) {}` **完全静默** ——
+     * 出问题（403/超时/COS 不可达）时界面上只看到"没反应"，日志里也什么都没有，
+     * 这正是之前"远程读取失败"查了很久的间接原因。现在至少留一行可检索的 W。
+     */
+    private fun warnThrottled(what: String, e: Throwable) {
+        val now = System.currentTimeMillis()
+        if (now - lastWarnAt < 60_000) return
+        lastWarnAt = now
+        android.util.Log.w(TAG_BRIDGE, "$what: ${e.javaClass.simpleName}: ${e.message}")
+    }
+
+    private const val TAG_BRIDGE = "PcBridgeClient"
+
     /** 绑定 Application Context（幂等；任意入口调用一次即可）。 */
     fun init(context: Context) {
         if (appCtx == null) appCtx = context.applicationContext
@@ -95,21 +114,54 @@ object PcBridgeClient {
      * 「发送失败」，但消息其实**已经落到 PC 的 cb_inbox.json**（用户实测踩到）。
      * 消息回复本来就是异步的（由 `fetchMsgReplies` 轮询），不需要同步应答。
      */
+    /**
+     * 发送消息给 CodeBuddy，返回 `{ok, msg_id}`。
+     *
+     * ★ 2026-09-21：改用 `deliver()`（**只投递、不等应答**）。
+     * 原实现走 `command()` 会最长等 90 秒同步应答，等不到就抛「中继超时」→ UI 报
+     * 「发送失败」，但消息其实**已经落到 PC 的 cb_inbox.json**（用户实测踩到）。
+     * 消息回复本来就是异步的（由 `fetchMsgReplies` 轮询），不需要同步应答。
+     *
+     * ★ 2026-09-22 多设备：带上本机 `deviceId`。
+     *   多台手机共用一台 PC 时，PC 侧靠它把回复**归属到具体设备**，
+     *   否则 A 手机会拉到 B 手机的问答（串台 + 隐私泄露）。
+     */
     suspend fun sendMsg(content: String): String {
         val msgId = CosRelayClient.deliver(
             ctx(), "msg.send",
-            JSONObject().put("content", content).put("sender", "apk"))
+            JSONObject()
+                .put("content", content)
+                .put("sender", "apk")
+                .put("device_id", CosRelayClient.deviceId(ctx())))
         return JSONObject().put("ok", true).put("msg_id", msgId).toString()
     }
 
-    /** 拉取 CodeBuddy 回复，返回 `{ok, after, total, messages:[{content,ts,seq}]}` */
+    /**
+     * 拉取 CodeBuddy 回复，返回 `{ok, after, total, messages:[{content,ts,seq}]}`。
+     *
+     * ★ 2026-09-22 多设备：带上本机 `deviceId`，PC 侧只返回**本机（或广播）**的回复。
+     *   不传则会拿到全部设备共享 outbox 里的所有消息 —— 单设备时无感，
+     *   多设备时会看到别人的对话。
+     */
     suspend fun fetchMsgReplies(after: Int): String =
-        cmd("msg.replies", JSONObject().put("after", after)).toString()
+        cmd("msg.replies", JSONObject()
+            .put("after", after)
+            .put("device_id", CosRelayClient.deviceId(ctx()))).toString()
 
     // ───────────────────────── 数据拉取 ─────────────────────────
 
     /** 拉取候选清单，返回 JSON 文本；失败抛异常。 */
     suspend fun fetchCandidates(): String = cmd("candidates.fetch").toString()
+
+    // ───────────────────────── 交易风控闸门（2026-09-26）─────────────────────────
+    // 单一事实源在 PC（data/trade_guard.json），APK 只是遥控器：
+    // 手机改开关/单笔股数/单价上限 → 写 PC → PC 与 APK 的执行层下次读取即生效。
+
+    /** 读取当前风控闸门配置，返回 `{ok, guard:{enabled,dryRun,maxOrderQty,maxOrderPrice,…}}`。 */
+    suspend fun guardGet(): String = cmd("guard.get").toString()
+
+    /** 局部更新风控闸门（只传要改的键），返回更新后的完整配置。 */
+    suspend fun guardSet(patch: JSONObject): String = cmd("guard.set", patch).toString()
 
     /** 拉取板块轮动清单，返回 JSON 文本；失败抛异常。 */
     suspend fun fetchRotation(): String = cmd("rotation.fetch").toString()
@@ -132,8 +184,10 @@ object PcBridgeClient {
                         last = json
                         onNew(json)
                     }
-                } catch (_: Exception) {
-                    // 联网不可达时静默，等待下个周期
+                } catch (e: Exception) {
+                    // 2026-09-26：不再完全静默 —— 静默会把真因藏住（用户报"远程读取失败"时
+                    // 这里曾把 403/超时全吞掉）。改成限频一行，便于排障又不刷屏。
+                    warnThrottled("候选轮询失败", e)
                 }
                 delay(WATCH_INTERVAL_MS)
             }
@@ -175,8 +229,8 @@ object PcBridgeClient {
                 try {
                     val list = fetchPushes()
                     if (list.isNotEmpty()) onPush(list)
-                } catch (_: Exception) {
-                    // 联网不可达时静默，等下个周期
+                } catch (e: Exception) {
+                    warnThrottled("推送轮询失败", e)
                 }
                 delay(PUSH_INTERVAL_MS)
             }

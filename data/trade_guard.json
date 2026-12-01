@@ -1,0 +1,14 @@
+{
+  "enabled": false,
+  "dryRun": true,
+  "allowBuy": true,
+  "allowSell": true,
+  "maxOrderQty": 500,
+  "maxOrderPrice": 50.0,
+  "maxOrderAmount": 0.0,
+  "maxPositions": 8,
+  "maxSingleRatio": 20.0,
+  "dailyMaxOrders": 5,
+  "updatedAt": "2026-09-26 11:50:09",
+  "updatedBy": "reset"
+}

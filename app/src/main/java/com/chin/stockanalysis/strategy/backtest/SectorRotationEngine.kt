@@ -78,7 +78,12 @@ class SectorRotationEngine(private val context: Context) {
                     compositeScore = sector.compositeScore,
                     rank = index + 1,
                     isHot = isHot,
-                    consecutiveHotDays = consecutiveDays
+                    consecutiveHotDays = consecutiveDays,
+                    // 2026-09-22：热力图归一化用。市值（亿元，优先流通市值）+ 换手率。
+                    // 资金流强度 = mainNetInflow / marketCap，跨板块可比；
+                    // 老数据 marketCap=0 时上层自动退化为板块内 Z-score。
+                    marketCap = sector.marketCap,
+                    turnoverRate = sector.turnoverRate
                 )
             }
 

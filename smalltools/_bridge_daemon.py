@@ -28,6 +28,13 @@ CHILDREN = (
 )
 CHECK_INTERVAL = 10
 
+# 2026-09-22：周期心跳（秒）。
+# 原先本守护**只在子进程崩溃/重启时**写日志 —— 手机端不轮询时长时间无输出，
+# `_daemon_ctl.py status` 便按日志心跳误判为 stale（实测进程完全健康：
+# PID 存活、CPU 正常、两个子进程都在）。故补一条周期心跳，
+# 让健康探测以「进程真实活性 + 子进程存活」为准，而不是「最近有没有业务日志」。
+HEARTBEAT = 600
+
 
 def _spawn(tag, args):
     p = subprocess.Popen([PY] + args, cwd=AUTO,
@@ -41,7 +48,9 @@ def main():
         print("[bridge] 找不到 AutoQuant 目录：%s" % AUTO, flush=True)
         return 2
     procs = {tag: _spawn(tag, args) for tag, args in CHILDREN}
-    print("[bridge] 监管中（%s 秒一轮，子进程崩溃自动拉起）" % CHECK_INTERVAL, flush=True)
+    print("[bridge] 监管中（%s 秒一轮，子进程崩溃自动拉起；心跳 %s 秒）"
+          % (CHECK_INTERVAL, HEARTBEAT), flush=True)
+    last_hb = time.time()
     while True:
         time.sleep(CHECK_INTERVAL)
         for tag, args in CHILDREN:
@@ -50,9 +59,24 @@ def main():
                 code = p.poll() if p else None
                 print("[bridge] 子进程 %s 退出(code=%s)，重新拉起" % (tag, code), flush=True)
                 procs[tag] = _spawn(tag, args)
+        now = time.time()
+        if now - last_hb >= HEARTBEAT:
+            state = ", ".join(
+                "%s=%s(pid=%s)" % (
+                    t, "UP" if (procs.get(t) and procs[t].poll() is None) else "DOWN",
+                    procs[t].pid if procs.get(t) and procs[t].poll() is None else "-")
+                for t, _ in CHILDREN)
+            print("[bridge][心跳] 监管中 · %s" % state, flush=True)
+            last_hb = now
 
 
 if __name__ == "__main__":
+    # ★ 2026-09-23：接入代码守卫（见 _msg_responder 注释）。
+    try:
+        import _codeguard
+        _codeguard.snapshot("bridge")
+    except Exception:  # noqa: BLE001
+        pass
     try:
         sys.exit(main())
     except KeyboardInterrupt:

@@ -355,7 +355,7 @@ class StrategyListFragment : Fragment() {
             textSize = 15f; setTextColor(Color.parseColor("#333333"))
             setTypeface(null, Typeface.BOLD); setPadding(0, 8, 0, 8)
         })
-        for (signal in result.signals.sortedByDescending { it.strength }) {
+        for (signal in result.signals.sortedByDescending { it.signalStrength }) {
             val card = buildResultCard(signal)
             c.addView(card)
             c.addView(View(requireContext()).apply { setBackgroundColor(Color.parseColor("#E0E0E0")); layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 1); setPadding(0, 8, 0, 8) })
@@ -377,7 +377,7 @@ class StrategyListFragment : Fragment() {
                 setTypeface(null, Typeface.BOLD)
             })
             addView(TextView(requireContext()).apply {
-                text = "${signal.category.icon} 强度: ${signal.strength}/100 | ${signal.action.label}"
+                text = "${signal.category.icon} 强度: ${signal.signalStrength}/100 | ${signal.action.label}"
                 textSize = 13f; setTextColor(Color.parseColor("#666666"))
             })
             addView(TextView(requireContext()).apply {
@@ -475,9 +475,9 @@ class StrategyListFragment : Fragment() {
                         bonus += marketCtx.getFocusBoostForStock(signal.stockName)
                         // 回弹板块加成（回调天数越多加分越多：1天+1, 2天+2, 3天+3...）
                         bonus += marketCtx.getBounceBoostForStock(signal.stockName)
-                        if (bonus > 0) signal.copy(strength = (signal.strength + bonus).coerceAtMost(100))
+                        if (bonus > 0) signal.copy(signalStrength = (signal.signalStrength + bonus).coerceAtMost(100))
                         else signal
-                    }.sortedByDescending { it.strength }
+                    }.sortedByDescending { it.signalStrength }
                     results.add(raw.copy(signals = boostedSignals))
                 }
             } catch (e: Exception) { Log.w("SLF", "策略 ${s.id} 异常: ${e.message}") }
@@ -531,11 +531,11 @@ class StrategyListFragment : Fragment() {
             val hr = TableRow(requireContext()); for (h in listOf("名称", "子板块", "代码", "强度", "价格", "涨幅")) hr.addView(TextView(requireContext()).apply { text = h; textSize = 11f; setTextColor(Color.parseColor("#999999")); setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER; setPadding(4, 4, 4, 4) }); t.addView(hr)
             for (s in r.signals.distinctBy { it.stockCode }.take(10)) {
                 val row = TableRow(requireContext()); row.setOnClickListener { StockDetailNavigator.navigateFromFragment(this, s.stockCode, s.stockName, s.currentPrice, s.changePercent, getSectorLabel(s.stockCode, s.stockName)) }
-                val strengthColor = when { s.strength >= 80 -> Color.parseColor("#E65100"); s.strength >= 60 -> Color.parseColor("#2E7D32"); else -> Color.parseColor("#666666") }
+                val strengthColor = when { s.signalStrength >= 80 -> Color.parseColor("#E65100"); s.signalStrength >= 60 -> Color.parseColor("#2E7D32"); else -> Color.parseColor("#666666") }
                 row.addView(TextView(requireContext()).apply { text = s.stockName; textSize = 11f; setTextColor(Color.parseColor("#222222")); setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER_VERTICAL; setPadding(2, 6, 2, 6) })
                 row.addView(TextView(requireContext()).apply { text = getSectorLabel(s.stockCode, s.stockName); textSize = 9f; setTextColor(Color.parseColor("#1565C0")); gravity = Gravity.CENTER; setPadding(2, 6, 2, 6) })
                 row.addView(TextView(requireContext()).apply { text = s.stockCode.takeLast(6); textSize = 11f; setTextColor(strengthColor); gravity = Gravity.CENTER; setPadding(2, 6, 2, 6) })
-                row.addView(TextView(requireContext()).apply { text = "${s.strength}%"; textSize = 11f; setTextColor(strengthColor); gravity = Gravity.CENTER; setPadding(2, 6, 2, 6) })
+                row.addView(TextView(requireContext()).apply { text = "${s.signalStrength}%"; textSize = 11f; setTextColor(strengthColor); gravity = Gravity.CENTER; setPadding(2, 6, 2, 6) })
                 row.addView(TextView(requireContext()).apply { text = "%.2f".format(s.currentPrice); textSize = 12f; setTextColor(Color.parseColor("#E53935")); setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER; setPadding(2, 6, 2, 6) })
                 row.addView(TextView(requireContext()).apply { text = "${if (s.changePercent >= 0) "+" else ""}${"%.2f".format(s.changePercent)}%"; textSize = 12f; setTextColor(if (s.changePercent >= 0) Color.parseColor("#E53935") else Color.parseColor("#43A047")); setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER; setPadding(2, 6, 2, 6) })
                 t.addView(row)
@@ -908,7 +908,7 @@ class StrategyListFragment : Fragment() {
                         }
                         stockRow.addView(codeTv)
                         val strengthTv = TextView(ctx).apply {
-                            text = "${signal.strength}%"
+                            text = "${signal.signalStrength}%"
                             textSize = 11f; setTextColor(Color.parseColor("#E65100"))
                             setTypeface(null, Typeface.BOLD)
                         }
@@ -924,7 +924,7 @@ class StrategyListFragment : Fragment() {
 
         inner class SectionVH(val section: LinearLayout) : RecyclerView.ViewHolder(section)
     }
-    private fun openResultDialog(result: ScreeningResult) { StrategyResultDialogFragment().apply { this.result = result; onAskQuestion = { q -> val ctx = buildString { appendLine("基于以下策略扫描结果，请回答用户问题："); appendLine("策略: ${result.strategyName} | 扫描: ${result.totalScanned}只 | 命中: ${result.hitCount}只"); for ((i, s) in result.signals.take(10).withIndex()) appendLine("| ${i + 1} | ${s.stockName} | ${s.stockCode.takeLast(6)} | ${s.strength}% | ${"%.2f".format(s.currentPrice)} | ${"%.2f".format(s.changePercent)}% |"); appendLine(); appendLine("用户问题: $q") }; if (activity is MainActivity) (activity as MainActivity).switchToChatAndSend(ctx) else Toast.makeText(requireContext(), "提问已记录: $q", Toast.LENGTH_SHORT).show() } }.show(parentFragmentManager, "result") }
+    private fun openResultDialog(result: ScreeningResult) { StrategyResultDialogFragment().apply { this.result = result; onAskQuestion = { q -> val ctx = buildString { appendLine("基于以下策略扫描结果，请回答用户问题："); appendLine("策略: ${result.strategyName} | 扫描: ${result.totalScanned}只 | 命中: ${result.hitCount}只"); for ((i, s) in result.signals.take(10).withIndex()) appendLine("| ${i + 1} | ${s.stockName} | ${s.stockCode.takeLast(6)} | ${s.signalStrength}% | ${"%.2f".format(s.currentPrice)} | ${"%.2f".format(s.changePercent)}% |"); appendLine(); appendLine("用户问题: $q") }; if (activity is MainActivity) (activity as MainActivity).switchToChatAndSend(ctx) else Toast.makeText(requireContext(), "提问已记录: $q", Toast.LENGTH_SHORT).show() } }.show(parentFragmentManager, "result") }
     private fun showAddDialog() { val name = EditText(requireContext()).apply { hint = "策略名称"; setSingleLine() }; val desc = EditText(requireContext()).apply { hint = "策略描述"; setSingleLine() }; AlertDialog.Builder(requireContext()).setTitle("添加自定义策略").setView(LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 16, 32, 8); addView(name, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = 12 }); addView(desc, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }).setPositiveButton("创建") { _, _ -> val n = name.text.toString().trim(); if (n.isNotBlank()) { val id = "custom_${System.currentTimeMillis()}"; engine?.registerStrategy(object : Strategy { override val id = id; override var name = n; override var description = desc.text.toString().trim().ifEmpty { "自定义策略" }; override val category = StrategyCategory.CUSTOM; override val config = StrategyConfig.fullMarket(20); override var weightFactors = listOf(WeightFactor("default", "综合评分", 100, "默认权重")); override val source = StrategySource.USER_CUSTOM; override suspend fun screen() = Result.success(ScreeningResult(strategyId = id, strategyName = n, category = StrategyCategory.CUSTOM, signals = emptyList(), totalScanned = 0, scanTimeMs = 0)); override suspend fun isAvailable() = false }); refreshList(); strategyCount = engine?.getStrategies()?.size ?: strategyCount } }.setNegativeButton("取消", null).show() }
     /** 导出策略报告 */
     private fun exportStrategyReport() {
@@ -967,7 +967,7 @@ class StrategyListFragment : Fragment() {
         for (r in results) be.savePredictions(r.strategyId, r.strategyName, r)
         // 同时保存到 dailyPeriodResultDao（供 showScanHistory 查询）
         val top3Json = org.json.JSONArray(results.filter { it.signals.isNotEmpty() }.flatMap { res ->
-            res.signals.take(3).map { s -> org.json.JSONObject().apply { put("name", s.stockName); put("code", s.stockCode); put("score", s.strength) } }
+            res.signals.take(3).map { s -> org.json.JSONObject().apply { put("name", s.stockName); put("code", s.stockCode); put("score", s.signalStrength) } }
         }).toString()
         val allCodes = org.json.JSONArray(results.flatMap { it.signals.map { it.stockCode } }).toString()
         db.dailyPeriodResultDao().insert(com.chin.stockanalysis.strategy.trade.DailyPeriodResultEntity(

@@ -50,7 +50,9 @@ class InstBuyRecentNode(
 
         /** 机构身份关键词（与 Python _IBR_KINDS 同口径，顺序即优先级）。 */
         private val KINDS: List<Pair<String, List<String>>> = listOf(
-            "国家队" to listOf("汇金", "证金", "国新投资", "梧桐树投资", "中央汇金资产管理", "国家队基金"),
+            // 2026-09-27 用户校正：国家队家族含 汇金/证金/国新投资/梧桐树/中央汇金资管/国家队基金/宽基ETF；
+            // 社保养老亦属国家队（与 国家队 并列、同权重，供 _super_holder_gate 要求"国家队+社保"双持）。
+            "国家队" to listOf("汇金", "证金", "国新投资", "梧桐树投资", "中央汇金资产管理", "国家队基金", "宽基ETF"),
             "社保养老" to listOf("社保", "养老"),
             "大基金" to listOf("国家集成电路", "国家制造业", "国家大基金", "先进制造产业投资基金"),
             "公募基金" to listOf(
@@ -65,7 +67,7 @@ class InstBuyRecentNode(
         )
 
         private val KIND_SCORE = mapOf(
-            "国家队" to 95, "社保养老" to 90, "大基金" to 88, "公募基金" to 78,
+            "国家队" to 95, "社保养老" to 95, "大基金" to 88, "公募基金" to 78,
             "险资" to 76, "QFII外资" to 74, "北向" to 72
         )
 

@@ -79,7 +79,7 @@ smalltools/
 
 ```bash
 # 1. 進入工具目錄
-cd e:\Android\work\dev\StockAnalysis\smalltools
+cd e:\Android\alpha-quant-trading-system\smalltools
 
 # 2. 執行生成腳本
 python generate_diagrams.py
@@ -216,7 +216,7 @@ python generate_diagrams.py
 
 ```python
 import os
-os.chdir(r"e:\Android\work\dev\StockAnalysis\smalltools")
+os.chdir(r"e:\Android\alpha-quant-trading-system\smalltools")
 
 from generate_diagrams import generate_pipeline_diagrams, generate_project_architecture, generate_pipeline_comparison
 
@@ -236,7 +236,7 @@ generate_pipeline_comparison()
 
 ```python
 import sys
-sys.path.insert(0, r"e:\Android\work\dev\StockAnalysis\smalltools")
+sys.path.insert(0, r"e:\Android\alpha-quant-trading-system\smalltools")
 
 from pipeline_visualizer import PipelineVisualizer
 
@@ -294,7 +294,7 @@ graph LR
 ### Windows
 
 ```powershell
-cd e:\Android\work\dev\StockAnalysis\smalltools
+cd e:\Android\alpha-quant-trading-system\smalltools
 python generate_diagrams.py
 ```
 

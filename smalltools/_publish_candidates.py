@@ -69,7 +69,7 @@ def _resolve_app_config():
     for cand in (
         os.path.join(os.path.dirname(sys.executable), "..", "..", "..",
                      "app", "src", "main", "assets", "data", "app_config.json"),
-        r"E:\Android\work\dev\StockAnalysis\app\src\main\assets\data\app_config.json",
+        r"E:\Android\alpha-quant-trading-system\app\src\main\assets\data\app_config.json",
     ):
         cand = os.path.abspath(cand)
         if os.path.exists(cand):
@@ -908,13 +908,11 @@ def _push_wechat(title, content, cfg):
 
 
 # ── 4. COS 上传 ────────────────────────────────────────────────────────
-def upload_candidates(data, candidates_key=None):
-    cfg = cos_utils.load_cloud_config()
-    if not cos_utils.configured(cfg):
-        print("跳过上传：cloud_sync 未配置（bucket/secret_id/secret_key）")
-        return False
-    key = candidates_key or os.environ.get("COS_CANDIDATES_KEY") or DEFAULT_CANDIDATES_KEY
-    body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+SECTOR_FLOW_KEY = "stockanalysis/quant/sector_flow_daily.json"
+
+
+def _cos_put_json(cfg, key, obj):
+    body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
     uri = "/" + key.lstrip("/")
     status, headers, resp = cos_utils.request(
         cfg["secret_id"], cfg["secret_key"], cfg["bucket"], cfg["region"],
@@ -926,6 +924,37 @@ def upload_candidates(data, candidates_key=None):
     if not ok:
         print("  resp:", resp.decode("utf-8", "replace")[:300])
     return ok
+
+
+def upload_candidates(data, candidates_key=None):
+    cfg = cos_utils.load_cloud_config()
+    if not cos_utils.configured(cfg):
+        print("跳过上传：cloud_sync 未配置（bucket/secret_id/secret_key）")
+        return False
+    key = candidates_key or os.environ.get("COS_CANDIDATES_KEY") or DEFAULT_CANDIDATES_KEY
+    ok = _cos_put_json(cfg, key, data)
+    # 2026-09-27 顺带固化「板块资金流」时序：与候选同步上传，APK cloud_sync 一并拉取
+    upload_sector_flow(cfg)
+    return ok
+
+
+def upload_sector_flow(cfg=None):
+    """上传 data/_sector_flow_daily.json（板块资金流纵向时序）到 COS，供 APK cloud_sync 拉取。"""
+    cfg = cfg or cos_utils.load_cloud_config()
+    if not cos_utils.configured(cfg):
+        return False
+    here = os.path.dirname(os.path.abspath(__file__))
+    fp = os.path.join(os.path.dirname(here), "data", "_sector_flow_daily.json")
+    if not os.path.exists(fp):
+        print("跳过板块资金流上传：%s 不存在（守护尚未固化）" % fp)
+        return False
+    try:
+        with open(fp, "r", encoding="utf-8") as f:
+            obj = json.load(f)
+    except Exception as e:
+        print("板块资金流读取失败：%s" % e)
+        return False
+    return _cos_put_json(cfg, SECTOR_FLOW_KEY, obj)
 
 
 # ── 4.5 交易时间与定时推送 ─────────────────────────────────────────────
@@ -1362,17 +1391,23 @@ def _find_item_by_secid(data, secid):
 #   告▲基 04-24（公告级：增减持/定增获配，T+1，最新最及时）/ 锁基 06-30（锁定持股=十大股东
 #   可见而流通榜不可见的限售部分）/ ▲国 06-30（季报十大流通股东，原口径）/ 史▼基 25-09
 #   （超 365 天窗口的公告历史，仅给时间点、不计分）。对应资产侧新增 blk/ann 两条通道。
-# 列口径 = [股票名称, 代码] + 19 格 cells
-#          （距60日高/今日/所属ETF 3 + 趋势图谱/星后形态 2 + _tech_cells 10
-#            + 趋势图 1 + 机构股 1 + 国家队 1 + 备注 1）。
+# 列口径 = [股票名称, 代码] + 27 格 cells
+#          （主力成本 1 + 机构股 1 + 国家队 1 + 基本面 6 + 距60日高/今日/所属ETF 3
+#            + 趋势图谱/星后形态 2 + _tech_cells 10 + 趋势图 1 + 合同/市值 1 + 备注 1）。
 # 2026-09-16 用户需求：技术列从 7 扩到 10，新增 KDJ(短线择时) / BOLL(布林位置) / VOL(成交额)
 # 2026-09-16 用户需求：技术列 7→10（KDJ/BOLL/VOL）后，「代码」列后再加「主力成本」列
 # （_chip_dist 移动筹码分布，成交量前 30% 大成交日加权，见 _chip_cell）。
-_TABLE_HEAD = ["股票名称", "代码", "主力成本", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
+# ★ 2026-09-22 用户需求：把「机构股」「国家队」两列从**表尾**移到**「主力成本」之后、
+#   「PE静」之前** —— 主力成本 + 机构/国家队 都属于「资金与筹码」，放一起更连贯。
+#
+# ⚠️ 改这里的顺序**必须同时改 `_unified_cells()` 的单元格拼装顺序**（它按位置对齐
+#   `_TABLE_HEAD[2:]`）。好在所有下标（_I_INST/_I_NAT/_I_CON/_I_FUND0/_N_CELLS）
+#   都是 `.index()` 派生的，会自动跟随，无需手工调数值。
+_TABLE_HEAD = ["股票名称", "代码", "主力成本", "机构股", "国家队", "PE静", "PB", "营收%", "净利%", "ROE%", "PEG",
                "距60日高", "今日", "所属ETF",
                "趋势图谱", "星后形态", "RSI", "SAR", "MACD", "OBV",
                "KDJ", "BOLL", "均线粘合", "换手", "量比", "VOL", "ER分位",
-               "趋势图", "机构股", "国家队", "合同/市值", "备注"]
+               "趋势图", "合同/市值", "备注"]
 _N_CELLS = len(_TABLE_HEAD) - 2          # 28：主力成本 … 备注
 _I_INST = _TABLE_HEAD.index("机构股") - 2     # cells 下标（随 _TABLE_HEAD 自动位移）
 _I_NAT = _TABLE_HEAD.index("国家队") - 2
@@ -2109,9 +2144,13 @@ def _unified_cells(snaps, tech="", etf_tag="", note="", tech_cells=None,
                    p60=None, day=None, note_cap=26, inst=None, nat=None):
     """统一表单元格（五段选股 / 实仓镜像共用同一口径），对齐 _TABLE_HEAD[2:]。
 
-    主力成本 / 距60日高 / 今日 / 所属ETF / 趋势图谱 / 星后形态 / RSI / SAR / MACD /
-    OBV / KDJ / BOLL / 均线粘合 / 换手 / 量比 / VOL / ER分位 / 趋势图 / 机构股 / 国家队 /
-    合同/市值 / 备注。
+    主力成本 / **机构股 / 国家队** / PE静 / PB / 营收% / 净利% / ROE% / PEG /
+    距60日高 / 今日 / 所属ETF / 趋势图谱 / 星后形态 / RSI / SAR / MACD / OBV /
+    KDJ / BOLL / 均线粘合 / 换手 / 量比 / VOL / ER分位 / 趋势图 / 合同/市值 / 备注。
+
+    ★ 2026-09-22：「机构股 / 国家队」由表尾移到「主力成本」之后、「PE静」之前
+    （主力成本与机构/国家队同属「资金与筹码」，放一起更连贯）。
+    **顺序必须与 `_TABLE_HEAD[2:]` 逐位一致**，改动时两者要一起改。
     （合同/市值 列 2026-09-15 起由 _annotate_contracts 在导出前回填，
      此处先占位「—」，回填时替换 _I_CON 位；
      ER分位 列 2026-10-18 起由 _annotate_er_percentile 在导出前回填，此处占位「—」。）
@@ -2143,10 +2182,14 @@ def _unified_cells(snaps, tech="", etf_tag="", note="", tech_cells=None,
     # 2026-09-17：基本面 6 列（PE静/PB/营收%/净利%/ROE%/PEG）插在「主力成本」后成组，
     # _annotate_fundamentals 在表格导出前统一回填（此处占位「—」，ETF/缺数据自然为 —）。
     fund_ph = ["—"] * len(_FUND_COLS)
-    return ([_chip_cell(snaps)] + fund_ph + [p60_s, day_s, str(etf_tag or ""), graph, after] + mid
+    # ★ 2026-09-22：单元格顺序必须与 `_TABLE_HEAD[2:]` **逐位一致**。
+    #   本次把「机构股 / 国家队」从表尾移到「主力成本」之后（紧接 fund_ph 之前），
+    #   即：主力成本 → 机构股 → 国家队 → 基本面6列 → 距今60日高 → …
+    #   若只改 _TABLE_HEAD 而不改这里，整张表会**从第 4 列起全部错位**。
+    return ([_chip_cell(snaps), inst if inst else "—", nat if nat else "—"] + fund_ph
+            + [p60_s, day_s, str(etf_tag or ""), graph, after] + mid
             + ["—"]  # ER分位（_I_ER）占位：_annotate_er_percentile 导出前回填
-            + [_trend_chart_cell(snaps), inst if inst else "—",
-               nat if nat else "—", "—", note_s])
+            + [_trend_chart_cell(snaps), "—", note_s])
 
 
 def _annotate_contracts(img_secs):
@@ -3270,8 +3313,8 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
                 continue
             seen_code.add(key)
             uniq.append((period, it, flowout))
-        keep = ([x for x in uniq if not x[1].get("limit_up")][:3]
-                + [x for x in uniq if x[1].get("limit_up")][:3])[:3]
+        # 2026-09-27：原「按 ratio 取前3」替换为「主力建仓+机构资金 直达命中」重排(fwd5>0 优先)
+        keep = mf_focus_keep(data, ctx, cache)
         st_tags = _etf_tags([(x[1].get("secid") or "")[-6:] for x in keep])
         for period, it, flowout in keep:
             lu = bool(it.get("limit_up"))
@@ -3472,7 +3515,7 @@ def round_pages(data, ctx, cfg, old_secids=None, pos_advice=True,
     #  一律先「填充到一份 CSV」，再由该 CSV 渲染成一张长图（图 = CSV 内容，逐行一致）；
     #  整轮只发「正文 + 长图 + 原始 CSV」。此处仅收集，待 p2/p3 段收集完再统一渲染。
     img_note = ("统一口径：五段选股 + 实仓镜像 + APK/exe 技术假设同为 30 列（距60日高/今日/"
-                "所属ETF/趋势图谱/星后形态/RSI/SAR/MACD/OBV/均线粘合/换手/量比/ER分位/趋势图/机构股/国家队/备注）"
+                "所属ETF/趋势图谱/星后形态/RSI/SAR/MACD/OBV/均线粘合/换手/量比/ER分位/趋势图/备注）"
                 " · 趋势图谱=连跌x天"
                 "→十字星 · 星后形态=星后第y天 大/小阴阳 · 趋势图=经典K线形态+方向"
                 "（如 ↑上涨·早晨之星）· 机构股=A机构加仓/B机构参与/C散户票（季报滞后，非实时信号）"
@@ -3646,6 +3689,85 @@ def round_pages(data, ctx, cfg, old_secids=None, pos_advice=True,
         if body_p3:
             pages.append(("💼 实仓建议与做T | %s" % asof, body_p3))
     return pages, imgs
+
+
+def _inst_buy_recent_cache(asof):
+    """读取当日 inst_buy_recent 缓存(若有)，返回 {code6: hit}。"""
+    if not asof:
+        return {}
+    d = str(asof).replace("-", "")[:8]
+    f = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                     "data", "_inst_buy_recent_%s.json" % d)
+    if not os.path.isfile(f):
+        return {}
+    try:
+        import json as _json
+        rec = _json.load(open(f, encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {}
+    m = {}
+    for h in (rec.get("instBuyHits") or []):
+        c = str(h.get("code") or "")
+        if c:
+            m[c] = h
+    return m
+
+
+def mf_focus_keep(data, ctx, cache):
+    """替换对照参考「精选前3」：以主力建仓+机构资金 直达命中 按 fwd5>0 概率重排。
+
+    依据近一年回溯(2025-08~2026-08)：机构增持 fwd5胜53%>>基线49%；
+    大阳线/WASH 是噪声→不单独立项；BUILD 51%(略胜)作次选。
+    运行期 PC 可得信号：当日 inst_buy_recent 缓存 + _main_force.detect(BUILD)。
+    返回 [(period, it, flowout)]，与下游 keep 同形。"""
+    asof = data.get("asof")
+    ref_rows = []
+    for period in DISPLAY_PERIODS:
+        for it in (data.get("groups") or {}).get(period) or []:
+            sid = it.get("secid") or ""
+            if not sid:
+                continue
+            tags = (it.get("reso") or {}).get("tags") or []
+            flowout = any(str(t).startswith("资金流出") for t in tags)
+            ref_rows.append((period, it, flowout))
+    inst_map = _inst_buy_recent_cache(asof)
+    hits = []
+    for period, it, flowout in ref_rows:
+        sid = it.get("secid") or ""
+        code6 = sid[2:] if sid[:2].lower() in ("sh", "sz", "bj") else sid
+        h = {"code": code6, "name": it.get("name", ""), "source": None,
+             "score": 0.0, "days_ago": None, "period": period, "flowout": flowout}
+        if code6 in inst_map:
+            ih = inst_map[code6]
+            h["source"] = "instBuy"
+            h["days_ago"] = ih.get("days_ago")
+            h["score"] = float(ih.get("score") or 0.0)
+        else:
+            snaps = _find_cache_snaps(cache, sid)
+            if snaps and len(snaps) >= 25:
+                try:
+                    import _main_force as MF
+                    r = MF.detect(snaps[-120:])
+                    if r["stage"] == "BUILD":   # 建仓(51%胜率, 略胜基线)；WASH 噪声排除
+                        h["source"] = "efDirect"
+                        h["score"] = float(r.get("conf") or 0.0)
+                except Exception:  # noqa: BLE001
+                    pass
+        if h["source"]:
+            hits.append(h)
+    up = _up_module()
+    ranked = up._mf_focus_rank(hits)
+    out = []
+    for r in ranked[:3]:
+        code6 = str(r.get("code") or "")
+        if len(code6) != 6 or not code6.isdigit():
+            continue
+        secid = ("sh" if code6[0] in "569" else "sz") + code6
+        out.append((r.get("period", ""),
+                    {"secid": secid, "name": r.get("name", ""),
+                     "limit_up": False, "tech": ""},
+                    bool(r.get("flowout"))))
+    return out
 
 
 def send_wechat_round(data, ctx, cfg, old_secids=None, pos_advice=True,
@@ -4719,9 +4841,15 @@ def _push_eod_summary(dry, use_ctx, log):
         cfg = load_notify_cfg()
         ok_txt = _push_wechat("📅 收盘总结 %s" % asof, content, cfg)
         if ok_txt:
-            # 收盘后附带「大盘4指数 起点归一化涨跌幅折线图」（图片单独一条，
-            # 企微机器人支持；失败仅留痕，不影响总结本体）
-            _push_market_image(log=log)
+            # 收盘后附带「大盘4指数图」两张：① 起点归一化涨跌幅折线 ② 同轴真实点位日K蜡烛
+            # （图片单独一条，企微机器人支持；失败仅留痕，不影响总结本体）
+            try:
+                import _index_market_chart as _imc
+                _idata = _imc.refresh()
+            except Exception:  # noqa: BLE001
+                _idata = None
+            _push_market_image(log=log, data=_idata, pct=True)
+            _push_market_image(log=log, data=_idata, pct=False)
         return ok_txt
     except Exception as e:  # noqa: BLE001
         log("收盘总结 推送失败：%s" % e)
@@ -5069,6 +5197,14 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                     _board_peg_report.run(dry=dry, log=log)
                 except Exception as e:  # noqa: BLE001
                     log("板块 PEG 早报失败（不阻塞后续盘段）：%s" % e)
+                # 2026-09-26 用户需求：盘前(08:00)推送也附带大盘4指数图（归一化 + 同轴日K）
+                try:
+                    import _index_market_chart as _imc
+                    _idata = _imc.refresh()
+                    _push_market_image(log=log, data=_idata, pct=True)
+                    _push_market_image(log=log, data=_idata, pct=False)
+                except Exception as _e:  # noqa: BLE001
+                    log("盘前指数图推送失败（不阻塞）: %s" % _e)
                 continue
             _sleep_until(_today_at(9, 0), stop_check)
             continue
@@ -5184,9 +5320,56 @@ def daemon_serve(prep=True, interval=600, dry=False, use_ctx=True,
                     if _rev_ok or dry:
                         rhythm_mark_flag("rev")
                         log("✓ 15:20 表格化复盘完成")
+                        # 2026-09-25 用户需求：收盘后为持仓票生成「次日做T交易范围」
+                        # （T-1 预测；次日开盘前用大盘缺口/板块情绪修正 = _t_range.refine）
+                        try:
+                            import _t_range
+                            _tout = _t_range.batch(save=True,
+                                                   log=lambda s: log("  做T计划" + s))
+                            if _tout.get("error"):
+                                log("做T计划生成跳过：%s" % _tout["error"])
+                            else:
+                                log("✓ 次日做T范围已生成 %d 只 → data/t_plans/" % len(_tout))
+                        except Exception as e:  # noqa: BLE001
+                            log("做T计划生成失败（不阻塞）：%s %s" % (type(e).__name__, e))
+                        # 2026-09-27：收盘后固化「板块资金流」时序（data/_sector_flow_daily.json
+                        # 按日 key 追加固化，攒够天数后即可做「资金流入后还有多少次流入」纵向统计）
+                        try:
+                            import _sector_heatmap
+                            _n = _sector_heatmap.save_flow_daily()
+                            log("✓ 板块资金流已固化 %d 个板块 → data/_sector_flow_daily.json" % _n)
+                        except Exception as e:  # noqa: BLE001
+                            log("板块资金流固化跳过（不阻塞）：%s %s" % (type(e).__name__, e))
                     else:
-                        log("15:20 复盘推送失败，2 分钟后重试（不置位 rev）")
-                        _interruptible_sleep(120, stop_check)
+                        # 2026-09-24 修复：复盘推送失败加次数上限，避免非交易时段无限重试刷屏
+                        _rev_retry_flag = os.path.join(
+                            HERE, "_records",
+                            "_review_retry_%s.count" % datetime.date.today().strftime("%Y%m%d"))
+                        _rc = 0
+                        try:
+                            with open(_rev_retry_flag, "r", encoding="utf-8") as _f:
+                                _rc = int((_f.read() or "0").strip() or "0")
+                        except (OSError, ValueError):
+                            _rc = 0
+                        _rc += 1
+                        try:
+                            with open(_rev_retry_flag, "w", encoding="utf-8") as _f:
+                                _f.write(str(_rc))
+                        except OSError:
+                            pass
+                        if _rc >= 5:
+                            if not dry:
+                                try:
+                                    os.makedirs(os.path.dirname(_rev_flag), exist_ok=True)
+                                    with open(_rev_flag, "w", encoding="utf-8") as _rf:
+                                        _rf.write("retry-giveup " + datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+                                except OSError:
+                                    pass
+                            rhythm_mark_flag("rev")
+                            log("15:20 复盘连续 %d 次推送失败，今日放弃（置位防重发）" % _rc)
+                        else:
+                            log("15:20 复盘推送失败，2 分钟后重试（%d/5，不置位 rev）" % _rc)
+                            _interruptible_sleep(120, stop_check)
                 except Exception as e:  # noqa: BLE001
                     log("15:20 复盘失败：%s（2 分钟后重试）" % e)
                     _interruptible_sleep(120, stop_check)

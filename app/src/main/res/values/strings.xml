@@ -4,6 +4,7 @@
 
     <!-- 底部导航 -->
     <string name="nav_chat">对话</string>
+    <string name="nav_remote">远程</string>
     <string name="nav_agent">智能体</string>
     <string name="nav_stock">股票</string>
     <string name="nav_strategy">量化选股</string>
@@ -43,7 +44,7 @@
     <string name="tab_short">短线</string>
     <string name="tab_mid">中线</string>
     <string name="tab_long">长线</string>
-    <string name="tab_real">实仓</string>
+    <string name="tab_real">持仓</string>
     <string name="tab_stock_picking">量化</string>
     <string name="tab_strategy">策略</string>
     <string name="tab_data">数据</string>
@@ -51,18 +52,18 @@
     <string name="tab_ai_analysis">AI 分析</string>
 
     <!-- 实仓 -->
-    <string name="real_holding_title">📌 真实持仓</string>
-    <string name="real_holding_build_title">实仓建仓</string>
-    <string name="real_holding_pipeline">📊 执行实仓分析 Pipeline</string>
+    <string name="real_holding_title">📌 持仓</string>
+    <string name="real_holding_build_title">量化持仓建仓</string>
+    <string name="real_holding_pipeline">📊 执行量化持仓分析 Pipeline</string>
     <string name="real_holding_manual_add">✏️ 手动添加持仓</string>
     <string name="real_holding_ocr_import">📷 截图识别导入</string>
-    <string name="real_holding_no_data">暂无持仓记录\n\n点击「📈建仓」执行大盘分析 Pipeline\n点击「📦持仓」添加真实持仓</string>
-    <string name="real_holding_section">🏦 真实持仓</string>
+    <string name="real_holding_no_data">暂无持仓记录\n\n点击「📈建仓」执行大盘分析 Pipeline\n点击「📦持仓」添加量化持仓</string>
+    <string name="real_holding_section">🏦 量化持仓</string>
     <string name="real_holding_strategy_section">📊 策略持仓</string>
-    <string name="real_holding_pick_section">🎯 实仓选股</string>
-    <string name="real_holding_no_fitting">实仓无拟合功能</string>
-    <string name="real_holding_no_backtrack">实仓无回溯功能</string>
-    <string name="real_holding_no_clear">实仓数据不可清除</string>
+    <string name="real_holding_pick_section">🎯 量化持仓选股</string>
+    <string name="real_holding_no_fitting">量化持仓无拟合功能</string>
+    <string name="real_holding_no_backtrack">量化持仓无回溯功能</string>
+    <string name="real_holding_no_clear">量化持仓数据不可清除</string>
     <string name="real_holding_unit">只</string>
     <string name="real_holding_unit_order">笔</string>
     <string name="real_holding_shares">股</string>
@@ -131,7 +132,7 @@
     <string name="period_long">💎 长线</string>
 
     <!-- 量化系统标题 -->
-    <string name="title_ultra_short_system" formatted="false">⚡ 超短线量化系统 (T+1 卖出，止损-2%/止盈+3%)</string>
+    <string name="title_ultra_short_system" formatted="false">⚡ 超短线量化系统 (T+1 卖出，止损-3%/止盈+3%)</string>
     <string name="title_short_system">🤖 短线量化系统 (Zipline Pipeline + AI精选)</string>
     <string name="title_mid_system">🤖 中线量化系统(价值投资，持仓 1-6 个月)</string>
     <string name="title_long_system">💎 长线量化系统 (价值投资，持仓6月-1年+)</string>

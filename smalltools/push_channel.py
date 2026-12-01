@@ -22,6 +22,7 @@ notify 配置（app_config.json）：
   push_channel.send_file(csv_path, cfg)            # 文件（企微 file，5B~20MB，如原始 CSV / 全左对齐 XLSX）
 """
 import base64
+import datetime as _dt
 import hashlib
 import json
 import os
@@ -29,6 +30,23 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+import socket
+
+# 与 cos_utils 一致（2026-09-23）：自动探测本地代理 127.0.0.1:12450
+# （安全软件拦截直连时绕过；本机代理在跑，其他机器无此端口则直连）。
+def _auto_detect_proxy():
+    if os.environ.get("COS_PROXY") or os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy"):
+        return
+    for cand in ("127.0.0.1:12450",):
+        try:
+            s = socket.create_connection(cand.split(":"), timeout=0.5)
+            s.close()
+            os.environ["COS_PROXY"] = "http://%s" % cand
+            break
+        except OSError:
+            pass
+
+_auto_detect_proxy()
 
 # 2026-09-19 用户需求：URL 统一走 data/datasources.json（_sources），缺失回退硬编码
 try:
@@ -59,6 +77,84 @@ CLOUD_CONFIG = os.path.join(_ROOT, "AutoQuant", "cloud_config.json")
 CLOUD_ENC = CLOUD_CONFIG + ".enc"
 _ASSET_CONFIG = os.path.join(_ROOT, "app", "src", "main", "assets", "data", "app_config.json")
 _NOTIFY_CACHE = {}
+
+# ── ★ 企业微信屏蔽开关（2026-09-22 用户企业微信被封）─────────────────────────
+#
+# ⚠️ 粒度澄清（2026-09-22 第一次实现**过度屏蔽**，已修正）：
+#   用户原话是「**企业微信**群被封」→ 只该封**企业微信机器人**这一路，
+#   **pushplus 与 serverchan 要继续可用**（它们是独立服务，不依赖企业微信）。
+#   第一次误把三路一起封了，等于把可用通道也砍了。
+#
+# 屏蔽后：企微机器人不推、图片/文件不推（图片/文件只有企微支持），
+#         但 **pushplus / serverchan / PC→APK 中继箱 照常**。
+#
+# 开启方式（任一为真即屏蔽，按运维便利性排序）：
+#   1. 标记文件：`data/_no_wecom.flag`（推荐）；兼容旧名 `data/_no_wechat.flag`
+#   2. 环境变量：STOCK_NO_WECOM=1；兼容旧名 STOCK_NO_WECHAT=1
+#   3. 配置：app_config.json 的 notify.wecom_enabled = false
+#      （兼容旧名 wechat_enabled = false）
+_NO_WECOM_ENV = "STOCK_NO_WECOM"
+_NO_WECOM_ENV_LEGACY = "STOCK_NO_WECHAT"
+_NO_WECOM_FLAG = os.path.join(_ROOT, "data", "_no_wecom.flag")
+_NO_WECOM_FLAG_LEGACY = os.path.join(_ROOT, "data", "_no_wechat.flag")
+_WECOM_DISABLED_WARNED = []          # 只提示一次，避免刷屏
+
+
+def wecom_disabled(cfg=None) -> bool:
+    """**企业微信机器人**是否被屏蔽。
+
+    注意：只影响企微这一路。pushplus / serverchan / APK 中继箱**不受影响**。
+    """
+    if os.path.exists(_NO_WECOM_FLAG) or os.path.exists(_NO_WECOM_FLAG_LEGACY):
+        return True
+    for var in (_NO_WECOM_ENV, _NO_WECOM_ENV_LEGACY):
+        v = (os.environ.get(var) or "").strip().lower()
+        if v in ("1", "true", "yes", "on"):
+            return True
+    if isinstance(cfg, dict):
+        if cfg.get("wecom_enabled") is False:
+            return True
+        if cfg.get("wechat_enabled") is False:      # 兼容旧配置键
+            return True
+    return False
+
+
+# 向后兼容旧名（上一版实现叫 wechat_disabled，语义是"全封"；
+# 现在语义收窄为"只封企微"，保留别名避免调用方报错）
+wechat_disabled = wecom_disabled
+
+
+# ── ★ 附件屏蔽开关（2026-09-24 用户需求：pushplus 只收文本，xlsx/图片打不开）──
+# 开启后：send_image / send_file / send_file_mail（QQ邮箱兜底附件）**全部跳过**，
+# 所有推送只剩纯文本（pushplus/serverchan 本就文本；企微早已屏蔽）。
+# 盘前(_daily_intel intel) / 盘中选股(_publish_candidates candidates) /
+# 盘后总结(_review_tools) 的**文字部分照常推送**，仅去掉图与表。
+# 开启方式：标记文件 data/_no_attach.flag
+_NO_ATTACH_FLAG = os.path.join(_ROOT, "data", "_no_attach.flag")
+
+
+def attach_disabled() -> bool:
+    """是否屏蔽所有附件（图片/文件/xlsx）。仅影响 send_image/send_file/send_file_mail。"""
+    return os.path.exists(_NO_ATTACH_FLAG)
+
+
+# ── ★ 新闻推送屏蔽开关（2026-09-24 用户需求：只推 选股/总结/盘前，不推各种新闻）──
+# 开启后：push(kind="news") 的整条消息**跳过**（含 APK 中继箱）。
+# 标记新闻的调用点：_offhour_watch._light_push（非交易宏观快照）、
+# _market_scan._push_wechat（盘中快讯/研报/亚太）。
+# 盘前 / 盘中选股 / 盘后总结 / 实仓 / PEG早报 均非 news，照常。
+_NO_NEWS_FLAG = os.path.join(_ROOT, "data", "_no_news_push.flag")
+
+
+def news_disabled() -> bool:
+    """是否屏蔽 news 类推送（盘中快讯/研报、非交易宏观快照等）。"""
+    return os.path.exists(_NO_NEWS_FLAG)
+
+
+def _warn_once(tag: str, msg: str) -> None:
+    if tag not in _WECOM_DISABLED_WARNED:
+        _WECOM_DISABLED_WARNED.append(tag)
+        print("[企业微信已屏蔽] %s" % msg)
 
 
 def _decrypt_cloud_notify():
@@ -113,7 +209,11 @@ def load_notify_cfg():
 
 
 def _opener():
-    """禁用系统代理的 opener（与 cos_utils / 各守护脚本一致）。"""
+    """统一代理策略（2026-09-23）：优先走本地代理隧道（绕过安全软件拦截），
+    否则直连并禁用系统代理（避免代理软件未运行时 WinError 10061）。"""
+    proxy = os.environ.get("COS_PROXY")
+    if proxy:
+        return urllib.request.build_opener(urllib.request.ProxyHandler({"https": proxy, "http": proxy}))
     return urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -239,11 +339,115 @@ def _push_serverchan(title, content, cfg, opener=None):
         return False
 
 
+# ── ★ QQ 邮箱通道（2026-09-22 用户方案C：文件旁路 COS）───────────────────────
+#
+# ## 为什么需要它
+# 企业微信被屏蔽后，**图片 / 文件没有合规的替代通道**：
+#   - pushplus / serverchan：纯文本，**没有文件上传接口**
+#   - 个人 QQ 第三方机器人（NapCat / go-cqhttp）：违反腾讯协议，**有封号风险**
+#     —— 用户刚被微信教训过一次，不该再赌一个
+#   - QQ 群官方机器人：需申请且腾讯近年持续收紧，附件能力不稳
+#
+# **QQ 邮箱走 SMTP，是唯一合规且支持附件**的旁路：
+# 附件由**邮件服务器**承载，**不占我们的 COS**，也不消耗手机流量。
+#
+# ## 配置（app_config.json 的 notify 段）
+#   qqmail_user  发件邮箱（如 123456@qq.com）
+#   qqmail_auth  **授权码**（不是登录密码！在 QQ邮箱→设置→账户→SMTP 里生成）
+#   qqmail_to    收件邮箱（可逗号分隔多个；缺省=发件人自己）
+#
+# ⚠️ 用授权码而非密码：QQ 邮箱 SMTP 只认授权码，且密码泄露风险高。
+QQMAIL_HOST = "smtp.qq.com"
+QQMAIL_PORT_SSL = 465
+
+
+def qqmail_ready(cfg=None) -> bool:
+    """是否配置了 QQ 邮箱（缺 user/auth 即视为未启用，静默跳过）。"""
+    c = cfg or {}
+    return bool((c.get("qqmail_user") or "").strip() and
+                (c.get("qqmail_auth") or "").strip())
+
+
+def _push_qqmail(title, content, cfg, attachments=None):
+    """QQ 邮箱发送（SMTP_SSL 465）。
+
+    @param attachments 本地文件路径列表 —— **这是它相对 pushplus/serverchan
+                       的唯一关键优势：能带附件**（附件走邮件服务器，不占 COS）。
+    @return 是否成功（失败打印原因，不抛异常）
+    """
+    if attach_disabled():
+        print("[附件已屏蔽] 跳过 QQ邮箱附件（_no_attach.flag）")
+        return False
+    user = (cfg.get("qqmail_user") or "").strip()
+    auth = (cfg.get("qqmail_auth") or "").strip()
+    to = (cfg.get("qqmail_to") or user).strip()
+    if not (user and auth and to):
+        print("QQ邮箱未配置（notify.qqmail_user / qqmail_auth），跳过")
+        return False
+    try:
+        import smtplib
+        from email.header import Header
+        from email.mime.application import MIMEApplication
+        from email.mime.multipart import MIMEMultipart
+        from email.mime.text import MIMEText
+        from email.utils import formataddr, formatdate
+
+        msg = MIMEMultipart()
+        msg["Subject"] = Header(str(title)[:120], "utf-8")
+        msg["From"] = formataddr(("StockAnalysis", user))
+        msg["To"] = to
+        msg["Date"] = formatdate(localtime=True)
+        msg.attach(MIMEText(str(content or ""), "plain", "utf-8"))
+        for p in (attachments or []):
+            if not p or not os.path.isfile(p):
+                continue
+            with open(p, "rb") as f:
+                part = MIMEApplication(f.read())
+            # 中文文件名要用 RFC2231 形式，否则收件端显示乱码
+            part.add_header("Content-Disposition", "attachment",
+                            filename=("utf-8", "", os.path.basename(p)))
+            msg.attach(part)
+        with smtplib.SMTP_SSL(QQMAIL_HOST, QQMAIL_PORT_SSL, timeout=25) as s:
+            s.login(user, auth)
+            s.sendmail(user, [x.strip() for x in to.split(",") if x.strip()],
+                       msg.as_string())
+        return True
+    except Exception as e:  # noqa: BLE001
+        print("QQ邮箱发送失败: %s: %s" % (type(e).__name__, e))
+        return False
+
+
+def send_file_mail(file_path, cfg, title=None):
+    """把单个文件以邮件附件发出（文件旁路 COS 的入口）。
+
+    与 `send_file`（企微）是并列关系：企微可用走企微，企微被屏蔽、
+    而你又需要把文件留档/发给自己时，走这里。
+    """
+    if not qqmail_ready(cfg) or not os.path.isfile(file_path):
+        return False
+    name = os.path.basename(file_path)
+    kb = os.path.getsize(file_path) / 1024.0
+    return _push_qqmail(
+        title or "StockAnalysis 文件 · %s" % name,
+        "附件：%s（%.1f KB）" % (name, kb), cfg, attachments=[file_path])
+
+
 def send_image(png_path, cfg):
     """发送图片（仅企业微信群机器人 image 消息，pushplus/serverchan 不支持）。
 
     返回是否成功。图片必须 ≤2MB、jpg/png。
+
+    ★ 2026-09-22：企业微信屏蔽期间直接返回 False。
+    原因：**图片只有企微机器人支持**（pushplus/serverchan 都没有），
+    所以企微一封，图片就没有替代通道 —— 但这不影响文字与数据：
+    文字走 pushplus/serverchan，选股数据由 relay_push 的 payload 进 APK「股票」Tab。
     """
+    if attach_disabled():
+        print("[附件已屏蔽] 跳过图片推送（_no_attach.flag）")
+        return False
+    if wecom_disabled(cfg):
+        _warn_once("image", "企业微信已屏蔽，跳过图片推送（文字走 pushplus，数据走 APK 中继箱）")
+        return False
     key = (cfg.get("wecom_key") or "").strip()
     if not key:
         print("未配置 wecom_key，跳过图片推送（图片仅企微机器人支持）")
@@ -284,7 +488,15 @@ def send_file(file_path, cfg):
     → ② 以 `msgtype=file` 发出。文件需 5B~20MB。
 
     返回是否成功。CSV/Excel 等原始表格文件经此推送后，微信里可直接下载。
+
+    ★ 2026-09-22：企业微信屏蔽期间直接返回 False（**文件只有企微机器人支持**）。
     """
+    if attach_disabled():
+        print("[附件已屏蔽] 跳过文件推送（_no_attach.flag）")
+        return False
+    if wecom_disabled(cfg):
+        _warn_once("file", "企业微信已屏蔽，跳过文件推送")
+        return False
     key = (cfg.get("wecom_key") or "").strip()
     if not key:
         print("未配置 wecom_key，跳过文件推送（文件仅企微机器人支持）")
@@ -364,10 +576,60 @@ def relay_push(title, content, cfg, kind="notice", payload=None):
         if os.path.isdir(rp_dir) and rp_dir not in sys.path:
             sys.path.insert(0, rp_dir)
         import relay_push as _rp  # 延迟导入：无 COS 依赖时不影响企微推送
-        return _rp.push(title, content, kind=kind, payload=payload)
+        n = int(_rp.push(title, content, kind=kind, payload=payload) or 0)
+        # ⚠️ 判据必须是**投递数 > 0**，不能靠"有没有抛异常" ——
+        #    `relay_push.push` 内部把异常吞掉（print 后 return 0），
+        #    所以 try 根本捕获不到。第一版写成 True 会**把失败记成成功**，
+        #    反而让这个诊断机制失去意义（实测已踩到）。
+        _record_relay(n > 0, n,
+                      "" if n > 0 else "delivered=0（中继不可用或无已登记设备）")
+        return n
     except Exception as e:  # noqa: BLE001
         print("中继推送跳过:", type(e).__name__, e)
+        _record_relay(False, 0, repr(e))
         return 0
+
+
+def _record_relay(ok: bool, delivered: int, err: str) -> None:
+    """把**中继通道健康状态**落盘（2026-09-23 新增）。
+
+    ## 为什么必须记录
+
+    `relay_push` 是 best-effort：失败**静默返回 0**，而且 `push()` 的返回值
+    （写进 `push_record.ok`）**只反映微信通道**，不含中继。后果是：
+    微信推到 → `ok=1` → 看着"推送成功"，但 **APK 一条都没收到**，
+    且没有任何地方能看出中继挂了 —— 用户反馈"只推到 plus+、没到 APK"
+    时无从下手（本次排查就是靠手工实测才发现）。
+
+    这里把最近一次结果落盘到 `_records/_relay_status.json`，
+    并保留连续失败计数，便于一眼判断"是不是中继这条腿断了"。
+    """
+    try:
+        path = os.path.join(_ROOT, "smalltools", "_records", "_relay_status.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        prev = {}
+        if os.path.isfile(path):
+            try:
+                with open(path, "r", encoding="utf-8") as fh:
+                    prev = json.load(fh) or {}
+            except Exception:  # noqa: BLE001
+                prev = {}
+        fails = int(prev.get("consecutive_failures") or 0)
+        fails = 0 if ok else fails + 1
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({
+                "last_ok": ok, "last_delivered": delivered, "last_error": err[:400],
+                "consecutive_failures": fails,
+                "last_time": _dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "hint": ("正常" if ok else
+                         "中继不可用：若错误含 CERTIFICATE_VERIFY_FAILED，"
+                         "属本机 TLS 被改签（企业代理/安全软件），"
+                         "可设环境变量 COS_INSECURE_TLS=1；"
+                         "若为 403/404，多为代理拦截或密钥权限。"
+                         "注意：微信通道可能同时是成功的，故 push_record.ok 看不出问题。"),
+            }, fh, ensure_ascii=False, indent=1)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def push(title, content, cfg, kind="notice", relay=True, payload=None):
@@ -384,11 +646,27 @@ def push(title, content, cfg, kind="notice", relay=True, payload=None):
     （_records/_push_queue.jsonl，同 title 去重），之后任一次推送成功自动补发
     积压 —— 密钥迁移/网络抖动/企微限流期间消息不丢，恢复即送达。
     """
-    sent = push_wecom(title, content, cfg)
+    # ★ 企业微信屏蔽（2026-09-22）：**只跳过企微这一路**，
+    #   pushplus / serverchan 继续按原优先级回落 —— 它们是独立服务，
+    #   不依赖企业微信，没有理由一起封掉（第一版误封三路，已修正）。
+    # 渠道顺序：企业微信 > pushplus > serverchan > **QQ邮箱**（2026-09-22 新增）。
+    # QQ 邮箱放最后：SMTP 比 webhook 慢，只作兜底；但它**能带附件**，
+    # 是企微被屏蔽后唯一合规的文件通道。
+    # ★ 新闻屏蔽（2026-09-24）：news 类推送整条跳过（含 APK 中继箱），不落盘排队
+    if news_disabled() and kind == "news":
+        print("[新闻已屏蔽] 跳过 news 类推送：%s" % title)
+        return False
+    sent = False
+    if wecom_disabled(cfg):
+        _warn_once("wecom", "企业微信机器人已屏蔽，回落到 pushplus/serverchan/QQ邮箱 + APK 中继箱")
+    else:
+        sent = push_wecom(title, content, cfg)
     if not sent:
         sent = _push_pushplus(title, content, cfg)
     if not sent:
         sent = _push_serverchan(title, content, cfg)
+    if not sent:
+        sent = _push_qqmail(title, content, cfg)
     if not sent:
         print("未配置推送(notify.wecom_key / pushplus_token / serverchan_key)或通道故障，"
               "已落盘排队待补发：\n%s\n%s" % (title, content))

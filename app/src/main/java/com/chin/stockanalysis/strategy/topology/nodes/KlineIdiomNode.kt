@@ -106,13 +106,13 @@ class KlineIdiomNode(
                 kept.add(
                     if (delta == 0.0) signal
                     else signal.copy(
-                        strength = (signal.strength + delta).toInt().coerceIn(0, 100),
+                        signalStrength = (signal.signalStrength + delta).toInt().coerceIn(0, 100),
                         details = signal.details + ("kline_idiom" to r.summary)
                     )
                 )
             }
 
-            val sorted = kept.sortedByDescending { it.strength }
+            val sorted = kept.sortedByDescending { it.signalStrength }
             context.log(
                 nodeId,
                 "🕯 K线口诀: 看涨$nBull 看跌$nBear 否决$nVeto / ${pool.boostedSignals.size} 只"
@@ -267,12 +267,12 @@ class KlineIdiomNode(
 
         // ⑯ 并入 CandlePatternDetector 的近端经典形态（强度 ≥3）
         runCatching { CandlePatternDetector.detect(snaps) }.getOrDefault(emptyList())
-            .filter { it.strength >= 3 }
+            .filter { it.kStrength >= 3 }
             .forEach { m ->
                 if (m.direction == CandlePatternDetector.Direction.BULLISH) {
-                    r.bull.add(m.patternName to m.strength)
+                    r.bull.add(m.patternName to m.kStrength)
                 } else {
-                    r.bear.add(m.patternName to m.strength)
+                    r.bear.add(m.patternName to m.kStrength)
                 }
             }
         return r

@@ -122,7 +122,7 @@ class SectorRelativePeNode(
                         }
                         val note = "·同侪PE ${ratioToText(ratio)}x(行业中位%.1f·%s·%s)".format(peerMedian, peerLabel, tag)
                         sig.copy(
-                            strength = (sig.strength + delta).coerceIn(0, 100),
+                            signalStrength = (sig.signalStrength + delta).coerceIn(0, 100),
                             reason = "${sig.reason} $note"
                         )
                     }

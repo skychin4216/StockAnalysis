@@ -27,7 +27,6 @@ class MarketHotFragment : Fragment() {
     private lateinit var viewPager: ViewPager2
     private lateinit var tabLayout: TabLayout
     private lateinit var indexRow: LinearLayout
-    private lateinit var refreshTv: TextView
     private lateinit var marketStatusBar: LinearLayout
     private lateinit var marketStatusTv: TextView
     private var refreshJob: Job? = null
@@ -50,9 +49,7 @@ class MarketHotFragment : Fragment() {
         root.addView(tabLayout)
 
         val indexContainer = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.WHITE); gravity = Gravity.CENTER_VERTICAL; setPadding(8, 4, 8, 4) }
-        refreshTv = TextView(requireContext()).apply { text = "⏳ 加载中..."; textSize = 10f; setTextColor(Color.parseColor("#999999")); setPadding(0, 0, 4, 0) }
-        indexContainer.addView(refreshTv)
-        indexRow = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f) }
+        indexRow = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT) }
         indexContainer.addView(indexRow)
         root.addView(HorizontalScrollView(requireContext()).apply { isHorizontalScrollBarEnabled = false; addView(indexContainer) })
 
@@ -79,7 +76,9 @@ class MarketHotFragment : Fragment() {
         }
         root.addView(viewPager, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         TabLayoutMediator(tabLayout, viewPager) { tab, pos ->
-            tab.text = when(pos) { 0 -> "🏭 行业" 1 -> "💡 概念" 2 -> "📈 指数" 3 -> "🔄 轮动" 4 -> "🏆 龙头图谱" else -> "" }
+            // 2026-09-22：「🔄 轮动」已迁到「股票 → K线趋势」页，与趋势图并列（用户要求）。
+            // 2026-09-24：热力图由「K线趋势」迁回本页，与「龙头」并列（用户要求）。
+            tab.text = when(pos) { 0 -> "行业" 1 -> "概念" 2 -> "指数" 3 -> "龙头" 4 -> "热力图" else -> "" }
         }.attach()
 
         startPoolScheduler(lifecycleScope)
@@ -88,13 +87,13 @@ class MarketHotFragment : Fragment() {
     }
 
     private class SectorTabAdapter(f: Fragment) : FragmentStateAdapter(f) {
-        override fun getItemCount() = 5
+        override fun getItemCount() = 5      // 轮动已迁至「K线趋势」页；热力图并入本页（与龙头并列）
         override fun createFragment(pos: Int) = when(pos) {
             0 -> SectorTabFragment.newInstance(2)
             1 -> SectorTabFragment.newInstance(3)
             2 -> SectorTabFragment.newInstance(1)
-            3 -> SectorRotationChartFragment()
-            4 -> SectorLeaderMapFragment()
+            3 -> SectorLeaderMapFragment()
+            4 -> SectorFlowHeatmapFragment()
             else -> SectorTabFragment.newInstance(2)
         }
     }
@@ -119,7 +118,7 @@ class MarketHotFragment : Fragment() {
     /** 更新市场状态栏（只显示A股状态，不重复显示美股状态） */
     private fun updateMarketStatusBar() {
         lifecycleScope.launch(Dispatchers.Main) {
-            marketStatusTv.text = A股TradingHours.获取状态摘要()
+            marketStatusTv.text = buildStatusLine()
         }
     }
 
@@ -135,22 +134,23 @@ class MarketHotFragment : Fragment() {
         } else {
             emptyList()
         }
-        val aStatus = A股TradingHours.a股状态()
-        val usStatus = A股TradingHours.美股状态()
-        val lastDay = TradingDayPickerView.recentTradingDay()
-        val timeStr = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
-        // 状态标签：只显示一个市场状态，避免重复
-        val timeLabel = when {
-            A股TradingHours.a股是否交易中() -> "🟢 A股交易中 $timeStr"
-            usStatus == A股TradingHours.MarketStatus.交易中 -> "🟢 美股交易中 $timeStr"
-            aStatus == A股TradingHours.MarketStatus.已收盘 -> "📌 A股 $lastDay 已收盘"
-            aStatus == A股TradingHours.MarketStatus.未开盘 -> "⏳ 待开盘 · 显示 $lastDay 数据"
-            else -> "📌 $lastDay 数据"
-        }
         lifecycleScope.launch(Dispatchers.Main) {
-            refreshTv.text = timeLabel
+            marketStatusTv.text = buildStatusLine()
             updateIndexRow(useData)
         }
+    }
+
+    /** 统一状态行：A 股{状态} | 更新{yyyy-MM-dd HH:mm:ss}（时间=指数数据最近一次拉取时刻） */
+    private fun buildStatusLine(): String {
+        val statusText = when (A股TradingHours.a股状态()) {
+            A股TradingHours.MarketStatus.交易中 -> "A 股交易中"
+            A股TradingHours.MarketStatus.已收盘 -> "A 股已收盘"
+            A股TradingHours.MarketStatus.未开盘 -> "A 股未开盘"
+            else -> "A 股休市"
+        }
+        val ts = if (lastIndexFetchTime > 0) lastIndexFetchTime else System.currentTimeMillis()
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault())
+        return "$statusText | 更新${fmt.format(java.util.Date(ts))}"
     }
 
     private fun updateIndexRow(indices: List<EastMoneyHotSectorSource.GlobalIndex>) {

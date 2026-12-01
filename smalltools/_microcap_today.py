@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """获取微盘相关指数 + 今日涨跌家数，确认微盘跳水"""
 import sys, re, time, random
-sys.path.insert(0, "e:/Android/work/dev/StockAnalysis/smalltools")
+sys.path.insert(0, "e:/Android/alpha-quant-trading-system/smalltools")
 import requests
 from backtest_guangmo import fetch_tencent, get_index_dir
 

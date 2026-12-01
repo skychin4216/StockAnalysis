@@ -18,9 +18,10 @@ import re
 import sys
 import time
 
+import os
 import requests
 
-sys.path.insert(0, r"e:\Android\work\dev\StockAnalysis\smalltools")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from backtest_guangmo import fetch_tencent  # noqa: E402
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",

@@ -72,6 +72,21 @@ def _pid_file(tag):
     return os.path.join(HERE, "_daemon_%s.pid" % tag)
 
 
+def _meta_file(tag):
+    """守护元信息（启动时间等）。与 pid 文件分开存，避免破坏 pid 文件的纯数字格式。"""
+    return os.path.join(HERE, "_daemon_%s.meta.json" % tag)
+
+
+def _read_started_at(tag):
+    """读守护启动时间（供「代码陈旧」粗判）。"""
+    try:
+        with open(_meta_file(tag), encoding="utf-8") as f:
+            v = float(json.load(f).get("started_at") or 0)
+        return v or None
+    except Exception:                                            # noqa: BLE001
+        return None
+
+
 def _log_file(tag):
     return os.path.join(HERE, "_daemon_%s.log" % tag)
 
@@ -155,12 +170,28 @@ def status_of(d, stale_min=None):
         state = "stale"
     else:
         state = "running"
+
+    # ★ 2026-09-22 代码新鲜度（见 _codeguard 模块头的事故说明）：
+    #   守护进程只在启动那一刻读一次磁盘，之后改的代码**不会生效**。
+    #   2026-09-22 就因此出现「表头改了但推送没变」——进程比改动早启动两天。
+    #   这里同时报给 status，让"改了没重启"一眼可见，而不是靠人事后发现。
+    code = {"stale": False, "n": 0, "files": []}
+    started_at = _read_started_at(tag)
+    try:
+        import _codeguard
+        code = _codeguard.describe(tag, started_at)
+    except Exception:                                            # noqa: BLE001
+        pass
+
     return {
         "name": d["name"], "desc": d["desc"], "pid": pid, "state": state,
         "alive": alive,
         "log": log, "log_age_min": round(age_min, 1) if age_min is not None else None,
         "log_mtime": (dt.datetime.fromtimestamp(mt).strftime("%Y-%m-%d %H:%M:%S")
                       if mt else ""),
+        "started_at": (dt.datetime.fromtimestamp(started_at).strftime("%Y-%m-%d %H:%M")
+                       if started_at else ""),
+        "code": code,
         "tail": _tail(log, 3),
     }
 
@@ -197,6 +228,15 @@ def start_one(d):
                                                 if os.name == "nt" else 0))
         with open(_pid_file(tag), "w", encoding="utf-8") as f:
             f.write(str(p.pid))
+        # 记录启动时间 → status 用它做「代码比进程新吗」的粗判（覆盖所有守护，
+        # 无需逐个改造）。精确判定由守护自己调 _codeguard.snapshot() 提供。
+        try:
+            with open(_meta_file(tag), "w", encoding="utf-8") as f:
+                json.dump({"pid": p.pid, "started_at": time.time(),
+                           "started_str": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                           "script": d["script"]}, f, ensure_ascii=False)
+        except Exception:                                        # noqa: BLE001
+            pass
         return {"name": tag, "ok": True, "pid": p.pid, "msg": "已启动"}
     except Exception as e:  # noqa: BLE001
         return {"name": tag, "ok": False, "msg": "启动失败: %s" % e}
@@ -270,6 +310,16 @@ def print_status(rows, as_json=False):
                  r["desc"]))
         for t in r["tail"][-1:]:
             print("      └ %s" % t[:120])
+        # ★ 代码陈旧告警：守护只在启动那一刻读一次磁盘，之后改的代码**不生效**。
+        #   2026-09-22 真实踩过（改了推送表头但推送没变，进程比改动早启动两天）。
+        #   行尾标出来，让"改了没重启"在 status 里一眼可见。
+        c = r.get("code") or {}
+        if c.get("stale"):
+            extra = "（粗判：启动时间对比）" if c.get("rough") else ""
+            print("      ⚠️ 代码陈旧%s：%d 个已加载文件比进程新（%s）"
+                  " → 请 %s"
+                  % (extra, c.get("n", 0), ", ".join(c.get("files") or [])[:60],
+                     "python _daemon_ctl.py restart %s" % r["name"]))
 
 
 def main():
