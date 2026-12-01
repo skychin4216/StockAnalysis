@@ -1,0 +1,41 @@
+{
+  "status": "首批样板闭环已入库 b36d226a; 跨多轮推进, 每批编译+find_spec+导入冒烟通过再往下",
+  "groups": {
+    "bt": "回测/拟合/网格/消融/统计评估",
+    "trade": "交易/QMT/订单/网关/风控/持仓",
+    "fund": "基金/ETF/高息/分红",
+    "tools": "采集/情报/监控/探针/测试/文档工具"
+  },
+  "moved_batch1": [
+    "_automations_ctl",
+    "_exe_monkey",
+    "_fit_driver",
+    "_intraday_tencent",
+    "_intraday_today",
+    "_mainforce_defense",
+    "_merge_id1",
+    "_portfolio_sim",
+    "_probe_indices",
+    "_rt_quote_check",
+    "_streak_rebound_bt",
+    "_svg_info",
+    "_verify_regex",
+    "test_em_api"
+  ],
+  "remaining_counts": {
+    "bt": 228,
+    "tools": 489,
+    "trade": 48,
+    "fund": 21
+  },
+  "next_batches": [
+    "第二批: 69 个含 __file__ 路径定位的零入度叶子, 需逐文件把 dirname(dirname(__file__))/dirname(HERE) 改为 _bootstrap.repo_root() 后再搬",
+    "第三批: 入度 1~2 的弱耦合叶子, 搬迁前补扫命令行/subprocess 引用",
+    "第四批: 124 个入度>=3 核心模块, 最后搬迁, 双端镜像口径同步",
+    "trade 组(③): 待 path 闭环在 core/AutoQuant/守护/exe 四处验证后, 归独立文件夹"
+  ],
+  "blockers": [
+    "PyInstaller build_exe.bat 仅 --paths smalltools 根 + 裸名 hidden-import; 子目录模块需补 --paths 子目录或包名 hidden-import, 重打包本轮未实测",
+    "含相对路径(如 data/kline_store.json)的入口脚本依赖 cwd=仓库根运行, 搬迁不改此约定"
+  ]
+}
