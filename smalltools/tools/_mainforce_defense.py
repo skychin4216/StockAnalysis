@@ -1,4 +1,14 @@
 ﻿import json, os
+# --- 目录重构引导块（自动注入，勿删）---
+import os as _os, sys as _sys
+_HERE = _os.path.dirname(_os.path.abspath(__file__))
+_TOOLS = _os.path.dirname(_HERE)
+_ROOT = _os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in _sys.path:
+        _sys.path.insert(0, _p)
+# --- 引导块结束 ---
+
 from collections import defaultdict
 
 BASE = r'E:\Android\StockAnalysis'

@@ -22,6 +22,13 @@ _SMALL = os.path.join(
 if _SMALL not in sys.path:
     sys.path.insert(0, _SMALL)
 
+# 注入 smalltools 一级代码子目录（目录搬迁后裸名/包名均可解析），失败不阻断主链
+try:
+    import _bootstrap
+    _bootstrap.ensure_path()
+except Exception:  # noqa: BLE001
+    pass
+
 # 置 LIVE_QUOTE=1 启用「真实行情选股」分支（新浪实时日K 兜底，无需券商账户）
 LIVE_QUOTE = os.environ.get("LIVE_QUOTE") == "1"
 # 置 REALTIME_BROKER=1 启用「券商实时行情」分支（QMT/xtquant 真实 bars，需券商账户+SDK）

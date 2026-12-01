@@ -18,6 +18,35 @@ import os
 import sys
 
 
+def _register_code_subdirs():
+    """自动把 smalltools 一级代码子目录注入 sys.path（搬迁兼容闭环）。
+
+    背景：脚本按功能迁入子目录后，裸名 import 仍需目标目录在 sys.path。
+    这里扫描本目录（smalltools/）下一级子目录，凡含 .py 文件即注入；
+    纯数据目录（_records/data/output 等无 .py）自动跳过。幂等。
+    """
+    tools = os.path.dirname(os.path.abspath(__file__))
+    try:
+        names = os.listdir(tools)
+    except OSError:
+        return
+    for name in names:
+        if name.startswith("__pycache__"):
+            continue
+        sub = os.path.join(tools, name)
+        if not os.path.isdir(sub):
+            continue
+        try:
+            has_py = any(f.endswith(".py") for f in os.listdir(sub))
+        except OSError:
+            continue
+        if has_py and sub not in sys.path:
+            sys.path.insert(0, sub)
+
+
+_register_code_subdirs()
+
+
 def data_dir():
     """返回数据目录绝对路径（不存在时自动创建）。"""
     env = os.environ.get("STOCKANALYSIS_DATA_DIR")
