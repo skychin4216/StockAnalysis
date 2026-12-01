@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-26",
+ "generated": "2026-12-01",
  "since": "2019-01-01",
  "freq_threshold": 2,
  "source": "eastmoney RPT_SEO_DETAIL (SEO_TYPE=1 定向增发, 按年分窗避免接口截断)",
@@ -3980,7 +3980,7 @@
   },
   {
    "code": "603398",
-   "name": "*ST沐邦",
+   "name": "ST沐邦",
    "count": 2,
    "dates": [
     "2021-04-19",

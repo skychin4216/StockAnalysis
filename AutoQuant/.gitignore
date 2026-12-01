@@ -63,3 +63,6 @@ params_history.json
 holdings.csv
 wf_*.json
 _holdout_result.json
+
+# PyInstaller 临时构建目录（2026-12-01 打包产物，145MB，不入库）
+build_new/

@@ -156,7 +156,7 @@ interface AiSelectedStockDao {
         PushRecordEntity::class,
         com.chin.stockanalysis.notification.NotifEntity::class
     ],
-    version = 34,
+    version = 35,
     exportSchema = false
 )
 abstract class StockDatabase : RoomDatabase() {
@@ -684,6 +684,37 @@ abstract class StockDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v34→v35：ai_selected_stock 增加结构化基本信息列
+         * （六维波谷级别 wave_level / 股息档位 dividend_tier / 共振标记 resonance / 共振强度 resonance_strength）。
+         * 历史记录默认空/0，弹窗检测到空值自动不展示，不破坏旧台账。
+         */
+        private val MIGRATION_34_35 = object : androidx.room.migration.Migration(34, 35) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    db.execSQL("ALTER TABLE `ai_selected_stock` ADD COLUMN `wave_level` TEXT NOT NULL DEFAULT ''")
+                } catch (_: Exception) {
+                    Log.w(TAG, "⚠️ v34→v35：wave_level 列已存在（半迁移残留），跳过")
+                }
+                try {
+                    db.execSQL("ALTER TABLE `ai_selected_stock` ADD COLUMN `dividend_tier` TEXT NOT NULL DEFAULT ''")
+                } catch (_: Exception) {
+                    Log.w(TAG, "⚠️ v34→v35：dividend_tier 列已存在（半迁移残留），跳过")
+                }
+                try {
+                    db.execSQL("ALTER TABLE `ai_selected_stock` ADD COLUMN `resonance` INTEGER NOT NULL DEFAULT 0")
+                } catch (_: Exception) {
+                    Log.w(TAG, "⚠️ v34→v35：resonance 列已存在（半迁移残留），跳过")
+                }
+                try {
+                    db.execSQL("ALTER TABLE `ai_selected_stock` ADD COLUMN `resonance_strength` REAL NOT NULL DEFAULT 0")
+                } catch (_: Exception) {
+                    Log.w(TAG, "⚠️ v34→v35：resonance_strength 列已存在（半迁移残留），跳过")
+                }
+                Log.i(TAG, "✅ v34→v35 迁移完成：ai_selected_stock +wave_level/dividend_tier/resonance/resonance_strength")
+            }
+        }
+
         fun getInstance(context: Context): StockDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -691,7 +722,7 @@ abstract class StockDatabase : RoomDatabase() {
                     StockDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34)
+                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35)
                     .fallbackToDestructiveMigration()
                     .addCallback(destructiveCallback)
                     .build()

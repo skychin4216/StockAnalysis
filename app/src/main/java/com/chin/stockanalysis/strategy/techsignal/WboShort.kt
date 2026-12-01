@@ -2,6 +2,7 @@ package com.chin.stockanalysis.strategy.techsignal
 
 import android.content.Context
 import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.stock.database.StockNameResolver
 import com.chin.stockanalysis.strategy.ResonanceAlgo
 import com.chin.stockanalysis.strategy.trade.ui.TechChartKit
 import kotlinx.coroutines.Dispatchers
@@ -136,7 +137,13 @@ object WboShort {
         val reason: String,
         val scheme: String,
         val flag: String,
-        val signalDate: String
+        val signalDate: String,
+        /** 六维波谷级别（S/A/B；空 = 未达级） */
+        val waveLevel: String = "",
+        /** 是否存在共振信号（0/1） */
+        val resonance: Int = 0,
+        /** 共振强度分（0 = 无共振） */
+        val resonanceStrength: Double = 0.0
     )
 
     /** 从本机日线扫描近 lookback 日的主战场买点（同PC算法）。 */
@@ -192,23 +199,46 @@ object WboShort {
             // 与 PC _wbo_short 用的 _resonance_gate.state_of_snaps 同口径（±TOL2 扩散+fresh10+activeBuy）
             var resBonus = 0
             var resNote = ""
+            var resActive = 0
+            var resStrength = 0.0
             try {
                 val (active, strength, fresh) = resStrongBuy(bars, hit)
-                if (active) { resBonus = 8; resNote = " +共振$strength(距今${fresh}日)" }
+                if (active) {
+                    resBonus = 8; resNote = " +共振$strength(距今${fresh}日)"
+                    resActive = 1; resStrength = strength.toDouble()
+                }
             } catch (_: Exception) { }
+            // 六维波谷级别（同 WaveSixDimScore 评估口径；C 档视为未达级留空）
+            val waveGrade = try {
+                val w = WaveSixDimScore.evaluate(bars, hit)
+                if (w.grade == "C") "" else w.grade
+            } catch (_: Exception) { "" }
             val (rgBonus, rgNote) = regimeBonus(bars, hit, marketBars)
             val ambushBonus = if (ambushCodes.contains(code)) 20 else 0
             val ambushNote = if (ambushBonus > 0) " +共振埋伏" else ""
+            // 名称优先取本机快照里的中文名；快照无名时先占位 code，收尾统一解析补全
+            val snapName = bars.firstOrNull { it.name.isNotBlank() }?.name.orEmpty()
             out.add(Pick(
-                code = code, name = code,
+                code = code, name = snapName.ifBlank { code },
                 score = (if (scheme == "C") 80 else if (scheme == "B") 70 else 60)
                         + deepBonus + resBonus + rgBonus + ambushBonus,
                 reason = "WBO主战场买($scheme) ${bars[hit].date} $flag$posNote$resNote$rgNote$ambushNote",
-                scheme = scheme, flag = flag, signalDate = bars[hit].date
+                scheme = scheme, flag = flag, signalDate = bars[hit].date,
+                waveLevel = waveGrade, resonance = resActive, resonanceStrength = resStrength
             ))
         }
         out.sortByDescending { it.score }
-        out.take(maxItems)
+        val trimmed = out.take(maxItems)
+        // 伪名称（快照无名 / 被写成代码）统一走三级解析补中文名，失败保留 code
+        val needName = trimmed.filter { StockNameResolver.looksLikeCodeName(it.name, it.code) }
+        if (needName.isEmpty()) return@withContext trimmed
+        val nameMap = StockNameResolver.resolveBatch(ctx.applicationContext, needName.map { it.code })
+        trimmed.map { p ->
+            val resolved = nameMap[p.code]
+                ?: nameMap[p.code.removePrefix("sh").removePrefix("sz").removePrefix("bj")]
+            if (resolved != null && !StockNameResolver.looksLikeCodeName(resolved, p.code))
+                p.copy(name = resolved) else p
+        }
     }
 
     /** 卖出检查：波峰 + BB/OBV 峰拐下（同PC清仓口径）。 */

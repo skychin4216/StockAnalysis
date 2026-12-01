@@ -1432,7 +1432,16 @@ class MainWindow(QMainWindow):
             right_panel.addTab(self.qmt_monitor_tab, "QMT监控")
         except Exception as _e:
             print(f"[gui] QMT监控 tab 加载失败(不影响其它页): {_e}")
-        _mark("新闻/复盘/笔记/刷新/统计/股票/守护/QMT监控")
+
+        # 运维命令（2026-12-01 用户口径：命令全部集成到 UI）：
+        # K 线维护 / 云同步 / 事件与新闻，只拼命令起子进程，逻辑仍在 smalltools
+        try:
+            from autoquant.gui.ops_tab import OpsTab
+            self.ops_tab = LazyTab(lambda: OpsTab(), "运维命令")
+            right_panel.addTab(self.ops_tab, "运维命令")
+        except Exception as _e:
+            print(f"[gui] 运维命令 tab 加载失败(不影响其它页): {_e}")
+        _mark("新闻/复盘/笔记/刷新/统计/股票/守护/QMT监控/运维命令")
         
         # 选股建仓标签页（合并原「多周期选股」+「建仓计划」：
         # ①多周期选股 → ②基于选股结果按资金规则生成整手订单）

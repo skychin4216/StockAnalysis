@@ -186,12 +186,18 @@ object AutoPickScheduler {
                 if (pc != null) {
                     try {
                         db.aiSelectedStockDao().deleteByDateAndSourcePrefix(today, "$AUTO_PREFIX%")
+                        // 关联 PC 推送的 wave 分级（wave_alerts 顶层结构），按代码归一化取级别
+                        val waGrade = runCatching {
+                            com.chin.stockanalysis.daemon.PcCandidateBridge.readWaveAlerts(context)
+                                ?.let { w -> (w.alerts + w.watch).associate { it.code.takeLast(6) to it.grade } }
+                        }.getOrNull().orEmpty()
                         db.aiSelectedStockDao().insertAll(pc.map { q ->
                             com.chin.stockanalysis.stock.database.AiSelectedStockEntity(
                                 stockCode = q.code, stockName = q.name,
                                 source = (if (q.auction) "auto_auction_" else "auto_pc_") + q.period,
                                 selectedDate = today, score = q.score,
-                                reason = "PC主算 push_latest.json", buyPrice = q.price
+                                reason = "PC主算 push_latest.json", buyPrice = q.price,
+                                waveLevel = waGrade[q.code.takeLast(6)].orEmpty()
                             )
                         })
                         Log.i(TAG, "☁ PC 主算候选 " + pc.size + " 只已落库（跳过本地 DAG）")
@@ -263,7 +269,9 @@ object AutoPickScheduler {
                                     stockCode = p.code, stockName = p.name,
                                     source = "${AUTO_PREFIX}wbo_short",
                                     selectedDate = today, score = p.score,
-                                    reason = p.reason, buyPrice = 0.0)
+                                    reason = p.reason, buyPrice = 0.0,
+                                waveLevel = p.waveLevel, resonance = p.resonance,
+                                resonanceStrength = p.resonanceStrength)
                             })
                         }
                         Log.i(TAG, "[WBO短线] 主战场候选 ${picks.size} 只（$startedAt）")

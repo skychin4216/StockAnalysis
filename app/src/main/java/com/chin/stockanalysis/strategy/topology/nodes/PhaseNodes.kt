@@ -661,6 +661,30 @@ class PhaseScoreNode(
         val names = loadNameMap(context)
         var nExpHard = 0
 
+        // 2026-11-29 长线价值豁免（镜像 PC `_phase_core._relax_value_keep`）：
+        // 过了「高息×周期×分红融资比」价值闸的票集合。PC 闸在 C 相首位输出到
+        // stageOutputs["long_value_gate"]，APK 同一节点同一 stage key → 同口径。
+        val valueCodes: Set<String> = runCatching {
+            val g = context.stageOutputs["long_value_gate"]
+            val out = HashSet<String>()
+            when (g) {
+                is JSONObject -> {
+                    g.optJSONArray("codes")?.let { arr ->
+                        for (i in 0 until arr.length()) out.add(arr.optString(i).takeLast(6))
+                    }
+                }
+                is List<*> -> for (it in g) {
+                    when (it) {
+                        is Pair<*, *> -> out.add((it.first?.toString() ?: "").takeLast(6))
+                        is String -> out.add(it.takeLast(6))
+                        is Map<*, *> -> out.add((it["code"]?.toString() ?: "").takeLast(6))
+                    }
+                }
+            }
+            out.filter { it.length == 6 }.toSet()
+        }.getOrDefault(emptySet())
+        val relaxValue = valueCodes.isNotEmpty() && period == "long"
+
         for ((code, _) in pool) {
             val bars = readBars(context, code, WINDOW)
             if (bars.size < 60) continue
@@ -695,6 +719,7 @@ class PhaseScoreNode(
                         val r = checkPipe.analyzeSnaps(snaps, null)
                         val isMidLong = period == "mid" || period == "long"
                         val sAn = if (isMidLong) r.passCount * 6.0 else 0.0
+                        val valueKeep = relaxValue && code.takeLast(6) in valueCodes
                         // 2026-11-18：熊市超跌豁免的板块指数按票选（创业→cyb / 科创→kc）
                         val boardBear = when {
                             code.startsWith("sh688") || code.startsWith("sh689") ->
@@ -710,6 +735,10 @@ class PhaseScoreNode(
                         when {
                             isMidLong && bare in defensiveCodes && !r.passed -> s = maxOf(sAn, 30.0)
                             isMidLong && bearOversold && !r.passed -> s = maxOf(sAn, 35.0)
+                            // 2026-11-29 长线价值豁免（镜像 PC `_phase_core._relax_value_keep`）：
+                            // 过了「高息×周期×分红融资比」价值闸的长线票，不过六项严选时
+                            // 降权保留而不是淘汰 —— 六项严选是短线入场条件，周期低位股必然不过。
+                            isMidLong && !r.passed && valueKeep -> s = maxOf(sAn, 20.0)
                             isMidLong && !r.passed -> analyzeKeep = false
                             else -> s = if (r.passed) sAn else sAn * 0.75
                         }

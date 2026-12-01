@@ -14,15 +14,17 @@
   <steps>
     <pipeline ref="usecases/phase_a_prior_pipeline.xml" name="A相·先验" />
     <pipeline ref="usecases/phase_b_screen_pipeline.xml" name="B相·粗筛" />
-    <pipeline ref="usecases/phase_c_score_pipeline.xml" name="C相·打分" />
-    <pipeline ref="usecases/phase_d_veto_pipeline.xml" name="D相·否决" />
+    <pipeline ref="usecases/phase_c_score_long_pipeline.xml" name="C相·打分(长线价值)" />
+    <pipeline ref="usecases/phase_d_veto_long_pipeline.xml" name="D相·否决(长线价值)" />
     <pipeline ref="usecases/phase_e_exec_pipeline.xml" name="E相·执行" />
   </steps>
   <config>
     <param name="period" value="long" />
     <param name="stake" value="bullish" />
     <param name="orderType" value="LongTermQuant" />
-    <param name="maxHoldings" value="1" />
+    <!-- 2026-12-01 分状态持仓数（实证：smalltools/_long_cycle_pos_bt.py，114 隔月锚点 2008-01~2026-11，候选级 收盘→收盘）
+         牛市：k1 f60 +6.82%/53.6%，k3 +8.39%/57.1%，k5 +8.39%/60.7% → 取 3~5，选 3 兼顾集中与样本 -->
+    <param name="maxHoldings" value="3" />
     <param name="maxStocksPerStrategy" value="15" />
     <param name="holdingPeriod" value="long" />
     <param name="positionCap" value="0.15" />

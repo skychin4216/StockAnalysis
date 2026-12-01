@@ -3,6 +3,7 @@ package com.chin.stockanalysis.strategy.topology.xml
 import android.content.Context
 import android.util.Log
 import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.stock.database.StockNameResolver
 import com.chin.stockanalysis.strategy.Strategy
 import com.chin.stockanalysis.strategy.topology.pipelines.OrderGenerationResult
 import com.chin.stockanalysis.strategy.topology.pipelines.PositionMergeResult
@@ -37,6 +38,16 @@ import org.json.JSONObject
 object DagTradeExecutor {
 
     private const val TAG = "DagTradeExecutor"
+
+    /** 名称为空 / 被写成代码时，走三级解析补中文名；解析失败回退代码本身。 */
+    private suspend fun resolveDisplayName(ctx: Context, code: String, rawName: String?): String {
+        val clean = rawName?.trim().orEmpty()
+        if (!StockNameResolver.looksLikeCodeName(clean, code)) return clean
+        val map = StockNameResolver.resolveBatch(ctx.applicationContext, listOf(code))
+        val resolved = map[code]
+            ?: map[code.removePrefix("sh").removePrefix("sz").removePrefix("bj")]
+        return resolved?.takeIf { !StockNameResolver.looksLikeCodeName(it, code) } ?: code
+    }
 
     /**
      * DAG 执行结果摘要。
@@ -206,7 +217,7 @@ object DagTradeExecutor {
                             val watchlistEntities = ordersOutput.orders.map { order ->
                                 com.chin.stockanalysis.stock.database.UserWatchlistEntity(
                                     stockCode = order.stockCode,
-                                    stockName = order.stockName,
+                                    stockName = resolveDisplayName(context, order.stockCode, order.stockName),
                                     source = rawWatchlistSource,
                                     addedDate = today,
                                     buyPrice = order.buyPrice,
@@ -226,7 +237,7 @@ object DagTradeExecutor {
                             val aiEntities = ordersOutput.orders.map { order ->
                                 com.chin.stockanalysis.stock.database.AiSelectedStockEntity(
                                     stockCode = order.stockCode,
-                                    stockName = order.stockName,
+                                    stockName = resolveDisplayName(context, order.stockCode, order.stockName),
                                     source = storeSource,
                                     selectedDate = today,
                                     score = (order.scoreAtBuy).coerceIn(0, 100),
@@ -283,7 +294,17 @@ object DagTradeExecutor {
                         for (nr in nodeResults.values) takeRows(nr.output)
                     }
                     if (picked.isNotEmpty()) {
-                        val rows = picked.values.toList()
+                        var rows = picked.values.toList()
+                        // 伪名称（JSON 未带 name / 被写成代码）统一走三级解析补中文名
+                        val needName = rows.filter { StockNameResolver.looksLikeCodeName(it.second, it.first) }
+                        val nameMap = if (needName.isEmpty()) emptyMap()
+                        else StockNameResolver.resolveBatch(context.applicationContext, needName.map { it.first })
+                        rows = rows.map { (c, n, s) ->
+                            val resolved = nameMap[c]
+                                ?: nameMap[c.removePrefix("sh").removePrefix("sz").removePrefix("bj")]
+                            val fixed = resolved?.takeIf { !StockNameResolver.looksLikeCodeName(it, c) } ?: n
+                            Triple(c, fixed, s)
+                        }
                         selectedStocks.addAll(rows)
                         ordersCount = maxOf(ordersCount, rows.size)
                         Log.i(TAG, "[$useCaseId] 无 n_orders → rows 兜底提取 ${rows.size} 只")

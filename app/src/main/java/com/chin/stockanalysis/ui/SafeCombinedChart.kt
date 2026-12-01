@@ -46,6 +46,14 @@ class SafeCombinedChart @JvmOverloads constructor(context: Context) : CombinedCh
         color = Color.WHITE; style = Paint.Style.FILL
     }
 
+    init {
+        // 2026-12-01：首末 K 线柱贴边被裁，补 4dp 左右留白兜底，
+        // 避免最后一根蜡烛右半被绘图区右边界切掉。
+        val pad = resources.displayMetrics.density * 4f
+        setExtraLeftOffset(pad)
+        setExtraRightOffset(pad)
+    }
+
     /**
      * 2026-11-26 决定性修复：共振圈改由本类手绘。
      * 根因：MPAndroidChart CombinedChart 对 color=TRANSPARENT/极低alpha的 LineDataSet

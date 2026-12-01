@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """统计与信号（2026-10-26 新增，exe 为主）
 
-两个子页，全部读 smalltools 落的文件 / 用 smalltools 跑，exe 只做展示：
+三个子页，全部读 smalltools 落的文件 / 用 smalltools 跑，exe 只做展示：
   ① 正确率基线：`data/backtest_accuracy/history.jsonl`（每次 usecase 回测一行，
      三周期+基金 n/正确率/均收益/盈亏比/累计/回撤，并与上一次对比 Δ）
   ② 低位大阳线：`data/_big_yang_scan.json`（`_big_yang_low_pos.py --scan` 的当日扫描：
      涨≥7% + 量比<1.8 + pos60≤-15% = 历史胜率最高档）
+  ③ 中线选股回测：`data/_stats/mid_select_bt.json`（`_mid_select_bt.py` 的产物：
+     按大盘牛/震荡/熊/崩跌分组，对比五种中线选股思路的 f20 胜率与均收益）
 """
 import json
 import os
@@ -13,7 +15,7 @@ import os
 from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (QDoubleSpinBox, QHBoxLayout, QHeaderView, QLabel,
-                             QPlainTextEdit, QPushButton, QTabWidget,
+                             QPlainTextEdit, QPushButton, QSpinBox, QTabWidget,
                              QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from autoquant.gui import py_runner
@@ -37,12 +39,14 @@ class StatsTab(QWidget):
         self.inner = QTabWidget()
         self.inner.addTab(self._build_bt(), "正确率基线")
         self.inner.addTab(self._build_scan(), "低位大阳线")
+        self.inner.addTab(self._build_mid(), "中线选股回测")
         lay.addWidget(self.inner)
         self.st_dir = py_runner.smalltools_dir()
         self.py = py_runner.python_exe()
         self.data = py_runner.data_dir()
         self.reload_bt()
         self.reload_scan()
+        self.reload_mid()
 
     # ══════════════════════ 子页1：正确率基线 ══════════════════════
     def _build_bt(self):
@@ -266,3 +270,173 @@ class StatsTab(QWidget):
             "锚点 %s · 命中 %d 只 · 参数 涨≥%.0f%% / 量比<%.1f / pos60≤%.0f%%"
             % (obj.get("asof"), len(rows), p.get("min_pct") or 0,
                p.get("max_vr") or 0, p.get("max_pos") or 0))
+
+    # ══════════════════ 子页3：中线选股回测 ══════════════════
+    _STATE_CN = {"BULLISH": "牛市", "OSCILLATION": "震荡",
+                 "BEARISH": "熊市", "CRASH": "崩跌"}
+
+    def _build_mid(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(4, 4, 4, 4)
+
+        top = QHBoxLayout()
+        self.mid_status = QLabel("读 data/_stats/mid_select_bt.json")
+        self.mid_status.setStyleSheet("color:#666;")
+        top.addWidget(self.mid_status, 1)
+        top.addWidget(QLabel("步长"))
+        self.mid_step = QSpinBox()
+        self.mid_step.setRange(1, 12)
+        self.mid_step.setValue(4)
+        self.mid_step.setSuffix(" 月")
+        top.addWidget(self.mid_step)
+        top.addWidget(QLabel("每种思路取"))
+        self.mid_k = QSpinBox()
+        self.mid_k.setRange(1, 10)
+        self.mid_k.setValue(3)
+        self.mid_k.setSuffix(" 只")
+        top.addWidget(self.mid_k)
+        self.mid_run = QPushButton("▶ 跑回测（2008→今）")
+        self.mid_run.clicked.connect(self.run_mid)
+        top.addWidget(self.mid_run)
+        self.mid_reload = QPushButton("重载")
+        self.mid_reload.clicked.connect(self.reload_mid)
+        top.addWidget(self.mid_reload)
+        v.addLayout(top)
+
+        self.mid_note = QLabel(
+            "口径：候选级 收盘→收盘 f5/f20/f60，每锚点只跑一次 DAG 再重算五种思路；"
+            "持仓窗口含脏 K 线的样本整笔剔除。不可与 §140.12「次开买入+做T」逐笔口径横减。")
+        self.mid_note.setStyleSheet("color:#888;")
+        self.mid_note.setWordWrap(True)
+        v.addWidget(self.mid_note)
+
+        v.addWidget(QLabel("① 五种思路总表（f20 为主口径）"))
+        self.mid_table = QTableWidget(0, 8)
+        self.mid_table.setHorizontalHeaderLabels(
+            ["思路", "说明", "n", "f20 胜率", "f20 均收益", "f20 盈亏比",
+             "f5 均收益", "f60 均收益"])
+        self.mid_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.mid_table.horizontalHeader().setStretchLastSection(True)
+        v.addWidget(self.mid_table, 2)
+
+        v.addWidget(QLabel("② 按行情状态分组（牛市/震荡/熊市/崩跌 × 五种思路）"))
+        self.mid_state_table = QTableWidget(0, 6)
+        self.mid_state_table.setHorizontalHeaderLabels(
+            ["行情", "思路", "n", "胜率", "均收益", "盈亏比"])
+        self.mid_state_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        v.addWidget(self.mid_state_table, 3)
+
+        self.mid_log = QPlainTextEdit()
+        f = QFont("Consolas")
+        f.setPointSize(9)
+        self.mid_log.setFont(f)
+        self.mid_log.setReadOnly(True)
+        self.mid_log.setMaximumBlockCount(2000)
+        self.mid_log.setPlaceholderText("跑回测时的输出会显示在这里（每锚点要跑完整 DAG + 联网取数，"
+                                        "全量很慢；建议缩步长或后台跑）")
+        v.addWidget(self.mid_log, 1)
+        self.mid_proc = None
+        return w
+
+    def run_mid(self):
+        if not self.st_dir or not self.py:
+            self.mid_status.setText("需要 smalltools 目录 + python 解释器")
+            return
+        script = os.path.join(self.st_dir, "_mid_select_bt.py")
+        self.mid_log.clear()
+        self.mid_status.setText("⏳ 回测中（step=%d 月 / 每种思路取 %d 只）…"
+                                % (self.mid_step.value(), self.mid_k.value()))
+        self.mid_proc = QProcess(self)
+        self.mid_proc.setWorkingDirectory(self.st_dir)
+        self.mid_proc.setProcessChannelMode(QProcess.MergedChannels)
+        py_runner.hide_qprocess_window(self.mid_proc)
+        _penv = QProcessEnvironment.systemEnvironment()
+        for k, v in py_runner.make_env().items():
+            _penv.insert(k, v)
+        self.mid_proc.setProcessEnvironment(_penv)
+        self.mid_proc.readyReadStandardOutput.connect(self._mid_out)
+        self.mid_proc.finished.connect(lambda c, s: (self.mid_status.setText(
+            "回测结束 exit=%s" % c), self.reload_mid()))
+        self.mid_proc.start(self.py, [script,
+                                      "--start", "2008-01-01",
+                                      "--step", str(self.mid_step.value()),
+                                      "--k", str(self.mid_k.value())])
+
+    def _mid_out(self):
+        raw = bytes(self.mid_proc.readAllStandardOutput()).decode("utf-8", "replace")
+        for line in raw.splitlines():
+            if line.strip():
+                self.mid_log.appendPlainText(line.rstrip())
+        self.mid_log.verticalScrollBar().setValue(self.mid_log.verticalScrollBar().maximum())
+
+    def reload_mid(self):
+        path = os.path.join(self.data or "", "_stats", "mid_select_bt.json")
+        if not os.path.isfile(path):
+            self.mid_status.setText("未找到 %s（点「▶ 跑回测」）" % path)
+            self.mid_table.setRowCount(0)
+            self.mid_state_table.setRowCount(0)
+            return
+        try:
+            with open(path, encoding="utf-8") as f:
+                obj = json.load(f)
+        except Exception as e:  # noqa: BLE001
+            self.mid_status.setText("解析失败: %r" % (e,))
+            return
+        arms = obj.get("arms") or {}
+        by_state = obj.get("by_state") or {}
+
+        def _cell(txt, val=None, center=True):
+            it = QTableWidgetItem("" if txt is None else str(txt))
+            if center:
+                it.setTextAlignment(Qt.AlignCenter)
+            if val is not None:
+                it.setForeground(_UP if val > 0 else (_DN if val < 0 else QColor("#333")))
+            return it
+
+        # ① 总表
+        self.mid_table.setRowCount(0)
+        order = sorted(arms.keys())
+        for arm in order:
+            st = (arms[arm].get("stat") or {})
+            s5, s20, s60 = st.get("f5") or {}, st.get("f20") or {}, st.get("f60") or {}
+            i = self.mid_table.rowCount()
+            self.mid_table.insertRow(i)
+            self.mid_table.setItem(i, 0, _cell(arm, None, False))
+            self.mid_table.setItem(i, 1, _cell(arms[arm].get("desc") or "", None, False))
+            self.mid_table.setItem(i, 2, _cell(s20.get("n") or 0))
+            self.mid_table.setItem(i, 3, _cell("%.1f%%" % ((s20.get("win") or 0) * 100),
+                                               (s20.get("win") or 0) - 0.5))
+            self.mid_table.setItem(i, 4, _cell("%+.2f%%" % (s20.get("avg") or 0),
+                                               s20.get("avg") or 0))
+            self.mid_table.setItem(i, 5, _cell("%.2f" % (s20.get("pf") or 0),
+                                               (s20.get("pf") or 0) - 1))
+            self.mid_table.setItem(i, 6, _cell("%+.2f%%" % (s5.get("avg") or 0),
+                                               s5.get("avg") or 0))
+            self.mid_table.setItem(i, 7, _cell("%+.2f%%" % (s60.get("avg") or 0),
+                                               s60.get("avg") or 0))
+
+        # ② 分状态表
+        self.mid_state_table.setRowCount(0)
+        for state in ("BULLISH", "OSCILLATION", "BEARISH", "CRASH"):
+            sub = by_state.get(state) or {}
+            for arm in order:
+                s = sub.get(arm)
+                if not s or not s.get("n"):
+                    continue
+                i = self.mid_state_table.rowCount()
+                self.mid_state_table.insertRow(i)
+                self.mid_state_table.setItem(i, 0, _cell(self._STATE_CN.get(state, state)))
+                self.mid_state_table.setItem(i, 1, _cell(arm))
+                self.mid_state_table.setItem(i, 2, _cell(s.get("n")))
+                self.mid_state_table.setItem(i, 3, _cell("%.1f%%" % ((s.get("win") or 0) * 100),
+                                                        (s.get("win") or 0) - 0.5))
+                self.mid_state_table.setItem(i, 4, _cell("%+.2f%%" % (s.get("avg") or 0),
+                                                        s.get("avg") or 0))
+                self.mid_state_table.setItem(i, 5, _cell("%.2f" % (s.get("pf") or 0),
+                                                        (s.get("pf") or 0) - 1))
+
+        self.mid_status.setText(
+            "产物 data/_stats/mid_select_bt.json · 锚点 %d 个 · 每种思路取 %s 只 · %s"
+            % (obj.get("anchors") or 0, obj.get("k") or 0,
+               "含分状态汇总" if by_state else "旧产物无分状态（点「▶ 跑回测」重出）"))

@@ -55,6 +55,16 @@ def sync():
         b = seq[-1]
         px = float(b.get('close') or 0)
         if px <= 0: continue   # 脏数据跳过
+        # 2026-11-27：盘中占位K线过滤。QMT 在非收盘时段导出的"当日K"是
+        # close=昨收、open=high=low=close、volume=0 的占位，写回会污染 kline_store
+        # （量比全0、WBO用假bar找买点）。只有收盘后有真实量的bar才写回。
+        _vol = float(b.get('volume') or 0)
+        _o = float(b.get('open') or 0); _h = float(b.get('high') or 0); _l = float(b.get('low') or 0)
+        if _vol <= 0 and _o > 0 and abs(_o-px)<1e-6 and abs(_h-px)<1e-6 and abs(_l-px)<1e-6:
+            continue  # 占位bar不写回
+        if _vol <= 0:
+            continue  # 无成交量一律不写（盘中实时量可能暂为0，收盘后才有真实量）
+        if px <= 0: continue   # 脏数据跳过
         bare = _bare(qcode)
         date = _fmt_date(b.get('date'))
         if not date: continue

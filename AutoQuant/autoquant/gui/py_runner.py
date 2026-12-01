@@ -17,11 +17,18 @@ except Exception:  # pragma: no cover
 
 
 def smalltools_dir() -> str:
-    """定位仓库里的 smalltools/（源码：AutoQuant/../smalltools；exe：dist/../../smalltools）。"""
+    """定位仓库里的 smalltools/（源码：AutoQuant/../smalltools；exe：dist 向上找仓库根）。
+
+    2026-12-01 修：onedir 打包后 exe 在 `AutoQuant/dist/AutoQuant-GUI/`，
+    **仓库根要往上 3 层**（dist/AutoQuant-GUI → dist → AutoQuant → StockAnalysis），
+    原候选只到 dist 相邻层 → 打包版一律返回 ""，所有「跑脚本」按钮失效。
+    """
     here = os.path.dirname(os.path.abspath(__file__))
     exe_dir = os.path.dirname(os.path.abspath(sys.executable))
     cands = [
         os.path.abspath(os.path.join(here, "..", "..", "..", "smalltools")),
+        os.path.abspath(os.path.join(exe_dir, "..", "..", "..", "smalltools")),   # dist/<app>/../../.. = 仓库根
+        os.path.abspath(os.path.join(exe_dir, "..", "..", "..", "..", "smalltools")),
         os.path.abspath(os.path.join(exe_dir, "..", "..", "smalltools")),
         os.path.abspath(os.path.join(exe_dir, "..", "smalltools")),
         os.path.abspath(os.path.join(exe_dir, "smalltools")),

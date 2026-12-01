@@ -366,6 +366,20 @@ def start_one(d):
                 # 外部若已显式设置该变量则以外部为准（便于临时恢复严格校验）。
                 _env = {**os.environ}
                 _env.setdefault("COS_INSECURE_TLS", "1")
+                # 2026-12-01：宿主（IDE 沙箱 / 运行时装）会往 PYTHONPATH 注入 `sandbox-center-runtime-kit`
+                # shim 目录。守护自身能跑，但它派生的子进程（`_update_cache_inc.py` /
+                # `usecase_screen.py` / `cloud_download.py`）会秒退 `exit=5`、stdout 一行都没有，
+                # 表现为盘段首刷永远「下载K线缓存 失败」。这里先把这类外来目录剥掉（守护不需要它们）；
+                # ⚠ 实测：单纯剥离 PYTHONPATH **不足以**恢复（还存在进程创建层面的限制），
+                # 遇到 exit=5 请在**系统终端**（非 IDE 沙箱）执行 `python smalltools/_daemon_ctl.py restart all`。
+                _pp = _env.get("PYTHONPATH") or ""
+                if _pp:
+                    _keep = [x for x in _pp.split(os.pathsep)
+                             if x and "sandbox-center-runtime-kit" not in x.lower()]
+                    if _keep:
+                        _env["PYTHONPATH"] = os.pathsep.join(_keep)
+                    else:
+                        _env.pop("PYTHONPATH", None)
                 p = subprocess.Popen(cmd, cwd=cwd, stdout=f, stderr=subprocess.STDOUT,
                                      env=_env,
                                      creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP

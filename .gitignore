@@ -275,6 +275,12 @@ smalltools/_macro_sentinel_cache.json
 # 2026-10-30: pickle 二级缓存（155MB x2，本地生成物，不入库）
 data/kline_store.json.pkl
 data/kline_store.json.pklcache
+# 2026-12-01 大件派生缓存（可由脚本重建，体积 5~253MB，不入库）
+data/_kline_raw_cache.json
+data/_midcore_board_index.json
+data/_qmt_bridge/qmt_kline_store.json
+data/_qmt_bridge/qmt_kline_store.json.pklcache
+data/_qmt_bridge/kline_history_export.json
 # 2026-11-01 分相运行日志（生成物，一天一相一个文件，天天增长不入库）。
 # 参数不另存：XML 仍是唯一参数源，不落 data/_params/ 之类派生物。
 data/_logs/

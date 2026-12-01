@@ -130,7 +130,8 @@ object PhaseAlgo {
         ),
         "long" to Tune(
             minBars = 250, maxDrop20 = 50.0, screenMaxOut = 260, c1MaxOut = 100,
-            expScale = 1.0, wLaunch = 1.0, chasePos = 99.0, chaseChg = 10.0,
+            // 2026-11-29：长线 wLaunch 消融与 baseline 完全一致 → 归零（与 PC _phase_core 同步）
+            expScale = 1.0, wLaunch = 0.0, chasePos = 99.0, chaseChg = 10.0,
             minScore = 0.0, scorePct = 0.3
         )
     )
@@ -149,7 +150,8 @@ object PhaseAlgo {
     val PERIOD_DEF: Map<String, Triple<Double, Double, Double>> = mapOf(
         "short" to Triple(0.5, 1.0, 0.5),
         "mid" to Triple(1.0, 1.0, 1.0),
-        "long" to Triple(1.0, 1.0, 1.0)
+        // 2026-11-29：长线 wLaunch=0（PhaseScoreNode 实际读 PERIOD_DEF.third）
+        "long" to Triple(1.0, 1.0, 0.0)
     )
 
     // ════════════════════════════════════════════════════════

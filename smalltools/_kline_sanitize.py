@@ -124,7 +124,7 @@ def main():
         args.check = True
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    store = load_store()
+    store = load_store(raw=True)
     rows = audit(store)
     n_bad = sum(1 for r in rows if r["action"] == "truncate_bad")
     n_old = sum(1 for r in rows if r["action"] == "truncate_pre2016")

@@ -1,33 +1,119 @@
 {
- "updated": "2026-11-26 14:44:02",
+ "updated": "2026-11-27 14:31:51",
  "lookback_days": 5,
  "max_gain_pct": 3.0,
  "min_resonance": 3,
- "scanned": 771,
- "hit_count": 7,
+ "scanned": 773,
+ "hit_count": 15,
  "groups": [
   {
+   "date": "2026-11-26",
+   "count": 9,
+   "hits": [
+    {
+     "code": "sh600011",
+     "name": "华能国际",
+     "price": 7.78,
+     "signal_date": "2026-11-26",
+     "signal_gain_pct": 0.647,
+     "buy_count": 3,
+     "bench": "上证 3476.88 · 买点共振2档 · 跌破MA20(3604.64) → 建议不建仓",
+     "trend_label": "站上MA10·MA20多头"
+    },
+    {
+     "code": "sh601919",
+     "name": "中远海控",
+     "price": 17.6,
+     "signal_date": "2026-11-26",
+     "signal_gain_pct": 1.558,
+     "buy_count": 4,
+     "bench": "上证 3476.88 · 买点共振2档 · 跌破MA20(3604.64) → 建议不建仓",
+     "trend_label": "站上MA10·MA20多头"
+    },
+    {
+     "code": "sh601225",
+     "name": "陕西煤业",
+     "price": 27.74,
+     "signal_date": "2026-11-26",
+     "signal_gain_pct": 2.173,
+     "buy_count": 3,
+     "bench": "上证 3476.88 · 买点共振2档 · 跌破MA20(3604.64) → 建议不建仓",
+     "trend_label": "站上MA10·MA20多头"
+    },
+    {
+     "code": "sh600028",
+     "name": "中国石化",
+     "price": 5.94,
+     "signal_date": "2026-11-26",
+     "signal_gain_pct": 2.238,
+     "buy_count": 4,
+     "bench": "上证 3476.88 · 买点共振2档 · 跌破MA20(3604.64) → 建议不建仓",
+     "trend_label": "站上MA10·MA20多头"
+    },
+    {
+     "code": "sz002233",
+     "name": "塔牌集团",
+     "price": 7.99,
+     "signal_date": "2026-11-26",
+     "signal_gain_pct": 2.305,
+     "buy_count": 4,
+     "bench": "上证 3476.88 · 买点共振2档 · 跌破MA20(3604.64) → 建议不建仓",
+     "trend_label": "站上MA10·MA20多头"
+    },
+    {
+     "code": "sz300628",
+     "name": "亿联网络",
+     "price": 40.67,
+     "signal_date": "2026-11-26",
+     "signal_gain_pct": 2.314,
+     "buy_count": 3,
+     "bench": "创业板 2189.82 · 买点共振3档 · 跌破MA20(2383.16) → 可建仓",
+     "trend_label": "站上MA10·MA20多头"
+    },
+    {
+     "code": "sh600938",
+     "name": "中国海油",
+     "price": 30.82,
+     "signal_date": "2026-11-26",
+     "signal_gain_pct": 3.18,
+     "buy_count": 3,
+     "bench": "上证 3476.88 · 买点共振2档 · 跌破MA20(3604.64) → 建议不建仓",
+     "trend_label": "站上MA10·有支撑"
+    },
+    {
+     "code": "sh688256",
+     "name": "寒武纪",
+     "price": 942.85,
+     "signal_date": "2026-11-26",
+     "signal_gain_pct": 3.85,
+     "buy_count": 4,
+     "bench": "科创50 1169.99 · 买点共振2档 · 跌破MA20(1237.26) → 建议不建仓",
+     "trend_label": "站上MA10·有支撑"
+    },
+    {
+     "code": "sh688629",
+     "name": "华丰科技",
+     "price": 92.5,
+     "signal_date": "2026-11-26",
+     "signal_gain_pct": 11.365,
+     "buy_count": 3,
+     "bench": "科创50 1169.99 · 买点共振2档 · 跌破MA20(1237.26) → 建议不建仓",
+     "trend_label": "站上MA10·MA20多头"
+    }
+   ]
+  },
+  {
    "date": "2026-11-25",
-   "count": 2,
+   "count": 1,
    "hits": [
     {
      "code": "sh601166",
      "name": "兴业银行",
-     "price": 20.48,
+     "price": 20.54,
      "signal_date": "2026-11-25",
      "signal_gain_pct": 1.386,
      "buy_count": 3,
-     "bench": "上证 3476.47 · 买点共振4档 · 跌破MA20(3613.37) → 可建仓",
-     "trend_label": "站上MA10·MA20多头"
-    },
-    {
-     "code": "sh600809",
-     "name": "山西汾酒",
-     "price": 133.0,
-     "signal_date": "2026-11-25",
-     "signal_gain_pct": 3.744,
-     "buy_count": 5,
-     "bench": "上证 3476.47 · 买点共振4档 · 跌破MA20(3613.37) → 可建仓",
+     "bench": "上证 3476.88 · 买点共振2档 · 跌破MA20(3604.64) → 建议不建仓",
      "trend_label": "站上MA10·MA20多头"
     }
    ]
@@ -39,11 +125,11 @@
     {
      "code": "sh600519",
      "name": "贵州茅台",
-     "price": 1474.84,
+     "price": 1469.0,
      "signal_date": "2026-11-24",
      "signal_gain_pct": 1.459,
      "buy_count": 4,
-     "bench": "上证 3476.47 · 买点共振4档 · 跌破MA20(3613.37) → 可建仓",
+     "bench": "上证 3476.88 · 买点共振2档 · 跌破MA20(3604.64) → 建议不建仓",
      "trend_label": "站上MA10·MA20多头"
     }
    ]
@@ -55,31 +141,31 @@
     {
      "code": "sz300972",
      "name": "万辰集团",
-     "price": 139.79,
+     "price": 141.65,
      "signal_date": "2026-11-23",
      "signal_gain_pct": 5.675,
      "buy_count": 4,
-     "bench": "创业板 2183.58 · 买点共振4档 · 跌破MA20(2399.55) → 可建仓",
+     "bench": "创业板 2189.82 · 买点共振3档 · 跌破MA20(2383.16) → 可建仓",
      "trend_label": "站上MA10·有支撑"
     },
     {
      "code": "sz002069",
      "name": "獐子岛",
-     "price": 3.54,
+     "price": 3.67,
      "signal_date": "2026-11-23",
      "signal_gain_pct": 5.863,
      "buy_count": 3,
-     "bench": "上证 3476.47 · 买点共振4档 · 跌破MA20(3613.37) → 可建仓",
+     "bench": "上证 3476.88 · 买点共振2档 · 跌破MA20(3604.64) → 建议不建仓",
      "trend_label": "站上MA10·有支撑"
     },
     {
      "code": "sz002242",
      "name": "九阳股份",
-     "price": 38.56,
+     "price": 42.18,
      "signal_date": "2026-11-23",
      "signal_gain_pct": 10.014,
      "buy_count": 3,
-     "bench": "上证 3476.47 · 买点共振4档 · 跌破MA20(3613.37) → 可建仓",
+     "bench": "上证 3476.88 · 买点共振2档 · 跌破MA20(3604.64) → 建议不建仓",
      "trend_label": "站上MA10·MA20多头"
     }
    ]
@@ -91,11 +177,11 @@
     {
      "code": "sz002579",
      "name": "中京电子",
-     "price": 17.82,
+     "price": 19.23,
      "signal_date": "2026-11-19",
      "signal_gain_pct": 10.036,
      "buy_count": 4,
-     "bench": "上证 3476.47 · 买点共振4档 · 跌破MA20(3613.37) → 可建仓",
+     "bench": "上证 3476.88 · 买点共振2档 · 跌破MA20(3604.64) → 建议不建仓",
      "trend_label": "站上MA10·MA20多头"
     }
    ]
@@ -105,42 +191,15 @@
   {
    "code": "sh600141",
    "name": "兴发集团",
-   "price": 20.23,
+   "price": 20.08,
    "signal_date": "观察中",
-   "signal_gain_pct": -4.032,
+   "signal_gain_pct": -0.741,
    "buy_count": 0,
    "bench": "当日无≥3买共振"
   },
   {
    "code": "sh159928",
    "name": "消费ETF汇添富",
-   "price": 0.0,
-   "signal_date": "缺日线",
-   "signal_gain_pct": 0.0,
-   "buy_count": 0,
-   "bench": "本机无日线·可补数"
-  },
-  {
-   "code": "sh510500",
-   "name": "中证500ETF南方",
-   "price": 5.922,
-   "signal_date": "观察中",
-   "signal_gain_pct": -3.33,
-   "buy_count": 0,
-   "bench": "当日无≥3买共振"
-  },
-  {
-   "code": "sz000001",
-   "name": "平安银行",
-   "price": 12.4,
-   "signal_date": "观察中",
-   "signal_gain_pct": 0.813,
-   "buy_count": 0,
-   "bench": "当日无≥3买共振"
-  },
-  {
-   "code": "sh159915",
-   "name": "创业板ETF易方达",
    "price": 0.0,
    "signal_date": "缺日线",
    "signal_gain_pct": 0.0,

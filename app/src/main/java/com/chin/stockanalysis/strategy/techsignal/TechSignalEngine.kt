@@ -174,11 +174,21 @@ object TechSignalEngine {
 
         // ── 4. OBV + MAOBV(30) ──
         run {
+            // 2026-11-27 用户要求：关键信号值过滤验证。
+            // 源切换导致 volume 放大100倍(好当家 4百万→4亿)，直接累加会让 OBV 飙到 8万手。
+            // 用近20根中位量做锚，单根量>中位×20 视为异常 → 以中位替代（不放大）。
+            val volClean = DoubleArray(n)
+            for (t in 0 until n) {
+                val from = maxOf(0, t - 20)
+                val sorted = vol.copyOfRange(from, t + 1).filter { it > 0 && it.isFinite() }.sorted()
+                val med = sorted.getOrNull(sorted.size / 2) ?: 0.0   // 中位对少数脏点鲁棒
+                volClean[t] = SignalGuard.volumeOf(vol, t, med)
+            }
             val obv = DoubleArray(n)
             for (t in 1 until n) {
                 obv[t] = obv[t - 1] + when {
-                    close[t] > close[t - 1] -> vol[t]
-                    close[t] < close[t - 1] -> -vol[t]
+                    close[t] > close[t - 1] -> volClean[t]
+                    close[t] < close[t - 1] -> -volClean[t]
                     else -> 0.0
                 }
             }
@@ -196,8 +206,8 @@ object TechSignalEngine {
                 addHint = " · 回踩均线可加仓"
             }
             // 2026-11-23 用户反馈：OBV原始值几十万，刻度夸张 → 统一除以1万，显示"万手"
-            val obvW = DoubleArray(n) { if (obv[it].isNaN()) Double.NaN else obv[it] / 10000.0 }
-            val maobvW = DoubleArray(n) { if (maobv[it].isNaN()) Double.NaN else maobv[it] / 10000.0 }
+            val obvW = DoubleArray(n) { SignalGuard.obvW(obv[it]) }
+            val maobvW = DoubleArray(n) { SignalGuard.obvW(maobv[it]) }
             plots[Sig.OBV] = Plot(
                 lines = listOf("OBV(万手)" to obvW, "MAOBV30" to maobvW),
                 buys = buys, sells = sells

@@ -68,10 +68,9 @@ object StockSearchCardUI {
     /** 打开个股详情（各页统一入口）。 */
     fun openDetail(ctx: Context, r: StockSearchResolver.Result) {
         try {
-            val frag = com.chin.stockanalysis.ui.StockDetailFragment.newInstance(r.code, r.name)
-            (ctx as? FragmentActivity)?.supportFragmentManager
-                ?.beginTransaction()?.replace(android.R.id.content, frag)
-                ?.addToBackStack("stock_detail")?.commit()
+            val intent = com.chin.stockanalysis.ui.StockDetailFragment
+                .buildIntent(ctx, r.code, r.name)
+            ctx.startActivity(intent)
         } catch (_: Exception) {}
     }
 

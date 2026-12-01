@@ -24,6 +24,7 @@
 用法：
   python smalltools/_dividend_long_bt.py
   python smalltools/_dividend_long_bt.py --start 2019-01-01 --min-yield 4.0
+  python smalltools/_dividend_long_bt.py --sector-mode cyclical   # 只做周期高息
 """
 from __future__ import annotations
 
@@ -131,6 +132,15 @@ def main():
     ap.add_argument("--min-yield", type=float, default=5.0)
     ap.add_argument("--max-pos", type=float, default=35.0)
     ap.add_argument("--cooldown", type=int, default=60)
+    ap.add_argument("--sector-mode", default="all",
+                    choices=["all", "cyclical", "noncyclical", "defensive"],
+                    help="行业分组：cyclical=煤炭/石油/钢铁/有色/化工资源/建材；"
+                         "defensive=银行/电力/高速/港口/铁路/水务燃气/通信运营")
+    ap.add_argument("--min-div-years", type=int, default=0,
+                    help="分红连续性下限（信号日前有分红的年份数），0=不过滤；"
+                         "作为『基本面不恶化/不ST』的离线代理")
+    ap.add_argument("--exclude-sectors", default="",
+                    help="逗号分隔的行业名，从分组结果中再剔除（如 建材,白酒）")
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args()
 
@@ -152,6 +162,44 @@ def main():
     for sec, names in DW.POOL_GROUPS.items():
         for bare in str(names).split():
             sector_of[bare[-6:]] = sec
+
+    # 2026-11-29：长线口径「高息 + 周期性」分组 A/B。 Cyclical 与 _review_nodes
+    # 的 CYCLICAL_INDUSTRIES 对齐，按本项目高息池的行业粒度归并。
+    CYC_SECTORS = {"煤炭", "石油", "钢铁", "有色", "化工资源", "建材"}
+    DEF_SECTORS = {"银行", "电力", "高速", "港口", "铁路", "水务燃气", "通信运营"}
+    if a.sector_mode == "cyclical":
+        keep = CYC_SECTORS
+    elif a.sector_mode == "defensive":
+        keep = DEF_SECTORS
+    elif a.sector_mode == "noncyclical":
+        keep = set(DW.POOL_GROUPS) - CYC_SECTORS
+    else:
+        keep = None
+    if keep is not None:
+        before = len(signals)
+        signals = [s for s in signals
+                   if sector_of.get(str(s.get("code") or "")[-6:], "其它") in keep]
+        print("   行业分组 %s：信号 %d -> %d" % (a.sector_mode, before, len(signals)),
+              flush=True)
+    excl = {x.strip() for x in a.exclude_sectors.split(",") if x.strip()}
+    if excl:
+        before = len(signals)
+        signals = [s for s in signals
+                   if sector_of.get(str(s.get("code") or "")[-6:], "其它") not in excl]
+        print("   剔除行业 %s：信号 %d -> %d"
+              % ("/".join(sorted(excl)), before, len(signals)), flush=True)
+    if a.min_div_years > 0:
+        before = len(signals)
+        def _years(sig):
+            bare = str(sig.get("code") or "")[-6:]
+            e = divs.get(bare)
+            if not e:
+                return 0
+            rows, _ds = e
+            return len({d[:4] for d, _v in rows if d <= sig["date"]})
+        signals = [s for s in signals if _years(s) >= a.min_div_years]
+        print("   分红连续性 >=%d 年：信号 %d -> %d"
+              % (a.min_div_years, before, len(signals)), flush=True)
 
     recs = []
     for it in signals:
@@ -238,14 +286,15 @@ def main():
     out = {
         "ts": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "name": "高股息长久布局回测（1年为主）",
-        "cmd": "python smalltools/_dividend_long_bt.py --start %s --end %s --min-yield %s"
-               % (a.start, a.end, a.min_yield),
+        "cmd": "python smalltools/_dividend_long_bt.py --start %s --end %s --min-yield %s --sector-mode %s --min-div-years %d --exclude-sectors %s"
+               % (a.start, a.end, a.min_yield, a.sector_mode, a.min_div_years,
+                  a.exclude_sectors),
         "window": {"start": a.start, "end": a.end},
         "n": len(recs), "n_signals": len(signals),
         "horizons": {str(h): H_LABEL[h] for h in HORIZONS},
         "caliber": {
-            "entry": "TTM股息率>=%.1f%% + pos60<=%.0f + 同票%d日冷却，信号当日收盘买入"
-                     % (a.min_yield, a.max_pos, a.cooldown),
+            "entry": "TTM股息率>=%.1f%% + pos60<=%.0f + 同票%d日冷却 + 行业分组=%s + 分红年份>=%d，信号当日收盘买入"
+                     % (a.min_yield, a.max_pos, a.cooldown, a.sector_mode, a.min_div_years),
             "exit": "第 H 个交易日收盘卖出（H=20/60/120/250/500）",
             "price": "kline_store 前复权（加法复权）收盘价收益，已含分红回补",
             "plus_div": "price + 持有期现金分红/买入价，仅作上界（可能重复计分红）",

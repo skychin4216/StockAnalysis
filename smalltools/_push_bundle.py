@@ -532,6 +532,25 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0):
                 json.dump(doc, _f, ensure_ascii=False)
     except Exception:  # noqa: BLE001
         pass
+    # 2026-11-29 §139：长线价值宇宙表下发给 APK（长线价值闸必需）。
+    # 表由 `_long_value_table.py` 生成：全市场（2026-11-30 修 TTM 窗口后 3738 只）的
+    # TTM每股派息 / 分红融资比 / 行业 / ST 标记（约 300KB）。APK 端 LongValueGateNode.kt
+    # 用当日收盘价算 TTM 股息率再与阈值比较，两端同口径。
+    try:
+        _lvt = os.path.join(os.path.dirname(OUT), "_long_value_table.json")
+        if os.path.isfile(_lvt):
+            with open(_lvt, encoding="utf-8") as _f:
+                _ld = json.load(_f)
+            doc["long_value_table"] = {
+                "asof": _ld.get("asof"),
+                "minDivYield": _ld.get("minDivYield", 4.0),
+                "minDivFinRatio": _ld.get("minDivFinRatio", 1.0),
+                "items": _ld.get("items") or {},
+            }
+            with open(OUT, "w", encoding="utf-8") as _f:
+                json.dump(doc, _f, ensure_ascii=False)
+    except Exception:  # noqa: BLE001
+        pass
     sig = _stable_sig(doc)
     state = _load_push_state()
     now = time.time()

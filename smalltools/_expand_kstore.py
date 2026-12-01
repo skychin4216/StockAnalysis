@@ -234,7 +234,9 @@ def main():
               % (len(skip_main), len(tgt)))
     else:
         store_path = _kline_store.store_path()
-        cache = _kline_store.load_store()
+        # raw=True：这是写盘路径（load→改→save），必须看到原始数据，
+        # 否则会把清洗层的结果写回源文件。
+        cache = _kline_store.load_store(raw=True)
         saver = lambda: _kline_store.save_store(cache)
 
     have = set(cache.keys())

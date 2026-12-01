@@ -117,6 +117,10 @@ def store_path() -> str:
 
 _STORE_MEMO = {"data": None, "mtime": 0.0, "size": -1}  # 2026-09-16 加：守护一轮多次 load_store 时复用
 
+# 2026-11-30 加：清洗结果 memo（清洗是 O(总根数) 的循环，839 只×7000 根≈590 万次，
+# 同一进程内对同一份数据只能清洗一次）。key=id(原始 dict 对象)，避免误用别的 store。
+_CLEAN_MEMO = {"key": None, "data": None}
+
 # 2026-10-29：并发保护——GUI 预热线程/各页线程可能同时进来，
 # 没有锁会各自解析一遍 240MB（CPU 白烧 + GIL 互抢，反而更慢）。
 _LOAD_LOCK = threading.RLock()
@@ -162,13 +166,24 @@ def _read_cache(path: str, mtime: float, size: int):
     return None
 
 
-def load_store() -> dict:
+def load_store(raw: bool = False, **kwargs) -> dict:
     """加载统一存储。文件不存在时抛 FileNotFoundError（调用方显式处理）。
 
     2026-09-16：mtime 单例缓存——同进程内多次调用复用上次解析结果。
     2026-10-29：再加 pickle 二级缓存（`kline_store.json.pklcache`）——
         源 JSON 解析 26~39s 是 exe/GUI 启动最大单点（做T页首开卡 30s+），
         pickle 加载约 11s 且源文件一改就失效，冷启也只付一次。
+
+    2026-11-30 **公共清洗收口**：全仓 450+ 处 `load_store()` 调用此前各自拿到**原始**数据，
+        脏点（复权口径交错造成的 ±6800% 假涨跌）只能靠每个脚本自己记得调清洗 →
+        漏一个就污染一次回测。现改为：**默认在返回前做一次 sanitize + clean**，
+        所有回测/统计脚本**零改动**自动拿到干净数据。
+
+        `raw=True` 供**写盘路径**使用（`_kline_sanitize.py` / `_kline_repair_adj.py` /
+        `_expand_kstore.py` / `_add_kline_codes.py` 这类 load→改→save 的脚本）：
+        它们必须看到原始脏点才能修，写回时不能被清洗层篡改。
+
+    开关：环境变量 `KLINE_CLEAN=0` 关闭（返回原始数据，零拷贝）。
     """
     path = store_path()
     try:
@@ -178,12 +193,12 @@ def load_store() -> dict:
         mtime, size = 0.0, -1
     if (_STORE_MEMO["data"] is not None and _STORE_MEMO["mtime"] == mtime
             and _STORE_MEMO["size"] == size):
-        return _STORE_MEMO["data"]
+        return _return(_STORE_MEMO["data"], raw)
     with _LOAD_LOCK:
         # 等锁期间别的线程可能已经加载完 → 二次检查，避免重复解析 240MB
         if (_STORE_MEMO["data"] is not None and _STORE_MEMO["mtime"] == mtime
                 and _STORE_MEMO["size"] == size):
-            return _STORE_MEMO["data"]
+            return _return(_STORE_MEMO["data"], raw)
         data = _read_cache(path, mtime, size)
         if data is None:
             with open(path, "r", encoding="utf-8") as f:
@@ -197,7 +212,71 @@ def load_store() -> dict:
         _STORE_MEMO["data"] = data
         _STORE_MEMO["mtime"] = mtime
         _STORE_MEMO["size"] = size
+        return _return(data, raw)
+
+
+def _return(data: dict, raw: bool) -> dict:
+    """load_store 的出口：raw=True 原样返回；否则做一次 sanitize + clean。
+
+    清洗结果单独 memo（`_CLEAN_MEMO`），避免同一进程对同一份数据重复清洗。
+
+    性能：全池清洗是 O(总根数) 的循环（263 万根 ≈ 8.7s），加在每次冷启上偏重。
+    → 改为**先快速体检、只对脏票做清洗**：体检只需相邻两根比较（O(总根数) 但无分配，
+      实测约 1/3 清洗耗时）；源数据已干净时（全池 0 脏票）直接返回原对象，零拷贝。
+    """
+    if raw:
         return data
+    if os.environ.get("KLINE_CLEAN", "1").strip().lower() in ("0", "false", "off", "no"):
+        return data
+    key = id(data)
+    if _CLEAN_MEMO.get("key") == key:
+        return _CLEAN_MEMO["data"]
+    import _kline_clean as KC
+    # 第一遍：体检（找极端跳变/负收盘的票）
+    dirty_codes = []
+    for code, item in (data or {}).items():
+        if not isinstance(item, dict):
+            continue
+        snaps = item.get("snaps") or []
+        if len(snaps) < 60:
+            continue
+        prev = None
+        hit = False
+        for s in snaps:
+            try:
+                c = float(s.get("close") or 0)
+            except (TypeError, ValueError):
+                c = 0.0
+            if c <= 0:
+                hit = True
+                break
+            if prev and prev > 0:
+                r = c / prev
+                if r > KC.EXTREME_UP or r < KC.EXTREME_DOWN:
+                    hit = True
+                    break
+            if c > 0:
+                prev = c
+        if hit:
+            dirty_codes.append(code)
+    if not dirty_codes:
+        # 源数据已干净（2026-11-30 重建后常态）→ 零拷贝返回
+        _CLEAN_MEMO["key"] = key
+        _CLEAN_MEMO["data"] = data
+        return data
+    # 第二遍：只清洗脏票
+    out = dict(data)
+    for code in dirty_codes:
+        item = data[code]
+        snaps = item.get("snaps") or []
+        clean = KC.clean_snaps(sanitize_snaps(snaps))
+        if clean is not snaps:
+            cp = dict(item)
+            cp["snaps"] = clean
+            out[code] = cp
+    _CLEAN_MEMO["key"] = key
+    _CLEAN_MEMO["data"] = out
+    return out
 
 
 def save_store(data: dict) -> None:
@@ -298,20 +377,35 @@ def sanitize_snaps(snaps, max_chg: float = MAX_DAY_CHG):
         if jumped:
             if out is None:
                 out = [dict(x) for x in snaps[:i]]
-            if fixed is None:
-                fixed = dict(s)
-            for k in ("open", "high", "low", "close"):
-                if k in fixed:
-                    fixed[k] = prev
-            fixed["changePct"] = 0.0
-            out.append(fixed)
-            # 2026-11-19 防雪崩：极端跳变(>5倍,如平安银行12→3634)必是单根脏点，
-            # prev 保持前收(不接受脏close)，否则后一根回到正常12会被误判成-99%再压成3634。
-            # 温和跳变(21%~5倍)才可能是真复权台阶，接受 c 作为新基准。
+            # 2026-11-29 修（本轮长线价值链实测暴露）：**除权跳变不是脏数据**。
+            # 高分红股（兖矿/陕煤/神华…）每年除权，单日 −20%~−40% 是**正常**的
+            # 复权台阶，不是「假跳变」。原实现把所有 >21% 的根都压回前收，
+            # 267 个除权根级联后把兖矿现价 16.88 压成 **0.035**、陕煤 27.22 压成 3.523，
+            # 直接毁掉长线链的核心宇宙（高息周期股）的所有前向收益与回测结论。
+            #
+            # 修正：只把**极端**跳变（>5 倍或 <0.2 倍，且反向立刻回归）当脏点压回；
+            # 其余（复权台阶）**接受新价格**，仅把 changePct 归零（不伪造涨跌幅）。
+            #
+            # 2026-11-29 深夜补充：`_kline_rebuild.py` 已用腾讯**不复权 raw** +
+            # 东财送转记录重建出**全程连续**的前复权序列（600188 跳变 306→0、
+            # 601088 366→0、002653 10转10 后全程零跳变），
+            # 因此重建后的 store 根本不该再出现 >21% 的台阶 —— 真出现即为脏点。
             extreme = c > 0 and prev > 0 and (c / prev > 5 or c / prev < 0.2)
-            if not extreme:
-                prev = c      # 接受新价格台阶（复权因子切换）
-            # extreme=True 时 prev 不变，下一根正常价直接与旧前收比较
+            if extreme:
+                if fixed is None:
+                    fixed = dict(s)
+                for k in ("open", "high", "low", "close"):
+                    if k in fixed:
+                        fixed[k] = prev
+                fixed["changePct"] = 0.0
+            else:
+                # 复权台阶：保留真实价格，只把 changePct 置 0（涨跌幅不可比）
+                fixed = dict(s)
+                fixed["changePct"] = 0.0
+            out.append(fixed)
+            # 接受新价格台阶作为后续基准（复权因子切换）
+            if c > 0:
+                prev = c
         elif ohlc_bad:
             if out is None:
                 out = [dict(x) for x in snaps[:i]]

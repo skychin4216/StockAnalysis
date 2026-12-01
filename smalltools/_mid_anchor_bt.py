@@ -191,58 +191,85 @@ def abc_nodes(st, asof):
 
     B反起点 = 自阶段高点连续下跌 >= 10个百分点后，首根放量长阳：
       日涨幅>=2、量比(近5日均量)>=1.5、收盘站回MA5、最近3日不创新低。
+    指数量比远较个股平滑，严格1.5倍近2年零命中 -> 自动降级1.2倍并在节点标 vol_tier。
     B反节点 = 起点至第1波反弹高点；A反 = 第2波高点；C反 = 第3波高点。
     """
     out = []
     begin = '2024-11-27'
-    for code, label in (('sh000001', '上证'), ('sh000688', '科创50')):
-        e = st.get(code)
-        if not e:
-            continue
-        rows = [s for s in (e.get('snaps') or [])
-                if begin <= str(s.get('date') or '') <= asof
-                and float(s.get('close') or 0) > 0]
-        if len(rows) < 150:
-            continue
-        d = [str(s['date']) for s in rows]
-        c = [float(s['close']) for s in rows]
-        h = [float(s['high']) for s in rows]
-        l = [float(s['low']) for s in rows]
-        v = [float(s.get('volume') or 0) for s in rows]
-        starts = []
-        peak_i = 0
-        for i in range(60, len(rows) - 3):
-            if c[i] >= c[peak_i]:
-                peak_i = i
+    for vol_thr in (1.5, 1.2):
+        tier = 'strict_1.5' if vol_thr == 1.5 else 'fallback_1.2'
+        out = []
+        for code, label in (('sh000001', '上证'), ('sh000688', '科创50')):
+            e = st.get(code)
+            if not e:
                 continue
-            if c[i] > c[peak_i] * 0.90 or i - peak_i < 5:
+            rows = [s for s in (e.get('snaps') or [])
+                    if begin <= str(s.get('date') or '') <= asof
+                    and float(s.get('close') or 0) > 0]
+            if len(rows) < 150:
                 continue
-            v5 = sum(v[i - 5:i]) / 5.0
-            chg = (c[i] / c[i - 1] - 1) * 100
-            ma5 = sum(c[i - 4:i + 1]) / 5.0
-            no_low = min(l[i - 2:i + 1]) > min(l[max(0, i - 12):i - 2])
-            if chg >= 2.0 and v5 > 0 and v[i] / v5 >= 1.5 and c[i] > ma5 and no_low:
-                if not starts or i - starts[-1] >= 20:
-                    starts.append(i)
-        for si in starts:
-            seg = rows[si:]
-            pts = _abc_wave.zigzag(seg, 5.0) if _abc_wave is not None else []
-            if pts and pts[0][1] == 'H':
-                pts.insert(0, (0, 'L', float(seg[0]['close'])))
-            waves = []
-            for k in range(0, len(pts) - 1, 2):
-                a, b = pts[k], pts[k + 1]
-                if a[1] == 'L' and b[1] == 'H':
-                    sdate = d[si] if k == 0 else d[si + a[0]]
-                    edate = d[si + b[0]]
-                    if sdate < edate:
-                        waves.append((sdate, edate))
-            names = [('B反(首波)', 'B'), ('A反(次波)', 'A'), ('C反(三波)', 'C')]
-            for k, (sdate, edate) in enumerate(waves[:3]):
-                nm, wv = names[k]
-                out.append({'label': label + ' ' + nm, 'wave': wv,
-                            'start': sdate, 'end': edate, 'index': label,
-                            'trigger': '连跌10个百分点后放量长阳 ' + d[si]})
+            d = [str(s['date']) for s in rows]
+            c = [float(s['close']) for s in rows]
+            h = [float(s['high']) for s in rows]
+            l = [float(s['low']) for s in rows]
+            v = [float(s.get('volume') or 0) for s in rows]
+            starts = []
+            peak_i = 0
+            for i in range(60, len(rows) - 3):
+                if c[i] >= c[peak_i]:
+                    peak_i = i
+                    continue
+                if c[i] > c[peak_i] * 0.90 or i - peak_i < 5:
+                    continue
+                v5 = sum(v[i - 5:i]) / 5.0
+                chg = (c[i] / c[i - 1] - 1) * 100
+                ma5 = sum(c[i - 4:i + 1]) / 5.0
+                no_low = min(l[max(0, i - 2):i + 1]) >= min(l[peak_i:i + 1]) * 0.995
+                if chg >= 2.0 and v5 > 0 and v[i] / v5 >= vol_thr and c[i] > ma5 and no_low:
+                    if not starts or i - starts[-1] >= 20:
+                        starts.append(i)
+            def next_high(a_idx):
+                best = a_idx
+                for j in range(a_idx + 1, min(len(rows), a_idx + 61)):
+                    if c[j] <= c[best] * 0.95 and j - best >= 3:
+                        return best
+                    if h[j] > h[best]:
+                        best = j
+                return None
+
+            def next_low(a_idx):
+                low_i = a_idx
+                for j in range(a_idx + 1, min(len(rows), a_idx + 31)):
+                    if c[j] >= c[low_i] * 1.05 and j - low_i >= 2:
+                        return low_i
+                    if l[j] < l[low_i]:
+                        low_i = j
+                return None
+
+            for si in starts:
+                waves = []
+                hi = next_high(si)
+                if hi is None:
+                    continue
+                waves.append((d[si], d[hi]))
+                li = next_low(hi)
+                h2 = next_high(li) if li is not None else None
+                if li is not None and h2 is not None:
+                    waves.append((d[li], d[h2]))
+                l2 = next_low(h2) if h2 is not None else None
+                h3 = next_high(l2) if l2 is not None else None
+                if l2 is not None and h3 is not None:
+                    waves.append((d[l2], d[h3]))
+                waves = [(a, b) for a, b in waves if a < b]
+                names = [('B反(首波)', 'B'), ('A反(次波)', 'A'), ('C反(三波)', 'C')]
+                for k, (sdate, edate) in enumerate(waves[:3]):
+                    nm, wv = names[k]
+                    out.append({'label': label + ' ' + nm, 'wave': wv,
+                                'start': sdate, 'end': edate, 'index': label,
+                                'vol_tier': tier,
+                                'trigger': '连跌10个百分点后放量长阳 ' + d[si]})
+        if out:
+            break
     seen = set()
     uniq = []
     for nd in out:
@@ -344,7 +371,8 @@ def run():
         '龙头画像': prof,
         'note': ('中军=板块锚：20日持续上行(涨幅/斜率/R2/上涨天数)+成交额前列，不用市值PE；'
                  '破位=跌破MA10或单日跌5个百分点，破位后板块5日跌幅为负代表板块跟跌。'
-                 'ABC节点全数据驱动：近2年上证/科创50连跌10个百分点后首根放量长阳(涨2个百分点+量1.5倍+站回MA5+三天不新低)=B反起点，'
+                 'ABC节点全数据驱动：近2年上证/科创50连跌10个百分点后首根放量长阳(涨2个百分点+量比阈值+站回MA5+三天不新低)=B反起点，'
+                 '量比先试1.5倍，指数量能平滑近2年零命中则自动降级1.2倍(节点vol_tier标注)；'
                  '其后第1/2/3波反弹高点分别记B反/A反/C反；每节点起点重识别锚并比较区间涨幅对板块等权均值的超额；'
                  '市值本地 kline_store/holder/em_perf 均无字段，统一标注待补。'
                  '示例票华胜天成sh600410、新华传媒sh600825不在 kline_store。'),

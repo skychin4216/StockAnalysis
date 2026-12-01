@@ -167,6 +167,118 @@ def _restrict_cache(cache, codes):
     return {k: v for k, v in cache.items() if k in keep}
 
 
+def _attach_mid_arms(runner, items, cache, asof, notes=None):
+    """中线四臂打标的安全外壳：任何异常都退化成「D 臂单标」，绝不影响中线出票。"""
+    try:
+        return _attach_mid_arms_impl(runner, items, cache, asof, notes)
+    except Exception as e:  # noqa: BLE001
+        print("[四臂] 打标失败，保持 D 臂单标: %s" % e, file=sys.stderr)
+        for it in items:
+            it.setdefault("arm", "D")
+            it.setdefault("arm_agree", 1)
+        return items
+
+
+def _attach_mid_arms_impl(runner, items, cache, asof, notes=None):
+    """中线四臂打标（2026-11-30，用户口径「A/B/C/D 全部保留 + 出票带标记」）。
+
+    同一份 DAG stage 输出上重算 A/B/C/D/E（只重跑 n_ai→n_orders，毫秒级），然后：
+      · MID_ARM_TAG=off  → 不重算，全部标 D（旧行为）
+      · MID_ARM_TAG=tag  → 只打标，票集仍是 D 臂
+      · MID_ARM_TAG=union（默认）→ D 臂整臂保留 + 名额余额用其它臂补齐
+    每只票写入 arm（"B,C,D"）与 arm_agree（命中臂数）。
+    """
+    import usecase_pipeline as _UP
+    mode = os.environ.get("MID_ARM_TAG", "union").strip().lower()
+    if mode == "off":
+        for it in items:
+            it.setdefault("arm", _UP.MID_ARM_DEFAULT)
+            it.setdefault("arm_agree", 1)
+        return items
+    try:
+        arm_orders = _UP.eval_mid_arms(runner.ctx)
+    except Exception as e:  # noqa: BLE001
+        print("[四臂] 重算失败，按 D 臂单标: %s" % e, file=sys.stderr)
+        arm_orders = {}
+    if not arm_orders:
+        for it in items:
+            it.setdefault("arm", _UP.MID_ARM_DEFAULT)
+            it.setdefault("arm_agree", 1)
+        return items
+    detail = " ".join("%s=%d" % (k, len(v or [])) for k, v in arm_orders.items())
+    # 2026-12-01：按行情状态选主臂（用户口径「牛市/震荡/熊市各选哪个臂」）。
+    #   MID_ARM_MODE=state（默认）→ 主臂取 MID_STATE_ARMS[state]，其余臂只补名额余额；
+    #   MID_ARM_MODE=single       → 固定 D（旧口径，行为与打标前一致）。
+    _arm_mode = os.environ.get("MID_ARM_MODE", "state").strip().lower()
+    _prefer = [_UP.MID_ARM_DEFAULT]
+    _state = ""
+    if _arm_mode == "state":
+        try:
+            _md = (runner.ctx.stage_outputs or {}).get("n_market_direction") or {}
+            if isinstance(_md, dict):
+                _state = str(_md.get("direction") or _md.get("state") or "").upper()
+            _state = _state or str(getattr(runner.ctx, "direction", "") or "").upper()
+        except Exception:  # noqa: BLE001
+            _state = ""
+        _primary = _UP.MID_STATE_ARMS.get(_state) or _UP.MID_ARM_DEFAULT
+        _prefer = [_primary] if _primary == _UP.MID_ARM_DEFAULT else [_primary, _UP.MID_ARM_DEFAULT]
+        detail += " | state=%s 主臂=%s" % (_state or "?", _primary)
+    if mode == "tag":
+        tags = {}
+        for arm, lst in arm_orders.items():
+            for o in lst or []:
+                _sid = o.get("secid") or o.get("code")
+                if _sid:
+                    tags.setdefault(_sid, []).append(arm)
+        for it in items:
+            _t = tags.get(it.get("code")) or [_UP.MID_ARM_DEFAULT]
+            it["arm"] = ",".join(_t)
+            it["arm_agree"] = len(_t)
+        if notes is not None:
+            notes.append("[四臂] %s（只打标，票集=D 臂）" % detail)
+        print("[四臂] %s → 只打标" % detail)
+        return items
+    try:
+        merged = _UP.merge_arm_orders(arm_orders, cap=5, prefer=_prefer)
+    except Exception as e:  # noqa: BLE001
+        print("[四臂] 合并失败，按 D 臂单标: %s" % e, file=sys.stderr)
+        for it in items:
+            it.setdefault("arm", _UP.MID_ARM_DEFAULT)
+            it.setdefault("arm_agree", 1)
+        return items
+    if not merged and items:
+        # 兜底：重算意外全空但基础运行有票 → 保留原票，单标 D（绝不凭空清空中线）
+        print("[四臂] 重算结果为空但基础有 %d 只 → 保留原票并单标 D" % len(items),
+              file=sys.stderr)
+        for it in items:
+            it.setdefault("arm", _UP.MID_ARM_DEFAULT)
+            it.setdefault("arm_agree", 1)
+        return items
+    out = []
+    for o in merged:
+        sid = o.get("secid") or o.get("code")
+        ent = cache.get(sid, {}) or {}
+        out.append({
+            "code": sid,
+            "name": ent.get("name") or sid,
+            "score": o.get("score", 0),
+            "reason": (o.get("reason") or "pipeline")
+                      + "｜臂" + str(o.get("arm") or _UP.MID_ARM_DEFAULT),
+            "extra": dict(o.get("extra") or {}, arm=o.get("arm"),
+                          arm_agree=o.get("arm_agree")),
+            "limit_up": limit_up_flag(ent.get("snaps"), sid, ent.get("name") or "", asof),
+            "arm": o.get("arm") or _UP.MID_ARM_DEFAULT,
+            "arm_agree": o.get("arm_agree") or 1,
+        })
+    if notes is not None:
+        _agree = sum(1 for x in out if (x.get("arm_agree") or 1) > 1)
+        notes.append("[四臂] %s → 合并 %d 只（%d 只多臂共识；%s 优先保留，余额用其它臂补）"
+                     % (detail, len(out), _agree, _prefer[0]))
+    print("[四臂] %s → 合并 %d 只：%s"
+          % (detail, len(out), ", ".join("%s[%s]" % (x["code"], x["arm"]) for x in out)))
+    return out
+
+
 def _nat_etf_banner(cache, asof):
     """国家队（汇金）宽基 ETF 份额动向（市场级横幅，无订单；2026-09-13 新增）。
 
@@ -325,6 +437,8 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
                     "limit_up": limit_up_flag(
                         ent.get("snaps"), sid, ent.get("name") or "", asof),
                 })
+            if pkey == "mid":
+                items = _attach_mid_arms(runner, items, _cache, asof, notes_all)
             result[label] = items
             notes_all.extend(res.get("notes") or [])
             print("[%s] DAG 订单 %d 只" % (label, len(items)))

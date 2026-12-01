@@ -28,8 +28,31 @@ def _load(p, default):
     except Exception: return default
 
 
-def generate(max_orders=5, qty=100, require_wbo=False):
-    """从今日候选生成 orders.json。返回生成的订单数。"""
+def _in_trade_window():
+    """交易日 09:25~15:05 才允许下单。
+
+    2026-11-30：夜间/周末跑轮生成的订单价格是当日收盘前快照，QMT 端 `ts[:10]` 日期闸
+    次日必判 EXPIRED（`WBO.EXPIRED`），等于白写一份 orders.json 并可能覆盖有效文件。
+    需要预演时用 AUTO_ORDERS_ANYTIME=1 强制放行。
+    """
+    if os.environ.get('AUTO_ORDERS_ANYTIME', '').strip().lower() in ('1', 'true', 'yes', 'on'):
+        return True
+    lt = time.localtime()
+    if lt.tm_wday >= 5:
+        return False
+    hm = lt.tm_hour * 60 + lt.tm_min
+    return (9 * 60 + 25) <= hm <= (15 * 60 + 5)
+
+
+def generate(max_orders=5, qty=100, require_wbo=False, dry=False, return_orders=False):
+    """从今日候选生成 orders.json。返回生成的订单数。
+
+    dry=True：只返回订单清单，不写 orders.json / 不改 state（exe「预览订单」用），
+    且不受交易时段闸限制（预览随时可看）。
+    """
+    if not dry and not _in_trade_window():
+        print('[auto_orders] 非交易时段，跳过下单（需预演设 AUTO_ORDERS_ANYTIME=1）')
+        return 0
     push = _load(PUSH, {})
     # 2026-11-26 P1修：只处理当日候选，绝不拿T-1的push下单
     asof = str(push.get('asof') or '')
@@ -84,6 +107,11 @@ def generate(max_orders=5, qty=100, require_wbo=False):
         if len(orders) >= max_orders: break
     if not orders:
         return 0
+    if dry:
+        print('[auto_orders] 预览 %d 笔（未写盘）' % len(orders))
+        for o in orders:
+            print('   %s %s %s %d @ %.2f' % (o['code'], o['name'], o['side'], o['qty'], o['price']))
+        return orders if return_orders else len(orders)
     # 2026-11-26 P0修：必须用官方write_orders签发 live+token+心跳，
     # 否则QMT策略 meta.live 检查直接return，订单永远不执行。
     # live=True + QMT_SIM_BRIDGE开关 = 模拟下单(sim=true)，不会真买。

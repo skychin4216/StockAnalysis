@@ -344,6 +344,23 @@ class TTradeEngine(private val context: Context) {
                     else if (rsi < p.rsiLow) { conf += p.confRsiLow; reasons.add("RSI偏低${"%.0f".format(rsi)}") }
                     else if (rsi > p.rsiOverbought) { conf += p.confRsiOverbought; reasons.add("⚠️RSI超买${"%.0f".format(rsi)}") }
 
+                    // 位置拐点闸（2026-12-01，镜像 PC _t_position_gate；默认 report 软提示，不硬拦截）
+                    val posReadings = PositionGate.evaluate(snaps)
+                    if (posReadings != null) {
+                        val posTag = buildString {
+                            if (posReadings.percentB != null) append("%%b%.2f".format(posReadings.percentB))
+                            if (posReadings.j != null) append(if (isNotEmpty()) "/" else "").append("J%.0f".format(posReadings.j))
+                            if (posReadings.rsi6 != null) append(if (isNotEmpty()) "/" else "").append("RSI6%.0f".format(posReadings.rsi6))
+                        }
+                        if (posReadings.overbought) {
+                            conf -= 10
+                            reasons.add("⚠️位置超买($posTag)不宜低吸")
+                        } else if (posReadings.valley) {
+                            conf += 8
+                            reasons.add("✔波谷低吸区($posTag)")
+                        }
+                    }
+
                     if (volumeRatio < p.volumeShrink) { conf += p.confVolumeShrink; reasons.add("缩量回调") }
                     if (volumeRatio > p.volumeSurge) { conf += p.confVolumeSurge; reasons.add("⚠️放量异常") }
 

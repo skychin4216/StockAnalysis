@@ -41,6 +41,7 @@
     python _t_decision.py 601088 9.80     # 对某只票用最新行情决策（需腾讯源）
 """
 import argparse
+import os
 import sys
 
 # ── 常量 ──────────────────────────────────────────────────────────
@@ -132,6 +133,7 @@ def decide(prev_close, open_, state="OSCILLATION", slot="", amplitude_ok=True,
            snaps=None, resonance_min=3, resonance_win=3,
            apply_resonance_gate=True, apply_ma20_gate=True,
            bench_snaps=None, apply_bench_gate=True, bench_min_strong=2,
+           apply_position_gate=True,
     bench_code="sh000001"):
     """做T开盘决策。
 
@@ -266,6 +268,18 @@ def decide(prev_close, open_, state="OSCILLATION", slot="", amplitude_ok=True,
                 out["confidence"] = round(conf * 0.5, 2)
         except Exception:
             pass
+    # ── 位置拐点闸（2026-12-01）：高位超买否决低吸；report 档只记录读数不拦截 ──
+    if apply_position_gate and snaps is not None and out["action"] == T_BUY:
+        try:
+            from _t_position_gate import evaluate, block_buy
+            pos = evaluate(snaps)
+            out["position"] = pos
+            if os.environ.get("POSITION_GATE", "report").lower() == "on" and block_buy(pos):
+                out["action"] = HOLD
+                out["note"] += "；⚠ 位置超买否决低吸(%s)→观察" % _pos_overbought_note(pos)
+                out["confidence"] = round(conf * 0.5, 2)
+        except Exception:
+            out["position"] = None
     if r["action"] == T_BUY:
         out["buy_zone"] = round(open_ * (1 - lo_sh * 0.5 / 100), 3)
         out["sell_zone"] = round(open_ * (1 + up_sh * 0.5 / 100), 3)
@@ -289,6 +303,19 @@ def _shadow_est(g):
         if lo <= g < hi:
             return lsh, ush
     return 0.9, 1.0
+
+
+def _pos_overbought_note(pos):
+    if not pos:
+        return "超买"
+    bits = []
+    if pos.get("percentB") is not None and pos["percentB"] > 0.85:
+        bits.append("%%b%.2f" % pos["percentB"])
+    if pos.get("j") is not None and pos["j"] > 100:
+        bits.append("J%.0f" % pos["j"])
+    if pos.get("rsi6") is not None and pos["rsi6"] > 80:
+        bits.append("RSI6%.0f" % pos["rsi6"])
+    return "/".join(bits) or "超买"
 
 
 def _ma20_not_down(snaps):

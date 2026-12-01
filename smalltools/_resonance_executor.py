@@ -768,6 +768,27 @@ def take_profit_candidates(store, target_pct=None):
     return out
 
 
+def _is_long_hold(p):
+    """长线/吃息持仓判定（2026-11-29 §139：未到期不清仓、至少留一手）。"""
+    per = str((p or {}).get("period") or (p or {}).get("periodType") or "")
+    return ("Long" in per or "Mid" in per or "长线" in per or
+            "中长" in per or "Div" in per or "息" in per)
+
+
+def _risk_confirm(snaps, p):
+    """BB/OBV/WR/KDJ/量能卖出确认（与 APK PositionRisk.kt 同口径）。
+
+    返回 (level, ratio)；R0/R1/R2 = 确认可减，R4/NA = 只有软信号，长线降为半仓。
+    """
+    try:
+        from _position_risk import risk_action
+        act = risk_action(snaps, cost=p.get("avg") or p.get("avgBuyPrice"),
+                          qty=p.get("qty"))
+        return str(act.get("level") or "NA"), act.get("ratio")
+    except Exception:  # noqa: BLE001
+        return "NA", None
+
+
 def sell_candidates(store):
     """持仓中当日出现卖共振 → 次日开盘卖（用户铁律：卖共振前不卖）。"""
     holds = load_positions()          # 2026-11-23 P0：统一持仓
@@ -794,8 +815,11 @@ def sell_candidates(store):
                 _main_mark = _MB.mark(snaps)
         except Exception:  # noqa: BLE001
             _main_sell = False
+        _long = _is_long_hold(p)
+        _lvl, _rr = _risk_confirm(snaps, p) if _long else ("NA", None)
         if _main_sell:
             _held = int(p.get("qty") or 0)
+            # 长线：波峰+BB/OBV峰拐已是硬确认；未到期只减不清由 _place_sells 的留一手闸门保证。
             out.append({
                 "code": code, "name": p.get("name", ""),
                 "sell_signal": sell.get(last, 0), "date": snaps[last]["date"],
@@ -803,16 +827,22 @@ def sell_candidates(store):
                 "held_qty": _held, "sell_ratio": 1.0,
                 "wave_action": "MAIN_PEAK_SELL",
                 "main_flag": _main_mark.get("flag"),
-                "reason": "主战场卖：波峰+BB/OBV峰拐下→清仓",
+                "keep_one_lot": _long,
+                "risk_level": _lvl,
+                "reason": "主战场卖：波峰+BB/OBV峰拐下→减仓(长线留一手)",
             })
             continue
         if sell.get(last, 0) >= 3:
             _px = float(snaps[last]["close"])
             _held = int(p.get("qty") or 0)
+            # 长线软信号必须有 R1/R2 硬确认，否则只减半（手册 §139.6 三档分批）。
+            _ratio = 1.0 if (not _long or _lvl in ("R0", "R1", "R2")) else 0.5
             out.append({
                 "code": code, "name": p.get("name", ""),
                 "sell_signal": sell[last], "date": snaps[last]["date"],
-                "price": _px, "qty": _held, "held_qty": _held, "sell_ratio": 1.0,
+                "price": _px, "qty": _held, "held_qty": _held,
+                "sell_ratio": _ratio, "keep_one_lot": _long, "risk_level": _lvl,
+                "reason": ("长线卖信号未过硬确认(%s)→只减半" % _lvl) if _ratio < 1 else "",
             })
     return out
 
@@ -868,13 +898,26 @@ def _place_sells_unlocked(sells, mode, log, gw, gateway, real):
             # 2026-11-25 审查P2修：不足1手时卖全部（原max(100)会把20股放大到100股）
             qty = (int(held * _r / 100) * 100) if held * _r >= 100 else held
             qty = min(qty, held)
+        # 2026-11-29 §139 用户口径：长线未到期不清仓、最少保留一手（100股）。
+        # 统一在下单点生效，覆盖波峰清仓、卖共振、止盈三条路径。
+        _pp0 = _posmap.get(code) or {}
+        if _is_long_hold(_pp0) or s.get("keep_one_lot"):
+            if held <= 100:
+                if log:
+                    log("长线 %s 仅剩一手，跳过卖单" % code)
+                continue
+            if qty >= held:
+                qty = ((held - 100) // 100) * 100
+            else:
+                qty = min(qty, held - 100)
+            s["reason"] = str(s.get("reason") or "") + "｜长线留一手"
         if qty <= 0 or px <= 0:
             if log:
                 log("卖单跳过 %s：持仓%d 比例%.2f 价格%.2f" % (code, held, ratio, px))
             continue
         built.append(tg.Order(symbol=code, side="sell", qty=qty, price=px,
                               order_type="limit",
-                              reason="卖共振%d(%s) → 次日开盘卖" % (
+                              reason="卖共振%s(%s) → 次日开盘卖" % (
                                   s.get("sell_signal", 0), s.get("date", ""))))
     if not built:
         return {"gateway": gateway, "mode": mode, "real": real, "ok": [], "rejected": []}
@@ -1070,7 +1113,7 @@ def _place_buys_unlocked(cands, mode, log, real_override=False):
             built.append(tg.Order(
                 symbol=c["code"], side="buy", qty=qty, price=px, order_type="limit",
                 reason="共振多档[%s/%d档] %s res%d trend%s eff%.2f%% [%s]" % (
-                    c["action"], rung["tier"], mode, c["resonance"], c["trend"],
+                    c["action"], int(rung["tier"] or 0), mode, int(c["resonance"] or 0), c["trend"],
                     c["eff_avg"], c["code"])))
     if not built:
         log_mode(log, mode, "无有效挂单档位（或预算不足）")

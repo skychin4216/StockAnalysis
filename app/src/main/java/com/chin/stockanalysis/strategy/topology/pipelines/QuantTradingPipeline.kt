@@ -76,6 +76,48 @@ private fun formatTopCodes(codes: Collection<String>, limit: Int = 5): String =
 private fun formatTopCodeNames(pairs: Collection<Pair<String, String>>, limit: Int = 5): String =
     pairs.take(limit).joinToString(prefix = "[", separator = ", ", postfix = "]") { "${it.first}(${it.second})" }
 
+/**
+ * 长线价值票判定（2026-11-29，镜像 PC `_generate_orders._value_keep`）：
+ * 该票是否过了「高息×周期×分红融资比>1」价值闸。
+ *
+ * 价值闸节点（`long_value_gate`）在长线 C 相首位运行，结果写在
+ * `stageOutputs["long_value_gate"]`；PC/APK 同 key → 同口径。
+ */
+private fun longValueKeep(context: com.chin.stockanalysis.strategy.topology.core.PipelineContext, code: String): Boolean {
+    return try {
+        val g = context.stageOutputs["long_value_gate"] ?: return false
+        val bare = code.takeLast(6)
+        when (g) {
+            is org.json.JSONObject -> {
+                val arr = g.optJSONArray("codes")
+                if (arr != null) {
+                    for (i in 0 until arr.length()) if (arr.optString(i).takeLast(6) == bare) return true
+                } else {
+                    val rows = g.optJSONArray("rows")
+                    if (rows != null) {
+                        for (i in 0 until rows.length()) {
+                            val o = rows.optJSONObject(i) ?: continue
+                            if (o.optString("code").takeLast(6) == bare) return true
+                        }
+                    }
+                }
+                false
+            }
+            is List<*> -> g.any {
+                when (it) {
+                    is Pair<*, *> -> (it.first?.toString() ?: "").takeLast(6) == bare
+                    is String -> it.takeLast(6) == bare
+                    is Map<*, *> -> (it["code"]?.toString() ?: "").takeLast(6) == bare
+                    else -> false
+                }
+            }
+            else -> false
+        }
+    } catch (_: Exception) {
+        false
+    }
+}
+
 // ──────────────────────────────────────────────────────────────────────────────
 //  数据类
 // ──────────────────────────────────────────────────────────────────────────────
@@ -1964,6 +2006,12 @@ class GenerateOrdersNode(
                 }
                 val trendMatch = TrendClassGate.classify(candles60)
                 if (!isInstBuy && "trend" !in bypass && trendMatch.label == "下跌") {
+                    // 2026-11-29 长线价值豁免（镜像 PC `_generate_orders._value_keep`）：
+                    // 过了「高息×周期×分红融资比」价值闸的长线票，不因「趋势=下跌」被拦 ——
+                    // 周期股在周期低位天然处于下跌趋势，短线入场闸会把长线价值宇宙清空。
+                    if (longValueKeep(context, pick.stockCode)) {
+                        context.log(nodeId, "🟢 ${pick.stockName}(${pick.stockCode}) 长线价值票：趋势=下跌不拦截（高息×周期×分红融资比>1 已过闸）")
+                    } else {
                     // 2026-11-03 熊市超跌反弹（镜像 PC `_intraday_exempt` + `_bear_mode`）：
                     //   急跌(CRASH)/SELL_OFF深跌 豁免趋势拦截（博β反弹），阴跌连跌仍拦。
                     if (bearMode) {
@@ -1981,6 +2029,7 @@ class GenerateOrdersNode(
                         filteredReasons.add("${pick.stockName}(${pick.stockCode}): 趋势匹配=下跌(${trendMatch.detail})直接拦截")
                         context.log(nodeId, "❌ ${pick.stockName}(${pick.stockCode}) 趋势匹配=下跌(${trendMatch.detail})，直接拦截不生成订单")
                         continue
+                    }
                     }
                 } else if (trendMatch.label == "上涨") {
                     context.log(nodeId, "🟢 ${pick.stockName}(${pick.stockCode}) 趋势匹配=上涨(${trendMatch.detail})，放行进入买入node")

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-26",
+  "generated_at": "2026-11-27",
   "by_period": [
     {
       "n": 17,
@@ -32,49 +32,19 @@
     {
       "n": 5,
       "win%": 0.0,
-      "qual%": 20.0,
+      "qual%": 40.0,
       "reliable": true,
       "hint": "样本充足",
-      "avg%": -3.17,
+      "avg%": -2.5,
       "pl": 0.0,
       "win_n": 0,
-      "qual_n": 1,
-      "loss_avg%": 4.0,
+      "qual_n": 2,
+      "loss_avg%": 4.28,
       "period": "长线",
       "fwd_horizon": 20
     }
   ],
-  "by_account": [
-    {
-      "n": 1,
-      "win%": 100.0,
-      "qual%": 100.0,
-      "reliable": false,
-      "hint": "样本不足(n=1),仅供参考",
-      "avg%": 8.01,
-      "pl": null,
-      "win_n": 1,
-      "qual_n": 1,
-      "loss_avg%": 0.0,
-      "net%": 8.01,
-      "net_abs": 92.0,
-      "account": "LongTermQuant",
-      "id": "LongTermQuant",
-      "label": "LongTermQuant",
-      "holdings": [
-        {
-          "code": "000001",
-          "name": "平安银行",
-          "pnl%": 8.01,
-          "cost": 1148.0,
-          "buy_date": "",
-          "held_days": null,
-          "unwind_gate": "shallow_loss",
-          "excluded_reason": "浮亏 8.01% 未达 -3.0% 解套闸"
-        }
-      ]
-    }
-  ],
+  "by_account": [],
   "ambush": {
     "etf": null,
     "sector": {
@@ -118,8 +88,8 @@
       },
       "d20": {
         "n": 5,
-        "avg": -13.78,
-        "median": -9.21,
+        "avg": -15.47,
+        "median": -11.88,
         "win%": 0.0,
         "qual%": 0.0,
         "pl": null
@@ -161,35 +131,35 @@
     },
     "高息": {
       "d3": {
-        "n": 216,
-        "avg": -1.0,
-        "median": -1.13,
-        "win%": 24.1,
-        "qual%": 31.9,
-        "pl": 1.08
+        "n": 236,
+        "avg": -0.89,
+        "median": -1.03,
+        "win%": 25.4,
+        "qual%": 33.1,
+        "pl": 1.11
       },
       "d5": {
-        "n": 216,
-        "avg": -1.63,
-        "median": -1.4,
-        "win%": 22.2,
-        "qual%": 28.7,
-        "pl": 0.87
+        "n": 236,
+        "avg": -1.35,
+        "median": -1.21,
+        "win%": 23.7,
+        "qual%": 31.4,
+        "pl": 0.93
       },
       "d10": {
-        "n": 216,
-        "avg": -2.7,
-        "median": -1.84,
-        "win%": 16.7,
-        "qual%": 23.6,
-        "pl": 0.63
+        "n": 236,
+        "avg": -2.13,
+        "median": -1.53,
+        "win%": 20.3,
+        "qual%": 28.4,
+        "pl": 0.69
       },
       "d20": {
-        "n": 216,
-        "avg": -2.85,
-        "median": -2.07,
-        "win%": 15.7,
-        "qual%": 23.1,
+        "n": 236,
+        "avg": -2.24,
+        "median": -1.75,
+        "win%": 20.8,
+        "qual%": 28.4,
         "pl": 0.72
       }
     }
@@ -197,87 +167,87 @@
   "dividend": {
     "n": 47,
     "high": 13,
-    "generated_at": "2026-11-26 15:39:58",
+    "generated_at": "2026-11-27 15:23:27",
     "top": [
       {
         "name": "云铝股份",
         "code": "sz000807",
-        "price": 20.35,
-        "div_yield": 6.22,
+        "price": 21.36,
+        "div_yield": 5.93,
         "grade": "S",
-        "pos60": 0.0
+        "pos60": 0.048
       },
       {
         "name": "中国铝业",
         "code": "sh601600",
-        "price": 7.49,
-        "div_yield": 5.65,
+        "price": 7.8,
+        "div_yield": 5.42,
         "grade": "S",
-        "pos60": 0.019
+        "pos60": 0.037
       },
       {
         "name": "云天化",
         "code": "sh600096",
-        "price": 24.44,
-        "div_yield": 5.73,
+        "price": 24.97,
+        "div_yield": 5.61,
         "grade": "S",
         "pos60": 0.06
       },
       {
         "name": "新华保险",
         "code": "sh601336",
-        "price": 50.33,
-        "div_yield": 5.42,
+        "price": 52.91,
+        "div_yield": 5.16,
         "grade": "S",
-        "pos60": 0.116
+        "pos60": 0.084
       },
       {
         "name": "洋河股份",
         "code": "sz002304",
-        "price": 34.01,
-        "div_yield": 4.32,
+        "price": 34.82,
+        "div_yield": 4.22,
         "grade": "S",
-        "pos60": 0.02
+        "pos60": 0.019
       },
       {
         "name": "兴发集团",
         "code": "sh600141",
-        "price": 20.08,
-        "div_yield": 3.49,
+        "price": 21.12,
+        "div_yield": 3.31,
         "grade": "S",
-        "pos60": 0.001
+        "pos60": 0.02
       },
       {
-        "name": "中国海油",
-        "code": "sh600938",
-        "price": 30.87,
-        "div_yield": 4.19,
+        "name": "五粮液",
+        "code": "sz000858",
+        "price": 72.55,
+        "div_yield": 7.11,
         "grade": "S",
-        "pos60": 0.066
+        "pos60": 0.306
       },
       {
         "name": "江西铜业",
         "code": "sh600362",
-        "price": 28.14,
-        "div_yield": 3.55,
+        "price": 29.76,
+        "div_yield": 3.36,
         "grade": "S",
-        "pos60": 0.004
+        "pos60": 0.024
+      },
+      {
+        "name": "华鲁恒升",
+        "code": "sh600426",
+        "price": 17.94,
+        "div_yield": 2.84,
+        "grade": "S",
+        "pos60": 0.057
       },
       {
         "name": "兖矿能源",
         "code": "sh600188",
-        "price": 16.94,
-        "div_yield": 3.07,
+        "price": 16.88,
+        "div_yield": 3.08,
         "grade": "S",
-        "pos60": 0.031
-      },
-      {
-        "name": "中海油服",
-        "code": "sh601808",
-        "price": 12.09,
-        "div_yield": 2.34,
-        "grade": "S",
-        "pos60": 0.046
+        "pos60": 0.068
       }
     ],
     "picks": [
@@ -285,12 +255,12 @@
         "code": "sh601600",
         "name": "中国铝业",
         "grade": "S",
-        "score": 88.6,
-        "div_yield": 5.65,
-        "price": 7.49,
+        "score": 87.2,
+        "div_yield": 5.42,
+        "price": 7.8,
         "since": "2026-11-06",
         "entry_price": 8.59,
-        "grade_score": 85.5,
+        "grade_score": 84.5,
         "payout": 36.8,
         "group": "精选",
         "flag": ""
@@ -299,12 +269,12 @@
         "code": "sh600938",
         "name": "中国海油",
         "grade": "S",
-        "score": 75.6,
-        "div_yield": 4.19,
-        "price": 30.87,
+        "score": 69.6,
+        "div_yield": 4.17,
+        "price": 30.97,
         "since": "2026-11-06",
         "entry_price": 31.28,
-        "grade_score": 78.0,
+        "grade_score": 74.4,
         "payout": 44.1,
         "group": "精选",
         "flag": ""
@@ -312,13 +282,13 @@
       {
         "code": "sz000568",
         "name": "泸州老窖",
-        "grade": "A",
-        "score": 63.1,
-        "div_yield": 7.4,
-        "price": 78.01,
+        "grade": "S",
+        "score": 67.0,
+        "div_yield": 7.34,
+        "price": 78.63,
         "since": "2026-11-06",
         "entry_price": 81.17,
-        "grade_score": 69.1,
+        "grade_score": 71.3,
         "payout": 148.1,
         "group": "精选",
         "flag": ""
@@ -327,12 +297,12 @@
         "code": "sz000807",
         "name": "云铝股份",
         "grade": "S",
-        "score": 92.1,
-        "div_yield": 6.22,
-        "price": 20.35,
+        "score": 90.3,
+        "div_yield": 5.93,
+        "price": 21.36,
         "since": "2026-11-06",
         "entry_price": 24.52,
-        "grade_score": 87.7,
+        "grade_score": 85.8,
         "payout": 33.1,
         "group": "精选",
         "flag": "定增频繁"
@@ -341,12 +311,12 @@
         "code": "sh600016",
         "name": "民生银行",
         "grade": "A",
-        "score": 44.7,
-        "div_yield": 4.84,
-        "price": 3.53,
+        "score": 44.8,
+        "div_yield": 4.86,
+        "price": 3.52,
         "since": "2026-11-06",
         "entry_price": 3.4,
-        "grade_score": 63.8,
+        "grade_score": 62.3,
         "payout": 28.4,
         "group": "精选",
         "flag": "银行·分红再融资"
@@ -355,120 +325,120 @@
         "code": "sz000651",
         "name": "格力电器",
         "grade": "A",
-        "score": 48.0,
-        "grade_score": 58.1,
-        "div_yield": 7.37,
+        "score": 48.3,
+        "grade_score": 58.6,
+        "div_yield": 7.45,
         "payout": 67.7,
         "flag": "",
-        "price": 40.7,
+        "price": 40.26,
         "group": "最高股息"
       },
       {
         "code": "sz000858",
         "name": "五粮液",
         "grade": "S",
-        "score": 79.6,
-        "grade_score": 76.3,
-        "div_yield": 7.24,
+        "score": 87.2,
+        "grade_score": 77.4,
+        "div_yield": 7.11,
         "payout": 164.2,
         "flag": "",
-        "price": 71.2,
+        "price": 72.55,
         "group": "最高股息"
       },
       {
         "code": "sh600096",
         "name": "云天化",
         "grade": "S",
-        "score": 89.1,
-        "grade_score": 83.1,
-        "div_yield": 5.73,
+        "score": 88.3,
+        "grade_score": 82.7,
+        "div_yield": 5.61,
         "payout": 62.2,
         "flag": "",
-        "price": 24.44,
+        "price": 24.97,
         "group": "最高股息"
       },
       {
         "code": "sh600282",
         "name": "南钢股份",
         "grade": "A",
-        "score": 54.4,
-        "grade_score": 63.2,
-        "div_yield": 5.46,
+        "score": 54.2,
+        "grade_score": 63.8,
+        "div_yield": 5.42,
         "payout": 60.5,
         "flag": "",
-        "price": 4.48,
+        "price": 4.51,
         "group": "最高股息"
       },
       {
-        "code": "sh601336",
-        "name": "新华保险",
-        "grade": "S",
-        "score": 83.2,
-        "grade_score": 81.0,
-        "div_yield": 5.42,
-        "payout": 33.1,
-        "flag": "",
-        "price": 50.33,
+        "code": "sh601166",
+        "name": "兴业银行",
+        "grade": "B",
+        "score": 36.4,
+        "grade_score": 52.4,
+        "div_yield": 5.3,
+        "payout": 30.0,
+        "flag": "银行·分红再融资",
+        "price": 20.13,
         "group": "最高股息"
       },
       {
         "code": "sh600809",
         "name": "山西汾酒",
         "grade": "A",
-        "score": 45.5,
-        "grade_score": 58.4,
-        "div_yield": 4.97,
+        "score": 45.6,
+        "grade_score": 59.9,
+        "div_yield": 5.0,
         "payout": 87.2,
         "flag": "",
-        "price": 131.86,
+        "price": 131.23,
         "group": "最高派息率"
       },
       {
         "code": "sh600585",
         "name": "海螺水泥",
         "grade": "A",
-        "score": 44.5,
-        "grade_score": 59.0,
-        "div_yield": 4.16,
+        "score": 51.5,
+        "grade_score": 61.0,
+        "div_yield": 4.17,
         "payout": 86.9,
         "flag": "",
-        "price": 17.78,
+        "price": 17.76,
         "group": "最高派息率"
       },
       {
         "code": "sh600011",
         "name": "华能国际",
         "grade": "A",
-        "score": 39.5,
-        "grade_score": 60.1,
-        "div_yield": 5.14,
+        "score": 39.6,
+        "grade_score": 59.2,
+        "div_yield": 5.15,
         "payout": 84.9,
         "flag": "",
-        "price": 7.78,
+        "price": 7.76,
         "group": "最高派息率"
       },
       {
         "code": "sh601088",
         "name": "中国神华",
         "grade": "B",
-        "score": 27.2,
-        "grade_score": 47.4,
-        "div_yield": 3.79,
+        "score": 28.2,
+        "grade_score": 46.6,
+        "div_yield": 3.95,
         "payout": 80.0,
         "flag": "定增频繁",
-        "price": 53.0,
+        "price": 50.86,
         "group": "最高派息率"
       },
       {
         "code": "sh600519",
         "name": "贵州茅台",
         "grade": "B",
-        "score": 25.7,
-        "grade_score": 45.6,
-        "div_yield": 3.54,
+        "score": 25.6,
+        "grade_score": 46.1,
+        "div_yield": 3.53,
         "payout": 79.1,
         "flag": "",
-        "price": 1469.0,
+        "price": 1472.36,
         "group": "最高派息率"
       }
     ],
@@ -568,43 +538,43 @@
         "code": "601689",
         "name": "拓普集团",
         "score": 82.0,
-        "price": 49.15
-      },
-      {
-        "code": "sz000568",
-        "name": "泸州老窖",
-        "score": 81.0,
-        "price": 78.01
+        "price": 46.46
       },
       {
         "code": "sh600096",
         "name": "云天化",
         "score": 80.0,
-        "price": 24.44
+        "price": 24.97
       },
       {
         "code": "sh601336",
         "name": "新华保险",
         "score": 80.0,
-        "price": 50.33
+        "price": 52.91
       },
       {
         "code": "sh601600",
         "name": "中国铝业",
         "score": 80.0,
-        "price": 7.49
+        "price": 7.8
+      },
+      {
+        "code": "sz000568",
+        "name": "泸州老窖",
+        "score": 80.0,
+        "price": 78.63
       },
       {
         "code": "sz000807",
         "name": "云铝股份",
         "score": 80.0,
-        "price": 20.35
+        "price": 21.36
       },
       {
         "code": "sz000858",
         "name": "五粮液",
         "score": 80.0,
-        "price": 71.2
+        "price": 72.55
       }
     ],
     "track": [
@@ -681,9 +651,9 @@
             15.05,
             15.09,
             14.57,
-            14.2
+            14.201
           ],
-          "chg%": 1.79
+          "chg%": 1.8
         }
       },
       {
@@ -692,8 +662,8 @@
         "score": 82.0,
         "listed_date": "2026-11-16",
         "entry": 50.28,
-        "now": 49.15,
-        "total_chg%": -2.25,
+        "now": 46.46,
+        "total_chg%": -7.6,
         "fwd": {
           "dates": [
             "2026-11-17",
@@ -713,46 +683,22 @@
         }
       },
       {
-        "code": "sz000568",
-        "name": "泸州老窖",
-        "score": 81.0,
-        "listed_date": "2026-11-09",
-        "entry": 80.18,
-        "now": 78.01,
-        "total_chg%": -2.71,
-        "fwd": {
-          "dates": [
-            "2026-11-10",
-            "2026-11-11",
-            "2026-11-12",
-            "2026-11-13",
-            "2026-11-16"
-          ],
-          "closes": [
-            79.99,
-            76.99,
-            76.74,
-            79.6,
-            80.43
-          ],
-          "chg%": 0.31
-        }
-      },
-      {
         "code": "sh600096",
         "name": "云天化",
         "score": 80.0,
         "listed_date": "2026-11-23",
         "entry": 25.4,
-        "now": 24.44,
-        "total_chg%": -3.78,
+        "now": 24.97,
+        "total_chg%": -1.69,
         "fwd": {
           "dates": [
             "2026-11-24",
-            "2026-11-25"
+            "2026-11-25",
+            "2026-11-26"
           ],
           "closes": [
             24.95,
+            24.44,
             24.44
           ],
           "chg%": -3.78
@@ -764,18 +710,20 @@
         "score": 80.0,
         "listed_date": "2026-11-23",
         "entry": 50.93,
-        "now": 50.33,
-        "total_chg%": -1.18,
+        "now": 52.91,
+        "total_chg%": 3.89,
         "fwd": {
           "dates": [
             "2026-11-24",
-            "2026-11-25"
+            "2026-11-25",
+            "2026-11-26"
           ],
           "closes": [
             51.42,
-            50.79
+            50.79,
+            50.33
           ],
-          "chg%": -0.27
+          "chg%": -1.18
         }
       },
       {
@@ -784,8 +732,8 @@
         "score": 80.0,
         "listed_date": "2026-11-11",
         "entry": 8.14,
-        "now": 7.49,
-        "total_chg%": -7.99,
+        "now": 7.8,
+        "total_chg%": -4.18,
         "fwd": {
           "dates": [
             "2026-11-12",
@@ -805,13 +753,39 @@
         }
       },
       {
+        "code": "sz000568",
+        "name": "泸州老窖",
+        "score": 80.0,
+        "listed_date": "2026-11-09",
+        "entry": 80.18,
+        "now": 78.63,
+        "total_chg%": -1.93,
+        "fwd": {
+          "dates": [
+            "2026-11-10",
+            "2026-11-11",
+            "2026-11-12",
+            "2026-11-13",
+            "2026-11-16"
+          ],
+          "closes": [
+            79.99,
+            76.99,
+            76.74,
+            79.6,
+            80.43
+          ],
+          "chg%": 0.31
+        }
+      },
+      {
         "code": "sz000807",
         "name": "云铝股份",
         "score": 80.0,
         "listed_date": "2026-11-09",
         "entry": 24.87,
-        "now": 20.35,
-        "total_chg%": -18.17,
+        "now": 21.36,
+        "total_chg%": -14.11,
         "fwd": {
           "dates": [
             "2026-11-10",
@@ -836,8 +810,8 @@
         "score": 80.0,
         "listed_date": "2026-11-09",
         "entry": 74.74,
-        "now": 71.2,
-        "total_chg%": -4.74,
+        "now": 72.55,
+        "total_chg%": -2.93,
         "fwd": {
           "dates": [
             "2026-11-10",
@@ -857,7 +831,7 @@
         }
       }
     ],
-    "generated_at": "2026-11-26 15:57:18"
+    "generated_at": "2026-11-27 15:30:44"
   },
   "first_limit": {
     "rows": {
@@ -1669,6 +1643,286 @@
   },
   "patrol": [
     {
+      "name": "康希诺",
+      "code": "sh688185",
+      "period": "短线",
+      "asof": "2026-11-11",
+      "entry_time": "15:05",
+      "entry": 75.5,
+      "days": [
+        {
+          "date": "2026-11-12",
+          "lo": 73.63,
+          "hi": 77.3
+        },
+        {
+          "date": "2026-11-13",
+          "lo": 67.77,
+          "hi": 73.49
+        },
+        {
+          "date": "2026-11-16",
+          "lo": 63.92,
+          "hi": 67.99
+        },
+        {
+          "date": "2026-11-17",
+          "lo": 59.81,
+          "hi": 63.91
+        },
+        {
+          "date": "2026-11-18",
+          "lo": 59.15,
+          "hi": 62.02
+        }
+      ],
+      "max_gain%": 2.38,
+      "min_lo": 59.15,
+      "max_dd%": -21.66,
+      "judge": "尚可",
+      "src": "dag"
+    },
+    {
+      "name": "成都先导",
+      "code": "sh688222",
+      "period": "短线",
+      "asof": "2026-11-11",
+      "entry_time": "15:05",
+      "entry": 38.99,
+      "days": [
+        {
+          "date": "2026-11-12",
+          "lo": 38.53,
+          "hi": 41.66
+        },
+        {
+          "date": "2026-11-13",
+          "lo": 37.0,
+          "hi": 40.21
+        },
+        {
+          "date": "2026-11-16",
+          "lo": 34.33,
+          "hi": 37.7
+        },
+        {
+          "date": "2026-11-17",
+          "lo": 33.9,
+          "hi": 35.91
+        },
+        {
+          "date": "2026-11-18",
+          "lo": 28.88,
+          "hi": 29.05
+        }
+      ],
+      "max_gain%": 6.85,
+      "min_lo": 28.88,
+      "max_dd%": -25.93,
+      "judge": "成功",
+      "src": "dag"
+    },
+    {
+      "name": "百济神州",
+      "code": "sh688235",
+      "period": "短线",
+      "asof": "2026-11-11",
+      "entry_time": "15:05",
+      "entry": 285.66,
+      "days": [
+        {
+          "date": "2026-11-12",
+          "lo": 278.64,
+          "hi": 291.8
+        },
+        {
+          "date": "2026-11-13",
+          "lo": 279.04,
+          "hi": 285.27
+        },
+        {
+          "date": "2026-11-16",
+          "lo": 273.99,
+          "hi": 282.19
+        },
+        {
+          "date": "2026-11-17",
+          "lo": 269.3,
+          "hi": 277.87
+        },
+        {
+          "date": "2026-11-18",
+          "lo": 265.78,
+          "hi": 275.58
+        }
+      ],
+      "max_gain%": 2.15,
+      "min_lo": 265.78,
+      "max_dd%": -6.96,
+      "judge": "尚可",
+      "src": "round"
+    },
+    {
+      "name": "中元股份",
+      "code": "sz300018",
+      "period": "短线",
+      "asof": "2026-11-11",
+      "entry_time": "15:05",
+      "entry": 11.25,
+      "days": [
+        {
+          "date": "2026-11-12",
+          "lo": 11.12,
+          "hi": 11.29
+        },
+        {
+          "date": "2026-11-13",
+          "lo": 11.03,
+          "hi": 11.27
+        },
+        {
+          "date": "2026-11-16",
+          "lo": 10.8,
+          "hi": 11.05
+        },
+        {
+          "date": "2026-11-17",
+          "lo": 10.7,
+          "hi": 11.01
+        },
+        {
+          "date": "2026-11-18",
+          "lo": 10.5,
+          "hi": 10.8
+        }
+      ],
+      "max_gain%": 0.36,
+      "min_lo": 10.5,
+      "max_dd%": -6.67,
+      "judge": "失败",
+      "src": "dag"
+    },
+    {
+      "name": "特变电工",
+      "code": "sh600089",
+      "period": "短线",
+      "asof": "2026-11-09",
+      "entry_time": "15:05",
+      "entry": 18.7,
+      "days": [
+        {
+          "date": "2026-11-10",
+          "lo": 18.4,
+          "hi": 18.76
+        },
+        {
+          "date": "2026-11-11",
+          "lo": 18.24,
+          "hi": 18.48
+        },
+        {
+          "date": "2026-11-12",
+          "lo": 17.89,
+          "hi": 18.42
+        },
+        {
+          "date": "2026-11-13",
+          "lo": 17.8,
+          "hi": 18.19
+        },
+        {
+          "date": "2026-11-16",
+          "lo": 17.57,
+          "hi": 18.24
+        }
+      ],
+      "max_gain%": 0.32,
+      "min_lo": 17.57,
+      "max_dd%": -6.04,
+      "judge": "失败",
+      "src": "round"
+    },
+    {
+      "name": "长春高新",
+      "code": "sz000661",
+      "period": "短线",
+      "asof": "2026-11-09",
+      "entry_time": "15:05",
+      "entry": 73.17,
+      "days": [
+        {
+          "date": "2026-11-10",
+          "lo": 72.16,
+          "hi": 73.4
+        },
+        {
+          "date": "2026-11-11",
+          "lo": 71.4,
+          "hi": 72.59
+        },
+        {
+          "date": "2026-11-12",
+          "lo": 70.82,
+          "hi": 72.27
+        },
+        {
+          "date": "2026-11-13",
+          "lo": 70.3,
+          "hi": 72.49
+        },
+        {
+          "date": "2026-11-16",
+          "lo": 69.48,
+          "hi": 74.12
+        }
+      ],
+      "max_gain%": 1.3,
+      "min_lo": 69.48,
+      "max_dd%": -5.04,
+      "judge": "尚可",
+      "src": "round"
+    },
+    {
+      "name": "晶澳科技",
+      "code": "sz002459",
+      "period": "短线",
+      "asof": "2026-11-09",
+      "entry_time": "15:05",
+      "entry": 6.91,
+      "days": [
+        {
+          "date": "2026-11-10",
+          "lo": 6.82,
+          "hi": 6.95
+        },
+        {
+          "date": "2026-11-11",
+          "lo": 6.63,
+          "hi": 6.95
+        },
+        {
+          "date": "2026-11-12",
+          "lo": 6.49,
+          "hi": 6.7
+        },
+        {
+          "date": "2026-11-13",
+          "lo": 6.26,
+          "hi": 6.51
+        },
+        {
+          "date": "2026-11-16",
+          "lo": 5.96,
+          "hi": 6.23
+        }
+      ],
+      "max_gain%": 0.58,
+      "min_lo": 5.96,
+      "max_dd%": -13.75,
+      "judge": "失败",
+      "src": "round"
+    },
+    {
       "name": "特变电工",
       "code": "sh600089",
       "period": "短线",
@@ -2253,18 +2507,18 @@
         },
         {
           "date": "2026-10-08",
-          "lo": 137.0,
-          "hi": 151.5
+          "lo": 144.3,
+          "hi": 144.3
         },
         {
           "date": "2026-10-09",
-          "lo": 128.37,
-          "hi": 138.98
+          "lo": 98.75,
+          "hi": 106.91
         }
       ],
       "max_gain%": 0.0,
-      "min_lo": 128.37,
-      "max_dd%": -22.67,
+      "min_lo": 98.75,
+      "max_dd%": -40.51,
       "judge": "失败",
       "src": "prepared"
     },
@@ -4587,303 +4841,15 @@
       "max_dd%": -4.71,
       "judge": "尚可",
       "src": "prepared"
-    },
-    {
-      "name": "聚杰微纤",
-      "code": "sz300819",
-      "period": "超短",
-      "asof": "2026-09-17",
-      "entry_time": "",
-      "entry": 50.38,
-      "days": [
-        {
-          "date": "2026-09-18",
-          "lo": 47.81,
-          "hi": 51.3
-        },
-        {
-          "date": "2026-09-21",
-          "lo": 48.75,
-          "hi": 50.7
-        },
-        {
-          "date": "2026-09-22",
-          "lo": 48.81,
-          "hi": 51.39
-        },
-        {
-          "date": "2026-09-23",
-          "lo": 49.0,
-          "hi": 51.66
-        },
-        {
-          "date": "2026-09-24",
-          "lo": 48.7,
-          "hi": 50.65
-        }
-      ],
-      "max_gain%": 2.54,
-      "min_lo": 47.81,
-      "max_dd%": -5.1,
-      "judge": "尚可",
-      "src": "prepared"
-    },
-    {
-      "name": "康平科技",
-      "code": "sz300907",
-      "period": "超短",
-      "asof": "2026-09-17",
-      "entry_time": "",
-      "entry": 54.57,
-      "days": [
-        {
-          "date": "2026-09-18",
-          "lo": 53.1,
-          "hi": 55.75
-        },
-        {
-          "date": "2026-09-21",
-          "lo": 54.03,
-          "hi": 57.99
-        },
-        {
-          "date": "2026-09-22",
-          "lo": 56.18,
-          "hi": 59.31
-        },
-        {
-          "date": "2026-09-23",
-          "lo": 56.54,
-          "hi": 58.88
-        },
-        {
-          "date": "2026-09-24",
-          "lo": 54.0,
-          "hi": 58.13
-        }
-      ],
-      "max_gain%": 8.69,
-      "min_lo": 53.1,
-      "max_dd%": -2.69,
-      "judge": "成功",
-      "src": "prepared"
-    },
-    {
-      "name": "珠城科技",
-      "code": "sz301280",
-      "period": "超短",
-      "asof": "2026-09-17",
-      "entry_time": "",
-      "entry": 44.88,
-      "days": [
-        {
-          "date": "2026-09-18",
-          "lo": 43.98,
-          "hi": 44.92
-        },
-        {
-          "date": "2026-09-21",
-          "lo": 44.43,
-          "hi": 45.43
-        },
-        {
-          "date": "2026-09-22",
-          "lo": 41.64,
-          "hi": 45.35
-        },
-        {
-          "date": "2026-09-23",
-          "lo": 42.2,
-          "hi": 45.77
-        },
-        {
-          "date": "2026-09-24",
-          "lo": 43.3,
-          "hi": 45.02
-        }
-      ],
-      "max_gain%": 1.98,
-      "min_lo": 41.64,
-      "max_dd%": -7.22,
-      "judge": "尚可",
-      "src": "prepared"
-    },
-    {
-      "name": "诺瓦星云",
-      "code": "sz301589",
-      "period": "超短",
-      "asof": "2026-09-17",
-      "entry_time": "",
-      "entry": 157.41,
-      "days": [
-        {
-          "date": "2026-09-18",
-          "lo": 157.09,
-          "hi": 160.5
-        },
-        {
-          "date": "2026-09-21",
-          "lo": 158.55,
-          "hi": 165.86
-        },
-        {
-          "date": "2026-09-22",
-          "lo": 158.26,
-          "hi": 163.86
-        },
-        {
-          "date": "2026-09-23",
-          "lo": 157.41,
-          "hi": 163.2
-        },
-        {
-          "date": "2026-09-24",
-          "lo": 158.31,
-          "hi": 162.9
-        }
-      ],
-      "max_gain%": 5.37,
-      "min_lo": 157.09,
-      "max_dd%": -0.2,
-      "judge": "成功",
-      "src": "prepared"
-    },
-    {
-      "name": "中国巨石",
-      "code": "sh600176",
-      "period": "短线",
-      "asof": "2026-09-17",
-      "entry_time": "",
-      "entry": 48.0,
-      "days": [
-        {
-          "date": "2026-09-18",
-          "lo": 43.88,
-          "hi": 48.48
-        },
-        {
-          "date": "2026-09-21",
-          "lo": 44.7,
-          "hi": 46.65
-        },
-        {
-          "date": "2026-09-22",
-          "lo": 45.1,
-          "hi": 47.52
-        },
-        {
-          "date": "2026-09-23",
-          "lo": 44.43,
-          "hi": 46.18
-        },
-        {
-          "date": "2026-09-24",
-          "lo": 43.02,
-          "hi": 45.28
-        }
-      ],
-      "max_gain%": 1.0,
-      "min_lo": 43.02,
-      "max_dd%": -10.37,
-      "judge": "失败",
-      "src": "dag"
-    },
-    {
-      "name": "万通发展",
-      "code": "sh600246",
-      "period": "短线",
-      "asof": "2026-09-17",
-      "entry_time": "",
-      "entry": 13.24,
-      "days": [
-        {
-          "date": "2026-09-18",
-          "lo": 13.12,
-          "hi": 13.98
-        },
-        {
-          "date": "2026-09-21",
-          "lo": 13.68,
-          "hi": 14.24
-        },
-        {
-          "date": "2026-09-22",
-          "lo": 14.54,
-          "hi": 15.53
-        },
-        {
-          "date": "2026-09-23",
-          "lo": 14.31,
-          "hi": 15.28
-        },
-        {
-          "date": "2026-09-24",
-          "lo": 14.24,
-          "hi": 14.82
-        }
-      ],
-      "max_gain%": 17.3,
-      "min_lo": 13.12,
-      "max_dd%": -0.91,
-      "judge": "成功",
-      "src": "dag+round"
-    },
-    {
-      "name": "盛和资源",
-      "code": "sh600392",
-      "period": "短线",
-      "asof": "2026-09-17",
-      "entry_time": "",
-      "entry": 21.59,
-      "days": [
-        {
-          "date": "2026-09-18",
-          "lo": 21.32,
-          "hi": 21.66
-        },
-        {
-          "date": "2026-09-21",
-          "lo": 21.88,
-          "hi": 22.49
-        },
-        {
-          "date": "2026-09-22",
-          "lo": 22.07,
-          "hi": 22.51
-        },
-        {
-          "date": "2026-09-23",
-          "lo": 21.72,
-          "hi": 22.15
-        },
-        {
-          "date": "2026-09-24",
-          "lo": 21.25,
-          "hi": 21.83
-        }
-      ],
-      "max_gain%": 4.26,
-      "min_lo": 21.25,
-      "max_dd%": -1.57,
-      "judge": "尚可",
-      "src": "dag"
     }
   ],
   "unwind_gate": {
     "min_hold_days": 3,
     "loss_gate": -3.0,
-    "n_new_excluded": 1,
+    "n_new_excluded": 0,
     "held_days_field": "by_account[].holdings[].held_days",
     "excluded_reason_field": "by_account[].holdings[].excluded_reason",
-    "excluded": [
-      {
-        "code": "000001",
-        "name": "平安银行",
-        "held_days": null,
-        "buy_date": "",
-        "excluded_reason": "浮亏 8.01% 未达 -3.0% 解套闸"
-      }
-    ],
+    "excluded": [],
     "note": "T+3 内新仓或浮亏未达 -3.0% 不产出解套/摊薄/回本/补仓文案；买入日缺失按存量老仓处理。"
   },
   "th_win": 1.0,

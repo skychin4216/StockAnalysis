@@ -2683,6 +2683,29 @@ def _unified_cells(snaps, tech="", etf_tag="", note="", tech_cells=None,
             + [_trend_chart_cell(snaps), "—", "—", (note_s + _amp_advice)])
 
 
+def _row_get(r, key, default=None):
+    """统一表行兼容 dict 与 list（push_latest.json 的 rows 是 list-of-list）。
+    2026-11-27：原代码直接用 r.get("code") → 每轮 AttributeError → QMT 心跳链断裂。
+
+    cells 对 list 行返回**整行**（只要长度与 _N_CELLS 一致），不是 r[-1] 那个单元格；
+    push_latest 的平铺行是 19 列(_useful_cols)，与统一表 29 列不同 → 返回 None 让 annotate 跳过，
+    避免把错列数据写进表造成错位。"""
+    if isinstance(r, dict):
+        return r.get(key, default)
+    if isinstance(r, (list, tuple)):
+        if key == "cells":
+            return list(r) if len(r) == _N_CELLS else default
+        # 主表头顺序：0名称 1代码 2分段/来源 3板块 4周期 ...
+        idx = {"code": 1, "name": 0}.get(key)
+        if idx is None:
+            return default
+        try:
+            return r[idx]
+        except IndexError:
+            return default
+    return default
+
+
 def _annotate_contracts(img_secs):
     """统一表「合同(亿) / 市值(亿)」两列回填（2026-09-27 用户需求重构）。
 
@@ -2695,9 +2718,9 @@ def _annotate_contracts(img_secs):
     """
     try:
         import _contract_scan
-        codes = [str(r.get("code") or "") for s in img_secs
+        codes = [str(_row_get(r, "code") or "") for s in img_secs
                  for r in (s.get("rows") or [])
-                 if r.get("code") and len(r.get("cells") or []) == _N_CELLS]
+                 if _row_get(r, "code") and len(_row_get(r, "cells") or []) == _N_CELLS]
         codes = [c for c in dict.fromkeys(codes)
                  if c and not c.startswith(("—", "8", "4")) and len(c) == 6]
         if not codes:
@@ -2705,10 +2728,10 @@ def _annotate_contracts(img_secs):
         det = _contract_scan.scan_detailed(codes)
         for s in img_secs:
             for r in (s.get("rows") or []):
-                cells = r.get("cells")
+                cells = _row_get(r, "cells")
                 if cells is None or len(cells) != _N_CELLS:
                     continue
-                d = det.get(str(r.get("code") or "")) or {}
+                d = det.get(str(_row_get(r, "code") or "")) or {}
                 order_yi = d.get("order_yi") or 0.0
                 debt_yi = d.get("debt_yi") or 0.0
                 mcap = d.get("mcap") or 0.0
@@ -2747,10 +2770,10 @@ def _annotate_period(img_secs):
                  "ultra": "超短"}
         for s in img_secs:
             for r in (s.get("rows") or []):
-                cells = r.get("cells")
+                cells = _row_get(r, "cells")
                 if cells is None or len(cells) != _N_CELLS:
                     continue
-                code = str(r.get("code") or "")
+                code = str(_row_get(r, "code") or "")
                 user = ov.get(code)
                 if user in ("短线", "中线", "超短", "长线"):
                     cells[_I_PERIOD] = "★" + user
@@ -2768,10 +2791,10 @@ def _annotate_mainforce(img_secs):
     flag = {"avoid": "⛔", "wait": "⏳", "entry": "🟢", "hold": "🔵"}
     for s in img_secs:
         for r in (s.get("rows") or []):
-            cells = r.get("cells")
+            cells = _row_get(r, "cells")
             if cells is None or len(cells) != _N_CELLS:
                 continue
-            code = str(r.get("code") or "")
+            code = str(_row_get(r, "code") or "")
             if not code or code == "—":
                 cells[_I_MF] = "—"
                 continue
@@ -2804,10 +2827,10 @@ def _annotate_fundamentals(img_secs):
         secs = []
         for s in img_secs:
             for r in (s.get("rows") or []):
-                c = str(r.get("code") or "")
+                c = str(_row_get(r, "code") or "")
                 if (c and len(c) == 6 and c.isdigit()
                         and not c.startswith(("4", "8", "9"))
-                        and len(r.get("cells") or []) == _N_CELLS):
+                        and len(_row_get(r, "cells") or []) == _N_CELLS):
                     secs.append((("sh" if c[0] in ("5", "6") else "sz") + c, c))
         secs = list(dict.fromkeys(secs))
         if not secs:
@@ -3898,17 +3921,18 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
                 # 2026-11-04 用户需求：把「来源周期」带下去。抄底票会被折进短线桶
                 # （fold_period 兜底），不记原周期的话推送备注列会写成「短线」，
                 # 用户分不清「趋势选股」和「恐慌日接刀」。第 6 位 = 原始 period。
-                bucket[disp].append((raw, code, nm, extra, lu, period))
+                bucket[disp].append((raw, code, nm, extra, lu, period,
+                                     it.get("arm") or ""))
         seen_code = set()
         seq_all = []
         _PERIOD_SRC = {"抄底": "抄底·恐慌日接刀(非趋势)"}
         for disp in ("短线", "中线", "长线"):
-            for raw, code, nm, extra, lu, src in bucket[disp]:
+            for raw, code, nm, extra, lu, src, arm in bucket[disp]:
                 key = code or raw
                 if not key or key in seen_code:
                     continue
                 seen_code.add(key)
-                seq_all.append((raw, code, nm, extra, lu, disp, src))
+                seq_all.append((raw, code, nm, extra, lu, disp, src, arm))
                 if raw:
                     dag_all.add(raw)
         normal = [x for x in seq_all if not x[4]]
@@ -3917,11 +3941,14 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
         keeps = (normal[:5] + ups[:5])[:5]
         dag_tags = _etf_tags([(k[1] or k[0] or "")[-6:] for k in keeps])
         n_dip = 0
-        for raw, code, nm, extra, lu, disp, src in keeps:
+        for raw, code, nm, extra, lu, disp, src, arm in keeps:
             snaps = _find_cache_snaps(cache, raw or code)
             # 备注：来源周期（超短已并入短线）+ 涨停提示，供盘后复盘核对。
             # 2026-11-04：抄底来源单独标注，避免与趋势选股混为一谈。
+            # 2026-11-30：中线四臂打标（A/B/C/D/E，多臂命中显示 "B,C,D"）。
             note = (_PERIOD_SRC.get(src) or disp) + ("·涨停不可追" if lu else "")
+            if arm:
+                note += "｜臂" + str(arm).replace(",", "+")
             if src == "抄底":
                 n_dip += 1
             mark = "🔒" if lu else ("🆕" if (raw and raw not in old_secids) else "·")
@@ -4635,7 +4662,8 @@ def run_once(dry=False, candidates_key=None, timed_push=False, use_ctx=True,
     # 仅在非 dry 的真实轮次执行；失败不阻塞推送。
     if not dry:
         try:
-            from core.algorithms import auto_trader as _AT
+            import importlib
+            _AT = importlib.import_module("core.algorithms.auto_trader")
             _AT.run(reselect=False, live=False, upload=True)
         except Exception as _e:  # noqa: BLE001
             print("[auto_trader] 跳过: %s" % str(_e)[:100])
@@ -6169,13 +6197,14 @@ def _do_round(slot, dry, use_ctx, log):
                       timed_push=not dry, use_ctx=use_ctx, pos_advice=True)
         log("[%s] 整轮完成 rc=%d（耗时 %.0fs）" % (
             datetime.datetime.now().strftime("%H:%M:%S"), rc, time.time() - t0))
+        # 2026-11-27：QMT 心跳 TTL 仅30s，必须每轮无条件刷新（即使选股轮异常），
+        # 否则 QMT passorder 全部 BLOCKED(>30s) 零买入。generate() 内部有去重无副作用。
+        try:
+            import _auto_orders as _AO
+            _AO.generate()
+        except Exception as _e:
+            log("[auto_orders] 跳过: %s" % str(_e)[:80])
         if rc == 0:
-            # 2026-11-26：选股推送完成后才生成模拟订单（用本轮最新候选，不读昨日）
-            try:
-                import _auto_orders as _AO
-                _AO.generate()
-            except Exception as _e:
-                log("[auto_orders] 跳过: %s" % str(_e)[:80])
             _mark_round_count(slot)
             _acc_round_picks(log)
         else:

@@ -81,7 +81,7 @@ def run():
                      'drawdown': round(dd,1), 'vol_ratio': round(vr,2),
                      'stabilize': bool(stabilize), 'chg5': round(chg5,2),
                      'chg20': round(chg20,2)})
-    rows.sort(key=lambda x: (-x['vol_ratio'] if False else x['drawdown']))  # 回撤深→浅
+    rows.sort(key=lambda x: x['drawdown'])  # 回撤深→浅
     doc = {'ts': __import__('time').time(), 'asof': ASOF, 'n': len(rows), 'rows': rows,
            'note': '7月低点→A反弹高点(>=15%)→回撤25~35%；vol_ratio<1为缩量回撤'}
     json.dump(doc, io.open(OUT,'w',encoding='utf-8'), ensure_ascii=False, indent=1)

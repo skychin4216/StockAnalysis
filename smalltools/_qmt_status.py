@@ -48,6 +48,153 @@ def _fmt_time(ts):
         return '-'
 
 
+def _norm_code(c):
+    """统一成 sh600905 / sz000001 形式（取价与去重用）。
+
+    兼容三种写法：`sh600905`（WBO 持仓导出）/ `600905.SH`（orders.json）/ `600905`。
+    """
+    s = str(c or '').strip().lower().replace(' ', '')
+    if not s:
+        return ''
+    if '.' in s:
+        a, b = s.split('.', 1)
+        if a.isdigit() and b in ('sh', 'sz', 'bj'):
+            return b + a
+        s = s.replace('.', '')
+    if len(s) == 8 and s[:6].isdigit() and s[6:] in ('sh', 'sz', 'bj'):
+        return s[6:] + s[:6]
+    if s.startswith(('sh', 'sz', 'bj')):
+        return s
+    if len(s) == 6 and s.isdigit():
+        return ('sh' if s[0] in '659' else 'bj' if s[0] == '8' else 'sz') + s
+    return s
+
+
+def positions_detail():
+    """持仓明细（2026-12-01 用户口径：QMT 持仓信息上 exe UI）。
+
+    合并两路：
+      · positions_export.json = QMT 真实账户（WBO._export_positions 每 60s 导出）
+      · sim_positions.json    = 模拟成交累计（deal_callback 写的持久台账）
+    真实账户优先，模拟只补它没有的票。现价走腾讯实时（rt_quote 一次批量），
+    取不到就用成本价（市值=成本，浮亏 0），绝不显示 0 元假装有价。
+    """
+    rows = {}
+    real = (_jload(os.path.join(BR, 'positions_export.json'), {}).get('positions') or [])
+    for p in real:
+        c = _norm_code(p.get('code'))
+        qty = int(p.get('qty') or 0)
+        if not c or qty <= 0:
+            continue
+        rows[c] = {'code': c, 'source': 'QMT账户', 'qty': qty,
+                   'can_use': int(p.get('can_use') if p.get('can_use') is not None else qty),
+                   'avg': float(p.get('avg') or 0)}
+    sim = (_jload(os.path.join(BR, 'sim_positions.json'), {}).get('positions') or {})
+    for c, h in (sim or {}).items():
+        cc = _norm_code(c)
+        qty = int((h or {}).get('qty') or 0)
+        if not cc or qty <= 0 or cc in rows:
+            continue
+        rows[cc] = {'code': cc, 'source': '模拟台账', 'qty': qty, 'can_use': qty,
+                    'avg': float((h or {}).get('cost') or 0)}
+
+    codes = list(rows)
+    q = {}
+    if codes:
+        try:
+            from _rt_quote import rt_quote
+            q = rt_quote(codes) or {}
+        except Exception:  # noqa: BLE001
+            q = {}
+    # 名称兜底：委托/成交里带的 name（避免只显示裸代码）
+    names = {}
+    for o in (_jload(os.path.join(BR, 'orders.json'), {}).get('orders') or []):
+        if o.get('name'):
+            names[_norm_code(o.get('qmt_code') or o.get('code'))] = o['name']
+    for f in (_jload(os.path.join(BR, 'fills.json'), {}).get('fills') or []):
+        if f.get('name'):
+            names[_norm_code(f.get('code'))] = f['name']
+
+    out = []
+    for c, r in rows.items():
+        d = q.get(c) or {}
+        px = float(d.get('price') or 0) or r['avg']
+        mv = r['qty'] * px
+        pnl = (px - r['avg']) * r['qty'] if r['avg'] else 0.0
+        out.append(dict(r, name=d.get('name') or names.get(c) or c,
+                        price=round(px, 3), mkt_val=round(mv, 2),
+                        pnl=round(pnl, 2),
+                        pnl_pct=round((px / r['avg'] - 1) * 100, 2) if r['avg'] else 0.0,
+                        chg_pct=float(d.get('chg_pct') or 0)))
+    out.sort(key=lambda x: -x['mkt_val'])
+    return out
+
+
+def orders_detail():
+    """委托明细（orders.json 全量，含 QMT 是否已消费）。"""
+    doc = _jload(os.path.join(BR, 'orders.json'), {})
+    meta = doc.get('meta') or {}
+    rows = []
+    for o in (doc.get('orders') or []):
+        qty = int(o.get('qty') or 0)
+        px = float(o.get('price') or 0)
+        rows.append({
+            'code': _norm_code(o.get('qmt_code') or o.get('code')),
+            'name': o.get('name') or '',
+            'side': '买入' if str(o.get('side') or 'buy').lower() == 'buy' else '卖出',
+            'price': px, 'qty': qty, 'amount': round(qty * px, 2),
+            'status': '已消费' if o.get('consumed') else '待执行',
+            'time': o.get('ts') or '', 'tag': o.get('tag') or '',
+            'reason': o.get('reason') or ''})
+    return {'updated': doc.get('updated') or '-', 'sim': bool(meta.get('sim')),
+            'live': bool(meta.get('live')), 'rows': rows}
+
+
+_FILL_STATUS_CN = {
+    'DEAL': '已成交',
+    'SENT': '已报（待成交）',
+    'BLOCKED': '已拦截',
+    'EXPIRED': '跨日过期',
+    'FAILED': '下单失败',
+    'ERROR': '异常',
+    'REJECTED': '被拒',
+    'WARN': '提示',
+    'CANCELLED': '已撤',
+    'CANCEL_FAILED': '撤单失败',
+}
+
+_FILL_REASON_CN = {
+    'BLOCKED': 'PC 未在 30s 内刷新授权心跳/令牌，QMT fail-closed，未下单',
+    'EXPIRED': '订单日期不是今天，QMT 判跨日过期，未执行',
+}
+
+
+def fills_detail(limit=200):
+    """成交/执行回执（fills.json）：DEAL 才是真成交，BLOCKED/EXPIRED 是没执行。
+
+    QMT 端 reason 是乱码（WBO.py 中文在导入时被破坏），这里按状态给可读中文说明，
+    让 exe UI 能直接回答「委托了为什么没成交」。
+    """
+    doc = _jload(os.path.join(BR, 'fills.json'), {})
+    fills = doc.get('fills') or []
+    counts = {}
+    for f in fills:
+        k = f.get('status') or '?'
+        counts[k] = counts.get(k, 0) + 1
+    rows = []
+    for f in fills[-limit:]:
+        k = f.get('status') or ''
+        rows.append({'time': f.get('ts') or '',
+                     'code': _norm_code(f.get('code') or f.get('id')),
+                     'status': k,
+                     'status_cn': _FILL_STATUS_CN.get(k, k or '?'),
+                     'side': f.get('side') or '',
+                     'price': float(f.get('price') or 0),
+                     'qty': int(f.get('qty') or 0),
+                     'reason': _FILL_REASON_CN.get(k) or (f.get('reason') or '')[:40]})
+    return {'rows': rows, 'counts': counts, 'n': len(fills)}
+
+
 def collect():
     out = {}
 
@@ -129,6 +276,21 @@ def collect():
     out['log'] = {'file': os.path.basename(logs[-1]) if logs else '-',
                   'last_mtime': _fmt_time(last_mtime), 'age_min': round((time.time()-last_mtime)/60, 1) if last_mtime else None,
                   'banner': banner, 'counts': counts, 'recent': recent[-12:]}
+
+    # 6. 持仓/委托/成交明细（2026-12-01 用户口径：QMT 持仓信息上 exe UI，不再靠命令行自查）
+    try:
+        out['positions'] = positions_detail()
+    except Exception as e:  # noqa: BLE001
+        out['positions'] = []
+        out['positions_error'] = str(e)
+    try:
+        out['orders'] = orders_detail()
+    except Exception as e:  # noqa: BLE001
+        out['orders'] = {'rows': [], 'error': str(e)}
+    try:
+        out['fills'] = fills_detail()
+    except Exception as e:  # noqa: BLE001
+        out['fills'] = {'rows': [], 'counts': {}, 'n': 0, 'error': str(e)}
     return out
 
 

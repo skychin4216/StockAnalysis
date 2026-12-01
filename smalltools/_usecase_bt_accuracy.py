@@ -30,6 +30,7 @@
     python smalltools/_usecase_bt_accuracy.py --reuse-partial  # 只重聚合已有明细
 """
 import argparse
+import bisect
 import datetime
 import glob
 import json
@@ -148,6 +149,51 @@ def dir_of(state):
     return "BEARISH" if state in ("CRASH", "CRSH", "BEARISH") else str(state)
 
 
+def dirty_dates(store, max_chg=0.21):
+    """标记「复权段拼接不连续」的脏 K 线日期：{code: [date, ...]}（已排序）。
+
+    2026-11-29：`sanitize_snaps` 只能把单根异常压回前一根收盘，遇到连续脏段
+    （中国神华 2018-06~07 真实股价 ~20 元、库里 4.19→1.62，途中 -25.7%/+34.1% 接连出现）
+    会"压平一根再接受新基准"，收益序列仍被带歪。这里只做**标记**，由调用方决定剔除。
+
+    脏点判据（三者满足之一）：close<=0 / OHLC 有非正数 / 相对上一个有效收盘 |涨跌|>21%；
+    命中后把**下一根**也标脏（压平后新基准会在下一根体现）。
+    """
+    bad = {}
+    for code, ent in (store or {}).items():
+        snaps = (ent or {}).get("snaps") or []
+        prev, flag = None, []
+        for i, s in enumerate(snaps):
+            try:
+                c = float(s.get("close") or 0)
+            except (TypeError, ValueError):
+                c = 0.0
+            o = float(s.get("open") or 0)
+            h = float(s.get("high") or 0)
+            l = float(s.get("low") or 0)
+            hit = (c <= 0 or o <= 0 or h <= 0 or l <= 0
+                   or (prev is not None and prev > 0 and abs(c / prev - 1) > max_chg))
+            if hit:
+                flag.append(i)
+                if i + 1 < len(snaps):
+                    flag.append(i + 1)
+            if c > 0:
+                prev = c
+        if flag:
+            bad[code] = sorted({snaps[i]["date"] for i in flag})
+    return bad
+
+
+def window_has_bad(bad_list, d0, d1):
+    """[d0, d1] 内是否含脏 K 线（bad_list 为已排序日期串）。"""
+    if not bad_list:
+        return None
+    i = bisect.bisect_left(bad_list, d0)
+    if i < len(bad_list) and bad_list[i] <= d1:
+        return bad_list[i]
+    return None
+
+
 # ────────────────────────────── 单锚点回测 ──────────────────────────────
 def fund_picks(stages, signal="base"):
     """基金/ETF 五条件 usecase **没有 generate_orders 节点**（etf_pure_screen_pipeline 只出信号），
@@ -168,7 +214,8 @@ def fund_picks(stages, signal="base"):
 
 
 def run_anchor(up, cache, all_dates, date_to_idx, asof, types, with_common=False,
-               fund_rule="中线", sell_rule_for=None, market_state=None, fund_signal="base"):
+               fund_rule="中线", sell_rule_for=None, market_state=None, fund_signal="base",
+               bad_dates=None):
     """跑一个锚点：三周期 + 基金，返回 {type: [{code,name,ret,reason}]}。"""
     from usecase_pipeline import UseCaseRunner
     from _full_cycle_backtest import simulate_trade
@@ -224,6 +271,19 @@ def run_anchor(up, cache, all_dates, date_to_idx, asof, types, with_common=False
             except Exception:  # noqa: BLE001
                 tr = None
             if not tr:
+                continue
+            # 2026-11-29 数据卫生：持仓窗口内出现复权坏点 → 整笔剔除（收益无法信）。
+            _bad = window_has_bad((bad_dates or {}).get(code), str(tr.get("buy") or asof),
+                                  str(tr.get("sell") or asof))
+            if _bad:
+                notes.append("%s %s 持仓期含复权坏点(%s) 已剔除" % (asof, code, _bad))
+                continue
+            # 兜底：成交价本身就不合理（主消毒在 main() 的 load_store_sanitized()）
+            _entry = float(tr.get("entry") or 0)
+            _exit = float(tr.get("exit") or 0)
+            if _entry < 1.0 or _exit < 1.0:
+                notes.append("%s %s 成交价异常 entry=%.3f exit=%.3f 已剔除"
+                             % (asof, code, _entry, _exit))
                 continue
             rows.append(dict(code=code, name=nm, ret=round(tr["ret"], 2),
                              reason=tr.get("reason", "")))
@@ -369,14 +429,19 @@ def main():
                       "上次(%s)" % (hist[-2]["ts"][:16] if len(hist) > 1 else ""))
         return
 
-    from _kline_store import load_store
+    from _kline_store import load_store_sanitized, load_store
     from _full_cycle_backtest import market_state, sell_rule_for
     import usecase_pipeline as up
 
     types = [t for t in (args.types.split(",") if args.types else []) if t in TYPE_ORDER]
 
     t_all = time.time()
-    cache = load_store()
+    # 2026-11-29 数据卫生：必须走消毒入口。`load_store()` 原样返回，
+    # kline_store 里 125 只票的复权段拼接不连续（招行 2015-03-18~20 三根 0.1~0.4 元、
+    # 兖矿 2021-07 连续 +41%/+49%）会做出 +107% 这类假收益，且坏点常在**持仓期中间**，
+    # 只在成交价上过滤 entry<1 抓不到（招行入场价 14.4 完全正常）。
+    cache, dirty = load_store_sanitized()
+    bad_dates = dirty_dates(load_store(), 0.21)
     all_dates = sorted({s["date"] for e in cache.values() for s in e.get("snaps", [])})
     date_to_idx = {d: i for i, d in enumerate(all_dates)}
     end = args.end or all_dates[-1]
@@ -384,8 +449,9 @@ def main():
     fp = up.engine_fingerprint()
     tag = args.partial or os.path.join(
         OUT_DIR, "_partial_%s.jsonl" % datetime.date.today().isoformat())
-    print("池 %d 只 | 交易日 %s~%s | 锚点 %d 个 | step=%d | 引擎 %s"
-          % (len(cache), all_dates[0], all_dates[-1], len(anchors), args.step, fp))
+    print("池 %d 只（消毒 %d 只，脏日期 %d 只）| 交易日 %s~%s | 锚点 %d 个 | step=%d | 引擎 %s"
+          % (len(cache), dirty, len(bad_dates), all_dates[0], all_dates[-1],
+             len(anchors), args.step, fp))
     print("明细：%s" % tag)
 
     partial_rows = []
@@ -406,7 +472,7 @@ def main():
                 up, cache, all_dates, date_to_idx, asof, types,
                 with_common=args.with_common, fund_rule=args.fund_rule,
                 sell_rule_for=sell_rule_for, market_state=market_state,
-                fund_signal=args.fund_signal)
+                fund_signal=args.fund_signal, bad_dates=bad_dates)
             row = {"anchor": asof, "state": state, "types": rows, "notes": notes}
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
             fh.flush()

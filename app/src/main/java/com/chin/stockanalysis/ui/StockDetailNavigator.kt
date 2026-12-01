@@ -47,7 +47,8 @@ object StockDetailNavigator {
         holdCost: Double = 0.0,
         holdParam: String? = null
     ) {
-        val detail = StockDetailFragment.newInstance(
+        val intent = StockDetailFragment.buildIntent(
+            fragment.requireContext(),
             stockCode = resolveAndNormalize(stockCode),
             stockName = stockName,
             price = price,
@@ -65,11 +66,7 @@ object StockDetailNavigator {
             holdCost = holdCost,
             holdParam = holdParam
         )
-        fragment.activity?.supportFragmentManager
-            ?.beginTransaction()
-            ?.replace(android.R.id.content, detail)
-            ?.addToBackStack(null)
-            ?.commit()
+        fragment.startActivity(intent)
     }
 
     /**
@@ -84,7 +81,8 @@ object StockDetailNavigator {
         sectorName: String = "",
         autoExpandAi: Boolean = true
     ) {
-        val detail = StockDetailFragment.newInstance(
+        val intent = StockDetailFragment.buildIntent(
+            activity,
             stockCode = resolveAndNormalize(stockCode),
             stockName = stockName,
             price = price,
@@ -92,10 +90,6 @@ object StockDetailNavigator {
             sectorName = sectorName,
             autoExpandAi = autoExpandAi
         )
-        activity.supportFragmentManager
-            .beginTransaction()
-            .replace(android.R.id.content, detail)
-            .addToBackStack(null)
-            .commit()
+        activity.startActivity(intent)
     }
 }

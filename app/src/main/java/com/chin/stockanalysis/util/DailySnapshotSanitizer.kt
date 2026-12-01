@@ -19,6 +19,38 @@ import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
 object DailySnapshotSanitizer {
     private const val MAX_CHG = 0.21   // 与 PC MAX_DAY_CHG 一致
 
+    /**
+     * 成交量单位消毒（2026-11-27）：volume 与前20根中位量偏离>20倍 → 按 100 倍缩放归一化。
+     * 根因：好当家 sh600467 11-25 起 volume 从 4,197,980 突变为 441,798,000（×100，港股/新浪源切换），
+     * OBV 累加后数值放大百倍。价格消毒不动 volume，故此层单独处理。
+     */
+    private fun sanitizeVolume(snaps: List<DailySnapshotEntity>): List<DailySnapshotEntity> {
+        if (snaps.size < 21) return snaps
+        var out: MutableList<DailySnapshotEntity>? = null
+        for (i in snaps.indices) {
+            val s = snaps[i]
+            val v = s.volume.toDouble()
+            if (v <= 0) { out?.add(s); continue }
+            val from = maxOf(0, i - 20)
+            val prevVols = snaps.subList(from, i).map { it.volume.toDouble() }.filter { it > 0 }.sorted()
+            val ref = prevVols.getOrNull(prevVols.size / 2) ?: 0.0
+            if (ref <= 0) { out?.add(s); continue }
+            val ratio = v / ref
+            val fixed = when {
+                ratio > 20 && ratio <= 2000 -> s.copy(volume = (v / 100).toLong())
+                ratio < 0.05 && ratio >= 0.0005 -> s.copy(volume = (v * 100).toLong())
+                else -> s
+            }
+            if (fixed !== s) {
+                if (out == null) out = snaps.subList(0, i).toMutableList()
+                out!!.add(fixed)
+            } else {
+                out?.add(s)
+            }
+        }
+        return out ?: snaps
+    }
+
     /** 消毒一份快照列表（升序），返回新列表或原对象（无需修正时）。纯内存，不写库。 */
     fun sanitize(snaps: List<DailySnapshotEntity>): List<DailySnapshotEntity> {
         if (snaps.size < 3) return snaps
@@ -57,7 +89,8 @@ object DailySnapshotSanitizer {
             // 温和跳变接受新台阶（复权切换）；极端时 prev 已在 extreme 分支保持
             if (c > 0) prev = c
         }
-        return out ?: snaps
+        val priceClean = out ?: snaps
+        return sanitizeVolume(priceClean)
     }
 
     /** 从 DAO 读取并消毒（IO 线程调用）。 */

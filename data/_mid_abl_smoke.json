@@ -1,0 +1,811 @@
+{
+ "period": "mid",
+ "board": "main",
+ "anchors": [
+  "2026-05-15",
+  "2026-06-12",
+  "2026-07-10",
+  "2026-08-07",
+  "2026-09-04",
+  "2026-09-30",
+  "2026-10-30",
+  "2026-11-27"
+ ],
+ "summary": {
+  "mid_k1_fwd10": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "state3_mean": null,
+   "state3_win": null,
+   "state3_n": 0,
+   "diff": null
+  },
+  "mid_k1_fwd20": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "state3_mean": null,
+   "state3_win": null,
+   "state3_n": 0,
+   "diff": null
+  },
+  "mid_k3_fwd10": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "state3_mean": null,
+   "state3_win": null,
+   "state3_n": 0,
+   "diff": null
+  },
+  "mid_k3_fwd20": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "state3_mean": null,
+   "state3_win": null,
+   "state3_n": 0,
+   "diff": null
+  },
+  "mid_k5_fwd10": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "state3_mean": null,
+   "state3_win": null,
+   "state3_n": 0,
+   "diff": null
+  },
+  "mid_k5_fwd20": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "state3_mean": null,
+   "state3_win": null,
+   "state3_n": 0,
+   "diff": null
+  }
+ },
+ "by_state": {},
+ "rows": [
+  {
+   "asof": "2026-05-15",
+   "state": "BULLISH",
+   "stake": "bullish",
+   "phase_n": 0,
+   "state3_n": 0,
+   "phase": {
+    "1": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "state3": {
+    "1": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "overlap": {
+    "1": null,
+    "3": null,
+    "5": null
+   },
+   "phase_ms": 0,
+   "state3_ms": 24489,
+   "phase_codes": [],
+   "state3_codes": []
+  },
+  {
+   "asof": "2026-06-12",
+   "state": "BEARISH",
+   "stake": "bearish",
+   "phase_n": 0,
+   "state3_n": 0,
+   "phase": {
+    "1": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "state3": {
+    "1": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "overlap": {
+    "1": null,
+    "3": null,
+    "5": null
+   },
+   "phase_ms": 0,
+   "state3_ms": 7445,
+   "phase_codes": [],
+   "state3_codes": []
+  },
+  {
+   "asof": "2026-07-10",
+   "state": "BEARISH",
+   "stake": "bearish",
+   "phase_n": 0,
+   "state3_n": 0,
+   "phase": {
+    "1": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "state3": {
+    "1": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "overlap": {
+    "1": null,
+    "3": null,
+    "5": null
+   },
+   "phase_ms": 0,
+   "state3_ms": 10524,
+   "phase_codes": [],
+   "state3_codes": []
+  },
+  {
+   "asof": "2026-08-07",
+   "state": "OSCILLATION",
+   "stake": "oscillation",
+   "phase_n": 0,
+   "state3_n": 0,
+   "phase": {
+    "1": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "state3": {
+    "1": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "overlap": {
+    "1": null,
+    "3": null,
+    "5": null
+   },
+   "phase_ms": 0,
+   "state3_ms": 12913,
+   "phase_codes": [],
+   "state3_codes": []
+  },
+  {
+   "asof": "2026-09-04",
+   "state": "BEARISH",
+   "stake": "bearish",
+   "phase_n": 0,
+   "state3_n": 0,
+   "phase": {
+    "1": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "state3": {
+    "1": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "overlap": {
+    "1": null,
+    "3": null,
+    "5": null
+   },
+   "phase_ms": 0,
+   "state3_ms": 10937,
+   "phase_codes": [],
+   "state3_codes": []
+  },
+  {
+   "asof": "2026-09-30",
+   "state": "CRASH",
+   "stake": "bearish",
+   "phase_n": 0,
+   "state3_n": 0,
+   "phase": {
+    "1": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "state3": {
+    "1": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "overlap": {
+    "1": null,
+    "3": null,
+    "5": null
+   },
+   "phase_ms": 0,
+   "state3_ms": 10305,
+   "phase_codes": [],
+   "state3_codes": []
+  },
+  {
+   "asof": "2026-10-30",
+   "state": "CRASH",
+   "stake": "bearish",
+   "phase_n": 0,
+   "state3_n": 0,
+   "phase": {
+    "1": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "state3": {
+    "1": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "overlap": {
+    "1": null,
+    "3": null,
+    "5": null
+   },
+   "phase_ms": 0,
+   "state3_ms": 4992,
+   "phase_codes": [],
+   "state3_codes": []
+  },
+  {
+   "asof": "2026-11-27",
+   "state": "BEARISH",
+   "stake": "bearish",
+   "phase_n": 0,
+   "state3_n": 1,
+   "phase": {
+    "1": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "state3": {
+    "1": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "overlap": {
+    "1": 0.0,
+    "3": 0.0,
+    "5": 0.0
+   },
+   "phase_ms": 0,
+   "state3_ms": 11851,
+   "phase_codes": [],
+   "state3_codes": [
+    "sh601139"
+   ]
+  }
+ ]
+}

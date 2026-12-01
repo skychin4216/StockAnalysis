@@ -686,14 +686,14 @@ object AppBackgroundRunner {
 
             // 1. strategy_trade_orders
             val ordersMissing = db.strategyTradeOrderDao().getRecent(200)
-                .filter { it.stockName.isBlank() }
+                .filter { StockNameResolver.looksLikeCodeName(it.stockName, it.stockCode) }
                 .map { it.id to it.stockCode }
             allMissingCodes += ordersMissing.map { it.second }
 
             // 2. user_watchlist
             val watchlistMissing = try {
                 db.userWatchlistDao().getAll()
-                    .filter { it.stockName.isBlank() }
+                    .filter { StockNameResolver.looksLikeCodeName(it.stockName, it.stockCode) }
                     .map { it.stockCode to it.stockCode }
             } catch (_: Exception) { emptyList() }
             allMissingCodes += watchlistMissing.map { it.first }
@@ -701,7 +701,7 @@ object AppBackgroundRunner {
             // 3. ai_selected_stock
             val aiMissing = try {
                 db.aiSelectedStockDao().getAll()
-                    .filter { it.stockName.isBlank() }
+                    .filter { StockNameResolver.looksLikeCodeName(it.stockName, it.stockCode) }
                     .map { it.id to it.stockCode }
             } catch (_: Exception) { emptyList() }
             allMissingCodes += aiMissing.map { it.second }
@@ -710,7 +710,7 @@ object AppBackgroundRunner {
             val today = LocalDate.now().format(DATE_FMT)
             val tipsMissing = try {
                 db.institutionalTipDao().getActiveTips(today)
-                    .filter { it.stockName.isBlank() }
+                    .filter { StockNameResolver.looksLikeCodeName(it.stockName, it.stockCode) }
                     .map { it.id to it.stockCode }
             } catch (_: Exception) { emptyList() }
             allMissingCodes += tipsMissing.map { it.second }
@@ -723,19 +723,26 @@ object AppBackgroundRunner {
             val nameMap = StockNameResolver.resolveBatch(context, allMissingCodes.toList())
             Log.i(TAG, "  StockNameResolver 解析命中: ${nameMap.size}/${allMissingCodes.size}")
 
+            // 兼容带前缀 / 裸码两种 key；解析结果仍是代码样式则视为未命中
+            fun lookupName(code: String): String? {
+                val bare = code.removePrefix("sh").removePrefix("sz").removePrefix("bj")
+                val name = nameMap[code] ?: nameMap[bare]
+                return name?.takeIf { !StockNameResolver.looksLikeCodeName(it, code) }
+            }
+
             // 回写各表
             var fixed = 0
 
             // strategy_trade_orders
             for ((id, code) in ordersMissing) {
-                val name = nameMap[code] ?: continue
+                val name = lookupName(code) ?: continue
                 db.strategyTradeOrderDao().updateStockName(id, name)
                 fixed++
             }
 
             // user_watchlist（用 insert REPLACE 覆盖）
             for ((code, _) in watchlistMissing) {
-                val name = nameMap[code] ?: continue
+                val name = lookupName(code) ?: continue
                 try {
                     val existing = db.userWatchlistDao().getByCode(code)
                     if (existing != null) {
@@ -747,7 +754,7 @@ object AppBackgroundRunner {
 
             // ai_selected_stock
             for ((id, code) in aiMissing) {
-                val name = nameMap[code] ?: continue
+                val name = lookupName(code) ?: continue
                 try {
                     val entity = db.aiSelectedStockDao().getAll().find { it.id == id } ?: continue
                     db.aiSelectedStockDao().insert(entity.copy(stockName = name))
@@ -757,7 +764,7 @@ object AppBackgroundRunner {
 
             // institutional_tips
             for ((id, code) in tipsMissing) {
-                val name = nameMap[code] ?: continue
+                val name = lookupName(code) ?: continue
                 try {
                     val tip = db.institutionalTipDao().getActiveTips(today).find { it.id == id } ?: continue
                     db.institutionalTipDao().insert(tip.copy(stockName = name))

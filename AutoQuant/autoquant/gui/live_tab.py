@@ -64,7 +64,7 @@ class LiveTab(QWidget):
         root.setSpacing(8)
 
         head = QHBoxLayout()
-        title = QLabel("实盘监控（vnpy MainEngine · 持仓/委托/成交）")
+        title = QLabel("实盘监控（期货 CTP 柜台 · vnpy MainEngine）")
         title.setStyleSheet("font-size:15px;font-weight:bold;")
         head.addWidget(title)
         head.addStretch()
@@ -97,6 +97,12 @@ class LiveTab(QWidget):
         self.status.setStyleSheet(
             "background:#1e2530;color:#d7dee8;border-radius:6px;padding:8px;")
         root.addWidget(self.status)
+
+        hint = QLabel("用途：**期货实盘监控**（后续实盘走这条 CTP 通道，不经过 vnpy 的图形终端，"
+                      "只借它的 MainEngine + CtpGateway）。A 股实盘在 自动交易 → QMT 持仓/委托/成交。")
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color:#888;")
+        root.addWidget(hint)
 
         self.tabs = QTabWidget()
         self.pos_table = self._make_table(

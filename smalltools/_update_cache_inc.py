@@ -185,6 +185,39 @@ def _stale_codes(cache, end_iso):
     return out
 
 
+def _merge_check(old_snaps, new_snaps):
+    """合并前**口径一致性校验**（2026-11-30 防脏数据复发）。
+
+    背景：`data/kline_store.json` 的历史脏段来自「两套复权口径交错」——
+    腾讯/东财 **qfq** 序列本身带 ±20%~80% 的假跳变，且历史上是**分段拼接**的
+    （600188 有 7 段），拼接点即假跳变来源。2026-11-30 已用
+    `_kline_rebuild.py`（腾讯**不复权 raw** + 东财送转记录）重建全池 834 只，
+    得到全程连续的前复权序列（src=tencent_raw_qcf）。
+
+    ⚠ 若增量更新继续把 **qfq** 数据直接 append 到这条 raw 重建序列尾部，
+    两种口径会在拼接点**再次错位** → 脏数据复发（这就是"怎么总是有脏数据"的原因）。
+
+    本函数在**写入前**检查拼接点：把 new 的第一根与 old 的最后一根比，
+    若出现极端倍数跳变（>5 倍或 <0.2 倍）→ 判定口径错位 → **拒绝合并**。
+
+    返回 (ok: bool, reason: str)
+    """
+    if not old_snaps or not new_snaps:
+        return True, ""
+    try:
+        prev = float(old_snaps[-1].get("close") or 0)
+        first = float(new_snaps[0].get("close") or 0)
+    except (TypeError, ValueError):
+        return True, ""
+    if prev <= 0 or first <= 0:
+        return True, ""
+    r = first / prev
+    if r > 5.0 or r < 0.2:
+        return False, ("口径错位：拼接点 %.3f → %.3f（%.2f 倍）"
+                       % (prev, first, r))
+    return True, ""
+
+
 def _backfill_stale(cache, stale_codes, end_ymd, workers, conn):
     """落后个股补拉（2026-11-27 用户定稿「only QMT」）：
       DATA_SOURCE=QMT → 只读 QMT kline_export.json bars，缺失就报告「源无数据」，绝不走网络 fallback。
@@ -215,6 +248,7 @@ def _backfill_stale(cache, stale_codes, end_ymd, workers, conn):
     # 以下为 OFFLINE/AUTO 的原有网络补拉（本地回测例外）
     BEG = _beg_for(end_ymd)
     fixed = []
+    rejected = []
     with ThreadPoolExecutor(max_workers=max(1, min(workers, len(stale_codes)))) as pool:
         futs = {pool.submit(_fetch_one, c, BEG, end_ymd): c for c in stale_codes}
         for fut in as_completed(futs):
@@ -225,7 +259,13 @@ def _backfill_stale(cache, stale_codes, end_ymd, workers, conn):
                 secid, name, snaps, src = secid, None, [], "err"
             if not snaps:
                 continue
-            old = {s["date"]: s for s in (cache[secid].get("snaps") or [])}
+            # 2026-11-30：写盘前口径校验，拒绝把错位数据合进 raw 重建序列
+            old_snaps = cache[secid].get("snaps") or []
+            ok, reason = _merge_check(old_snaps, snaps)
+            if not ok:
+                rejected.append((secid, reason))
+                continue
+            old = {s["date"]: s for s in old_snaps}
             old.update({s["date"]: s for s in snaps})
             cache[secid]["snaps"] = sorted(old.values(), key=lambda x: x["date"])
             if name:
@@ -236,6 +276,9 @@ def _backfill_stale(cache, stale_codes, end_ymd, workers, conn):
                     _market_db.upsert_kline(conn, secid, snaps, src=src,
                                             name=name or cache[secid].get("name"))
             fixed.append(secid)
+    if rejected:
+        print("  [口径守卫] 拒绝 %d 只（拼接点口径错位，未写入）: %s"
+              % (len(rejected), rejected[:5]))
     return fixed, time.time() - t0
 
 

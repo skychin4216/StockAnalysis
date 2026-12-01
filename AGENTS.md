@@ -28,6 +28,30 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 
 对**已读取过的文件**（见 §4），用记忆中已有的摘要复用，不要重复 read_file。
 
+**exe 打包（2026-12-01 踩坑）**：`AutoQuant/build_exe.bat` **不要在 Git Bash 里用管道或重定向执行**
+（会把长命令行拆成多段，报一堆 `'xx' is not recognized`，且静默不产出），也不要用 shell 包装器去调它。
+正确做法：按 bat 里那行 `python -m PyInstaller ...` 的参数列表直接 `subprocess.run(args, cwd=AutoQuant)`
+（用 `re.findall(r'"([^"]*)"|(\S+)', line)` 拆 token），跳过末尾 `pause`。
+实测 onedir 打包 563s，产物 `AutoQuant/dist/AutoQuant-GUI/AutoQuant-GUI.exe`（43MB；
+整目录 1.2GB，含 kline_store.json 395MB + pklcache 250MB）。
+**打包后要同步数据资产**：exe 内有一份 `_internal/app/src/main/assets/usecases/*.xml`，
+改过 usecase XML 后必须 `cp app/src/main/assets/usecases/*.xml AutoQuant/dist/AutoQuant-GUI/_internal/app/src/main/assets/usecases/`
+（否则 exe 内策略页/执行用的是旧 XML）。
+
+**守护子进程 `exit=5`（2026-12-01 踩坑）**：从 IDE 会话里 `_daemon_ctl.py restart all` 拉起的守护，
+自身心跳正常，但它派生的子进程（`_update_cache_inc.py` / `usecase_screen.py` / `cloud_download.py`）
+会**秒退 exit=5 且没有任何输出** → 盘段首刷永远「下载K线缓存 失败」、当天不出票。
+根因是宿主沙箱对「后台进程再派生进程」的限制（宿主会注入 `PYTHONPATH=...sandbox-center-runtime-kit\shim`；
+`_daemon_ctl` 已剥离该目录，但实测剥离不足以恢复）。**处理**：在系统终端（非 IDE 沙箱）执行
+`python smalltools/_daemon_ctl.py restart all`；应急可手动 `python smalltools/_update_cache_inc.py` 刷 K 线。
+
+**Gradle `AAPT2 ... Daemon startup failed`（2026-12-01 同一类踩坑）**：`:app:processDebugResources`
+报 `AAPT2 aapt2-8.13.2-…-windows Daemon #0: Daemon startup failed`，但源码/资源没问题。
+根因同上——**当前那个 Gradle 守护进程也是在受限会话里起的**，它派生不出 aapt2 子进程。
+处理：`.\gradlew.bat --stop`（杀掉被污染的守护）再重建即可；实测 `--stop` 后
+`:app:processDebugResources --rerun-tasks` 与 `:app:assembleDebug` 均 BUILD SUCCESSFUL（1m36s）。
+仍失败时加 `--no-daemon`（已验证可绕开，此时 AAPT2 由构建客户端进程拉起）。
+
 ## 3. 已确认的设计口径（不要质疑，直接遵守）
 
 - **选股主链**：XML DAG = 单一事实源；Kotlin/PC 双端读同一份 XML。
@@ -68,6 +92,58 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   → 不要再声称"pipeline 被灌进 system prompt"，那是错的。要省积分 = 降低喂给 Agent 的文本量
   （少读大文件、收敛新闻源、降推送频率、复用摘要）。
 - **K 线数据**：唯一数据源 = `data/kline_store.json`（688 只全历史 2008 起），不再使用 smalltools/_kline_cache.json 等其他缓存。
+- **回测取数必须走消毒 + 脏窗口剔除**（2026-11-29 定规）：`_usecase_bt_accuracy.py` 已改
+  `load_store_sanitized()`，并用 `dirty_dates()` 标记脏 K 线（close≤0 / OHLC 非正 / 相对上一有效收盘 |涨跌|>21%），
+  **持仓窗口内含脏点的交易整笔剔除**。理由：坏点常在持仓期中间（招行 2015-03-18~20 三根 0.1~0.4 元，
+  做T模型滚出 +107% 假收益），只过滤 `entry<1` 抓不到。中线 2008-2026 正式基线（2026-11-30 修看涨链后）
+  = **n45 / 68.9% / +3.89% / PF2.99 / cum+175.13% / mdd−23.41%**（engine_fp 7c7e8875），
+  见 `docs/量化统计与算法手册.md` §140.12 与 `data/_stats/mid_fix_ai_fallback_20261130.json`；
+  §140.9 的 n25/60.0%/+2.47% 是修前基线，旧 n26/61.5%/+6.52% 含假收益已作废。
+  **看涨链 0 成交已修**：`_ai_predict` 兜底补 `n_finance/n_pe_peer/n_merge/n_base_guard`（防御池排在 `n_merge` 前）
+  + 牛市链 `maxPos60` −8→0；D 臂相对旧基线是**纯增量**（25 笔原样保留 + 20 笔牛市），双端已同步、Kotlin 编译通过。
+- **中线五种思路 A/B/C/D/E 全部保留 + 出票打标（2026-11-30）**：各思路只差两个标量
+  （`n_ai` 兜底顺序 + 牛市链 `maxPos60`），上游共用 → **不跑 4 遍 DAG**，用
+  `usecase_pipeline.eval_mid_arms(ctx)` 在同一 stage 输出上重算末两节点（毫秒级），
+  `merge_arm_orders()` 合并打标（D 思路整臂保留、余额用其它思路补、单轮仍 5 只），
+  每票带 `arm`（"B,C,D"）/`arm_agree`，推送备注写 `｜臂X`。臂定义单一事实源
+  `usecase_pipeline.MID_ARMS`（PC/APK 同表）。开关 `MID_ARM_TAG=union|tag|off`。
+  详见手册 §140.13；回测（2026-12-01 改名「中线选股回测」）`smalltools/_mid_select_bt.py`，
+  exe 入口 = 统计与信号 → 中线选股回测。
+- **中线按行情状态选臂（2026-12-01，用户口径「牛市/震荡/熊市各选哪个」）**：单一事实源
+  `usecase_pipeline.MID_STATE_ARMS` = `BULLISH→B / OSCILLATION→C / BEARISH→D / CRASH→D / 未知→D`。
+  开关 `MID_ARM_MODE=state`（默认，主臂整臂保留 + 余额补）| `single`（回落固定 D）。
+  依据：牛市 B 候选级 f20 80.0%/+7.34%（高位闸有效）；震荡 B≡C（高位闸只在牛市链切），C 覆盖最多；
+  熊市**两口径相反**（候选级 merge 先亏少，逐笔靠防御池 +19.40% 且更适合做T）→ 取 D；CRASH D 唯一正。
+  ⚠ 分状态每格仅 3~26 笔，属方向性结论，后续用推送 `｜臂X` 的真实前向收益替换。见手册 §140.13.2。
+  APK `PipelineNodes.kt` 已镜像 `MID_STATE_ARMS/MID_ARM_PARAMS` + `armForState/fallbackForState/maxPos60ForState`。
+- **长线分状态持仓数（2026-12-01）**：`phase_long_{bullish,oscillation,bearish}_usecase.xml` 的
+  `maxHoldings` 由统一 1 改为 **牛市 3 / 震荡 1 / 熊市 5**（`positionCap` 未动）。
+  依据 `smalltools/_long_cycle_pos_bt.py`（114 隔月锚点 2008-01~2026-11，候选级 fwd60 逐锚点前 k 均值）：
+  牛市 k3/k5 +8.39% vs k1 +6.82%；震荡 k1 +6.63% 最优、k5 +3.09% 且 f20 转负；熊市 k1 −0.28%、k5 +1.51%/胜率57.7%。
+  ⚠ **「周期位置闸（只买三年区间低位）」已证伪**：牛市 pos750≤0.3 有效（+12.26%/72.7%），
+  但震荡(≤0.5 胜率 30.5% vs 基线 45.1%)与熊市(≤0.3 −0.70%)都更差，`pos750>0.5` 反而更好 → 不加硬闸。
+  净值口径 top3/f60 逐轮不重叠 = 2.241 vs 上证 3.939（18 年跑输，不含分红，勿当终论）。
+  见手册 §148；产物 `data/_stats/long_cycle_pos_bt.json`。
+  ⚠ 上述 3/1/5 是**旧口径（只买周期行业）**下得出的；2026-12-01 晚已放开行业限定（见下条），
+  新宇宙下 per-trade 均值 k1 最优，但因 `positionCap` 15/10/5% 会让资金闲置，**暂不改 3/1/5**，
+  要动必须先做仓位-回撤联合 A/B。
+- **长线价值闸不再限定「只买周期行业」（2026-12-01 晚，手册 §148.9）**：
+  `phase_c_score_long_pipeline.xml` 的 `cyclicalOnly` 由 true 改 **false**，
+  股息 4.0% / 分红融资比 1.0 / 建材黑名单**全未动**（用户两条硬约束不变）。
+  根因：4% 股息 + 分红融资比>1 全市场仅 26 只、周期行业仅 5 只（过黑名单 4 只）→ 长线一直只押
+  钢铁/化工/油气四个名字。放开后静态宇宙 4→24 只，114 隔月锚点 A/B：
+  **净值 top3/f60 2.241→8.467**（上证 3.939）、全部 k1 f60 49.1%/+3.47%→67.0%/+8.13%、
+  k1 f120 +8.61%→+15.39%、熊市 k1 −0.28%→+3.13%，**三状态 × f60/f120 × k1/k3/k5 无一变差**。
+  且放开后 3.5% 仍更差（净值 3.324）→ 股息门槛维持 4.0%。
+  APK 无需改码：`LongValueGateNode.kt`/`NodeRegistry.kt` 本来按 XML `cyclicalOnly` 读
+  （2026-12-01 已把两处**默认值**由 true 改 false，避免 XML 缺参时回落旧行为）。
+  单锚点 2026-11-30 候选 2→13 只；回退=改回 true。
+  **全量 227 锚点改后实测（手册 §148.10）**：候选中位 4→7 只、k3 f120 +9.97%/55.6%/PF2.79/净值 5.552
+  → **+11.69%/62.3%/PF3.63/净值 11.144**（上证 2.191），k1 f120 +14.92%/66.1%；
+  2015 年 −12.88%→+0.25%、2024 年 −7.98%→−2.00%。`maxHoldings` 仍 3/1/5（per-trade 均值 k1 最优、
+  但复利净值 k3 最优 + 回撤更小，改它需仓位-回撤联合 A/B）。
+  产物 `data/_stats/long_cycle_pos_bt_allind.json` / `..._allind_dy35.json`、
+  `data/_long_full_bt_20261201_allind.json|.md`。
 - **推送统一表**：`_TABLE_HEAD` 29 列主力成本后 PE静/PB/营收%/净利%/ROE%/PEG 成组；`_annotate_fundamentals` 导出前回填。
 - **买入上限**：单轮 5 只（2026-09-17 调 3→5）。
 - **机构保送**：东财十大流通股东披露≤35天 + 增持 + 机构身份（国家队 95/社保 90/大基金 88/公募 78/险资 76/QFII 74/北向 72）；机构最新披露 CHANGE≤0 不保送；最新报告期<票级最新报告期 = 已退出（旧增持作废仅曾增持过才提示）。
@@ -90,6 +166,23 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   工具 `smalltools/_stock_fundflow.py`（评分 + 缓存 data/_stock_fflow_YYYYMMDD.json）。
 - **埋伏板块**（2026-09-18 用户需求）：sector_ambush `topSectors=10`（动量榜）+ `inflowSectors=10`
   （东财板块主力净流入>0 降序）并集去重；etf 版 topSectors 5→10。
+- **做T低吸位置拐点闸**（2026-12-01）：`smalltools/_t_position_gate.py`（PC 单一事实源）↔ APK
+  `strategy/trade/PositionGate.kt` 同式镜像；读数 BB%b/OBV5/SKDJ-J/RSI6/WR10，超买否决
+  `%b>0.85 或 J>100 或 RSI6>80`，波谷确认 `%b≤0.30 且 J<20 且 RSI6<35 且 WR10>70`。
+  开关 `POSITION_GATE=report(默认,只记读数)\|on(超买 T_BUY→HOLD,置信×0.5)\|off`。
+  全量 A/B（603 笔）：超买组 fwd10 −2.38%/胜37% vs 放行 −0.73%/胜44%，方向支持减亏但幅度小，
+  **保留 report 不切 on**，待真实推送前向收益复核。回测 `_t_position_gate_bt.py`，复盘文档
+  `docs/选股思路/03_技术形态与量价/低吸拐点闸_复盘与扳机清单.md`。
+  **⚠ 订单层（建仓 `generate_orders`）超买否决已证伪，不要再接**：`_order_pos_gate_bt.py` 全量
+  126453 候选，超买组 fwd5 +0.52% 反而高于放行 +0.38%，剔超买整体 fwd5 0.42%→0.38%（负增量）。
+  位置拐点闸只用于做T低吸腿；建仓择时仍由大盘闸/pos60/趋势/形态/口诀把关，APK `GenerateOrdersNode`
+  不镜像此闸。汇总 `smalltools/_records/order_pos_gate_bt.json`。
+- **强势追涨/打板规则**（2026-12-01 骨架，默认 off）：`smalltools/_momentum_chase.py`，与低吸型
+  首板闸 `_first_limit_gate.py` 并列不混用；前置=大盘非 CRASH+板块净流入>0 且站上 MA20；否决=
+  连板≥3 / %b>0.90 / J>100 / RSI6>80 / MA20下行 / 放量长上影；分 auction(高开2~5%回踩不破)/
+  limit(1~2板回封+封单比+龙头)；试错仓≤10%、止损 Entry−2ATR 或破分时均线。**竞价回踩/封单比需
+  日内分时盘口数据，本地日K无法复现，待 A/B 验证后再落生产；切 on 前 APK 必须同式镜像**（source
+  与低吸链分开记账）。
 - **模型锁定（仅限 CodeBuddy 对话）**：CodeBuddy 客户端的模型选择器锁定 DeepSeek 并取消 Auto
   （Auto 会路由到其它模型，是积分消耗过快的主因），详见 `skills/deepseek-enforcement.md` §5。
   ⚠️ **仅约束 IDE 里的 Agent 对话**：exe / smalltools / APK 内部的 AI 调用**可用任意厂商**
@@ -186,3 +279,15 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 - **两张大盘图并入黄金**：`_index_market_chart.py` 以 `AutoQuant/data/cache/macro_gold.csv`（COMEX GC，OHLC）为第 6 条序列，`_gold_series()` 按 A 股交易日 ffill 对齐（不缩短窗口）；归一化折线图与同轴真实点位日K蜡烛图都带黄金，量级 1000~4000 美元与指数点位接近故共用一根 Y 轴。缓存 `data/_index_gold.json`。
 - **盘前 pre_pick 空列已修**：根因是 `_daily_intel._save_json_intel()` 只落 5 个字段而候选表要 10 列，且 09:00 空 picks 覆盖 08:00 结果。现落 `PICK_FIELDS` 全字段 + `enrich_picks()` 用 kline_store 兜底 + 同日空池防覆盖；`_publish_candidates._pre_market_pick_table()` 再空池时回退渲染 `push_latest.json` 的 19 列主表。
 - **四类推送演练**：`smalltools/_push_drill.py --push`（盘前/盘中选股/盘中总结/收盘总结），非交易日靠 `PUSH_DEBUG=1` 放行门控，结果落 `data/_stats/push_drill_YYYYMMDD.json`。
+- **个股详情页导航（2026-12-01）**：详情走独立 `ui/StockDetailActivity` 承载 `StockDetailFragment`；各入口统一用
+  `StockDetailFragment.buildIntent(ctx, code, name, ...)` 后 `startActivity`，**禁止**再用
+  `replace(android.R.id.content, fragment).addToBackStack(...)` 顶掉主界面 ViewPager（那样返回键弹出详情后
+  回退栈为空，MainActivity 直接 finish，表现为按 back 退出 App）。`StockDetailNavigator` 的两个方法、
+  守护弹窗回调、`StockSearchCardUI.openDetail`、详情页内相似股自跳转均已改走 Activity。
+- **守护候选列表结构化标注（2026-12-01，落库加列）**：`ai_selected_stock` 新增 `wave_level`（六维波谷
+  级别 S/A/B，空=未达级）/ `dividend_tier`（股息档位，预留，暂空）/ `resonance`（0/1 共振标记）/
+  `resonance_strength`（共振强度）四列；Room v34→v35 迁移（`MIGRATION_34_35`，ALTER ADD COLUMN +
+  try/catch 防半迁移残留）。WBO 短线路径由 `WboShort.Pick` 带出 `WaveSixDimScore.evaluate().grade` 与
+  `resStrongBuy` 的活跃/强度；PC 主算桥按 code 归一化关联 `readWaveAlerts()` 填 wave_level；其余落库路径
+  （DAG 主链/首板/缩量反包等）列留默认空，弹窗空值不展示。`DaemonStatusDialog` 行尾拼 `（波谷S 共振×3）`。
+  股息档位后续从 `dividend_local.json` 快照回填；新落库算法需双端镜像标量口径。

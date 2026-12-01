@@ -11,6 +11,9 @@ scikit-learn>=1.2.0
 # ── 网络请求（行情抓取 / 推送）──
 requests>=2.28.0
 
+# ── 后台守护运维（进程状态 / 进程树管理，_daemon_ctl.py 硬依赖）──
+psutil>=5.9.0
+
 # ── 图表 / 报表 ──
 matplotlib>=3.7.0
 plotly>=5.15.0

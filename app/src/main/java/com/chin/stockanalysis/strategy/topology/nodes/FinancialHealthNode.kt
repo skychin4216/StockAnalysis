@@ -56,6 +56,10 @@ class FinancialHealthNode(
                 // 与 AIPredictNode（PipelineNodes.kt:623）同款处理：取上游主力资金池，按 passedCodes 过滤。
                 val up = context.getStageOutput<MergedSignalPool>("smart_money_filter")
                     ?: context.getStageOutput<MergedSignalPool>("n_smart")
+                    ?: context.getStageOutput<MergedSignalPool>("heat_score")
+                    ?: context.getStageOutput<MergedSignalPool>("n_heat")
+                    ?: context.getStageOutput<MergedSignalPool>("defensive_dividend")
+                    ?: context.getStageOutput<MergedSignalPool>("n_defensive")
                     ?: return MergedSignalPool(emptyMap(), emptyMap(), emptyList())
                 MergedSignalPool(
                     stockHits = up.stockHits.filterKeys { it in input.passedCodes },
@@ -65,6 +69,10 @@ class FinancialHealthNode(
             }
             else -> context.getStageOutput<MergedSignalPool>("smart_money_filter")
                 ?: context.getStageOutput<MergedSignalPool>("n_smart")
+                ?: context.getStageOutput<MergedSignalPool>("heat_score")
+                ?: context.getStageOutput<MergedSignalPool>("n_heat")
+                ?: context.getStageOutput<MergedSignalPool>("defensive_dividend")
+                ?: context.getStageOutput<MergedSignalPool>("n_defensive")
                 ?: return MergedSignalPool(emptyMap(), emptyMap(), emptyList())
         }
         if (pool.boostedSignals.isEmpty()) return pool

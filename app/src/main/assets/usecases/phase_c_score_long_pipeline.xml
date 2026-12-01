@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  C 相 · 打分（长线专用副本，2026-11-29）
+
+  ⚠ 只给 phase_long_{bullish,oscillation,bearish}_usecase.xml 使用；
+    mid/short/phase_select 仍读共享 phase_c_score_pipeline.xml，互不影响。
+
+  拓扑改动（关键）：
+    旧：n_score1 → n_score2 → n_vp → n_boost → n_reversal → n_channel_weave
+        闸门接在最后 → C1 已把 268 只截断到 15 只、C2 再砍到 4 只，
+        高息周期票早在截断时被砍掉，闸门只能从 4 只里挑 1 只（实测）。
+    新：n_long_value_gate **前置**（读 n_screen 粗筛池）→ n_score1 → n_score2 → n_vp
+        先用「高股息 × 分红融资比>1」（行业不限，2026-12-01 起）定义长线宇宙，再在这个小宇宙里排序打分。
+
+  节点增删（依据手册 §139.4 + 2026-11-29 十组消融）：
+    1) 删除 n_boost / n_reversal / n_channel_weave —— 长线不该吃板块热点加成；
+       去 n_boost 后 top3 fwd60 由 −0.52%/50%/PF0.89 → +6.43%/64.3%/PF1.64；
+       后两者与全关软加权结果完全相同（对订单无影响）。
+    2) 删除 C2 之后的 15 个三态留档节点（D 相从不消费，只拖慢长线）。
+    3) 新增 n_long_value_gate = 高股息 × 分红融资比>1 × 不ST（双端镜像）；
+       2026-12-01 起不再限定周期行业（§148.9 证据，见节点 config 注释）。
+
+  保留 n_vp（量价因子）：承载背离/共振加分，长线消融中未见负贡献。
+  输入 n_screen/n_prior；输出 stage_outputs["n_long_value_gate"] = [(code, score)]。
+-->
+<DagPipeline id="phase_c_score_long" name="C相·打分(长线价值)"
+             description="长线价值闸(高息×分红融资比>1) -> C1基础因子 -> C2经验因子 -> 量价加权">
+  <NodeList>
+    <Node id="n_long_value_gate" name="长线价值闸(高息×分红融资比>1)" module="long_value_gate">
+      <config>
+        <param name="sourceNode" value="n_screen" />
+        <!-- 2026-12-01 A/B：放宽到 3.0 后净值 2.241→0.534、熊市 f60 转负 → 回退 4.0
+             （分红融资比 >1 不放宽，见手册 §148.7）。
+             不限行业复测（§148.9）：3.5% 净值 3.324 / k1 f120 +10.11%，仍显著劣于 4.0% 的
+             8.467 / +15.39% → 门槛维持 4.0%，两个门槛都不动。 -->
+        <param name="minDivYield" value="4.0" />
+        <param name="minDivFinRatio" value="1.0" />
+        <!-- 2026-12-01 放开「只买周期」（§148.9，114 隔月锚点 A/B）：
+             4% 股息 + 分红融资比>1 在全市场只有 26 只，其中周期行业仅 5 只（过黑名单后 4 只）
+             → 长线宇宙被行业条件卡死。cyclicalOnly=false 后宇宙 4→24 只，
+             净值 top3/f60 2.241→8.467（上证 3.939），f60/f120 三状态全部不劣：
+             全部 k1 f60 +3.47%/49.1% → +8.13%/67.0%；k1 f120 +8.61% → +15.39%
+             震荡 k1 f60 +6.63% → +10.73%；熊市 k1 f60 −0.28% → +3.13%。
+             「高息 + 分红融资比>1」两条用户硬约束未动，只去掉行业限定；要回退把本行改回 true。 -->
+        <param name="cyclicalOnly" value="false" />
+        <!-- 建材系(水泥/玻璃玻纤/装修建材/非金属材料)1 年 −0.21%/胜率33.3%，实证拖累 -->
+        <param name="sectorBlacklist" value="装修建材,非金属材料,玻璃玻纤,水泥" />
+      </config>
+    </Node>
+
+    <Node id="n_score1" name="C1相·基础因子打分+截断" module="phase_score">
+      <config>
+        <param name="stage" value="c1" />
+        <param name="srcNode" value="n_long_value_gate" />
+        <param name="priorNode" value="n_prior" />
+        <param name="useFactors" value="false" />
+      </config>
+    </Node>
+
+    <Node id="n_score2" name="C2相·经验因子+板块系数" module="phase_score">
+      <config>
+        <param name="stage" value="c2" />
+        <param name="srcNode" value="n_score1" />
+        <param name="priorNode" value="n_prior" />
+        <param name="useFactors" value="true" />
+        <param name="factorOff" value="" />
+        <param name="wGsp" value="1.0" />
+        <!-- 长线价值宇宙本身已很小（闸门后 11 只），再按池内 30% 分位截到 3 只会把
+             「周期轮动」的候选压成 1 只。长线不做分位截断，交给 E 相 maxHoldings 控制仓位。 -->
+        <param name="scorePct" value="0.0" />
+      </config>
+    </Node>
+
+    <Node id="n_vp" name="量价因子加权（含背离/共振）" module="volume_price_factor">
+      <config>
+        <param name="sourceNode" value="n_score2" />
+        <param name="mode" value="penalty" />
+        <param name="benchmark" value="sh000300" />
+        <param name="relWinDays" value="10" />
+        <param name="rsHi" value="3.0" />
+        <param name="rsBonus" value="4.0" />
+        <param name="rsLo" value="-2.0" />
+        <param name="rsPenalty" value="-3.0" />
+        <param name="thinVr" value="0.5" />
+        <param name="thinPenalty" value="-4.0" />
+        <param name="shrinkVr" value="0.8" />
+        <param name="shrinkPenalty" value="-2.0" />
+        <param name="lowPriceMax" value="10.0" />
+        <param name="leaderTopK" value="5" />
+        <param name="leaderBonus" value="3.0" />
+        <param name="deadCatEnabled" value="true" />
+        <param name="deadCatPenalty" value="-8.0" />
+        <param name="deadCatWeakMax" value="0.015" />
+        <param name="deadCatMaxGap" value="5" />
+      </config>
+    </Node>
+  </NodeList>
+  <Links>
+    <Link><SourceNodeId>n_long_value_gate</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_score1</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_score1</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_score2</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+    <Link><SourceNodeId>n_score2</SourceNodeId><SourcePortId>0</SourcePortId><TargetNodeId>n_vp</TargetNodeId><TargetPortId>0</TargetPortId></Link>
+  </Links>
+</DagPipeline>

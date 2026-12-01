@@ -118,6 +118,14 @@
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Stockanalysis" />
 
+        <!-- 个股详情独立 Activity（承载 StockDetailFragment；返回 finish 回主界面，不再顶掉主界面栈） -->
+        <activity
+            android:name=".ui.StockDetailActivity"
+            android:exported="false"
+            android:label="个股详情"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Stockanalysis" />
+
         <!-- 通知点击打开的独立详情界面（自主决策等信息类推送，不进入 App 主界面） -->
         <activity
             android:name=".notification.PushDetailActivity"

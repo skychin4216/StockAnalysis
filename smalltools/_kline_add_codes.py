@@ -71,7 +71,7 @@ def _fetch_all(secid, beg, end, max_pages=5):
 
 def add_codes(codes, dry=False, beg="2008-01-01", end=None):
     from _kline_store import load_store, save_store
-    store = load_store()
+    store = load_store(raw=True)
     end = end or datetime.date.today().isoformat()
     added, merged, failed = [], [], []
     for raw in codes:

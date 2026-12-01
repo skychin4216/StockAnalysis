@@ -4,6 +4,9 @@ CORE_REQUIRES = [
     'click>=8.0.0',
     'numpy>=1.24.0',
     'pandas>=1.5.0',
+    # 网络请求（行情抓取 / 推送）与后台守护进程管理（_daemon_ctl.py 硬依赖）
+    'requests>=2.28.0',
+    'psutil>=5.9.0',
 ]
 
 DATA_REQUIRES = [

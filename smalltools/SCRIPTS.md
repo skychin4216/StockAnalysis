@@ -26,7 +26,8 @@
 
 | 文件 | 说明 | 典型用法 |
 |------|------|---------|
-| `_usecase_bt_accuracy.py` | **最新 usecase 回测（三周期 + 基金）→ 正确率归档 + 与历史对比（2026-10-25 新增）**：直接用生产同一份 `assets/usecases/*.xml`（`UseCaseRunner`）跑月度锚点历史回测（次日开盘买入、`sell_rule_for` 生产 9 格卖出），产出各周期/基金 `n / 正确率 / 均收益 / 盈亏比 / 累计 / 回撤`，并**归档到 `data/backtest_accuracy/`（`history.jsonl` 为对比主基线）**。默认不跑 common（其 fund_flow 走网络且是当日数据=未来泄漏）、关 Agent 打分层（LLM 重试会把单锚点拖到 10+ 分钟）；`--with-common` 可完全复刻生产。 | `python _usecase_bt_accuracy.py --start 2020-01-01 --step 2` / `--compare` / `--reuse-partial` |
+| `_usecase_bt_accuracy.py` | **最新 usecase 回测（三周期 + 基金）→ 正确率归档 + 与历史对比（2026-10-25 新增）**：直接用生产同一份 `assets/usecases/*.xml`（`UseCaseRunner`）跑月度锚点历史回测（次日开盘买入、`sell_rule_for` 生产 9 格卖出），产出各周期/基金 `n / 正确率 / 均收益 / 盈亏比 / 累计 / 回撤`，并**归档到 `data/backtest_accuracy/`（`history.jsonl` 为对比主基线）**。默认不跑 common（其 fund_flow 走网络且是当日数据=未来泄漏）、关 Agent 打分层（LLM 重试会把单锚点拖到 10+ 分钟）；`--with-common` 可完全复刻生产。**2026-11-29 数据卫生**：取数改走 `load_store_sanitized()`（单日 >21% 压回前收），并用新增 `dirty_dates()` 标记脏 K 线（close≤0 / OHLC 非正 / \|日涨跌\|>21%），**持仓窗口内含脏点的交易整笔剔除**——`entry<1` 之类的成交价过滤抓不到「坏点在持仓期中间」（招行 2015-03-18~20 曾做出 +107% 假收益）。 | `python _usecase_bt_accuracy.py --start 2020-01-01 --step 2` / `--compare` / `--reuse-partial`（只重聚合，秒级） |
+| `_mid_six_screen_bt.py` | **中线「六项严选」参数集 A/B（2026-11-30 新增）**：同一份生产中线链 `mid_term_period` 的 `n_merge` 池，三组对照——A 原始排序前 k / B `analyze_snaps(PARAMS['中线'])` 过滤后前 k / C `analyze_snaps(PARAMS['长线'])` 过滤后前 k，输出 f5/f20/f60 的 n/胜率/均值/盈亏比 + 逐票四象限（中线过×长线过）。★ 结论：**长线参数套到中线更差**（f20 +3.93%/51.8% → −1.28%/40.6%；覆盖从 126/174 掉到 53/174），通过长线条件的票 f20 仅 +0.68%，被它挡掉但中线过的 74 只 +5.33%/PF4.79 → 长线条件是中线池的反向指标。见手册 §140.10。 | `python _mid_six_screen_bt.py --run --report --start 2008-01-01 --end 2026-11-27 --step 4` → `data/_stats/mid_six_screen_paramset.json` |
 | `_stock_brief.py` | **批量个股快照表（2026-10-26 转正）**：一次输出 现价/日涨/5·20·60 日涨幅/距60高(pos60)/距250高(dd250)/MA20·MA60 上下/量比/换手/PE_TTM/PB/市值/净利增速/ROE/主力阶段(mf.stage) + 筹码均成本与获利盘，落 `data/_stock_brief.json`。分析个股组合时先跑这个再谈结论。 | `python _stock_brief.py sz002050 sh603893 ...` |
 | `_big_yang_low_pos.py` | **低位埋伏识别：低位大阳线的后续上涨概率（2026-10-25 新增）**：2015 起 714 只 47144 个「涨≥7% 阳线」事件，按 位置(pos60) × 量比 × 涨停/首板/连板 × 深跌档 × 板块共振(行业映射) × 大盘三态 分桶，输出 f1/f3/f5/f10/f20 涨率、均值、10日内≥5% 概率、盈亏比；可选 `--etf` 加 ETF(板块代理)层。★ 结论：低位大阳线**缩量**才强（量比<1.0 → f5 60.0%/+5.54%），放量>3 掉到 46%；板块共振无增益；深跌+缩量+非涨停最稳（60.6%/盈亏比1.79），深跌+涨停高赔率低胜率（50.9%/+8.44%）。业绩/题材维度无历史序列不可回溯。 | `python _big_yang_low_pos.py --etf` → `data/_big_yang_low_pos.json` |
 | `_left_low_bt.py` | **左侧抄底：买在当日最低价的利差/胜率统计（2026-10-29 新增）**：全池 708 只 / 164.7 万股票-日（2015 起），口径「买入价=t 日 low」分三套：A 日内利差（到 t+1..N 最高价）、B 可执行（持到 t+N 收盘）、MAE（未来 N 日最大浮亏）；按 冰点(指数当日≤-1.5%) / 双杀 / 个股≤-5% / 低位pos60≤0.2 / 连跌≥3 / 弱势期(指数5日≤-4%) / 本月 分桶。★ 结论：A 口径「5 日内有 +0.5% 高点」97.8% 无区分度；B 口径 1日 68.2%→5日 59.2%（天数越长越差）；冰点当天抢只有 57.2%、破低 81.7%、MAE -3.2%；**弱势期(跌透) 5日 65.4%/中位+4.9% 才是最优**；2026-10 月 5 日仅 36.2% → 本月只能做当日/隔日 T。落 `data/_left_low_bt.json`，结论见 `docs/量化统计与算法手册.md` §16。 | `python _left_low_bt.py --start 2015-01-01` / `--json` |
@@ -1382,3 +1383,200 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 - --status：查 qmt_kline_store.json 导出进度（>=100根视为完成）。
 - --promote：提示设 DATA_SOURCE=QMT 启用（无需额外转正步骤）。
 - 配套 WBO.py 每轮拉50只累积写 data/_qmt_bridge/qmt_kline_store.json（QMT唯一历史写端）；PC _kline_store.store_path() 按 DATA_SOURCE 分流 QMT/OFFLINE。
+
+## _long_node_ablation.py（长线四相链节点消融，2026-11-29）
+
+- `--run` 跑 10 组（baseline / no_vp / no_boost / no_reversal / no_channel / no_softall / legacy_w0 / wlaunch0 / momw0 / bear_rebound0），`--report` 汇总；`--groups` 可只跑指定组。
+- 复用 `_phase_chain_bt.py --period long --only phase`，`PHASE_DROP` 在 DAG 层删节点透传上游；进程内自动设 `PHASE_BT_MAXHOLD=6`（**必需**，否则线上 maxHoldings=1 使 top1/3/5 退化成同一票）。
+- 输出 `data/_long_abl_<组>_<start>_<end>.json/.log` + `data/_stats/long_node_ablation_<start>_<end>.json`（n/胜率/均收益/PF）。
+- 实测样本 n=4~32，只作方向参考；结论见手册 §139。
+
+## _dividend_long_bt.py 新增 A/B 开关（2026-11-29）
+
+- `--sector-mode all|cyclical|noncyclical|defensive`：周期=煤炭/石油/钢铁/有色/化工资源/建材；防守=银行/电力/高速/港口/铁路/水务燃气/通信运营。
+- `--min-div-years N`：信号日前有分红的年份数下限（「基本面不恶化」离线代理）。
+- `--exclude-sectors 建材,白酒`：从分组结果再剔除行业，做「删节点」式 A/B。
+- 实测 1 年持有最优 = `--sector-mode cyclical --exclude-sectors 建材`：n=102 / 75.5% / PF3.49 / +29.32% / 超额+19.54pp；见手册 §139 + `data/_stats/long_value_selection_20261129.json`。
+
+## _mid_node_ablation.py（中线三态链节点消融，2026-11-29）
+
+- `--run` 跑 16 组，`--report` 汇总，`--groups` 只跑指定组；复用 `_phase_chain_bt.py --period mid --only state3 --recent 0 --picks-from cand --cand-node n_smart`（终局 orders 12 锚点仅 1 出票，样本不足，故取候选阶段）。
+- 底座固定关 `n_crossday`（~20s/锚点死端空转）+ `n_mf_cont`（~4s veto=false penalty=0），全组同口径。
+- 输出 `data/_mid_abl_<组>_<start>_<end>.json/.log` + `data/_stats/mid_node_ablation_<start>_<end>.json`（n/胜率/均收益/PF/逐锚点 rets）。
+- 实测 top3/fwd20：baseline 42/57.1%/+1.76%/PF1.70；no_strict 50/62.0%/+2.73%/PF1.92（唯一正贡献删除）；9 节点选票差异 0/21（PC 无效）；no_smart/no_idiom/no_ancestral/no_softall 级联失败 n=0；结论见手册 §140。
+- `_phase_chain_bt.py` 本轮新增 `--end`/`--picks-from cand`/`--cand-node`/`--recent 0` 与 `state3_rets_raw` 原始收益字段（不改原三元组结构）。
+- `_phase_chain_bt.fwd_ret` 增加复权坏点过滤：`close<=0` 或窗口内单日 `|涨跌|>21%` 丢弃（否则 sh601288 2013 收 0.004 产生 +528% 假收益、PF 虚高到 32）。
+- 2026-11-29 已从 4 个中线 XML 删除空转节点 `n_crossday`/`n_mf_cont`（32→30 节点，重连 `n_channel_weave→n_newsguard`），回测等价、APK 编译通过。
+- 全窗口复验：2008-01~2026-06 step4 共 56 锚点，top3/f20 PF 2.11→2.98、f60 PF 3.01→4.60（no_strict），落 `data/_mid_full_{baseline,no_strict}_clean.json`。
+- 2026-11-29 当前 K 线库重跑（`data/_mid_full_{baseline,no_strict}_current.json`）：top3/f20 baseline n111/33.3%/+1.01%/PF2.88 → no_strict n126/35.7%/+3.10%/PF4.08；f60 PF3.17→4.77。`--strict-override` 松弛/降 minPassCount 均无效（`_mid_strict_{relax,pass5}.json` 与当前 baseline 完全一致），故按用户口径删除 `n_strict`。
+- 2026-11-29 真实删除 4 组失败节点（`n_strict` + `n_smart/n_idiom/n_ancestral` + 软加权组，保留 `n_defensive`）：4 个中线 XML 32→18 节点/16 边，重连 `n_merge→n_base_guard→n_inst_tips→n_pe_peer`、`n_heat→{n_news_str,n_candle,n_newsguard}→n_finance→n_ai`；PC/APK 下游兜底同步补 `n_heat/n_defensive` 裸池归一化（`_as_score_pairs_loose` / Kotlin `getStageOutput`）。`compileDebugKotlin` 通过。删后候选节点改为 `n_ai`（`data/_mid_after_delete_full.json`）：top3/f20 n95/28.4%/−0.12%/PF2.40、f60 n90/31.1%/+1.10%/PF2.98；与 `n_smart` 样本非配对，只作回归观察，见手册 §140.8。
+
+## _midcore_{index,detect,profile,report}.py（中军识别与归因，2026-11-29）
+
+- 四阶段流水线：`_midcore_index.py`（496板块从 kline_store 等权合成指数，2024起702日）→ `_midcore_detect.py`（830启动段 + 段内持续领涨票，剔一日游/脉冲崩塌）→ `_midcore_profile.py`（启动前行为+财务特征归因）→ `_midcore_report.py`（落手册 §141）。
+- 判据：段内收益前3 + 上涨天数≥55% + 最大单日涨幅≤总涨幅50% + 段内最大回撤<15%；**不设市值/机构门槛**，段后收益只做验证标签。
+- 产出：`data/_midcore_board_index.json` / `data/_midcore_leaders.jsonl` / `data/_midcore_features.jsonl` / `data/_stats/midcore_attribution.json`。
+- 实测：3139 候选 / 1461 中军；核心结论=启动前特征无区分度（机构共识事后确认），启动前20日涨幅低档段后+0.29%/胜51% vs 高档−3.96%/胜41% → 不追高。
+
+## _qmt_dat_import.py / _midcore_history_scan.py（2026-11-29）
+
+- `_qmt_dat_import.py`：从 QMT 本地 `D:/QMT/datadir/{{SH,SZ}}/86400/*.DAT` 补 kline_store 历史（xtdata 服务未开时的备用通道）。`--probe 600127` 探单只、`--all --apply` 全池补；DAT 64 字节/记录，日期=1970-01-02+t/86400 天；已补 188 只（金健米业 402→6788 根 1998 起），备份 kline_store.json.bak_20261129。机器人 300024 DAT 仅 1 天未补到。
+- `_midcore_history_scan.py`：2008 起全市场扫描"持续上涨段"（60日≥50% + 上涨天数≥60% + 回撤<20% + 单日脉冲≤45% + 段末新高），段后收益只做标签；落 `data/_midcore_history.jsonl` + `data/_stats/midcore_history_bt.json`；结论见手册 §142。
+- 核心：可追涨强子集 = 回撤<10.8% + 上涨天数≥62.7% + 启动前20日<-7.6% → n=101 / fwd20 +6.41% / 胜63.4%；涨最猛的 fwd60 −10%。
+
+
+
+
+## _kline_clean.py（K 线复权口径脏段清洗，2026-11-29）
+
+- **核心库**（被回测脚本 import）：`clean_snaps(snaps)` / `load_clean_store()`。
+- 起因：`data/kline_store.json` 有**两套复权口径交错**脏段（347/839 只票，如兴业银行 2013-12 收 0.157↔10.85 交替），
+  `_kline_store.sanitize_snaps` 对此**无效**（压回前一根 close 反而制造锯齿），实测产生 ±6800% 假收益。
+- 口径：脏根 = close < 该票正常量级（后 25% 中位价）的 1/5 → **直接剔除**（不缩放）。
+  效果：2008 起可用票 176→162，2016 年后保留率 ≥98%。⚠ 副作用：真实低价股（ST 股）早期段会被误剔。
+- 已接入：`_wbo_short_bt2008.py`（§143）、`_wbo_managed_bt.py`（§145）。
+
+## _docsec.py（手册章节幂等写入工具，2026-11-29）
+
+- `replace_section(doc, header, body)`：把手册里以 header 开头的一整节（到下一个 `## ` 之前）**整体替换**，
+  不存在则追加 → 报告脚本重跑**不会**产生重复章节。
+- `replace_block(path, marker, body)`：SCRIPTS.md 条目幂等替换；`next_section_no(doc)`：查下一个可用章节号
+  （手册 §144 已被「长线价值链」占用，故事件驱动回测定为 §145）。
+- `set_doc_head(doc, old, new)`：更新手册头部「最近更新」标记（幂等）。
+
+
+
+
+## _wbo_short_bt2008.py（生产短线链 2008 起完整回测，2026-11-29）
+
+- 测当前生产 WBO 链（`_wbo_short.scan_short`），非历史三态链；月锚点 2008 起，逐锚点 asof 扫描。
+- 无未来函数 + `sanitize_snaps` 消毒 + **`_kline_clean.clean_snaps` 剔复权脏段** + 次开买/持有N日收盘 + 单边0.2%成本。
+- 净值按锚点等权组合（非逐笔全仓滚），故净值高于事件驱动口径（§145），两者只比方向。
+- 报告脚本 `_short_bt2008_report.py` 幂等写 §143（重跑替换不追加）。
+
+## _div_market.py / _long_value_table.py / _long_value_gate.py（长线价值链，2026-11-29）
+
+- `_div_market.py`：抓**全市场**分红与股权融资明细（东财 datacenter）。
+  分红 RPT_SHAREBONUS_DET → 5424 只 / 54588 条（每股税前派息 + 当期总股本）；
+  融资 RPTA_APP_IPOAPPLY(IPO)+RPT_SEO_DETAIL(定增)+RPT_IPO_ALLOTMENT(配股)+RPT_BOND_CB_LIST(可转债) → 5674 只。
+  落 `data/_div_market_cache.json`（2MB）/ `data/_fin_market_cache.json`（0.5MB），TTL 12h；`--refresh/--check`。
+- `_long_value_table.py`：算「长线价值宇宙表」→ `data/_long_value_table.json`（**3738 只 / 330KB**，2026-11-30 修 TTM 窗口后）。
+  字段 n=名称 s=行业 d=TTM每股派息 **dy=TTM股息率%(PC 按真实价算)** r=分红融资比 c=周期 b=建材黑名单 t=ST；
+  3738 只中周期 496 只。经 push_latest 顶层 `long_value_table` 段下发 APK。
+  - **dy 下发的动因（2026-11-30）**：APK 的 `daily_snapshot` 是**按需增量**（`DynamicKline` 按需拉），
+    不是全池预同步 → 只靠本机价算股息率会把「本机无日线的高息票」误剔（fail-closed），
+    APK 与 PC 就会选出不同的票。改为 APK **优先用表内 dy**（PC 用不复权真实价算，与闸门同口径），
+    dy 缺失才回退本机价自算。
+  - `_real_prices()` 取价口径与 `_long_value_gate._price_at` 一致（raw 真实价 → 前复权价÷因子 → 前复权价兜底）。
+    实测：store 内有票的全部有 dy（711 只）；store 未收录的 3027 只 dy=0（PC 闸门同样剔它们 → 口径一致）。
+- `_long_value_gate.py`：长线价值闸（高息×周期×分红融资比>1×不ST），PC 单一计算端。
+  TTM 股息率与分红融资比均支持按 asof 重放（回测无未来函数）；APK 镜像 `LongValueGateNode.kt`。
+  实测（asof=2026-11-27）：442 只候选 → 出 4 只（瑞丰新材/宝钢股份/润丰股份/中国海油），主板 2 只。
+- 长线链改造：`phase_c_score_long_pipeline.xml` / `phase_d_veto_long_pipeline.xml`（仅 phase_long_* 用，mid/short 不受影响）。
+  闸门前移到 C 相首位 → C1/C2 在小宇宙里排序；删 n_boost/n_reversal/n_channel_weave；
+  C2 取消 scorePct 分位截断；长线价值票豁免六项严选与 E 相「趋势=下跌」闸（`PHASE_RELAX_VALUE=0` 可关）。
+
+## _long_chain_ab.py（长线价值链 A/B 编排，2026-11-30）
+
+- 用途：新长线链（`phase_c_score_long_pipeline.xml` + 价值豁免开）vs 旧链基线
+  （共享 `phase_c_score_pipeline.xml` + `PHASE_RELAX_VALUE=0`）同锚点前向收益对比。
+- **零生产改动（v2，2026-11-30 改）**：v1 靠临时改写 `phase_long_*_usecase.xml` 的 C/D 引用跑旧链，
+  跑完还原 —— 期间守护进程（publish 每 10 分钟一轮）会读到**旧链**，进程被 kill 时 `finally`
+  不执行 → XML 永久停在旧链（2026-11-30 实际发生，需手工恢复 3 个文件）。
+  v2 改用**内存 usecase dict**（`run_chain(usecase=...)` 直接吃 dict，同 `state3_usecase` 用法），
+  只把 C/D 相的 ref 指向共享文件，其余 steps/config 原样复制 → 生产 XML 一个字节不动。
+- `_phase_chain_bt.py` 加了钩子 `PHASE_USECASE_FACTORY(period, stake) -> usecase dict`（外部注入四相链 usecase）。
+- 报告 `data/_long_chain_ab_{tag}.md` + `.json`：主表（全量锚点）+ 隔月口径（每 2 取 1，与 11-29 版可比）
+  + 市场状态分档 + **配对 t 检验** + PF + 候选重合率。
+  ⚠ `_paired_t` 取值必须用 `rows[i]['phase'][str(k)][str(n)][0]`（**JSON 落盘后 key 是字符串**），
+  不是 `r.get("fwd%d")`（结构不匹配，取不到值）。
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+## _wbo_managed_bt.py / _wbo_managed_report.py（短线事件驱动回测，2026-11-29）
+
+- 替代"死拿 N 日"：每日收盘判定卖出（波峰+BB/OBV峰拐 / KDJ高位 / RSI超买回落 / 放量大跌 / 止损 / 大盘急跌-3%事件 / 兜底30日），次日开盘执行。
+- 六组对照：A=技术卖出无闸；B=大盘弱时只留个股20日涨幅跑赢大盘的票；C=大盘弱整轮不开仓；
+  **H=死拿20日（同资金模型基线）**；D=只留波峰拐卖点（去止损/去大盘保护）；E=波峰拐+止损-12%。
+- 资金模型：单票上限 20% 总资产、剩余现金均分、单边成本 0.2%；锚点选票缓存 `data/_wbo_anchor_picks_cache.json`（带**数据指纹**，store 一变自动重建）。
+- 卖出规则抽成 `rules_of(mode)` 规则集（maxhold/bench/stop/wave/kdj/rsi/vol），A/B/C/H/D/E 与旧结果逐项一致。
+- 输出 `data/_wbo_managed_bt.json/.jsonl` + `data/_stats/short_managed_bt.json`；结论见手册 §145。
+- **配套网格** `_wbo_ddgate_grid.py`：A 组卖点逐条消融（去止损/去大盘保护/去放量大跌/去KDJ+RSI）、
+  止损档位（-5/-8/-10/-15/无）、D 组总仓位回撤闸（回撤≥10~30% 停开仓 或 新仓减半，含 D+止损档），
+  输出 `data/_stats/wbo_ddgate_grid.json`，结论见 §145.8。
+
+## _kline_rebuild.py / _kline_clean.py / _docsec.py（K 线脏数据根治，2026-11-30）
+
+- `_kline_rebuild.py`：**价格事实源重建**（根治脏数据的主工具）。
+  根因：腾讯/东财 **qfq 接口自带假跳变**（兖矿 sh600188 3613 根里 306 根假跳变、
+  出现 -0.16 元负价），而 store 是**分段拼接**的（7 段）→ 拼接点即假跳变源。
+  修法：拉**不复权 raw** 全历史 + 东财送转记录自算前复权因子 → 全程连续。
+  已全池重建 834 只（src=tencent_raw_qcf）：极端跳变 19→1（唯一一处是真实重组复牌）、
+  负收盘 0、high<low 0、2008 起可用票 162→223、**历史根数完全不变**。
+  ⚠ 本轮修掉两个真 bug：①`verify_raw` 阈值 10.5% 把双创正常大涨当脏点（337 票被永久跳过）
+  → 改为「除权日白名单 + 向下跳空 ratio≥0.5 视为年度分红除权」；②`rebuild_code` **high/low 写反**
+  → 全池 high<low → 振幅为负 → `_amp_ge3` 全 False → **生产短线链选不出票**。
+- `_kline_clean.py`：消费端清洗（判据 2026-11-30 重写）。首版口径「close < 后25%中位价/5」
+  **误剔 323879 根**（前复权后历史价天然低于现价，不是脏点）→ 已废弃；
+  新口径＝「极端倍数跳变 + 紧邻回归」才剔（复权口径交错的插针）。
+  新增 `audit_store()` 体检（不改数据）。
+- `_kline_store.load_store()`：**公共入口收口**（2026-11-30）。全仓 450+ 处调用此前各自拿原始数据，
+  现**默认返回清洗后数据**（零改动全仓受益）；`load_store(raw=True)` 供写盘路径
+  （`_kline_sanitize`/`_kline_repair_adj`/`_expand_kstore`/`_add_kline_codes`/`_kline_add_codes`）。
+  清洗结果单独 memo + 先体检后清洗（源数据干净时零拷贝，冷启 13.34s→6.11s）；`KLINE_CLEAN=0` 可关。
+- `_update_cache_inc._merge_check()`：**写盘口防复发守卫**。qfq 数据 append 到 raw 序列前
+  校验拼接点，>5 倍或 <0.2 倍错位 → **拒绝写入**并打 `[口径守卫]` 告警。
+- `_docsec.py`：**手册章节幂等写入工具**（`replace_section`/`replace_block`/`next_section_no`/`set_doc_head`）。
+  报告脚本重跑不再产生重复章节；章节号自动避让（§144 已被长线价值链占用 → 事件驱动回测定 §145）。
+- 结论落盘：手册 §146；机器可读 `data/_stats/kline_rootcause.json`。
+
+## _mid_select_bt.py（中线选股回测：A/B/C/D/E 五种思路同锚点对照，2026-12-01 改名）
+
+- 原名 `_mid_arms_bt.py`（2026-12-01 用户口径：「五臂」这个名字没有存在意义 → 改名「中线选股回测」）。
+- 用途：验证「五种思路全部保留 + 出票打标」时各思路的真实强弱；每个锚点**只跑一次** `UseCaseRunner('mid')`，
+  再用 `usecase_pipeline.eval_mid_arms(ctx)` 在同一份 stage 输出上重算五种思路（只重跑 n_ai→n_orders）。
+- 思路定义单一事实源 = `app/src/main/assets/usecases/usecase_pipeline.MID_ARMS`（PC/APK 同表）：
+  A 修前基线 / B merge先+闸-8 / C merge先+闸0 / **D 防御先+闸0（生产）** / E 防御先+闸-3。
+- 口径：锚点 = 每月 15 日窗口末交易日（`_usecase_bt_accuracy.month_anchors` 同源）；收益 = 收盘→收盘
+  fwd5/20/60；持仓窗口含脏 K 线（close≤0 或单日 |涨跌|>21%）整笔剔除。
+- ⚠ **不可与 §140.12「次开买入+做T」逐笔口径横减**，只用于思路间相对排序。
+- 输出 `data/_stats/mid_select_bt.json`（`arms[*].stat` + 逐笔 `rows` + **`by_state`** 牛/震荡/熊/崩跌分组），
+  逐锚点增量落 `mid_select_bt.jsonl`；旧产物 `mid_arms_bt.json` 保留为历史（`renamed_from` 字段可追溯）。
+- exe 入口：**统计与信号 → 中线选股回测**（按钮跑本脚本 + 总表 + 分状态表）。
+- 例：`python smalltools/_mid_select_bt.py --start 2008-01-01 --end 2026-11-27 --step 4 --k 3`
+
+## _long_full_bt.py（长线链完整回测：净值/回撤/分状态，2026-11-30）
+
+- 用途：长线链**自身**的历史表现（不是 A/B 差）：227 个月末锚点（2008-01~今），
+  样本 = `n_vp` 候选层，fwd20/60/120，k=1/3/5；含**逐轮不重叠**净值、最大回撤、上证同期基准、
+  按市场状态分档（牛/震荡/熊）、逐年表现、空仓率。
+- 口径要点：净值按「每轮全仓 top-k 等权持有 n 日后空仓到下一可用锚点」复利
+  （相邻窗口重叠会让净值虚增几十万倍，已规避）。
+- 输出 `data/_long_full_bt_<out-tag>.json` + `.md`（默认 tag=当天，如 `_long_full_bt_20261201.md`）。
+- 例：`python smalltools/_long_full_bt.py --start 2008-01-01`
+
+## _long_cycle_pos_bt.py（长线周期位置闸实证，2026-12-01）
+
+- 用途：验证 §144.3 的推断「长线价值链在**震荡市最弱**，应加周期位置闸」。
+  对每个候选票在锚点日算 `pos750=(close-min750)/(max750-min750)`（**只用锚点及之前数据，无未来函数**），
+  逐票等权池化，比较 8 种过滤档位（全部基线 / pos750≤0.3~0.6 / pos750>0.5 反向 / pos250≤0.5 / 组合）
+  在牛市、震荡市、熊市三档的 fwd20/60/120 胜率·均值·PF。
+- 输出 `data/_stats/long_cycle_pos_bt.json`（逐票明细 + `by_state` / `overall`）。
+- 例：`python smalltools/_long_cycle_pos_bt.py --start 2008-01-01`（全量）/ `--step 2`（隔月，快一倍）
+- **门槛/行业 A/B 参数**（2026-12-01 加，均通过 `overrides={"long_value_gate":{...}}` 覆盖生产 XML，零改动）：
+  `--min-div-yield 3.5`（股息门槛，§148.7）、`--min-div-fin-ratio`、
+  `--cyclical-only on|off`（off = 不限行业，只要高息 + 分红融资比>1）、
+  `--sector-blacklist none|"水泥,玻璃玻纤"`（默认砍建材系 4 行业）、
+  `--out-tag _suffix`（产物后缀，A/B 变体必传，避免覆盖基线）。
+  例：`python smalltools/_long_cycle_pos_bt.py --step 2 --cyclical-only off --out-tag _allind`

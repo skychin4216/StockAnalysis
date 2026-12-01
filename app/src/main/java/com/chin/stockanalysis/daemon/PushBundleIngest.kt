@@ -37,6 +37,8 @@ object PushBundleIngest {
             val qmtN = SimulatedPickEngine.consumePushQmtHoldings(ctx)
             // 2026-11-29 §128：共振埋伏候选落盘，供 WboShort.scan 读（与PC +20口径一致）
             consumeResonanceAmbush(ctx, text)
+            // 2026-11-29 §139：长线价值闸的数据表（高息×周期×分红融资比），PC 单一事实源
+            consumeLongValueTable(ctx, text)
             CrossTabBus.postHoldingsChanged()
             // 2026-11-07：新推送到达时让后台浮窗立刻重绘（只重绘、不再下载，避免递归）。
             com.chin.stockanalysis.service.PickAlertOverlayService.render(ctx)
@@ -63,6 +65,24 @@ object PushBundleIngest {
             Log.i(TAG, "共振埋伏候选已落盘 ${codes.length()} 只")
         } catch (e: Exception) {
             Log.w(TAG, "共振埋伏落盘失败: ${e.message}")
+        }
+    }
+
+    /** 长线价值宇宙表落盘（PC _long_value_table.py 算好，push_latest 顶层 long_value_table）。 */
+    fun consumeLongValueTable(ctx: Context, text: String) {
+        try {
+            val lvt = JSONObject(text).optJSONObject("long_value_table") ?: return
+            val items = lvt.optJSONObject("items") ?: return
+            val out = JSONObject().put("asof", lvt.optString("asof"))
+                .put("minDivYield", lvt.optDouble("minDivYield", 4.0))
+                .put("minDivFinRatio", lvt.optDouble("minDivFinRatio", 1.0))
+                .put("items", items)
+            ctx.openFileOutput("long_value_table.json", Context.MODE_PRIVATE).use {
+                it.write(out.toString().toByteArray())
+            }
+            Log.i(TAG, "长线价值表已落盘 ${items.length()} 只")
+        } catch (e: Exception) {
+            Log.w(TAG, "长线价值表落盘失败: ${e.message}")
         }
     }
 
@@ -99,6 +119,9 @@ object PushBundleIngest {
                 }
             }
         }
+        // 2026-11-29：长线价值表 asof 变化也触发消费（否则长线闸一直用旧比值）。
+        val lvt = root.optJSONObject("long_value_table")
+        if (lvt != null) sb.append("|LVT|").append(lvt.optString("asof"))
         return sb.toString().hashCode().toString()
     }
 }

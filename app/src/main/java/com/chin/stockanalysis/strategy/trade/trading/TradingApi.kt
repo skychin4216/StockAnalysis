@@ -32,8 +32,13 @@ object TradingApi {
     const val FILE_VIRTUAL = "trade_state_virtual.json"
     const val FILE_PAPER = "trade_state_paper.json"
 
-    /** 每个账户初始资金 20 万（2026-10-31 用户口径）。 */
-    const val INITIAL_CASH = 200_000.0
+    /**
+     * 每个账户初始资金（2026-11-27 用户定稿）。
+     * 原 20 万 → 5 万：与 PC `auto_trader.VIRTUAL_CAPITAL=50000` 口径对齐，
+     * 配合 AutoTradeExecutor 的 6 层仓上限(3 万) + 最多 3 只 + 单票 20% 上限。
+     * 只影响新建账户（已有 state 文件保留其 cash，不会凭空增减真金白银）。
+     */
+    const val INITIAL_CASH = 50_000.0
 
     fun get(ctx: Context, mode: TradeMode = TradeMode.VIRTUAL): TradingGateway = when (mode) {
         TradeMode.VIRTUAL -> PaperTradingGateway(

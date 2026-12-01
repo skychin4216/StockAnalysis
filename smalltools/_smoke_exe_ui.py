@@ -60,7 +60,11 @@ if w:
             # 冒烟测试直接验证 collect+render 通路（worker 异步在遍历77Tab后CPU争抢可能超时）
             import _qmt_status as QS
             d = QS.collect()
-            qmt._render(d)
+            # 2026-12-01：LazyTab 只代理非下划线属性，必须走公开入口 render_snapshot
+            if hasattr(qmt, 'render_snapshot'):
+                qmt.render_snapshot(d)
+            else:
+                qmt._render(d)
             results.append(('QMT监控 refresh(collect+render)',
                             len(qmt.info.toPlainText()) > 50 and qmt.tbl.rowCount() > 0,
                             '%d字符/%d行' % (len(qmt.info.toPlainText()), qmt.tbl.rowCount())))
@@ -68,6 +72,39 @@ if w:
             results.append(('QMT监控 refresh', False, str(e)[:150]))
     else:
         results.append(('QMT监控 Tab存在', False, '未找到 qmt_monitor_tab 属性'))
+
+    # 统计页专项（2026-12-01 新增「中线选股回测」子页）
+    stats = getattr(w, 'stats_tab', None)
+    if stats:
+        try:
+            subs = [stats.inner.tabText(i) for i in range(stats.inner.count())]
+            results.append(('统计页子Tab', '中线选股回测' in subs, ' / '.join(subs)))
+            results.append(('中线选股回测 总表',
+                            stats.mid_table.rowCount() > 0,
+                            '%d行 · %s' % (stats.mid_table.rowCount(), stats.mid_status.text()[:60])))
+            results.append(('中线选股回测 分状态表',
+                            stats.mid_state_table.rowCount() > 0,
+                            '%d行' % stats.mid_state_table.rowCount()))
+        except Exception as e:
+            results.append(('统计页专项', False, str(e)[:150]))
+    else:
+        results.append(('统计页 Tab存在', False, '未找到 stats_tab 属性'))
+
+    # 运维命令专项（2026-12-01 新增：K 线维护 / 云同步 / 事件与新闻）
+    ops = getattr(w, 'ops_tab', None)
+    if ops:
+        try:
+            subs = [ops.inner.tabText(i) for i in range(ops.inner.count())]
+            results.append(('运维命令子Tab', len(subs) == 3, ' / '.join(subs)))
+            results.append(('K线维护 概况', 'MB' in ops.kline.status.text(),
+                            ops.kline.status.text()[:90]))
+            results.append(('事件与新闻 概览', '事件库' in ops.intel.log.toPlainText(),
+                            ops.intel.log.toPlainText().splitlines()[0][:60]
+                            if ops.intel.log.toPlainText() else '空'))
+        except Exception as e:
+            results.append(('运维命令专项', False, str(e)[:150]))
+    else:
+        results.append(('运维命令 Tab存在', False, '未找到 ops_tab 属性'))
 
 print('=== exe UI 冒烟测试 ===')
 print('Tab 总数', total)

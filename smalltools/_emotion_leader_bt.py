@@ -341,8 +341,8 @@ def main():
         if code not in infos:
             try:
                 sys.path.insert(0, os.path.join(BASE, "smalltools"))
-                from _review_tools import _Bars
-                snaps = _Bars().snaps(code)
+                from _review_tools import _sina_snaps
+                snaps = _sina_snaps(code, 300)
                 p = prep(snaps)
                 if p is not None:
                     infos[code] = p
@@ -362,7 +362,7 @@ def main():
             if dt >= "2026-07-20":
                 july_j = k
                 break
-        if july_j is None or july_j < MIN_BARS or july_j > p["n"] - 1:
+        if july_j is None or july_j < SLOPE_WIN or july_j > p["n"] - 1:
             july_j = max(MIN_BARS, p["n"] - 21)
         for tag, j in (("current", p["n"] - 1), ("july_start", july_j)):
             f = feats_at(p, j)

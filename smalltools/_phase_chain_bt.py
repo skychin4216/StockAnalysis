@@ -50,6 +50,13 @@ _STAKE_OF = {"BULLISH": "bullish", "OSCILLATION": "oscillation",
 
 _IDX = ("sh000001", "sz399001", "sz399006")
 
+# 2026-11-30：外部注入「四相链 usecase」的工厂钩子（供 A/B 脚本跑旧链基线用）。
+# PHASE_USECASE_FACTORY(period, stake) -> usecase dict 或 None。
+# 存在时，四相链用返回的 dict 跑（**不改任何 XML 文件**），
+# 用于「同一份生产 usecase、只换 C/D 相引用」的基线对比。
+# 见 smalltools/_long_chain_ab.py（v1 曾临时改写生产 XML，会污染守护进程，已废弃）。
+PHASE_USECASE_FACTORY = None
+
 
 def build_asof_cache(cache, asof):
     """全量库切成 date<=asof 的子库（与 _bt_2020 同口径，保证无未来函数）。"""
@@ -82,7 +89,12 @@ def cache_key(cache, code):
 
 
 def fwd_ret(cache, code, asof, n):
-    """asof 起第 n 个交易日收盘相对 asof 收盘的涨幅（%）。数据不足返回 None。"""
+    """asof 起第 n 个交易日收盘相对 asof 收盘的涨幅（%）。数据不足返回 None。
+
+    2026-11-29 数据卫生：kline_store 有 53 只高分红票的「前复权」实为加法复权，
+    2016 年前出现近零/负收盘（如 sh601288 2013 收 0.004），会产生 +528% 假收益。
+    按 docs 手册已确认口径过滤：close<=0 或单日 |涨跌|>21% 的坏点直接丢弃。
+    """
     snaps = (cache.get(code) or {}).get("snaps") or []
     idx = None
     for i, s in enumerate(snaps):
@@ -93,9 +105,16 @@ def fwd_ret(cache, code, asof, n):
         return None
     c0 = snaps[idx].get("close")
     c1 = snaps[idx + n].get("close")
-    if not c0 or not c1:
+    if not c0 or not c1 or float(c0) <= 0 or float(c1) <= 0:
         return None
-    return (c1 / c0 - 1.0) * 100.0
+    # 窗口内任一单日 |涨跌|>21% 视为复权坏点
+    for j in range(idx + 1, idx + n + 1):
+        p, c = snaps[j - 1].get("close"), snaps[j].get("close")
+        if not p or not c or float(p) <= 0 or float(c) <= 0:
+            return None
+        if abs(float(c) / float(p) - 1.0) > 0.21:
+            return None
+    return (float(c1) / float(c0) - 1.0) * 100.0
 
 
 def state3_usecase(period, state):
@@ -137,17 +156,47 @@ def is_main_board(code):
     return not c.startswith(("sz300", "sz301", "sh688", "bj"))
 
 
-def run_chain(uid, cache, asof, period, usecase=None, board="all"):
-    """跑一条链，返回 [(code, score)]（按分数降序）。失败返回 None。"""
+def run_chain(uid, cache, asof, period, usecase=None, board="all",
+              picks_from="orders", cand_node="n_smart", overrides=None):
+    """跑一条链，返回 [(code, score)]（按分数降序）。失败返回 None。
+
+    2026-11-29：picks_from="cand" 时改取 `cand_node` 的 stage 输出作为样本
+    （中线 n_smart 每锚点稳定 ~5 只，终极 orders 仅 1/12 锚点出票、样本不足以
+    做节点消融）。仅用于消融诊断，不代表生产实际下单口径。
+
+    overrides: {module: {param: value}} 透传给 UseCaseRunner，用于参数网格 A/B。
+    """
     try:
-        runner = UseCaseRunner(uid, cache=cache, asof=asof, period=period)
-        res = runner.run(usecase=usecase) if usecase else runner.run()
+        runner = UseCaseRunner(uid, cache=cache, asof=asof, period=period,
+                               overrides=overrides)
+        res = runner.run(usecase=usecase, with_stages=(picks_from == "cand")) \
+            if usecase else runner.run(with_stages=(picks_from == "cand"))
         out = []
-        for o in res.get("orders") or []:
-            sid = o.get("secid") or o.get("code")
-            if sid:
-                sid = cache_key(cache, sid) or sid
-                out.append((sid, float(o.get("score") or 0.0)))
+        if picks_from == "cand":
+            stages = res.get("stages") or {}
+            cand = stages.get(cand_node) or []
+            if cand and not isinstance(cand, (list, tuple)):
+                cand = list(cand) if isinstance(cand, (set, dict)) else []
+            for item in cand:
+                if isinstance(item, (tuple, list)) and len(item) >= 2:
+                    sid, sc = item[0], item[1]
+                elif isinstance(item, dict):
+                    sid = item.get("secid") or item.get("code") or item.get("symbol")
+                    sc = item.get("score") or item.get("strength") or 0.0
+                else:
+                    continue
+                if sid:
+                    sid = cache_key(cache, sid) or sid
+                    try:
+                        out.append((sid, float(sc or 0.0)))
+                    except (TypeError, ValueError):
+                        out.append((sid, 0.0))
+        else:
+            for o in res.get("orders") or []:
+                sid = o.get("secid") or o.get("code")
+                if sid:
+                    sid = cache_key(cache, sid) or sid
+                    out.append((sid, float(o.get("score") or 0.0)))
         # 板块口径（2026-11-01）：APK 选股入口「仅主板」默认**开**，
         # 线上真实选股里双创/北交根本不进候选池 → 回测必须同口径，
         # 否则四相 top1 会被双创长期占据（实测 43/43 全双创，三态 26/26 全主板）。
@@ -161,19 +210,27 @@ def run_chain(uid, cache, asof, period, usecase=None, board="all"):
 
 
 def summarize(cache, picks, asof, ks, fwds):
-    """top-k 前向均值/胜率。返回 {k: {n: (mean, winrate, cnt)}}。"""
+    """top-k 前向均值/胜率。返回 {k: {n: (mean, winrate, cnt)}}。
+
+    2026-11-29：同时把每笔前向收益存到 `raw` 字段（{k: {n: [ret, ...]}}），
+    供消融/盈亏比(PF)计算消费；不改变原三元组结构，旧调用方不受影响。
+    """
     out = {}
+    raw = {}
     for k in ks:
         top = picks[:k]
         out[k] = {}
+        raw[k] = {}
         for n in fwds:
             vals = [v for v in (fwd_ret(cache, c, asof, n) for c, _ in top) if v is not None]
+            raw[k][n] = vals
             if vals:
                 out[k][n] = (sum(vals) / len(vals),
                              sum(1 for v in vals if v > 0) * 100.0 / len(vals),
                              len(vals))
             else:
                 out[k][n] = (None, None, 0)
+    out["_raw"] = raw
     return out
 
 
@@ -197,6 +254,7 @@ def main():
     ap = argparse.ArgumentParser(description="四相链 vs 三态链 前向收益对比")
     ap.add_argument("--period", default="short", choices=["short", "mid", "long"])
     ap.add_argument("--start", default="2021-01-01")
+    ap.add_argument("--end", default=None, help="截止日期（含），默认最新交易日；用于锁定回测窗口右端")
     ap.add_argument("--recent", type=int, default=12, help="只跑最近 N 个锚点（0=全部）")
     ap.add_argument("--step", type=int, default=1, help="锚点采样间隔（2=隔月取一个，用于消融提速）")
     ap.add_argument("--anchor", default="month", choices=["month", "week"],
@@ -207,6 +265,13 @@ def main():
                     help="只跑四相 / 只跑三态 / 两条都跑（三态含 AI 等慢节点，耗时更长）")
     ap.add_argument("--board", default="main", choices=["main", "all"],
                     help="选股板块口径：main=只选主板（对齐 APK「仅主板」默认开）/ all=全市场")
+    ap.add_argument("--picks-from", default="orders", choices=["orders", "cand"],
+                    help="样本来源：orders=最终订单（生产口径）/ cand=候选节点输出（消融诊断用）")
+    ap.add_argument("--cand-node", default="n_smart",
+                    help="--picks-from cand 时取哪个 stage 节点，默认 n_smart")
+    ap.add_argument("--strict-override", default="",
+                    help="strict_selection 参数网格覆盖，k=v;k=v，如 "
+                         "convergenceThreshold=4;minDrawdownPct=15")
     ap.add_argument("--no-by-state", action="store_true",
                     help="不输出 牛/震荡/熊 分档表（默认输出，用户口径：必须分市场状态统计）")
     ap.add_argument("--out", default=None)
@@ -221,6 +286,14 @@ def main():
         args.only = "state3"
     ks = [int(x) for x in args.k.split(",") if x.strip()]
     fwds = [int(x) for x in args.fwd.split(",") if x.strip()]
+    overrides = None
+    if args.strict_override:
+        overrides = {"strict_selection": {}}
+        for pair in args.strict_override.split(";"):
+            if "=" in pair:
+                kk, vv = pair.split("=", 1)
+                overrides["strict_selection"][kk.strip()] = vv.strip()
+        print("strict_selection 覆盖:", overrides)
 
     print("加载 K 线库 …")
     cache = load_cache()
@@ -247,6 +320,8 @@ def main():
                 anchors.append(cands[-1])
     if args.step > 1:
         anchors = anchors[::args.step]
+    if args.end:
+        anchors = [a for a in anchors if a <= args.end]
     if args.recent:
         anchors = anchors[-args.recent:]
     print("周期=%s 锚点 %d 个：%s ~ %s" % (args.period, len(anchors),
@@ -262,12 +337,22 @@ def main():
         ac = build_asof_cache(cache, asof)
 
         t1 = time.time()
+        ph_uc = None
+        if PHASE_USECASE_FACTORY is not None:
+            try:
+                ph_uc = PHASE_USECASE_FACTORY(args.period, stake)
+            except Exception as e:  # noqa: BLE001
+                print("  ⚠ PHASE_USECASE_FACTORY 失败: %s" % e)
+                ph_uc = None
         ph = (run_chain("phase_%s_%s" % (args.period, stake), ac, asof, args.period,
-                        board=args.board)
+                        usecase=ph_uc, board=args.board, picks_from=args.picks_from,
+                        cand_node=args.cand_node)
               if args.only != "state3" else []) or []
         t2 = time.time()
         lg = (run_chain("state3_%s" % args.period, ac, asof, args.period,
-                        usecase=state3_usecase(args.period, state), board=args.board)
+                        usecase=state3_usecase(args.period, state), board=args.board,
+                        picks_from=args.picks_from, cand_node=args.cand_node,
+                        overrides=overrides)
               if args.only != "phase" else []) or []
         t3 = time.time()
 
@@ -278,15 +363,18 @@ def main():
             b = [c for c, _ in lg[:k]]
             overlap[k] = (sum(1 for c in b if c in a) * 100.0 / len(b)) if b else None
 
+        ph_sum = summarize(cache, ph, asof, ks, fwds)
+        lg_sum = summarize(cache, lg, asof, ks, fwds)
         row = {
             "asof": asof, "state": state, "stake": stake,
             "phase_n": len(ph), "state3_n": len(lg),
-            "phase": summarize(cache, ph, asof, ks, fwds),
-            "state3": summarize(cache, lg, asof, ks, fwds),
+            "phase": ph_sum, "state3": lg_sum,
             "overlap": overlap,
             "phase_ms": int((t2 - t1) * 1000), "state3_ms": int((t3 - t2) * 1000),
             "phase_codes": [c for c, _ in ph[:max(ks)]],
             "state3_codes": [c for c, _ in lg[:max(ks)]],
+            "phase_rets_raw": ph_sum.get("_raw"),
+            "state3_rets_raw": lg_sum.get("_raw"),
         }
         rows.append(row)
         print("  [%d/%d] %s %-12s 四相 %d 只(%dms) / 三态 %d 只(%dms)"

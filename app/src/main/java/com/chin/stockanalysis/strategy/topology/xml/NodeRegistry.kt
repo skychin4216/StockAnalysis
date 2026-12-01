@@ -452,7 +452,11 @@ object NodeRegistry {
         }
 
         // AI
-        register("ai_predict") { _, _ -> AIPredictNode() }
+        // 2026-11-30 中线四臂：fallbackOrder 决定 n_ai 兜底顺序（def_first/merge_first/legacy），
+        // 与 PC `usecase_pipeline._AI_FALLBACK_ORDERS` 同表；XML 不写时默认 def_first（生产口径）。
+        register("ai_predict") { _, config ->
+            AIPredictNode(fallbackOrder = config["fallbackOrder"] ?: "def_first")
+        }
         // 2026-10-13 Agent 打分节点（题材维度 5 维 = 深度/专家/智能体 multi-agent）。
         // 与 Python usecase_pipeline._agent_score 同构、双端同读 usecases/agent_score_*.xml（单一事实源）。
         register("agent_score") { _, config ->
@@ -931,6 +935,18 @@ object NodeRegistry {
     // 高股息周期股埋伏（2026-10-27）：读 PC 同步的 data/_dividend_watch.json 缓存展示
     register("dividend_scan") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.DividendScanNode() }
     register("dividend_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.DividendOutputNode() }
+    // 长线价值闸（2026-11-29）：PC _long_value_gate.py 的 Kotlin 镜像，phase_c_score_long_pipeline.xml 使用
+    register("long_value_gate") { _, config ->
+        com.chin.stockanalysis.strategy.topology.nodes.LongValueGateNode(
+            sourceNode = config["sourceNode"] ?: "n_screen",
+            minDivYield = config["minDivYield"]?.toDoubleOrNull() ?: 4.0,
+            minDivFinRatio = config["minDivFinRatio"]?.toDoubleOrNull() ?: 1.0,
+            // 2026-12-01 起缺参默认 false（生产已放开行业限定，手册 §148.9）
+            cyclicalOnly = (config["cyclicalOnly"] ?: "false").lowercase() != "false",
+            sectorBlacklist = (config["sectorBlacklist"] ?: "").split(",")
+                .map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        )
+    }
 
         // ══════════ 九转 + 大盘闸（nine_turn_pipeline.xml，2026-10-25；exe/apk 共用）═══════════
         // 统计依据：TD9 基础 T+5 胜率 53.1%，但指数 MA20 上方 44.6%/-0.41%（负期望）→

@@ -143,6 +143,38 @@ class StockDetailFragment : Fragment() {
                 }
             }
         }
+
+        /**
+         * 构造打开 [StockDetailActivity] 的 Intent（独立 Activity 承载详情页，返回键 finish 回主界面）。
+         * 参数与 [newInstance] 完全一致；arguments Bundle 经 Intent 透传给托管 Fragment。
+         */
+        fun buildIntent(
+            ctx: Context,
+            stockCode: String,
+            stockName: String,
+            price: Double = 0.0,
+            changePct: Double = 0.0,
+            sectorName: String = "",
+            autoExpandAi: Boolean = true,
+            holdOp: String? = null,
+            holdDisc: String? = null,
+            holdBuyDate: String? = null,
+            holdPnl: Double = 0.0,
+            holdMainCost: Double = 0.0,
+            holdTrapCost: Double = Double.NaN,
+            holdBand: String? = null,
+            holdQty: Int = 0,
+            holdCost: Double = 0.0,
+            holdParam: String? = null
+        ): android.content.Intent {
+            val f = newInstance(
+                stockCode, stockName, price, changePct, sectorName, autoExpandAi,
+                holdOp, holdDisc, holdBuyDate, holdPnl, holdMainCost, holdTrapCost,
+                holdBand, holdQty, holdCost, holdParam
+            )
+            return android.content.Intent(ctx, StockDetailActivity::class.java)
+                .putExtra(StockDetailActivity.EXTRA_ARGS, f.arguments)
+        }
     }
 
     private lateinit var root: LinearLayout
@@ -3317,12 +3349,9 @@ class StockDetailFragment : Fragment() {
                                     .firstOrNull()?.close ?: 0.0
                             }.getOrDefault(0.0)
                         }
-                        val d = StockDetailFragment.newInstance(s.code, s.name, px, 0.0, sectorName)
-                        activity?.supportFragmentManager
-                            ?.beginTransaction()
-                            ?.replace(android.R.id.content, d)
-                            ?.addToBackStack(null)
-                            ?.commit()
+                        val intent = StockDetailFragment
+                            .buildIntent(requireContext(), s.code, s.name, px, 0.0, sectorName)
+                        startActivity(intent)
                     }
                 }
             }

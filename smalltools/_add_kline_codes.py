@@ -71,7 +71,7 @@ def main():
     if not codes:
         print("没有待补代码"); return
 
-    store = _kline_store.load_store()
+    store = _kline_store.load_store(raw=True)
     today = dt.date.today().isoformat()
     todo = [c for c in codes if len(((store.get(_secid(c)) or {}).get("snaps") or [])) < 120]
     print("待补 %d 只（已有足够日线 %d 只）：%s" % (len(todo), len(codes) - len(todo), ",".join(todo)))

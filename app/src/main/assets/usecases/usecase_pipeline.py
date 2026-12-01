@@ -2129,6 +2129,16 @@ def _as_score_pairs(pool):
     return out, bad
 
 
+def _as_score_pairs_loose(pool):
+    """在 _as_score_pairs 基础上再兼容 list[str]（如 n_defensive 裸代码池）。"""
+    pairs, bad = _as_score_pairs(pool)
+    if pairs or not isinstance(pool, (list, tuple)):
+        return pairs, bad
+    loose = [(str(x), 0.0) for x in pool
+             if isinstance(x, str) and _is_stock_code(x)]
+    return loose, bad
+
+
 def _cw_channel_state(snaps, idx, win=120):
     if idx < win:
         return (None, None)
@@ -3415,11 +3425,65 @@ def _leader_concept_boost(ctx, node, inputs):
     return out
 
 
+# ── 中线四臂（A/B/C/D/E）兜底顺序表（2026-11-30，用户口径「四臂全部保留 + 出票打标」）──
+#   A = 修前基线：兜底只认 n_smart/n_idiom/n_ancestral/n_boost → 牛市链（newsguard/finance 都空）
+#       n_ai 空转 → 18 年 0 成交（§140.9 结构性发现）。
+#   B = 兜底补齐但 n_merge 排在 n_defensive 之前 + 牛市高位闸 -8。
+#   C = B + 牛市关高位闸（maxPos60=0）。
+#   D = n_defensive 排 n_merge 之前 + 关高位闸（当前生产口径，§140.12 D 臂）。
+#   E = D 的折中：高位闸 -3（用户 2026-11-30 提的「回撤折中」对照）。
+#   ⚠ 顺序很关键：n_defensive 必须在 n_merge 之前 —— 震荡/熊市靠防御池供票（§140.9 熊市
+#     13 笔 +19.40%），若让 n_merge 抢先，熊市会退化成趋势票（+5.22%）。
+_AI_FALLBACK_LEGACY = ("n_smart", "n_idiom", "n_ancestral", "n_boost")
+_AI_FALLBACK_DEF_FIRST = ("n_smart", "n_idiom", "n_ancestral", "n_boost",
+                          "n_newsguard", "n_finance", "n_pe_peer",
+                          "n_defensive", "defensive_dividend", "n_heat", "heat_score",
+                          "n_merge", "n_base_guard")
+_AI_FALLBACK_MERGE_FIRST = ("n_smart", "n_idiom", "n_ancestral", "n_boost",
+                            "n_newsguard", "n_finance", "n_pe_peer",
+                            "n_merge", "n_base_guard",
+                            "n_defensive", "defensive_dividend",
+                            "n_heat", "heat_score")
+_AI_FALLBACK_ORDERS = {"def_first": _AI_FALLBACK_DEF_FIRST,
+                       "merge_first": _AI_FALLBACK_MERGE_FIRST,
+                       "legacy": _AI_FALLBACK_LEGACY}
+
+MID_ARMS = {
+    "A": {"fallback": "legacy", "maxPos60": -8, "desc": "修前基线（兜底缺4键）"},
+    "B": {"fallback": "merge_first", "maxPos60": -8, "desc": "兜底补齐+merge先+保留高位闸"},
+    "C": {"fallback": "merge_first", "maxPos60": 0, "desc": "B+牛市关高位闸"},
+    "D": {"fallback": "def_first", "maxPos60": 0, "desc": "防御池先+关高位闸（生产）"},
+    "E": {"fallback": "def_first", "maxPos60": -3, "desc": "D 折中：高位闸 -3"},
+}
+MID_ARM_DEFAULT = "D"
+
+# 2026-12-01：按行情状态选主臂（用户口径「熊市/震荡/牛市各选哪个最好」）。
+# 依据（候选级 §140.13.2 + 逐笔 §140.9/§140.12 交叉）：
+#   BULLISH     → B 候选级 f20 80.0%/+7.34%、f60 80.0%/+16.38%（n=5）：高位闸在牛市有效
+#   OSCILLATION → C B/C 在震荡链上数据完全等价（高位闸只在牛市链切换），C 覆盖 51 笔最多
+#   BEARISH     → D 候选级 merge 先亏更少（-4.02% vs -8.72%），但逐笔熊市 13 笔 +19.40%
+#                  靠防御池供票；生产是「做T+止损」逐笔口径，故取 D
+#   CRASH       → D 候选级 f20 66.7%/+2.21%，四臂中唯一显著抗跌
+# ⚠ 分状态每格样本仅 3~26 笔，属小样本方向性结论；MID_ARM_MODE=single 可回落固定 D。
+MID_STATE_ARMS = {
+    "BULLISH": "B",
+    "OSCILLATION": "C",
+    "BEARISH": "D",
+    "CRASH": "D",
+    "UNKNOWN": MID_ARM_DEFAULT,
+}
+
+
 @register("ai_predict")
 def _ai_predict(ctx, node, inputs):
     """AI 精选（回测近似，与 APK AIPredictNode 同语义）：
     仅当过滤后候选 >3 才收敛 top take（真实 APK 在此对 >3 候选调 LLM 精选取 top5）；
     ≤3 只全保留，不调用 AI。"""
+    # 2026-11-30：四臂并行时记录本次实际用的 config，供 eval_mid_arms 复用（take 等）。
+    try:
+        ctx.last_ai_cfg = dict(node.config or {})
+    except Exception:  # noqa: BLE001
+        pass
     # 2026-09-27 重排：n_ai 改为「参数驱动读上游」——sourceNode（重排后 = n_mf_consol）
     # 指向加权后的 scored；上游节点输出为 dict 时取其 "scored" 字段。
     # 现有输入参数全部保留为兜底：n_mf_consol.scored → n_smart → n_idiom →
@@ -3434,12 +3498,137 @@ def _ai_predict(ctx, node, inputs):
         if isinstance(_mf, dict) and _mf.get("scored"):
             scored = _mf["scored"]
     if not scored:
-        scored = (ctx.get("n_smart") or ctx.get("n_idiom")
-                  or ctx.get("n_ancestral") or ctx.get("n_boost") or [])
+        # 2026-11-29：中线删掉 n_smart/n_idiom/n_ancestral/n_boost 后，兜底要能吃到
+        # n_pe_peer（Passthrough 可能给 dict），统一走 _as_score_pairs 归一化。
+        # 2026-11-30：补齐「删点后真正的上游」。原列表漏了 n_finance/n_pe_peer/n_merge/n_base_guard，
+        #   导致看涨链（n_newsguard/n_finance 都输出 0）时 n_ai 空转 → n_orders 无单 →
+        #   中线 22 个 BULLISH 锚点 18 年 0 成交（§140.9 结构性发现）。
+        #   顺序很关键：n_defensive 必须排在 n_merge 之前 —— 震荡/熊市靠防御池供票
+        #   （§140.9：熊市 13 笔 +19.40%），若让 n_merge 抢先，熊市会退化成趋势票（+5.22%）。
+        #   牛市里 n_defensive 通常为空，自然回落到 n_merge，正是这次要修的场景。
+        # 2026-11-30：顺序可由 config.fallbackOrder 覆盖（四臂 A/B/C/D/E 用），
+        #   默认 def_first = 生产口径；APK AIPredictNode 同参数字段。
+        _order_key = str(node.config.get("fallbackOrder") or "def_first")
+        _order = _AI_FALLBACK_ORDERS.get(_order_key) or _AI_FALLBACK_DEF_FIRST
+        for _key in _order:
+            _v = ctx.get(_key)
+            if not _v:
+                continue
+            scored, _bad = _as_score_pairs_loose(_v)
+            if scored:
+                break
     take = int(node.config.get("take", 5))
     top = scored if len(scored) <= 3 else scored[:take]
     ctx.stage("n_ai", top)
     return top
+
+
+def eval_mid_arms(ctx, arms=None):
+    """中线四臂低成本重算（2026-11-30）：复用同一次 DAG 的 stage 输出，
+    只重跑 n_ai（换兜底顺序）→ n_orders（换 maxPos60），返回 {arm: [order, ...]}。
+
+    为什么不在 DAG 里跑 5 遍：上游 n_pool→n_merge→n_defensive 才是耗时大头（~100s），
+    四臂之间只差「兜底顺序」和「高位闸」两个标量，重跑末两节点即可（毫秒级）。
+    调用方（AutoQuant/usecase_screen.py）负责合并去重与打标。
+    """
+    arms = arms or list(MID_ARMS)
+    ai_cfg = dict(getattr(ctx, "last_ai_cfg", None) or {"take": 5})
+    od_cfg = dict(getattr(ctx, "last_orders_cfg", None) or {})
+    if not od_cfg:
+        return {}
+    base_ai = ctx.stage_outputs.get("n_ai")
+    base_orders = list(ctx.orders or [])
+    # 高位闸只在「牛市链」上按臂切换：震荡/熊市链四臂一致（XML 里本来就是 -8，
+    # 靠粘合低吸，这道闸有效）。方向取 ctx.direction，缺失则从 n_market_direction 推。
+    _dir = str(getattr(ctx, "direction", "") or "").upper()
+    if not _dir:
+        _md = ctx.stage_outputs.get("n_market_direction") or {}
+        if isinstance(_md, dict):
+            _dir = str(_md.get("direction") or _md.get("state") or "").upper()
+    _is_bull = _dir.startswith("BULL")
+    _base_pos = str(od_cfg.get("maxPos60", "-8"))
+    # 四臂重算时关掉 agent 打分：n_orders 的 AGENT_ORDER_SCORE 可能走 LLM（每轮 3s+×5 臂）。
+    # 它只影响排序不影响成员集合，臂标记不受影响；基础那一次已按生产口径付过成本。
+    _prev_ag = os.environ.get("AGENT_ORDER_SCORE")
+    os.environ["AGENT_ORDER_SCORE"] = "off"
+    out = {}
+    try:
+        for arm in arms:
+            d = MID_ARMS.get(arm)
+            if not d:
+                continue
+            _ai = Node("n_ai", "AI精选", "ai_predict",
+                       dict(ai_cfg, fallbackOrder=d["fallback"]))
+            _od = Node("n_orders", "买入订单生成", "generate_orders",
+                       dict(od_cfg, maxPos60=str(d["maxPos60"]) if _is_bull else _base_pos))
+            _n0 = len(ctx.notes)
+            try:
+                _pairs = _ai_predict(ctx, _ai, None)
+                _orders = _generate_orders(ctx, _od, _pairs) or []
+            except Exception as e:  # noqa: BLE001
+                ctx.notes.append("[%s] 四臂重算失败：%s" % (arm, e))
+                _orders = []
+            finally:
+                del ctx.notes[_n0:]
+            out[arm] = [dict(o) for o in _orders]
+    finally:
+        if base_ai is None:
+            ctx.stage_outputs.pop("n_ai", None)
+        else:
+            ctx.stage_outputs["n_ai"] = base_ai
+        ctx.orders = base_orders
+        if _prev_ag is None:
+            os.environ.pop("AGENT_ORDER_SCORE", None)
+        else:
+            os.environ["AGENT_ORDER_SCORE"] = _prev_ag
+    return out
+
+
+def merge_arm_orders(arm_orders, cap=5, prefer=None, keep_base=True):
+    """把 {arm: [order]} 合并成 [order]，每只票带 arm 标记（多臂命中 → "B,C,D"）。
+
+    合并口径（2026-11-30 用户口径「四臂全部保留 + 出票打标」）：
+      · keep_base=True（默认）：**先整臂保留 prefer[0]（默认 D=生产臂）的全部票**，
+        名额有余额才用其它臂的票补齐（按「命中臂数 → score」排序）。
+        这样生产结果不因打标而变，标记只是信息增量。
+      · keep_base=False：完全按「多臂共识优先」重排后取 cap（会牺牲 D 臂独有票）。
+    cap = 合并后总名额（用户口径单轮 5 只）。
+    """
+    prefer = prefer or [MID_ARM_DEFAULT]
+    base_arm = prefer[0]
+    best = {}
+    for arm, lst in arm_orders.items():
+        for idx, o in enumerate(lst or []):
+            sid = o.get("secid") or o.get("code")
+            if not sid:
+                continue
+            rec = best.get(sid)
+            if rec is None:
+                rec = {"order": o, "arms": [], "score": float(o.get("score") or 0),
+                       "base_rank": None}
+                best[sid] = rec
+            if arm not in rec["arms"]:
+                rec["arms"].append(arm)
+            if arm == base_arm and rec["base_rank"] is None:
+                rec["base_rank"] = idx
+            if float(o.get("score") or 0) > rec["score"]:
+                rec["order"], rec["score"] = o, float(o.get("score") or 0)
+    rows = list(best.values())
+    if keep_base:
+        base = sorted([r for r in rows if r["base_rank"] is not None],
+                      key=lambda r: r["base_rank"])
+        others = sorted([r for r in rows if r["base_rank"] is None],
+                        key=lambda r: (-len(r["arms"]), -r["score"]))
+        rows = base[:cap] + others[:max(0, cap - len(base))]
+    else:
+        rows = sorted(rows, key=lambda r: (-len(r["arms"]), -r["score"]))[:cap]
+    out = []
+    for r in rows[:max(1, int(cap))]:
+        o = dict(r["order"])
+        o["arm"] = ",".join(r["arms"])
+        o["arm_agree"] = len(r["arms"])
+        out.append(o)
+    return out
 
 
 def _candle_veto_bearish(snaps):
@@ -4287,6 +4476,66 @@ def _hold_aware_trim(ctx, node_id, orders, max_hold, buffer, margin, min_hold_da
     return out
 
 
+def _value_keep(ctx, cid):
+    """长线价值票判定（2026-11-29）：当前 usecase 是 long 周期，且该票过了
+    「高息×周期×分红融资比>1」价值闸（ctx.stage("long_value_gate")）。
+
+    用于两处豁免：
+      ① E 相 generate_orders 的「趋势=下跌」短线入场闸；
+      ② C 相 phase_score 的六项严选硬淘汰（见 `_phase_core._relax_value_keep`）。
+
+    开关：PHASE_RELAX_VALUE=0 关闭（恢复原口径）。
+    """
+    if str(os.environ.get("PHASE_RELAX_VALUE", "1")).lower() in ("0", "false", "off", "no"):
+        return False
+    ucfg = getattr(ctx, "usecase_cfg", None) or {}
+    if str(ucfg.get("period") or "").lower() != "long":
+        return False
+    gate = ctx.get("long_value_gate") or ctx.get("n_long_value_gate") or []
+    bare = str(cid or "")[-6:]
+    for it in gate:
+        code = None
+        if isinstance(it, (list, tuple)) and it:
+            code = str(it[0])
+        elif isinstance(it, dict):
+            code = str(it.get("code") or "")
+        elif isinstance(it, str):
+            code = it
+        if code and code[-6:] == bare:
+            return True
+    return False
+
+
+def _enrich_with_deadline(fn, budget, *args, **kwargs):
+    """2026-11-30：给 Agent 打分区加 wall-clock 预算，防止拖死 n_orders。
+
+    根因：`_call_llm` 单次 timeout=40s，但 `enrich_candidates` 对 top_k 只票 × 多维
+    串行调用，最坏 5×5×40≈1000s；期间 n_orders 不返回 → 整轮 publish 卡死 →
+    orders.json 不更新 → QMT 无单可下（表现为「有委托记录、无成交」）。
+    超预算直接放弃本轮 Agent 分，退回纯 DAG 分排序，订单照常生成。
+    预算用 AGENT_ORDER_BUDGET_SEC 覆盖（默认 90s）。
+    """
+    import threading
+
+    box = {}
+
+    def _run():
+        try:
+            box["r"] = fn(*args, **kwargs)
+        except Exception as e:  # noqa: BLE001
+            box["e"] = e
+
+    t = threading.Thread(target=_run, daemon=True)
+    t.start()
+    t.join(max(1.0, float(budget)))
+    if t.is_alive():
+        print("[agent_score] 超预算 %.0fs，放弃本轮 Agent 分（退回 DAG 分）" % float(budget), flush=True)
+        return None
+    if box.get("e") is not None:
+        raise box["e"]
+    return box.get("r")
+
+
 @register("generate_orders")
 def _generate_orders(ctx, node, inputs):
     """买入订单生成：scored → orders。
@@ -4305,6 +4554,11 @@ def _generate_orders(ctx, node, inputs):
     （sourceNode=inst_buy_recent 的 dict）命中票**跳过三重拦截**直接生成订单——
     回测 6398 事件显示放开组 fwd10 胜率57%/均+2.2% 全面优于放行组，机构在下跌
     中接货后反弹概率更高（详见循环内 inst_buy 分支注释）。"""
+    # 2026-11-30：四臂并行（eval_mid_arms）需要复用本次真实 config，这里留痕。
+    try:
+        ctx.last_orders_cfg = dict(node.config or {})
+    except Exception:  # noqa: BLE001
+        pass
     scored = ctx.get(node.config.get("sourceNode") or "n_ai") or []
     inst_buy = isinstance(scored, dict)
     direct_reason = {}
@@ -4665,9 +4919,12 @@ def _generate_orders(ctx, node, inputs):
             else:
                 _per = str((getattr(ctx, "adaptive", None) or {}).get("period") or "short").lower()
                 _topk = min(len(_cands), 2 if _per == "short" else 5)
-            _sa = enrich_candidates(_theme, _cands, top_k=_topk,
-                                    use_llm=os.environ.get("AGENT_SCORE_LLM", "auto"),
-                                    mode=os.environ.get("AGENT_ORDER_MODE", "fused"))
+            _sa = _enrich_with_deadline(
+                enrich_candidates,
+                os.environ.get("AGENT_ORDER_BUDGET_SEC", "90"),
+                _theme, _cands, top_k=_topk,
+                use_llm=os.environ.get("AGENT_SCORE_LLM", "auto"),
+                mode=os.environ.get("AGENT_ORDER_MODE", "fused"))
             if _sa:
                 # 2026-10-25 用户需求「打分系统必须打印」：明细进 notes（→ 推送/归档）与控制台。
                 _md = os.environ.get("AGENT_ORDER_MODE", "fused")
@@ -4793,6 +5050,18 @@ def _generate_orders(ctx, node, inputs):
                 continue
         if "trend" not in bypass:
             tm = _trend_match_3way(snaps)
+            if tm["label"] == "下跌":
+                # 2026-11-29 长线价值豁免：过了「高息×周期×分红融资比」价值闸的长线票，
+                # 不因「趋势=下跌」被拦 —— 周期股在周期低位天然处于下跌趋势，
+                # 用短线入场闸会把长线价值宇宙清空（实测 6 只 → 0 单）。
+                # 只对 long 周期 + 价值闸白名单生效，其他周期口径不变。
+                if _value_keep(ctx, cid):
+                    ctx.notes.append("[%s] 🟢 %s(%s) 长线价值票：趋势=下跌不拦截"
+                                     "（高息×周期×分红融资比>1 已过闸，周期低位属常态）"
+                                     % (node.id, name, cid))
+                    tm = {"label": "非下跌", "detail": tm.get("detail") or ""}
+                else:
+                    tm = tm
             if tm["label"] == "下跌":
                 # 2026-10-25 动态日内闸门（intradayGate = off / report / on，默认 report）
                 #   隔离回测（_gate_isolation_intraday.py，2019-2026 全池、65991 个「下跌+超跌」事件）：
@@ -9901,6 +10170,20 @@ def _register_phase_nodes():
 _register_phase_nodes()
 
 
+def _register_long_value_gate():
+    """长线价值闸（2026-11-29）：高股息 × 周期 × 分红融资比>1 × 不ST。
+
+    双端镜像：APK `LongValueGateNode.kt` + NodeRegistry("long_value_gate")。
+    """
+    @register("long_value_gate")
+    def _node_long_value_gate(ctx, node, inputs):
+        from _long_value_gate import long_value_gate as _fn
+        return _fn(ctx, node, inputs)
+
+
+_register_long_value_gate()
+
+
 def _register_board_pos_gate_node():
     """板块位置闸节点（2026-11-08）：可插拔版，供独立 pipeline 复用。
 
@@ -10357,7 +10640,15 @@ def _news_guard(ctx, node, inputs):
     关闭技术过滤：环境变量 `NEWS_GUARD_TECH=0`（新闻拦截仍生效）。
     PC 回测无新闻 → 只跑技术过滤，与 APK 盘中行为一致。
     """
-    pool, _bad = _as_score_pairs(inputs if inputs else (ctx.get("n_smart") or []))
+    if inputs:
+        pool, _bad = _as_score_pairs_loose(inputs)
+    else:
+        pool = []
+        for _key in ("n_smart", "n_newsguard", "n_heat", "heat_score",
+                     "n_defensive", "defensive_dividend"):
+            pool, _bad = _as_score_pairs_loose(ctx.get(_key) or [])
+            if pool:
+                break
     if not pool:
         ctx.stage(node.id, pool)
         return pool
@@ -10448,8 +10739,10 @@ def _financial_health(ctx, node, inputs):
            or ctx.get("n_newsguard") or ctx.get("n_smart")
            or ctx.get("n_rot_pen") or ctx.get("n_direction")
            or ctx.get("n_inst_tips") or ctx.get("n_idiom")
-           or ctx.get("n_ancestral") or ctx.get("n_strict") or [])
-    pool, _bad = _as_score_pairs(raw)
+           or ctx.get("n_ancestral") or ctx.get("n_strict")
+           or ctx.get("n_newsguard") or ctx.get("n_heat") or ctx.get("heat_score")
+           or ctx.get("n_defensive") or ctx.get("defensive_dividend") or [])
+    pool, _bad = _as_score_pairs_loose(raw)
     if not pool:
         ctx.stage(node.id, pool)
         return pool

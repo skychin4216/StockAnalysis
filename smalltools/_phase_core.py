@@ -67,6 +67,39 @@ def _board_pref(cid):
     return main
 
 
+def _relax_value_keep(ctx, cid, period):
+    """长线价值豁免（2026-11-29）：价值闸（高息×周期×分红融资比>1）放行的票，
+    不过六项严选时降权保留而不是淘汰。
+
+    六项严选是**短线入场**条件（站上所有均线/年线、MA250 上行、缩量回踩），
+    高息周期股在周期低位时几乎必然不满足。若硬淘汰，长线价值宇宙恒为空
+    （实测：闸门出 11 只 → C1 严选后只剩 1 只）。
+
+    仅长线生效（mid/short 口径不变）。开关：
+      XML <param name="relaxValueKeep" value="false"/> 或 PHASE_RELAX_VALUE=0 关闭。
+    """
+    if str(os.environ.get("PHASE_RELAX_VALUE", "1")).lower() in ("0", "false", "off", "no"):
+        return False
+    if period != "long":
+        return False
+    gate = ctx.get("long_value_gate") or ctx.get("n_long_value_gate") or []
+    try:
+        codes = set()
+        for it in gate:
+            if isinstance(it, (list, tuple)) and it:
+                codes.add(str(it[0]))
+            elif isinstance(it, dict):
+                codes.add(str(it.get("code") or ""))
+            elif isinstance(it, str):
+                codes.add(it)
+    except TypeError:
+        return False
+    if not codes:
+        return False
+    bare = str(cid or "")[-6:]
+    return any(str(c)[-6:] == bare for c in codes)
+
+
 def _guangmo():
     """惰性加载三态核心打分器（`backtest_guangmo.analyze_snaps` + PARAMS）。"""
     if not _BG:
@@ -254,7 +287,8 @@ PERIOD_TUNE = {
               "c1MaxOut": 80, "expScale": 1.0, "wLaunch": 1.0,
               "chasePos": 97.0, "chaseChg": 8.0, "minScore": 0.0, "scorePct": 0.3},
     "long":  {"minBars": 250, "maxDrop20": 50.0, "screenMaxOut": 260,
-              "c1MaxOut": 100, "expScale": 1.0, "wLaunch": 1.0,
+              # 2026-11-29：PHASE_TUNE_WLAUNCH=0 与 baseline 完全一致 → 长线板块启动系数无正贡献，归零
+              "c1MaxOut": 100, "expScale": 1.0, "wLaunch": 0.0,
               "chasePos": 99.0, "chaseChg": 10.0, "minScore": 0.0, "scorePct": 0.3},
 }
 
@@ -865,6 +899,13 @@ def phase_score(ctx, node, inputs):
                 s = max(s_an, 30.0)
             elif period in ("mid", "long") and _bear_oversold and not an_passed:
                 s = max(s_an, 35.0)
+            elif (not an_passed and period in ("mid", "long")
+                  and _relax_value_keep(ctx, cid, period)):
+                # 2026-11-29 长线价值豁免：过了「高息×周期×分红融资比」价值闸的票，
+                # 不过六项严选（站年线/MA250上行/缩量…）时**降权保留**而不是淘汰 ——
+                # 六项严选是短线入场条件，高息周期股常在周期低位（股价低于年线），
+                # 硬淘汰会让长线宇宙恒定为空。降权分 = 严选通过数×6（越接近通过越优先）。
+                s = max(s_an, 20.0)
             elif not an_passed and period in ("mid", "long"):
                 continue
             else:

@@ -1,0 +1,379 @@
+{
+  "ts": 1795969096.1387355,
+  "name": "mid_full_backtest_2008",
+  "cmd": "python smalltools/_usecase_bt_accuracy.py --types 中线 --start 2008-01-01 --end 2026-11-27 --step 4 --partial data/backtest_accuracy/_partial_mid_2008_20261129.jsonl --json-out data/backtest_accuracy/mid_2008_20261129.json",
+  "window": {
+    "start": "2008-01-01",
+    "end": "2026-11-27",
+    "step": 4,
+    "anchor": "month",
+    "anchors": 57
+  },
+  "caliber": {
+    "engine": "生产同源 XML（mid_term_period → mid_term_{bullish,oscillation,bearish}_pipeline.xml，18 节点/16 边）",
+    "engine_fp": "83be39c011555e67",
+    "entry": "锚点次一交易日开盘买入",
+    "sell_rule": "smalltools/_full_cycle_backtest.sell_rule_for('中线', state)，含做T现金账户模型",
+    "cum_mdd": "固定本金逐笔百分比求和（非复利）；回撤基于该固定本金净值曲线",
+    "data": "data/kline_store.json 经 _kline_store.load_store_sanitized()（单日>21% 压回前收）",
+    "bad_point_filter": "持仓窗口内出现脏 K 线（close<=0 / OHLC 非正 / |日涨跌|>21%）→ 整笔剔除"
+  },
+  "n_metric_note": "n=实际成交笔数（非锚点数）；锚点 57 个，有成交 16 个（28%）。分年桶 n<=5，仅参考，不能当规则",
+  "overall": {
+    "n": 25,
+    "wr": 60.0,
+    "avg": 2.47,
+    "pf": 1.97,
+    "cum": 61.81,
+    "mdd": -21.14
+  },
+  "by_year": {
+    "2008": {
+      "n": 2,
+      "wr": 50.0,
+      "avg": 5.95,
+      "pf": 10.99,
+      "cum": 11.89
+    },
+    "2009": {
+      "n": 1,
+      "wr": 100.0,
+      "avg": 7.95,
+      "pf": null,
+      "cum": 7.95
+    },
+    "2010": {
+      "n": 3,
+      "wr": 33.3,
+      "avg": -2.61,
+      "pf": 0.52,
+      "cum": -7.82
+    },
+    "2011": {
+      "n": 5,
+      "wr": 100.0,
+      "avg": 11.14,
+      "pf": null,
+      "cum": 55.69
+    },
+    "2012": {
+      "n": 2,
+      "wr": 50.0,
+      "avg": 6.45,
+      "pf": 23.63,
+      "cum": 12.9
+    },
+    "2013": {
+      "n": 1,
+      "wr": 100.0,
+      "avg": 0.71,
+      "pf": null,
+      "cum": 0.71
+    },
+    "2017": {
+      "n": 1,
+      "wr": 0.0,
+      "avg": -7.72,
+      "pf": 0.0,
+      "cum": -7.72
+    },
+    "2018": {
+      "n": 5,
+      "wr": 60.0,
+      "avg": -2.68,
+      "pf": 0.41,
+      "cum": -13.42
+    },
+    "2021": {
+      "n": 2,
+      "wr": 100.0,
+      "avg": 8.42,
+      "pf": null,
+      "cum": 16.84
+    },
+    "2024": {
+      "n": 2,
+      "wr": 0.0,
+      "avg": -6.5,
+      "pf": 0.0,
+      "cum": -13.0
+    },
+    "2025": {
+      "n": 1,
+      "wr": 0.0,
+      "avg": -2.21,
+      "pf": 0.0,
+      "cum": -2.21
+    }
+  },
+  "by_state": {
+    "BEARISH": {
+      "n": 13,
+      "wr": 69.2,
+      "avg": 1.49,
+      "pf": 1.54,
+      "cum": 19.4
+    },
+    "CRASH": {
+      "n": 1,
+      "wr": 0.0,
+      "avg": -2.21,
+      "pf": 0.0,
+      "cum": -2.21
+    },
+    "OSCILLATION": {
+      "n": 11,
+      "wr": 54.5,
+      "avg": 4.06,
+      "pf": 2.73,
+      "cum": 44.62
+    }
+  },
+  "by_reason": {
+    "持有到期": {
+      "n": 18,
+      "wr": 77.8,
+      "avg": 5.7,
+      "pf": 18.05,
+      "cum": 102.65
+    },
+    "止损": {
+      "n": 6,
+      "wr": 0.0,
+      "avg": -9.62,
+      "pf": 0.0,
+      "cum": -57.74
+    },
+    "止盈": {
+      "n": 1,
+      "wr": 100.0,
+      "avg": 16.9,
+      "pf": null,
+      "cum": 16.9
+    }
+  },
+  "trades": [
+    {
+      "anchor": "2008-02-14",
+      "state": "OSCILLATION",
+      "code": "sh600583",
+      "name": "海油工程",
+      "ret": 13.08,
+      "reason": "持有到期"
+    },
+    {
+      "anchor": "2008-02-14",
+      "state": "OSCILLATION",
+      "code": "sh600900",
+      "name": "长江电力",
+      "ret": -1.19,
+      "reason": "持有到期"
+    },
+    {
+      "anchor": "2009-10-14",
+      "state": "OSCILLATION",
+      "code": "sh600101",
+      "name": "明星电力",
+      "ret": 7.95,
+      "reason": "持有到期"
+    },
+    {
+      "anchor": "2010-02-12",
+      "state": "OSCILLATION",
+      "code": "sh600000",
+      "name": "浦发银行",
+      "ret": 8.54,
+      "reason": "持有到期"
+    },
+    {
+      "anchor": "2010-06-11",
+      "state": "OSCILLATION",
+      "code": "sh601898",
+      "name": "中煤能源",
+      "ret": -8.57,
+      "reason": "止损"
+    },
+    {
+      "anchor": "2010-06-11",
+      "state": "OSCILLATION",
+      "code": "sh600583",
+      "name": "海油工程",
+      "ret": -7.79,
+      "reason": "止损"
+    },
+    {
+      "anchor": "2011-02-14",
+      "state": "OSCILLATION",
+      "code": "sh601139",
+      "name": "深圳燃气",
+      "ret": 12.26,
+      "reason": "持有到期"
+    },
+    {
+      "anchor": "2011-02-14",
+      "state": "OSCILLATION",
+      "code": "sh600198",
+      "name": "大唐电信",
+      "ret": 13.42,
+      "reason": "持有到期"
+    },
+    {
+      "anchor": "2011-10-14",
+      "state": "BEARISH",
+      "code": "sh600198",
+      "name": "大唐电信",
+      "ret": 16.9,
+      "reason": "止盈"
+    },
+    {
+      "anchor": "2011-10-14",
+      "state": "BEARISH",
+      "code": "sh600036",
+      "name": "招商银行",
+      "ret": 6.0,
+      "reason": "持有到期"
+    },
+    {
+      "anchor": "2011-10-14",
+      "state": "BEARISH",
+      "code": "sh600016",
+      "name": "民生银行",
+      "ret": 7.11,
+      "reason": "持有到期"
+    },
+    {
+      "anchor": "2012-06-14",
+      "state": "BEARISH",
+      "code": "sh600583",
+      "name": "海油工程",
+      "ret": 13.47,
+      "reason": "持有到期"
+    },
+    {
+      "anchor": "2012-10-12",
+      "state": "OSCILLATION",
+      "code": "sh601666",
+      "name": "平煤股份",
+      "ret": -0.57,
+      "reason": "持有到期"
+    },
+    {
+      "anchor": "2013-06-14",
+      "state": "BEARISH",
+      "code": "sh601139",
+      "name": "深圳燃气",
+      "ret": 0.71,
+      "reason": "持有到期"
+    },
+    {
+      "anchor": "2017-10-13",
+      "state": "OSCILLATION",
+      "code": "sh600101",
+      "name": "明星电力",
+      "ret": -7.72,
+      "reason": "止损"
+    },
+    {
+      "anchor": "2018-02-14",
+      "state": "BEARISH",
+      "code": "sh601398",
+      "name": "工商银行",
+      "ret": -10.65,
+      "reason": "止损"
+    },
+    {
+      "anchor": "2018-02-14",
+      "state": "BEARISH",
+      "code": "sh601229",
+      "name": "上海银行",
+      "ret": 0.47,
+      "reason": "持有到期"
+    },
+    {
+      "anchor": "2018-02-14",
+      "state": "BEARISH",
+      "code": "sh600900",
+      "name": "长江电力",
+      "ret": 3.78,
+      "reason": "持有到期"
+    },
+    {
+      "anchor": "2018-02-14",
+      "state": "BEARISH",
+      "code": "sh601139",
+      "name": "深圳燃气",
+      "ret": 5.04,
+      "reason": "持有到期"
+    },
+    {
+      "anchor": "2018-06-14",
+      "state": "BEARISH",
+      "code": "sh601288",
+      "name": "农业银行",
+      "ret": -12.06,
+      "reason": "止损"
+    },
+    {
+      "anchor": "2021-02-10",
+      "state": "OSCILLATION",
+      "code": "sh601398",
+      "name": "工商银行",
+      "ret": 15.21,
+      "reason": "持有到期"
+    },
+    {
+      "anchor": "2021-10-14",
+      "state": "BEARISH",
+      "code": "sh601398",
+      "name": "工商银行",
+      "ret": 1.63,
+      "reason": "持有到期"
+    },
+    {
+      "anchor": "2024-06-14",
+      "state": "BEARISH",
+      "code": "sh600188",
+      "name": "兖矿能源",
+      "ret": -2.05,
+      "reason": "持有到期"
+    },
+    {
+      "anchor": "2024-06-14",
+      "state": "BEARISH",
+      "code": "sh601666",
+      "name": "平煤股份",
+      "ret": -10.95,
+      "reason": "止损"
+    },
+    {
+      "anchor": "2025-10-14",
+      "state": "CRASH",
+      "code": "sh600101",
+      "name": "明星电力",
+      "ret": -2.21,
+      "reason": "持有到期"
+    }
+  ],
+  "anchors_by_state": {
+    "BEARISH": 13,
+    "BULLISH": 22,
+    "CRASH": 6,
+    "OSCILLATION": 16
+  },
+  "anchors_with_trade_by_state": {
+    "BEARISH": 7,
+    "BULLISH": 0,
+    "CRASH": 1,
+    "OSCILLATION": 8
+  },
+  "findings": {
+    "bullish_chain_zero": "BULLISH 锚点 22 个 0 成交：n_newsguard/n_finance 输出 0，n_ai 兜底列表未含 n_pe_peer/n_merge → n_ai 空转 → n_orders 无单。补兜底后 n_ai 出 5 只但 n_orders 仍 0（另需查订单级否决），未改生产代码",
+    "defensive_dominance": "成交集中在防御/高息（电力/银行/燃气/煤炭），n_defensive 是当前唯一稳定供票源",
+    "run_drift": "同一时间窗内连续两次全窗口运行逐锚点一致；跨 20 分钟运行出现选票漂移（疑似外部缓存 TTL），统计以连续复现两次的版本为准"
+  },
+  "conclusion": {
+    "short": "中线链 2008-2026 全窗口 n25 / 胜率 60.0% / 均 +2.47% / 盈亏比 1.97 / 累计 +61.81% / 回撤 -21.14%",
+    "vs_three_state_baseline": "与 2026-11-29 22:53 未消毒版本（n26/61.5%/+6.52%/PF3.66/cum+169.54%）不可比：那次含招行 2015 三根坏 K 线制造的 +107% 假收益",
+    "risk": "样本极小（18 年 25 笔、28% 开仓率），分年桶多为 n<=5；做T现金模型假设每日都能卖最高买最低，收益偏乐观"
+  }
+}

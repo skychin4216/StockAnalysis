@@ -505,11 +505,23 @@ object AutoTradeExecutor {
 
     private suspend fun capSellQty(ctx: Context, code: String, want: Int): Int {
         val b = PositionSync.bare(code)
-        val held = StockDatabase.getInstance(ctx).realPositionDao().getAllActive()
-            .firstOrNull { PositionSync.bare(it.stockCode) == b }?.quantity ?: 0
+        val pos = StockDatabase.getInstance(ctx).realPositionDao().getAllActive()
+            .firstOrNull { PositionSync.bare(it.stockCode) == b }
+        val held = pos?.quantity ?: 0
         // §112① T+1：今日买入的股份当日不可卖，可卖量 = 持仓 - 今仓买入量
         val todayBought = todayBuys(ctx)[b] ?: 0
-        return minOf(want, maxOf(0, held - todayBought))
+        val sellable = maxOf(0, held - todayBought)
+        // 2026-11-29 §139：长线/吃息未到期不清仓，至少保留一手（100股）。
+        // 单点覆盖 autoDynamicRisk / autoWavePeakSell / autoTrimOverflow。
+        val per = pos?.periodType.orEmpty()
+        val longHold = per.contains("Long") || per.contains("Mid") ||
+                per.contains("长线") || per.contains("中长") ||
+                per.contains("Div") || per.contains("息")
+        if (longHold) {
+            if (sellable <= 100) return 0
+            return minOf(want, sellable - 100)
+        }
+        return minOf(want, sellable)
     }
 
     /** §112① 今日各票买入股数（跨日自动清零，与 ordersToday 同一状态文件）。 */
@@ -942,13 +954,19 @@ object AutoTradeExecutor {
                     period.contains("中长") || period.contains("长线")
             val isDividend = period.contains("Div") || period.contains("息")
             val stopHit = pnl <= p.stopLossPct
-            val qty = when {
+            var qty = when {
                 disc != null -> pos.quantity                     // 纪律退出 → 清仓
                 stopHit && isDividend -> 0                       // 吃息票：豁免短线止损
                 stopHit && isLongHold -> ((pos.quantity / 2) / 100) * 100  // 中长线：减半（待修复加回）
                 stopHit -> pos.quantity                          // 短线：清仓
                 pnl >= p.takeProfitPct -> ((pos.quantity / 2) / 100) * 100
                 else -> 0
+            }
+            // 2026-11-29 §139：autoRiskExit 绕过 capSellQty，长线/吃息单独加留一手闸。
+            // 未到期只减不清：任何路径都不允许把长线持仓一次卖到 0。
+            if ((isLongHold || isDividend) && qty > 0) {
+                if (pos.quantity <= 100) continue
+                qty = minOf(qty, pos.quantity - 100)
             }
             if (qty < 100) continue
             val trimmed = stopHit && isLongHold

@@ -1,0 +1,55 @@
+{
+ "period": "mid",
+ "board": "main",
+ "anchors": [
+  "2026-11-27"
+ ],
+ "summary": {
+  "mid_k1_fwd20": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "state3_mean": null,
+   "state3_win": null,
+   "state3_n": 0,
+   "diff": null
+  }
+ },
+ "by_state": {},
+ "rows": [
+  {
+   "asof": "2026-11-27",
+   "state": "BEARISH",
+   "stake": "bearish",
+   "phase_n": 0,
+   "state3_n": 1,
+   "phase": {
+    "1": {
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "state3": {
+    "1": {
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "overlap": {
+    "1": 0.0
+   },
+   "phase_ms": 0,
+   "state3_ms": 31452,
+   "phase_codes": [],
+   "state3_codes": [
+    "sh601139"
+   ]
+  }
+ ]
+}

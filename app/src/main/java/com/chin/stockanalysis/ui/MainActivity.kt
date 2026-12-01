@@ -120,9 +120,8 @@ class MainActivity : AppCompatActivity() {
         // 2026-11-26 用户要求：不只显示文字，直接列出候选股票，点击进详情页
         DaemonStatusDialog.show(this, lifecycleScope) { code, name ->
             runCatching {
-                val frag = StockDetailFragment.newInstance(code, name)
-                supportFragmentManager.beginTransaction()
-                    .replace(android.R.id.content, frag).addToBackStack("daemon_status").commit()
+            val detailIntent = StockDetailFragment.buildIntent(this, code, name)
+            startActivity(detailIntent)
             }
         }
     }
