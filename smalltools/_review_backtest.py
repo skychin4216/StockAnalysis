@@ -24,6 +24,8 @@ from collections import defaultdict
 
 sys.path.insert(0, __file__.rsplit("\\", 1)[0].rsplit("/", 1)[0])
 sys.path.insert(0, __file__.rsplit("\\", 1)[0] if "\\" in __file__ else __file__.rsplit("/", 1)[0])
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 
 import _review_nodes as R  # noqa: E402
 from _main_force import detect as mf_detect  # noqa: E402

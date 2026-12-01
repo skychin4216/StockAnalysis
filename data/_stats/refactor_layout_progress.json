@@ -16,11 +16,12 @@
       "leaf_first": {"count": 4, "commit": "27f55f86", "note": "clean 无路径定位叶子"},
       "ref_second_A": {"count": 4, "commit": "3e131075", "note": "单层 path insert: _feature_gap/_with23_backtest→bt, _idea_scan/_fix_cache_names→tools"},
       "ref_third_clean": {"count": 5, "commit": "30e21878", "note": "零路径纯标准库: _name_filter/_dag_node_params/_ssa/_dead_cat/_sector_launch→tools"},
-      "ref_fourth_A": {"count": 6, "commit": "971bda6f", "note": "单层纯算法: _feature_mining/_push_bt_d5→bt; _market_regime_boost/_position_signal/_turning_d/_wave_sell_strict→tools"}
+      "ref_fourth_A": {"count": 6, "commit": "971bda6f", "note": "单层纯算法: _feature_mining/_push_bt_d5→bt; _market_regime_boost/_position_signal/_turning_d/_wave_sell_strict→tools"},
+      "ref_sixth_Broot": {"count": 2, "commit": "74789d9c+本批", "note": "B-root 三段式根定位改造: _sector_rotation_bt/_sector_flow_bt→bt(74789d9c); _cycle_stats/_phase_attr→bt(本批)"}
     },
-    "total": 151
+    "total": 155
   },
-  "layout_now": {"bt": 54, "tools": 93, "trade": 5, "fund": 3, "securities": 8, "root_py": 649},
+  "layout_now": {"bt": 58, "tools": 93, "trade": 5, "fund": 3, "securities": 8, "root_py": 645},
   "batch4_notes": {
     "candidates_total": 367,
     "conservative_moved": 32,
@@ -41,7 +42,8 @@
   "deferred_notes": [
     "遗留 Kotlin/伏击/安全加固组未过 gradle 编译验证, 不并入架构主线提交; 待系统终端编译通过后单独成组提交",
     "运行态产物不入库: data/_live_trade_flags.json, data/_stock_fflow_20261201.json, data/_wbo_short_bt2008.jsonl, smalltools/_records/etf_wf_summary.json, data/_stats/ambush_leader_fwd5_bt.json",
-    "smalltools/_qmt_import.py 为 autocrlf 换行噪声, ignore-cr 后 diff 为空, 不纳入提交"
+    "smalltools/_qmt_import.py 为 autocrlf 换行噪声, ignore-cr 后 diff 为空, 不纳入提交",
+    "既有符号断裂(非搬迁引入, 未修): smalltools/_state3_attr.py:36 从 _phase_chain_bt import legacy_usecase, 但该模块现提供 state3_usecase(120行), 改名未同步导致模块无法导入; 本轮已回退其搬迁保留在根目录, 待链路口径确认后对齐符号再搬"
   ],
   "cleanup_20261202": {
     "temp_debug_removed": "77 个调试截图/一次性日志/锁/备份/err 已 git rm 并补 gitignore(commit 0080b1cc)",
