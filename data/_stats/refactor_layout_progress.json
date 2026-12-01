@@ -18,11 +18,12 @@
       "ref_third_clean": {"count": 5, "commit": "30e21878", "note": "零路径纯标准库: _name_filter/_dag_node_params/_ssa/_dead_cat/_sector_launch→tools"},
       "ref_fourth_A": {"count": 6, "commit": "971bda6f", "note": "单层纯算法: _feature_mining/_push_bt_d5→bt; _market_regime_boost/_position_signal/_turning_d/_wave_sell_strict→tools"},
       "ref_sixth_Broot": {"count": 2, "commit": "74789d9c+59a66d3b", "note": "B-root 三段式根定位改造: _sector_rotation_bt/_sector_flow_bt→bt(74789d9c); _cycle_stats/_phase_attr→bt(59a66d3b)"},
-      "ref_seventh_fund": {"count": 1, "commit": "本批", "note": "_etf_share_flow→fund, ROOT=dirname(HERE) 拼 data/app 改 _ROOT"}
+      "ref_seventh_fund": {"count": 1, "commit": "061044f4", "note": "_etf_share_flow→fund, ROOT=dirname(HERE) 拼 data/app 改 _ROOT"},
+      "ref_eighth_Broot": {"count": 1, "commit": "本批", "note": "_t_avg_pred→bt, REPO_ROOT=dirname(HERE) 拼 data/_holdings.json 改 _ROOT; 宿主 _t_intraday_bt 补 ensure_path"}
     },
-    "total": 156
+    "total": 157
   },
-  "layout_now": {"bt": 58, "tools": 93, "trade": 5, "fund": 4, "securities": 8, "root_py": 644},
+  "layout_now": {"bt": 59, "tools": 93, "trade": 5, "fund": 4, "securities": 8, "root_py": 643},
   "batch4_notes": {
     "candidates_total": 367,
     "conservative_moved": 32,

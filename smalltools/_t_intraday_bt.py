@@ -32,6 +32,8 @@ if HERE not in sys.path:
 REPO_ROOT = os.path.dirname(HERE)
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 
 COST_PCT = 0.30  # 一笔完整做T(买+卖)双边成本余量≈0.3%
 
