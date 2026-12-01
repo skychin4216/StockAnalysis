@@ -27,6 +27,11 @@ SMALLTOOLS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))), "smalltools")
 if SMALLTOOLS not in sys.path:
     sys.path.insert(0, SMALLTOOLS)
+try:
+    import _bootstrap as _bs_path
+    _bs_path.ensure_path()
+except Exception:
+    pass
 
 
 class _ICWorker(QThread):

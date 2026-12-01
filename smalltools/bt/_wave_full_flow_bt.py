@@ -17,10 +17,14 @@
 输出：data/_stats/wave_full_flow_bt.json
 """
 from __future__ import print_function
-import argparse,json,os,sys,statistics,collections
-
-HERE=os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0,HERE); ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
+import argparse,json,statistics,collections
+import os as _os, sys as _sys
+_HERE = _os.path.dirname(_os.path.abspath(__file__))
+_TOOLS = _os.path.dirname(_HERE)
+_ROOT = _os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in _sys.path:
+        _sys.path.insert(0, _p)
 import _bootstrap as _bs_path
 _bs_path.ensure_path()
 import _kline_store as K
@@ -29,7 +33,7 @@ import _wave_decay as WD
 import _phase4_indicators as PI
 from _phase4_detector import detect_at
 
-OUT=os.path.join(ROOT,'data','_stats','wave_full_flow_bt.json')
+OUT=_os.path.join(_ROOT,'data','_stats','wave_full_flow_bt.json')
 
 USER_STOCKS={
  '瑞芯微':'603893','兖矿能源':'600188','晋控煤业':'601001',
@@ -137,7 +141,7 @@ def main():
     a=ap.parse_args()
     store=K.load_store()
     try:
-        ex=json.load(open(os.path.join(ROOT,'data','params','archetype_klines.json'),encoding='utf-8'))
+        ex=json.load(open(_os.path.join(_ROOT,'data','params','archetype_klines.json'),encoding='utf-8'))
         enriched={('sh'+k if k.startswith('6') else 'sz'+k):{'snaps':v} for k,v in ex.items()}
         store.update(enriched)
     except Exception: pass
@@ -172,7 +176,7 @@ def main():
             print('  高点卖准确率均值%.1f%% 卖后5日均值%+.2f%%'%(
                 statistics.mean([x['high_sell_correct'] for x in agg_sell]),
                 statistics.mean([x['high_r5_avg'] for x in agg_sell])))
-    os.makedirs(os.path.dirname(OUT),exist_ok=True)
+    _os.makedirs(_os.path.dirname(OUT),exist_ok=True)
     json.dump({'note':'完整wave四步流程回测','stocks':results},open(OUT,'w',encoding='utf-8'),ensure_ascii=False,indent=2)
     print('落盘',OUT)
 
