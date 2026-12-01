@@ -18,17 +18,18 @@
 输出 data/_stats/first_limit_gap_bt.json。用法：python smalltools/_first_limit_gap_bt.py
 """
 import json
-import os
-import sys
+import os as _os, sys as _sys
 import time
-
 import numpy as np
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-sys.path.insert(0, HERE)
+_HERE = _os.path.dirname(_os.path.abspath(__file__))
+_TOOLS = _os.path.dirname(_HERE)
+_ROOT = _os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in _sys.path:
+        _sys.path.insert(0, _p)
 from _prod_paths import bt_accuracy_dir  # noqa: E402
-OUT = os.path.join(ROOT, "data", "_stats", "first_limit_gap_bt.json")
+OUT = _os.path.join(_ROOT, "data", "_stats", "first_limit_gap_bt.json")
 
 import _dragon_head as D  # noqa: E402
 
@@ -205,8 +206,8 @@ def optimize_gate(first):
 
 def vs_shortline(data):
     """统一 profit factor 口径对比生产短线选股（data/backtest/accuracy/latest.json）。"""
-    p = os.path.join(bt_accuracy_dir(), "latest.json")
-    if not os.path.exists(p):
+    p = _os.path.join(bt_accuracy_dir(), "latest.json")
+    if not _os.path.exists(p):
         return {}
     j = json.load(open(p, encoding="utf-8"))
     s = (j.get("types") or {}).get("短线") or {}
@@ -301,8 +302,8 @@ def run(start="2008-01-01"):
     f5 = e5.get("F_冷+不追高开(§58.3最优)") or {}
     a_all, a5 = e_all.get("A_基线_全部首板") or {}, e5.get("A_基线_全部首板") or {}
     sh = {}
-    sp = os.path.join(bt_accuracy_dir(), "latest.json")
-    if os.path.exists(sp):
+    sp = _os.path.join(bt_accuracy_dir(), "latest.json")
+    if _os.path.exists(sp):
         sh = (json.load(open(sp, encoding="utf-8")).get("types") or {}).get("短线") or {}
     sh_pf, sh_wr = sh.get("pf") or 0.0, sh.get("wr") or 0.0
     sh_pl = sh_pf * (100 - sh_wr) / sh_wr if sh_wr else 0.0
@@ -357,7 +358,7 @@ def run(start="2008-01-01"):
                    "涨停=_dragon_head.Panel.LU(CHG≥板阈值-0.3)；2008-01~2026-11 全池；分桶 n<30 不出表",
         "conclusion": conclusion,
     }
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    _os.makedirs(_os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
 

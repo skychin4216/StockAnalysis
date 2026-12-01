@@ -16,6 +16,8 @@ import io, json, os, sys, time, statistics
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 import _kline_store as K
 from _wave_system_bt import build_turn_maps
 from _multi_algo_bt import amp_ge3, stats

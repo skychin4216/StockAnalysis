@@ -21,11 +21,15 @@
 输出 data/_stats/multi_algo_bt.json + 亏本票明细 data/_stats/multi_algo_losers.jsonl
 """
 from __future__ import print_function
-import io, json, os, sys, time, statistics
+import io, json, time, statistics
+import os as _os, sys as _sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-sys.path.insert(0, HERE)
+_HERE = _os.path.dirname(_os.path.abspath(__file__))
+_TOOLS = _os.path.dirname(_HERE)
+_ROOT = _os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in _sys.path:
+        _sys.path.insert(0, _p)
 import _kline_store as K
 from _wave_system_bt import build_turn_maps
 from _wave_point6 import compute_all as P6_compute, buy_point as P6_buy
@@ -35,8 +39,8 @@ try:
 except Exception:
     _signal_points = None
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'multi_algo_bt.json')
-LOSERS = os.path.join(ROOT, 'data', '_stats', 'multi_algo_losers.jsonl')
+OUT = _os.path.join(_ROOT, 'data', '_stats', 'multi_algo_bt.json')
+LOSERS = _os.path.join(_ROOT, 'data', '_stats', 'multi_algo_losers.jsonl')
 COST = 0.2
 
 
@@ -154,7 +158,7 @@ def run():
         results[name] = stats([x[4] for x in hit])
         flags[name] = [(c, i) for c, s, i, k, r in hit]
         print('%-14s %s' % (name, results[name]))
-        sys.stdout.flush()
+        _sys.stdout.flush()
 
     # 串联组合（AND）：A2 基础上逐个叠加
     COMBOS = {
@@ -170,7 +174,7 @@ def run():
         rets = [r for c, s, i, k, r in signals if (c, i) in common]
         results[name] = stats(rets)
         print('%-14s %s' % (name, results[name]))
-        sys.stdout.flush()
+        _sys.stdout.flush()
 
     # 亏本票挖掘：A2 基线中亏损最大/连亏特征的票
     losers = []

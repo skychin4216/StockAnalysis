@@ -14,16 +14,21 @@ S4 板块20日涨幅排名前1/3
 输出：data/_stats/sector_rotation_gate_bt.json
 """
 from __future__ import print_function
-import json, os, sys, statistics
+import json, statistics
+import os as _os, sys as _sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
+_HERE = _os.path.dirname(_os.path.abspath(__file__))
+_TOOLS = _os.path.dirname(_HERE)
+_ROOT = _os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in _sys.path:
+        _sys.path.insert(0, _p)
 import _kline_store as K
 import _phase4_indicators as PI
 from _sector_extra_map import EXTRA_SECTORS
 from _wave_sector_atr_fit import build, exit_atr
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'sector_rotation_gate_bt.json')
+OUT = _os.path.join(_ROOT, 'data', '_stats', 'sector_rotation_gate_bt.json')
 COST = 0.3
 
 
@@ -134,7 +139,7 @@ def main():
             name, s['n'], keep, s['win'], s['win'] - base['win'], s['avg'], s['pl']))
 
     doc = {'base': base, 'gates': out}
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    _os.makedirs(_os.path.dirname(OUT), exist_ok=True)
     json.dump(doc, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
     print('\n落盘', OUT)
 

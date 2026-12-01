@@ -22,11 +22,12 @@
       "ref_eighth_Broot": {"count": 1, "commit": "9dbdef8a", "note": "_t_avg_pred→bt, REPO_ROOT=dirname(HERE) 拼 data/_holdings.json 改 _ROOT; 宿主 _t_intraday_bt 补 ensure_path"},
       "ref_ninth_Aplain": {"count": 3, "commit": "dab6d234", "note": "A-plain 单层: _d5_system/_profit_backtest→bt; _wave_decay→tools; 宿主 _bt_d5(已有)/_push_bt_d5/_optimize_short/_profit_analyze/_wave_boost/_wave_full_flow_bt/screen_smalltools 补 ensure_path"},
       "ref_tenth_mixed": {"count": 4, "commit": "26477ccb", "note": "_first_limit_bt→bt; _market_regime_stats/_bb_family→tools; _tencent_q→securities; 宿主 _stats_workbench/_war_oil_rate_stats/_bb_family_bt/_bb_pick_boost/_etf_flow/_stock_diag 补 ensure_path"},
-      "ref_eleventh_Broot": {"count": 3, "commit": "本批", "note": "B-root: _node_impact_bt/_wbo_t_bt/_wave_group_fit→bt; ROOT=dirname(HERE) 拼 data 改 _ROOT; 宿主 _node_full_bt/_wbo_t_opt/_wave_sector_fit 补 ensure_path"}
+      "ref_eleventh_Broot": {"count": 3, "commit": "d8f01a5e", "note": "B-root: _node_impact_bt/_wbo_t_bt/_wave_group_fit→bt; ROOT=dirname(HERE) 拼 data 改 _ROOT; 宿主 _node_full_bt/_wbo_t_opt/_wave_sector_fit 补 ensure_path"},
+      "ref_twelfth_Broot": {"count": 4, "commit": "本批", "note": "B-root: _obv_plus_bt/_multi_algo_bt/_sector_rotation_gate_bt/_first_limit_gap_bt→bt; 宿主 _loss_filter_bt/_keep_nodes_bt/_loss_detail_export/_strategy_router_v2/_first_limit_gate_bt 补 ensure_path"}
     },
-    "total": 167
+    "total": 171
   },
-  "layout_now": {"bt": 65, "tools": 96, "trade": 5, "fund": 4, "securities": 9, "root_py": 633},
+  "layout_now": {"bt": 69, "tools": 96, "trade": 5, "fund": 4, "securities": 9, "root_py": 629},
   "batch4_notes": {
     "candidates_total": 367,
     "conservative_moved": 32,

@@ -19,6 +19,8 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 OUT = os.path.join(ROOT, "data", "_stats", "first_limit_gate_bt.json")
 LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "pick_history_ledger.jsonl")
 
