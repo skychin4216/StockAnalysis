@@ -1,0 +1,235 @@
+# smalltools 代码分类重构 · 交接文档
+
+> 最后更新：2026-12-02　分支：`dev`（HEAD `8f04b594`）
+> 用途：把 `smalltools/` 根目录堆积的 Python 脚本/算法模块按功能归到一级子目录包，保持裸名 import 不断、产物路径不错位、PC/APK 双端算法口径不变。本文档供接手人按同一口径继续分批搬迁。
+> 事实来源：进度台账 `data/_stats/refactor_layout_progress.json`（以它为准，本文档与其同步）。
+
+---
+
+## 1. 任务目标与红线
+
+### 1.1 目标
+1. `smalltools/` 根目录不再堆积脚本，按功能归入 `bt/ trade/ fund/ tools/ securities/` 一级子目录包（各包已建 `__init__.py`）。
+2. 搬迁后**裸名 import 全部可解析**，产物（json/csv/log/图）仍写到仓库根 `data/` 下，不错位到子目录里。
+3. 不改变任何选股/回测/交易算法口径；算法改动必须 PC 与 APK 双端同式镜像。
+
+### 1.2 不可破坏的红线（见 `AGENTS.md`）
+- **pipeline 是普通 Python 函数调用，无 AI/prompt 参与**；`usecase_pipeline.py` 不是把 prompt 灌进 system prompt。这些规则脚本零 LLM 调用。
+- **K 线唯一数据源 = `data/kline_store.json`**；不要再用 `_kline_cache.json` 等其他缓存。实时价走 `_rt_quote`（腾讯 qt.gtimg），禁止用 kline_store 昨收当现价。
+- **双端镜像**：PC `smalltools/_*.py` ↔ APK Kotlin 同名同式（参数/公式/列结构/判据一致），禁止以“APK 是跟随者”为由跳过 Kotlin 实现。
+- 回测取数必须走消毒 + 脏窗口剔除（`load_store_sanitized()` / `dirty_dates()`），持仓窗口含脏点的交易整笔剔除。
+
+---
+
+## 2. 当前进度
+
+### 2.1 布局计数（已核验，2026-12-02）
+
+| 位置 | .py 数量 | 说明 |
+|---|---:|---|
+| `smalltools/` 根目录 | 625 | 待继续归类的主体 |
+| `smalltools/bt/` | 73 | 回测/拟合/网格/消融/统计评估 |
+| `smalltools/tools/` | 96 | 采集/情报/监控/探针/测试/文档工具 |
+| `smalltools/trade/` | 5 | 交易/QMT/订单/网关/风控/持仓 |
+| `smalltools/fund/` | 4 | 基金/ETF/高息/分红 |
+| `smalltools/securities/` | 9 | 证券/行情采集源 |
+| **smalltools 全部** | **813**（不含 `__pycache__`） | 累计搬迁 **175** 个模块 |
+
+### 2.2 已落地的三条主线
+
+1. **临时文件清理**（commit `0080b1cc`）：77 个调试截图/一次性日志/锁/备份/err 已 `git rm` 并补 `.gitignore`。台账/回测基线/`kline_store` 保留跟踪；`data/cache` 156 个可重建 csv 首跑可能依赖，暂保留。
+2. **顶层包改名 `autoquant` → `ui`**（commit `9bfe3a3f`）：目录 `AutoQuant/autoquant` → `AutoQuant/ui`；110 文件 331 替换点；全量编译 1010 个 .py 0 失败，非 GUI 模块导入冒烟通过。**PyQt5 本机未装，GUI 链未能导入验证（环境限制，非改名问题）**。
+3. **被引用低入度模块分批搬迁**（当前持续推进的主线）：13 批，每批全量编译 0 失败 + `find_spec` + 真实导入冒烟 + 产物路径校验落仓库根 `data/`。
+
+### 2.3 已完成搬迁批次（台账 `moved.ref_round`）
+
+| 批次 | commit | 个数 | 形态 / 去向 |
+|---|---|---:|---|
+| 首批 leaf_first | `27f55f86` | 4 | clean 无路径定位叶子 |
+| 第二批 ref_second_A | `3e131075` | 4 | 单层 path insert：`_feature_gap`/`_with23_backtest`→bt；`_idea_scan`/`_fix_cache_names`→tools |
+| 第三批 ref_third_clean | `30e21878` | 5 | 零路径纯标准库：`_name_filter`/`_dag_node_params`/`_ssa`/`_dead_cat`/`_sector_launch`→tools |
+| 第四批 ref_fourth_A | `971bda6f` | 6 | 单层纯算法：`_feature_mining`/`_push_bt_d5`→bt；`_market_regime_boost`/`_position_signal`/`_turning_d`/`_wave_sell_strict`→tools |
+| 第五/六批 B-root | `74789d9c`+`59a66d3b` | 4 | `_sector_rotation_bt`/`_sector_flow_bt`/`_cycle_stats`/`_phase_attr`→bt |
+| 第七批 fund | `061044f4` | 1 | `_etf_share_flow`→fund；ROOT=dirname(HERE) 拼 data/app 改 `_ROOT` |
+| 第八批 B-root | `9dbdef8a` | 1 | `_t_avg_pred`→bt；宿主 `_t_intraday_bt` 补 ensure_path |
+| 第九批 A-plain | `dab6d234` | 3 | `_d5_system`/`_profit_backtest`→bt；`_wave_decay`→tools；7 个宿主补 ensure_path |
+| 第十批 mixed | `26477ccb` | 4 | `_first_limit_bt`→bt；`_market_regime_stats`/`_bb_family`→tools；`_tencent_q`→securities；6 个宿主补 ensure_path |
+| 第十一批 B-root | `d8f01a5e` | 3 | `_node_impact_bt`/`_wbo_t_bt`/`_wave_group_fit`→bt；3 个宿主补 ensure_path |
+| 第十二批 B-root | `846bc4b0` | 4 | `_obv_plus_bt`/`_multi_algo_bt`/`_sector_rotation_gate_bt`/`_first_limit_gap_bt`→bt；5 个宿主补 ensure_path |
+| 第十三批 B-root | `b49bbfc5` | 4 | `_factor_ic`/`_wave_full_flow_bt`/`_national_flow_fit`/`_tech_signal_weight_fit`→bt；4 个宿主补 ensure_path |
+
+另有台账回填提交 `5fa8ee1d`、`8f04b594`。
+
+---
+
+## 3. 目录分组规则
+
+| 包 | 职责归属 |
+|---|---|
+| `bt/` | 回测 / 拟合 / 网格 / 消融 / 统计评估（`*_bt`、`*_fit`、`*_grid`、`*_stat`、`*_gate` 评估类） |
+| `trade/` | 交易 / QMT / 订单 / 网关 / 风控 / 持仓 |
+| `fund/` | 基金 / ETF / 高息 / 分红 |
+| `tools/` | 采集 / 情报 / 监控 / 探针 / 测试 / 文档工具 |
+| `securities/` | 证券 / 行情采集源 |
+
+归属拿不准时，先看它被谁调用：被回测/评估链调用 → bt；被交易/下单链调用 → trade；纯采集或探针 → tools。不要为凑目录硬搬。
+
+---
+
+## 4. 运行机制（接手前必读）
+
+### 4.1 裸名 import 怎么解析
+现存闭环：**根目录宿主裸名 import 子目录模块，闭环为 0**。子目录裸名解析依赖两个 path 注册模块：
+
+- `smalltools/_bootstrap.py`
+  - `repo_root()`：环境变量 `STOCKANALYSIS_ROOT` → frozen 路径 → 向上探测 `core/qmt/WBO.py` 等标记 → 回退。
+  - `ensure_path()`：把 `smalltools/` 根 + **全部一级子目录**挂进 `sys.path`，并返回仓库根。
+- `smalltools/_data_root.py`
+  - `data_dir()/data_path()`；导入时自动 `_register_code_subdirs()` 扫描注入含 `.py` 的一级子目录（幂等，重复调用无害）。
+- `smalltools/_prod_paths.py`：产物目录常量，统一从这里取，不要自拼 `smalltools/data`。
+
+> 关键：**宿主必须在裸名 import 被搬模块之前补 `ensure_path()`**，否则搬到子目录后裸名解析不到。
+
+### 4.2 被搬模块标准引导块
+层级为 `smalltools/<sub>/X.py` 时，在 docstring 之后、首个裸名 import 之前插入：
+
+```python
+import os as _os, sys as _sys
+_HERE = _os.path.dirname(_os.path.abspath(__file__))
+_TOOLS = _os.path.dirname(_HERE)
+_ROOT = _os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in _sys.path:
+        _sys.path.insert(0, _p)
+```
+
+### 4.3 宿主补 ensure_path 规则
+- 普通宿主：在宿主自身 `sys.path.insert(0, ...)` 之后、裸名 import 被搬模块之前加：
+  ```python
+  import _bootstrap as _bs_path
+  _bs_path.ensure_path()
+  ```
+- 核心宿主若原本没有 `import sys` / 未挂 HERE：先补 `sys.path.insert(0, HERE)`，再 import `_bootstrap`。
+- AutoQuant 桥接宿主用守卫式（避免打包后缺路径直接崩）：
+  ```python
+  try:
+      import _bootstrap as _bs_path
+      _bs_path.ensure_path()
+  except Exception:
+      pass
+  ```
+
+### 4.4 模块形态四类（决定改造方式）
+
+| 形态 | 识别特征 | 改造要点 |
+|---|---|---|
+| **clean** | 无 `__file__`，纯标准库/算法 | 直接 `git mv`，加标准引导块（如需要） |
+| **A-plain** | 仅 `sys.path.insert(0, dirname(__file__))` 单层；产物走 `store_path`/`_data_root` | 加标准引导块；宿主补 ensure_path |
+| **B-root** | `ROOT/REPO=dirname(HERE)` 或 `dirname(dirname(__file__))` 拼 `data/app/docs` | 引导块 `_ROOT`=仓库根；正文 `ROOT/REPO/REPO_ROOT` 全部改 `_ROOT`；裸 `os.`/`sys.` 改 `_os.`/`_sys.`；**校验产物常量解析到仓库根 `data/`，不能错位到 `smalltools/bt/data`** |
+| **HERE-join** | `join(HERE, 产物名)` 往自身目录写产物 | **先统一路径口径**（改成 `_ROOT/data/...`）再搬，否则产物落进子目录 |
+
+---
+
+## 5. 标准搬迁 SOP（每个模块走一遍）
+
+1. **实扫真实引用方**：用全仓 `from X` / `import X` 正则复核谁在调用，**不能只信依赖图快照**（静态覆盖不全，见 `data/_stats/dep_graph_20261202.json`，字段 indeg/outdeg/leaves/core/deps/used_by）。
+2. **判形态**：clean / A-plain / B-root / HERE-join（见 4.4）。
+3. **改造引导块 + 产物路径**：按 4.2 / 4.4 改；B-root 必须校验产物落到仓库根 `data/`。
+4. **宿主补 ensure_path**：按 4.3。
+5. **`git mv`** 到目标子目录（保留 git 历史）。
+6. **校验三连**：
+   - 全量编译：所有 `.py` 编译 0 失败；
+   - `find_spec` / 真实导入冒烟：被搬模块与宿主都能 import；
+   - 产物路径：解析到仓库根 `data/`，无错位。
+7. **台账登记**：在 `data/_stats/refactor_layout_progress.json` 的 `moved.ref_round` 记批次 commit、个数、备注；更新 `layout_now` 计数。
+8. **提交前排除遗留**：见第 7.4，不要把未过编译的 Kotlin / 运行态 json / EOL 噪声一起提交。
+
+> 批量改文件**禁用 PowerShell 管道 / `Set-Content` 写文件**（曾导致整文件换行全丢）。一律用 Edit/Write 工具改；出问题先 `git checkout HEAD` 还原。
+
+---
+
+## 6. 剩余工作清单（按风险从低到高）
+
+### 6.1 安全候选（B-root，宿主非守护）— 下一批优先
+
+| 模块 | 行数 | 调用方（宿主） | 备注 |
+|---|---:|---|---|
+| `_long_full_bt` | 422 | `_long_cycle_pos_bt` | B-root |
+| `_wbo_managed_bt` | 650 | `_wbo_ddgate_grid` | B-root |
+| `_board_pos_gate` | 435 | `_board_pos_coef_bt` | 需先查自引用 |
+| `_adj_price` | 219 | `_long_value_gate` / `_long_value_table` | B-root |
+| `_national_flow` | 979 | `_national_flow_detail` / `_national_flow_fit` | B-root |
+
+### 6.2 HERE-join 自身目录产物类（16 个，须先统一路径口径再搬）
+
+> 改造前先把 `join(HERE, 产物名)` 改成 `_ROOT/data/...`，确认产物仍落仓库根 `data/`。
+
+| 模块 | 行数 | 模块 | 行数 |
+|---|---:|---|---:|
+| `_apk_picks` | 378 | `_pick_alpha_diag` | 266 |
+| `_backtest_dip_rebound` | 354 | `_recent_regime` | 62 |
+| `_cost_floor` | 165 | `_resonance_short_bt` | 279 |
+| `_cybc_pool` | 355 | `_self_review` | 1063 |
+| `_dilution_feed` | 98 | `_signal_ledger` | 330 |
+| `_dip_scan` | 248 | `_t_replay_bt` | 308 |
+| `_holder_signals` | 313 | `_t_trade_backtest` | 182 |
+| `_hot_sector_pool` | 171 | `publish_close_round` | 84 |
+
+### 6.3 核心模块（入度 ≥3，约 124 个，最后处理）
+- 耦合 `core/` 与 `AutoQuant/` 主链，搬迁前必须：
+  1. 确认 PyInstaller hidden-import 清单的**裸名 → 包名**口径（见 7.2）；
+  2. PC/APK 双端镜像同步后再动。
+
+### 6.4 高风险暂剔组（先别搬）
+- 核心守护 / 引擎宿主：`_publish_candidates`、`_holdings_flow_daemon`、`core/algorithms/auto_trader.py`、`market_scan`、`daily_intel`、`_tt_gap`（`_tt_gap` 还在 spec hidden-import 清单里）。
+- QMT / 交易核心网关组：`_trade_gateway`、`_trade_params`、`_live_trade_switch`、`_resonance_order`、`_auto_orders`、`_stop_order`、`_crash_auto_exit`、`_bridge_daemon` 等，耦合 `core/` 与 `AutoQuant`，随后续批处理。
+
+---
+
+## 7. 已知问题、禁忌与验收
+
+### 7.1 既有断裂（非搬迁引入，待修）
+- `smalltools/_state3_attr.py:36` 从 `_phase_chain_bt` import `legacy_usecase`，但该模块现提供 `state3_usecase`（120 行），改名未同步导致**模块无法导入**。本轮已回退其搬迁、保留根目录；待链路口径确认后对齐符号再搬。
+
+### 7.2 打包与 hidden-import
+- `build_exe.bat` 已补 `--collect-submodules smalltools`；**重打包需在系统终端（非 IDE 沙箱）实测**。
+- 打包后必须同步 `app/src/main/assets/usecases/*.xml` 到 exe `_internal/app/src/main/assets/usecases/`（否则 exe 内策略页/执行用旧 XML）。
+- 核心模块搬迁前，确认 hidden-import 清单是按裸名还是包名登记；子目录化后裸名解析路径变化要同步核对。
+
+### 7.3 路径与运行约定
+- 含相对路径（如 `data/kline_store.json`）的入口脚本依赖 **cwd=仓库根**运行，搬迁不改此约定。
+- `.gitattributes`：`*.py text eol=crlf`，`*.kt/xml/md text eol=lf`，autocrlf=false。提交后大 insert/delete 多为 CRLF 规范化噪声，须用 `git show --ignore-cr-at-eol --numstat` 核验实质改动；纯行尾噪声文件（`_winrate_gate.py`、`dip_rebound_stat.py`）忽略 CR 后 diff 为 0，不纳入提交。
+- `_vp_pipeline`、`_alpha158` 里的 `from _xxx import ...` 是 **docstring 用法示例文本，不是真实循环导入**，不要误判。
+
+### 7.4 遗留不并入架构主线（提交时排除）
+- **Kotlin 伏击/龙头/安全加固组**（`CommandReceiver.kt`/`CosSigner.kt`/`StockDataService.kt`/`SectorSubDivision.kt`/`StockNameHandler.kt`/`ThemeStockLibrary.kt`/`CandidatePool.kt`/`AmbushFragment.kt`/`AmbushRank.kt`/`DividendWatchFragment.kt`/`ResonanceAmbushKit.kt`/`StockDetailFragment.kt`/`StockSearchResolver.kt`/`AndroidManifest.xml`/`backup_rules.xml`/`data_extraction_rules.xml`/`version_meta.json` 等）：未过 gradle 编译验证，待系统终端编译通过后单独成组提交。
+- **运行态 json 不入库**：`data/_live_trade_flags.json`、`data/_stock_fflow_20261201.json`、`data/_wbo_short_bt2008.jsonl`、`data/_stats/ambush_leader_fwd5_bt.json`、`data/_stats/strong_pattern_20261202.json` 等。
+- 未跟踪 Kotlin/资源：`LimitLeaderRank.kt`、`LongValueTable.kt`、`StockNameFix.kt`、`network_security_config.xml`、`strong_leaders_since2008.json`、`smalltools/_ambush_leader_fwd5_bt.py`。
+- EOL 噪声：`_winrate_gate.py`、`dip_rebound_stat.py`。
+
+### 7.5 待拍板问题（不要自行决定）
+1. QMT 组目录归属：单列 `qmt/` 还是并入 `trade/`。
+2. 核心模块搬迁前，hidden-import 清单是否从裸名改包名。
+3. `skills/autoquant/` 目录名是否随顶层包改名同步为 `skills/ui/`；docs/*.md、Kotlin 注释内旧 `autoquant/...` 路径叙述（文档性，不影响运行）。
+4. exe 重打包尚未实测。
+
+### 7.6 每批验收标准
+- [ ] 全量 `.py` 编译 0 失败；
+- [ ] 被搬模块 + 全部宿主可真实导入（`find_spec` 命中）；
+- [ ] 产物路径解析到仓库根 `data/`，无错位到子目录；
+- [ ] 台账 `refactor_layout_progress.json` 已登记批次 commit / 个数 / 备注，`layout_now` 计数已更新；
+- [ ] 未混入 7.4 的遗留 Kotlin / 运行态 json / EOL 噪声；
+- [ ] 若涉及算法口径，PC 与 APK 双端已同式镜像。
+
+---
+
+## 8. 关键文件索引
+
+| 用途 | 路径 |
+|---|---|
+| 进度台账（事实来源） | `data/_stats/refactor_layout_progress.json` |
+| 依赖图快照（静态，须实扫复核） | `data/_stats/dep_graph_20261202.json` |
+| 候选分桶产物 | `data/_stats/batch2_buckets.json`、`batch3_candidates.json`、`batch4_candidates.json`、`batch4_split.json`、`batch4_conservative.json` |
+| path 注册机制 | `smalltools/_bootstrap.py`、`smalltools/_data_root.py`、`smalltools/_prod_paths.py` |
+| 项目约定铁律 | `AGENTS.md` |
+| 既有重构方案草案 | `docs/architecture/refactor_plan_20261201.md` |
