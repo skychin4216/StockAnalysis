@@ -16,6 +16,8 @@ import io, json, os, sys, statistics, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 import _kline_store as K
 from _node_impact_bt import (BASE, rsi, wr, season_hit, low_pe_proxy,
                              defensive_hit, idiom_bull, ancestral_hit)

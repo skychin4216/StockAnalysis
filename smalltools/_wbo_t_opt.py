@@ -14,6 +14,8 @@ from __future__ import print_function
 import json, os, sys, statistics, itertools
 HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
 ROOT=os.path.dirname(HERE)
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 import _kline_store as K
 from _wbo_t_bt import build_series
 

@@ -17,12 +17,17 @@ v2 严格口径（真实可执行、无顺序假设）：
 输出 data/_stats/wbo_t_bt.json
 """
 from __future__ import print_function
-import json, os, sys, statistics, random
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-ROOT = os.path.dirname(HERE)
+import json, statistics, random
+import os as _os, sys as _sys
+_HERE = _os.path.dirname(_os.path.abspath(__file__))
+_TOOLS = _os.path.dirname(_HERE)
+_ROOT = _os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in _sys.path:
+        _sys.path.insert(0, _p)
 import _kline_store as K
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'wbo_t_bt.json')
+OUT = _os.path.join(_ROOT, 'data', '_stats', 'wbo_t_bt.json')
 COST = 0.2
 T_RATIO = 1.0/3
 POL = ('T0_hold','T1_wr','T2_wr_bb','T3_wr_bb_obv','T4_full_atr','T5_full_amp','T6_random')
@@ -138,7 +143,7 @@ def main():
                                  if any(x>0 for x in a) and any(x<0 for x in a) else 0,
                 't_sum_per_stock':round(statistics.mean(bystock[p]),2) if bystock[p] else 0,
                 'total_avg':round(b+statistics.mean(bystock[p]),2) if bystock[p] else b}
-    os.makedirs(os.path.dirname(OUT),exist_ok=True)
+    _os.makedirs(_os.path.dirname(OUT),exist_ok=True)
     json.dump({'meta':{'stocks':done,'since':'2018-01-01','cost':COST,'t_ratio':T_RATIO,
                        'caliber':'盘前历史指标挂单,触发后尾盘收盘平T仓(无high/low顺序假设),底仓永留'},
                'base_avg':round(b,2),'strategies':res},

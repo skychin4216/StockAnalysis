@@ -17,15 +17,19 @@
 输出 data/_stats/node_impact_bt.json。
 """
 from __future__ import print_function
-import io, json, os, sys, statistics, time
+import io, json, statistics, time
+import os as _os, sys as _sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-sys.path.insert(0, HERE)
+_HERE = _os.path.dirname(_os.path.abspath(__file__))
+_TOOLS = _os.path.dirname(_HERE)
+_ROOT = _os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in _sys.path:
+        _sys.path.insert(0, _p)
 import _kline_store as K
 from _node_ablation_bt import SECTORS, fwd_ret, wbo_buy, amp_ok, obv_ok
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'node_impact_bt.json')
+OUT = _os.path.join(_ROOT, 'data', '_stats', 'node_impact_bt.json')
 COST = 0.2
 
 
