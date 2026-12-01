@@ -33,9 +33,9 @@ from datetime import datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-REPO_ROOT = os.path.dirname(HERE)
+from _prod_paths import apk_picks_dir, review_dir  # noqa: E402
 RECORD_DIR = os.path.join(HERE, "_records", "cloud")
-OUT_DIR = os.path.join(REPO_ROOT, "data", "apk_picks")
+OUT_DIR = apk_picks_dir()
 
 # 镜像表名 → 台账文件名
 TABLES = {
@@ -366,7 +366,7 @@ def main():
             from _table_img import render_table
             from _push import push_text  # noqa: F401
             ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-            png = os.path.join(REPO_ROOT, "data", "review_tables", "%s_%s.png" % (title, ts))
+            png = os.path.join(review_dir(), "%s_%s.png" % (title, ts))
             os.makedirs(os.path.dirname(png), exist_ok=True)
             render_table(title, head, body, png)
             print("\nPNG →", png)

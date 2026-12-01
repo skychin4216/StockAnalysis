@@ -44,6 +44,7 @@ if HERE not in sys.path:
 import _market_db as mdb            # noqa: E402
 import push_channel                 # noqa: E402
 from _sector_quote import kline_stats, quotes   # noqa: E402
+from _prod_paths import review_dir, records_dir  # noqa: E402
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 SINA_H = {"Referer": "https://finance.sina.com.cn", **UA}
@@ -68,8 +69,8 @@ APP_CONFIG = os.path.join(ROOT, "app", "src", "main", "assets", "data", "app_con
 # 2026-09-19：统一数据根（exe/smalltools/PC 共用一份，见 _data_root.py）
 DATA_DIR = __import__("_data_root").data_dir()
 INTEL_JSON = os.path.join(DATA_DIR, "_daily_intel.json")      # 供盘中轮前导展示
-TABLE_DIR = os.path.join(DATA_DIR, "review_tables")
-LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
+TABLE_DIR = review_dir()
+LEDGER = records_dir("engine_live", "_pick_ledger.jsonl")
 REVIEWS = os.path.join(HERE, "_records", "_pick_reviews.json")
 DAG_SCREEN = os.path.normpath(os.path.join(ROOT, "AutoQuant", "data", "dag_screen_latest.json"))
 DAG_LUNCH = os.path.normpath(os.path.join(ROOT, "AutoQuant", "data", "dag_screen_lunch.json"))

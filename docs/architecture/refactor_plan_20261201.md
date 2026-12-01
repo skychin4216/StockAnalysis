@@ -144,3 +144,14 @@ smalltools/
 ### 5.4 AutoQuant/autoquant 包职能
 PC 端 exe（PyInstaller 打包）主程序包：84 个 py，顶层 44 个引擎/服务模块 + `gui/` 40 个界面页签。
 覆盖 AI 客户端/配置、回测、选股/板块/龙头池、做T引擎、仓位规划、风控、卖出引擎、COS 中继与远程控制、数据服务、宏观管线；`gui/` 为各功能界面。与 `core/`（算法/交易内核）、`smalltools/`（CLI 脚本/守护）并列。
+
+### 5.5 路径收口进度（2026-12-01，第一批）
+- **统一常量模块**：`smalltools/_prod_paths.py`（基于 `_data_root`）。集中目录名常量 + 命名目录函数（`records_dir/stats_dir/review_dir/logs_dir/cache_dir/bridge_dir/apk_picks_dir/t_plans_dir/reports_dir/apk_logs_dir`）+ `CATEGORY` 类别映射；`tmp_dir()` 指向仓库唯一 `tmp/`（env `STOCKANALYSIS_TMP_DIR` 可覆盖）。
+- **已迁样板**（路径等价已冒烟）：
+  - `_daily_intel.py`：`review_tables`→`review_dir()`、`selection_records/engine_live`→`records_dir(...)`。
+  - `_apk_picks.py`：`apk_picks`→`apk_picks_dir()`、`review_tables`→`review_dir()`，移除冗余 `REPO_ROOT`。
+- **存量迁移判据**：
+  - 常驻守护/台账脚本优先迁；回测脚本写 `data/_stats/` 的输出快照本轮保留原样，待目录归集批次再改。
+  - 拼接前缀有 `ROOT`（仓库根）与 `DATA`（data_dir()）两种，替换前先核对该脚本根目录解析方式，**不做无差别批量 sed**。
+  - AutoQuant 侧后续在 `autoquant/paths.py` 增补同名转发，复用同一目录名口径；本轮未动。
+- 扫描明细：`data/_stats/path_hardcode_scan_20261201.json`（目录 → 文件数/引用次数/清单）。
