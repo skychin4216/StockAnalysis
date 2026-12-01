@@ -29,6 +29,7 @@
       "f10_host": "https://emweb.securities.eastmoney.com/",
       "datacenter": "https://datacenter.eastmoney.com/api/data/v1/get",
       "anotice": "https://np-anotice-stock.eastmoney.com/api/security/ann",
+      "search_api_web": "https://search-api-web.eastmoney.com/search/jsonp",
       "quote": "https://quote.eastmoney.com",
       "data": "https://data.eastmoney.com",
       "guba": "https://guba.eastmoney.com"
