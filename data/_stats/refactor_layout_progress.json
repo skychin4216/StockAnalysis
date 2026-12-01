@@ -24,7 +24,7 @@
       "ref_tenth_mixed": {"count": 4, "commit": "26477ccb", "note": "_first_limit_bt→bt; _market_regime_stats/_bb_family→tools; _tencent_q→securities; 宿主 _stats_workbench/_war_oil_rate_stats/_bb_family_bt/_bb_pick_boost/_etf_flow/_stock_diag 补 ensure_path"},
       "ref_eleventh_Broot": {"count": 3, "commit": "d8f01a5e", "note": "B-root: _node_impact_bt/_wbo_t_bt/_wave_group_fit→bt; ROOT=dirname(HERE) 拼 data 改 _ROOT; 宿主 _node_full_bt/_wbo_t_opt/_wave_sector_fit 补 ensure_path"},
       "ref_twelfth_Broot": {"count": 4, "commit": "846bc4b0", "note": "B-root: _obv_plus_bt/_multi_algo_bt/_sector_rotation_gate_bt/_first_limit_gap_bt→bt; 宿主 _loss_filter_bt/_keep_nodes_bt/_loss_detail_export/_strategy_router_v2/_first_limit_gate_bt 补 ensure_path"},
-      "ref_thirteenth_Broot": {"count": 4, "commit": "本批", "note": "B-root: _factor_ic/_wave_full_flow_bt/_national_flow_fit/_tech_signal_weight_fit→bt; 宿主 _lgb_rank/factor_tab/_national_flow_detail/_tech_lowpos_bt 补 ensure_path(_wave_closed_loop 已有)"}
+      "ref_thirteenth_Broot": {"count": 4, "commit": "b49bbfc5", "note": "B-root: _factor_ic/_wave_full_flow_bt/_national_flow_fit/_tech_signal_weight_fit→bt; 宿主 _lgb_rank/factor_tab/_national_flow_detail/_tech_lowpos_bt 补 ensure_path(_wave_closed_loop 已有)"}
     },
     "total": 175
   },
@@ -38,7 +38,7 @@
   },
   "next_batches": [
     "B-root 两层根定位类(实扫 indeg1~2 约31个): ROOT/REPO=dirname(HERE) 或 dirname(dirname(__file__)) 拼 data/docs/AutoQuant, 搬子目录后层级+1 路径断裂; 须先把根定位改为引导块 _ROOT, 产物路径对齐 _ROOT/data/..., 宿主补 ensure_path 后再搬",
-    "本轮(第八~十二批)已消化 B-root/A-plain 回测拟合类 15 个; 剩余安全候选(宿主非守护, 待下批): _long_full_bt←_long_cycle_pos_bt, _factor_ic←_lgb_rank/factor_tab, _national_flow_fit←_national_flow_detail, _tech_signal_weight_fit←_tech_lowpos_bt, _wbo_managed_bt←_wbo_ddgate_grid, _board_pos_gate←_board_pos_coef_bt(需查自引用), _adj_price←_long_value_gate/_long_value_table, _national_flow←_national_flow_detail/_national_flow_fit, _wave_full_flow_bt←_wave_closed_loop_bt",
+    "本轮(第八~十三批)已消化 B-root/A-plain 回测拟合类 19 个; 剩余安全候选(宿主非守护, 待下批): _long_full_bt←_long_cycle_pos_bt, _wbo_managed_bt←_wbo_ddgate_grid(650行), _board_pos_gate←_board_pos_coef_bt(需查自引用), _adj_price←_long_value_gate/_long_value_table, _national_flow←_national_flow_detail/_national_flow_fit(979行)",
     "HERE-join 自身目录产物类(约16个): join(HERE, 产物名) 需改为 _ROOT/data/... 统一路径后再搬",
     "核心模块: 124 个入度>=3, 耦合 core 与 AutoQuant 主链, 搬迁前须确认 PyInstaller hidden-import 清单裸名→包名口径, 并 PC/APK 双端镜像同步"
   ],
