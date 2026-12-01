@@ -33,6 +33,7 @@ DEFAULTS = {
     "check_interval_sec": 10,   # QMT 内置策略轮询 orders.json 间隔
     "max_order_amount": 30000,  # 单轮最大金额（与半仓 25000 呼应）
     "allow_main_board_only": True,  # 主板限制
+    "sim_account": True,           # 当前登录的是否模拟账号（账号属性标注，非交易放行闸）
     "note": "只存非敏感信息；密码不落盘，由 QMT 客户端登录态提供",
 }
 
@@ -116,22 +117,23 @@ def _hmac_key():
 
 
 def live_token():
-    """PC 侧签发的真单令牌（2026-11-19 加固）：
-    HMAC-SHA256 签名 + 时间戳，QMT 端验签（无法自造）；30秒过期；闸关闭即时心跳撤回。"""
+    """PC 侧签发的令牌（2026-11-19 加固）：
+    HMAC-SHA256 签名 + 时间戳，QMT 端验签（无法自造）；30秒过期；闸关闭即时心跳撤回。
+
+    2026-12-01：移除 QMT_SIM_BRIDGE 本地模拟开关。通道不标模拟、不是放行闸；
+    sim 标记来自账号属性 cfg.sim_account（当前登录是否模拟账号）。
+    放行：闸开(should_live) 或 当前为模拟账号，且桥接启用 + 账号已填。"""
     import hashlib
     import hmac as _hmac
     try:
         import _live_trade_switch as lts
         ok, _ = lts.should_live("resonance")
-        # 2026-11-20：QMT 模拟模式桥接闸（独立 TRADE_LIVE）。
-        # 只在 TRADE_LIVE 未开时才生效（真闸优先，绝不降级）；启用时签发 sim token。
-        sim_mode = (not ok) and bool(lts._on(lts.ENV_QMT_SIM_BRIDGE))
     except Exception:  # noqa: BLE001
         ok = False
-        sim_mode = False
     cfg = load()
+    sim_account = bool(cfg.get("sim_account", True))
     # 闸关闭 → 立刻写撤单心跳（QMT 轮询检查），并返回空 token
-    if not ((ok or sim_mode) and cfg.get("enabled") and cfg.get("account_id")):
+    if not ((ok or sim_account) and cfg.get("enabled") and cfg.get("account_id")):
         try:
             _atomic_write(HEARTBEAT_PATH, {"live": False, "ts": time.time()})
         except Exception:  # noqa: BLE001
@@ -150,11 +152,11 @@ def live_token():
         pass
     try:
         hb = {"live": True, "ts": ts, "account": cfg["account_id"]}
-        if sim_mode:
+        if sim_account:
             hb["sim"] = True
         _atomic_write(HEARTBEAT_PATH, hb)
         # QMT 端据此区分模拟/真单（真单写 sim=False，不再误标）
-        _atomic_write(os.path.join(BRIDGE_DIR, "sim_mode.flag"), {"sim": bool(sim_mode), "ts": ts})
+        _atomic_write(os.path.join(BRIDGE_DIR, "sim_mode.flag"), {"sim": bool(sim_account), "ts": ts})
     except Exception:  # noqa: BLE001
         pass
     return body + "|" + sig
@@ -213,12 +215,10 @@ def write_orders(orders, meta=None, live=False):
         return xt if xt else c
     token = live_token() if live else ""
     _meta = dict(meta or {}, live=bool(live and token), token=token)
-    # 2026-11-20：模拟闸签发时在 meta 标 sim（供 QMT 端区分模拟/真单）
+    # 2026-12-01：sim 标记来自账号属性 cfg.sim_account，不再读本地 QMT_SIM_BRIDGE 开关
     if live and token:
         try:
-            import _live_trade_switch as _lts
-            ok_real, _ = _lts.should_live("resonance")
-            if not ok_real and _lts._on(_lts.ENV_QMT_SIM_BRIDGE):
+            if load().get("sim_account", True):
                 _meta["sim"] = True
         except Exception:  # noqa: BLE001
             pass

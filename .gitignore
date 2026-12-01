@@ -291,3 +291,7 @@ AutoQuant/.secret_pass
 
 # QMT 安装目录只读软链（本地引用，不入库）
 _qmt_readonly/
+
+# 远程会话令牌/任务（本地运行态，敏感，不入库）
+data/remote_token.txt
+data/remote_tasks.json

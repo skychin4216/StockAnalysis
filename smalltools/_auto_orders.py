@@ -114,7 +114,7 @@ def generate(max_orders=5, qty=100, require_wbo=False, dry=False, return_orders=
         return orders if return_orders else len(orders)
     # 2026-11-26 P0修：必须用官方write_orders签发 live+token+心跳，
     # 否则QMT策略 meta.live 检查直接return，订单永远不执行。
-    # live=True + QMT_SIM_BRIDGE开关 = 模拟下单(sim=true)，不会真买。
+    # live=True + 账号属性 sim_account=True = 模拟下单(sim=true)，不会真买。
     try:
         import _qmt_inner_config as _QC
         meta = {'source': 'auto_orders', 'sim': True}

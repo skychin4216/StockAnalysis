@@ -71,12 +71,17 @@ def check():
         import _live_trade_switch as LTS
         st = LTS.status()
         print('  总闸 TRADE_LIVE: %s' % st.get('TRADE_LIVE'))
-        print('  模拟闸 QMT_SIM_BRIDGE: %s' % st.get('QMT_SIM_BRIDGE'))
+        try:
+            import _qmt_inner_config as QMC
+            _sim_acct = bool(QMC.load().get('sim_account', True))
+        except Exception:
+            _sim_acct = True
+        print('  模拟账号标注 sim_account: %s' % _sim_acct)
         print('  子闸 resonance: %s' % (st.get('sub') or {}).get('resonance'))
         if st.get('TRADE_LIVE'):
-            print('  ⚠️ 真闸已开！模拟阶段建议关闭 TRADE_LIVE，只开 QMT_SIM_BRIDGE')
-        if not st.get('QMT_SIM_BRIDGE'):
-            print('  ℹ️ 模拟闸未开 → 需开 QMT_SIM_BRIDGE 才能签模拟单')
+            print('  ⚠️ 真闸已开！模拟阶段建议关闭 TRADE_LIVE')
+        if not _sim_acct:
+            print('  ℹ️ 当前标注为实盘账号，未开总闸+子闸不会签单')
     except Exception as e:
         print('  ❌ 开关读取失败 %s' % e); ok_all = False
 

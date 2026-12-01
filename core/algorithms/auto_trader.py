@@ -119,13 +119,28 @@ def _price_map(secids):
 
 
 def build_orders(buy_list, price_map, capital: float = VIRTUAL_CAPITAL,
-                 held_count: int = 0):
-    """2026-11-27 用户定稿：总仓位6层(60%)，最多持股3只，按剩余名额均分。"""
+                 held_count: int = 0, held_codes=None):
+    """2026-11-27 用户定稿：总仓位6层(60%)，最多持股3只，按剩余名额均分。
+
+    2026-11-27 修复：原实现只用 held_count 算名额，不排除已持有代码 →
+    候选每轮都出同一只（保利 600048 ratio69.91）→ 每轮加仓一次，
+    一天买入多次。现按裸码排除已持有票（与 APK autoBuyNew 口径一致）。
+    """
+    def _bare(x):
+        return ''.join(ch for ch in str(x) if ch.isdigit())[-6:]
+
+    held = set()
+    for h in (held_codes or []):
+        code = h.get('stockCode') or h.get('symbol') or h.get('code') if isinstance(h, dict) else h
+        if code:
+            held.add(_bare(code))
     orders = []
     slots = max(0, MAX_HOLDINGS - held_count)
     if slots <= 0:
         return orders
-    buy_list = buy_list[:slots]
+    buy_list = [p for p in buy_list if _bare(p.get('secid', '')) not in held][:slots]
+    if not buy_list:
+        return orders
     n = max(1, len(buy_list))
     # 总可用资金 = 6层仓上限；按「最多3只」均分，单票再受风控30%约束
     total_cap = capital * MAX_POSITION_LAYERS / 10.0
@@ -345,6 +360,20 @@ def push_to_panel(buy_list):
         return "推送跳过: %s" % e
 
 
+def _in_trading_window():
+    """2026-11-27：只在 A 股连续竞价时段下单，午休(11:30-13:00)/盘后一律拒买。"""
+    import datetime as _dt
+    now = _dt.datetime.now()
+    if now.weekday() >= 5:
+        return False, "周末"
+    hm = now.hour * 100 + now.minute
+    if 930 <= hm <= 1130:
+        return True, ""
+    if 1300 <= hm <= 1500:
+        return True, ""
+    return False, "非交易时段(%04d) 09:30-11:30/13:00-15:00 才下单" % hm
+
+
 def run(reselect: bool = False, live: bool = False, upload: bool = True):
     socket.setdefaulttimeout(8)   # 资金流等网络调用超时保护，避免干跑卡死
     if reselect:
@@ -395,6 +424,10 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
             return _msg + (mgr and (u"；" + mgr) or "")
     except Exception as _e:
         print("[crash_guard] 评估异常，放行:", _e)
+    _ok, _why = _in_trading_window()
+    if not _ok:
+        print("[auto_trader] 非交易时段跳过下单: " + _why)
+        return _why + (mgr and ("；" + mgr) or "")
     elig = pick_buy_list(picks)
     if not elig:
         return "本轮无符合买入条件的候选（pass/ratio 不足）" + (mgr and ("；" + mgr) or "")
@@ -418,9 +451,21 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
                 _v20 = sum(_vs[-20:])/20 if len(_vs)>=20 else 0
                 # 放量确认：近5日均量 >= 近20日*1.1 → 软加分0.15
                 _p["_vol_bonus"] = 0.15 if (_v20>0 and _v5>=_v20*1.1) else 0.0
+                # 2026-11-27 用户铁律：OBV 拐头向下不买（保利 600048 当天 OBV 下行仍被买入）
+                _cl = [float(x.get("close") or 0) for x in _sn]
+                if len(_cl) >= 6 and _cl[-1] > 0:
+                    _obv = [0.0] * len(_cl)
+                    for _i in range(1, len(_cl)):
+                        _obv[_i] = _obv[_i-1] + (_vs[_i] if _cl[_i] > _cl[_i-1]
+                                                 else (-_vs[_i] if _cl[_i] < _cl[_i-1] else 0.0))
+                    # 用户口径"OBV拐头向下"= 近5日净下降（比峰拐下更宽，防漏）
+                    _p["_obv_dn"] = (_obv[-1] < _obv[-6] and _obv[-1] < _obv[-2])
+                else:
+                    _p["_obv_dn"] = False
+            elig = [p for p in elig if not p.get("_obv_dn")]
             ranked = sorted(elig, key=lambda x: (float(x.get("ratio") or 0)+x.get("_vol_bonus",0),
                                                  x.get("pass") or 0), reverse=True)[:MAX_PER_ROUND]
-        print("[auto_trader] WBO模式(pass闸已删/放量软加分/无OBV硬闸)：候选 %d 只" % len(ranked))
+        print("[auto_trader] WBO模式(pass闸已删/放量软加分/OBV拐头向下否决)：候选 %d 只" % len(ranked))
     else:
         res = _quant_pick(elig, store, market_state, ev_map, max_per_round=1, diagnose=True)
         ranked = res["picks"]
@@ -437,8 +482,9 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
         if _rnote: print("[regime_pick] " + _rnote)
     except Exception:
         pass
-    _held = len(load_holdings())
-    orders = build_orders(ranked, price_map, held_count=_held)
+    _holdings = load_holdings()
+    _held = len(_holdings)
+    orders = build_orders(ranked, price_map, held_count=_held, held_codes=_holdings)
     if not orders:
         return "候选均无有效收盘价，无法下单" + (mgr and ("；" + mgr) or "")
     gw, res = apply_orders(orders, live=live)

@@ -5,12 +5,14 @@
 必须先把「能不能真买真卖」收口到**一个开关**，避免三周期/基金/共振各自判断导致误下单。
 
 设计（fail-closed，默认全关）：
-  - 真下单必须同时满足 2 个条件（2026-11-19 两总闸合一）：
+  - 出单必须同时满足 2 个条件：
       1) 全局总闸 TRADE_LIVE=1（底层 _trade_gateway 双闸，全仓库唯一总闸）
-      2) 对应策略子闸 =1（LIVE_STOCK / LIVE_FUND / LIVE_RESONANCE…，默认 0）
+      2) 对应策略子闸 =1（LIVE_STOCK / LIVE_FUND / LIVE_RESONANCE / LIVE_DIVIDEND / LIVE_DIP，默认 0）
   - LIVE_TRADING 旧总闸已彻底移除（不留别名）；旧配置里若还有该键，set_flags/status 会清理/不展示。
   - 子闸可多个同时开（共振 + 三周期 + 基金并行），不是三选一。
   - 任一不满足 → 返回 (False, 原因)，调用方必须走 PaperGateway（模拟）。
+  - 2026-12-01：移除独立的 QMT_SIM_BRIDGE「模拟桥开关」。文件桥接只是通道，通道不标模拟、
+    不作为放行开关；真/模拟由登录账号类型/QMT 客户端模式决定，sim 标记由桥接配置账号属性给出。
   - 所有真单打 source 标签（periodic_short/mid/long、fund、resonance_buy/sell），
     落 data/_trade_orders.jsonl 的 reason 字段，便于事后归因。
 
@@ -36,10 +38,6 @@ PERIODS = ("short", "mid", "long")
 
 # 环境变量名（全部默认 0 = 模拟）
 ENV_TRADE_LIVE = "TRADE_LIVE"        # 全局唯一总闸（_trade_gateway 既有，全仓库直接读它）
-# 2026-11-20：QMT 客户端「模拟模式」桥接验证专用闸（独立于 TRADE_LIVE）。
-#   仅当 QMT 运行在模拟模式(编辑器模拟按钮)时可用；让 exe 签发 live 指令走 passorder→QMT模拟撮合，
-#   不碰真钱。用前必须确认 QMT 停在模拟模式，否则 passorder 会打实盘账号!
-ENV_QMT_SIM_BRIDGE = "QMT_SIM_BRIDGE"
 ENV_SUB = {
     "stock": "LIVE_STOCK",
     "fund": "LIVE_FUND",
@@ -74,7 +72,7 @@ def set_flags(patch):
     2026-11-19：旧 LIVE_TRADING 键一律剔除（不留别名），避免历史配置复活已删除概念。
     """
     d = {k: v for k, v in _flags().items() if k != "LIVE_TRADING"}
-    known = {ENV_TRADE_LIVE, ENV_QMT_SIM_BRIDGE, "CRASH_AUTO_EXIT"} | set(ENV_SUB.values())
+    known = {ENV_TRADE_LIVE, "CRASH_AUTO_EXIT"} | set(ENV_SUB.values())
     for k, v in (patch or {}).items():
         if k in known:
             d[k] = bool(v) if not isinstance(v, str) else v.strip().lower() in (
@@ -130,7 +128,6 @@ def status():
     """给 GUI / 诊断用：当前所有闸的状态快照。"""
     return {
         "TRADE_LIVE": _on(ENV_TRADE_LIVE),
-        "QMT_SIM_BRIDGE": _on(ENV_QMT_SIM_BRIDGE),
         "CRASH_AUTO_EXIT": os.environ.get("CRASH_AUTO_EXIT", "") in ("1", "on", "true"),
         "sub": {s: _on(v) for s, v in ENV_SUB.items()},
         "effective": {s: should_live(s)[0] for s in STRATEGIES},

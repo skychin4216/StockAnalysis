@@ -574,6 +574,24 @@ def process_cancels(ContextInfo):
             pass
 
 
+def _block_alert(ContextInfo, reason):
+    """2026-11-30: rate-limit BLOCKED records (one per reason per 60s).
+    QMT calls resonance_poll every few seconds; without this a single stuck
+    condition writes hundreds of identical rows and drowns real fills."""
+    try:
+        now = time.time()
+        marks = getattr(ContextInfo, 'block_alert_ts', None)
+        if not isinstance(marks, dict):
+            marks = {}
+        if now - float(marks.get(reason) or 0) < 60:
+            return
+        marks[reason] = now
+        ContextInfo.block_alert_ts = marks
+    except Exception:  # noqa: BLE001
+        pass
+    _append_fill({'status': 'BLOCKED', 'reason': reason})
+
+
 
 def _export_financial(ContextInfo):
     """Export fundamentals (ROE/net profit/PB/shareholders) once per day.
@@ -899,20 +917,37 @@ def resonance_poll(ContextInfo):
     #    meta.live=True   WBO live=True WBO   HMACWBO   WBO/WBO
     if not meta.get('live') or not meta.get('token'):
         return
+    # 2026-11-30 short-circuit: nothing pending -> return before any gate logging.
+    # Gates used to run BEFORE the per-order consumed/processed filter, so a stale
+    # orders.json (all orders consumed) wrote one BLOCKED per poll and flooded
+    # fills.json (500-row ring buffer), pushing real DEAL records out of the window.
+    _processed = getattr(ContextInfo, 'processed', None)
+    if _processed is None:
+        _processed = set()
+        ContextInfo.processed = _processed
+    _pending = False
+    for _o in (doc.get('orders') or []):
+        _k = str(_o.get('id') or (str(_o.get('qmt_code')) + str(_o.get('price')) + str(_o.get('qty'))))
+        if _k in _processed or _o.get('consumed'):
+            continue
+        _pending = True
+        break
+    if not _pending:
+        return
     #  WBOPC WBO live=FalseQMT WBO
     try:
         hb_path = os.path.join(ContextInfo.bridge_dir, 'live_heartbeat.json')
         with open(hb_path, 'r', encoding='utf-8') as f:
             hb = json.load(f)
         if not hb.get('live') or (time.time() - float(hb.get('ts', 0))) > 30:
-            _append_fill({'status': 'BLOCKED', 'reason': 'WBO/WBO(>30s)WBO'})
+            _block_alert(ContextInfo, 'WBO/WBO(>30s)WBO')
             return
     except Exception:
-        _append_fill({'status': 'BLOCKED', 'reason': 'WBO/WBOfail-closed WBO'})
+        _block_alert(ContextInfo, 'WBO/WBOfail-closed WBO')
         return
     # -b 2026-11-20 WBOmeta.sim / WBO.sim WBO = WBO
     #   WBO"WBO"user_order_id WBO
-    #   WBO + PC WBO LIVE_RESONANCE WBO QMT_SIM_BRIDGE WBO tokenWBO
+    #   sim 标记来自 PC 侧账号属性 sim_account（meta.sim / hb.sim / sim_mode.flag），非本地开关
     sim_mode = bool(meta.get('sim')) or bool(hb.get('sim'))
     try:
         with open(os.path.join(ContextInfo.bridge_dir, 'sim_mode.flag'), 'r', encoding='utf-8') as f:

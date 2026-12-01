@@ -3,7 +3,7 @@
 
 前提：QMT 模拟模式 + 策略在运行（日志有 market_snapshot OK）。
 流程：
-  1. 开 QMT_SIM_BRIDGE 闸（不碰 TRADE_LIVE 真闸）
+  1. 确认桥接账号为模拟账号（sim_account，不碰 TRADE_LIVE 真闸）
   2. 调生产选股 _resonance_executor.candidates() 选1只
   3. write_orders() 挂单（走生产路径，meta.sim=True）
   4. 等 --wait 秒，读 fills.json 看 SENT
@@ -65,8 +65,7 @@ def main():
             print('  无候选，退出'); return
         c=cands[0]
         print('  选中: %s %s score=%.1f 挂单价=%.2f'%(c['code'],c.get('name',''),c['score'],c['price']))
-        print('[2/5] 开 QMT_SIM_BRIDGE 闸（不碰 TRADE_LIVE）...')
-        LTS.set_flags({'QMT_SIM_BRIDGE':True})
+        print('[2/5] 确认桥接模拟账号（sim_account 默认 True，不碰 TRADE_LIVE）...')
         tok=QMT.live_token()
         print('  token issued:',bool(tok),'TRADE_LIVE:',LTS.status().get('TRADE_LIVE'))
         print('[3/5] 挂单（生产 write_orders）...')
