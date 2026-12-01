@@ -35,5 +35,10 @@
     "遗留 Kotlin/伏击/安全加固组未过 gradle 编译验证, 不并入架构主线提交; 待系统终端编译通过后单独成组提交",
     "运行态产物不入库: data/_live_trade_flags.json, data/_stock_fflow_20261201.json, data/_wbo_short_bt2008.jsonl, smalltools/_records/etf_wf_summary.json, data/_stats/ambush_leader_fwd5_bt.json",
     "smalltools/_qmt_import.py 为 autocrlf 换行噪声, ignore-cr 后 diff 为空, 不纳入提交"
-  ]
+  ],
+  "cleanup_20261202": {
+    "temp_debug_removed": "77 个调试截图/一次性日志/锁/备份/err 已 git rm 并补 gitignore(commit 0080b1cc)",
+    "kept_tracks": "selection_records/apk_picks/auction_leaders 台账、backtest/_stats 回测基线、kline_store 唯一 K 线库保留跟踪; data/cache 156 个可重建 csv(4.5MB) 首跑可能依赖, 暂保留",
+    "autoquant_rename": "autoquant 是被 60+ 文件 from/import 的顶层 Python 包, 包名与目录名绑定; 内部已有 autoquant/gui/ 子目录(界面层). 改名=改包名, 需同步上百处 import + 守护 -m 命令 + PyInstaller hidden-import/setup entry + 多处硬编码路径 AutoQuant/autoquant, 属高风险专项, 本轮不执行"
+  }
 }
