@@ -30,6 +30,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 
 from _sector_flow_strength import feat_panel, load_hist  # noqa: E402
 from _sector_flow_bt import (  # noqa: E402

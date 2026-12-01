@@ -1,19 +1,26 @@
 {
-  "status": "四批叶子搬迁已入库; 跨多轮推进, 每批编译+find_spec+导入冒烟通过再往下; 被引用模块与核心模块留第五批逐模块回归",
+  "status": "被引用低入度模块已推进四批(19个)入库; 每批全量编译0失败+find_spec+真实导入冒烟通过; 剩余 B-root/HERE-join 两层根定位类与核心模块留后续批",
   "groups": {
     "bt": "回测/拟合/网格/消融/统计评估",
     "trade": "交易/QMT/订单/网关/风控/持仓",
     "fund": "基金/ETF/高息/分红",
-    "tools": "采集/情报/监控/探针/测试/文档工具"
+    "tools": "采集/情报/监控/探针/测试/文档工具",
+    "securities": "证券/行情采集源"
   },
   "moved": {
     "batch1": 14,
     "batch2": {"count": 65, "commit": "c16563e8"},
     "batch3": {"count": 21, "commit": "aa82c556"},
     "batch4_conservative": {"count": 32, "commit": "34425d59"},
-    "total": 132
+    "ref_round": {
+      "leaf_first": {"count": 4, "commit": "27f55f86", "note": "clean 无路径定位叶子"},
+      "ref_second_A": {"count": 4, "commit": "3e131075", "note": "单层 path insert: _feature_gap/_with23_backtest→bt, _idea_scan/_fix_cache_names→tools"},
+      "ref_third_clean": {"count": 5, "commit": "30e21878", "note": "零路径纯标准库: _name_filter/_dag_node_params/_ssa/_dead_cat/_sector_launch→tools"},
+      "ref_fourth_A": {"count": 6, "commit": "971bda6f", "note": "单层纯算法: _feature_mining/_push_bt_d5→bt; _market_regime_boost/_position_signal/_turning_d/_wave_sell_strict→tools"}
+    },
+    "total": 151
   },
-  "layout_now": {"bt": 48, "tools": 80, "trade": 5, "fund": 3, "root_py": 668},
+  "layout_now": {"bt": 54, "tools": 93, "trade": 5, "fund": 3, "securities": 8, "root_py": 649},
   "batch4_notes": {
     "candidates_total": 367,
     "conservative_moved": 32,
@@ -22,9 +29,9 @@
     "excluded_kept_root": ["_node_score_weights(被 dist usecase_pipeline 引用)", "_phase_registry(自带 12 层向上根探测, 保留根目录)", "_crash_recovery/_pre_launch_scanner/_swing_bottom(here= 老式自身目录探测需人工微调)"]
   },
   "next_batches": [
-    "细化 B-ROOT 标准变体: HERE=dirname(abspath(__file__)) + ROOT=dirname(HERE) + sys.path.insert(0,HERE) 三段式, 逐文件核对无悬空 if 后再搬",
-    "自身目录产物类: join(dirname(__file__), 产物名) 需改为 _ROOT/data/... 统一路径后再搬",
-    "第五批: 162 个入度1~2被引用模块 + 124 个入度>=3 核心模块, 补动态/字符串调用扫描, 逐模块回归依赖方, 双端镜像口径同步"
+    "B-root 两层根定位类(实扫 indeg1~2 约31个): ROOT/REPO=dirname(HERE) 或 dirname(dirname(__file__)) 拼 data/docs/AutoQuant, 搬子目录后层级+1 路径断裂; 须先把根定位改为引导块 _ROOT, 产物路径对齐 _ROOT/data/..., 宿主补 ensure_path 后再搬",
+    "HERE-join 自身目录产物类(约16个): join(HERE, 产物名) 需改为 _ROOT/data/... 统一路径后再搬",
+    "核心模块: 124 个入度>=3, 耦合 core 与 AutoQuant 主链, 搬迁前须确认 PyInstaller hidden-import 清单裸名→包名口径, 并 PC/APK 双端镜像同步"
   ],
   "blockers": [
     "PyInstaller build_exe.bat 已补 --collect-submodules smalltools; 重打包需系统终端(非 IDE 沙箱)实测; 打包后须同步 app/src/main/assets/usecases/*.xml 到 exe _internal",
@@ -39,6 +46,6 @@
   "cleanup_20261202": {
     "temp_debug_removed": "77 个调试截图/一次性日志/锁/备份/err 已 git rm 并补 gitignore(commit 0080b1cc)",
     "kept_tracks": "selection_records/apk_picks/auction_leaders 台账、backtest/_stats 回测基线、kline_store 唯一 K 线库保留跟踪; data/cache 156 个可重建 csv(4.5MB) 首跑可能依赖, 暂保留",
-    "autoquant_rename": "autoquant 是被 60+ 文件 from/import 的顶层 Python 包, 包名与目录名绑定; 内部已有 autoquant/gui/ 子目录(界面层). 改名=改包名, 需同步上百处 import + 守护 -m 命令 + PyInstaller hidden-import/setup entry + 多处硬编码路径 AutoQuant/autoquant, 属高风险专项, 本轮不执行"
+    "autoquant_rename": "已完成(commit 9bfe3a3f): 顶层包 autoquant→ui; 110 文件 331 替换点, 目录 git mv AutoQuant/autoquant→AutoQuant/ui; 全量编译1010 0失败, 非GUI模块导入冒烟通过; PyQt5 本机未装 GUI 链未能导入验证(环境限制非改名问题); docs/*.md/Kotlin注释/skills目录名旧叙述未改(文档性不影响运行)"
   }
 }
