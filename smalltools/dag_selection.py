@@ -28,6 +28,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 
 from backtest_guangmo import analyze_snaps, get_index_dir, compute_hotness, ensure_sector_context  # noqa: E402
 from _full_cycle_backtest import INDEXES, load_cache       # noqa: E402

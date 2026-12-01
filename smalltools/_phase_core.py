@@ -20,9 +20,13 @@
 import json
 import math
 import os
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(os.path.dirname(HERE), "data")
+sys.path.insert(0, HERE)
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 
 _IND_CACHE = {}
 _IND_EXT = {}

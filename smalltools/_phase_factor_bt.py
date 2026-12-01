@@ -34,6 +34,8 @@ from statistics import mean
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 
 import _bt_2020 as BT               # noqa: E402
 import _market_env as ME            # noqa: E402

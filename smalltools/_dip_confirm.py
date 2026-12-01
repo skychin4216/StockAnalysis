@@ -26,6 +26,8 @@ ROOT = os.path.normpath(os.path.join(HERE, ".."))
 for _p in (HERE, ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 
 # 主要宽基指数（kline_store 代码）
 IDX = [("sh000001", "上证"), ("sz399001", "深证"),

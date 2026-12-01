@@ -20,6 +20,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 
 import _technicals as T
 import _vp as VP

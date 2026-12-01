@@ -28,8 +28,12 @@
 """
 import math
 import os
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 
 # ── 权重（来自已验证的前向回测，勿随手改）──────────────────────────────
 STAGE_DELTA = {"BUILD": 5.0, "PULL": 0.0, "WASH": 9.0, "DUMP": -8.0}

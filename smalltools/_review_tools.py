@@ -36,6 +36,8 @@ HOLDINGS = os.path.join(DATA, "_holdings.json")
 sys.path.insert(0, HERE)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)          # 2026-11-19：core.trading.instrument 单一事实源
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 from _table_img import render_table  # noqa: E402
 try:
     from core.trading.instrument import to_secid as _to_secid  # noqa: E402
