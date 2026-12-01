@@ -13,6 +13,8 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.stock.database.UserWatchlistEntity
+import com.chin.stockanalysis.strategy.trade.LimitLeaderRank
+import com.chin.stockanalysis.util.StockNameFix
 import com.chin.stockanalysis.strategy.gate.BenchGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -303,14 +305,20 @@ object ResonanceAmbushKit {
 
     /** 排序列：默认按共振信号数降序；点表头切换升/降。 */
     private enum class SortKey(val label: String) {
-        RESONANCE("共振"), GAIN("涨幅"), PRICE("现价"), CODE("代码"), DATE("信号日"), NAME("股票")
+        RESONANCE("共振"), STRONG("强势"), GAIN("涨幅"), PRICE("现价"), CODE("代码"), DATE("信号日"), NAME("股票")
     }
 
     /**
      * 2026-11-17 用户口径：埋伏表格加表头「股票 代码 涨幅 共振（现价/信号日）」，
      * 支持点任意列排序。为让排序生效，取消原「按信号日分组」，全部平铺，信号日作为一列。
      */
-    fun buildPanel(ctx: Context, r: ScanResult, onOpen: (Hit) -> Unit, onAdd: (Hit) -> Unit): View {
+    fun buildPanel(
+        ctx: Context,
+        r: ScanResult,
+        strong: List<LimitLeaderRank.Row> = emptyList(),
+        onOpen: (Hit) -> Unit,
+        onAdd: (Hit) -> Unit
+    ): View {
         val scroll = android.widget.ScrollView(ctx).apply {
             isVerticalScrollBarEnabled = false
             setBackgroundColor(Color.parseColor("#0E1116"))
@@ -324,22 +332,50 @@ object ResonanceAmbushKit {
         scroll.addView(box, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        val allHits = r.groups.flatMap { it.hits }
+        data class PanelRow(val hit: Hit, val strong: LimitLeaderRank.Row?)
+
+        fun strongToHit(s: LimitLeaderRank.Row): Hit = Hit(
+            code = s.code, name = s.name, price = s.price,
+            signalDate = s.signalDate, gainPct = 0.0, buyCount = 0,
+            benchText = "", latestGainPct = 0.0, signalPrice = s.signalPrice,
+            dnRange = s.dnRange, grade = "", sixScore = 0
+        )
+
+        val strongByBare = strong.associateBy { StockNameFix.bare(it.code) }
+        val allRows = mutableListOf<PanelRow>()
+        val seenBare = HashSet<String>()
+        for (g in r.groups) {
+            for (h in g.hits) {
+                allRows.add(PanelRow(h, strongByBare[StockNameFix.bare(h.code)]))
+                seenBare.add(StockNameFix.bare(h.code))
+            }
+        }
+        // 强势信号也进同一张表；共振列留空，强势列有值。
+        for (s in strong) {
+            if (StockNameFix.bare(s.code) !in seenBare) {
+                allRows.add(PanelRow(strongToHit(s), s))
+                seenBare.add(StockNameFix.bare(s.code))
+            }
+        }
+        val watchingRows = r.watching
+            .filter { StockNameFix.bare(it.code) !in seenBare }
+            .map { PanelRow(it, strongByBare[StockNameFix.bare(it.code)]) }
+
         box.addView(TextView(ctx).apply {
-            text = "🔥 共振埋伏 · ${r.note}\n≥${MIN_RESONANCE}指标共振买 + 无卖出 · 点表头排序 / 点行进详情\n" +
-                "六维: C级·数字=六维分(≥5优) │ 共振=同日买信号数(🔥≥3) │ D型=左侧变右侧+次日确认\n" +
-                "信号价≈信号日收盘(分时接入后改为分钟价) · D+n=当日最高/最低涨幅"
+            text = "🔥 共振埋伏 + 强势龙头 · ${r.note}\n" +
+                "共振≥${MIN_RESONANCE}买信号 + 无卖出；强势=10日≥5板/连板，或首板/回踩·强分 · 两列都有值=双命中\n" +
+                "强分=启动前特征分(0~100)：一字首板13%成强票、缩量首板7%、连跌≥5后4.9%、断板1~3日守MA5回撤≤15%达7~24%\n" +
+                "六维: C级·数字=六维分(≥5优) │ D型=左侧变右侧+次日确认 · D+n=当日最高/最低涨幅"
             textSize = 11f; setTextColor(Color.parseColor("#FFB74D"))
             setPadding(dp(ctx, 4), 0, dp(ctx, 4), dp(ctx, 8))
         })
 
-        if (allHits.isEmpty()) {
+        if (allRows.isEmpty() && watchingRows.isEmpty()) {
             box.addView(TextView(ctx).apply {
                 text = "😴 ${r.note}\n可稍后下拉刷新，或调低共振阈值后再看。"
                 textSize = 12f; setTextColor(Color.parseColor("#90A4AE"))
                 setPadding(dp(ctx, 8), dp(ctx, 16), dp(ctx, 8), dp(ctx, 8))
             })
-            // 2026-11-26：不再提前 return，继续构建表格让「观察中」也能同列横滑显示
         }
 
         // 表头行（可点击排序）+ 箭头提示
@@ -355,44 +391,49 @@ object ResonanceAmbushKit {
 
         fun render() {
             rowsBox.removeAllViews()
-            val sorted = allHits.sortedWith(
-                compareBy<Hit> { h ->
-                    when (sortKey) {
-                        SortKey.RESONANCE -> h.buyCount
-                        SortKey.GAIN -> h.latestGainPct
-                        SortKey.PRICE -> h.price
-                        SortKey.CODE -> h.code.takeLast(6)
-                        SortKey.DATE -> h.signalDate
-                        SortKey.NAME -> h.name
+            val sorted = allRows.sortedWith(Comparator { a, b ->
+                val c = when (sortKey) {
+                    SortKey.RESONANCE -> a.hit.buyCount.compareTo(b.hit.buyCount)
+                    SortKey.STRONG -> {
+                        val ab = a.strong
+                        val bb = b.strong
+                        // 先按板数（≥5 板的真强票优先），同板数按启动强分
+                        val c1 = (ab?.board10 ?: -1).compareTo(bb?.board10 ?: -1)
+                        if (c1 != 0) c1 else (ab?.prob ?: -1).compareTo(bb?.prob ?: -1)
                     }
-                }.let { if (desc) it.reversed() else it }
-            )
+                    SortKey.GAIN -> a.hit.latestGainPct.compareTo(b.hit.latestGainPct)
+                    SortKey.PRICE -> a.hit.price.compareTo(b.hit.price)
+                    SortKey.CODE -> a.hit.code.takeLast(6).compareTo(b.hit.code.takeLast(6))
+                    SortKey.DATE -> a.hit.signalDate.compareTo(b.hit.signalDate)
+                    SortKey.NAME -> a.hit.name.compareTo(b.hit.name)
+                }
+                if (desc) -c else c
+            })
             // 2026-11-18 用户Q6：近5日强共振按**日期分隔符**分组展示。
-            // 默认按共振排序时平铺；点「信号日」列排序时，日期变化处插入分隔条。
             var lastDate = ""
-            for (h in sorted) {
-                if (sortKey == SortKey.DATE && h.signalDate != lastDate) {
-                    lastDate = h.signalDate
+            for (row in sorted) {
+                if (sortKey == SortKey.DATE && row.hit.signalDate != lastDate) {
+                    lastDate = row.hit.signalDate
                     rowsBox.addView(TextView(ctx).apply {
-                        text = "━━━ 📅 $lastDate  (>=${MIN_RESONANCE}·趋势向上) ━━━"
+                        text = "━━━ 📅 $lastDate  (>=${MIN_RESONANCE}共振 / 强势) ━━━"
                         textSize = 10f; setTextColor(Color.parseColor("#4DD0E1"))
                         gravity = Gravity.CENTER
                         setPadding(dp(ctx, 4), dp(ctx, 8), dp(ctx, 4), dp(ctx, 4))
                     })
                 }
-                rowsBox.addView(buildTableRow(ctx, h, onOpen, onAdd))
+                rowsBox.addView(buildTableRow(ctx, row.hit, row.strong, onOpen, onAdd))
             }
             // 2026-11-26 用户要求：观察中并入主表，同列结构 + 同左右滑动 + 同 D+1~D+5
-            if (r.watching.isNotEmpty()) {
+            if (watchingRows.isNotEmpty()) {
                 rowsBox.addView(TextView(ctx).apply {
-                    text = "👀 观察中（自选 · 今日无≥${MIN_RESONANCE}买共振，${r.watching.size} 只）"
+                    text = "👀 观察中（自选 · 今日无≥${MIN_RESONANCE}买共振，${watchingRows.size} 只）"
                     textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
                     setPadding(dp(ctx, 4), dp(ctx, 12), dp(ctx, 4), dp(ctx, 4))
                 })
-                for (h in r.watching) {
-                    val row = buildTableRow(ctx, h, onOpen, onAdd)
-                    row.alpha = 0.72f
-                    rowsBox.addView(row)
+                for (row in watchingRows) {
+                    val v = buildTableRow(ctx, row.hit, row.strong, onOpen, onAdd)
+                    v.alpha = 0.72f
+                    rowsBox.addView(v)
                 }
             }
         }
@@ -414,6 +455,7 @@ object ResonanceAmbushKit {
         headRow.addView(headCell("股票名称", 88, SortKey.NAME))
         headRow.addView(headCell("六维", 44))
         headRow.addView(headCell("共振", 38, SortKey.RESONANCE))
+        headRow.addView(headCell("强势", 48, SortKey.STRONG))
         headRow.addView(headCell("D型", 32))
         headRow.addView(headCell("涨幅", 50, SortKey.GAIN))
         headRow.addView(headCell("现价", 48, SortKey.PRICE))
@@ -425,14 +467,14 @@ object ResonanceAmbushKit {
         // 参考 AmbushFragment.hscroll()，外层横滑 + 内层固定宽度；外层 scroll 仍管上下滚。
         val tableInner = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(dp(ctx, 704),
+            layoutParams = LinearLayout.LayoutParams(dp(ctx, 760),
                 ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         tableInner.addView(headRow)
         tableInner.addView(rowsBox)
         val hscroll = android.widget.HorizontalScrollView(ctx).apply {
             isHorizontalScrollBarEnabled = false
-            addView(tableInner, ViewGroup.LayoutParams(dp(ctx, 704),
+            addView(tableInner, ViewGroup.LayoutParams(dp(ctx, 760),
                 ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         box.addView(hscroll, ViewGroup.LayoutParams(
@@ -443,7 +485,8 @@ object ResonanceAmbushKit {
 
     /** 表格数据行（与表头列宽一一对应）。 */
     private fun buildTableRow(
-        ctx: Context, h: Hit, onOpen: (Hit) -> Unit, onAdd: (Hit) -> Unit
+        ctx: Context, h: Hit, strong: LimitLeaderRank.Row?,
+        onOpen: (Hit) -> Unit, onAdd: (Hit) -> Unit
     ): View {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -488,8 +531,23 @@ object ResonanceAmbushKit {
         }
         row.addView(cell(localTxt, 44, localColor, 8.5f))
         // 三个买点指示器：🔥共振数 / 六维ok / D型
-        row.addView(cell("🔥${h.buyCount}", 38,
+        row.addView(cell(if (h.buyCount > 0) "🔥${h.buyCount}" else "—", 38,
             if (h.buyCount >= 3) "#FF8A65" else "#546E7A", 9f))
+        // 2026-12-02：强势列兼容三种——已达 5 板 / 首板启动 / 断板回踩（强分 0~100）
+        val strongTxt = when {
+            strong == null -> "—"
+            strong.board10 >= 5 || strong.streak >= 5 ->
+                "${strong.board10}板" + if (strong.streak > 0) "·${strong.streak}连" else ""
+            strong.stage.isNotEmpty() -> "${strong.stage}·${strong.prob}"
+            else -> "${strong.board10}板" + if (strong.streak > 0) "·${strong.streak}连" else ""
+        }
+        val strongColor = when {
+            strong == null -> "#546E7A"
+            strong.board10 >= 5 || strong.streak >= 5 -> "#FF5252"
+            strong.stage.isNotEmpty() -> "#FFB74D"
+            else -> "#546E7A"
+        }
+        row.addView(cell(strongTxt, 48, strongColor, 8.5f))
         row.addView(cell(if (h.localD) "✅" else "—", 32,
             if (h.localD) "#FFD54F" else "#546E7A", 9f))
         row.addView(cell("%+.2f%%".format(h.latestGainPct), 50, gainColor))
@@ -659,7 +717,7 @@ object ResonanceAmbushKit {
             root.addView(ov, idx)
             val ctx = fragment.requireContext()
             val status = TextView(ctx).apply {
-                text = "⏳ 扫描本机全池近 ${LOOKBACK_DAYS} 日强共振信号…"
+                text = "⏳ 扫描本机全池：近 ${LOOKBACK_DAYS} 日强共振 + 10日≥5板/连板…"
                 textSize = 12f; setTextColor(Color.parseColor("#90A4AE"))
                 setPadding(dp(ctx, 12), dp(ctx, 12), dp(ctx, 12), dp(ctx, 12))
             }
@@ -667,8 +725,11 @@ object ResonanceAmbushKit {
             fragment.viewLifecycleOwner.lifecycleScope.launch {
                 // 2026-11-19：show() 时才取 scope（此时异步加载的龙头/成分缓存已就绪）
                 val r = scan(ctx, scopeProvider?.invoke())
+                // 2026-12-02：强势龙头与共振同一张表，共振列/强势列分开显示。
+                val strongRows = runCatching { LimitLeaderRank.scan(ctx) }
+                    .getOrNull()?.rows.orEmpty()
                 if (!fragment.isAdded || overlay != ov) return@launch
-                val panel = buildPanel(ctx, r,
+                val panel = buildPanel(ctx, r, strong = strongRows,
                     onOpen = { hit ->
                         if (hit.price <= 0) {
                             Toast.makeText(ctx, "本机无 ${hit.name} 日线，请先下拉或到远程补数", Toast.LENGTH_SHORT).show()

@@ -107,10 +107,13 @@ object StockDataService {
             val (sector, subSector) = sectorCache[key] ?: ("其他" to "")
 
             // 名称优先级：snap.name > basic.name > rt.name > code
-            val name = snap?.name?.takeIf { it.isNotBlank() && it != code }
+            // 2026-12-02：统一过 StockNameFix，否则快照/DB 的旧名会盖掉纠错
+            // （sz000831 实为「中国稀土」，旧数据写「北方稀土」→ 与 sh600111 重名）
+            val rawName = snap?.name?.takeIf { it.isNotBlank() && it != code }
                 ?: basic?.name?.takeIf { it.isNotBlank() }
                 ?: rt?.name?.takeIf { it.isNotBlank() }
                 ?: code
+            val name = com.chin.stockanalysis.util.StockNameFix.nameOf(code, rawName)
 
             StockTableHelper.StockDisplayItem(
                 code = key,

@@ -46,11 +46,13 @@ class AmbushFragment : Fragment() {
     // 2026-11-08 用户需求：删掉「📡 雷达图标」那一格，文案简化为「雷达top10」；
     // 同时这一行页签与工作台顶部一级导航（选股/持仓/回测…）统一为：等分屏宽、高度 dp(32)、textSize=10f。
     // 2026-11-16：共振埋伏已并入「雷达top10」(共振>=3为必要条件+共振列)，删除独立页签
+    // 2026-12-02 用户口径：强势龙头不新增页面，改到「股池→备选池」联合展示
     private val tabs = listOf("雷达top10", "抄底", "ETF", "高息", "因子")
     private var current = -1
-    // 2026-11-17 用户口径：雷达TOP10 表头点列排序（埋伏分/共振），默认升序（低分在前=埋伏机会）
-    private var topSortKey = "score"      // score / resonance / price
-    private var topSortAsc = true
+    // 2026-12-01：新增「级别」列并作为默认排序（S共振热点>A震荡热点>B共振/震荡>C观察）；
+    // 原「共振」列保留，仍可点表头按共振数/埋伏分/现价排序。
+    private var topSortKey = "level"      // level / score / resonance / price
+    private var topSortAsc = false
     private var tabViews: List<TextView> = emptyList()
 
     companion object {
@@ -159,7 +161,7 @@ class AmbushFragment : Fragment() {
             1 -> DipPageFragment()
             2 -> EtfHoldingsFragment()
             3 -> DividendWatchFragment()
-            else -> FactorInsightFragment()   // 4 = 因子
+            else -> FactorInsightFragment()  // 4 = 因子
         }
         // commitNow：必须在本帧内把子页 View 挂进 host，否则 ViewPager2 本轮 layout 拿不到子页，
         // 会出现「顶栏画了、内容区全黑」的中间态（2026-11-05）。
@@ -412,7 +414,7 @@ class AmbushFragment : Fragment() {
     private fun loadTop5(status: TextView, body: LinearLayout) {
         // 2026-11-08：**不再先清空表格**（清了会「表消失→表出现」闪一下）。
         // 只在状态行加「聚合中…」提示，旧表原样留在屏幕上，新结果到了再整体替换。
-        status.text = "⏳ 聚合中（抄底 × ETF持仓 × 高息 × ETF低吸 + 趋势加分）…" +
+        status.text = "⏳ 聚合中（抄底 × ETF持仓 × 高息 × ETF低吸 × 涨停震荡 + 趋势加分）…" +
             if (body.childCount > 0) "（下方为上次结果）" else ""
         viewLifecycleOwner.lifecycleScope.launch {
             val rows = try {
@@ -440,7 +442,7 @@ class AmbushFragment : Fragment() {
             }
             val gHint = BoardPosGate.statusHint(requireContext())
             status.text = "聚合 · ${rows.size} 只（仅主板 $onlyMain$fnote 显示 ${shown.size} 只）" +
-                "· 多路共振加权 + 趋势加分（本机自算）" +
+                "· 多路共振加权 + 趋势加分 + 涨停震荡热点（本机自算）" +
                 (if (gHint.isNotBlank()) "\n" + gHint else "") +
                 "\n" + inputsAgeText() +
                 "\n（点「刷新」= 高息重扫 + 全池日线现算后重新聚合）"
@@ -563,7 +565,7 @@ class AmbushFragment : Fragment() {
             setBackgroundColor(Color.parseColor("#0E1116"))
         }
         card.addView(TextView(ctx).apply {
-            text = "TOP ${rows.size} · 共振信号≥3 优先 + 趋势加分" +
+            text = "TOP ${rows.size} · 级别优先(S共振热点>A震荡热点>B共振/震荡>C观察) + 趋势加分" +
                 (if (gateOn) " · 板块位置已加减分" else "")
             textSize = 12f; setTextColor(Color.parseColor("#FFB74D")); setPadding(0, 0, 0, dp(4))
         })
@@ -572,7 +574,8 @@ class AmbushFragment : Fragment() {
         fun arrow(key: String) = if (topSortKey == key) (if (topSortAsc) "↑" else "↓") else ""
         val headRow = radarRow(ctx, "名称", "代码", "现价" + arrow("price"),
             "埋伏分" + arrow("score"), "趋势", "买区", "依据",
-            c8 = "共振" + arrow("resonance"), header = true)
+            c8 = "共振" + arrow("resonance"),
+            c9 = "级别" + arrow("level"), header = true)
         fun bindSort(idx: Int, key: String) {
             (headRow.getChildAt(idx) as? android.widget.TextView)?.apply {
                 isClickable = true
@@ -584,10 +587,12 @@ class AmbushFragment : Fragment() {
             }
         }
         bindSort(3, "score")      // 埋伏分（listOf 第4个）
-        bindSort(4, "resonance")  // 共振（listOf 第5个）
+        bindSort(4, "level")      // 级别（新增列）
+        bindSort(5, "resonance")  // 共振（级别列后移一位）
         bindSort(2, "price")      // 现价
         tbl.addView(headRow)
         val sortedRows = when (topSortKey) {
+            "level" -> rows.sortedBy { it.levelRank }
             "resonance" -> rows.sortedBy { it.resonanceBuy }
             "price" -> rows.sortedBy { it.price }
             else -> rows.sortedBy { it.score }
@@ -613,9 +618,11 @@ class AmbushFragment : Fragment() {
                 r.zone.ifBlank { "—" },
                 why,
                 c8 = if (r.resonanceBuy >= 3) "🔥${r.resonanceBuy}" else "—",
+                c9 = r.level,
                 header = false,
                 score = r.score,
-                resonance = r.resonanceBuy
+                resonance = r.resonanceBuy,
+                levelRank = r.levelRank
             )
             // 2026-11-13 用户口径：雷达 TOP10 逐行点击跳股票详情页
             rr.isClickable = true
@@ -635,10 +642,11 @@ class AmbushFragment : Fragment() {
     private fun radarRow(
         ctx: android.content.Context,
         c1: String, c2: String, c3: String, c4: String, c5: String, c6: String, c7: String,
-        c8: String = "",
+        c8: String = "", c9: String = "",
         header: Boolean,
         score: Double = 0.0,
-        resonance: Int = 0
+        resonance: Int = 0,
+        levelRank: Int = 0
     ): LinearLayout {
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         fun cell(t: String, w: Int, gravity: Int): TextView = TextView(ctx).apply {
@@ -656,8 +664,9 @@ class AmbushFragment : Fragment() {
         val v6 = cell(c6, 66, Gravity.END)
         val v7 = cell(c7, 140, Gravity.START)
         val v8 = cell(c8, 44, Gravity.END)
+        val v9 = cell(c9, 48, Gravity.CENTER)
         if (header) {
-            listOf(v1, v2, v3, v4, v5, v6, v7, v8).forEach {
+            listOf(v1, v2, v3, v4, v5, v6, v7, v8, v9).forEach {
                 it.setTextColor(Color.parseColor("#90A4AE"))
             }
         } else {
@@ -678,9 +687,15 @@ class AmbushFragment : Fragment() {
                 resonance >= 3 -> Color.parseColor("#FF8A65")
                 else -> Color.parseColor("#546E7A")
             })
+            v9.setTextColor(when (levelRank) {
+                3 -> Color.parseColor("#FF5252")
+                2 -> Color.parseColor("#FFB74D")
+                1 -> Color.parseColor("#69F0AE")
+                else -> Color.parseColor("#546E7A")
+            })
         }
-        // 2026-11-16：共振信号列(v8)紧跟埋伏分(v4)显示，避免被宽「依据」列挤出可视区
-        listOf(v1, v2, v3, v4, v8, v5, v6, v7).forEach { row.addView(it) }
+        // 2026-12-01：级别(v9)与共振(v8)紧跟埋伏分(v4)，避免被宽「依据」列挤出可视区
+        listOf(v1, v2, v3, v4, v9, v8, v5, v6, v7).forEach { row.addView(it) }
         return row
     }
 

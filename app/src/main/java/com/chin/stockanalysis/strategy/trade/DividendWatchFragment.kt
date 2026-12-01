@@ -79,25 +79,28 @@ class DividendWatchFragment : Fragment() {
     private var sortAsc = false
     /** 列索引 → JSON 键（排序键）。 */
     private val sortKeys = arrayOf(
-        "grade", "name", "code", "sector", "price", "div_yield", "pos60", "dist52w", "grade_score",
-        "state_score", "suggest_amount", "tt_hint", "div_yield", "div_years", "debt",
-        "dist52w_adj", "ocf", "payout", "dist52w_adj", "high52_adj"
+        "grade", "name", "code", "sector", "price", "div_yield", "div_fin_ratio", "pos60", "dist52w",
+        "grade_score", "state_score", "suggest_amount", "div_yield", "debt", "dist52w_adj", "ocf",
+        "payout", "dist52w_adj", "high52_adj", "tt_hint"
     )
     /** 数值列（按数字比，其余按字符串比）。 */
-    private val numericSortCols = setOf(4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16, 17, 18, 19)
+    private val numericSortCols = setOf(4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18)
     private var holdingsCodes: Set<String> = emptySet()
 
-    /** 2026-11-07：新增严苛标准列（股息率≥4% / 连续分红≥5年 / 负债≤65% / 距52周高≤-15% / 经营现金流为正 / 派息率 30~70%）。 */
+    /**
+     * 2026-11-07：严苛标准列（股息率≥4% / 负债≤65% / 距52周高≤-15% / 经营现金流为正 / 派息率 30~70%）。
+     * 2026-12-02 用户口径：「年≥5」列删除（连续分红年数对选票几乎无区分度，已在评分里按连续性计分）；
+     * 「投资比」紧跟股息率，表头短名，全称见表格下方备注。
+     */
     private val cols = listOf(
-        "级", "名称", "代码", "板块", "现价", "股息率", "pos60", "距高①", "综合分", "状态",
-        "建议买入", "做T提示",
-        "息≥4%", "年≥5", "债%", "距≤-15", "现流+", "派息%",
-        "叠距高②", "叠高/低②"
+        "级", "名称", "代码", "板块", "现价", "股息率", "投资比", "pos60", "距高①", "综合分",
+        "状态", "建议买入", "息≥4%", "债%", "距≤-15", "现流+", "派息%",
+        "叠距高②", "叠高/低②", "做T提示"
     )
     private val widths = intArrayOf(
-        // 2026-11-17：做T提示列 156→96dp（原列过宽，中间大片留白）；其余保持表头与数据行对齐
-        26, 56, 66, 46, 48, 48, 40, 42, 36, 60, 48, 96,
-        32, 28, 42, 36, 28, 38, 46, 62
+        // 2026-12-02：投资比紧跟股息率；做T提示在最后
+        26, 56, 66, 46, 48, 48, 48, 40, 42, 36, 60, 48, 32, 42, 36, 28, 38,
+        46, 62, 96
     )
 
     override fun onCreateView(
@@ -445,12 +448,13 @@ class DividendWatchFragment : Fragment() {
             QuantUiKit.note(
                 requireContext(), p,
                 "口径（2026-11-08 起 5 维评分，与 PC 同步）：股息率(绝对)25 + 相对银行利息的超额收益15 + 位置35 + 距52周高(深跌)15 + 分红连续性10；" +
-                    "股息率≥2%% 入池（≈银行定存），≥5%% 为「合格高息线」标签（不再硬压级）；评级完全由评分决定，" +
-                    "低位高息票即便<5%% 也可达 A 级/建议买入；pos60≤0.45 且距 52 周高≤-25%% 属入场区；" +
+                    "股息率≥2% 入池（≈银行定存），≥5% 为「合格高息线」标签（不再硬压级）；评级完全由评分决定，" +
+                    "低位高息票即便<5% 也可达 A 级/建议买入；pos60≤0.45 且距 52 周高≤-25% 属入场区；" +
                     "「建议买入」= 评分 × 资金档位；持有到 pos60≥0.85 再走（埋伏段做T是负贡献）。" +
-                    "严苛列：息≥4%/年≥5/距≤-15/现流+ 为绿色✓即达严苛标准；债%≤65 绿、>65 红；派息% 在 30~70 绿。" +
+                    "严苛列：息≥4%=当前TTM股息率≥4%；距≤-15/现流+ 绿✓；债%≤65 绿、>65 红；派息% 30~70 绿。" +
+                    "投资比 = 股息分红投资比 = 累计现金分红 / 累计股权融资（IPO+定增+配股+可转债）：>1 绿（分红已覆盖融资）、≤1 红；显示「—」= 本机无融资明细，不是 0。" +
                     "高低点双口径：①「距高」= 原始纯价格；②「叠距高/叠高·低」= 叠加当日上证指数后" +
-                    "等效的距高%%与 52 周高低点（剥离大盘牛熊）。埋伏区/深度埋伏判定已改用②。",
+                    "等效的距高%与 52 周高低点（剥离大盘牛熊）。埋伏区/深度埋伏判定已改用②。",
                 textSize = 10f, colorHex = p.tip
             )
         )
@@ -499,10 +503,9 @@ class DividendWatchFragment : Fragment() {
         list.clear(); list.addAll(sorted)
     }
 
-    /** 单行：18 基础+严苛列 + 2 叠加指数列（②）。 */
+    /** 单行：17 基础+严苛列 + 2 叠加指数列（②）。2026-12-02 删「年≥5」列。 */
     private fun addRow(o: JSONObject): android.widget.TableRow {
         val divY = o.optDouble("div_yield", 0.0)
-        val years = o.optInt("div_years", 0)
         val debt = o.optDouble("debt", Double.NaN)
         val distRaw = o.optDouble("dist52w", Double.NaN)
         val distAdj = o.optDouble("dist52w_adj", Double.NaN)
@@ -512,6 +515,8 @@ class DividendWatchFragment : Fragment() {
         val posV = o.optDouble("pos60", Double.NaN)
         val highAdj = o.optDouble("high52_adj", Double.NaN)
         val lowAdj = o.optDouble("low52_adj", Double.NaN)
+        val finRatio = com.chin.stockanalysis.util.LongValueTable
+            .ratioOf(requireContext(), o.optString("code"))
         // 2026-11-08：🧭板块位置开启时名称后加 🧭（中位/高位票），不改列宽
         val gateTag = if (com.chin.stockanalysis.strategy.gate.BoardPosGate.on(requireContext()))
             com.chin.stockanalysis.strategy.gate.BoardPosGate.tagOf(requireContext(), o.optString("code"))
@@ -523,44 +528,47 @@ class DividendWatchFragment : Fragment() {
             o.optString("sector"),
             fmt("%.2f", o.optDouble("price", Double.NaN)),
             fmt("%.2f%%", divY),
+            if (finRatio == null) "—" else "%.2f".format(finRatio),
             if (posV.isNaN()) "—" else fmt("%.2f", posV),
             if (distRaw.isNaN()) "—" else fmt("%.0f%%", distRaw * 100),
             fmt("%.1f", if (o.isNull("grade_score")) o.optDouble("score", Double.NaN)
                         else o.optDouble("grade_score", Double.NaN)),
             o.optString("state"),
             fmt("%.0f", o.optDouble("suggest_amount", Double.NaN)),
-            o.optString("tt_hint"),
             if (divY >= 4) "✓" else "✗",
-            if (years >= 5) "✓" else "✗",
             if (debt.isNaN()) "—" else "%.1f".format(debt),
             if (!dist.isNaN() && dist <= -0.15) "✓" else "✗",
             if (!ocf.isNaN() && ocf > 0) "✓" else "✗",
             if (payout > 0) "%.0f".format(payout) else "—",
             if (distAdj.isNaN()) "—" else fmt("%.0f%%", distAdj * 100),
-            if (highAdj.isNaN() || lowAdj.isNaN()) "—" else "%.2f/%.2f".format(highAdj, lowAdj)
+            if (highAdj.isNaN() || lowAdj.isNaN()) "—" else "%.2f/%.2f".format(highAdj, lowAdj),
+            o.optString("tt_hint")
         )
         val tr = QuantUiKit.row(
             requireContext(), p, vals, widths,
             aligns = intArrayOf(
                 Gravity.CENTER, Gravity.START, Gravity.START, Gravity.CENTER,
-                Gravity.END, Gravity.END, Gravity.END, Gravity.END, Gravity.END,
-                Gravity.CENTER, Gravity.END, Gravity.START,
-                Gravity.CENTER, Gravity.CENTER, Gravity.END, Gravity.CENTER, Gravity.CENTER, Gravity.END,
-                Gravity.END, Gravity.END
+                Gravity.END, Gravity.END, Gravity.END, Gravity.END, Gravity.END, Gravity.END,
+                Gravity.CENTER, Gravity.END,
+                Gravity.CENTER, Gravity.END, Gravity.CENTER, Gravity.CENTER, Gravity.END,
+                Gravity.END, Gravity.END, Gravity.START
             ),
             colorOf = { idx, v ->
                 when {
                     idx == 0 && v == "S" -> Color.parseColor(p.bad)
                     idx == 0 && v == "A" -> Color.parseColor(p.warn)
-                    idx == 9 && v.contains("埋伏") -> Color.parseColor(p.ok)
-                    idx == 9 && v.contains("观望") -> Color.parseColor(p.subText)
-                    idx == 12 || idx == 13 || idx == 15 || idx == 16 ->
+                    idx == 10 && v.contains("埋伏") -> Color.parseColor(p.ok)
+                    idx == 10 && v.contains("观望") -> Color.parseColor(p.subText)
+                    idx == 12 || idx == 14 || idx == 15 ->
                         Color.parseColor(if (v == "✓") p.ok else p.bad)
-                    idx == 14 ->
+                    idx == 13 ->
                         Color.parseColor(if (debt.isNaN() || debt <= 65) p.ok else p.bad)
-                    idx == 17 ->
+                    idx == 16 ->
                         Color.parseColor(if (payout > 0 && payout in 30.0..70.0) p.ok else p.text)
-                    idx == 18 ->   // 叠距高②：越负（越埋伏）越绿，越接近 0（高位）越红
+                    idx == 6 ->
+                        if (finRatio == null) Color.parseColor(p.subText)
+                        else Color.parseColor(if (finRatio > 1.0) p.ok else p.bad)
+                    idx == 17 ->   // 叠距高②：越负（越埋伏）越绿，越接近 0（高位）越红
                         Color.parseColor(
                             if (v == "—") p.text
                             else {
@@ -752,7 +760,7 @@ class DividendWatchFragment : Fragment() {
         sb.append("高抛挂单 %.3f（+%.2f%%）\n".format(tHigh, (tHigh / price - 1) * 100))
         sb.append("每次 %d 股（约 %.0f 元）\n".format(tQty, tQty * tLow))
         sb.append("一进一出价差约 %.0f 元/次（未扣费约 0.35%%）\n".format((tHigh - tLow) * tQty))
-        if (amp < 2.5) sb.append("\n⚠ 振幅 <2.5%%：做T空间不足，可不做（回测：窄幅做T是负贡献）\n")
+        if (amp < 2.5) sb.append("\n⚠ 振幅 <2.5%：做T空间不足，可不做（回测：窄幅做T是负贡献）\n")
         val pcRange = try {
             TPlanCache.rangeFor(bare)
         } catch (e: Exception) {

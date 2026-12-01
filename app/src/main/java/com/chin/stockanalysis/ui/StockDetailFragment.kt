@@ -846,6 +846,8 @@ class StockDetailFragment : Fragment() {
                 val lines = mutableListOf<CharSequence>()
                 lines.add("高息池: " + (sector?.let { "是 · $it（周期/高息池）" } ?: "否（不在股息池）"))
                 lines.add("股息率: " + (yld?.let { String.format("%.2f%%", it) } ?: "—（无近一年派息或数据缺失）"))
+                val divFinRatio = com.chin.stockanalysis.util.LongValueTable.ratioOf(requireContext(), bare)
+                lines.add("股息分红投资比: " + com.chin.stockanalysis.util.LongValueTable.label(divFinRatio))
                 lines.add(
                     if (payout != null && payout > 0.0)
                         String.format("派息率: %.0f%%（股息率×PE 估算）", payout)

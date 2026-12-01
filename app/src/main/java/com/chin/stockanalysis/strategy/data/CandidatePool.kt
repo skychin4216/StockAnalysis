@@ -6,6 +6,7 @@ import android.util.Log
 import com.chin.stockanalysis.stock.data.sources.EastMoneyHotSectorSource
 import com.chin.stockanalysis.stock.data.sources.SectorSubDivision
 import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.util.StockNameFix
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -22,7 +23,7 @@ import java.time.format.DateTimeFormatter
  * 2. PC 统一备选项池：中市值池（截留 150 只）+ ETF 每板块 top10
  * 3. AI 查询的年度/月度/周度/昨日热门板块龙头（补充）
  *
- * 去重后总数约 250~300 只（核心+中市值+ETF+AI），与 PC 选股 universe 对齐
+ * 去重后总数约 800~1100 只（核心+中军全量+ETF top10+2008起强势股+AI），与 PC 选股 universe 对齐
  */
 object CandidatePool {
 
@@ -31,6 +32,9 @@ object CandidatePool {
     private const val KEY_POOL_CODES = "pool_codes"
     private const val KEY_LAST_UPDATE = "last_update_date"
     private const val KEY_HOT_SECTORS = "hot_sectors"
+    private const val KEY_POOL_VERSION = "pool_version"
+    /** 池结构版本：midcap 不再截断、ETF 取前10、并入2008起强势股后强制刷新旧缓存。 */
+    private const val POOL_VERSION = 3
 
     private val DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
@@ -77,8 +81,9 @@ object CandidatePool {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val lastUpdate = prefs.getString(KEY_LAST_UPDATE, "") ?: ""
         val today = LocalDate.now().format(DATE_FMT)
+        val version = prefs.getInt(KEY_POOL_VERSION, 0)
 
-        if (!forceRefresh && lastUpdate == today) {
+        if (!forceRefresh && lastUpdate == today && version == POOL_VERSION) {
             // 今天已更新，从缓存读取
             val cachedCodes = prefs.getStringSet(KEY_POOL_CODES, emptySet()) ?: emptySet()
             val hotSectors = prefs.getStringSet(KEY_HOT_SECTORS, emptySet())?.toList() ?: emptyList()
@@ -106,21 +111,29 @@ object CandidatePool {
         pool.addAll(coreLeaders)
         Log.i(TAG, "✅ 核心龙头: ${coreLeaders.size}只")
 
+        // 1.2 2008年起 10日≥5板/5连板强势股（剔ST，静态资产）
+        val strong = loadStrongLeaders(context)
+        var addedStrong = 0
+        for (c in strong) if (pool.add(c)) addedStrong++
+        Log.i(TAG, "✅ 2008起强势股: +${addedStrong}只（名单${strong.size}只）")
+
         // 1.5 并入 PC 统一备选项池（核心龙头已在 Leaders；补 中市值 + ETF 每板块 top10），对齐 PC 口径
         val uni = loadUniverse(context)
         if (uni != null) {
-            // 关注池/实仓最优先（必须先于 midcap 截断，否则会被 150 上限挤掉）
+            // 关注池/实仓最优先
             var addedWatch = 0
             for (c in (uni.watch + uni.holdings)) if (pool.add(c)) addedWatch++
-            val midcapCap = 150
+            // 2026-12-02：midcap 资产本身是 50~500亿中军池（805只），不能再截 150，
+            // 否则备选池只剩 269 只，和 PC universe 严重不一致。
             var addedMid = 0
-            for (c in uni.midcap.take(midcapCap)) if (pool.add(c)) addedMid++
+            for (c in uni.midcap) if (pool.add(c)) addedMid++
             var addedEtf = 0
             val seenEtf = pool.toMutableSet()
+            // ETF 板块资产是 top10，名称即 top10；这里取完整 10 只（原为 take(5)）。
             for ((_, codes) in uni.etfTop10) {
-                for (c in codes.take(5)) if (seenEtf.add(c)) { pool.add(c); addedEtf++ }
+                for (c in codes.take(10)) if (seenEtf.add(c)) { pool.add(c); addedEtf++ }
             }
-            Log.i(TAG, "✅ PC统一池: 关注/实仓+${addedWatch}只, 中市值+${addedMid}只, ETF板块top10+${addedEtf}只")
+            Log.i(TAG, "✅ PC统一池: 关注/实仓+${addedWatch}只, 中军+${addedMid}只, ETF板块top10+${addedEtf}只")
         }
 
         // 2. 🤖 AI 查询热门板块（年度/月度/周度/昨日）
@@ -193,16 +206,19 @@ object CandidatePool {
         }
         Log.i(TAG, "✅ AI热门板块龙头: 新增${addedFromSectors}只, 总池${pool.size}只")
 
-        // 4. 保存到缓存
+        // 4. 统一代码格式（资产里 ETF top10 是裸码，midcap 是 sh/sz 全码；不归一会导致匹配不到日线）
+        val normalizedPool = pool.map { normalizeCode(it) }.toSet()
+
         prefs.edit().apply {
-            putStringSet(KEY_POOL_CODES, pool)
+            putStringSet(KEY_POOL_CODES, normalizedPool)
             putString(KEY_LAST_UPDATE, today)
             putStringSet(KEY_HOT_SECTORS, allSectorNames.toSet())
+            putInt(KEY_POOL_VERSION, POOL_VERSION)
             apply()
         }
 
-        Log.i(TAG, "✅ 备选池刷新完成: ${pool.size}只 (核心${coreLeaders.size} + AI动态${pool.size - coreLeaders.size})")
-        buildSnapshotFromCodes(context, pool, allSectorNames, today)
+        Log.i(TAG, "✅ 备选池刷新完成: ${normalizedPool.size}只 (核心${coreLeaders.size} + 强势${strong.size} + AI动态${normalizedPool.size - coreLeaders.size})")
+        buildSnapshotFromCodes(context, normalizedPool, allSectorNames, today)
     }
 
     /**
@@ -278,6 +294,20 @@ object CandidatePool {
         Universe(leaders, midcap, etfTop10, arr("watch"), arr("holdings"))
     } catch (_: Exception) { null }
 
+    /** assets/data/strong_leaders_since2008.json：2008 起 10日≥5板/5连板，已剔 ST/退。 */
+    private fun loadStrongLeaders(context: Context): Set<String> = try {
+        val txt = context.assets.open("data/strong_leaders_since2008.json")
+            .bufferedReader().use { it.readText() }
+        val root = org.json.JSONObject(txt)
+        val arr = root.optJSONArray("rows") ?: org.json.JSONArray()
+        val out = linkedSetOf<String>()
+        for (i in 0 until arr.length()) {
+            val code = arr.optJSONObject(i)?.optString("code").orEmpty().trim()
+            if (code.isNotBlank()) out.add(StockNameFix.fullCode(code))
+        }
+        out
+    } catch (_: Exception) { emptySet() }
+
     private suspend fun buildSnapshotFromCodes(
         context: Context,
         codes: Set<String>,
@@ -311,7 +341,7 @@ object CandidatePool {
 
         for (code in codes) {
             val snap = snapMap[code]
-            val name = snap?.name ?: nameMap[code] ?: code
+            val name = StockNameFix.nameOf(code, snap?.name ?: nameMap[code])
             val basic = basicsMap[code]
 
             // ── ST / 退市 过滤 ──

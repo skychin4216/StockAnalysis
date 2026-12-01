@@ -59,7 +59,8 @@ object StockSearchResolver {
                         code6[0] in arrayOf('4', '8') -> "bj"
                         else -> "sh"
                     }
-                    return@withContext Result(prefix + code6, nm.ifBlank { query })
+                    val full = prefix + code6
+                    return@withContext Result(full, StockNameFix.nameOf(full, nm.ifBlank { query }))
                 }
             }
             null
@@ -75,7 +76,10 @@ object StockSearchResolver {
         return try {
             com.chin.stockanalysis.ai.StockEntityExtractor.extract(q, context)
                 .firstOrNull { it.code.length == 6 && it.code.all { c -> c.isDigit() } }
-                ?.let { Result(fullCodeOf(it.code), it.name.ifBlank { q }) }
+                ?.let { r ->
+                    val full = fullCodeOf(r.code)
+                    Result(full, StockNameFix.nameOf(full, r.name.ifBlank { q }))
+                }
         } catch (_: Exception) { null }
     }
 }

@@ -1,8 +1,12 @@
 package com.chin.stockanalysis.strategy.trade
 
 import android.content.Context
+import com.chin.stockanalysis.news.NewsFactorEntity
+import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
+import com.chin.stockanalysis.strategy.backtest.SectorDailyRecordEntity
 import com.chin.stockanalysis.strategy.topology.nodes.PhaseAlgo
+import com.chin.stockanalysis.util.BoardIndex
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -13,7 +17,7 @@ import kotlin.math.abs
  * ## 📡 雷达 TOP10 —— **APK 纯本机实现**。
  *
  * 2026-11-08 用户口径：「雷达板块只使用 apk 的数据，PC 的抄底候选大概率是亏的」。
- * 四路输入全部改为本机，不再读任何 PC 下发文件：
+ * 五路输入全部改为本机，不再读任何 PC 下发文件：
  *
  * | 来源 | 本机数据 | 加分 |
  * |---|---|---|
@@ -21,8 +25,9 @@ import kotlin.math.abs
  * | ETF持仓 | **assets 内置** `data/_etf_holdings.json` 只取清单与共持数，pos60 由本机日线现算 | 14~26 |
  * | 高息 | `filesDir/dividend_local.json`（本机 `DividendScanner`） | 10~30 |
  * | 本机低吸 | 本机日线算 60 日回撤 + RSI6 | 10~22 |
+ * | 涨停震荡 | 近 2~5 日涨停 + 后续良性震荡 + MA5 不下行；叠加热点板块/概念/新闻 | 10~34 + 热点≤15 |
  *
- * ⑤ 趋势加分同样用本机日线现算（MA5/10/20/60，只加不扣）。
+ * ⑥ 趋势加分同样用本机日线现算（MA5/10/20/60，只加不扣）。
  * 打分：基础 50 + 各路加分 + 多路共振（每多一路 +8）+ 趋势，上限 99，取前 N。
  * ⚠ 纯展示层排序，不参与也不改动任何选股链路。
  *
@@ -61,7 +66,10 @@ object AmbushRank {
         val trendBonus: Double = 0.0,
         val trendLabel: String = "",
         /** 2026-11-16：当日共振买信号数（>=3 才进 top10，见 rank 的 filter）。 */
-        val resonanceBuy: Int = 0
+        val resonanceBuy: Int = 0,
+        /** 2026-12-01：回测定级（S共振 / A热点 / B震荡 / C观察），与「共振」列并列保留。 */
+        val level: String = "C观察",
+        val levelRank: Int = 0
     )
 
     private class Acc(val code: String) {
@@ -93,7 +101,11 @@ object AmbushRank {
         /** 跌势衰竭信号个数 0~4：缩量止跌 / 近3日不新低 / RSI6拐头 / 长下影收阳。 */
         val exhaust: Int,
         /** 2026-11-16：当日同指标共振买信号数（与详情页红圈/埋伏同算法，>=3 才算共振）。 */
-        val resonanceBuy: Int = 0
+        val resonanceBuy: Int = 0,
+        /** 2026-12-01：涨停后良性震荡判定（仅涨停震荡路使用）。 */
+        val consolidation: Consolidation? = null,
+        /** 2026-12-01：本机热点板块/概念/新闻加分。 */
+        val heat: HeatInfo = HeatInfo()
     )
 
     /** 指数闸门：主板看上证，科技票看科创50。scale=0 表示整路抄底关闭。 */
@@ -104,6 +116,231 @@ object AmbushRank {
         val scale: Double,
         val note: String
     )
+
+    /** 涨停后良性震荡判定结果（2026-12-01 用户口径：涨停 → 数日震荡/5日线向上）。 */
+    private data class Consolidation(val age: Int, val score: Double, val label: String)
+
+    /** 本机热点索引（Room + assets，不含 PC 推送包）。 */
+    private data class HeatData(
+        val stockSectors: Map<String, List<Pair<String, String>>> = emptyMap(),
+        val sectorHeatKey: Map<String, Double> = emptyMap(),
+        val sectorHeatName: Map<String, Double> = emptyMap(),
+        val newsByCode: Map<String, Int> = emptyMap(),
+        val newsBySector: Map<String, Int> = emptyMap(),
+        val newsByTag: Map<String, Int> = emptyMap()
+    )
+
+    private data class HeatInfo(val label: String = "", val bonus: Double = 0.0)
+
+    /**
+     * 2026-12-01 用户点名样本回放（手册 §149，7 只龙头候选 / fwd5 / 连续事件去重）：
+     * S=共振+板块热点（n=26，胜率73.1%，PF2.05）；
+     * A=涨停震荡+板块热点（n=19，胜率57.9%，PF2.02）；
+     * B=共振单条件或涨停震荡单条件；C=其它。
+     * 四项叠加（共振+震荡+热点+强于板块）仅 n=1，不能定级；新闻热点未做历史回放，不加级。
+     */
+    private fun levelOf(resonance: Int, consolidated: Boolean, hot: Boolean): Pair<String, Int> = when {
+        resonance >= 3 && hot -> "S共振热点" to 4
+        consolidated && hot -> "A震荡热点" to 3
+        resonance >= 3 -> "B共振" to 2
+        consolidated -> "B震荡" to 2
+        else -> "C观察" to 0
+    }
+
+    private fun isIndexCode(code: String): Boolean = when (code) {
+        "sh000001", "sh000688", "sh000300", "sh000016", "sz399001", "sz399006", "sz399300" -> true
+        else -> false
+    }
+
+    /** 收盘价序列的 MA(n)，endExclusive 为右开区间端点。 */
+    private fun maAt(c: List<Double>, endExclusive: Int, n: Int): Double {
+        if (n <= 0 || endExclusive < n || endExclusive > c.size) return Double.NaN
+        var s = 0.0
+        for (i in endExclusive - n until endExclusive) s += c[i]
+        return s / n
+    }
+
+    /**
+     * 近 2~5 个交易日内有过涨停，且涨停后没有破位、中枢不下的「良性震荡」。
+     * 用 `FirstLimitGate.luFlags` 同口径判涨停（主板 9.7 / 双创 19.5 / 北交 29.5），
+     * 只做雷达展示打分，不进任何选股 DAG。
+     */
+    private fun consolidationOf(bars: List<DailySnapshotEntity>, code: String): Consolidation? {
+        if (bars.size < 30) return null
+        val c = bars.map { it.close }
+        if (c.any { it <= 0.0 }) return null
+        val lu = FirstLimitGate.luFlags(bars, code)
+        val last = c.lastIndex
+        val from = maxOf(5, last - 5)
+        var li = -1
+        for (i in from until last - 1) if (lu[i]) li = i   // 取窗口内最后一次涨停；之后不再有板
+        if (li < 0) return null
+        val age = last - li
+        if (age !in 2..5) return null
+
+        val limitLow = bars[li].low
+        val limitClose = c[li]
+        if (limitLow <= 0.0 || limitClose <= 0.0) return null
+        val after = bars.subList(li + 1, last + 1)
+        // 硬过滤：破涨停日低点、深跌破涨停收盘、连续新低都不算良性
+        if (after.any { it.low <= 0.0 || it.low < limitLow * 0.98 }) return null
+        val closes = after.map { it.close }
+        if ((closes.minOrNull() ?: 0.0) < limitClose * 0.94) return null
+        val center = closes.average()
+        if (center < limitClose * 0.96) return null
+
+        val ma5Now = maAt(c, last + 1, 5)
+        val ma5Prev = maAt(c, last, 5)
+        val ma5Limit = maAt(c, li + 1, 5)
+        if (ma5Now.isNaN() || ma5Prev.isNaN() || ma5Limit.isNaN()) return null
+        // 「五日线震荡向上」：MA5 当日不下行、且中枢不低于涨停日 MA5；收盘不深跌破 MA5
+        if (ma5Now < ma5Prev * 0.998 || ma5Now < ma5Limit * 0.995) return null
+        if (c[last] < ma5Now * 0.96) return null
+        val firstHigh = after.first().high
+        if (firstHigh > 0.0 && after.last().high < firstHigh * 0.94) return null
+
+        var score = 10.0 + age * 2.0
+        val ma5Up = ma5Now > ma5Limit
+        if (ma5Up) score += 4.0
+        if (c[last] >= ma5Now) score += 3.0
+        if (closes.all { it >= limitClose * 0.98 }) score += 3.0
+        val hi = after.maxOf { it.high }
+        val lo = after.minOf { it.low }
+        val range = if (lo > 0.0) (hi / lo - 1.0) * 100.0 else 99.0
+        // 振幅越大越不像「良性震荡」：窄幅加分、宽幅扣分，但不硬剔除整体向上的强势票
+        if (range <= 10.0) score += 4.0
+        else if (range <= 15.0) score += 2.0
+        else if (range > 20.0) score -= 6.0
+        else score -= 3.0
+        val avgVol = after.map { it.volume.toDouble() }.average()
+        if (bars[li].volume > 0 && avgVol <= bars[li].volume * 0.85) score += 2.0
+        if (c[last] >= closes.first()) score += 2.0
+
+        val label = "涨停后${age}日良性震荡 · ${if (ma5Up) "5日线向上" else "5日线走平"}" +
+            " · 中枢%.1f%% · 振幅%.1f%%".format((center / limitClose - 1.0) * 100.0, range)
+        return Consolidation(age, maxOf(0.0, minOf(score, 34.0)), label)
+    }
+
+    private fun heatOfSectorRecord(r: SectorDailyRecordEntity): Double {
+        val base = when (r.isHot.trim().uppercase()) {
+            "S" -> 10.0
+            "A" -> 8.0
+            "B" -> 5.0
+            else -> r.hotScore.coerceIn(0.0, 4.0)
+        }
+        return base + minOf(4, r.consecutiveHotDays.coerceAtLeast(0)).toDouble() +
+            (if (r.changePct > 0) 1.0 else 0.0)
+    }
+
+    /** 一次性读入本机热度索引：板块日记录 + 成分映射 + BoardIndex 概念 + 活跃利好新闻。 */
+    private suspend fun loadHeat(ctx: Context, db: StockDatabase?): HeatData {
+        if (db == null) return HeatData()
+        BoardIndex.ensure(ctx.applicationContext)
+
+        val stockSectors = HashMap<String, MutableList<Pair<String, String>>>()
+        val triples = runCatching { db.sectorStockDao().getAllStockSectorTriples() }
+            .getOrDefault(emptyList())
+        for (t in triples) {
+            val bare = t.stock_code.takeLast(6)
+            if (bare.length != 6) continue
+            val pair = t.sector_key to t.sector_name
+            val list = stockSectors.getOrPut(bare) { mutableListOf() }
+            if (pair !in list) list.add(pair)
+        }
+
+        val records = runCatching { db.sectorDailyRecordDao().getRecentDays(3) }
+            .getOrDefault(emptyList())
+        val dates = records.map { it.date }.distinct().sorted().takeLast(3)
+        val weights = HashMap<String, Double>()
+        for ((i, d) in dates.withIndex()) weights[d] = 0.5 + 0.25 * i   // 越近权重越高
+        val heatKey = HashMap<String, Double>()
+        val heatName = HashMap<String, Double>()
+        for (r in records) {
+            val v = heatOfSectorRecord(r) * (weights[r.date] ?: 0.5)
+            if (v <= 0.0) continue
+            heatKey[r.sectorCode] = maxOf(heatKey[r.sectorCode] ?: 0.0, v)
+            heatName[r.sectorName] = maxOf(heatName[r.sectorName] ?: 0.0, v)
+        }
+
+        val newsByCode = HashMap<String, Int>()
+        val newsBySector = HashMap<String, Int>()
+        val newsByTag = HashMap<String, Int>()
+        val news: List<NewsFactorEntity> = runCatching { db.newsFactorDao().getActiveBullish(120) }
+            .getOrDefault(emptyList())
+        for (n in news) {
+            val v = n.impactStrength.coerceIn(0, 100)
+            if (v < 50) continue
+            if (n.stockCode.isNotBlank()) {
+                val bare = n.stockCode.takeLast(6)
+                newsByCode[bare] = maxOf(newsByCode[bare] ?: 0, v)
+            }
+            if (n.sector.isNotBlank()) {
+                newsBySector[n.sector] = maxOf(newsBySector[n.sector] ?: 0, v)
+            }
+            for (tag in n.tags.split(',', '，').map { it.trim() }.filter { it.length >= 2 }) {
+                newsByTag[tag] = maxOf(newsByTag[tag] ?: 0, v)
+            }
+        }
+        return HeatData(stockSectors, heatKey, heatName, newsByCode, newsBySector, newsByTag)
+    }
+
+    /** 热点加分：板块热度/连热 + 概念 tag + 本机利好新闻，总加分封顶 15。 */
+    private fun heatInfoOf(code: String, bare: String, name: String, heat: HeatData): HeatInfo {
+        if (isIndexCode(code)) return HeatInfo()
+        val boardTags = (BoardIndex.tagsOf(code) + BoardIndex.tagsOf(bare)).distinct()
+        val pairs = heat.stockSectors[bare].orEmpty().toMutableList()
+        for (tag in boardTags) {
+            if (pairs.none { it.second == tag }) pairs.add("" to tag)
+        }
+
+        var best = 0.0
+        val labels = LinkedHashSet<String>()
+        for ((key, sname) in pairs) {
+            var v = 0.0
+            if (key.isNotBlank()) v = maxOf(v, heat.sectorHeatKey[key] ?: 0.0)
+            if (sname.isNotBlank()) {
+                v = maxOf(v, heat.sectorHeatName[sname] ?: 0.0)
+                if (v <= 0.0) {
+                    for ((hk, hv) in heat.sectorHeatName) {
+                        if (hk.isBlank()) continue
+                        if (sname.contains(hk) || hk.contains(sname)) v = maxOf(v, hv)
+                    }
+                }
+            }
+            if (v <= 0.0) continue
+            val label = sname.ifBlank { key }
+            if (v > best + 0.05) {
+                best = v
+                labels.clear()
+                labels.add(label)
+            } else if (labels.size < 2) {
+                labels.add(label)
+            }
+        }
+
+        var newsBest = heat.newsByCode[bare] ?: 0
+        var newsLabel = if (newsBest > 0) "利好新闻" else ""
+        val names = (pairs.map { it.second } + boardTags + name).filter { it.isNotBlank() }
+        for ((sec, v) in heat.newsBySector) {
+            if (v > newsBest && names.any { it.contains(sec) || sec.contains(it) }) {
+                newsBest = v
+                newsLabel = "新闻:$sec"
+            }
+        }
+        for ((tag, v) in heat.newsByTag) {
+            if (v > newsBest && names.any { it.contains(tag) || tag.contains(it) }) {
+                newsBest = v
+                newsLabel = "新闻:$tag"
+            }
+        }
+
+        val bonus = minOf(15.0, best * 0.8 + (if (newsBest >= 50) minOf(5.0, newsBest / 20.0) else 0.0))
+        if (bonus < 2.0) return HeatInfo()
+        val parts = mutableListOf<String>()
+        if (labels.isNotEmpty()) parts.add("热点:" + labels.joinToString("/"))
+        if (newsLabel.isNotBlank()) parts.add(newsLabel)
+        return HeatInfo(parts.joinToString(" · "), bonus)
+    }
 
     private fun isTech(bare: String): Boolean =
         bare.startsWith("300") || bare.startsWith("301") || bare.startsWith("688")
@@ -239,9 +476,8 @@ object AmbushRank {
      *   创业板/科创板/北交所，保证凑满 top 只全是主板票（否则 UI 过滤后 TOP 会不满 10）。
      */
     suspend fun rank(ctx: Context, top: Int = 10, mainBoardOnly: Boolean = false): List<Row> = withContext(Dispatchers.IO) {
-        val dao = runCatching {
-            com.chin.stockanalysis.stock.database.StockDatabase.getInstance(ctx).dailySnapshotDao()
-        }.getOrNull()
+        val db = runCatching { StockDatabase.getInstance(ctx) }.getOrNull()
+        val dao = db?.dailySnapshotDao()
 
         // ── ⓪a 指数闸门（主板=上证 / 科技=科创50）──
         val shGate = indexGate(
@@ -256,6 +492,9 @@ object AmbushRank {
         )
         lastGateNote = "${shGate.note} ｜ ${kcGate.note}"
         fun gateFor(bare: String): IdxGate = if (isTech(bare)) kcGate else shGate
+
+        // ── ⓪c 本机热点索引（板块日记录 + 成分 + 概念 assets + 利好新闻），只读一次 ──
+        val heatData = loadHeat(ctx, db)
 
         // ── ⓪b 一次全池扫描，本机算出所有后续要用的指标 ──
         val metrics = LinkedHashMap<String, M>()   // bare 6 位 -> 指标
@@ -299,11 +538,15 @@ object AmbushRank {
                         }
                     }
                 } catch (_: Exception) { }
+                val consolidation = consolidationOf(bars, code)
+                // 热点现在也参与级别判定（A热点），不能再只在涨停震荡命中时才算
+                val heat = heatInfoOf(code, bare, bars.last().name, heatData)
                 metrics[bare] = M(
                     code = code, bare = bare, name = bars.last().name, price = last,
                     streak = streak, drop = drop, rsi6 = rsi6(c), pos60 = pos60,
                     trend = tb, trendLabel = tl, exhaust = exhaustOf(bars, streak, c),
-                    resonanceBuy = resonanceBuy
+                    resonanceBuy = resonanceBuy,
+                    consolidation = consolidation, heat = heat
                 )
             }
         }
@@ -403,7 +646,24 @@ object AmbushRank {
             )
         }
 
-        // ── ⑤ 趋势加分 + 名称/现价兜底（复用 ⓪ 的结果，不再查库）──
+        // ── ⑤ 涨停后良性震荡（2026-12-01 用户口径）：近 2~5 日涨停 + 后续震荡/5日线向上 + 热点共振 ──
+        val luOsc = metrics.values.filter { it.consolidation != null }
+            .sortedWith(compareByDescending<M> { it.heat.bonus }
+                .thenByDescending { it.consolidation!!.score }
+                .thenBy { it.consolidation!!.age })
+            .take(40)
+        for (m in luOsc) {
+            val c = m.consolidation ?: continue
+            val g = gateFor(m.bare)
+            val hotText = if (m.heat.label.isNotBlank()) " · ${m.heat.label}" else ""
+            put(
+                m.bare, m.name, m.price, "涨停震荡",
+                c.label + hotText + " · ${g.name}${g.state}/${g.trend}",
+                c.score + m.heat.bonus
+            )
+        }
+
+        // ── ⑥ 趋势加分 + 名称/现价兜底（复用 ⓪ 的结果，不再查库）──
         for ((bare, a) in pool) {
             val m = metrics[bare] ?: continue
             a.trendBonus = m.trend
@@ -416,7 +676,9 @@ object AmbushRank {
         // 用「现有评分方案最高且未入选」的票补足（不强行留空）。
         // 实现：把"是否共振"作为第一排序键（共振在前），其余按原评分 —— 取 top 即自动补足。
         pool.values.map { a ->
-            val rb = metrics[a.code.takeLast(6)]?.resonanceBuy ?: 0
+            val m = metrics[a.code.takeLast(6)]
+            val rb = m?.resonanceBuy ?: 0
+            val lv = levelOf(rb, m?.consolidation != null, (m?.heat?.bonus ?: 0.0) >= 2.0)
             var score = 50.0 + a.hits.sumOf { it.third } + a.trendBonus
             val extra = a.sources.size - 1
             if (extra > 0) score += 8.0 * extra
@@ -437,7 +699,8 @@ object AmbushRank {
                 sources = a.sources,
                 trendBonus = a.trendBonus,
                 trendLabel = a.trendLabel,
-                resonanceBuy = rb
+                resonanceBuy = rb,
+                level = lv.first, levelRank = lv.second
             )
         }.let { all ->
             // 2026-11-16：仅主板模式在排序前剔除非主板（保证 TOP 满额全是主板票）
@@ -448,8 +711,9 @@ object AmbushRank {
                 }
             } else all
         }.sortedWith(
-            // ① 共振≥3 的排最前（档内按共振数、再按评分）；② 其余按评分降序补足空缺
-            compareByDescending<Row> { it.resonanceBuy >= 3 }
+            // 2026-12-01：级别优先（S共振 > A热点 > B震荡 > C观察），
+            // 同级内仍按共振数、评分、多路共振数排——原「共振最高级」口径未变，只是细化为四级。
+            compareByDescending<Row> { it.levelRank }
                 .thenByDescending { it.resonanceBuy }
                 .thenByDescending { it.score }
                 .thenByDescending { it.sources.size }
@@ -460,7 +724,9 @@ object AmbushRank {
             val have = picked.map { it.code.takeLast(6) }.toSet()
             val fill = metrics.values
                 .filter { it.bare !in have }
-                .sortedWith(compareByDescending<M> { it.resonanceBuy >= 3 }
+                .sortedWith(compareByDescending<M> {
+                    levelOf(it.resonanceBuy, it.consolidation != null, it.heat.bonus >= 2.0).second
+                }
                     .thenByDescending { it.resonanceBuy }
                     // 主板票优先：与 mainBoardOnly 同口径，防 UI 过滤后 TOP 不满
                     .thenByDescending { (it.bare[0] == '6' && it.bare[1] == '0') || it.bare[0] == '0' }
@@ -468,6 +734,7 @@ object AmbushRank {
                     .thenBy { it.bare })
                 .take(top - picked.size)
                 .map { m ->
+                    val lv = levelOf(m.resonanceBuy, m.consolidation != null, m.heat.bonus >= 2.0)
                     Row(
                         code = m.code, name = m.name, price = m.price,
                         score = 50.0 + m.trend + if (m.resonanceBuy >= 3) 6.0 else 0.0,
@@ -475,7 +742,8 @@ object AmbushRank {
                         reason = "全池补充" + if (m.resonanceBuy >= 3) " · 🔥共振%d".format(m.resonanceBuy) else "",
                         sources = listOf("全池"),
                         trendBonus = m.trend, trendLabel = m.trendLabel,
-                        resonanceBuy = m.resonanceBuy
+                        resonanceBuy = m.resonanceBuy,
+                        level = lv.first, levelRank = lv.second
                     )
                 }
             picked + fill
