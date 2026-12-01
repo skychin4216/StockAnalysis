@@ -62,7 +62,7 @@ __builtins__.__import__ = _timed_import
 mark('QApplication 就绪')
 
 # ── 包裹关键类方法 ──
-import autoquant.gui.app as APP
+import ui.gui.app as APP
 _orig_init = APP.MainWindow.__init__
 def timed_init(self):
     t = time.perf_counter(); _orig_init(self)

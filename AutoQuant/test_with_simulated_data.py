@@ -5,10 +5,10 @@ import pandas as pd
 import numpy as np
 from datetime import datetime, timedelta
 
-from autoquant.strategy import StrategyEngine, SMAStrategy, MACDStrategy, RSIStrategy
-from autoquant.backtest import BackTestEngine, Portfolio, Position
-from autoquant.risk import RiskEngine
-from autoquant.analyzer import PerformanceAnalyzer, StrategyComparator
+from ui.strategy import StrategyEngine, SMAStrategy, MACDStrategy, RSIStrategy
+from ui.backtest import BackTestEngine, Portfolio, Position
+from ui.risk import RiskEngine
+from ui.analyzer import PerformanceAnalyzer, StrategyComparator
 
 def generate_simulated_data(days=365, start_price=100, volatility=0.01):
     dates = [datetime(2023, 1, 1) + timedelta(days=i) for i in range(days)]

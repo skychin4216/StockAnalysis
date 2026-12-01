@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 #    [exe --aq-task <task_type> <params_file>] 复用以 exe 执行任务，不启动 GUI）──
 if '--aq-task' in sys.argv:
     try:
-        from autoquant.remote_runner import main as aq_task_main
+        from ui.remote_runner import main as aq_task_main
     except ImportError:
         from remote_runner import main as aq_task_main
     sys.exit(aq_task_main())
@@ -39,7 +39,7 @@ except Exception as e:
 if '--no-refresh' not in sys.argv and os.environ.get('AQ_NO_AUTO_REFRESH') != '1':
     try:
         import threading as _th
-        from autoquant.data_freshness import start_background
+        from ui.data_freshness import start_background
         _delay = int(os.environ.get('AQ_REFRESH_DELAY', '90'))
         if _delay <= 0:
             start_background()
@@ -78,7 +78,7 @@ if os.environ.get('AQ_NO_WARMUP') != '1':
         pass
 
 try:
-    from autoquant.gui.app import main
+    from ui.gui.app import main
     if logger:
         logger.info("GUI启动中...")
     main()

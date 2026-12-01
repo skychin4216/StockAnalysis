@@ -15,8 +15,8 @@ setup_logger(log_level='DEBUG')
 logger = get_logger('run_screen')
 
 from datetime import datetime
-from autoquant.dragon_filter import create_dragon_filter, FinancialData, DragonStockFilter, StockFilterConfig
-from autoquant.data import DataFeed, CSVDataSource
+from ui.dragon_filter import create_dragon_filter, FinancialData, DragonStockFilter, StockFilterConfig
+from ui.data import DataFeed, CSVDataSource
 
 # 数据目录（基于脚本位置动态推导）
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""autoquant.gui.stock_tab 正式回归测试（由 _smoke_stocktab.py 转正）。
+"""ui.gui.stock_tab 正式回归测试（由 _smoke_stocktab.py 转正）。
 
 覆盖「股票 Tab / K线趋势」核心逻辑：
 - classify_trend      MA5/10/20 多空排列 → 上升/下降/震荡/数据不足
@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from autoquant.gui.stock_tab import (
+from ui.gui.stock_tab import (
     classify_trend, detect_candle_patterns, market_breadth, scan_pool,
 )
 

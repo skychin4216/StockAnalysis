@@ -24,8 +24,8 @@ AUTO = os.path.join(ROOT, "AutoQuant")
 PY = sys.executable
 
 CHILDREN = (
-    ("datasvc", ["-u", "-m", "autoquant.data_service"]),
-    ("relay", ["-u", "-m", "autoquant.relay_worker"]),
+    ("datasvc", ["-u", "-m", "ui.data_service"]),
+    ("relay", ["-u", "-m", "ui.relay_worker"]),
 )
 CHECK_INTERVAL = 10
 

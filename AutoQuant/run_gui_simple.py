@@ -13,8 +13,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 try:
     # 尝试导入核心模块
-    from autoquant.strategy import StrategyEngine, MovingAverageCrossover
-    from autoquant.analyzer import PerformanceAnalyzer
+    from ui.strategy import StrategyEngine, MovingAverageCrossover
+    from ui.analyzer import PerformanceAnalyzer
     
     print("[步骤1] 初始化策略引擎...")
     engine = StrategyEngine()

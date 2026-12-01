@@ -7491,7 +7491,7 @@ class UseCaseRunner:
 #   ④ 主力埋伏三证据：梯量温和放量（既非无量也非天量出货）、OBV 上行、启动前缩量洗盘不破 MA20；
 #   ⑤ 位置不高：距 60 日高点回撤 -25% ~ -1%（既不破位也不追高）。
 #
-# 板块→成分股映射：PC 侧取 AutoQuant/autoquant/hot_sector_config.py 的 HOT_SECTOR_CONFIG；
+# 板块→成分股映射：PC 侧取 AutoQuant/ui/hot_sector_config.py 的 HOT_SECTOR_CONFIG；
 # APK 侧取 sector_daily_record（板块热度）+ sector_stocks（成分股）——下游规则完全一致。
 # ──────────────────────────────────────────────────────────────────────────
 def _amb_secid_to_key(secid):
@@ -7505,7 +7505,7 @@ def _amb_secid_to_key(secid):
 
 def _load_hot_sector_config():
     """加载 hot_sector_config.HOT_SECTOR_CONFIG（多重回退，找不到返回 None）。"""
-    for mod in ("hot_sector_config", "autoquant.hot_sector_config"):
+    for mod in ("hot_sector_config", "ui.hot_sector_config"):
         try:
             m = importlib.import_module(mod)
             cfg = getattr(m, "HOT_SECTOR_CONFIG", None)
@@ -7513,9 +7513,9 @@ def _load_hot_sector_config():
                 return cfg
         except Exception:
             pass
-    # 兜底：按仓库根定位 AutoQuant/autoquant（_REPO_ROOT 在文件头已自举）
+    # 兜底：按仓库根定位 AutoQuant/ui（_REPO_ROOT 在文件头已自举）
     try:
-        cand = os.path.join(_REPO_ROOT, "AutoQuant", "autoquant")
+        cand = os.path.join(_REPO_ROOT, "AutoQuant", "ui")
         if os.path.isfile(os.path.join(cand, "hot_sector_config.py")):
             if cand not in sys.path:
                 sys.path.insert(0, cand)

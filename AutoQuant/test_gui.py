@@ -25,12 +25,12 @@ except ImportError as e:
     print("请安装 PyQt5: pip install PyQt5")
     sys.exit(1)
 
-# 测试 autoquant.gui.app 导入
+# 测试 ui.gui.app 导入
 try:
-    from autoquant.gui.app import main
-    print("✓ autoquant.gui.app 导入成功")
+    from ui.gui.app import main
+    print("✓ ui.gui.app 导入成功")
 except ImportError as e:
-    print(f"✗ autoquant.gui.app 导入失败: {e}")
+    print(f"✗ ui.gui.app 导入失败: {e}")
 
 print("=" * 60)
 print("所有模块导入成功!")

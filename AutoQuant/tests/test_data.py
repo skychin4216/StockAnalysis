@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from autoquant.data import CSVDataSource, DataFeed
+from ui.data import CSVDataSource, DataFeed
 
 
 def test_preprocess_data_calculates_atr_without_shift_error():

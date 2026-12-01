@@ -294,7 +294,7 @@ def security_audit() -> dict:
         add("WARN", "data/trade_guard.json 缺失（风控闸门未配置）")
     # CORS 收敛检查
     wide = []
-    base = os.path.join(_ROOT, "AutoQuant", "autoquant")
+    base = os.path.join(_ROOT, "AutoQuant", "ui")
     for root, _dirs, files in os.walk(base):
         for fn in files:
             if not fn.endswith(".py"):

@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from autoquant.strategy import (
+from ui.strategy import (
     CrossoverStrategy,
     MACDStrategy,
     RSIStrategy,

@@ -398,7 +398,7 @@ def sar_alert(snaps):
     return None
 
 
-# ── 量比 / 人气估值档位标注（与 AutoQuant/autoquant/technicals.py 同源）────
+# ── 量比 / 人气估值档位标注（与 AutoQuant/ui/technicals.py 同源）────
 def volume_ratio_of(snaps, k=5):
     """量比 = 当日成交量 / 前 k 日均量（样本不足返回 None）。"""
     if not snaps:

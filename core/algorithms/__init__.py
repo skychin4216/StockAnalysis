@@ -1,9 +1,9 @@
 """选股 / 回测 / 持仓评估算法层（core.algorithms）。
 
 现有实现位置（先收口引用，后迁移）：
-  - 选股：AutoQuant/autoquant/period_selector.py + app/assets/usecases XML DAG
+  - 选股：AutoQuant/ui/period_selector.py + app/assets/usecases XML DAG
   - 回测：smalltools/_full_cycle_backtest.py / _walk_forward.py / _backtest_*_*.py
-  - 持仓评估：AutoQuant/autoquant/holding_evaluator.py
+  - 持仓评估：AutoQuant/ui/holding_evaluator.py
 本层提供 run_backtest() 便利入口（懒加载，避免无谓 import）。
 """
 from __future__ import annotations

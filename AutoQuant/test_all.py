@@ -2,11 +2,11 @@ import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from autoquant.data import DataFeed
-from autoquant.strategy import StrategyEngine, SMAStrategy, MACDStrategy, RSIStrategy
-from autoquant.backtest import BackTestEngine
-from autoquant.risk import RiskEngine
-from autoquant.analyzer import PerformanceAnalyzer, StrategyComparator
+from ui.data import DataFeed
+from ui.strategy import StrategyEngine, SMAStrategy, MACDStrategy, RSIStrategy
+from ui.backtest import BackTestEngine
+from ui.risk import RiskEngine
+from ui.analyzer import PerformanceAnalyzer, StrategyComparator
 
 print("=" * 60)
 print("Testing AutoQuant Framework")

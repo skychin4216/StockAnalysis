@@ -66,7 +66,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
 # 「改了就该重启」的目录（相对仓库根）。AutoQuant 是 exe 侧源码，一并纳入。
-WATCH_DIRS = ("smalltools", os.path.join("AutoQuant", "autoquant"))
+WATCH_DIRS = ("smalltools", os.path.join("AutoQuant", "ui"))
 SKIP_PARTS = ("__pycache__", os.sep + "build" + os.sep, ".git", "node_modules")
 
 _LOCK = threading.Lock()

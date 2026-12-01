@@ -27,7 +27,7 @@ from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from autoquant.autonomous_agent import AgentConfig, TradingAgent, render_report
+from ui.autonomous_agent import AgentConfig, TradingAgent, render_report
 
 
 def _load_json(path: str, default):

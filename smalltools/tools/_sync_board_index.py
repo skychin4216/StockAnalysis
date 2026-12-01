@@ -4,7 +4,7 @@
 `board_index.json` = 102 行业 + 18 概念 + 20 子行业 → 成分股列表，
 是「搜索板块名 → 成分股」的唯一数据源：
 
-  - PC / exe：`AutoQuant/autoquant/board_search.py` 直接读 `data/board_index.json`
+  - PC / exe：`AutoQuant/ui/board_search.py` 直接读 `data/board_index.json`
   - APK：`app/.../util/BoardIndex.kt` 读 `assets/data/board_index.json`（本脚本产出的精简副本）
 
 2026-11-12 起因「输入 消费 / 消费电子 / 光 / 光通信 搜不到板块」而建立两端共用。

@@ -13,8 +13,8 @@ codebuddy 想控制/监控就得各自 shell out 到 PS，容易出现三套实�
 
 ## 守护清单（python 控制层权威；daemon_start.ps1 为兼容封装）
 
-    data_api        -m autoquant.data_service          本机远程控制 API（:8888，relay 调用）
-    relay           -m autoquant.relay_worker          APK↔PC 命令中继（COS 轮询，对话/guard/status）
+    data_api        -m ui.data_service          本机远程控制 API（:8888，relay 调用）
+    relay           -m ui.relay_worker          APK↔PC 命令中继（COS 轮询，对话/guard/status）
     publish         _publish_candidates.py --daemon     盘段推送（选股/情报/复盘）
     scan            _market_scan.py --daemon            盘中情报扫描（快讯/研报）
     holdings_flow   _holdings_flow_daemon.py --daemon   持仓/板块资金流监控

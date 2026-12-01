@@ -20,13 +20,13 @@ import json
 import argparse
 import pandas as pd
 
-from autoquant.data import DataFeed
-from autoquant.period_selector import PeriodSelector
-from autoquant.sell_engine import AutoSellEngine, PositionSnapshot
-from autoquant.hot_sector_config import get_all_leaders
-from autoquant.pool_source import resolve_pool, POOL_LABELS  # 2026-09-16 股票池切换
-from autoquant.market_guard import MarketGuard, index_for_symbol, NORMAL, STATE_NAMES
-from autoquant.macro_pipeline import MacroPipeline, MacroDataCollector
+from ui.data import DataFeed
+from ui.period_selector import PeriodSelector
+from ui.sell_engine import AutoSellEngine, PositionSnapshot
+from ui.hot_sector_config import get_all_leaders
+from ui.pool_source import resolve_pool, POOL_LABELS  # 2026-09-16 股票池切换
+from ui.market_guard import MarketGuard, index_for_symbol, NORMAL, STATE_NAMES
+from ui.macro_pipeline import MacroPipeline, MacroDataCollector
 
 CACHE_DIR = os.path.join("data", "cache")
 COST = 0.0015  # 往返成本(佣金+印花税+滑点)

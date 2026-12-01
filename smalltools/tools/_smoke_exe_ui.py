@@ -29,7 +29,7 @@ app = QApplication([])
 results = []
 
 try:
-    from autoquant.gui.app import MainWindow
+    from ui.gui.app import MainWindow
     t0 = time.time()
     w = MainWindow()
     results.append(('MainWindow 构造', True, '%.1fs' % (time.time()-t0)))

@@ -55,10 +55,10 @@ def load_leaders_secids():
     """AutoQuant 龙头池 secid 集合（找不到时返回空集）。"""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     for base in (os.path.join(root, "AutoQuant"), root):
-        mod = os.path.join(base, "autoquant", "hot_sector_config.py")
+        mod = os.path.join(base, "ui", "hot_sector_config.py")
         if os.path.exists(mod):
             sys.path.insert(0, base)
-            from autoquant.hot_sector_config import get_all_leaders  # noqa: E402
+            from ui.hot_sector_config import get_all_leaders  # noqa: E402
             leaders = get_all_leaders()
             secids = set()
             for k in leaders.keys():

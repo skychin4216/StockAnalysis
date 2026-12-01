@@ -159,9 +159,9 @@ def _call_llm(user_p):
     except Exception:
         ai_config = None
     if ai_config is None:
-        # 兜底：尝试把 AutoQuant/autoquant 加入搜索路径
-        for cand in (os.path.join(HERE, "..", "AutoQuant", "autoquant"),
-                     os.path.join(HERE, "AutoQuant", "autoquant")):
+        # 兜底：尝试把 AutoQuant/ui 加入搜索路径
+        for cand in (os.path.join(HERE, "..", "AutoQuant", "ui"),
+                     os.path.join(HERE, "AutoQuant", "ui")):
             if os.path.isdir(cand) and cand not in sys.path:
                 sys.path.insert(0, cand)
         try:

@@ -2,7 +2,7 @@
 测试龙头股筛选 - 光通信板块"易中天"组合
 """
 
-from autoquant.dragon_filter import DragonStockFilter, HOT_SECTOR_LEADERS
+from ui.dragon_filter import DragonStockFilter, HOT_SECTOR_LEADERS
 import numpy as np
 
 print('=' * 70)

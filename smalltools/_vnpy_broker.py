@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """vnpy 实盘/模拟交易通道（VnpyTrader）——出处：vnpy 4.4.0
 
-**出处（命名沿用 vnpy 与本仓库已删的 autoquant/vnpy_integration.py）**
+**出处（命名沿用 vnpy 与本仓库已删的 ui/vnpy_integration.py）**
 - 引擎：`vnpy/trader/engine.py :: MainEngine` + `vnpy/event/engine.py :: EventEngine`
   （事件循环 + 插件式 gateway，行情/委托/成交/持仓/账户全靠事件推）
 - 网关：`vnpy/gateway/ctp.py :: CtpGateway`（CTP 期货柜台，官方内置）
   股票柜台需额外插件（`vnpy_xtp` / `vnpy_tora` / `vnpy_sec`，本项目未安装）
-- 接口：原 `autoquant/vnpy_integration.py :: VnpyTrader`
+- 接口：原 `ui/vnpy_integration.py :: VnpyTrader`
   （`connect / send_order / get_positions / get_account_balance / start_gui / close` 同名保留，
    另加 `cancel_order / snapshot / subscribe` 供「📡 实盘监控」页三表使用）
 - 对象/常量：`vnpy/trader/object.py`（OrderData/TradeData/PositionData/AccountData/TickData）
@@ -92,7 +92,7 @@ def _exchange_of(symbol):
 
 
 class VnpyTrader:
-    """vnpy 主引擎封装（等同原 autoquant/vnpy_integration.py 的 VnpyTrader）。"""
+    """vnpy 主引擎封装（等同原 ui/vnpy_integration.py 的 VnpyTrader）。"""
 
     def __init__(self, log=None):
         self._log = log or (lambda s: None)

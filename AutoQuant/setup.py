@@ -79,7 +79,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'autoquant=autoquant.cli:main',
+            'ui=ui.cli:main',
         ],
     },
     classifiers=[

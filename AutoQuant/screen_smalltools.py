@@ -153,7 +153,7 @@ def screen_asof(cache, asof, periods=None):
 
 # ---------------------------------------------------------------------------
 # GUI 适配层：把 smalltools 引擎选股结果转成 period_selector.SelectionReport
-# （复用其 dataclass，让 autoquant GUI 渲染层/position_planner 零改动即切换到
+# （复用其 dataclass，让 ui GUI 渲染层/position_planner 零改动即切换到
 #  与 exe 完全相同的选股引擎）
 # ---------------------------------------------------------------------------
 _PERIOD_KEY_CN = {"short": "短线", "mid": "中线", "long": "长线"}
@@ -175,7 +175,7 @@ def screen_as_reports(cache, asof, periods=None, top_n=None, names=None):
         {period_key: SelectionReport}。period_selector 的 dataclass 仅在函数内
         导入，避免 CLI 模式额外加载 pandas 依赖。
     """
-    from autoquant.period_selector import (  # noqa: PLC0415
+    from ui.period_selector import (  # noqa: PLC0415
         SelectionReport, SelectionResult, MarketState, AdaptiveProfile, PERIOD_NAMES,
     )
     periods = periods or ["short", "mid", "long"]

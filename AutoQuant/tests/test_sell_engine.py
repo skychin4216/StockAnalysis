@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from autoquant.sell_engine import (
+from ui.sell_engine import (
     AutoSellEngine, PositionSnapshot, TP_TIERS,
 )
 

@@ -843,7 +843,7 @@ def relay_push(title, content, cfg, kind="notice", payload=None, force=False):
         return 0
     try:
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        rp_dir = os.path.join(root, "AutoQuant", "autoquant")
+        rp_dir = os.path.join(root, "AutoQuant", "ui")
         if os.path.isdir(rp_dir) and rp_dir not in sys.path:
             sys.path.insert(0, rp_dir)
         import relay_push as _rp  # 延迟导入：无 COS 依赖时不影响企微推送

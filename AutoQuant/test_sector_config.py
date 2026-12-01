@@ -1,5 +1,5 @@
 """测试板块配置"""
-from autoquant.hot_sector_config import print_sector_config, get_main_board_leaders
+from ui.hot_sector_config import print_sector_config, get_main_board_leaders
 
 print_sector_config()
 

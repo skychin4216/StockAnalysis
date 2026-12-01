@@ -393,10 +393,10 @@ def _llm(system, user, timeout=90):
     """走项目统一 ai_config（OpenAI 兼容 /chat/completions）。失败返回 None。"""
     try:
         sys.path.insert(0, os.path.join(BASE, "AutoQuant"))
-        from autoquant import ai_config  # type: ignore
+        from ui import ai_config  # type: ignore
         prov = ai_config.resolve_provider()
         if not prov:
-            print("[llm] 未解析到 provider（AutoQuant/autoquant/ai_config.py 里配 key）")
+            print("[llm] 未解析到 provider（AutoQuant/ui/ai_config.py 里配 key）")
             return None
         base = (prov.get("base_url") or "").rstrip("/")
         key = prov.get("api_key") or ""

@@ -1,6 +1,6 @@
 """测试新版龙头股筛选"""
-from autoquant.dragon_filter import DragonStockFilter
-from autoquant.hot_sector_config import get_main_board_leaders, HOT_SECTOR_CONFIG
+from ui.dragon_filter import DragonStockFilter
+from ui.hot_sector_config import get_main_board_leaders, HOT_SECTOR_CONFIG
 import numpy as np
 
 print("=" * 80)

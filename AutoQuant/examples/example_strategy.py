@@ -1,4 +1,4 @@
-from autoquant import DataFeed, StrategyEngine, BackTestEngine, PerformanceAnalyzer
+from ui import DataFeed, StrategyEngine, BackTestEngine, PerformanceAnalyzer
 
 def run_sma_strategy():
     feed = DataFeed(source='yahoo')

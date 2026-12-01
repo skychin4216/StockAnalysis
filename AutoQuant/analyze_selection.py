@@ -18,7 +18,7 @@ import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from backtest_selection import (load_backtest_data, simulate_trades,
                                 HOLD_DAYS, STEP_DAYS, COST)
-from autoquant.period_selector import PERIOD_NAMES
+from ui.period_selector import PERIOD_NAMES
 
 START, END = "2025-08-15", "2026-08-15"
 CACHE = os.path.join("backtest_logs", "signal_cache_2025-08-15_2026-08-15.pkl")

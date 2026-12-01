@@ -3,8 +3,8 @@ import pandas as pd
 import numpy as np
 from datetime import datetime, timedelta
 
-from autoquant.strategy import SMAStrategy, MACDStrategy
-from autoquant.backtest import BackTestEngine, Portfolio, Position
+from ui.strategy import SMAStrategy, MACDStrategy
+from ui.backtest import BackTestEngine, Portfolio, Position
 
 
 def create_price_data(days=100, symbol='TEST'):

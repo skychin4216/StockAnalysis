@@ -20,7 +20,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(_ROOT, "AutoQuant", "autoquant"))
+sys.path.insert(0, os.path.join(_ROOT, "AutoQuant", "ui"))
 from backtest_guangmo import fetch_east, fetch_tencent
 import _market_db
 from hot_sector_config import HOT_SECTOR_CONFIG

@@ -150,7 +150,7 @@ def t_unwind():
 def t_review_sep():
     from PyQt5.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])  # noqa: F841
-    from autoquant.gui.review_tab import ReviewTab
+    from ui.gui.review_tab import ReviewTab
     tab = ReviewTab()
     tab._on_done({"ok": True, "title": "自检", "header": ["A", "B"],
                   "rows": [["1", "2"], ["", ""], ["3", "4"]],

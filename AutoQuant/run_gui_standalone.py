@@ -21,12 +21,12 @@ except ImportError as e:
     input("\n按Enter键退出...")
     sys.exit(1)
 
-# 尝试导入 autoquant.gui.app
+# 尝试导入 ui.gui.app
 try:
-    # 直接导入 gui.app，不经过 autoquant.__init__
+    # 直接导入 gui.app，不经过 ui.__init__
     import importlib.util
-    spec = importlib.util.spec_from_file_location("autoquant.gui.app", 
-        os.path.join(os.path.dirname(__file__), "autoquant", "gui", "app.py"))
+    spec = importlib.util.spec_from_file_location("ui.gui.app", 
+        os.path.join(os.path.dirname(__file__), "ui", "gui", "app.py"))
     app_module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(app_module)
     print("✓ GUI模块导入成功")

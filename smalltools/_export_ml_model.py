@@ -21,8 +21,8 @@ _AUTOQUANT_ROOT = os.path.normpath(os.path.join(
 if _AUTOQUANT_ROOT not in sys.path:
     sys.path.insert(0, _AUTOQUANT_ROOT)
 from _full_cycle_backtest import load_cache
-# kotlin_feats 已迁移到 AutoQuant/autoquant/kotlin_feats.py（smalltools/_kotlin_feats.py 已归档）
-from autoquant.kotlin_feats import build_kotlin_feats, FEATS
+# kotlin_feats 已迁移到 AutoQuant/ui/kotlin_feats.py（smalltools/_kotlin_feats.py 已归档）
+from ui.kotlin_feats import build_kotlin_feats, FEATS
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.metrics import roc_auc_score
 

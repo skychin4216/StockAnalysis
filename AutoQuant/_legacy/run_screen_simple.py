@@ -11,12 +11,12 @@ print("=" * 60)
 
 # 添加项目路径
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from autoquant.paths import resource_path
+from ui.paths import resource_path
 
 try:
     # 尝试导入核心模块
-    from autoquant.dragon_filter import create_dragon_filter, FinancialData
-    from autoquant.data import DataFeed
+    from ui.dragon_filter import create_dragon_filter, FinancialData
+    from ui.data import DataFeed
     
     print("[步骤1] 初始化龙头股筛选器...")
     dragon_filter = create_dragon_filter('a500')

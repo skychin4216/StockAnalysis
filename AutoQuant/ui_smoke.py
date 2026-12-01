@@ -30,27 +30,27 @@ if ROOT not in sys.path:
 
 # (显示名, 模块, 类名, 构造参数)
 TABS = [
-    ("🤖 Agent", "autoquant.gui.agent_tab", "AgentTab", {}),
-    ("🤖 自动交易", "autoquant.gui.auto_trade_tab", "AutoTradeTab", {}),
-    ("🛡 守护中心", "autoquant.gui.daemon_center_tab", "DaemonCenterTab", {}),
-    ("🛡 守护(发布)", "autoquant.gui.daemon_tab", "DaemonTab", {}),
-    ("🎯 抄底", "autoquant.gui.dip_tab", "DipTab", {}),
-    ("💰 高息", "autoquant.gui.dividend_tab", "DividendTab", {}),
-    ("🧲 ETF", "autoquant.gui.etf_tab", "EtfTab", {}),
-    ("💼 合并持仓", "autoquant.gui.holdings_merged_tab", "HoldingsMergedTab", {}),
-    ("🔥 板块热度", "autoquant.gui.market_hot_tab", "MarketHotTab", {}),
-    ("💬 消息消费", "autoquant.gui.msg_consumer_tab", "MsgConsumerTab", {}),
-    ("📰 热点新闻", "autoquant.gui.news_tab", "NewsTab", {}),
-    ("📒 经验笔记", "autoquant.gui.notes_tab", "NotesTab", {}),
-    ("⚡ 四周期刷新", "autoquant.gui.refresh_tab", "RefreshTab", {}),
-    ("📝 复盘", "autoquant.gui.review_tab", "ReviewTab", {}),
-    ("⚙️ 设置", "autoquant.gui.settings_tab", "SettingsTab", {}),
-    ("📊 统计与信号", "autoquant.gui.stats_tab", "StatsTab", {}),
-    ("📊 股票", "autoquant.gui.stock_tab", "StockTab", {}),
-    ("🔧 做T/解套工作台", "autoquant.gui.trade_tab", "TradeWorkbenchTab", {}),
-    ("⭐ 自选/AI精选", "autoquant.gui.watchlist_tab", "WatchlistTab", {}),
-    ("🏠 我的工作台", "autoquant.gui.workbench_home_tab", "WorkbenchHomeTab", {}),
-    ("🧰 工作台回测", "autoquant.gui.workbench_tab", "WorkbenchBacktestTab", {}),
+    ("🤖 Agent", "ui.gui.agent_tab", "AgentTab", {}),
+    ("🤖 自动交易", "ui.gui.auto_trade_tab", "AutoTradeTab", {}),
+    ("🛡 守护中心", "ui.gui.daemon_center_tab", "DaemonCenterTab", {}),
+    ("🛡 守护(发布)", "ui.gui.daemon_tab", "DaemonTab", {}),
+    ("🎯 抄底", "ui.gui.dip_tab", "DipTab", {}),
+    ("💰 高息", "ui.gui.dividend_tab", "DividendTab", {}),
+    ("🧲 ETF", "ui.gui.etf_tab", "EtfTab", {}),
+    ("💼 合并持仓", "ui.gui.holdings_merged_tab", "HoldingsMergedTab", {}),
+    ("🔥 板块热度", "ui.gui.market_hot_tab", "MarketHotTab", {}),
+    ("💬 消息消费", "ui.gui.msg_consumer_tab", "MsgConsumerTab", {}),
+    ("📰 热点新闻", "ui.gui.news_tab", "NewsTab", {}),
+    ("📒 经验笔记", "ui.gui.notes_tab", "NotesTab", {}),
+    ("⚡ 四周期刷新", "ui.gui.refresh_tab", "RefreshTab", {}),
+    ("📝 复盘", "ui.gui.review_tab", "ReviewTab", {}),
+    ("⚙️ 设置", "ui.gui.settings_tab", "SettingsTab", {}),
+    ("📊 统计与信号", "ui.gui.stats_tab", "StatsTab", {}),
+    ("📊 股票", "ui.gui.stock_tab", "StockTab", {}),
+    ("🔧 做T/解套工作台", "ui.gui.trade_tab", "TradeWorkbenchTab", {}),
+    ("⭐ 自选/AI精选", "ui.gui.watchlist_tab", "WatchlistTab", {}),
+    ("🏠 我的工作台", "ui.gui.workbench_home_tab", "WorkbenchHomeTab", {}),
+    ("🧰 工作台回测", "ui.gui.workbench_tab", "WorkbenchBacktestTab", {}),
 ]
 
 
@@ -155,9 +155,9 @@ def run_main(app, wait_s=90.0):
     所以必须跑事件循环等它建完，不能只 processEvents 一次。
     """
     import time
-    item = {"tab": "MainWindow", "module": "autoquant.gui.app", "class": "MainWindow", "ok": False}
+    item = {"tab": "MainWindow", "module": "ui.gui.app", "class": "MainWindow", "ok": False}
     try:
-        from autoquant.gui.app import MainWindow
+        from ui.gui.app import MainWindow
         win = MainWindow()
         t0 = time.time()
         tabs = None

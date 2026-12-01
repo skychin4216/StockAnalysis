@@ -4,7 +4,7 @@ import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from autoquant.dragon_filter import DragonStockFilter
+from ui.dragon_filter import DragonStockFilter
 
 # 测试股票代码
 test_symbols = [

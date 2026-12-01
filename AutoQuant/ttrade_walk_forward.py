@@ -6,7 +6,7 @@
 
 迁移说明（由 smalltools/_ttrade_walk_forward.py 迁移）：
 - 数据源：统一改为 AutoQuant data/cache/*.csv（akshare 拉取，load_cached 缓存）
-- 股票池：autoquant.hot_sector_config.get_all_leaders()（与 backtest_selection 一致）
+- 股票池：ui.hot_sector_config.get_all_leaders()（与 backtest_selection 一致）
 - 记录落盘：backtest_logs/ttrade_params.json
 
 方法论（无未来函数）：
@@ -36,8 +36,8 @@ from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from autoquant.data import DataFeed
-from autoquant.hot_sector_config import get_all_leaders
+from ui.data import DataFeed
+from ui.hot_sector_config import get_all_leaders
 
 CACHE_DIR = os.path.join("data", "cache")
 RECORD_DIR = os.path.join("backtest_logs")

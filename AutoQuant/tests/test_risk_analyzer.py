@@ -2,8 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from autoquant.analyzer import PerformanceAnalyzer, StrategyComparator
-from autoquant.risk import MaxPositionRule, RiskEngine
+from ui.analyzer import PerformanceAnalyzer, StrategyComparator
+from ui.risk import MaxPositionRule, RiskEngine
 
 
 def make_results(days=40):

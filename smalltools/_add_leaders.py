@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""将 exe 龙头池（AutoQuant/autoquant/hot_sector_config）缺失的标的补入
+"""将 exe 龙头池（AutoQuant/ui/hot_sector_config）缺失的标的补入
 data/kline_store.json + 公共数据库（四年 K 线）。
 
 背景：统一数据源后，公共库需覆盖 exe 的 101 只 leaders；
@@ -26,10 +26,10 @@ def load_leaders_secids():
     """从 AutoQuant 龙头池读取代码，转 secid 列表（找不到 AutoQuant 时返回空）。"""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     for base in (os.path.join(root, "AutoQuant"), root):
-        mod = os.path.join(base, "autoquant", "hot_sector_config.py")
+        mod = os.path.join(base, "ui", "hot_sector_config.py")
         if os.path.exists(mod):
             sys.path.insert(0, base)
-            from autoquant.hot_sector_config import get_all_leaders  # noqa: E402
+            from ui.hot_sector_config import get_all_leaders  # noqa: E402
             leaders = get_all_leaders()
             secids = []
             for k in leaders.keys():
@@ -58,7 +58,7 @@ def fetch_full(secid, beg=BEG, end=END):
 def main():
     leaders = load_leaders_secids()
     if not leaders:
-        print("未找到 AutoQuant/autoquant/hot_sector_config.py，无法获取龙头池，退出")
+        print("未找到 AutoQuant/ui/hot_sector_config.py，无法获取龙头池，退出")
         return
     with open(CACHE_FILE, "r", encoding="utf-8") as f:
         cache = json.load(f)

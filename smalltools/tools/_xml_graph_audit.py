@@ -93,7 +93,7 @@ SRC_DIRS = [
     os.path.join(ROOT, "app", "src", "main", "java"),
     os.path.join(ROOT, "smalltools"),
     os.path.join(ROOT, "app", "src", "main", "assets", "usecases"),
-    os.path.join(ROOT, "AutoQuant", "autoquant"),
+    os.path.join(ROOT, "AutoQuant", "ui"),
 ]
 _REF_CACHE = {}
 

@@ -4,8 +4,8 @@
 迁移自 smalltools/_hindsight_report.py，数据层统一改为 AutoQuant：
 - 数据源：data/cache/*.csv（backtest_selection.load_backtest_data，akshare）
 - 信号：  backtest_selection.precompute_signals + simulate_trades（四大周期 pipeline）
-- 漏选归因：autoquant.period_selector.PeriodSelector.check_stock（与 app 同口径）
-- 大盘状态：autoquant.period_selector.analyze_market
+- 漏选归因：ui.period_selector.PeriodSelector.check_stock（与 app 同口径）
+- 大盘状态：ui.period_selector.analyze_market
 
 对每个季度窗口做两层复盘：
 1) 收益对照：实际（当前 HOLD_DAYS/STEP_DAYS 参数） vs 事后最优（hold×step 网格全搜）
@@ -33,7 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from backtest_selection import (load_backtest_data, precompute_signals,
                                 simulate_trades, HOLD_DAYS, STEP_DAYS)
-from autoquant.period_selector import (PeriodSelector, get_period_params,
+from ui.period_selector import (PeriodSelector, get_period_params,
                                        build_adaptive_profile, analyze_market)
 
 RECORD_DIR = os.path.join("backtest_logs")

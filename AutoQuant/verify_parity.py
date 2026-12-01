@@ -25,9 +25,9 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from autoquant.data import DataFeed
-from autoquant.hot_sector_config import get_all_leaders
-from autoquant.kotlin_feats import build_kotlin_feats, direction_of_kotlin, DIR_CODE, FEATS
+from ui.data import DataFeed
+from ui.hot_sector_config import get_all_leaders
+from ui.kotlin_feats import build_kotlin_feats, direction_of_kotlin, DIR_CODE, FEATS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE_DIR = os.path.join(HERE, "data", "cache")

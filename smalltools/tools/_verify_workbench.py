@@ -51,8 +51,8 @@ except Exception as e:  # noqa: BLE001
 
 # 1. GUI 模块导入
 try:
-    from autoquant.gui.workbench_home_tab import WorkbenchHomeTab  # noqa: F401
-    from autoquant.gui.workbench_tab import WorkbenchBacktestTab  # noqa: F401
+    from ui.gui.workbench_home_tab import WorkbenchHomeTab  # noqa: F401
+    from ui.gui.workbench_tab import WorkbenchBacktestTab  # noqa: F401
     check("GUI 模块导入", True)
 except Exception as e:  # noqa: BLE001
     check("GUI 模块导入", False, str(e))

@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from autoquant.holding_evaluator import (
+from ui.holding_evaluator import (
     HoldingEvaluator, HoldingInput, load_holdings, summarize,
 )
 
@@ -105,7 +105,7 @@ class TestPortfolioWarnings:
         evals = []
         for i in range(7):
             e = HoldingInput(symbol=f"S{i}", quantity=100, avg_cost=10)
-            from autoquant.holding_evaluator import HoldingEvaluation
+            from ui.holding_evaluator import HoldingEvaluation
             evals.append(HoldingEvaluation(symbol=f"S{i}", market_value=1000.0))
         warns = ev.portfolio_warnings(evals)
         assert any("集中" in w for w in warns)

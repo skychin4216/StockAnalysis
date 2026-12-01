@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from autoquant.period_selector import (
+from ui.period_selector import (
     PeriodSelector, get_period_params, build_adaptive_profile,
     analyze_market, convergence_pct, swing_high,
     BULLISH, BEARISH, OSCILLATION, PRESET_PARAMS,

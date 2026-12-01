@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 
-from autoquant.market_guard import (
+from ui.market_guard import (
     MarketGuard, GuardParams, index_for_symbol,
     NORMAL, WEAKENING, CRISIS, STATE_NAMES,
 )

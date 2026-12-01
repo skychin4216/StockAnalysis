@@ -29,7 +29,7 @@ import pandas as pd
 
 from backtest_selection import (load_backtest_data, precompute_signals,
                                 simulate_trades, summarize, HOLD_DAYS, STEP_DAYS)
-from autoquant.period_selector import PERIOD_NAMES
+from ui.period_selector import PERIOD_NAMES
 
 PERIODS = ["short", "mid", "long"]
 LOG_DIR = os.path.join("backtest_logs")

@@ -7,8 +7,8 @@ import time
 import urllib.request
 
 sys.path.insert(0, '.')
-from autoquant.data_service import DataService
-from autoquant.remote_control import get_token
+from ui.data_service import DataService
+from ui.remote_control import get_token
 
 svc = DataService(host='127.0.0.1', port=8890)
 svc.start()

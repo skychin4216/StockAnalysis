@@ -5,7 +5,7 @@
 ## 为什么要有这个脚本
 
 自动应答能力原本只写在 GUI 面板里
-（`AutoQuant/autoquant/gui/msg_consumer_tab.py` 的 `MsgConsumerWorker`），
+（`AutoQuant/ui/gui/msg_consumer_tab.py` 的 `MsgConsumerWorker`），
 必须 exe 开着、且手动点「启动」才工作 —— **GUI 一关，APK 发来的消息就一直
 pending**，用户要等到有人（AI）在会话里主动去查才收到回复（实测 2 分钟级）。
 
@@ -45,8 +45,8 @@ import queue
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCK = os.path.join(HERE, "_msg_responder.lock")
 
-# AutoQuant/autoquant 里有 data_service / agent_loop / ai_config
-_AQ = os.path.join(os.path.dirname(HERE), "AutoQuant", "autoquant")
+# AutoQuant/ui 里有 data_service / agent_loop / ai_config
+_AQ = os.path.join(os.path.dirname(HERE), "AutoQuant", "ui")
 if os.path.isdir(_AQ) and _AQ not in sys.path:
     sys.path.insert(0, _AQ)
 
@@ -226,7 +226,7 @@ class Responder:
                 self.svc.reply_msg(msg_id, "⚠️ 没有找到 XLSX（本轮未生成？）")
                 return
             path = xs[0]
-            aq = _os.path.join(root, "AutoQuant", "autoquant")
+            aq = _os.path.join(root, "AutoQuant", "ui")
             if _os.path.isdir(aq) and aq not in sys.path:
                 sys.path.insert(0, aq)
             import cos_relay as R

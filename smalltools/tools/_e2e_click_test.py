@@ -67,7 +67,7 @@ def pump(ms):
 
 print('=== exe 真实交互测试 ===')
 t0 = time.time()
-from autoquant.gui.app import MainWindow
+from ui.gui.app import MainWindow
 w = MainWindow()
 w.resize(1600, 1000)
 w.show()

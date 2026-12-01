@@ -217,10 +217,10 @@ def _call_llm(theme, stock_info, dim_def, asof=None, deep=False):
     try:
         import requests
         _aq = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                          "AutoQuant", "autoquant")
+                          "AutoQuant", "ui")
         if _aq not in sys.path:
             sys.path.insert(0, _aq)
-        import ai_config  # AutoQuant/autoquant/ai_config.py
+        import ai_config  # AutoQuant/ui/ai_config.py
     except Exception as e:
         return None, f"no_ai_config:{e}"
     prov = ai_config.resolve_provider()
@@ -265,10 +265,10 @@ def _call_llm_holistic(theme, stock_info, asof=None):
     try:
         import requests
         _aq = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                          "AutoQuant", "autoquant")
+                          "AutoQuant", "ui")
         if _aq not in sys.path:
             sys.path.insert(0, _aq)
-        import ai_config  # AutoQuant/autoquant/ai_config.py
+        import ai_config  # AutoQuant/ui/ai_config.py
     except Exception as e:
         return None, f"no_ai_config:{e}"
     prov = ai_config.resolve_provider()

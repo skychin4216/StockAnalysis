@@ -634,7 +634,7 @@ def make_auto_jobs(res, only_grades=("S", "A")):
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     sys.path.insert(0, os.path.join(root, "AutoQuant"))
     try:
-        from autoquant import auto_jobs as AJ
+        from ui import auto_jobs as AJ
     except Exception as e:  # noqa: BLE001
         print("[warn] auto_jobs 不可用: %s" % e)
         return 0
