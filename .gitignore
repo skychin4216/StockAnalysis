@@ -252,6 +252,8 @@ external/**/data/
 
 # temp/scratch (e.g. data/kline_store.json.tmp ~213MB)
 *.tmp
+# 2026-12-02 用户口径：临时脚本/截图/日志统一放 tmp/，不再散落根目录
+/tmp/
 
 # runtime logs / push state / backtest scratch (not committed)
 data/_t_push*.txt

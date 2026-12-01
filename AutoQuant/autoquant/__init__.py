@@ -10,6 +10,25 @@ dragon_filter/period_selector...（连带 pandas/matplotlib/akshare/yfinance）�
 
 __version__ = '1.0.0'
 
+
+# ── smalltools 路径闭环：挂根并注册一级代码子目录（目录搬迁后裸名/包名均可解析）──
+def _ensure_smalltools_path():
+    import os
+    import sys
+    here = os.path.dirname(os.path.abspath(__file__))
+    root = os.path.dirname(os.path.dirname(here))  # AutoQuant/autoquant -> 仓库根
+    st = os.path.join(root, "smalltools")
+    if os.path.isdir(st) and st not in sys.path:
+        sys.path.insert(0, st)
+    try:
+        import _bootstrap
+        _bootstrap.ensure_path()
+    except Exception:  # noqa: BLE001  frozen exe 下 smalltools 已打包，失败不阻断
+        pass
+
+
+_ensure_smalltools_path()
+
 # 名称 → 子模块映射（属性名与子模块内导出名一致）
 _LAZY_MAP = {
     'DataFeed': '.data',
