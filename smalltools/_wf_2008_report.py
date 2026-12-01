@@ -34,8 +34,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+from _prod_paths import bt_wf_dir  # noqa: E402
 RECORD_DIR = os.path.join(HERE, "_records")
-OUT_DIR = os.path.join(ROOT, "data", "wf_2008")
+OUT_DIR = bt_wf_dir()
 PERIODS = ["短线", "中线", "长线"]
 STATE_CN = {"BULLISH": "多头", "OSCILLATION": "震荡", "BEARISH": "空头", "CRASH": "崩跌"}
 

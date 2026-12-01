@@ -27,6 +27,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+from _prod_paths import bt_accuracy_dir  # noqa: E402
 OUT = os.path.join(ROOT, "data", "_stats", "first_limit_gap_bt.json")
 
 import _dragon_head as D  # noqa: E402
@@ -203,8 +204,8 @@ def optimize_gate(first):
 
 
 def vs_shortline(data):
-    """统一 profit factor 口径对比生产短线选股（data/backtest_accuracy/latest.json）。"""
-    p = os.path.join(ROOT, "data", "backtest_accuracy", "latest.json")
+    """统一 profit factor 口径对比生产短线选股（data/backtest/accuracy/latest.json）。"""
+    p = os.path.join(bt_accuracy_dir(), "latest.json")
     if not os.path.exists(p):
         return {}
     j = json.load(open(p, encoding="utf-8"))
@@ -214,7 +215,7 @@ def vs_shortline(data):
             "ts": j.get("ts"), "engine_fp": j.get("engine_fp"), "window": j.get("window"),
             "n": s.get("n"), "wr%": s.get("wr"), "avg%": s.get("avg"), "pf": s.get("pf"),
             "pf_口径": "profit factor = 总盈利/|总亏损|（_full_cycle_backtest.stats）",
-            "来源": "data/backtest_accuracy/latest.json",
+            "来源": "data/backtest/accuracy/latest.json",
         },
         "本统计_首板": {},
         "可比性": "口径不同（生产=每月锚点 XML DAG 选股，本统计=全部首板事件 E2 开盘买入）、"
@@ -300,7 +301,7 @@ def run(start="2008-01-01"):
     f5 = e5.get("F_冷+不追高开(§58.3最优)") or {}
     a_all, a5 = e_all.get("A_基线_全部首板") or {}, e5.get("A_基线_全部首板") or {}
     sh = {}
-    sp = os.path.join(ROOT, "data", "backtest_accuracy", "latest.json")
+    sp = os.path.join(bt_accuracy_dir(), "latest.json")
     if os.path.exists(sp):
         sh = (json.load(open(sp, encoding="utf-8")).get("types") or {}).get("短线") or {}
     sh_pf, sh_wr = sh.get("pf") or 0.0, sh.get("wr") or 0.0

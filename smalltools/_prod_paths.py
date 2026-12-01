@@ -35,6 +35,12 @@ DIR_T_PLANS = "t_plans"
 DIR_MORPH = "morph"
 DIR_RECORDS = "_records"
 
+DIR_BACKTEST = "backtest"
+DIR_BT_ACC = "accuracy"
+DIR_BT_WF = "wf_2008"
+DIR_BT_REVHIST = "review_history"
+DIR_BT_STATS = "stats"
+
 DIR_BACKTEST_ACC = "backtest_accuracy"
 DIR_WF_2008 = "wf_2008"
 DIR_CYCLE = "cycle"
@@ -77,7 +83,8 @@ CATEGORY = {
     DIR_SELECTION: "persistent", DIR_APK_PICKS: "persistent",
     DIR_COMBO_PICKS: "persistent", DIR_SIM_PICKS: "persistent",
     DIR_T_PLANS: "persistent", DIR_MORPH: "persistent", DIR_RECORDS: "persistent",
-    # backtest 回测统计基线
+    # backtest 回测统计基线（归集根 data/backtest/）
+    DIR_BACKTEST: "backtest",
     DIR_BACKTEST_ACC: "backtest", DIR_WF_2008: "backtest", DIR_CYCLE: "backtest",
     DIR_STATS: "backtest", DIR_STATS_MAIN: "backtest", DIR_REPORTS: "backtest",
     DIR_REVIEW_HIST: "backtest",
@@ -149,6 +156,31 @@ def reports_dir(*parts):
     return _data_sub(DIR_REPORTS, *parts)
 
 
+def backtest_dir(*parts):
+    """回测归集根 data/backtest/（2026-12-02 统一归集）。"""
+    return _data_sub(DIR_BACKTEST, *parts)
+
+
+def bt_accuracy_dir(*parts):
+    """正确率归档（原 data/backtest_accuracy/）。"""
+    return backtest_dir(DIR_BT_ACC, *parts)
+
+
+def bt_wf_dir(*parts):
+    """walk-forward 2008 归档（原 data/wf_2008/）。"""
+    return backtest_dir(DIR_BT_WF, *parts)
+
+
+def bt_review_history_dir(*parts):
+    """复盘历史包归档（原 data/review_history/）。"""
+    return backtest_dir(DIR_BT_REVHIST, *parts)
+
+
+def bt_stats_dir(*parts):
+    """工作台统计归档（原 data/stats/）。"""
+    return backtest_dir(DIR_BT_STATS, *parts)
+
+
 def review_dir(*parts):
     """复盘/选股图表产物目录。"""
     return _data_sub(DIR_REVIEW_TABLES, *parts)
@@ -186,6 +218,11 @@ if __name__ == "__main__":
         "tmp": tmp_dir(),
         "records": records_dir(),
         "stats": stats_dir(),
+        "backtest": backtest_dir(),
+        "bt_accuracy": bt_accuracy_dir(),
+        "bt_wf": bt_wf_dir(),
+        "bt_review_history": bt_review_history_dir(),
+        "bt_stats": bt_stats_dir(),
         "review": review_dir(),
         "logs": logs_dir(),
         "cache": cache_dir(),

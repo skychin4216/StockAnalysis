@@ -2,7 +2,7 @@
 """最新 XML usecase 回测（三周期 + 基金）→ 正确率归档 + 与历史对比（2026-10-25 新增）
 
 目的：改了 XML / 引擎之后，用**生产同一份 usecase**（UseCaseRunner 读 assets/usecases/*.xml）
-跑历史锚点，得到各周期与基金的正确率，并归档到 `data/backtest_accuracy/`，
+跑历史锚点，得到各周期与基金的正确率，并归档到 `data/backtest/accuracy/`，
 下次回测直接比对（对比数据在哪找见同目录 README.md）。
 
 ## 口径（无未来函数）
@@ -19,10 +19,10 @@
   三周期按 XML 的 `if` 条件自行路由。`--with-common` 可完全复刻生产（慢）。
 
 ## 归档（data 分区）
-- `data/backtest_accuracy/history.jsonl`  每次运行一行（引擎指纹 + 窗口 + 各类型指标）
-- `data/backtest_accuracy/latest.json`    最近一次
-- `data/backtest_accuracy/README.md`      口径 + 「以后回测去哪找对比数据」
-- `data/backtest_accuracy/_partial_*.jsonl` 逐锚点明细（断点 / 重聚合）
+- `data/backtest/accuracy/history.jsonl`  每次运行一行（引擎指纹 + 窗口 + 各类型指标）
+- `data/backtest/accuracy/latest.json`    最近一次
+- `data/backtest/accuracy/README.md`      口径 + 「以后回测去哪找对比数据」
+- `data/backtest/accuracy/_partial_*.jsonl` 逐锚点明细（断点 / 重聚合）
 
 ## 用法
     python smalltools/_usecase_bt_accuracy.py --start 2020-01-01 --step 2
@@ -45,7 +45,8 @@ for _p in (HERE, USECASES):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-OUT_DIR = os.path.join(ROOT, "data", "backtest_accuracy")
+from _prod_paths import bt_accuracy_dir  # noqa: E402
+OUT_DIR = bt_accuracy_dir()
 HIST_JSONL = os.path.join(OUT_DIR, "history.jsonl")
 LATEST_JSON = os.path.join(OUT_DIR, "latest.json")
 README_MD = os.path.join(OUT_DIR, "README.md")
@@ -61,7 +62,7 @@ PERIODS = [
 ]
 TYPE_ORDER = [p[0] for p in PERIODS]
 
-README = """# 回测正确率归档（data/backtest_accuracy）
+README = """# 回测正确率归档（data/backtest/accuracy）
 
 > 2026-10-25 建立。**以后任何「回测 / 重跑 / 改了 usecase 看效果」的任务，
 > 对比数据先来这里找，不要凭记忆或只留在对话里。**
@@ -382,7 +383,7 @@ def save_entry(entry, write_separate=True):
 
 # ────────────────────────────── 主流程 ──────────────────────────────
 def main():
-    ap = argparse.ArgumentParser(description="usecase 口径回测（三周期+基金）→ data/backtest_accuracy")
+    ap = argparse.ArgumentParser(description="usecase 口径回测（三周期+基金）→ data/backtest/accuracy")
     ap.add_argument("--start", default="2020-01-01")
     ap.add_argument("--end", default=None, help="默认=最新交易日")
     ap.add_argument("--step", type=int, default=1, help="每 N 个月度锚点取 1（默认全跑）")
@@ -516,7 +517,7 @@ def main():
 
     path = save_entry(entry)
     print("\n已归档：%s\n          %s\n           %s" % (HIST_JSONL, LATEST_JSON, path))
-    print("提示：以后回测先读 data/backtest_accuracy/README.md，再用 --compare 看历史基线。")
+    print("提示：以后回测先读 data/backtest/accuracy/README.md，再用 --compare 看历史基线。")
 
 
 if __name__ == "__main__":

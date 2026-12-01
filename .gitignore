@@ -184,7 +184,7 @@ data/intraday_tdx/
 data/intraday_qmt/
 
 # 回溯报告产物（xlsx/png，可由 _wf_2008_report.py 重出）
-data/wf_2008/
+data/backtest/wf_2008/
 
 # 守护 inbox 运行目录
 data/_inbox/

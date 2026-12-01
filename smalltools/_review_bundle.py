@@ -30,6 +30,8 @@ from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+from _prod_paths import bt_review_history_dir  # noqa: E402
 OUT_PATH = os.path.join(ROOT, "data", "review_latest.json")
 TOOL = os.path.join(HERE, "_review_tools.py")
 DEFAULT_KEYS = ("pick", "signal", "holdings", "fedhike")
@@ -38,7 +40,7 @@ REVIEW_KEY = "stockanalysis/quant/review_latest.json"
 
 # ── 历史复盘（2026-10-27）：手机「📝 复盘 → ⟳ 刷新」要能看「PC 端历史推送」，
 # 所以每天除了 latest 还归档一份，并维护近 KEEP_DAYS 天的合并包 review_history.json。
-HISTORY_DIR = os.path.join(ROOT, "data", "review_history")
+HISTORY_DIR = bt_review_history_dir()
 HISTORY_PATH = os.path.join(ROOT, "data", "review_history.json")
 HISTORY_KEY = "stockanalysis/quant/review_history.json"
 KEEP_DAYS = 10

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """工作台 短线/中线/长线 胜率&盈亏比 + 各账户 + ETF/板块埋伏 统计。
 点4（2026-10-08）：量化选股->数据 新增统计 Tab 的 PC 聚合端。
-输出 data/stats/workbench_stats.json 供 APK 新 Tab 拉取。
+输出 data/backtest/stats/workbench_stats.json 供 APK 新 Tab 拉取。
 口径：前向收益复用 _review_tools._Bars.ret_fwd（与信号票巡诊/选股复盘同口径）；
 胜率=盈利笔/总笔；盈亏比=均值盈利/|均值亏损|（_consensus_bt 口径）。
 """
@@ -10,12 +10,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from _review_tools import _Bars
+from _prod_paths import bt_stats_dir  # noqa: E402
 
 LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
 AMBUSH = os.path.join(HERE, "data", "_ambush_live_picks.json")
 ETF_FILE = os.path.join(HERE, "data", "_etf_live_picks.json")
-OUT = os.path.join(ROOT, "data", "stats", "workbench_stats.json")
+OUT = os.path.join(bt_stats_dir(), "workbench_stats.json")
 
 HORIZON = {"": 3, "短线": 5, "中线": 10, "长线": 20}
 DEFAULT_H = 5
