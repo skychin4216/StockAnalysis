@@ -1,6 +1,6 @@
 # smalltools 代码分类重构 · 交接文档
 
-> 最后更新：2026-12-02　分支：`dev`（HEAD 第19批待回填）
+> 最后更新：2026-12-02　分支：`dev`（HEAD `7a87bd18`）
 > 用途：把 `smalltools/` 根目录堆积的 Python 脚本/算法模块按功能归到一级子目录包，保持裸名 import 不断、产物路径不错位、PC/APK 双端算法口径不变。本文档供接手人按同一口径继续分批搬迁。
 > 事实来源：进度台账 `data/_stats/refactor_layout_progress.json`（以它为准，本文档与其同步）。
 
@@ -66,7 +66,7 @@
 | 第十六批 qmt/tmp | `b1510eee` | 5 | 按用户口径 QMT 单列：`trade/_qmt_dat_import`、`_qmt_history_probe`、`_qmt_request`→`qmt/`（两级引导块不变，产物仍仓库根 `data/`）；无引用探针 `_probe_dip_rebound`、`_probe_last_week_funnel`→`tmp/`（暂不删除）；skill/手册命令路径同步 |
 | 第十七批 daemon | `2bec326e` | 3 | `_daemon_ctl`/`_bridge_daemon`/`_holdings_flow_daemon`→`daemon/`；`_daemon_ctl` 的 HERE 固定 `smalltools/` 根保 pid/log/state 不变，启动清单补 `daemon/` 前缀；`holdings_flow` 的 `_records` 固定 `smalltools/` 根、三处 `../data` 改仓库根；6 个 smalltools 宿主 + 2 个 exe Tab 补 ensure_path；AGENTS/TOOLS/skill/ps1/手册命令路径同步 |
 | 第十八批 dividend | `6d2b2d1a` | 3 | `_dividend_cycle_bt`/`_dividend_defense_bt`/`_dividend_trend_timing`→`dividend/`；两层根定位改 `_TOOLS`/`_ROOT`，产物仍落仓库根 `data/_stats`；手册与 `_stats` 产物 cmd 路径同步 |
-| 第十九批 QMT 主线首批 | 待回填 | 6 | `_qmt_demo_flow`/`_qmt_import`/`_qmt_minute_sync`/`_qmt_preflight`/`_qmt_probe`/`_qmt_sim_positions`→`qmt/`；`HERE` 固定 `smalltools/` 根解析裸名依赖、`ROOT` 固定仓库根；demo_flow/probe 裸 `data/` 改根拼接；build_exe.bat 与两份 spec 增加 `smalltools/qmt` pathex；skill/SCRIPTS/QMT手册命令路径同步 |
+| 第十九批 QMT 主线首批 | `7a87bd18` | 6 | `_qmt_demo_flow`/`_qmt_import`/`_qmt_minute_sync`/`_qmt_preflight`/`_qmt_probe`/`_qmt_sim_positions`→`qmt/`；`HERE` 固定 `smalltools/` 根解析裸名依赖、`ROOT` 固定仓库根；demo_flow/probe 裸 `data/` 改根拼接；build_exe.bat 与两份 spec 增加 `smalltools/qmt` pathex；skill/SCRIPTS/QMT手册命令路径同步 |
 
 另有台账回填提交 `5fa8ee1d`、`8f04b594`。
 

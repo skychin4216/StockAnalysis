@@ -113,7 +113,7 @@
       },
       "ref_nineteenth_qmt_first": {
         "count": 6,
-        "commit": "pending",
+        "commit": "7a87bd18",
         "note": "QMT 主线首批(无核心宿主 import): _qmt_demo_flow/_qmt_import/_qmt_minute_sync/_qmt_preflight/_qmt_probe/_qmt_sim_positions → qmt/; 两层根定位改 _TOOLS/_ROOT, HERE 固定 smalltools 根解析裸名依赖; demo_flow/probe 裸 data 路径改 ROOT 拼接; build_exe.bat 与两份 spec 增加 smalltools/qmt pathex; skill/SCRIPTS/QMT手册命令路径同步"
       }
     },
