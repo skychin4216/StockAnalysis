@@ -1,6 +1,6 @@
 # smalltools 代码分类重构 · 交接文档
 
-> 最后更新：2026-12-02　分支：`dev`（HEAD `8f04b594`）
+> 最后更新：2026-12-02　分支：`dev`（HEAD `60a713f6`）
 > 用途：把 `smalltools/` 根目录堆积的 Python 脚本/算法模块按功能归到一级子目录包，保持裸名 import 不断、产物路径不错位、PC/APK 双端算法口径不变。本文档供接手人按同一口径继续分批搬迁。
 > 事实来源：进度台账 `data/_stats/refactor_layout_progress.json`（以它为准，本文档与其同步）。
 
@@ -27,13 +27,13 @@
 
 | 位置 | .py 数量 | 说明 |
 |---|---:|---|
-| `smalltools/` 根目录 | 625 | 待继续归类的主体 |
-| `smalltools/bt/` | 73 | 回测/拟合/网格/消融/统计评估 |
+| `smalltools/` 根目录 | 620 | 待继续归类的主体 |
+| `smalltools/bt/` | 76 | 回测/拟合/网格/消融/统计评估 |
 | `smalltools/tools/` | 96 | 采集/情报/监控/探针/测试/文档工具 |
 | `smalltools/trade/` | 5 | 交易/QMT/订单/网关/风控/持仓 |
-| `smalltools/fund/` | 4 | 基金/ETF/高息/分红 |
-| `smalltools/securities/` | 9 | 证券/行情采集源 |
-| **smalltools 全部** | **813**（不含 `__pycache__`） | 累计搬迁 **175** 个模块 |
+| `smalltools/fund/` | 5 | 基金/ETF/高息/分红 |
+| `smalltools/securities/` | 10 | 证券/行情采集源 |
+| **smalltools 全部** | **812**（不含 `__pycache__`） | 累计搬迁 **180** 个模块 |
 
 ### 2.2 已落地的三条主线
 
@@ -57,6 +57,7 @@
 | 第十一批 B-root | `d8f01a5e` | 3 | `_node_impact_bt`/`_wbo_t_bt`/`_wave_group_fit`→bt；3 个宿主补 ensure_path |
 | 第十二批 B-root | `846bc4b0` | 4 | `_obv_plus_bt`/`_multi_algo_bt`/`_sector_rotation_gate_bt`/`_first_limit_gap_bt`→bt；5 个宿主补 ensure_path |
 | 第十三批 B-root | `b49bbfc5` | 4 | `_factor_ic`/`_wave_full_flow_bt`/`_national_flow_fit`/`_tech_signal_weight_fit`→bt；4 个宿主补 ensure_path |
+| 第十四批 B-root | `60a713f6` | 5 | `_long_full_bt`/`_wbo_managed_bt`/`_board_pos_gate`→bt；`_adj_price`→fund；`_national_flow`→securities；5 个宿主 + `usecase_pipeline` 启动段补 ensure_path（顺带修复 `_dead_cat` 迁 tools 后裸名静默失效） |
 
 另有台账回填提交 `5fa8ee1d`、`8f04b594`。
 
@@ -150,15 +151,13 @@ for _p in (_TOOLS, _ROOT):
 
 ## 6. 剩余工作清单（按风险从低到高）
 
-### 6.1 安全候选（B-root，宿主非守护）— 下一批优先
+### 6.1 安全候选（B-root，宿主非守护）— 已在第14批清空
 
-| 模块 | 行数 | 调用方（宿主） | 备注 |
-|---|---:|---|---|
-| `_long_full_bt` | 422 | `_long_cycle_pos_bt` | B-root |
-| `_wbo_managed_bt` | 650 | `_wbo_ddgate_grid` | B-root |
-| `_board_pos_gate` | 435 | `_board_pos_coef_bt` | 需先查自引用 |
-| `_adj_price` | 219 | `_long_value_gate` / `_long_value_table` | B-root |
-| `_national_flow` | 979 | `_national_flow_detail` / `_national_flow_fit` | B-root |
+原 5 个候选已全部搬迁（`_long_full_bt`/`_wbo_managed_bt`/`_board_pos_gate`→bt，`_adj_price`→fund，`_national_flow`→securities）。
+下一批直接转 6.2 的 HERE-join 组；若从根目录再挑，仍按"实扫引用方 → 判形态 → 改根定位 → 宿主补 ensure_path"的 SOP 走。
+
+> 第14批新增经验：凡是 `app/src/main/assets/usecases/usecase_pipeline.py` 会裸名 import 的模块（如 `_board_pos_gate`），
+> 搬迁后必须确认 pipeline 启动段的 `ensure_path()` 已生效，否则 `try/except` 会把 ImportError 静默吞掉，表现为"闸门不生效"而非报错。
 
 ### 6.2 HERE-join 自身目录产物类（16 个，须先统一路径口径再搬）
 
