@@ -446,8 +446,8 @@ def upload():
     if not os.path.isfile(OUT):
         build()
     try:
-        from cos_utils import configured, request
-        from cloud_download import load_cloud_config
+        from cloud.cos_utils import configured, request
+        from cloud.cloud_download import load_cloud_config
     except Exception as e:
         print("cos_utils 不可用:", e)
         return False

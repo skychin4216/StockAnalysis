@@ -871,7 +871,7 @@ def upload(res=None, log=None):
         log("  高息包不存在（先扫描一次）")
         return False
     try:
-        from cos_utils import load_cloud_config, request, configured
+        from cloud.cos_utils import load_cloud_config, request, configured
     except Exception as e:  # noqa: BLE001
         log("  cos_utils 不可用: %s" % e)
         return False
@@ -905,7 +905,7 @@ def pull_apk(log=None):
     """
     log = log or (lambda s: None)
     try:
-        from cos_utils import load_cloud_config, request, configured
+        from cloud.cos_utils import load_cloud_config, request, configured
     except Exception as e:  # noqa: BLE001
         log("  cos_utils 不可用: %s" % e)
         return None

@@ -238,7 +238,7 @@ def t_sync_params():
 
 def t_sync_cloud():
     kt = _read(os.path.join(KT, "cloud", "CloudSyncManager.kt"))
-    pc = _read(os.path.join(SMALL, "cos_utils.py"))
+    pc = _read(os.path.join(SMALL, "cloud", "cos_utils.py"))
     kt_db = re.findall(r"stockanalysis/db/[\w\-.]+", kt)
     pc_db = re.findall(r"stockanalysis/db/[\w\-.]+", pc)
     ok = bool(set(kt_db) & set(pc_db))

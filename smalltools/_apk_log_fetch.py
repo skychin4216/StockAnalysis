@@ -42,8 +42,8 @@ DEFAULT_GREP = ["resolve", "UnknownHost", "发送失败", "中继超时", "CosRe
 
 def list_packs(prefix: str = "") -> List[Dict[str, Any]]:
     """列出 COS 上的手机数据包（按时间升序）。"""
-    import cos_utils as C                            # noqa: PLC0415
-    import cloud_download as D                       # noqa: PLC0415
+    from cloud import cos_utils as C                 # noqa: PLC0415
+    from cloud import cloud_download as D            # noqa: PLC0415
     cfg = C.load_cloud_config()
     pre = prefix or cfg.get("prefix") or "stockanalysis/phone"
     objs = D.list_objects(cfg, pre, None) or []
@@ -54,8 +54,8 @@ def list_packs(prefix: str = "") -> List[Dict[str, Any]]:
 
 def fetch(key: str = "") -> Dict[str, Any]:
     """下载指定（或最新）数据包，解出 log_*.txt / data.json。"""
-    import cos_utils as C                            # noqa: PLC0415
-    import cloud_download as D                       # noqa: PLC0415
+    from cloud import cos_utils as C                 # noqa: PLC0415
+    from cloud import cloud_download as D            # noqa: PLC0415
     cfg = C.load_cloud_config()
     packs = list_packs()
     if not packs:

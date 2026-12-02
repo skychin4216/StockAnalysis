@@ -67,7 +67,7 @@ def _plain_path(rel: str) -> str:
 
 def _master_key() -> str:
     """AES 主密钥（hex）—— 来自 keystore.properties → BuildConfig（不入 git）。"""
-    import cos_utils as C                            # noqa: PLC0415
+    from cloud import cos_utils as C                 # noqa: PLC0415
     key = C._load_master_key()
     if not key:
         raise RuntimeError("未找到主密钥：请在 keystore.properties 配置 SECRET_MASTER_KEY"

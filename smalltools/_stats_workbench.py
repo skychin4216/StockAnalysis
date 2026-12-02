@@ -70,7 +70,7 @@ def _secid(code):
 def _upload_cos(out):
     """将统计结果上传到 COS（key=workbench_stats.json），供 APK 统计 Tab 拉取。"""
     try:
-        import cos_utils
+        from cloud import cos_utils
         cfg = cos_utils.load_cloud_config()
         if not cos_utils.configured(cfg):
             print("COS 未配置，跳过上传")

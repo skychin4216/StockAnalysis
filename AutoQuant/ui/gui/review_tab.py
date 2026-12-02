@@ -269,7 +269,7 @@ class ReviewTab(QWidget):
         pos, mirror = [], ""
         try:
             sys.path.insert(0, _SMALLTOOLS)
-            import cloud_download as _cd
+            from cloud import cloud_download as _cd
             mirror = _cd.latest_local_mirror() or ""
             if mirror:
                 pos = _cd._positions_of(mirror) or []

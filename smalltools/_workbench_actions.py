@@ -110,7 +110,7 @@ def sync_holdings():
     try:
         if SMALL not in sys.path:
             sys.path.insert(0, SMALL)
-        from cloud_download import sync_holdings_if_changed
+        from cloud.cloud_download import sync_holdings_if_changed
         note = sync_holdings_if_changed()
         return True, str(note)
     except Exception as e:  # noqa: BLE001

@@ -31,7 +31,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _bootstrap  # noqa: E402
 _bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
-import cos_utils  # noqa: E402
+from cloud import cos_utils  # noqa: E402
 from _full_cycle_backtest import INDEXES, load_cache, limit_up_flag, market_state  # noqa: E402
 # 2026-11-18: backtest_guangmo(analyze_snaps/PARAMS/score_pool) 死代码已删（三周期严格走 XML DAG）
 from _industry_map import build_industry  # noqa: E402
@@ -4852,7 +4852,7 @@ RHYTHM_FILE = os.path.join(HERE, "_daemon_rhythm.json")
 PREP_DOWNLOAD = os.path.join(HERE, "_update_cache_inc.py")
 # 手机 COS 镜像同步（2026-09-11）：拉 APK 上传的实仓 real_positions + 用户关注板块
 # 到本地镜像，供 PC/exe 持仓评估与推送「📌 关注板块」消费。此前守护从不自动拉取。
-PREP_CLOUD = os.path.join(HERE, "cloud_download.py")
+PREP_CLOUD = os.path.join(HERE, "cloud", "cloud_download.py")
 PREP_DAG = os.path.normpath(os.path.join(ROOT, "AutoQuant", "usecase_screen.py"))
 DAG_SCREEN_FILE = os.path.normpath(os.path.join(ROOT, "AutoQuant", "data", "dag_screen_latest.json"))
 # 盘中实时快照层(2026-09-10)：11:31 午间用 qtg 批量实时 asof=今日 做当日盘中选股，
@@ -6184,7 +6184,7 @@ def _do_round(slot, dry, use_ctx, log):
     # 使本轮实仓评估/持仓建议读到最新持仓；检测/同步失败绝不阻塞本轮推送。
     if not dry:
         try:
-            import cloud_download
+            from cloud import cloud_download
             _st, _msg = cloud_download.sync_holdings_if_changed(log=log)
             if _st == "synced":
                 log("🔄 %s（本轮实仓分析已用最新持仓）" % _msg)

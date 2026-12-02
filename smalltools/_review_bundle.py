@@ -289,7 +289,7 @@ def upload(path=None, with_history=True):
         print("找不到 %s（先跑一次，或不加 --only-upload）" % path)
         return False
     try:
-        from cos_utils import load_cloud_config, request, require_config, configured
+        from cloud.cos_utils import load_cloud_config, request, require_config, configured
     except Exception as e:  # noqa: BLE001
         print("cos_utils 不可用: %s" % e)
         return False

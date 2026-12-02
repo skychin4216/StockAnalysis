@@ -307,7 +307,7 @@ def main():
                 ("导出参数 → backtest_params.json",
                  [sys.executable, os.path.join(HERE, "_export_params.py"), "--fit-cache"]),
                 ("上传 COS（供 APK 参数回流下载）",
-                 [sys.executable, os.path.join(HERE, "cloud_upload_params.py")])):
+                 [sys.executable, os.path.join(HERE, "cloud", "cloud_upload_params.py")])):
             try:
                 r = subprocess.run(cmd, capture_output=True, timeout=900, cwd=HERE,
                                    text=True, encoding="utf-8", errors="replace")

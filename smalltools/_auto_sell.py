@@ -38,7 +38,7 @@ from typing import Any, Dict, List, Optional
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from _trade_gateway import Order, build as build_gateway   # noqa: E402
-import _remote_cmd as RC                                    # noqa: E402
+from cloud import remote_cmd as RC                          # noqa: E402
 
 try:
     import _trade_calendar as TC                # noqa: PLC0415

@@ -149,7 +149,7 @@ def upload(log=None):
         log("  事件表不存在（先写 data/_placement_plan.json）")
         return False
     try:
-        from cos_utils import load_cloud_config, request, configured
+        from cloud.cos_utils import load_cloud_config, request, configured
     except Exception as e:  # noqa: BLE001
         log("  cos_utils 不可用: %s" % e)
         return False

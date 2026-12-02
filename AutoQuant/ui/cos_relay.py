@@ -42,7 +42,7 @@ if os.path.isdir(_SMALLTOOLS) and _SMALLTOOLS not in sys.path:
     sys.path.insert(0, _SMALLTOOLS)
 
 try:
-    import cos_utils                                        # type: ignore
+    from cloud import cos_utils                             # type: ignore
 except Exception:                                            # pragma: no cover
     cos_utils = None                                         # type: ignore
 

@@ -22,7 +22,7 @@ QUANT_KEY = "stockanalysis/quant/quant_holdings.json"
 def upload_quant_holdings(path=HOLDINGS_FILE, key=QUANT_KEY):
     if not os.path.exists(path):
         return False, "量化持仓仓库不存在（先跑 auto_trader）"
-    from cos_utils import load_cloud_config, configured, request
+    from cloud.cos_utils import load_cloud_config, configured, request
     cfg = load_cloud_config()
     if not configured(cfg):
         return False, "COS 未配置（app_config.json cloud_sync 区块缺失 bucket/密钥）"

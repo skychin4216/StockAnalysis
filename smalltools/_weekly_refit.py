@@ -127,7 +127,7 @@ def refit(months=0, dry=False, notify=True):
     steps.append(("② 导出参数 → backtest_params.json",
                   [PY, os.path.join(HERE, "_export_params.py"), "--fit-cache"], None))
     steps.append(("③ 上传 COS（供 APK 回流下载）",
-                  [PY, os.path.join(HERE, "cloud_upload_params.py")], None))
+                  [PY, os.path.join(HERE, "cloud", "cloud_upload_params.py")], None))
 
     if dry:
         print("【dry-run】将依次执行：")

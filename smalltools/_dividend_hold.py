@@ -308,7 +308,7 @@ def run(code=None, market_weak=None, holdings_path=None):
 
 def upload(doc):
     try:
-        from cos_utils import load_cloud_config, request, configured
+        from cloud.cos_utils import load_cloud_config, request, configured
     except Exception as e:  # noqa: BLE001
         print("cos_utils 不可用: %s" % e)
         return False

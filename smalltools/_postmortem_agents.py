@@ -622,7 +622,7 @@ def write_apk_json(tag, cf, hyps, exps, report_path):
 def upload_apk_json():
     """把 data/postmortem.json 传到 COS（key=postmortem.json），供 APK 远程下载。"""
     try:
-        import cos_utils
+        from cloud import cos_utils
         cfg = cos_utils.load_cloud_config()
         if not cos_utils.configured(cfg):
             print("COS 未配置，跳过上传")

@@ -115,7 +115,7 @@ TASK_TYPES: Dict[str, Dict] = {
         'name': '上传拟合参数到COS',
         'desc': '运行 smalltools/cloud_upload_params.py（上传 backtest_params.json 到 COS，'
                 '供手机「设置→云端同步→下载最新拟合参数」导入）',
-        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 'cloud_upload_params.py')],
+        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 'cloud', 'cloud_upload_params.py')],
         'cwd': SMALLTOOLS_DIR,
         'long_running': False,
     },

@@ -188,9 +188,9 @@ class CloudPanel(_Runner):
                      lambda: self.run("_push_bundle.py", ["--upload"], "上传 push_latest"),
                      "push_latest.json + 结构化表格，APK 消费这份")
         self._mk_btn(lay, "⬆ 上传拟合参数",
-                     lambda: self.run("cloud_upload_params.py", [], "上传参数"))
+                     lambda: self.run("cloud/cloud_upload_params.py", [], "上传参数"))
         self._mk_btn(lay, "⬆ 上传行情库(COS)",
-                     lambda: self.run("cloud_upload_db.py", [], "上传 market_data.db"),
+                     lambda: self.run("cloud/cloud_upload_db.py", [], "上传 market_data.db"),
                      "170MB，慢；能用 USB 直推就用右边那个")
         self._mk_btn(lay, "🔌 USB 直推行情库",
                      lambda: self.run("push_bigfile.py", ["db"], "adb push 行情库"),
@@ -198,10 +198,10 @@ class CloudPanel(_Runner):
         self._mk_btn(lay, "📋 push 清单",
                      lambda: self.run("push_bigfile.py", ["list"], "push 清单"))
         self._mk_btn(lay, "⬇ 拉手机上传包",
-                     lambda: self.run("cloud_download.py", ["--max", "1", "--merge"],
+                     lambda: self.run("cloud/cloud_download.py", ["--max", "1", "--merge"],
                                       "下载手机上传包"))
         self._mk_btn(lay, "⬇ 下载参数回流",
-                     lambda: self.run("cloud_download.py", ["--params"], "下载参数"))
+                     lambda: self.run("cloud/cloud_download.py", ["--params"], "下载参数"))
         return lay
 
 
