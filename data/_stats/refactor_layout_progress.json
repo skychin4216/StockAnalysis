@@ -108,7 +108,7 @@
       },
       "ref_eighteenth_dividend": {
         "count": 3,
-        "commit": "pending",
+        "commit": "6d2b2d1a",
         "note": "按用户口径单列 dividend/: _dividend_cycle_bt/_dividend_defense_bt/_dividend_trend_timing → dividend/; 三个脚本两层根定位改 _TOOLS/_ROOT, 产物仍落仓库根 data/_stats; 手册与 _stats 产物 cmd 路径同步"
       }
     },
