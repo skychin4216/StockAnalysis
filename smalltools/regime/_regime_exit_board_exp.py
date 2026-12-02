@@ -18,10 +18,15 @@ import os
 import sys
 import time
 
+# 2026-12-02：搬到 regime/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
 _HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, _HERE)
-import _bootstrap as _bs_path  # noqa: E402
-_bs_path.ensure_path()
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 
 from _kline_store import load_store  # noqa: E402
 import _market_env as ME  # noqa: E402
@@ -285,7 +290,7 @@ def main():
         import _holdings_flow_daemon as hfd
         st = RM.regime_state()
         if st:
-            p = os.path.join(os.path.dirname(_HERE), "data", "_holdings.json")
+            p = os.path.join(_ROOT, "data", "_holdings.json")
             hh = json.load(open(p, encoding="utf-8")) if os.path.isfile(p) else []
             quotes = {}
             for h in hh:

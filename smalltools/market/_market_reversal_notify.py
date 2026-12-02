@@ -8,14 +8,22 @@
   加入 push_latest.json 买入候选（供 _auto_orders.py 生成 QMT 订单）
 
 用法：
-  python smalltools/_market_reversal_notify.py --check        # 只检测不推
-  python smalltools/_market_reversal_notify.py --push         # 检测+推送+加候选
-  python smalltools/_market_reversal_notify.py --asof 2026-11-27 --dry-run
+  python smalltools/market/_market_reversal_notify.py --check        # 只检测不推
+  python smalltools/market/_market_reversal_notify.py --push         # 检测+推送+加候选
+  python smalltools/market/_market_reversal_notify.py --asof 2026-11-27 --dry-run
 """
 from __future__ import print_function
 import argparse, io, json, os, sys, time
 
-HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE)
+# 2026-12-02：搬到 market/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 sys.path.insert(0,HERE)
 import _kline_store as K
 

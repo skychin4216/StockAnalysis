@@ -14,15 +14,23 @@
   弱势+下降趋势(MA20<MA60) → 解套以「反弹减仓」为主，禁止补仓摊平
 
 用法：
-  python smalltools/_market_regime.py            # 打印当前档位
-  python smalltools/_market_regime.py --json
+  python smalltools/market/_market_regime.py            # 打印当前档位
+  python smalltools/market/_market_regime.py --json
 """
 import argparse
 import json
 import os
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+# 2026-12-02：搬到 market/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 ROOT = os.path.normpath(os.path.join(HERE, ".."))
 for _p in (HERE, ROOT):
     if _p not in sys.path:

@@ -6,9 +6,9 @@
  3) 基金被套：用 _holder_hist 判定机构在场 + 是否水下；用反弹量能区分
     锁仓(价升量缩) vs 死扛(反弹放量出逃)
 用法：
-  python _phase_trace.py --phase                # 全池相位 x 前向收益
-  python _phase_trace.py --lock                 # 基金被套：锁仓 vs 死扛 前向对比
-  python _phase_trace.py --traj --code sz300502 # 单票相位轨迹
+  python smalltools/trace/_phase_trace.py --phase                # 全池相位 x 前向收益
+  python smalltools/trace/_phase_trace.py --lock                 # 基金被套：锁仓 vs 死扛 前向对比
+  python smalltools/trace/_phase_trace.py --traj --code sz300502 # 单票相位轨迹
 """
 import argparse, json, os, sys
 from collections import defaultdict
@@ -18,9 +18,16 @@ import matplotlib.pyplot as plt
 plt.rcParams['font.sans-serif'] = ['SimHei', 'Microsoft YaHei', 'Arial']
 plt.rcParams['axes.unicode_minus'] = False
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-sys.path.insert(0, HERE)
+# 2026-12-02：搬到 trace/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
+
 import _control_identify as ci
 import _main_force as mf
 

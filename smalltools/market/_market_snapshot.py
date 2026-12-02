@@ -10,7 +10,7 @@
    本脚本只在以下时机运行：
      - 每周校准：板块分层清单 refresh
      - 需要重建小票池 / 轮动统计报告时（_small_pool.json 导出）
-   典型用法：python _market_snapshot.py --skip-snapshot --export-small <out>
+   典型用法：python smalltools/market/_market_snapshot.py --skip-snapshot --export-small <out>
 
 产出：
   1. StockAnalysis/data/_market_snapshot.json    -- 全市场当日快照
@@ -26,6 +26,16 @@ import re
 import sys
 import time
 
+# 2026-12-02：搬到 market/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
+
 import requests
 import _kline_store
 
@@ -39,8 +49,8 @@ HOST = "https://push2delay.eastmoney.com/api/qt/clist/get"
 FS = "m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23"
 FIELDS = "f2,f3,f8,f12,f14,f20,f21,f100"
 PAGE_SIZE = 100
-SNAPSHOT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "_market_snapshot.json")
-LAYERS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "_pool_layers.json")
+SNAPSHOT_FILE = os.path.join(_ROOT, "data", "_market_snapshot.json")
+LAYERS_FILE = os.path.join(_ROOT, "data", "_pool_layers.json")
 
 SECTOR_CODE_MAP = {
     "有色金属": "BK0478", "钢铁": "BK0470", "煤炭": "BK0421", "银行": "BK0475",

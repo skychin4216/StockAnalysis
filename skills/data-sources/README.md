@@ -66,7 +66,7 @@
 |------|------|------|
 | 指数偏离 | `smalltools/_index_track.py` + APK `IndexTrackEngine` | 五指数偏离（做T大盘闸来源） |
 | 大盘 regime 统计 | `smalltools/_market_regime_stats.py` | 大盘档位统计 |
-| 大盘变盘/背离 | `smalltools/_d5_isolation.py` / `_regime_exit_bt.py` | 变盘统计 |
+| 大盘变盘/背离 | `smalltools/_d5_isolation.py` / `smalltools/regime/_regime_exit_bt.py` | 变盘统计 |
 | 情绪因子 | `smalltools/_sentiment_factor.py` | 财经新闻情绪分(-1~1)，可热插 BERT；**大盘级情绪需自行聚合** |
 | SSA 趋势 | `smalltools/_ssa.py` | 奇异谱分析：重构趋势斜率判上行/下行/震荡（`ssa_trend`/`index_trend`），被 `_dip_confirm`/`_dip_scan`/`_launch_signal` 消费。⚠️ APK 端 SSA 页与 `SsaAnalyzer.kt` 已于 2026-10-29 删除；完整 SSA 体系（SsaEngine/三层做T/情景风控）只在 `origin/maosheng` 分支，见 skill `maosheng-branch-map` |
 | 恐慌/连跌统计 | `backtest_logs/_dip_rebound_report.md` | 连跌反弹胜率（抄底链统计支撑） |

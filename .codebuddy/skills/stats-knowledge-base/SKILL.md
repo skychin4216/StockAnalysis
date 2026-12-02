@@ -23,7 +23,7 @@ StockAnalysis 项目会持续产出**大盘环境与选股行为的实证统计*
 
 ## 执行规范
 1. **先算后写**：结论必须来自可复现的统计（脚本跑出数字 + 样本 n + 数据口径），不要凭记忆或拍脑袋。
-   复用/新增 `smalltools/` 下的统计脚本（如 `_market_regime_stats.py`、`_regime_exit_bt.py`、`_d5_isolation.py`、`_calendar_season.py`、`_war_oil_rate_stats.py`）。
+   复用/新增 `smalltools/` 下的统计脚本（如 `_market_regime_stats.py`、`smalltools/regime/_regime_exit_bt.py`、`_d5_isolation.py`、`_calendar_season.py`、`_war_oil_rate_stats.py`）。
 2. **单一文档（按主题分两份）**：
    - **大盘/节日/背离/变盘/选股闸门类** → 追加到 `docs/量化统计与算法手册.md`。
    - **战争/油价/黄金/美元/加息 等宏观冲击类** → 追加到 `docs/战争油价黄金美元加息统计.md`（工具 `_war_oil_rate_stats.py`）。

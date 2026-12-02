@@ -18,8 +18,8 @@
   regime_tr_lose_ph：同上 + 恐慌(panic)日不砍（panic→未来反弹概率高，避免砍在地板上）
 
 用法：
-  python smalltools/_regime_exit_bt.py --start 2020-01-01
-  python smalltools/_regime_exit_bt.py --start 2020-01-01 --hold 5 --sl -12 --tp 20 \
+  python smalltools/regime/_regime_exit_bt.py --start 2020-01-01
+  python smalltools/regime/_regime_exit_bt.py --start 2020-01-01 --hold 5 --sl -12 --tp 20 \
       --use-devslope 6 --use-chop
 """
 import argparse
@@ -28,8 +28,15 @@ import os
 import sys
 import time
 
+# 2026-12-02：搬到 regime/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
 _HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, _HERE)
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 
 from _kline_store import load_store  # noqa: E402
 import _market_env as ME  # noqa: E402

@@ -1,6 +1,6 @@
 # smalltools 代码分类重构 · 交接文档
 
-> 最后更新：2026-12-02　分支：`dev`（HEAD `95122e26`）
+> 最后更新：2026-12-02　分支：`dev`（HEAD `PENDING_BATCH22`）
 > 用途：把 `smalltools/` 根目录堆积的 Python 脚本/算法模块按功能归到一级子目录包，保持裸名 import 不断、产物路径不错位、PC/APK 双端算法口径不变。本文档供接手人按同一口径继续分批搬迁。
 > 事实来源：进度台账 `data/_stats/refactor_layout_progress.json`（以它为准，本文档与其同步）。
 
@@ -27,7 +27,7 @@
 
 | 位置 | .py 数量 | 说明 |
 |---|---:|---|
-| `smalltools/` 根目录 | 582 | 待继续归类的主体 |
+| `smalltools/` 根目录 | 571 | 待继续归类的主体 |
 | `smalltools/bt/` | 77 | 回测/拟合/网格/消融/统计评估（=独立 backtest 目录，不再另建 `backtest/`） |
 | `smalltools/tools/` | 101 | 采集/情报/监控/探针/测试/文档工具 |
 | `smalltools/trade/` | 2 | 交易/订单/网关/风控/持仓（QMT 已按用户口径单列） |
@@ -40,13 +40,17 @@
 | `smalltools/yao/` | 4 | 妖股启动前特征分析 |
 | `smalltools/point6/` | 3 | 六维波谷分市场/分板块优化 |
 | `smalltools/leader/` | 4 | 龙头扩散/优先级回测 |
-| **smalltools 全部** | **821**（不含 `__pycache__`；含未跟踪 `_ambush_leader_fwd5_bt.py`） | 累计搬迁 **221** 个模块 |
+| `smalltools/regime/` | 4 | regime 系数 / 变盘出场 / 路由对比回测 |
+| `smalltools/trace/` | 3 | 相位轨迹 / 反弹形态追踪 |
+| `smalltools/stat3/` | 3 | 三态链归因与参数 A/B |
+| `smalltools/market/` | 5 | 市场档位 / 快照 / 反转通知 |
+| **smalltools 全部** | **825**（不含 `__pycache__`；含未跟踪 `_ambush_leader_fwd5_bt.py`） | 累计搬迁 **232** 个模块 |
 
 ### 2.2 已落地的三条主线
 
 1. **临时文件清理**（commit `0080b1cc`）：77 个调试截图/一次性日志/锁/备份/err 已 `git rm` 并补 `.gitignore`。台账/回测基线/`kline_store` 保留跟踪；`data/cache` 156 个可重建 csv 首跑可能依赖，暂保留。
 2. **顶层包改名 `autoquant` → `ui`**（commit `9bfe3a3f`）：目录 `AutoQuant/autoquant` → `AutoQuant/ui`；110 文件 331 替换点；全量编译 1010 个 .py 0 失败，非 GUI 模块导入冒烟通过。**PyQt5 本机未装，GUI 链未能导入验证（环境限制，非改名问题）**。
-3. **被引用低入度模块分批搬迁**（当前持续推进的主线）：21 批，每批全量编译 0 失败 + `find_spec` + 真实导入冒烟 + 产物路径校验落仓库根 `data/`。
+3. **被引用低入度模块分批搬迁**（当前持续推进的主线）：22 批，每批全量编译 0 失败 + `find_spec` + 真实导入冒烟 + 产物路径校验落仓库根 `data/`。
 
 ### 2.3 已完成搬迁批次（台账 `moved.ref_round`）
 
@@ -72,6 +76,7 @@
 | 第十九批 QMT 主线首批 | `7a87bd18` | 6 | `_qmt_demo_flow`/`_qmt_import`/`_qmt_minute_sync`/`_qmt_preflight`/`_qmt_probe`/`_qmt_sim_positions`→`qmt/`；`HERE` 固定 `smalltools/` 根解析裸名依赖、`ROOT` 固定仓库根；demo_flow/probe 裸 `data/` 改根拼接；build_exe.bat 与两份 spec 增加 `smalltools/qmt` pathex；skill/SCRIPTS/QMT手册命令路径同步 |
 | 第二十批 QMT 核心桥接 | `f920a764` | 11 | `_qmt_data_source`/`_qmt_snapshot`/`_qmt_status`/`_qmt_sim_audit`/`_qmt_sim_to_view`/`_qmt_history_sync`/`_qmt_inner_config`/`_qmt_live`/`_qmt_fills_apply`/`_qmt_pool_export`/`_qmt_store_sync`→`qmt/`；统一 `_TOOLS`/`_ROOT` 保产物落仓库根；8 个 smalltools 宿主补 `ensure_path`、2 个 exe Tab 补 `qmt` pathex；`_qmt_status --json` 与宿主导入冒烟通过；根目录 `_qmt*.py` 清零 |
 | 第二十一批主题族首批 | `95122e26` | 8 | `_yao_*`→`yao/`、`_point6_*`→`point6/`、`_leader_*`→`leader/`；零宿主引用，标准 `_TOOLS`/`_ROOT` 引导块；docstring/手册路径同步；编译+导入+ROOT 断言通过 |
+| 第二十二批主题族第二批 | `PENDING_BATCH22` | 11 | `_regime_*`→`regime/`、`_phase_trace`/`_find_july_aretrace`→`trace/`、`_state3_*`→`stat3/`、`_market_*`→`market/`；三个无标记文件补标准引导块，`_market_snapshot` 产物改 `_ROOT/data`，`_state3_attr` 的 `legacy_usecase` 改 `state3_usecase`；3 个 `trace` 宿主补 `ensure_path`；手册/SCRIPTS/skill 路径同步；编译+11 模块导入+ROOT/产物断言通过 |
 
 另有台账回填提交 `5fa8ee1d`、`8f04b594`。
 
@@ -90,6 +95,10 @@
 | `tools/` | 采集 / 情报 / 监控 / 探针 / 测试 / 文档工具 |
 | `securities/` | 证券 / 行情采集源 |
 | `tmp/` | 一次性/探针脚本暂存；不参与生产链，暂不删除 |
+| `regime/` | 大盘 regime 系数 / 变盘出场 / 路由对比回测 |
+| `trace/` | 相位轨迹 / 反弹形态追踪 |
+| `stat3/` | 三态链归因与参数 A/B |
+| `market/` | 市场档位 / 快照 / 反转通知 |
 
 归属拿不准时，先看它被谁调用：被回测/评估链调用 → bt；被交易/下单链调用 → trade；纯采集或探针 → tools。不要为凑目录硬搬。
 
@@ -234,7 +243,7 @@ for _p in (_TOOLS, _ROOT):
 ## 7. 已知问题、禁忌与验收
 
 ### 7.1 既有断裂（非搬迁引入，待修）
-- `smalltools/_state3_attr.py:36` 从 `_phase_chain_bt` import `legacy_usecase`，但该模块现提供 `state3_usecase`（120 行），改名未同步导致**模块无法导入**。本轮已回退其搬迁、保留根目录；待链路口径确认后对齐符号再搬。
+- ~~`smalltools/_state3_attr.py` 从 `_phase_chain_bt` import `legacy_usecase` 导致无法导入~~ **第22批已修**：现位于 `smalltools/stat3/_state3_attr.py`，符号改为 `state3_usecase`，真实导入通过。
 
 ### 7.2 打包与 hidden-import
 - `build_exe.bat` 已补 `--collect-submodules smalltools`；**重打包需在系统终端（非 IDE 沙箱）实测**。

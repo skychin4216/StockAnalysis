@@ -14,7 +14,7 @@
   · 对比 A=按原始 ratio 取 top-k，B=按 regime 系数缩放后取 top-k（同一批候选，只换排序）。
 
 用法：
-  python smalltools/_regime_coef_bt.py --types 短线 --sample 2 --k 1,2,3
+  python smalltools/regime/_regime_coef_bt.py --types 短线 --sample 2 --k 1,2,3
 结果落 `smalltools/_records/regime_coef_bt.json`。
 """
 import argparse
@@ -23,9 +23,16 @@ import os
 import sys
 from statistics import mean
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)
+# 2026-12-02：搬到 regime/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
+
 
 import _bt_2020 as BT          # noqa: E402
 import _kline_store as KS      # noqa: E402

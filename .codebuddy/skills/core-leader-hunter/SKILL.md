@@ -60,7 +60,7 @@ description: 核心龙头识别与 B 反/主线节点判断。当用户说「找
 python -c "from smalltools._rt_quote import rt_quote; import json; print(json.dumps(rt_quote(['sh600410','sz301391']),ensure_ascii=False))"
 python smalltools/_main_force.py --code 600410   # 主力阶段 BUILD/PULL/WASH/DUMP
 python smalltools/_control_identify.py --code 600410  # 控盘主体（游资/高控盘/机构票）
-python smalltools/_phase_trace.py --traj --code 600410  # 相位轨迹
+python smalltools/trace/_phase_trace.py --traj --code 600410  # 相位轨迹
 python smalltools._yang_bao_yin.py --asof 2026-11-27   # 阳包阴形态（B反起点重点）
 ```
 关键字段：`pos60`（距60日高，越低越是低位反弹）、`chg20`、`volr`（量比）、

@@ -11,6 +11,8 @@
 import argparse, json, os, sys
 from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _bootstrap  # noqa: E402
+_bootstrap.ensure_path()  # 2026-12-02：_phase_trace 迁入 trace/ 后仍需裸名可解析
 import _phase_trace as pt
 
 HORIZONS = (5, 10, 20, 60)

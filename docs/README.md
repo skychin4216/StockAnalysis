@@ -56,7 +56,7 @@ docs/
 
 | 文件 | 写入者 |
 |---|---|
-| `量化统计与算法手册.md` | `_market_regime_stats.py`、`_regime_exit_bt.py`、`_d5_isolation.py`、`_calendar_season.py`、`_left_low_bt.py`、`_algo_ab_bt.py` 等 |
+| `量化统计与算法手册.md` | `_market_regime_stats.py`、`smalltools/regime/_regime_exit_bt.py`、`_d5_isolation.py`、`_calendar_season.py`、`_left_low_bt.py`、`_algo_ab_bt.py` 等 |
 | `战争油价黄金美元加息统计.md` | `_war_oil_rate_stats.py` |
 | `油价黄金每日复盘.md` | `_macro_oil_gold_review.py` |
 | `分红填权贴权统计.md` | `_dividend_watch.py` |

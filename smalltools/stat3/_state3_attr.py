@@ -9,7 +9,7 @@ _phase_attr.py does for the four-phase chain, applied to the production
 short/mid three-state chain).
 
 Usage:
-  python smalltools/_state3_attr.py --period short --start 2022-01-01 --step 2 --recent 24
+  python smalltools/stat3/_state3_attr.py --period short --start 2022-01-01 --step 2 --recent 24
 Out:
   data/_stats/state3_attr_<period>.json
 """
@@ -19,8 +19,15 @@ import os
 import sys
 import time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+# 2026-12-02：搬到 stat3/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 USECASES = os.path.join(ROOT, "app", "src", "main", "assets", "usecases")
 for _p in (HERE, USECASES):
     if _p not in sys.path:
@@ -31,7 +38,7 @@ for _k in ("AGENT_ORDER_SCORE", "SCORE_LAYER"):
 os.environ.setdefault("AGENT_ORDER_MODE", "fused")
 
 from _phase_chain_bt import (build_asof_cache, cache_key, fwd_ret,  # noqa: E402
-                             is_main_board, legacy_usecase, month_windows,
+                             is_main_board, state3_usecase, month_windows,
                              _IDX)
 from _full_cycle_backtest import load_cache, market_state  # noqa: E402
 from usecase_pipeline import UseCaseRunner, parse_pipeline  # noqa: E402
@@ -71,7 +78,7 @@ def node_order(uc):
 
 
 def run_state3(period, state, cache, asof, overrides=None):
-    uc = legacy_usecase(period, state)
+    uc = state3_usecase(period, state)
     runner = UseCaseRunner(uc["id"], cache=cache, asof=asof, period=period,
                            overrides=overrides or {})
     res = runner.run(usecase=uc, with_stages=True)
