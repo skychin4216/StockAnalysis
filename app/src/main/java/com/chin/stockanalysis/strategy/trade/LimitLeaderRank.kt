@@ -254,7 +254,7 @@ object LimitLeaderRank {
                 val since = bars.size - 1 - lastLu
                 when {
                     since == 0 -> {
-                        stage = if (board10 <= 1) "首板" else "连板${streak}板"
+                        stage = if (board10 <= 1) "首板" else "${streak}连板"
                         prob = patternScore(bars, lastLu)
                         // 2020-2026 校验：强分≥40 的样本强票率 4.6%（基率 2.1%）、20日 +6.5%；
                         // ≥55 时 7.7%/+9.7%。低于 40 的只当普通首板，不占强势列。

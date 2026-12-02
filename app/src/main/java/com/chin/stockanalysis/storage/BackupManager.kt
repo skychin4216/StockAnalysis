@@ -249,6 +249,22 @@ object BackupManager {
     // ───────────────────────────────────────────────────────────
     private fun mirrorDir(): String = "${Environment.DIRECTORY_DOWNLOADS}/StockAnalysis"
 
+    /**
+     * 2026-12-02：镜像文件用独立别名写。
+     * 原因：Download/StockAnalysis 下的 `stock_analysis.db` 等**基础名文件是外部 push 的**
+     * （MediaStore owner_package_name=NULL），App 无权删除；若继续用原名 insert，
+     * MediaStore 只能不断生成 `(1)…(31)` 副本，超过上限就 "Failed to build unique file"，
+     * 镜像备份从此永久失败。改用 `_mirror` 后缀后名字唯一且由 App 自己拥有，
+     * 下次备份即可正常覆盖。
+     */
+    private fun mirrorAlias(name: String): String = when {
+        name.endsWith(".db-wal") -> name.removeSuffix(".db-wal") + "_mirror.db-wal"
+        name.endsWith(".db-shm") -> name.removeSuffix(".db-shm") + "_mirror.db-shm"
+        name.endsWith(".db") -> name.removeSuffix(".db") + "_mirror.db"
+        name.endsWith(".json") -> name.removeSuffix(".json") + "_mirror.json"
+        else -> name + "_mirror"
+    }
+
     // ── 镜像读写改为**流式**（2026-11-12 修 OOM）：原先 backupMirror 用 f.readBytes()
     // 把整个 DB（可达 200MB+）一次性读进内存 → onStop 触发时直接 OutOfMemoryError 崩。
     // 改为 FileInputStream → MediaStore/文件 的流式 copy，恒定小块内存占用；restore 同理。
@@ -259,14 +275,21 @@ object BackupManager {
     private fun openMirrorOutApi29(context: Context, name: String): java.io.OutputStream? {
         val resolver = context.contentResolver
         val coll = MediaStore.Downloads.EXTERNAL_CONTENT_URI
-        val sel = "${MediaStore.Downloads.RELATIVE_PATH}=? AND ${MediaStore.Downloads.DISPLAY_NAME}=?"
-        val selArgs = arrayOf(mirrorDir(), name)
+        // 2026-12-02：MediaStore 的 RELATIVE_PATH 实际存的是带结尾 / 的 "Download/StockAnalysis/"，
+        // 原来只用不带 / 的 mirrorDir() 做等值匹配 → 删不到旧行 → insert 触发
+        // "Failed to build unique file"，镜像备份从此一直失败。两种写法都匹配。
+        val dir = mirrorDir()
+        val dirSlash = if (dir.endsWith("/")) dir else "$dir/"
+        val fname = mirrorAlias(name)
+        val sel = "(${MediaStore.Downloads.RELATIVE_PATH}=? OR ${MediaStore.Downloads.RELATIVE_PATH}=?)" +
+            " AND ${MediaStore.Downloads.DISPLAY_NAME}=?"
+        val selArgs = arrayOf(dir, dirSlash, fname)
         resolver.query(coll, arrayOf(MediaStore.Downloads._ID), sel, selArgs, null)?.use { c ->
             while (c.moveToNext()) resolver.delete(ContentUris.withAppendedId(coll, c.getLong(0)), null, null)
         }
         val cv = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, name)
-            put(MediaStore.Downloads.RELATIVE_PATH, mirrorDir())
+            put(MediaStore.Downloads.DISPLAY_NAME, fname)
+            put(MediaStore.Downloads.RELATIVE_PATH, dirSlash)
             put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
         }
         val uri = resolver.insert(coll, cv) ?: return null
@@ -286,14 +309,27 @@ object BackupManager {
     private fun openMirrorInApi29(context: Context, name: String): java.io.InputStream? {
         val resolver = context.contentResolver
         val coll = MediaStore.Downloads.EXTERNAL_CONTENT_URI
-        val sel = "${MediaStore.Downloads.RELATIVE_PATH}=? AND ${MediaStore.Downloads.DISPLAY_NAME}=?"
-        val selArgs = arrayOf(mirrorDir(), name)
-        return resolver.query(coll, arrayOf(MediaStore.Downloads._ID), sel, selArgs, null)?.use { c ->
-            if (c.moveToFirst()) {
-                val uri = ContentUris.withAppendedId(coll, c.getLong(0))
-                resolver.openInputStream(uri)
-            } else null
+        val dir = mirrorDir()
+        val dirSlash = if (dir.endsWith("/")) dir else "$dir/"
+        val sel = "(${MediaStore.Downloads.RELATIVE_PATH}=? OR ${MediaStore.Downloads.RELATIVE_PATH}=?)" +
+            " AND ${MediaStore.Downloads.DISPLAY_NAME}=?"
+
+        fun findId(display: String): Long? {
+            var id: Long? = null
+            runCatching {
+                resolver.query(coll, arrayOf(MediaStore.Downloads._ID), sel,
+                    arrayOf(dir, dirSlash, display), null)?.use { c ->
+                    if (c.moveToFirst()) id = c.getLong(0)
+                }
+            }
+            return id
         }
+
+        // 新名优先；旧版本写的是原名，保留回退（升级用户仍可恢复）
+        val id = findId(mirrorAlias(name)) ?: findId(name) ?: return null
+        return runCatching {
+            resolver.openInputStream(ContentUris.withAppendedId(coll, id))
+        }.getOrNull()
     }
 
     private fun openMirrorInLegacy(name: String): java.io.InputStream? {
@@ -301,7 +337,34 @@ object BackupManager {
         return if (f.exists()) java.io.FileInputStream(f) else null
     }
 
+    /**
+     * 清理历史遗留的自动改名副本（`xxx (1).db` 等）。这些行由 App 自己创建、可删除；
+     * 外部 push 的基础名文件（owner=NULL）删不掉，跳过即可。
+     */
+    @androidx.annotation.RequiresApi(29)
+    private fun cleanupMirrorDupes(context: Context) {
+        val resolver = context.contentResolver
+        val coll = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val dir = mirrorDir()
+        val dirSlash = if (dir.endsWith("/")) dir else "$dir/"
+        val sel = "(${MediaStore.Downloads.RELATIVE_PATH}=? OR ${MediaStore.Downloads.RELATIVE_PATH}=?)"
+        runCatching {
+            resolver.query(coll, arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME),
+                sel, arrayOf(dir, dirSlash), null)?.use { c ->
+                while (c.moveToNext()) {
+                    val nm = c.getString(1) ?: ""
+                    if (nm.contains(" (")) {
+                        runCatching {
+                            resolver.delete(ContentUris.withAppendedId(coll, c.getLong(0)), null, null)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private fun backupMirror(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= 29) cleanupMirrorDupes(context)
         val db = getInternalDbFile(context)
         val files = listOf(db, File(db.parent, "$DB_NAME-wal"), File(db.parent, "$DB_NAME-shm"))
         var ok = true
