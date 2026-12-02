@@ -102,7 +102,7 @@
       },
       "ref_seventeenth_daemon": {
         "count": 3,
-        "commit": "pending",
+        "commit": "2bec326e",
         "note": "按用户口径单列 daemon/: _daemon_ctl/_bridge_daemon/_holdings_flow_daemon → daemon/; _daemon_ctl 的 HERE 固定 smalltools 根以保 pid/log/state 与启动脚本路径不变, ROOT 改仓库根, DAEMONS 的 bridge/holdings_flow 改 daemon/ 前缀; holdings_flow 的 _records 固定 smalltools 根、三处 ../data 改 _ROOT/data; 宿主 _watchdog/_holdings_mgmt/_quant_positions/_regime_exit_monitor/_regime_exit_board_exp/_cmd_tplan_trim + exe daemon_tab/daemon_center_tab 补 ensure_path; AGENTS/TOOLS/skill/ps1/手册/GUI 命令路径同步"
       }
     },
