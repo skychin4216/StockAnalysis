@@ -1,5 +1,5 @@
 {
-  "status": "被引用低入度模块已推进十四批(180个)入库; 每批全量编译0失败+find_spec+真实导入冒烟通过; 第14批起 pipeline 启动段统一 ensure_path; 剩余 HERE-join 自身产物类与核心模块留后续批",
+  "status": "被引用低入度模块已推进十五批(185个)入库; 每批全量编译0失败+find_spec+真实导入冒烟通过; 第14批起 pipeline 启动段统一 ensure_path; 剩余 HERE-join 自身产物类与核心模块留后续批",
   "groups": {
     "bt": "回测/拟合/网格/消融/统计评估",
     "trade": "交易/QMT/订单/网关/风控/持仓",
@@ -25,11 +25,12 @@
       "ref_eleventh_Broot": {"count": 3, "commit": "d8f01a5e", "note": "B-root: _node_impact_bt/_wbo_t_bt/_wave_group_fit→bt; ROOT=dirname(HERE) 拼 data 改 _ROOT; 宿主 _node_full_bt/_wbo_t_opt/_wave_sector_fit 补 ensure_path"},
       "ref_twelfth_Broot": {"count": 4, "commit": "846bc4b0", "note": "B-root: _obv_plus_bt/_multi_algo_bt/_sector_rotation_gate_bt/_first_limit_gap_bt→bt; 宿主 _loss_filter_bt/_keep_nodes_bt/_loss_detail_export/_strategy_router_v2/_first_limit_gate_bt 补 ensure_path"},
       "ref_thirteenth_Broot": {"count": 4, "commit": "b49bbfc5", "note": "B-root: _factor_ic/_wave_full_flow_bt/_national_flow_fit/_tech_signal_weight_fit→bt; 宿主 _lgb_rank/factor_tab/_national_flow_detail/_tech_lowpos_bt 补 ensure_path(_wave_closed_loop 已有)"},
-      "ref_fourteenth_Broot": {"count": 5, "commit": "60a713f6", "note": "B-root: _long_full_bt/_wbo_managed_bt/_board_pos_gate→bt, _adj_price→fund, _national_flow→securities; ROOT=dirname(HERE) 换标准引导块(_HERE/_TOOLS/_ROOT)+ROOT别名; 宿主 _long_cycle_pos_bt/_wbo_ddgate_grid/_board_pos_coef_bt/_long_value_table/_long_value_gate 补 ensure_path, usecase_pipeline 启动段补 ensure_path(顺带修复 _dead_cat 迁 tools 后裸名静默失效)"}
+      "ref_fourteenth_Broot": {"count": 5, "commit": "60a713f6", "note": "B-root: _long_full_bt/_wbo_managed_bt/_board_pos_gate→bt, _adj_price→fund, _national_flow→securities; ROOT=dirname(HERE) 换标准引导块(_HERE/_TOOLS/_ROOT)+ROOT别名; 宿主 _long_cycle_pos_bt/_wbo_ddgate_grid/_board_pos_coef_bt/_long_value_table/_long_value_gate 补 ensure_path, usecase_pipeline 启动段补 ensure_path(顺带修复 _dead_cat 迁 tools 后裸名静默失效)"},
+      "ref_fifteenth_HereJoin": {"count": 5, "commit": "11f56943", "note": "HERE-join: _dilution_feed/_hot_sector_pool/_cost_floor/publish_close_round/_recent_regime→tools; HERE/.. 拼 data 改 _ROOT; _recent_regime 的 _records 固定 smalltools 根; publish_close_round 默认 _last_publish.json 仍指 smalltools 根; 宿主 _dividend_watch/_dip_scan/_workbench/AutoQuant.ui.remote_runner 补 ensure_path; remote_control 命令路径同步 tools/"}
     },
-    "total": 180
+    "total": 185
   },
-  "layout_now": {"bt": 76, "tools": 96, "trade": 5, "fund": 5, "securities": 10, "root_py": 620},
+  "layout_now": {"bt": 76, "tools": 101, "trade": 5, "fund": 5, "securities": 10, "root_py": 615},
   "batch4_notes": {
     "candidates_total": 367,
     "conservative_moved": 32,

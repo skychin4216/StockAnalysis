@@ -1,6 +1,6 @@
 # smalltools 代码分类重构 · 交接文档
 
-> 最后更新：2026-12-02　分支：`dev`（HEAD `60a713f6`）
+> 最后更新：2026-12-02　分支：`dev`（HEAD `11f56943`）
 > 用途：把 `smalltools/` 根目录堆积的 Python 脚本/算法模块按功能归到一级子目录包，保持裸名 import 不断、产物路径不错位、PC/APK 双端算法口径不变。本文档供接手人按同一口径继续分批搬迁。
 > 事实来源：进度台账 `data/_stats/refactor_layout_progress.json`（以它为准，本文档与其同步）。
 
@@ -27,13 +27,13 @@
 
 | 位置 | .py 数量 | 说明 |
 |---|---:|---|
-| `smalltools/` 根目录 | 620 | 待继续归类的主体 |
+| `smalltools/` 根目录 | 615 | 待继续归类的主体 |
 | `smalltools/bt/` | 76 | 回测/拟合/网格/消融/统计评估 |
-| `smalltools/tools/` | 96 | 采集/情报/监控/探针/测试/文档工具 |
+| `smalltools/tools/` | 101 | 采集/情报/监控/探针/测试/文档工具 |
 | `smalltools/trade/` | 5 | 交易/QMT/订单/网关/风控/持仓 |
 | `smalltools/fund/` | 5 | 基金/ETF/高息/分红 |
 | `smalltools/securities/` | 10 | 证券/行情采集源 |
-| **smalltools 全部** | **812**（不含 `__pycache__`） | 累计搬迁 **180** 个模块 |
+| **smalltools 全部** | **812**（不含 `__pycache__`） | 累计搬迁 **185** 个模块 |
 
 ### 2.2 已落地的三条主线
 
@@ -58,6 +58,7 @@
 | 第十二批 B-root | `846bc4b0` | 4 | `_obv_plus_bt`/`_multi_algo_bt`/`_sector_rotation_gate_bt`/`_first_limit_gap_bt`→bt；5 个宿主补 ensure_path |
 | 第十三批 B-root | `b49bbfc5` | 4 | `_factor_ic`/`_wave_full_flow_bt`/`_national_flow_fit`/`_tech_signal_weight_fit`→bt；4 个宿主补 ensure_path |
 | 第十四批 B-root | `60a713f6` | 5 | `_long_full_bt`/`_wbo_managed_bt`/`_board_pos_gate`→bt；`_adj_price`→fund；`_national_flow`→securities；5 个宿主 + `usecase_pipeline` 启动段补 ensure_path（顺带修复 `_dead_cat` 迁 tools 后裸名静默失效） |
+| 第十五批 HERE-join | `11f56943` | 5 | `_dilution_feed`/`_hot_sector_pool`/`_cost_floor`/`publish_close_round`/`_recent_regime`→tools；`HERE/..` 改 `_ROOT`；`_records` 与 `_last_publish.json` 固定 `smalltools/` 根；宿主 4 个补 ensure_path；`remote_control` 命令路径同步 |
 
 另有台账回填提交 `5fa8ee1d`、`8f04b594`。
 
@@ -159,20 +160,19 @@ for _p in (_TOOLS, _ROOT):
 > 第14批新增经验：凡是 `app/src/main/assets/usecases/usecase_pipeline.py` 会裸名 import 的模块（如 `_board_pos_gate`），
 > 搬迁后必须确认 pipeline 启动段的 `ensure_path()` 已生效，否则 `try/except` 会把 ImportError 静默吞掉，表现为"闸门不生效"而非报错。
 
-### 6.2 HERE-join 自身目录产物类（16 个，须先统一路径口径再搬）
+### 6.2 HERE-join 自身目录产物类（剩 11 个，须先统一路径口径再搬）
 
-> 改造前先把 `join(HERE, 产物名)` 改成 `_ROOT/data/...`，确认产物仍落仓库根 `data/`。
+> 第15批已搬走 5 个：`_dilution_feed`/`_hot_sector_pool`/`_cost_floor`/`publish_close_round`/`_recent_regime`。
+> 剩余模块改造前仍按老规矩：先把 `join(HERE, 产物名)` 改成 `_ROOT/data/...`（或 `_TOOLS/...` 若是 smalltools 根运行文件），确认产物位置不变再搬。
 
 | 模块 | 行数 | 模块 | 行数 |
 |---|---:|---|---:|
 | `_apk_picks` | 378 | `_pick_alpha_diag` | 266 |
-| `_backtest_dip_rebound` | 354 | `_recent_regime` | 62 |
-| `_cost_floor` | 165 | `_resonance_short_bt` | 279 |
+| `_backtest_dip_rebound` | 354 | `_resonance_short_bt` | 279 |
 | `_cybc_pool` | 355 | `_self_review` | 1063 |
-| `_dilution_feed` | 98 | `_signal_ledger` | 330 |
-| `_dip_scan` | 248 | `_t_replay_bt` | 308 |
-| `_holder_signals` | 313 | `_t_trade_backtest` | 182 |
-| `_hot_sector_pool` | 171 | `publish_close_round` | 84 |
+| `_dip_scan` | 248 | `_signal_ledger` | 330 |
+| `_holder_signals` | 313 | `_t_replay_bt` | 308 |
+| `_t_trade_backtest` | 182 | | |
 
 ### 6.3 核心模块（入度 ≥3，约 124 个，最后处理）
 - 耦合 `core/` 与 `AutoQuant/` 主链，搬迁前必须：
