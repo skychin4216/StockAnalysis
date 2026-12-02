@@ -32,6 +32,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+# 2026-12-02：smalltools 子目录重构后，裸名 import 需先注册一级子目录
+import _bootstrap as _bs_path  # noqa: E402
+_bs_path.ensure_path()
 OUT = os.path.join(ROOT, "data", "_long_value_table.json")
 
 MIN_YIELD = 4.0

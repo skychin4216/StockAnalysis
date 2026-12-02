@@ -36,6 +36,10 @@ ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+# 2026-12-02：smalltools 子目录重构后，裸名 import 需先注册一级子目录
+import _bootstrap as _bs_path  # noqa: E402
+_bs_path.ensure_path()
+
 import _bt_2020 as BT          # noqa: E402
 import _board_pos_gate as BPG  # noqa: E402
 

@@ -52,6 +52,14 @@ for _p in (_HERE, _SMALLTOOLS_DIR):
     if os.path.isdir(_p) and _p not in sys.path:
         sys.path.insert(0, _p)
 
+# 2026-12-02：smalltools 模块已分批迁入 bt/trade/fund/tools/securities 子目录，
+# 裸名 import（_board_pos_gate/_dead_cat 等）必须先注册一级子目录，否则静默失效。
+try:
+    import _bootstrap as _bs_path
+    _bs_path.ensure_path()
+except Exception:
+    pass
+
 # 死猫跳（下跌中继）实时检测器：连跌8-9天后弱反弹=选股风险信号（回测见 _streak_rebound_bt.py）
 try:
     from _dead_cat import current_state as _dc_current_state

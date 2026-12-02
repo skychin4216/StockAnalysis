@@ -23,6 +23,12 @@ import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+# 2026-12-02：smalltools 子目录重构后，裸名 import（_adj_price 等）需先注册一级子目录
+try:
+    import _bootstrap as _bs_path
+    _bs_path.ensure_path()
+except Exception:
+    pass
 DIV_MKT = os.path.join(ROOT, "data", "_div_market_cache.json")
 FIN_MKT = os.path.join(ROOT, "data", "_fin_market_cache.json")
 SNAPSHOT = os.path.join(ROOT, "data", "_market_snapshot.json")

@@ -26,6 +26,9 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
+# 2026-12-02：smalltools 子目录重构后，裸名 import 需先注册一级子目录
+import _bootstrap as _bs_path  # noqa: E402
+_bs_path.ensure_path()
 import _wbo_managed_bt as M
 
 OUT = os.path.join(ROOT, "data", "_stats", "wbo_ddgate_grid.json")
