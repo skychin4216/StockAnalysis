@@ -42,6 +42,9 @@ object AutoPickRhythm {
         return if (o.optString("date") != today) JSONObject().put("date", today) else o
     }
 
+    /** 供守护状态弹窗读取完整状态（不暴露可变 prefs，避免外部误写）。 */
+    fun snapshot(c: Context): JSONObject = state(c)
+
     private fun save(c: Context, o: JSONObject) {
         prefs(c).edit().putString("state", o.toString()).apply()
     }

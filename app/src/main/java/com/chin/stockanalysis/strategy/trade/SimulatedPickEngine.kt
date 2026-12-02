@@ -527,13 +527,39 @@ object SimulatedPickEngine {
                 val r = rows.optJSONArray(i) ?: continue
                 val code = cell(r, "代码").takeLast(6)
                 if (code.length < 6 || !code.all { it.isDigit() }) continue
-                val name = cell(r, "名称").ifBlank { code }
+                // 2026-12-02：远程精选「只有代码没有名称」统一在这里兜底。
+                // 先过已知更名表（如 000831=中国稀土），再按代码样式决定是否联网补名。
+                val rawName = cell(r, "名称")
+                val name = com.chin.stockanalysis.util.StockNameFix.nameOf(code, rawName)
                 val price = cell(r, "入选价", "现价/入选价", "price")
                     .replace(",", "").replace("—", "").trim().toDoubleOrNull() ?: 0.0
                 val score = cell(r, "评分", "score").toIntOrNull() ?: (100 - i)
                 cands.add(SimCandidate(code, name, score, price))
             }
             if (cands.isEmpty()) return@withContext 0
+            // 名称仍是代码样式（PC 推送表缺「名称」列 / 列值为代码）→ 用统一解析器补。
+            val nameless = cands.filter {
+                com.chin.stockanalysis.stock.database.StockNameResolver
+                    .looksLikeCodeName(it.name, it.code)
+            }
+            if (nameless.isNotEmpty()) {
+                val fullCodes = nameless.map {
+                    com.chin.stockanalysis.util.StockNameFix.fullCode(it.code)
+                }.distinct()
+                val resolved = com.chin.stockanalysis.stock.database.StockNameResolver
+                    .resolveBatch(ctx, fullCodes)
+                nameless.forEach { c ->
+                    val full = com.chin.stockanalysis.util.StockNameFix.fullCode(c.code)
+                    val nm = resolved[full] ?: resolved[c.code]
+                    if (!nm.isNullOrBlank() &&
+                        !com.chin.stockanalysis.stock.database.StockNameResolver
+                            .looksLikeCodeName(nm, c.code)
+                    ) {
+                        val pos = cands.indexOfFirst { it.code == c.code }
+                        if (pos >= 0) cands[pos] = c.copy(name = nm)
+                    }
+                }
+            }
             refine(ctx, HoldingsAccountStore.ID_PC, "pc_push", cands)
             Log.i(TAG, "📥 push_latest.items.picks → pc 精选: ${cands.size} 只候选")
             cands.size

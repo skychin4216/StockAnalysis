@@ -722,12 +722,17 @@ object TechChartKit {
         if (lineData.dataSetCount > 0) data.setData(lineData)
         chart.data = data
         styleX(chart, bars)
+        // 2026-12-02 修「共振信号下 K 线最后一根柱只显示一半」：
+        // MPAndroidChart 的 X 轴末端默认恰好落在最后一根蜡烛中心，柱体左右各半宽，
+        // 右半截被裁在可视区外。左右各让出半根以上空间，末根即可完整显示。
+        chart.xAxis.axisMinimum = -0.5f
+        chart.xAxis.axisMaximum = (bars.size + 0.5f).coerceAtLeast(1f)
         chart.axisLeft.textSize = 8f; chart.axisLeft.textColor = GRAY
         chart.axisLeft.gridColor = Color.parseColor("#222B36")
         chart.axisRight.isEnabled = false
         // 2026-11-16：共振标签「图标+价格」末端会溢出 → 留一点边距；
         // 只留 8dp（压缩后每图仅 5~8 个点），留太多会在卡片右侧露出大片黑底
-        chart.setExtraRightOffset(dp(ctx, 8).toFloat())
+        chart.setExtraRightOffset(dp(ctx, 12).toFloat())
         chart.setExtraLeftOffset(0f)
         // 2026-11-18：点蜡烛/共振圈 → 竖虚线连到 X 轴日期 + 弹窗显示日期/OHLC/共振信息
         chart.setHighlightPerTapEnabled(true)

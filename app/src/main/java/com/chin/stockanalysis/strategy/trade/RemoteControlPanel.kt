@@ -1906,7 +1906,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 val codeCell = cell(r, "代码")
                 if (listOf(codeCell == c6, codeCell.endsWith(c6)).any { it }) {
                     return JSONObject().apply {
-                        put("name", cell(r, "名称"))
+                        // 2026-12-02：主表名称列可能缺失/写成代码，统一过更名表。
+                        put("name", com.chin.stockanalysis.util.StockNameFix.nameOf(
+                            c6, cell(r, "名称")))
                         put("sector", cell(r, "板块"))
                         put("reason", cell(r, "入选理由"))
                         put("buy", cell(r, "低吸"))
@@ -1928,21 +1930,38 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     }
 
 
+    /**
+     * 2026-12-02：远程「精选」只有代码没有名称的统一兜底。
+     * 优先级：已知更名表 > 本地 push_latest 主表「名称」列 > 原值/代码。
+     * 这里刻意不联网，推送到达时 push_latest 已在本地，避免在主线程卡 UI。
+     */
+    private fun normalizeRemoteName(code: String, supplied: String?): String {
+        val c6 = code.takeLast(6)
+        val fixed = com.chin.stockanalysis.util.StockNameFix.nameOf(c6, supplied)
+        if (!com.chin.stockanalysis.stock.database.StockNameResolver
+                .looksLikeCodeName(fixed, c6)) return fixed
+        val pushed = localPick(c6)?.optString("name").orEmpty()
+        val fromPush = com.chin.stockanalysis.util.StockNameFix.nameOf(c6, pushed)
+        return if (!com.chin.stockanalysis.stock.database.StockNameResolver
+                .looksLikeCodeName(fromPush, c6)) fromPush else fixed
+    }
+
     /** 追加一条选股结果：完整卡片进「股票」Tab，一行摘要进「全部」。 */
     private fun addStockPick(
         code: String, name: String = "", price: String = "", pct: String = "",
         reason: String = "", ts: String = "", persist: Boolean = true
     ) {
         val t = ts.ifBlank { nowTs() }
+        val finalName = normalizeRemoteName(code, name)
         chatBoxes[CAT_STOCK]?.addView(
-            buildStockCard(code, name, price, pct, reason, t),
+            buildStockCard(code, finalName, price, pct, reason, t),
             LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 .apply { bottomMargin = 4.dp() })
-        val one = listOf(code, name, price, pct).filter { it.isNotBlank() }.joinToString(" ")
+        val one = listOf(code, finalName, price, pct).filter { it.isNotBlank() }.joinToString(" ")
         addTo(CAT_ALL, one, STOCK_PREFIX, CAT_STOCK, false, t, null)
         bump(CAT_STOCK)
         bump(CAT_ALL)
-        if (persist) appendStock(code, name, price, pct, reason, t)
+        if (persist) appendStock(code, finalName, price, pct, reason, t)
         renderTabs()
         autoScroll()
     }
@@ -2317,7 +2336,12 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // 子view可复制会拦截点击，给所有子TextView单独绑定
         background = rnd(0xFFE3F2FD.toInt(), 8.dp())
         addView(TextView(context).apply {
-            text = listOf(code, name).filter { it.isNotBlank() }.joinToString(" ")
+            // 2026-12-02：名称在前、代码在后，且名称是代码样式时不再重复显示两遍代码。
+            val shownName = name.takeIf {
+                !com.chin.stockanalysis.stock.database.StockNameResolver
+                    .looksLikeCodeName(it, code)
+            }
+            text = if (shownName.isNullOrBlank()) code else "$shownName  $code"
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
             setTextColor(0xFF0D47A1.toInt())
