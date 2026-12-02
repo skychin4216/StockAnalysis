@@ -1,6 +1,6 @@
 # smalltools 代码分类重构 · 交接文档
 
-> 最后更新：2026-12-03　分支：`dev`（HEAD `8eb897a2`）
+> 最后更新：2026-12-03　分支：`dev`（HEAD `83fc4171`）
 > 用途：把 `smalltools/` 根目录堆积的 Python 脚本/算法模块按功能归到一级子目录包，保持裸名 import 不断、产物路径不错位、PC/APK 双端算法口径不变。本文档供接手人按同一口径继续分批搬迁。
 > 事实来源：进度台账 `data/_stats/refactor_layout_progress.json`（以它为准，本文档与其同步）。
 
@@ -27,7 +27,7 @@
 
 | 位置 | .py 数量 | 说明 |
 |---|---:|---|
-| `smalltools/` 根目录 | 537 | 待继续归类的主体 |
+| `smalltools/` 根目录 | 503 | 待继续归类的主体 |
 | `smalltools/bt/` | 77 | 回测/拟合/网格/消融/统计评估（=独立 backtest 目录，不再另建 `backtest/`） |
 | `smalltools/tools/` | 101 | 采集/情报/监控/探针/测试/文档工具 |
 | `smalltools/trade/` | 2 | 交易/订单/网关/风控/持仓（QMT 已按用户口径单列） |
@@ -37,6 +37,9 @@
 | `smalltools/fund_etf/` | 15 | 基金/ETF/高息/分红（原 `fund/` 已整体并入；14 模块去前缀） |
 | `smalltools/kline/` | 8 | K 线维护/清洗/双源/重建/体检（核心 `_kline_store` 仍留根目录） |
 | `smalltools/loss/` | 5 | 亏损诊断/明细导出/过滤/共振分析（4 模块去前缀） |
+| `smalltools/trend/` | 20 | 趋势/波段/波谷纯回测脚本（19 模块去前缀） |
+| `smalltools/holding/` | 7 | 持仓诊断/风控/日报/管理（6 模块去前缀） |
+| `smalltools/cloud/` | 10 | COS 签名/下载/上传/远程指令/自选同步（9 模块去前缀） |
 | `smalltools/securities/` | 10 | 证券/行情采集源 |
 | `smalltools/tmp/` | 3 | 一次性/探针脚本暂存（暂不删除） |
 | `smalltools/point6/` | 3 | 六维波谷分市场/分板块优化 |
@@ -46,13 +49,13 @@
 | `smalltools/stat3/` | 3 | 三态链归因与参数 A/B |
 | `smalltools/market/` | 5 | 市场档位 / 快照 / 反转通知 |
 | `smalltools/t/` | 14 | 做T分析 / 回测 / 台账 |
-| **smalltools 全部** | **828**（不含 `__pycache__`；含未跟踪 `_ambush_leader_fwd5_bt.py`） | 累计搬迁 **274** 个模块 |
+| **smalltools 全部** | **828**（不含 `__pycache__`；含未跟踪 `_ambush_leader_fwd5_bt.py`） | 累计搬迁 **308** 个模块 |
 
 ### 2.2 已落地的三条主线
 
 1. **临时文件清理**（commit `0080b1cc`）：77 个调试截图/一次性日志/锁/备份/err 已 `git rm` 并补 `.gitignore`。台账/回测基线/`kline_store` 保留跟踪；`data/cache` 156 个可重建 csv 首跑可能依赖，暂保留。
 2. **顶层包改名 `autoquant` → `ui`**（commit `9bfe3a3f`）：目录 `AutoQuant/autoquant` → `AutoQuant/ui`；110 文件 331 替换点；全量编译 1010 个 .py 0 失败，非 GUI 模块导入冒烟通过。**PyQt5 本机未装，GUI 链未能导入验证（环境限制，非改名问题）**。
-3. **被引用低入度模块分批搬迁**（当前持续推进的主线）：25 批，每批全量编译 0 失败 + `find_spec` + 真实导入冒烟 + 产物路径校验落仓库根 `data/`。
+3. **被引用低入度模块分批搬迁**（当前持续推进的主线）：28 批，每批全量编译 0 失败 + `find_spec` + 真实导入冒烟 + 产物路径校验落仓库根 `data/`。
 
 ### 2.3 已完成搬迁批次（台账 `moved.ref_round`）
 
@@ -82,6 +85,9 @@
 | 第二十三批做T组 | `af7e04e6` | 13 | `_t_batch_bt`/`_t_fuse_bt`/`_t_intraday_bt`/`_t_intraday_stats`/`_t_ledger`/`_t_manual_gate`/`_t_overlay_bt`/`_t_plan_signal`/`_t_position_gate_bt`/`_t_range_audit`/`_t_research_bt`/`_t_scale_grid`/`_t_sim_bt`→`t/`；零宿主引用，13 只全补标准引导块；`_t_ledger` 仓库根固定 `_ROOT`，`_t_position_gate_bt` 的 `HERE/_records` 保持 smalltools 根；手册/SCRIPTS/core 注释路径同步；编译+13 模块导入+ROOT/产物断言通过 |
 | 第二十四批龙头归并 | `3cd36fef` | 4 | `yao/` 三脚本归并 `leader/` 并去下划线：`leader_start_features.py`/`leader_pattern_bt.py`/`theme_leader_tag.py`；新增 `leader_score.py`（v2.4 日线代理：T/LK/FE/L/H/M）；PC `_wave_alert_export` 输出 `leader_tag`，APK `PcCandidateBridge` + `ResonanceAmbushKit` 把龙头合并进「强势」列（不新增列）；编译+导入通过 |
 | 第二十五批新分组 | `8eb897a2` | 25 | 新增 `loss/`（4）、`fund_etf/`（旧 `fund/` 5 个并入 + 10 个 ETF 根脚本）、`kline/`（7）；迁入脚本全部去 `_` 前缀；`_kline_store` 改 `from kline import kline_clean`；`_publish_candidates`/长线价值/ETF 回测/ops_tab/etf_lab_dialog 调用点同步；25 模块真实导入 + STORE/OUT 路径断言 + 全量编译通过 |
+| 第二十六批 trend | `f1ca247a` | 19 | 零/单宿主引用纯回测脚本入 `trend/` 并去前缀；`cycle_match`/`trend_*`/`wave_*` 19 模块；高入度 wave 核心留根；真实导入 + OUT 路径断言通过 |
+| 第二十七批 holding | `ba98a820` | 6 | `holder_signals`/`holdings_daily_mail`/`holdings_mgmt`/`position_diag`/`position_risk`/`position_signal_bt` 入 `holding/` 并去前缀；daemon、publish、national_flow、t_plan_text、resonance_executor、workbench_actions 调用点同步；`_hold_age`/`_holdings_sync`/`_holdings_mirror_apply` 暂留根 |
+| 第二十八批 cloud | `83fc4171` | 9 | `cos_utils`/`cloud_download`/`cloud_upload_params`/`cloud_upload_db` + 去前缀 `remote_cmd`/`sync_remote_picks`/`upload_params_cos`/`watchlist_sync`/`verify_cos_sign` 入 `cloud/`；`_records/cloud` 仍固定 smalltools 根；AutoQuant/core/15 个 smalltools 宿主同步；9 模块真实导入 + 关键宿主导入 + 全量编译通过 |
 
 另有台账回填提交 `5fa8ee1d`、`8f04b594`。
 
@@ -99,6 +105,9 @@
 | `fund_etf/` | 基金 / ETF / 高息 / 分红（原 `fund/` 已整体并入） |
 | `kline/` | K 线维护 / 清洗 / 双源 / 重建 / 体检 |
 | `loss/` | 亏损诊断 / 明细导出 / 过滤 / 共振分析 |
+| `trend/` | 趋势/波段/波谷纯回测脚本 |
+| `holding/` | 持仓诊断 / 风控 / 日报 / 管理 |
+| `cloud/` | COS 签名 / 下载上传 / 远程指令 / 自选同步 |
 | `tools/` | 采集 / 情报 / 监控 / 探针 / 测试 / 文档工具 |
 | `securities/` | 证券 / 行情采集源 |
 | `tmp/` | 一次性/探针脚本暂存；不参与生产链，暂不删除 |

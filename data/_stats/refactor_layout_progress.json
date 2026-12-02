@@ -1,5 +1,5 @@
 {
-  "status": "被引用低入度模块已推进二十五批(274个)入库; 每批全量编译0失败+find_spec+真实导入冒烟通过; 第21批新增 yao/ point6/ leader/; 第22批新增 regime/ trace/ stat3/ market/; 第23批新增 t/; 第24批删除 yao/ 归并 leader/ 并新增 leader_score.py(v2.4日线代理), PC/APK 将龙头并入强势列; 第25批新增 loss/ fund_etf/ kline/(fund/ 整体并入 fund_etf/), 迁入脚本同时去掉文件名前导 _; 剩余主题族 wave/resonance/pick/phase/wbo/vnpy 与 holding/trend/cloud 分批推进",
+  "status": "被引用低入度模块已推进二十八批(308个)入库; 每批全量编译0失败+find_spec+真实导入冒烟通过; 第21批新增 yao/ point6/ leader/; 第22批新增 regime/ trace/ stat3/ market/; 第23批新增 t/; 第24批删除 yao/ 归并 leader/ 并新增 leader_score.py(v2.4日线代理), PC/APK 将龙头并入强势列; 第25批新增 loss/ fund_etf/ kline/(fund/ 整体并入 fund_etf/), 迁入脚本同时去掉文件名前导 _; 第26批新增 trend/(19个纯回测脚本), 高入度 wave 核心留根; 第27批新增 holding/(6个持仓分析/风控脚本); 第28批新增 cloud/(9个COS/云同步脚本); 用户点名的 fund_etf/holding/kline/loss/trend/cloud 六组目录已全部落地; 下一步全量去 smalltools 文件名前导 _",
   "groups": {
     "bt": "回测/拟合/网格/消融/统计评估（=backtest）",
     "trade": "交易/订单/网关/风控/持仓",
@@ -152,9 +152,24 @@
         "count": 25,
         "commit": "8eb897a2",
         "note": "用户 2026-12-03 口径: 按功能收口并去掉文件名前导 _; 新增 loss/(4+init): loss_detail_export/loss_filter_bt/loss_resonance_analysis/loss_diagnose, 核心 core.review 子进程路径同步; 新增 fund_etf/(旧 fund/ 整体并入 + 10 个 ETF 根脚本), 14 模块去前缀, ETF 缓存/实验室参数仍写 smalltools/data, 基金回测仍写仓库根 data; 新增 kline/(7+init): kline_add_codes/clean/dual_source/expand_highdiv/rebuild/repair_adj/rootcause_report, 核心 _kline_store 改 from kline import kline_clean; 同步 _publish_candidates/_long_value_gate/_long_value_table/_fetch_etf_history/bt/_bt_all/bt/_wbo_managed_bt/_wbo_short_bt2008/AutoQuant ops_tab+etf_lab_dialog 调用点; 25 模块真实导入+STORE/OUT 路径断言+全量 compileall 通过"
+      },
+      "ref_twentysixth_trend_low": {
+        "count": 19,
+        "commit": "f1ca247a",
+        "note": "用户 2026-12-03 口径: 新增 trend/ 并去掉文件名前导 _; 只迁零/单宿主的纯回测脚本: cycle_match/trend_combo_bt/trend_pattern_signal_bt/wave_allow_ab/wave_closed_loop_bt/wave_combo_bt/wave_diag_buy/wave_e2e_bt/wave_entry_mode_bt/wave_fill_rate_bt/wave_filter_multidim/wave_grid_opt/wave_history_stats/wave_peak_trough_core/wave_plan_fast/wave_point6_bt/wave_priority_bt/wave_raise_verify/wave_trough_entry_bt; 全部补 _TOOLS/_ROOT 引导块, 19 模块真实导入+OUT 落仓库根 data/_stats 断言通过; wave_main_battle/wave_point6/wave_system_bt/wave_sector_atr_fit 等高入度核心留根"
+      },
+      "ref_twentyseventh_holding": {
+        "count": 6,
+        "commit": "ba98a820",
+        "note": "用户 2026-12-03 口径: 新增 holding/ 并去前缀; 迁入 holder_signals/holdings_daily_mail/holdings_mgmt/position_diag/position_risk/position_signal_bt; 同步 daemon/_holdings_flow_daemon、_publish_candidates、securities/_national_flow、_t_plan_text、_resonance_executor、_workbench_actions; 产物仍落仓库根 data, _holder_progress 与 DAILY 片段保持原落点; _hold_age/_holdings_sync/_holdings_mirror_apply 因未提交镜像改动暂留根"
+      },
+      "ref_twentyeighth_cloud": {
+        "count": 9,
+        "commit": "83fc4171",
+        "note": "用户 2026-12-03 口径: 新增 cloud/; 迁入 cos_utils/cloud_download/cloud_upload_params/cloud_upload_db 与去前缀 remote_cmd/sync_remote_picks/upload_params_cos/watchlist_sync/verify_cos_sign; cloud_download 的 _records/cloud 仍固定 smalltools 根, 数据仍落仓库根 data; 同步 AutoQuant ops_tab/review_tab/remote_control/cos_relay/selfcheck、core/records/upload_quant_holdings、tasks/rc_daemon.bat 及 15 个 smalltools 宿主; 9 模块真实导入+关键宿主导入+全量编译通过"
       }
     },
-    "total": 274
+    "total": 308
   },
   "layout_now": {
     "bt": 77,
@@ -175,7 +190,10 @@
     "stat3": 3,
     "market": 5,
     "t": 14,
-    "root_py": 537
+    "trend": 20,
+    "holding": 7,
+    "cloud": 10,
+    "root_py": 503
   },
   "batch4_notes": {
     "candidates_total": 367,
@@ -189,7 +207,7 @@
     ]
   },
   "next_batches": [
-    "第26批起: 继续 holding/trend/cloud 分组; trend 先迁零/单宿主引用纯回测脚本, wave_main_battle/wave_point6/wave_system_bt 等高入度核心留根; holding 先迁 position_*/holdings_daily_mail 等非交易网关; cloud 迁 cloud_download/cos_utils/cloud_upload_* 并同步 AutoQuant 入口; 之后再全量去掉 smalltools 文件名前导 _ (逐模块映射 import/命令路径, 禁止裸词全局替换); yao→leader 已完成; dividend 核心链仍留根目录; bt/ 已是独立 backtest 目录无需改名",
+    "第29批起: 全量去掉 smalltools 文件名前导 _; 实扫 721 个 _*.py, 0 现有文件冲突/0 跨目录重名/0 标准库重名; 采用先 git mv 再按映射重写 import(含 ImportFrom)、.py 路径、hiddenimports/importlib 字符串, 禁止裸词替换函数名; 改后全量 compileall+find_spec+关键模块真实导入+产物路径断言; yao→leader 已完成; dividend 核心链仍留根目录; bt/ 已是独立 backtest 目录无需改名",
     "B-root 两层根定位类(实扫 indeg1~2 约31个): ROOT/REPO=dirname(HERE) 或 dirname(dirname(__file__)) 拼 data/docs/AutoQuant, 搬子目录后层级+1 路径断裂; 须先把根定位改为引导块 _ROOT, 产物路径对齐 _ROOT/data/..., 宿主补 ensure_path 后再搬",
     "本轮(第八~十三批)已消化 B-root/A-plain 回测拟合类 19 个; 剩余安全候选(宿主非守护, 待下批): _long_full_bt←_long_cycle_pos_bt, _wbo_managed_bt←_wbo_ddgate_grid(650行), _board_pos_gate←_board_pos_coef_bt(需查自引用), _adj_price←_long_value_gate/_long_value_table, _national_flow←_national_flow_detail/_national_flow_fit(979行)",
     "HERE-join 自身目录产物类(约16个): join(HERE, 产物名) 需改为 _ROOT/data/... 统一路径后再搬",
