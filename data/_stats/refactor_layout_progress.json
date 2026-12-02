@@ -135,7 +135,7 @@
       },
       "ref_twentysecond_low_theme": {
         "count": 11,
-        "commit": "PENDING_BATCH22",
+        "commit": "4c4d94c6",
         "note": "用户点名主题族第二批(低宿主引用): _regime_coef_bt/_regime_exit_bt/_regime_exit_board_exp → regime/, _phase_trace/_find_july_aretrace → trace/, _state3_attr/_state3_ab_bt → stat3/, _market_regime/_market_snapshot/_market_reversal_live/_market_reversal_notify → market/; 三个无标记文件补标准 _TOOLS/_ROOT 引导块, _market_snapshot 产物路径改 _ROOT/data; _state3_attr 的 legacy_usecase 改 state3_usecase; 根宿主 _case_study/_crash_recovery/_pre_launch_scanner 补 ensure_path; 11 模块真实导入+ROOT/产物断言通过; 手册/SCRIPTS/skill 路径同步"
       }
     },
