@@ -259,7 +259,7 @@ class StrategyListTab(QWidget):
         self.status.setText("就绪")
 
     def _on_export(self):
-        out_dir = os.path.join(_app_root(), "data", "review_tables")
+        out_dir = os.path.join(_app_root(), "tmp", "review_tables")
         os.makedirs(out_dir, exist_ok=True)
         p = os.path.join(out_dir, "策略报告_%s.md" % time.strftime("%Y%m%d_%H%M%S"))
         lines = ["# 策略清单报告 %s" % time.strftime("%Y-%m-%d %H:%M:%S"), "",

@@ -29,11 +29,12 @@ import requests
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 DATA = os.path.join(ROOT, "data")
-TABLE_DIR = os.path.join(DATA, "review_tables")
 LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
 HOLDINGS = os.path.join(DATA, "_holdings.json")
 
 sys.path.insert(0, HERE)
+from _prod_paths import review_dir  # noqa: E402
+TABLE_DIR = review_dir()
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)          # 2026-11-19：core.trading.instrument 单一事实源
 import _bootstrap as _bs_path

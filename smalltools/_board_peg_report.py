@@ -40,7 +40,8 @@ from _sector_quote import quotes        # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, "data")
-OUT_DIR = os.path.join(DATA_DIR, "board_peg")
+from _prod_paths import board_peg_dir  # noqa: E402
+OUT_DIR = board_peg_dir()
 BOARD_INDEX = os.path.join(DATA_DIR, "board_index.json")
 
 EM_URL = "https://datacenter-web.eastmoney.com/api/data/v1/get"

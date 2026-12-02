@@ -9,34 +9,110 @@
   },
   "moved": {
     "batch1": 14,
-    "batch2": {"count": 65, "commit": "c16563e8"},
-    "batch3": {"count": 21, "commit": "aa82c556"},
-    "batch4_conservative": {"count": 32, "commit": "34425d59"},
+    "batch2": {
+      "count": 65,
+      "commit": "c16563e8"
+    },
+    "batch3": {
+      "count": 21,
+      "commit": "aa82c556"
+    },
+    "batch4_conservative": {
+      "count": 32,
+      "commit": "34425d59"
+    },
     "ref_round": {
-      "leaf_first": {"count": 4, "commit": "27f55f86", "note": "clean 无路径定位叶子"},
-      "ref_second_A": {"count": 4, "commit": "3e131075", "note": "单层 path insert: _feature_gap/_with23_backtest→bt, _idea_scan/_fix_cache_names→tools"},
-      "ref_third_clean": {"count": 5, "commit": "30e21878", "note": "零路径纯标准库: _name_filter/_dag_node_params/_ssa/_dead_cat/_sector_launch→tools"},
-      "ref_fourth_A": {"count": 6, "commit": "971bda6f", "note": "单层纯算法: _feature_mining/_push_bt_d5→bt; _market_regime_boost/_position_signal/_turning_d/_wave_sell_strict→tools"},
-      "ref_sixth_Broot": {"count": 2, "commit": "74789d9c+59a66d3b", "note": "B-root 三段式根定位改造: _sector_rotation_bt/_sector_flow_bt→bt(74789d9c); _cycle_stats/_phase_attr→bt(59a66d3b)"},
-      "ref_seventh_fund": {"count": 1, "commit": "061044f4", "note": "_etf_share_flow→fund, ROOT=dirname(HERE) 拼 data/app 改 _ROOT"},
-      "ref_eighth_Broot": {"count": 1, "commit": "9dbdef8a", "note": "_t_avg_pred→bt, REPO_ROOT=dirname(HERE) 拼 data/_holdings.json 改 _ROOT; 宿主 _t_intraday_bt 补 ensure_path"},
-      "ref_ninth_Aplain": {"count": 3, "commit": "dab6d234", "note": "A-plain 单层: _d5_system/_profit_backtest→bt; _wave_decay→tools; 宿主 _bt_d5(已有)/_push_bt_d5/_optimize_short/_profit_analyze/_wave_boost/_wave_full_flow_bt/screen_smalltools 补 ensure_path"},
-      "ref_tenth_mixed": {"count": 4, "commit": "26477ccb", "note": "_first_limit_bt→bt; _market_regime_stats/_bb_family→tools; _tencent_q→securities; 宿主 _stats_workbench/_war_oil_rate_stats/_bb_family_bt/_bb_pick_boost/_etf_flow/_stock_diag 补 ensure_path"},
-      "ref_eleventh_Broot": {"count": 3, "commit": "d8f01a5e", "note": "B-root: _node_impact_bt/_wbo_t_bt/_wave_group_fit→bt; ROOT=dirname(HERE) 拼 data 改 _ROOT; 宿主 _node_full_bt/_wbo_t_opt/_wave_sector_fit 补 ensure_path"},
-      "ref_twelfth_Broot": {"count": 4, "commit": "846bc4b0", "note": "B-root: _obv_plus_bt/_multi_algo_bt/_sector_rotation_gate_bt/_first_limit_gap_bt→bt; 宿主 _loss_filter_bt/_keep_nodes_bt/_loss_detail_export/_strategy_router_v2/_first_limit_gate_bt 补 ensure_path"},
-      "ref_thirteenth_Broot": {"count": 4, "commit": "b49bbfc5", "note": "B-root: _factor_ic/_wave_full_flow_bt/_national_flow_fit/_tech_signal_weight_fit→bt; 宿主 _lgb_rank/factor_tab/_national_flow_detail/_tech_lowpos_bt 补 ensure_path(_wave_closed_loop 已有)"},
-      "ref_fourteenth_Broot": {"count": 5, "commit": "60a713f6", "note": "B-root: _long_full_bt/_wbo_managed_bt/_board_pos_gate→bt, _adj_price→fund, _national_flow→securities; ROOT=dirname(HERE) 换标准引导块(_HERE/_TOOLS/_ROOT)+ROOT别名; 宿主 _long_cycle_pos_bt/_wbo_ddgate_grid/_board_pos_coef_bt/_long_value_table/_long_value_gate 补 ensure_path, usecase_pipeline 启动段补 ensure_path(顺带修复 _dead_cat 迁 tools 后裸名静默失效)"},
-      "ref_fifteenth_HereJoin": {"count": 5, "commit": "11f56943", "note": "HERE-join: _dilution_feed/_hot_sector_pool/_cost_floor/publish_close_round/_recent_regime→tools; HERE/.. 拼 data 改 _ROOT; _recent_regime 的 _records 固定 smalltools 根; publish_close_round 默认 _last_publish.json 仍指 smalltools 根; 宿主 _dividend_watch/_dip_scan/_workbench/AutoQuant.ui.remote_runner 补 ensure_path; remote_control 命令路径同步 tools/"}
+      "leaf_first": {
+        "count": 4,
+        "commit": "27f55f86",
+        "note": "clean 无路径定位叶子"
+      },
+      "ref_second_A": {
+        "count": 4,
+        "commit": "3e131075",
+        "note": "单层 path insert: _feature_gap/_with23_backtest→bt, _idea_scan/_fix_cache_names→tools"
+      },
+      "ref_third_clean": {
+        "count": 5,
+        "commit": "30e21878",
+        "note": "零路径纯标准库: _name_filter/_dag_node_params/_ssa/_dead_cat/_sector_launch→tools"
+      },
+      "ref_fourth_A": {
+        "count": 6,
+        "commit": "971bda6f",
+        "note": "单层纯算法: _feature_mining/_push_bt_d5→bt; _market_regime_boost/_position_signal/_turning_d/_wave_sell_strict→tools"
+      },
+      "ref_sixth_Broot": {
+        "count": 2,
+        "commit": "74789d9c+59a66d3b",
+        "note": "B-root 三段式根定位改造: _sector_rotation_bt/_sector_flow_bt→bt(74789d9c); _cycle_stats/_phase_attr→bt(59a66d3b)"
+      },
+      "ref_seventh_fund": {
+        "count": 1,
+        "commit": "061044f4",
+        "note": "_etf_share_flow→fund, ROOT=dirname(HERE) 拼 data/app 改 _ROOT"
+      },
+      "ref_eighth_Broot": {
+        "count": 1,
+        "commit": "9dbdef8a",
+        "note": "_t_avg_pred→bt, REPO_ROOT=dirname(HERE) 拼 data/_holdings.json 改 _ROOT; 宿主 _t_intraday_bt 补 ensure_path"
+      },
+      "ref_ninth_Aplain": {
+        "count": 3,
+        "commit": "dab6d234",
+        "note": "A-plain 单层: _d5_system/_profit_backtest→bt; _wave_decay→tools; 宿主 _bt_d5(已有)/_push_bt_d5/_optimize_short/_profit_analyze/_wave_boost/_wave_full_flow_bt/screen_smalltools 补 ensure_path"
+      },
+      "ref_tenth_mixed": {
+        "count": 4,
+        "commit": "26477ccb",
+        "note": "_first_limit_bt→bt; _market_regime_stats/_bb_family→tools; _tencent_q→securities; 宿主 _stats_workbench/_war_oil_rate_stats/_bb_family_bt/_bb_pick_boost/_etf_flow/_stock_diag 补 ensure_path"
+      },
+      "ref_eleventh_Broot": {
+        "count": 3,
+        "commit": "d8f01a5e",
+        "note": "B-root: _node_impact_bt/_wbo_t_bt/_wave_group_fit→bt; ROOT=dirname(HERE) 拼 data 改 _ROOT; 宿主 _node_full_bt/_wbo_t_opt/_wave_sector_fit 补 ensure_path"
+      },
+      "ref_twelfth_Broot": {
+        "count": 4,
+        "commit": "846bc4b0",
+        "note": "B-root: _obv_plus_bt/_multi_algo_bt/_sector_rotation_gate_bt/_first_limit_gap_bt→bt; 宿主 _loss_filter_bt/_keep_nodes_bt/_loss_detail_export/_strategy_router_v2/_first_limit_gate_bt 补 ensure_path"
+      },
+      "ref_thirteenth_Broot": {
+        "count": 4,
+        "commit": "b49bbfc5",
+        "note": "B-root: _factor_ic/_wave_full_flow_bt/_national_flow_fit/_tech_signal_weight_fit→bt; 宿主 _lgb_rank/factor_tab/_national_flow_detail/_tech_lowpos_bt 补 ensure_path(_wave_closed_loop 已有)"
+      },
+      "ref_fourteenth_Broot": {
+        "count": 5,
+        "commit": "60a713f6",
+        "note": "B-root: _long_full_bt/_wbo_managed_bt/_board_pos_gate→bt, _adj_price→fund, _national_flow→securities; ROOT=dirname(HERE) 换标准引导块(_HERE/_TOOLS/_ROOT)+ROOT别名; 宿主 _long_cycle_pos_bt/_wbo_ddgate_grid/_board_pos_coef_bt/_long_value_table/_long_value_gate 补 ensure_path, usecase_pipeline 启动段补 ensure_path(顺带修复 _dead_cat 迁 tools 后裸名静默失效)"
+      },
+      "ref_fifteenth_HereJoin": {
+        "count": 5,
+        "commit": "11f56943",
+        "note": "HERE-join: _dilution_feed/_hot_sector_pool/_cost_floor/publish_close_round/_recent_regime→tools; HERE/.. 拼 data 改 _ROOT; _recent_regime 的 _records 固定 smalltools 根; publish_close_round 默认 _last_publish.json 仍指 smalltools 根; 宿主 _dividend_watch/_dip_scan/_workbench/AutoQuant.ui.remote_runner 补 ensure_path; remote_control 命令路径同步 tools/"
+      }
     },
     "total": 185
   },
-  "layout_now": {"bt": 76, "tools": 101, "trade": 5, "fund": 5, "securities": 10, "root_py": 615},
+  "layout_now": {
+    "bt": 76,
+    "tools": 101,
+    "trade": 5,
+    "fund": 5,
+    "securities": 10,
+    "root_py": 615
+  },
   "batch4_notes": {
     "candidates_total": 367,
     "conservative_moved": 32,
     "audit_self_artifact": 68,
     "here_var_variant": "含 HERE/_HERE/here= 变量定义、内联 ROOT=dirname(HERE)、自身目录产物写入、pathlib parents 的变体, 规则覆盖不全, 已回滚避免悬空语句, 列入后续批次人工细化",
-    "excluded_kept_root": ["_node_score_weights(被 dist usecase_pipeline 引用)", "_phase_registry(自带 12 层向上根探测, 保留根目录)", "_crash_recovery/_pre_launch_scanner/_swing_bottom(here= 老式自身目录探测需人工微调)"]
+    "excluded_kept_root": [
+      "_node_score_weights(被 dist usecase_pipeline 引用)",
+      "_phase_registry(自带 12 层向上根探测, 保留根目录)",
+      "_crash_recovery/_pre_launch_scanner/_swing_bottom(here= 老式自身目录探测需人工微调)"
+    ]
   },
   "next_batches": [
     "B-root 两层根定位类(实扫 indeg1~2 约31个): ROOT/REPO=dirname(HERE) 或 dirname(dirname(__file__)) 拼 data/docs/AutoQuant, 搬子目录后层级+1 路径断裂; 须先把根定位改为引导块 _ROOT, 产物路径对齐 _ROOT/data/..., 宿主补 ensure_path 后再搬",
@@ -59,5 +135,44 @@
     "temp_debug_removed": "77 个调试截图/一次性日志/锁/备份/err 已 git rm 并补 gitignore(commit 0080b1cc)",
     "kept_tracks": "selection_records/apk_picks/auction_leaders 台账、backtest/_stats 回测基线、kline_store 唯一 K 线库保留跟踪; data/cache 156 个可重建 csv(4.5MB) 首跑可能依赖, 暂保留",
     "autoquant_rename": "已完成(commit 9bfe3a3f): 顶层包 autoquant→ui; 110 文件 331 替换点, 目录 git mv AutoQuant/autoquant→AutoQuant/ui; 全量编译1010 0失败, 非GUI模块导入冒烟通过; PyQt5 本机未装 GUI 链未能导入验证(环境限制非改名问题); docs/*.md/Kotlin注释/skills目录名旧叙述未改(文档性不影响运行)"
+  },
+  "tmp_migration_20261202": {
+    "decision": "除持久台账/回测基线/QMT交易运行态三类外, 可再生产物落 tmp; 已入库版本化数据与核心耦合模块保留 data",
+    "to_tmp": {
+      "review_tables": "复盘图表 PNG/CSV, review_dir() -> tmp/review_tables",
+      "pick_charts": "选股图表, pick_charts_dir() -> tmp/pick_charts",
+      "board_peg": "板块PEG日报 xlsx, board_peg_dir() -> tmp/board_peg",
+      "_apk_logs": "APK日志抓取缓存, apk_logs_dir() -> tmp/_apk_logs"
+    },
+    "keep_data": {
+      "persistent": "selection_records/apk_picks/combo_picks/sim_picks/t_plans/morph/_records/_auction_leaders",
+      "backtest": "backtest/_stats/cycle/reports/minute_history/intraday",
+      "runtime": "_qmt_bridge",
+      "tracked_cache_params": "cache(156 个股K线csv,14脚本耦合,已入库)/params(原型选股宇宙)/charts/control_charts/quad_refresh/refer_docs/_postmortem/_deleted/_auction",
+      "core_dag_logs": "data/_logs/dag/ 由核心模块 _phase_registry.log_dir 现行读写, 本轮保留 data",
+      "inbox_workflow": "_inbox/_outbox/_processed 为 CS网页↔PC 通道与永不删归档, 留 data",
+      "remote_session": "data/remote_logs 远程会话日志(有入库记录), 留 data"
+    },
+    "code_changes": [
+      "smalltools/_prod_paths.py: review/pick_charts/board_peg/apk_logs 落点改 tmp_dir; 新增 pick_charts_dir/board_peg_dir/inbox_dir/outbox_dir/processed_dir; inbox/outbox/processed/cache 保留 data",
+      "_review_tools.py TABLE_DIR=review_dir()",
+      "_stock_chart.py OUT_DIR=pick_charts_dir()",
+      "bt/_fed_cycle_bt.py OUT_TABLE=review_dir()",
+      "bt/_sector_forecast.py 绘图=review_dir()",
+      "tools/_dag_vs_phase_stats.py 绘图=review_dir()",
+      "_index_track.py out_dir=review_dir()",
+      "_t_ledger.py CHART_DIR=review_dir()",
+      "_board_peg_report.py OUT_DIR=board_peg_dir()",
+      "_apk_log_fetch.py OUT_DIR=apk_logs_dir()",
+      "AutoQuant/ui/gui/strategy_list_tab.py 导出目录拼 tmp/review_tables(GUI 不引 smalltools)"
+    ],
+    "moved_existing": "review_tables 809 / pick_charts 15 / board_peg 27, 共 851 文件 ~61.9MB 归置 tmp; 源目录空壳保留",
+    "verify": "全量编译 989 py 0 失败; 非GUI改动模块导入冒烟通过(_stock_chart 仅本机缺 matplotlib 未导入, 环境限制); 路径断言 tmp/data 落点正确",
+    "deferred": [
+      "核心模块 _phase_registry 的 dag 日志路径待核心批次统一处理",
+      "backtest_logs/ 历史回测工作目录(多为一次性 fit/hindsight 工具)未纳入本轮",
+      "remote_control remote_logs 远程会话日志待定性",
+      "data 根散落未跟踪运行态/探针 json 未逐个甄别归置"
+    ]
   }
 }

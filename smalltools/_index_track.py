@@ -28,6 +28,7 @@ CLI：python smalltools/_index_track.py [--win 120] [--no-chart]
 """
 import sys, os, json, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _prod_paths import review_dir  # noqa: E402
 from datetime import datetime
 
 # 目标指数（code -> 名称）；顺序即折线图图例顺序
@@ -210,7 +211,7 @@ def _chart(raw, norm, common, root):
         ax.set_ylabel("归一化涨跌幅 %")
         ax.legend(loc="best", fontsize=9)
         ax.grid(alpha=0.25)
-        out_dir = os.path.join(root, "review_tables")
+        out_dir = review_dir()
         os.makedirs(out_dir, exist_ok=True)
         fig.savefig(os.path.join(out_dir, "index_track_归一化.png"), dpi=110, bbox_inches="tight")
         plt.close(fig)

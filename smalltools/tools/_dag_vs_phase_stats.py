@@ -40,6 +40,7 @@ import time
 
 ROOT = _ROOT
 DATA = os.path.join(ROOT, "data")
+from _prod_paths import review_dir  # noqa: E402
 PERIODS = (("short", "短线", 5), ("mid", "中线", 20), ("long", "长线", 20))
 NAMES = {"phase": "四相链", "state3": "三态链"}
 
@@ -180,8 +181,8 @@ def main():
     with open(p, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
     print("数据 → %s" % p)
-    draw(out["periods"], os.path.join(DATA, "review_tables",
-                                      "dag_vs_phase_%s.png" % time.strftime("%Y%m%d_%H%M%S")))
+    draw(out["periods"], review_dir(
+        "dag_vs_phase_%s.png" % time.strftime("%Y%m%d_%H%M%S")))
 
 
 if __name__ == "__main__":

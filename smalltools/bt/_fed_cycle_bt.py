@@ -41,7 +41,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 ROOT = _ROOT
 DATA = os.path.join(ROOT, "data")
-OUT_TABLE = os.path.join(DATA, "review_tables")
+from _prod_paths import review_dir  # noqa: E402
+OUT_TABLE = review_dir()
 US_CACHE = os.path.join(DATA, "_stats", "us_index.json")
 
 A_INDEX = [

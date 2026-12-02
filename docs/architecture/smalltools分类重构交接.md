@@ -76,6 +76,35 @@
 
 归属拿不准时，先看它被谁调用：被回测/评估链调用 → bt；被交易/下单链调用 → trade；纯采集或探针 → tools。不要为凑目录硬搬。
 
+### 3.1 产物落点 tmp / data 映射（2026-12-02 定稿）
+
+**原则**：除「持久台账 / 回测基线 / QMT 交易运行态」三类红线外，可再生产物落 `tmp/`；已入库版本化数据与核心耦合模块保留 `data/`。目录落点统一由 `smalltools/_prod_paths.py` 单一事实源控制，新增产物不要硬编码目录字符串。
+
+**落 `tmp/`（可再生）**
+
+| 目录 | 路径函数 | 内容 |
+|---|---|---|
+| `review_tables` | `review_dir()` | 复盘图表 PNG/CSV |
+| `pick_charts` | `pick_charts_dir()` | 选股图表 |
+| `board_peg` | `board_peg_dir()` | 板块 PEG 日报 xlsx |
+| `_apk_logs` | `apk_logs_dir()` | APK 日志抓取缓存 |
+
+**留 `data/`（不可清）**
+
+| 类别 | 目录 |
+|---|---|
+| 持久台账 | `selection_records/` `apk_picks/` `combo_picks/` `sim_picks/` `t_plans/` `morph/` `_records/` `_auction_leaders/` |
+| 回测基线 | `backtest/` `_stats/` `cycle/` `reports/` `minute_history/` `intraday/` |
+| 交易运行态 | `_qmt_bridge/`（订单/成交/心跳/密钥） |
+| 已入库缓存/参数 | `cache/`（156 个股 K 线 csv，14 脚本耦合读取）`params/`（原型/选股宇宙）`charts/` `control_charts/` `quad_refresh/` `refer_docs/` `_postmortem/` `_deleted_20261104/` `_auction/` |
+| 核心 DAG 日志 | `data/_logs/dag/`（核心模块 `_phase_registry.log_dir` 现行读写，待核心批次统一处理） |
+| inbox 工作流 | `_inbox/` `_outbox/` `_processed/`（CS 网页↔PC 通道；`_processed` 永不删归档） |
+| 远程会话 | `data/remote_logs/`（有入库记录） |
+
+**本轮已落地**：`_prod_paths` 新增 `pick_charts_dir/board_peg_dir/inbox_dir/outbox_dir/processed_dir`；review/pick_charts/board_peg/apk_logs 落点改 `tmp_dir()`，inbox/outbox/processed/cache 保留 `data/`。现有 851 个产物（review_tables 809 / pick_charts 15 / board_peg 27，约 61.9MB）已归置 `tmp/`。详见台账 `tmp_migration_20261202`。
+
+**待后续批次**：① 核心模块 dag 日志路径；② `backtest_logs/` 历史回测工作目录；③ `remote_logs` 远程会话日志定性；④ `data/` 根散落未跟踪运行态/探针 json 逐个甄别。
+
 ---
 
 ## 4. 运行机制（接手前必读）

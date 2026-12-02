@@ -35,12 +35,13 @@ from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+from _prod_paths import review_dir  # noqa: E402
 
 REPO_ROOT = os.path.dirname(HERE)
 LEDGER_DIR = os.path.join(REPO_ROOT, "data", "t_ledger")
 LEDGER = os.path.join(LEDGER_DIR, "trades.jsonl")
 APK_T_TRADES = os.path.join(REPO_ROOT, "data", "apk_picks", "t_trades.jsonl")
-CHART_DIR = os.path.join(REPO_ROOT, "data", "review_tables")
+CHART_DIR = review_dir()
 
 BUY_SIDES = {"BUY", "T_BUY", "RT_BUY"}
 SELL_SIDES = {"SELL", "T_SELL", "RT_SELL"}

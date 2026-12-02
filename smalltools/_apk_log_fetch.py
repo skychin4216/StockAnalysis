@@ -30,8 +30,9 @@ from typing import Any, Dict, List
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+from _prod_paths import apk_logs_dir  # noqa: E402
 
-OUT_DIR = os.path.join(ROOT, "data", "_apk_logs")
+OUT_DIR = apk_logs_dir()
 
 # 默认关注的问题关键字（发送/中继/网络）
 DEFAULT_GREP = ["resolve", "UnknownHost", "发送失败", "中继超时", "CosRelay", "CosSigner",

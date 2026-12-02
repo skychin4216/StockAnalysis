@@ -4,13 +4,17 @@
 唯一事实源：各产物子目录名集中在此定义，脚本不再硬编码目录字符串。
 **本轮只收口路径解析，不移动现有目录**；将来归集/搬迁时只改本模块映射。
 
-分类（与 `data/_stats/data_dir_classify_20261201.json` 对齐）：
-  persistent 持久台账：留 data/，不进 tmp
-  backtest  回测/统计基线：留 data/
-  review    复盘/选股图表产物：可重建
-  log       日志：规划迁 tmp/logs（本轮仍落 data/）
-  cache     缓存/中间态：规划迁 tmp（本轮仍落 data/）
+分类与落点（2026-12-02 定稿）：
+  persistent 持久台账：留 data/（selection_records/apk_picks/t_plans/_records 等）
+  backtest  回测/统计基线：留 data/（backtest/_stats/cycle/reports 等）
   runtime   QMT 桥接运行态：留 data/_qmt_bridge（gitignore，不入库）
+  review    复盘/选股图表产物：可再生，落 tmp/（review_tables/pick_charts）
+  log       跑批/运行日志：可再生，落 tmp/（_logs/_apk_logs）
+  board_peg 板块 PEG 日报 xlsx：可再生，落 tmp/
+  cache     个股 K 线 csv 缓存：已入库 + 多脚本耦合读取，保留 data/
+  inbox/outbox/processed：CS 网页↔PC 工作流通道与永不删归档，留 data/
+
+红线：台账、回测基线、QMT 交易运行态三类一律留 data/，不进 tmp。
 
 用法（smalltools 内裸名 import，与 _data_root 同机制）：
     from _prod_paths import records_dir, stats_dir, review_dir, logs_dir, cache_dir
@@ -182,21 +186,46 @@ def bt_stats_dir(*parts):
 
 
 def review_dir(*parts):
-    """复盘/选股图表产物目录。"""
-    return _data_sub(DIR_REVIEW_TABLES, *parts)
+    """复盘/选股图表产物目录（可再生，落 tmp/review_tables）。"""
+    return tmp_dir(DIR_REVIEW_TABLES, *parts)
 
 
 def logs_dir(*parts):
-    """日志目录（规划迁 tmp/logs，本轮仍落 data/_logs）。"""
-    return _data_sub(DIR_LOGS, *parts)
+    """跑批/运行日志目录（可再生，落 tmp/_logs）。"""
+    return tmp_dir(DIR_LOGS, *parts)
 
 
 def apk_logs_dir(*parts):
-    return _data_sub(DIR_APK_LOGS, *parts)
+    return tmp_dir(DIR_APK_LOGS, *parts)
+
+
+def pick_charts_dir(*parts):
+    """选股图表产物（可再生，落 tmp/pick_charts）。"""
+    return tmp_dir(DIR_PICK_CHARTS, *parts)
+
+
+def board_peg_dir(*parts):
+    """板块 PEG 日报产物（可再生，落 tmp/board_peg）。"""
+    return tmp_dir(DIR_BOARD_PEG, *parts)
+
+
+def inbox_dir(*parts):
+    """inbox 工作流收件目录（CS 网页↔PC 共享通道，留 data/）。"""
+    return _data_sub(DIR_INBOX, *parts)
+
+
+def outbox_dir(*parts):
+    """inbox 分析报告出口（agent 二次解读来源，留 data/）。"""
+    return _data_sub(DIR_OUTBOX, *parts)
+
+
+def processed_dir(*parts):
+    """inbox 已处理归档（永不删，留 data/）。"""
+    return _data_sub(DIR_PROCESSED, *parts)
 
 
 def cache_dir(*parts):
-    """缓存/中间态目录（规划迁 tmp，本轮仍落 data/cache）。"""
+    """个股 K 线 csv 缓存（已入库 + 多脚本耦合读取，保留 data/）。"""
     return _data_sub(DIR_CACHE, *parts)
 
 
@@ -224,6 +253,11 @@ if __name__ == "__main__":
         "bt_review_history": bt_review_history_dir(),
         "bt_stats": bt_stats_dir(),
         "review": review_dir(),
+        "pick_charts": pick_charts_dir(),
+        "board_peg": board_peg_dir(),
+        "inbox": inbox_dir(),
+        "outbox": outbox_dir(),
+        "processed": processed_dir(),
         "logs": logs_dir(),
         "cache": cache_dir(),
         "bridge": bridge_dir(),

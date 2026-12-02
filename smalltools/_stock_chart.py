@@ -31,8 +31,8 @@ DOWN_COLOR = "#2E7D32"    # 跌=绿
 MA5_COLOR = "#F9A825"
 MA20_COLOR = "#1E88E5"
 
-DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
-OUT_DIR = os.path.join(DATA_DIR, "pick_charts")
+from _prod_paths import pick_charts_dir  # noqa: E402
+OUT_DIR = pick_charts_dir()
 
 _IMAGE_LIMIT = 2 * 1024 * 1024      # 企微 image 消息硬上限
 

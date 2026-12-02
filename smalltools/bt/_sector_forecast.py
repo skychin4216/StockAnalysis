@@ -40,6 +40,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 ROOT = _ROOT
 DATA = os.path.join(ROOT, "data")
+from _prod_paths import review_dir  # noqa: E402
 
 THEMES = {
     "消费": ["sh600519", "sz000858", "sz000568", "sz000333", "sz000651", "sz002304"],
@@ -233,8 +234,8 @@ def main():
         json.dump(out, f, ensure_ascii=False, indent=1)
     print("\n数据 → %s" % p)
     if args.plot:
-        plot(series_all, os.path.join(DATA, "review_tables",
-                                      "sector_forecast_%s.png" % time.strftime("%Y%m%d_%H%M%S")))
+        plot(series_all, review_dir(
+            "sector_forecast_%s.png" % time.strftime("%Y%m%d_%H%M%S")))
 
 
 if __name__ == "__main__":
