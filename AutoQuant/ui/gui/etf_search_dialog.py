@@ -75,7 +75,7 @@ class EtfSearchDialog(QDialog):
     def _load(self):
         path = os.path.join(_data_dir(), "_etf_holdings.json")
         if not os.path.isfile(path):
-            self.status.setText("状态: 没有 ETF 持仓数据（先跑 smalltools/_etf_holdings.py）\n%s" % path)
+            self.status.setText("状态: 没有 ETF 持仓数据（先跑 smalltools/etf_holdings.py）\n%s" % path)
             return
         try:
             with open(path, "r", encoding="utf-8") as f:

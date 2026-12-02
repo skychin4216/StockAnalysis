@@ -1353,7 +1353,7 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 抄底 tab 加载失败(不影响其它页): {_e}")
 
-        # ETF 低位选股标签页（紧邻实仓/持仓评估；引擎 smalltools/_etf_buy.py v0.3；2026-09-06 与 APK 工作台标题对齐为“ETF”）
+        # ETF 低位选股标签页（紧邻实仓/持仓评估；引擎 smalltools/etf_buy.py v0.3；2026-09-06 与 APK 工作台标题对齐为“ETF”）
         from ui.gui.etf_tab import EtfTab
         self.etf_tab = LazyTab(lambda: EtfTab(), "ETF")
         right_panel.addTab(self.etf_tab, "ETF")
@@ -1373,7 +1373,7 @@ class MainWindow(QMainWindow):
             print(f"[gui] 热点新闻 tab 加载失败(不影响其它页): {_e}")
 
         # 复盘工具台标签页（2026-09-18：选股复盘/实仓扫描/加息影响表/埋伏扫描 一键PNG；
-        # 引擎 = smalltools/_review_tools.py，GUI 与命令行同一入口）
+        # 引擎 = smalltools/review_tools.py，GUI 与命令行同一入口）
         from ui.gui.review_tab import ReviewTab
         self.review_tab = LazyTab(lambda: ReviewTab(), "复盘")
         right_panel.addTab(self.review_tab, "复盘")
@@ -1388,7 +1388,7 @@ class MainWindow(QMainWindow):
             print(f"[gui] 经验笔记 tab 加载失败(不影响其它页): {_e}")
 
         # 四周期刷新（2026-10-26：等价 APK 工作台「选股 → 刷新」，
-        # 引擎 smalltools/_quad_refresh.py，与 APK 同一份 usecase XML，日志实时）
+        # 引擎 smalltools/quad_refresh.py，与 APK 同一份 usecase XML，日志实时）
         try:
             from ui.gui.refresh_tab import RefreshTab
             self.refresh_tab = LazyTab(lambda: RefreshTab(), "四周期刷新")
@@ -1420,7 +1420,7 @@ class MainWindow(QMainWindow):
         right_panel.addTab(self.stock_tab, "股票")
 
         # 后台守护总控（2026-09-19：publish/scan/holdings_flow/bridge 四守护统一面板，
-        # 与 codebuddy skill、命令行共用 smalltools/daemon/_daemon_ctl.py）
+        # 与 codebuddy skill、命令行共用 smalltools/daemon/daemon_ctl.py）
         from ui.gui.daemon_center_tab import DaemonCenterTab
         self.daemon_center_tab = LazyTab(lambda: DaemonCenterTab(), "守护")
         right_panel.addTab(self.daemon_center_tab, "守护")
@@ -1452,7 +1452,7 @@ class MainWindow(QMainWindow):
         right_panel.addTab(self._build_bt_wf_tab(), "回测与拟合")
         _mark("选股建仓+回测与拟合")
 
-        # 工作台统一回测标签页（对应 APK 我的工作台 回测能力，封装 smalltools/_workbench.py 四策略）
+        # 工作台统一回测标签页（对应 APK 我的工作台 回测能力，封装 smalltools/workbench.py 四策略）
         from ui.gui.workbench_tab import WorkbenchBacktestTab
         self.workbench_tab = LazyTab(lambda: WorkbenchBacktestTab(), "工作台回测")
         right_panel.addTab(self.workbench_tab, "工作台回测")
@@ -1467,7 +1467,7 @@ class MainWindow(QMainWindow):
             print(f"[gui] 我的工作台着陆页加载失败(不影响其它页): {_e}")
 
         # 因子研究（2026-10-27，工作台内页）：Alpha158 因子体检(IC/ICIR/分层) +
-        # LGBM 排序选股回测；算法全在 smalltools/_alpha158|_factor_ic|_lgb_rank.py，
+        # LGBM 排序选股回测；算法全在 smalltools/_alpha158|_factor_ic|lgb_rank.py，
         # 与 CLI 同一份实现（方法论出处 Qlib，不是 import qlib）
         try:
             from ui.gui.factor_tab import FactorTab
@@ -1477,7 +1477,7 @@ class MainWindow(QMainWindow):
             print(f"[gui] 因子研究 tab 加载失败(不影响其它页): {_e}")
 
         # 高息埋伏（2026-10-27；2026-10-29 由「高股息」更名「高息」与 APK 同步）
-        # 算法 = smalltools/_dividend_watch.py，与 APK 共用 usecase/dividend_watch_pipeline.xml
+        # 算法 = smalltools/dividend_watch.py，与 APK 共用 usecase/dividend_watch_pipeline.xml
         try:
             from ui.gui.dividend_tab import DividendTab
             self.dividend_tab = LazyTab(lambda: DividendTab(), "高息")
@@ -1486,7 +1486,7 @@ class MainWindow(QMainWindow):
             print(f"[gui] 高息 tab 加载失败(不影响其它页): {_e}")
 
         # 强势票启动（2026-12-02，镜像 APK 埋伏面板的「强势」列）
-        # 算法 = smalltools/bt/_strong_pattern.py（与 LimitLeaderRank.kt 同权重同阈值）
+        # 算法 = smalltools/bt/strong_pattern.py（与 LimitLeaderRank.kt 同权重同阈值）
         try:
             from ui.gui.strong_tab import StrongTab
             self.strong_tab = LazyTab(lambda: StrongTab(), "强势")

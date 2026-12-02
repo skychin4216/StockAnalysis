@@ -2,7 +2,7 @@
 """AutoQuant 滚动 walk-forward（桥接层：直接调用根 smalltools 引擎）。
 
 设计目标：让「用户点击 AutoQuant exe 运行回溯拟合」与
-「codebuddy 里 python smalltools/_walk_forward.py」得到的结果完全一致。
+「codebuddy 里 python smalltools/walk_forward.py」得到的结果完全一致。
 因此本模块不重复实现引擎，而是直接复用根目录 smalltools 的：
 
   - 数据源：data/kline_store.json（_full_cycle_backtest.load_cache，114 只龙头）
@@ -31,7 +31,7 @@ import os
 import statistics
 import sys
 from datetime import date, timedelta
-import _kline_store
+import kline_store as _kline_store
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if getattr(sys, "frozen", False):
@@ -43,17 +43,17 @@ if SMALLTOOLS not in sys.path:
     sys.path.insert(0, SMALLTOOLS)
 
 try:
-    from _full_cycle_backtest import load_cache, simulate_trade, stats, SELL_RULES  # noqa: E402
-    import _walk_forward as wf  # noqa: E402
+    from full_cycle_backtest import load_cache, simulate_trade, stats, SELL_RULES  # noqa: E402
+    import walk_forward as wf  # noqa: E402
 except ImportError:  # 兜底：frozen 时若收集为 smalltools 包
-    from smalltools._full_cycle_backtest import load_cache, simulate_trade, stats, SELL_RULES  # noqa: E402
-    from smalltools import _walk_forward as wf  # noqa: E402
+    from smalltools.full_cycle_backtest import load_cache, simulate_trade, stats, SELL_RULES  # noqa: E402
+    from smalltools import walk_forward as wf  # noqa: E402
 
 # AutoQuant 周期键 <-> smalltools 中文周期
 PERIOD_MAP = [("short", "短线"), ("mid", "中线"), ("long", "长线")]
 INDEX = "sh000001"
 DEFAULT_START = "2023-08-15"  # smalltools 起始窗口日
-# 拟合数据范围（与 smalltools/_walk_forward.py 第 11 行的用户要求一致）：
+# 拟合数据范围（与 smalltools/walk_forward.py 第 11 行的用户要求一致）：
 #   短线 = 最近 3 个月信号；中/长线 = 全部至今信号
 # 实际拟合数据 = 最近 N 个「已持久化窗口」+ 当前窗口（即 N+1 个窗口）
 LOOKBACK_WINDOWS = {"短线": 3, "中线": None, "长线": None}
@@ -74,7 +74,7 @@ def _memo_simulate_trade(cache, all_dates, sig, rule):
     return t
 
 
-# _walk_forward.py 以 from-import 方式绑定 simulate_trade，patch 其模块级引用后
+# walk_forward.py 以 from-import 方式绑定 simulate_trade，patch 其模块级引用后
 # fit_sell 内部与 rule_for 之后的样本外模拟都会命中缓存（结果与原版逐笔一致）。
 wf.simulate_trade = _memo_simulate_trade
 
@@ -262,7 +262,7 @@ def run_walk_forward(step="month", start=None, end=None, fit_windows=None,
     agg_after = _aggregate(records, "after")
     result = {
         "meta": {"step": step, "start": windows[0][0], "end": windows[-1][1],
-                 "engine": "smalltools._walk_forward", "fit_windows": None,
+                 "engine": "smalltools.walk_forward", "fit_windows": None,
                  "use_guard": True, "use_macro": True, "n_windows": len(windows)},
         "windows": records,
         "aggregate": {"before": agg_before, "after": agg_after},

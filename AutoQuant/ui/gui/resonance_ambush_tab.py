@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """共振埋伏（2026-11-17）——APK「雷达 → 共振埋伏」页的 PC 镜像。
 
-对齐 APK ResonanceAmbushKit（单一事实源 = smalltools/_resonance_ambush.py）：
+对齐 APK ResonanceAmbushKit（单一事实源 = smalltools/resonance_ambush.py）：
 1. 强共振区：读 data/_resonance_ambush.json 的 groups（当日 ≥3 买共振且无卖），
    表头「名称/代码/涨幅/共振/现价/信号日」可点列排序（同 APK buildPanel）。
 2. 观察中区：读 watching（自选/持仓里当日无共振的票），与强共振区分开。
 3. 「重算」调 _resonance_ambush.scan_and_save()；点行进个股 K 线（技术指标页共振圈与 APK 同源）。
 
-只展示+排序，不重写算法；共振判定全在 smalltools/_resonance_ambush.py（与 APK 同口径）。
+只展示+排序，不重写算法；共振判定全在 smalltools/resonance_ambush.py（与 APK 同口径）。
 """
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ class ResonanceAmbushTab(QWidget):
         top.addWidget(title)
         top.addStretch(1)
         self.btn_rank = QPushButton("重算")
-        self.btn_rank.setToolTip("跑 smalltools/_resonance_ambush.py 重扫并落盘 data/_resonance_ambush.json")
+        self.btn_rank.setToolTip("跑 smalltools/resonance_ambush.py 重扫并落盘 data/_resonance_ambush.json")
         self.btn_rank.clicked.connect(self.rebuild)
         top.addWidget(self.btn_rank)
         lay.addLayout(top)
@@ -103,7 +103,7 @@ class ResonanceAmbushTab(QWidget):
         self.watch_table.doubleClicked.connect(self._on_open_watch)
         lay.addWidget(self.watch_table, 2)
 
-        self.note = QLabel("与 APK「雷达 → 共振埋伏」同一算法：smalltools/_resonance_ambush.py；详情页指标图共振圈同源。")
+        self.note = QLabel("与 APK「雷达 → 共振埋伏」同一算法：smalltools/resonance_ambush.py；详情页指标图共振圈同源。")
         self.note.setStyleSheet("color:#78909C; font-size:10px;")
         lay.addWidget(self.note)
 
@@ -214,7 +214,7 @@ class ResonanceAmbushTab(QWidget):
         self.status.setText("正在重扫共振埋伏…")
         self.btn_rank.setEnabled(False)
         try:
-            import _resonance_ambush  # type: ignore
+            import resonance_ambush as _resonance_ambush  # type: ignore
             _resonance_ambush.scan_and_save()
             self.reload()
         except Exception as e:  # noqa: BLE001

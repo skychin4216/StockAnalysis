@@ -40,7 +40,7 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 
 OUT = os.path.join(ROOT, "data", "_etf_fund_stat.json")
@@ -61,10 +61,10 @@ def load():
 
     ETF 日线在 kline_store 里覆盖极少（只有 510050/512880），而低吸/基金策略
     跑的是 `_etf_buy.ETF_POOL`（上证50/300/500/创业板/红利/医药/消费/H股…），
-    所以统计口径必须并入 `smalltools/_etf_cache.json`（`_etf_buy.py --fetch-only` 生成）。
+    所以统计口径必须并入 `smalltools/_etf_cache.json`（`etf_buy.py --fetch-only` 生成）。
     """
-    from _kline_store import load_store
-    from _etf_buy import sma, rsi, load_cache  # 复用生产指标口径
+    from kline_store import load_store
+    from etf_buy import sma, rsi, load_cache  # 复用生产指标口径
     store = load_store()
     try:
         for k, v in (load_cache() or {}).items():
@@ -97,7 +97,7 @@ def fetch_extra(store, beg="2018-01-01"):
             funds = (json.load(f) or {}).get("funds") or []
     except (OSError, ValueError):
         return store
-    from _etf_buy import fetch_full_history
+    from etf_buy import fetch_full_history
     added = 0
     for f0 in funds:
         bare = str(f0.get("code") or "").strip()
@@ -204,7 +204,7 @@ class Bucket:
 
 
 def run_dip(store, sma, rsi):
-    from _etf_buy import sma as _s
+    from etf_buy import sma as _s
     bench = (store.get(BENCH) or {}).get("snaps") or []
     if not bench:  # 兜底用上证做门控
         bench = (store.get("sh000001") or {}).get("snaps") or []
@@ -364,7 +364,7 @@ def _obv_at(closes, vols, i, win=25):
 
 def run_fund(store, rebal=5):
     """三种基金选股策略在同一 ETF 池上跑同一五条件打分。"""
-    from _etf_buy import sma as _s
+    from etf_buy import sma as _s
     bench = (store.get(BENCH) or {}).get("snaps") or []
     if not bench:
         return {"error": "无 %s 指数数据" % BENCH}

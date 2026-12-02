@@ -23,7 +23,7 @@ TOOLS=os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap  # noqa: E402
+import bootstrap as _bootstrap  # noqa: E402
 ROOT=_bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
 
 NET_MAX_COUNT=1600   # 腾讯单次上限（超过报 param error）
@@ -40,7 +40,7 @@ def _secid(code):
 def fetch_qmt(code, n=250):
     """QMT桥接K线（内置策略导出）。"""
     try:
-        import _qmt_data_source as Q
+        import qmt_data_source as Q
         if not Q.is_fresh(): return []
         b=Q.bars(code,n)
         return b or []
@@ -67,7 +67,7 @@ def fetch_net(code, n=NET_MAX_COUNT, start='2020-01-01', end='2026-12-31'):
 def fetch_store(code, n=0):
     """本地 kline_store。"""
     try:
-        from _kline_store import load_store
+        from kline_store import load_store
         sn=[s for s in (load_store().get(code,{}).get('snaps') or []) if s.get('close')]
         return sn[-n:] if n else sn
     except Exception:

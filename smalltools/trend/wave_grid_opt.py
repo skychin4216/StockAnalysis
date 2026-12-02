@@ -13,11 +13,11 @@ TOOLS=os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT=_bs_path.ensure_path()
-import _kline_store as K
-import _phase4_indicators as PI
-from _resonance_signals import _signal_points
+import kline_store as K
+import phase4_indicators as PI
+from resonance_signals import _signal_points
 
 OUT=os.path.join(ROOT,'data','_stats','wave_grid_opt.json')
 

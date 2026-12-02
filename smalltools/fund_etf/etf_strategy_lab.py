@@ -18,7 +18,7 @@
   · 正T 低吸：RSI6 ≤ t_buy_rsi 且 MACD 绿柱缩短，OBV 不创新低
   · 反T 高抛：RSI6 ≥ t_sell_rsi 且 MACD 红柱缩短
 
-三、回测：与 `_etf_buy.py` 同口径 —— T 日收盘出信号、T+1 开盘成交、单仓状态机、
+三、回测：与 `etf_buy.py` 同口径 —— T 日收盘出信号、T+1 开盘成交、单仓状态机、
   平仓后冷却 cool 天、沪深300 结构多头门控（close>MA20>MA60）、tp/sl/hold 离场。
 
 四、网格拟合：搜索「信号阈值 × 离场参数」，用 `_etf_buy.exit_score` 同口径评分
@@ -45,10 +45,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 
-from _etf_buy import (ETF_POOL, IDX_300, ensure_data, load_cache,  # noqa: E402
+from etf_buy import (ETF_POOL, IDX_300, ensure_data, load_cache,  # noqa: E402
                       max_drawdown, rsi, sma)
 
 DATA_DIR = os.path.join(TOOLS, "data")

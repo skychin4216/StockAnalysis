@@ -38,20 +38,20 @@ else:
 if SMALLTOOLS_DIR not in sys.path:
     sys.path.insert(0, SMALLTOOLS_DIR)
 try:
-    import _bootstrap as _bs_path
+    import bootstrap as _bs_path
     _bs_path.ensure_path()
 except Exception:
     pass
 
 try:
-    from _full_cycle_backtest import (
+    from full_cycle_backtest import (
         load_cache, market_state, INDEXES, WINDOWS,
     )
-    from _full_cycle_backtest import sell_rule_for
-    from _profit_backtest import TREND_PERIODS
+    from full_cycle_backtest import sell_rule_for
+    from profit_backtest import TREND_PERIODS
     from backtest_guangmo import analyze_snaps, PARAMS, parse_market_regime
-    from _trend_proto import trend_follow_scan
-    from _pool_filters import extra_filter, build_sector_ret_table
+    from trend_proto import trend_follow_scan
+    from pool_filters import extra_filter, build_sector_ret_table
     _BRIDGE_OK = True
 except Exception as _e:  # pragma: no cover - 打包降级
     _BRIDGE_OK = False
@@ -112,7 +112,7 @@ def analyze_one(period, code, ent, asof, all_dates, date_to_idx, idx_snaps, cach
         else:
             # 事件库注入：活跃宏观事件的强受益词进 analyze 放宽通道（macroSectorKeywords）
             try:
-                from _event_kb import boost_keywords  # noqa: PLC0415
+                from event_kb import boost_keywords  # noqa: PLC0415
                 PARAMS[period]["macroSectorKeywords"] = boost_keywords(asof)
             except Exception:
                 PARAMS[period].pop("macroSectorKeywords", None)

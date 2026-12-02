@@ -91,7 +91,7 @@ def _label_of(score):
 # ── 六信号 ──────────────────────────────────────────────────────────────
 def _sig_mainforce(snaps):
     try:
-        from _main_force import detect, STAGE_CN
+        from main_force import detect, STAGE_CN
     except Exception:  # noqa: BLE001
         return (None, "—", "主力模块不可用")
     try:
@@ -185,7 +185,7 @@ def _sig_fundamental(code):
     try:
         import socket
         socket.setdefaulttimeout(8)
-        from _sector_quote import quotes
+        from sector_quote import quotes
         q = quotes([code]) or {}
         d = (q.get(code) or {})
         pe = d.get("pe") or d.get("pe_ttm") or d.get("PE静") or d.get("pe静")
@@ -219,7 +219,7 @@ def _sig_fundamental(code):
 # ── 计算入口 ────────────────────────────────────────────────────────────
 def compute_indicators(raw_code):
     """返回 dict：name/code/as_of/close/error?/signals[]/summary。"""
-    from _kline_store import load_store
+    from kline_store import load_store
     bare = "".join(ch for ch in (raw_code or "") if ch.isdigit())[-6:]
     if not bare:
         return {"error": "请输入 6 位股票代码"}

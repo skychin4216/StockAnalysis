@@ -10,7 +10,7 @@
 四类任务模板（引擎见 ui/auto_jobs.py）：
     单票条件买入 / 持仓止盈止损 / 持仓 T+0 网格 / 选股方案自动执行
 
-安全默认：交易通道 = paper 模拟盘（`smalltools/_trade_gateway.py`，
+安全默认：交易通道 = paper 模拟盘（`smalltools/trade_gateway.py`，
 落 `data/_paper_account.json`）；实盘需 QMT 网关 + TRADE_LIVE=1 双重确认。
 """
 import os

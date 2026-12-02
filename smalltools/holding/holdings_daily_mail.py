@@ -37,7 +37,7 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 DATA = os.path.join(ROOT, "data")
 PARTS = os.path.join(DATA, "_holdings_daily_parts.json")
@@ -89,10 +89,10 @@ def write_part(key, value):
 
 def _accounts():
     try:
-        import _account_labels as AL
+        import account_labels as AL
     except ImportError:
         import importlib
-        AL = importlib.import_module("smalltools._account_labels")
+        AL = importlib.import_module("smalltools.account_labels")
     return AL
 
 
@@ -150,7 +150,7 @@ def build_rows():
         u = unwind_by.get(code) or {}
         # 2026-11-11：即使 parts 里残留旧解套片段，T+0 新仓也不显示「解套/补仓」
         try:
-            import _hold_age as HA
+            import hold_age as HA
             _ok, _gw, _age = HA.unwind_eligible(h)
             if not _ok:
                 u = {"line": "🆕 " + _gw}

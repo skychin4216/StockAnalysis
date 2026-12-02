@@ -2,7 +2,7 @@
 """股票池来源统一入口（2026-09-16，用户 2026-09-16 反馈）。
 
 背景：回测引擎 `backtest_selection.run_backtest` 此前只接 `hot_sector_config`
-硬编码的 ETF 重仓+机构池（291 只主板龙头）。新建 `_cybc_pool.py`（双创核心池
+硬编码的 ETF 重仓+机构池（291 只主板龙头）。新建 `cybc_pool.py`（双创核心池
 433 只）后，exe 回测看不到新池。本模块把两个池合并成统一字典接口，供
 backtest_selection.run_backtest / APK usecase_pipeline 选择。
 

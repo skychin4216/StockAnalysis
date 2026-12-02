@@ -15,8 +15,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import _market_db  # noqa: E402
-import _kline_store  # noqa: E402
+import market_db as _market_db  # noqa: E402
+import kline_store as _kline_store  # noqa: E402
 
 SMALL = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB = os.path.join(os.path.dirname(SMALL), "data", "market_data.db")

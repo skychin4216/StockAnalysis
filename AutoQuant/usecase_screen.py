@@ -2,7 +2,7 @@
 """
 XML DAG 当日选股（exe/APK 共用 XML 的 Python 引擎接口，供 codebuddy 盘段守护调用）。
 
-背景：codebuddy PC 守护原先盘段首刷跑 smalltools/_full_cycle_backtest.py
+背景：codebuddy PC 守护原先盘段首刷跑 smalltools/full_cycle_backtest.py
 （回溯+拟合）。用户决策（2026-09-04）：codebuddy 不再调用 smalltools 的回溯与拟合，
 改由本接口直接跑 APK/exe 共用的 assets/usecases XML DAG（usecase_pipeline.py），
 选股结果与 App/PC DAG 完全同源。
@@ -57,7 +57,7 @@ try:
 except Exception:
     pass
 
-from _full_cycle_backtest import limit_up_flag, load_cache  # noqa: E402
+from full_cycle_backtest import limit_up_flag, load_cache  # noqa: E402
 from usecase_pipeline import NODE_IMPLS, UseCaseRunner, engine_fingerprint  # noqa: E402
 
 # 周期: usecase id -> 中文标签
@@ -75,7 +75,7 @@ def _market_stake(cache, asof):
     """
     label = "中线"
     try:
-        from _market_env import state3
+        from market_env import state3
         snaps = (cache.get("sh000001") or {}).get("snaps") or []
         if not snaps:
             snaps = (cache.get("sh000300") or {}).get("snaps") or []
@@ -400,7 +400,7 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
     # 外网被墙时单轮最多 10 只 × 3s + 8s 总预算，且失败冷却 24h，不拖慢守护。
     short_cache = cache
     try:
-        import _dynamic_kline as _dk
+        import dynamic_kline as _dk
         short_cache, _dk_stat = _dk.prepare(cache, period="short")
         if _dk_stat["merged"] or _dk_stat["fetched"]:
             print("[短线宇宙] 独立库并入 %d 只 / 动态拉取 %d 只（失败%d 冷却%d 垃圾%d）→ 池 %d 只"
@@ -414,7 +414,7 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
         try:
             if pkey == "short":
                 # 2026-11-26 用户定稿：短线删除三态，只保留 WBO 主战场
-                import _wbo_short as _WBO
+                import wbo_short as _WBO
                 items = _WBO.scan_short(short_cache, asof=asof, max_items=5)
                 result[label] = items
                 notes_all.append("[WBO短线] 主战场候选 %d 只" % len(items))
@@ -457,7 +457,7 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
     _auction_mode = os.environ.get("AUCTION_DIRECT", "on").strip().lower()
     if _auction_mode != "off":
         try:
-            import _auction_leader as _AL
+            import auction_leader as _AL
             _hits = _AL.direct_hits(
                 asof=asof, mode=_auction_mode,
                 leader_boost=(os.environ.get("AUCTION_DIRECT_LEADER") == "1"))
@@ -577,8 +577,8 @@ def snapshot_screen_dag(end_ymd, out=None):
     codes = list(cache.keys())
     t0 = _t.time()
     try:
-        from _update_cache_inc import batch_quote_day  # noqa: E402
-        from _multi_source import fetch_sina_realtime  # noqa: E402
+        from update_cache_inc import batch_quote_day  # noqa: E402
+        from multi_source import fetch_sina_realtime  # noqa: E402
     except Exception as e:  # noqa: BLE001
         print("导入实时抓取失败: %s" % e, file=sys.stderr)
         return 2

@@ -7,8 +7,8 @@
 
 | 层 | 位置 | 调法 | 问题 |
 |---|---|---|---|
-| 免费实时 | `smalltools/_rt_quote.py`、`_sector_quote.py` | 各写各的 `requests.get(qt.gtimg.cn)` | 字段各自定义、无能力位、换源要改 N 处 |
-| 免费竞价 L1 | `smalltools/_auction.py` | 腾讯分时接口首行 0930 | 只有 gap + 竞价量近似，无全市场排序 |
+| 免费实时 | `smalltools/rt_quote.py`、`sector_quote.py` | 各写各的 `requests.get(qt.gtimg.cn)` | 字段各自定义、无能力位、换源要改 N 处 |
+| 免费竞价 L1 | `smalltools/auction.py` | 腾讯分时接口首行 0930 | 只有 gap + 竞价量近似，无全市场排序 |
 | 券商/抽象 | `core/data_source.py` + `core/broker_api` | `get_bars()` 是**日线**适配层；`get_quote_source("live_broker")` 恒 `NotReadyError`；`l2.L2Source.available()` 恒 False | 有抽象但没有「竞价」这个能力，日线适配层也管不了 09:25 |
 
 即：**日线有一层薄适配（`get_bars`），竞价/实时没有任何统一契约**，
@@ -162,7 +162,7 @@ class OfflineAuctionSource(AuctionSource):
     name = "offline"
 
     def fetch(self, codes=None, asof=None) -> List[AuctionQuote]:
-        import _kline_store as K
+        import kline_store as K
         store = K.load_store()
         universe = set(codes or []) if codes else None
         out: List[AuctionQuote] = []
@@ -277,7 +277,7 @@ class TencentL1Source(AuctionSource):
 
     def available(self) -> bool:
         try:
-            import _auction  # noqa: F401
+            import auction as _auction  # noqa: F401
             return True
         except Exception:
             return False
@@ -285,7 +285,7 @@ class TencentL1Source(AuctionSource):
     def fetch(self, codes=None, asof=None) -> List[AuctionQuote]:
         if not codes:
             return []
-        import _auction as A
+        import auction as A
         rows = A.live(list(codes))
         out = []
         for r in rows:

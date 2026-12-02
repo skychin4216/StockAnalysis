@@ -117,7 +117,7 @@ def ensure_fresh_cache():
     （2026-09-10 修：原走 _etf_buy.ensure_data 默认 10 天窗口，09-04 的数据被
     判为「已就绪」永不刷新，当日 09-10 的 ETF 选股实际用 09-04 收盘）。
     """
-    import _etf_buy
+    import etf_buy as _etf_buy
     print("[fetch] 断点续拉行情（要求追到最近工作日）…")
     cache = _etf_buy.ensure_data(_etf_buy.ETF_POOL + [_etf_buy.IDX_300],
                                 max_stale_days=0)

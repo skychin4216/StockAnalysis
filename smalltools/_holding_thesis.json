@@ -1,5 +1,5 @@
 {
-  "_comment": "实仓个股画像：供 _publish_candidates.py 盘中/收盘实仓建议引用。soft=true 表示逻辑票（基本面有预期），破 -8% 不机械喊止损清仓，改按 tone 给分档操作。维护方式：随对话/研报更新本文件。",
+  "_comment": "实仓个股画像：供 publish_candidates.py 盘中/收盘实仓建议引用。soft=true 表示逻辑票（基本面有预期），破 -8% 不机械喊止损清仓，改按 tone 给分档操作。维护方式：随对话/研报更新本文件。",
   "002384": {
     "name": "东山精密",
     "soft": true,

@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 import _ab_validation as abv
-from _full_cycle_backtest import sell_rule_for, sell_rule_auto, vol20_at
+from full_cycle_backtest import sell_rule_for, sell_rule_auto, vol20_at
 
 POOLS = {
     "H": ["wf_H_1518.json"],

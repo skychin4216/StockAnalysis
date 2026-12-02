@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """强势票启动（PC · 雷达内页，镜像 APK 埋伏面板的「强势」列）
 
-算法单一事实源 = `smalltools/bt/_strong_pattern.py`（与 APK `LimitLeaderRank.patternScore` 同式）。
+算法单一事实源 = `smalltools/bt/strong_pattern.py`（与 APK `LimitLeaderRank.patternScore` 同式）。
 本页只做展示：
 
     首板（今日首板，强分≥40）/ 回踩（断板 1~3 日守 MA5，强分+35≥55）/ 2~4 连板
@@ -41,9 +41,9 @@ class _ScanThread(QThread):
 
     def run(self):
         try:
-            import _bootstrap
+            import bootstrap as _bootstrap
             _bootstrap.ensure_path()
-            import _strong_pattern as sp
+            import strong_pattern as sp
             self.done.emit(sp.scan(only_main=self.only_main), "")
         except Exception as e:  # noqa: BLE001
             self.done.emit([], "%s: %s" % (type(e).__name__, e))
@@ -158,7 +158,7 @@ class StrongTab(QWidget):
         r = self._rows[row]
         try:
             from ui.gui.stock_tab import KlineDialog
-            import _kline_store
+            import kline_store as _kline_store
             snaps = (_kline_store.load_store().get(r["code"]) or {}).get("snaps") or []
             if not snaps:
                 return

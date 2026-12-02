@@ -5,12 +5,12 @@
 抄底 / ETF / 高息 / 因子 / 指标 收拢成一页，并在最前面加「雷达 TOP10」。
 
 PC 端在本就是多 Tab，不需要隐藏旧入口，本页做两件事：
-1. **展示雷达 TOP10** —— 读 `data/_ambush_top5.json`（`smalltools/_ambush_rank.py` 产出，
+1. **展示雷达 TOP10** —— 读 `data/_ambush_top5.json`（`smalltools/ambush_rank.py` 产出，
    守护经 COS 下发到手机 `filesDir/ambush_top5.json`，两端同一份数据、同一套打分）；
 2. **五路入口跳转** —— 抄底 / ETF / 高息 / 因子 / K线趋势（技术指标），
    等价于 APK 雷达页的二级页签。
 
-只展示与跳转，不重写任何算法；TOP10 的打分口径全在 `_ambush_rank.py` 里。
+只展示与跳转，不重写任何算法；TOP10 的打分口径全在 `ambush_rank.py` 里。
 """
 from __future__ import annotations
 
@@ -77,7 +77,7 @@ class AmbushTab(QWidget):
         top.addWidget(title)
         top.addStretch(1)
         self.btn_rank = QPushButton("重算")
-        self.btn_rank.setToolTip("跑 smalltools/_ambush_rank.py 重新聚合打分并落盘 data/_ambush_top5.json")
+        self.btn_rank.setToolTip("跑 smalltools/ambush_rank.py 重新聚合打分并落盘 data/_ambush_top5.json")
         self.btn_rank.clicked.connect(self.rebuild)
         top.addWidget(self.btn_rank)
         lay.addLayout(top)
@@ -115,7 +115,7 @@ class AmbushTab(QWidget):
         nav.addStretch(1)
         lay.addLayout(nav)
 
-        self.note = QLabel("打分口径：smalltools/_ambush_rank.py（展示层排序，不影响选股链）")
+        self.note = QLabel("打分口径：smalltools/ambush_rank.py（展示层排序，不影响选股链）")
         self.note.setStyleSheet("color:#78909C; font-size:10px;")
         lay.addWidget(self.note)
 
@@ -199,7 +199,7 @@ class AmbushTab(QWidget):
         self.status.setText("正在重算雷达 TOP10…")
         self.btn_rank.setEnabled(False)
         try:
-            import _ambush_rank  # type: ignore
+            import ambush_rank as _ambush_rank  # type: ignore
             _ambush_rank.main(["--save"])
             self.reload()
         except Exception as e:  # noqa: BLE001

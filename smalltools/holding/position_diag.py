@@ -42,14 +42,14 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 DATA = os.path.join(ROOT, "data")
 
 
 # ── 基础工具 ──────────────────────────────────────────────────────────────
 def _snaps(code):
-    from _kline_store import load_store
+    from kline_store import load_store
     store = load_store()
     v = store.get(code) or store.get(_with_prefix(code)) or {}
     return (v.get("snaps") or []), (v.get("name") or "")
@@ -130,7 +130,7 @@ def diag(code, cost=None, qty=None, asof=None):
     # ④ 主力阶段
     mf = {}
     try:
-        import _main_force
+        import main_force as _main_force
         r = _main_force.detect(snaps) or {}
         if isinstance(r, dict):
             mf = {k: r.get(k) for k in ("phase", "conf", "sd", "chg20", "volr", "hint")
@@ -141,7 +141,7 @@ def diag(code, cost=None, qty=None, asof=None):
     # ⑤ 大盘三态
     market = None
     try:
-        import _market_env
+        import market_env as _market_env
         idx = _snaps("sh000001")[0]
         market = _market_env.state3(idx)
     except Exception:

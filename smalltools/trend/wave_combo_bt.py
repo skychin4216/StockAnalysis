@@ -24,14 +24,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
-import _kline_store as K
-import _wave_trough_bt as WT
-from _resonance_signals import _signal_points
+import kline_store as K
+import wave_trough_bt as WT
+from resonance_signals import _signal_points
 
 try:
-    import _wave_point6 as P6
+    import wave_point6 as P6
     HAS_P6 = True
 except Exception:
     HAS_P6 = False

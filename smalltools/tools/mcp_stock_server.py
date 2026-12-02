@@ -2,7 +2,7 @@
 """
 股票数据 MCP server（stdio，纯 JSON-RPC，不依赖 mcp 第三方包，任何 python 环境可跑）。
 
-暴露 4 个工具，底层复用 smalltools/_ask_data.py（离线 kline_store + 腾讯实时接口）：
+暴露 4 个工具，底层复用 smalltools/ask_data.py（离线 kline_store + 腾讯实时接口）：
   · get_kline       近 N 日 OHLC + 振幅体制(§4.9)
   · get_realtime    腾讯实时价 / 涨跌幅
   · get_fundamentals PE/PB/营收/净利/总市值
@@ -74,7 +74,7 @@ TOOLS = [
 
 
 def _dispatch(name, args):
-    import _ask_data as ad
+    import ask_data as ad
     a = types.SimpleNamespace
     if name == "get_kline":
         return ad.cmd_kline(a(code=args.get("code"), days=int(args.get("days", 60))))

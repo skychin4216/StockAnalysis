@@ -19,28 +19,28 @@ TOOLS=os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 _bs_path.ensure_path()
 
 
 def _peaks(snaps):
     """BB/OBV 谷拐买点集 / 峰拐卖点集（复用 wave 单一事实源）。"""
     try:
-        from _wave_system_bt import build_turn_maps
+        from wave_system_bt import build_turn_maps
         return build_turn_maps(snaps)
     except Exception:
         return set(), set()
 
 
 def _wr_series(snaps, p=10):
-    from _resonance_signals import _wr
+    from resonance_signals import _wr
     h=[float(s['high']) for s in snaps]; l=[float(s['low']) for s in snaps]
     c=[float(s['close']) for s in snaps]
     return _wr(h,l,c,p)
 
 
 def _kdj_j(snaps, n=9):
-    from _resonance_signals import _skdj
+    from resonance_signals import _skdj
     h=[float(s['high']) for s in snaps]; l=[float(s['low']) for s in snaps]
     c=[float(s['close']) for s in snaps]
     k,d=_skdj(h,l,c,n)
@@ -147,7 +147,7 @@ def risk_action(snaps, cost=None, qty=None, i=None):
 
 
 if __name__=='__main__':
-    import json, _kline_store as K
+    import json, kline_store as K
     st=K.load_store()
     for code in ('sh600188','sh600362','sh601899','sz002579'):
         e=st.get(code,{})

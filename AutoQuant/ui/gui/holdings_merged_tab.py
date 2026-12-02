@@ -12,7 +12,7 @@ APK 对应实现：com.chin.stockanalysis.strategy.trade.HoldingsMergedFragment
   - 解套    ：复用 TradeWorkbenchTab(mode="un")
   - 账户管理：编辑 holdings.csv（手动录入持仓）
 
-计算口径全部复用 smalltools/_trade_params.py（与 APK TradeTechExtras / localTRange 同口径）。
+计算口径全部复用 smalltools/trade_params.py（与 APK TradeTechExtras / localTRange 同口径）。
 """
 import os
 import sys
@@ -32,7 +32,7 @@ for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "smalltools"))
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import _trade_params as tp  # noqa: E402
+import trade_params as tp  # noqa: E402
 from ui.paths import app_path  # noqa: E402
 
 
@@ -91,7 +91,7 @@ class PositionEditDialog(QDialog):
         if not code or self.ed_name.text().strip():
             return
         try:
-            import _review_tools as RT
+            import review_tools as RT
             bars = RT._Bars()
             nm = bars.name(code) if hasattr(bars, "name") else ""
             if nm:
@@ -532,7 +532,7 @@ class WatchlistTab(QWidget):
     因为有时候拿到比较准的信息，需要 exe/apk 观察合适的时机买入。」
 
     与持仓的区别：持仓=已买（做T/解套/削仓），观察池=**还没买**，只回答「现在能不能买」。
-    数据 `data/_watchlist.json`，逻辑与 CLI 共用 `smalltools/_watchlist.py`（不复制一份算法）。
+    数据 `data/_watchlist.json`，逻辑与 CLI 共用 `smalltools/watchlist.py`（不复制一份算法）。
     档位与做T计划**同源**：`_t_range.predict_range`（20日振幅中位 + 上行占比，无未来函数），
     所以这里显示的低吸区 = 做T计划里的低吸区。
     """
@@ -586,7 +586,7 @@ class WatchlistTab(QWidget):
     def refresh(self):
         self._loaded = True
         try:
-            import _watchlist as WL
+            import watchlist as WL
             self.rows = WL.status()
         except Exception as e:  # noqa: BLE001
             self.rows = []
@@ -627,7 +627,7 @@ class WatchlistTab(QWidget):
         target, ok3 = QInputDialog.getDouble(
             self, "目标买入价", "低于此价时提示「到手价」（0 = 不设）：", 0.0, 0.0, 100000.0, 2)
         try:
-            import _watchlist as WL
+            import watchlist as WL
             WL.add(code.strip(), note=note.strip() if ok2 else "",
                    target_low=(target if ok3 and target > 0 else None), source="exe")
         except Exception as e:  # noqa: BLE001
@@ -642,7 +642,7 @@ class WatchlistTab(QWidget):
             return
         code = self.table.item(it.row(), 0).text()
         try:
-            import _watchlist as WL
+            import watchlist as WL
             WL.remove(code)
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "移除失败", str(e))

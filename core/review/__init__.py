@@ -1,10 +1,10 @@
 """复盘回溯层（core.review）：命中率 / 亏损诊断 / 归因。
 
 现有脚本（统一收口到本层，供 exe/守护 调用）：
-  - _self_review.py    每日选股记忆+自检（命中率 vs walk-forward 基线，出收紧/放松建议）
+  - self_review.py    每日选股记忆+自检（命中率 vs walk-forward 基线，出收紧/放松建议）
   - loss/loss_diagnose.py  亏损诊断（为什么亏）
-  - _pick_attribution.py 选股归因（为什么选到/没选到）
-  - _review_backtest.py / _six_month_review.py 区间复盘
+  - pick_attribution.py 选股归因（为什么选到/没选到）
+  - review_backtest.py / six_month_review.py 区间复盘
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ def run_daily_review(asof=None):
     _small = _smalltools()
     if _small not in sys.path:
         sys.path.insert(0, _small)
-    cmd = [sys.executable, os.path.join(_small, "_self_review.py")]
+    cmd = [sys.executable, os.path.join(_small, "self_review.py")]
     if asof:
         cmd += ["--asof", asof]
     cmd += ["--record", "--evaluate", "--report"]
@@ -48,7 +48,7 @@ def attribution(asof=None):
     _small = _smalltools()
     if _small not in sys.path:
         sys.path.insert(0, _small)
-    cmd = [sys.executable, os.path.join(_small, "_pick_attribution.py")]
+    cmd = [sys.executable, os.path.join(_small, "pick_attribution.py")]
     if asof:
         cmd += ["--asof", asof]
     return subprocess.run(cmd, capture_output=True, text=True)
@@ -59,7 +59,7 @@ def six_month(asof=None):
     _small = _smalltools()
     if _small not in sys.path:
         sys.path.insert(0, _small)
-    cmd = [sys.executable, os.path.join(_small, "_six_month_review.py")]
+    cmd = [sys.executable, os.path.join(_small, "six_month_review.py")]
     if asof:
         cmd += ["--asof", asof]
     return subprocess.run(cmd, capture_output=True, text=True)

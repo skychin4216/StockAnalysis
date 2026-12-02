@@ -27,13 +27,13 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 
-import _kline_store as K
-import _resonance_signals as S
-import _resonance_trade as RT
-import _trend_gate as T
+import kline_store as K
+import resonance_signals as S
+import resonance_trade as RT
+import trend_gate as T
 
 OUT = os.path.join(ROOT, "data", "_stats", "wave_allow_ab.json")
 START = "2024-01-01"

@@ -30,7 +30,7 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 
 DEFAULT_WATCHLIST_KEY = "stockanalysis/quant/watchlist_latest.json"
@@ -66,7 +66,7 @@ def apply(doc, log=None):
     doc = {"asof": ..., "items": [{stock_code, stock_name, source, ...}, ...]}
     返回 {"added": n, "updated": n, "skipped": n, "asof": ...}
     """
-    import _watchlist as W
+    import watchlist as W
     stat = {"added": 0, "updated": 0, "skipped": 0, "asof": str((doc or {}).get("asof") or "")}
     items = (doc or {}).get("items") or []
     if not isinstance(items, list):

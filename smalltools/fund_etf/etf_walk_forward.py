@@ -2,7 +2,7 @@
 """
 ETF 选股 walk-forward 样本外验证（2023-08-15 ~ 2026-08-15）
 ========================================================================
-方法论（与 _walk_forward.py 完全对齐：月度滚动 IS/OOS、无未来函数）：
+方法论（与 walk_forward.py 完全对齐：月度滚动 IS/OOS、无未来函数）：
 
 - 候选池：data/_etf_holdings.json 的 27 只行业/主题 ETF（与 etf_ambush 同源）。
 - 筛选规则（轻量、可解释，替代 etf_ambush 的复杂因子做验证用）：
@@ -30,11 +30,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 
-from _full_cycle_backtest import load_cache, market_state, simulate_trade, stats  # noqa: E402
-import _kline_store  # noqa: E402
+from full_cycle_backtest import load_cache, market_state, simulate_trade, stats  # noqa: E402
+import kline_store as _kline_store  # noqa: E402
 
 _ENV_S = (os.environ.get("WF_START") or "").strip()
 _ENV_E = (os.environ.get("WF_END") or "").strip()

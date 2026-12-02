@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """「我的工作台」统一回测 Tab（exe 侧，对应 APK 我的工作台 回测能力）。
 
-封装 smalltools/_workbench.py 四策略回测：选股 / 做T / 解套 / 抄底。
+封装 smalltools/workbench.py 四策略回测：选股 / 做T / 解套 / 抄底。
 子进程运行，stdout 实时回填到文本框，不阻塞 UI。
 
 另含「成本分析」页：调 smalltools/_chip_dist.summary 输出
@@ -63,7 +63,7 @@ class _CostThread(QThread):
         try:
             if _SMALL not in sys.path:
                 sys.path.insert(0, _SMALL)
-            import _chip_dist  # noqa: E402
+            import chip_dist as _chip_dist  # noqa: E402
             self.line.emit("代码  名称  现价 | 套牢盘成本(+%) / 主力成交密集(+%) / 被守护底线(+%, 守/破)")
             for c in self.codes:
                 try:
@@ -189,7 +189,7 @@ class WorkbenchBacktestTab(QTabWidget):
         start = self.ed_start.text().strip()
         end = self.ed_end.text().strip()
         dynamic = self.chk_dyn.currentText().startswith("开")
-        wb = os.path.join(_SMALL, "_workbench.py")
+        wb = os.path.join(_SMALL, "workbench.py")
         args = [sys.executable, wb, "--strategy", strat, "--start", start, "--end", end]
         if strat == "trade" and dynamic:
             args.append("--dynamic")

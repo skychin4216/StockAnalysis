@@ -28,21 +28,21 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 _bs_path.ensure_path()
 
 from backtest_guangmo import analyze_snaps, get_index_dir, compute_hotness, ensure_sector_context  # noqa: E402
-from _full_cycle_backtest import INDEXES, load_cache       # noqa: E402
-import _dag_node_params as D                               # noqa: E402
+from full_cycle_backtest import INDEXES, load_cache       # noqa: E402
+import dag_node_params as D                               # noqa: E402
 
 try:
-    from _resonance_engine_bt import signal_points  # 7 指标买卖点（与 APK TechSignalEngine 同口径）
+    from resonance_engine_bt import signal_points  # 7 指标买卖点（与 APK TechSignalEngine 同口径）
     _HAS_RESONANCE = True
 except Exception:
     _HAS_RESONANCE = False
 
 try:
-    from _divergence import divergence_3d, divergence_score, divergence_regime_coef
+    from divergence import divergence_3d, divergence_score, divergence_regime_coef
     _HAS_DIVERGENCE = True
 except Exception:
     _HAS_DIVERGENCE = False

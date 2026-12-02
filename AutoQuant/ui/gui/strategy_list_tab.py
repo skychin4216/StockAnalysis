@@ -20,7 +20,7 @@
 ```
 
 数据源：`app/src/main/assets/usecases/*_usecase.xml`（与 APK/PC 选股同一条链的单一事实源），
-不再自造策略。执行 = 调 `smalltools/_quad_refresh.py --types 短线,中线,长线,基金`
+不再自造策略。执行 = 调 `smalltools/quad_refresh.py --types 短线,中线,长线,基金`
 （等价 APK 的 `runThreePeriodsAndEtf()`）。
 """
 from __future__ import annotations
@@ -337,7 +337,7 @@ class StrategyListTab(QWidget):
         types = list(dict.fromkeys(types)) or ["短线", "中线", "长线", "基金"]
 
         st_dir = os.path.join(_app_root(), "smalltools")
-        script = os.path.join(st_dir, "_quad_refresh.py")
+        script = os.path.join(st_dir, "quad_refresh.py")
         if not os.path.isfile(script):
             self._log("找不到 %s" % script)
             return

@@ -4,9 +4,9 @@
 三个子页，全部读 smalltools 落的文件 / 用 smalltools 跑，exe 只做展示：
   ① 正确率基线：`data/backtest/accuracy/history.jsonl`（每次 usecase 回测一行，
      三周期+基金 n/正确率/均收益/盈亏比/累计/回撤，并与上一次对比 Δ）
-  ② 低位大阳线：`data/_big_yang_scan.json`（`_big_yang_low_pos.py --scan` 的当日扫描：
+  ② 低位大阳线：`data/_big_yang_scan.json`（`big_yang_low_pos.py --scan` 的当日扫描：
      涨≥7% + 量比<1.8 + pos60≤-15% = 历史胜率最高档）
-  ③ 中线选股回测：`data/_stats/mid_select_bt.json`（`_mid_select_bt.py` 的产物：
+  ③ 中线选股回测：`data/_stats/mid_select_bt.json`（`mid_select_bt.py` 的产物：
      按大盘牛/震荡/熊/崩跌分组，对比五种中线选股思路的 f20 胜率与均收益）
 """
 import json
@@ -88,7 +88,7 @@ class StatsTab(QWidget):
     def reload_bt(self):
         path = os.path.join(self.data or "", "backtest", "accuracy", "history.jsonl")
         if not os.path.isfile(path):
-            self.bt_status.setText("未找到 %s（先跑 _usecase_bt_accuracy.py）" % path)
+            self.bt_status.setText("未找到 %s（先跑 usecase_bt_accuracy.py）" % path)
             return
         entries = []
         try:
@@ -146,7 +146,7 @@ class StatsTab(QWidget):
         if not self.st_dir or not self.py:
             self.bt_status.setText("需要 smalltools 目录 + python 解释器")
             return
-        script = os.path.join(self.st_dir, "_usecase_bt_accuracy.py")
+        script = os.path.join(self.st_dir, "usecase_bt_accuracy.py")
         self.bt_log.clear()
         self.bt_status.setText("⏳ 回测中（41 个锚点，约 25~40 分钟）…")
         self.bt_proc = QProcess(self)
@@ -220,7 +220,7 @@ class StatsTab(QWidget):
         if not self.st_dir or not self.py:
             self.scan_status.setText("需要 smalltools 目录 + python 解释器")
             return
-        script = os.path.join(self.st_dir, "_big_yang_low_pos.py")
+        script = os.path.join(self.st_dir, "big_yang_low_pos.py")
         self.scan_status.setText("⏳ 扫描中（加载 kline_store 约 20s）…")
         self.scan_proc = QProcess(self)
         self.scan_proc.setWorkingDirectory(self.st_dir)
@@ -343,7 +343,7 @@ class StatsTab(QWidget):
         if not self.st_dir or not self.py:
             self.mid_status.setText("需要 smalltools 目录 + python 解释器")
             return
-        script = os.path.join(self.st_dir, "_mid_select_bt.py")
+        script = os.path.join(self.st_dir, "mid_select_bt.py")
         self.mid_log.clear()
         self.mid_status.setText("⏳ 回测中（step=%d 月 / 每种思路取 %d 只）…"
                                 % (self.mid_step.value(), self.mid_k.value()))

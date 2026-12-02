@@ -162,7 +162,7 @@ def _bars_from_store(code, count):
     _syspath()
     from core.trading.instrument import normalize
     ins = normalize(code)
-    import _kline_store as ks
+    import kline_store as ks
     store = ks.load_store() or {}
     for key in (ins.secid, ins.xt, ins.bare):
         snaps = (store.get(key) or {}).get("snaps") or []

@@ -25,7 +25,7 @@ PC 的 `usecase_pipeline.py` 与 APK 的 Kotlin 节点**各自实现、同读一
 ## 落地方式
 
 ```bash
-python _vpaper.py --contract          # 导出到 assets
+python vpaper.py --contract          # 导出到 assets
 ```
 
 产物：
@@ -113,7 +113,7 @@ def build_contract() -> Dict:
     }
     return {
         "_comment": "由 smalltools/securities/contract.py 生成，请勿手改；"
-                    "改契约请改代码后重跑 `python _vpaper.py --contract`",
+                    "改契约请改代码后重跑 `python vpaper.py --contract`",
         "version": 1,
         "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "conventions": {

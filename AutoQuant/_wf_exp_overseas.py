@@ -2,7 +2,7 @@
 """外围隔夜大跌禁开仓实验：对比 baseline 与「外围大跌日禁开仓」策略。
 
 外围代理：A股纳指100ETF(sh513100) + 中韩半导体ETF(sh513310)，双代理加权
-          （见 smalltools/_overseas_fetch.py / _overseas_factor.py）。
+          （见 smalltools/overseas_fetch.py / overseas_factor.py）。
 逻辑：A股 T 日开盘时已知道 T-1 夜外围走势（ETF[T-1] 相对 ETF[T-2] 涨跌幅）。
       外围加权跌幅 ≤ 阈值（-1.0% / -1.5%）判定外围大跌 → T 日禁开仓。
 
@@ -19,8 +19,8 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, SMALLTOOLS)
 
 import walk_forward as runner      # noqa: E402
-import _walk_forward as wf         # noqa: E402
-from _overseas_factor import OverseasFactor, PROXY_WEIGHTS  # noqa: E402
+import walk_forward as wf         # noqa: E402
+from overseas_factor import OverseasFactor, PROXY_WEIGHTS  # noqa: E402
 
 
 def overseas_guard_collect(factor, only_short=False):
@@ -69,10 +69,10 @@ def main():
     ap.add_argument("--modes", default="all")
     args = ap.parse_args()
 
-    import _overseas_factor
+    import overseas_factor as _overseas_factor
     factor = OverseasFactor()
     if not factor.weights:
-        print("缺少外围缓存，请先运行: python smalltools/_overseas_fetch.py")
+        print("缺少外围缓存，请先运行: python smalltools/overseas_fetch.py")
         return 1
 
     modes = list(MODES) if args.modes == "all" else [m.strip() for m in args.modes.split(",")]
@@ -85,7 +85,7 @@ def main():
           f"代理权重={PROXY_WEIGHTS}")
     print("=" * 130)
 
-    import _walk_forward as _wf_raw
+    import walk_forward as _wf_raw
     orig_collect = _wf_raw.collect_signals_window  # 原始实现（baseline 用）
 
     results = {}

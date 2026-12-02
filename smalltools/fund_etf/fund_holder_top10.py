@@ -34,7 +34,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 _bs_path.ensure_path()
 
 import etf_share_flow as esf  # noqa: E402  复用正式解析链路（单一事实源，勿另写解析）

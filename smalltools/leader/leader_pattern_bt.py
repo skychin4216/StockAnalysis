@@ -26,8 +26,8 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 ROOT = _ROOT
-import _kline_store as K
-from _wave_main_battle import is_buy as wbo_buy
+import kline_store as K
+from wave_main_battle import is_buy as wbo_buy
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'yao_pattern_bt.json')
 POL = ('Y0_base','Y1_trend','Y2_rebound','Y3_trend_wbo','Y4_rebound_turn','Y5_both')

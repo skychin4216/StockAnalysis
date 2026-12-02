@@ -22,32 +22,32 @@ USECASES_DIR = os.path.join(ROOT, "app", "src", "main", "assets", "usecases")
 for _p in (HERE, TOOLS, ROOT, USECASES_DIR):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap as _bs_path  # noqa: E402
+import bootstrap as _bs_path  # noqa: E402
 _bs_path.ensure_path()
 
 import usecase_pipeline as up  # noqa: E402
 
 # ── 复用既有实现 ──────────────────────────────────────────────────────────
-from _t_trade_usecase import (  # noqa: E402
+from t_trade_usecase import (  # noqa: E402
     _tt_load_holdings, _tt_snaps, _tt_basics, _tt_inst_intent, _tt_detect_patterns,
     _tt_synthesize, _tt_render, _tt_news_strength, _tt_news_guard, _tt_news_items,
     _tt_market_ctx, _tt_next_trade_date, _tt_slot_scale, _tt_rt_currents, _tt_live_snaps,
     _tt_sector_trend, _TT_ENV, _TT_LAST, register_t_trade_modules,
 )
-from _holdings_flow_daemon import (  # noqa: E402
+from holdings_flow_daemon import (  # noqa: E402
     load_holdings, _tencent_one, _em_perf_map, _macd_of, _check_holding,
     _check_mainforce, _check_trim_advice, _check_unwind, _check_sectors,
     _fed_hike_phase, _board_flow, _read_state, _write_state, _dedup_ok, _mark_pushed,
     in_trading_time, HOLDINGS_JSON, HOLDING_DEDUP_HOURS, LAST_REPORT,
 )
-from _dynamic_sell import build_plan as ds_build_plan  # noqa: E402
-from _t_decision import decide  # noqa: E402
+from dynamic_sell import build_plan as ds_build_plan  # noqa: E402
+from t_decision import decide  # noqa: E402
 try:
-    import _account_labels as AL
+    import account_labels as AL
 except ImportError:
     import importlib
-    AL = importlib.import_module("smalltools._account_labels")
-from _t_range import predict_range, mood_of, apply_mood, tiers, build_plan as tr_build_plan  # noqa: E402
+    AL = importlib.import_module("smalltools.account_labels")
+from t_range import predict_range, mood_of, apply_mood, tiers, build_plan as tr_build_plan  # noqa: E402
 
 
 # ── 小工具 ───────────────────────────────────────────────────────────────
@@ -297,7 +297,7 @@ def hm_regime_gate(ctx, node, inputs):
     state = ctx.hm_state
     force = ctx.hm_force
     try:
-        import _regime_exit_monitor as _rem
+        import regime_exit_monitor as _rem
         st = _rem.regime_state()
         if not st:
             return {"msgs": []}
@@ -323,7 +323,7 @@ def hm_export_gate(ctx, node, inputs):
     state = ctx.hm_state
     force = ctx.hm_force
     try:
-        from _event_kb import export_control_holdings_risk
+        from event_kb import export_control_holdings_risk
         today = datetime.date.today().strftime("%Y-%m-%d")
         for kind, code, name, ind, ev in export_control_holdings_risk(ctx.holdings or [], today):
             key = "exportctl:%s" % code

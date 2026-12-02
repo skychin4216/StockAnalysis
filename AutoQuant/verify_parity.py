@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """app(Kotlin) vs PC(python) 一致性验证
 ========================================================================
-迁移自 smalltools/_verify_parity.py，数据源统一改为 AutoQuant data/cache/*.csv。
+迁移自 smalltools/verify_parity.py，数据源统一改为 AutoQuant data/cache/*.csv。
 
 Part 1  模型推理一致性：MlKnnModel.kt 的 KNN 打分 vs sklearn KNeighborsClassifier
         （同一模型文件 ml_knn_long.json，期望最大误差 < 1e-9）

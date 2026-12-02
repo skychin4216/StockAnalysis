@@ -5,7 +5,7 @@
 ps1 或 codebuddy skill 管；exe 里只能看到「选股推送」那一个（旧 `DaemonTab` 嵌在
 选股建仓页、且按钮被 hide）。
 
-本 Tab 是**统一控制层的 exe 前端**：所有操作都走 `smalltools/daemon/_daemon_ctl.py`
+本 Tab 是**统一控制层的 exe 前端**：所有操作都走 `smalltools/daemon/daemon_ctl.py`
 （与 codebuddy skill、命令行**同一实现**，避免三套逻辑漂移）。
 
 功能：
@@ -39,17 +39,17 @@ _COLS = ["守护", "状态", "PID", "日志心跳", "说明"]
 def _load_daemon_ctl():
     """加载 smalltools.daemon._daemon_ctl（frozen 已收集；源码模式补 sys.path）。"""
     try:
-        import _bootstrap as _bs_path  # noqa: PLC0415
+        import bootstrap as _bs_path  # noqa: PLC0415
         _bs_path.ensure_path()
     except Exception:
         pass
     if "_daemon_ctl" not in sys.modules:
         try:
-            import _daemon_ctl  # noqa: PLC0415  (frozen: PyInstaller 已收集)
+            import daemon_ctl as _daemon_ctl  # noqa: PLC0415  (frozen: PyInstaller 已收集)
         except ImportError:
             if os.path.isdir(_SMALLTOOLS_DIR) and _SMALLTOOLS_DIR not in sys.path:
                 sys.path.insert(0, _SMALLTOOLS_DIR)
-            import _daemon_ctl  # noqa: PLC0415
+            import daemon_ctl as _daemon_ctl  # noqa: PLC0415
     return sys.modules["_daemon_ctl"]
 
 
@@ -72,7 +72,7 @@ class DaemonCenterTab(QWidget):
         layout = QVBoxLayout(self)
 
         tip = QLabel(
-            "后台守护总控（与 codebuddy skill / 命令行共用 smalltools/daemon/_daemon_ctl.py）：\n"
+            "后台守护总控（与 codebuddy skill / 命令行共用 smalltools/daemon/daemon_ctl.py）：\n"
             "· publish 盘段推送（选股/情报/复盘）   · scan 盘中情报扫描（快讯/研报/亚太）\n"
             "· holdings_flow 持仓+板块资金流监控   · bridge 手机桥（本机API+COS中继）\n"
             "「心跳超时」按交易时段动态判定（盘中 20 分钟 / 盘后 3 小时 / 非交易日 4 小时），\n"

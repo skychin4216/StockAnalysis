@@ -2,7 +2,7 @@
 """
 AI 精选（ML 选股引擎）：KNN + XGBoost
 ========================================================================
-从 smalltools/_ml_predict.py 移植到 AutoQuant。把 IC 排序器（线性秩相关）
+从 smalltools/ml_predict.py 移植到 AutoQuant。把 IC 排序器（线性秩相关）
 升级为非线性 ML 模型，验证 KNN/XGBoost 在四周期上是否比 IC 排序选出
 更高收益的组合。
 

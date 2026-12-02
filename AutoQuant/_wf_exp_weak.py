@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import walk_forward as runner          # noqa: E402
-import _walk_forward as wf             # noqa: E402
+import walk_forward as wf             # noqa: E402
 
 WEAK_STATES = ("BEARISH", "CRASH")
 

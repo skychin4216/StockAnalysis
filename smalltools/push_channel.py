@@ -50,7 +50,7 @@ _auto_detect_proxy()
 
 # 2026-09-19 用户需求：URL 统一走 data/datasources.json（_sources），缺失回退硬编码
 try:
-    import _sources as _SRC
+    import sources as _SRC
     WECOM_BASE = _SRC.url("wechat_webhook")
     _WECOM_MEDIA = _SRC.url("wechat_upload_media")
     _PUSHPLUS = _SRC.url("pushplus")

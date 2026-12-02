@@ -59,7 +59,7 @@ def _synth(n=40, base=10.0):
 
 # ── 1) exe/smalltools 核心算法不变量 ─────────────────────────────────
 def t_dynamic_sell():
-    import _dynamic_sell as DS
+    import dynamic_sell as DS
     for period in ("SHORT", "MID", "LONG"):
         for severe in (False, True):
             plan = DS.build_plan(10.0, period=period, day=0, lots=3,
@@ -86,7 +86,7 @@ def t_dynamic_sell():
 
 
 def t_t_range():
-    import _t_range as TR
+    import t_range as TR
     snaps = _synth(40)
     rng = TR.predict_range(snaps)
     lo, hi = rng.get("pred_low"), rng.get("pred_high")
@@ -104,7 +104,7 @@ def t_t_range():
 
 
 def t_dividend_score():
-    import _dividend_watch as DW
+    import dividend_watch as DW
     g = [DW.grade_of(s) for s in (100, 70, 60, 55, 45, 42, 10)]
     if g[0] != "S" or g[3] != "A" or g[5] != "B":
         raise AssertionError("评级边界异常: %s" % g)
@@ -120,7 +120,7 @@ def t_dividend_score():
 
 
 def t_table_img():
-    import _table_img as TI
+    import table_img as TI
     out = os.path.join(tempfile.gettempdir(), "selfcheck_table.png")
     TI.render_table("自检", ["A", "B"], [["1", "2"], ["3", "4"]], out)
     size = os.path.getsize(out) if os.path.exists(out) else 0
@@ -132,8 +132,8 @@ def t_table_img():
 def t_unwind():
     """解套：除了字段完整性，重点验「补仓参考价不能高于现价」——这是 2026-10-29 审计发现的真 bug：
     `support = max(recent_low, ma10*0.99, ma20*0.98)` 在深跌票里会高于市价，
-    于是文案给出「于 X 补仓」而 X > 现价（PC `_unwind.py` 与 APK `PositionUnwindAnalyzer.kt` 同病）。"""
-    import _unwind as UW
+    于是文案给出「于 X 补仓」而 X > 现价（PC `unwind.py` 与 APK `PositionUnwindAnalyzer.kt` 同病）。"""
+    import unwind as UW
     price = 18.0
     r = UW.analyze_snaps(_synth(60, base=20.0), price=price, cost=22.0, qty=1000)
     if not isinstance(r, dict) or "loss_pct" not in r:
@@ -173,7 +173,7 @@ def _regex_nums(text, patterns):
 
 
 def t_sync_dividend():
-    py = _read(os.path.join(SMALL, "_dividend_watch.py"))
+    py = _read(os.path.join(SMALL, "dividend_watch.py"))
     kt = _read(os.path.join(KT, "strategy", "data", "DividendScanner.kt"))
     pairs = [("MIN_DIV_YIELD", r"MIN_DIV_YIELD\s*=\s*([\d.]+)"),
              ("HIGH_DIV_YIELD", r"HIGH_DIV_YIELD\s*=\s*([\d.]+)"),
@@ -189,7 +189,7 @@ def t_sync_dividend():
 
 
 def t_sync_dip():
-    py = _read(os.path.join(SMALL, "_dip_scan.py"))
+    py = _read(os.path.join(SMALL, "dip_scan.py"))
     kt = _read(os.path.join(KT, "strategy", "trade", "QuantWorkbenchFragment.kt"))
     py_nums = {"streak_hot": r"st\s*>=\s*(\d+)",
                "drop_deep": r"drop\s*>=\s*(\d+)",

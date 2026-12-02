@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""复盘工具台（2026-09-18 新增；核心引擎 = smalltools/_review_tools.py）。
+"""复盘工具台（2026-09-18 新增；核心引擎 = smalltools/review_tools.py）。
 
-一键按钮 → 子进程运行 _review_tools.py 对应子命令（--json）→ 渲染表格：
+一键按钮 → 子进程运行 review_tools.py 对应子命令（--json）→ 渲染表格：
   选股复盘   近N日选股 T+1/T+3 胜率/超额 vs 上证 + 高PE/亏损占比（A2闸口径）
   信号票巡诊 近N日逐票：主力成本/PE静/PB/营收/净利/ROE/PEG/距60高 + 入选后
                 1~5日/至今涨跌（涨红跌绿；统一表基本面口径，2026-09-18 需求）
@@ -26,7 +26,7 @@ from PyQt5.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QHBoxLayout,
 _SMALLTOOLS = os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
                  "smalltools"))
-_TOOL = os.path.join(_SMALLTOOLS, "_review_tools.py")
+_TOOL = os.path.join(_SMALLTOOLS, "review_tools.py")
 
 
 def _data_dir():
@@ -68,7 +68,7 @@ def _pct_val(v):
 
 
 class ReviewWorker(QThread):
-    """后台跑 _review_tools.py 子命令，解析 __JSON__ 结果。"""
+    """后台跑 review_tools.py 子命令，解析 __JSON__ 结果。"""
     done_signal = pyqtSignal(object)
     error_signal = pyqtSignal(str)
 
@@ -80,11 +80,11 @@ class ReviewWorker(QThread):
     def _run_inproc(self):
         """frozen 态：进程内调用 _review_tools.main()（读 sys.argv、打印 __JSON__）。"""
         import io
-        import _review_tools as rt
+        import review_tools as rt
         buf = io.StringIO()
         old_out, old_argv = sys.stdout, sys.argv
         sys.stdout = buf
-        sys.argv = ["_review_tools.py"] + list(self.args)
+        sys.argv = ["review_tools.py"] + list(self.args)
         try:
             rt.main()
         except SystemExit:
@@ -100,7 +100,7 @@ class ReviewWorker(QThread):
 
     def run(self):
         try:
-            # 2026-10-29：frozen(exe) 里没有独立 python 解释器，子进程调 _review_tools.py 会失败
+            # 2026-10-29：frozen(exe) 里没有独立 python 解释器，子进程调 review_tools.py 会失败
             #   → 直接在进程内跑（模块已打包进 exe），再把 __JSON__ 行解析出来。
             if getattr(sys, "frozen", False):
                 self.done_signal.emit(self._run_inproc())
@@ -124,18 +124,18 @@ class ReviewWorker(QThread):
 
 
 class PostmortemWorker(QThread):
-    """2026-11-14：多 Agent 深度复盘（进程内跑 smalltools/_postmortem_agents.py 的 main()）。"""
+    """2026-11-14：多 Agent 深度复盘（进程内跑 smalltools/postmortem_agents.py 的 main()）。"""
     done_signal = pyqtSignal(object)
     error_signal = pyqtSignal(str)
 
     def run(self):
         try:
             import io
-            import _postmortem_agents as pm
+            import postmortem_agents as pm
             buf = io.StringIO()
             old_out, old_argv = sys.stdout, sys.argv
             sys.stdout = buf
-            sys.argv = ["_postmortem_agents.py", "--days", "120"]
+            sys.argv = ["postmortem_agents.py", "--days", "120"]
             try:
                 pm.main()
             except SystemExit:
@@ -262,7 +262,7 @@ class ReviewTab(QWidget):
 
     def run_holdings_apk(self):
         """实仓镜像：**以 APK 上传的持仓为准**（_records/cloud/phone_*/data.json → real_positions）。
-        没找到手机镜像时回退 PC 侧 `_review_tools.py holdings`（PC holdings.csv）。
+        没找到手机镜像时回退 PC 侧 `review_tools.py holdings`（PC holdings.csv）。
         2026-10-29 用户口径：选股、持仓都以 APK 端为准，PC 只做展示/复盘。
         """
         self._set_busy(False, "holdings")
@@ -280,7 +280,7 @@ class ReviewTab(QWidget):
             return
         close_map = {}
         try:
-            from _kline_store import load_store
+            from kline_store import load_store
             store = load_store()
             codes = [str(p.get("stock_code") or "") for p in pos]
             for c0 in codes:
@@ -358,7 +358,7 @@ class ReviewTab(QWidget):
         if not os.path.isfile(path):
             self.table.setRowCount(0)
             self.status.setText("状态: 无 APK 选股归档（data/apk_picks/orders.jsonl）")
-            self.note.setText("APK 上传数据包后，PC 侧由 smalltools/_apk_picks.py 自动归档")
+            self.note.setText("APK 上传数据包后，PC 侧由 smalltools/apk_picks.py 自动归档")
             return
         import datetime as _dt
         all_recs = []
@@ -394,19 +394,19 @@ class ReviewTab(QWidget):
         if not latest:
             self.table.setRowCount(0)
             self.status.setText("状态: 当日（%s）无 APK 精选入选记录" % today)
-            self.note.setText("APK 选股后上传数据包，PC 侧由 smalltools/_apk_picks.py 归档；"
+            self.note.setText("APK 选股后上传数据包，PC 侧由 smalltools/apk_picks.py 归档；"
                               "历史轨迹请看「信号巡诊」段")
             return
         # 价格视图统一走 smalltools/_review_tools._Bars（kline_store + 新浪兜底，两种 store 形态都吃）
         bars_view = None
         try:
             sys.path.insert(0, _SMALLTOOLS)
-            from _review_tools import _Bars
+            from review_tools import _Bars
             bars_view = _Bars()
         except Exception:  # noqa: BLE001
             bars_view = None
         try:
-            from _pick_eval import max_high_window, reached_breakeven
+            from pick_eval import max_high_window, reached_breakeven
         except Exception:  # noqa: BLE001
             max_high_window = reached_breakeven = None
         header = ["名称", "代码", "周期", "现价", "成本", "盈亏",
@@ -528,7 +528,7 @@ class ReviewTab(QWidget):
         path = os.path.join(_data_dir(), "_dividend_watch.json")
         if not os.path.isfile(path):
             self.table.setRowCount(0)
-            self.status.setText("状态: 没有高息结果（先跑 python smalltools/_dividend_watch.py --daily）")
+            self.status.setText("状态: 没有高息结果（先跑 python smalltools/dividend_watch.py --daily）")
             self.note.setText("文件：%s" % path)
             return
         try:
@@ -648,7 +648,7 @@ class ReviewTab(QWidget):
             return
         if not getattr(sys, "frozen", False) and not os.path.isfile(_TOOL):
             self.status.setText(
-                "状态: 找不到引擎 smalltools/_review_tools.py"
+                "状态: 找不到引擎 smalltools/review_tools.py"
                 "（开发态需在仓库根目录运行；exe 版已内置引擎，不依赖该文件）")
             return
         if self.push_check.isChecked():

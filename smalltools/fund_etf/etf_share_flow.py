@@ -3,7 +3,7 @@
 
 ■ 为什么盯 ETF 份额，而不是十大流通股东
   十大流通股东靠季报披露，滞后 1~3 个月；且 **汇金 2015 年后主要买宽基 ETF**
-  （个股层面的国家队披露实测基本停在 2015~2021，见 `_national_flow.py`）。
+  （个股层面的国家队披露实测基本停在 2015~2021，见 `national_flow.py`）。
   ETF 份额 = 累计(申购 − 赎回)，是资金进出 ETF 的**直接计量**，也**可每日观测**。
 
 ■ 数据源（四条互补，均已实测可用）
@@ -77,7 +77,7 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 PX = {"http": None, "https": None}
 # 2026-09-19：URL 统一走 data/datasources.json（_sources），缺失回退硬编码
 try:
-    import _sources as _SRC
+    import sources as _SRC
     GMB_API = _SRC.url("east_fundf10")
     ANN_API = _SRC.url("east_fund_ann")
     PDF_HOST = _SRC.url("east_pdf").replace("{code}", "%s")   # ★ 必须 http（反爬）

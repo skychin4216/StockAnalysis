@@ -157,7 +157,7 @@ class DataService:
             import subprocess, threading, sys
             root = os.path.dirname(os.path.dirname(
                 os.path.dirname(os.path.abspath(__file__))))
-            script = os.path.join(root, "smalltools", "_holdings_flow_daemon.py")
+            script = os.path.join(root, "smalltools", "holdings_flow_daemon.py")
             threading.Thread(
                 target=lambda: subprocess.Popen(
                     [sys.executable, script, "--trim"],
@@ -303,9 +303,9 @@ class DataService:
 
     # ───────────────────────── 交易风控闸门（2026-09-26）─────────────────────────
     def _guard(self):
-        """懒加载 smalltools/_trade_guard.py（单一事实源 data/trade_guard.json）。"""
+        """懒加载 smalltools/trade_guard.py（单一事实源 data/trade_guard.json）。"""
         try:
-            import _trade_guard as g                            # noqa: PLC0415
+            import trade_guard as g                            # noqa: PLC0415
             return g
         except Exception:                                        # noqa: BLE001
             import sys as _sys
@@ -313,7 +313,7 @@ class DataService:
             small = os.path.join(os.path.dirname(os.path.dirname(here)), 'smalltools')
             if small not in _sys.path:
                 _sys.path.insert(0, small)
-            import _trade_guard as g                            # noqa: PLC0415
+            import trade_guard as g                            # noqa: PLC0415
             return g
 
     def get_guard(self) -> Dict:
@@ -340,7 +340,7 @@ class DataService:
         small = os.path.join(os.path.dirname(os.path.dirname(here)), 'smalltools')
         if small not in _sys.path:
             _sys.path.insert(0, small)
-        import _live_trade_switch as lts                        # noqa: PLC0415
+        import live_trade_switch as lts                        # noqa: PLC0415
         return lts
 
     def get_gates(self) -> Dict:
@@ -461,7 +461,7 @@ class DataService:
                 os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                 '..', 'smalltools')
             sys.path.insert(0, os.path.abspath(smalltools))
-            import _rotation_engine as reng
+            import rotation_engine as reng
             cache = reng.load_cache()
             industry = reng.build_industry()
             all_dates = sorted({s['date'] for ent in cache.values()
@@ -696,7 +696,7 @@ class DataService:
                     try:
                         if not os.path.exists(CANDIDATES_FILE):
                             return {'error': '候选文件不存在',
-                                    'hint': '请先在 PC 端运行 smalltools/_publish_candidates.py'}
+                                    'hint': '请先在 PC 端运行 smalltools/publish_candidates.py'}
                         mtime = os.path.getmtime(CANDIDATES_FILE)
                         with open(CANDIDATES_FILE, encoding='utf-8') as f:
                             data = json.load(f)
@@ -707,7 +707,7 @@ class DataService:
                         return {'error': f'读取候选文件失败: {str(e)}'}
 
                 def _handle_etf_live(self, params: Dict) -> Dict:
-                    """返回 ETF 低位选股名单(smalltools/data/_etf_live_picks.json, _etf_buy.py --live 生成)。"""
+                    """返回 ETF 低位选股名单(smalltools/data/_etf_live_picks.json, etf_buy.py --live 生成)。"""
                     try:
                         p = os.path.abspath(os.path.join(
                             os.path.dirname(os.path.dirname(os.path.dirname(
@@ -715,7 +715,7 @@ class DataService:
                             'smalltools', 'data', '_etf_live_picks.json'))
                         if not os.path.exists(p):
                             return {'error': 'ETF 名单未生成',
-                                    'hint': '请在 PC 端运行: python smalltools/_etf_buy.py --live'}
+                                    'hint': '请在 PC 端运行: python smalltools/etf_buy.py --live'}
                         mtime = os.path.getmtime(p)
                         with open(p, encoding='utf-8') as f:
                             data = json.load(f)

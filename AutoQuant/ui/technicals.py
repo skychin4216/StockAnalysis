@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """个股主流技术指标综合分析库（AutoQuant/exe 侧正式模块，零第三方依赖）。
 
-由 smalltools/_technicals.py 移植并扩展（同源算法，口径与 PC/推送一致）：
+由 smalltools/technicals.py 移植并扩展（同源算法，口径与 PC/推送一致）：
   - 末值判定: analyze(snaps)  /  make_tag(s)  /  sar_alert(snaps)
   - 曲线序列: compute_series(snaps)  → 供 K 线全景图叠加 MACD/RSI/SAR/OBV/量能
   - 人气估值: annotate_quote(turnover, pe, volume_ratio)  → 换手/PE/量比档位标注

@@ -62,7 +62,7 @@ if os.environ.get('AQ_NO_WARMUP') != '1':
             _st = os.path.normpath(os.path.join(_here, '..', 'smalltools'))
             if _st not in _sys.path:
                 _sys.path.insert(0, _st)
-            from _kline_store import load_store
+            from kline_store import load_store
             load_store()
         except Exception as _e:          # noqa: BLE001
             try:

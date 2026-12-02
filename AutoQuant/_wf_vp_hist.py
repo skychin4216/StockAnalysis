@@ -36,9 +36,9 @@ for _p in (HERE,
     if os.path.isdir(_p) and _p not in sys.path:
         sys.path.insert(0, _p)
 
-from _full_cycle_backtest import (  # noqa: E402
+from full_cycle_backtest import (  # noqa: E402
     load_cache, market_state, simulate_trade, sell_rule_for, stats)
-import _kline_store  # noqa: E402
+import kline_store as _kline_store  # noqa: E402
 from usecase_pipeline import UseCaseRunner  # noqa: E402
 
 CACHE_FILE = _kline_store.store_path()

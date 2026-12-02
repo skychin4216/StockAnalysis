@@ -14,7 +14,7 @@ import sys
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "smalltools"))
-from _full_cycle_backtest import load_cache  # noqa: E402
+from full_cycle_backtest import load_cache  # noqa: E402
 
 cache = load_cache()
 STATE_CN = {"BULLISH": "牛", "OSCILLATION": "震荡", "BEARISH": "熊", "CRASH": "崩"}

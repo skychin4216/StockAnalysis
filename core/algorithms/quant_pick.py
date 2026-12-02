@@ -306,7 +306,7 @@ if __name__ == "__main__":
         else:
             store = {}
             try:
-                from _kline_store import load_store
+                from kline_store import load_store
                 store = load_store()
             except Exception:
                 pass

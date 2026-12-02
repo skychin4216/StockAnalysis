@@ -6,7 +6,7 @@
 历史上它只覆盖 714 只，用户点名关注的热门票可能根本不在库里 —— 例如：
     影石创新 sh688775、税友股份 sh603171（2026-10 实测都不在库）
 → 无论算法多好，宇宙里没有这只票就永远选不到。本脚本按需把票的全历史日K拉下来并入库，
-merge 只增不删（与 `_cybc_pool.py --history` 同口径）。
+merge 只增不删（与 `cybc_pool.py --history` 同口径）。
 
 ## 用法
     python smalltools/_kline_add_codes.py 688775 603171          # 补两只
@@ -23,7 +23,7 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 _bs_path.ensure_path()
 
 
@@ -39,7 +39,7 @@ def full_code(code):
 
 def _fetch(secid, beg, end):
     """多源 qfq 日K（兼容 3/4 元组返回）。"""
-    import _multi_source as MS
+    import multi_source as MS
     r = MS.fetch_one_qfq(secid, beg, end)
     if isinstance(r, tuple):
         if len(r) >= 4:
@@ -74,7 +74,7 @@ def _fetch_all(secid, beg, end, max_pages=5):
 
 
 def add_codes(codes, dry=False, beg="2008-01-01", end=None):
-    from _kline_store import load_store, save_store
+    from kline_store import load_store, save_store
     store = load_store(raw=True)
     end = end or datetime.date.today().isoformat()
     added, merged, failed = [], [], []

@@ -20,7 +20,7 @@
 - 比例一律 **百分数**（如 `-1.25` 表示 -1.25%），字段名以 `_pct` 结尾
 - 时间戳 `ts` 一律 **秒级 Unix**（本地时区解释由上层负责）
 
-> 这些约定与 `_trade_gateway.py` 保持一致，避免两套体系。
+> 这些约定与 `trade_gateway.py` 保持一致，避免两套体系。
 """
 from dataclasses import dataclass, field, asdict
 from typing import Dict, List, Optional

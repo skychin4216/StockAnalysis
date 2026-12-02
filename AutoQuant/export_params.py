@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """导出固化参数 → app/src/main/assets/backtest_params.json
 ========================================================================
-迁移自 smalltools/_export_params.py，与 AutoQuant/smalltools/build_app_params.py
+迁移自 smalltools/export_params.py，与 AutoQuant/smalltools/build_app_params.py
 合并升级。AutoQuant 侧不再有 smalltools 的 selected_*.json / factor_ic.json，
 改为从 AutoQuant 自身拟合产物导出：
 

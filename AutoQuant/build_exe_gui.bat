@@ -27,13 +27,13 @@ python -m PyInstaller --onefile --noconfirm --noconsole ^
   --hidden-import auto_fit_backtest ^
   --paths "%~dp0..\smalltools" ^
   --paths "%~dp0.." ^
-  --hidden-import _full_cycle_backtest ^
-  --hidden-import _walk_forward ^
-  --hidden-import _export_params ^
-  --hidden-import _t_decision ^
-  --hidden-import _gap_t_study ^
+  --hidden-import full_cycle_backtest ^
+  --hidden-import walk_forward ^
+  --hidden-import export_params ^
+  --hidden-import t_decision ^
+  --hidden-import gap_t_study ^
   --hidden-import backtest_guangmo ^
-  --hidden-import _technicals ^
+  --hidden-import technicals ^
   --add-data "%~dp0..\data\kline_store.json;data" ^
   --add-data "%~dp0..\app\src\main\assets\data;app\src\main\assets\data" ^
   --add-data "%~dp0cloud_config.json;." ^

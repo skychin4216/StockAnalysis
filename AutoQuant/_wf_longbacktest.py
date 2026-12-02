@@ -26,12 +26,12 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "smalltools"))
 sys.path.insert(0, os.path.join(HERE, "..", "app", "src", "main", "assets", "usecases"))  # usecase_pipeline 引擎
 
-from _full_cycle_backtest import (  # noqa: E402
+from full_cycle_backtest import (  # noqa: E402
     load_cache, market_state, simulate_trade, sell_rule_for, INDEXES,
 )
 from usecase_pipeline import UseCaseRunner  # noqa: E402
 from screen_smalltools import screen_asof  # noqa: E402
-from _pool_filters import build_sector_ret_table  # noqa: E402
+from pool_filters import build_sector_ret_table  # noqa: E402
 
 # (usecase_id, 展示, smalltools 中文周期, 卖出规则名)
 PERIODS = [

@@ -2,7 +2,7 @@
 """四周期刷新（2026-10-26 新增，exe 为主）
 
 等价 APK「我的工作台 → 选股 → 刷新」：一键跑 短线/中线/长线/基金 四条 usecase，
-实时日志 + 结果表。算法全部在 smalltools（引擎 = `_quad_refresh.py`，与 APK 同一份 XML usecase），
+实时日志 + 结果表。算法全部在 smalltools（引擎 = `quad_refresh.py`，与 APK 同一份 XML usecase），
 exe 只负责编排与展示。
 """
 import json
@@ -55,7 +55,7 @@ class RefreshTab(QWidget):
         top.addWidget(self.reload_btn)
         lay.addLayout(top)
 
-        self.status = QLabel("就绪 · 引擎 = smalltools/_quad_refresh.py（与 APK 同一份 usecase XML）")
+        self.status = QLabel("就绪 · 引擎 = smalltools/quad_refresh.py（与 APK 同一份 usecase XML）")
         self.status.setStyleSheet("color:#666;")
         lay.addWidget(self.status)
 
@@ -97,7 +97,7 @@ class RefreshTab(QWidget):
         if not types:
             self.status.setText("请至少勾选一个周期")
             return
-        script = os.path.join(self.st_dir, "_quad_refresh.py")
+        script = os.path.join(self.st_dir, "quad_refresh.py")
         args = [script, "--types", ",".join(types)]
         if self.common_cb.isChecked():
             args.append("--common")

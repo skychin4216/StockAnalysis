@@ -6,7 +6,7 @@
   - 股价 >50 不买；只做一只票，选趋势+基本面最优；
   - 这些参数 UI 可改；UI 要显示当前仓位与持有哪些股票。
 
-单一事实源：smalltools/_resonance_config.py（配置）+ _resonance_executor.py（候选/下单）。
+单一事实源：smalltools/resonance_config.py（配置）+ resonance_executor.py（候选/下单）。
 三模式：WEB_SIM / API_SIM / API_LIVE，log 带 [MODE=] 标识。
 """
 from __future__ import annotations
@@ -27,11 +27,11 @@ for _p in (_SMALLTOOLS, _QMT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import _resonance_config as CFG            # noqa: E402
-import _resonance_executor as EX           # noqa: E402
-import _qmt_inner_config as QMT            # noqa: E402  内置QMT桥接配置
-import _live_trade_switch as LTS           # noqa: E402  实盘开关（2026-11-19）
-from _proc_lock import try_lock as _try_lock  # noqa: E402  跨进程下单锁（2026-11-19）
+import resonance_config as CFG            # noqa: E402
+import resonance_executor as EX           # noqa: E402
+import qmt_inner_config as QMT            # noqa: E402  内置QMT桥接配置
+import live_trade_switch as LTS           # noqa: E402  实盘开关（2026-11-19）
+from proc_lock import try_lock as _try_lock  # noqa: E402  跨进程下单锁（2026-11-19）
 
 
 def _data_dir():
@@ -219,7 +219,7 @@ class ResonanceTradeTab(QWidget):
 
     def _fill_vault(self):
         try:
-            import _user_vault as V
+            import user_vault as V
             a = V.get("account") or {}
             self.vault_broker.setText(a.get("broker", ""))
             self.vault_acc.setText(a.get("account_id", ""))
@@ -230,7 +230,7 @@ class ResonanceTradeTab(QWidget):
 
     def _save_vault(self):
         try:
-            import _user_vault as V
+            import user_vault as V
             V.update("account", {"broker": self.vault_broker.text().strip(),
                                  "account_id": self.vault_acc.text().strip()})
             code = self.vault_order_code.text().strip()

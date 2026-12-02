@@ -97,7 +97,7 @@ def _apply_sources():
         st = os.path.join(root, "smalltools")
         if st not in sys.path:
             sys.path.insert(0, st)
-        import _sources as _src  # noqa: PLC0415
+        import sources as _src  # noqa: PLC0415
         for pid, sid in _BASE_MAP.items():
             if pid not in PROVIDERS:
                 continue

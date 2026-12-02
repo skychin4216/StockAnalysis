@@ -35,7 +35,7 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 
 STORE = os.path.join(ROOT, "data", "kline_store.json")
@@ -131,7 +131,7 @@ def main():
     print("已写回 %s：%d 只票共剔除 %d 根坏 bar（%.1f MB）"
           % (STORE, len(rows), dropped, os.path.getsize(STORE) / 1024.0 / 1024.0))
     try:
-        import _kline_store as KS
+        import kline_store as KS
         KS.save_store(store)
         print("已刷新 pickle 缓存：%s" % KS.cache_path())
     except Exception as e:  # noqa: BLE001

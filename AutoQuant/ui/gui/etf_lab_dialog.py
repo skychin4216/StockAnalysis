@@ -267,7 +267,7 @@ class EtfLabDialog(QDialog):
             f"{p.get('hold')}日 · 冷却{p.get('cool')}日\n"
             f"\n选股五条件：①RS绿转红 ②MACD金叉/DIF拐头 ③OBV上行 ④RSI6区间 ⑤距250日高回撤区间\n"
             f"参数文件：{_PARAMS}\n"
-            f"引擎口径与 _etf_buy.py v0.3 的离场/门控/评分一致（双端同源）。"
+            f"引擎口径与 etf_buy.py v0.3 的离场/门控/评分一致（双端同源）。"
         )
 
         # ② 选股判定

@@ -8,7 +8,7 @@ APK 对应实现：
   账户(持仓) | 做T/解套 | 持仓 | 成本 | 现价 | 盈亏% | 低吸 | 高抛 | 振幅% | 参数 | 备注
 账户行显示「账户名   成功率 X%」（成功率点按可看历史记录），刷新按钮在顶部。
 
-计算全部复用 smalltools/_trade_params.py（与 APK TradeTechExtras / localTRange 同口径）。
+计算全部复用 smalltools/trade_params.py（与 APK TradeTechExtras / localTRange 同口径）。
 """
 import os
 import sys
@@ -20,14 +20,14 @@ from PyQt5.QtWidgets import (
     QTableWidgetItem, QPushButton, QHeaderView, QMessageBox, QApplication, QLabel
 )
 
-# 让 exe 也能 import 到 smalltools/_trade_params.py
+# 让 exe 也能 import 到 smalltools/trade_params.py
 _HERE = os.path.dirname(os.path.abspath(__file__))
 for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "smalltools")),
            os.path.normpath(os.path.join(_HERE, "..", ".."))):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import _trade_params as tp  # noqa: E402
+import trade_params as tp  # noqa: E402
 
 
 HEAD_TT = ["账户(持仓)", "操作", "持仓", "成本", "现价", "盈亏%", "振幅%", "参数", "备注", "仓位建议"]
@@ -105,7 +105,7 @@ class TradeWorkbenchTab(QWidget):
             # 仓位建议用的大盘三态（2026-11-02）：跌透/中线/强势，决定"敢卖多狠"
             self._bench = ((self.store.get("sh000001") or {}).get("snaps") or [])
             try:
-                import _market_env as _me
+                import market_env as _me
                 self._mkt_label = _me.state3(self._bench).get("label") or "中线"
             except Exception:  # noqa: BLE001
                 self._mkt_label = "中线"
@@ -128,7 +128,7 @@ class TradeWorkbenchTab(QWidget):
     def _refresh_market_label(self):
         """顶部显示大盘支撑位与偏向（贴近强支撑→低吸可积极；破位→谨慎）。"""
         try:
-            import _market_support as ms
+            import market_support as ms
             r = ms.current(self.store)
             if r.get("nearest_support"):
                 self.market_label.setText(
@@ -151,7 +151,7 @@ class TradeWorkbenchTab(QWidget):
             return cache[code]
         txt = "—"
         try:
-            import _t_position as tpos
+            import t_position as tpos
             snaps = ((getattr(self, "store", {}) or {}).get(tp.full_code(code)) or {}).get("snaps") or []
             a = tpos.advice(snaps, price=float(r.get("cur") or 0) or None,
                             label=getattr(self, "_mkt_label", "中线"),
@@ -221,7 +221,7 @@ class TradeWorkbenchTab(QWidget):
         lines = []
         win = tot = 0
         try:
-            import _trade_params as _tp
+            import trade_params as _tp
             for c in codes:
                 recs = _tp.trade_records(c)
                 for r in recs:

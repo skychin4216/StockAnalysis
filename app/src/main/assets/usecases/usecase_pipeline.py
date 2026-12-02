@@ -33,7 +33,7 @@ import os
 import sys
 import time
 import xml.etree.ElementTree as ET
-import _kline_store
+import kline_store as _kline_store
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 USECASES_DIR = _HERE   # 与 usecase/pipeline XML 单一事实源同目录
@@ -55,14 +55,14 @@ for _p in (_HERE, _SMALLTOOLS_DIR):
 # 2026-12-02：smalltools 模块已分批迁入 bt/trade/fund/tools/securities 子目录，
 # 裸名 import（_board_pos_gate/_dead_cat 等）必须先注册一级子目录，否则静默失效。
 try:
-    import _bootstrap as _bs_path
+    import bootstrap as _bs_path
     _bs_path.ensure_path()
 except Exception:
     pass
 
-# 死猫跳（下跌中继）实时检测器：连跌8-9天后弱反弹=选股风险信号（回测见 _streak_rebound_bt.py）
+# 死猫跳（下跌中继）实时检测器：连跌8-9天后弱反弹=选股风险信号（回测见 streak_rebound_bt.py）
 try:
-    from _dead_cat import current_state as _dc_current_state
+    from dead_cat import current_state as _dc_current_state
 except Exception:
     _dc_current_state = None
 
@@ -127,7 +127,7 @@ def _dag(msg, level="info"):
 #   本函数产出结构化旁路 JSONL（便于按相统计「这一相砍了多少票、耗时多少」）。
 #   落盘：data/_logs/dag/<YYYYMMDD>/<相>/<pipeline>.jsonl
 #   开关：环境变量 DAG_EV=0 关闭旁路（默认开）
-#   相归属由 smalltools/_phase_registry.py 统一裁定（module/node_id -> 相）。
+#   相归属由 smalltools/phase_registry.py 统一裁定（module/node_id -> 相）。
 # ──────────────────────────────────────────────────────────────────────────
 _PHREG = None
 _RUN_ID = None
@@ -446,7 +446,7 @@ def dag_engine_stale(dag):
     归档由旧版本引擎/XML 产出时（改过引擎却没重跑），选股结果与设计不符，不可直接采纳；
     `built_at`/`cache_last` 只保证「数据新鲜」，管不住「引擎版本」。
     本函数纯本地（只读本目录文件，绝不触网），供守护/自检/回放/复盘等所有消费端复用 ——
-    `_self_review.py` 等模块明确「不 import _publish_candidates（顶层会拉起 network）」，
+    `self_review.py` 等模块明确「不 import _publish_candidates（顶层会拉起 network）」，
     故算法落在此处而非 smalltools 侧。
     """
     arch = (dag or {}).get("engine_fingerprint") if isinstance(dag, dict) else None
@@ -470,11 +470,11 @@ def _asof_store(asof, _cache={}):
     改为按 `ctx.asof` 截断；asof 为空（实盘）时返回全量，行为不变。
     """
     if not asof:
-        from _kline_store import load_store          # noqa: PLC0415
+        from kline_store import load_store          # noqa: PLC0415
         return load_store()
     if asof in _cache:
         return _cache[asof]
-    from _kline_store import load_store              # noqa: PLC0415
+    from kline_store import load_store              # noqa: PLC0415
     store = load_store() or {}
     out = {}
     for code, ent in store.items():
@@ -503,7 +503,7 @@ def _asof_store(asof, _cache={}):
           # 不再降级透传 —— PC/exe 的超短 T+1 自动卖出此前是空的。
           # 2026-10-07：做T链的 t_holdings_load / t_inst_intent / t_signal_synthesize /
           # t_recommend_save / t_trade_eval 以及复用的 candle_pattern / news_strength /
-          # news_guard 已由 smalltools/_t_trade_usecase.py 在本文件末尾
+          # news_guard 已由 smalltools/t_trade_usecase.py 在本文件末尾
           # register_t_trade_modules() 覆盖注册真实现：仅在检测到 t_hold（做T链）时生效，
           # 选股主线仍走本 _passthrough，行为不变。详见 smalltools/SCRIPTS.md。
           "t_trade_eval", "sector_leader_analysis",
@@ -655,7 +655,7 @@ def _index_deviation(ctx, node, inputs):
     #   故必须走 ① 才能凑齐四指数（2026-09-29：沪深300 已在 _index_market.json，无需补库）。
     imc_cache = {}
     try:
-        import _index_market_chart as _imc
+        import index_market_chart as _imc
         imc_cache = (_imc._load_cache() or {}).get("codes") or {}
     except Exception:  # noqa: BLE001
         imc_cache = {}
@@ -974,7 +974,7 @@ def _sector_boost(ctx, node, inputs):
         ctx.stage("n_boost", scored)
         return scored
     try:
-        from _industry_map import build_industry
+        from industry_map import build_industry
         IND = build_industry()
     except Exception:
         IND = {}
@@ -996,7 +996,7 @@ def _sector_boost(ctx, node, inputs):
         _en = str(_os.environ.get("WAVE_BOOST", "")).lower() in ("1","true","on","yes")
         _hp = str((getattr(getattr(ctx,"node",None),"config",{}) or {}).get("holdingPeriod") or "").upper()
         if _en or _hp == "SHORT":
-            import json as _j, _wave_decay as _WD
+            import json as _j, wave_decay as _WD
             _wp = _os.path.join(HERE, "..", "..", "..", "..", "data", "_stats", "wave_history_stats.json")
             _sc = {}
             try:
@@ -1008,7 +1008,7 @@ def _sector_boost(ctx, node, inputs):
             if _sc:
                 _m = {}
                 try:
-                    from _kline_store import load_store as _LS
+                    from kline_store import load_store as _LS
                     _m = _LS()
                 except Exception:  # noqa: BLE001
                     pass
@@ -1112,7 +1112,7 @@ def _reversal_score(snaps):
     # 形态分越高未必越好(高分组T+10 -0.158%)，故只做加分不硬闸、不按分数加权。
     if len(snaps) >= 250 and REVERSAL_PATTERN_ON:
         try:
-            import _reversal_patterns as _RP
+            import reversal_patterns as _RP
             _rp = _RP.detect(snaps[-250:])
             if _rp.get("patterns"):
                 return REVERSAL_BONUS, "形态:" + str(_rp.get("label") or "底部反转")
@@ -1424,7 +1424,7 @@ def _base_position_guard(ctx, node, inputs):
 
     背景：本 module 此前在 PC/Python 引擎「未实现」→ exe 跑同一份 pipeline XML 时
     n_base_guard 被 bypass，中线/长线买入缺「打底仓」门控，打分与 APK 漂移
-    （见 smalltools/_nodes_exec_report.py 的 bypass 清单）。
+    （见 smalltools/nodes_exec_report.py 的 bypass 清单）。
 
     config：holdingPeriod = MID|SHORT|LONG（默认 MID）
     规则（与 APK 逐字一致，score 为合并池强度 0~100）：
@@ -1795,7 +1795,7 @@ def _d5_avg_cost(snaps, window=120, half_life=60):
 def _d5_gate(ctx, node, inputs):
     """短线买点质量闸门（d5_gate，即 D+5 数据修正版买点闸门，2026-09-27 新增，超短/短线专用）。
 
-    依据 smalltools/_feature_mining.py 在 24435 笔历史台账上的挖掘结果：
+    依据 smalltools/feature_mining.py 在 24435 笔历史台账上的挖掘结果：
       · 硬否决：低波动死股 / 无动量 / 缩量 / 深回调 / 大跌票 / 高开过多
       · 加分  ：放量 / 强动量 / 贴新高 / 连涨 / 小幅低开
 
@@ -1954,7 +1954,7 @@ def _tv_dialectic(ctx, node, inputs):
 
 # ──────────────────────────────────────────────────────────────────────────
 # 上升通道破位(regime-conditional) + 日线织布机 软罚分节点 (2026-10-11)
-# 回测(smalltools/_channel_weave_bt.py)结论:
+# 回测(smalltools/channel_weave_bt.py)结论:
 #   · 织布机(日线窄幅频繁反转)短/中线显著弱(fwd10 +0.28% vs +1.08%) → soft-penalty
 #   · 通道破位在「恐慌/科创50超卖」regime 反而最弱(fwd60 +2.80% vs +8.39%)，
 #     故破位罚分在 buy_dip 时放大(非放宽)——推翻"恐慌期放行"假设
@@ -2002,7 +2002,7 @@ def _pool_from(ctx, *keys):
     默认 0 → 沿用历史行为 `a or b or c`（空列表继续往下回落）。
     默认关闭的原因：strict_selection 当前参数偏严（通过率中位 0%），
     一旦硬切 «空即空» 三态会几乎每天 0 票；应先用
-    `python smalltools/_bt_2020.py --types 短线 --months 12` 对比再决定。
+    `python smalltools/bt_2020.py --types 短线 --months 12` 对比再决定。
     """
     if _STRICT_NO_FALLBACK:
         raw = _stage_first(ctx, *keys)
@@ -2261,7 +2261,7 @@ def _t1_auto_sell(ctx, node, inputs):
     Kotlin T1AutoSellNode 依赖 Android Room 持仓库(strategyTradeOrderDao)，PC 无该库，
     故此前本节点在 PC/exe 端**什么都不做**（超短 T+1 自动卖出实际不生效）。
     PC 侧改用 `data/apk_picks/orders.jsonl` —— APK 上传的 strategy_trade_orders 归档
-    （由 smalltools/_apk_picks.py 增量同步），字段含 trade_date(建仓日)/buy_price/
+    （由 smalltools/apk_picks.py 增量同步），字段含 trade_date(建仓日)/buy_price/
     quantity/order_type/status，足以判定 T+1 到期与止盈止损。
 
     规则（与 APK T1AutoSellNode 同）：
@@ -2412,7 +2412,7 @@ def _direction_label(ctx, node, inputs):
 # v6 三节点（季节日历 / 龙头跟踪）+ 板块精选池 + 跨日聚合 + 轮动惩罚 + 防守高息
 # 2026-09-13 新增：APK PeriodV23Nodes.kt / QuantTradingPipeline.kt /
 # HardcodeCompatNodes.kt / DefensiveDividendNode.kt 同构移植，补齐
-# smalltools/_nodes_exec_report.py 的 P1「未实现 module」清单：
+# smalltools/nodes_exec_report.py 的 P1「未实现 module」清单：
 #   seasonality_boost / leader_track / sector_stock_pool /
 #   cross_day_aggregation / rotation_penalty / defensive_dividend
 # ──────────────────────────────────────────────────────────────────────────
@@ -2502,7 +2502,7 @@ def _seasonality_boost(ctx, node, inputs):
     multiplier = float((node.config or {}).get("multiplier") or 1.0)
     # 2026-11-28：按全池消融胜率增幅加权（用户口径：胜率增加越多加分越多）
     try:
-        from _node_score_weights import node_weight
+        from node_score_weights import node_weight
         multiplier *= node_weight("season", 1.0)
     except Exception:
         pass
@@ -3029,7 +3029,7 @@ def _kline_idiom_node(ctx, node, inputs):
         min_bars, veto, veto_st = 30, True, 4
     # 2026-11-28：全池消融 idiom 胜率 -1.71pp → 权重 0.697，自动降权（不硬删节点）
     try:
-        from _node_score_weights import node_weight
+        from node_score_weights import node_weight
         _iw = node_weight("idiom", 1.0)
         bull_boost *= _iw
         bear_pen *= _iw
@@ -3308,7 +3308,7 @@ def _leader_concept_tags(ctx, node):
     if not cache:
         return set()
     try:
-        from _industry_map import build_industry
+        from industry_map import build_industry
         IND = build_industry() or {}
     except Exception:  # noqa: BLE001
         IND = {}
@@ -3387,7 +3387,7 @@ def _leader_concept_boost(ctx, node, inputs):
     bonus = float(cfg.get("bonus", 8) or 8)
     tags = _leader_concept_tags(ctx, node)
     # 2026-11-16 用户口径：短线优先「当天 9:30 就封板」的龙头板块。
-    # 数据源 smalltools/_open_lock_leader.py → data/_open_lock_leader.json（当日有效），
+    # 数据源 smalltools/open_lock_leader.py → data/_open_lock_leader.json（当日有效），
     # 命中「真龙头板块」的成员直接进 tags（软优先，不改硬规则/不硬剔）。
     if str(os.environ.get("OPEN_LOCK_BOOST", "on")).lower() != "off":
         try:
@@ -4273,11 +4273,11 @@ def _pos60_pct(snaps):
 def _excluded(name):
     """ST / *ST / 退市整理 排除（2026-09-19 用户需求：所有 ST 一律剔除）。
 
-    返回原因文案（命中）或空串（未命中）。优先用 smalltools/_name_filter.py
+    返回原因文案（命中）或空串（未命中）。优先用 smalltools/name_filter.py
     （与 PC 其它脚本同口径），不可用时内联兜底。
     """
     try:
-        import _name_filter as _nf
+        import name_filter as _nf
         return _nf.excluded_reason(name)
     except Exception:  # noqa: BLE001
         n = str(name or "").strip().upper().replace(" ", "")
@@ -4295,7 +4295,7 @@ def _ssa_trend(ctx, node, inputs):
     """试验节点（2026-10-11）：对指定指数做 SSA 走势判断（默认 上证/科创50）。
     结果写入 ctx[node.id] = {code: (direction, last, slope_pct)}。未接任何 usecase，仅供试验。"""
     try:
-        import _ssa
+        import ssa as _ssa
     except Exception as e:  # noqa: BLE001
         ctx.set(node.id, {"error": str(e)})
         return {"error": str(e)}
@@ -4332,7 +4332,7 @@ def _agent_score(ctx, node, inputs):
     输出：带 total/breakdown 的排序列表（存 ctx.stage(node.id)）。
     """
     try:
-        from _agent_score_layer import enrich_candidates as _enrich
+        from agent_score_layer import enrich_candidates as _enrich
         cfg = node.config or {}
         mode = cfg.get("mode") or os.environ.get("AGENT_ORDER_MODE", "expert")
         theme = (cfg.get("theme") or getattr(ctx, "theme", None)
@@ -4353,7 +4353,7 @@ def _agent_score(ctx, node, inputs):
 
 
 # 2026-10-25 日内形态判定（供 generate_orders 动态闸门使用，自包含不再另设节点）
-#   实测依据：smalltools/_intraday_pull_backtest.py + smalltools/_gate_isolation_intraday.py
+#   实测依据：smalltools/intraday_pull_backtest.py + smalltools/gate_isolation_intraday.py
 #     · 低点被拉高 PULL_BACK（rp>=0.6）：当日从低点→收盘均 +6.37%（深跌 pos60<=-35 时 +11.26%），
 #       但**次日涨率仅 48.0%** → 只适合当日 T+0 做T，次日不该追；
 #     · 一路拉低 SELL_OFF（rp<=0.33 且当日跌>3%）：当日几乎无反弹（T0 +0.51%），
@@ -4613,7 +4613,7 @@ def _generate_orders(ctx, node, inputs):
     _bpg_mode = os.environ.get("BOARD_POS_GATE", "report").strip().lower()
     if _bpg_mode in ("veto", "report", "coef", "bonus"):
         try:
-            import _board_pos_gate as _BPG
+            import board_pos_gate as _BPG
             _bpg_kept, _bpg_note = _BPG.apply(scored, mode=_bpg_mode)
             if _bpg_note:
                 ctx.notes.append("[%s] 🧭 板块位置闸(%s)：%s"
@@ -4632,7 +4632,7 @@ def _generate_orders(ctx, node, inputs):
         _mh_uc = _ucfg_mh.get("maxHoldings")
         if _mh_uc not in (None, ""):
             _mh = _mh_uc
-        # 回测专用：`_phase_chain_bt.py` 要按 k=1,2,3,5 评估「每轮买几只」，
+        # 回测专用：`phase_chain_bt.py` 要按 k=1,2,3,5 评估「每轮买几只」，
         # 若跟着线上 maxHoldings=1 走就只剩 1 只、top2/3/5 全 = top1，结论作废。
         # 回测进程启动前置 PHASE_BT_MAXHOLD=6 即可保留完整排序。
         _bt_mh = os.environ.get("PHASE_BT_MAXHOLD")
@@ -4651,7 +4651,7 @@ def _generate_orders(ctx, node, inputs):
     min_hold_days = int(node.config.get("minHoldDays", 5))
     # 开了滞回就要多扫一些候选，否则被截掉的"新票"没机会跟持仓比
     loop_cap = max(max_hold * 3, 12) if hold_aware else max_hold
-    # 2026-09-19 实验驱动（详见 _bypass_lab.py）：
+    # 2026-09-19 实验驱动（详见 bypass_lab.py）：
     #   · maxPos60：距60日高上限（默认 -5，即要求距60日高 ≤ -5%）→ 拦掉追高票；
     #   · bypass：可跳过指定拦截（trend / pattern / idiom，逗号分隔），用于按周期/行情
     #     给不同「权限级别」。实验显示当日急拉>5% 组 T+5 胜率 93%/均 +8.37%，
@@ -4666,7 +4666,7 @@ def _generate_orders(ctx, node, inputs):
     # 历史高胜率的选股链路保持原样。envAdaptive=false 可关闭。
     if str(node.config.get("envAdaptive", "true")).lower() != "false":
         try:
-            import _market_env
+            import market_env as _market_env
             bench = (cache.get("sh000001") or cache.get("sh000300") or {}).get("snaps") or []
             _env = _market_env.env_of(bench)
             _mp0, _bp0 = max_pos60, set(bypass)
@@ -4688,7 +4688,7 @@ def _generate_orders(ctx, node, inputs):
     if str(os.environ.get("PHASE_BEAR_REBOUND", "1")).strip().lower() not in (
             "0", "off", "false", "no"):
         try:
-            import _market_env as _ME_BEAR
+            import market_env as _ME_BEAR
             _bear_bench = (cache.get("sh000001") or {}).get("snaps") or []
             _bear_kc = (cache.get("sh000688") or {}).get("snaps") or []
             _bear_lbl = _ME_BEAR.state3(_bear_bench).get("label") if _bear_bench else ""
@@ -4708,7 +4708,7 @@ def _generate_orders(ctx, node, inputs):
     _rg = os.environ.get("REGIME_GATE", "coef").lower()
     if _rg in ("coef", "on", "report"):
         try:
-            import _regime_gate
+            import regime_gate as _regime_gate
             _rg_pe = float(os.environ.get("REGIME_PE_HIGH", "60") or 60)
             _rg_ov = int(os.environ.get("REGIME_OVERSOULD", "8") or 8)
             _rg_cd = float(os.environ.get("REGIME_CRASH_DROP", "5") or 5)
@@ -4739,7 +4739,7 @@ def _generate_orders(ctx, node, inputs):
     #   env QUALITY_GATE=off/report/coef 可覆盖。当前只挂 PC 主算钩子（§3.2：PC 主算优先）；
     #   APK 本地兜底尚未镜像该系数闸门（历史遗留，非「APK 不该算」）。
     try:
-        import _quality_gate as _qg
+        import quality_gate as _qg
         _scored_q, _q_report = _qg.apply_quality_coef(scored, cache)
         if _q_report:
             ctx.notes.append("[%s] 🧪 %s"
@@ -4748,13 +4748,13 @@ def _generate_orders(ctx, node, inputs):
     except Exception as e:  # noqa: BLE001
         ctx.notes.append("[%s] 质量闸门不可用（按原配置执行）：%s" % (node.id, e))
     # 2026-09-28 用户需求：「选股也要看大盘和周期规律 / 历史时间点规律」。
-    # 日历季节律闸门（实证来自 smalltools/_calendar_season.py --backtest，全池 689 只 / 2008-2026）：
+    # 日历季节律闸门（实证来自 smalltools/calendar_season.py --backtest，全池 689 只 / 2008-2026）：
     #   ① 节前历史偏弱（均值<-0.5%）→ pos_scale<1，压低单轮买入只数；
     #   ② 国庆「黄金坑」成立（节前跌深的票节后 edge +0.78pp，四节唯一为正）→ 深跌票加分重排。
     # calendarGate=false 可关闭；APK(Kotlin) 无本模块 → 静默跳过，不影响双端一致。
     if str(node.config.get("calendarGate", "true")).lower() != "false":
         try:
-            import _calendar_season as _cs
+            import calendar_season as _cs
 
             def _chg_n(snaps, n):
                 """近 n 个交易日累计涨跌%（数据不足返回 None）。"""
@@ -4862,7 +4862,7 @@ def _generate_orders(ctx, node, inputs):
             ctx.notes.append("[%s] 竞价gap闸不可用（按原配置执行）：%s" % (node.id, e))
 
     # 2026-09-28 涨停/跌停密度「变盘信号」主动参与选股（与日历闸门同位置）：
-    #   数据来自 smalltools/_limit_stats.py --sweep 分档回测（4555 交易日）：
+    #   数据来自 smalltools/limit_stats.py --sweep 分档回测（4555 交易日）：
     #     panic(跌停密集)   → 未来大盘反弹概率高（fwd5中位最高+1.70%）→ 超跌票加分、放松；
     #     euphoria(涨停密集)→ 回测显示动量延续（fwd5中位仍为正、极端档+2.47%）→ 不逆向减仓，中性。
     #   故为**非对称主动**：只在恐慌侧参与，过热侧仅标注不干预（证伪「过热减仓」）。
@@ -4888,7 +4888,7 @@ def _generate_orders(ctx, node, inputs):
     # 闸门：AGENT_ORDER_SCORE=on(默认,重排)/report(仅标注不改)/off(关闭)；
     #       LLM 不可用/超时 → 优雅跳过（退回纯 DAG 分）。enrich_candidates 自带 3 日缓存，重复跑不重复烧 key。
     # 2026-10-13 默认档改为 fused（四层加权：quick 0.1 / expert 0.6 / deep 0.2 / agent 0.1）。
-    #   依据 _agent_score_backtest.py 多臂回测（n=52/臂）：expert 胜率 65.4%(+5.8pp) 最优、
+    #   依据 agent_score_backtest.py 多臂回测（n=52/臂）：expert 胜率 65.4%(+5.8pp) 最优、
     #   deep 63.5%(+3.9pp) 但 5 日未保本率升到 100%、agent 57.7%(−1.9pp) 实测无增益 →
     #   故 expert 主导、deep 次之、agent 仅最低权重作补充参考；quick 为离线档（本地 DAG，
     #   不烧 token、无网可出分）占 0.1 保底。可用 AGENT_ORDER_MODE 覆盖。
@@ -4912,7 +4912,7 @@ def _generate_orders(ctx, node, inputs):
         _aos = "off"
     if _aos in ("on", "report"):
         try:
-            from _agent_score_layer import enrich_candidates
+            from agent_score_layer import enrich_candidates
             _theme = (getattr(ctx, "theme", None) or node.config.get("theme")
                       or (inputs or {}).get("theme") or "当前热点题材")
             _cands = [{"code": cid, "name": (cache.get(cid) or {}).get("name") or cid}
@@ -4988,7 +4988,7 @@ def _generate_orders(ctx, node, inputs):
             ctx.notes.append("[%s] Agent打分排序不可用（按原 DAG 分执行）：%s"
                              % (node.id, e))
 
-    # ── 2026-11-16 大盘闸（用户口径「非常重要」；算法单一事实源 = smalltools/_bench_gate.py）──
+    # ── 2026-11-16 大盘闸（用户口径「非常重要」；算法单一事实源 = smalltools/bench_gate.py）──
     #   基准：688→科创50 / 300·301→创业板 / 其余(传统·高息·能源)→上证；本机缺指数日线回落上证
     #   放行：基准买点共振 >= benchMinStrong(默认2) 档 **或** 基准收盘站上 MA20
     #         两者都不满足 → 这只票不建仓（股价下跌时做T价差补不回持仓亏损）
@@ -4999,7 +4999,7 @@ def _generate_orders(ctx, node, inputs):
     _bench_blocked = []
 
     def _bench_allow(cid, nm):
-        import _bench_gate as _BG  # noqa: PLC0415
+        import bench_gate as _BG  # noqa: PLC0415
         _a, _t, _b, _st = _BG.gate_from_cache(cache, cid, nm, "", _bench_min, _bench_states)
         return _a, _t
 
@@ -5016,7 +5016,7 @@ def _generate_orders(ctx, node, inputs):
         # 做成通用事件闸（定增/减持/问询/立案…），数据源 data/_placement_plan.json。
         # 放在 ST 剔除之后、三重拦截之前：全部 usecase（三周期/ETF/资金流）一处生效。
         try:
-            import _placement_gate as _PG
+            import placement_gate as _PG
             _ph = _PG.hit(cid)
             if _ph:
                 ctx.notes.append("[%s] 🚫 %s(%s) 命中事件拦截：%s，不生成订单"
@@ -5047,7 +5047,7 @@ def _generate_orders(ctx, node, inputs):
             if len(orders) >= loop_cap:
                 break
             continue
-        # 2026-09-19「高位闸」：距60日高过近 = 追高。实验（_bypass_lab.py，近12日330条样本）：
+        # 2026-09-19「高位闸」：距60日高过近 = 追高。实验（bypass_lab.py，近12日330条样本）：
         #   高位组(≥-5%) T+3 胜率仅 17%、T+5 26%/均 -3.23%（最差）；排除后 T+3 41%→50%。
         if max_pos60 is not None:
             p60 = _pos60_pct(snaps)
@@ -5072,7 +5072,7 @@ def _generate_orders(ctx, node, inputs):
                     tm = tm
             if tm["label"] == "下跌":
                 # 2026-10-25 动态日内闸门（intradayGate = off / report / on，默认 report）
-                #   隔离回测（_gate_isolation_intraday.py，2019-2026 全池、65991 个「下跌+超跌」事件）：
+                #   隔离回测（gate_isolation_intraday.py，2019-2026 全池、65991 个「下跌+超跌」事件）：
                 #     被硬拦的这批 fwd1/3/5 **均值全为正**（+0.11~+1.36），胜率 50~57% —— 一刀切在丢好票。
                 #     最优被误杀子集 = SELL_OFF(收在振幅下1/3且跌>3%) + pos60<=-35：fwd5 +3.60%/胜率 57.2%；
                 #     唯一该拦的是 PULL_BACK + 中度超跌（-35~-20）：fwd5 -0.01%/胜率 46.8%。
@@ -5112,7 +5112,7 @@ def _generate_orders(ctx, node, inputs):
         # 选股/持仓镜像/精选一次生效：三周期 + ETF 扫描 + 机构链非直达票）。
         # 直达票（level0/level4/机构保送）在上方已 continue，不受此否决约束。
         # 2026-11-04：vetoTopDiv 支持三档 true / false / soft（扣分不否决）。
-        #   依据 _state3_ab_bt.py 周度 A/B（60 周锚点，短线三态链）：
+        #   依据 state3_ab_bt.py 周度 A/B（60 周锚点，短线三态链）：
         #     true  → 空仓 42/60、每轮 0.68 只、top-5 5日 +0.06%/51%、20日 +3.38%/59%
         #     false → 空仓 23/60、每轮 1.65 只、top-5 5日 +0.52%/55%、20日 +1.71%/54%
         #   顶背离本质是「位置偏高」的提醒而非方向信号，故提供 soft 档：保留票、只扣分。
@@ -5165,7 +5165,7 @@ def _generate_orders(ctx, node, inputs):
     # 2026-09-24 ② 动态卖出价：给每个订单附 sellPlan（替代静态 -3% 止损）。
     # 大盘代理 = 上证最近两收涨跌%；实盘 APK 用次日真实开盘重算。APK 端无此模块时优雅跳过。
     try:
-        import _dynamic_sell as _ds
+        import dynamic_sell as _ds
         _period = node.config.get("period") or "SHORT"
         _bench = (cache.get("sh000001") or cache.get("sh000300") or {}).get("snaps") or []
         _mkt = 0.0
@@ -5541,7 +5541,7 @@ def _news_context(ctx, node, inputs):
     day = str(cfg.get("day") or "") or _dt.date.today().strftime("%Y%m%d")
     rec_dir, root = "", ""
     try:
-        import _daily_intel as _di
+        import daily_intel as _di
         rec_dir = _os.path.dirname(_di.LEDGER)
         root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_di.LEDGER)))
     except Exception:  # noqa: BLE001
@@ -5641,7 +5641,7 @@ def _etf_flow_leader(ctx, node, inputs):
     except Exception as e:  # noqa: BLE001
         ctx.notes.append("[%s] ⚠ ETF 资金流不可用：%s" % (node.id, e))
     try:
-        import _sector_fundflow as _sff
+        import sector_fundflow as _sff
         for b, v in sorted((_sff.fetch_board_flow() or {}).items(),
                            key=lambda kv: -(kv[1].get("main_yi") or 0))[:top_n]:
             if (v.get("main_yi") or 0) > 0:
@@ -5656,7 +5656,7 @@ def _etf_flow_leader(ctx, node, inputs):
     code2board = {}
     try:
         import os as _os
-        import _daily_intel as _di
+        import daily_intel as _di
         # _di.LEDGER = data/selection_records/engine_live/_pick_ledger.jsonl → 上溯到项目根 data/
         _root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_di.LEDGER)))
         with open(_os.path.join(_root, "data", "board_index.json"),
@@ -5791,7 +5791,7 @@ def _super_holder_gate(ctx, node, inputs):
     for h in pool:
         by_code.setdefault(str(h.get("code") or ""), []).append(h)
     # 2026-09-19 用户需求②：mode=triple = **国家队 + 大基金 + 社保 同时持有**（未减持）。
-    # 回测（_super_holder_backtest.py，2019 起）该口径最优：47 样本，T+5 胜率 66%、
+    # 回测（super_holder_backtest.py，2019 起）该口径最优：47 样本，T+5 胜率 66%、
     # 均 +2.17%（是宽松档 +0.75% 的近 3 倍、严格档 +1.26% 的 1.7 倍），✅+◐ 44.7%。
     if mode == "triple":
         need = {"国家队", "大基金", "社保养老"}
@@ -5877,14 +5877,14 @@ def _main_force_stage_node(ctx, node, inputs):
 
     补齐此前只有「主力建仓」（inst_buy_recent 十大流通股东）的缺口，形成完整生命周期：
         建仓 BUILD → 拉升 PULL → 洗盘 WASH → 出货 DUMP
-    与 Kotlin `MainForceStageNode` 及 `smalltools/_main_force.py::detect()` **同口径同阈值**
-    （单一事实源在 _main_force.py，Kotlin 侧为其移植）。
+    与 Kotlin `MainForceStageNode` 及 `smalltools/main_force.py::detect()` **同口径同阈值**
+    （单一事实源在 main_force.py，Kotlin 侧为其移植）。
 
     config：sourceNode=n_direction、topN=120。
     输出：{as_of, n, n_tagged, counts{BUILD/PULL/WASH/DUMP/NONE},
            rows:[…+ mfStage/mfConf/mfReasons 标注], source}。
     下游用法：WASH/BUILD 加分；PULL 提示追高风险。
-    ⚠️ DUMP 不要一律一票否决（2026-09-25 回测 smalltools/_mf_dump_backtest.py：
+    ⚠️ DUMP 不要一律一票否决（2026-09-25 回测 smalltools/mf_dump_backtest.py：
     DUMP 组 fwd5 +0.81% 优于基线，低位缓跌放量 fwd10 +1.41% 是反弹前兆）；
     仅「高位 chg20>=20 + 放量滞涨 conf>=0.8」才剔除（fwd5 -3.12%、下跌概率 68.6%）。
     """
@@ -5898,7 +5898,7 @@ def _main_force_stage_node(ctx, node, inputs):
     asof = getattr(ctx, "asof", "") or ""
 
     try:
-        import _main_force as _MF          # noqa: PLC0415
+        import main_force as _MF          # noqa: PLC0415
         store = _asof_store(asof)
     except Exception as e:                 # noqa: BLE001
         out = {"as_of": asof, "n": 0, "n_tagged": 0, "counts": {}, "rows": rows,
@@ -5962,7 +5962,7 @@ def _main_force_continuity_node(ctx, node, inputs):
     stable_set = set(str(cfg.get("stableStages", "BUILD,PULL")).split(",")) or {"BUILD", "PULL"}
 
     try:
-        import _main_force as _MF          # noqa: PLC0415
+        import main_force as _MF          # noqa: PLC0415
         store = _asof_store(asof)
     except Exception as e:                 # noqa: BLE001
         out = {"as_of": asof, "n": len(rows), "kept": len(rows), "removed": 0,
@@ -6014,7 +6014,7 @@ def _main_force_continuity_node(ctx, node, inputs):
 def _oversold_relax_node(ctx, node, inputs):
     """超跌反转 + 政策维稳 → **冷板块放宽闸门**（2026-09-21 用户思路，万科A 案例）。
 
-    用户逻辑（已量化，见 `smalltools/_oversold_relax.py`）：
+    用户逻辑（已量化，见 `smalltools/oversold_relax.py`）：
         C1 超跌    连跌 ≥8 天 **或** 近 10 日累计 ≤ -12%
         C2 反转形态 锤子 / **刺穿线** / 早晨之星 / 看涨吞没
         C3 缩量    量比 ≤ 0.85（下跌末端抛压枯竭）
@@ -6035,7 +6035,7 @@ def _oversold_relax_node(ctx, node, inputs):
     asof = getattr(ctx, "asof", "") or ""
 
     try:
-        import _oversold_relax as OR          # noqa: PLC0415
+        import oversold_relax as OR          # noqa: PLC0415
     except Exception as e:                    # noqa: BLE001
         out = {"as_of": asof, "n": 0, "n_relax": 0, "rows": rows,
                "source": "超跌反转放宽(不可用: %s)" % e}
@@ -6210,7 +6210,7 @@ def _mf_focus_consolidate_node(ctx, node, inputs):
     设计（用户需求）：不单独掐 top3 保送，而是把主力建仓/机构资金信号折算成
     mfFocusScore(0~100)，**叠加**到上游 composite scored 上，流进所有下游 node
     （趋势/形态/VPA/祖训/smart…）与最终 generate_orders，让既有排序自然吸收。
-    命中率是否更好见 smalltools/_mf_weight_backtest.py 对照。
+    命中率是否更好见 smalltools/mf_weight_backtest.py 对照。
 
     config：maxHoldings=3(仅展示段用)、lambda=20(权重强度)、
             sourceNode=n_merge(上游 composite scored 来源)。
@@ -6338,7 +6338,7 @@ def _swap_and_merge(ctx, node, inputs):
 # ETF 低位低吸（etf_dip usecase · 与 APK EtfDipNodes.kt 同源）
 # ──────────────────────────────────────────────────────────────────────────
 # 规则/参数全部在 app/src/main/assets/usecases/etf_dip_pipeline.xml（单一事实源），
-# 本实现与 APK EtfDipNodes.kt 逐行同构（sma/rsi 对齐 smalltools/_etf_buy.py）。
+# 本实现与 APK EtfDipNodes.kt 逐行同构（sma/rsi 对齐 smalltools/etf_buy.py）。
 # 数据 = ctx.cache（smalltools/_etf_cache.json：13 只 ETF + sh000300 前复权日K）。
 
 def _etf_sma(vals, n):
@@ -6370,7 +6370,7 @@ def _etf_rsi(vals, n=6):
 
 # ── 技术假设摘要（2026-09-10 双端同源）────────────────────────────────────
 # 与 APK `strategy/analysis/TechTags.kt` 逐行同口径，同时对齐
-# smalltools/_technicals.py 的 rich_tag 命名。ETF 行 / 三周期选股结果表共用。
+# smalltools/technicals.py 的 rich_tag 命名。ETF 行 / 三周期选股结果表共用。
 def _etf_ema(vals, n):
     """EMA 序列（种子取首值），与 APK TechTags.emaSeries 同口径。"""
     if not vals:
@@ -7109,13 +7109,13 @@ def _dip_stock_signal(ctx, node, inputs):
     hot_mode = cfg.get("hotMode", "momentum")
     hot_sectors = cfg.get("hotSectorNodes", "") or ""
     # 2026-10-14 扫描池：all=全池；hot=只扫「ETF持仓 ∪ 近一年热门板块」池
-    # （data/_hot_sector_pool.json，见 smalltools/_hot_sector_pool.py）。
+    # （data/_hot_sector_pool.json，见 smalltools/hot_sector_pool.py）。
     # 目的：既不错过东山精密这类"无ETF持有的热门板块超跌票"，又不扩到全市场增加负担。
     scan_pool = cfg.get("scanPool", "all")
     hot_pool = None
     if scan_pool == "hot":
         try:
-            from _hot_sector_pool import load_pool
+            from hot_sector_pool import load_pool
             hot_pool = load_pool()
         except Exception:
             hot_pool = None
@@ -7255,7 +7255,7 @@ def _dip_stock_signal(ctx, node, inputs):
                "drop_pct": round(drop_pct, 2), "vr": round(vr, 2) if vr else None,
                "rightSide": right_side}
         rows.append(row)
-    # 2026-11-14 回测口径（smalltools/_dip_right_side_bt.py，2018 起 25909 个超跌事件）：
+    # 2026-11-14 回测口径（smalltools/dip_right_side_bt.py，2018 起 25909 个超跌事件）：
     #   左侧(不确认) 5日 +1.58%/胜52.7%/破低73.3%，右侧(收盘>MA5且翻红) 仅 +1.16%/50.8% → **硬剔除左侧反而更差**。
     # 因此 rightSide 改为**软标记**：只做展示与优先排序，不再剔除左侧标的。
     left_cnt = sum(1 for r in rows if not r["rightSide"])
@@ -7651,7 +7651,7 @@ def _etf_ambush_scan(ctx, node, p, cfg, cache, top_sectors, scan_cap, top_n, loo
     d = _etf_holdings_data()
     if not d:
         ctx.notes.append("[%s] ⚠️ 缺 data/_etf_holdings.json（ETF 全景埋伏数据资产），"
-                         "请先跑 smalltools/_etf_holdings.py update" % node.id)
+                         "请先跑 smalltools/etf_holdings.py update" % node.id)
         return {"as_of": "", "rows": [], "scanned": 0, "hotSectors": []}
 
     # ① 行业/主题 ETF → 前五重仓股（候选 + 归属主题/ETF 列表）
@@ -8022,7 +8022,7 @@ def _cyc_ambush_scan(ctx, node, inputs):
 #        level=4（最高级）命中票写入 ffDirectHits → 直达 generate_orders；
 #     ④ generate_orders  directField 指定的直达票跳过趋势/形态/口诀三重拦截
 #        （与机构保送 instBuyHits 同一机制，评分阈值/同日重复/仓位预算仍走）。
-#   数据源：板块=东财 push2delay；个股=新浪历史资金流（见 smalltools/_stock_fundflow.py）。
+#   数据源：板块=东财 push2delay；个股=新浪历史资金流（见 smalltools/stock_fundflow.py）。
 # ══════════════════════════════════════════════════════════════════════════
 
 @register("fund_flow_sector")
@@ -8250,7 +8250,7 @@ def _sector_ambush_signal(ctx, node, inputs):
     ff_hot, ff_note = [], ""
     if inflow_sectors > 0:
         try:
-            import _sector_fundflow as _sff
+            import sector_fundflow as _sff
             ff = _sff.get_sector_fundflow([b for b, _c, _s, _5, _10, _20 in ranked])
             cand = sorted(((b, float(v.get("main_yi") or 0.0)) for b, v in ff.items()),
                           key=lambda x: -x[1])
@@ -8761,10 +8761,10 @@ def _etf_pick_score(closes, opens, highs, lows, vols, pos60):
 
 # ══════════════════════════════════════════════════════════════════════════
 # 机构持续加仓（2026-09-12 新增；规则出处《机构持续加仓自动选股池.txt》）
-#   数据资产：data/_inst_holdings.json（每周由 smalltools/_inst_holdings.py --update-pool 刷新）
-#             data/_inst_pool.json（推送时由 smalltools/_publish_candidates.py 写出的选股池清单）
+#   数据资产：data/_inst_holdings.json（每周由 smalltools/inst_holdings.py --update-pool 刷新）
+#             data/_inst_pool.json（推送时由 smalltools/publish_candidates.py 写出的选股池清单）
 #   链：inst_pool_build（汇总选股池+实仓）→ inst_holding_judge（A/B/C）→ stop_loss_vote
-#   ★ 判定算法单一事实源 = smalltools/_inst_holdings.py；资产里已含 grade，双端只读不算，
+#   ★ 判定算法单一事实源 = smalltools/inst_holdings.py；资产里已含 grade，双端只读不算，
 #     避免 Python 节点 / Kotlin 节点 / 推送表三处口径漂移。机构季报滞后 1-3 月，非实时信号。
 # ══════════════════════════════════════════════════════════════════════════
 
@@ -8920,7 +8920,7 @@ def _inst_holding_judge_node(ctx, node, inputs):
     """机构持仓判定（A 精选 / B 观察 / C 散户票）。
 
     数据源：data/_inst_holdings.json（东财 RPT_MAIN_ORGHOLD 机构持股一览表 +
-      RPT_HOLDERNUMLATEST 股东户数；每周 smalltools/_inst_holdings.py --update-pool 刷新）。
+      RPT_HOLDERNUMLATEST 股东户数；每周 smalltools/inst_holdings.py --update-pool 刷新）。
     判定口径（与 smalltools/_inst_holdings.judge_series 完全一致，资产内已含 grade）：
       口径A 连续 ≥2 期持股比例环比增持 >0.5pp；口径B 全程净增持 >1pp；
       score = 0.6×机构加仓分 + 0.4×集中度（股东户数下降加分）；
@@ -8939,7 +8939,7 @@ def _inst_holding_judge_node(ctx, node, inputs):
         ctx.notes.append("[%s] ✗ 缺 data/_inst_holdings.json（机构持仓数据资产）" % node.id)
         out = dict(src)
         out.update({"available": False, "rows": src.get("rows") or [],
-                    "note": "缺 data/_inst_holdings.json；先跑 smalltools/_inst_holdings.py"})
+                    "note": "缺 data/_inst_holdings.json；先跑 smalltools/inst_holdings.py"})
         ctx.stage(node.id, out)
         return out
     stocks = d.get("stocks") or {}
@@ -8983,10 +8983,10 @@ def _inst_holding_judge_node(ctx, node, inputs):
 # 国家队 / 大基金持有进出（national_flow，2026-09-13 新增；同日 v2 扩直接持股通道）
 #   规则出处：E:\Android\work\dev\选股思路\国家队资金研究.md
 #             E:\Android\work\dev\选股思路\机构突破指南.md（§8 FundFlowAnalyzer）
-#   数据资产：data/_national_flow_hist.json（smalltools/_national_flow.py --build）
+#   数据资产：data/_national_flow_hist.json（smalltools/national_flow.py --build）
 #   三条通道 —— ①free 十大流通股东（季报）②lock 十大股东锁定部分（限售=定增锁定，季报）
 #             ③ann 股东增减持+定增获配公告（T+1）
-#   ★ 判定算法单一事实源 = smalltools/_national_flow.py；资产内 snap 已含判定结果，
+#   ★ 判定算法单一事实源 = smalltools/national_flow.py；资产内 snap 已含判定结果，
 #     Python 节点 / Kotlin 节点 / 推送表三处只读不算，避免口径漂移。
 # ══════════════════════════════════════════════════════════════════════════
 
@@ -9052,7 +9052,7 @@ def _national_flow_node(ctx, node, inputs):
         ctx.notes.append("[%s] ✗ 缺 data/_national_flow_hist.json（国家队/大基金数据资产）" % node.id)
         out = dict(src)
         out.update({"available": False, "rows": rows,
-                    "note": "缺数据资产：先跑 smalltools/_national_flow.py --build"})
+                    "note": "缺数据资产：先跑 smalltools/national_flow.py --build"})
         ctx.stage(node.id, out)
         return out
     snap = d.get("snap") or {}
@@ -9276,7 +9276,7 @@ def _etf_holdings_rank_node(ctx, node, inputs):
     if not d:
         ctx.notes.append("[%s] ✗ 缺 data/_etf_holdings.json（ETF 持股 top5 数据资产）" % node.id)
         out = {"as_of": ctx.asof, "available": False, "rows": [],
-               "note": "缺 data/_etf_holdings.json：请先跑 smalltools/_etf_holdings.py update"}
+               "note": "缺 data/_etf_holdings.json：请先跑 smalltools/etf_holdings.py update"}
         ctx.stage(node.id, out)
         return out
     funds = {}
@@ -9339,7 +9339,7 @@ def _control_identify_node(ctx, node, inputs):
     （游资主导 / 单主力控盘 / 多机构·多主力共持 / 无控盘），输出 controlHits 供下游
     generate_orders 加减分（不拦截）。详见 docs/选股思路/如何识别高控盘.md。"""
     try:
-        import _control_identify as ci
+        import control_identify as ci
     except Exception as e:  # noqa
         ctx.notes.append("[%s] 控盘识别模块导入失败：%s" % (node.id, e))
         out = {"available": False, "controlHits": {}, "note": str(e)}
@@ -9397,7 +9397,7 @@ def _etf_industry_scan_node(ctx, node, inputs):
     if not d:
         ctx.notes.append("[%s] ✗ 缺 data/_etf_holdings.json（ETF 全行业扫描数据资产）" % node.id)
         out = {"as_of": ctx.asof, "available": False, "rows": [],
-               "note": "缺 data/_etf_holdings.json：请先跑 smalltools/_etf_holdings.py update"}
+               "note": "缺 data/_etf_holdings.json：请先跑 smalltools/etf_holdings.py update"}
         ctx.stage(node.id, out)
         return out
 
@@ -9710,7 +9710,7 @@ def _n_t_trade_import(ctx, node, inputs):
 
 def _register_vp_gate():
     try:
-        import _vp_pipeline
+        import vp_pipeline as _vp_pipeline
         NODE_IMPLS["vp_quality_gate"] = _vp_pipeline.run
         return True
     except Exception as _e:  # noqa: BLE001
@@ -9721,9 +9721,9 @@ VP_GATE_REGISTERED = _register_vp_gate()
 
 
 def _register_swing_bottom():
-    # 波段底线扫描（swing_bottom，2026-10-22）：算法实现见 smalltools/_swing_bottom.py（四大功能单一事实源）
+    # 波段底线扫描（swing_bottom，2026-10-22）：算法实现见 smalltools/swing_bottom.py（四大功能单一事实源）
     try:
-        from _swing_bottom import _n_sb_load, _n_sb_compute, _n_sb_output
+        from swing_bottom import _n_sb_load, _n_sb_compute, _n_sb_output
         @register("swing_bottom_load")
         def _sb_load(ctx, node, inputs):
             return _n_sb_load(ctx, node, inputs)
@@ -9744,7 +9744,7 @@ SB_REGISTERED = _register_swing_bottom()
 def _register_wbo():
     """WBO 短线主战场（2026-11-26）：替换三态短线的三节点 DAG。"""
     try:
-        from _wbo_short import _n_wbo_load, _n_wbo_scan, _n_wbo_output
+        from wbo_short import _n_wbo_load, _n_wbo_scan, _n_wbo_output
         @register("wbo_load")
         def _w_load(ctx, node, inputs):
             return _n_wbo_load(ctx, node, inputs)
@@ -9763,7 +9763,7 @@ WBO_REGISTERED = _register_wbo()
 
 def _register_pre_launch():
     try:
-        from _pre_launch_scanner import _n_pl_load, _n_pl_compute, _n_pl_output
+        from pre_launch_scanner import _n_pl_load, _n_pl_compute, _n_pl_output
         @register('pre_launch_load')
         def _pl_load(ctx, node, inputs):
             return _n_pl_load(ctx, node, inputs)
@@ -9781,7 +9781,7 @@ PL_REGISTERED = _register_pre_launch()
 
 def _register_crash_recovery():
     try:
-        from _crash_recovery import _n_cr_load, _n_cr_compute, _n_cr_output
+        from crash_recovery import _n_cr_load, _n_cr_compute, _n_cr_output
         @register('crash_recovery_load')
         def _cr_load(ctx, node, inputs):
             return _n_cr_load(ctx, node, inputs)
@@ -9826,7 +9826,7 @@ try:
         return _ttos.getcwd()
     _tt_root = _tt_repo()
     # 2026-10-13 修复：_t_trade_usecase / _signal_lib 内部是包形式导入
-    #   `import smalltools._signal_lib` / `from smalltools._kline_store import ...`
+    #   `import smalltools.signal_lib` / `from smalltools.kline_store import ...`
     # 只把 smalltools/ 目录加进 sys.path 会报 No module named 'smalltools'
     # （守护日志表现为 "t_trade modules register skipped"，做T链路节点静默不可用）。
     # 必须同时把仓库根加入，smalltools 才能作为包被解析。
@@ -9835,7 +9835,7 @@ try:
     _tt_small = _ttos.path.join(_tt_root, "smalltools")
     if _tt_small not in _ttsys.path:
         _ttsys.path.insert(0, _tt_small)
-    from _t_trade_usecase import register_t_trade_modules
+    from t_trade_usecase import register_t_trade_modules
     register_t_trade_modules()
 except Exception as _tte:
     import sys as _tts2
@@ -9849,7 +9849,7 @@ except Exception as _tte:
 #   PC/exe 跑 short_term_*_bullish_pipeline.xml 时被记为「未实现 module」降级透传，
 #   于是同一条链在 APK 有周期打标+主力调分、在 PC 没有。此处补齐，逐条对齐 Kotlin。
 # ══════════════════════════════════════════════════════════════════════════
-# 与 Kotlin MainForceScoreNode.DELTA 一一对应（回测 smalltools/_mf_dump_backtest.py 标定）
+# 与 Kotlin MainForceScoreNode.DELTA 一一对应（回测 smalltools/mf_dump_backtest.py 标定）
 MF_SCORE_DELTA = {'DUMP': -8.0, 'PULL': 0.0, 'WASH': 9.0, 'BUILD': 5.0, 'NONE': 0.0}
 MF_SCORE_ENV_MULT = {
     'bullish': {'PULL': 1.0, 'WASH': 0.9, 'BUILD': 0.8},
@@ -9871,7 +9871,7 @@ def _pf_code6(v):
 
 def _register_review_pick_nodes():
     try:
-        _rn = __import__('_review_nodes')
+        _rn = __import__('review_nodes')
     except Exception:
         return False
 
@@ -9891,7 +9891,7 @@ def _register_review_pick_nodes():
             sec = {}
         perf = {}
         try:
-            import _board_peg_report as _bpr
+            import board_peg_report as _bpr
             codes = [_pf_code6(p[0]) for p in pool if isinstance(p, (list, tuple)) and p]
             perf = _bpr.em_perf_map(tuple(codes), log=lambda *a, **k: None) or {}
         except Exception:
@@ -9992,7 +9992,7 @@ REVIEW_PICK_NODES_REGISTERED = _register_review_pick_nodes()
 def _register_nine_turn():
     """九转抄底节点（2026-10-25 用户需求：九转 Pipeline 必须加大盘行情）。
 
-    统计依据（`smalltools/_nine_turn_market_bt.py`，719 只 / 2015-2026）：
+    统计依据（`smalltools/nine_turn_market_bt.py`，719 只 / 2015-2026）：
       TD9 全样本 T+5 胜率 53.1%/+1.14%；但「上证 MA20 上方」负期望（44.6%/-0.41%）；
       「MA20 下方 + 当日跌1~2%」赔率最优（56.1%/+2.79%/盈亏比1.78）；
       「MA20 下方 + 当日跌>2%」胜率 57.9% 但盈亏比仅 0.75（自由落体，禁）。
@@ -10008,7 +10008,7 @@ def _register_nine_turn():
         @register("nine_turn_scan")
         def _nine_turn_scan(ctx, node, inputs):
             try:
-                from _nine_turn import scan as _scan          # noqa: PLC0415
+                from nine_turn import scan as _scan          # noqa: PLC0415
             except Exception as e:                            # noqa: BLE001
                 out = {"as_of": getattr(ctx, "asof", ""), "n": 0, "rows": [],
                        "signal_today": [], "note": "九转模块不可用: %s" % e}
@@ -10045,14 +10045,14 @@ NINE_TURN_REGISTERED = _register_nine_turn()
 
 
 def _register_dividend_watch():
-    """高股息周期股埋伏（2026-10-27）：算法见 smalltools/_dividend_watch.py。
+    """高股息周期股埋伏（2026-10-27）：算法见 smalltools/dividend_watch.py。
 
     XML = usecases/dividend_watch_pipeline.xml（exe/PC 端跑 scan 打分；
     APK 端 DividendWatchNode 读 PC 同步的 data/_dividend_watch.json 缓存展示，
     两端共用同一份 usecase XML）。
     """
     try:
-        from _dividend_watch import _n_dw_scan, _n_dw_output
+        from dividend_watch import _n_dw_scan, _n_dw_output
 
         @register("dividend_scan")
         def _dw_scan(ctx, node, inputs):
@@ -10078,7 +10078,7 @@ def _register_tech_signal_node():
     故本节点只做「扫描/展示」，不产生订单、不进选股主链、不参与做T择时。
     """
     try:
-        import _tech_signal as _TS
+        import tech_signal as _TS
     except Exception:  # noqa
         return
 
@@ -10139,12 +10139,12 @@ _register_tech_signal_node()
 
 def _register_phase_nodes():
     """四相选股（2026-11-01）：phase_prior / phase_screen / phase_score / phase_veto
-    -> smalltools/_phase_core.py。不修改任何三态，仅供 phase_select_usecase 使用。"""
+    -> smalltools/phase_core.py。不修改任何三态，仅供 phase_select_usecase 使用。"""
     try:
         _st_dir = os.path.join(_REPO_ROOT, "smalltools")
         if _st_dir not in sys.path:
             sys.path.insert(0, _st_dir)
-        from _phase_core import (phase_prior as _fn_prior,
+        from phase_core import (phase_prior as _fn_prior,
                                  phase_screen as _fn_screen,
                                  phase_score as _fn_score,
                                  phase_veto as _fn_veto,
@@ -10185,7 +10185,7 @@ def _register_long_value_gate():
     """
     @register("long_value_gate")
     def _node_long_value_gate(ctx, node, inputs):
-        from _long_value_gate import long_value_gate as _fn
+        from long_value_gate import long_value_gate as _fn
         return _fn(ctx, node, inputs)
 
 
@@ -10195,7 +10195,7 @@ _register_long_value_gate()
 def _register_board_pos_gate_node():
     """板块位置闸节点（2026-11-08）：可插拔版，供独立 pipeline 复用。
 
-    与 `_generate_orders` 里的内联闸门**同一份实现**（smalltools/_board_pos_gate.py），
+    与 `_generate_orders` 里的内联闸门**同一份实现**（smalltools/board_pos_gate.py），
     口径不会走形。三态链/四相链走内联（默认生效），本节点用于「只想过滤不下单」的链。
 
     config:
@@ -10206,7 +10206,7 @@ def _register_board_pos_gate_node():
     输出 = 加权/过滤后的 list（bonus/coef 会按新分数重排），可直接接下游。
     """
     try:
-        import _board_pos_gate as _BPG       # noqa: PLC0415
+        import board_pos_gate as _BPG       # noqa: PLC0415
     except Exception as _e:                  # noqa: BLE001
         logging.warning("_board_pos_gate 不可用，board_pos_gate 节点降级为透传: %s", _e)
         return
@@ -10845,7 +10845,7 @@ def _gnum(v, dflt=None):
 def _green_fund_ok(cid, cache):
     """基本面闸（可选）：净利润同比>0 且 0<PE<=60。取不到数据一律放行（宁缺毋滥）。"""
     try:
-        from _fund_guard import fetch_fund  # noqa: WPS433
+        from fund_guard import fetch_fund  # noqa: WPS433
         f = fetch_fund(cid) or {}
         pe = _gnum(f.get("pe"), None)
         g = _gnum(f.get("profit_yoy"), None)
@@ -10906,12 +10906,12 @@ def _green_strong_screen(ctx, node, inputs):
 def _register_streak_gate():
     """§37 B 连板闸门（2026-11-05）：lazy import + @register 装饰器。
 
-    ⚠ 不能用 `NODE_IMPLS["streak_gate"] = fn` 自注册 —— `_xml_sync_audit.py`
+    ⚠ 不能用 `NODE_IMPLS["streak_gate"] = fn` 自注册 —— `xml_sync_audit.py`
     的 py_registered() 只扫本文件里的 `@register(...)` 字面量，否则会误报
     「Python 未注册（PC/exe 死节点）」。
     """
     try:
-        from _streak_gate import run as _sg_run
+        from streak_gate import run as _sg_run
 
         @register("streak_gate")
         def _streak_gate_node(ctx, node, inputs):
@@ -10928,14 +10928,14 @@ STREAK_GATE_REGISTERED = _register_streak_gate()
 def _register_resonance_gate():
     """个股买共振闸（2026-11-17 用户需求）：lazy import + @register 装饰器。
 
-    算法单一事实源 = smalltools/_resonance_gate.py（状态）+ _resonance_gate_run.py（DAG 适配）。
+    算法单一事实源 = smalltools/resonance_gate.py（状态）+ resonance_gate_run.py（DAG 适配）。
     接线：三条三态短线 XML n_d5gate → n_resgate → n_lc_boost，mode 默认 report 只记 notes；
     env RESONANCE_GATE = boost/filter 可全局切换（回测 A/B）。
-    ⚠ 不能用 NODE_IMPLS["resonance_gate"] = fn 自注册 —— _xml_sync_audit.py 的
+    ⚠ 不能用 NODE_IMPLS["resonance_gate"] = fn 自注册 —— xml_sync_audit.py 的
     py_registered() 只扫本文件里的 @register(...) 字面量。
     """
     try:
-        from _resonance_gate_run import run as _rg_run
+        from resonance_gate_run import run as _rg_run
 
         @register("resonance_gate")
         def _resonance_gate_node(ctx, node, inputs):
@@ -10951,11 +10951,11 @@ RESONANCE_GATE_REGISTERED = _register_resonance_gate()
 # ── 2026-11-20：拉高出货风险识别节点（供选股/做T多 usecase 共用）──
 def _register_distribution_risk():
     """注册 distribution_risk：对候选池每票算急拉出货风险，输出 [(code, risk, score)] 并降权/标记。
-    算法单一事实源 = smalltools/_distribution_risk.py；APK 镜像 = DistributionRiskNode.kt。
+    算法单一事实源 = smalltools/distribution_risk.py；APK 镜像 = DistributionRiskNode.kt。
     """
     try:
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'smalltools'))
-        import _distribution_risk as _dr
+        import distribution_risk as _dr
 
         @register("distribution_risk")
         def _distribution_risk_node(ctx, node, inputs):
@@ -10974,7 +10974,7 @@ def _register_distribution_risk():
                     continue
                 snaps = None
                 try:
-                    from _kline_store import load_store
+                    from kline_store import load_store
                     snaps = (load_store().get(code) or {}).get("snaps") or []
                 except Exception:  # noqa: BLE001
                     pass
@@ -11027,7 +11027,7 @@ def _register_wave_boost():
                     scores[bare] = float(r.get('score') or 0)
             except Exception:  # noqa: BLE001
                 pass
-            from _kline_store import load_store
+            from kline_store import load_store
             store = {}
             try: store = load_store()
             except Exception:  # noqa: BLE001
@@ -11044,7 +11044,7 @@ def _register_wave_boost():
                 snaps = (store.get(code) or {}).get('snaps') or []
                 decayed = False
                 try:
-                    import _wave_decay as _WD
+                    import wave_decay as _WD
                     if snaps:
                         ds = _WD.detect(snaps)
                         decayed = ds.get('state') in ('DECAY', 'STABLE')

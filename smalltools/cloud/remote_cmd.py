@@ -9,7 +9,7 @@
     其他文本          → 不处理（留给人工 / CodeBuddy）
 
 下单走 `_trade_gateway`（**默认 dry_run**，`TRADE_LIVE=1` 才实盘），
-成交/拒单后同步维护 `data/_auto_positions.json`（供 `_auto_sell.py` 做 T+1 止盈止损）。
+成交/拒单后同步维护 `data/_auto_positions.json`（供 `auto_sell.py` 做 T+1 止盈止损）。
 
 CLI:
     python _remote_cmd.py --once      # 处理一轮
@@ -30,11 +30,11 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap as _bs_path                    # noqa: E402
+import bootstrap as _bs_path                    # noqa: E402
 ROOT = _bs_path.ensure_path()
 
-import _pick_codes as PC                     # noqa: E402
-from _trade_gateway import Order, build as build_gateway   # noqa: E402
+import pick_codes as PC                     # noqa: E402
+from trade_gateway import Order, build as build_gateway   # noqa: E402
 INBOX = os.path.join(ROOT, "AutoQuant", "data", "cb_inbox.json")
 TOKEN_FILE = os.path.join(ROOT, "AutoQuant", "data", "remote_token.txt")
 POS_FILE = os.path.join(ROOT, "data", "_auto_positions.json")

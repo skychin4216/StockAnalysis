@@ -43,17 +43,17 @@ def build():
     # ══════════ Layer 1: smalltools 选股引擎（核心） ══════════
     b.add_node("st_cache", "data/kline_store.json\n(核心池日K缓存 2023起)", NodeType.DATA_SOURCE, layer=1)
     b.add_node("st_guangmo", "backtest_guangmo.py\nanalyze_snaps 13项粘合链", NodeType.STRATEGY, layer=1)
-    b.add_node("st_trend", "_trend_proto.py\ntrend_follow_scan 趋势链", NodeType.STRATEGY, layer=1)
+    b.add_node("st_trend", "trend_proto.py\ntrend_follow_scan 趋势链", NodeType.STRATEGY, layer=1)
     b.add_node("st_market", "market_state/triple_vote\n大盘状态(BULLISH/OSC/BEAR/CRASH)", NodeType.ENRICHMENT, layer=1)
-    b.add_node("st_rotation", "_rotation_engine.py\n板块动量轮动", NodeType.ENRICHMENT, layer=1)
-    b.add_node("st_filter", "_pool_filters.py\nextra_filter 硬过滤", NodeType.FILTER, layer=1)
-    b.add_node("st_wf", "_walk_forward.py\n三年月度滚动拟合", NodeType.AI_PREDICTION, layer=1)
+    b.add_node("st_rotation", "rotation_engine.py\n板块动量轮动", NodeType.ENRICHMENT, layer=1)
+    b.add_node("st_filter", "pool_filters.py\nextra_filter 硬过滤", NodeType.FILTER, layer=1)
+    b.add_node("st_wf", "walk_forward.py\n三年月度滚动拟合", NodeType.AI_PREDICTION, layer=1)
 
     # ══════════ Layer 2: 参数单一事实源 ══════════
     b.add_node("p_params", "backtest_params.json\n★ 唯一参数源\n(select/trend/sell 9格矩阵)", NodeType.AGGREGATION, layer=2)
 
     # ══════════ Layer 3: 发布 / 云同步 ══════════
-    b.add_node("pb_publish", "_publish_candidates.py\n每日选股+发布", NodeType.AGGREGATION, layer=3)
+    b.add_node("pb_publish", "publish_candidates.py\n每日选股+发布", NodeType.AGGREGATION, layer=3)
     b.add_node("pb_cand", "candidates_quant.json\n(40只候选清单)", NodeType.DATA_TRANSFORM, layer=3)
     b.add_node("pb_wechat", "微信推送\n(pushplus/serverchan)", NodeType.TRADE_ACTION, layer=3)
     b.add_node("pb_cos", "COS 腾讯云\ncandidates/params/market_data.db", NodeType.DATA_SOURCE, layer=3)
@@ -94,7 +94,7 @@ def build():
     b.add_edge("st_wf", "st_trend", "拟合参数")
 
     # ══════════ 连线：引擎 → 参数 → 三端 ══════════
-    b.add_edge("st_wf", "p_params", "众数参数导出(_export_params.py)")
+    b.add_edge("st_wf", "p_params", "众数参数导出(export_params.py)")
     b.add_edge("p_params", "exe_screen", "sell_rule_for 读矩阵")
     b.add_edge("p_params", "apk_params", "applySelect/TrendFollow")
 

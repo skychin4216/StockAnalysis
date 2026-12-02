@@ -31,7 +31,7 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 from cos_utils import load_cloud_config, require_config, request  # noqa: E402
 DEFAULT_DB = os.path.join(ROOT, "data", "market_data.db")
@@ -77,7 +77,7 @@ def main():
 
     path = args.file
     if not os.path.exists(path):
-        print("找不到市场库文件: %s（请先运行 smalltools/_update_cache_inc.py 更新数据）" % path)
+        print("找不到市场库文件: %s（请先运行 smalltools/update_cache_inc.py 更新数据）" % path)
         sys.exit(1)
 
     body = open(path, "rb").read()

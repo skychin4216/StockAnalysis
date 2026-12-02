@@ -2,13 +2,13 @@
 """ETF 低位选股工作台（v0.3 dip_buy 引擎）。
 
 数据源: smalltools 生成的 data/_etf_live_picks.json
-（引擎 = _etf_buy.py v0.3: 距60日高回撤-25%~-12% + RSI6<30 + 年线上方 +
+（引擎 = etf_buy.py v0.3: 距60日高回撤-25%~-12% + RSI6<30 + 年线上方 +
  收阳/RSI拐头 + 非5日新低 + 沪深300结构多头门控, 离场 +2%/-6%/30日, OOS 11/11 全胜）
 
 提供:
 - 今日可低吸名单(signal_today) / 接近低位观察池(approach)
 - 大盘门控状态卡片
-- 一键刷新: 子进程运行 python _etf_buy.py --live 重新生成后载入
+- 一键刷新: 子进程运行 python etf_buy.py --live 重新生成后载入
 """
 import json
 import os
@@ -30,13 +30,13 @@ _LIVE_JSON = os.path.join(_SMALLTOOLS, "data", "_etf_live_picks.json")
 
 
 class EtfRefreshWorker(QThread):
-    """后台刷新：跑 _etf_buy.py --live 并重新读盘。"""
+    """后台刷新：跑 etf_buy.py --live 并重新读盘。"""
     done_signal = pyqtSignal(object)
     error_signal = pyqtSignal(str)
 
     def run(self):
         try:
-            cmd = [sys.executable, os.path.join(_SMALLTOOLS, "_etf_buy.py"), "--live"]
+            cmd = [sys.executable, os.path.join(_SMALLTOOLS, "etf_buy.py"), "--live"]
             proc = subprocess.run(cmd, cwd=_SMALLTOOLS, capture_output=True,
                                   text=True, encoding="utf-8", timeout=120, creationflags=getattr(__import__("subprocess"), "CREATE_NO_WINDOW", 0x08000000))
             if proc.returncode != 0:
@@ -151,7 +151,7 @@ class EtfTab(QWidget):
             except Exception:  # noqa: BLE001
                 pass
         # 不存在或解析失败：尝试一键生成
-        self.status.setText("状态: 正在运行 smalltools/_etf_buy.py --live 生成名单…")
+        self.status.setText("状态: 正在运行 smalltools/etf_buy.py --live 生成名单…")
         self.refresh_btn.setEnabled(False)
         self.worker = EtfRefreshWorker()
         self.worker.done_signal.connect(self._on_done)
@@ -182,7 +182,7 @@ class EtfTab(QWidget):
         self.refresh_btn.setEnabled(True)
         self.status.setText("状态: 生成失败")
         self.foot.setText(f"错误: {msg}\n提示: 请先确认 smalltools 缓存可用 "
-                          "(python smalltools/_etf_buy.py --fetch-only 拉数据一次)")
+                          "(python smalltools/etf_buy.py --fetch-only 拉数据一次)")
 
     def _holdings_codes(self):
         try:

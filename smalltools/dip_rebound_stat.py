@@ -17,7 +17,7 @@ import json
 import os
 import random
 from collections import Counter
-import _kline_store
+import kline_store as _kline_store
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = _kline_store.store_path()

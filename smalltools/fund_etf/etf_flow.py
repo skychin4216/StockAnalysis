@@ -14,11 +14,11 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 DATA_DIR = os.path.join(ROOT, "data")
 CACHE = os.path.join(DATA_DIR, "_etf_vol_avg.json")
-from _tencent_q import tencent_q
+from tencent_q import tencent_q
 
 BROAD_ETFS = {
     "sh510300": "沪深300ETF华泰柏瑞",

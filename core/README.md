@@ -32,15 +32,15 @@ core/
 
 ### `core.algorithms`（算法）
 - 选股：`AutoQuant/autoquant/period_selector.py` + `app/src/main/assets/usecases` XML DAG。
-- 回测：`smalltools/_full_cycle_backtest.py` / `_walk_forward.py` / `_backtest_*_*.py`。
+- 回测：`smalltools/full_cycle_backtest.py` / `walk_forward.py` / `_backtest_*_*.py`。
 - 持仓评估：`AutoQuant/autoquant/holding_evaluator.py`。
 - `run_backtest()` 为统一便利入口（懒加载，避免无谓 import）。
 
 ### `core.review`（复盘）
-- `_self_review.py`：每日选股记忆+自检（命中率 vs walk-forward 基线，出收紧/放松建议，默认 dry 不自动影响推送）。
+- `self_review.py`：每日选股记忆+自检（命中率 vs walk-forward 基线，出收紧/放松建议，默认 dry 不自动影响推送）。
 - `loss/loss_diagnose.py`：亏损诊断（为什么亏）。
-- `_pick_attribution.py`：选股归因（为什么选到/没选到）。
-- `_review_backtest.py` / `_six_month_review.py`：区间复盘。
+- `pick_attribution.py`：选股归因（为什么选到/没选到）。
+- `review_backtest.py` / `six_month_review.py`：区间复盘。
 - `run_daily_review()` 刷新当日复盘摘要；`diagnose_losses()` 跑亏损诊断。
 
 ## 调用约定

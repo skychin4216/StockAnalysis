@@ -3,7 +3,7 @@
 
 顶部圆形动作钮（选股/持仓/做T/解套/回测/同步/刷新）+ 选股内嵌 短/中/长/基金 周期 Tab。
 设计原则（用户 2026-10-25）：ui 是 GUI 壳，smalltools 才是灵魂（算法包）。
-所有动作触发都走 smalltools/_workbench_actions.py，本文件只做编排与展示。
+所有动作触发都走 smalltools/workbench_actions.py，本文件只做编排与展示。
 
 配色对齐 APK：选股#E65100 / 持仓#EF6C00 / 做T#C62828 / 解套#C62828 / 回测#2E7D32 / 同步#00897B / 刷新#1565C0。
 统一样式由 app.py 加载 styles.qss（T6）。
@@ -37,7 +37,7 @@ PERIODS = [("short", "短线"), ("mid", "中线"), ("long", "长线"), ("fund", 
 
 
 class _RunThread(QThread):
-    """后台跑 _workbench_actions.py 子进程，实时把 stdout 回流到文本框，不卡 UI。"""
+    """后台跑 workbench_actions.py 子进程，实时把 stdout 回流到文本框，不卡 UI。"""
     line = pyqtSignal(str)
     done = pyqtSignal(int)
 
@@ -48,7 +48,7 @@ class _RunThread(QThread):
     def run(self):
         try:
             proc = subprocess.Popen(
-                [sys.executable, os.path.join(SMALL, "_workbench_actions.py"), *self.args],
+                [sys.executable, os.path.join(SMALL, "workbench_actions.py"), *self.args],
                 cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, encoding="utf-8", errors="replace",
                 creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
@@ -157,7 +157,7 @@ class WorkbenchHomeTab(QWidget):
         self._run_script(["run", period])
 
     def _run_script(self, args):
-        self.out.append(f"$ _workbench_actions.py {' '.join(args)}")
+        self.out.append(f"$ workbench_actions.py {' '.join(args)}")
         t = _RunThread(args)
         t.line.connect(self.out.append)
         t.done.connect(lambda rc: self.out.append(f"[完成 rc={rc}]"))

@@ -39,7 +39,7 @@
 
 ## 用法
 
-    from _kline_clean import clean_snaps, load_clean_store, audit_store
+    from kline_clean import clean_snaps, load_clean_store, audit_store
     snaps = clean_snaps(raw_snaps)     # 只剔「真脏点」（口径交错），不剔正常前复权
     store = load_clean_store()         # 已 sanitize + clean 的整库
     rep = audit_store()                # 体检报告：列出仍存在的脏票（不修改数据）
@@ -60,7 +60,7 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 STORE = os.path.join(ROOT, "data", "kline_store.json")
 
@@ -124,7 +124,7 @@ def clean_snaps(snaps):
 def load_clean_store(store_path=None, sanitize=True):
     """加载 kline_store：sanitize_snaps（压极端脏根）+ clean_snaps（剔口径错位根）。"""
     sys.path.insert(0, HERE)
-    import _kline_store as K
+    import kline_store as K
     path = store_path or K.store_path()
     raw = K.load_store() if hasattr(K, "load_store") else json.load(io.open(path, encoding="utf-8"))
     out = {}
@@ -149,7 +149,7 @@ def audit_store(store=None, verbose=True):
     """
     if store is None:
         sys.path.insert(0, HERE)
-        import _kline_store as K
+        import kline_store as K
         store = K.load_store()
     bad = []
     for code, v in (store or {}).items():

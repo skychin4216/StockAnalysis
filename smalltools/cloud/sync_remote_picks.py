@@ -8,7 +8,7 @@
 替换原有 quant_auto 条目，保留其他账户。统计 Tab「各账户持仓」随即纳入 pc 精选
 （浮盈 = 选出后前向收益，与 by_period 同口径）。
 
-_hook：_publish_candidates.py 在 upload_candidates + 写 _last_publish.json 后自动 Popen 调本脚本。
+_hook：publish_candidates.py 在 upload_candidates + 写 _last_publish.json 后自动 Popen 调本脚本。
 """
 import os, json, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -16,9 +16,9 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
-from _review_tools import _Bars
+from review_tools import _Bars
 
 LAST = os.path.join(TOOLS, "_last_publish.json")
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")

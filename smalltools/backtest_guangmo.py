@@ -30,7 +30,7 @@ import re
 
 # 2026-09-19：主机/URL 统一走 data/datasources.json（_sources），缺失时回退硬编码
 try:
-    import _sources as _SRC
+    import sources as _SRC
     HOSTS = _SRC.alt_hosts("east_kline")
 except Exception:  # noqa: BLE001
     HOSTS = ["https://90.push2his.eastmoney.com", "https://push2his.eastmoney.com"]
@@ -86,7 +86,7 @@ def fetch_tencent_float_shares(secid):
         return None
     try:
         try:
-            import _sources as _SRC3
+            import sources as _SRC3
             _qt_url = _SRC3.url("tencent_qt", codes=secid)
         except Exception:  # noqa: BLE001
             _qt_url = "https://qt.gtimg.cn/q=" + secid
@@ -129,7 +129,7 @@ def fmt_tencent_date(d):
 
 def fetch_tencent(secid, beg="20250101", end=END_DATE):
     try:
-        import _sources as _SRC2
+        import sources as _SRC2
         url = _SRC2.url("tencent_kline")
     except Exception:  # noqa: BLE001
         url = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get"
@@ -301,13 +301,13 @@ def build_sector_momentum(cache, all_dates):
     该行业「板块动量」——无需联网即可获得比个股20日收益更稳健的热门板块信号，且随 asof 变化。
     无行业信息/无缓存时安全降级返回 (空表, 空表)，compute_hotness 回退个股代理。"""
     try:
-        from _industry_map import build_industry
+        from industry_map import build_industry
         ind_map = build_industry()
     except Exception:
         return {}, {}
     if not cache:
         try:
-            from _kline_store import load_store
+            from kline_store import load_store
             cache = load_store()
         except Exception:
             return {}, ind_map
@@ -369,7 +369,7 @@ def build_theme_momentum(cache, all_dates):
         return {}, {}
     if not cache:
         try:
-            from _kline_store import load_store
+            from kline_store import load_store
             cache = load_store()
         except Exception:
             return {}, {}
@@ -689,7 +689,7 @@ def analyze_snaps(snaps, p, market_trend, market_vol_ratio=None, hotness=None):
         passed = True
     # v11: 企稳低吸旁路（2026-09-08 · 晋控能源型场景）——
     #   出现「连跌后 3日不新低 + 低点逐日抬高」企稳形态的候选视为低吸机会，
-    #   免去均线粘合/多头排列/放量等"突破型"考核（口径依据 smalltools/_stabilize_dip_stat.py：
+    #   免去均线粘合/多头排列/放量等"突破型"考核（口径依据 smalltools/stabilize_dip_stat.py：
     #   企稳"粘合 vs 非粘合"短线差异不显著，粘合过严会漏掉晋控这类企稳低吸机会）。
     #   仅保留两项数据保护：当日非跌停级下跌、非异常天量(除权/停牌复牌污染)。
     stable_dip_bypass = False

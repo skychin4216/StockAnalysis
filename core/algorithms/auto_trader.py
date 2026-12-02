@@ -110,7 +110,7 @@ def rank_buy_list(picks, store, market_state: str = "OSCILLATION",
 
 def _price_map(secids):
     try:
-        from _kline_store import load_store
+        from kline_store import load_store
         store = load_store()
         return {s: float(store[s]["snaps"][-1]["close"])
                 for s in secids if store.get(s, {}).get("snaps")}
@@ -162,16 +162,16 @@ def build_orders(buy_list, price_map, capital: float = VIRTUAL_CAPITAL,
 
 
 def apply_orders(orders, live: bool = False, period: str = None):
-    import _trade_gateway as tg
+    import trade_gateway as tg
     # 2026-11-18 统一实盘开关（券商API接入准备）：调用方 live=True 也必须先过
     # _live_trade_switch 总闸TRADE_LIVE + 子闸LIVE_STOCK（默认全关=模拟，无LIVE_TRADING）。
     if live:
         try:
-            from smalltools._live_trade_switch import should_live, source_tag
+            from smalltools.live_trade_switch import should_live, source_tag
             ok, why = should_live("stock", period=period)
         except Exception:
             try:
-                import _live_trade_switch as _lts
+                import live_trade_switch as _lts
                 ok, why = _lts.should_live("stock", period=period)
             except Exception as e:  # 开关模块缺失 → fail-closed
                 ok, why = False, "实盘开关模块不可用：%s" % e
@@ -182,7 +182,7 @@ def apply_orders(orders, live: bool = False, period: str = None):
     gw = tg.build("qmt" if live else "paper", dry_run=not live)
     tag = ""
     try:
-        import _live_trade_switch as _lts
+        import live_trade_switch as _lts
         tag = _lts.source_tag("stock", period=period, side="buy")
     except Exception:
         pass
@@ -291,7 +291,7 @@ def manage_positions(store, live=False):
     positions = load_holdings()
     if not positions:
         return ""
-    import _trade_gateway as tg
+    import trade_gateway as tg
     # 2026-11-11：--live 时持仓管理（到期平仓/做T卖出）也必须走 QMT 实盘
     gw = tg.build("qmt" if live else "paper", dry_run=not live)
     msgs = []
@@ -378,7 +378,7 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
     socket.setdefaulttimeout(8)   # 资金流等网络调用超时保护，避免干跑卡死
     if reselect:
         try:
-            import _publish_candidates as pc
+            import publish_candidates as pc
             print("[auto_trader] 重跑选股 run_once ...")
             pc.run_once(dry=True, pos_advice=False)
         except Exception as e:  # noqa: BLE001
@@ -391,12 +391,12 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
     market_state = "OSCILLATION"
     ev_map = {}
     try:
-        from _kline_store import load_store
+        from kline_store import load_store
         store = load_store()
     except Exception:  # noqa: BLE001
         pass
     try:
-        from _full_cycle_backtest import market_state_trend
+        from full_cycle_backtest import market_state_trend
         market_state = (market_state_trend(store) or "OSCILLATION")
     except Exception:  # noqa: BLE001
         pass
@@ -411,13 +411,13 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
     mgr = manage_positions(store, live=live)
     # 点2 突发大跌风控闸：大盘/组合触发时暂停新开仓（持仓止损/做T 已先跑）
     try:
-        import _crash_guard as _cg
+        import crash_guard as _cg
         _halt, _lvl, _reasons = _cg.evaluate()
         if _halt:
             _msg = "⛔ 风控halt新开仓(" + _lvl + ")：" + u"；".join(_reasons)
             print("[crash_guard] " + _msg)
             try:
-                from _publish_candidates import _push_wechat
+                from publish_candidates import _push_wechat
                 _push_wechat(u"⛔ 自动买卖风控", _msg + u"｜持仓止损/做T仍运行", {})
             except Exception:
                 pass
@@ -477,7 +477,7 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
     # 2026-11-27 通用规则：大盘下跌趋势时优先「得分高+市值小+单价低」。
     # 只调整优先顺序，不动任何风控闸门；非下跌市原样返回。
     try:
-        from _regime_pick_rank import rank as _regime_rank
+        from regime_pick_rank import rank as _regime_rank
         ranked, _reg, _rnote = _regime_rank(ranked, price_map)
         if _rnote: print("[regime_pick] " + _rnote)
     except Exception:

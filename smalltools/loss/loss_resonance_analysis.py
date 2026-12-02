@@ -15,12 +15,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
-import _kline_store as K
-import _phase4_indicators as PI
-from _sector_extra_map import EXTRA_SECTORS
-from _wave_sector_atr_fit import build, exit_atr
+import kline_store as K
+import phase4_indicators as PI
+from sector_extra_map import EXTRA_SECTORS
+from wave_sector_atr_fit import build, exit_atr
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'loss_resonance_analysis.json')
 COST = 0.3

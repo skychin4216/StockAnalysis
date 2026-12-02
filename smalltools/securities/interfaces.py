@@ -14,7 +14,7 @@
 
 **为什么拆开**：行情源可以多路并联（腾讯/东财/券商），交易通道通常只有一个
 （你的账户）。把它们合成一个"Broker"会导致换行情源就要动交易代码。
-`_trade_gateway.py` 只做了交易这一半，本框架把行情这一半补齐。
+`trade_gateway.py` 只做了交易这一半，本框架把行情这一半补齐。
 
 ## 能力声明（capabilities）
 
@@ -110,7 +110,7 @@ class QuoteSource(ABC):
 class TradeChannel(ABC):
     """交易通道抽象。
 
-    与现有 `smalltools/_trade_gateway.py` 的 `TradeGateway` 是**同一层**，
+    与现有 `smalltools/trade_gateway.py` 的 `TradeGateway` 是**同一层**，
     但补了：能力声明、统一 Fill 回执、以及"未实现时明确报错"而不是静默。
 
     迁移策略：`PaperChannel` 直接适配现有 `PaperGateway`（不重写），

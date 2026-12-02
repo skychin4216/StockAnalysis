@@ -327,7 +327,7 @@ class SQLiteDataSource(DataSource):
         if self._conn is None:
             import sqlite3
             if not os.path.exists(self.db_path):
-                logger.warning(f"公共数据库不存在: {self.db_path}，请先运行 smalltools/_market_db.py --build")
+                logger.warning(f"公共数据库不存在: {self.db_path}，请先运行 smalltools/market_db.py --build")
                 self._conn = False
             else:
                 self._conn = sqlite3.connect(self.db_path)

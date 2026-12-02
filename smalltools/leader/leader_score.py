@@ -240,7 +240,7 @@ if __name__ == "__main__":
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    import _kline_store as KS
+    import kline_store as KS
     store = KS.load_store()
     code = sys.argv[1] if len(sys.argv) > 1 else "sh600410"
     snaps = (store.get(code) or {}).get("snaps") or []

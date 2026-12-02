@@ -4,7 +4,7 @@
 ========================================================================
 目标：为 APK TTradeEngine 的做T信号拟合阈值参数（backtest_params.json t_trade 区块）。
 
-迁移说明（由 smalltools/_ttrade_walk_forward.py 迁移）：
+迁移说明（由 smalltools/ttrade_walk_forward.py 迁移）：
 - 数据源：统一改为 AutoQuant data/cache/*.csv（akshare 拉取，load_cached 缓存）
 - 股票池：ui.hot_sector_config.get_all_leaders()（与 backtest_selection 一致）
 - 记录落盘：backtest_logs/ttrade_params.json

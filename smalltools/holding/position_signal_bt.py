@@ -11,11 +11,11 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
-import _kline_store as K
-from _position_signal import grade
-from _dynamic_sell import DAY_TABLE_LONG
+import kline_store as K
+from position_signal import grade
+from dynamic_sell import DAY_TABLE_LONG
 
 STEP = 10
 HORIZONS = (5, 10, 20, 60)
@@ -43,8 +43,8 @@ def precompute(snaps):
     l = [float(s['low']) for s in snaps]
     v = [float(s.get('volume') or 0) for s in snaps]
     try:
-        from _wave_fractal_bt import chan3, fractal5
-        from _wave_system_bt import build_turn_maps
+        from wave_fractal_bt import chan3, fractal5
+        from wave_system_bt import build_turn_maps
         _trA, pkA = chan3(h, l)
         trB, _pkB = fractal5(h, l)
         buy_set, sell_set = build_turn_maps(snaps)

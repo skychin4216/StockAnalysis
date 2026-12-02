@@ -6,7 +6,7 @@
   （上=账户/连接状态，中=持仓/委托/成交 三张监控表，下=日志）
   → 本页保留「三表 + 状态 + 日志」，但不内嵌 vnpy 原生窗口（避免两套 QApplication）。
 - 引擎/网关：`vnpy/trader/engine.py :: MainEngine` + `vnpy/gateway/ctp.py :: CtpGateway`
-  → 封装在 `smalltools/_vnpy_broker.py :: VnpyTrader`
+  → 封装在 `smalltools/vnpy_broker.py :: VnpyTrader`
   （同名接口来自我们已删的 `ui/vnpy_integration.py :: VnpyTrader`）
 - 对象字段：`vnpy/trader/object.py` 的 OrderData / TradeData / PositionData / AccountData
 
@@ -148,7 +148,7 @@ class LiveTab(QWidget):
     # ── 连接 ──
     def connect_broker(self):
         try:
-            from _vnpy_broker import VnpyTrader, available, load_cfg, CFG_PATH
+            from vnpy_broker import VnpyTrader, available, load_cfg, CFG_PATH
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "不可用", "vnpy 通道模块加载失败：%s" % e)
             return

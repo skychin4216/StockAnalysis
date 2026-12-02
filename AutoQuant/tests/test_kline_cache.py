@@ -2,7 +2,7 @@
 """data/kline_store.json 结构回归测试（由 _snap_probe.py 转正）。
 
 校验 K 线统一存储（AutoQuant 桥接层 walk_forward 与 smalltools 引擎共用的单一数据源，
-2026-09-16 起由 smalltools/_kline_store.py 提供路径）：
+2026-09-16 起由 smalltools/kline_store.py 提供路径）：
 - 文件存在且非空；
 - 每只代码都带 name 与按日期升序的 snaps；
 - 每只代码最后一根快照字段齐全（date/open/high/low/close/volume）；
@@ -19,7 +19,7 @@ import pytest
 
 SMALLTOOLS = Path(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "smalltools")))
 sys.path.insert(0, str(SMALLTOOLS))
-import _kline_store  # noqa: E402
+import kline_store as _kline_store  # noqa: E402
 
 CACHE_FILE = Path(_kline_store.store_path())
 REQUIRED_SNAP_FIELDS = ("date", "open", "high", "low", "close", "volume")

@@ -18,7 +18,7 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 ROOT = _ROOT
-import _kline_store as K
+import kline_store as K
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'yao_features.json')
 TARGETS = {

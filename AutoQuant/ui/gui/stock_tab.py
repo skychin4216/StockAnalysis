@@ -787,7 +787,7 @@ class StockTab(QWidget):
         days = int(self.heat_days.currentText())
 
         def job():
-            import _sector_heatmap as SH          # noqa: PLC0415
+            import sector_heatmap as SH          # noqa: PLC0415
             members = SH.sector_members()
             out = []
             for sec, m in members.items():

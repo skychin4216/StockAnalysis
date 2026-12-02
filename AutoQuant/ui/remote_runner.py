@@ -28,7 +28,7 @@ def _ensure_paths():
         sys.path.insert(0, st)
     # 2026-12-02：smalltools 子目录化后，任务模块可能位于 bt/tools 等子目录
     try:
-        import _bootstrap as _bs
+        import bootstrap as _bs
         _bs.ensure_path()
     except Exception:
         pass
@@ -59,35 +59,35 @@ def run_task(task_type: str, params_file: str = "") -> int:
             print(f"[remote_runner] 任务前保鲜失败(继续用现有数据): {e}")
     try:
         if task_type == "select.run":
-            import _publish_candidates
+            import publish_candidates as _publish_candidates
             # timed_push=True：整轮概览微信推送 + COS 上传（与 CLI --once --timed 同语义）
             _publish_candidates.run_once(dry=False, timed_push=True)
         elif task_type == "select.dry":
-            import _publish_candidates
+            import publish_candidates as _publish_candidates
             _publish_candidates.run_once(dry=True)
         elif task_type == "push.round":
             # 2026-09-15 新增：APK 工作台「推送」按钮 → 强制推送最新候选完整轮
             import publish_close_round
             publish_close_round.main()
         elif task_type == "backtest.walk":
-            import _walk_forward
+            import walk_forward as _walk_forward
             _walk_forward.main()
         elif task_type == "backtest.quarter":
-            import _recent_regime
+            import recent_regime as _recent_regime
             _recent_regime.main()
         elif task_type == "fit.auto":
             import auto_fit_backtest
             auto_fit_backtest.main()
         elif task_type == "data.refresh":
-            import _update_cache_inc
+            import update_cache_inc as _update_cache_inc
             _update_cache_inc.main()
         elif task_type == "data.backfill":
             # 2026-10-31 修复：remote_control.TASKS['data.backfill'] 早已定义，但 frozen 分发器
             # 没有对应分支 → exe 上点「🗂 强制拉全历史」只会打印「未知任务类型」。
-            # _cybc_pool.py 的参数解析写在 __main__ 里（没有 main()），故用 runpy 以 __main__ 跑。
+            # cybc_pool.py 的参数解析写在 __main__ 里（没有 main()），故用 runpy 以 __main__ 跑。
             import runpy
-            sys.argv = ["_cybc_pool.py", "--history", "--force"]
-            runpy.run_module("_cybc_pool", run_name="__main__")
+            sys.argv = ["cybc_pool.py", "--history", "--force"]
+            runpy.run_module("cybc_pool", run_name="__main__")
         elif task_type == "cloud.upload":
             try:
                 from cloudsync import cloud_upload_params  # frozen: cloudsync 包

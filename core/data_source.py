@@ -5,7 +5,7 @@
 
 - scenario1(kline)：读 data/kline_store.json（日 K），离线可用。
 - scenario2(broker)：实时行情。两种来源：
-  (a) LIVE_QUOTE=1 时，走 smalltools._review_tools._Bars（kline_store 离线底 + 新浪
+  (a) LIVE_QUOTE=1 时，走 smalltools.review_tools._Bars（kline_store 离线底 + 新浪
       CN_MarketDataService 实时日K 兜底合并），无需券商账户即可拿到真实行情；
   (b) 否则尝试 core.broker_api.get_quote_source("live_broker")（真实券商，需账户+SDK），
       未接入→NotReadyError。
@@ -24,7 +24,7 @@ if _SMALL not in sys.path:
 
 # 注入 smalltools 一级代码子目录（目录搬迁后裸名/包名均可解析），失败不阻断主链
 try:
-    import _bootstrap
+    import bootstrap as _bootstrap
     _bootstrap.ensure_path()
 except Exception:  # noqa: BLE001
     pass
@@ -37,7 +37,7 @@ REALTIME_BROKER = os.environ.get("REALTIME_BROKER") == "1"
 
 def _live_snaps(secid):
     """实时行情分支：kline_store 离线底 + 新浪实时日K 合并（同形结构）。"""
-    from _review_tools import _Bars
+    from review_tools import _Bars
     return _Bars().snaps(secid)
 
 
@@ -87,7 +87,7 @@ def get_bars(secid, n=120, force_sc=None):
                 return snaps[-n:]
         except Exception as e:  # noqa: BLE001
             print("实时行情分支失败，回退离线K线: %s" % e)
-    from _kline_store import load_store
+    from kline_store import load_store
     ent = load_store().get(secid)
     if not ent:
         return []
@@ -101,7 +101,7 @@ def get_intraday_bars(secid, date, n=240):
     接入方式（二选一，切换只改本函数一处）：
       (a) REALTIME_BROKER=1 且券商 SDK 支持：core.broker_api.qmt_quote.intraday_bars(...)
       (b) 自建 data/minute_store.json（code+date -> [minute...]），参考 kline_store 模式。
-    回测/实盘统一从此取分钟数据，让 smalltools/t/_t_intraday_bt.py 等消费方免改。
+    回测/实盘统一从此取分钟数据，让 smalltools/t/t_intraday_bt.py 等消费方免改。
     """
     if REALTIME_BROKER:
         try:
@@ -126,7 +126,7 @@ def qmt_index_state():
     """
     try:
         sys.path.insert(0, _SMALL)
-        from _qmt_snapshot import is_fresh, index_line, last_of
+        from qmt_snapshot import is_fresh, index_line, last_of
         return {
             "fresh": is_fresh(),
             "line": index_line(),
@@ -150,7 +150,7 @@ def data_source_status():
     """返回当前数据源状态（供GUI/日志显示）。"""
     qmt_fresh=False
     try:
-        from _qmt_data_source import is_fresh
+        from qmt_data_source import is_fresh
         qmt_fresh=is_fresh()
     except Exception:
         pass
@@ -164,7 +164,7 @@ def get_bars_auto(secid, n=120, force_sc=None):
     if DATA_SOURCE in ('QMT','AUTO'):
         try:
             sys.path.insert(0,_SMALL)
-            from _qmt_data_source import is_fresh, bars
+            from qmt_data_source import is_fresh, bars
             fresh=is_fresh()
             if DATA_SOURCE=='QMT' and not fresh:
                 raise RuntimeError('DATA_SOURCE=QMT 但 QMT桥接数据不新鲜/缺失，拒绝静默回退离线')

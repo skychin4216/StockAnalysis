@@ -9,7 +9,7 @@
 | 類別 | 說明 | 入口 |
 |------|------|------|
 | 🎨 可視化（本 README） | DAG Pipeline / 架構 / 四週期對比流程圖 | `generate_diagrams.py` |
-| 📈 回測/擬合 | 選股邏輯復刻 + 盈利回測 + 參數擬合 | `_profit_backtest.py` / `_year_backtest.py` |
+| 📈 回測/擬合 | 選股邏輯復刻 + 盈利回測 + 參數擬合 | `profit_backtest.py` / `year_backtest.py` |
 | 🔌 數據/調試 | K線緩存擴展、名稱修復、網絡診斷 | 見 `SCRIPTS.md` |
 
 ---

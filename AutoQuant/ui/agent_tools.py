@@ -349,10 +349,10 @@ _SMALLTOOLS = os.path.join(
 
 # 白名单：任务名 -> (脚本, 固定参数)。**参数不可由 LLM 自由拼接**，防注入。
 _PC_TASKS = {
-    "select":  ("_pick_card.py", ["--no-push"]),
-    "patrol":  ("_patrol_recent.py", ["--days", "5"]),
-    "walk":    ("_walk_forward.py", []),
-    "refit":   ("_weekly_refit.py", []),
+    "select":  ("pick_card.py", ["--no-push"]),
+    "patrol":  ("patrol_recent.py", ["--days", "5"]),
+    "walk":    ("walk_forward.py", []),
+    "refit":   ("weekly_refit.py", []),
 }
 
 
@@ -394,7 +394,7 @@ def tool_trade_order(args: dict) -> str:
     if _SMALLTOOLS not in sys.path:
         sys.path.insert(0, _SMALLTOOLS)
     try:
-        import _trade_gateway as tg
+        import trade_gateway as tg
     except Exception as e:  # noqa: BLE001
         return "交易网关不可用: %s" % e
     orders = args.get("orders") or []
@@ -427,7 +427,7 @@ def tool_query_account(args: dict) -> str:
     if _SMALLTOOLS not in sys.path:
         sys.path.insert(0, _SMALLTOOLS)
     try:
-        import _trade_gateway as tg
+        import trade_gateway as tg
         gw = tg.build(args.get("gateway") or "paper", dry_run=True)
         pos = gw.positions()
         acc = gw.account()
@@ -465,7 +465,7 @@ def tool_daemon_status(args: dict) -> str:
 
     用户问「后台有在执行么？」，Agent 回的是
     **「当前可用工具无后台任务运行状态查询能力」** ——
-    这个能力其实一直存在（`_daemon_ctl.py status`），
+    这个能力其实一直存在（`daemon_ctl.py status`），
     只是**没有暴露成工具**，于是 AI 只能诚实地说"我查不了"。
 
     这类"能力有、但没接线"的缺口，会让 AI 显得很笨，
@@ -475,13 +475,13 @@ def tool_daemon_status(args: dict) -> str:
     这样"改了代码但守护没重启"也能被问出来。
     """
     import subprocess
-    path = os.path.join(_SMALLTOOLS, "_daemon_ctl.py")
+    path = os.path.join(_SMALLTOOLS, "daemon_ctl.py")
     if not os.path.isfile(path):
-        return "找不到 _daemon_ctl.py（路径: %s）" % path
+        return "找不到 daemon_ctl.py（路径: %s）" % path
     target = (args.get("target") or "all").strip() or "all"
     try:
         p = subprocess.run(
-            [sys.executable, "-u", "_daemon_ctl.py", "status", target],
+            [sys.executable, "-u", "daemon_ctl.py", "status", target],
             cwd=_SMALLTOOLS, timeout=int(args.get("timeout") or 60),
             capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=getattr(__import__("subprocess"), "CREATE_NO_WINDOW", 0x08000000))
     except subprocess.TimeoutExpired:

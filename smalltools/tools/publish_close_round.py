@@ -25,7 +25,7 @@ _ROOT = _os.path.dirname(_TOOLS)      # 仓库根
 for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
-import _publish_candidates as pc  # noqa: E402
+import publish_candidates as pc  # noqa: E402
 import push_channel as PC  # noqa: E402
 
 
@@ -61,7 +61,7 @@ def main():
     )
     parts = []
     try:
-        import _push_bundle as PB
+        import push_bundle as PB
         sec = PB.pick_section()
         if sec.get("rows"):
             parts.append({"title": sec.get("title") or "选股表格",

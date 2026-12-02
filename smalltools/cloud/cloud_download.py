@@ -37,13 +37,13 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 REPO_ROOT = _bs_path.ensure_path()
 from cos_utils import load_cloud_config, require_config, request  # noqa: E402
 
 RECORD_DIR = os.path.join(TOOLS, "_records", "cloud")
 APP_CONFIG_PATH = os.path.join(REPO_ROOT, "app", "src", "main", "assets", "data", "app_config.json")
-# 用户关注板块下载落点（_publish_candidates.py 三段推送「📌 用户重点关注板块·ETF重仓低吸观察」读取）
+# 用户关注板块下载落点（publish_candidates.py 三段推送「📌 用户重点关注板块·ETF重仓低吸观察」读取）
 DATA_DIR = os.path.join(REPO_ROOT, "data")
 FOCUS_OUT = os.path.join(DATA_DIR, "user_focus_sectors.json")
 DEFAULT_FOCUS_KEY = "stockanalysis/focus/user_focus_sectors.json"
@@ -229,7 +229,7 @@ def sync_apk_picks_latest(log=print):
         items = doc.get("items") or doc.get("list") or []
         if not isinstance(items, list) or not items:
             return {"status": "empty", "key": key}
-        import _apk_picks as AP  # noqa: PLC0415
+        import apk_picks as AP  # noqa: PLC0415
         AP._ensure_out()
         keys = AP.DEDUP_KEYS["orders.jsonl"]
         seen = {tuple(str(r.get(k) or "") for k in keys)
@@ -379,7 +379,7 @@ def sync_holdings_if_changed(log=print):
         # 导致用户在 APK 清空 ID1/ID2 后 PC 的 data/_holdings.json 仍停留在旧包。
         rebuild_msg = ""
         try:
-            from _holdings_mirror_apply import apply as _apply_mirror
+            from holdings_mirror_apply import apply as _apply_mirror
             _, rebuild_msg = _apply_mirror(log=log)
         except Exception as _e:
             rebuild_msg = "持仓重建失败:" + type(_e).__name__
@@ -387,7 +387,7 @@ def sync_holdings_if_changed(log=print):
         # 否则「手机选出来的票」永远进不了 PC 复盘。
         pick_stat = {}
         try:
-            from _apk_picks import sync as _sync_picks
+            from apk_picks import sync as _sync_picks
             pick_stat = _sync_picks() or {}
         except Exception:  # noqa: BLE001
             pick_stat = {}

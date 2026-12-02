@@ -7,10 +7,10 @@
 三个子页
 --------
 ① K 线维护：`kline/kline_rebuild.py`（价格事实源体检/重建）+ `kline/kline_expand_highdiv.py`（高息池补全）
-② 云同步：`_push_bundle.py --upload` / `cloud_upload_params.py` / `cloud_upload_db.py` /
+② 云同步：`push_bundle.py --upload` / `cloud_upload_params.py` / `cloud_upload_db.py` /
    `push_bigfile.py`（USB 直推免流量）/ `cloud_download.py`（拉手机上传包）
-③ 事件与新闻：`_event_kb.py`（活跃宏观事件）/ `_offhour_watch.py --drain`（非交易时段新闻池）/
-   `_refer_docs_watch.py`（外部资料台账）/ `_news_watch.py --links`（新闻留档）
+③ 事件与新闻：`event_kb.py`（活跃宏观事件）/ `offhour_watch.py --drain`（非交易时段新闻池）/
+   `refer_docs_watch.py`（外部资料台账）/ `news_watch.py --links`（新闻留档）
 """
 import json
 import os
@@ -185,7 +185,7 @@ class CloudPanel(_Runner):
     def _build_bar(self):
         lay = QHBoxLayout()
         self._mk_btn(lay, "⬆ 上传精选推送包",
-                     lambda: self.run("_push_bundle.py", ["--upload"], "上传 push_latest"),
+                     lambda: self.run("push_bundle.py", ["--upload"], "上传 push_latest"),
                      "push_latest.json + 结构化表格，APK 消费这份")
         self._mk_btn(lay, "⬆ 上传拟合参数",
                      lambda: self.run("cloud/cloud_upload_params.py", [], "上传参数"))
@@ -226,12 +226,12 @@ class IntelPanel(_Runner):
         self._mk_btn(lay, "📅 活跃事件", self._run_events,
                      "查 event_library.json 在该日生效的宏观事件")
         self._mk_btn(lay, "🧹 新闻池 drain",
-                     lambda: self.run("_offhour_watch.py", ["--drain"], "消费新闻池"))
+                     lambda: self.run("offhour_watch.py", ["--drain"], "消费新闻池"))
         self._mk_btn(lay, "📄 外部资料扫描",
-                     lambda: self.run("_refer_docs_watch.py", [], "扫描 refer_docs"),
+                     lambda: self.run("refer_docs_watch.py", [], "扫描 refer_docs"),
                      "扫 E:\\Android\\refer_docs 有无新文档")
         self._mk_btn(lay, "📚 资料台账",
-                     lambda: self.run("_refer_docs_watch.py", ["--list"], "台账"))
+                     lambda: self.run("refer_docs_watch.py", ["--list"], "台账"))
         lay.addWidget(QLabel("留档"))
         self.links_spin = QSpinBox()
         self.links_spin.setRange(5, 200)
@@ -239,14 +239,14 @@ class IntelPanel(_Runner):
         self.links_spin.setSuffix(" 条")
         lay.addWidget(self.links_spin)
         self._mk_btn(lay, "🔗 新闻留档",
-                     lambda: self.run("_news_watch.py",
+                     lambda: self.run("news_watch.py",
                                       ["--links", str(self.links_spin.value())], "新闻留档"))
         return lay
 
     def _run_events(self):
         import datetime
         d = (self.date_edit.text() or "").strip() or datetime.date.today().isoformat()
-        self.run("_event_kb.py", [d], "活跃事件 %s" % d)
+        self.run("event_kb.py", [d], "活跃事件 %s" % d)
 
     def load_events_table(self):
         """静态载入事件库，直接在日志区先给一份概览（不用起进程）。"""

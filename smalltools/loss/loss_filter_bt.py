@@ -18,13 +18,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
-import _kline_store as K
-from _wave_system_bt import build_turn_maps
-from _obv_plus_bt import (stabilize, ma_squeeze, flat_trough, weave,
+import kline_store as K
+from wave_system_bt import build_turn_maps
+from obv_plus_bt import (stabilize, ma_squeeze, flat_trough, weave,
                           rsi, wr, idiom_up)
-from _multi_algo_bt import amp_ge3, stats
+from multi_algo_bt import amp_ge3, stats
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'loss_filter_bt.json')
 

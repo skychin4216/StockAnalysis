@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """三方案快速回测（优化版）：只跑有意义的20组，六维预计算。
 
-原 _wave_plan_bt.py 180组合×754只太慢（>5分钟），本版：
+原 wave_plan_bt.py 180组合×754只太慢（>5分钟），本版：
   - 固定方案A/B/C各自最优形态配置
   - 连跌 off/dyn70 两档，斜率 on/off 两档，六维 no/s0/s1 三档，持有 10/25 两档
   - 六维 score 每票只算一次（预计算列表）
@@ -14,13 +14,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
-import _kline_store as K
-import _wave_trough_bt as WT
-from _wave_point6 import compute_all as P6_compute, buy_point as P6_buy
-from _wave_system_bt import build_turn_maps
-from _wave_fractal_bt import chan3, fractal5, zigzag, slope_maps
+import kline_store as K
+import wave_trough_bt as WT
+from wave_point6 import compute_all as P6_compute, buy_point as P6_buy
+from wave_system_bt import build_turn_maps
+from wave_fractal_bt import chan3, fractal5, zigzag, slope_maps
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'wave_plan_fast.json')
 COST = 0.3

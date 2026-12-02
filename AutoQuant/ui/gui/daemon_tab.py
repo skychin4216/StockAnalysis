@@ -3,9 +3,9 @@
 
 统一口径（2026-11-07）：
 - 此前本面板用「进程内 QThread 跑 _publish_candidates.daemon_serve」，
-  与 daemon_center_tab（守护总控，经 smalltools/daemon/_daemon_ctl.py 拉起**独立常驻进程**）
+  与 daemon_center_tab（守护总控，经 smalltools/daemon/daemon_ctl.py 拉起**独立常驻进程**）
   **同时控制 publish** → 会双开、每 15 分钟跑两轮选股推送。
-- 现统一：本面板与「守护总控」**共用同一套独立常驻进程**（_daemon_ctl.py），
+- 现统一：本面板与「守护总控」**共用同一套独立常驻进程**（daemon_ctl.py），
   二者只是同一 publish 守护的两个前端，不再各跑一份。
 - exe 启动**不会**自动 spawn 任何守护；需用户在面板点「▶ 启动守护」，或由 CLI/计划任务拉起。
   （守护进程是独立 python 进程，exe 退出不随其退出。）
@@ -26,17 +26,17 @@ _SMALLTOOLS_DIR = os.path.normpath(os.path.join(
 def _load_ctl():
     """加载 smalltools.daemon._daemon_ctl（frozen 已收集；源码模式补 sys.path）。"""
     try:
-        import _bootstrap as _bs_path  # noqa: PLC0415
+        import bootstrap as _bs_path  # noqa: PLC0415
         _bs_path.ensure_path()
     except Exception:
         pass
     if "_daemon_ctl" not in sys.modules:
         try:
-            import _daemon_ctl  # noqa: PLC0415  (frozen: PyInstaller 已收集)
+            import daemon_ctl as _daemon_ctl  # noqa: PLC0415  (frozen: PyInstaller 已收集)
         except ImportError:
             if os.path.isdir(_SMALLTOOLS_DIR) and _SMALLTOOLS_DIR not in sys.path:
                 sys.path.insert(0, _SMALLTOOLS_DIR)
-            import _daemon_ctl  # noqa: PLC0415
+            import daemon_ctl as _daemon_ctl  # noqa: PLC0415
     return sys.modules["_daemon_ctl"]
 
 
@@ -44,7 +44,7 @@ _PUBLISH = "publish"
 
 
 class _OnceWorker(QThread):
-    """单轮推送：独立子进程跑一次 _publish_candidates.py（不带 --daemon），不影响常驻守护。"""
+    """单轮推送：独立子进程跑一次 publish_candidates.py（不带 --daemon），不影响常驻守护。"""
     log_signal = pyqtSignal(str)
     state_signal = pyqtSignal(str)
 
@@ -54,7 +54,7 @@ class _OnceWorker(QThread):
             self.log_signal.emit("[单轮] 启动一次性选股推送（不影响常驻守护）…")
             self.state_signal.emit("正在执行一轮选股推送…")
             proc = subprocess.run(
-                [sys.executable, "_publish_candidates.py"],
+                [sys.executable, "publish_candidates.py"],
                 cwd=_SMALLTOOLS_DIR, capture_output=True, text=True,
                 encoding="utf-8", timeout=600, creationflags=getattr(__import__("subprocess"), "CREATE_NO_WINDOW", 0x08000000))
             tail = (proc.stdout or proc.stderr or "")[-800:]
@@ -70,7 +70,7 @@ class _OnceWorker(QThread):
 
 
 class DaemonTab(QWidget):
-    """选股推送守护面板 —— 统一经 _daemon_ctl.py 控制独立常驻进程（与 守护总控 同一套）。"""
+    """选股推送守护面板 —— 统一经 daemon_ctl.py 控制独立常驻进程（与 守护总控 同一套）。"""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -86,7 +86,7 @@ class DaemonTab(QWidget):
 
         tip = QLabel(
             "选股推送守护（publish）：与「守护总控」共用同一套独立常驻进程\n"
-            "（smalltools/daemon/_daemon_ctl.py，盘段每 10 分钟一轮选股 → 微信推送 + 上传 COS，\n"
+            "（smalltools/daemon/daemon_ctl.py，盘段每 10 分钟一轮选股 → 微信推送 + 上传 COS，\n"
             "APK「PC候选 / 远程」实时可见）。本面板与守护总控只是同一守护的两个前端，不会双开。\n"
             "exe 启动不会自动拉起守护；退出 exe 也不影响已在跑的守护进程。")
         tip.setWordWrap(True)

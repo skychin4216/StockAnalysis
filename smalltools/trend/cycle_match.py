@@ -5,9 +5,9 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 _bs_path.ensure_path()
-from _kline_store import load_store
+from kline_store import load_store
 
 FWD = [5, 20, 60]
 MIN_LOOK = 60

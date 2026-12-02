@@ -15,9 +15,9 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
-import _docsec as DS
+import docsec as DS
 
 STORE = os.path.join(ROOT, "data", "kline_store.json")
 DOC = os.path.join(ROOT, "docs", "量化统计与算法手册.md")
@@ -170,7 +170,7 @@ python smalltools/_kline_rootcause_report.py             # 落盘本节
     act = DS.replace_section(DOC, SEC_HEAD, md)
 
     scr = """
-## _kline_rebuild.py / _kline_clean.py / _docsec.py（K 线脏数据根治，2026-11-30）
+## _kline_rebuild.py / _kline_clean.py / docsec.py（K 线脏数据根治，2026-11-30）
 
 - `_kline_rebuild.py`：**价格事实源重建**（根治脏数据的主工具）。
   根因：腾讯/东财 **qfq 接口自带假跳变**（兖矿 sh600188 3613 根里 306 根假跳变、
@@ -191,11 +191,11 @@ python smalltools/_kline_rootcause_report.py             # 落盘本节
   清洗结果单独 memo + 先体检后清洗（源数据干净时零拷贝，冷启 13.34s→6.11s）；`KLINE_CLEAN=0` 可关。
 - `_update_cache_inc._merge_check()`：**写盘口防复发守卫**。qfq 数据 append 到 raw 序列前
   校验拼接点，>5 倍或 <0.2 倍错位 → **拒绝写入**并打 `[口径守卫]` 告警。
-- `_docsec.py`：**手册章节幂等写入工具**（`replace_section`/`replace_block`/`next_section_no`/`set_doc_head`）。
+- `docsec.py`：**手册章节幂等写入工具**（`replace_section`/`replace_block`/`next_section_no`/`set_doc_head`）。
   报告脚本重跑不再产生重复章节；章节号自动避让（§144 已被长线价值链占用 → 事件驱动回测定 §145）。
 - 结论落盘：手册 §146；机器可读 `data/_stats/kline_rootcause.json`。
 """
-    DS.replace_block(SCRIPTS, "## _kline_rebuild.py / _kline_clean.py / _docsec.py（K 线脏数据根治，2026-11-30）", scr)
+    DS.replace_block(SCRIPTS, "## _kline_rebuild.py / _kline_clean.py / docsec.py（K 线脏数据根治，2026-11-30）", scr)
 
     DS.set_doc_head(DOC,
                     "> 最近更新：2026-11-29（§145",

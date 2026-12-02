@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """事后诸葛亮分析（hindsight）—— 四周期每季度一次
 ========================================================================
-迁移自 smalltools/_hindsight_report.py，数据层统一改为 AutoQuant：
+迁移自 smalltools/hindsight_report.py，数据层统一改为 AutoQuant：
 - 数据源：data/cache/*.csv（backtest_selection.load_backtest_data，akshare）
 - 信号：  backtest_selection.precompute_signals + simulate_trades（四大周期 pipeline）
 - 漏选归因：ui.period_selector.PeriodSelector.check_stock（与 app 同口径）

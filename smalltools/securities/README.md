@@ -12,7 +12,7 @@
 | `_etf_holdings.tencent_quotes()` | 腾讯批量行情（本轮） |
 | `_audit_leaders.fetch_quote()` | 另一套单票行情解析 |
 | `_daily_intel` / `_cybc_pool` / `_daily_active_pool` | 东财 `push2delay` 各自调用 |
-| `_trade_gateway.py` | 交易网关（paper / qmt）+ 风控 + 落盘 |
+| `trade_gateway.py` | 交易网关（paper / qmt）+ 风控 + 落盘 |
 
 问题：**每接一个新数据源，所有消费方都要改一遍解析**；而想换行情源时，
 交易代码也被牵连。
@@ -121,11 +121,11 @@ tr.run_loop(interval=5, on_tick=lambda t: print(t.status_line()))
 CLI：
 
 ```bash
-python _vpaper.py --list                       # 看可用接口
-python _vpaper.py --status                     # 看虚拟账户
-python _vpaper.py --buy 600111:100@51.0        # 下单
-python _vpaper.py --run --interval 5           # 盘段内循环
-python _vpaper.py --reset
+python vpaper.py --list                       # 看可用接口
+python vpaper.py --status                     # 看虚拟账户
+python vpaper.py --buy 600111:100@51.0        # 下单
+python vpaper.py --run --interval 5           # 盘段内循环
+python vpaper.py --reset
 ```
 
 ### 状态落盘

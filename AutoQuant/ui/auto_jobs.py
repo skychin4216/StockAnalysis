@@ -8,7 +8,7 @@
     策略任务 = 选股结果 → 组合规则（每轮只数 / 单票金额 / 大盘闸门）。
 
 本模块只做**规则判定 + 调网关**，不下重注：
-    - 交易通道统一走 `smalltools/_trade_gateway.py`（paper=模拟盘落盘，qmt=实盘）
+    - 交易通道统一走 `smalltools/trade_gateway.py`（paper=模拟盘落盘，qmt=实盘）
     - 风控由网关内置（单票 30% / 前2大 55% / 组合浮亏禁开仓）+ 交易闸门（trade_guard）
     - 任务持久化 `data/auto_jobs.json`，流水 `data/auto_jobs_log.jsonl`
     - 默认 paper；实盘必须网关 dry_run=False 且 TRADE_LIVE=1（双重确认）
@@ -66,7 +66,7 @@ _ensure_smalltools()
 
 def _gateway_cls():
     try:
-        import _trade_gateway as tg  # noqa: PLC0415
+        import trade_gateway as tg  # noqa: PLC0415
         return tg
     except Exception:  # noqa: BLE001
         return None
@@ -74,7 +74,7 @@ def _gateway_cls():
 
 def _rt_quote(codes):
     try:
-        from _rt_quote import rt_quote  # noqa: PLC0415
+        from rt_quote import rt_quote  # noqa: PLC0415
         return rt_quote(codes) or {}
     except Exception as e:  # noqa: BLE001
         return {"_err": str(e)}
@@ -83,7 +83,7 @@ def _rt_quote(codes):
 def _ma20(code):
     """取 20 日均线（K 线来自 kline_store，缺失返回 0）。"""
     try:
-        from _t_range import snaps_of  # noqa: PLC0415
+        from t_range import snaps_of  # noqa: PLC0415
         snaps = snaps_of(code, 40)
         closes = [float(s["close"]) for s in snaps[-20:] if s.get("close")]
         return sum(closes) / len(closes) if len(closes) >= 20 else 0.0
@@ -94,7 +94,7 @@ def _ma20(code):
 def _build_t_plan(code):
     """T-1 做T计划（预测区间 + 分档），引擎与表单「自动填充」共用。"""
     try:
-        from _t_range import build_plan  # noqa: PLC0415
+        from t_range import build_plan  # noqa: PLC0415
         return build_plan(code) or {}
     except Exception as e:  # noqa: BLE001
         return {"error": "%s: %s" % (type(e).__name__, e)}
@@ -387,7 +387,7 @@ def _grid_tiers(job):
         if low <= 0 or high <= low:
             return None
         try:
-            from _t_range import tiers  # noqa: PLC0415
+            from t_range import tiers  # noqa: PLC0415
             return tiers({"pred_low": low, "pred_high": high},
                          int(p.get("tiers") or 3))
         except Exception:  # noqa: BLE001
@@ -507,7 +507,7 @@ class JobEngine(object):
     def __init__(self, gateway="paper", dry_run=True, jobs=None):
         tg = _gateway_cls()
         if tg is None:
-            raise RuntimeError("交易网关不可用（smalltools/_trade_gateway.py 未找到）")
+            raise RuntimeError("交易网关不可用（smalltools/trade_gateway.py 未找到）")
         self._tg = tg
         self.gateway_name = gateway
         self.gw = tg.build(gateway, dry_run=dry_run)

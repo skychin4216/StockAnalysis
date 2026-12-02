@@ -21,7 +21,7 @@ def _ensure_smalltools_path():
     if os.path.isdir(st) and st not in sys.path:
         sys.path.insert(0, st)
     try:
-        import _bootstrap
+        import bootstrap as _bootstrap
         _bootstrap.ensure_path()
     except Exception:  # noqa: BLE001  frozen exe 下 smalltools 已打包，失败不阻断
         pass

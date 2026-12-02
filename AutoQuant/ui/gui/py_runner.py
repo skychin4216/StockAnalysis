@@ -35,7 +35,7 @@ def smalltools_dir() -> str:
         os.path.join(resource_path(), "smalltools"),
     ]
     for c in cands:
-        if os.path.isdir(c) and os.path.isfile(os.path.join(c, "_quad_refresh.py")):
+        if os.path.isdir(c) and os.path.isfile(os.path.join(c, "quad_refresh.py")):
             return c
     return ""
 

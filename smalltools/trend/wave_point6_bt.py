@@ -13,12 +13,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
-import _bootstrap as _bs_path
+import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
-import _kline_store as K
-from _sector_extra_map import EXTRA_SECTORS
-from _wave_sector_atr_fit import build, exit_atr
-import _wave_point6 as P6
+import kline_store as K
+from sector_extra_map import EXTRA_SECTORS
+from wave_sector_atr_fit import build, exit_atr
+import wave_point6 as P6
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'wave_point6_bt.json')
 COST = 0.3

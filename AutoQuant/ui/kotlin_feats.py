@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Kotlin 端口径特征库（StockCheckPipeline + DirectionAnalyzer 双端同口径）
 ========================================================================
-迁移自 smalltools/_kotlin_feats.py。
+迁移自 smalltools/kotlin_feats.py。
 
 用途：
 1. export_ml_model.py —— 用与 app 完全一致的特征口径训练 KNN 并导出
