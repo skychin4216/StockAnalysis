@@ -122,7 +122,7 @@ def main():
 
 ### 142.5 QMT 数据补全（2026-11-29）
 QMT 极简版（XtItClient.exe）策略内 `get_market_data2(fill_data=True)` 卡在 140/830，xtdata 服务未开（`无法连接xtquant服务`）；但本地 `D:/QMT/datadir/{{SH,SZ}}/86400/*.DAT` 有 846 个日线文件。
-新增 `smalltools/_qmt_dat_import.py`（DAT 格式：8 字节头 + 64 字节/记录，OHLC 整数×0.001，日期=1970-01-02+t/86400 天；401/401 收盘与 kline_store 吻合）：
+新增 `smalltools/qmt/_qmt_dat_import.py`（DAT 格式：8 字节头 + 64 字节/记录，OHLC 整数×0.001，日期=1970-01-02+t/86400 天；401/401 收盘与 kline_store 吻合）：
 dry-run 188 只可补，`--all --apply` 已补入 kline_store（备份 `data/kline_store.json.bak_20261129`）。
 金健米业 sh600127 由 402 根（2025-04 起）补到 **6788 根（1998 起）**；机器人 sz300024 的 DAT 仅 1 天（QMT 本地未下载），仍需客户端手动下载，**未补到**。
 
@@ -134,7 +134,7 @@ dry-run 188 只可补，`--all --apply` 已补入 kline_store（备份 `data/kli
 
 ### 142.7 复现命令
 ```bash
-python smalltools/_qmt_dat_import.py --all --apply     # 补 QMT 本地 DAT 历史
+python smalltools/qmt/_qmt_dat_import.py --all --apply     # 补 QMT 本地 DAT 历史
 python smalltools/_midcore_history_scan.py            # 2008 起全历史扫描 + 分桶
 python smalltools/_midcore_history_report.py          # 落盘 §142
 ```

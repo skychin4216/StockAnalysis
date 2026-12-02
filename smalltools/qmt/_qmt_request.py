@@ -2,10 +2,10 @@
 """请求QMT立即导出指定股票的K线/分时（2026-11-26）。
 
 用法：
-  python smalltools/_qmt_request.py sh600103          # 请求青山纸业
-  python smalltools/_qmt_request.py sh600188 sz000651 # 多只
-  python smalltools/_qmt_request.py --list             # 查看请求队列
-  python smalltools/_qmt_request.py --clear            # 清空已完成的请求
+  python smalltools/qmt/_qmt_request.py sh600103          # 请求青山纸业
+  python smalltools/qmt/_qmt_request.py sh600188 sz000651 # 多只
+  python smalltools/qmt/_qmt_request.py --list             # 查看请求队列
+  python smalltools/qmt/_qmt_request.py --clear            # 清空已完成的请求
 
 QMT策略每轮优先处理 kline_request.json 里的票（pending状态），
 取完后写 status=done + bars数量，PC 侧 read() 查看结果。
@@ -97,7 +97,7 @@ def main():
         print('已清空'); return
     added = request(args)
     print('已请求', added)
-    print('QMT 下轮优先取；查看 python smalltools/_qmt_request.py --list')
+    print('QMT 下轮优先取；查看 python smalltools/qmt/_qmt_request.py --list')
 
 
 if __name__ == '__main__':

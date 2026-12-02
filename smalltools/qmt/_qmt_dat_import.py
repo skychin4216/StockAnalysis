@@ -14,9 +14,9 @@ QMT（XtItClient 极简版）策略内 `get_market_data2(fill_data=True)` 只能
 - 过滤：close<=0 / volume<=0 / 日期晚于今天 / |日涨跌|>21%（复权坏点）
 
 ## 用法
-    python smalltools/_qmt_dat_import.py --probe 600127       # 探单一只
-    python smalltools/_qmt_dat_import.py --codes 600127,300024 --apply
-    python smalltools/_qmt_dat_import.py --all --apply         # 全池 DAT 补历史
+    python smalltools/qmt/_qmt_dat_import.py --probe 600127       # 探单一只
+    python smalltools/qmt/_qmt_dat_import.py --codes 600127,300024 --apply
+    python smalltools/qmt/_qmt_dat_import.py --all --apply         # 全池 DAT 补历史
 默认只补 kline_store 缺失的更早日期，不动已有记录（--force 可覆盖）。
 """
 # --- 目录重构引导块（自动注入，勿删）---

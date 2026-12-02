@@ -77,7 +77,7 @@ ctx.get_market_data2(fields, codes, period, '20080101', today, -1, 'none', False
 
 ### 3.2 QMT 本地 DAT（不依赖任何服务，补历史首选）
 路径：`D:\QMT\datadir\{SH|SZ}\86400\{6位代码}.DAT`（实测 846 个文件）。
-格式（`smalltools/_qmt_dat_import.py` 已解析，401/401 收盘与 kline_store 吻合）：
+格式（`smalltools/qmt/_qmt_dat_import.py` 已解析，401/401 收盘与 kline_store 吻合）：
 - 8 字节头 + **定长 64 字节/记录**；
 - `<5i` = `[t, open, high, low, close]`，OHLC 整数 ×0.001 元；
 - 成交量 = 记录内 `off+24` 的 int（股）；
@@ -85,10 +85,10 @@ ctx.get_market_data2(fields, codes, period, '20080101', today, -1, 'none', False
 - 过滤 `close<=0 / volume<=0 / 日期>今天 / |日涨跌|>21%`。
 
 ```bash
-python smalltools/_qmt_dat_import.py --probe 600127        # 探单只根数/范围
-python smalltools/_qmt_dat_import.py --all                 # dry-run 看能补多少
-python smalltools/_qmt_dat_import.py --all --apply         # 补进 data/kline_store.json（先备份！）
-python smalltools/_qmt_dat_import.py --codes 300024 --apply --force
+python smalltools/qmt/_qmt_dat_import.py --probe 600127        # 探单只根数/范围
+python smalltools/qmt/_qmt_dat_import.py --all                 # dry-run 看能补多少
+python smalltools/qmt/_qmt_dat_import.py --all --apply         # 补进 data/kline_store.json（先备份！）
+python smalltools/qmt/_qmt_dat_import.py --codes 300024 --apply --force
 ```
 - 默认只补 kline_store 缺失的**更早**日期，`--force` 覆盖已有。
 - 实测 2026-11-29：188 只可补；金健米业 sh600127 402→6788 根（1998 起）；机器人 sz300024 DAT 仅 1 天未补到。
@@ -189,7 +189,7 @@ PC orders.json(live=true, token, 心跳新鲜)
 python smalltools/_qmt_status.py                    # 全景状态
 python smalltools/_qmt_preflight.py                 # 开闸前预检
 python smalltools/_qmt_history_sync.py --status     # 历史进度
-python smalltools/_qmt_dat_import.py --all --apply  # DAT 补历史（先备份）
+python smalltools/qmt/_qmt_dat_import.py --all --apply  # DAT 补历史（先备份）
 python smalltools/_qmt_probe.py                     # K线导出探针
 python smalltools/_qmt_snapshot.py                  # 快照自检
 python -u smalltools/_qmt_demo_flow.py --wait 2     # 挂单/撤单演练
