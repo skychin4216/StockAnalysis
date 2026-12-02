@@ -21,8 +21,11 @@ from __future__ import print_function
 import argparse, json, os, sys, statistics
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-ROOT = os.path.dirname(HERE)
+sys.path.insert(0, TOOLS)
+import _bootstrap as _bs_path
+ROOT = _bs_path.ensure_path()
 import _kline_store as K
 import _wave_trough_bt as WT
 from _resonance_signals import _signal_points

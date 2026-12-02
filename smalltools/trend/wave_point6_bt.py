@@ -10,7 +10,11 @@ from __future__ import print_function
 import json, os, sys, statistics
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
+TOOLS = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+sys.path.insert(0, TOOLS)
+import _bootstrap as _bs_path
+ROOT = _bs_path.ensure_path()
 import _kline_store as K
 from _sector_extra_map import EXTRA_SECTORS
 from _wave_sector_atr_fit import build, exit_atr

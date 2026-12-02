@@ -15,7 +15,12 @@ from __future__ import print_function
 import argparse,json,os,sys,statistics
 
 HERE=os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0,HERE); ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
+TOOLS=os.path.dirname(HERE)
+for _p in (HERE, TOOLS):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import _bootstrap as _bs_path
+ROOT=_bs_path.ensure_path()
 import _kline_store as K
 import _phase4_indicators as PI
 from _resonance_signals import _signal_points
