@@ -145,7 +145,7 @@
       },
       "ref_twentyfourth_leader_merge": {
         "count": 4,
-        "commit": "PENDING_BATCH24",
+        "commit": "3cd36fef",
         "note": "用户口径: yao 本质是龙头, 删除 yao/; _yao_features→leader/leader_start_features.py, _yao_pattern_bt→leader/leader_pattern_bt.py, _yao_tag→leader/theme_leader_tag.py(保留 data/_records/_theme_tags.json 契约); 新增 leader/leader_score.py 实现 v2.4 日线代理 T/LK/FE/L/H/M 与情绪龙/周期龙/游资龙/中军/反包龙标签; PC _wave_alert_export 输出 leader_tag/leader_role/leader_score; APK PcCandidateBridge/ResonanceAmbushKit 解析并把龙头并入强势列(不新增列); Python compile+import 与 :app:compileDebugKotlin 通过"
       }
     },
