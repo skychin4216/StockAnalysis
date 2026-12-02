@@ -16,7 +16,7 @@
 """
 from __future__ import print_function
 import json, os, sys, statistics
-# 2026-12-02：搬到 yao/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+# 2026-12-03：从 yao/ 归并到 leader/，HERE 固定 smalltools 根，ROOT 固定仓库根。
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _TOOLS = os.path.dirname(_HERE)
 _ROOT = os.path.dirname(_TOOLS)

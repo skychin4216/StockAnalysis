@@ -22,6 +22,8 @@ import json, os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import _bootstrap as _bs_path  # noqa: E402
+_bs_path.ensure_path()  # leader_score.py 位于 leader/ 子目录
 
 OUT = os.path.join(ROOT, 'data', 'wave_alerts.json')
 
@@ -43,11 +45,25 @@ def export(store=None):
         if store is None:
             store = RE.load_store()
         cands = RE.candidates(store)
+        try:
+            import leader_score as LS24
+        except Exception:
+            LS24 = None
         alerts, watch = [], []
         for c in cands:
             g = c.get('grade')
             if not g:
                 continue
+            # 2026-12-03：龙头识别 v2.4 日线代理；标签并入 APK「强势」列，不新增列。
+            lead = {}
+            if LS24 is not None:
+                try:
+                    _snaps = (store.get(c.get('code')) or {}).get('snaps') or []
+                    _theme = (theme_map.get(c.get('code')) or {}).get('tag', '')
+                    lead = LS24.evaluate(_snaps, code=c.get('code'), name=c.get('name', ''),
+                                         health=0.65 if _theme else 0.4)
+                except Exception:
+                    lead = {}
             item = {
                 'code': c.get('code'), 'name': c.get('name', ''),
                 'grade': g, 'label': c.get('grade_label', ''),
@@ -68,6 +84,11 @@ def export(store=None):
                 # 2026-11-26 题材龙头标记
                 'theme_tag': (theme_map.get(c.get('code')) or {}).get('tag', ''),
                 'theme_buyable': bool((theme_map.get(c.get('code')) or {}).get('buyable', False)),
+                # 龙头 v2.4：APK 合并显示在「强势」列
+                'leader_tag': lead.get('tag', ''),
+                'leader_role': lead.get('role', ''),
+                'leader_score': lead.get('ls', 0),
+                'leader_reason': lead.get('reason', ''),
             }
             (alerts if g in ('S', 'A') else watch).append(item)
         # 科创50状态

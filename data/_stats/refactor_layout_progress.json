@@ -1,5 +1,5 @@
 {
-  "status": "被引用低入度模块已推进二十三批(245个)入库; 每批全量编译0失败+find_spec+真实导入冒烟通过; 第16~20批单列 qmt/ tmp/ daemon/ dividend/ 并迁入全部 QMT 主线; 第21批按用户点名新增 yao/ point6/ leader/; 第22批新增 regime/ trace/ stat3/ market/ 并修 _state3_attr 旧符号; 第23批新增 t/ 并迁入13只零宿主做T脚本; 剩余主题族 wave/resonance/pick/phase/wbo/vnpy 分批推进",
+  "status": "被引用低入度模块已推进二十四批(249个)入库; 每批全量编译0失败+find_spec+真实导入冒烟通过; 第21批新增 yao/ point6/ leader/; 第22批新增 regime/ trace/ stat3/ market/; 第23批新增 t/; 第24批按用户口径删除 yao/ 归并 leader/ 并新增 leader_score.py(v2.4日线代理), PC/APK 将龙头并入强势列; 剩余主题族 wave/resonance/pick/phase/wbo/vnpy 与新分组 fund_etf/holding/kline/loss/trend/cloud 分批推进",
   "groups": {
     "bt": "回测/拟合/网格/消融/统计评估（=backtest）",
     "trade": "交易/订单/网关/风控/持仓",
@@ -10,9 +10,8 @@
     "tools": "采集/情报/监控/探针/测试/文档工具",
     "securities": "证券/行情采集源",
     "tmp": "一次性/探针脚本暂存（暂不删除）",
-    "yao": "妖股启动前特征分析",
     "point6": "六维波谷分市场/分板块优化",
-    "leader": "龙头扩散/优先级回测",
+    "leader": "龙头识别 v2.4 / 启动特征 / 扩散 / 优先级 / 题材标记（原 yao 已归并）",
     "regime": "大盘 regime 系数/变盘出场/路由对比回测",
     "trace": "相位轨迹/反弹形态追踪",
     "stat3": "三态链归因与参数 A/B",
@@ -143,9 +142,14 @@
         "count": 13,
         "commit": "af7e04e6",
         "note": "用户点名主题族第三批(零宿主引用): _t_batch_bt/_t_fuse_bt/_t_intraday_bt/_t_intraday_stats/_t_ledger/_t_manual_gate/_t_overlay_bt/_t_plan_signal/_t_position_gate_bt/_t_range_audit/_t_research_bt/_t_scale_grid/_t_sim_bt → t/; 13只均补标准 _TOOLS/_ROOT 引导块, _t_ledger 的 REPO_ROOT 改 _ROOT 保 data/t_ledger 与 data/apk_picks 落点, _t_position_gate_bt 的 HERE/_records 仍固定 smalltools 根; 编译+13模块真实导入+ROOT/产物断言通过; 手册/SCRIPTS/core注释路径同步"
+      },
+      "ref_twentyfourth_leader_merge": {
+        "count": 4,
+        "commit": "PENDING_BATCH24",
+        "note": "用户口径: yao 本质是龙头, 删除 yao/; _yao_features→leader/leader_start_features.py, _yao_pattern_bt→leader/leader_pattern_bt.py, _yao_tag→leader/theme_leader_tag.py(保留 data/_records/_theme_tags.json 契约); 新增 leader/leader_score.py 实现 v2.4 日线代理 T/LK/FE/L/H/M 与情绪龙/周期龙/游资龙/中军/反包龙标签; PC _wave_alert_export 输出 leader_tag/leader_role/leader_score; APK PcCandidateBridge/ResonanceAmbushKit 解析并把龙头并入强势列(不新增列); Python compile+import 与 :app:compileDebugKotlin 通过"
       }
     },
-    "total": 245
+    "total": 249
   },
   "layout_now": {
     "bt": 77,
@@ -157,9 +161,8 @@
     "fund": 5,
     "securities": 10,
     "tmp": 3,
-    "yao": 4,
     "point6": 3,
-    "leader": 4,
+    "leader": 8,
     "regime": 4,
     "trace": 3,
     "stat3": 3,
@@ -179,7 +182,7 @@
     ]
   },
   "next_batches": [
-    "第24批起: 用户点名剩余主题族按零宿主→低入度→核心顺序搬迁: wave/resonance/pick/phase 纯分析; 最后处理 wave/resonance/market/phase 核心宿主链与 wbo/vnpy; 另按用户2026-12-03口径新增 fund+etf/holding/kline/loss/trend/cloud 分组并评估 yao→leader 归并; dividend 核心链仍留根目录; bt/ 已是独立 backtest 目录无需改名",
+    "第25批起: 用户点名剩余主题族按零宿主→低入度→核心顺序搬迁: wave/resonance/pick/phase 纯分析; 最后处理 wave/resonance/market/phase 核心宿主链与 wbo/vnpy; 另按用户2026-12-03口径新增 fund_etf/holding/kline/loss/trend/cloud 分组, 并全量去掉 smalltools 文件名前导 _ (保留兼容包装); yao→leader 归并已完成; dividend 核心链仍留根目录; bt/ 已是独立 backtest 目录无需改名",
     "B-root 两层根定位类(实扫 indeg1~2 约31个): ROOT/REPO=dirname(HERE) 或 dirname(dirname(__file__)) 拼 data/docs/AutoQuant, 搬子目录后层级+1 路径断裂; 须先把根定位改为引导块 _ROOT, 产物路径对齐 _ROOT/data/..., 宿主补 ensure_path 后再搬",
     "本轮(第八~十三批)已消化 B-root/A-plain 回测拟合类 19 个; 剩余安全候选(宿主非守护, 待下批): _long_full_bt←_long_cycle_pos_bt, _wbo_managed_bt←_wbo_ddgate_grid(650行), _board_pos_gate←_board_pos_coef_bt(需查自引用), _adj_price←_long_value_gate/_long_value_table, _national_flow←_national_flow_detail/_national_flow_fit(979行)",
     "HERE-join 自身目录产物类(约16个): join(HERE, 产物名) 需改为 _ROOT/data/... 统一路径后再搬",

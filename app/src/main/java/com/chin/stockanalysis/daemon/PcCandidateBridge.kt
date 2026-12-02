@@ -56,7 +56,10 @@ object PcCandidateBridge {
         val mainScheme: String = "",
         val mainColor: String = "",
         val themeTag: String = "",        // 2026-11-26 题材龙头标记 🔥/🎯/🔄/📈
-        val themeBuyable: Boolean = false // 妖股可入手
+        val themeBuyable: Boolean = false,// 妖股可入手
+        val leaderTag: String = "",       // 2026-12-03 龙头 v2.4 标签（并入强势列）
+        val leaderRole: String = "",      // emotion/cycle/hot_money/middle_army/rebound
+        val leaderScore: Double = 0.0     // v2.4 LS 日线代理分
     )
 
     data class WaveAlerts(
@@ -88,7 +91,10 @@ object PcCandidateBridge {
         mainScheme = o.optString("main_scheme"),
         mainColor = o.optString("main_color"),
         themeTag = o.optString("theme_tag"),
-        themeBuyable = o.optBoolean("theme_buyable", false)
+        themeBuyable = o.optBoolean("theme_buyable", false),
+        leaderTag = o.optString("leader_tag"),
+        leaderRole = o.optString("leader_role"),
+        leaderScore = o.optDouble("leader_score", 0.0)
     )
 
     /** 读取 PC 推送的 wave 分级提醒；文件缺失/无该字段返回 null。 */

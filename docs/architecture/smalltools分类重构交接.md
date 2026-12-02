@@ -1,6 +1,6 @@
 # smalltools 代码分类重构 · 交接文档
 
-> 最后更新：2026-12-02　分支：`dev`（HEAD `af7e04e6`）
+> 最后更新：2026-12-03　分支：`dev`（HEAD `PENDING_BATCH24`）
 > 用途：把 `smalltools/` 根目录堆积的 Python 脚本/算法模块按功能归到一级子目录包，保持裸名 import 不断、产物路径不错位、PC/APK 双端算法口径不变。本文档供接手人按同一口径继续分批搬迁。
 > 事实来源：进度台账 `data/_stats/refactor_layout_progress.json`（以它为准，本文档与其同步）。
 
@@ -9,7 +9,7 @@
 ## 1. 任务目标与红线
 
 ### 1.1 目标
-1. `smalltools/` 根目录不再堆积脚本，按功能归入 `bt/ trade/ daemon/ qmt/ dividend/ fund/ tools/ securities/ tmp/ yao/ point6/ leader/ t/ vnpy/ wave/ wbo/ resonance/ regime/ pick/ phase/ market/ stat3/ trace/` 一级子目录包（各包已建 `__init__.py`；`tmp/` 只放一次性探针，暂不删除）。
+1. `smalltools/` 根目录不再堆积脚本，按功能归入 `bt/ trade/ daemon/ qmt/ dividend/ fund/ tools/ securities/ tmp/ point6/ leader/ t/ vnpy/ wave/ wbo/ resonance/ regime/ pick/ phase/ market/ stat3/ trace/` 一级子目录包（各包已建 `__init__.py`；`tmp/` 只放一次性探针，暂不删除）。
 2. 搬迁后**裸名 import 全部可解析**，产物（json/csv/log/图）仍写到仓库根 `data/` 下，不错位到子目录里。
 3. 不改变任何选股/回测/交易算法口径；算法改动必须 PC 与 APK 双端同式镜像。
 
@@ -37,9 +37,8 @@
 | `smalltools/fund/` | 5 | 基金/ETF/高息/分红 |
 | `smalltools/securities/` | 10 | 证券/行情采集源 |
 | `smalltools/tmp/` | 3 | 一次性/探针脚本暂存（暂不删除） |
-| `smalltools/yao/` | 4 | 妖股启动前特征分析 |
 | `smalltools/point6/` | 3 | 六维波谷分市场/分板块优化 |
-| `smalltools/leader/` | 4 | 龙头扩散/优先级回测 |
+| `smalltools/leader/` | 8 | 龙头识别 v2.4 / 启动特征 / 扩散 / 优先级 / 题材标记（原 `yao/` 已归并） |
 | `smalltools/regime/` | 4 | regime 系数 / 变盘出场 / 路由对比回测 |
 | `smalltools/trace/` | 3 | 相位轨迹 / 反弹形态追踪 |
 | `smalltools/stat3/` | 3 | 三态链归因与参数 A/B |
@@ -79,6 +78,7 @@
 | 第二十一批主题族首批 | `95122e26` | 8 | `_yao_*`→`yao/`、`_point6_*`→`point6/`、`_leader_*`→`leader/`；零宿主引用，标准 `_TOOLS`/`_ROOT` 引导块；docstring/手册路径同步；编译+导入+ROOT 断言通过 |
 | 第二十二批主题族第二批 | `4c4d94c6` | 11 | `_regime_*`→`regime/`、`_phase_trace`/`_find_july_aretrace`→`trace/`、`_state3_*`→`stat3/`、`_market_*`→`market/`；三个无标记文件补标准引导块，`_market_snapshot` 产物改 `_ROOT/data`，`_state3_attr` 的 `legacy_usecase` 改 `state3_usecase`；3 个 `trace` 宿主补 `ensure_path`；手册/SCRIPTS/skill 路径同步；编译+11 模块导入+ROOT/产物断言通过 |
 | 第二十三批做T组 | `af7e04e6` | 13 | `_t_batch_bt`/`_t_fuse_bt`/`_t_intraday_bt`/`_t_intraday_stats`/`_t_ledger`/`_t_manual_gate`/`_t_overlay_bt`/`_t_plan_signal`/`_t_position_gate_bt`/`_t_range_audit`/`_t_research_bt`/`_t_scale_grid`/`_t_sim_bt`→`t/`；零宿主引用，13 只全补标准引导块；`_t_ledger` 仓库根固定 `_ROOT`，`_t_position_gate_bt` 的 `HERE/_records` 保持 smalltools 根；手册/SCRIPTS/core 注释路径同步；编译+13 模块导入+ROOT/产物断言通过 |
+| 第二十四批龙头归并 | `PENDING_BATCH24` | 4 | `yao/` 三脚本归并 `leader/` 并去下划线：`leader_start_features.py`/`leader_pattern_bt.py`/`theme_leader_tag.py`；新增 `leader_score.py`（v2.4 日线代理：T/LK/FE/L/H/M）；PC `_wave_alert_export` 输出 `leader_tag`，APK `PcCandidateBridge` + `ResonanceAmbushKit` 把龙头合并进「强势」列（不新增列）；编译+导入通过 |
 
 另有台账回填提交 `5fa8ee1d`、`8f04b594`。
 
@@ -102,6 +102,7 @@
 | `stat3/` | 三态链归因与参数 A/B |
 | `market/` | 市场档位 / 快照 / 反转通知 |
 | `t/` | 做T分析 / 回测 / 台账 |
+| `leader/` | 龙头识别 v2.4 / 启动特征 / 扩散 / 优先级 / 题材标记（原 `yao/` 已归并删除） |
 
 归属拿不准时，先看它被谁调用：被回测/评估链调用 → bt；被交易/下单链调用 → trade；纯采集或探针 → tools。不要为凑目录硬搬。
 

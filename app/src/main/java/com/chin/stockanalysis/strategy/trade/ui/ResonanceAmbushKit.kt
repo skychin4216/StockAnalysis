@@ -64,6 +64,8 @@ object ResonanceAmbushKit {
         val sixScore: Int = 0,
         val localBuy: Boolean = false,
         val localD: Boolean = false,
+        // 2026-12-03 龙头 v2.4 标签（合并进「强势」列，不新增列）
+        val leaderTag: String = "",
         // 兼容旧字段
         val dnhigh: Double? = null,
         val dnlow: Double? = null
@@ -146,6 +148,16 @@ object ResonanceAmbushKit {
         }
         val hits = mutableListOf<Hit>()
         val weakTrend = mutableListOf<Pair<String, String>>()   // 共振达标但趋势弱的自选票（进观察区标注）
+        // 2026-12-03：PC 龙头 v2.4 标签（wave_alerts 顶层字段），按裸码映射，合并进「强势」列
+        val leaderMap: Map<String, String> = runCatching {
+            com.chin.stockanalysis.daemon.PcCandidateBridge
+                .readWaveAlerts(ctx.applicationContext)
+        }.getOrNull()?.let { wa ->
+            (wa.alerts + wa.watch).associateBy(
+                { StockNameFix.bare(it.code) },
+                { it.leaderTag.ifBlank { it.themeTag } }
+            )
+        } ?: emptyMap()
         // 基准状态最多算 3 次（科创50/创业板/上证），避免每只票都查一次指数日线
         val benchCache = HashMap<String, String>()
         var scanned = 0
@@ -264,7 +276,8 @@ object ResonanceAmbushKit {
             hits.add(Hit(code, last.name, last.close, sigDate, gain, strength, bench,
                 latestGainPct = latestGain, score = score, trendLabel = trend.label,
                 signalPrice = sigPx, dnRange = dnRangeList, dnhigh = dnHi, dnlow = dnLo,
-                grade = localGrade, sixScore = localSix, localBuy = localBuy, localD = localDTurn))
+                grade = localGrade, sixScore = localSix, localBuy = localBuy, localD = localDTurn,
+                leaderTag = leaderMap[StockNameFix.bare(code)] ?: ""))
         }
         // 2026-11-17 方案A：自选里当日「无 ≥3 共振」的票 → 观察区（如赤峰黄金这类机构票）。
         // 已命中共振的自选票不重复列；本机无日线的票也列出（标注"缺日线"），让用户搜到加上后立刻可见。
@@ -334,11 +347,23 @@ object ResonanceAmbushKit {
 
         data class PanelRow(val hit: Hit, val strong: LimitLeaderRank.Row?)
 
+        // 强势龙头单独入表时也要带 v2.4 标签（同一「强势」列合并显示）
+        val leaderMap2: Map<String, String> = runCatching {
+            com.chin.stockanalysis.daemon.PcCandidateBridge
+                .readWaveAlerts(ctx.applicationContext)
+        }.getOrNull()?.let { wa ->
+            (wa.alerts + wa.watch).associateBy(
+                { StockNameFix.bare(it.code) },
+                { it.leaderTag.ifBlank { it.themeTag } }
+            )
+        } ?: emptyMap()
+
         fun strongToHit(s: LimitLeaderRank.Row): Hit = Hit(
             code = s.code, name = s.name, price = s.price,
             signalDate = s.signalDate, gainPct = 0.0, buyCount = 0,
             benchText = "", latestGainPct = 0.0, signalPrice = s.signalPrice,
-            dnRange = s.dnRange, grade = "", sixScore = 0
+            dnRange = s.dnRange, grade = "", sixScore = 0,
+            leaderTag = leaderMap2[StockNameFix.bare(s.code)] ?: ""
         )
 
         val strongByBare = strong.associateBy { StockNameFix.bare(it.code) }
@@ -534,14 +559,25 @@ object ResonanceAmbushKit {
         row.addView(cell(if (h.buyCount > 0) "🔥${h.buyCount}" else "—", 38,
             if (h.buyCount >= 3) "#FF8A65" else "#546E7A", 9f))
         // 2026-12-02：强势列兼容三种——已达 5 板 / 首板启动 / 断板回踩（强分 0~100）
-        val strongTxt = when {
+        val baseStrong = when {
             strong == null -> "—"
             strong.board10 >= 5 || strong.streak >= 5 ->
                 "${strong.board10}板" + if (strong.streak > 0) "·${strong.streak}连" else ""
             strong.stage.isNotEmpty() -> "${strong.stage}·${strong.prob}"
             else -> "${strong.board10}板" + if (strong.streak > 0) "·${strong.streak}连" else ""
         }
+        // 2026-12-03：用户确认「龙头并入强势列」，不新增列。v2.4 标签缩短后前置。
+        val leadShort = when (h.leaderTag) {
+            "情绪龙" -> "情绪"; "周期龙" -> "周期"; "游资龙" -> "游资"
+            "反包龙" -> "反包"; else -> h.leaderTag
+        }
+        val strongTxt = when {
+            leadShort.isNotBlank() && baseStrong != "—" -> "$leadShort·$baseStrong"
+            leadShort.isNotBlank() -> leadShort
+            else -> baseStrong
+        }
         val strongColor = when {
+            leadShort.isNotBlank() -> "#FF5252"
             strong == null -> "#546E7A"
             strong.board10 >= 5 || strong.streak >= 5 -> "#FF5252"
             strong.stage.isNotEmpty() -> "#FFB74D"
