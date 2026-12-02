@@ -36,6 +36,12 @@ from datetime import datetime, timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+# 2026-12-02：smalltools 子目录重构后，懒加载的 _dilution_feed 需一级子目录在 path 上
+try:
+    import _bootstrap as _bs_path
+    _bs_path.ensure_path()
+except Exception:
+    pass
 
 # frozen（exe）时数据目录 = exe 同级 data/（与 _kline_store/_data_mode 同惯例）
 if getattr(sys, "frozen", False):

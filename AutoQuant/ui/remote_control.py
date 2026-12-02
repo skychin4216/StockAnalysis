@@ -74,8 +74,8 @@ TASK_TYPES: Dict[str, Dict] = {
     },
     'push.round': {
         'name': '推送最新候选(完整轮)',
-        'desc': '运行 smalltools/publish_close_round.py：强制推送最新一轮候选（正文+长图+XLSX）到微信群',
-        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 'publish_close_round.py')],
+        'desc': '运行 smalltools/tools/publish_close_round.py：强制推送最新一轮候选（正文+长图+XLSX）到微信群',
+        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 'tools', 'publish_close_round.py')],
         'cwd': SMALLTOOLS_DIR,
         'long_running': True,
     },
@@ -88,8 +88,8 @@ TASK_TYPES: Dict[str, Dict] = {
     },
     'backtest.quarter': {
         'name': '季度复盘(Q12)',
-        'desc': '运行 smalltools/_recent_regime.py 输出近期胜率/状态归因',
-        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, '_recent_regime.py')],
+        'desc': '运行 smalltools/tools/_recent_regime.py 输出近期胜率/状态归因',
+        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 'tools', '_recent_regime.py')],
         'cwd': SMALLTOOLS_DIR,
         'long_running': False,
     },

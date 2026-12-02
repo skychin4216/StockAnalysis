@@ -26,6 +26,13 @@ for _p in (HERE, ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+# 2026-12-02：smalltools 子目录重构后，懒加载的 _hot_sector_pool 需一级子目录在 path 上
+try:
+    import _bootstrap as _bs_path
+    _bs_path.ensure_path()
+except Exception:
+    pass
+
 
 def _f(d, *keys, default=0.0):
     for k in keys:

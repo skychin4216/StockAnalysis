@@ -26,6 +26,12 @@ def _ensure_paths():
         os.path.dirname(os.path.abspath(__file__)), '..', '..', 'smalltools'))
     if os.path.isdir(st) and st not in sys.path:
         sys.path.insert(0, st)
+    # 2026-12-02：smalltools 子目录化后，任务模块可能位于 bt/tools 等子目录
+    try:
+        import _bootstrap as _bs
+        _bs.ensure_path()
+    except Exception:
+        pass
 
 
 def _load_params(params_file):
