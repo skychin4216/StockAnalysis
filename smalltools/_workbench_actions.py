@@ -118,7 +118,7 @@ def sync_holdings():
 
 
 def action_holdings():
-    return _run_smalltool("_holdings_mgmt.py", ["--dry"], "持仓管理闭环")
+    return _run_smalltool("holding/holdings_mgmt.py", ["--dry"], "持仓管理闭环")
 
 
 def action_ttrade():

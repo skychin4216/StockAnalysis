@@ -15,9 +15,11 @@ import json
 import datetime
 import subprocess
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+HERE = os.path.dirname(os.path.abspath(__file__))
+TOOLS = os.path.dirname(HERE)
+ROOT = os.path.dirname(TOOLS)
 USECASES_DIR = os.path.join(ROOT, "app", "src", "main", "assets", "usecases")
-for _p in (USECASES_DIR, os.path.join(ROOT, "smalltools")):
+for _p in (HERE, TOOLS, ROOT, USECASES_DIR):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 import _bootstrap as _bs_path  # noqa: E402
@@ -501,7 +503,7 @@ def hm_publish(ctx, node, inputs):
         msgs.extend(ctx.hm_sector_msgs_deferred)
     msgs.extend(ctx.hm_clear_msgs or [])
     try:
-        import _holdings_daily_mail as HDM
+        from holding import holdings_daily_mail as HDM
         if advice_text or advice_by:
             HDM.write_part("advice", {"text": advice_text, "by_code": advice_by})
         if msgs:

@@ -783,7 +783,7 @@ def _risk_confirm(snaps, p):
     返回 (level, ratio)；R0/R1/R2 = 确认可减，R4/NA = 只有软信号，长线降为半仓。
     """
     try:
-        from _position_risk import risk_action
+        from holding.position_risk import risk_action
         act = risk_action(snaps, cost=p.get("avg") or p.get("avgBuyPrice"),
                           qty=p.get("qty"))
         return str(act.get("level") or "NA"), act.get("ratio")

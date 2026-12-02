@@ -269,7 +269,7 @@ def render(plans, gen_date="", only_enough=False, live_map=None):
         # 2026-11-04 用户口径：「做T 不能只有低吸高抛，要有深入分析」——
         # 每只票补一行形态诊断 + 该不该做T的结论（空头排列/加速下跌会直接标「禁做T/止损」）。
         try:
-            import _position_diag as _PD
+            from holding import position_diag as _PD
             _b = _PD.brief(str(p.get("code") or c6 or ""),
                            cost=(p.get("cost") or p.get("avg_cost") or None))
             if _b:

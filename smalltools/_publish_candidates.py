@@ -6032,7 +6032,7 @@ def _t_plan_push(log, dry=False, force=False, tag="", next_day=False, only_enoug
     # _holdings_daily_mail 按账户+按票合并成单封 HTML 表格邮件，正文保留完整计划明细。
     try:
         import _t_plan_text as TP2
-        import _holdings_daily_mail as HDM
+        from holding import holdings_daily_mail as HDM
         _pf = TP2.pick_plan_file(next_day=next_day)
         _doc = TP2._load(_pf) if _pf else {}
         plan_by = {}
@@ -6130,7 +6130,7 @@ def _t_unwind_round(log, dry=False, tag="选股轮随推", with_t=True):
     # （11:35 同一份内容连发两封的根因）。解套片段写盘后汇入持仓综合日报
     # 单封 HTML 表格邮件，由统一签名/间隔节流去重。
     try:
-        import _holdings_daily_mail as HDM
+        from holding import holdings_daily_mail as HDM
         HDM.write_part("unwind", {"text": "\n".join(unwind_lines),
                                   "by_code": unwind_by})
         HDM.push_once(tag=tag or "做T/解套", dry=dry, log=log)

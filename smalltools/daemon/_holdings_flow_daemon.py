@@ -1042,7 +1042,8 @@ def run_once(force_push=False, dry=False):
                     sys.stderr.write("[crash_exit] %s\n" % _res)
     except Exception:  # noqa: BLE001
         pass
-    from _holdings_mgmt import run_holdings_management
+    from holding import holdings_mgmt
+    run_holdings_management = holdings_mgmt.run_holdings_management
     try:
         m, t = run_holdings_management(force_push=force_push, dry=dry)
         return m + t

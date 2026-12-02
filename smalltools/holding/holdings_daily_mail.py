@@ -30,9 +30,15 @@ import hashlib
 import html as _html
 import json
 import os
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+TOOLS = os.path.dirname(HERE)
+for _p in (HERE, TOOLS):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import _bootstrap as _bs_path
+ROOT = _bs_path.ensure_path()
 DATA = os.path.join(ROOT, "data")
 PARTS = os.path.join(DATA, "_holdings_daily_parts.json")
 MONITOR = os.path.join(DATA, "hm_monitor_latest.json")

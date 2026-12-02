@@ -37,9 +37,13 @@ import json
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+TOOLS = os.path.dirname(HERE)
+for _p in (HERE, TOOLS):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import _bootstrap as _bs_path
+ROOT = _bs_path.ensure_path()
 DATA = os.path.join(ROOT, "data")
 
 
@@ -186,7 +190,7 @@ def diag(code, cost=None, qty=None, asof=None):
     # 2026-11-29 §135：动态风控（BB/OBV/WR/KDJ/量能提前减仓，不等-12%）
     risk = None
     try:
-        from _position_risk import risk_action
+        from holding.position_risk import risk_action
         risk = risk_action(snaps, cost=cost)
         # 若动态风控判定 R1/R2 减仓，升级 verdict（避免等 -12% 硬止损）
         if risk and risk.get("level") in ("R1", "R2") and risk.get("ratio") is not None and risk["ratio"] < 1.0:

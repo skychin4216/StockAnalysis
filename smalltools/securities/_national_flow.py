@@ -80,7 +80,7 @@ for _p in (_TOOLS, _ROOT):
         _sys.path.insert(0, _p)
 ROOT = _ROOT  # 兼容正文原变量名（搬迁到子目录后 HERE 层级+1，产物仍落仓库根 data/）
 
-import _holder_signals as hs  # noqa: E402  复用 F10 抓取（同接口、同回溯窗口）
+from holding import holder_signals as hs  # noqa: E402  复用 F10 抓取（同接口、同回溯窗口）
 
 _PX = {"http": None, "https": None}
 _HEAD = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",

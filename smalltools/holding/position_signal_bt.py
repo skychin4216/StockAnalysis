@@ -7,9 +7,12 @@ A=三轨止盈(_dynamic_sell MID/LONG) B=五维分档(grade逐日调仓) C=仅�
 import os, sys, json, time
 from collections import deque
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+TOOLS = os.path.dirname(HERE)
+for _p in (HERE, TOOLS):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 import _bootstrap as _bs_path
-_bs_path.ensure_path()
+ROOT = _bs_path.ensure_path()
 import _kline_store as K
 from _position_signal import grade
 from _dynamic_sell import DAY_TABLE_LONG
@@ -294,7 +297,7 @@ def run():
         'fwd20_mean': best[1]['fwd20'].get('mean'),
         'fwd60_mean': best[1]['fwd60'].get('mean'),
         'note': '若B不优于A, 保留三轨止盈为主线, 五维分档仅作辅助调仓参考'}
-    outp = os.path.join(HERE, '..', 'data', '_stats', 'position_signal_bt.json')
+    outp = os.path.join(ROOT, 'data', '_stats', 'position_signal_bt.json')
     with open(outp, 'w', encoding='utf-8') as f:
         json.dump(res, f, ensure_ascii=False, indent=2)
     print('WROTE', outp)

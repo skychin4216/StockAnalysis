@@ -14,7 +14,13 @@
 """
 from __future__ import print_function
 import sys, os
-HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
+HERE=os.path.dirname(os.path.abspath(__file__))
+TOOLS=os.path.dirname(HERE)
+for _p in (HERE, TOOLS):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 
 
 def _peaks(snaps):
