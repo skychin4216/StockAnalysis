@@ -9,9 +9,9 @@
 验证「短线优先龙头/行业/概念 → 是否优于全量备选池」这一设计前提。
 
 用法：
-  python smalltools/_leader_priority_bt.py --recent 12
-  python smalltools/_leader_priority_bt.py --recent 24 --k 3,5 --fwd 5,10,20
-  python smalltools/_leader_priority_bt.py --recent 12 --bonus 12   # 调 bonus 再比
+  python smalltools/leader/_leader_priority_bt.py --recent 12
+  python smalltools/leader/_leader_priority_bt.py --recent 24 --k 3,5 --fwd 5,10,20
+  python smalltools/leader/_leader_priority_bt.py --recent 12 --bonus 12   # 调 bonus 再比
 输出：控制台对照表 + data/_stats/leader_priority_bt.json
 """
 import argparse
@@ -22,8 +22,16 @@ import time
 from calendar import monthrange
 from datetime import date
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+# 2026-12-02：搬到 leader/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
+ROOT = _ROOT
 USECASES = os.path.join(ROOT, "app", "src", "main", "assets", "usecases")
 for _p in (HERE, USECASES):
     if _p not in sys.path:

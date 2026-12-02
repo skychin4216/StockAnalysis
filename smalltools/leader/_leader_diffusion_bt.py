@@ -29,8 +29,8 @@
 
 ## 用法
 
-  python smalltools/_leader_diffusion_bt.py
-  python smalltools/_leader_diffusion_bt.py --start 2020-01-01 --step 10
+  python smalltools/leader/_leader_diffusion_bt.py
+  python smalltools/leader/_leader_diffusion_bt.py --start 2020-01-01 --step 10
 
 产出：data/_stats/leader_diffusion_bt.json
 """
@@ -41,7 +41,15 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# 2026-12-02：搬到 leader/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except Exception:
@@ -49,8 +57,8 @@ except Exception:
 
 import _kline_store as K
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+HERE = _TOOLS
+ROOT = _ROOT
 DATA = os.path.join(ROOT, "data")
 OUT_DIR = os.path.join(DATA, "_stats")
 OUT_JSON = os.path.join(OUT_DIR, "leader_diffusion_bt.json")

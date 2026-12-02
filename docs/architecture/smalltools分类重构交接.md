@@ -1,6 +1,6 @@
 # smalltools 代码分类重构 · 交接文档
 
-> 最后更新：2026-12-02　分支：`dev`（HEAD `f920a764`）
+> 最后更新：2026-12-02　分支：`dev`（HEAD 第21批待回填）
 > 用途：把 `smalltools/` 根目录堆积的 Python 脚本/算法模块按功能归到一级子目录包，保持裸名 import 不断、产物路径不错位、PC/APK 双端算法口径不变。本文档供接手人按同一口径继续分批搬迁。
 > 事实来源：进度台账 `data/_stats/refactor_layout_progress.json`（以它为准，本文档与其同步）。
 
@@ -9,7 +9,7 @@
 ## 1. 任务目标与红线
 
 ### 1.1 目标
-1. `smalltools/` 根目录不再堆积脚本，按功能归入 `bt/ trade/ daemon/ qmt/ dividend/ fund/ tools/ securities/ tmp/` 一级子目录包（各包已建 `__init__.py`；`tmp/` 只放一次性探针，暂不删除）。
+1. `smalltools/` 根目录不再堆积脚本，按功能归入 `bt/ trade/ daemon/ qmt/ dividend/ fund/ tools/ securities/ tmp/ yao/ point6/ leader/ t/ vnpy/ wave/ wbo/ resonance/ regime/ pick/ phase/ market/ stat3/ trace/` 一级子目录包（各包已建 `__init__.py`；`tmp/` 只放一次性探针，暂不删除）。
 2. 搬迁后**裸名 import 全部可解析**，产物（json/csv/log/图）仍写到仓库根 `data/` 下，不错位到子目录里。
 3. 不改变任何选股/回测/交易算法口径；算法改动必须 PC 与 APK 双端同式镜像。
 
@@ -27,7 +27,7 @@
 
 | 位置 | .py 数量 | 说明 |
 |---|---:|---|
-| `smalltools/` 根目录 | 590 | 待继续归类的主体 |
+| `smalltools/` 根目录 | 582 | 待继续归类的主体 |
 | `smalltools/bt/` | 77 | 回测/拟合/网格/消融/统计评估（=独立 backtest 目录，不再另建 `backtest/`） |
 | `smalltools/tools/` | 101 | 采集/情报/监控/探针/测试/文档工具 |
 | `smalltools/trade/` | 2 | 交易/订单/网关/风控/持仓（QMT 已按用户口径单列） |
@@ -37,13 +37,16 @@
 | `smalltools/fund/` | 5 | 基金/ETF/高息/分红 |
 | `smalltools/securities/` | 10 | 证券/行情采集源 |
 | `smalltools/tmp/` | 3 | 一次性/探针脚本暂存（暂不删除） |
-| **smalltools 全部** | **817**（不含 `__pycache__`；含未跟踪 `_ambush_leader_fwd5_bt.py`） | 累计搬迁 **213** 个模块 |
+| `smalltools/yao/` | 4 | 妖股启动前特征分析 |
+| `smalltools/point6/` | 3 | 六维波谷分市场/分板块优化 |
+| `smalltools/leader/` | 4 | 龙头扩散/优先级回测 |
+| **smalltools 全部** | **821**（不含 `__pycache__`；含未跟踪 `_ambush_leader_fwd5_bt.py`） | 累计搬迁 **221** 个模块 |
 
 ### 2.2 已落地的三条主线
 
 1. **临时文件清理**（commit `0080b1cc`）：77 个调试截图/一次性日志/锁/备份/err 已 `git rm` 并补 `.gitignore`。台账/回测基线/`kline_store` 保留跟踪；`data/cache` 156 个可重建 csv 首跑可能依赖，暂保留。
 2. **顶层包改名 `autoquant` → `ui`**（commit `9bfe3a3f`）：目录 `AutoQuant/autoquant` → `AutoQuant/ui`；110 文件 331 替换点；全量编译 1010 个 .py 0 失败，非 GUI 模块导入冒烟通过。**PyQt5 本机未装，GUI 链未能导入验证（环境限制，非改名问题）**。
-3. **被引用低入度模块分批搬迁**（当前持续推进的主线）：20 批，每批全量编译 0 失败 + `find_spec` + 真实导入冒烟 + 产物路径校验落仓库根 `data/`。
+3. **被引用低入度模块分批搬迁**（当前持续推进的主线）：21 批，每批全量编译 0 失败 + `find_spec` + 真实导入冒烟 + 产物路径校验落仓库根 `data/`。
 
 ### 2.3 已完成搬迁批次（台账 `moved.ref_round`）
 
@@ -68,6 +71,7 @@
 | 第十八批 dividend | `6d2b2d1a` | 3 | `_dividend_cycle_bt`/`_dividend_defense_bt`/`_dividend_trend_timing`→`dividend/`；两层根定位改 `_TOOLS`/`_ROOT`，产物仍落仓库根 `data/_stats`；手册与 `_stats` 产物 cmd 路径同步 |
 | 第十九批 QMT 主线首批 | `7a87bd18` | 6 | `_qmt_demo_flow`/`_qmt_import`/`_qmt_minute_sync`/`_qmt_preflight`/`_qmt_probe`/`_qmt_sim_positions`→`qmt/`；`HERE` 固定 `smalltools/` 根解析裸名依赖、`ROOT` 固定仓库根；demo_flow/probe 裸 `data/` 改根拼接；build_exe.bat 与两份 spec 增加 `smalltools/qmt` pathex；skill/SCRIPTS/QMT手册命令路径同步 |
 | 第二十批 QMT 核心桥接 | `f920a764` | 11 | `_qmt_data_source`/`_qmt_snapshot`/`_qmt_status`/`_qmt_sim_audit`/`_qmt_sim_to_view`/`_qmt_history_sync`/`_qmt_inner_config`/`_qmt_live`/`_qmt_fills_apply`/`_qmt_pool_export`/`_qmt_store_sync`→`qmt/`；统一 `_TOOLS`/`_ROOT` 保产物落仓库根；8 个 smalltools 宿主补 `ensure_path`、2 个 exe Tab 补 `qmt` pathex；`_qmt_status --json` 与宿主导入冒烟通过；根目录 `_qmt*.py` 清零 |
+| 第二十一批主题族首批 | 待回填 | 8 | `_yao_*`→`yao/`、`_point6_*`→`point6/`、`_leader_*`→`leader/`；零宿主引用，标准 `_TOOLS`/`_ROOT` 引导块；docstring/手册路径同步；编译+导入+ROOT 断言通过 |
 
 另有台账回填提交 `5fa8ee1d`、`8f04b594`。
 
