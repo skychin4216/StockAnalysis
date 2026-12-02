@@ -1,10 +1,11 @@
 {
-  "status": "被引用低入度模块已推进十七批(193个)入库; 每批全量编译0失败+find_spec+真实导入冒烟通过; 第16/17批按用户口径单列 qmt/ tmp/ daemon/; bt/ 即独立 backtest; 剩余根目录 QMT 主线、dividend 与核心模块留后续批",
+  "status": "被引用低入度模块已推进十八批(196个)入库; 每批全量编译0失败+find_spec+真实导入冒烟通过; 第16~18批按用户口径单列 qmt/ tmp/ daemon/ dividend/; bt/ 即独立 backtest; 剩余根目录 QMT 主线、dividend 核心链与核心模块留后续批",
   "groups": {
     "bt": "回测/拟合/网格/消融/统计评估（=backtest）",
     "trade": "交易/订单/网关/风控/持仓",
     "daemon": "守护控制层/bridge/持仓资金流守护",
     "qmt": "QMT 数据导出/请求/DAT 补历史/实盘桥接",
+    "dividend": "分红周期/避险实证/趋势切换回测（首批 3 个分析脚本）",
     "fund": "基金/ETF/高息/分红",
     "tools": "采集/情报/监控/探针/测试/文档工具",
     "securities": "证券/行情采集源",
@@ -104,20 +105,26 @@
         "count": 3,
         "commit": "2bec326e",
         "note": "按用户口径单列 daemon/: _daemon_ctl/_bridge_daemon/_holdings_flow_daemon → daemon/; _daemon_ctl 的 HERE 固定 smalltools 根以保 pid/log/state 与启动脚本路径不变, ROOT 改仓库根, DAEMONS 的 bridge/holdings_flow 改 daemon/ 前缀; holdings_flow 的 _records 固定 smalltools 根、三处 ../data 改 _ROOT/data; 宿主 _watchdog/_holdings_mgmt/_quant_positions/_regime_exit_monitor/_regime_exit_board_exp/_cmd_tplan_trim + exe daemon_tab/daemon_center_tab 补 ensure_path; AGENTS/TOOLS/skill/ps1/手册/GUI 命令路径同步"
+      },
+      "ref_eighteenth_dividend": {
+        "count": 3,
+        "commit": "pending",
+        "note": "按用户口径单列 dividend/: _dividend_cycle_bt/_dividend_defense_bt/_dividend_trend_timing → dividend/; 三个脚本两层根定位改 _TOOLS/_ROOT, 产物仍落仓库根 data/_stats; 手册与 _stats 产物 cmd 路径同步"
       }
     },
-    "total": 193
+    "total": 196
   },
   "layout_now": {
-    "bt": 76,
+    "bt": 77,
     "tools": 101,
     "trade": 2,
     "daemon": 4,
     "qmt": 4,
+    "dividend": 4,
     "fund": 5,
     "securities": 10,
     "tmp": 3,
-    "root_py": 610
+    "root_py": 607
   },
   "batch4_notes": {
     "candidates_total": 367,
@@ -131,7 +138,7 @@
     ]
   },
   "next_batches": [
-    "第18批起: 根目录 _qmt_* 主线(17个, 多为 B-root, 需改 _ROOT 并给 core/data_source、AutoQuant/ui/gui/qmt_monitor_tab、_publish_candidates 等宿主补 ensure_path) → qmt/; 根目录 _dividend_* → dividend/ 或按职责入 fund/bt; bt/ 已是独立 backtest 目录无需改名",
+    "第19批起: 根目录 _qmt_* 主线(17个, 多为 B-root, 需改 _ROOT 并给 core/data_source、AutoQuant/ui/gui/qmt_monitor_tab、_publish_candidates 等宿主补 ensure_path) → qmt/; dividend 核心链(_dividend_watch 等守护依赖)留后续批; bt/ 已是独立 backtest 目录无需改名",
     "B-root 两层根定位类(实扫 indeg1~2 约31个): ROOT/REPO=dirname(HERE) 或 dirname(dirname(__file__)) 拼 data/docs/AutoQuant, 搬子目录后层级+1 路径断裂; 须先把根定位改为引导块 _ROOT, 产物路径对齐 _ROOT/data/..., 宿主补 ensure_path 后再搬",
     "本轮(第八~十三批)已消化 B-root/A-plain 回测拟合类 19 个; 剩余安全候选(宿主非守护, 待下批): _long_full_bt←_long_cycle_pos_bt, _wbo_managed_bt←_wbo_ddgate_grid(650行), _board_pos_gate←_board_pos_coef_bt(需查自引用), _adj_price←_long_value_gate/_long_value_table, _national_flow←_national_flow_detail/_national_flow_fit(979行)",
     "HERE-join 自身目录产物类(约16个): join(HERE, 产物名) 需改为 _ROOT/data/... 统一路径后再搬",

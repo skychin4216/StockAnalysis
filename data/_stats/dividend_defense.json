@@ -1,7 +1,7 @@
 {
  "ts": "20261030",
  "name": "银行/高股息 避险口径实证",
- "cmd": "python smalltools/_dividend_defense_bt.py",
+ "cmd": "python smalltools/dividend/_dividend_defense_bt.py",
  "sample": {
   "bench_days": 4574,
   "bank": [

@@ -1,6 +1,6 @@
 {
  "ts": "20261030",
- "cmd": "python smalltools/_dividend_trend_timing.py",
+ "cmd": "python smalltools/dividend/_dividend_trend_timing.py",
  "sample": {
   "days": 4574,
   "bench": "sh000001",
