@@ -237,7 +237,7 @@ PC 侧 `smalltools/_qmt_snapshot.py` 读取，`core/data_source.qmt_index_state(
 - **资金流**：QMT 无原生主力净流入接口，仍用新浪/东财联网源（`_stock_fundflow.py`）。
 - 新版策略需重新粘贴到 QMT（旧的是加密编译产物，无法增量更新）。
 
-**复现/自检**：`python smalltools/_qmt_probe.py`（链路探针）、`python smalltools/_qmt_snapshot.py`（快照自检）。
+**复现/自检**：`python smalltools/qmt/_qmt_probe.py`（链路探针）、`python smalltools/_qmt_snapshot.py`（快照自检）。
 
 
 ### 7.5 2026-11-20 实测更正：周期不必强行分笔，1分钟也行；模拟桥接链路已验证
@@ -286,7 +286,7 @@ python -c "from xtquant import xtdata; xtdata.get_market_data_ex(...)"
 ### 8.4 要开外部 API，需要你做（我无法代劳）
 1. 确认券商已开通 **QMT 极速交易/miniqmt 权限**（普通 QMT 权限不含外部 API）；
 2. 启动 `D:\QMT\bin.x64\XtMiniQmt.exe`（极速模式），登录同一资金账号；
-3. 我再跑 `python smalltools/_qmt_probe.py` 类似探针验证 `xtdata.get_market_data_ex` 能取到数；
+3. 我再跑 `python smalltools/qmt/_qmt_probe.py` 类似探针验证 `xtdata.get_market_data_ex` 能取到数；
 4. 通了以后，exe 的 `REALTIME_BROKER=1`（`core/data_source.py`）就能走真 QMT 实时 K 线，回测也能切 QMT 源。
 
 ### 8.5 在没开 miniqmt 前的可用方案
@@ -362,7 +362,7 @@ python -c "from xtquant import xtdata; xtdata.get_market_data_ex(...)"
 - 注意：`passorder` 不返回 order_id，必须靠 `order_callback` 的 `m_strRemark/m_strOrderSysID` 捕获映射；盘后或无委托回调时撤单会用 remark 直接尝试（可能失败，记 CANCEL_FAILED）。
 
 ### 10.3 完整链路演示
-`python -u smalltools/_qmt_demo_flow.py --wait 2`：选股(生产 `_resonance_executor`)→开 QMT_SIM_BRIDGE 闸(不碰 TRADE_LIVE)→挂单→撤单→自动清理。
+`python -u smalltools/qmt/_qmt_demo_flow.py --wait 2`：选股(生产 `_resonance_executor`)→开 QMT_SIM_BRIDGE 闸(不碰 TRADE_LIVE)→挂单→撤单→自动清理。
 2026-11-20 19:55 PC 侧全流程验证通过（QMT 策略当时已停，fills 为空；需策略运行才看到 SENT/CANCELLED）。
 
 ### 10.4 重要概念澄清

@@ -1,5 +1,5 @@
 {
-  "status": "被引用低入度模块已推进十八批(196个)入库; 每批全量编译0失败+find_spec+真实导入冒烟通过; 第16~18批按用户口径单列 qmt/ tmp/ daemon/ dividend/; bt/ 即独立 backtest; 剩余根目录 QMT 主线、dividend 核心链与核心模块留后续批",
+  "status": "被引用低入度模块已推进十九批(202个)入库; 每批全量编译0失败+find_spec+真实导入冒烟通过; 第16~19批按用户口径单列 qmt/ tmp/ daemon/ dividend/ 并迁入首批 QMT 主线; bt/ 即独立 backtest; 剩余根目录 QMT 核心桥接、dividend 核心链与核心模块留后续批",
   "groups": {
     "bt": "回测/拟合/网格/消融/统计评估（=backtest）",
     "trade": "交易/订单/网关/风控/持仓",
@@ -110,21 +110,26 @@
         "count": 3,
         "commit": "6d2b2d1a",
         "note": "按用户口径单列 dividend/: _dividend_cycle_bt/_dividend_defense_bt/_dividend_trend_timing → dividend/; 三个脚本两层根定位改 _TOOLS/_ROOT, 产物仍落仓库根 data/_stats; 手册与 _stats 产物 cmd 路径同步"
+      },
+      "ref_nineteenth_qmt_first": {
+        "count": 6,
+        "commit": "pending",
+        "note": "QMT 主线首批(无核心宿主 import): _qmt_demo_flow/_qmt_import/_qmt_minute_sync/_qmt_preflight/_qmt_probe/_qmt_sim_positions → qmt/; 两层根定位改 _TOOLS/_ROOT, HERE 固定 smalltools 根解析裸名依赖; demo_flow/probe 裸 data 路径改 ROOT 拼接; build_exe.bat 与两份 spec 增加 smalltools/qmt pathex; skill/SCRIPTS/QMT手册命令路径同步"
       }
     },
-    "total": 196
+    "total": 202
   },
   "layout_now": {
     "bt": 77,
     "tools": 101,
     "trade": 2,
     "daemon": 4,
-    "qmt": 4,
+    "qmt": 10,
     "dividend": 4,
     "fund": 5,
     "securities": 10,
     "tmp": 3,
-    "root_py": 607
+    "root_py": 601
   },
   "batch4_notes": {
     "candidates_total": 367,
@@ -138,7 +143,7 @@
     ]
   },
   "next_batches": [
-    "第19批起: 根目录 _qmt_* 主线(17个, 多为 B-root, 需改 _ROOT 并给 core/data_source、AutoQuant/ui/gui/qmt_monitor_tab、_publish_candidates 等宿主补 ensure_path) → qmt/; dividend 核心链(_dividend_watch 等守护依赖)留后续批; bt/ 已是独立 backtest 目录无需改名",
+    "第20批起: 根目录剩余 QMT 核心桥接(11个: _qmt_data_source/_qmt_snapshot/_qmt_status/_qmt_sim_audit/_qmt_sim_to_view/_qmt_history_sync/_qmt_inner_config/_qmt_live/_qmt_fills_apply/_qmt_pool_export/_qmt_store_sync, 被 core/data_source、AutoQuant/ui/gui/qmt_monitor_tab、_publish_candidates、daemon 等宿主引用, 搬迁需同步宿主 sys.path 与 hidden-import) → qmt/; dividend 核心链(_dividend_watch 等守护依赖)留后续批; bt/ 已是独立 backtest 目录无需改名",
     "B-root 两层根定位类(实扫 indeg1~2 约31个): ROOT/REPO=dirname(HERE) 或 dirname(dirname(__file__)) 拼 data/docs/AutoQuant, 搬子目录后层级+1 路径断裂; 须先把根定位改为引导块 _ROOT, 产物路径对齐 _ROOT/data/..., 宿主补 ensure_path 后再搬",
     "本轮(第八~十三批)已消化 B-root/A-plain 回测拟合类 19 个; 剩余安全候选(宿主非守护, 待下批): _long_full_bt←_long_cycle_pos_bt, _wbo_managed_bt←_wbo_ddgate_grid(650行), _board_pos_gate←_board_pos_coef_bt(需查自引用), _adj_price←_long_value_gate/_long_value_table, _national_flow←_national_flow_detail/_national_flow_fit(979行)",
     "HERE-join 自身目录产物类(约16个): join(HERE, 产物名) 需改为 _ROOT/data/... 统一路径后再搬",
@@ -152,7 +157,7 @@
   "deferred_notes": [
     "遗留 Kotlin/伏击/安全加固组未过 gradle 编译验证, 不并入架构主线提交; 待系统终端编译通过后单独成组提交",
     "运行态产物不入库: data/_live_trade_flags.json, data/_stock_fflow_20261201.json, data/_wbo_short_bt2008.jsonl, smalltools/_records/etf_wf_summary.json, data/_stats/ambush_leader_fwd5_bt.json",
-    "smalltools/_qmt_import.py 为 autocrlf 换行噪声, ignore-cr 后 diff 为空, 不纳入提交",
+    "smalltools/qmt/_qmt_import.py 为 autocrlf 换行噪声, ignore-cr 后 diff 为空, 不纳入提交",
     "既有符号断裂(非搬迁引入, 未修): smalltools/_state3_attr.py:36 从 _phase_chain_bt import legacy_usecase, 但该模块现提供 state3_usecase(120行), 改名未同步导致模块无法导入; 本轮已回退其搬迁保留在根目录, 待链路口径确认后对齐符号再搬"
   ],
   "cleanup_20261202": {

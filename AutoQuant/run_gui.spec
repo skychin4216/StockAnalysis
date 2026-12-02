@@ -3,7 +3,7 @@
 
 a = Analysis(
     ['run_gui.py'],
-    pathex=['..\\smalltools', '..'],
+    pathex=['..\\smalltools', '..\\smalltools\\qmt', '..'],
     binaries=[],
     datas=[],
     hiddenimports=['_qmt_status', '_qmt_sim_audit', '_qmt_sim_to_view', '_qmt_history_sync', '_qmt_sim_positions', '_qmt_data_source', '_qmt_live', '_engulf_bull', '_wbo_short', 'ui.gui.qmt_monitor_tab', '_node_ablation_bt', '_kline_store', '_review_tools', '_table_img', '_chip_dist', '_sector_quote', '_board_peg_report', '_publish_candidates', '_push_bundle', '_account_labels', '_t_plan_text'],

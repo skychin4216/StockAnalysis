@@ -2,11 +2,11 @@
 """QMT 历史分时补拉请求生成 + 严格校验后处理（2026-11-27）。
 
 用法：
-  python smalltools/_qmt_minute_sync.py --request [limit] [start] [end]
+  python smalltools/qmt/_qmt_minute_sync.py --request [limit] [start] [end]
       生成 data/_qmt_bridge/minute_history_request.json
       代码优先级：实仓持仓 → 龙头(题材/竞价/引爆) → 备选池(pool_export)
       QMT 策略读到 status=pending 后逐票拉 1m 写 data/minute_history/YYYYMMDD.json
-  python smalltools/_qmt_minute_sync.py --check
+  python smalltools/qmt/_qmt_minute_sync.py --check
       对 QMT 导出的分时文件执行严格校验（复用 _minute_sanitize.py）：
       时间 0930~1500 + 价格中位数与当日 kline_store 收盘价相差<=50% + >=100根
       不合格票日直接删除，整日全脏则删文件。
@@ -14,8 +14,15 @@
 from __future__ import print_function
 import json, os, sys, time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+# 2026-12-02：搬到 qmt/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 BRIDGE = os.path.join(ROOT, 'data', '_qmt_bridge')
 REQ = os.path.join(BRIDGE, 'minute_history_request.json')
 
@@ -82,7 +89,7 @@ def request(limit=60, start='20261102', end='20261127'):
     print('请求 %d 只历史分时（QMT 本次处理前 %d 只）-> %s' % (len(codes), min(int(limit), len(codes)), REQ))
     print('优先前 8 只:', codes[:8])
     print('QMT 编译运行 v20261127d+ 后自动导出 data/minute_history/YYYYMMDD.json')
-    print('导出后运行 python smalltools/_qmt_minute_sync.py --check 做严格校验')
+    print('导出后运行 python smalltools/qmt/_qmt_minute_sync.py --check 做严格校验')
 
 
 def check():

@@ -10,19 +10,25 @@
   5. write_cancels() 发撤单请求
   6. 再等，读 fills 看 CANCELLED
   7. 自动恢复闸/清理（除非 --keep）
-用法：python -u smalltools/_qmt_demo_flow.py [--wait 3]
+用法：python -u smalltools/qmt/_qmt_demo_flow.py [--wait 3]
 """
 from __future__ import print_function
 import argparse,json,os,shutil,sys,time
-HERE=os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0,HERE)
-ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
+# 2026-12-02：搬到 qmt/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 import _live_trade_switch as LTS
 import _qmt_inner_config as QMT
 import _resonance_executor as EX
 
 def fills_tail(n=6):
-    p='data/_qmt_bridge/fills.json'
+    p=os.path.join(ROOT, 'data', '_qmt_bridge', 'fills.json')
     if not os.path.exists(p): return []
     try:
         d=json.load(open(p,encoding='utf-8'))
@@ -52,7 +58,7 @@ def main():
         bak=open(fp,encoding='utf-8').read()
     except Exception:
         bak='{}'   # flags 文件不存在也能安全运行
-    fb='data/_qmt_bridge/fills.json'
+    fb=os.path.join(ROOT, 'data', '_qmt_bridge', 'fills.json')
     if os.path.exists(fb) and not a.keep:
         shutil.move(fb,fb+'.demo_%d'%int(time.time()))
     # 清旧撤单请求
@@ -93,7 +99,7 @@ def main():
         if not a.keep:
             open(fp,'w',encoding='utf-8').write(bak)
             QMT.live_token()
-            sf='data/_qmt_bridge/sim_mode.flag'
+            sf=os.path.join(ROOT, 'data', '_qmt_bridge', 'sim_mode.flag')
             if os.path.exists(sf): os.remove(sf)
             QMT.write_orders([],meta={'tag':'cleared'},live=False)
             if os.path.exists(cp): os.remove(cp)

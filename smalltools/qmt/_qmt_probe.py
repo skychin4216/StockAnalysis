@@ -1,7 +1,16 @@
 # -*- coding: utf-8 -*-
 """探测QMT历史日线：诊断为什么get_market_data2只返回1根。"""
 import json, os, sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+# 2026-12-02：搬到 qmt/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 import _kline_store as K
 
 # 1) 本地kline_store有多少票有多少根
@@ -15,7 +24,7 @@ print('根数分布', {n: sum(1 for x in counts.values() if x == n) for n in set
 print('>=100根', sum(1 for x in counts.values() if x >= 100))
 
 # 2) QMT 导出的日线
-p = 'data/_qmt_bridge/kline_export.json'
+p = os.path.join(ROOT, 'data', '_qmt_bridge', 'kline_export.json')
 d = json.load(open(p, encoding='utf-8'))
 bars = d.get('bars') or {}
 print('\nQMT kline_export', len(bars), '只')
