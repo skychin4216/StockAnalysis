@@ -22,8 +22,10 @@ from PyQt5.QtWidgets import (
 )
 
 _SMALLTOOLS = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "smalltools"))
-if _SMALLTOOLS not in sys.path:
-    sys.path.insert(0, _SMALLTOOLS)
+_QMT = os.path.join(_SMALLTOOLS, "qmt")
+for _p in (_SMALLTOOLS, _QMT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import _resonance_config as CFG            # noqa: E402
 import _resonance_executor as EX           # noqa: E402

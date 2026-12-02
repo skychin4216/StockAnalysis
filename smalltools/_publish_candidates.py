@@ -29,6 +29,8 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _bootstrap  # noqa: E402
+_bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
 import cos_utils  # noqa: E402
 from _full_cycle_backtest import INDEXES, load_cache, limit_up_flag, market_state  # noqa: E402
 # 2026-11-18: backtest_guangmo(analyze_snaps/PARAMS/score_pool) 死代码已删（三周期严格走 XML DAG）

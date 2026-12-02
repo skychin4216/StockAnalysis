@@ -1,5 +1,5 @@
 {
-  "status": "被引用低入度模块已推进十九批(202个)入库; 每批全量编译0失败+find_spec+真实导入冒烟通过; 第16~19批按用户口径单列 qmt/ tmp/ daemon/ dividend/ 并迁入首批 QMT 主线; bt/ 即独立 backtest; 剩余根目录 QMT 核心桥接、dividend 核心链与核心模块留后续批",
+  "status": "被引用低入度模块已推进二十批(213个)入库; 每批全量编译0失败+find_spec+真实导入冒烟通过; 第16~20批按用户口径单列 qmt/ tmp/ daemon/ dividend/ 并迁入全部 QMT 主线(根目录 _qmt*.py 清零); bt/ 即独立 backtest; 剩余 dividend 核心链与核心模块留后续批",
   "groups": {
     "bt": "回测/拟合/网格/消融/统计评估（=backtest）",
     "trade": "交易/订单/网关/风控/持仓",
@@ -115,21 +115,26 @@
         "count": 6,
         "commit": "7a87bd18",
         "note": "QMT 主线首批(无核心宿主 import): _qmt_demo_flow/_qmt_import/_qmt_minute_sync/_qmt_preflight/_qmt_probe/_qmt_sim_positions → qmt/; 两层根定位改 _TOOLS/_ROOT, HERE 固定 smalltools 根解析裸名依赖; demo_flow/probe 裸 data 路径改 ROOT 拼接; build_exe.bat 与两份 spec 增加 smalltools/qmt pathex; skill/SCRIPTS/QMT手册命令路径同步"
+      },
+      "ref_twentieth_qmt_core": {
+        "count": 11,
+        "commit": "pending",
+        "note": "QMT 核心桥接 11 个全迁: _qmt_data_source/_qmt_snapshot/_qmt_status/_qmt_sim_audit/_qmt_sim_to_view/_qmt_history_sync/_qmt_inner_config/_qmt_live/_qmt_fills_apply/_qmt_pool_export/_qmt_store_sync → qmt/; 统一 _TOOLS/_ROOT 引导块保产物落仓库根; 宿主 _kline_dual_source/_update_cache_inc/_auto_orders/_publish_candidates/_holdings_mirror_apply/_trade_params/daemon/_holdings_flow_daemon/tools/_smoke_exe_ui 补 ensure_path, qmt_monitor_tab/resonance_trade_tab 补 qmt pathex; 11 个 eol=crlf 文件按 HEAD 行尾写 blob; skill/SCRIPTS/手册/架构文档路径同步"
       }
     },
-    "total": 202
+    "total": 213
   },
   "layout_now": {
     "bt": 77,
     "tools": 101,
     "trade": 2,
     "daemon": 4,
-    "qmt": 10,
+    "qmt": 21,
     "dividend": 4,
     "fund": 5,
     "securities": 10,
     "tmp": 3,
-    "root_py": 601
+    "root_py": 590
   },
   "batch4_notes": {
     "candidates_total": 367,
@@ -143,7 +148,7 @@
     ]
   },
   "next_batches": [
-    "第20批起: 根目录剩余 QMT 核心桥接(11个: _qmt_data_source/_qmt_snapshot/_qmt_status/_qmt_sim_audit/_qmt_sim_to_view/_qmt_history_sync/_qmt_inner_config/_qmt_live/_qmt_fills_apply/_qmt_pool_export/_qmt_store_sync, 被 core/data_source、AutoQuant/ui/gui/qmt_monitor_tab、_publish_candidates、daemon 等宿主引用, 搬迁需同步宿主 sys.path 与 hidden-import) → qmt/; dividend 核心链(_dividend_watch 等守护依赖)留后续批; bt/ 已是独立 backtest 目录无需改名",
+    "第21批起: 根目录 QMT 已清零; dividend 核心链(_dividend_watch 等守护依赖)与剩余核心模块按引用/守护依赖分批迁; bt/ 已是独立 backtest 目录无需改名",
     "B-root 两层根定位类(实扫 indeg1~2 约31个): ROOT/REPO=dirname(HERE) 或 dirname(dirname(__file__)) 拼 data/docs/AutoQuant, 搬子目录后层级+1 路径断裂; 须先把根定位改为引导块 _ROOT, 产物路径对齐 _ROOT/data/..., 宿主补 ensure_path 后再搬",
     "本轮(第八~十三批)已消化 B-root/A-plain 回测拟合类 19 个; 剩余安全候选(宿主非守护, 待下批): _long_full_bt←_long_cycle_pos_bt, _wbo_managed_bt←_wbo_ddgate_grid(650行), _board_pos_gate←_board_pos_coef_bt(需查自引用), _adj_price←_long_value_gate/_long_value_table, _national_flow←_national_flow_detail/_national_flow_fit(979行)",
     "HERE-join 自身目录产物类(约16个): join(HERE, 产物名) 需改为 _ROOT/data/... 统一路径后再搬",

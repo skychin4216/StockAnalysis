@@ -174,7 +174,7 @@ PC exe「雷达 → 共振交易」点下单
 
 | 文件 | 作用 |
 |---|---|
-| `smalltools/_qmt_inner_config.py` | 配置单一事实源 + orders/fills 读写 |
+| `smalltools/qmt/_qmt_inner_config.py` | 配置单一事实源 + orders/fills 读写 |
 | `data/_qmt_inner_config.json` | UI 保存的非敏感配置 |
 | `data/_qmt_bridge/orders.json` | PC → QMT 的挂单指令 |
 | `data/_qmt_bridge/fills.json` | QMT → PC 的成交/状态回写 |
@@ -232,12 +232,12 @@ QMT 桥接安全从"非空 token"升级为四重校验，缺一拒绝报单：
 ### 7.4 实时数据：QMT 内置策略导出快照（外部 xtquant 连不上）
 实测外部 Python `xtquant` 报「无法连接xtquant服务」，即使 QMT 客户端在跑。
 可行通道：QMT 内置策略（能取数）把指数实时价写到 `data/_qmt_bridge/market_snapshot.json`，
-PC 侧 `smalltools/_qmt_snapshot.py` 读取，`core/data_source.qmt_index_state()` 提供状态/闸门用。
+PC 侧 `smalltools/qmt/_qmt_snapshot.py` 读取，`core/data_source.qmt_index_state()` 提供状态/闸门用。
 - **限制**：快照只有指数收盘价，不是完整 K 线；完整回测 K 线仍走 kline_store / LIVE_QUOTE。
 - **资金流**：QMT 无原生主力净流入接口，仍用新浪/东财联网源（`_stock_fundflow.py`）。
 - 新版策略需重新粘贴到 QMT（旧的是加密编译产物，无法增量更新）。
 
-**复现/自检**：`python smalltools/qmt/_qmt_probe.py`（链路探针）、`python smalltools/_qmt_snapshot.py`（快照自检）。
+**复现/自检**：`python smalltools/qmt/_qmt_probe.py`（链路探针）、`python smalltools/qmt/_qmt_snapshot.py`（快照自检）。
 
 
 ### 7.5 2026-11-20 实测更正：周期不必强行分笔，1分钟也行；模拟桥接链路已验证
@@ -386,7 +386,7 @@ python -c "from xtquant import xtdata; xtdata.get_market_data_ex(...)"
 5. `_abc_wave.signal()` 恒看 `ws[-1]`（永远C浪）→ A/B浪CLEAR死代码。改基于最后摆动点判下跌通道优先CLEAR；新鲜度3日；A/B/CLEAR在crash_circuit里改"提示不硬拦"避免永久无法恢复。
 6. `CRASH_AUTO_EXIT` 只能设环境变量、无处可开 → 接入 `_live_trade_switch` 统一开关体系（set_flags 可设），`enabled()` 改用 `_LTS._on()`。
 7. QMT撤单：demo remark `BS|<code>|demo` 与订单 `user_order_id=BS|DEMO` 不匹配 → 统一为 `BS|DEMO`；`cancel()` 返回码不校验直接写CANCELLED → 改 ret!=0 标失败可重试。
-8. `_qmt_fills_apply.py` 方向解析对 `BS|/SS|` 盲区 → 加 `_parse_side()` 兼容四种前缀。
+8. `qmt/_qmt_fills_apply.py` 方向解析对 `BS|/SS|` 盲区 → 加 `_parse_side()` 兼容四种前缀。
 
 **P2（已修/说明）**：
 9. `weight=0.5` 未被消费 → 日志显示weight；实际仓位由全局预算池控制，不在熔断层重复缩放。
@@ -411,9 +411,9 @@ PC ← fills.json ← QMT策略(passorder结果/成交回调)
 - 好处：解耦、跨进程、fail-closed；代价：10秒轮询非推送。
 
 ### 12.2 股池导出改造（硬编码10只 → 我们的备选池）
-- PC：`smalltools/_qmt_pool_export.py` 把 `candidate_universe.json` 的 watch(备选7) + leaders(龙头20组) + holdings + `_watchlist.json` 导出到 `data/_qmt_bridge/pool_export.json`（QMT格式 600000.SH）。实测 **66只**。
+- PC：`smalltools/qmt/_qmt_pool_export.py` 把 `candidate_universe.json` 的 watch(备选7) + leaders(龙头20组) + holdings + `_watchlist.json` 导出到 `data/_qmt_bridge/pool_export.json`（QMT格式 600000.SH）。实测 **66只**。
 - 已挂进 `_publish_candidates._do_round()` 每轮导出（调 `export()` 无 argparse 副作用），保证 QMT 读到最新备选池。
 - QMT 策略：`_export_market_data` 改为读 `pool_export.json`，**分批遍历**（每轮8只，`_kline_cursor` 轮询覆盖全池，避免66只×120根卡住QMT），结果**累积合并**到 `kline_export.json`（不再每轮覆盖只留一批）。日志打 `KLINE_EXPORT batch=N total=M cursor=K`。
-- smalltools 读端 `_qmt_data_source.py` 不变（优先 QMT 新鲜K线，回退 kline_store）。
+- smalltools 读端 `qmt/_qmt_data_source.py` 不变（优先 QMT 新鲜K线，回退 kline_store）。
 - **需重新粘贴策略**到 QMT 才生效；粘贴后看日志 `KLINE_EXPORT batch=8 total=8/16/...` 逐步增长。
-- 要包含805只中盘股：`python smalltools/_qmt_pool_export.py --include-midcap`（但 QMT 全量拉取会慢，默认不含）。
+- 要包含805只中盘股：`python smalltools/qmt/_qmt_pool_export.py --include-midcap`（但 QMT 全量拉取会慢，默认不含）。

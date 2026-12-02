@@ -39,10 +39,10 @@
 | 函数 | 文件:行 | 作用 |
 |---|---|---|
 | `_AO.generate()` | `smalltools/_publish_candidates.py` | 每轮无条件生成 live token + heartbeat（30秒TTL） |
-| `qmt_live_sync()` | `smalltools/_qmt_live.py` | 查 QMT 持仓 → 写 `data/_qmt_live_positions.json` → 推 APK |
-| `_qmt_history_sync.request(all_)` | `smalltools/_qmt_history_sync.py` | 生成全池830只历史请求 |
-| `_qmt_pool_export.export()` | `smalltools/_qmt_pool_export.py` | 导出订阅池（历史导出期间全板） |
-| `_qmt_sim_to_view.bridge()` | `smalltools/_qmt_sim_to_view.py` | sim_positions → PC qmt_live 账户 + 推 APK |
+| `qmt_live_sync()` | `smalltools/qmt/_qmt_live.py` | 查 QMT 持仓 → 写 `data/_qmt_live_positions.json` → 推 APK |
+| `_qmt_history_sync.request(all_)` | `smalltools/qmt/_qmt_history_sync.py` | 生成全池830只历史请求 |
+| `_qmt_pool_export.export()` | `smalltools/qmt/_qmt_pool_export.py` | 导出订阅池（历史导出期间全板） |
+| `_qmt_sim_to_view.bridge()` | `smalltools/qmt/_qmt_sim_to_view.py` | sim_positions → PC qmt_live 账户 + 推 APK |
 
 ### QMT → PC（回流）
 | 函数 | 文件:行 | 作用 |
@@ -52,8 +52,8 @@
 | `_fetch_minute_history()` | `core/qmt/WBO.py` | 1m 历史补拉 |
 | `_get_mdata_range()` | `core/qmt/WBO.py` | `get_market_data2` 拉 2008 起全历史（分批50只） |
 | `deal_callback(ContextInfo, dealInfo)` | `core/qmt/WBO.py` | 成交回调：写 fills + sim_positions（BS/SS 前缀 + time.time()） |
-| `_qmt_store_sync.sync()` | `smalltools/_qmt_store_sync.py` | QMT 当日根 → kline_store（脏根过滤） |
-| `_qmt_fills_apply.apply()` | `smalltools/_qmt_fills_apply.py` | fills DEAL → qmt_live 事实源 → 推 APK |
+| `_qmt_store_sync.sync()` | `smalltools/qmt/_qmt_store_sync.py` | QMT 当日根 → kline_store（脏根过滤） |
+| `_qmt_fills_apply.apply()` | `smalltools/qmt/_qmt_fills_apply.py` | fills DEAL → qmt_live 事实源 → 推 APK |
 
 ### 统一数据源
 | 函数 | 文件 | 作用 |
@@ -61,13 +61,13 @@
 | `store_path()` | `smalltools/_kline_store.py` | `DATA_SOURCE=QMT` → qmt_kline_store；OFFLINE/AUTO → kline_store（frozen 也分流） |
 | `load_store()` | `smalltools/_kline_store.py` | 加载 + QMT bars→snaps schema 适配（日期 YYYYMMDD→YYYY-MM-DD） |
 | `save_store()` | `smalltools/_kline_store.py` | QMT 档禁止写回（保护 QMT 全历史导出） |
-| `bars(code,n)` | `smalltools/_qmt_data_source.py` | QMT 档真读 kline_export；OFFLINE 读 kline_store |
+| `bars(code,n)` | `smalltools/qmt/_qmt_data_source.py` | QMT 档真读 kline_export；OFFLINE 读 kline_store |
 | `get_bars_auto()` | `core/data_source.py` | 统一入口：QMT 断链 fail-closed，不静默回退 |
 
 ### 监控/可视化（exe）
 | 函数 | 文件 | 作用 |
 |---|---|---|
-| `_qmt_status.collect()` | `smalltools/_qmt_status.py` | CLI/UI 单一事实源：版本/心跳/日志计数/历史进度/桥接文件新鲜度 |
+| `_qmt_status.collect()` | `smalltools/qmt/_qmt_status.py` | CLI/UI 单一事实源：版本/心跳/日志计数/历史进度/桥接文件新鲜度 |
 | `QmtMonitorTab.refresh()` | `AutoQuant/autoquant/gui/qmt_monitor_tab.py` | exe「QMT监控」Tab，QThread 后台每15秒刷新 |
 | `QmtMonitorTab.wbo_open/copy/save` | 同上 | 加载/复制/保存 `core/qmt/WBO.py`（多候选定位真实仓库） |
 
@@ -93,9 +93,9 @@ PC orders.json(live=true,token)
 ## 六、复现命令
 
 ```
-python smalltools/_qmt_status.py                    # 全景状态
-python smalltools/_qmt_sim_audit.py                 # 三源对账
-python smalltools/_qmt_history_sync.py --status     # 全历史进度
-python smalltools/_qmt_sim_to_view.py               # 模拟持仓→PC银泰账户
+python smalltools/qmt/_qmt_status.py                    # 全景状态
+python smalltools/qmt/_qmt_sim_audit.py                 # 三源对账
+python smalltools/qmt/_qmt_history_sync.py --status     # 全历史进度
+python smalltools/qmt/_qmt_sim_to_view.py               # 模拟持仓→PC银泰账户
 python smalltools/_smoke_exe_ui.py                  # exe UI 冒烟测试
 ```

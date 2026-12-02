@@ -9,7 +9,7 @@
   · 模拟盘对账（已报未成交 / 已成交）
   · 一键操作：请求全历史 / 查状态 / 台账桥接到 PC 银泰账户
 
-数据全部来自 smalltools/_qmt_status.py（与 CLI 单一事实源），不另写取数逻辑。
+数据全部来自 smalltools/qmt/_qmt_status.py（与 CLI 单一事实源），不另写取数逻辑。
 """
 import io
 import os
@@ -38,16 +38,21 @@ def _find_repo():
 
 _REPO = _find_repo()
 _SMALL = os.path.join(_REPO, 'smalltools')
+_QMT = os.path.join(_SMALL, 'qmt')
 WBO_PATH = os.path.join(_REPO, 'core', 'qmt', 'WBO.py')
 # 2026-11-28：worker 线程里 import _qmt_status/_qmt_sim_audit 依赖 smalltools 在 sys.path，
 # 必须在模块加载时就准备好（不能等 worker.run() 里才加，否则子线程首次 import 竞态失败）。
 if os.path.isdir(_SMALL) and _SMALL not in sys.path:
     sys.path.insert(0, _SMALL)
+if os.path.isdir(_QMT) and _QMT not in sys.path:
+    sys.path.insert(0, _QMT)
 
 
 def _load_status():
     if _SMALL not in sys.path:
         sys.path.insert(0, _SMALL)
+    if _QMT not in sys.path:
+        sys.path.insert(0, _QMT)
     import _qmt_status as QS
     return QS
 
@@ -107,7 +112,7 @@ class QmtMonitorTab(QWidget):
         lay = QVBoxLayout(self)
 
         tip = QLabel(
-            "QMT 全景监控（与命令行 `_qmt_status.py` 共用一个事实源）\n"
+            "QMT 全景监控（与命令行 `qmt/_qmt_status.py` 共用一个事实源）\n"
             "· 数据源 DATA_SOURCE=QMT 走 QMT 全历史；OFFLINE/AUTO 走本地 kline_store（回测例外）\n"
             "· QMT 策略 print 输出在 XtClient_FormulaOutput_YYYYMMDD.log（非 Formula.log）\n"
             "· 「全历史导出」由 QMT 每轮拉 50 只写 qmt_kline_store.json（断点续传），勾选自动刷新可盯进度")

@@ -16,6 +16,8 @@ for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 # --- 引导块结束 ---
+import _bootstrap  # noqa: E402
+_bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
 
 import os, sys, time, traceback
 os.environ['QT_QPA_PLATFORM'] = 'offscreen'

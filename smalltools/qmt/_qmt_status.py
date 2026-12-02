@@ -10,16 +10,22 @@
   · 数据源开关 DATA_SOURCE 当前档位
 
 用法：
-  python smalltools/_qmt_status.py            # 终端表格
-  python smalltools/_qmt_status.py --json     # 机器可读（exe UI 调用）
+  python smalltools/qmt/_qmt_status.py            # 终端表格
+  python smalltools/qmt/_qmt_status.py --json     # 机器可读（exe UI 调用）
 """
 from __future__ import print_function
 import argparse, datetime, glob, io, json, os, sys, time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+# 2026-12-02：搬到 qmt/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 BR = os.path.join(ROOT, 'data', '_qmt_bridge')
-sys.path.insert(0, HERE)
 QMT_LOG_GLOB = r'D:\QMT\userdata\log\XtClient_FormulaOutput_*.log'
 
 KEYWORDS = ('QMT_HIST', 'KLINE_EXPORT', 'MINUTE_EXPORT', 'POSITIONS_EXPORT',

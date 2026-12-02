@@ -13,9 +13,17 @@ data/_qmt_bridge/market_snapshot.json，本模块读取给 PC/exe 用。
 无数据/过期返回 None/False，绝不伪造。
 """
 from __future__ import print_function
-import json, os, time
+import json, os, sys, time
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# 2026-12-02：搬到 qmt/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 SNAP = os.path.join(ROOT, "data", "_qmt_bridge", "market_snapshot.json")
 
 

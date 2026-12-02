@@ -42,6 +42,8 @@ _ROOT = os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+import _bootstrap  # noqa: E402
+_bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
 HERE = _TOOLS
 ROOT = _ROOT
 sys.path.insert(0, HERE)

@@ -18,8 +18,15 @@
 from __future__ import print_function
 import argparse, glob, io, json, os, re, sys, time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+# 2026-12-02：搬到 qmt/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 BR = os.path.join(ROOT, 'data', '_qmt_bridge')
 QMT_LOG_DIR = r'D:\QMT\userdata\log'
 OUT = os.path.join(BR, 'sim_audit.json')

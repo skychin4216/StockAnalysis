@@ -7,17 +7,23 @@
   PC 端 _kline_store.store_path() 按 DATA_SOURCE 分流：QMT→qmt_kline_store / OFFLINE→kline_store。
 
 用法：
-  python smalltools/_qmt_history_sync.py --request        # 生成全池请求(839只, 含创业板/科创)
-  python smalltools/_qmt_history_sync.py --request --all  # 同 --request（全池）
-  python smalltools/_qmt_history_sync.py --status         # 查导出进度
-  python smalltools/_qmt_history_sync.py --promote        # QMT 全池完成后，把 qmt_kline_store 转正为 store_path 默认源
+  python smalltools/qmt/_qmt_history_sync.py --request        # 生成全池请求(839只, 含创业板/科创)
+  python smalltools/qmt/_qmt_history_sync.py --request --all  # 同 --request（全池）
+  python smalltools/qmt/_qmt_history_sync.py --status         # 查导出进度
+  python smalltools/qmt/_qmt_history_sync.py --promote        # QMT 全池完成后，把 qmt_kline_store 转正为 store_path 默认源
 """
 from __future__ import print_function
 import argparse, json, os, sys, time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-ROOT = os.path.dirname(HERE)
+# 2026-12-02：搬到 qmt/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 BRIDGE = os.path.join(ROOT, 'data', '_qmt_bridge')
 REQ = os.path.join(BRIDGE, 'kline_history_request.json')
 STORE = os.path.join(ROOT, 'data', 'kline_store.json')

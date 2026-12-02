@@ -1178,7 +1178,7 @@ python _year_backtest.py > out_year.txt
 - 配套「锁定」：持仓 `data/_holdings.json` 的 `core`/`locked`（exe「🔒 锁定/解锁」按钮）＝
   程序完全不碰（`_t_range.batch` 跳过、APK `is_core` 跳过做T/止损/削仓）。
 
-## _qmt_live.py（2026-11-19 新增）
+## qmt/_qmt_live.py（2026-11-19 新增）
 
 QMT 实盘持仓（`qmt_live` 账户，银泰证券）独立事实源 + 边界转换：
 - 事实源 `data/_qmt_live_positions.json`（**不被 APK 镜像全量重建覆盖**）；
@@ -1194,7 +1194,7 @@ QMT 实盘持仓（`qmt_live` 账户，银泰证券）独立事实源 + 边界�
   (accountId=qmt_live) 全量覆盖写 real_positions（**不走 refine() 模拟建仓**，卖出票不残留）。
 - CLI：`--sync`(查QMT写事实源+推APK) / `--merge`(并回视图) / `--show` / `--selftest`(mock 测试)。
 
-## _qmt_fills_apply.py（2026-11-19 新增）
+## qmt/_qmt_fills_apply.py（2026-11-19 新增）
 
 完整版 QMT 成交回报 → qmt_live 持仓闭环（补上此前 fills.json 只显示不回写的缺口）：
 - QMT 内置策略 `passorder` 时把买卖方向编码进 userOrderId(`B|`/`S|`)，`deal_callback` 带 side 写 fills.json；
@@ -1324,7 +1324,7 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 （原连跌/急跌加分15不变）。A/B: REVERSAL_BONUS=0/15 关全部；REVERSAL_PATTERN=on 单开形态。
 - \_wave_priority_bt.py\：wave_allow 特征票主动优先验证（下跌+深折价+共振 vs 普通共振买点，2024起全池）。\--max-codes 500\ → \data/_stats/wave_priority_bt.json\。实测 wave 均+1.66%/胜53.2% vs normal +1.02%/42.7%，支持主动优先找 wave 特征票；结论见 docs/量化统计与算法手册.md §44。
 - \qmt/_qmt_probe.py\：QMT 共振策略链路自检（写探针单到 orders.json，看 60s 内是否生成 fills.json）。7.5s 内出 BLOCKED 回执=策略在轮询、链路通；不出=策略未运行。自动备份/恢复 orders.json，探针单必被安全闸门拦、不真下单。
-- `_qmt_snapshot.py`：读 QMT 内置策略导出的 market_snapshot.json（指数实时价），is_fresh/last_of/index_line；外部xtquant连不上时的间接实时通道。
+- `qmt/_qmt_snapshot.py`：读 QMT 内置策略导出的 market_snapshot.json（指数实时价），is_fresh/last_of/index_line；外部xtquant连不上时的间接实时通道。
 - `_sort_policy_bt.py`：排序策略A/B/C回测(纯质量/质量+wave/wave优先档)，每日候选选top1对比前向5/10日；结论纯质量分胜，见手册§45。
 - `_limit_up_resonance_bt.py`：超跌+涨停+共振5+次日低吸挂单回测，回答「挂树上」概率；2022起。
 - `_distribution_risk_bt.py`：拉高出货识别判据统计（急拉后上影/放量/高位/RSI分组对比后10日收益），8266事件证明区分度有限→降权非否决；结论见手册§46。
@@ -1336,8 +1336,8 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 - `_crash_circuit_bt.py`：熔断清仓三规则回测(R1现状/R2大阴线/R3严格)，2026年7月暴跌验证。
 - `_crash_auto_exit.py`：PC熔断自动清仓(CRASH_AUTO_EXIT=1才启用,默认关)，备份后写回_holdings.json，已接daemon；见手册§49.3。
 - `_user_timing_combo_bt.py`：综合择时验证；卖出=触上轨后破中轨+OBV空头(10日-0.23%/胜44.6%)。
-- `_qmt_data_source.py`：QMT反转桥接数据源，优先读QMT导出kline_export.json，回退kline_store；见手册§52。
-- `_qmt_pool_export.py`：导出我们的备选池/龙头/持仓到pool_export.json供QMT取K线(66只)；已挂守护每轮；--include-midcap含805中盘。
+- `qmt/_qmt_data_source.py`：QMT反转桥接数据源，优先读QMT导出kline_export.json，回退kline_store；见手册§52。
+- `qmt/_qmt_pool_export.py`：导出我们的备选池/龙头/持仓到pool_export.json供QMT取K线(66只)；已挂守护每轮；--include-midcap含805中盘。
 - `_huabao_bb.py`：华宝BB=BIAS(6)乖离率拐头信号(用户MA19.56时BB=-3鉴别)，超卖<-6拐头向上最强买点+1.36%/5d，见手册§54。
 - `_huabao_bb_bt.py`：华宝BB(BIAS6)规律验证；超卖拐头向上+3.15%/20日胜52.2%，死叉最弱，见手册§54。
 - `_bb_family.py`：BB家族三信号(%B布林极限/BBW带宽/BBIBOLL多空线/背离)，依BB指标全解手册；变盘识别见手册§55。
@@ -1371,14 +1371,14 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 - 统计结论见手册§109 + data/_stats/yang_bao_yin_bt.json：整体跑输基线，只有「低位+涨停」子集有超额（买不到），实操取「低位+3~9.5%+缩量vr<1.5」。
 - 已接入 _phase_core.phase_veto 下跌趋势豁免（PHASE_ENGULF_EXEMPT=0 关闭，降权6分保留）。
 
-## _qmt_sim_audit.py（QMT 模拟盘对账，2026-11-27）
+## qmt/_qmt_sim_audit.py（QMT 模拟盘对账，2026-11-27）
 
 - 三源合并：orders.json（下发）+ fills.json（回执）+ QMT XtClient_Formula_*.log（passorder 实际执行，不滚动）+ sim_positions.json（deal_callback 持久台账）。
 - 输出每笔订单的 下发→执行→成交 三段状态，落 data/_qmt_bridge/sim_audit.json。
 - 关键事实：QMT 日志历史 passorder 5 次、DEAL 回调 0 次 → 模拟单全部「已报未成交」，持仓台账为空是正常的（不是 bug）。
 - deal_callback 的 sim_positions 写入已修 now 未定义 bug（改 time.time()），QMT 重新编译后成交会落台账。
 
-## _qmt_history_sync.py（QMT 全历史 qmt_kline_store，2026-11-28）
+## qmt/_qmt_history_sync.py（QMT 全历史 qmt_kline_store，2026-11-28）
 
 - --request/--all：生成 QMT 全池 830 只历史请求(start=20080101)写 kline_history_request.json（含创业板/科创，不再仅主板）。
 - --status：查 qmt_kline_store.json 导出进度（>=100根视为完成）。

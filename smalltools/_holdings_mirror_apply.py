@@ -27,8 +27,12 @@ import sys
 
 # 2026-11-19：让 core.trading.instrument 单一事实源可 import（code+name 双键校验）
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if _ROOT not in sys.path:
-    sys.path.insert(0, _ROOT)
+_TOOLS = os.path.dirname(os.path.abspath(__file__))
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import _bootstrap  # noqa: E402
+_bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
 
 from _holdings_sync import (
     ACCOUNTS, HOLDINGS, acct_key, code6, latest_mirror,

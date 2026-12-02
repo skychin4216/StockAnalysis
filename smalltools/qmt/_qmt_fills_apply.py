@@ -13,9 +13,9 @@
 方向来源：fills.DEAL.side（B|S 前缀解析）；缺失时按 remark 关联同批 SENT 记录兜底。
 
 CLI:
-  python smalltools/_qmt_fills_apply.py            # 处理未应用的 DEAL
-  python smalltools/_qmt_fills_apply.py --dry      # 只看不写
-  python smalltools/_qmt_fills_apply.py --selftest # mock 测试
+  python smalltools/qmt/_qmt_fills_apply.py            # 处理未应用的 DEAL
+  python smalltools/qmt/_qmt_fills_apply.py --dry      # 只看不写
+  python smalltools/qmt/_qmt_fills_apply.py --selftest # mock 测试
 """
 from __future__ import print_function
 import datetime
@@ -23,10 +23,15 @@ import json
 import os
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)
-ROOT = os.path.dirname(HERE)
+# 2026-12-02：搬到 qmt/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 
 APPLIED = os.path.join(ROOT, "data", "_qmt_fills_applied.json")
 FILLS = os.path.join(ROOT, "data", "_qmt_bridge", "fills.json")

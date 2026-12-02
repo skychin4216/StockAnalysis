@@ -15,10 +15,10 @@
 转内部 secid(sh600000)，与项目其余部分一致（不统一内部格式为 QMT 格式）。
 
 CLI:
-  python smalltools/_qmt_live.py --sync      # 从 QMT API 查持仓 → 写独立事实源（需总闸+子闸/QMT就绪）
-  python smalltools/_qmt_live.py --merge     # 把事实源合并进 PC 持仓视图
-  python smalltools/_qmt_live.py --show      # 显示当前 qmt_live 持仓
-  python smalltools/_qmt_live.py --selftest  # mock 测试（不依赖 QMT）
+  python smalltools/qmt/_qmt_live.py --sync      # 从 QMT API 查持仓 → 写独立事实源（需总闸+子闸/QMT就绪）
+  python smalltools/qmt/_qmt_live.py --merge     # 把事实源合并进 PC 持仓视图
+  python smalltools/qmt/_qmt_live.py --show      # 显示当前 qmt_live 持仓
+  python smalltools/qmt/_qmt_live.py --selftest  # mock 测试（不依赖 QMT）
 """
 from __future__ import print_function
 import argparse
@@ -27,12 +27,15 @@ import json
 import os
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)
-ROOT = os.path.dirname(HERE)
-if ROOT not in sys.path:
-    sys.path.insert(0, ROOT)
+# 2026-12-02：搬到 qmt/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 
 PATH = os.path.join(ROOT, "data", "_qmt_live_positions.json")     # 独立事实源
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")

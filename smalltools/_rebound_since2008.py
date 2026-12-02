@@ -2,7 +2,7 @@
 """2008起全池反弹段统计 + 中军技术特征（2026-11-29 任务1）。
 
 数据缺口：kline_store 839只中仅122只2008起，其余按各自起始年参与（QMT历史导出卡140/830，
-登录后跑 `python smalltools/_qmt_history_sync.py` 补拉）。本脚本在现有数据上尽量往前统计。
+登录后跑 `python smalltools/qmt/_qmt_history_sync.py` 补拉）。本脚本在现有数据上尽量往前统计。
 
 输出 data/_stats/rebound_since2008.json
 """

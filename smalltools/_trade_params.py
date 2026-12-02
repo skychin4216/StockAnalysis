@@ -27,6 +27,8 @@ ROOT = os.path.normpath(os.path.join(HERE, ".."))
 for _p in (HERE, ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+import _bootstrap  # noqa: E402
+_bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
 
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
 TPLAN_DIR = os.path.join(ROOT, "data", "t_plans")

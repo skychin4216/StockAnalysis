@@ -20,6 +20,8 @@ import json,os,sys,time,urllib.request
 
 HERE=os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0,HERE); ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
+import _bootstrap  # noqa: E402
+_bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
 
 NET_MAX_COUNT=1600   # 腾讯单次上限（超过报 param error）
 
