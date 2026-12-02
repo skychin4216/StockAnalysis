@@ -129,7 +129,7 @@ def main():
             return 2
         rows = add(a.codes, a.theme, a.reason, a.until, a.keep_days)
         for code, name, in_store in rows:
-            flag = "" if in_store else "  ⚠️ 不在 kline_store（先 python _kline_add_codes.py %s）" % code
+            flag = "" if in_store else "  ⚠️ 不在 kline_store（先 python smalltools/kline/kline_add_codes.py %s）" % code
             print("+ %s %s%s" % (code, name, flag))
         print("→", FILE)
         return 0

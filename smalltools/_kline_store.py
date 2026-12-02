@@ -231,7 +231,7 @@ def _return(data: dict, raw: bool) -> dict:
     key = id(data)
     if _CLEAN_MEMO.get("key") == key:
         return _CLEAN_MEMO["data"]
-    import _kline_clean as KC
+    from kline import kline_clean as KC
     # 第一遍：体检（找极端跳变/负收盘的票）
     dirty_codes = []
     for code, item in (data or {}).items():

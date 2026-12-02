@@ -2,7 +2,7 @@
 
 现有脚本（统一收口到本层，供 exe/守护 调用）：
   - _self_review.py    每日选股记忆+自检（命中率 vs walk-forward 基线，出收紧/放松建议）
-  - _loss_diagnose.py  亏损诊断（为什么亏）
+  - loss/loss_diagnose.py  亏损诊断（为什么亏）
   - _pick_attribution.py 选股归因（为什么选到/没选到）
   - _review_backtest.py / _six_month_review.py 区间复盘
 """
@@ -31,7 +31,7 @@ def run_daily_review(asof=None):
 
 
 def diagnose_losses(**kw):
-    """亏损诊断（委托 _loss_diagnose）。"""
+    """亏损诊断（委托 loss/loss_diagnose）。"""
     import subprocess
     import sys
 
@@ -39,7 +39,7 @@ def diagnose_losses(**kw):
     if _small not in sys.path:
         sys.path.insert(0, _small)
     return subprocess.run(
-        [sys.executable, os.path.join(_small, "_loss_diagnose.py")] + ["--help"],
+        [sys.executable, os.path.join(_small, "loss", "loss_diagnose.py")] + ["--help"],
         capture_output=True, text=True)
 
 

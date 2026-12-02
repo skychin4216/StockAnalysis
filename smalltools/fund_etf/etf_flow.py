@@ -10,11 +10,12 @@
 """
 import os, sys, json, datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)
+TOOLS = os.path.dirname(HERE)
+for _p in (HERE, TOOLS):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 import _bootstrap as _bs_path
-_bs_path.ensure_path()
-ROOT = os.path.dirname(HERE)
+ROOT = _bs_path.ensure_path()
 DATA_DIR = os.path.join(ROOT, "data")
 CACHE = os.path.join(DATA_DIR, "_etf_vol_avg.json")
 from _tencent_q import tencent_q

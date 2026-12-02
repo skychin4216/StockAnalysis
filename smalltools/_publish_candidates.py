@@ -5722,7 +5722,7 @@ def run_etf_publish(log=print):
         # 2026-09-10 修：原为 --push（只发布不刷行情）→ 缓存长期停在旧交易日，
         # ETF 选股实际跑在过期 K 线上。改 --all = 刷新行情(腾讯 qfq) + 发布 + 推送。
         proc = subprocess.Popen(
-            [sys.executable, os.path.join(HERE, "_etf_publish.py"), "--all"],
+            [sys.executable, os.path.join(HERE, "fund_etf", "etf_publish.py"), "--all"],
             cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace", bufsize=1)
         lines = []
@@ -5758,7 +5758,7 @@ def _etf_share_snap(log=print):
     proc = None
     try:
         proc = subprocess.Popen(
-            [sys.executable, os.path.join(HERE, "_etf_share_flow.py"), "--snap", "--sync-apk"],
+            [sys.executable, os.path.join(HERE, "fund_etf", "etf_share_flow.py"), "--snap", "--sync-apk"],
             cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace")
         out, _ = proc.communicate(timeout=240)

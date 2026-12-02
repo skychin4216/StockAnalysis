@@ -10,7 +10,7 @@
   ④ 回测        T+1 开盘成交、单仓状态机、大盘门控，胜率/盈亏比/收益/回撤
   ⑤ 网格拟合    搜索「信号口径 × 阈值 × 离场参数」最优组合，一键应用 → 修正选股思路
 
-引擎：smalltools/_etf_strategy_lab.py（报告 data/_etf_lab_report.json）。
+引擎：smalltools/fund_etf/etf_strategy_lab.py（报告 smalltools/data/_etf_lab_report.json）。
 """
 import json
 import os
@@ -26,7 +26,7 @@ from PyQt5.QtWidgets import (QCheckBox, QDialog, QDoubleSpinBox, QFormLayout,
 _SMALLTOOLS = os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
                  "smalltools"))
-_SCRIPT = os.path.join(_SMALLTOOLS, "_etf_strategy_lab.py")
+_SCRIPT = os.path.join(_SMALLTOOLS, "fund_etf", "etf_strategy_lab.py")
 _PARAMS = os.path.join(_SMALLTOOLS, "data", "_etf_lab_params.json")
 
 SIGNAL_LABEL = {"strict": "五条件全中", "core": "④⑤③+①或②", "rsi_pos": "④RSI+⑤回撤"}

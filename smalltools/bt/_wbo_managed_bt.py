@@ -44,7 +44,7 @@ for _p in (_TOOLS, _ROOT):
         _sys.path.insert(0, _p)
 ROOT = _ROOT  # 兼容正文原变量名（搬迁到子目录后 HERE 层级+1，产物仍落仓库根 data/）
 import _kline_store as K
-import _kline_clean as KC
+from kline import kline_clean as KC
 import _wbo_short
 from _wave_main_battle import is_sell as wbo_sell
 from _wave_main_battle import shapes as _wbo_shapes

@@ -47,9 +47,12 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)
+TOOLS = os.path.dirname(HERE)
+for _p in (HERE, TOOLS):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import _bootstrap as _bs_path
+ROOT = _bs_path.ensure_path()
 
 STORE = os.path.join(ROOT, "data", "kline_store.json")
 XDG_CACHE = os.path.join(ROOT, "data", "_div_xdg_cache.json")

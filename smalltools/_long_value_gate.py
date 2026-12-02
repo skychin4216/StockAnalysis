@@ -235,7 +235,7 @@ def _price_at(ctx, code, asof):
     if qcf <= 0:
         return 0.0
     try:
-        import _adj_price
+        from fund_etf import adj_price as _adj_price
         # ① 最准：raw 缓存里的真实价
         rp = float(_adj_price.raw_price(code, date) or 0)
         if rp > 0:

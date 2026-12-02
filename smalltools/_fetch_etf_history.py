@@ -12,14 +12,17 @@ import os
 import sys
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import _bootstrap as _bs_path
+_bs_path.ensure_path()
 try:
     import akshare as ak
 except ImportError:
     print("未安装 akshare：pip install akshare")
     sys.exit(2)
 
-from _etf_walk_forward import etf_universe  # noqa: E402
+from etf_walk_forward import etf_universe  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "_etf_kline.json")
 

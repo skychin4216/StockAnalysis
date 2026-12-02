@@ -56,7 +56,12 @@ import statistics
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+TOOLS = os.path.dirname(HERE)
+for _p in (HERE, TOOLS):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import _bootstrap as _bs_path
+ROOT = _bs_path.ensure_path()
 STORE = os.path.join(ROOT, "data", "kline_store.json")
 
 EXTREME_UP = 5.0        # close/prev > 5 倍 → 口径错位

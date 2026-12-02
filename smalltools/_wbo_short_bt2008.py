@@ -32,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 import _kline_store as K
-import _kline_clean as KC
+from kline import kline_clean as KC
 import _wbo_short
 
 OUT = os.path.join(ROOT, "data", "_wbo_short_bt2008.json")

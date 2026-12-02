@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 本机一键：跑全量回测 + 自动回写笔记到 docs/回测笔记/。
-包含：基金方案三策略(_fund_plan_bt) + ETF五条件(_etf_five_condition_bt)。
+包含：基金方案三策略(fund_etf/fund_plan_bt) + ETF五条件(fund_etf/etf_five_condition_bt)。
 用法：python smalltools/_bt_all.py
 笔记输出：docs/回测笔记/_backtest_notes_<YYYY-MM-DD>.md
 """
@@ -45,8 +45,8 @@ def pct(x):
 
 def main():
     today = datetime.date.today().isoformat()
-    run_script("_fund_plan_bt.py")
-    run_script("_etf_five_condition_bt.py")  # 腾讯日K，可能受限流/反爬墙影响
+    run_script("fund_etf/fund_plan_bt.py")
+    run_script("fund_etf/etf_five_condition_bt.py")  # 腾讯日K，可能受限流/反爬墙影响
     fp = load_json(os.path.join(ROOT, "data", "_fund_plan_bt.json"))
     ef = load_json(os.path.join(ROOT, "data", "_etf_five_condition_bt.json"))
 

@@ -38,7 +38,7 @@ core/
 
 ### `core.review`（复盘）
 - `_self_review.py`：每日选股记忆+自检（命中率 vs walk-forward 基线，出收紧/放松建议，默认 dry 不自动影响推送）。
-- `_loss_diagnose.py`：亏损诊断（为什么亏）。
+- `loss/loss_diagnose.py`：亏损诊断（为什么亏）。
 - `_pick_attribution.py`：选股归因（为什么选到/没选到）。
 - `_review_backtest.py` / `_six_month_review.py`：区间复盘。
 - `run_daily_review()` 刷新当日复盘摘要；`diagnose_losses()` 跑亏损诊断。

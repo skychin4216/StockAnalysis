@@ -9,9 +9,11 @@ from __future__ import print_function
 import csv, json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
+TOOLS = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+sys.path.insert(0, TOOLS)
 import _bootstrap as _bs_path
-_bs_path.ensure_path()
+ROOT = _bs_path.ensure_path()
 import _kline_store as K
 import _phase4_indicators as PI
 from _sector_extra_map import EXTRA_SECTORS

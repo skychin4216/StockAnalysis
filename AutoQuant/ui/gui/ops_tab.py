@@ -6,7 +6,7 @@
 
 三个子页
 --------
-① K 线维护：`_kline_rebuild.py`（价格事实源体检/重建）+ `_kline_expand_highdiv.py`（高息池补全）
+① K 线维护：`kline/kline_rebuild.py`（价格事实源体检/重建）+ `kline/kline_expand_highdiv.py`（高息池补全）
 ② 云同步：`_push_bundle.py --upload` / `cloud_upload_params.py` / `cloud_upload_db.py` /
    `push_bigfile.py`（USB 直推免流量）/ `cloud_download.py`（拉手机上传包）
 ③ 事件与新闻：`_event_kb.py`（活跃宏观事件）/ `_offhour_watch.py --drain`（非交易时段新闻池）/
@@ -114,7 +114,7 @@ class _Runner(QWidget):
 # ══════════════════════════ ① K 线维护 ══════════════════════════
 class KlinePanel(_Runner):
     TITLE = "K 线维护"
-    SCRIPT = "_kline_rebuild.py"
+    SCRIPT = "kline/kline_rebuild.py"
     HINT = "价格事实源 = data/kline_store.json；体检不写盘，重建才写回（重建前建议先备份）"
 
     def __init__(self, parent=None):
@@ -125,16 +125,16 @@ class KlinePanel(_Runner):
     def _build_bar(self):
         lay = QHBoxLayout()
         self._mk_btn(lay, "🔍 体检（不写盘）",
-                     lambda: self.run("_kline_rebuild.py", ["--audit"], "体检"))
+                     lambda: self.run("kline/kline_rebuild.py", ["--audit"], "体检"))
         self._mk_btn(lay, "📋 高息缺口清单",
-                     lambda: self.run("_kline_expand_highdiv.py", ["--list"], "高息缺口"))
+                     lambda: self.run("kline/kline_expand_highdiv.py", ["--list"], "高息缺口"))
         self._mk_btn(lay, "⬇ 高息抓取 + 重建",
-                     lambda: self.run("_kline_expand_highdiv.py",
+                     lambda: self.run("kline/kline_expand_highdiv.py",
                                       ["--fetch", "--build", "--limit", "300"],
                                       "高息池补全"),
                      "抓 raw 缓存后重建并写回 store，约 3~8 分钟")
         self._mk_btn(lay, "🔧 重建全部受影响票",
-                     lambda: self.run("_kline_rebuild.py", ["--all-affected", "--apply"],
+                     lambda: self.run("kline/kline_rebuild.py", ["--all-affected", "--apply"],
                                       "重建受影响票"),
                      "会写回 data/kline_store.json")
         lay.addWidget(QLabel("指定票"))
@@ -151,7 +151,7 @@ class KlinePanel(_Runner):
         if not txt:
             self.status.setText("先填要重建的代码（空格分隔）")
             return
-        self.run("_kline_rebuild.py", ["--codes"] + txt.split() + ["--apply"], "重建指定票")
+        self.run("kline/kline_rebuild.py", ["--codes"] + txt.split() + ["--apply"], "重建指定票")
 
     def refresh_status(self):
         """概况用 _kline_health.json + 文件 mtime/size —— 不 json.load 整个 350MB store。"""

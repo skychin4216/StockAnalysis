@@ -103,7 +103,7 @@ def _real_prices(asof):
     """
     out = {}
     try:
-        import _adj_price as A
+        from fund_etf import adj_price as A
     except ImportError:
         return out
     try:
