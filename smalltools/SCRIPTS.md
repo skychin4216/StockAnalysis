@@ -339,7 +339,7 @@ python _year_backtest.py > out_year.txt
   `apply_mood()` 做重心平移 + 宽度缩放；方向交 `_t_decision.decide()` 定。
   分档：低吸档落区间下半部、高抛档落上半部（互不重叠）。`--save` 落 `data/t_plans/YYYY-MM-DD.json`。
 
-- `_t_ledger.py`  做T **买卖点台账 + XY 点状态图**。
+- `t/_t_ledger.py`  做T **买卖点台账 + XY 点状态图**。
   `record/list/pairs/plot` 子命令。图：X=交易日 Y=价格，▲红买点 ▼绿卖点（点大小∝数量），
   黄虚线连配对（标差价%），灰带=当日最高~最低（看买卖点落在日内什么位置），
   蓝虚线=T-1 预测区间（读 `data/t_plans`）。`--with-apk` 可并上 APK 做T记录。
@@ -1346,7 +1346,7 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 - `_swing_indicators.py`：波段指标(BB% B/BIAS1-3/WR1-2/RSI1-3/OBV+MAOBV/MACD)，瑞芯微关键日验证见手册§56。
 - `_swing_signal.py`：用户波段组合买卖点(OBV峰+WR粘合+BIAS空排+BB峰+MACD平缓+RSI1最高)，SELL_TRADE做T/SELL_CLEAR清仓，见§56。
 - `_swing_signal_bt.py`：波段信号回测；卖点后仍涨(SELL_TRADE 5日-0.39%)→定位为做T信号非清仓，见§56。
-- `_t_manual_gate.py`：做T作战手册口径闸(VWAP20/KDJ5-3-3/WR10/RSI6/量比/BIAS6/MA20-60)，正T6条件/反T≥4项；接_t_trade_usecase，见§57。
+- `t/_t_manual_gate.py`：做T作战手册口径闸(VWAP20/KDJ5-3-3/WR10/RSI6/量比/BIAS6/MA20-60)，正T6条件/反T≥4项；接_t_trade_usecase，见§57。
 - `_style_profile.py`：走势类型参数模板系统(特征匹配+真实回测拟合)，瑞芯微首套模板得分1.052；已接_t_trade_usecase自动套用，见手册§58。
 - `_lowvol_obv_study.py`：低波动股OBV特征研究(银行股vs科技股)，发现银行股OBV信噪比低因量噪音，见手册§59。
 - `_stock_archetype.py`：股票原型分类+主力操盘足迹挖掘(吸筹/拉升/出货/洗盘频率)，按代码段/股息/ATR形态/趋势分类，见手册§61。

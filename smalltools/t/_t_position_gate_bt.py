@@ -7,8 +7,8 @@
 
 无未来函数：asof 用截至 t 的日K；前向 entry=open[t+1] → open[t+1+H]。
 用法：
-  python _t_position_gate_bt.py --step 5 --max-stocks 0
-  python _t_position_gate_bt.py --max-stocks 40 --step 10   # 抽样快验
+  python smalltools/t/_t_position_gate_bt.py --step 5 --max-stocks 0
+  python smalltools/t/_t_position_gate_bt.py --max-stocks 40 --step 10   # 抽样快验
 """
 import argparse
 import json
@@ -17,8 +17,15 @@ import sys
 import time
 from collections import defaultdict
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+# 2026-12-02：搬到 t/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 
 from _t_decision import decide, T_BUY, COST_PCT          # noqa: E402
 from _t_position_gate import evaluate, block_buy          # noqa: E402

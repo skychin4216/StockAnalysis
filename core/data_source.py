@@ -101,7 +101,7 @@ def get_intraday_bars(secid, date, n=240):
     接入方式（二选一，切换只改本函数一处）：
       (a) REALTIME_BROKER=1 且券商 SDK 支持：core.broker_api.qmt_quote.intraday_bars(...)
       (b) 自建 data/minute_store.json（code+date -> [minute...]），参考 kline_store 模式。
-    回测/实盘统一从此取分钟数据，让 smalltools/_t_intraday_bt.py 等消费方免改。
+    回测/实盘统一从此取分钟数据，让 smalltools/t/_t_intraday_bt.py 等消费方免改。
     """
     if REALTIME_BROKER:
         try:

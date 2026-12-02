@@ -16,7 +16,19 @@
 接口：plan(snaps, open_price=None) -> dict
 """
 from __future__ import print_function
+import os
+import sys
 import statistics
+
+# 2026-12-02：搬到 t/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 
 DCOEF = 1.5
 WR_LO, WR_HI = 10.0, 90.0
@@ -76,8 +88,6 @@ def plan(snaps, open_price=None):
 
 
 if __name__ == '__main__':
-    import sys, os
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import _kline_store as K
     st = K.load_store()
     for code in ('sh600188','sh600900','sh601088','sz000001'):

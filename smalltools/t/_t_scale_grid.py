@@ -9,17 +9,23 @@
 商品链 / 港股在回测里**强制置空**（无历史时序，且避免逐样本拉网络）。
 
 用法：
-  python _t_scale_grid.py --sample 60 --start 2024-01-01
-  python _t_scale_grid.py --sample 60 --scales 0,0.2,0.4,0.7,1.0
+  python smalltools/t/_t_scale_grid.py --sample 60 --start 2024-01-01
+  python smalltools/t/_t_scale_grid.py --sample 60 --scales 0,0.2,0.4,0.7,1.0
 """
 import os
 import sys
 import argparse
 import datetime
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.abspath(os.path.join(HERE, ".."))
-sys.path.insert(0, HERE)
+# 2026-12-02：搬到 t/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 sys.path.insert(0, os.path.join(ROOT, "app", "src", "main", "assets", "usecases"))
 
 import _t_trade_usecase as ttu  # noqa: E402

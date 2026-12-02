@@ -20,7 +20,7 @@
   off：完全跳过。
 
 ⚠ 按工程口径「先回测、有提升才落生产」：本闸默认 report，A/B 回测见
-  smalltools/_t_position_gate_bt.py，验证有效后再切 on。
+  smalltools/t/_t_position_gate_bt.py，验证有效后再切 on。
 """
 import os
 import sys

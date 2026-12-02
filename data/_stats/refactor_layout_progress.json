@@ -1,5 +1,5 @@
 {
-  "status": "被引用低入度模块已推进二十二批(232个)入库; 每批全量编译0失败+find_spec+真实导入冒烟通过; 第16~20批单列 qmt/ tmp/ daemon/ dividend/ 并迁入全部 QMT 主线; 第21批按用户点名新增 yao/ point6/ leader/; 第22批新增 regime/ trace/ stat3/ market/ 并修 _state3_attr 旧符号; 剩余主题族 t/wave/resonance/pick/phase/wbo/vnpy 分批推进",
+  "status": "被引用低入度模块已推进二十三批(245个)入库; 每批全量编译0失败+find_spec+真实导入冒烟通过; 第16~20批单列 qmt/ tmp/ daemon/ dividend/ 并迁入全部 QMT 主线; 第21批按用户点名新增 yao/ point6/ leader/; 第22批新增 regime/ trace/ stat3/ market/ 并修 _state3_attr 旧符号; 第23批新增 t/ 并迁入13只零宿主做T脚本; 剩余主题族 wave/resonance/pick/phase/wbo/vnpy 分批推进",
   "groups": {
     "bt": "回测/拟合/网格/消融/统计评估（=backtest）",
     "trade": "交易/订单/网关/风控/持仓",
@@ -16,7 +16,8 @@
     "regime": "大盘 regime 系数/变盘出场/路由对比回测",
     "trace": "相位轨迹/反弹形态追踪",
     "stat3": "三态链归因与参数 A/B",
-    "market": "市场档位/快照/反转通知"
+    "market": "市场档位/快照/反转通知",
+    "t": "做T分析/回测/台账"
   },
   "moved": {
     "batch1": 14,
@@ -137,9 +138,14 @@
         "count": 11,
         "commit": "4c4d94c6",
         "note": "用户点名主题族第二批(低宿主引用): _regime_coef_bt/_regime_exit_bt/_regime_exit_board_exp → regime/, _phase_trace/_find_july_aretrace → trace/, _state3_attr/_state3_ab_bt → stat3/, _market_regime/_market_snapshot/_market_reversal_live/_market_reversal_notify → market/; 三个无标记文件补标准 _TOOLS/_ROOT 引导块, _market_snapshot 产物路径改 _ROOT/data; _state3_attr 的 legacy_usecase 改 state3_usecase; 根宿主 _case_study/_crash_recovery/_pre_launch_scanner 补 ensure_path; 11 模块真实导入+ROOT/产物断言通过; 手册/SCRIPTS/skill 路径同步"
+      },
+      "ref_twentythird_t_low": {
+        "count": 13,
+        "commit": "PENDING_BATCH23",
+        "note": "用户点名主题族第三批(零宿主引用): _t_batch_bt/_t_fuse_bt/_t_intraday_bt/_t_intraday_stats/_t_ledger/_t_manual_gate/_t_overlay_bt/_t_plan_signal/_t_position_gate_bt/_t_range_audit/_t_research_bt/_t_scale_grid/_t_sim_bt → t/; 13只均补标准 _TOOLS/_ROOT 引导块, _t_ledger 的 REPO_ROOT 改 _ROOT 保 data/t_ledger 与 data/apk_picks 落点, _t_position_gate_bt 的 HERE/_records 仍固定 smalltools 根; 编译+13模块真实导入+ROOT/产物断言通过; 手册/SCRIPTS/core注释路径同步"
       }
     },
-    "total": 232
+    "total": 245
   },
   "layout_now": {
     "bt": 77,
@@ -158,7 +164,8 @@
     "trace": 3,
     "stat3": 3,
     "market": 5,
-    "root_py": 571
+    "t": 14,
+    "root_py": 558
   },
   "batch4_notes": {
     "candidates_total": 367,
@@ -172,7 +179,7 @@
     ]
   },
   "next_batches": [
-    "第23批起: 用户点名剩余主题族按零宿主→低入度→核心顺序搬迁: t/pick/phase 纯分析、wave/resonance 纯分析; 最后处理 t/wave/resonance/market/phase 核心宿主链与 wbo/vnpy; dividend 核心链仍留根目录; bt/ 已是独立 backtest 目录无需改名",
+    "第24批起: 用户点名剩余主题族按零宿主→低入度→核心顺序搬迁: wave/resonance/pick/phase 纯分析; 最后处理 wave/resonance/market/phase 核心宿主链与 wbo/vnpy; 另按用户2026-12-03口径新增 fund+etf/holding/kline/loss/trend/cloud 分组并评估 yao→leader 归并; dividend 核心链仍留根目录; bt/ 已是独立 backtest 目录无需改名",
     "B-root 两层根定位类(实扫 indeg1~2 约31个): ROOT/REPO=dirname(HERE) 或 dirname(dirname(__file__)) 拼 data/docs/AutoQuant, 搬子目录后层级+1 路径断裂; 须先把根定位改为引导块 _ROOT, 产物路径对齐 _ROOT/data/..., 宿主补 ensure_path 后再搬",
     "本轮(第八~十三批)已消化 B-root/A-plain 回测拟合类 19 个; 剩余安全候选(宿主非守护, 待下批): _long_full_bt←_long_cycle_pos_bt, _wbo_managed_bt←_wbo_ddgate_grid(650行), _board_pos_gate←_board_pos_coef_bt(需查自引用), _adj_price←_long_value_gate/_long_value_table, _national_flow←_national_flow_detail/_national_flow_fit(979行)",
     "HERE-join 自身目录产物类(约16个): join(HERE, 产物名) 需改为 _ROOT/data/... 统一路径后再搬",

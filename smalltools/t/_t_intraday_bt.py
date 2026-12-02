@@ -18,22 +18,23 @@
 升序，约 240 根/日。
 
 用法：
-  python smalltools/_t_intraday_bt.py --demo 601088           # 合成路径验证引擎
-  python smalltools/_t_intraday_bt.py --codes 601088 600188   # 接真实分钟数据回测
-  python smalltools/_t_intraday_bt.py --batch                 # 对全部持仓回测
+  python smalltools/t/_t_intraday_bt.py --demo 601088           # 合成路径验证引擎
+  python smalltools/t/_t_intraday_bt.py --codes 601088 600188   # 接真实分钟数据回测
+  python smalltools/t/_t_intraday_bt.py --batch                 # 对全部持仓回测
 """
 import argparse
 import os
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)
-REPO_ROOT = os.path.dirname(HERE)
-if REPO_ROOT not in sys.path:
-    sys.path.insert(0, REPO_ROOT)
-import _bootstrap as _bs_path
-_bs_path.ensure_path()
+# 2026-12-02：搬到 t/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 
 COST_PCT = 0.30  # 一笔完整做T(买+卖)双边成本余量≈0.3%
 

@@ -18,7 +18,7 @@
   B apk_fixed   ：修正排序（升序），中枢=最新收盘（离线无实时价，以 t 日收盘代理），其余同 A
   C pc_t_range  ：直接调用 smalltools/_t_range.predict_range（PC 官方口径）
 
-用法：python smalltools/_t_range_audit.py [--step 5] [--start 2025-01-01] [--limit 0]
+用法：python smalltools/t/_t_range_audit.py [--step 5] [--start 2025-01-01] [--limit 0]
 输出：控制台 + data/_t_range_audit.json + data/_t_range_audit.txt
 """
 import argparse
@@ -27,9 +27,15 @@ import os
 import sys
 from collections import defaultdict
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-sys.path.insert(0, HERE)
+# 2026-12-02：搬到 t/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 
 LOOKBACK = 21
 MIN_BARS = 60

@@ -13,20 +13,25 @@
   · 下跌中禁T闸门(--gate，默认开)：近5日跌>4% 或 当日跳空低开>2% → 取消挂单，已持T股收盘强平。
 
 用法：
-  python _t_sim_bt.py                      # 默认针对全部实仓
-  python _t_sim_bt.py --code 600460       # 单只
-  python _t_sim_bt.py --no-gate           # 关闭下跌禁T闸门作对照
-  python _t_sim_bt.py --entry .008 --tgt .02 --tqr .35 --maxhold 4
+  python smalltools/t/_t_sim_bt.py                      # 默认针对全部实仓
+  python smalltools/t/_t_sim_bt.py --code 600460       # 单只
+  python smalltools/t/_t_sim_bt.py --no-gate           # 关闭下跌禁T闸门作对照
+  python smalltools/t/_t_sim_bt.py --entry .008 --tgt .02 --tqr .35 --maxhold 4
 """
 import os
 import sys
 import json
 import argparse
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.abspath(os.path.join(HERE, ".."))
-sys.path.insert(0, HERE)
-sys.path.insert(0, ROOT)
+# 2026-12-02：搬到 t/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 
 from _kline_store import load_store
 

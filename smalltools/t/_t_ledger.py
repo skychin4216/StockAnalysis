@@ -22,10 +22,10 @@ xy 轴 点状态」。
   data/review_tables/t_chart_<code>_<ts>.png   图
 
 ## 用法
-  python smalltools/_t_ledger.py record 601001 BUY 17.42 1000 --time 09:45 --note 低吸一档
-  python smalltools/_t_ledger.py list 601001
-  python smalltools/_t_ledger.py plot 601001 --days 40        # 画 XY 点状态
-  python smalltools/_t_ledger.py plot 601001 --with-apk       # 并上 APK 做T记录
+  python smalltools/t/_t_ledger.py record 601001 BUY 17.42 1000 --time 09:45 --note 低吸一档
+  python smalltools/t/_t_ledger.py list 601001
+  python smalltools/t/_t_ledger.py plot 601001 --days 40        # 画 XY 点状态
+  python smalltools/t/_t_ledger.py plot 601001 --with-apk       # 并上 APK 做T记录
 """
 import argparse
 import json
@@ -33,11 +33,19 @@ import os
 import sys
 from datetime import datetime
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+# 2026-12-02：搬到 t/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
+
 from _prod_paths import review_dir  # noqa: E402
 
-REPO_ROOT = os.path.dirname(HERE)
+REPO_ROOT = _ROOT
 LEDGER_DIR = os.path.join(REPO_ROOT, "data", "t_ledger")
 LEDGER = os.path.join(LEDGER_DIR, "trades.jsonl")
 APK_T_TRADES = os.path.join(REPO_ROOT, "data", "apk_picks", "t_trades.jsonl")
