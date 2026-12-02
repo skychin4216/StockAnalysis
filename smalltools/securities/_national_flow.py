@@ -54,12 +54,12 @@
           ann:[{notice,end,start,name,kind,dir,src,chg,num,after,price}]}}}
 
 用法：
-  python _national_flow.py --build                 # 全史抓取（断点续跑）→ 落盘 + 同步 assets
-  python _national_flow.py --build --codes 300308,600487
-  python _national_flow.py --show                  # 最新季国家队/大基金进出榜
-  python _national_flow.py --pool 300308           # 单只诊断（逐季序列 + 锁定 + 公告）
-  python _national_flow.py --check                 # 自检（离线，用已存资产跑判定口径）
-  python _national_flow.py --ann                   # 公告级（增减持/定增）直持榜
+  python smalltools/securities/_national_flow.py --build                 # 全史抓取（断点续跑）→ 落盘 + 同步 assets
+  python smalltools/securities/_national_flow.py --build --codes 300308,600487
+  python smalltools/securities/_national_flow.py --show                  # 最新季国家队/大基金进出榜
+  python smalltools/securities/_national_flow.py --pool 300308           # 单只诊断（逐季序列 + 锁定 + 公告）
+  python smalltools/securities/_national_flow.py --check                 # 自检（离线，用已存资产跑判定口径）
+  python smalltools/securities/_national_flow.py --ann                   # 公告级（增减持/定增）直持榜
 """
 import argparse
 import datetime as dt

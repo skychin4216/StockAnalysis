@@ -246,7 +246,7 @@ def main():
     nf = NF.load_national_hist()
     nf_stocks = nf.get("stocks") or {}
     if not nf_stocks:
-        print("✗ 缺 data/_national_flow_hist.json：先跑 python _national_flow.py --build")
+        print("✗ 缺 data/_national_flow_hist.json：先跑 python smalltools/securities/_national_flow.py --build")
         return 1
     nb = load_nb()
     t5 = top5_covered()

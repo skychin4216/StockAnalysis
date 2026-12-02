@@ -33,8 +33,8 @@ coef 三档（旧口径）：低位(≤0.20) ×1.00 / 中位(≤0.50) ×0.85 / �
 （用户 2026-11-08 口径：硬闸在 d5_gate / 趋势拦截上多次误杀好票，这里不做硬剔）。
 CLI：
 
-    python _board_pos_gate.py --codes sh600141,sz300308
-    python _board_pos_gate.py --report
+    python smalltools/bt/_board_pos_gate.py --codes sh600141,sz300308
+    python smalltools/bt/_board_pos_gate.py --report
 """
 from __future__ import annotations
 

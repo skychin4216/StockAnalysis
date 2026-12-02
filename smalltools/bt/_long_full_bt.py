@@ -20,9 +20,9 @@
 
 ## 用法
 
-    python smalltools/_long_full_bt.py                      # 2008 起全量
-    python smalltools/_long_full_bt.py --start 2015-01-01   # 缩短窗口
-    python smalltools/_long_full_bt.py --fwd 20,60,120 --k 1,3,5
+    python smalltools/bt/_long_full_bt.py                      # 2008 起全量
+    python smalltools/bt/_long_full_bt.py --start 2015-01-01   # 缩短窗口
+    python smalltools/bt/_long_full_bt.py --fwd 20,60,120 --k 1,3,5
 
 输出：
 - `data/_long_full_bt.json`（逐锚点明细 + 汇总）

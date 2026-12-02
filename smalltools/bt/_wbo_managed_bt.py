@@ -24,7 +24,7 @@
 
 ## 输出
 `data/_wbo_managed_bt.json`（A/B 汇总+逐笔） + `data/_wbo_managed_bt.jsonl`
-用法：python smalltools/_wbo_managed_bt.py
+用法：python smalltools/bt/_wbo_managed_bt.py
 """
 from __future__ import print_function
 import argparse
@@ -637,7 +637,7 @@ def main():
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     out = {
         "name": "WBO短线事件驱动回测（每日盯盘卖出+大盘/个股强度闸）",
-        "cmd": "python smalltools/_wbo_managed_bt.py --start %s" % a.start,
+        "cmd": "python smalltools/bt/_wbo_managed_bt.py --start %s" % a.start,
         "meta": {"start": a.start, "n_anchors": len(ans), "cost_side_pct": COST,
                  "max_hold": MAX_HOLD, "position_pct": POSITION_PCT,
                  "sell_rules": ["波峰+BB/OBV峰拐", "KDJ高位回落(J>90回落+K<D)", "RSI超买回落(>80跌5)",
