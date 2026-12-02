@@ -1,6 +1,6 @@
 # smalltools 代码分类重构 · 交接文档
 
-> 最后更新：2026-12-03　分支：`dev`（HEAD `83fc4171`）
+> 最后更新：2026-12-03　分支：`dev`（HEAD `75a8c313`）
 > 用途：把 `smalltools/` 根目录堆积的 Python 脚本/算法模块按功能归到一级子目录包，保持裸名 import 不断、产物路径不错位、PC/APK 双端算法口径不变。本文档供接手人按同一口径继续分批搬迁。
 > 事实来源：进度台账 `data/_stats/refactor_layout_progress.json`（以它为准，本文档与其同步）。
 
@@ -49,13 +49,13 @@
 | `smalltools/stat3/` | 3 | 三态链归因与参数 A/B |
 | `smalltools/market/` | 5 | 市场档位 / 快照 / 反转通知 |
 | `smalltools/t/` | 14 | 做T分析 / 回测 / 台账 |
-| **smalltools 全部** | **828**（不含 `__pycache__`；含未跟踪 `_ambush_leader_fwd5_bt.py`） | 累计搬迁 **308** 个模块 |
+| **smalltools 全部** | **828**（不含 `__pycache__`；含未跟踪 `_ambush_leader_fwd5_bt.py`） | 累计搬迁 **308** 个 / 去前缀 **719** 个 |
 
 ### 2.2 已落地的三条主线
 
 1. **临时文件清理**（commit `0080b1cc`）：77 个调试截图/一次性日志/锁/备份/err 已 `git rm` 并补 `.gitignore`。台账/回测基线/`kline_store` 保留跟踪；`data/cache` 156 个可重建 csv 首跑可能依赖，暂保留。
 2. **顶层包改名 `autoquant` → `ui`**（commit `9bfe3a3f`）：目录 `AutoQuant/autoquant` → `AutoQuant/ui`；110 文件 331 替换点；全量编译 1010 个 .py 0 失败，非 GUI 模块导入冒烟通过。**PyQt5 本机未装，GUI 链未能导入验证（环境限制，非改名问题）**。
-3. **被引用低入度模块分批搬迁**（当前持续推进的主线）：28 批，每批全量编译 0 失败 + `find_spec` + 真实导入冒烟 + 产物路径校验落仓库根 `data/`。
+3. **被引用低入度模块分批搬迁**（当前持续推进的主线）：28 批搬迁 + 第 29 批全量去前缀；每批全量编译 0 失败 + `find_spec` + 真实导入冒烟 + 产物路径校验落仓库根 `data/`。
 
 ### 2.3 已完成搬迁批次（台账 `moved.ref_round`）
 
@@ -88,6 +88,7 @@
 | 第二十六批 trend | `f1ca247a` | 19 | 零/单宿主引用纯回测脚本入 `trend/` 并去前缀；`cycle_match`/`trend_*`/`wave_*` 19 模块；高入度 wave 核心留根；真实导入 + OUT 路径断言通过 |
 | 第二十七批 holding | `ba98a820` | 6 | `holder_signals`/`holdings_daily_mail`/`holdings_mgmt`/`position_diag`/`position_risk`/`position_signal_bt` 入 `holding/` 并去前缀；daemon、publish、national_flow、t_plan_text、resonance_executor、workbench_actions 调用点同步；`_hold_age`/`_holdings_sync`/`_holdings_mirror_apply` 暂留根 |
 | 第二十八批 cloud | `83fc4171` | 9 | `cos_utils`/`cloud_download`/`cloud_upload_params`/`cloud_upload_db` + 去前缀 `remote_cmd`/`sync_remote_picks`/`upload_params_cos`/`watchlist_sync`/`verify_cos_sign` 入 `cloud/`；`_records/cloud` 仍固定 smalltools 根；AutoQuant/core/15 个 smalltools 宿主同步；9 模块真实导入 + 关键宿主导入 + 全量编译通过 |
+| 第二十九批全量去前缀 | `75a8c313` | 719 | 719 个已跟踪 `_*.py` 全部 `git mv` 为无前缀名；同步 900 个文件的 import（保留 alias）、`.py` 路径、hiddenimports、importlib/`__import__`/find_spec 字符串；809 个模块 `find_spec` 全可解析，16 个关键模块真实导入 + 全量 compileall 通过；`_records` 与未跟踪 `_ambush_leader_fwd5_bt.py` 除外 |
 
 另有台账回填提交 `5fa8ee1d`、`8f04b594`。
 
