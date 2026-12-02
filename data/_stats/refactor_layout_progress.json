@@ -141,7 +141,7 @@
       },
       "ref_twentythird_t_low": {
         "count": 13,
-        "commit": "PENDING_BATCH23",
+        "commit": "af7e04e6",
         "note": "用户点名主题族第三批(零宿主引用): _t_batch_bt/_t_fuse_bt/_t_intraday_bt/_t_intraday_stats/_t_ledger/_t_manual_gate/_t_overlay_bt/_t_plan_signal/_t_position_gate_bt/_t_range_audit/_t_research_bt/_t_scale_grid/_t_sim_bt → t/; 13只均补标准 _TOOLS/_ROOT 引导块, _t_ledger 的 REPO_ROOT 改 _ROOT 保 data/t_ledger 与 data/apk_picks 落点, _t_position_gate_bt 的 HERE/_records 仍固定 smalltools 根; 编译+13模块真实导入+ROOT/产物断言通过; 手册/SCRIPTS/core注释路径同步"
       }
     },
