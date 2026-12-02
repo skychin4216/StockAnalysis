@@ -13,7 +13,7 @@
   · 追加「弱势期」口径：上证近 5 日累计 ≤ -4% 之后 5 日的表现（跌透 vs 当天抢）。
 
 输出：data/_stats/dividend_defense.json
-用法： python smalltools/_dividend_defense_bt.py
+用法： python smalltools/dividend/_dividend_defense_bt.py
 """
 import os
 import sys
@@ -22,8 +22,15 @@ from datetime import date
 
 import numpy as np
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+# 2026-12-02：搬到 dividend/ 后产物仍落仓库根 data/_stats。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 OUT = os.path.join(ROOT, "data", "_stats", "dividend_defense.json")
 TODAY = date.today().strftime("%Y%m%d")
 
@@ -110,7 +117,7 @@ def main():
     edges = [(-99, -1.5), (-1.5, -0.5), (-0.5, 0.5), (0.5, 1.5), (1.5, 99)]
     names = ["≤-1.5%", "-1.5~-0.5%", "-0.5~+0.5%", "+0.5~+1.5%", "≥+1.5%"]
     out = dict(ts=TODAY, name="银行/高股息 避险口径实证",
-               cmd="python smalltools/_dividend_defense_bt.py",
+               cmd="python smalltools/dividend/_dividend_defense_bt.py",
                sample=dict(bench_days=len(cal), bank=BANK, div=DIV,
                            growth=GROWTH, bench=BENCH),
                buckets=[], weak_phase={}, conclusion=[])

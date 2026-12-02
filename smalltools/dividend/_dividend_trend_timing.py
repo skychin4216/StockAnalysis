@@ -20,7 +20,7 @@
      对比「任意日次日开盘买入」基线 → 判断「情绪热的时候追高是否被吃掉」。
 
 输出：data/_stats/dividend_trend_timing.json
-用法： python smalltools/_dividend_trend_timing.py
+用法： python smalltools/dividend/_dividend_trend_timing.py
 """
 import os
 import sys
@@ -29,8 +29,15 @@ from datetime import date
 
 import numpy as np
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+# 2026-12-02：搬到 dividend/ 后产物仍落仓库根 data/_stats。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 OUT = os.path.join(ROOT, "data", "_stats", "dividend_trend_timing.json")
 TODAY = date.today().strftime("%Y%m%d")
 
@@ -138,7 +145,7 @@ def main():
              sum(1 for c in DIV if c in s), len(DIV),
              sum(1 for c in SEC if c in s), len(SEC)))
 
-    out = dict(ts=TODAY, cmd="python smalltools/_dividend_trend_timing.py",
+    out = dict(ts=TODAY, cmd="python smalltools/dividend/_dividend_trend_timing.py",
                sample=dict(days=len(cal), bench=BENCH, bank=BANK, div=DIV, growth=GROWTH),
                regimes={}, by_year={}, broker_temperature={}, conclusion=[])
 

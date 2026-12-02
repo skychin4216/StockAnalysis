@@ -23,10 +23,10 @@
 - 历史回测，不构成投资建议。
 
 用法：
-    python smalltools/_dividend_cycle_bt.py                 # 默认全表
-    python smalltools/_dividend_cycle_bt.py --md out.md     # 同时写 markdown
-    python smalltools/_dividend_cycle_bt.py --now           # 只看当前是否在埋伏区
-    python smalltools/_dividend_cycle_bt.py --since 2018-01-01
+    python smalltools/dividend/_dividend_cycle_bt.py                 # 默认全表
+    python smalltools/dividend/_dividend_cycle_bt.py --md out.md     # 同时写 markdown
+    python smalltools/dividend/_dividend_cycle_bt.py --now           # 只看当前是否在埋伏区
+    python smalltools/dividend/_dividend_cycle_bt.py --since 2018-01-01
 """
 import argparse
 import json
@@ -34,7 +34,14 @@ import os
 import sys
 from datetime import datetime
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+# 2026-12-02：搬到 dividend/ 后裸名依赖仍从 smalltools 根解析。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
