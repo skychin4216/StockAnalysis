@@ -9,6 +9,10 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+import _bootstrap as _bs_path  # noqa: E402
+_bs_path.ensure_path()
 
 
 def main():
@@ -28,7 +32,7 @@ def main():
     # ② 减仓/加仓决策（与 data_service._maybe_trigger_trim 触发的 --trim 同源）
     print("== 评估加仓/减仓决策 ==")
     subprocess.run(
-        [sys.executable, os.path.join(ROOT, "_holdings_flow_daemon.py"), "--trim"],
+        [sys.executable, os.path.join(ROOT, "daemon", "_holdings_flow_daemon.py"), "--trim"],
         check=False,
     )
 

@@ -1420,7 +1420,7 @@ class MainWindow(QMainWindow):
         right_panel.addTab(self.stock_tab, "股票")
 
         # 后台守护总控（2026-09-19：publish/scan/holdings_flow/bridge 四守护统一面板，
-        # 与 codebuddy skill、命令行共用 smalltools/_daemon_ctl.py）
+        # 与 codebuddy skill、命令行共用 smalltools/daemon/_daemon_ctl.py）
         from ui.gui.daemon_center_tab import DaemonCenterTab
         self.daemon_center_tab = LazyTab(lambda: DaemonCenterTab(), "守护")
         right_panel.addTab(self.daemon_center_tab, "守护")

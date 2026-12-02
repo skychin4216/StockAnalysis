@@ -55,7 +55,7 @@ python smalltools\_arch_map.py --check    # 只比对不写盘，CI/自检用
 | `smalltools/_xml_graph_audit.py` | 图**结构**：孤儿节点、边方向、拓扑序风险（注意它只看 Kotlin NodeRegistry，Python-only 模块会误报） |
 | `smalltools/_audit_usecase_refs.py` | Kotlin 里 `run("X")` 的 X 是否真的存在于 assets（防调已删 usecase 静默失败） |
 
-改 XML 的正确顺序：改 → `_arch_map.py`（刷新地图）→ `_xml_graph_audit.py`（结构）→ `_xml_sync_audit.py`（三端注册）→ 重启守护 `python smalltools/_daemon_ctl.py restart all`。
+改 XML 的正确顺序：改 → `_arch_map.py`（刷新地图）→ `_xml_graph_audit.py`（结构）→ `_xml_sync_audit.py`（三端注册）→ 重启守护 `python smalltools/daemon/_daemon_ctl.py restart all`。
 
 ## 已知骨架事实（2026-10-25，仅供快速定位；以生成文档为准）
 

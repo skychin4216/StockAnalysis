@@ -7,7 +7,7 @@
 两者是强依赖（relay 没有本机 API 就空转），却要分别启动/分别看日志，容易漏启
 （本次 APK 推送失败的真正原因就是没人启动它们）。故合并为一个守护：
 
-    python _bridge_daemon.py            # 常驻：拉起两个子进程并监管（崩溃自动重启）
+    python smalltools/daemon/_bridge_daemon.py   # 常驻：拉起两个子进程并监管（崩溃自动重启）
 
 子进程 stdout/stderr 继承本进程（由 daemon_start.ps1 重定向到 _daemon_bridge.log）。
 停止时 daemon_stop.ps1 用 Stop-Tree 杀进程树，子进程一起退出。
@@ -18,8 +18,15 @@ import subprocess
 import sys
 import time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+# 2026-12-02：搬到 daemon/ 后按两级目录重新定位仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _HERE
+ROOT = _ROOT
 AUTO = os.path.join(ROOT, "AutoQuant")
 PY = sys.executable
 

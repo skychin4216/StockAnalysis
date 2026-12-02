@@ -30,6 +30,8 @@ import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)
+import _bootstrap as _bs_path  # noqa: E402
+_bs_path.ensure_path()
 
 import _market_env as ME  # noqa: E402
 

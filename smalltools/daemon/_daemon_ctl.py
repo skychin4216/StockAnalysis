@@ -8,7 +8,7 @@ codebuddy 想控制/监控就得各自 shell out 到 PS，容易出现三套实�
 本模块把「启动/停止/状态/日志/发指令」收敛成**唯一实现**，三方共用：
 
     exe（AutoQuant 守护 Tab） ─┐
-    codebuddy（stock-daemon skill）─┼→  python smalltools/_daemon_ctl.py <cmd>
+    codebuddy（stock-daemon skill）─┼→  python smalltools/daemon/_daemon_ctl.py <cmd>
     命令行手工排查              ─┘
 
 ## 守护清单（python 控制层权威；daemon_start.ps1 为兼容封装）
@@ -17,19 +17,19 @@ codebuddy 想控制/监控就得各自 shell out 到 PS，容易出现三套实�
     relay           -m ui.relay_worker          APK↔PC 命令中继（COS 轮询，对话/guard/status）
     publish         _publish_candidates.py --daemon     盘段推送（选股/情报/复盘）
     scan            _market_scan.py --daemon            盘中情报扫描（快讯/研报）
-    holdings_flow   _holdings_flow_daemon.py --daemon   持仓/板块资金流监控
-    bridge          _bridge_daemon.py                   手机桥（与 scan 强依赖）
+    holdings_flow   daemon/_holdings_flow_daemon.py --daemon   持仓/板块资金流监控
+    bridge          daemon/_bridge_daemon.py            手机桥（与 scan 强依赖）
     responder       _msg_responder.py --daemon          APK消息常驻应答（秒级ACK+AI分析）
 
 ## 用法
 
-    python _daemon_ctl.py status              # 表格：名称/pid/状态/心跳/日志尾部
-    python _daemon_ctl.py status --json       # 机器可读（exe、codebuddy 用）
-    python _daemon_ctl.py start [name|all]    # 启动（默认 all）
-    python _daemon_ctl.py stop [name|all]
-    python _daemon_ctl.py restart [name|all]
-    python _daemon_ctl.py logs <name> [n]     # 日志尾部 n 行（默认 30）
-    python _daemon_ctl.py send <name> <text>  # 写指令到 data/_inbox/（守护轮询消费）
+    python smalltools/daemon/_daemon_ctl.py status              # 表格：名称/pid/状态/心跳/日志尾部
+    python smalltools/daemon/_daemon_ctl.py status --json       # 机器可读（exe、codebuddy 用）
+    python smalltools/daemon/_daemon_ctl.py start [name|all]    # 启动（默认 all）
+    python smalltools/daemon/_daemon_ctl.py stop [name|all]
+    python smalltools/daemon/_daemon_ctl.py restart [name|all]
+    python smalltools/daemon/_daemon_ctl.py logs <name> [n]     # 日志尾部 n 行（默认 30）
+    python smalltools/daemon/_daemon_ctl.py send <name> <text>  # 写指令到 data/_inbox/（守护轮询消费）
 
 ## 状态字段
 
@@ -46,8 +46,16 @@ import subprocess
 import sys
 import time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+# 2026-12-02：搬到 daemon/ 后保持 pid/log/state 仍落 smalltools 根（HERE=_TOOLS），
+# ROOT 指向仓库根；脚本仍按 smalltools 根拼接，守护运行态路径不变。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 DATA = os.path.join(ROOT, "data")
 RECORDS = os.path.join(HERE, "_records")
 STATE = os.path.join(RECORDS, "_daemons.json")
@@ -62,7 +70,7 @@ DAEMONS = [
     # 如需单独看它们的状态，看 bridge 日志/子进程，不再作为独立守护项。
     # 2026-11-18 审查修 P0：按依赖拓扑排序——bridge(含 data_api/relay 子进程)必须先起，
     # scan 依赖 bridge；publish 依赖 scan 产出的情报。旧顺序 publish→scan→bridge 是反的。
-    {"name": "bridge", "script": "_bridge_daemon.py", "args": [],
+    {"name": "bridge", "script": "daemon/_bridge_daemon.py", "args": [],
      "desc": "手机桥（含data_api/relay子进程，与 scan 强依赖）"},
     {"name": "scan", "script": "_market_scan.py", "args": ["--daemon"],
      "desc": "盘中情报扫描（快讯/研报/亚太）"},
@@ -72,7 +80,7 @@ DAEMONS = [
     {"name": "publish", "script": "_publish_candidates.py",
      "args": ["--daemon", "--interval", os.environ.get("PUBLISH_INTERVAL", "600")],
      "desc": "盘段推送（选股/情报/复盘，默认10分钟，PUBLISH_INTERVAL可改1分钟）"},
-    {"name": "holdings_flow", "script": "_holdings_flow_daemon.py", "args": ["--daemon"],
+    {"name": "holdings_flow", "script": "daemon/_holdings_flow_daemon.py", "args": ["--daemon"],
      "desc": "持仓+板块资金流监控"},
     {"name": "responder", "script": "_msg_responder.py", "args": ["--daemon"],
      "desc": "APK消息常驻应答（秒级ACK+AI分析）"},
@@ -371,7 +379,7 @@ def start_one(d):
                 # `usecase_screen.py` / `cloud_download.py`）会秒退 `exit=5`、stdout 一行都没有，
                 # 表现为盘段首刷永远「下载K线缓存 失败」。这里先把这类外来目录剥掉（守护不需要它们）；
                 # ⚠ 实测：单纯剥离 PYTHONPATH **不足以**恢复（还存在进程创建层面的限制），
-                # 遇到 exit=5 请在**系统终端**（非 IDE 沙箱）执行 `python smalltools/_daemon_ctl.py restart all`。
+                # 遇到 exit=5 请在**系统终端**（非 IDE 沙箱）执行 `python smalltools/daemon/_daemon_ctl.py restart all`。
                 _pp = _env.get("PYTHONPATH") or ""
                 if _pp:
                     _keep = [x for x in _pp.split(os.pathsep)
@@ -478,7 +486,7 @@ def print_status(rows, as_json=False):
             print("      ⚠️ 代码陈旧%s：%d 个已加载文件比进程新（%s）"
                   " → 请 %s"
                   % (extra, c.get("n", 0), ", ".join(c.get("files") or [])[:60],
-                     "python _daemon_ctl.py restart %s" % r["name"]))
+                     "python smalltools/daemon/_daemon_ctl.py restart %s" % r["name"]))
 
 
 def main():

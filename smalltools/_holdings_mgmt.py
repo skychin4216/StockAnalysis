@@ -20,6 +20,8 @@ USECASES_DIR = os.path.join(ROOT, "app", "src", "main", "assets", "usecases")
 for _p in (USECASES_DIR, os.path.join(ROOT, "smalltools")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+import _bootstrap as _bs_path  # noqa: E402
+_bs_path.ensure_path()
 
 import usecase_pipeline as up  # noqa: E402
 

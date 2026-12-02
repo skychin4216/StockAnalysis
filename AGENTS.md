@@ -43,7 +43,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 会**秒退 exit=5 且没有任何输出** → 盘段首刷永远「下载K线缓存 失败」、当天不出票。
 根因是宿主沙箱对「后台进程再派生进程」的限制（宿主会注入 `PYTHONPATH=...sandbox-center-runtime-kit\shim`；
 `_daemon_ctl` 已剥离该目录，但实测剥离不足以恢复）。**处理**：在系统终端（非 IDE 沙箱）执行
-`python smalltools/_daemon_ctl.py restart all`；应急可手动 `python smalltools/_update_cache_inc.py` 刷 K 线。
+`python smalltools/daemon/_daemon_ctl.py restart all`；应急可手动 `python smalltools/_update_cache_inc.py` 刷 K 线。
 
 **Gradle `AAPT2 ... Daemon startup failed`（2026-12-01 同一类踩坑）**：`:app:processDebugResources`
 报 `AAPT2 aapt2-8.13.2-…-windows Daemon #0: Daemon startup failed`，但源码/资源没问题。

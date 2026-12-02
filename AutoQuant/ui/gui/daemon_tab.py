@@ -3,7 +3,7 @@
 
 统一口径（2026-11-07）：
 - 此前本面板用「进程内 QThread 跑 _publish_candidates.daemon_serve」，
-  与 daemon_center_tab（守护总控，经 smalltools/_daemon_ctl.py 拉起**独立常驻进程**）
+  与 daemon_center_tab（守护总控，经 smalltools/daemon/_daemon_ctl.py 拉起**独立常驻进程**）
   **同时控制 publish** → 会双开、每 15 分钟跑两轮选股推送。
 - 现统一：本面板与「守护总控」**共用同一套独立常驻进程**（_daemon_ctl.py），
   二者只是同一 publish 守护的两个前端，不再各跑一份。
@@ -24,7 +24,12 @@ _SMALLTOOLS_DIR = os.path.normpath(os.path.join(
 
 
 def _load_ctl():
-    """加载 smalltools._daemon_ctl（frozen 已收集；源码模式补 sys.path）。"""
+    """加载 smalltools.daemon._daemon_ctl（frozen 已收集；源码模式补 sys.path）。"""
+    try:
+        import _bootstrap as _bs_path  # noqa: PLC0415
+        _bs_path.ensure_path()
+    except Exception:
+        pass
     if "_daemon_ctl" not in sys.modules:
         try:
             import _daemon_ctl  # noqa: PLC0415  (frozen: PyInstaller 已收集)
@@ -81,7 +86,7 @@ class DaemonTab(QWidget):
 
         tip = QLabel(
             "选股推送守护（publish）：与「守护总控」共用同一套独立常驻进程\n"
-            "（smalltools/_daemon_ctl.py，盘段每 10 分钟一轮选股 → 微信推送 + 上传 COS，\n"
+            "（smalltools/daemon/_daemon_ctl.py，盘段每 10 分钟一轮选股 → 微信推送 + 上传 COS，\n"
             "APK「PC候选 / 远程」实时可见）。本面板与守护总控只是同一守护的两个前端，不会双开。\n"
             "exe 启动不会自动拉起守护；退出 exe 也不影响已在跑的守护进程。")
         tip.setWordWrap(True)

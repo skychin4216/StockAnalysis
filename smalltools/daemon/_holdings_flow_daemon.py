@@ -17,9 +17,9 @@
      → 反T/持有提示（2026-09-23 用户需求，kline_store + 本地 JSON，零网络）
 
 用法：
-  python _holdings_flow_daemon.py --once             # 跑一次
-  python _holdings_flow_daemon.py --daemon           # 守护模式（默认 3600s）
-  python _holdings_flow_daemon.py --daemon --interval 1800  # 自定义间隔
+  python smalltools/daemon/_holdings_flow_daemon.py --once             # 跑一次
+  python smalltools/daemon/_holdings_flow_daemon.py --daemon           # 守护模式（默认 3600s）
+  python smalltools/daemon/_holdings_flow_daemon.py --daemon --interval 1800  # 自定义间隔
 
 依赖：
   · _sector_fundflow.py（板块资金流）    smalltools 内已有
@@ -35,9 +35,16 @@ import time
 
 import requests
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+# 2026-12-02：搬到 daemon/ 后 _records 仍落 smalltools 根，数据/资产仍按仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_ROOT = os.path.dirname(_TOOLS)
+for _p in (_TOOLS, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+HERE = _TOOLS
+ROOT = _ROOT
 sys.path.insert(0, HERE)
-ROOT = os.path.dirname(HERE)
 
 import _sector_fundflow as sff  # noqa: E402
 import push_channel  # noqa: E402
@@ -655,8 +662,7 @@ def _inst_recency(code):
         _INST_CACHE = {}
         try:
             fs = sorted(glob.glob(os.path.join(
-                os.path.dirname(os.path.abspath(__file__)), "..", "data",
-                "_inst_buy_recent_*.json")))
+                ROOT, "data", "_inst_buy_recent_*.json")))
             if fs:
                 d = json.load(open(fs[-1], encoding="utf-8"))
                 for c, items in (d if isinstance(d, dict) else {}).items():
@@ -1279,7 +1285,7 @@ def run_once(force_push=False, dry=False):
 # ── 仅减仓决策（远程按需触发，2026-10-07）─────────────────────────
 def run_trim_only(force_push=True, dry=False):
     """只跑亏本持仓减仓决策并推送（不附带阈值/板块/加息等其它告警）。
-    远程命令可触发：python _holdings_flow_daemon.py --trim [--dry]。"""
+    远程命令可触发：python smalltools/daemon/_holdings_flow_daemon.py --trim [--dry]。"""
     holdings = load_holdings()
     if not holdings:
         print("[trim] 无持仓")
@@ -1322,7 +1328,7 @@ def run_trim_only(force_push=True, dry=False):
                     "decision": _m.get("decision", ""),
                     "ts": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
                 }
-        _p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "_trim_advice.json")
+        _p = os.path.join(ROOT, "data", "_trim_advice.json")
         json.dump(_amap, open(_p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         print("  [trim] 已写 %s (%d 只)" % (_p, len(_amap)))
     except Exception as e:  # noqa: BLE001
@@ -1392,7 +1398,7 @@ def push_tplan(dry=False, log=None):
         return 0
     # 写可同步 JSON（供 APK 直接读，双保险）
     try:
-        _p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "_t_plan_advice.json")
+        _p = os.path.join(ROOT, "data", "_t_plan_advice.json")
         json.dump(amap, open(_p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         if log:
             log("  [tplan] 已写 %s (%d 只)" % (_p, len(amap)))

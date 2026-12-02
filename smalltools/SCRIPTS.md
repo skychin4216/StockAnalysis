@@ -680,7 +680,7 @@ python _year_backtest.py > out_year.txt
 - `smalltools/_index_market_chart.py`：新增 `load_gold_snaps()`（读 `AutoQuant/data/cache/macro_gold.csv`，缓存 `data/_index_gold.json`）与 `_gold_series()`（按 A 股交易日 ffill 对齐），归一化折线图 / 同轴日K蜡烛图都并入 COMEX 黄金。验证：`render_png(data=...)` / `render_pct_png(data=...)` 的 series 应含 6 条。
 - `smalltools/_daily_intel.py`：`PICK_FIELDS` 全字段落盘 + `enrich_picks()` 用 kline_store 补 price/chg5/chg20/dd60/shape + 同日空池防覆盖；`render_pick_table()` 渲染前统一兜底。
 - `smalltools/_publish_candidates.py`：`_render_pre_pick_from_bundle()` 盘前空池回退 19 列主表出图；盘前/指数图文案加黄金；`--interval` 默认 600。
-- `smalltools/_daemon_ctl.py`：publish 守护显式 `--interval 600`（与 APK 一致）。
+- `smalltools/daemon/_daemon_ctl.py`：publish 守护显式 `--interval 600`（与 APK 一致）。
 - APK：`service/PickAlert{Store,OverlayView,OverlayService}.kt`（maosheng 悬浮设计移植）、Manifest 权限/服务、`SettingsFragment` 开关+授权、`MainActivity` 前后台启停、`PushBundleIngest.render()` 实时重绘、`AutoPickRhythm` 唤醒点补 09:00/15:00/15:10。
 
 ## 2026-11-07 第三批：区间命中合格率 / alpha 诊断 / 质量闸门

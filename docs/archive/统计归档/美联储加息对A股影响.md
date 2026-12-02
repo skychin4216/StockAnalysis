@@ -63,7 +63,7 @@ T+0 当天：上证/深证/创业板 -0.4%，科创 50 -0.6%（09-16 科创 50 +
 |---|---|---|
 | ① 利率深度卡量化实证段 | `smalltools/_daily_intel.py` `_RATE_EMPIRICAL` + `rate_cycle_card` ②b | 决议日推送自动追加实证锚 |
 | ② 事件库经验数据 | `event_library.json` → `learned_history.fed_rate_hike` + 3 实例 `first_hike` | 供宏观节点/后续学习脚本消费 |
-| ③ 实仓杀估值闸 | `smalltools/_holdings_flow_daemon.py` `_fed_hike_phase` + A2 段 | 首加息后 10~60 日对 PE>50 / 亏损持仓推风险提示（24h 去重） |
+| ③ 实仓杀估值闸 | `smalltools/daemon/_holdings_flow_daemon.py` `_fed_hike_phase` + A2 段 | 首加息后 10~60 日对 PE>50 / 亏损持仓推风险提示（24h 去重） |
 
 ## 五、方法论备注
 

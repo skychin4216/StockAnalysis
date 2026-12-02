@@ -1,7 +1,7 @@
 <#
   stock-daemon skill —— 启动后台守护【2026-09-19 改为薄封装】
 
-  实现已收敛到 `smalltools/_daemon_ctl.py`（exe 守护 Tab / codebuddy / 命令行**共用同一个实现**，
+  实现已收敛到 `smalltools/daemon/_daemon_ctl.py`（exe 守护 Tab / codebuddy / 命令行**共用同一个实现**，
   避免三套逻辑漂移）。本脚本保留旧入口与旧参数（-Daemon）兼容，实际逻辑全部转发。
 
   用法（与旧版一致）：
@@ -10,10 +10,10 @@
     可用值：all | publish | scan | holdings | bridge
 
   等价新用法（推荐）：
-    python smalltools/_daemon_ctl.py start all
-    python smalltools/_daemon_ctl.py status --json      # 机器可读（含心跳/假死判定）
-    python smalltools/_daemon_ctl.py logs publish 50    # 日志尾部
-    python smalltools/_daemon_ctl.py send publish "..."  # 给守护发指令
+    python smalltools/daemon/_daemon_ctl.py start all
+    python smalltools/daemon/_daemon_ctl.py status --json      # 机器可读（含心跳/假死判定）
+    python smalltools/daemon/_daemon_ctl.py logs publish 50    # 日志尾部
+    python smalltools/daemon/_daemon_ctl.py send publish "..."  # 给守护发指令
 #>
 param(
   [string]$Daemon = "all",
