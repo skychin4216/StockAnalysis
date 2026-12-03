@@ -63,7 +63,7 @@ class _CostThread(QThread):
         try:
             if _SMALL not in sys.path:
                 sys.path.insert(0, _SMALL)
-            import chip_dist as _chip_dist  # noqa: E402
+            from signals import chip_dist as _chip_dist # noqa: E402
             self.line.emit("代码  名称  现价 | 套牢盘成本(+%) / 主力成交密集(+%) / 被守护底线(+%, 守/破)")
             for c in self.codes:
                 try:

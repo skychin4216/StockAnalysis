@@ -102,7 +102,7 @@ def dynamic_codes(days=None):
     """
     d = int(days or os.environ.get("SHORT_HOT_DAYS", "5"))
     try:
-        import hot_stock_pool as P
+        from screen import hot_stock_pool as P 
         codes = P.recent(d)
         if codes:
             return codes

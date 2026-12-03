@@ -29,7 +29,7 @@ import time as _time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kline.kline_store import load_store
-from main_force import detect as mf_detect
+from signals.main_force import detect as mf_detect
 
 # ── 维度定义：权重和为 1；权重越高 = 该维度对「是不是真受益票」判别力越强 ──
 # 对齐说明（避免与手机端 Agent 2 / pipeline_agent_2 双写卖水人逻辑）：

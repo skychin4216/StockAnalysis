@@ -11,7 +11,7 @@
 --universe pool_all = 累积池全量盘点；--universe full = 静态 midcap 2617（仅供审计）。
 
 用法：
-  python smalltools/hot_stock_pool.py --sync --stat     # 先更新累积池
+  python smalltools/screen/hot_stock_pool.py --sync --stat     # 先更新累积池
   python smalltools/ingest/expand_kstore.py --store data/kline_store_short.json --days 5
   python smalltools/ingest/expand_kstore.py --days 1           # 只取当天热门
 """
@@ -182,7 +182,7 @@ def main():
     if args.universe in ('hot', 'pool_all'):
         # 2026-11-11 用户口径：新建累积池（只从 龙头/行业/概念 三源新增、永不删除），
         # 短线只取近 N 天热门；K 线按热门代码映射到 small_pool 后按需拉取。
-        import hot_stock_pool as P
+        from screen import hot_stock_pool as P 
         P.sync()
         if args.universe == 'hot':
             codes = P.recent(args.days)

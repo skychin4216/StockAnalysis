@@ -39,8 +39,8 @@ def t_import():
     from resonance import resonance_ambush as A 
     from resonance import resonance_executor as E 
     from resonance import resonance_gate as G 
-    import bench_gate as B
-    import candidate_resonance_filter as C
+    from screen import bench_gate as B 
+    from screen import candidate_resonance_filter as C 
     import publish_candidates as P
     return True, "all core modules import OK"
 

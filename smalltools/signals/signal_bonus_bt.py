@@ -39,7 +39,7 @@ if HERE not in sys.path:
 
 from bt import bt_2020 as BT # noqa: E402
 from market import market_env as ME # noqa: E402
-import regime_gate as RG      # noqa: E402
+from screen import regime_gate as RG # noqa: E402
 
 HORIZONS = (5, 10, 20)
 OUT = os.path.join(os.path.dirname(HERE), "data", "_stats", "signal_bonus_bt.json")

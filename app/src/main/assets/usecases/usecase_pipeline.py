@@ -4708,7 +4708,7 @@ def _generate_orders(ctx, node, inputs):
     _rg = os.environ.get("REGIME_GATE", "coef").lower()
     if _rg in ("coef", "on", "report"):
         try:
-            import regime_gate as _regime_gate
+            from screen import regime_gate as _regime_gate 
             _rg_pe = float(os.environ.get("REGIME_PE_HIGH", "60") or 60)
             _rg_ov = int(os.environ.get("REGIME_OVERSOULD", "8") or 8)
             _rg_cd = float(os.environ.get("REGIME_CRASH_DROP", "5") or 5)
@@ -4739,7 +4739,7 @@ def _generate_orders(ctx, node, inputs):
     #   env QUALITY_GATE=off/report/coef 可覆盖。当前只挂 PC 主算钩子（§3.2：PC 主算优先）；
     #   APK 本地兜底尚未镜像该系数闸门（历史遗留，非「APK 不该算」）。
     try:
-        import quality_gate as _qg
+        from screen import quality_gate as _qg 
         _scored_q, _q_report = _qg.apply_quality_coef(scored, cache)
         if _q_report:
             ctx.notes.append("[%s] 🧪 %s"
@@ -4988,7 +4988,7 @@ def _generate_orders(ctx, node, inputs):
             ctx.notes.append("[%s] Agent打分排序不可用（按原 DAG 分执行）：%s"
                              % (node.id, e))
 
-    # ── 2026-11-16 大盘闸（用户口径「非常重要」；算法单一事实源 = smalltools/bench_gate.py）──
+    # ── 2026-11-16 大盘闸（用户口径「非常重要」；算法单一事实源 = smalltools/screen/bench_gate.py）──
     #   基准：688→科创50 / 300·301→创业板 / 其余(传统·高息·能源)→上证；本机缺指数日线回落上证
     #   放行：基准买点共振 >= benchMinStrong(默认2) 档 **或** 基准收盘站上 MA20
     #         两者都不满足 → 这只票不建仓（股价下跌时做T价差补不回持仓亏损）
@@ -4999,7 +4999,7 @@ def _generate_orders(ctx, node, inputs):
     _bench_blocked = []
 
     def _bench_allow(cid, nm):
-        import bench_gate as _BG  # noqa: PLC0415
+        from screen import bench_gate as _BG # noqa: PLC0415
         _a, _t, _b, _st = _BG.gate_from_cache(cache, cid, nm, "", _bench_min, _bench_states)
         return _a, _t
 
@@ -5016,7 +5016,7 @@ def _generate_orders(ctx, node, inputs):
         # 做成通用事件闸（定增/减持/问询/立案…），数据源 data/_placement_plan.json。
         # 放在 ST 剔除之后、三重拦截之前：全部 usecase（三周期/ETF/资金流）一处生效。
         try:
-            import placement_gate as _PG
+            from screen import placement_gate as _PG 
             _ph = _PG.hit(cid)
             if _ph:
                 ctx.notes.append("[%s] 🚫 %s(%s) 命中事件拦截：%s，不生成订单"
@@ -5877,7 +5877,7 @@ def _main_force_stage_node(ctx, node, inputs):
 
     补齐此前只有「主力建仓」（inst_buy_recent 十大流通股东）的缺口，形成完整生命周期：
         建仓 BUILD → 拉升 PULL → 洗盘 WASH → 出货 DUMP
-    与 Kotlin `MainForceStageNode` 及 `smalltools/main_force.py::detect()` **同口径同阈值**
+    与 Kotlin `MainForceStageNode` 及 `smalltools/signals/main_force.py::detect()` **同口径同阈值**
     （单一事实源在 main_force.py，Kotlin 侧为其移植）。
 
     config：sourceNode=n_direction、topN=120。
@@ -5898,7 +5898,7 @@ def _main_force_stage_node(ctx, node, inputs):
     asof = getattr(ctx, "asof", "") or ""
 
     try:
-        import main_force as _MF          # noqa: PLC0415
+        from signals import main_force as _MF # noqa: PLC0415
         store = _asof_store(asof)
     except Exception as e:                 # noqa: BLE001
         out = {"as_of": asof, "n": 0, "n_tagged": 0, "counts": {}, "rows": rows,
@@ -5962,7 +5962,7 @@ def _main_force_continuity_node(ctx, node, inputs):
     stable_set = set(str(cfg.get("stableStages", "BUILD,PULL")).split(",")) or {"BUILD", "PULL"}
 
     try:
-        import main_force as _MF          # noqa: PLC0415
+        from signals import main_force as _MF # noqa: PLC0415
         store = _asof_store(asof)
     except Exception as e:                 # noqa: BLE001
         out = {"as_of": asof, "n": len(rows), "kept": len(rows), "removed": 0,
@@ -6370,7 +6370,7 @@ def _etf_rsi(vals, n=6):
 
 # ── 技术假设摘要（2026-09-10 双端同源）────────────────────────────────────
 # 与 APK `strategy/analysis/TechTags.kt` 逐行同口径，同时对齐
-# smalltools/technicals.py 的 rich_tag 命名。ETF 行 / 三周期选股结果表共用。
+# smalltools/signals/technicals.py 的 rich_tag 命名。ETF 行 / 三周期选股结果表共用。
 def _etf_ema(vals, n):
     """EMA 序列（种子取首值），与 APK TechTags.emaSeries 同口径。"""
     if not vals:
@@ -9710,7 +9710,7 @@ def _n_t_trade_import(ctx, node, inputs):
 
 def _register_vp_gate():
     try:
-        import vp_pipeline as _vp_pipeline
+        from signals import vp_pipeline as _vp_pipeline 
         NODE_IMPLS["vp_quality_gate"] = _vp_pipeline.run
         return True
     except Exception as _e:  # noqa: BLE001
@@ -9763,7 +9763,7 @@ WBO_REGISTERED = _register_wbo()
 
 def _register_pre_launch():
     try:
-        from pre_launch_scanner import _n_pl_load, _n_pl_compute, _n_pl_output
+        from screen.pre_launch_scanner import _n_pl_load, _n_pl_compute, _n_pl_output
         @register('pre_launch_load')
         def _pl_load(ctx, node, inputs):
             return _n_pl_load(ctx, node, inputs)

@@ -25,7 +25,7 @@ for _p in (_TOOLS, _ROOT):
         sys.path.insert(0, _p)
 ROOT = _ROOT  # 兼容正文原变量名
 from kline.kline_store import load_store
-import chip_dist as _chip_dist
+from signals import chip_dist as _chip_dist 
 
 STORE = load_store()
 

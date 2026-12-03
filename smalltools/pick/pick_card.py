@@ -40,7 +40,7 @@ def latest_groups(max_per_group: int = 4) -> Tuple[str, Dict[str, List[Dict[str,
     d = json.load(open(CAND_FILE, encoding="utf-8"))
     try:
         from kline.kline_store import load_store      # noqa: PLC0415
-        from chip_dist import summary as chip   # noqa: PLC0415
+        from signals.chip_dist import summary as chip   # noqa: PLC0415
         store = load_store()
     except Exception:                            # noqa: BLE001
         store, chip = {}, None

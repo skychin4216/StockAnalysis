@@ -28,7 +28,7 @@ sys.path.insert(0, TOOLS)
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from kline.kline_store import load_store
-import chip_dist as _chip_dist
+from signals import chip_dist as _chip_dist 
 
 LEDGER = os.path.join("data", "selection_records", "engine_live", "pick_history_ledger.jsonl")
 store = load_store()

@@ -477,7 +477,7 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
     # 2026-11-27 通用规则：大盘下跌趋势时优先「得分高+市值小+单价低」。
     # 只调整优先顺序，不动任何风控闸门；非下跌市原样返回。
     try:
-        from regime_pick_rank import rank as _regime_rank
+        from screen.regime_pick_rank import rank as _regime_rank
         ranked, _reg, _rnote = _regime_rank(ranked, price_map)
         if _rnote: print("[regime_pick] " + _rnote)
     except Exception:

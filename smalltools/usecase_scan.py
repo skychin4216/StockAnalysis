@@ -26,7 +26,7 @@ from idea_scan import (  # noqa: E402
     load_cache, collect, build_paths, sim_path, SELL_GRID, ENVS,
     INDEXES, ZT,
 )
-from pool_filters import build_sector_ret_table  # noqa: E402
+from screen.pool_filters import build_sector_ret_table  # noqa: E402
 
 OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_records")
 USECASE_CARD = os.path.join(OUT_DIR, "usecase_matrix.json")

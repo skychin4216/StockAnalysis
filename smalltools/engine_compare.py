@@ -15,10 +15,10 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
 from review import review_tools as RT 
-from technicals import analyze
+from signals.technicals import analyze
 from sector import sector_quote as SQ 
 from market import board_peg_report as BP 
-import chip_dist as CD
+from signals import chip_dist as CD 
 
 COLS = ["股票名称", "代码", "周期/做T", "主力成本", "机构股", "国家队", "PE静", "PB",
         "营收%", "净利%", "ROE%", "PEG", "距60日高", "今日", "所属ETF", "趋势图谱",

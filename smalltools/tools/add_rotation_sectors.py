@@ -28,7 +28,7 @@ sys.path.insert(0, TOOLS)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from tools.add_leaders import fetch_full  # noqa: E402
-from rotation_engine import ROTATION_SECTORS  # noqa: E402
+from screen.rotation_engine import ROTATION_SECTORS  # noqa: E402
 from market import market_db as _market_db # noqa: E402
 from kline import kline_store as _kline_store 
 

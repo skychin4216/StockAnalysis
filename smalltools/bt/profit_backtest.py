@@ -34,7 +34,7 @@ for _p in (_TOOLS, _ROOT):
         _sys.path.insert(0, _p)
 
 from backtest.backtest_guangmo import analyze_snaps, PARAMS, get_index_dir, triple_vote, parse_market_regime
-from trend_proto import trend_follow_scan
+from screen.trend_proto import trend_follow_scan
 from kline import kline_store as _kline_store 
 
 CACHE = _kline_store.store_path()

@@ -91,7 +91,7 @@ def _label_of(score):
 # ── 六信号 ──────────────────────────────────────────────────────────────
 def _sig_mainforce(snaps):
     try:
-        from main_force import detect, STAGE_CN
+        from signals.main_force import detect, STAGE_CN
     except Exception:  # noqa: BLE001
         return (None, "—", "主力模块不可用")
     try:

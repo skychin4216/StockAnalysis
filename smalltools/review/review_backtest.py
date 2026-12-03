@@ -33,7 +33,7 @@ import bootstrap as _bs_path
 _bs_path.ensure_path()
 
 from review import review_nodes as R # noqa: E402
-from main_force import detect as mf_detect  # noqa: E402
+from signals.main_force import detect as mf_detect  # noqa: E402
 
 BENCH = "sh000001"
 

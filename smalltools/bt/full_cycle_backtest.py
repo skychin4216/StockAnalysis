@@ -30,7 +30,7 @@ import bootstrap as _bs_path
 _bs_path.ensure_path()
 
 from backtest.backtest_guangmo import analyze_snaps, PARAMS, get_index_dir, triple_vote
-from pool_filters import extra_filter
+from screen.pool_filters import extra_filter
 from kline import kline_store as _kline_store 
 
 CACHE = _kline_store.store_path()

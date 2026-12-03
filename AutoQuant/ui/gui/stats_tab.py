@@ -220,7 +220,7 @@ class StatsTab(QWidget):
         if not self.st_dir or not self.py:
             self.scan_status.setText("需要 smalltools 目录 + python 解释器")
             return
-        script = os.path.join(self.st_dir, "big_yang_low_pos.py")
+        script = os.path.join(self.st_dir, "select/big_yang_low_pos.py")
         self.scan_status.setText("⏳ 扫描中（加载 kline_store 约 20s）…")
         self.scan_proc = QProcess(self)
         self.scan_proc.setWorkingDirectory(self.st_dir)

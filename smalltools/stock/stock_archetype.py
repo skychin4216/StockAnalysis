@@ -31,7 +31,7 @@ sys.path.insert(0,HERE)
 ROOT=os.path.dirname(HERE)
 sys.path.insert(0,ROOT)
 from kline import kline_store as K 
-import style_profile as SP
+from signals import style_profile as SP 
 
 OUT=os.path.join(ROOT,'data','params','archetypes.json')
 

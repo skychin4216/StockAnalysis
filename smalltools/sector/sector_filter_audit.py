@@ -18,7 +18,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
 from kline import kline_store as K # noqa: E402
-import pool_filters as PF          # noqa: E402
+from screen import pool_filters as PF # noqa: E402
 
 LOOKBACK, FORWARD, N_DAYS = 20, 5, 120
 THR = PF.SECTOR_THRESHOLD

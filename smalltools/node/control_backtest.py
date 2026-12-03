@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from node import control_identify as ci # noqa: E402
-import main_force as MF         # noqa: E402
+from signals import main_force as MF # noqa: E402
 
 MIN_LOOK = 120
 FWD = (5, 10, 20, 60)

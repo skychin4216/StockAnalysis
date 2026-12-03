@@ -90,7 +90,7 @@ def analyze(snaps, chip=None):
 def batch(secids, store, workers=4):
     """批量：secids → {secid: herding 结果}（含筹码）。"""
     try:
-        import chip_dist as _chip_dist
+        from signals import chip_dist as _chip_dist 
     except Exception:  # noqa: BLE001
         _chip_dist = None
     out = {}

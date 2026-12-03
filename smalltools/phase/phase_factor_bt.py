@@ -43,7 +43,7 @@ _bs_path.ensure_path()
 
 from bt import bt_2020 as BT # noqa: E402
 from market import market_env as ME # noqa: E402
-import gsp_diffusion as GSP        # noqa: E402
+from signals import gsp_diffusion as GSP # noqa: E402
 from phase import phase_core as PC # noqa: E402
 from phase import phase_factors as PF # noqa: E402
 import sector_launch as SL         # noqa: E402

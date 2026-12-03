@@ -37,7 +37,7 @@ sys.path.insert(0, TOOLS)
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)  # 仓库根（data/ 在根目录）
 sys.path.insert(0, HERE)
-import chip_dist as _chip_dist  # noqa: E402
+from signals import chip_dist as _chip_dist # noqa: E402
 
 INST_TYPES = {"基金", "公募", "社保", "险资", "QFII", "北向", "国家队", "养老金", "信托", "私募", "外资"}
 

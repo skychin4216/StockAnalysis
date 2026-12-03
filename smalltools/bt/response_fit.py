@@ -36,7 +36,7 @@ from self_review import (  # noqa: E402
     RISK_LV_NORMAL, RISK_LV_ROTATE, RISK_LV_STORM,
     L2_DIV, L2_AVG1D, L3_AVG1D_ANY, L3_AVG1D_SH, L3_MA20_AVG1D, L3_AVG3D,
 )
-import volume_confirm as vc  # noqa: E402
+from signals import volume_confirm as vc # noqa: E402
 
 PERIODS = ["短线", "中线", "长线"]
 S3 = ["sh000001", "sz399001", "sz399006"]

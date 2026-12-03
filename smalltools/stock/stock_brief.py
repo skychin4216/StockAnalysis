@@ -44,7 +44,7 @@ def main():
 
     from review.review_tools import _Bars
     from sector.sector_quote import quotes
-    from main_force import detect
+    from signals.main_force import detect
 
     bars = _Bars()
     fund = quotes([(c, n, "") for c, n in CODES]) or {}
@@ -77,7 +77,7 @@ def main():
             d["above_ma20"] = c > ma20
             d["above_ma60"] = c > ma60
             try:
-                from chip_dist import compute
+                from signals.chip_dist import compute
                 ch = compute(snaps[-120:])
                 d["avg_cost"] = round(ch.get("avg_cost") or 0, 2)
                 d["profit_ratio"] = round(ch.get("profit_ratio") or 0, 1)

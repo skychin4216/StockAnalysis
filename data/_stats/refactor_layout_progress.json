@@ -1,5 +1,5 @@
 {
- "status": "第1-40批完成 618 个模块搬迁 + 719 个脚本去前缀；批次40 把剩余回测/拟合/walk-forward 51 个并入 bt/、4 个报告并入 report/、5 个统计并入 stats/；root_py 210→150；每批过 compileall + pyflakes + 宿主导入，spec/bat hiddenimports 同步",
+ "status": "第1-41批完成 669 个模块搬迁 + 719 个脚本去前缀；批次41 新增 screen/（选股池/闸门/策略，30）与 signals/（形态/量价/风格/session，21）；select/ 因与标准库 select 同名改为 screen/；root_py 150→99；每批过 compileall + pyflakes + 宿主导入，spec/bat hiddenimports 同步",
  "groups": {
   "bt": "回测/拟合/网格/消融/统计评估（=backtest）",
   "trade": "交易/订单/网关/风控/持仓",
@@ -184,13 +184,14 @@
     "note": "新增 first_limit/(8), intraday/(4); first_limit_gate/limit_streak_hint/intraday_t_signal 等宿主改为包限定 import; t_trade_usecase/publish_candidates 导入通过; 12 模块 find_spec + compileall 通过"
    }
   },
-  "total": 661,
+  "total": 712,
   "batch33_34": 70,
   "batch35_36": 70,
   "batch37": 27,
   "batch38": 48,
   "batch39": 35,
-  "batch40": 60
+  "batch40": 60,
+  "batch41": 51
  },
  "renamed": {
   "batch29": {
@@ -206,9 +207,11 @@
   }
  },
  "layout_now": {
-  "root_py": 150,
   "bt": 135,
   "tools": 115,
+  "root_py": 99,
+  "screen": 30,
+  "signals": 26,
   "t": 24,
   "qmt": 21,
   "market": 20,
@@ -248,7 +251,6 @@
   "intraday": 5,
   "loss": 5,
   "macro": 5,
-  "signals": 5,
   "swing": 5,
   "tech": 5,
   "flow": 4,
@@ -261,6 +263,7 @@
   "stat3": 3,
   "trace": 3,
   "unwind": 3,
+  "select": 1,
   "_records": 1,
   "data": 0,
   "output": 0,

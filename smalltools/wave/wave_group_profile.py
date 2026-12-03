@@ -69,7 +69,7 @@ def classify_style(snaps):
     try:
         from stock import stock_archetype as SA 
         f=None
-        import style_profile as SP
+        from signals import style_profile as SP 
         f=SP.features(snaps)
         atr=f.get('atr_pct',0); weave=SA.weave_score(snaps)
         if atr<2.5 or weave>=0.3: return 'WEAVE'

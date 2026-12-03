@@ -130,8 +130,8 @@ def main():
     args = ap.parse_args()
 
     from kline import kline_store as _kline_store 
-    import vp as _vp
-    import chip_dist as _chip_dist
+    from signals import vp as _vp 
+    from signals import chip_dist as _chip_dist 
 
     picks = parse_pushes(args.days)
     if not picks:

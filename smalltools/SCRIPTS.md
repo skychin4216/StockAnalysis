@@ -695,8 +695,8 @@ python year_backtest.py > out_year.txt
 - `smalltools/pick/pick_grade.py`（新，**单一事实源**）：万1免五成本模型 → 保本倍数精确解 `x = 1.00011/0.99939 ≈ 1.0007205`（+0.072%），实盘取整 **1.001 倍（+0.1%）**；四档 `亏损<0.1% / 合格0.1~1% / 良好1~3% / 优秀≥3%`。提供 `fee_breakdown / breakeven_ratio / net_return / grade / grade_dist`。收敛了此前散在 `pick_eval.py`(`PICK_FEE_RATE`)、`stats_workbench.py`、`param_stats.py`、`pick_accuracy_real.py`、`signal_ledger.py` 的重复阈值。⚠ `exchange.py` 的 0.35%/笔是回测净值仿真口径，不是实盘费率。
 - `smalltools/pick/pick_hit_rate.py`（增）：`agg()` 新增 `grade_close`（区间最佳收盘）/ `grade_high`（可挂止盈单）/ `grade_f5`（时点对照）四档分布，JSON 带 `grade_caliber`，终端多打一段四档表 + 全池基准行。手册 §53。
 - `smalltools/dividend/dividend_long_bt.py`（新）：高股息「至少一年」布局回测。池=`POOL_GROUPS`，入场=历史 TTM 股息率≥5%（无未来函数）+pos60≤35+60日冷却，持有 H=20/60/120/250/500 交易日；双基准（上证 + 全池等权抽样）；`plus_div` 为含分红上界（前复权会重复计，只作参考）；按持有期/年/行业汇总。结论见手册 §54，机器可读 `data/_stats/dividend_long_bt.json`。
-- `smalltools/quality_gate.py`（新，**已接生产**）：读 `data/_pick_quality_gate.json`（`status=applied` / `applied_to_production=true` / `mode=coef`），对 `scored` 做 PE 软降权（≤50 ×1.10 / >50 或亏损 ×0.85 / 缺失 ×1.00），只改排序不删票。接在 `app/src/main/assets/usecases/usecase_pipeline.py` 的 `_generate_orders`（regime 闸门之后）；env `QUALITY_GATE=off|report|coef` 可回退。手册 §55。
-- `smalltools/regime_gate.py`（修真 bug）：`_load_pe_map()` 此前恒返回空（选错 `_em_perf_hist.json` + 该类文件根本没有 pe 字段）→ regime 高 PE 降权从未生效。改读 `round_tables/*.csv` 的「PE静」列（最近 14 份、裸码+前缀全码键），与质量闸门验证特征同源。
+- `smalltools/screen/quality_gate.py`（新，**已接生产**）：读 `data/_pick_quality_gate.json`（`status=applied` / `applied_to_production=true` / `mode=coef`），对 `scored` 做 PE 软降权（≤50 ×1.10 / >50 或亏损 ×0.85 / 缺失 ×1.00），只改排序不删票。接在 `app/src/main/assets/usecases/usecase_pipeline.py` 的 `_generate_orders`（regime 闸门之后）；env `QUALITY_GATE=off|report|coef` 可回退。手册 §55。
+- `smalltools/screen/regime_gate.py`（修真 bug）：`_load_pe_map()` 此前恒返回空（选错 `_em_perf_hist.json` + 该类文件根本没有 pe 字段）→ regime 高 PE 降权从未生效。改读 `round_tables/*.csv` 的「PE静」列（最近 14 份、裸码+前缀全码键），与质量闸门验证特征同源。
 - `smalltools/publish_candidates.py`（增）：`_new_strategy_section()` 生成 19 列「🐉 龙头/连板战法」展示段（当日 `data/_dragon_head.json` 优先，非当日离线重放 `_dragon_head.pick(with_quote=False)` 并落盘，同日内存缓存）；`_build_candidate_sections` 默认隐藏 `恐慌日抄底 / ETF top 5 / ETF 当日选股` 三段（env `SHOW_WEAK_SECTIONS=1` 恢复），新段 env `NEW_STRATEGY_SECTION=0` 可关。
 - APK 体验修复（任务 4/5）：`StockEntityExtractor.resolveSync()` 加 `normalizeForLookup/lookupOne`（剥离动词+周期词、按空格分词、最长优先），`ChatTabFragment.resolveTarget()` 改为**本地名称解析优先于 parseFocus 与 LLM 兜底**（修「分析瑞芯微短线中线产线→0分 / 分析闽发→长文 / 分析闽发铝业→环境研判」三态抖动）；`PeriodDeepAnalysisRunner` 把「无日线导致的 0 分」改成明确数据缺失提示；`runGeneralChat` 回答约束加「300 字 / 5 要点」；`StockDeepAnalysisNode` 报告头「豆包体系环境研判」→「🧭 大盘环境」。菜单：`fragment_chat.xml` / `activity_chat.xml` 删右上角 `btnMenu`，`ChatTabFragment` / `ChatActivity` 把「修改标题 / 清空对话 / 历史对话」并入左侧 `btnDrawer` 两条杠菜单，删「已记忆的偏好 / 清除偏好记忆 / 数据源诊断」三个入口（数据源诊断只把多源行情健康状态打 logcat，后台 `healthCheck` 照常跑）。
 - ⚠ 未改：`rank>5` 排序修正（rank 是归档表跨段累加行序，不是段内分数排名，直接反转截断会搞错口径，需先做段内隔离实验）。
@@ -1002,7 +1002,7 @@ python year_backtest.py > out_year.txt
   避免 `deleteByDate()` 误清空 PC 主算/手动/竞价候选。`HoldingsManagementNodes.kt`：
   加仓候选先过基本面风险闸（破净/亏损/高PE），发布出口按票码抑制同票 `💡` 建议
   （修「亏损/破净 + 加仓候选」矛盾通知）。
-- 【4】`smalltools/shrink_smallcap.py`（新，正式脚本）：缩量（上证当日量/前5日均量 <0.95）时
+- 【4】`smalltools/screen/shrink_smallcap.py`（新，正式脚本）：缩量（上证当日量/前5日均量 <0.95）时
   扫「当日涨停 + 近 10 日内有过 ≤-8% 大跌」超跌反包票，按腾讯**实时**总市值升序给分
   并并入短线候选。`fund_guard.py` 加 `volume_shrink()` / `regime_params(shrink=)` /
   `apply_fund_guards(small_cap_boost=)`：缩量档 `min_cap` 100/120→30 亿、关龙头加权、
@@ -1233,7 +1233,7 @@ APK 用户备选池 → PC 备选池**单向**同步：APK 用户新增股票（
 基准：688→科创50 / 300·301→创业板 / 其余→上证（缺日线回落上证）；放行 = 基准买点共振≥2 档 **或** 站上 MA20。
 共振口径不压缩（idx∈[n-1-2, n-1] 直接数信号），窗口 120 根（与 APK 一致）。
 调用：usecase_pipeline.generate_orders（benchGate=on/report/off）、_watch_resonance_buy。
-用法：python smalltools/bench_gate.py sh600141 sz300750 → 打印每只票的基准判定。
+用法：python smalltools/screen/bench_gate.py sh600141 sz300750 → 打印每只票的基准判定。
 
 ### add_kline_codes.py  池外票补日线（2026-11-16）
 python smalltools/add_kline_codes.py --from-watch --from-holdings / 直接给代码。

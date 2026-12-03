@@ -236,7 +236,7 @@ def _signal_points(snaps):
     # 进入排列当天=买点，跌出排列当天=卖点。与 APK TrendGate.classicUptrend 同口径。
     # 只做状态翻转检测，触发日落在翻转当天（不滞后）。
     try:
-        from trend_gate import classic_uptrend as _cu
+        from screen.trend_gate import classic_uptrend as _cu
         b, s = [], []
         prev_up = False
         for t in range(59, n):

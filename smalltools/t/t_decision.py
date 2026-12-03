@@ -252,7 +252,7 @@ def decide(prev_close, open_, state="OSCILLATION", slot="", amplitude_ok=True,
     #   → 弱势高抛后常回不来（期末 45% 仍持现金），做T 是负期望，只在强势做。
     if apply_bench_gate and bench_snaps is not None and r["action"] != HOLD:
         try:
-            from bench_gate import state_of_snaps, text_of
+            from screen.bench_gate import state_of_snaps, text_of
             bst = state_of_snaps(bench_snaps, bench_min_strong)
             if bst is not None:
                 out["bench"] = bst

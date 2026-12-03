@@ -417,7 +417,7 @@ def _board_snapshot(cache, max_boards=40, max_stocks=40, min_bars=160, pool_code
     （纯当天实时）+ 两者融合系数。见 docs §29：启动信号只有 +0.6~0.7pp/20日，
     所以只作为排序系数使用，不做硬筛。
     """
-    from gsp_diffusion import board_features
+    from signals.gsp_diffusion import board_features
     try:
         from sector_launch import judge as _launch_judge
     except Exception:  # noqa: BLE001
@@ -1209,7 +1209,7 @@ def phase_veto(ctx, node, inputs):
             _yby_ok = False
             if str(os.environ.get("PHASE_ENGULF_EXEMPT", os.environ.get("PHASE_YBY_EXEMPT", "0"))).strip().lower() in ("1","on","true","yes") and len(snaps) >= 6:
                 try:
-                    from engulf_bull import engulf_detect as _engulf_detect
+                    from signals.engulf_bull import engulf_detect as _engulf_detect
                     _yby_ok = bool(_engulf_detect(snaps, len(snaps)-1, 1.0))
                 except Exception:
                     _yby_ok = False

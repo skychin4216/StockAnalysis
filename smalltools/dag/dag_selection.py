@@ -47,7 +47,7 @@ except Exception:
     _HAS_RESONANCE = False
 
 try:
-    from divergence import divergence_3d, divergence_score, divergence_regime_coef
+    from signals.divergence import divergence_3d, divergence_score, divergence_regime_coef
     _HAS_DIVERGENCE = True
 except Exception:
     _HAS_DIVERGENCE = False

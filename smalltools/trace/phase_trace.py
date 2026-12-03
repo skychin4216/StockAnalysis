@@ -35,7 +35,7 @@ HERE = _TOOLS
 ROOT = _ROOT
 
 from node import control_identify as ci 
-import main_force as mf
+from signals import main_force as mf 
 
 MIN_LOOK = 120
 FWD = (5, 20, 60)
@@ -175,7 +175,7 @@ def phase_of(ctrl, mf_stage, pos60, gain20, pull, volr, up_share, trapped, inst)
     return '震荡', '观望'
 
 
-import chip_dist as _chip_dist
+from signals import chip_dist as _chip_dist 
 
 def _classify_window(win, code, mv_t):
     fstore = {code: {'snaps': win, 'name': STORE.get(code, {}).get('name', '')}}

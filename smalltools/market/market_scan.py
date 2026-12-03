@@ -30,7 +30,7 @@ import time
 sys.path.insert(0, TOOLS)
 import requests  # noqa: E402
 from industry_map import build_industry  # noqa: E402
-from rotation_engine import load_cache as rotation_load_cache, rotate as rotation_rotate  # noqa: E402
+from screen.rotation_engine import load_cache as rotation_load_cache, rotate as rotation_rotate  # noqa: E402
 from push import push_channel # noqa: E402
 import news.news_watch as _news_watch  # noqa: E402
 
@@ -308,7 +308,7 @@ def collect_all():
 def collect_session_factor():
     """大盘时段因子（早盘下杀企稳 / 尾盘勿追），用上证指数当日分时判定。"""
     try:
-        import session_factor as _session_factor
+        from signals import session_factor as _session_factor 
         f = _session_factor.session_factor_for("sh000001")
         out = {
             "morning_verdict": f.morning_verdict,

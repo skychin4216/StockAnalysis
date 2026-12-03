@@ -21,7 +21,7 @@ sys.path.insert(0, TOOLS)
 sys.path.insert(0, TOOLS)
 sys.path.insert(0, ROOT)
 
-from pool_filters import build_sector_ret_table, sector_ret20
+from screen.pool_filters import build_sector_ret_table, sector_ret20
 from kline import kline_store as _kline_store 
 
 CACHE = _kline_store.store_path()

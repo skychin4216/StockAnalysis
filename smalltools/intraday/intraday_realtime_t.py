@@ -29,7 +29,7 @@ HERE=TOOLS; TOOLS=os.path.dirname(HERE)
 sys.path.insert(0,HERE); sys.path.insert(0,TOOLS)
 ROOT=os.path.dirname(TOOLS)
 from intraday.intraday_t_signal import load_minute
-from session_profile import load as load_profile, seg_of
+from signals.session_profile import load as load_profile, seg_of
 
 
 def _vwap(bars):

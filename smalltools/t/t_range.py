@@ -557,7 +557,7 @@ def refine(rng, stock_open, market_gap=0.0, sector_chg=0.0, breadth=None,
             pass
         _bc = "sh000001"
         try:
-            from bench_gate import bench_of
+            from screen.bench_gate import bench_of
             _bc = bench_of(full_code(code))
         except Exception:
             pass

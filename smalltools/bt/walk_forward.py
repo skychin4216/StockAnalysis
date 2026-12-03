@@ -38,7 +38,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from backtest.backtest_guangmo import analyze_snaps, PARAMS, compute_hotness, ensure_sector_context
 from bt.full_cycle_backtest import load_cache, market_state, simulate_trade, stats, SELL_RULES, sell_rule_for, APK_PARAMS_JSON
-from pool_filters import extra_filter
+from screen.pool_filters import extra_filter
 from market import market_db as _market_db # noqa: E402  公共数据库：拟合参数归档
 
 # ── 选股矩阵参数：从 backtest_params.json 的 select_params 加载（与卖出参数同款单一事实源）──

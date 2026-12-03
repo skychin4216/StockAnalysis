@@ -589,7 +589,7 @@ def _ind_tag(snaps):
     """snaps → 紧凑指标串（RSI / SAR / MACD柱趋势 / OBV），样本不足返回 ''。
     与 _technicals 同源；MACD 用连续两日柱体刻画『收窄/扩大』。"""
     try:
-        import technicals as T
+        from signals import technicals as T 
         s = T.analyze(snaps)
         if not s:
             return ""
@@ -644,7 +644,7 @@ def _confirm_note_from_snaps(snaps):
     if len(snaps) < 260:
         return ""
     try:
-        import volume_confirm as vc
+        from signals import volume_confirm as vc 
         i = len(snaps) - 1
         ind = vc.indicators(snaps)
         if vc.is_confirm(snaps, i, ind=ind):
@@ -685,7 +685,7 @@ def _screen_meta(snaps):
     except Exception:
         pass
     try:
-        import technicals as T
+        from signals import technicals as T 
         s = T.analyze(snaps) or {}
         sar = s.get("sar") or {}
         out["sar_dir"] = sar.get("dir")
@@ -816,7 +816,7 @@ def _screen_meta(snaps):
     # 注意：指数 1600 根回测显示底背离**无显著超额**，故仅作观察标记，
     # 不单独构成买卖依据（文案里已注明）。
     try:
-        import technicals as T
+        from signals import technicals as T 
         _d = T.macd_divergence(snaps)
         out["divergence"] = (_d or {}).get("kind") or ""
         out["divergence_txt"] = T.divergence_text(_d)

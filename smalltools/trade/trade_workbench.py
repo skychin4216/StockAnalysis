@@ -190,7 +190,7 @@ def run_workbench(asof=None, period="MID", grade="", no_holdings=False, out=None
     def _chip_data(code, bars):
         """调 _chip_dist.summary 拿主力成本 + 90% 区间，失败返回空。"""
         try:
-            from chip_dist import summary
+            from signals.chip_dist import summary
             cd = summary(code, window=120)
             if not cd or cd.get("error") or cd.get("main_cost") is None:
                 return None, None

@@ -33,7 +33,7 @@ if ROOT not in sys.path:
 from kline import kline_store as K 
 from resonance import resonance_signals as S 
 from resonance import resonance_trade as RT 
-import trend_gate as T
+from screen import trend_gate as T 
 
 OUT = os.path.join(ROOT, "data", "_stats", "resonance_trend_filter_ab.json")
 START = "2024-01-01"

@@ -35,7 +35,7 @@ from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import main_force as mf            # noqa: E402
+from signals import main_force as mf # noqa: E402
 from kline.kline_store import load_store  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

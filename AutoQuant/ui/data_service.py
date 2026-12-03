@@ -461,7 +461,7 @@ class DataService:
                 os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                 '..', 'smalltools')
             sys.path.insert(0, os.path.abspath(smalltools))
-            import rotation_engine as reng
+            from screen import rotation_engine as reng 
             cache = reng.load_cache()
             industry = reng.build_industry()
             all_dates = sorted({s['date'] for ent in cache.values()

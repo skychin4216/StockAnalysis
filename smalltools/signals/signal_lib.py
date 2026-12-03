@@ -192,7 +192,7 @@ def _mainflow_of(code):
 def _chip_avg_cost(code):
     """平均持仓成本（元）：优先 _chip_dist，否则 None。"""
     try:
-        import smalltools.chip_dist as cd
+        import smalltools.signals.chip_dist as cd
         snaps = _snaps_of(code, 120)
         if not snaps:
             return None

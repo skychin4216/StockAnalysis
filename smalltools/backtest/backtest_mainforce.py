@@ -178,8 +178,8 @@ def run_backtest(step: int = 10, start: str = "2020-01-01",
 
 def _sweep_one(args) -> List[Tuple[int, float]]:
     """一只票 → [(主力分数, T+5收益)]。模块级函数（multiprocessing 需要可 pickle）。"""
-    import chip_dist as _chip_dist
-    import vp_pipeline as VP
+    from signals import chip_dist as _chip_dist 
+    from signals import vp_pipeline as VP 
     secid, snaps, st, start = args
     out = []
     n = len(snaps)

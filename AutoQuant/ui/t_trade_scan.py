@@ -29,7 +29,7 @@ from collections import deque
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from technicals import analyze, compute_series, make_tag, annotate_quote, volume_ratio_of
+from signals.technicals import analyze, compute_series, make_tag, annotate_quote, volume_ratio_of
 
 DB_PATH = os.path.join(ROOT, "data", "market_data.db")
 

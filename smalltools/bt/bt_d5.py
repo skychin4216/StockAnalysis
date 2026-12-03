@@ -156,7 +156,7 @@ def collect_from_ledger(cache, cdates, use_gates=True, periods=None, dip_pct=Non
         if belowcost:
             # 「水下」= 现价低于市场加权平均买入价(avg) / 主力成本(main)
             try:
-                import chip_dist as chip
+                from signals import chip_dist as chip 
                 res = chip.compute(sn[:i + 1], window=120)
             except Exception:                                # noqa: BLE001
                 res = {"error": "import"}

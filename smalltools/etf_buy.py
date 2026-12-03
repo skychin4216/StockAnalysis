@@ -201,7 +201,7 @@ def rsi(vals, n=6):
     在超卖区（如 300502：旧 6.44 / 新 8.20）会直接改变低吸候选。统一到 vnpy 口径。
     对数校验见 `_indicators.self_check()`（实测 diff 3e-14）。
     """
-    from indicators import rsi as _wild
+    from signals.indicators import rsi as _wild
     return _wild(vals, n)
 
 

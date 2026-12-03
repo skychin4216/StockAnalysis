@@ -37,24 +37,24 @@ from bt.full_cycle_backtest import INDEXES, load_cache, limit_up_flag, market_st
 from industry_map import build_industry  # noqa: E402
 # 2026-11-19: 板块轮动(rotation_rotate/merge_apk_rotation)已全删——APK无此候选组 concept，
 # 龙头/行业/概念靠前票的共振趋势过滤在 APK 侧完成
-from rotation_engine import macro_div_pref, HIGH_DIVIDEND_SECTORS, oil_high, OIL_HIGH_SECTORS  # noqa: E402
+from screen.rotation_engine import macro_div_pref, HIGH_DIVIDEND_SECTORS, oil_high, OIL_HIGH_SECTORS  # noqa: E402
 from market.market_context import (  # noqa: E402
     build_context, resonance_for, secid_of, flow_match, fetch_intraday_prices)
 from push import push_channel # noqa: E402
 # 技术指标(零依赖纯 Python)：SAR/MACD/KDJ/RSI/CCI/OBV/ATR/MA 单行摘要。
 # exe(frozen) 未打包该模块时静默降级，不影响主流程。
 try:  # noqa: E402
-    from technicals import analyze as _tech_analyze  # noqa: E402
-    from technicals import make_tag as _tech_tag  # noqa: E402
-    from technicals import rich_tag as _tech_rich  # noqa: E402
-    from technicals import sar_alert as _tech_sar_alert  # noqa: E402
+    from signals.technicals import analyze as _tech_analyze  # noqa: E402
+    from signals.technicals import make_tag as _tech_tag  # noqa: E402
+    from signals.technicals import rich_tag as _tech_rich  # noqa: E402
+    from signals.technicals import sar_alert as _tech_sar_alert  # noqa: E402
     _TECHS_OK = True
 except Exception:  # pragma: no cover - frozen exe 旧包缺失时降级
     _TECHS_OK = False
 
 try:  # noqa: E402 - 换手/量比档位标注（旧包缺失时静默降级，不影响 tech 主摘要）
-    from technicals import annotate_quote as _tech_quote  # noqa: E402
-    from technicals import volume_ratio_of as _tech_vr  # noqa: E402
+    from signals.technicals import annotate_quote as _tech_quote  # noqa: E402
+    from signals.technicals import volume_ratio_of as _tech_vr  # noqa: E402
     _QUOTE_OK = True
 except Exception:  # pragma: no cover
     _QUOTE_OK = False
@@ -388,7 +388,7 @@ def ensure_mainforce_data(asof, max_age_h=6):
             subprocess.run([sys.executable, os.path.join(HERE, "lhb.py")],
                            timeout=120, capture_output=True)
         if not fresh(prof):
-            subprocess.run([sys.executable, os.path.join(HERE, "main_force_profile.py")],
+            subprocess.run([sys.executable, os.path.join(HERE, "signals/main_force_profile.py")],
                            timeout=600, capture_output=True)
     except Exception as e:
         print("[mainforce] 预刷新失败(降级，沿用旧数据):", e)
@@ -1030,7 +1030,7 @@ def build_candidates(cache, industry, ctx=None):
     # ③a 缩量低市值 + 超跌反包涨停信号源（2026-11-12 用户口径：资金缩量优先低市值）
     #    正常量能整组不启用；开关 SHRINK_SMALLCAP=on(默认)/report/off。
     try:
-        from shrink_smallcap import merge_into as _shrink_merge
+        from screen.shrink_smallcap import merge_into as _shrink_merge
         groups, _sk_note = _shrink_merge(groups, cache)
         if _sk_note:
             print("[缩量低市值] %s" % _sk_note)
@@ -2536,7 +2536,7 @@ def _chip_cell(snaps):
     try:
         if not snaps or len(snaps) < 30:
             return "—"
-        import chip_dist as _chip_dist
+        from signals import chip_dist as _chip_dist 
         r = _chip_dist.compute(snaps, window=120)
         mc = r.get("main_cost")
         last = r.get("close")
@@ -2554,7 +2554,7 @@ def _trapped_cell(snaps):
     try:
         if not snaps or len(snaps) < 30:
             return "—"
-        import chip_dist as _chip_dist
+        from signals import chip_dist as _chip_dist 
         r = _chip_dist.compute(snaps, window=120)
         tc = r.get("trapped_cost")
         last = r.get("close")
@@ -2572,7 +2572,7 @@ def _floor_cell(snaps):
     try:
         if not snaps or len(snaps) < 30:
             return "—"
-        import chip_dist as _chip_dist
+        from signals import chip_dist as _chip_dist 
         r = _chip_dist.compute(snaps, window=120)
         if "error" in r:
             return "—"
@@ -3622,7 +3622,7 @@ def _big_board_lines(cache, asof):
     # RSI / SAR / MACD / OBV / 均线粘合 / 量比 / 趋势图，并对 MACD 顶/底背离、
     # 锤子线等**关键点**单独点名（这些点往往就是买卖决策点）。
     try:
-        import technicals as _T
+        from signals import technicals as _T 
         tech_parts, key_parts, comments = [], [], []
         for code, disp in _BIG_IDX:
             sl = [s for s in (snaps_map.get(code) or []) if (s.get("date") or "") <= asof]
@@ -4455,7 +4455,7 @@ def mf_focus_keep(data, ctx, cache):
             snaps = _find_cache_snaps(cache, sid)
             if snaps and len(snaps) >= 25:
                 try:
-                    import main_force as MF
+                    from signals import main_force as MF 
                     r = MF.detect(snaps[-120:])
                     if r["stage"] == "BUILD":   # 建仓(51%胜率, 略胜基线)；WASH 噪声排除
                         h["source"] = "efDirect"
@@ -4576,9 +4576,9 @@ def _push_main_candidates(data, cfg, force=False, log=print):
         log("主候选→APK：本轮 0 只，跳过中继")
         return False
     # 2026-11-18 用户Q3：DAG 候选太多（17只）→ 共振≥3 + 趋势向上 + 无强卖 二次过滤。
-    # 单一事实源 smalltools/candidate_resonance_filter.py；CAND_RES_FILTER=0 可关闭对照。
+    # 单一事实源 smalltools/screen/candidate_resonance_filter.py；CAND_RES_FILTER=0 可关闭对照。
     try:
-        import candidate_resonance_filter as _CRF
+        from screen import candidate_resonance_filter as _CRF 
         items, fstats = _CRF.filter_items(items, log=log)
         log("主候选共振+趋势过滤：%s" % fstats)
     except Exception as e:  # noqa: BLE001
@@ -6171,7 +6171,7 @@ def _do_round(slot, dry, use_ctx, log):
         pass
     # 2026-11-27：滚动重建「每票日内时段画像」（低点/高点/拉起概率），盘中实时做T用
     try:
-        import session_profile as _SP
+        from signals import session_profile as _SP 
         _SP.build()
     except Exception:
         pass

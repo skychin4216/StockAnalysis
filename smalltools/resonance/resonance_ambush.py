@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.join(ROOT, "smalltools"))
 from kline.kline_store import load_store                 # noqa: E402
 from t.t_resonance import WIN, MIN_STRONG              # noqa: E402
 from resonance.resonance_signals import _signal_points      # noqa: E402
-import trend_gate as _trend_gate                                    # noqa: E402  2026-11-17 趋势必要条件闸
+from screen import trend_gate as _trend_gate # noqa: E402  2026-11-17 趋势必要条件闸
 from resonance import resonance_trade as _rt # noqa: E402  2026-11-18 共振买入有效性过滤
 from collections import defaultdict                  # noqa: E402
 
@@ -56,7 +56,7 @@ def _bench_of(code):
 def _bench_text(store, code):
     """大盘闸摘要（复用 _bench_gate；失败返回空串）。"""
     try:
-        from bench_gate import state_of_snaps, text_of
+        from screen.bench_gate import state_of_snaps, text_of
         bc = _bench_of(code)
         snaps = ((store.get(bc) or {}).get("snaps")) if isinstance(store.get(bc), dict) else None
         st = state_of_snaps(snaps or [])

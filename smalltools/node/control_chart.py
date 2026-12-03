@@ -37,7 +37,7 @@ plt.rcParams["axes.unicode_minus"] = False
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import chip_dist as _chip_dist  # noqa: E402
+from signals import chip_dist as _chip_dist # noqa: E402
 from node import control_identify as ci # noqa: E402
 
 

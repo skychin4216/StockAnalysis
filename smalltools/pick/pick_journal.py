@@ -165,7 +165,7 @@ def _leftside_metrics(code, sel_date, entry_price, stop, target):
     try:
         snaps = [{'date': b['date'], 'close': b['close'], 'high': b['high'],
                   'low': b['low'], 'volume': b['vol']} for b in bars]
-        from chip_dist import compute
+        from signals.chip_dist import compute
         res = compute(snaps)
         avg_cost = res.get('avg_cost') if not res.get('error') else None
     except Exception:

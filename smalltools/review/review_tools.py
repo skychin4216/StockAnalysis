@@ -337,7 +337,7 @@ def _fund_map(codes_full):
 def _main_cost(snaps):
     """主力成本（移动筹码：前30%大成交日按量加权典型价）。"""
     try:
-        from chip_dist import compute
+        from signals.chip_dist import compute
         r = compute(snaps[-120:])
         return r.get("main_cost") if r and "error" not in r else None
     except Exception:  # noqa: BLE001
@@ -347,7 +347,7 @@ def _main_cost(snaps):
 def _trapped_cost(snaps):
     """套牢盘成本（高位成交密集被套均价）。"""
     try:
-        from chip_dist import compute
+        from signals.chip_dist import compute
         r = compute(snaps[-120:])
         return r.get("trapped_cost") if r and "error" not in r else None
     except Exception:  # noqa: BLE001
@@ -357,7 +357,7 @@ def _trapped_cost(snaps):
 def _floor_str(snaps):
     """被守护底线（阶梯式）+ 守/破状态。"""
     try:
-        from chip_dist import compute, _floor_cost
+        from signals.chip_dist import compute, _floor_cost
         r = compute(snaps[-120:])
         if not r or "error" in r:
             return "—"

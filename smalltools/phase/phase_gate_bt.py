@@ -45,9 +45,9 @@ if HERE not in sys.path:
 
 from bt import bt_2020 as BT # noqa: E402
 from market import market_env as ME # noqa: E402
-import gsp_diffusion as GSP        # noqa: E402
+from signals import gsp_diffusion as GSP # noqa: E402
 from phase import phase_core as PC # noqa: E402
-import main_force as MF            # noqa: E402
+from signals import main_force as MF # noqa: E402
 from phase.phase_coef_bt import fwd_ret, board_stocks   # noqa: E402
 
 OUT = os.path.join(os.path.dirname(HERE), "data", "_stats", "phase_gate_bt.json")

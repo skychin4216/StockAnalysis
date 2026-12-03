@@ -393,7 +393,7 @@ def _check_mainforce(h, state, force_push=False):
 
     # ① 主力生命周期（kline_store 本地数据，零网络）
     try:
-        import main_force as mf
+        from signals import main_force as mf 
         snaps = _snaps_of(secid)
         if snaps and len(snaps) >= 25:
             r = mf.detect(snaps)
@@ -728,7 +728,7 @@ def _check_trim_advice(h, quote, perf, macd, state, force_push=False):
     amp = pred_low = pred_high = None
     if snaps and len(snaps) >= 25:
         try:
-            import main_force as mf
+            from signals import main_force as mf 
             r = mf.detect(snaps)
             mf_stage = r.get("stage", "NONE") or "NONE"
             mf_conf = float(r.get("conf", 0.0) or 0.0)

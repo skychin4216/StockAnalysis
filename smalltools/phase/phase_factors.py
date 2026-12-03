@@ -105,7 +105,7 @@ def vol_ratio(snaps):
 def main_force_factor(snaps, chip=None):
     """返回 (delta, tag, hard_drop)。"""
     try:
-        import main_force as MF
+        from signals import main_force as MF 
     except Exception:
         return 0.0, "mf:不可用", False
     try:
@@ -203,7 +203,7 @@ def control_factor(snaps, code=None):
 def chip_factor(snaps, chip=None):
     if chip is None:
         try:
-            import chip_dist as CD
+            from signals import chip_dist as CD 
             chip = CD.compute(snaps[-120:])
         except Exception:
             return 0.0, "chip:不可用"

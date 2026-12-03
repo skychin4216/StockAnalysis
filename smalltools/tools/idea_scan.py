@@ -29,8 +29,8 @@ for _p in (_TOOLS, _ROOT):
         _sys.path.insert(0, _p)
 
 from bt.full_cycle_backtest import load_cache, market_state  # noqa: E402
-from pool_filters import build_sector_ret_table, sector_ret20  # noqa: E402
-import pool_filters as _pf  # noqa: E402
+from screen.pool_filters import build_sector_ret_table, sector_ret20  # noqa: E402
+from screen import pool_filters as _pf # noqa: E402
 
 INDEXES = ["sh000001", "sz399001", "sz399006"]
 NON_MAIN = ("sh688", "sh689", "sz300", "sz301", "bj8", "sh51", "sh56", "sz15", "sz16")

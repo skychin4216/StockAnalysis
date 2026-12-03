@@ -95,7 +95,7 @@ def _div_pending():
 
 def build(h, snaps, div: dict):
     """单只持仓 → 条件单 dict。"""
-    from indicators import atr
+    from signals.indicators import atr
     from etf_buy import rsi as _rsi
 
     closes = [s["close"] for s in snaps]

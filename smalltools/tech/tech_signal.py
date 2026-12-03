@@ -327,7 +327,7 @@ def evaluate(bars, enabled=None, weights=None):
 
     # ── 7. TREND 经典多头排列（2026-11-20，与 APK Sig.TREND / _resonance_signals 同口径）──
     try:
-        from trend_gate import classic_uptrend as _cu
+        from screen.trend_gate import classic_uptrend as _cu
         tbuys, tsells, prev_up = [], [], False
         for t in range(59, n):
             up = _cu([{"close": c} for c in close[:t + 1]])

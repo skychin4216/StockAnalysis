@@ -65,8 +65,8 @@ def _stats(vals: List[float]) -> Dict:
 def _one(args) -> List[Tuple[str, int, Dict[int, float]]]:
     """一只票 → [(verdict, score, {持有期:收益})]。"""
     secid, snaps, step, start = args
-    import chip_dist as _chip_dist
-    import vp_pipeline as VP
+    from signals import chip_dist as _chip_dist 
+    from signals import vp_pipeline as VP 
     out = []
     n = len(snaps)
     for i in range(WARMUP, n - max(HOLDS), step):

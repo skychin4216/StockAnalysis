@@ -134,7 +134,7 @@ def diag(code, cost=None, qty=None, asof=None):
     # ④ 主力阶段
     mf = {}
     try:
-        import main_force as _main_force
+        from signals import main_force as _main_force 
         r = _main_force.detect(snaps) or {}
         if isinstance(r, dict):
             mf = {k: r.get(k) for k in ("phase", "conf", "sd", "chg20", "volr", "hint")

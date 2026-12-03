@@ -47,7 +47,7 @@ if os.path.isdir(_UC) and _UC not in sys.path:
 from backtest.backtest_guangmo import analyze_snaps, PARAMS  # noqa: E402
 from bt.full_cycle_backtest import (load_cache, market_state, simulate_trade,  # noqa: E402
                                   stats, sell_rule_for)
-from pool_filters import extra_filter  # noqa: E402
+from screen.pool_filters import extra_filter  # noqa: E402
 import usecase_pipeline as up  # noqa: E402
 # 维持口径（短线 成功判定）：T+1~T+N 内 ≥1.02@10min 或 ≥1.01@30min 可兑现空间
 from maintain_caliber import caliber_check, fetch_m5, _shift, DUAL_TIERS  # noqa: E402
@@ -57,7 +57,7 @@ from pick.pick_eval import PICK_FEE_RATE  # noqa: E402
 # 默认 False = 保基线（analyze_snaps 路径不含背离/共振）；--div 开启后镜像
 # dag_selection.select() 的打分（背离±3/维×regime系数 + 强共振≥3 +6分），用于看选股侧前后对比。
 try:
-    from divergence import divergence_3d, divergence_score, divergence_regime_coef
+    from signals.divergence import divergence_3d, divergence_score, divergence_regime_coef
     _HAS_DIV = True
 except Exception:  # noqa: BLE001
     _HAS_DIV = False
@@ -675,7 +675,7 @@ def gate_pairs(pairs, asof_cache):
     if not pairs:
         return pairs
     try:
-        import regime_gate as RG
+        from screen import regime_gate as RG 
         from market import market_env as ME 
     except Exception:
         return pairs
