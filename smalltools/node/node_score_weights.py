@@ -20,7 +20,6 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 STATS = os.path.join(ROOT, 'data', '_stats')
 OUT = os.path.join(ROOT, 'data', 'node_score_weights.json')

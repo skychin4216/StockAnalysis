@@ -40,7 +40,6 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 PLAN_JSON = os.path.join(ROOT, "data", "_placement_plan.json")
 # PC→APK 通道（2026-10-31）：上传后手机「远程控制 → 事件拦截表」拉取，

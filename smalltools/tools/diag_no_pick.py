@@ -8,7 +8,6 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
 sys.path.insert(0, HERE)
 from resonance import resonance_executor as R 
 from resonance.resonance_signals import _signal_points, is_tradeable

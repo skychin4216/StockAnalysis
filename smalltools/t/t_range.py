@@ -43,7 +43,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from datetime import datetime
 
-HERE = TOOLS
 sys.path.insert(0, HERE)
 
 REPO_ROOT = os.path.dirname(HERE)

@@ -30,7 +30,6 @@ sys.path.insert(0, TOOLS)
 import time
 from collections import defaultdict
 
-HERE = TOOLS
 sys.path.insert(0, HERE)
 
 from t.t_decision import decide, T_BUY, RT_SELL, HOLD, COST_PCT  # noqa: E402

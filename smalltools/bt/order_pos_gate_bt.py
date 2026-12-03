@@ -22,7 +22,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 for p in (os.path.join(ROOT, "smalltools"),
           os.path.join(ROOT, "app", "src", "main", "assets", "usecases")):

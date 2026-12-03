@@ -27,7 +27,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
-HERE = TOOLS
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 # 2026-12-02：smalltools 子目录重构后，裸名 import 需先注册一级子目录

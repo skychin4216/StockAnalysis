@@ -21,8 +21,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import threading
 
-HERE = TOOLS
-TOOLS = os.path.dirname(HERE)
 PROJECT_ROOT = os.path.dirname(TOOLS)  # 仓库根 = StockAnalysis
 sys.path.insert(0, TOOLS)
 EVENT_JSON = os.path.join(PROJECT_ROOT, "app", "src", "main", "assets",

@@ -20,7 +20,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from collections import defaultdict
 
-HERE = TOOLS
 ROOT = os.path.join(HERE, "..")
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "app", "src", "main", "assets", "usecases"))

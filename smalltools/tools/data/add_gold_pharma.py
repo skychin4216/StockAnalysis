@@ -16,7 +16,6 @@ sys.path.insert(0, TOOLS)
 from backtest.backtest_guangmo import fetch_tencent_float_shares, vol_shares_factor  # noqa: E402
 from kline import kline_store as _kline_store 
 
-HERE = TOOLS
 CACHE = _kline_store.store_path()
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 PROXIES = {"http": None, "https": None}

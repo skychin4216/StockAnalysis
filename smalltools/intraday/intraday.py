@@ -45,9 +45,6 @@ import time
 
 import requests
 
-HERE = TOOLS
-TOOLS = os.path.dirname(HERE)
-ROOT = os.path.dirname(TOOLS)
 DATA_DIR = os.path.join(ROOT, "data")
 if HERE not in sys.path:
     sys.path.insert(0, HERE)

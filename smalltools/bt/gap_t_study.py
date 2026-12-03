@@ -47,7 +47,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from collections import defaultdict
 
-HERE = TOOLS
 sys.path.insert(0, HERE)
 
 ROOT = os.path.dirname(HERE)

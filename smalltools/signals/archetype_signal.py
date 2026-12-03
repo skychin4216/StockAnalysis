@@ -17,7 +17,6 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
-HERE=TOOLS
 ROOT=os.path.dirname(HERE)
 sys.path.insert(0,HERE)
 from swing.swing_indicators import compute, sma, stdev

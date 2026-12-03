@@ -29,7 +29,6 @@ sys.path.insert(0, TOOLS)
 from collections import defaultdict
 from datetime import date
 
-HERE = TOOLS
 sys.path.insert(0, HERE)
 from kline import kline_store as _kline_store # noqa: E402
 

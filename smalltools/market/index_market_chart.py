@@ -27,7 +27,6 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
 sys.path.insert(0, HERE)
 from backtest.backtest_guangmo import fetch_east, fetch_tencent  # noqa: E402
 

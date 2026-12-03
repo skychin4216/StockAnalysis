@@ -24,7 +24,6 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 DOCS = os.path.join(ROOT, "data", "selection_records", "ledger")
 RECORDS = os.path.join(DOCS, 'records.jsonl')

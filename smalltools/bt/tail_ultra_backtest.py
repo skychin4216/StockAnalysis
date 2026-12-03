@@ -34,7 +34,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
-HERE = TOOLS
 sys.path.insert(0, HERE)
 
 TARGET = 1.03

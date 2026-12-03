@@ -25,7 +25,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import json
 
-HERE = TOOLS
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 sys.path.insert(0, ROOT)

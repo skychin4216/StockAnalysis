@@ -28,7 +28,6 @@ sys.path.insert(0, TOOLS)
 from bt.regime.full_cycle_backtest import load_cache
 from workbench.kotlin_feats import build_kotlin_feats, direction_of_kotlin, DIR_CODE, FEATS
 
-HERE = TOOLS
 MODEL = os.path.normpath(os.path.join(HERE, "..", "app", "src", "main", "assets", "ml_knn_long.json"))
 PARAMS = os.path.normpath(os.path.join(HERE, "..", "app", "src", "main", "assets", "backtest_params.json"))
 

@@ -21,9 +21,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from collections import defaultdict
 
-HERE = TOOLS
-TOOLS = os.path.dirname(HERE)
-ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
 from kline.kline_store import load_store

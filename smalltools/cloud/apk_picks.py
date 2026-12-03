@@ -34,7 +34,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from datetime import datetime
 
-HERE = TOOLS
 sys.path.insert(0, HERE)
 
 from util.prod_paths import apk_picks_dir, review_dir  # noqa: E402

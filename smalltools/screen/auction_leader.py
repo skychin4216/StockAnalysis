@@ -41,7 +41,6 @@ sys.path.insert(0, TOOLS)
 from collections import defaultdict
 from datetime import datetime
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)

@@ -19,7 +19,6 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 from util import bootstrap as _bootstrap # noqa: E402

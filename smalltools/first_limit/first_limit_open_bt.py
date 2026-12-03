@@ -42,9 +42,6 @@ import time
 from collections import defaultdict
 from functools import lru_cache
 
-HERE = TOOLS
-TOOLS = os.path.dirname(HERE)
-ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
 OUT = os.path.join(ROOT, "data", "_stats", "first_limit_open_bt.json")

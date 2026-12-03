@@ -29,9 +29,6 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
-TOOLS = os.path.dirname(HERE)
-ROOT = os.path.dirname(TOOLS)
 USECASES = os.path.normpath(os.path.join(ROOT, "app", "src", "main", "assets", "usecases"))
 for _p in (HERE, TOOLS, ROOT, USECASES):
     if _p not in sys.path:

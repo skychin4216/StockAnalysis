@@ -38,7 +38,6 @@ try:
 except Exception:  # noqa: BLE001
     _chip_dist = None
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 
 

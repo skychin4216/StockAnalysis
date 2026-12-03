@@ -40,7 +40,6 @@ import argparse
 import numpy as np
 import pandas as pd
 
-HERE = TOOLS
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 

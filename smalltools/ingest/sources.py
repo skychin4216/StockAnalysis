@@ -28,7 +28,6 @@ import time
 
 import requests
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)

@@ -25,7 +25,6 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
 sys.path.insert(0, HERE)
 from kline.kline_store import load_store
 from signals import chip_dist as _chip_dist 

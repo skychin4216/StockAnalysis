@@ -54,7 +54,6 @@ from bt.regime.full_cycle_backtest import (  # noqa: E402
     sell_rule_for, simulate_trade)
 from push import push_channel # noqa: E402
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 RECORDS = os.path.join(HERE, "_records")
 LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "_pick_ledger.jsonl")

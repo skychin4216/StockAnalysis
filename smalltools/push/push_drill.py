@@ -29,7 +29,6 @@ sys.path.insert(0, TOOLS)
 import time
 import traceback
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)

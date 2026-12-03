@@ -30,7 +30,6 @@ from datetime import datetime
 
 import requests
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 DATA = os.path.join(ROOT, "data")
 LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "_pick_ledger.jsonl")

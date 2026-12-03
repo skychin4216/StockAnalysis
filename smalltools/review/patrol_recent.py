@@ -29,7 +29,6 @@ sys.path.insert(0, TOOLS)
 import time
 from collections import defaultdict
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 

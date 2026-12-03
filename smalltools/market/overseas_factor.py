@@ -25,8 +25,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
-CACHE_FILE = os.path.join(HERE, "_overseas_cache.json")
+CACHE_FILE = os.path.join(ROOT, "data", "_overseas_cache.json")
 
 # 外围代理权重：纳指(科技链) 0.6 + 韩股半导体链 0.4
 PROXY_WEIGHTS = {

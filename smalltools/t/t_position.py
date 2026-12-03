@@ -353,7 +353,6 @@ if __name__ == "__main__":
     import os
     import sys
 
-    HERE = TOOLS
     sys.path.insert(0, HERE)
     ap = argparse.ArgumentParser()
     ap.add_argument("codes", nargs="*")

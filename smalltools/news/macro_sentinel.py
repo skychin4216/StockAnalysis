@@ -40,8 +40,6 @@ sys.path.insert(0, TOOLS)
 
 import requests
 
-HERE = TOOLS
-TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, TOOLS)
 CACHE_FILE = os.path.join(ROOT, "data", "_macro_sentinel_cache.json")
 

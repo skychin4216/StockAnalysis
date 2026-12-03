@@ -43,7 +43,6 @@ FS_A = "m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23"   # 沪深A
 FS_IND = "m:90+t:2+f:!50"                     # 东财行业板块
 FS_CON = "m:90+t:3+f:!50"                     # 东财概念板块
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 DAILY_HOT = os.path.join(ROOT, "data", "_daily_hot.json")
 HIST_FILE = os.path.join(ROOT, "data", "_daily_hot_history.json")

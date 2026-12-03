@@ -35,7 +35,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from typing import Any, Dict, List, Optional
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 

@@ -32,7 +32,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
-HERE = TOOLS
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 from kline import kline_store as K 

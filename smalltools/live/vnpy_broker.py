@@ -45,7 +45,6 @@ import threading
 import time
 from datetime import datetime
 
-HERE = TOOLS
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 

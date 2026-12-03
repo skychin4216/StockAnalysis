@@ -34,7 +34,6 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
 sys.path.insert(0, HERE)
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()

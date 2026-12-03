@@ -20,8 +20,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import io, json, os, sys, time, statistics
 
-HERE = TOOLS
-TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
 from util import bootstrap as _bs_path 

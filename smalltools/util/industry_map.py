@@ -13,7 +13,6 @@ sys.path.insert(0, TOOLS)
 import re
 import json
 
-HERE = TOOLS
 
 # 静态补齐（池内股票，按东财行业板块命名）
 STATIC_INDUSTRY = {

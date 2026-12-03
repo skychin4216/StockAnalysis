@@ -40,7 +40,6 @@ from datetime import date
 
 import numpy as np
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 CACHE = os.path.join(ROOT, "data", "_kalman_1h_cache.json")
 BASE = os.path.join(ROOT, "data", "_t0_pool_results.json")

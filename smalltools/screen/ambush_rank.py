@@ -28,7 +28,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 DATA = os.path.join(ROOT, "data")
 OUT = os.path.join(DATA, "_ambush_top5.json")

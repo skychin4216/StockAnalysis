@@ -41,7 +41,6 @@ from datetime import datetime
 
 import numpy as np
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 for _p in (HERE, ROOT):
     if _p not in sys.path:

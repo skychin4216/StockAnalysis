@@ -31,8 +31,6 @@ except Exception:
 sys.path.insert(0, TOOLS)
 import requests  # noqa: E402
 
-HERE = TOOLS
-TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, TOOLS)
 SNAP = os.path.join(ROOT, "data", "_news_watch_snap.json")
 AUTH_SNAP = os.path.join(ROOT, "data", "_news_authoritative.json")

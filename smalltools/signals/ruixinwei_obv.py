@@ -16,7 +16,6 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
 sys.path.insert(0, HERE); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
 from phase import phase4_indicators as PI 
 from sector.sector_extra_map import EXTRA_SECTORS

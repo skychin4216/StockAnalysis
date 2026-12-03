@@ -25,7 +25,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import json, os, sys, time
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from util import bootstrap as _bs_path # noqa: E402

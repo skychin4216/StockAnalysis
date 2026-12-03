@@ -20,7 +20,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import argparse,json,os,sys,statistics
 
-HERE=TOOLS
 sys.path.insert(0,HERE); ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
 from kline import kline_store as K 
 from phase import phase4_indicators as PI 

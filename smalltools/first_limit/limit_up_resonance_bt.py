@@ -18,8 +18,6 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import argparse, json, os, sys
-HERE=TOOLS
-TOOLS=os.path.dirname(HERE)
 if HERE not in sys.path: sys.path.insert(0,HERE)
 if TOOLS not in sys.path: sys.path.insert(0,TOOLS)
 ROOT=os.path.dirname(TOOLS)

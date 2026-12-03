@@ -35,7 +35,6 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import requests
 
-HERE = TOOLS
 sys.path.insert(0, HERE)
 from backtest.backtest_guangmo import HEADERS, PROXIES  # noqa: E402
 

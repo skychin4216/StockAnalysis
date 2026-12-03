@@ -35,7 +35,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from statistics import mean
 
-HERE = TOOLS
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from util import bootstrap as _bs_path 

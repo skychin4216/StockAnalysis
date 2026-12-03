@@ -23,7 +23,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from collections import defaultdict
 
-HERE = TOOLS
 ROOT = os.path.join(HERE, "..")
 sys.path.insert(0, HERE)
 # 2026-12-02：smalltools 子目录重构后，from _cost_floor import 需一级子目录在 path 上

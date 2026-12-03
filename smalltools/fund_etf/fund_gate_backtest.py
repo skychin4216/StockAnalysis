@@ -22,9 +22,6 @@ sys.path.insert(0, TOOLS)
 import numpy as np
 import pandas as pd
 
-HERE = TOOLS
-TOOLS = os.path.dirname(HERE)
-ROOT = os.path.dirname(TOOLS)
 for _p in (HERE, TOOLS, ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)

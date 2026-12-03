@@ -29,7 +29,6 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 

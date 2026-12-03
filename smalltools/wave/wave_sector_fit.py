@@ -13,7 +13,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import argparse,json,os,sys,statistics,itertools,collections
 
-HERE=TOOLS
 sys.path.insert(0,HERE); ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()

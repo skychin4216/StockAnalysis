@@ -40,7 +40,6 @@ sys.path.insert(0, TOOLS)
 
 import requests
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 DATA = os.path.join(ROOT, "data")
 if HERE not in sys.path:

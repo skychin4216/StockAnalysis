@@ -54,7 +54,6 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
 sys.path.insert(0, HERE)
 
 OUT_JSON = os.path.join(os.path.dirname(HERE), "data", "_board_ab.json")

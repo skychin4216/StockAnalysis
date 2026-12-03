@@ -19,9 +19,6 @@ import json
 import datetime
 import subprocess
 
-HERE = TOOLS
-TOOLS = os.path.dirname(HERE)
-ROOT = os.path.dirname(TOOLS)
 USECASES_DIR = os.path.join(ROOT, "app", "src", "main", "assets", "usecases")
 for _p in (HERE, TOOLS, ROOT, USECASES_DIR):
     if _p not in sys.path:

@@ -34,7 +34,6 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)  # 仓库根（data/ 在根目录）
 sys.path.insert(0, HERE)
 from signals import chip_dist as _chip_dist # noqa: E402

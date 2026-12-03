@@ -28,7 +28,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from datetime import datetime
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 PY = sys.executable
 TASK_NAME = "StockAnalysis_ScoreCalibNightly"

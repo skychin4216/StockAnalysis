@@ -46,7 +46,6 @@ import datetime
 import threading
 import queue
 
-HERE = TOOLS
 LOCK = os.path.join(HERE, "_msg_responder.lock")
 
 # AutoQuant/ui 里有 data_service / agent_loop / ai_config

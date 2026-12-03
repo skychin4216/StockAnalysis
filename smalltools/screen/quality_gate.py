@@ -29,7 +29,6 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 CFG_PATH = os.path.join(ROOT, "data", "_pick_quality_gate.json")
 

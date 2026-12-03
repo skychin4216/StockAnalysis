@@ -45,7 +45,6 @@ import time
 
 import requests
 
-HERE = TOOLS
 DATA_DIR = os.path.join(os.path.dirname(HERE), "data")
 OUT_FILE = os.path.join(DATA_DIR, "_etf_holdings.json")
 MARKET_DB_PATH = os.path.join(DATA_DIR, "market_data.db")

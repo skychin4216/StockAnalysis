@@ -33,8 +33,6 @@ from collections import Counter
 
 import requests
 
-HERE = TOOLS
-TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -43,7 +41,7 @@ ROOT = _bs_path.ensure_path()
 from screen import etf_holdings as eh # noqa: E402
 
 OUT_FILE = os.path.join(ROOT, "data", "_holder_signals.json")
-PROG = os.path.join(TOOLS, "_holder_progress.json")
+PROG = os.path.join(ROOT, "data", "_holder_progress.json")
 PX = {"http": None, "https": None}
 HEAD = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
         "Referer": "https://emweb.securities.eastmoney.com/"}

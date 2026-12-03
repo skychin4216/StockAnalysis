@@ -25,7 +25,6 @@ sys.path.insert(0, TOOLS)
 from datetime import date
 from kline import kline_store as _kline_store 
 
-HERE = TOOLS
 CACHE = _kline_store.store_path()
 OUT = os.path.join(os.path.dirname(HERE), "AutoQuant", "backtest_logs", "_stabilize_dip_report.md")
 START = "2018-01-01"

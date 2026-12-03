@@ -45,7 +45,6 @@ from typing import Dict, List, Optional, Tuple
 
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
 WARMUP = 60                      # 最少需要的前置K线（_vp 要求 >=60）
 WIN = 250                        # 传入判定的窗口（够用且省复制开销）
 HOLDS = (1, 3, 5, 10)

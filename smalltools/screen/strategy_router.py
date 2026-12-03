@@ -42,7 +42,6 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 

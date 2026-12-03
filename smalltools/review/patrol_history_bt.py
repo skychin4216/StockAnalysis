@@ -36,7 +36,6 @@ import time
 from collections import defaultdict
 from bisect import bisect_right
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 SRC = os.path.join(ROOT, "data", "selection_records", "engine_live", "pick_history_ledger.jsonl")

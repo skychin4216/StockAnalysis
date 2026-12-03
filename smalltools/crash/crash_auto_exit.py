@@ -13,7 +13,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import json, os, sys, time, shutil
 
-HERE = TOOLS
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)

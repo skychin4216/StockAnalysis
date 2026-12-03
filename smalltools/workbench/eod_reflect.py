@@ -20,7 +20,6 @@ sys.path.insert(0, TOOLS)
 import json
 import datetime
 
-HERE = TOOLS
 
 
 def _today():

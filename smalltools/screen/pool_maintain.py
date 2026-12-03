@@ -32,7 +32,6 @@ from tools.data.add_leaders import fetch_full  # noqa: E402
 from market import market_db as _market_db # noqa: E402
 from kline import kline_store as _kline_store 
 
-HERE = TOOLS
 CACHE_FILE = _kline_store.store_path()
 REPORT_FILE = os.path.join(ROOT, "data", "_pool_report.json")
 

@@ -18,8 +18,6 @@ sys.path.insert(0, ROOT)
 from bt.regime.full_cycle_backtest import load_cache  # noqa: E402
 from bt.forward import walk_forward as wf # noqa: E402
 
-HERE = TOOLS
-TOOLS = os.path.dirname(HERE)
 RECORD = os.path.join(TOOLS, "_records", "selected_2026-07.json")
 W_START, W_END = "2026-08-15", "2026-09-15"
 PERIODS = ["短线", "中线", "长线"]

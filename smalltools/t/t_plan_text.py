@@ -30,7 +30,6 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 PLAN_DIR = os.path.join(ROOT, "data", "t_plans")
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")

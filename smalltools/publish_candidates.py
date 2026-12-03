@@ -117,7 +117,7 @@ def _resolve_app_config():
 APP_CONFIG = _resolve_app_config()
 LAST_FILE = os.path.join(ROOT, "data", "_last_publish.json")
 # 守护模式每日推送去重档案: 记录当日已推送的候选 secid 与板块动量, 相同信息不重复发送
-DIGEST_FILE = os.path.join(HERE, "_push_digest.json")
+DIGEST_FILE = os.path.join(ROOT, "data", "_push_digest.json")
 OUT_DEFAULT = os.path.join(ROOT, "AutoQuant", "data", "candidates_quant.json")
 
 # APK 扫描结果（外部板块信号源）+ APK 上传的全量 K 线库（动态补池数据源）

@@ -22,7 +22,6 @@ sys.path.insert(0, TOOLS)
 
 from bt.regime.full_cycle_backtest import sell_rule_for, SELL_RULES, SELL_RULES_BY_STATE
 
-HERE = TOOLS
 MATRIX = os.path.join(HERE, "_records", "usecase_matrix.json")
 APK_PARAMS = os.path.normpath(os.path.join(
     HERE, "..", "app", "src", "main", "assets", "backtest_params.json"))

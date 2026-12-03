@@ -26,7 +26,6 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
 DATA = os.path.join(os.path.dirname(HERE), "data")
 sys.path.insert(0, HERE)
 from util import bootstrap as _bs_path 

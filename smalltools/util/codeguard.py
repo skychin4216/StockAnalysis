@@ -66,7 +66,6 @@ from typing import Dict, List, Optional, Tuple
 # 「代码陈旧」（2026-10-28 实测：改了 daemon_ctl.py 后 8 个守护全部报 stale）。
 CONTROL_ONLY_FILES = {"daemon_ctl.py", "util/codeguard.py"}
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 
 # 「改了就该重启」的目录（相对仓库根）。AutoQuant 是 exe 侧源码，一并纳入。

@@ -34,7 +34,6 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
 _ROOT = os.path.normpath(os.path.join(HERE, ".."))
 _USECASES = os.path.join(_ROOT, "app", "src", "main", "assets", "usecases")
 _DATA = os.path.join(_ROOT, "data")

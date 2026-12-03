@@ -27,8 +27,6 @@ import time
 
 import numpy as np
 
-HERE = TOOLS
-TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
 OUT = os.path.join(os.path.dirname(TOOLS), "data", "_stats", "first_limit_combo_bt.json")

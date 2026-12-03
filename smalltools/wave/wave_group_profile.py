@@ -23,7 +23,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import json,os,sys,glob,statistics,time
 
-HERE=TOOLS
 sys.path.insert(0,HERE); ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
 PDIR=os.path.join(ROOT,'data','params','wave_profiles')
 IDX=os.path.join(PDIR,'index.json')

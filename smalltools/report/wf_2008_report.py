@@ -36,7 +36,6 @@ import time
 
 sys.path.insert(0, TOOLS)
 
-HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 from util.prod_paths import bt_wf_dir  # noqa: E402
 RECORD_DIR = os.path.join(HERE, "_records")

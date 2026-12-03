@@ -25,7 +25,6 @@ import argparse
 
 import numpy as np
 
-HERE = TOOLS
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 

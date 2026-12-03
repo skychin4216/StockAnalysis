@@ -14,7 +14,6 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import json,os,sys
 
-HERE=TOOLS
 ROOT=os.path.dirname(HERE)
 STATS=os.path.join(ROOT,'data','_stats','wave_history_stats.json')
 from util import bootstrap as _bs_path 
