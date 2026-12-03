@@ -15,11 +15,13 @@ import time
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from full_cycle_backtest import load_cache  # noqa: E402
 from backtest_guangmo import PARAMS, analyze_snaps, fetch_tencent  # noqa: E402
 import walk_forward as wf  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+TOOLS = os.path.dirname(HERE)
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 PROXIES = {"http": None, "https": None}
 
@@ -30,7 +32,7 @@ POOL = {k: v for k, v in cache.items()
 
 # CSV 文件名带板块（49 只）
 INDUSTRY = {}
-data_dir = os.path.join(HERE, "..", "AutoQuant", "data")
+data_dir = os.path.join(os.path.dirname(TOOLS), "AutoQuant", "data")
 if os.path.isdir(data_dir):
     for fn in os.listdir(data_dir):
         if not fn.endswith(".csv"):
@@ -120,7 +122,7 @@ mktcap = fetch_mktcap(all_secids)
 print("总市值获取 %d/%d 只" % (len(mktcap), len(all_secids)), flush=True)
 
 # ── 3. 本月信号 ────────────────────────────────────────────────────────
-sigs = json.load(open(os.path.join(HERE, "_august_sigs.json"), encoding="utf-8"))
+sigs = json.load(open(os.path.join(TOOLS, "_august_sigs.json"), encoding="utf-8"))
 all_dates = sorted({d for e in cache.values() for s in e.get("snaps", []) for d in [s["date"]]})
 date_to_idx = {d: i for i, d in enumerate(all_dates)}
 

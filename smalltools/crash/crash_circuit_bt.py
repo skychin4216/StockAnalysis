@@ -14,7 +14,8 @@ R3 严格熔断：单日<=-2.5% → 清仓；恢复=站上MA20+连2日阳线
 from __future__ import print_function
 import argparse,json,os,sys,statistics
 HERE=os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0,HERE); ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
+TOOLS=os.path.dirname(HERE)
+sys.path.insert(0,HERE); ROOT=os.path.dirname(TOOLS); sys.path.insert(0,TOOLS); sys.path.insert(0,ROOT)
 import kline_store as K
 import resonance_signals as S
 

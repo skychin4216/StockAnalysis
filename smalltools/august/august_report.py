@@ -10,11 +10,13 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from full_cycle_backtest import load_cache  # noqa: E402
 import walk_forward as wf  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RECORD = os.path.join(HERE, "_records", "selected_2026-07.json")
+TOOLS = os.path.dirname(HERE)
+RECORD = os.path.join(TOOLS, "_records", "selected_2026-07.json")
 W_START, W_END = "2026-08-15", "2026-09-15"
 PERIODS = ["短线", "中线", "长线"]
 
@@ -52,7 +54,7 @@ for code in sorted(uniq):
     per = [f"{p}@{d}" for p, d in uniq[code]]
     print("   %s  %s  触发:%s" % (code, cache[code]["name"], " ".join(per)))
 
-out = os.path.join(HERE, "_august_sigs.json")
+out = os.path.join(TOOLS, "_august_sigs.json")
 json.dump({p: [{"code": s[0], "name": s[1], "date": s[2], "state": s[3], "src": s[4]}
                for s in rows] for p, rows in all_sigs.items()},
           open(out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)

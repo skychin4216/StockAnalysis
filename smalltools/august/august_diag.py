@@ -12,6 +12,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from backtest_guangmo import analyze_snaps, PARAMS, get_index_dir, triple_vote
 from pool_filters import extra_filter, set_filters, build_sector_ret_table, sector_ret20

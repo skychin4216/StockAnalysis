@@ -18,8 +18,10 @@ import os, sys, json, math
 from collections import defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.join(HERE, "..")
+TOOLS = os.path.dirname(HERE)
+ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, HERE)
+sys.path.insert(0, TOOLS)
 from kline_store import load_store
 
 STORE = load_store()

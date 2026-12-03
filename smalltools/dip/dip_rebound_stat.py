@@ -17,11 +17,16 @@ import json
 import os
 import random
 from collections import Counter
-import kline_store as _kline_store
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+TOOLS = os.path.dirname(HERE)
+import sys
+sys.path.insert(0, HERE)
+sys.path.insert(0, TOOLS)
+import kline_store as _kline_store
+
 CACHE = _kline_store.store_path()
-OUT = os.path.join(os.path.dirname(HERE), "AutoQuant", "backtest_logs", "_dip_rebound_report.md")
+OUT = os.path.join(os.path.dirname(TOOLS), "AutoQuant", "backtest_logs", "_dip_rebound_report.md")
 IDX = {"sh000001": "上证指数", "sh000688": "科创50", "sz399001": "深证成指", "sz399006": "创业板指"}
 START = "2015-01-01"
 HORIZONS = [1, 2, 3, 5, 10]

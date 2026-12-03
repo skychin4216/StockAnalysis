@@ -22,8 +22,10 @@ from __future__ import print_function
 import json, os, sys, statistics
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-ROOT = os.path.dirname(HERE)
+sys.path.insert(0, TOOLS)
+ROOT = os.path.dirname(TOOLS)
 import kline_store as K
 from wave_system_bt import build_turn_maps
 from wave_main_battle import shapes
