@@ -438,6 +438,23 @@ def build(skip_picks=False):
         "items": items,
         "sections": list(items.values()),
     }
+    # 板块成分（APK 兜底）：build 与守护推送两条路径都带上
+    try:
+        _bm = os.path.join(os.path.dirname(OUT), "_board_members.json")
+        if os.path.isfile(_bm):
+            with open(_bm, encoding="utf-8") as _f:
+                _bd = json.load(_f)
+            _slim = {}
+            for _k, _v in (_bd or {}).items():
+                if not isinstance(_v, list):
+                    continue
+                _codes = [c for c in _v if isinstance(c, str) and len(c) >= 8][:120]
+                if 3 <= len(_codes) <= 120:
+                    _slim[_k] = _codes
+            if _slim:
+                doc["board_members"] = {"count": len(_slim), "items": _slim}
+    except Exception:  # noqa: BLE001
+        pass
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=2)
     print("已生成 %s（选股 %d 行 / 做T %d 行）" % (
@@ -554,6 +571,26 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0):
             }
             with open(OUT, "w", encoding="utf-8") as _f:
                 json.dump(doc, _f, ensure_ascii=False)
+    except Exception:  # noqa: BLE001
+        pass
+    # 2026-12-04：板块成分随包下发（APK 取不到东财成分时的兜底；用户反馈龙头页/股池
+    # 经常「正在取成分→限流」）。源 data/_board_members.json（496 板块，PC 每日补拉），
+    # 只带 3~120 只成员、代码带 sh/sz 前缀，整体约 150~300KB。
+    try:
+        _bm = os.path.join(os.path.dirname(OUT), "_board_members.json")
+        if os.path.isfile(_bm):
+            with open(_bm, encoding="utf-8") as _f:
+                _bd = json.load(_f)
+            _slim = {}
+            for _k, _v in (_bd or {}).items():
+                _codes = [c for c in (_v or []) if isinstance(c, str) and len(c) >= 8][:120]
+                if 3 <= len(_codes) <= 120:
+                    _slim[_k] = _codes
+            if _slim:
+                doc["board_members"] = {"asof": _bd.get("asof") if isinstance(_bd, dict) else None,
+                                        "count": len(_slim), "items": _slim}
+                with open(OUT, "w", encoding="utf-8") as _f:
+                    json.dump(doc, _f, ensure_ascii=False)
     except Exception:  # noqa: BLE001
         pass
     sig = _stable_sig(doc)
