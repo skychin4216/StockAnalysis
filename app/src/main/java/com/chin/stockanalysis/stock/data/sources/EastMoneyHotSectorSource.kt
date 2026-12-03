@@ -276,7 +276,7 @@ class EastMoneyHotSectorSource {
         val url = "$base/clist/get?" +
             "pn=1&pz=$topN&po=1&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281" +
             "&fltt=2&invt=2&fid=$fid&fs=b:${blockCode}+f:!50" +
-            "&fields=f2,f3,f8,f12,f14,f20,f62,f184,f192&_=$timestamp"
+            "&fields=f2,f3,f8,f12,f14,f20,f62,f184&_=$timestamp"
         val req = Request.Builder()
             .url(url)
             .addHeader("User-Agent", "Mozilla/5.0")
@@ -303,8 +303,11 @@ class EastMoneyHotSectorSource {
                             turnoverRate = item.optDouble("f8", 0.0),
                             mainNetInflow = item.optDouble("f62", 0.0) / 1_0000_0000,
                             marketCap = item.optDouble("f20", 0.0) / 1_0000_0000,
-                            isBoard = (item.optDouble("f3", 0.0) >= 9.8),
-                            limitDays = item.optInt("f192", 0),
+                            // f192 是北向持股变动比例，不是连板数；涨停/连板由本地日线统一回填。
+                            isBoard = item.optDouble("f3", 0.0) >=
+                                com.chin.stockanalysis.strategy.trade.FirstLimitGate
+                                    .limitThr(item.optString("f12", "")) - 0.3,
+                            limitDays = 0,
                             threeDayInflow = item.optDouble("f184", 0.0) / 1_0000_0000,
                             board = boardOf(item.optString("f12", "")))
                     }

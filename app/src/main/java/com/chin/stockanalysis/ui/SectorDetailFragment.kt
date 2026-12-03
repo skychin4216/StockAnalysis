@@ -91,7 +91,7 @@ class SectorDetailFragment : Fragment() {
                 // 2026-11-14 用户口径：非交易时段**不联网**，直接读本地缓存的板块成分；
                 // 交易时段才取最新，失败也回落缓存（与龙头页/行业概念页同一份 SectorLeaderCache）。
                 val appCtx = requireContext().applicationContext
-                val leaders = withContext(Dispatchers.IO) {
+                val rawLeaders = withContext(Dispatchers.IO) {
                     val trading = runCatching {
                         com.chin.stockanalysis.stock.database.ChinaMarketTradingHours.a股是否交易中()
                     }.getOrDefault(true)
@@ -107,6 +107,10 @@ class SectorDetailFragment : Fragment() {
                             live
                         } else cached
                     }
+                }
+                // 旧缓存可能存了 f192 错误值（-1/116）；展示前统一用本地日线校正。
+                val leaders = withContext(Dispatchers.IO) {
+                    com.chin.stockanalysis.strategy.trade.LimitStats.correct(appCtx, rawLeaders)
                 }
                 loadingTv.visibility = View.GONE
                 if (leaders.isNotEmpty()) {

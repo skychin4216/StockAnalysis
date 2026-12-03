@@ -702,16 +702,29 @@ class SectorLeaderMapFragment : Fragment() {
                 m
             }
         }
+        // 涨停/连板不用东财 f192（该字段是北向持股变动），统一由本地日线回填。
+        val correctedLeaders = effectiveLeaders.map { l ->
+            val bars = barsMap[DragonHeadEngine.bare(l.code)].orEmpty()
+            if (bars.size >= 2) {
+                val li = DragonHeadEngine.limitInfo(bars, DragonHeadEngine.fullCode(l.code))
+                l.copy(isBoard = li.isBoard, limitDays = li.limitDays)
+            } else {
+                l.copy(
+                    isBoard = DragonHeadEngine.isBoardByChange(l.code, l.changePercent),
+                    limitDays = 0,
+                )
+            }
+        }
         // 板块上下文（用 Top20 成分近似）
-        val upRatio = effectiveLeaders.count { it.changePercent > 0 }.toDouble() / effectiveLeaders.size
-        val luCnt = effectiveLeaders.count { it.isBoard || it.limitDays >= 1 }
-        val height = effectiveLeaders.maxOfOrNull { it.limitDays } ?: 0
-        val ret3List = effectiveLeaders.mapNotNull { l ->
+        val upRatio = correctedLeaders.count { it.changePercent > 0 }.toDouble() / correctedLeaders.size
+        val luCnt = correctedLeaders.count { it.isBoard || it.limitDays >= 1 }
+        val height = correctedLeaders.maxOfOrNull { it.limitDays } ?: 0
+        val ret3List = correctedLeaders.mapNotNull { l ->
             val b = barsMap[DragonHeadEngine.bare(l.code)] ?: return@mapNotNull null
             if (b.size < 4) null else (b.last().close / b[b.size - 4].close - 1.0) * 100.0
         }
         val ret3 = if (ret3List.isEmpty()) 0.0 else ret3List.average()
-        val c20List = effectiveLeaders.mapNotNull { l ->
+        val c20List = correctedLeaders.mapNotNull { l ->
             barsMap[DragonHeadEngine.bare(l.code)]?.let { DragonHeadEngine.chg20Of(it) }
         }
         val medianC20 = if (c20List.isEmpty()) 0.0 else c20List.sorted()[c20List.size / 2]
@@ -726,7 +739,7 @@ class SectorLeaderMapFragment : Fragment() {
             ret3 = ret3, idxRet3 = idxRet3, medianC20 = medianC20,
         )
         val scored = withContext(Dispatchers.Default) {
-            DragonHeadEngine.scoreSector(effectiveLeaders, barsMap, sctx)
+            DragonHeadEngine.scoreSector(correctedLeaders, barsMap, sctx)
         }
         val e = Entry(now, scored, luCnt, height, upRatio, fromCache, offline)
         cache[s.code] = e
@@ -748,7 +761,7 @@ class SectorLeaderMapFragment : Fragment() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(Color.parseColor("#EEF3FA")); setPadding(dp(4), dp(3), dp(4), dp(3))
         }
-        val labels = listOf("龙头", "分", "技/情/板", "板", "粘合", "执行")
+        val labels = listOf("龙头", "分", "技/情/板", "连板", "粘合", "执行")
         val w = floatArrayOf(2.1f, 0.6f, 1.1f, 0.5f, 0.9f, 1.9f)
         labels.forEachIndexed { i, t ->
             head.addView(TextView(ctx).apply {
@@ -808,7 +821,11 @@ class SectorLeaderMapFragment : Fragment() {
                 layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, w[2])
             })
             line.addView(TextView(ctx).apply {
-                text = if (r.limitDays > 0) "${r.limitDays}" else "-"
+                text = when {
+                    r.limitDays > 0 -> "${r.limitDays}"
+                    r.isBoard -> "首板"
+                    else -> "—"
+                }
                 textSize = 9.5f; gravity = Gravity.CENTER
                 setTextColor(Color.parseColor(if (r.limitDays >= 2) C_UP else C_SUB))
                 layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, w[3])

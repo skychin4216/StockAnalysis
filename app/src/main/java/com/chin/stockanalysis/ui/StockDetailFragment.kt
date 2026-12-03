@@ -3107,8 +3107,12 @@ class StockDetailFragment : Fragment() {
                     EastMoneyHotSectorSource.conceptSectors
             val sectorMatch = allSectors.find { it.name == initialSector }
             if (sectorMatch != null && sectorMatch.code.isNotEmpty()) {
-                val leaders = source.fetchSectorLeaders(sectorMatch.code, 20)
-                return leaders.find { it.code == stockCode }
+                // 2026-12-03：原来只取 Top20（按市值），非前20成分直接返回 null。
+                // 放大到 100 并优先按涨幅取，尽量覆盖用户点进来的个股。
+                val leaders = source.fetchSectorLeaders(sectorMatch.code, 100, "f3")
+                val hit = leaders.find { it.code == stockCode } ?: return null
+                // 涨停/连板统一用本地日线；东财 f192 是北向持股变动，不是连板数。
+                return com.chin.stockanalysis.strategy.trade.LimitStats.correctOne(requireContext(), hit)
             }
         } catch (_: Exception) {}
         return null
@@ -3175,8 +3179,12 @@ class StockDetailFragment : Fragment() {
             "换手率" to if (data.turnoverRate > 0) String.format("%.1f%%", data.turnoverRate) else "—",
             "主力流入" to if (data.mainNetInflow != 0.0) "${if (data.mainNetInflow > 0) "+" else ""}${String.format("%.1f", data.mainNetInflow)}亿" else "—",
             "市值" to if (data.marketCap > 0) "${String.format("%.0f", data.marketCap)}亿" else "—",
-            "涨停板" to if (data.isBoard) "🔴 涨停" else "-",
-            "连板天数" to if (data.limitDays > 0) "${data.limitDays}天" else "-",
+            "涨停板" to if (data.isBoard) "🔴 涨停" else "未涨停",
+            "连板天数" to when {
+                data.limitDays > 0 -> "${data.limitDays}天"
+                data.isBoard -> "首板"
+                else -> "—"
+            },
             "3日流入" to if (data.threeDayInflow > 0) "${String.format("%.1f", data.threeDayInflow)}亿" else "-"
         )
 

@@ -2,6 +2,7 @@ package com.chin.stockanalysis.strategy.dragon
 
 import com.chin.stockanalysis.stock.data.sources.EastMoneyHotSectorSource.LeaderStock
 import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
+import com.chin.stockanalysis.strategy.trade.FirstLimitGate
 import kotlin.math.abs
 
 /**
@@ -36,6 +37,7 @@ object DragonHeadEngine {
         val emo: Int,
         val sec: Int,
         val score: Int,
+        val isBoard: Boolean,       // 当日涨停（本地日线口径）
         val glue: Double?,          // 均线粘合度 %（越小越粘合）
         val c20: Double,            // 20 日涨幅 %
         val mcapYi: Double,
@@ -67,6 +69,23 @@ object DragonHeadEngine {
         return !(c.startsWith("sz300") || c.startsWith("sz301") ||
             c.startsWith("sh688") || c.startsWith("sh689") || c.startsWith("bj"))
     }
+
+    /** 涨停/连板统一口径：本地日线判定，替代东财 f192（f192 实为北向持股变动，不是连板数）。 */
+    data class LimitInfo(val isBoard: Boolean, val limitDays: Int)
+
+    fun limitInfo(bars: List<DailySnapshotEntity>, code: String): LimitInfo {
+        if (bars.size < 2) return LimitInfo(false, 0)
+        val lu = FirstLimitGate.luFlags(bars, code)
+        var days = 0
+        for (i in bars.indices.reversed()) {
+            if (lu[i]) days++ else break
+        }
+        return LimitInfo(lu.lastOrNull() == true, days)
+    }
+
+    /** 无本地日线时的降级：按板块阈值判断当日是否涨停（主板 9.7 / 双创 19.5 / 北交 29.5）。 */
+    fun isBoardByChange(code: String, chg: Double): Boolean =
+        chg >= FirstLimitGate.limitThr(code) - 0.3
 
     /** 均线粘合度 %：MA5/10/20/60 极差 / 均值。数据不足返回 null。 */
     fun glueOf(bars: List<DailySnapshotEntity>): Double? {
@@ -163,7 +182,7 @@ object DragonHeadEngine {
             Row(
                 code = bare(s.code), name = s.name, price = s.price, chg = s.changePercent,
                 limitDays = s.limitDays, amp = amp, tech = tech, emo = emo, sec = sec,
-                score = score, glue = glue, c20 = c20, mcapYi = s.marketCap,
+                score = score, isBoard = s.isBoard || s.limitDays > 0, glue = glue, c20 = c20, mcapYi = s.marketCap,
                 veto = veto, trueDragon = trueDragon, notes = sb.toString().trim(),
             )
         }
