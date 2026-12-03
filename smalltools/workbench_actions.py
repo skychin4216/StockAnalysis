@@ -122,7 +122,7 @@ def action_holdings():
 
 
 def action_ttrade():
-    return _run_smalltool("t_range.py", ["--batch"], "做T次日计划")
+    return _run_smalltool("t/t_range.py", ["--batch"], "做T次日计划")
 
 
 def action_unwind():

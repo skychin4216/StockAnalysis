@@ -12,8 +12,8 @@ HERE = _TOOLS
 ROOT = _ROOT
 
 import kline_store as ks
-from t_range import amp_regime
-import t_range as tr
+from t.t_range import amp_regime
+from t import t_range as tr 
 
 
 def regime_label(snaps):

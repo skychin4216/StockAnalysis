@@ -42,7 +42,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from market import market_db as mdb # noqa: E402
-import push_channel                 # noqa: E402
+from push import push_channel # noqa: E402
 from sector.sector_quote import kline_stats, quotes   # noqa: E402
 from prod_paths import review_dir, records_dir  # noqa: E402
 
@@ -548,7 +548,7 @@ def snapshot(slot, prefetched=None):
     snap["sentinels"] = st
     # 大盘定档（用于正文「二、大盘定档」）
     try:
-        import index_market_chart as imc
+        from market import index_market_chart as imc 
         snap["market_state_text"] = imc.verdict_text(table=False)
     except Exception:  # noqa: BLE001
         snap["market_state_text"] = ""
@@ -1728,7 +1728,7 @@ def push_review(dry=False, log=print):
             # 2026-10-08 用户需求：收盘复盘已含指数信息，不再单独推大盘4指数图（避免冗余）
             if False:  # SEND_REVIEW_INDEX_IMG（默认关闭）
                 try:
-                    import index_market_chart as _imc
+                    from market import index_market_chart as _imc 
                     _idata = _imc.refresh()
                     for _pct in (True, False):
                         try:

@@ -601,7 +601,7 @@ python year_backtest.py > out_year.txt
   自建组 地产-开发（board_index 缺房地产开发）与 白酒-龙头。输出 data/reports/sector_rotation_YYYYMMDD.{png,md}。
 - **tech_signal.py（新）**：技术指标多信号打分引擎（Python 镜像 APK `strategy/techsignal/TechSignalEngine.kt`，来自 maosheng 分支）。
   6 信号（MACD(6,13,9) / WR1+WR2 / RSI6 / OBV+MAOBV30 / SKDJ(9,3) / BIAS-QL）各 20 分、满分 120，交叉类信号允许近 3 根确认。
-  纯计算无 IO：`evaluate(bars, enabled)` → total / hit_count / evals / plots；`to_bars()` 适配 kline_store 的 snaps 结构；`python smalltools/tech_signal.py` 可自检。
+  纯计算无 IO：`evaluate(bars, enabled)` → total / hit_count / evals / plots；`to_bars()` 适配 kline_store 的 snaps 结构；`python smalltools/tech/tech_signal.py` 可自检。
 - **tech_signal_bt.py（新）**：全池前向回测（按总分 / 命中数 / 单信号分桶，看 fwd5/10/20 均值·胜率·盈亏比）。
   实测 105,323 样本：满分 120 的 fwd20 +1.78% **低于**基线 2.28%，0 分反而 +2.19% → 评分本身无正向 alpha。输出 data/_tech_signal_bt.json。
 - **tech_signal_pos.py（新）**：评分 × pos60 交叉 + 分年度（`--forwards 1,2,3` 切做 T 口径）。
@@ -627,10 +627,10 @@ python year_backtest.py > out_year.txt
 - **util/FuzzySearch.kt（新，2026-11-06）**：雷达 6 子页共用「本地智能模糊搜索」。不调云端 LLM（输入即出 + 离线可用），用相关度打分替代布尔过滤：精确/前缀/包含 > 拼音首字母/全拼（复用 `PinyinUtils`） > 中文简写子序列 > 板块标签 > 编辑距离 1/2 错字容错；`rank()` 按分排序 = 直接给相关结果。修「黑底黑字」用 `QuantUiKit.searchEditText()`（深底#1B2430 + 浅字#E0E0E0 + 可见 hint），抄底/ETF/高息/因子/指标 5 页统一接入，高息页新增搜索框。
 - **SectorFlowHeatmapFragment.kt / MarketHotFragment.kt（改，2026-11-06）**：资金流热力图**没有删、是入口被迁走 + 空表全黑**。① 热门行情恢复第 5 个 Tab「🔥热力」（`SectorTabAdapter.getItemCount()` 4→5）；② `buildPayload()` 在 `sector_daily_record` 空表时自动调 `SectorRotationEngine.rebuildSectorDailyFromSnapshots(DAYS)` 反推再重读；③ 修正 `skills/data-sources/README.md` 里指向旧入口的过期说明。
 
-- **tech_lowpos_bt.py（新，2026-11-06）**：验证「低分 + 低位 pos60≤0.3 + 均线粘合」能否当**做T观察清单**。全池 714 只 / 64 锚点 / 35,503 事件，只用截至 t 的 120 根算 pos60 / glue（与 `auction_leader.py` 同口径）/ amp20 / 7 信号加权分（锚点内横截面分位），做T口径 `hit1`=未来5日最高价≥t收盘×1.01 的命中率 + mfe5 / mae5。64 组规则 × 三段。用法 `python smalltools/tech_lowpos_bt.py --start 2019-01-01 --step 30`；`--from-events` 复用 `data/_stats/tech_lowpos_events.jsonl` 秒级重算网格。★ **负结论**：没有任何规则三段同时把 hit1 抬过全池基线 85.32%，低位+粘合反而把 hit1 压到 83.7~84.1%；真决定做T空间的是 **amp20**（<2.5% 档 70.78% → ≥8% 档 91.76%），而低位+粘合恰好在压振幅。**未采纳、未写 tech_extras、未改生产口径**。见手册 §42。
+- **tech_lowpos_bt.py（新，2026-11-06）**：验证「低分 + 低位 pos60≤0.3 + 均线粘合」能否当**做T观察清单**。全池 714 只 / 64 锚点 / 35,503 事件，只用截至 t 的 120 根算 pos60 / glue（与 `auction_leader.py` 同口径）/ amp20 / 7 信号加权分（锚点内横截面分位），做T口径 `hit1`=未来5日最高价≥t收盘×1.01 的命中率 + mfe5 / mae5。64 组规则 × 三段。用法 `python smalltools/tech/tech_lowpos_bt.py --start 2019-01-01 --step 30`；`--from-events` 复用 `data/_stats/tech_lowpos_events.jsonl` 秒级重算网格。★ **负结论**：没有任何规则三段同时把 hit1 抬过全池基线 85.32%，低位+粘合反而把 hit1 压到 83.7~84.1%；真决定做T空间的是 **amp20**（<2.5% 档 70.78% → ≥8% 档 91.76%），而低位+粘合恰好在压振幅。**未采纳、未写 tech_extras、未改生产口径**。见手册 §42。
 - **holdings_mirror_apply.py（新，2026-11-06）**：轻量「手机镜像 → PC 持仓」重建。背景：cloud_download.sync_holdings_if_changed() 只解包镜像，从不写 data/_holdings.json；holdings_sync.py --apply 没有自动调用点 → APK 清空 ID1/ID2 后 PC 仍按 11-02 旧持仓出做T建议。本模块由每轮拉到新包时自动调用，用复合键 (account, code6) 防多账户同票串数据；镜像明确带 real_positions 空数组时允许写空，缺该字段仍拒写防误清；账户标签读 APK 上行的 holding_accounts（含删除墓碑）。实测重建 10 只 / 4 账户（镜像 phone_20261106_122905）。
 - **account_labels.py（新，2026-11-06）**：PC 账户显示名单事实源，读 data/_holdings_accounts.json，供 _publish_candidates._account_label() / _t_plan_text.render() / _t_trade_usecase._tt_render() 按 APK 账户分组出做T与实仓定性建议，取代写死的 ACCOUNT_LABEL。
-- **push_bundle.py（新，2026-11-06）**：把「选股 / 做T / 账户」推送旁路导出成 header/rows JSON（data/push_latest.json → COS stockanalysis/quant/push_latest.json），不解析已发文本、不改任何推送正文；由 _review_bundle.upload() 顺带触发。用法 python smalltools/push_bundle.py --upload（实测 HTTP 200 / 5KB）。APK 侧走 远程→📥下载→「选股/做T推送表」→ DownloadResultView 表格 + JsonChartView 图表；通知详情 PushDetailActivity 加「📊 表格/图表」按钮。
+- **push_bundle.py（新，2026-11-06）**：把「选股 / 做T / 账户」推送旁路导出成 header/rows JSON（data/push_latest.json → COS stockanalysis/quant/push_latest.json），不解析已发文本、不改任何推送正文；由 _review_bundle.upload() 顺带触发。用法 python smalltools/push/push_bundle.py --upload（实测 HTTP 200 / 5KB）。APK 侧走 远程→📥下载→「选股/做T推送表」→ DownloadResultView 表格 + JsonChartView 图表；通知详情 PushDetailActivity 加「📊 表格/图表」按钮。
 - **FundQuantFragment / QuantFragmentBase（改，2026-11-06）**：修「当日选股有票、基金量化持仓空白」——基金链 etf_pure_screen 无 generate_orders，refine 只写 real_positions(accountId=FundQuant)，而持仓区读 strategy_trade_order 必然空。基类加 loadAccountRows() 钩子 + renderAccountPositionTable()，基金页覆写读 real_positions；hash 纳入 accountRows 防跳过渲染；修 getWatchlistSource() 的 FundQuant 与 useCaseId 不一致。见手册 §44。
 
 
@@ -656,7 +656,7 @@ python year_backtest.py > out_year.txt
 
 ## 2026-11-07 即时同步与通知可视化脚本
 - smalltools/useful_cols.py：19 列主表单一事实源；project(picks_doc) 输出邮件/CSV/COS/APK 共用列。
-- smalltools/push_bundle.py：build_and_upload / update_picks_from_codes；每次远程 candidates 推送前立即上传 push_latest.json。
+- smalltools/push/push_bundle.py：build_and_upload / update_picks_from_codes；每次远程 candidates 推送前立即上传 push_latest.json。
 - smalltools/cloud_download.py --apk-picks：手动同步 apk_picks_latest.json；sync_holdings_if_changed 每轮自动调用。
 - app/.../AutoPickScheduler.kt：交易时段后台自动选股、写 APK 精选、上行 COS。
 - app/.../DownloadResultView.kt：buildInline / buildInlineFromRoot，通知页图→表→原文横滑展示。
@@ -670,14 +670,14 @@ python year_backtest.py > out_year.txt
 - smalltools/usecase_bt_accuracy.py：新增 --json-out，--no-save 也能输出结构化结果供拟合脚本消费。
 - smalltools/param_stats.py：新增 --start/--end/--out，支持窗口化合格率/盈亏比统计。
 - AutoQuant/_self_fit_pipeline.py：修复牛市阶段无提升时 tf=None 导致联合验证 AttributeError；保存最优参数时按 strict/tf 语义分离。
-- smalltools/push_bundle.py：新增 publish_push_bundle 统一发布入口、稳定内容指纹、跨进程去重；update_picks_from_codes 跳过重复账本主表投影；13 列兼容表头抽为常量。
+- smalltools/push/push_bundle.py：新增 publish_push_bundle 统一发布入口、稳定内容指纹、跨进程去重；update_picks_from_codes 跳过重复账本主表投影；13 列兼容表头抽为常量。
 - APK：PushBundleIngest.kt 统一 push_latest 下载/指纹/写 pc 精选；SimulatedPickEngine.cell 支持备用列名；DownloadResultView.renderSections 统一图表表格渲染；修正 UnwindWorkbenchFragment / SignalWorkbenchFragment 的 dp 公式。
 - 复现：python smalltools/recent3_fit.py --start 2026-08-07 --end 2026-11-07 --step 1 --iters 12 --workers 0。
 
 ## 2026-11-07 第二批：实际推送口径 / 黄金图 / 盘前表 / 四类推送演练
-- `smalltools/pick_accuracy_real.py`（新）：吃 `smalltools/data/round_tables/*.csv` 真实推送主表（只保留选股段、按日期+代码去重）+ `data/apk_picks/orders.jsonl` + `pick_history_ledger.jsonl`，算 D+1/3/5/10 合格率与盈亏比。`--start/--end/--all-history/--out/--no-store`。复现见 `docs/量化统计与算法手册.md §49`。
-- `smalltools/push_drill.py`（新）：四类推送链路演练（盘前 / 盘中选股 / 盘中总结 / 收盘总结），`--dry` 预演、`--push` 实发（进程内设 `PUSH_DEBUG=1` 放行非交易日门控）、`--no-round` 跳过整轮选股；失败降级发同类摘要。
-- `smalltools/index_market_chart.py`：新增 `load_gold_snaps()`（读 `AutoQuant/data/cache/macro_gold.csv`，缓存 `data/_index_gold.json`）与 `_gold_series()`（按 A 股交易日 ffill 对齐），归一化折线图 / 同轴日K蜡烛图都并入 COMEX 黄金。验证：`render_png(data=...)` / `render_pct_png(data=...)` 的 series 应含 6 条。
+- `smalltools/pick/pick_accuracy_real.py`（新）：吃 `smalltools/data/round_tables/*.csv` 真实推送主表（只保留选股段、按日期+代码去重）+ `data/apk_picks/orders.jsonl` + `pick_history_ledger.jsonl`，算 D+1/3/5/10 合格率与盈亏比。`--start/--end/--all-history/--out/--no-store`。复现见 `docs/量化统计与算法手册.md §49`。
+- `smalltools/push/push_drill.py`（新）：四类推送链路演练（盘前 / 盘中选股 / 盘中总结 / 收盘总结），`--dry` 预演、`--push` 实发（进程内设 `PUSH_DEBUG=1` 放行非交易日门控）、`--no-round` 跳过整轮选股；失败降级发同类摘要。
+- `smalltools/market/index_market_chart.py`：新增 `load_gold_snaps()`（读 `AutoQuant/data/cache/macro_gold.csv`，缓存 `data/_index_gold.json`）与 `_gold_series()`（按 A 股交易日 ffill 对齐），归一化折线图 / 同轴日K蜡烛图都并入 COMEX 黄金。验证：`render_png(data=...)` / `render_pct_png(data=...)` 的 series 应含 6 条。
 - `smalltools/daily_intel.py`：`PICK_FIELDS` 全字段落盘 + `enrich_picks()` 用 kline_store 补 price/chg5/chg20/dd60/shape + 同日空池防覆盖；`render_pick_table()` 渲染前统一兜底。
 - `smalltools/publish_candidates.py`：`_render_pre_pick_from_bundle()` 盘前空池回退 19 列主表出图；盘前/指数图文案加黄金；`--interval` 默认 600。
 - `smalltools/daemon/daemon_ctl.py`：publish 守护显式 `--interval 600`（与 APK 一致）。
@@ -685,15 +685,15 @@ python year_backtest.py > out_year.txt
 
 ## 2026-11-07 第三批：区间命中合格率 / alpha 诊断 / 质量闸门
 
-- `smalltools/pick_hit_rate.py`（新）：**用户定稿口径「D+1~D+5 内任一日达标即算合格」**。三种判定并列（D+5 时点 / 区间任一日收盘 / 区间任一日盘中最高），四档阈值 0.1/1/3/5%，并给 `exit_at_target_mean`（挂止盈单命中按阈值成交、未命中 D+5 平仓的期望收益）。四路信号 = 实际推送 `round_tables/*.csv` + 龙头节点战法（`_dragon_head.score_at` 重放，T+1 开盘买）+ 连板战法（`_limit_streak_bt` 同规则）+ 高股息埋伏（历史 TTM 股息率 + pos60 + 20 日冷却）。**必须配全池等权基准**：`baseline` 与 `matched_rows`（只保留实际推送发生过的交易日）用于消除口径红利与时间窗口红利。`--start/--end/--only/--skip-dragon/--out`。复现：`python smalltools/pick_hit_rate.py --start 2025-01-01 --out data/_stats/pick_hit_rate.json`。结论见 `docs/量化统计与算法手册.md §50`。
-- `smalltools/pick_alpha_diag.py`（新）：绝对 / 横截面 alpha（个股 − 同日全池 725 只等权）/ 相对上证 excess 三口径并列，回答「选股眼光是不是差」；`bisect` 索引 O(log n) 取前向收益，按来源 / 段内 rank / 月份分桶。输出 `data/_stats/pick_alpha_diag_20261107.json`，结论已补写进手册 §51.1。
-- `smalltools/pick_quality_gate.py`（新）：从真实推送归档表提可观测特征 → 分桶 → train(2026-09)/valid(2026-10 起) 严格时间切分的样本外验证，规则 `all / drop_bad_src / only_etf_scan / drop_top3 / deep_dd60 / bb_oversold / low_pe`。输出 `data/_stats/pick_quality_gate.json`（分桶+规则增益）与 `data/_pick_quality_gate.json`（候选闸门配置，`status=candidate`、`applied_to_production=false`，默认 report 只记录不拦截）。结论见手册 §51.2/§51.3。
+- `smalltools/pick/pick_hit_rate.py`（新）：**用户定稿口径「D+1~D+5 内任一日达标即算合格」**。三种判定并列（D+5 时点 / 区间任一日收盘 / 区间任一日盘中最高），四档阈值 0.1/1/3/5%，并给 `exit_at_target_mean`（挂止盈单命中按阈值成交、未命中 D+5 平仓的期望收益）。四路信号 = 实际推送 `round_tables/*.csv` + 龙头节点战法（`_dragon_head.score_at` 重放，T+1 开盘买）+ 连板战法（`_limit_streak_bt` 同规则）+ 高股息埋伏（历史 TTM 股息率 + pos60 + 20 日冷却）。**必须配全池等权基准**：`baseline` 与 `matched_rows`（只保留实际推送发生过的交易日）用于消除口径红利与时间窗口红利。`--start/--end/--only/--skip-dragon/--out`。复现：`python smalltools/pick/pick_hit_rate.py --start 2025-01-01 --out data/_stats/pick_hit_rate.json`。结论见 `docs/量化统计与算法手册.md §50`。
+- `smalltools/pick/pick_alpha_diag.py`（新）：绝对 / 横截面 alpha（个股 − 同日全池 725 只等权）/ 相对上证 excess 三口径并列，回答「选股眼光是不是差」；`bisect` 索引 O(log n) 取前向收益，按来源 / 段内 rank / 月份分桶。输出 `data/_stats/pick_alpha_diag_20261107.json`，结论已补写进手册 §51.1。
+- `smalltools/pick/pick_quality_gate.py`（新）：从真实推送归档表提可观测特征 → 分桶 → train(2026-09)/valid(2026-10 起) 严格时间切分的样本外验证，规则 `all / drop_bad_src / only_etf_scan / drop_top3 / deep_dd60 / bb_oversold / low_pe`。输出 `data/_stats/pick_quality_gate.json`（分桶+规则增益）与 `data/_pick_quality_gate.json`（候选闸门配置，`status=candidate`、`applied_to_production=false`，默认 report 只记录不拦截）。结论见手册 §51.2/§51.3。
 - ⚠ 已知数据缺口：`round_tables/*.csv` 混用 **17 列旧版 / 36 列新版**表头，`BOLL/PE静/PB/机构股/振幅体制/所属ETF` 在旧版取不到 → `bb_oversold` 规则 0 样本、`bb`/`amp` 分桶全 NA。19 列展示统一须同时保留 36 列归档双轨，不能直接砍归档表（它是 `_useful_cols.csv_meta()` 的数据源）。
 
 ## 2026-11-07 第四批：万1免五四档 / 高息长周期 / 闸门接生产
 
-- `smalltools/pick_grade.py`（新，**单一事实源**）：万1免五成本模型 → 保本倍数精确解 `x = 1.00011/0.99939 ≈ 1.0007205`（+0.072%），实盘取整 **1.001 倍（+0.1%）**；四档 `亏损<0.1% / 合格0.1~1% / 良好1~3% / 优秀≥3%`。提供 `fee_breakdown / breakeven_ratio / net_return / grade / grade_dist`。收敛了此前散在 `pick_eval.py`(`PICK_FEE_RATE`)、`stats_workbench.py`、`param_stats.py`、`pick_accuracy_real.py`、`signal_ledger.py` 的重复阈值。⚠ `exchange.py` 的 0.35%/笔是回测净值仿真口径，不是实盘费率。
-- `smalltools/pick_hit_rate.py`（增）：`agg()` 新增 `grade_close`（区间最佳收盘）/ `grade_high`（可挂止盈单）/ `grade_f5`（时点对照）四档分布，JSON 带 `grade_caliber`，终端多打一段四档表 + 全池基准行。手册 §53。
+- `smalltools/pick/pick_grade.py`（新，**单一事实源**）：万1免五成本模型 → 保本倍数精确解 `x = 1.00011/0.99939 ≈ 1.0007205`（+0.072%），实盘取整 **1.001 倍（+0.1%）**；四档 `亏损<0.1% / 合格0.1~1% / 良好1~3% / 优秀≥3%`。提供 `fee_breakdown / breakeven_ratio / net_return / grade / grade_dist`。收敛了此前散在 `pick_eval.py`(`PICK_FEE_RATE`)、`stats_workbench.py`、`param_stats.py`、`pick_accuracy_real.py`、`signal_ledger.py` 的重复阈值。⚠ `exchange.py` 的 0.35%/笔是回测净值仿真口径，不是实盘费率。
+- `smalltools/pick/pick_hit_rate.py`（增）：`agg()` 新增 `grade_close`（区间最佳收盘）/ `grade_high`（可挂止盈单）/ `grade_f5`（时点对照）四档分布，JSON 带 `grade_caliber`，终端多打一段四档表 + 全池基准行。手册 §53。
 - `smalltools/dividend/dividend_long_bt.py`（新）：高股息「至少一年」布局回测。池=`POOL_GROUPS`，入场=历史 TTM 股息率≥5%（无未来函数）+pos60≤35+60日冷却，持有 H=20/60/120/250/500 交易日；双基准（上证 + 全池等权抽样）；`plus_div` 为含分红上界（前复权会重复计，只作参考）；按持有期/年/行业汇总。结论见手册 §54，机器可读 `data/_stats/dividend_long_bt.json`。
 - `smalltools/quality_gate.py`（新，**已接生产**）：读 `data/_pick_quality_gate.json`（`status=applied` / `applied_to_production=true` / `mode=coef`），对 `scored` 做 PE 软降权（≤50 ×1.10 / >50 或亏损 ×0.85 / 缺失 ×1.00），只改排序不删票。接在 `app/src/main/assets/usecases/usecase_pipeline.py` 的 `_generate_orders`（regime 闸门之后）；env `QUALITY_GATE=off|report|coef` 可回退。手册 §55。
 - `smalltools/regime_gate.py`（修真 bug）：`_load_pe_map()` 此前恒返回空（选错 `_em_perf_hist.json` + 该类文件根本没有 pe 字段）→ regime 高 PE 降权从未生效。改读 `round_tables/*.csv` 的「PE静」列（最近 14 份、裸码+前缀全码键），与质量闸门验证特征同源。
@@ -757,7 +757,7 @@ python year_backtest.py > out_year.txt
   房地产/银行/保险/电力/公用事业等无题材防御板块（保利发展 11-06 纯技术分入选引出）；
   行业=AutoQuant CSV 映射优先 + 东财 f127 兜底（\data/_records/_industry_em.json\ 日缓存）；
   名单 \data/selection_cold_sectors.json\ 可编辑，开关 COLD_GATE。中线/长线/埋伏/高息不受影响。
-- \smalltools/push_bundle.py\（重构，重大）：items 只保留 **picks（当日选股主表）+ tplan（持仓做T计划）**；
+- \smalltools/push/push_bundle.py\（重构，重大）：items 只保留 **picks（当日选股主表）+ tplan（持仓做T计划）**；
   tplan 只列 PC 精选（main=APK精选 不混入），**风险级**列由复盘包 holdings 合并进做T计划；
   accounts/monitor/daily/risk 四段全部下线。
 - APK \DownloadResultView\：① \widths()\ 由固定 74dp 改为**按内容自适应**（40~170dp，CJK≈1单位）——
@@ -1555,7 +1555,7 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 - 输出 `data/_stats/mid_select_bt.json`（`arms[*].stat` + 逐笔 `rows` + **`by_state`** 牛/震荡/熊/崩跌分组），
   逐锚点增量落 `mid_select_bt.jsonl`；旧产物 `mid_arms_bt.json` 保留为历史（`renamed_from` 字段可追溯）。
 - exe 入口：**统计与信号 → 中线选股回测**（按钮跑本脚本 + 总表 + 分状态表）。
-- 例：`python smalltools/mid_select_bt.py --start 2008-01-01 --end 2026-11-27 --step 4 --k 3`
+- 例：`python smalltools/term/mid_select_bt.py --start 2008-01-01 --end 2026-11-27 --step 4 --k 3`
 
 ## long_full_bt.py（长线链完整回测：净值/回撤/分状态，2026-11-30）
 
@@ -1574,10 +1574,10 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
   逐票等权池化，比较 8 种过滤档位（全部基线 / pos750≤0.3~0.6 / pos750>0.5 反向 / pos250≤0.5 / 组合）
   在牛市、震荡市、熊市三档的 fwd20/60/120 胜率·均值·PF。
 - 输出 `data/_stats/long_cycle_pos_bt.json`（逐票明细 + `by_state` / `overall`）。
-- 例：`python smalltools/long_cycle_pos_bt.py --start 2008-01-01`（全量）/ `--step 2`（隔月，快一倍）
+- 例：`python smalltools/term/long_cycle_pos_bt.py --start 2008-01-01`（全量）/ `--step 2`（隔月，快一倍）
 - **门槛/行业 A/B 参数**（2026-12-01 加，均通过 `overrides={"long_value_gate":{...}}` 覆盖生产 XML，零改动）：
   `--min-div-yield 3.5`（股息门槛，§148.7）、`--min-div-fin-ratio`、
   `--cyclical-only on|off`（off = 不限行业，只要高息 + 分红融资比>1）、
   `--sector-blacklist none|"水泥,玻璃玻纤"`（默认砍建材系 4 行业）、
   `--out-tag _suffix`（产物后缀，A/B 变体必传，避免覆盖基线）。
-  例：`python smalltools/long_cycle_pos_bt.py --step 2 --cyclical-only off --out-tag _allind`
+  例：`python smalltools/term/long_cycle_pos_bt.py --step 2 --cyclical-only off --out-tag _allind`

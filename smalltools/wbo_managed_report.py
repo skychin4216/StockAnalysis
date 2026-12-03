@@ -518,7 +518,7 @@ def main():
 {p_rows}
 
 > **与生产「仓位建议」的关系（别混用）**：本节 P_wave 是**月度锚点回测口径**，为了验证
-> 「技术减仓 > 固定止损」把破位直接做成清仓；生产端 `smalltools/t_position.py`
+> 「技术减仓 > 固定止损」把破位直接做成清仓；生产端 `smalltools/t/t_position.py`
 > （APK 镜像 `strategy/trade/PositionAdvice.kt`）走的是 **§64 实测校准**：
 > 破位（收<MA20 且 MA20 下行）5 日 +0.55% 与基准持平 → **卖 4 成不砍光**，
 > 破 MA60+放量（恐慌盘反弹 +1.46%）→ 卖 3 成当日回补，

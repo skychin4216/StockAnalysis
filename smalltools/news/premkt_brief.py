@@ -211,7 +211,7 @@ def main():
         print("--dry：未推送")
         return 0
     try:
-        import push_channel as PC
+        from push import push_channel as PC 
         # 微信纯文本：去掉 markdown 装饰
         body = re.sub(r"\n{3,}", "\n\n", text.replace("**", "").replace("---", ""))
         ok = PC.push(title, body[:3800], PC.load_notify_cfg(), kind="intel")

@@ -7,7 +7,7 @@
   · 通知链路(KIND_T_TRADE / TTradeSignal)：**配对触发价**——围绕实时价给「建议价 + 目标价(±pairProfitPct)」，
     是事件驱动的单价位信号，不是区间预测（TTradeEngine / TTradeEvalNode / AppBackgroundRunner 生成）。
   · 做T视图(TTradeWorkbenchFragment.localTRange)：**次日区间预测**——低吸档(下半部)/高抛档(上半部)，
-    口径自称同 PC smalltools/t_range.py。
+    口径自称同 PC smalltools/t/t_range.py。
 
 本脚本离线复刻三种口径，用 kline_store 全池历史逐个交易日预测「次日」区间并对照实际
 次日 low/high，回答"哪个准"。
@@ -137,7 +137,7 @@ def apk_style(window_desc, base_mode):
 def pc_style(window_asc):
     """PC smalltools/_t_range.predict_range（官方口径）。"""
     try:
-        import t_range as tr
+        from t import t_range as tr 
     except Exception:  # noqa: BLE001
         return None
     r = tr.predict_range(window_asc, lookback=20)

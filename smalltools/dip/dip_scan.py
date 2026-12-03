@@ -141,7 +141,7 @@ def scan(store=None, use_activity=True, with_usecases=False):
         center = None
         dip_lo = dip_hi = 0.0
         try:
-            from t_range import predict_range as _predict_range
+            from t.t_range import predict_range as _predict_range
             _pr = _predict_range(bars) or {}
             _lo = float(_pr.get("pred_low") or 0)
             _hi = float(_pr.get("pred_high") or 0)

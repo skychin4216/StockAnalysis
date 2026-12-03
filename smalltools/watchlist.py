@@ -64,7 +64,7 @@ def _bare(code):
 
 def _full(code):
     try:
-        import t_range as TR
+        from t import t_range as TR 
         return TR.full_code(code)
     except Exception:  # noqa: BLE001
         b = _bare(code)
@@ -170,7 +170,7 @@ def status(codes=None, store=None):
                "price": None, "low": None, "high": None, "amp_pct": None,
                "zone": "无数据", "advice": "无日线，先补行情库"}
         try:
-            from t_range import predict_range
+            from t.t_range import predict_range
             rng = predict_range(snaps) if snaps else None
         except Exception:  # noqa: BLE001
             rng = None

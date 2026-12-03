@@ -858,7 +858,7 @@ def place_sells(sells, mode=None, log=None):
 
     P1：真单卖单与买入共用同一把跨进程锁，杜绝 GUI/守护同时对同一票重复卖。
     """
-    import trade_gateway as tg
+    from trade import trade_gateway as tg 
     mode = mode_of(mode)
     ok_live, why = live_allowed()
     real = (mode == MODE_API_LIVE and ok_live)
@@ -878,7 +878,7 @@ def place_sells(sells, mode=None, log=None):
 
 def _place_sells_unlocked(sells, mode, log, gw, gateway, real):
     """place_sells 实际逻辑（调用方已按需持有跨进程锁）。"""
-    import trade_gateway as tg   # 2026-11-23 实测发现：此处用 tg.Order 但未 import → NameError
+    from trade import trade_gateway as tg # 2026-11-23 实测发现：此处用 tg.Order 但未 import → NameError
     if not sells:
         return {"gateway": gateway, "mode": mode, "real": real, "ok": [], "rejected": []}
     built = []
@@ -1031,7 +1031,7 @@ def place_buys(cands, mode=None, log=None):
 
 def _place_buys_unlocked(cands, mode, log, real_override=False):
     """place_buys 的实际下单逻辑（调用方已按需持有跨进程锁）。"""
-    import trade_gateway as tg
+    from trade import trade_gateway as tg 
     ok_live, why = live_allowed()
     real = bool(real_override and ok_live) if real_override else False
     gateway = "qmt" if real else "paper"

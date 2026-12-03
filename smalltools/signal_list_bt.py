@@ -39,7 +39,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-import tech_signal as TS
+from tech import tech_signal as TS 
 from kline_store import load_store
 
 ROOT = os.path.dirname(HERE)

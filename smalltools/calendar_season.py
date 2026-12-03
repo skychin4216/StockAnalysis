@@ -58,7 +58,7 @@ POST_NS = (1, 3, 5, 10, 20)
 def _all_trading_days():
     """全交易日升序列表（来自 _trade_calendar 缓存，覆盖 1990 起）。"""
     try:
-        import trade_calendar as tc
+        from trade import trade_calendar as tc 
         days = sorted(tc._load()["days"])
         if days:
             return days

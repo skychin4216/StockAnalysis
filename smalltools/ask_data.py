@@ -47,7 +47,7 @@ def cmd_kline(args):
             float(b["low"]), float(b.get("volume") or 0)))
     # 振幅体制
     sys.path.insert(0, ROOT)
-    import t_range as tr
+    from t import t_range as tr 
     if len(snaps) >= 22:
         r = tr.amp_regime(snaps, lookback=20)
         out.append("振幅体制: %s · %s" % (r["grp"], r["note"]))
@@ -115,7 +115,7 @@ def cmd_fundamentals(args):
 
 def cmd_screen(args):
     sys.path.insert(0, ROOT)
-    import t_range as tr
+    from t import t_range as tr 
     st = _store()
     hits = []
     for code, e in st.items():

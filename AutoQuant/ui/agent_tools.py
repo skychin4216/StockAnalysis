@@ -349,7 +349,7 @@ _SMALLTOOLS = os.path.join(
 
 # 白名单：任务名 -> (脚本, 固定参数)。**参数不可由 LLM 自由拼接**，防注入。
 _PC_TASKS = {
-    "select":  ("pick_card.py", ["--no-push"]),
+    "select":  ("pick/pick_card.py", ["--no-push"]),
     "patrol":  ("patrol_recent.py", ["--days", "5"]),
     "walk":    ("walk_forward.py", []),
     "refit":   ("weekly_refit.py", []),
@@ -394,7 +394,7 @@ def tool_trade_order(args: dict) -> str:
     if _SMALLTOOLS not in sys.path:
         sys.path.insert(0, _SMALLTOOLS)
     try:
-        import trade_gateway as tg
+        from trade import trade_gateway as tg 
     except Exception as e:  # noqa: BLE001
         return "交易网关不可用: %s" % e
     orders = args.get("orders") or []
@@ -427,7 +427,7 @@ def tool_query_account(args: dict) -> str:
     if _SMALLTOOLS not in sys.path:
         sys.path.insert(0, _SMALLTOOLS)
     try:
-        import trade_gateway as tg
+        from trade import trade_gateway as tg 
         gw = tg.build(args.get("gateway") or "paper", dry_run=True)
         pos = gw.positions()
         acc = gw.account()
@@ -450,7 +450,7 @@ def tool_push_notify(args: dict) -> str:
     if not content:
         return "content 为空，未推送"
     try:
-        import push_channel as PC
+        from push import push_channel as PC 
         ok = PC.push(title, content, PC.load_notify_cfg(),
                      kind=args.get("kind") or "notice")
     except Exception as e:  # noqa: BLE001

@@ -27,9 +27,9 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 
-from t_decision import decide, T_BUY, COST_PCT          # noqa: E402
-from t_position_gate import evaluate, block_buy          # noqa: E402
-from t_replay_bt import norm_bars, idx_state, load_universe  # noqa: E402
+from t.t_decision import decide, T_BUY, COST_PCT          # noqa: E402
+from t.t_position_gate import evaluate, block_buy          # noqa: E402
+from t.t_replay_bt import norm_bars, idx_state, load_universe  # noqa: E402
 import kline_store as KS                                  # noqa: E402
 
 COST = COST_PCT / 100.0

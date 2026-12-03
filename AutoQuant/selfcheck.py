@@ -86,7 +86,7 @@ def t_dynamic_sell():
 
 
 def t_t_range():
-    import t_range as TR
+    from t import t_range as TR 
     snaps = _synth(40)
     rng = TR.predict_range(snaps)
     lo, hi = rng.get("pred_low"), rng.get("pred_high")

@@ -8,7 +8,7 @@ APK 对应实现：
   账户(持仓) | 做T/解套 | 持仓 | 成本 | 现价 | 盈亏% | 低吸 | 高抛 | 振幅% | 参数 | 备注
 账户行显示「账户名   成功率 X%」（成功率点按可看历史记录），刷新按钮在顶部。
 
-计算全部复用 smalltools/trade_params.py（与 APK TradeTechExtras / localTRange 同口径）。
+计算全部复用 smalltools/trade/trade_params.py（与 APK TradeTechExtras / localTRange 同口径）。
 """
 import os
 import sys
@@ -20,14 +20,14 @@ from PyQt5.QtWidgets import (
     QTableWidgetItem, QPushButton, QHeaderView, QMessageBox, QApplication, QLabel
 )
 
-# 让 exe 也能 import 到 smalltools/trade_params.py
+# 让 exe 也能 import 到 smalltools/trade/trade_params.py
 _HERE = os.path.dirname(os.path.abspath(__file__))
 for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "smalltools")),
            os.path.normpath(os.path.join(_HERE, "..", ".."))):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import trade_params as tp  # noqa: E402
+from trade import trade_params as tp # noqa: E402
 
 
 HEAD_TT = ["账户(持仓)", "操作", "持仓", "成本", "现价", "盈亏%", "振幅%", "参数", "备注", "仓位建议"]
@@ -151,7 +151,7 @@ class TradeWorkbenchTab(QWidget):
             return cache[code]
         txt = "—"
         try:
-            import t_position as tpos
+            from t import t_position as tpos 
             snaps = ((getattr(self, "store", {}) or {}).get(tp.full_code(code)) or {}).get("snaps") or []
             a = tpos.advice(snaps, price=float(r.get("cur") or 0) or None,
                             label=getattr(self, "_mkt_label", "中线"),
@@ -221,7 +221,7 @@ class TradeWorkbenchTab(QWidget):
         lines = []
         win = tot = 0
         try:
-            import trade_params as _tp
+            from trade import trade_params as _tp 
             for c in codes:
                 recs = _tp.trade_records(c)
                 for r in recs:

@@ -34,8 +34,8 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import kline_store as K
-import pick_grade as G
-import pick_hit_rate as HR
+from pick import pick_grade as G 
+from pick import pick_hit_rate as HR 
 
 OUT = os.path.join(ROOT, "data", "_stats", "streak_board_bt.json")
 HORIZON = 5
@@ -198,7 +198,7 @@ def main():
             "open": "T+1 开盘买入；gap>=涨停阈-0.5pp 视为一字/高开买不进，剔除",
             "chase": "涨停日收盘价买入（理想上界，实盘封板难成交）",
             "horizon": "D+1..D+5，hit3%=区间盘中最高涨幅>=3%（可挂止盈单）",
-            "grade": "万1免五四档，见 smalltools/pick_grade.py",
+            "grade": "万1免五四档，见 smalltools/pick/pick_grade.py",
             "hygiene": "剔除 close<=0、单日|涨跌|>21%、|收益|>120% 坏点",
         },
         "by_mode": by_mode,

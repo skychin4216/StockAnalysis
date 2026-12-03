@@ -343,7 +343,7 @@ class StatsTab(QWidget):
         if not self.st_dir or not self.py:
             self.mid_status.setText("需要 smalltools 目录 + python 解释器")
             return
-        script = os.path.join(self.st_dir, "mid_select_bt.py")
+        script = os.path.join(self.st_dir, "term/mid_select_bt.py")
         self.mid_log.clear()
         self.mid_status.setText("⏳ 回测中（step=%d 月 / 每种思路取 %d 只）…"
                                 % (self.mid_step.value(), self.mid_k.value()))

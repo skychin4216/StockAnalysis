@@ -616,7 +616,7 @@ def to_markdown(res):
 
 def push_summary(res):
     try:
-        from push_channel import push
+        from push.push_channel import push
         top = [r for r in res["rows"] if r["grade"] in ("S", "A")][:8]
         if not top:
             return False

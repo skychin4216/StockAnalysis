@@ -53,7 +53,7 @@ def _notify_apk():
     失败静默（不影响事实源落盘），下一轮选股发布也会顺带带上。
     """
     try:
-        import push_bundle as PB
+        from push import push_bundle as PB 
         return bool(PB.publish_push_bundle("qmt_live_sync", force=True))
     except Exception:  # noqa: BLE001
         return False
@@ -98,7 +98,7 @@ def save(positions, account="", source="qmt_api"):
 def fetch_from_qmt(log=None):
     """从 QMT API 查真实持仓 → 写事实源。需总闸+子闸/QMT 就绪，失败返回错误 dict。"""
     try:
-        from trade_gateway import build
+        from trade.trade_gateway import build
         gw = build("qmt", dry_run=False)
         rows = gw.positions()               # 统一网关（内部已做边界转换→内部 secid）
         positions = []

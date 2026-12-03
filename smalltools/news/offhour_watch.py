@@ -182,7 +182,7 @@ def drain_news_pool(max_items=60):
 def _light_push(lines, dry=False):
     """CHANGED 级轻量推送（企微，非交易时间也推）。"""
     try:
-        import push_channel
+        from push import push_channel 
         cfg = push_channel.load_notify_cfg()
         title = "🌙 非交易时间宏观快照 %s" % datetime.datetime.now().strftime("%m-%d %H:%M")
         content = "\n".join(lines)

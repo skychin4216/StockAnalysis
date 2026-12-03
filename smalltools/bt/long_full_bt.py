@@ -57,7 +57,7 @@ for _k in ("AGENT_ORDER_SCORE", "SCORE_LAYER"):
 os.environ.setdefault("AGENT_ORDER_MODE", "fused")
 
 from full_cycle_backtest import load_cache, market_state  # noqa: E402
-from phase_chain_bt import (build_asof_cache, cache_key, fwd_ret, is_main_board,  # noqa: E402
+from phase.phase_chain_bt import (build_asof_cache, cache_key, fwd_ret, is_main_board,  # noqa: E402
                              run_chain, summarize)
 
 _STAKE_OF = {"BULLISH": "bullish", "OSCILLATION": "oscillation",

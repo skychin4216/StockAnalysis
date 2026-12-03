@@ -54,7 +54,7 @@ import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 
 import kline_rebuild as RB  # noqa: E402
-import long_value_gate as G  # noqa: E402
+from term import long_value_gate as G # noqa: E402
 
 STORE = RB.STORE
 RAW_CACHE = RB.RAW_CACHE

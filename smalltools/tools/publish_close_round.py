@@ -27,7 +27,7 @@ for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 import publish_candidates as pc  # noqa: E402
-import push_channel as PC  # noqa: E402
+from push import push_channel as PC # noqa: E402
 
 
 def main():
@@ -62,7 +62,7 @@ def main():
     )
     parts = []
     try:
-        import push_bundle as PB
+        from push import push_bundle as PB 
         sec = PB.pick_section()
         if sec.get("rows"):
             parts.append({"title": sec.get("title") or "选股表格",

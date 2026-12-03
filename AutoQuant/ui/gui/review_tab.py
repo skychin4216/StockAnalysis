@@ -406,7 +406,7 @@ class ReviewTab(QWidget):
         except Exception:  # noqa: BLE001
             bars_view = None
         try:
-            from pick_eval import max_high_window, reached_breakeven
+            from pick.pick_eval import max_high_window, reached_breakeven
         except Exception:  # noqa: BLE001
             max_high_window = reached_breakeven = None
         header = ["名称", "代码", "周期", "现价", "成本", "盈亏",

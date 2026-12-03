@@ -201,7 +201,7 @@ def render_png(matrix_rows, path, note):
 
 def push(title, text, png, xlsx):
     try:
-        import push_channel as PC  # noqa: PLC0415
+        from push import push_channel as PC # noqa: PLC0415
         # 2026-09-20 修复：原为 `PC.load_cfg()`，但 push_channel **没有这个函数** →
         # cfg 恒为空 dict → `push()` 判定"未配置推送"落盘排队（而 send_image/send_file
         # 内部各自加载 cfg，所以出现"图片能发、文字发不出"的诡异现象）。

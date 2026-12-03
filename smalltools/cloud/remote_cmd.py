@@ -37,8 +37,8 @@ for _p in (HERE, TOOLS):
 import bootstrap as _bs_path                    # noqa: E402
 ROOT = _bs_path.ensure_path()
 
-import pick_codes as PC                     # noqa: E402
-from trade_gateway import Order, build as build_gateway   # noqa: E402
+from pick import pick_codes as PC # noqa: E402
+from trade.trade_gateway import Order, build as build_gateway   # noqa: E402
 INBOX = os.path.join(ROOT, "AutoQuant", "data", "cb_inbox.json")
 TOKEN_FILE = os.path.join(ROOT, "AutoQuant", "data", "remote_token.txt")
 POS_FILE = os.path.join(ROOT, "data", "_auto_positions.json")

@@ -40,7 +40,7 @@ LEDGER = os.path.join(ROOT, 'data', 'selection_records', 'engine_live',
                       'pick_history_ledger.jsonl')
 
 from first_limit.limit_streak_bt import th_of, is_index, market_states, med  # noqa: E402
-from pick_history import is_full_date  # 月度锚点校验（§37.7 接线陷阱）  # noqa: E402
+from pick.pick_history import is_full_date  # 月度锚点校验（§37.7 接线陷阱）  # noqa: E402
 
 
 def f(v, d=0.0):

@@ -42,7 +42,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-import t_position as TP  # noqa: E402
+from t import t_position as TP # noqa: E402
 
 # ── 实测校准（§64：717 只 × 2018 起 × 每 3 日采样；5 日前向）──
 # 1/4 凯利 = f*/4，单位 = 总资金占比
@@ -221,14 +221,14 @@ def main(argv=None):
     store = KS.load_store() or {}
     codes = a.codes
     if not codes:
-        from t_range import holdings_paths
+        from t.t_range import holdings_paths
         for p in holdings_paths():
             try:
                 with open(p, encoding="utf-8") as f:
                     codes += [h.get("code") for h in (json.load(f) or []) if h.get("code")]
             except Exception:  # noqa: BLE001
                 pass
-    import t_range as TR
+    from t import t_range as TR 
     for c in dict.fromkeys(codes):
         full = TR.full_code(c)
         snaps = ((store.get(full) or {}).get("snaps")

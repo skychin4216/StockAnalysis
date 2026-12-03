@@ -49,7 +49,7 @@ ROOT = _ROOT
 sys.path.insert(0, HERE)
 
 from sector import sector_fundflow as sff # noqa: E402
-import push_channel  # noqa: E402
+from push import push_channel # noqa: E402
 
 # 数据资产
 HOLDINGS_JSON = os.path.join(ROOT, "data", "_holdings.json")
@@ -735,7 +735,7 @@ def _check_trim_advice(h, quote, perf, macd, state, force_push=False):
         except Exception:
             pass
         try:
-            import t_range as tr
+            from t import t_range as tr 
             pr = tr.predict_range(snaps)
             if pr:
                 amp = pr.get("amp_pct")
@@ -1359,8 +1359,8 @@ def push_tplan(dry=False, log=None):
     APK 侧 TPlanCache 解析逐标的「低吸/高抛」并缓存，供持仓统一表展示。
     不受「减仓决策仅浮亏持仓」的闸限制（兆易创新等微利票也能看到做T区间）。
     """
-    import push_channel
-    from t_range import list_plans
+    from push import push_channel 
+    from t.t_range import list_plans
     plans = list_plans()
     if not plans:
         if log:

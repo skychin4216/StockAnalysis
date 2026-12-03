@@ -377,7 +377,7 @@ def main(push: bool = False) -> None:
     print(r["text"][:1200])
     if push:
         try:
-            import push_channel as PC                    # noqa: PLC0415
+            from push import push_channel as PC # noqa: PLC0415
             cfg = PC.load_notify_cfg()
             head = "油价%.2f(%+.2f%%) ｜ 黄金%.2f(%+.2f%%)" % (
                 r["oil"].get("last", 0), r["oil"].get("chg", 0),

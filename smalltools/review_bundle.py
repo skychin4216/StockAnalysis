@@ -324,7 +324,7 @@ def upload(path=None, with_history=True):
         _put(HISTORY_PATH, (cfg.get("review_history_key") or HISTORY_KEY).lstrip("/"))
     # 2026-11-06：推送表（选股/做T）结构化旁路导出，与复盘包一起上行。
     try:
-        import push_bundle as _push_bundle
+        from push import push_bundle as _push_bundle 
         _push_bundle.publish_push_bundle("review_bundle", force=True)
     except Exception as e:
         print("推送表打包跳过:", type(e).__name__, e)

@@ -110,7 +110,7 @@ class QuoteSource(ABC):
 class TradeChannel(ABC):
     """交易通道抽象。
 
-    与现有 `smalltools/trade_gateway.py` 的 `TradeGateway` 是**同一层**，
+    与现有 `smalltools/trade/trade_gateway.py` 的 `TradeGateway` 是**同一层**，
     但补了：能力声明、统一 Fill 回执、以及"未实现时明确报错"而不是静默。
 
     迁移策略：`PaperChannel` 直接适配现有 `PaperGateway`（不重写），

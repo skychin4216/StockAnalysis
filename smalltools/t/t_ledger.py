@@ -243,7 +243,7 @@ def plot(code, days=60, out=None, with_apk=False, show_plan=True):
     # T-1 预测区间（来自 _t_range 落盘计划）
     if show_plan:
         try:
-            from t_range import list_plans
+            from t.t_range import list_plans
             for d in sorted(set(dates[-5:])):
                 pl = (list_plans(d) or {}).get(code)
                 if not pl:

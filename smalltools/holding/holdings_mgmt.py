@@ -32,7 +32,7 @@ _bs_path.ensure_path()
 import usecase_pipeline as up  # noqa: E402
 
 # ── 复用既有实现 ──────────────────────────────────────────────────────────
-from t_trade_usecase import (  # noqa: E402
+from t.t_trade_usecase import (  # noqa: E402
     _tt_load_holdings, _tt_snaps, _tt_basics, _tt_inst_intent, _tt_detect_patterns,
     _tt_synthesize, _tt_render, _tt_news_strength, _tt_news_guard, _tt_news_items,
     _tt_market_ctx, _tt_next_trade_date, _tt_slot_scale, _tt_rt_currents, _tt_live_snaps,
@@ -45,13 +45,13 @@ from holdings_flow_daemon import (  # noqa: E402
     in_trading_time, HOLDINGS_JSON, HOLDING_DEDUP_HOURS, LAST_REPORT,
 )
 from dynamic_sell import build_plan as ds_build_plan  # noqa: E402
-from t_decision import decide  # noqa: E402
+from t.t_decision import decide  # noqa: E402
 try:
     import account_labels as AL
 except ImportError:
     import importlib
     AL = importlib.import_module("smalltools.account_labels")
-from t_range import predict_range, mood_of, apply_mood, tiers, build_plan as tr_build_plan  # noqa: E402
+from t.t_range import predict_range, mood_of, apply_mood, tiers, build_plan as tr_build_plan  # noqa: E402
 
 
 # ── 小工具 ───────────────────────────────────────────────────────────────

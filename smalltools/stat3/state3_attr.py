@@ -41,7 +41,7 @@ for _k in ("AGENT_ORDER_SCORE", "SCORE_LAYER"):
     os.environ.setdefault(_k, "off")
 os.environ.setdefault("AGENT_ORDER_MODE", "fused")
 
-from phase_chain_bt import (build_asof_cache, cache_key, fwd_ret,  # noqa: E402
+from phase.phase_chain_bt import (build_asof_cache, cache_key, fwd_ret,  # noqa: E402
                              is_main_board, state3_usecase, month_windows,
                              _IDX)
 from full_cycle_backtest import load_cache, market_state  # noqa: E402

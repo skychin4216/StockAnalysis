@@ -172,7 +172,7 @@ def _snaps(code, store, bars=None):
     return sn or []
 
 
-from pick_eval import reached_breakeven
+from pick.pick_eval import reached_breakeven
 
 
 def _fwd(snaps, date, base_price, horizons=(1, 3, 5)):

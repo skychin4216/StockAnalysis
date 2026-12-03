@@ -40,7 +40,7 @@ def _idx_snaps(code):
     """指数日K：优先 data/_index_market.json（四指数齐全且带实时补丁），
     fallback kline_store（无 sh000300）。"""
     try:
-        import index_market_chart as imc
+        from market import index_market_chart as imc 
         c = (imc._load_cache() or {}).get("codes") or {}
         sn = (c.get(code) or {}).get("snaps") or []
         if sn:
@@ -294,7 +294,7 @@ def main():
 
     if args.push and hits:
         try:
-            import push_channel
+            from push import push_channel 
             cfg = push_channel.load_notify_cfg()
             lines = ["⚠️ 大盘变盘·提前止损 (%s)" % st["date"],
                      "背离%s→%s，大盘%s→%s，科创50偏离斜率%s"

@@ -48,7 +48,7 @@ from usecase_pipeline import dag_engine_stale  # noqa: E402
 from full_cycle_backtest import (  # noqa: E402
     CACHE as KLINE_CACHE_FILE, INDEXES, load_cache, market_state,
     sell_rule_for, simulate_trade)
-import push_channel  # noqa: E402
+from push import push_channel # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)

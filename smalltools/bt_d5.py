@@ -122,7 +122,7 @@ def collect_from_ledger(cache, cdates, use_gates=True, periods=None, dip_pct=Non
       dip_pct=-2.0 → **水下低吸**：以前一日收盘（≈市场平均成本）为水面，
                      挂在 -2% 的限价单，仅当日最低价砸到该价位才成交；没砸到=踏空不成交。
     """
-    import pick_history as ph
+    from pick import pick_history as ph 
     signals = []
     total = 0                                    # 通过闸门、但未必成交的信号数（算成交率）
     # §37.7：月度锚点解析到月末交易日，避免生成「次日开盘买入」的伪日级信号

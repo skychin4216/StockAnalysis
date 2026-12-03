@@ -55,7 +55,7 @@ def short_term_score(secid, snaps, asof=None, market_state="OSCILLATION",
     # 资金流（需网络）
     flow_signal = "WATCH"
     try:
-        from stock_fundflow import score as fscore
+        from stock.stock_fundflow import score as fscore
         code6 = secid[-6:] if secid[:2] in ("sh", "sz") else secid
         f = fscore(code6, snaps=snaps)
         sig = f.get("signal")

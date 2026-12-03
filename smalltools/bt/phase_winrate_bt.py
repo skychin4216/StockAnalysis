@@ -45,7 +45,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
 sys.path.insert(0, TOOLS)
-from phase_chain_bt import load_cache, cache_key  # noqa: E402
+from phase.phase_chain_bt import load_cache, cache_key  # noqa: E402
 
 ROOT = _ROOT
 WINDOW = 5

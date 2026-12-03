@@ -208,7 +208,7 @@ def publish_today(upload=True, state="OSCILLATION"):
         "period": "短线", "price": r["close"], "close": r["close"],
         "score": r["score"], "reason": r["reason"],
     } for r in rows]
-    import push_bundle as PB
+    from push import push_bundle as PB 
     import useful_cols as UC
     old = {}
     if os.path.isfile(OUT):

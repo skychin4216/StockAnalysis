@@ -224,7 +224,7 @@ def push_once(tag="", force=False, dry=False, log=print):
     """单一出口：签名 + 最小间隔去重，只发一封 HTML 表格邮件。"""
     import time
     try:
-        import push_channel as PC
+        from push import push_channel as PC 
     except Exception as ex:  # noqa: BLE001
         log("持仓日报：push_channel 不可用 " + repr(ex))
         return False

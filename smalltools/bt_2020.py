@@ -46,7 +46,7 @@ from pool_filters import extra_filter  # noqa: E402
 import usecase_pipeline as up  # noqa: E402
 # 维持口径（短线 成功判定）：T+1~T+N 内 ≥1.02@10min 或 ≥1.01@30min 可兑现空间
 from maintain_caliber import caliber_check, fetch_m5, _shift, DUAL_TIERS  # noqa: E402
-from pick_eval import PICK_FEE_RATE  # noqa: E402
+from pick.pick_eval import PICK_FEE_RATE  # noqa: E402
 
 # ── 选股侧背离/共振加分开关（2026-11-15 回测用）──
 # 默认 False = 保基线（analyze_snaps 路径不含背离/共振）；--div 开启后镜像
@@ -583,7 +583,7 @@ def load_bad_counts():
     须按出现次数判定「持续失败」才拦截（task2：阀门前拦截已知失败股票）。"""
     out = {}
     try:
-        import pick_history as ph
+        from pick import pick_history as ph 
         for r in ph.load_ledger():
             if r.get("verdict") == "bad":
                 c = str(r.get("code", ""))

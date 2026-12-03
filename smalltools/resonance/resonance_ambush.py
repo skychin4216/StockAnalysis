@@ -4,7 +4,7 @@
 用户口径：找近 1~3 个交易日出现**强共振买入信号、但信号日股价没怎么涨**（≤3%，
 含随大盘下跌）的票；当日刚出强共振信号的票无论涨幅都收。按信号交易日分组，
 最新在前；供 PC 后台（publish）每轮产出 data/_resonance_ambush.json，
-与股池/雷达 APK 埋伏页同一份算法（单一事实源 = smalltools/t_resonance.py）。
+与股池/雷达 APK 埋伏页同一份算法（单一事实源 = smalltools/t/t_resonance.py）。
 
 用法：
   python smalltools/resonance/resonance_ambush.py                 # 扫全池，落盘 + 打印摘要
@@ -29,7 +29,7 @@ ROOT = ROOT
 sys.path.insert(0, os.path.join(ROOT, "smalltools"))
 
 from kline_store import load_store                 # noqa: E402
-from t_resonance import WIN, MIN_STRONG              # noqa: E402
+from t.t_resonance import WIN, MIN_STRONG              # noqa: E402
 from resonance.resonance_signals import _signal_points      # noqa: E402
 import trend_gate as _trend_gate                                    # noqa: E402  2026-11-17 趋势必要条件闸
 from resonance import resonance_trade as _rt # noqa: E402  2026-11-18 共振买入有效性过滤

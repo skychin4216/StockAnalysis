@@ -27,7 +27,7 @@ for p in (os.path.join(ROOT, "smalltools"),
 
 import usecase_pipeline as up          # noqa: E402
 from kline_store import load_store_sanitized   # noqa: E402
-from t_position_gate import evaluate, block_buy  # noqa: E402
+from t.t_position_gate import evaluate, block_buy  # noqa: E402
 
 HOLDS = (1, 3, 5)
 MAX_CHG = 0.21

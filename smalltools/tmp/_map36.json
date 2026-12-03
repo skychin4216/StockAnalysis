@@ -1,0 +1,53 @@
+{
+ "t": [
+  "t_decision",
+  "t_direction_gate",
+  "t_plan_text",
+  "t_position",
+  "t_position_gate",
+  "t_range",
+  "t_replay_bt",
+  "t_resonance",
+  "t_trade_backtest",
+  "t_trade_usecase"
+ ],
+ "term": [
+  "mid_anchor_abc",
+  "mid_anchor_bt",
+  "mid_leader_bt",
+  "mid_select_bt",
+  "mid_six_screen_bt",
+  "long_chain_ab",
+  "long_cycle_pos_bt",
+  "long_param_exp",
+  "long_value_gate",
+  "long_value_table"
+ ],
+ "market": [
+  "index_chart",
+  "index_crash_streak_stats",
+  "index_market_chart",
+  "index_track",
+  "index_year_overlay"
+ ],
+ "trade": [
+  "trade_calendar",
+  "trade_gateway",
+  "trade_guard",
+  "trade_params",
+  "trade_workbench"
+ ],
+ "tech": [
+  "tech_lowpos_bt",
+  "tech_signal",
+  "tech_signal_bt",
+  "tech_signal_pos"
+ ],
+ "stock": [
+  "stock_archetype",
+  "stock_brief",
+  "stock_chart",
+  "stock_diag",
+  "stock_fundflow"
+ ]
+}

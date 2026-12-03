@@ -177,7 +177,7 @@ def _snaps_of(code, n=120):
 def _mainflow_of(code):
     """主力净流入（元）：优先 _stock_fundflow 当日缓存，否则 None。"""
     try:
-        import smalltools.stock_fundflow as ff
+        import smalltools.stock.stock_fundflow as ff
         cache = ff.load_cache()
         return cache.get(code, {}).get("main_net_inflow")
     except Exception:

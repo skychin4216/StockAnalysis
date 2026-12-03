@@ -67,7 +67,7 @@ def classify_style(snaps):
     """走势分类（复用 archetype 的 ATR 主判据）。"""
     if not snaps or len(snaps)<80: return 'UNKNOWN'
     try:
-        import stock_archetype as SA
+        from stock import stock_archetype as SA 
         f=None
         import style_profile as SP
         f=SP.features(snaps)

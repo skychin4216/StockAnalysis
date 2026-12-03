@@ -20,7 +20,7 @@ import kline_store as K
 from resonance import resonance_signals as S 
 from resonance import resonance_quality as Q 
 from resonance import resonance_pool as P 
-from t_range import predict_range
+from t.t_range import predict_range
 
 OUT=os.path.join(ROOT,'data','_stats','select_t_combo_bt.json')
 START='2022-01-01'; MIN_BARS=80; MAX_HOLD=10; MAX_POS=3

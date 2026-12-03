@@ -45,8 +45,8 @@ ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-import pick_grade as G
-import pick_hit_rate as HR
+from pick import pick_grade as G 
+from pick import pick_hit_rate as HR 
 import kline_store as K
 
 OUT = os.path.join(ROOT, "data", "_stats", "dividend_long_bt.json")
@@ -305,7 +305,7 @@ def main():
             "hygiene": "剔除 close<=0、单日|涨跌|>21%、|持有期收益|>200% 坏点",
         },
         "grade_source": {
-            "module": "smalltools/pick_grade.py",
+            "module": "smalltools/pick/pick_grade.py",
             "fee": G.fee_breakdown(),
             "breakeven_ratio_exact": round(G.BREAKEVEN_RATIO_EXACT, 7),
             "breakeven_ratio_used": G.BREAKEVEN_RATIO,

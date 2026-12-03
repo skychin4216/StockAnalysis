@@ -35,7 +35,7 @@ import time
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import push_channel                     # noqa: E402
+from push import push_channel # noqa: E402
 from sector.sector_quote import quotes        # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

@@ -157,7 +157,7 @@ def analyze_snaps(snaps, price, cost, qty, vol=None, t_qty_ratio=0.4):
     support = max(support, price * 0.90)
     # 2026-10-23：低吸/高抛统一用最佳口径 _t_range.predict_range（与做T操作表一致），避免与做T页区间口径分裂
     try:
-        from t_range import predict_range
+        from t.t_range import predict_range
         _pr = predict_range(snaps)
         t_range_low = _pr.get("pred_low")
         t_range_high = _pr.get("pred_high")

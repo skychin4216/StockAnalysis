@@ -40,7 +40,7 @@ def _snaps_of(secid, n=999999):
 
 def backtest(code, secid=None, ctx=120):
     """ctx=回测上下文窗口（与守护 _snaps_of 默认 120 根一致；predict_range 内部取最后20根）。"""
-    import t_range as tr
+    from t import t_range as tr 
     if secid is None:
         secid = ("1." if code.startswith(("6", "9")) else "0.") + code
     snaps = _snaps_of(secid)[-750:]   # 近 ~3 年，避免远古脏数据拖偏均值

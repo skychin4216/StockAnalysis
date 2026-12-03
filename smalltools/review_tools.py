@@ -412,7 +412,7 @@ def _emit(title, header, rows, png_name, note="", push=False, log=print,
     pushed = False
     if push:
         try:
-            import push_channel
+            from push import push_channel 
             cfg = push_channel.load_notify_cfg()
             if png:
                 pushed = bool(push_channel.send_image(png, cfg))
@@ -473,7 +473,7 @@ def cmd_pick(days=6, push=False):
         return {"ok": False, "error": "台账无选股记录"}
 
     bars = _Bars()
-    from pick_eval import max_high_window as _maxhi, reached_breakeven as _rb
+    from pick.pick_eval import max_high_window as _maxhi, reached_breakeven as _rb
     quotes = _tx_quotes(sorted({p.get("secid") for d in days_list
                                 for p in by_day[d] if p.get("secid")}))
     # 2026-10-30 用户口径：

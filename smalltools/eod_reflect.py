@@ -269,7 +269,7 @@ def main():
     print("\n[llm_used=%s]" % llm)
     if args.push:
         try:
-            import push_text_cli as P
+            from push import push_text_cli as P 
             P.push_text_cli(rep[:1500], title="收盘自我反思 %s" % (args.date or _today()))
         except Exception as e:  # noqa: BLE001
             print("push 失败：%s" % e)

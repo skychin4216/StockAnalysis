@@ -1,0 +1,39 @@
+{
+ "pick": [
+  "pick_accuracy_real",
+  "pick_alpha_diag",
+  "pick_archive",
+  "pick_card",
+  "pick_codes",
+  "pick_eval",
+  "pick_grade",
+  "pick_history",
+  "pick_hit_rate",
+  "pick_journal",
+  "pick_quality_gate"
+ ],
+ "push": [
+  "push_bt_result",
+  "push_bundle",
+  "push_channel",
+  "push_clean",
+  "push_drill",
+  "push_holdings",
+  "push_qq",
+  "push_replay",
+  "push_text_cli"
+ ],
+ "phase": [
+  "phase_c_tune",
+  "phase_chain_bt",
+  "phase_coef_bt",
+  "phase_core",
+  "phase_early_attr",
+  "phase_factor_bt",
+  "phase_factors",
+  "phase_gate_bt",
+  "phase_loser_mine",
+  "phase_registry",
+  "phase_tp_sl_bt"
+ ]
+}

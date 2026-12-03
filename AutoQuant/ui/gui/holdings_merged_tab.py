@@ -12,7 +12,7 @@ APK 对应实现：com.chin.stockanalysis.strategy.trade.HoldingsMergedFragment
   - 解套    ：复用 TradeWorkbenchTab(mode="un")
   - 账户管理：编辑 holdings.csv（手动录入持仓）
 
-计算口径全部复用 smalltools/trade_params.py（与 APK TradeTechExtras / localTRange 同口径）。
+计算口径全部复用 smalltools/trade/trade_params.py（与 APK TradeTechExtras / localTRange 同口径）。
 """
 import os
 import sys
@@ -32,7 +32,7 @@ for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "smalltools"))
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import trade_params as tp  # noqa: E402
+from trade import trade_params as tp # noqa: E402
 from ui.paths import app_path  # noqa: E402
 
 

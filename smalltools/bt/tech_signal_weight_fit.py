@@ -10,7 +10,7 @@ APK 下载后在「指标」页直接应用（其它可拟合参数放 tech_extr
 - 宇宙 = data/kline_store.json 全池（~725 只），与生产选股同一份数据，不扩池
 - 交易日历 = sh000001 的日期；锚点每 --step 个交易日（默认 20）
 - 每个锚点 t：只用 snaps[:t+1][-120:] 算 7 个布尔信号
-  （6 个来自 smalltools/tech_signal.py，BOLL 为 TechSignalEngine.kt:255-296 的镜像）
+  （6 个来自 smalltools/tech/tech_signal.py，BOLL 为 TechSignalEngine.kt:255-296 的镜像）
 - 前向收益 = t 收盘 → t+5 / t+20 收盘；close<=0 与 |日涨跌| 异常（复权坏点）剔除
 - 评价：加权总分 → 取 Top-K（=30，与 APK 展示上限一致）→ fwd20 均值 / 胜率 /
   相对「该锚点全池等权」的超额 excess20
@@ -51,7 +51,7 @@ for _p in (_TOOLS, _ROOT):
         _sys.path.insert(0, _p)
 
 import kline_store as KS          # noqa: E402
-import tech_signal as TS          # noqa: E402
+from tech import tech_signal as TS # noqa: E402
 
 STATS = _os.path.join(_ROOT, "data", "_stats", "tech_signal_weights.json")
 PARAMS = _os.path.join(_ROOT, "app", "src", "main", "assets", "backtest_params.json")

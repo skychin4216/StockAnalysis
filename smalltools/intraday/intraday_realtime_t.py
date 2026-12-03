@@ -46,7 +46,7 @@ def analyze(code, last_price=None, now_hhmm=None, snaps=None, index_snaps=None):
     2026-11-27：先过 _t_direction_gate 的【大盘+个股走势方向闸】（用户定稿，
     三份手册口径），不允许或方向确定后，实时量能/趋势只用于「扣扳机」与微调，
     不再自行决定方向。"""
-    from t_direction_gate import direction as _dir
+    from t.t_direction_gate import direction as _dir
     empty={'action':'HOLD','reason':'','confidence':0}
     _gate = {}
     if snaps:

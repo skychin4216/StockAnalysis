@@ -943,7 +943,7 @@ def main():
 def push(text: str, title: str = "🐉龙头节点选股") -> bool:
     """推送到微信 + APK 中继（复用项目统一 push_channel）。"""
     try:
-        import push_channel
+        from push import push_channel 
         cfg = push_channel.load_notify_cfg()
         return bool(push_channel.push(title, text, cfg))
     except Exception as e:

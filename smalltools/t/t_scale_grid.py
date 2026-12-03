@@ -28,8 +28,8 @@ HERE = _TOOLS
 ROOT = _ROOT
 sys.path.insert(0, os.path.join(ROOT, "app", "src", "main", "assets", "usecases"))
 
-import t_trade_usecase as ttu  # noqa: E402
-import t_trade_backtest as bt  # noqa: E402
+from t import t_trade_usecase as ttu # noqa: E402
+from t import t_trade_backtest as bt # noqa: E402
 
 # 回测期禁用两个无历史数据的因子（且避免逐样本联网）
 try:

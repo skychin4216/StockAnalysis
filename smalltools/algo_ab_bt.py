@@ -42,7 +42,7 @@ sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 OUT = os.path.join(ROOT, "data", "_stats", "algo_ab_bt.json")
 
-import t_position as TP  # noqa: E402
+from t import t_position as TP # noqa: E402
 from market import market_env as ME # noqa: E402
 from strategy_router import pick_algo  # noqa: E402
 

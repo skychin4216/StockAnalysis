@@ -157,7 +157,7 @@ class DataService:
             import subprocess, threading, sys
             root = os.path.dirname(os.path.dirname(
                 os.path.dirname(os.path.abspath(__file__))))
-            script = os.path.join(root, "smalltools", "holdings_flow_daemon.py")
+            script = os.path.join(root, "smalltools", "daemon", "holdings_flow_daemon.py")
             threading.Thread(
                 target=lambda: subprocess.Popen(
                     [sys.executable, script, "--trim"],
@@ -303,9 +303,9 @@ class DataService:
 
     # ───────────────────────── 交易风控闸门（2026-09-26）─────────────────────────
     def _guard(self):
-        """懒加载 smalltools/trade_guard.py（单一事实源 data/trade_guard.json）。"""
+        """懒加载 smalltools/trade/trade_guard.py（单一事实源 data/trade_guard.json）。"""
         try:
-            import trade_guard as g                            # noqa: PLC0415
+            from trade import trade_guard as g # noqa: PLC0415
             return g
         except Exception:                                        # noqa: BLE001
             import sys as _sys
@@ -313,7 +313,7 @@ class DataService:
             small = os.path.join(os.path.dirname(os.path.dirname(here)), 'smalltools')
             if small not in _sys.path:
                 _sys.path.insert(0, small)
-            import trade_guard as g                            # noqa: PLC0415
+            from trade import trade_guard as g # noqa: PLC0415
             return g
 
     def get_guard(self) -> Dict:

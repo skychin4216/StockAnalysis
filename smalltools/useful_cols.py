@@ -168,7 +168,7 @@ def _tech_map(codes):
         bb, wr = _bb_wr(closes)
         buy, sell = [], []
         try:
-            import t_range as tr
+            from t import t_range as tr 
             rng = tr.predict_range(win, market_shift=0.0)
             if rng and rng.get("pred_low") and rng.get("pred_high"):
                 t = tr.tiers(rng, 3)
@@ -402,7 +402,7 @@ def main():
     a = ap.parse_args()
     print("COLS(%d): %s" % (len(COLS), " | ".join(COLS)))
     if a.demo:
-        import push_bundle as PB
+        from push import push_bundle as PB 
         h, r = project(PB._latest_ledger())
         print("rows:", len(r))
         for row in r[:3]:

@@ -150,7 +150,7 @@ def signal(snaps, shape='HIGH_VOL', div_yield=None, i=None, ind=None, params=Non
 
 def auto_signal(snaps, i=None):
     """自动识别类型并选引擎（生产入口）：只有WEAVE用专属，其它用默认。"""
-    from stock_archetype import weave_score
+    from stock.stock_archetype import weave_score
     shape='WEAVE' if weave_score(snaps)>=0.3 else 'DEFAULT'
     if shape=='WEAVE':
         return signal(snaps,shape='WEAVE',i=i)

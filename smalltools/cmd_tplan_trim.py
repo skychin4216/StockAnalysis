@@ -19,7 +19,7 @@ def main():
     # ① 做T计划（对全部持仓出次日做T高低区间并落盘 data/t_plans/）
     print("== 生成做T计划 ==")
     subprocess.run(
-        [sys.executable, os.path.join(ROOT, "t_range.py"), "--batch", "--save"],
+        [sys.executable, os.path.join(ROOT, "t/t_range.py"), "--batch", "--save"],
         check=False,
     )
     # ①-b 把今日做T计划区间推到 APK 持仓统一表（覆盖全部持仓，含微利票如兆易创新）

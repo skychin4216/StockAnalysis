@@ -63,7 +63,7 @@ def run(dry=False, notify=True):
               ["powershell", "-NoProfile", "-Command", ps])
     if notify:
         try:
-            import push_channel as PC
+            from push import push_channel as PC 
             cfg = PC.load_notify_cfg()
             head = "✅ 夜间校准完成" if ok else "❌ 夜间校准失败"
             PC.push(head, "日志: data/_calib_nightly_%s.log" % stamp, cfg, kind="notice")

@@ -127,7 +127,7 @@ def _dag(msg, level="info"):
 #   本函数产出结构化旁路 JSONL（便于按相统计「这一相砍了多少票、耗时多少」）。
 #   落盘：data/_logs/dag/<YYYYMMDD>/<相>/<pipeline>.jsonl
 #   开关：环境变量 DAG_EV=0 关闭旁路（默认开）
-#   相归属由 smalltools/phase_registry.py 统一裁定（module/node_id -> 相）。
+#   相归属由 smalltools/phase/phase_registry.py 统一裁定（module/node_id -> 相）。
 # ──────────────────────────────────────────────────────────────────────────
 _PHREG = None
 _RUN_ID = None
@@ -503,7 +503,7 @@ def _asof_store(asof, _cache={}):
           # 不再降级透传 —— PC/exe 的超短 T+1 自动卖出此前是空的。
           # 2026-10-07：做T链的 t_holdings_load / t_inst_intent / t_signal_synthesize /
           # t_recommend_save / t_trade_eval 以及复用的 candle_pattern / news_strength /
-          # news_guard 已由 smalltools/t_trade_usecase.py 在本文件末尾
+          # news_guard 已由 smalltools/t/t_trade_usecase.py 在本文件末尾
           # register_t_trade_modules() 覆盖注册真实现：仅在检测到 t_hold（做T链）时生效，
           # 选股主线仍走本 _passthrough，行为不变。详见 smalltools/SCRIPTS.md。
           "t_trade_eval", "sector_leader_analysis",
@@ -655,7 +655,7 @@ def _index_deviation(ctx, node, inputs):
     #   故必须走 ① 才能凑齐四指数（2026-09-29：沪深300 已在 _index_market.json，无需补库）。
     imc_cache = {}
     try:
-        import index_market_chart as _imc
+        from market import index_market_chart as _imc 
         imc_cache = (_imc._load_cache() or {}).get("codes") or {}
     except Exception:  # noqa: BLE001
         imc_cache = {}
@@ -8022,7 +8022,7 @@ def _cyc_ambush_scan(ctx, node, inputs):
 #        level=4（最高级）命中票写入 ffDirectHits → 直达 generate_orders；
 #     ④ generate_orders  directField 指定的直达票跳过趋势/形态/口诀三重拦截
 #        （与机构保送 instBuyHits 同一机制，评分阈值/同日重复/仓位预算仍走）。
-#   数据源：板块=东财 push2delay；个股=新浪历史资金流（见 smalltools/stock_fundflow.py）。
+#   数据源：板块=东财 push2delay；个股=新浪历史资金流（见 smalltools/stock/stock_fundflow.py）。
 # ══════════════════════════════════════════════════════════════════════════
 
 @register("fund_flow_sector")
@@ -9835,7 +9835,7 @@ try:
     _tt_small = _ttos.path.join(_tt_root, "smalltools")
     if _tt_small not in _ttsys.path:
         _ttsys.path.insert(0, _tt_small)
-    from t_trade_usecase import register_t_trade_modules
+    from t.t_trade_usecase import register_t_trade_modules
     register_t_trade_modules()
 except Exception as _tte:
     import sys as _tts2
@@ -10078,7 +10078,7 @@ def _register_tech_signal_node():
     故本节点只做「扫描/展示」，不产生订单、不进选股主链、不参与做T择时。
     """
     try:
-        import tech_signal as _TS
+        from tech import tech_signal as _TS 
     except Exception:  # noqa
         return
 
@@ -10139,12 +10139,12 @@ _register_tech_signal_node()
 
 def _register_phase_nodes():
     """四相选股（2026-11-01）：phase_prior / phase_screen / phase_score / phase_veto
-    -> smalltools/phase_core.py。不修改任何三态，仅供 phase_select_usecase 使用。"""
+    -> smalltools/phase/phase_core.py。不修改任何三态，仅供 phase_select_usecase 使用。"""
     try:
         _st_dir = os.path.join(_REPO_ROOT, "smalltools")
         if _st_dir not in sys.path:
             sys.path.insert(0, _st_dir)
-        from phase_core import (phase_prior as _fn_prior,
+        from phase.phase_core import (phase_prior as _fn_prior,
                                  phase_screen as _fn_screen,
                                  phase_score as _fn_score,
                                  phase_veto as _fn_veto,
@@ -10185,7 +10185,7 @@ def _register_long_value_gate():
     """
     @register("long_value_gate")
     def _node_long_value_gate(ctx, node, inputs):
-        from long_value_gate import long_value_gate as _fn
+        from term.long_value_gate import long_value_gate as _fn
         return _fn(ctx, node, inputs)
 
 

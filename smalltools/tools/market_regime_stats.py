@@ -54,7 +54,7 @@ def _snaps(code):
       节日样本退化到 n=1，结论不可用。改为按长度择优。"""
     best = []
     try:
-        import index_market_chart as imc
+        from market import index_market_chart as imc 
         c = (imc._load_cache() or {}).get("codes") or {}
         sn = (c.get(code) or {}).get("snaps") or []
         if sn:

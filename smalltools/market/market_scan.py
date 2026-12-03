@@ -31,7 +31,7 @@ sys.path.insert(0, TOOLS)
 import requests  # noqa: E402
 from industry_map import build_industry  # noqa: E402
 from rotation_engine import load_cache as rotation_load_cache, rotate as rotation_rotate  # noqa: E402
-import push_channel  # noqa: E402
+from push import push_channel # noqa: E402
 import news.news_watch as _news_watch  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
@@ -552,7 +552,7 @@ def format_content(cur, changes):
 def _is_trading_day(d=None):
     """交易日判断（周末必非；节假日查 _trade_calendar；拿不到日历当交易日）。"""
     try:
-        import trade_calendar as _tcal
+        from trade import trade_calendar as _tcal 
         return _tcal.is_trading_day(d)
     except Exception:  # noqa: BLE001
         return (d or datetime.date.today()).weekday() < 5

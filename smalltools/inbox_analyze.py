@@ -259,7 +259,7 @@ def _archive(src_name):
 def _push_summary(name, report, cfg=None):
     """分析完成推送微信群（复用 push_channel，三通道全失败则落盘排队 —— 上次加固已覆盖）。"""
     try:
-        import push_channel
+        from push import push_channel 
         if cfg is None:
             cfg = push_channel.load_notify_cfg()
         typ = report["type"]
@@ -340,7 +340,7 @@ if __name__ == "__main__":
     if len(sys.argv) > 1:
         cfg = None
         try:
-            import push_channel
+            from push import push_channel 
             cfg = push_channel.load_notify_cfg()
         except Exception:  # noqa: BLE001
             pass

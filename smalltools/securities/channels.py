@@ -9,7 +9,7 @@
 
 ## 设计要点：**适配，而不是重写**
 
-`smalltools/trade_gateway.py` 里已经有 `TradeGateway` 抽象 + `risk_check`
+`smalltools/trade/trade_gateway.py` 里已经有 `TradeGateway` 抽象 + `risk_check`
 风控（单票 ≤30% / 前二 ≤55% / 浮亏 ≤-8% 禁开仓）+ 成交流水落盘。
 那些是**真金白银验证过**的逻辑，绝不能因为换个框架就绕过。
 
@@ -40,7 +40,7 @@ def _load_tg():
     """延迟导入 `_trade_gateway`（避免 import 期就依赖网络/配置）。"""
     if _SMALLTOOLS not in sys.path:
         sys.path.insert(0, _SMALLTOOLS)
-    import trade_gateway as tg
+    from trade import trade_gateway as tg 
     return tg
 
 

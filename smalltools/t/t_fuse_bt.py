@@ -11,7 +11,7 @@ HERE = _TOOLS
 ROOT = _ROOT
 
 import kline_store as ks
-import t_range as tr
+from t import t_range as tr 
 
 
 def direction(snaps):

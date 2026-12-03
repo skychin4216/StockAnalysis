@@ -24,9 +24,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from t_decision import decide
+from t.t_decision import decide
 
-from t_range import predict_range
+from t.t_range import predict_range
 
 from signal_lib import _sma, _boll, _macd, _kdj, _atr
 
@@ -202,7 +202,7 @@ def _n_tt_gap_load(ctx, node, inputs):
 
     try:
 
-        import t_trade_usecase as TT
+        from t import t_trade_usecase as TT 
 
         holds = TT._tt_load_holdings()
 

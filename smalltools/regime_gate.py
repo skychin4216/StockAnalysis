@@ -32,7 +32,7 @@ def _load_pe_map():
     后果：regime 闸门的「高PE弱市降权 / CRASH+高PE剔除」从未真正生效。
 
     改为读 `smalltools/data/round_tables/*.csv` 的「PE静」列：
-      · 与 `smalltools/pick_quality_gate.py` 的样本外验证特征**同源**（避免口径漂移）
+      · 与 `smalltools/pick/pick_quality_gate.py` 的样本外验证特征**同源**（避免口径漂移）
       · PE 变动慢，用最近 14 份归档表足够；零联网、零额外开销
       · 同时写 6 位裸码与 sh/sz/bj 全码键，兼容两种 secid 形态
     """

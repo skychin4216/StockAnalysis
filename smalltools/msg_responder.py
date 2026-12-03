@@ -269,7 +269,7 @@ class Responder:
             # 以 kind=candidates 回传：APK 的 appendStockFiles 直接消费，
             # 复用已有附件逻辑，不再新增一套消息类型。
             try:
-                import push_channel as PC
+                from push import push_channel as PC 
                 PC.relay_push("XLSX + 分段长图已就绪（按需导出）",
                               "共 %d 个文件（XLSX×1 + 长图×%d），%.0f KB\n"
                               "请在 APK「股票」Tab 点击下载，点图可缩放。" %
@@ -299,7 +299,7 @@ class Responder:
         import subprocess
         try:
             p = subprocess.run(
-                [sys.executable, os.path.join(HERE, "push_holdings.py")],
+                [sys.executable, os.path.join(HERE, "push/push_holdings.py")],
                 capture_output=True, text=True, timeout=240, cwd=HERE)
             out = [l for l in (p.stdout or "").strip().splitlines() if l.strip()]
             ok = (p.returncode == 0)
@@ -550,7 +550,7 @@ class Responder:
             self.svc.reply_msg(msg_id, final)
             # 顺带推「股票」Tab
             try:
-                import push_channel as PC
+                from push import push_channel as PC 
                 try:
                     from daily_intel import load_notify_cfg
                     cfg = load_notify_cfg()

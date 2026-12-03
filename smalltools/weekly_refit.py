@@ -68,7 +68,7 @@ def _run(tag, args, env_extra=None, timeout=7200):
 
 def _notify(title, text):
     try:
-        import push_channel as PC  # noqa: PLC0415
+        from push import push_channel as PC # noqa: PLC0415
         cfg = PC.load_notify_cfg()
         ok = PC.push(title, text, cfg, kind="notice")
         print("推送:", "✅" if ok else "❌（已落盘排队）")

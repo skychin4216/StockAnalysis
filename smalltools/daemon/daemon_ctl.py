@@ -171,7 +171,7 @@ def stale_limit():
       · 非交易日（周末/节假日）       → 4 小时
     """
     try:
-        import trade_calendar as _tc
+        from trade import trade_calendar as _tc 
         if not _tc.is_trading_day():
             return 240.0
         now = dt.datetime.now()

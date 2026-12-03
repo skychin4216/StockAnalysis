@@ -2,7 +2,7 @@ import os, sys
 from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kline_store as ks
-from t_range import amp_regime
+from t.t_range import amp_regime
 
 
 def regime_label(snaps):

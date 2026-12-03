@@ -185,7 +185,7 @@ class CloudPanel(_Runner):
     def _build_bar(self):
         lay = QHBoxLayout()
         self._mk_btn(lay, "⬆ 上传精选推送包",
-                     lambda: self.run("push_bundle.py", ["--upload"], "上传 push_latest"),
+                     lambda: self.run("push/push_bundle.py", ["--upload"], "上传 push_latest"),
                      "push_latest.json + 结构化表格，APK 消费这份")
         self._mk_btn(lay, "⬆ 上传拟合参数",
                      lambda: self.run("cloud/cloud_upload_params.py", [], "上传参数"))

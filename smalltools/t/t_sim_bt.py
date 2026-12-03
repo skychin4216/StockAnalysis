@@ -47,7 +47,7 @@ def _snaps_of(code, n=999999):
 
 def simulate(code, avg0, qty0, start="2025-01-01", entry=0.01, tgt=0.02,
              tqr=0.3, maxhold=3, cost=0.15, ctx=20, gate=True, mode="正T", tstop=0.01):
-    import t_range as tr
+    from t import t_range as tr 
     snaps = _snaps_of(code, 750)
     if len(snaps) < ctx + 5:
         return None

@@ -161,7 +161,7 @@ def main():
 
     if a.push:
         try:
-            import push_channel as PC  # noqa: PLC0415
+            from push import push_channel as PC # noqa: PLC0415
             cfg = PC.load_notify_cfg()
             ok = PC.push("🔍 最近选股巡诊（口径B）", text, cfg, kind="notice")
             print("推送:", "✅" if ok else "❌")

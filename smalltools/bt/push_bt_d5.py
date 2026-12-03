@@ -80,7 +80,7 @@ def build_report(d0, d1, sl=-20.0, tp=20.0):
 
 def main() -> int:
     import argparse
-    import push_channel as P
+    from push import push_channel as P 
     import daily_intel as DI
 
     ap = argparse.ArgumentParser()

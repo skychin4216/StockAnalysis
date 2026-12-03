@@ -37,11 +37,11 @@ from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from trade_gateway import Order, build as build_gateway   # noqa: E402
+from trade.trade_gateway import Order, build as build_gateway   # noqa: E402
 from cloud import remote_cmd as RC                          # noqa: E402
 
 try:
-    import trade_calendar as TC                # noqa: PLC0415
+    from trade import trade_calendar as TC # noqa: PLC0415
 except Exception:                               # noqa: BLE001
     TC = None
 
@@ -164,7 +164,7 @@ def run_once(gw, stop_loss: float = STOP_LOSS,
                 p["exit_price"] = p.get("last_price")
                 p["exit_date"] = today
         try:
-            import push_channel as PC2           # noqa: PLC0415
+            from push import push_channel as PC2 # noqa: PLC0415
             cfg = PC2.load_notify_cfg()
             body = "\n".join("%s %s %s @%.2f（成本%.2f）"
                              % (h.get("name"), h["symbol"], h.get("exit_tag"),

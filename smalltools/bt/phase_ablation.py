@@ -68,7 +68,7 @@ def run_group(tag, drop, period, recent, step, fwd, anchor_step, only):
     if os.path.exists(out):
         print("  ⏭  %s 已有结果，跳过" % tag)
         return True
-    cmd = [sys.executable, os.path.join(_TOOLS, "phase_chain_bt.py"),
+    cmd = [sys.executable, os.path.join(_TOOLS, "phase/phase_chain_bt.py"),
            "--period", period, "--recent", str(recent), "--step", str(step),
            "--fwd", fwd, "--only", only, "--out", out]
     env = dict(os.environ)

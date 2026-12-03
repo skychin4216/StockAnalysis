@@ -21,7 +21,7 @@ sys.path.insert(0,HERE); ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
 import kline_store as K
 from resonance import resonance_signals as S 
 from market import market_env as M 
-import phase_core as P
+from phase import phase_core as P 
 
 OUT=os.path.join(ROOT,'data','_stats','july2026_abc_bt.json')
 # 波段（按实测转折点）

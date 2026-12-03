@@ -40,7 +40,7 @@ from industry_map import build_industry  # noqa: E402
 from rotation_engine import macro_div_pref, HIGH_DIVIDEND_SECTORS, oil_high, OIL_HIGH_SECTORS  # noqa: E402
 from market.market_context import (  # noqa: E402
     build_context, resonance_for, secid_of, flow_match, fetch_intraday_prices)
-import push_channel  # noqa: E402
+from push import push_channel # noqa: E402
 # 技术指标(零依赖纯 Python)：SAR/MACD/KDJ/RSI/CCI/OBV/ATR/MA 单行摘要。
 # exe(frozen) 未打包该模块时静默降级，不影响主流程。
 try:  # noqa: E402
@@ -2662,7 +2662,7 @@ def _unified_cells(snaps, tech="", etf_tag="", note="", tech_cells=None,
     _amp = None
     if snaps and len(snaps) >= 22:
         try:
-            import t_range as _tr
+            from t import t_range as _tr 
             _amp = _tr.amp_regime(snaps)
         except Exception:
             _amp = None
@@ -4509,7 +4509,7 @@ def send_wechat_round(data, ctx, cfg, old_secids=None, pos_advice=True,
     try:
         _mparts = []
         try:
-            import push_bundle as _PB
+            from push import push_bundle as _PB 
             _sec = _PB.pick_section()
             if _sec.get("rows"):
                 _mparts.append({"title": _sec.get("title") or "选股表格",
@@ -4787,7 +4787,7 @@ def _upload_candidates_throttled(data, candidates_key=None):
 def _push_latest_now(log=print):
     """2026-11-07：每轮选股/盘前合集后即时刷新 19 列推送表到 COS。"""
     try:
-        import push_bundle as PB
+        from push import push_bundle as PB 
         ok = PB.publish_push_bundle("round_refresh", dedupe_sec=60.0)
         if ok:
             log("✓ push_latest.json 已即时刷新 → COS")
@@ -5146,7 +5146,7 @@ def _push_market_image(log=print, days=125, data=None, pct=True, dev=False, text
     兜底时，邮件正文也带文本（2026-09-29 用户要求：推送图片进 QQ邮箱 要同时粘贴文本）。
     """
     try:
-        import index_market_chart as imc
+        from market import index_market_chart as imc 
         if dev:
             ok, png = imc.render_deviation_png(data=data)
         elif pct:
@@ -5181,7 +5181,7 @@ def _index_chart_part(data=None, dev=True):
     返回 {title, body, paths[]}；全部渲染失败返回 None。
     """
     try:
-        import index_market_chart as imc
+        from market import index_market_chart as imc 
         if data is None:
             data = imc.refresh()
         paths = []
@@ -5273,7 +5273,7 @@ def _pre_market_part(log=print):
     （文本 / 指数图 / 候选表共用同一快照，data 供指数图复用）。
     """
     try:
-        import index_market_chart as imc
+        from market import index_market_chart as imc 
         data = imc.refresh()
         text = ("📊 五指数+黄金 强弱结论（指数图见邮件附件）：\n"
                 "① 起点归一化涨跌幅折线——0% 对齐看相对强弱/背离（含 COMEX 黄金）\n"
@@ -5328,7 +5328,7 @@ def _push_pre_market(dry, log=print):
             return sent_txt
         _parts = []
         try:
-            import push_bundle as _PB
+            from push import push_bundle as _PB 
             _sec = _PB.pick_section()
             if _sec.get("rows"):
                 _parts.append({"title": "📊 候选标的（正文表格）",
@@ -5405,7 +5405,7 @@ def _morning_digest_pre8(dry, log=print, send_at=None):
     # 只是随 09:00 那封邮件才可见。这里把轻量段即时写进 push_latest.json
     # items.pre8 并上传 COS，APK 08:30 下载即可看到；邮件仍只 09:00 一封。
     try:
-        import push_bundle as PB
+        from push import push_bundle as PB 
         # build() 会自动并入当天 _pre8_light_parts.json；08:30 是时效点，强制上行一次。
         PB.publish_push_bundle("pre8_light", force=True)
         log("✓ 08:30 轻量段已即时同步 push_latest.json items.pre8 → COS")
@@ -5491,7 +5491,7 @@ def _morning_digest_pre9(dry, log=print):
         parts.append(dict(title=p_pre["title"], body=p_pre["body"], paths=[]))
         texts.append(p_pre["body"])
         try:
-            import push_bundle as _PB
+            from push import push_bundle as _PB 
             _sec = _PB.pick_section()
             if _sec.get("rows"):
                 parts.append(dict(title="📊 候选标的（正文表格）",
@@ -5539,7 +5539,7 @@ def _prefetch_indexes(log=print):
     在线失败自动回退本地缓存，且失败不阻塞预热主流程（09:20 速览还会再在线重试）。
     """
     try:
-        import index_market_chart as imc
+        from market import index_market_chart as imc 
         out = imc.refresh()
         parts = []
         for code, name in imc.INDEXES:
@@ -5940,7 +5940,7 @@ def _t_trade_push_once(log, dry=False, force=False, tag="", next_trade=None):
     else:
         try:
             import subprocess as _ttsp
-            _ttsp.run([sys.executable, os.path.join(HERE, "push_text_cli.py"),
+            _ttsp.run([sys.executable, os.path.join(HERE, "push/push_text_cli.py"),
                        "--title", title, "--file", tmp])
         except Exception as e:
             log("做T建议推送失败：" + str(e))
@@ -5949,7 +5949,7 @@ def _t_trade_push_once(log, dry=False, force=False, tag="", next_trade=None):
         # push_channel.push() 的渠道链是 企微 > pushplus > serverchan，本就不含邮箱，
         # 需显式调 push_email_mirror（与盘前情报/盘中选股/收盘复盘同口径）。
         try:
-            import push_channel as _ttpc
+            from push import push_channel as _ttpc 
             _cfg = _ttpc.load_notify_cfg() or {}
             if _ttpc.qqmail_ready(_cfg):
                 _ok = _ttpc.push_email_mirror(title, text, None, _cfg)
@@ -5979,7 +5979,7 @@ _T_PLAN_MIN_SEC = int(os.environ.get("T_PLAN_MIN_SEC") or 7200)
 
 
 def _t_plan_push(log, dry=False, force=False, tag="", next_day=False, only_enough=False):
-    """推送「持仓做T计划（次日区间）」——排版由 smalltools/t_plan_text.py 统一渲染。
+    """推送「持仓做T计划（次日区间）」——排版由 smalltools/t/t_plan_text.py 统一渲染。
 
     next_day=False → 当日生效计划（上一交易日收盘生成，盘中看）
     next_day=True  → 最近生成的计划（15:20 收盘后=次日计划）
@@ -5987,7 +5987,7 @@ def _t_plan_push(log, dry=False, force=False, tag="", next_day=False, only_enoug
     """
     # 2026-11-06: no tplan push outside 08:30-15:30
     try:
-        import push_channel as _pc_gate
+        from push import push_channel as _pc_gate 
         if not _pc_gate.tplan_time_ok():
             log("tplan: only 08:30-15:30, skip")
             return False
@@ -5995,7 +5995,7 @@ def _t_plan_push(log, dry=False, force=False, tag="", next_day=False, only_enoug
         pass
     import hashlib
     try:
-        import t_plan_text as TP
+        from t import t_plan_text as TP 
         text = TP.text_for(next_day=next_day, only_enough=only_enough)
     except Exception as e:  # noqa: BLE001
         log("做T计划渲染失败（不阻塞）：%s %s" % (type(e).__name__, e))
@@ -6031,7 +6031,7 @@ def _t_plan_push(log, dry=False, force=False, tag="", next_day=False, only_enoug
     # 且与「持仓做T定性建议 / 做T解套」内容相近、时间相近）。写片段后由
     # _holdings_daily_mail 按账户+按票合并成单封 HTML 表格邮件，正文保留完整计划明细。
     try:
-        import t_plan_text as TP2
+        from t import t_plan_text as TP2 
         from holding import holdings_daily_mail as HDM
         _pf = TP2.pick_plan_file(next_day=next_day)
         _doc = TP2._load(_pf) if _pf else {}
@@ -6068,7 +6068,7 @@ def _t_unwind_round(log, dry=False, tag="选股轮随推", with_t=True):
     # 排版与用户认可的「持仓做T计划（次日区间）」不一致，且内容每轮随价格变动 → 反复推送。
     if with_t:
         try:
-            import t_plan_text as TP
+            from t import t_plan_text as TP 
             # live=True：结合**当日实时盘面**重算档位（用户 2026-10-31：不能照搬前一天的想法）
             tt_text = TP.text_for(next_day=False, live=True)
             if tt_text:
@@ -6477,7 +6477,7 @@ def _push_eod_summary(dry, use_ctx, log):
             # 收盘后附带「大盘4指数图」两张：① 起点归一化涨跌幅折线 ② 同轴真实点位日K蜡烛
             # （图片单独一条，企微机器人支持；失败仅留痕，不影响总结本体）
             try:
-                import index_market_chart as _imc
+                from market import index_market_chart as _imc 
                 _idata = _imc.refresh()
             except Exception:  # noqa: BLE001
                 _idata = None
@@ -6796,7 +6796,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
         now = datetime.datetime.now()
         # ── 非交易日（周末/节假日）：全天睡眠，醒在下一交易日 08:00 ──
         try:
-            import trade_calendar as _tcal
+            from trade import trade_calendar as _tcal 
             _rest = not _tcal.is_trading_day(now.date())
         except Exception as e:  # noqa: BLE001
             log("交易日历不可用（按周末判断兜底）: %s %s" % (type(e).__name__, e))
@@ -6948,7 +6948,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                 rep, _llm = _er.reflect(log=log)
                 log("✓ 收盘自我反思完成（写 data/_records/_eod_reflect_%s.md，llm=%s）" % (_er._today(), _llm))
                 try:
-                    import push_text_cli as P
+                    from push import push_text_cli as P 
                     P.push_text_cli(rep[:1500], title="收盘自我反思 %s" % _er._today())
                 except Exception as _e8:  # noqa: BLE001
                     log("收盘自我反思推送失败（不阻塞）：%s %s" % (type(_e8).__name__, _e8))
@@ -7010,7 +7010,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                         # 2026-09-25 用户需求：收盘后为持仓票生成「次日做T交易范围」
                         # （T-1 预测；次日开盘前用大盘缺口/板块情绪修正 = _t_range.refine）
                         try:
-                            import t_range as _t_range
+                            from t import t_range as _t_range 
                             _tout = _t_range.batch(save=True,
                                                    log=lambda s: log("  做T计划" + s))
                             if _tout.get("error"):
@@ -7032,7 +7032,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                         except Exception as _es:  # noqa: BLE001
                             log("板块资金流刷新失败（不阻塞）：" + str(_es))
                         # 2026-10-07：收盘复盘必推次日做T计划（T-1）
-                        # PC 实现见 smalltools/t_trade_usecase.py（与 APK 同一份 t_trade_pipeline.xml）
+                        # PC 实现见 smalltools/t/t_trade_usecase.py（与 APK 同一份 t_trade_pipeline.xml）
                         # 2026-10-31：改推「持仓做T计划（次日区间）」排版（用户指定 2026-10-07 02:05 格式），
                         # 并停用旧的「开盘跳空缺口做T信号」独立推送 —— 此前收盘会连发两条做T消息（重复）。
                         try:
