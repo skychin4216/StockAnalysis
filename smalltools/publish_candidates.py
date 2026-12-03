@@ -63,6 +63,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
 
+def _py_exe():
+    """跑子脚本用的解释器：源码/守护用当前 python；frozen exe 时 sys.executable 是 exe 本身，
+    必须换成系统 python（否则 [exe, script.py] 会重新弹 GUI 或 WinError 267）。"""
+    if not getattr(sys, "frozen", False):
+        return sys.executable
+    import shutil
+    for _n in ("python", "python3", "py"):
+        _p = shutil.which(_n)
+        if _p:
+            return _p
+    return sys.executable
+
+
 def _resolve_app_config():
     """notify 推送配置（app_config.json）：源码=StockAnalysis 工程内；frozen exe 回退探测工程绝对路径。"""
     p = os.path.join(ROOT, "app", "src", "main", "assets", "data", "app_config.json")
@@ -385,10 +398,10 @@ def ensure_mainforce_data(asof, max_age_h=6):
 
     try:
         if not fresh(lhb):
-            subprocess.run([sys.executable, os.path.join(HERE, "signals/lhb.py")],
+            subprocess.run([_py_exe(), os.path.join(HERE, "signals/lhb.py")],
                            timeout=120, capture_output=True)
         if not fresh(prof):
-            subprocess.run([sys.executable, os.path.join(HERE, "signals/main_force_profile.py")],
+            subprocess.run([_py_exe(), os.path.join(HERE, "signals/main_force_profile.py")],
                            timeout=600, capture_output=True)
     except Exception as e:
         print("[mainforce] 预刷新失败(降级，沿用旧数据):", e)
@@ -414,7 +427,7 @@ def decorate_with_ctx(data, ctx):
             it["reso"] = reso
             it["total"] = round(it["ratio"] + min(reso["score"] / 8.0, 1.0) * RESO_WEIGHT, 3)
             _apply_mainforce(it, _mf_maps, _env, period=pname)
-        items.sort(key=lambda r: (r["total"], r["ratio"], r["pass"]), reverse=True)
+        items.sort(key=lambda r: (r["total"], r["ratio"], r.get("pass", 0)), reverse=True)
         items[:] = items[:GROUP_SIZE]
     prep = data.get("prepared") or []
     for it in prep:
@@ -422,7 +435,7 @@ def decorate_with_ctx(data, ctx):
         it["reso"] = reso
         it["total"] = round(it["ratio"] + min(reso["score"] / 8.0, 1.0) * RESO_WEIGHT, 3)
         _apply_mainforce(it, _mf_maps, _env, period=it.get("period"))
-    prep.sort(key=lambda r: (r["total"], r["ratio"], r["pass"]), reverse=True)
+    prep.sort(key=lambda r: (r["total"], r["ratio"], r.get("pass", 0)), reverse=True)
     data["prepared"] = prep[:PREPARED_SIZE]
     return data
 
@@ -5111,7 +5124,7 @@ def _sleep_until(dt, stop_check=None):
 
 def _run_script(script, log=print, stop_check=None, extra=None):
     """子进程执行脚本并回显输出；返回是否成功。"""
-    cmd = [sys.executable, script] + (extra or [])
+    cmd = [_py_exe(), script] + (extra or [])
     try:
         proc = subprocess.Popen(
             cmd, cwd=os.path.dirname(script),
@@ -5583,7 +5596,7 @@ def run_tail_kline(log=print, stop_check=None):
 
 def _run_python_dag(extra, log=print, stop_check=None, out=None):
     """跑 AutoQuant/usecase_screen.py 子进程并流式打日志。返回 bool。"""
-    args = [sys.executable, PREP_DAG] + (["--out", out] if out else []) + extra
+    args = [_py_exe(), PREP_DAG] + (["--out", out] if out else []) + extra
     try:
         proc = subprocess.Popen(args, cwd=os.path.dirname(PREP_DAG),
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -5687,7 +5700,7 @@ def run_self_review(log=print, stop_check=None):
     log("[15:00 自检] 记录当日选股 → 结算到期信号 → 刷新复盘摘要…")
     try:
         proc = subprocess.Popen(
-            [sys.executable, SELF_REVIEW], cwd=HERE,
+            [_py_exe(), SELF_REVIEW], cwd=HERE,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace", bufsize=1,
             env={**os.environ, "PYTHONIOENCODING": "utf-8"})
@@ -5722,7 +5735,7 @@ def run_etf_publish(log=print):
         # 2026-09-10 修：原为 --push（只发布不刷行情）→ 缓存长期停在旧交易日，
         # ETF 选股实际跑在过期 K 线上。改 --all = 刷新行情(腾讯 qfq) + 发布 + 推送。
         proc = subprocess.Popen(
-            [sys.executable, os.path.join(HERE, "fund_etf", "etf_publish.py"), "--all"],
+            [_py_exe(), os.path.join(HERE, "fund_etf", "etf_publish.py"), "--all"],
             cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace", bufsize=1)
         lines = []
@@ -5758,7 +5771,7 @@ def _etf_share_snap(log=print):
     proc = None
     try:
         proc = subprocess.Popen(
-            [sys.executable, os.path.join(HERE, "fund_etf", "etf_share_flow.py"), "--snap", "--sync-apk"],
+            [_py_exe(), os.path.join(HERE, "fund_etf", "etf_share_flow.py"), "--snap", "--sync-apk"],
             cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace")
         out, _ = proc.communicate(timeout=240)
@@ -5940,7 +5953,7 @@ def _t_trade_push_once(log, dry=False, force=False, tag="", next_trade=None):
     else:
         try:
             import subprocess as _ttsp
-            _ttsp.run([sys.executable, os.path.join(HERE, "push/push_text_cli.py"),
+            _ttsp.run([_py_exe(), os.path.join(HERE, "push/push_text_cli.py"),
                        "--title", title, "--file", tmp])
         except Exception as e:
             log("做T建议推送失败：" + str(e))
@@ -6610,7 +6623,7 @@ def run_prep(session, interval=600, log=print, stop_check=None):
         log("  ▶ %s：%s" % (title, os.path.basename(script)))
         try:
             proc = subprocess.Popen(
-                [sys.executable, script], cwd=os.path.dirname(script),
+                [_py_exe(), script], cwd=os.path.dirname(script),
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, encoding="utf-8", errors="replace", bufsize=1,
                 env={**os.environ, "PYTHONIOENCODING": "utf-8"})
@@ -6698,7 +6711,7 @@ def _monthly_pool_refresh(dry, log):
     except (OSError, ValueError):
         pass
     log("🔄 月度池刷新（%s）…" % ym)
-    py = sys.executable
+    py = _py_exe()
     try:
         r1 = subprocess.run([py, "-X", "utf8", os.path.join(here, "ingest/cybc_pool.py")],
                             capture_output=True, text=True, timeout=600,
@@ -6933,7 +6946,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                 if _dw_ok:
                     try:
                         import subprocess as _sp
-                        _sp.Popen([sys.executable, "-u", os.path.join(HERE, "workbench/stats_workbench.py"), "--upload"],
+                        _sp.Popen([_py_exe(), "-u", os.path.join(HERE, "workbench/stats_workbench.py"), "--upload"],
                                   cwd=HERE, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
                         log("✓ 午间工作台统计重生成已后台启动")
                     except Exception as _e6:  # noqa: BLE001
@@ -7101,7 +7114,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                         if not dry:
                             try:
                                 import subprocess as _sp
-                                _sp.Popen([sys.executable, "-u", os.path.join(HERE, "workbench/stats_workbench.py"),
+                                _sp.Popen([_py_exe(), "-u", os.path.join(HERE, "workbench/stats_workbench.py"),
                                            "--upload"],
                                           cwd=HERE, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
                                 log("✓ 工作台统计重生成已后台启动（含高息精选跟踪 + 雷达 TOP10 走势）")
