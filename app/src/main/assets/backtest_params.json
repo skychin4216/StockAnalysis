@@ -1,8 +1,8 @@
 {
  "version": 3,
- "generated": "2026-11-08",
- "source": "smalltools/_walk_forward.py (walk-forward) + _factor_ic.py (IC 排序器) + _ttrade_walk_forward.py (做T拟合)",
- "period": "2008-08-15 ~ 2026-11-15",
+ "generated": "2026-12-03",
+ "source": "smalltools/bt/forward/walk_forward.py (walk-forward) + factor_ic.py (IC 排序器) + ttrade_walk_forward.py (做T拟合)",
+ "period": "2023-08-15 ~ 2026-08-15",
  "select_params": {
   "短线": {
    "convergenceThreshold": 3.0,
@@ -84,182 +84,46 @@
    "allowQuietRise": false
   }
  },
- "rank_factors": {
-  "短线": {
-   "changePct": -0.331,
-   "volumeRatio": 0.291,
-   "turnoverRate": -0.284,
-   "direction": 0.4,
-   "seasonality": 0.15
-  },
-  "中线": {
-   "ma250Bias": -0.57,
-   "momentum5": -0.396,
-   "turnoverRate": -0.394,
-   "drawdownPct": 0.271,
-   "volumeRatio": -0.217,
-   "direction": 0.35,
-   "seasonality": 0.3
-  },
-  "长线": {
-   "momentum5": -0.685,
-   "drawdownPct": 0.505,
-   "ma60Bias": -0.272,
-   "convergenceDays": -0.214,
-   "changePct": -0.211,
-   "direction": 0.35,
-   "seasonality": 0.3
-  }
- },
+ "rank_factors": {},
  "sell_rules": {
   "短线": {
    "default": {
     "style": "streak",
     "streakDays": 3,
-    "maBreak": 13,
+    "maBreak": 5,
     "maxHold": 5,
     "tp": 0.0,
-    "sl": -3.0,
-    "avg": 0.0,
-    "wr": 0.0,
-    "n": 0
+    "sl": 0.0
    },
-   "by_state": {
-    "BULLISH": {
-     "maBreak": 13,
-     "maxHold": 10,
-     "sl": 0.0,
-     "streakDays": 3,
-     "style": "streak",
-     "tp": 0.0
-    },
-    "OSCILLATION": {
-     "maBreak": 13,
-     "maxHold": 10,
-     "sl": 0.0,
-     "streakDays": 4,
-     "style": "streak",
-     "tp": 0.0
-    },
-    "BEARISH": {
-     "maBreak": 5,
-     "maxHold": 10,
-     "sl": 0.0,
-     "streakDays": 3,
-     "style": "streak",
-     "tp": 0.0
-    },
-    "CRASH": {
-     "maBreak": 5,
-     "maxHold": 10,
-     "sl": 0.0,
-     "streakDays": 2,
-     "style": "streak",
-     "tp": 0.0
-    }
-   },
-   "fitted_months": 218
+   "by_state": {},
+   "fitted_months": 0
   },
   "中线": {
    "default": {
     "style": "hold",
-    "maxHold": 6,
+    "maxHold": 45,
     "tp": 20.0,
     "sl": -10.0,
-    "tRatio": 0.4,
-    "avg": 0.0,
-    "wr": 0.0,
-    "n": 0
+    "tRatio": 0.4
    },
-   "by_state": {
-    "BULLISH": {
-     "maxHold": 20,
-     "sl": -10,
-     "style": "hold",
-     "tRatio": 0.4,
-     "tp": 25
-    },
-    "OSCILLATION": {
-     "maxHold": 20,
-     "sl": -6,
-     "style": "hold",
-     "tRatio": 0.4,
-     "tp": 25
-    },
-    "BEARISH": {
-     "maxHold": 12,
-     "sl": -10,
-     "style": "hold",
-     "tRatio": 0.4,
-     "tp": 15
-    },
-    "CRASH": {
-     "maxHold": 8,
-     "sl": -6,
-     "style": "hold",
-     "tRatio": 0.4,
-     "tp": 15
-    }
-   },
-   "fitted_months": 215
+   "by_state": {},
+   "fitted_months": 0
   },
   "长线": {
    "default": {
     "style": "hold",
-    "maxHold": 30,
+    "maxHold": 180,
     "tp": 40.0,
-    "sl": -12.0,
-    "tRatio": 0.4,
-    "avg": 0.0,
-    "wr": 0.0,
-    "n": 0
+    "sl": -25.0,
+    "tRatio": 0.4
    },
-   "by_state": {
-    "BULLISH": {
-     "maxHold": 40,
-     "sl": -12,
-     "style": "hold",
-     "tRatio": 0.4,
-     "tp": 50
-    },
-    "OSCILLATION": {
-     "maxHold": 40,
-     "sl": -12,
-     "style": "hold",
-     "tRatio": 0.4,
-     "tp": 50
-    },
-    "BEARISH": {
-     "maxHold": 40,
-     "sl": -12,
-     "style": "hold",
-     "tRatio": 0.4,
-     "tp": 50
-    },
-    "CRASH": {
-     "maxHold": 40,
-     "sl": -12,
-     "style": "hold",
-     "tRatio": 0.4,
-     "tp": 50
-    }
-   },
-   "fitted_months": 215
+   "by_state": {},
+   "fitted_months": 0
   }
  },
  "meta": {
-  "fitted_months": 219,
+  "fitted_months": 0,
   "note": "by_state 为各大盘状态的拟合众数规则；无样本状态回退 default；rank_factors 为 IC/ICIR 全量检验的排序权重（负=值越小越优先）"
- },
- "t_trade": {
-  "supportMa5Factor": 0.98,
-  "supportMa10Factor": 0.94,
-  "resistanceMa5Factor": 1.0,
-  "resistanceMa10Factor": 1.01,
-  "nearSupportThreshold": 0.02,
-  "nearResistanceThreshold": 0.01,
-  "minExpectedProfitPct": 0.3,
-  "pairProfitPct": 0.8
  },
  "tech_signal_weights": {
   "macd": 7,
