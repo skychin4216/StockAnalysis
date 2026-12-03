@@ -61,6 +61,25 @@ except Exception:  # pragma: no cover
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+if getattr(sys, "frozen", False):
+    # frozen exe：__file__ 在解包目录里，HERE/ROOT 会指到 _internal，
+    # 导致 usecase_screen / data / 实仓 全部找不到（--aq-task 实测 WinError 267）。
+    # 从 exe 所在目录向上找同时含 smalltools/ 与 app/ 的目录作为工程根。
+    def _find_repo_root(_start):
+        _d = _start
+        for _ in range(6):
+            if os.path.isdir(os.path.join(_d, "smalltools")) and \
+                    os.path.isdir(os.path.join(_d, "app")):
+                return _d
+            _up = os.path.dirname(_d)
+            if _up == _d:
+                break
+            _d = _up
+        return ""
+    _root = _find_repo_root(os.path.dirname(os.path.abspath(sys.executable)))
+    if _root:
+        ROOT = _root
+        HERE = os.path.join(ROOT, "smalltools")
 
 
 def _py_exe():
