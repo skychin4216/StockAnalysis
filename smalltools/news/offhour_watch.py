@@ -19,7 +19,7 @@ daemon 在非交易时段（交易日收盘后→次日08:00、早间 00:00→08
      确定级触发条件（含美股暴跌等量化阈值）持续期间，每小时更新一次。
 
 状态：smalltools/_records/_offhour_state.json（节流 ≥55 分钟、快讯标题指纹 ≤240 条）。
-手动：python offhour_watch.py [--dry] [--force]。
+手动：python news.offhour_watch.py [--dry] [--force]。
 """
 import datetime
 import json
@@ -27,6 +27,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 _STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            "_records", "_offhour_state.json")

@@ -1186,7 +1186,7 @@ def run_once(force_push=False, dry=False):
     # chip_export_control 类事件活跃时，对暴露行业持仓推风险/受益提示（24h 去重）。
     if holdings:
         try:
-            from event_kb import export_control_holdings_risk
+            from news.event_kb import export_control_holdings_risk
             _today = datetime.date.today().strftime("%Y-%m-%d")
             for _kind, _code, _name, _ind, _ev in export_control_holdings_risk(holdings, _today):
                 _key = "exportctl:%s" % _code

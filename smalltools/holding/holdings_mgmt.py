@@ -323,7 +323,7 @@ def hm_export_gate(ctx, node, inputs):
     state = ctx.hm_state
     force = ctx.hm_force
     try:
-        from event_kb import export_control_holdings_risk
+        from news.event_kb import export_control_holdings_risk
         today = datetime.date.today().strftime("%Y-%m-%d")
         for kind, code, name, ind, ev in export_control_holdings_risk(ctx.holdings or [], today):
             key = "exportctl:%s" % code

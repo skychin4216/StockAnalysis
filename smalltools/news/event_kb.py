@@ -6,7 +6,7 @@
 （Python/exe 从磁盘读；APK 打包同一份进 assets）
 
 用法：
-    from event_kb import active_events, eff_map, boost_keywords
+    from news.event_kb import active_events, eff_map, boost_keywords
     boost_keywords(asof)   # 正向强受益关键词（≥min_delta），供注入 analyze 的 macroSectorKeywords
     active_events(asof)    # 当前窗口活跃实例 [(instance, type_def)]
     eff_map(asof)          # 全部关键词效应 {kw: delta}（含负向），供事后加权
@@ -17,7 +17,9 @@ import os
 import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROJECT_ROOT = os.path.dirname(HERE)  # smalltools 的上一级 = StockAnalysis
+TOOLS = os.path.dirname(HERE)
+PROJECT_ROOT = os.path.dirname(TOOLS)  # 仓库根 = StockAnalysis
+sys.path.insert(0, TOOLS)
 EVENT_JSON = os.path.join(PROJECT_ROOT, "app", "src", "main", "assets",
                           "macro_events", "event_library.json")
 

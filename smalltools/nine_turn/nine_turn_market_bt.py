@@ -29,9 +29,9 @@
 同一只票信号重叠时 5 个交易日内不重复计（冷却窗口）。
 
 用法：
-    python smalltools/nine_turn_market_bt.py                 # 全量
-    python smalltools/nine_turn_market_bt.py --start 2015-01-01
-    python smalltools/nine_turn_market_bt.py --min-n 50      # 只打印样本>=50 的分档
+    python smalltools/nine_turn.nine_turn_market_bt.py                 # 全量
+    python smalltools/nine_turn.nine_turn_market_bt.py --start 2015-01-01
+    python smalltools/nine_turn.nine_turn_market_bt.py --min-n 50      # 只打印样本>=50 的分档
 """
 import argparse
 import json
@@ -39,9 +39,12 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+TOOLS = os.path.dirname(HERE)
+ROOT = os.path.dirname(TOOLS)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+if TOOLS not in sys.path:
+    sys.path.insert(0, TOOLS)
 
 OUT = os.path.join(ROOT, "data", "_nine_turn_market_bt.json")
 FWD = (1, 3, 5)

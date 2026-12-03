@@ -3398,7 +3398,7 @@ def _macro_events_lines(asof=None):
     按事件 direction（+1 利好 / -1 利空）+ magnitude 加权排序，取 Top 5。
     """
     try:
-        from event_kb import active_events
+        from news.event_kb import active_events
         events = active_events(asof or _today_str())
     except Exception:
         return []
@@ -5288,7 +5288,7 @@ def _pre_market_part(log=print):
             log("期货库存速览获取失败: %s" % e)
             ops_note("macro_fut_fail", repr(e))
         try:
-            import macro_sentinel as msent
+            import news.macro_sentinel as msent
             s_lines = msent.render_sentinel_lines()
             if s_lines:
                 text += "\n\n" + "\n".join(s_lines)
@@ -6455,7 +6455,7 @@ def _push_eod_summary(dry, use_ctx, log):
             "收工。明天的机会，交给明天的开盘铃 ⏰"])
     # ⑤ 四根宏观哨兵（收盘定格：WTI 当日值入连续天数账，越阈给次日定向动作）
     try:
-        import macro_sentinel as msent
+        import news.macro_sentinel as msent
         s_lines = msent.render_sentinel_lines()
         if s_lines:
             lines.append("")
@@ -6568,7 +6568,7 @@ def _push_lunch_summary(dry, use_ctx, log):
         lines.append("💼 当前无实仓持仓记录")
     # ④ 四根宏观哨兵（午间刷新实时：日元/费半/油价，越阈给定向动作）
     try:
-        import macro_sentinel as msent
+        import news.macro_sentinel as msent
         s_lines = msent.render_sentinel_lines()
         if s_lines:
             lines.append("")
@@ -6744,7 +6744,7 @@ def _offhour_watch_until(target, dry, log, stop_check):
     昨晚（09-17 凌晨 02:39）实测每小时推送太频繁，用户要求删除非交易时间的即时推送，
     改为「采集 + 去重 + 写新闻池」（_records/_offhour_news_pool.jsonl），
     推送统一交给 08:00 pre8 与盘中 1h 节奏消费（push=False）。
-    到 target 时刻返回，交回正常盘段节奏。详见 smalltools/offhour_watch.py。
+    到 target 时刻返回，交回正常盘段节奏。详见 smalltools/news.offhour_watch.py。
     """
     while stop_check is None or not stop_check():
         now = datetime.datetime.now()
@@ -6752,7 +6752,7 @@ def _offhour_watch_until(target, dry, log, stop_check):
             return
         # 2026-11-06: nightly tplan push removed; plans only 08:30-15:30
         try:
-            import offhour_watch as _offhour_watch
+            import news.offhour_watch as _offhour_watch
             _offhour_watch.run_hourly(dry=dry, log=log, push=False)
         except Exception as e:  # noqa: BLE001
             log("非交易时间哨兵异常: %s %s" % (type(e).__name__, e))

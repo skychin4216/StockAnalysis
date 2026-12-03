@@ -5,9 +5,9 @@
 按股票名关键字搜索，返回全站文章（新闻/公告/研报），含日期/标题/摘要。
 
 用法：
-  python -X utf8 -u news_fetch.py --pilot 5      # 试点：抓前5只股票，打印结构+日期覆盖
-  python -X utf8 -u news_fetch.py --all          # 全量抓取缓存股票池
-  python -X utf8 -u news_fetch.py --all --max-pages 5 --sleep 0.4
+  python -X utf8 -u news.news_fetch.py --pilot 5      # 试点：抓前5只股票，打印结构+日期覆盖
+  python -X utf8 -u news.news_fetch.py --all          # 全量抓取缓存股票池
+  python -X utf8 -u news.news_fetch.py --all --max-pages 5 --sleep 0.4
 
 输出：_news_cache.json（并同步写公共数据库 news 表，exe/smalltools 共用同一数据源）
   {code: {"name": ..., "items": [{"date": "2026-08-20 09:15", "title": ..., "summary": ...}, ...]}}
@@ -22,13 +22,14 @@ import time
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from full_cycle_backtest import load_cache  # noqa: E402
 import market_db as _market_db  # noqa: E402
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 PROXIES = {"http": None, "https": None}
 API = "https://search-api-web.eastmoney.com/search/jsonp"
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_news_cache.json")
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "_news_cache.json")
 
 
 def _parse_jsonp(text):

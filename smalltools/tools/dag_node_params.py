@@ -3,7 +3,7 @@
 AutoQuant 1:1 同步 · 第①步 参数对齐
 ====================================
 Android DAG 选股引擎「节点参数」的单一事实源
-（镜像 Kotlin 节点类硬编码常量 + pipeline XML config，供 smalltools dag_selection.py 消费）。
+（镜像 Kotlin 节点类硬编码常量 + pipeline XML config，供 smalltools dag.dag_selection.py 消费）。
 
 用法：
     python export_dag_params.py    # 把本文件写入 app/src/main/assets/backtest_params.json 的 dag_nodes 节
@@ -100,7 +100,7 @@ NODE_PARAMS = {
     },
 }
 
-# ── 数据敏感节点：smalltools 暂无对应数据源，dag_selection.py 中留接口并跳过 ──
+# ── 数据敏感节点：smalltools 暂无对应数据源，dag.dag_selection.py 中留接口并跳过 ──
 DATA_GATED_NODES = {
     "financial_health":   {"data": "财务快照(pe/pb/roe/debt/marketCap)", "fallback": "数据缺失时跳过"},
     "smart_money_filter": {"data": "智能资金流分 SmartMoneyCache",       "fallback": "数据缺失时跳过"},

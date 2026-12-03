@@ -145,7 +145,7 @@ SOX_ALERT = -3.0
 def live_dual():
     """读 _macro_sentinel 当日缓存 → {jpy, sox_pct, jpy_bad, sox_bad}；无数据返回 {}。"""
     try:
-        import macro_sentinel as ms
+        import news.macro_sentinel as ms
         c = ms._load()
     except Exception:  # noqa: BLE001
         return {}

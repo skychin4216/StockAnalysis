@@ -17,7 +17,7 @@ data/_params_by_stake.json
 
 ## 为什么不动 backtest_params.json
 
-`data/backtest_params.json` 是 PC 选股/回测的**唯一参数源**（`dag_selection.py`、
+`data/backtest_params.json` 是 PC 选股/回测的**唯一参数源**（`dag.dag_selection.py`、
 `walk_forward.py`、`weekly_refit.py` 都读它，且 `_weekly_refit` 会回写）。
 改它的结构 = 同时改三个消费方，风险大。
 所以本模块只做**只读派生视图**：基础值取 `backtest_params.json`，

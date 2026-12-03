@@ -2,7 +2,7 @@
 """九转（TD Buy Setup）+ **大盘闸** 抄底信号库（2026-10-25）。
 
 ## 为什么要有大盘闸（统计依据，见 docs/经验笔记.md 第 5 条）
-`nine_turn_market_bt.py` 全池 719 只 / 2015-2026 实测（TD9 = 连续 9 根 close < close[i-4]）：
+`nine_turn.nine_turn_market_bt.py` 全池 719 只 / 2015-2026 实测（TD9 = 连续 9 根 close < close[i-4]）：
 
     基础 TD9                n=10387  T+5 胜率 53.1%  均 +1.14%  盈亏比 1.30
     上证 MA20 上方（做多）    n= 2089  T+5 胜率 44.6%  均 -0.41%  盈亏比 1.05   ← 负期望
@@ -15,8 +15,8 @@
    MA20 上方负期望直接不做；跌 >2% 虽然胜率高但赔率崩塌，只允许半仓/观望。
 
 ## 用法
-    python smalltools/nine_turn.py --asof 2026-10-23          # 扫全池
-    python smalltools/nine_turn.py --asof 2026-10-23 --gate    # 只看大盘闸
+    python smalltools/nine_turn.nine_turn.py --asof 2026-10-23          # 扫全池
+    python smalltools/nine_turn.nine_turn.py --asof 2026-10-23 --gate    # 只看大盘闸
 """
 from __future__ import annotations
 
@@ -25,9 +25,12 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+TOOLS = os.path.dirname(HERE)
+ROOT = os.path.dirname(TOOLS)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+if TOOLS not in sys.path:
+    sys.path.insert(0, TOOLS)
 
 
 def _f(v, d=0.0):

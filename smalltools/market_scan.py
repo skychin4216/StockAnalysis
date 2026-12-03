@@ -28,7 +28,7 @@ import requests  # noqa: E402
 from industry_map import build_industry  # noqa: E402
 from rotation_engine import load_cache as rotation_load_cache, rotate as rotation_rotate  # noqa: E402
 import push_channel  # noqa: E402
-import news_watch as _news_watch  # noqa: E402
+import news.news_watch as _news_watch  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -598,7 +598,7 @@ def run_once(force=False, dry=False, push=True):
         pass
     # 四根宏观哨兵（美债/日元/油价/费半）：随每次扫描刷新，新越阈时随情报推送提醒
     try:
-        import macro_sentinel as msent
+        import news.macro_sentinel as msent
         cur["sentinel"] = msent.refresh()
     except Exception as e:  # noqa: BLE001
         print("宏观哨兵采集失败:", type(e).__name__, e)

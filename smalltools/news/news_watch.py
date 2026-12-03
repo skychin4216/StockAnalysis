@@ -9,7 +9,7 @@
   4. 东财研报中心 qType=1：券商宏观/策略/行业报告
 
 用法：
-  python news_watch.py                    # 采集并打印分类结果
+  python news.news_watch.py                    # 采集并打印分类结果
   被 _market_scan.run_once 调用：cur["ext"] = collect_ext()
 """
 import datetime
@@ -28,8 +28,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import requests  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SNAP = os.path.join(HERE, "_news_watch_snap.json")
-AUTH_SNAP = os.path.join(HERE, "_news_authoritative.json")
+TOOLS = os.path.dirname(HERE)
+sys.path.insert(0, TOOLS)
+SNAP = os.path.join(TOOLS, "_news_watch_snap.json")
+AUTH_SNAP = os.path.join(TOOLS, "_news_authoritative.json")
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 PROXIES = {"http": None, "https": None}
 TIMEOUT = 8

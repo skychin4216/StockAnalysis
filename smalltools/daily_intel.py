@@ -315,7 +315,7 @@ def commodity_fx():
 def sentinels():
     """四根宏观哨兵（复用 _macro_sentinel）。返回 (lines, state_dict)。"""
     try:
-        import macro_sentinel as msent
+        import news.macro_sentinel as msent
         st = msent.refresh()
         return msent.render_sentinel_lines(record_daily=False), (st or {})
     except Exception as e:  # noqa: BLE001
@@ -459,7 +459,7 @@ def collect_news(top=12, authoritative=True, drain_pool=True):
     if authoritative:
         out = []
         try:
-            import news_watch as _news_watch
+            import news.news_watch as _news_watch
             auth = _news_watch.collect_authoritative()
             hm = (auth.get("ts") or "")[11:16]
             for key in ("us_finance", "us_politics", "us_agency",
@@ -477,7 +477,7 @@ def collect_news(top=12, authoritative=True, drain_pool=True):
             print("权威源采集失败: %s" % type(e).__name__)
         if drain_pool:
             try:
-                import offhour_watch as _offhour_watch
+                import news.offhour_watch as _offhour_watch
                 for it in _offhour_watch.drain_news_pool(max_items=40):
                     out.append({"title": (it.get("title") or "")[:80],
                                 "time": it.get("time") or "", "src": "offhour_pool",

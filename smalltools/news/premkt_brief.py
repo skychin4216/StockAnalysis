@@ -7,9 +7,9 @@
 原先「早盘简报」是我手工写的一篇 markdown（`data/_premkt_brief_2026-09-22.md`），
 **计划任务没法复用**。本脚本把它变成可重复执行的一条命令：
 
-    python smalltools/premkt_brief.py            # 生成 + 推送
-    python smalltools/premkt_brief.py --dry      # 只生成不推送
-    python smalltools/premkt_brief.py --no-archive
+    python smalltools/news.premkt_brief.py            # 生成 + 推送
+    python smalltools/news.premkt_brief.py --dry      # 只生成不推送
+    python smalltools/news.premkt_brief.py --no-archive
 
 ## 数据来源（全部本机实测，不联网不臆造）
 
@@ -38,11 +38,13 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+TOOLS = os.path.dirname(HERE)
+ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, HERE)
+sys.path.insert(0, TOOLS)
 
-CACHE = os.path.join(HERE, "_macro_sentinel_cache.json")
-SCAN = os.path.join(HERE, "_last_scan.json")
+CACHE = os.path.join(TOOLS, "_macro_sentinel_cache.json")
+SCAN = os.path.join(TOOLS, "_last_scan.json")
 ARCHIVE_DIR = os.path.join(ROOT, "docs", "premkt")
 
 
@@ -71,7 +73,7 @@ def collect():
 
     # ① 宏观哨兵原始行（人可读的一行摘要）
     try:
-        import macro_sentinel as ms
+        import news.macro_sentinel as ms
         d["sentinel"] = "\n".join(ms.render_sentinel_lines())
     except Exception as e:  # noqa: BLE001
         d["sentinel"] = "（宏观哨兵不可用：%s）" % e

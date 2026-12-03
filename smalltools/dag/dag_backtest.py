@@ -12,8 +12,8 @@ AutoQuant 1:1 同步 · 第③步 DAG 选股 + 四周期回测
           数据敏感节点 financial_health/smart_money_filter/news_guard/... 留接口跳过）
 
 用法：
-  python dag_backtest.py --period 短线 --engine dag
-  python dag_backtest.py --period all --engine both   # dag vs legacy 并列对比
+  python dag.dag_backtest.py --period 短线 --engine dag
+  python dag.dag_backtest.py --period all --engine both   # dag vs legacy 并列对比
 """
 import argparse
 import os
@@ -21,13 +21,14 @@ import sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from full_cycle_backtest import (  # noqa: E402
     INDEXES, WINDOWS, collect_signals as collect_legacy_signals,
     load_cache, filter_asof, market_state, simulate_trade, sell_rule_for, stats,
 )
 from backtest_guangmo import analyze_snaps  # noqa: E402
-import dag_selection as DAG               # noqa: E402
+import dag.dag_selection as DAG               # noqa: E402
 
 CANON = {"": "短线", "短线": "短线", "中线": "中线", "长线": "长线"}
 

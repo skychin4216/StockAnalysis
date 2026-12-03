@@ -21,8 +21,8 @@
     无外部历史日K源；低频极端事件从监控首日起算足够）
 
 用法：
-  python macro_sentinel.py            # 渲染文本行（守护晨报/午间/收盘内嵌）
-  python macro_sentinel.py --check    # 只输出状态 json
+  python news.macro_sentinel.py            # 渲染文本行（守护晨报/午间/收盘内嵌）
+  python news.macro_sentinel.py --check    # 只输出状态 json
 对外：
   render_sentinel_lines() -> list[str]  供 _publish_candidates / _market_scan 内嵌
   refresh() -> dict                      状态全量（含 alerts，供增量 diff）
@@ -36,7 +36,9 @@ import os
 import requests
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CACHE_FILE = os.path.join(HERE, "_macro_sentinel_cache.json")
+TOOLS = os.path.dirname(HERE)
+sys.path.insert(0, TOOLS)
+CACHE_FILE = os.path.join(TOOLS, "_macro_sentinel_cache.json")
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 SINA_H = {"Referer": "https://finance.sina.com.cn", **UA}
