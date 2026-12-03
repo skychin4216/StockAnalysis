@@ -12,7 +12,7 @@ import sys, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
-import review_tools as R
+from review import review_tools as R 
 from wave.wave_point6 import compute_all as P6_compute, buy_point as P6_buy, is_trough
 from wave.wave_trough_bt import troughs, trough_direction
 from wave.wave_system_bt import build_turn_maps

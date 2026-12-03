@@ -12,7 +12,7 @@ for _p in (_TOOLS, _ROOT):
 # --- 引导块结束 ---
 
 import sys
-from backtest_guangmo import fetch_kline, avg, find_swing_high_index
+from backtest.backtest_guangmo import fetch_kline, avg, find_swing_high_index
 
 for secid in ["sz300308", "sz300394"]:
     name, snaps, src = fetch_kline(secid)

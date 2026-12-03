@@ -124,7 +124,7 @@ def _bb_wr(closes):
     """BOLL %b 与 WR(10)（项目口径：WR = (HHV10-C)/(HHV10-LLV10)*100，越大越超跌）。"""
     bb = wr = None
     try:
-        import signal_lib as sl
+        from signals import signal_lib as sl 
         lo, mid, up = sl._boll(closes, 20, 2)
         if lo is not None and up is not None and up > lo:
             bb = (closes[-1] - lo) / (up - lo) * 100.0

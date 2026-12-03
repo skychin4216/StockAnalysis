@@ -1,5 +1,5 @@
 {
- "status": "第1-36批完成 448 个模块搬迁 + 719 个脚本去前缀；批次35-36 新增 pick/push/phase/t/term/market/trade/tech/stock 共 70 个脚本，root_py 390→320；每批均过 compileall + pyflakes(undefined name) + 关键宿主导入，spec/build_exe.bat hiddenimports 同步为包限定名；剩余 backtest/wbo/swing/signal/review/macro/add 等继续收口",
+ "status": "第1-37批完成 475 个模块搬迁 + 719 个脚本去前缀；批次37 新增 backtest/wbo/swing/signals/review/macro 共 27 个脚本（signal_* 改名 signals/ 避免遮蔽标准库 signal），root_py 320→293；每批均过 compileall + pyflakes + 关键宿主导入，spec/build_exe.bat hiddenimports 同步",
  "groups": {
   "bt": "回测/拟合/网格/消融/统计评估（=backtest）",
   "trade": "交易/订单/网关/风控/持仓",
@@ -184,9 +184,10 @@
     "note": "新增 first_limit/(8), intraday/(4); first_limit_gate/limit_streak_hint/intraday_t_signal 等宿主改为包限定 import; t_trade_usecase/publish_candidates 导入通过; 12 模块 find_spec + compileall 通过"
    }
   },
-  "total": 491,
+  "total": 518,
   "batch33_34": 70,
-  "batch35_36": 70
+  "batch35_36": 70,
+  "batch37": 27
  },
  "renamed": {
   "batch29": {
@@ -202,7 +203,7 @@
   }
  },
  "layout_now": {
-  "root_py": 320,
+  "root_py": 293,
   "tools": 101,
   "bt": 80,
   "t": 24,
@@ -219,7 +220,9 @@
   "cloud": 10,
   "push": 10,
   "securities": 10,
+  "wbo": 10,
   "first_limit": 9,
+  "backtest": 8,
   "dividend": 8,
   "kline": 8,
   "leader": 8,
@@ -231,9 +234,12 @@
   "dip": 6,
   "highyield_t": 6,
   "stock": 6,
-  "wbo": 6,
   "intraday": 5,
   "loss": 5,
+  "macro": 5,
+  "review": 5,
+  "signals": 5,
+  "swing": 5,
   "tech": 5,
   "daemon": 4,
   "regime": 4,

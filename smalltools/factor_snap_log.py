@@ -38,7 +38,7 @@ def collect():
            "futures": {}, "hk": {}}
     try:
         sys.path.insert(0, HERE)
-        import macro_futures as mf
+        from macro import macro_futures as mf 
         rec["futures"] = _pct_map(mf.futures_snapshot())
     except Exception as e:
         rec["futures_err"] = type(e).__name__

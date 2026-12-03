@@ -49,7 +49,7 @@ try:
     )
     from full_cycle_backtest import sell_rule_for
     from profit_backtest import TREND_PERIODS
-    from backtest_guangmo import analyze_snaps, PARAMS, parse_market_regime
+    from backtest.backtest_guangmo import analyze_snaps, PARAMS, parse_market_regime
     from trend_proto import trend_follow_scan
     from pool_filters import extra_filter, build_sector_ret_table
     _BRIDGE_OK = True

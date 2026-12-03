@@ -13,7 +13,7 @@ for _p in (_TOOLS, _ROOT):
 
 import sys, time, random, math
 import requests
-from backtest_guangmo import fetch_kline, get_index_dir, triple_vote
+from backtest.backtest_guangmo import fetch_kline, get_index_dir, triple_vote
 
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 PROXIES = {"http": None, "https": None}

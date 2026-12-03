@@ -15,7 +15,7 @@ import sys, os
 HERE=os.path.dirname(os.path.abspath(__file__))
 ROOT=os.path.dirname(HERE)
 sys.path.insert(0,HERE)
-from swing_indicators import compute, sma, stdev
+from swing.swing_indicators import compute, sma, stdev
 
 
 def _vol_ratio(v, i):
@@ -144,7 +144,7 @@ def signal(snaps, shape='HIGH_VOL', div_yield=None, i=None, ind=None, params=Non
     # 2026-11-21 回测定案：只有WEAVE专属显著优于默认(+1.644/5日)，
     # HIGH_VOL/MID_VOL/LOW_VOL 专属均不如默认(见data/_stats/archetype_bt.json)，回退默认引擎。
     if shape=='WEAVE': return weave_signal(ind,i,snaps)
-    import swing_signal as SS
+    from swing import swing_signal as SS 
     return SS.state_at(ind,i,params)
 
 

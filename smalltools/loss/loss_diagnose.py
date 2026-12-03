@@ -37,7 +37,7 @@ sys.path.insert(0, TOOLS)
 import bootstrap as _bs_path
 _bs_path.ensure_path()
 
-from backtest_guangmo import analyze_snaps, PARAMS  # noqa: E402
+from backtest.backtest_guangmo import analyze_snaps, PARAMS  # noqa: E402
 from full_cycle_backtest import load_cache, market_state, simulate_trade, stats, SELL_RULES  # noqa: E402
 from pool_filters import extra_filter  # noqa: E402
 

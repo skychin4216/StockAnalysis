@@ -7,11 +7,16 @@
 """
 from __future__ import print_function
 import argparse,json,os,sys,statistics
+import os
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 HERE=os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0,HERE); ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
 import kline_store as K
-from swing_indicators import compute
-from swing_signal import signal_at
+from swing.swing_indicators import compute
+from swing.swing_signal import signal_at
 
 OUT=os.path.join(ROOT,'data','_stats','swing_signal_bt.json')
 

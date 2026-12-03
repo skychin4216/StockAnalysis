@@ -9,7 +9,7 @@ import time
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from backtest_guangmo import fetch_tencent_float_shares, vol_shares_factor  # noqa: E402
+from backtest.backtest_guangmo import fetch_tencent_float_shares, vol_shares_factor  # noqa: E402
 import kline_store as _kline_store
 
 HERE = os.path.dirname(os.path.abspath(__file__))

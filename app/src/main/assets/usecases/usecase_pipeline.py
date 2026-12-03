@@ -9721,9 +9721,9 @@ VP_GATE_REGISTERED = _register_vp_gate()
 
 
 def _register_swing_bottom():
-    # 波段底线扫描（swing_bottom，2026-10-22）：算法实现见 smalltools/swing_bottom.py（四大功能单一事实源）
+    # 波段底线扫描（swing_bottom，2026-10-22）：算法实现见 smalltools/swing/swing_bottom.py（四大功能单一事实源）
     try:
-        from swing_bottom import _n_sb_load, _n_sb_compute, _n_sb_output
+        from swing.swing_bottom import _n_sb_load, _n_sb_compute, _n_sb_output
         @register("swing_bottom_load")
         def _sb_load(ctx, node, inputs):
             return _n_sb_load(ctx, node, inputs)
@@ -9744,7 +9744,7 @@ SB_REGISTERED = _register_swing_bottom()
 def _register_wbo():
     """WBO 短线主战场（2026-11-26）：替换三态短线的三节点 DAG。"""
     try:
-        from wbo_short import _n_wbo_load, _n_wbo_scan, _n_wbo_output
+        from wbo.wbo_short import _n_wbo_load, _n_wbo_scan, _n_wbo_output
         @register("wbo_load")
         def _w_load(ctx, node, inputs):
             return _n_wbo_load(ctx, node, inputs)
@@ -9826,7 +9826,7 @@ try:
         return _ttos.getcwd()
     _tt_root = _tt_repo()
     # 2026-10-13 修复：_t_trade_usecase / _signal_lib 内部是包形式导入
-    #   `import smalltools.signal_lib` / `from smalltools.kline_store import ...`
+    #   `import smalltools.signals.signal_lib` / `from smalltools.kline_store import ...`
     # 只把 smalltools/ 目录加进 sys.path 会报 No module named 'smalltools'
     # （守护日志表现为 "t_trade modules register skipped"，做T链路节点静默不可用）。
     # 必须同时把仓库根加入，smalltools 才能作为包被解析。

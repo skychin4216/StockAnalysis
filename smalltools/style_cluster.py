@@ -119,8 +119,8 @@ def main():
         print('  类%d %s 代表%s 得分%.3f -> %s'%(ci,CLUSTER_NAMES[ci],rep[0],score,pid))
     # ③ 回测对比：分类参数 vs 默认参数（在各类全部样本上）
     print('\n=== 回测对比（分类参数 vs 默认）===')
-    from swing_indicators import compute
-    from swing_signal import state_at
+    from swing.swing_indicators import compute
+    from swing.swing_signal import state_at
     for ci in range(a.k):
         members=[used[j] for j in range(len(used)) if assign[j]==ci]
         if not members: continue

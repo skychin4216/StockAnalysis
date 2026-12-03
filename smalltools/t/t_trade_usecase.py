@@ -21,7 +21,7 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
-import smalltools.signal_lib  # 2026-10-11 顺带注册持仓信号三合一节点（signal_*_pipeline）
+import smalltools.signals.signal_lib  # 2026-10-11 顺带注册持仓信号三合一节点（signal_*_pipeline）
 
 BUY = 'T_BUY'
 RTS = 'RT_SELL'
@@ -109,7 +109,7 @@ def _tt_full(code):
 
 def _tt_snaps(code):
     try:
-        from review_tools import _Bars
+        from review.review_tools import _Bars
         return _Bars().snaps(_tt_full(code))
     except Exception:
         return []
@@ -1257,7 +1257,7 @@ def register_t_trade_modules(target=None):
         reg[name] = fn
     # 2026-10-11 一并注册持仓信号三合一节点（signal_*_pipeline）
     try:
-        import smalltools.signal_lib as _sig
+        import smalltools.signals.signal_lib as _sig
         _sig.register_signal_modules(up)
     except Exception:
         pass

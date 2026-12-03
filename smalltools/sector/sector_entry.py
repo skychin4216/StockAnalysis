@@ -19,7 +19,7 @@ sys.path.insert(0, TOOLS)
 HERE=TOOLS; sys.path.insert(0,HERE)
 ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
 import kline_store as K
-from swing_indicators import compute, sma, stdev
+from swing.swing_indicators import compute, sma, stdev
 
 
 def features(snaps):

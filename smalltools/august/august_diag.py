@@ -18,7 +18,7 @@ sys.path.insert(0, TOOLS)
 sys.path.insert(0, TOOLS)
 sys.path.insert(0, ROOT)
 
-from backtest_guangmo import analyze_snaps, PARAMS, get_index_dir, triple_vote
+from backtest.backtest_guangmo import analyze_snaps, PARAMS, get_index_dir, triple_vote
 from pool_filters import extra_filter, set_filters, build_sector_ret_table, sector_ret20
 import kline_store as _kline_store
 

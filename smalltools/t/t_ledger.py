@@ -219,7 +219,7 @@ def plot(code, days=60, out=None, with_apk=False, show_plan=True):
         return None
 
     try:
-        from review_tools import _Bars
+        from review.review_tools import _Bars
         snaps = _Bars().snaps(code) or []
     except Exception:  # noqa: BLE001
         snaps = []

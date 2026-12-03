@@ -11,7 +11,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import bootstrap as _bs_path
 _bs_path.ensure_path()
-from review_tools import _Bars
+from review.review_tools import _Bars
 from prod_paths import bt_stats_dir  # noqa: E402
 
 LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
@@ -443,7 +443,7 @@ def main():
     # 2026-10-31：信号账本（抄底/ETF低吸/埋伏/高息/因子Top）每类的前向表现 ——
     # 这是「要不要给某类信号加分、乘多少系数」的唯一数据依据；顺手把当日产物同步进账本。
     try:
-        import signal_ledger as SL
+        from signals import signal_ledger as SL 
         SL.sync_from_sources(datetime.date.today().isoformat(), verbose=False)
         sig_types = SL.stat(verbose=False).get("types") or {}
     except Exception as e:  # noqa: BLE001

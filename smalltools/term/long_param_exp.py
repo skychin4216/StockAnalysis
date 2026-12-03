@@ -19,7 +19,7 @@ sys.path.insert(0, TOOLS)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from backtest_guangmo import analyze_snaps, PARAMS, get_index_dir, triple_vote
+from backtest.backtest_guangmo import analyze_snaps, PARAMS, get_index_dir, triple_vote
 import kline_store as _kline_store
 
 CACHE = _kline_store.store_path()

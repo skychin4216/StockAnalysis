@@ -8,7 +8,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from backtest_guangmo import fetch_east, fetch_tencent
+from backtest.backtest_guangmo import fetch_east, fetch_tencent
 import kline_store as _kline_store
 
 CACHE_FILE = _kline_store.store_path()

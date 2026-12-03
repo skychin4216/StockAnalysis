@@ -35,6 +35,10 @@ import json
 import os
 import statistics
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import time
 from collections import defaultdict
 from typing import Dict, List, Optional, Tuple

@@ -30,7 +30,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import requests  # noqa: E402
-import backtest_guangmo as _bg  # noqa: E402  复用 HEADERS/PROXIES/腾讯解析/东财解析
+from backtest import backtest_guangmo as _bg # noqa: E402  复用 HEADERS/PROXIES/腾讯解析/东财解析
 
 _HEADERS = _bg.HEADERS
 _PROXIES = _bg.PROXIES

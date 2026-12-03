@@ -12,7 +12,7 @@
    网格 X ∈ {10,15,20,25,30}% × 缩放 {0, 50%}，看过闸后的净值/MDD 组合。
    另加 D+止损档位（D 组兜底到期单均 -20%，看止损能否砍掉这条尾巴）。
 
-用法：python smalltools/wbo_ddgate_grid.py [--fresh] [--only 标签1,标签2]
+用法：python smalltools/wbo/wbo_ddgate_grid.py [--fresh] [--only 标签1,标签2]
 输出：data/_stats/wbo_ddgate_grid.json（逐变体增量落盘，可断点续跑）
 """
 from __future__ import print_function
@@ -21,6 +21,10 @@ import io
 import json
 import os
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -141,7 +145,7 @@ def main():
                  st.get("exposure", 0) * 100, st["secs"]))
         with io.open(OUT, "w", encoding="utf-8") as f:
             json.dump({"name": "短线链卖点消融 + D 组回撤闸网格",
-                       "cmd": "python smalltools/wbo_ddgate_grid.py",
+                       "cmd": "python smalltools/wbo/wbo_ddgate_grid.py",
                        "anchors": len(D_["ans"]), "variants": done,
                        "elapsed_s": round(time.time() - t_all, 1)},
                       f, ensure_ascii=False, indent=2)

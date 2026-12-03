@@ -1,0 +1,41 @@
+{
+ "backtest": [
+  "backtest_bottom_reversal",
+  "backtest_dip_ab",
+  "backtest_dip_rebound",
+  "backtest_dip_v3",
+  "backtest_guangmo",
+  "backtest_mainforce",
+  "backtest_pipeline"
+ ],
+ "wbo": [
+  "wbo_ddgate_grid",
+  "wbo_managed_report",
+  "wbo_short",
+  "wbo_short_bt2008"
+ ],
+ "swing": [
+  "swing_bottom",
+  "swing_indicators",
+  "swing_signal",
+  "swing_signal_bt"
+ ],
+ "review": [
+  "review_backtest",
+  "review_bundle",
+  "review_nodes",
+  "review_tools"
+ ],
+ "macro": [
+  "macro_env_score",
+  "macro_futures",
+  "macro_gold_chain",
+  "macro_oil_gold_review"
+ ],
+ "signals": [
+  "signal_bonus_bt",
+  "signal_ledger",
+  "signal_lib",
+  "signal_list_bt"
+ ]
+}

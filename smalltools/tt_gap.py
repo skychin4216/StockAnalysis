@@ -28,7 +28,7 @@ from t.t_decision import decide
 
 from t.t_range import predict_range
 
-from signal_lib import _sma, _boll, _macd, _kdj, _atr
+from signals.signal_lib import _sma, _boll, _macd, _kdj, _atr
 
 
 

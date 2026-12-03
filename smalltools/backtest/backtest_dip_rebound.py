@@ -27,6 +27,10 @@ import datetime
 import json
 import os
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 from collections import defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))

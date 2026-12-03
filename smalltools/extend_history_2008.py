@@ -17,7 +17,7 @@ import time
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import backtest_guangmo as bg  # noqa: E402
+from backtest import backtest_guangmo as bg # noqa: E402
 import kline_store as _kline_store
 
 CACHE_FILE = _kline_store.store_path()

@@ -22,7 +22,7 @@ for _p in (HERE, TOOLS):
         sys.path.insert(0, _p)
 import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
-from review_tools import _Bars
+from review.review_tools import _Bars
 
 LAST = os.path.join(TOOLS, "_last_publish.json")
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")

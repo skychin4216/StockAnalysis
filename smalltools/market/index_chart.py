@@ -9,7 +9,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
 sys.path.insert(0, os.path.dirname(__file__))
-from backtest_guangmo import fetch_east  # noqa: E402
+from backtest.backtest_guangmo import fetch_east  # noqa: E402
 import kline_store as _kline_store
 
 CACHE = _kline_store.store_path()
@@ -18,7 +18,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "上证指数周K_20
 
 def load_history():
     """腾讯分段拉 2012-06 ~ 2022-07(640根/段),拼接缓存 2022-08 ~ 2026-08"""
-    from backtest_guangmo import fetch_kline
+    from backtest.backtest_guangmo import fetch_kline
     segs = [("2012-06-01", "2014-12-31"), ("2015-01-01", "2017-06-30"),
             ("2017-07-01", "2019-12-31"), ("2020-01-01", "2022-07-31")]
     hist = []

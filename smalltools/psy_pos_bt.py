@@ -26,7 +26,7 @@ ROOT = os.path.abspath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 
 from kline_store import load_store  # noqa: E402
-import backtest_guangmo as bg  # noqa: E402
+from backtest import backtest_guangmo as bg # noqa: E402
 
 MAIN_EXCL = ("sz300", "sz301", "sh688", "sh689", "bj")
 DIR_OF = {"强势": "BULLISH", "跌透": "BEARISH", "中线": "OSCILLATION"}

@@ -12,10 +12,10 @@
   · 「加分能不能提准确率」不能拍脑袋，必须有按类分组的实测前向表现。
 
 用法：
-  python smalltools/signal_ledger.py sync           # 从当日产物同步进账本（幂等）
-  python smalltools/signal_ledger.py stat           # 按类型出前向统计
-  python smalltools/signal_ledger.py stat --json    # 机器可读（写 data/_stats/signal_ledger.json）
-  python smalltools/signal_ledger.py append --type 抄底 --code sh600101 --date 2026-10-31
+  python smalltools/signals/signal_ledger.py sync           # 从当日产物同步进账本（幂等）
+  python smalltools/signals/signal_ledger.py stat           # 按类型出前向统计
+  python smalltools/signals/signal_ledger.py stat --json    # 机器可读（写 data/_stats/signal_ledger.json）
+  python smalltools/signals/signal_ledger.py append --type 抄底 --code sh600101 --date 2026-10-31
 
 数据源（sync）：
   smalltools/data/_etf_live_picks.json   → ETF低吸
@@ -29,6 +29,10 @@ import json
 import os
 import re
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 from statistics import mean, median
 
 HERE = os.path.dirname(os.path.abspath(__file__))

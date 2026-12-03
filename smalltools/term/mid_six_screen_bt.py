@@ -64,7 +64,7 @@ def run(args):
     from usecase_pipeline import UseCaseRunner
     from usecase_bt_accuracy import month_anchors, asof_slice, dir_of
     from full_cycle_backtest import market_state
-    import backtest_guangmo as bg
+    from backtest import backtest_guangmo as bg 
     from phase.phase_chain_bt import fwd_ret
 
     cache, dirty = load_store_sanitized()

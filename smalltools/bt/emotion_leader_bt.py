@@ -356,7 +356,7 @@ def main():
         if code not in infos:
             try:
                 sys.path.insert(0, os.path.join(BASE, "smalltools"))
-                from review_tools import _sina_snaps
+                from review.review_tools import _sina_snaps
                 snaps = _sina_snaps(code, 300)
                 p = prep(snaps)
                 if p is not None:

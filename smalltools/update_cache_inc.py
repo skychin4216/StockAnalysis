@@ -31,7 +31,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bootstrap as _bootstrap  # noqa: E402
 _bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
-from backtest_guangmo import fetch_east, fetch_tencent, HEADERS, PROXIES
+from backtest.backtest_guangmo import fetch_east, fetch_tencent, HEADERS, PROXIES
 import requests
 from market import market_db as _market_db 
 

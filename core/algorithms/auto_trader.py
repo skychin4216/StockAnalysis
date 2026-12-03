@@ -162,7 +162,7 @@ def build_orders(buy_list, price_map, capital: float = VIRTUAL_CAPITAL,
 
 
 def apply_orders(orders, live: bool = False, period: str = None):
-    import trade_gateway as tg
+    from trade import trade_gateway as tg 
     # 2026-11-18 统一实盘开关（券商API接入准备）：调用方 live=True 也必须先过
     # _live_trade_switch 总闸TRADE_LIVE + 子闸LIVE_STOCK（默认全关=模拟，无LIVE_TRADING）。
     if live:
@@ -291,7 +291,7 @@ def manage_positions(store, live=False):
     positions = load_holdings()
     if not positions:
         return ""
-    import trade_gateway as tg
+    from trade import trade_gateway as tg 
     # 2026-11-11：--live 时持仓管理（到期平仓/做T卖出）也必须走 QMT 实盘
     gw = tg.build("qmt" if live else "paper", dry_run=not live)
     msgs = []
@@ -349,7 +349,7 @@ def manage_positions(store, live=False):
 def push_to_panel(buy_list):
     """推送量化精选（远程面板），让用户看到自动买卖结果。"""
     try:
-        import push_channel as PC
+        from push import push_channel as PC 
         lines = ["🤖 自动量化选股买入（模拟盘）", "账户：量化持仓(main)"]
         for o in buy_list:
             lines.append("  · %s %s 买入 %s 股 @%.2f 周期%s"

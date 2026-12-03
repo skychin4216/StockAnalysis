@@ -91,7 +91,7 @@ class PositionEditDialog(QDialog):
         if not code or self.ed_name.text().strip():
             return
         try:
-            import review_tools as RT
+            from review import review_tools as RT 
             bars = RT._Bars()
             nm = bars.name(code) if hasattr(bars, "name") else ""
             if nm:

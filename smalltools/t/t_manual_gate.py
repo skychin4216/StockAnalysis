@@ -20,7 +20,7 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 
-from swing_indicators import sma
+from swing.swing_indicators import sma
 
 
 def _kdj_j(snaps, n=5, m1=3, m2=3):

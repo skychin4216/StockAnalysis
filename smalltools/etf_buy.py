@@ -58,7 +58,7 @@ from datetime import date, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from backtest_guangmo import fetch_tencent, fmt_tencent_date  # noqa: E402
+from backtest.backtest_guangmo import fetch_tencent, fmt_tencent_date  # noqa: E402
 
 CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_etf_cache.json")
 BEG = "2015-01-01"

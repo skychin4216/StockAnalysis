@@ -27,7 +27,7 @@ sys.path.insert(0, TOOLS)
 import requests
 
 sys.path.insert(0, TOOLS)
-from backtest_guangmo import fetch_tencent  # noqa: E402
+from backtest.backtest_guangmo import fetch_tencent  # noqa: E402
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
       "Referer": "https://gu.qq.com/"}

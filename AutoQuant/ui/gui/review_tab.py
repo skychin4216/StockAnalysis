@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""复盘工具台（2026-09-18 新增；核心引擎 = smalltools/review_tools.py）。
+"""复盘工具台（2026-09-18 新增；核心引擎 = smalltools/review/review_tools.py）。
 
 一键按钮 → 子进程运行 review_tools.py 对应子命令（--json）→ 渲染表格：
   选股复盘   近N日选股 T+1/T+3 胜率/超额 vs 上证 + 高PE/亏损占比（A2闸口径）
@@ -26,7 +26,7 @@ from PyQt5.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QHBoxLayout,
 _SMALLTOOLS = os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
                  "smalltools"))
-_TOOL = os.path.join(_SMALLTOOLS, "review_tools.py")
+_TOOL = os.path.join(_SMALLTOOLS, "review/review_tools.py")
 
 
 def _data_dir():
@@ -80,11 +80,11 @@ class ReviewWorker(QThread):
     def _run_inproc(self):
         """frozen 态：进程内调用 _review_tools.main()（读 sys.argv、打印 __JSON__）。"""
         import io
-        import review_tools as rt
+        from review import review_tools as rt 
         buf = io.StringIO()
         old_out, old_argv = sys.stdout, sys.argv
         sys.stdout = buf
-        sys.argv = ["review_tools.py"] + list(self.args)
+        sys.argv = ["review/review_tools.py"] + list(self.args)
         try:
             rt.main()
         except SystemExit:
@@ -401,7 +401,7 @@ class ReviewTab(QWidget):
         bars_view = None
         try:
             sys.path.insert(0, _SMALLTOOLS)
-            from review_tools import _Bars
+            from review.review_tools import _Bars
             bars_view = _Bars()
         except Exception:  # noqa: BLE001
             bars_view = None
@@ -648,7 +648,7 @@ class ReviewTab(QWidget):
             return
         if not getattr(sys, "frozen", False) and not os.path.isfile(_TOOL):
             self.status.setText(
-                "状态: 找不到引擎 smalltools/review_tools.py"
+                "状态: 找不到引擎 smalltools/review/review_tools.py"
                 "（开发态需在仓库根目录运行；exe 版已内置引擎，不依赖该文件）")
             return
         if self.push_check.isChecked():

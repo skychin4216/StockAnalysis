@@ -28,7 +28,7 @@ def _enabled():
 
 def _idx_day_chg(secid):
     try:
-        from review_tools import _Bars
+        from review.review_tools import _Bars
         sn = _Bars().snaps(secid)
         if not sn:
             return None

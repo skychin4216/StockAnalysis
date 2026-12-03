@@ -12,9 +12,14 @@
 """
 from __future__ import print_function
 import sys, os
+import os
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 HERE=os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path: sys.path.insert(0,HERE)
-from swing_indicators import compute, sma
+from swing.swing_indicators import compute, sma
 
 
 def peak_confirmed(vals, i, win=2):

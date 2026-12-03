@@ -341,7 +341,7 @@ def _pseudo_profile(sid, maps):
 
 def _apply_mainforce(it, maps, env, period=None):
     try:
-        from review_nodes import profile_adjust, classify_mainforce_phase
+        from review.review_nodes import profile_adjust, classify_mainforce_phase
         sid = it.get("secid") or ""
         prof = (maps["profile"].get(sid) or maps["profile"].get(sid[2:])
                 or _pseudo_profile(sid, maps))
@@ -5280,7 +5280,7 @@ def _pre_market_part(log=print):
                 "② 同轴真实点位日K蜡烛——看均线纠缠与形态（含 COMEX 黄金，单位美元/盎司）\n\n"
                 + imc.verdict_text(table=False, data=data))
         try:
-            import macro_futures as mf
+            from macro import macro_futures as mf 
             extra = mf.render_futures()
             if extra:
                 text += "\n\n" + "\n".join(extra)
@@ -6365,7 +6365,7 @@ def _push_eod_summary(dry, use_ctx, log):
     #   因子权重取自 macro_gold_chain.py 实测相关系数（TIPS -0.24 / 美元 -0.23 /
     #   油价→CPI +0.38 仅作预警）；输出 黄金/科技/能源 三资产倾向 + CPI 预警。
     try:
-        import macro_env_score as _mes
+        from macro import macro_env_score as _mes 
         _es = _mes.line()
         if _es:
             lines.append("")
@@ -7065,7 +7065,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                         #   4 类子项各跑一遍 _review_tools（pick/signal/holdings/fedhike，约 3 分钟），
                         #   云端未配置时只生成不上传（_review_bundle 内部已判，不会 sys.exit）
                         try:
-                            import review_bundle as _rb
+                            from review import review_bundle as _rb 
                             _rb_doc = _rb.build(list(_rb.DEFAULT_KEYS))
                             _rb_items = _rb_doc.get("items") or {}
                             _rb_ok = sum(1 for _v in _rb_items.values() if _v.get("ok"))

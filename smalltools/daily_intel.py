@@ -933,7 +933,7 @@ def render_pre9_text(snap, verd, picks, slot):
     # 2026-10-07 新增：期货与库存速览 + 港股板块涨跌→A股映射
     # （此前只参考美股+韩国，漏了港股；商品链补上铜/镍/煤炭等期现联动）
     try:
-        import macro_futures as _mf
+        from macro import macro_futures as _mf 
         _fl = _mf.render_futures()
         if _fl:
             lines.append("")
@@ -1411,7 +1411,7 @@ def review_sections(log=print, trade_date=None):
         except Exception as e:  # noqa: BLE001
             log("巡诊：K线库不可用 %s（回退腾讯日K）" % e)
         try:
-            from backtest_guangmo import fetch_tencent
+            from backtest.backtest_guangmo import fetch_tencent
         except Exception as e:  # noqa: BLE001
             fetch_tencent = None
             log("巡诊：日K模块不可用 %s" % e)

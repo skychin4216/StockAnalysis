@@ -21,7 +21,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import kline_store as _kline_store  # noqa: E402
-from backtest_guangmo import (
+from backtest.backtest_guangmo import (
     analyze_snaps, PARAMS, fetch_kline, get_index_dir, triple_vote,
     parse_market_regime,
 )

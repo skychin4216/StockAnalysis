@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """事件驱动回测（每日盯盘卖出 + 大盘/个股强度闸）结果落盘到手册 §145 + SCRIPTS.md。
 
-用法：python smalltools/wbo_managed_report.py
+用法：python smalltools/wbo/wbo_managed_report.py
 
 ⚠ 幂等：§145 章节用 `_docsec.replace_section` 整体替换（重跑不会追加重复章节）。
 六组对照：A=技术卖出无闸 / B=技术卖出+大盘个股闸 / C=技术卖出+弱市全不开仓
@@ -11,6 +11,10 @@ import io
 import json
 import os
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -534,8 +538,8 @@ def main():
 ### 145.9 复现命令
 ```bash
 python smalltools/wbo_managed_bt.py --start 2008-01-01      # 六组
-python smalltools/wbo_ddgate_grid.py                        # 消融 + 回撤闸网格
-python smalltools/wbo_managed_report.py                      # 落盘本节
+python smalltools/wbo/wbo_ddgate_grid.py                        # 消融 + 回撤闸网格
+python smalltools/wbo/wbo_managed_report.py                      # 落盘本节
 ```
 机器可读：`data/_wbo_managed_bt.json`（汇总）、`data/_wbo_managed_bt.jsonl`（逐笔）、
 `data/_stats/wbo_ddgate_grid.json`（消融/网格）、`data/_stats/short_managed_bt.json`；

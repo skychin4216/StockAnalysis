@@ -4,6 +4,10 @@
 # 模型：对数空间回归 滚动最低收盘(floor,窗口10) 与 BOLL下轨(boll,20,2) 互补 -> 支撑带[min,max]。
 # 与 APK SwingBottomNodes.kt 同公式（dual-end 共享，exe/apk 共用同一 XML）。
 import os, sys, math, datetime, json
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kline_store import load_store
 

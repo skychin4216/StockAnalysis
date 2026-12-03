@@ -42,7 +42,7 @@ def main():
     if argv:
         CODES = [(c, "") for c in argv]
 
-    from review_tools import _Bars
+    from review.review_tools import _Bars
     from sector.sector_quote import quotes
     from main_force import detect
 

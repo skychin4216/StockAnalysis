@@ -89,7 +89,7 @@ def chain_syms(sector=None, name=None):
 
 def _snapshot():
     try:
-        import macro_futures as mf
+        from macro import macro_futures as mf 
         return mf.futures_snapshot() or {}
     except Exception:
         return {}
@@ -153,7 +153,7 @@ def inventory_hint(sector=None, name=None):
     if not syms:
         return ""
     try:
-        import macro_futures as mf
+        from macro import macro_futures as mf 
         topics = mf._load_topics() or []
     except Exception:
         return ""

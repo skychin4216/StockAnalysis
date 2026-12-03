@@ -23,7 +23,7 @@
   一句话摘要 + 分数拆解，让「为什么选它」可追溯（而不是黑箱一个分）。
 
 ## 用法
-    from review_nodes import cyclical_turn, main_force_adjust, \\
+    from review.review_nodes import cyclical_turn, main_force_adjust, \\
         countertrend_defense, explain_pick
 """
 from typing import Dict, List, Optional, Sequence

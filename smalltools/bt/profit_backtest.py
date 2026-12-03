@@ -33,7 +33,7 @@ for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 
-from backtest_guangmo import analyze_snaps, PARAMS, get_index_dir, triple_vote, parse_market_regime
+from backtest.backtest_guangmo import analyze_snaps, PARAMS, get_index_dir, triple_vote, parse_market_regime
 from trend_proto import trend_follow_scan
 import kline_store as _kline_store
 

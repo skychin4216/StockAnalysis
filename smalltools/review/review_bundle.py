@@ -25,6 +25,10 @@ import json
 import os
 import subprocess
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import time
 from datetime import datetime
 
@@ -33,7 +37,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from prod_paths import bt_review_history_dir  # noqa: E402
 OUT_PATH = os.path.join(ROOT, "data", "review_latest.json")
-TOOL = os.path.join(HERE, "review_tools.py")
+TOOL = os.path.join(HERE, "review/review_tools.py")
 DEFAULT_KEYS = ("pick", "signal", "holdings", "fedhike")
 ALL_KEYS = ("pick", "signal", "holdings", "fedhike", "ambush")
 REVIEW_KEY = "stockanalysis/quant/review_latest.json"

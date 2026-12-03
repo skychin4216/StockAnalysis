@@ -23,7 +23,7 @@ for _p in (_TOOLS, _ROOT):
 # --- 引导块结束 ---
 
 import json,urllib.request,sys,statistics
-from swing_indicators import sma
+from swing.swing_indicators import sma
 
 
 def load(code):

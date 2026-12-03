@@ -22,7 +22,7 @@ from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from backtest_guangmo import PARAMS
+from backtest.backtest_guangmo import PARAMS
 from full_cycle_backtest import load_cache, simulate_trade, stats, SELL_RULES
 from walk_forward import month_windows, fit_sell, RULES_KEY
 

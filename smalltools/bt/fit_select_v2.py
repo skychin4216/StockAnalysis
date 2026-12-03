@@ -15,7 +15,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from full_cycle_backtest import load_cache, stats, simulate_trade, sell_rule_for
-import backtest_guangmo as bg
+from backtest import backtest_guangmo as bg 
 from walk_forward import collect_signals_window, select_params_for
 
 t0 = time.time()

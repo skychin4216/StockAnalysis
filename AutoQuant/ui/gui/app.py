@@ -1373,7 +1373,7 @@ class MainWindow(QMainWindow):
             print(f"[gui] 热点新闻 tab 加载失败(不影响其它页): {_e}")
 
         # 复盘工具台标签页（2026-09-18：选股复盘/实仓扫描/加息影响表/埋伏扫描 一键PNG；
-        # 引擎 = smalltools/review_tools.py，GUI 与命令行同一入口）
+        # 引擎 = smalltools/review/review_tools.py，GUI 与命令行同一入口）
         from ui.gui.review_tab import ReviewTab
         self.review_tab = LazyTab(lambda: ReviewTab(), "复盘")
         right_panel.addTab(self.review_tab, "复盘")

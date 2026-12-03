@@ -414,7 +414,7 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
         try:
             if pkey == "short":
                 # 2026-11-26 用户定稿：短线删除三态，只保留 WBO 主战场
-                import wbo_short as _WBO
+                from wbo import wbo_short as _WBO 
                 items = _WBO.scan_short(short_cache, asof=asof, max_items=5)
                 result[label] = items
                 notes_all.append("[WBO短线] 主战场候选 %d 只" % len(items))

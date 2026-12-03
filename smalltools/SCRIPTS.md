@@ -738,7 +738,7 @@ python year_backtest.py > out_year.txt
   （top=命中名单前 10，回应「命中 20 只具体是哪些」）+ 新 `radar` 段（TOP10 + 榜后 5 日走势）。
 - `smalltools/publish_candidates.py`（增）：15:20 复盘分支追加 雷达快照 + 后台子进程重跑
   `stats_workbench.py --upload`（APK 统计页自动拿到新字段）。
-- `smalltools/signal_ledger.py`（修）：`_agg` 的 `round((mean/abs,2))` 括号错位把元组丢给 round
+- `smalltools/signals/signal_ledger.py`（修）：`_agg` 的 `round((mean/abs,2))` 括号错位把元组丢给 round
   → 信号类型统计一直崩溃（「信号账本统计跳过: type tuple doesn't define __round__」），
   修正后 `workbench_stats.signal_types` 恢复。
 - APK `StrategyImportFragment` 统计页：三、高股息段加 命中名单/精选5只(入选日·入选价·至今%)/
@@ -950,7 +950,7 @@ python year_backtest.py > out_year.txt
 
 ## 2026-11-12：真实名单回测 + 数据新鲜度闸门 + 悬浮框/指标图（用户需求 1~5）
 
-- `smalltools/signal_list_bt.py`（新，正式脚本）→ `data/_stats/signal_list_bt.json`：
+- `smalltools/signals/signal_list_bt.py`（新，正式脚本）→ `data/_stats/signal_list_bt.json`：
   严格区分「真实名单 / PC 同口径重建 / 旧代理」三种来源，按 D+1/2/3/5/10/20 前向收益统计。
   组 = 雷达 TOP10 真实快照、指标页设备台账（`--tech`，adb 无设备时为空）、
   指标页同式历史月末 Top30（47 锚点，2023-01~2026-11）、旧代理等权 total>=100、
@@ -963,7 +963,7 @@ python year_backtest.py > out_year.txt
 - 结论：不把 6/7 信号打分接进 `n_orders`、不重调 `tech_signal_weights`、BOLL 触轨不进自动买卖；
   只做展示层赔率标签。口径纠错：「52.6% / +4.75%」来自 `80-100|2019` 分桶而非 MACD 单信号。
   见 `docs/经验笔记.md` 第八节 + 手册 §59。
-- 复现：`python smalltools/signal_list_bt.py --topk 30 --trials 200 --since 2023-01-01`
+- 复现：`python smalltools/signals/signal_list_bt.py --topk 30 --trials 200 --since 2023-01-01`
   （补设备台账：`adb pull` → `data/pick_signals.jsonl` → 加 `--tech data/pick_signals.jsonl`）。
 - 同批 APK 改动（`gradlew :app:compileDebugKotlin` BUILD SUCCESSFUL）：
   · `PickAlertOverlayView.kt`：缩放倍率落 SharedPreferences、收缩态不再被撑成固定宽高、
@@ -1037,7 +1037,7 @@ python year_backtest.py > out_year.txt
   竞价窗口拿不到溢价时 `on` 档标 `premium_pending` 并跳过（不再无条件放行）。
 - 【9】设备已连（adb 有设备）：`adb exec-out run-as com.chin.stockanalysis cat
   files/pick_signals.jsonl` → `data/pick_signals.jsonl`（2366 行）→ 重跑
-  `python smalltools/signal_list_bt.py --tech data/pick_signals.jsonl --topk 30 --trials 200
+  `python smalltools/signals/signal_list_bt.py --tech data/pick_signals.jsonl --topk 30 --trials 200
   --since 2023-01-01`。指标页真实名单 531 行：D+1 +0.46%/46.5%/1.78、
   D+2 +0.62%/52.9%、**D+5 +1.06%/58.1%/1.48 (n=105)**；历史同口径 Top30
   D+5 +0.13%/46.6%/1.19、全池基线 +0.14%/47.4%/1.17。

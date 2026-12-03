@@ -20,8 +20,8 @@
 - 名单日距今不足 N 个交易日的档位直接缺失，不补齐、不造假
 
 用法：
-  python smalltools/signal_list_bt.py
-  python smalltools/signal_list_bt.py --tech data/pick_signals.jsonl
+  python smalltools/signals/signal_list_bt.py
+  python smalltools/signals/signal_list_bt.py --tech data/pick_signals.jsonl
 输出：data/_stats/signal_list_bt.json
 """
 from __future__ import annotations
@@ -33,6 +33,10 @@ import os
 import random
 import statistics
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -458,7 +462,7 @@ def main():
     out = {
         "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
         "name": "radar_top10_and_tech_list_bt",
-        "cmd": "python smalltools/signal_list_bt.py --topk %d --trials %d --tech %s --since %s" %
+        "cmd": "python smalltools/signals/signal_list_bt.py --topk %d --trials %d --tech %s --since %s" %
                (args.topk, args.trials, os.path.relpath(args.tech, ROOT), args.since),
         "n": sum(v["rows_in_list"] for v in result_groups.values()),
         "window": WINDOW,

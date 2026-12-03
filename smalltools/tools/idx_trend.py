@@ -11,7 +11,7 @@ for _p in (_TOOLS, _ROOT):
 # --- 引导块结束 ---
 
 import sys, traceback
-from backtest_guangmo import fetch_tencent, get_index_dir
+from backtest.backtest_guangmo import fetch_tencent, get_index_dir
 
 
 def log(m):

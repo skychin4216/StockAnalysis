@@ -37,7 +37,7 @@ from collections import defaultdict
 
 import requests
 
-from backtest_dip_rebound import HOT_TOP_PCT, LEADER_TOPN, load_all, median  # noqa: E402
+from backtest.backtest_dip_rebound import HOT_TOP_PCT, LEADER_TOPN, load_all, median  # noqa: E402
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
       "Referer": "https://gu.qq.com/"}

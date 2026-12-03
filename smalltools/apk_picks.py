@@ -154,7 +154,7 @@ def _bars():
     池外票（如宁波银行 sz002142 不在 688 池）靠这条兜底才有 T+N 收益。
     """
     try:
-        from review_tools import _Bars
+        from review.review_tools import _Bars
         return _Bars()
     except Exception:  # noqa: BLE001
         return None

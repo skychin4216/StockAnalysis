@@ -29,7 +29,7 @@ sys.path.insert(0, TOOLS)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from backtest_guangmo import fetch_east, fetch_tencent  # noqa: E402
+from backtest.backtest_guangmo import fetch_east, fetch_tencent  # noqa: E402
 
 # 2026-10-13 用户需求：四指数 → 五指数（补 中证A500，与 APK IndexTrackEngine / index_track.py 同组）。
 # 2026-09-07 用户指定组合：上证 + 科创50 + 沪深300 + 创业板

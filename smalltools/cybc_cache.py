@@ -33,7 +33,7 @@ import requests
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from backtest_guangmo import HEADERS, PROXIES  # noqa: E402
+from backtest.backtest_guangmo import HEADERS, PROXIES  # noqa: E402
 
 SNAP = os.path.join(os.path.dirname(HERE), "data", "_market_snapshot.json")
 CACHE_FILE = os.path.join(HERE, "data", "_kline_cybc.json")

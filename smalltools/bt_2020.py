@@ -39,7 +39,7 @@ _UC = os.path.join(os.path.dirname(_HERE), "app", "src", "main", "assets", "usec
 if os.path.isdir(_UC) and _UC not in sys.path:
     sys.path.insert(0, _UC)
 
-from backtest_guangmo import analyze_snaps, PARAMS  # noqa: E402
+from backtest.backtest_guangmo import analyze_snaps, PARAMS  # noqa: E402
 from full_cycle_backtest import (load_cache, market_state, simulate_trade,  # noqa: E402
                                   stats, sell_rule_for)
 from pool_filters import extra_filter  # noqa: E402

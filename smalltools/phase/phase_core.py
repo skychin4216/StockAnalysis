@@ -111,7 +111,7 @@ def _relax_value_keep(ctx, cid, period):
 def _guangmo():
     """惰性加载三态核心打分器（`backtest_guangmo.analyze_snaps` + PARAMS）。"""
     if not _BG:
-        import backtest_guangmo as _bg
+        from backtest import backtest_guangmo as _bg 
         _BG["m"] = _bg
     return _BG["m"]
 

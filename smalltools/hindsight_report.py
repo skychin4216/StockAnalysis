@@ -23,7 +23,7 @@ from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from backtest_guangmo import analyze_snaps, PARAMS
+from backtest.backtest_guangmo import analyze_snaps, PARAMS
 from full_cycle_backtest import load_cache, market_state, simulate_trade, stats, SELL_RULES
 from walk_forward import (PERIODS, RULES_KEY, INDEXES, STATES, RECORD_DIR,
                            HOLD_GRIDS, STREAK_GRID, NEXTDAY_GRID)

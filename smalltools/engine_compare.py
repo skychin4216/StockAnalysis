@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
-import review_tools as RT
+from review import review_tools as RT 
 from technicals import analyze
 from sector import sector_quote as SQ 
 import board_peg_report as BP

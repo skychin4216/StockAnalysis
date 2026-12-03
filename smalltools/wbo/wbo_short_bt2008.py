@@ -17,7 +17,7 @@
 ## 输出
 `data/_wbo_short_bt2008.json`：{meta, summary, by_year, rows[]}
 `data/_wbo_short_bt2008.jsonl`：逐笔明细（锚点/代码/买入/卖出/收益）
-用法：python smalltools/wbo_short_bt2008.py [--anchor month|week] [--start 2008-01-01]
+用法：python smalltools/wbo/wbo_short_bt2008.py [--anchor month|week] [--start 2008-01-01]
 """
 from __future__ import print_function
 import argparse
@@ -26,6 +26,10 @@ import json
 import os
 import statistics
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -33,7 +37,7 @@ sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 import kline_store as K
 from kline import kline_clean as KC
-import wbo_short as _wbo_short
+from wbo import wbo_short as _wbo_short 
 
 OUT = os.path.join(ROOT, "data", "_wbo_short_bt2008.json")
 OUTL = os.path.join(ROOT, "data", "_wbo_short_bt2008.jsonl")
@@ -205,7 +209,7 @@ def main():
 
     result = {
         "name": "WBO 短线主战场链 2008 起完整回测",
-        "cmd": "python smalltools/wbo_short_bt2008.py --anchor %s --start %s" % (a.anchor, a.start),
+        "cmd": "python smalltools/wbo/wbo_short_bt2008.py --anchor %s --start %s" % (a.anchor, a.start),
         "meta": {
             "anchor": a.anchor, "start": a.start, "n_anchors": len(ans),
             "n_orders": len(all_rows), "cost_side_pct": COST,

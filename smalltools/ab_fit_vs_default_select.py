@@ -6,7 +6,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)
 from walk_forward import collect_signals_window, RULES_KEY, PERIODS
 from full_cycle_backtest import load_cache, simulate_trade, stats, sell_rule_for
-from backtest_guangmo import PARAMS
+from backtest.backtest_guangmo import PARAMS
 from dag.dag_selection import load_shared_params
 
 cache = load_cache()

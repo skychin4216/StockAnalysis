@@ -77,7 +77,7 @@ def full_code(code):
 
 def snaps_of(code, days=160):
     try:
-        from review_tools import _Bars
+        from review.review_tools import _Bars
         return (_Bars().snaps(full_code(code)) or [])[-days:]
     except Exception:  # noqa: BLE001
         return []

@@ -31,7 +31,7 @@ from full_cycle_backtest import (  # noqa: E402
     INDEXES, WINDOWS, collect_signals as collect_legacy_signals,
     load_cache, filter_asof, market_state, simulate_trade, sell_rule_for, stats,
 )
-from backtest_guangmo import analyze_snaps  # noqa: E402
+from backtest.backtest_guangmo import analyze_snaps  # noqa: E402
 import dag.dag_selection as DAG               # noqa: E402
 
 CANON = {"": "短线", "短线": "短线", "中线": "中线", "长线": "长线"}

@@ -11,8 +11,8 @@ import argparse,json,os,sys,statistics
 HERE=os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0,HERE); ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
 import kline_store as K
-import swing_indicators as SI
-import swing_signal as SS
+from swing import swing_indicators as SI 
+from swing import swing_signal as SS 
 import archetype_signal as AS
 
 OUT=os.path.join(ROOT,'data','_stats','archetype_bt.json')

@@ -13,13 +13,18 @@
 复用 `_full_cycle_backtest` 的 cache/filter_asof 等工具，不重复造轮子。
 
 用法：
-  python smalltools/review_backtest.py b --limit 300
-  python smalltools/review_backtest.py c --limit 300
+  python smalltools/review/review_backtest.py b --limit 300
+  python smalltools/review/review_backtest.py c --limit 300
 """
 import argparse
 import bisect
 import statistics as st
 import sys
+import os
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 from collections import defaultdict
 
 sys.path.insert(0, __file__.rsplit("\\", 1)[0].rsplit("/", 1)[0])
@@ -27,7 +32,7 @@ sys.path.insert(0, __file__.rsplit("\\", 1)[0] if "\\" in __file__ else __file__
 import bootstrap as _bs_path
 _bs_path.ensure_path()
 
-import review_nodes as R  # noqa: E402
+from review import review_nodes as R # noqa: E402
 from main_force import detect as mf_detect  # noqa: E402
 
 BENCH = "sh000001"

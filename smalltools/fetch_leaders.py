@@ -5,7 +5,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 import kline_store as K
-from review_tools import _sina_snaps
+from review.review_tools import _sina_snaps
 
 LEADERS = {
     'sh600127': '金健米业', 'sz002821': '凯莱英', 'sz002900': '哈三联',

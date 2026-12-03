@@ -14,7 +14,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from backtest_guangmo import fetch_east, fetch_tencent  # noqa: E402
+from backtest.backtest_guangmo import fetch_east, fetch_tencent  # noqa: E402
 from market import market_db as _market_db # noqa: E402
 from extend_cache import merge_snaps, SEG1_END  # noqa: E402
 import kline_store as _kline_store

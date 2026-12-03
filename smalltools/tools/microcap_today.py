@@ -13,7 +13,7 @@ for _p in (_TOOLS, _ROOT):
 
 import sys, re, time, random
 import requests
-from backtest_guangmo import fetch_tencent, get_index_dir
+from backtest.backtest_guangmo import fetch_tencent, get_index_dir
 
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 PROXIES = {"http": None, "https": None}

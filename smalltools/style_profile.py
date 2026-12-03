@@ -156,7 +156,7 @@ def _eval_params(ind, params):
 
     返回 (score, n_signals)：score=买点后5日收益均值 - 卖点后5日收益均值（越高越好）。
     """
-    from swing_indicators import sma
+    from swing.swing_indicators import sma
     c=ind['close']; n=len(c)
     if n<100: return -1e9, 0
     # OBV周期参数化（银行股需用60过滤量噪音）
@@ -226,7 +226,7 @@ def _eval_params(ind, params):
 
 def fit(snaps, source='', name='', overrides=None, verbose=True):
     """网格搜索拟合最优参数（目标：波段信号前向5日收益最大化）。"""
-    from swing_indicators import compute
+    from swing.swing_indicators import compute
     # 支持单票(list[dict]) 或 多票(list[list[dict]])
     if snaps and isinstance(snaps[0], list):
         inds=[compute(s) for s in snaps if len(s)>=100]
@@ -234,7 +234,7 @@ def fit(snaps, source='', name='', overrides=None, verbose=True):
         inds=[compute(snaps)]
     if not inds: return None
     # 预计算多周期BB（供bb_n参数搜索，避免重复计算）
-    from swing_indicators import compute as _comp
+    from swing.swing_indicators import compute as _comp
     for _ind in inds:
         _c=[s['close'] for s in _ind.get('_snaps',[])] if _ind.get('_snaps') else None
     ind=inds[0]

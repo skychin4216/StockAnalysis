@@ -169,7 +169,7 @@ def main():
 
 ### 143.6 复现命令
 ```bash
-python smalltools/wbo_short_bt2008.py --anchor month --start 2008-01-01
+python smalltools/wbo/wbo_short_bt2008.py --anchor month --start 2008-01-01
 python smalltools/short_bt2008_report.py
 # 历史三态/四相对照见 data/_stats/dag_vs_phase_bt.json（§32 底座，勿用 _phase_chain_bt --only state3 重跑，现已同源 WBO）
 ```

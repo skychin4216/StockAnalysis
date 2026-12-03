@@ -20,13 +20,17 @@
   ④ 高 PE（>60）→ ×0.90（与 regime 闸同口径，避免与"抄底加分"叠加过冲）
 
 用法：
-  python smalltools/signal_bonus_bt.py --types 短线,中线 --sample 2 --k 1,2,3
+  python smalltools/signals/signal_bonus_bt.py --types 短线,中线 --sample 2 --k 1,2,3
 结果落 `data/_stats/signal_bonus_bt.json`（并同步打印）。
 """
 import argparse
 import json
 import os
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 from statistics import mean
 
 HERE = os.path.dirname(os.path.abspath(__file__))
