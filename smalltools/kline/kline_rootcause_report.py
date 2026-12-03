@@ -165,8 +165,8 @@ python smalltools/_kline_rebuild.py --all-affected --apply   # 写回
 python smalltools/_kline_clean.py                        # 清洗 + 体检
 python smalltools/_kline_rootcause_report.py             # 落盘本节
 ```
-机器可读：`data/stats/kline_rootcause.json`、`data/_kline_raw_cache.json`（raw 事实源缓存）、
-`data/_div_xdg_cache.json`（东财送转记录）。
+机器可读：`data/stats/kline_rootcause.json`、`data/cache/_kline_raw_cache.json`（raw 事实源缓存）、
+`data/cache/_div_xdg_cache.json`（东财送转记录）。
 """.format(SEC_HEAD=SEC_HEAD)
 
     act = DS.replace_section(DOC, SEC_HEAD, md)

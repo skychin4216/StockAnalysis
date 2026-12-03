@@ -34,7 +34,7 @@ for _p in (HERE, TOOLS, ROOT, USECASES):
     if _p not in sys.path:
         sys.path.insert(0, _p)   # TOOLS=smalltools 顶层模块；USECASES=usecase_pipeline.py 引擎
 
-CACHE = os.path.join(ROOT, "data", "_etf_cache.json")
+CACHE = os.path.join(ROOT, "data", "cache", "_etf_cache.json")
 OUT = os.path.join(ROOT, "data", "_etf_live_picks.json")
 PKG = "com.chin.stockanalysis"
 

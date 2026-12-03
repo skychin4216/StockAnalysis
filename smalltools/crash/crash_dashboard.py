@@ -180,7 +180,7 @@ def pe_median_now(cache=None):
     本地 `_em_perf_*.json` 只有营收/净利增速与 ROE，**没有 PE**；
     指数 PE 历史更是没有，所以估值侧只能给「当前 PE 中位数」绝对值，不能给历史分位。
     """
-    p = os.path.join(ROOT, "data", "_pe_median_cache.json")
+    p = os.path.join(ROOT, "data", "cache", "_pe_median_cache.json")
     try:
         d = json.load(open(p, encoding="utf-8"))
         if d.get("date") == TODAY and d.get("pe"):

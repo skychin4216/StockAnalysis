@@ -18,7 +18,7 @@
   · 数据卫生：剔除 close≤0、单日 |涨跌|>21%、|持有期收益|>200% 的复权坏点
 
 ⚠ 数据限制：kline_store 有 53 只高分红票 2016 年前「加法复权」产生负收盘，
-故主窗口取 **2021-01-01 起**；`data/_dividend_cache.json` 仅含近约 1500 天分红
+故主窗口取 **2021-01-01 起**；`data/cache/_dividend_cache.json` 仅含近约 1500 天分红
 记录，更早的 TTM 股息率会被低估（信号数偏少，不影响已产生信号的收益计算）。
 
 用法：
@@ -152,7 +152,7 @@ def main():
     px = HR.build_px(store)
     print("   池 %d 只" % len(px), flush=True)
 
-    divs = build_div(px, os.path.join(ROOT, "data", "_dividend_cache.json"))
+    divs = build_div(px, os.path.join(ROOT, "data", "cache", "_dividend_cache.json"))
     signals = HR.signals_dividend(px, a.start, a.end, min_yield=a.min_yield,
                                   max_pos=a.max_pos, cooldown=a.cooldown)
     print("   高息埋伏信号 %d 条（%s ~ %s）" %
@@ -317,7 +317,7 @@ def main():
         "conclusion": concl,
         "caveat": [
             "kline_store 是前复权/加法复权，53 只高分红票 2016 年前有负收盘，主窗口取 2021 起。",
-            "分红缓存 data/_dividend_cache.json 仅近约 1500 天，更早 TTM 股息率偏低会少出信号。",
+            "分红缓存 data/cache/_dividend_cache.json 仅近约 1500 天，更早 TTM 股息率偏低会少出信号。",
             "信号与推送实盘不同（离线重放、60日冷却），不能直接当实盘净值。",
             "1 年样本存在重叠窗口（相邻信号共享行情段），显著性有限，需看分年一致性。",
         ],

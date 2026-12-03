@@ -64,7 +64,7 @@ sys.path.insert(0, TOOLS)
 
 from backtest.backtest_guangmo import fetch_tencent, fmt_tencent_date  # noqa: E402
 
-CACHE = os.path.join(ROOT, "data", "_etf_cache.json")
+CACHE = os.path.join(ROOT, "data", "cache", "_etf_cache.json")
 BEG = "2015-01-01"
 
 # ── 标的池：优先 2015 年前成立（有足够长样本）。程序会按实际数据起点自动剔除样本不足者 ──

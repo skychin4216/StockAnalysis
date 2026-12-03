@@ -55,7 +55,7 @@ import usecase_pipeline as up  # noqa: E402
 from kline import kline_store as _kline_store 
 
 KLINE_FILE = _kline_store.store_path()
-ETF_FILE = os.path.join(ROOT, "data", "_etf_cache.json")
+ETF_FILE = os.path.join(ROOT, "data", "cache", "_etf_cache.json")
 
 # (usecase_id, period, 数据源 kline|etf|merged)
 CASES = [

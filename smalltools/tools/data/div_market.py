@@ -12,8 +12,8 @@
       → 每条 [日期, 募资额(亿元), 种类]
 
 落盘（增量缓存，TTL 12h）：
-  data/_div_market_cache.json   {code: [[date, dps, shares], ...]}
-  data/_fin_market_cache.json   {code: [[date, amt_yi, kind], ...]}
+  data/cache/_div_market_cache.json   {code: [[date, dps, shares], ...]}
+  data/cache/_fin_market_cache.json   {code: [[date, amt_yi, kind], ...]}
 
 用法：
   python data/div_market.py --refresh      # 联网抓（首次约 4 分钟，之后走缓存）
@@ -39,10 +39,10 @@ import sys
 import time
 ROOT = _ROOT
 
-DIV_CACHE = os.path.join(ROOT, "data", "_div_market_cache.json")
-FIN_CACHE = os.path.join(ROOT, "data", "_fin_market_cache.json")
+DIV_CACHE = os.path.join(ROOT, "data", "cache", "_div_market_cache.json")
+FIN_CACHE = os.path.join(ROOT, "data", "cache", "_fin_market_cache.json")
 # 带送转比例的分红明细（复权因子重建用，见 _adj_price.py）
-XDG_CACHE = os.path.join(ROOT, "data", "_div_xdg_cache.json")
+XDG_CACHE = os.path.join(ROOT, "data", "cache", "_div_xdg_cache.json")
 URL = "https://datacenter-web.eastmoney.com/api/data/v1/get"
 HEADERS = {"User-Agent": "Mozilla/5.0", "Referer": "https://data.eastmoney.com/"}
 PAGE = 500

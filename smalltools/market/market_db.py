@@ -447,7 +447,7 @@ def query_star_form_events(conn: sqlite3.Connection, idx_code: str = None, form:
 def import_announce_json(conn: sqlite3.Connection, cache_path: str = None, cache: dict = None):
     """全量导入 _announce_cache.json {secid:{name, items:[{date,title}]}}"""
     if cache is None:
-        with open(cache_path or os.path.join(ROOT, "data", "_announce_cache.json"),
+        with open(cache_path or os.path.join(ROOT, "data", "cache", "_announce_cache.json"),
                   "r", encoding="utf-8") as f:
             cache = json.load(f)
     n = 0

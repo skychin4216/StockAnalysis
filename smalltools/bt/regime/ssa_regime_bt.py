@@ -41,7 +41,7 @@ from datetime import date
 import numpy as np
 
 ROOT = os.path.dirname(HERE)
-CACHE = os.path.join(ROOT, "data", "_kalman_1h_cache.json")
+CACHE = os.path.join(ROOT, "data", "cache", "_kalman_1h_cache.json")
 BASE = os.path.join(ROOT, "data", "_t0_pool_results.json")
 TODAY = date.today().strftime("%Y%m%d")
 

@@ -109,7 +109,7 @@ def env_snapshot():
 
     macro_note = ""
     try:
-        with open(os.path.join(ROOT, "data", "_macro_sentinel_cache.json"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "data", "cache", "_macro_sentinel_cache.json"), encoding="utf-8") as f:
             m = json.load(f)
         macro_note = str(m.get("level") or m.get("state") or "")[:20]
     except (OSError, ValueError):

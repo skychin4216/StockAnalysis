@@ -338,3 +338,7 @@ smalltools/daemon/run/_daemon_ops.jsonl
 smalltools/daemon/run/*.log
 data/qmt_bridge/*.json
 data/qmt_bridge/*.csv
+
+# 缓存目录：可再生成，不入库（大文件会被 GitHub 拒收）
+data/cache/*.json
+data/cache/*.jsonl

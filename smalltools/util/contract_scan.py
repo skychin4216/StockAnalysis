@@ -5,7 +5,7 @@
 数据链路（2026-09-15 已实测打通）：
   1) 东财公告列表 np-anotice-stock（近 N 天标题 + art_code，每只 1 请求）
   2) 正文 np-cnotice-stock/api/content/ann?art_code= → notice_content 纯文本
-     （正文按 art_code 永久缓存 data/_contract_cache.json，不重复拉）
+     （正文按 art_code 永久缓存 data/cache/_contract_cache.json，不重复拉）
   3) 正则提取金额（亿/万美元/港元/万元/元）→ 归一为亿元人民币
 
 分类口径（标题+正文关键词）：
@@ -34,7 +34,7 @@ import time
 
 import requests
 
-CACHE_FILE = os.path.join(ROOT, "data", "_contract_cache.json")
+CACHE_FILE = os.path.join(ROOT, "data", "cache", "_contract_cache.json")
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
       "Referer": "https://finance.eastmoney.com/"}
 PX = {"http": None, "https": None}

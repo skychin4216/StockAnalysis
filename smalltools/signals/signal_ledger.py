@@ -22,7 +22,7 @@
   data/_ambush_live_picks.json→ 热门埋伏
   data/_dip_rebound_pick.json           → 抄底（若含 signals/rows）
   data/_dividend_watch.json              → 高息（A/S 级）
-  data/_score_layer_cache.json           → 因子Top（LLM 打分层的 Top）
+  data/cache/_score_layer_cache.json           → 因子Top（LLM 打分层的 Top）
 """
 import argparse
 import json
@@ -185,7 +185,7 @@ def sync_from_sources(today, verbose=True):
              date=(r.get("date") or td))
 
     # ⑤ 因子打分 Top（LLM 打分层的缓存）
-    o = _load_json(_p("data", "_score_layer_cache.json"))
+    o = _load_json(_p("data", "cache", "_score_layer_cache.json"))
     if isinstance(o, dict):
         best = []
         for _k, v in o.items():

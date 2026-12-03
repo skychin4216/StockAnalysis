@@ -541,7 +541,7 @@ def _auto_candidates(store, k=12):
 
 # ───────────────────────── 接入 DAG 候选 + 缓存 + 守护钩子 ─────────────────────────
 CACHE_FILE = os.path.join(ROOT,
-                          "data", "_score_layer_cache.json")
+                          "data", "cache", "_score_layer_cache.json")
 DEFAULT_LEDGER = os.path.join(ROOT,
                               "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
 # 线上实时打分账本（供主题感知 alpha 前向验证）：每行一条 LLM 打分 + 日期 + 题材

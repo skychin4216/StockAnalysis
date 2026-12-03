@@ -57,8 +57,8 @@ from util import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 
 STORE = os.path.join(ROOT, "data", "kline_store.json")
-XDG_CACHE = os.path.join(ROOT, "data", "_div_xdg_cache.json")
-RAW_CACHE = os.path.join(ROOT, "data", "_kline_raw_cache.json")
+XDG_CACHE = os.path.join(ROOT, "data", "cache", "_div_xdg_cache.json")
+RAW_CACHE = os.path.join(ROOT, "data", "cache", "_kline_raw_cache.json")
 NET_URL = "https://web.ifzq.gtimg.cn/appstock/app/newfqkline/get"
 HEADERS = {"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"}
 PAGE = 640

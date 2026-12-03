@@ -53,7 +53,7 @@ if HERE not in sys.path:
 
 ROUND_DIR = os.path.join(ROOT, "data", "round_tables")
 OUT = os.path.join(ROOT, "data", "stats", "pick_hit_rate.json")
-DIV_CACHE = os.path.join(ROOT, "data", "_dividend_cache.json")
+DIV_CACHE = os.path.join(ROOT, "data", "cache", "_dividend_cache.json")
 
 HORIZON = 5
 THRESHOLDS = (0.1, 1.0, 3.0, 5.0)   # 合格 / 胜率 / 小止盈 / 大止盈
@@ -545,7 +545,7 @@ def main():
             "dragon/streak 为信号重放（非每日实盘 Top-K 推送），dividend 为20日冷却去重后的择时信号。",
             "dragon/streak 入场用 T+1 开盘（可执行口径），pushed/dividend 用 asof 收盘，"
             "两者基线价不同，跨战法比较时点收益需谨慎。",
-            "高股息历史 TTM 股息率依赖 data/_dividend_cache.json（仅近约1500天分红记录），更早区间会低估信号数。",
+            "高股息历史 TTM 股息率依赖 data/cache/_dividend_cache.json（仅近约1500天分红记录），更早区间会低估信号数。",
         ],
     }
     os.makedirs(os.path.dirname(a.out), exist_ok=True)

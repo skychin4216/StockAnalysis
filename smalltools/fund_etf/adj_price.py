@@ -54,8 +54,8 @@ for _p in (_TOOLS, _ROOT):
         _sys.path.insert(0, _p)
 ROOT = _ROOT  # 兼容正文原变量名（搬迁到子目录后 HERE 层级+1，产物仍落仓库根 data/）
 
-RAW_CACHE = os.path.join(ROOT, "data", "_kline_raw_cache.json")
-XDG_CACHE = os.path.join(ROOT, "data", "_div_xdg_cache.json")
+RAW_CACHE = os.path.join(ROOT, "data", "cache", "_kline_raw_cache.json")
+XDG_CACHE = os.path.join(ROOT, "data", "cache", "_div_xdg_cache.json")
 STORE = os.path.join(ROOT, "data", "kline_store.json")
 
 _C = {}

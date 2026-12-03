@@ -6092,6 +6092,6 @@
     "rows 为各战法全区间信号；matched_rows 只保留实际推送发生过的交易日，与 baseline 同窗口，跨战法比较应以 matched_rows 为准。",
     "dragon/streak 为信号重放（非每日实盘 Top-K 推送），dividend 为20日冷却去重后的择时信号。",
     "dragon/streak 入场用 T+1 开盘（可执行口径），pushed/dividend 用 asof 收盘，两者基线价不同，跨战法比较时点收益需谨慎。",
-    "高股息历史 TTM 股息率依赖 data/_dividend_cache.json（仅近约1500天分红记录），更早区间会低估信号数。"
+    "高股息历史 TTM 股息率依赖 data/cache/_dividend_cache.json（仅近约1500天分红记录），更早区间会低估信号数。"
   ]
 }

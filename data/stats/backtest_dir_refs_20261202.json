@@ -2695,7 +2695,7 @@
     "read": [
      "21:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"kline_rootcause.json\")",
      "145:| `data/stats/*.json`（重建前生成） | **243 个** | 结论若涉及收益率/胜率/盈亏比，**需重跑复核**；纯形态/规则类统计（不读 close）影响小 |",
-     "162:机器可读：`data/stats/kline_rootcause.json`、`data/_kline_raw_cache.json`（raw 事实源缓存）、",
+     "162:机器可读：`data/stats/kline_rootcause.json`、`data/cache/_kline_raw_cache.json`（raw 事实源缓存）、",
      "192:- 结论落盘：手册 §146；机器可读 `data/stats/kline_rootcause.json`。"
     ]
    },
@@ -5087,7 +5087,7 @@
     "read": [
      "21:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"kline_rootcause.json\")",
      "145:| `data/stats/*.json`（重建前生成） | **243 个** | 结论若涉及收益率/胜率/盈亏比，**需重跑复核**；纯形态/规则类统计（不读 close）影响小 |",
-     "162:机器可读：`data/stats/kline_rootcause.json`、`data/_kline_raw_cache.json`（raw 事实源缓存）、",
+     "162:机器可读：`data/stats/kline_rootcause.json`、`data/cache/_kline_raw_cache.json`（raw 事实源缓存）、",
      "192:- 结论落盘：手册 §146；机器可读 `data/stats/kline_rootcause.json`。"
     ]
    },

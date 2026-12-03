@@ -28,7 +28,7 @@ from kline.kline_store import load_store
 from signals import main_force as MF 
 import usecase_pipeline as U
 
-CACHE_F = os.path.join(ROOT, "data", "_ibr_hist_cache.json")
+CACHE_F = os.path.join(ROOT, "data", "cache", "_ibr_hist_cache.json")
 STORE = load_store()
 print("K线池:", len(STORE), "只")
 

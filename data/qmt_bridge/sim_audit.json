@@ -1,7 +1,7 @@
 {
- "ts": 1795793173.4597764,
+ "ts": 1796318498.3208723,
  "source": "orders+fills+QtLog+sim_positions",
- "qmt_passorder_total": 5,
+ "qmt_passorder_total": 0,
  "fills_status": {
   "BLOCKED": 500
  },
@@ -16,38 +16,10 @@
    "price": 3.07,
    "ts": "2026-11-27 12:41:32",
    "consumed": true,
-   "executed": true,
-   "exec_time": "2026-11-27 12:41:54",
+   "executed": false,
+   "exec_time": null,
    "in_sim_positions": false,
-   "stage": "已报未成交"
-  },
-  {
-   "id": "LOG_ONLY",
-   "code": "600000",
-   "name": "",
-   "side": "buy",
-   "qty": 100,
-   "price": 10.0,
-   "ts": "2026-11-20 17:13:24",
-   "consumed": true,
-   "executed": true,
-   "exec_time": "2026-11-20 17:13:24",
-   "in_sim_positions": false,
-   "stage": "历史已报(订单已滚出)"
-  },
-  {
-   "id": "LOG_ONLY",
-   "code": "000823",
-   "name": "",
-   "side": "buy",
-   "qty": 100,
-   "price": 17.57,
-   "ts": "2026-11-20 20:10:50",
-   "consumed": true,
-   "executed": true,
-   "exec_time": "2026-11-20 20:10:50",
-   "in_sim_positions": false,
-   "stage": "历史已报(订单已滚出)"
+   "stage": "已下发未执行"
   }
  ]
 }

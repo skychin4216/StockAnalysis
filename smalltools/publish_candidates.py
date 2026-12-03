@@ -3515,7 +3515,7 @@ def _etf_index_cache():
     """ETF/指数缓存（沪深300 在 _etf_cache.json，PC 全量池 cache 无）懒加载。"""
     if not hasattr(_etf_index_cache, "_d"):
         try:
-            with open(os.path.join(ROOT, "data", "_etf_cache.json"), encoding="utf-8") as f:
+            with open(os.path.join(ROOT, "data", "cache", "_etf_cache.json"), encoding="utf-8") as f:
                 _etf_index_cache._d = json.load(f)
         except (OSError, ValueError):
             _etf_index_cache._d = {}

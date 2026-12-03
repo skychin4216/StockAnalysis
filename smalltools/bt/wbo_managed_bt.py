@@ -87,7 +87,7 @@ def wbo_sell_fast(snaps, i):
         return False
     return any(k in st for k in range(max(0, i - 2), i + 1))
 
-CACHE = os.path.join(ROOT, "data", "_wbo_anchor_picks_cache.json")
+CACHE = os.path.join(ROOT, "data", "cache", "_wbo_anchor_picks_cache.json")
 OUT = os.path.join(ROOT, "data", "_wbo_managed_bt.json")
 OUTL = os.path.join(ROOT, "data", "_wbo_managed_bt.jsonl")
 COST = 0.2          # 单边 %

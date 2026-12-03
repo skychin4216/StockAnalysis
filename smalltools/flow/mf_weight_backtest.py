@@ -42,7 +42,7 @@ def raw_of(source, score, days_ago=0):
 def norm_of(raw):
     return max(0.0, min(100.0, (raw - 500.0) / 6.0)) if raw > 0 else 0.0
 
-CACHE_F = os.path.join(ROOT, "data", "_ibr_hist_cache.json")
+CACHE_F = os.path.join(ROOT, "data", "cache", "_ibr_hist_cache.json")
 STORE = load_store()
 print("K线池:", len(STORE), "只")
 

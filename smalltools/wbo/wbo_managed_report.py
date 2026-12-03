@@ -542,7 +542,7 @@ python smalltools/wbo/wbo_managed_report.py                      # 落盘本节
 ```
 机器可读：`data/_wbo_managed_bt.json`（汇总）、`data/_wbo_managed_bt.jsonl`（逐笔）、
 `data/stats/wbo_ddgate_grid.json`（消融/网格）、`data/stats/short_managed_bt.json`；
-锚点选票缓存 `data/_wbo_anchor_picks_cache.json`（带数据指纹，数据一变自动重建）。
+锚点选票缓存 `data/cache/_wbo_anchor_picks_cache.json`（带数据指纹，数据一变自动重建）。
 """.format(SEC_HEAD=SEC_HEAD, na=mg["meta"].get("n_anchors"),
            cmp_lines="\n".join(cmp_lines), reason_lines="\n".join(reason_lines),
            year_lines="\n".join(year_lines), verdict=VERDICT,
@@ -607,7 +607,7 @@ python smalltools/wbo/wbo_managed_report.py                      # 落盘本节
 - 替代"死拿 N 日"：每日收盘判定卖出（波峰+BB/OBV峰拐 / KDJ高位 / RSI超买回落 / 放量大跌 / 止损 / 大盘急跌-3%事件 / 兜底30日），次日开盘执行。
 - 六组对照：A=技术卖出无闸；B=大盘弱时只留个股20日涨幅跑赢大盘的票；C=大盘弱整轮不开仓；
   **H=死拿20日（同资金模型基线）**；D=只留波峰拐卖点（去止损/去大盘保护）；E=波峰拐+止损-12%。
-- 资金模型：单票上限 20% 总资产、剩余现金均分、单边成本 0.2%；锚点选票缓存 `data/_wbo_anchor_picks_cache.json`（带**数据指纹**，store 一变自动重建）。
+- 资金模型：单票上限 20% 总资产、剩余现金均分、单边成本 0.2%；锚点选票缓存 `data/cache/_wbo_anchor_picks_cache.json`（带**数据指纹**，store 一变自动重建）。
 - 卖出规则抽成 `rules_of(mode)` 规则集（maxhold/bench/stop/wave/kdj/rsi/vol），A/B/C/H/D/E 与旧结果逐项一致。
 - 输出 `data/_wbo_managed_bt.json/.jsonl` + `data/stats/short_managed_bt.json`；结论见手册 §145。
 - **配套网格** `wbo_ddgate_grid.py`：A 组卖点逐条消融（去止损/去大盘保护/去放量大跌/去KDJ+RSI）、

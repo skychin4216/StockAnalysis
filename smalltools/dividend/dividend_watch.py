@@ -53,7 +53,7 @@ else:
     DATA_DIR = os.path.join(os.path.dirname(HERE), "data")
 
 CACHE = os.path.join(DATA_DIR, "_dividend_watch.json")
-DIV_CACHE = os.path.join(DATA_DIR, "_dividend_cache.json")
+DIV_CACHE = os.path.join(DATA_DIR, "cache", "_dividend_cache.json")
 TASK_NAME = "StockAnalysis_DividendWatch"
 # PC→APK 通道（2026-10-27）：扫描结果 PUT 到 COS，手机「📊 量化选股 → 股息」页
 # 「☁ 拉取」读它（CloudSyncManager.downloadDividend）。可用 cloud_sync.dividend_key 覆盖。

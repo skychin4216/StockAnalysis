@@ -7,8 +7,8 @@ PC 为单一计算端，APK 镜像 `LongValueGateNode.kt`，两端同阈值、�
   v1（已废弃）用 `_dividend_watch.json` 的 94 只手工高息池做判定 ——
      B 相 268 只候选里只能筛出 1 只，宇宙太窄不能上生产。
   v2（本文件）改用**全市场**明细：
-     - 分红：`div_market.py` 抓的 data/_div_market_cache.json（每股税前派息 + 当期总股本）
-     - 融资：data/_fin_market_cache.json（IPO/定增/配股/可转债募资额）
+     - 分红：`div_market.py` 抓的 data/cache/_div_market_cache.json（每股税前派息 + 当期总股本）
+     - 融资：data/cache/_fin_market_cache.json（IPO/定增/配股/可转债募资额）
      - 行业：data/_market_snapshot.json 的东财行业（4600 只覆盖）
      - 行情：ctx.cache 的日线（TTM 股息率 = 近12个月每股派息和 / 当日收盘价）
   TTM 股息率与分红融资比都支持按 asof 重放（回测无未来函数）。
@@ -33,8 +33,8 @@ try:
     _bs_path.ensure_path()
 except Exception:
     pass
-DIV_MKT = os.path.join(ROOT, "data", "_div_market_cache.json")
-FIN_MKT = os.path.join(ROOT, "data", "_fin_market_cache.json")
+DIV_MKT = os.path.join(ROOT, "data", "cache", "_div_market_cache.json")
+FIN_MKT = os.path.join(ROOT, "data", "cache", "_fin_market_cache.json")
 SNAPSHOT = os.path.join(ROOT, "data", "_market_snapshot.json")
 
 # 东财行业口径的周期行业（data/_market_snapshot.json 的 industry 共 128 个，这里取 26 个）。
