@@ -18,18 +18,18 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from backtest.backtest_guangmo import get_index_dir, triple_vote, parse_market_regime
 from kline import kline_store as _kline_store 
 
 CACHE_FILE = _kline_store.store_path()
 INDEXES = ["sh000001", "sz399001", "sz399006"]
 SCAN_DATES = ["20260811", "20260812", "20260813"]
-OUT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out_trend.txt")
+OUT_FILE = os.path.join(TOOLS, "out_trend.txt")
 
 # ── 单一事实源：趋势跟随阈值与 APK 共用 backtest_params.json 的 trend_follow 节 ──
 _APK_PARAMS_JSON = os.path.normpath(os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
+    TOOLS,
     "..", "app", "src", "main", "assets", "backtest_params.json"))
 
 # 代码默认（JSON 缺失时兜底；与 smalltools 拟合口径一致）

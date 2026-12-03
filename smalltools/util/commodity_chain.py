@@ -25,7 +25,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 P = chr(37)
 
 # (板块/行业关键词, ((期货品种, 方向), ...))

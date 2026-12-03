@@ -28,12 +28,12 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from collections import defaultdict
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from kline import kline_store as _kline_store # noqa: E402
 import lightgbm as lgb  # noqa: E402
 import numpy as np  # noqa: E402
 
-RECORD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_records")
+RECORD_DIR = os.path.join(TOOLS, "_records")
 STATES = ["BULLISH", "OSCILLATION", "BEARISH", "CRASH"]
 
 

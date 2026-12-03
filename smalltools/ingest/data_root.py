@@ -29,7 +29,7 @@ def _register_code_subdirs():
     这里扫描本目录（smalltools/）下一级子目录，凡含 .py 文件即注入；
     纯数据目录（_records/data/output 等无 .py）自动跳过。幂等。
     """
-    tools = os.path.dirname(os.path.abspath(__file__))
+    tools = TOOLS
     try:
         names = os.listdir(tools)
     except OSError:
@@ -59,7 +59,7 @@ def data_dir():
     elif getattr(sys, "frozen", False):
         d = os.path.join(os.path.dirname(sys.executable), "data")
     else:
-        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+        d = os.path.join(ROOT, "data")
     try:
         os.makedirs(d, exist_ok=True)
     except OSError:

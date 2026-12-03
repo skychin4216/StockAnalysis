@@ -37,7 +37,7 @@ sys.path.insert(0, TOOLS)
 import time
 import traceback
 
-_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_ROOT = ROOT
 INBOX = os.path.join(_ROOT, "data", "_inbox")
 OUTBOX = os.path.join(_ROOT, "data", "_outbox")
 PROCESSED = os.path.join(_ROOT, "data", "_processed")

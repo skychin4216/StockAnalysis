@@ -30,7 +30,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from t.t_position_gate import evaluate as _pos_evaluate  # noqa: E402
 
 # 阈值集中一处，双端镜像时同步

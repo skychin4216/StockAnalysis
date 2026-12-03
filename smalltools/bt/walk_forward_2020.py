@@ -31,7 +31,7 @@ sys.path.insert(0, TOOLS)
 from collections import defaultdict
 from datetime import date
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.join(HERE, "..")
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "app", "src", "main", "assets", "usecases"))

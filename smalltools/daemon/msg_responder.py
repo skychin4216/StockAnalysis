@@ -46,7 +46,7 @@ import datetime
 import threading
 import queue
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 LOCK = os.path.join(HERE, "_msg_responder.lock")
 
 # AutoQuant/ui 里有 data_service / agent_loop / ai_config
@@ -529,7 +529,7 @@ class Responder:
             months = int(mm.group(1))
         bars = 125 if months is None else max(40, int(months * 21))
         iters = int(os.environ.get("SELFFIT_ITERS_APK", "20"))
-        here = os.path.dirname(os.path.abspath(__file__))
+        here = TOOLS
         aq = os.path.join(os.path.dirname(here), "AutoQuant")
         save = os.path.join(here, "data", "_selffit_apk.json")
         try:

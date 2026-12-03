@@ -12,7 +12,7 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 sys.path.insert(0, HERE); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
 from wave import wave_point6 as P6 
 from kline.kline_store import load_store

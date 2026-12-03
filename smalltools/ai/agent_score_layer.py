@@ -27,7 +27,7 @@ import json
 import argparse
 import time as _time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from kline.kline_store import load_store
 from signals.main_force import detect as mf_detect
 
@@ -220,7 +220,7 @@ def _entry_timing_gate(code, store, asof=None, theme_cycle=None):
 def _call_llm(theme, stock_info, dim_def, asof=None, deep=False):
     try:
         import requests
-        _aq = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        _aq = os.path.join(ROOT,
                           "AutoQuant", "ui")
         if _aq not in sys.path:
             sys.path.insert(0, _aq)
@@ -268,7 +268,7 @@ def _call_llm_holistic(theme, stock_info, asof=None):
     """智能体档：单次整体 LLM 打分 0-100（综合产业链/业绩/控盘/题材周期）。无 key/失败返回 None。"""
     try:
         import requests
-        _aq = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        _aq = os.path.join(ROOT,
                           "AutoQuant", "ui")
         if _aq not in sys.path:
             sys.path.insert(0, _aq)
@@ -540,15 +540,15 @@ def _auto_candidates(store, k=12):
 
 
 # ───────────────────────── 接入 DAG 候选 + 缓存 + 守护钩子 ─────────────────────────
-CACHE_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+CACHE_FILE = os.path.join(ROOT,
                           "data", "_score_layer_cache.json")
-DEFAULT_LEDGER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+DEFAULT_LEDGER = os.path.join(ROOT,
                               "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
 # 线上实时打分账本（供主题感知 alpha 前向验证）：每行一条 LLM 打分 + 日期 + 题材
-LIVE_LEDGER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+LIVE_LEDGER = os.path.join(ROOT,
                            "data", "agent2_live_scores.jsonl")
 # 守护常驻开关：存在即启用（比环境变量 SCORE_LAYER=on 更易免重启切换）
-SCORE_LAYER_FLAG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+SCORE_LAYER_FLAG = os.path.join(ROOT,
                                 "data", "_score_layer_on.flag")
 _TTL_DAYS = 3  # 同 (code, theme) 评分缓存 3 天，避免每轮重复烧 LLM
 
@@ -729,7 +729,7 @@ def slugify(s, maxlen=24):
 
 def _persist(theme, ranked, source_label, use_llm):
     import datetime as _dt
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = ROOT
     out_dir = os.path.join(root, "data", "combo_picks")
     os.makedirs(out_dir, exist_ok=True)
     d = _dt.date.today().isoformat()

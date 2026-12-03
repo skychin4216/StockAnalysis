@@ -34,7 +34,7 @@ import time
 
 import requests
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 CACHE_FILE = os.path.join(HERE, "data", "_contract_cache.json")
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
       "Referer": "https://finance.eastmoney.com/"}

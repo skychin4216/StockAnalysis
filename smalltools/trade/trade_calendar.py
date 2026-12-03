@@ -20,7 +20,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import threading
 
-_DIR = os.path.dirname(os.path.abspath(__file__))
+_DIR = HERE
 CAL_FILE = os.path.join(_DIR, "_records", "_trade_calendar.json")
 _lock = threading.Lock()
 _cache = None  # {"end": date, "days": set}

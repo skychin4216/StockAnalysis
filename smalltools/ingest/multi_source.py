@@ -31,7 +31,7 @@ sys.path.insert(0, TOOLS)
 import threading
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 import requests  # noqa: E402
 from backtest import backtest_guangmo as _bg # noqa: E402  复用 HEADERS/PROXIES/腾讯解析/东财解析

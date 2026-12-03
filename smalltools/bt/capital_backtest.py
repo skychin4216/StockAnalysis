@@ -23,7 +23,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from collections import defaultdict
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 sys.path.insert(0, HERE); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
 from kline import kline_store as K 
 from sector.sector_extra_map import EXTRA_SECTORS

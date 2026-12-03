@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "smalltools"))
 
-from full_cycle_backtest import load_cache  # noqa: E402
+from bt.full_cycle_backtest import load_cache  # noqa: E402
 
 
 def _norm(rets):

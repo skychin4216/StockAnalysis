@@ -33,7 +33,7 @@ sys.path.insert(0, TOOLS)
 import re
 import time
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = ROOT
 OUT = os.path.join(ROOT, "data", "push_latest.json")
 PUSH_KEY = "stockanalysis/quant/push_latest.json"
 LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "_pick_ledger.jsonl")

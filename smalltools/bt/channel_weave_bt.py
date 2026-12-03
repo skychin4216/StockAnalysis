@@ -16,7 +16,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from collections import defaultdict
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from kline import kline_store as _kline_store 
 
 
@@ -294,7 +294,7 @@ def main():
 
     report = "\n".join(lines)
     print(report)
-    dst = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+    dst = os.path.abspath(os.path.join(TOOLS,
                                        "..", "data", "_channel_weave_bt_report.txt"))
     with open(dst, "w", encoding="utf-8") as fh:
         fh.write(report)

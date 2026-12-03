@@ -60,11 +60,11 @@ sys.path.insert(0, TOOLS)
 import time
 from datetime import date, timedelta
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 from backtest.backtest_guangmo import fetch_tencent, fmt_tencent_date  # noqa: E402
 
-CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_etf_cache.json")
+CACHE = os.path.join(TOOLS, "_etf_cache.json")
 BEG = "2015-01-01"
 
 # ── 标的池：优先 2015 年前成立（有足够长样本）。程序会按实际数据起点自动剔除样本不足者 ──
@@ -681,7 +681,7 @@ def main():
                 cache[IDX_300[0]] = {"name": name or IDX_300[1], "src": "tencent", "snaps": snaps}
                 save_cache(cache)
         live = scan_live(cache, cache.get(IDX_300[0]))
-        out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "_etf_live_picks.json")
+        out = os.path.join(TOOLS, "data", "_etf_live_picks.json")
         os.makedirs(os.path.dirname(out), exist_ok=True)
         with open(out, "w", encoding="utf-8") as f:
             json.dump(live, f, ensure_ascii=False, indent=2)
@@ -710,7 +710,7 @@ def main():
         report["no_gate"] = run_fit(cache, None, 0, use_gate=False)
 
     # 汇总 OOS/FULL 简表
-    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "_etf_fit_result.json")
+    out = os.path.join(TOOLS, "data", "_etf_fit_result.json")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)

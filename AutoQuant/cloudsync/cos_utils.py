@@ -133,7 +133,7 @@ def load_cloud_config():
         if mk:
             try:
                 try:
-                    from secrets_util import decrypt_payload  # 源码模式
+                    from util.secrets_util import decrypt_payload  # 源码模式
                 except ImportError:
                     from cloudsync.secrets_util import decrypt_payload  # frozen 模式
                 plain = json.loads(decrypt_payload(cfg["secret_enc"], mk))

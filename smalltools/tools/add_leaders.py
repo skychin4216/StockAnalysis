@@ -16,7 +16,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from backtest.backtest_guangmo import fetch_east, fetch_tencent  # noqa: E402
 from market import market_db as _market_db # noqa: E402
 from ingest.extend_cache import merge_snaps, SEG1_END  # noqa: E402
@@ -28,7 +28,7 @@ BEG, END = "20220801", "20260820"
 
 def load_leaders_secids():
     """从 AutoQuant 龙头池读取代码，转 secid 列表（找不到 AutoQuant 时返回空）。"""
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = ROOT
     for base in (os.path.join(root, "AutoQuant"), root):
         mod = os.path.join(base, "ui", "hot_sector_config.py")
         if os.path.exists(mod):

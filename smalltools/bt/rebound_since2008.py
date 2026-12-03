@@ -15,7 +15,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from collections import defaultdict
 
-HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE)
+HERE=TOOLS; ROOT=os.path.dirname(HERE)
 sys.path.insert(0,HERE)
 from kline import kline_store as K 
 

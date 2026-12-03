@@ -22,7 +22,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from collections import Counter
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 
@@ -32,7 +32,7 @@ from idea_scan import (  # noqa: E402
 )
 from screen.pool_filters import build_sector_ret_table  # noqa: E402
 
-OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_records")
+OUT_DIR = os.path.join(TOOLS, "_records")
 USECASE_CARD = os.path.join(OUT_DIR, "usecase_matrix.json")
 
 

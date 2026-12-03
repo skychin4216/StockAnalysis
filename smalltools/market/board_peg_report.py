@@ -38,11 +38,11 @@ import time
 
 import requests
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from push import push_channel # noqa: E402
 from sector.sector_quote import quotes        # noqa: E402
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = ROOT
 DATA_DIR = os.path.join(ROOT, "data")
 from util.prod_paths import board_peg_dir  # noqa: E402
 OUT_DIR = board_peg_dir()

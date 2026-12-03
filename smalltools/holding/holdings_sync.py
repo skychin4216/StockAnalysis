@@ -36,8 +36,8 @@ import shutil
 import argparse
 import datetime
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+ROOT = ROOT
+sys.path.insert(0, TOOLS)
 
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
 # 2026-09-28：按账户（「工作台-持仓」各 tab）分组的持仓，供分批分析

@@ -26,7 +26,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 # 2026-12-02：smalltools 子目录重构后，裸名 import（_adj_price 等）需先注册一级子目录
 try:

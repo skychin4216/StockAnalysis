@@ -34,7 +34,7 @@ sys.path.insert(0, TOOLS)
 import urllib.request
 from datetime import datetime
 
-BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BASE = ROOT
 SMALL = os.path.join(BASE, "smalltools")
 if SMALL not in sys.path:
     sys.path.insert(0, SMALL)

@@ -22,7 +22,7 @@ import json
 import subprocess
 import argparse
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = ROOT
 SMALL = os.path.join(ROOT, "smalltools")
 USECASE_DIR = os.path.join(ROOT, "app", "src", "main", "assets", "usecases")
 PERIOD_USECASE = {

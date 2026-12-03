@@ -17,7 +17,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from backtest.backtest_guangmo import fetch_east, fetch_tencent  # noqa: E402
 from market import market_db as _market_db # noqa: E402
 from ingest.extend_cache import merge_snaps, SEG1_END  # noqa: E402

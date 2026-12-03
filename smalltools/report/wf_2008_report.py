@@ -34,9 +34,9 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 from util.prod_paths import bt_wf_dir  # noqa: E402
 RECORD_DIR = os.path.join(HERE, "_records")

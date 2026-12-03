@@ -31,7 +31,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE=os.path.dirname(os.path.abspath(__file__))
+HERE=TOOLS
 sys.path.insert(0,HERE)
 ROOT=os.path.dirname(HERE)
 IDX=os.path.join(ROOT,'data','params','index.json')

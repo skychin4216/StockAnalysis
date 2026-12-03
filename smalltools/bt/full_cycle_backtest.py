@@ -25,7 +25,7 @@ sys.path.insert(0, TOOLS)
 from bisect import bisect_left
 from collections import Counter
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 
@@ -56,7 +56,7 @@ SELL_RULES = {
 # ── 单一事实源：从 APK 共享的 backtest_params.json 读取 9 格卖出参数 ──────────
 # smalltools / exe(AutoQuant) / APK 共用同一份参数文件，拟合一次三端生效。
 APK_PARAMS_JSON = os.path.normpath(os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
+    TOOLS,
     "..", "app", "src", "main", "assets", "backtest_params.json"))
 
 # backtest_params.json 周期 key → 本文件 SELL_RULES key

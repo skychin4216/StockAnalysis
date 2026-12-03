@@ -23,7 +23,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from datetime import date
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 from bt.full_cycle_backtest import load_cache, market_state, simulate_trade, SELL_RULES  # noqa: E402
 from screen.pool_filters import build_sector_ret_table, sector_ret20  # noqa: E402

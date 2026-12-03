@@ -616,7 +616,7 @@ def _load_universe():
     """读 kline_store + 行业映射，按行业聚成分股。"""
     import os
     import sys
-    here = os.path.dirname(os.path.abspath(__file__))
+    here = TOOLS
     if here not in sys.path:
         sys.path.insert(0, here)
     from kline.kline_store import load_store
@@ -702,7 +702,7 @@ def _main():
             x["board"], x["state"], x["breadth"], x["tau"], x["leadShare"],
             x["diffusion"], x["relScore"], x["leaderName"]))
     if args.all and args.save:
-        dst = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "_board_diffusion.json")
+        dst = os.path.join(TOOLS, "..", "data", "_board_diffusion.json")
         dst = os.path.abspath(dst)
         payload = {"as_of": datetime.date.today().strftime("%Y-%m-%d"), "boards": rows}
         with open(dst, "w", encoding="utf-8") as f:

@@ -25,7 +25,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import json
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 sys.path.insert(0, ROOT)

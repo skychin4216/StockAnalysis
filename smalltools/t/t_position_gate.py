@@ -29,7 +29,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from resonance.resonance_engine_bt import boll, wr_series, rsi_wilder, skdj  # noqa: E402
 
 # 阈值集中一处，双端镜像时同步

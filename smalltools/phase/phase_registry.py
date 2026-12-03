@@ -172,7 +172,7 @@ def phase_of(module=None, node_id=None):
 
 
 # ── 日志路径：data/_logs/dag/<YYYYMMDD>/<相>.jsonl ──────────────────
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE = TOOLS
 _ROOT = _HERE
 for _ in range(12):
     if os.path.isdir(os.path.join(_ROOT, "app")) and os.path.isdir(os.path.join(_ROOT, "smalltools")):

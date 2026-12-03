@@ -28,7 +28,7 @@ sys.path.insert(0, TOOLS)
 import argparse
 import datetime
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 sys.path.insert(0, ROOT)  # 让 `import smalltools.signals.signal_lib` 等绝对导入可解析

@@ -25,7 +25,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_ROOT = ROOT
 _LOCK_DIR = os.path.join(_ROOT, "data", "_locks")
 
 

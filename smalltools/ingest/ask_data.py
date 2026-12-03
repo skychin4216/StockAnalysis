@@ -26,9 +26,9 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import urllib.request
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = ROOT
 # _t_range 等同目录模块需可 import
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE = TOOLS
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 

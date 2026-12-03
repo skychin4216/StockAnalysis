@@ -47,7 +47,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = ROOT
 sys.path.insert(0, os.path.join(ROOT, "smalltools"))
 
 from kline.kline_store import load_store        # noqa: E402

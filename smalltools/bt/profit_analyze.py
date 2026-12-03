@@ -13,7 +13,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 from backtest.backtest_guangmo import PARAMS, get_index_dir, triple_vote, parse_market_regime

@@ -24,11 +24,11 @@ sys.path.insert(0, TOOLS)
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from bt.full_cycle_backtest import load_cache
 from workbench.kotlin_feats import build_kotlin_feats, direction_of_kotlin, DIR_CODE, FEATS
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 MODEL = os.path.normpath(os.path.join(HERE, "..", "app", "src", "main", "assets", "ml_knn_long.json"))
 PARAMS = os.path.normpath(os.path.join(HERE, "..", "app", "src", "main", "assets", "backtest_params.json"))
 

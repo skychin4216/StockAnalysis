@@ -102,7 +102,7 @@ def store_path() -> str:
             except OSError:
                 return bundled          # 只读安装目录等场景：退化为包内只读
         return persistent               # 均无：返回目标路径（写端自行创建）
-    here = os.path.dirname(os.path.abspath(__file__))
+    here = TOOLS
     # 2026-11-28 全量改造：DATA_SOURCE=QMT → QMT 全历史 qmt_kline_store.json；
     # OFFLINE/AUTO → 原有网络历史 kline_store.json（本地回测例外）。
     mode = os.environ.get("DATA_SOURCE", "AUTO").upper()

@@ -27,7 +27,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import xml.etree.ElementTree as ET
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE = TOOLS
 sys.path.insert(0, _HERE)
 _UC = os.path.join(os.path.dirname(_HERE), "app", "src", "main", "assets", "usecases")
 sys.path.insert(0, _UC)

@@ -22,7 +22,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from typing import Any, Dict, List, Tuple
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 from pick import pick_codes as PC # noqa: E402
 from stock import stock_chart as SC # noqa: E402

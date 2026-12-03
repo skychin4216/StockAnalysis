@@ -40,11 +40,11 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 # 引擎指纹校验（2026-09-13）：直接取 XML DAG 引擎的纯本地实现（只读 assets/usecases
 # 下的文件，绝不触网），刻意不经 _publish_candidates —— 其顶层会拉起 network 模块。
 sys.path.insert(0, os.path.normpath(os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
+    TOOLS,
     "..", "app", "src", "main", "assets", "usecases")))
 from usecase_pipeline import dag_engine_stale  # noqa: E402
 
@@ -54,7 +54,7 @@ from bt.full_cycle_backtest import (  # noqa: E402
     sell_rule_for, simulate_trade)
 from push import push_channel # noqa: E402
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 RECORDS = os.path.join(HERE, "_records")
 LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "_pick_ledger.jsonl")

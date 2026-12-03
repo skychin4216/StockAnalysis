@@ -19,7 +19,7 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "smalltools"))
-from full_cycle_backtest import load_cache  # noqa: E402
+from bt.full_cycle_backtest import load_cache  # noqa: E402
 
 JSONS = ["wf_H_1518.json", "wf_M_1923.json", "wf_R1_2324.json", "wf_R2_2526.json"]
 HORIZONS = [40, 60, 90, 120, 150, 180, 250, 300]

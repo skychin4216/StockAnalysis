@@ -22,7 +22,7 @@ sys.path.insert(0, TOOLS)
 import re
 from typing import Any, Dict, List, Optional
 
-DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+DATA_DIR = os.path.join(ROOT, "data")
 CODES_FILE = os.path.join(DATA_DIR, "_pick_codes.json")
 
 GROUP_PREFIX = {"短线": 1, "中线": 2, "长线": 3, "板块轮动": 4, "主线DAG": 1}

@@ -28,7 +28,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from node import control_identify as ci 
 from signals import main_force as MF 
 from review import review_nodes as RN 
@@ -38,7 +38,7 @@ try:
 except Exception:  # noqa: BLE001
     _chip_dist = None
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 
 

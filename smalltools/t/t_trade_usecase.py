@@ -77,7 +77,7 @@ _TT_ENV = {'asof': None, 'overseas': 'NEUTRAL', 'trend': 'NEUTRAL',
 
 
 def _tt_repo_root():
-    d = os.path.dirname(os.path.abspath(__file__))
+    d = TOOLS
     while d and d != os.path.dirname(d):
         if os.path.isdir(os.path.join(d, 'data')) and os.path.exists(os.path.join(d, 'data', '_holdings.json')):
             return d

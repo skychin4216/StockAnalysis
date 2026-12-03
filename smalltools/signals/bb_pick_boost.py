@@ -17,7 +17,7 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from util import bootstrap as _bs_path 
@@ -67,8 +67,8 @@ def boost(snaps, verbose=False):
 
 if __name__ == '__main__':
     import json
-    ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    ROOT = ROOT
+    sys.path.insert(0, TOOLS)
     from kline import kline_store as K 
     st = K.load_store()
     for code in sys.argv[1:] or ['sz000823', 'sz000593']:

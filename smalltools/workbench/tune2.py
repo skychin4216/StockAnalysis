@@ -14,7 +14,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from itertools import product
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 

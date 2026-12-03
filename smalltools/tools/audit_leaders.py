@@ -26,8 +26,8 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AutoQuant"))
+sys.path.insert(0, TOOLS)
+sys.path.insert(0, os.path.join(TOOLS, "..", "AutoQuant"))
 from ui.hot_sector_config import HOT_SECTOR_CONFIG  # noqa: E402
 
 # 全局兜底：DNS/连接/读取最多 8 秒，超时就抛错，避免无限卡死
@@ -209,7 +209,7 @@ def _remove_from_config(remove_codes, problems):
 def rewrite_config():
     """把内存中的 HOT_SECTOR_CONFIG 写回 py 源文件。"""
     cfg = HOT_SECTOR_CONFIG
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+    path = os.path.join(TOOLS,
                         "..", "AutoQuant", "ui", "hot_sector_config.py")
     with open(path, "w", encoding="utf-8") as f:
         f.write(_gen_py(cfg))

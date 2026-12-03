@@ -36,7 +36,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from typing import Any, Dict, List, Optional, Tuple
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 # ── 交易成本（A 股常见档位，可调）──
 COMMISSION = 0.00025       # 万 2.5，双边
@@ -45,7 +45,7 @@ STAMP_TAX = 0.001          # 千 1，卖出单边
 TRANSFER_FEE = 0.00002     # 万 0.2，双边
 SLIPPAGE = 0.001           # 0.1%，双边
 
-RECORD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_records")
+RECORD_DIR = os.path.join(TOOLS, "_records")
 
 
 # ══════════════════════════════════════════════════════════

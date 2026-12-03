@@ -76,7 +76,7 @@ PUSH_HEADERS = {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json"}
 # AutoQuant/cloud_config.json 的 notify 段 —— 该文件 AES-256-GCM 加密入库
 # （AutoQuant/_secrets.py，明文只留本地）。各脚本原先自带的 load_notify_cfg()
 # 一律转发到这里，勿再各写一份。
-_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # smalltools/ 上级 = 仓库根
+_ROOT = ROOT  # smalltools/ 上级 = 仓库根
 CLOUD_CONFIG = os.path.join(_ROOT, "AutoQuant", "cloud_config.json")
 CLOUD_ENC = CLOUD_CONFIG + ".enc"
 _ASSET_CONFIG = os.path.join(_ROOT, "app", "src", "main", "assets", "data", "app_config.json")
@@ -846,7 +846,7 @@ def relay_push(title, content, cfg, kind="notice", payload=None, force=False):
         print("[推送门控] 静默窗口(17:00~08:00) 跳过中继推送: %s" % title)
         return 0
     try:
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        root = ROOT
         rp_dir = os.path.join(root, "AutoQuant", "ui")
         if os.path.isdir(rp_dir) and rp_dir not in sys.path:
             sys.path.insert(0, rp_dir)

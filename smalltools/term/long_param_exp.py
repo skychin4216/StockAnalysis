@@ -17,7 +17,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 from backtest.backtest_guangmo import analyze_snaps, PARAMS, get_index_dir, triple_vote
 from kline import kline_store as _kline_store 

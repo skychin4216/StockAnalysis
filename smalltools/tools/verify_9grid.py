@@ -18,11 +18,11 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 from bt.full_cycle_backtest import sell_rule_for, SELL_RULES, SELL_RULES_BY_STATE
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 MATRIX = os.path.join(HERE, "_records", "usecase_matrix.json")
 APK_PARAMS = os.path.normpath(os.path.join(
     HERE, "..", "app", "src", "main", "assets", "backtest_params.json"))

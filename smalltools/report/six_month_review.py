@@ -31,7 +31,7 @@ sys.path.insert(0, TOOLS)
 from calendar import monthrange
 from datetime import date, timedelta
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 from bt.full_cycle_backtest import load_cache, simulate_trade, stats, SELL_RULES  # noqa: E402
 from bt.walk_forward import collect_signals_window  # noqa: E402

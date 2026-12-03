@@ -26,13 +26,13 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from collections import Counter
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 from backtest.backtest_guangmo import PARAMS
 from bt.full_cycle_backtest import SELL_RULES
 from bt.walk_forward import PERIODS, RULES_KEY, STATES, RECORD_DIR, START, END
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = ROOT
 DEFAULT_OUT = os.path.join(ROOT, "app", "src", "main", "assets", "backtest_params.json")
 
 # 中文因子名 → Kotlin StockCheckResult 字段名（UnifiedStockClassifier.factorValueOf 对齐）

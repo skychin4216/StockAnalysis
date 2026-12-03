@@ -25,7 +25,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from collections import Counter, defaultdict
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 from backtest.backtest_guangmo import analyze_snaps, PARAMS
 from bt.full_cycle_backtest import load_cache, market_state, simulate_trade, stats, SELL_RULES

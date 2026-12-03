@@ -16,7 +16,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 from screen import pool_filters as pf # noqa: E402
 from bt.walk_forward import collect_signals_window  # noqa: E402

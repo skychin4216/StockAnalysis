@@ -40,12 +40,12 @@ import warnings
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from bt.full_cycle_backtest import load_cache
 
 warnings.filterwarnings("ignore")
 
-RECORD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_records")
+RECORD_DIR = os.path.join(TOOLS, "_records")
 PERIODS = ["短线", "中线", "长线"]
 HORIZON = {"": 5, "短线": 10, "中线": 20, "长线": 30}
 DIR_CODE = {"DOWNTREND": -2, "OSCILLATION": 0, "ACCUMULATION": 2,
@@ -56,7 +56,7 @@ IC_W = {"momentum5": -0.40, "drawdownPct": 0.40, "convergenceDegree": -0.30,
         "volumeRatio": 0.10, "convergenceDays": 0.10, "turnover": 0.05,
         "direction": 0.35}
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE = TOOLS
 _ROOT = os.path.dirname(_HERE)
 _PARAM_CANDIDATES = [
     os.path.join(_ROOT, "app", "src", "main", "assets", "backtest_params.json"),

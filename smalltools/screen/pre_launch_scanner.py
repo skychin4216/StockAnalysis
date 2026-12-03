@@ -4,7 +4,7 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from util import bootstrap as _bootstrap # noqa: E402
 _bootstrap.ensure_path()  # 2026-12-02：_phase_trace 迁入 trace/ 后仍需裸名可解析
 from kline.kline_store import load_store
@@ -78,7 +78,7 @@ def _n_pl_output(ctx, node, inputs):
             r[u"price"], r[u"pos60"], r[u"gain20"], r[u"volr"], r[u"mv_yi"]))
     ctx.stage(u"pl_lines", lines)
     try:
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        root = ROOT
         asof = getattr(ctx, u"asof", None) or datetime.date.today().isoformat()
         data = {u"date": asof, u"candidates": cands}
         with open(os.path.join(root, u"data", u"pre_launch_candidates.json"), u"w", encoding=u"utf-8") as f:
@@ -115,7 +115,7 @@ def push_pre_launch(log=print, dry=False, force=False):
         run_pre_launch()
     except Exception as e:
         log(u"启动前扫描失败: " + str(e)); return False
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = ROOT
     p = os.path.join(root, u"data", u"pre_launch_candidates.json")
     d = json.load(open(p, encoding=u"utf-8")) if os.path.exists(p) else {u"candidates": []}
     cands = d.get(u"candidates", [])
@@ -141,7 +141,7 @@ except Exception:
 
 if __name__ == u"__main__":
     run_pre_launch()
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = ROOT
     p = os.path.join(root, u"data", u"pre_launch_candidates.json")
     if os.path.exists(p):
         d = json.load(open(p, encoding=u"utf-8"))

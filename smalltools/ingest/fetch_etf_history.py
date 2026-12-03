@@ -16,7 +16,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 sys.path.insert(0, HERE)
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
@@ -28,7 +28,7 @@ except ImportError:
 
 from etf_walk_forward import etf_universe  # noqa: E402
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "_etf_kline.json")
+OUT = os.path.join(TOOLS, "..", "data", "_etf_kline.json")
 
 
 def fetch_one(code):

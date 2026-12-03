@@ -407,7 +407,7 @@ if __name__ == "__main__":
         ["流出·宁德时代", "300750", "破位", "—", "28.9",
          "SAR绿2", "死叉", "↓", "发散", "1.2%", "0.9"],
     ]
-    out = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+    out = os.path.join(TOOLS,
                        "data", "_table_sample.png")
     render_table("主线·XML DAG 当日选股(3只)（形态匹配只标注，看涨才买入）",
                  _header, _rows, out, note="🔒=封板当日不可买 · 🆕=本轮新晋 · 🟡=资金流出（emoji 在图中以文字标注替代）")

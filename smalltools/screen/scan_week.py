@@ -8,7 +8,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from bt.full_cycle_backtest import load_cache, market_state, INDEXES
 from bt.walk_forward import collect_signals_window
 

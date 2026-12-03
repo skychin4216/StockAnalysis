@@ -33,7 +33,7 @@ from kline import kline_store as _kline_store
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 PROXIES = {"http": None, "https": None}
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 KLINE_CACHE = _kline_store.store_path()
 
 _prev_cache = None

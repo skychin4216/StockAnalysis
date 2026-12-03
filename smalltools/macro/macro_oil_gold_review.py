@@ -29,7 +29,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 

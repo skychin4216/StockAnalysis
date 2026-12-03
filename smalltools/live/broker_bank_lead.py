@@ -29,7 +29,7 @@ from datetime import date
 
 import numpy as np
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 OUT = os.path.join(ROOT, "data", "_stats", "broker_bank_lead.json")
 TODAY = date.today().strftime("%Y%m%d")

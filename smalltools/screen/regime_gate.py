@@ -24,7 +24,7 @@ import glob
 import json
 
 EM_PERF_DIR = os.path.normpath(os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "..", "data"))
+    TOOLS, "..", "data"))
 
 
 def _load_pe_map():
@@ -44,7 +44,7 @@ def _load_pe_map():
     import csv
     import re
     round_dir = os.path.normpath(os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "data", "round_tables"))
+        TOOLS, "data", "round_tables"))
     files = sorted(glob.glob(os.path.join(round_dir, "*.csv")))[-14:]
     out = {}
     for path in files:

@@ -32,7 +32,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 STAGES = ("BUILD", "PULL", "WASH", "DUMP", "NONE")
 STAGE_CN = {"BUILD": "建仓吸货", "PULL": "拉升中", "WASH": "震仓洗盘",

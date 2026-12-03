@@ -32,7 +32,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 ROUND_DIR = os.path.join(HERE, "data", "round_tables")
 DIV_JSON = os.path.join(ROOT, "data", "_dividend_watch.json")

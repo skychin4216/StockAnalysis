@@ -33,7 +33,7 @@ from .interfaces import (CAP_CANCEL, CAP_LIVE, CAP_QUERY_ACCOUNT, CAP_QUERY_POSI
 from .models import Account, Fill, Order, Position
 from .registry import register_channel
 
-_SMALLTOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_SMALLTOOLS = ROOT
 
 
 def _load_tg():

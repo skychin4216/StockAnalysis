@@ -37,7 +37,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from datetime import datetime
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = ROOT
 GUARD_FILE = os.path.join(ROOT, "data", "trade_guard.json")
 
 DEFAULTS = {

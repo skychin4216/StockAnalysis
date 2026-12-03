@@ -44,7 +44,7 @@ sys.path.insert(0, TOOLS)
 import time
 from collections import defaultdict
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 RECORD_DIR = os.path.join(HERE, "_records")
 OUT_JSON = os.path.join(ROOT, "data", "_maintain_caliber.json")

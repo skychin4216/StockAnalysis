@@ -101,6 +101,6 @@ if __name__ == "__main__":
                              "绿柱收窄", "下行", "多头", "—", "1.2", "↑上涨·锤子线看涨",
                              "—", "绿转红√"]}]},
     ]
-    out = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+    out = os.path.join(TOOLS,
                        "data", "_xlsx_selftest.xlsx")
     print(write_xlsx(out, demo, default_head=head))

@@ -21,7 +21,7 @@ ROOT = os.path.dirname(TOOLS)
 _HERE = TOOLS
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE = TOOLS
 _ROOT = os.path.dirname(_HERE)
 for _p in (_HERE, _ROOT):   # 2026-11-19：去硬编码路径 + 让 core.trading.instrument 可 import
     if _p not in sys.path:

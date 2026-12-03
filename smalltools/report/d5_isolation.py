@@ -29,7 +29,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE = TOOLS
 sys.path.insert(0, os.path.join(_HERE, "..", "app", "src", "main", "assets", "usecases"))
 sys.path.insert(0, _HERE)
 

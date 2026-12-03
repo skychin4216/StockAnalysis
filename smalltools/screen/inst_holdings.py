@@ -59,7 +59,7 @@ import time
 
 import requests
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 DATA_DIR = os.path.join(ROOT, "data")
 ASSET_DATA = os.path.join(ROOT, "app", "src", "main", "assets", "data")

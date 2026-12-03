@@ -37,7 +37,7 @@ import time
 from collections import defaultdict
 from datetime import date
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE = TOOLS
 sys.path.insert(0, _HERE)
 # usecase_pipeline 引擎位于 app/src/main/assets/usecases（选股主线单一事实源）
 _UC = os.path.join(os.path.dirname(_HERE), "app", "src", "main", "assets", "usecases")

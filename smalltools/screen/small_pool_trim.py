@@ -39,7 +39,7 @@ _HERE = TOOLS
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE = TOOLS
 _ROOT = os.path.normpath(os.path.join(_HERE, ".."))
 DATA = os.path.join(_ROOT, "data")
 SMALL = os.path.join(DATA, "_small_pool.json")

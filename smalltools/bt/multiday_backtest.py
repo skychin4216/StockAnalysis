@@ -22,7 +22,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 from kline import kline_store as _kline_store # noqa: E402
 from backtest.backtest_guangmo import (
@@ -133,7 +133,7 @@ def market_dir_asof(idx_snaps_map, asof_date):
 
 
 LOG = []
-OUT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out_multiday.txt")
+OUT_FILE = os.path.join(TOOLS, "out_multiday.txt")
 
 
 def log(msg):

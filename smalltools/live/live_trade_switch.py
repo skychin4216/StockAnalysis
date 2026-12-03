@@ -34,7 +34,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-FLAGS_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+FLAGS_PATH = os.path.join(ROOT,
                           "data", "_live_trade_flags.json")
 
 # 策略来源枚举

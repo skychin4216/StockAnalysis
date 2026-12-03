@@ -362,7 +362,7 @@ def build_theme_momentum(cache, all_dates):
     取中位数作为「主题 ETF 动量」——覆盖比东财行业更广（所有 ETF 成分股都能吃到板块热度，
     无需联网）。无持仓文件/无缓存时安全降级返回 (空表, 空表)。"""
     try:
-        HERE = os.path.dirname(os.path.abspath(__file__))
+        HERE = TOOLS
         ROOT = os.path.dirname(HERE)
         p = os.path.join(ROOT, "data", "_etf_holdings.json")
         if not os.path.exists(p):

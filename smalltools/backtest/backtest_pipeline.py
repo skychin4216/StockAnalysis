@@ -42,7 +42,7 @@ import time
 from collections import defaultdict
 from typing import Dict, List, Optional, Tuple
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 WARMUP = 60
 WIN = 250

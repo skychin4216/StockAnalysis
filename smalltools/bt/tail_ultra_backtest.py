@@ -34,7 +34,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 sys.path.insert(0, HERE)
 
 TARGET = 1.03

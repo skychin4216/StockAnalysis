@@ -34,7 +34,7 @@ sys.path.insert(0, TOOLS)
 from collections import Counter, defaultdict
 from datetime import date
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 from backtest.backtest_guangmo import analyze_snaps, PARAMS, compute_hotness, ensure_sector_context
 from bt.full_cycle_backtest import load_cache, market_state, simulate_trade, stats, SELL_RULES, sell_rule_for, APK_PARAMS_JSON
@@ -236,7 +236,7 @@ def _env_date(s, dflt):
 START = _env_date(_ENV_S, date(2023, 8, 15))
 END = _env_date(_ENV_E, date(2026, 8, 15))
 MONTH_DAY = 15
-RECORD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_records")
+RECORD_DIR = os.path.join(TOOLS, "_records")
 
 PERIODS = ["短线", "中线", "长线"]
 RULES_KEY = {"": "短线", "短线": "短线", "中线": "中线", "长线": "长线"}

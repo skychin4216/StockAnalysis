@@ -32,7 +32,7 @@ from datetime import date
 
 import numpy as np
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+ROOT = os.path.abspath(os.path.join(TOOLS, ".."))
 sys.path.insert(0, os.path.join(ROOT, "smalltools"))
 TODAY = date.today().strftime("%Y%m%d")
 IDX = [("上证指数", "sh000001"), ("沪深300", "sh000300"), ("科创50", "sh000688")]

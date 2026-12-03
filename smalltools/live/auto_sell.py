@@ -39,7 +39,7 @@ sys.path.insert(0, TOOLS)
 import time
 from typing import Any, Dict, List, Optional
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 from trade.trade_gateway import Order, build as build_gateway   # noqa: E402
 from cloud import remote_cmd as RC                          # noqa: E402

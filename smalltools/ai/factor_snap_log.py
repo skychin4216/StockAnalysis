@@ -21,7 +21,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import datetime
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
 OUT = os.path.join(ROOT, "data", "_factor_snap.jsonl")
 

@@ -17,7 +17,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 from push import push_channel as P 
 from news import daily_intel as DI # 复用其 load_notify_cfg()
@@ -25,7 +25,7 @@ from news import daily_intel as DI # 复用其 load_notify_cfg()
 
 def main() -> int:
     import json
-    here = os.path.dirname(os.path.abspath(__file__))
+    here = TOOLS
     r = json.load(open(os.path.join(here, "data", "_bt_pipeline.json"),
                        encoding="utf-8"))
     meta = r["meta"]

@@ -8,7 +8,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-import walk_forward as runner  # noqa: E402
+from bt import walk_forward as runner # noqa: E402
 
 
 def main():
@@ -28,7 +28,7 @@ def main():
     # 日级持仓：统计每日同时持仓数
     all_dates = sorted({t["buy"] for t in trades} | {t["sell"] for t in trades})
     # 重建完整交易日列表（用缓存里的）
-    from full_cycle_backtest import load_cache
+    from bt.full_cycle_backtest import load_cache
     cache = load_cache()
     cal = sorted({d for e in cache.values() for s in e.get("snaps", []) for d in [s["date"]]})
     di = {d: i for i, d in enumerate(cal)}

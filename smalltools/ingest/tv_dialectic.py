@@ -147,7 +147,7 @@ if __name__ == "__main__":
     import json
     import os
     import sys
-    HERE = os.path.dirname(os.path.abspath(__file__))
+    HERE = TOOLS
     sys.path.insert(0, HERE)
     from kline.kline_store import load_store
     store = load_store()

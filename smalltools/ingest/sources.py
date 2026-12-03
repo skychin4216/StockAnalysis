@@ -28,7 +28,7 @@ import time
 
 import requests
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
@@ -246,7 +246,7 @@ def norm(url):
 
 
 KOTLIN_COPY = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    ROOT,
     "app", "src", "main", "java", "com", "chin", "stockanalysis",
     "strategy", "data", "DataSourceConfig.kt")
 

@@ -34,7 +34,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from typing import Any, Dict, List
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 sys.path.insert(0, HERE)
 from kline import kline_store as _kline_store # noqa: E402
 

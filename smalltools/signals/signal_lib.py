@@ -18,7 +18,7 @@ sys.path.insert(0, TOOLS)
 import json
 import math
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 
 

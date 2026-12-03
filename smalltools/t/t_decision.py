@@ -396,7 +396,7 @@ def validate(start="2020-01-01"):
     import os
     import sys
     from collections import defaultdict
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, TOOLS)
     from bt import full_cycle_backtest as F 
 
     cache = F.load_cache()

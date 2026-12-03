@@ -32,7 +32,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOPICS_FILE = os.path.join(HERE, "data", "_macro_topics.json")
 
 # 常规观察品种（新浪主连符号 → 中文名）；hot 主题由 topics 文件声明

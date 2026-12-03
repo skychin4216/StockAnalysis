@@ -33,12 +33,12 @@ import json
 import argparse
 from collections import defaultdict
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 from signals import main_force as mf # noqa: E402
 from kline.kline_store import load_store  # noqa: E402
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = ROOT
 OUT_JSON = os.path.join(ROOT, "data", "_mf_dump_bt.json")
 FWDS = (1, 3, 5, 10, 20)
 # 除权/复权断裂阈值：单日涨跌超过它，前向窗口判为不可信

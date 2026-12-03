@@ -24,7 +24,7 @@ sys.path.insert(0, TOOLS)
 import json
 import argparse
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from ai.agent_score_layer import (load_store, normalize_code, enrich_candidates,
                                 DIMENSIONS, _fwd_return, _TTL_DAYS)
 
@@ -50,7 +50,7 @@ def _total(breakdown, weights):
 
 def main():
     ap = argparse.ArgumentParser()
-    here = os.path.dirname(os.path.abspath(__file__))
+    here = TOOLS
     ap.add_argument("--themes", default=os.path.join(os.path.dirname(here),
                     "data", "_score_layer_themes.json"))
     ap.add_argument("--use-llm", default="auto", choices=["auto", "true", "false"])

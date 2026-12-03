@@ -30,8 +30,8 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
 # 2026-11-19：让 core.trading.instrument 单一事实源可 import（code+name 双键校验）
-_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_TOOLS = os.path.dirname(os.path.abspath(__file__))
+_ROOT = ROOT
+_TOOLS = TOOLS
 for _p in (_TOOLS, _ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)

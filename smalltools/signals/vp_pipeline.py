@@ -54,7 +54,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from typing import Dict, List, Optional
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 from signals import vp as _vp # noqa: E402
 

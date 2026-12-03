@@ -7,7 +7,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 from workbench.pipeline_visualizer import PipelineVisualizer, ArchitectureDiagramBuilder, NodeType
@@ -15,7 +15,7 @@ from workbench.pipeline_visualizer import PipelineVisualizer, ArchitectureDiagra
 from workbench.workbench import pipeline_visualizer as pv 
 pv.LAYER_SPACING = 320
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
+OUT = os.path.join(TOOLS, "output")
 
 
 def build():

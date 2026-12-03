@@ -18,7 +18,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
 # 將當前目錄加入 path，確保可以 import pipeline_visualizer
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from workbench.pipeline_visualizer import (
     PipelineVisualizer,
     ArchitectureDiagramBuilder,
@@ -31,7 +31,7 @@ from workbench.pipeline_visualizer import (
 # ---------------------------------------------------------------------------
 # 路徑定義
 # ---------------------------------------------------------------------------
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+SCRIPT_DIR = TOOLS
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 USECASES_DIR = os.path.join(PROJECT_ROOT, "app", "src", "main", "assets", "usecases")
 OUTPUT_DIR = os.path.join(SCRIPT_DIR, "output")

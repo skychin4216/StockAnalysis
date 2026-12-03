@@ -185,7 +185,7 @@ def build_sentiment_ev_map(news_items, code_name_map, lookback_days=3, now=None)
 # ── 缓存 producer / consumer（供 _publish_candidates.score_pool 低频消费）──
 import time as _time  # noqa: E402
 
-_CACHE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+_CACHE_PATH = os.path.join(TOOLS,
                            "_records", "_sentiment_cache.json")
 _TTL = 6 * 3600  # 缓存 6 小时（新闻时效性够用，且避免每次评分都重算）
 _MEM = None
@@ -208,7 +208,7 @@ def _load_kline_names():
 def _load_news_pool():
     """加载已采集新闻池（_offhour_watch 去重存池；可扩展 _news_watch 池）。"""
     items = []
-    pool = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+    pool = os.path.join(TOOLS,
                         "_records", "_offhour_news_pool.jsonl")
     if os.path.isfile(pool):
         try:

@@ -22,10 +22,10 @@ sys.path.insert(0, TOOLS)
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from bt.full_cycle_backtest import load_cache  # noqa: E402
 
-RECORD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_records")
+RECORD_DIR = os.path.join(TOOLS, "_records")
 HORIZON = 5
 WIN = 60
 

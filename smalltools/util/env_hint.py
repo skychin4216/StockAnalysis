@@ -24,7 +24,7 @@ from datetime import date
 
 import numpy as np
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 BANK = ["sh601398", "sh601288", "sh600036", "sh601166", "sh601328"]
 DIV = ["sh601088", "sh600900", "sh601857", "sh600028"]
 SEC = ["sh600030", "sh601688", "sh601211", "sh512880"]

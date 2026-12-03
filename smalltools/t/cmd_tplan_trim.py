@@ -12,7 +12,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+ROOT = TOOLS
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 from util import bootstrap as _bs_path # noqa: E402

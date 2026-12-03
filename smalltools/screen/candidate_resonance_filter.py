@@ -16,7 +16,7 @@
 from __future__ import print_function
 import os
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 import sys
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)

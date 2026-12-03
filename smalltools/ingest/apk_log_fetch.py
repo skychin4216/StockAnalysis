@@ -31,7 +31,7 @@ sys.path.insert(0, TOOLS)
 import zipfile
 from typing import Any, Dict, List
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from util.prod_paths import apk_logs_dir  # noqa: E402

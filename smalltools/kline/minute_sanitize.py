@@ -16,7 +16,7 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
-HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
+HERE=TOOLS; sys.path.insert(0,HERE)
 ROOT=os.path.dirname(HERE)
 HIST=os.path.join(ROOT,'data','minute_history')
 STORE=os.path.join(ROOT,'data','kline_store.json')

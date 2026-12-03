@@ -8,7 +8,7 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from kline.kline_store import load_store
 
 BUF = 0.015
@@ -77,7 +77,7 @@ def backtest(c, h, l, N):
 
 def load_cash_cows(root=None):
     if root is None:
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        root = ROOT
     p = os.path.join(root, "data", "_cash_cows.json")
     try:
         d = json.load(open(p, encoding="utf-8"))
@@ -131,7 +131,7 @@ def _n_sb_output(ctx, node, inputs):
     ctx.stage("sb_lines", lines)
     try:
         import json
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        root = ROOT
         asof = getattr(ctx, "asof", None) or datetime.date.today().isoformat()
         data = {"date": asof, "gate": HIT_GATE, "candidates": cands}
         with open(os.path.join(root, "data", "swing_bottom_candidates.json"), "w", encoding="utf-8") as f:
@@ -168,7 +168,7 @@ def push_swing_bottom(log=print, dry=False, force=False):
     except Exception as e:
         log("波段底线扫描失败: " + str(e)); return False
     import json
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = ROOT
     p = os.path.join(root, "data", "swing_bottom_candidates.json")
     d = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {"candidates": []}
     cands = d.get("candidates", [])
@@ -196,7 +196,7 @@ except Exception:
 if __name__ == "__main__":
     run_swing_bottom()
     import json
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = ROOT
     p = os.path.join(root, "data", "swing_bottom_candidates.json")
     if os.path.exists(p):
         d = json.load(open(p, encoding="utf-8"))

@@ -85,8 +85,8 @@ def signal(snaps, pct=5.0, fresh_days=3):
 
 if __name__=='__main__':
     import json,os,sys
-    ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+    ROOT=ROOT
+    sys.path.insert(0,TOOLS)
     from kline import kline_store as K 
     store=K.load_store()
     for code in ['sh000688','sz399006']:

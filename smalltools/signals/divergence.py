@@ -19,7 +19,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 GAP = 3            # pivot 邻域（交易日）
 RECENT = 30        # 背离时效性闸：确认极点距今超过该根数视为过期，不计分

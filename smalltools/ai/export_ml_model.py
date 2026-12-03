@@ -19,9 +19,9 @@ sys.path.insert(0, TOOLS)
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 _AUTOQUANT_ROOT = os.path.normpath(os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "..", "AutoQuant"))
+    TOOLS, "..", "AutoQuant"))
 if _AUTOQUANT_ROOT not in sys.path:
     sys.path.insert(0, _AUTOQUANT_ROOT)
 from bt.full_cycle_backtest import load_cache
@@ -30,9 +30,9 @@ from ui.kotlin_feats import build_kotlin_feats, FEATS
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.metrics import roc_auc_score
 
-RECORD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_records")
+RECORD_DIR = os.path.join(TOOLS, "_records")
 ASSETS = os.path.normpath(os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
+    TOOLS,
     "..", "app", "src", "main", "assets"))
 OUT_MODEL = os.path.join(ASSETS, "ml_knn_long.json")
 

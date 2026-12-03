@@ -30,12 +30,12 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 from util.industry_map import build_industry  # noqa: E402
 from kline import kline_store as _kline_store 
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 CACHE = _kline_store.store_path()
 EXTRA = os.path.join(HERE, "_aug_extra.json")
 

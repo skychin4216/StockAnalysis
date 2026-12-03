@@ -34,7 +34,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.normpath(os.path.join(HERE, ".."))
 AUTOQ = os.path.join(ROOT, "AutoQuant")
 USECASES = os.path.join(ROOT, "app", "src", "main", "assets", "usecases")

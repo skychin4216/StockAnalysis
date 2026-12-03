@@ -25,7 +25,7 @@ sys.path.insert(0, TOOLS)
 
 import requests
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 # 2026-09-19：统一数据根（exe/smalltools/PC 共用一份，见 data_root.py）
 CACHE_FILE = __import__("data_root").data_path("_overseas_cache.json")
 

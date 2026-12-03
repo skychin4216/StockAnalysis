@@ -36,7 +36,7 @@ import matplotlib.pyplot as plt
 import matplotlib.patheffects as pe
 from matplotlib import font_manager
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+ROOT = os.path.abspath(os.path.join(TOOLS, ".."))
 STORE = os.path.join(ROOT, "data", "kline_store.json")
 OUT_DIR = os.path.join(ROOT, "data", "reports")
 STATS_DIR = os.path.join(ROOT, "data", "_stats")
@@ -58,7 +58,7 @@ def load_sh():
     """优先走 _kline_store.load_store()（pickle 二级缓存：热启 ~0.2s），避免每天重解 250MB JSON。"""
     try:
         import sys
-        _here = os.path.dirname(os.path.abspath(__file__))
+        _here = TOOLS
         if _here not in sys.path:
             sys.path.insert(0, _here)
         from kline.kline_store import load_store

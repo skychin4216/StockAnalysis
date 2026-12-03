@@ -22,7 +22,7 @@ import tempfile
 import time
 import traceback
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 for _p in (HERE, ROOT):
     if _p not in sys.path:

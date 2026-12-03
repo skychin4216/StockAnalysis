@@ -34,7 +34,7 @@ for _fp in ("C:/Windows/Fonts/simhei.ttf", "C:/Windows/Fonts/msyh.ttc",
         break
 plt.rcParams["axes.unicode_minus"] = False
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from signals import chip_dist as _chip_dist # noqa: E402

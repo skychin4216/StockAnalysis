@@ -37,7 +37,7 @@ sys.path.insert(0, TOOLS)
 import tempfile
 import time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 VAULT = os.path.join(ROOT, "data", ".user_vault.enc")
 PASS_ENV = "AQ_SECRET_PASSPHRASE"

@@ -20,7 +20,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = ROOT
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
 ACCOUNTS = os.path.join(ROOT, "data", "_holdings_accounts.json")
 

@@ -6,8 +6,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, r"e:/Android/work/dev/StockAnalysis/smalltools")
-import walk_forward as _wf
-import walk_forward as wf
+from bt import walk_forward as _wf 
+from bt import walk_forward as wf 
 
 CAPTURED = {}
 

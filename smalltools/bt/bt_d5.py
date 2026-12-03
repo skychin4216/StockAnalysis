@@ -26,7 +26,7 @@ import json
 import argparse
 from datetime import date as _date
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE = TOOLS
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 from util import bootstrap as _bs_path 

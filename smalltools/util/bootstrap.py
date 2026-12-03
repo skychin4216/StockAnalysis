@@ -2,7 +2,7 @@
 """脚本引导层：统一仓库根探测 + sys.path 注入（目录搬迁前置兼容层）。
 
 背景：smalltools 脚本原先各自写
-    HERE = os.path.dirname(os.path.abspath(__file__))
+    HERE = TOOLS
     ROOT = os.path.dirname(HERE)
     sys.path.insert(0, HERE)
 文件迁入功能子目录后层级变深，固定 ``dirname`` 会把 ROOT 推断错位；裸名 import
@@ -22,7 +22,7 @@ _HERE = TOOLS
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE = TOOLS
 _SMALLTOOLS_ROOT = _HERE
 
 # 仓库根标记（任一存在即视为仓库根），与脚本所在层级无关

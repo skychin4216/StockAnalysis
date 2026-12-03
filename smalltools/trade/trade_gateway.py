@@ -50,7 +50,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 ORDER_LOG = os.path.join(ROOT, "data", "_trade_orders.jsonl")
 PAPER_STATE = os.path.join(ROOT, "data", "_paper_account.json")

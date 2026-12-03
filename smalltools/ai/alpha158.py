@@ -292,7 +292,7 @@ def is_stock(code):
 if __name__ == "__main__":
     import os
     import sys
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, TOOLS)
     from kline.kline_store import load_store
 
     store = load_store()

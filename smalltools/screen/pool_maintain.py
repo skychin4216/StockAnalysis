@@ -27,12 +27,12 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from tools.add_leaders import fetch_full  # noqa: E402
 from market import market_db as _market_db # noqa: E402
 from kline import kline_store as _kline_store 
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 CACHE_FILE = _kline_store.store_path()
 REPORT_FILE = os.path.join(HERE, "_pool_report.json")
 
@@ -57,7 +57,7 @@ def save_cache(cache):
 
 def load_leaders_secids():
     """AutoQuant 龙头池 secid 集合（找不到时返回空集）。"""
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = ROOT
     for base in (os.path.join(root, "AutoQuant"), root):
         mod = os.path.join(base, "ui", "hot_sector_config.py")
         if os.path.exists(mod):

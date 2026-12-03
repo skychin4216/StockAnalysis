@@ -36,7 +36,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 DATA_DIR = os.path.join(ROOT, "data")
 if HERE not in sys.path:

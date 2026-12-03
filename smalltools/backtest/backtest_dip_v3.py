@@ -35,7 +35,7 @@ import numpy as np
 import pandas as pd
 from kline import kline_store as _kline_store 
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 HIST = _kline_store.store_path()
 POOL = os.path.join(os.path.dirname(HERE), "data", "_cybc_pool.json")
 FEE_RT = 0.0011                    # 单边万11（含滑点近似）

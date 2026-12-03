@@ -34,7 +34,7 @@ import time
 
 import requests
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE = TOOLS
 _ROOT = os.path.normpath(os.path.join(_HERE, ".."))
 SHORT_STORE = os.path.join(_ROOT, "data", "kline_store_short.json")
 CANDIDATE = os.path.join(_ROOT, "data", "candidate_universe.json")

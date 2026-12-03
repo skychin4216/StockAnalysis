@@ -11,7 +11,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from backtest.backtest_guangmo import fetch_east, fetch_tencent
 from kline import kline_store as _kline_store 
 

@@ -32,7 +32,7 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from util.prod_paths import review_dir  # noqa: E402
 from datetime import datetime
 
@@ -64,7 +64,7 @@ def _load_series(code):
         pass
     # 兜底：data/_index_market.json（若后续补齐）
     try:
-        p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "_index_market.json")
+        p = os.path.join(TOOLS, "..", "data", "_index_market.json")
         if os.path.exists(p):
             d = json.load(open(p, encoding="utf-8"))
             if isinstance(d, dict) and code in d:
@@ -139,7 +139,7 @@ def track(win=120, make_chart=True):
     # 指导（直接回应「托底后砸盘→反T难拉」）
     out["guidance"] = _guidance(out)
     # 落盘
-    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
+    root = os.path.join(TOOLS, "..", "data")
     os.makedirs(root, exist_ok=True)
     json.dump(out, open(os.path.join(root, "_index_track.json"), "w", encoding="utf-8"),
               ensure_ascii=False, indent=2)

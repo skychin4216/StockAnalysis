@@ -26,7 +26,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 
 from t.t_decision import decide
 
@@ -189,7 +189,7 @@ if __name__ == "__main__":
 
 
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = ROOT
 def _full_code(c):
     c = (c or "").strip()
     if c.startswith(("sh","sz","bj")): return c
@@ -362,7 +362,7 @@ def run_tt_gap(asof=None):
 
         sys.path.insert(0, udir)
 
-    sp = os.path.dirname(os.path.abspath(__file__))
+    sp = TOOLS
 
     if sp not in sys.path:
 

@@ -39,10 +39,10 @@ from datetime import datetime
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from kline import kline_store as K # noqa: E402
 
-DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+DATA_DIR = os.path.join(ROOT, "data")
 OUT_JSON = os.path.join(DATA_DIR, "_bear_rebound_bt.json")
 WINDOW = 5
 

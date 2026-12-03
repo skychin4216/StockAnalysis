@@ -6,7 +6,7 @@ ROOT = os.path.dirname(TOOLS)
 _HERE = TOOLS
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE = TOOLS
 sys.path.insert(0, _HERE)
 from bt.full_cycle_backtest import load_cache, run_period, SELL_RULES, stats
 

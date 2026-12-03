@@ -19,14 +19,14 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from workbench.pipeline_visualizer import (  # noqa: E402
     PipelineVisualizer,
     ArchitectureDiagramBuilder,
     NodeType,
 )
 
-OUTPUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
+OUTPUT_DIR = os.path.join(TOOLS, "output")
 
 # 复用既有 Layer 布局常量：调大层间距让图更"长"
 from workbench.workbench import pipeline_visualizer as pv 

@@ -42,9 +42,9 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "smalltools"))
 sys.path.insert(0, os.path.join(HERE, "..", "app", "src", "main", "assets", "usecases"))  # usecase_pipeline 引擎
 
-from full_cycle_backtest import load_cache, market_state, simulate_trade, sell_rule_for
-from trend_proto import trend_follow_scan
-from backtest_guangmo import analyze_snaps, PARAMS
+from bt.full_cycle_backtest import load_cache, market_state, simulate_trade, sell_rule_for
+from screen.trend_proto import trend_follow_scan
+from backtest.backtest_guangmo import analyze_snaps, PARAMS
 
 # 阶段定义: label -> 命中的大盘状态
 PHASE_STATES = {
@@ -273,7 +273,7 @@ def candidate_pool(cache, all_dates, date_to_idx, asof, period):
     key = (asof, period)
     if key in _cand_cache:
         return _cand_cache[key]
-    from pool_filters import extra_filter
+    from screen.pool_filters import extra_filter
     cn = {"short": "短线"}[period]
     pool = []
     for cid, ent in cache.items():
@@ -418,7 +418,7 @@ def run_phase(cache, all_dates, date_to_idx, phase, period, strict, tf_cfg, top_
 
 def eval_params(cache, all_dates, date_to_idx, period, strict, tf_cfg,
                 phases=None, top_n=3):
-    import trend_proto as _trend_proto
+    from screen import trend_proto as _trend_proto 
     orig = _trend_proto._tf_cfg
 
     def _fake_cfg(mode):
@@ -460,7 +460,7 @@ def _worker_init():
     _W["all_dates"] = sorted({d for e in _W["cache"].values()
                               for s in e.get("snaps", []) for d in [s["date"]]})
     _W["d2i"] = {d: i for i, d in enumerate(_W["all_dates"])}
-    from pool_filters import build_sector_ret_table
+    from screen.pool_filters import build_sector_ret_table
     build_sector_ret_table(_W["cache"])
     # 阶段窗口必须和主进程一致：worker 里也按最新 K 线重算（否则并行结果与串行不一致）
     build_phases(build_state_map(_W["cache"], _W["all_dates"], _W["d2i"]), _W["all_dates"])
@@ -552,7 +552,7 @@ def main():
     all_dates = sorted({d for e in cache.values() for s in e.get("snaps", []) for d in [s["date"]]})
     date_to_idx = {d: i for i, d in enumerate(all_dates)}
     # 性能：预计算板块涨幅表(0.2s) → sector_ret20 O(1)，避免每次候选池全量扫描(实测占 96% 耗时)
-    from pool_filters import build_sector_ret_table
+    from screen.pool_filters import build_sector_ret_table
     t_sec = time.time()
     build_sector_ret_table(cache)
     print("板块涨幅表预计算 %.2fs" % (time.time() - t_sec))

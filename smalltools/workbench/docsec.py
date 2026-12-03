@@ -115,7 +115,7 @@ def set_doc_head(doc_path, old, new):
 
 if __name__ == "__main__":
     import sys
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = ROOT
     doc = os.path.join(root, "docs", "量化统计与算法手册.md")
     print("下一个可用章节号:", next_section_no(doc))
     for h in ["## §143", "## §144", "## §145"]:

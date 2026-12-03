@@ -171,7 +171,7 @@ def upload_wf_params(cfg=None, wf_result=None, wf_json=None,
     if root not in sys.path:
         sys.path.insert(0, root)
     try:
-        from walk_forward import export_recommended_hold
+        from bt.walk_forward import export_recommended_hold
     except ImportError:
         log("[云同步] 无法导入 walk_forward.py，跳过。")
         return {**summary, "skipped": "no_walk_forward"}

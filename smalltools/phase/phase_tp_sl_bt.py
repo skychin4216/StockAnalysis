@@ -24,7 +24,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from phase.phase_chain_bt import load_cache, cache_key  # noqa: E402
 
 WINDOW = 5

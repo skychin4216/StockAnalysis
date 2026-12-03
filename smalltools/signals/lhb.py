@@ -30,7 +30,7 @@ try:
 except Exception:  # noqa: BLE001
     AK_OK = False
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 OUT = os.path.join(ROOT, "data", "_lhb.json")
 

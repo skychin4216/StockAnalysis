@@ -35,7 +35,7 @@ _HERE = TOOLS
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE = TOOLS
 _ROOT = os.path.normpath(os.path.join(_HERE, ".."))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)

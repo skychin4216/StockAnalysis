@@ -38,11 +38,11 @@ import pandas as pd
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.metrics import roc_auc_score
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from ai.ml_predict import build_stock_features, FEATURES, PERIODS  # noqa: E402
 from bt.full_cycle_backtest import load_cache  # noqa: E402
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 RECORD_DIR = os.path.join(HERE, "_records")
 PERIODS = PERIODS  # ["","短线","中线","长线"]
 
