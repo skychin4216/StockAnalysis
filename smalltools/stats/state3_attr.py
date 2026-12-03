@@ -9,7 +9,7 @@ phase_attr.py does for the four-phase chain, applied to the production
 short/mid three-state chain).
 
 Usage:
-  python smalltools/stat3/state3_attr.py --period short --start 2022-01-01 --step 2 --recent 24
+  python smalltools/stats/state3_attr.py --period short --start 2022-01-01 --step 2 --recent 24
 Out:
   data/_stats/state3_attr_<period>.json
 """
@@ -23,7 +23,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
-# 2026-12-02：搬到 stat3/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+# 2026-12-02：搬到 stats/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
 _HERE = TOOLS
 _TOOLS = os.path.dirname(_HERE)
 _ROOT = os.path.dirname(_TOOLS)

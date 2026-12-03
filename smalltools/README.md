@@ -52,7 +52,7 @@
 | `fund_etf/` | 14 | ETF/基金份额、持仓穿透、净值、轮动 |
 | `market/` | 24 | 大盘三态/regime、指数闸、指数图、实时报价 |
 | `crash/` | 6 | 暴跌熔断清仓与恢复买入 |
-| `regime/` + `stat3/` | 3 + 2 | 市场状态系数、三态归因 |
+| `regime/` | 3 | 市场状态系数与退出实验（三态归因 `state3_*` 在 `stats/`） |
 | `macro/` | 4 | 宏观环境、商品链、油金比价 |
 | `news/` | 8 | 权威六源新闻、事件库、盘前简报、非交易时段池 |
 | `flow/` | 3 | 主力资金流口径对照 |
@@ -65,7 +65,7 @@
 | `backtest/` | 7 | 可复用回测引擎（抄底/主力/广莫） |
 | `dag/` | 2 | 直接跑 XML DAG 或对链回测 |
 | `node/` | 6 | 节点消融、权重拟合、全链回测 |
-| `stats/` | 5 | 统计口径脚本 |
+| `stats/` | 7 | 统计口径 + 三态归因（`state3_*`） |
 | `report/` | 21 | 复盘报告与表格（Markdown/CSV/PNG/Excel） |
 | `review/` | 6 | 历史巡检、节点复盘、复盘包 |
 | `loss/` | 4 | 亏损归因与过滤 |
@@ -102,6 +102,8 @@
 | `output/` `test_output/` | 导出报告、测试产物 |
 | `tasks/` | Windows 计划任务 ps1 |
 | `_records_2020/` `_records_bak_2008run/` `_records_bak_oldgrid/` `_ref/` | 历史备份（只追溯） |
+
+临时脚本与测试输出统一放**仓库根** `tmp/`、`output/`（2026-12-03 起，不再放 smalltools 下）。
 
 ---
 
@@ -180,5 +182,5 @@ python smalltools/tools/generate_diagrams.py     # 生成全部 DAG/架构/四�
 ```
 
 - 渲染引擎：`smalltools/workbench/pipeline_visualizer.py`（XML → SVG / Mermaid，纯标准库）
-- 产物落 `smalltools/output/`
+- 产物落仓库根 `output/diagrams/`
 - 架构地图（本仓自动生成）：`python smalltools/tools/arch_map.py` → `docs/architecture/`

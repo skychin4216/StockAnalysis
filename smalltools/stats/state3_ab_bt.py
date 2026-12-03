@@ -5,7 +5,7 @@ Same anchors, several `overrides` profiles, compare order count and forward
 5/20-day return of the final picks. Used to decide which gate to relax.
 
 Usage:
-  python smalltools/stat3/state3_ab_bt.py --period short --anchor week --start 2023-01-01 --recent 60 --configs base,topdiv0,bypass3
+  python smalltools/stats/state3_ab_bt.py --period short --anchor week --start 2023-01-01 --recent 60 --configs base,topdiv0,bypass3
 Out:
   data/_stats/state3_ab_<period>.json
 """
@@ -20,7 +20,7 @@ sys.path.insert(0, TOOLS)
 import time
 from datetime import date
 
-# 2026-12-02：搬到 stat3/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+# 2026-12-02：搬到 stats/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
 _HERE = TOOLS
 _TOOLS = os.path.dirname(_HERE)
 _ROOT = os.path.dirname(_TOOLS)

@@ -8,7 +8,7 @@ StockAnalysis 項目流程圖生成腳本
   2. 整個項目架構流程圖（8 層架構，SVG + Mermaid）
   3. 四個週期對比圖（節點差異對比，SVG + Mermaid）
 
-輸出目錄：smalltools/output/
+輸出目錄：<仓库根>/output/diagrams/
 """
 import os
 import sys
@@ -34,7 +34,7 @@ from workbench.pipeline_visualizer import (
 SCRIPT_DIR = TOOLS
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 USECASES_DIR = os.path.join(PROJECT_ROOT, "app", "src", "main", "assets", "usecases")
-OUTPUT_DIR = os.path.join(SCRIPT_DIR, "output")
+OUTPUT_DIR = os.path.join(PROJECT_ROOT, "output", "diagrams")
 
 # ---------------------------------------------------------------------------
 # 四個週期 Pipeline 配置
@@ -58,9 +58,8 @@ PIPELINE_CONFIGS = [
         "mermaid": "mid_term_pipeline.mermaid",
         "title": "中線量化 DAG Pipeline（持倉1-2週，板塊+跨日聚合+防禦分紅）",
     },
-    {
-        "title": "長線量化 DAG Pipeline（持倉2週以上，板塊+防禦分紅，無騰龍換鳥）",
-    },
+# 長線鏈是四相 <usecase> 格式（phase_long_*_usecase.xml），本渲染器只支持
+# DagPipeline/pipeline/topology，故不出图；長線結構見 docs/architecture。
 ]
 
 
@@ -76,6 +75,9 @@ def generate_pipeline_diagrams():
     visualizer = PipelineVisualizer()
 
     for cfg in PIPELINE_CONFIGS:
+        if not cfg.get("xml") or not cfg.get("svg"):
+            print("\n[跳過] 配置缺 xml/svg: %s" % cfg.get("title"))
+            continue
         xml_path = os.path.join(USECASES_DIR, cfg["xml"])
         if not os.path.exists(xml_path):
             print(f"\n[警告] 找不到 XML 文件: {xml_path}，跳過")

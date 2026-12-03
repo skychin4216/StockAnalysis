@@ -9,8 +9,8 @@
 COS 云同步闭环；微信推送；C/S 控制链路（任务5 设计）。
 
 输出：
-  smalltools/output/full_architecture.svg      （大长图，浏览器直接打开）
-  smalltools/output/full_architecture.mermaid  （mermaid 文本，GitHub/Notion 渲染）
+  output/diagrams/full_architecture.svg      （大长图，浏览器直接打开）
+  output/diagrams/full_architecture.mermaid  （mermaid 文本，GitHub/Notion 渲染）
 """
 import os
 import sys

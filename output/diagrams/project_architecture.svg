@@ -142,7 +142,7 @@ period_holding_profit 等)</text>
   <text x="2400.0" y="180" text-anchor="middle" font-size="8" fill="#94a3b8">main_activity</text>
   <rect x="2300" y="250" width="200" height="70" rx="8" ry="8" fill="#6B7280" fill-opacity="0.85" stroke="#6B7280" stroke-width="2" />
   <text x="2400.0" y="274" text-anchor="middle" font-size="14" font-weight="bold" fill="#ffffff">4個 QuantFragment
-(超短/短/中/長線)</text>
+(短/中/長線)</text>
   <text x="2400.0" y="310" text-anchor="middle" font-size="8" fill="#94a3b8">quant_fragments</text>
   <rect x="2300" y="380" width="200" height="70" rx="8" ry="8" fill="#6B7280" fill-opacity="0.85" stroke="#6B7280" stroke-width="2" />
   <text x="2400.0" y="404" text-anchor="middle" font-size="14" font-weight="bold" fill="#ffffff">TopologyEditorActivity

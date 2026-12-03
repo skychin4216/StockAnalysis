@@ -54,8 +54,7 @@ PURPOSE = {
     'sector': ('板块', '资金流、动量、生命周期、热力图、季节性与板块闸门'),
     'securities': ('证券基础数据', '合约/通道/数据源/虚拟交易等底层接口'),
     'signals': ('技术信号与因子', '形态、量价、OBV、背离、session、风格、信号台账'),
-    'stat3': ('三态归因', 'bull/oscillation/bear 三态的归因与 A/B'),
-    'stats': ('统计口径', '参数、涨停、方法、战争/油价等统计口径脚本'),
+    'stats': ('统计口径与三态归因', '参数/涨停/方法/战争油价等统计口径 + state3 三态归因'),
     'stock': ('个股卡', '个股档案、简评、图表、诊断、资金流'),
     'swing': ('波段', '波段底部、指标与信号'),
     't': ('做T', '区间、决策、仓位建议、计划文本、台账与做T 回测'),
@@ -80,10 +79,7 @@ DATA_DIRS = {
     '_records_bak_oldgrid': ('历史记录备份', '旧网格搜索产物，仅供追溯'),
     '_ref': ('参考数据', '外部参考快照（只读）'),
     'data': ('快照与缓存', '运行期快照/缓存 JSON（非代码，不参与打包）'),
-    'output': ('输出目录', '脚本导出的报告/图片落点'),
     'tasks': ('计划任务', 'Windows 计划任务用的 ps1 脚本'),
-    'test_output': ('测试产物', 'E2E/离屏测试输出'),
-    'yao': ('空目录（历史遗留）', '目前无内容，可保留占位'),
 }
 
 
@@ -123,7 +119,7 @@ def main():
     todo = []
     for d in sorted(glob.glob(os.path.join(BASE, '*/'))):
         name = os.path.basename(os.path.dirname(d))
-        if name in ('__pycache__', 'tmp'):   # tmp/README 手写（规范条款），不覆盖
+        if name in ('__pycache__',):   # 目录 README 由本脚本生成；仓库根 tmp/output 手写
             continue
         py = [p for p in sorted(glob.glob(os.path.join(d, '*.py')))
               if os.path.basename(p) != '__init__.py']

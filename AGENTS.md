@@ -2,7 +2,16 @@
 
 > 本文件供 CodeBuddy/Claude/Codex 等 IDE Agent 启动时自动加载，作为本项目 AI 协作的统一上下文。
 > 目的：减少重复上下文加载、明确轻量任务路由、固化已确认的设计口径。
-> 最近更新：2026-11-07
+> 最近更新：2026-12-03
+
+## 0. 目录约定（2026-12-03 定，改代码前先看）
+
+| 内容 | 位置 | 说明 |
+|---|---|---|
+| 生产脚本（守护/选股/信号/交易） | `smalltools/<功能>/` | 按功能分层，每个目录有 `README.md`，总览见 `smalltools/README.md`、`smalltools/ARCHITECTURE.md` |
+| **临时脚本 / 探针** | 仓库根 **`tmp/`** | 禁止再放 `smalltools/tmp/`（已删除）；用完转正进 `smalltools/<功能>/` 或删除 |
+| **测试输出 / 跑批日志 / 图表** | 仓库根 **`output/`** | 图表落 `output/diagrams/`；禁止再写 `smalltools/output/`、`smalltools/test_output/` |
+| 运行期记录（推送/扫描中间产物） | `smalltools/_records/` | 可随时清理 |
 
 ## 1. 项目一句话
 
