@@ -1,6 +1,6 @@
 # smalltools 代码分类重构 · 交接文档
 
-> 最后更新：2026-12-03　分支：`dev`（HEAD `75a8c313`）
+> 最后更新：2026-12-03　分支：`dev`（HEAD `30037d10`）
 > 用途：把 `smalltools/` 根目录堆积的 Python 脚本/算法模块按功能归到一级子目录包，保持裸名 import 不断、产物路径不错位、PC/APK 双端算法口径不变。本文档供接手人按同一口径继续分批搬迁。
 > 事实来源：进度台账 `data/_stats/refactor_layout_progress.json`（以它为准，本文档与其同步）。
 
@@ -27,8 +27,8 @@
 
 | 位置 | .py 数量 | 说明 |
 |---|---:|---|
-| `smalltools/` 根目录 | 503 | 待继续归类的主体 |
-| `smalltools/bt/` | 77 | 回测/拟合/网格/消融/统计评估（=独立 backtest 目录，不再另建 `backtest/`） |
+| `smalltools/` 根目录 | 460 | 待继续归类的主体 |
+| `smalltools/bt/` | 80 | 回测/拟合/网格/消融/统计评估（=独立 backtest 目录，不再另建 `backtest/`） |
 | `smalltools/tools/` | 101 | 采集/情报/监控/探针/测试/文档工具 |
 | `smalltools/trade/` | 2 | 交易/订单/网关/风控/持仓（QMT 已按用户口径单列） |
 | `smalltools/daemon/` | 4 | 守护控制层 / bridge / 持仓资金流守护 |
@@ -40,6 +40,16 @@
 | `smalltools/trend/` | 20 | 趋势/波段/波谷纯回测脚本（19 模块去前缀） |
 | `smalltools/holding/` | 7 | 持仓诊断/风控/日报/管理（6 模块去前缀） |
 | `smalltools/cloud/` | 10 | COS 签名/下载/上传/远程指令/自选同步（9 模块去前缀） |
+| `smalltools/august/` | 6 | 8 月拟合/诊断/轮动/选股报告 |
+| `smalltools/highyield_t/` | 6 | 高息做T周期/日内/参数回测 |
+| `smalltools/wbo/` | 6 | WBO 选股/出场/做T 参数寻优 |
+| `smalltools/crash/` | 2 | 熔断/崩盘规则回测 |
+| `smalltools/dip/` | 2 | 抄底反弹统计 |
+| `smalltools/news/` | 8 | 新闻/公告/宏观哨兵/盘前简报 |
+| `smalltools/dag/` | 3 | DAG 选股/回溯 |
+| `smalltools/nine_turn/` | 3 | 九转/市场九转回测 |
+| `smalltools/first_limit/` | 9 | 首板/连板/涨停共振 |
+| `smalltools/intraday/` | 5 | 分时/日内做T信号 |
 | `smalltools/securities/` | 10 | 证券/行情采集源 |
 | `smalltools/tmp/` | 3 | 一次性/探针脚本暂存（暂不删除） |
 | `smalltools/point6/` | 3 | 六维波谷分市场/分板块优化 |
@@ -49,13 +59,15 @@
 | `smalltools/stat3/` | 3 | 三态链归因与参数 A/B |
 | `smalltools/market/` | 5 | 市场档位 / 快照 / 反转通知 |
 | `smalltools/t/` | 14 | 做T分析 / 回测 / 台账 |
-| **smalltools 全部** | **828**（不含 `__pycache__`；含未跟踪 `_ambush_leader_fwd5_bt.py`） | 累计搬迁 **308** 个 / 去前缀 **719** 个 |
+| **smalltools 全部** | **828**（不含 `__pycache__`；含未跟踪 `_ambush_leader_fwd5_bt.py`） | 累计搬迁 **351** 个 / 去前缀 **719** 个 |
 
 ### 2.2 已落地的三条主线
 
 1. **临时文件清理**（commit `0080b1cc`）：77 个调试截图/一次性日志/锁/备份/err 已 `git rm` 并补 `.gitignore`。台账/回测基线/`kline_store` 保留跟踪；`data/cache` 156 个可重建 csv 首跑可能依赖，暂保留。
 2. **顶层包改名 `autoquant` → `ui`**（commit `9bfe3a3f`）：目录 `AutoQuant/autoquant` → `AutoQuant/ui`；110 文件 331 替换点；全量编译 1010 个 .py 0 失败，非 GUI 模块导入冒烟通过。**PyQt5 本机未装，GUI 链未能导入验证（环境限制，非改名问题）**。
-3. **被引用低入度模块分批搬迁**（当前持续推进的主线）：28 批搬迁 + 第 29 批全量去前缀；每批全量编译 0 失败 + `find_spec` + 真实导入冒烟 + 产物路径校验落仓库根 `data/`。
+3. **被引用低入度模块分批搬迁**（当前持续推进的主线）：28 批搬迁 + 第 29 批全量去前缀 + 第 30-32 批按前缀整理；每批全量编译 0 失败 + `find_spec` + 真实导入冒烟 + 产物路径校验落仓库根 `data/`。
+
+4. **APK 龙头页涨停口径修复**（commit `d278415c`）：`f192` 实为北向持股变动比例，不是连板数；新增 `LimitStats` 用本机 `daily_snapshot` + `FirstLimitGate`（主板 9.7 / 双创 19.5 / 北交 29.5）回填 `isBoard/limitDays`，龙头页展开榜、板块详情、个股详情统一；`compileDebugKotlin` 通过。
 
 ### 2.3 已完成搬迁批次（台账 `moved.ref_round`）
 
@@ -89,6 +101,9 @@
 | 第二十七批 holding | `ba98a820` | 6 | `holder_signals`/`holdings_daily_mail`/`holdings_mgmt`/`position_diag`/`position_risk`/`position_signal_bt` 入 `holding/` 并去前缀；daemon、publish、national_flow、t_plan_text、resonance_executor、workbench_actions 调用点同步；`_hold_age`/`_holdings_sync`/`_holdings_mirror_apply` 暂留根 |
 | 第二十八批 cloud | `83fc4171` | 9 | `cos_utils`/`cloud_download`/`cloud_upload_params`/`cloud_upload_db` + 去前缀 `remote_cmd`/`sync_remote_picks`/`upload_params_cos`/`watchlist_sync`/`verify_cos_sign` 入 `cloud/`；`_records/cloud` 仍固定 smalltools 根；AutoQuant/core/15 个 smalltools 宿主同步；9 模块真实导入 + 关键宿主导入 + 全量编译通过 |
 | 第二十九批全量去前缀 | `75a8c313` | 719 | 719 个已跟踪 `_*.py` 全部 `git mv` 为无前缀名；同步 900 个文件的 import（保留 alias）、`.py` 路径、hiddenimports、importlib/`__import__`/find_spec 字符串；809 个模块 `find_spec` 全可解析，16 个关键模块真实导入 + 全量 compileall 通过；`_records` 与未跟踪 `_ambush_leader_fwd5_bt.py` 除外 |
+| 第三十批前缀整理 | `f028411e` | 20 | `august/`（5）、`highyield_t/`（5）、`wbo/`（5）、`crash/`（1）、`dip/`（1）、`bt/`（3）；补 TOOLS/ROOT 引导，统计 JSON 仍落仓库根 `data/` |
+| 第三十一批 news/dag | `9417a6b8` | 11 | `news/`（7）、`dag/`（2）、`nine_turn/`（2）；宿主 import 改 package-qualified 并保留 alias；`publish_candidates`/`market_scan` 导入通过 |
+| 第三十二批 limit/intraday | `30037d10` | 12 | `first_limit/`（8）、`intraday/`（4）；`first_limit_gate`/`limit_streak_hint`/`intraday_*` 宿主改包限定 import；`t_trade_usecase`/`publish_candidates` 导入通过 |
 
 另有台账回填提交 `5fa8ee1d`、`8f04b594`。
 
@@ -118,6 +133,16 @@
 | `market/` | 市场档位 / 快照 / 反转通知 |
 | `t/` | 做T分析 / 回测 / 台账 |
 | `leader/` | 龙头识别 v2.4 / 启动特征 / 扩散 / 优先级 / 题材标记（原 `yao/` 已归并删除） |
+| `news/` | 新闻 / 公告 / 宏观哨兵 / 盘前简报 |
+| `dag/` | DAG 选股 / 回溯 |
+| `nine_turn/` | 九转 / 市场九转回测 |
+| `first_limit/` | 首板 / 连板 / 涨停共振 |
+| `intraday/` | 分时 / 日内做T信号 |
+| `august/` | 8 月拟合 / 诊断 / 轮动 / 选股报告 |
+| `highyield_t/` | 高息做T周期 / 日内 / 参数回测 |
+| `wbo/` | WBO 选股 / 出场 / 做T 参数寻优 |
+| `crash/` | 熔断 / 崩盘规则回测 |
+| `dip/` | 抄底反弹统计 |
 
 归属拿不准时，先看它被谁调用：被回测/评估链调用 → bt；被交易/下单链调用 → trade；纯采集或探针 → tools。不要为凑目录硬搬。
 
