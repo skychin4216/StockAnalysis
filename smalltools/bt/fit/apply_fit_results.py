@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """将 2026-08-26 四周期回溯的「按大盘状态拟合」结果写回 backtest_params.json sell_rules。
 
-拟合来源: smalltools/bt/full_cycle_backtest.py fit_by_state(网格搜索 maxHold×tp×sl,
+拟合来源: smalltools/bt/regime/full_cycle_backtest.py fit_by_state(网格搜索 maxHold×tp×sl,
 以平均收益优先、胜率次优)。tp/sl 单位与 sell_rules 一致(%)。
 仅覆盖本次有拟合输出的状态格, 其余格(含 CRASH)保持不动; style/tRatio 保留。
 """

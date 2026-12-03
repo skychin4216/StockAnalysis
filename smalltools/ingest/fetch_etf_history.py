@@ -26,7 +26,7 @@ except ImportError:
     print("未安装 akshare：pip install akshare")
     sys.exit(2)
 
-from etf_walk_forward import etf_universe  # noqa: E402
+from fund_etf.etf_walk_forward import etf_universe  # noqa: E402
 
 OUT = os.path.join(TOOLS, "..", "data", "_etf_kline.json")
 

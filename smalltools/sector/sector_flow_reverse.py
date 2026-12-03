@@ -37,7 +37,7 @@ from util import bootstrap as _bs_path
 _bs_path.ensure_path()
 
 from sector.sector_flow_strength import feat_panel, load_hist  # noqa: E402
-from sector_flow_bt import (  # noqa: E402
+from bt.regime.sector_flow_bt import (  # noqa: E402
     FEATS, POS_BANDS, build_records, baseline, _pct_rank, stat,
 )
 

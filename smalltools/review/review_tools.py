@@ -849,7 +849,7 @@ def cmd_ambush(universe="etf", push=False):
     stage = {"etf": "n_etf_ambush", "cyclical": "n_cyclical_ambush"}.get(universe, "n_sector_ambush")
     try:
         import usecase_pipeline as up
-        from bt.full_cycle_backtest import load_cache
+        from bt.regime.full_cycle_backtest import load_cache
         r = up.UseCaseRunner("etf_dip", cache=load_cache())
         r.run()
         sig = r.ctx.stage_outputs.get(stage) or {}

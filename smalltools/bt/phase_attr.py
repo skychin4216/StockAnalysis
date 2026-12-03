@@ -53,7 +53,7 @@ os.environ.setdefault("AGENT_ORDER_MODE", "fused")
 if "--with-net" not in sys.argv:
     os.environ.setdefault("PHASE_DROP", "n_ff_sector,n_ff_screen,n_inst_buy,n_super")
 
-from bt.full_cycle_backtest import load_cache, market_state  # noqa: E402
+from bt.regime.full_cycle_backtest import load_cache, market_state  # noqa: E402
 from usecase_pipeline import UseCaseRunner, parse_pipeline  # noqa: E402
 
 PHASE_PL = ["phase_a_prior_pipeline.xml", "phase_b_screen_pipeline.xml",

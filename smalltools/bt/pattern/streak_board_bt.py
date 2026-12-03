@@ -15,8 +15,8 @@
 数据卫生同 `_pick_hit_rate`：剔除 close≤0、单日|涨跌|>21%、|收益|>120% 坏点。
 
 用法：
-  python smalltools/bt/streak_board_bt.py
-  python smalltools/bt/streak_board_bt.py --start 2019-01-01
+  python smalltools/bt/pattern/streak_board_bt.py
+  python smalltools/bt/pattern/streak_board_bt.py --start 2019-01-01
 """
 from __future__ import annotations
 
@@ -195,7 +195,7 @@ def main():
     out = {
         "ts": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "name": "连板 1/2/3/4+ 板细分回测（两种买入口径）",
-        "cmd": "python smalltools/bt/streak_board_bt.py --start %s --end %s" % (a.start, a.end),
+        "cmd": "python smalltools/bt/pattern/streak_board_bt.py --start %s --end %s" % (a.start, a.end),
         "window": {"start": a.start, "end": a.end, "recent_start": a.recent_start},
         "n_events": len(evs),
         "caliber": {

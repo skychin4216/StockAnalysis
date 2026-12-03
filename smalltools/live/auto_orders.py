@@ -96,7 +96,7 @@ def generate(max_orders=5, qty=100, require_wbo=False, dry=False, return_orders=
             pass
         if px <= 0:
             try:
-                from qmt_snapshot import last_of, is_fresh
+                from qmt.qmt_snapshot import last_of, is_fresh
                 px = float(last_of(full) or 0) if is_fresh() else 0
             except Exception:
                 pass

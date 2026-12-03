@@ -40,7 +40,7 @@ BENCH = "sh000001"
 
 def load():
     try:
-        from bt.full_cycle_backtest import load_cache
+        from bt.regime.full_cycle_backtest import load_cache
     except Exception:  # noqa: BLE001
         from kline.kline_store import load_store as load_cache
     return load_cache()
@@ -204,7 +204,7 @@ def run_a(mode="turn"):
     用 `_cycle_stats` 缓存的真实年报序列（23 只周期票 × 2013-2025）。
     **严格避免未来函数**：在 y 年只用 ≤y 的财务判 decide，看 y→y+1 的持有收益。
     """
-    import cycle_stats as CS
+    from bt.regime import cycle_stats as CS 
     pairs = CS.all_pairs()
     buckets = {"CYCLICAL_TURN": [], "CYCLICAL_WATCH": [], "NONE": []}
     allret = []

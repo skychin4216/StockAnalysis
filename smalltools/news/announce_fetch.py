@@ -27,13 +27,13 @@ import requests
 
 sys.path.insert(0, TOOLS)
 sys.path.insert(0, ROOT)
-from bt.full_cycle_backtest import load_cache  # noqa: E402
+from bt.regime.full_cycle_backtest import load_cache  # noqa: E402
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
            "Referer": "https://finance.eastmoney.com/"}
 PROXIES = {"http": None, "https": None}
 API = "https://np-anotice-stock.eastmoney.com/api/security/ann"
-OUT = os.path.join(ROOT, "_announce_cache.json")
+OUT = os.path.join(TOOLS, "data", "_announce_cache.json")
 START_DATE = "2022-08-01"  # 回测窗口起点（三年数据对齐）
 
 

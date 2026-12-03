@@ -22,8 +22,8 @@
 无未来函数：只用 date<=t 的历史算超跌特征，前向收益只取 t+1..t+5。
 
 用法：
-    python smalltools/bt/bear_rebound_bt.py
-    python smalltools/bt/bear_rebound_bt.py --start 2019-01-01 --json
+    python smalltools/bt/forward/bear_rebound_bt.py
+    python smalltools/bt/forward/bear_rebound_bt.py --start 2019-01-01 --json
 """
 from __future__ import annotations
 

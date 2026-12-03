@@ -43,7 +43,7 @@ import requests
 HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, TOOLS)
-CACHE_FILE = os.path.join(TOOLS, "_macro_sentinel_cache.json")
+CACHE_FILE = os.path.join(TOOLS, "data", "_macro_sentinel_cache.json")
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 SINA_H = {"Referer": "https://finance.sina.com.cn", **UA}

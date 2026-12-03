@@ -279,7 +279,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 - 三个月只有 3 个月度锚点，候选门槛 applied_to_production=false；禁止把 usecase 正确率/盈亏比与台账合格率/盈亏比横向相减。
 - PC 远程 candidates 推送前走 _push_bundle.publish_push_bundle 统一出口；APK 由 PushBundleIngest 统一消费 push_latest 并写 quant_auto（pc 精选），不再三处各自 refine。
 - APK 后台自动选股结果写 ai_selected_stock + main（apk 精选），并上行 apk_picks_latest.json；PC cloud_download.sync_apk_picks_latest 每轮同步到 data/apk_picks/orders.jsonl。
-- 架构地图：生成文档由 smalltools/arch_map.py 刷新；链路说明见 docs/architecture/双端总览.md、docs/background/后台服务.md。
+- 架构地图：生成文档由 smalltools/arch/arch_map.py 刷新；链路说明见 docs/architecture/双端总览.md、docs/background/后台服务.md。
 
 ## 3.4 2026-11-07 口径修正、黄金图与 APK 悬浮提醒
 - **「最近选了几只票」以实际推送表为准**：`usecase_bt_accuracy.py` 是月度锚点引擎回测（3 个月 3 锚点→2 笔），不代表实际选股数。统计真实推送票走 `smalltools/pick/pick_accuracy_real.py`（吃 `smalltools/data/round_tables/*.csv` + APK 订单 + 2008 起历史台账），结论见 `docs/量化统计与算法手册.md §49`：最近 3 个月 366 只 D+5 合格率 34.5%/盈亏比 0.78，2008 全历史 26287 条 D+5 48.8%/1.48。

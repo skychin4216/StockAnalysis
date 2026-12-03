@@ -35,8 +35,8 @@ ROOT=_bs_path.ensure_path()
 from kline import kline_store as K 
 from phase import phase4_indicators as PI 
 from resonance.resonance_signals import _signal_points
-from wave_full_flow_bt import wave_low, resonance_cnt
-from wave_sell_strict import sell_signal
+from bt.wave_full_flow_bt import wave_low, resonance_cnt
+from tools.wave_sell_strict import sell_signal
 
 OUT=os.path.join(ROOT,'data','_stats','wave_closed_loop_bt.json')
 USER_STOCKS={'瑞芯微':'603893','兖矿能源':'600188','晋控煤业':'601001',

@@ -12,7 +12,7 @@
 ATR 相对值。结论口径：clean 恢复的买点数 / 收益差 = 修复的真实增益上界。
 
 用法：
-  python smalltools/bt/bugfix_ab_bt.py
+  python smalltools/bt/ab/bugfix_ab_bt.py
 输出：data/_stats/bugfix_ab_bt.json
 """
 from __future__ import print_function

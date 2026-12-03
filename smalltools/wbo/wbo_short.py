@@ -126,7 +126,7 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
         _rg_bonus, _rg_note, _rg = 0, '', ''
         if str(os.environ.get('WBO_REGIME_BOOST', '1')).strip().lower() not in ('0', 'off', 'false', 'no'):
             try:
-                from market_regime_boost import regime_boost as _rg_fn
+                from tools.market_regime_boost import regime_boost as _rg_fn
                 _mkt = [x for x in (store.get('sh000001', {}).get('snaps') or [])
                         if str(x.get('date') or '') <= str(last.get('date') or '')]
                 _rb, _rn, _rg = _rg_fn(snaps, hit, _mkt)

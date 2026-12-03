@@ -32,7 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from util import bootstrap as _bootstrap # noqa: E402
 _bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
 from cloud import cos_utils  # noqa: E402
-from bt.full_cycle_backtest import INDEXES, load_cache, limit_up_flag, market_state  # noqa: E402
+from bt.regime.full_cycle_backtest import INDEXES, load_cache, limit_up_flag, market_state  # noqa: E402
 # 2026-11-18: backtest_guangmo(analyze_snaps/PARAMS/score_pool) 死代码已删（三周期严格走 XML DAG）
 from util.industry_map import build_industry  # noqa: E402
 # 2026-11-19: 板块轮动(rotation_rotate/merge_apk_rotation)已全删——APK无此候选组 concept，
@@ -81,6 +81,8 @@ if getattr(sys, "frozen", False):
         ROOT = _root
         HERE = os.path.join(ROOT, "smalltools")
 
+TOOLS = HERE            # 兼容 TOOLS 写法（缓存统一落 smalltools/data/）
+
 
 def _py_exe():
     """跑子脚本用的解释器：源码/守护用当前 python；frozen exe 时 sys.executable 是 exe 本身，
@@ -113,13 +115,13 @@ def _resolve_app_config():
 
 
 APP_CONFIG = _resolve_app_config()
-LAST_FILE = os.path.join(HERE, "_last_publish.json")
+LAST_FILE = os.path.join(TOOLS, "data", "_last_publish.json")
 # 守护模式每日推送去重档案: 记录当日已推送的候选 secid 与板块动量, 相同信息不重复发送
 DIGEST_FILE = os.path.join(HERE, "_push_digest.json")
 OUT_DEFAULT = os.path.join(ROOT, "AutoQuant", "data", "candidates_quant.json")
 
 # APK 扫描结果（外部板块信号源）+ APK 上传的全量 K 线库（动态补池数据源）
-APK_SCAN_FILE = os.path.join(HERE, "_last_scan.json")
+APK_SCAN_FILE = os.path.join(TOOLS, "data", "_last_scan.json")
 # 每日节奏情报（daily_intel.py 产出：08:00 宏观/美股、09:00 亚太 → 利好利空板块 + 候选）
 DAILY_INTEL_FILE = os.path.join(HERE, "data", "_daily_intel.json")
 MARKET_DB = os.path.join(ROOT, "data", "market_data.db")
@@ -128,7 +130,7 @@ APK_MIN_SEC_MOM = 10.0  # 2026-11-19: 仅 enrich_cache_from_db 动态补池用�
 # 2026-09-06 个股基本面画像（逻辑票分档柔性建议）：_holding_thesis.json
 #   soft=true  → 有中期逻辑/预期：破 -8% 不机械喊清仓，按 risk_pct(逻辑止损) 分档：
 #                 -8%~risk_pct 区间给「减仓应对/留底仓做T」，破 risk_pct 才「止损警戒」。
-THESIS_FILE = os.path.join(HERE, "_holding_thesis.json")
+THESIS_FILE = os.path.join(TOOLS, "data", "_holding_thesis.json")
 
 def _load_thesis():
     """读取个股基本面画像（失败返回 {}，守护不因此中断）。"""
@@ -3513,7 +3515,7 @@ def _etf_index_cache():
     """ETF/指数缓存（沪深300 在 _etf_cache.json，PC 全量池 cache 无）懒加载。"""
     if not hasattr(_etf_index_cache, "_d"):
         try:
-            with open(os.path.join(HERE, "_etf_cache.json"), encoding="utf-8") as f:
+            with open(os.path.join(TOOLS, "data", "_etf_cache.json"), encoding="utf-8") as f:
                 _etf_index_cache._d = json.load(f)
         except (OSError, ValueError):
             _etf_index_cache._d = {}
@@ -4870,7 +4872,7 @@ def _push_skip_label(data, cfg, last_push_at=None):
 #   上午段 09:30-11:30：段首跑一次 prep（下载 data/kline_store.json 增量 → XML DAG 当日选股）
 #   下午段 13:00-15:00：段首再跑一次 prep（数据更新到当日最新后再跑 XML DAG）
 # prep 完成后本段立即选股一次，之后每 interval 秒一轮；非交易时段挂起。
-# 状态（当天哪段已 prep / 各段上次选股时间）持久化 _daemon_rhythm.json，
+# 状态（当天哪段已 prep / 各段上次选股时间）持久化 daemon/run/_daemon_rhythm.json，
 # 守护重启或换日期不会重复 prep。
 #
 # 2026-09-04 用户决策：codebuddy 不再调用 smalltools 的回溯+拟合
@@ -4880,7 +4882,7 @@ def _push_skip_label(data, cfg, last_push_at=None):
 #   下载 _update_cache_inc：有缺口约 6.2 分钟(218 只并发10)，无缺口秒回
 #   XML DAG 当日选股 usecase_screen：约 1 分钟内
 #   单轮选股+推送 run_once：约 1 分钟
-RHYTHM_FILE = os.path.join(HERE, "_daemon_rhythm.json")
+RHYTHM_FILE = os.path.join(HERE, "daemon", "run", "_daemon_rhythm.json")
 PREP_DOWNLOAD = os.path.join(HERE, "ingest/update_cache_inc.py")
 # 手机 COS 镜像同步（2026-09-11）：拉 APK 上传的实仓 real_positions + 用户关注板块
 # 到本地镜像，供 PC/exe 持仓评估与推送「📌 关注板块」消费。此前守护从不自动拉取。
@@ -5027,7 +5029,7 @@ def _parse_last_push_at(rhythm):
 #   15:12        ETF低位 usecase 当日发布（XML 单一源）+ 推送行情到手机 + 宽基ETF份额快照 + 拐点预警（每日一次）
 # 盘中轮推送策略：候选构成/实仓建议有变化才推且完整推（含与上轮重复入选的标的），
 # 无变化不推送（仍上传 COS）。守护/选股过程错误写入 _daemon_ops.jsonl。
-OPS_LOG = os.path.join(HERE, "_daemon_ops.jsonl")
+OPS_LOG = os.path.join(HERE, "daemon", "run", "_daemon_ops.jsonl")
 
 
 def ops_note(kind, msg):
@@ -6185,7 +6187,7 @@ def _do_round(slot, dry, use_ctx, log):
     log("[%s] 整轮选股（%s 第%d轮）…" % (now.strftime("%H:%M:%S"), label, n_next))
     # 2026-11-22 P2修：每轮导出股池给QMT（原仅在15:10收盘总结导出，日内池变更不同步）
     try:
-        import qmt_pool_export as _QPE
+        from qmt import qmt_pool_export as _QPE 
         _QPE.export()
     except Exception:
         pass
@@ -6321,7 +6323,7 @@ def _push_eod_summary(dry, use_ctx, log):
     """15:10 收盘总结：当日选股汇总 + 持仓回顾 + 纪律 + 鼓励（无做T/买卖点指令）。"""
     # 2026-11-21：每轮导出我们的股池给 QMT 内置策略（它据此取K线，替代硬编码10只）
     try:
-        import qmt_pool_export as _QPE
+        from qmt import qmt_pool_export as _QPE 
         _QPE.export()
     except Exception:  # noqa: BLE001
         pass

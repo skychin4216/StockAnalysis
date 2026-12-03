@@ -21,7 +21,7 @@ HERE = TOOLS
 sys.path.insert(0, HERE)
 REC_DIR = os.path.join(HERE, "_records")
 
-from bt.full_cycle_backtest import load_cache, simulate_trade, stats  # noqa: E402
+from bt.regime.full_cycle_backtest import load_cache, simulate_trade, stats  # noqa: E402
 
 DISPLAY_PERIODS = ["短线", "中线", "长线"]
 

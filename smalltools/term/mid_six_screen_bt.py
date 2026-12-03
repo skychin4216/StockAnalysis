@@ -63,7 +63,7 @@ def run(args):
     import usecase_pipeline as up
     from usecase_pipeline import UseCaseRunner
     from bt.usecase_bt_accuracy import month_anchors, asof_slice, dir_of
-    from bt.full_cycle_backtest import market_state
+    from bt.regime.full_cycle_backtest import market_state
     from backtest import backtest_guangmo as bg 
     from phase.phase_chain_bt import fwd_ret
 

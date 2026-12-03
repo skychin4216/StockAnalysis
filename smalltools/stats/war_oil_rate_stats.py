@@ -42,7 +42,7 @@ if _HERE not in sys.path:
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 
-import market_regime_stats as MRS  # noqa: E402
+from tools import market_regime_stats as MRS # noqa: E402
 
 DOC = os.path.join(_ROOT, "docs", "战争油价黄金美元加息统计.md")
 GCHAIN = os.path.join(_ROOT, "data", "_macro_gold_chain.json")

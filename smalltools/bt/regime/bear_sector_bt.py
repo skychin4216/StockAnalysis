@@ -44,7 +44,7 @@ import numpy as np
 
 sys.path.insert(0, TOOLS)
 from kline import kline_store as K # noqa: E402
-from bt.bear_rebound_bt import (  # noqa: E402
+from bt.forward.bear_rebound_bt import (  # noqa: E402
     build_bear_index, _snaps_of, _roll_pos, _ret_n, _fwd_extreme)
 
 DATA = os.path.join(_ROOT, "data")

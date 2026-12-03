@@ -18,7 +18,7 @@ for _p in (HERE, TOOLS):
 from util import bootstrap as _bs_path 
 ROOT = _bs_path.ensure_path()
 from kline import kline_store as K 
-from position_signal import grade
+from tools.position_signal import grade
 from t.dynamic_sell import DAY_TABLE_LONG
 
 STEP = 10

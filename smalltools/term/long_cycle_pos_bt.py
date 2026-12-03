@@ -144,9 +144,9 @@ def main():
     _TAG = args.out_tag or (("_dy%g" % args.min_div_yield) if args.min_div_yield is not None else "")
 
     from kline import kline_store as KS 
-    from bt.full_cycle_backtest import market_state
+    from bt.regime.full_cycle_backtest import market_state
     from phase.phase_chain_bt import build_asof_cache, fwd_ret, run_chain
-    from long_full_bt import _month_anchors
+    from bt.long_full_bt import _month_anchors
 
     print("加载 K 线库 …")
     cache = KS.load_store() or {}

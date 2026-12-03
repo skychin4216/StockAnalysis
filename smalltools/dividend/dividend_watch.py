@@ -159,7 +159,7 @@ def _refresh_dilution_feed():
     except Exception:
         pass
     try:
-        import dilution_feed as _df
+        from tools.data import dilution_feed as _df 
         _df.main()
         _load_dilution_watch()
         print("[dilution] 名单已自动保鲜（%s）" % today)

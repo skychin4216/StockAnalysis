@@ -223,7 +223,7 @@ def run_anchor(up, cache, all_dates, date_to_idx, asof, types, with_common=False
                bad_dates=None):
     """跑一个锚点：三周期 + 基金，返回 {type: [{code,name,ret,reason}]}。"""
     from usecase_pipeline import UseCaseRunner
-    from bt.full_cycle_backtest import simulate_trade
+    from bt.regime.full_cycle_backtest import simulate_trade
 
     a_cache = asof_slice(cache, asof)
     idx_snaps = {s: cache.get(s, {}).get("snaps", []) for s in INDEXES}
@@ -299,7 +299,7 @@ def run_anchor(up, cache, all_dates, date_to_idx, asof, types, with_common=False
 # ────────────────────────────── 聚合 / 归档 ──────────────────────────────
 def aggregate(partial_rows):
     """partial_rows: [{anchor, state, types:{type:[{ret}]}}] → {type:{n,wr,...}}"""
-    from bt.full_cycle_backtest import stats
+    from bt.regime.full_cycle_backtest import stats
     bag = {t: [] for t in TYPE_ORDER}
     for row in partial_rows:
         for t, lst in (row.get("types") or {}).items():
@@ -435,7 +435,7 @@ def main():
         return
 
     from kline.kline_store import load_store_sanitized, load_store
-    from bt.full_cycle_backtest import market_state, sell_rule_for
+    from bt.regime.full_cycle_backtest import market_state, sell_rule_for
     import usecase_pipeline as up
 
     types = [t for t in (args.types.split(",") if args.types else []) if t in TYPE_ORDER]

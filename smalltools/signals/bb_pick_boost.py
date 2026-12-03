@@ -22,7 +22,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
-import bb_family as BF
+from tools import bb_family as BF 
 
 
 def boost(snaps, verbose=False):

@@ -175,7 +175,7 @@ def describe(snaps, i, ind=None, look=5, min_vol_ratio=1.5):
 
 if __name__ == "__main__":
     # 自检：从 kline_store 取一只低位票打印当前状态
-    from bt.full_cycle_backtest import load_cache
+    from bt.regime.full_cycle_backtest import load_cache
     cache = load_cache()
     for sid, ent in sorted(cache.items()):
         if sid.startswith(("sh000", "sz399")):

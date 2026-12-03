@@ -29,7 +29,7 @@
       表2 `*` = 全算法 ratio 最优（含带假设的 T 臂），`†` = 实测臂最优（HOLD5/TREND/SCALE_OUT）。
 
 产出：data/_stats/algo_ab_bt.json
-用法：python smalltools/bt/algo_ab_bt.py [--start 2018-01-01] [--step 3]
+用法：python smalltools/bt/ab/algo_ab_bt.py [--start 2018-01-01] [--step 3]
 """
 import argparse
 import io

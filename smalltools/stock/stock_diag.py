@@ -14,7 +14,7 @@ if HERE not in sys.path:
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 from kline.kline_store import load_store
-from tencent_q import tencent_q
+from securities.tencent_q import tencent_q
 
 
 def _snaps(code):

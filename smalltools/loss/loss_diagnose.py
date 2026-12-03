@@ -38,7 +38,7 @@ from util import bootstrap as _bs_path
 _bs_path.ensure_path()
 
 from backtest.backtest_guangmo import analyze_snaps, PARAMS  # noqa: E402
-from bt.full_cycle_backtest import load_cache, market_state, simulate_trade, stats, SELL_RULES  # noqa: E402
+from bt.regime.full_cycle_backtest import load_cache, market_state, simulate_trade, stats, SELL_RULES  # noqa: E402
 from screen.pool_filters import extra_filter  # noqa: E402
 
 PERIODS = ["短线", "中线", "长线"]

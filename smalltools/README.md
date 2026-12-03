@@ -61,7 +61,7 @@
 
 | 目录 | 脚本数 | 职责 |
 |---|---|---|
-| `bt/` | 140 | 回测/拟合大本营：AB、网格、前向收益、特征挖掘、walk-forward |
+| `bt/` | 141 | 回测/拟合大本营：`ab/`(A/B) `fit/`(拟合寻优) `forward/`(前向/事件) `pattern/`(形态打板) `regime/`(大盘周期) `report/`(报告) + 根目录引擎与入口 |
 | `backtest/` | 7 | 可复用回测引擎（抄底/主力/广莫） |
 | `dag/` | 2 | 直接跑 XML DAG 或对链回测 |
 | `node/` | 6 | 节点消融、权重拟合、全链回测 |
@@ -85,7 +85,7 @@
 
 | 目录 | 脚本数 | 职责 |
 |---|---|---|
-| `tools/` | 115 | 数据修补、架构图生成、参数导出、E2E、密钥与自检 |
+| `tools/` | 119 | 运维与工具：`data/`(数据修补/宇宙) `arch/`(架构图) `verify/`(E2E/审计) + 根目录密钥、参数导出、自检 |
 | `workbench/` | 18 | GUI 动作、入库扫描、管线图、自评与调参 |
 | `push/` | 9 | 推送包组装、通道、去重、演练、回放 |
 | `util/` | 19 | 路径、密钥、标签、对比工具、行业映射 |
@@ -98,6 +98,7 @@
 | 目录 | 说明 |
 |---|---|
 | `_records/` | 运行期记录（推送/扫描/回测中间产物，可清） |
+| `daemon/run/` | 守护 pid/meta/log/lock/deps、节奏与运维日志（可清） |
 | `data/` | 运行期快照与缓存 JSON |
 | `output/` `test_output/` | 导出报告、测试产物 |
 | `tasks/` | Windows 计划任务 ps1 |
@@ -178,9 +179,9 @@ python smalltools/publish_candidates.py --help            # 主入口可加载
 ## 五、图表 / 架构图生成（原 README 保留内容）
 
 ```bash
-python smalltools/tools/generate_diagrams.py     # 生成全部 DAG/架构/四周期对比图
+python smalltools/tools/arch/generate_diagrams.py     # 生成全部 DAG/架构/四周期对比图
 ```
 
 - 渲染引擎：`smalltools/workbench/pipeline_visualizer.py`（XML → SVG / Mermaid，纯标准库）
 - 产物落仓库根 `output/diagrams/`
-- 架构地图（本仓自动生成）：`python smalltools/tools/arch_map.py` → `docs/architecture/`
+- 架构地图（本仓自动生成）：`python smalltools/tools/arch/arch_map.py` → `docs/architecture/`

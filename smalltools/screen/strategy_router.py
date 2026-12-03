@@ -6,7 +6,7 @@
 （只回答今天卖几成）之上的**策略选择层**。
 
 理论来源（每条都对应实测，见 docs/量化统计与算法手册.md §64）；路由分支本身在
-§66 用 `smalltools/bt/algo_ab_bt.py` 做了算法级 A/B 复核（每格实测 mean 见 `EXPECT`），
+§66 用 `smalltools/bt/ab/algo_ab_bt.py` 做了算法级 A/B 复核（每格实测 mean 见 `EXPECT`），
 已按实测修正 4 处（走平前兆按指数分档 / 走平+强势转趋势跟随 / 破位+强势转趋势跟随 /
 破位放量不再机械 T+1 出 / 上涨加速+跌透不砍到半仓）。
 
@@ -78,7 +78,7 @@ ALGO_CN = {
     "STAND_ASIDE": "不参与（空仓/只留1成，等指数转强）",
 }
 
-# ── §66 算法级 A/B 实测（2026-11-14，smalltools/bt/algo_ab_bt.py，数据 data/_stats/algo_ab_bt.json）──
+# ── §66 算法级 A/B 实测（2026-11-14，smalltools/bt/ab/algo_ab_bt.py，数据 data/_stats/algo_ab_bt.json）──
 # 717 只 × 2018 起 × 每 3 日采样，入场=当日收盘，5 日前向，扣 0.16% 双边成本（按暴露摊销）。
 # 值是**本金收益率 mean%**；括号内是该格实测最优（HOLD5/TREND/SCALE_OUT 三者同 5 日口径可比）。
 # 读法：①「跌落/跌透」格 HOLD5 最肥（破位+跌透 +1.03%）；②「指数强势」格 TREND 明显更好
@@ -118,7 +118,7 @@ def pick_algo(stage, idx_label, vol_ratio, pos60, above60,
               idx_name="大盘", slope=None, slope_prev=None, cap_pct=0.0):
     """纯函数：走势档 + 所属指数三态 + 放量 + 位置 → (算法, 留成数, 加仓计划, 理由)。
 
-    从 `route()` 抽出，供 `smalltools/bt/algo_ab_bt.py` 逐样本复算「路由会选什么」，
+    从 `route()` 抽出，供 `smalltools/bt/ab/algo_ab_bt.py` 逐样本复算「路由会选什么」，
     保证 A/B 回测与生产路由**同源**（改这里 = 改生产，不会口径漂移）。
     """
     idx_weak = idx_label == "跌透"

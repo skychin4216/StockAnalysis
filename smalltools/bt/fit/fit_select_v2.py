@@ -14,9 +14,9 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
-from bt.full_cycle_backtest import load_cache, stats, simulate_trade, sell_rule_for
+from bt.regime.full_cycle_backtest import load_cache, stats, simulate_trade, sell_rule_for
 from backtest import backtest_guangmo as bg 
-from bt.walk_forward import collect_signals_window, select_params_for
+from bt.forward.walk_forward import collect_signals_window, select_params_for
 
 t0 = time.time()
 cache = load_cache()

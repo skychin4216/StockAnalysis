@@ -39,8 +39,8 @@ from util import bootstrap as _bs_path
 _bs_path.ensure_path()
 
 from screen import etf_holdings as EH # noqa: E402
-import national_flow as NF             # noqa: E402
-import national_flow_fit as NFIT       # noqa: E402   ← 口径单一源
+from securities import national_flow as NF # noqa: E402
+from bt.fit import national_flow_fit as NFIT # noqa: E402   ← 口径单一源
 
 DATA_DIR = os.path.join(ROOT, "data")
 MAX_H = NFIT.MAX_H

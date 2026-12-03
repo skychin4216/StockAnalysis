@@ -108,7 +108,7 @@ def newer_than(paths: List[str], ts: float) -> List[Tuple[str, float]]:
 
 
 def _deps_file(tag: str) -> str:
-    return os.path.join(HERE, "_daemon_%s.deps.json" % tag)
+    return os.path.join(HERE, "daemon", "run", "_daemon_%s.deps.json" % tag)
 
 
 def _meta_started_at(tag: str) -> float:

@@ -102,7 +102,7 @@ def main() -> int:
 
     title, content = a.title, a.content
     if a.from_bt:
-        import push_bt_d5 as B
+        from bt.forward import push_bt_d5 as B 
         content, _rows = B.build_report(a.d0, a.d1)
         title = title or "📊 短线回溯 %s~%s" % (a.d0[5:], a.d1[5:])
     if not content and not a.file:

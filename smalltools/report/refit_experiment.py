@@ -27,8 +27,8 @@ from datetime import date
 sys.path.insert(0, TOOLS)
 
 from backtest.backtest_guangmo import PARAMS
-from bt.full_cycle_backtest import load_cache, simulate_trade, stats, SELL_RULES
-from bt.walk_forward import month_windows, fit_sell, RULES_KEY
+from bt.regime.full_cycle_backtest import load_cache, simulate_trade, stats, SELL_RULES
+from bt.forward.walk_forward import month_windows, fit_sell, RULES_KEY
 
 RECORD_DIR = os.path.join(TOOLS, "_records")
 PERIODS = ["短线", "中线", "长线"]

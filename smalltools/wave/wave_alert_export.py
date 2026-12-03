@@ -52,7 +52,7 @@ def export(store=None):
             store = RE.load_store()
         cands = RE.candidates(store)
         try:
-            import leader_score as LS24
+            from leader import leader_score as LS24 
         except Exception:
             LS24 = None
         alerts, watch = [], []

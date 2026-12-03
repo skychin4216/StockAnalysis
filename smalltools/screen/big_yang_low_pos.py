@@ -60,7 +60,7 @@ def pct_list(snaps):
 
 def market_states(cache, all_dates, date_to_idx):
     """每个交易日的大盘三态（CRASH 归 BEARISH）。"""
-    from bt.full_cycle_backtest import market_state
+    from bt.regime.full_cycle_backtest import market_state
     idx = {s: cache.get(s, {}).get("snaps", []) for s in
            ("sh000001", "sz399001", "sz399006", "sh000688")}
     idx = {k: v for k, v in idx.items() if v}
@@ -184,7 +184,7 @@ def show(title, d):
 
 # ─────────────────────────── 主流程 ───────────────────────────
 def scan_stocks(cache, start, st_map, ind_of, ind_idx, ind_hot, dates_all_to_i):
-    from bt.full_cycle_backtest import limit_pct
+    from bt.regime.full_cycle_backtest import limit_pct
     rows = []
     for code, ent in cache.items():
         if code.startswith("sh000") or code.startswith("sz399"):
@@ -271,7 +271,7 @@ def scan_today(cache, asof, min_pct=7.0, max_pos=-15.0, max_vr=1.8):
     这是 13.2 节里胜率最高的一档（深跌+缩量+非涨停 60.6%、盈亏比 1.79），
     把统计结论直接变成可执行的候选清单。
     """
-    from bt.full_cycle_backtest import limit_pct
+    from bt.regime.full_cycle_backtest import limit_pct
     rows = []
     for code, ent in cache.items():
         if code.startswith("sh000") or code.startswith("sz399"):

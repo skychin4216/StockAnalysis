@@ -56,7 +56,7 @@ for _k in ("AGENT_ORDER_SCORE", "SCORE_LAYER"):
     os.environ[_k] = "off"
 os.environ.setdefault("AGENT_ORDER_MODE", "fused")
 
-from bt.full_cycle_backtest import load_cache, market_state  # noqa: E402
+from bt.regime.full_cycle_backtest import load_cache, market_state  # noqa: E402
 from phase.phase_chain_bt import (build_asof_cache, cache_key, fwd_ret, is_main_board,  # noqa: E402
                              run_chain, summarize)
 
@@ -181,7 +181,7 @@ def _nav_nonoverlap(rows, k, n, bench=None):
 def _bench_rets(rows, n, cache=None, all_dates=None):
     """{asof: 上证同期 fwd n 日收益(%)} —— 净值基准。"""
     if cache is None:
-        from bt.full_cycle_backtest import load_cache
+        from bt.regime.full_cycle_backtest import load_cache
         cache = load_cache()
     snaps = (cache.get("sh000001") or {}).get("snaps") or []
     dates = [s["date"] for s in snaps]

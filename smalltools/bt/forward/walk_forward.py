@@ -37,7 +37,7 @@ from datetime import date
 sys.path.insert(0, TOOLS)
 
 from backtest.backtest_guangmo import analyze_snaps, PARAMS, compute_hotness, ensure_sector_context
-from bt.full_cycle_backtest import load_cache, market_state, simulate_trade, stats, SELL_RULES, sell_rule_for, APK_PARAMS_JSON
+from bt.regime.full_cycle_backtest import load_cache, market_state, simulate_trade, stats, SELL_RULES, sell_rule_for, APK_PARAMS_JSON
 from screen.pool_filters import extra_filter
 from market import market_db as _market_db # noqa: E402  公共数据库：拟合参数归档
 

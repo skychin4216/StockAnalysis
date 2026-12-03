@@ -25,7 +25,7 @@ from datetime import date
 
 sys.path.insert(0, TOOLS)
 
-from bt.full_cycle_backtest import load_cache, market_state, simulate_trade, SELL_RULES  # noqa: E402
+from bt.regime.full_cycle_backtest import load_cache, market_state, simulate_trade, SELL_RULES  # noqa: E402
 from screen.pool_filters import build_sector_ret_table, sector_ret20  # noqa: E402
 from screen import pool_filters as _pf # noqa: E402
 

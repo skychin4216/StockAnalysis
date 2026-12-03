@@ -91,7 +91,7 @@ def scan(store=None, use_activity=True, with_usecases=False):
         except Exception:
             return []
     try:
-        from tools import hot_sector_pool as hsp 
+        from tools.data import hot_sector_pool as hsp 
         pool = hsp.build_pool(use_activity=use_activity)
     except Exception:
         pool = {}

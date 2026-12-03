@@ -9,11 +9,11 @@
 成功口径：D+5 收盘**净收益 > +1%**（扣 0.2% 摩擦，文档 §1.1）
 
 用法：
-  python smalltools/bt/bt_d5.py                       # 数据修正版，默认出场参数
-  python smalltools/bt/bt_d5.py --sweep               # 扫 出场参数网格，按【期望收益】排序
-  python smalltools/bt/bt_d5.py --mode d5 --sweep
-  python smalltools/bt/bt_d5.py --gate volr_min=1.3 --set stopLoss=-5
-  python smalltools/bt/bt_d5.py --json
+  python smalltools/bt/forward/bt_d5.py                       # 数据修正版，默认出场参数
+  python smalltools/bt/forward/bt_d5.py --sweep               # 扫 出场参数网格，按【期望收益】排序
+  python smalltools/bt/forward/bt_d5.py --mode d5 --sweep
+  python smalltools/bt/forward/bt_d5.py --gate volr_min=1.3 --set stopLoss=-5
+  python smalltools/bt/forward/bt_d5.py --json
 """
 import os
 import sys
@@ -32,8 +32,8 @@ if _HERE not in sys.path:
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 
-import d5_system as d5                                  # noqa: E402
-import feature_mining as fm                             # noqa: E402
+from bt.forward import d5_system as d5 # noqa: E402
+from bt import feature_mining as fm # noqa: E402
 from kline.kline_store import load_store                      # noqa: E402
 
 # ── 数据修正版闸门（阈值来自 feature_mining.py 在 24435 笔历史台账上的挖掘结果）──

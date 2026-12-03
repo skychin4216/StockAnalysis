@@ -14,8 +14,8 @@
 - 只统计 fwd5（收盘到收盘），并按「同一股票连续交易日命中」去重成一次事件。
 
 用法：
-    python smalltools/bt/ambush_leader_fwd5_bt.py
-    python smalltools/bt/ambush_leader_fwd5_bt.py --out data/_stats/ambush_leader_fwd5_bt.json
+    python smalltools/bt/forward/ambush_leader_fwd5_bt.py
+    python smalltools/bt/forward/ambush_leader_fwd5_bt.py --out data/_stats/ambush_leader_fwd5_bt.json
 """
 from __future__ import annotations
 
@@ -397,7 +397,7 @@ def main():
     out = {
         "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "name": "短线龙头埋伏样本回放（用户点名 7 只，fwd5 only）",
-        "cmd": "python smalltools/bt/ambush_leader_fwd5_bt.py" + (
+        "cmd": "python smalltools/bt/forward/ambush_leader_fwd5_bt.py" + (
             " --out %s" % args.out if args.out != "data/_stats/ambush_leader_fwd5_bt.json" else ""),
         "window": {
             "start": args.start or (min(first_dates) if first_dates else ""),

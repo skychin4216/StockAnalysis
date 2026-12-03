@@ -37,7 +37,7 @@ from kline import kline_store as _kline_store
 
 HERE = TOOLS
 CACHE = _kline_store.store_path()
-EXTRA = os.path.join(HERE, "_aug_extra.json")
+EXTRA = os.path.join(TOOLS, "data", "_aug_extra.json")
 
 DEFAULT_WINDOW = 20
 DEFAULT_MIN_MOM = 2.0     # 板块近20日平均涨幅(%)，低于此值不算轮动活跃

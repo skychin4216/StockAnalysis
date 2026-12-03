@@ -18,7 +18,7 @@ sys.path.insert(0, TOOLS)
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 
-from feature_gap import collect, stats  # noqa: E402
+from bt.feature_gap import collect, stats  # noqa: E402
 
 GRIDS = {
     "": [
@@ -68,7 +68,7 @@ def main():
     args = ap.parse_args()
 
     cache, all_dates, date_to_idx = None, None, None
-    from bt.full_cycle_backtest import load_cache
+    from bt.regime.full_cycle_backtest import load_cache
     from datetime import date
     cache = load_cache()
     all_dates = sorted({d for e in cache.values() for s in e.get("snaps", []) for d in [s["date"]]})

@@ -14,7 +14,7 @@
 不输出仓位建议，只输出标签/分值/理由；买点仍由现有共振/D 型/六维链决定。
 
 用法：
-  from leader_score import evaluate
+  from leader.leader_score import evaluate
   tag = evaluate(snaps, peers=[...], index_snaps=[...])["tag"]
 """
 from __future__ import print_function

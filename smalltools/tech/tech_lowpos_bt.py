@@ -57,7 +57,7 @@ _bs_path.ensure_path()
 
 from kline import kline_store as KS # noqa: E402
 from tech import tech_signal as TS # noqa: E402
-from tech_signal_weight_fit import boll_flag  # noqa: E402
+from bt.fit.tech_signal_weight_fit import boll_flag  # noqa: E402
 
 EVENTS = os.path.join(ROOT, "data", "_stats", "tech_lowpos_events.jsonl")
 STATS = os.path.join(ROOT, "data", "_stats", "tech_lowpos_bt.json")

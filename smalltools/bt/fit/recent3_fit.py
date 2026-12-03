@@ -318,7 +318,7 @@ def main():
     work_dir = os.path.join(STATS_DIR, "recent3_" + tag)
     os.makedirs(work_dir, exist_ok=True)
     out_path = os.path.abspath(a.out or os.path.join(STATS_DIR, "recent3_fit_%s.json" % tag))
-    cmd = ("python smalltools/bt/recent3_fit.py --start %s --end %s --step %d "
+    cmd = ("python smalltools/bt/fit/recent3_fit.py --start %s --end %s --step %d "
            "--iters %d --workers %d" % (a.start, a.end, a.step, a.iters, a.workers))
 
     usecase = {"ok": False, "skipped": True} if a.no_usecase else run_usecase_bt(

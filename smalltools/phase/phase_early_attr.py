@@ -34,7 +34,7 @@ for _p in (HERE, USECASES):
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 
-import phase_attr as PA  # noqa: E402
+from bt import phase_attr as PA # noqa: E402
 
 DATA = os.path.join(ROOT, "data")
 

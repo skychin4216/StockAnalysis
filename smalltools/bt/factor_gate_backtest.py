@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, TOOLS)
-from bt.full_cycle_backtest import load_cache  # noqa: E402
+from bt.regime.full_cycle_backtest import load_cache  # noqa: E402
 
 RECORD_DIR = os.path.join(TOOLS, "_records")
 HORIZON = 5

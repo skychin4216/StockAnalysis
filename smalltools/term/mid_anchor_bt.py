@@ -34,7 +34,7 @@ sys.path.insert(0, HERE)
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 from kline import kline_store as K 
-from sector_rotation_bt import THEMES
+from bt.regime.sector_rotation_bt import THEMES
 try:
     from signals import abc_wave as _abc_wave 
 except Exception:

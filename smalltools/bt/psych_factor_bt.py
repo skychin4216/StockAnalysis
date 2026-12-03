@@ -45,7 +45,7 @@ ROOT = os.path.abspath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 
 from kline.kline_store import load_store  # noqa: E402
-from bt.full_cycle_backtest import market_state  # noqa: E402
+from bt.regime.full_cycle_backtest import market_state  # noqa: E402
 
 MAIN_EXCL = ("sz300", "sz301", "sh688", "sh689", "bj")
 IDX = ("sh000001", "sz399001", "sz399006", "sh000688", "sh000300",

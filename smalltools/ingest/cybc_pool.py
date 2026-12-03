@@ -252,7 +252,7 @@ def fetch_pool_history(beg="20080101", codes=None, force=False):
         # 名称：优先沿用库内已有 meta，缺失再走腾讯批量取
         names = {}
         try:
-            from fix_cache_names import fetch_names_batch
+            from tools.fix_cache_names import fetch_names_batch
             names = fetch_names_batch(want) or {}
         except Exception:  # noqa: BLE001
             names = {}

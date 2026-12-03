@@ -1012,7 +1012,7 @@ def run_once(force_push=False, dry=False):
     # 2026-11-19：先处理 QMT 完整版策略的成交回报 → 回写 qmt_live 事实源 → 推 APK。
     # 无 fills/无成交时是廉价的空读，不影响主流程；失败不阻塞持仓监控。
     try:
-        from qmt_fills_apply import apply as _qmt_fills
+        from qmt.qmt_fills_apply import apply as _qmt_fills
         _qr = _qmt_fills(dry=dry) or {}
         if _qr.get("n"):
             sys.stderr.write("[qmt_live] 成交回写 %d 笔 apk_push=%s\n"

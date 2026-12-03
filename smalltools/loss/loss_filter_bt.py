@@ -28,9 +28,9 @@ from util import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 from kline import kline_store as K 
 from wave.wave_system_bt import build_turn_maps
-from obv_plus_bt import (stabilize, ma_squeeze, flat_trough, weave,
+from bt.obv_plus_bt import (stabilize, ma_squeeze, flat_trough, weave,
                           rsi, wr, idiom_up)
-from multi_algo_bt import amp_ge3, stats
+from bt.multi_algo_bt import amp_ge3, stats
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'loss_filter_bt.json')
 

@@ -45,7 +45,7 @@ if os.path.isdir(_UC) and _UC not in sys.path:
     sys.path.insert(0, _UC)
 
 from backtest.backtest_guangmo import analyze_snaps, PARAMS  # noqa: E402
-from bt.full_cycle_backtest import (load_cache, market_state, simulate_trade,  # noqa: E402
+from bt.regime.full_cycle_backtest import (load_cache, market_state, simulate_trade,  # noqa: E402
                                   stats, sell_rule_for)
 from screen.pool_filters import extra_filter  # noqa: E402
 import usecase_pipeline as up  # noqa: E402

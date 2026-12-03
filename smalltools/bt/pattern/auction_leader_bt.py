@@ -23,8 +23,8 @@
 - `data/_auction_leaders/leaders_history.jsonl` 历史每日 Top3 + 前向收益（后续选股/复盘参考）
 
 用法：
-    python smalltools/bt/auction_leader_bt.py
-    python smalltools/bt/auction_leader_bt.py --start 2022-01-01 --json
+    python smalltools/bt/pattern/auction_leader_bt.py
+    python smalltools/bt/pattern/auction_leader_bt.py --start 2022-01-01 --json
 """
 from __future__ import annotations
 

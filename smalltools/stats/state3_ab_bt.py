@@ -40,8 +40,8 @@ os.environ.setdefault("AGENT_ORDER_MODE", "fused")
 
 from phase.phase_chain_bt import (build_asof_cache, cache_key, fwd_ret,  # noqa: E402
                              is_main_board, month_windows, _IDX)
-from bt.full_cycle_backtest import load_cache, market_state  # noqa: E402
-from state3_attr import agg, run_state3  # noqa: E402
+from bt.regime.full_cycle_backtest import load_cache, market_state  # noqa: E402
+from stats.state3_attr import agg, run_state3  # noqa: E402
 
 CONFIGS = {
     "base": {},

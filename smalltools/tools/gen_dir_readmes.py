@@ -69,6 +69,14 @@ PURPOSE = {
     'util': ('通用工具', '路径、密钥、标签、对比工具、行业映射'),
     'wave': ('Wave 形态体系', '洗盘/拉升形态、信号分级、ATR 出场、战况推演'),
     'wbo': ('WBO 短线', '突破/回踩、退出与做T 优化、WBO 回测'),
+    'ab': ('A/B 对照回测', '开关/参数改动的对照实验（单变量、证伪、回滚）'),
+    'fit': ('拟合与寻优', '参数拟合、网格搜索、系数校准（结论落手册）'),
+    'forward': ('前向收益与事件研究', 'fwd5/fwd10 前向收益、反弹/回踩事件窗口'),
+    'pattern': ('形态与打板回测', '首板/连板/形态/龙头情绪的历史验证'),
+    'regime': ('大盘与周期', '牛熊/周期/风格/板块轮动的分档回测'),
+    'arch': ('架构与图表', 'DAG/架构图生成、节点参数导出（产物 output/diagrams）'),
+    'verify': ('验证与自检', 'E2E、审计、自检、参数一致性验证'),
+    'data': ('数据修补与宇宙', 'K线补全/清洗、股票池与板块映射维护'),
     'workbench': ('工作台与可视化', 'GUI 动作、入库扫描、管线图、自评与调参'),
 }
 
@@ -117,7 +125,7 @@ def run_hint(path):
 
 def main():
     todo = []
-    for d in sorted(glob.glob(os.path.join(BASE, '*/'))):
+    for d in sorted(glob.glob(os.path.join(BASE, '*/')) + glob.glob(os.path.join(BASE, '*', '*/'))):
         name = os.path.basename(os.path.dirname(d))
         if name in ('__pycache__',):   # 目录 README 由本脚本生成；仓库根 tmp/output 手写
             continue

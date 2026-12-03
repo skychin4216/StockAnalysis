@@ -12,8 +12,8 @@
 2020-2026 校验：强分≥40 → 强票率 4.6%（基率 2.1%）、20 日 +6.5%；≥55 → 7.7% / +9.7%。
 
 用法：
-  python smalltools/bt/strong_pattern.py                 # 打印前 40
-  python smalltools/bt/strong_pattern.py --top 80 --json # 落 data/_strong_pattern.json
+  python smalltools/bt/pattern/strong_pattern.py                 # 打印前 40
+  python smalltools/bt/pattern/strong_pattern.py --top 80 --json # 落 data/_strong_pattern.json
 
 ⚠ 双端铁律：改本文件权重/阈值必须同步
   app/src/main/java/com/chin/stockanalysis/strategy/trade/LimitLeaderRank.kt

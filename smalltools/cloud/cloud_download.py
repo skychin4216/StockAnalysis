@@ -359,7 +359,7 @@ def sync_holdings_if_changed(log=print):
         # 与每日 ZIP 解耦：用户「添加股票」后 APK 立即 PUT 固定键，本轮守护就读到并合并。
         wl_stat = {}
         try:
-            from watchlist_sync import apply_from_cos as _wl_sync
+            from cloud.watchlist_sync import apply_from_cos as _wl_sync
             wl_stat = _wl_sync(cfg=cfg, log=log) or {}
         except Exception:  # noqa: BLE001
             wl_stat = {}

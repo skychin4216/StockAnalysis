@@ -28,7 +28,7 @@ for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 
-from bt.full_cycle_backtest import load_cache, market_state  # noqa: E402
+from bt.regime.full_cycle_backtest import load_cache, market_state  # noqa: E402
 from screen.pool_filters import build_sector_ret_table, sector_ret20  # noqa: E402
 from screen import pool_filters as _pf # noqa: E402
 

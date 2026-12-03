@@ -25,7 +25,7 @@ from util import bootstrap as _bs_path
 _bs_path.ensure_path()
 from kline import kline_store as K 
 from wave.wave_system_bt import build_turn_maps
-from multi_algo_bt import amp_ge3, stats
+from bt.multi_algo_bt import amp_ge3, stats
 from market.market_env import state3
 from resonance.resonance_gate import res_maps
 try:

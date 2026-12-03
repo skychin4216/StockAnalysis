@@ -141,7 +141,7 @@ def _load_inst_asset():
 
 
 def run_workbench(asof=None, period="MID", grade="", no_holdings=False, out=None):
-    from bt.full_cycle_backtest import load_cache
+    from bt.regime.full_cycle_backtest import load_cache
     cache = load_cache()
     if not cache:
         print("✗ 行情缓存为空（data/kline_store.json）", file=sys.stderr)

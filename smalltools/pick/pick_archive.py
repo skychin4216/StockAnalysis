@@ -9,7 +9,7 @@
   · 只记到 2026-09-21（alpha）/ 09-24（StockAnalysis），断更；
   · `picks[].close` 约 70% 为 null，入选价缺失 → 复盘算不了收益；
   · 实盘 picks **没有进入** `data/pick_history/ledger.jsonl` 台账（台账里全是回溯数据）。
-- 守护日志 `smalltools/_daemon_*.log` 只在启动时轮转保留最近 7 份，没有按日归档。
+- 守护日志 `smalltools/daemon/run/_daemon_*.log` 只在启动时轮转保留最近 7 份，没有按日归档。
 
 本脚本补上这三块：
 
@@ -56,7 +56,7 @@ SRC_LIVE = "live_pick"
 
 sys.path.insert(0, HERE)
 
-from bt.full_cycle_backtest import load_cache  # noqa: E402
+from bt.regime.full_cycle_backtest import load_cache  # noqa: E402
 from pick.pick_eval import reached_breakeven      # noqa: E402
 
 

@@ -36,7 +36,7 @@ ROOT = os.path.join(HERE, "..")
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "app", "src", "main", "assets", "usecases"))
 
-from bt.full_cycle_backtest import (load_cache, market_state, simulate_trade,
+from bt.regime.full_cycle_backtest import (load_cache, market_state, simulate_trade,
                                  stats, sell_rule_for)
 from backtest.backtest_guangmo import analyze_snaps, PARAMS
 import usecase_pipeline as U

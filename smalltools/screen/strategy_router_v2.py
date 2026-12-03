@@ -172,7 +172,7 @@ def sector_d20(store, board, date):
     key = (id(store), board)
     if key not in _BOARD_RET_CACHE:
         try:
-            from sector_rotation_gate_bt import board_ret_series
+            from bt.regime.sector_rotation_gate_bt import board_ret_series
             _BOARD_RET_CACHE.clear()
             _BOARD_RET_CACHE[key] = board_ret_series(store).get(board) or {}
         except Exception:

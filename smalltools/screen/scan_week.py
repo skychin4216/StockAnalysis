@@ -9,8 +9,8 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
 sys.path.insert(0, TOOLS)
-from bt.full_cycle_backtest import load_cache, market_state, INDEXES
-from bt.walk_forward import collect_signals_window
+from bt.regime.full_cycle_backtest import load_cache, market_state, INDEXES
+from bt.forward.walk_forward import collect_signals_window
 
 cache = load_cache()
 all_dates = sorted({d for e in cache.values() for s in e.get("snaps", []) for d in [s["date"]]})

@@ -309,7 +309,7 @@ def candidates(store, max_items=5, min_strong=None):
                 _d_ok = False
                 if bool(cfg().get("wave_d_enabled", True)):
                     try:
-                        import turning_d as _TD
+                        from tools import turning_d as _TD 
                         # 2026-11-25 审查P1修：last=79是相对win的索引，
                         # D型需昨日转折+今日确认 → 传 len(snaps)-2（完整坐标系）
                         _d_ok, _d_why = _TD.turning_d_signal(snaps, len(snaps) - 2)
@@ -359,7 +359,7 @@ def candidates(store, max_items=5, min_strong=None):
                 # 2026-11-25 用户口径：wave 双向（向上回补 / 向下低吸），不只是下跌波段
                 _wst = {"dir": "FLAT", "action": "HOLD", "keep_ratio": 0.0, "why": ""}
                 try:
-                    import wave_direction as _WD
+                    from tools import wave_direction as _WD 
                     _wst = _WD.state(snaps)
                 except Exception:  # noqa: BLE001
                     pass

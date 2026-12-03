@@ -31,7 +31,7 @@ OUT = os.path.join(ROOT, "data", "_stats", "first_limit_gate_bt.json")
 LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "pick_history_ledger.jsonl")
 
 from dragon import dragon_head as D # noqa: E402
-import first_limit_gap_bt as B     # noqa: E402
+from bt.pattern import first_limit_gap_bt as B # noqa: E402
 import first_limit.first_limit_gate as G       # noqa: E402
 
 

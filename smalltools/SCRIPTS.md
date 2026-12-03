@@ -31,7 +31,7 @@
 
 | 文件 | 说明 | 典型用法 |
 |------|------|---------|
-| `bt/strong_pattern.py` | **强势票启动扫描（2026-12-02 新增，exe 雷达→强势 / APK 埋伏「强势」列同一算法）**：不是筛「已 10 日≥5 板」，而是找**启动前形态相似**的票——首板（今日首板，8 特征朴素贝叶斯强分≥40）、断板回踩（1~3 日未板、守 MA5、回撤≥-15%，强分+35≥55）、2~4 连板；输出强分/板数/回撤/信号价/D+1~D+5。权重来自 18804 个首板/403 个强票（2008-2026），2020-2026 校验：强分≥40 → 强票率 4.6%（基率 2.1%）、20 日 +6.5%；≥55 → 7.7%/+9.7%。★ 双端：改权重必须同步 `LimitLeaderRank.kt`。 | `python bt/strong_pattern.py --top 60` / `--main --json` → `data/_strong_pattern.json` |
+| `bt/pattern/strong_pattern.py` | **强势票启动扫描（2026-12-02 新增，exe 雷达→强势 / APK 埋伏「强势」列同一算法）**：不是筛「已 10 日≥5 板」，而是找**启动前形态相似**的票——首板（今日首板，8 特征朴素贝叶斯强分≥40）、断板回踩（1~3 日未板、守 MA5、回撤≥-15%，强分+35≥55）、2~4 连板；输出强分/板数/回撤/信号价/D+1~D+5。权重来自 18804 个首板/403 个强票（2008-2026），2020-2026 校验：强分≥40 → 强票率 4.6%（基率 2.1%）、20 日 +6.5%；≥55 → 7.7%/+9.7%。★ 双端：改权重必须同步 `LimitLeaderRank.kt`。 | `python bt/pattern/strong_pattern.py --top 60` / `--main --json` → `data/_strong_pattern.json` |
 | `usecase_bt_accuracy.py` | **最新 usecase 回测（三周期 + 基金）→ 正确率归档 + 与历史对比（2026-10-25 新增）**：直接用生产同一份 `assets/usecases/*.xml`（`UseCaseRunner`）跑月度锚点历史回测（次日开盘买入、`sell_rule_for` 生产 9 格卖出），产出各周期/基金 `n / 正确率 / 均收益 / 盈亏比 / 累计 / 回撤`，并**归档到 `data/backtest_accuracy/`（`history.jsonl` 为对比主基线）**。默认不跑 common（其 fund_flow 走网络且是当日数据=未来泄漏）、关 Agent 打分层（LLM 重试会把单锚点拖到 10+ 分钟）；`--with-common` 可完全复刻生产。**2026-11-29 数据卫生**：取数改走 `load_store_sanitized()`（单日 >21% 压回前收），并用新增 `dirty_dates()` 标记脏 K 线（close≤0 / OHLC 非正 / \|日涨跌\|>21%），**持仓窗口内含脏点的交易整笔剔除**——`entry<1` 之类的成交价过滤抓不到「坏点在持仓期中间」（招行 2015-03-18~20 曾做出 +107% 假收益）。 | `python usecase_bt_accuracy.py --start 2020-01-01 --step 2` / `--compare` / `--reuse-partial`（只重聚合，秒级） |
 | `mid_six_screen_bt.py` | **中线「六项严选」参数集 A/B（2026-11-30 新增）**：同一份生产中线链 `mid_term_period` 的 `n_merge` 池，三组对照——A 原始排序前 k / B `analyze_snaps(PARAMS['中线'])` 过滤后前 k / C `analyze_snaps(PARAMS['长线'])` 过滤后前 k，输出 f5/f20/f60 的 n/胜率/均值/盈亏比 + 逐票四象限（中线过×长线过）。★ 结论：**长线参数套到中线更差**（f20 +3.93%/51.8% → −1.28%/40.6%；覆盖从 126/174 掉到 53/174），通过长线条件的票 f20 仅 +0.68%，被它挡掉但中线过的 74 只 +5.33%/PF4.79 → 长线条件是中线池的反向指标。见手册 §140.10。 | `python mid_six_screen_bt.py --run --report --start 2008-01-01 --end 2026-11-27 --step 4` → `data/_stats/mid_six_screen_paramset.json` |
 | `stock_brief.py` | **批量个股快照表（2026-10-26 转正）**：一次输出 现价/日涨/5·20·60 日涨幅/距60高(pos60)/距250高(dd250)/MA20·MA60 上下/量比/换手/PE_TTM/PB/市值/净利增速/ROE/主力阶段(mf.stage) + 筹码均成本与获利盘，落 `data/_stock_brief.json`。分析个股组合时先跑这个再谈结论。 | `python stock_brief.py sz002050 sh603893 ...` |
@@ -613,7 +613,7 @@ python year_backtest.py > out_year.txt
   实测最强格 = 20 分 + 低位 fwd20 +3.30%/胜53.9%；最差格 = 120 分 + 高位 +1.30%/胜44.8%；T+1~T+3 近随机 → **alpha 来自位置不是评分**。输出 data/_tech_signal_pos.json。
 - **limit_streak_bt.py（新，2026-11-05）**：**几个连板之后不能再入**。按连板高度 N 分层，买入用「次日开盘价」（开盘一字/高开板记不可成交，不计收益），统计 f1/f3/f5/f10、胜率、PF、dd5、次日再板/跌停率，并用 pos60/累计涨幅/量比/封板下影/换手/大盘三态做 N>=3 归因与条件组合对照。用法 `python smalltools/limit_streak_bt.py --start 2008-01-01`；输出 `data/_stats/limit_streak_bt.json`，结论见 `docs/量化统计与算法手册.md` §37。实测 10,568 个涨停事件：**2 板风险首次抬升、4 板是硬拐点、6+ 板可买率仅 26.8%**；「一直涨」的是一字硬板+低换手（可买率仅 21.5%）→ 幸存者偏差。
 - **rebound_chase_bt.py（新，2026-11-05）**：普涨大反弹次日「追高开」的代价（上证单日≥2% / 创业板单日≥5% 事件，次日开盘买入指数，按高开>0.5% 分组）。用法 `python smalltools/rebound_chase_bt.py`；输出 `data/_stats/rebound_chase_bt.json`，结论见手册 §37.6。**反直觉**：高开组反而更强（上证 n=248 高开组 f5 +1.03%/胜 65.2% vs 平低开 -0.09%/49%），指数层面动量延续成立，别机械「大反弹次日一律不追」。
-- **limit_streak_coverage.py（新，2026-11-05）**：§37 连板规则在**真实生产选股账本**上的覆盖率（只读，不改选股）。用法 `python smalltools/limit_streak_coverage.py`；输出 `data/_stats/limit_streak_live_coverage.json`，结论见手册 §37.7。实测短线 109 条完整日期实盘候选里涨停/连板票仅 3 条（2.8%）→ **硬闸门命中率极低，不建议接成自动选股个股硬闸门**，改作人工打板纪律/推送风险标注。⚠ 账本 7,993 条短线记录的 date 是 `YYYY-MM` 月度锚点（历史回补）必须跳过，否则会误判为「零命中」。
+- **limit_streak_coverage.py（新，2026-11-05）**：§37 连板规则在**真实生产选股账本**上的覆盖率（只读，不改选股）。用法 `python smalltools/data/limit_streak_coverage.py`；输出 `data/_stats/limit_streak_live_coverage.json`，结论见手册 §37.7。实测短线 109 条完整日期实盘候选里涨停/连板票仅 3 条（2.8%）→ **硬闸门命中率极低，不建议接成自动选股个股硬闸门**，改作人工打板纪律/推送风险标注。⚠ 账本 7,993 条短线记录的 date 是 `YYYY-MM` 月度锚点（历史回补）必须跳过，否则会误判为「零命中」。
 - **limit_streak_hint.py（新，2026-11-05）**：§37 连板高度的**单一事实源**，A 软标注与 B 硬闸门共用。`lu_flags / streak_of / hint_of / hints_for / features / gate_keep / norm_code`，涨停判据与 `limit_streak_bt.py` 一致，store 按 mtime+size 缓存、逐票查询。自检 `python smalltools/limit_streak_hint.py sh600141`。
 - **streak_gate.py（新，2026-11-05）**：DAG 节点 `streak_gate`，按 §37.4 过滤短线候选池（N=2 / N≥4 剔除、N=3 仅组合 A 放行、四个硬剔除条件）。`mode=on|report|off`、`allowN3`、`hardFilter` 由 XML `<config>` 传入；`usecase_pipeline.py` 末尾用 `@register("streak_gate")` 注册，三条三态短线 XML 接 `n_ai → n_streak_gate → n_orders`。⚠ 覆盖率实测命中率仅 2.8%，先跑 `report` 观察。
 - **pick_history.py（改，2026-11-05）**：新增公共 `is_full_date()` / `resolve_month_anchor()` / `load_ledger(daily_only=False, resolve_month=False)`，修 `YYYY-MM` 月度锚点接线陷阱；`feature_mining.py` / `bt_d5.py` 已改用 `resolve_month=True`，`limit_streak_coverage.py` 改用 `is_full_date()`。详见手册 §37.7/§37.8。
@@ -625,7 +625,7 @@ python year_backtest.py > out_year.txt
 - **core/auction_feed.py（新，2026-11-05）**：集合竞价数据**中间层 wrapper**。`AuctionQuote`/`AuctionSnapshot` 统一契约 + `capabilities` 能力位（区分 L2 真值 / L1 / proxy / offline）+ 降级链 `broker_l2 → eastmoney → tencent_l1 → offline`；`AuctionFeed(chain).fetch()/status()`。⚠ `broker_l2` 默认禁用，需 `AUCTION_USE_L2=1`（装了 xtquant ≠ 有 L2 权限/QMT 登录）。解决「券商源与免费源不可无感互换」。见手册 §40.1。
 - **core/preview.py（新，2026-11-05）**：`core` 层**只读预览门面**，`from core import preview_auction_leaders, preview_auction_feed`。`preview_auction_leaders(codes=, top=, asof=, offline=, save=, min_gap=, include_direct=)`；绝不写生产状态/不生成订单，`save=True` 只落 `data/_auction_leaders/YYYY-MM-DD.jsonl`。`direct_preview` 与生产 `direct_hits()` 同口径（stable 默认放行 / leader 默认关闭）。`core/__init__.py` 用 `__getattr__` 惰性导出，避免 `import core` 拉起全部依赖。
 - **auction_leader.py（新，2026-11-05）**：**9:25 竞价龙头**算法单一事实源。无未来函数：只用撮合价(=当日 `open`)、竞价横截面、t-1 及以前日线（`enrich_with_history()` 补 glue/c20/prev_limit_days/sector_med_c20）。`score_quotes()` 六维打分 → `is_true_dragon()` 真龙头 → **`is_stable_entry()` 唯一默认自动进订单层**（仅「竞价涨幅≥2% + 均线粘合≤4%」）→ `direct_hits(mode=on/report/off, leader_boost=)` → `record()/load_daily()` 台账。阈值由 `data/_stats/auction_leader_reference.json` 覆盖 `DEFAULT_REF`。CLI `python smalltools/screen/auction_leader.py --direct --asof YYYY-MM-DD`。见手册 §40。
-- **auction_leader_bt.py（新，2026-11-05）**：严格竞价回测。买=当日 `open`(9:25 撮合价)、卖最早 T+1 收盘（A股 T+1）、情绪用 `emos[t-1]`；⚠ **板块横截面必须喂全池有效 gap**，过滤候选只能在打分之后（否则 `sector_breadth` 恒 100% 是伪特征）。分三段 `2019-2026 / 2019-2023 / 2024-2026` 防 regime 过拟合。用法 `python smalltools/bt/auction_leader_bt.py --start 2019-01-01`；输出 `data/_stats/auction_leader_bt.json`（分桶）、`data/_stats/auction_leader_reference.json`（生产读）、`data/_auction_leaders/leaders_history.jsonl`（5,638 行前向收益）。实测全量直达 T+5 +3.28%/胜50.2%/回撤 -5.82% vs 基线 +1.25%/48.2%/-7.66%。★ 被数据推翻、不得上线的假设见手册 §40.4：板块共振≥70%、情绪阶段屏蔽、Top3/Top5 精选、粘合+高开≥7%（全量 +19.87% 但近端仅 +1.52%）。
+- **auction_leader_bt.py（新，2026-11-05）**：严格竞价回测。买=当日 `open`(9:25 撮合价)、卖最早 T+1 收盘（A股 T+1）、情绪用 `emos[t-1]`；⚠ **板块横截面必须喂全池有效 gap**，过滤候选只能在打分之后（否则 `sector_breadth` 恒 100% 是伪特征）。分三段 `2019-2026 / 2019-2023 / 2024-2026` 防 regime 过拟合。用法 `python smalltools/bt/pattern/auction_leader_bt.py --start 2019-01-01`；输出 `data/_stats/auction_leader_bt.json`（分桶）、`data/_stats/auction_leader_reference.json`（生产读）、`data/_auction_leaders/leaders_history.jsonl`（5,638 行前向收益）。实测全量直达 T+5 +3.28%/胜50.2%/回撤 -5.82% vs 基线 +1.25%/48.2%/-7.66%。★ 被数据推翻、不得上线的假设见手册 §40.4：板块共振≥70%、情绪阶段屏蔽、Top3/Top5 精选、粘合+高开≥7%（全量 +19.87% 但近端仅 +1.52%）。
 - **_publish_candidates.apply_auction_direct()（改，2026-11-05）**：9:25~9:45 幂等生成当日竞价台账，把 stable 层并入 `groups["短线"]` 最前 → 推送 / COS / APK「PC候选」同步消费；`AutoQuant/usecase_screen.py` 把同一份 `direct_hits()` 并入 `result["短线"]` → `dag_screen_latest.json` 的**当日生成订单**。两处按 code 去重，台账缺失（历史 asof / 非交易日）零影响、不破坏既有 DAG 回测。开关 `AUCTION_DIRECT=on/report/off`、`AUCTION_DIRECT_LEADER=1`。见手册 §40.5。
 
 - **tech_signal_weight_fit.py（新，2026-11-06）**：「指标」页 7 信号权重三段防过拟合回测 + 参数下发。`kline_store` 全池 714 只 / 64 锚点 / 35,519 事件，只用截至 t 的 120 根算 7 信号（6 个吃 `_tech_signal.evaluate`，BOLL 为 `TechSignalEngine.kt` 镜像），Top30 的 fwd20 相对全池等权超额，分全量/早期/近端三段。66 组候选（等权/IC 加权/留一/单信号/随机）。用法 `python smalltools/tech_signal_weight_fit.py --start 2019-01-01 --step 30`；输出 `data/_stats/tech_signal_weights.json` + 写 `backtest_params.json` 的 `tech_signal_weights`/`tech_extras` 两节。★ **负结论**：任何权重 Top30 都跑输全池等权（等权 -4.50pp，最好 IC 强加权 -1.65pp），与 `tech_signal_bt.py`「打分无 alpha、alpha 来自位置」一致；采纳权重只是「相对不那么差」，不得当买入信号。见手册 §41。
@@ -671,13 +671,13 @@ python year_backtest.py > out_year.txt
 - app/.../AutoPickDaemon.kt：startPushIngest / pushSigOf；应用级 15 秒轮询 push_latest.json，独立于远程面板写 pc 精选。
 
 ## 2026-11-07 三个月拟合脚本与重构登记
-- smalltools/bt/recent3_fit.py（新）：三个月 usecase 回测 + _param_stats 窗口统计 + legacy 阶段拟合 + 台账止损/TopK 网格，输出 data/_stats/recent3_fit_YYYYMMDD.json 与 data/_recent3_gate.json。候选门槛默认不写生产参数。
+- smalltools/bt/fit/recent3_fit.py（新）：三个月 usecase 回测 + _param_stats 窗口统计 + legacy 阶段拟合 + 台账止损/TopK 网格，输出 data/_stats/recent3_fit_YYYYMMDD.json 与 data/_recent3_gate.json。候选门槛默认不写生产参数。
 - smalltools/bt/usecase_bt_accuracy.py：新增 --json-out，--no-save 也能输出结构化结果供拟合脚本消费。
 - smalltools/stats/param_stats.py：新增 --start/--end/--out，支持窗口化合格率/盈亏比统计。
 - AutoQuant/_self_fit_pipeline.py：修复牛市阶段无提升时 tf=None 导致联合验证 AttributeError；保存最优参数时按 strict/tf 语义分离。
 - smalltools/push/push_bundle.py：新增 publish_push_bundle 统一发布入口、稳定内容指纹、跨进程去重；update_picks_from_codes 跳过重复账本主表投影；13 列兼容表头抽为常量。
 - APK：PushBundleIngest.kt 统一 push_latest 下载/指纹/写 pc 精选；SimulatedPickEngine.cell 支持备用列名；DownloadResultView.renderSections 统一图表表格渲染；修正 UnwindWorkbenchFragment / SignalWorkbenchFragment 的 dp 公式。
-- 复现：python smalltools/bt/recent3_fit.py --start 2026-08-07 --end 2026-11-07 --step 1 --iters 12 --workers 0。
+- 复现：python smalltools/bt/fit/recent3_fit.py --start 2026-08-07 --end 2026-11-07 --step 1 --iters 12 --workers 0。
 
 ## 2026-11-07 第二批：实际推送口径 / 黄金图 / 盘前表 / 四类推送演练
 - `smalltools/pick/pick_accuracy_real.py`（新）：吃 `smalltools/data/round_tables/*.csv` 真实推送主表（只保留选股段、按日期+代码去重）+ `data/apk_picks/orders.jsonl` + `pick_history_ledger.jsonl`，算 D+1/3/5/10 合格率与盈亏比。`--start/--end/--all-history/--out/--no-store`。复现见 `docs/量化统计与算法手册.md §49`。
@@ -1167,7 +1167,7 @@ python year_backtest.py > out_year.txt
 - 结论：①指数强势格 TREND 全胜、跌透格 TREND 全输（拿住更肥）；②破位+跌透 HOLD5 +1.03% 是全表最肥格，
   破位不该一律减仓；③走平前兆减仓只降波动不变正期望（ratio 与 HOLD5 完全相同）；④只做T 在 15 格 ratio 全最高，
   平衡点只需捕获 2.8~4.6% 日均振幅；⑤破位放量后「机械 T+1 出」最差（+0.10% vs 拿5日 +0.95%）。
-- 用法：`python smalltools/bt/algo_ab_bt.py --start 2018-01-01 --step 3`
+- 用法：`python smalltools/bt/ab/algo_ab_bt.py --start 2018-01-01 --step 3`
 
 ## watchlist.py（2026-11-14 新增）
 
@@ -1241,14 +1241,14 @@ APK 用户备选池 → PC 备选池**单向**同步：APK 用户新增股票（
 用法：python smalltools/screen/bench_gate.py sh600141 sz300750 → 打印每只票的基准判定。
 
 ### add_kline_codes.py  池外票补日线（2026-11-16）
-python smalltools/add_kline_codes.py --from-watch --from-holdings / 直接给代码。
+python smalltools/data/add_kline_codes.py --from-watch --from-holdings / 直接给代码。
 把关注池/持仓里不在 kline_store 的票（如伊利 sh600887）抓全历史 merge 进 store（按 date 去重、只增不删）。
 ⚠ 守护在跑时会用内存旧 store 覆盖 → 先 daemon_ctl.py restart all 再补，补完再重启。
 
 ### open_lock_leader.py  9:30 封板龙头 / 板块真龙头确认（2026-11-16）
 读东财涨停池（含首次封板时间 fbt），筛「开盘即封」（fbt≤09:30:59），按行业聚合成梯队：
 涨停家数≥3 + 开盘即封≥1 + 最高连板≥1 + 炸板率≤50% → 判为「真龙头板块」，给龙头/跟随票/对应 ETF。
-输出 data/_open_lock_leader.json。用法 python smalltools/open_lock_leader.py [--date 20261114]。
+输出 data/_open_lock_leader.json。用法 python smalltools/data/open_lock_leader.py [--date 20261114]。
 
 ### resonance_hold_vs_t.py  共振「做T vs 持有」回测（2026-11-16）
 8.3 万事件的结论见 docs/量化统计与算法手册.md §65。状态机记账（含卖飞/被套），叠加对应基准指数同期收益。
@@ -1293,7 +1293,7 @@ groups结构、push_latest无rotation/prepared，6项全PASS。
 ### bugfix_ab_bt.py  串码脏数据收益对照（2026-11-20）
 在干净 kline_store 人工注入 11-13 平安银行串码脏点(×300)，对比消毒前后共振买点/ATR。
 结论：199只中57只(28.6%)共振买点被脏点吞掉，消毒后恢复；ATR 中位膨胀 922.9 倍。
-用法 python smalltools/bt/bugfix_ab_bt.py；输出 data/_stats/bugfix_ab_bt.json。
+用法 python smalltools/bt/ab/bugfix_ab_bt.py；输出 data/_stats/bugfix_ab_bt.json。
 
 ### resonance_dedupe_ab.py  同族摆动指标去重 A/B（2026-11-20）
 参考外部文档「多指标共振买卖点体系」的同族去重(WR/RSI/SKDJ取max)+RSI6>80否决，

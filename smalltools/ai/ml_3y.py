@@ -14,7 +14,7 @@ import pandas as pd
 sys.path.insert(0, TOOLS)
 from ai.ml_predict import (load_signal_rows, build_stock_features, FEATURES, PERIODS,
                          HORIZON, IC_W)
-from bt.full_cycle_backtest import load_cache
+from bt.regime.full_cycle_backtest import load_cache
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.metrics import roc_auc_score
 

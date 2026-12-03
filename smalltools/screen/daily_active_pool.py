@@ -235,7 +235,7 @@ def fetch_candidates(cands):
             from_db += 1
             continue
         # 拉四年全量
-        from tools.add_leaders import fetch_full
+        from tools.data.add_leaders import fetch_full
         name, snaps, src = fetch_full(sid)
         if snaps:
             if con:

@@ -27,7 +27,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, TOOLS)
-from bt.full_cycle_backtest import load_cache  # noqa: E402
+from bt.regime.full_cycle_backtest import load_cache  # noqa: E402
 
 RECORD_DIR = os.path.join(TOOLS, "_records")
 SLS = [-3, -4, -5, -6, -8, -10]

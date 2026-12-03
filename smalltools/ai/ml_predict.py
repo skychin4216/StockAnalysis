@@ -41,7 +41,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, TOOLS)
-from bt.full_cycle_backtest import load_cache
+from bt.regime.full_cycle_backtest import load_cache
 
 warnings.filterwarnings("ignore")
 

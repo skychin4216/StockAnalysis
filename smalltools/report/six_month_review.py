@@ -33,8 +33,8 @@ from datetime import date, timedelta
 
 sys.path.insert(0, TOOLS)
 
-from bt.full_cycle_backtest import load_cache, simulate_trade, stats, SELL_RULES  # noqa: E402
-from bt.walk_forward import collect_signals_window  # noqa: E402
+from bt.regime.full_cycle_backtest import load_cache, simulate_trade, stats, SELL_RULES  # noqa: E402
+from bt.forward.walk_forward import collect_signals_window  # noqa: E402
 from screen import pool_filters as pf # noqa: E402
 
 PERIODS = ["短线", "中线", "长线"]

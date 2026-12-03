@@ -46,8 +46,8 @@ import subprocess
 import sys
 import time
 
-# 2026-12-02：搬到 daemon/ 后保持 pid/log/state 仍落 smalltools 根（HERE=_TOOLS），
-# ROOT 指向仓库根；脚本仍按 smalltools 根拼接，守护运行态路径不变。
+# 2026-12-03：pid / meta / log / lock / deps 等运行态文件统一落 smalltools/daemon/run/，
+# 不再污染 smalltools 根；HERE 仍指 smalltools 根（脚本按此拼接）。
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _TOOLS = os.path.dirname(_HERE)
 _ROOT = os.path.dirname(_TOOLS)
@@ -58,6 +58,8 @@ HERE = _TOOLS
 ROOT = _ROOT
 DATA = os.path.join(ROOT, "data")
 RECORDS = os.path.join(HERE, "_records")
+RUN = os.path.join(_HERE, "run")            # 运行态文件（pid/meta/log/lock）
+os.makedirs(RUN, exist_ok=True)
 STATE = os.path.join(RECORDS, "_daemons.json")
 STALE_MIN = 20          # 心跳超时（分钟）
 TAIL_LINES = 30
@@ -90,12 +92,12 @@ ALIAS = {"holdings": "holdings_flow", "holding_flow": "holdings_flow"}
 
 
 def _pid_file(tag):
-    return os.path.join(HERE, "_daemon_%s.pid" % tag)
+    return os.path.join(RUN, "_daemon_%s.pid" % tag)
 
 
 def _meta_file(tag):
     """守护元信息（启动时间等）。与 pid 文件分开存，避免破坏 pid 文件的纯数字格式。"""
-    return os.path.join(HERE, "_daemon_%s.meta.json" % tag)
+    return os.path.join(RUN, "_daemon_%s.meta.json" % tag)
 
 
 def _read_started_at(tag):
@@ -110,11 +112,11 @@ def _read_started_at(tag):
 
 def _log_file(tag):
     """守护日志文件。module 型守护（data_api/relay）写 AutoQuant/logs/autoquant.log，
-    由 DAEMONS 的 "log" 字段显式指定；其余守护写 smalltools/_daemon_<tag>.log。"""
+    由 DAEMONS 的 "log" 字段显式指定；其余守护写 smalltools/daemon/run/_daemon_<tag>.log。"""
     custom = (BY_NAME.get(tag) or {}).get("log")
     if custom:
         return custom if os.path.isabs(custom) else os.path.join(ROOT, custom)
-    return os.path.join(HERE, "_daemon_%s.log" % tag)
+    return os.path.join(RUN, "_daemon_%s.log" % tag)
 
 
 def _read_pid(tag):
@@ -295,7 +297,7 @@ except Exception:                                            # noqa: BLE001
 
 
 def _lock_file(tag):
-    return os.path.join(HERE, "_daemon_%s.lock" % tag)
+    return os.path.join(RUN, "_daemon_%s.lock" % tag)
 
 
 @contextlib.contextmanager

@@ -28,8 +28,8 @@ from collections import Counter, defaultdict
 sys.path.insert(0, TOOLS)
 
 from backtest.backtest_guangmo import analyze_snaps, PARAMS
-from bt.full_cycle_backtest import load_cache, market_state, simulate_trade, stats, SELL_RULES
-from bt.walk_forward import (PERIODS, RULES_KEY, INDEXES, STATES, RECORD_DIR,
+from bt.regime.full_cycle_backtest import load_cache, market_state, simulate_trade, stats, SELL_RULES
+from bt.forward.walk_forward import (PERIODS, RULES_KEY, INDEXES, STATES, RECORD_DIR,
                            HOLD_GRIDS, STREAK_GRID, NEXTDAY_GRID)
 
 LOOKBACK = {"中线": 15, "长线": 30}      # 事后持有交易日

@@ -23,7 +23,7 @@ from screen.pool_filters import extra_filter, set_filters, build_sector_ret_tabl
 from kline import kline_store as _kline_store 
 
 CACHE = _kline_store.store_path()
-EXTRA = os.path.join(TOOLS, "_aug_extra.json")
+EXTRA = os.path.join(TOOLS, "data", "_aug_extra.json")
 
 AGRI = ["sh601952", "sh600598", "sz000998", "sz002041", "sh600354", "sz002385"]
 COAL = ["sh601001", "sh600985", "sh601898", "sh601666"]

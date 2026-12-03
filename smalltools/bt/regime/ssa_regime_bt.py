@@ -24,9 +24,9 @@ SSA 分解口径复用 maosheng `_ssa_t0_engine.decompose`：trend = 第1主成�
 
 输出：data/_stats/ssa_regime_bt_{source}.json
 用法：
-  python smalltools/bt/ssa_regime_bt.py                     # 1H 全池
-  python smalltools/bt/ssa_regime_bt.py --source day --step 10
-  python smalltools/bt/ssa_regime_bt.py --max-stocks 20 --step 12   # 试跑
+  python smalltools/bt/regime/ssa_regime_bt.py                     # 1H 全池
+  python smalltools/bt/regime/ssa_regime_bt.py --source day --step 10
+  python smalltools/bt/regime/ssa_regime_bt.py --max-stocks 20 --step 12   # 试跑
 """
 import os
 import sys
@@ -210,7 +210,7 @@ def main():
         print("无样本")
         return 1
 
-    out = dict(ts=TODAY, source=a.source, cmd="python smalltools/bt/ssa_regime_bt.py --source %s" % a.source,
+    out = dict(ts=TODAY, source=a.source, cmd="python smalltools/bt/regime/ssa_regime_bt.py --source %s" % a.source,
                stocks=len(codes), samples=len(rows),
                params=dict(w=W, l=a.l, step=a.step, hs=HS, capture=CAPTURE, fee=FEE),
                regimes={}, features={}, strategy={})

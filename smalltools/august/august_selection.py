@@ -20,9 +20,9 @@ import requests
 
 sys.path.insert(0, TOOLS)
 sys.path.insert(0, ROOT)
-from bt.full_cycle_backtest import load_cache  # noqa: E402
+from bt.regime.full_cycle_backtest import load_cache  # noqa: E402
 from backtest.backtest_guangmo import PARAMS, analyze_snaps, fetch_tencent  # noqa: E402
-from bt import walk_forward as wf # noqa: E402
+from bt.forward import walk_forward as wf # noqa: E402
 
 HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
@@ -126,7 +126,7 @@ mktcap = fetch_mktcap(all_secids)
 print("总市值获取 %d/%d 只" % (len(mktcap), len(all_secids)), flush=True)
 
 # ── 3. 本月信号 ────────────────────────────────────────────────────────
-sigs = json.load(open(os.path.join(TOOLS, "_august_sigs.json"), encoding="utf-8"))
+sigs = json.load(open(os.path.join(TOOLS, "data", "_august_sigs.json"), encoding="utf-8"))
 all_dates = sorted({d for e in cache.values() for s in e.get("snaps", []) for d in [s["date"]]})
 date_to_idx = {d: i for i, d in enumerate(all_dates)}
 

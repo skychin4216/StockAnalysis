@@ -18,7 +18,7 @@
      看最高组 vs 最低组的真实前向收益差（多空 spread）。这是检验「有没有 alpha」最直接的口径。
 
 结论落：data/_stats/fourier_cycle.json（供 docs 引用）
-用法： python smalltools/bt/fourier_cycle.py [--step 10] [--k 5] [--h 5,10,20]
+用法： python smalltools/bt/regime/fourier_cycle.py [--step 10] [--k 5] [--h 5,10,20]
 """
 import os
 import sys
@@ -151,7 +151,7 @@ def main():
     HS = [int(v) for v in a.h.split(",")]
 
     store = load()
-    out = dict(ts=TODAY, cmd="python smalltools/bt/fourier_cycle.py", k=a.k,
+    out = dict(ts=TODAY, cmd="python smalltools/bt/regime/fourier_cycle.py", k=a.k,
                window=a.w, horizons=HS, spectra={}, index_test={}, cross_section={})
 
     print("=" * 78)

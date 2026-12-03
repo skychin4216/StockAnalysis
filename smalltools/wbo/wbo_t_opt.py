@@ -24,7 +24,7 @@ ROOT=os.path.dirname(TOOLS)
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 from kline import kline_store as K 
-from wbo_t_bt import build_series
+from bt.wbo_t_bt import build_series
 
 OUT=os.path.join(ROOT,'data','_stats','wbo_t_opt.json')
 COST=0.2; T_RATIO=1.0/3

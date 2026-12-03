@@ -230,7 +230,7 @@ def _first_limit_section():
         j = None
     if j is None:
         try:
-            import first_limit_bt as FL
+            from bt.pattern import first_limit_bt as FL 
             FL.run()
             j = json.load(open(p, encoding="utf-8"))
         except Exception as e:  # noqa: BLE001

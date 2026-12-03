@@ -147,6 +147,7 @@ daemon/daemon_ctl.py  （状态机：start/stop/restart/status/logs/send）
 | 选股台账 | `data/selection_records/` | `_pick_ledger.jsonl` 等 |
 | 统计结论 | `data/_stats/*.json` | 与 `docs/量化统计与算法手册.md` 一一对应 |
 | 运行期记录 | `smalltools/_records/` | 推送/扫描中间产物，可清 |
+| 守护运行态 | `smalltools/daemon/run/` | pid/meta/log/lock/deps/节奏，可清 |
 | 临时脚本 / 测试输出 | 仓库根 `tmp/`、`output/` | 不允许再落 smalltools 下 |
 | 快照缓存 | `smalltools/data/` | `_etf_cache.json` 等，不进 git 大文件 |
 | 图表产物 | `output/diagrams/`（仓库根） | `generate_diagrams.py` 输出 |

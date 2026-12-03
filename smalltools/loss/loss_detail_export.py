@@ -24,7 +24,7 @@ from kline import kline_store as K
 from phase import phase4_indicators as PI 
 from sector.sector_extra_map import EXTRA_SECTORS
 from wave.wave_sector_atr_fit import build, exit_atr
-from sector_rotation_gate_bt import board_ret_series
+from bt.regime.sector_rotation_gate_bt import board_ret_series
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'wave_loss_detail.csv')
 COST = 0.3

@@ -29,7 +29,7 @@ HERE = TOOLS
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from bt.full_cycle_backtest import (  # noqa: E402
+from bt.regime.full_cycle_backtest import (  # noqa: E402
     load_cache, market_state, sell_rule_for, T_UP_PCT, T_DOWN_PCT,
 )
 from workbench.self_review import (  # noqa: E402

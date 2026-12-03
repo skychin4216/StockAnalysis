@@ -9,7 +9,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 HERE = TOOLS
 sys.path.insert(0, HERE)
-from bt.full_cycle_backtest import (load_cache, collect_signals, simulate_trade,
+from bt.regime.full_cycle_backtest import (load_cache, collect_signals, simulate_trade,
                                   SELL_RULES, LOT_SIZE)
 
 CR, CMIN, ST = 0.0001, 0.0, 0.001  # 真实费率（万1/免5）

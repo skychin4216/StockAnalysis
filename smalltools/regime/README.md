@@ -1,6 +1,6 @@
-# `smalltools/regime` — 市场状态系数
+# `smalltools/regime` — 大盘与周期
 
-regime 系数的拟合与退出策略实验
+牛熊/周期/风格/板块轮动的分档回测
 
 - 脚本数：**3**
 - 索引：上级 [`../README.md`](../README.md)、架构 [`../ARCHITECTURE.md`](../ARCHITECTURE.md)

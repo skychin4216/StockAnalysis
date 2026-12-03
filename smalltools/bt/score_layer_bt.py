@@ -21,7 +21,7 @@ sys.path.insert(0, TOOLS)
 from bisect import bisect_left
 
 sys.path.insert(0, os.path.dirname(__file__))
-from bt.full_cycle_backtest import load_cache          # 复用缓存加载
+from bt.regime.full_cycle_backtest import load_cache          # 复用缓存加载
 from ai import agent_score_layer as sl # 复用离线打分原语
 
 STEP = 8                            # 信号采样步长（交易日）

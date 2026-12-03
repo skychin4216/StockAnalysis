@@ -46,7 +46,7 @@ for _p in (_TOOLS, _ROOT):
         _sys.path.insert(0, _p)
 
 from screen import etf_holdings as EH # noqa: E402
-import national_flow as NF  # noqa: E402
+from securities import national_flow as NF # noqa: E402
 
 DATA_DIR = _os.path.join(_ROOT, "data")
 OUT_FILE = _os.path.join(DATA_DIR, "_national_flow_fit.json")

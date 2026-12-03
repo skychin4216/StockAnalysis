@@ -26,7 +26,7 @@ HERE = TOOLS
 sys.path.insert(0, HERE)
 REC_DIR = os.path.join(HERE, "_records")
 
-from bt.full_cycle_backtest import (  # noqa: E402
+from bt.regime.full_cycle_backtest import (  # noqa: E402
     load_cache, simulate_trade, stats, sell_rule_for,
 )
 
