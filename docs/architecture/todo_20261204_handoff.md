@@ -2,7 +2,7 @@
 
 > 用途：上一个会话上下文（token 窗口）用完，把**已完成 / 待完成 / 卡点 / 验证命令**固化在这里。
 > 新开一个会话，第一句说「按 `docs/architecture/todo_20261204_handoff.md` 继续」，即可无缝接上。
-> 当前分支：`dev` = `main` = 远端 `alpha/dev` = `alpha/main` = `656ac4e1`，工作区干净。
+> 当前分支：`dev` = `main` = `alpha/dev` = `alpha/main`；**A/B/C/E 已完成，D 完成第一步（cache 桶）**。
 
 ---
 
@@ -38,7 +38,7 @@
 
 ## 2. 待完成（按优先级，含精确落点）
 
-### A. APK 读 `board_members`（用户最痛：龙头页/股池「正在取成分→限流」）
+### A. APK 读 `board_members`（用户最痛：龙头页/股池「正在取成分→限流」）—— ✅ 已完成 2026-12-04
 PC 已经把成分下发到 `push_latest.json` 顶层 `board_members = {count, items:{板块名: [sh600000,...]}}`。
 
 APK 侧要改 3 处：
@@ -54,29 +54,29 @@ APK 侧要改 3 处：
 
 验证：`./gradlew.bat :app:compileDebugKotlin` + 断网进龙头页看是否仍有成分。
 
-### B. 002177 等票「没有名称」
+### B. 002177 等票「没有名称」—— ✅ 已完成（PC names 映射 + APK nameOf）
 根因：`data/candidate_universe.json` 只存代码，APK 本地无该票日线时名称为空（数据里名字都在，
 如 002177=御银股份，见 `data/_market_snapshot.json`）。
 1. `smalltools/tools/data/gen_candidate_universe.py`：输出增加 `names: {code: 名称}`（从 `_market_snapshot.json` 取）。
 2. APK `strategy/data/CandidatePool.kt`：解析 `names`，暴露 `nameOf(code)`；列表渲染时用它兜底。
 
-### C. 全量跑批器（用户要求「所有文件夹里的文件全部跑一次」）
+### C. 全量跑批器 —— ✅ 已完成（816 脚本：help_ok 396 / TIMEOUT 9 / no_cli 411）
 新建 `smalltools/tools/verify/run_all_scripts.py`：
 - 遍历 `smalltools/**/*.py`（812 个），对每个用 `subprocess.run([sys.executable, f, "--help"], timeout=8)`
 - 记录 exit / 是否 argparse / 是否超时 / 首行，落 `data/stats/script_run_report.json`
 - 结论分三类：`help_ok` / `runs_ok`(无 argparse 但正常退出) / `fail`
 - **只删**「fail 且 grep 全仓零引用」的，删除前列清单给用户看
 
-### D. `data/` 根 600+ json 归类（用户已同意）
+### D. `data/` 根 600+ json 归类 —— 🟡 缓存桶已完成（15 个 → data/cache/，且不入库）
 保守三桶：`data/cache/`（`*cache*`）、`data/picks/`（`*_picks/_pool/_ambush*/candidate*`）、
 `data/stats/`（`*_bt*`、统计结论）。做法：先 `git mv`，再全仓替换字面路径并 `compileall` 验证；
 **每桶单独一次提交**，避免一次性炸掉所有读取方。
 
-### E. GUI `--danger`
+### E. GUI `--danger` —— ✅ 已完成（只记录；真点需 --danger-click + AQ_DRY=1）
 `tools/gui_tab_smoke.py` 加 `--danger`：放开 DANGER_KW，但必须先设 `AQ_DRY=1`，
 并在点击前把风险按钮文案记进 `data/stats/gui_verify.json` 的 `actions[].danger=true`。
 
-### F. 五项功能（用户点名的第五组）
+### F. 五项功能（用户点名的第五组）—— ⬜ 未开始
 1. **K线维护/云同步/事件新闻进 exe UI**：先看 `AutoQuant/ui/gui/ops_tab.py`（「运维命令」页）已有哪些按钮，
    缺的补 `row()`；后端脚本已存在（`kline/*`、`cloud/*`、`news/*`）。
 2. **期货实盘监控（vnpy）正式化**：`live/vnpy_broker.py` + `AutoQuant/ui/gui/qmt_monitor_tab.py` 参照；
