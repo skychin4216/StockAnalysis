@@ -24,7 +24,7 @@ from kline import kline_store as K
 from wave.wave_system_bt import build_turn_maps
 from node.node_ablation_bt import fwd_ret
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'obv_sector_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'obv_sector_bt.json')
 COST = 0.2
 
 # 板块映射（按代码前缀+名称关键词，覆盖全池）

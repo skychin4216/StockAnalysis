@@ -2,7 +2,7 @@
 """Inbox 自动分析（2026-09-15 新增：CS 网页 ↔ PC 后台进程互通的「上传素材」入口）。
 
 工作流：
-  1. 用户上传文本 / 日志 / CSV 到 `data/_inbox/`（CS 网页与 PC 本地共享同一根目录）
+  1. 用户上传文本 / 日志 / CSV 到 `data/inbox/`（CS 网页与 PC 本地共享同一根目录）
      - PC 端：直接拖入；CS 端：在文件树右键上传或粘贴保存到此路径
   2. 守护 `_publish_candidates.daemon_serve` 每 60 秒扫描一次
      - 新文件 → 自动分类（文本 / 日志 / CSV）→ 启发式提取关键指标 → 写 outbox 报告
@@ -21,8 +21,8 @@
       列头、前 3 行样本、各列类型推断（数字/文本/日期）、列统计（均值/中位/最大）
 
 输出：
-  - `data/_outbox/<原名>.md`：可读分析报告（推送到微信的概要来源）
-  - `data/_outbox/<原名>.json`：结构化结果（便于 agent 二次处理）
+  - `data/outbox/<原名>.md`：可读分析报告（推送到微信的概要来源）
+  - `data/outbox/<原名>.json`：结构化结果（便于 agent 二次处理）
 """
 import datetime
 import json
@@ -38,8 +38,8 @@ import time
 import traceback
 
 _ROOT = ROOT
-INBOX = os.path.join(_ROOT, "data", "_inbox")
-OUTBOX = os.path.join(_ROOT, "data", "_outbox")
+INBOX = os.path.join(_ROOT, "data", "inbox")
+OUTBOX = os.path.join(_ROOT, "data", "outbox")
 PROCESSED = os.path.join(_ROOT, "data", "_processed")
 
 _TEXT_EXT = {".txt", ".md", ".py", ".json", ".js", ".ts", ".html", ".xml", ".yaml", ".yml", ".ini", ".cfg", ".sh", ".sql", ".tex"}

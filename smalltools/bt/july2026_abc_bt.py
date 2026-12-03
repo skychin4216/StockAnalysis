@@ -12,7 +12,7 @@
       (a) 闸门放行日买入 的前向5/10/20日收益
       (b) 闸门拦截日若强行买入 的前向收益（反事实，看闸门是否避损）
   · 波段划分：A浪 6/30-7/17、B浪 7/18-7/23反弹、C浪 7/24-8/3
-输出：data/_stats/july2026_abc_bt.json
+输出：data/stats/july2026_abc_bt.json
 """
 from __future__ import print_function
 import argparse,json,os,sys,statistics

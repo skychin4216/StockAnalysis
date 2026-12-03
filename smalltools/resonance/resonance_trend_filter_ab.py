@@ -12,7 +12,7 @@
 不改生产代码，纯对照。
 
 用法：python -u smalltools/resonance/resonance_trend_filter_ab.py [--max-codes 300]
-输出：data/_stats/resonance_trend_filter_ab.json
+输出：data/stats/resonance_trend_filter_ab.json
 """
 from __future__ import print_function
 import argparse
@@ -35,7 +35,7 @@ from resonance import resonance_signals as S
 from resonance import resonance_trade as RT 
 from screen import trend_gate as T 
 
-OUT = os.path.join(ROOT, "data", "_stats", "resonance_trend_filter_ab.json")
+OUT = os.path.join(ROOT, "data", "stats", "resonance_trend_filter_ab.json")
 START = "2024-01-01"
 MIN_BARS = 70
 

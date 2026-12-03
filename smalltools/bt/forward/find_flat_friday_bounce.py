@@ -7,7 +7,7 @@
 3. 周五先反弹：11-27 当日涨幅 >= 2%（或收阳且涨幅前25%），且放量（量比近5日>=1.2）
 4. 结合底部反转形态（_reversal_patterns）优先
 
-输出 data/_stats/flat_friday_bounce_20261128.json
+输出 data/stats/flat_friday_bounce_20261128.json
 """
 from __future__ import print_function
 import io, json, os, sys, statistics
@@ -21,7 +21,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from kline import kline_store as K 
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'flat_friday_bounce_20261128.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'flat_friday_bounce_20261128.json')
 ASOF = '2026-11-27'
 
 

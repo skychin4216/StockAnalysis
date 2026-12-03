@@ -10,7 +10,7 @@
 
 非交易日（周六/盘后）默认被 `push_channel.push_gate_ok` 拦住，演练时进程内设
 `PUSH_DEBUG=1` 放行；每步异常时降级为一条同类摘要推送，保证四类都有实发记录。
-结果写 `data/_stats/push_drill_YYYYMMDD.json`。
+结果写 `data/stats/push_drill_YYYYMMDD.json`。
 
 用法：
   python smalltools/push/push_drill.py --dry      # 只预演不发送
@@ -90,7 +90,7 @@ def run(push=True, skip_round=False):
         results.append(rec)
         print("[%s] %s %.1fs %s" % (name, status, rec["elapsed_s"], rec["detail"][:120]))
 
-    out = os.path.join(ROOT, "data", "_stats",
+    out = os.path.join(ROOT, "data", "stats",
                        "push_drill_%s.json" % dt.date.today().strftime("%Y%m%d"))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:

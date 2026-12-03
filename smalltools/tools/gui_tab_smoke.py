@@ -5,11 +5,11 @@
   1) 递归遍历所有 QTabWidget → 逐个 setCurrentIndex + 强制 LazyTab 实例化，记录构造耗时与异常；
   2) 每个页面找「主动作」按钮（刷新/加载/查询/更新/重算/扫描/运行/开始/打开），离屏真点一次，
      记录耗时 + 状态文本；
-  3) 结果落 data/_stats/gui_verify.json，并在 stdout 打表。
+  3) 结果落 data/stats/gui_verify.json，并在 stdout 打表。
 
 用法：python smalltools/tools/gui_tab_smoke.py [--click] [--wait 1200]
   不加 --click 只验证 75 个页面能否实例化；加 --click 再对每个叶子页点一次主动作按钮。
-  结果落 data/_stats/gui_verify.json（页面耗时/异常/按钮状态）。
+  结果落 data/stats/gui_verify.json（页面耗时/异常/按钮状态）。
 """
 import json
 import os
@@ -182,7 +182,7 @@ def main():
            'total_s': round(time.time() - t_app, 1),
            'mainwindow_init_s': round(init_s, 2),
            'pages': uniq, 'actions': clicked}
-    out = os.path.join(ROOT, 'data', '_stats', 'gui_verify.json')
+    out = os.path.join(ROOT, 'data', 'stats', 'gui_verify.json')
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, 'w', encoding='utf-8') as f:
         json.dump(res, f, ensure_ascii=False, indent=1)

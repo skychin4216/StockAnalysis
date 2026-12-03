@@ -77,7 +77,7 @@ ALGO_CN = {
     "STAND_ASIDE": "不参与（空仓/只留1成，等指数转强）",
 }
 
-# ── §66 算法级 A/B 实测（2026-11-14，smalltools/bt/ab/algo_ab_bt.py，数据 data/_stats/algo_ab_bt.json）──
+# ── §66 算法级 A/B 实测（2026-11-14，smalltools/bt/ab/algo_ab_bt.py，数据 data/stats/algo_ab_bt.json）──
 # 717 只 × 2018 起 × 每 3 日采样，入场=当日收盘，5 日前向，扣 0.16% 双边成本（按暴露摊销）。
 # 值是**本金收益率 mean%**；括号内是该格实测最优（HOLD5/TREND/SCALE_OUT 三者同 5 日口径可比）。
 # 读法：①「跌落/跌透」格 HOLD5 最肥（破位+跌透 +1.03%）；②「指数强势」格 TREND 明显更好

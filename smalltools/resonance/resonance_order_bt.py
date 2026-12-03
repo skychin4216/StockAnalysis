@@ -7,7 +7,7 @@
 每组内对比 4 种买价：收盘 / T+1开盘 / 动态挂单 / 当日low(上限参照)。
 卖出统一：卖共振次日开盘（用户铁律：卖共振前不卖）。
 
-落盘 data/_stats/resonance_order_bt.json。
+落盘 data/stats/resonance_order_bt.json。
 """
 from __future__ import print_function
 import argparse
@@ -107,8 +107,8 @@ def main():
         "group_all": stat(all_rows_a),
         "group_valid_only": stat(all_rows_b),
     }
-    os.makedirs(os.path.join(ROOT, "data", "_stats"), exist_ok=True)
-    path = os.path.join(ROOT, "data", "_stats", "resonance_order_bt.json")
+    os.makedirs(os.path.join(ROOT, "data", "stats"), exist_ok=True)
+    path = os.path.join(ROOT, "data", "stats", "resonance_order_bt.json")
     with open(path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
     for g in ("group_all", "group_valid_only"):

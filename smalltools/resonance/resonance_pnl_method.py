@@ -13,7 +13,7 @@
   E 挂单价→卖共振【推荐】信号日算低吸挂单价(均线下方)，T+1 若 low≤挂单价则成交，
                         否则踏空；卖共振次日开盘卖。全程无未来函数、可执行。
 
-落盘 data/_stats/resonance_pnl_method.json。
+落盘 data/stats/resonance_pnl_method.json。
 """
 from __future__ import print_function
 import argparse
@@ -134,8 +134,8 @@ def main():
                       "A仅趋势方向非收益；D为理想上限(实盘难达)；B/C买价偏高。",
         "summary": summary, "rows": rows,
     }
-    os.makedirs(os.path.join(ROOT, "data", "_stats"), exist_ok=True)
-    path = os.path.join(ROOT, "data", "_stats", "resonance_pnl_method.json")
+    os.makedirs(os.path.join(ROOT, "data", "stats"), exist_ok=True)
+    path = os.path.join(ROOT, "data", "stats", "resonance_pnl_method.json")
     with open(path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
     print("=" * 70)

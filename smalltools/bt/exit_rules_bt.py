@@ -16,7 +16,7 @@ S9 ATR止盈3x全卖 + 时间止损10日
 S10 移动止损1.5xATR（更紧）
 S11 移动止损3xATR（更宽）
 
-输出：data/_stats/exit_rules_bt.json
+输出：data/stats/exit_rules_bt.json
 """
 from __future__ import print_function
 import json, os, sys, statistics
@@ -32,7 +32,7 @@ from phase import phase4_indicators as PI
 from sector.sector_extra_map import EXTRA_SECTORS
 from wave.wave_sector_atr_fit import build
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'exit_rules_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'exit_rules_bt.json')
 COST = 0.3
 
 

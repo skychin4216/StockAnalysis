@@ -20,7 +20,7 @@
 口径：kline_store 日线全池（剔除 ETF/指数，需 ≥400 根）；前低 = 近 20 日最低收盘；
       破低 = 之后 5 日内最低收盘 < 前低 × 0.99；收益按收盘到收盘，剔除 ±30% 脏数据跳变。
 
-输出：data/_stats/nshape_break.json
+输出：data/stats/nshape_break.json
 用法： python smalltools/signals/nshape_break.py [--step 2]
 """
 import os
@@ -36,7 +36,7 @@ from datetime import date
 import numpy as np
 
 ROOT = os.path.dirname(HERE)
-OUT = os.path.join(ROOT, "data", "_stats", "nshape_break.json")
+OUT = os.path.join(ROOT, "data", "stats", "nshape_break.json")
 TODAY = date.today().strftime("%Y%m%d")
 
 

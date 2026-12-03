@@ -14,7 +14,7 @@ v2 每天重算序列太慢；v3 一次性算 chan3/buy_t/sell_t，但交易时�
 底仓：pos60<=35，持有250日；T仓30%；单边成本0.1%。
 策略：
   T0 死拿 / T1 WBO(滞后2确认) / T2 ATR / T3 WBO+连跌2日 / T4 网格2%
-输出 data/_stats/highyield_t_bt3.json
+输出 data/stats/highyield_t_bt3.json
 """
 from __future__ import print_function
 import os
@@ -32,7 +32,7 @@ from kline import kline_store as K
 from wave.wave_fractal_bt import chan3
 from wave.wave_system_bt import build_turn_maps
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'highyield_t_bt3.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'highyield_t_bt3.json')
 HOLD = 250
 COST_SIDE = 0.1
 T_RATIO = 0.3

@@ -23,7 +23,7 @@ python smalltools/report/ledger_bucket_calib.py                 # 看攒了多�
 python smalltools/report/ledger_bucket_calib.py --emit          # 达标后产出 data/_bucket_weights.json
 python smalltools/report/ledger_bucket_calib.py --min-days 28   # 放到 4 周才出手
 ```
-结果：`data/_stats/ledger_bucket_calib.json`（含进度、桶表、权重）。
+结果：`data/stats/ledger_bucket_calib.json`（含进度、桶表、权重）。
 """
 import argparse
 import datetime
@@ -42,7 +42,7 @@ ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-OUT_STATS = os.path.join(ROOT, "data", "_stats", "ledger_bucket_calib.json")
+OUT_STATS = os.path.join(ROOT, "data", "stats", "ledger_bucket_calib.json")
 OUT_WEIGHTS = os.path.join(ROOT, "data", "_bucket_weights.json")
 
 

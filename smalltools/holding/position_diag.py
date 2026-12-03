@@ -152,7 +152,7 @@ def diag(code, cost=None, qty=None, asof=None):
     # ⑥ 宏观：加息阶段
     macro = None
     try:
-        p = os.path.join(DATA, "_stats", "fed_cycle_bt.json")
+        p = os.path.join(DATA, "stats", "fed_cycle_bt.json")
         if os.path.exists(p):
             with open(p, encoding="utf-8") as f:
                 cur = (json.load(f) or {}).get("current") or {}

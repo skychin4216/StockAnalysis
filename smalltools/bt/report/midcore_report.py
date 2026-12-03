@@ -24,7 +24,7 @@ sys.path.insert(0, TOOLS)
 from collections import Counter
 
 ROOT = _ROOT
-STATS = os.path.join(ROOT, "data", "_stats", "midcore_attribution.json")
+STATS = os.path.join(ROOT, "data", "stats", "midcore_attribution.json")
 FEATS = os.path.join(ROOT, "data", "_midcore_features.jsonl")
 DOC = os.path.join(ROOT, "docs", "量化统计与算法手册.md")
 SCRIPTS = os.path.join(ROOT, "smalltools", "SCRIPTS.md")
@@ -135,7 +135,7 @@ python smalltools/midcore_detect.py
 python smalltools/midcore_profile.py
 python smalltools/midcore_report.py
 ```
-机器可读：`data/_stats/midcore_attribution.json`；逐样本：`data/_midcore_board_index.json`、`data/_midcore_leaders.jsonl`、`data/_midcore_features.jsonl`。
+机器可读：`data/stats/midcore_attribution.json`；逐样本：`data/_midcore_board_index.json`、`data/_midcore_leaders.jsonl`、`data/_midcore_features.jsonl`。
 """.format(
         n_all=n_all, n_l=n_l,
         sample_lines="\n".join(sample_lines),
@@ -152,7 +152,7 @@ python smalltools/midcore_report.py
 
 - 四阶段流水线：`midcore_index.py`（496板块从 kline_store 等权合成指数，2024起702日）→ `midcore_detect.py`（830启动段 + 段内持续领涨票，剔一日游/脉冲崩塌）→ `midcore_profile.py`（启动前行为+财务特征归因）→ `midcore_report.py`（落手册 §141）。
 - 判据：段内收益前3 + 上涨天数≥55% + 最大单日涨幅≤总涨幅50% + 段内最大回撤<15%；**不设市值/机构门槛**，段后收益只做验证标签。
-- 产出：`data/_midcore_board_index.json` / `data/_midcore_leaders.jsonl` / `data/_midcore_features.jsonl` / `data/_stats/midcore_attribution.json`。
+- 产出：`data/_midcore_board_index.json` / `data/_midcore_leaders.jsonl` / `data/_midcore_features.jsonl` / `data/stats/midcore_attribution.json`。
 - 实测：{n_all} 候选 / {n_l} 中军；核心结论=启动前特征无区分度（机构共识事后确认），启动前20日涨幅低档段后+0.29%/胜51% vs 高档−3.96%/胜41% → 不追高。
 """.format(n_all=n_all, n_l=n_l)
     with io.open(SCRIPTS, "a", encoding="utf-8") as f:

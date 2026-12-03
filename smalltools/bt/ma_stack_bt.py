@@ -8,7 +8,7 @@
   · 数据卫生：剔除 close<=0 与单日 |涨跌|>21% 的坏点（前复权加法复权的负价/毛刺）；
   · 分档：pos60 = 当日收盘在近 60 日最高/最低之间的位置（0=贴近60日低，1=贴近60日高）。
 
-输出：data/_stats/ma_stack_bt.json（机器可读）+ 控制台摘要。
+输出：data/stats/ma_stack_bt.json（机器可读）+ 控制台摘要。
 
 用法：
   python smalltools/ma_stack_bt.py --step 5 --start 2015-01-01
@@ -42,7 +42,7 @@ SMALL = os.path.join(BASE, "smalltools")
 if SMALL not in sys.path:
     sys.path.insert(0, SMALL)
 
-OUT = os.path.join(BASE, "data", "_stats", "ma_stack_bt.json")
+OUT = os.path.join(BASE, "data", "stats", "ma_stack_bt.json")
 PCT = chr(37)
 
 

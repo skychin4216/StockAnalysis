@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """板块行情启动识别器（2026-11-22）—— 基于24科技/26银行启动特征统计。
 
-共同启动特征（data/_stats/sector_regime_study.json）：
+共同启动特征（data/stats/sector_regime_study.json）：
   ret20 -4~6%、ret60 -9~12%、pos20≈-3.5%、pos60≈-6%、BBW分位72~74、OBV下行、RSI超卖
 两类差异：
   科技型：RSI6≈34、pos60range≈24(已从低点反弹)、vol_ratio>1(放量) → 确认后追

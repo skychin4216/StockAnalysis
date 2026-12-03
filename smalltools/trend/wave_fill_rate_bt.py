@@ -8,7 +8,7 @@
 - 踏空的机会成本（没成交但后来涨了）
 
 另含**交易成本**：佣金0.025%*2 + 印花税0.05%(卖) + 滑点0.1% ≈ 0.3%双边。
-输出：data/_stats/wave_fill_rate_bt.json
+输出：data/stats/wave_fill_rate_bt.json
 """
 from __future__ import print_function
 import os

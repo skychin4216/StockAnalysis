@@ -899,7 +899,7 @@ def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
     elif _mact == 'HOLD' and st in (BUY, RTS):
         score -= 6; bd.append('手册闸-6(未达做T门槛,不动手)')
     # (8f) 2026-11-27 盘前强信号计划（WR<10/>90 + %B + OBV + 1.5ATR + 振幅>=3%）
-    # 回测 249笔 单笔+0.149% 胜47.4% 盈亏比1.44（data/_stats/wbo_t_opt.json）
+    # 回测 249笔 单笔+0.149% 胜47.4% 盈亏比1.44（data/stats/wbo_t_opt.json）
     _tp = extra.get('t_plan') or {}
     _tpa = _tp.get('action')
     if _tpa in ('BUY', 'RTS'):

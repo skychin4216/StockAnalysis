@@ -14,7 +14,7 @@
   ancestral_rules: 祖训加分
   RSI/WR: 作为硬条件时的贡献（已证实负）
 
-输出 data/_stats/node_impact_bt.json。
+输出 data/stats/node_impact_bt.json。
 """
 from __future__ import print_function
 import io, json, statistics, time
@@ -34,7 +34,7 @@ for _p in (_TOOLS, _ROOT):
 from kline import kline_store as K 
 from node.node_ablation_bt import SECTORS, fwd_ret, wbo_buy, amp_ok, obv_ok
 
-OUT = _os.path.join(_ROOT, 'data', '_stats', 'node_impact_bt.json')
+OUT = _os.path.join(_ROOT, 'data', 'stats', 'node_impact_bt.json')
 COST = 0.2
 
 

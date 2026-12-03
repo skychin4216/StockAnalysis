@@ -11,7 +11,7 @@
 
 输出分档统计：全样本 / 科创50闸门后 / 各板块
 并做参数敏感性（折价阈值 2/3/4/5%）
-输出：data/_stats/deep_final_bt.json
+输出：data/stats/deep_final_bt.json
 """
 from __future__ import print_function
 import json, os, sys, statistics
@@ -27,7 +27,7 @@ from sector.sector_extra_map import EXTRA_SECTORS
 from wave.wave_sector_atr_fit import build, exit_atr
 from screen.kechuang_gate_verify import kc_states
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'deep_final_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'deep_final_bt.json')
 COST = 0.3
 
 

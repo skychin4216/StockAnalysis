@@ -3,10 +3,10 @@
 
 上传内容：
 1. data/params/wave_profiles/**（板块/走势/全局参数）
-2. data/_stats/deep_final_bt.json（深度回测结果）
-3. data/_stats/wave_sector_atr_fit.json（板块ATR参数）
-4. data/_stats/kechuang_gate_verify.json（科创50闸门验证）
-5. data/_stats/exit_rules_bt.json（卖出规则对比）
+2. data/stats/deep_final_bt.json（深度回测结果）
+3. data/stats/wave_sector_atr_fit.json（板块ATR参数）
+4. data/stats/kechuang_gate_verify.json（科创50闸门验证）
+5. data/stats/exit_rules_bt.json（卖出规则对比）
 
 COS key 前缀：quant_params/20261123/
 """
@@ -30,10 +30,10 @@ from cloud import cos_utils
 PREFIX = 'quant_params/20261123/'
 FILES = [
     ('data/params/wave_profiles/index.json', 'wave_profiles_index.json'),
-    ('data/_stats/deep_final_bt.json', 'deep_final_bt.json'),
-    ('data/_stats/wave_sector_atr_fit.json', 'wave_sector_atr_fit.json'),
-    ('data/_stats/kechuang_gate_verify.json', 'kechuang_gate_verify.json'),
-    ('data/_stats/exit_rules_bt.json', 'exit_rules_bt.json'),
+    ('data/stats/deep_final_bt.json', 'deep_final_bt.json'),
+    ('data/stats/wave_sector_atr_fit.json', 'wave_sector_atr_fit.json'),
+    ('data/stats/kechuang_gate_verify.json', 'kechuang_gate_verify.json'),
+    ('data/stats/exit_rules_bt.json', 'exit_rules_bt.json'),
 ]
 
 

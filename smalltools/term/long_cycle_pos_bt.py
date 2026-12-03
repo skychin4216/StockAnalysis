@@ -24,7 +24,7 @@
     python smalltools/term/long_cycle_pos_bt.py --step 2         # 隔月，快一倍
     python smalltools/term/long_cycle_pos_bt.py --states OSCILLATION
 
-产物：`data/_stats/long_cycle_pos_bt.json`（逐票明细 + 分状态×分档汇总）
+产物：`data/stats/long_cycle_pos_bt.json`（逐票明细 + 分状态×分档汇总）
 """
 import argparse
 import datetime as dt
@@ -50,7 +50,7 @@ for _k in ("AGENT_ORDER_SCORE", "SCORE_LAYER"):
     os.environ[_k] = "off"
 os.environ.setdefault("AGENT_ORDER_MODE", "fused")
 
-OUT_JSON = os.path.join(ROOT, "data", "_stats", "long_cycle_pos_bt.json")
+OUT_JSON = os.path.join(ROOT, "data", "stats", "long_cycle_pos_bt.json")
 
 _STAKE_OF = {"BULLISH": "bullish", "OSCILLATION": "oscillation",
              "BEARISH": "bearish", "CRASH": "bearish"}

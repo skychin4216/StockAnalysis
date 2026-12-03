@@ -28,7 +28,7 @@
       ratio = mean / |mae|（单位风险收益，跨暴露可比；CASH=0）。
       表2 `*` = 全算法 ratio 最优（含带假设的 T 臂），`†` = 实测臂最优（HOLD5/TREND/SCALE_OUT）。
 
-产出：data/_stats/algo_ab_bt.json
+产出：data/stats/algo_ab_bt.json
 用法：python smalltools/bt/ab/algo_ab_bt.py [--start 2018-01-01] [--step 3]
 """
 import argparse
@@ -43,7 +43,7 @@ sys.path.insert(0, TOOLS)
 
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
-OUT = os.path.join(ROOT, "data", "_stats", "algo_ab_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "algo_ab_bt.json")
 
 from t import t_position as TP # noqa: E402
 from market import market_env as ME # noqa: E402

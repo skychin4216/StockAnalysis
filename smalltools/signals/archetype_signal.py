@@ -146,7 +146,7 @@ def signal(snaps, shape='HIGH_VOL', div_yield=None, i=None, ind=None, params=Non
     if ind is None: ind=compute(snaps)
     i=(len(snaps)-1) if i is None else i
     # 2026-11-21 回测定案：只有WEAVE专属显著优于默认(+1.644/5日)，
-    # HIGH_VOL/MID_VOL/LOW_VOL 专属均不如默认(见data/_stats/archetype_bt.json)，回退默认引擎。
+    # HIGH_VOL/MID_VOL/LOW_VOL 专属均不如默认(见data/stats/archetype_bt.json)，回退默认引擎。
     if shape=='WEAVE': return weave_signal(ind,i,snaps)
     from swing import swing_signal as SS 
     return SS.state_at(ind,i,params)

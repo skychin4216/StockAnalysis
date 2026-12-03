@@ -42,7 +42,7 @@ from bt.regime.sector_flow_bt import (  # noqa: E402
 )
 
 D = os.path.join(ROOT, "data")
-STATS_D = os.path.join(D, "_stats")
+STATS_D = os.path.join(D, "stats")
 OUT = os.path.join(STATS_D, "sector_flow_reverse.json")
 PCTS = (5, 10, 20, 30, 50)
 

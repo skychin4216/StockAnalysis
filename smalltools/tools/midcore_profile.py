@@ -10,7 +10,7 @@
 
 ## 输出
 `data/_midcore_features.jsonl`  每条带特征的样本
-`data/_stats/midcore_attribution.json`  机器可读归因统计
+`data/stats/midcore_attribution.json`  机器可读归因统计
 用法：python smalltools/midcore_profile.py
 """
 # --- 目录重构引导块（自动注入，勿删）---
@@ -36,7 +36,7 @@ STORE = os.path.join(ROOT, "data", "kline_store.json")
 LEADERS = os.path.join(ROOT, "data", "_midcore_leaders.jsonl")
 PERF = os.path.join(ROOT, "data", "_em_perf_hist.json")
 OUT = os.path.join(ROOT, "data", "_midcore_features.jsonl")
-STATS = os.path.join(ROOT, "data", "_stats", "midcore_attribution.json")
+STATS = os.path.join(ROOT, "data", "stats", "midcore_attribution.json")
 
 
 def load_json(p):

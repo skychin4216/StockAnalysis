@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""BB家族信号 → 选股加分（2026-11-21）—— bonus 全部来自 data/_stats/bb_family_bt.json 统计。
+"""BB家族信号 → 选股加分（2026-11-21）—— bonus 全部来自 data/stats/bb_family_bt.json 统计。
 
 依据《BB指标全解手册》三信号 + 背离，bonus 按"相对基准5日收益优势"标定(谨慎取整)：
   %B超卖<0        5日+1.17%/胜52.5%  vs 全样本~+0.4% → +5

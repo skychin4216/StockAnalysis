@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """选股质量闸门（2026-11-07 样本外正向规则落地，软降权不删票）。
 
-依据 `docs/量化统计与算法手册.md §51.2` / `data/_stats/pick_quality_gate.json`：
+依据 `docs/量化统计与算法手册.md §51.2` / `data/stats/pick_quality_gate.json`：
   · `low_pe`（0 < PE静 ≤ 50）是唯一 train/valid 双正规则：
     train alpha +2.60% / 合格率 37.8% / 盈亏比 2.03；
     valid alpha +2.87% / 合格率 65.5% / 盈亏比 1.62。

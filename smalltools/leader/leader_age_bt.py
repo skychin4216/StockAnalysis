@@ -8,7 +8,7 @@
      计算 AGE(t)=交易日数(START,t)/LIFE_h(默认 C=60)，并统计 t→t+5 / t+10 的收盘收益；
   3. 按 AGE 四档（<0.5 / 0.5~0.8 / 0.8~1.0 / >1.0）分桶，输出 n、均值、胜率、中位。
 
-产物：data/_stats/leader_age_bt.json
+产物：data/stats/leader_age_bt.json
 用法：python smalltools/leader/leader_age_bt.py [--period C] [--fwd 5,10]
 """
 import argparse
@@ -125,7 +125,7 @@ def main():
                                              r['win'] if r['win'] is not None else '-',
                                              r['median'] if r['median'] is not None else '-'))
 
-    p = os.path.join(ROOT, 'data', '_stats', 'leader_age_bt.json')
+    p = os.path.join(ROOT, 'data', 'stats', 'leader_age_bt.json')
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=1)

@@ -22,7 +22,7 @@ HERE = TOOLS; sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 from kline import kline_store as K 
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'bull_bear_anchor_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'bull_bear_anchor_bt.json')
 # 央国企/中字头锚（体量大、难操纵、异动含金量高）
 ANCHORS = ['sh601398','sh601939','sh601288','sh601988','sh601668','sh601390',
            'sh601857','sh600028','sh601088','sh600900','sh601318','sh600036']

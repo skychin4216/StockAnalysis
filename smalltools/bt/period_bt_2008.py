@@ -7,7 +7,7 @@
   中线 = 三态趋势（MA20上行+MACD，持有25日）
   长线 = 四相（低位高息周期性股票，pos60<=35 + 持有250日）
   对照 = 基线（任意日买入）
-输出 data/_stats/period_bt_2008.json
+输出 data/stats/period_bt_2008.json
 """
 from __future__ import print_function
 import json, os, sys, statistics
@@ -21,7 +21,7 @@ ROOT = os.path.dirname(HERE)
 from kline import kline_store as K 
 from wave.wave_main_battle import is_buy as wbo_buy
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'period_bt_2008.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'period_bt_2008.json')
 POL = ('base5','base25','base250','wbo5','wbo10','mid25','long250')
 COST = 0.2
 

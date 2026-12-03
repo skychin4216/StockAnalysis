@@ -48,7 +48,7 @@ from bt.forward.bear_rebound_bt import (  # noqa: E402
     build_bear_index, _snaps_of, _roll_pos, _ret_n, _fwd_extreme)
 
 DATA = os.path.join(_ROOT, "data")
-OUT_JSON = os.path.join(DATA, "_stats", "bear_sector_bt.json")
+OUT_JSON = os.path.join(DATA, "stats", "bear_sector_bt.json")
 
 
 def _sec_map():

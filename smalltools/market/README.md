@@ -25,7 +25,7 @@
 | `market_gate_prod.py` | 按市场匹配指数的生产闸门/加分（2026-11-23）。 | `python smalltools/market/market_gate_prod.py` |
 | `market_index_gate.py` | 按市场匹配指数的闸门（2026-11-23 用户纠错）—— 不同票看不同指数。 | `python smalltools/market/market_index_gate.py` |
 | `market_regime.py` | 大盘 regime 四档判定（2026-10-14，PC/exe 侧，与 APK 共用口径）。 | `python smalltools/market/market_regime.py` |
-| `market_reversal_live.py` | market_reversal_live.py - 放量反转实时检测（只读；只写 data/_stats/*.json） | `python smalltools/market/market_reversal_live.py` |
+| `market_reversal_live.py` | market_reversal_live.py - 放量反转实时检测（只读；只写 data/stats/*.json） | `python smalltools/market/market_reversal_live.py` |
 | `market_reversal_notify.py` | 大盘反转实时检测 + 微信通知（2026-11-29 用户任务2）。 | `python smalltools/market/market_reversal_notify.py` |
 | `market_scan.py` | 盘中情报扫描器：每 10 分钟收集 → 与上次快照对比 → 有变动才推送微信。 | `python smalltools/market/market_scan.py` |
 | `market_snapshot.py` | 全市场市值快照 + 板块分层清单生成器 —— 【低频任务：每周/换池时运行一次】。 | `python smalltools/market/market_snapshot.py` |

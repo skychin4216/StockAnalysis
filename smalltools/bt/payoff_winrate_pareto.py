@@ -13,7 +13,7 @@
 - 摆动组(同族取max)：WR1>85超卖 / RSI6 40-65 / SKDJ金叉
 - 乖离组：BIAS_QL < ATR自适应阈值
 - 一票否决：跌破中轨+M中轨向下 / MACD水下死叉 / RSI6>80
-输出：data/_stats/payoff_winrate_pareto.json
+输出：data/stats/payoff_winrate_pareto.json
 """
 from __future__ import print_function
 import argparse,json,os,sys,statistics,itertools

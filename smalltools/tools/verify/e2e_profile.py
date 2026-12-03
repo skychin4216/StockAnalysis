@@ -6,7 +6,7 @@
   - 每个 Tab widget 构造耗时（findChildren 前后差值）
   - 各 Python 模块 import 耗时（通过 import hook）
   - 后台线程启动（DAG/云端）
-输出 data/_stats/e2e_profile.json + 控制台 TOP10。
+输出 data/stats/e2e_profile.json + 控制台 TOP10。
 """
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
@@ -27,7 +27,7 @@ import json
 os.environ.pop('QT_QPA_PLATFORM', None)
 ROOT = _ROOT
 sys.path.insert(0, os.path.join(ROOT, 'AutoQuant'))
-OUT = os.path.join(ROOT, 'data', '_stats', 'e2e_profile.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'e2e_profile.json')
 
 from PyQt5.QtWidgets import QApplication, QTabWidget, QMessageBox
 from PyQt5.QtCore import QEventLoop, QTimer, QThread

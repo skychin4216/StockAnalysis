@@ -14,7 +14,7 @@
 用法：
   python smalltools/signals/signal_ledger.py sync           # 从当日产物同步进账本（幂等）
   python smalltools/signals/signal_ledger.py stat           # 按类型出前向统计
-  python smalltools/signals/signal_ledger.py stat --json    # 机器可读（写 data/_stats/signal_ledger.json）
+  python smalltools/signals/signal_ledger.py stat --json    # 机器可读（写 data/stats/signal_ledger.json）
   python smalltools/signals/signal_ledger.py append --type 抄底 --code sh600101 --date 2026-10-31
 
 数据源（sync）：
@@ -40,7 +40,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 LEDGER = os.path.join(ROOT, "data", "_signal_ledger.jsonl")
-OUT_JSON = os.path.join(ROOT, "data", "_stats", "signal_ledger.json")
+OUT_JSON = os.path.join(ROOT, "data", "stats", "signal_ledger.json")
 HORIZONS = (3, 5, 10, 20)
 WIN_T = 1.0      # 赚：≥ +1%
 QUA_T = 0.1      # 合格：≥ +0.1%（≈真实费用盈亏平衡）

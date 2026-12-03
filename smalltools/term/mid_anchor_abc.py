@@ -6,7 +6,7 @@
 - 每个反弹段起点，找出当时各板块内「20日涨幅前2 + 成交额前列」的票（重识别当时中军）
 - 统计当时的中军在反弹段内 是否领涨板块（涨幅>板块等权）+ 段后是否续跌（破位）
 
-输出 data/_stats/mid_anchor_abc_20261128.json
+输出 data/stats/mid_anchor_abc_20261128.json
 """
 from __future__ import print_function
 import io, json, os, sys, statistics, time

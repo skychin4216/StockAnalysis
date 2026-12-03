@@ -239,7 +239,7 @@ def candidates(store, max_items=5, min_strong=None):
             for i in ss: sell[i] = sell.get(i, 0) + 1
         last = len(snaps[-80:]) - 1
         # 2026-11-25 用户定稿：主战场 = 波谷+谷拐上买 / 波峰+峰拐下卖
-        # 共振不再是唯一硬门槛，而是「或」关系 + 加分项（data/_stats/wave_peak_trough_core.json）
+        # 共振不再是唯一硬门槛，而是「或」关系 + 加分项（data/stats/wave_peak_trough_core.json）
         _main_buy = False
         _main_mark = {}
         try:
@@ -286,7 +286,7 @@ def candidates(store, max_items=5, min_strong=None):
             # 因为主战场本身就是「波谷+谷拐上」的低吸逻辑（数据胜59.1%）。
             if bool(c["wave_allow"]) and order.get("trend") == "向下" and (buy.get(last, 0) >= min_strong or _main_buy):
                 cur = float(win[-1]["close"])
-                # 2026-11-22 网格回测(data/_stats/wave_grid_opt.json, 300只n=13720)：
+                # 2026-11-22 网格回测(data/stats/wave_grid_opt.json, 300只n=13720)：
                 # 3.0%低吸折扣+1.5%止盈 胜率88.1%，优于原1.5%折扣。
 
                 # 2026-11-22 §71.4：按票的走势/板块分组取参数（VOLATILE 6%/MID 5%/LOW 4%/WEAVE 2.5%）
@@ -452,7 +452,7 @@ def candidates(store, max_items=5, min_strong=None):
 "reason": ("[波段低吸] " if wave_mode else "") + order["reason"] + (" [BB:%s]" % ",".join(_bbboost.get("parts") or [])) + (" [WAVE:%s]" % _waveboost[1] if _waveboost[1] else ""),
             "ladder": ladder, "total_amount": round(sum(x["amount"] for x in ladder), 2),
 "quality": quality,  # 保留供GUI/诊断显示，但不再参与排序
-            # 2026-11-22 选股范式回测定案(data/_stats/selection_paradigm_bt.json)：
+            # 2026-11-22 选股范式回测定案(data/stats/selection_paradigm_bt.json)：
             # A原始(质量+共振) -0.562%/胜41.6% → B(+BB+Wave) -0.112% → C纯新 +0.527%/胜47.7%
             # 组件分解：C无四阶段 +0.761%/胜49.1%(最优)、C无共振 +0.640%。
             # 最终排序 = Wave历史加权 + BB加成（去掉质量分/共振/四阶段，它们只做过滤或单票风控）。
@@ -704,7 +704,7 @@ def _update_hold_state(holdings_path, code, patch):
 
 
 def take_profit_candidates(store, target_pct=None):
-    """2026-11-22 网格回测新增：持仓浮盈达 target% 即止盈（胜率关键，data/_stats/wave_grid_opt.json）。
+    """2026-11-22 网格回测新增：持仓浮盈达 target% 即止盈（胜率关键，data/stats/wave_grid_opt.json）。
     300只n=13720：3%低吸+1.5%止盈 胜率88.1%。用户口径"价差为正即成功、小波动也算"。
     """
     # 2026-11-22 §72：改ATR自适应止盈（固定百分比扣成本后为负）

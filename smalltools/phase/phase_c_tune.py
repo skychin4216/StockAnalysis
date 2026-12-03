@@ -6,7 +6,7 @@
 
 做法（省算力）：
   1) --dump    每个锚点**只跑一次**真实四相链，把 C2 的完整打分池 n_score2 与
-               每只票的前向 5/20 日收益存盘 -> data/_stats/phase_c_pool_<period>.json
+               每只票的前向 5/20 日收益存盘 -> data/stats/phase_c_pool_<period>.json
   2) --grid    在落盘的池子上做**离线**网格（绝对分 minScore x 池内分位 scorePct x topK），
                秒级出「胜率 / 盈亏比 / 均值 / 样本数」，选最优
   3) --wlaunch wLaunch 会改变分数本身，必须重跑；用环境变量 PHASE_TUNE_WLAUNCH 逐个试
@@ -43,7 +43,7 @@ for _p in (HERE, USECASES):
 for _k in ("AGENT_ORDER_SCORE", "SCORE_LAYER"):
     os.environ[_k] = "off"
 
-DATA = os.path.join(ROOT, "data", "_stats")
+DATA = os.path.join(ROOT, "data", "stats")
 _STAKE_OF = {"BULLISH": "bullish", "OSCILLATION": "oscillation",
              "BEARISH": "bearish", "CRASH": "bearish"}
 _IDX = ("sh000001", "sz399001", "sz399006")

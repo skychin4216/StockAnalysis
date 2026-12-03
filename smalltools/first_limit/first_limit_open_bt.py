@@ -44,7 +44,7 @@ from functools import lru_cache
 
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
-OUT = os.path.join(ROOT, "data", "_stats", "first_limit_open_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "first_limit_open_bt.json")
 
 QUA = 0.1          # _pick_grade.QUA_T：合格（至少保本）
 WIN = 0.5          # 2026-11-10 用户口径：盈利降到 ≥+0.5%（1 万赚 50）

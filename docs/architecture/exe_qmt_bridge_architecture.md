@@ -1,12 +1,12 @@
 # exe / PC 与 QMT 交互架构（2026-11-28 整理）
 
-> 单一事实源：`core/qmt/WBO.py`（QMT 内置策略，明文）+ `data/_qmt_bridge/`（文件桥接目录）。
+> 单一事实源：`core/qmt/WBO.py`（QMT 内置策略，明文）+ `data/qmt_bridge/`（文件桥接目录）。
 > 数据主线：`DATA_SOURCE=QMT` 走 QMT 全历史 `qmt_kline_store.json`；`OFFLINE/AUTO` 走离线 `kline_store.json`（本地回测例外）。
 
 ## 一、整体拓扑
 
 ```
-┌─────────────────────┐         文件桥（data/_qmt_bridge/*.json）         ┌──────────────────────┐
+┌─────────────────────┐         文件桥（data/qmt_bridge/*.json）         ┌──────────────────────┐
 │  PC / exe (Python)  │  ───────────────────────────────────────────────▶ │  QMT 内置策略 WBO.py │
 │  smalltools/        │  ◀─────────────────────────────────────────────── │  (D:\QMT\python)     │
 └─────────────────────┘                                                   └──────────────────────┘
@@ -17,7 +17,7 @@
 `financial_export.json` / **分批全历史 `qmt_kline_store.json`**（每轮50只，2008起）。
 **PC 每轮 `_qmt_store_sync.sync()`** 把 QMT 当日根写回 `kline_store`（OFFLINE/AUTO 档）。
 
-## 二、桥接文件清单（data/_qmt_bridge/）
+## 二、桥接文件清单（data/qmt_bridge/）
 
 | 文件 | 写端 | 读端 | 用途 |
 |---|---|---|---|

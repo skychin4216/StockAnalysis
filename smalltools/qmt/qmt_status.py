@@ -25,7 +25,7 @@ for _p in (_TOOLS, _ROOT):
         sys.path.insert(0, _p)
 HERE = _TOOLS
 ROOT = _ROOT
-BR = os.path.join(ROOT, 'data', '_qmt_bridge')
+BR = os.path.join(ROOT, 'data', 'qmt_bridge')
 QMT_LOG_GLOB = r'D:\QMT\userdata\log\XtClient_FormulaOutput_*.log'
 
 KEYWORDS = ('QMT_HIST', 'KLINE_EXPORT', 'MINUTE_EXPORT', 'POSITIONS_EXPORT',

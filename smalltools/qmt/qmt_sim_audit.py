@@ -9,7 +9,7 @@
 
 输出：
   - 终端表格：每笔订单的下发→执行→成交三段状态
-  - data/_qmt_bridge/sim_audit.json（机器可读）
+  - data/qmt_bridge/sim_audit.json（机器可读）
 
 关键事实（2026-11-27 实测）：
   QMT 日志 passorder 共 5 次（11-20 ×3 / 11-26 ×1 / 11-27 ×1），DEAL 回调 0 次
@@ -27,7 +27,7 @@ for _p in (_TOOLS, _ROOT):
         sys.path.insert(0, _p)
 HERE = _TOOLS
 ROOT = _ROOT
-BR = os.path.join(ROOT, 'data', '_qmt_bridge')
+BR = os.path.join(ROOT, 'data', 'qmt_bridge')
 QMT_LOG_DIR = r'D:\QMT\userdata\log'
 OUT = os.path.join(BR, 'sim_audit.json')
 

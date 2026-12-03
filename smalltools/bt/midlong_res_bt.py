@@ -13,7 +13,7 @@
   M6 WBO + 共振>=3
   M7 WBO + 六维
   M8 WBO + 共振>=2 + 六维
-输出 data/_stats/midlong_res_bt.json
+输出 data/stats/midlong_res_bt.json
 """
 from __future__ import print_function
 import json, os, sys, statistics
@@ -32,7 +32,7 @@ from resonance.resonance_signals import _signal_points
 from wave.wave_system_bt import build_turn_maps
 from wave.wave_main_battle import is_buy as wbo_buy
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'midlong_res_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'midlong_res_bt.json')
 COST = 0.3
 POLICIES = ('M0_base', 'M1_6d', 'M2_res3', 'M3_6d_res3', 'M4_6d_res2',
             'M5_wbo', 'M6_wbo_res3', 'M7_wbo_6d', 'M8_wbo_res2_6d')

@@ -3,7 +3,7 @@
 
 v2 优化：所有指标/信号一次性预计算成数组，网格搜索纯数组运算（快100倍）。
 搜索：低吸折扣×共振阈值×持有周期×卖点模式×止盈×止损。
-输出：data/_stats/wave_grid_opt.json
+输出：data/stats/wave_grid_opt.json
 """
 from __future__ import print_function
 import os

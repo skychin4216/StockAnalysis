@@ -5,7 +5,7 @@
   - 买入价 vs 最近波谷低点的溢价%
   - 六维确认日 i 与波谷 t 的间隔天数
   - 买入日距波谷天数
-输出 data/_stats/wave_diag_buy.json
+输出 data/stats/wave_diag_buy.json
 """
 from __future__ import print_function
 import os
@@ -25,7 +25,7 @@ from wave import wave_trough_bt as WT
 from wave.wave_point6 import compute_all as P6_compute, buy_point as P6_buy
 from wave.wave_system_bt import build_turn_maps, POLICIES, COST
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'wave_diag_buy.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'wave_diag_buy.json')
 
 
 def diag_one(snaps, policy, min_sig, buy_map, sell_map, ts, low, ind):

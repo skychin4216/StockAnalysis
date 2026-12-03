@@ -10,7 +10,7 @@
   L3 涨停 + 主战场 + 六维
   L4 涨停 + MA20向上 + 主战场（替代六维，因为六维对短线有害）
   L5 反包形态(跌后重新涨停) + 主战场
-输出 data/_stats/leaders_wbo_bt.json
+输出 data/stats/leaders_wbo_bt.json
 """
 from __future__ import print_function
 import os
@@ -28,7 +28,7 @@ from kline import kline_store as K
 from wave.wave_main_battle import is_buy as wbo_buy
 from wave.wave_point6 import compute_all as P6_compute, buy_point as P6_buy
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'leaders_wbo_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'leaders_wbo_bt.json')
 POLICIES = ('L0_limitup', 'L1_wbo', 'L2_6d', 'L3_wbo_6d', 'L4_ma20_wbo', 'L5_rebound_wbo')
 LEADERS = {
     'sh600127': '金健米业', 'sz002821': '凯莱英', 'sz002900': '哈三联',

@@ -20,10 +20,10 @@ sys.path.insert(0, HERE)
 from workbench.workbench import docsec as DS 
 
 WBO = os.path.join(ROOT, "data", "_wbo_short_bt2008.json")
-OLD = os.path.join(ROOT, "data", "_stats", "dag_vs_phase_bt.json")
+OLD = os.path.join(ROOT, "data", "stats", "dag_vs_phase_bt.json")
 DOC = os.path.join(ROOT, "docs", "量化统计与算法手册.md")
 SCRIPTS = os.path.join(ROOT, "smalltools", "SCRIPTS.md")
-OUT = os.path.join(ROOT, "data", "_stats", "short_bt2008_summary.json")
+OUT = os.path.join(ROOT, "data", "stats", "short_bt2008_summary.json")
 
 SEC_HEAD = "## §143 当前生产短线链（WBO）2008 起完整回测（2026-11-29）"
 
@@ -153,7 +153,7 @@ def main():
 **没有年度择时闸**是本链最大暴露（与项目"科创50 空头不开仓"口径冲突，见手册 §31）。
 
 ### 143.4 与历史三态/四相对照（手册 §32 底座）
-`data/_stats/dag_vs_phase_bt.json`（2008-01~2026-10，226 锚点，fwd5，无成本口径）：
+`data/stats/dag_vs_phase_bt.json`（2008-01~2026-10，226 锚点，fwd5，无成本口径）：
 
 | 链 | 开仓率 | 笔数 | 胜率 | 均收益 | 盈亏比 | 净值 |
 |---|---|---|---|---|---|---|
@@ -174,10 +174,10 @@ def main():
 ```bash
 python smalltools/wbo/wbo_short_bt2008.py --anchor month --start 2008-01-01
 python smalltools/report/short_bt2008_report.py
-# 历史三态/四相对照见 data/_stats/dag_vs_phase_bt.json（§32 底座，勿用 _phase_chain_bt --only state3 重跑，现已同源 WBO）
+# 历史三态/四相对照见 data/stats/dag_vs_phase_bt.json（§32 底座，勿用 _phase_chain_bt --only state3 重跑，现已同源 WBO）
 ```
 机器可读：`data/_wbo_short_bt2008.json`（汇总+逐笔）、`data/_wbo_short_bt2008.jsonl`（逐笔明细）、
-`data/_stats/short_bt2008_summary.json`（汇总）。
+`data/stats/short_bt2008_summary.json`（汇总）。
 """.format(
         SEC_HEAD=SEC_HEAD,
         na=m["n_anchors"], no=m["n_orders"],

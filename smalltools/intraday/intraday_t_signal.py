@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """分时做T信号（2026-11-26）：用 QMT 实时1分钟K线做日内高抛低吸。
 
-数据源：data/_qmt_bridge/minute_export.json（QMT内置策略导出，每60s）
+数据源：data/qmt_bridge/minute_export.json（QMT内置策略导出，每60s）
 字段：{ts, bars:{CODE:{t,c,o,h,l,v},...}}
 
 用户口径：量化做大的好处是数据时效性——做T必须用分时，不能用日线猜。
@@ -26,7 +26,7 @@ import json, os, sys, statistics
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
 ROOT = os.path.dirname(TOOLS)
-MINUTE = os.path.join(ROOT, 'data', '_qmt_bridge', 'minute_export.json')
+MINUTE = os.path.join(ROOT, 'data', 'qmt_bridge', 'minute_export.json')
 
 
 def load_minute(code, max_age_sec=300):

@@ -12,7 +12,7 @@
   python smalltools/leader/leader_priority_bt.py --recent 12
   python smalltools/leader/leader_priority_bt.py --recent 24 --k 3,5 --fwd 5,10,20
   python smalltools/leader/leader_priority_bt.py --recent 12 --bonus 12   # 调 bonus 再比
-输出：控制台对照表 + data/_stats/leader_priority_bt.json
+输出：控制台对照表 + data/stats/leader_priority_bt.json
 """
 import argparse
 import json
@@ -234,7 +234,7 @@ def main():
         "diff": [{"k": k, "fwd": n, "on_mean": mon, "off_mean": moff,
                   "diff": d, "on_win": won, "off_win": woff} for k, n, mon, moff, d, won, woff in diffs],
     }
-    od = os.path.join(ROOT, "data", "_stats")
+    od = os.path.join(ROOT, "data", "stats")
     os.makedirs(od, exist_ok=True)
     op = os.path.join(od, "leader_priority_bt.json")
     json.dump(out, open(op, "w", encoding="utf-8"), ensure_ascii=False, indent=2)

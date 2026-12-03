@@ -3,7 +3,7 @@
 
 用户鉴别：MA19.56时BB=-3(中轴0) + 参数"(6) BB MA" → BB=BIAS(6)=(收盘-MA6)/MA6×100。
 "BB MA" = 乖离率线 + 其6日均线(BBMA)。不是布林带、不是布林极限% B。
-统计 data/_stats/huabao_bb_bias6_bt.json（2022起400只）：
+统计 data/stats/huabao_bb_bias6_bt.json（2022起400只）：
   BB超卖<-6拐头向上 5日+1.36%/20日+3.15%/胜52.2%（最强买点）
   BB下穿BBMA死叉 5日+0.17%/胜46.7%（最弱卖点）
 

@@ -4,7 +4,7 @@
 架构（为什么这样设计）：
   QMT 内置策略运行在 QMT 客户端自己的 Python 进程里（ContextInfo/passorder），
   无法 import 我们的 smalltools 模块。因此用**文件桥接**：
-    PC exe/GUI（共振交易控制台）→ 写 data/_qmt_bridge/orders.json
+    PC exe/GUI（共振交易控制台）→ 写 data/qmt_bridge/orders.json
     QMT 内置策略（run_time 定时）→ 读 orders.json → passorder → 写 fills.json
     PC exe/GUI → 读 fills.json 显示成交
   用户信息只存**非敏感项**（资金账号/QMT_PATH/策略名），
@@ -29,7 +29,7 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 CFG_PATH = os.path.join(ROOT, "data", "_qmt_inner_config.json")
-BRIDGE_DIR = os.path.join(ROOT, "data", "_qmt_bridge")
+BRIDGE_DIR = os.path.join(ROOT, "data", "qmt_bridge")
 ORDERS_PATH = os.path.join(BRIDGE_DIR, "orders.json")
 FILLS_PATH = os.path.join(BRIDGE_DIR, "fills.json")
 

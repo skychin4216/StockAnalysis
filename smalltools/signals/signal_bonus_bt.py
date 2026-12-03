@@ -21,7 +21,7 @@
 
 用法：
   python smalltools/signals/signal_bonus_bt.py --types 短线,中线 --sample 2 --k 1,2,3
-结果落 `data/_stats/signal_bonus_bt.json`（并同步打印）。
+结果落 `data/stats/signal_bonus_bt.json`（并同步打印）。
 """
 import argparse
 import json
@@ -41,7 +41,7 @@ from market import market_env as ME # noqa: E402
 from screen import regime_gate as RG # noqa: E402
 
 HORIZONS = (5, 10, 20)
-OUT = os.path.join(os.path.dirname(HERE), "data", "_stats", "signal_bonus_bt.json")
+OUT = os.path.join(os.path.dirname(HERE), "data", "stats", "signal_bonus_bt.json")
 
 
 def fwd_ret(store, code, buy_date, n):

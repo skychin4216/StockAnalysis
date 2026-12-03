@@ -4,7 +4,7 @@
 数据缺口：kline_store 839只中仅122只2008起，其余按各自起始年参与（QMT历史导出卡140/830，
 登录后跑 `python smalltools/qmt/qmt_history_sync.py` 补拉）。本脚本在现有数据上尽量往前统计。
 
-输出 data/_stats/rebound_since2008.json
+输出 data/stats/rebound_since2008.json
 """
 from __future__ import print_function
 import io, json, os, sys, statistics, time

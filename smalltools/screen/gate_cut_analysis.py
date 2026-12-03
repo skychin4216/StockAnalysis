@@ -6,7 +6,7 @@
   A 保留组：期望/胜率/盈亏比
   B 砍掉组：期望/胜率/盈亏比  ← 关键：如果B期望为负，闸门就是纯赚
   C 全部（基线）
-输出：data/_stats/gate_cut_analysis.json
+输出：data/stats/gate_cut_analysis.json
 """
 from __future__ import print_function
 import json, os, sys, statistics
@@ -23,7 +23,7 @@ from sector.sector_extra_map import EXTRA_SECTORS
 from wave.wave_sector_atr_fit import build, exit_atr
 from wave.wave_regime_gate_bt import index_states
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'gate_cut_analysis.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'gate_cut_analysis.json')
 COST = 0.3
 
 

@@ -9,7 +9,7 @@ wave 判定 = 下跌趋势(收<MA10且MA10下行) + 买共振>=3 + 末根<=近5�
 质量分用 _resonance_quality.score_candidate（与生产同口径）。
 按日聚合：每天多只候选时各策略选自己top1，算该策略当日组合的前向5/10日平均收益。
 退出：T+1 开盘买(用 plan_entry)，持有5/10日收盘；winsorize5/95；2022起全池。
-输出：data/_stats/sort_policy_bt.json
+输出：data/stats/sort_policy_bt.json
 """
 from __future__ import print_function
 import argparse,json,os,sys,datetime

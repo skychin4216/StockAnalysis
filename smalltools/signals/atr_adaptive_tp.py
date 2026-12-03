@@ -9,7 +9,7 @@
 4. 全部扣交易成本(默认0.3%双边：佣金+印花税+滑点)
 
 评估：胜率、盈亏比、期望、平均持有天数、成本前后对比。
-输出：data/_stats/atr_adaptive_tp.json
+输出：data/stats/atr_adaptive_tp.json
 """
 from __future__ import print_function
 import argparse,json,os,sys,statistics,itertools

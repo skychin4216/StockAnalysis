@@ -32,7 +32,7 @@
   python smalltools/leader/leader_diffusion_bt.py
   python smalltools/leader/leader_diffusion_bt.py --start 2020-01-01 --step 10
 
-产出：data/_stats/leader_diffusion_bt.json
+产出：data/stats/leader_diffusion_bt.json
 """
 import argparse
 import json
@@ -64,7 +64,7 @@ from kline import kline_store as K
 HERE = _TOOLS
 ROOT = _ROOT
 DATA = os.path.join(ROOT, "data")
-OUT_DIR = os.path.join(DATA, "_stats")
+OUT_DIR = os.path.join(DATA, "stats")
 OUT_JSON = os.path.join(OUT_DIR, "leader_diffusion_bt.json")
 
 BENCH = "sh000300"

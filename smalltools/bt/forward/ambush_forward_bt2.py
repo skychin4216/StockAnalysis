@@ -85,7 +85,7 @@ print()
 print('最佳信号:', best['code'], best['date'], '信号价', best['price'],
       'D+1~5最高', best['gains'])
 
-out = 'data/_stats/ambush_forward_bt_20261123.json'
+out = 'data/stats/ambush_forward_bt_20261123.json'
 os.makedirs(os.path.dirname(out), exist_ok=True)
 json.dump({'start': START, 'end': END, 'n': len(rows), 'rows': rows[:200]},
           io.open(out, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)

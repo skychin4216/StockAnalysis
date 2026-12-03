@@ -28,7 +28,7 @@ from wave.wave_sector_atr_fit import build, exit_atr
 from wave import wave_point6 as P6 
 from market.market_gate_prod import market_of, score_adjust
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'final_method_stats.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'final_method_stats.json')
 COST = 0.3
 CAPITAL = 200000
 START = '2015-01-01'

@@ -2,7 +2,7 @@
 
 > 三条主线：①交易开关重构；②`smalltools/` 分类；③`data/kline_store.json` 分片与内存评估。
 > 本文件是方案与口径，未批量移动文件、未改交易链路。盘点产物：
-> `data/_stats/smalltools_classify_20261201.json`（五类）、`data/_stats/smalltools_classify_v2_20261201.json`（二级）。
+> `data/stats/smalltools_classify_20261201.json`（五类）、`data/stats/smalltools_classify_v2_20261201.json`（二级）。
 
 ## 〇、概念先厘清：通道 / 真模拟 / 闸（当前代码把三者搅在一起）
 
@@ -106,7 +106,7 @@ smalltools/
 ## 四、建议执行顺序
 1. ✅ 开关重构（已落地 2026-12-01）：保留 `TRADE_LIVE` + 5 子闸；移除 `QMT_SIM_BRIDGE` 模拟开关，sim 改账号属性 `sim_account`；弹窗去 xtquant 文案；冒烟 + py_compile 通过。
 2. 目录分组（暂缓物理搬迁，先备清单）：
-   - 迁移依据清单：`data/_stats/smalltools_migration_map.json`（56 个公共核心 / 19 条业务横向边 / 513 个零入度叶子）。
+   - 迁移依据清单：`data/stats/smalltools_migration_map.json`（56 个公共核心 / 19 条业务横向边 / 513 个零入度叶子）。
    - **搬迁前置**：先统一 path 注入——在公共层放 path bootstrap，各入口把 `common/period/backtest/fund/tools` 全部加入 `sys.path`；619 处脚本自带 `HERE` 注入改为"自身目录 + smalltools 根 + 子目录"。未完成此步前不搬文件，否则裸名 import 断。
    - **批次**：① 搬 513 个零入度叶子 → ② 抽 56 个公共核心留 common → ③ 消化 19 条业务横向边（归并或抽公共）→ ④ misc 二轮按职责归。每批跑守护/回测导入冒烟。
 3. K 线分片 + 内存优化分列：分片解决磁盘；懒加载/列式单独立项评估（分片不降运行内存，实测全量 1.33GB）。
@@ -118,7 +118,7 @@ smalltools/
 
 ## 五、data 目录归置与统一 tmp（2026-12-01 盘点）
 
-### 5.1 现状分类（清单：`data/_stats/data_dir_classify_20261201.json`）
+### 5.1 现状分类（清单：`data/stats/data_dir_classify_20261201.json`）
 
 | 类别 | 目录数 | 文件 | 体量 | 建议去向 |
 |---|---|---|---|---|
@@ -127,7 +127,7 @@ smalltools/
 | review_chart 复盘/选股图表产物 | 4 | 1261 | 667.1MB | 可重建产物，归 `data/review/` 或 tmp 缓存（`review_tables`/`pick_charts`/`charts`/`control_charts`） |
 | log 日志 | 3 | 214 | 174.4MB | 拟归统一 `tmp/logs/`（`_logs`/`logs`/`_apk_logs`） |
 | cache_temp 缓存/中间态 | 16 | 276 | 20.8MB | 拟归 `tmp/`（`cache`/`_locks`/`_inbox`/`_outbox`/`_processed`/`intraday`/`minute_history`/`_auction*`/`board_peg`/`params` 等） |
-| runtime QMT 桥接运行态 | 1 | 24 | 168.4MB | 已 gitignore，留 `data/_qmt_bridge/`，不入库 |
+| runtime QMT 桥接运行态 | 1 | 24 | 168.4MB | 已 gitignore，留 `data/qmt_bridge/`，不入库 |
 
 顶层另有 742 个散落文件（449 json / 103 log / 41 txt / 31 png / 30 jsonl / 14 err…），需二轮按归属归集。
 
@@ -137,7 +137,7 @@ smalltools/
 - **搬迁前置**：① 先把产物路径收口到统一 paths 常量（参照 `AutoQuant/autoquant/paths.py`）；② 批量改引用；③ 每批跑守护/回测导入冒烟；④ 持久台账（ledger）不进 tmp。
 
 ### 5.3 QMT 交互文件分布现状
-- 运行态桥接：`data/_qmt_bridge/`（已单独，gitignore）。
+- 运行态桥接：`data/qmt_bridge/`（已单独，gitignore）。
 - 代码层已分目录：`core/qmt/WBO.py`（QMT 内置策略）、`core/broker_api/`（qmt/qmt_quote/xtquant_full/l2）、`core/trading/`（broker_adapter/live_channel/security/instrument）。
 - **未归并**：`smalltools/` 内 20+ 个 `_qmt_*.py` 及 `_auto_orders.py`/`_bridge_daemon.py`/`_live_trade_switch.py`/`_trade_gateway.py` 等交易脚本仍扁平散落，随 §二目录分组一并归到 `strategy/trade/`（或 `broker/`）。
 
@@ -151,7 +151,7 @@ PC 端 exe（PyInstaller 打包）主程序包：84 个 py，顶层 44 个引擎
   - `_daily_intel.py`：`review_tables`→`review_dir()`、`selection_records/engine_live`→`records_dir(...)`。
   - `_apk_picks.py`：`apk_picks`→`apk_picks_dir()`、`review_tables`→`review_dir()`，移除冗余 `REPO_ROOT`。
 - **存量迁移判据**：
-  - 常驻守护/台账脚本优先迁；回测脚本写 `data/_stats/` 的输出快照本轮保留原样，待目录归集批次再改。
+  - 常驻守护/台账脚本优先迁；回测脚本写 `data/stats/` 的输出快照本轮保留原样，待目录归集批次再改。
   - 拼接前缀有 `ROOT`（仓库根）与 `DATA`（data_dir()）两种，替换前先核对该脚本根目录解析方式，**不做无差别批量 sed**。
   - AutoQuant 侧后续在 `autoquant/paths.py` 增补同名转发，复用同一目录名口径；本轮未动。
-- 扫描明细：`data/_stats/path_hardcode_scan_20261201.json`（目录 → 文件数/引用次数/清单）。
+- 扫描明细：`data/stats/path_hardcode_scan_20261201.json`（目录 → 文件数/引用次数/清单）。

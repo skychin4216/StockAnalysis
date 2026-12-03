@@ -9,7 +9,7 @@ C 右侧确认：次日收盘 > 次日开盘(阳线) 且 收盘创3日新高 →
 D 均线回归：次日最低触及MA10附近(不深跌)就买
 
 评估：成交率、净期望、胜率、盈亏比（固定2%止盈/10%止损/15日；和ATR止盈两套）
-输出：data/_stats/wave_entry_mode_bt.json
+输出：data/stats/wave_entry_mode_bt.json
 """
 from __future__ import print_function
 import os

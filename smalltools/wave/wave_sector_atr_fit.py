@@ -9,7 +9,7 @@
 目标：输出各板块的 胜率 + **盈亏比** + 期望 + 平均盈亏金额，并按盈亏比筛选。
 
 同时输出"亏损票特征"用于下一步筛除（亏损单的共性）。
-输出：data/_stats/wave_sector_atr_fit.json
+输出：data/stats/wave_sector_atr_fit.json
 """
 from __future__ import print_function
 import os

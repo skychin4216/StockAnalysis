@@ -18,7 +18,7 @@
 连跌：off / fix3 / dyn70(预计算，无未来函数)
 斜率：on / off(预计算)
 
-输出 data/_stats/wave_plan_bt.json
+输出 data/stats/wave_plan_bt.json
 """
 from __future__ import print_function
 import os
@@ -37,7 +37,7 @@ from wave.wave_point6 import compute_all as P6_compute, buy_point as P6_buy
 from wave.wave_system_bt import build_turn_maps
 from wave.wave_fractal_bt import chan3, fractal5, zigzag, slope_maps
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'wave_plan_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'wave_plan_bt.json')
 COST = 0.3
 
 

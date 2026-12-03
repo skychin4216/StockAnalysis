@@ -24,7 +24,7 @@
 用法：
     python smalltools/term/mid_six_screen_bt.py --run --start 2008-01-01 --end 2026-11-27 --step 4
     python smalltools/term/mid_six_screen_bt.py --report
-结果：`data/_mid_six_screen.jsonl`（逐锚点逐票）+ `data/_stats/mid_six_screen_paramset.json`
+结果：`data/_mid_six_screen.jsonl`（逐锚点逐票）+ `data/stats/mid_six_screen_paramset.json`
 """
 import argparse
 import json
@@ -43,7 +43,7 @@ for _p in (HERE, USECASES):
         sys.path.insert(0, _p)
 
 OUT_JSONL = os.path.join(ROOT, "data", "_mid_six_screen.jsonl")
-OUT_STATS = os.path.join(ROOT, "data", "_stats", "mid_six_screen_paramset.json")
+OUT_STATS = os.path.join(ROOT, "data", "stats", "mid_six_screen_paramset.json")
 
 
 def _stats(vals):

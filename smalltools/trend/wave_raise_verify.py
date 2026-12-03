@@ -14,7 +14,7 @@
   R4 全部波谷(基线)
 
 再叠加：六维打分 / BB-OBV拐头 / 共振>=3 看增益。
-输出 data/_stats/wave_raise_verify.json
+输出 data/stats/wave_raise_verify.json
 """
 from __future__ import print_function
 import os
@@ -34,7 +34,7 @@ from wave import wave_trough_bt as WT
 from wave.wave_point6 import compute_all as P6_compute, buy_point as P6_buy
 from wave.wave_system_bt import build_turn_maps
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'wave_raise_verify.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'wave_raise_verify.json')
 COST = 0.3
 BUCKETS = ('R1_raise', 'R2_rebound', 'R3_break', 'R4_all')
 

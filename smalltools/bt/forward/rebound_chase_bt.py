@@ -32,7 +32,7 @@ sys.path.insert(0, TOOLS)
 
 ROOT = _ROOT
 sys.path.insert(0, os.path.join(ROOT, 'smalltools'))
-OUT = os.path.join(ROOT, 'data', '_stats', 'rebound_chase_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'rebound_chase_bt.json')
 
 
 def f(v):

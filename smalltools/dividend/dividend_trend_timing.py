@@ -19,7 +19,7 @@
      ① 当日收盘买入 ② 次日开盘买入，各自的 5 日收益与胜率；
      对比「任意日次日开盘买入」基线 → 判断「情绪热的时候追高是否被吃掉」。
 
-输出：data/_stats/dividend_trend_timing.json
+输出：data/stats/dividend_trend_timing.json
 用法： python smalltools/dividend/dividend_trend_timing.py
 """
 import sys
@@ -33,7 +33,7 @@ from datetime import date
 
 import numpy as np
 
-# 2026-12-02：搬到 dividend/ 后产物仍落仓库根 data/_stats。
+# 2026-12-02：搬到 dividend/ 后产物仍落仓库根 data/stats。
 _HERE = TOOLS
 _TOOLS = os.path.dirname(_HERE)
 _ROOT = os.path.dirname(_TOOLS)
@@ -42,7 +42,7 @@ for _p in (_TOOLS, _ROOT):
         sys.path.insert(0, _p)
 HERE = _TOOLS
 ROOT = _ROOT
-OUT = os.path.join(ROOT, "data", "_stats", "dividend_trend_timing.json")
+OUT = os.path.join(ROOT, "data", "stats", "dividend_trend_timing.json")
 TODAY = date.today().strftime("%Y%m%d")
 
 BANK = ["sh601398", "sh601288", "sh600036", "sh601166", "sh601328"]

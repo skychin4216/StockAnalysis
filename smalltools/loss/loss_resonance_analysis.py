@@ -6,7 +6,7 @@
 2. 折价深度分布
 3. 大盘指数状态（上证/创业板/科创50/深证 各自是否站上MA20、是否三天不新低）
 4. 持有天数分布
-输出：data/_stats/loss_resonance_analysis.json + 控制台报告
+输出：data/stats/loss_resonance_analysis.json + 控制台报告
 """
 from __future__ import print_function
 import os
@@ -26,7 +26,7 @@ from phase import phase4_indicators as PI
 from sector.sector_extra_map import EXTRA_SECTORS
 from wave.wave_sector_atr_fit import build, exit_atr
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'loss_resonance_analysis.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'loss_resonance_analysis.json')
 COST = 0.3
 IDX = {'上证': 'sh000001', '创业板': 'sz399006', '科创50': 'sh000688', '深证': 'sz399001'}
 

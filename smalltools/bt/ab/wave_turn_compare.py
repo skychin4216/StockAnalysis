@@ -162,7 +162,7 @@ for y in sorted(byyear):
     print(' %s n=%-3d 胜%.0f%% 期望%+.2f%%' % (y, len(v),
           sum(1 for x in v if x > 0)*100.0/len(v), statistics.mean(v)))
 
-out = 'data/_stats/wave_turn_compare.json'
+out = 'data/stats/wave_turn_compare.json'
 os.makedirs(os.path.dirname(out), exist_ok=True)
 json.dump({'ts': '2026-11-25', 'modes': results,
            'note': '基线vs硬条件vs加分项; OBV谷拐上极稀有(n=12)但胜75%'},

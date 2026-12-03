@@ -10,7 +10,7 @@
   5) 持有期：5 / 10 / 25 日
   6) 大盘环境：上证在MA20上/下
 出场：持有N日收盘卖，成本0.2%
-输出 data/_stats/wbo_pick_opt.json
+输出 data/stats/wbo_pick_opt.json
 """
 from __future__ import print_function
 import os

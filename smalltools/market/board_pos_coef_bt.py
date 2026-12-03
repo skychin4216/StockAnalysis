@@ -22,7 +22,7 @@
 用法：
   python smalltools/market/board_pos_coef_bt.py --types 短线 --sample 2 --k 1,2,3
   python smalltools/market/board_pos_coef_bt.py --types 短线,中线 --sample 3 --k 1,2,3,5
-结果落 `data/_stats/board_pos_coef_bt.json`。
+结果落 `data/stats/board_pos_coef_bt.json`。
 """
 import argparse
 import datetime
@@ -46,7 +46,7 @@ _bs_path.ensure_path()
 from bt import bt_2020 as BT # noqa: E402
 from bt import board_pos_gate as BPG # noqa: E402
 
-OUT = os.path.join(ROOT, "data", "_stats", "board_pos_coef_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "board_pos_coef_bt.json")
 HORIZONS = (5, 10, 20)
 
 

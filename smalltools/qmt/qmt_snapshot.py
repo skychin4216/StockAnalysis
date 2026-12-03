@@ -3,7 +3,7 @@
 
 背景：外部 Python 的 xtquant 连不上 QMT 客户端（实测 NotReadyError），
 但 QMT 内置策略能取数 → 由 stockanalysis_resonance_qmt.py 导出
-data/_qmt_bridge/market_snapshot.json，本模块读取给 PC/exe 用。
+data/qmt_bridge/market_snapshot.json，本模块读取给 PC/exe 用。
 
 数据：{ts, time, source:'QMT', index_000001:{close,date}, index_399001:..., index_000300:..., ...}
 接口：
@@ -24,7 +24,7 @@ for _p in (_TOOLS, _ROOT):
         sys.path.insert(0, _p)
 HERE = _TOOLS
 ROOT = _ROOT
-SNAP = os.path.join(ROOT, "data", "_qmt_bridge", "market_snapshot.json")
+SNAP = os.path.join(ROOT, "data", "qmt_bridge", "market_snapshot.json")
 
 
 def snapshot():

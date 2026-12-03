@@ -3,9 +3,9 @@
     "date": "2026-11-27",
     "scope": "short-term selection vs WBO",
     "evidence": [
-      "data/_stats/short_gate_bt.json",
-      "data/_stats/wbo_pick_opt.json",
-      "data/_stats/wbo_exit_opt.json"
+      "data/stats/short_gate_bt.json",
+      "data/stats/wbo_pick_opt.json",
+      "data/stats/wbo_exit_opt.json"
     ],
     "source_files": [
       "core/algorithms/auto_trader.py",
@@ -89,7 +89,7 @@
       "rule": "hold40 exit",
       "why": "wbo_exit_opt hold40 +4.89pct/pf1.72 best hold-class; sl5 pf3.52 but avg +0.12pct only",
       "locs": [
-        "data/_stats/wbo_exit_opt.json"
+        "data/stats/wbo_exit_opt.json"
       ]
     }
   ],

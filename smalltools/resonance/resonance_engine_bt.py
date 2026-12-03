@@ -11,7 +11,7 @@
 用法：
   python smalltools/resonance/resonance_engine_bt.py            # 全样本
   python smalltools/resonance/resonance_engine_bt.py --top 100  # 前 100 只快速预览
-输出：data/_stats/resonance_engine_bt.json
+输出：data/stats/resonance_engine_bt.json
 """
 import json
 import os
@@ -351,7 +351,7 @@ def main():
         "single_signal_fwd5": single5,
         "tt_roundtrip_buyRes_to_sellRes_10d": tt,
     }
-    out = os.path.join(TOOLS, "..", "data", "_stats", "resonance_engine_bt.json")
+    out = os.path.join(TOOLS, "..", "data", "stats", "resonance_engine_bt.json")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)

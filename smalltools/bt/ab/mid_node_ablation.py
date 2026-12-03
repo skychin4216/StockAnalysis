@@ -41,7 +41,7 @@ sys.path.insert(0, TOOLS)
 import time
 ROOT = _ROOT
 DATA = os.path.join(ROOT, "data")
-STATS = os.path.join(DATA, "_stats")
+STATS = os.path.join(DATA, "stats")
 
 # 底座：两个已确认空转且极慢的节点（所有组统一关掉，保证同口径可比）
 BASE_DROP = "n_crossday,n_mf_cont"

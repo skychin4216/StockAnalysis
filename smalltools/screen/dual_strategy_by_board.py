@@ -7,7 +7,7 @@
 - 六维对非高息板块是减分的（+0.42% vs 折价口径+4%）
 
 本脚本验证：双轨制（高息用六维、其他用折价）是否优于统一折价。
-输出：data/_stats/dual_strategy_by_board.json
+输出：data/stats/dual_strategy_by_board.json
 """
 from __future__ import print_function
 import json, os, sys, statistics
@@ -24,7 +24,7 @@ from wave.wave_sector_atr_fit import build, exit_atr
 from wave import wave_point6 as P6 
 from market.market_index_gate import HIGH_DIV_BOARDS
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'dual_strategy_by_board.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'dual_strategy_by_board.json')
 COST = 0.3
 
 

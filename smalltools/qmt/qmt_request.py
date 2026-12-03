@@ -24,8 +24,8 @@ for _p in (_TOOLS, _ROOT):
 
 import json, os, sys, time
 ROOT = _ROOT
-REQ = os.path.join(ROOT, 'data', '_qmt_bridge', 'kline_request.json')
-EXPORT = os.path.join(ROOT, 'data', '_qmt_bridge', 'kline_export.json')
+REQ = os.path.join(ROOT, 'data', 'qmt_bridge', 'kline_request.json')
+EXPORT = os.path.join(ROOT, 'data', 'qmt_bridge', 'kline_export.json')
 
 
 def full_code(c):

@@ -24,7 +24,7 @@ print('根数分布', {n: sum(1 for x in counts.values() if x == n) for n in set
 print('>=100根', sum(1 for x in counts.values() if x >= 100))
 
 # 2) QMT 导出的日线
-p = os.path.join(ROOT, 'data', '_qmt_bridge', 'kline_export.json')
+p = os.path.join(ROOT, 'data', 'qmt_bridge', 'kline_export.json')
 d = json.load(open(p, encoding='utf-8'))
 bars = d.get('bars') or {}
 print('\nQMT kline_export', len(bars), '只')

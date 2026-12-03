@@ -15,7 +15,7 @@
   C. 「券商冲高回落」：当日 high 比前收高 ≥2% 但收跌 → 次日/5 日大盘（情绪见顶信号检验）。
   D. 风格差：银行 20 日相对证券的强弱分位 → 未来 5/10 日 上证−创业板 差（风格轮动可用性）。
 
-输出：data/_stats/broker_bank_lead.json
+输出：data/stats/broker_bank_lead.json
 用法： python smalltools/live/broker_bank_lead.py
 """
 import os
@@ -30,7 +30,7 @@ from datetime import date
 import numpy as np
 
 ROOT = os.path.dirname(HERE)
-OUT = os.path.join(ROOT, "data", "_stats", "broker_bank_lead.json")
+OUT = os.path.join(ROOT, "data", "stats", "broker_bank_lead.json")
 TODAY = date.today().strftime("%Y%m%d")
 
 SEC = ["sh600030", "sh601688", "sh601211", "sh512880"]

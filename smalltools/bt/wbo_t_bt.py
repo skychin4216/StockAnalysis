@@ -14,7 +14,7 @@ v2 严格口径（真实可执行、无顺序假设）：
   这样 alpha 完全来自「WR+BB+OBV 能否预测当日的冲高回落/探底回升」。
 
 对照：T1纯WR / T2 WR+%B / T3 WR+%B+OBV / T4综合+ATR / T5综合+强振幅 / T6随机信号(安慰剂)
-输出 data/_stats/wbo_t_bt.json
+输出 data/stats/wbo_t_bt.json
 """
 from __future__ import print_function
 import json, statistics, random
@@ -32,7 +32,7 @@ for _p in (_TOOLS, _ROOT):
         _sys.path.insert(0, _p)
 from kline import kline_store as K 
 
-OUT = _os.path.join(_ROOT, 'data', '_stats', 'wbo_t_bt.json')
+OUT = _os.path.join(_ROOT, 'data', 'stats', 'wbo_t_bt.json')
 COST = 0.2
 T_RATIO = 1.0/3
 POL = ('T0_hold','T1_wr','T2_wr_bb','T3_wr_bb_obv','T4_full_atr','T5_full_amp','T6_random')

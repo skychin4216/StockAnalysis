@@ -7,7 +7,7 @@ Same anchors, several `overrides` profiles, compare order count and forward
 Usage:
   python smalltools/stats/state3_ab_bt.py --period short --anchor week --start 2023-01-01 --recent 60 --configs base,topdiv0,bypass3
 Out:
-  data/_stats/state3_ab_<period>.json
+  data/stats/state3_ab_<period>.json
 """
 import argparse
 import json
@@ -168,7 +168,7 @@ def main():
             "%s/%.0f%%|%s/%.0f%%" % (kk[0][0], kk[0][1] or 0,
                                      kk[-1][0], kk[-1][1] or 0)))
     out["table"] = res_tbl
-    outp = args.out or os.path.join(ROOT, "data", "_stats",
+    outp = args.out or os.path.join(ROOT, "data", "stats",
                                     "state3_ab_%s.json" % args.period)
     os.makedirs(os.path.dirname(outp), exist_ok=True)
     with open(outp, "w", encoding="utf-8") as f:

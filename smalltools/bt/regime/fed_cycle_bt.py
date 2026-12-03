@@ -11,7 +11,7 @@
 数据源
 ------
 - 联邦基金目标利率上限 DFEDTARU：`data/_macro_gold_chain.json`（FRED 缓存，2008-12 起）
-- 美股：新浪美股日 K（.INX 标普500 / .IXIC 纳指 / .DJI 道指），缓存 `data/_stats/us_index.json`
+- 美股：新浪美股日 K（.INX 标普500 / .IXIC 纳指 / .DJI 道指），缓存 `data/stats/us_index.json`
 - A 股：`data/kline_store.json` 的上证/深证/创业板/科创50/沪深300/中证500/上证50
 
 用法
@@ -48,7 +48,7 @@ ROOT = _ROOT
 DATA = os.path.join(ROOT, "data")
 from util.prod_paths import review_dir  # noqa: E402
 OUT_TABLE = review_dir()
-US_CACHE = os.path.join(DATA, "_stats", "us_index.json")
+US_CACHE = os.path.join(DATA, "stats", "us_index.json")
 
 A_INDEX = [
     ("sh000001", "上证指数"), ("sz399001", "深证成指"), ("sz399006", "创业板指"),
@@ -69,7 +69,7 @@ def load_fed():
 
 
 def fetch_us(no_fetch=False):
-    """新浪美股日 K → {symbol: {date: close}}，缓存到 data/_stats/us_index.json。"""
+    """新浪美股日 K → {symbol: {date: close}}，缓存到 data/stats/us_index.json。"""
     try:
         with open(US_CACHE, encoding="utf-8") as f:
             cache = json.load(f)
@@ -359,7 +359,7 @@ def main():
 
     out = {"generated": time.strftime("%Y-%m-%d %H:%M:%S"), "current": cur,
            "cycles": rows, "phase_agg": agg, "first_hike": fh}
-    p = os.path.join(DATA, "_stats", "fed_cycle_bt.json")
+    p = os.path.join(DATA, "stats", "fed_cycle_bt.json")
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)

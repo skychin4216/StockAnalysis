@@ -22,10 +22,10 @@ from workbench.workbench import docsec as DS
 
 MG = os.path.join(ROOT, "data", "_wbo_managed_bt.json")
 BASE = os.path.join(ROOT, "data", "_wbo_short_bt2008.json")
-GRID = os.path.join(ROOT, "data", "_stats", "wbo_ddgate_grid.json")
+GRID = os.path.join(ROOT, "data", "stats", "wbo_ddgate_grid.json")
 DOC = os.path.join(ROOT, "docs", "量化统计与算法手册.md")
 SCRIPTS = os.path.join(ROOT, "smalltools", "SCRIPTS.md")
-OUT = os.path.join(ROOT, "data", "_stats", "short_managed_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "short_managed_bt.json")
 
 SEC_HEAD = "## §145 短线链事件驱动回测：每日盯盘卖出 + 大盘/个股强度闸（2008 起，2026-11-30 修订）"
 
@@ -541,7 +541,7 @@ python smalltools/wbo/wbo_ddgate_grid.py                        # 消融 + 回�
 python smalltools/wbo/wbo_managed_report.py                      # 落盘本节
 ```
 机器可读：`data/_wbo_managed_bt.json`（汇总）、`data/_wbo_managed_bt.jsonl`（逐笔）、
-`data/_stats/wbo_ddgate_grid.json`（消融/网格）、`data/_stats/short_managed_bt.json`；
+`data/stats/wbo_ddgate_grid.json`（消融/网格）、`data/stats/short_managed_bt.json`；
 锚点选票缓存 `data/_wbo_anchor_picks_cache.json`（带数据指纹，数据一变自动重建）。
 """.format(SEC_HEAD=SEC_HEAD, na=mg["meta"].get("n_anchors"),
            cmp_lines="\n".join(cmp_lines), reason_lines="\n".join(reason_lines),
@@ -609,10 +609,10 @@ python smalltools/wbo/wbo_managed_report.py                      # 落盘本节
   **H=死拿20日（同资金模型基线）**；D=只留波峰拐卖点（去止损/去大盘保护）；E=波峰拐+止损-12%。
 - 资金模型：单票上限 20% 总资产、剩余现金均分、单边成本 0.2%；锚点选票缓存 `data/_wbo_anchor_picks_cache.json`（带**数据指纹**，store 一变自动重建）。
 - 卖出规则抽成 `rules_of(mode)` 规则集（maxhold/bench/stop/wave/kdj/rsi/vol），A/B/C/H/D/E 与旧结果逐项一致。
-- 输出 `data/_wbo_managed_bt.json/.jsonl` + `data/_stats/short_managed_bt.json`；结论见手册 §145。
+- 输出 `data/_wbo_managed_bt.json/.jsonl` + `data/stats/short_managed_bt.json`；结论见手册 §145。
 - **配套网格** `wbo_ddgate_grid.py`：A 组卖点逐条消融（去止损/去大盘保护/去放量大跌/去KDJ+RSI）、
   止损档位（-5/-8/-10/-15/无）、D 组总仓位回撤闸（回撤≥10~30% 停开仓 或 新仓减半，含 D+止损档），
-  输出 `data/_stats/wbo_ddgate_grid.json`，结论见 §145.8。
+  输出 `data/stats/wbo_ddgate_grid.json`，结论见 §145.8。
 """
     DS.replace_block(SCRIPTS, "## wbo_managed_bt.py / wbo_managed_report.py（短线事件驱动回测，2026-11-29）", scr)
 

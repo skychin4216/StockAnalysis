@@ -26,8 +26,8 @@ tech_lowpos_bt.py —— 「低分 + 低位 pos60≤0.3 + 均线粘合」做T观
 - 三段：全量 / 早期 2019-2023 / 样本外 2024-2026，只有三段同号才采纳
 
 输出：
-  data/_stats/tech_lowpos_events.jsonl   逐事件特征（可复用做后续网格，不重跑）
-  data/_stats/tech_lowpos_bt.json       规则网格 + 三段结论
+  data/stats/tech_lowpos_events.jsonl   逐事件特征（可复用做后续网格，不重跑）
+  data/stats/tech_lowpos_bt.json       规则网格 + 三段结论
   backtest_params.json 的 tech_extras   若找到稳健组合，写入 pos60_max / glue_max / score_pct_max
 
 用法：
@@ -58,8 +58,8 @@ from kline import kline_store as KS # noqa: E402
 from tech import tech_signal as TS # noqa: E402
 from bt.fit.tech_signal_weight_fit import boll_flag  # noqa: E402
 
-EVENTS = os.path.join(ROOT, "data", "_stats", "tech_lowpos_events.jsonl")
-STATS = os.path.join(ROOT, "data", "_stats", "tech_lowpos_bt.json")
+EVENTS = os.path.join(ROOT, "data", "stats", "tech_lowpos_events.jsonl")
+STATS = os.path.join(ROOT, "data", "stats", "tech_lowpos_bt.json")
 PARAMS = os.path.join(ROOT, "app", "src", "main", "assets", "backtest_params.json")
 SIGS = ("macd", "wr", "rsi", "obv", "skdj", "bias", "boll")
 WIN = 120

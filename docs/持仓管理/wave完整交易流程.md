@@ -80,7 +80,7 @@ ATR分批（3x卖半+2x追踪）期望+4.60%，持有20天。
 ## 六、exe ↔ QMT 交互
 
 ```
-exe/smalltools                  data/_qmt_bridge/              QMT内置策略
+exe/smalltools                  data/qmt_bridge/              QMT内置策略
 写 orders.json（含ts+token）  ─────────────→      每10秒轮询
 写 live_heartbeat（心跳30s）                      四重校验+当日校验
 写 qmt_hmac.key（密钥）                           → passorder

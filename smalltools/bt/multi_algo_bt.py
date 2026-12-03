@@ -18,7 +18,7 @@
   S3 = 详情页信号共振（9 Sig 同日>=3，用 _resonance_signals 8信号近似+KDJ）
 
 指标：n / 均值 / 胜率 / 盈亏比(avg_win/|avg_loss|) / 最大回撤 / 亏损票比例
-输出 data/_stats/multi_algo_bt.json + 亏本票明细 data/_stats/multi_algo_losers.jsonl
+输出 data/stats/multi_algo_bt.json + 亏本票明细 data/stats/multi_algo_losers.jsonl
 """
 from __future__ import print_function
 import io, json, time, statistics
@@ -44,8 +44,8 @@ try:
 except Exception:
     _signal_points = None
 
-OUT = _os.path.join(_ROOT, 'data', '_stats', 'multi_algo_bt.json')
-LOSERS = _os.path.join(_ROOT, 'data', '_stats', 'multi_algo_losers.jsonl')
+OUT = _os.path.join(_ROOT, 'data', 'stats', 'multi_algo_bt.json')
+LOSERS = _os.path.join(_ROOT, 'data', 'stats', 'multi_algo_losers.jsonl')
 COST = 0.2
 
 

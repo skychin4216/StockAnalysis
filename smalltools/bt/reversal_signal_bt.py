@@ -12,7 +12,7 @@
 
 无未来函数：用 snaps[:i+1] 检测，T+1 开盘买，T+N 收盘卖。
 用法：python -u smalltools/bt/reversal_signal_bt.py [--max-codes 150] [--step 3]
-输出：data/_stats/reversal_signal_bt.json
+输出：data/stats/reversal_signal_bt.json
 """
 from __future__ import print_function
 import argparse
@@ -34,7 +34,7 @@ if ROOT not in sys.path:
 from kline import kline_store as K 
 from signals import reversal_patterns as RP 
 
-OUT = os.path.join(ROOT, "data", "_stats", "reversal_signal_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "reversal_signal_bt.json")
 HOLDS = (5, 10)
 
 

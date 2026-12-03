@@ -16,7 +16,7 @@
 
 用法：
   python smalltools/pick/pick_alpha_diag.py --start 2026-08-07 --end 2026-11-07
-  python smalltools/pick/pick_alpha_diag.py --all --out data/_stats/pick_alpha_diag.json
+  python smalltools/pick/pick_alpha_diag.py --all --out data/stats/pick_alpha_diag.json
 """
 import argparse
 import bisect
@@ -39,7 +39,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 ROUND_DIR = os.path.join(ROOT, "data", "round_tables")
-OUT = os.path.join(ROOT, "data", "_stats", "pick_alpha_diag.json")
+OUT = os.path.join(ROOT, "data", "stats", "pick_alpha_diag.json")
 HORIZONS = (1, 3, 5, 10)
 RE_DATE8 = re.compile(r"(\d{8})")
 RE_CODE6 = re.compile(r"^\d{6}$")

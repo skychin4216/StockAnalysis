@@ -177,7 +177,7 @@ def main():
     out["range"] = [r0[0].get("asof"), r0[-1].get("asof")] if r0 else []
     print("\n锚点范围: %s ~ %s（每周期 %d 个）" % (out["range"][0], out["range"][1], len(r0)))
 
-    p = os.path.join(DATA, "_stats", "dag_vs_phase_bt.json")
+    p = os.path.join(DATA, "stats", "dag_vs_phase_bt.json")
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)

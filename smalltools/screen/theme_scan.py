@@ -4,7 +4,7 @@
 用户题材：创新药/农业(大米)/端侧/机器人/传媒文化/锂电池/有色/贵金属金银铝/电力电网/化工林业等。
 方法：每个题材用代表股篮子，构造等权指数，扫描2008-2026，
 找"连续涨≥5日"且"龙头(篮子中最强票)领先"的行情段，提取启动特征。
-输出：data/_stats/theme_scan.json
+输出：data/stats/theme_scan.json
 """
 from __future__ import print_function
 import argparse,json,os,sys,statistics

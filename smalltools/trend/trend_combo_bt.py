@@ -15,7 +15,7 @@ C6 C3 + OBV>MAOBV
 C7 C2 + C3（双组合）
 
 买入：信号日收盘价；持有 5/10/20 日；扣 0.3% 成本
-输出：data/_stats/trend_combo_bt.json
+输出：data/stats/trend_combo_bt.json
 """
 from __future__ import print_function
 import os
@@ -34,7 +34,7 @@ from kline import kline_store as K
 from phase import phase4_indicators as PI 
 from sector.sector_extra_map import EXTRA_SECTORS
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'trend_combo_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'trend_combo_bt.json')
 COST = 0.3
 
 

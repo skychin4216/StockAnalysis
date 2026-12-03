@@ -21,12 +21,12 @@
       "smalltools/_wave_system_bt.py",
       "smalltools/_wave_atr_exit.py",
       "docs/持仓管理/wave完整交易流程.md",
-      "data/_stats/wave_peak_trough_core.json"
+      "data/stats/wave_peak_trough_core.json"
     ],
     "dividend": [
       "smalltools/_dividend_watch.py",
       "data/_dividend_selection.json",
-      "data/_stats/dividend_long_bt.json",
+      "data/stats/dividend_long_bt.json",
       "data/_holdings.json"
     ],
     "docs": [
@@ -77,7 +77,7 @@
         {"id": "D1", "name": "高息精选/跟踪/换仓三件套", "file": "smalltools/_dividend_watch.py", "fn": "scan()/run_daily()", "status": "已上线", "note": "≤5只精选+10日快照+换仓记录，挂守护15:20"},
         {"id": "D2", "name": "股息率/派息率/评级字段", "file": "data/_dividend_selection.json", "fn": "-", "status": "已上线", "note": "div_yield 3.53~7.45% / payout 28~164% / grade S/A/B / flag"},
         {"id": "D3", "name": "定增稀释/银行标记+限仓", "file": "smalltools/_dividend_watch.py", "fn": "scan()", "status": "已上线", "note": "命中×0.6仓位，EXCLUDE_DILUTION=False只标记"},
-        {"id": "D4", "name": "1年持有回测结论", "file": "data/_stats/dividend_long_bt.json", "fn": "conclusion", "status": "已验证", "note": "n=125 均值+16.06% 胜65.6% 超额+0.82%；明确应脱离5日命中率考核"}
+        {"id": "D4", "name": "1年持有回测结论", "file": "data/stats/dividend_long_bt.json", "fn": "conclusion", "status": "已验证", "note": "n=125 均值+16.06% 胜65.6% 超额+0.82%；明确应脱离5日命中率考核"}
       ],
       "gaps": [
         {"id": "DG1", "severity": "高", "gap": "持仓表(_holdings.json)无股息率/派息率/除息日，无法算「今年预计收息」", "evidence": "_holdings.json 仅 code/name/qty/cost"},
@@ -91,7 +91,7 @@
         {"id": "W1", "name": "波谷买三方案", "file": "smalltools/_wave_main_battle.py", "fn": "is_buy()", "status": "已上线", "note": "A缠论底分型/B分形突破/C ZigZag+dyn70+slope"},
         {"id": "W2", "name": "波峰卖(清仓不留T)", "file": "smalltools/_wave_main_battle.py", "fn": "is_sell()", "status": "已上线-仅标记", "note": "波峰形态+BB/OBV峰拐下；mark()给APK卡片标签"},
         {"id": "W3", "name": "BB/OBV拐点映射", "file": "smalltools/_wave_system_bt.py", "fn": "build_turn_maps()", "status": "已上线", "note": "%B谷拐上/峰拐下 + OBV同向，无未来函数"},
-        {"id": "W4", "name": "峰拐卖实测增益", "file": "data/_stats/wave_peak_trough_core.json", "fn": "-", "status": "已验证", "note": "加峰拐卖 胜59.1%/+4.16% vs 仅买点ATR出场 胜51.2%/+2.45%"},
+        {"id": "W4", "name": "峰拐卖实测增益", "file": "data/stats/wave_peak_trough_core.json", "fn": "-", "status": "已验证", "note": "加峰拐卖 胜59.1%/+4.16% vs 仅买点ATR出场 胜51.2%/+2.45%"},
         {"id": "W5", "name": "留仓做T开关", "file": "smalltools/_wave_atr_exit.py", "fn": "exit_signal(t_keep=True)", "status": "已上线", "note": "跳过追踪/保本清仓，保留止损与到期"},
         {"id": "W6", "name": "完整交易流程文档", "file": "docs/持仓管理/wave完整交易流程.md", "fn": "-", "status": "已沉淀", "note": "胜63.9%/期望+5.62%/持有21.3日"}
       ],
@@ -115,7 +115,7 @@
   ],
   "deliverables": [
     "docs/持仓管理/分周期持仓管理方案_20261129.md",
-    "data/_stats/position_mgmt_audit.json"
+    "data/stats/position_mgmt_audit.json"
   ],
   "web_references": [
     "https://www.9fzt.com/common/edc61a6a741655259c4ac95e8ec8b37d.html",

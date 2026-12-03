@@ -13,7 +13,7 @@
 | `abc_wave.py` | ABC 浪识别（2026-11-20）—— 基于 ZigZag 摆动点的波段划分 + 买卖点。 | `python smalltools/signals/abc_wave.py` |
 | `archetype_signal.py` | 分类专属信号引擎（2026-11-21 大任务阶段3）—— 每类用不同指标体系，非只调阈值。 | `python smalltools/signals/archetype_signal.py` |
 | `atr_adaptive_tp.py` | ATR自适应止盈/止损 + 交易成本（2026-11-22）—— 解决"0.6%止盈太浅吃不到大波段"。 | `python smalltools/signals/atr_adaptive_tp.py` |
-| `bb_pick_boost.py` | BB家族信号 → 选股加分（2026-11-21）—— bonus 全部来自 data/_stats/bb_family_bt.json 统计。 | `python smalltools/signals/bb_pick_boost.py` |
+| `bb_pick_boost.py` | BB家族信号 → 选股加分（2026-11-21）—— bonus 全部来自 data/stats/bb_family_bt.json 统计。 | `python smalltools/signals/bb_pick_boost.py` |
 | `chip_dist.py` | 移动筹码分布（2026-09-16 用户需求·Q4） | `python smalltools/signals/chip_dist.py` |
 | `cost_ma.py` | 主力成本算法对比：现有筹码分布(_chip_dist) vs 用户提出的「20日线=主力成本」MA 法。 | `python smalltools/signals/cost_ma.py` |
 | `div_fin_ratio.py` | 历史「分红融资比 = 累计现金分红 / 累计股权融资」>1 硬门槛（2026-11-29）。 | `python smalltools/signals/div_fin_ratio.py` |

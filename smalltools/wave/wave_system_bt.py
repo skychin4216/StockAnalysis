@@ -20,7 +20,7 @@
   B7 波谷下移DOWN + 谷拐上 + 六维（向下也叠加六维验证）
   B8 B2但卖出用BB/OBV峰拐下（用户要求的高点卖出）
 
-输出 data/_stats/wave_system_bt.json
+输出 data/stats/wave_system_bt.json
 """
 from __future__ import print_function
 import os
@@ -37,7 +37,7 @@ from kline import kline_store as K
 from wave import wave_trough_bt as WT 
 from wave.wave_point6 import compute_all as P6_compute, buy_point as P6_buy
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'wave_system_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'wave_system_bt.json')
 COST = 0.3
 POLICIES = ('B0_base', 'B1_turn', 'B2_up6d', 'B3_flat', 'B4_down',
             'B5_up6d_res', 'B6_up6d_res_idx', 'B7_down6d', 'B8_up6d_peak',

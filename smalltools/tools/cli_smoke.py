@@ -56,7 +56,7 @@ def main():
                      'ms': int((time.time() - t0) * 1000), 'first': first})
         print('%-4s %-12s %5.1fs %s' % ('ok' if code == 0 else 'FAIL', name,
                                         rows[-1]['ms'] / 1000, first))
-    out_path = os.path.join(ROOT, 'data', '_stats', 'cli_smoke.json')
+    out_path = os.path.join(ROOT, 'data', 'stats', 'cli_smoke.json')
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, 'w', encoding='utf-8') as f:
         json.dump({'generated': time.strftime('%Y-%m-%d %H:%M:%S'), 'rows': rows},

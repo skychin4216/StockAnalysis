@@ -13,7 +13,7 @@
   Y5 Y0 + 连跌>=5日（跌透再埋伏）
   Y6 Y0 + WBO + 连跌>=5日
 持有期 H250（1年）为主，成本0.1%。
-输出 data/_stats/highyield_cycle_bt.json
+输出 data/stats/highyield_cycle_bt.json
 """
 from __future__ import print_function
 import os
@@ -31,7 +31,7 @@ from kline import kline_store as K
 from wave.wave_point6 import compute_all as P6_compute, buy_point as P6_buy
 from wave.wave_main_battle import is_buy as wbo_buy
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'highyield_cycle_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'highyield_cycle_bt.json')
 HOLD = 250
 COST = 0.1
 POLICIES = ('Y0_base', 'Y1_wbo', 'Y2_6d', 'Y3_wbo_6d', 'Y4_deep', 'Y5_dip5', 'Y6_wbo_dip5')

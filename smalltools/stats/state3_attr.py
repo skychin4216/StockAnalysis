@@ -11,7 +11,7 @@ short/mid three-state chain).
 Usage:
   python smalltools/stats/state3_attr.py --period short --start 2022-01-01 --step 2 --recent 24
 Out:
-  data/_stats/state3_attr_<period>.json
+  data/stats/state3_attr_<period>.json
 """
 import argparse
 import json
@@ -205,7 +205,7 @@ def main():
                "generated": time.strftime("%Y-%m-%d %H:%M:%S"),
                "anchors": anchors, "nodes": out_nodes, "rows": rows,
                "elapsed_s": int(time.time() - t0)}
-    outp = args.out or os.path.join(ROOT, "data", "_stats",
+    outp = args.out or os.path.join(ROOT, "data", "stats",
                                     "state3_attr_%s.json" % args.period)
     os.makedirs(os.path.dirname(outp), exist_ok=True)
     with open(outp, "w", encoding="utf-8") as f:

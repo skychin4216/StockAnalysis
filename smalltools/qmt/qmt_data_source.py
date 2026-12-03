@@ -21,8 +21,8 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 STORE = os.path.join(ROOT, 'data', 'kline_store.json')
-MINUTE = os.path.join(ROOT, 'data', '_qmt_bridge', 'minute_export.json')
-QMT = os.path.join(ROOT, 'data', '_qmt_bridge', 'kline_export.json')
+MINUTE = os.path.join(ROOT, 'data', 'qmt_bridge', 'minute_export.json')
+QMT = os.path.join(ROOT, 'data', 'qmt_bridge', 'kline_export.json')
 
 
 def source():

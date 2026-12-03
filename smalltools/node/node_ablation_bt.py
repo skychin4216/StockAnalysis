@@ -9,7 +9,7 @@
   - 中线三态：以 mid_term_* 的信号节点为基线，消融候选/过滤节点
   - 长线四相：以 phase_* 的 phase_veto/score 为基线，消融否决节点
 
-输出 data/_stats/node_ablation_bt.json + 终端表格。
+输出 data/stats/node_ablation_bt.json + 终端表格。
 """
 from __future__ import print_function
 import io, json, os, sys, statistics, time
@@ -23,7 +23,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from kline import kline_store as K 
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'node_ablation_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'node_ablation_bt.json')
 COST = 0.2
 FWD = 10
 

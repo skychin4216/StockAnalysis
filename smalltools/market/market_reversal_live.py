@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""market_reversal_live.py - 放量反转实时检测（只读；只写 data/_stats/*.json）"""
+"""market_reversal_live.py - 放量反转实时检测（只读；只写 data/stats/*.json）"""
 import argparse
 import json
 import os
@@ -206,7 +206,7 @@ def main():
     ap.add_argument("--news-file", default=None)
     args = ap.parse_args()
     asof = args.asof
-    out = args.out or os.path.join(ROOT, "data", "_stats", "market_reversal_" + asof.replace("-", "") + ".json")
+    out = args.out or os.path.join(ROOT, "data", "stats", "market_reversal_" + asof.replace("-", "") + ".json")
     store = load_store()
     signals = []
     for code, name, kind in TARGETS:

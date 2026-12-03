@@ -27,7 +27,7 @@
   python smalltools/pick/pick_accuracy_real.py
   python smalltools/pick/pick_accuracy_real.py --start 2026-08-07 --end 2026-11-07
   python smalltools/pick/pick_accuracy_real.py --all-history
-  python smalltools/pick/pick_accuracy_real.py --out data/_stats/pick_accuracy_real.json
+  python smalltools/pick/pick_accuracy_real.py --out data/stats/pick_accuracy_real.json
 """
 import argparse
 import csv
@@ -52,7 +52,7 @@ ROUND_DIR = os.path.join(ROOT, "data", "round_tables")
 HISTORY_LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live",
                              "pick_history_ledger.jsonl")
 APK_ORDERS = os.path.join(ROOT, "data", "apk_picks", "orders.jsonl")
-OUT = os.path.join(ROOT, "data", "_stats", "pick_accuracy_real.json")
+OUT = os.path.join(ROOT, "data", "stats", "pick_accuracy_real.json")
 
 HORIZONS = (1, 3, 5, 10)
 WIN_T = 1.0

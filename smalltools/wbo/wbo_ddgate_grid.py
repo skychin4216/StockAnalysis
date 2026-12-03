@@ -13,7 +13,7 @@
    另加 D+止损档位（D 组兜底到期单均 -20%，看止损能否砍掉这条尾巴）。
 
 用法：python smalltools/wbo/wbo_ddgate_grid.py [--fresh] [--only 标签1,标签2]
-输出：data/_stats/wbo_ddgate_grid.json（逐变体增量落盘，可断点续跑）
+输出：data/stats/wbo_ddgate_grid.json（逐变体增量落盘，可断点续跑）
 """
 from __future__ import print_function
 import argparse
@@ -34,7 +34,7 @@ from util import bootstrap as _bs_path # noqa: E402
 _bs_path.ensure_path()
 from bt import wbo_managed_bt as M 
 
-OUT = os.path.join(ROOT, "data", "_stats", "wbo_ddgate_grid.json")
+OUT = os.path.join(ROOT, "data", "stats", "wbo_ddgate_grid.json")
 
 D_RULES = dict(maxhold=M.MAX_HOLD, bench=None, stop=None, wave=1, kdj=0, rsi=0, vol=0)
 A_RULES = M.rules_of("A")

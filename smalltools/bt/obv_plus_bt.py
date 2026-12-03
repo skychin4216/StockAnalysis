@@ -25,7 +25,7 @@
   idiom_up   看涨K线形态（只取上升类，不取断头铡刀等看跌）
   low_pe     低位相对60日高<=0
 
-输出 data/_stats/obv_plus_bt.json
+输出 data/stats/obv_plus_bt.json
 """
 from __future__ import print_function
 import io, json, statistics, time
@@ -47,7 +47,7 @@ from wave.wave_system_bt import build_turn_maps
 from wave.wave_trough_bt import troughs, trough_direction
 from node.node_ablation_bt import SECTORS, fwd_ret
 
-OUT = _os.path.join(_ROOT, 'data', '_stats', 'obv_plus_bt.json')
+OUT = _os.path.join(_ROOT, 'data', 'stats', 'obv_plus_bt.json')
 COST = 0.2
 
 

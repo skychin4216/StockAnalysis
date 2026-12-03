@@ -70,7 +70,7 @@ generate_orders 排序分 = w_dag*sc + w_agent*agent + w_ml*mlScore
 
 
 ## 五、2026-11-07 拟合链路落地与修复
-- smalltools/_recent3_fit.py：三个月回测/拟合正式脚本；输出 data/_stats/recent3_fit_20261107.json 与 data/_recent3_gate.json。
+- smalltools/_recent3_fit.py：三个月回测/拟合正式脚本；输出 data/stats/recent3_fit_20261107.json 与 data/_recent3_gate.json。
 - smalltools/_usecase_bt_accuracy.py：新增 --json-out，供程序化统计；_param_stats.py 支持 --start/--end/--out。
 - AutoQuant/_self_fit_pipeline.py：修复牛市阶段无提升时 tf=None 导致联合验证崩溃，strict/tf 参数按阶段语义保存。
 - 阶段拟合与候选门槛均为样本内候选，未写 backtest_params.json；P1 LGBM/BM 上生产仍需样本外复验。

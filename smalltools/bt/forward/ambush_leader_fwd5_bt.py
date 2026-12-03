@@ -15,7 +15,7 @@
 
 用法：
     python smalltools/bt/forward/ambush_leader_fwd5_bt.py
-    python smalltools/bt/forward/ambush_leader_fwd5_bt.py --out data/_stats/ambush_leader_fwd5_bt.json
+    python smalltools/bt/forward/ambush_leader_fwd5_bt.py --out data/stats/ambush_leader_fwd5_bt.json
 """
 from __future__ import annotations
 
@@ -305,7 +305,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default="", help="起始日期，默认取板块历史首日")
     ap.add_argument("--end", default="", help="结束日期，默认取板块历史末日")
-    ap.add_argument("--out", default="data/_stats/ambush_leader_fwd5_bt.json")
+    ap.add_argument("--out", default="data/stats/ambush_leader_fwd5_bt.json")
     args = ap.parse_args()
 
     raw = defaultdict(list)
@@ -398,7 +398,7 @@ def main():
         "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "name": "短线龙头埋伏样本回放（用户点名 7 只，fwd5 only）",
         "cmd": "python smalltools/bt/forward/ambush_leader_fwd5_bt.py" + (
-            " --out %s" % args.out if args.out != "data/_stats/ambush_leader_fwd5_bt.json" else ""),
+            " --out %s" % args.out if args.out != "data/stats/ambush_leader_fwd5_bt.json" else ""),
         "window": {
             "start": args.start or (min(first_dates) if first_dates else ""),
             "end": args.end or (max(last_dates) if last_dates else ""),

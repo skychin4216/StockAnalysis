@@ -22,7 +22,7 @@ SSA 分解口径复用 maosheng `_ssa_t0_engine.decompose`：trend = 第1主成�
   做T 可实现 ≈ 振幅 × 捕获率 35% − 往返费 0.26%。
   策略对照：P(用户假设)=趋势段持有/其余做T  vs  B(全程持有)。
 
-输出：data/_stats/ssa_regime_bt_{source}.json
+输出：data/stats/ssa_regime_bt_{source}.json
 用法：
   python smalltools/bt/regime/ssa_regime_bt.py                     # 1H 全池
   python smalltools/bt/regime/ssa_regime_bt.py --source day --step 10
@@ -320,7 +320,7 @@ def main():
         "做T 空间用前向收盘 max-min 近似（无 high/low，低估真实高低），捕获率 35%、往返费 0.26%。",
         "信号 t 收盘、理想 t+1 开盘成交；无开盘价用 t 收盘近似 → 略乐观。",
     ]
-    fp = os.path.join(ROOT, "data", "_stats", "ssa_regime_bt_%s.json" % a.source)
+    fp = os.path.join(ROOT, "data", "stats", "ssa_regime_bt_%s.json" % a.source)
     os.makedirs(os.path.dirname(fp), exist_ok=True)
     json.dump(out, open(fp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("\n结论落盘: %s" % fp)

@@ -30,7 +30,7 @@ from wave.wave_sector_atr_fit import build, exit_atr
 from wave.wave_signal_grade import grade_signal
 from market.market_gate_prod import hard_gate, score_adjust
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'capital_backtest_2015.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'capital_backtest_2015.json')
 COST = 0.3
 CAPITAL = 200000.0
 MAX_POS = 3

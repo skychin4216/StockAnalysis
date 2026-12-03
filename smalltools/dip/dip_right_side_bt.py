@@ -17,7 +17,7 @@
       R_不新低  收盘 > MA5 且 当日涨幅 > 0 且 收盘 > 近 5 日最低收盘（PC notNew5）
 
 用法： python smalltools/dip/dip_right_side_bt.py [--start 2018-01-01]
-输出： 控制台表格 + data/_stats/dip_right_side_bt.json
+输出： 控制台表格 + data/stats/dip_right_side_bt.json
 """
 import argparse
 import io
@@ -31,7 +31,7 @@ sys.path.insert(0, TOOLS)
 
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
-OUT = os.path.join(ROOT, "data", "_stats", "dip_right_side_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "dip_right_side_bt.json")
 
 
 def _mean(xs):

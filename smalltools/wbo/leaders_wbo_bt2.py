@@ -23,7 +23,7 @@ from kline import kline_store as K
 from wave.wave_main_battle import is_buy as wbo_buy
 from wave.wave_point6 import compute_all as P6_compute, buy_point as P6_buy
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'leaders_wbo_bt2.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'leaders_wbo_bt2.json')
 LEADERS = {'sh600127':'金健米业','sz002821':'凯莱英','sz002900':'哈三联',
            'sz002242':'九阳股份','sh600103':'青山纸业','sz300024':'机器人',
            'sz002579':'中京电子','sz000593':'德龙汇能'}

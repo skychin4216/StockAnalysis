@@ -13,7 +13,7 @@ ATR 相对值。结论口径：clean 恢复的买点数 / 收益差 = 修复的�
 
 用法：
   python smalltools/bt/ab/bugfix_ab_bt.py
-输出：data/_stats/bugfix_ab_bt.json
+输出：data/stats/bugfix_ab_bt.json
 """
 from __future__ import print_function
 import json
@@ -33,7 +33,7 @@ if ROOT not in sys.path:
 from kline import kline_store as K 
 from resonance import resonance_signals as S 
 
-OUT = os.path.join(ROOT, "data", "_stats", "bugfix_ab_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "bugfix_ab_bt.json")
 DIRTY_DATE = "2026-11-13"
 MULT = 300.0     # 12 → 3600，模拟上证指数串码量级
 

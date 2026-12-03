@@ -16,7 +16,7 @@
   T4 每日固定网格：涨2%卖、跌2%买回（无脑对照）
 成本：单边0.1%（佣金+印花税摊），一次T闭环0.2%。
 
-输出 data/_stats/highyield_t_bt.json
+输出 data/stats/highyield_t_bt.json
 """
 from __future__ import print_function
 import os
@@ -34,7 +34,7 @@ from kline import kline_store as K
 from wave.wave_system_bt import build_turn_maps
 from wave.wave_main_battle import shapes
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'highyield_t_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'highyield_t_bt.json')
 HOLD = 250
 COST_SIDE = 0.1          # 单边成本%
 T_RATIO = 0.3            # T仓占底仓30%

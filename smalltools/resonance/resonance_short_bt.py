@@ -9,7 +9,7 @@
 3. 只用共振信号买卖（2026-11-18 可执行算法 _resonance_trade）：
    买共振≥3 → T+1 开盘买入（涨停买不到则跳过）；卖共振≥3 → 次日开盘卖（站MA20可延后1日）；
    无卖共振则最多持有 max_hold 日强制平仓。全部无未来函数。
-4. 逐信号入账（同日多票各算一笔），统计胜率/均值/盈亏比/累计净值，落盘 data/_stats/resonance_short_bt.json。
+4. 逐信号入账（同日多票各算一笔），统计胜率/均值/盈亏比/累计净值，落盘 data/stats/resonance_short_bt.json。
 
 用法：
   python smalltools/resonance/resonance_short_bt.py                    # 默认跑 2019 起全样本
@@ -38,7 +38,7 @@ from resonance.resonance_signals import _signal_points        # noqa: E402
 from screen import trend_gate as _trend_gate # noqa: E402
 from resonance import resonance_trade as _rt # noqa: E402  2026-11-18 可执行交易算法
 
-STATS_DIR = os.path.join(ROOT, "data", "_stats")
+STATS_DIR = os.path.join(ROOT, "data", "stats")
 OUT = os.path.join(STATS_DIR, "resonance_short_bt.json")
 MIN_BARS = 60
 

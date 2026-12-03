@@ -6,7 +6,7 @@
 
 验证用户规律：BB(BIAS6)拐头向下=要跌(卖)，拐头向上=准备拉升(买)；
 结合 BB 的均线(BBMA6)：BB上穿BBMA=买，下穿=卖；极端超买超卖。
-输出：data/_stats/huabao_bb_bias6_bt.json
+输出：data/stats/huabao_bb_bias6_bt.json
 """
 from __future__ import print_function
 import argparse,json,os,sys,statistics

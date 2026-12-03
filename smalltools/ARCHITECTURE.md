@@ -145,7 +145,7 @@ daemon/daemon_ctl.py  （状态机：start/stop/restart/status/logs/send）
 | 行情 Room 库 | `data/market_data.db` | APK 端导入用 |
 | 推送包 | `data/push_latest.json` | PC 主算 → APK 消费 |
 | 选股台账 | `data/selection_records/` | `_pick_ledger.jsonl` 等 |
-| 统计结论 | `data/_stats/*.json` | 与 `docs/量化统计与算法手册.md` 一一对应 |
+| 统计结论 | `data/stats/*.json` | 与 `docs/量化统计与算法手册.md` 一一对应 |
 | 运行期记录 | `smalltools/_records/` | 推送/扫描中间产物，可清 |
 | 守护运行态 | `smalltools/daemon/run/` | pid/meta/log/lock/deps/节奏，可清 |
 | 临时脚本 / 测试输出 | 仓库根 `tmp/`、`output/` | 不允许再落 smalltools 下 |

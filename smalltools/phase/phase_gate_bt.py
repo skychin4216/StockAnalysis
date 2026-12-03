@@ -27,7 +27,7 @@
 
   python smalltools/phase/phase_gate_bt.py --types 短线 --sample 1 --start 2021-01-01
   python smalltools/phase/phase_gate_bt.py --types 短线,中线 --sample 2
-结果落 `data/_stats/phase_gate_bt.json`。
+结果落 `data/stats/phase_gate_bt.json`。
 """
 import argparse
 import json
@@ -49,7 +49,7 @@ from phase import phase_core as PC # noqa: E402
 from signals import main_force as MF # noqa: E402
 from phase.phase_coef_bt import fwd_ret, board_stocks   # noqa: E402
 
-OUT = os.path.join(os.path.dirname(HERE), "data", "_stats", "phase_gate_bt.json")
+OUT = os.path.join(os.path.dirname(HERE), "data", "stats", "phase_gate_bt.json")
 HORIZONS = (5, 10, 20)
 
 # 本轮回测的「个股层」打分：与 `_phase_factor_bt.tech_score` 完全一致

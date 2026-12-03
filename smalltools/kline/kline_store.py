@@ -77,7 +77,7 @@ def store_path() -> str:
         exe_dir = os.path.dirname(os.path.abspath(sys.executable))
         # BUG4修：QMT 档在 frozen 下也分流（原来 frozen 分支直接返回 kline_store，QMT 分流是死代码）
         if os.environ.get("DATA_SOURCE", "AUTO").upper() == "QMT":
-            qmt_frozen = os.path.join(exe_dir, "data", "_qmt_bridge", "qmt_kline_store.json")
+            qmt_frozen = os.path.join(exe_dir, "data", "qmt_bridge", "qmt_kline_store.json")
             if os.path.isfile(qmt_frozen):
                 return qmt_frozen
             raise FileNotFoundError("DATA_SOURCE=QMT 但 exe 旁 qmt_kline_store.json 不存在")
@@ -107,7 +107,7 @@ def store_path() -> str:
     # OFFLINE/AUTO → 原有网络历史 kline_store.json（本地回测例外）。
     mode = os.environ.get("DATA_SOURCE", "AUTO").upper()
     if mode == "QMT":
-        qmt = os.path.normpath(os.path.join(here, "..", "data", "_qmt_bridge", "qmt_kline_store.json"))
+        qmt = os.path.normpath(os.path.join(here, "..", "data", "qmt_bridge", "qmt_kline_store.json"))
         if os.path.isfile(qmt):
             return qmt
         # 2026-11-29：周末/盘后 QMT 登不了时，显式开关允许退到 backup（本地回测用），

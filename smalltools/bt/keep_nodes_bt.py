@@ -8,7 +8,7 @@
   3) 上升趋势延续：个股已涨（近20日>10%）时，哪些信号能预测继续涨（fwd5/10），分三市场。
 
 方法论 §120：任何补充条件先查与 A2 的重叠率（<30% 互斥排除），再看均值+胜率双正向。
-不改任何现有源码/docs，只落 data/_stats/keep_nodes_20261128.json。
+不改任何现有源码/docs，只落 data/stats/keep_nodes_20261128.json。
 """
 from __future__ import print_function
 import io, json, os, sys, time, statistics
@@ -32,7 +32,7 @@ try:
 except Exception:
     P6_compute = P6_sell = None
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'keep_nodes_20261128.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'keep_nodes_20261128.json')
 SINCE = '2016-01-01'
 COST = 0.2
 MKTMAP = {'强势': '牛市', '中线': '震荡', '跌透': '熊市'}

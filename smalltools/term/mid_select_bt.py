@@ -38,8 +38,8 @@ sys.path.insert(0, os.path.join(ROOT, "app", "src", "main", "assets", "usecases"
 
 # 2026-12-01 改名：五臂 → 中线选股回测（按行情对比五种选股思路）。
 # 旧产物 `mid_arms_bt.json/.jsonl` 保留为历史，不删；新结果统一落 mid_select_bt.*
-OUT_JSON = os.path.join(ROOT, "data", "_stats", "mid_select_bt.json")
-LEGACY_JSON = os.path.join(ROOT, "data", "_stats", "mid_arms_bt.json")
+OUT_JSON = os.path.join(ROOT, "data", "stats", "mid_select_bt.json")
+LEGACY_JSON = os.path.join(ROOT, "data", "stats", "mid_arms_bt.json")
 BAD_CHG = 0.21
 
 
@@ -87,7 +87,7 @@ def main():
     ap.add_argument("--k", type=int, default=3, help="每种思路取前 k 只")
     ap.add_argument("--fwd", default="5,20,60")
     ap.add_argument("--out", default="",
-                    help="产物路径（默认 data/_stats/mid_select_bt.json；"
+                    help="产物路径（默认 data/stats/mid_select_bt.json；"
                          "小样本冒烟测试请指到别的文件，否则会覆盖全量结果）")
     args = ap.parse_args()
     out_json = args.out or OUT_JSON

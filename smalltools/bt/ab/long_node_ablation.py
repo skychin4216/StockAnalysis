@@ -39,7 +39,7 @@ sys.path.insert(0, TOOLS)
 import time
 ROOT = _ROOT
 DATA = os.path.join(ROOT, "data")
-STATS = os.path.join(DATA, "_stats")
+STATS = os.path.join(DATA, "stats")
 
 SOFT_WEIGHT = "n_vp,n_boost,n_reversal,n_channel_weave"
 

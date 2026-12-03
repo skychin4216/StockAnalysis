@@ -2,7 +2,7 @@
 """五维分档 vs 三轨止盈 中长线回测验证 (2026-11-29, task signal-bt).
 口径: 全池 kline_store, step=10 锚点, fwd 5/10/20/60, 日频收盘驱动(无日内路径/无未来函数).
 A=三轨止盈(_dynamic_sell MID/LONG) B=五维分档(grade逐日调仓) C=仅硬信号 D=三轨+吊灯ATR.
-不改生产源码, 仅落 data/_stats/position_signal_bt.json.
+不改生产源码, 仅落 data/stats/position_signal_bt.json.
 """
 import os, sys, json, time
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -299,7 +299,7 @@ def run():
         'fwd20_mean': best[1]['fwd20'].get('mean'),
         'fwd60_mean': best[1]['fwd60'].get('mean'),
         'note': '若B不优于A, 保留三轨止盈为主线, 五维分档仅作辅助调仓参考'}
-    outp = os.path.join(ROOT, 'data', '_stats', 'position_signal_bt.json')
+    outp = os.path.join(ROOT, 'data', 'stats', 'position_signal_bt.json')
     with open(outp, 'w', encoding='utf-8') as f:
         json.dump(res, f, ensure_ascii=False, indent=2)
     print('WROTE', outp)

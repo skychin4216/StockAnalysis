@@ -2,7 +2,7 @@
 
 与 APK 详情页「信号共振」卡同口径：共振 = 两个不同买卖点信号在 ±2 日内同向重合。
 本脚本在 PC 端用 kline_store 全样本重算，统计「买点共振后 N 日收益」的胜率/均值，
-落盘 data/_stats/resonance_bt.json 供后续参考（APK 卡片本身也按同样口径做单票实时统计）。
+落盘 data/stats/resonance_bt.json 供后续参考（APK 卡片本身也按同样口径做单票实时统计）。
 
 用法：
     python smalltools/resonance/resonance_bt.py            # 全样本回测并写 JSON
@@ -257,7 +257,7 @@ def main():
         "buy_resonance": agg(buy_ev_all),
         "sell_resonance": agg(sell_ev_all),
     }
-    out_dir = os.path.join(os.path.dirname(__file__), "..", "data", "_stats")
+    out_dir = os.path.join(os.path.dirname(__file__), "..", "data", "stats")
     os.makedirs(out_dir, exist_ok=True)
     out_path = os.path.join(out_dir, "resonance_bt.json")
     with open(out_path, "w", encoding="utf-8") as f:

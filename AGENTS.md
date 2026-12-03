@@ -36,7 +36,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 |--------|---------------------|
 | 后台进程有没有在跑 | `powershell -File .codebuddy/skills/stock-daemon/daemon_status.ps1` |
 | 守护日志尾巴 | `Get-Content smalltools\_daemon_publish.log -Tail 80` |
-| 收件箱/outbox 清单 | `Get-ChildItem data\_inbox, data\_outbox` |
+| 收件箱/outbox 清单 | `Get-ChildItem data\inbox, data\outbox` |
 | 当日推送记录 | `Get-Content data\selection_records\引擎实盘\_pick_ledger.jsonl -Tail 20` |
 | 事件库活跃实例 | `python smalltools\event_kb.py 2026-09-17` |
 | 非交易时段新闻池 | `python smalltools\offhour_watch.py --drain` |
@@ -115,7 +115,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   **持仓窗口内含脏点的交易整笔剔除**。理由：坏点常在持仓期中间（招行 2015-03-18~20 三根 0.1~0.4 元，
   做T模型滚出 +107% 假收益），只过滤 `entry<1` 抓不到。中线 2008-2026 正式基线（2026-11-30 修看涨链后）
   = **n45 / 68.9% / +3.89% / PF2.99 / cum+175.13% / mdd−23.41%**（engine_fp 7c7e8875），
-  见 `docs/量化统计与算法手册.md` §140.12 与 `data/_stats/mid_fix_ai_fallback_20261130.json`；
+  见 `docs/量化统计与算法手册.md` §140.12 与 `data/stats/mid_fix_ai_fallback_20261130.json`；
   §140.9 的 n25/60.0%/+2.47% 是修前基线，旧 n26/61.5%/+6.52% 含假收益已作废。
   **看涨链 0 成交已修**：`_ai_predict` 兜底补 `n_finance/n_pe_peer/n_merge/n_base_guard`（防御池排在 `n_merge` 前）
   + 牛市链 `maxPos60` −8→0；D 臂相对旧基线是**纯增量**（25 笔原样保留 + 20 笔牛市），双端已同步、Kotlin 编译通过。
@@ -141,7 +141,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   ⚠ **「周期位置闸（只买三年区间低位）」已证伪**：牛市 pos750≤0.3 有效（+12.26%/72.7%），
   但震荡(≤0.5 胜率 30.5% vs 基线 45.1%)与熊市(≤0.3 −0.70%)都更差，`pos750>0.5` 反而更好 → 不加硬闸。
   净值口径 top3/f60 逐轮不重叠 = 2.241 vs 上证 3.939（18 年跑输，不含分红，勿当终论）。
-  见手册 §148；产物 `data/_stats/long_cycle_pos_bt.json`。
+  见手册 §148；产物 `data/stats/long_cycle_pos_bt.json`。
   ⚠ 上述 3/1/5 是**旧口径（只买周期行业）**下得出的；2026-12-01 晚已放开行业限定（见下条），
   新宇宙下 per-trade 均值 k1 最优，但因 `positionCap` 15/10/5% 会让资金闲置，**暂不改 3/1/5**，
   要动必须先做仓位-回撤联合 A/B。
@@ -160,7 +160,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   → **+11.69%/62.3%/PF3.63/净值 11.144**（上证 2.191），k1 f120 +14.92%/66.1%；
   2015 年 −12.88%→+0.25%、2024 年 −7.98%→−2.00%。`maxHoldings` 仍 3/1/5（per-trade 均值 k1 最优、
   但复利净值 k3 最优 + 回撤更小，改它需仓位-回撤联合 A/B）。
-  产物 `data/_stats/long_cycle_pos_bt_allind.json` / `..._allind_dy35.json`、
+  产物 `data/stats/long_cycle_pos_bt_allind.json` / `..._allind_dy35.json`、
   `data/_long_full_bt_20261201_allind.json|.md`。
 - **推送统一表**：`_TABLE_HEAD` 29 列主力成本后 PE静/PB/营收%/净利%/ROE%/PEG 成组；`_annotate_fundamentals` 导出前回填。
 - **买入上限**：单轮 5 只（2026-09-17 调 3→5）。
@@ -284,7 +284,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 
 
 ## 3.3 最近三个月回测拟合与结构化链路（2026-11-07）
-- 回测/拟合主基线一律查 data/backtest_accuracy/；本次三个月窗口结论见 docs/量化统计与算法手册.md §48 与 data/_stats/recent3_fit_20261107.json。
+- 回测/拟合主基线一律查 data/backtest_accuracy/；本次三个月窗口结论见 docs/量化统计与算法手册.md §48 与 data/stats/recent3_fit_20261107.json。
 - 三个月只有 3 个月度锚点，候选门槛 applied_to_production=false；禁止把 usecase 正确率/盈亏比与台账合格率/盈亏比横向相减。
 - PC 远程 candidates 推送前走 _push_bundle.publish_push_bundle 统一出口；APK 由 PushBundleIngest 统一消费 push_latest 并写 quant_auto（pc 精选），不再三处各自 refine。
 - APK 后台自动选股结果写 ai_selected_stock + main（apk 精选），并上行 apk_picks_latest.json；PC cloud_download.sync_apk_picks_latest 每轮同步到 data/apk_picks/orders.jsonl。
@@ -296,7 +296,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 - **maosheng 悬浮设计已移植**：`origin/maosheng` 的 `SsaAlertOverlayService/View` 骨架（授权自检 / 小浮窗 marquee / 展开表格 / 拖拽 / 前台服务 / 退后台才显示）落成 `service/PickAlertOverlay{Service,View}.kt` + `PickAlertStore.kt`；数据改为 PC 主算 `filesDir/push_latest.json` 的 picks/tplan（dev 端无 SSA 体系）。开关与授权按钮在 `SettingsFragment.setupDaemonControls()`，`MainActivity.onStop/onStart` 启停，`PushBundleIngest.ingest()` 成功后调 `render()` 即时重绘（只重绘不下载，避免递归）。
 - **两张大盘图并入黄金**：`index_market_chart.py` 以 `AutoQuant/data/cache/macro_gold.csv`（COMEX GC，OHLC）为第 6 条序列，`_gold_series()` 按 A 股交易日 ffill 对齐（不缩短窗口）；归一化折线图与同轴真实点位日K蜡烛图都带黄金，量级 1000~4000 美元与指数点位接近故共用一根 Y 轴。缓存 `data/_index_gold.json`。
 - **盘前 pre_pick 空列已修**：根因是 `_daily_intel._save_json_intel()` 只落 5 个字段而候选表要 10 列，且 09:00 空 picks 覆盖 08:00 结果。现落 `PICK_FIELDS` 全字段 + `enrich_picks()` 用 kline_store 兜底 + 同日空池防覆盖；`_publish_candidates._pre_market_pick_table()` 再空池时回退渲染 `push_latest.json` 的 19 列主表。
-- **四类推送演练**：`smalltools/push/push_drill.py --push`（盘前/盘中选股/盘中总结/收盘总结），非交易日靠 `PUSH_DEBUG=1` 放行门控，结果落 `data/_stats/push_drill_YYYYMMDD.json`。
+- **四类推送演练**：`smalltools/push/push_drill.py --push`（盘前/盘中选股/盘中总结/收盘总结），非交易日靠 `PUSH_DEBUG=1` 放行门控，结果落 `data/stats/push_drill_YYYYMMDD.json`。
 - **个股详情页导航（2026-12-01）**：详情走独立 `ui/StockDetailActivity` 承载 `StockDetailFragment`；各入口统一用
   `StockDetailFragment.buildIntent(ctx, code, name, ...)` 后 `startActivity`，**禁止**再用
   `replace(android.R.id.content, fragment).addToBackStack(...)` 顶掉主界面 ViewPager（那样返回键弹出详情后

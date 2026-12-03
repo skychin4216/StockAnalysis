@@ -18,7 +18,7 @@
   * T 仓位比例 --t-ratio（默认 0.3，即三成仓滚动做 T）
   * 大盘：同一区间基准指数收益，用于算超额
 
-输出：data/_stats/resonance_hold_vs_t.json + 控制台表格。
+输出：data/stats/resonance_hold_vs_t.json + 控制台表格。
 
 用法：
   python smalltools/resonance_hold_vs_t.py                 # 全池全历史
@@ -56,7 +56,7 @@ from kline.kline_store import load_store                     # noqa: E402
 from resonance.resonance_signals import _signal_points, _bench_code_of, BENCH_OF_CODE  # noqa: E402
 
 HOLDS = (5, 10, 20)
-OUT = os.path.join(ROOT, "data", "_stats", "resonance_hold_vs_t.json")
+OUT = os.path.join(ROOT, "data", "stats", "resonance_hold_vs_t.json")
 
 
 def _resonance_asof(sig, n, tol=2):

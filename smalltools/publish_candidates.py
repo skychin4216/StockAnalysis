@@ -6854,7 +6854,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                 from workbench.workbench import inbox_analyze as _inbox_analyze 
                 n = _inbox_analyze.scan_once(log=log)
                 if n:
-                    log("✓ inbox 本轮处理 %d 个文件（详见微信推送 + data/_outbox/）" % n)
+                    log("✓ inbox 本轮处理 %d 个文件（详见微信推送 + data/outbox/）" % n)
         except Exception as e:  # noqa: BLE001
             log("inbox 扫描异常: %s %s" % (type(e).__name__, e))
         slot = _slot_of(now)

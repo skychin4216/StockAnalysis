@@ -35,7 +35,7 @@ import sys
 
 ROOT = _ROOT
 sys.path.insert(0, os.path.join(ROOT, 'smalltools'))
-OUT = os.path.join(ROOT, 'data', '_stats', 'limit_streak_live_coverage.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'limit_streak_live_coverage.json')
 LEDGER = os.path.join(ROOT, 'data', 'selection_records', 'engine_live',
                       'pick_history_ledger.jsonl')
 

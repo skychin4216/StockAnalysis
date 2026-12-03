@@ -7,7 +7,7 @@
 2. 叠加折价后是否更好
 3. 各市场该用什么门槛
 
-输出：data/_stats/point6_by_market.json
+输出：data/stats/point6_by_market.json
 """
 from __future__ import print_function
 import os
@@ -34,7 +34,7 @@ from wave.wave_sector_atr_fit import build, exit_atr
 from wave import wave_point6 as P6 
 from market.market_index_gate import market_of, HIGH_DIV_BOARDS
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'point6_by_market.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'point6_by_market.json')
 COST = 0.3
 
 

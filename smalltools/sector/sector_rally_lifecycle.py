@@ -5,7 +5,7 @@
 问题：判断是否可以建仓，何时减仓，何时清仓。
 方法：对每只代表票，找"60日涨幅>=30%"的大行情段，按阶段(启动/主升/见顶/退潮)
       统计各指标状态，找规律。
-输出：data/_stats/sector_rally_lifecycle.json
+输出：data/stats/sector_rally_lifecycle.json
 """
 from __future__ import print_function
 import os

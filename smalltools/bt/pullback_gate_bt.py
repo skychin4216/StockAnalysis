@@ -2,7 +2,7 @@
 """PULLBACK(趋势回踩)上的大盘闸门效果（2026-11-22）—— 验证用户判断"闸门针对中长线"。
 
 对 pullback 信号同样做"保留 vs 砍掉"拆分，看闸门对顺势策略是否真的有效。
-输出：data/_stats/pullback_gate_bt.json
+输出：data/stats/pullback_gate_bt.json
 """
 from __future__ import print_function
 import json, os, sys, statistics
@@ -18,7 +18,7 @@ from phase import phase4_indicators as PI
 from wave.wave_regime_gate_bt import index_states
 from wave.wave_sector_atr_fit import exit_atr
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'pullback_gate_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'pullback_gate_bt.json')
 COST = 0.3
 
 

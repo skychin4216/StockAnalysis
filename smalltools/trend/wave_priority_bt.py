@@ -6,7 +6,7 @@
   wave   组 = 下跌趋势(收盘<MA10 且 MA10下行) + 共振>=3 + 低吸价<=现价*0.985（对齐 executor）
   normal 组 = 非下跌趋势 + 共振>=3
 退出：T+1 参照 plan_entry 挂单成交，共振卖或 10 日到期，winsorize5/95。2024 起，全池。
-输出：data/_stats/wave_priority_bt.json
+输出：data/stats/wave_priority_bt.json
 """
 from __future__ import print_function
 import os
@@ -25,7 +25,7 @@ from kline import kline_store as K
 from resonance import resonance_signals as S 
 from resonance import resonance_trade as RT 
 
-OUT = os.path.join(ROOT, "data", "_stats", "wave_priority_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "wave_priority_bt.json")
 START = "2024-01-01"
 MIN_BARS = 70
 

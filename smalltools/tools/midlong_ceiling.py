@@ -2,7 +2,7 @@
 """中长线准确率天花板分析（2026-11-26）。
 
 用户要求「中长线准确率100%、只能赢不能亏」——本脚本用真实回测数据回答是否可能。
-数据来源：data/_stats/midlong_res_bt.json + 已有统计结论。
+数据来源：data/stats/midlong_res_bt.json + 已有统计结论。
 不做假数据：如果数据说不可能，就明确说不可能。
 """
 from __future__ import print_function
@@ -19,8 +19,8 @@ for _p in (_TOOLS, _ROOT):
 
 import json, os
 ROOT = _ROOT
-BT = os.path.join(ROOT, 'data', '_stats', 'midlong_res_bt.json')
-OUT = os.path.join(ROOT, 'data', '_stats', 'midlong_ceiling.json')
+BT = os.path.join(ROOT, 'data', 'stats', 'midlong_res_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'midlong_ceiling.json')
 
 
 def main():

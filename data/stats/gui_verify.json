@@ -1,8 +1,8 @@
 {
- "generated": "2026-12-03 23:53:28",
+ "generated": "2026-12-04 00:04:06",
  "qt_platform": "offscreen",
- "total_s": 84.7,
- "mainwindow_init_s": 0.04,
+ "total_s": 69.9,
+ "mainwindow_init_s": 0.01,
  "pages": [
   {
    "path": "对话",
@@ -49,7 +49,7 @@
    "title": "扫描股票池 / 趋势图",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 1036,
+   "init_ms": 871,
    "error": "",
    "status": "",
    "leaf": false
@@ -109,7 +109,7 @@
    "title": "指标",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 6,
+   "init_ms": 4,
    "error": "",
    "status": "",
    "leaf": true
@@ -121,7 +121,7 @@
    "type": "AmbushTab",
    "init_ms": 0,
    "error": "",
-   "status": "生成时间 2026-11-06 01:46:52 · 5 条 · 四路聚合（抄底/ETF持仓/高息/ETF低吸）+ 趋势加分 展示层排序；技术指标为单票工具不参与 ｜ 输入: _d",
+   "status": "生成时间 2026-12-03 23:52:46 · 5 条 · 四路聚合（抄底/ETF持仓/高息/ETF低吸）+ 趋势加分 展示层排序；技术指标为单票工具不参与 ｜ 输入: _d",
    "leaf": true
   },
   {
@@ -131,7 +131,7 @@
    "type": "ResonanceAmbushTab",
    "init_ms": 0,
    "error": "",
-   "status": "扫描 773 只 · 今日命中 15 只 · 观察 2 只",
+   "status": "扫描 841 只 · 今日命中 52 只 · 观察 2 只",
    "leaf": true
   },
   {
@@ -139,7 +139,7 @@
    "title": "共振交易",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 15119,
+   "init_ms": 11475,
    "error": "",
    "status": "",
    "leaf": true
@@ -149,7 +149,7 @@
    "title": "抄底",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 15,
+   "init_ms": 9,
    "error": "",
    "status": "",
    "leaf": true
@@ -159,7 +159,7 @@
    "title": "ETF",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 18,
+   "init_ms": 8,
    "error": "",
    "status": "状态: —",
    "leaf": true
@@ -169,7 +169,7 @@
    "title": "高息",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 62,
+   "init_ms": 22,
    "error": "",
    "status": "",
    "leaf": true
@@ -189,7 +189,7 @@
    "title": "因子",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 15,
+   "init_ms": 10,
    "error": "",
    "status": "状态：就绪（因子体检 250 只约 2 分钟；ML 回测 150 只约 3 分钟）",
    "leaf": false
@@ -449,7 +449,7 @@
    "title": "工作台回测",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 12,
+   "init_ms": 7,
    "error": "",
    "status": "",
    "leaf": false
@@ -749,7 +749,7 @@
    "title": "Pipeline",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 42,
+   "init_ms": 12,
    "error": "",
    "status": "",
    "leaf": true
@@ -759,245 +759,203 @@
   {
    "path": "股票",
    "button": "刷新",
-   "ms": 911,
+   "ms": 805,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/扫描股票池 / 趋势图/K线趋势（扫描+标签）",
    "button": "扫描股票池",
-   "ms": 907,
+   "ms": 800,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/扫描股票池 / 趋势图/🏆 龙头/自选",
    "button": "刷新龙头/自选列表",
-   "ms": 902,
+   "ms": 801,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/扫描股票池 / 趋势图/🧭 形态图谱",
    "button": "🔍 扫描形态",
-   "ms": 900,
+   "ms": 801,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/扫描股票池 / 趋势图/市场图",
    "button": "刷新市场图",
-   "ms": 1581,
+   "ms": 1145,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/扫描股票池 / 趋势图/热力图（板块活跃度）",
    "button": "刷新热力图",
-   "ms": 1320,
+   "ms": 801,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/指标",
    "button": "刷新",
-   "ms": 902,
-   "status": "",
-   "error": ""
-  },
-  {
-   "path": "量化选股/指标",
-   "button": "计算",
-   "ms": 900,
+   "ms": 802,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/雷达TOP10",
    "button": "刷新",
-   "ms": 903,
-   "status": "生成时间 2026-11-06 01:46:52 · 5 条 · 四路聚合（抄底/ETF持仓/高息/ETF低吸）+ 趋势加分 展示层排序；技术指标为单票工具不参与 ｜ 输入: _d",
-   "error": ""
-  },
-  {
-   "path": "量化选股/雷达TOP10",
-   "button": "重算",
-   "ms": 2266,
+   "ms": 802,
    "status": "生成时间 2026-12-03 23:52:46 · 5 条 · 四路聚合（抄底/ETF持仓/高息/ETF低吸）+ 趋势加分 展示层排序；技术指标为单票工具不参与 ｜ 输入: _d",
    "error": ""
   },
   {
    "path": "量化选股/共振埋伏",
    "button": "刷新",
-   "ms": 902,
-   "status": "扫描 773 只 · 今日命中 15 只 · 观察 2 只",
-   "error": ""
-  },
-  {
-   "path": "量化选股/共振埋伏",
-   "button": "重算",
-   "ms": 4158,
+   "ms": 805,
    "status": "扫描 841 只 · 今日命中 52 只 · 观察 2 只",
    "error": ""
   },
   {
    "path": "量化选股/共振交易",
    "button": "🔄 刷新",
-   "ms": 8026,
-   "status": "",
-   "error": ""
-  },
-  {
-   "path": "量化选股/共振交易",
-   "button": "🔍 刷新",
-   "ms": 1044,
+   "ms": 5815,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/抄底",
    "button": "扫描中…",
-   "ms": 920,
+   "ms": 801,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/ETF",
    "button": "刷新",
-   "ms": 901,
+   "ms": 801,
    "status": "状态: 正在运行 smalltools/screen/etf_buy.py --live 生成名单…",
    "error": ""
   },
   {
    "path": "量化选股/高息",
    "button": "刷新",
-   "ms": 911,
-   "status": "",
-   "error": ""
-  },
-  {
-   "path": "量化选股/高息",
-   "button": "生成自动交易任务",
-   "ms": 1062,
+   "ms": 801,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/强势",
    "button": "刷新扫描",
-   "ms": 901,
+   "ms": 855,
    "status": "扫描失败：ModuleNotFoundError: No module named 'strong_pattern'",
    "error": ""
   },
   {
    "path": "量化选股/回溯/参数评估（固定参数回测）",
    "button": "▶ 开始回测",
-   "ms": 902,
+   "ms": 866,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/回溯/🔁 滚动拟合（样本外调参）",
    "button": "▶ 开始回溯拟合",
-   "ms": 901,
+   "ms": 914,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/统计/低位大阳线",
    "button": "🔍 扫描当日",
-   "ms": 978,
+   "ms": 912,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/刷新/低位大阳线",
    "button": "🔍 扫描当日",
-   "ms": 996,
+   "ms": 1103,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/经验笔记",
    "button": "重新读取",
-   "ms": 1042,
-   "status": "",
-   "error": ""
-  },
-  {
-   "path": "量化选股/回测与拟合/🔁 滚动拟合（样本外调参）",
-   "button": "▶ 开始回溯拟合",
-   "ms": 912,
+   "ms": 990,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/工作台回测/回测",
    "button": "▶ 运行回测",
-   "ms": 937,
+   "ms": 850,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/工作台回测/成本分析",
    "button": "分析成本",
-   "ms": 947,
+   "ms": 1009,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/🔁 滚动拟合（样本外调参）",
    "button": "▶ 开始回溯拟合",
-   "ms": 930,
+   "ms": 959,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/账户",
    "button": "刷新",
-   "ms": 1033,
+   "ms": 1594,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/观察池",
    "button": "刷新行情",
-   "ms": 2924,
+   "ms": 2200,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/评估",
    "button": "评估持仓",
-   "ms": 1030,
+   "ms": 802,
    "status": "",
    "error": ""
   },
   {
    "path": "量化选股/四周期刷新",
    "button": "▶ 开始刷新",
-   "ms": 1441,
+   "ms": 829,
    "status": "⏳ 正在执行 短线/中线/长线/基金 …（加载 kline_store 约 20s）",
    "error": ""
   },
   {
    "path": "自动交易/任务设置",
    "button": "预览当前账本 Top N",
-   "ms": 910,
+   "ms": 802,
    "status": "",
    "error": ""
   },
   {
    "path": "运维/事件与新闻",
    "button": "📄 外部资料扫描",
-   "ms": 1134,
+   "ms": 823,
    "status": "✅ 完成 exit=0",
    "error": ""
   },
   {
    "path": "我的/Pipeline",
    "button": "📂 打开目录",
-   "ms": 1370,
+   "ms": 1102,
    "status": "",
    "error": ""
   }

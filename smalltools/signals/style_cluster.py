@@ -8,7 +8,7 @@
 4. 回测验证：分类参数 vs 默认参数在各类样本上的信号收益
 
 输出：data/params/clusters.json（分类结果）+ data/params/profiles/cluster_*.json
-      data/_stats/style_cluster_bt.json（回测）
+      data/stats/style_cluster_bt.json（回测）
 """
 from __future__ import print_function
 import argparse, json, os, sys, math, statistics, time

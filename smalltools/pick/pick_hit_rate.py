@@ -52,7 +52,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 ROUND_DIR = os.path.join(ROOT, "data", "round_tables")
-OUT = os.path.join(ROOT, "data", "_stats", "pick_hit_rate.json")
+OUT = os.path.join(ROOT, "data", "stats", "pick_hit_rate.json")
 DIV_CACHE = os.path.join(ROOT, "data", "_dividend_cache.json")
 
 HORIZON = 5

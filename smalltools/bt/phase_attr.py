@@ -477,7 +477,7 @@ def main():
         report_one(period)
         bundle[period] = stats_of(_load_recs(period))
     if len(periods) > 1:
-        outp = os.path.join(DATA, "_stats", "phase_attr_bt.json")
+        outp = os.path.join(DATA, "stats", "phase_attr_bt.json")
         os.makedirs(os.path.dirname(outp), exist_ok=True)
         with open(outp, "w", encoding="utf-8") as f:
             json.dump({"source": "smalltools/phase_attr.py --report-all",
@@ -489,7 +489,7 @@ def main():
 
 
 def stats_of(recs):
-    """把一批锚点记录压成可落盘的统计字典（供 data/_stats 沉淀）。"""
+    """把一批锚点记录压成可落盘的统计字典（供 data/stats 沉淀）。"""
     seen, uni = set(), []
     for r in recs:
         if r["asof"] in seen:
@@ -660,7 +660,7 @@ def fund_nav(period, hold, tag=""):
                   "phase_rounds": ph, "state3_rounds": lh, "anchors": len(sub)}
         print("%-6s %3d/%-3d | %7.3f(基准%6.3f) | %7.3f(基准%6.3f) | %+.0f%%"
               % (g, ph, lh, pn, pb, ln, lb, (pn / ln - 1) * 100 if ln else 0))
-    p = os.path.join(DATA, "_stats", "phase_attr_fund.json")
+    p = os.path.join(DATA, "stats", "phase_attr_fund.json")
     old = {}
     if os.path.exists(p):
         try:

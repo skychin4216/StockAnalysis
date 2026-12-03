@@ -29,7 +29,7 @@ sys.path.insert(0, TOOLS)
 TOOLS = ROOT
 ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)
-OUT = os.path.join(ROOT, 'data', '_stats', 'limit_streak_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'limit_streak_bt.json')
 
 
 def fnum(v, d=0.0):

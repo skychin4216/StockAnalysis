@@ -2,7 +2,7 @@
 
 > 最后更新：2026-12-03　分支：`dev`（HEAD `30037d10`）
 > 用途：把 `smalltools/` 根目录堆积的 Python 脚本/算法模块按功能归到一级子目录包，保持裸名 import 不断、产物路径不错位、PC/APK 双端算法口径不变。本文档供接手人按同一口径继续分批搬迁。
-> 事实来源：进度台账 `data/_stats/refactor_layout_progress.json`（以它为准，本文档与其同步）。
+> 事实来源：进度台账 `data/stats/refactor_layout_progress.json`（以它为准，本文档与其同步）。
 
 ---
 
@@ -89,7 +89,7 @@
 | 第十五批 HERE-join | `11f56943` | 5 | `_dilution_feed`/`_hot_sector_pool`/`_cost_floor`/`publish_close_round`/`_recent_regime`→tools；`HERE/..` 改 `_ROOT`；`_records` 与 `_last_publish.json` 固定 `smalltools/` 根；宿主 4 个补 ensure_path；`remote_control` 命令路径同步 |
 | 第十六批 qmt/tmp | `b1510eee` | 5 | 按用户口径 QMT 单列：`trade/_qmt_dat_import`、`_qmt_history_probe`、`_qmt_request`→`qmt/`（两级引导块不变，产物仍仓库根 `data/`）；无引用探针 `_probe_dip_rebound`、`_probe_last_week_funnel`→`tmp/`（暂不删除）；skill/手册命令路径同步 |
 | 第十七批 daemon | `2bec326e` | 3 | `_daemon_ctl`/`_bridge_daemon`/`_holdings_flow_daemon`→`daemon/`；`_daemon_ctl` 的 HERE 固定 `smalltools/` 根保 pid/log/state 不变，启动清单补 `daemon/` 前缀；`holdings_flow` 的 `_records` 固定 `smalltools/` 根、三处 `../data` 改仓库根；6 个 smalltools 宿主 + 2 个 exe Tab 补 ensure_path；AGENTS/TOOLS/skill/ps1/手册命令路径同步 |
-| 第十八批 dividend | `6d2b2d1a` | 3 | `_dividend_cycle_bt`/`_dividend_defense_bt`/`_dividend_trend_timing`→`dividend/`；两层根定位改 `_TOOLS`/`_ROOT`，产物仍落仓库根 `data/_stats`；手册与 `_stats` 产物 cmd 路径同步 |
+| 第十八批 dividend | `6d2b2d1a` | 3 | `_dividend_cycle_bt`/`_dividend_defense_bt`/`_dividend_trend_timing`→`dividend/`；两层根定位改 `_TOOLS`/`_ROOT`，产物仍落仓库根 `data/stats`；手册与 `_stats` 产物 cmd 路径同步 |
 | 第十九批 QMT 主线首批 | `7a87bd18` | 6 | `_qmt_demo_flow`/`_qmt_import`/`_qmt_minute_sync`/`_qmt_preflight`/`_qmt_probe`/`_qmt_sim_positions`→`qmt/`；`HERE` 固定 `smalltools/` 根解析裸名依赖、`ROOT` 固定仓库根；demo_flow/probe 裸 `data/` 改根拼接；build_exe.bat 与两份 spec 增加 `smalltools/qmt` pathex；skill/SCRIPTS/QMT手册命令路径同步 |
 | 第二十批 QMT 核心桥接 | `f920a764` | 11 | `_qmt_data_source`/`_qmt_snapshot`/`_qmt_status`/`_qmt_sim_audit`/`_qmt_sim_to_view`/`_qmt_history_sync`/`_qmt_inner_config`/`_qmt_live`/`_qmt_fills_apply`/`_qmt_pool_export`/`_qmt_store_sync`→`qmt/`；统一 `_TOOLS`/`_ROOT` 保产物落仓库根；8 个 smalltools 宿主补 `ensure_path`、2 个 exe Tab 补 `qmt` pathex；`_qmt_status --json` 与宿主导入冒烟通过；根目录 `_qmt*.py` 清零 |
 | 第二十一批主题族首批 | `95122e26` | 8 | `_yao_*`→`yao/`、`_point6_*`→`point6/`、`_leader_*`→`leader/`；零宿主引用，标准 `_TOOLS`/`_ROOT` 引导块；docstring/手册路径同步；编译+导入+ROOT 断言通过 |
@@ -233,7 +233,7 @@ for _p in (_TOOLS, _ROOT):
 
 ## 5. 标准搬迁 SOP（每个模块走一遍）
 
-1. **实扫真实引用方**：用全仓 `from X` / `import X` 正则复核谁在调用，**不能只信依赖图快照**（静态覆盖不全，见 `data/_stats/dep_graph_20261202.json`，字段 indeg/outdeg/leaves/core/deps/used_by）。
+1. **实扫真实引用方**：用全仓 `from X` / `import X` 正则复核谁在调用，**不能只信依赖图快照**（静态覆盖不全，见 `data/stats/dep_graph_20261202.json`，字段 indeg/outdeg/leaves/core/deps/used_by）。
 2. **判形态**：clean / A-plain / B-root / HERE-join（见 4.4）。
 3. **改造引导块 + 产物路径**：按 4.2 / 4.4 改；B-root 必须校验产物落到仓库根 `data/`。
 4. **宿主补 ensure_path**：按 4.3。
@@ -242,7 +242,7 @@ for _p in (_TOOLS, _ROOT):
    - 全量编译：所有 `.py` 编译 0 失败；
    - `find_spec` / 真实导入冒烟：被搬模块与宿主都能 import；
    - 产物路径：解析到仓库根 `data/`，无错位。
-7. **台账登记**：在 `data/_stats/refactor_layout_progress.json` 的 `moved.ref_round` 记批次 commit、个数、备注；更新 `layout_now` 计数。
+7. **台账登记**：在 `data/stats/refactor_layout_progress.json` 的 `moved.ref_round` 记批次 commit、个数、备注；更新 `layout_now` 计数。
 8. **提交前排除遗留**：见第 7.4，不要把未过编译的 Kotlin / 运行态 json / EOL 噪声一起提交。
 
 > 批量改文件**禁用 PowerShell 管道 / `Set-Content` 写文件**（曾导致整文件换行全丢）。一律用 Edit/Write 工具改；出问题先 `git checkout HEAD` 还原。
@@ -302,7 +302,7 @@ for _p in (_TOOLS, _ROOT):
 ### 7.4 遗留不并入架构主线（提交时排除）
 > 2026-12-02 更新：Kotlin 组已在 `:app:compileDebugKotlin` / `:app:assembleDebug` 通过后**单独成组提交**（`fae278f`，含 `strong_leaders_since2008.json`、`LimitLeaderRank.kt`、`LongValueTable.kt`、`StockNameFix.kt` 与强票统计 JSON）；本节仅保留"不要混进 smalltools 重构提交"的含义。
 - **Kotlin 伏击/龙头/安全加固组**（`CommandReceiver.kt`/`CosSigner.kt`/`StockDataService.kt`/`SectorSubDivision.kt`/`StockNameHandler.kt`/`ThemeStockLibrary.kt`/`CandidatePool.kt`/`AmbushFragment.kt`/`AmbushRank.kt`/`DividendWatchFragment.kt`/`ResonanceAmbushKit.kt`/`StockDetailFragment.kt`/`StockSearchResolver.kt`/`AndroidManifest.xml`/`backup_rules.xml`/`data_extraction_rules.xml`/`version_meta.json` 等）：**已单独提交（fae278f）**，后续重构提交不要再带上它们。
-- **运行态 json 不入库**：`data/_live_trade_flags.json`、`data/_stock_fflow_20261201.json`、`data/_wbo_short_bt2008.jsonl`、`data/_stats/ambush_leader_fwd5_bt.json` 等。
+- **运行态 json 不入库**：`data/_live_trade_flags.json`、`data/_stock_fflow_20261201.json`、`data/_wbo_short_bt2008.jsonl`、`data/stats/ambush_leader_fwd5_bt.json` 等。
 - 未跟踪 Kotlin/资源：`network_security_config.xml`、`smalltools/_ambush_leader_fwd5_bt.py`。
 - EOL 噪声：`_winrate_gate.py`、`dip_rebound_stat.py`。
 
@@ -326,9 +326,9 @@ for _p in (_TOOLS, _ROOT):
 
 | 用途 | 路径 |
 |---|---|
-| 进度台账（事实来源） | `data/_stats/refactor_layout_progress.json` |
-| 依赖图快照（静态，须实扫复核） | `data/_stats/dep_graph_20261202.json` |
-| 候选分桶产物 | `data/_stats/batch2_buckets.json`、`batch3_candidates.json`、`batch4_candidates.json`、`batch4_split.json`、`batch4_conservative.json` |
+| 进度台账（事实来源） | `data/stats/refactor_layout_progress.json` |
+| 依赖图快照（静态，须实扫复核） | `data/stats/dep_graph_20261202.json` |
+| 候选分桶产物 | `data/stats/batch2_buckets.json`、`batch3_candidates.json`、`batch4_candidates.json`、`batch4_split.json`、`batch4_conservative.json` |
 | path 注册机制 | `smalltools/_bootstrap.py`、`smalltools/_data_root.py`、`smalltools/_prod_paths.py` |
 | 项目约定铁律 | `AGENTS.md` |
 | 既有重构方案草案 | `docs/architecture/refactor_plan_20261201.md` |

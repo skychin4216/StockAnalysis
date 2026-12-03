@@ -12,7 +12,7 @@
   · 每桶统计：D+0（同日，观察用）、D+1、D+5 的绝对收益，以及相对创业板（成长代理）的超额。
   · 追加「弱势期」口径：上证近 5 日累计 ≤ -4% 之后 5 日的表现（跌透 vs 当天抢）。
 
-输出：data/_stats/dividend_defense.json
+输出：data/stats/dividend_defense.json
 用法： python smalltools/dividend/dividend_defense_bt.py
 """
 import sys
@@ -26,7 +26,7 @@ from datetime import date
 
 import numpy as np
 
-# 2026-12-02：搬到 dividend/ 后产物仍落仓库根 data/_stats。
+# 2026-12-02：搬到 dividend/ 后产物仍落仓库根 data/stats。
 _HERE = TOOLS
 _TOOLS = os.path.dirname(_HERE)
 _ROOT = os.path.dirname(_TOOLS)
@@ -35,7 +35,7 @@ for _p in (_TOOLS, _ROOT):
         sys.path.insert(0, _p)
 HERE = _TOOLS
 ROOT = _ROOT
-OUT = os.path.join(ROOT, "data", "_stats", "dividend_defense.json")
+OUT = os.path.join(ROOT, "data", "stats", "dividend_defense.json")
 TODAY = date.today().strftime("%Y%m%d")
 
 BANK = ["sh601398", "sh601288", "sh600036", "sh601166", "sh601328"]

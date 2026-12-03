@@ -14,7 +14,7 @@
 - 环节D：完整买入→持有→卖出 闭环收益
 
 针对用户点名票：瑞芯微/兖矿能源/晋控煤业/陕西煤业/格力电器 单独出报告。
-输出：data/_stats/wave_full_flow_bt.json
+输出：data/stats/wave_full_flow_bt.json
 """
 from __future__ import print_function
 import argparse,json,statistics,collections

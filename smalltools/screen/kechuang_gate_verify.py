@@ -7,7 +7,7 @@
 1. 分档：科创50 距MA20的偏离度（-20%以下 / -10~-20% / -5~-10% / -5~0 / 0~5 / >5）
 2. 每档：n / 胜率 / 期望 / 盈亏比 / 中位数 / 最差单笔 / 剔除最差5%后的期望
 3. 加"跌破后是否企稳"（3天不新低）交叉
-输出：data/_stats/kechuang_gate_verify.json
+输出：data/stats/kechuang_gate_verify.json
 """
 from __future__ import print_function
 import json, os, sys, statistics
@@ -23,7 +23,7 @@ from phase import phase4_indicators as PI
 from sector.sector_extra_map import EXTRA_SECTORS
 from wave.wave_sector_atr_fit import build, exit_atr
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'kechuang_gate_verify.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'kechuang_gate_verify.json')
 COST = 0.3
 KC = 'sh000688'
 

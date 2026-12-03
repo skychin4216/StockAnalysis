@@ -18,7 +18,7 @@
   slope > +0.5% 且逐谷抬高 → UP；slope < -0.5% 且逐谷下移 → DOWN；否则 FLAT。
 无未来函数：所有判定只用截至 t 的数据；买入次日开盘，出场 ATR。
 
-输出 data/_stats/wave_trough_bt.json
+输出 data/stats/wave_trough_bt.json
 """
 from __future__ import print_function
 import os
@@ -34,7 +34,7 @@ ROOT = os.path.dirname(HERE)
 from kline import kline_store as K 
 from resonance.resonance_signals import _signal_points
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'wave_trough_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'wave_trough_bt.json')
 COST = 0.3
 MAX_HOLD = 25
 

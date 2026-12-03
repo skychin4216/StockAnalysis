@@ -26,7 +26,7 @@ ROOT = _ROOT
 ROOT = _ROOT
 from kline import kline_store as K 
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'yao_features.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'yao_features.json')
 TARGETS = {
     'sz002242': '九阳股份', 'sh600722': '金牛化工', 'sh603960': '克来机电',
     'sh600103': '青山纸业', 'sh600127': '金健米业', 'sz002579': '中京电子',

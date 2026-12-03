@@ -9,7 +9,7 @@
 候选：stabilize/ma_squeeze/weave/flat_trough/rsi_lt30/wr_gt80/idiom_up + 新增
       chg20_gt（20日跌幅收敛：chg20 > -5，即跌势减缓）
       pos60_low（pos60<=-30 深跌，验证是否创业板假信号）
-输出 data/_stats/loss_filter_bt.json
+输出 data/stats/loss_filter_bt.json
 """
 from __future__ import print_function
 import os
@@ -30,7 +30,7 @@ from bt.obv_plus_bt import (stabilize, ma_squeeze, flat_trough, weave,
                           rsi, wr, idiom_up)
 from bt.multi_algo_bt import amp_ge3, stats
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'loss_filter_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'loss_filter_bt.json')
 
 
 def chg20_gentle(s, i):

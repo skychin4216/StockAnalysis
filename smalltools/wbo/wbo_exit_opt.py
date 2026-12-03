@@ -9,7 +9,7 @@
   - 目标止盈 +8%/+15%/+25% 到位即走
   - 组合：止损-7% + 目标+15% + 最长60日
 逐日路径用收盘价判定（可实现的日线单），成本0.2%
-输出 data/_stats/wbo_exit_opt.json
+输出 data/stats/wbo_exit_opt.json
 """
 from __future__ import print_function
 import os

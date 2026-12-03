@@ -4,7 +4,7 @@
 旧：下跌趋势 + 折价>=3% + 共振>=2（错误：把下跌中继当买点）
 新：六维>=5分 + OBV波谷回升 + MACD绿柱缩短（手册标准）
 出场统一：ATR 3x卖半 + 2x追踪 + 2x止损 + 25日
-输出：data/_stats/wave_point6_bt.json
+输出：data/stats/wave_point6_bt.json
 """
 from __future__ import print_function
 import os
@@ -24,7 +24,7 @@ from sector.sector_extra_map import EXTRA_SECTORS
 from wave.wave_sector_atr_fit import build, exit_atr
 from wave import wave_point6 as P6 
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'wave_point6_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'wave_point6_bt.json')
 COST = 0.3
 
 

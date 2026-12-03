@@ -15,7 +15,7 @@
       ui         exe UI 状态（哪些是持仓/哪些是模拟/用户备注）
   - 兼容过渡：首次运行从现有 4 个 JSON 迁移（_resonance_config/_qmt_inner_config/
     _quant_holdings/_stop_orders），之后以 vault 为准；旧文件保留只读不再写。
-  - QMT 内置策略是独立进程无法 import 本模块：仍走 data/_qmt_bridge/orders.json，
+  - QMT 内置策略是独立进程无法 import 本模块：仍走 data/qmt_bridge/orders.json，
     但 token 由本模块（vault 三闸状态）签发，QMT 无法自签。
 
 CLI：

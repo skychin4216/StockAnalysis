@@ -20,7 +20,7 @@ WR1<20买/>20卖（手册0~100口径相反：>80超卖买/<20超买卖，需验�
   T3 每日3次分批 + WR/KDJ闸
   T4 每日3次分批 + WR反向(<20买,用户口径)
   T5 每日5次分批 + WR/KDJ闸
-输出 data/_stats/t_batch_bt.json
+输出 data/stats/t_batch_bt.json
 """
 from __future__ import print_function
 import json, os, sys, statistics
@@ -38,7 +38,7 @@ ROOT = _ROOT
 from kline import kline_store as K 
 from phase import phase4_indicators as PI 
 
-OUT = os.path.join(ROOT, 'data', '_stats', 't_batch_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 't_batch_bt.json')
 COST_SIDE = 0.1   # 单边成本%
 T_RATIO = 1/3     # 单次1/3底仓
 POL = ('T0_hold','T1_once','T3_batch3','T3_wr_kdj','T4_wr_reverse','T5_batch5')

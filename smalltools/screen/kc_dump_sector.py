@@ -12,7 +12,7 @@
 
 输出：
   data/reports/kc_dump_sector_YYYYMMDD.md
-  data/_stats/kc_dump_sector.json
+  data/stats/kc_dump_sector.json
 
 用法： python smalltools/screen/kc_dump_sector.py [--thr -6] [--dd 10] [--gap 20]
 """
@@ -221,11 +221,11 @@ def main():
     print("\n".join(lines[:40]))
     print("...\n报告:", md)
 
-    os.makedirs(os.path.join(ROOT, "data", "_stats"), exist_ok=True)
-    open(os.path.join(ROOT, "data", "_stats", "kc_dump_sector.json"), "w", encoding="utf-8").write(
+    os.makedirs(os.path.join(ROOT, "data", "stats"), exist_ok=True)
+    open(os.path.join(ROOT, "data", "stats", "kc_dump_sector.json"), "w", encoding="utf-8").write(
         json.dumps(dict(ts=TODAY, cmd="python smalltools/screen/kc_dump_sector.py", kc_range=[cal[0], cal[-1]],
                         n_industry=len(ind_codes), result=out), ensure_ascii=False, indent=1, default=float))
-    print("stats json: data/_stats/kc_dump_sector.json")
+    print("stats json: data/stats/kc_dump_sector.json")
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ APK 下载后在「指标」页直接应用（其它可拟合参数放 tech_extr
   否则回退等权并如实写进结论。
 
 输出：
-  data/_stats/tech_signal_weights.json      机器可读（rows / ic / chosen / conclusion）
+  data/stats/tech_signal_weights.json      机器可读（rows / ic / chosen / conclusion）
   app/src/main/assets/backtest_params.json   追加 tech_signal_weights + tech_extras 两节
 用法：
   python smalltools/tech_signal_weight_fit.py --start 2019-01-01
@@ -53,7 +53,7 @@ for _p in (_TOOLS, _ROOT):
 from kline import kline_store as KS # noqa: E402
 from tech import tech_signal as TS # noqa: E402
 
-STATS = _os.path.join(_ROOT, "data", "_stats", "tech_signal_weights.json")
+STATS = _os.path.join(_ROOT, "data", "stats", "tech_signal_weights.json")
 PARAMS = _os.path.join(_ROOT, "app", "src", "main", "assets", "backtest_params.json")
 SIGS = ("macd", "wr", "rsi", "obv", "skdj", "bias", "boll")
 MAX_SHOWN = 30

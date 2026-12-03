@@ -8,7 +8,7 @@
   ampmin: 振幅闸 2/3/4%
   regime: 是否加大盘MA20闸（指数在MA20下→只反T；上→只正T）
 口径同 _wbo_t_bt v2（盘前挂单、尾盘平T仓、无顺序假设、底仓永留、成本0.2%）
-输出 data/_stats/wbo_t_opt.json
+输出 data/stats/wbo_t_opt.json
 """
 from __future__ import print_function
 import os

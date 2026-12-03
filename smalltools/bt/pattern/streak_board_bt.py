@@ -40,7 +40,7 @@ from kline import kline_store as K
 from pick import pick_grade as G 
 from pick import pick_hit_rate as HR 
 
-OUT = os.path.join(ROOT, "data", "_stats", "streak_board_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "streak_board_bt.json")
 HORIZON = 5
 BOARDS = ("1板", "2板", "3板", "4板+")
 MODES = ("open", "chase")

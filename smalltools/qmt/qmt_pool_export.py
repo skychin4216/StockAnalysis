@@ -2,10 +2,10 @@
 """导出股池代码列表给 QMT 内置策略（2026-11-21）。
 
 QMT 策略内硬编码10只票不够用 → 改为 PC 把我们的股池（备选池 watch 为主 + 龙头 leaders + 持仓 holdings）
-写到 data/_qmt_bridge/pool_export.json，QMT 策略读它遍历调 get_market_data_ex 取全量K线导出。
+写到 data/qmt_bridge/pool_export.json，QMT 策略读它遍历调 get_market_data_ex 取全量K线导出。
 
 源：data/candidate_universe.json（watch/leaders/holdings/midcap）+ data/_watchlist.json（手工备选）
-输出：data/_qmt_bridge/pool_export.json = {ts, codes:[QMT格式 600000.SH...], meta}
+输出：data/qmt_bridge/pool_export.json = {ts, codes:[QMT格式 600000.SH...], meta}
 用法：python smalltools/qmt/qmt_pool_export.py [--include-midcap]
 """
 from __future__ import print_function
@@ -22,7 +22,7 @@ HERE = _TOOLS
 ROOT = _ROOT
 UNIV = os.path.join(ROOT, 'data', 'candidate_universe.json')
 WATCH = os.path.join(ROOT, 'data', '_watchlist.json')
-OUT = os.path.join(ROOT, 'data', '_qmt_bridge', 'pool_export.json')
+OUT = os.path.join(ROOT, 'data', 'qmt_bridge', 'pool_export.json')
 
 
 def to_qmt(code):
@@ -94,7 +94,7 @@ def export(include_midcap=False, include_all=True):
     # 2026-11-28修：全历史导出需要 QMT 订阅全部票（get_market_data2 只返回已订阅票历史）。
     # 有 kline_history_request.json(pending/running) 时强制全板订阅，覆盖创业/科创。
     try:
-        _hr = os.path.join(ROOT, 'data', '_qmt_bridge', 'kline_history_request.json')
+        _hr = os.path.join(ROOT, 'data', 'qmt_bridge', 'kline_history_request.json')
         _hd = json.load(open(_hr, encoding='utf-8'))
         _hist_active = str(_hd.get('status')) in ('pending', 'running') and len(_hd.get('codes') or []) > 0
         if _hist_active:

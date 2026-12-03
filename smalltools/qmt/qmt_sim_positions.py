@@ -7,7 +7,7 @@
 本模块从 fills.json 重建模拟持仓：
   - status=SENT/FILLED 且 (tag/user_order_id 带 BS|/SS| 前缀) 的成交视为模拟成交
   - 买入加仓/卖出减仓，按裸码聚合
-  - 输出 data/_qmt_bridge/sim_positions.json（与 real positions_export.json 分开）
+  - 输出 data/qmt_bridge/sim_positions.json（与 real positions_export.json 分开）
   - 当前价用腾讯实时，算浮盈
 
 用法：python smalltools/qmt/qmt_sim_positions.py [--rebuild]
@@ -23,7 +23,7 @@ for _p in (_TOOLS, _ROOT):
         sys.path.insert(0, _p)
 HERE = _TOOLS
 ROOT = _ROOT
-BR = os.path.join(ROOT, 'data', '_qmt_bridge')
+BR = os.path.join(ROOT, 'data', 'qmt_bridge')
 FILLS = os.path.join(BR, 'fills.json')
 OUT = os.path.join(BR, 'sim_positions.json')
 

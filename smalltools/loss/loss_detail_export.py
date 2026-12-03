@@ -3,7 +3,7 @@
 
 每笔亏损单输出：代码/名称/买入日/买入价/卖出日/卖出价/亏损%/持有天数
 + 买入时全指标快照：折价/共振数/ATR%/BB位置/RSI/MACD/KDJ/SKDJ/BIAS/WR/MA关系/量比/板块20日涨幅
-输出：data/_stats/wave_loss_detail.csv（UTF-8-BOM，Excel可直开）
+输出：data/stats/wave_loss_detail.csv（UTF-8-BOM，Excel可直开）
 """
 from __future__ import print_function
 import os
@@ -24,7 +24,7 @@ from sector.sector_extra_map import EXTRA_SECTORS
 from wave.wave_sector_atr_fit import build, exit_atr
 from bt.regime.sector_rotation_gate_bt import board_ret_series
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'wave_loss_detail.csv')
+OUT = os.path.join(ROOT, 'data', 'stats', 'wave_loss_detail.csv')
 COST = 0.3
 
 # 名称表

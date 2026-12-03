@@ -36,7 +36,7 @@ sys.path.insert(0, HERE)
 from dragon import dragon_head as D # noqa: E402
 
 DATA = D.DATA
-OUT_JSON = os.path.join(DATA, "_stats", "dragon_head_bt.json")
+OUT_JSON = os.path.join(DATA, "stats", "dragon_head_bt.json")
 
 
 def _fwd(P: D.Panel, i: int, t: int) -> dict:

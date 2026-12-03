@@ -7,7 +7,7 @@ usecase_pipeline（XML 节点实现）+ AutoQuant 的 GUI/入口脚本 + core/�
 可达 = 该脚本被生产链路 import（含 from pkg import mod / import pkg.mod / _st("pkg.mod")）；
 不可达 = 只能被其它不可达脚本引用 → 离线分析/回测工具。
 
-输出：data/_stats/script_usage_audit.json + 控制台摘要
+输出：data/stats/script_usage_audit.json + 控制台摘要
 用法：python smalltools/tools/verify/script_usage_audit.py
 """
 import ast
@@ -141,7 +141,7 @@ def main():
         'by_dir': dict(sorted(summary.items(), key=lambda kv: -(kv[1]['used'] + kv[1]['unused']))),
         'unreachable_list': unused,
     }
-    out = os.path.join(ROOT, 'data', '_stats', 'script_usage_audit.json')
+    out = os.path.join(ROOT, 'data', 'stats', 'script_usage_audit.json')
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, 'w', encoding='utf-8') as f:
         json.dump(res, f, ensure_ascii=False, indent=1)

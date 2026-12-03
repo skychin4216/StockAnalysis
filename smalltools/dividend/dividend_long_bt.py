@@ -49,7 +49,7 @@ from pick import pick_grade as G
 from pick import pick_hit_rate as HR 
 from kline import kline_store as K 
 
-OUT = os.path.join(ROOT, "data", "_stats", "dividend_long_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "dividend_long_bt.json")
 HORIZONS = (20, 60, 120, 250, 500)      # 约 1月 / 3月 / 半年 / 1年 / 2年
 H_LABEL = {20: "约1月", 60: "约3月", 120: "约半年", 250: "★1年", 500: "约2年"}
 

@@ -8,7 +8,7 @@
 口径：T+1 挂单、winsorize5/95、2022起、全池。
 
 用法：python -u smalltools/first_limit.limit_up_resonance_bt.py [--max-codes 700]
-输出：data/_stats/limit_up_resonance_bt.json
+输出：data/stats/limit_up_resonance_bt.json
 """
 from __future__ import print_function
 import os

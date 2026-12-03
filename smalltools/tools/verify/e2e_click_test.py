@@ -4,7 +4,7 @@
 与 smoke_exe_ui.py（offscreen 构造）不同，本脚本：
   · 使用真实窗口（windows 平台插件），控件有真实坐标/尺寸
   · 用 QTest.mouseClick 真点按钮、切 Tab
-  · 用 widget.grab() 截图落 data/_stats/e2e_shots/*.png，供人眼验证
+  · 用 widget.grab() 截图落 data/stats/e2e_shots/*.png，供人眼验证
 
 用法：python smalltools/verify/e2e_click_test.py
 """
@@ -26,7 +26,7 @@ import time
 os.environ.pop('QT_QPA_PLATFORM', None)   # 关键：不用 offscreen
 ROOT = _ROOT
 sys.path.insert(0, os.path.join(ROOT, 'AutoQuant'))
-SHOT_DIR = os.path.join(ROOT, 'data', '_stats', 'e2e_shots')
+SHOT_DIR = os.path.join(ROOT, 'data', 'stats', 'e2e_shots')
 os.makedirs(SHOT_DIR, exist_ok=True)
 
 from PyQt5.QtWidgets import QApplication, QTabWidget, QPushButton, QWidget, QMessageBox

@@ -30,7 +30,7 @@ from phase import phase4_indicators as PI
 from sector.sector_extra_map import EXTRA_SECTORS
 from wave.wave_sector_atr_fit import build, exit_atr
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'market_index_gate.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'market_index_gate.json')
 COST = 0.3
 
 INDEXES = {

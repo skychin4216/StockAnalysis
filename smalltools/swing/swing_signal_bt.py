@@ -3,7 +3,7 @@
 
 全池2022起，用 _swing_signal.signal_at 逐日判 BUY/SELL_TRADE/SELL_CLEAR，
 统计信号后 1/3/5/10 日收益、胜率；分段对比 SELL_TRADE vs SELL_CLEAR 是否真的不同。
-输出：data/_stats/swing_signal_bt.json
+输出：data/stats/swing_signal_bt.json
 """
 from __future__ import print_function
 import argparse,json,os,sys,statistics

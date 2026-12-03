@@ -7,7 +7,7 @@ B) BBW 带宽：Squeeze(挤压<10%分位)/Bulge(膨胀)/Breakout(挤压后上穿
 C) BBIBOLL：站上/跌破BBI、收敛后发散+站上BBI(变盘启动) 前向收益
 D) BB背离：顶背离/底背离 前向收益
 
-输出：data/_stats/bb_family_bt.json
+输出：data/stats/bb_family_bt.json
 """
 from __future__ import print_function
 import argparse, json, os, sys, statistics
@@ -25,7 +25,7 @@ _bs_path.ensure_path()
 from kline import kline_store as K 
 from tools import bb_family as BF 
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'bb_family_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'bb_family_bt.json')
 
 
 def stat(r):

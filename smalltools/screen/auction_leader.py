@@ -20,8 +20,8 @@ PC 的 `dragon_head.py` 是收盘后打分（用当日 close），9:25 时用不
 ## 落盘（后续选股可直接读）
 - `data/_auction_leaders/YYYY-MM-DD.jsonl`     当日实盘竞价龙头台账
 - `data/_auction_leaders/leaders_history.jsonl` 历史每日 TopN + 前向收益（回测产出）
-- `data/_stats/auction_leader_bt.json`          分桶回测明细
-- `data/_stats/auction_leader_reference.json`   **推荐阈值/权重**（选股读取这一份）
+- `data/stats/auction_leader_bt.json`          分桶回测明细
+- `data/stats/auction_leader_reference.json`   **推荐阈值/权重**（选股读取这一份）
 
 用法：
     python smalltools/screen/auction_leader.py --preview                  # 实时/离线自动降级
@@ -49,8 +49,8 @@ if ROOT not in sys.path:
 
 DATA = os.path.join(ROOT, "data")
 LEDGER_DIR = os.path.join(DATA, "_auction_leaders")
-BT_JSON = os.path.join(DATA, "_stats", "auction_leader_bt.json")
-REF_JSON = os.path.join(DATA, "_stats", "auction_leader_reference.json")
+BT_JSON = os.path.join(DATA, "stats", "auction_leader_bt.json")
+REF_JSON = os.path.join(DATA, "stats", "auction_leader_reference.json")
 DAILY_JSON = os.path.join(DATA, "_auction_direct.json")
 
 # 打分阈值集中一处（回测校准后由 auction_leader_bt.py 写 REF_JSON 覆盖）

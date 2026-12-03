@@ -19,7 +19,7 @@
   I2 WBO信号正T
   I3 WBO双向(卖信号反T/买信号正T)
   I4 高波动日反T(振幅>=3%)
-输出 data/_stats/highyield_intraday_t.json
+输出 data/stats/highyield_intraday_t.json
 """
 from __future__ import print_function
 import os
@@ -37,7 +37,7 @@ from kline import kline_store as K
 from wave.wave_fractal_bt import chan3
 from wave.wave_system_bt import build_turn_maps
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'highyield_intraday_t.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'highyield_intraday_t.json')
 T_RATIO = 0.3
 COST = 0.2  # 一次闭环双边成本(买+卖)
 POLICIES = ('I0_random_sell', 'I1_wbo_sell', 'I2_wbo_buy', 'I3_wbo_both', 'I4_highamp')

@@ -7,7 +7,7 @@
 3. 从 A 反高点持续下跌，当前(11-27)距 A 高点回撤 28~33%
 4. 排除：A高点在11月（说明还在反弹）、当前价创新低一路阴跌无企稳迹象
 
-输出 data/_stats/july_aretrace_20261128.json + 控制台Top表
+输出 data/stats/july_aretrace_20261128.json + 控制台Top表
 """
 from __future__ import print_function
 import os
@@ -30,7 +30,7 @@ ROOT = _ROOT
 
 from kline import kline_store as K 
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'july_aretrace_20261128.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'july_aretrace_20261128.json')
 ASOF = '2026-11-27'
 
 

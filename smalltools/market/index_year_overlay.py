@@ -39,7 +39,7 @@ from matplotlib import font_manager
 ROOT = os.path.abspath(os.path.join(TOOLS, ".."))
 STORE = os.path.join(ROOT, "data", "kline_store.json")
 OUT_DIR = os.path.join(ROOT, "data", "reports")
-STATS_DIR = os.path.join(ROOT, "data", "_stats")
+STATS_DIR = os.path.join(ROOT, "data", "stats")
 TODAY = date.today().strftime("%Y%m%d")
 
 # ── 中文字体 ──

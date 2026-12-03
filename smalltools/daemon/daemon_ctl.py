@@ -29,7 +29,7 @@ codebuddy 想控制/监控就得各自 shell out 到 PS，容易出现三套实�
     python smalltools/daemon/daemon_ctl.py stop [name|all]
     python smalltools/daemon/daemon_ctl.py restart [name|all]
     python smalltools/daemon/daemon_ctl.py logs <name> [n]     # 日志尾部 n 行（默认 30）
-    python smalltools/daemon/daemon_ctl.py send <name> <text>  # 写指令到 data/_inbox/（守护轮询消费）
+    python smalltools/daemon/daemon_ctl.py send <name> <text>  # 写指令到 data/inbox/（守护轮询消费）
 
 ## 状态字段
 
@@ -449,12 +449,12 @@ def resolve(name):
 
 
 def send_cmd(name, text):
-    """写指令文件到 data/_inbox/（守护可轮询消费；也兼容 _daemon_<name>.cmd）。"""
+    """写指令文件到 data/inbox/（守护可轮询消费；也兼容 _daemon_<name>.cmd）。"""
     n = ALIAS.get(name, name)
     if n not in BY_NAME:
         return {"ok": False, "msg": "未知守护: %s" % name}
     os.makedirs(DATA, exist_ok=True)
-    p = os.path.join(DATA, "_inbox", "daemon_%s_%s.cmd"
+    p = os.path.join(DATA, "inbox", "daemon_%s_%s.cmd"
                      % (n, dt.datetime.now().strftime("%Y%m%d_%H%M%S")))
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w", encoding="utf-8") as f:

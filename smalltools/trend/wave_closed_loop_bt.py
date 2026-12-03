@@ -14,7 +14,7 @@
 对比：
 - 严格卖点 vs 宽松卖点 vs 固定3日卖
 - 用户点名票 + 全池
-输出：data/_stats/wave_closed_loop_bt.json
+输出：data/stats/wave_closed_loop_bt.json
 """
 from __future__ import print_function
 import os

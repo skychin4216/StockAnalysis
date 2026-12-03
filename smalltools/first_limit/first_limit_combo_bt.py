@@ -11,7 +11,7 @@
 
 买入口径 **E2 = D+1 开盘（可执行）**；结果 = D+5 收盘 / D+1~D+5 区间最高（兑现权）。
 
-输出 `data/_stats/first_limit_combo_bt.json`（窗口 2008~今 + 2021~今 各一组对照）。
+输出 `data/stats/first_limit_combo_bt.json`（窗口 2008~今 + 2021~今 各一组对照）。
 用法：python smalltools/first_limit.first_limit_combo_bt.py
 """
 import argparse
@@ -29,7 +29,7 @@ import numpy as np
 
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
-OUT = os.path.join(os.path.dirname(TOOLS), "data", "_stats", "first_limit_combo_bt.json")
+OUT = os.path.join(os.path.dirname(TOOLS), "data", "stats", "first_limit_combo_bt.json")
 
 from dragon import dragon_head as D # noqa: E402
 

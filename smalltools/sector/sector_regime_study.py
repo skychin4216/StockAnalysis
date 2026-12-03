@@ -8,7 +8,7 @@
   - RSI/WR极端、OBV背离、MACD底部、量能变化
   - 波浪位置(C浪末端)
 对比两类板块(科技高波动 vs 银行低波动)的启动特征差异。
-输出：data/_stats/sector_regime_study.json
+输出：data/stats/sector_regime_study.json
 """
 from __future__ import print_function
 import os

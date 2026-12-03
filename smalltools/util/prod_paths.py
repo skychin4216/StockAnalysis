@@ -7,7 +7,7 @@
 分类与落点（2026-12-02 定稿）：
   persistent 持久台账：留 data/（selection_records/apk_picks/t_plans/_records 等）
   backtest  回测/统计基线：留 data/（backtest/_stats/cycle/reports 等）
-  runtime   QMT 桥接运行态：留 data/_qmt_bridge（gitignore，不入库）
+  runtime   QMT 桥接运行态：留 data/qmt_bridge（gitignore，不入库）
   review    复盘/选股图表产物：可再生，落 tmp/（review_tables/pick_charts）
   log       跑批/运行日志：可再生，落 tmp/（_logs/_apk_logs）
   board_peg 板块 PEG 日报 xlsx：可再生，落 tmp/

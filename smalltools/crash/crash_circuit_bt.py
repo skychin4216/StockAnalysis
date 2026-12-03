@@ -9,7 +9,7 @@ R2 大阴线熔断：科创50/创业板 单日<=-3% 或 3日累计<=-6% → 次�
 R3 严格熔断：单日<=-2.5% → 清仓；恢复=站上MA20+连2日阳线
 
 模拟：每天一个"满仓组合"(等权买全池共振>=3的票)，按各规则的仓位系数(0/0.3/0.5/1.0)计算组合日收益。
-输出：data/_stats/crash_circuit_bt.json
+输出：data/stats/crash_circuit_bt.json
 """
 from __future__ import print_function
 import os

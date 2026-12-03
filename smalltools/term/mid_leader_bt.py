@@ -19,7 +19,7 @@
   S3 目标+8%止盈 / 止损-5%
 
 全池771只，2008起，成本0.2%，无未来函数。
-输出 data/_stats/mid_leader_bt.json
+输出 data/stats/mid_leader_bt.json
 """
 from __future__ import print_function
 import io, json, os, sys, time, statistics
@@ -35,7 +35,7 @@ from kline import kline_store as K
 from wave.wave_system_bt import build_turn_maps
 from wave.wave_point6 import compute_all as P6_compute, buy_point as P6_buy
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'mid_leader_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'mid_leader_bt.json')
 COST = 0.2
 
 

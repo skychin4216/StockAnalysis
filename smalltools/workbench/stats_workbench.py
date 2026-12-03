@@ -215,10 +215,10 @@ def _radar_section():
 def _first_limit_section():
     """首板（第一次涨停）后 D+1~D+5 实绩（2026-11-09 §58，用户要求加进统计页）。
 
-    数据源 `data/_stats/first_limit_bt.json`（first_limit_bt.py 产物）；
+    数据源 `data/stats/first_limit_bt.json`（first_limit_bt.py 产物）；
     超过 7 天自动重算（kline_store 每日更新，重算 ≈ 秒级）。
     """
-    p = os.path.join(ROOT, "data", "_stats", "first_limit_bt.json")
+    p = os.path.join(ROOT, "data", "stats", "first_limit_bt.json")
     j = None
     try:
         j = json.load(open(p, encoding="utf-8"))

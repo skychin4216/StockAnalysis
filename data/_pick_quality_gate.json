@@ -2,7 +2,7 @@
   "generated_at": "2026-11-07 13:19:33",
   "status": "applied",
   "applied_to_production": true,
-  "note": "2026-11-07 用户授权「有正向立即落盘」：low_pe train/valid 双正 → 默认 coef 软降权已接生产；不硬拦截、不删票。env QUALITY_GATE=off/report 可回退；仍需持续用 data/_stats/pick_quality_gate.json 做样本外复验。",
+  "note": "2026-11-07 用户授权「有正向立即落盘」：low_pe train/valid 双正 → 默认 coef 软降权已接生产；不硬拦截、不删票。env QUALITY_GATE=off/report 可回退；仍需持续用 data/stats/pick_quality_gate.json 做样本外复验。",
   "best_rule": "low_pe",
   "train": {
     "n": 119,

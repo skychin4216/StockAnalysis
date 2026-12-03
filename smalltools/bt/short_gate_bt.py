@@ -9,7 +9,7 @@
   G3 L2 资金/动量（OBV 上行）
   G4 pass>=5 + L1 + L2 全闸（旧六层闸门近似）
   G5 缩量低吸（近5日均量 <= 近20日均量*0.9）——反向验证
-输出 data/_stats/short_gate_bt.json
+输出 data/stats/short_gate_bt.json
 """
 from __future__ import print_function
 import json, os, sys, statistics

@@ -13,7 +13,7 @@
 对照口径：T+1开盘买、卖共振/10日到期、winsorize5/95，2024起，全池。
 
 用法：python -u smalltools/_wave_allow_ab.py [--max-codes 300]
-输出：data/_stats/wave_allow_ab.json
+输出：data/stats/wave_allow_ab.json
 """
 from __future__ import print_function
 import argparse
@@ -37,7 +37,7 @@ from resonance import resonance_signals as S
 from resonance import resonance_trade as RT 
 from screen import trend_gate as T 
 
-OUT = os.path.join(ROOT, "data", "_stats", "wave_allow_ab.json")
+OUT = os.path.join(ROOT, "data", "stats", "wave_allow_ab.json")
 START = "2024-01-01"
 MIN_BARS = 70
 

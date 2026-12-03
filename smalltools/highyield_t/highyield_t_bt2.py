@@ -17,7 +17,7 @@ v2 严格口径：
   T2 ATR(涨2.5ATR卖/跌2ATR买回，均用当日及之前数据)
   T3 WBO+连跌2日确认
   T4 固定网格±2%
-输出 data/_stats/highyield_t_bt2.json
+输出 data/stats/highyield_t_bt2.json
 """
 from __future__ import print_function
 import os
@@ -35,7 +35,7 @@ from kline import kline_store as K
 from wave.wave_fractal_bt import chan3
 from wave.wave_system_bt import build_turn_maps
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'highyield_t_bt2.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'highyield_t_bt2.json')
 HOLD = 250
 COST_SIDE = 0.1
 T_RATIO = 0.3

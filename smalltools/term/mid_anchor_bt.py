@@ -13,7 +13,7 @@
 4. ABC反：_abc_wave 在创业板/科创50上的 A/B/C 浪（含 2026-07 已验证节点），
    在每个节点起点重新识别锚，比较锚涨幅与板块均值。
 5. 龙头画像：用户示例票与识别出的锚；市值本地无字段，统一标注待补。
-输出 data/_stats/mid_anchor_20261128.json
+输出 data/stats/mid_anchor_20261128.json
 """
 from __future__ import print_function
 import bisect
@@ -39,7 +39,7 @@ try:
 except Exception:
     _abc_wave = None
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'mid_anchor_20261128.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'mid_anchor_20261128.json')
 ASOF = '2026-11-27'
 SKIP = ('sh000', 'sz399', 'bj899', 'sh510', 'sz159', 'sh588')
 

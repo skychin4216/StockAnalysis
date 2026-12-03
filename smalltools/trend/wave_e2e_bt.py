@@ -10,7 +10,7 @@
 5. 统计：成交率、净期望、胜率、盈亏比、年化周转
 
 对比：入场方式(次日走弱 vs 死挂低价) × 出场方式(ATR分批 vs 固定2%)
-输出：data/_stats/wave_e2e_bt.json
+输出：data/stats/wave_e2e_bt.json
 """
 from __future__ import print_function
 import os

@@ -11,7 +11,7 @@
 不改生产代码，纯回测对照。复用 _resonance_short_bt 的账户口径（T+1开盘买、卖共振/到期卖、winsorize 5/95）。
 
 用法：python -u smalltools/resonance/resonance_dedupe_ab.py
-输出：data/_stats/resonance_dedupe_ab.json
+输出：data/stats/resonance_dedupe_ab.json
 """
 from __future__ import print_function
 import json
@@ -34,7 +34,7 @@ from resonance import resonance_signals as S
 from resonance import resonance_short_bt as BT 
 from resonance import resonance_trade as RT 
 
-OUT = os.path.join(ROOT, "data", "_stats", "resonance_dedupe_ab.json")
+OUT = os.path.join(ROOT, "data", "stats", "resonance_dedupe_ab.json")
 START = "2024-01-01"
 SWING_FAMILY = {"WR", "RSI", "SKDJ"}   # 文档定义的同族摆动指标（取max）
 

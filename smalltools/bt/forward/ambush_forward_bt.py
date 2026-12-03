@@ -42,7 +42,7 @@ sys.path.insert(0, TOOLS)
 
 ROOT = _ROOT
 sys.path.insert(0, os.path.join(ROOT, 'smalltools'))
-OUT = os.path.join(ROOT, 'data', '_stats', 'ambush_forward_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'ambush_forward_bt.json')
 
 from first_limit.limit_streak_hint import is_index, norm_code  # noqa: E402
 

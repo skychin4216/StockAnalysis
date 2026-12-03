@@ -6,7 +6,7 @@
 看"折价信号 + 六维确认"是否比"纯折价信号"更好。
 
 这是用户要的"用六维优化"，而不是"用六维替代"。
-输出：data/_stats/point6_boost.json
+输出：data/stats/point6_boost.json
 """
 from __future__ import print_function
 import os
@@ -33,7 +33,7 @@ from wave.wave_sector_atr_fit import build, exit_atr
 from wave import wave_point6 as P6 
 from market.market_index_gate import market_of, HIGH_DIV_BOARDS
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'point6_boost.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'point6_boost.json')
 COST = 0.3
 
 

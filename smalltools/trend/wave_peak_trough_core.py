@@ -12,7 +12,7 @@
   C4 C1 + 共振>=3 + 六维
   C5 C1 + 共振>=3 + 指数双闸
 波谷/波峰形态 = 局部极值（两侧各2根更低/更高）。
-输出 data/_stats/wave_peak_trough_core.json
+输出 data/stats/wave_peak_trough_core.json
 """
 from __future__ import print_function
 import os
@@ -32,7 +32,7 @@ from wave import wave_trough_bt as WT
 from wave.wave_point6 import compute_all as P6_compute, buy_point as P6_buy
 from wave.wave_system_bt import build_turn_maps, index_dev, index_gate, ma_of, IDX_OF
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'wave_peak_trough_core.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'wave_peak_trough_core.json')
 COST = 0.3
 POLICIES = ('C0_buy_only', 'C1_buy_peak', 'C2_res2', 'C3_res3', 'C4_res3_6d', 'C5_res3_idx')
 

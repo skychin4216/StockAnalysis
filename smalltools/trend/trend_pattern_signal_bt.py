@@ -16,7 +16,7 @@ APK TrendPatternEngine.match() 只判最近20根当前形态（三白兵W3/看�
 
 无未来函数：用 snaps[:i+1] 判形态，T+1开盘买。
 用法：python -u smalltools/_trend_pattern_signal_bt.py [--max-codes 150] [--step 3]
-输出：data/_stats/trend_pattern_signal_bt.json
+输出：data/stats/trend_pattern_signal_bt.json
 """
 from __future__ import print_function
 import argparse
@@ -37,7 +37,7 @@ ROOT = _bs_path.ensure_path()
 from kline import kline_store as K 
 from resonance import resonance_signals as S 
 
-OUT = os.path.join(ROOT, "data", "_stats", "trend_pattern_signal_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "trend_pattern_signal_bt.json")
 HOLDS = (5, 10)
 
 

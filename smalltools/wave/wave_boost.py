@@ -2,7 +2,7 @@
 """Wave历史高分票加权（2026-11-22 任务4）—— 用 wave_history_stats.json 给选股打分。
 
 用户洞察：同样的股票、同样的主力拉升手法差不多 → 历史wave频率高的票优先。
-bonus 来源：data/_stats/wave_history_stats.json（396只，按有效wave比例排名）。
+bonus 来源：data/stats/wave_history_stats.json（396只，按有效wave比例排名）。
 分级：Top50 +8 / Top100 +5 / Top200 +2 / 其余 0。
 """
 from __future__ import print_function

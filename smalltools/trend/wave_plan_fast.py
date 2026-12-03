@@ -5,7 +5,7 @@
   - 固定方案A/B/C各自最优形态配置
   - 连跌 off/dyn70 两档，斜率 on/off 两档，六维 no/s0/s1 三档，持有 10/25 两档
   - 六维 score 每票只算一次（预计算列表）
-输出 data/_stats/wave_plan_fast.json
+输出 data/stats/wave_plan_fast.json
 """
 from __future__ import print_function
 import os
@@ -26,7 +26,7 @@ from wave.wave_point6 import compute_all as P6_compute, buy_point as P6_buy
 from wave.wave_system_bt import build_turn_maps
 from wave.wave_fractal_bt import chan3, fractal5, zigzag, slope_maps
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'wave_plan_fast.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'wave_plan_fast.json')
 COST = 0.3
 
 

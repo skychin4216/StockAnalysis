@@ -10,7 +10,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 ROOT = os.path.dirname(HERE)
-SRC = os.path.join(ROOT, 'data', '_qmt_bridge', 'minute_export.json')
+SRC = os.path.join(ROOT, 'data', 'qmt_bridge', 'minute_export.json')
 HIST = os.path.join(ROOT, 'data', 'minute_history')
 
 

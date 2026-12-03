@@ -6,7 +6,7 @@
 - wave事件频率（下跌趋势+折价≥1.5%+共振≥3 = wave_allow特征）
 - wave事件后续收益（5/10/20日）
 - 手法一致性（wave事件的形态相似度：折价深度/下跌斜率/反弹幅度）
-输出：data/_stats/wave_history_stats.json
+输出：data/stats/wave_history_stats.json
 """
 from __future__ import print_function
 import os

@@ -7,7 +7,7 @@
   ③ 命中票 vs 生产短线台账全体的 fwd5 对照（口径不同，只看方向）。
 
 复用 `_first_limit_gap_bt.scan/metrics/optimize_gate`（同一份 LU 面板与温度计），
-不重复实现判据。输出 data/_stats/first_limit_gate_bt.json。
+不重复实现判据。输出 data/stats/first_limit_gate_bt.json。
 用法：python smalltools/first_limit.first_limit_gate_bt.py
 """
 import collections
@@ -24,7 +24,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
-OUT = os.path.join(ROOT, "data", "_stats", "first_limit_gate_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "first_limit_gate_bt.json")
 LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "pick_history_ledger.jsonl")
 
 from dragon import dragon_head as D # noqa: E402

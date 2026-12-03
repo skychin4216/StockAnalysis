@@ -19,9 +19,9 @@
 
 用法：
   python smalltools/stats/param_stats.py            # 打表（全量）
-  python smalltools/stats/param_stats.py --json     # 写 data/_stats/param_stats.json
+  python smalltools/stats/param_stats.py --json     # 写 data/stats/param_stats.json
   python smalltools/stats/param_stats.py --start 2026-08-07 --end 2026-11-07 --json \
-      --out data/_stats/param_stats_recent3_20261107.json   # 窗口化统计
+      --out data/stats/param_stats_recent3_20261107.json   # 窗口化统计
 """
 import argparse
 import io
@@ -41,7 +41,7 @@ if HERE not in sys.path:
 
 ORDERS = os.path.join(ROOT, "data", "apk_picks", "orders.jsonl")
 PC_LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
-OUT = os.path.join(ROOT, "data", "_stats", "param_stats.json")
+OUT = os.path.join(ROOT, "data", "stats", "param_stats.json")
 HORIZONS = (1, 3, 5, 10)
 WIN_T = 1.0
 QUA_T = 0.1
@@ -138,7 +138,7 @@ def main():
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--start", default="", help="只统计 trade_date/asof >= 此日期（YYYY-MM-DD）")
     ap.add_argument("--end", default="", help="只统计 trade_date/asof <= 此日期（YYYY-MM-DD）")
-    ap.add_argument("--out", default=OUT, help="--json 输出路径（默认 data/_stats/param_stats.json）")
+    ap.add_argument("--out", default=OUT, help="--json 输出路径（默认 data/stats/param_stats.json）")
     a = ap.parse_args()
 
     orders = _load_jsonl(ORDERS)

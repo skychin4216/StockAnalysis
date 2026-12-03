@@ -5,7 +5,7 @@
   weight = 1 + (该节点胜率 - 基线胜率) / 基线胜率 * GAIN_K
   同时把均值增幅纳入：weight *= 1 + clamp(delta_avg / 基线avg, -0.5, +0.5) * AVG_K
   clip 到 [0.3, 2.0]，负贡献节点 weight<1（自然降权，不硬删）
-输出 data/_stats/node_score_weights.json + data/node_score_weights.json（运行时可读）
+输出 data/stats/node_score_weights.json + data/node_score_weights.json（运行时可读）
 
 用法：
   python smalltools/node/node_score_weights.py                    # 用全池回测结果
@@ -21,7 +21,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
 ROOT = os.path.dirname(HERE)
-STATS = os.path.join(ROOT, 'data', '_stats')
+STATS = os.path.join(ROOT, 'data', 'stats')
 OUT = os.path.join(ROOT, 'data', 'node_score_weights.json')
 GAIN_K = 2.0   # 胜率增幅放大系数（+1pp 胜率 → +约4%权重，按基线48.6%）
 AVG_K = 0.5

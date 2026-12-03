@@ -20,7 +20,7 @@
      检验其与前向 5/10/20 日收益的 IC + 5 档均值。IC≈0 → 相位没有方向信息。
   D. 板块间一致性：各板块 top1 周期分布，看有没有共同节律。
 
-输出：data/_stats/sector_cycle_probe.json
+输出：data/stats/sector_cycle_probe.json
 用法： python smalltools/sector/sector_cycle_probe.py [--w 400] [--min-bars 500] [--step 20]
 """
 import sys
@@ -37,7 +37,7 @@ import numpy as np
 
 ROOT = os.path.dirname(HERE)
 ETF_HOLD = os.path.join(ROOT, "data", "_etf_holdings.json")
-OUT = os.path.join(ROOT, "data", "_stats", "sector_cycle_probe.json")
+OUT = os.path.join(ROOT, "data", "stats", "sector_cycle_probe.json")
 TODAY = date.today().strftime("%Y%m%d")
 
 

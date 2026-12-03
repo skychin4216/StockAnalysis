@@ -26,7 +26,7 @@
 ----
   python smalltools/bt/psych_factor_bt.py                 # 全流程
   python smalltools/bt/psych_factor_bt.py --start 2016-01-01 --step 5
-输出：控制台 A/B 表 + data/_stats/psych_factor_bt.json
+输出：控制台 A/B 表 + data/stats/psych_factor_bt.json
 """
 import os
 import sys
@@ -418,7 +418,7 @@ def main():
                   % (name, d["n"], d["m20"], d["win20"], d["dm20"], d["dwin"]))
     out["state_diff_top1"] = diff_out
 
-    dst = args.out or os.path.join(ROOT, "data", "_stats", "psych_factor_bt.json")
+    dst = args.out or os.path.join(ROOT, "data", "stats", "psych_factor_bt.json")
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     with open(dst, "w", encoding="utf-8") as fp:
         json.dump(out, fp, ensure_ascii=False, indent=1)

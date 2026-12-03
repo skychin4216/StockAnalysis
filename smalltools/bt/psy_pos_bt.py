@@ -12,7 +12,7 @@
 用法
 ----
   python smalltools/bt/psy_pos_bt.py --start 2021-01-01 --step 1
-输出：控制台按 regime 分档的 A/B 表 + data/_stats/psy_pos_bt.json
+输出：控制台按 regime 分档的 A/B 表 + data/stats/psy_pos_bt.json
 """
 import os
 import sys
@@ -213,7 +213,7 @@ def main():
         print("amp%-2d 选出同一只票：%d/%d（%.0f%%）"
               % (amp, same, len(rows), same * 100.0 / max(len(rows), 1)))
 
-    dst = args.out or os.path.join(ROOT, "data", "_stats", "psy_pos_bt.json")
+    dst = args.out or os.path.join(ROOT, "data", "stats", "psy_pos_bt.json")
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     with open(dst, "w", encoding="utf-8") as f:
         json.dump(dict(out, same_ratio=same * 100.0 / max(len(rows), 1), rows=rows),

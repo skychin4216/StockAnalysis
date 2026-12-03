@@ -3,7 +3,7 @@
 
 用法：
   python smalltools/qmt/qmt_minute_sync.py --request [limit] [start] [end]
-      生成 data/_qmt_bridge/minute_history_request.json
+      生成 data/qmt_bridge/minute_history_request.json
       代码优先级：实仓持仓 → 龙头(题材/竞价/引爆) → 备选池(pool_export)
       QMT 策略读到 status=pending 后逐票拉 1m 写 data/minute_history/YYYYMMDD.json
   python smalltools/qmt/qmt_minute_sync.py --check
@@ -23,7 +23,7 @@ for _p in (_TOOLS, _ROOT):
         sys.path.insert(0, _p)
 HERE = _TOOLS
 ROOT = _ROOT
-BRIDGE = os.path.join(ROOT, 'data', '_qmt_bridge')
+BRIDGE = os.path.join(ROOT, 'data', 'qmt_bridge')
 REQ = os.path.join(BRIDGE, 'minute_history_request.json')
 
 

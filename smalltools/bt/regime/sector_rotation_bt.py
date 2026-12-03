@@ -9,7 +9,7 @@
 3. 生命周期判定：近20日涨幅>50%且距高<5%=鱼尾；低位< -15%且刚启动=潜伏
 4. 输出：已启动(周五强) + 前瞻潜伏(低位缩量)
 
-输出 data/_stats/sector_rotation_20261128.json
+输出 data/stats/sector_rotation_20261128.json
 """
 from __future__ import print_function
 import io, json, os, sys, statistics, time
@@ -28,7 +28,7 @@ for _p in (_TOOLS, _ROOT):
         _sys.path.insert(0, _p)
 from kline import kline_store as K 
 
-OUT = os.path.join(_ROOT, 'data', '_stats', 'sector_rotation_20261128.json')
+OUT = os.path.join(_ROOT, 'data', 'stats', 'sector_rotation_20261128.json')
 ASOF = '2026-11-27'
 
 # 主题关键词（按名称匹配，按优先级）

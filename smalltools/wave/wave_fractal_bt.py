@@ -11,7 +11,7 @@
 - BB/OBV 拐头斜率约束（陡峭度）：%B 单日变化 / OBV 相对20日均线变化
 - 对比：无连跌约束 / 固定3日 / 动态70%分位；无斜率 / 有斜率
 
-输出 data/_stats/wave_fractal_bt.json
+输出 data/stats/wave_fractal_bt.json
 """
 from __future__ import print_function
 import os
@@ -28,7 +28,7 @@ from kline import kline_store as K
 from wave import wave_trough_bt as WT 
 from wave.wave_system_bt import build_turn_maps
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'wave_fractal_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'wave_fractal_bt.json')
 COST = 0.3
 SCHEMES = ('A_chan3', 'B_fractal5_break', 'C_zigzag5')
 

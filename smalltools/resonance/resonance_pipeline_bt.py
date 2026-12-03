@@ -9,7 +9,7 @@
 用法：
   python smalltools/resonance/resonance_pipeline_bt.py --count 40
   python smalltools/resonance/resonance_pipeline_bt.py --count 12 --quick   # 快速预览
-输出：data/_stats/resonance_pipeline_bt.json
+输出：data/stats/resonance_pipeline_bt.json
 """
 import argparse
 import json
@@ -280,8 +280,8 @@ def main():
                 for n in fwds:
                     out["summary"][regime][key][str(k) + "_" + str(n)] = agg(
                         key, k, n, None if regime == "ALL" else regime)
-    os.makedirs(os.path.join(ROOT, "data", "_stats"), exist_ok=True)
-    path = os.path.join(ROOT, "data", "_stats", "resonance_pipeline_bt.json")
+    os.makedirs(os.path.join(ROOT, "data", "stats"), exist_ok=True)
+    path = os.path.join(ROOT, "data", "stats", "resonance_pipeline_bt.json")
     with open(path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
     print("落盘:", path, "耗时", round(time.time() - t0, 1), "s")

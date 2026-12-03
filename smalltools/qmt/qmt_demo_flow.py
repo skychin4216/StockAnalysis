@@ -28,7 +28,7 @@ from qmt import qmt_inner_config as QMT
 from resonance import resonance_executor as EX 
 
 def fills_tail(n=6):
-    p=os.path.join(ROOT, 'data', '_qmt_bridge', 'fills.json')
+    p=os.path.join(ROOT, 'data', 'qmt_bridge', 'fills.json')
     if not os.path.exists(p): return []
     try:
         d=json.load(open(p,encoding='utf-8'))
@@ -58,7 +58,7 @@ def main():
         bak=open(fp,encoding='utf-8').read()
     except Exception:
         bak='{}'   # flags 文件不存在也能安全运行
-    fb=os.path.join(ROOT, 'data', '_qmt_bridge', 'fills.json')
+    fb=os.path.join(ROOT, 'data', 'qmt_bridge', 'fills.json')
     if os.path.exists(fb) and not a.keep:
         shutil.move(fb,fb+'.demo_%d'%int(time.time()))
     # 清旧撤单请求
@@ -99,7 +99,7 @@ def main():
         if not a.keep:
             open(fp,'w',encoding='utf-8').write(bak)
             QMT.live_token()
-            sf=os.path.join(ROOT, 'data', '_qmt_bridge', 'sim_mode.flag')
+            sf=os.path.join(ROOT, 'data', 'qmt_bridge', 'sim_mode.flag')
             if os.path.exists(sf): os.remove(sf)
             QMT.write_orders([],meta={'tag':'cleared'},live=False)
             if os.path.exists(cp): os.remove(cp)

@@ -25,7 +25,7 @@ for _p in (_TOOLS, _ROOT):
 import json, os, sys
 ROOT = _ROOT
 
-d = json.load(open(os.path.join(ROOT, 'data', '_qmt_bridge', 'kline_export.json'), encoding='utf-8'))
+d = json.load(open(os.path.join(ROOT, 'data', 'qmt_bridge', 'kline_export.json'), encoding='utf-8'))
 bars = d.get('bars') or {}
 starts = [v[0]['date'] for v in bars.values() if v]
 print('股票数', len(bars))

@@ -233,7 +233,7 @@ def main():
             print("   %-9s %5d  %+6s%%(%s%%)  %+7s%%(%s%%)  %+7s%%(%s%%)"
                   % (c["pos"], c["n"], c["f5"], c["w5"], c["f20"], c["w20"], c["f60"], c["w60"]))
 
-    p = os.path.join(DATA, "_stats", "sector_forecast.json")
+    p = os.path.join(DATA, "stats", "sector_forecast.json")
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)

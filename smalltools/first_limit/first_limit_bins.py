@@ -30,7 +30,7 @@ import time
 
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
-OUT = os.path.join(os.path.dirname(TOOLS), "data", "_stats", "first_limit_bins.json")
+OUT = os.path.join(os.path.dirname(TOOLS), "data", "stats", "first_limit_bins.json")
 BINS = [(0, 3), (4, 10), (11, 20), (21, 60), (61, 125)]
 FWD = 5
 

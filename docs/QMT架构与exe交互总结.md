@@ -16,7 +16,7 @@ QMT 的 `ContextInfo`/`passorder`/`get_market_data_ex` 是 **QMT 客户端进程
 ## 二、当前架构（文件桥接,fail-closed）
 
 ```
-exe / PC smalltools              共享目录 data/_qmt_bridge/          QMT 内置策略
+exe / PC smalltools              共享目录 data/qmt_bridge/          QMT 内置策略
 ─────────────────────            ────────────────────────────       ─────────────────
 写 orders.json (订单+meta)
 写 live_heartbeat.json (心跳30s)  ──────────────→                  resonance_poll 每10秒轮询

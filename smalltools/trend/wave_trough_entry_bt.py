@@ -11,7 +11,7 @@
   E3 half      : 确认日买一半 + 波谷价挂单买一半
 
 出场统一 ATR；对比 UP/DOWN/FLAT 三种波谷走向。
-输出 data/_stats/wave_trough_entry_bt.json
+输出 data/stats/wave_trough_entry_bt.json
 """
 from __future__ import print_function
 import os
@@ -31,7 +31,7 @@ from wave import wave_trough_bt as WT
 from wave.wave_point6 import compute_all as P6_compute, buy_point as P6_buy
 from wave.wave_system_bt import build_turn_maps
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'wave_trough_entry_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'wave_trough_entry_bt.json')
 COST = 0.3
 
 

@@ -4,7 +4,7 @@
 用户观察：超声电子历史急拉有拉高出货(后10日-20%)也有主升(+58%)，想做个 node 识别并剔除出货。
 本脚本：全池扫描"急拉日"(单日>=7% 或 3日>=15%)，计算当日特征，看哪些特征能区分后续10日涨跌。
 特征：放量滞涨(量比高但涨幅收窄)、长上影、收盘位置、连续上影、RSI超买、前期涨幅。
-输出：data/_stats/distribution_risk_bt.json
+输出：data/stats/distribution_risk_bt.json
 """
 from __future__ import print_function
 import argparse,json,os,sys,statistics

@@ -12,7 +12,7 @@ G3 大盘3天不新低 + 站上MA20
 G4 大盘当日跌幅<1%（不在暴跌日买）
 
 方法：wave低吸信号 + ATR出场，按信号日的大盘状态分组统计。
-输出：data/_stats/wave_regime_gate_bt.json
+输出：data/stats/wave_regime_gate_bt.json
 """
 from __future__ import print_function
 import os

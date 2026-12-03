@@ -3,7 +3,7 @@
 
 对比：按股票类型用专属信号引擎 vs 全用默认引擎(_swing_signal)，
 在各类样本上前向5/10日收益（买后涨、卖后跌取反）、胜率、信号数。
-输出：data/_stats/archetype_bt.json
+输出：data/stats/archetype_bt.json
 """
 from __future__ import print_function
 import argparse,json,os,sys,statistics

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Wave ATR自适应止盈/止损 + 动态仓位（2026-11-23 用户要求）。
 
-回测结论(data/_stats/atr_adaptive_tp.json)：
+回测结论(data/stats/atr_adaptive_tp.json)：
 - 固定0.6%止盈：期望-0.10%（扣0.3%成本后-0.40%）❌
 - 分批2段(3×ATR卖半+2×ATR追踪+2×ATR止损)：期望+14.05%（扣成本+13.75%）✅
 
@@ -121,7 +121,7 @@ def exit_signal(snaps, cost, half_sold=False, peak_price=0.0, hold_days=0,
     remain = max(0.0, 1.0 - sold_ratio)
 
     # ⓪ 2026-11-27 回测定稿：固定百分比硬止损（中长线传 5.0）
-    # data/_stats/wbo_exit_opt.json：-5%硬止损 胜22.5% 但盈亏比3.52（均盈+26.26/均亏-7.47）
+    # data/stats/wbo_exit_opt.json：-5%硬止损 胜22.5% 但盈亏比3.52（均盈+26.26/均亏-7.47）
     # 比 ATR 止损更严格时优先生效，这是「大盈亏比」的核心。
     if hard_sl_pct and gain <= -hard_sl_pct:
         return {'action': 'SELL_ALL', 'ratio': remain, 'strength': 0,

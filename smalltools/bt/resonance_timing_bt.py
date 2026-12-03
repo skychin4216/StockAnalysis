@@ -10,7 +10,7 @@
 用法：
   python smalltools/resonance_timing_bt.py --top 120   # 快速预览
   python smalltools/resonance_timing_bt.py             # 全样本（约 20~40 分钟）
-输出：data/_stats/resonance_timing.json
+输出：data/stats/resonance_timing.json
 """
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
@@ -151,8 +151,8 @@ def main():
         "baseline": {str(n): stat_of(v) for n, v in baseline.items()},
     }
     _root = _ROOT
-    os.makedirs(os.path.join(_root, "data", "_stats"), exist_ok=True)
-    path = os.path.join(_root, "data", "_stats", "resonance_timing.json")
+    os.makedirs(os.path.join(_root, "data", "stats"), exist_ok=True)
+    path = os.path.join(_root, "data", "stats", "resonance_timing.json")
     with open(path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
 

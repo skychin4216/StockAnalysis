@@ -41,7 +41,7 @@ import time
 from collections import defaultdict
 ROOT = _ROOT
 SRC = os.path.join(ROOT, "data", "selection_records", "engine_live", "pick_history_ledger.jsonl")
-OUT = os.path.join(ROOT, "data", "_stats", "swap_gate_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "swap_gate_bt.json")
 PERIODS = ("短线", "中线", "长线")   # 超短已删除，过滤
 KS = (1, 3, 5, 6)
 

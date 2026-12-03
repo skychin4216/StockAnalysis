@@ -35,7 +35,7 @@ ROOT = _ROOT
 from kline import kline_store as K 
 from wave.wave_main_battle import is_buy as wbo_buy
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'yao_pattern_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'yao_pattern_bt.json')
 POL = ('Y0_base','Y1_trend','Y2_rebound','Y3_trend_wbo','Y4_rebound_turn','Y5_both')
 COST = 0.2
 

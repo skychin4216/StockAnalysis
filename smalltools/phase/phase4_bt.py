@@ -4,7 +4,7 @@
 规则（手册§七）：建仓→建仓、主升→持有、见顶→减仓、退潮→空仓。
 回测：逐日判阶段，统计各阶段后5/10日收益；并对比"阶段策略"(主升持有/见顶退潮空仓)
       vs "一直持有" 的收益差。
-输出：data/_stats/phase4_bt.json
+输出：data/stats/phase4_bt.json
 """
 from __future__ import print_function
 import argparse,json,os,sys,statistics

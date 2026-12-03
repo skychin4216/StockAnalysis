@@ -5,7 +5,7 @@
 - 清仓信号(走弱)：触上轨后跌破中轨(D3, 10日-0.11%/胜45.4%) + OBV<MAOBV + MACD死叉
 - 买入信号(转强)：MACD柱负转正(5日+0.58%/20日+1.71%) + 站上中轨 + OBV>MAOBV
 对比：单信号 vs 组合信号的前向收益，验证"多指标共振是否更强"。
-输出：data/_stats/user_timing_combo_bt.json
+输出：data/stats/user_timing_combo_bt.json
 """
 from __future__ import print_function
 import argparse,json,os,sys,statistics

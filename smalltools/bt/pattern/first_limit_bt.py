@@ -16,7 +16,7 @@
 - 样本：近 250 个交易日（一年）内的触发，全池（kline_store 个股，剔除指数/ETF）。
 
 用法：
-    python smalltools/first_limit_bt.py            # 打印表 + 落盘 data/_stats/first_limit_bt.json
+    python smalltools/first_limit_bt.py            # 打印表 + 落盘 data/stats/first_limit_bt.json
 """
 import json
 import os as _os, sys as _sys
@@ -33,7 +33,7 @@ _ROOT = _os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
-OUT = _os.path.join(_ROOT, "data", "_stats", "first_limit_bt.json")
+OUT = _os.path.join(_ROOT, "data", "stats", "first_limit_bt.json")
 SAMPLE_DAYS = 250
 
 

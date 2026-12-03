@@ -39,7 +39,7 @@ QMT 内置策略跑在 **QMT 客户端自己的 Python 进程**里，只有 `Con
 ```
 PC exe「雷达 → 共振交易」点下单
    │
-   ├─ 写 data/_qmt_bridge/orders.json ──────────┐
+   ├─ 写 data/qmt_bridge/orders.json ──────────┐
    │   （多档挂单，code: sh603650 → 603650.SH）    │
    │                                              ▼
    │                         QMT 内置策略 run_time 每 N 秒轮询
@@ -89,7 +89,7 @@ PC exe「雷达 → 共振交易」点下单
 ### 步骤 2：在 PC exe 填配置
 1. 打开本项目 exe → 雷达 → 共振交易。
 2. 底部 QMT 桥接区：勾选启用、填资金账号、策略名保持默认、间隔 10、上限 30000 → **保存**。
-3. 看到状态栏显示「桥接目录 …/data/_qmt_bridge」即成功。
+3. 看到状态栏显示「桥接目录 …/data/qmt_bridge」即成功。
 
 ### 步骤 3：在 QMT 里新建内置策略
 1. QMT 客户端 → **模型研究 → Python 模型 → 新建策略**。
@@ -152,7 +152,7 @@ PC exe「雷达 → 共振交易」点下单
 **Q1：点了下单，QMT 没反应？**
 1. **先确认模式**：如果点的是「▶️ 模拟下单」(API_SIM)，QMT 没反应是**预期行为**——模拟模式会清空 orders.json（token 为空），QMT 强制校验后直接返回，绝不报单。要测桥接链路必须用「🔴 真实下单」+ 三闸全开 + QMT 登模拟账号。
 2. 真实下单模式下看 exe 状态栏是否显示「已签发 N 档真单到 QMT 桥接」——没有说明三闸未开/桥接开关没勾/账号没填（token 不会签发）。
-3. 看 `data/_qmt_bridge/orders.json`：`meta.live=true`、`meta.token` 非空、`orders` 非空且 `consumed=false`——三项缺一 QMT 都不会报单。
+3. 看 `data/qmt_bridge/orders.json`：`meta.live=true`、`meta.token` 非空、`orders` 非空且 `consumed=false`——三项缺一 QMT 都不会报单。
 4. QMT 策略是否在跑（日志有 `init ok`，且桥接目录存在——目录不存在的报错会明确打印）；
 5. `run_time` 的间隔是否设太长。
 
@@ -176,8 +176,8 @@ PC exe「雷达 → 共振交易」点下单
 |---|---|
 | `smalltools/qmt/_qmt_inner_config.py` | 配置单一事实源 + orders/fills 读写 |
 | `data/_qmt_inner_config.json` | UI 保存的非敏感配置 |
-| `data/_qmt_bridge/orders.json` | PC → QMT 的挂单指令 |
-| `data/_qmt_bridge/fills.json` | QMT → PC 的成交/状态回写 |
+| `data/qmt_bridge/orders.json` | PC → QMT 的挂单指令 |
+| `data/qmt_bridge/fills.json` | QMT → PC 的成交/状态回写 |
 | `core/qmt/WBO.py` | 要粘贴进 QMT 的内置策略（UTF-8） |
 | `AutoQuant/autoquant/gui/resonance_trade_tab.py` | exe「共振交易」页（含 QMT 设置区） |
 | `docs/refer_docs/QMT内置Python接口使用指南.md` | 迅投官方接口参考 |
@@ -191,11 +191,11 @@ PC exe「雷达 → 共振交易」点下单
 
 QMT 桥接安全从"非空 token"升级为四重校验，缺一拒绝报单：
 1. `meta.live=true`
-2. **三闸心跳** `data/_qmt_bridge/live_heartbeat.json` 的 `live=true` 且 30 秒内 —— PC 关闸后立即写心跳，QMT 下轮即停（撤回旧指令）
-3. **HMAC-SHA256 验签**：token = `时间戳|账号|策略名|签名`，密钥来自 `AutoQuant/.secret_pass`，三闸全开签发时自动落 `data/_qmt_bridge/qmt_hmac.key`
+2. **三闸心跳** `data/qmt_bridge/live_heartbeat.json` 的 `live=true` 且 30 秒内 —— PC 关闸后立即写心跳，QMT 下轮即停（撤回旧指令）
+3. **HMAC-SHA256 验签**：token = `时间戳|账号|策略名|签名`，密钥来自 `AutoQuant/.secret_pass`，三闸全开签发时自动落 `data/qmt_bridge/qmt_hmac.key`
 4. 账号/策略名与 QMT 策略常量一致
 
-**部署新增一步**：把 PC 上 `data/_qmt_bridge/qmt_hmac.key` 复制到 QMT 模型能访问的同名路径；QMT 策略启动时读该文件验签，缺失则 fail-closed 不报单。
+**部署新增一步**：把 PC 上 `data/qmt_bridge/qmt_hmac.key` 复制到 QMT 模型能访问的同名路径；QMT 策略启动时读该文件验签，缺失则 fail-closed 不报单。
 
 **单笔上限**：QMT 策略不再用硬编码 30000，改为从 orders.json 的 `meta.max_order_amount` 读（GUI 改限额即时生效）。
 **失败重试**：`passorder` 返回非0（废单/资金不足）的档位保持 consumed=false，下轮可重试，不再"失败即永久跳过"。
@@ -231,7 +231,7 @@ QMT 桥接安全从"非空 token"升级为四重校验，缺一拒绝报单：
 
 ### 7.4 实时数据：QMT 内置策略导出快照（外部 xtquant 连不上）
 实测外部 Python `xtquant` 报「无法连接xtquant服务」，即使 QMT 客户端在跑。
-可行通道：QMT 内置策略（能取数）把指数实时价写到 `data/_qmt_bridge/market_snapshot.json`，
+可行通道：QMT 内置策略（能取数）把指数实时价写到 `data/qmt_bridge/market_snapshot.json`，
 PC 侧 `smalltools/qmt/_qmt_snapshot.py` 读取，`core/data_source.qmt_index_state()` 提供状态/闸门用。
 - **限制**：快照只有指数收盘价，不是完整 K 线；完整回测 K 线仍走 kline_store / LIVE_QUOTE。
 - **资金流**：QMT 无原生主力净流入接口，仍用新浪/东财联网源（`_stock_fundflow.py`）。
@@ -253,7 +253,7 @@ PC 侧 `smalltools/qmt/_qmt_snapshot.py` 读取，`core/data_source.qmt_index_st
 1. QMT 客户端确认在模拟模式（运行模式开关=模拟/虚拟账户，日志 `start simulation mode`）；
 2. exe「共振交易 → QMT模拟」点「开启QMT模拟桥接」（二次确认）；
 3. 点「真实下单」发测试单（可先用小额）；
-4. 看 `data/_qmt_bridge/fills.json`：`SENT/ret=0` = passorder 链路通（收盘时段只有 SENT 无 DEAL 属正常）；
+4. 看 `data/qmt_bridge/fills.json`：`SENT/ret=0` = passorder 链路通（收盘时段只有 SENT 无 DEAL 属正常）；
 5. 用完点「关闭模拟桥接」撤回心跳。全程 QMT 虚拟账户，不碰真钱。
 
 **数据导出实测**：新策略 `market_snapshot.json` 已生成；首次因用 `xtquant.xtdata` 取数失败只有时间戳，
@@ -357,7 +357,7 @@ python -c "from xtquant import xtdata; xtdata.get_market_data_ex(...)"
 - `CANCEL_REQ` 撤单请求 / `CANCEL_RESULT` 撤单返回 / `market_snapshot OK` 实时数据导出。
 
 ### 10.2 撤单机制
-- PC：`smalltools/_qmt_inner_config.write_cancels(remarks)` 写 `data/_qmt_bridge/cancel_orders.json`；
+- PC：`smalltools/_qmt_inner_config.write_cancels(remarks)` 写 `data/qmt_bridge/cancel_orders.json`；
 - QMT：`process_cancels(ContextInfo)` 在每轮 `resonance_poll` 开头读它，按 remark 查 `ORDER_ID_MAP`(由委托回调填充)调 `cancel(order_id, ACCOUNT_ID, ContextInfo)`，结果写 fills(status=CANCELLED)；已处理的标 consumed 避免重复撤。
 - 注意：`passorder` 不返回 order_id，必须靠 `order_callback` 的 `m_strRemark/m_strOrderSysID` 捕获映射；盘后或无委托回调时撤单会用 remark 直接尝试（可能失败，记 CANCEL_FAILED）。
 
@@ -403,7 +403,7 @@ python -c "from xtquant import xtdata; xtdata.get_market_data_ex(...)"
 ### 12.1 通信机制（用户问：是不是注册QMT对象到策略？）
 **不是。** 我们和 QMT 是**纯文件桥接**，没有任何对象注入/API直连：
 ```
-PC smalltools → data/_qmt_bridge/{orders,live_heartbeat,pool_export}.json → QMT内置策略(轮询读)
+PC smalltools → data/qmt_bridge/{orders,live_heartbeat,pool_export}.json → QMT内置策略(轮询读)
 PC ← fills.json ← QMT策略(passorder结果/成交回调)
 ```
 - 点「交易」按钮 = PC 写 orders.json + 心跳 + 验签 token；**不注册任何对象**。
@@ -411,7 +411,7 @@ PC ← fills.json ← QMT策略(passorder结果/成交回调)
 - 好处：解耦、跨进程、fail-closed；代价：10秒轮询非推送。
 
 ### 12.2 股池导出改造（硬编码10只 → 我们的备选池）
-- PC：`smalltools/qmt/_qmt_pool_export.py` 把 `candidate_universe.json` 的 watch(备选7) + leaders(龙头20组) + holdings + `_watchlist.json` 导出到 `data/_qmt_bridge/pool_export.json`（QMT格式 600000.SH）。实测 **66只**。
+- PC：`smalltools/qmt/_qmt_pool_export.py` 把 `candidate_universe.json` 的 watch(备选7) + leaders(龙头20组) + holdings + `_watchlist.json` 导出到 `data/qmt_bridge/pool_export.json`（QMT格式 600000.SH）。实测 **66只**。
 - 已挂进 `_publish_candidates._do_round()` 每轮导出（调 `export()` 无 argparse 副作用），保证 QMT 读到最新备选池。
 - QMT 策略：`_export_market_data` 改为读 `pool_export.json`，**分批遍历**（每轮8只，`_kline_cursor` 轮询覆盖全池，避免66只×120根卡住QMT），结果**累积合并**到 `kline_export.json`（不再每轮覆盖只留一批）。日志打 `KLINE_EXPORT batch=N total=M cursor=K`。
 - smalltools 读端 `qmt/_qmt_data_source.py` 不变（优先 QMT 新鲜K线，回退 kline_store）。

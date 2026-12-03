@@ -20,7 +20,7 @@ fwd5 / fwd20 / fwd60（段末后 5/20/60 交易日收益）+ 相对上证超额�
 
 ## 输出
 `data/_midcore_history.jsonl` 每行一个持续上涨段（含段前特征 + 段内特征 + 段后标签）
-`data/_stats/midcore_history_bt.json` 归因统计（特征分桶 → fwd20/60）
+`data/stats/midcore_history_bt.json` 归因统计（特征分桶 → fwd20/60）
 用法：python smalltools/midcore_history_scan.py
 """
 # --- 目录重构引导块（自动注入，勿删）---
@@ -45,7 +45,7 @@ ROOT = _ROOT
 STORE = os.path.join(ROOT, "data", "kline_store.json")
 PERF = os.path.join(ROOT, "data", "_em_perf_hist.json")
 OUT = os.path.join(ROOT, "data", "_midcore_history.jsonl")
-STATS = os.path.join(ROOT, "data", "_stats", "midcore_history_bt.json")
+STATS = os.path.join(ROOT, "data", "stats", "midcore_history_bt.json")
 
 START = "2008-01-01"
 WIN = 60

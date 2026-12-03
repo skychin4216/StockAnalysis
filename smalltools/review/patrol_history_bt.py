@@ -22,7 +22,7 @@ APK 还按 7 天 cutoff 丢弃），而 APK `SimulatedPickEngine.refine()` / 订
 - 分组按 (date, period)；台账顺序≈DAG 分数降序作代理，前 K 只代理账户保留、
   其余代理被换出/挡掉（K=3/5/6，账户实际值 5 / 全账户 6）。
 
-输出 `data/_stats/patrol_history_bt.json`：全历史总表、分年表、分周期表、
+输出 `data/stats/patrol_history_bt.json`：全历史总表、分年表、分周期表、
 巡诊口径复核、消毒剔除统计、漏掉的好票 Top 清单。
 """
 import json
@@ -39,7 +39,7 @@ from bisect import bisect_right
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 SRC = os.path.join(ROOT, "data", "selection_records", "engine_live", "pick_history_ledger.jsonl")
-OUT = os.path.join(ROOT, "data", "_stats", "patrol_history_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "patrol_history_bt.json")
 PERIODS = ("短线", "中线", "长线")     # 超短已删除（2026-10-13 用户定规）
 KS = (3, 5, 6)
 GOOD_FWD5 = 3.0                       # 收盘持有口径「好票」：fwd5 >= +3%

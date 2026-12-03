@@ -15,7 +15,7 @@
 
 六维用 _wave_point6.buy_point（PC 生产同一算法），
 共振用 _resonance_signals._signal_points，波浪用 _wave_trough_bt 的波谷走向。
-输出 data/_stats/wave_combo_bt.json
+输出 data/stats/wave_combo_bt.json
 """
 from __future__ import print_function
 import os
@@ -40,7 +40,7 @@ try:
 except Exception:
     HAS_P6 = False
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'wave_combo_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'wave_combo_bt.json')
 COST = 0.3
 POLICIES = ('A0_res', 'A1_res6d', 'A2_res_wave', 'A3_all3', 'A4_all3_T',
             'A5_all3_up', 'A6_all3_flat')

@@ -8,7 +8,7 @@
   3. 持仓期间按 T-1 预测区间(predict_range)做T：次日 low<=pred_low 低吸、high>=pred_high 高抛，
      一轮做T收益 = (pred_high-pred_low)/close，只有双边界都触达才计（保守）；
   4. 对比：纯持有收益 vs 叠加做T收益；统计胜率/均收益/盈亏比。
-输出：data/_stats/select_t_combo_bt.json
+输出：data/stats/select_t_combo_bt.json
 """
 from __future__ import print_function
 import argparse,json,os,sys,statistics

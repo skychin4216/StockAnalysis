@@ -24,7 +24,7 @@ from workbench.workbench import docsec as DS
 STORE = os.path.join(ROOT, "data", "kline_store.json")
 DOC = os.path.join(ROOT, "docs", "量化统计与算法手册.md")
 SCRIPTS = os.path.join(ROOT, "smalltools", "SCRIPTS.md")
-OUT = os.path.join(ROOT, "data", "_stats", "kline_rootcause.json")
+OUT = os.path.join(ROOT, "data", "stats", "kline_rootcause.json")
 
 SEC_HEAD = "## §146 K 线脏数据根因链与根治（2026-11-30）"
 
@@ -148,7 +148,7 @@ def main():
 
 | 范围 | 数量 | 处理建议 |
 |---|---|---|
-| `data/_stats/*.json`（重建前生成） | **243 个** | 结论若涉及收益率/胜率/盈亏比，**需重跑复核**；纯形态/规则类统计（不读 close）影响小 |
+| `data/stats/*.json`（重建前生成） | **243 个** | 结论若涉及收益率/胜率/盈亏比，**需重跑复核**；纯形态/规则类统计（不读 close）影响小 |
 | 手册 §143 / §145 等回测章节 | 已随本轮重跑更新 | 见下方"重建后复核"结论 |
 | 生产链路（选股/做T/解套） | — | 选股依赖振幅/波谷波峰，**必须复核**（实测曾因 high/low 写反导致选不出票） |
 
@@ -165,7 +165,7 @@ python smalltools/_kline_rebuild.py --all-affected --apply   # 写回
 python smalltools/_kline_clean.py                        # 清洗 + 体检
 python smalltools/_kline_rootcause_report.py             # 落盘本节
 ```
-机器可读：`data/_stats/kline_rootcause.json`、`data/_kline_raw_cache.json`（raw 事实源缓存）、
+机器可读：`data/stats/kline_rootcause.json`、`data/_kline_raw_cache.json`（raw 事实源缓存）、
 `data/_div_xdg_cache.json`（东财送转记录）。
 """.format(SEC_HEAD=SEC_HEAD)
 
@@ -195,7 +195,7 @@ python smalltools/_kline_rootcause_report.py             # 落盘本节
   校验拼接点，>5 倍或 <0.2 倍错位 → **拒绝写入**并打 `[口径守卫]` 告警。
 - `docsec.py`：**手册章节幂等写入工具**（`replace_section`/`replace_block`/`next_section_no`/`set_doc_head`）。
   报告脚本重跑不再产生重复章节；章节号自动避让（§144 已被长线价值链占用 → 事件驱动回测定 §145）。
-- 结论落盘：手册 §146；机器可读 `data/_stats/kline_rootcause.json`。
+- 结论落盘：手册 §146；机器可读 `data/stats/kline_rootcause.json`。
 """
     DS.replace_block(SCRIPTS, "## _kline_rebuild.py / _kline_clean.py / docsec.py（K 线脏数据根治，2026-11-30）", scr)
 

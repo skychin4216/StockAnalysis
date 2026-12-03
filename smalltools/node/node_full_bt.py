@@ -8,7 +8,7 @@
   - 前向 = fwd5/fwd10/fwd20，成本0.2%
   - 变体 = 基线 + 每增删一个 node（RSI/WR/振幅/MA/季节/估值/口诀/祖训）
 
-输出 data/_stats/node_full_bt.json。
+输出 data/stats/node_full_bt.json。
 """
 from __future__ import print_function
 import io, json, os, sys, statistics, time
@@ -27,7 +27,7 @@ from bt.node_impact_bt import (BASE, rsi, wr, season_hit, low_pe_proxy,
                              defensive_hit, idiom_bull, ancestral_hit)
 from node.node_ablation_bt import fwd_ret, wbo_buy, obv_ok, amp_ok
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'node_full_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'node_full_bt.json')
 STEP = 10
 COST = 0.2
 

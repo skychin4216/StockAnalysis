@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """四相闸门参数网格搜索（2026-11-01）。
 
-读 `data/_stats/phase_gate_bt.json` 里逐锚点的 picks（已含 score / relRank / 前向收益），
+读 `data/stats/phase_gate_bt.json` 里逐锚点的 picks（已含 score / relRank / 前向收益），
 在「大盘 × 科创50 × 板块 × 个股分 × top-k」上做网格，找出**胜率 / 盈亏比**最优组合，
 作为 `_phase_core` 顶层闸门的参数依据。
 
@@ -31,7 +31,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from statistics import mean
-SRC = os.path.join(ROOT, "data", "_stats", "phase_gate_bt.json")
+SRC = os.path.join(ROOT, "data", "stats", "phase_gate_bt.json")
 
 
 def stats(xs, hit_thr=None):
@@ -145,7 +145,7 @@ def main():
     show(by_pl, "盈亏比最高")
     show(by_avg, "均值最高")
 
-    out = os.path.join(ROOT, "data", "_stats", "phase_gate_grid.json")
+    out = os.path.join(ROOT, "data", "stats", "phase_gate_grid.json")
     with open(out, "w", encoding="utf-8") as f:
         json.dump(dict(horizon=args.horizon, hit_thr=args.hit, min_n=args.min_n,
                        rows=sorted(rows, key=lambda r: -(r["avg"] or 0))),

@@ -22,7 +22,7 @@
 用法：
   python smalltools/signals/signal_list_bt.py
   python smalltools/signals/signal_list_bt.py --tech data/pick_signals.jsonl
-输出：data/_stats/signal_list_bt.json
+输出：data/stats/signal_list_bt.json
 """
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ from kline.kline_store import load_store
 
 ROOT = os.path.dirname(HERE)
 DATA = os.path.join(ROOT, "data")
-OUT = os.path.join(DATA, "_stats", "signal_list_bt.json")
+OUT = os.path.join(DATA, "stats", "signal_list_bt.json")
 RADAR = os.path.join(DATA, "_radar_top10_hist.jsonl")
 PARAMS = os.path.join(ROOT, "app", "src", "main", "assets", "backtest_params.json")
 FORWARDS = (1, 2, 3, 5, 10, 20)
@@ -282,8 +282,8 @@ def history_groups(store, anchors, weights, topk):
 
 
 def single_signal_ref():
-    """引用已有 data/_stats/tech_signal_bt.json 的单信号 bull 组，不重跑全池。"""
-    p = os.path.join(DATA, "_stats", "tech_signal_bt.json")
+    """引用已有 data/stats/tech_signal_bt.json 的单信号 bull 组，不重跑全池。"""
+    p = os.path.join(DATA, "stats", "tech_signal_bt.json")
     try:
         with open(p, encoding="utf-8") as f:
             d = json.load(f)

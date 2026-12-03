@@ -17,7 +17,7 @@
   C. 个股横截面：同一算法对全池每只票出「未来 h 日预测涨幅」，按预测横截面排序分 5 组，
      看最高组 vs 最低组的真实前向收益差（多空 spread）。这是检验「有没有 alpha」最直接的口径。
 
-结论落：data/_stats/fourier_cycle.json（供 docs 引用）
+结论落：data/stats/fourier_cycle.json（供 docs 引用）
 用法： python smalltools/bt/regime/fourier_cycle.py [--step 10] [--k 5] [--h 5,10,20]
 """
 import os
@@ -314,8 +314,8 @@ def main():
               % (k, len(v), H_D, d_out[k]["mean"], d_out[k]["win"]))
     out["indicator_denoise"] = d_out
 
-    os.makedirs(os.path.join(ROOT, "data", "_stats"), exist_ok=True)
-    p = os.path.join(ROOT, "data", "_stats", "fourier_cycle.json")
+    os.makedirs(os.path.join(ROOT, "data", "stats"), exist_ok=True)
+    p = os.path.join(ROOT, "data", "stats", "fourier_cycle.json")
     open(p, "w", encoding="utf-8").write(json.dumps(out, ensure_ascii=False, indent=1, default=float))
     print("=" * 78)
     print("结果落盘：", p)

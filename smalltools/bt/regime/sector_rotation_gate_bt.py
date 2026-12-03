@@ -11,7 +11,7 @@ S3 板块当日涨幅 > 0
 S4 板块20日涨幅排名前1/3
 
 同时叠加大盘闸门看组合效果。
-输出：data/_stats/sector_rotation_gate_bt.json
+输出：data/stats/sector_rotation_gate_bt.json
 """
 from __future__ import print_function
 import json, statistics
@@ -33,7 +33,7 @@ from phase import phase4_indicators as PI
 from sector.sector_extra_map import EXTRA_SECTORS
 from wave.wave_sector_atr_fit import build, exit_atr
 
-OUT = _os.path.join(_ROOT, 'data', '_stats', 'sector_rotation_gate_bt.json')
+OUT = _os.path.join(_ROOT, 'data', 'stats', 'sector_rotation_gate_bt.json')
 COST = 0.3
 
 

@@ -11,7 +11,7 @@ C 转折买点(宽松)：今日收盘>昨日收盘 且 近5日跌幅>6% 且 BB<3
 D 次日确认：B成立 且 次日仍上涨
 
 出场统一 ATR(3/2/2/25)，成本0.3%
-输出 data/_stats/turning_point_bt.json
+输出 data/stats/turning_point_bt.json
 """
 from __future__ import print_function
 import json, os, sys, statistics
@@ -28,7 +28,7 @@ from wave.wave_sector_atr_fit import build, exit_atr
 from wave import wave_point6 as P6 
 from market.market_gate_prod import market_of, index_state
 
-OUT = os.path.join(ROOT, 'data', '_stats', 'turning_point_bt.json')
+OUT = os.path.join(ROOT, 'data', 'stats', 'turning_point_bt.json')
 COST = 0.3
 
 

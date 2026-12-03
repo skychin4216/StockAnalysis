@@ -25,7 +25,7 @@ import statistics
 
 ROOT = _ROOT
 ROWS = os.path.join(ROOT, "data", "_midcore_history.jsonl")
-STATS = os.path.join(ROOT, "data", "_stats", "midcore_history_bt.json")
+STATS = os.path.join(ROOT, "data", "stats", "midcore_history_bt.json")
 DOC = os.path.join(ROOT, "docs", "量化统计与算法手册.md")
 SCRIPTS = os.path.join(ROOT, "smalltools", "SCRIPTS.md")
 
@@ -143,7 +143,7 @@ python smalltools/qmt/qmt_dat_import.py --all --apply     # 补 QMT 本地 DAT �
 python smalltools/midcore_history_scan.py            # 2008 起全历史扫描 + 分桶
 python smalltools/midcore_history_report.py          # 落盘 §142
 ```
-机器可读：`data/_midcore_history.jsonl`（逐段）、`data/_stats/midcore_history_bt.json`（分桶 + 强子集）。
+机器可读：`data/_midcore_history.jsonl`（逐段）、`data/stats/midcore_history_bt.json`（分桶 + 强子集）。
 """.format(
         n=st["n"], nst=st["n_stocks"],
         sample_lines="\n".join(sample_lines),
@@ -161,7 +161,7 @@ python smalltools/midcore_history_report.py          # 落盘 §142
 ## qmt_dat_import.py / midcore_history_scan.py（2026-11-29）
 
 - `qmt_dat_import.py`：从 QMT 本地 `D:/QMT/datadir/{{SH,SZ}}/86400/*.DAT` 补 kline_store 历史（xtdata 服务未开时的备用通道）。`--probe 600127` 探单只、`--all --apply` 全池补；DAT 64 字节/记录，日期=1970-01-02+t/86400 天；已补 188 只（金健米业 402→6788 根 1998 起），备份 kline_store.json.bak_20261129。机器人 300024 DAT 仅 1 天未补到。
-- `midcore_history_scan.py`：2008 起全市场扫描"持续上涨段"（60日≥50% + 上涨天数≥60% + 回撤<20% + 单日脉冲≤45% + 段末新高），段后收益只做标签；落 `data/_midcore_history.jsonl` + `data/_stats/midcore_history_bt.json`；结论见手册 §142。
+- `midcore_history_scan.py`：2008 起全市场扫描"持续上涨段"（60日≥50% + 上涨天数≥60% + 回撤<20% + 单日脉冲≤45% + 段末新高），段后收益只做标签；落 `data/_midcore_history.jsonl` + `data/stats/midcore_history_bt.json`；结论见手册 §142。
 - 核心：可追涨强子集 = 回撤<10.8% + 上涨天数≥62.7% + 启动前20日<-7.6% → n=101 / fwd20 +6.41% / 胜63.4%；涨最猛的 fwd60 −10%。
 """)
     # 顶部最近更新

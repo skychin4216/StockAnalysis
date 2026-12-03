@@ -7,7 +7,7 @@
   B 当前   = A + BB加成 + Wave历史加权
   C 纯新   = Wave历史加权 + BB加成 + 四阶段建仓加分（不用quality）
 方法：全池2008起，每个有共振买点的票算三组分数，选top1/日，看前向5/10日收益。
-输出：data/_stats/selection_paradigm_bt.json
+输出：data/stats/selection_paradigm_bt.json
 """
 from __future__ import print_function
 import argparse,json,os,sys,statistics,collections

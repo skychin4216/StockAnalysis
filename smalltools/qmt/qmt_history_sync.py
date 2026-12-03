@@ -3,7 +3,7 @@
 
 架构（用户定稿「only QMT」）：
   QMT 策略(core/qmt/WBO.py) 用 get_market_data2 拉 2008 至今全历史，
-  分批 50 只累积写 data/_qmt_bridge/qmt_kline_store.json（QMT 唯一历史写端）。
+  分批 50 只累积写 data/qmt_bridge/qmt_kline_store.json（QMT 唯一历史写端）。
   PC 端 _kline_store.store_path() 按 DATA_SOURCE 分流：QMT→qmt_kline_store / OFFLINE→kline_store。
 
 用法：
@@ -24,7 +24,7 @@ for _p in (_TOOLS, _ROOT):
         sys.path.insert(0, _p)
 HERE = _TOOLS
 ROOT = _ROOT
-BRIDGE = os.path.join(ROOT, 'data', '_qmt_bridge')
+BRIDGE = os.path.join(ROOT, 'data', 'qmt_bridge')
 REQ = os.path.join(BRIDGE, 'kline_history_request.json')
 STORE = os.path.join(ROOT, 'data', 'kline_store.json')
 QSTORE = os.path.join(BRIDGE, 'qmt_kline_store.json')

@@ -2,7 +2,7 @@
 """QMT 模拟持仓台账 sim_positions.json → PC 银泰账户(qmt_live)持仓视图（2026-11-27）。
 
 用户口径：QMT 走真实资金账号 910900002205，模拟单带 BS|/SS| 前缀，
-deal_callback 持久写 data/_qmt_bridge/sim_positions.json；本脚本把它桥接到
+deal_callback 持久写 data/qmt_bridge/sim_positions.json；本脚本把它桥接到
 data/_qmt_live_positions.json（qmt_live 独立事实源）→ merge_into_view() 合并进
 data/_holdings.json + _holdings_accounts.json，PC 端「QMT实盘·银泰证券」账户即可看到。
 
@@ -22,7 +22,7 @@ for _p in (_TOOLS, _ROOT):
         sys.path.insert(0, _p)
 HERE = _TOOLS
 ROOT = _ROOT
-SIM = os.path.join(ROOT, 'data', '_qmt_bridge', 'sim_positions.json')
+SIM = os.path.join(ROOT, 'data', 'qmt_bridge', 'sim_positions.json')
 
 
 def sim_to_positions(sim_doc):

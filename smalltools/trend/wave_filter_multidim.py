@@ -10,7 +10,7 @@ E 背离：MACD顶/底背离、量价背离
 
 方法：用ATR出场（3×ATR卖半+2×ATR追踪+2×ATR止损）做基线，
      逐维度加过滤，看胜率/盈亏比/信号数变化。
-输出：data/_stats/wave_filter_multidim.json
+输出：data/stats/wave_filter_multidim.json
 """
 from __future__ import print_function
 import os

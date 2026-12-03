@@ -13,7 +13,7 @@
      个股所属指数三态（上行/走平/下行）× 个股斜率档 → 前向 5 日，看「大盘要按板块看」是否成立。
 
 口径：全池 kline_store，逐 3 个交易日采样，2018 起，剔除负价与 |日涨跌|>21% 坏点。
-产出：data/_stats/slope_position_bt.json
+产出：data/stats/slope_position_bt.json
 用法：python smalltools/bt/slope_position_bt.py [--start 2018-01-01] [--step 3]
 """
 import argparse
@@ -28,7 +28,7 @@ sys.path.insert(0, TOOLS)
 
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
-OUT = os.path.join(ROOT, "data", "_stats", "slope_position_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "slope_position_bt.json")
 
 IDX = {"sh000001": "上证", "sh000688": "科创50", "sz399006": "创业板"}
 

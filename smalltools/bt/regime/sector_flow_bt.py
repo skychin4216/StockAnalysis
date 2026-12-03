@@ -23,7 +23,7 @@
 · 默认剔除名称含 Ⅱ/Ⅲ 的细分重复板块与地域板块。
 
 用法：
-    python sector_flow_bt.py                # 全量回测 + 落 data/_stats/sector_flow_bt.json
+    python sector_flow_bt.py                # 全量回测 + 落 data/stats/sector_flow_bt.json
     python sector_flow_bt.py --min-days 60 # 历史累积不足时报错退出
     python sector_flow_bt.py --no-save     # 只打印
 """
@@ -54,7 +54,7 @@ from sector.sector_flow_strength import (  # noqa: E402
 )
 
 D = os.path.join(_ROOT, "data")
-STATS_D = os.path.join(D, "_stats")
+STATS_D = os.path.join(D, "stats")
 OUT = os.path.join(STATS_D, "sector_flow_bt.json")
 FWDS = (1, 5, 10, 20)
 FEATS = ("b_pct", "a_yi", "p3", "p5", "b_slope5", "in_streak", "score", "pos120",

@@ -45,7 +45,7 @@ from kline import kline_store as K
 
 BASE = _ROOT
 DATA = os.path.join(BASE, "data")
-DEFAULT_OUT = os.path.join(DATA, "_stats", "emotion_leader_20261128.json")
+DEFAULT_OUT = os.path.join(DATA, "stats", "emotion_leader_20261128.json")
 
 INDEX = "sh000001"
 SLOPE_WIN = 60
@@ -405,7 +405,7 @@ def main():
 
     july = {}
     try:
-        jd = json.load(open(os.path.join(DATA, "_stats", "july_aretrace_20261128.json"), "r", encoding="utf-8"))
+        jd = json.load(open(os.path.join(DATA, "stats", "july_aretrace_20261128.json"), "r", encoding="utf-8"))
         jrows = jd.get("rows") or []
         july = {"n_rows": len(jrows), "hits_at_start": [], "hits_current": [], "no_data": []}
         for x in jrows:

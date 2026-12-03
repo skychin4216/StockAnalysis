@@ -15,7 +15,7 @@
 为什么 5 层不是 4 层：E 层不选股，但三态把 swap_weak 挂在出单后还删票，
 不单独成层就分不清是选股规则还是执行规则砍的。
 
-日志落盘：data/_logs/dag/<YYYYMMDD>/<相>.jsonl（一天一相一个文件）。
+日志落盘：tmp/logs/dag/<YYYYMMDD>/<相>.jsonl（一天一相一个文件）。
 """
 
 import os
@@ -171,7 +171,7 @@ def phase_of(module=None, node_id=None):
     return "C"
 
 
-# ── 日志路径：data/_logs/dag/<YYYYMMDD>/<相>.jsonl ──────────────────
+# ── 日志路径：tmp/logs/dag/<YYYYMMDD>/<相>.jsonl ──────────────────
 _HERE = TOOLS
 _ROOT = _HERE
 for _ in range(12):
@@ -182,15 +182,16 @@ for _ in range(12):
         break
     _ROOT = _up
 DATA_DIR = os.path.join(_ROOT, "data")
+LOG_ROOT = os.path.join(_ROOT, "tmp", "logs")   # 运行日志统一落仓库根 tmp/logs
 
 
 def log_dir(date_str):
-    """data/_logs/dag/<date>/"""
-    return os.path.join(DATA_DIR, "_logs", "dag", str(date_str))
+    """tmp/logs/dag/<date>/"""
+    return os.path.join(LOG_ROOT, "dag", str(date_str))
 
 
 def log_file(phase, date_str):
-    """data/_logs/dag/<date>/<相>.jsonl（一天一相一个文件，行内含 pipeline 字段）。"""
+    """tmp/logs/dag/<date>/<相>.jsonl（一天一相一个文件，行内含 pipeline 字段）。"""
     return os.path.join(log_dir(date_str), "%s.jsonl" % str(phase).upper())
 
 

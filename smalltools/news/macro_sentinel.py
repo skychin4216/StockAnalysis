@@ -257,6 +257,35 @@ def _wti_consecutive(cache, above):
     return count
 
 
+GOLD_ALERT = 2.5      # 黄金单日涨跌 % 阈值
+BTC_ALERT = 5.0       # 比特币单日涨跌 % 阈值
+ALERT_TEXT.setdefault("gold", "🥇 黄金 %+.1f%%（阈值 ±%.1f%%）→ 避险/通胀交易")
+ALERT_TEXT.setdefault("btc", "₿ 比特币 %+.1f%%（阈值 ±%.1f%%）→ 风险偏好切换")
+
+
+def _hf_live(sym):
+    """新浪外盘（hf_*）通用解析：idx0 现价 / idx7 昨结。"""
+    b = _sina_field(sym)
+    if not b or len(b) < 8:
+        return None
+    last, prev = _f(b[0]), _f(b[7])
+    if not last:
+        return None
+    pct = ((last / prev - 1.0) * 100.0) if prev else None
+    return {"last": last, "prev": prev, "pct": pct,
+            "ts": _dt.datetime.now().strftime("%H:%M:%S")}
+
+
+def _gold_live():
+    """COMEX 黄金（hf_GC）；失败回退腾讯 hf_GC。"""
+    return _hf_live("hf_GC")
+
+
+def _btc_live():
+    """比特币（hf_BTC，美元计价）。"""
+    return _hf_live("hf_BTC")
+
+
 def refresh():
     """拉取四源并落缓存，返回状态 dict（含 alerts）。网络失败保留旧值并标记 err。"""
     cache = _load()
@@ -278,6 +307,12 @@ def refresh():
     s = _sox_live()
     if s:
         cache["sox"] = s
+    g = _gold_live()
+    if g:
+        cache["gold"] = g
+    bt = _btc_live()
+    if bt:
+        cache["btc"] = bt
     _save()
 
     state = {
@@ -287,6 +322,8 @@ def refresh():
         "wti": cache.get("wti") or {},
         "wti_days": _wti_consecutive(cache, WTI_ABOVE),
         "sox": cache.get("sox") or {},
+        "gold": cache.get("gold") or {},
+        "btc": cache.get("btc") or {},
     }
     state["alerts"] = alerts_of(state)
     return state
@@ -310,6 +347,12 @@ def alerts_of(state):
     sp = (state.get("sox") or {}).get("pct")
     if sp is not None and sp <= SOX_ALERT:
         out.append({"id": "sox", "text": ALERT_TEXT["sox"] % sp})
+    gp = (state.get("gold") or {}).get("pct")
+    if gp is not None and abs(gp) >= GOLD_ALERT:
+        out.append({"id": "gold", "text": ALERT_TEXT["gold"] % (gp, GOLD_ALERT)})
+    bp = (state.get("btc") or {}).get("pct")
+    if bp is not None and abs(bp) >= BTC_ALERT:
+        out.append({"id": "btc", "text": ALERT_TEXT["btc"] % (bp, BTC_ALERT)})
     return out
 
 
@@ -318,7 +361,7 @@ def render_sentinel_lines(record_daily=True):
     """刷新并渲染文本行；四源全挂返回 []（调用方静默降级）。"""
     state = refresh()
     if not ((state.get("y10") or {}).get("value") or (state.get("usdjpy") or {}).get("last")
-            or (state.get("wti") or {}).get("last") or (state.get("sox") or {}).get("last")):
+            or (state.get("wti") or {}).get("last") or (state.get("sox") or {}).get("last") or (state.get("gold") or {}).get("last") or (state.get("btc") or {}).get("last")):
         return []
     lines = ["🛰 宏观哨兵"]
     for a in state["alerts"]:
@@ -337,6 +380,12 @@ def render_sentinel_lines(record_daily=True):
         ("%.1f" % wt) if wt is not None else "--", state.get("wti_days") or 0))
     sp = (state.get("sox") or {}).get("pct")
     seg.append("④费半%s" % ("%+.1f%%" % sp if sp is not None else "--"))
+    gp = (state.get("gold") or {}).get("pct")
+    bp = (state.get("btc") or {}).get("pct")
+    if gp is not None or bp is not None:
+        seg.append("⑤金%s ⑥BTC%s" % (
+            ("%+.1f%%" % gp) if gp is not None else "--",
+            ("%+.1f%%" % bp) if bp is not None else "--"))
     lines.append("  📊 " + "｜".join(seg))
     return lines
 
