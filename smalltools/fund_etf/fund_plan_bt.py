@@ -68,7 +68,7 @@ def _fund_klines_data():
     global _FK
     if _FK is None:
         try:
-            from fund_klines import load_fund_klines
+            from fund_etf.fund_klines import load_fund_klines
             _FK = load_fund_klines()
         except Exception:
             _FK = {}

@@ -28,7 +28,7 @@ def main():
     )
     # ①-b 把今日做T计划区间推到 APK 持仓统一表（覆盖全部持仓，含微利票如兆易创新）
     try:
-        import holdings_flow_daemon as _hfd
+        from daemon import holdings_flow_daemon as _hfd 
         n = _hfd.push_tplan(dry=False)
         print("== 已推送今日做T计划 %d 只到 APK ==" % n)
     except Exception as e:  # noqa: BLE001

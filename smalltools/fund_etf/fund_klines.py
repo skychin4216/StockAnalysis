@@ -11,7 +11,7 @@
 存储：data/fund_klines.json = { code: {name, dates:[], open:[], high:[], low:[], close:[], volume:[]} }
 
 用法：
-    from fund_klines import load_fund_klines, fetch_fund_klines
+    from fund_etf.fund_klines import load_fund_klines, fetch_fund_klines
     d = load_fund_klines()          # 读缓存（无则返回 {}）
     d = fetch_fund_klines(force=True)  # 强制重新拉取并写盘
 """

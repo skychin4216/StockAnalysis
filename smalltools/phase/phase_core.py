@@ -419,7 +419,7 @@ def _board_snapshot(cache, max_boards=40, max_stocks=40, min_bars=160, pool_code
     """
     from signals.gsp_diffusion import board_features
     try:
-        from sector_launch import judge as _launch_judge
+        from tools.sector_launch import judge as _launch_judge
     except Exception:  # noqa: BLE001
         _launch_judge = None
 
@@ -778,7 +778,7 @@ def phase_score(ctx, node, inputs):
     except Exception:  # noqa: BLE001
         exp_factors = None
     try:
-        from sector_launch import board_coef
+        from tools.sector_launch import board_coef
     except Exception:  # noqa: BLE001
         board_coef = None
 

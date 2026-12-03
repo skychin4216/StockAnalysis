@@ -27,7 +27,7 @@ for _p in (HERE, TOOLS):
 from util import bootstrap as _bs_path 
 ROOT = _bs_path.ensure_path()
 
-import cos_utils
+from cloud import cos_utils 
 
 PREFIX = 'quant_params/20261123/'
 FILES = [

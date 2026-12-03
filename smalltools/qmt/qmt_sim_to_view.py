@@ -53,7 +53,7 @@ def bridge(dry=False, push=True):
     if dry:
         print('[dry] 将写入 qmt_live %d 只: %s' % (len(positions), [p['code'] for p in positions]))
         return positions
-    import qmt_live as QL
+    from qmt import qmt_live as QL 
     # 只覆盖 qmt_sim 来源的条目，保留 QMT API 真实持仓（若未来同时存在）
     existing = [p for p in QL.load() if p.get('source') != 'qmt_sim']
     merged = existing + positions

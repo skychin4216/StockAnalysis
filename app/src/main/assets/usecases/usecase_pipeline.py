@@ -62,7 +62,7 @@ except Exception:
 
 # 死猫跳（下跌中继）实时检测器：连跌8-9天后弱反弹=选股风险信号（回测见 streak_rebound_bt.py）
 try:
-    from dead_cat import current_state as _dc_current_state
+    from tools.dead_cat import current_state as _dc_current_state
 except Exception:
     _dc_current_state = None
 
@@ -138,7 +138,7 @@ def _phreg():
     global _PHREG
     if _PHREG is None:
         try:
-            _PHREG = _st("_phase_registry")
+            _PHREG = _st("phase.phase_registry")
         except Exception:  # noqa: BLE001
             _PHREG = False
     return _PHREG or None
@@ -543,7 +543,7 @@ def _data_import(ctx, node, inputs):
 @register("market_context", "a_market_analysis", "market_direction")
 def _market_direction(ctx, node, inputs):
     """大盘方向：复用 smalltools 大盘状态推断（BULLISH/OSCILLATION/BEARISH）。"""
-    market_state = _st("_full_cycle_backtest").market_state
+    market_state = _st("bt.full_cycle_backtest").market_state
     idx_snaps = {s: ctx.cache.get(s, {}).get("snaps", [])
                  for s in ("sh000001", "sz399001", "sz399006")}
     st = market_state(idx_snaps, ctx.asof, ctx.all_dates, ctx.date_to_idx)
@@ -573,7 +573,7 @@ def _limit_stats_node(ctx, node, inputs):
     写入 ctx.market['limit_stats'] 与 stage 'n_limit_stats'，所有下游节点 / usecase 可读。
     不依赖 _limit_stats.json；limitStats=false 可关闭主动选股参与。
     """
-    sig = _st("_limit_stats").signal_from_cache(ctx.cache, ctx.asof)
+    sig = _st("stats.limit_stats").signal_from_cache(ctx.cache, ctx.asof)
     if sig:
         ctx.limit_stats = sig
         ctx.market["limit_stats"] = sig
@@ -735,7 +735,7 @@ _PERIOD_TO_CN = {"short": "短线", "mid": "中线", "long": "长线"}
 @register("candidate_pool")
 def _candidate_pool(ctx, node, inputs):
     """候选池过滤：ST/主板/板块代理过滤（对齐 smalltools extra_filter 中文周期口径）。"""
-    extra_filter = _st("_pool_filters").extra_filter
+    extra_filter = _st("screen.pool_filters").extra_filter
     pool = ctx.stock_pool or _stock_pool(ctx, node, inputs)
     cn = _PERIOD_TO_CN.get(ctx.adaptive.get("period", "short"), "短线")
     cands = []
@@ -844,8 +844,8 @@ def _signal_merge(ctx, node, inputs):
     """
     period = ctx.adaptive.get("period", "short")
     mode = "short"
-    trend_follow_scan = _st("_trend_proto").trend_follow_scan
-    bg = _st("backtest_guangmo")
+    trend_follow_scan = _st("screen.trend_proto").trend_follow_scan
+    bg = _st("backtest.backtest_guangmo")
     analyze_snaps, PARAMS = bg.analyze_snaps, bg.PARAMS
     base = PARAMS.get(_PERIOD_PARAM_KEY.get(period, "短线"), PARAMS["短线"])
     cfg = ctx.node_configs.get("strict_selection") or node.config
@@ -1356,7 +1356,7 @@ def _strict_selection(ctx, node, inputs):
     if ctx.direction == "BULLISH":
         ctx.stage("n_strict", scored)
         return scored
-    bg = _st("backtest_guangmo")
+    bg = _st("backtest.backtest_guangmo")
     analyze_snaps, PARAMS = bg.analyze_snaps, bg.PARAMS
     period = ctx.adaptive.get("period", "short")
     base = PARAMS.get(_PERIOD_PARAM_KEY.get(period, "短线"), PARAMS["短线"])
@@ -1912,7 +1912,7 @@ def _d5_gate(ctx, node, inputs):
 def _tv_dialectic(ctx, node, inputs):
     cfg = node.config or {}
     try:
-        _m = _st("_tv_dialectic")
+        _m = _st("ingest.tv_dialectic")
         dialectic_signal, score_adjust = _m.dialectic_signal, _m.score_adjust
     except Exception:  # noqa: BLE001
         _p = ctx.get(cfg.get("sourceNode") or "n_ai") or []
@@ -2688,12 +2688,12 @@ def _cross_day_aggregation(ctx, node, inputs):
         ctx.stage(node.id, [])
         return []
     period = ctx.adaptive.get("period", "short")
-    bg = _st("backtest_guangmo")
+    bg = _st("backtest.backtest_guangmo")
     analyze_snaps, PARAMS = bg.analyze_snaps, bg.PARAMS
     base = PARAMS.get(_PERIOD_PARAM_KEY.get(period, "短线"), PARAMS["短线"])
     base = _xml_params(type("_n", (), {"config": ctx.node_configs.get("strict_selection") or {}}),
                        base)
-    tf_scan = _st("_trend_proto").trend_follow_scan
+    tf_scan = _st("screen.trend_proto").trend_follow_scan
     cache = ctx.cache or {}
     hits = {}
     for d in dates:
@@ -4277,7 +4277,7 @@ def _excluded(name):
     （与 PC 其它脚本同口径），不可用时内联兜底。
     """
     try:
-        import name_filter as _nf
+        from tools import name_filter as _nf 
         return _nf.excluded_reason(name)
     except Exception:  # noqa: BLE001
         n = str(name or "").strip().upper().replace(" ", "")
@@ -4295,7 +4295,7 @@ def _ssa_trend(ctx, node, inputs):
     """试验节点（2026-10-11）：对指定指数做 SSA 走势判断（默认 上证/科创50）。
     结果写入 ctx[node.id] = {code: (direction, last, slope_pct)}。未接任何 usecase，仅供试验。"""
     try:
-        import ssa as _ssa
+        from tools import ssa as _ssa 
     except Exception as e:  # noqa: BLE001
         ctx.set(node.id, {"error": str(e)})
         return {"error": str(e)}
@@ -4613,7 +4613,7 @@ def _generate_orders(ctx, node, inputs):
     _bpg_mode = os.environ.get("BOARD_POS_GATE", "report").strip().lower()
     if _bpg_mode in ("veto", "report", "coef", "bonus"):
         try:
-            import board_pos_gate as _BPG
+            from bt import board_pos_gate as _BPG 
             _bpg_kept, _bpg_note = _BPG.apply(scored, mode=_bpg_mode)
             if _bpg_note:
                 ctx.notes.append("[%s] 🧭 板块位置闸(%s)：%s"
@@ -5387,7 +5387,7 @@ def _top_divergence(snaps):
     确认过的最高置信度信号（用户 2026-09-17 明确要求机构增持票跳过三重拦截）。
     """
     try:
-        T = _st("_technicals")
+        T = _st("signals.technicals")
         d = T.macd_divergence(snaps[-120:] if len(snaps) > 120 else snaps) or {}
         if str(d.get("kind") or "") == "top":
             return T.divergence_text(d) or "MACD顶背离"
@@ -5433,7 +5433,7 @@ def _reversal_confirm(ctx, node, inputs):
     lookback = int(cfg.get("lookback", 60) or 60)
     cache = ctx.cache or {}
     try:
-        T = _st("_technicals")
+        T = _st("signals.technicals")
     except Exception as e:  # noqa: BLE001
         ctx.notes.append("[%s] ⚠ _technicals 不可用：%s" % (node.id, e))
         return {"n": 0, "rows": [], "stats": {}}
@@ -5634,7 +5634,7 @@ def _etf_flow_leader(ctx, node, inputs):
     # ① 资金流入方向（ETF 主题 + 板块净流入）
     themes, boards = [], []
     try:
-        _mc = _st("_market_context")
+        _mc = _st("market.market_context")
         for it in ((_mc.fetch_etf_flow() or [])):
             if (it.get("in_yi") or 0) > 0:
                 themes.append(it)
@@ -7115,7 +7115,7 @@ def _dip_stock_signal(ctx, node, inputs):
     hot_pool = None
     if scan_pool == "hot":
         try:
-            from hot_sector_pool import load_pool
+            from tools.hot_sector_pool import load_pool
             hot_pool = load_pool()
         except Exception:
             hot_pool = None
@@ -7374,7 +7374,7 @@ class UseCaseRunner:
         # 因此**每一个 *.xml pipeline 都自动吃到**（无需逐个 XML 加节点）。limit_stats 节点
         # 也存在（供 APK / 显式引用），此处 eager 计算保证覆盖面绝对完整。
         try:
-            _ls = _st("_limit_stats").signal_from_cache(self.ctx.cache, self.ctx.asof)
+            _ls = _st("stats.limit_stats").signal_from_cache(self.ctx.cache, self.ctx.asof)
             if _ls:
                 self.ctx.limit_stats = _ls
                 self.ctx.market.setdefault("limit_stats", _ls)
@@ -7806,13 +7806,13 @@ def _cyc_ambush_compute(ctx, cfg):
     per_sector = int(cfg.get("perSector", 25))
     # 板块资金流（当日）
     try:
-        board = _st("_sector_fundflow").fetch_board_flow() or {}
+        board = _st("sector.sector_fundflow").fetch_board_flow() or {}
     except Exception as e:  # noqa: BLE001
         ctx.notes.append("[cyc_ambush] ⚠️ 板块资金流失败：%s" % e)
         board = {}
     # 板块→成分股
     try:
-        bidx = _st("_board_index")._board_index() or {}
+        bidx = {_k: _v for _k, _v in (_st("market.build_board_index").build() or {}).items() if _k in ("industry", "concept", "subindustry")}
     except Exception:  # noqa: BLE001
         bidx = {}
     all_names = set(board)
@@ -7835,11 +7835,11 @@ def _cyc_ambush_compute(ctx, cfg):
         secs_of[s] = lst[:per_sector]
     # 本地 K 线（避免网络）
     try:
-        ks = _st("_kline_store").load_store()
+        ks = _st("kline.kline_store").load_store()
     except Exception:  # noqa: BLE001
         ks = {}
-    vp = _st("_vp")
-    cd = _st("_chip_dist")
+    vp = _st("signals.vp")
+    cd = _st("signals.chip_dist")
     rows, hits = [], []
     for s in cyc_sectors:
         inflow_yi = inflow.get(s, 0.0)
@@ -8034,7 +8034,7 @@ def _fund_flow_sector(ctx, node, inputs):
     today = _dt.date.today().isoformat()
     empty = {"as_of": today, "inflowTop": [], "outflowBottom": [], "flowMap": {}}
     try:
-        full = _st("_sector_fundflow").fetch_board_flow()
+        full = _st("sector.sector_fundflow").fetch_board_flow()
     except Exception as e:  # noqa: BLE001
         ctx.notes.append("[%s] ⚠️ 板块资金流获取失败：%s" % (node.id, e))
         return empty
@@ -8095,7 +8095,7 @@ def _fund_flow_screen(ctx, node, inputs):
                 "scanned": 0, "sectorFlow": flow_map}
     snaps_map = {c: (cache.get(key_of.get(c, c)) or {}).get("snaps") or [] for c in codes}
     try:
-        res = _st("_stock_fundflow").batch(codes, snaps_map=snaps_map, workers=8)
+        res = _st("stock.stock_fundflow").batch(codes, snaps_map=snaps_map, workers=8)
     except Exception as e:  # noqa: BLE001
         ctx.notes.append("[%s] ⚠️ 资金流评分失败：%s" % (node.id, e))
         return {"as_of": _dt.date.today().isoformat(), "stocks": [], "n": 0,
@@ -10206,7 +10206,7 @@ def _register_board_pos_gate_node():
     输出 = 加权/过滤后的 list（bonus/coef 会按新分数重排），可直接接下游。
     """
     try:
-        import board_pos_gate as _BPG       # noqa: PLC0415
+        from bt import board_pos_gate as _BPG # noqa: PLC0415
     except Exception as _e:                  # noqa: BLE001
         logging.warning("_board_pos_gate 不可用，board_pos_gate 节点降级为透传: %s", _e)
         return
@@ -10911,7 +10911,7 @@ def _register_streak_gate():
     「Python 未注册（PC/exe 死节点）」。
     """
     try:
-        from streak_gate import run as _sg_run
+        from tools.streak_gate import run as _sg_run
 
         @register("streak_gate")
         def _streak_gate_node(ctx, node, inputs):
@@ -10935,7 +10935,7 @@ def _register_resonance_gate():
     py_registered() 只扫本文件里的 @register(...) 字面量。
     """
     try:
-        from resonance_gate_run import run as _rg_run
+        from trade.resonance_gate_run import run as _rg_run
 
         @register("resonance_gate")
         def _resonance_gate_node(ctx, node, inputs):
@@ -11044,7 +11044,7 @@ def _register_wave_boost():
                 snaps = (store.get(code) or {}).get('snaps') or []
                 decayed = False
                 try:
-                    import wave_decay as _WD
+                    from tools import wave_decay as _WD 
                     if snaps:
                         ds = _WD.detect(snaps)
                         decayed = ds.get('state') in ('DECAY', 'STABLE')

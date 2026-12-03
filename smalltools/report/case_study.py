@@ -18,7 +18,7 @@ from collections import defaultdict
 sys.path.insert(0, TOOLS)
 from util import bootstrap as _bootstrap # noqa: E402
 _bootstrap.ensure_path()  # 2026-12-02：_phase_trace 迁入 trace/ 后仍需裸名可解析
-import phase_trace as pt
+from trace import phase_trace as pt 
 
 HORIZONS = (5, 10, 20, 60)
 STOPS = (0, -3, -5, -8)

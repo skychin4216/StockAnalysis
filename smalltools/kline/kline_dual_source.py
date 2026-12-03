@@ -46,7 +46,7 @@ def _secid(code):
 def fetch_qmt(code, n=250):
     """QMT桥接K线（内置策略导出）。"""
     try:
-        import qmt_data_source as Q
+        from qmt import qmt_data_source as Q 
         if not Q.is_fresh(): return []
         b=Q.bars(code,n)
         return b or []

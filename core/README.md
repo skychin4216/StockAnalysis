@@ -32,7 +32,7 @@ core/
 
 ### `core.algorithms`（算法）
 - 选股：`AutoQuant/autoquant/period_selector.py` + `app/src/main/assets/usecases` XML DAG。
-- 回测：`smalltools/full_cycle_backtest.py` / `walk_forward.py` / `_backtest_*_*.py`。
+- 回测：`smalltools/bt/full_cycle_backtest.py` / `walk_forward.py` / `_backtest_*_*.py`。
 - 持仓评估：`AutoQuant/autoquant/holding_evaluator.py`。
 - `run_backtest()` 为统一便利入口（懒加载，避免无谓 import）。
 

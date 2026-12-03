@@ -69,7 +69,7 @@ from .interfaces import (CAP_CANCEL, CAP_HISTORY, CAP_LEVEL2, CAP_LIVE,
 from .models import Account, Fill, Order, Position, Quote, TradeRecord
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_ROOT = os.path.dirname(os.path.dirname(_HERE))
+_ROOT = os.path.dirname(os.path.dirname(_HERE))   # 仓库根（smalltools/securities/ 上两级）
 CONTRACT_PATH = os.path.join(
     _ROOT, "app", "src", "main", "assets", "data", "securities_contract.json")
 

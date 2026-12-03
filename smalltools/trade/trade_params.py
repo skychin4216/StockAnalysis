@@ -566,7 +566,7 @@ def build_rows(is_tt=True, store=None):
         by_acc.setdefault(h.get("account") or "main", []).append(h)
     # 2026-11-20：并入 QMT 实盘账户（独立事实源 _qmt_live_positions.json，不在 _holdings.json）
     try:
-        from qmt_live import load as _qmt_load
+        from qmt.qmt_live import load as _qmt_load
         _qp = _qmt_load()
         if _qp:
             by_acc["qmt_live"] = [

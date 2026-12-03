@@ -37,7 +37,7 @@ for _p in (HERE, TOOLS):
         sys.path.insert(0, _p)
 from util import bootstrap as _bs_path 
 ROOT = _bs_path.ensure_path()
-from cos_utils import load_cloud_config, require_config, request  # noqa: E402
+from cloud.cos_utils import load_cloud_config, require_config, request  # noqa: E402
 DEFAULT_DB = os.path.join(ROOT, "data", "market_data.db")
 
 

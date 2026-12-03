@@ -26,9 +26,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
-    import cos_utils  # noqa: E402
-    import cloud_download  # noqa: E402
-    import cloud_upload_params  # noqa: E402
+    from cloud import cos_utils # noqa: E402
+    from cloud import cloud_download # noqa: E402
+    from cloud import cloud_upload_params # noqa: E402
     import build_app_params  # noqa: E402
 except ImportError:  # PyInstaller frozen：收集为 cloudsync 包
     from cloudsync import cos_utils  # noqa: E402

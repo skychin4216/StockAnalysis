@@ -6159,7 +6159,7 @@ def _do_round(slot, dry, use_ctx, log):
         pass
     # 2026-11-26 用户定稿：QMT当日实时写回本地kline_store（唯一数据源，不双源读取）
     try:
-        import qmt_store_sync as _QS
+        from qmt import qmt_store_sync as _QS 
         _QS.sync()
     except Exception as _e:
         print('[qmt_store_sync] 跳过: %s' % str(_e)[:80])

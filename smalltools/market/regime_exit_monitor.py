@@ -267,7 +267,7 @@ def main():
     quotes = {}
     if holdings:
         try:
-            import holdings_flow_daemon as hfd
+            from daemon import holdings_flow_daemon as hfd 
             for h in holdings:
                 c = h.get("code") or ""
                 if c:

@@ -42,7 +42,7 @@ def boost(code, cur_wave=False, snaps=None):
     # 2026-11-22：wave退潮检测——波峰消失/稳定期不再按wave加权
     if snaps:
         try:
-            import wave_decay as _WD
+            from tools import wave_decay as _WD 
             d=_WD.detect(snaps)
             if d['state'] in ('DECAY','STABLE'):
                 return (0, 'wave退潮:%s(%s)'%(d['state'], ','.join(d['parts'][:1])))

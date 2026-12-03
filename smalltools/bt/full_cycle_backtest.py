@@ -567,7 +567,7 @@ def _simulate_trade_raw(cache, all_dates, sig, rule):
 #   ③ 滑点 0.1%/边 + 佣金万2.5(低5元) + 印花税0.05% + 过户费0.001%
 # 关掉（复现旧口径）：环境变量 BT_EXCHANGE=0
 try:
-    import exchange as EX
+    from bt import exchange as EX 
 except Exception:  # noqa: BLE001
     EX = None
 

@@ -48,7 +48,7 @@ try:
         load_cache, market_state, INDEXES, WINDOWS,
     )
     from bt.full_cycle_backtest import sell_rule_for
-    from profit_backtest import TREND_PERIODS
+    from bt.profit_backtest import TREND_PERIODS
     from backtest.backtest_guangmo import analyze_snaps, PARAMS, parse_market_regime
     from screen.trend_proto import trend_follow_scan
     from screen.pool_filters import extra_filter, build_sector_ret_table

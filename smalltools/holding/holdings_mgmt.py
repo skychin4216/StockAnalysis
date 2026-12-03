@@ -38,7 +38,7 @@ from t.t_trade_usecase import (  # noqa: E402
     _tt_market_ctx, _tt_next_trade_date, _tt_slot_scale, _tt_rt_currents, _tt_live_snaps,
     _tt_sector_trend, _TT_ENV, _TT_LAST, register_t_trade_modules,
 )
-from holdings_flow_daemon import (  # noqa: E402
+from daemon.holdings_flow_daemon import (  # noqa: E402
     load_holdings, _tencent_one, _em_perf_map, _macd_of, _check_holding,
     _check_mainforce, _check_trim_advice, _check_unwind, _check_sectors,
     _fed_hike_phase, _board_flow, _read_state, _write_state, _dedup_ok, _mark_pushed,

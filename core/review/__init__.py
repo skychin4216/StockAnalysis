@@ -23,7 +23,7 @@ def run_daily_review(asof=None):
     _small = _smalltools()
     if _small not in sys.path:
         sys.path.insert(0, _small)
-    cmd = [sys.executable, os.path.join(_small, "self_review.py")]
+    cmd = [sys.executable, os.path.join(_small, "workbench/self_review.py")]
     if asof:
         cmd += ["--asof", asof]
     cmd += ["--record", "--evaluate", "--report"]
@@ -59,7 +59,7 @@ def six_month(asof=None):
     _small = _smalltools()
     if _small not in sys.path:
         sys.path.insert(0, _small)
-    cmd = [sys.executable, os.path.join(_small, "six_month_review.py")]
+    cmd = [sys.executable, os.path.join(_small, "report/six_month_review.py")]
     if asof:
         cmd += ["--asof", asof]
     return subprocess.run(cmd, capture_output=True, text=True)

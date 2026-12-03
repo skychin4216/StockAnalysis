@@ -24,7 +24,7 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 from live import live_trade_switch as LTS 
-import qmt_inner_config as QMT
+from qmt import qmt_inner_config as QMT 
 from resonance import resonance_executor as EX 
 
 def fills_tail(n=6):

@@ -19,7 +19,7 @@ sys.path.insert(0, TOOLS)
 HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-from workbench import docsec as DS 
+from workbench.workbench import docsec as DS 
 
 MG = os.path.join(ROOT, "data", "_wbo_managed_bt.json")
 BASE = os.path.join(ROOT, "data", "_wbo_short_bt2008.json")

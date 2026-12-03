@@ -641,7 +641,7 @@ def cmd_signal(days=5, push=False, xlsx=False):
     # 这里只统计 ST 数量用于提示，不做剔除。
     _st_drop = 0
     try:
-        import name_filter as _nf
+        from tools import name_filter as _nf 
         _st_list = [k for k, v in first.items() if _nf.is_excluded((v[1] or {}).get("name"))]
         _st_drop = len(_st_list)
     except Exception:  # noqa: BLE001

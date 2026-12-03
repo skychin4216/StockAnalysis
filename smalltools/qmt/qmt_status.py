@@ -248,7 +248,7 @@ def collect():
 
     # 4. 模拟盘对账
     try:
-        import qmt_sim_audit as QA
+        from qmt import qmt_sim_audit as QA 
         audit_doc = QA.parse_qmt_logs()  # 只取 QMT 日志 passorder，避免写文件
         out['sim'] = {'passorder_total': len(audit_doc),
                       'sim_positions': len((_jload(os.path.join(BR, 'sim_positions.json'), {}).get('positions') or {}))}

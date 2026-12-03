@@ -53,7 +53,7 @@ def _load_status():
         sys.path.insert(0, _SMALL)
     if _QMT not in sys.path:
         sys.path.insert(0, _QMT)
-    import qmt_status as QS
+    from qmt import qmt_status as QS 
     return QS
 
 
@@ -81,11 +81,11 @@ class _QmtWorker(QThread):
                 QS = _load_status()
                 self.done.emit('refresh', QS.collect())
             elif self.action == 'request':
-                import qmt_history_sync as QH
+                from qmt import qmt_history_sync as QH 
                 QH.request(all_=True)
                 self.done.emit('request', True)
             elif self.action == 'bridge':
-                import qmt_sim_to_view as BR
+                from qmt import qmt_sim_to_view as BR 
                 self.done.emit('bridge', BR.bridge(dry=False, push=True))
             elif self.action == 'orders_preview':
                 # 2026-12-01：按今日候选预览 QMT 订单（不写盘、不下单）

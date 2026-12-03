@@ -48,7 +48,7 @@ def _bare(code):
 def _load_cos_fixkey(cfg, log):
     """读 COS 固定键 watchlist_latest.json，返回 doc dict 或 None。"""
     try:
-        import cos_utils
+        from cloud import cos_utils 
         if not cos_utils.configured(cfg):
             return None
         key = (cfg.get("watchlist_key") or DEFAULT_WATCHLIST_KEY).strip("/")

@@ -21,7 +21,7 @@ for _p in (HERE, TOOLS):
         sys.path.insert(0, _p)
 from util import bootstrap as _bs_path 
 ROOT = _bs_path.ensure_path()
-from workbench import docsec as DS 
+from workbench.workbench import docsec as DS 
 
 STORE = os.path.join(ROOT, "data", "kline_store.json")
 DOC = os.path.join(ROOT, "docs", "量化统计与算法手册.md")

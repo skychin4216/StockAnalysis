@@ -18,7 +18,7 @@
   的合并分支（由环境变量 AUCTION_DIRECT 控制），与本预览接口解耦。
 - 返回的 `capabilities` 必须被消费方读：`vol_ratio` 在免费源是 proxy、L2 才是真值。
 
-分层：core.auction_feed（数据/wrapper）→ smalltools.auction_leader（算法）→ core.preview（门面）。
+分层：core.auction_feed（数据/wrapper）→ smalltools.screen.auction_leader（算法）→ core.preview（门面）。
 """
 from __future__ import annotations
 
@@ -76,7 +76,7 @@ def preview_auction_leaders(
       direct_preview[], ledger(可选)
     }
     """
-    import auction_leader as AL
+    from screen import auction_leader as AL 
 
     chain = ("offline",) if offline else DEFAULT_CHAIN
     feed = AuctionFeed(chain)

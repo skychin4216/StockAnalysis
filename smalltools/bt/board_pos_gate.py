@@ -18,7 +18,7 @@
 ## 用法
 模块内：
 
-    import board_pos_gate as BPG
+    from bt import board_pos_gate as BPG 
     kept, note = BPG.apply(scored, mode="veto")     # scored = [(code, score), ...]
 
 env `BOARD_POS_GATE`：`report`（默认，只记录命中量）/ `bonus`（分数 **+** 独立因子分，不删票）/

@@ -342,7 +342,7 @@ def vp_factor(snaps):
             d -= 2.0
             tags.append("缩量%.2f" % vr)
     try:
-        from dead_cat import current_state as _dc
+        from tools.dead_cat import current_state as _dc
         if _dc(snaps).get("hit"):
             d -= 8.0
             tags.append("死猫跳")

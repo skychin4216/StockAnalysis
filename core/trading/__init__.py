@@ -3,7 +3,7 @@
 
 设计分层：
 
-    trading_api.open_channel(mode)          ← 唯一入口（smalltools/trading_api.py）
+    trading_api.open_channel(mode)          ← 唯一入口（smalltools/live/trading_api.py）
         ├── mode="virtual"  本地撮合虚拟盘（securities.virtual_trading，实时价/涨跌停/T+1/费用/滑点）
         ├── mode="paper"    纯记账（_trade_gateway.PaperGateway）
         └── mode="live"     core.trading.live_channel.LiveTradeChannel ← 本包

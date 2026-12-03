@@ -98,7 +98,7 @@ if __name__ == '__main__':
         p = rebuild(); print('rebuilt', len(p), 'positions ->', OUT)
         # 2026-11-27：模拟成交落台账后自动桥接进 PC 银泰账户视图(qmt_live) + 推 APK
         try:
-            import qmt_sim_to_view as bridge
+            from qmt import qmt_sim_to_view as bridge 
             bridge.bridge(dry=False, push=True)
         except Exception as e:
             print('[warn] sim_positions→qmt_live 桥接失败:', e)

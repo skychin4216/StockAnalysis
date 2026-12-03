@@ -45,7 +45,7 @@ from util import bootstrap as _bs_path # noqa: E402
 _bs_path.ensure_path()
 
 from bt import bt_2020 as BT # noqa: E402
-import board_pos_gate as BPG  # noqa: E402
+from bt import board_pos_gate as BPG # noqa: E402
 
 OUT = os.path.join(ROOT, "data", "_stats", "board_pos_coef_bt.json")
 HORIZONS = (5, 10, 20)

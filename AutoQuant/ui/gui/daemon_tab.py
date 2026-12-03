@@ -32,11 +32,11 @@ def _load_ctl():
         pass
     if "_daemon_ctl" not in sys.modules:
         try:
-            import daemon_ctl as _daemon_ctl  # noqa: PLC0415  (frozen: PyInstaller 已收集)
+            from daemon import daemon_ctl as _daemon_ctl # noqa: PLC0415  (frozen: PyInstaller 已收集)
         except ImportError:
             if os.path.isdir(_SMALLTOOLS_DIR) and _SMALLTOOLS_DIR not in sys.path:
                 sys.path.insert(0, _SMALLTOOLS_DIR)
-            import daemon_ctl as _daemon_ctl  # noqa: PLC0415
+            from daemon import daemon_ctl as _daemon_ctl # noqa: PLC0415
     return sys.modules["_daemon_ctl"]
 
 

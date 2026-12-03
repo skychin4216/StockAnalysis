@@ -97,7 +97,7 @@ def main():
     if running:
         print("[watchdog] 已有实例在运行，退出", flush=True)
         return
-    import daemon_ctl as dc
+    from daemon import daemon_ctl as dc 
     print("[watchdog] 启动，每 %ds 巡检（含挂死探测）" % INTERVAL, flush=True)
     try:
         while True:

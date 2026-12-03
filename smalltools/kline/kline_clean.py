@@ -39,7 +39,7 @@
 
 ## 用法
 
-    from kline_clean import clean_snaps, load_clean_store, audit_store
+    from kline.kline_clean import clean_snaps, load_clean_store, audit_store
     snaps = clean_snaps(raw_snaps)     # 只剔「真脏点」（口径交错），不剔正常前复权
     store = load_clean_store()         # 已 sanitize + clean 的整库
     rep = audit_store()                # 体检报告：列出仍存在的脏票（不修改数据）

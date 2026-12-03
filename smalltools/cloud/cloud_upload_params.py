@@ -31,7 +31,7 @@ for _p in (HERE, TOOLS):
         sys.path.insert(0, _p)
 from util import bootstrap as _bs_path 
 ROOT = _bs_path.ensure_path()
-from cos_utils import load_cloud_config, require_config, request  # noqa: E402
+from cloud.cos_utils import load_cloud_config, require_config, request  # noqa: E402
 DEFAULT_FILE = os.path.join(ROOT, "app", "src", "main", "assets", "backtest_params.json")
 # 生成签名所需的规范化 JSON：与手机 BacktestParamsLoader.importParams 的解析保持一致
 # （上传原文件即可，避免二次序列化引入差异）

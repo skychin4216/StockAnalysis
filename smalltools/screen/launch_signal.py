@@ -29,7 +29,7 @@ _bs_path.ensure_path()
 
 from signals import technicals as T 
 from signals import vp as VP 
-import ssa as SSA
+from tools import ssa as SSA 
 from signals import main_force as MF 
 
 try:

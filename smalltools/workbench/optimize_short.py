@@ -19,8 +19,8 @@ from util import bootstrap as _bs_path
 _bs_path.ensure_path()
 from backtest.backtest_guangmo import get_index_dir, triple_vote, parse_market_regime
 from screen.trend_proto import trend_follow_scan
-from profit_backtest import load_cache, filter_asof, market_dir_asof
-from profit_backtest import load_cache, filter_asof, market_dir_asof
+from bt.profit_backtest import load_cache, filter_asof, market_dir_asof
+from bt.profit_backtest import load_cache, filter_asof, market_dir_asof
 
 INDEXES = ["sh000001", "sz399001", "sz399006"]
 START = "2026-07-01"

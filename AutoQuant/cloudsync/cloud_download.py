@@ -20,7 +20,7 @@ import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
-    import cos_utils  # noqa: E402
+    from cloud import cos_utils # noqa: E402
 except ImportError:  # PyInstaller frozen：收集为 cloudsync 包
     from cloudsync import cos_utils  # noqa: E402
 

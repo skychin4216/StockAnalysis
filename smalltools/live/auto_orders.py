@@ -123,7 +123,7 @@ def generate(max_orders=5, qty=100, require_wbo=False, dry=False, return_orders=
     # 否则QMT策略 meta.live 检查直接return，订单永远不执行。
     # live=True + 账号属性 sim_account=True = 模拟下单(sim=true)，不会真买。
     try:
-        import qmt_inner_config as _QC
+        from qmt import qmt_inner_config as _QC 
         meta = {'source': 'auto_orders', 'sim': True}
         n = _QC.write_orders(orders, meta=meta, live=True)
         print('[auto_orders] write_orders ->', n)

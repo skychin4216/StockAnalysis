@@ -30,7 +30,7 @@ for _p in (HERE, TOOLS, ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 import requests
-from fund_klines import load_fund_klines, fetch_fund_klines
+from fund_etf.fund_klines import load_fund_klines, fetch_fund_klines
 
 PX = {"http": None, "https": None}
 HDR = {"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"}

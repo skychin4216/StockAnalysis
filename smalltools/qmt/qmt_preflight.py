@@ -78,7 +78,7 @@ def check():
         st = LTS.status()
         print('  总闸 TRADE_LIVE: %s' % st.get('TRADE_LIVE'))
         try:
-            import qmt_inner_config as QMC
+            from qmt import qmt_inner_config as QMC 
             _sim_acct = bool(QMC.load().get('sim_account', True))
         except Exception:
             _sim_acct = True

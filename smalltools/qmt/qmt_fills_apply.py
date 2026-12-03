@@ -97,7 +97,7 @@ def _parse_side(rid):
 
 def apply(dry=False, log=None):
     """处理 fills.json 中未应用的 DEAL 回报，更新 qmt_live 事实源。"""
-    import qmt_live as QL
+    from qmt import qmt_live as QL 
     fills = _load(FILLS, {})
     deals = [x for x in (fills.get("fills") or [])
              if str(x.get("status") or "") == "DEAL"]
@@ -197,7 +197,7 @@ def selftest():
         APPLIED = os.path.join(tmpd, "applied.json")
         FILLS = os.path.join(tmpd, "fills.json")
         ORDERS = os.path.join(tmpd, "orders.json")
-        import qmt_live as QL
+        from qmt import qmt_live as QL 
         qp, qh, qa = QL.PATH, QL.HOLDINGS, QL.ACCOUNTS
         QL.PATH = os.path.join(tmpd, "qmt_pos.json")
         QL.HOLDINGS = os.path.join(tmpd, "_holdings.json")

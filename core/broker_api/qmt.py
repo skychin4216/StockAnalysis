@@ -9,7 +9,7 @@
 - **实际报单/查询**：复用 `smalltools/_trade_gateway.QmtGateway`（xtquant 已接好：
   `XtQuantTrader.connect / subscribe / order_stock / query_stock_positions / query_stock_asset`）。
 - **本模块负责**：依赖与配置自检（**未就绪时明确报错，绝不静默**）、
-  通道工厂、以及把「交易风控闸门」`smalltools/trade_guard.py` 接到下单链路上。
+  通道工厂、以及把「交易风控闸门」`smalltools/trade/trade_guard.py` 接到下单链路上。
 
 ### 一次性准备（用户侧）
 1. 券商开通 QMT（迅投）权限，安装并登录 **QMT 客户端（极速交易终端）**；
@@ -80,7 +80,7 @@ def get_gateway(account_id: str = "", path: str = "", dry_run: bool = True):
     info = probe()
     if not info["ready"]:
         raise NotReadyError("QMT 未就绪：%s" % (info["hint"] or "未知原因"))
-    import trade_gateway as tg  # noqa: PLC0415
+    from trade import trade_gateway as tg # noqa: PLC0415
     # 2026-11-11 安全修复：不能让 TRADE_LIVE 反向解除调用方显式要求的 dry_run。
     # 未开 env → 一律 dry；开了 env 且调用方显式 dry_run=False → 才允许真实报单。
     return tg.build("qmt",
@@ -92,7 +92,7 @@ def get_gateway(account_id: str = "", path: str = "", dry_run: bool = True):
 def guard_snapshot() -> dict:
     """当前交易风控闸门（与 APK 远程面板同一份 data/trade_guard.json）。"""
     try:
-        import trade_guard as g  # noqa: PLC0415
+        from trade import trade_guard as g # noqa: PLC0415
         return g.load()
     except Exception as e:                                   # noqa: BLE001
         return {"error": "读取风控闸门失败: %s" % e}

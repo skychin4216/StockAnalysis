@@ -45,7 +45,7 @@ class _ICWorker(QThread):
 
     def run(self):
         try:
-            import factor_ic as FIC
+            from bt import factor_ic as FIC 
             rep, meta = FIC.run(
                 sample=self.sample, label=self.label, start=self.start,
                 log=lambda s: self.progress.emit(s),

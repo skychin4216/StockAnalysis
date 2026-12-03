@@ -47,7 +47,7 @@ python -m PyInstaller --onefile --noconfirm --noconsole ^
   --hidden-import smalltools.cloud_upload_params ^
   --hidden-import smalltools.build_app_params ^
   --hidden-import smalltools.auto_cloud_pipeline ^
-  --hidden-import smalltools.secrets_util ^
+  --hidden-import smalltools.util.secrets_util ^
   --hidden-import auto_fit_backtest ^
   --paths "%ROOT%smalltools" ^
   --hidden-import _full_cycle_backtest ^

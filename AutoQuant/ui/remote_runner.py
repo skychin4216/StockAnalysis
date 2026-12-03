@@ -73,7 +73,7 @@ def run_task(task_type: str, params_file: str = "") -> int:
             from bt import walk_forward as _walk_forward 
             _walk_forward.main()
         elif task_type == "backtest.quarter":
-            import recent_regime as _recent_regime
+            from tools import recent_regime as _recent_regime 
             _recent_regime.main()
         elif task_type == "fit.auto":
             import auto_fit_backtest
@@ -92,7 +92,7 @@ def run_task(task_type: str, params_file: str = "") -> int:
             try:
                 from cloudsync import cloud_upload_params  # frozen: cloudsync 包
             except ImportError:
-                import cloud_upload_params  # 兜底：顶层模块
+                from cloud import cloud_upload_params # 兜底：顶层模块
             cloud_upload_params.main()
         else:
             print(f"[remote_runner] 未知任务类型: {task_type}")

@@ -71,7 +71,7 @@ if w:
             results.append(('QMT监控 WBO加载', False, str(e)[:150]))
         try:
             # 冒烟测试直接验证 collect+render 通路（worker 异步在遍历77Tab后CPU争抢可能超时）
-            import qmt_status as QS
+            from qmt import qmt_status as QS 
             d = QS.collect()
             # 2026-12-01：LazyTab 只代理非下划线属性，必须走公开入口 render_snapshot
             if hasattr(qmt, 'render_snapshot'):

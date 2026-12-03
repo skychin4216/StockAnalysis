@@ -291,7 +291,7 @@ def main():
     # ── 当前持仓·拟改路由即时判定 ──
     try:
         from market import regime_exit_monitor as RM 
-        import holdings_flow_daemon as hfd
+        from daemon import holdings_flow_daemon as hfd 
         st = RM.regime_state()
         if st:
             p = os.path.join(_ROOT, "data", "_holdings.json")

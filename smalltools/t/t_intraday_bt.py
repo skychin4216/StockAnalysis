@@ -82,7 +82,7 @@ def demo_minutes(snap, seed=0):
 # ── 单日模拟 ───────────────────────────────────────────────────────
 def simulate_day(snaps, t, minutes, k=0.6, cost=COST_PCT):
     """返回 (trades, anchor, lo, hi, regime, lowvol)。trades: list of dict。"""
-    from t_avg_pred import avg_anchor_v2
+    from bt.t_avg_pred import avg_anchor_v2
     res = avg_anchor_v2(snaps, t, 0.0, k)
     anchor, lo, hi, regime, lowvol = res[0], res[1], res[2], res[3], res[4]
     if anchor is None or lowvol or not minutes:
@@ -124,7 +124,7 @@ def simulate_day(snaps, t, minutes, k=0.6, cost=COST_PCT):
 
 # ── 回测聚合 ───────────────────────────────────────────────────────
 def run_backtest(codes, k=0.6, demo=False):
-    from t_avg_pred import snaps_of
+    from bt.t_avg_pred import snaps_of
     all_tr = []
     for code in codes:
         snaps = snaps_of(code, 400)
@@ -155,7 +155,7 @@ def run_backtest(codes, k=0.6, demo=False):
 
 def _codes(args):
     if args.batch:
-        from t_avg_pred import holdings_codes
+        from bt.t_avg_pred import holdings_codes
         return holdings_codes() or []
     return list(args.codes) or []
 

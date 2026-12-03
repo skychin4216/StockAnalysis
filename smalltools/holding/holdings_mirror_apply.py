@@ -168,7 +168,7 @@ def apply(mirror=None, log=print):
     # 2026-11-19：合并 QMT 实盘(qmt_live)持仓。APK 镜像全量重建会抹掉它，
     # 故重建后把独立事实源 data/_qmt_live_positions.json 并回视图（单向，镜像不碰）。
     try:
-        from qmt_live import merge_into_view as _merge_qmt
+        from qmt.qmt_live import merge_into_view as _merge_qmt
         qr = _merge_qmt(log=log) or {}
         if qr.get("ok") and qr.get("n"):
             msg_q = "；qmt_live +%d" % qr["n"]

@@ -48,7 +48,7 @@ assert sha == '8b2751e77f43a0995d6e9eb9477f4b685cca4172', sha
 print('1. 官方示例一 SHA1 匹配 OK')
 
 # ---- 2. 官方示例二的完整签名链路（构造等价 ASCII 版本，仅路径无中文） ----
-from cos_utils import sign  # noqa: E402
+from cloud.cos_utils import sign  # noqa: E402
 auth = sign('QmFzZTY0IGlzIGR1bW15', 'abc', 'get', '/exampleobject',
             http_params={'response-content-type': 'application/octet-stream'},
             http_headers={'date': 'Thu, 16 May 2019 06:55:53 GMT',
@@ -60,7 +60,7 @@ assert auth.startswith('q-sign-algorithm=sha1&q-ak=QmFzZTY0IGlzIGR1bW15&q-sign-t
 print('2. sign() 输出结构与官方格式一致 OK')
 
 # ---- 3. load_cloud_config 读取 app_config.json ----
-from cos_utils import load_cloud_config, configured  # noqa: E402
+from cloud.cos_utils import load_cloud_config, configured  # noqa: E402
 cfg = load_cloud_config()
 assert cfg['prefix'] == 'stockanalysis/phone'
 assert cfg['params_key'] == 'stockanalysis/params/backtest_params.json'
@@ -69,7 +69,7 @@ assert not configured(cfg)  # 当前未填密钥
 print('3. load_cloud_config OK:', json.dumps(cfg, ensure_ascii=False))
 
 # ---- 4. ZIP 解包逻辑（模拟手机端 CloudSyncManager.buildDataPackage 的 data.json） ----
-from cloud_download import extract_data_json  # noqa: E402
+from cloud.cloud_download import extract_data_json  # noqa: E402
 buf = io.BytesIO()
 with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
     z.writestr('data.json', json.dumps({'meta': {'export_time': '2026-08-18 10:00:00'},

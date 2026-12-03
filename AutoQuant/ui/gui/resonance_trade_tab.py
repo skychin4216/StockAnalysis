@@ -29,7 +29,7 @@ for _p in (_SMALLTOOLS, _QMT):
 
 from resonance import resonance_config as CFG # noqa: E402
 from resonance import resonance_executor as EX # noqa: E402
-import qmt_inner_config as QMT            # noqa: E402  内置QMT桥接配置
+from qmt import qmt_inner_config as QMT # noqa: E402  内置QMT桥接配置
 from live import live_trade_switch as LTS # noqa: E402  实盘开关（2026-11-19）
 from tools.proc_lock import try_lock as _try_lock  # noqa: E402  跨进程下单锁（2026-11-19）
 

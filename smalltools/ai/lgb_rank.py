@@ -44,7 +44,7 @@ from util import bootstrap as _bs_path
 _bs_path.ensure_path()
 
 from ai import alpha158 as A158 
-import factor_ic as FIC
+from bt import factor_ic as FIC 
 
 ROOT = os.path.dirname(HERE)
 OUT_DIR = os.path.join(ROOT, "data")

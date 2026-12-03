@@ -43,7 +43,7 @@ for _p in (HERE, TOOLS):
         sys.path.insert(0, _p)
 from util import bootstrap as _bs_path 
 REPO_ROOT = _bs_path.ensure_path()
-from cos_utils import load_cloud_config, require_config, request  # noqa: E402
+from cloud.cos_utils import load_cloud_config, require_config, request  # noqa: E402
 
 RECORD_DIR = os.path.join(TOOLS, "_records", "cloud")
 APP_CONFIG_PATH = os.path.join(REPO_ROOT, "app", "src", "main", "assets", "data", "app_config.json")
@@ -218,7 +218,7 @@ def sync_apk_picks_latest(log=print):
     去重仍走 `_apk_picks.DEDUP_KEYS["orders.jsonl"]`，重复读不会重复落账。
     """
     try:
-        from cos_utils import configured
+        from cloud.cos_utils import configured
         from datetime import datetime
         cfg = load_cloud_config()
         if not configured(cfg):
@@ -296,7 +296,7 @@ def sync_apk_postmortem(log=print):
     分两个 key，互不覆盖）。PC 这里只按 `generatedAt` 变化落盘，供 exe 复盘 Tab 展示。
     """
     try:
-        from cos_utils import configured
+        from cloud.cos_utils import configured
         cfg = load_cloud_config()
         if not configured(cfg):
             return {"status": "skip"}
@@ -340,7 +340,7 @@ def sync_holdings_if_changed(log=print):
       fail   = 网络/解析失败（沿用旧镜像，不阻塞推送）
     """
     try:
-        from cos_utils import configured
+        from cloud.cos_utils import configured
         cfg = load_cloud_config()
         if not configured(cfg):
             return "skip", "COS 未配置"

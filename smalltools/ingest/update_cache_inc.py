@@ -232,7 +232,7 @@ def _backfill_stale(cache, stale_codes, end_ymd, workers, conn):
     t0 = time.time()
     mode = os.environ.get("DATA_SOURCE", "AUTO").upper()
     if mode == "QMT":
-        from qmt_data_source import _bars_qmt
+        from qmt.qmt_data_source import _bars_qmt
         fixed = []
         missing = []
         for secid in stale_codes:

@@ -52,7 +52,7 @@ def _closes(store, code, limit=120):
 def index_tiers(store):
     """返回 {code: (name, last_str, direction)}，方向来自 SSA（失败回落 MA20/60）。"""
     try:
-        import ssa as _ssa
+        from tools import ssa as _ssa 
     except Exception:
         _ssa = None
     out = {}

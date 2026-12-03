@@ -63,7 +63,7 @@ def get_trade_channel(name: str = "paper", **kw):
     - qmt / live_broker：真实券商（场景2），需开户 + TRADE_LIVE=1，未接入→NotReadyError
     """
     try:
-        import trade_gateway as tg
+        from trade import trade_gateway as tg 
     except Exception as e:  # noqa: BLE001
         raise NotReadyError("交易网关 _trade_gateway 不可用: %s" % e)
     if name in ("paper", "sim", "simulate"):

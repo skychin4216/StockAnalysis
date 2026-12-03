@@ -143,7 +143,7 @@ def _snaps_of(code6, n=30):
 def _realtime(code6):
     """腾讯实时（复用守护里已验证的实现）。失败返回 {}。"""
     try:
-        from holdings_flow_daemon import _tencent_one
+        from daemon.holdings_flow_daemon import _tencent_one
         return _tencent_one(code6) or {}
     except Exception:  # noqa: BLE001
         return {}
