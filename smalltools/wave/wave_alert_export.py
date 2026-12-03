@@ -28,7 +28,7 @@ import json, os, sys, time
 HERE = TOOLS
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import bootstrap as _bs_path  # noqa: E402
+from util import bootstrap as _bs_path # noqa: E402
 _bs_path.ensure_path()  # leader_score.py 位于 leader/ 子目录
 
 OUT = os.path.join(ROOT, 'data', 'wave_alerts.json')
@@ -100,7 +100,7 @@ def export(store=None):
         # 科创50状态
         kc = None
         try:
-            from kechuang_gate_verify import kc_states
+            from screen.kechuang_gate_verify import kc_states
             st = kc_states(store) or {}
             if st:
                 kc = (st.get(max(st.keys())) or {}).get('dev')

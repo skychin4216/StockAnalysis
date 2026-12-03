@@ -147,7 +147,7 @@ TASK_TYPES: Dict[str, Dict] = {
     'tplan.batch': {
         'name': '生成做T计划',
         'desc': '运行 cmd_tplan_trim.py：对全部持仓出次日做T高低区间，并顺带评估加仓/减仓决策',
-        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 'cmd_tplan_trim.py')],
+        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 't/cmd_tplan_trim.py')],
         'cwd': SMALLTOOLS_DIR,
         'long_running': False,
     },

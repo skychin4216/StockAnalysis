@@ -33,7 +33,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from kline import kline_store as K 
-import reversal_patterns as RP
+from signals import reversal_patterns as RP 
 
 OUT = os.path.join(ROOT, "data", "_stats", "reversal_signal_bt.json")
 HOLDS = (5, 10)

@@ -73,7 +73,7 @@ def load():
     # 2026-11-18 用户Q7：统一加密库为权威源（account_id 存 account 分区，其余存 qmt 分区）
     # 2026-11-19 审查修：vault 不存在时不用其默认值覆盖旧 JSON（换机保护）
     try:
-        import user_vault as _UV
+        from util import user_vault as _UV 
         if os.path.exists(_UV.VAULT):
             qv = _UV.get("qmt") or {}
             av = _UV.get("account") or {}
@@ -97,7 +97,7 @@ def save(patch):
     _atomic_write(CFG_PATH, cfg)
     # 同步写加密库（GUI/QMT/执行器同一份）
     try:
-        import user_vault as _UV
+        from util import user_vault as _UV 
         _UV.update("qmt", {k: v for k, v in cfg.items()
                            if k in DEFAULTS and k != "account_id"})
         if cfg.get("account_id"):

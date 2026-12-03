@@ -39,7 +39,7 @@ _COLS = ["守护", "状态", "PID", "日志心跳", "说明"]
 def _load_daemon_ctl():
     """加载 smalltools.daemon._daemon_ctl（frozen 已收集；源码模式补 sys.path）。"""
     try:
-        import bootstrap as _bs_path  # noqa: PLC0415
+        from util import bootstrap as _bs_path # noqa: PLC0415
         _bs_path.ensure_path()
     except Exception:
         pass

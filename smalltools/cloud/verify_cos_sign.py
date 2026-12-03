@@ -26,7 +26,7 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 
 # ---- 1. 官方文档示例 SHA1 校验（例二 GET，raw 路径形式） ----

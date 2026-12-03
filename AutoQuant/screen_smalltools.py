@@ -38,7 +38,7 @@ else:
 if SMALLTOOLS_DIR not in sys.path:
     sys.path.insert(0, SMALLTOOLS_DIR)
 try:
-    import bootstrap as _bs_path
+    from util import bootstrap as _bs_path 
     _bs_path.ensure_path()
 except Exception:
     pass

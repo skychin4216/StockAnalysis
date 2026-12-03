@@ -21,7 +21,7 @@ sys.path.insert(0, TOOLS)
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 from kline import kline_store as K 
 from wave.wave_system_bt import build_turn_maps

@@ -33,7 +33,7 @@ _ROOT = _os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
-from prod_paths import bt_accuracy_dir  # noqa: E402
+from util.prod_paths import bt_accuracy_dir  # noqa: E402
 OUT = _os.path.join(_ROOT, "data", "_stats", "first_limit_gap_bt.json")
 
 from dragon import dragon_head as D # noqa: E402

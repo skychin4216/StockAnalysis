@@ -50,7 +50,7 @@ sys.path.insert(0, TOOLS)
 
 # ── 常量 ──────────────────────────────────────────────────────────
 COST_PCT = 0.3          # A股双边成本（佣金+印花税≈0.15%，留一倍余量）
-DATA_REF = ("smalltools/gap_t_study.py 实证 2020-01-01~2026-09-23 688只全池；"
+DATA_REF = ("smalltools/bt/gap_t_study.py 实证 2020-01-01~2026-09-23 688只全池；"
             "产物 data/_gap_t_study.json")
 
 # 动作

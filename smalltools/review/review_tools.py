@@ -37,11 +37,11 @@ LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "_
 HOLDINGS = os.path.join(DATA, "_holdings.json")
 
 sys.path.insert(0, HERE)
-from prod_paths import review_dir  # noqa: E402
+from util.prod_paths import review_dir  # noqa: E402
 TABLE_DIR = review_dir()
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)          # 2026-11-19：core.trading.instrument 单一事实源
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 from report.table_img import render_table  # noqa: E402
 try:
@@ -433,7 +433,7 @@ def _emit(title, header, rows, png_name, note="", push=False, log=print,
     # 原表 header/rows 与 color_cols 是按下标绑定的，直接改列会打断配色与 GUI。
     # 19 列之外的特有列由 extra_to_note 并进「备注」，信息不丢。
     try:
-        import useful_cols as uc
+        from util import useful_cols as uc 
         hs = {str(h).strip() for h in header}
         if hs & {"代码", "股票名称", "名称"}:
             uh, ur = uc.from_table(header, rows, section=title, extra_to_note=True)
@@ -724,7 +724,7 @@ def cmd_holdings(push=False):
     unwind_lines = []   # 2026-10-10：被套持仓解套方案
     # 2026-11-11：T+0 新仓 / 浅亏不产出「解套·摊薄」文案（用户「刚买入就说怎么解套」）
     try:
-        import hold_age as HA
+        from screen import hold_age as HA 
     except ImportError:
         HA = None
     excluded_unwind = []
@@ -759,7 +759,7 @@ def cmd_holdings(push=False):
                     excluded_unwind.append((h.get("name", ""), _gw))
                     continue
             try:
-                import unwind as uw
+                from unwind.unwind import unwind as uw 
                 uv = uw.analyze_snaps(snaps, q.get("price"), avg,
                                       int(h.get("qty") or 0),
                                       vol=(snaps[-1].get("volume") if snaps else None))

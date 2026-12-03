@@ -46,7 +46,7 @@ sys.path.insert(0, TOOLS)
 
 ROOT = _ROOT
 DATA = os.path.join(ROOT, "data")
-from prod_paths import review_dir  # noqa: E402
+from util.prod_paths import review_dir  # noqa: E402
 OUT_TABLE = review_dir()
 US_CACHE = os.path.join(DATA, "_stats", "us_index.json")
 

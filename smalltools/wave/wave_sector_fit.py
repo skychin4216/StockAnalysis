@@ -15,7 +15,7 @@ import argparse,json,os,sys,statistics,itertools,collections
 
 HERE=TOOLS
 sys.path.insert(0,HERE); ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 from kline import kline_store as K 
 import wave_group_fit as GF

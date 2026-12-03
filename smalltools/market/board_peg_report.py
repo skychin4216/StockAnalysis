@@ -44,7 +44,7 @@ from sector.sector_quote import quotes        # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, "data")
-from prod_paths import board_peg_dir  # noqa: E402
+from util.prod_paths import board_peg_dir  # noqa: E402
 OUT_DIR = board_peg_dir()
 BOARD_INDEX = os.path.join(DATA_DIR, "board_index.json")
 

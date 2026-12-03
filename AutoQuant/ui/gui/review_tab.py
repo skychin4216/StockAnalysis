@@ -124,18 +124,18 @@ class ReviewWorker(QThread):
 
 
 class PostmortemWorker(QThread):
-    """2026-11-14：多 Agent 深度复盘（进程内跑 smalltools/postmortem_agents.py 的 main()）。"""
+    """2026-11-14：多 Agent 深度复盘（进程内跑 smalltools/ai/postmortem_agents.py 的 main()）。"""
     done_signal = pyqtSignal(object)
     error_signal = pyqtSignal(str)
 
     def run(self):
         try:
             import io
-            import postmortem_agents as pm
+            from ai import postmortem_agents as pm 
             buf = io.StringIO()
             old_out, old_argv = sys.stdout, sys.argv
             sys.stdout = buf
-            sys.argv = ["postmortem_agents.py", "--days", "120"]
+            sys.argv = ["ai/postmortem_agents.py", "--days", "120"]
             try:
                 pm.main()
             except SystemExit:

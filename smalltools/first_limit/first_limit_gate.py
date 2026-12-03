@@ -274,7 +274,7 @@ def apply_first_limit(data, cache=None, mode=None, dry=False):
     if in_window and rows:
         # 竞价窗口内才向实时接口要今日开盘价；非窗口只做 T-1 扫描（零网络开销）
         try:
-            import auction as A
+            from screen import auction as A 
             gaps = A.gap_batch([r["secid"] for r in rows]) or {}
             kept = []
             for r in rows:

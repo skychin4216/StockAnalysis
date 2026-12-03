@@ -52,7 +52,7 @@ sys.path.insert(0, os.path.join(ROOT, "smalltools"))
 
 from kline.kline_store import load_store        # noqa: E402
 from dragon.dragon_head import limit_thr          # noqa: E402
-import fund_guard as fg                    # noqa: E402
+from signals import fund_guard as fg # noqa: E402
 
 MODE = os.environ.get("SHRINK_SMALLCAP", "on").strip().lower()  # on / report / off
 MAX_PICKS = 10            # 候选补齐上限（不是建仓上限；建仓仍由 n_orders maxHoldings=5 控制）
@@ -213,7 +213,7 @@ def publish_today(upload=True, state="OSCILLATION"):
         "score": r["score"], "reason": r["reason"],
     } for r in rows]
     from push import push_bundle as PB 
-    import useful_cols as UC
+    from util import useful_cols as UC 
     old = {}
     if os.path.isfile(OUT):
         try:

@@ -71,7 +71,7 @@ def rsi(closes, n=6):
 def index_state(store):
     """指数近 5 日涨跌（含今日实时）→ 是否「跌透/弱势期」"""
     try:
-        from rt_quote import rt_quote
+        from market.rt_quote import rt_quote
     except Exception:  # noqa: BLE001
         rt_quote = None
     out = {}
@@ -148,7 +148,7 @@ def scan(store, drop5=-8.0, max_pos=0.30, min_vol_wan=5.0, top=15, need_today_do
         })
     # 实时价补今日涨跌 + 名字
     try:
-        from rt_quote import rt_quote
+        from market.rt_quote import rt_quote
         quotes = rt_quote([r["code"] for r in rows]) or {} if rows else {}
     except Exception:  # noqa: BLE001
         quotes = {}

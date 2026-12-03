@@ -62,7 +62,7 @@ def rank(cands, price_map=None):
     # 市值
     cap={}
     try:
-        import fund_guard as fg
+        from signals import fund_guard as fg 
         cap=fg.load_market_cap_map([c.get('secid') for c in cands]) or {}
     except Exception:
         pass

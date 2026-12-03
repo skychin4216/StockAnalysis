@@ -185,7 +185,7 @@ class Responder:
         try:
             here = _os.path.dirname(_os.path.abspath(__file__))
             proc = subprocess.run(
-                [sys.executable, "daily_intel.py", "--slot", "review"],
+                [sys.executable, "news/daily_intel.py", "--slot", "review"],
                 cwd=here, capture_output=True, text=True,
                 timeout=900, encoding="utf-8", errors="replace")
             out = ((proc.stdout or "") + (proc.stderr or "")).strip()
@@ -556,7 +556,7 @@ class Responder:
             try:
                 from push import push_channel as PC 
                 try:
-                    from daily_intel import load_notify_cfg
+                    from news.daily_intel import load_notify_cfg
                     cfg = load_notify_cfg()
                 except Exception:  # noqa: BLE001
                     cfg = {}
@@ -710,7 +710,7 @@ if __name__ == "__main__":
     # 供 _daemon_ctl status 检测「代码陈旧」—— 之前只有 publish 接了 _codeguard，
     # 其余守护改了代码/配置却不会提示重启（用户痛点：改了配置但没重启）。
     try:
-        import codeguard as _codeguard
+        from util import codeguard as _codeguard 
         _codeguard.snapshot("msg_responder")
     except Exception:  # noqa: BLE001
         pass

@@ -3,11 +3,11 @@
 
 移植自 Qlib 的方法论（**不是** import qlib）：
 - 因子集：microsoft/qlib → `qlib/contrib/data/loader.py :: Alpha158DL.get_feature_config()`（158 个）
-  本仓库实现：`smalltools/alpha158.py`（纯 pandas，数据用 `data/kline_store.json`）
+  本仓库实现：`smalltools/ai/alpha158.py`（纯 pandas，数据用 `data/kline_store.json`）
 - 因子体检：`qlib/contrib/report/analysis_position/score_ic.py :: IC` +
   `qlib/contrib/evaluate.py :: pred_ic / pred_icir` → `smalltools/factor_ic.py`
 - ML 排序选股：`qlib/contrib/model/gbdt.py :: LGBModel` +
-  `qlib/contrib/strategy/signal_strategy.py :: TopkDropoutStrategy` → `smalltools/lgb_rank.py`
+  `qlib/contrib/strategy/signal_strategy.py :: TopkDropoutStrategy` → `smalltools/ai/lgb_rank.py`
 
 本页只做展示与触发，算法全部在 smalltools（与守护/CLI 同一份实现）。
 """
@@ -28,7 +28,7 @@ SMALLTOOLS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
 if SMALLTOOLS not in sys.path:
     sys.path.insert(0, SMALLTOOLS)
 try:
-    import bootstrap as _bs_path
+    from util import bootstrap as _bs_path 
     _bs_path.ensure_path()
 except Exception:
     pass
@@ -68,7 +68,7 @@ class _MLWorker(QThread):
 
     def run(self):
         try:
-            import lgb_rank as ML
+            from ai import lgb_rank as ML 
             res = ML.run(log=lambda s: self.progress.emit(s), **self.args)
             self.done.emit(res)
         except Exception as e:  # noqa: BLE001

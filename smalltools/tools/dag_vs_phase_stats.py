@@ -41,7 +41,7 @@ import time
 
 ROOT = _ROOT
 DATA = os.path.join(ROOT, "data")
-from prod_paths import review_dir  # noqa: E402
+from util.prod_paths import review_dir  # noqa: E402
 PERIODS = (("short", "短线", 5), ("mid", "中线", 20), ("long", "长线", 20))
 NAMES = {"phase": "四相链", "state3": "三态链"}
 

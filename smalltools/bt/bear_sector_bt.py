@@ -54,7 +54,7 @@ OUT_JSON = os.path.join(DATA, "_stats", "bear_sector_bt.json")
 def _sec_map():
     m = {}
     try:
-        from industry_map import build_industry
+        from util.industry_map import build_industry
         m.update(build_industry())
     except Exception:  # noqa: BLE001
         pass

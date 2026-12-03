@@ -36,7 +36,7 @@ class EtfRefreshWorker(QThread):
 
     def run(self):
         try:
-            cmd = [sys.executable, os.path.join(_SMALLTOOLS, "etf_buy.py"), "--live"]
+            cmd = [sys.executable, os.path.join(_SMALLTOOLS, "screen/etf_buy.py"), "--live"]
             proc = subprocess.run(cmd, cwd=_SMALLTOOLS, capture_output=True,
                                   text=True, encoding="utf-8", timeout=120, creationflags=getattr(__import__("subprocess"), "CREATE_NO_WINDOW", 0x08000000))
             if proc.returncode != 0:
@@ -151,7 +151,7 @@ class EtfTab(QWidget):
             except Exception:  # noqa: BLE001
                 pass
         # 不存在或解析失败：尝试一键生成
-        self.status.setText("状态: 正在运行 smalltools/etf_buy.py --live 生成名单…")
+        self.status.setText("状态: 正在运行 smalltools/screen/etf_buy.py --live 生成名单…")
         self.refresh_btn.setEnabled(False)
         self.worker = EtfRefreshWorker()
         self.worker.done_signal.connect(self._on_done)
@@ -182,7 +182,7 @@ class EtfTab(QWidget):
         self.refresh_btn.setEnabled(True)
         self.status.setText("状态: 生成失败")
         self.foot.setText(f"错误: {msg}\n提示: 请先确认 smalltools 缓存可用 "
-                          "(python smalltools/etf_buy.py --fetch-only 拉数据一次)")
+                          "(python smalltools/screen/etf_buy.py --fetch-only 拉数据一次)")
 
     def _holdings_codes(self):
         try:

@@ -33,7 +33,7 @@ sys.path.insert(0, TOOLS)
 
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 
 from sector.sector_flow_strength import feat_panel, load_hist  # noqa: E402

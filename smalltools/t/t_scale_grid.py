@@ -33,13 +33,13 @@ from t import t_trade_backtest as bt # noqa: E402
 
 # 回测期禁用两个无历史数据的因子（且避免逐样本联网）
 try:
-    import commodity_chain as _cc
+    from util import commodity_chain as _cc 
     _cc._snapshot = lambda: {}
     _cc.chain_boost = lambda *a, **k: (0.0, "")
 except Exception:
     pass
 try:
-    import hk_sectors as _hk
+    from screen import hk_sectors as _hk 
     _hk.hk_sector_snapshot = lambda *a, **k: {}
     _hk.hk_boost = lambda *a, **k: (0, "")
 except Exception:

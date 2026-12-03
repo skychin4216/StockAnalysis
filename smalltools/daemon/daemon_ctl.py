@@ -227,7 +227,7 @@ def status_of(d, stale_min=None):
     code = {"stale": False, "n": 0, "files": []}
     started_at = _read_started_at(tag)
     try:
-        import codeguard as _codeguard
+        from util import codeguard as _codeguard 
         code = _codeguard.describe(tag, started_at)
     except Exception:                                            # noqa: BLE001
         pass

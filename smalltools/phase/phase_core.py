@@ -29,7 +29,7 @@ sys.path.insert(0, TOOLS)
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(os.path.dirname(HERE), "data")
 sys.path.insert(0, HERE)
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 
 _IND_CACHE = {}
@@ -119,7 +119,7 @@ def _guangmo():
 def _industry():
     """行业映射只加载一次（原实现在 phase_veto 的循环里反复调用 build_industry，极慢）。"""
     if not _IND_CACHE:
-        from industry_map import build_industry
+        from util.industry_map import build_industry
         _IND_CACHE.update(build_industry())
     return _IND_CACHE
 

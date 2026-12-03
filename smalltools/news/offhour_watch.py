@@ -214,7 +214,7 @@ def run_hourly(dry=False, log=_log_default, force=False, push=True):
 
     news = us = cmdt = []
     try:
-        import daily_intel as di
+        from news import daily_intel as di 
         # top 与 snapshot() 默认一致（12），便于 prefetched.news 直接复用；
         # drain_pool=False：哨兵自查时不消费新闻池（留给 8:00/盘中消费）
         news = di.collect_news(top=12, drain_pool=False) or []
@@ -277,7 +277,7 @@ def run_hourly(dry=False, log=_log_default, force=False, push=True):
         log("🚨 非交易时间确定级宏观事件 → 先宏观分析再选股推送：%s"
             % "; ".join(st["major_reason"]))
         try:
-            import daily_intel as _daily_intel
+            from news import daily_intel as _daily_intel 
             # 2026-09-17 用户口径·节流：把顶部已抓的 news/us_close/commodity_fx 透传进
             # run_slot 的 prefetched，避免 snapshot() 内部重复抓取（节省 ~60% 网络与 90s+ 延迟）。
             # collect_news 默认 top 与 snapshot 对齐（12），保证两边数据一致。

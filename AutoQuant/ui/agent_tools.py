@@ -352,7 +352,7 @@ _PC_TASKS = {
     "select":  ("pick/pick_card.py", ["--no-push"]),
     "patrol":  ("review/patrol_recent.py", ["--days", "5"]),
     "walk":    ("bt/walk_forward.py", []),
-    "refit":   ("weekly_refit.py", []),
+    "refit":   ("report/weekly_refit.py", []),
 }
 
 

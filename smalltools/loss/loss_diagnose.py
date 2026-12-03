@@ -34,7 +34,7 @@ HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 
 from backtest.backtest_guangmo import analyze_snaps, PARAMS  # noqa: E402

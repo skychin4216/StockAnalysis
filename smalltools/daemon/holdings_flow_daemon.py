@@ -42,7 +42,7 @@ _ROOT = os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import bootstrap as _bootstrap  # noqa: E402
+from util import bootstrap as _bootstrap # noqa: E402
 _bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
 HERE = _TOOLS
 ROOT = _ROOT
@@ -874,7 +874,7 @@ def _check_unwind(h, quote, state, force_push=False):
     止跌→补仓解套 / 做T降成本解套两方案。去重 key 含 state，
     状态切换(等待止跌→可解套)才重推，避免刷屏。
     """
-    import unwind as uw
+    from unwind.unwind import unwind as uw 
     code = h.get("code") or ""
     name = h.get("name") or code
     avg = float(h.get("avg") or 0)
@@ -892,7 +892,7 @@ def _check_unwind(h, quote, state, force_push=False):
         return [], []   # 未套牢不分析
     # 2026-11-11：T+0 新仓 / 浅亏不推「解套·补仓·摊薄」（用户「刚买入就说怎么解套」）
     try:
-        import hold_age as HA
+        from screen import hold_age as HA 
         _ok, _gw, _age = HA.unwind_eligible(h, (price / avg - 1) * 100.0)
         if not _ok:
             return [], []
@@ -1031,7 +1031,7 @@ def run_once(force_push=False, dry=False):
                     "cy": [x for x in (_st.get("sz399006", {}).get("snaps") or []) if x.get("close")]}
             _bb = None
             try:
-                import huabao_bb as _HBB
+                from report import huabao_bb as _HBB 
                 _bb = _HBB.signal([x for x in (_st.get("sh000688", {}).get("snaps") or []) if x.get("close")], n=6)
             except Exception:
                 pass
@@ -1161,7 +1161,7 @@ def run_once(force_push=False, dry=False):
     #                   300/301用创业板偏离；不再拿科技信号误砍主板周期/资源/化工票。
     if holdings and quotes:
         try:
-            import regime_exit_monitor as _rem
+            from market import regime_exit_monitor as _rem 
             _st = _rem.regime_state()
             if _st:
                 print("  [A3.变盘闸] %s 背离%s(前%s) 大盘%s(前%s) 科创50斜率%s 创业板斜率%s 恐慌=%s"
@@ -1479,7 +1479,7 @@ def main():
 if __name__ == "__main__":
     # ★ 2026-09-23：接入代码守卫（见 _msg_responder 注释）。
     try:
-        import codeguard as _codeguard
+        from util import codeguard as _codeguard 
         _codeguard.snapshot("holdings_flow")
     except Exception:  # noqa: BLE001
         pass

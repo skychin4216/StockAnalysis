@@ -219,7 +219,7 @@ class ResonanceTradeTab(QWidget):
 
     def _fill_vault(self):
         try:
-            import user_vault as V
+            from util import user_vault as V 
             a = V.get("account") or {}
             self.vault_broker.setText(a.get("broker", ""))
             self.vault_acc.setText(a.get("account_id", ""))
@@ -230,7 +230,7 @@ class ResonanceTradeTab(QWidget):
 
     def _save_vault(self):
         try:
-            import user_vault as V
+            from util import user_vault as V 
             V.update("account", {"broker": self.vault_broker.text().strip(),
                                  "account_id": self.vault_acc.text().strip()})
             code = self.vault_order_code.text().strip()

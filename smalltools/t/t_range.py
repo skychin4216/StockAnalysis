@@ -615,7 +615,7 @@ def build_plan(code, lookback=20, market_shift=None):
                                        bench=_bench, code=code)
         # 2026-11-14 §65：走势 → 算法路由（趋势跟随/倒金字塔/日内T/恐慌反弹/左侧等右侧/不参与）
         try:
-            import strategy_router as SR
+            from screen import strategy_router as SR 
             _r = SR.route(snaps, code=code, label=_label, store=None, price=plan.get("base"))
             plan["algo"] = {"algo": _r.get("algo"), "algo_cn": _r.get("algo_cn"),
                             "keep_pct": _r.get("keep_pct"), "cap_pct": _r.get("cap_pct"),

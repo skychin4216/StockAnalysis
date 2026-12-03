@@ -74,7 +74,7 @@ def _one(args) -> List[Tuple[str, str, str, float, Dict[int, float]]]:
     """
     secid, snaps, start, min_score = args
     import publish_candidates as P
-    import reversal_patterns as RP
+    from signals import reversal_patterns as RP 
 
     out = []
     n = len(snaps)

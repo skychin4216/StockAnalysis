@@ -55,7 +55,7 @@ for _p in (_HERE, _SMALLTOOLS_DIR):
 # 2026-12-02：smalltools 模块已分批迁入 bt/trade/fund/tools/securities 子目录，
 # 裸名 import（_board_pos_gate/_dead_cat 等）必须先注册一级子目录，否则静默失效。
 try:
-    import bootstrap as _bs_path
+    from util import bootstrap as _bs_path 
     _bs_path.ensure_path()
 except Exception:
     pass
@@ -974,7 +974,7 @@ def _sector_boost(ctx, node, inputs):
         ctx.stage("n_boost", scored)
         return scored
     try:
-        from industry_map import build_industry
+        from util.industry_map import build_industry
         IND = build_industry()
     except Exception:
         IND = {}
@@ -1112,7 +1112,7 @@ def _reversal_score(snaps):
     # 形态分越高未必越好(高分组T+10 -0.158%)，故只做加分不硬闸、不按分数加权。
     if len(snaps) >= 250 and REVERSAL_PATTERN_ON:
         try:
-            import reversal_patterns as _RP
+            from signals import reversal_patterns as _RP 
             _rp = _RP.detect(snaps[-250:])
             if _rp.get("patterns"):
                 return REVERSAL_BONUS, "形态:" + str(_rp.get("label") or "底部反转")
@@ -3308,7 +3308,7 @@ def _leader_concept_tags(ctx, node):
     if not cache:
         return set()
     try:
-        from industry_map import build_industry
+        from util.industry_map import build_industry
         IND = build_industry() or {}
     except Exception:  # noqa: BLE001
         IND = {}
@@ -4748,13 +4748,13 @@ def _generate_orders(ctx, node, inputs):
     except Exception as e:  # noqa: BLE001
         ctx.notes.append("[%s] 质量闸门不可用（按原配置执行）：%s" % (node.id, e))
     # 2026-09-28 用户需求：「选股也要看大盘和周期规律 / 历史时间点规律」。
-    # 日历季节律闸门（实证来自 smalltools/calendar_season.py --backtest，全池 689 只 / 2008-2026）：
+    # 日历季节律闸门（实证来自 smalltools/util/calendar_season.py --backtest，全池 689 只 / 2008-2026）：
     #   ① 节前历史偏弱（均值<-0.5%）→ pos_scale<1，压低单轮买入只数；
     #   ② 国庆「黄金坑」成立（节前跌深的票节后 edge +0.78pp，四节唯一为正）→ 深跌票加分重排。
     # calendarGate=false 可关闭；APK(Kotlin) 无本模块 → 静默跳过，不影响双端一致。
     if str(node.config.get("calendarGate", "true")).lower() != "false":
         try:
-            import calendar_season as _cs
+            from util import calendar_season as _cs 
 
             def _chg_n(snaps, n):
                 """近 n 个交易日累计涨跌%（数据不足返回 None）。"""
@@ -5165,7 +5165,7 @@ def _generate_orders(ctx, node, inputs):
     # 2026-09-24 ② 动态卖出价：给每个订单附 sellPlan（替代静态 -3% 止损）。
     # 大盘代理 = 上证最近两收涨跌%；实盘 APK 用次日真实开盘重算。APK 端无此模块时优雅跳过。
     try:
-        import dynamic_sell as _ds
+        from t import dynamic_sell as _ds 
         _period = node.config.get("period") or "SHORT"
         _bench = (cache.get("sh000001") or cache.get("sh000300") or {}).get("snaps") or []
         _mkt = 0.0
@@ -5541,7 +5541,7 @@ def _news_context(ctx, node, inputs):
     day = str(cfg.get("day") or "") or _dt.date.today().strftime("%Y%m%d")
     rec_dir, root = "", ""
     try:
-        import daily_intel as _di
+        from news import daily_intel as _di 
         rec_dir = _os.path.dirname(_di.LEDGER)
         root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_di.LEDGER)))
     except Exception:  # noqa: BLE001
@@ -5656,7 +5656,7 @@ def _etf_flow_leader(ctx, node, inputs):
     code2board = {}
     try:
         import os as _os
-        import daily_intel as _di
+        from news import daily_intel as _di 
         # _di.LEDGER = data/selection_records/engine_live/_pick_ledger.jsonl → 上溯到项目根 data/
         _root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_di.LEDGER)))
         with open(_os.path.join(_root, "data", "board_index.json"),
@@ -6014,7 +6014,7 @@ def _main_force_continuity_node(ctx, node, inputs):
 def _oversold_relax_node(ctx, node, inputs):
     """超跌反转 + 政策维稳 → **冷板块放宽闸门**（2026-09-21 用户思路，万科A 案例）。
 
-    用户逻辑（已量化，见 `smalltools/oversold_relax.py`）：
+    用户逻辑（已量化，见 `smalltools/signals/oversold_relax.py`）：
         C1 超跌    连跌 ≥8 天 **或** 近 10 日累计 ≤ -12%
         C2 反转形态 锤子 / **刺穿线** / 早晨之星 / 看涨吞没
         C3 缩量    量比 ≤ 0.85（下跌末端抛压枯竭）
@@ -6035,7 +6035,7 @@ def _oversold_relax_node(ctx, node, inputs):
     asof = getattr(ctx, "asof", "") or ""
 
     try:
-        import oversold_relax as OR          # noqa: PLC0415
+        from signals import oversold_relax as OR # noqa: PLC0415
     except Exception as e:                    # noqa: BLE001
         out = {"as_of": asof, "n": 0, "n_relax": 0, "rows": rows,
                "source": "超跌反转放宽(不可用: %s)" % e}
@@ -6338,7 +6338,7 @@ def _swap_and_merge(ctx, node, inputs):
 # ETF 低位低吸（etf_dip usecase · 与 APK EtfDipNodes.kt 同源）
 # ──────────────────────────────────────────────────────────────────────────
 # 规则/参数全部在 app/src/main/assets/usecases/etf_dip_pipeline.xml（单一事实源），
-# 本实现与 APK EtfDipNodes.kt 逐行同构（sma/rsi 对齐 smalltools/etf_buy.py）。
+# 本实现与 APK EtfDipNodes.kt 逐行同构（sma/rsi 对齐 smalltools/screen/etf_buy.py）。
 # 数据 = ctx.cache（smalltools/_etf_cache.json：13 只 ETF + sh000300 前复权日K）。
 
 def _etf_sma(vals, n):
@@ -7651,7 +7651,7 @@ def _etf_ambush_scan(ctx, node, p, cfg, cache, top_sectors, scan_cap, top_n, loo
     d = _etf_holdings_data()
     if not d:
         ctx.notes.append("[%s] ⚠️ 缺 data/_etf_holdings.json（ETF 全景埋伏数据资产），"
-                         "请先跑 smalltools/etf_holdings.py update" % node.id)
+                         "请先跑 smalltools/screen/etf_holdings.py update" % node.id)
         return {"as_of": "", "rows": [], "scanned": 0, "hotSectors": []}
 
     # ① 行业/主题 ETF → 前五重仓股（候选 + 归属主题/ETF 列表）
@@ -8761,10 +8761,10 @@ def _etf_pick_score(closes, opens, highs, lows, vols, pos60):
 
 # ══════════════════════════════════════════════════════════════════════════
 # 机构持续加仓（2026-09-12 新增；规则出处《机构持续加仓自动选股池.txt》）
-#   数据资产：data/_inst_holdings.json（每周由 smalltools/inst_holdings.py --update-pool 刷新）
+#   数据资产：data/_inst_holdings.json（每周由 smalltools/screen/inst_holdings.py --update-pool 刷新）
 #             data/_inst_pool.json（推送时由 smalltools/publish_candidates.py 写出的选股池清单）
 #   链：inst_pool_build（汇总选股池+实仓）→ inst_holding_judge（A/B/C）→ stop_loss_vote
-#   ★ 判定算法单一事实源 = smalltools/inst_holdings.py；资产里已含 grade，双端只读不算，
+#   ★ 判定算法单一事实源 = smalltools/screen/inst_holdings.py；资产里已含 grade，双端只读不算，
 #     避免 Python 节点 / Kotlin 节点 / 推送表三处口径漂移。机构季报滞后 1-3 月，非实时信号。
 # ══════════════════════════════════════════════════════════════════════════
 
@@ -8920,7 +8920,7 @@ def _inst_holding_judge_node(ctx, node, inputs):
     """机构持仓判定（A 精选 / B 观察 / C 散户票）。
 
     数据源：data/_inst_holdings.json（东财 RPT_MAIN_ORGHOLD 机构持股一览表 +
-      RPT_HOLDERNUMLATEST 股东户数；每周 smalltools/inst_holdings.py --update-pool 刷新）。
+      RPT_HOLDERNUMLATEST 股东户数；每周 smalltools/screen/inst_holdings.py --update-pool 刷新）。
     判定口径（与 smalltools/_inst_holdings.judge_series 完全一致，资产内已含 grade）：
       口径A 连续 ≥2 期持股比例环比增持 >0.5pp；口径B 全程净增持 >1pp；
       score = 0.6×机构加仓分 + 0.4×集中度（股东户数下降加分）；
@@ -8939,7 +8939,7 @@ def _inst_holding_judge_node(ctx, node, inputs):
         ctx.notes.append("[%s] ✗ 缺 data/_inst_holdings.json（机构持仓数据资产）" % node.id)
         out = dict(src)
         out.update({"available": False, "rows": src.get("rows") or [],
-                    "note": "缺 data/_inst_holdings.json；先跑 smalltools/inst_holdings.py"})
+                    "note": "缺 data/_inst_holdings.json；先跑 smalltools/screen/inst_holdings.py"})
         ctx.stage(node.id, out)
         return out
     stocks = d.get("stocks") or {}
@@ -9276,7 +9276,7 @@ def _etf_holdings_rank_node(ctx, node, inputs):
     if not d:
         ctx.notes.append("[%s] ✗ 缺 data/_etf_holdings.json（ETF 持股 top5 数据资产）" % node.id)
         out = {"as_of": ctx.asof, "available": False, "rows": [],
-               "note": "缺 data/_etf_holdings.json：请先跑 smalltools/etf_holdings.py update"}
+               "note": "缺 data/_etf_holdings.json：请先跑 smalltools/screen/etf_holdings.py update"}
         ctx.stage(node.id, out)
         return out
     funds = {}
@@ -9397,7 +9397,7 @@ def _etf_industry_scan_node(ctx, node, inputs):
     if not d:
         ctx.notes.append("[%s] ✗ 缺 data/_etf_holdings.json（ETF 全行业扫描数据资产）" % node.id)
         out = {"as_of": ctx.asof, "available": False, "rows": [],
-               "note": "缺 data/_etf_holdings.json：请先跑 smalltools/etf_holdings.py update"}
+               "note": "缺 data/_etf_holdings.json：请先跑 smalltools/screen/etf_holdings.py update"}
         ctx.stage(node.id, out)
         return out
 
@@ -10845,7 +10845,7 @@ def _gnum(v, dflt=None):
 def _green_fund_ok(cid, cache):
     """基本面闸（可选）：净利润同比>0 且 0<PE<=60。取不到数据一律放行（宁缺毋滥）。"""
     try:
-        from fund_guard import fetch_fund  # noqa: WPS433
+        from signals.fund_guard import fetch_fund  # noqa: WPS433
         f = fetch_fund(cid) or {}
         pe = _gnum(f.get("pe"), None)
         g = _gnum(f.get("profit_yoy"), None)

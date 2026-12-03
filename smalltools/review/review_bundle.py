@@ -35,7 +35,7 @@ from datetime import datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-from prod_paths import bt_review_history_dir  # noqa: E402
+from util.prod_paths import bt_review_history_dir  # noqa: E402
 OUT_PATH = os.path.join(ROOT, "data", "review_latest.json")
 TOOL = os.path.join(HERE, "review/review_tools.py")
 DEFAULT_KEYS = ("pick", "signal", "holdings", "fedhike")

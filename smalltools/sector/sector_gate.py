@@ -83,7 +83,7 @@ def _industry_reverse() -> Dict[str, List[str]]:
     if _ind_rev_cache is None:
         rev: Dict[str, List[str]] = {}
         try:
-            import industry_map as _industry_map                              # noqa: PLC0415
+            from util import industry_map as _industry_map # noqa: PLC0415
             for c6, ind in (_industry_map.build_industry() or {}).items():
                 if not ind or not c6:
                     continue
@@ -244,7 +244,7 @@ def judge_stock(secid: str, sector: str, asof: str = "", period: str = "短线"
     if ok:
         return ok, why
     try:
-        import oversold_relax as OR                 # noqa: PLC0415
+        from signals import oversold_relax as OR # noqa: PLC0415
         r = OR.evaluate(secid, asof, sector)         # 板块必须传：冷门板块不放宽
         if r.get("relax"):
             return True, "闸门放宽(超跌反转维稳)：%s 连跌%d 量比%.2f 指数20日%+.1f%%" % (

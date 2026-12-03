@@ -22,7 +22,7 @@ sys.path.insert(0, TOOLS)
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
-import bootstrap as _bootstrap  # noqa: E402
+from util import bootstrap as _bootstrap # noqa: E402
 _bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
 PUSH = os.path.join(ROOT, 'data', 'push_latest.json')
 ORDERS = os.path.join(ROOT, 'data', '_qmt_bridge', 'orders.json')

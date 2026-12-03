@@ -23,7 +23,7 @@ _ROOT = _os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 
 import d5_system as d5                                   # noqa: E402
@@ -81,7 +81,7 @@ def build_report(d0, d1, sl=-20.0, tp=20.0):
 def main() -> int:
     import argparse
     from push import push_channel as P 
-    import daily_intel as DI
+    from news import daily_intel as DI 
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--d0", default="2026-08-27")

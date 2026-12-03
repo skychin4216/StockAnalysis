@@ -275,7 +275,7 @@ def run_workbench(asof=None, period="MID", grade="", no_holdings=False, out=None
         ["", "② 趋势规律 = usecase_pipeline 三类趋势匹配 + MACD/SAR/OBV/MA20（与 APK TrendClassGate 同口径）"],
         ["", "③ 止损价 = stop_loss_vote 六理论投票取最保守 + 棘轮（只上移不下移）"],
         ["机构判定", "口径A 连续≥2期环比增持>0.5pp；口径B 全程净增持>1pp；A=口径A且score≥75｜B=(A或B)且score≥50｜C=其余"],
-        ["", "算法单一事实源 = smalltools/inst_holdings.py（东财 RPT_MAIN_ORGHOLD + RPT_HOLDERNUMLATEST）"],
+        ["", "算法单一事实源 = smalltools/screen/inst_holdings.py（东财 RPT_MAIN_ORGHOLD + RPT_HOLDERNUMLATEST）"],
         ["重要提醒", "机构季报天然滞后 1-3 月，只做中长线定性、不可作实时信号；机构加仓≠必涨，须与趋势规律 + 止损共振才入场"],
         ["生成时间", _dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")],
         ["asof", asof],

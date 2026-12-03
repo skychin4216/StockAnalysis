@@ -47,7 +47,7 @@ for _p in (HERE, ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import auction_leader as AL  # noqa: E402
+from screen import auction_leader as AL # noqa: E402
 from dragon import dragon_head as D # noqa: E402
 
 DATA = os.path.join(ROOT, "data")

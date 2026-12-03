@@ -35,7 +35,7 @@ _TOOLS = os.path.dirname(os.path.abspath(__file__))
 for _p in (_TOOLS, _ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import bootstrap as _bootstrap  # noqa: E402
+from util import bootstrap as _bootstrap # noqa: E402
 _bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
 
 from holding.holdings_sync import (

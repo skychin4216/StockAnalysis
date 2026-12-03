@@ -306,7 +306,7 @@ def build_sector_momentum(cache, all_dates):
     该行业「板块动量」——无需联网即可获得比个股20日收益更稳健的热门板块信号，且随 asof 变化。
     无行业信息/无缓存时安全降级返回 (空表, 空表)，compute_hotness 回退个股代理。"""
     try:
-        from industry_map import build_industry
+        from util.industry_map import build_industry
         ind_map = build_industry()
     except Exception:
         return {}, {}

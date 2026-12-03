@@ -49,10 +49,10 @@ HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 ROOT = _bs_path.ensure_path()
 
-from etf_buy import (ETF_POOL, IDX_300, ensure_data, load_cache,  # noqa: E402
+from screen.etf_buy import (ETF_POOL, IDX_300, ensure_data, load_cache,  # noqa: E402
                       max_drawdown, rsi, sma)
 
 DATA_DIR = os.path.join(TOOLS, "data")

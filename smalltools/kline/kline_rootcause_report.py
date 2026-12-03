@@ -19,9 +19,9 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 ROOT = _bs_path.ensure_path()
-import docsec as DS
+from workbench import docsec as DS 
 
 STORE = os.path.join(ROOT, "data", "kline_store.json")
 DOC = os.path.join(ROOT, "docs", "量化统计与算法手册.md")

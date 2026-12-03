@@ -18,7 +18,7 @@ sys.path.insert(0,HERE); ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
 from kline import kline_store as K 
 from swing import swing_indicators as SI 
 from swing import swing_signal as SS 
-import archetype_signal as AS
+from signals import archetype_signal as AS 
 
 OUT=os.path.join(ROOT,'data','_stats','archetype_bt.json')
 

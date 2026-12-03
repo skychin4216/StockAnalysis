@@ -32,7 +32,7 @@ if HERE not in sys.path:
 from bt.full_cycle_backtest import (  # noqa: E402
     load_cache, market_state, sell_rule_for, T_UP_PCT, T_DOWN_PCT,
 )
-from self_review import (  # noqa: E402
+from workbench.self_review import (  # noqa: E402
     RISK_LV_NORMAL, RISK_LV_ROTATE, RISK_LV_STORM,
     L2_DIV, L2_AVG1D, L3_AVG1D_ANY, L3_AVG1D_SH, L3_MA20_AVG1D, L3_AVG3D,
 )

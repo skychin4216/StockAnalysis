@@ -20,7 +20,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pipeline_visualizer import (  # noqa: E402
+from workbench.pipeline_visualizer import (  # noqa: E402
     PipelineVisualizer,
     ArchitectureDiagramBuilder,
     NodeType,
@@ -29,7 +29,7 @@ from pipeline_visualizer import (  # noqa: E402
 OUTPUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
 
 # 复用既有 Layer 布局常量：调大层间距让图更"长"
-import pipeline_visualizer as pv
+from workbench.workbench import pipeline_visualizer as pv 
 pv.LAYER_SPACING = 300
 
 

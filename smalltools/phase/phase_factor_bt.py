@@ -38,7 +38,7 @@ from statistics import mean
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 
 from bt import bt_2020 as BT # noqa: E402
@@ -47,7 +47,7 @@ from signals import gsp_diffusion as GSP # noqa: E402
 from phase import phase_core as PC # noqa: E402
 from phase import phase_factors as PF # noqa: E402
 import sector_launch as SL         # noqa: E402
-from industry_map import build_industry   # noqa: E402
+from util.industry_map import build_industry   # noqa: E402
 from phase.phase_coef_bt import fwd_ret, board_stocks   # noqa: E402
 
 OUT = os.path.join(HERE, "_records", "phase_factor_bt.json")

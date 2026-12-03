@@ -1353,7 +1353,7 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 抄底 tab 加载失败(不影响其它页): {_e}")
 
-        # ETF 低位选股标签页（紧邻实仓/持仓评估；引擎 smalltools/etf_buy.py v0.3；2026-09-06 与 APK 工作台标题对齐为“ETF”）
+        # ETF 低位选股标签页（紧邻实仓/持仓评估；引擎 smalltools/screen/etf_buy.py v0.3；2026-09-06 与 APK 工作台标题对齐为“ETF”）
         from ui.gui.etf_tab import EtfTab
         self.etf_tab = LazyTab(lambda: EtfTab(), "ETF")
         right_panel.addTab(self.etf_tab, "ETF")
@@ -1388,7 +1388,7 @@ class MainWindow(QMainWindow):
             print(f"[gui] 经验笔记 tab 加载失败(不影响其它页): {_e}")
 
         # 四周期刷新（2026-10-26：等价 APK 工作台「选股 → 刷新」，
-        # 引擎 smalltools/quad_refresh.py，与 APK 同一份 usecase XML，日志实时）
+        # 引擎 smalltools/workbench/quad_refresh.py，与 APK 同一份 usecase XML，日志实时）
         try:
             from ui.gui.refresh_tab import RefreshTab
             self.refresh_tab = LazyTab(lambda: RefreshTab(), "四周期刷新")
@@ -1452,7 +1452,7 @@ class MainWindow(QMainWindow):
         right_panel.addTab(self._build_bt_wf_tab(), "回测与拟合")
         _mark("选股建仓+回测与拟合")
 
-        # 工作台统一回测标签页（对应 APK 我的工作台 回测能力，封装 smalltools/workbench.py 四策略）
+        # 工作台统一回测标签页（对应 APK 我的工作台 回测能力，封装 smalltools/workbench/workbench.py 四策略）
         from ui.gui.workbench_tab import WorkbenchBacktestTab
         self.workbench_tab = LazyTab(lambda: WorkbenchBacktestTab(), "工作台回测")
         right_panel.addTab(self.workbench_tab, "工作台回测")

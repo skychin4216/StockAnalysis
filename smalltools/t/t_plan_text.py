@@ -135,7 +135,7 @@ def _live_map(plans):
     try:
         from market import market_env as ME 
         from kline import kline_store as KS 
-        from rt_quote import rt_quote
+        from market.rt_quote import rt_quote
         from t import t_range as TR 
     except Exception:
         return out
@@ -215,10 +215,10 @@ def render(plans, gen_date="", only_enough=False, live_map=None):
     # 2026-11-06：按 APK 账户分类（PC 新增账户也自动同步）
     try:
         try:
-            import account_labels as _AL
+            from util import account_labels as _AL 
         except ImportError:
             import importlib
-            _AL = importlib.import_module("smalltools.account_labels")
+            _AL = importlib.import_module("smalltools.util.account_labels")
     except Exception:
         _AL = None
     if _AL:

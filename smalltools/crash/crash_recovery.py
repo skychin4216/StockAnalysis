@@ -5,7 +5,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 sys.path.insert(0, TOOLS)
-import bootstrap as _bootstrap  # noqa: E402
+from util import bootstrap as _bootstrap # noqa: E402
 _bootstrap.ensure_path()  # 2026-12-02：_phase_trace 迁入 trace/ 后仍需裸名可解析
 from kline.kline_store import load_store
 import phase_trace as pt

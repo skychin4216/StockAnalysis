@@ -37,7 +37,7 @@ from datetime import datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from prod_paths import apk_picks_dir, review_dir  # noqa: E402
+from util.prod_paths import apk_picks_dir, review_dir  # noqa: E402
 RECORD_DIR = os.path.join(HERE, "_records", "cloud")
 OUT_DIR = apk_picks_dir()
 

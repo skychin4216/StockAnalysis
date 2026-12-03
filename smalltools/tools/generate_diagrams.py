@@ -19,7 +19,7 @@ sys.path.insert(0, TOOLS)
 
 # 將當前目錄加入 path，確保可以 import pipeline_visualizer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pipeline_visualizer import (
+from workbench.pipeline_visualizer import (
     PipelineVisualizer,
     ArchitectureDiagramBuilder,
     NodeType,

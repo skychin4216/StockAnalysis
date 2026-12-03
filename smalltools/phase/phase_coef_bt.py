@@ -40,7 +40,7 @@ from bt import bt_2020 as BT # noqa: E402
 from market import market_env as ME # noqa: E402
 from screen import regime_gate as RG # noqa: E402
 from signals import gsp_diffusion as GSP # noqa: E402
-from industry_map import build_industry  # noqa: E402
+from util.industry_map import build_industry  # noqa: E402
 
 OUT = os.path.join(HERE, "_records", "phase_coef_bt.json")
 HORIZONS = (5, 10, 20)

@@ -48,10 +48,10 @@ _LAST_PUSH_UPLOAD = [0.0]
 def _account_label(code):
     try:
         try:
-            import account_labels as al
+            from util import account_labels as al 
         except ImportError:
             import importlib
-            al = importlib.import_module("smalltools.account_labels")
+            al = importlib.import_module("smalltools.util.account_labels")
         return al.label(al.accounts_of_code(str(code)[-6:])[0])
     except Exception:
         return "main"
@@ -120,10 +120,10 @@ def pick_section():
     # 列顺序变化不破坏兼容。异常时回落到函数下半部分的旧 13 列，保证推送不中断。
     try:
         try:
-            import useful_cols as UC
+            from util import useful_cols as UC 
         except ImportError:
             import importlib
-            UC = importlib.import_module("smalltools.useful_cols")
+            UC = importlib.import_module("smalltools.util.useful_cols")
         hdr19, rows19 = UC.project(doc)
         if hdr19 and rows19:
             return {"title": "当日选股主表（19列定稿）",
@@ -181,10 +181,10 @@ def monitor_section():
         try:
             holds = json.load(open(os.path.join(ROOT, "data", "_holdings.json"), encoding="utf-8"))
             try:
-                import account_labels as al
+                from util import account_labels as al 
             except ImportError:
                 import importlib
-                al = importlib.import_module("smalltools.account_labels")
+                al = importlib.import_module("smalltools.util.account_labels")
             for h in holds:
                 if not isinstance(h, dict):
                     continue
@@ -261,10 +261,10 @@ def tplan_section():
         return {"title": "⏱ 持仓做T计划（结构化）", "header": [], "rows": []}
     # 2026-11-09 用户口径：此表只列 PC 精选（apk 精选/main 账户不混入）；风险级并入做T计划。
     try:
-        import account_labels as _al
+        from util import account_labels as _al 
     except ImportError:
         import importlib
-        _al = importlib.import_module("smalltools.account_labels")
+        _al = importlib.import_module("smalltools.util.account_labels")
     header = ["名称", "代码", "账户", "昨收", "低吸", "高抛", "振幅%", "仓位建议", "风险级"]
     # 2026-11-08：修「做T计划名称列显示 6 位代码」——data/t_plans 某些生成批次不带
     # name 字段，原来直接 `or str(secid)[-6:]` 把代码当名称。先用实仓 _holdings.json 补名称。
@@ -610,7 +610,7 @@ def update_picks_from_codes(codes, upload_now=True):
     if picks:
         tmp = {"asof": datetime.date.today().isoformat(), "state": "远程推送", "picks": picks}
         try:
-            import useful_cols as UC
+            from util import useful_cols as UC 
             hdr, rows = UC.project(tmp)
             if not (hdr and rows):
                 raise ValueError("19 列主表为空")

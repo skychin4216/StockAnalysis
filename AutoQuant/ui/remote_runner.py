@@ -28,7 +28,7 @@ def _ensure_paths():
         sys.path.insert(0, st)
     # 2026-12-02：smalltools 子目录化后，任务模块可能位于 bt/tools 等子目录
     try:
-        import bootstrap as _bs
+        from util import bootstrap as _bs 
         _bs.ensure_path()
     except Exception:
         pass

@@ -38,7 +38,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-from prod_paths import bt_wf_dir  # noqa: E402
+from util.prod_paths import bt_wf_dir  # noqa: E402
 RECORD_DIR = os.path.join(HERE, "_records")
 OUT_DIR = bt_wf_dir()
 PERIODS = ["短线", "中线", "长线"]
@@ -309,7 +309,7 @@ def main():
         import subprocess  # noqa: PLC0415
         for tag, cmd in (
                 ("导出参数 → backtest_params.json",
-                 [sys.executable, os.path.join(HERE, "export_params.py"), "--fit-cache"]),
+                 [sys.executable, os.path.join(HERE, "util/export_params.py"), "--fit-cache"]),
                 ("上传 COS（供 APK 参数回流下载）",
                  [sys.executable, os.path.join(HERE, "cloud", "cloud_upload_params.py")])):
             try:

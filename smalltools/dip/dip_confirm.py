@@ -29,7 +29,7 @@ ROOT = os.path.normpath(os.path.join(HERE, ".."))
 for _p in (HERE, ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 
 # 主要宽基指数（kline_store 代码）

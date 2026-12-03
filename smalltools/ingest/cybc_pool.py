@@ -229,7 +229,7 @@ def fetch_pool_history(beg="20080101", codes=None, force=False):
     import sys
     from concurrent.futures import ThreadPoolExecutor, as_completed
     sys.path.insert(0, HERE)
-    import bootstrap as _bs_path
+    from util import bootstrap as _bs_path 
     _bs_path.ensure_path()
     from ingest.cybc_cache import fetch_k, probe_end  # noqa: E402
 

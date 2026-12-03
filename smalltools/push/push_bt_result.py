@@ -20,7 +20,7 @@ sys.path.insert(0, TOOLS)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from push import push_channel as P 
-import daily_intel as DI  # 复用其 load_notify_cfg()
+from news import daily_intel as DI # 复用其 load_notify_cfg()
 
 
 def main() -> int:

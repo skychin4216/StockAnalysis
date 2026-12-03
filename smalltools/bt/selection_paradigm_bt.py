@@ -23,7 +23,7 @@ from kline import kline_store as K
 from resonance.resonance_signals import _signal_points
 from resonance import resonance_quality as Q 
 from resonance import resonance_trade as RT 
-import bb_pick_boost as BBB
+from signals import bb_pick_boost as BBB 
 from wave import wave_boost as WB 
 from phase import phase4_indicators as PI 
 from phase.phase4_detector import detect_at

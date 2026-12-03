@@ -50,7 +50,7 @@ from bt.full_cycle_backtest import (load_cache, market_state, simulate_trade,  #
 from screen.pool_filters import extra_filter  # noqa: E402
 import usecase_pipeline as up  # noqa: E402
 # 维持口径（短线 成功判定）：T+1~T+N 内 ≥1.02@10min 或 ≥1.01@30min 可兑现空间
-from maintain_caliber import caliber_check, fetch_m5, _shift, DUAL_TIERS  # noqa: E402
+from util.maintain_caliber import caliber_check, fetch_m5, _shift, DUAL_TIERS  # noqa: E402
 from pick.pick_eval import PICK_FEE_RATE  # noqa: E402
 
 # ── 选股侧背离/共振加分开关（2026-11-15 回测用）──

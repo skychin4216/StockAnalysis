@@ -620,7 +620,7 @@ def load_national_hist():
 def _theme_map():
     """code → 行业主题（复用 _etf_holdings 的行业ETF前五归属）。"""
     try:
-        import etf_holdings as eh
+        from screen import etf_holdings as eh 
         return hs._theme_map(eh.load_holdings() or {})
     except Exception:  # noqa: BLE001
         return {}

@@ -55,7 +55,7 @@ class RefreshTab(QWidget):
         top.addWidget(self.reload_btn)
         lay.addLayout(top)
 
-        self.status = QLabel("就绪 · 引擎 = smalltools/quad_refresh.py（与 APK 同一份 usecase XML）")
+        self.status = QLabel("就绪 · 引擎 = smalltools/workbench/quad_refresh.py（与 APK 同一份 usecase XML）")
         self.status.setStyleSheet("color:#666;")
         lay.addWidget(self.status)
 
@@ -97,7 +97,7 @@ class RefreshTab(QWidget):
         if not types:
             self.status.setText("请至少勾选一个周期")
             return
-        script = os.path.join(self.st_dir, "quad_refresh.py")
+        script = os.path.join(self.st_dir, "workbench/quad_refresh.py")
         args = [script, "--types", ",".join(types)]
         if self.common_cb.isChecked():
             args.append("--common")

@@ -29,12 +29,12 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bootstrap as _bootstrap  # noqa: E402
+from util import bootstrap as _bootstrap # noqa: E402
 _bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
 from cloud import cos_utils  # noqa: E402
 from bt.full_cycle_backtest import INDEXES, load_cache, limit_up_flag, market_state  # noqa: E402
 # 2026-11-18: backtest_guangmo(analyze_snaps/PARAMS/score_pool) 死代码已删（三周期严格走 XML DAG）
-from industry_map import build_industry  # noqa: E402
+from util.industry_map import build_industry  # noqa: E402
 # 2026-11-19: 板块轮动(rotation_rotate/merge_apk_rotation)已全删——APK无此候选组 concept，
 # 龙头/行业/概念靠前票的共振趋势过滤在 APK 侧完成
 from screen.rotation_engine import macro_div_pref, HIGH_DIVIDEND_SECTORS, oil_high, OIL_HIGH_SECTORS  # noqa: E402
@@ -385,7 +385,7 @@ def ensure_mainforce_data(asof, max_age_h=6):
 
     try:
         if not fresh(lhb):
-            subprocess.run([sys.executable, os.path.join(HERE, "lhb.py")],
+            subprocess.run([sys.executable, os.path.join(HERE, "signals/lhb.py")],
                            timeout=120, capture_output=True)
         if not fresh(prof):
             subprocess.run([sys.executable, os.path.join(HERE, "signals/main_force_profile.py")],
@@ -675,7 +675,7 @@ def _em_industry_map(secids):
     import datetime as _dt
     ind = {}
     try:
-        from industry_map import build_industry
+        from util.industry_map import build_industry
         ind.update(build_industry())          # bare6 → 行业名
     except Exception:  # noqa: BLE001
         pass
@@ -767,7 +767,7 @@ def apply_fund_gate(groups, trend, industry, cache=None,
     if mode in ("off", "0", "false", "no"):
         return groups, None
     try:
-        import fund_guard as fg
+        from signals import fund_guard as fg 
     except Exception as e:  # noqa: BLE001
         return groups, "基本面闸门不可用：%s" % e
     vol_ratio, shrink = fg.volume_shrink(cache)
@@ -846,7 +846,7 @@ def apply_auction_gate(data, cache=None):
     if AUCTION_GATE not in ("on", "report") or not _in_auction_window():
         return data
     try:
-        import auction as A
+        from screen import auction as A 
     except Exception:  # noqa: BLE001
         return data
     groups = data.get("groups") or {}
@@ -932,7 +932,7 @@ def apply_auction_direct(data, cache=None):
         return data
     _ensure_auction_ledger()
     try:
-        import auction_leader as AL
+        from screen import auction_leader as AL 
         hits = AL.direct_hits(
             mode=AUCTION_DIRECT,
             leader_boost=(os.environ.get("AUCTION_DIRECT_LEADER") == "1"))
@@ -1777,7 +1777,7 @@ def _find_item_by_secid(data, secid):
 # 2026-09-12 四次定稿（用户确认）：再增 1 列「机构股」→ **17 列**，与 APK/exe 的
 #   「技术假设(PickTechTable)」同口径；盘中选股与收盘复盘全部用这一套 UI 模板。
 #   机构股取值 = A·机构加仓 / B·机构参与 / C·散户票 / —（无季报数据），
-#   来源 data/_inst_holdings.json（smalltools/inst_holdings.py 每周 --update-pool 刷新，
+#   来源 data/_inst_holdings.json（smalltools/screen/inst_holdings.py 每周 --update-pool 刷新，
 #   usecase inst_holding）；口径见《机构持续加仓自动选股池.txt》与 _inst_holdings 模块。
 # 2026-09-13 五次定稿（用户要求）：再增 1 列「国家队」→ **18 列**（与 APK/exe 的
 #   national_flow 节点同一份资产 data/_national_flow_hist.json，推送侧只读不算）。
@@ -2193,7 +2193,7 @@ def _trend_chart_cell(snaps):
 def _pos60_cell(snaps):
     """距60日高（负=低于60日高点；口径同 _etf_holdings._pos60，全表统一）。"""
     try:
-        import etf_holdings as _eh
+        from screen import etf_holdings as _eh 
         v = _eh._pos60(snaps or [])
     except Exception:  # noqa: BLE001
         v = None
@@ -2203,7 +2203,7 @@ def _pos60_cell(snaps):
 def _day_pct_cell(snaps):
     """今日涨跌%（最新K收盘口径；口径同 _etf_holdings._day_pct，全表统一）。"""
     try:
-        import etf_holdings as _eh
+        from screen import etf_holdings as _eh 
         v = _eh._day_pct(snaps or [])
     except Exception:  # noqa: BLE001
         v = None
@@ -2218,7 +2218,7 @@ def _industry_map():
     global _IND_MAP
     if _IND_MAP is None:
         try:
-            import industry_map as _im
+            from util import industry_map as _im 
             _IND_MAP = _im.build_industry() or {}
         except Exception:  # noqa: BLE001
             _IND_MAP = {}
@@ -2236,7 +2236,7 @@ def _etf_tags(codes, industries=None, strict=False):
     """
     codes = list(codes or [])
     try:
-        import etf_holdings as _eh
+        from screen import etf_holdings as _eh 
         m = _eh.etf_tag_map() or {}
     except Exception:  # noqa: BLE001
         _eh, m = None, {}
@@ -2258,11 +2258,11 @@ _INST_MAP = {"key": None, "data": {}}
 def _inst_map():
     """机构判定映射 {code: (grade, label, score, verdict)}（按 data/_inst_holdings.json mtime 缓存）。
 
-    数据资产由 smalltools/inst_holdings.py 每周 --update-pool 刷新（东财机构持股一览表 +
+    数据资产由 smalltools/screen/inst_holdings.py 每周 --update-pool 刷新（东财机构持股一览表 +
     股东户数）；缺失或解析失败时返回 {}，调用方降级为「—」，不阻塞推送。
     """
     try:
-        import inst_holdings as _I
+        from screen import inst_holdings as _I 
     except Exception:  # noqa: BLE001
         return {}
     try:
@@ -2719,7 +2719,7 @@ def _annotate_contracts(img_secs):
     自定义 body 段（低吸表/绿转红表等自带表头）不受影响；失败静默 → 整列「—」不阻塞推送。
     """
     try:
-        import contract_scan as _contract_scan
+        from util import contract_scan as _contract_scan 
         codes = [str(_row_get(r, "code") or "") for s in img_secs
                  for r in (s.get("rows") or [])
                  if _row_get(r, "code") and len(_row_get(r, "cells") or []) == _N_CELLS]
@@ -3146,10 +3146,10 @@ def _pos_advice_lines(data):
     body = []
     try:
         try:
-            import account_labels as _AL
+            from util import account_labels as _AL 
         except ImportError:
             import importlib
-            _AL = importlib.import_module("smalltools.account_labels")
+            _AL = importlib.import_module("smalltools.util.account_labels")
     except Exception:
         _AL = None
     _items = sorted(pos[:8], key=lambda x: str(x.get("account") or "main"))
@@ -3180,14 +3180,14 @@ def _account_label(acc):
     """2026-11-06：账户显示名统一走 _account_labels（读 _holdings_accounts.json），       不再写死 main/quant_auto 两个汉字标签，PC 新增账户也能同步。"""
     try:
         try:
-            import account_labels as _AL
+            from util import account_labels as _AL 
         except ImportError:
             import importlib
-            _AL = importlib.import_module("smalltools.account_labels")
+            _AL = importlib.import_module("smalltools.util.account_labels")
         return _AL.label(acc)
     except Exception:
         try:
-            import account_labels as _AL2
+            from util import account_labels as _AL2 
             return _AL2.FALLBACK.get(str(acc), str(acc))
         except Exception:
             return str(acc)
@@ -3375,7 +3375,7 @@ def _reversal_patterns_lines(asof=None, max_lines=8):
     是真正可抄底的候选。读 smalltools/_reversal_patterns.scan 出 TopN。
     """
     try:
-        import reversal_patterns as rp
+        from signals import reversal_patterns as rp 
         from kline import kline_store as _kline_store 
         # 2026-09-16：load_store 已带 mtime 单例缓存，此处不额外传 store 也几乎零成本
         store = _kline_store.load_store_sanitized()[0]   # 2026-11-20：形态扫描消毒(脏high污染振幅/dd60)
@@ -3808,7 +3808,7 @@ def _new_strategy_section(asof):
     `_dragon_head.pick(with_quote=False)` 并落盘（同日内存缓存，零网络、零重复算）。
     """
     import json
-    import useful_cols as uc
+    from util import useful_cols as uc 
     path = os.path.join(os.path.dirname(HERE), "data", "_dragon_head.json")
     day = str(asof or "")[:10]
     res = None
@@ -4041,7 +4041,7 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
                     dag_codes.add(c6)
     if ctx:
         try:
-            import etf_holdings as _eh
+            from screen import etf_holdings as _eh 
             etf_flow = ctx.get("etf_flow") or []
 
             # ③ ETF 全行业扫描（SAR 绿转红）—— 统一 17 列（2026-09-12）
@@ -4652,7 +4652,7 @@ def run_once(dry=False, candidates_key=None, timed_push=False, use_ctx=True,
         return 1
     # ETF 重仓低吸摘要（供 App 端渲染；无缓存数据时为 None 不影响主流程）
     try:
-        import etf_holdings as _eh
+        from screen import etf_holdings as _eh 
         data["etf_holdings"] = _eh.summary_json()
     except Exception:
         data["etf_holdings"] = None
@@ -4859,7 +4859,7 @@ DAG_SCREEN_FILE = os.path.normpath(os.path.join(ROOT, "AutoQuant", "data", "dag_
 # 输出到独立文件（不覆盖收盘定格 latest）；15:00 尾盘固化日K后追加收盘定格重选(latest)。
 DAG_LUNCH_FILE = os.path.normpath(os.path.join(ROOT, "AutoQuant", "data", "dag_screen_lunch.json"))
 # 每日选股自检闭环（记忆账本 + 到期结算 + 基线漂移反馈），见 self_review.py
-SELF_REVIEW = os.path.join(HERE, "self_review.py")
+SELF_REVIEW = os.path.join(HERE, "workbench/self_review.py")
 _SESSIONS = (("am", 9 * 60 + 30, 11 * 60 + 30), ("pm", 13 * 60, 15 * 60))
 
 
@@ -5227,7 +5227,7 @@ def _render_pre_pick_from_bundle(out, log=print):
     """
     try:
         from report import table_img as ti 
-        import useful_cols as uc
+        from util import useful_cols as uc 
         path = os.path.join(os.path.dirname(HERE), "data", "push_latest.json")
         with open(path, encoding="utf-8") as f:
             sec = ((json.load(f).get("items") or {}).get("picks") or {})
@@ -5252,7 +5252,7 @@ def _render_pre_pick_from_bundle(out, log=print):
 
 def _pre_market_pick_table(log=print):
     try:
-        import daily_intel as di
+        from news import daily_intel as di 
         picks = []
         if os.path.exists(di.INTEL_JSON):
             with open(di.INTEL_JSON, encoding="utf-8") as f:
@@ -5354,7 +5354,7 @@ def _morning_digest_pre8(dry, log=print, send_at=None):
     并存库落盘（供 09:00 合集与复盘消费），但不调用任何发送通道。
     send_at / dry 仅为兼容旧调用保留，不再生效。
     """
-    import daily_intel as di
+    from news import daily_intel as di 
     parts = []
     pre8_light = os.path.join(os.path.dirname(HERE), "data", "_pre8_light_parts.json")
 
@@ -5378,7 +5378,7 @@ def _morning_digest_pre8(dry, log=print, send_at=None):
         log("板块 PEG 早报失败（不阻塞）: %s" % e)
 
     try:
-        import calendar_season as cs
+        from util import calendar_season as cs 
         clines = cs.card()
         if clines:
             parts.append(dict(title="📅 日历季节律", body="\n".join(clines), paths=[]))
@@ -5455,7 +5455,7 @@ def _dump_pre9_csv(parts, log=print):
 
 def _morning_digest_pre9(dry, log=print):
     """09:00 盘前合集：亚太情报 + 08:30 精简段 + 候选主表 + 指数图 → 一封邮件。"""
-    import daily_intel as di
+    from news import daily_intel as di 
     parts, texts = [], []
 
     p_intel = di.build_slot("pre9", log=log)
@@ -5476,7 +5476,7 @@ def _morning_digest_pre9(dry, log=print):
 
     # 环境提示层（2026-10-30）：趋势/震荡、红利-成长风格、券商温度 —— 只提示、不进打分
     try:
-        import env_hint as _env_hint
+        from util import env_hint as _env_hint 
         p_env = _env_hint.build(log=log)
         if p_env:
             parts.append(p_env)
@@ -5891,7 +5891,7 @@ def _t_trade_push_once(log, dry=False, force=False, tag="", next_trade=None):
     log("开盘跳空缺口做T：独立邮件通道已停用（算法保留、APK/exe tt_gap DAG 仍在跑；统一走持仓综合日报）")
     return False
     try:
-        import tt_gap as TG
+        from t import tt_gap as TG 
     except Exception as e:
         log("做T建议跳过（模块不可用）：" + str(e))
         return False
@@ -6080,7 +6080,7 @@ def _t_unwind_round(log, dry=False, tag="选股轮随推", with_t=True):
     try:
         import json as _j, unwind as UW
         try:
-            import hold_age as HA
+            from screen import hold_age as HA 
         except ImportError:
             HA = None
         _hp = os.path.join(os.path.dirname(HERE), "data", "_holdings.json")
@@ -6812,12 +6812,12 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
             continue
         # ── 每 60 秒顺带扫一次 inbox（与盘段节奏解耦，盘段/空档/非交易日均生效）
         # 2026-09-15 接入：用户在 CS 网页上传文本/log，daemon 自动感知并分析
-        # 处理流程见 smalltools/inbox_analyze.py
+        # 处理流程见 smalltools/workbench/inbox_analyze.py
         try:
             import time as _t
             if _t.time() - _inbox_last_ts[0] >= 60:
                 _inbox_last_ts[0] = _t.time()
-                import inbox_analyze as _inbox_analyze
+                from workbench.workbench import inbox_analyze as _inbox_analyze 
                 n = _inbox_analyze.scan_once(log=log)
                 if n:
                     log("✓ inbox 本轮处理 %d 个文件（详见微信推送 + data/_outbox/）" % n)
@@ -6933,7 +6933,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                 if _dw_ok:
                     try:
                         import subprocess as _sp
-                        _sp.Popen([sys.executable, "-u", os.path.join(HERE, "stats_workbench.py"), "--upload"],
+                        _sp.Popen([sys.executable, "-u", os.path.join(HERE, "workbench/stats_workbench.py"), "--upload"],
                                   cwd=HERE, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
                         log("✓ 午间工作台统计重生成已后台启动")
                     except Exception as _e6:  # noqa: BLE001
@@ -6944,7 +6944,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
         # 用户口径：不要按钮，自动调用 + 落盘 + 推送到通知。
         if 15 * 60 + 15 <= hm <= 15 * 60 + 45 and rhythm_need_flag("eod_reflect"):
             try:
-                import eod_reflect as _er
+                from workbench.workbench import eod_reflect as _er 
                 rep, _llm = _er.reflect(log=log)
                 log("✓ 收盘自我反思完成（写 data/_records/_eod_reflect_%s.md，llm=%s）" % (_er._today(), _llm))
                 try:
@@ -7047,7 +7047,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                         # 2026-10-07：商品链/港股因子落库（二者只有实时行情、无历史时序，
                         # 先逐日存 data/_factor_snap.jsonl，攒够样本后才能校准权重/回测）
                         try:
-                            import factor_snap_log as _fsl
+                            from ai import factor_snap_log as _fsl 
                             if _fsl.append():
                                 log("✓ 商品链/港股快照已落库（data/_factor_snap.jsonl）")
                         except Exception as _e2:  # noqa: BLE001
@@ -7092,7 +7092,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                             log("高股息扫描失败（不阻塞）：%s %s" % (type(_e4).__name__, _e4))
                         # 2026-11-09 用户需求：① 高息精选跟踪（run_daily 内已做）+ ② 雷达 TOP10 每日快照
                         try:
-                            import ambush_rank as _ar
+                            from screen import ambush_rank as _ar 
                             _ar.record_history(log=log)
                         except Exception as _e4:  # noqa: BLE001
                             log("雷达快照失败（不阻塞）：%s %s" % (type(_e4).__name__, _e4))
@@ -7101,7 +7101,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                         if not dry:
                             try:
                                 import subprocess as _sp
-                                _sp.Popen([sys.executable, "-u", os.path.join(HERE, "stats_workbench.py"),
+                                _sp.Popen([sys.executable, "-u", os.path.join(HERE, "workbench/stats_workbench.py"),
                                            "--upload"],
                                           cwd=HERE, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
                                 log("✓ 工作台统计重生成已后台启动（含高息精选跟踪 + 雷达 TOP10 走势）")

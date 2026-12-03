@@ -67,7 +67,7 @@ def load():
     # 2026-11-19 审查修：vault 文件不存在时其 get() 返回默认值，会覆盖旧 JSON 的用户真实配置
     # （换机/删库即触发，实盘资金参数被静默重置）→ 仅当 vault 文件存在时才覆盖。
     try:
-        import user_vault as _UV
+        from util import user_vault as _UV 
         if os.path.exists(_UV.VAULT):
             cfg.update({k: v for k, v in (_UV.get("prefs") or {}).items()
                         if k in DEFAULTS and not k.startswith("_")})
@@ -112,7 +112,7 @@ def save(patch):
         raise
     # 2026-11-18 用户Q7：同步写统一加密库（GUI/执行器/QMT 三端同一份）
     try:
-        import user_vault as _UV
+        from util import user_vault as _UV 
         _UV.update("prefs", {k: cfg[k] for k in DEFAULTS})
     except Exception:  # noqa: BLE001
         pass

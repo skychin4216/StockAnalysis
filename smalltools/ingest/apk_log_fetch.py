@@ -34,7 +34,7 @@ from typing import Any, Dict, List
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-from prod_paths import apk_logs_dir  # noqa: E402
+from util.prod_paths import apk_logs_dir  # noqa: E402
 
 OUT_DIR = apk_logs_dir()
 

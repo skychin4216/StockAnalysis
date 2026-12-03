@@ -31,7 +31,7 @@ USECASES = os.path.join(ROOT, "app", "src", "main", "assets", "usecases")
 for _p in (HERE, USECASES):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 
 import phase_attr as PA  # noqa: E402

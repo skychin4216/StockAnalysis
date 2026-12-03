@@ -30,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 # 2026-12-02：smalltools 子目录重构后，裸名 import（_adj_price 等）需先注册一级子目录
 try:
-    import bootstrap as _bs_path
+    from util import bootstrap as _bs_path 
     _bs_path.ensure_path()
 except Exception:
     pass

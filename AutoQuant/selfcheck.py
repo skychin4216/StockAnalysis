@@ -59,7 +59,7 @@ def _synth(n=40, base=10.0):
 
 # ── 1) exe/smalltools 核心算法不变量 ─────────────────────────────────
 def t_dynamic_sell():
-    import dynamic_sell as DS
+    from t import dynamic_sell as DS 
     for period in ("SHORT", "MID", "LONG"):
         for severe in (False, True):
             plan = DS.build_plan(10.0, period=period, day=0, lots=3,
@@ -133,7 +133,7 @@ def t_unwind():
     """解套：除了字段完整性，重点验「补仓参考价不能高于现价」——这是 2026-10-29 审计发现的真 bug：
     `support = max(recent_low, ma10*0.99, ma20*0.98)` 在深跌票里会高于市价，
     于是文案给出「于 X 补仓」而 X > 现价（PC `unwind.py` 与 APK `PositionUnwindAnalyzer.kt` 同病）。"""
-    import unwind as UW
+    from unwind.unwind import unwind as UW 
     price = 18.0
     r = UW.analyze_snaps(_synth(60, base=20.0), price=price, cost=22.0, qty=1000)
     if not isinstance(r, dict) or "loss_pct" not in r:

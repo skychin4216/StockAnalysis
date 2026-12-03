@@ -95,7 +95,7 @@ finally:
     _sp.Popen = _real_popen
 
 # 3. 调度器结构（网络类动作 mock，避免沙箱真实联网）
-import workbench_actions as wa  # noqa: E402
+from workbench.workbench import workbench_actions as wa # noqa: E402
 for _fn in ("refresh_selection", "sync_holdings", "action_holdings", "action_ttrade"):
     setattr(wa, _fn, lambda: (True, "[mock]"))
 try:

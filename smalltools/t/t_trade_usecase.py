@@ -49,7 +49,7 @@ CN_SIGNAL = {BUY: "正T", RTS: "反T", "NONE": "无"}
 def _tt_swing(snaps):
     """2026-11-21：自动识别股票类型选信号引擎（织布机专属，其它默认+模板参数）。"""
     try:
-        import archetype_signal as _AS
+        from signals import archetype_signal as _AS 
         from stock.stock_archetype import weave_score
         if weave_score(snaps)>=0.3:
             return _AS.auto_signal(snaps)
@@ -231,7 +231,7 @@ def _tt_detect_patterns(snaps, n=12):
     ① usecase_pipeline._near_pattern_tail —— 逐条镜像 APK CandlePatternDetector
        对 takeLast(6) 的判定（12 条经典形态，强度与 APK 一致：早晨之星5/看涨吞没4/
        上升三法4/红三兵3/刺透3/锤子线3，看空镜像）；
-    ② smalltools.reversal_patterns.detect —— 项目内底部反转库（双锤子/早晨之星/
+    ② smalltools.signals.reversal_patterns.detect —— 项目内底部反转库（双锤子/早晨之星/
        看涨吞没/底部岛形/V形底/圆弧底），补齐 APK 需 30 根以上才触发的复杂形态；
     ③ 两者都不可用或无命中时才回退内置实现 _tt_detect_patterns_builtin。
     """
@@ -258,7 +258,7 @@ def _tt_detect_patterns(snaps, n=12):
             sp = os.path.join(ROOT, 'smalltools')
             if sp not in sys.path:
                 sys.path.insert(0, sp)
-            import reversal_patterns as _rp
+            from signals import reversal_patterns as _rp 
             d = _rp.detect(snaps) or {}
             for p in (d.get('patterns') or []):
                 out.append({'patternName': str(p.get('type') or ''),
@@ -663,7 +663,7 @@ _TT_SECTOR_REPS = {
 def _tt_rt_currents(codes):
     """批量实时价 -> {code: {price,pre_close,chg_pct,open,high,low}}（腾讯 qt.gtimg）。失败返回 {}。"""
     try:
-        from rt_quote import rt_quote
+        from market.rt_quote import rt_quote
         out = {}
         for c, d in rt_quote(codes).items():
             if isinstance(d, dict) and d.get('price'):
@@ -733,7 +733,7 @@ def _tt_sector_trend(name, sector, code=None):
                 return (round(sum(ch) / len(ch), 2), key)
         except Exception:
             pass
-        from rt_quote import rt_quote
+        from market.rt_quote import rt_quote
         q = rt_quote(reps)
         vals = [d['chg_pct'] for d in q.values() if isinstance(d, dict)]
         if not vals:
@@ -944,7 +944,7 @@ def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
             bd.append('分时改向→%s(置信%d)' % (_ita, _itd['confidence']))
     # (9) 商品链（期货/库存，2026-10-07 新增）：周期/资源票吃期现联动
     try:
-        import commodity_chain as _cc
+        from util import commodity_chain as _cc 
         _cd, _cr = _cc.t_adjust(st or '', h.get('sector', ''), name,
                                 extra.get('commodity_snap'))
         if _cd:
@@ -954,7 +954,7 @@ def _tt_synthesize(h, basics, intent_tuple, snaps, asof, extra=None):
         pass
     # (10) 港股板块联动（2026-10-07 新增）：港股与 A股同源，板块涨跌映射到 A股
     try:
-        import hk_sectors as _hk
+        from screen import hk_sectors as _hk 
         _hd, _hr = _hk.hk_t_adjust(st or '', h.get('sector', ''), name,
                                    extra.get('hk_snap'))
         if _hd:
@@ -1018,10 +1018,10 @@ def _tt_acc(r):
         return a
     try:
         try:
-            import account_labels as _AL
+            from util import account_labels as _AL 
         except ImportError:
             import importlib
-            _AL = importlib.import_module("smalltools.account_labels")
+            _AL = importlib.import_module("smalltools.util.account_labels")
         return _AL.of_code(r.get("code"))
     except Exception:
         return "main"
@@ -1045,10 +1045,10 @@ def _tt_render(results, asof, slot_label=''):
         if _acc != _last_acc:
             try:
                 try:
-                    import account_labels as _AL
+                    from util import account_labels as _AL 
                 except ImportError:
                     import importlib
-                    _AL = importlib.import_module("smalltools.account_labels")
+                    _AL = importlib.import_module("smalltools.util.account_labels")
                 L.append("【%s】" % _AL.label(_acc))
             except Exception:
                 L.append("【%s】" % _acc)

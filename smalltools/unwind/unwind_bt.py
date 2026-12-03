@@ -33,7 +33,7 @@ def _simulate(bars, t0, cost, qty, H=40):
     """返回 (naive, wait) 两策略终态。bars=全部日K列表。"""
     price0 = float(bars[t0]["close"])
     n = len(bars)
-    import unwind as uw
+    from unwind.unwind import unwind as uw 
 
     def run(naive_mode):
         avg = cost

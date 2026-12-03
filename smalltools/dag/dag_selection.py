@@ -33,7 +33,7 @@ sys.path.insert(0, TOOLS)
 
 sys.path.insert(0, TOOLS)
 sys.path.insert(0, ROOT)
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 
 from backtest.backtest_guangmo import analyze_snaps, get_index_dir, compute_hotness, ensure_sector_context  # noqa: E402

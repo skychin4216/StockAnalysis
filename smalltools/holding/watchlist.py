@@ -121,7 +121,7 @@ def _quote_map(codes):
     if not codes:
         return out
     try:
-        from rt_quote import rt_quote
+        from market.rt_quote import rt_quote
         for full, q in (rt_quote([_full(c) for c in codes]) or {}).items():
             price = None
             if isinstance(q, dict):

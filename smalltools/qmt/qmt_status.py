@@ -108,7 +108,7 @@ def positions_detail():
     q = {}
     if codes:
         try:
-            from rt_quote import rt_quote
+            from market.rt_quote import rt_quote
             q = rt_quote(codes) or {}
         except Exception:  # noqa: BLE001
             q = {}

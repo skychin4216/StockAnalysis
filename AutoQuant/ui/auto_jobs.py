@@ -74,7 +74,7 @@ def _gateway_cls():
 
 def _rt_quote(codes):
     try:
-        from rt_quote import rt_quote  # noqa: PLC0415
+        from market.rt_quote import rt_quote  # noqa: PLC0415
         return rt_quote(codes) or {}
     except Exception as e:  # noqa: BLE001
         return {"_err": str(e)}

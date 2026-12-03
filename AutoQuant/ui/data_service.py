@@ -715,7 +715,7 @@ class DataService:
                             'smalltools', 'data', '_etf_live_picks.json'))
                         if not os.path.exists(p):
                             return {'error': 'ETF 名单未生成',
-                                    'hint': '请在 PC 端运行: python smalltools/etf_buy.py --live'}
+                                    'hint': '请在 PC 端运行: python smalltools/screen/etf_buy.py --live'}
                         mtime = os.path.getmtime(p)
                         with open(p, encoding='utf-8') as f:
                             data = json.load(f)

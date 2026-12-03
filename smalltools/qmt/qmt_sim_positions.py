@@ -79,7 +79,7 @@ def show():
         return
     codes = [('sh' if k.startswith('6') else 'sz') + k for k in pos]
     sys.path.insert(0, HERE)
-    from rt_quote import rt_quote
+    from market.rt_quote import rt_quote
     q = rt_quote(codes)
     print('=== QMT 模拟盘持仓（重建自 fills）===')
     for k, p in pos.items():

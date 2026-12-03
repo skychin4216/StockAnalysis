@@ -21,7 +21,7 @@ import json, os, sys, statistics, itertools
 HERE=TOOLS; TOOLS=os.path.dirname(HERE)
 sys.path.insert(0,HERE); sys.path.insert(0,TOOLS)
 ROOT=os.path.dirname(TOOLS)
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 from kline import kline_store as K 
 from wbo_t_bt import build_series

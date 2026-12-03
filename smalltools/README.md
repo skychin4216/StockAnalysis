@@ -238,7 +238,7 @@ generate_pipeline_comparison()
 import sys
 sys.path.insert(0, r"e:\Android\alpha-quant-trading-system\smalltools")
 
-from pipeline_visualizer import PipelineVisualizer
+from workbench.pipeline_visualizer import PipelineVisualizer
 
 viz = PipelineVisualizer()
 graph = viz.parse_file(r"...\ultra_short_pipeline.xml")
@@ -339,7 +339,7 @@ class NodeType:
 ### 解析新的 XML 文件
 
 ```python
-from pipeline_visualizer import PipelineVisualizer
+from workbench.pipeline_visualizer import PipelineVisualizer
 
 viz = PipelineVisualizer()
 graph = viz.parse_file("your_pipeline.xml")
@@ -349,7 +349,7 @@ viz.render_svg(graph, "output.svg", title="自定義 Pipeline")
 ### 構建自定義架構圖
 
 ```python
-from pipeline_visualizer import ArchitectureDiagramBuilder, NodeType, PipelineVisualizer
+from workbench.pipeline_visualizer import ArchitectureDiagramBuilder, NodeType, PipelineVisualizer
 
 builder = ArchitectureDiagramBuilder()
 builder.add_node("input", "輸入層", NodeType.DATA_SOURCE, layer=0)
@@ -379,7 +379,7 @@ SVG 由 `pipeline_visualizer.py` 中的渲染邏輯生成，可在 `render_svg` 
 ```python
 def generate_custom_diagram():
     """生成自定義圖表"""
-    from pipeline_visualizer import PipelineVisualizer, PipelineGraph, PipelineNode, PipelineLink
+    from workbench.pipeline_visualizer import PipelineVisualizer, PipelineGraph, PipelineNode, PipelineLink
 
     graph = PipelineGraph(pipeline_id="custom", name="自定義圖")
     graph.nodes.append(PipelineNode("n1", "節點1", "module_a"))

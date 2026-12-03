@@ -108,7 +108,7 @@ def _snaps(code):
 def _price(code, snaps):
     """实时价优先（腾讯），失败回昨日收盘。"""
     try:
-        from rt_quote import rt_quote
+        from market.rt_quote import rt_quote
         q = rt_quote([full_code(code)]) or {}
         p = (q.get(full_code(code)) or {}).get("price")
         if p:

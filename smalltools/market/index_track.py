@@ -33,7 +33,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from prod_paths import review_dir  # noqa: E402
+from util.prod_paths import review_dir  # noqa: E402
 from datetime import datetime
 
 # 目标指数（code -> 名称）；顺序即折线图图例顺序

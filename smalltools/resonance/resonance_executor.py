@@ -31,7 +31,7 @@ sys.path.insert(0, TOOLS)
 
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 
 from kline.kline_store import load_store, sanitize_snaps       # noqa: E402
@@ -407,7 +407,7 @@ def candidates(store, max_items=5, min_strong=None):
         # 2026-11-21 BB家族三信号加成（bonus来自bb_family_bt.json统计）
         _bbboost = {"delta": 0, "parts": [], "bb": {}}
         try:
-            import bb_pick_boost as _BBB
+            from signals import bb_pick_boost as _BBB 
             _bbboost = _BBB.boost(snaps[-120:])
         except Exception:
             pass
@@ -507,7 +507,7 @@ def candidates(store, max_items=5, min_strong=None):
     _sel = out[:int(cfg().get("max_per_round", 1))]   # 每轮选1只最优质
     # 2026-11-23 AI仓位管理：给选中票附仓位建议（总仓按科创50状态，单票按强度）
     try:
-        import ai_position_sizer as _APS
+        from ai import ai_position_sizer as _APS 
         _sig = [{"code": c["code"],
                  "strength": 85 if c.get("wave_mode") else 45} for c in _sel]
         _ps = _APS.size_positions(store, signals=_sig,
@@ -1081,7 +1081,7 @@ def _place_buys_unlocked(cands, mode, log, real_override=False):
         # 2026-11-20：接 ABC 浪闸——只有 C 浪末端新鲜买点才允许从熔断恢复
         _abc = None
         try:
-            import abc_wave as _AW
+            from signals import abc_wave as _AW 
             _abc = _AW.signal(_idx['kc'], pct=5.0, fresh_days=3)
         except Exception as _e:  # noqa: BLE001
             log_mode(log, mode, '[ABC/BB] 信号异常(按无信号处理): %s' % _e)
@@ -1089,7 +1089,7 @@ def _place_buys_unlocked(cands, mode, log, real_override=False):
         # 2026-11-21 BB乖离率(BIAS6)(BIAS6)拐头：BB线拐头向下=常态清仓信号
         _bb = None
         try:
-            import huabao_bb as _BT
+            from report import huabao_bb as _BT 
             _bb = _BT.signal(_idx['kc'], n=6)
         except Exception as _e:  # noqa: BLE001
             log_mode(log, mode, '[ABC/BB/熔断] 信号异常(按无信号处理): %s' % _e)

@@ -45,7 +45,7 @@ sys.path.insert(0, TOOLS)
 
 ROOT = _ROOT
 DATA = os.path.join(ROOT, "data")
-from prod_paths import review_dir  # noqa: E402
+from util.prod_paths import review_dir  # noqa: E402
 
 THEMES = {
     "消费": ["sh600519", "sz000858", "sz000568", "sz000333", "sz000651", "sz002304"],

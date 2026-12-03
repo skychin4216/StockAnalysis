@@ -29,7 +29,7 @@ import time
 
 sys.path.insert(0, TOOLS)
 import requests  # noqa: E402
-from industry_map import build_industry  # noqa: E402
+from util.industry_map import build_industry  # noqa: E402
 from screen.rotation_engine import load_cache as rotation_load_cache, rotate as rotation_rotate  # noqa: E402
 from push import push_channel # noqa: E402
 import news.news_watch as _news_watch  # noqa: E402
@@ -705,7 +705,7 @@ def main():
 if __name__ == "__main__":
     # ★ 2026-09-23：接入代码守卫（见 _msg_responder 注释）。
     try:
-        import codeguard as _codeguard
+        from util import codeguard as _codeguard 
         _codeguard.snapshot("market_scan")
     except Exception:  # noqa: BLE001
         pass

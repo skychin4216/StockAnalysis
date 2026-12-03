@@ -33,7 +33,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-import bootstrap as _bs_path  # noqa: E402
+from util import bootstrap as _bs_path # noqa: E402
 _bs_path.ensure_path()
 
 INTERVAL = 60

@@ -38,7 +38,7 @@ ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-import etf_holdings as EH          # noqa: E402
+from screen import etf_holdings as EH # noqa: E402
 from market import index_market_chart as IMC # noqa: E402
 import publish_candidates as PC    # noqa: E402
 from push import push_channel # noqa: E402

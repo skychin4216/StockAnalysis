@@ -47,7 +47,7 @@ def _simulate(snaps, avg0, qty0, cap_adds=3, add_frac=0.3, hold_days=250):
     if len(sel) < 30:
         return None
     n = len(sel)
-    import unwind as uw
+    from unwind.unwind import unwind as uw 
 
     res = {"C": dict(avg=avg0, adds=0, capital=0.0, be_day=None, tot=qty0),
            "A": dict(avg=avg0, adds=0, capital=0.0, be_day=None, tot=qty0, last_px=avg0),

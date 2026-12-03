@@ -36,7 +36,7 @@ DOWN_COLOR = "#2E7D32"    # 跌=绿
 MA5_COLOR = "#F9A825"
 MA20_COLOR = "#1E88E5"
 
-from prod_paths import pick_charts_dir  # noqa: E402
+from util.prod_paths import pick_charts_dir  # noqa: E402
 OUT_DIR = pick_charts_dir()
 
 _IMAGE_LIMIT = 2 * 1024 * 1024      # 企微 image 消息硬上限

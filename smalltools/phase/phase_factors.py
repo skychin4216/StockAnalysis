@@ -36,7 +36,7 @@ sys.path.insert(0, TOOLS)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 
 # ── 权重（来自已验证的前向回测，勿随手改）──────────────────────────────

@@ -45,7 +45,7 @@ ACCOUNTS = os.path.join(ROOT, "data", "_holdings_accounts.json")
 # 2026-11-18 冗余清理：账户标签统一走 _account_labels（FALLBACK 保持 main/quant_auto 同值，
 # 账本分组键不变，无需迁移历史 records.jsonl）。
 try:
-    import account_labels as _ACCT_LABELS
+    from util import account_labels as _ACCT_LABELS 
     ACCOUNT_LABELS = dict(_ACCT_LABELS.FALLBACK)
 except Exception:  # noqa: BLE001
     ACCOUNT_LABELS = {"main": "apk 精选", "quant_auto": "pc 精选"}

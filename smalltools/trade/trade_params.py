@@ -31,7 +31,7 @@ ROOT = os.path.normpath(os.path.join(HERE, ".."))
 for _p in (HERE, ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import bootstrap as _bootstrap  # noqa: E402
+from util import bootstrap as _bootstrap # noqa: E402
 _bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
 
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
@@ -546,7 +546,7 @@ def win_rate(codes):
 # 不再写死 main/quant_auto —— PC 新增账户也能同步显示。
 def account_label(acc):
     try:
-        import account_labels as _AL
+        from util import account_labels as _AL 
         return _AL.label(acc or "main")
     except Exception:  # noqa: BLE001
         return acc or "apk 精选"
@@ -602,7 +602,7 @@ def build_rows(is_tt=True, store=None):
             # 2026-11-11：解套页里 T+0 新仓 / 浅亏不输出「加仓摊低·反弹减仓」
             gate_note = ""
             try:
-                import hold_age as HA
+                from screen import hold_age as HA 
                 _ok, _gw, _age = HA.unwind_eligible(h, pnl)
                 if not _ok:
                     gate_note = "🆕 " + _gw

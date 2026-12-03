@@ -43,7 +43,7 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 
-from prod_paths import review_dir  # noqa: E402
+from util.prod_paths import review_dir  # noqa: E402
 
 REPO_ROOT = _ROOT
 LEDGER_DIR = os.path.join(REPO_ROOT, "data", "t_ledger")

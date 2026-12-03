@@ -41,7 +41,7 @@ class _ScanThread(QThread):
 
     def run(self):
         try:
-            import bootstrap as _bootstrap
+            from util import bootstrap as _bootstrap 
             _bootstrap.ensure_path()
             import strong_pattern as sp
             self.done.emit(sp.scan(only_main=self.only_main), "")

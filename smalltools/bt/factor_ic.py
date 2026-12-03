@@ -42,7 +42,7 @@ for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 
-import alpha158 as A158
+from ai import alpha158 as A158 
 
 OUT_DIR = _os.path.join(_ROOT, "data")
 
@@ -204,7 +204,7 @@ def save(rep, ic, dec, meta, label, out_csv=None, out_md=None):
                     meta.get("codes"), meta.get("rows"), meta.get("start"), meta.get("end")),
                  "",
                  "口径出处：Qlib `score_ic.py::IC` / `evaluate.py::pred_ic, pred_icir`；"
-                 "因子定义见 `smalltools/alpha158.py`。",
+                 "因子定义见 `smalltools/ai/alpha158.py`。",
                  "", "| 因子 | IC均值 | ICIR | t值 | IC>0占比 | 分层单调性 | Q9-Q0 |",
                  "|---|---|---|---|---|---|---|"]
         for _, r in top.iterrows():

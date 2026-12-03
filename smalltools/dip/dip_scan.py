@@ -31,7 +31,7 @@ for _p in (HERE, ROOT):
 
 # 2026-12-02：smalltools 子目录重构后，懒加载的 _hot_sector_pool 需一级子目录在 path 上
 try:
-    import bootstrap as _bs_path
+    from util import bootstrap as _bs_path 
     _bs_path.ensure_path()
 except Exception:
     pass

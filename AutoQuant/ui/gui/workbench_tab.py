@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """「我的工作台」统一回测 Tab（exe 侧，对应 APK 我的工作台 回测能力）。
 
-封装 smalltools/workbench.py 四策略回测：选股 / 做T / 解套 / 抄底。
+封装 smalltools/workbench/workbench.py 四策略回测：选股 / 做T / 解套 / 抄底。
 子进程运行，stdout 实时回填到文本框，不阻塞 UI。
 
 另含「成本分析」页：调 smalltools/_chip_dist.summary 输出
@@ -189,7 +189,7 @@ class WorkbenchBacktestTab(QTabWidget):
         start = self.ed_start.text().strip()
         end = self.ed_end.text().strip()
         dynamic = self.chk_dyn.currentText().startswith("开")
-        wb = os.path.join(_SMALL, "workbench.py")
+        wb = os.path.join(_SMALL, "workbench/workbench.py")
         args = [sys.executable, wb, "--strategy", strat, "--start", start, "--end", end]
         if strat == "trade" and dynamic:
             args.append("--dynamic")

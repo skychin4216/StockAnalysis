@@ -111,7 +111,7 @@ def export_control_holdings_risk(holdings, asof=None,
     if not acts:
         return []
     try:
-        from industry_map import build_industry
+        from util.industry_map import build_industry
         ind_map = build_industry() or {}
     except Exception:
         ind_map = {}

@@ -57,7 +57,7 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 ROOT = _bs_path.ensure_path()
 APP_CONFIG_PATH = os.path.join(ROOT, "app", "src", "main", "assets", "data", "app_config.json")
 if getattr(sys, "frozen", False):
@@ -191,7 +191,7 @@ def load_cloud_config():
         mk = _load_master_key()
         if mk:
             try:
-                from secrets_util import decrypt_payload
+                from util.secrets_util import decrypt_payload
                 plain = json.loads(decrypt_payload(cfg["secret_enc"], mk))
                 cfg["secret_id"] = cfg["secret_id"] or plain.get("cloud_sync.secret_id", "")
                 cfg["secret_key"] = cfg["secret_key"] or plain.get("cloud_sync.secret_key", "")

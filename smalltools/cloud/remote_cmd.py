@@ -34,7 +34,7 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import bootstrap as _bs_path                    # noqa: E402
+from util import bootstrap as _bs_path # noqa: E402
 ROOT = _bs_path.ensure_path()
 
 from pick import pick_codes as PC # noqa: E402

@@ -30,7 +30,7 @@ TOOLS=os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 ROOT=_bs_path.ensure_path()
 from kline import kline_store as K 
 from phase import phase4_indicators as PI 

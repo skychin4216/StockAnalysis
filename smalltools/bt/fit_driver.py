@@ -38,7 +38,7 @@ r1 = subprocess.run([PY, "-u", "bt/walk_forward.py"],
 print("[fit] ① 结束 rc=%s" % r1.returncode, flush=True)
 
 print("[fit] ② 导出 backtest_params.json", flush=True)
-r2 = subprocess.run([PY, "-u", "export_params.py"], check=False)
+r2 = subprocess.run([PY, "-u", "util/export_params.py"], check=False)
 print("[fit] ② 结束 rc=%s" % r2.returncode, flush=True)
 
 subprocess.run(["git", "add", "app/src/main/assets/backtest_params.json"],

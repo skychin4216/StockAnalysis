@@ -563,7 +563,7 @@ python year_backtest.py > out_year.txt
   （动量5/20/60、反转20、波动20、量比5/20、RSI6、MA20乖离、距60/250日高、振幅20、换手均值），
   离线可算。PC 端「🧪 因子」才是 158 因子 IC/ICIR + LGBM（手机算不动）。
 - **auction.py（新）**：集合竞价 L1 因子 —— 只用 Level-1 就能算的两件事。
-  `python smalltools/auction.py [--live] [--bt] [--probe] [--record] [--codes 600188,002142] [--json]`
+  `python smalltools/screen/auction.py [--live] [--bt] [--probe] [--record] [--codes 600188,002142] [--json]`
   · `gap% = 今开/昨收−1`（09:25 撮合价）：**历史可回算**，`--bt` 全池分桶（33.4 万采样，基准=开盘价买入）：
     低开越多越好 —— `gap<=-5` T+5 **+4.57%**/胜率50.6%、`-5~-3` +1.02%、`-1~0` +0.45%；
     高开 `>=+5` 当日 T+1 **-0.84%**、`+3~+5` 胜率仅 46.8% → **追高开是亏的**，与「低开高走」一致。
@@ -619,7 +619,7 @@ python year_backtest.py > out_year.txt
 
 - **core/auction_feed.py（新，2026-11-05）**：集合竞价数据**中间层 wrapper**。`AuctionQuote`/`AuctionSnapshot` 统一契约 + `capabilities` 能力位（区分 L2 真值 / L1 / proxy / offline）+ 降级链 `broker_l2 → eastmoney → tencent_l1 → offline`；`AuctionFeed(chain).fetch()/status()`。⚠ `broker_l2` 默认禁用，需 `AUCTION_USE_L2=1`（装了 xtquant ≠ 有 L2 权限/QMT 登录）。解决「券商源与免费源不可无感互换」。见手册 §40.1。
 - **core/preview.py（新，2026-11-05）**：`core` 层**只读预览门面**，`from core import preview_auction_leaders, preview_auction_feed`。`preview_auction_leaders(codes=, top=, asof=, offline=, save=, min_gap=, include_direct=)`；绝不写生产状态/不生成订单，`save=True` 只落 `data/_auction_leaders/YYYY-MM-DD.jsonl`。`direct_preview` 与生产 `direct_hits()` 同口径（stable 默认放行 / leader 默认关闭）。`core/__init__.py` 用 `__getattr__` 惰性导出，避免 `import core` 拉起全部依赖。
-- **auction_leader.py（新，2026-11-05）**：**9:25 竞价龙头**算法单一事实源。无未来函数：只用撮合价(=当日 `open`)、竞价横截面、t-1 及以前日线（`enrich_with_history()` 补 glue/c20/prev_limit_days/sector_med_c20）。`score_quotes()` 六维打分 → `is_true_dragon()` 真龙头 → **`is_stable_entry()` 唯一默认自动进订单层**（仅「竞价涨幅≥2% + 均线粘合≤4%」）→ `direct_hits(mode=on/report/off, leader_boost=)` → `record()/load_daily()` 台账。阈值由 `data/_stats/auction_leader_reference.json` 覆盖 `DEFAULT_REF`。CLI `python smalltools/auction_leader.py --direct --asof YYYY-MM-DD`。见手册 §40。
+- **auction_leader.py（新，2026-11-05）**：**9:25 竞价龙头**算法单一事实源。无未来函数：只用撮合价(=当日 `open`)、竞价横截面、t-1 及以前日线（`enrich_with_history()` 补 glue/c20/prev_limit_days/sector_med_c20）。`score_quotes()` 六维打分 → `is_true_dragon()` 真龙头 → **`is_stable_entry()` 唯一默认自动进订单层**（仅「竞价涨幅≥2% + 均线粘合≤4%」）→ `direct_hits(mode=on/report/off, leader_boost=)` → `record()/load_daily()` 台账。阈值由 `data/_stats/auction_leader_reference.json` 覆盖 `DEFAULT_REF`。CLI `python smalltools/screen/auction_leader.py --direct --asof YYYY-MM-DD`。见手册 §40。
 - **auction_leader_bt.py（新，2026-11-05）**：严格竞价回测。买=当日 `open`(9:25 撮合价)、卖最早 T+1 收盘（A股 T+1）、情绪用 `emos[t-1]`；⚠ **板块横截面必须喂全池有效 gap**，过滤候选只能在打分之后（否则 `sector_breadth` 恒 100% 是伪特征）。分三段 `2019-2026 / 2019-2023 / 2024-2026` 防 regime 过拟合。用法 `python smalltools/bt/auction_leader_bt.py --start 2019-01-01`；输出 `data/_stats/auction_leader_bt.json`（分桶）、`data/_stats/auction_leader_reference.json`（生产读）、`data/_auction_leaders/leaders_history.jsonl`（5,638 行前向收益）。实测全量直达 T+5 +3.28%/胜50.2%/回撤 -5.82% vs 基线 +1.25%/48.2%/-7.66%。★ 被数据推翻、不得上线的假设见手册 §40.4：板块共振≥70%、情绪阶段屏蔽、Top3/Top5 精选、粘合+高开≥7%（全量 +19.87% 但近端仅 +1.52%）。
 - **_publish_candidates.apply_auction_direct()（改，2026-11-05）**：9:25~9:45 幂等生成当日竞价台账，把 stable 层并入 `groups["短线"]` 最前 → 推送 / COS / APK「PC候选」同步消费；`AutoQuant/usecase_screen.py` 把同一份 `direct_hits()` 并入 `result["短线"]` → `dag_screen_latest.json` 的**当日生成订单**。两处按 code 去重，台账缺失（历史 asof / 非交易日）零影响、不破坏既有 DAG 回测。开关 `AUCTION_DIRECT=on/report/off`、`AUCTION_DIRECT_LEADER=1`。见手册 §40.5。
 
@@ -655,7 +655,7 @@ python year_backtest.py > out_year.txt
 
 
 ## 2026-11-07 即时同步与通知可视化脚本
-- smalltools/useful_cols.py：19 列主表单一事实源；project(picks_doc) 输出邮件/CSV/COS/APK 共用列。
+- smalltools/util/useful_cols.py：19 列主表单一事实源；project(picks_doc) 输出邮件/CSV/COS/APK 共用列。
 - smalltools/push/push_bundle.py：build_and_upload / update_picks_from_codes；每次远程 candidates 推送前立即上传 push_latest.json。
 - smalltools/cloud_download.py --apk-picks：手动同步 apk_picks_latest.json；sync_holdings_if_changed 每轮自动调用。
 - app/.../AutoPickScheduler.kt：交易时段后台自动选股、写 APK 精选、上行 COS。
@@ -678,7 +678,7 @@ python year_backtest.py > out_year.txt
 - `smalltools/pick/pick_accuracy_real.py`（新）：吃 `smalltools/data/round_tables/*.csv` 真实推送主表（只保留选股段、按日期+代码去重）+ `data/apk_picks/orders.jsonl` + `pick_history_ledger.jsonl`，算 D+1/3/5/10 合格率与盈亏比。`--start/--end/--all-history/--out/--no-store`。复现见 `docs/量化统计与算法手册.md §49`。
 - `smalltools/push/push_drill.py`（新）：四类推送链路演练（盘前 / 盘中选股 / 盘中总结 / 收盘总结），`--dry` 预演、`--push` 实发（进程内设 `PUSH_DEBUG=1` 放行非交易日门控）、`--no-round` 跳过整轮选股；失败降级发同类摘要。
 - `smalltools/market/index_market_chart.py`：新增 `load_gold_snaps()`（读 `AutoQuant/data/cache/macro_gold.csv`，缓存 `data/_index_gold.json`）与 `_gold_series()`（按 A 股交易日 ffill 对齐），归一化折线图 / 同轴日K蜡烛图都并入 COMEX 黄金。验证：`render_png(data=...)` / `render_pct_png(data=...)` 的 series 应含 6 条。
-- `smalltools/daily_intel.py`：`PICK_FIELDS` 全字段落盘 + `enrich_picks()` 用 kline_store 补 price/chg5/chg20/dd60/shape + 同日空池防覆盖；`render_pick_table()` 渲染前统一兜底。
+- `smalltools/news/daily_intel.py`：`PICK_FIELDS` 全字段落盘 + `enrich_picks()` 用 kline_store 补 price/chg5/chg20/dd60/shape + 同日空池防覆盖；`render_pick_table()` 渲染前统一兜底。
 - `smalltools/publish_candidates.py`：`_render_pre_pick_from_bundle()` 盘前空池回退 19 列主表出图；盘前/指数图文案加黄金；`--interval` 默认 600。
 - `smalltools/daemon/daemon_ctl.py`：publish 守护显式 `--interval 600`（与 APK 一致）。
 - APK：`service/PickAlert{Store,OverlayView,OverlayService}.kt`（maosheng 悬浮设计移植）、Manifest 权限/服务、`SettingsFragment` 开关+授权、`MainActivity` 前后台启停、`PushBundleIngest.render()` 实时重绘、`AutoPickRhythm` 唤醒点补 09:00/15:00/15:10。
@@ -731,10 +731,10 @@ python year_backtest.py > out_year.txt
   **每 10 个交易日价格快照**（`data/_dividend_track.json`，永久保留 → 一年 ≈25 次，满足「至少观察一年」）+
   **换仓写记录**（`data/_dividend_replacements.jsonl`；新候选得分须高出现任最低 ≥ REPLACE_MARGIN=1.5 才换，防抖）。
   `update_selection_and_track()` 已挂 `run_daily()`（守护 15:20 复盘分支）。
-- `smalltools/ambush_rank.py`（增）：`record_history()` 每日 TOP10 快照（`data/_radar_top10_hist.jsonl`，同日覆盖）
+- `smalltools/screen/ambush_rank.py`（增）：`record_history()` 每日 TOP10 快照（`data/_radar_top10_hist.jsonl`，同日覆盖）
   + `track_stats()` 当前 TOP10 逐票「首次入榜日/入榜价/现价/入榜后 D+1~D+5」。
   `--save/--upload` 时自动记快照；守护 15:20 也兜底调用。
-- `smalltools/stats_workbench.py`（增）：`dividend.{top,picks,track,replacements,track_interval}`
+- `smalltools/workbench/stats_workbench.py`（增）：`dividend.{top,picks,track,replacements,track_interval}`
   （top=命中名单前 10，回应「命中 20 只具体是哪些」）+ 新 `radar` 段（TOP10 + 榜后 5 日走势）。
 - `smalltools/publish_candidates.py`（增）：15:20 复盘分支追加 雷达快照 + 后台子进程重跑
   `stats_workbench.py --upload`（APK 统计页自动拿到新字段）。
@@ -816,7 +816,7 @@ python year_backtest.py > out_year.txt
 - smalltools/first_limit_bt.py：_stats() 增加 合格率/良率/优秀率/出色率（沿用 _pick_grade 四档
   0.1/1/3/5%，判定=D+1~D+5 区间最高价）+ 持有口径三率（D+5 收盘）+ 盈亏比；
   --since 2008-01-01 全历史 + rows_by_year_W5 分年表；JSON 补 n/conclusion 规范字段。
-- smalltools/stats_workbench.py：_first_limit_section() 透传 by_year/since/stocks → workbench_stats.json（--upload 已上传 COS）。
+- smalltools/workbench/stats_workbench.py：_first_limit_section() 透传 by_year/since/stocks → workbench_stats.json（--upload 已上传 COS）。
 - APK StrategyImportFragment：新增「九、🌡 首板年度温度计（2008~今）」表（年份/n/合格率/良率/优秀率/优(持有)/连2板/连3板/D5胜/均D5）；
   DownloadResultView.workbenchSections 同款年度表。
 - smalltools/first_limit_combo_bt.py（新，正式脚本）：首板 × 新龙头(_dragon_head.score_at confirm=False) ×
@@ -1107,8 +1107,8 @@ python year_backtest.py > out_year.txt
 - 反事实（代码重算）：跳过「下行+高波」/ 只做最强周期 / 紧止损 -5% / 只买距 60 日高 -20%~0
 - 多 Agent：择时 / 选股 / 风控 / 反事实 归因官 -> AQA 置信度+打回 -> SCL 链路自检 -> 进化提案（白名单参数单变量）
 - 产出：`data/_postmortem/ledger.jsonl`（证据账本，可回填实验结果）+ `docs/refer_docs/postmortem_YYYYMMDD.md`
-- 用法：`python smalltools/postmortem_agents.py --days 120`（纯规则，零 LLM）
-  `python smalltools/postmortem_agents.py --days 120 --llm auto`（走 AutoQuant/autoquant/ai_config 的 provider）
+- 用法：`python smalltools/ai/postmortem_agents.py --days 120`（纯规则，零 LLM）
+  `python smalltools/ai/postmortem_agents.py --days 120 --llm auto`（走 AutoQuant/autoquant/ai_config 的 provider）
   ⚠ ai_config 的模型字段是 `default_model`（不是 `model`），key 不全时脚本会自动退化为规则归因并打印原因。
 
 ## ma_stack_bt.py（2026-11-14 新增）
@@ -1147,7 +1147,7 @@ python year_backtest.py > out_year.txt
 - 六种算法：TREND_FOLLOW / SCALE_OUT / INTRA_T / PANIC_REBOUND / LEFT_DIP_WAIT / STAND_ASIDE
 - 已接入 `_t_range.build_plan` → `data/t_plans/<date>.json` 的 `algo` 字段；APK 镜像 `PositionAdvice.route()`
 - 结论表写 `docs/量化统计与算法手册.md §65`
-- 用法：`python smalltools/strategy_router.py 600141 300750`（不带参数=全部持仓）
+- 用法：`python smalltools/screen/strategy_router.py 600141 300750`（不带参数=全部持仓）
 
 ## algo_ab_bt.py（2026-11-14 新增）
 

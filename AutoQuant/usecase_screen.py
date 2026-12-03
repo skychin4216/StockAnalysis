@@ -457,7 +457,7 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
     _auction_mode = os.environ.get("AUCTION_DIRECT", "on").strip().lower()
     if _auction_mode != "off":
         try:
-            import auction_leader as _AL
+            from screen import auction_leader as _AL 
             _hits = _AL.direct_hits(
                 asof=asof, mode=_auction_mode,
                 leader_boost=(os.environ.get("AUCTION_DIRECT_LEADER") == "1"))

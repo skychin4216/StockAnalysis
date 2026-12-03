@@ -41,7 +41,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 # 2026-12-02：smalltools 子目录重构后，懒加载的 _dilution_feed 需一级子目录在 path 上
 try:
-    import bootstrap as _bs_path
+    from util import bootstrap as _bs_path 
     _bs_path.ensure_path()
 except Exception:
     pass
@@ -277,7 +277,7 @@ def fetch_dividends(codes, ttl_hours=12):
 
 def quotes(codes):
     try:
-        from rt_quote import rt_quote
+        from market.rt_quote import rt_quote
         return rt_quote(codes) or {}
     except Exception:  # noqa: BLE001
         return {}

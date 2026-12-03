@@ -204,7 +204,7 @@ def bottom_reversal_setup(snaps: List[dict], chip: Optional[Dict] = None,
                 "main_state": "", "reasons": ["日线不足60根"]}
 
     reasons: List[str] = []
-    import reversal_patterns as RP
+    from signals import reversal_patterns as RP 
     try:
         rp = RP.detect(snaps)
     except Exception as e:  # noqa: BLE001

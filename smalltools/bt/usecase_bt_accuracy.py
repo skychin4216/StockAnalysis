@@ -49,7 +49,7 @@ for _p in (HERE, USECASES):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from prod_paths import bt_accuracy_dir  # noqa: E402
+from util.prod_paths import bt_accuracy_dir  # noqa: E402
 OUT_DIR = bt_accuracy_dir()
 HIST_JSONL = os.path.join(OUT_DIR, "history.jsonl")
 LATEST_JSON = os.path.join(OUT_DIR, "latest.json")

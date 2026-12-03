@@ -3,7 +3,7 @@
 
 测的是**本次改过的部分**：机构意图四态（对齐 APK）+ K线形态（改用 _near_pattern_tail
 同口径）+ 八项合成（基准 50）。商品链 / 港股两个因子**没有历史时序**，不参与本次回测
-（已建 smalltools/factor_snap_log.py 逐日落库攒样本）。
+（已建 smalltools/ai/factor_snap_log.py 逐日落库攒样本）。
 
 执行口径：**限价单**（与 t_decision.py --validate 完全一致，挂单未触发即不成交、不送收益）
   正T：低吸挂 open*(1-entry)，当日最低触及才买入；

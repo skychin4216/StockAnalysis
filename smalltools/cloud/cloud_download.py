@@ -41,7 +41,7 @@ TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import bootstrap as _bs_path
+from util import bootstrap as _bs_path 
 REPO_ROOT = _bs_path.ensure_path()
 from cos_utils import load_cloud_config, require_config, request  # noqa: E402
 

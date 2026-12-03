@@ -26,7 +26,7 @@ sys.path.insert(0, HERE); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
 from kline import kline_store as K 
 from sector.sector_extra_map import EXTRA_SECTORS
 from wave.wave_sector_atr_fit import build, exit_atr
-from kechuang_gate_verify import kc_states
+from screen.kechuang_gate_verify import kc_states
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'deep_final_bt.json')
 COST = 0.3
