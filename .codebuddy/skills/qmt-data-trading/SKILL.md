@@ -5,17 +5,17 @@ description: QMT（迅投极简版 XtItClient）数据获取、历史补全、�
 
 # QMT 数据与交易技能（StockAnalysis）
 
-> 单一事实源。任何 QMT 相关问题先读本 skill，再按需查 `docs/architecture/exe_qmt_bridge_architecture.md`
+> 单一事实源。任何 QMT 相关问题先读本 skill，再按需查 `docs/architecture/exeqmt_bridge_architecture.md`
 > 与 `docs/QMT接入操作手册.md`。最后更新：2026-11-29。
 
 ## 0. 三十秒判断：你现在该走哪条路
 
 | 你的问题 | 直接用 |
 |---|---|
-| QMT 在不在跑 / 什么版本 / 历史导出到哪了 | `python smalltools/qmt/_qmt_status.py` |
-| 历史卡在 140/830，票的 K 线只有 2025 起 | **本 skill §4**：先 `_qmt_dat_import.py --all --apply` 从本地 DAT 补 |
+| QMT 在不在跑 / 什么版本 / 历史导出到哪了 | `python smalltools/qmt/qmt_status.py` |
+| 历史卡在 140/830，票的 K 线只有 2025 起 | **本 skill §4**：先 `qmt_dat_import.py --all --apply` 从本地 DAT 补 |
 | xtdata 报「无法连接xtquant服务」 | **本 skill §3.3**：极简版没开 xtdata 服务，走内置策略桥接或 DAT，不要死磕 |
-| 今天 K 线 / 分钟线 / 指数快照 | `qmt/_qmt_store_sync.py` / `qmt/_qmt_minute_sync.py` / `qmt/_qmt_snapshot.py`（§5） |
+| 今天 K 线 / 分钟线 / 指数快照 | `qmt/qmt_store_sync.py` / `qmt/qmt_minute_sync.py` / `qmt/qmt_snapshot.py`（§5） |
 | 下单没反应 / 全 BLOCKED / 废单 / 撤单失败 | **本 skill §6**（心跳 30s + HMAC + token 三闸，fail-closed） |
 | 想跑 2008 起全池回测 | `DATA_SOURCE=OFFLINE` 用 `data/kline_store.json`（839 只）；QMT 档只有 140 只且断链即抛 |
 
@@ -23,15 +23,15 @@ description: QMT（迅投极简版 XtItClient）数据获取、历史补全、�
 
 | 体系 | 运行位置 | 入口 | 现状 |
 |---|---|---|---|
-| **内置策略文件桥接**（主线） | QMT 客户端进程内 `ContextInfo` | `core/qmt/WBO.py` → `data/_qmt_bridge/*.json` | ✅ 可用，心跳/下单/日线/分钟线/财务/持仓全走这里 |
+| **内置策略文件桥接**（主线） | QMT 客户端进程内 `ContextInfo` | `core/qmt/WBO.py` → `data/qmt_bridge/*.json` | ✅ 可用，心跳/下单/日线/分钟线/财务/持仓全走这里 |
 | **外部 xtquant 直连** | 独立 Python 进程 | `from xtquant import xtdata, trader` | ❌ 当前不通（见 §3.3） |
 
-- 客户端：`D:\QMT\bin.x64\XtItClient.exe`（**极简版**）。仓库有符号链接 `_qmt_readonly -> /d/QMT`。
+- 客户端：`D:\QMT\bin.x64\XtItClient.exe`（**极简版**）。仓库有符号链接 `qmt_readonly -> /d/QMT`。
 - 仓库内策略单一事实源：`core/qmt/WBO.py`（1104 行）。QMT 编辑器必须 Ctrl+A 粘贴重编译；`init()` 打 banner `[StockAnalysis][WBO_BUILD] v20261128a`，日志里没有 = 跑的是旧代码。
 - **WBO 是下单执行器 + 数据导出器，不是选股策略**（选股在 PC 侧 XML DAG）。
 - ⚠ 策略内 **禁用** `get_market_data_ex`（该 QMT build 的 `field_list=` 有 bug，`WBO.py:114`）；只能用 `get_market_data2`。
 
-## 2. 桥接文件地图（`data/_qmt_bridge/`）
+## 2. 桥接文件地图（`data/qmt_bridge/`）
 
 **写权归属必须遵守**：QMT 独占 `qmt_kline_store.json` / `fills.json` / 各类 export；PC 独占 `orders.json` / 心跳 / 请求类文件。
 
@@ -56,7 +56,7 @@ description: QMT（迅投极简版 XtItClient）数据获取、历史补全、�
 | `pool_export.json` | PC→QMT | `{codes:[841只 QMT格式]}` |
 | `sim_audit.json` | PC | 订单/成交/日志/台账四源对账 |
 
-完整表见 `docs/architecture/exe_qmt_bridge_architecture.md:8-34`。
+完整表见 `docs/architecture/exeqmt_bridge_architecture.md:8-34`。
 
 ## 3. 数据接口清单（按可用性排序）
 
@@ -77,7 +77,7 @@ ctx.get_market_data2(fields, codes, period, '20080101', today, -1, 'none', False
 
 ### 3.2 QMT 本地 DAT（不依赖任何服务，补历史首选）
 路径：`D:\QMT\datadir\{SH|SZ}\86400\{6位代码}.DAT`（实测 846 个文件）。
-格式（`smalltools/qmt/_qmt_dat_import.py` 已解析，401/401 收盘与 kline_store 吻合）：
+格式（`smalltools/qmt/qmt_dat_import.py` 已解析，401/401 收盘与 kline_store 吻合）：
 - 8 字节头 + **定长 64 字节/记录**；
 - `<5i` = `[t, open, high, low, close]`，OHLC 整数 ×0.001 元；
 - 成交量 = 记录内 `off+24` 的 int（股）；
@@ -85,17 +85,17 @@ ctx.get_market_data2(fields, codes, period, '20080101', today, -1, 'none', False
 - 过滤 `close<=0 / volume<=0 / 日期>今天 / |日涨跌|>21%`。
 
 ```bash
-python smalltools/qmt/_qmt_dat_import.py --probe 600127        # 探单只根数/范围
-python smalltools/qmt/_qmt_dat_import.py --all                 # dry-run 看能补多少
-python smalltools/qmt/_qmt_dat_import.py --all --apply         # 补进 data/kline_store.json（先备份！）
-python smalltools/qmt/_qmt_dat_import.py --codes 300024 --apply --force
+python smalltools/qmt/qmt_dat_import.py --probe 600127        # 探单只根数/范围
+python smalltools/qmt/qmt_dat_import.py --all                 # dry-run 看能补多少
+python smalltools/qmt/qmt_dat_import.py --all --apply         # 补进 data/kline_store.json（先备份！）
+python smalltools/qmt/qmt_dat_import.py --codes 300024 --apply --force
 ```
 - 默认只补 kline_store 缺失的**更早**日期，`--force` 覆盖已有。
 - 实测 2026-11-29：188 只可补；金健米业 sh600127 402→6788 根（1998 起）；机器人 sz300024 DAT 仅 1 天未补到。
 - ⚠ `--apply` 前务必 `cp data/kline_store.json data/kline_store.json.bak_<date>`。
 
 ### 3.3 外部 xtdata（当前不通，知道何时能用）
-`smalltools/qmt/_qmt_import.py:94-110,146-150`、`core/broker_api/qmt_quote.py`：
+`smalltools/qmt/qmt_import.py:94-110,146-150`、`core/broker_api/qmt_quote.py`：
 ```python
 xtdata.download_history_data(code, '1d', '20080101', '20261129')
 xtdata.get_market_data_ex([], [code], period='1d', start_time=..., end_time=...)
@@ -103,7 +103,7 @@ xtdata.get_full_tick(codes)   # L2 五档
 ```
 - **可用条件**：券商开 miniqmt 权限 + 启动 `D:\QMT\bin.x64\XtMiniQmt.exe` + quant 服务 `0.0.0.0:58610` 监听。
 - 当前只跑 `XtItClient.exe` → 报 `无法连接xtquant服务，请检查QMT-投研版或QMT-极简版是否开启`。
-- `qmt/_qmt_import.py` CLI：`--stat` 探针 / `--codes` / `--codes-file` / `--from-store --limit N` / `--period {1,5,15,30,60}` / `--start` / `--end` / `--force`；输出 `data/intraday_qmt/{secid}_{period}.json`。
+- `qmt/qmt_import.py` CLI：`--stat` 探针 / `--codes` / `--codes-file` / `--from-store --limit N` / `--period {1,5,15,30,60}` / `--start` / `--end` / `--force`；输出 `data/intraday_qmt/{secid}_{period}.json`。
 - 不要为了取数去开 miniqmt：手册 §9.1 明确仅有客户端 + 内置策略足够。
 
 ## 4. 历史不全的解锁流程（QMT_HIST 卡 140/830）
@@ -111,37 +111,37 @@ xtdata.get_full_tick(codes)   # L2 五档
 **根因**：极简版策略内 `get_market_data2(fill_data=True)` 只能读本地已下载数据；830 只请求里只有 140 只本地有数据，创业板/科创票多为未订阅/未下载 → 返回空。
 
 处理顺序：
-1. `python smalltools/qmt/_qmt_status.py` 看版本 banner / `done` / `skipped`。
-2. `python smalltools/qmt/_qmt_history_sync.py --status` 看导出进度。
+1. `python smalltools/qmt/qmt_status.py` 看版本 banner / `done` / `skipped`。
+2. `python smalltools/qmt/qmt_history_sync.py --status` 看导出进度。
 3. **补数据**：`--all --apply` 从 DAT 补（§3.2）；补不到的票（DAT 只有几字节）必须在 QMT 客户端「数据管理」手动下载沪深日线。
 4. 全池回测不要等 QMT：`DATA_SOURCE=OFFLINE python ...` 直接用 839 只离线库（§7）。
-5. 请求文件卡死时 `qmt/_qmt_history_sync.py --request` 重新生成 830 只全池请求；`--promote` 在 QMT 全池完成后把 qmt_kline_store 转正为默认源。
+5. 请求文件卡死时 `qmt/qmt_history_sync.py --request` 重新生成 830 只全池请求；`--promote` 在 QMT 全池完成后把 qmt_kline_store 转正为默认源。
 
-## 5. 脚本路由表（20 个 `_qmt*.py`，按场景选）
+## 5. 脚本路由表（20 个 `qmt_*.py`，按场景选）
 
 **状态 / 诊断**
-- `qmt/_qmt_status.py`：全景状态**第一命令**，`--json`。
-- `qmt/_qmt_preflight.py`：开盘前 6 项预检（桥接文件/心跳/密钥/闸/残留单/选股）。
-- `qmt/_qmt_probe.py` / `_qmt_history_probe.py`：对比本地 store 与桥接 K 线根数/起点。
+- `qmt/qmt_status.py`：全景状态**第一命令**，`--json`。
+- `qmt/qmt_preflight.py`：开盘前 6 项预检（桥接文件/心跳/密钥/闸/残留单/选股）。
+- `qmt/qmt_probe.py` / `qmt_history_probe.py`：对比本地 store 与桥接 K 线根数/起点。
 
 **数据同步**
-- `qmt/_qmt_store_sync.py`：当日根 → `kline_store.json`（占位根过滤 + 5 分钟新鲜度 + 文件锁）。
-- `qmt/_qmt_history_sync.py`：`--request / --status / --promote`，全历史请求管理。
-- `_qmt_dat_import.py`：DAT 补历史（§3.2）。
-- `_qmt_request.py`：`sh600103` 单票即时请求 / `--list` / `--clear`。
-- `qmt/_qmt_pool_export.py`：导出股池，`--include-midcap / --include-all`；历史导出期强制全板订阅。
-- `qmt/_qmt_minute_sync.py`：`--request [limit] [start] [end]` / `--check`，1m 历史。
-- `qmt/_qmt_snapshot.py`：`last_of / is_fresh / index_line`，指数闸门用。
-- `qmt/_qmt_data_source.py`：`bars/source/is_fresh/minute_bars` 统一分流，QMT 档断链返回空绝不回退。
+- `qmt/qmt_store_sync.py`：当日根 → `kline_store.json`（占位根过滤 + 5 分钟新鲜度 + 文件锁）。
+- `qmt/qmt_history_sync.py`：`--request / --status / --promote`，全历史请求管理。
+- `qmt_dat_import.py`：DAT 补历史（§3.2）。
+- `qmt_request.py`：`sh600103` 单票即时请求 / `--list` / `--clear`。
+- `qmt/qmt_pool_export.py`：导出股池，`--include-midcap / --include-all`；历史导出期强制全板订阅。
+- `qmt/qmt_minute_sync.py`：`--request [limit] [start] [end]` / `--check`，1m 历史。
+- `qmt/qmt_snapshot.py`：`last_of / is_fresh / index_line`，指数闸门用。
+- `qmt/qmt_data_source.py`：`bars/source/is_fresh/minute_bars` 统一分流，QMT 档断链返回空绝不回退。
 
 **交易闭环**
-- `qmt/_qmt_inner_config.py`：配置 + orders/fills/cancel 读写 + `live_token()` HMAC 签发 + 心跳；`--set k=v`。
-- `qmt/_qmt_fills_apply.py`：fills DEAL → `qmt_live` 事实源 → 推 APK；`--dry / --selftest`。
-- `qmt/_qmt_live.py`：`--sync / --merge / --show / --selftest` 真实持仓。
-- `qmt/_qmt_sim_positions.py --rebuild`、`qmt/_qmt_sim_to_view.py`、`qmt/_qmt_sim_audit.py`：模拟台账三源对账。
-- `qmt/_qmt_demo_flow.py --wait 2`：选股→挂单→撤单全流程演练；真闸开时 fail-closed 拒绝。
+- `qmt/qmt_inner_config.py`：配置 + orders/fills/cancel 读写 + `live_token()` HMAC 签发 + 心跳；`--set k=v`。
+- `qmt/qmt_fills_apply.py`：fills DEAL → `qmt_live` 事实源 → 推 APK；`--dry / --selftest`。
+- `qmt/qmt_live.py`：`--sync / --merge / --show / --selftest` 真实持仓。
+- `qmt/qmt_sim_positions.py --rebuild`、`qmt/qmt_sim_to_view.py`、`qmt/qmt_sim_audit.py`：模拟台账三源对账。
+- `qmt/qmt_demo_flow.py --wait 2`：选股→挂单→撤单全流程演练；真闸开时 fail-closed 拒绝。
 
-**外部 xtquant**：`qmt/_qmt_import.py`（§3.3）、`core/broker_api/{qmt,qmt_quote,xtquant_full,l2}.py`。
+**外部 xtquant**：`qmt/qmt_import.py`（§3.3）、`core/broker_api/{qmt,qmt_quote,xtquant_full,l2}.py`。
 
 ## 6. 下单链与 fail-closed（不要绕过）
 
@@ -162,11 +162,11 @@ PC orders.json(live=true, token, 心跳新鲜)
 
 | DATA_SOURCE | store_path | bars 来源 | 断链行为 |
 |---|---|---|---|
-| `QMT` | `data/_qmt_bridge/qmt_kline_store.json` | 只读 `kline_export.json` | **fail-closed**：文件不存在抛 `FileNotFoundError`，不新鲜抛 `RuntimeError`，绝不回退 |
+| `QMT` | `data/qmt_bridge/qmt_kline_store.json` | 只读 `kline_export.json` | **fail-closed**：文件不存在抛 `FileNotFoundError`，不新鲜抛 `RuntimeError`，绝不回退 |
 | `OFFLINE` | `data/kline_store.json` | 本地 | 回测/周末例外 |
 | `AUTO` | `data/kline_store.json` | QMT 新鲜优先，否则本地 | 静默回退 |
 
-- `QMT_WEEKEND_BACKUP=1`：仅当 `DATA_SOURCE=QMT` 且 qmt_kline_store 不存在时回退离线库；**生产守护不设**（仍 fail-closed）。`qmt/_qmt_status.py` 会标注 weekend_backup 防误判 QMT 在线。
+- `QMT_WEEKEND_BACKUP=1`：仅当 `DATA_SOURCE=QMT` 且 qmt_kline_store 不存在时回退离线库；**生产守护不设**（仍 fail-closed）。`qmt/qmt_status.py` 会标注 weekend_backup 防误判 QMT 在线。
 - `save_store()` 在 QMT 档**禁止写回**（保护 QMT 独占写）；维护脚本必须用 `OFFLINE`。
 - 全池历史回测一律 `DATA_SOURCE=OFFLINE`。
 
@@ -179,18 +179,18 @@ PC orders.json(live=true, token, 心跳新鲜)
 | 创业板/科创拉不到 | 只返回已订阅票历史；pool 默认仅主板 | 历史导出期强制全板订阅 / `--include-all` |
 | DAT 只有 1 天 | 本地未下载该票 | 客户端数据管理补下载；否则用新浪/腾讯兜底 |
 | 心跳过期全 BLOCKED | 30s TTL，PC 守护停 | 保持守护；查 `live_heartbeat.json` 的 ts |
-| 非交易时段 OHLC 全等/volume=0 | QMT 占位根 | 导出端双层过滤 + `_qmt_store_sync` 不写回 |
+| 非交易时段 OHLC 全等/volume=0 | QMT 占位根 | 导出端双层过滤 + `qmt_store_sync` 不写回 |
 | frozen exe 路径错 | `__file__` 指向 `_MEIPASS` | `STOCKANALYSIS_ROOT` / 多盘符候选定位 |
 | 周期选日线盘中不动 | 回测模式一根 K 一次 handlebar | 选 1 分钟或分笔 |
 
 ## 9. 自检命令（可直接复制）
 
 ```bash
-python smalltools/qmt/_qmt_status.py                    # 全景状态
-python smalltools/qmt/_qmt_preflight.py                 # 开闸前预检
-python smalltools/qmt/_qmt_history_sync.py --status     # 历史进度
-python smalltools/qmt/_qmt_dat_import.py --all --apply  # DAT 补历史（先备份）
-python smalltools/qmt/_qmt_probe.py                     # K线导出探针
-python smalltools/qmt/_qmt_snapshot.py                  # 快照自检
-python -u smalltools/qmt/_qmt_demo_flow.py --wait 2     # 挂单/撤单演练
+python smalltools/qmt/qmt_status.py                    # 全景状态
+python smalltools/qmt/qmt_preflight.py                 # 开闸前预检
+python smalltools/qmt/qmt_history_sync.py --status     # 历史进度
+python smalltools/qmt/qmt_dat_import.py --all --apply  # DAT 补历史（先备份）
+python smalltools/qmt/qmt_probe.py                     # K线导出探针
+python smalltools/qmt/qmt_snapshot.py                  # 快照自检
+python -u smalltools/qmt/qmt_demo_flow.py --wait 2     # 挂单/撤单演练
 ```

@@ -11,7 +11,12 @@
 | 生产脚本（守护/选股/信号/交易） | `smalltools/<功能>/` | 按功能分层，每个目录有 `README.md`，总览见 `smalltools/README.md`、`smalltools/ARCHITECTURE.md` |
 | **临时脚本 / 探针** | 仓库根 **`tmp/`** | 禁止再放 `smalltools/tmp/`（已删除）；用完转正进 `smalltools/<功能>/` 或删除 |
 | **测试输出 / 跑批日志 / 图表** | 仓库根 **`output/`** | 图表落 `output/diagrams/`；禁止再写 `smalltools/output/`、`smalltools/test_output/` |
-| 运行期记录（推送/扫描中间产物） | `smalltools/_records/` | 可随时清理 |
+| 运行期记录（推送/扫描中间产物） | `smalltools/_records/` | 历史资产，**保留参考不要删**；新代码不要再往这里加文件 |
+| 守护运行态 | `smalltools/daemon/run/` | pid/meta/log/lock/deps/节奏，可清 |
+
+**命名铁律（2026-12-03 用户要求）**：后期**新增的文件、文件夹一律不得以下划线 `_` 开头**。
+`_records/`、`_stats/`、`_records_bak_*` 等是历史遗留（保留参考、不再扩写），
+新脚本用 `probe_xxx.py` / `try_xxx.py` / 正式功能名，不要再用 `_tmp_`、`_probe_`、`_xxx` 这类前缀。
 
 ## 1. 项目一句话
 

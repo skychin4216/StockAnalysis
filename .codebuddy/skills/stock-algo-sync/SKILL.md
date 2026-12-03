@@ -71,11 +71,19 @@ SSA / 三层做T / 情景风控 / 相空间 / ARMA / VCP 全部只在 maosheng�
 ## 开发流程（用户 2026-10-14 明确约定）
 
 1. **smalltool 回测验证**：在 `smalltools/` 写/改算法，先跑回测确认无误
-   （如 `_bt_2020.py` / `_consensus_bt.py` / `_d5_isolation.py` / `_control_backtest.py`）。
+   （如 `bt/bt_2020.py` / `bt/ab/consensus_bt.py` / `bt/forward/bt_d5.py`）。
 2. **适配 APK**：把验证过的算法镜像到 Kotlin，保持参数/口径/列结构一致；
    `gradlew :app:compileDebugKotlin` 必须 BUILD SUCCESSFUL。
 3. **exe 共用**：exe 直接 `import` smalltools 模块（无需重写）；确认 `build_exe.bat`
-   已含该模块的 `--hidden-import`（已在 `_dip_confirm` / `_ssa` / `_dip_scan` 等加过）。
+   已含该模块的 `--hidden-import`（**必须包限定名**，如 `screen.quality_gate`）。
+
+### 新增文件放哪 / 怎么命名（2026-12-03 用户要求）
+
+- 算法脚本 → `smalltools/<功能>/`（如 `signals/` `screen/` `phase/` `t/`），每个目录有 `README.md`。
+- **新增文件、文件夹一律不得以下划线 `_` 开头**。历史遗留（`_records/`、`data/_stats/` 等）保留参考、不再扩写。
+- 临时脚本 → 仓库根 `tmp/`；测试输出/日志/图表 → 仓库根 `output/`（图落 `output/diagrams/`）；**禁止**再写进 `smalltools/`。
+- 路径常量只用 `TOOLS`（smalltools 根）/ `ROOT`（仓库根），不要写 `os.path.dirname(__file__)`。
+
 
 ## 验证清单
 

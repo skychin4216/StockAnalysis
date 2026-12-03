@@ -39,7 +39,10 @@ StockAnalysis 项目会持续产出**大盘环境与选股行为的实证统计*
    - **操作建议**（基于证据的可执行规则）。
    - **复现命令**（贴脚本调用，加到 §5）。
 4. **更新顶部"最近更新"日期**与 §6 的已知限制（如沪深300 样本不足、某指数缺长历史）。
-5. **新统计脚本**若具有复用价值，提交到 `smalltools/`（并记入文档 §5）；一次性探针脚本按 `tmp-file-hygiene` 清理。
+5. **新统计脚本**若具有复用价值，提交到 `smalltools/<功能>/`（并记入文档 §5）；一次性探针脚本按 `tmp-file-hygiene` 清理。
+   **命名/落位（2026-12-03 用户要求）**：新增文件、文件夹一律**不得以下划线 `_` 开头**；
+   临时脚本放仓库根 `tmp/`，测试输出/日志放仓库根 `output/`，不要再写进 `smalltools/`。
+   `data/_stats/` 是既有目录（保留），但**新落进去的 json 文件名不要带 `_` 前缀**（如 `first_limit_bt.json`，不是 `_first_limit_bt.json`）。
 6. **机器可读副本（新增，强制）**：每份统计同时落 `data/_stats/<主题>.json`
    （字段至少 `ts / name / cmd / n / rows[] / conclusion`），便于后续脚本/AI 直接消费，不用再解析 md。
    现成例子：`data/_stats/exchange_cost_bt.json`、`data/_auction_gap_bt.json`、`data/backtest_accuracy/history.jsonl`。
