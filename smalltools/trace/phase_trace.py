@@ -34,7 +34,7 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 
-import control_identify as ci
+from node import control_identify as ci 
 import main_force as mf
 
 MIN_LOOK = 120

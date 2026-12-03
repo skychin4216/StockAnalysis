@@ -17,7 +17,7 @@ plt.rcParams['axes.unicode_minus'] = False
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import control_identify as ci   # noqa: E402
+from node import control_identify as ci # noqa: E402
 
 MIN_LOOK = 120
 FWD = (5, 20, 60)

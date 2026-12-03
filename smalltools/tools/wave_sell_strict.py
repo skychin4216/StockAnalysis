@@ -23,7 +23,7 @@ _ROOT = _os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
-import phase4_indicators as PI
+from phase import phase4_indicators as PI 
 
 
 def sell_signal(snaps, i=None, mode='strict'):

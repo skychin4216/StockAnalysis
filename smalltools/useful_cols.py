@@ -66,7 +66,7 @@ def csv_meta():
     out = {}
     for path in fs:
         try:
-            import table_csv as tcsv
+            from report import table_csv as tcsv 
             secs = tcsv.read_csv(path) or []
         except Exception:  # noqa: BLE001
             continue

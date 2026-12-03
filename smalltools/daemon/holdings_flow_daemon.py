@@ -280,7 +280,7 @@ def _tencent_one(code6):
 def _em_perf_map(codes):
     """{code6: {ystz, sjltz, roe}}。复用 _board_peg_report.em_perf_map。"""
     try:
-        import board_peg_report as bpr
+        from market import board_peg_report as bpr 
         perf = bpr.em_perf_map(codes, log=lambda m: print("  [perf]", m)) or {}
     except Exception as e:
         print("em_perf_map 拉取失败:", type(e).__name__, e)

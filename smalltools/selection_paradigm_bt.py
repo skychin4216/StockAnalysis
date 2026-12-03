@@ -20,8 +20,8 @@ from resonance import resonance_quality as Q
 from resonance import resonance_trade as RT 
 import bb_pick_boost as BBB
 from wave import wave_boost as WB 
-import phase4_indicators as PI
-from phase4_detector import detect_at
+from phase import phase4_indicators as PI 
+from phase.phase4_detector import detect_at
 
 OUT=os.path.join(ROOT,'data','_stats','selection_paradigm_bt.json')
 

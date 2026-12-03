@@ -28,7 +28,7 @@ sys.path.insert(0, TOOLS)
 from kline_store import load_store
 from wave.wave_sector_atr_fit import build, exit_atr
 from sector.sector_extra_map import EXTRA_SECTORS
-import phase4_indicators as PI
+from phase import phase4_indicators as PI 
 
 st = load_store()
 buckets = {k: [] for k in 'ABCDE'}

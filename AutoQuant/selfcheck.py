@@ -120,7 +120,7 @@ def t_dividend_score():
 
 
 def t_table_img():
-    import table_img as TI
+    from report import table_img as TI 
     out = os.path.join(tempfile.gettempdir(), "selfcheck_table.png")
     TI.render_table("自检", ["A", "B"], [["1", "2"], ["3", "4"]], out)
     size = os.path.getsize(out) if os.path.exists(out) else 0

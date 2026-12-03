@@ -35,8 +35,8 @@ _bs_path.ensure_path()
 import kline_store as K
 from resonance.resonance_signals import _signal_points, _sma
 import wave_decay as WD
-import phase4_indicators as PI
-from phase4_detector import detect_at
+from phase import phase4_indicators as PI 
+from phase.phase4_detector import detect_at
 
 OUT=_os.path.join(_ROOT,'data','_stats','wave_full_flow_bt.json')
 

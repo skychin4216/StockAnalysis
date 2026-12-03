@@ -343,13 +343,13 @@ def backtest_unwind(start, end, min_bars=250, downtrend=False, use_overlap=False
 # ============================================================
 def backtest_selection():
     print("\n===== 选股回测 selection（委托 bt_2020.py 中线/长线 walk-forward）=====")
-    cmd = [sys.executable, os.path.join(HERE, "bt_2020.py"),
+    cmd = [sys.executable, os.path.join(HERE, "bt/bt_2020.py"),
            "--types", "中线,长线", "--months", "81", "--sample", "4", "--per-signal"]
     try:
         subprocess.run(cmd, cwd=ROOT, check=True)
     except Exception as ex:
         print("调用 bt_2020.py 失败：", ex)
-    return {"strategy": "selection", "delegated": "bt_2020.py"}
+    return {"strategy": "selection", "delegated": "bt/bt_2020.py"}
 
 
 def main():

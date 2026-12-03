@@ -2845,7 +2845,7 @@ def _annotate_fundamentals(img_secs):
             ops_note("fund_quote_fail", "%s: %s" % (type(e).__name__, e))
         perf = {}
         try:
-            import board_peg_report as _board_peg_report
+            from market import board_peg_report as _board_peg_report 
             perf = _board_peg_report.em_perf_map(
                 [c6 for _, c6 in secs],
                 log=lambda m: ops_note("fund_col", str(m).strip())) or {}
@@ -3043,7 +3043,7 @@ def _rows_to_png(out_dir, title, rows, idx, note=None):
     成功返回图片路径；失败留痕并返回 None（调用方回退为文本表，不丢内容）。
     """
     try:
-        import table_img as ti
+        from report import table_img as ti 
         os.makedirs(out_dir, exist_ok=True)
         body = []
         for r in rows:
@@ -3079,7 +3079,7 @@ def _sections_to_png(out_dir, title, sections, idx, note=None):
     成功返回图片路径；失败留痕并返回 None（调用方回退为文本表，不丢内容）。
     """
     try:
-        import table_img as ti
+        from report import table_img as ti 
         os.makedirs(out_dir, exist_ok=True)
         pack = []
         for s in sections or []:
@@ -4361,7 +4361,7 @@ def round_pages(data, ctx, cfg, old_secids=None, pos_advice=True,
         stem = "%s_%s" % (tag, ts)
         csv_path = os.path.join(table_img_dir, stem + ".csv")
         try:
-            import table_csv as tcsv
+            from report import table_csv as tcsv 
             csv_path = tcsv.write_csv(csv_path, img_secs, _TABLE_HEAD)
         except Exception as e:  # noqa: BLE001
             ops_note("round_csv_fail", "%s: %s" % (type(e).__name__, e))
@@ -5226,7 +5226,7 @@ def _render_pre_pick_from_bundle(out, log=print):
     盘前表也用当日 PC 主算产出的真实数据出图。
     """
     try:
-        import table_img as ti
+        from report import table_img as ti 
         import useful_cols as uc
         path = os.path.join(os.path.dirname(HERE), "data", "push_latest.json")
         with open(path, encoding="utf-8") as f:
@@ -5367,7 +5367,7 @@ def _morning_digest_pre8(dry, log=print, send_at=None):
     parts.append(dict(title="📰 板块情报（08:30）", body=p_intel["content"], paths=[]))
 
     try:
-        import board_peg_report as bpr
+        from market import board_peg_report as bpr 
         _secs, _stat, _rows = bpr.build_rows(kinds=bpr.DEFAULT_KINDS, top=10, log=log)
         if _rows:
             parts.append(dict(title="📊 板块PEG早报 " + datetime.date.today().strftime("%Y%m%d"),
@@ -5428,7 +5428,7 @@ def _dump_pre9_csv(parts, log=print):
     一个文件即可归档 / COS / APK 一次拉取，不散落成 4~5 个小文件。
     """
     try:
-        import table_csv as tcsv
+        from report import table_csv as tcsv 
     except Exception as e:  # noqa: BLE001
         log("盘前合集 CSV：_table_csv 不可用 %s" % e)
         return None
@@ -6165,7 +6165,7 @@ def _do_round(slot, dry, use_ctx, log):
         print('[qmt_store_sync] 跳过: %s' % str(_e)[:80])
     # 2026-11-26：归档QMT分时数据到 minute_history/YYYYMMDD.json，攒20天用于做T回测
     try:
-        import minute_archive as _MA
+        from kline import minute_archive as _MA 
         _MA.archive()
     except Exception:
         pass

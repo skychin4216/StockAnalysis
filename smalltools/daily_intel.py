@@ -998,7 +998,7 @@ def render_pick_table(picks, out_path, title, sec_title="候选标的"):
     """
     try:
         picks = enrich_picks(list(picks or []))
-        import table_img as ti
+        from report import table_img as ti 
         import useful_cols as uc
         os.makedirs(os.path.dirname(out_path), exist_ok=True)
         header, rows = uc.from_records(picks, section="盘前情报候选", extra_to_note=True)
@@ -1016,7 +1016,7 @@ def render_pick_table(picks, out_path, title, sec_title="候选标的"):
 
 def render_sector_tables(verd, picks, out_dir, tag, title):
     """08:00 板块情报两张表：图① 利好/利空/证伪线，图② 个股卡。返回 (png1, png2)。"""
-    import table_img as ti
+    from report import table_img as ti 
     os.makedirs(out_dir, exist_ok=True)
     secs = []
     bh = ["强度", "板块", "核心逻辑", "触发信号"]
@@ -1050,7 +1050,7 @@ def render_sector_tables(verd, picks, out_dir, tag, title):
 def render_board_table(verd, out_path, title):
     """利好利空板块 → PNG 表格。"""
     try:
-        import table_img as ti
+        from report import table_img as ti 
         os.makedirs(os.path.dirname(out_path), exist_ok=True)
         header = ["方向", "强度", "板块", "核心逻辑", "触发信号", "证伪线"]
         rows = [[v["side"], v["strength"], v["board"], v["logic"], v["trigger"], v["falsify"]]
@@ -1647,7 +1647,7 @@ def push_review(dry=False, log=print):
     xlsx_path = os.path.join(TABLE_DIR, "收盘复盘_%s.xlsx" % ts)
     csv_out, png, xlsx_out = None, None, None
     try:
-        import table_csv as tcsv
+        from report import table_csv as tcsv 
         import publish_candidates as pc
         # 合同/市值 列回填（2026-09-15 用户需求）：a/b 段与盘中推送同一套口径，
         # 失败静默 → 整列「—」，不阻塞复盘。
@@ -1671,7 +1671,7 @@ def push_review(dry=False, log=print):
     except Exception as e:  # noqa: BLE001
         log("复盘表格 CSV/长图失败（回退纯文本）：%s" % e)
     try:
-        import table_xlsx as txlsx
+        from report import table_xlsx as txlsx 
         import publish_candidates as pc
         # 2026-09-30：近5日信号票巡诊（d 段）独立成 sheet——其列数/口径与 a/b/c 不同，
         # 拆出后主表只保留 a/b/c，巡诊单独占一个「近五日巡诊」sheet，便于在 Excel/WPS 里分看。

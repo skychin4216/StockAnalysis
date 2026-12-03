@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
 
 from wave import wave_point6 as P6 
-import phase4_indicators as PI
+from phase import phase4_indicators as PI 
 from kline_store import load_store
 from market.market_gate_prod import market_of, index_state
 

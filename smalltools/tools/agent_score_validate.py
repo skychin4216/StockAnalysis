@@ -30,7 +30,7 @@ from bisect import bisect_left
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from full_cycle_backtest import load_cache
-import agent_score_layer as sl
+from ai import agent_score_layer as sl 
 
 LEDGER = os.path.join(_ROOT,
                       "data", "agent2_live_scores.jsonl")

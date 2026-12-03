@@ -363,7 +363,7 @@ def main():
 
     if args.push:
         try:
-            from table_img import render_table
+            from report.table_img import render_table
             from _push import push_text  # noqa: F401
             ts = datetime.now().strftime("%Y%m%d_%H%M%S")
             png = os.path.join(review_dir(), "%s_%s.png" % (title, ts))

@@ -333,7 +333,7 @@ def cmd_review(args):
     print(md)
     print('复盘 -> %s' % mp)
     if args.png:
-        from table_img import render_table
+        from report.table_img import render_table
         png = os.path.join(ROOT, "data", "selection_records", "reviews", "review_%s.png" % today)
         render_table("选股复盘 %s（T+1/3/5 涨红跌绿）" % today, header, table_rows, png,
                      cell_colors=cell_colors, note="涨红跌绿；— 暂无未来K线或数据缺失")
@@ -441,7 +441,7 @@ def cmd_quality(args):
     print(md)
     print('专表 -> %s' % mp)
     if args.png:
-        from table_img import render_table
+        from report.table_img import render_table
         png = os.path.join(out_dir, '左侧低吸质量_%s.png' % today)
         render_table('CodeBuddy 左侧低吸质量专表（%d只·红=好 绿=差）' % len(rows), header, rows, png,
                      cell_colors=colors, note='红涨绿跌；质量=深跌+超卖+水下+兑现 综合评分；— 数据缺失')

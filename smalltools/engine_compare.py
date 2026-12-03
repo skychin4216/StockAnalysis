@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """三引擎 2020→今 回溯对比 + 统一 34 列填表。
 
-DAG 引擎   = smalltools/bt_2020.py walk-forward（已外部跑，解析 data/_bt2020_dag.log）
+DAG 引擎   = smalltools/bt/bt_2020.py walk-forward（已外部跑，解析 data/_bt2020_dag.log）
 smalltools = data/selection_records/engine_live/pick_history_ledger.jsonl 实盘台账（2020+ 真实成交 + T+5 标签）
 CodeBuddy = data/selection_records/ledger/records.jsonl（人工台账，当前仅 2026-09-30 建，无 2020 历史）
 
@@ -17,7 +17,7 @@ sys.path.insert(0, HERE)
 from review import review_tools as RT 
 from technicals import analyze
 from sector import sector_quote as SQ 
-import board_peg_report as BP
+from market import board_peg_report as BP 
 import chip_dist as CD
 
 COLS = ["股票名称", "代码", "周期/做T", "主力成本", "机构股", "国家队", "PE静", "PB",

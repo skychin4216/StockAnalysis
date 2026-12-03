@@ -181,7 +181,7 @@ def write_xlsx(matrix_rows, month_rows, path):
 
 def render_png(matrix_rows, path, note):
     try:
-        import table_img as _table_img  # noqa: PLC0415
+        from report import table_img as _table_img # noqa: PLC0415
     except Exception as e:  # noqa: BLE001
         print("⚠️ _table_img 不可用: %s" % e)
         return None

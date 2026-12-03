@@ -395,7 +395,7 @@ def update(with_kline=True):
     except Exception:
         _q = {}
     try:
-        from board_peg_report import em_perf_map as _epm
+        from market.board_peg_report import em_perf_map as _epm
         _perf = _epm(list(stock_map.keys()))
     except Exception:
         _perf = {}

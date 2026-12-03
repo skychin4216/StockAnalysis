@@ -1,0 +1,72 @@
+{
+ "tools": [
+  "add_gold_pharma",
+  "add_leaders",
+  "add_mlcc",
+  "add_rotation_sectors",
+  "generate_cs_architecture",
+  "generate_diagrams",
+  "generate_full_architecture",
+  "verify_9grid",
+  "verify_market_db",
+  "verify_parity",
+  "diag_long",
+  "diag_main_buy",
+  "diag_no_pick"
+ ],
+ "ai": [
+  "agent_score_calib",
+  "agent_score_calib_nightly",
+  "agent_score_layer",
+  "ml_3y",
+  "ml_ensemble",
+  "ml_predict"
+ ],
+ "node": [
+  "node_ablation_bt",
+  "node_full_bt",
+  "node_score_weights",
+  "control_backtest",
+  "control_chart",
+  "control_identify"
+ ],
+ "phase": [
+  "phase4_bt",
+  "phase4_detector",
+  "phase4_indicators"
+ ],
+ "flow": [
+  "mf_dump_backtest",
+  "mf_focus_backtest",
+  "mf_weight_backtest"
+ ],
+ "kline": [
+  "minute_archive",
+  "minute_history_fetch",
+  "minute_sanitize"
+ ],
+ "bt": [
+  "bt_2020",
+  "bt_2020_llm_hook",
+  "bt_d5",
+  "bt_failcases"
+ ],
+ "market": [
+  "board_ab",
+  "board_peg_report",
+  "board_pos_coef_bt"
+ ],
+ "report": [
+  "table_csv",
+  "table_img",
+  "table_xlsx"
+ ],
+ "unwind": [
+  "unwind_bt",
+  "unwind_sim_bt"
+ ],
+ "review": [
+  "patrol_history_bt",
+  "patrol_recent"
+ ]
+}

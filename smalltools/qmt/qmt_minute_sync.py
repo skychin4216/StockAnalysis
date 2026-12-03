@@ -93,7 +93,7 @@ def request(limit=60, start='20261102', end='20261127'):
 
 
 def check():
-    import minute_sanitize as _minute_sanitize
+    from kline import minute_sanitize as _minute_sanitize 
     _minute_sanitize.main()
     import glob
     fs = sorted(glob.glob(os.path.join(ROOT, 'data', 'minute_history', '*.json')))

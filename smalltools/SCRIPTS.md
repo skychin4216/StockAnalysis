@@ -288,7 +288,7 @@ python year_backtest.py > out_year.txt
 ## Agent 打分统一接口 + LLM/无LLM 回测（2026-10-12 新增）
 - **统一接口（PC/APK 同名）**：两端都把「候选喂给 Agent pipeline 排分、再按分数生成订单」。
   - APK：`com.chin.stockanalysis.agent.pipeline.AgentScoreLayer.scoreBatch(context, candidates) -> Map<code, score>`（包装 `Agent2ScoreBridge`）。
-  - PC：`smalltools/agent_score_layer.py::score_batch(theme, candidates) -> Dict[code, score]`（包装 `enrich_candidates`）。
+  - PC：`smalltools/ai/agent_score_layer.py::score_batch(theme, candidates) -> Dict[code, score]`（包装 `enrich_candidates`）。
   - 旧 `hook_enrich`（PC）/ `Agent2ScoreBridge.scoreBatch`（APK）保留为底层实现；命名分歧已消除。
   - **PC（真实下单，优先级最高）**：`usecase_pipeline.py::_generate_orders`（底层 `QmtGateway` 接券商）在订单循环前把候选 DAG 复合分(sc) 与 Agent 分(total, enrich_candidates 题材5维=深度/专家multi-agent) 批次内归一化后按 `AGENT_ORDER_BLEND`（默认0.25）合并重排，再进闸门生成订单（max_hold 截断即取 Agent 高分票）。
     - 闸门：`AGENT_ORDER_SCORE=on`(默认,重排)/`report`(仅标注)/`off`(关闭)；`AGENT_ORDER_TOPK`(默认20,限LLM候选数)；`AGENT_SCORE_LLM`(默认auto,无key回退heuristic)；`enrich_candidates` 自带3日缓存。
@@ -718,7 +718,7 @@ python year_backtest.py > out_year.txt
   **已接入**：① PC `usecase_pipeline` 的 `board_pos_gate` 节点 + `generate_orders` 内联闸门（默认 report）；
   ② APK `strategy/gate/BoardPosGate.kt`（`bonusOf` / `filterOutHigh`）+ `BoardPosGateNode.kt` + `board_pos_gate_pipeline.xml`；
   ③ APK 六个页面的「板块位置」胶囊（雷达/抄底/ETF/高息/因子/备选池，默认关；关闭态透明+淡边框）。见手册 §56.4 / §57。
-- `smalltools/board_pos_coef_bt.py`（新，2026-11-08）：**板块位置 coef 的排序有效性回测**。
+- `smalltools/market/board_pos_coef_bt.py`（新，2026-11-08）：**板块位置 coef 的排序有效性回测**。
   81 个月末锚点 + `_bt_2020.collect_four` 生产链候选，固定 top-k 比「原始分排序」vs「分×系数排序」的前向 5/10/20。
   `--types 短线,中线 --sample 1 --k 1,2,3,5`；结果 `data/_stats/board_pos_coef_bt.json`，结论见手册 §57。
   **结论：增益在噪声内且方向不稳（短线 k=1 换个采样就从 +0.43pp 翻成 −0.44pp），
@@ -929,7 +929,7 @@ python year_backtest.py > out_year.txt
 
 ## 2026-11-10：2008 年起全历史信号巡诊回溯（用户需求①，手册 §58.8）
 
-- `smalltools/patrol_history_bt.py`（新，正式脚本）→ `data/_stats/patrol_history_bt.json`：
+- `smalltools/review/patrol_history_bt.py`（新，正式脚本）→ `data/_stats/patrol_history_bt.json`：
   读 `pick_history_ledger.jsonl`（26449 条，2008-08~2026-09）+ `kline_store` 全历史，
   按 (date, period) 分组模拟账户上限 K=3/5/6，统计「被腾笼换鸟挡掉」的票里的好票数、
   占比与收益；另按 `_stats_workbench._patrol_rows` 口径复算 D+1~D+5 巡诊 judge。
@@ -946,7 +946,7 @@ python year_backtest.py > out_year.txt
   支持「选股全量记账 + 账户与精选分开 + 收盘转全量信号巡诊」。
   ⚠ 被挡掉好票收益合计是等权累加，不是可实现收益。
 - 口径限制：月度记录用「该月首个交易日」作代理信号日；台账无换出标记与分数；非样本外。
-- 复现：`python smalltools/patrol_history_bt.py`；手册 §58.8 + §5 命令已同步。
+- 复现：`python smalltools/review/patrol_history_bt.py`；手册 §58.8 + §5 命令已同步。
 
 ## 2026-11-12：真实名单回测 + 数据新鲜度闸门 + 悬浮框/指标图（用户需求 1~5）
 

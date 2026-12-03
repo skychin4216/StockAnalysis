@@ -25,7 +25,7 @@ _ROOT = _os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
-from phase4_indicators import compute, sma, stdev
+from phase.phase4_indicators import compute, sma, stdev
 
 
 def detect(snaps, lookback=250):

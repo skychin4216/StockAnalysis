@@ -178,7 +178,7 @@ def fundamentals_of(codes):
     except Exception as e:  # noqa
         print("基本面(腾讯)拉取失败，降级中性:", e)
     try:
-        import board_peg_report as BP
+        from market import board_peg_report as BP 
         perf = BP.em_perf_map(need_codes=[b for b in bares if b])
         for secid in list(out.keys()):
             bare = "".join(ch for ch in secid if ch.isdigit())

@@ -43,7 +43,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)          # 2026-11-19：core.trading.instrument 单一事实源
 import bootstrap as _bs_path
 _bs_path.ensure_path()
-from table_img import render_table  # noqa: E402
+from report.table_img import render_table  # noqa: E402
 try:
     from core.trading.instrument import to_secid as _to_secid  # noqa: E402
 except ImportError:  # noqa: BLE001
@@ -312,7 +312,7 @@ def _fund_map(codes_full):
         print("基本面行情失败: %r" % e, file=sys.stderr)
     perf = {}
     try:
-        from board_peg_report import em_perf_map
+        from market.board_peg_report import em_perf_map
         perf = em_perf_map([c[2:] for c in codes_full]) or {}
     except Exception as e:  # noqa: BLE001
         print("业绩取数失败: %r" % e, file=sys.stderr)
@@ -680,7 +680,7 @@ def cmd_signal(days=5, push=False, xlsx=False):
     _title = "信号票巡诊（近%d日 %d 只）" % (days, len(rows))
     if xlsx:
         try:
-            import table_xlsx as _txl
+            from report import table_xlsx as _txl 
             _xp = os.path.join(TABLE_DIR,
                                "近五日巡诊_%s.xlsx" % datetime.now().strftime("%Y%m%d_%H%M%S"))
             _txl.write_xlsx(_xp, [{"title": _title, "header": header, "rows": rows}],

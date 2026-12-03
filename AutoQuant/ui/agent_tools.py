@@ -350,7 +350,7 @@ _SMALLTOOLS = os.path.join(
 # 白名单：任务名 -> (脚本, 固定参数)。**参数不可由 LLM 自由拼接**，防注入。
 _PC_TASKS = {
     "select":  ("pick/pick_card.py", ["--no-push"]),
-    "patrol":  ("patrol_recent.py", ["--days", "5"]),
+    "patrol":  ("review/patrol_recent.py", ["--days", "5"]),
     "walk":    ("walk_forward.py", []),
     "refit":   ("weekly_refit.py", []),
 }

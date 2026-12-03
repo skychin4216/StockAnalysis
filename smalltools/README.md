@@ -218,7 +218,7 @@ python generate_diagrams.py
 import os
 os.chdir(r"e:\Android\alpha-quant-trading-system\smalltools")
 
-from generate_diagrams import generate_pipeline_diagrams, generate_project_architecture, generate_pipeline_comparison
+from tools.generate_diagrams import generate_pipeline_diagrams, generate_project_architecture, generate_pipeline_comparison
 
 os.makedirs("output", exist_ok=True)
 

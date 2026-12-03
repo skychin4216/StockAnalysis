@@ -23,7 +23,7 @@ for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 
-import phase4_indicators as PI
+from phase import phase4_indicators as PI 
 
 
 def turning_d_signal(snaps, i, ind=None, min_drop=0.0):

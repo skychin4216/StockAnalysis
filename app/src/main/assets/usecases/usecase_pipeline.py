@@ -2002,7 +2002,7 @@ def _pool_from(ctx, *keys):
     默认 0 → 沿用历史行为 `a or b or c`（空列表继续往下回落）。
     默认关闭的原因：strict_selection 当前参数偏严（通过率中位 0%），
     一旦硬切 «空即空» 三态会几乎每天 0 票；应先用
-    `python smalltools/bt_2020.py --types 短线 --months 12` 对比再决定。
+    `python smalltools/bt/bt_2020.py --types 短线 --months 12` 对比再决定。
     """
     if _STRICT_NO_FALLBACK:
         raw = _stage_first(ctx, *keys)
@@ -2502,7 +2502,7 @@ def _seasonality_boost(ctx, node, inputs):
     multiplier = float((node.config or {}).get("multiplier") or 1.0)
     # 2026-11-28：按全池消融胜率增幅加权（用户口径：胜率增加越多加分越多）
     try:
-        from node_score_weights import node_weight
+        from node.node_score_weights import node_weight
         multiplier *= node_weight("season", 1.0)
     except Exception:
         pass
@@ -3029,7 +3029,7 @@ def _kline_idiom_node(ctx, node, inputs):
         min_bars, veto, veto_st = 30, True, 4
     # 2026-11-28：全池消融 idiom 胜率 -1.71pp → 权重 0.697，自动降权（不硬删节点）
     try:
-        from node_score_weights import node_weight
+        from node.node_score_weights import node_weight
         _iw = node_weight("idiom", 1.0)
         bull_boost *= _iw
         bear_pen *= _iw
@@ -4332,7 +4332,7 @@ def _agent_score(ctx, node, inputs):
     输出：带 total/breakdown 的排序列表（存 ctx.stage(node.id)）。
     """
     try:
-        from agent_score_layer import enrich_candidates as _enrich
+        from ai.agent_score_layer import enrich_candidates as _enrich
         cfg = node.config or {}
         mode = cfg.get("mode") or os.environ.get("AGENT_ORDER_MODE", "expert")
         theme = (cfg.get("theme") or getattr(ctx, "theme", None)
@@ -4912,7 +4912,7 @@ def _generate_orders(ctx, node, inputs):
         _aos = "off"
     if _aos in ("on", "report"):
         try:
-            from agent_score_layer import enrich_candidates
+            from ai.agent_score_layer import enrich_candidates
             _theme = (getattr(ctx, "theme", None) or node.config.get("theme")
                       or (inputs or {}).get("theme") or "当前热点题材")
             _cands = [{"code": cid, "name": (cache.get(cid) or {}).get("name") or cid}
@@ -5884,7 +5884,7 @@ def _main_force_stage_node(ctx, node, inputs):
     输出：{as_of, n, n_tagged, counts{BUILD/PULL/WASH/DUMP/NONE},
            rows:[…+ mfStage/mfConf/mfReasons 标注], source}。
     下游用法：WASH/BUILD 加分；PULL 提示追高风险。
-    ⚠️ DUMP 不要一律一票否决（2026-09-25 回测 smalltools/mf_dump_backtest.py：
+    ⚠️ DUMP 不要一律一票否决（2026-09-25 回测 smalltools/flow/mf_dump_backtest.py：
     DUMP 组 fwd5 +0.81% 优于基线，低位缓跌放量 fwd10 +1.41% 是反弹前兆）；
     仅「高位 chg20>=20 + 放量滞涨 conf>=0.8」才剔除（fwd5 -3.12%、下跌概率 68.6%）。
     """
@@ -6210,7 +6210,7 @@ def _mf_focus_consolidate_node(ctx, node, inputs):
     设计（用户需求）：不单独掐 top3 保送，而是把主力建仓/机构资金信号折算成
     mfFocusScore(0~100)，**叠加**到上游 composite scored 上，流进所有下游 node
     （趋势/形态/VPA/祖训/smart…）与最终 generate_orders，让既有排序自然吸收。
-    命中率是否更好见 smalltools/mf_weight_backtest.py 对照。
+    命中率是否更好见 smalltools/flow/mf_weight_backtest.py 对照。
 
     config：maxHoldings=3(仅展示段用)、lambda=20(权重强度)、
             sourceNode=n_merge(上游 composite scored 来源)。
@@ -9339,7 +9339,7 @@ def _control_identify_node(ctx, node, inputs):
     （游资主导 / 单主力控盘 / 多机构·多主力共持 / 无控盘），输出 controlHits 供下游
     generate_orders 加减分（不拦截）。详见 docs/选股思路/如何识别高控盘.md。"""
     try:
-        import control_identify as ci
+        from node import control_identify as ci 
     except Exception as e:  # noqa
         ctx.notes.append("[%s] 控盘识别模块导入失败：%s" % (node.id, e))
         out = {"available": False, "controlHits": {}, "note": str(e)}
@@ -9849,7 +9849,7 @@ except Exception as _tte:
 #   PC/exe 跑 short_term_*_bullish_pipeline.xml 时被记为「未实现 module」降级透传，
 #   于是同一条链在 APK 有周期打标+主力调分、在 PC 没有。此处补齐，逐条对齐 Kotlin。
 # ══════════════════════════════════════════════════════════════════════════
-# 与 Kotlin MainForceScoreNode.DELTA 一一对应（回测 smalltools/mf_dump_backtest.py 标定）
+# 与 Kotlin MainForceScoreNode.DELTA 一一对应（回测 smalltools/flow/mf_dump_backtest.py 标定）
 MF_SCORE_DELTA = {'DUMP': -8.0, 'PULL': 0.0, 'WASH': 9.0, 'BUILD': 5.0, 'NONE': 0.0}
 MF_SCORE_ENV_MULT = {
     'bullish': {'PULL': 1.0, 'WASH': 0.9, 'BUILD': 0.8},
@@ -9891,7 +9891,7 @@ def _register_review_pick_nodes():
             sec = {}
         perf = {}
         try:
-            import board_peg_report as _bpr
+            from market import board_peg_report as _bpr 
             codes = [_pf_code6(p[0]) for p in pool if isinstance(p, (list, tuple)) and p]
             perf = _bpr.em_perf_map(tuple(codes), log=lambda *a, **k: None) or {}
         except Exception:

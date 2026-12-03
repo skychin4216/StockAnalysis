@@ -33,7 +33,7 @@ ROOT = _ROOT
 ROOT = _ROOT
 
 import kline_store as K
-from node_ablation_bt import SECTORS, wbo_buy, obv_ok, amp_ok, fwd_ret
+from node.node_ablation_bt import SECTORS, wbo_buy, obv_ok, amp_ok, fwd_ret
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'leader_obv_bt.json')
 COST = 0.2

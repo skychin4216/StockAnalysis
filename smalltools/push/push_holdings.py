@@ -43,7 +43,7 @@ def _relay_rows_payload(sections, files=None):
     归一用 `_table_csv.normalize`（统一段 rows + 自定义段 header/body 两种形态都处理）。
     """
     try:
-        import table_csv as tcsv
+        from report import table_csv as tcsv 
         secs = tcsv.normalize(sections or [], P._TABLE_HEAD)
     except Exception as e:  # noqa: BLE001
         print("  → 表格段归一失败（回退原始 rows）: %s" % e)

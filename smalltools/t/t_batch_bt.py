@@ -36,7 +36,7 @@ HERE = _TOOLS
 ROOT = _ROOT
 
 import kline_store as K
-import phase4_indicators as PI
+from phase import phase4_indicators as PI 
 
 OUT = os.path.join(ROOT, 'data', '_stats', 't_batch_bt.json')
 COST_SIDE = 0.1   # 单边成本%

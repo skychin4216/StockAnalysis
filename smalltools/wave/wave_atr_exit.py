@@ -35,7 +35,7 @@ sys.path.insert(0, TOOLS)
 
 HERE = TOOLS
 sys.path.insert(0, HERE)
-import phase4_indicators as PI
+from phase import phase4_indicators as PI 
 
 
 def strength_score(ind, i):

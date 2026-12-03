@@ -50,7 +50,7 @@ def main():
     fund = quotes([(c, n, "") for c, n in CODES]) or {}
     perf = {}
     try:
-        from board_peg_report import em_perf_map
+        from market.board_peg_report import em_perf_map
         perf = em_perf_map() or {}
     except Exception as e:  # noqa: BLE001
         print("em_perf 失败:", e)

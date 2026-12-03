@@ -65,7 +65,7 @@ def _states(store, mkt):
         _CACHE[key] = {}
         return {}
     try:
-        import phase4_indicators as PI
+        from phase import phase4_indicators as PI 
         sn = [s for s in (store.get(code, {}).get('snaps') or []) if s.get('close')]
         if len(sn) < 80:
             _CACHE[key] = {}

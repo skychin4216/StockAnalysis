@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 import bootstrap as _bs_path
 _bs_path.ensure_path()
 
-import phase4_indicators as PI
+from phase import phase4_indicators as PI 
 
 # 两套独立参数
 WAVE_PARAMS = {'disc_min': 3.0, 'res_min': 2, 'entry': 'weak',

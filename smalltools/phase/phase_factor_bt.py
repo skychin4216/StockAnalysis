@@ -41,7 +41,7 @@ if HERE not in sys.path:
 import bootstrap as _bs_path
 _bs_path.ensure_path()
 
-import bt_2020 as BT               # noqa: E402
+from bt import bt_2020 as BT # noqa: E402
 from market import market_env as ME # noqa: E402
 import gsp_diffusion as GSP        # noqa: E402
 from phase import phase_core as PC # noqa: E402

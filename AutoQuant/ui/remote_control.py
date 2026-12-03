@@ -132,7 +132,7 @@ TASK_TYPES: Dict[str, Dict] = {
     'backtest.dump': {
         'name': 'DUMP出货回测',
         'desc': '运行 mf_dump_backtest.py：主力出货信号后续收益（判「该不该全抛」）',
-        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 'mf_dump_backtest.py'),
+        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 'flow/mf_dump_backtest.py'),
                 '--years', '5', '--step', '2'],
         'cwd': SMALLTOOLS_DIR,
         'long_running': True,

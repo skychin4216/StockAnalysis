@@ -20,7 +20,7 @@ for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 import kline_store as K
-import phase4_indicators as PI
+from phase import phase4_indicators as PI 
 from resonance.resonance_signals import _signal_points
 from wave import wave_group_profile as GP 
 

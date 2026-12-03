@@ -29,7 +29,7 @@ for _p in (HERE, TOOLS):
 import bootstrap as _bs_path
 ROOT=_bs_path.ensure_path()
 import kline_store as K
-import phase4_indicators as PI
+from phase import phase4_indicators as PI 
 from resonance.resonance_signals import _signal_points
 from sector.sector_extra_map import EXTRA_SECTORS
 from wave.wave_sector_atr_fit import build, exit_atr
