@@ -70,7 +70,7 @@ def run_task(task_type: str, params_file: str = "") -> int:
             import publish_close_round
             publish_close_round.main()
         elif task_type == "backtest.walk":
-            from bt import walk_forward as _walk_forward 
+            from bt.forward import walk_forward as _walk_forward 
             _walk_forward.main()
         elif task_type == "backtest.quarter":
             from tools import recent_regime as _recent_regime 

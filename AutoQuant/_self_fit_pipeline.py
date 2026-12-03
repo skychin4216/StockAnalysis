@@ -42,7 +42,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "smalltools"))
 sys.path.insert(0, os.path.join(HERE, "..", "app", "src", "main", "assets", "usecases"))  # usecase_pipeline 引擎
 
-from bt.full_cycle_backtest import load_cache, market_state, simulate_trade, sell_rule_for
+from bt.regime.full_cycle_backtest import load_cache, market_state, simulate_trade, sell_rule_for
 from screen.trend_proto import trend_follow_scan
 from backtest.backtest_guangmo import analyze_snaps, PARAMS
 

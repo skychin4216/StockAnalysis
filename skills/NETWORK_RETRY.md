@@ -40,13 +40,13 @@ POST 请求：仅当接口明确幂等（如查询类 POST）才重试，否则�
 东财实时 (push2.eastmoney.com) → 腾讯实时 (qt.gtimg.cn)
 ```
 
-参考实现：`smalltools/backtest_guangmo.py` 的 `fetch_tencent` / `fetch_east` / `fetch_kline`（已内置重试+回退，新脚本应复用，不要另起炉灶）。
+参考实现：`smalltools/backtest/backtest_guangmo.py` 的 `fetch_tencent` / `fetch_east` / `fetch_kline`（已内置重试+回退，新脚本应复用，不要另起炉灶）。
 
 ## 落地位置（已内置/待补强）
 
 | 位置 | 说明 |
 |------|------|
-| `smalltools/backtest_guangmo.py` | K 线抓取已含重试+回退，**新抓取脚本优先 import 复用** |
+| `smalltools/backtest/backtest_guangmo.py` | K 线抓取已含重试+回退，**新抓取脚本优先 import 复用** |
 | `smalltools/cos_utils.py` | COS 签名 PUT/GET 需带重试（网络抖动常见） |
 | `smalltools/_publish_candidates.py` | pushplus/serverchan 推送失败重试 3 次再放弃 |
 | `smalltools/_news_fetch.py` / `_announce_fetch.py` | 新闻/公告抓取需重试 |

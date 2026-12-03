@@ -2,7 +2,7 @@
 
 现有实现位置（先收口引用，后迁移）：
   - 选股：AutoQuant/ui/period_selector.py + app/assets/usecases XML DAG
-  - 回测：smalltools/bt/full_cycle_backtest.py / walk_forward.py / _backtest_*_*.py
+  - 回测：smalltools/bt/regime/full_cycle_backtest.py / walk_forward.py / _backtest_*_*.py
   - 持仓评估：AutoQuant/ui/holding_evaluator.py
 本层提供 run_backtest() 便利入口（懒加载，避免无谓 import）。
 """
@@ -21,7 +21,7 @@ def run_backtest(**kw):
         os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "smalltools")
     if _small not in sys.path:
         sys.path.insert(0, _small)
-    from bt.full_cycle_backtest import (  # noqa: E402
+    from bt.regime.full_cycle_backtest import (  # noqa: E402
         simulate_trade, load_cache, market_state, sell_rule_for)
     return {
         "simulate_trade": simulate_trade,

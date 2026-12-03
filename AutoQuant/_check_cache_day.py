@@ -6,7 +6,7 @@ import os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "smalltools"))
-from bt.full_cycle_backtest import load_cache  # noqa: E402
+from bt.regime.full_cycle_backtest import load_cache  # noqa: E402
 
 cache = load_cache()
 print("codes=%d" % len(cache))

@@ -820,7 +820,7 @@ class WalkForwardWorker(QThread):
             root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
             if root not in sys.path:
                 sys.path.insert(0, root)
-            from bt.walk_forward import run_walk_forward
+            from bt.forward.walk_forward import run_walk_forward
             result = run_walk_forward(step=self.step, start=self.start_date, end=self.end,
                                       fit_windows=self.fit_windows,
                                       use_guard=self.use_guard,
@@ -1486,7 +1486,7 @@ class MainWindow(QMainWindow):
             print(f"[gui] 高息 tab 加载失败(不影响其它页): {_e}")
 
         # 强势票启动（2026-12-02，镜像 APK 埋伏面板的「强势」列）
-        # 算法 = smalltools/bt/strong_pattern.py（与 LimitLeaderRank.kt 同权重同阈值）
+        # 算法 = smalltools/bt/pattern/strong_pattern.py（与 LimitLeaderRank.kt 同权重同阈值）
         try:
             from ui.gui.strong_tab import StrongTab
             self.strong_tab = LazyTab(lambda: StrongTab(), "强势")

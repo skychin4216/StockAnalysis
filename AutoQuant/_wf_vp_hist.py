@@ -36,7 +36,7 @@ for _p in (HERE,
     if os.path.isdir(_p) and _p not in sys.path:
         sys.path.insert(0, _p)
 
-from bt.full_cycle_backtest import (  # noqa: E402
+from bt.regime.full_cycle_backtest import (  # noqa: E402
     load_cache, market_state, simulate_trade, sell_rule_for, stats)
 from kline import kline_store as _kline_store # noqa: E402
 from usecase_pipeline import UseCaseRunner  # noqa: E402

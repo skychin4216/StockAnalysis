@@ -18,8 +18,8 @@ SMALLTOOLS = os.path.normpath(os.path.join(HERE, "..", "smalltools"))
 sys.path.insert(0, HERE)
 sys.path.insert(0, SMALLTOOLS)
 
-from bt import walk_forward as runner # noqa: E402
-from bt import walk_forward as wf # noqa: E402
+from bt.forward import walk_forward as runner # noqa: E402
+from bt.forward import walk_forward as wf # noqa: E402
 from market.overseas_factor import OverseasFactor, PROXY_WEIGHTS  # noqa: E402
 
 
@@ -85,7 +85,7 @@ def main():
           f"代理权重={PROXY_WEIGHTS}")
     print("=" * 130)
 
-    from bt import walk_forward as _wf_raw 
+    from bt.forward import walk_forward as _wf_raw 
     orig_collect = _wf_raw.collect_signals_window  # 原始实现（baseline 用）
 
     results = {}

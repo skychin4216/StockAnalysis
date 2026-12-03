@@ -18,7 +18,7 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "smalltools"))
-from bt.full_cycle_backtest import load_cache, sell_rule_for, sell_rule_auto, T_UP_PCT, T_DOWN_PCT  # noqa: E402
+from bt.regime.full_cycle_backtest import load_cache, sell_rule_for, sell_rule_auto, T_UP_PCT, T_DOWN_PCT  # noqa: E402
 
 CACHE = load_cache()
 _CP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "src", "main", "assets", "backtest_params.json")

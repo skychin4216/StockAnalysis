@@ -2,7 +2,7 @@
 """AutoQuant 桥接层(walk_forward) vs codebuddy 原版 smalltools/_records 一致性回归
 （由 _verify_bridge.py 转正）。
 
-设计目标：「AutoQuant exe 回溯拟合」与「codebuddy 里 python smalltools/bt/walk_forward.py」
+设计目标：「AutoQuant exe 回溯拟合」与「codebuddy 里 python smalltools/bt/forward/walk_forward.py」
 结果完全一致。本模块把 bridge(month) 的逐窗口交易结果与原版 _records/selected_*.json 对齐。
 
 两个测试：
@@ -101,7 +101,7 @@ def test_regen_bridge_matches_records(refs):
         pytest.skip("全量滚动拟合耗时较长；设置 AQ_BRIDGE_REGEN=1 才执行")
     if str(AQ) not in sys.path:
         sys.path.insert(0, str(AQ))
-    from bt import walk_forward as wf 
+    from bt.forward import walk_forward as wf 
 
     res = wf.run_walk_forward(step="month")
     assert "error" not in res, "walk_forward 返回错误: %s" % res.get("error")

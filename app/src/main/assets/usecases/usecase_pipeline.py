@@ -543,7 +543,7 @@ def _data_import(ctx, node, inputs):
 @register("market_context", "a_market_analysis", "market_direction")
 def _market_direction(ctx, node, inputs):
     """大盘方向：复用 smalltools 大盘状态推断（BULLISH/OSCILLATION/BEARISH）。"""
-    market_state = _st("bt.full_cycle_backtest").market_state
+    market_state = _st("bt.regime.full_cycle_backtest").market_state
     idx_snaps = {s: ctx.cache.get(s, {}).get("snaps", [])
                  for s in ("sh000001", "sz399001", "sz399006")}
     st = market_state(idx_snaps, ctx.asof, ctx.all_dates, ctx.date_to_idx)
@@ -3387,7 +3387,7 @@ def _leader_concept_boost(ctx, node, inputs):
     bonus = float(cfg.get("bonus", 8) or 8)
     tags = _leader_concept_tags(ctx, node)
     # 2026-11-16 用户口径：短线优先「当天 9:30 就封板」的龙头板块。
-    # 数据源 smalltools/open_lock_leader.py → data/_open_lock_leader.json（当日有效），
+    # 数据源 smalltools/data/open_lock_leader.py → data/_open_lock_leader.json（当日有效），
     # 命中「真龙头板块」的成员直接进 tags（软优先，不改硬规则/不硬剔）。
     if str(os.environ.get("OPEN_LOCK_BOOST", "on")).lower() != "off":
         try:
@@ -7109,13 +7109,13 @@ def _dip_stock_signal(ctx, node, inputs):
     hot_mode = cfg.get("hotMode", "momentum")
     hot_sectors = cfg.get("hotSectorNodes", "") or ""
     # 2026-10-14 扫描池：all=全池；hot=只扫「ETF持仓 ∪ 近一年热门板块」池
-    # （data/_hot_sector_pool.json，见 smalltools/hot_sector_pool.py）。
+    # （data/_hot_sector_pool.json，见 smalltools/data/hot_sector_pool.py）。
     # 目的：既不错过东山精密这类"无ETF持有的热门板块超跌票"，又不扩到全市场增加负担。
     scan_pool = cfg.get("scanPool", "all")
     hot_pool = None
     if scan_pool == "hot":
         try:
-            from tools.hot_sector_pool import load_pool
+            from tools.data.hot_sector_pool import load_pool
             hot_pool = load_pool()
         except Exception:
             hot_pool = None

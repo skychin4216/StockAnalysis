@@ -26,7 +26,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "smalltools"))
 sys.path.insert(0, os.path.join(HERE, "..", "app", "src", "main", "assets", "usecases"))  # usecase_pipeline 引擎
 
-from bt.full_cycle_backtest import (  # noqa: E402
+from bt.regime.full_cycle_backtest import (  # noqa: E402
     load_cache, market_state, simulate_trade, sell_rule_for, INDEXES,
 )
 from usecase_pipeline import UseCaseRunner  # noqa: E402

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """强势票启动（PC · 雷达内页，镜像 APK 埋伏面板的「强势」列）
 
-算法单一事实源 = `smalltools/bt/strong_pattern.py`（与 APK `LimitLeaderRank.patternScore` 同式）。
+算法单一事实源 = `smalltools/bt/pattern/strong_pattern.py`（与 APK `LimitLeaderRank.patternScore` 同式）。
 本页只做展示：
 
     首板（今日首板，强分≥40）/ 回踩（断板 1~3 日守 MA5，强分+35≥55）/ 2~4 连板
