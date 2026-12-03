@@ -2,7 +2,7 @@
 
 数据修补、架构图、参数导出、E2E、密钥与自检
 
-- 脚本数：**117**
+- 脚本数：**118**
 - 索引：上级 [`../README.md`](../README.md)、架构 [`../ARCHITECTURE.md`](../ARCHITECTURE.md)
 - 约定：一次性/试验脚本请放 [`../tmp/`](../tmp/README.md)，不要放本目录
 
@@ -25,6 +25,7 @@
 | `audit_usecase_refs.py` | 静态审计：Kotlin 里引用的 usecase 是否都在 assets/usecases 中存在。 | `python smalltools/tools/audit_usecase_refs.py` |
 | `automations_ctl.py` | 一次性脚本：暂停全部自动化（解决自动化层 0/200 空烧 90 分钟的问题）。 | `python smalltools/tools/automations_ctl.py` |
 | `bb_family.py` | BB 家族三信号（2026-11-21）—— 依据《BB指标全解手册》，通用指标，非券商特有。 | `python smalltools/tools/bb_family.py` |
+| `cli_smoke.py` | 核心功能 CLI 冒烟（2026-12-03 目录重构后验证）：逐个跑真实入口，记录耗时/退出码/首行输出。 | `python smalltools/tools/cli_smoke.py` |
 | `cost_floor.py` | 主力成本算法（第三法）：「被守护的底线」法（阶梯式）。 | `python smalltools/tools/cost_floor.py` |
 | `crash_playbook_check.py` | 大跌复盘纪录片《2026.10.18 历次大跌复盘与后续展望》结论验证（2026-10-18） | `python smalltools/tools/crash_playbook_check.py` |
 | `dag_node_params.py` | AutoQuant 1:1 同步 · 第①步 参数对齐 | —（库模块） |
