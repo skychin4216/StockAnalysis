@@ -126,7 +126,7 @@ mktcap = fetch_mktcap(all_secids)
 print("总市值获取 %d/%d 只" % (len(mktcap), len(all_secids)), flush=True)
 
 # ── 3. 本月信号 ────────────────────────────────────────────────────────
-sigs = json.load(open(os.path.join(TOOLS, "data", "_august_sigs.json"), encoding="utf-8"))
+sigs = json.load(open(os.path.join(ROOT, "data", "_august_sigs.json"), encoding="utf-8"))
 all_dates = sorted({d for e in cache.values() for s in e.get("snaps", []) for d in [s["date"]]})
 date_to_idx = {d: i for i, d in enumerate(all_dates)}
 

@@ -34,7 +34,7 @@ from kline import kline_store as _kline_store
 
 HERE = TOOLS
 CACHE_FILE = _kline_store.store_path()
-REPORT_FILE = os.path.join(TOOLS, "data", "_pool_report.json")
+REPORT_FILE = os.path.join(ROOT, "data", "_pool_report.json")
 
 
 def is_st(name: str) -> bool:

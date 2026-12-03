@@ -16,8 +16,8 @@
   data/_fin_market_cache.json   {code: [[date, amt_yi, kind], ...]}
 
 用法：
-  python smalltools/data/div_market.py --refresh      # 联网抓（首次约 4 分钟，之后走缓存）
-  python smalltools/data/div_market.py --check        # 只看缓存现状
+  python data/div_market.py --refresh      # 联网抓（首次约 4 分钟，之后走缓存）
+  python data/div_market.py --check        # 只看缓存现状
 """
 from __future__ import print_function
 # --- 目录重构引导块（自动注入，勿删）---

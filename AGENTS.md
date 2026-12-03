@@ -14,6 +14,10 @@
 | 运行期记录（推送/扫描中间产物） | `smalltools/_records/` | 历史资产，**保留参考不要删**；新代码不要再往这里加文件 |
 | 守护运行态 | `smalltools/daemon/run/` | pid/meta/log/lock/deps/节奏，可清 |
 
+**data/ 整洁规则（2026-12-03）**：`data/` 只放**生产数据**（行情库、推送包、台账、统计结论）。
+一次性实验产物 / 备份 / 临时 json 一律写 `output/`，不要堆在 `data/` 根；
+`*.bak_*`、`*.tmp`、`data/_records/*.flag` 已加入 `.gitignore`。备份最多保留 1 份（kline_store 大文件尤其）。
+
 **命名铁律（2026-12-03 用户要求）**：后期**新增的文件、文件夹一律不得以下划线 `_` 开头**。
 `_records/`、`_stats/`、`_records_bak_*` 等是历史遗留（保留参考、不再扩写），
 新脚本用 `probe_xxx.py` / `try_xxx.py` / 正式功能名，不要再用 `_tmp_`、`_probe_`、`_xxx` 这类前缀。
@@ -287,7 +291,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 - 架构地图：生成文档由 smalltools/arch/arch_map.py 刷新；链路说明见 docs/architecture/双端总览.md、docs/background/后台服务.md。
 
 ## 3.4 2026-11-07 口径修正、黄金图与 APK 悬浮提醒
-- **「最近选了几只票」以实际推送表为准**：`usecase_bt_accuracy.py` 是月度锚点引擎回测（3 个月 3 锚点→2 笔），不代表实际选股数。统计真实推送票走 `smalltools/pick/pick_accuracy_real.py`（吃 `smalltools/data/round_tables/*.csv` + APK 订单 + 2008 起历史台账），结论见 `docs/量化统计与算法手册.md §49`：最近 3 个月 366 只 D+5 合格率 34.5%/盈亏比 0.78，2008 全历史 26287 条 D+5 48.8%/1.48。
+- **「最近选了几只票」以实际推送表为准**：`usecase_bt_accuracy.py` 是月度锚点引擎回测（3 个月 3 锚点→2 笔），不代表实际选股数。统计真实推送票走 `smalltools/pick/pick_accuracy_real.py`（吃 `data/round_tables/*.csv` + APK 订单 + 2008 起历史台账），结论见 `docs/量化统计与算法手册.md §49`：最近 3 个月 366 只 D+5 合格率 34.5%/盈亏比 0.78，2008 全历史 26287 条 D+5 48.8%/1.48。
 - **PC/APK 轮间隔已对齐 10 分钟**：`daemon_ctl.py` 的 publish 显式传 `--interval 600`，`publish_candidates.py` CLI 默认 300→600，与 `AutoPickRhythm.DEFAULT_INTERVAL_MS` 及 daemon 时刻表注释一致。`AutoPickRhythm.nextWakeAt()` 唤醒点补齐 09:00/15:00/15:10（对齐 PC `_next_slot_at()`），保留 APK 独有 15:20 afterClose。
 - **maosheng 悬浮设计已移植**：`origin/maosheng` 的 `SsaAlertOverlayService/View` 骨架（授权自检 / 小浮窗 marquee / 展开表格 / 拖拽 / 前台服务 / 退后台才显示）落成 `service/PickAlertOverlay{Service,View}.kt` + `PickAlertStore.kt`；数据改为 PC 主算 `filesDir/push_latest.json` 的 picks/tplan（dev 端无 SSA 体系）。开关与授权按钮在 `SettingsFragment.setupDaemonControls()`，`MainActivity.onStop/onStart` 启停，`PushBundleIngest.ingest()` 成功后调 `render()` 即时重绘（只重绘不下载，避免递归）。
 - **两张大盘图并入黄金**：`index_market_chart.py` 以 `AutoQuant/data/cache/macro_gold.csv`（COMEX GC，OHLC）为第 6 条序列，`_gold_series()` 按 A 股交易日 ffill 对齐（不缩短窗口）；归一化折线图与同轴真实点位日K蜡烛图都带黄金，量级 1000~4000 美元与指数点位接近故共用一根 Y 轴。缓存 `data/_index_gold.json`。

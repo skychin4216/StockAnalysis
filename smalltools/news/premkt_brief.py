@@ -47,8 +47,8 @@ ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
 
-CACHE = os.path.join(TOOLS, "data", "_macro_sentinel_cache.json")
-SCAN = os.path.join(TOOLS, "data", "_last_scan.json")
+CACHE = os.path.join(ROOT, "data", "_macro_sentinel_cache.json")
+SCAN = os.path.join(ROOT, "data", "_last_scan.json")
 ARCHIVE_DIR = os.path.join(ROOT, "docs", "premkt")
 
 

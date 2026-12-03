@@ -81,7 +81,7 @@ if getattr(sys, "frozen", False):
         ROOT = _root
         HERE = os.path.join(ROOT, "smalltools")
 
-TOOLS = HERE            # 兼容 TOOLS 写法（缓存统一落 smalltools/data/）
+TOOLS = HERE            # 兼容 TOOLS 写法（缓存统一落 data/）
 
 
 def _py_exe():
@@ -115,22 +115,22 @@ def _resolve_app_config():
 
 
 APP_CONFIG = _resolve_app_config()
-LAST_FILE = os.path.join(TOOLS, "data", "_last_publish.json")
+LAST_FILE = os.path.join(ROOT, "data", "_last_publish.json")
 # 守护模式每日推送去重档案: 记录当日已推送的候选 secid 与板块动量, 相同信息不重复发送
 DIGEST_FILE = os.path.join(HERE, "_push_digest.json")
 OUT_DEFAULT = os.path.join(ROOT, "AutoQuant", "data", "candidates_quant.json")
 
 # APK 扫描结果（外部板块信号源）+ APK 上传的全量 K 线库（动态补池数据源）
-APK_SCAN_FILE = os.path.join(TOOLS, "data", "_last_scan.json")
+APK_SCAN_FILE = os.path.join(ROOT, "data", "_last_scan.json")
 # 每日节奏情报（daily_intel.py 产出：08:00 宏观/美股、09:00 亚太 → 利好利空板块 + 候选）
-DAILY_INTEL_FILE = os.path.join(HERE, "data", "_daily_intel.json")
+DAILY_INTEL_FILE = os.path.join(ROOT, "data", "_daily_intel.json")
 MARKET_DB = os.path.join(ROOT, "data", "market_data.db")
 APK_MIN_SEC_MOM = 10.0  # 2026-11-19: 仅 enrich_cache_from_db 动态补池用，不再做轮动合并
 
 # 2026-09-06 个股基本面画像（逻辑票分档柔性建议）：_holding_thesis.json
 #   soft=true  → 有中期逻辑/预期：破 -8% 不机械喊清仓，按 risk_pct(逻辑止损) 分档：
 #                 -8%~risk_pct 区间给「减仓应对/留底仓做T」，破 risk_pct 才「止损警戒」。
-THESIS_FILE = os.path.join(TOOLS, "data", "_holding_thesis.json")
+THESIS_FILE = os.path.join(ROOT, "data", "_holding_thesis.json")
 
 def _load_thesis():
     """读取个股基本面画像（失败返回 {}，守护不因此中断）。"""
@@ -3059,7 +3059,7 @@ def _readable_sec_lines(sec):
 
 
 # ── 候选表格 → 图片（2026-09-08：微信 text 非等宽字体导致对齐表错乱 → 表格改发图片）──
-TABLE_IMG_DIR = os.path.join(HERE, "data", "round_tables")
+TABLE_IMG_DIR = os.path.join(ROOT, "data", "round_tables")
 _IMG_MARKS = (("🔒", "封板·"), ("🆕", "新·"), ("🟡", "流出·"))
 
 
@@ -3515,7 +3515,7 @@ def _etf_index_cache():
     """ETF/指数缓存（沪深300 在 _etf_cache.json，PC 全量池 cache 无）懒加载。"""
     if not hasattr(_etf_index_cache, "_d"):
         try:
-            with open(os.path.join(TOOLS, "data", "_etf_cache.json"), encoding="utf-8") as f:
+            with open(os.path.join(ROOT, "data", "_etf_cache.json"), encoding="utf-8") as f:
                 _etf_index_cache._d = json.load(f)
         except (OSError, ValueError):
             _etf_index_cache._d = {}
@@ -3523,7 +3523,7 @@ def _etf_index_cache():
 
 
 # ETF 低位 usecase 当日发布物（_etf_publish.py 产出，含 gate + signal_today + approach）
-ETF_LIVE_FILE = os.path.join(HERE, "data", "_etf_live_picks.json")
+ETF_LIVE_FILE = os.path.join(ROOT, "data", "_etf_live_picks.json")
 
 
 def _etf_table_rows():
@@ -6718,7 +6718,7 @@ def _monthly_pool_refresh(dry, log):
 
     动作：重算 data/_cybc_pool.json（东财行业/PE/市值综合评分，剔新 ST/亏损、
     纳入次新）→ 新入池股补 2008 起全历史（cybc_pool.py --history）→ 微信概要。
-    幂等：月度 flag（smalltools/data/_cybc_pool_month.json 记已执行月份），
+    幂等：月度 flag（data/_cybc_pool_month.json 记已执行月份），
     月 1 日守护未开则当月首个守护日自动补跑。返回 True=已执行。
     """
     import subprocess

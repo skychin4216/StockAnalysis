@@ -173,7 +173,7 @@ if __name__ == "__main__":
                              "绿柱收窄", "下行", "多头", "—", "1.2", "↑上涨·早晨之星",
                              "绿转红√ RSI52 SAR红↑1"][:14]}]},
     ]
-    out_dir = os.path.join(TOOLS, "data")
+    out_dir = os.path.join(ROOT, "data")
     c, p = export(os.path.join(out_dir, "_table_csv_selftest.csv"),
                   os.path.join(out_dir, "_table_csv_selftest.png"),
                   "自检样例（CSV → 统一长图）", demo, head)

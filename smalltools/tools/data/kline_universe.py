@@ -6,8 +6,8 @@ APK 端 QuantWorkbenchFragment 会读 filesDir/kline_universe.txt 并入扫描�
 PC 守护应在每次 kline_store 保鲜后重新生成，并把该文件落到 APK 的 filesDir（如 adb push 或由同步通道下发）。
 
 用法：
-    python smalltools/data/kline_universe.py            # 写 data/kline_universe.txt
-    python smalltools/data/kline_universe.py --count    # 仅打印只数
+    python data/kline_universe.py            # 写 data/kline_universe.txt
+    python data/kline_universe.py --count    # 仅打印只数
 """
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys

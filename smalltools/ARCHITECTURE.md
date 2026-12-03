@@ -149,7 +149,7 @@ daemon/daemon_ctl.py  （状态机：start/stop/restart/status/logs/send）
 | 运行期记录 | `smalltools/_records/` | 推送/扫描中间产物，可清 |
 | 守护运行态 | `smalltools/daemon/run/` | pid/meta/log/lock/deps/节奏，可清 |
 | 临时脚本 / 测试输出 | 仓库根 `tmp/`、`output/` | 不允许再落 smalltools 下 |
-| 快照缓存 | `smalltools/data/` | `_etf_cache.json` 等，不进 git 大文件 |
+| 快照缓存 | `data/`（仓库根） | `_etf_cache.json` 等中间缓存，与业务数据同目录，统一由 `ingest/data_root.py` 解析 |
 | 图表产物 | `output/diagrams/`（仓库根） | `generate_diagrams.py` 输出 |
 
 ---

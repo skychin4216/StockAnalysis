@@ -6,10 +6,10 @@
 本脚本按代码抓全历史日线并 merge 进 store（只增不删、按 date 去重）。
 
 用法：
-  python smalltools/data/add_kline_codes.py sh600887 sz000651
-  python smalltools/data/add_kline_codes.py --from-watch      # 关注池全部
-  python smalltools/data/add_kline_codes.py --from-holdings   # 实仓全部
-  python smalltools/data/add_kline_codes.py --from-watch --dry
+  python data/add_kline_codes.py sh600887 sz000651
+  python data/add_kline_codes.py --from-watch      # 关注池全部
+  python data/add_kline_codes.py --from-holdings   # 实仓全部
+  python data/add_kline_codes.py --from-watch --dry
 """
 from __future__ import print_function
 # --- 目录重构引导块（自动注入，勿删）---

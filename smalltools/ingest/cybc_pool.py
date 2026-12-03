@@ -38,7 +38,7 @@ from kline import kline_store as _kline_store
 
 HERE = TOOLS
 POOL_FILE = os.path.join(os.path.dirname(HERE), "data", "_cybc_pool.json")
-CYBC_CACHE = os.path.join(HERE, "data", "_kline_cybc.json")   # 与 cybc_cache.py 同路径
+CYBC_CACHE = os.path.join(ROOT, "data", "_kline_cybc.json")   # 与 cybc_cache.py 同路径
 HOLDINGS_FILE = os.path.join(os.path.dirname(HERE), "data", "_etf_holdings.json")
 
 W_SIZE, W_VAL, W_MOM, W_ACT = 0.30, 0.30, 0.20, 0.20

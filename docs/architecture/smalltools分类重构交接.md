@@ -56,7 +56,7 @@
 | `smalltools/leader/` | 8 | 龙头识别 v2.4 / 启动特征 / 扩散 / 优先级 / 题材标记（原 `yao/` 已归并） |
 | `smalltools/regime/` | 4 | regime 系数 / 变盘出场 / 路由对比回测 |
 | `smalltools/trace/` | 3 | 相位轨迹 / 反弹形态追踪 |
-| `smalltools/stat3/` | 3 | 三态链归因与参数 A/B |
+| `smalltools/stats/`（state3_*） | 3 | 三态链归因与参数 A/B；**原 `stat3/` 已于 2026-12-03 并入 `stats/`，避免与 stats 混淆** |
 | `smalltools/market/` | 5 | 市场档位 / 快照 / 反转通知 |
 | `smalltools/t/` | 14 | 做T分析 / 回测 / 台账 |
 | **smalltools 全部** | **828**（不含 `__pycache__`；含未跟踪 `_ambush_leader_fwd5_bt.py`） | 累计搬迁 **351** 个 / 去前缀 **719** 个 |
@@ -187,7 +187,7 @@
   - `ensure_path()`：把 `smalltools/` 根 + **全部一级子目录**挂进 `sys.path`，并返回仓库根。
 - `smalltools/_data_root.py`
   - `data_dir()/data_path()`；导入时自动 `_register_code_subdirs()` 扫描注入含 `.py` 的一级子目录（幂等，重复调用无害）。
-- `smalltools/_prod_paths.py`：产物目录常量，统一从这里取，不要自拼 `smalltools/data`。
+- `smalltools/_prod_paths.py`：产物目录常量，统一从这里取，不要自拼 `data`。
 
 > 关键：**宿主必须在裸名 import 被搬模块之前补 `ensure_path()`**，否则搬到子目录后裸名解析不到。
 
@@ -287,7 +287,7 @@ for _p in (_TOOLS, _ROOT):
 ## 7. 已知问题、禁忌与验收
 
 ### 7.1 既有断裂（非搬迁引入，待修）
-- ~~`smalltools/_state3_attr.py` 从 `_phase_chain_bt` import `legacy_usecase` 导致无法导入~~ **第22批已修**：现位于 `smalltools/stat3/_state3_attr.py`，符号改为 `state3_usecase`，真实导入通过。
+- ~~`smalltools/_state3_attr.py` 从 `_phase_chain_bt` import `legacy_usecase` 导致无法导入~~ **第22批已修**：现位于 `smalltools/stats/state3_attr.py`，符号改为 `state3_usecase`，真实导入通过。
 
 ### 7.2 打包与 hidden-import
 - `build_exe.bat` 已补 `--collect-submodules smalltools`；**重打包需在系统终端（非 IDE 沙箱）实测**。

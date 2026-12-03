@@ -14,7 +14,7 @@
   N=0/1 保留；N=2 剔除；N=3 仅「低位 pos60<=40 + 累计<=45% + 大盘不跌透」保留；
   N>=4 剔除；N>=1 时硬剔除 pos60>60 / 累计>70% / 换手>15% / 放量换手板(下影>3%)。
 
-用法：python smalltools/data/limit_streak_coverage.py
+用法：python data/limit_streak_coverage.py
 """
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
@@ -136,7 +136,7 @@ def main():
     rows = [json.loads(x) for x in open(LEDGER, encoding='utf-8') if x.strip()]
     res = {'ts': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
            'name': '连板规则在生产选股账本上的覆盖率',
-           'cmd': 'python smalltools/data/limit_streak_coverage.py',
+           'cmd': 'python data/limit_streak_coverage.py',
            'ledger': os.path.relpath(LEDGER, ROOT), 'ledger_n': len(rows), 'rows': []}
     print('账本 %d 条；行情池 %d 只（超短残留已跳过）' % (len(rows), len(info)))
     for period in ('短线', '中线', '长线'):

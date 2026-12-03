@@ -10,9 +10,9 @@
     from ingest.data_root import data_dir
     path = os.path.join(data_dir(), "_daily_intel.json")
 
-背景：此前 `smalltools/data/` 与仓库根 `data/` 各存一份（其中 `_kline_cybc.json`
+背景：此前 `data/` 与仓库根 `data/` 各存一份（其中 `_kline_cybc.json`
 39MB 是 K 线源统一后遗留的废弃缓存）。新代码一律走本入口，避免再产生第二份；
-`smalltools/data/` 仅作历史兼容保留。
+`data/` 仅作历史兼容保留。
 """
 import os
 import sys

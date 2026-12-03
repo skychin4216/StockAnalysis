@@ -17,8 +17,8 @@
   ③ kline_store 近一年成交额 Top  —— 兜底"热门"代理（资金关注度）
 
 用法：
-  python smalltools/data/hot_sector_pool.py            # 重建并打印摘要
-  python smalltools/data/hot_sector_pool.py --top 20   # 打印前20只
+  python data/hot_sector_pool.py            # 重建并打印摘要
+  python data/hot_sector_pool.py --top 20   # 打印前20只
 """
 import argparse
 import json

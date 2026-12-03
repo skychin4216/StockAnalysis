@@ -158,7 +158,7 @@ python smalltools/term/mid_select_bt.py
    ```
 2. 引用同组脚本用**包限定名**：`from screen import quality_gate`，不要裸 `import quality_gate`。
 3. 路径常量只用 `TOOLS` / `ROOT`，不要再写 `os.path.dirname(__file__)`（下沉一层就会指错）。
-4. 输出 JSON 落仓库根 `data/`，快照/缓存落 `smalltools/data/`。
+4. 输出 JSON 落仓库根 `data/`，快照/缓存落 `data/`。
 5. 组名不能与标准库同名（`select/` → 已改 `screen/`；`signal_*` → 已改 `signals/`）。
 
 ---

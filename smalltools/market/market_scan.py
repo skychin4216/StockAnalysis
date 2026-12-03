@@ -36,7 +36,7 @@ import news.news_watch as _news_watch  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 APP_CONFIG = os.path.join(ROOT, "app", "src", "main", "assets", "data", "app_config.json")
-LAST_SNAP = os.path.join(TOOLS, "data", "_last_scan.json")
+LAST_SNAP = os.path.join(ROOT, "data", "_last_scan.json")
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 PROXIES = {"http": None, "https": None}

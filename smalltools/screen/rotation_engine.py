@@ -37,7 +37,7 @@ from kline import kline_store as _kline_store
 
 HERE = TOOLS
 CACHE = _kline_store.store_path()
-EXTRA = os.path.join(TOOLS, "data", "_aug_extra.json")
+EXTRA = os.path.join(ROOT, "data", "_aug_extra.json")
 
 DEFAULT_WINDOW = 20
 DEFAULT_MIN_MOM = 2.0     # 板块近20日平均涨幅(%)，低于此值不算轮动活跃
@@ -109,7 +109,7 @@ def macro_div_pref():
 # 设计：事件「配方」内置在引擎里（保证离线可用、口径可复现），
 # 每日新闻自动化（automation）把当天搜到的重大新闻写成 data/_daily_macro_news.json，
 # 引擎读取后按事件名匹配配方、叠加自定义 sectors，实现「新闻 → 板块加分」闭环。
-NEWS_FILE = os.path.join(HERE, "data", "_daily_macro_news.json")
+NEWS_FILE = os.path.join(ROOT, "data", "_daily_macro_news.json")
 
 MACRO_EVENT_RECIPES = {
     "霍尔木兹封锁": {

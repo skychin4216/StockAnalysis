@@ -39,7 +39,7 @@ ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-ROUND_DIR = os.path.join(HERE, "data", "round_tables")
+ROUND_DIR = os.path.join(ROOT, "data", "round_tables")
 OUT = os.path.join(ROOT, "data", "_stats", "pick_alpha_diag.json")
 HORIZONS = (1, 3, 5, 10)
 RE_DATE8 = re.compile(r"(\d{8})")

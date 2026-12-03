@@ -24,7 +24,7 @@ from util import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 from review.review_tools import _Bars
 
-LAST = os.path.join(TOOLS, "data", "_last_publish.json")
+LAST = os.path.join(ROOT, "data", "_last_publish.json")
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
 ACCT = "quant_auto"
 QTY = 200

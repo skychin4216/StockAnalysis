@@ -1,5 +1,4 @@
 {
   "LIVE_RESONANCE": false,
-  "CRASH_AUTO_EXIT": false,
-  "QMT_SIM_BRIDGE": true
+  "CRASH_AUTO_EXIT": false
 }

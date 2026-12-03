@@ -14,7 +14,7 @@
 #   连板 = t-1 日也涨停。
 # 池：kline_store 714 只（精选活跃池，非全市场 —— 结论只适用这批票）。
 #
-# 用法：python smalltools/data/limit_up_followup.py [--start 2015-01-01]
+# 用法：python data/limit_up_followup.py [--start 2015-01-01]
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
 import os, sys

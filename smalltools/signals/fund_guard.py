@@ -26,7 +26,7 @@ sys.path.insert(0, TOOLS)
 from sector.sector_quote import quotes as _quotes          # noqa: E402
 from market.board_peg_report import em_perf_map as _emf     # noqa: E402
 
-DATA_DIR = os.path.join(TOOLS, "data")
+DATA_DIR = os.path.join(ROOT, "data")
 CAP_CACHE = os.path.join(DATA_DIR, "_fund_cap.json")
 PROFIT_CACHE = os.path.join(DATA_DIR, "_fund_profit.json")
 

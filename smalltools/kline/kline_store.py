@@ -5,7 +5,7 @@
 背景：
   此前有两份不同步的 K 线缓存——
   - smalltools/_kline_cache.json（291 只，_update_cache_inc 保鲜，旧 ETF/机构池）
-  - smalltools/data/_kline_pool_hist.json（434 只，_cybc_pool --history 产出）
+  - data/_kline_pool_hist.json（434 只，_cybc_pool --history 产出）
   两池重合仅 37 只，exe 回测/守护读前者，双创核心池回测读后者，口径分裂。
   2026-09-16 合并为 data/kline_store.json（688 只全历史 2008 起），
   smalltools 只保留回溯拟合/选股思路，数据文件全部收敛到项目 data/。

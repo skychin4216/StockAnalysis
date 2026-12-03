@@ -25,8 +25,8 @@
   （胜率×2.5 + 盈亏比×4 + 收益×0.6 − 回撤惩罚）选最优，可一键应用为生效参数。
 
 产物：
-  smalltools/data/_etf_lab_params.json   生效参数（可应用拟合结果 / 恢复默认）
-  smalltools/data/_etf_lab_report.json   完整实验室报告（供 exe GUI / APK 读取）
+  data/_etf_lab_params.json   生效参数（可应用拟合结果 / 恢复默认）
+  data/_etf_lab_report.json   完整实验室报告（供 exe GUI / APK 读取）
 
 用法：
   python _etf_strategy_lab.py --live          # 当日选股判定 + 买卖/做T 信号（默认）
@@ -55,7 +55,7 @@ ROOT = _bs_path.ensure_path()
 from screen.etf_buy import (ETF_POOL, IDX_300, ensure_data, load_cache,  # noqa: E402
                       max_drawdown, rsi, sma)
 
-DATA_DIR = os.path.join(TOOLS, "data")
+DATA_DIR = os.path.join(ROOT, "data")
 PARAMS_FILE = os.path.join(DATA_DIR, "_etf_lab_params.json")
 REPORT_FILE = os.path.join(DATA_DIR, "_etf_lab_report.json")
 

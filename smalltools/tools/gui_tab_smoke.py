@@ -34,7 +34,8 @@ from PyQt5.QtWidgets import (QApplication, QDialog, QFileDialog,  # noqa: E402
                              QMessageBox, QPushButton, QTabWidget, QWidget)
 
 WAIT = 1500
-CLICK = '--click' in sys.argv
+CLICK = ('--click' in sys.argv) or ('--all' in sys.argv)
+LIMIT = 4 if '--all' in sys.argv else 1
 for i, a in enumerate(sys.argv):
     if a == '--wait' and i + 1 < len(sys.argv):
         WAIT = int(sys.argv[i + 1])
@@ -49,7 +50,11 @@ QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: ('', ''))
 QFileDialog.getExistingDirectory = staticmethod(lambda *a, **k: '')
 QDialog.exec_ = lambda self: 0
 
-ACTION_KW = ('刷新', '加载', '查询', '更新', '重算', '扫描', '运行', '开始', '打开', '读取')
+ACTION_KW = ('刷新', '加载', '查询', '更新', '重算', '扫描', '运行', '开始', '打开', '读取', '评估',
+             '计算', '生成', '导出', '预览', '检测', '分析', '合并', '同步', '拉起', '诊断')
+# 会改状态/发钱/删数据的按钮，冒烟不点（--all 模式也跳过）
+DANGER_KW = ('删除', '清空', '清理', '重置', '恢复默认', '下单', '买入', '卖出', '建仓', '推送',
+             '上传', '发布', '导入', '覆盖', '退出', '终止', '强制', '停用')
 
 
 def pump(ms):
@@ -109,28 +114,34 @@ def walk(tw, path='', out=None, depth=0, objs=None):
     return out, objs
 
 
-def click_primary(w, wait_ms):
-    """点本页第一个「主动作」按钮，返回 (按钮文本, 耗时ms, 状态, 错误)。"""
-    btn = None
+def click_primary(w, wait_ms, limit=1):
+    """点本页动作按钮（limit 个），返回 [(按钮文本, 耗时ms, 状态, 错误), ...]。"""
+    btns = []
     for b in w.findChildren(QPushButton):
         try:
-            if not b.isVisible() and b.parent() is not None and not b.isEnabled():
-                continue
             t = b.text() or ''
+            if not b.isEnabled() or any(k in t for k in DANGER_KW):
+                continue
         except RuntimeError:
             continue
         if any(k in t for k in ACTION_KW):
-            btn = b
+            btns.append(b)
+        if len(btns) >= limit:
             break
-    if btn is None:
-        return ('', 0, status_of(w), '')
-    t0 = time.time()
-    try:
-        QTest.mouseClick(btn, Qt.LeftButton)
-    except Exception as e:
-        return (btn.text(), 0, status_of(w), '%s: %s' % (type(e).__name__, str(e)[:80]))
-    pump(wait_ms)
-    return (btn.text(), int((time.time() - t0) * 1000), status_of(w), '')
+    if not btns:
+        return [('', 0, status_of(w), '')]
+    out = []
+    for btn in btns:
+        t0 = time.time()
+        try:
+            QTest.mouseClick(btn, Qt.LeftButton)
+        except Exception as e:
+            out.append((btn.text(), 0, status_of(w), '%s: %s' % (type(e).__name__, str(e)[:80])))
+            continue
+        pump(wait_ms)
+        out.append((btn.text(), int((time.time() - t0) * 1000), status_of(w), ''))
+    return out
+
 
 
 def main():
@@ -160,9 +171,11 @@ def main():
         for path, w in objs:
             if path not in leaf_paths or not isinstance(w, QWidget):
                 continue
-            txt, ms, st, err = click_primary(w, WAIT)
-            clicked.append({'path': path, 'button': txt, 'ms': ms,
-                            'status': st, 'error': err})
+            for txt, ms, st, err in click_primary(w, WAIT, LIMIT):
+                if not txt and not err:
+                    continue
+                clicked.append({'path': path, 'button': txt, 'ms': ms,
+                                'status': st, 'error': err})
 
     res = {'generated': time.strftime('%Y-%m-%d %H:%M:%S'),
            'qt_platform': os.environ.get('QT_QPA_PLATFORM'),

@@ -11,7 +11,7 @@
 
 数据源：
   期货实时  smalltools/_macro_futures.futures_snapshot()（新浪国内期货主连，ttl 300s）
-  库存线索  smalltools/data/_macro_topics.json（人工维护：主题 -> evidence / 日期 / A股映射）
+  库存线索  data/_macro_topics.json（人工维护：主题 -> evidence / 日期 / A股映射）
 
 设计原则：
   - 拿不到行情返回 0（静默降级），绝不阻塞选股/做T主流程；

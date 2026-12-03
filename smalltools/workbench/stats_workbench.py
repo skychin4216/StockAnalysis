@@ -20,8 +20,8 @@ from util.prod_paths import bt_stats_dir  # noqa: E402
 
 LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
-AMBUSH = os.path.join(HERE, "data", "_ambush_live_picks.json")
-ETF_FILE = os.path.join(HERE, "data", "_etf_live_picks.json")
+AMBUSH = os.path.join(ROOT, "data", "_ambush_live_picks.json")
+ETF_FILE = os.path.join(ROOT, "data", "_etf_live_picks.json")
 OUT = os.path.join(bt_stats_dir(), "workbench_stats.json")
 
 HORIZON = {"": 3, "短线": 5, "中线": 10, "长线": 20}

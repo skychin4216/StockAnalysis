@@ -321,3 +321,14 @@ AutoQuant/test_output.txt
 *.lock
 *.bak
 *.err
+
+# ── 2026-12-03 数据目录整洁化 ─────────────────────────────
+# 运行期备份/临时件不要入库（data/ 只放生产数据；临时产物请写 output/）
+data/*.bak_*
+data/*.tmp
+data/*.bak
+data/kline_store.json.bak_*
+data/_records/*.flag
+output/*
+!output/README.md
+!output/diagrams/

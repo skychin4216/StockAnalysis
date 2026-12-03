@@ -8,7 +8,7 @@
     idx6 买一 / idx7 卖一 / idx8 最新价 / idx9 今结算(盘中0) / idx10 昨结算
     idx11/12 盘口量 / idx13 持仓量 / idx14 成交量 / idx15 交易所 / idx16 品种 / idx17 日期
 
-消息面/库存线索：smalltools/data/_macro_topics.json（巡检/搜索维护：主题→依据/日期/A股映射）。
+消息面/库存线索：data/_macro_topics.json（巡检/搜索维护：主题→依据/日期/A股映射）。
 
 对外：render_futures() -> list[str] 速览文本行；网络/解析失败返回 []（守护静默降级，
 不因附加段失败阻塞主推送）。
@@ -33,7 +33,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
 HERE = TOOLS
-TOPICS_FILE = os.path.join(HERE, "data", "_macro_topics.json")
+TOPICS_FILE = os.path.join(ROOT, "data", "_macro_topics.json")
 
 # 常规观察品种（新浪主连符号 → 中文名）；hot 主题由 topics 文件声明
 WATCH = [

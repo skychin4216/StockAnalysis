@@ -16,9 +16,9 @@
   5. 每个真龙头板块给出：龙头（最早封板、连板最高的那只）+ 同板块跟随票 + 对应 ETF（名称模糊匹配）。
 
 用法：
-  python smalltools/data/open_lock_leader.py                 # 今天（交易日）
-  python smalltools/data/open_lock_leader.py --date 20261114
-  python smalltools/data/open_lock_leader.py --open-lock 09:35:00 --json
+  python data/open_lock_leader.py                 # 今天（交易日）
+  python data/open_lock_leader.py --date 20261114
+  python data/open_lock_leader.py --open-lock 09:35:00 --json
 """
 
 from __future__ import print_function

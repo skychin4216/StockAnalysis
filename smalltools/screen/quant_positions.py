@@ -7,7 +7,7 @@
   ∪ ETF 精选（`data/_etf_live_picks.json`：全行业扫描 top5 + 埋伏）。
 - **分析窗口** = 09:35~10:30（早盘）+ 14:00（午后）各一次。
 - **买入** = 现价 ≤ 昨收 ×(1−回撤阈值)（抓「瞬间拉低」），阈值随大盘环境动态 1.5%~3.0%。
-- **大盘环境** = 指数（`smalltools/data/_index_market.json`）+ 宏观哨兵
+- **大盘环境** = 指数（`data/_index_market.json`）+ 宏观哨兵
   （`_macro_sentinel_cache.json`：美国/新闻）+ 板块资金流（`_last_scan.json`）。
   · 指数跌幅 > 1.5% → **暂停买入**（stop）；0.8%~1.5% → caution（阈值加大）。
 - **卖出** = 止盈 +5% / 止损 −3% / **未来 5 个交易日内无条件平仓**。
@@ -85,7 +85,7 @@ def env_snapshot():
     """大盘环境快照 → (level, detail)：level ∈ ok/caution/stop。"""
     idx_pct = None
     try:
-        with open(os.path.join(HERE, "data", "_index_market.json"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "data", "_index_market.json"), encoding="utf-8") as f:
             d = json.load(f)
         # 兼容多种结构：取第一个含 change/pct 的指数
         for k in ("indices", "data", "list"):
@@ -110,7 +110,7 @@ def env_snapshot():
 
     macro_note = ""
     try:
-        with open(os.path.join(TOOLS, "data", "_macro_sentinel_cache.json"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "data", "_macro_sentinel_cache.json"), encoding="utf-8") as f:
             m = json.load(f)
         macro_note = str(m.get("level") or m.get("state") or "")[:20]
     except (OSError, ValueError):

@@ -48,7 +48,7 @@ def _load_jsonl(path):
 
 def _pick_ledger_rows():
     """引擎实盘选股台账（data/selection_records/**/*.jsonl）。"""
-    base = os.path.join(HERE, "data", "selection_records")
+    base = os.path.join(ROOT, "data", "selection_records")
     files = []
     if os.path.isdir(base):
         for root, _, fs in os.walk(base):
@@ -63,7 +63,7 @@ def _pick_ledger_rows():
 
 def _t_ledger_rows():
     """做T/反T 台账：PC data/t_ledger/trades.jsonl + APK 镜像(_records/cloud/*/data.json)。"""
-    rows = _load_jsonl(os.path.join(HERE, "data", "t_ledger", "trades.jsonl"))
+    rows = _load_jsonl(os.path.join(ROOT, "data", "t_ledger", "trades.jsonl"))
     cloud = os.path.join(HERE, "_records", "cloud")
     if os.path.isdir(cloud):
         for root, _, fs in os.walk(cloud):
@@ -250,7 +250,7 @@ def reflect(date=None, log=None, use_llm=True):
             log("  EOD 反思：LLM 不可用(%s)，退回启发式" % err)
     if not report:
         report = _heuristic(ctx)
-    out_dir = os.path.join(HERE, "data", "_records")
+    out_dir = os.path.join(ROOT, "data", "_records")
     try:
         os.makedirs(out_dir, exist_ok=True)
         with open(os.path.join(out_dir, "_eod_reflect_%s.md" % date), "w", encoding="utf-8") as f:

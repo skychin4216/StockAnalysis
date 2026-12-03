@@ -5,7 +5,7 @@
 用户口径「需要提高选股合格率」。不拍脑袋改打分，而是从**已经发出去的票**里
 找哪些可观测特征在当时就能区分好坏，并用时间切分做样本外验证。
 
-数据：`smalltools/data/round_tables/*.csv`（36 列归档表，保留为数据源，
+数据：`data/round_tables/*.csv`（36 列归档表，保留为数据源，
 展示层统一 19 列不影响它）；前向收益口径与 `pick_alpha_diag.py` 一致，
 主指标用 **横截面 alpha**（个股 D+5 − 同日全池等权 D+5），因为绝对收益在
 急跌 regime 里几乎全是市场 β，无法衡量选股能力。
@@ -37,7 +37,7 @@ if HERE not in sys.path:
 
 from pick import pick_alpha_diag as AD # noqa: E402
 
-ROUND_DIR = os.path.join(HERE, "data", "round_tables")
+ROUND_DIR = os.path.join(ROOT, "data", "round_tables")
 OUT = os.path.join(ROOT, "data", "_stats", "pick_quality_gate.json")
 GATE_OUT = os.path.join(ROOT, "data", "_pick_quality_gate.json")
 SELECT_KW = ("当日选股", "抄底", "精选")

@@ -25,7 +25,7 @@ from screen.pool_filters import build_sector_ret_table, sector_ret20
 from kline import kline_store as _kline_store 
 
 CACHE = _kline_store.store_path()
-EXTRA = os.path.join(TOOLS, "data", "_aug_extra.json")
+EXTRA = os.path.join(ROOT, "data", "_aug_extra.json")
 
 # 板块 → 代表股(手动构建模拟"轮动池",含农业/创新药/煤炭)
 SECTORS = {

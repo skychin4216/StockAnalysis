@@ -35,7 +35,7 @@ import time
 import requests
 
 HERE = TOOLS
-CACHE_FILE = os.path.join(HERE, "data", "_contract_cache.json")
+CACHE_FILE = os.path.join(ROOT, "data", "_contract_cache.json")
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
       "Referer": "https://finance.eastmoney.com/"}
 PX = {"http": None, "https": None}

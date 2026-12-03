@@ -49,10 +49,10 @@ COLORS = {
     "沪深300": "#FB8C00",
     "创业板指": "#43A047",
 }
-PNG_PATH = os.path.join(HERE, "data", "大盘指数图_真实点位日K蜡烛.png")
-PCT_PNG_PATH = os.path.join(HERE, "data", "大盘指数图_归一化涨跌幅.png")
-DEV_PNG_PATH = os.path.join(HERE, "data", "大盘指数图_相对偏离.png")
-CACHE_PATH = os.path.join(HERE, "data", "_index_market.json")
+PNG_PATH = os.path.join(ROOT, "data", "大盘指数图_真实点位日K蜡烛.png")
+PCT_PNG_PATH = os.path.join(ROOT, "data", "大盘指数图_归一化涨跌幅.png")
+DEV_PNG_PATH = os.path.join(ROOT, "data", "大盘指数图_相对偏离.png")
+CACHE_PATH = os.path.join(ROOT, "data", "_index_market.json")
 MAX_KEEP = 600           # 本地缓存每指数最多保留根数（支持 1 年 K 线 250 根）
 RET_NATURAL_DAYS = 620   # 每次在线拉取的自然日跨度（≈250+ 个交易日，满足 --days 250）
 

@@ -17,7 +17,7 @@
    **真选股能力** 还是 **口径红利**。
 
 战法分组：
-  pushed   = smalltools/data/round_tables/*.csv 实际推送
+  pushed   = data/round_tables/*.csv 实际推送
              （按段分 主线 DAG / ETF 全行业扫描 / smalltool / 恐慌日抄底）
   dragon   = 龙头节点战法 `_dragon_head.score_at`，T+1 开盘买入
   streak   = 连板战法（与 `_limit_streak_bt.collect` 同规则），T+1 开盘买入、仅可成交
@@ -52,7 +52,7 @@ ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-ROUND_DIR = os.path.join(HERE, "data", "round_tables")
+ROUND_DIR = os.path.join(ROOT, "data", "round_tables")
 OUT = os.path.join(ROOT, "data", "_stats", "pick_hit_rate.json")
 DIV_CACHE = os.path.join(ROOT, "data", "_dividend_cache.json")
 

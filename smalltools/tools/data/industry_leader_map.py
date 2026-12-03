@@ -324,7 +324,7 @@ def render_md(payload):
                 s["track"], r["chg20_pct"], r["chg_pct"], r["main_yi"], core_txt, hot_txt))
     L.append("")
     L.append("---")
-    L.append("更新：`python smalltools/data/industry_leader_map.py`（--top 数量 / --mode 活跃口径 / --all 全赛道）")
+    L.append("更新：`python data/industry_leader_map.py`（--top 数量 / --mode 活跃口径 / --all 全赛道）")
     L.append("")
     return "\n".join(L)
 

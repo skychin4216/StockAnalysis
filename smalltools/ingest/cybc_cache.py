@@ -5,7 +5,7 @@
 日K做「板块内相对地位 / 弹性 / 回撤 / 近一年回测」，而 data/kline_store.json 只有
 核心池 ~250 只。本工具维护独立缓存：
 
-    smalltools/data/_kline_cybc.json
+    data/_kline_cybc.json
     {secid: {"name", "industry", "snaps":[{date,open,close,high,low,volume}]}}
 
 - 股票池：data/_market_snapshot.json 的创业板(300/301/302) + 科创板(688/689)
@@ -40,7 +40,7 @@ sys.path.insert(0, HERE)
 from backtest.backtest_guangmo import HEADERS, PROXIES  # noqa: E402
 
 SNAP = os.path.join(os.path.dirname(HERE), "data", "_market_snapshot.json")
-CACHE_FILE = os.path.join(HERE, "data", "_kline_cybc.json")
+CACHE_FILE = os.path.join(ROOT, "data", "_kline_cybc.json")
 INDEXES = {"sh000001": "上证指数", "sz399006": "创业板指", "sh000688": "科创50"}
 FULL_DAYS = 400          # 全量窗口（自然日）
 _SESSION = requests.Session()

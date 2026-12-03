@@ -9,9 +9,9 @@
 
 用法
 ----
-    python smalltools/data/kline_sanitize.py --check            # 只体检 → data/_kline_health.json
-    python smalltools/data/kline_sanitize.py --check --top 30   # 顺带打印最脏的 30 只
-    python smalltools/data/kline_sanitize.py --fix --apply      # 备份后修复并写回 kline_store
+    python data/kline_sanitize.py --check            # 只体检 → data/_kline_health.json
+    python data/kline_sanitize.py --check --top 30   # 顺带打印最脏的 30 只
+    python data/kline_sanitize.py --fix --apply      # 备份后修复并写回 kline_store
 
 修复口径（保守）
 ----------------

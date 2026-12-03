@@ -6,7 +6,7 @@
 最近 3 个月只有 3 个锚点 → 2 笔订单，被误读成「只选中 2 只股票」。
 用户要的是「最近实际发出/选到的股票」的合格率，故本脚本直接吃真实推送产物：
 
-  ① `smalltools/data/round_tables/*.csv` —— 每轮盘中/盘外选股推送的 36 列主表，
+  ① `data/round_tables/*.csv` —— 每轮盘中/盘外选股推送的 36 列主表，
      文件名带日期时刻，就是「实际发出去的表」，覆盖 2026-09-12 起 105 轮；
   ② `data/apk_picks/orders.jsonl` —— APK 精选订单（有真实 buy_price）；
   ③ `data/selection_records/engine_live/pick_history_ledger.jsonl` —— 2008 起
@@ -49,7 +49,7 @@ ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-ROUND_DIR = os.path.join(HERE, "data", "round_tables")
+ROUND_DIR = os.path.join(ROOT, "data", "round_tables")
 HISTORY_LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live",
                              "pick_history_ledger.jsonl")
 APK_ORDERS = os.path.join(ROOT, "data", "apk_picks", "orders.jsonl")
