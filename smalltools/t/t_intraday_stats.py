@@ -6,7 +6,7 @@
   - 统计从当日最低点拉起、恢复到「跌前价位」平均要多久（回收时长分布）；
   - 据此给出做T 时段建议（哪个时段容易出低点 -> 逢低正T；哪个时段容易出高点 -> 逢高反T/减仓）。
 
-数据源：复用 smalltools/intraday.py 的 fetch_m5（新浪 5 分钟主源 + 腾讯 proxy 备源，约 300 根 ≈ 7 交易日）。
+数据源：复用 smalltools/intraday.intraday.py 的 fetch_m5（新浪 5 分钟主源 + 腾讯 proxy 备源，约 300 根 ≈ 7 交易日）。
   说明：免费源只能拿到近 ~7 个交易日的 5 分钟 K（2008 年至今的分钟K 不可能免费拿到），
   所以本工具是「近一周日内节奏」统计，用来摸一只票的主力日内操作习惯，而非长年规律。
   若要更长样本，可加 --n 到上限 ~1023（≈21 交易日）；更长只能走日K 近似。
@@ -31,7 +31,7 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 
-import intraday as I  # noqa: E402
+import intraday.intraday as I  # noqa: E402
 
 # 30 分钟分桶（上午 4 段 + 下午 4 段）
 BUCKET_LABELS = [

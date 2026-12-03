@@ -59,7 +59,7 @@ def daily_snaps(secid: str, days: int = 60) -> List[Dict[str, Any]]:
 def today_bars(secid: str) -> List[Dict[str, Any]]:
     """当天 5 分钟K（升序）；取不到当天就用最后一个有数据的交易日。"""
     try:
-        import intraday as I                        # noqa: PLC0415
+        import intraday.intraday as I                        # noqa: PLC0415
         bars = I.fetch_m5(code6_of(secid), 100, scale="5") or []
         if not bars:
             return []

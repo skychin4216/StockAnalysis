@@ -1110,7 +1110,7 @@ def build_candidates(cache, industry, ctx=None):
     #   开关 FIRST_LIMIT_GATE=report(默认，只记录命中不改池) / on(并入短线建仓) / off。
     #   T-1 两闸 = gap∈[6,20]交易日 + 滚动60日连板率<10%；9:25 溢价闸只在竞价窗口生效。
     try:
-        from first_limit_gate import apply_first_limit
+        from first_limit.first_limit_gate import apply_first_limit
         data = apply_first_limit(data, cache)
         _fl = data.get("first_limit_gate") or {}
         print("[first_limit_gate] mode=%s 冷期=%s(%.1f%% n=%s) 命中=%s 并入=%s%s"
@@ -2591,7 +2591,7 @@ def _annotate_streak_hints(sections, asof=None):
     计算失败静默跳过，绝不阻断推送（池外票无 K 线 → 自动无提示）。
     """
     try:
-        from limit_streak_hint import hints_for
+        from first_limit.limit_streak_hint import hints_for
         codes = []
         for sec in sections or []:
             for r in (sec.get("rows") or []):

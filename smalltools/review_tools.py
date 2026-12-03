@@ -981,7 +981,7 @@ def _streak_note(res):
     """
     try:
         import re
-        from limit_streak_hint import hints_for
+        from first_limit.limit_streak_hint import hints_for
         txt = json.dumps(res, ensure_ascii=False)
         codes = set(re.findall(r"(?<![0-9])(?:sh|sz|bj)?[0-9]{6}(?![0-9])", txt))
         hm = hints_for(sorted(codes))

@@ -8,7 +8,7 @@
 
 复用 `_first_limit_gap_bt.scan/metrics/optimize_gate`（同一份 LU 面板与温度计），
 不重复实现判据。输出 data/_stats/first_limit_gate_bt.json。
-用法：python smalltools/first_limit_gate_bt.py
+用法：python smalltools/first_limit.first_limit_gate_bt.py
 """
 import collections
 import json
@@ -17,8 +17,10 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+TOOLS = os.path.dirname(HERE)
+ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, HERE)
+sys.path.insert(0, TOOLS)
 import bootstrap as _bs_path
 _bs_path.ensure_path()
 OUT = os.path.join(ROOT, "data", "_stats", "first_limit_gate_bt.json")
@@ -26,7 +28,7 @@ LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "pick_hi
 
 import dragon_head as D            # noqa: E402
 import first_limit_gap_bt as B     # noqa: E402
-import first_limit_gate as G       # noqa: E402
+import first_limit.first_limit_gate as G       # noqa: E402
 
 
 def prod_short_index():
@@ -165,7 +167,7 @@ def run(start="2008-01-01"):
     out = {
         "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
         "name": "first_limit_gate_bt",
-        "cmd": "python smalltools/first_limit_gate_bt.py",
+        "cmd": "python smalltools/first_limit.first_limit_gate_bt.py",
         "n": len(hits),
         "rows": rows,
         "freq": freq,

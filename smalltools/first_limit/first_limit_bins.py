@@ -17,7 +17,7 @@
   · 连板 = D+1 再涨停（2 板）/ D+1 且 D+2 连续涨停（3 板），用所有有 D+1 的样本
 - 样本：kline_store 全池（剔指数/ETF），触发日距今 ≤125 交易日。
 
-用法：python smalltools/first_limit_bins.py
+用法：python smalltools/first_limit.first_limit_bins.py
 """
 import json
 import os
@@ -25,8 +25,10 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-OUT = os.path.join(os.path.dirname(HERE), "data", "_stats", "first_limit_bins.json")
+sys.path.insert(0, TOOLS)
+OUT = os.path.join(os.path.dirname(TOOLS), "data", "_stats", "first_limit_bins.json")
 BINS = [(0, 3), (4, 10), (11, 20), (21, 60), (61, 125)]
 FWD = 5
 
@@ -107,7 +109,7 @@ def run():
             buckets.setdefault(kind, {}).setdefault(days_ago, []).append(
                 (buy, highs, closes, d1lu, d12lu, full))
     out = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "name": "first_limit_bins",
-           "cmd": "python smalltools/first_limit_bins.py",
+           "cmd": "python smalltools/first_limit.first_limit_bins.py",
            "bins": [list(b) for b in BINS],
            "caliber": "首板=当日涨停且前10日无涨停(买=封板价≈收盘)；涨幅≥5%=当日chg≥5%(买=收盘)；"
                       "盈利窗口=触发后最多5个交易日(不足用已实现,n5=完整样本)；"

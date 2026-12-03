@@ -29,7 +29,7 @@
 - 可买进率 = T+1 开盘未封涨停的占比（一字板 9:30 根本买不到，必须单列可执行子集）。
 
 数据：`data/kline_store.json` 全历史 2008~2026，剔除指数/ETF、close<=0 与单日 |涨跌|>21% 坏点。
-用法：python smalltools/first_limit_open_bt.py [--since 2008-01-01]
+用法：python smalltools/first_limit.first_limit_open_bt.py [--since 2008-01-01]
 """
 import json
 import os
@@ -39,8 +39,10 @@ from collections import defaultdict
 from functools import lru_cache
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+TOOLS = os.path.dirname(HERE)
+ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, HERE)
+sys.path.insert(0, TOOLS)
 OUT = os.path.join(ROOT, "data", "_stats", "first_limit_open_bt.json")
 
 QUA = 0.1          # _pick_grade.QUA_T：合格（至少保本）
@@ -278,7 +280,7 @@ def main(since="2008-01-01"):
     out = {
         "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
         "name": "first_limit_open_bt",
-        "cmd": "python smalltools/first_limit_open_bt.py",
+        "cmd": "python smalltools/first_limit.first_limit_open_bt.py",
         "n": len(events),
         "stocks": n_stock,
         "since": since,

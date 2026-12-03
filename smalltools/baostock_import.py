@@ -24,7 +24,7 @@
 
 输出：`data/intraday/{secid}_{period}.json`
       = {"symbol":"sh600000","period":5,"bars":[{"day","d","open","high","low","close","vol"}]}
-      （与 `tdx_import.py` 输出格式一致，`intraday.py` 可直接消费）
+      （与 `tdx_import.py` 输出格式一致，`intraday.intraday.py` 可直接消费）
 
 ⚠️ 增量策略：已存在且覆盖到最新交易日的文件**默认跳过**（`--force` 可强制重拉）。
 """

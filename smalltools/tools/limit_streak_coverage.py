@@ -6,7 +6,7 @@
 
 数据：
   账本 = data/selection_records/engine_live/pick_history_ledger.jsonl（26,449 条，含 date/code/period/fwd5）
-  行情 = data/kline_store.json（与 limit_streak_bt.py 同涨停口径、同复权毛刺过滤）
+  行情 = data/kline_store.json（与 first_limit.limit_streak_bt.py 同涨停口径、同复权毛刺过滤）
   fwd5 = 百分数；|fwd5|>100 视为 split/退市毛刺剔除。
   ⚠ 账本里的「超短」是已删除周期的历史残留，按用户口径跳过。
 
@@ -38,7 +38,7 @@ OUT = os.path.join(ROOT, 'data', '_stats', 'limit_streak_live_coverage.json')
 LEDGER = os.path.join(ROOT, 'data', 'selection_records', 'engine_live',
                       'pick_history_ledger.jsonl')
 
-from limit_streak_bt import th_of, is_index, market_states, med  # noqa: E402
+from first_limit.limit_streak_bt import th_of, is_index, market_states, med  # noqa: E402
 from pick_history import is_full_date  # 月度锚点校验（§37.7 接线陷阱）  # noqa: E402
 
 

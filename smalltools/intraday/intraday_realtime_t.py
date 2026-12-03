@@ -19,10 +19,10 @@
 """
 from __future__ import print_function
 import json, os, sys, statistics, time
-HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
-ROOT=os.path.dirname(HERE)
-sys.path.insert(0,HERE)
-from intraday_t_signal import load_minute
+HERE=os.path.dirname(os.path.abspath(__file__)); TOOLS=os.path.dirname(HERE)
+sys.path.insert(0,HERE); sys.path.insert(0,TOOLS)
+ROOT=os.path.dirname(TOOLS)
+from intraday.intraday_t_signal import load_minute
 from session_profile import load as load_profile, seg_of
 
 

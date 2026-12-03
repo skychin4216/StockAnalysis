@@ -39,7 +39,7 @@ ROOT = _ROOT
 sys.path.insert(0, os.path.join(ROOT, 'smalltools'))
 OUT = os.path.join(ROOT, 'data', '_stats', 'ambush_forward_bt.json')
 
-from limit_streak_hint import is_index, norm_code  # noqa: E402
+from first_limit.limit_streak_hint import is_index, norm_code  # noqa: E402
 
 
 def f(v, d=0.0):

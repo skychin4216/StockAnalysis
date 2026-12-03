@@ -1464,7 +1464,7 @@ def review_sections(log=print, trade_date=None):
             # 分钟K不可用时诚实回退日K最高价（并在日志留痕）。
             _tx, _judge = {}, {}
             try:
-                import intraday as _intraday
+                import intraday.intraday as _intraday
                 _tx = _intraday.tradable_highs(sid)
                 if base:
                     # 2026-09-19 用户口径：成功=5日内>+5% 且维持 1 小时；

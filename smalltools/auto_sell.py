@@ -85,7 +85,7 @@ def in_session() -> bool:
 def last_price(secid: str) -> float:
     """当前价：优先当天分时最后一根，回退日K收盘。"""
     try:
-        import intraday as I                    # noqa: PLC0415
+        import intraday.intraday as I                    # noqa: PLC0415
         bars = I.fetch_m5(RC.PC.code6({"secid": secid}), 48, scale="5") or []
         if bars:
             return float(bars[-1].get("close") or 0)

@@ -7,15 +7,16 @@
 退出：持有 1/3/5 日收盘卖；另算「挂单未触及=踏空」比例。
 口径：T+1 挂单、winsorize5/95、2022起、全池。
 
-用法：python -u smalltools/limit_up_resonance_bt.py [--max-codes 700]
+用法：python -u smalltools/first_limit.limit_up_resonance_bt.py [--max-codes 700]
 输出：data/_stats/limit_up_resonance_bt.json
 """
 from __future__ import print_function
 import argparse, json, os, sys
 HERE=os.path.dirname(os.path.abspath(__file__))
+TOOLS=os.path.dirname(HERE)
 if HERE not in sys.path: sys.path.insert(0,HERE)
-ROOT=os.path.dirname(HERE)
-if ROOT not in sys.path: sys.path.insert(0,ROOT)
+if TOOLS not in sys.path: sys.path.insert(0,TOOLS)
+ROOT=os.path.dirname(TOOLS)
 import kline_store as K
 import resonance_signals as S
 

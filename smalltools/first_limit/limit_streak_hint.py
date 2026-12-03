@@ -5,7 +5,7 @@
   A 软标注：推送统一表 / 雷达 TOP5 / 复盘 → `hint_of(n)` 只出文案，不改打分。
   B 硬闸门：`smalltools/streak_gate.py` → `gate_keep(n, feat, ...)` 按 §37.4 过滤。
 
-口径与 `limit_streak_bt.py` 完全一致：
+口径与 `first_limit.limit_streak_bt.py` 完全一致：
   涨停 = 当日涨幅 ∈ [板块阈值, 阈值+1.2]（主板 9.8 / 创业板+科创 19.5 / 北交所 29），
   剔除 close<=0 与复权毛刺(|chg|>阈值*2.2)；N = 截至 asof 连续涨停的板数。
   大盘三态用 sh000001 同源日线（跌透 / 中线 / 强势），与 `_market_env.state3` 同阈值。
@@ -18,8 +18,9 @@ import os
 import sys
 import threading
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'smalltools'))
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+sys.path.insert(0, TOOLS)
 
 _CACHE = {'store': None, 'stamp': None, 'mkt': None}
 _LOCK = threading.Lock()
@@ -70,7 +71,7 @@ def store():
 
 
 def market_states():
-    from limit_streak_bt import market_states as _ms
+    from first_limit.limit_streak_bt import market_states as _ms
     # ⚠ 不能在持 _LOCK 时调 store()：store() 内部也要拿同一把非重入锁 → 死锁。
     # 自检时 B 闸门卡在 features() → market_states() 就是踩了这个坑。
     st = store()

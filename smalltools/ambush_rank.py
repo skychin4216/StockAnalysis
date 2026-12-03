@@ -234,7 +234,7 @@ def rank(top=10):
     # §37 A 软标注：把连板高度/提示随 TOP10 一起下发，APK 雷达页直接展示。
     # 只加字段，不参与 score_of / 排序，纯展示层。
     try:
-        from limit_streak_hint import hints_for, streak_of, norm_code
+        from first_limit.limit_streak_hint import hints_for, streak_of, norm_code
         _hm = hints_for([x["code"] for x in rows])
         for _r in rows:
             _n, _i, _s = streak_of(norm_code(_r["code"]))

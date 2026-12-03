@@ -27,8 +27,8 @@
 
 ## 用法
 
-    python intraday.py 300308          # 近6日「日K最高 vs 可成交最高」对照
-    python intraday.py --check         # 两源自检
+    python intraday.intraday.py 300308          # 近6日「日K最高 vs 可成交最高」对照
+    python intraday.intraday.py --check         # 两源自检
 
 模块内调用：`fetch_m5(code6, n=300)` / `tradable_highs(code6)`。
 缓存：`data/_intraday_YYYYMMDD.json`（当日，跨日自动失效）。
@@ -42,10 +42,13 @@ import time
 import requests
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+TOOLS = os.path.dirname(HERE)
+ROOT = os.path.dirname(TOOLS)
 DATA_DIR = os.path.join(ROOT, "data")
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+if TOOLS not in sys.path:
+    sys.path.insert(0, TOOLS)
 
 import sources as _S  # noqa: E402
 

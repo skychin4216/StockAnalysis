@@ -25,7 +25,7 @@
   与 PC 的 `auto_pc_*` 分开记账，不污染胜率台账）。**改任一端必须同步另一端**。
   exe 直接 import 本模块（不重写）。
 
-用法：python smalltools/first_limit_gate.py [--asof YYYY-MM-DD] [--json]
+用法：python smalltools/first_limit.first_limit_gate.py [--asof YYYY-MM-DD] [--json]
 """
 import bisect
 import os
@@ -33,10 +33,11 @@ import sys
 import threading
 import time
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "smalltools"))
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+sys.path.insert(0, TOOLS)
 
-from limit_streak_hint import store as _store  # noqa: E402
+from first_limit.limit_streak_hint import store as _store  # noqa: E402
 from dragon_head import limit_thr                          # noqa: E402
 
 GAP_MIN, GAP_MAX = 6, 20

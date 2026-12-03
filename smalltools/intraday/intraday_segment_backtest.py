@@ -12,9 +12,9 @@
   4) 按 _control_identify.jsonl 的控盘标签分组，输出 每票 / 每标签 / 汇总 分布 + 做T/反T 建议。
 
 用法：
-  python smalltools/intraday_segment_backtest.py --pilot            # 3 票 2 个月快速验证
-  python smalltools/intraday_segment_backtest.py                   # 默认平衡样本(30票) 2025-06 起 step5
-  python smalltools/intraday_segment_backtest.py --codes sh600000,sz000001 --beg 2026-01-01 --end 2026-10-24 --step 3
+  python smalltools/intraday.intraday_segment_backtest.py --pilot            # 3 票 2 个月快速验证
+  python smalltools/intraday.intraday_segment_backtest.py                   # 默认平衡样本(30票) 2025-06 起 step5
+  python smalltools/intraday.intraday_segment_backtest.py --codes sh600000,sz000001 --beg 2026-01-01 --end 2026-10-24 --step 3
 """
 import os
 import sys
@@ -23,8 +23,10 @@ import time
 import argparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+TOOLS = os.path.dirname(HERE)
+ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, HERE)
+sys.path.insert(0, TOOLS)
 import bootstrap as _bs_path
 _bs_path.ensure_path()
 from intraday_segment_stats import (  # noqa: E402

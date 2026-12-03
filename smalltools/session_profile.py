@@ -9,7 +9,7 @@
   high_seg[i]    当日最高价落在段 i 的次数占比
   pull_seg[i]    段 i 内「自段内低点拉起>=0.6%」的概率（用户说的「10点/13:30左右拉起」）
   amp_med        日内振幅中位数（做T空间）
-输出 data/_records/session_profile.json，供 intraday_realtime_t.py 实时决策用。
+输出 data/_records/session_profile.json，供 intraday.intraday_realtime_t.py 实时决策用。
 """
 from __future__ import print_function
 import json, os, sys, glob, statistics

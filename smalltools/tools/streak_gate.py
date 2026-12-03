@@ -56,7 +56,7 @@ def run(ctx, node, inputs):
     if mode == 'off' or not isinstance(pool, (list, dict)) or not pool:
         return pool
 
-    from limit_streak_hint import streak_of, features, gate_keep, norm_code
+    from first_limit.limit_streak_hint import streak_of, features, gate_keep, norm_code
     asof = cfg.get('asof') or getattr(ctx, 'asof', None)
     allow_n3 = _bool(cfg.get('allowN3'), True)
     hard_filter = _bool(cfg.get('hardFilter'), True)

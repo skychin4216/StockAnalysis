@@ -12,7 +12,7 @@
 买入口径 **E2 = D+1 开盘（可执行）**；结果 = D+5 收盘 / D+1~D+5 区间最高（兑现权）。
 
 输出 `data/_stats/first_limit_combo_bt.json`（窗口 2008~今 + 2021~今 各一组对照）。
-用法：python smalltools/first_limit_combo_bt.py
+用法：python smalltools/first_limit.first_limit_combo_bt.py
 """
 import argparse
 import collections
@@ -24,8 +24,10 @@ import time
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-OUT = os.path.join(os.path.dirname(HERE), "data", "_stats", "first_limit_combo_bt.json")
+sys.path.insert(0, TOOLS)
+OUT = os.path.join(os.path.dirname(TOOLS), "data", "_stats", "first_limit_combo_bt.json")
 
 import dragon_head as D  # noqa: E402
 
@@ -146,7 +148,7 @@ def run(start="2008-01-01"):
     out = {
         "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
         "name": "first_limit_combo_bt",
-        "cmd": "python smalltools/first_limit_combo_bt.py",
+        "cmd": "python smalltools/first_limit.first_limit_combo_bt.py",
         "n": len(evs), "n_events": len(evs), "stocks": len(P.codes),
         "rows": rows_flat,
         "conclusion": "三思路叠加在「首板次日开盘买」场景均不提高短线效益：龙头≥7单用略差于基线；"

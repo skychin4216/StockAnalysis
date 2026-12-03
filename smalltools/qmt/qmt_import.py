@@ -31,7 +31,7 @@
 
 输出：`data/intraday_qmt/{secid}_{period}.json`
       = {"symbol":"sh600000","period":5,"bars":[{"day","d","open","high","low","close","vol"}]}
-      （与 `baostock_import.py` / `tdx_import.py` **同一格式**，`intraday.py` 可直接消费）
+      （与 `baostock_import.py` / `tdx_import.py` **同一格式**，`intraday.intraday.py` 可直接消费）
 
 ⚠️ QMT 代码格式为 `600000.SH`（大写在前后缀），本脚本内部自动与项目格式 `sh600000` 互转。
 """

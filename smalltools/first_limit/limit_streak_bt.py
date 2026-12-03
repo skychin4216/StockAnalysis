@@ -15,15 +15,16 @@
   大盘三态依 _market_env.state3 阈值，用 sh000001 同源日线：跌透(近5日<=-4% 或
   收盘<MA60 且 60日位置<=20% 且 近20日<=-5%) / 强势(收>MA20>MA60 且 近20日>=3%) / 中线。
 
-用法：python smalltools/limit_streak_bt.py [--start 2015-01-01]
+用法：python smalltools/first_limit.limit_streak_bt.py [--start 2015-01-01]
 """
 import datetime
 import json
 import os
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'smalltools'))
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+sys.path.insert(0, TOOLS)
 OUT = os.path.join(ROOT, 'data', '_stats', 'limit_streak_bt.json')
 
 
@@ -303,7 +304,7 @@ def main():
     res = {
         'ts': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
         'name': '连板高度N后能否再入（次日开盘可执行口径）',
-        'cmd': 'python smalltools/limit_streak_bt.py --start %s' % start,
+        'cmd': 'python smalltools/first_limit.limit_streak_bt.py --start %s' % start,
         'start': start, 'n': len(evs),
         'rows': [dict(group=k, **v) for k, v in by_n.items() if v],
         'by_streak': by_n,
