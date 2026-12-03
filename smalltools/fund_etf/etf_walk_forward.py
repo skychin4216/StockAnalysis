@@ -38,7 +38,7 @@ import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 
 from full_cycle_backtest import load_cache, market_state, simulate_trade, stats  # noqa: E402
-import kline_store as _kline_store  # noqa: E402
+from kline import kline_store as _kline_store # noqa: E402
 
 _ENV_S = (os.environ.get("WF_START") or "").strip()
 _ENV_E = (os.environ.get("WF_END") or "").strip()

@@ -32,7 +32,7 @@ for _p in (_TOOLS, _ROOT):
 # --- 引导块结束 ---
 
 import json
-from kline_store import load_store
+from kline.kline_store import load_store
 
 
 def load():

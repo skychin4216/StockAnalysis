@@ -184,7 +184,7 @@ def main():
     ap.add_argument("--no-baseline", action="store_true", help="跳过随机基线对照")
     a = ap.parse_args()
 
-    from kline_store import load_store  # noqa: PLC0415
+    from kline.kline_store import load_store  # noqa: PLC0415
     store = load_store()
     pool = [k for k in sorted(store) if not k.startswith(("sh000", "sz399"))]
     print("池内 %d 只 | 回溯 %s | 口径 T+1~T+5 最高价 ≥ 买入价×%.2f" % (

@@ -280,7 +280,7 @@ class ReviewTab(QWidget):
             return
         close_map = {}
         try:
-            from kline_store import load_store
+            from kline.kline_store import load_store
             store = load_store()
             codes = [str(p.get("stock_code") or "") for p in pos]
             for c0 in codes:
@@ -358,7 +358,7 @@ class ReviewTab(QWidget):
         if not os.path.isfile(path):
             self.table.setRowCount(0)
             self.status.setText("状态: 无 APK 选股归档（data/apk_picks/orders.jsonl）")
-            self.note.setText("APK 上传数据包后，PC 侧由 smalltools/apk_picks.py 自动归档")
+            self.note.setText("APK 上传数据包后，PC 侧由 smalltools/cloud/apk_picks.py 自动归档")
             return
         import datetime as _dt
         all_recs = []
@@ -394,7 +394,7 @@ class ReviewTab(QWidget):
         if not latest:
             self.table.setRowCount(0)
             self.status.setText("状态: 当日（%s）无 APK 精选入选记录" % today)
-            self.note.setText("APK 选股后上传数据包，PC 侧由 smalltools/apk_picks.py 归档；"
+            self.note.setText("APK 选股后上传数据包，PC 侧由 smalltools/cloud/apk_picks.py 归档；"
                               "历史轨迹请看「信号巡诊」段")
             return
         # 价格视图统一走 smalltools/_review_tools._Bars（kline_store + 新浪兜底，两种 store 形态都吃）

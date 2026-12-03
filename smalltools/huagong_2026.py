@@ -10,7 +10,7 @@ import sys, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
 from wave import wave_point6 as P6 
-from kline_store import load_store
+from kline.kline_store import load_store
 from wave.wave_sector_atr_fit import build, exit_atr
 from wave.wave_atr_exit import exit_signal
 

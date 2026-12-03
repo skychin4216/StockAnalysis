@@ -149,7 +149,7 @@ if __name__ == "__main__":
     ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     sys.path.insert(0, ROOT)
     sys.path.insert(0, os.path.join(ROOT, "smalltools"))
-    from kline_store import load_store  # noqa: PLC0415
+    from kline.kline_store import load_store  # noqa: PLC0415
 
     store = load_store()
     sc = {}

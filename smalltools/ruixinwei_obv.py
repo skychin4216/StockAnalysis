@@ -82,7 +82,7 @@ def analyze(sn, label=''):
 
 
 def main():
-    from kline_store import load_store
+    from kline.kline_store import load_store
     st = load_store()
     # 瑞芯微
     sn = [s for s in (st.get('sh603893', {}).get('snaps') or []) if s.get('close')]

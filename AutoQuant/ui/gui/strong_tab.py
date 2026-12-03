@@ -158,7 +158,7 @@ class StrongTab(QWidget):
         r = self._rows[row]
         try:
             from ui.gui.stock_tab import KlineDialog
-            import kline_store as _kline_store
+            from kline import kline_store as _kline_store 
             snaps = (_kline_store.load_store().get(r["code"]) or {}).get("snaps") or []
             if not snaps:
                 return

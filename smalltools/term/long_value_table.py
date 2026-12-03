@@ -111,7 +111,7 @@ def _real_prices(asof):
     except ImportError:
         return out
     try:
-        from kline_store import load_store
+        from kline.kline_store import load_store
         store = load_store()
     except Exception:  # noqa: BLE001
         store = {}

@@ -30,7 +30,7 @@ ROOT = os.path.abspath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 sys.path.insert(0, ROOT)
 
-from kline_store import load_store
+from kline.kline_store import load_store
 
 
 def _snaps_of(code, n=999999):

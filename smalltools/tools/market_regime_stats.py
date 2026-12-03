@@ -62,7 +62,7 @@ def _snaps(code):
     except Exception:  # noqa: BLE001
         pass
     try:
-        from kline_store import load_store
+        from kline.kline_store import load_store
         sn = load_store().get(code, {}).get("snaps") or []
         if sn and len(sn) > len(best):
             best = sorted(sn, key=lambda s: s["date"])

@@ -26,7 +26,7 @@ def _norm(code):
 
 
 def tencent_q(codes):
-    from data_mode import check_live
+    from ingest.data_mode import check_live
     check_live("tencent")
     if isinstance(codes, str):
         codes = [codes]

@@ -223,7 +223,7 @@ def run(sample=120, label=5, topk=30, n_drop=3, rebalance=5, refit=0,
     start 默认 2015-01-01：kline_store 是未复权数据，2015 年前的除权假跳空太脏
     （与 `dividend_cycle_bt.py` 的起点选择同一理由）。
     """
-    from kline_store import load_store
+    from kline.kline_store import load_store
     log = log or (lambda s: None)
     t0 = time.time()
     store = load_store()

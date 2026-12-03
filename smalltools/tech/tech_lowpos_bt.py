@@ -55,7 +55,7 @@ sys.path.insert(0, HERE)
 import bootstrap as _bs_path
 _bs_path.ensure_path()
 
-import kline_store as KS              # noqa: E402
+from kline import kline_store as KS # noqa: E402
 from tech import tech_signal as TS # noqa: E402
 from tech_signal_weight_fit import boll_flag  # noqa: E402
 

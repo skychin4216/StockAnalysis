@@ -141,7 +141,7 @@ def locate_window(today=None):
 
 def _load_prices(min_bars=250):
     """→ {sec: {date: close}}（只保留有足够历史的票）。"""
-    import kline_store as ks
+    from kline import kline_store as ks 
     store = ks.load_store()
     out = {}
     for sec, v in (store or {}).items():

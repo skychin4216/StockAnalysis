@@ -18,7 +18,7 @@ import json,os,sys,statistics
 
 HERE=TOOLS
 sys.path.insert(0,HERE); ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
-import kline_store as K
+from kline import kline_store as K 
 from swing.swing_indicators import compute, sma
 
 OUT=os.path.join(ROOT,'data','_stats','sector_rally_lifecycle.json')

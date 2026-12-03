@@ -36,7 +36,7 @@ from datetime import date
 
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
-from kline_store import load_store  # noqa: E402
+from kline.kline_store import load_store  # noqa: E402
 
 OUT_DIR = os.path.join(ROOT, "data", "reports")
 TODAY = date.today().strftime("%Y%m%d")

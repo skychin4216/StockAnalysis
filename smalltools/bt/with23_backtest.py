@@ -33,7 +33,7 @@ for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 
-import kline_store as _kline_store  # noqa: E402
+from kline import kline_store as _kline_store # noqa: E402
 from backtest.backtest_guangmo import analyze_snaps
 from full_cycle_backtest import (load_cache, market_state, filter_asof, simulate_trade,
                                    stats, WINDOWS, SELL_RULES, INDEXES)

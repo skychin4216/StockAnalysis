@@ -1,0 +1,51 @@
+{
+ "ingest": [
+  "ask_data",
+  "baostock_import",
+  "dynamic_kline",
+  "expand_kstore",
+  "extend_cache",
+  "extend_history_2008",
+  "fetch_etf_history",
+  "fetch_leaders",
+  "multi_source",
+  "overseas_fetch",
+  "sources",
+  "tv_dialectic",
+  "update_cache_inc",
+  "apk_log_fetch",
+  "cybc_cache",
+  "cybc_pool",
+  "data_mode",
+  "data_root"
+ ],
+ "kline": [
+  "kline_store"
+ ],
+ "live": [
+  "auto_orders",
+  "auto_sell",
+  "live_trade_switch",
+  "paper_sim",
+  "trading_api",
+  "trading_selftest",
+  "stop_order",
+  "vnpy_broker",
+  "broker_bank_lead"
+ ],
+ "holding": [
+  "holdings_sync",
+  "holdings_mirror_apply",
+  "watchlist"
+ ],
+ "cloud": [
+  "apk_picks"
+ ],
+ "daemon": [
+  "watchdog",
+  "msg_responder"
+ ],
+ "tools": [
+  "proc_lock"
+ ]
+}

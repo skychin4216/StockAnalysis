@@ -82,7 +82,7 @@ DAEMONS = [
      "desc": "盘段推送（选股/情报/复盘，默认10分钟，PUBLISH_INTERVAL可改1分钟）"},
     {"name": "holdings_flow", "script": "daemon/holdings_flow_daemon.py", "args": ["--daemon"],
      "desc": "持仓+板块资金流监控"},
-    {"name": "responder", "script": "msg_responder.py", "args": ["--daemon"],
+    {"name": "responder", "script": "daemon/msg_responder.py", "args": ["--daemon"],
      "desc": "APK消息常驻应答（秒级ACK+AI分析）"},
 ]
 BY_NAME = {d["name"]: d for d in DAEMONS}

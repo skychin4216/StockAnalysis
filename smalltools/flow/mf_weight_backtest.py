@@ -28,7 +28,7 @@ ROOT = os.path.join(HERE, "..")
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "app", "src", "main", "assets", "usecases"))
 
-from kline_store import load_store
+from kline.kline_store import load_store
 import main_force as MF
 import usecase_pipeline as U
 

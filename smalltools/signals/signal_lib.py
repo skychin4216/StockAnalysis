@@ -157,7 +157,7 @@ def _snaps_of(code, n=120):
     bar = {date, open, close, high, low, volume, changePct, turnover}。
     """
     try:
-        from smalltools.kline_store import load_store
+        from smalltools.kline.kline_store import load_store
         store = load_store()
         rec = store.get(code) or store.get(code.lower()) or store.get(code.upper())
         if not rec:

@@ -87,7 +87,7 @@ def priority_sets():
     kstore = set()
     try:
         sys.path.insert(0, _HERE)
-        from kline_store import load_store
+        from kline.kline_store import load_store
         kstore = set(load_store().keys())
     except Exception:
         pass

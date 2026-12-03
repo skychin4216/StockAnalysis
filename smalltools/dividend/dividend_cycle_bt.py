@@ -49,7 +49,7 @@ HERE = _TOOLS
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from kline_store import load_store  # noqa: E402
+from kline.kline_store import load_store  # noqa: E402
 
 # PDF 明确的标的（名称, 板块, 股息率区间%）。缺失数据的票自动跳过。
 POOL = {

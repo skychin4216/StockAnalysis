@@ -45,7 +45,7 @@ def t_import():
     return True, "all core modules import OK"
 
 def t_signal():
-    from kline_store import load_store
+    from kline.kline_store import load_store
     from resonance import resonance_signals as S 
     st = load_store()
     snaps = [s for s in (st.get('sh600188', {}).get('snaps') or []) if s.get('close')][-80:]
@@ -65,7 +65,7 @@ def t_ambush():
         callable(getattr(A, 'is_tradeable', None)))
 
 def t_quality():
-    from kline_store import load_store
+    from kline.kline_store import load_store
     from resonance import resonance_executor as E 
     cands = E.candidates(load_store())
     return len(cands) > 0, "candidates=%d %s (need >0)" % (
@@ -75,7 +75,7 @@ def t_groups():
     # 2026-11-19：改验**新产出**（build_candidates 实时结果），不再用可能陈旧的 _last_publish 缓存
     try:
         import publish_candidates as P
-        import kline_store as K
+        from kline import kline_store as K 
         import io as _io
         industry = {}
         try:

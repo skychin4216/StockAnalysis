@@ -80,7 +80,7 @@ def main():
     ap.add_argument('--vol-ratio', type=float, default=1.0)
     ap.add_argument('--bt', action='store_true', help='回溯全样本前向收益')
     args = ap.parse_args()
-    from kline_store import load_store
+    from kline.kline_store import load_store
     cache = load_store()
     if args.bt:
         res = backtest(cache, args.vol_ratio)

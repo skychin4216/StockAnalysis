@@ -35,7 +35,7 @@ _ROOT = _os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
-import kline_store as K
+from kline import kline_store as K 
 from wave.wave_system_bt import build_turn_maps
 from wave.wave_point6 import compute_all as P6_compute, buy_point as P6_buy
 from resonance.resonance_gate import res_maps

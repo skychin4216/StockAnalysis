@@ -71,7 +71,7 @@ DEFAULT_INTERVAL = 3600  # 1 小时（2026-09-17 用户口径：交易时段间�
 def _u(name, fallback, **fmt):
     """2026-09-19：URL 统一走 data/datasources.json（_sources）；缺失回退硬编码。"""
     try:
-        import sources as _src
+        from ingest import sources as _src 
         u = _src.url(name)
         return u.format(**fmt) if fmt else u
     except Exception:  # noqa: BLE001
@@ -81,7 +81,7 @@ def _u(name, fallback, **fmt):
 def _hosts(name, fallback):
     """多主机列表（优先配置的 alt_hosts）。"""
     try:
-        import sources as _src
+        from ingest import sources as _src 
         hs = _src.alt_hosts(name)
         return hs or list(fallback)
     except Exception:  # noqa: BLE001
@@ -298,7 +298,7 @@ def collect_all():
     }
     # 每晚/每次采集顺带刷新外围历史缓存（纳指/韩股代理日K，供隔夜外围因子）
     try:
-        import overseas_fetch as _overseas_fetch
+        from ingest import overseas_fetch as _overseas_fetch 
         _overseas_fetch.fetch_all()
     except Exception as e:
         print("外围缓存刷新失败: %s" % type(e).__name__)

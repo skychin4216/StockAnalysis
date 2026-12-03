@@ -134,7 +134,7 @@ def _live_map(plans):
     out = {}
     try:
         from market import market_env as ME 
-        import kline_store as KS
+        from kline import kline_store as KS 
         from rt_quote import rt_quote
         from t import t_range as TR 
     except Exception:

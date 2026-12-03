@@ -52,7 +52,7 @@ def _bare(c):
 
 
 def _load_store():
-    from kline_store import load_store
+    from kline.kline_store import load_store
     return load_store()
 
 

@@ -38,7 +38,7 @@ def _crash_on():
     """熔断是否触发。"""
     try:
         from crash import crash_circuit as CC 
-        import kline_store as K
+        from kline import kline_store as K 
         st = K.load_store()
         sn = [s for s in (st.get('sh000001', {}).get('snaps') or []) if s.get('close')][-10:]
         if len(sn) < 5:
@@ -113,7 +113,7 @@ def size_positions(store, signals=None, total_capital=None):
 
 if __name__ == '__main__':
     sys.path.insert(0, HERE)
-    from kline_store import load_store
+    from kline.kline_store import load_store
     st = load_store()
     print('=== 无信号（只看总仓）===')
     print(json.dumps(size_positions(st), ensure_ascii=False, indent=2))

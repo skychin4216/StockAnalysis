@@ -102,8 +102,8 @@ TASK_TYPES: Dict[str, Dict] = {
     },
     'data.refresh': {
         'name': '增量刷新K线缓存',
-        'desc': '运行 smalltools/update_cache_inc.py 刷新 data/kline_store.json',
-        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 'update_cache_inc.py')],
+        'desc': '运行 smalltools/ingest/update_cache_inc.py 刷新 data/kline_store.json',
+        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 'ingest/update_cache_inc.py')],
         'cwd': SMALLTOOLS_DIR,
         'long_running': True,
     },
@@ -124,7 +124,7 @@ TASK_TYPES: Dict[str, Dict] = {
     'data.backfill': {
         'name': '强制拉全历史K线',
         'desc': '运行 cybc_pool.py --history --force（池内全部票 + 指数，重拉 2008 起全历史）',
-        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 'cybc_pool.py'),
+        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 'ingest/cybc_pool.py'),
                 '--history', '--force'],
         'cwd': SMALLTOOLS_DIR,
         'long_running': True,
@@ -140,7 +140,7 @@ TASK_TYPES: Dict[str, Dict] = {
     'holdings.sync': {
         'name': '同步APK持仓',
         'desc': '运行 holdings_sync.py --apply：以 APK 云端镜像重建实仓清单，并自动补 K 线',
-        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 'holdings_sync.py'), '--apply'],
+        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 'holding/holdings_sync.py'), '--apply'],
         'cwd': SMALLTOOLS_DIR,
         'long_running': False,
     },

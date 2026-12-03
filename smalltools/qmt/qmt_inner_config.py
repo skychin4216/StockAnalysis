@@ -134,7 +134,7 @@ def live_token():
     import hashlib
     import hmac as _hmac
     try:
-        import live_trade_switch as lts
+        from live import live_trade_switch as lts 
         ok, _ = lts.should_live("resonance")
     except Exception:  # noqa: BLE001
         ok = False

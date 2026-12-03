@@ -34,7 +34,7 @@ ROOT = os.path.dirname(HERE)
 import bootstrap as _bs_path
 _bs_path.ensure_path()
 
-from kline_store import load_store, sanitize_snaps       # noqa: E402
+from kline.kline_store import load_store, sanitize_snaps       # noqa: E402
 from resonance.resonance_signals import _signal_points           # noqa: E402
 
 # 2026-11-20：共振选股数据新鲜度硬闸——末根K线距今超过该天数则整票跳过，
@@ -48,7 +48,7 @@ from resonance import resonance_config as _cfg # noqa: E402  GUI可改配置单�
 from resonance import resonance_quality as _quality # noqa: E402  趋势+基本面评分
 from resonance.resonance_quality import load_snapshot as _load_snapshot  # noqa: E402
 from resonance.resonance_pool import pool_codes as _pool_codes           # noqa: E402  股池四页候选（龙头/行业/概念/备选）
-from proc_lock import try_lock as _try_lock                    # noqa: E402  跨进程下单锁（2026-11-19）
+from tools.proc_lock import try_lock as _try_lock                    # noqa: E402  跨进程下单锁（2026-11-19）
 
 ORDER_LOG = os.path.join(ROOT, "data", "_resonance_orders.jsonl")
 HOLDINGS = os.path.join(ROOT, "data", "_quant_holdings.json")
@@ -973,7 +973,7 @@ def _place_sells_unlocked(sells, mode, log, gw, gateway, real):
 
 def live_allowed():
     try:
-        import live_trade_switch as lts
+        from live import live_trade_switch as lts 
         return lts.should_live("resonance")
     except Exception as e:  # noqa: BLE001
         return False, "实盘开关模块不可用：%s" % e
@@ -1074,7 +1074,7 @@ def _place_buys_unlocked(cands, mode, log, real_override=False):
     # 2026-11-20 暴跌熔断闸（用户口径：暴跌立刻清仓/不新开仓，回撤-20.8%->-2.3%）
     try:
         from crash import crash_circuit as CC 
-        from kline_store import load_store as _LS
+        from kline.kline_store import load_store as _LS
         _st = _LS()
         _idx = {'kc': [x for x in (_st.get("sh000688", {}).get("snaps") or []) if x.get("close")],
                 'cy': [x for x in (_st.get("sz399006", {}).get("snaps") or []) if x.get("close")]}

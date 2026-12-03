@@ -48,7 +48,7 @@ for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 ROOT = _ROOT  # 兼容正文原变量名（搬迁到子目录后 HERE 层级+1，产物仍落仓库根 data/）
-import kline_store as K
+from kline import kline_store as K 
 from kline import kline_clean as KC
 from wbo import wbo_short as _wbo_short 
 from wave.wave_main_battle import is_sell as wbo_sell

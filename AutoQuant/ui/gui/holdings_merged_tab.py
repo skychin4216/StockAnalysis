@@ -532,7 +532,7 @@ class WatchlistTab(QWidget):
     因为有时候拿到比较准的信息，需要 exe/apk 观察合适的时机买入。」
 
     与持仓的区别：持仓=已买（做T/解套/削仓），观察池=**还没买**，只回答「现在能不能买」。
-    数据 `data/_watchlist.json`，逻辑与 CLI 共用 `smalltools/watchlist.py`（不复制一份算法）。
+    数据 `data/_watchlist.json`，逻辑与 CLI 共用 `smalltools/holding/watchlist.py`（不复制一份算法）。
     档位与做T计划**同源**：`_t_range.predict_range`（20日振幅中位 + 上行占比，无未来函数），
     所以这里显示的低吸区 = 做T计划里的低吸区。
     """
@@ -586,7 +586,7 @@ class WatchlistTab(QWidget):
     def refresh(self):
         self._loaded = True
         try:
-            import watchlist as WL
+            from holding import watchlist as WL 
             self.rows = WL.status()
         except Exception as e:  # noqa: BLE001
             self.rows = []
@@ -627,7 +627,7 @@ class WatchlistTab(QWidget):
         target, ok3 = QInputDialog.getDouble(
             self, "目标买入价", "低于此价时提示「到手价」（0 = 不设）：", 0.0, 0.0, 100000.0, 2)
         try:
-            import watchlist as WL
+            from holding import watchlist as WL 
             WL.add(code.strip(), note=note.strip() if ok2 else "",
                    target_low=(target if ok3 and target > 0 else None), source="exe")
         except Exception as e:  # noqa: BLE001
@@ -642,7 +642,7 @@ class WatchlistTab(QWidget):
             return
         code = self.table.item(it.row(), 0).text()
         try:
-            import watchlist as WL
+            from holding import watchlist as WL 
             WL.remove(code)
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "移除失败", str(e))

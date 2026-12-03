@@ -110,7 +110,7 @@ def rank_buy_list(picks, store, market_state: str = "OSCILLATION",
 
 def _price_map(secids):
     try:
-        from kline_store import load_store
+        from kline.kline_store import load_store
         store = load_store()
         return {s: float(store[s]["snaps"][-1]["close"])
                 for s in secids if store.get(s, {}).get("snaps")}
@@ -167,11 +167,11 @@ def apply_orders(orders, live: bool = False, period: str = None):
     # _live_trade_switch 总闸TRADE_LIVE + 子闸LIVE_STOCK（默认全关=模拟，无LIVE_TRADING）。
     if live:
         try:
-            from smalltools.live_trade_switch import should_live, source_tag
+            from smalltools.live.live_trade_switch import should_live, source_tag
             ok, why = should_live("stock", period=period)
         except Exception:
             try:
-                import live_trade_switch as _lts
+                from live import live_trade_switch as _lts 
                 ok, why = _lts.should_live("stock", period=period)
             except Exception as e:  # 开关模块缺失 → fail-closed
                 ok, why = False, "实盘开关模块不可用：%s" % e
@@ -182,7 +182,7 @@ def apply_orders(orders, live: bool = False, period: str = None):
     gw = tg.build("qmt" if live else "paper", dry_run=not live)
     tag = ""
     try:
-        import live_trade_switch as _lts
+        from live import live_trade_switch as _lts 
         tag = _lts.source_tag("stock", period=period, side="buy")
     except Exception:
         pass
@@ -391,7 +391,7 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
     market_state = "OSCILLATION"
     ev_map = {}
     try:
-        from kline_store import load_store
+        from kline.kline_store import load_store
         store = load_store()
     except Exception:  # noqa: BLE001
         pass

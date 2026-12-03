@@ -31,7 +31,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import kline_store as _kline_store  # noqa: E402
+from kline import kline_store as _kline_store # noqa: E402
 
 
 def _f(x: Dict[str, Any], key: str, default: float = 0.0) -> float:

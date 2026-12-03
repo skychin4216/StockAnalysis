@@ -212,7 +212,7 @@ class DipTab(QWidget):
     def _refresh_market_label(self):
         """顶部显示大盘定档 / 情绪分 / 抄底口径（与 APK MarketSupport.dipConfirm 同口径）。"""
         try:
-            import kline_store as _kline_store
+            from kline import kline_store as _kline_store 
             from dip import dip_confirm as dc 
             store = _kline_store.load_store()
             self.market_label.setText(dc.summary_text([], store))

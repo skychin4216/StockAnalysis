@@ -28,7 +28,7 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 
-import kline_store as K
+from kline import kline_store as K 
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'july_aretrace_20261128.json')
 ASOF = '2026-11-27'

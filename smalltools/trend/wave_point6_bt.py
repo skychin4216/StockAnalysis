@@ -21,7 +21,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
 import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
-import kline_store as K
+from kline import kline_store as K 
 from sector.sector_extra_map import EXTRA_SECTORS
 from wave.wave_sector_atr_fit import build, exit_atr
 from wave import wave_point6 as P6 

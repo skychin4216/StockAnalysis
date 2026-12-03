@@ -62,7 +62,7 @@ FWD = (5, 20, 60)
 
 
 def load():
-    from kline_store import load_store
+    from kline.kline_store import load_store
     return load_store()
 
 

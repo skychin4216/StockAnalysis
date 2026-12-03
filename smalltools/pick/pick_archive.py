@@ -71,7 +71,7 @@ def _load_store():
     global _store
     if _store is None:
         try:
-            from kline_store import load_store
+            from kline.kline_store import load_store
             _store = load_store() or {}
         except Exception:                                    # noqa: BLE001
             _store = {}

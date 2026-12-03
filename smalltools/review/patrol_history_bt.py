@@ -65,7 +65,7 @@ def metrics(rs):
 
 
 def load_bars():
-    import kline_store as K
+    from kline import kline_store as K 
     st = K.load_store() or {}
     bars = {}
     for code, v in st.items():

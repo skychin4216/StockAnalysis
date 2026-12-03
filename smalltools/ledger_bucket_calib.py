@@ -154,7 +154,7 @@ def main():
     ap.add_argument("--emit", action="store_true", help="达标后写 data/_bucket_weights.json")
     args = ap.parse_args()
 
-    import kline_store as KS
+    from kline import kline_store as KS 
     from market import market_env as ME 
     store = KS.load_store()
     recs, extra = collect()

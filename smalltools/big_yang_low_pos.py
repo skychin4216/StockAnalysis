@@ -317,7 +317,7 @@ def main():
     args = ap.parse_args()
 
     if args.scan:
-        from kline_store import load_store
+        from kline.kline_store import load_store
         cache = load_store()
         all_dates = sorted({s["date"] for e in cache.values() for s in e.get("snaps", [])})
         asof = args.asof or all_dates[-1]
@@ -339,7 +339,7 @@ def main():
         print("已写 %s" % out)
         return
 
-    from kline_store import load_store
+    from kline.kline_store import load_store
     cache = load_store()
     all_dates = sorted({s["date"] for e in cache.values() for s in e.get("snaps", [])})
     date_to_idx = {d: i for i, d in enumerate(all_dates)}

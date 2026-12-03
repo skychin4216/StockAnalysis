@@ -53,7 +53,7 @@ LOCAL_NEWS_KEYS = ("利好", "稳市", "国常会", "算力", "半导体", "国�
 
 def load_store():
     try:
-        import kline_store as K
+        from kline import kline_store as K 
         return K.load_store()
     except Exception:
         with open(os.path.join(ROOT, "data", "kline_store.json"), "r", encoding="utf-8") as f:

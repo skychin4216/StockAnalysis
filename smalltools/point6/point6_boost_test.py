@@ -27,7 +27,7 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 
-import kline_store as K
+from kline import kline_store as K 
 from sector.sector_extra_map import EXTRA_SECTORS
 from wave.wave_sector_atr_fit import build, exit_atr
 from wave import wave_point6 as P6 

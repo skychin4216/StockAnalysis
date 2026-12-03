@@ -125,7 +125,7 @@ def rsi(closes, period=14):
 
 # ────────────────────────── 数据 ──────────────────────────
 def load():
-    from kline_store import load_store
+    from kline.kline_store import load_store
     return load_store()
 
 

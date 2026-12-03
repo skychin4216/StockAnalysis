@@ -33,7 +33,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import numpy as np
 import pandas as pd
-from smalltools.kline_store import load_store
+from smalltools.kline.kline_store import load_store
 
 INDEX_RE = re.compile(r'^(sh000|sz399|sz390)')
 

@@ -128,7 +128,7 @@ if __name__ == "__main__":
     ROOT = ROOT
     sys.path.insert(0, ROOT)
     sys.path.insert(0, os.path.join(ROOT, "smalltools"))
-    from kline_store import load_store  # noqa: PLC0415
+    from kline.kline_store import load_store  # noqa: PLC0415
 
     store = load_store()
     codes = sys.argv[1:] or ["sh600141", "sh600188", "sz300502", "sh601001", "sz000998"]

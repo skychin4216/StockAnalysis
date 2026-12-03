@@ -33,7 +33,7 @@ ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-import kline_store as K
+from kline import kline_store as K 
 from pick import pick_grade as G 
 from pick import pick_hit_rate as HR 
 

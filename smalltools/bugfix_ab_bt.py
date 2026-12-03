@@ -27,7 +27,7 @@ ROOT = os.path.dirname(HERE)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-import kline_store as K
+from kline import kline_store as K 
 from resonance import resonance_signals as S 
 
 OUT = os.path.join(ROOT, "data", "_stats", "bugfix_ab_bt.json")

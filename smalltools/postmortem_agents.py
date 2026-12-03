@@ -65,7 +65,7 @@ def now_tag():
 
 
 def load_store():
-    import kline_store as _kline_store
+    from kline import kline_store as _kline_store 
     return _kline_store.load_store() or {}
 
 

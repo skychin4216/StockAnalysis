@@ -400,7 +400,7 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
     # 外网被墙时单轮最多 10 只 × 3s + 8s 总预算，且失败冷却 24h，不拖慢守护。
     short_cache = cache
     try:
-        import dynamic_kline as _dk
+        from ingest import dynamic_kline as _dk 
         short_cache, _dk_stat = _dk.prepare(cache, period="short")
         if _dk_stat["merged"] or _dk_stat["fetched"]:
             print("[短线宇宙] 独立库并入 %d 只 / 动态拉取 %d 只（失败%d 冷却%d 垃圾%d）→ 池 %d 只"
@@ -577,8 +577,8 @@ def snapshot_screen_dag(end_ymd, out=None):
     codes = list(cache.keys())
     t0 = _t.time()
     try:
-        from update_cache_inc import batch_quote_day  # noqa: E402
-        from multi_source import fetch_sina_realtime  # noqa: E402
+        from ingest.update_cache_inc import batch_quote_day  # noqa: E402
+        from ingest.multi_source import fetch_sina_realtime  # noqa: E402
     except Exception as e:  # noqa: BLE001
         print("导入实时抓取失败: %s" % e, file=sys.stderr)
         return 2

@@ -167,7 +167,7 @@ def apply_bias_to_center(center, bias, amp_pct):
 def current(store=None):
     if store is None:
         try:
-            from kline_store import load_store
+            from kline.kline_store import load_store
             store = load_store()
         except Exception:
             return market_bias({})

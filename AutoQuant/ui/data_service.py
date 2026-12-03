@@ -340,7 +340,7 @@ class DataService:
         small = os.path.join(os.path.dirname(os.path.dirname(here)), 'smalltools')
         if small not in _sys.path:
             _sys.path.insert(0, small)
-        import live_trade_switch as lts                        # noqa: PLC0415
+        from live import live_trade_switch as lts # noqa: PLC0415
         return lts
 
     def get_gates(self) -> Dict:

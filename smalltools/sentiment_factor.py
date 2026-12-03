@@ -191,7 +191,7 @@ _MEM_TS = 0
 def _load_kline_names():
     """从 kline_store 取 {code: name}（排除指数），用于新闻→个股映射。"""
     try:
-        import kline_store as _kline_store  # 本仓统一 K 线源
+        from kline import kline_store as _kline_store # 本仓统一 K 线源
         store = _kline_store.load_store()
         return {c: (e.get("name") or c)
                 for c, e in store.items()

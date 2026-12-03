@@ -177,7 +177,7 @@ def _get(url, params):
 def _u(name, fallback):
     """2026-09-19：URL 统一走 data/datasources.json（_sources）；缺失回退硬编码。"""
     try:
-        import sources as _src
+        from ingest import sources as _src 
         return _src.url(name)
     except Exception:  # noqa: BLE001
         return fallback

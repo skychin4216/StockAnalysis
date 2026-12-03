@@ -17,7 +17,7 @@ sys.path.insert(0, TOOLS)
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
-import kline_store as K            # noqa: E402
+from kline import kline_store as K # noqa: E402
 import pool_filters as PF          # noqa: E402
 
 LOOKBACK, FORWARD, N_DAYS = 20, 5, 120

@@ -100,7 +100,7 @@ def _t_split(rows, date):
 
 def _market_env():
     try:
-        import kline_store as KS
+        from kline import kline_store as KS 
         idx = ((KS.load_store() or {}).get("sh000001") or {}).get("snaps") or []
         if len(idx) >= 2:
             last = idx[-1]

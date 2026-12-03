@@ -81,7 +81,7 @@ def main():
 
     path = args.file
     if not os.path.exists(path):
-        print("找不到市场库文件: %s（请先运行 smalltools/update_cache_inc.py 更新数据）" % path)
+        print("找不到市场库文件: %s（请先运行 smalltools/ingest/update_cache_inc.py 更新数据）" % path)
         sys.exit(1)
 
     body = open(path, "rb").read()

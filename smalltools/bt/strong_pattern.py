@@ -38,7 +38,7 @@ for _p in (_TOOLS, _ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from kline_store import load_store  # noqa: E402
+from kline.kline_store import load_store  # noqa: E402
 
 OUT = os.path.join(_ROOT, "data", "_strong_pattern.json")
 

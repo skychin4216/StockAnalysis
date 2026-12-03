@@ -95,7 +95,7 @@ def _tt_store():
     global _KLINE
     if _KLINE is None:
         try:
-            from kline_store import load_store
+            from kline.kline_store import load_store
             _KLINE = load_store()
         except Exception:
             p = os.path.join(ROOT, 'data', 'kline_store.json')
@@ -722,7 +722,7 @@ def _tt_sector_trend(name, sector, code=None):
             return None
         reps = _TT_SECTOR_REPS[key]
         try:
-            from kline_store import load_store
+            from kline.kline_store import load_store
             st = load_store()
             ch = []
             for rp in reps:

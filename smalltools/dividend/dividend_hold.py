@@ -99,7 +99,7 @@ def tax_rate(buy_date, today=None):
 
 def _snaps(code):
     try:
-        from kline_store import load_store
+        from kline.kline_store import load_store
         return (load_store().get(full_code(code)) or {}).get("snaps") or []
     except Exception:  # noqa: BLE001
         return []

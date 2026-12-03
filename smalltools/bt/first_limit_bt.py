@@ -98,7 +98,7 @@ def _stats(entries):
 def run(since="2008-01-01"):
     """since=None → 近 SAMPLE_DAYS 交易日（原口径）；since='YYYY-MM-DD' → 全历史（2026-11-09 用户需求②：
     从 2008 年起统计），并附 W5 分年表看 regime 迁移。last_lu 索引法 O(天数)，全历史也秒级。"""
-    import kline_store as KS
+    from kline import kline_store as KS 
     store = KS.load_store() or {}
     rows = {}
     by_year = {}                      # W5 E1/E2 分年（仅 since 模式）

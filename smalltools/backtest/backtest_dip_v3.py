@@ -33,7 +33,7 @@ from collections import defaultdict
 
 import numpy as np
 import pandas as pd
-import kline_store as _kline_store
+from kline import kline_store as _kline_store 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HIST = _kline_store.store_path()

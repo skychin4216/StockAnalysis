@@ -107,7 +107,7 @@ def dead_cat_penalty(snaps: List[Dict[str, Any]], penalty: float = -8.0,
 if __name__ == "__main__":
     import json
     try:
-        from kline_store import load_store
+        from kline.kline_store import load_store
         store = load_store()
     except Exception as e:
         print("load kline_store failed:", e)

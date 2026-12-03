@@ -63,7 +63,7 @@ def stat(rows):
 
 
 def main():
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store()
     res = {'ts': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
            'name': '大反弹次日追高开的代价',

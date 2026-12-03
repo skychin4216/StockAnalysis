@@ -28,7 +28,7 @@ import argparse
 import time as _time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from kline_store import load_store
+from kline.kline_store import load_store
 from main_force import detect as mf_detect
 
 # ── 维度定义：权重和为 1；权重越高 = 该维度对「是不是真受益票」判别力越强 ──

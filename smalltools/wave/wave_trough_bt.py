@@ -32,7 +32,7 @@ import argparse, json, os, sys, statistics
 HERE = TOOLS
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
-import kline_store as K
+from kline import kline_store as K 
 from resonance.resonance_signals import _signal_points
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'wave_trough_bt.json')

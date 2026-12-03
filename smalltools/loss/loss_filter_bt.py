@@ -26,7 +26,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
 import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
-import kline_store as K
+from kline import kline_store as K 
 from wave.wave_system_bt import build_turn_maps
 from obv_plus_bt import (stabilize, ma_squeeze, flat_trough, weave,
                           rsi, wr, idiom_up)

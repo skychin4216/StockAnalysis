@@ -54,7 +54,7 @@ def code6_of(secid: str) -> str:
 def daily_snaps(secid: str, days: int = 60) -> List[Dict[str, Any]]:
     """近 N 个交易日日K（升序）。"""
     try:
-        from kline_store import load_store          # noqa: PLC0415
+        from kline.kline_store import load_store          # noqa: PLC0415
         ent = (load_store() or {}).get(secid) or {}
         return list(ent.get("snaps") or [])[-days:]
     except Exception:                                # noqa: BLE001

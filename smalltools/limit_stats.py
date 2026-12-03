@@ -49,7 +49,7 @@ def limit_of(code):
 
 def build_daily(log=print):
     """→ {date: {"up": n, "dn": n, "n": tot, "avg": 等权平均涨跌%}}，按日升序。"""
-    import kline_store as ks
+    from kline import kline_store as ks 
     store = ks.load_store()
     daily = {}
     for code, v in (store or {}).items():

@@ -38,7 +38,7 @@ DAYS = 90
 
 # 2026-09-19：URL 统一走 data/datasources.json（_sources），缺失回退硬编码
 try:
-    import sources as _SRC
+    from ingest import sources as _SRC 
     ANN_URL = _SRC.url("east_notice")
     CONTENT_URL = _SRC.url("east_cnotice")
     QUOTE_BASE = _SRC.host("tencent_qt") + "/q="

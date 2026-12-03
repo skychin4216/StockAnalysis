@@ -90,7 +90,7 @@ def can_buy_weak(snaps, i):
 
 
 if __name__ == '__main__':
-    from kline_store import load_store
+    from kline.kline_store import load_store
     st = load_store()
     sn = [s for s in (st.get('sz000988', {}).get('snaps') or []) if s.get('close')]
     print('D型买点模块加载 OK，华工科技 %d 根' % len(sn))

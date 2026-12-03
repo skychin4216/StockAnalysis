@@ -79,7 +79,7 @@ def active(d=None):
 
 
 def add(codes, theme="", reason="", until=None, keep_days=DEFAULT_KEEP_DAYS):
-    from kline_store import load_store
+    from kline.kline_store import load_store
     try:
         store = load_store()
     except Exception:                                   # noqa: BLE001

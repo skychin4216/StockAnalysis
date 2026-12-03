@@ -52,7 +52,7 @@ ROOT = _ROOT
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "smalltools"))
 
-from kline_store import load_store                     # noqa: E402
+from kline.kline_store import load_store                     # noqa: E402
 from resonance.resonance_signals import _signal_points, _bench_code_of, BENCH_OF_CODE  # noqa: E402
 
 HOLDS = (5, 10, 20)

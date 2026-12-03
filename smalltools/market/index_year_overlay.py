@@ -61,7 +61,7 @@ def load_sh():
         _here = os.path.dirname(os.path.abspath(__file__))
         if _here not in sys.path:
             sys.path.insert(0, _here)
-        from kline_store import load_store
+        from kline.kline_store import load_store
         d = load_store()
     except Exception:  # noqa: BLE001
         d = json.load(open(STORE, encoding="utf-8"))

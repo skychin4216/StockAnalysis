@@ -135,7 +135,7 @@ def main():
     print("已写回 %s：%d 只票共剔除 %d 根坏 bar（%.1f MB）"
           % (STORE, len(rows), dropped, os.path.getsize(STORE) / 1024.0 / 1024.0))
     try:
-        import kline_store as KS
+        from kline import kline_store as KS 
         KS.save_store(store)
         print("已刷新 pickle 缓存：%s" % KS.cache_path())
     except Exception as e:  # noqa: BLE001

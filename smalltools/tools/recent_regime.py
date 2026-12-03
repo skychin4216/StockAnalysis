@@ -12,7 +12,7 @@ for _p in (_TOOLS, _ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import kline_store as _kline_store  # noqa: E402
+from kline import kline_store as _kline_store # noqa: E402
 
 HERE = _TOOLS  # _records 目录仍在 smalltools 根（不是本文件所在子目录）
 

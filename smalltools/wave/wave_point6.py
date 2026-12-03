@@ -238,7 +238,7 @@ def sell_point(snaps, i=None, lookback=3, ind=None):
 
 if __name__ == '__main__':
     import json
-    from kline_store import load_store
+    from kline.kline_store import load_store
     st = load_store()
     print('=== 用户指出的错误案例：上汽 2009-12-28 ===')
     sn = [s for s in (st.get('sh600104', {}).get('snaps') or []) if s.get('close')]

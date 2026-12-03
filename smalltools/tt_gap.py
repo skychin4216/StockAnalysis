@@ -147,7 +147,7 @@ def t_pnl(act, bz, sz, o, h, l, c):
 
 if __name__ == "__main__":
 
-    import kline_store as _kline_store
+    from kline import kline_store as _kline_store 
 
     st = _kline_store.load_store()
 
@@ -228,7 +228,7 @@ def _n_tt_gap_load(ctx, node, inputs):
 
 def _n_tt_gap_compute(ctx, node, inputs):
 
-    from kline_store import load_store
+    from kline.kline_store import load_store
 
     st = load_store()
 

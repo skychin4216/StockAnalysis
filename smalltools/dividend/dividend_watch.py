@@ -193,7 +193,7 @@ def pool():
 # ── 数据层 ────────────────────────────────────────────────────────────
 def _load_store():
     try:
-        from kline_store import load_store
+        from kline.kline_store import load_store
         return load_store()
     except Exception as e:  # noqa: BLE001
         print("[warn] kline_store 不可用: %s" % e)
@@ -540,7 +540,7 @@ def scan(capital=100000.0, top=20):
     # 「数据 <日期>」；此前文件里只有 generated_at，页面只能退回生成日期，看起来像「日期不对」。
     data_date = ""
     try:
-        import kline_store as _KS
+        from kline import kline_store as _KS 
         # ⚠ 变量名不能叫 _snaps —— 本模块有同名函数 `_snaps(store, code)`，会被当成局部变量
         _idx = ((_KS.load_store() or {}).get("sh000001") or {}).get("snaps") or []
         data_date = _idx[-1]["date"] if _idx else ""
@@ -816,7 +816,7 @@ def update_selection_and_track(res, log=None):
     snaps = trk.get("snapshots") or []
     tdates = []
     try:
-        import kline_store as _KS
+        from kline import kline_store as _KS 
         _idx = ((_KS.load_store() or {}).get("sh000001") or {}).get("snaps") or []
         tdates = [str(s.get("date") or "") for s in _idx if s.get("date")]
     except Exception:  # noqa: BLE001

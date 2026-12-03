@@ -28,7 +28,7 @@ sys.path.insert(0, TOOLS)
 ROOT = ROOT
 sys.path.insert(0, os.path.join(ROOT, "smalltools"))
 
-from kline_store import load_store                 # noqa: E402
+from kline.kline_store import load_store                 # noqa: E402
 from t.t_resonance import WIN, MIN_STRONG              # noqa: E402
 from resonance.resonance_signals import _signal_points      # noqa: E402
 import trend_gate as _trend_gate                                    # noqa: E402  2026-11-17 趋势必要条件闸

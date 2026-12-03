@@ -28,7 +28,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(_HERE, "..", "app", "src", "main", "assets", "usecases"))
 sys.path.insert(0, _HERE)
 
-from kline_store import load_store  # noqa: E402
+from kline.kline_store import load_store  # noqa: E402
 from usecase_pipeline import _d5_features, _d5_avg_cost  # noqa: E402
 
 INDEX_PREFIX = ("sh000", "sz399")

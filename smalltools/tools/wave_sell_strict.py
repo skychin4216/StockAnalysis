@@ -61,7 +61,7 @@ def sell_signal(snaps, i=None, mode='strict'):
 
 if __name__=='__main__':
     import json
-    from kline_store import load_store
+    from kline.kline_store import load_store
     st=load_store()
     for code in ['sh601225','sz000651','sh600188','sh601001']:
         sn=[s for s in (st[code]['snaps']) if s.get('close')] if code in st else []

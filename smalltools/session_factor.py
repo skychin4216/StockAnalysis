@@ -24,7 +24,7 @@ import json
 import os
 
 import requests
-import kline_store as _kline_store
+from kline import kline_store as _kline_store 
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 PROXIES = {"http": None, "https": None}

@@ -1030,7 +1030,7 @@ python year_backtest.py > out_year.txt
   （action `com.chin.stockanalysis.CMD`、`--es command`，`force`/`kline` 附加参数），
   此前 action / `-e cmd` 不匹配导致 PC 远程命令长期空转。
 - 【8】数据新鲜度「现成工具」核实确实存在且已执行：
-  `smalltools/update_cache_inc.py --force --workers 30`（725/726 成功，`sz000831` 单票失败，
+  `smalltools/ingest/update_cache_inc.py --force --workers 30`（725/726 成功，`sz000831` 单票失败，
   kline_store 最新仍 2026-11-11）、`cloud_upload_db.py` / `push_bundle.py` /
   `verify_market_db.py` / `AutoQuant/autoquant/data_freshness.py` / `remote_runner.py`。
   `smalltools/first_limit_gate.py` 顺带修：北交所涨停毛刺阈值 `max(21, th+1)`、

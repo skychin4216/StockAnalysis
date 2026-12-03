@@ -53,14 +53,14 @@ def is_index(secid):
 
 def _store_path():
     try:
-        from kline_store import store_path
+        from kline.kline_store import store_path
         return store_path()
     except Exception:  # noqa: BLE001
         return os.path.join(ROOT, 'data', 'kline_store.json')
 
 
 def store():
-    from kline_store import load_store
+    from kline.kline_store import load_store
     p = _store_path()
     try:
         stamp = (os.path.getmtime(p), os.path.getsize(p))

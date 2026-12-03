@@ -34,7 +34,7 @@ _bs_path.ensure_path()
 
 import d5_system as d5                                  # noqa: E402
 import feature_mining as fm                             # noqa: E402
-from kline_store import load_store                      # noqa: E402
+from kline.kline_store import load_store                      # noqa: E402
 
 # ── 数据修正版闸门（阈值来自 feature_mining.py 在 24435 笔历史台账上的挖掘结果）──
 # 否决：低波动死股 / 无动量 / 缩量 / 深回调 / 大跌票 / 高开过多

@@ -78,7 +78,7 @@ def _bin_stats(trigs):
 
 
 def run():
-    import kline_store as KS
+    from kline import kline_store as KS 
     store = KS.load_store() or {}
     buckets = {}
     for code, b in store.items():

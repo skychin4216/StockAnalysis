@@ -132,7 +132,7 @@ def _main():
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
     try:
-        from kline_store import load_store
+        from kline.kline_store import load_store
         store = load_store()
     except Exception:
         store = {}

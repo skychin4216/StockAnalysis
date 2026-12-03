@@ -21,7 +21,7 @@ for p in (_TOOLS, os.path.join(_ROOT, "app", "src", "main", "assets", "usecases"
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from kline_store import load_store      # noqa: E402
+from kline.kline_store import load_store      # noqa: E402
 import usecase_pipeline as up            # noqa: E402
 
 DAYS = ["2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22", "2026-10-23"]

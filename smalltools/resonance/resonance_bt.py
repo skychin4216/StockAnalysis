@@ -14,7 +14,7 @@ import sys
 import math
 
 sys.path.insert(0, os.path.dirname(__file__))
-from kline_store import load_store  # 统一数据源（与 APK daily_snapshot 同源）
+from kline.kline_store import load_store  # 统一数据源（与 APK daily_snapshot 同源）
 
 TOL = 2  # 与 APK 卡片一致：买卖点相差 ≤ 2 日
 

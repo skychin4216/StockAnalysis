@@ -208,7 +208,7 @@ def sync_from_sources(today, verbose=True):
 # ── 前向统计 ────────────────────────────────────────────────
 
 def _store():
-    import kline_store as KS
+    from kline import kline_store as KS 
     return KS.load_store()
 
 

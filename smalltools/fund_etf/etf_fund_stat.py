@@ -67,7 +67,7 @@ def load():
     跑的是 `_etf_buy.ETF_POOL`（上证50/300/500/创业板/红利/医药/消费/H股…），
     所以统计口径必须并入 `smalltools/_etf_cache.json`（`etf_buy.py --fetch-only` 生成）。
     """
-    from kline_store import load_store
+    from kline.kline_store import load_store
     from etf_buy import sma, rsi, load_cache  # 复用生产指标口径
     store = load_store()
     try:

@@ -430,7 +430,7 @@ def main():
                       "上次(%s)" % (hist[-2]["ts"][:16] if len(hist) > 1 else ""))
         return
 
-    from kline_store import load_store_sanitized, load_store
+    from kline.kline_store import load_store_sanitized, load_store
     from full_cycle_backtest import market_state, sell_rule_for
     import usecase_pipeline as up
 

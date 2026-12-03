@@ -35,7 +35,7 @@ sys.path.insert(0, HERE)
 
 from t.t_decision import decide, T_BUY, RT_SELL, HOLD, COST_PCT  # noqa: E402
 from t.t_position import advice as position_advice            # noqa: E402
-import kline_store as KS                                     # noqa: E402
+from kline import kline_store as KS # noqa: E402
 
 # COST_PCT 在 _t_decision 里是「百分比」单位（0.3 = 0.3%），本脚本 intraday 是小数，
 # 做T盈亏必须统一成小数口径，否则每笔会被多扣 ~30%（旧 bug：tpnl=-29%）。

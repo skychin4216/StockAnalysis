@@ -147,7 +147,7 @@ def load_h1():
 
 def load_day():
     sys.path.insert(0, HERE)
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store()
     out = {}
     for code, rec in store.items():

@@ -47,7 +47,7 @@ if HERE not in sys.path:
 
 from pick import pick_grade as G 
 from pick import pick_hit_rate as HR 
-import kline_store as K
+from kline import kline_store as K 
 
 OUT = os.path.join(ROOT, "data", "_stats", "dividend_long_bt.json")
 HORIZONS = (20, 60, 120, 250, 500)      # 约 1月 / 3月 / 半年 / 1年 / 2年

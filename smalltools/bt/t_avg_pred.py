@@ -62,7 +62,7 @@ INDEX_CODE = "sh000001"   # 大盘基准（上证）
 
 # ── 数据 ──────────────────────────────────────────────────────────
 def _store():
-    from kline_store import load_store
+    from kline.kline_store import load_store
     return load_store()
 
 

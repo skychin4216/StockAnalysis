@@ -29,7 +29,7 @@ sys.path.insert(0, TOOLS)
 from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import kline_store as _kline_store  # noqa: E402
+from kline import kline_store as _kline_store # noqa: E402
 import lightgbm as lgb  # noqa: E402
 import numpy as np  # noqa: E402
 

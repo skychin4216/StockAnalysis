@@ -23,7 +23,7 @@ sys.path.insert(0, TOOLS)
 import math
 
 sys.path.insert(0, TOOLS)
-from kline_store import load_store  # noqa: E402
+from kline.kline_store import load_store  # noqa: E402
 
 TOL = 2
 

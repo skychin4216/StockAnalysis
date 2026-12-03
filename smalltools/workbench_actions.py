@@ -49,7 +49,7 @@ def _cache_and_asof():
     """读统一行情库 kline_store + 最新交易日（与 usecase_screen 同源）。"""
     if SMALL not in sys.path:
         sys.path.insert(0, SMALL)
-    from kline_store import load_store
+    from kline.kline_store import load_store
     cache = load_store()
     if not cache:
         raise RuntimeError("行情库为空")

@@ -39,7 +39,7 @@ ROOT = _ROOT
 
 
 from bt import bt_2020 as BT # noqa: E402
-import kline_store as KS      # noqa: E402
+from kline import kline_store as KS # noqa: E402
 from market import market_env as ME # noqa: E402
 import regime_gate as RG      # noqa: E402
 

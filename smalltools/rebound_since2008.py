@@ -12,7 +12,7 @@ from collections import defaultdict
 
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE)
 sys.path.insert(0,HERE)
-import kline_store as K
+from kline import kline_store as K 
 
 OUT=os.path.join(ROOT,'data','_stats','rebound_since2008.json')
 THEMES={'半导体':('半导体','芯片','微电子','中芯','寒武纪','海光','韦尔','兆易','澜起','芯原','长电','通富'),

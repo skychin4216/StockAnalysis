@@ -88,7 +88,7 @@ def plan(snaps, open_price=None):
 
 
 if __name__ == '__main__':
-    import kline_store as K
+    from kline import kline_store as K 
     st = K.load_store()
     for code in ('sh600188','sh600900','sh601088','sz000001'):
         sn = [s for s in (st.get(code,{}).get('snaps') or []) if s.get('close')][-120:]

@@ -157,7 +157,7 @@ def board_momentum() -> Dict[str, Dict[str, Any]]:
     """
     out: Dict[str, Dict[str, Any]] = {}
     try:
-        import sources as _S                                # noqa: PLC0415
+        from ingest import sources as _S # noqa: PLC0415
         host = _S.url("east_delay_clist")                    # push2delay：本机可达
         # 注：本机 push2.eastmoney.com 全分片被断（RemoteDisconnect），
         #     push2delay 才是通的（`sector_fundflow.py` 用的也是它）。

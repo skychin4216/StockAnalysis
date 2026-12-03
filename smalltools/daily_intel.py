@@ -49,7 +49,7 @@ from prod_paths import review_dir, records_dir  # noqa: E402
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 SINA_H = {"Referer": "https://finance.sina.com.cn", **UA}
 try:      # 2026-09-19：URL 统一走 data/datasources.json（_sources）
-    import sources as _SRC0
+    from ingest import sources as _SRC0 
     EAST_DELAY = _SRC0.host("east_delay_clist")
 except Exception:  # noqa: BLE001
     EAST_DELAY = "https://push2delay.eastmoney.com"
@@ -256,7 +256,7 @@ def sina_lines(syms):
     """新浪批量行情 → {代码: [字段...]}。"""
     try:
         try:      # 2026-09-19：URL 统一走 data/datasources.json（_sources）
-            import sources as _SRC
+            from ingest import sources as _SRC 
             _surl = _SRC.url("sina_quote", codes=",".join(syms))
         except Exception:  # noqa: BLE001
             _surl = "https://hq.sinajs.cn/list=" + ",".join(syms)
@@ -489,7 +489,7 @@ def collect_news(top=12, authoritative=True, drain_pool=True):
     # 兜底：东财 7x24 全量
     try:
         try:      # 2026-09-19：URL 统一走 data/datasources.json（_sources）
-            import sources as _SRC2
+            from ingest import sources as _SRC2 
             _fnurl = _SRC2.url("east_fast_news")
         except Exception:  # noqa: BLE001
             _fnurl = "https://np-listapi.eastmoney.com/comm/web/getFastNewsList"
@@ -1081,7 +1081,7 @@ def enrich_picks(picks):
     """
     import re as _re
     try:
-        import kline_store as KS
+        from kline import kline_store as KS 
         store = KS.load_store_sanitized()[0]   # 2026-11-20：消毒(脏high会污染dd60/振幅)
     except Exception:
         store = {}
@@ -1406,7 +1406,7 @@ def review_sections(log=print, trade_date=None):
         # 本机实测）kmap 全空 → rows_d 为空 → **巡诊整段消失**（用户反馈「表格没有巡诊」）。
         store = {}
         try:
-            from kline_store import load_store, load_store_sanitized
+            from kline.kline_store import load_store, load_store_sanitized
             store = load_store_sanitized()[0] or {}   # 2026-11-20：消毒(巡诊hi)
         except Exception as e:  # noqa: BLE001
             log("巡诊：K线库不可用 %s（回退腾讯日K）" % e)

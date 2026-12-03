@@ -127,7 +127,7 @@ def main():
     ap.add_argument("--step", type=int, default=3)
     args = ap.parse_args()
 
-    import kline_store as _kline_store
+    from kline import kline_store as _kline_store 
     store = _kline_store.load_store()
     states = idx_state(store, args.step, args.start)
 

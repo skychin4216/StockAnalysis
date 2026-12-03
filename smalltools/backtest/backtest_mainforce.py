@@ -52,7 +52,7 @@ HOLDS = (1, 3, 5, 10)
 
 
 def _load():
-    import kline_store as _kline_store
+    from kline import kline_store as _kline_store 
     return _kline_store.load_store()
 
 

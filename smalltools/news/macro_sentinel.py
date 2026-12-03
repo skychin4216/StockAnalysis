@@ -52,7 +52,7 @@ SINA_H = {"Referer": "https://finance.sina.com.cn", **UA}
 def _u(name, fallback, **fmt):
     """2026-09-19：URL 统一走 data/datasources.json（_sources）；缺失/失败回退硬编码。"""
     try:
-        import sources as _src
+        from ingest import sources as _src 
         u = _src.url(name)
         return u.format(**fmt) if fmt else u
     except Exception:  # noqa: BLE001
@@ -62,7 +62,7 @@ def _u(name, fallback, **fmt):
 def _hosts(name, fallback):
     """多主机列表（优先配置的 alt_hosts）。"""
     try:
-        import sources as _src
+        from ingest import sources as _src 
         hs = _src.alt_hosts(name)
         return hs or list(fallback)
     except Exception:  # noqa: BLE001

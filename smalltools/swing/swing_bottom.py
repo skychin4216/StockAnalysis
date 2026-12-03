@@ -9,7 +9,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from kline_store import load_store
+from kline.kline_store import load_store
 
 BUF = 0.015
 LOW_BUF = 0.02

@@ -143,7 +143,7 @@ def main():
     # 产物后缀：显式 --out-tag 优先；否则按股息门槛自动命名（保持历史文件名不变）
     _TAG = args.out_tag or (("_dy%g" % args.min_div_yield) if args.min_div_yield is not None else "")
 
-    import kline_store as KS
+    from kline import kline_store as KS 
     from full_cycle_backtest import market_state
     from phase.phase_chain_bt import build_asof_cache, fwd_ret, run_chain
     from long_full_bt import _month_anchors

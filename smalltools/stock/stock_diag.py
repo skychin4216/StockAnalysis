@@ -13,7 +13,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import bootstrap as _bs_path
 _bs_path.ensure_path()
-from kline_store import load_store
+from kline.kline_store import load_store
 from tencent_q import tencent_q
 
 

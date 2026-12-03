@@ -11,7 +11,7 @@ for _p in (HERE, TOOLS):
         sys.path.insert(0, _p)
 import bootstrap as _bs_path
 _bs_path.ensure_path()
-from kline_store import load_store
+from kline.kline_store import load_store
 
 FWD = [5, 20, 60]
 MIN_LOOK = 60

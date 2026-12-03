@@ -18,7 +18,7 @@ sys.path.insert(0, TOOLS)
 
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE)
 sys.path.insert(0,HERE)
-import kline_store as K
+from kline import kline_store as K 
 from collections import defaultdict
 
 OUT=os.path.join(ROOT,'data','_stats','mid_anchor_abc_20261128.json')

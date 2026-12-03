@@ -79,14 +79,14 @@ def run_task(task_type: str, params_file: str = "") -> int:
             import auto_fit_backtest
             auto_fit_backtest.main()
         elif task_type == "data.refresh":
-            import update_cache_inc as _update_cache_inc
+            from ingest import update_cache_inc as _update_cache_inc 
             _update_cache_inc.main()
         elif task_type == "data.backfill":
             # 2026-10-31 修复：remote_control.TASKS['data.backfill'] 早已定义，但 frozen 分发器
             # 没有对应分支 → exe 上点「🗂 强制拉全历史」只会打印「未知任务类型」。
             # cybc_pool.py 的参数解析写在 __main__ 里（没有 main()），故用 runpy 以 __main__ 跑。
             import runpy
-            sys.argv = ["cybc_pool.py", "--history", "--force"]
+            sys.argv = ["ingest/cybc_pool.py", "--history", "--force"]
             runpy.run_module("cybc_pool", run_name="__main__")
         elif task_type == "cloud.upload":
             try:

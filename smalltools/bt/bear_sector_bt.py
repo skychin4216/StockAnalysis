@@ -43,7 +43,7 @@ from datetime import datetime
 import numpy as np
 
 sys.path.insert(0, TOOLS)
-import kline_store as K  # noqa: E402
+from kline import kline_store as K # noqa: E402
 from bear_rebound_bt import (  # noqa: E402
     build_bear_index, _snaps_of, _roll_pos, _ret_n, _fwd_extreme)
 

@@ -16,7 +16,7 @@ import io, json, os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import kline_store as K
+from kline import kline_store as K 
 from wave.wave_system_bt import build_turn_maps
 from node.node_ablation_bt import fwd_ret
 

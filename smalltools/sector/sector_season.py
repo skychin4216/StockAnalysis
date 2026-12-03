@@ -53,7 +53,7 @@ def full(c):
 
 
 def load_snaps():
-    from kline_store import load_store
+    from kline.kline_store import load_store
     return load_store()
 
 

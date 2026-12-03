@@ -29,7 +29,7 @@ ROOT = os.path.dirname(TOOLS)
 for _p in (HERE, TOOLS, ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-from kline_store import load_store
+from kline.kline_store import load_store
 
 OUT = os.path.join(ROOT, "data", "_fund_plan_bt.json")
 

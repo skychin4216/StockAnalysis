@@ -90,7 +90,7 @@ _KS_CACHE = None
 def _ks():
     global _KS_CACHE
     if _KS_CACHE is None:
-        import kline_store as _kline_store
+        from kline import kline_store as _kline_store 
         # 2026-11-19：消毒入口，防串码脏 high 污染复盘收益
         _KS_CACHE = _kline_store.load_store_sanitized()[0] or {}
     return _KS_CACHE

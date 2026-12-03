@@ -107,7 +107,7 @@ def fetch_us(no_fetch=False):
 
 
 def load_a_index():
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store()
     out = {}
     for code, name in A_INDEX:

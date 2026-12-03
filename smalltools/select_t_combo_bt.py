@@ -16,7 +16,7 @@ HERE=os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path: sys.path.insert(0,HERE)
 ROOT=os.path.dirname(HERE)
 if ROOT not in sys.path: sys.path.insert(0,ROOT)
-import kline_store as K
+from kline import kline_store as K 
 from resonance import resonance_signals as S 
 from resonance import resonance_quality as Q 
 from resonance import resonance_pool as P 

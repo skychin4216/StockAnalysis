@@ -167,7 +167,7 @@ def main():
     ap.add_argument("codes", nargs="*", help="6位代码，如 300308")
     ap.add_argument("--top", type=int, default=0, help="扫全池并输出前 N 条")
     a = ap.parse_args()
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store()
     try:
         import chip_dist as _chip_dist

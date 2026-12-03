@@ -28,7 +28,7 @@ try:
     _bs_path.ensure_path()
 except Exception:
     pass
-from kline_store import load_store
+from kline.kline_store import load_store
 
 STORE = load_store()
 D = os.path.join(ROOT, "data")

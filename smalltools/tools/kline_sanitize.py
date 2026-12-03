@@ -45,7 +45,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from kline_store import load_store, save_store, store_path  # noqa: E402
+from kline.kline_store import load_store, save_store, store_path  # noqa: E402
 
 CUT_YEAR = "2016-01-01"
 JUMP = 0.21          # 单日涨跌阈值（A股最大 20%，>21% 必非常规交易）

@@ -33,7 +33,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import bootstrap as _bs_path
 _bs_path.ensure_path()
-import kline_store as K
+from kline import kline_store as K 
 from sector_rotation_bt import THEMES
 try:
     import abc_wave as _abc_wave

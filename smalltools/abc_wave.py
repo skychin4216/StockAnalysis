@@ -81,7 +81,7 @@ if __name__=='__main__':
     import json,os,sys
     ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-    import kline_store as K
+    from kline import kline_store as K 
     store=K.load_store()
     for code in ['sh000688','sz399006']:
         snaps=[s for s in (store[code].get('snaps') or []) if s.get('close') and s['date']>='2026-05-01']

@@ -18,7 +18,7 @@ from __future__ import print_function
 import argparse,json,os,sys,statistics
 HERE=os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0,HERE); ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
-import kline_store as K
+from kline import kline_store as K 
 from resonance import resonance_signals as S 
 from market import market_env as M 
 from phase import phase_core as P 

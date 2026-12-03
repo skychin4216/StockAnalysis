@@ -84,7 +84,7 @@ def market_gate(asof, index_secid="sh000001", ma=20, max_day_drop=-3.5,
     返回 {ok, above_ma20, day_chg, ret5, index_td, down_days, detail}
     ok = (指数收盘 < MA20，可关) 且 (当日跌幅 > max_day_drop，默认 -3.5% 排除自由落体)
     """
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store()
     snaps = _snaps_until((store.get(index_secid) or {}).get("snaps") or [], asof)
     if len(snaps) < ma + 6:
@@ -115,7 +115,7 @@ def market_gate(asof, index_secid="sh000001", ma=20, max_day_drop=-3.5,
 def scan(asof, pool=None, min_td=9, top_n=6, index_secid="sh000001",
          require_below_ma=True, max_day_drop=-3.5, min_bars=120):
     """扫九转信号 → rows（已过大盘闸；闸不开则 rows 为空）。"""
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store()
     gate = market_gate(asof, index_secid, require_below_ma=require_below_ma,
                        max_day_drop=max_day_drop)
@@ -177,7 +177,7 @@ def main():
     a = ap.parse_args()
     asof = a.asof
     if not asof:
-        from kline_store import load_store
+        from kline.kline_store import load_store
         store = load_store()
         dates = {str(s.get("date"))[:10] for s in (store.get("sh000001") or {}).get("snaps") or []}
         asof = max(dates)

@@ -25,7 +25,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
-import kline_store as _kline_store
+from kline import kline_store as _kline_store 
 
 CACHE = _kline_store.store_path()
 OUT = os.path.join(os.path.dirname(TOOLS), "AutoQuant", "backtest_logs", "_dip_rebound_report.md")

@@ -16,7 +16,7 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
-from kline_store import load_store
+from kline.kline_store import load_store
 
 st = load_store()
 doc = json.load(io.open('data/_resonance_ambush.json', encoding='utf-8'))

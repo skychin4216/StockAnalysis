@@ -208,7 +208,7 @@ def _n_wbo_load(ctx, node, inputs):
     store = getattr(ctx, 'store', None) or getattr(ctx, 'cache', None)
     if not store:
         try:
-            from kline_store import load_store
+            from kline.kline_store import load_store
             store = load_store()
         except Exception:
             store = {}
@@ -243,7 +243,7 @@ def _n_wbo_output(ctx, node, inputs):
 
 
 if __name__ == '__main__':
-    from kline_store import load_store
+    from kline.kline_store import load_store
     st = load_store()
     rows = scan_short(st)
     print('WBO 短线候选 %d 只' % len(rows))

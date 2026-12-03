@@ -12,7 +12,7 @@ from __future__ import print_function
 import argparse,json,os,sys,statistics
 HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
 ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
-import kline_store as K
+from kline import kline_store as K 
 from resonance.resonance_signals import _sma
 OUT=os.path.join(ROOT,'data','_stats','huabao_bb_bias6_bt.json')
 

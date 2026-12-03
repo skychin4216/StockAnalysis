@@ -119,7 +119,7 @@ def enrich_with_history(rows: list, asof: str = "") -> list:
         return rows
     if _STORE_CACHE is None:
         try:
-            import kline_store as K
+            from kline import kline_store as K 
             _STORE_CACHE = K.load_store()
         except Exception:
             _STORE_CACHE = {}

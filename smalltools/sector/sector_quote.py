@@ -74,7 +74,7 @@ def quotes(cands):
         batch = [c for c, _, _ in cands[i:i + 12]]
         try:
             try:      # 2026-09-19：URL 统一走 data/datasources.json（_sources）
-                import sources as _SRC
+                from ingest import sources as _SRC 
                 _qurl = _SRC.url("tencent_qt", codes=",".join(batch))
             except Exception:  # noqa: BLE001
                 _qurl = "https://qt.gtimg.cn/q=" + ",".join(batch)

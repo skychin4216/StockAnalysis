@@ -122,7 +122,7 @@ def env_snapshot():
 
 
 def _store():
-    import kline_store as ks
+    from kline import kline_store as ks 
     st = getattr(_store, "_cache", None)
     if st is None:
         st = ks.load_store()

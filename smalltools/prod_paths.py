@@ -28,7 +28,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from data_root import data_dir  # noqa: E402
+from ingest.data_root import data_dir  # noqa: E402
 
 # ── 子目录名常量（改名/归集只动这里）─────────────────────────────────────
 DIR_SELECTION = "selection_records"

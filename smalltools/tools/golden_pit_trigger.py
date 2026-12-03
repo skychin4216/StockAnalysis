@@ -29,7 +29,7 @@ for _p in (_TOOLS, _ROOT):
 
 import json
 import sys
-import kline_store as _kline_store
+from kline import kline_store as _kline_store 
 
 # 监控指数优先级：科创50 最贴合用户口径，其次 创业板/深成/上证（缓存里有的）
 INDEX_PRIORITY = ["sh000688", "sz399006", "sz399001", "sh000001"]

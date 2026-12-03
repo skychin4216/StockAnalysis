@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-import sources as S  # noqa: E402
+from ingest import sources as S # noqa: E402
 
 PROXIES = {"http": None, "https": None}
 HEADERS = {"User-Agent": "Mozilla/5.0"}

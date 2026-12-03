@@ -26,7 +26,7 @@ for p in (os.path.join(ROOT, "smalltools"),
         sys.path.insert(0, p)
 
 import usecase_pipeline as up          # noqa: E402
-from kline_store import load_store_sanitized   # noqa: E402
+from kline.kline_store import load_store_sanitized   # noqa: E402
 from t.t_position_gate import evaluate, block_buy  # noqa: E402
 
 HOLDS = (1, 3, 5)

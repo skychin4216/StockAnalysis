@@ -11,7 +11,7 @@ for _p in (_TOOLS, _ROOT):
         sys.path.insert(0, _p)
 HERE = _TOOLS
 ROOT = _ROOT
-import kline_store as K
+from kline import kline_store as K 
 
 # 1) 本地kline_store有多少票有多少根
 st = K.load_store()

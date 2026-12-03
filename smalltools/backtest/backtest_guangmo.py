@@ -35,7 +35,7 @@ import re
 
 # 2026-09-19：主机/URL 统一走 data/datasources.json（_sources），缺失时回退硬编码
 try:
-    import sources as _SRC
+    from ingest import sources as _SRC 
     HOSTS = _SRC.alt_hosts("east_kline")
 except Exception:  # noqa: BLE001
     HOSTS = ["https://90.push2his.eastmoney.com", "https://push2his.eastmoney.com"]
@@ -91,7 +91,7 @@ def fetch_tencent_float_shares(secid):
         return None
     try:
         try:
-            import sources as _SRC3
+            from ingest import sources as _SRC3 
             _qt_url = _SRC3.url("tencent_qt", codes=secid)
         except Exception:  # noqa: BLE001
             _qt_url = "https://qt.gtimg.cn/q=" + secid
@@ -134,7 +134,7 @@ def fmt_tencent_date(d):
 
 def fetch_tencent(secid, beg="20250101", end=END_DATE):
     try:
-        import sources as _SRC2
+        from ingest import sources as _SRC2 
         url = _SRC2.url("tencent_kline")
     except Exception:  # noqa: BLE001
         url = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get"
@@ -312,7 +312,7 @@ def build_sector_momentum(cache, all_dates):
         return {}, {}
     if not cache:
         try:
-            from kline_store import load_store
+            from kline.kline_store import load_store
             cache = load_store()
         except Exception:
             return {}, ind_map
@@ -374,7 +374,7 @@ def build_theme_momentum(cache, all_dates):
         return {}, {}
     if not cache:
         try:
-            from kline_store import load_store
+            from kline.kline_store import load_store
             cache = load_store()
         except Exception:
             return {}, {}

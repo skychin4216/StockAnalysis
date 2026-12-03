@@ -27,7 +27,7 @@ _bs_path.ensure_path()
 
 from backtest.backtest_guangmo import analyze_snaps, PARAMS, get_index_dir, triple_vote
 from pool_filters import extra_filter
-import kline_store as _kline_store
+from kline import kline_store as _kline_store 
 
 CACHE = _kline_store.store_path()
 INDEXES = ["sh000001", "sz399001", "sz399006", "sh000688"]  # 上证/深证/创业板/科创50(2019前无数据→UNKNOWN)
@@ -231,7 +231,7 @@ def load_cache():
     # 这里统一走消费端消毒（异常根压回前一根收盘），不改 240MB 源文件；
     # 关掉：KLINE_SANITIZE=0。
     try:
-        from kline_store import sanitize_snaps
+        from kline.kline_store import sanitize_snaps
         for v in cache.values():
             if isinstance(v, dict) and v.get("snaps"):
                 v["snaps"] = sanitize_snaps(v["snaps"])

@@ -27,7 +27,7 @@ from datetime import date
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import kline_store as _kline_store  # noqa: E402
+from kline import kline_store as _kline_store # noqa: E402
 
 OUT_PATH = os.path.normpath(os.path.join(HERE, "..", "data", "board_index.json"))
 

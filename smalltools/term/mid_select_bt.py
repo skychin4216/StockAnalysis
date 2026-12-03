@@ -96,7 +96,7 @@ def main():
     # 回测口径：关掉 n_orders 的 agent 打分（可能走 LLM，每锚点 3s+×5 臂，且与选股成员无关）
     os.environ.setdefault("AGENT_ORDER_SCORE", "off")
 
-    import kline_store as KS
+    from kline import kline_store as KS 
     from usecase_pipeline import UseCaseRunner, eval_mid_arms, MID_ARMS
     from usecase_bt_accuracy import month_anchors, asof_slice, dir_of, INDEXES
     from full_cycle_backtest import market_state

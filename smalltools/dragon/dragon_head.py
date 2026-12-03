@@ -54,7 +54,7 @@ import numpy as np
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
-import kline_store as K  # noqa: E402
+from kline import kline_store as K # noqa: E402
 
 DATA = os.path.join(ROOT, "data")
 OUT_JSON = os.path.join(DATA, "_dragon_head.json")

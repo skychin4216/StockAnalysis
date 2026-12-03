@@ -42,7 +42,7 @@ _ROOT = _os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
-import kline_store as K
+from kline import kline_store as K 
 from wave.wave_system_bt import build_turn_maps
 from wave.wave_trough_bt import troughs, trough_direction
 from node.node_ablation_bt import SECTORS, fwd_ret

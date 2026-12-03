@@ -89,10 +89,10 @@ class _QmtWorker(QThread):
                 self.done.emit('bridge', BR.bridge(dry=False, push=True))
             elif self.action == 'orders_preview':
                 # 2026-12-01：按今日候选预览 QMT 订单（不写盘、不下单）
-                import auto_orders as AO
+                from live import auto_orders as AO 
                 self.done.emit('orders_preview', AO.generate(dry=True, return_orders=True))
             elif self.action == 'orders_write':
-                import auto_orders as AO
+                from live import auto_orders as AO 
                 self.done.emit('orders_write', AO.generate())
         except Exception as e:
             self.done.emit('error', str(e))

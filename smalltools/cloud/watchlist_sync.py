@@ -70,7 +70,7 @@ def apply(doc, log=None):
     doc = {"asof": ..., "items": [{stock_code, stock_name, source, ...}, ...]}
     返回 {"added": n, "updated": n, "skipped": n, "asof": ...}
     """
-    import watchlist as W
+    from holding import watchlist as W 
     stat = {"added": 0, "updated": 0, "skipped": 0, "asof": str((doc or {}).get("asof") or "")}
     items = (doc or {}).get("items") or []
     if not isinstance(items, list):

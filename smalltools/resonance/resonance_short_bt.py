@@ -33,7 +33,7 @@ for p in (HERE, ROOT):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from kline_store import load_store, sanitize_snaps   # noqa: E402  2026-11-18：消费端消毒假跳变
+from kline.kline_store import load_store, sanitize_snaps   # noqa: E402  2026-11-18：消费端消毒假跳变
 from resonance.resonance_signals import _signal_points        # noqa: E402
 import trend_gate as _trend_gate                                     # noqa: E402
 from resonance import resonance_trade as _rt # noqa: E402  2026-11-18 可执行交易算法

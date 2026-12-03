@@ -220,7 +220,7 @@ def save(rep, ic, dec, meta, label, out_csv=None, out_md=None):
 def run(sample=120, label=5, start=None, end=None, workers=1, n_bins=10,
         log=None, codes=None, out_md=None):
     """一键体检（GUI/CLI 共用入口）。返回 (rep, meta)。"""
-    from kline_store import load_store
+    from kline.kline_store import load_store
     log = log or (lambda s: None)
     store = load_store()
     codes = codes or pick_universe(store, sample=sample)

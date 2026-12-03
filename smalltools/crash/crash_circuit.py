@@ -104,7 +104,7 @@ if __name__ == '__main__':
     import json, os, sys
     ROOT = ROOT
     sys.path.insert(0, TOOLS)
-    import kline_store as K
+    from kline import kline_store as K 
     store = K.load_store()
     kc = [s for s in (store.get('sh000688', {}).get('snaps') or []) if s.get('close')]
     for d in ['2026-07-02', '2026-07-17', '2026-07-30', '2026-08-06']:

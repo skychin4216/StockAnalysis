@@ -79,7 +79,7 @@ def _stat(rows):
 
 
 def run(start='2015-01-01', min_bars=70):
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store()
     groups = {}
     n_days = 0
@@ -135,7 +135,7 @@ def run(start='2015-01-01', min_bars=70):
 
 def run_rp(start='2015-01-01', min_bars=70):
     # 收盘位置 rp=(close-low)/(high-low) 分桶：回答「拉回到什么程度做T/博次日最划算」
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store()
     buckets = {}
     for secid, ent in (store or {}).items():

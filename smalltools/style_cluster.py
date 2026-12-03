@@ -18,7 +18,7 @@ sys.path.insert(0,HERE)
 ROOT=os.path.dirname(HERE)
 sys.path.insert(0,ROOT)
 import style_profile as SP
-from kline_store import load_store
+from kline.kline_store import load_store
 
 OUT_CLUSTER=os.path.join(ROOT,'data','params','clusters.json')
 OUT_BT=os.path.join(ROOT,'data','_stats','style_cluster_bt.json')

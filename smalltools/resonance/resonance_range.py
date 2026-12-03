@@ -124,7 +124,7 @@ def main():
     ap.add_argument("--idx", type=int, default=None)
     ap.add_argument("--strength", type=int, default=3)
     a = ap.parse_args()
-    from kline_store import load_store
+    from kline.kline_store import load_store
     st = load_store()
     item = st.get(a.code) or {}
     snaps = item.get("snaps") or []

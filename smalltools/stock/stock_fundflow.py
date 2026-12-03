@@ -50,7 +50,7 @@ PROXIES = {"http": None, "https": None}
 # 2026-09-19 用户需求：URL 统一收敛到 data/datasources.json（走 _sources 调用）；
 # 配置缺失时回退硬编码，保证任何情况下可用。
 try:
-    import sources as _SRC
+    from ingest import sources as _SRC 
     SINA_URL = _SRC.url("sina_moneyflow")
     EAST_DELAY = _SRC.url("east_delay_fflow")
 except Exception:  # noqa: BLE001
@@ -193,7 +193,7 @@ def _east_today_row(code6):
 
 
 def fetch_fflow(code6, days=60, east_merge=True):
-    from data_mode import check_live
+    from ingest.data_mode import check_live
     check_live("sina/eastmoney")
     """个股逐日资金流（默认近 60 交易日，升序）。
 
@@ -391,7 +391,7 @@ def _main():
     targets = []
     if args.top:
         try:
-            from kline_store import load_store
+            from kline.kline_store import load_store
             targets = [k for k in (load_store() or {}).keys()]
         except Exception as e:
             print("读取 kline_store 失败:", e)

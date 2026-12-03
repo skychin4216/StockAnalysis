@@ -333,7 +333,7 @@ def _store():
     统一走这里：每轮只解析 1 次。"""
     now = time.time()
     if _STORE_CACHE["store"] is None or now - _STORE_CACHE["ts"] > 600:
-        import kline_store as ks
+        from kline import kline_store as ks 
         # 2026-11-20：消毒入口（持仓监控算MACD/振幅，脏数据会误触发风险提示）
         _STORE_CACHE["store"] = ks.load_store_sanitized()[0]
         _STORE_CACHE["ts"] = now
@@ -1024,7 +1024,7 @@ def run_once(force_push=False, dry=False):
     try:
         from crash import crash_circuit as _CC 
         from crash import crash_auto_exit as _CAE 
-        import kline_store as _KST
+        from kline import kline_store as _KST 
         if _CAE.enabled():
             _st = _KST.load_store()
             _idx = {"kc": [x for x in (_st.get("sh000688", {}).get("snaps") or []) if x.get("close")],

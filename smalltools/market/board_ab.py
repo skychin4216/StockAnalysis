@@ -147,7 +147,7 @@ def main():
     ap.add_argument("--json", default=OUT_JSON)
     args = ap.parse_args()
 
-    import kline_store as _kline_store
+    from kline import kline_store as _kline_store 
 
     pattern = os.path.join(HERE, "_records", "selected_*.json")
     files = sorted(glob.glob(pattern))

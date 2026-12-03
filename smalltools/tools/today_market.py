@@ -13,7 +13,7 @@ for _p in (_TOOLS, _ROOT):
 
 import sys, json, datetime
 import requests
-import kline_store as _kline_store
+from kline import kline_store as _kline_store 
 
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 PROXIES = {"http": None, "https": None}
@@ -30,7 +30,7 @@ def fetch_realtime():
     codes = ["sh000001", "sz399001", "sz399006"]
     try:
         try:      # 2026-09-19：URL 统一走 data/datasources.json（_sources）
-            import sources as _S
+            from ingest import sources as _S 
             _qurl = _S.url("tencent_qt", codes=",".join(codes))
         except Exception:  # noqa: BLE001
             _qurl = "https://qt.gtimg.cn/q=" + ",".join(codes)
@@ -69,7 +69,7 @@ def fetch_m5(secid, end):
         "fields2": "f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61",
     }
     try:      # 2026-09-19：主机列表统一走 data/datasources.json（_sources）
-        import sources as _S2
+        from ingest import sources as _S2 
         _hosts = _S2.alt_hosts("east_kline")
     except Exception:  # noqa: BLE001
         _hosts = ["https://push2his.eastmoney.com", "https://90.push2his.eastmoney.com",

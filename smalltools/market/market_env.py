@@ -279,7 +279,7 @@ def index_resonance(cache=None):
     codes = ["sh000001", "sz399001", "sz399006"]
     if cache is None:
         try:
-            from kline_store import load_store
+            from kline.kline_store import load_store
             cache = load_store()
         except Exception:  # noqa: BLE001
             return {"resonance": "UNKNOWN", "labels": [], "pos": []}

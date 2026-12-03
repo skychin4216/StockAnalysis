@@ -33,7 +33,7 @@ TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
 ROOT = os.path.dirname(TOOLS)
-import kline_store as K
+from kline import kline_store as K 
 from wave.wave_fractal_bt import chan3
 from wave.wave_system_bt import build_turn_maps
 

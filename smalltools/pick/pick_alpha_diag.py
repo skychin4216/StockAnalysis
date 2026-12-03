@@ -159,7 +159,7 @@ def groups(items, keyfn, field):
 
 
 def run(start, end, out_path):
-    import kline_store as KS
+    from kline import kline_store as KS 
     px = build_px(KS.load_store())
     print("全池可用票", len(px))
     picks = [r for r in collect(set(px)) if start <= r["date"] <= end]

@@ -59,7 +59,7 @@ def main():
         step = int(sys.argv[sys.argv.index('--step') + 1])
 
     import usecase_pipeline as up
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store()
     trend_fn = getattr(up, '_trend_match_3way')
 

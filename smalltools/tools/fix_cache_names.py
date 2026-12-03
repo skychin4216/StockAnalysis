@@ -12,7 +12,7 @@ for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 import requests
-import kline_store as _kline_store
+from kline import kline_store as _kline_store 
 
 CACHE_FILE = _kline_store.store_path()
 HEADERS = {"User-Agent": "Mozilla/5.0"}

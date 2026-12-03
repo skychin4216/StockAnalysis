@@ -33,7 +33,7 @@ SMALL = Path(__file__).resolve().parent
 sys.path.insert(0, str(SMALL))
 
 from kline.kline_dual_source import fetch_net  # noqa: E402
-from kline_store import load_store  # noqa: E402
+from kline.kline_store import load_store  # noqa: E402
 from resonance.resonance_signals import _signal_points  # noqa: E402
 
 BAD_CHG = 0.21

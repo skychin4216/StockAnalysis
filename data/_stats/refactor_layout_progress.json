@@ -1,5 +1,5 @@
 {
- "status": "第1-38批完成 523 个模块搬迁 + 719 个脚本去前缀；批次38 按功能归并 48 个脚本到 tools(13) ai(6) node(6) phase(3) flow(3) kline(3) bt(4) market(3) report(3) unwind(2) review(2)，root_py 293→245；每批过 compileall + pyflakes + 宿主导入，spec/bat hiddenimports 同步",
+ "status": "第1-39批完成 558 个模块搬迁 + 719 个脚本去前缀；批次39 把数据接入层归 ingest/（18 源/缓存/更新）、kline_store→kline/、实盘交易归 live/(9)、持仓同步归 holding/；root_py 245→210；每批过 compileall + pyflakes + 宿主导入，spec/bat hiddenimports 同步",
  "groups": {
   "bt": "回测/拟合/网格/消融/统计评估（=backtest）",
   "trade": "交易/订单/网关/风控/持仓",
@@ -184,11 +184,12 @@
     "note": "新增 first_limit/(8), intraday/(4); first_limit_gate/limit_streak_hint/intraday_t_signal 等宿主改为包限定 import; t_trade_usecase/publish_candidates 导入通过; 12 模块 find_spec + compileall 通过"
    }
   },
-  "total": 566,
+  "total": 601,
   "batch33_34": 70,
   "batch35_36": 70,
   "batch37": 27,
-  "batch38": 48
+  "batch38": 48,
+  "batch39": 35
  },
  "renamed": {
   "batch29": {
@@ -204,22 +205,25 @@
   }
  },
  "layout_now": {
-  "root_py": 245,
-  "tools": 114,
+  "root_py": 210,
+  "tools": 115,
   "bt": 84,
   "t": 24,
   "qmt": 21,
   "market": 20,
   "resonance": 20,
   "trend": 20,
+  "ingest": 19,
   "sector": 16,
   "fund_etf": 15,
   "phase": 15,
   "wave": 15,
+  "kline": 12,
   "pick": 12,
-  "kline": 11,
+  "cloud": 11,
   "term": 11,
-  "cloud": 10,
+  "holding": 10,
+  "live": 10,
   "push": 10,
   "securities": 10,
   "wbo": 10,
@@ -230,11 +234,11 @@
   "news": 8,
   "ai": 7,
   "crash": 7,
-  "holding": 7,
   "node": 7,
   "review": 7,
   "trade": 7,
   "august": 6,
+  "daemon": 6,
   "dip": 6,
   "highyield_t": 6,
   "stock": 6,
@@ -244,7 +248,6 @@
   "signals": 5,
   "swing": 5,
   "tech": 5,
-  "daemon": 4,
   "flow": 4,
   "regime": 4,
   "report": 4,

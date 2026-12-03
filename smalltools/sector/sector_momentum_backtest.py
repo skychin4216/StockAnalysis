@@ -25,7 +25,7 @@ HERE = TOOLS
 ROOT = os.path.join(HERE, "..")
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "app", "src", "main", "assets", "usecases"))
-from kline_store import load_store
+from kline.kline_store import load_store
 
 D = os.path.join(ROOT, "data")
 bi = json.load(open(os.path.join(D, "board_index.json"), encoding="utf-8"))

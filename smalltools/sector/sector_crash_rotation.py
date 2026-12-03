@@ -36,7 +36,7 @@ from matplotlib import font_manager
 
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
-from kline_store import load_store  # noqa: E402
+from kline.kline_store import load_store  # noqa: E402
 
 for _f in ("C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/simhei.ttf"):
     if os.path.isfile(_f):

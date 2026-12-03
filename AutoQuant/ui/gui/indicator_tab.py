@@ -219,7 +219,7 @@ def _sig_fundamental(code):
 # ── 计算入口 ────────────────────────────────────────────────────────────
 def compute_indicators(raw_code):
     """返回 dict：name/code/as_of/close/error?/signals[]/summary。"""
-    from kline_store import load_store
+    from kline.kline_store import load_store
     bare = "".join(ch for ch in (raw_code or "") if ch.isdigit())[-6:]
     if not bare:
         return {"error": "请输入 6 位股票代码"}

@@ -36,7 +36,7 @@ for _p in (HERE, TOOLS):
 import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 
-import kline_store as K
+from kline import kline_store as K 
 from resonance import resonance_signals as S 
 
 OUT = os.path.join(ROOT, "data", "_stats", "trend_pattern_signal_bt.json")

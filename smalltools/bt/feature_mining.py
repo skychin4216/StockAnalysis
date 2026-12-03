@@ -31,7 +31,7 @@ for _p in (_TOOLS, _ROOT):
         _sys.path.insert(0, _p)
 
 from pick import pick_history as ph # noqa: E402
-from kline_store import load_store                          # noqa: E402
+from kline.kline_store import load_store                          # noqa: E402
 
 # ── 特征定义（全部无未来函数） ────────────────────────────────────────────
 def _ma(cl, n):

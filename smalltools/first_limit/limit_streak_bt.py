@@ -102,7 +102,7 @@ def market_states(store):
 
 
 def collect(start):
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store()
     mkt = market_states(store)
     events = []

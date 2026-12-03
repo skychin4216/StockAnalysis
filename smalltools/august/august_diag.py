@@ -20,7 +20,7 @@ sys.path.insert(0, ROOT)
 
 from backtest.backtest_guangmo import analyze_snaps, PARAMS, get_index_dir, triple_vote
 from pool_filters import extra_filter, set_filters, build_sector_ret_table, sector_ret20
-import kline_store as _kline_store
+from kline import kline_store as _kline_store 
 
 CACHE = _kline_store.store_path()
 EXTRA = os.path.join(TOOLS, "_aug_extra.json")

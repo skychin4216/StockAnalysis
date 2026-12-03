@@ -26,7 +26,7 @@ TOOLS = os.path.dirname(HERE)
 ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
-from kline_store import load_store
+from kline.kline_store import load_store
 
 STORE = load_store()
 D = os.path.join(ROOT, "data")

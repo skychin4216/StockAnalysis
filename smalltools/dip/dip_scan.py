@@ -86,7 +86,7 @@ def scan(store=None, use_activity=True, with_usecases=False):
     """
     if store is None:
         try:
-            from kline_store import load_store
+            from kline.kline_store import load_store
             store = load_store()
         except Exception:
             return []
@@ -197,7 +197,7 @@ def scan(store=None, use_activity=True, with_usecases=False):
         try:
             sys.path.insert(0, os.path.join(ROOT, "app", "src", "main", "assets", "usecases"))
             import usecase_pipeline as up
-            from kline_store import load_store as _ls
+            from kline.kline_store import load_store as _ls
             cache = {}
             for k, v in store.items():
                 cache[k] = v

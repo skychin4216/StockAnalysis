@@ -44,7 +44,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from tech import tech_signal as TS 
-from kline_store import load_store
+from kline.kline_store import load_store
 
 ROOT = os.path.dirname(HERE)
 DATA = os.path.join(ROOT, "data")

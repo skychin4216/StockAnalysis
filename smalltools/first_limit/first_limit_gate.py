@@ -73,7 +73,7 @@ def _latest_date(st):
 
 def _stamp():
     try:
-        from kline_store import store_path
+        from kline.kline_store import store_path
         p = store_path()
         return (os.path.getmtime(p), os.path.getsize(p))
     except Exception:  # noqa: BLE001

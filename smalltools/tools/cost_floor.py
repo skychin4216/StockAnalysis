@@ -24,7 +24,7 @@ for _p in (_TOOLS, _ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 ROOT = _ROOT  # 兼容正文原变量名
-from kline_store import load_store
+from kline.kline_store import load_store
 import chip_dist as _chip_dist
 
 STORE = load_store()

@@ -33,7 +33,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
 sys.path.insert(0, TOOLS)
-from kline_store import load_store, sanitize_snaps  # 2026-11-18 消费端消毒  # noqa: E402
+from kline.kline_store import load_store, sanitize_snaps  # 2026-11-18 消费端消毒  # noqa: E402
 
 FWD = (5, 10, 20)
 DELAYS = (0, 1, 2, 3, 5)

@@ -73,7 +73,7 @@ def fetch_net(code, n=NET_MAX_COUNT, start='2020-01-01', end='2026-12-31'):
 def fetch_store(code, n=0):
     """本地 kline_store。"""
     try:
-        from kline_store import load_store
+        from kline.kline_store import load_store
         sn=[s for s in (load_store().get(code,{}).get('snaps') or []) if s.get('close')]
         return sn[-n:] if n else sn
     except Exception:

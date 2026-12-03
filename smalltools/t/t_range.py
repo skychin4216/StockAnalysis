@@ -340,7 +340,7 @@ def market_streak():
     kline_store 不可用时 ok=False（调用方降级为不修正）。
     """
     try:
-        from kline_store import load_store
+        from kline.kline_store import load_store
         st = load_store()
     except Exception:  # noqa: BLE001
         return {"ok": False}
@@ -391,7 +391,7 @@ def bench_snaps(bench="sh000001", ttl=600):
     if hit and now - hit[0] < ttl:
         return hit[1]
     try:
-        from kline_store import load_store
+        from kline.kline_store import load_store
         st = load_store()
     except Exception:  # noqa: BLE001
         return None

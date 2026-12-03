@@ -217,7 +217,7 @@ def main(argv=None):
     ap.add_argument("codes", nargs="*")
     a = ap.parse_args(argv)
 
-    import kline_store as KS
+    from kline import kline_store as KS 
     store = KS.load_store() or {}
     codes = a.codes
     if not codes:

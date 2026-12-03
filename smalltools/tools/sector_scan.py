@@ -15,7 +15,7 @@ for _p in (_TOOLS, _ROOT):
 
 import json
 import os
-import kline_store as _kline_store
+from kline import kline_store as _kline_store 
 
 CACHE = _kline_store.store_path()
 

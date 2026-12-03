@@ -59,7 +59,7 @@ def _stats(vals):
 
 
 def run(args):
-    from kline_store import load_store_sanitized
+    from kline.kline_store import load_store_sanitized
     import usecase_pipeline as up
     from usecase_pipeline import UseCaseRunner
     from usecase_bt_accuracy import month_anchors, asof_slice, dir_of
@@ -218,7 +218,7 @@ def main():
     ap.add_argument("--cand-node", default="n_merge")
     args = ap.parse_args()
     if args.end is None:
-        from kline_store import load_store
+        from kline.kline_store import load_store
         st = load_store()
         args.end = max(s["date"] for e in st.values() for s in e.get("snaps", []))
     if args.run:

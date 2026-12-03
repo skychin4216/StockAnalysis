@@ -10,7 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
 
 from wave import wave_point6 as P6 
-from kline_store import load_store
+from kline.kline_store import load_store
 from wave.wave_signal_grade import grade_signal
 from market.market_gate_prod import market_of, score_adjust
 

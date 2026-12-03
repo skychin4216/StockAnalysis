@@ -233,7 +233,7 @@ def sync_apk_picks_latest(log=print):
         items = doc.get("items") or doc.get("list") or []
         if not isinstance(items, list) or not items:
             return {"status": "empty", "key": key}
-        import apk_picks as AP  # noqa: PLC0415
+        from cloud import apk_picks as AP # noqa: PLC0415
         AP._ensure_out()
         keys = AP.DEDUP_KEYS["orders.jsonl"]
         seen = {tuple(str(r.get(k) or "") for k in keys)
@@ -383,7 +383,7 @@ def sync_holdings_if_changed(log=print):
         # 导致用户在 APK 清空 ID1/ID2 后 PC 的 data/_holdings.json 仍停留在旧包。
         rebuild_msg = ""
         try:
-            from holdings_mirror_apply import apply as _apply_mirror
+            from holding.holdings_mirror_apply import apply as _apply_mirror
             _, rebuild_msg = _apply_mirror(log=log)
         except Exception as _e:
             rebuild_msg = "持仓重建失败:" + type(_e).__name__
@@ -391,7 +391,7 @@ def sync_holdings_if_changed(log=print):
         # 否则「手机选出来的票」永远进不了 PC 复盘。
         pick_stat = {}
         try:
-            from apk_picks import sync as _sync_picks
+            from cloud.apk_picks import sync as _sync_picks
             pick_stat = _sync_picks() or {}
         except Exception:  # noqa: BLE001
             pick_stat = {}

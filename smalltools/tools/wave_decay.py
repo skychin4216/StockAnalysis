@@ -91,7 +91,7 @@ def detect(snaps, lookback=250):
 if __name__=='__main__':
     import json
     # 兖矿能源 sh600188（专题库或kline_store）
-    from kline_store import load_store
+    from kline.kline_store import load_store
     st=load_store()
     try:
         ex=json.load(open(_os.path.join(_ROOT,'data','params','archetype_klines.json'),encoding='utf-8'))

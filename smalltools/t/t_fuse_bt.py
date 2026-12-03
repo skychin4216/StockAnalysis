@@ -10,7 +10,7 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 
-import kline_store as ks
+from kline import kline_store as ks 
 from t import t_range as tr 
 
 

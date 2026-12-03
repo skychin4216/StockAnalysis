@@ -31,7 +31,7 @@ if _HERE not in sys.path:
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
-from kline_store import load_store  # noqa: E402
+from kline.kline_store import load_store  # noqa: E402
 
 
 def _closes_up_to(snaps, i):

@@ -28,7 +28,7 @@ _bs_path.ensure_path()
 
 import d5_system as d5                                   # noqa: E402
 from bt import bt_d5 as B # noqa: E402
-from kline_store import load_store                       # noqa: E402
+from kline.kline_store import load_store                       # noqa: E402
 
 
 def build_report(d0, d1, sl=-20.0, tp=20.0):

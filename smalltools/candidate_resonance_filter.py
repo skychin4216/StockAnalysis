@@ -64,7 +64,7 @@ def filter_items(items, store=None, log=None):
         return items, {"input": len(items), "kept": len(items), "disabled": True}
     if store is None:
         try:
-            from kline_store import load_store
+            from kline.kline_store import load_store
             store = load_store()
         except Exception:  # noqa: BLE001
             store = {}

@@ -16,7 +16,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from backtest.backtest_guangmo import get_index_dir, triple_vote, parse_market_regime
-import kline_store as _kline_store
+from kline import kline_store as _kline_store 
 
 CACHE_FILE = _kline_store.store_path()
 INDEXES = ["sh000001", "sz399001", "sz399006"]

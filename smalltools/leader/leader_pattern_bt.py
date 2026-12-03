@@ -32,7 +32,7 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 ROOT = _ROOT
-import kline_store as K
+from kline import kline_store as K 
 from wave.wave_main_battle import is_buy as wbo_buy
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'yao_pattern_bt.json')

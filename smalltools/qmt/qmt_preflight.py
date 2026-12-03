@@ -74,7 +74,7 @@ def check():
     # 4 开关
     print('\n[4] 交易开关')
     try:
-        import live_trade_switch as LTS
+        from live import live_trade_switch as LTS 
         st = LTS.status()
         print('  总闸 TRADE_LIVE: %s' % st.get('TRADE_LIVE'))
         try:

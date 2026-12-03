@@ -91,7 +91,7 @@ def build_sections():
         return []
 
     try:
-        import kline_store as ks
+        from kline import kline_store as ks 
         store = ks.load_store()
     except Exception as e:  # noqa: BLE001
         print("[warn] kline_store 不可用（技术列将显示 —）: %s" % e)

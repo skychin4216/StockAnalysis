@@ -613,7 +613,7 @@ def _load_universe():
     here = os.path.dirname(os.path.abspath(__file__))
     if here not in sys.path:
         sys.path.insert(0, here)
-    from kline_store import load_store
+    from kline.kline_store import load_store
     from industry_map import build_industry
     store = load_store()
     ind = build_industry()

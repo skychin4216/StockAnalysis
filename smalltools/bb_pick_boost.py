@@ -65,7 +65,7 @@ if __name__ == '__main__':
     import json
     ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import kline_store as K
+    from kline import kline_store as K 
     st = K.load_store()
     for code in sys.argv[1:] or ['sz000823', 'sz000593']:
         sn = [s for s in (st.get(code, {}).get('snaps') or []) if s.get('close')][-260:]

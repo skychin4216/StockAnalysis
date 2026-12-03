@@ -81,7 +81,7 @@ if __name__ == '__main__':
     import json, os, sys
     ROOT = _ROOT
     sys.path.insert(0, TOOLS)
-    import kline_store as K
+    from kline import kline_store as K 
     store = K.load_store()
     for code in sys.argv[1:] or ['sz000823', 'sz000593']:
         snaps = [s for s in (store.get(code, {}).get('snaps') or []) if s.get('close')]

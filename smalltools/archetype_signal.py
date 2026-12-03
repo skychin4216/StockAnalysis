@@ -170,7 +170,7 @@ if __name__=='__main__':
     bare=code[2:] if code[:2].isalpha() else code
     sn=cache.get(bare) or cache.get(code) or []
     if not sn:
-        from kline_store import load_store
+        from kline.kline_store import load_store
         sn=[s for s in (load_store().get(code,{}).get('snaps') or []) if s.get('close')]
     print(code,'bars',len(sn))
     for shape in ('HIGH_VOL','LOW_VOL','WEAVE'):

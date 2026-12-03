@@ -12,7 +12,7 @@ HERE=os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path: sys.path.insert(0,HERE)
 ROOT=os.path.dirname(HERE)
 if ROOT not in sys.path: sys.path.insert(0,ROOT)
-import kline_store as K
+from kline import kline_store as K 
 
 OUT=os.path.join(ROOT,'data','_stats','distribution_risk_bt.json')
 START='2022-01-01'; MIN_BARS=70

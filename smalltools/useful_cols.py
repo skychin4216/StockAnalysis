@@ -151,7 +151,7 @@ def _tech_map(codes):
     if not codes:
         return out
     try:
-        import kline_store as ks
+        from kline import kline_store as ks 
         store = ks.load_store() or {}
     except Exception:  # noqa: BLE001
         return out

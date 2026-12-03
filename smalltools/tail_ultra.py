@@ -197,7 +197,7 @@ def main():
     ap.add_argument("--limit", type=int, default=60, help="最多显示条数")
     a = ap.parse_args()
 
-    from kline_store import load_store  # noqa: PLC0415
+    from kline.kline_store import load_store  # noqa: PLC0415
     store = load_store()
 
     targets = []

@@ -174,7 +174,7 @@ def exit_signal(snaps, cost, half_sold=False, peak_price=0.0, hold_days=0,
 
 if __name__ == '__main__':
     import json
-    from kline_store import load_store
+    from kline.kline_store import load_store
     st = load_store()
     for code in ['sh600188', 'sz000651', 'sh601225']:
         sn = [s for s in (st.get(code, {}).get('snaps') or []) if s.get('close')]

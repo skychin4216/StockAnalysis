@@ -42,7 +42,7 @@ def load():
     try:
         from full_cycle_backtest import load_cache
     except Exception:  # noqa: BLE001
-        from kline_store import load_store as load_cache
+        from kline.kline_store import load_store as load_cache
     return load_cache()
 
 

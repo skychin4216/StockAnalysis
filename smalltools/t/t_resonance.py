@@ -109,7 +109,7 @@ def apply_gate(decision, snaps, min_strong=MIN_STRONG, win=WIN):
 def demo():
     """自检：打印某只票近况（需 kline_store）。"""
     import json
-    import kline_store as KS
+    from kline import kline_store as KS 
     store = KS.load_store()
     for code in list(store.keys())[:5]:
         item = store[code]

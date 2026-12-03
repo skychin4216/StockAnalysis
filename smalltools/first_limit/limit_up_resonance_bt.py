@@ -23,7 +23,7 @@ TOOLS=os.path.dirname(HERE)
 if HERE not in sys.path: sys.path.insert(0,HERE)
 if TOOLS not in sys.path: sys.path.insert(0,TOOLS)
 ROOT=os.path.dirname(TOOLS)
-import kline_store as K
+from kline import kline_store as K 
 from resonance import resonance_signals as S 
 
 OUT=os.path.join(ROOT,'data','_stats','limit_up_resonance_bt.json')

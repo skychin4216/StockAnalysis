@@ -18,7 +18,7 @@
 """
 import sys, os, json
 sys.path.insert(0, os.path.dirname(__file__))
-from kline_store import load_store
+from kline.kline_store import load_store
 from technicals import parabolic_sar, _dir_series
 
 MIN_BARS = 70

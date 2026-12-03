@@ -254,7 +254,7 @@ def run(start, end, all_history, out_path, no_store=False):
     store = {}
     if not no_store:
         try:
-            import kline_store as KS
+            from kline import kline_store as KS 
             store = KS.load_store()
         except Exception as e:
             print("kline_store 加载失败（前向收益将为空）:", e)

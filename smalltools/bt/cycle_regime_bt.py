@@ -46,7 +46,7 @@ sys.path.insert(0, TOOLS)
 
 import numpy as np                       # noqa: E402
 
-from kline_store import load_store      # noqa: E402
+from kline.kline_store import load_store      # noqa: E402
 
 OUT = os.path.join(_ROOT,
                    "data", "_cycle_regime_bt.json")

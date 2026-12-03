@@ -18,7 +18,7 @@ import os, sys, json, argparse, statistics
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 sys.path.insert(0, HERE)
-from kline_store import load_store
+from kline.kline_store import load_store
 import chip_dist as _chip_dist
 
 STORE = load_store()

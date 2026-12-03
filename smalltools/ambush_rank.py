@@ -61,7 +61,7 @@ def _store_maps():
     prices, trends = {}, {}
     try:
         sys.path.insert(0, HERE)
-        import kline_store as _kline_store  # type: ignore
+        from kline import kline_store as _kline_store # type: ignore
 
         store = _kline_store.load_store() or {}
         for k, v in store.items():
@@ -352,7 +352,7 @@ def track_stats(items=None):
                 first_seen[k] = (str(o.get("date") or ""), _f(it.get("price")) or None)
     store = {}
     try:
-        import kline_store as _KS
+        from kline import kline_store as _KS 
         store = _KS.load_store() or {}
     except Exception:                          # noqa: BLE001
         store = {}

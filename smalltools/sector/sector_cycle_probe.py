@@ -169,7 +169,7 @@ def main():
     HS = [int(v) for v in a.hs.split(",")]
 
     sys.path.insert(0, HERE)
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store()
 
     pools, skipped = synth_sectors(store, a.min_bars)

@@ -32,7 +32,7 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 ROOT = _ROOT
-import kline_store as K
+from kline import kline_store as K 
 
 OUT = os.path.join(ROOT, 'data', '_records', '_theme_tags.json')
 

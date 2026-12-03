@@ -43,7 +43,7 @@ def full_code(code):
 
 def _fetch(secid, beg, end):
     """多源 qfq 日K（兼容 3/4 元组返回）。"""
-    import multi_source as MS
+    from ingest import multi_source as MS 
     r = MS.fetch_one_qfq(secid, beg, end)
     if isinstance(r, tuple):
         if len(r) >= 4:
@@ -78,7 +78,7 @@ def _fetch_all(secid, beg, end, max_pages=5):
 
 
 def add_codes(codes, dry=False, beg="2008-01-01", end=None):
-    from kline_store import load_store, save_store
+    from kline.kline_store import load_store, save_store
     store = load_store(raw=True)
     end = end or datetime.date.today().isoformat()
     added, merged, failed = [], [], []

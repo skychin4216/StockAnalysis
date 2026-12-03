@@ -188,7 +188,7 @@ def grid_search(recs, min_coverage=300):
 
 
 def main():
-    from kline_store import load_store
+    from kline.kline_store import load_store
     from collections import defaultdict
     store = load_store()
     print("[backtest] 预计算历史样本(步长20交易日)...")

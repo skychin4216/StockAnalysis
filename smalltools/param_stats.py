@@ -66,7 +66,7 @@ def _load_jsonl(p):
 
 
 def _store():
-    import kline_store as KS
+    from kline import kline_store as KS 
     return KS.load_store()
 
 

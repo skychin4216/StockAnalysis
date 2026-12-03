@@ -136,7 +136,7 @@ def direction(snaps, index_snaps=None, minute_bars=None, now_hhmm=None):
 if __name__=='__main__':
     import sys,os,json
     sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-    import kline_store as K
+    from kline import kline_store as K 
     st=K.load_store()
     idx=(st.get('sh000001',{}).get('snaps') or [])
     for code in ('sh600188','sh600905','sz000001'):

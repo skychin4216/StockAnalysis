@@ -148,7 +148,7 @@ def exit_signal(snaps, cost, strategy='WAVE', half_sold=False, peak_price=0.0, h
 
 
 if __name__ == '__main__':
-    from kline_store import load_store
+    from kline.kline_store import load_store
     st = load_store()
     r = all_candidates(st, limit=5)
     print('WAVE 候选', len(r['wave']))

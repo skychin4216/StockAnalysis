@@ -51,7 +51,7 @@ THRESH_COLD = -0.08  # tech_dev 超卖阈值
 def _load_series(code):
     """返回 (dates, closes) 列表；缺失返回 None。优先 kline_store，其次 _index_market.json。"""
     try:
-        from kline_store import load_store
+        from kline.kline_store import load_store
         store = load_store()
         node = store.get(code)
         if node and node.get("snaps"):

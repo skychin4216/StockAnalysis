@@ -102,7 +102,7 @@ def _one(args) -> List[Tuple[str, int, Dict[int, float]]]:
 
 
 def run(step: int = 10, start: str = "2020-01-01", jobs: int = 8) -> Dict:
-    import kline_store as _kline_store
+    from kline import kline_store as _kline_store 
     t0 = time.time()
     store = _kline_store.load_store()
     tasks = [(s, (e or {}).get("snaps") or [], step, start)

@@ -25,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 
-from kline_store import load_store  # noqa: E402
+from kline.kline_store import load_store  # noqa: E402
 from backtest import backtest_guangmo as bg # noqa: E402
 
 MAIN_EXCL = ("sz300", "sz301", "sh688", "sh689", "bj")

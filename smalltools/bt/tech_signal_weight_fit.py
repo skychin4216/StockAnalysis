@@ -50,7 +50,7 @@ for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 
-import kline_store as KS          # noqa: E402
+from kline import kline_store as KS # noqa: E402
 from tech import tech_signal as TS # noqa: E402
 
 STATS = _os.path.join(_ROOT, "data", "_stats", "tech_signal_weights.json")

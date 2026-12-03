@@ -13,7 +13,7 @@
 用法: publish_candidates.py 在选股后对候选/实仓附加，随消息推送。
 """
 import math
-import kline_store as _kline_store
+from kline import kline_store as _kline_store 
 
 
 # ── 基础 ────────────────────────────────────────────────

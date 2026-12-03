@@ -34,7 +34,7 @@ _ROOT = os.path.normpath(os.path.join(_HERE, ".."))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from kline_store import load_store  # noqa: E402
+from kline.kline_store import load_store  # noqa: E402
 
 DOC = os.path.join(_ROOT, "docs", "分红填权贴权统计.md")
 

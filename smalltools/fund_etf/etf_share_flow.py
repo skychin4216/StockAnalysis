@@ -82,7 +82,7 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 PX = {"http": None, "https": None}
 # 2026-09-19：URL 统一走 data/datasources.json（_sources），缺失回退硬编码
 try:
-    import sources as _SRC
+    from ingest import sources as _SRC 
     GMB_API = _SRC.url("east_fundf10")
     ANN_API = _SRC.url("east_fund_ann")
     PDF_HOST = _SRC.url("east_pdf").replace("{code}", "%s")   # ★ 必须 http（反爬）

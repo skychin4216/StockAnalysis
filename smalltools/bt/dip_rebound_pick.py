@@ -42,7 +42,7 @@ from datetime import datetime
 import numpy as np
 
 sys.path.insert(0, TOOLS)
-import kline_store as K  # noqa: E402
+from kline import kline_store as K # noqa: E402
 
 DATA_DIR = os.path.join(_ROOT, "data")
 OUT_JSON = os.path.join(DATA_DIR, "_dip_rebound_pick.json")

@@ -32,7 +32,7 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
-import kline_store as _kline_store
+from kline import kline_store as _kline_store 
 
 SMALLTOOLS_DIR = TOOLS
 if getattr(sys, "frozen", False):

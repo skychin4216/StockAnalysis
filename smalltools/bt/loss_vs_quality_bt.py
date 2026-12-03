@@ -58,7 +58,7 @@ from datetime import date, datetime
 import numpy as np
 
 sys.path.insert(0, TOOLS)
-import kline_store as K                                   # noqa: E402
+from kline import kline_store as K # noqa: E402
 from market.board_peg_report import _em_fetch_period, em_perf_map  # noqa: E402
 
 ROOT = _ROOT

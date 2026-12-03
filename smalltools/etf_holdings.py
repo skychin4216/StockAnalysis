@@ -54,7 +54,7 @@ PROXIES = {"http": None, "https": None}
 
 # 2026-09-19：URL 统一走 data/datasources.json（_sources），缺失回退硬编码
 try:
-    import sources as _SRC
+    from ingest import sources as _SRC 
     FUNDMOB_API = (_SRC.host("east_fundmob")
                    + "/FundMNewApi/FundMNInverstPosition")
     QUOTE_API = _SRC.host("tencent_qt") + "/q="
@@ -182,7 +182,7 @@ def fetch_holdings(fcode, retries=3):
 def fetch_kline_pos(code, count=65):
     """腾讯日K → 距60日高点回撤%(负值=低于高点)。复用 _overseas_fetch.fetch_kline"""
     try:
-        import overseas_fetch as _overseas_fetch
+        from ingest import overseas_fetch as _overseas_fetch 
         rows = _overseas_fetch.fetch_kline(_prefixed(code), count=count)
         if len(rows) < 5:
             return None
@@ -220,7 +220,7 @@ def tencent_quotes(codes):
         sina_headers = dict(HEADERS)
         sina_headers["Referer"] = "https://finance.sina.com.cn"
         try:      # 2026-09-19：URL 统一走 data/datasources.json（_sources）
-            import sources as _SRC2
+            from ingest import sources as _SRC2 
             surl = _SRC2.url("sina_quote", codes=",".join(p for _, p in items))
         except Exception:  # noqa: BLE001
             surl = "https://hq.sinajs.cn/list=" + ",".join(p for _, p in items)
@@ -1076,7 +1076,7 @@ def build_top5_hist(refresh_missing=True, print_log=None):
     todo2 = [c for c in need if c not in codes]
     if todo2:
         try:
-            import overseas_fetch as _overseas_fetch
+            from ingest import overseas_fetch as _overseas_fetch 
             for i, c in enumerate(todo2):
                 try:
                     rows = _overseas_fetch.fetch_kline(_prefixed(c), count=520)
@@ -1275,7 +1275,7 @@ def _snaps_live(code):
     rows = _SNAP_TODAY.get(code) or []
     if not rows:
         try:
-            from kline_store import load_store
+            from kline.kline_store import load_store
             ent = (load_store() or {}).get(_prefixed(code)) or {}
             rows = ent.get("snaps") or []
             if rows:
@@ -1299,7 +1299,7 @@ def _meta_live(code):
     meta = {}
     rows = []
     try:
-        import overseas_fetch as _overseas_fetch
+        from ingest import overseas_fetch as _overseas_fetch 
         rows = _overseas_fetch.fetch_kline(_prefixed(code), count=300) or []
     except Exception:
         # 2026-09-19：外部源被 WAF 拦截时返回 HTML 501 页 → r.json() 抛 JSONDecodeError，
@@ -1308,7 +1308,7 @@ def _meta_live(code):
     if not rows:
         # 回退项目唯一数据源 data/kline_store.json（离线可用，末根可能比当日早一天）。
         try:
-            from kline_store import load_store
+            from kline.kline_store import load_store
             # 必须取末 300 根：与外部 fetch_kline(count=300) 同窗口；全历史（2008 起
             # 3000+ 根）会让 _screen_meta 内部异常被吞成空 meta。
             rows = (((load_store() or {}).get(_prefixed(code)) or {})

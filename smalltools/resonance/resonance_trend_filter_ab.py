@@ -30,7 +30,7 @@ ROOT = os.path.dirname(HERE)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-import kline_store as K
+from kline import kline_store as K 
 from resonance import resonance_signals as S 
 from resonance import resonance_trade as RT 
 import trend_gate as T

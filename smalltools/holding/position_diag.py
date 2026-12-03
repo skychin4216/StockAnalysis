@@ -53,7 +53,7 @@ DATA = os.path.join(ROOT, "data")
 
 # ── 基础工具 ──────────────────────────────────────────────────────────────
 def _snaps(code):
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store()
     v = store.get(code) or store.get(_with_prefix(code)) or {}
     return (v.get("snaps") or []), (v.get("name") or "")

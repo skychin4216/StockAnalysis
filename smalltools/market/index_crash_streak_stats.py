@@ -175,7 +175,7 @@ def main():
     ap.add_argument("--broker", action="store_true", help="额外验证「大跌先拉证券」")
     a = ap.parse_args()
 
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store()
     out = {"drop": a.drop, "start": a.start, "indices": {}}
 

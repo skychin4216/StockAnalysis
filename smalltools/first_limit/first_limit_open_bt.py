@@ -89,7 +89,7 @@ def _pl(rc):
 
 
 def main(since="2008-01-01"):
-    import kline_store as KS
+    from kline import kline_store as KS 
     store = KS.load_store() or {}
     # 每日全池基准：[n, 合格收盘, 盈利收盘, 合格最高, 盈利最高, 收盘收益和]
     base_a = defaultdict(lambda: [0, 0, 0, 0, 0, 0.0])

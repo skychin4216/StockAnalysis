@@ -10,7 +10,7 @@ import json, os, sys
 HERE = TOOLS
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
-import kline_store as K
+from kline import kline_store as K 
 
 d = json.load(open(os.path.join(ROOT, 'data', '_resonance_ambush.json'), encoding='utf-8'))
 st = K.load_store()

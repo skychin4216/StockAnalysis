@@ -113,7 +113,7 @@ def should_alert(g):
 
 
 if __name__ == '__main__':
-    from kline_store import load_store
+    from kline.kline_store import load_store
     st = load_store()
     # 造几条样例验证分级
     samples = [

@@ -33,7 +33,7 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 
-from kline_store import load_store
+from kline.kline_store import load_store
 
 
 def _snaps_of(code, n=999999):

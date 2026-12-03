@@ -35,7 +35,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
-import kline_store as K
+from kline import kline_store as K 
 from kline import kline_clean as KC
 from wbo import wbo_short as _wbo_short 
 

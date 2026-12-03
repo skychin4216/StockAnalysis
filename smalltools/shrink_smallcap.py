@@ -46,7 +46,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "smalltools"))
 
-from kline_store import load_store        # noqa: E402
+from kline.kline_store import load_store        # noqa: E402
 from dragon.dragon_head import limit_thr          # noqa: E402
 import fund_guard as fg                    # noqa: E402
 

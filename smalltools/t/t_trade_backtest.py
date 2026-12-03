@@ -39,7 +39,7 @@ from t import t_trade_usecase as ttu # noqa: E402
 
 def _load():
     try:
-        from kline_store import load_store
+        from kline.kline_store import load_store
         return load_store()
     except Exception:
         import json

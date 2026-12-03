@@ -56,7 +56,7 @@ def main():
     a = ap.parse_args()
 
     sys.path.insert(0, HERE)
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store()
 
     pool = {}

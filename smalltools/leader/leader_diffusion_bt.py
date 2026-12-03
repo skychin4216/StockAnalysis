@@ -59,7 +59,7 @@ try:
 except Exception:
     pass
 
-import kline_store as K
+from kline import kline_store as K 
 
 HERE = _TOOLS
 ROOT = _ROOT

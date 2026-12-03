@@ -3376,7 +3376,7 @@ def _reversal_patterns_lines(asof=None, max_lines=8):
     """
     try:
         import reversal_patterns as rp
-        import kline_store as _kline_store
+        from kline import kline_store as _kline_store 
         # 2026-09-16：load_store 已带 mtime 单例缓存，此处不额外传 store 也几乎零成本
         store = _kline_store.load_store_sanitized()[0]   # 2026-11-20：形态扫描消毒(脏high污染振幅/dd60)
         rows = rp.scan(store, asof=asof or _today_str(), top=max_lines)
@@ -4849,7 +4849,7 @@ def _push_skip_label(data, cfg, last_push_at=None):
 #   XML DAG 当日选股 usecase_screen：约 1 分钟内
 #   单轮选股+推送 run_once：约 1 分钟
 RHYTHM_FILE = os.path.join(HERE, "_daemon_rhythm.json")
-PREP_DOWNLOAD = os.path.join(HERE, "update_cache_inc.py")
+PREP_DOWNLOAD = os.path.join(HERE, "ingest/update_cache_inc.py")
 # 手机 COS 镜像同步（2026-09-11）：拉 APK 上传的实仓 real_positions + 用户关注板块
 # 到本地镜像，供 PC/exe 持仓评估与推送「📌 关注板块」消费。此前守护从不自动拉取。
 PREP_CLOUD = os.path.join(HERE, "cloud", "cloud_download.py")
@@ -6006,7 +6006,7 @@ def _t_plan_push(log, dry=False, force=False, tag="", next_day=False, only_enoug
     # 2026-10-31 用户需求：通知里带上当前大盘周期（跌透/中线/强势），做T时才有个仓位基调
     try:
         from market import market_env as _ME 
-        import kline_store as _KS
+        from kline import kline_store as _KS 
         _b = ((_KS.load_store_sanitized()[0] or {}).get("sh000001") or {}).get("snaps") or []
         _line3 = _ME.state3_line(_b, prefix="🧭 大盘周期")
         if _line3:
@@ -6202,7 +6202,7 @@ def _do_round(slot, dry, use_ctx, log):
         # 2026-11-27：QMT 心跳 TTL 仅30s，必须每轮无条件刷新（即使选股轮异常），
         # 否则 QMT passorder 全部 BLOCKED(>30s) 零买入。generate() 内部有去重无副作用。
         try:
-            import auto_orders as _AO
+            from live import auto_orders as _AO 
             _AO.generate()
         except Exception as _e:
             log("[auto_orders] 跳过: %s" % str(_e)[:80])
@@ -6700,7 +6700,7 @@ def _monthly_pool_refresh(dry, log):
     log("🔄 月度池刷新（%s）…" % ym)
     py = sys.executable
     try:
-        r1 = subprocess.run([py, "-X", "utf8", os.path.join(here, "cybc_pool.py")],
+        r1 = subprocess.run([py, "-X", "utf8", os.path.join(here, "ingest/cybc_pool.py")],
                             capture_output=True, text=True, timeout=600,
                             encoding="utf-8", errors="replace")
         n_new = ""
@@ -6711,7 +6711,7 @@ def _monthly_pool_refresh(dry, log):
         except (OSError, ValueError):
             pass
         r2 = subprocess.run(
-            [py, "-X", "utf8", os.path.join(here, "cybc_pool.py"), "--history"],
+            [py, "-X", "utf8", os.path.join(here, "ingest/cybc_pool.py"), "--history"],
             capture_output=True, text=True, timeout=1800,
             encoding="utf-8", errors="replace")
         ok = r1.returncode == 0 and r2.returncode == 0

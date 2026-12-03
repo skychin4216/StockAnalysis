@@ -98,7 +98,7 @@ def _activity_pool(topn=300):
     """兜底：近一年成交额 Top（资金关注度代理）。"""
     out = {}
     try:
-        from kline_store import load_store
+        from kline.kline_store import load_store
         store = load_store()
     except Exception:
         return out

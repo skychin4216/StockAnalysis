@@ -54,7 +54,7 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
 PX = {"http": None, "https": None}
 
 try:                                    # URL 统一走 data/datasources.json
-    import sources as _SRC
+    from ingest import sources as _SRC 
     HIST_URL = _SRC.url("east_his_fflow")
     LIST_URL = _SRC.url("east_delay_clist")
 except Exception:                       # noqa: BLE001

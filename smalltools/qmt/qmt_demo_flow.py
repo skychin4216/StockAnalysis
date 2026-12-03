@@ -23,7 +23,7 @@ for _p in (_TOOLS, _ROOT):
         sys.path.insert(0, _p)
 HERE = _TOOLS
 ROOT = _ROOT
-import live_trade_switch as LTS
+from live import live_trade_switch as LTS 
 import qmt_inner_config as QMT
 from resonance import resonance_executor as EX 
 

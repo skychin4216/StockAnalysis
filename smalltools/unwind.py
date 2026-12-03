@@ -197,7 +197,7 @@ def analyze_snaps(snaps, price, cost, qty, vol=None, t_qty_ratio=0.4):
 def analyze(code, cost, qty, price=None, vol=None, t_qty_ratio=0.4):
     """便捷入口：从 kline_store 取 snaps + 实时价(可选) 做解套分析。"""
     try:
-        import kline_store as ks
+        from kline import kline_store as ks 
         store = ks.load_store()
         prefix = "sh" if code.startswith(("6", "9", "5")) else "sz"
         full = prefix + code

@@ -61,7 +61,7 @@ def _parse_line(line):
 def rt_quote(codes):
     """codes: 6 位或 sh/sz/bj 前缀。返回 {归一代码: {...实时字段...}}。"""
     import requests
-    from data_mode import check_live
+    from ingest.data_mode import check_live
     check_live("tencent")
     if isinstance(codes, str):
         codes = [codes]

@@ -18,7 +18,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 import bootstrap as _bs_path
 _bs_path.ensure_path()
-import kline_store as K
+from kline import kline_store as K 
 import bb_family as BF
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'bb_family_bt.json')

@@ -71,7 +71,7 @@ def build(log=print):
     """构建环境提示 part；数据不足返回 None。"""
     try:
         sys.path.insert(0, HERE)
-        from kline_store import load_store
+        from kline.kline_store import load_store
         store = load_store()
 
         db = {}

@@ -48,7 +48,7 @@ def _idx_snaps(code):
     except Exception:  # noqa: BLE001
         pass
     try:
-        from kline_store import load_store
+        from kline.kline_store import load_store
         sn = load_store().get(code, {}).get("snaps") or []
         return sorted(sn, key=lambda s: s["date"])
     except Exception:  # noqa: BLE001
@@ -140,7 +140,7 @@ def regime_state(asof=None, slope_days=20, base="sh000001", tech="sh000688", cyb
     panic = False
     try:
         from limit_stats import signal_from_cache
-        from kline_store import load_store
+        from kline.kline_store import load_store
         sig = signal_from_cache(load_store(), sh[-1]["date"])
         if sig and sig.get("regime") == "panic":
             panic = True

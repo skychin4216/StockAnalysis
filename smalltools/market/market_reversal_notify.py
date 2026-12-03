@@ -31,7 +31,7 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 sys.path.insert(0,HERE)
-import kline_store as K
+from kline import kline_store as K 
 
 OUT=os.path.join(ROOT,'data','_stats','market_reversal_notify.json')
 IDX={'sh000001':'上证','sz399001':'深证','sh000688':'科创50','sz399006':'创业板',

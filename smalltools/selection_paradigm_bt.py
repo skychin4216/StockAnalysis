@@ -14,7 +14,7 @@ import argparse,json,os,sys,statistics,collections
 
 HERE=os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0,HERE); ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
-import kline_store as K
+from kline import kline_store as K 
 from resonance.resonance_signals import _signal_points
 from resonance import resonance_quality as Q 
 from resonance import resonance_trade as RT 

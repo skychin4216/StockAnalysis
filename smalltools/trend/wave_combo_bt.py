@@ -32,7 +32,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
 import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
-import kline_store as K
+from kline import kline_store as K 
 from wave import wave_trough_bt as WT 
 from resonance.resonance_signals import _signal_points
 

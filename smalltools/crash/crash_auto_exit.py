@@ -24,7 +24,7 @@ REC = os.path.join(ROOT, "data", "_records")
 
 def enabled():
     try:
-        import live_trade_switch as _LTS
+        from live import live_trade_switch as _LTS 
         return _LTS._on("CRASH_AUTO_EXIT")
     except Exception:
         return os.environ.get("CRASH_AUTO_EXIT", "") in ("1", "on", "true")

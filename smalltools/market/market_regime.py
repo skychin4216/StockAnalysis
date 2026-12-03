@@ -134,7 +134,7 @@ def unwind_action(reg):
 def current(store=None, code=INDEX):
     if store is None:
         try:
-            from kline_store import load_store
+            from kline.kline_store import load_store
             store = load_store()
         except Exception:
             return regime_of([])

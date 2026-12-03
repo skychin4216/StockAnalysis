@@ -69,7 +69,7 @@ def _bs_sid(secid):
 def load_signals(start, periods=("", "短线")):
     """{secid: [(asof, base, period), ...]}（base 从 kline_store 取 asof 收盘）。"""
     sys.path.insert(0, HERE)
-    from kline_store import load_store  # noqa: PLC0415
+    from kline.kline_store import load_store  # noqa: PLC0415
     store = load_store()
 
     def close_of(secid, d):

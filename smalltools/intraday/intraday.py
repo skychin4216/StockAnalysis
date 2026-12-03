@@ -54,7 +54,7 @@ if HERE not in sys.path:
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
-import sources as _S  # noqa: E402
+from ingest import sources as _S # noqa: E402
 
 PROXIES = {"http": None, "https": None}
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}

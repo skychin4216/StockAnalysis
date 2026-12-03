@@ -50,7 +50,7 @@ def load_holdings():
 
 def load_store():
     try:
-        from kline_store import load_store  # type: ignore
+        from kline.kline_store import load_store  # type: ignore
         return load_store()
     except Exception:
         try:

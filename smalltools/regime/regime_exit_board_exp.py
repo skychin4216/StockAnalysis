@@ -32,7 +32,7 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 
-from kline_store import load_store  # noqa: E402
+from kline.kline_store import load_store  # noqa: E402
 from market import market_env as ME # noqa: E402
 
 TECH_IND_KW = ["半导体", "消费电子", "元件", "光学光电子", "其他电子", "电子",

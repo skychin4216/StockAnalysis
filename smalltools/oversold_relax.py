@@ -77,7 +77,7 @@ _store = None
 def _store_data():
     global _store
     if _store is None:
-        from kline_store import load_store          # noqa: PLC0415
+        from kline.kline_store import load_store          # noqa: PLC0415
         _store = load_store()
     return _store
 

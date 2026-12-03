@@ -125,7 +125,7 @@ def main():
     ap.add_argument("--json", default=OUT_JSON)
     args = ap.parse_args()
 
-    import kline_store as _kline_store
+    from kline import kline_store as _kline_store 
     import vp as _vp
     import chip_dist as _chip_dist
 

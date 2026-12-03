@@ -18,7 +18,7 @@
 import json
 import os
 from datetime import date
-import kline_store as _kline_store
+from kline import kline_store as _kline_store 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = _kline_store.store_path()

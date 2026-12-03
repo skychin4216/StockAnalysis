@@ -267,7 +267,7 @@ def main():
     ap.add_argument("--combo", action="store_true", help="额外输出 TD9 联合档")
     a = ap.parse_args()
 
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store()
     print("行情库 %d 只 · start=%s · 冷却 %d 日" % (len(store), a.start, COOL))
 

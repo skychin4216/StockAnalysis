@@ -193,7 +193,7 @@ def build_rows(kinds=DEFAULT_KINDS, top=10, log=print):
 
     store = None
     try:
-        import kline_store as _kline_store
+        from kline import kline_store as _kline_store 
         store = _kline_store.load_store()
     except Exception as e:  # noqa: BLE001
         log("  kline_store 加载失败（距60日高列显示—）：%s" % e)

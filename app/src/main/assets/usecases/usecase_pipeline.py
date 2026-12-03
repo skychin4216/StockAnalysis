@@ -33,7 +33,7 @@ import os
 import sys
 import time
 import xml.etree.ElementTree as ET
-import kline_store as _kline_store
+from kline import kline_store as _kline_store 
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 USECASES_DIR = _HERE   # 与 usecase/pipeline XML 单一事实源同目录
@@ -470,11 +470,11 @@ def _asof_store(asof, _cache={}):
     改为按 `ctx.asof` 截断；asof 为空（实盘）时返回全量，行为不变。
     """
     if not asof:
-        from kline_store import load_store          # noqa: PLC0415
+        from kline.kline_store import load_store          # noqa: PLC0415
         return load_store()
     if asof in _cache:
         return _cache[asof]
-    from kline_store import load_store              # noqa: PLC0415
+    from kline.kline_store import load_store              # noqa: PLC0415
     store = load_store() or {}
     out = {}
     for code, ent in store.items():
@@ -1008,7 +1008,7 @@ def _sector_boost(ctx, node, inputs):
             if _sc:
                 _m = {}
                 try:
-                    from kline_store import load_store as _LS
+                    from kline.kline_store import load_store as _LS
                     _m = _LS()
                 except Exception:  # noqa: BLE001
                     pass
@@ -2261,7 +2261,7 @@ def _t1_auto_sell(ctx, node, inputs):
     Kotlin T1AutoSellNode 依赖 Android Room 持仓库(strategyTradeOrderDao)，PC 无该库，
     故此前本节点在 PC/exe 端**什么都不做**（超短 T+1 自动卖出实际不生效）。
     PC 侧改用 `data/apk_picks/orders.jsonl` —— APK 上传的 strategy_trade_orders 归档
-    （由 smalltools/apk_picks.py 增量同步），字段含 trade_date(建仓日)/buy_price/
+    （由 smalltools/cloud/apk_picks.py 增量同步），字段含 trade_date(建仓日)/buy_price/
     quantity/order_type/status，足以判定 T+1 到期与止盈止损。
 
     规则（与 APK T1AutoSellNode 同）：
@@ -9826,7 +9826,7 @@ try:
         return _ttos.getcwd()
     _tt_root = _tt_repo()
     # 2026-10-13 修复：_t_trade_usecase / _signal_lib 内部是包形式导入
-    #   `import smalltools.signals.signal_lib` / `from smalltools.kline_store import ...`
+    #   `import smalltools.signals.signal_lib` / `from smalltools.kline.kline_store import ...`
     # 只把 smalltools/ 目录加进 sys.path 会报 No module named 'smalltools'
     # （守护日志表现为 "t_trade modules register skipped"，做T链路节点静默不可用）。
     # 必须同时把仓库根加入，smalltools 才能作为包被解析。
@@ -10974,7 +10974,7 @@ def _register_distribution_risk():
                     continue
                 snaps = None
                 try:
-                    from kline_store import load_store
+                    from kline.kline_store import load_store
                     snaps = (load_store().get(code) or {}).get("snaps") or []
                 except Exception:  # noqa: BLE001
                     pass
@@ -11027,7 +11027,7 @@ def _register_wave_boost():
                     scores[bare] = float(r.get('score') or 0)
             except Exception:  # noqa: BLE001
                 pass
-            from kline_store import load_store
+            from kline.kline_store import load_store
             store = {}
             try: store = load_store()
             except Exception:  # noqa: BLE001

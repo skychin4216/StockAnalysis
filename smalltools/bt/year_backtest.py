@@ -33,7 +33,7 @@ sys.path.insert(0, TOOLS)
 sys.path.insert(0, ROOT)
 
 from backtest.backtest_guangmo import analyze_snaps, PARAMS, get_index_dir, triple_vote
-import kline_store as _kline_store
+from kline import kline_store as _kline_store 
 
 CACHE = _kline_store.store_path()
 INDEXES = ["sh000001", "sz399001", "sz399006"]

@@ -128,7 +128,7 @@ def main():
     ap.add_argument("--hm", default=None, help="当前时间 HH:MM")
     ap.add_argument("--strength", type=int, default=3)
     a = ap.parse_args()
-    from kline_store import load_store
+    from kline.kline_store import load_store
     st = load_store()
     snaps = (st.get(a.code) or {}).get("snaps") or []
     win = [s for s in snaps if s.get("close")][-80:]

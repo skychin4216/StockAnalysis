@@ -24,7 +24,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from kline_store import load_store
+from kline.kline_store import load_store
 
 ROOT = _ROOT
 

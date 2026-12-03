@@ -142,7 +142,7 @@ def hard_gate(store, code, date):
 
 
 if __name__ == '__main__':
-    from kline_store import load_store
+    from kline.kline_store import load_store
     st = load_store()
     for c in ('sh600188', 'sz000651', 'sz300750', 'sh688981'):
         d = max(_states(st, market_of(c)).keys()) if _states(st, market_of(c)) else None

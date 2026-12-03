@@ -29,7 +29,7 @@ import json
 import os
 import sys
 from datetime import date
-import kline_store as _kline_store
+from kline import kline_store as _kline_store 
 
 CACHE = _kline_store.store_path()
 RECORD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_records")

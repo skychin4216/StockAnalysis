@@ -158,7 +158,7 @@ def board_state(code, store=None):
         snaps = None
     if not snaps:
         try:
-            import kline_store as _kline_store  # noqa: PLC0415
+            from kline import kline_store as _kline_store # noqa: PLC0415
             if not _IDX_STORE_CACHE:
                 _IDX_STORE_CACHE.update(_kline_store.load_store() or {})
             snaps = (_IDX_STORE_CACHE.get(idx) or {}).get("snaps") or []
@@ -361,7 +361,7 @@ if __name__ == "__main__":
     a = ap.parse_args()
     from t import t_range as TR 
     from market import market_env as ME 
-    import kline_store as KS
+    from kline import kline_store as KS 
     codes = a.codes or [h.get("code") for h in
                         (TR.batch.__globals__.get("load_holdings")() if False else [])]
     if not codes:

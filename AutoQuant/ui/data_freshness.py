@@ -71,7 +71,7 @@ def refresh_once(workers=10, force_source=False, timeout_note=True):
     t0 = time.time()
     try:
         _ensure_smalltools_path()
-        import update_cache_inc as _update_cache_inc
+        from ingest import update_cache_inc as _update_cache_inc 
         _log("开始增量刷新 K线缓存/公共库（workers=%d）…" % workers)
         _update_cache_inc.main(["--workers", str(workers)])
         _log("刷新完成，耗时 %.0fs" % (time.time() - t0))

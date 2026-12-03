@@ -21,7 +21,7 @@ import json, os, sys, statistics
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
-import kline_store as K
+from kline import kline_store as K 
 from wave import wave_trough_bt as WT 
 from wave.wave_point6 import compute_all as P6_compute, buy_point as P6_buy
 from resonance.resonance_signals import _signal_points

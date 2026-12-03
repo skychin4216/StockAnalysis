@@ -32,7 +32,7 @@ for _p in (HERE, TOOLS):
         sys.path.insert(0, _p)
 import bootstrap as _bs_path
 ROOT=_bs_path.ensure_path()
-import kline_store as K
+from kline import kline_store as K 
 from phase import phase4_indicators as PI 
 from resonance.resonance_signals import _signal_points
 from wave_full_flow_bt import wave_low, resonance_cnt

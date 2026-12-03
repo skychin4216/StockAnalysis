@@ -123,7 +123,7 @@ def main():
     start = '2018-01-01'
     if '--start' in sys.argv:
         start = sys.argv[sys.argv.index('--start') + 1]
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store()
     etf, div = etf_codes(), div_codes()
     rows = {}

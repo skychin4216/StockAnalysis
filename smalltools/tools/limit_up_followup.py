@@ -98,7 +98,7 @@ def main():
     start = '2015-01-01'
     if '--start' in sys.argv:
         start = sys.argv[sys.argv.index('--start') + 1]
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store()
 
     idx_daily = {}

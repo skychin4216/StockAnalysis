@@ -39,7 +39,7 @@ def latest_groups(max_per_group: int = 4) -> Tuple[str, Dict[str, List[Dict[str,
     """读最新一次选股结果，转成 {组名: [pick]}，pick 已补 price/main_cost/chg_pct/score/reason。"""
     d = json.load(open(CAND_FILE, encoding="utf-8"))
     try:
-        from kline_store import load_store      # noqa: PLC0415
+        from kline.kline_store import load_store      # noqa: PLC0415
         from chip_dist import summary as chip   # noqa: PLC0415
         store = load_store()
     except Exception:                            # noqa: BLE001

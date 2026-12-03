@@ -30,7 +30,7 @@ HERE=os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0,HERE)
 ROOT=os.path.dirname(HERE)
 sys.path.insert(0,ROOT)
-import kline_store as K
+from kline import kline_store as K 
 import style_profile as SP
 
 OUT=os.path.join(ROOT,'data','params','archetypes.json')

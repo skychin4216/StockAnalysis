@@ -15,7 +15,7 @@ for _p in (_TOOLS, _ROOT):
 # --- 引导块结束 ---
 
 import json, os
-import kline_store as _kline_store
+from kline import kline_store as _kline_store 
 
 snap = json.load(open(os.path.join('..', 'data', '_market_snapshot.json'), encoding='utf-8'))
 layers = json.load(open(os.path.join('..', 'data', '_pool_layers.json'), encoding='utf-8'))

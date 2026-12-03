@@ -92,7 +92,7 @@ def main():
     ap.add_argument("--since", default="", help="只看该日期之后的采样点（如 2021-01-01）")
     args = ap.parse_args()
 
-    import kline_store as _kline_store
+    from kline import kline_store as _kline_store 
     store = _kline_store.load_store() or {}
     recs = []
     codes = list(store.keys())

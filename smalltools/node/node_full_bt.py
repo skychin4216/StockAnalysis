@@ -23,7 +23,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import bootstrap as _bs_path
 _bs_path.ensure_path()
-import kline_store as K
+from kline import kline_store as K 
 from node_impact_bt import (BASE, rsi, wr, season_hit, low_pe_proxy,
                              defensive_hit, idiom_bull, ancestral_hit)
 from node.node_ablation_bt import fwd_ret, wbo_buy, obv_ok, amp_ok

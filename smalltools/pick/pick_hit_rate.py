@@ -426,7 +426,7 @@ def main():
     a = ap.parse_args()
 
     print("⏳ 载入 kline_store …", flush=True)
-    import kline_store as K
+    from kline import kline_store as K 
     store = K.load_store()
     px = build_px(store)
     print("   池 %d 只" % len(px), flush=True)

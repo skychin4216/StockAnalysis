@@ -13,7 +13,7 @@ import sys
 from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import kline_store as _kline_store
+from kline import kline_store as _kline_store 
 
 
 def _f(snap, key, default=0.0):

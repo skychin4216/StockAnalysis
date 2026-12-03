@@ -289,7 +289,7 @@ def main():
     args = ap.parse_args()
 
     import re
-    import kline_store as _kline_store
+    from kline import kline_store as _kline_store 
     import chip_dist as _chip_dist
 
     code6 = re.sub(r"\D", "", args.code)[-6:]

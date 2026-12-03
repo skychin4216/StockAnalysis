@@ -22,7 +22,7 @@ import json, os, sys, statistics
 HERE=TOOLS; TOOLS=os.path.dirname(HERE)
 sys.path.insert(0,HERE); sys.path.insert(0,TOOLS)
 ROOT=os.path.dirname(TOOLS)
-import kline_store as K
+from kline import kline_store as K 
 from wave.wave_main_battle import is_buy as wbo_buy
 
 OUT=os.path.join(ROOT,'data','_stats','wbo_exit_opt.json')

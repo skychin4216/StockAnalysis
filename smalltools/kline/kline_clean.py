@@ -128,7 +128,7 @@ def clean_snaps(snaps):
 def load_clean_store(store_path=None, sanitize=True):
     """加载 kline_store：sanitize_snaps（压极端脏根）+ clean_snaps（剔口径错位根）。"""
     sys.path.insert(0, HERE)
-    import kline_store as K
+    from kline import kline_store as K 
     path = store_path or K.store_path()
     raw = K.load_store() if hasattr(K, "load_store") else json.load(io.open(path, encoding="utf-8"))
     out = {}
@@ -153,7 +153,7 @@ def audit_store(store=None, verbose=True):
     """
     if store is None:
         sys.path.insert(0, HERE)
-        import kline_store as K
+        from kline import kline_store as K 
         store = K.load_store()
     bad = []
     for code, v in (store or {}).items():

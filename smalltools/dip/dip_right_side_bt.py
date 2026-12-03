@@ -56,7 +56,7 @@ def main():
     ap.add_argument("--step", type=int, default=1)
     args = ap.parse_args()
 
-    import kline_store as _kline_store
+    from kline import kline_store as _kline_store 
     store = _kline_store.load_store()
     groups = {k: [] for k in ("L", "R_任意阳", "R_MA5", "R_MA10", "R_VOL", "R_不新低")}
     brk = {k: [] for k in groups}

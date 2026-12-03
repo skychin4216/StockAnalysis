@@ -142,7 +142,7 @@ def grade(S, dims=None, hard=None, gain_pct=None, hold_days=0, period='MID'):
 
 if __name__=='__main__':
     import json
-    import kline_store as K
+    from kline import kline_store as K 
     st=K.load_store()
     for code in ('sh600188','sh600362','sh601899','sz002579'):
         e=st.get(code,{})

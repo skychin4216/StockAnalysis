@@ -34,7 +34,7 @@ PROXIES = {"http": None, "https": None}
 
 # 2026-09-19：主机与 URL 统一走 data/datasources.json（_sources），缺失回退硬编码
 try:
-    import sources as _SRC
+    from ingest import sources as _SRC 
     HOSTS = _SRC.alt_hosts("east_clist")
     DC_URL = _SRC.url("east_datacenter_sec")
 except Exception:  # noqa: BLE001

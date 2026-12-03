@@ -150,7 +150,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("code", nargs="?", default="sh600188")
     a = ap.parse_args()
-    from kline_store import load_store
+    from kline.kline_store import load_store
     st = load_store()
     snaps = [s for s in (st.get(a.code, {}).get("snaps") or []) if s.get("close")][-80:]
     print(json.dumps(score_candidate(a.code, snaps, st.get(a.code, {}), "",

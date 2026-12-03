@@ -54,7 +54,7 @@ GROWTH = "sz399006"
 
 def load():
     sys.path.insert(0, HERE)
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store()
     out = {}
     for code in [BENCH, GROWTH] + BANK + DIV + SEC:

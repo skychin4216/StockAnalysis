@@ -247,7 +247,7 @@ def _picks(start, end):
 
 
 def fit_gates(start, end):
-    import kline_store as KS
+    from kline import kline_store as KS 
     store = KS.load_store()
     picks = _picks(start, end)
     by_date = {}

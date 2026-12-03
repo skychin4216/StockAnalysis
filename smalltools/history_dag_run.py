@@ -41,7 +41,7 @@ for _p in (HERE, AUTOQ, USECASES):
 from market import market_db as _market_db # noqa: E402
 from usecase_pipeline import UseCaseRunner, engine_fingerprint  # noqa: E402
 from usecase_screen import prescreen, INDEX_PREFIX  # noqa: E402
-import kline_store as _kline_store
+from kline import kline_store as _kline_store 
 
 PERIODS = ["SHORT", "short", "mid", "long"]
 OUT_JSONL = os.path.join(AUTOQ, "data", "history_dag_run.jsonl")

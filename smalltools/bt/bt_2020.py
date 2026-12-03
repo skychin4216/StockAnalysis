@@ -152,7 +152,7 @@ def _caliber_daily_proxy(code, asof, base, win_days):
     （代理较易的 A 档；仅无分钟数据时给趋势性估计，结论偏乐观需标注）。"""
     global _STORE_CACHE
     if _STORE_CACHE[0] is None:
-        from kline_store import load_store  # noqa: PLC0415
+        from kline.kline_store import load_store  # noqa: PLC0415
         _STORE_CACHE[0] = load_store()
     snaps = (_STORE_CACHE[0].get(code) or {}).get("snaps") or []
     dates = [s["date"] for s in snaps]
@@ -362,7 +362,7 @@ def collect_ambush_hot(asof_cache, asof, relax=False):
 
 
 # 周期股埋伏：需 shim _kline_store.load_store(切片) + board_index(当前成员近似) + 板块资金流(置空→全周期板块)
-import kline_store as _KLINE  # noqa: E402
+from kline import kline_store as _KLINE # noqa: E402
 import types  # noqa: E402
 
 BOARD_JSON = os.path.normpath(os.path.join(

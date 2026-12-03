@@ -77,7 +77,7 @@ def export(include_midcap=False, include_all=True):
     # 可选：kline_store 全池（777只）
     if include_all:
         try:
-            from kline_store import load_store
+            from kline.kline_store import load_store
             for c in load_store():
                 if not c.startswith(('sh000', 'sz399', 'bj899')):
                     codes.add(to_qmt(c))

@@ -57,7 +57,7 @@ def main():
     ap.add_argument("--days", type=int, default=12)
     args = ap.parse_args()
 
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store() or {}
     idx = "sh000001"
     bench = {str(s.get("date"))[:10]: s for s in _snaps_of(store, idx)}

@@ -75,7 +75,7 @@ def to_our(code):
 def load_pool(limit=0):
     try:
         sys.path.insert(0, HERE)
-        from kline_store import load_store  # noqa: PLC0415
+        from kline.kline_store import load_store  # noqa: PLC0415
         codes = [s for s in load_store() if not s.startswith(("sh000", "sz399"))]
     except Exception as e:  # noqa: BLE001
         print("⚠️ 无法读 kline_store:", e)

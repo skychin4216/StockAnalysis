@@ -129,7 +129,7 @@ def stat(vals):
 
 
 def main():
-    from kline_store import load_store
+    from kline.kline_store import load_store
     store = load_store()
     info = build(store)
     mkt = market_states(store)

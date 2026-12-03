@@ -75,7 +75,7 @@ def _simulate(bars, t0, cost, qty, H=40):
 
 
 def main():
-    import kline_store as ks
+    from kline import kline_store as ks 
     store = ks.load_store()
     codes = [c for c, e in store.items()
              if isinstance(e, dict) and len(e.get("snaps") or []) >= 120]

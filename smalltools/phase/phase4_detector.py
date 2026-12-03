@@ -98,7 +98,7 @@ def detect(snaps, i=None):
 
 if __name__=='__main__':
     import json
-    from kline_store import load_store
+    from kline.kline_store import load_store
     st=load_store()
     for code in ['sh603986','sz300308','sh603083','sz002281']:
         sn=[s for s in (st[code]['snaps']) if s.get('close')]

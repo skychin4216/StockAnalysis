@@ -33,8 +33,8 @@ import sys
 ROOT = _ROOT
 sys.path.insert(0, os.path.join(ROOT, "smalltools"))
 
-import kline_store as _kline_store                                  # noqa: E402
-from expand_kstore import fetch_k, fetch_names, secid_of   # noqa: E402
+from kline import kline_store as _kline_store # noqa: E402
+from ingest.expand_kstore import fetch_k, fetch_names, secid_of   # noqa: E402
 
 BEG = "2015-01-01"
 

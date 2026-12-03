@@ -1,7 +1,7 @@
 import os, sys
 from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import kline_store as ks
+from kline import kline_store as ks 
 from t.t_range import amp_regime
 
 

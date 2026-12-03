@@ -22,7 +22,7 @@ sys.path.insert(0, TOOLS)
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import kline_store as K
+from kline import kline_store as K 
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'node_ablation_bt.json')
 COST = 0.2
