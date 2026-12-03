@@ -111,7 +111,7 @@ def build_regime_series(store, start, slope_days=20):
 
     # 涨跌停密度（单遍扫描，O(总bar)）
     try:
-        from limit_stats import limit_of
+        from stats.limit_stats import limit_of
         up_c, dn_c, tot_c = {}, {}, {}
         for cid, ent in store.items():
             if cid in ("sh000001", "sz399001", "sz399006", "sh000300"):

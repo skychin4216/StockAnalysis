@@ -351,7 +351,7 @@ _SMALLTOOLS = os.path.join(
 _PC_TASKS = {
     "select":  ("pick/pick_card.py", ["--no-push"]),
     "patrol":  ("review/patrol_recent.py", ["--days", "5"]),
-    "walk":    ("walk_forward.py", []),
+    "walk":    ("bt/walk_forward.py", []),
     "refit":   ("weekly_refit.py", []),
 }
 

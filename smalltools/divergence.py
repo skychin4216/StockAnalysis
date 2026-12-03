@@ -235,7 +235,7 @@ def divergence_text(divs):
 def demo(asof=None, top=20):
     """自检：扫全池统计三维背离命中率与选股加分分布。"""
     import json
-    from full_cycle_backtest import load_cache
+    from bt.full_cycle_backtest import load_cache
     cache = load_cache()
     cnt = {"macd": 0, "obv": 0, "rsi": 0}
     bottom_n = top_n = 0

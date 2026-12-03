@@ -210,7 +210,7 @@ def patch_collect():
     import os as _os
     if not _os.environ.get("AQ_OVERSEAS_GUARD"):
         return None
-    import walk_forward as wf
+    from bt import walk_forward as wf 
     global collect_signals_window_orig
     collect_signals_window_orig = wf.collect_signals_window
     wf.collect_signals_window = make_guard(verbose=True)

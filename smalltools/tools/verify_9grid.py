@@ -5,7 +5,7 @@
 单一事实源检查（smalltools / exe(AutoQuant) / APK 共用同一套回测参数）：
   1. usecase_matrix.json 的 12 格 sell（smalltools 扫描拟合产物）
   2. backtest_params.json 的 sell_rules.<周期>.by_state（APK 回测引擎读取源）
-  3. sell_rule_for()（smalltools/full_cycle_backtest.py 提供的状态路由，exe walk-forward 使用）
+  3. sell_rule_for()（smalltools/bt/full_cycle_backtest.py 提供的状态路由，exe walk-forward 使用）
 
 用法:
     python verify_9grid.py
@@ -20,7 +20,7 @@ sys.path.insert(0, TOOLS)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from full_cycle_backtest import sell_rule_for, SELL_RULES, SELL_RULES_BY_STATE
+from bt.full_cycle_backtest import sell_rule_for, SELL_RULES, SELL_RULES_BY_STATE
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MATRIX = os.path.join(HERE, "_records", "usecase_matrix.json")

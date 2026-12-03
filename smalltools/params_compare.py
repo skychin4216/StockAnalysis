@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 REC_DIR = os.path.join(HERE, "_records")
 
-from full_cycle_backtest import (  # noqa: E402
+from bt.full_cycle_backtest import (  # noqa: E402
     load_cache, simulate_trade, stats, sell_rule_for,
 )
 

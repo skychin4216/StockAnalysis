@@ -45,7 +45,7 @@ sys.path.insert(0, os.path.normpath(os.path.join(
 from usecase_pipeline import dag_engine_stale  # noqa: E402
 
 # 轻量依赖：不 import _publish_candidates（其顶层会拉起 network 模块），只取回测核心
-from full_cycle_backtest import (  # noqa: E402
+from bt.full_cycle_backtest import (  # noqa: E402
     CACHE as KLINE_CACHE_FILE, INDEXES, load_cache, market_state,
     sell_rule_for, simulate_trade)
 from push import push_channel # noqa: E402

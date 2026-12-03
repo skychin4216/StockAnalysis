@@ -1424,7 +1424,7 @@ def _base_position_guard(ctx, node, inputs):
 
     背景：本 module 此前在 PC/Python 引擎「未实现」→ exe 跑同一份 pipeline XML 时
     n_base_guard 被 bypass，中线/长线买入缺「打底仓」门控，打分与 APK 漂移
-    （见 smalltools/nodes_exec_report.py 的 bypass 清单）。
+    （见 smalltools/report/nodes_exec_report.py 的 bypass 清单）。
 
     config：holdingPeriod = MID|SHORT|LONG（默认 MID）
     规则（与 APK 逐字一致，score 为合并池强度 0~100）：
@@ -1954,7 +1954,7 @@ def _tv_dialectic(ctx, node, inputs):
 
 # ──────────────────────────────────────────────────────────────────────────
 # 上升通道破位(regime-conditional) + 日线织布机 软罚分节点 (2026-10-11)
-# 回测(smalltools/channel_weave_bt.py)结论:
+# 回测(smalltools/bt/channel_weave_bt.py)结论:
 #   · 织布机(日线窄幅频繁反转)短/中线显著弱(fwd10 +0.28% vs +1.08%) → soft-penalty
 #   · 通道破位在「恐慌/科创50超卖」regime 反而最弱(fwd60 +2.80% vs +8.39%)，
 #     故破位罚分在 buy_dip 时放大(非放宽)——推翻"恐慌期放行"假设
@@ -2412,7 +2412,7 @@ def _direction_label(ctx, node, inputs):
 # v6 三节点（季节日历 / 龙头跟踪）+ 板块精选池 + 跨日聚合 + 轮动惩罚 + 防守高息
 # 2026-09-13 新增：APK PeriodV23Nodes.kt / QuantTradingPipeline.kt /
 # HardcodeCompatNodes.kt / DefensiveDividendNode.kt 同构移植，补齐
-# smalltools/nodes_exec_report.py 的 P1「未实现 module」清单：
+# smalltools/report/nodes_exec_report.py 的 P1「未实现 module」清单：
 #   seasonality_boost / leader_track / sector_stock_pool /
 #   cross_day_aggregation / rotation_penalty / defensive_dividend
 # ──────────────────────────────────────────────────────────────────────────
@@ -4862,7 +4862,7 @@ def _generate_orders(ctx, node, inputs):
             ctx.notes.append("[%s] 竞价gap闸不可用（按原配置执行）：%s" % (node.id, e))
 
     # 2026-09-28 涨停/跌停密度「变盘信号」主动参与选股（与日历闸门同位置）：
-    #   数据来自 smalltools/limit_stats.py --sweep 分档回测（4555 交易日）：
+    #   数据来自 smalltools/stats/limit_stats.py --sweep 分档回测（4555 交易日）：
     #     panic(跌停密集)   → 未来大盘反弹概率高（fwd5中位最高+1.70%）→ 超跌票加分、放松；
     #     euphoria(涨停密集)→ 回测显示动量延续（fwd5中位仍为正、极端档+2.47%）→ 不逆向减仓，中性。
     #   故为**非对称主动**：只在恐慌侧参与，过热侧仅标注不干预（证伪「过热减仓」）。

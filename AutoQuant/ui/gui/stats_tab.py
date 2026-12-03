@@ -146,7 +146,7 @@ class StatsTab(QWidget):
         if not self.st_dir or not self.py:
             self.bt_status.setText("需要 smalltools 目录 + python 解释器")
             return
-        script = os.path.join(self.st_dir, "usecase_bt_accuracy.py")
+        script = os.path.join(self.st_dir, "bt/usecase_bt_accuracy.py")
         self.bt_log.clear()
         self.bt_status.setText("⏳ 回测中（41 个锚点，约 25~40 分钟）…")
         self.bt_proc = QProcess(self)

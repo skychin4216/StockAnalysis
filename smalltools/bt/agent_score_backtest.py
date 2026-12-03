@@ -48,7 +48,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, TOOLS)
 
 from ai.agent_score_layer import score_stock, load_store, normalize_code  # noqa: E402
-from full_cycle_backtest import load_cache  # noqa: E402
+from bt.full_cycle_backtest import load_cache  # noqa: E402
 from pick.pick_eval import pick_failure  # noqa: E402
 
 ARMS = ("baseline", "expert", "deep", "agent")

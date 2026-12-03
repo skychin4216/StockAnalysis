@@ -17,7 +17,7 @@ from collections import Counter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from backtest.backtest_guangmo import analyze_snaps, PARAMS  # noqa: E402
-from full_cycle_backtest import (load_cache, market_state, simulate_trade,  # noqa: E402
+from bt.full_cycle_backtest import (load_cache, market_state, simulate_trade,  # noqa: E402
                                   stats, SELL_RULES)
 from pool_filters import sector_ret20, P2  # noqa: E402
 

@@ -120,7 +120,7 @@ def _maybe_catch_up():
 
 def refit(months=0, dry=False, notify=True):
     steps = []
-    wf = [PY, "-u", os.path.join(HERE, "walk_forward.py")]
+    wf = [PY, "-u", os.path.join(HERE, "bt/walk_forward.py")]
     if months:
         wf += ["--months", str(months)]
     steps.append(("① 增量回溯（walk-forward）", wf, {"WF_START": WF_START}))

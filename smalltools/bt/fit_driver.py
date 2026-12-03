@@ -32,7 +32,7 @@ os.chdir(SMALL)
 PY = sys.executable
 
 print("[fit] ① walk-forward 全量开始", flush=True)
-r1 = subprocess.run([PY, "-u", "walk_forward.py"],
+r1 = subprocess.run([PY, "-u", "bt/walk_forward.py"],
                     env={**os.environ, "WF_START": "2008-08-15"},
                     check=False)
 print("[fit] ① 结束 rc=%s" % r1.returncode, flush=True)

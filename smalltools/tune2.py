@@ -64,7 +64,7 @@ def main():
     args = ap.parse_args()
 
     cache, all_dates, date_to_idx = None, None, None
-    from full_cycle_backtest import load_cache
+    from bt.full_cycle_backtest import load_cache
     from datetime import date
     cache = load_cache()
     all_dates = sorted({d for e in cache.values() for s in e.get("snaps", []) for d in [s["date"]]})

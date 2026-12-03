@@ -115,7 +115,7 @@ def build_series(store, start, slope_days=20):
                     r["dev_slope_cyb"] = round(sl_cyb, 2)
     # 涨跌停密度（恐慌）
     try:
-        from limit_stats import limit_of
+        from stats.limit_stats import limit_of
         up_c, dn_c, tot_c = {}, {}, {}
         for cid, ent in store.items():
             if cid in ("sh000001", "sz399001", "sz399006", "sh000300"):

@@ -2,7 +2,7 @@
 """
 XML DAG 当日选股（exe/APK 共用 XML 的 Python 引擎接口，供 codebuddy 盘段守护调用）。
 
-背景：codebuddy PC 守护原先盘段首刷跑 smalltools/full_cycle_backtest.py
+背景：codebuddy PC 守护原先盘段首刷跑 smalltools/bt/full_cycle_backtest.py
 （回溯+拟合）。用户决策（2026-09-04）：codebuddy 不再调用 smalltools 的回溯与拟合，
 改由本接口直接跑 APK/exe 共用的 assets/usecases XML DAG（usecase_pipeline.py），
 选股结果与 App/PC DAG 完全同源。
@@ -57,7 +57,7 @@ try:
 except Exception:
     pass
 
-from full_cycle_backtest import limit_up_flag, load_cache  # noqa: E402
+from bt.full_cycle_backtest import limit_up_flag, load_cache  # noqa: E402
 from usecase_pipeline import NODE_IMPLS, UseCaseRunner, engine_fingerprint  # noqa: E402
 
 # 周期: usecase id -> 中文标签

@@ -81,8 +81,8 @@ TASK_TYPES: Dict[str, Dict] = {
     },
     'backtest.walk': {
         'name': '三年滚动回测',
-        'desc': '运行 smalltools/walk_forward.py 月度滚动拟合',
-        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 'walk_forward.py')],
+        'desc': '运行 smalltools/bt/walk_forward.py 月度滚动拟合',
+        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 'bt/walk_forward.py')],
         'cwd': SMALLTOOLS_DIR,
         'long_running': True,
     },

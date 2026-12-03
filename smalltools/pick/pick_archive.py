@@ -56,7 +56,7 @@ SRC_LIVE = "live_pick"
 
 sys.path.insert(0, HERE)
 
-from full_cycle_backtest import load_cache  # noqa: E402
+from bt.full_cycle_backtest import load_cache  # noqa: E402
 from pick.pick_eval import reached_breakeven      # noqa: E402
 
 

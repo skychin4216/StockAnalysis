@@ -36,7 +36,7 @@ from sklearn.metrics import roc_auc_score
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ai.ml_predict import build_stock_features, FEATURES, PERIODS  # noqa: E402
-from full_cycle_backtest import load_cache  # noqa: E402
+from bt.full_cycle_backtest import load_cache  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RECORD_DIR = os.path.join(HERE, "_records")

@@ -139,7 +139,7 @@ def regime_state(asof=None, slope_days=20, base="sh000001", tech="sh000688", cyb
     # 涨跌停密度（恐慌判定）
     panic = False
     try:
-        from limit_stats import signal_from_cache
+        from stats.limit_stats import signal_from_cache
         from kline.kline_store import load_store
         sig = signal_from_cache(load_store(), sh[-1]["date"])
         if sig and sig.get("regime") == "panic":

@@ -46,7 +46,7 @@ for _k in ("AGENT_ORDER_SCORE", "SCORE_LAYER"):
     os.environ.setdefault(_k, "off")
 os.environ.setdefault("AGENT_ORDER_MODE", "fused")
 
-from full_cycle_backtest import load_cache  # noqa: E402
+from bt.full_cycle_backtest import load_cache  # noqa: E402
 from usecase_pipeline import UseCaseRunner  # noqa: E402
 
 _STATES = ("bullish", "oscillation", "bearish")

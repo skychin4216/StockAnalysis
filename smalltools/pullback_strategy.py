@@ -21,7 +21,7 @@ from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from full_cycle_backtest import load_cache, market_state, simulate_trade, SELL_RULES  # noqa: E402
+from bt.full_cycle_backtest import load_cache, market_state, simulate_trade, SELL_RULES  # noqa: E402
 from pool_filters import build_sector_ret_table, sector_ret20  # noqa: E402
 import pool_filters as _pf  # noqa: E402
 

@@ -27,7 +27,7 @@ from collections import Counter
 sys.path.insert(0, TOOLS)
 sys.path.insert(0, ROOT)
 
-from full_cycle_backtest import (  # noqa: E402
+from bt.full_cycle_backtest import (  # noqa: E402
     INDEXES, WINDOWS, collect_signals as collect_legacy_signals,
     load_cache, filter_asof, market_state, simulate_trade, sell_rule_for, stats,
 )

@@ -820,7 +820,7 @@ class WalkForwardWorker(QThread):
             root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
             if root not in sys.path:
                 sys.path.insert(0, root)
-            from walk_forward import run_walk_forward
+            from bt.walk_forward import run_walk_forward
             result = run_walk_forward(step=self.step, start=self.start_date, end=self.end,
                                       fit_windows=self.fit_windows,
                                       use_guard=self.use_guard,

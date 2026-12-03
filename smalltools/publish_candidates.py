@@ -32,7 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bootstrap as _bootstrap  # noqa: E402
 _bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
 from cloud import cos_utils  # noqa: E402
-from full_cycle_backtest import INDEXES, load_cache, limit_up_flag, market_state  # noqa: E402
+from bt.full_cycle_backtest import INDEXES, load_cache, limit_up_flag, market_state  # noqa: E402
 # 2026-11-18: backtest_guangmo(analyze_snaps/PARAMS/score_pool) 死代码已删（三周期严格走 XML DAG）
 from industry_map import build_industry  # noqa: E402
 # 2026-11-19: 板块轮动(rotation_rotate/merge_apk_rotation)已全删——APK无此候选组 concept，
@@ -3690,7 +3690,7 @@ def _big_board_lines(cache, asof):
     #   运行期实时算 asof 当日密度（永远最新行情）；bias 由 limit_stats.py --sweep
     #   4555 交易日分档回测得出（panic→未来反弹概率高；euphoria→动量延续不逆向减仓）。
     try:
-        from limit_stats import signal_from_cache
+        from stats.limit_stats import signal_from_cache
         _ls = signal_from_cache(cache, asof)
         if _ls:
             _up, _dn = _ls.get("up"), _ls.get("dn")

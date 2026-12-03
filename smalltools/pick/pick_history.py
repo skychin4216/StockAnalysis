@@ -25,7 +25,7 @@ from collections import Counter
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from full_cycle_backtest import load_cache  # noqa: E402
+from bt.full_cycle_backtest import load_cache  # noqa: E402
 
 RECORD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_records")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # StockAnalysis/

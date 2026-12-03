@@ -25,8 +25,8 @@ from collections import Counter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from backtest.backtest_guangmo import PARAMS
-from full_cycle_backtest import SELL_RULES
-from walk_forward import PERIODS, RULES_KEY, STATES, RECORD_DIR, START, END
+from bt.full_cycle_backtest import SELL_RULES
+from bt.walk_forward import PERIODS, RULES_KEY, STATES, RECORD_DIR, START, END
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_OUT = os.path.join(ROOT, "app", "src", "main", "assets", "backtest_params.json")
@@ -182,7 +182,7 @@ def main():
     payload = {
         "version": 3,
         "generated": datetime.date.today().isoformat(),
-        "source": "smalltools/walk_forward.py (walk-forward) + factor_ic.py (IC 排序器) "
+        "source": "smalltools/bt/walk_forward.py (walk-forward) + factor_ic.py (IC 排序器) "
                   "+ ttrade_walk_forward.py (做T拟合)",
         # 实际拟合区间取 selected_*.json 并集：_walk_forward 支持 WF_START/WF_END 覆盖，
         # 常量 START/END 只是默认值，写进文件会误导（2026-09-25 修）

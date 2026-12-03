@@ -5,7 +5,7 @@
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from full_cycle_backtest import (load_cache, collect_signals, simulate_trade,
+from bt.full_cycle_backtest import (load_cache, collect_signals, simulate_trade,
                                   SELL_RULES, LOT_SIZE)
 
 CR, CMIN, ST = 0.0001, 0.0, 0.001  # 真实费率（万1/免5）

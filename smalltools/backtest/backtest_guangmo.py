@@ -694,7 +694,7 @@ def analyze_snaps(snaps, p, market_trend, market_vol_ratio=None, hotness=None):
         passed = True
     # v11: 企稳低吸旁路（2026-09-08 · 晋控能源型场景）——
     #   出现「连跌后 3日不新低 + 低点逐日抬高」企稳形态的候选视为低吸机会，
-    #   免去均线粘合/多头排列/放量等"突破型"考核（口径依据 smalltools/stabilize_dip_stat.py：
+    #   免去均线粘合/多头排列/放量等"突破型"考核（口径依据 smalltools/stats/stabilize_dip_stat.py：
     #   企稳"粘合 vs 非粘合"短线差异不显著，粘合过严会漏掉晋控这类企稳低吸机会）。
     #   仅保留两项数据保护：当日非跌停级下跌、非异常天量(除权/停牌复牌污染)。
     stable_dip_bypass = False

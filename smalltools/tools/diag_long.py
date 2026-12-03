@@ -10,7 +10,7 @@ import bootstrap as _bs_path
 _bs_path.ensure_path()
 from with23_backtest import (collect_day_signals, run_mode, EXCLUDE_DIR,
                               MAX_POSITIONS, SELL_RULES)
-from full_cycle_backtest import load_cache, simulate_trade
+from bt.full_cycle_backtest import load_cache, simulate_trade
 
 cache = load_cache()
 dates = set()

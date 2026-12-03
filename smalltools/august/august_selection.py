@@ -20,9 +20,9 @@ import requests
 
 sys.path.insert(0, TOOLS)
 sys.path.insert(0, ROOT)
-from full_cycle_backtest import load_cache  # noqa: E402
+from bt.full_cycle_backtest import load_cache  # noqa: E402
 from backtest.backtest_guangmo import PARAMS, analyze_snaps, fetch_tencent  # noqa: E402
-import walk_forward as wf  # noqa: E402
+from bt import walk_forward as wf # noqa: E402
 
 HERE = TOOLS
 TOOLS = os.path.dirname(HERE)

@@ -29,7 +29,7 @@ for _p in (HERE, TOOLS, ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 from ai.ml_predict import build_stock_features, PERIODS  # noqa: E402
-from full_cycle_backtest import load_cache             # noqa: E402
+from bt.full_cycle_backtest import load_cache             # noqa: E402
 from fund_guard import (load_market_cap_map, load_profit_map,  # noqa: E402
                          leader_set, MIN_MARKET_CAP_YI, LEADER_TOPN)
 from publish_candidates import build_industry          # noqa: E402

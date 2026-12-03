@@ -1,5 +1,5 @@
 {
- "status": "第1-39批完成 558 个模块搬迁 + 719 个脚本去前缀；批次39 把数据接入层归 ingest/（18 源/缓存/更新）、kline_store→kline/、实盘交易归 live/(9)、持仓同步归 holding/；root_py 245→210；每批过 compileall + pyflakes + 宿主导入，spec/bat hiddenimports 同步",
+ "status": "第1-40批完成 618 个模块搬迁 + 719 个脚本去前缀；批次40 把剩余回测/拟合/walk-forward 51 个并入 bt/、4 个报告并入 report/、5 个统计并入 stats/；root_py 210→150；每批过 compileall + pyflakes + 宿主导入，spec/bat hiddenimports 同步",
  "groups": {
   "bt": "回测/拟合/网格/消融/统计评估（=backtest）",
   "trade": "交易/订单/网关/风控/持仓",
@@ -184,12 +184,13 @@
     "note": "新增 first_limit/(8), intraday/(4); first_limit_gate/limit_streak_hint/intraday_t_signal 等宿主改为包限定 import; t_trade_usecase/publish_candidates 导入通过; 12 模块 find_spec + compileall 通过"
    }
   },
-  "total": 601,
+  "total": 661,
   "batch33_34": 70,
   "batch35_36": 70,
   "batch37": 27,
   "batch38": 48,
-  "batch39": 35
+  "batch39": 35,
+  "batch40": 60
  },
  "renamed": {
   "batch29": {
@@ -205,9 +206,9 @@
   }
  },
  "layout_now": {
-  "root_py": 210,
+  "root_py": 150,
+  "bt": 135,
   "tools": 115,
-  "bt": 84,
   "t": 24,
   "qmt": 21,
   "market": 20,
@@ -232,6 +233,7 @@
   "dividend": 8,
   "leader": 8,
   "news": 8,
+  "report": 8,
   "ai": 7,
   "crash": 7,
   "node": 7,
@@ -241,6 +243,7 @@
   "daemon": 6,
   "dip": 6,
   "highyield_t": 6,
+  "stats": 6,
   "stock": 6,
   "intraday": 5,
   "loss": 5,
@@ -250,7 +253,6 @@
   "tech": 5,
   "flow": 4,
   "regime": 4,
-  "report": 4,
   "tmp": 4,
   "dag": 3,
   "dragon": 3,

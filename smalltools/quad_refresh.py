@@ -81,7 +81,7 @@ def main():
     t_all = time.time()
 
     from kline.kline_store import load_store
-    from full_cycle_backtest import market_state
+    from bt.full_cycle_backtest import market_state
     import usecase_pipeline as up
     from usecase_pipeline import UseCaseRunner
 

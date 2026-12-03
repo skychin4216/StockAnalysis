@@ -29,8 +29,8 @@ from datetime import date, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from full_cycle_backtest import load_cache, simulate_trade, stats, SELL_RULES  # noqa: E402
-from walk_forward import collect_signals_window  # noqa: E402
+from bt.full_cycle_backtest import load_cache, simulate_trade, stats, SELL_RULES  # noqa: E402
+from bt.walk_forward import collect_signals_window  # noqa: E402
 import pool_filters as pf  # noqa: E402
 
 PERIODS = ["短线", "中线", "长线"]

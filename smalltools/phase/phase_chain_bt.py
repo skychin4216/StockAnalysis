@@ -45,7 +45,7 @@ if "--with-llm" not in sys.argv:
         os.environ[_k] = "off"
 os.environ.setdefault("AGENT_ORDER_MODE", "fused")
 
-from full_cycle_backtest import load_cache, market_state  # noqa: E402
+from bt.full_cycle_backtest import load_cache, market_state  # noqa: E402
 from usecase_pipeline import UseCaseRunner  # noqa: E402
 
 # 大盘方向 -> 四相 stake

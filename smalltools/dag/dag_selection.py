@@ -37,7 +37,7 @@ import bootstrap as _bs_path
 _bs_path.ensure_path()
 
 from backtest.backtest_guangmo import analyze_snaps, get_index_dir, compute_hotness, ensure_sector_context  # noqa: E402
-from full_cycle_backtest import INDEXES, load_cache       # noqa: E402
+from bt.full_cycle_backtest import INDEXES, load_cache       # noqa: E402
 import dag_node_params as D                               # noqa: E402
 
 try:

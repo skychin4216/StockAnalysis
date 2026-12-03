@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 REC_DIR = os.path.join(HERE, "_records")
 
-from full_cycle_backtest import load_cache, simulate_trade, stats  # noqa: E402
+from bt.full_cycle_backtest import load_cache, simulate_trade, stats  # noqa: E402
 
 PERIODS = ["中线", "长线"]
 SLS = [-6, -8, -10, -12]

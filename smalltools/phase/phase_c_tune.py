@@ -114,7 +114,7 @@ def month_anchors(all_dates, start):
 
 
 def do_dump(args):
-    from full_cycle_backtest import load_cache, market_state
+    from bt.full_cycle_backtest import load_cache, market_state
     from usecase_pipeline import UseCaseRunner
 
     print("加载 K 线库 ...")

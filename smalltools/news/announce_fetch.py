@@ -27,7 +27,7 @@ import requests
 
 sys.path.insert(0, TOOLS)
 sys.path.insert(0, ROOT)
-from full_cycle_backtest import load_cache  # noqa: E402
+from bt.full_cycle_backtest import load_cache  # noqa: E402
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
            "Referer": "https://finance.eastmoney.com/"}

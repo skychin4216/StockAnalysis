@@ -44,10 +44,10 @@ except Exception:
     pass
 
 try:
-    from full_cycle_backtest import (
+    from bt.full_cycle_backtest import (
         load_cache, market_state, INDEXES, WINDOWS,
     )
-    from full_cycle_backtest import sell_rule_for
+    from bt.full_cycle_backtest import sell_rule_for
     from profit_backtest import TREND_PERIODS
     from backtest.backtest_guangmo import analyze_snaps, PARAMS, parse_market_regime
     from trend_proto import trend_follow_scan

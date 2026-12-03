@@ -49,7 +49,7 @@ sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 OUT_JSON = os.path.join(ROOT, "data", "_gap_t_study.json")
 
-import full_cycle_backtest as F  # noqa: E402
+from bt import full_cycle_backtest as F # noqa: E402
 
 INDEXES = F.INDEXES
 COST_PCT = 0.3          # A股双边成本（佣金+印花税）≈0.15%，留一倍余量取 0.3%

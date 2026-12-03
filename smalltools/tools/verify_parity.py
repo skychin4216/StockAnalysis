@@ -25,7 +25,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from full_cycle_backtest import load_cache
+from bt.full_cycle_backtest import load_cache
 from kotlin_feats import build_kotlin_feats, direction_of_kotlin, DIR_CODE, FEATS
 
 HERE = os.path.dirname(os.path.abspath(__file__))

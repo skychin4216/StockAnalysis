@@ -396,7 +396,7 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
     except Exception:  # noqa: BLE001
         pass
     try:
-        from full_cycle_backtest import market_state_trend
+        from bt.full_cycle_backtest import market_state_trend
         market_state = (market_state_trend(store) or "OSCILLATION")
     except Exception:  # noqa: BLE001
         pass

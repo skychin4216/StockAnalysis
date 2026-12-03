@@ -620,7 +620,7 @@ python year_backtest.py > out_year.txt
 - **core/auction_feed.py（新，2026-11-05）**：集合竞价数据**中间层 wrapper**。`AuctionQuote`/`AuctionSnapshot` 统一契约 + `capabilities` 能力位（区分 L2 真值 / L1 / proxy / offline）+ 降级链 `broker_l2 → eastmoney → tencent_l1 → offline`；`AuctionFeed(chain).fetch()/status()`。⚠ `broker_l2` 默认禁用，需 `AUCTION_USE_L2=1`（装了 xtquant ≠ 有 L2 权限/QMT 登录）。解决「券商源与免费源不可无感互换」。见手册 §40.1。
 - **core/preview.py（新，2026-11-05）**：`core` 层**只读预览门面**，`from core import preview_auction_leaders, preview_auction_feed`。`preview_auction_leaders(codes=, top=, asof=, offline=, save=, min_gap=, include_direct=)`；绝不写生产状态/不生成订单，`save=True` 只落 `data/_auction_leaders/YYYY-MM-DD.jsonl`。`direct_preview` 与生产 `direct_hits()` 同口径（stable 默认放行 / leader 默认关闭）。`core/__init__.py` 用 `__getattr__` 惰性导出，避免 `import core` 拉起全部依赖。
 - **auction_leader.py（新，2026-11-05）**：**9:25 竞价龙头**算法单一事实源。无未来函数：只用撮合价(=当日 `open`)、竞价横截面、t-1 及以前日线（`enrich_with_history()` 补 glue/c20/prev_limit_days/sector_med_c20）。`score_quotes()` 六维打分 → `is_true_dragon()` 真龙头 → **`is_stable_entry()` 唯一默认自动进订单层**（仅「竞价涨幅≥2% + 均线粘合≤4%」）→ `direct_hits(mode=on/report/off, leader_boost=)` → `record()/load_daily()` 台账。阈值由 `data/_stats/auction_leader_reference.json` 覆盖 `DEFAULT_REF`。CLI `python smalltools/auction_leader.py --direct --asof YYYY-MM-DD`。见手册 §40。
-- **auction_leader_bt.py（新，2026-11-05）**：严格竞价回测。买=当日 `open`(9:25 撮合价)、卖最早 T+1 收盘（A股 T+1）、情绪用 `emos[t-1]`；⚠ **板块横截面必须喂全池有效 gap**，过滤候选只能在打分之后（否则 `sector_breadth` 恒 100% 是伪特征）。分三段 `2019-2026 / 2019-2023 / 2024-2026` 防 regime 过拟合。用法 `python smalltools/auction_leader_bt.py --start 2019-01-01`；输出 `data/_stats/auction_leader_bt.json`（分桶）、`data/_stats/auction_leader_reference.json`（生产读）、`data/_auction_leaders/leaders_history.jsonl`（5,638 行前向收益）。实测全量直达 T+5 +3.28%/胜50.2%/回撤 -5.82% vs 基线 +1.25%/48.2%/-7.66%。★ 被数据推翻、不得上线的假设见手册 §40.4：板块共振≥70%、情绪阶段屏蔽、Top3/Top5 精选、粘合+高开≥7%（全量 +19.87% 但近端仅 +1.52%）。
+- **auction_leader_bt.py（新，2026-11-05）**：严格竞价回测。买=当日 `open`(9:25 撮合价)、卖最早 T+1 收盘（A股 T+1）、情绪用 `emos[t-1]`；⚠ **板块横截面必须喂全池有效 gap**，过滤候选只能在打分之后（否则 `sector_breadth` 恒 100% 是伪特征）。分三段 `2019-2026 / 2019-2023 / 2024-2026` 防 regime 过拟合。用法 `python smalltools/bt/auction_leader_bt.py --start 2019-01-01`；输出 `data/_stats/auction_leader_bt.json`（分桶）、`data/_stats/auction_leader_reference.json`（生产读）、`data/_auction_leaders/leaders_history.jsonl`（5,638 行前向收益）。实测全量直达 T+5 +3.28%/胜50.2%/回撤 -5.82% vs 基线 +1.25%/48.2%/-7.66%。★ 被数据推翻、不得上线的假设见手册 §40.4：板块共振≥70%、情绪阶段屏蔽、Top3/Top5 精选、粘合+高开≥7%（全量 +19.87% 但近端仅 +1.52%）。
 - **_publish_candidates.apply_auction_direct()（改，2026-11-05）**：9:25~9:45 幂等生成当日竞价台账，把 stable 层并入 `groups["短线"]` 最前 → 推送 / COS / APK「PC候选」同步消费；`AutoQuant/usecase_screen.py` 把同一份 `direct_hits()` 并入 `result["短线"]` → `dag_screen_latest.json` 的**当日生成订单**。两处按 code 去重，台账缺失（历史 asof / 非交易日）零影响、不破坏既有 DAG 回测。开关 `AUCTION_DIRECT=on/report/off`、`AUCTION_DIRECT_LEADER=1`。见手册 §40.5。
 
 - **tech_signal_weight_fit.py（新，2026-11-06）**：「指标」页 7 信号权重三段防过拟合回测 + 参数下发。`kline_store` 全池 714 只 / 64 锚点 / 35,519 事件，只用截至 t 的 120 根算 7 信号（6 个吃 `_tech_signal.evaluate`，BOLL 为 `TechSignalEngine.kt` 镜像），Top30 的 fwd20 相对全池等权超额，分全量/早期/近端三段。66 组候选（等权/IC 加权/留一/单信号/随机）。用法 `python smalltools/tech_signal_weight_fit.py --start 2019-01-01 --step 30`；输出 `data/_stats/tech_signal_weights.json` + 写 `backtest_params.json` 的 `tech_signal_weights`/`tech_extras` 两节。★ **负结论**：任何权重 Top30 都跑输全池等权（等权 -4.50pp，最好 IC 强加权 -1.65pp），与 `tech_signal_bt.py`「打分无 alpha、alpha 来自位置」一致；采纳权重只是「相对不那么差」，不得当买入信号。见手册 §41。
@@ -666,13 +666,13 @@ python year_backtest.py > out_year.txt
 - app/.../AutoPickDaemon.kt：startPushIngest / pushSigOf；应用级 15 秒轮询 push_latest.json，独立于远程面板写 pc 精选。
 
 ## 2026-11-07 三个月拟合脚本与重构登记
-- smalltools/recent3_fit.py（新）：三个月 usecase 回测 + _param_stats 窗口统计 + legacy 阶段拟合 + 台账止损/TopK 网格，输出 data/_stats/recent3_fit_YYYYMMDD.json 与 data/_recent3_gate.json。候选门槛默认不写生产参数。
-- smalltools/usecase_bt_accuracy.py：新增 --json-out，--no-save 也能输出结构化结果供拟合脚本消费。
-- smalltools/param_stats.py：新增 --start/--end/--out，支持窗口化合格率/盈亏比统计。
+- smalltools/bt/recent3_fit.py（新）：三个月 usecase 回测 + _param_stats 窗口统计 + legacy 阶段拟合 + 台账止损/TopK 网格，输出 data/_stats/recent3_fit_YYYYMMDD.json 与 data/_recent3_gate.json。候选门槛默认不写生产参数。
+- smalltools/bt/usecase_bt_accuracy.py：新增 --json-out，--no-save 也能输出结构化结果供拟合脚本消费。
+- smalltools/stats/param_stats.py：新增 --start/--end/--out，支持窗口化合格率/盈亏比统计。
 - AutoQuant/_self_fit_pipeline.py：修复牛市阶段无提升时 tf=None 导致联合验证 AttributeError；保存最优参数时按 strict/tf 语义分离。
 - smalltools/push/push_bundle.py：新增 publish_push_bundle 统一发布入口、稳定内容指纹、跨进程去重；update_picks_from_codes 跳过重复账本主表投影；13 列兼容表头抽为常量。
 - APK：PushBundleIngest.kt 统一 push_latest 下载/指纹/写 pc 精选；SimulatedPickEngine.cell 支持备用列名；DownloadResultView.renderSections 统一图表表格渲染；修正 UnwindWorkbenchFragment / SignalWorkbenchFragment 的 dp 公式。
-- 复现：python smalltools/recent3_fit.py --start 2026-08-07 --end 2026-11-07 --step 1 --iters 12 --workers 0。
+- 复现：python smalltools/bt/recent3_fit.py --start 2026-08-07 --end 2026-11-07 --step 1 --iters 12 --workers 0。
 
 ## 2026-11-07 第二批：实际推送口径 / 黄金图 / 盘前表 / 四类推送演练
 - `smalltools/pick/pick_accuracy_real.py`（新）：吃 `smalltools/data/round_tables/*.csv` 真实推送主表（只保留选股段、按日期+代码去重）+ `data/apk_picks/orders.jsonl` + `pick_history_ledger.jsonl`，算 D+1/3/5/10 合格率与盈亏比。`--start/--end/--all-history/--out/--no-store`。复现见 `docs/量化统计与算法手册.md §49`。
@@ -1138,7 +1138,7 @@ python year_backtest.py > out_year.txt
 - 结论：①「上涨但斜率衰减」均值最差 / MAE 最差 / 破5%率最高 → 走平该降仓（非清仓）；
   ②「破位→只留1~2成」不成立（破MA60+放量 +1.46%）；真正危险 = MA60 上方 + 板块指数下行 + 放量滞涨；
   ③ 基准指数必须按板块（创业板下行时个股加速上涨也是 -0.61%/胜41%）。
-- 用法：`python smalltools/slope_position_bt.py --start 2018-01-01 --step 3`
+- 用法：`python smalltools/bt/slope_position_bt.py --start 2018-01-01 --step 3`
 
 ## strategy_router.py（2026-11-14 新增）
 
@@ -1162,7 +1162,7 @@ python year_backtest.py > out_year.txt
 - 结论：①指数强势格 TREND 全胜、跌透格 TREND 全输（拿住更肥）；②破位+跌透 HOLD5 +1.03% 是全表最肥格，
   破位不该一律减仓；③走平前兆减仓只降波动不变正期望（ratio 与 HOLD5 完全相同）；④只做T 在 15 格 ratio 全最高，
   平衡点只需捕获 2.8~4.6% 日均振幅；⑤破位放量后「机械 T+1 出」最差（+0.10% vs 拿5日 +0.95%）。
-- 用法：`python smalltools/algo_ab_bt.py --start 2018-01-01 --step 3`
+- 用法：`python smalltools/bt/algo_ab_bt.py --start 2018-01-01 --step 3`
 
 ## watchlist.py（2026-11-14 新增）
 
@@ -1288,7 +1288,7 @@ groups结构、push_latest无rotation/prepared，6项全PASS。
 ### bugfix_ab_bt.py  串码脏数据收益对照（2026-11-20）
 在干净 kline_store 人工注入 11-13 平安银行串码脏点(×300)，对比消毒前后共振买点/ATR。
 结论：199只中57只(28.6%)共振买点被脏点吞掉，消毒后恢复；ATR 中位膨胀 922.9 倍。
-用法 python smalltools/bugfix_ab_bt.py；输出 data/_stats/bugfix_ab_bt.json。
+用法 python smalltools/bt/bugfix_ab_bt.py；输出 data/_stats/bugfix_ab_bt.json。
 
 ### resonance_dedupe_ab.py  同族摆动指标去重 A/B（2026-11-20）
 参考外部文档「多指标共振买卖点体系」的同族去重(WR/RSI/SKDJ取max)+RSI6>80否决，
@@ -1303,7 +1303,7 @@ RSI6>80否决与baseline完全一致(买点天然不在超买区)。按「有提
 全池400只/7.9万采样结论：**纯形态 T+10 +1.879%/胜51.1%/PF1.47**（有alpha）；
 加趋势闸反而毁信号(T+10 +0.375%)；高分形态(≥4)最差(T+10 -0.158%)——形态是超跌左侧信号，不叠右侧趋势确认。
 据此把形态信号接进 usecase_pipeline._reversal_score（≥250根时detect命中加REVERSAL_BONUS，不硬闸不加权）。
-用法 python -u smalltools/reversal_signal_bt.py [--max-codes 150] [--step 3]；输出 data/_stats/reversal_signal_bt.json。
+用法 python -u smalltools/bt/reversal_signal_bt.py [--max-codes 150] [--step 3]；输出 data/_stats/reversal_signal_bt.json。
 
 ### _wave_allow_ab.py / resonance_trend_filter_ab.py  下跌趋势买点过滤A/B（2026-11-20）
 用户质疑下跌票(江化微/剑桥科技)为何出买点。根因：PC wave_allow=True(_resonance_executor:227-237)放行
