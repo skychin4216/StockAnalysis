@@ -18,6 +18,7 @@ object PushBundleIngest {
     private const val TAG = "PushBundleIngest"
     private const val PREFS = "push_bundle_ingest"
     private const val KEY_SIG = "last_sig"
+    const val FILE_BOARD_MEMBERS = "board_members.json"
 
     suspend fun ingest(context: Context, force: Boolean = false): Int {
         val ctx = context.applicationContext
@@ -39,6 +40,8 @@ object PushBundleIngest {
             consumeResonanceAmbush(ctx, text)
             // 2026-11-29 §139：长线价值闸的数据表（高息×周期×分红融资比），PC 单一事实源
             consumeLongValueTable(ctx, text)
+            // 2026-12-04：板块成分随包下发（东财限流时龙头页/股池的本地兜底）
+            consumeBoardMembers(ctx, text)
             CrossTabBus.postHoldingsChanged()
             // 2026-11-07：新推送到达时让后台浮窗立刻重绘（只重绘、不再下载，避免递归）。
             com.chin.stockanalysis.service.PickAlertOverlayService.render(ctx)
@@ -65,6 +68,24 @@ object PushBundleIngest {
             Log.i(TAG, "共振埋伏候选已落盘 ${codes.length()} 只")
         } catch (e: Exception) {
             Log.w(TAG, "共振埋伏落盘失败: ${e.message}")
+        }
+    }
+
+    /**
+     * 板块成分落盘（PC `push_bundle` 挂顶层 `board_members = {count, items:{板块名:[sh600000,...]}}`）。
+     * 用途：东财 push2 限流/超时时，龙头页与股池用本地成分兜底，不再「正在取成分」卡住。
+     */
+    fun consumeBoardMembers(ctx: Context, text: String) {
+        try {
+            val bm = JSONObject(text).optJSONObject("board_members") ?: return
+            val items = bm.optJSONObject("items") ?: return
+            if (items.length() == 0) return
+            ctx.openFileOutput(FILE_BOARD_MEMBERS, Context.MODE_PRIVATE).use {
+                it.write(items.toString().toByteArray())
+            }
+            Log.i(TAG, "板块成分已落盘 ${items.length()} 个板块")
+        } catch (e: Exception) {
+            Log.w(TAG, "板块成分落盘失败: ${e.message}")
         }
     }
 

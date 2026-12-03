@@ -11,12 +11,12 @@
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
 import os, sys
-TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
-_TOOLS = _os.path.dirname(_HERE)
+_TOOLS = _os.path.dirname(_os.path.dirname(_HERE))   # smalltools 根（本文件在深度2子目录）
 _ROOT = _os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
@@ -121,7 +121,7 @@ def summarize(events, label):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--weak", type=float, default=0.015, help="弱反弹阈值(默认1.5%)")
+    ap.add_argument("--weak", type=float, default=0.015, help="弱反弹阈值(默认1.5%%)")
     args = ap.parse_args()
     store = load()
     print("store codes=%d" % len(store))

@@ -30,7 +30,7 @@ SSA 分解口径复用 maosheng `_ssa_t0_engine.decompose`：trend = 第1主成�
 """
 import os
 import sys
-TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)

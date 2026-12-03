@@ -168,7 +168,7 @@ def broker_check(store):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--drop", type=float, default=1.5, help="大跌阈值（单日跌幅%%），默认 1.5")
+    ap.add_argument("--drop", type=float, default=1.5, help="大跌阈值（单日跌幅%%%%），默认 1.5")
     ap.add_argument("--start", default="2008-01-01")
     ap.add_argument("--min-n", type=int, default=15)
     ap.add_argument("--broker", action="store_true", help="额外验证「大跌先拉证券」")

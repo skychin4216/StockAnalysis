@@ -2,7 +2,7 @@
 """生成 C/S 远程控制架构图（APK 客户端 → PC 服务端 → 执行器）SVG+PNG。"""
 import os
 import sys
-TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)

@@ -764,8 +764,8 @@ def main():
     ap.add_argument("--lookback", type=int, default=20)
     ap.add_argument("--save", action="store_true", help="落盘 data/t_plans/")
     ap.add_argument("--open", type=float, default=0.0, help="T日实际开盘价（触发修正）")
-    ap.add_argument("--market-gap", type=float, default=0.0, help="大盘开盘涨跌幅%")
-    ap.add_argument("--sector", type=float, default=0.0, help="板块涨跌幅%")
+    ap.add_argument("--market-gap", type=float, default=0.0, help="大盘开盘涨跌幅%%")
+    ap.add_argument("--sector", type=float, default=0.0, help="板块涨跌幅%%")
     ap.add_argument("--breadth", type=float, default=0.0, help="涨跌家数比")
     ap.add_argument("--state", default="OSCILLATION",
                     choices=["BULLISH", "OSCILLATION", "BEARISH", "CRASH"])

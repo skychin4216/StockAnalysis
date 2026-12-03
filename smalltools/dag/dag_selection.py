@@ -38,7 +38,7 @@ _bs_path.ensure_path()
 
 from backtest.backtest_guangmo import analyze_snaps, get_index_dir, compute_hotness, ensure_sector_context  # noqa: E402
 from bt.regime.full_cycle_backtest import INDEXES, load_cache       # noqa: E402
-from tools import dag_node_params as D # noqa: E402
+from tools.arch import dag_node_params as D # noqa: E402
 
 try:
     from resonance.resonance_engine_bt import signal_points  # 7 指标买卖点（与 APK TechSignalEngine 同口径）

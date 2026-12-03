@@ -17,7 +17,7 @@
 """
 import os
 import sys
-TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ROOT = os.path.dirname(TOOLS)
 _HERE = TOOLS
 HERE = TOOLS
@@ -428,11 +428,11 @@ def main():
     ap.add_argument("--gates", default="on", choices=["on", "off"], help="是否启用挖掘出的闸门")
     ap.add_argument("--period", default="", help="台账周期过滤，如 ,短线")
     ap.add_argument("--win-pct", type=float, default=0.2,
-                    help="成功口径%%：卖出价/买入价 ≥ 1+winPct/100 算成功（默认0.2=1.002倍，最低要求）")
+                    help="成功口径%%%%：卖出价/买入价 ≥ 1+winPct/100 算成功（默认0.2=1.002倍，最低要求）")
     ap.add_argument("--maxhold", type=int, default=5,
                     help="自生成信号模式的最多持有交易日（ledger 模式自动按周期：3/短线5）")
     ap.add_argument("--dip", type=float, default=None,
-                    help="水下低吸：以前收为水面挂在 -X%% 的限价单（如 -2 = 挂低2%%），仅砸到才成交")
+                    help="水下低吸：以前收为水面挂在 -X%%%% 的限价单（如 -2 = 挂低2%%%%），仅砸到才成交")
     ap.add_argument("--belowcost", default=None, choices=["avg", "main"],
                     help="只在「水下」买：现价低于市场加权平均买入价(avg)/主力成本(main)")
     ap.add_argument("--split", action="store_true",

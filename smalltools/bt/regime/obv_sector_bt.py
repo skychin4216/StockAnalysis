@@ -13,7 +13,7 @@ _wave_system_bt.build_turn_maps() 的真实 OBV 谷拐上买/峰拐下卖：
 from __future__ import print_function
 import io, json, os, sys, time
 import os
-TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)

@@ -3,7 +3,7 @@
 卖出规则固定为 9 格矩阵，只让选股参数变化，比前向收益。"""
 import json, os, sys
 import os
-TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ROOT = os.path.dirname(TOOLS)
 _HERE = TOOLS
 HERE = TOOLS

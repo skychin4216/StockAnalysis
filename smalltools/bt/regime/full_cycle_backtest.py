@@ -18,7 +18,7 @@
 import json
 import os
 import sys
-TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
@@ -1129,7 +1129,7 @@ def main(argv=None):
     ap.add_argument("--crash-cap", type=float, default=None,
                     help="黄金坑(CRASH状态)可部署上限(默认=本金)；可突破 normal-cap 动用 reserve")
     ap.add_argument("--min-stock-wr", type=float, default=None,
-                    help="个股胜率筛选阈值(如 0.8=只做回溯中胜率≥80%的票)；实现精选篮子、减少无效交易")
+                    help="个股胜率筛选阈值(如 0.8=只做回溯中胜率≥80%%的票)；实现精选篮子、减少无效交易")
     ap.add_argument("--top-stock", type=int, default=None,
                     help="锁定 Top-N 高胜率票(如 1=只做回溯胜率最高的 1 只长线、hold-and-T、不常换票)")
     ap.add_argument("--crash-trailing", type=float, default=0.08,
@@ -1143,7 +1143,7 @@ def main(argv=None):
     ap.add_argument("--scale-in", action="store_true",
                     help="见底后慢慢加仓：见底信号(科创50深偏离+斜率转升)触发后逐步放开持仓上限")
     ap.add_argument("--bottom-thr", type=float, default=-0.08,
-                    help="见底判定偏离阈值(默认 -0.08=相对MA20跌超8%)")
+                    help="见底判定偏离阈值(默认 -0.08=相对MA20跌超8%%)")
     ap.add_argument("--scale-step", type=int, default=3,
                     help="见底后每 N 日加回 1 只仓位(默认 3)")
     ap.add_argument("--commission", type=float, default=None,
@@ -1153,11 +1153,11 @@ def main(argv=None):
     ap.add_argument("--stamp", type=float, default=None,
                     help="印花税(仅卖出，默认读 backtest_params.json fee 节；千1=0.001)")
     ap.add_argument("--trail-act", type=float, default=0.0,
-                    help="移动止盈激活阈值(%%盈利)，如 8=盈利8%%后开启峰值跟踪；0=关闭(默认)")
+                    help="移动止盈激活阈值(%%%%盈利)，如 8=盈利8%%%%后开启峰值跟踪；0=关闭(默认)")
     ap.add_argument("--trail-pct", type=float, default=0.0,
-                    help="移动止盈回撤距离(%%)，如 5=自峰值回撤5%%离场；需配合 --trail-act")
+                    help="移动止盈回撤距离(%%%%)，如 5=自峰值回撤5%%%%离场；需配合 --trail-act")
     ap.add_argument("--sl", type=float, default=None,
-                    help="覆盖短线止损(如 -3=止损-3%%)；用于测紧止损对左尾的改善")
+                    help="覆盖短线止损(如 -3=止损-3%%%%)；用于测紧止损对左尾的改善")
     args = ap.parse_args(argv)
 
     # 注入移动止盈参数到全部卖出规则（默认/分状态/低波动档），0 即关闭、向后兼容

@@ -13,7 +13,7 @@ PC 守护应在每次 kline_store 保鲜后重新生成，并把该文件落到 
 import os as _os, sys as _sys
 import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
-_TOOLS = _os.path.dirname(_HERE)
+_TOOLS = _os.path.dirname(_os.path.dirname(_HERE))   # smalltools 根（本文件在深度2子目录）
 _ROOT = _os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 import json, os, sys
 import os
-TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ROOT = os.path.dirname(TOOLS)
 _HERE = TOOLS
 HERE = TOOLS

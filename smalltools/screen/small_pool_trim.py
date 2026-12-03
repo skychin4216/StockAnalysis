@@ -190,7 +190,7 @@ def main():
     ap = argparse.ArgumentParser(description="清理 small_pool 冷门票")
     ap.add_argument("--top", type=int, default=1000)
     ap.add_argument("--min-turnover", type=float, default=1.0,
-                    help="冷门硬门槛：换手率%%低于此值一律剔除（默认 1.0，约 q25）")
+                    help="冷门硬门槛：换手率%%%%低于此值一律剔除（默认 1.0，约 q25）")
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--no-store", action="store_true", help="不加载 kline_store（快速预览）")
     ap.add_argument("--restore", action="store_true")

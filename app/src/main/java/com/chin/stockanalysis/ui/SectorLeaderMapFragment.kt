@@ -626,7 +626,21 @@ class SectorLeaderMapFragment : Fragment() {
             if (!isAdded) return@withContext
             h.detail.removeAllViews()
             if (e == null || e.rows.isEmpty()) {
-                h.detail.addView(note("⚠ 取不到板块成分（东财超时/限流），且这个板块还没有本地缓存，稍后再点一次"))
+                // 2026-12-04：东财取不到 + 无打分缓存 → 回退 PC 下发的板块成分（push_latest.board_members）
+                val fallback = if (s != null) {
+                    com.chin.stockanalysis.stock.data.sources.SectorMembersStore
+                        .members(appCtx, s.name)
+                } else null
+                if (!fallback.isNullOrEmpty()) {
+                    h.detail.addView(note(
+                        "📦 东财取数失败，显示 PC 缓存成分（${fallback.size} 只，未打分）· " +
+                            (com.chin.stockanalysis.stock.data.sources.SectorMembersStore.status(appCtx) ?: "")
+                    ))
+                    h.detail.addView(note(fallback.take(40).joinToString("  ")))
+                    if (fallback.size > 40) h.detail.addView(note("… 其余 ${fallback.size - 40} 只"))
+                } else {
+                    h.detail.addView(note("⚠ 取不到板块成分（东财超时/限流），本地与 PC 缓存均无，等下一轮推送后再试"))
+                }
                 return@withContext
             }
             // 2026-11-14 用户口径：

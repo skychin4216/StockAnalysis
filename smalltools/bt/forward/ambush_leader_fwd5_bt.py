@@ -28,9 +28,10 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]   # 仓库根（本脚本在 smalltools/bt/）
-SMALL = Path(__file__).resolve().parent
-sys.path.insert(0, str(SMALL))
+ROOT = Path(__file__).resolve().parents[3]   # 仓库根（本脚本在 smalltools/bt/forward/）
+TOOLS = Path(__file__).resolve().parents[2]   # smalltools 根
+sys.path.insert(0, str(TOOLS))
+sys.path.insert(0, str(ROOT))
 
 from kline.kline_dual_source import fetch_net  # noqa: E402
 from kline.kline_store import load_store  # noqa: E402

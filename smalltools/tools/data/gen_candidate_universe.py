@@ -12,7 +12,7 @@ APK 端会限量并入（核心+ETF 优先，中市值截断），整机扫描�
 import os as _os, sys as _sys
 import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
-_TOOLS = _os.path.dirname(_HERE)
+_TOOLS = _os.path.dirname(_os.path.dirname(_HERE))   # smalltools 根（本文件在深度2子目录）
 _ROOT = _os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
@@ -102,7 +102,20 @@ def main():
         if c not in midcap and c not in lead_set:
             midcap.insert(0, c)   # 放最前，APK 截断 midcap 时也一定保留
 
+    # 2026-12-04：附带名称映射（APK 本地无该票日线时用它显示名称，修「002177 只有代码」）
+    names = {}
+    try:
+        _snap = os.path.join(ROOT, 'data', '_market_snapshot.json')
+        if os.path.isfile(_snap):
+            _d = json.load(open(_snap, encoding='utf-8'))
+            for _code, _v in (_d or {}).items():
+                if isinstance(_v, dict) and _v.get('name'):
+                    names[_code] = _v['name']
+    except Exception as _e:  # noqa: BLE001
+        print('[warn] names 映射失败:', _e)
+
     out = {
+        'names': names,
         'updated': date.today().isoformat(),
         'leaders': leaders,
         'midcap': midcap,

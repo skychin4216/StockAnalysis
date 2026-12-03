@@ -234,7 +234,7 @@ def main():
     p.add_argument("--sector", type=float, default=None)
     p.add_argument("--bad", action="store_true")
     p.add_argument("--atr", type=float, default=None,
-                   help="入场 ATR(14) 绝对值；提供则短线硬止损改用 -ATR_MULT×ATR%（波动率止损）")
+                   help="入场 ATR(14) 绝对值；提供则短线硬止损改用 -ATR_MULT×ATR%%（波动率止损）")
     p.add_argument("--json", action="store_true")
     d = sub.add_parser("demo")
     args = ap.parse_args()

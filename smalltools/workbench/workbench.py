@@ -364,7 +364,7 @@ def main():
     ap.add_argument("--dynamic", action="store_true",
                     help="做T 叠加 _dynamic_sell 纪律分档（波动率止损+第4日强制清仓）")
     ap.add_argument("--downtrend", action="store_true",
-                    help="仅保留窗口内下跌段（末值较起点跌≥5%）的票：做T 看难做程度 / 解套看逃顶价值")
+                    help="仅保留窗口内下跌段（末值较起点跌≥5%%）的票：做T 看难做程度 / 解套看逃顶价值")
     ap.add_argument("--overlap", action="store_true",
                     help="做T/解套叠加 overlap 成交带质量门控（用户 2026-10-21：下跌趋势无稳定成交带则不做T/提前清仓）")
     args = ap.parse_args()

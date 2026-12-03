@@ -28,7 +28,7 @@ import sys
 import os as _os, sys as _sys
 import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
-_TOOLS = _os.path.dirname(_HERE)      # smalltools/
+_TOOLS = _os.path.dirname(_os.path.dirname(_HERE))   # smalltools 根（本文件在深度2子目录）      # smalltools/
 _ROOT = _os.path.dirname(_TOOLS)      # 仓库根
 for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:

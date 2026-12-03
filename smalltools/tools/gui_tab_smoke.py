@@ -34,7 +34,12 @@ from PyQt5.QtWidgets import (QApplication, QDialog, QFileDialog,  # noqa: E402
                              QMessageBox, QPushButton, QTabWidget, QWidget)
 
 WAIT = 1500
-CLICK = ('--click' in sys.argv) or ('--all' in sys.argv)
+DANGER_MODE = '--danger' in sys.argv          # 只「记录」危险按钮，不点
+DANGER_CLICK = '--danger-click' in sys.argv   # 真点（需同时 AQ_DRY=1）
+CLICK = ('--click' in sys.argv) or ('--all' in sys.argv) or DANGER_MODE
+if DANGER_CLICK and os.environ.get('AQ_DRY') != '1':
+    print('⛔ --danger-click 需要同时设置 AQ_DRY=1（否则会真下单/真推送/真删数据）')
+    sys.exit(2)
 LIMIT = 4 if '--all' in sys.argv else 1
 for i, a in enumerate(sys.argv):
     if a == '--wait' and i + 1 < len(sys.argv):
@@ -120,7 +125,7 @@ def click_primary(w, wait_ms, limit=1):
     for b in w.findChildren(QPushButton):
         try:
             t = b.text() or ''
-            if not b.isEnabled() or any(k in t for k in DANGER_KW):
+            if not b.isEnabled() or (not DANGER_CLICK and any(k in t for k in DANGER_KW)):
                 continue
         except RuntimeError:
             continue
@@ -171,7 +176,8 @@ def main():
         for path, w in objs:
             if path not in leaf_paths or not isinstance(w, QWidget):
                 continue
-            for txt, ms, st, err in click_primary(w, WAIT, LIMIT):
+            _lim = 2 if DANGER_MODE else LIMIT
+            for txt, ms, st, err in click_primary(w, WAIT, _lim):
                 if not txt and not err:
                     continue
                 clicked.append({'path': path, 'button': txt, 'ms': ms,

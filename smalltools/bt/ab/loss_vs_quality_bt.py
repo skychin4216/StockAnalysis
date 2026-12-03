@@ -37,7 +37,7 @@ from __future__ import annotations
 import os as _os, sys as _sys
 import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
-_TOOLS = _os.path.dirname(_HERE)
+_TOOLS = _os.path.dirname(_os.path.dirname(_HERE))   # smalltools 根（本文件在深度2子目录）
 _ROOT = _os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
@@ -49,7 +49,7 @@ import argparse
 import json
 import os
 import sys
-TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
@@ -352,7 +352,7 @@ def print_report(res):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="亏损 vs 绩优 超跌反弹差异统计")
     ap.add_argument("--start", default="2018-01-01")
-    ap.add_argument("--min-dd60", type=float, default=-25.0, help="超跌阈值（距60日高回撤%，默认-25）")
+    ap.add_argument("--min-dd60", type=float, default=-25.0, help="超跌阈值（距60日高回撤%%，默认-25）")
     ap.add_argument("--snapshot", action="store_true", help="当前快照代理（快，不拉历史）")
     ap.add_argument("--hist", action="store_true", help="历史回溯（默认）")
     ap.add_argument("--json", action="store_true")

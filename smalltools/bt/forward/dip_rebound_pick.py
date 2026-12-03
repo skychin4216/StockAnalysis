@@ -21,7 +21,7 @@ from __future__ import annotations
 import os as _os, sys as _sys
 import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
-_TOOLS = _os.path.dirname(_HERE)
+_TOOLS = _os.path.dirname(_os.path.dirname(_HERE))   # smalltools 根（本文件在深度2子目录）
 _ROOT = _os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
@@ -33,7 +33,7 @@ import argparse
 import json
 import os
 import sys
-TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
@@ -214,7 +214,7 @@ def report(idx, rows, args):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="跌透反弹候选（1~3 日超短）")
-    ap.add_argument("--drop5", type=float, default=-8.0, help="5 日跌幅上限（%%）")
+    ap.add_argument("--drop5", type=float, default=-8.0, help="5 日跌幅上限（%%%%）")
     ap.add_argument("--pos", type=float, default=0.30, help="pos60 上限")
     ap.add_argument("--min-vol", type=float, default=5.0,
                     help="20 日均量下限（万手；kline_store 量纲不统一，只作粗流动性筛）")

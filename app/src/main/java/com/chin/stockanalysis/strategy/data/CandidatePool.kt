@@ -256,8 +256,20 @@ object CandidatePool {
         // 2026-11-16 用户口径：关注池 + 实仓强制并入备选池（伊利这类「市值超中市值上限、
         // 又不是 ETF 前五」的必需票不能被漏掉）
         val watch: List<String> = emptyList(),
-        val holdings: List<String> = emptyList()
+        val holdings: List<String> = emptyList(),
+        // 2026-12-04：代码→名称（APK 本地无该票日线时用它显示，修「只有代码没有名称」）
+        val names: Map<String, String> = emptyMap()
     )
+
+    /**
+     * 代码 → 名称（2026-12-04）。本地日线/行情都没有该票时用作兜底显示。
+     * @param code 支持 sz002177 / 002177 两种写法
+     */
+    fun nameOf(context: Context, code: String): String? {
+        if (code.isBlank()) return null
+        val u = loadUniverse(context.applicationContext) ?: return null
+        return u.names[code] ?: u.names[code.takeLast(6)]
+    }
 
     private fun loadUniverse(context: Context): Universe? = try {
         val txt = context.assets.open("data/candidate_universe.json").bufferedReader().use { it.readText() }
@@ -291,7 +303,16 @@ object CandidatePool {
             for (k in 0 until a.length()) out.add(a.getString(k))
             return out
         }
-        Universe(leaders, midcap, etfTop10, arr("watch"), arr("holdings"))
+        val namesMap = mutableMapOf<String, String>()
+        root.optJSONObject("names")?.let { nm ->
+            val nk = nm.keys()
+            while (nk.hasNext()) {
+                val k = nk.next()
+                val v = nm.optString(k)
+                if (v.isNotBlank()) namesMap[k] = v
+            }
+        }
+        Universe(leaders, midcap, etfTop10, arr("watch"), arr("holdings"), namesMap)
     } catch (_: Exception) { null }
 
     /** assets/data/strong_leaders_since2008.json：2008 起 10日≥5板/5连板，已剔 ST/退。 */

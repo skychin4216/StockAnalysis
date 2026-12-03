@@ -15,7 +15,7 @@
 import os as _os, sys as _sys
 import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
-_TOOLS = _os.path.dirname(_HERE)
+_TOOLS = _os.path.dirname(_os.path.dirname(_HERE))   # smalltools 根（本文件在深度2子目录）
 _ROOT = _os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
@@ -26,7 +26,7 @@ ROOT = _ROOT
 import argparse
 import json
 import os
-TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
@@ -52,7 +52,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--min-n", type=int, default=15)
     ap.add_argument("--horizon", type=int, default=20)
-    ap.add_argument("--hit", type=float, default=1.0, help="命中率阈值（fwd>=x%%）")
+    ap.add_argument("--hit", type=float, default=1.0, help="命中率阈值（fwd>=x%%%%）")
     ap.add_argument("--src", default=SRC)
     args = ap.parse_args()
 

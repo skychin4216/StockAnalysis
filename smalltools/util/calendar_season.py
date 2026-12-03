@@ -477,7 +477,7 @@ def main():
     ap = argparse.ArgumentParser(description="A股日历/季节律（节假日效应）实证与闸门")
     ap.add_argument("--backtest", action="store_true", help="跑全历史回测并落盘")
     ap.add_argument("--years", default="", help="回测年份区间，如 2015-2026")
-    ap.add_argument("--dip", type=float, default=-5.0, help="黄金坑阈值（节前5日跌幅%%）")
+    ap.add_argument("--dip", type=float, default=-5.0, help="黄金坑阈值（节前5日跌幅%%%%）")
     ap.add_argument("--today", action="store_true", help="今天所处窗口 + 闸门建议")
     ap.add_argument("--card", action="store_true", help="推送卡片文本")
     ap.add_argument("--dipbins", action="store_true",

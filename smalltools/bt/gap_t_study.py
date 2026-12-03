@@ -83,7 +83,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default="2020-01-01", help="统计起点 YYYY-MM-DD")
     ap.add_argument("--end", default="", help="统计终点（默认数据末端）")
-    ap.add_argument("--cost", type=float, default=COST_PCT, help="双边成本 %%（默认 0.3）")
+    ap.add_argument("--cost", type=float, default=COST_PCT, help="双边成本 %%%%（默认 0.3）")
     ap.add_argument("--markdown", action="store_true", help="输出 markdown 表格")
     a = ap.parse_args()
 

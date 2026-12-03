@@ -64,7 +64,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--months", type=int, default=12)
     ap.add_argument("--min-n", type=int, default=8, help="最小样本数")
-    ap.add_argument("--target-wr", type=float, default=85.0, help="目标胜率%")
+    ap.add_argument("--target-wr", type=float, default=85.0, help="目标胜率%%")
     args = ap.parse_args()
 
     cache, all_dates, date_to_idx = None, None, None

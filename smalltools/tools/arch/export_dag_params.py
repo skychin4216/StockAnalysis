@@ -12,7 +12,7 @@ app/src/main/assets/backtest_params.json 的 dag_nodes 节，
 import os as _os, sys as _sys
 import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
-_TOOLS = _os.path.dirname(_HERE)
+_TOOLS = _os.path.dirname(_os.path.dirname(_HERE))   # smalltools 根（本文件在深度2子目录）
 _ROOT = _os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
@@ -25,7 +25,7 @@ import sys
 from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tools import dag_node_params as p # noqa: E402
+from tools.arch import dag_node_params as p # noqa: E402
 
 ROOT = _ROOT
 TARGET = os.path.join(ROOT, "app", "src", "main", "assets", "backtest_params.json")

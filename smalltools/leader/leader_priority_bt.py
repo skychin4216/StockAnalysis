@@ -22,6 +22,7 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
+sys.path.insert(0, os.path.join(ROOT, "app", "src", "main", "assets", "usecases"))  # usecase_pipeline
 import time
 from calendar import monthrange
 from datetime import date

@@ -131,7 +131,7 @@ def main():
     ap.add_argument("--json", default="", help="把各周期交易明细导出到 json 文件")
     ap.add_argument("--no-main", action="store_true", help="关闭主板开关（保留科创/创业板），默认开启（排除科创/创业）")
     ap.add_argument("--sector-threshold", type=float, default=None,
-                    help="板块代理过滤阈值（行业近20日平均涨幅%），默认 -3.0")
+                    help="板块代理过滤阈值（行业近20日平均涨幅%%），默认 -3.0")
     ap.add_argument("--pass-count", default="", help="按周期提高门槛，如 短线:7,中线:7（默认不覆盖）")
     args = ap.parse_args()
 

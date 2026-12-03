@@ -642,7 +642,7 @@ def main():
                     help="拟合采样步长：每N个交易日取1天（长窗口用，如 --step 10）")
     ap.add_argument("--variant", default="base",
                     choices=["base", "ds", "ds_ss", "ds_nb", "ds_fund", "db", "all"],
-                    help="变体: base基线 / ds=52周分位≤35%+RSI14≤40 / "
+                    help="变体: base基线 / ds=52周分位≤35%%+RSI14≤40 / "
                          "ds_ss=ds∩社保披露季加码 / ds_nb=ds∩北向季度增持 / "
                          "ds_fund=ds∩(社保或北向) / db=豆包共振 / all=ds∩db")
     args = ap.parse_args()
