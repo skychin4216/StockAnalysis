@@ -1,5 +1,5 @@
 {
- "status": "第1-43批收口完成：766 个模块搬迁 + 719 个脚本去前缀；smalltools 根只剩 publish_candidates.py（主推送入口） 与 1 个未跟踪探针；子包 40 个，最大 bt 145 / tools 118 / qmt 21；全程 compileall + pyflakes undefined-name（仅剩既有 23 处）+ 关键宿主导入 + spec/bat hiddenimports 包限定",
+ "status": "第1-43批搬迁完成（766 个模块 + 719 去前缀，root 只剩 publish_candidates.py）；2026-12-03 补齐文档与验证：66 个子目录 README + 总 README/ARCHITECTURE + tmp 临时脚本规范；裸导入全量包限定（92 处）、usecase_pipeline 21 处 _st 旧名动态导入、securities 包不可导入均修；冒烟：811/811 find_spec、compileall 0、GUI 75 页实例化/59 页主动作点击 0 失败、CLI 18/18 通过、exe 三度重打后 --aq-task select.dry 全链跑通",
  "groups": {
   "bt": "回测/拟合/网格/消融/统计评估（=backtest）",
   "trade": "交易/订单/网关/风控/持仓",
@@ -208,8 +208,8 @@
   }
  },
  "layout_now": {
-  "bt": 141,
-  "tools": 116,
+  "bt": 142,
+  "tools": 119,
   "screen": 44,
   "signals": 36,
   "t": 27,
@@ -257,17 +257,16 @@
   "tech": 5,
   "flow": 4,
   "regime": 4,
-  "tmp": 4,
   "unwind": 4,
   "dag": 3,
   "dragon": 3,
   "nine_turn": 3,
   "point6": 3,
   "stat3": 3,
+  "tmp": 3,
   "trace": 3,
-  "root_py": 2,
-  "select": 1,
   "_records": 1,
+  "root_py": 1,
   "data": 0,
   "output": 0,
   "tasks": 0,
