@@ -18,6 +18,13 @@
 一次性实验产物 / 备份 / 临时 json 一律写 `output/`，不要堆在 `data/` 根；
 `*.bak_*`、`*.tmp`、`data/_records/*.flag` 已加入 `.gitignore`。备份最多保留 1 份（kline_store 大文件尤其）。
 
+**切分支/合并前的假冲突（2026-12-04）**：`secrets_util.py` 这类 `*.py` 被 `.gitattributes`
+固定 `eol=crlf`，工具以 LF 重写后 git 恒判「有本地修改」；`data/_trade_orders.jsonl` 等
+git-crypt 文件则是明文/密文差异。统一处理：先跑
+`python smalltools/tools/verify/git_prep_switch.py`（自动对齐索引，工作区内容不变），
+再 checkout/merge。`.gitattributes` 已给加密文件加 `-text -merge -diff`，
+新增加密文件时必须同样补一行（且写在文件末尾，否则被 `*.py text eol=crlf` 覆盖）。
+
 **命名铁律（2026-12-03 用户要求）**：后期**新增的文件、文件夹一律不得以下划线 `_` 开头**。
 `_records/`、`_stats/`、`_records_bak_*` 等是历史遗留（保留参考、不再扩写），
 新脚本用 `probe_xxx.py` / `try_xxx.py` / 正式功能名，不要再用 `_tmp_`、`_probe_`、`_xxx` 这类前缀。

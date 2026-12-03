@@ -159,7 +159,8 @@ git branch -f main dev && git push alpha main
 处理：
 
 ```bash
-git add smalltools/util/secrets_util.py     # 用 clean filter 重新生成密文，清掉假修改
+python smalltools/tools/verify/git_prep_switch.py   # 自动对齐索引（2026-12-04 起首选）
 git checkout main && git merge --ff-only dev && git push alpha main && git checkout dev
 ```
+（老办法：`git add smalltools/util/secrets_util.py` 也能救急；`.gitattributes` 已给加密文件加 `-text -merge -diff`）
 若报 `Entry ... not uptodate. Cannot merge`：先 `git update-index --no-skip-worktree <file>`，再 `git add`。
