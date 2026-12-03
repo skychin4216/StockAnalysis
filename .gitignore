@@ -332,3 +332,9 @@ data/_records/*.flag
 output/*
 !output/README.md
 !output/diagrams/
+
+# 运行期大文件（不入库）
+smalltools/daemon/run/_daemon_ops.jsonl
+smalltools/daemon/run/*.log
+data/qmt_bridge/*.json
+data/qmt_bridge/*.csv
