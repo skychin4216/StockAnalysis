@@ -502,7 +502,7 @@ def build_prior(cache, max_boards=40, max_stocks=40, pool_codes=None, stake=None
     gate_mode: stock/etf/dividend/dip —— 同一份大盘/科创状态，四种策略的闸门规则不同
     （个股在科创空头时必须空仓；抄底恰恰只在恐慌时开仓；高息永不空仓）。
     """
-    from market_env import state3, trend3, index_resonance
+    from market.market_env import state3, trend3, index_resonance
 
     bench = _snaps(cache, "sh000001") or _snaps(cache, "sh000300")
     st = state3(bench) if bench else {"label": "中线", "pos60": None,
@@ -1297,7 +1297,7 @@ def phase_gate(ctx, node, inputs):
     kc = prior.get("kc") if isinstance(prior, dict) else None
     if not gate:
         # 现场兜底：只要大盘 + 科创，不算板块（避免在 ETF 链上跑 GSP 重活）
-        from market_env import state3, trend3
+        from market.market_env import state3, trend3
         bench = _snaps(ctx.cache or {}, "sh000001") or _snaps(ctx.cache or {}, "sh000300")
         st = state3(bench) if bench else {"label": "中线", "chg5": 0.0}
         kc_snaps = _snaps(ctx.cache or {}, "sh000688")

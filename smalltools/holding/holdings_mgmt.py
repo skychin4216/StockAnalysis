@@ -9,13 +9,17 @@
 守护接入：
   _holdings_flow_daemon.run_once() 现直接委派本模块的 run_holdings_management()。
 """
-import os
 import sys
+import os
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import json
 import datetime
 import subprocess
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 ROOT = os.path.dirname(TOOLS)
 USECASES_DIR = os.path.join(ROOT, "app", "src", "main", "assets", "usecases")

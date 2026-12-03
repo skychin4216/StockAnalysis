@@ -22,10 +22,14 @@ import json
 import os
 import re
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import time
 from typing import Any, Dict, List
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:

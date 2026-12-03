@@ -109,7 +109,7 @@ def check():
     # 6 选股链路
     print('\n[6] 选股链路（exe 侧）')
     try:
-        import resonance_executor as RE
+        from resonance import resonance_executor as RE 
         store = RE.load_store()
         cands = RE.candidates(store)
         print('  ✅ 选股可用，当前候选 %d 只' % len(cands))

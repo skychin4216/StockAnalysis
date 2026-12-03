@@ -107,7 +107,7 @@ def _market_env():
             prev = idx[-2]
             chg = (last.get("close") - prev.get("close")) / prev.get("close") * 100 if prev.get("close") else 0
             try:
-                import market_env as ME
+                from market import market_env as ME 
                 state = ME.state3(idx)
                 if isinstance(state, dict):
                     state = state.get("label") or state.get("state3") or "?"

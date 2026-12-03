@@ -171,7 +171,7 @@ def fundamentals_of(codes):
     out = {}
     bares = ["".join(ch for ch in c if ch.isdigit()) for c in codes]
     try:
-        import sector_quote as SQ
+        from sector import sector_quote as SQ 
         qq = SQ.quotes([(c, "", "") for c in codes])
         for secid, q in (qq or {}).items():
             out[secid] = {"pe": q.get("pe_static"), "pb": q.get("pb"), "mcap": q.get("mcap_yi")}

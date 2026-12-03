@@ -26,9 +26,13 @@ import argparse
 import json
 import os
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, TOOLS)
+sys.path.insert(0, ROOT)
 import bootstrap as _bs_path
 _bs_path.ensure_path()
 
@@ -37,7 +41,7 @@ from full_cycle_backtest import INDEXES, load_cache       # noqa: E402
 import dag_node_params as D                               # noqa: E402
 
 try:
-    from resonance_engine_bt import signal_points  # 7 指标买卖点（与 APK TechSignalEngine 同口径）
+    from resonance.resonance_engine_bt import signal_points  # 7 指标买卖点（与 APK TechSignalEngine 同口径）
     _HAS_RESONANCE = True
 except Exception:
     _HAS_RESONANCE = False
@@ -63,7 +67,7 @@ def _trend_to_regime(trend):
         return "强势"
     return "中线"
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = ROOT
 PARAMS_JSON = os.path.normpath(os.path.join(
     ROOT, "app", "src", "main", "assets", "backtest_params.json"))
 
@@ -295,7 +299,7 @@ def main():
         print(f"\n⚠️ 数据敏感节点跳过(无对应数据源): {', '.join(gated.keys())}")
         print("   留接口: dag_selection.select(gated_feed={...}) 可注入财务/资金流数据后启用")
 
-    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_dag_pool_report.json")
+    out = os.path.join(TOOLS, "_dag_pool_report.json")
     with open(out, "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=1)
     print(f"\nOK: 报告已写入 {out}")

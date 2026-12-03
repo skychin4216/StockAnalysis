@@ -155,7 +155,7 @@ def main():
     args = ap.parse_args()
 
     import kline_store as KS
-    import market_env as ME
+    from market import market_env as ME 
     store = KS.load_store()
     recs, extra = collect()
     recs = [r for r in recs if r.get("date") and r.get("code")]

@@ -6,7 +6,7 @@
 扫描池 = ETF持仓 ∪ 近一年成交额Top（_hot_sector_pool），不扩全市场。
 每行标注 ETF持有(基金代码) 或 无ETF持有。
 
-计算全部复用 smalltools/dip_scan.py（与 APK 同口径）。
+计算全部复用 smalltools/dip/dip_scan.py（与 APK 同口径）。
 """
 import json
 import os
@@ -44,7 +44,7 @@ for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "smalltools"))
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import dip_scan as _dip_scan  # noqa: E402
+from dip import dip_scan as _dip_scan # noqa: E402
 
 HEAD = ["来源", "确认", "ETF", "名称", "代码", "连跌", "段跌%", "RSI6", "WR10",
         "成交额(亿)", "低吸", "高抛", "振幅%", "板块", "建议"]
@@ -213,7 +213,7 @@ class DipTab(QWidget):
         """顶部显示大盘定档 / 情绪分 / 抄底口径（与 APK MarketSupport.dipConfirm 同口径）。"""
         try:
             import kline_store as _kline_store
-            import dip_confirm as dc
+            from dip import dip_confirm as dc 
             store = _kline_store.load_store()
             self.market_label.setText(dc.summary_text([], store))
         except Exception as e:  # noqa: BLE001

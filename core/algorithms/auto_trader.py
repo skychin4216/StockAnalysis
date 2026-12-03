@@ -411,7 +411,7 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
     mgr = manage_positions(store, live=live)
     # 点2 突发大跌风控闸：大盘/组合触发时暂停新开仓（持仓止损/做T 已先跑）
     try:
-        import crash_guard as _cg
+        from crash import crash_guard as _cg 
         _halt, _lvl, _reasons = _cg.evaluate()
         if _halt:
             _msg = "⛔ 风控halt新开仓(" + _lvl + ")：" + u"；".join(_reasons)

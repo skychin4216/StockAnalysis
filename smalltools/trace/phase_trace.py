@@ -10,6 +10,12 @@
   python smalltools/trace/phase_trace.py --lock                 # 基金被套：锁仓 vs 死扛 前向对比
   python smalltools/trace/phase_trace.py --traj --code sz300502 # 单票相位轨迹
 """
+import os
+import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import argparse, json, os, sys
 from collections import defaultdict
 import matplotlib
@@ -19,7 +25,7 @@ plt.rcParams['font.sans-serif'] = ['SimHei', 'Microsoft YaHei', 'Arial']
 plt.rcParams['axes.unicode_minus'] = False
 
 # 2026-12-02：搬到 trace/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE = TOOLS
 _TOOLS = os.path.dirname(_HERE)
 _ROOT = os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):

@@ -549,7 +549,7 @@ python year_backtest.py > out_year.txt
 ## 2026-10-28 新增（持仓后操盘 + 落单滞回）
 
 - **dividend_hold.py（新）**：持仓分红操盘卡 —— 回答「选出来之后怎么把钱拿到手」。
-  python smalltools/dividend_hold.py [--code 600188] [--weak] [--upload] [--json]
+  python smalltools/dividend/dividend_hold.py [--code 600188] [--weak] [--upload] [--json]
   · 分红日程：东财 RPT_SHAREBONUS_DET 的**未来**除权日 + 每股派息 → 按持仓股数算税前/税后到手；
   · 红利税差别化：持股 <1月 20% / 1月~1年 10% / ≥1年 0（买入日取 holdings.buy_date，缺失则从 note 里的日期近似）；
   · 除权参考价 = 现价 − 派息 → 那天账面跌是机械除权，别当破位砍；
@@ -613,8 +613,8 @@ python year_backtest.py > out_year.txt
 - **streak_gate.py（新，2026-11-05）**：DAG 节点 `streak_gate`，按 §37.4 过滤短线候选池（N=2 / N≥4 剔除、N=3 仅组合 A 放行、四个硬剔除条件）。`mode=on|report|off`、`allowN3`、`hardFilter` 由 XML `<config>` 传入；`usecase_pipeline.py` 末尾用 `@register("streak_gate")` 注册，三条三态短线 XML 接 `n_ai → n_streak_gate → n_orders`。⚠ 覆盖率实测命中率仅 2.8%，先跑 `report` 观察。
 - **pick_history.py（改，2026-11-05）**：新增公共 `is_full_date()` / `resolve_month_anchor()` / `load_ledger(daily_only=False, resolve_month=False)`，修 `YYYY-MM` 月度锚点接线陷阱；`feature_mining.py` / `bt_d5.py` 已改用 `resolve_month=True`，`limit_streak_coverage.py` 改用 `is_full_date()`。详见手册 §37.7/§37.8。
 - **ambush_forward_bt.py（新，2026-11-05）**：雷达四路（抄底/ETF持仓低位/高息/ETF低吸）**逐日重放**的共振前向收益回测。用法 `python smalltools/ambush_forward_bt.py --start 2018-01-01`；输出 `data/_stats/ambush_forward_bt.json`，结论见手册 §38。实测 21,946 个共振样本：**共振路数越多越强**（5日胜率 2路52.0%→3路54.6%→4路60.9%；4路 5日均 +3.60%、60日 +12.59%/胜61.3%）。⚠ ETF成分/高息名单为当前快照，含幸存者偏差。
-- **dragon_head.py（新，2026-11-05）**：**龙头节点选股**（依据 `E:\Android\思路\龙头节点选股方案.md`）。四步全函数化：`emotion_series()` 情绪六阶段（冰点/修复/主升/高潮/分歧/退潮，用池内涨停占比换算）+ `can_attack()` 出手闸门；`sector_series()`/`main_lines()` 板块三条硬标准；`score_at()` 龙头打分 10 分（技术3+情绪4+板块3 + 一字板否决）；`bad_node()` 三条离场；**`true_dragon` 真龙头判定**（剔除滞涨老龙头：市值≥1200亿且 20 日跑输板块中位）；`short_plan()` 短线候选（粘合≥2分、真龙头+1.5、连板≥2 扣1.5，回测驱动）。板块归属走东财 `f100` 行业（`refresh_meta()` 一次拿全 A 5500 只的名称/行业/市值，`data/_dragon_meta.json` 当日缓存，断点续传）。用法 `python smalltools/dragon_head.py [--json] [--push] [--date YYYY-MM-DD]`；输出 `data/_dragon_head.json`。结论见手册 §39。
-- **dragon_head_bt.py（新，2026-11-05）**：龙头打分 × 短线回测（买 T+1 开盘、卖 T+N 收盘，**当日涨停买不到**）。用法 `python smalltools/dragon_head_bt.py --start 2019-01-01`；输出 `data/_stats/dragon_head_bt.json`。实测 69,829 事件：**情绪主升 T+5 +5.87%/胜58.6%/PF2.34** 碾压其它阶段；**打分≥8 因次日溢价 +2.73% 而实际只有 +0.28%/胜45%**（高分不能追）；**均线粘合≤4% +2.03%/胜51.3%/PF1.69/回撤-5.04% 是最优可执行买点**；连板 2 板 **-0.31%/胜41.6%**、3 板+ 回撤 -11.1%；**情绪主升 × (粘合|真龙头) = +9.2%/+9.1%、胜 62~63%、PF 4+**。⚠ 宇宙仅 725 只，小盘妖股覆盖不足。
+- **dragon_head.py（新，2026-11-05）**：**龙头节点选股**（依据 `E:\Android\思路\龙头节点选股方案.md`）。四步全函数化：`emotion_series()` 情绪六阶段（冰点/修复/主升/高潮/分歧/退潮，用池内涨停占比换算）+ `can_attack()` 出手闸门；`sector_series()`/`main_lines()` 板块三条硬标准；`score_at()` 龙头打分 10 分（技术3+情绪4+板块3 + 一字板否决）；`bad_node()` 三条离场；**`true_dragon` 真龙头判定**（剔除滞涨老龙头：市值≥1200亿且 20 日跑输板块中位）；`short_plan()` 短线候选（粘合≥2分、真龙头+1.5、连板≥2 扣1.5，回测驱动）。板块归属走东财 `f100` 行业（`refresh_meta()` 一次拿全 A 5500 只的名称/行业/市值，`data/_dragon_meta.json` 当日缓存，断点续传）。用法 `python smalltools/dragon/dragon_head.py [--json] [--push] [--date YYYY-MM-DD]`；输出 `data/_dragon_head.json`。结论见手册 §39。
+- **dragon_head_bt.py（新，2026-11-05）**：龙头打分 × 短线回测（买 T+1 开盘、卖 T+N 收盘，**当日涨停买不到**）。用法 `python smalltools/dragon/dragon_head_bt.py --start 2019-01-01`；输出 `data/_stats/dragon_head_bt.json`。实测 69,829 事件：**情绪主升 T+5 +5.87%/胜58.6%/PF2.34** 碾压其它阶段；**打分≥8 因次日溢价 +2.73% 而实际只有 +0.28%/胜45%**（高分不能追）；**均线粘合≤4% +2.03%/胜51.3%/PF1.69/回撤-5.04% 是最优可执行买点**；连板 2 板 **-0.31%/胜41.6%**、3 板+ 回撤 -11.1%；**情绪主升 × (粘合|真龙头) = +9.2%/+9.1%、胜 62~63%、PF 4+**。⚠ 宇宙仅 725 只，小盘妖股覆盖不足。
 - **DragonHeadEngine.kt（新，2026-11-05，APK）**：上述打分的 Kotlin 镜像（`strategy/dragon/`），数据用东财板块成分 Top20 + 本机 daily_snapshot，供「热门行情 → 🐉龙头」页使用；`planOf()` 输出「低吸/放弃/轻仓打板」执行建议。
 
 - **core/auction_feed.py（新，2026-11-05）**：集合竞价数据**中间层 wrapper**。`AuctionQuote`/`AuctionSnapshot` 统一契约 + `capabilities` 能力位（区分 L2 真值 / L1 / proxy / offline）+ 降级链 `broker_l2 → eastmoney → tencent_l1 → offline`；`AuctionFeed(chain).fetch()/status()`。⚠ `broker_l2` 默认禁用，需 `AUCTION_USE_L2=1`（装了 xtquant ≠ 有 L2 权限/QMT 登录）。解决「券商源与免费源不可无感互换」。见手册 §40.1。
@@ -694,7 +694,7 @@ python year_backtest.py > out_year.txt
 
 - `smalltools/pick_grade.py`（新，**单一事实源**）：万1免五成本模型 → 保本倍数精确解 `x = 1.00011/0.99939 ≈ 1.0007205`（+0.072%），实盘取整 **1.001 倍（+0.1%）**；四档 `亏损<0.1% / 合格0.1~1% / 良好1~3% / 优秀≥3%`。提供 `fee_breakdown / breakeven_ratio / net_return / grade / grade_dist`。收敛了此前散在 `pick_eval.py`(`PICK_FEE_RATE`)、`stats_workbench.py`、`param_stats.py`、`pick_accuracy_real.py`、`signal_ledger.py` 的重复阈值。⚠ `exchange.py` 的 0.35%/笔是回测净值仿真口径，不是实盘费率。
 - `smalltools/pick_hit_rate.py`（增）：`agg()` 新增 `grade_close`（区间最佳收盘）/ `grade_high`（可挂止盈单）/ `grade_f5`（时点对照）四档分布，JSON 带 `grade_caliber`，终端多打一段四档表 + 全池基准行。手册 §53。
-- `smalltools/dividend_long_bt.py`（新）：高股息「至少一年」布局回测。池=`POOL_GROUPS`，入场=历史 TTM 股息率≥5%（无未来函数）+pos60≤35+60日冷却，持有 H=20/60/120/250/500 交易日；双基准（上证 + 全池等权抽样）；`plus_div` 为含分红上界（前复权会重复计，只作参考）；按持有期/年/行业汇总。结论见手册 §54，机器可读 `data/_stats/dividend_long_bt.json`。
+- `smalltools/dividend/dividend_long_bt.py`（新）：高股息「至少一年」布局回测。池=`POOL_GROUPS`，入场=历史 TTM 股息率≥5%（无未来函数）+pos60≤35+60日冷却，持有 H=20/60/120/250/500 交易日；双基准（上证 + 全池等权抽样）；`plus_div` 为含分红上界（前复权会重复计，只作参考）；按持有期/年/行业汇总。结论见手册 §54，机器可读 `data/_stats/dividend_long_bt.json`。
 - `smalltools/quality_gate.py`（新，**已接生产**）：读 `data/_pick_quality_gate.json`（`status=applied` / `applied_to_production=true` / `mode=coef`），对 `scored` 做 PE 软降权（≤50 ×1.10 / >50 或亏损 ×0.85 / 缺失 ×1.00），只改排序不删票。接在 `app/src/main/assets/usecases/usecase_pipeline.py` 的 `_generate_orders`（regime 闸门之后）；env `QUALITY_GATE=off|report|coef` 可回退。手册 §55。
 - `smalltools/regime_gate.py`（修真 bug）：`_load_pe_map()` 此前恒返回空（选错 `_em_perf_hist.json` + 该类文件根本没有 pe 字段）→ regime 高 PE 降权从未生效。改读 `round_tables/*.csv` 的「PE静」列（最近 14 份、裸码+前缀全码键），与质量闸门验证特征同源。
 - `smalltools/publish_candidates.py`（增）：`_new_strategy_section()` 生成 19 列「🐉 龙头/连板战法」展示段（当日 `data/_dragon_head.json` 优先，非当日离线重放 `_dragon_head.pick(with_quote=False)` 并落盘，同日内存缓存）；`_build_candidate_sections` 默认隐藏 `恐慌日抄底 / ETF top 5 / ETF 当日选股` 三段（env `SHOW_WEAK_SECTIONS=1` 恢复），新段 env `NEW_STRATEGY_SECTION=0` 可关。
@@ -702,10 +702,10 @@ python year_backtest.py > out_year.txt
 - ⚠ 未改：`rank>5` 排序修正（rank 是归档表跨段累加行序，不是段内分数排名，直接反转截断会搞错口径，需先做段内隔离实验）。
 ## 2026-11-08：板块资金流强度三条腿（强度/持续性/背离）
 
-- `smalltools/sector_flow_strength.py`（新）：板块资金流强度单一事实源。① `--fetch` 用东财 **push2his**（`fflow/daykline`，8 线程并发，496 板块约 9s）抓每板块最近 **120 个交易日**，merge 落 `data/_sector_flow_hist.json`（只增不删，日后再跑即补新日）；② 三条腿特征：强度 A 口径 `a_yi`（主力净流入亿元）/ B 口径 `b_pct`（净占比%，跨板块可比）；持续性 `p3`/`p5`（3/5 日累计）、`b_slope5`（净占比 5 日斜率）、`in_streak`（连续流入天数）；背离 `diverge`（chg3≤−2% 且 p3>0 = 吸筹 / chg3≥+2% 且 p3<0 = 派发）；③ 横截面 z 分合成 `score`（只排序，**不做硬闸**），落 `data/_sector_flow_strength.json`（含 `top`/`bottom`/每板块 `mark` 短标记）。对外接口 `load_strength()` / `strength_of_sector()`。
+- `smalltools/sector/sector_flow_strength.py`（新）：板块资金流强度单一事实源。① `--fetch` 用东财 **push2his**（`fflow/daykline`，8 线程并发，496 板块约 9s）抓每板块最近 **120 个交易日**，merge 落 `data/_sector_flow_hist.json`（只增不删，日后再跑即补新日）；② 三条腿特征：强度 A 口径 `a_yi`（主力净流入亿元）/ B 口径 `b_pct`（净占比%，跨板块可比）；持续性 `p3`/`p5`（3/5 日累计）、`b_slope5`（净占比 5 日斜率）、`in_streak`（连续流入天数）；背离 `diverge`（chg3≤−2% 且 p3>0 = 吸筹 / chg3≥+2% 且 p3<0 = 派发）；③ 横截面 z 分合成 `score`（只排序，**不做硬闸**），落 `data/_sector_flow_strength.json`（含 `top`/`bottom`/每板块 `mark` 短标记）。对外接口 `load_strength()` / `strength_of_sector()`。
 - `smalltools/sector_flow_bt.py`（新）：横截面回测 59024 个「板块×交易日」样本。① 各口径按**当日分位**分 5 档看 fwd 1/5/10/20；② 每日去均值的**相对超额**分档（排除单边市污染）；③ 按日横截面 **Spearman IC/ICIR**（主判据，不受板块重叠膨胀）；④ 背离 × 板块位置 `pos120` 细分；⑤ 净占比转正事件后 T+1..T+10 累计曲线（检验领先性）。落 `data/_stats/sector_flow_bt.json`，结论见手册 §56。
 - **实测结论（重要）**：单日强度 `b_pct`/`a_yi` **无预测力**（Q5−Q1 超额 +0.06%/+0.26%，IC 0.009~0.030、ICIR≤0.17）；持续性同样无效；背离方向对但被「位置」解释（低位组吸筹 +0.19%、**派发 +0.56%** 反而更好）；**唯一有效的是板块位置 `pos120`**（fwd20 IC −0.159 / ICIR −0.66，低位组胜率 47.0% vs 中位 35.2%）；**净占比转正无领先性**（T+5 −0.75% ≈ 基线 −0.77%）。→ 定位为「情报/观察」，不进选股打分、不进巡诊（无历史 + 前视偏差）、不进股池加列。
-- smalltools/sector_flow_reverse.py（新）：板块资金流「反向排除」评估。不看 IC，看「剔除后剩余池」相对全样本的 lift 与被剔除组亏损率。逐日横截面分位切档（low= 剔除最低 pct% / high= 剔除最高 pct%），并做多规则 OR/AND 组合；--fwd 1|5|10|20、--pct、--min-excl-loss（默认 60）。结论：单日强度/持续性均不过反向及格线，只有「板块位置 pos120 上半部」能当反向硬剔，见手册 §56.3。
+- smalltools/sector/sector_flow_reverse.py（新）：板块资金流「反向排除」评估。不看 IC，看「剔除后剩余池」相对全样本的 lift 与被剔除组亏损率。逐日横截面分位切档（low= 剔除最低 pct% / high= 剔除最高 pct%），并做多规则 OR/AND 组合；--fwd 1|5|10|20、--pct、--min-excl-loss（默认 60）。结论：单日强度/持续性均不过反向及格线，只有「板块位置 pos120 上半部」能当反向硬剔，见手册 §56.3。
 - smalltools/board_pos_gate.py（新）：板块位置闸实现。读 data/_board_pos_map.json（由 sector_flow_strength.py --export 产出），apply(scored, mode) 返回 (kept, note)，无映射的票一律**放行**不误杀。
   **2026-11-08 改口径（用户：「不要做硬剔」）**：`report` 只记命中量（默认档），`veto` 硬剔仅留作对照，`off` 跳过。
   **★2026-11-08 定稿（用户：「在个股排序上乘一个窄幅系数，本身不是有效手段」）**：
@@ -727,7 +727,7 @@ python year_backtest.py > out_year.txt
 
 ## 2026-11-09：高息精选跟踪 + 雷达 TOP10 走势（APK 统计页 #1/#2）
 
-- `smalltools/dividend_watch.py`（增）：**高息精选 ≤5 只**（TOP_SELECT，S/A 优先组内按分）+
+- `smalltools/dividend/dividend_watch.py`（增）：**高息精选 ≤5 只**（TOP_SELECT，S/A 优先组内按分）+
   **每 10 个交易日价格快照**（`data/_dividend_track.json`，永久保留 → 一年 ≈25 次，满足「至少观察一年」）+
   **换仓写记录**（`data/_dividend_replacements.jsonl`；新候选得分须高出现任最低 ≥ REPLACE_MARGIN=1.5 才换，防抖）。
   `update_selection_and_track()` 已挂 `run_daily()`（守护 15:20 复盘分支）。
@@ -1128,7 +1128,7 @@ python year_backtest.py > out_year.txt
 - 产出：`data/_stats/dip_right_side_bt.json`；结论写 `docs/量化统计与算法手册.md §62`
 - 结论：右侧确认硬剔除**不如保留左侧**（5日 +1.16%/50.8% vs +1.58%/52.7%），只能做软标记；
   同时定位并修掉 PC `dip_stock_signal` 的 `rightSide 恒 False` bug（连跌含今日 vs 要求今日涨 互斥）。
-- 用法：`python smalltools/dip_right_side_bt.py --start 2018-01-01 --step 1`
+- 用法：`python smalltools/dip/dip_right_side_bt.py --start 2018-01-01 --step 1`
 
 ## slope_position_bt.py（2026-11-14 新增）
 
@@ -1264,13 +1264,13 @@ APK 镜像 = strategy/topology/nodes/ResonanceGateNode.kt + NodeRegistry 注册�
 
 ### resonance_pipeline_bt.py  共振闸位置 x regime A/B（2026-11-17）
 对比 screen（闸在 n_d5gate->n_lc_boost）vs order（闸只作用于最终订单）两位置，
-按牛市/熊市/震荡分桶。用法 python smalltools/resonance_pipeline_bt.py --count 40；
+按牛市/熊市/震荡分桶。用法 python smalltools/resonance/resonance_pipeline_bt.py --count 40；
 输出 data/_stats/resonance_pipeline_bt.json。
 
 ### resonance_range.py / resonance_order.py / resonance_executor.py  共振动态挂单→真实下单（2026-11-18）
 用户口径：卖共振前不卖；买价按实时趋势两手准备（向下挂低吸档、向上挂中档、尾盘上调抢成交）。
-- resonance_range.py：低吸区间预测（复用做T振幅中位+up_share，上界锁MA10/MA20更低者下方，绝不追高）。用法 python smalltools/resonance_range.py sh600188 [--idx 62] [--strength 4]。
-- resonance_order.py：动态挂单决策（实时价≤下沿 BUY_NOW / 趋势向下 ORDER_LOW / 向上 ORDER_MID / 尾盘≥14:30 ORDER_TAIL）。用法 python smalltools/resonance_order.py sh600188 [--price 17.5] [--hm 10:30]。
+- resonance_range.py：低吸区间预测（复用做T振幅中位+up_share，上界锁MA10/MA20更低者下方，绝不追高）。用法 python smalltools/resonance/resonance_range.py sh600188 [--idx 62] [--strength 4]。
+- resonance_order.py：动态挂单决策（实时价≤下沿 BUY_NOW / 趋势向下 ORDER_LOW / 向上 ORDER_MID / 尾盘≥14:30 ORDER_TAIL）。用法 python smalltools/resonance/resonance_order.py sh600188 [--price 17.5] [--hm 10:30]。
 - resonance_executor.py：真实下单执行器（候选有效性过滤→动态挂单→_live_trade_switch三闸→_trade_gateway qmt/paper；卖共振→次日开盘卖）。用法 --check（只看候选）/ --dry（paper记账）/ 默认走闸；--sell（卖信号）。台账 data/_resonance_orders.jsonl。已挂 publish 守护每轮（默认 paper，三闸全开才真单）。
 - 全池实证 data/_stats/resonance_order_bt.json：动态挂单胜率54.2%/+1.71%（vs 收盘买39.4%/+0.50%），有效性过滤后+1.85%；成交率30%。口径对比 data/_stats/resonance_pnl_method.json。
 
@@ -1278,7 +1278,7 @@ APK 镜像 = strategy/topology/nodes/ResonanceGateNode.kt + NodeRegistry 注册�
 PC exe 专属（APK 不真实下单）。配置单一源 data/_resonance_config.json（GUI 可改：仓位上限50000/半仓0.5/股价≤50/只做1只）；
 resonance_quality.py 候选评分 = 0.35趋势+0.35有效性+0.20基本面代理+0.10共振强度，只选最优一只；
 resonance_trade_tab.py = 雷达→共振交易 tab（仓位/持仓显示+可改参数+候选质量+三模式 WEB_SIM/API_SIM/API_LIVE）。
-用法 python smalltools/resonance_config.py [--set capital_limit=30000 position_ratio=0.6]；默认可用=50000×0.5=25000。
+用法 python smalltools/resonance/resonance_config.py [--set capital_limit=30000 position_ratio=0.6]；默认可用=50000×0.5=25000。
 
 ### bt_regression_select.py  选股链路回溯验证（2026-11-19）
 删除板块轮动/预备队/关注池脚本后的回归自检：core模块import、8信号(含TREND)、埋伏近5日、候选评分、
@@ -1295,7 +1295,7 @@ groups结构、push_latest无rotation/prepared，6项全PASS。
 全池700只 A/B 对照（信号预计算5变体共享）。结论：两改动均无提升——
 baseline(现状阈值3) 均+1.021%/稳健+0.607%/盈亏比1.84 全面优于去重变体(1.72~1.81)，
 RSI6>80否决与baseline完全一致(买点天然不在超买区)。按「有提升才改」约定不改生产。
-用法 python smalltools/resonance_dedupe_ab.py [--max-codes 700]；输出 data/_stats/resonance_dedupe_ab.json。
+用法 python smalltools/resonance/resonance_dedupe_ab.py [--max-codes 700]；输出 data/_stats/resonance_dedupe_ab.json。
 分析全文 docs/refer_docs/20261120_多指标共振买卖点体系.md。
 
 ### reversal_signal_bt.py  底部反转形态收益回测+接选股链（2026-11-20）

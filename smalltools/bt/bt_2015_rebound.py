@@ -15,9 +15,13 @@
     故 2015 样本偏向前期大盘/老股，结论为方向性参考而非全市场普查。
 """
 import os, sys, json, math
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 from collections import defaultdict
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, HERE)

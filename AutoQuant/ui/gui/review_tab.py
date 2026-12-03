@@ -528,7 +528,7 @@ class ReviewTab(QWidget):
         path = os.path.join(_data_dir(), "_dividend_watch.json")
         if not os.path.isfile(path):
             self.table.setRowCount(0)
-            self.status.setText("状态: 没有高息结果（先跑 python smalltools/dividend_watch.py --daily）")
+            self.status.setText("状态: 没有高息结果（先跑 python smalltools/dividend/dividend_watch.py --daily）")
             self.note.setText("文件：%s" % path)
             return
         try:

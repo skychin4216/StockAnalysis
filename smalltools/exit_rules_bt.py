@@ -25,8 +25,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
 import kline_store as K
 import phase4_indicators as PI
-from sector_extra_map import EXTRA_SECTORS
-from wave_sector_atr_fit import build
+from sector.sector_extra_map import EXTRA_SECTORS
+from wave.wave_sector_atr_fit import build
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'exit_rules_bt.json')
 COST = 0.3

@@ -9,7 +9,11 @@
 替代：旧的东财 push2his/push2 ETF 资金流（本机不可达，已废弃，改走腾讯实时量）。
 """
 import os, sys, json, datetime
-HERE = os.path.dirname(os.path.abspath(__file__))
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:

@@ -52,7 +52,7 @@ def bench_of(code, name="", sector=""):
 
 
 def _signal_points(snaps):
-    from resonance_signals import _signal_points as f  # noqa: PLC0415  延迟导入避免循环
+    from resonance.resonance_signals import _signal_points as f  # noqa: PLC0415  延迟导入避免循环
     return f(snaps)
 
 

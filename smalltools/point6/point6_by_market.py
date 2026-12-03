@@ -10,10 +10,16 @@
 输出：data/_stats/point6_by_market.json
 """
 from __future__ import print_function
+import os
+import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import json, os, sys, statistics, collections
 
 # 2026-12-02：搬到 point6/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE = TOOLS
 _TOOLS = os.path.dirname(_HERE)
 _ROOT = os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
@@ -23,10 +29,10 @@ HERE = _TOOLS
 ROOT = _ROOT
 
 import kline_store as K
-from sector_extra_map import EXTRA_SECTORS
-from wave_sector_atr_fit import build, exit_atr
-import wave_point6 as P6
-from market_index_gate import market_of, HIGH_DIV_BOARDS
+from sector.sector_extra_map import EXTRA_SECTORS
+from wave.wave_sector_atr_fit import build, exit_atr
+from wave import wave_point6 as P6 
+from market.market_index_gate import market_of, HIGH_DIV_BOARDS
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'point6_by_market.json')
 COST = 0.3

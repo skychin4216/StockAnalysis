@@ -8,9 +8,9 @@
 --------
 ① K 线维护：`kline/kline_rebuild.py`（价格事实源体检/重建）+ `kline/kline_expand_highdiv.py`（高息池补全）
 ② 云同步：`push_bundle.py --upload` / `cloud_upload_params.py` / `cloud_upload_db.py` /
-   `push_bigfile.py`（USB 直推免流量）/ `cloud_download.py`（拉手机上传包）
-③ 事件与新闻：`event_kb.py`（活跃宏观事件）/ `offhour_watch.py --drain`（非交易时段新闻池）/
-   `refer_docs_watch.py`（外部资料台账）/ `news_watch.py --links`（新闻留档）
+   `tools/push_bigfile.py`（USB 直推免流量）/ `cloud_download.py`（拉手机上传包）
+③ 事件与新闻：`news/event_kb.py`（活跃宏观事件）/ `news/offhour_watch.py --drain`（非交易时段新闻池）/
+   `tools/refer_docs_watch.py`（外部资料台账）/ `news/news_watch.py --links`（新闻留档）
 """
 import json
 import os
@@ -193,10 +193,10 @@ class CloudPanel(_Runner):
                      lambda: self.run("cloud/cloud_upload_db.py", [], "上传 market_data.db"),
                      "170MB，慢；能用 USB 直推就用右边那个")
         self._mk_btn(lay, "🔌 USB 直推行情库",
-                     lambda: self.run("push_bigfile.py", ["db"], "adb push 行情库"),
+                     lambda: self.run("tools/push_bigfile.py", ["db"], "adb push 行情库"),
                      "adb push 到 APK 私有目录，最快")
         self._mk_btn(lay, "📋 push 清单",
-                     lambda: self.run("push_bigfile.py", ["list"], "push 清单"))
+                     lambda: self.run("tools/push_bigfile.py", ["list"], "push 清单"))
         self._mk_btn(lay, "⬇ 拉手机上传包",
                      lambda: self.run("cloud/cloud_download.py", ["--max", "1", "--merge"],
                                       "下载手机上传包"))
@@ -226,12 +226,12 @@ class IntelPanel(_Runner):
         self._mk_btn(lay, "📅 活跃事件", self._run_events,
                      "查 event_library.json 在该日生效的宏观事件")
         self._mk_btn(lay, "🧹 新闻池 drain",
-                     lambda: self.run("offhour_watch.py", ["--drain"], "消费新闻池"))
+                     lambda: self.run("news/offhour_watch.py", ["--drain"], "消费新闻池"))
         self._mk_btn(lay, "📄 外部资料扫描",
-                     lambda: self.run("refer_docs_watch.py", [], "扫描 refer_docs"),
+                     lambda: self.run("tools/refer_docs_watch.py", [], "扫描 refer_docs"),
                      "扫 E:\\Android\\refer_docs 有无新文档")
         self._mk_btn(lay, "📚 资料台账",
-                     lambda: self.run("refer_docs_watch.py", ["--list"], "台账"))
+                     lambda: self.run("tools/refer_docs_watch.py", ["--list"], "台账"))
         lay.addWidget(QLabel("留档"))
         self.links_spin = QSpinBox()
         self.links_spin.setRange(5, 200)
@@ -239,14 +239,14 @@ class IntelPanel(_Runner):
         self.links_spin.setSuffix(" 条")
         lay.addWidget(self.links_spin)
         self._mk_btn(lay, "🔗 新闻留档",
-                     lambda: self.run("news_watch.py",
+                     lambda: self.run("news/news_watch.py",
                                       ["--links", str(self.links_spin.value())], "新闻留档"))
         return lay
 
     def _run_events(self):
         import datetime
         d = (self.date_edit.text() or "").strip() or datetime.date.today().isoformat()
-        self.run("event_kb.py", [d], "活跃事件 %s" % d)
+        self.run("news/event_kb.py", [d], "活跃事件 %s" % d)
 
     def load_events_table(self):
         """静态载入事件库，直接在日志区先给一份概览（不用起进程）。"""

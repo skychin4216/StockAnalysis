@@ -31,6 +31,11 @@ import sys
 import time
 
 import os as _os, sys as _sys
+import os, sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
 _ROOT = _os.path.dirname(_TOOLS)
@@ -177,7 +182,7 @@ def regime_of(snaps):
 
 def state3_of(snaps):
     try:
-        from market_env import state3
+        from market.market_env import state3
         return state3(snaps)
     except Exception:  # noqa: BLE001
         return {"label": "中线"}

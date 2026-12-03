@@ -8,6 +8,7 @@ kline_store 偏创业板科技股(308/400)，缺银行/煤炭/电力等高股息
 from __future__ import print_function
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
+import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
 _ROOT = _os.path.dirname(_TOOLS)

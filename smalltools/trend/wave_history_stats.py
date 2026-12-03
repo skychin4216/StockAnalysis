@@ -9,9 +9,15 @@
 输出：data/_stats/wave_history_stats.json
 """
 from __future__ import print_function
+import os
+import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import argparse,json,os,sys,statistics
 
-HERE=os.path.dirname(os.path.abspath(__file__))
+HERE=TOOLS
 TOOLS=os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
@@ -19,7 +25,7 @@ for _p in (HERE, TOOLS):
 import bootstrap as _bs_path
 ROOT=_bs_path.ensure_path()
 import kline_store as K
-from resonance_signals import _sma, _signal_points
+from resonance.resonance_signals import _sma, _signal_points
 
 OUT=os.path.join(ROOT,'data','_stats','wave_history_stats.json')
 

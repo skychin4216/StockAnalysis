@@ -9,10 +9,10 @@ import sys, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
 
-import wave_point6 as P6
+from wave import wave_point6 as P6 
 from kline_store import load_store
-from wave_signal_grade import grade_signal
-from market_gate_prod import market_of, score_adjust
+from wave.wave_signal_grade import grade_signal
+from market.market_gate_prod import market_of, score_adjust
 
 CODE = 'sz000988'
 store = load_store()
@@ -35,7 +35,7 @@ for d, px, sc, parts, pt in finds:
 print('  合计 %d 次' % len(finds))
 
 # ② wave共振口径
-from wave_sector_atr_fit import build
+from wave.wave_sector_atr_fit import build
 A = build(sn)
 print('\n=== wave共振口径（下跌+折价≥3%+共振≥2，2025-10~11）===')
 c = A['c']; n = A['n']

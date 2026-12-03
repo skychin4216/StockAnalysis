@@ -185,7 +185,7 @@ def _sig_fundamental(code):
     try:
         import socket
         socket.setdefaulttimeout(8)
-        from sector_quote import quotes
+        from sector.sector_quote import quotes
         q = quotes([code]) or {}
         d = (q.get(code) or {})
         pe = d.get("pe") or d.get("pe_ttm") or d.get("PE静") or d.get("pe静")

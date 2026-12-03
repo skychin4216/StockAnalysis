@@ -16,13 +16,17 @@
   python smalltools/intraday.intraday_segment_backtest.py                   # 默认平衡样本(30票) 2025-06 起 step5
   python smalltools/intraday.intraday_segment_backtest.py --codes sh600000,sz000001 --beg 2026-01-01 --end 2026-10-24 --step 3
 """
-import os
 import sys
+import os
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import json
 import time
 import argparse
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, HERE)

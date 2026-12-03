@@ -16,6 +16,11 @@ S4 板块20日涨幅排名前1/3
 from __future__ import print_function
 import json, statistics
 import os as _os, sys as _sys
+import os, sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
@@ -25,8 +30,8 @@ for _p in (_TOOLS, _ROOT):
         _sys.path.insert(0, _p)
 import kline_store as K
 import phase4_indicators as PI
-from sector_extra_map import EXTRA_SECTORS
-from wave_sector_atr_fit import build, exit_atr
+from sector.sector_extra_map import EXTRA_SECTORS
+from wave.wave_sector_atr_fit import build, exit_atr
 
 OUT = _os.path.join(_ROOT, 'data', '_stats', 'sector_rotation_gate_bt.json')
 COST = 0.3

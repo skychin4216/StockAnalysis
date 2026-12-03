@@ -18,8 +18,14 @@
 输出 dict: action/reason/confidence/seg/vwap/dev/vol_ratio/trend/buy_px/sell_px/session_hint
 """
 from __future__ import print_function
+import os
+import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import json, os, sys, statistics, time
-HERE=os.path.dirname(os.path.abspath(__file__)); TOOLS=os.path.dirname(HERE)
+HERE=TOOLS; TOOLS=os.path.dirname(HERE)
 sys.path.insert(0,HERE); sys.path.insert(0,TOOLS)
 ROOT=os.path.dirname(TOOLS)
 from intraday.intraday_t_signal import load_minute

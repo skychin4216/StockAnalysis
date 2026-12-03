@@ -11,8 +11,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
 import kline_store as K
 import phase4_indicators as PI
-from wave_regime_gate_bt import index_states
-from wave_sector_atr_fit import exit_atr
+from wave.wave_regime_gate_bt import index_states
+from wave.wave_sector_atr_fit import exit_atr
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'pullback_gate_bt.json')
 COST = 0.3

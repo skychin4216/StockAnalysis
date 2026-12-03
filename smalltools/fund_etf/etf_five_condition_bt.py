@@ -16,8 +16,14 @@
 
 输出：data/_etf_five_condition_bt.json + 控制台摘要（含默认参数对照）。
 """
+import os
+import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import json, os, sys
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 ROOT = os.path.dirname(TOOLS)
 for _p in (HERE, TOOLS, ROOT):

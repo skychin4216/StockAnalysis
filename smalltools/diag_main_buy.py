@@ -4,9 +4,9 @@ from __future__ import print_function
 import sys, datetime, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import resonance_executor as R
-import wave_main_battle as MB
-from resonance_signals import _signal_points
+from resonance import resonance_executor as R 
+from wave import wave_main_battle as MB 
+from resonance.resonance_signals import _signal_points
 
 
 def main():

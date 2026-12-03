@@ -36,6 +36,11 @@ import sys
 import time
 
 import os as _os, sys as _sys
+import os, sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)      # smalltools/
 _ROOT = _os.path.dirname(_TOOLS)      # 仓库根
@@ -46,10 +51,10 @@ ROOT = _ROOT  # 兼容正文原变量名（搬迁到子目录后 HERE 层级+1�
 import kline_store as K
 from kline import kline_clean as KC
 import wbo_short as _wbo_short
-from wave_main_battle import is_sell as wbo_sell
-from wave_main_battle import shapes as _wbo_shapes
-from wave_system_bt import build_turn_maps as _wbo_turns
-from market_env import state3
+from wave.wave_main_battle import is_sell as wbo_sell
+from wave.wave_main_battle import shapes as _wbo_shapes
+from wave.wave_system_bt import build_turn_maps as _wbo_turns
+from market.market_env import state3
 
 # ---------- 波峰卖点加速（2026-11-30）----------
 # `is_sell()` 每次调用都对**整条序列**重算 chan3 分型 + BB/OBV 谷峰拐（实测 1.1ms/次，

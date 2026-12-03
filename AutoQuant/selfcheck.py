@@ -104,7 +104,7 @@ def t_t_range():
 
 
 def t_dividend_score():
-    import dividend_watch as DW
+    from dividend import dividend_watch as DW 
     g = [DW.grade_of(s) for s in (100, 70, 60, 55, 45, 42, 10)]
     if g[0] != "S" or g[3] != "A" or g[5] != "B":
         raise AssertionError("评级边界异常: %s" % g)
@@ -173,7 +173,7 @@ def _regex_nums(text, patterns):
 
 
 def t_sync_dividend():
-    py = _read(os.path.join(SMALL, "dividend_watch.py"))
+    py = _read(os.path.join(SMALL, "dividend/dividend_watch.py"))
     kt = _read(os.path.join(KT, "strategy", "data", "DividendScanner.kt"))
     pairs = [("MIN_DIV_YIELD", r"MIN_DIV_YIELD\s*=\s*([\d.]+)"),
              ("HIGH_DIV_YIELD", r"HIGH_DIV_YIELD\s*=\s*([\d.]+)"),
@@ -189,7 +189,7 @@ def t_sync_dividend():
 
 
 def t_sync_dip():
-    py = _read(os.path.join(SMALL, "dip_scan.py"))
+    py = _read(os.path.join(SMALL, "dip/dip_scan.py"))
     kt = _read(os.path.join(KT, "strategy", "trade", "QuantWorkbenchFragment.kt"))
     py_nums = {"streak_hot": r"st\s*>=\s*(\d+)",
                "drop_deep": r"drop\s*>=\s*(\d+)",

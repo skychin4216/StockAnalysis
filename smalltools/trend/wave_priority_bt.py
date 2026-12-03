@@ -9,8 +9,14 @@
 输出：data/_stats/wave_priority_bt.json
 """
 from __future__ import print_function
+import os
+import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import argparse, json, os, sys
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
@@ -18,8 +24,8 @@ for _p in (HERE, TOOLS):
 import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 import kline_store as K
-import resonance_signals as S
-import resonance_trade as RT
+from resonance import resonance_signals as S 
+from resonance import resonance_trade as RT 
 
 OUT = os.path.join(ROOT, "data", "_stats", "wave_priority_bt.json")
 START = "2024-01-01"

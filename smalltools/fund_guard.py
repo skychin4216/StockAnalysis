@@ -19,7 +19,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sector_quote import quotes as _quotes          # noqa: E402
+from sector.sector_quote import quotes as _quotes          # noqa: E402
 from board_peg_report import em_perf_map as _emf     # noqa: E402
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")

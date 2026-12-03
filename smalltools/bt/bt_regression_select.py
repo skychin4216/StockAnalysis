@@ -5,8 +5,12 @@ from __future__ import print_function
 import json
 import os
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, HERE)
@@ -31,10 +35,10 @@ def check(name, fn):
         print("[FAIL] %s: %s" % (name, e))
 
 def t_import():
-    import resonance_signals as S
-    import resonance_ambush as A
-    import resonance_executor as E
-    import resonance_gate as G
+    from resonance import resonance_signals as S 
+    from resonance import resonance_ambush as A 
+    from resonance import resonance_executor as E 
+    from resonance import resonance_gate as G 
     import bench_gate as B
     import candidate_resonance_filter as C
     import publish_candidates as P
@@ -42,7 +46,7 @@ def t_import():
 
 def t_signal():
     from kline_store import load_store
-    import resonance_signals as S
+    from resonance import resonance_signals as S 
     st = load_store()
     snaps = [s for s in (st.get('sh600188', {}).get('snaps') or []) if s.get('close')][-80:]
     sig = S._signal_points(snaps)
@@ -51,7 +55,7 @@ def t_signal():
     return len(sig) == 8, "8 signals=%s, last-day buys=%d (need 8 signals; TREND added)" % (len(sig), n_buy)
 
 def t_ambush():
-    import resonance_ambush as A
+    from resonance import resonance_ambush as A 
     r = A.scan(max_codes=0)
     dates = sorted(set(h['signal_date'] for g in r['groups'] for h in g['hits']))
     ok = (r.get('lookback_days') == 5 and r.get('hit_count', 0) > 0
@@ -62,7 +66,7 @@ def t_ambush():
 
 def t_quality():
     from kline_store import load_store
-    import resonance_executor as E
+    from resonance import resonance_executor as E 
     cands = E.candidates(load_store())
     return len(cands) > 0, "candidates=%d %s (need >0)" % (
         len(cands), [(x['code'], x['name']) for x in cands[:3]])

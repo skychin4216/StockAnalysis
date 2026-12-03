@@ -15,6 +15,7 @@
 from __future__ import print_function
 import sys, os
 import os as _os, sys as _sys
+import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
 _ROOT = _os.path.dirname(_TOOLS)
@@ -100,7 +101,7 @@ def score_snapshot(snaps, i=None, peak=None):
     # W 形态（wave 峰拐卖 = 硬清仓信号）
     hard=[]
     try:
-        from wave_main_battle import is_sell as _ws, is_buy as _wb
+        from wave.wave_main_battle import is_sell as _ws, is_buy as _wb
         if _ws(s): hard.append('WAVE_PEAK_SELL')
         elif _wb(s, scheme='B'): W=2
         else: W=0

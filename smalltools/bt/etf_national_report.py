@@ -16,6 +16,7 @@
 """
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
+import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
 _ROOT = _os.path.dirname(_TOOLS)
@@ -29,6 +30,10 @@ import csv
 import json
 import os
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import time
 ROOT = _ROOT
 DATA_DIR = os.path.join(ROOT, "data")

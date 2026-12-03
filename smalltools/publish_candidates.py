@@ -38,7 +38,7 @@ from industry_map import build_industry  # noqa: E402
 # 2026-11-19: 板块轮动(rotation_rotate/merge_apk_rotation)已全删——APK无此候选组 concept，
 # 龙头/行业/概念靠前票的共振趋势过滤在 APK 侧完成
 from rotation_engine import macro_div_pref, HIGH_DIVIDEND_SECTORS, oil_high, OIL_HIGH_SECTORS  # noqa: E402
-from market_context import (  # noqa: E402
+from market.market_context import (  # noqa: E402
     build_context, resonance_for, secid_of, flow_match, fetch_intraday_prices)
 import push_channel  # noqa: E402
 # 技术指标(零依赖纯 Python)：SAR/MACD/KDJ/RSI/CCI/OBV/ATR/MA 单行摘要。
@@ -561,7 +561,7 @@ def assess_positions(ctx, cache, data):
                     note = "行业资金流入 浮盈%.1f%%" % pnl
         # 除权除息提示（2026-09-29）：开盘机械下杀≠真跌，抑制恐慌止损，附做T参考
         try:
-            from dividend_drift import ex_div_check as _exd
+            from dividend.dividend_drift import ex_div_check as _exd
             _ec = _exd(sid, snaps) if snaps else {}
             if _ec.get("is_ex_div"):
                 _g = _ec.get("gap_pct")
@@ -1314,7 +1314,7 @@ def _push_wechat(title, content, cfg, email_fallback=True):
         raise
     finally:
         try:
-            import market_db as mdb
+            from market import market_db as mdb 
             conn = mdb.get_conn()
             try:
                 mdb.save_push_record(conn, slot=_slot_of() or "", kind="text",
@@ -2839,7 +2839,7 @@ def _annotate_fundamentals(img_secs):
             return
         q = {}
         try:
-            from sector_quote import quotes
+            from sector.sector_quote import quotes
             q = quotes([(sid, c6, "") for sid, c6 in secs]) or {}
         except Exception as e:  # noqa: BLE001
             ops_note("fund_quote_fail", "%s: %s" % (type(e).__name__, e))
@@ -3828,7 +3828,7 @@ def _new_strategy_section(asof):
         if _NEW_STRATEGY_CACHE["asof"] == day and _NEW_STRATEGY_CACHE["res"]:
             res = _NEW_STRATEGY_CACHE["res"]
         else:
-            import dragon_head as dh
+            from dragon import dragon_head as dh 
             res = dh.pick(date=day, with_quote=False)
             _NEW_STRATEGY_CACHE.update(asof=day, res=res)
             try:
@@ -4218,7 +4218,7 @@ def round_pages(data, ctx, cfg, old_secids=None, pos_advice=True,
                                      data.get("pool_total", 0))]
     # 2026-10-31 用户需求：通知里直接给出「跌透 / 中线 / 强势」三态周期 + 对应操作口径
     try:
-        import market_env as _ME
+        from market import market_env as _ME 
         _bench3 = ((cache or {}).get("sh000001") or (cache or {}).get("sh000300")
                    or (cache or {}).get("sz399001") or {})
         _s3 = _ME.state3_line((_bench3 or {}).get("snaps") or [])
@@ -5386,7 +5386,7 @@ def _morning_digest_pre8(dry, log=print, send_at=None):
         log("日历季节律卡失败（不阻塞）: %s" % e)
 
     try:
-        import crash_dashboard as cdash
+        from crash import crash_dashboard as cdash 
         _out, ctext = cdash.build(dash_chart=False)   # 只出文字，不出四联图
         if ctext:
             parts.append(dict(title="📉 大跌后的抄底纪律（文字）", body=ctext, paths=[]))
@@ -5557,7 +5557,7 @@ def run_pre_preheat(log=print, stop_check=None):
     """09:00 预热：K线增量下载 → 四指数先行拉取 → 情报扫描(dry 暖缓存)。"""
     log("[09:00 预热] 下载K线增量 + 四指数刷新 + 情报扫描暖缓存（美股/韩股开盘前）…")
     steps = ((PREP_DOWNLOAD, None),
-             (os.path.join(HERE, "market_scan.py"), ["--once", "--dry"]))
+             (os.path.join(HERE, "market/market_scan.py"), ["--once", "--dry"]))
     for script, extra in steps:
         if stop_check is not None and stop_check():
             return False
@@ -6005,7 +6005,7 @@ def _t_plan_push(log, dry=False, force=False, tag="", next_day=False, only_enoug
         return False
     # 2026-10-31 用户需求：通知里带上当前大盘周期（跌透/中线/强势），做T时才有个仓位基调
     try:
-        import market_env as _ME
+        from market import market_env as _ME 
         import kline_store as _KS
         _b = ((_KS.load_store_sanitized()[0] or {}).get("sh000001") or {}).get("snaps") or []
         _line3 = _ME.state3_line(_b, prefix="🧭 大盘周期")
@@ -6230,7 +6230,7 @@ def _do_round(slot, dry, use_ctx, log):
     # 2026-11-16：每轮顺带产出「强共振埋伏」JSON（近1-3日强共振买且信号日没涨），
     # 与 APK 股池/雷达埋伏页同算法（_resonance_ambush → _t_resonance）。失败不阻塞主推送。
     try:
-        import resonance_ambush as _RA
+        from resonance import resonance_ambush as _RA 
         _rr = _RA.scan_and_save(quiet=True)
         if _rr:
             log("🔥 共振埋伏：命中 %d 只 / %d 个交易日 → data/_resonance_ambush.json"
@@ -6241,7 +6241,7 @@ def _do_round(slot, dry, use_ctx, log):
     # 安全：只有 总闸 TRADE_LIVE=1 + 子闸 LIVE_RESONANCE=1才下的真单；
     # 默认（含 dry）只走 paper 网关记台账，绝不误下单。卖共振检查同理，卖信号出现前不卖。
     try:
-        import resonance_executor as _RE
+        from resonance import resonance_executor as _RE 
         _store = _RE.load_store()
         _sells = _RE.sell_candidates(_store)
         # 2026-11-22：止盈单并入（浮盈≥1.5%即卖，胜率关键；网格回测88.1%）
@@ -6268,7 +6268,7 @@ def _do_round(slot, dry, use_ctx, log):
         _cands = _RE.candidates(_store, max_items=3)
         # 2026-11-23：导出分级提醒给 APK（data/wave_alerts.json，S/A 级单独提醒）
         try:
-            import wave_alert_export as _WAE
+            from wave import wave_alert_export as _WAE 
             _ad = _WAE.export(_store)
             if _ad.get('alerts'):
                 log("⚡ 高胜率信号 %d 只：%s" % (
@@ -6383,7 +6383,7 @@ def _push_eod_summary(dry, use_ctx, log):
     # ②.75 大跌后的市场观点（2026-11-01 用户需求，参考 思路/1101+大跌后的思路.pdf）：
     #   收盘用最新数据重算「回撤分位 / 下山速度 / 3 天不新低」，给出次日抄底纪律与仓位上限。
     try:
-        import crash_dashboard as cdash
+        from crash import crash_dashboard as cdash 
         _cv, _ctext = cdash.build(dash_chart=False)
         if _ctext:
             lines.append("")
@@ -6922,7 +6922,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
             if rhythm_need_flag("dw_lunch"):
                 _dw_ok = False
                 try:
-                    import dividend_watch as _dw
+                    from dividend import dividend_watch as _dw 
                     _dwout = _dw.run_daily(upload_file=not dry, update_selection=False, log=log)
                     log("✓ 午间高息扫描完成 %d 只（via %s%s）"
                         % (len((_dwout.get("res") or {}).get("rows") or []), _dwout.get("via"),
@@ -7023,7 +7023,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                         #   原来只有手工 `--upload` 才推，守护/定时任务都不带该参数，
                         #   COS 上根本没有对象 → APK「远程 → 下载」两个包必然 404。
                         try:
-                            import sector_flow_strength as _sfs
+                            from sector import sector_flow_strength as _sfs 
                             _sst = _sfs.build()
                             _sfs.export_map(_sst)
                             if not dry:
@@ -7055,7 +7055,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                         # 2026-09-27：收盘后固化「板块资金流」时序（data/_sector_flow_daily.json
                         # 按日 key 追加固化，攒够天数后即可做「资金流入后还有多少次流入」纵向统计）
                         try:
-                            import sector_heatmap as _sector_heatmap
+                            from sector import sector_heatmap as _sector_heatmap 
                             _n = _sector_heatmap.save_flow_daily()
                             log("✓ 板块资金流已固化 %d 个板块 → data/_sector_flow_daily.json" % _n)
                         except Exception as e:  # noqa: BLE001
@@ -7082,7 +7082,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                         # 2026-10-27：高股息周期股埋伏（跑 DAG usecase=dividend_watch → 上传 COS）
                         #   手机「📊 量化选股 → 股息」页「☁ 拉取」读它（CloudSyncManager.downloadDividend）
                         try:
-                            import dividend_watch as _dw
+                            from dividend import dividend_watch as _dw 
                             _dwout = _dw.run_daily(upload_file=not dry, log=log)
                             _dwn = len((_dwout.get("res") or {}).get("rows") or [])
                             log("✓ 高股息扫描完成 %d 只（via %s%s）"

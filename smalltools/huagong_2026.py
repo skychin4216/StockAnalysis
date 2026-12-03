@@ -9,10 +9,10 @@ from __future__ import print_function
 import sys, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
-import wave_point6 as P6
+from wave import wave_point6 as P6 
 from kline_store import load_store
-from wave_sector_atr_fit import build, exit_atr
-from wave_atr_exit import exit_signal
+from wave.wave_sector_atr_fit import build, exit_atr
+from wave.wave_atr_exit import exit_signal
 
 CODE = 'sz000988'
 store = load_store()

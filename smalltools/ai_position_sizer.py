@@ -37,7 +37,7 @@ def _kc_dev(store, date=None):
 def _crash_on():
     """熔断是否触发。"""
     try:
-        import crash_circuit as CC
+        from crash import crash_circuit as CC 
         import kline_store as K
         st = K.load_store()
         sn = [s for s in (st.get('sh000001', {}).get('snaps') or []) if s.get('close')][-10:]

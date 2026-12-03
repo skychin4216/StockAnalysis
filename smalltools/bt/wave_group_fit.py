@@ -8,6 +8,11 @@
 from __future__ import print_function
 import argparse,json,statistics,itertools,collections
 import os as _os, sys as _sys
+import os, sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
 _ROOT = _os.path.dirname(_TOOLS)
@@ -16,8 +21,8 @@ for _p in (_TOOLS, _ROOT):
         _sys.path.insert(0, _p)
 import kline_store as K
 import phase4_indicators as PI
-from resonance_signals import _signal_points
-import wave_group_profile as GP
+from resonance.resonance_signals import _signal_points
+from wave import wave_group_profile as GP 
 
 
 def build(snaps, since='2015-01-01'):

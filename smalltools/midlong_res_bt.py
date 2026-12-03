@@ -22,11 +22,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 import kline_store as K
-import wave_trough_bt as WT
-from wave_point6 import compute_all as P6_compute, buy_point as P6_buy
-from resonance_signals import _signal_points
-from wave_system_bt import build_turn_maps
-from wave_main_battle import is_buy as wbo_buy
+from wave import wave_trough_bt as WT 
+from wave.wave_point6 import compute_all as P6_compute, buy_point as P6_buy
+from resonance.resonance_signals import _signal_points
+from wave.wave_system_bt import build_turn_maps
+from wave.wave_main_battle import is_buy as wbo_buy
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'midlong_res_bt.json')
 COST = 0.3

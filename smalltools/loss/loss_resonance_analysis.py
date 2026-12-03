@@ -9,9 +9,15 @@
 输出：data/_stats/loss_resonance_analysis.json + 控制台报告
 """
 from __future__ import print_function
+import os
+import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import json, os, sys, statistics, collections
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
@@ -19,8 +25,8 @@ import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 import kline_store as K
 import phase4_indicators as PI
-from sector_extra_map import EXTRA_SECTORS
-from wave_sector_atr_fit import build, exit_atr
+from sector.sector_extra_map import EXTRA_SECTORS
+from wave.wave_sector_atr_fit import build, exit_atr
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'loss_resonance_analysis.json')
 COST = 0.3

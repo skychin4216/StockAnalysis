@@ -19,6 +19,7 @@
 import argparse
 import datetime
 import os as _os, sys as _sys
+import os, sys
 
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
@@ -27,7 +28,7 @@ for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 
-import market_env as ME  # noqa: E402
+from market import market_env as ME # noqa: E402
 
 # 节日起始日（农历节按年硬编码；国庆/五一/元旦/清明为固定公历）
 HOLIDAYS = {

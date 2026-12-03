@@ -36,6 +36,7 @@ import statistics as st
 import time
 
 import os as _os, sys as _sys
+import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
 _ROOT = _os.path.dirname(_TOOLS)
@@ -43,8 +44,12 @@ for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 
-from sector_flow_strength import (  # noqa: E402
+from sector.sector_flow_strength import (  # noqa: E402
     feat_panel, load_hist, REGION_KEYS, _pct_rank,
 )
 

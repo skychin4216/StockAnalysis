@@ -18,10 +18,14 @@ AutoQuant 1:1 同步 · 第③步 DAG 选股 + 四周期回测
 import argparse
 import os
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 from collections import Counter
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, TOOLS)
+sys.path.insert(0, ROOT)
 
 from full_cycle_backtest import (  # noqa: E402
     INDEXES, WINDOWS, collect_signals as collect_legacy_signals,

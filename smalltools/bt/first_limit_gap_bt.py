@@ -19,6 +19,11 @@
 """
 import json
 import os as _os, sys as _sys
+import os, sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import time
 import numpy as np
 
@@ -31,7 +36,7 @@ for _p in (_TOOLS, _ROOT):
 from prod_paths import bt_accuracy_dir  # noqa: E402
 OUT = _os.path.join(_ROOT, "data", "_stats", "first_limit_gap_bt.json")
 
-import dragon_head as D  # noqa: E402
+from dragon import dragon_head as D # noqa: E402
 
 GAP_BUCKETS = [
     ("1日(连续板)", 1, 1),

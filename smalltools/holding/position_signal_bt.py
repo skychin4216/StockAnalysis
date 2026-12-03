@@ -5,8 +5,12 @@ A=三轨止盈(_dynamic_sell MID/LONG) B=五维分档(grade逐日调仓) C=仅�
 不改生产源码, 仅落 data/_stats/position_signal_bt.json.
 """
 import os, sys, json, time
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 from collections import deque
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
@@ -43,8 +47,8 @@ def precompute(snaps):
     l = [float(s['low']) for s in snaps]
     v = [float(s.get('volume') or 0) for s in snaps]
     try:
-        from wave_fractal_bt import chan3, fractal5
-        from wave_system_bt import build_turn_maps
+        from wave.wave_fractal_bt import chan3, fractal5
+        from wave.wave_system_bt import build_turn_maps
         _trA, pkA = chan3(h, l)
         trB, _pkB = fractal5(h, l)
         buy_set, sell_set = build_turn_maps(snaps)

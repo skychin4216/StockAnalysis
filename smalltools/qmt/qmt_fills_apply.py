@@ -163,7 +163,7 @@ def apply(dry=False, log=None):
             # 2026-11-25 审查P0修：真单成交后回写 wave 状态机
             # 否则 wave_sold_ratio 恒0 → ATR追踪止盈按"未卖过"处理 → 同一持仓重复卖
             try:
-                import resonance_executor as EX
+                from resonance import resonance_executor as EX 
                 EX.apply_sell_filled(code, qty, price=px,
                                      wave_action=_take_wave_action(code))
             except Exception:  # noqa: BLE001

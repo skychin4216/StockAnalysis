@@ -72,7 +72,7 @@ DAEMONS = [
     # scan 依赖 bridge；publish 依赖 scan 产出的情报。旧顺序 publish→scan→bridge 是反的。
     {"name": "bridge", "script": "daemon/bridge_daemon.py", "args": [],
      "desc": "手机桥（含data_api/relay子进程，与 scan 强依赖）"},
-    {"name": "scan", "script": "market_scan.py", "args": ["--daemon"],
+    {"name": "scan", "script": "market/market_scan.py", "args": ["--daemon"],
      "desc": "盘中情报扫描（快讯/研报/亚太）"},
     # 2026-11-07 与 APK AutoPickRhythm.DEFAULT_INTERVAL_MS=10min 及 daemon 时刻表对齐：
     # 2026-11-26：间隔可由环境变量 PUBLISH_INTERVAL 覆盖（默认600=10分钟，与APK对齐；

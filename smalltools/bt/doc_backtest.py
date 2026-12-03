@@ -17,6 +17,7 @@
 """
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
+import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
 _ROOT = _os.path.dirname(_TOOLS)
@@ -26,6 +27,10 @@ for _p in (_TOOLS, _ROOT):
 # --- 引导块结束 ---
 
 import os, re, json, datetime
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import numpy as np
 import pandas as pd
 from smalltools.kline_store import load_store

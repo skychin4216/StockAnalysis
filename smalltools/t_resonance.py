@@ -20,7 +20,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from resonance_engine_bt import signal_points  # noqa: E402
+from resonance.resonance_engine_bt import signal_points  # noqa: E402
 
 WIN = 3          # 统计窗口（交易日）
 MIN_STRONG = 3   # 强共振阈值：≥3（想更严改 4，见 _t_decision.decide 的 resonance_min）

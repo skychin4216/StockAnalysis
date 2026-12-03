@@ -2,7 +2,7 @@
 """高息埋伏（PC · 工作台内页；2026-10-29 由「高股息」更名「高息」与 APK 同步）
 
 对应 PDF《高股息周期股埋伏策略》+ `dividend_cycle_bt.py` 的回测结论，落在
-`smalltools/dividend_watch.py`（算法单一事实源），本页只做展示与动作：
+`smalltools/dividend/dividend_watch.py`（算法单一事实源），本页只做展示与动作：
 
     每日扫描（银行/煤炭/石油/钢铁/电力/高速/港口/建材/化工 + 消费高息）
     → 股息率 × 位置 × 深跌 × 分红连续性 打分
@@ -34,7 +34,7 @@ GRADE_COLOR = {"S": QColor(198, 40, 40), "A": QColor(230, 126, 34),
 UP = QColor(229, 77, 66)
 DOWN = QColor(45, 178, 76)
 
-# 2026-10-29 用户口径（与 smalltools/dividend_watch.py、APK DividendScanner 同值）：
+# 2026-10-29 用户口径（与 smalltools/dividend/dividend_watch.py、APK DividendScanner 同值）：
 # HIGH_YIELD_LINE 5.0% = 高息线/表格分隔线（用户二次上调 4.0→5.0）；
 # LOW_YIELD_LINE 2.0% = 入池底线 ≈ 银行定存利率
 HIGH_YIELD_LINE = 5.0
@@ -42,11 +42,11 @@ LOW_YIELD_LINE = 2.0
 
 
 def _dh():
-    """惰性导入 smalltools/dividend_hold.py（持仓分红操盘卡）。"""
+    """惰性导入 smalltools/dividend/dividend_hold.py（持仓分红操盘卡）。"""
     p = os.path.abspath(SMALL)
     if p not in sys.path:
         sys.path.insert(0, p)
-    import dividend_hold as DH
+    from dividend import dividend_hold as DH 
     return DH
 
 
@@ -72,11 +72,11 @@ class _TextDialog(QDialog):
 
 
 def _dw():
-    """惰性导入 smalltools/dividend_watch.py（算法源）。"""
+    """惰性导入 smalltools/dividend/dividend_watch.py（算法源）。"""
     p = os.path.abspath(SMALL)
     if p not in sys.path:
         sys.path.insert(0, p)
-    import dividend_watch as DW
+    from dividend import dividend_watch as DW 
     return DW
 
 

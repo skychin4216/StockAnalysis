@@ -205,7 +205,7 @@ def extra_filter(code, name, r, period, cache, all_dates, date_to_idx, asof):
     #    默认 SECTOR_GATE=False（保守），设 SECTOR_GATE=1 开启；长线自动豁免。
     if SECTOR_GATE:
         try:
-            import sector_gate as SG                        # noqa: PLC0415
+            from sector import sector_gate as SG # noqa: PLC0415
             sec = (cache.get(code) or {}).get("industry") if cache else None
             if not sec:
                 sec = _sector_gate_sector_of(code, name)

@@ -28,6 +28,7 @@
 """
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
+import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
 _ROOT = _os.path.dirname(_TOOLS)
@@ -42,9 +43,13 @@ import os
 import random
 import sqlite3
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import market_db as mdb  # noqa: E402
+sys.path.insert(0, TOOLS)
+from market import market_db as mdb # noqa: E402
 
 OUT = os.path.join(_ROOT,
                    "AutoQuant", "backtest_logs", "_dip_crossstar_report.md")

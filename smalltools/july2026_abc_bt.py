@@ -19,8 +19,8 @@ import argparse,json,os,sys,statistics
 HERE=os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0,HERE); ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
 import kline_store as K
-import resonance_signals as S
-import market_env as M
+from resonance import resonance_signals as S 
+from market import market_env as M 
 import phase_core as P
 
 OUT=os.path.join(ROOT,'data','_stats','july2026_abc_bt.json')

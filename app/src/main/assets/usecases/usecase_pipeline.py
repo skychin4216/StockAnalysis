@@ -4666,7 +4666,7 @@ def _generate_orders(ctx, node, inputs):
     # 历史高胜率的选股链路保持原样。envAdaptive=false 可关闭。
     if str(node.config.get("envAdaptive", "true")).lower() != "false":
         try:
-            import market_env as _market_env
+            from market import market_env as _market_env 
             bench = (cache.get("sh000001") or cache.get("sh000300") or {}).get("snaps") or []
             _env = _market_env.env_of(bench)
             _mp0, _bp0 = max_pos60, set(bypass)
@@ -4688,7 +4688,7 @@ def _generate_orders(ctx, node, inputs):
     if str(os.environ.get("PHASE_BEAR_REBOUND", "1")).strip().lower() not in (
             "0", "off", "false", "no"):
         try:
-            import market_env as _ME_BEAR
+            from market import market_env as _ME_BEAR 
             _bear_bench = (cache.get("sh000001") or {}).get("snaps") or []
             _bear_kc = (cache.get("sh000688") or {}).get("snaps") or []
             _bear_lbl = _ME_BEAR.state3(_bear_bench).get("label") if _bear_bench else ""
@@ -5641,7 +5641,7 @@ def _etf_flow_leader(ctx, node, inputs):
     except Exception as e:  # noqa: BLE001
         ctx.notes.append("[%s] ⚠ ETF 资金流不可用：%s" % (node.id, e))
     try:
-        import sector_fundflow as _sff
+        from sector import sector_fundflow as _sff 
         for b, v in sorted((_sff.fetch_board_flow() or {}).items(),
                            key=lambda kv: -(kv[1].get("main_yi") or 0))[:top_n]:
             if (v.get("main_yi") or 0) > 0:
@@ -7255,7 +7255,7 @@ def _dip_stock_signal(ctx, node, inputs):
                "drop_pct": round(drop_pct, 2), "vr": round(vr, 2) if vr else None,
                "rightSide": right_side}
         rows.append(row)
-    # 2026-11-14 回测口径（smalltools/dip_right_side_bt.py，2018 起 25909 个超跌事件）：
+    # 2026-11-14 回测口径（smalltools/dip/dip_right_side_bt.py，2018 起 25909 个超跌事件）：
     #   左侧(不确认) 5日 +1.58%/胜52.7%/破低73.3%，右侧(收盘>MA5且翻红) 仅 +1.16%/50.8% → **硬剔除左侧反而更差**。
     # 因此 rightSide 改为**软标记**：只做展示与优先排序，不再剔除左侧标的。
     left_cnt = sum(1 for r in rows if not r["rightSide"])
@@ -8250,7 +8250,7 @@ def _sector_ambush_signal(ctx, node, inputs):
     ff_hot, ff_note = [], ""
     if inflow_sectors > 0:
         try:
-            import sector_fundflow as _sff
+            from sector import sector_fundflow as _sff 
             ff = _sff.get_sector_fundflow([b for b, _c, _s, _5, _10, _20 in ranked])
             cand = sorted(((b, float(v.get("main_yi") or 0.0)) for b, v in ff.items()),
                           key=lambda x: -x[1])
@@ -9781,7 +9781,7 @@ PL_REGISTERED = _register_pre_launch()
 
 def _register_crash_recovery():
     try:
-        from crash_recovery import _n_cr_load, _n_cr_compute, _n_cr_output
+        from crash.crash_recovery import _n_cr_load, _n_cr_compute, _n_cr_output
         @register('crash_recovery_load')
         def _cr_load(ctx, node, inputs):
             return _n_cr_load(ctx, node, inputs)
@@ -9992,7 +9992,7 @@ REVIEW_PICK_NODES_REGISTERED = _register_review_pick_nodes()
 def _register_nine_turn():
     """九转抄底节点（2026-10-25 用户需求：九转 Pipeline 必须加大盘行情）。
 
-    统计依据（`smalltools/nine_turn_market_bt.py`，719 只 / 2015-2026）：
+    统计依据（`smalltools/nine_turn.nine_turn_market_bt.py`，719 只 / 2015-2026）：
       TD9 全样本 T+5 胜率 53.1%/+1.14%；但「上证 MA20 上方」负期望（44.6%/-0.41%）；
       「MA20 下方 + 当日跌1~2%」赔率最优（56.1%/+2.79%/盈亏比1.78）；
       「MA20 下方 + 当日跌>2%」胜率 57.9% 但盈亏比仅 0.75（自由落体，禁）。
@@ -10008,7 +10008,7 @@ def _register_nine_turn():
         @register("nine_turn_scan")
         def _nine_turn_scan(ctx, node, inputs):
             try:
-                from nine_turn import scan as _scan          # noqa: PLC0415
+                from nine_turn.nine_turn import scan as _scan          # noqa: PLC0415
             except Exception as e:                            # noqa: BLE001
                 out = {"as_of": getattr(ctx, "asof", ""), "n": 0, "rows": [],
                        "signal_today": [], "note": "九转模块不可用: %s" % e}
@@ -10045,14 +10045,14 @@ NINE_TURN_REGISTERED = _register_nine_turn()
 
 
 def _register_dividend_watch():
-    """高股息周期股埋伏（2026-10-27）：算法见 smalltools/dividend_watch.py。
+    """高股息周期股埋伏（2026-10-27）：算法见 smalltools/dividend/dividend_watch.py。
 
     XML = usecases/dividend_watch_pipeline.xml（exe/PC 端跑 scan 打分；
     APK 端 DividendWatchNode 读 PC 同步的 data/_dividend_watch.json 缓存展示，
     两端共用同一份 usecase XML）。
     """
     try:
-        from dividend_watch import _n_dw_scan, _n_dw_output
+        from dividend.dividend_watch import _n_dw_scan, _n_dw_output
 
         @register("dividend_scan")
         def _dw_scan(ctx, node, inputs):
@@ -10928,7 +10928,7 @@ STREAK_GATE_REGISTERED = _register_streak_gate()
 def _register_resonance_gate():
     """个股买共振闸（2026-11-17 用户需求）：lazy import + @register 装饰器。
 
-    算法单一事实源 = smalltools/resonance_gate.py（状态）+ resonance_gate_run.py（DAG 适配）。
+    算法单一事实源 = smalltools/resonance/resonance_gate.py（状态）+ resonance_gate_run.py（DAG 适配）。
     接线：三条三态短线 XML n_d5gate → n_resgate → n_lc_boost，mode 默认 report 只记 notes；
     env RESONANCE_GATE = boost/filter 可全局切换（回测 A/B）。
     ⚠ 不能用 NODE_IMPLS["resonance_gate"] = fn 自注册 —— xml_sync_audit.py 的

@@ -18,9 +18,9 @@ if HERE not in sys.path: sys.path.insert(0,HERE)
 ROOT=os.path.dirname(HERE)
 if ROOT not in sys.path: sys.path.insert(0,ROOT)
 import kline_store as K
-import resonance_signals as S
-import resonance_quality as Q
-import resonance_trade as RT
+from resonance import resonance_signals as S 
+from resonance import resonance_quality as Q 
+from resonance import resonance_trade as RT 
 
 OUT=os.path.join(ROOT,'data','_stats','sort_policy_bt.json')
 START='2022-01-01'; MIN_BARS=70; BONUS=12.0

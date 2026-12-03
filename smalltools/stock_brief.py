@@ -39,7 +39,7 @@ def main():
         CODES = [(c, "") for c in argv]
 
     from review_tools import _Bars
-    from sector_quote import quotes
+    from sector.sector_quote import quotes
     from main_force import detect
 
     bars = _Bars()

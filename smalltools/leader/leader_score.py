@@ -18,6 +18,12 @@
   tag = evaluate(snaps, peers=[...], index_snaps=[...])["tag"]
 """
 from __future__ import print_function
+import os
+import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 
 import math
 
@@ -239,7 +245,7 @@ if __name__ == "__main__":
     import os
     import sys
 
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    sys.path.insert(0, ROOT)
     import kline_store as KS
     store = KS.load_store()
     code = sys.argv[1] if len(sys.argv) > 1 else "sh600410"

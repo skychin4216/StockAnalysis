@@ -105,7 +105,7 @@ class TradeWorkbenchTab(QWidget):
             # 仓位建议用的大盘三态（2026-11-02）：跌透/中线/强势，决定"敢卖多狠"
             self._bench = ((self.store.get("sh000001") or {}).get("snaps") or [])
             try:
-                import market_env as _me
+                from market import market_env as _me 
                 self._mkt_label = _me.state3(self._bench).get("label") or "中线"
             except Exception:  # noqa: BLE001
                 self._mkt_label = "中线"
@@ -128,7 +128,7 @@ class TradeWorkbenchTab(QWidget):
     def _refresh_market_label(self):
         """顶部显示大盘支撑位与偏向（贴近强支撑→低吸可积极；破位→谨慎）。"""
         try:
-            import market_support as ms
+            from market import market_support as ms 
             r = ms.current(self.store)
             if r.get("nearest_support"):
                 self.market_label.setText(

@@ -30,6 +30,11 @@
 from __future__ import print_function
 import io, json, statistics, time
 import os as _os, sys as _sys
+import os, sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
@@ -38,8 +43,8 @@ for _p in (_TOOLS, _ROOT):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 import kline_store as K
-from wave_system_bt import build_turn_maps
-from wave_trough_bt import troughs, trough_direction
+from wave.wave_system_bt import build_turn_maps
+from wave.wave_trough_bt import troughs, trough_direction
 from node_ablation_bt import SECTORS, fwd_ret
 
 OUT = _os.path.join(_ROOT, 'data', '_stats', 'obv_plus_bt.json')

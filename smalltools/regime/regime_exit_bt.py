@@ -26,10 +26,14 @@ import argparse
 import bisect
 import os
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import time
 
 # 2026-12-02：搬到 regime/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE = TOOLS
 _TOOLS = os.path.dirname(_HERE)
 _ROOT = os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
@@ -39,7 +43,7 @@ HERE = _TOOLS
 ROOT = _ROOT
 
 from kline_store import load_store  # noqa: E402
-import market_env as ME  # noqa: E402
+from market import market_env as ME # noqa: E402
 
 INDEX_PREFIX = ("sh000", "sz399")
 STOP_WORDS = ("ST", "退", "PT")

@@ -29,7 +29,7 @@ from collections import defaultdict
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import market_db as _market_db  # noqa: E402
+from market import market_db as _market_db # noqa: E402
 import kline_store as _kline_store
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "Referer": "https://quote.eastmoney.com/"}

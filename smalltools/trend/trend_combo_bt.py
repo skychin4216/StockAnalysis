@@ -18,9 +18,15 @@ C7 C2 + C3（双组合）
 输出：data/_stats/trend_combo_bt.json
 """
 from __future__ import print_function
+import os
+import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import json, os, sys, statistics
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
@@ -28,7 +34,7 @@ import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 import kline_store as K
 import phase4_indicators as PI
-from sector_extra_map import EXTRA_SECTORS
+from sector.sector_extra_map import EXTRA_SECTORS
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'trend_combo_bt.json')
 COST = 0.3

@@ -109,7 +109,7 @@ def main():
         codes+=list(pool.get('codes') or [])
     except Exception: pass
     try:
-        from resonance_pool import USER_LEADERS
+        from resonance.resonance_pool import USER_LEADERS
         codes+=[qmt_code(c) for c in USER_LEADERS]
     except Exception: pass
     # 持仓优先

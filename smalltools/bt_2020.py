@@ -57,7 +57,7 @@ try:
 except Exception:  # noqa: BLE001
     _HAS_DIV = False
 try:
-    from resonance_engine_bt import signal_points
+    from resonance.resonance_engine_bt import signal_points
     _HAS_RES = True
 except Exception:  # noqa: BLE001
     _HAS_RES = False
@@ -671,7 +671,7 @@ def gate_pairs(pairs, asof_cache):
         return pairs
     try:
         import regime_gate as RG
-        import market_env as ME
+        from market import market_env as ME 
     except Exception:
         return pairs
     bench = ((asof_cache or {}).get("sh000001") or (asof_cache or {}).get("sh000300")

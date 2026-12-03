@@ -15,8 +15,14 @@
     d = load_fund_klines()          # 读缓存（无则返回 {}）
     d = fetch_fund_klines(force=True)  # 强制重新拉取并写盘
 """
+import os
+import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import json, os, sys, time
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 ROOT = os.path.dirname(TOOLS)
 for _p in (HERE, TOOLS, ROOT):

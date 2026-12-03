@@ -25,7 +25,7 @@ HERE = _TOOLS
 ROOT = _ROOT
 import live_trade_switch as LTS
 import qmt_inner_config as QMT
-import resonance_executor as EX
+from resonance import resonance_executor as EX 
 
 def fills_tail(n=6):
     p=os.path.join(ROOT, 'data', '_qmt_bridge', 'fills.json')

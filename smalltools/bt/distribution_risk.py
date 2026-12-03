@@ -14,6 +14,11 @@
 from __future__ import print_function
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
+import os, sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
 _ROOT = _os.path.dirname(_TOOLS)
@@ -75,7 +80,7 @@ def multiplier(result, high=0.7, low=1.05):
 if __name__ == '__main__':
     import json, os, sys
     ROOT = _ROOT
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, TOOLS)
     import kline_store as K
     store = K.load_store()
     for code in sys.argv[1:] or ['sz000823', 'sz000593']:

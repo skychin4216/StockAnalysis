@@ -47,7 +47,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "smalltools"))
 
 from kline_store import load_store        # noqa: E402
-from dragon_head import limit_thr          # noqa: E402
+from dragon.dragon_head import limit_thr          # noqa: E402
 import fund_guard as fg                    # noqa: E402
 
 MODE = os.environ.get("SHRINK_SMALLCAP", "on").strip().lower()  # on / report / off
@@ -138,7 +138,7 @@ def scan(cache=None, asof=None, max_n=MAX_PICKS):
     # 市值走腾讯实时，不吃 _fund_cap.json 日缓存：2026-11-12 实测该缓存曾给出
     # 东山精密 3427 亿（实时 1791 亿）/ 剑桥科技 769 亿（实时 452 亿），
     # 用旧值会让「缩量低市值优先」排序完全失真。命中票最多 10 只，一批请求即可。
-    from sector_quote import quotes as _quotes
+    from sector.sector_quote import quotes as _quotes
     try:
         q = _quotes([(h["secid"], h["secid"][2:], "") for h in hits]) or {}
         for h in hits:

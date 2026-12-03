@@ -20,9 +20,9 @@ sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 import bootstrap as _bs_path
 _bs_path.ensure_path()
-from wave_main_battle import is_buy as _mb_buy, is_sell as _mb_sell, mark as _mb_mark
-from wave_system_bt import build_turn_maps
-from resonance_pool import pool_codes
+from wave.wave_main_battle import is_buy as _mb_buy, is_sell as _mb_sell, mark as _mb_mark
+from wave.wave_system_bt import build_turn_maps
+from resonance.resonance_pool import pool_codes
 
 
 def _amp_ge3(snaps, i, thr=3.0):
@@ -64,7 +64,7 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
         if code.startswith(('sh000', 'sz399')):
             continue
         if main_board:
-            from resonance_executor import is_main_board
+            from resonance.resonance_executor import is_main_board
             if not is_main_board(code):
                 continue
         snaps = [s for s in (item.get('snaps') or [])
@@ -110,7 +110,7 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
         _res_bonus, _res_note = 0, ''
         if str(os.environ.get('WBO_RES_GATE', '1')).strip().lower() not in ('0', 'off', 'false', 'no'):
             try:
-                from resonance_gate import state_of_snaps as _state_of
+                from resonance.resonance_gate import state_of_snaps as _state_of
                 _st = _state_of(snaps[:hit+1], min_strong=3, fresh=10)
                 if _st and _st.get('buy_strength', 0) >= 3 and _st.get('active_buy'):
                     _res_bonus = 8
@@ -150,13 +150,13 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
     # 2026-11-26 用户任务1：龙头+WBO+六维 接入短线（回测 L3 18笔 胜77.8%/均+13.54%）
     # 从用户点名龙头池里找「近3日涨停 + WBO买 + 六维买」的票，加 🐲龙头 特殊标记
     try:
-        from resonance_pool import USER_LEADERS
-        from wave_point6 import compute_all as _P6c, buy_point as _P6b
+        from resonance.resonance_pool import USER_LEADERS
+        from wave.wave_point6 import compute_all as _P6c, buy_point as _P6b
         for _lc, _ln in USER_LEADERS.items():
             # 2026-11-26 P1修：跟随main_board开关（机器人sz300024是创业板要排除）
             if main_board:
                 try:
-                    from resonance_executor import is_main_board
+                    from resonance.resonance_executor import is_main_board
                     if not is_main_board(_lc): continue
                 except Exception:
                     pass

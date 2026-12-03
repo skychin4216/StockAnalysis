@@ -11,7 +11,11 @@
 _hook：publish_candidates.py 在 upload_candidates + 写 _last_publish.json 后自动 Popen 调本脚本。
 """
 import os, json, sys
-HERE = os.path.dirname(os.path.abspath(__file__))
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:

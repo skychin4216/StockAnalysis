@@ -302,7 +302,7 @@ def _fund_map(codes_full):
         return out
     q = {}
     try:
-        from sector_quote import quotes
+        from sector.sector_quote import quotes
         q = quotes([(c, c[2:], "") for c in codes_full]) or {}
     except Exception as e:  # noqa: BLE001
         print("基本面行情失败: %r" % e, file=sys.stderr)

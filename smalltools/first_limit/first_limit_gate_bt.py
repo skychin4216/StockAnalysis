@@ -14,9 +14,13 @@ import collections
 import json
 import os
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, HERE)
@@ -26,7 +30,7 @@ _bs_path.ensure_path()
 OUT = os.path.join(ROOT, "data", "_stats", "first_limit_gate_bt.json")
 LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "pick_history_ledger.jsonl")
 
-import dragon_head as D            # noqa: E402
+from dragon import dragon_head as D # noqa: E402
 import first_limit_gap_bt as B     # noqa: E402
 import first_limit.first_limit_gate as G       # noqa: E402
 

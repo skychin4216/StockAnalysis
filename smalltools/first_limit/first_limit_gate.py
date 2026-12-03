@@ -30,15 +30,19 @@
 import bisect
 import os
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import threading
 import time
 
-TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = ROOT
 ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)
 
 from first_limit.limit_streak_hint import store as _store  # noqa: E402
-from dragon_head import limit_thr                          # noqa: E402
+from dragon.dragon_head import limit_thr                          # noqa: E402
 
 GAP_MIN, GAP_MAX = 6, 20
 COLD, HOT = 0.10, 0.12

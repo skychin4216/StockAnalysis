@@ -103,7 +103,7 @@ def _recent_drop(bench, n=5):
 
 def _state3(bench):
     try:
-        from market_env import state3
+        from market.market_env import state3
         return state3(bench)
     except Exception:
         return {"label": "中线", "pos60": None, "chg5": 0.0, "chg20": 0.0, "note": ""}
@@ -228,7 +228,7 @@ def apply_regime_gate(scored, cache, mode="report",
     if mode not in ("on", "report"):
         return scored, []
     try:
-        from market_env import env_of
+        from market.market_env import env_of
     except Exception:
         return scored, ["_market_env 不可用，闸门跳过"]
     bench = (cache.get("sh000001") or cache.get("sh000300") or {}).get("snaps") or []

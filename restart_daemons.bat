@@ -10,7 +10,7 @@ echo   目录: %CD%
 echo ==========================================================
 echo.
 
-set "CTL=%~dp0smalltools\_daemon_ctl.py"
+set "CTL=%~dp0smalltools\daemon\daemon_ctl.py"
 if not exist "%CTL%" (
     echo [错误] 未找到 %CTL%
     echo        请把本脚本放在 StockAnalysis 项目根目录下运行。

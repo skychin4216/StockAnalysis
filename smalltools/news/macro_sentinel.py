@@ -32,10 +32,15 @@ import argparse
 import datetime as _dt
 import json
 import os
+import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 
 import requests
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, TOOLS)
 CACHE_FILE = os.path.join(TOOLS, "_macro_sentinel_cache.json")

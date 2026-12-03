@@ -66,7 +66,7 @@ def export(include_midcap=False, include_all=True):
     # 2026-11-26：股池四页(备选/龙头/行业/概念) + 用户点名龙头票
     src4 = []
     try:
-        from resonance_pool import pool_codes, USER_LEADERS
+        from resonance.resonance_pool import pool_codes, USER_LEADERS
         src4 = [c for c, _src in pool_codes()]
         for c in USER_LEADERS:
             src4.append(c)

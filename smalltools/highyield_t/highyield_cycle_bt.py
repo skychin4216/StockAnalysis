@@ -16,16 +16,22 @@
 输出 data/_stats/highyield_cycle_bt.json
 """
 from __future__ import print_function
+import os
+import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import json, os, sys, statistics
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
 ROOT = os.path.dirname(TOOLS)
 import kline_store as K
-from wave_point6 import compute_all as P6_compute, buy_point as P6_buy
-from wave_main_battle import is_buy as wbo_buy
+from wave.wave_point6 import compute_all as P6_compute, buy_point as P6_buy
+from wave.wave_main_battle import is_buy as wbo_buy
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'highyield_cycle_bt.json')
 HOLD = 250

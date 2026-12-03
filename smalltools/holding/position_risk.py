@@ -14,7 +14,12 @@
 """
 from __future__ import print_function
 import sys, os
-HERE=os.path.dirname(os.path.abspath(__file__))
+import os
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
+HERE=TOOLS
 TOOLS=os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:
@@ -26,21 +31,21 @@ _bs_path.ensure_path()
 def _peaks(snaps):
     """BB/OBV 谷拐买点集 / 峰拐卖点集（复用 wave 单一事实源）。"""
     try:
-        from wave_system_bt import build_turn_maps
+        from wave.wave_system_bt import build_turn_maps
         return build_turn_maps(snaps)
     except Exception:
         return set(), set()
 
 
 def _wr_series(snaps, p=10):
-    from resonance_signals import _wr
+    from resonance.resonance_signals import _wr
     h=[float(s['high']) for s in snaps]; l=[float(s['low']) for s in snaps]
     c=[float(s['close']) for s in snaps]
     return _wr(h,l,c,p)
 
 
 def _kdj_j(snaps, n=9):
-    from resonance_signals import _skdj
+    from resonance.resonance_signals import _skdj
     h=[float(s['high']) for s in snaps]; l=[float(s['low']) for s in snaps]
     c=[float(s['close']) for s in snaps]
     k,d=_skdj(h,l,c,n)

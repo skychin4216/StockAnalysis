@@ -137,7 +137,7 @@ def all_candidates(store, codes=None, limit=10, main_board_only=False):
 def exit_signal(snaps, cost, strategy='WAVE', half_sold=False, peak_price=0.0, hold_days=0):
     """按策略参数出场（两套独立，参数可在各自PARAMS改）。"""
     try:
-        import wave_atr_exit as W
+        from wave import wave_atr_exit as W 
         p = WAVE_PARAMS if strategy == 'WAVE' else PULLBACK_PARAMS
         return W.exit_signal(snaps, cost, half_sold=half_sold, peak_price=peak_price,
                              hold_days=hold_days, first_k=p['first_atr'],
@@ -181,7 +181,7 @@ def index_no_new_low3(store, date):
     """上证三天不新低（PDF闸门，仅pullback用）。"""
     if 'st' not in _IDX_STATE_CACHE:
         try:
-            from wave_regime_gate_bt import index_states
+            from wave.wave_regime_gate_bt import index_states
             _IDX_STATE_CACHE['st'] = index_states(store)
         except Exception:
             _IDX_STATE_CACHE['st'] = {}
@@ -195,7 +195,7 @@ def wave_passes_gate(store, code, snaps, params=None):
     if not p.get('use_sector_gate'):
         return True, 'no_gate'
     try:
-        import wave_group_profile as GP
+        from wave import wave_group_profile as GP 
         board = GP.sector_of(code)
     except Exception:
         return True, 'no_board'

@@ -13,6 +13,7 @@ Agent 2 主题感知打分 —— 线上前向收益验证（② 验证"主题�
 """
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
+import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
 _ROOT = _os.path.dirname(_TOOLS)

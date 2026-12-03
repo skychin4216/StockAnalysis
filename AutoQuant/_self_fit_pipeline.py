@@ -559,7 +559,7 @@ def main():
     # 市场状态历史：SQLite 持久化，后续回溯/推送直接引用，避免重复判定
     state_map = build_state_map(cache, all_dates, date_to_idx)
     try:
-        from market_db import sync_market_states
+        from market.market_db import sync_market_states
         sync_market_states(state_map)
         print("市场状态历史写入 SQLite: %d 天" % len(state_map))
     except Exception as e:

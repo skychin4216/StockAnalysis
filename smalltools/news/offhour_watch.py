@@ -25,15 +25,19 @@ import datetime
 import json
 import os
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, TOOLS)
+sys.path.insert(0, ROOT)
 
-_STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+_STATE_FILE = os.path.join(TOOLS,
                            "_records", "_offhour_state.json")
 # 2026-09-17 用户口径：非交易时间只「采集 + 去重 + 存池」，推送交给 08:00 pre8
 # 与盘中 1h 节奏。采集到的新快讯落此池，次日 8:00 盘前/盘中当新闻因子消费。
-_POOL_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+_POOL_FILE = os.path.join(TOOLS,
                           "_records", "_offhour_news_pool.jsonl")
 _THROTTLE_SEC = 55 * 60          # 每小时一轮（55 分钟节流防重复）
 _SEEN_MAX = 240                  # 快讯标题指纹上限

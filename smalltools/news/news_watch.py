@@ -17,6 +17,10 @@ import json
 import os
 import re
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import time
 
 try:
@@ -24,10 +28,10 @@ try:
 except Exception:
     pass
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 import requests  # noqa: E402
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, TOOLS)
 SNAP = os.path.join(TOOLS, "_news_watch_snap.json")

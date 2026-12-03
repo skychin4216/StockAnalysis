@@ -201,12 +201,12 @@ def sector_check(names: List[str]) -> Dict[str, Dict[str, Any]]:
     """
     out: Dict[str, Dict[str, Any]] = {}
     try:
-        import sector_gate as SG                            # noqa: PLC0415
+        from sector import sector_gate as SG # noqa: PLC0415
     except Exception:                                        # noqa: BLE001
         SG = None
     flow: Dict[str, Dict[str, Any]] = {}
     try:
-        import sector_fundflow as SF                        # noqa: PLC0415
+        from sector import sector_fundflow as SF # noqa: PLC0415
         flow = SF.fetch_board_flow() or {}
     except Exception:                                        # noqa: BLE001
         pass

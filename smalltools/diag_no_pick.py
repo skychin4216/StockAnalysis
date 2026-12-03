@@ -5,9 +5,9 @@ import sys, datetime, collections, os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import resonance_executor as R
-from resonance_signals import _signal_points, is_tradeable
-import wave_main_battle as MB
+from resonance import resonance_executor as R 
+from resonance.resonance_signals import _signal_points, is_tradeable
+from wave import wave_main_battle as MB 
 
 
 def main():

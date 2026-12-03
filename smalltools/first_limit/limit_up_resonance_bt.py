@@ -11,14 +11,20 @@
 输出：data/_stats/limit_up_resonance_bt.json
 """
 from __future__ import print_function
+import os
+import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import argparse, json, os, sys
-HERE=os.path.dirname(os.path.abspath(__file__))
+HERE=TOOLS
 TOOLS=os.path.dirname(HERE)
 if HERE not in sys.path: sys.path.insert(0,HERE)
 if TOOLS not in sys.path: sys.path.insert(0,TOOLS)
 ROOT=os.path.dirname(TOOLS)
 import kline_store as K
-import resonance_signals as S
+from resonance import resonance_signals as S 
 
 OUT=os.path.join(ROOT,'data','_stats','limit_up_resonance_bt.json')
 START='2022-01-01'; MIN_BARS=70

@@ -50,7 +50,7 @@ def target_codes(extra=None):
     """高息池 94 只 + 已有高息扫描行 + 显式指定。"""
     out = set()
     try:
-        import dividend_watch as DW
+        from dividend import dividend_watch as DW 
         for names in DW.POOL_GROUPS.values():
             out.update(x[-6:] for x in str(names).split() if len(str(x)) >= 6)
     except Exception:

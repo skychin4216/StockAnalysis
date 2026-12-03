@@ -21,10 +21,10 @@ from collections import defaultdict
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
 import kline_store as K
-from sector_extra_map import EXTRA_SECTORS
-from wave_sector_atr_fit import build, exit_atr
-from wave_signal_grade import grade_signal
-from market_gate_prod import hard_gate, score_adjust
+from sector.sector_extra_map import EXTRA_SECTORS
+from wave.wave_sector_atr_fit import build, exit_atr
+from wave.wave_signal_grade import grade_signal
+from market.market_gate_prod import hard_gate, score_adjust
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'capital_backtest_2015.json')
 COST = 0.3

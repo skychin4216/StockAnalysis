@@ -26,8 +26,12 @@ import json
 import math
 import os
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE = TOOLS
 _TOOLS = os.path.dirname(_HERE)      # smalltools/
 _ROOT = os.path.dirname(_TOOLS)      # 仓库根
 for _p in (_TOOLS, _ROOT):

@@ -34,11 +34,15 @@
 import json
 import os
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import time
 from collections import defaultdict
 from functools import lru_cache
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, HERE)
@@ -54,7 +58,7 @@ IDX_PREFIX = ("sh00", "sh39", "sz39", "sh51", "sh56", "sh58", "sz15", "sz16")
 
 def thr_of(code):
     try:
-        from dragon_head import limit_thr
+        from dragon.dragon_head import limit_thr
         return limit_thr(code)
     except Exception:
         c = code.lower()

@@ -159,7 +159,7 @@ def enrich_with_history(rows: list, asof: str = "") -> list:
 
 def _sector_map() -> dict:
     try:
-        import dragon_head as D
+        from dragon import dragon_head as D 
         return D.load_sector_map()
     except Exception:
         return {}

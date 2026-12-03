@@ -546,7 +546,7 @@ def refine(rng, stock_open, market_gap=0.0, sector_chg=0.0, breadth=None,
         from t_decision import decide
         ex_div = False
         try:
-            from dividend_drift import ex_div_check
+            from dividend.dividend_drift import ex_div_check
             ctx = ex_div_check(full_code(code), snaps)
             ex_div = bool(ctx.get("is_ex_div"))
         except Exception:
@@ -600,7 +600,7 @@ def build_plan(code, lookback=20, market_shift=None):
         _label = "跌透" if _dn >= 4 else ("强势" if _up >= 6 else "中线")
         _bench = []
         try:                              # 优先用大盘三态（与选股 push 同一口径）
-            import market_env as _ME
+            from market import market_env as _ME 
             _bench = snaps_of("sh000001")
             _label = _ME.state3(_bench).get("label") or _label
         except Exception:
@@ -631,7 +631,7 @@ def build_plan(code, lookback=20, market_shift=None):
             plan["regime_note"] = "⚠️ 大盘连涨%d天（衰竭）：做T不追高，反T优先" % ms["up_streak"]
     # 除权除息检测（2026-09-29）：除权日机械下杀非真跌，不恐慌止损；做T摊成本为主
     try:
-        from dividend_drift import ex_div_check
+        from dividend.dividend_drift import ex_div_check
         ctx = ex_div_check(full_code(code), snaps) if snaps else {}
         if ctx.get("is_ex_div"):
             g = ctx.get("gap_pct")

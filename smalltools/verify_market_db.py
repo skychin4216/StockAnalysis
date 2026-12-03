@@ -15,7 +15,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import market_db as _market_db  # noqa: E402
+from market import market_db as _market_db # noqa: E402
 import kline_store as _kline_store  # noqa: E402
 
 SMALL = os.path.dirname(os.path.abspath(__file__))

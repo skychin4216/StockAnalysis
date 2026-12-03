@@ -112,7 +112,7 @@ def analyze_one(period, code, ent, asof, all_dates, date_to_idx, idx_snaps, cach
         else:
             # 事件库注入：活跃宏观事件的强受益词进 analyze 放宽通道（macroSectorKeywords）
             try:
-                from event_kb import boost_keywords  # noqa: PLC0415
+                from news.event_kb import boost_keywords  # noqa: PLC0415
                 PARAMS[period]["macroSectorKeywords"] = boost_keywords(asof)
             except Exception:
                 PARAMS[period].pop("macroSectorKeywords", None)

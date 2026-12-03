@@ -14,7 +14,7 @@ import sys, os, statistics
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
 import phase4_indicators as PI
-from sector_extra_map import EXTRA_SECTORS
+from sector.sector_extra_map import EXTRA_SECTORS
 
 
 def obv_series(c, v):

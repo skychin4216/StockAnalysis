@@ -2,6 +2,7 @@
 """用真实 _resonance_ambush.json 的埋伏信号，算 D+1~D+5 最高价相对信号日收盘收益。"""
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
+import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
 _ROOT = _os.path.dirname(_TOOLS)
@@ -11,6 +12,10 @@ for _p in (_TOOLS, _ROOT):
 # --- 引导块结束 ---
 
 import sys, json, io, os, statistics
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 from kline_store import load_store
 
 st = load_store()

@@ -44,7 +44,7 @@ for _p in (HERE, ROOT):
         sys.path.insert(0, _p)
 
 import auction_leader as AL  # noqa: E402
-import dragon_head as D  # noqa: E402
+from dragon import dragon_head as D # noqa: E402
 
 DATA = os.path.join(ROOT, "data")
 BT_JSON = os.path.join(DATA, "_stats", "auction_leader_bt.json")

@@ -48,7 +48,7 @@ HERE = _TOOLS
 ROOT = _ROOT
 sys.path.insert(0, HERE)
 
-import sector_fundflow as sff  # noqa: E402
+from sector import sector_fundflow as sff # noqa: E402
 import push_channel  # noqa: E402
 
 # 数据资产
@@ -1022,8 +1022,8 @@ def run_once(force_push=False, dry=False):
     # 2026-11-20 暴跌熔断自动清仓（受 CRASH_AUTO_EXIT 开关控制，默认关）
     # 大盘单日<=-3%或3日<=-6% → 立即清掉真仓(备份后写回)，等C浪买点再进。
     try:
-        import crash_circuit as _CC
-        import crash_auto_exit as _CAE
+        from crash import crash_circuit as _CC 
+        from crash import crash_auto_exit as _CAE 
         import kline_store as _KST
         if _CAE.enabled():
             _st = _KST.load_store()

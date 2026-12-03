@@ -36,7 +36,7 @@ def main():
     d = clean_obj(d)
     # 刷新wave_alerts
     try:
-        import wave_alert_export as X
+        from wave import wave_alert_export as X 
         d['wave_alerts'] = X.export()
     except Exception as e:
         print('wave_alerts刷新失败', e)

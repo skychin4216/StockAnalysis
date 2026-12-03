@@ -390,7 +390,7 @@ def update(with_kline=True):
         ent["n"] = len(ent["funds"])
     # 2026-10-12: low-PEG / high-growth monitor (reuse project fundamentals; silent on failure)
     try:
-        from sector_quote import quotes as _sq
+        from sector.sector_quote import quotes as _sq
         _q = _sq([(c, "", "") for c in stock_map.keys()])
     except Exception:
         _q = {}

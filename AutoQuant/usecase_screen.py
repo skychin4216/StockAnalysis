@@ -75,7 +75,7 @@ def _market_stake(cache, asof):
     """
     label = "中线"
     try:
-        from market_env import state3
+        from market.market_env import state3
         snaps = (cache.get("sh000001") or {}).get("snaps") or []
         if not snaps:
             snaps = (cache.get("sh000300") or {}).get("snaps") or []

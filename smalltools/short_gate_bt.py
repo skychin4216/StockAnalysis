@@ -16,7 +16,7 @@ import json, os, sys, statistics
 HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
 ROOT=os.path.dirname(HERE)
 import kline_store as K
-from wave_main_battle import is_buy as wbo_buy
+from wave.wave_main_battle import is_buy as wbo_buy
 OUT=os.path.join(ROOT,'data','_stats','short_gate_bt.json')
 COST=0.2
 POL=('G0_none','G1_pass5','G2_vol_up','G3_obv_up','G4_all','G5_vol_dry')

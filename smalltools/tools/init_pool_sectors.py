@@ -6,6 +6,7 @@
 """
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
+import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
 _ROOT = _os.path.dirname(_TOOLS)
@@ -22,7 +23,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(_ROOT, "AutoQuant", "ui"))
 from backtest_guangmo import fetch_east, fetch_tencent
-import market_db as _market_db
+from market import market_db as _market_db 
 from hot_sector_config import HOT_SECTOR_CONFIG
 import kline_store as _kline_store
 

@@ -161,7 +161,7 @@ def board_state(code, store=None):
     label = "中线"
     if snaps:
         try:
-            import market_env as ME  # noqa: PLC0415
+            from market import market_env as ME # noqa: PLC0415
             label = (ME.state3(snaps) or {}).get("label") or "中线"
         except Exception:  # noqa: BLE001
             label = "中线"
@@ -354,7 +354,7 @@ if __name__ == "__main__":
     ap.add_argument("--label", default="中线")
     a = ap.parse_args()
     import t_range as TR
-    import market_env as ME
+    from market import market_env as ME 
     import kline_store as KS
     codes = a.codes or [h.get("code") for h in
                         (TR.batch.__globals__.get("load_holdings")() if False else [])]

@@ -15,18 +15,24 @@
 输出 data/_stats/wave_peak_trough_core.json
 """
 from __future__ import print_function
+import os
+import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import json, os, sys, statistics
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
 import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 import kline_store as K
-import wave_trough_bt as WT
-from wave_point6 import compute_all as P6_compute, buy_point as P6_buy
-from wave_system_bt import build_turn_maps, index_dev, index_gate, ma_of, IDX_OF
+from wave import wave_trough_bt as WT 
+from wave.wave_point6 import compute_all as P6_compute, buy_point as P6_buy
+from wave.wave_system_bt import build_turn_maps, index_dev, index_gate, ma_of, IDX_OF
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'wave_peak_trough_core.json')
 COST = 0.3

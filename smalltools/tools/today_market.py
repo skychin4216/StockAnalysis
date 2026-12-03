@@ -2,6 +2,7 @@
 """今日大盘综合分析：实时涨跌 + 分时走势 + 日线技术指标(MA/MACD/RSI/量能)"""
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
+import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
 _ROOT = _os.path.dirname(_TOOLS)

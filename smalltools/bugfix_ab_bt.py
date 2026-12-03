@@ -28,7 +28,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 import kline_store as K
-import resonance_signals as S
+from resonance import resonance_signals as S 
 
 OUT = os.path.join(ROOT, "data", "_stats", "bugfix_ab_bt.json")
 DIRTY_DATE = "2026-11-13"

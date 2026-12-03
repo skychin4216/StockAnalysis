@@ -15,9 +15,15 @@
 出场：持有5日收盘卖（现实口径），成本0.2%
 """
 from __future__ import print_function
+import os
+import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import json, os, sys, statistics
 # 2026-12-03：从 yao/ 归并到 leader/，HERE 固定 smalltools 根，ROOT 固定仓库根。
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE = TOOLS
 _TOOLS = os.path.dirname(_HERE)
 _ROOT = os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
@@ -27,7 +33,7 @@ HERE = _TOOLS
 ROOT = _ROOT
 ROOT = _ROOT
 import kline_store as K
-from wave_main_battle import is_buy as wbo_buy
+from wave.wave_main_battle import is_buy as wbo_buy
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'yao_pattern_bt.json')
 POL = ('Y0_base','Y1_trend','Y2_rebound','Y3_trend_wbo','Y4_rebound_turn','Y5_both')

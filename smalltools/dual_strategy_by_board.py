@@ -15,10 +15,10 @@ import json, os, sys, statistics
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
 import kline_store as K
-from sector_extra_map import EXTRA_SECTORS
-from wave_sector_atr_fit import build, exit_atr
-import wave_point6 as P6
-from market_index_gate import HIGH_DIV_BOARDS
+from sector.sector_extra_map import EXTRA_SECTORS
+from wave.wave_sector_atr_fit import build, exit_atr
+from wave import wave_point6 as P6 
+from market.market_index_gate import HIGH_DIV_BOARDS
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'dual_strategy_by_board.json')
 COST = 0.3

@@ -16,7 +16,7 @@ sys.path.insert(0, HERE)
 
 import review_tools as RT
 from technicals import analyze
-import sector_quote as SQ
+from sector import sector_quote as SQ 
 import board_peg_report as BP
 import chip_dist as CD
 

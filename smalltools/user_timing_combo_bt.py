@@ -12,7 +12,7 @@ import argparse,json,os,sys,statistics
 HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
 ROOT=os.path.dirname(HERE); sys.path.insert(0,ROOT)
 import kline_store as K
-from resonance_signals import _ema,_sma
+from resonance.resonance_signals import _ema,_sma
 OUT=os.path.join(ROOT,'data','_stats','user_timing_combo_bt.json')
 
 def stat(r):

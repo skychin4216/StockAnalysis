@@ -2,6 +2,7 @@
 """临时探针：上周（2026-10-19~23）短线链能不能选到 端侧AI / 物理AI 票。"""
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
+import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
 _ROOT = _os.path.dirname(_TOOLS)

@@ -14,6 +14,7 @@
 """
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
+import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
 _ROOT = _os.path.dirname(_TOOLS)
@@ -26,8 +27,12 @@ import argparse
 import json
 import os
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
 from kline_store import load_store, sanitize_snaps  # 2026-11-18 消费端消毒  # noqa: E402
 
 FWD = (5, 10, 20)
@@ -62,7 +67,7 @@ def bucket_of(d2s):
 
 
 def collect(args):
-    from resonance_gate import res_maps  # noqa: E402
+    from resonance.resonance_gate import res_maps  # noqa: E402
     store = load_store()
     # 2026-11-18 审查修：消费端消毒假跳变（±21% 复权拼接点）
     store = {c: (dict(it, snaps=sanitize_snaps(it.get("snaps") or []))

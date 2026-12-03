@@ -19,12 +19,12 @@ sys.path.insert(0, HERE)
 import bootstrap as _bs_path
 _bs_path.ensure_path()
 import kline_store as K
-from wave_system_bt import build_turn_maps
+from wave.wave_system_bt import build_turn_maps
 from multi_algo_bt import amp_ge3, stats
-from market_env import state3
-from resonance_gate import res_maps
+from market.market_env import state3
+from resonance.resonance_gate import res_maps
 try:
-    from wave_point6 import compute_all as P6_compute, sell_point as P6_sell
+    from wave.wave_point6 import compute_all as P6_compute, sell_point as P6_sell
 except Exception:
     P6_compute = P6_sell = None
 

@@ -10,16 +10,20 @@
 import json
 import os
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, TOOLS)
+sys.path.insert(0, ROOT)
 
 from backtest_guangmo import analyze_snaps, PARAMS, get_index_dir, triple_vote
 from pool_filters import extra_filter, set_filters, build_sector_ret_table, sector_ret20
 import kline_store as _kline_store
 
 CACHE = _kline_store.store_path()
-EXTRA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_aug_extra.json")
+EXTRA = os.path.join(TOOLS, "_aug_extra.json")
 
 AGRI = ["sh601952", "sh600598", "sz000998", "sz002041", "sh600354", "sz002385"]
 COAL = ["sh601001", "sh600985", "sh601898", "sh601666"]

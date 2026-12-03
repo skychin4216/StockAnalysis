@@ -6,9 +6,15 @@
 输出：data/_stats/wave_loss_detail.csv（UTF-8-BOM，Excel可直开）
 """
 from __future__ import print_function
+import os
+import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import csv, json, os, sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
@@ -16,8 +22,8 @@ import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 import kline_store as K
 import phase4_indicators as PI
-from sector_extra_map import EXTRA_SECTORS
-from wave_sector_atr_fit import build, exit_atr
+from sector.sector_extra_map import EXTRA_SECTORS
+from wave.wave_sector_atr_fit import build, exit_atr
 from sector_rotation_gate_bt import board_ret_series
 
 OUT = os.path.join(ROOT, 'data', '_stats', 'wave_loss_detail.csv')

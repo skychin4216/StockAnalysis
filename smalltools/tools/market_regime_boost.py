@@ -15,6 +15,7 @@
 from __future__ import print_function
 import os, sys
 import os as _os, sys as _sys
+import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
 _ROOT = _os.path.dirname(_TOOLS)
@@ -35,7 +36,7 @@ def kdj_j(h, l, c, n=9):
 def regime_of(market_snaps):
     """跌透=熊市 / 中线=震荡 / 强势=牛市。"""
     try:
-        from market_env import state3
+        from market.market_env import state3
         return state3(market_snaps).get('label','中线')
     except Exception:
         return '中线'
@@ -59,7 +60,7 @@ def chg20(snaps,i):
 def peak6(snaps,i):
     """六维波峰卖点（简化：OBV峰拐下 + 近20日高位）。"""
     try:
-        from wave_system_bt import build_turn_maps
+        from wave.wave_system_bt import build_turn_maps
         _,sell=build_turn_maps(snaps[:i+1])
         return any(k in sell for k in range(max(0,i-2),i+1))
     except Exception:

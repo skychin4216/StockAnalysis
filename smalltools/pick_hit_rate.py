@@ -304,7 +304,7 @@ def signals_streak(store, px, start, end):
 # ── ③ 龙头节点战法（复用 _dragon_head 打分） ──────────────────────────
 def signals_dragon(store, px, start, end, min_chg=5.0):
     import numpy as np
-    import dragon_head as D
+    from dragon import dragon_head as D 
     P = D.Panel(start=start)
     smap = D.load_sector_map()
     mcap = D.load_mcap()
@@ -355,7 +355,7 @@ def signals_dividend(px, start, end, min_yield=5.0, max_pos=35.0, cooldown=20):
         divs = (json.load(open(DIV_CACHE, encoding="utf-8")) or {}).get("data") or {}
     except Exception:
         return []
-    import dividend_watch as DW
+    from dividend import dividend_watch as DW 
     bares = []
     for v in DW.POOL_GROUPS.values():
         bares += [x for x in str(v).split() if RE_CODE6.match(x)]

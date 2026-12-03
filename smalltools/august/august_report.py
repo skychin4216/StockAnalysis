@@ -8,13 +8,17 @@
 import json
 import os
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, TOOLS)
+sys.path.insert(0, ROOT)
 from full_cycle_backtest import load_cache  # noqa: E402
 import walk_forward as wf  # noqa: E402
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 RECORD = os.path.join(TOOLS, "_records", "selected_2026-07.json")
 W_START, W_END = "2026-08-15", "2026-09-15"

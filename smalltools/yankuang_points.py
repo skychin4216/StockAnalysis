@@ -13,8 +13,8 @@ import sys, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
 import kline_store as K
-from wave_sector_atr_fit import build, exit_atr
-import wave_point6 as P6
+from wave.wave_sector_atr_fit import build, exit_atr
+from wave import wave_point6 as P6 
 
 CODE = 'sh600188'
 

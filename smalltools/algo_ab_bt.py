@@ -43,7 +43,7 @@ ROOT = os.path.dirname(HERE)
 OUT = os.path.join(ROOT, "data", "_stats", "algo_ab_bt.json")
 
 import t_position as TP  # noqa: E402
-import market_env as ME  # noqa: E402
+from market import market_env as ME # noqa: E402
 from strategy_router import pick_algo  # noqa: E402
 
 IDX = {"sh000001": "上证", "sh000688": "科创50", "sz399006": "创业板"}

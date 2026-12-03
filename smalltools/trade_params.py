@@ -205,7 +205,7 @@ def t_range(store, code, lookback=20):
         return None
     # 大盘支撑位偏向：贴近强支撑→重心上移（有大盘托）；破位→重心下移（谨慎）
     try:
-        import market_support as _ms
+        from market import market_support as _ms 
         mb = _ms.market_bias(store)
         center = _ms.apply_bias_to_center(center, mb.get("bias", 0.0), amp)
         mkt_note = "大盘%.0f 支撑%.0f(%s) 距%.1f%% 偏向%+.2f" % (

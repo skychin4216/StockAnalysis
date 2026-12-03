@@ -17,19 +17,23 @@ import json
 import os
 import re
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import time
 
 import requests
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, TOOLS)
+sys.path.insert(0, ROOT)
 from full_cycle_backtest import load_cache  # noqa: E402
-import market_db as _market_db  # noqa: E402
+from market import market_db as _market_db # noqa: E402
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 PROXIES = {"http": None, "https": None}
 API = "https://search-api-web.eastmoney.com/search/jsonp"
-OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "_news_cache.json")
+OUT = os.path.join(ROOT, "_news_cache.json")
 
 
 def _parse_jsonp(text):

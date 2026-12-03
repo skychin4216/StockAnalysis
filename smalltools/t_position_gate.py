@@ -26,7 +26,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from resonance_engine_bt import boll, wr_series, rsi_wilder, skdj  # noqa: E402
+from resonance.resonance_engine_bt import boll, wr_series, rsi_wilder, skdj  # noqa: E402
 
 # 阈值集中一处，双端镜像时同步
 PCTB_OVERBOUGHT = 0.85

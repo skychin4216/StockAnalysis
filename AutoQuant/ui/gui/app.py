@@ -1477,7 +1477,7 @@ class MainWindow(QMainWindow):
             print(f"[gui] 因子研究 tab 加载失败(不影响其它页): {_e}")
 
         # 高息埋伏（2026-10-27；2026-10-29 由「高股息」更名「高息」与 APK 同步）
-        # 算法 = smalltools/dividend_watch.py，与 APK 共用 usecase/dividend_watch_pipeline.xml
+        # 算法 = smalltools/dividend/dividend_watch.py，与 APK 共用 usecase/dividend_watch_pipeline.xml
         try:
             from ui.gui.dividend_tab import DividendTab
             self.dividend_tab = LazyTab(lambda: DividendTab(), "高息")

@@ -28,6 +28,7 @@
 from __future__ import print_function
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
+import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
 _ROOT = _os.path.dirname(_TOOLS)
@@ -42,13 +43,17 @@ import json
 import os
 import statistics
 import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 
 ROOT = _ROOT
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "smalltools"))
 
 from kline_store import load_store                     # noqa: E402
-from resonance_signals import _signal_points, _bench_code_of, BENCH_OF_CODE  # noqa: E402
+from resonance.resonance_signals import _signal_points, _bench_code_of, BENCH_OF_CODE  # noqa: E402
 
 HOLDS = (5, 10, 20)
 OUT = os.path.join(ROOT, "data", "_stats", "resonance_hold_vs_t.json")

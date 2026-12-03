@@ -220,7 +220,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 | `smalltools/offhour_watch.py` | 12KB | fed/cn/eu 分类 + ≥3 命中才 MAJOR；push=False 只采集存池；append/drain_news_pool |
 | `smalltools/daily_intel.py` | 62KB | snapshot/run_slot 加 prefetched；collect_news 走权威源 + drain_pool；其余未读 |
 | `smalltools/news_watch.py` | 14KB | collect_ext（气候/外媒/名人/研报）+ collect_authoritative（六类权威源）；源级 5min 缓存共享（同轮不重复抓同源）；全源留档 `_records/_news_links.jsonl`（url/标题去重，上限 20000），`--links N` 查看 |
-| `smalltools/market_scan.py` | 30KB | DEFAULT_INTERVAL=3600；run_once(push=)；非交易时段只采集 |
+| `smalltools/market/market_scan.py` | 30KB | DEFAULT_INTERVAL=3600；run_once(push=)；非交易时段只采集 |
 | `smalltools/event_kb.py` | 3KB | mtime cache 已实现；EVENT_JSON=app/.../event_library.json |
 | `smalltools/publish_candidates.py` | ~400KB（分段读） | 2640 行 `_macro_events_lines`；4676 行 `_offhour_watch_until`；其余分段 |
 | `.codebuddy/skills/stock-daemon/daemon_start.ps1` | 1.6KB | 启动前 Rotate-Log 归档，保留 7 份 |

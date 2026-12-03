@@ -13,6 +13,7 @@ QMT策略每轮优先处理 kline_request.json 里的票（pending状态），
 from __future__ import print_function
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
+import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
 _ROOT = _os.path.dirname(_TOOLS)

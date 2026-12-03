@@ -38,7 +38,7 @@ for _p in (HERE, AUTOQ, USECASES):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import market_db as _market_db  # noqa: E402
+from market import market_db as _market_db # noqa: E402
 from usecase_pipeline import UseCaseRunner, engine_fingerprint  # noqa: E402
 from usecase_screen import prescreen, INDEX_PREFIX  # noqa: E402
 import kline_store as _kline_store

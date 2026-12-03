@@ -33,7 +33,7 @@ import bootstrap as _bootstrap  # noqa: E402
 _bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
 from backtest_guangmo import fetch_east, fetch_tencent, HEADERS, PROXIES
 import requests
-import market_db as _market_db
+from market import market_db as _market_db 
 
 # v4 (2026-09-10): 多源分组抓取层。网络抖动东财/腾讯日K全挂时按 secid 分组
 # 轮换到健康 qfq 源(东财多host/腾讯ifzq·sqt)；单源连续失败熔断、自动迁移；

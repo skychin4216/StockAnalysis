@@ -15,6 +15,7 @@ K 线链路，自动跳过。
 """
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
+import os, sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 _TOOLS = _os.path.dirname(_HERE)
 _ROOT = _os.path.dirname(_TOOLS)
@@ -31,7 +32,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from backtest_guangmo import fetch_east, fetch_tencent  # noqa: E402
-import market_db as _market_db  # noqa: E402
+from market import market_db as _market_db # noqa: E402
 from extend_cache import merge_snaps  # noqa: E402
 import kline_store as _kline_store
 

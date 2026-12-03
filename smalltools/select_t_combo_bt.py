@@ -17,9 +17,9 @@ if HERE not in sys.path: sys.path.insert(0,HERE)
 ROOT=os.path.dirname(HERE)
 if ROOT not in sys.path: sys.path.insert(0,ROOT)
 import kline_store as K
-import resonance_signals as S
-import resonance_quality as Q
-import resonance_pool as P
+from resonance import resonance_signals as S 
+from resonance import resonance_quality as Q 
+from resonance import resonance_pool as P 
 from t_range import predict_range
 
 OUT=os.path.join(ROOT,'data','_stats','select_t_combo_bt.json')

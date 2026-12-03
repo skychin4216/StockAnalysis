@@ -41,9 +41,9 @@ ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-import market_db as mdb            # noqa: E402
+from market import market_db as mdb # noqa: E402
 import push_channel                 # noqa: E402
-from sector_quote import kline_stats, quotes   # noqa: E402
+from sector.sector_quote import kline_stats, quotes   # noqa: E402
 from prod_paths import review_dir, records_dir  # noqa: E402
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
@@ -534,7 +534,7 @@ def snapshot(slot, prefetched=None):
     }
     if slot == "pre9":
         try:
-            from market_scan import _tencent
+            from market.market_scan import _tencent
             d = _tencent(",".join(c[0] for c in KR_POOL))
             snap["kr_stocks"] = [
                 {"name": cn, "pct": d[code]["pct"], "price": d[code]["price"]}

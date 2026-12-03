@@ -34,7 +34,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import bt_2020 as BT          # noqa: E402
-import market_env as ME       # noqa: E402
+from market import market_env as ME # noqa: E402
 import regime_gate as RG      # noqa: E402
 
 HORIZONS = (5, 10, 20)

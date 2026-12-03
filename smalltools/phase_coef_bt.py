@@ -33,7 +33,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import bt_2020 as BT          # noqa: E402
-import market_env as ME       # noqa: E402
+from market import market_env as ME # noqa: E402
 import regime_gate as RG      # noqa: E402
 import gsp_diffusion as GSP   # noqa: E402
 from industry_map import build_industry  # noqa: E402

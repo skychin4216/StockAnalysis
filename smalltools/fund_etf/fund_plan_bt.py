@@ -16,8 +16,14 @@
 注意：各指数起始日不同（上证2008/创业板2010/科创502019），所有跨资产比较均按【交易日对齐】。
 输出：data/_fund_plan_bt.json + 控制台摘要。
 """
+import os
+import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import json, os, sys, math, statistics, datetime
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = TOOLS
 TOOLS = os.path.dirname(HERE)
 ROOT = os.path.dirname(TOOLS)
 for _p in (HERE, TOOLS, ROOT):

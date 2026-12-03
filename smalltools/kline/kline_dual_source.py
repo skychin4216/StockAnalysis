@@ -16,9 +16,15 @@
 失败返回 ok=False 而非抛异常（便于测试）。
 """
 from __future__ import print_function
+import os
+import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
 import json,os,sys,time,urllib.request
 
-HERE=os.path.dirname(os.path.abspath(__file__))
+HERE=TOOLS
 TOOLS=os.path.dirname(HERE)
 for _p in (HERE, TOOLS):
     if _p not in sys.path:

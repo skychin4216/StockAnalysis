@@ -22,7 +22,7 @@ param(
 $ErrorActionPreference = "Stop"
 # $PSScriptRoot = <root>/.codebuddy/skills/stock-daemon  →  上溯 3 层到项目根
 $root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
-$ctl = Join-Path $root "smalltools\daemon_ctl.py"
+$ctl = Join-Path $root "smalltools\daemon\daemon_ctl.py"
 if (-not (Test-Path $ctl)) { Write-Error "未找到统一控制层: $ctl"; exit 1 }
 python $ctl start $Daemon
 exit $LASTEXITCODE

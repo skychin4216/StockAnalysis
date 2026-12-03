@@ -13,10 +13,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 import review_tools as R
-from wave_point6 import compute_all as P6_compute, buy_point as P6_buy, is_trough
-from wave_trough_bt import troughs, trough_direction
-from wave_system_bt import build_turn_maps
-from resonance_signals import _signal_points, _resonance
+from wave.wave_point6 import compute_all as P6_compute, buy_point as P6_buy, is_trough
+from wave.wave_trough_bt import troughs, trough_direction
+from wave.wave_system_bt import build_turn_maps
+from resonance.resonance_signals import _signal_points, _resonance
 
 CODE = 'sh600103'
 

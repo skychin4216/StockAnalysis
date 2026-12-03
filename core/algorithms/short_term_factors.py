@@ -90,7 +90,7 @@ def short_term_score(secid, snaps, asof=None, market_state="OSCILLATION",
 def event_map(asof=None):
     """读 event_library 的 eff_map（活跃事件→delta）。离线可用。"""
     try:
-        from event_kb import eff_map
+        from news.event_kb import eff_map
         return eff_map(asof or "")
     except Exception:  # noqa: BLE001
         return {}
