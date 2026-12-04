@@ -50,6 +50,8 @@ object HistoryTrim {
                 val hot = dao.countHot()
                 val cold = dao.countArchive()
                 prefs.edit().putString(KEY_LAST, today).apply()
+                // 2026-12-04：归档删除后空间不会自动归还文件，按周 VACUUM 一次
+                vacuum(app, prefs, force = deleted > 0)
                 Log.i(TAG, "冷热分层完成：搬走 $deleted 行（cutoff=$cutoff），热表 $hot / 冷表 $cold")
                 Triple(deleted, hot, cold)
             } catch (e: Exception) {
@@ -57,6 +59,29 @@ object HistoryTrim {
                 null
             }
         }
+
+
+    private const val KEY_VACUUM = "last_vacuum_date"
+
+    /** VACUUM 回收空间（每周最多一次；deleted>0 时当日强制一次）。 */
+    private fun vacuum(app: Context, prefs: android.content.SharedPreferences, force: Boolean) {
+        val today = LocalDate.now()
+        val last = prefs.getString(KEY_VACUUM, "")
+        if (!force && !last.isNullOrBlank()) {
+            runCatching {
+                if (java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(last), today) < 7) {
+                    Log.d(TAG, "本周已 VACUUM，跳过")
+                    return
+                }
+            }
+        }
+        runCatching {
+            StockDatabase.getInstance(app).openHelper.writableDatabase
+                .execSQL("VACUUM")
+            prefs.edit().putString(KEY_VACUUM, today.format(DateTimeFormatter.ISO_DATE)).apply()
+            Log.i(TAG, "VACUUM 完成（回收归档后空闲页）")
+        }.onFailure { Log.w(TAG, "VACUUM 失败: ${it.message}") }
+    }
 
     /** 体检：只读统计，不动数据。 */
     suspend fun stats(ctx: Context): Pair<Int, Int>? = withContext(Dispatchers.IO) {

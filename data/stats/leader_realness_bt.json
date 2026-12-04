@@ -1,0 +1,390 @@
+{
+ "generated": "2026-12-04 23:26:52",
+ "fwd": 60,
+ "anchors": 42,
+ "topk": 10,
+ "hit_rate": 11.7,
+ "head_mean": 2.2,
+ "pool_mean": 3.25,
+ "ls45_mean": 2.66,
+ "rows": [
+  {
+   "asof": "2016-01-04",
+   "n": 405,
+   "hit": 0,
+   "topk": 10,
+   "head_mean": -11.36,
+   "pool_mean": -5.52,
+   "ls45_mean": -11.0
+  },
+  {
+   "asof": "2016-04-08",
+   "n": 399,
+   "hit": 2,
+   "topk": 10,
+   "head_mean": 6.26,
+   "pool_mean": 8.52,
+   "ls45_mean": 8.58
+  },
+  {
+   "asof": "2016-07-11",
+   "n": 409,
+   "hit": 0,
+   "topk": 10,
+   "head_mean": -14.52,
+   "pool_mean": 2.85,
+   "ls45_mean": 2.15
+  },
+  {
+   "asof": "2016-10-17",
+   "n": 413,
+   "hit": 3,
+   "topk": 10,
+   "head_mean": 5.93,
+   "pool_mean": -0.28,
+   "ls45_mean": 1.03
+  },
+  {
+   "asof": "2017-01-13",
+   "n": 424,
+   "hit": 0,
+   "topk": 10,
+   "head_mean": 5.85,
+   "pool_mean": 2.16,
+   "ls45_mean": 6.64
+  },
+  {
+   "asof": "2017-04-21",
+   "n": 438,
+   "hit": 2,
+   "topk": 10,
+   "head_mean": 12.28,
+   "pool_mean": -0.43,
+   "ls45_mean": 5.52
+  },
+  {
+   "asof": "2017-07-24",
+   "n": 445,
+   "hit": 0,
+   "topk": 10,
+   "head_mean": 3.22,
+   "pool_mean": 10.16,
+   "ls45_mean": 5.44
+  },
+  {
+   "asof": "2017-10-26",
+   "n": 457,
+   "hit": 1,
+   "topk": 10,
+   "head_mean": -4.95,
+   "pool_mean": -4.5,
+   "ls45_mean": 0.5
+  },
+  {
+   "asof": "2018-01-24",
+   "n": 470,
+   "hit": 0,
+   "topk": 10,
+   "head_mean": -17.1,
+   "pool_mean": -6.75,
+   "ls45_mean": -11.16
+  },
+  {
+   "asof": "2018-05-04",
+   "n": 492,
+   "hit": 1,
+   "topk": 10,
+   "head_mean": -4.76,
+   "pool_mean": -9.09,
+   "ls45_mean": -4.86
+  },
+  {
+   "asof": "2018-08-02",
+   "n": 499,
+   "hit": 0,
+   "topk": 10,
+   "head_mean": -7.18,
+   "pool_mean": -7.83,
+   "ls45_mean": -8.35
+  },
+  {
+   "asof": "2018-11-07",
+   "n": 507,
+   "hit": 1,
+   "topk": 10,
+   "head_mean": -3.46,
+   "pool_mean": 0.09,
+   "ls45_mean": 1.0
+  },
+  {
+   "asof": "2019-02-13",
+   "n": 520,
+   "hit": 3,
+   "topk": 10,
+   "head_mean": 20.65,
+   "pool_mean": 11.87,
+   "ls45_mean": 11.09
+  },
+  {
+   "asof": "2019-05-17",
+   "n": 523,
+   "hit": 1,
+   "topk": 10,
+   "head_mean": -1.37,
+   "pool_mean": 0.93,
+   "ls45_mean": -3.08
+  },
+  {
+   "asof": "2019-08-15",
+   "n": 533,
+   "hit": 1,
+   "topk": 10,
+   "head_mean": -1.22,
+   "pool_mean": 5.51,
+   "ls45_mean": 7.45
+  },
+  {
+   "asof": "2019-11-20",
+   "n": 550,
+   "hit": 3,
+   "topk": 10,
+   "head_mean": 37.31,
+   "pool_mean": 22.9,
+   "ls45_mean": 30.19
+  },
+  {
+   "asof": "2020-02-26",
+   "n": 564,
+   "hit": 0,
+   "topk": 10,
+   "head_mean": -23.77,
+   "pool_mean": -3.44,
+   "ls45_mean": -5.0
+  },
+  {
+   "asof": "2020-05-29",
+   "n": 575,
+   "hit": 0,
+   "topk": 10,
+   "head_mean": 19.75,
+   "pool_mean": 29.1,
+   "ls45_mean": 30.65
+  },
+  {
+   "asof": "2020-08-28",
+   "n": 585,
+   "hit": 2,
+   "topk": 10,
+   "head_mean": 3.58,
+   "pool_mean": 0.21,
+   "ls45_mean": 0.49
+  },
+  {
+   "asof": "2020-12-03",
+   "n": 608,
+   "hit": 2,
+   "topk": 10,
+   "head_mean": 9.64,
+   "pool_mean": -1.21,
+   "ls45_mean": -1.84
+  },
+  {
+   "asof": "2021-03-10",
+   "n": 627,
+   "hit": 0,
+   "topk": 10,
+   "head_mean": 0.33,
+   "pool_mean": 13.18,
+   "ls45_mean": 5.77
+  },
+  {
+   "asof": "2021-06-11",
+   "n": 642,
+   "hit": 3,
+   "topk": 10,
+   "head_mean": 33.61,
+   "pool_mean": 13.53,
+   "ls45_mean": 21.86
+  },
+  {
+   "asof": "2021-09-09",
+   "n": 660,
+   "hit": 0,
+   "topk": 10,
+   "head_mean": -17.66,
+   "pool_mean": 3.45,
+   "ls45_mean": -1.46
+  },
+  {
+   "asof": "2021-12-16",
+   "n": 687,
+   "hit": 2,
+   "topk": 10,
+   "head_mean": -0.58,
+   "pool_mean": -13.28,
+   "ls45_mean": -10.18
+  },
+  {
+   "asof": "2022-03-23",
+   "n": 708,
+   "hit": 1,
+   "topk": 10,
+   "head_mean": -6.76,
+   "pool_mean": 0.43,
+   "ls45_mean": -1.49
+  },
+  {
+   "asof": "2022-06-28",
+   "n": 720,
+   "hit": 1,
+   "topk": 10,
+   "head_mean": -3.97,
+   "pool_mean": -6.23,
+   "ls45_mean": -7.7
+  },
+  {
+   "asof": "2022-09-26",
+   "n": 733,
+   "hit": 0,
+   "topk": 10,
+   "head_mean": -13.43,
+   "pool_mean": 2.43,
+   "ls45_mean": -9.8
+  },
+  {
+   "asof": "2022-12-29",
+   "n": 750,
+   "hit": 0,
+   "topk": 10,
+   "head_mean": -1.85,
+   "pool_mean": 15.16,
+   "ls45_mean": 1.12
+  },
+  {
+   "asof": "2023-04-06",
+   "n": 767,
+   "hit": 2,
+   "topk": 10,
+   "head_mean": 0.42,
+   "pool_mean": -0.88,
+   "ls45_mean": -1.22
+  },
+  {
+   "asof": "2023-07-11",
+   "n": 772,
+   "hit": 1,
+   "topk": 10,
+   "head_mean": -2.91,
+   "pool_mean": -5.09,
+   "ls45_mean": -4.82
+  },
+  {
+   "asof": "2023-10-16",
+   "n": 790,
+   "hit": 1,
+   "topk": 10,
+   "head_mean": -13.69,
+   "pool_mean": -5.65,
+   "ls45_mean": -7.17
+  },
+  {
+   "asof": "2024-01-12",
+   "n": 802,
+   "hit": 2,
+   "topk": 10,
+   "head_mean": 18.87,
+   "pool_mean": -2.58,
+   "ls45_mean": 6.94
+  },
+  {
+   "asof": "2024-04-22",
+   "n": 809,
+   "hit": 0,
+   "topk": 10,
+   "head_mean": -12.45,
+   "pool_mean": -1.98,
+   "ls45_mean": -4.19
+  },
+  {
+   "asof": "2024-07-24",
+   "n": 811,
+   "hit": 1,
+   "topk": 10,
+   "head_mean": 24.75,
+   "pool_mean": 32.07,
+   "ls45_mean": 27.44
+  },
+  {
+   "asof": "2024-10-30",
+   "n": 812,
+   "hit": 2,
+   "topk": 10,
+   "head_mean": -18.59,
+   "pool_mean": 0.06,
+   "ls45_mean": -1.46
+  },
+  {
+   "asof": "2025-02-05",
+   "n": 816,
+   "hit": 0,
+   "topk": 10,
+   "head_mean": -0.28,
+   "pool_mean": 5.75,
+   "ls45_mean": 7.19
+  },
+  {
+   "asof": "2025-05-09",
+   "n": 821,
+   "hit": 2,
+   "topk": 10,
+   "head_mean": 24.93,
+   "pool_mean": 16.46,
+   "ls45_mean": 19.68
+  },
+  {
+   "asof": "2025-08-07",
+   "n": 823,
+   "hit": 1,
+   "topk": 10,
+   "head_mean": 11.72,
+   "pool_mean": 15.03,
+   "ls45_mean": 11.6
+  },
+  {
+   "asof": "2025-11-12",
+   "n": 827,
+   "hit": 1,
+   "topk": 10,
+   "head_mean": 8.21,
+   "pool_mean": 11.81,
+   "ls45_mean": 8.85
+  },
+  {
+   "asof": "2026-02-11",
+   "n": 829,
+   "hit": 4,
+   "topk": 10,
+   "head_mean": 53.02,
+   "pool_mean": 9.84,
+   "ls45_mean": 9.95
+  },
+  {
+   "asof": "2026-05-25",
+   "n": 837,
+   "hit": 3,
+   "topk": 10,
+   "head_mean": 4.83,
+   "pool_mean": -5.73,
+   "ls45_mean": -8.05
+  },
+  {
+   "asof": "2026-08-21",
+   "n": 838,
+   "hit": 0,
+   "topk": 10,
+   "head_mean": -31.01,
+   "pool_mean": -16.67,
+   "ls45_mean": -16.68
+  }
+ ]
+}

@@ -1,55 +1,46 @@
 {
-  "date": "2026-12-02",
+  "date": "2026-12-07",
   "recommendations": [
     {
       "code": "159928",
       "name": "消费ETF汇添富",
       "qty": 100,
-      "action": "观望",
-      "signalType": "NONE",
+      "action": "反T(高抛低吸·先卖后买)",
+      "signalType": "RT_SELL",
       "intent": "NEUTRAL",
       "strong": false,
-      "score": 40,
-      "confidence": 0.4,
+      "score": 39,
+      "confidence": 0.35,
       "priority": "LOW",
-      "signal_cn": "无",
+      "signal_cn": "反T",
       "intent_cn": "无法判断",
       "priority_cn": "低",
-      "klinePattern": "",
+      "klinePattern": "红三兵",
       "newsScore": 80,
-      "range_low": 0.69,
-      "range_high": 0.7,
-      "amp_pct": 1.71,
-      "range_pos": 41.4,
+      "range_low": 0.71,
+      "range_high": 0.72,
+      "amp_pct": 1.7,
+      "range_pos": 100.0,
       "range_10d_lo": 0.68,
       "range_10d_hi": 0.71,
-      "range_trend": "下跌",
+      "range_trend": "上升",
       "range_timing": "探底回升→正T宜14:30后买",
       "buy_tiers": [
-        0.69,
-        0.69
+        0.71,
+        0.71
       ],
       "sell_tiers": [
-        0.7,
-        0.7
+        0.72,
+        0.72
       ],
-      "note": "机构意图:无法判断(RSI 45.3; 价低于MA5/10; 末K上影线占优); K线:无; 大盘连跌7天→买区下移抓反弹; 打分:区间-15(下跌趋势弱势→观望减仓), 机构0(意图不明), 新闻+5(正面), 实时: 方向闸: 日线不足; 区间位置41.4%(下跌,10日0.68~0.71); 探底回升→正T宜14:30后买",
+      "note": "机构意图:无法判断(RSI 55.3; 价紧贴MA5/10; 末K下影线占优); K线:红三兵; 大盘连跌7天→买区下移抓反弹; 打分:区间+0(上升趋势高位超买→反T), 机构0(意图不明), K线-10(看多形态), 新闻+5(正面), 手册闸-6(未达做T门槛,不动手), 实时: 方向闸: 日线不足; 区间位置100.0%(上升,10日0.68~0.71); 探底回升→正T宜14:30后买",
       "regime": "大盘连跌7天→买区下移抓反弹",
       "swing_signal": {
         "action": "HOLD",
         "score": 0,
         "parts": []
       },
-      "intraday": {
-        "action": "HOLD",
-        "reason": "分时数据不足(<5根)",
-        "confidence": null,
-        "vwap": null,
-        "pos": null,
-        "dev": null,
-        "buy_px": null,
-        "sell_px": null
-      },
+      "intraday": null,
       "t_realtime": {
         "action": "HOLD",
         "reason": "方向闸: 日线不足",

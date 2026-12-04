@@ -34,6 +34,40 @@ def _load(p, default):
     except Exception: return default
 
 
+def _equity():
+    """账户权益（元）：优先 qmt_bridge/account.json 的 total_asset，其次环境变量，最后 10 万默认。"""
+    for name in ('account.json', 'asset.json'):
+        try:
+            d = _load(os.path.join(os.path.dirname(ORDERS), name), {})
+            for k in ('total_asset', 'totalAsset', 'asset', 'equity'):
+                v = d.get(k) if isinstance(d, dict) else None
+                if v:
+                    return float(v)
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        return float(os.environ.get('QMT_EQUITY', '100000'))
+    except ValueError:
+        return 100000.0
+
+
+def qty_for(price, equity=None, risk_pct=0.005, stop_pct=0.05, max_pos_pct=0.10):
+    """风险预算 sizing（2026-12-04）：按「单笔风险 0.5% / 止损 5%」和「单票不超 10%」取小。
+
+    原来固定 100 股：300 元票只有 3 万分之一仓位，5 元票却过重。改为：
+      风险预算 = 权益 × risk_pct，可承受股数 = 风险预算 / (价 × stop_pct)
+      仓位上限 = 权益 × max_pos_pct / 价
+    取两者较小值，向下取整到 100 股，最少 100。
+    """
+    if not price or price <= 0:
+        return 100
+    eq = float(equity if equity is not None else _equity())
+    by_risk = (eq * risk_pct) / (price * stop_pct)
+    by_pos = (eq * max_pos_pct) / price
+    lots = int(min(by_risk, by_pos) // 100)
+    return max(100, lots * 100)
+
+
 def _in_trade_window():
     """交易日 09:25~15:05 才允许下单。
 
@@ -50,7 +84,7 @@ def _in_trade_window():
     return (9 * 60 + 25) <= hm <= (15 * 60 + 5)
 
 
-def generate(max_orders=5, qty=100, require_wbo=False, dry=False, return_orders=False):
+def generate(max_orders=5, qty=None, require_wbo=False, dry=False, return_orders=False):
     """从今日候选生成 orders.json。返回生成的订单数。
 
     dry=True：只返回订单清单，不写 orders.json / 不改 state（exe「预览订单」用），
@@ -121,7 +155,8 @@ def generate(max_orders=5, qty=100, require_wbo=False, dry=False, return_orders=
             continue
         orders.append({
             'id': 'AUTO|%s|%s' % (today, bare),
-            'qmt_code': full, 'code': full, 'name': name, 'side': 'buy', 'qty': qty,
+            'qmt_code': full, 'code': full, 'name': name, 'side': 'buy',
+            'qty': qty if qty else qty_for(px),
             'price': round(px, 2), 'order_type': 'limit', 'reason': 'WBO短线候选自动模拟下单',
             'ts': time.strftime('%Y-%m-%d %H:%M:%S'), 'source': 'auto_orders',
             'tag': 'WBO_AUTO',

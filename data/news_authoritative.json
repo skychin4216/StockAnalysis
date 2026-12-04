@@ -1,23 +1,54 @@
 {
- "ts": "2026-12-01 14:26:48",
- "us_finance": [],
- "us_politics": [],
- "us_agency": [],
- "cn_finance": [
+ "ts": "2026-12-04 23:23:20",
+ "us_finance": [
   {
-   "title": "摩根大通：电池业提早减产显示2027年开局或偏审慎 予宁德时代A股“增持”评级",
-   "url": "https://finance.eastmoney.com/a/202612013943964774.html",
-   "time": "2026-12-01 13:39:51",
+   "title": "纳斯达克100指数跌幅扩大至2.5% 费城半导体指数现跌6.6%",
+   "url": "https://finance.eastmoney.com/a/202612043948107117.html",
+   "time": "2026-12-04 23:06:20",
+   "src": "eastmoney"
+  },
+  {
+   "title": "CME FedWatch：美联储12月加息预期仍为100% 但50个基点概率明显回落",
+   "url": "https://finance.eastmoney.com/a/202612043948054176.html",
+   "time": "2026-12-04 22:25:30",
+   "src": "eastmoney"
+  },
+  {
+   "title": "美国11月非农意外转负 机构对美联储后续加息路径分歧加大",
+   "url": "https://finance.eastmoney.com/a/202612043948042769.html",
+   "time": "2026-12-04 22:15:58",
    "src": "eastmoney"
   }
  ],
- "cn_politics": [
+ "us_politics": [
   {
-   "title": "【朝鲜劳动党总书记、国务委员长金正恩抵达北京】12月1日，应中共中央总书记、中华人民共和国主席习近平邀请对中国进行国事访问的朝鲜劳动党总书记",
-   "url": "https://finance.sina.cn/7x24/2026-12-01/detail-inkarhhe2996334.d.html",
-   "time": "2026-12-01 14:12:29",
+   "title": "白宫国家经济委员会主任哈塞特：如果人工智能发展放缓，GDP将略微为负。",
+   "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayurs2166205.d.html",
+   "time": "2026-12-04 23:18:07",
+   "src": "sina"
+  },
+  {
+   "title": "白宫国家经济委员会主任哈塞特：资本支出正大幅增长。",
+   "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayurs2165926.d.html",
+   "time": "2026-12-04 23:17:04",
+   "src": "sina"
+  },
+  {
+   "title": "美国中期选举后，民主党在众议院已拿下260个席位。",
+   "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayurs2165759.d.html",
+   "time": "2026-12-04 23:16:27",
    "src": "sina"
   }
  ],
+ "us_agency": [],
+ "cn_finance": [
+  {
+   "title": "中铝国际：控股股东拟增持1亿元至2亿元A股及H股股份",
+   "url": "https://finance.eastmoney.com/a/202612043948004685.html",
+   "time": "2026-12-04 21:43:28",
+   "src": "eastmoney"
+  }
+ ],
+ "cn_politics": [],
  "cn_agency": []
 }
