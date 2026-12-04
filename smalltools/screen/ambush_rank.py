@@ -249,14 +249,7 @@ def rank(top=10):
         # 2026-12-04：首板质量分（plain +3 / 上行 -1.5 / 缓升 -2.5 / 良性震荡 +2）
         try:
             from first_limit import limit_quality as _lq
-            from kline import kline_store as _K
-            _st = _K.load_store_sanitized()[0] if hasattr(_K, "load_store_sanitized") else _K.load_store()
-            _lq._CACHE = getattr(_lq, "_CACHE", {})
-            _sp = _lq._CACHE.get(r["code"])
-            if _sp is None:
-                _sp = ((_st.get(r["code"]) or {}).get("snaps") or [])
-                _lq._CACHE[r["code"]] = _sp
-            r["limit_delta"] = _lq.score_of(_sp, r["code"]).get("delta", 0.0)
+            r["limit_delta"] = _lq.score_of(_snaps_of(r["code"]), r["code"]).get("delta", 0.0)
         except Exception:  # noqa: BLE001
             r["limit_delta"] = 0.0
         reason = " · ".join("%s(%s)" % (src, why) for src, why, _b in r["hits"])

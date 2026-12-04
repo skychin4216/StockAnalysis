@@ -40,6 +40,8 @@ class StockApp : Application() {
             }
             // 2026-12-04：日线冷热分层（近 3 年热表，更早搬冷表），每日一次
             runCatching { com.chin.stockanalysis.storage.HistoryTrim.trim(this@StockApp) }
+            // 2026-12-04：USB 分片导入（push/kline/kline_snap_YYYY.jsonl.gz）
+            runCatching { com.chin.stockanalysis.storage.KlineYearImporter.importIfAny(this@StockApp) }
         }
     }
 }
