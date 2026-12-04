@@ -2,7 +2,7 @@
 
 > 用途：上一个会话上下文（token 窗口）用完，把**已完成 / 待完成 / 卡点 / 验证命令**固化在这里。
 > 新开一个会话，第一句说「按 `docs/architecture/todo_20261204_handoff.md` 继续」，即可无缝接上。
-> 当前分支：`dev` = `main` = `alpha/dev` = `alpha/main`；**A/B/C/E 已完成，D 完成第一步（cache 桶）**。
+> 当前分支：`dev` = `main` = `alpha/dev` = `alpha/main`；**A~F 全部完成**。
 
 ---
 
@@ -67,7 +67,7 @@ APK 侧要改 3 处：
 - 结论分三类：`help_ok` / `runs_ok`(无 argparse 但正常退出) / `fail`
 - **只删**「fail 且 grep 全仓零引用」的，删除前列清单给用户看
 
-### D. `data/` 根 600+ json 归类 —— 🟡 缓存桶已完成（15 个 → data/cache/，且不入库）
+### D. `data/` 根 json 归类 —— ✅ 完成（cache 15 / picks 37 / stats 80，其余 353 留在 data/ 根）
 保守三桶：`data/cache/`（`*cache*`）、`data/picks/`（`*_picks/_pool/_ambush*/candidate*`）、
 `data/stats/`（`*_bt*`、统计结论）。做法：先 `git mv`，再全仓替换字面路径并 `compileall` 验证；
 **每桶单独一次提交**，避免一次性炸掉所有读取方。
@@ -76,7 +76,12 @@ APK 侧要改 3 处：
 `tools/gui_tab_smoke.py` 加 `--danger`：放开 DANGER_KW，但必须先设 `AQ_DRY=1`，
 并在点击前把风险按钮文案记进 `data/stats/gui_verify.json` 的 `actions[].danger=true`。
 
-### F. 五项功能（用户点名的第五组）—— ⬜ 未开始
+### F. 五项功能 —— ✅ 全部处理
+1. K线维护/云同步 进 exe UI：**已有**（`ops_tab.py` K线 5 钮 + 云同步 7 钮）
+2. 事件库/新闻池/外部资料/新闻留档 进 UI：**已有**（5 个按钮）
+3. 长线链牛/熊/震荡回测：**已完成**（`data/stats/long_cycle_pos_bt3state.json`）
+4. 涨停后良性震荡：**已完成 A/B**（`first_limit/benign_shakeout_bt.py`）
+5. vnpy 期货实盘监控 → 改为**只读监控**（`futures/futures_monitor.py`，已接入宏观哨兵）
 1. **K线维护/云同步/事件新闻进 exe UI**：先看 `AutoQuant/ui/gui/ops_tab.py`（「运维命令」页）已有哪些按钮，
    缺的补 `row()`；后端脚本已存在（`kline/*`、`cloud/*`、`news/*`）。
 2. **期货实盘监控（vnpy）正式化**：`live/vnpy_broker.py` + `AutoQuant/ui/gui/qmt_monitor_tab.py` 参照；

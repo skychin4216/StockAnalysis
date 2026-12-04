@@ -387,6 +387,13 @@ def render_sentinel_lines(record_daily=True):
             ("%+.1f%%" % gp) if gp is not None else "--",
             ("%+.1f%%" % bp) if bp is not None else "--"))
     lines.append("  📊 " + "｜".join(seg))
+    # 2026-12-04：期货只读监控（股指基差 + 商品主连）→ 辅助股票情绪/板块驱动
+    try:
+        from futures import futures_monitor as _fm
+        lines.extend(_fm.render(_fm.collect()))
+    except Exception:  # noqa: BLE001
+        pass
+
     return lines
 
 
