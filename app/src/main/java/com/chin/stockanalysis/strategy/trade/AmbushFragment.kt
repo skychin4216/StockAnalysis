@@ -526,8 +526,10 @@ class AmbushFragment : Fragment() {
         parts.add("ETF持仓 内置")
         parts.add("低吸 现算")
         val gate = AmbushRank.lastGateNote
+        val cnt = AmbushRank.lastCountNote
         return "输入（全 APK 本机）：" + parts.joinToString(" · ") +
-            (if (gate.isNotBlank()) "\n🧭 $gate" else "")
+            (if (gate.isNotBlank()) "\n🧭 $gate" else "") +
+            (if (cnt.isNotBlank()) "\n📊 $cnt（雷达固定展示前 ${10} 只，闸门会先剔除熊市/无衰竭票）" else "")
     }
 
     /**

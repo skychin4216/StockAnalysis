@@ -52,6 +52,8 @@ object AmbushRank {
     /** 最近一次聚合的指数闸门摘要（供雷达页状态行显示）。 */
     @Volatile
     var lastGateNote: String = ""
+    /** 入池/展示计数（2026-12-04：解释「命中 N 只为什么只显示 M 只」） */
+    var lastCountNote: String = ""
 
     data class Row(
         val code: String,
@@ -669,7 +671,12 @@ object AmbushRank {
             a.trendBonus = m.trend
             a.trendLabel = m.trendLabel
             if (a.price <= 0) a.price = m.price
-            if (a.name.isBlank() || a.name == bare) a.name = m.name.ifBlank { bare }
+            if (a.name.isBlank() || a.name == bare) {
+                // 2026-12-04：本机无该票日线时，用 PC 备选池 names 映射兜底（修「只有代码没有名称」）
+                a.name = m.name.ifBlank {
+                    com.chin.stockanalysis.strategy.data.CandidatePool.nameOf(ctx, a.code) ?: bare
+                }
+            }
         }
 
         // 2026-11-16 用户口径：共振信号(>=3)优先；若共振票不足 top 数，
@@ -685,7 +692,7 @@ object AmbushRank {
             if (rb >= 3) score += 6.0   // 共振强加分（已 filter，这里拉开档内顺序）
             Row(
                 code = a.code,
-                name = a.name.ifBlank { a.code },
+                name = a.name.ifBlank { com.chin.stockanalysis.strategy.data.CandidatePool.nameOf(ctx, a.code) ?: a.code },
                 score = minOf(score, 99.0),
                 price = a.price,
                 zone = if (a.price > 0) "%.2f~%.2f".format(a.price * 0.98, a.price * 1.02) else "—",
@@ -719,6 +726,7 @@ object AmbushRank {
                 .thenByDescending { it.sources.size }
                 .thenBy { it.code }
         ).take(top.coerceAtLeast(1)).let { picked ->
+            lastCountNote = "入池 %d 只（全池 %d）→ 展示 %d 只".format(pool.size, metrics.size, minOf(picked.size, top))
             // 2026-11-16：若仍不足 top，从全池 metrics 补足（共振优先→主板优先→低位优先）
             if (picked.size >= top) return@let picked
             val have = picked.map { it.code.takeLast(6) }.toSet()
@@ -736,7 +744,11 @@ object AmbushRank {
                 .map { m ->
                     val lv = levelOf(m.resonanceBuy, m.consolidation != null, m.heat.bonus >= 2.0)
                     Row(
-                        code = m.code, name = m.name, price = m.price,
+                        code = m.code,
+                        name = m.name.ifBlank {
+                            com.chin.stockanalysis.strategy.data.CandidatePool.nameOf(ctx, m.code) ?: m.code
+                        },
+                        price = m.price,
                         score = 50.0 + m.trend + if (m.resonanceBuy >= 3) 6.0 else 0.0,
                         zone = if (m.price > 0) "%.2f~%.2f".format(m.price * 0.98, m.price * 1.02) else "—",
                         reason = "全池补充" + if (m.resonanceBuy >= 3) " · 🔥共振%d".format(m.resonanceBuy) else "",
