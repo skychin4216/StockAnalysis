@@ -401,7 +401,7 @@
     "_records": [
       "AutoQuant\\autoquant\\gui\\watchlist_tab.py",
       "AutoQuant\\ml_predict.py",
-      "core\\records\\__init__.py",
+      "core\\records\\_init__.py",
       "smalltools\\_apk_picks.py",
       "smalltools\\_atr_stop_backtest.py",
       "smalltools\\_august_report.py",

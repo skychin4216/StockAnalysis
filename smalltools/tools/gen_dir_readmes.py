@@ -130,7 +130,7 @@ def main():
         if name in ('__pycache__',):   # 目录 README 由本脚本生成；仓库根 tmp/output 手写
             continue
         py = [p for p in sorted(glob.glob(os.path.join(d, '*.py')))
-              if os.path.basename(p) != '__init__.py']
+              if os.path.basename(p) != '_init__.py']
         title, desc = PURPOSE.get(name, DATA_DIRS.get(name, (name, '')))
         lines = ['# `smalltools/%s` — %s' % (name, title), '',
                  desc, '']

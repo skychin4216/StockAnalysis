@@ -10,4 +10,4 @@
 
 | 脚本 | 说明 | 可直接运行 |
 |---|---|---|
-| `_factor_score_bt.py` | 因子综合打分回溯：复刻 APK FactorInsightFragment 的 12 因子打分（近250日分位 -> -1/0/+1）， | `python smalltools/_records/_factor_score_bt.py` |
+| `factor_score_bt.py` | 因子综合打分回溯：复刻 APK FactorInsightFragment 的 12 因子打分（近250日分位 -> -1/0/+1）， | `python smalltools/_records/factor_score_bt.py` |

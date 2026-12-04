@@ -438,6 +438,14 @@ def build(skip_picks=False):
         "items": items,
         "sections": list(items.values()),
     }
+    # 期货只读监控（2026-12-04）：读哨兵落盘缓存，不额外联网
+    try:
+        _fut = os.path.join(os.path.dirname(OUT), 'stats', 'futures_monitor.json')
+        if os.path.isfile(_fut):
+            with open(_fut, encoding='utf-8') as _f:
+                doc['futures'] = json.load(_f)
+    except Exception:  # noqa: BLE001
+        pass
     # 板块成分（APK 兜底）：build 与守护推送两条路径都带上
     try:
         _bm = os.path.join(os.path.dirname(OUT), "_board_members.json")

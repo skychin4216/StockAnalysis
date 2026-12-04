@@ -606,6 +606,15 @@ def run_once(force=False, dry=False, push=True):
     except Exception as e:  # noqa: BLE001
         print("宏观哨兵采集失败:", type(e).__name__, e)
         cur["sentinel"] = {}
+    # 2026-12-04：期货只读监控（股指基差 + 美股期货 + 商品主连），盘中每次扫描刷新
+    try:
+        from futures import futures_monitor as fmon
+        _f = fmon.collect()
+        cur["futures"] = _f
+        print("  " + " | ".join(fmon.render(_f)[1:]))
+    except Exception as e:  # noqa: BLE001
+        print("期货监控采集失败:", type(e).__name__, e)
+        cur["futures"] = {}
     print("[%s] 采集完成 %.1fs" % (cur["ts"], time.time() - t0))
     print("  🇺🇸 美股TOP: %s" % ", ".join(
         "%s%+.1f%%" % (r["name"], r["pct"]) for r in cur["us"][:5]))

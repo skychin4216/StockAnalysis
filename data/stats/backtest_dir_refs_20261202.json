@@ -43,7 +43,7 @@
     "AutoQuant\\usecase_screen.py",
     "AutoQuant\\verify_parity.py",
     "AutoQuant\\walk_forward.py",
-    "core\\algorithms\\__init__.py",
+    "core\\algorithms\\_init__.py",
     "core\\algorithms\\auto_trader.py",
     "core\\qmt\\WBO.py",
     "smalltools\\_ab_fit_vs_default.py",
@@ -1847,7 +1847,7 @@
      "399:from _full_cycle_backtest import market_state_trend"
     ]
    },
-   "core\\algorithms\\__init__.py": {
+   "core\\algorithms\\_init__.py": {
     "write": [],
     "read": [
      "5:- 回测：smalltools/_full_cycle_backtest.py / _walk_forward.py / _backtest_*_*.py",

@@ -9,7 +9,7 @@
 ## 1. 任务目标与红线
 
 ### 1.1 目标
-1. `smalltools/` 根目录不再堆积脚本，按功能归入 `bt/ trade/ daemon/ qmt/ dividend/ fund/ tools/ securities/ tmp/ point6/ leader/ t/ vnpy/ wave/ wbo/ resonance/ regime/ pick/ phase/ market/ stat3/ trace/` 一级子目录包（各包已建 `__init__.py`；`tmp/` 只放一次性探针，暂不删除）。
+1. `smalltools/` 根目录不再堆积脚本，按功能归入 `bt/ trade/ daemon/ qmt/ dividend/ fund/ tools/ securities/ tmp/ point6/ leader/ t/ vnpy/ wave/ wbo/ resonance/ regime/ pick/ phase/ market/ stat3/ trace/` 一级子目录包（各包已建 `_init__.py`；`tmp/` 只放一次性探针，暂不删除）。
 2. 搬迁后**裸名 import 全部可解析**，产物（json/csv/log/图）仍写到仓库根 `data/` 下，不错位到子目录里。
 3. 不改变任何选股/回测/交易算法口径；算法改动必须 PC 与 APK 双端同式镜像。
 

@@ -37,6 +37,13 @@ IDX_FUT = [
     ('nf_IC0', 'IC', 'sh000905', '中证500'),
     ('nf_IM0', 'IM', 'sh000852', '中证1000'),
 ]
+# 美股股指期货 / 富时A50（盘中看外盘情绪；A50 对次日 A 股开盘指向最强）
+US_FUT = [
+    ('hf_ES', '标普期货'),
+    ('hf_NQ', '纳指期货'),
+    ('hf_YM', '道指期货'),
+    ('hf_CHA50CFD', '富时A50'),
+]
 # 商品主连 → (简称, 受益/受压板块)
 COMM = [
     ('nf_CU0', '铜', '有色/电缆'),
@@ -70,14 +77,17 @@ def _f(x):
         return None
 
 
-def _parse(fields):
+def _parse(fields, hf=False):
     """兼容两种格式：
     · 商品：0=名称,1=时间,2=开,3=高,4=低,5=?,6=买,7=卖,8=最新,10=昨结
     · 股指：0=开,1=高,2=低,3=最新,7=结算,9=?,10=昨结
     返回 (last, prev)"""
     if not fields:
         return None, None
-    if _f(fields[0]) is None:          # 商品：首列是名称
+    if hf:                              # hf_*（外盘/商品 CFD）：0=最新, 7=昨结
+        last = _f(fields[0])
+        prev = _f(fields[7]) if len(fields) > 7 else None
+    elif _f(fields[0]) is None:         # nf_ 商品：0=名称, 8=最新, 10=昨结
         last = _f(fields[8]) if len(fields) > 8 else None
         prev = _f(fields[10]) if len(fields) > 10 else None
     else:                               # 股指：首列是数字
@@ -101,17 +111,24 @@ def spot_close(code):
 
 
 def collect():
-    codes = [x[0] for x in IDX_FUT] + [x[0] for x in COMM]
+    codes = [x[0] for x in IDX_FUT] + [x[0] for x in US_FUT] + [x[0] for x in COMM]
     q = _fetch(codes)
-    res = {'ts': time.strftime('%Y-%m-%d %H:%M:%S'), 'index_fut': [], 'commodity': []}
+    res = {'ts': time.strftime('%Y-%m-%d %H:%M:%S'), 'index_fut': [], 'us_fut': [], 'commodity': []}
 
     for code, name, spot_code, spot_name in IDX_FUT:
-        last, prev = _parse(q.get(code))
+        last, prev = _parse(q.get(code), hf=code.startswith("hf_"))
         spot = spot_close(spot_code)
         basis = (last / spot - 1.0) * 100 if (last and spot) else None
         res['index_fut'].append({
             'code': name, 'last': last, 'spot': spot, 'spot_name': spot_name,
             'basis_pct': round(basis, 2) if basis is not None else None,
+            'chg_pct': round((last / prev - 1) * 100, 2) if (last and prev) else None,
+        })
+
+    for code, name in US_FUT:
+        last, prev = _parse(q.get(code), hf=True)
+        res['us_fut'].append({
+            'code': name, 'last': last,
             'chg_pct': round((last / prev - 1) * 100, 2) if (last and prev) else None,
         })
 
@@ -134,6 +151,9 @@ def render(res):
         parts.append('%s%s%.2f%%' % (r['code'], tag, abs(r['basis_pct'])))
     seg1 = '｜'.join(parts) if parts else '基差 —'
 
+    us = [r for r in res.get('us_fut') or [] if r['chg_pct'] is not None]
+    seg_us = '｜'.join('%s%+.1f%%' % (r['code'], r['chg_pct']) for r in us) or '—'
+
     hot = [r for r in res['commodity'] if r['chg_pct'] is not None and abs(r['chg_pct']) >= 1.0]
     hot.sort(key=lambda x: -abs(x['chg_pct']))
     seg2 = '｜'.join('%s%+.1f%%→%s' % (r['code'], r['chg_pct'], r['sector']) for r in hot[:4]) or '商品 —'
@@ -144,7 +164,8 @@ def render(res):
         tone = '对冲情绪偏空' if m < -1.0 else ('情绪偏强' if m > 0.3 else '中性')
     else:
         tone = '—'
-    return ['🧭 期货监控（只读）', '  股指 %s（%s）' % (seg1, tone), '  商品 %s' % seg2]
+    return ['🧭 期货监控（只读）', '  股指 %s（%s）' % (seg1, tone),
+            '  外盘 %s' % seg_us, '  商品 %s' % seg2]
 
 
 def main():

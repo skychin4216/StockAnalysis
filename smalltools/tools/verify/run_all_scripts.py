@@ -60,7 +60,7 @@ def main():
     a = ap.parse_args()
 
     files = [p for p in glob.glob(os.path.join(TOOLS, '**', '*.py'), recursive=True)
-             if '__pycache__' not in p and not p.endswith('__init__.py')]
+             if '__pycache__' not in p and not p.endswith('_init__.py')]
     files.sort()
     cli = [p for p in files if has_argparse(p)]
     nocl = [p for p in files if not has_argparse(p)]

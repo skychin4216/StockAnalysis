@@ -68,7 +68,7 @@ except Exception:
 
 
 def _st(name):
-    """加载 smalltools 顶层模块（smalltools 目录无 __init__.py，按顶层包导入）。"""
+    """加载 smalltools 顶层模块（smalltools 目录无 _init__.py，按顶层包导入）。"""
     return importlib.import_module(name)
 
 
