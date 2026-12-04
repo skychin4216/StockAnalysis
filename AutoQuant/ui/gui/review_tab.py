@@ -523,7 +523,7 @@ class ReviewTab(QWidget):
                                "（均在本机 data/ 下，缺失则该类为空）"})
 
     def run_dividend(self):
-        """高息：直接读 PC 守护落盘的 data/_dividend_watch.json（不跑引擎，秒出）。"""
+        """高息：直接读 PC 守护落盘的 data/picks/_dividend_watch.json（不跑引擎，秒出）。"""
         self._set_busy(False, "dividend")
         path = os.path.join(_data_dir(), "_dividend_watch.json")
         if not os.path.isfile(path):

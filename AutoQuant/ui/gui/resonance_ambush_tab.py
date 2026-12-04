@@ -2,7 +2,7 @@
 """共振埋伏（2026-11-17）——APK「雷达 → 共振埋伏」页的 PC 镜像。
 
 对齐 APK ResonanceAmbushKit（单一事实源 = smalltools/resonance/resonance_ambush.py）：
-1. 强共振区：读 data/_resonance_ambush.json 的 groups（当日 ≥3 买共振且无卖），
+1. 强共振区：读 data/picks/_resonance_ambush.json 的 groups（当日 ≥3 买共振且无卖），
    表头「名称/代码/涨幅/共振/现价/信号日」可点列排序（同 APK buildPanel）。
 2. 观察中区：读 watching（自选/持仓里当日无共振的票），与强共振区分开。
 3. 「重算」调 _resonance_ambush.scan_and_save()；点行进个股 K 线（技术指标页共振圈与 APK 同源）。
@@ -68,7 +68,7 @@ class ResonanceAmbushTab(QWidget):
         top.addWidget(title)
         top.addStretch(1)
         self.btn_rank = QPushButton("重算")
-        self.btn_rank.setToolTip("跑 smalltools/resonance/resonance_ambush.py 重扫并落盘 data/_resonance_ambush.json")
+        self.btn_rank.setToolTip("跑 smalltools/resonance/resonance_ambush.py 重扫并落盘 data/picks/_resonance_ambush.json")
         self.btn_rank.clicked.connect(self.rebuild)
         top.addWidget(self.btn_rank)
         lay.addLayout(top)

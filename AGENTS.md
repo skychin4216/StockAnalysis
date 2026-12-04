@@ -168,7 +168,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   2015 年 −12.88%→+0.25%、2024 年 −7.98%→−2.00%。`maxHoldings` 仍 3/1/5（per-trade 均值 k1 最优、
   但复利净值 k3 最优 + 回撤更小，改它需仓位-回撤联合 A/B）。
   产物 `data/stats/long_cycle_pos_bt_allind.json` / `..._allind_dy35.json`、
-  `data/_long_full_bt_20261201_allind.json|.md`。
+  `data/stats/_long_full_bt_20261201_allind.json|.md`。
 - **推送统一表**：`_TABLE_HEAD` 29 列主力成本后 PE静/PB/营收%/净利%/ROE%/PEG 成组；`_annotate_fundamentals` 导出前回填。
 - **买入上限**：单轮 5 只（2026-09-17 调 3→5）。
 - **机构保送**：东财十大流通股东披露≤35天 + 增持 + 机构身份（国家队 95/社保 90/大基金 88/公募 78/险资 76/QFII 74/北向 72）；机构最新披露 CHANGE≤0 不保送；最新报告期<票级最新报告期 = 已退出（旧增持作废仅曾增持过才提示）。

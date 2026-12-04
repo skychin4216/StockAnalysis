@@ -1319,7 +1319,7 @@ class MainWindow(QMainWindow):
             print(f"[gui] 自选/AI精选 tab 加载失败(不影响其它页): {_e}")
 
         # 雷达（2026-11-05，镜像 APK 新页 AmbushFragment）：
-        # 顶部 TOP5（data/_ambush_top5.json，与手机同一份）+ 五路入口跳转（抄底/ETF/高息/因子/指标）
+        # 顶部 TOP5（data/picks/_ambush_top5.json，与手机同一份）+ 五路入口跳转（抄底/ETF/高息/因子/指标）
         try:
             from ui.gui.ambush_tab import AmbushTab
             self.ambush_tab = AmbushTab(root_getter=lambda: getattr(self, "right_panel", None))
@@ -1328,7 +1328,7 @@ class MainWindow(QMainWindow):
             print(f"[gui] 雷达 tab 加载失败(不影响其它页): {_e}")
 
         # 共振埋伏（2026-11-17，镜像 APK「雷达 → 共振埋伏」页）：
-        # 强共振表（当日≥3买共振无卖，可点列排序）+ 观察中区，数据源 data/_resonance_ambush.json
+        # 强共振表（当日≥3买共振无卖，可点列排序）+ 观察中区，数据源 data/picks/_resonance_ambush.json
         try:
             from ui.gui.resonance_ambush_tab import ResonanceAmbushTab
             self.resonance_ambush_tab = ResonanceAmbushTab(root_getter=lambda: getattr(self, "right_panel", None))

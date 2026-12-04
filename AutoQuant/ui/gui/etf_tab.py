@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """ETF 低位选股工作台（v0.3 dip_buy 引擎）。
 
-数据源: smalltools 生成的 data/_etf_live_picks.json
+数据源: smalltools 生成的 data/picks/_etf_live_picks.json
 （引擎 = etf_buy.py v0.3: 距60日高回撤-25%~-12% + RSI6<30 + 年线上方 +
  收阳/RSI拐头 + 非5日新低 + 沪深300结构多头门控, 离场 +2%/-6%/30日, OOS 11/11 全胜）
 
@@ -26,7 +26,7 @@ from ui import board_search as BS
 _SMALLTOOLS = os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
                  "smalltools"))
-_LIVE_JSON = os.path.join(_SMALLTOOLS, "data", "_etf_live_picks.json")
+_LIVE_JSON = os.path.join(_SMALLTOOLS, "data", "picks", "_etf_live_picks.json")
 
 
 class EtfRefreshWorker(QThread):

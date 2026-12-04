@@ -19,7 +19,7 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)                 # AutoQuant/
 PROJECT_ROOT = os.path.dirname(ROOT)          # StockAnalysis/
-LEADERS_FILE = os.path.join(PROJECT_ROOT, "data", "_cybc_pool.json")
+LEADERS_FILE = os.path.join(PROJECT_ROOT, "data", "picks", "_cybc_pool.json")
 
 POOL_LABELS = {
     "leaders": "旧池（ETF重仓+机构 主板龙头，~291只）",
