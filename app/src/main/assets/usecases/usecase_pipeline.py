@@ -8769,7 +8769,7 @@ def _etf_pick_score(closes, opens, highs, lows, vols, pos60):
 # ══════════════════════════════════════════════════════════════════════════
 
 _INST_HOLDINGS_FILE = os.path.join(_REPO_ROOT, "data", "_inst_holdings.json")
-_INST_POOL_FILE = os.path.join(_REPO_ROOT, "data", "_inst_pool.json")
+_INST_POOL_FILE = os.path.join(_REPO_ROOT, "data", "picks", "_inst_pool.json")
 _INST_HOLD_MEM = {"key": None, "data": None}
 _INST_POOL_MEM = {"key": None, "data": None}
 _INST_POOL_SRC = (("n_industry_scan", "ETF全行业扫描"), ("n_holdings_top5", "ETFtop5"),
@@ -8855,7 +8855,7 @@ def _inst_pool_rows(ctx, cfg):
     except Exception:  # noqa: BLE001
         pass
     try:
-        _ds = _load_json_lazy(os.path.join(_REPO_ROOT, "data", "_etf_ds_picks.json"),
+        _ds = _load_json_lazy(os.path.join(_REPO_ROOT, "data", "picks", "_etf_ds_picks.json"),
                               _INST_POOL_MEM.setdefault("_ds5", {"key": None, "data": None}))
         for it in ((_ds or {}).get("picks") or []):
             if isinstance(it, dict):
