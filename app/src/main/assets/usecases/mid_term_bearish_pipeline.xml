@@ -93,10 +93,12 @@
       <config>
         <!-- 2026-09-19 实验优化（_bypass_lab.py）：距60日高过近=追高，实验高位组 T+3 胜率仅 17% -->
         <param name="maxPos60" value="-8" />
-        <param name="maxHoldings" value="6" />
+        <!-- 2026-12-04：熊市降暴露。依据 2008-2026 年度回测：中线熊市均收益 +3.15% 但最大回撤 −45.08%，
+             6 只 + 总仓 40% 在熊市失控；改为 3 只 / 25% / 单票 8%（相当于砍掉一半风险敞口）。 -->
+        <param name="maxHoldings" value="3" />
         <param name="orderType" value="MidTermQuant" />
-        <param name="totalCapRatio" value="40" />
-        <param name="singlePositionRatio" value="10" />
+        <param name="totalCapRatio" value="25" />
+        <param name="singlePositionRatio" value="8" />
       </config>
     </Node>
 
@@ -109,7 +111,7 @@
     <!-- 中线独有：交易动作 Layer 9（并行） -->
     <Node id="n_swap" name="腾龙换鸟" module="swap_weak">
       <config>
-        <param name="maxHoldings" value="6" />
+        <param name="maxHoldings" value="3" />
       </config>
     </Node>
 </NodeList>
