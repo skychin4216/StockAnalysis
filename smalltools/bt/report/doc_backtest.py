@@ -13,7 +13,7 @@
 字段限制：kline_store 仅有 OHLCV + changePct + turnover，缺 主力净流入/换手率/成交额，
 故回溯只用「价格+量比」可算子集；主力连续性/换手/成交额属样本外，需 quote API 另补。
 
-输出：stdout 摘要 + data/_doc_backtest.json + docs/选股思路/..._回溯.md
+输出：stdout 摘要 + data/stats/_doc_backtest.json + docs/选股思路/..._回溯.md
 """
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
@@ -155,7 +155,7 @@ def main():
     print("做T 正T 看 f1/f5 涨、反T 看 f1/f5 跌（上表反T胜率=次日涨占比，越低越好）。")
     # 落盘
     out = dict(generated=datetime.date.today().isoformat(), stocks=stocks, horizons=H, results=res)
-    with open(os.path.join(_ROOT, 'data', '_doc_backtest.json'), 'w', encoding='utf-8') as fp:
+    with open(os.path.join(_ROOT, 'data', 'stats', '_doc_backtest.json'), 'w', encoding='utf-8') as fp:
         json.dump(out, fp, ensure_ascii=False, indent=2)
     # markdown
     md = ["# 文档参数组合回溯验证（%s）\n" % datetime.date.today().isoformat(),
@@ -184,7 +184,7 @@ def main():
     mdpath = os.path.join(_ROOT, 'docs', '选股思路', '股票功能参数实战分析_做T_解套_选股_回溯.md')
     with open(mdpath, 'w', encoding='utf-8') as fp:
         fp.write("\n".join(md))
-    print("✅ 已写 data/_doc_backtest.json 与 docs/选股思路/..._回溯.md")
+    print("✅ 已写 data/stats/_doc_backtest.json 与 docs/选股思路/..._回溯.md")
 
 if __name__ == '__main__':
     main()

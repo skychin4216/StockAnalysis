@@ -18,10 +18,10 @@
   python smalltools/signals/signal_ledger.py append --type 抄底 --code sh600101 --date 2026-10-31
 
 数据源（sync）：
-  data/_etf_live_picks.json   → ETF低吸
-  data/_ambush_live_picks.json→ 热门埋伏
+  data/picks/_etf_live_picks.json   → ETF低吸
+  data/picks/_ambush_live_picks.json→ 热门埋伏
   data/_dip_rebound_pick.json           → 抄底（若含 signals/rows）
-  data/_dividend_watch.json              → 高息（A/S 级）
+  data/picks/_dividend_watch.json              → 高息（A/S 级）
   data/cache/_score_layer_cache.json           → 因子Top（LLM 打分层的 Top）
 """
 import argparse
@@ -154,14 +154,14 @@ def sync_from_sources(today, verbose=True):
         return None
 
     # ① ETF 低吸
-    o = _load_json(os.path.join(ROOT, "data", "_etf_live_picks.json"))
+    o = _load_json(os.path.join(ROOT, "data", "picks", "_etf_live_picks.json"))
     td = _top_date(o)
     for code, name, score, r in _rows_of(o):
         _add("ETF低吸", code, name, score, "_etf_live_picks.json",
              date=(r.get("date") or td))
 
     # ② 热门埋伏 / 周期埋伏
-    o = _load_json(os.path.join(ROOT, "data", "_ambush_live_picks.json"))
+    o = _load_json(os.path.join(ROOT, "data", "picks", "_ambush_live_picks.json"))
     td = _top_date(o)
     for code, name, score, r in _rows_of(o):
         _add("热门埋伏", code, name, score, "_ambush_live_picks.json",
@@ -175,7 +175,7 @@ def sync_from_sources(today, verbose=True):
              date=(r.get("date") or td))
 
     # ④ 高息（A/S 级）
-    o = _load_json(_p("data", "_dividend_watch.json"))
+    o = _load_json(_p("data", "picks", "_dividend_watch.json"))
     td = _top_date(o)
     for code, name, score, r in _rows_of(o):
         g = str(r.get("grade") or r.get("level") or "").upper()

@@ -134,7 +134,7 @@ def _n_sb_output(ctx, node, inputs):
         root = ROOT
         asof = getattr(ctx, "asof", None) or datetime.date.today().isoformat()
         data = {"date": asof, "gate": HIT_GATE, "candidates": cands}
-        with open(os.path.join(root, "data", "swing_bottom_candidates.json"), "w", encoding="utf-8") as f:
+        with open(os.path.join(root, "data", "picks", "swing_bottom_candidates.json"), "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
     except Exception as e:
         sys.stderr.write("sb_output save failed: " + str(e) + "\n")
@@ -169,7 +169,7 @@ def push_swing_bottom(log=print, dry=False, force=False):
         log("波段底线扫描失败: " + str(e)); return False
     import json
     root = ROOT
-    p = os.path.join(root, "data", "swing_bottom_candidates.json")
+    p = os.path.join(root, "data", "picks", "swing_bottom_candidates.json")
     d = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {"candidates": []}
     cands = d.get("candidates", [])
     if not cands:
@@ -197,7 +197,7 @@ if __name__ == "__main__":
     run_swing_bottom()
     import json
     root = ROOT
-    p = os.path.join(root, "data", "swing_bottom_candidates.json")
+    p = os.path.join(root, "data", "picks", "swing_bottom_candidates.json")
     if os.path.exists(p):
         d = json.load(open(p, encoding="utf-8"))
         print("波段底线候选 %d 只 (闸门=%.0f%%):" % (len(d.get("candidates",[])), d.get("gate", HIT_GATE)))

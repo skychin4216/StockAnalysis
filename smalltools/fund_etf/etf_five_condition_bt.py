@@ -14,7 +14,7 @@
 信号日 T 买入，持有 k=5/10/20/60 交易日，统计胜率/均值收益/盈亏比。
 扫描 (rsiLo,rsiHi,ddLo,ddHi) 网格，挑"信号数>=30 且 胜率>=50%"中 均值收益最高者。
 
-输出：data/_etf_five_condition_bt.json + 控制台摘要（含默认参数对照）。
+输出：data/stats/_etf_five_condition_bt.json + 控制台摘要（含默认参数对照）。
 """
 import os
 import sys
@@ -31,7 +31,7 @@ from fund_etf.fund_klines import load_fund_klines, fetch_fund_klines
 
 PX = {"http": None, "https": None}
 HDR = {"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"}
-OUT = os.path.join(ROOT, "data", "_etf_five_condition_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "_etf_five_condition_bt.json")
 
 POOL = [
     "sh510050", "sh510300", "sh510500", "sz159915", "sh510180", "sh510880",

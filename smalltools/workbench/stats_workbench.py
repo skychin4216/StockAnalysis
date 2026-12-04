@@ -19,8 +19,8 @@ from util.prod_paths import bt_stats_dir  # noqa: E402
 
 LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
-AMBUSH = os.path.join(ROOT, "data", "_ambush_live_picks.json")
-ETF_FILE = os.path.join(ROOT, "data", "_etf_live_picks.json")
+AMBUSH = os.path.join(ROOT, "data", "picks", "_ambush_live_picks.json")
+ETF_FILE = os.path.join(ROOT, "data", "picks", "_etf_live_picks.json")
 OUT = os.path.join(bt_stats_dir(), "workbench_stats.json")
 
 HORIZON = {"": 3, "短线": 5, "中线": 10, "长线": 20}
@@ -127,7 +127,7 @@ def _dividend_summary():
     · `replacements`：换仓记录（data/_dividend_replacements.jsonl，最近 10 条）。
     """
     try:
-        p = os.path.join(ROOT, "data", "_dividend_watch.json")
+        p = os.path.join(ROOT, "data", "picks", "_dividend_watch.json")
         if not os.path.isfile(p):
             return None
         j = json.load(open(p, encoding="utf-8"))
@@ -141,7 +141,7 @@ def _dividend_summary():
                      for r in rows[:10]]}
         sel = None
         try:
-            sel = json.load(open(os.path.join(ROOT, "data", "_dividend_selection.json"),
+            sel = json.load(open(os.path.join(ROOT, "data", "picks", "_dividend_selection.json"),
                                  encoding="utf-8"))
         except Exception:  # noqa: BLE001
             sel = None
@@ -176,7 +176,7 @@ def _dividend_summary():
 def _radar_section():
     """雷达 TOP10 + 入榜后 5 日走势（2026-11-09 用户需求 #2）。
 
-    数据源 `_ambush_rank`：当前 TOP10（read data/_ambush_top5.json，无则现算）+
+    数据源 `_ambush_rank`：当前 TOP10（read data/picks/_ambush_top5.json，无则现算）+
     `track_stats()`（首次入榜日/入榜价/现价/D+1~D+5，来自 _radar_top10_hist.jsonl 快照）。
     """
     try:
@@ -186,7 +186,7 @@ def _radar_section():
         return None
     items = None
     try:
-        p = os.path.join(ROOT, "data", "_ambush_top5.json")
+        p = os.path.join(ROOT, "data", "picks", "_ambush_top5.json")
         if os.path.isfile(p):
             j = json.load(open(p, encoding="utf-8"))
             if (j.get("generated_at") or "")[:10] == datetime.date.today().isoformat():

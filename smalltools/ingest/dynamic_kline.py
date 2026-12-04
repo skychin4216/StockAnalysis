@@ -37,7 +37,7 @@ import requests
 _HERE = TOOLS
 _ROOT = os.path.normpath(os.path.join(_HERE, ".."))
 SHORT_STORE = os.path.join(_ROOT, "data", "kline_store_short.json")
-CANDIDATE = os.path.join(_ROOT, "data", "candidate_universe.json")
+CANDIDATE = os.path.join(_ROOT, "data", "picks", "candidate_universe.json")
 FAILED_STATE = os.path.join(_ROOT, "data", "_dynamic_kline_failed.json")
 
 PROX = {"http": None, "https": None}
@@ -87,14 +87,14 @@ def secid_of(bare):
     return ("sh" if bare.startswith("6") else "sz") + bare
 
 
-HOT_POOL = os.path.join(_ROOT, "data", "_hot_sector_pool.json")
+HOT_POOL = os.path.join(_ROOT, "data", "picks", "_hot_sector_pool.json")
 
 
 def dynamic_codes(days=None):
     """运行时候选池 = **累积股票池里的近 N 天热门**（默认 5 天，SHORT_HOT_DAYS 可调）。
 
     2026-11-11 用户口径：
-      · 新建累积池 `data/hot_stock_pool.json`，只从 龙头/行业/概念 三源新增、永不删除；
+      · 新建累积池 `data/picks/hot_stock_pool.json`，只从 龙头/行业/概念 三源新增、永不删除；
       · 短线只用该池里近 N 天的热门（按 last_seen），全池不参与扫描；
       · **中线 / 长线仍用 kline_store + 基金**，本函数只被短线链调用。
     单一事实源 = `_hot_stock_pool.recent(days)`；池为空时自动 sync 一次。

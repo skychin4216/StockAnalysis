@@ -19,7 +19,7 @@
 - 涨停占比极高（亢奋）→ 未来是否更容易回落（过热）。
 
 ### 用法
-    python limit_stats.py --build      # 统计每日涨跌停家数 → data/_limit_stats.json
+    python limit_stats.py --build      # 统计每日涨跌停家数 → data/stats/_limit_stats.json
     python limit_stats.py --sweep      # 分档回测（变盘阈值）
 """
 import argparse
@@ -35,7 +35,7 @@ sys.path.insert(0, TOOLS)
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
-OUT_JSON = os.path.join(ROOT, "data", "_limit_stats.json")
+OUT_JSON = os.path.join(ROOT, "data", "stats", "_limit_stats.json")
 
 # 分档（占比 %）
 BINS = [(0.0, 1.0), (1.0, 2.0), (2.0, 4.0), (4.0, 7.0), (7.0, 100.0)]

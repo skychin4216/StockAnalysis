@@ -40,7 +40,7 @@ from datetime import datetime
 
 # 2026-12-02：搬到 dividend/ 后裸名依赖仍从 smalltools 根解析。
 _HERE = TOOLS
-_TOOLS = os.path.dirname(_HERE)
+_TOOLS = _HERE
 _ROOT = os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in sys.path:

@@ -19,7 +19,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from workbench.workbench import docsec as DS 
 
-WBO = os.path.join(ROOT, "data", "_wbo_short_bt2008.json")
+WBO = os.path.join(ROOT, "data", "stats", "_wbo_short_bt2008.json")
 OLD = os.path.join(ROOT, "data", "stats", "dag_vs_phase_bt.json")
 DOC = os.path.join(ROOT, "docs", "量化统计与算法手册.md")
 SCRIPTS = os.path.join(ROOT, "smalltools", "SCRIPTS.md")
@@ -176,7 +176,7 @@ python smalltools/wbo/wbo_short_bt2008.py --anchor month --start 2008-01-01
 python smalltools/report/short_bt2008_report.py
 # 历史三态/四相对照见 data/stats/dag_vs_phase_bt.json（§32 底座，勿用 _phase_chain_bt --only state3 重跑，现已同源 WBO）
 ```
-机器可读：`data/_wbo_short_bt2008.json`（汇总+逐笔）、`data/_wbo_short_bt2008.jsonl`（逐笔明细）、
+机器可读：`data/stats/_wbo_short_bt2008.json`（汇总+逐笔）、`data/stats/_wbo_short_bt2008.jsonl`（逐笔明细）、
 `data/stats/short_bt2008_summary.json`（汇总）。
 """.format(
         SEC_HEAD=SEC_HEAD,

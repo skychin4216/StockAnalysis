@@ -1113,7 +1113,7 @@
     "read": [
      "19:python smalltools/_cycle_regime_bt.py",
      "20:python smalltools/_cycle_regime_bt.py --start 2021-01-01 --step 10",
-     "21:输出：控制台表格 + data/_cycle_regime_bt.json",
+     "21:输出：控制台表格 + data/stats/_cycle_regime_bt.json",
      "37:\"data\", \"_cycle_regime_bt.json\")",
      "41:def _fft_cycle(closes, lo=20, hi=120):",
      "120:cache[t] = _fft_cycle(closes[t - 249: t + 1])",
@@ -2116,7 +2116,7 @@
     ],
     "read": [
      "22:用法：python smalltools/_amp_regime_stats.py --start 2020-01-01 --step 5 [--limit N]",
-     "23:输出：控制台 + data/_amp_regime_stats.json + data/_amp_regime_report.txt"
+     "23:输出：控制台 + data/stats/_amp_regime_stats.json + data/_amp_regime_report.txt"
     ]
    },
    "smalltools\\_archetype_bt.py": {
@@ -2641,7 +2641,7 @@
    "smalltools\\_intraday_pull_backtest.py": {
     "write": [],
     "read": [
-     "29:OUT_JSON = os.path.join(ROOT, 'data', '_intraday_pull_stats.json')"
+     "29:OUT_JSON = os.path.join(ROOT, 'data', 'stats', '_intraday_pull_stats.json')"
     ]
    },
    "smalltools\\_intraday_segment_backtest.py": {
@@ -2750,7 +2750,7 @@
    "smalltools\\_limit_stats.py": {
     "write": [],
     "read": [
-     "22:python _limit_stats.py --build      # 统计每日涨跌停家数 → data/_limit_stats.json",
+     "22:python _limit_stats.py --build      # 统计每日涨跌停家数 → data/stats/_limit_stats.json",
      "23:python _limit_stats.py --sweep      # 分档回测（变盘阈值）",
      "35:OUT_JSON = os.path.join(ROOT, \"data\", \"_limit_stats.json\")",
      "168:不依赖 _limit_stats.json，永远用最新行情；O(池) 遍历，成本低。"
@@ -3988,7 +3988,7 @@
      "22:GRID = os.path.join(ROOT, \"data\", \"_stats\", \"wbo_ddgate_grid.json\")",
      "25:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"short_managed_bt.json\")",
      "541:`data/stats/wbo_ddgate_grid.json`（消融/网格）、`data/stats/short_managed_bt.json`；",
-     "609:- 输出 `data/_wbo_managed_bt.json/.jsonl` + `data/stats/short_managed_bt.json`；结论见手册 §145。",
+     "609:- 输出 `data/stats/_wbo_managed_bt.json/.jsonl` + `data/stats/short_managed_bt.json`；结论见手册 §145。",
      "612:输出 `data/stats/wbo_ddgate_grid.json`，结论见 §145.8。"
     ]
    },
@@ -4230,7 +4230,7 @@
     ],
     "read": [
      "22:用法：python smalltools/_amp_regime_stats.py --start 2020-01-01 --step 5 [--limit N]",
-     "23:输出：控制台 + data/_amp_regime_stats.json + data/_amp_regime_report.txt"
+     "23:输出：控制台 + data/stats/_amp_regime_stats.json + data/_amp_regime_report.txt"
     ]
    },
    "smalltools\\_archetype_bt.py": {
@@ -5004,7 +5004,7 @@
    "smalltools\\_intraday_pull_backtest.py": {
     "write": [],
     "read": [
-     "29:OUT_JSON = os.path.join(ROOT, 'data', '_intraday_pull_stats.json')"
+     "29:OUT_JSON = os.path.join(ROOT, 'data', 'stats', '_intraday_pull_stats.json')"
     ]
    },
    "smalltools\\_intraday_segment_backtest.py": {
@@ -5151,7 +5151,7 @@
    "smalltools\\_limit_stats.py": {
     "write": [],
     "read": [
-     "22:python _limit_stats.py --build      # 统计每日涨跌停家数 → data/_limit_stats.json",
+     "22:python _limit_stats.py --build      # 统计每日涨跌停家数 → data/stats/_limit_stats.json",
      "23:python _limit_stats.py --sweep      # 分档回测（变盘阈值）",
      "35:OUT_JSON = os.path.join(ROOT, \"data\", \"_limit_stats.json\")",
      "168:不依赖 _limit_stats.json，永远用最新行情；O(池) 遍历，成本低。"
@@ -6655,7 +6655,7 @@
      "22:GRID = os.path.join(ROOT, \"data\", \"_stats\", \"wbo_ddgate_grid.json\")",
      "25:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"short_managed_bt.json\")",
      "541:`data/stats/wbo_ddgate_grid.json`（消融/网格）、`data/stats/short_managed_bt.json`；",
-     "609:- 输出 `data/_wbo_managed_bt.json/.jsonl` + `data/stats/short_managed_bt.json`；结论见手册 §145。",
+     "609:- 输出 `data/stats/_wbo_managed_bt.json/.jsonl` + `data/stats/short_managed_bt.json`；结论见手册 §145。",
      "612:输出 `data/stats/wbo_ddgate_grid.json`，结论见 §145.8。"
     ]
    },

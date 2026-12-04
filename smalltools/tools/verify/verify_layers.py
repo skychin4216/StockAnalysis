@@ -18,7 +18,7 @@ import json, os
 from kline import kline_store as _kline_store 
 
 snap = json.load(open(os.path.join('..', 'data', '_market_snapshot.json'), encoding='utf-8'))
-layers = json.load(open(os.path.join('..', 'data', '_pool_layers.json'), encoding='utf-8'))
+layers = json.load(open(os.path.join('..', 'data', 'picks', '_pool_layers.json'), encoding='utf-8'))
 cache = json.load(open(_kline_store.store_path(), encoding='utf-8'))
 
 miss = [c for c in cache if c not in snap and not c.startswith(('sh000', 'sz399'))]

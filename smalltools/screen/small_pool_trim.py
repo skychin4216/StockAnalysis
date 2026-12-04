@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """清理 _small_pool.json 冷门票（2026-11-11，用户口径）。
 
-背景：data/_small_pool.json 是 2026-09-02 的静态快照（2617 只），
+背景：data/picks/_small_pool.json 是 2026-09-02 的静态快照（2617 只），
 字段 = secid/name/price/mv_total_yi/turnover/industry/board，**没有 K 线**，
 也没有日期/热度。用户要求：清掉冷门与 ST，保留 1000 只左右甚至更少。
 
@@ -15,8 +15,8 @@
 （2026-11-11 用户口径：只考虑市值，不考虑股价；旧 price≤40 已废弃）。
 
 同步写回：
-  · data/candidate_universe.json 的 midcap
-  · app/src/main/assets/data/candidate_universe.json 的 midcap（APK 备选池源）
+  · data/picks/candidate_universe.json 的 midcap
+  · app/src/main/assets/data/picks/candidate_universe.json 的 midcap（APK 备选池源）
 原文件自动备份到 data/_small_pool_bak_<时间戳>.json，可用 --restore 回滚。
 
 用法：
@@ -42,10 +42,10 @@ sys.path.insert(0, TOOLS)
 _HERE = TOOLS
 _ROOT = os.path.normpath(os.path.join(_HERE, ".."))
 DATA = os.path.join(_ROOT, "data")
-SMALL = os.path.join(DATA, "_small_pool.json")
-HOT_POOL = os.path.join(DATA, "hot_stock_pool.json")
-HOT_SECTOR = os.path.join(DATA, "_hot_sector_pool.json")
-CAND_PC = os.path.join(DATA, "candidate_universe.json")
+SMALL = os.path.join(DATA, "picks", "_small_pool.json")
+HOT_POOL = os.path.join(DATA, "picks", "hot_stock_pool.json")
+HOT_SECTOR = os.path.join(DATA, "picks", "_hot_sector_pool.json")
+CAND_PC = os.path.join(DATA, "picks", "candidate_universe.json")
 CAND_APK = os.path.join(_ROOT, "app", "src", "main", "assets", "data",
                         "candidate_universe.json")
 

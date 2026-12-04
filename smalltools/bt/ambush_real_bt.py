@@ -19,7 +19,7 @@ sys.path.insert(0, TOOLS)
 from kline.kline_store import load_store
 
 st = load_store()
-doc = json.load(io.open('data/_resonance_ambush.json', encoding='utf-8'))
+doc = json.load(io.open('data/picks/_resonance_ambush.json', encoding='utf-8'))
 print('埋伏更新:', doc.get('updated'), '命中:', doc.get('hit_count'))
 
 rows = []

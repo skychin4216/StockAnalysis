@@ -20,7 +20,7 @@
   前向：f5 / f10 / f20 / f60（收盘价收益%），另记前向20日最大回撤 mdd20
 
 用法：python smalltools/amp_regime_stats.py --start 2020-01-01 --step 5 [--limit N]
-输出：控制台 + data/_amp_regime_stats.json + data/_amp_regime_report.txt
+输出：控制台 + data/stats/_amp_regime_stats.json + data/_amp_regime_report.txt
 """
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
@@ -271,7 +271,7 @@ def main():
                "byDir": _agg(recs, lambda r: (r["grp"], r["dir"])),
                "byVol": _agg(recs, lambda r: (r["grp"], r["vol"])),
                "byYear": _agg(recs, lambda r: (r["grp"], r["year"]))},
-              open(os.path.join(ROOT, "data", "_amp_regime_stats.json"), "w", encoding="utf-8"),
+              open(os.path.join(ROOT, "data", "stats", "_amp_regime_stats.json"), "w", encoding="utf-8"),
               ensure_ascii=False, indent=1)
     open(os.path.join(ROOT, "data", "_amp_regime_report.txt"), "w", encoding="utf-8").write(
         "样本窗口 %d\n%s\n" % (n_eval, txt))

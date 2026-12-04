@@ -1,7 +1,7 @@
 """候选池缺 K 线时的扩池工具（2026-11-11，用户口径）。
 
 数据链路：
-  累积池 data/hot_stock_pool.json —— 只从 龙头/行业/概念 三源新增、永不删除（越来越大）
+  累积池 data/picks/hot_stock_pool.json —— 只从 龙头/行业/概念 三源新增、永不删除（越来越大）
     → 短线只取其中近 N 天热门（按 last_seen）
     → 热门代码映射 small_pool 拿 industry/mv（small_pool 无 K 线）
     → 本脚本按需拉 K 线，落进独立短线库 kline_store_short.json
@@ -33,7 +33,7 @@ try:
 except ImportError:  # noqa: BLE001
     _to_secid = None
 
-CAND = os.path.join(_ROOT, 'data', 'candidate_universe.json')
+CAND = os.path.join(_ROOT, 'data', 'picks', 'candidate_universe.json')
 PROX = {'http': None, 'https': None}
 HDR = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Referer': 'https://gu.qq.com/'}
 A_RE = re.compile(r'^(sh|sz)\d{6}$')

@@ -7,7 +7,7 @@
   直接把扫描池扩到 kline_store 全池(714只)又会增加扫描负担，
   故改为：**ETF持仓池 ∪ 近一年热门板块成分股**，并标注每只票是否有 ETF 持有。
 
-产出：data/_hot_sector_pool.json
+产出：data/picks/_hot_sector_pool.json
   {"ts": "...", "stocks": {"002281": {"name":"光迅科技","etf_funds":["515880"],
                                      "sectors":["通信ETF"],"hot":true}}}
 
@@ -35,7 +35,7 @@ for _p in (_TOOLS, _ROOT):
         _sys.path.insert(0, _p)
 ROOT = _ROOT  # 兼容正文原变量名
 DATA = os.path.join(ROOT, "data")
-OUT = os.path.join(DATA, "_hot_sector_pool.json")
+OUT = os.path.join(DATA, "picks", "_hot_sector_pool.json")
 
 
 def _etf_pool():

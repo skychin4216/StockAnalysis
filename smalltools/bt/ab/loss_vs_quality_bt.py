@@ -25,7 +25,7 @@
 
 收益：t 日收盘买入 → t+N 收盘卖出，N ∈ {5,10,20,60}，无未来函数
 
-输出：分组 × 窗口 的 n / 胜率 / 均值 / 中位，落 data/_loss_vs_quality_bt.json
+输出：分组 × 窗口 的 n / 胜率 / 均值 / 中位，落 data/stats/_loss_vs_quality_bt.json
 
 用法：
   python smalltools/loss_vs_quality_bt.py --snapshot      # 快照代理，秒级出结论
@@ -64,7 +64,7 @@ from market.board_peg_report import _em_fetch_period, em_perf_map  # noqa: E402
 ROOT = _ROOT
 DATA_DIR = os.path.join(ROOT, "data")
 HIST_CACHE = os.path.join(DATA_DIR, "_em_perf_hist.json")
-OUT_JSON = os.path.join(DATA_DIR, "_loss_vs_quality_bt.json")
+OUT_JSON = os.path.join(DATA_DIR, "stats", "_loss_vs_quality_bt.json")
 
 WINDOWS = (5, 10, 20, 60)
 INDEX_PREFIX = ("sh000", "sz399")

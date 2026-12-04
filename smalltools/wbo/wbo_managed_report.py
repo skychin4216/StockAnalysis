@@ -20,8 +20,8 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from workbench.workbench import docsec as DS 
 
-MG = os.path.join(ROOT, "data", "_wbo_managed_bt.json")
-BASE = os.path.join(ROOT, "data", "_wbo_short_bt2008.json")
+MG = os.path.join(ROOT, "data", "stats", "_wbo_managed_bt.json")
+BASE = os.path.join(ROOT, "data", "stats", "_wbo_short_bt2008.json")
 GRID = os.path.join(ROOT, "data", "stats", "wbo_ddgate_grid.json")
 DOC = os.path.join(ROOT, "docs", "量化统计与算法手册.md")
 SCRIPTS = os.path.join(ROOT, "smalltools", "SCRIPTS.md")
@@ -540,7 +540,7 @@ python smalltools/wbo_managed_bt.py --start 2008-01-01      # 六组
 python smalltools/wbo/wbo_ddgate_grid.py                        # 消融 + 回撤闸网格
 python smalltools/wbo/wbo_managed_report.py                      # 落盘本节
 ```
-机器可读：`data/_wbo_managed_bt.json`（汇总）、`data/_wbo_managed_bt.jsonl`（逐笔）、
+机器可读：`data/stats/_wbo_managed_bt.json`（汇总）、`data/stats/_wbo_managed_bt.jsonl`（逐笔）、
 `data/stats/wbo_ddgate_grid.json`（消融/网格）、`data/stats/short_managed_bt.json`；
 锚点选票缓存 `data/cache/_wbo_anchor_picks_cache.json`（带数据指纹，数据一变自动重建）。
 """.format(SEC_HEAD=SEC_HEAD, na=mg["meta"].get("n_anchors"),
@@ -609,7 +609,7 @@ python smalltools/wbo/wbo_managed_report.py                      # 落盘本节
   **H=死拿20日（同资金模型基线）**；D=只留波峰拐卖点（去止损/去大盘保护）；E=波峰拐+止损-12%。
 - 资金模型：单票上限 20% 总资产、剩余现金均分、单边成本 0.2%；锚点选票缓存 `data/cache/_wbo_anchor_picks_cache.json`（带**数据指纹**，store 一变自动重建）。
 - 卖出规则抽成 `rules_of(mode)` 规则集（maxhold/bench/stop/wave/kdj/rsi/vol），A/B/C/H/D/E 与旧结果逐项一致。
-- 输出 `data/_wbo_managed_bt.json/.jsonl` + `data/stats/short_managed_bt.json`；结论见手册 §145。
+- 输出 `data/stats/_wbo_managed_bt.json/.jsonl` + `data/stats/short_managed_bt.json`；结论见手册 §145。
 - **配套网格** `wbo_ddgate_grid.py`：A 组卖点逐条消融（去止损/去大盘保护/去放量大跌/去KDJ+RSI）、
   止损档位（-5/-8/-10/-15/无）、D 组总仓位回撤闸（回撤≥10~30% 停开仓 或 新仓减半，含 D+止损档），
   输出 `data/stats/wbo_ddgate_grid.json`，结论见 §145.8。

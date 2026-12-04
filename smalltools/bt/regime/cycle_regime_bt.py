@@ -18,7 +18,7 @@
 用法：
     python smalltools/cycle_regime_bt.py
     python smalltools/cycle_regime_bt.py --start 2021-01-01 --step 10
-输出：控制台表格 + data/_cycle_regime_bt.json
+输出：控制台表格 + data/stats/_cycle_regime_bt.json
 """
 from __future__ import annotations
 # --- 目录重构引导块（自动注入，勿删）---
@@ -49,7 +49,7 @@ import numpy as np                       # noqa: E402
 from kline.kline_store import load_store      # noqa: E402
 
 OUT = os.path.join(_ROOT,
-                   "data", "_cycle_regime_bt.json")
+                   "data", "stats", "_cycle_regime_bt.json")
 IDX = "sh000001"
 
 

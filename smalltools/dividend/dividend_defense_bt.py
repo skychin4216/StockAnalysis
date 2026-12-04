@@ -28,7 +28,7 @@ import numpy as np
 
 # 2026-12-02：搬到 dividend/ 后产物仍落仓库根 data/stats。
 _HERE = TOOLS
-_TOOLS = os.path.dirname(_HERE)
+_TOOLS = _HERE
 _ROOT = os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in sys.path:

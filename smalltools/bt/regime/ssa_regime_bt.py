@@ -42,7 +42,7 @@ import numpy as np
 
 ROOT = os.path.dirname(HERE)
 CACHE = os.path.join(ROOT, "data", "cache", "_kalman_1h_cache.json")
-BASE = os.path.join(ROOT, "data", "_t0_pool_results.json")
+BASE = os.path.join(ROOT, "data", "picks", "_t0_pool_results.json")
 TODAY = date.today().strftime("%Y%m%d")
 
 CAPTURE = 0.35      # 做T 捕获率（震荡区间能吃到振幅的比例，保守）

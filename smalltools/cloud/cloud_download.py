@@ -353,7 +353,7 @@ def sync_holdings_if_changed(log=print):
             sync_apk_postmortem(log=log)
         except Exception:  # noqa: BLE001
             pass
-        # 2026-11-19：APK 用户备选池新增即时上行（watchlist_latest.json → data/_watchlist.json）。
+        # 2026-11-19：APK 用户备选池新增即时上行（watchlist_latest.json → data/picks/_watchlist.json）。
         # 与每日 ZIP 解耦：用户「添加股票」后 APK 立即 PUT 固定键，本轮守护就读到并合并。
         wl_stat = {}
         try:

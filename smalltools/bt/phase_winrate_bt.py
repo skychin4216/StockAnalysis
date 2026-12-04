@@ -19,8 +19,8 @@
 盈亏比 = 平均盈利 / |平均亏损|（按收盘口径，0.2% 为盈亏分界）。
 
 用法：
-    python smalltools/phase_winrate_bt.py --in data/_phase_chain_bt_mid_main_v9.json
-    python smalltools/phase_winrate_bt.py --in data/_phase_chain_bt_long_main_v1.json --k 1,3
+    python smalltools/phase_winrate_bt.py --in data/stats/_phase_chain_bt_mid_main_v9.json
+    python smalltools/phase_winrate_bt.py --in data/stats/_phase_chain_bt_long_main_v1.json --k 1,3
 """
 from __future__ import annotations
 # --- 目录重构引导块（自动注入，勿删）---

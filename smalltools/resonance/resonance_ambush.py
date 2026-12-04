@@ -3,7 +3,7 @@
 
 用户口径：找近 1~3 个交易日出现**强共振买入信号、但信号日股价没怎么涨**（≤3%，
 含随大盘下跌）的票；当日刚出强共振信号的票无论涨幅都收。按信号交易日分组，
-最新在前；供 PC 后台（publish）每轮产出 data/_resonance_ambush.json，
+最新在前；供 PC 后台（publish）每轮产出 data/picks/_resonance_ambush.json，
 与股池/雷达 APK 埋伏页同一份算法（单一事实源 = smalltools/t/t_resonance.py）。
 
 用法：
@@ -35,7 +35,7 @@ from screen import trend_gate as _trend_gate # noqa: E402  2026-11-17 趋势必�
 from resonance import resonance_trade as _rt # noqa: E402  2026-11-18 共振买入有效性过滤
 from collections import defaultdict                  # noqa: E402
 
-OUT = os.path.join(ROOT, "data", "_resonance_ambush.json")
+OUT = os.path.join(ROOT, "data", "picks", "_resonance_ambush.json")
 # 2026-11-18 同步 APK：埋伏从"只看当天"改为近5日持续展示（APK ResonanceAmbushKit.LOOKBACK_DAYS=5），
 # 按日期分组展示；强共振票不再隔天消失。
 LOOKBACK_DAYS = 5

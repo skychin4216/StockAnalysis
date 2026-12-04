@@ -30,7 +30,7 @@
 
 用法：
     python backtest_bottom_reversal.py
-    python backtest_bottom_reversal.py --json data/_bt_rev.json
+    python backtest_bottom_reversal.py --json data/stats/_bt_rev.json
 """
 from __future__ import annotations
 

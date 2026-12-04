@@ -58,7 +58,7 @@ def target_codes(extra=None):
             out.update(x[-6:] for x in str(names).split() if len(str(x)) >= 6)
     except Exception:
         pass
-    for fp in ("data/_dividend_watch.json", "data/_dividend_selection.json"):
+    for fp in ("data/picks/_dividend_watch.json", "data/picks/_dividend_selection.json"):
         p = os.path.join(ROOT, fp)
         if not os.path.exists(p):
             continue

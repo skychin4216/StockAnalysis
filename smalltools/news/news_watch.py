@@ -32,7 +32,7 @@ sys.path.insert(0, TOOLS)
 import requests  # noqa: E402
 
 sys.path.insert(0, TOOLS)
-SNAP = os.path.join(ROOT, "data", "_news_watch_snap.json")
+SNAP = os.path.join(ROOT, "data", "picks", "_news_watch_snap.json")
 AUTH_SNAP = os.path.join(ROOT, "data", "_news_authoritative.json")
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 PROXIES = {"http": None, "https": None}
@@ -269,7 +269,7 @@ def fetch_oni_state():
     外网可达时约 2 天更新一次；不可达静默返回 None（并 1 小时内不重试），
     不影响 _market_scan 主流程 —— 新闻关键词命中是保底通道。
     """
-    cache = os.path.join(ROOT, "data", "_oni_state.json")
+    cache = os.path.join(ROOT, "data", "stats", "_oni_state.json")
     try:
         if os.path.exists(cache):
             with open(cache, "r", encoding="utf-8") as f:

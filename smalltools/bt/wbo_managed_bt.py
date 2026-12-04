@@ -23,7 +23,7 @@
   个股闸 = 个股 20 日涨幅 − 大盘 20 日涨幅 <0（个股/板块跑输大盘）→ 跳过该票。
 
 ## 输出
-`data/_wbo_managed_bt.json`（A/B 汇总+逐笔） + `data/_wbo_managed_bt.jsonl`
+`data/stats/_wbo_managed_bt.json`（A/B 汇总+逐笔） + `data/stats/_wbo_managed_bt.jsonl`
 用法：python smalltools/bt/wbo_managed_bt.py
 """
 from __future__ import print_function
@@ -88,7 +88,7 @@ def wbo_sell_fast(snaps, i):
     return any(k in st for k in range(max(0, i - 2), i + 1))
 
 CACHE = os.path.join(ROOT, "data", "cache", "_wbo_anchor_picks_cache.json")
-OUT = os.path.join(ROOT, "data", "_wbo_managed_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "_wbo_managed_bt.json")
 OUTL = os.path.join(ROOT, "data", "_wbo_managed_bt.jsonl")
 COST = 0.2          # 单边 %
 BENCH = "sh000001"

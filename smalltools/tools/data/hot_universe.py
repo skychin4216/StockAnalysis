@@ -3,7 +3,7 @@
 
 为什么要有这个模块
 ────────────────────
-`data/candidate_universe.json` 的 `midcap` 2617 只，来自 `data/_small_pool.json`
+`data/picks/candidate_universe.json` 的 `midcap` 2617 只，来自 `data/picks/_small_pool.json`
 （2026-09-02 生成，筛选=20~120 亿市值 + ≤40 元 + 剔除核心池），是**纯静态市值池**：
   · 不是行业 / 概念，也不含任何热度或日期维度；
   · `candidate_universe.json` 自身 updated=2026-10-09，一个月没变；
@@ -14,7 +14,7 @@
   ② data/_auction_leaders/leaders_history.jsonl  2019 起 1893 个交易日的真龙头（含 asof/code）
   ③ data/_daily_intel.json                  当日盘前情报 picks（含 ts + secid）
   ④ data/selection_records/engine_live/_pick_ledger.jsonl  当日/近日选股台账（含 asof + picks）
-  ⑤ data/_hot_sector_pool.json              近一年热门板块成分（保底，394 只，带 ts）
+  ⑤ data/picks/_hot_sector_pool.json              近一年热门板块成分（保底，394 只，带 ts）
   ⑥ data/_sector_flow_strength.json        板块资金流 top/ambush（仅板块名，用于统计不计入个股）
 
 `hot_codes(days)` 按「相对最新数据日」取近 N 个自然日的 ①②③④，并可用 ⑤ 兜底，
@@ -46,7 +46,7 @@ AUCTION_DIR = os.path.join(DATA, "_auction_leaders")
 LEADER_HIST = os.path.join(AUCTION_DIR, "leaders_history.jsonl")
 DAILY_INTEL = os.path.join(DATA, "_daily_intel.json")
 PICK_LEDGER = os.path.join(DATA, "selection_records", "engine_live", "_pick_ledger.jsonl")
-HOT_POOL = os.path.join(DATA, "_hot_sector_pool.json")
+HOT_POOL = os.path.join(DATA, "picks", "_hot_sector_pool.json")
 SECTOR_STRENGTH = os.path.join(DATA, "_sector_flow_strength.json")
 
 

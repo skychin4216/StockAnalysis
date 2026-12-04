@@ -90,9 +90,9 @@ def pick_dates(store, ndates, step, fwd):
 
 
 def load_sectors(limit, per_sector, store):
-    """候选池：data/candidate_universe.json 的 leaders（题材=板块名，候选=成分股）。"""
+    """候选池：data/picks/candidate_universe.json 的 leaders（题材=板块名，候选=成分股）。"""
     path = os.path.join(_ROOT,
-                        "data", "candidate_universe.json")
+                        "data", "picks", "candidate_universe.json")
     with open(path, encoding="utf-8") as f:
         uni = json.load(f)
     out = []

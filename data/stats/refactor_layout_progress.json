@@ -303,7 +303,7 @@
  ],
  "deferred_notes": [
   "遗留 Kotlin/伏击/安全加固组未过 gradle 编译验证, 不并入架构主线提交; 待系统终端编译通过后单独成组提交",
-  "运行态产物不入库: data/_live_trade_flags.json, data/_stock_fflow_20261201.json, data/_wbo_short_bt2008.jsonl, smalltools/_records/etf_wf_summary.json, data/stats/ambush_leader_fwd5_bt.json",
+  "运行态产物不入库: data/_live_trade_flags.json, data/_stock_fflow_20261201.json, data/stats/_wbo_short_bt2008.jsonl, smalltools/_records/etf_wf_summary.json, data/stats/ambush_leader_fwd5_bt.json",
   "smalltools/qmt/_qmt_import.py 为 autocrlf 换行噪声, ignore-cr 后 diff 为空, 不纳入提交",
   "既有符号断裂已修(第22批): smalltools/stat3/_state3_attr.py 已从 _phase_chain_bt import legacy_usecase 改为 state3_usecase; 模块真实导入通过, 不再阻塞搬迁"
  ],

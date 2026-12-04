@@ -4,7 +4,7 @@
 ## 口径（用户 2026-09-23 确认）
 
 - **池** = 三周期选股（`AutoQuant/data/candidates_quant.json`：短线/中线/长线/板块轮动）
-  ∪ ETF 精选（`data/_etf_live_picks.json`：全行业扫描 top5 + 埋伏）。
+  ∪ ETF 精选（`data/picks/_etf_live_picks.json`：全行业扫描 top5 + 埋伏）。
 - **分析窗口** = 09:35~10:30（早盘）+ 14:00（午后）各一次。
 - **买入** = 现价 ≤ 昨收 ×(1−回撤阈值)（抓「瞬间拉低」），阈值随大盘环境动态 1.5%~3.0%。
 - **大盘环境** = 指数（`data/_index_market.json`）+ 宏观哨兵
@@ -38,7 +38,7 @@ _bs_path.ensure_path()
 
 STATE_JSON = os.path.join(ROOT, "data", "_quant_positions.json")
 CAND_JSON = os.path.join(ROOT, "AutoQuant", "data", "candidates_quant.json")
-ETF_PICKS_JSON = os.path.join(ROOT, "data", "_etf_live_picks.json")
+ETF_PICKS_JSON = os.path.join(ROOT, "data", "picks", "_etf_live_picks.json")
 
 # ── 策略参数 ──────────────────────────────────────────────
 RETRACT_BASE = 0.015        # 基础回撤阈值 1.5%（"瞬间拉低"）

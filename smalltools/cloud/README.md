@@ -19,4 +19,4 @@ COS 上传下载、手机上行包、远程指令、APK 精选同步
 | `sync_remote_picks.py` | 把远程当日选股推送并入 pc 精选(quant_auto) 持仓。 | `python smalltools/cloud/sync_remote_picks.py` |
 | `upload_params_cos.py` | 上传拟合参数到 COS（2026-11-23）。 | `python smalltools/cloud/upload_params_cos.py` |
 | `verify_cos_sign.py` | COS 签名 + 本地函数回归校验 | —（库模块） |
-| `watchlist_sync.py` | APK 用户备选池 → PC 备选池 `data/_watchlist.json` 单向同步（2026-11-19）。 | `python smalltools/cloud/watchlist_sync.py` |
+| `watchlist_sync.py` | APK 用户备选池 → PC 备选池 `data/picks/_watchlist.json` 单向同步（2026-11-19）。 | `python smalltools/cloud/watchlist_sync.py` |

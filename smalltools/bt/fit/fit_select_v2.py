@@ -84,6 +84,6 @@ for period in PERIODS:
         sp['hotSectorRelax'] = hv; sp['hotSectorThreshold'] = 5.0
         print(f"  -> WRITTEN fitted select_params for {period} (avg {default_res[2]:.3f}->{best[2]:.3f})", flush=True)
 
-json.dump(report, open('data/_fit_select_v2.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2, default=str)
+json.dump(report, open('data/picks/_fit_select_v2.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2, default=str)
 json.dump(json_params, open('app/src/main/assets/backtest_params.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
 print("DONE", flush=True)

@@ -12,7 +12,7 @@
       并给出**加减分（不拦截）**，供下游 generate_orders 在总分上微调。
 
 数据来源：
-  - 候选并集：data/_inst_pool.json（五段选股产物，含三周期/ETF全行业/ETFtop5）
+  - 候选并集：data/picks/_inst_pool.json（五段选股产物，含三周期/ETF全行业/ETFtop5）
               + smalltools/_last_publish.json（prepared/groups/etf_holdings.top）
   - K线/量价：data/kline_store.json
   - 实时市值/换手：data/_market_snapshot.json
@@ -48,7 +48,7 @@ def _load():
     store = json.load(open(os.path.join(ROOT, "data", "kline_store.json"), encoding="utf-8"))
     snap = json.load(open(os.path.join(ROOT, "data", "_market_snapshot.json"), encoding="utf-8"))
     inst = json.load(open(os.path.join(ROOT, "data", "_inst_holdings.json"), encoding="utf-8"))
-    pool = json.load(open(os.path.join(ROOT, "data", "_inst_pool.json"), encoding="utf-8"))
+    pool = json.load(open(os.path.join(ROOT, "data", "picks", "_inst_pool.json"), encoding="utf-8"))
     # 机构数映射
     INST_NFUND.clear()
     for rec in (inst.get("pool", []) or []):
@@ -199,7 +199,7 @@ def _union_codes():
                 add(r.get("code"))
         except Exception as e:
             print("read _last_publish err", e)
-    pool = json.load(open(os.path.join(ROOT, "data", "_inst_pool.json"), encoding="utf-8"))
+    pool = json.load(open(os.path.join(ROOT, "data", "picks", "_inst_pool.json"), encoding="utf-8"))
     for rec in (pool.get("rows", []) or []):
         add(rec.get("code"))
     return codes

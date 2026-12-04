@@ -10,7 +10,7 @@
 盈亏比 = 平均盈利 / |平均亏损|（按止盈/止损后实现口径）。
 
 用法：
-    python smalltools/phase/phase_tp_sl_bt.py --in data/_phase_chain_bt_mid_main_v12.json \
+    python smalltools/phase/phase_tp_sl_bt.py --in data/stats/_phase_chain_bt_mid_main_v12.json \
         --tp 0.5,1,2 --sl 3,5 --k 1,3
 """
 from __future__ import annotations

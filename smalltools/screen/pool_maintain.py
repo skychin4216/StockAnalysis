@@ -33,7 +33,7 @@ from market import market_db as _market_db # noqa: E402
 from kline import kline_store as _kline_store 
 
 CACHE_FILE = _kline_store.store_path()
-REPORT_FILE = os.path.join(ROOT, "data", "_pool_report.json")
+REPORT_FILE = os.path.join(ROOT, "data", "picks", "_pool_report.json")
 
 
 def is_st(name: str) -> bool:

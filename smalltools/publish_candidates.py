@@ -2503,12 +2503,12 @@ def _national_etf_lines(max_lines=4):
     return out
 
 
-_INST_POOL_OUT = os.path.join(ROOT, "data", "_inst_pool.json")
-_INST_POOL_ASSET = os.path.join(ROOT, "app", "src", "main", "assets", "data", "_inst_pool.json")
+_INST_POOL_OUT = os.path.join(ROOT, "data", "picks", "_inst_pool.json")
+_INST_POOL_ASSET = os.path.join(ROOT, "app", "src", "main", "assets", "data", "picks", "_inst_pool.json")
 
 
 def _write_inst_pool(secs, asof=""):
-    """把本轮全部表（五段选股 + 实仓镜像）的股票汇总落盘 data/_inst_pool.json。
+    """把本轮全部表（五段选股 + 实仓镜像）的股票汇总落盘 data/picks/_inst_pool.json。
 
     与 data/_inst_holdings.json 同目录，供 usecase `inst_holding` 的 `inst_pool_build` 节点读取
     （APK / exe 双端），实现「推送选股池 → 机构判定 → 多理论止损」离线闭环。同时镜像到
@@ -3523,13 +3523,13 @@ def _etf_index_cache():
 
 
 # ETF 低位 usecase 当日发布物（_etf_publish.py 产出，含 gate + signal_today + approach）
-ETF_LIVE_FILE = os.path.join(ROOT, "data", "_etf_live_picks.json")
+ETF_LIVE_FILE = os.path.join(ROOT, "data", "picks", "_etf_live_picks.json")
 
 
 def _etf_table_rows():
     """ETF 低位低吸当日命中 → 并入推送候选表（2026-09-10）。
 
-    数据源 data/_etf_live_picks.json = _etf_publish.py 跑 etf_dip usecase 产出，
+    数据源 data/picks/_etf_live_picks.json = _etf_publish.py 跑 etf_dip usecase 产出，
     与 APK ETF 页同源；signal_today 为空 → ([], "")，调用方不建段。
     统一 17 列（2026-09-12 四次定稿）单元格映射（ETF 无「均线粘合/所属ETF」口径，置空）：
       距60日高/今日/趋势图谱/星后形态/趋势图←由日K现算（与股票段同口径）；趋势图谱若未命中
@@ -4369,7 +4369,7 @@ def round_pages(data, ctx, cfg, old_secids=None, pos_advice=True,
         if not pos_in_img:
             _append_pos_block(p3, data)
 
-    # ── 机构判定池落盘（data/_inst_pool.json + assets 镜像）──
+    # ── 机构判定池落盘（data/picks/_inst_pool.json + assets 镜像）──
     #  供 usecase inst_holding 的 inst_pool_build 读取（APK/exe 双端离线跑机构季报判定），
     #  与 data/_inst_holdings.json 同目录；失败静默，不影响本轮推送。
     if img_secs:
@@ -5746,7 +5746,7 @@ def run_etf_publish(log=print):
     """15:12 ETF 低位 usecase 当日发布（XML 单一源选股）+ 推送行情到手机（每日一次）。
 
     与三周期同源：smalltools/_etf_publish.py 读 assets/usecases/etf_dip_usecase.xml
-    （APK 与 Python 引擎共用），刷新 ETF 行情(腾讯 qfq) → 发布 data/_etf_live_picks.json
+    （APK 与 Python 引擎共用），刷新 ETF 行情(腾讯 qfq) → 发布 data/picks/_etf_live_picks.json
     → 尝试 adb 推送 etf_cache.json 到手机（无设备在线则跳过，不阻塞）。
     失败仅留痕，不影响守护流程。
     2026-09-13：顺带跑一次宽基 ETF 份额快照（见 _etf_share_snap），用于日频跟踪国家队。
@@ -6002,13 +6002,13 @@ def _t_trade_push_once(log, dry=False, force=False, tag="", next_trade=None):
 
 
 # 2026-10-22 用户需求：每轮选股顺带跑持仓做T/解套分析，推 QQ邮箱 + push+（relay=False 不写 COS）。
-_T_UNWIND_STATE = os.path.join(os.path.dirname(HERE), "data", "_t_unwind_state.json")
+_T_UNWIND_STATE = os.path.join(os.path.dirname(HERE), "data", "stats", "_t_unwind_state.json")
 # 2026-10-31：做T/解套随轮推送的最小间隔（秒）。此前只判「60 分钟内且内容一致」，
 # 盘中价格每轮都变 → 内容必然变 → 每轮都推（10-30 下午连推 6 次）。改为一律 ≥120 分钟。
 _T_UNWIND_MIN_SEC = int(os.environ.get("T_UNWIND_MIN_SEC") or 7200)
 
 # 2026-10-31：做T计划正文渲染状态（用户指定 2026-10-07 02:05 那条的排版）
-T_PLAN_STATE = os.path.join(os.path.dirname(HERE), "data", "_t_plan_push_state.json")
+T_PLAN_STATE = os.path.join(os.path.dirname(HERE), "data", "stats", "_t_plan_push_state.json")
 _T_PLAN_MIN_SEC = int(os.environ.get("T_PLAN_MIN_SEC") or 7200)
 
 
@@ -6267,7 +6267,7 @@ def _do_round(slot, dry, use_ctx, log):
         from resonance import resonance_ambush as _RA 
         _rr = _RA.scan_and_save(quiet=True)
         if _rr:
-            log("🔥 共振埋伏：命中 %d 只 / %d 个交易日 → data/_resonance_ambush.json"
+            log("🔥 共振埋伏：命中 %d 只 / %d 个交易日 → data/picks/_resonance_ambush.json"
                 % (_rr.get("hit_count", 0), len(_rr.get("groups", []))))
     except Exception as e:  # noqa: BLE001
         log("共振埋伏扫描异常（不阻塞）：%s" % e)
@@ -6716,15 +6716,15 @@ def _monthly_pool_refresh(dry, log):
     """月度双创核心池刷新（用户 2026-09-16 需求：每月 1 日更新股票池和个股板块，
     剔除 ST/亏损）。
 
-    动作：重算 data/_cybc_pool.json（东财行业/PE/市值综合评分，剔新 ST/亏损、
+    动作：重算 data/picks/_cybc_pool.json（东财行业/PE/市值综合评分，剔新 ST/亏损、
     纳入次新）→ 新入池股补 2008 起全历史（cybc_pool.py --history）→ 微信概要。
-    幂等：月度 flag（data/_cybc_pool_month.json 记已执行月份），
+    幂等：月度 flag（data/picks/_cybc_pool_month.json 记已执行月份），
     月 1 日守护未开则当月首个守护日自动补跑。返回 True=已执行。
     """
     import subprocess
     ym = datetime.date.today().strftime("%Y-%m")
     here = os.path.dirname(os.path.abspath(__file__))
-    flag = os.path.join(here, "data", "_cybc_pool_month.json")
+    flag = os.path.join(here, "data", "picks", "_cybc_pool_month.json")
     try:
         with open(flag, encoding="utf-8") as f:
             if json.load(f).get("ym") == ym:
@@ -7095,7 +7095,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                         except Exception as e:  # noqa: BLE001
                             log("板块资金流固化跳过（不阻塞）：%s %s" % (type(e).__name__, e))
                         # 2026-10-27：复盘结果打包 + 上传 COS（PC 的复盘表格手机端也能看）
-                        #   手机「工作台 → 📝 复盘 → ☁ 拉取最新」读 data/review_latest.json
+                        #   手机「工作台 → 📝 复盘 → ☁ 拉取最新」读 data/stats/review_latest.json
                         #   4 类子项各跑一遍 _review_tools（pick/signal/holdings/fedhike，约 3 分钟），
                         #   云端未配置时只生成不上传（_review_bundle 内部已判，不会 sys.exit）
                         try:
@@ -7104,13 +7104,13 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                             _rb_items = _rb_doc.get("items") or {}
                             _rb_ok = sum(1 for _v in _rb_items.values() if _v.get("ok"))
                             if dry:
-                                log("复盘包已生成（dry，不上传）：%d/%d 类 → data/review_latest.json"
+                                log("复盘包已生成（dry，不上传）：%d/%d 类 → data/stats/review_latest.json"
                                     % (_rb_ok, len(_rb_items)))
                             elif _rb.upload():
                                 log("✓ 复盘包已上传 COS：%d/%d 类（手机端「📝 复盘 → ☁ 拉取最新」）"
                                     % (_rb_ok, len(_rb_items)))
                             else:
-                                log("复盘包上传跳过（云端未配置/失败，不影响其它推送）：已留本地 data/review_latest.json")
+                                log("复盘包上传跳过（云端未配置/失败，不影响其它推送）：已留本地 data/stats/review_latest.json")
                         except Exception as _e3:  # noqa: BLE001
                             log("复盘包生成失败（不阻塞）：%s %s" % (type(_e3).__name__, _e3))
                         # 2026-10-27：高股息周期股埋伏（跑 DAG usecase=dividend_watch → 上传 COS）

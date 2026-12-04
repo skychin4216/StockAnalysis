@@ -26,7 +26,7 @@ from news import daily_intel as DI # 复用其 load_notify_cfg()
 def main() -> int:
     import json
     here = TOOLS
-    r = json.load(open(os.path.join(here, "data", "_bt_pipeline.json"),
+    r = json.load(open(os.path.join(here, "data", "stats", "_bt_pipeline.json"),
                        encoding="utf-8"))
     meta = r["meta"]
     base = r["baseline"]
@@ -63,7 +63,7 @@ def main() -> int:
     lines.append("  · 正确用法：综合分=风险/位置提示(strong=回避)；")
     lines.append("    可交易信号仍是 bottom_reversal_setup(形态+主力已走,T+10 56.9%)")
     lines.append("")
-    lines.append("⚠️ 未改阈值（按数据改属过拟合）。完整结果见 data/_bt_pipeline.json")
+    lines.append("⚠️ 未改阈值（按数据改属过拟合）。完整结果见 data/stats/_bt_pipeline.json")
 
     title = "📊 Pipeline 回测结论（9.3万样本，反向）"
     content = "\n".join(lines)

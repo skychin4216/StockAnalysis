@@ -11,7 +11,7 @@ sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 from kline import kline_store as K 
 
-d = json.load(open(os.path.join(ROOT, 'data', '_resonance_ambush.json'), encoding='utf-8'))
+d = json.load(open(os.path.join(ROOT, 'data', 'picks', '_resonance_ambush.json'), encoding='utf-8'))
 st = K.load_store()
 print('%-11s %-10s %8s | %s' % ('信号日','股票','信号价','D+1~D+5 最高涨幅%'))
 all_r = []

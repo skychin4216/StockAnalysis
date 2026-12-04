@@ -226,6 +226,6 @@ out = {
     "n_sectors": len(rows),
     "rows": sorted(rows, key=lambda x: x["r60"], reverse=True),
 }
-json.dump(out, open(os.path.join(D, "_bt_2015_rebound.json"), "w", encoding="utf-8"),
+json.dump(out, open(os.path.join(D, "stats", "_bt_2015_rebound.json"), "w", encoding="utf-8"),
           ensure_ascii=False, indent=2)
-print("\n已落盘 data/_bt_2015_rebound.json")
+print("\n已落盘 data/stats/_bt_2015_rebound.json")

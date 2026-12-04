@@ -344,7 +344,7 @@ def main():
                 pred_best, "基座+g1+g3（dd≤-20 chg20≥-5 主线龙头）")
 
     # 落盘明细供探针/后续拟合引用
-    outp = os.path.join(ROOT, "data", "_dip_backtest_summary.json")
+    outp = os.path.join(ROOT, "data", "stats", "_dip_backtest_summary.json")
     best = [d for d in dates]
     with open(outp, "w", encoding="utf-8") as f:
         json.dump({"dates": [dates[0], dates[-1]],

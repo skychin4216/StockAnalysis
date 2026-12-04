@@ -20,7 +20,7 @@ B. 基金选股策略对比（同一 ETF 池、同一五条件打分）
    - C: Top3 + 滞回换仓（新口径，新票 > 最弱×1.3 才换）
    指标：累计/年化/最大回撤/换手次数
 
-输出：data/_etf_fund_stat.json + 控制台表格；--doc 追加到
+输出：data/stats/_etf_fund_stat.json + 控制台表格；--doc 追加到
 docs/量化统计与算法手册.md（该文件是统计结论的硬编码写入目标）。
 
 用法：
@@ -45,7 +45,7 @@ for _p in (HERE, TOOLS):
 from util import bootstrap as _bs_path 
 ROOT = _bs_path.ensure_path()
 
-OUT = os.path.join(ROOT, "data", "_etf_fund_stat.json")
+OUT = os.path.join(ROOT, "data", "stats", "_etf_fund_stat.json")
 DOC = os.path.join(ROOT, "docs", "量化统计与算法手册.md")
 
 # 与生产同口径（etf_dip_pipeline.xml / _etf_buy.scan_live）
@@ -81,9 +81,9 @@ def fetch_extra(store, beg="2018-01-01"):
     """把 `data/_etf_holdings.json` 里的 ETF（27 只行业/主题）日线并入统计池。
 
     ETF 低吸的真实生产池比 `_etf_buy.ETF_POOL`(14) 大得多，样本太小会让分档统计
-    失去意义；这里按需联网拉一次并缓存到 `data/_etf_stat_pool.json`（--extra 才拉）。
+    失去意义；这里按需联网拉一次并缓存到 `data/picks/_etf_stat_pool.json`（--extra 才拉）。
     """
-    p = os.path.join(ROOT, "data", "_etf_stat_pool.json")
+    p = os.path.join(ROOT, "data", "picks", "_etf_stat_pool.json")
     cache = {}
     if os.path.exists(p):
         try:

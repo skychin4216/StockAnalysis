@@ -25,7 +25,7 @@
 
 用法：
     python backtest_mainforce.py                    # 默认 2020起，每10日采样
-    python backtest_mainforce.py --step 5 --json data/_mf_bt.json
+    python backtest_mainforce.py --step 5 --json data/stats/_mf_bt.json
     python backtest_mainforce.py --sweep            # 阈值敏感性扫描（拟合）
 """
 from __future__ import annotations

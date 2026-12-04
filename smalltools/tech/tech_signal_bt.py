@@ -10,7 +10,7 @@
 用法：
   python smalltools/tech/tech_signal_bt.py --start 2019-01-01 --step 10
   python smalltools/tech/tech_signal_bt.py --limit 100 --step 20      # 快速试跑
-输出：data/_tech_signal_bt.json
+输出：data/stats/_tech_signal_bt.json
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from tech import tech_signal as TS
 from kline.kline_store import load_store
 
 ROOT = os.path.dirname(HERE)
-OUT = os.path.join(ROOT, "data", "_tech_signal_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "_tech_signal_bt.json")
 FORWARDS = (5, 10, 20)
 
 

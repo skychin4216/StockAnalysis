@@ -37,7 +37,7 @@ from market.rt_quote import _norm, rt_quote  # noqa: E402
 
 DATA = os.path.join(ROOT, "data")
 LEDGER_DIR = os.path.join(DATA, "_auction")
-GAP_BT_JSON = os.path.join(DATA, "_auction_gap_bt.json")
+GAP_BT_JSON = os.path.join(DATA, "stats", "_auction_gap_bt.json")
 HOLDINGS = os.path.join(DATA, "_holdings.json")
 
 MINUTE_URL = "https://web.ifzq.gtimg.cn/appstock/app/minute/query?code=%s"

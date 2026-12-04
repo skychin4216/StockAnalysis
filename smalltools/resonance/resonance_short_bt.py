@@ -2,8 +2,8 @@
 """共振短线选股回测（2026-11-17 用户需求）——「只用共振信号买卖」能否盈利。
 
 用户口径：
-1. 候选票**必须从股池页签获取**：龙头/行业/概念（data/hot_stock_pool.json + candidate_universe.json.leaders）
-   和备选池（data/_watchlist.json + APK 云镜像 user_watchlist）。不是全池乱扫。
+1. 候选票**必须从股池页签获取**：龙头/行业/概念（data/picks/hot_stock_pool.json + candidate_universe.json.leaders）
+   和备选池（data/picks/_watchlist.json + APK 云镜像 user_watchlist）。不是全池乱扫。
 2. 趋势优先：回测对比 none / MA10 / MA20 / MA30 / MA60（已按用户口径去掉 MA5——
    要求太高、对下跌趋势选股不友好）。
 3. 只用共振信号买卖（2026-11-18 可执行算法 _resonance_trade）：
@@ -68,17 +68,17 @@ def pool_codes():
     """股池四页候选：龙头/行业/概念热门 + 备选池。返回 {full_code: source}。"""
     out = {}
     # 龙头/行业/概念热门（PC 聚合的股池总表）
-    hp = _load(os.path.join(ROOT, "data", "hot_stock_pool.json")) or {}
+    hp = _load(os.path.join(ROOT, "data", "picks", "hot_stock_pool.json")) or {}
     for c in (hp.get("stocks") or {}):
         out[_full_code(c)] = "股池热门"
-    cu = _load(os.path.join(ROOT, "data", "candidate_universe.json")) or {}
+    cu = _load(os.path.join(ROOT, "data", "picks", "candidate_universe.json")) or {}
     for g in cu.get("leaders") or []:
         for c in g.get("codes") or []:
             out.setdefault(_full_code(c), "龙头")
     for c in cu.get("etf_top10") or []:
         out.setdefault(_full_code(c if isinstance(c, str) else c.get("code", "")), "行业/概念")
     # 备选池（PC 手工观察池 + APK 云镜像 user_watchlist）
-    wl = _load(os.path.join(ROOT, "data", "_watchlist.json")) or []
+    wl = _load(os.path.join(ROOT, "data", "picks", "_watchlist.json")) or []
     if isinstance(wl, dict):
         wl = list(wl.values())
     for r in wl if isinstance(wl, list) else []:

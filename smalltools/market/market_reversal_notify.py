@@ -23,7 +23,7 @@ import argparse, io, json, os, sys, time
 
 # 2026-12-02：搬到 market/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
 _HERE = TOOLS
-_TOOLS = os.path.dirname(_HERE)
+_TOOLS = _HERE
 _ROOT = os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in sys.path:

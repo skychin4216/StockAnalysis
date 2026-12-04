@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """选股结果 → 子编码清单卡片 + 日K/分时并排图（2026-09-21 用户需求 · Q1）
 
-从 `data/_apk_candidates_today.json`（publish 守护产出）读当日选股，
+从 `data/picks/_apk_candidates_today.json`（publish 守护产出）读当日选股，
   1) 分配子编码（_pick_codes.assign）
   2) 每只出一并排图：近 60 日日K + 当天分时（_stock_chart.render_pair）
   3) 生成「对话卡片」文本（APK「对话」Tab 直接显示，含子编码供「买 11」下单）

@@ -14,7 +14,7 @@
      （机构共识核心，弥补纯量化评分漏掉的真龙头）；
   ⑤ 每行业取前 N：成员≥20 → 前10；≥10 → 前5；<10 → 前3（子板块小则少取）。
 
-产出 data/_cybc_pool.json（供 cybc_cache.py --pool 维护 K 线、
+产出 data/picks/_cybc_pool.json（供 cybc_cache.py --pool 维护 K 线、
 回测/探针共用）。每月 1 日 daemon 自动重算（剔除新 ST/亏损、纳入次新）。
 
 用法：
@@ -36,7 +36,7 @@ import time
 import requests
 from kline import kline_store as _kline_store 
 
-POOL_FILE = os.path.join(os.path.dirname(HERE), "data", "_cybc_pool.json")
+POOL_FILE = os.path.join(os.path.dirname(HERE), "data", "picks", "_cybc_pool.json")
 CYBC_CACHE = os.path.join(ROOT, "data", "_kline_cybc.json")   # 与 cybc_cache.py 同路径
 HOLDINGS_FILE = os.path.join(os.path.dirname(HERE), "data", "_etf_holdings.json")
 

@@ -201,7 +201,7 @@ def monitor_section():
 
 
 def risk_section():
-    rp = os.path.join(ROOT, "data", "review_latest.json")
+    rp = os.path.join(ROOT, "data", "stats", "review_latest.json")
     try:
         it = (json.load(open(rp, encoding="utf-8")).get("items") or {}).get("holdings") or {}
     except (OSError, ValueError):

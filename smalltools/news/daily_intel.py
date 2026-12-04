@@ -78,7 +78,7 @@ REVIEWS = os.path.join(HERE, "_records", "_pick_reviews.json")
 DAG_SCREEN = os.path.normpath(os.path.join(ROOT, "AutoQuant", "data", "dag_screen_latest.json"))
 DAG_LUNCH = os.path.normpath(os.path.join(ROOT, "AutoQuant", "data", "dag_screen_lunch.json"))
 CAND_JSON = os.path.normpath(os.path.join(ROOT, "AutoQuant", "data", "candidates_quant.json"))
-ETF_LIVE = os.path.join(DATA_DIR, "_etf_live_picks.json")
+ETF_LIVE = os.path.join(DATA_DIR, "picks", "_etf_live_picks.json")
 
 # 全球指数（东财 secid → (中文名, 区域)）
 GLOBAL_IDX = {

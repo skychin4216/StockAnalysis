@@ -12,7 +12,7 @@
       * 上升趋势：收盘 > MA60
       * SAR·绿翻红 / SAR·多头 / SAR·红翻绿 / SAR·空头：parabolic_sar 方向序列翻转
   - 前向收益 = close[t+N]/close[t] - 1（N=3/5/10），上涨=收益>0
-  - 输出 data/_pattern_winrate.json：{ 标签: {p3,p5,p10,n} }，供 APK PatternProbability 加载
+  - 输出 data/stats/_pattern_winrate.json：{ 标签: {p3,p5,p10,n} }，供 APK PatternProbability 加载
 
 运行：python smalltools/signals/pattern_winrate.py
 """
@@ -145,7 +145,7 @@ def main():
             "n": st[1],
         }
     os.makedirs("data", exist_ok=True)
-    with open("data/_pattern_winrate.json", "w", encoding="utf-8") as f:
+    with open("data/stats/_pattern_winrate.json", "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
     print("=== 形态 → 未来 3/5/10 日上涨概率（kline_store 全样本回测）===")
     for t, v in sorted(out.items(), key=lambda x: -x[1]["n"]):

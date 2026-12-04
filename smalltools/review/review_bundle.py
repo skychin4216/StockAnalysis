@@ -8,7 +8,7 @@ exe 的「📝 复盘」页有 5 个按钮（选股复盘 / 信号票巡诊 / �
 流程：
     ① 逐个调用 `review_tools.py <cmd>`（同一份实现，PC/APK 口径一致）
     ② 解析其 `__JSON__{...}` 输出
-    ③ 合并写 `data/review_latest.json`
+    ③ 合并写 `data/stats/review_latest.json`
     ④ `--upload` 时 PUT 到 COS `stockanalysis/quant/review_latest.json`
        → 手机「工作台 → 📝 复盘 → ☁ 拉取最新」
 
@@ -35,7 +35,7 @@ from datetime import datetime
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from util.prod_paths import bt_review_history_dir  # noqa: E402
-OUT_PATH = os.path.join(ROOT, "data", "review_latest.json")
+OUT_PATH = os.path.join(ROOT, "data", "stats", "review_latest.json")
 TOOL = os.path.join(HERE, "review/review_tools.py")
 DEFAULT_KEYS = ("pick", "signal", "holdings", "fedhike")
 ALL_KEYS = ("pick", "signal", "holdings", "fedhike", "ambush")
@@ -44,7 +44,7 @@ REVIEW_KEY = "stockanalysis/quant/review_latest.json"
 # ── 历史复盘（2026-10-27）：手机「📝 复盘 → ⟳ 刷新」要能看「PC 端历史推送」，
 # 所以每天除了 latest 还归档一份，并维护近 KEEP_DAYS 天的合并包 review_history.json。
 HISTORY_DIR = bt_review_history_dir()
-HISTORY_PATH = os.path.join(ROOT, "data", "review_history.json")
+HISTORY_PATH = os.path.join(ROOT, "data", "stats", "review_history.json")
 HISTORY_KEY = "stockanalysis/quant/review_history.json"
 KEEP_DAYS = 10
 MAX_ROWS = 200          # 单表单日最多存多少行（控体积，手机要下载）

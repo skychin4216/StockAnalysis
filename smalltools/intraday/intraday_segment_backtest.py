@@ -179,7 +179,7 @@ def main():
     ap.add_argument("--step", type=int, default=5)
     ap.add_argument("--per-label", type=int, default=6)
     ap.add_argument("--pilot", action="store_true")
-    ap.add_argument("--out", default="data/_intraday_segment_backtest.json")
+    ap.add_argument("--out", default="data/stats/_intraday_segment_backtest.json")
     args = ap.parse_args()
 
     load_label_map()

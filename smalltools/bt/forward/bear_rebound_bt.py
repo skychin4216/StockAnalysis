@@ -43,7 +43,7 @@ sys.path.insert(0, TOOLS)
 from kline import kline_store as K # noqa: E402
 
 DATA_DIR = os.path.join(ROOT, "data")
-OUT_JSON = os.path.join(DATA_DIR, "_bear_rebound_bt.json")
+OUT_JSON = os.path.join(DATA_DIR, "stats", "_bear_rebound_bt.json")
 WINDOW = 5
 
 # 超跌分组定义（每组独立统计，用于找「哪种超跌最有反弹价值」）

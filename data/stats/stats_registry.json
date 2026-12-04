@@ -36,7 +36,7 @@
     ],
     "national_team_etf": {
       "summary": "宽基ETF份额(申赎)是跟踪国家队(汇金)进出的直接计量；kline_store 仅有上证/创业板/科创50全历史可作价格代理。",
-      "backtest_source": "data/_national_team_bt.json",
+      "backtest_source": "data/stats/_national_team_bt.json",
       "method": "8 次历史救市日 → 上证前向 5/10/20/60/120 交易日收益 + 120日内峰值",
       "episodes_avg_上证": {"d5_pct": 5.88, "d10_pct": 5.78, "d20_pct": 4.79, "d60_pct": 4.46, "d120_pct": 5.78, "peak_avg_pct": 14.66},
       "lessons": [
@@ -61,9 +61,9 @@
       {"key": "low_win_high_rr", "conclusion": "短线靠赔率+纪律不靠胜率", "numbers": "紧止损 sl=-3~5 把每笔期望 +0.72%→+3.3~3.6%（≈4.6倍）；超短回测仍负(候选池弱)", "source": "memory 97006359 / 56198155"}
     ],
     "mainforce_control": [
-      {"key": "control_label_timing", "conclusion": "控盘标签是时机/波动信号非方向信号", "numbers": "高控盘无超额(均5 0.46≈基线0.48)；游资最稳(六年均5全正)；机构票最弱(均60 1.75 vs基线5.54)；多主力博弈胜率最低43.6%", "source": "memory 64492609 / data/_control_backtest.json"},
+      {"key": "control_label_timing", "conclusion": "控盘标签是时机/波动信号非方向信号", "numbers": "高控盘无超额(均5 0.46≈基线0.48)；游资最稳(六年均5全正)；机构票最弱(均60 1.75 vs基线5.54)；多主力博弈胜率最低43.6%", "source": "memory 64492609 / data/stats/_control_backtest.json"},
       {"key": "control_amplitude", "conclusion": "高控盘价值在振幅(做T)", "numbers": "低位振幅20 6.82%>基线4.33%；高控盘+低位+出货均60 -41.65=最危险格必回避", "source": "memory 64492609"},
-      {"key": "dump_backtest", "conclusion": "DUMP一律否决是错的", "numbers": "DUMP组 fwd5 +0.81%/跌49.4% 优于基线(+0.03%/52.3%)；低位缓跌放量(祖训11) fwd5 +1.08%；高位chg20>=20+放量滞涨 conf>=0.8 n=105 fwd5 -3.12%", "source": "memory 52280045 / data/_mf_dump_bt.json"},
+      {"key": "dump_backtest", "conclusion": "DUMP一律否决是错的", "numbers": "DUMP组 fwd5 +0.81%/跌49.4% 优于基线(+0.03%/52.3%)；低位缓跌放量(祖训11) fwd5 +1.08%；高位chg20>=20+放量滞涨 conf>=0.8 n=105 fwd5 -3.12%", "source": "memory 52280045 / data/stats/_mf_dump_bt.json"},
       {"key": "dump_apply", "conclusion": "APK MainForceScoreNode DELTA[DUMP] 由 -100 改为 -8，仅高位放量滞涨硬剔除", "numbers": "HARD_DUMP_CHG20=20/HARD_DUMP_CONF=0.8", "source": "memory 52280045"}
     ],
     "selection_backtest": [

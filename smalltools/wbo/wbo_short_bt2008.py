@@ -15,8 +15,8 @@
 成本 0.2% 单边（与项目 `_node_ablation_bt` 一致，往返 0.4%）。
 
 ## 输出
-`data/_wbo_short_bt2008.json`：{meta, summary, by_year, rows[]}
-`data/_wbo_short_bt2008.jsonl`：逐笔明细（锚点/代码/买入/卖出/收益）
+`data/stats/_wbo_short_bt2008.json`：{meta, summary, by_year, rows[]}
+`data/stats/_wbo_short_bt2008.jsonl`：逐笔明细（锚点/代码/买入/卖出/收益）
 用法：python smalltools/wbo/wbo_short_bt2008.py [--anchor month|week] [--start 2008-01-01]
 """
 from __future__ import print_function
@@ -38,7 +38,7 @@ from kline import kline_store as K
 from kline import kline_clean as KC
 from wbo import wbo_short as _wbo_short 
 
-OUT = os.path.join(ROOT, "data", "_wbo_short_bt2008.json")
+OUT = os.path.join(ROOT, "data", "stats", "_wbo_short_bt2008.json")
 OUTL = os.path.join(ROOT, "data", "_wbo_short_bt2008.jsonl")
 COST = 0.2  # 单边 %，往返 0.4%
 FWDS = [1, 5, 10, 20]

@@ -94,7 +94,7 @@ def load_universe():
             pass
 
     # 自选
-    for p in ("data/_watchlist.json", "data/selection_records/watchlist.jsonl"):
+    for p in ("data/picks/_watchlist.json", "data/selection_records/watchlist.jsonl"):
         try:
             with open(p, encoding="utf-8") as f:
                 d = json.load(f)

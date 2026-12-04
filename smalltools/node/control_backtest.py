@@ -5,7 +5,7 @@
 无未来函数：每票每交易日 t 只用 snaps[t-119..t] 复刻 _control_identify.classify 与
 _main_force.detect，再取前向 5/10/20/60 日收益 + 前向20日平均振幅（做T赚振幅不赚方向）。
 用法：python control_backtest.py --start 2021-01-01 --step 5
-输出：控制台矩阵 + data/_control_backtest.json
+输出：控制台矩阵 + data/stats/_control_backtest.json
 """
 import argparse
 import json
@@ -181,7 +181,7 @@ def main():
                         "m60": round(b60, 2), "amp20": round(bamp, 2)},
            "view_label_stage": dump(v1), "view_hc_zone_stage": dump(v2),
            "view_label_zone": dump(v3)}
-    op = os.path.join(ROOT, "data", "_control_backtest.json")
+    op = os.path.join(ROOT, "data", "stats", "_control_backtest.json")
     json.dump(out, open(op, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("\n→ 已写 %s" % op)
 

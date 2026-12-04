@@ -14,7 +14,7 @@
     ② 动量轮动（机动层，3.1 双指数 / 3.2 多资产质量评分）
     ③ 多因子择时（保险层，5.1 因子投票 -> 权益仓位上限）
 注意：各指数起始日不同（上证2008/创业板2010/科创502019），所有跨资产比较均按【交易日对齐】。
-输出：data/_fund_plan_bt.json + 控制台摘要。
+输出：data/stats/_fund_plan_bt.json + 控制台摘要。
 """
 import os
 import sys
@@ -28,7 +28,7 @@ for _p in (HERE, TOOLS, ROOT):
         sys.path.insert(0, _p)
 from kline.kline_store import load_store
 
-OUT = os.path.join(ROOT, "data", "_fund_plan_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "_fund_plan_bt.json")
 
 POOL = {
     "broad":  ("sh000001", "上证指数(沪深300ETF代理)"),

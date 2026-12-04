@@ -120,7 +120,7 @@ def main():
         print("  平均解套天数 %.1f（≤40，越短越好）" % summary[tag]["be_days"])
         print("  平均加仓资金 %.0f（越少越省风险）" % summary[tag]["add_capital"])
         print("  40日内解套成功率 %.1f%%" % summary[tag]["be_rate"])
-    out = os.path.join(ROOT, "data", "_unwind_backtest.json")
+    out = os.path.join(ROOT, "data", "stats", "_unwind_backtest.json")
     try:
         with open(out, "w", encoding="utf-8") as f:
             json.dump({"scenarios": sc, "naive": summary["naive"],

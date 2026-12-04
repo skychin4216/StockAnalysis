@@ -25,7 +25,7 @@
   找最优切点（对比默认的 strong>=70 / watch>=50）。
 
 用法：
-    python backtest_pipeline.py --step 10 --json data/_bt_pipeline.json
+    python backtest_pipeline.py --step 10 --json data/stats/_bt_pipeline.json
 """
 from __future__ import annotations
 

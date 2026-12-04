@@ -52,7 +52,7 @@ if getattr(sys, "frozen", False):
 else:
     DATA_DIR = os.path.join(os.path.dirname(HERE), "data")
 
-CACHE = os.path.join(DATA_DIR, "_dividend_watch.json")
+CACHE = os.path.join(DATA_DIR, "picks", "_dividend_watch.json")
 DIV_CACHE = os.path.join(DATA_DIR, "cache", "_dividend_cache.json")
 TASK_NAME = "StockAnalysis_DividendWatch"
 # PC→APK 通道（2026-10-27）：扫描结果 PUT 到 COS，手机「📊 量化选股 → 股息」页
@@ -685,7 +685,7 @@ def save(res):
 # ── 高息精选跟踪（2026-11-09 用户需求）─────────────────────────────────
 # 用户口径：① 选中太多不行，最多 5 只；② 选中后要观察很久——每隔 10 个交易日统计一次价格，
 #   至少观察一年（250 交易日 ≈ 25+ 次快照）；③ 有更好的才替换，替换必须写记录。
-SEL_FILE = os.path.join(DATA_DIR, "_dividend_selection.json")
+SEL_FILE = os.path.join(DATA_DIR, "picks", "_dividend_selection.json")
 TRACK_FILE = os.path.join(DATA_DIR, "_dividend_track.json")
 REPL_LOG = os.path.join(DATA_DIR, "_dividend_replacements.jsonl")
 TOP_SELECT = 5          # 精选组上限（综合分最高，长期跟踪）
@@ -862,7 +862,7 @@ def _derived_groups(rows, used):
 
 
 def upload(res=None, log=None):
-    """把 data/_dividend_watch.json PUT 到 COS（PC → 手机「股息」页）。
+    """把 data/picks/_dividend_watch.json PUT 到 COS（PC → 手机「股息」页）。
 
     注意：cos_utils.require_config() 未配置时会 sys.exit(2)（SystemExit 不被
     except Exception 捕获），所以这里先用 configured() 自己判，绝不让守护进程被打死。
@@ -1028,7 +1028,7 @@ def _n_dw_output(ctx, node, inputs):
     ctx.stage("dw_rows", res["rows"])
     try:
         root = ROOT
-        with open(os.path.join(root, "data", "dividend_watch_candidates.json"),
+        with open(os.path.join(root, "data", "picks", "dividend_watch_candidates.json"),
                   "w", encoding="utf-8") as f:
             json.dump(res, f, ensure_ascii=False, indent=1)
     except Exception:  # noqa: BLE001
@@ -1050,7 +1050,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="高息+周期股低位埋伏每日扫描")
     ap.add_argument("--json", action="store_true", help="输出 JSON")
     ap.add_argument("--md", default="", help="另存 markdown")
-    ap.add_argument("--daily", action="store_true", help="每日任务：落盘 data/_dividend_watch.json")
+    ap.add_argument("--daily", action="store_true", help="每日任务：落盘 data/picks/_dividend_watch.json")
     ap.add_argument("--push", action="store_true", help="推送摘要（17:00~08:00 自动静默）")
     ap.add_argument("--auto-buy", action="store_true", help="S/A 级生成自动交易任务（模拟盘）")
     ap.add_argument("--capital", type=float, default=100000.0, help="总资金（算单票上限）")

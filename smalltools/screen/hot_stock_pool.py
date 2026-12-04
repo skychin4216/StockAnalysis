@@ -2,7 +2,7 @@
 """累积股票池 hot_stock_pool.json（2026-11-11 新建，用户口径）。
 
 规则（严格按用户要求）：
-  1. **新建一个独立股票池** data/hot_stock_pool.json，不从静态 midcap 2617 直接抄。
+  1. **新建一个独立股票池** data/picks/hot_stock_pool.json，不从静态 midcap 2617 直接抄。
   2. **只从「龙头 / 行业 / 概念」三个源新增**，不删历史 → 池子会越来越大，
      这正是用户要的（保留"曾经热过"的票，可回溯）。
   3. **短线只用近 N 天热门**：池里每条带 first_seen / last_seen / hit_days，
@@ -41,13 +41,13 @@ _HERE = TOOLS
 _ROOT = os.path.normpath(os.path.join(_HERE, ".."))
 DATA = os.path.join(_ROOT, "data")
 
-POOL = os.path.join(DATA, "hot_stock_pool.json")
-SMALL_POOL = os.path.join(DATA, "_small_pool.json")
-CANDIDATE = os.path.join(DATA, "candidate_universe.json")
+POOL = os.path.join(DATA, "picks", "hot_stock_pool.json")
+SMALL_POOL = os.path.join(DATA, "picks", "_small_pool.json")
+CANDIDATE = os.path.join(DATA, "picks", "candidate_universe.json")
 AUCTION_DIR = os.path.join(DATA, "_auction_leaders")
 SECTOR_STRENGTH = os.path.join(DATA, "_sector_flow_strength.json")
 DAILY_INTEL = os.path.join(DATA, "_daily_intel.json")
-HOT_SECTOR = os.path.join(DATA, "_hot_sector_pool.json")
+HOT_SECTOR = os.path.join(DATA, "picks", "_hot_sector_pool.json")
 
 A_RE = re.compile(r"^(sh|sz)\d{6}$")
 
@@ -96,7 +96,7 @@ def save_pool(stocks):
 def _small_pool_map():
     """热门代码 → 中小市值元数据（industry/mv/price/board）。
 
-    ⚠️ 2026-11-11 修断路：`data/_small_pool.json` 是清理后的 800 只「池外待补清单」
+    ⚠️ 2026-11-11 修断路：`data/picks/_small_pool.json` 是清理后的 800 只「池外待补清单」
     （生成时剔除了已在 kline_store 的票），而近 N 天热门 99/101 只在主库里 →
     直接拿它做映射会全部落空。故映射层改为**只按市值的全集**：
       ① 全市场快照 `_market_snapshot.json` 里 20~120 亿且非 ST 的票（主来源）

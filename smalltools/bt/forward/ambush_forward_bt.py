@@ -77,7 +77,7 @@ def etf_codes():
 
 def div_codes():
     try:
-        d = json.load(open(os.path.join(ROOT, 'data', '_dividend_watch.json'), encoding='utf-8'))
+        d = json.load(open(os.path.join(ROOT, 'data', 'picks', '_dividend_watch.json'), encoding='utf-8'))
     except Exception:  # noqa: BLE001
         return set()
     return {norm_code(r.get('code')) for r in (d.get('rows') or []) if r.get('code')}

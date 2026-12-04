@@ -52,8 +52,8 @@ def main():
     today = datetime.date.today().isoformat()
     run_script("fund_etf/fund_plan_bt.py")
     run_script("fund_etf/etf_five_condition_bt.py")  # 腾讯日K，可能受限流/反爬墙影响
-    fp = load_json(os.path.join(ROOT, "data", "_fund_plan_bt.json"))
-    ef = load_json(os.path.join(ROOT, "data", "_etf_five_condition_bt.json"))
+    fp = load_json(os.path.join(ROOT, "data", "stats", "_fund_plan_bt.json"))
+    ef = load_json(os.path.join(ROOT, "data", "stats", "_etf_five_condition_bt.json"))
 
     L = [f"# 回测笔记 {today}", "",
          "> 自动生成（smalltools/bt_all.py）。数据源：kline_store 长历史指数（基金方案，离线可复现）+ 腾讯日K（ETF五条件，依赖网络）。", ""]
@@ -95,7 +95,7 @@ def main():
         else:
             L.append("- 拟合 Top：无满足「信号>=30 且 胜率>=50%」的网格组合。")
 
-    L += ["", "---", "自动回写，仅供回测纪律参考；历史表现不代表未来。参数与结论以 data/_fund_plan_bt.json、data/_etf_five_condition_bt.json 为准。"]
+    L += ["", "---", "自动回写，仅供回测纪律参考；历史表现不代表未来。参数与结论以 data/stats/_fund_plan_bt.json、data/stats/_etf_five_condition_bt.json 为准。"]
     out = os.path.join(NOTE_DIR, f"_backtest_notes_{today}.md")
     open(out, "w", encoding="utf-8").write("\n".join(L))
     print(f"\n笔记已写 {out}")
