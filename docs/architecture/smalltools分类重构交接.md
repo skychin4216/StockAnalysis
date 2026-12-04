@@ -302,7 +302,7 @@ for _p in (_TOOLS, _ROOT):
 ### 7.4 遗留不并入架构主线（提交时排除）
 > 2026-12-02 更新：Kotlin 组已在 `:app:compileDebugKotlin` / `:app:assembleDebug` 通过后**单独成组提交**（`fae278f`，含 `strong_leaders_since2008.json`、`LimitLeaderRank.kt`、`LongValueTable.kt`、`StockNameFix.kt` 与强票统计 JSON）；本节仅保留"不要混进 smalltools 重构提交"的含义。
 - **Kotlin 伏击/龙头/安全加固组**（`CommandReceiver.kt`/`CosSigner.kt`/`StockDataService.kt`/`SectorSubDivision.kt`/`StockNameHandler.kt`/`ThemeStockLibrary.kt`/`CandidatePool.kt`/`AmbushFragment.kt`/`AmbushRank.kt`/`DividendWatchFragment.kt`/`ResonanceAmbushKit.kt`/`StockDetailFragment.kt`/`StockSearchResolver.kt`/`AndroidManifest.xml`/`backup_rules.xml`/`data_extraction_rules.xml`/`version_meta.json` 等）：**已单独提交（fae278f）**，后续重构提交不要再带上它们。
-- **运行态 json 不入库**：`data/_live_trade_flags.json`、`data/_stock_fflow_20261201.json`、`data/_wbo_short_bt2008.jsonl`、`data/stats/ambush_leader_fwd5_bt.json` 等。
+- **运行态 json 不入库**：`data/_live_trade_flags.json`、`data/_stock_fflow_20261201.json`、`data/stats/_wbo_short_bt2008.jsonl`、`data/stats/ambush_leader_fwd5_bt.json` 等。
 - 未跟踪 Kotlin/资源：`network_security_config.xml`、`smalltools/_ambush_leader_fwd5_bt.py`。
 - EOL 噪声：`_winrate_gate.py`、`dip_rebound_stat.py`。
 

@@ -1,0 +1,81 @@
+{
+ "ts": "2026-12-04 08:03:46",
+ "index_fut": [
+  {
+   "code": "IF",
+   "last": 4035.8,
+   "spot": 4114.32,
+   "spot_name": "沪深300",
+   "basis_pct": -1.91,
+   "chg_pct": 10.58
+  },
+  {
+   "code": "IH",
+   "last": 2809.2,
+   "spot": 2850.91,
+   "spot_name": "上证50",
+   "basis_pct": -1.46,
+   "chg_pct": 10.57
+  },
+  {
+   "code": "IC",
+   "last": 6570.0,
+   "spot": 6572.73,
+   "spot_name": "中证500",
+   "basis_pct": -0.04,
+   "chg_pct": 11.93
+  },
+  {
+   "code": "IM",
+   "last": 6294.8,
+   "spot": null,
+   "spot_name": "中证1000",
+   "basis_pct": null,
+   "chg_pct": 11.9
+  }
+ ],
+ "commodity": [
+  {
+   "code": "铜",
+   "last": 94160.0,
+   "sector": "有色/电缆",
+   "chg_pct": 0.05
+  },
+  {
+   "code": "铝",
+   "last": 20770.0,
+   "sector": "电解铝/有色",
+   "chg_pct": -0.17
+  },
+  {
+   "code": "螺纹钢",
+   "last": 3066.0,
+   "sector": "钢铁/建材",
+   "chg_pct": 0.43
+  },
+  {
+   "code": "铁矿石",
+   "last": 658.0,
+   "sector": "钢铁/矿山",
+   "chg_pct": 0.61
+  },
+  {
+   "code": "原油",
+   "last": 610.5,
+   "sector": "石化/油服",
+   "chg_pct": -1.99
+  },
+  {
+   "code": "黄金",
+   "last": null,
+   "sector": "黄金股",
+   "chg_pct": null
+  },
+  {
+   "code": "白银",
+   "last": 11010.0,
+   "sector": "贵金属",
+   "chg_pct": 3.62
+  }
+ ]
+}

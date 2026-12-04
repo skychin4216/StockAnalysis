@@ -55,7 +55,7 @@ APK 侧要改 3 处：
 验证：`./gradlew.bat :app:compileDebugKotlin` + 断网进龙头页看是否仍有成分。
 
 ### B. 002177 等票「没有名称」—— ✅ 已完成（PC names 映射 + APK nameOf）
-根因：`data/candidate_universe.json` 只存代码，APK 本地无该票日线时名称为空（数据里名字都在，
+根因：`data/picks/candidate_universe.json` 只存代码，APK 本地无该票日线时名称为空（数据里名字都在，
 如 002177=御银股份，见 `data/_market_snapshot.json`）。
 1. `smalltools/tools/data/gen_candidate_universe.py`：输出增加 `names: {code: 名称}`（从 `_market_snapshot.json` 取）。
 2. APK `strategy/data/CandidatePool.kt`：解析 `names`，暴露 `nameOf(code)`；列表渲染时用它兜底。
