@@ -63,7 +63,7 @@ RET_NATURAL_DAYS = 620   # 每次在线拉取的自然日跨度（≈250+ 个交
 GOLD_KEY = "gold"
 GOLD_NAME = "黄金(COMEX)"
 GOLD_CSV = os.path.join(os.path.dirname(HERE), "AutoQuant", "data", "cache", "macro_gold.csv")
-GOLD_CACHE = os.path.join(os.path.dirname(HERE), "data", "_index_gold.json")
+GOLD_CACHE = os.path.join(os.path.dirname(HERE), "data", "index_gold.json")
 COLORS[GOLD_NAME] = "#D4A017"
 
 # K线蜡烛配色（中国习惯：红涨 绿跌）
@@ -131,7 +131,7 @@ def load_gold_snaps():
     """读黄金日K（COMEX GC）→ [{date,open,high,low,close}] 升序，并落缓存供 exe 用。
 
     主源 `AutoQuant/data/cache/macro_gold.csv`（akshare futures_foreign_hist(GC)），
-    读不到时退回 `data/_index_gold.json`。黄金只是叠加展示，取不到返回 []，
+    读不到时退回 `data/index_gold.json`。黄金只是叠加展示，取不到返回 []，
     **绝不阻塞五指数主图**。
     """
     import csv as _csv

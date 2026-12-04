@@ -9,7 +9,7 @@
   任何写进去的 qmt_live 持仓下一轮就会被抹掉。故：
     1) QMT 持仓事实源 = data/_qmt_live_positions.json（本模块写，镜像不碰）；
     2) 每次镜像重建后调 `merge_into_view()` 把 qmt_live 合并进 _holdings.json
-       + _holdings_accounts.json 供所有下游（做T/复盘/推送/APK自选页）读取。
+       + holdings_accounts.json 供所有下游（做T/复盘/推送/APK自选页）读取。
 
 代码格式边界：xtquant 返回 600000.SH，统一走 core.trading.instrument.normalize
 转内部 secid(sh600000)，与项目其余部分一致（不统一内部格式为 QMT 格式）。
@@ -39,7 +39,7 @@ ROOT = _ROOT
 
 PATH = os.path.join(ROOT, "data", "_qmt_live_positions.json")     # 独立事实源
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
-ACCOUNTS = os.path.join(ROOT, "data", "_holdings_accounts.json")
+ACCOUNTS = os.path.join(ROOT, "data", "holdings_accounts.json")
 ACCOUNT_ID = "qmt_live"
 ACCOUNT_LABEL = "QMT实盘·银泰证券"
 
@@ -127,7 +127,7 @@ def fetch_from_qmt(log=None):
 
 
 def merge_into_view(log=None):
-    """把 qmt_live 事实源合并进 data/_holdings.json + _holdings_accounts.json。
+    """把 qmt_live 事实源合并进 data/_holdings.json + holdings_accounts.json。
 
     只替换 qmt_live 账户的持仓，其它账户（APK 镜像）原样保留。
     供 _holdings_mirror_apply.apply() 末尾调用，避免镜像重建抹掉 qmt_live。

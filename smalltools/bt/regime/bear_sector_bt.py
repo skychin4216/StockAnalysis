@@ -11,7 +11,7 @@
   熊市 = 科创50空头 或 上证跌透（复用 _bear_rebound_bt.build_bear_index）
   买入价 = 当日收盘；深跌超跌 = 5日跌≥8% 且 pos60≤20
   板块 = _industry_ext()（东财行业，98.3% 覆盖）
-  基本面代理 = _market_snapshot.json 的市值/换手（离线，无偏）；历史 ROE/净利本机不可得，用市值/换手近似
+  基本面代理 = market_snapshot.json 的市值/换手（离线，无偏）；历史 ROE/净利本机不可得，用市值/换手近似
 
 用法：
     python smalltools/bear_sector_bt.py
@@ -59,7 +59,7 @@ def _sec_map():
     except Exception:  # noqa: BLE001
         pass
     try:
-        snap = json.load(open(os.path.join(DATA, "_market_snapshot.json"), encoding="utf-8")) or {}
+        snap = json.load(open(os.path.join(DATA, "market_snapshot.json"), encoding="utf-8")) or {}
         for full, info in snap.items():
             code = str(full)[-6:]
             if code in m:
@@ -75,7 +75,7 @@ def _sec_map():
 def _fund_map():
     m = {}
     try:
-        snap = json.load(open(os.path.join(DATA, "_market_snapshot.json"), encoding="utf-8")) or {}
+        snap = json.load(open(os.path.join(DATA, "market_snapshot.json"), encoding="utf-8")) or {}
         for full, info in snap.items():
             code = str(full)[-6:]
             m[code] = {"mcap": (info or {}).get("mv_total_yi") or 0.0,

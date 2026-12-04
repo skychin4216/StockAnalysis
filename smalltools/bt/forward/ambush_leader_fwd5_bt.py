@@ -7,7 +7,7 @@
 - 样本 = 用户今晚点名的 7 只龙头候选：青山纸业 / 闽东电力 / 博敏电子 /
   常山北明 / 上海电影 / 瑞芯微 / 浙江荣泰；
 - K 线：腾讯 qfq 日线（本地 kline_store 仅覆盖其中 2 只，其余 5 只必须联网补齐）；
-- 热点：本地 `_sector_flow_hist.json` 的行业板块指数 5 日收益 > 0；
+- 热点：本地 `sector_flow_hist.json` 的行业板块指数 5 日收益 > 0；
 - R = APK 雷达 9 信号同日共振（b>=3 且 s==0，90 根）；
 - C = 近 2~5 日涨停后良性震荡 / MA5 不下行；
 - H = 所属行业板块 5 日向上；S = 个股 5 日收益 >= 板块 5 日收益（龙头相对强度代理）；
@@ -38,7 +38,7 @@ from kline.kline_store import load_store  # noqa: E402
 from resonance.resonance_signals import _signal_points  # noqa: E402
 
 BAD_CHG = 0.21
-SECTOR_HIST = ROOT / "data" / "_sector_flow_hist.json"
+SECTOR_HIST = ROOT / "data" / "sector_flow_hist.json"
 SAMPLES = {
     "青山纸业": ("sh600103", "造纸"),
     "闽东电力": ("sz000993", "电力"),
@@ -410,7 +410,7 @@ def main():
         "definition": {
             "R": "9 信号同日共振买 b>=3 且 s==0（90 根，APK 同口径）",
             "C": "近 2~5 日涨停后良性震荡 + MA5 不下行",
-            "H": "所属行业板块指数 5 日收益 > 0（本地 _sector_flow_hist.json）",
+            "H": "所属行业板块指数 5 日收益 > 0（本地 sector_flow_hist.json）",
             "S": "个股 5 日收益 >= 板块 5 日收益（龙头相对强度代理）",
             "fwd5": "收盘到收盘 5 个交易日，未扣交易成本",
         },

@@ -36,7 +36,7 @@ for _p in (HERE, ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-OUT = os.path.join(ROOT, "data", "_market_support.json")
+OUT = os.path.join(ROOT, "data", "market_support.json")
 INDEX = "sh000001"
 
 

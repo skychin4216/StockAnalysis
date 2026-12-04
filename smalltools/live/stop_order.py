@@ -15,10 +15,10 @@ gateway 原生支持或 vnpy_algotrading 承担）。所以这里按 vnpy 3.x `S
    提前触发 = 亏着卖出，违背 trailing「保护利润」的本意（此时只用硬止损）
 3. **突破加仓提示**：现价 ≥ 近 BREAK_WIN 日高 ×(1+0.5%) 且量比 > 1.2
 4. **单日暴跌预警**：当日跌幅 ≤ -5%（用于盘中人工决策，不是自动卖）
-5. **分红除权保护**：除权日附近不把机械跳空当成破位（读 `data/_dividend_hold.json`，
+5. **分红除权保护**：除权日附近不把机械跳空当成破位（读 `data/dividend_hold.json`，
    若有未来除权日，则该票当日止损线按除权参考价平移）
 
-输出：data/_stop_orders.json + 控制台表；`--push` 走企微/APK 中继。
+输出：data/stop_orders.json + 控制台表；`--push` 走企微/APK 中继。
 
 CLI:
     python smalltools/live/stop_order.py              # 生成清单（只读，不下单）
@@ -40,7 +40,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
-OUT = os.path.join(ROOT, "data", "_stop_orders.json")
+OUT = os.path.join(ROOT, "data", "stop_orders.json")
 
 ATR_N = 14
 ATR_MULT_HARD = 2.5     # 硬止损 = 现价 - 2.5×ATR（与成本线取更紧者）
@@ -79,7 +79,7 @@ def load_holdings(path=None):
 
 def _div_pending():
     """未来除权日（除权跳空保护用）：{bare6: ex_date}。"""
-    p = os.path.join(ROOT, "data", "_dividend_hold.json")
+    p = os.path.join(ROOT, "data", "dividend_hold.json")
     out = {}
     try:
         with open(p, encoding="utf-8") as f:

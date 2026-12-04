@@ -49,7 +49,7 @@ import sys
 from collections import defaultdict
 ROOT = _ROOT
 DB = os.path.join(ROOT, "data", "market_data.db")
-OUT_JSON = os.path.join(ROOT, "data", "_pick_attribution.json")
+OUT_JSON = os.path.join(ROOT, "data", "pick_attribution.json")
 
 # 「名称(600111)」——实盘正文里的标的写法
 PICK_RE = re.compile(r"([\u4e00-\u9fa5A-Za-z0-9\*]{2,10})\s*\((\d{6})\)")

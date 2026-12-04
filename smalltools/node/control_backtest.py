@@ -52,7 +52,7 @@ def _stat(vals):
 def run(step, start, only, limit):
     store = json.load(open(os.path.join(ROOT, "data", "kline_store.json"), encoding="utf-8"))
     snap = {}
-    p = os.path.join(ROOT, "data", "_market_snapshot.json")
+    p = os.path.join(ROOT, "data", "market_snapshot.json")
     if os.path.exists(p):
         try:
             snap = json.load(open(p, encoding="utf-8"))

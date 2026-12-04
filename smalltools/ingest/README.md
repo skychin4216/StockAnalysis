@@ -21,7 +21,7 @@
 | `expand_kstore.py` | 候选池缺 K 线时的扩池工具（2026-11-11，用户口径）。 | `python smalltools/ingest/expand_kstore.py` |
 | `extend_cache.py` | 扩展 data/kline_store.json 历史到 2023-01-01（长线回溯需要 250 根日K计算 MA250/年线）。 | `python smalltools/ingest/extend_cache.py` |
 | `extend_history_2008.py` | 把 data/kline_store.json 中 2015-06 前已上市的老票/指数补齐到 2008-01-02。 | `python smalltools/ingest/extend_history_2008.py` |
-| `fetch_etf_history.py` | 抓取 27 只行业/主题 ETF 的日 K 历史（AKShare），写入 data/_etf_kline.json。 | `python smalltools/ingest/fetch_etf_history.py` |
+| `fetch_etf_history.py` | 抓取 27 只行业/主题 ETF 的日 K 历史（AKShare），写入 data/etf_kline.json。 | `python smalltools/ingest/fetch_etf_history.py` |
 | `fetch_leaders.py` | 拉取用户点名龙头票的日线进 kline_store（2026-11-26）。 | `python smalltools/ingest/fetch_leaders.py` |
 | `multi_source.py` | 多源行情抓取层（2026-09-10） | `python smalltools/ingest/multi_source.py` |
 | `overseas_fetch.py` | 外围市场历史日K采集（A股跨境 ETF 作为代理，腾讯接口稳定可用）。 | `python smalltools/ingest/overseas_fetch.py` |

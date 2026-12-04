@@ -130,12 +130,12 @@ _MV = {}
 
 
 def mv_of(code):
-    """总市值（亿）—— 来自 data/_market_snapshot.json（kline_store 没有市值字段）。"""
+    """总市值（亿）—— 来自 data/market_snapshot.json（kline_store 没有市值字段）。"""
     if not _MV:
         try:
             import json
             import os
-            p = os.path.join(os.path.dirname(HERE), "data", "_market_snapshot.json")
+            p = os.path.join(os.path.dirname(HERE), "data", "market_snapshot.json")
             snap = json.load(open(p, encoding="utf-8")) or {}
             for full, info in snap.items():
                 mv = (info or {}).get("mv_total_yi")

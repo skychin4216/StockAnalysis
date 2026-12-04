@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # [参考归档] 一次性验证脚本（2026-09-03 用户确认留档，勿删/勿当正式流程运行）
 #   用途: 校验 缓存池(kline_store) vs 全市场快照(_market_snapshot) vs 分层清单(_pool_layers) 一致性
-#   用法: 在 smalltools 目录下运行（依赖 ../data/_market_snapshot.json、_pool_layers.json）
+#   用法: 在 smalltools 目录下运行（依赖 ../data/market_snapshot.json、_pool_layers.json）
 #   转正: 无 —— 分层清单正式产出在 market_snapshot.py
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
@@ -17,7 +17,7 @@ for _p in (_TOOLS, _ROOT):
 import json, os
 from kline import kline_store as _kline_store 
 
-snap = json.load(open(os.path.join('..', 'data', '_market_snapshot.json'), encoding='utf-8'))
+snap = json.load(open(os.path.join('..', 'data', 'market_snapshot.json'), encoding='utf-8'))
 layers = json.load(open(os.path.join('..', 'data', 'picks', '_pool_layers.json'), encoding='utf-8'))
 cache = json.load(open(_kline_store.store_path(), encoding='utf-8'))
 

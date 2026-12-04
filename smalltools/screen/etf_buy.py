@@ -710,7 +710,7 @@ def main():
         report["no_gate"] = run_fit(cache, None, 0, use_gate=False)
 
     # 汇总 OOS/FULL 简表
-    out = os.path.join(ROOT, "data", "_etf_fit_result.json")
+    out = os.path.join(ROOT, "data", "etf_fit_result.json")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)

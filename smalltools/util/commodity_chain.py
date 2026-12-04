@@ -11,7 +11,7 @@
 
 数据源：
   期货实时  smalltools/_macro_futures.futures_snapshot()（新浪国内期货主连，ttl 300s）
-  库存线索  data/_macro_topics.json（人工维护：主题 -> evidence / 日期 / A股映射）
+  库存线索  data/macro_topics.json（人工维护：主题 -> evidence / 日期 / A股映射）
 
 设计原则：
   - 拿不到行情返回 0（静默降级），绝不阻塞选股/做T主流程；
@@ -152,7 +152,7 @@ def t_adjust(signal_type, sector=None, name=None, snap=None,
 
 
 def inventory_hint(sector=None, name=None):
-    """库存 / 消息面线索（人工维护的 _macro_topics.json），返回文本；无则空串。"""
+    """库存 / 消息面线索（人工维护的 macro_topics.json），返回文本；无则空串。"""
     syms = chain_syms(sector, name)
     if not syms:
         return ""

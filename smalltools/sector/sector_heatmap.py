@@ -18,7 +18,7 @@
 真「资金净流入」目前**只有当日实时**（`_sector_fundflow.fetch_board_flow`，
 无历史落盘），所以历史维度用**成交额/量能**做活跃度代理——这是业界通用做法
 （成交额本身就是资金参与度的直接体现）。若要真资金维度，需每日落盘
-`data/_sector_flow_daily.json`（本模块提供 `save_flow_daily()` 供守护每日调用，
+`data/sector_flow_daily.json`（本模块提供 `save_flow_daily()` 供守护每日调用，
 落盘后热力图会自动优先使用真资金流）。
 
 CLI:
@@ -47,7 +47,7 @@ plt.rcParams["axes.unicode_minus"] = False
 
 ROOT = ROOT
 OUT_DIR = os.path.join(ROOT, "data", "charts")
-FLOW_DAILY = os.path.join(ROOT, "data", "_sector_flow_daily.json")
+FLOW_DAILY = os.path.join(ROOT, "data", "sector_flow_daily.json")
 
 DEFAULT_DAYS = 20
 DEFAULT_TOP = 22
@@ -196,7 +196,7 @@ def render(days: int = DEFAULT_DAYS, top: int = DEFAULT_TOP,
 # ══════════════════════════════════════════════════════════
 
 def save_flow_daily() -> int:
-    """抓取当日板块资金流并追加落盘 data/_sector_flow_daily.json。
+    """抓取当日板块资金流并追加落盘 data/sector_flow_daily.json。
 
     由守护每日收盘后调用；积累若干天后即可用「真资金净流入」画热力图。
     """

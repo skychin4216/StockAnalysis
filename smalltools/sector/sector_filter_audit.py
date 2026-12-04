@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""临时审计 2：把「按名字猜行业」换成 _market_snapshot.json 的真实行业，
+"""临时审计 2：把「按名字猜行业」换成 market_snapshot.json 的真实行业，
 再看 SECTOR_FILTER（行业近20日均涨 < -3% 整行业拒绝）到底是有益还是有害。
 
 对比三组前向 5 日收益：
@@ -25,7 +25,7 @@ THR = PF.SECTOR_THRESHOLD
 
 
 def load_industry():
-    p = os.path.join(ROOT, "data", "_market_snapshot.json")
+    p = os.path.join(ROOT, "data", "market_snapshot.json")
     raw = json.load(open(p, encoding="utf-8"))
     return {c: (v.get("industry") or "") for c, v in raw.items()}
 

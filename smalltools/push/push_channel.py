@@ -1226,7 +1226,7 @@ def merge_parts(parts):
     return "\n\n".join(bodies), paths
 
 
-_DIGEST_SENT = os.path.join(_ROOT, "data", "_mail_digest_sent.json")
+_DIGEST_SENT = os.path.join(_ROOT, "data", "mail_digest_sent.json")
 
 
 def send_mail_digest(title, parts, cfg=None, force=False):

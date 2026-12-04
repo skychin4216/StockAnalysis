@@ -41,7 +41,7 @@ from datetime import date
 ROOT = _ROOT
 STORE = os.path.join(ROOT, "data", "kline_store.json")
 BOARD = os.path.join(ROOT, "data", "_board_members.json")
-INDEX = os.path.join(ROOT, "data", "_midcore_board_index.json")
+INDEX = os.path.join(ROOT, "data", "midcore_board_index.json")
 OUT = os.path.join(ROOT, "data", "_midcore_leaders.jsonl")
 
 MIN_SEG_RET = 0.25   # 20日板块涨幅阈值

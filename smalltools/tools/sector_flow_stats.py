@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """板块资金流「流入后还有多少次流入」纵向统计（2026-09-27 新增，配套固化机制）。
 
-背景：data/_sector_flow_daily.json 由 _sector_heatmap.save_flow_daily() 在守护每日
+背景：data/sector_flow_daily.json 由 _sector_heatmap.save_flow_daily() 在守护每日
 15:20 复盘后自动按日 key 追加固化（见 publish_candidates.py）。本脚本消费该文件，
 回答用户问题：某板块资金流入后，后续还有多少次资金继续流入（中间允许间断？这里统计
 连续流入天数 + 5日内净流入持续度）。
 
-字段：_sector_flow_daily.json = {日期: {板块名: {main_yi, main_pct, zdf_pct, ...}}}
+字段：sector_flow_daily.json = {日期: {板块名: {main_yi, main_pct, zdf_pct, ...}}}
   · 资金流入日 = main_yi > 0
   · 连续流入 = 从某流入日起，之后连续 main_yi>0 的天数（不含起点本身）
   · 5日持续度 = 流入日起 5 个交易日内，流入天数 / 5
@@ -31,7 +31,7 @@ import sys, os, json, argparse
 from collections import defaultdict
 
 D = os.path.join(_ROOT, "data")
-FLOW = os.path.join(D, "_sector_flow_daily.json")
+FLOW = os.path.join(D, "sector_flow_daily.json")
 
 
 def load():

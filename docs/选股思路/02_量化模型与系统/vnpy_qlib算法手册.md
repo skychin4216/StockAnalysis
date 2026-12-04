@@ -195,7 +195,7 @@ vnpy **4.x 已删除 `StopOrder`**（4.0 重构移除本地停止单，改由 ga
 | 移动止盈 | 峰值 = 近 20 日最高收盘；回撤 > `3×ATR14` 触发（**仅当峰值曾浮盈 ≥5% 才武装**） | 涨得越多止损线抬得越高（vnpy CtaTemplate 常见写法）；不武装可避免亏损票被 peak-3ATR 提前砍成"亏着卖" |
 | 突破加仓提示 | 现价 ≥ 近 20 日高 ×1.005 且量比(5 日) > 1.2 | 只在放量突破时才提示加仓 |
 | 单日暴跌预警 | 当日跌幅 ≤ -5% | 盘中人工决策用，不自动卖 |
-| 除权保护 | 读 `data/_dividend_hold.json` 的未来除权日 | 机械跳空不算破位，止损线按除权参考价平移（当前为提示文案，未改算） |
+| 除权保护 | 读 `data/dividend_hold.json` 的未来除权日 | 机械跳空不算破位，止损线按除权参考价平移（当前为提示文案，未改算） |
 
 指标口径与 vnpy `ArrayManager` 对齐：ATR(14)、RSI(6)、量比 = 当日量 / 前 5 日均量，复用 `_indicators.atr`、`_etf_buy.rsi`。
 
@@ -208,13 +208,13 @@ python smalltools/_stop_order.py --code 600188  # 单票
 python smalltools/_stop_order.py --json         # 只输出 JSON（给 exe/APK 消费）
 ```
 
-产物：`data/_stop_orders.json` + 控制台中文表格。**只出清单，不自动下单**——真报单由 `core/algorithms/auto_trader.py --live` 走 `_trade_gateway`（默认 `--dry-run` 走 PaperGateway）。
+产物：`data/stop_orders.json` + 控制台中文表格。**只出清单，不自动下单**——真报单由 `core/algorithms/auto_trader.py --live` 走 `_trade_gateway`（默认 `--dry-run` 走 PaperGateway）。
 
 ### 3.4 vnpy 概念对照
 
 | vnpy 概念 | 本项目对应 | 差异 |
 |---|---|---|
-| `StopOrder`（3.x 本地停止单） | `_stop_orders.json` 里的 `trigger_sell` / `breakout` | 触发后需人工/自动交易器执行，不是撮合引擎内挂单 |
+| `StopOrder`（3.x 本地停止单） | `stop_orders.json` 里的 `trigger_sell` / `breakout` | 触发后需人工/自动交易器执行，不是撮合引擎内挂单 |
 | `MainEngine` + Gateway | `_vnpy_broker.py` + exe「📡 实盘监控」 | 保留网关生命周期抽象 |
 | `ArrayManager` | `_indicators.py` + `_kline_store.load_store()` | 每次全量重算，未做增量缓存（P2 待挖） |
 | `CtaTemplate`（`on_bar` 里改止损） | 每日收盘后重算条件单 | 无 tick 级事件引擎，日内不实时 |

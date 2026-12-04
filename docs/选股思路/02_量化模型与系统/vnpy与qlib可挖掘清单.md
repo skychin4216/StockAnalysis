@@ -65,12 +65,12 @@ generate_orders 排序分 = w_dag*sc + w_agent*agent + w_ml*mlScore
 - ✅ `_ml_predict.py` 的 IC 权重从硬编码改为读 `backtest_params.json.rank_factors`（按周期，缺省回退）；
 - ✅ `_sector_season.py`（新）：板块季节性 + 分红频率，结论进 `docs/量化统计与算法手册.md` 与 APK 经验笔记；
 - ✅ `_dividend_hold.py`：分红次数/本金/每次股数/板块季节性提示；
-- ✅ `_stop_order.py`（新）：本地条件单清单（硬止损 max(成本-8%, 现价-2.5ATR14) / 20日峰值-3ATR14 移动止盈 / 放量突破加仓提示 / 除权保护），落 `data/_stop_orders.json`，`--push` 走企微+APK 中继；口径见 `vnpy_qlib算法手册.md` §3；
+- ✅ `_stop_order.py`（新）：本地条件单清单（硬止损 max(成本-8%, 现价-2.5ATR14) / 20日峰值-3ATR14 移动止盈 / 放量突破加仓提示 / 除权保护），落 `data/stop_orders.json`，`--push` 走企微+APK 中继；口径见 `vnpy_qlib算法手册.md` §3；
 - 🔜 剩 P0 Exchange 成本模型（涨跌停不可成交/停牌/滑点）、P1（LGBM 打分接进选股 + BM 权重分配）见上表，按优先级逐轮推进。
 
 
 ## 五、2026-11-07 拟合链路落地与修复
-- smalltools/_recent3_fit.py：三个月回测/拟合正式脚本；输出 data/stats/recent3_fit_20261107.json 与 data/_recent3_gate.json。
+- smalltools/_recent3_fit.py：三个月回测/拟合正式脚本；输出 data/stats/recent3_fit_20261107.json 与 data/recent3_gate.json。
 - smalltools/_usecase_bt_accuracy.py：新增 --json-out，供程序化统计；_param_stats.py 支持 --start/--end/--out。
 - AutoQuant/_self_fit_pipeline.py：修复牛市阶段无提升时 tf=None 导致联合验证崩溃，strict/tf 参数按阶段语义保存。
 - 阶段拟合与候选门槛均为样本内候选，未写 backtest_params.json；P1 LGBM/BM 上生产仍需样本外复验。

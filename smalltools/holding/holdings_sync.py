@@ -41,7 +41,7 @@ sys.path.insert(0, TOOLS)
 
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
 # 2026-09-28：按账户（「工作台-持仓」各 tab）分组的持仓，供分批分析
-ACCOUNTS = os.path.join(ROOT, "data", "_holdings_accounts.json")
+ACCOUNTS = os.path.join(ROOT, "data", "holdings_accounts.json")
 # 2026-11-18 冗余清理：账户标签统一走 _account_labels（FALLBACK 保持 main/quant_auto 同值，
 # 账本分组键不变，无需迁移历史 records.jsonl）。
 try:
@@ -72,7 +72,7 @@ def acct_key(account_id, account_name=""):
         return str(account_id or "main")
 CLOUD_DIR = os.path.join(ROOT, "smalltools", "_records", "cloud")
 # 本地排除清单：已在 APK 卖出、但云端镜像还是旧快照时，避免被同步"复活"
-EXCLUDE = os.path.join(ROOT, "data", "_holdings_exclude.json")
+EXCLUDE = os.path.join(ROOT, "data", "holdings_exclude.json")
 
 
 def load_exclude():

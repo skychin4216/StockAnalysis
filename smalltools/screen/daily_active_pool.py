@@ -7,10 +7,10 @@
 当日榜单 Top 内，因此每日只需要 4~6 个 1 页请求即可捕获市场焦点。
 
 本脚本每日产出：
-  1. StockAnalysis/data/_daily_hot.json        -- 当日榜单快照
+  1. StockAnalysis/data/daily_hot.json        -- 当日榜单快照
        {date, amount_top[100], turnover_top[100], gain_top[100],
         month_sectors[行业20日榜], concept_sectors[概念20日榜]}
-  2. StockAnalysis/data/_daily_hot_history.json -- 历史上榜天数累计（多日连续上榜=市场焦点）
+  2. StockAnalysis/data/daily_hot_history.json -- 历史上榜天数累计（多日连续上榜=市场焦点）
   3. 与核心池(data/kline_store.json)对比 → 控制台输出「池外新晋活跃股」
   4. --fetch-candidates: 把池外多日上榜/成交前20的候选从 market_data.db 补 K 线（每日只几只，轻量）
 
@@ -44,8 +44,8 @@ FS_IND = "m:90+t:2+f:!50"                     # 东财行业板块
 FS_CON = "m:90+t:3+f:!50"                     # 东财概念板块
 
 ROOT = os.path.dirname(HERE)
-DAILY_HOT = os.path.join(ROOT, "data", "_daily_hot.json")
-HIST_FILE = os.path.join(ROOT, "data", "_daily_hot_history.json")
+DAILY_HOT = os.path.join(ROOT, "data", "daily_hot.json")
+HIST_FILE = os.path.join(ROOT, "data", "daily_hot_history.json")
 CACHE_FILE = _kline_store.store_path()
 DB = os.path.join(ROOT, "data", "market_data.db")
 

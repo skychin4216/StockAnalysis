@@ -1,0 +1,86 @@
+{
+  "updated": "2026-11-09 17:08:43",
+  "mirror": "phone_20261106_122905",
+  "accounts": {
+    "FundQuant": {
+      "label": "账户EDCB4B",
+      "positions": [
+        {
+          "code": "159928",
+          "name": "消费ETF汇添富",
+          "qty": 100,
+          "avg": 0.0
+        },
+        {
+          "code": "159915",
+          "name": "创业板ETF易方达",
+          "qty": 100,
+          "avg": 2.702
+        },
+        {
+          "code": "159915",
+          "name": "创业板ETF易方达",
+          "qty": 100,
+          "avg": 2.435
+        }
+      ]
+    },
+    "main": {
+      "label": "apk 精选",
+      "positions": [
+        {
+          "code": "510500",
+          "name": "中证500ETF南方",
+          "qty": 2900,
+          "avg": 6.751
+        },
+        {
+          "code": "002131",
+          "name": "利欧股份",
+          "qty": 100,
+          "avg": 4.39
+        },
+        {
+          "code": "600036",
+          "name": "招商银行",
+          "qty": 400,
+          "avg": 42.38
+        },
+        {
+          "code": "601318",
+          "name": "中国平安",
+          "qty": 200,
+          "avg": 54.23
+        },
+        {
+          "code": "600436",
+          "name": "片仔癀",
+          "qty": 100,
+          "avg": 134.71
+        }
+      ]
+    },
+    "ShortTermQuant": {
+      "label": "账户4BD158",
+      "positions": [
+        {
+          "code": "000538",
+          "name": "云南白药",
+          "qty": 100,
+          "avg": 55.73
+        }
+      ]
+    },
+    "LongTermQuant": {
+      "label": "账户F4AA9E",
+      "positions": [
+        {
+          "code": "000001",
+          "name": "上证指数",
+          "qty": 100,
+          "avg": 11.48
+        }
+      ]
+    }
+  }
+}

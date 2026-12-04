@@ -14,7 +14,7 @@
 消费，并自动按 `until` 到期失效。
 
 ## 数据文件
-`data/_hot_focus.json`
+`data/hot_focus.json`
     {"updated": "...", "items": [
         {"code": "sh688775", "name": "影石创新", "theme": "物理AI/端侧AI",
          "reason": "用户 2026-10-25 点名", "added": "2026-10-25", "until": "2026-11-30"}]}
@@ -39,7 +39,7 @@ ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-FILE = os.path.join(ROOT, "data", "_hot_focus.json")
+FILE = os.path.join(ROOT, "data", "hot_focus.json")
 DEFAULT_KEEP_DAYS = 60
 
 

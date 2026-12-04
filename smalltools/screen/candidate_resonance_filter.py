@@ -140,7 +140,7 @@ def _full_code(code):
 if __name__ == "__main__":
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("--file", default=os.path.join(ROOT, "data", "_last_publish.json"))
+    ap.add_argument("--file", default=os.path.join(ROOT, "data", "last_publish.json"))
     a = ap.parse_args()
     import json
     import io

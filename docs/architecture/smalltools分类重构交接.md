@@ -86,7 +86,7 @@
 | 第十二批 B-root | `846bc4b0` | 4 | `_obv_plus_bt`/`_multi_algo_bt`/`_sector_rotation_gate_bt`/`_first_limit_gap_bt`→bt；5 个宿主补 ensure_path |
 | 第十三批 B-root | `b49bbfc5` | 4 | `_factor_ic`/`_wave_full_flow_bt`/`_national_flow_fit`/`_tech_signal_weight_fit`→bt；4 个宿主补 ensure_path |
 | 第十四批 B-root | `60a713f6` | 5 | `_long_full_bt`/`_wbo_managed_bt`/`_board_pos_gate`→bt；`_adj_price`→fund；`_national_flow`→securities；5 个宿主 + `usecase_pipeline` 启动段补 ensure_path（顺带修复 `_dead_cat` 迁 tools 后裸名静默失效） |
-| 第十五批 HERE-join | `11f56943` | 5 | `_dilution_feed`/`_hot_sector_pool`/`_cost_floor`/`publish_close_round`/`_recent_regime`→tools；`HERE/..` 改 `_ROOT`；`_records` 与 `_last_publish.json` 固定 `smalltools/` 根；宿主 4 个补 ensure_path；`remote_control` 命令路径同步 |
+| 第十五批 HERE-join | `11f56943` | 5 | `_dilution_feed`/`_hot_sector_pool`/`_cost_floor`/`publish_close_round`/`_recent_regime`→tools；`HERE/..` 改 `_ROOT`；`_records` 与 `last_publish.json` 固定 `smalltools/` 根；宿主 4 个补 ensure_path；`remote_control` 命令路径同步 |
 | 第十六批 qmt/tmp | `b1510eee` | 5 | 按用户口径 QMT 单列：`trade/_qmt_dat_import`、`_qmt_history_probe`、`_qmt_request`→`qmt/`（两级引导块不变，产物仍仓库根 `data/`）；无引用探针 `_probe_dip_rebound`、`_probe_last_week_funnel`→`tmp/`（暂不删除）；skill/手册命令路径同步 |
 | 第十七批 daemon | `2bec326e` | 3 | `_daemon_ctl`/`_bridge_daemon`/`_holdings_flow_daemon`→`daemon/`；`_daemon_ctl` 的 HERE 固定 `smalltools/` 根保 pid/log/state 不变，启动清单补 `daemon/` 前缀；`holdings_flow` 的 `_records` 固定 `smalltools/` 根、三处 `../data` 改仓库根；6 个 smalltools 宿主 + 2 个 exe Tab 补 ensure_path；AGENTS/TOOLS/skill/ps1/手册命令路径同步 |
 | 第十八批 dividend | `6d2b2d1a` | 3 | `_dividend_cycle_bt`/`_dividend_defense_bt`/`_dividend_trend_timing`→`dividend/`；两层根定位改 `_TOOLS`/`_ROOT`，产物仍落仓库根 `data/stats`；手册与 `_stats` 产物 cmd 路径同步 |
@@ -302,7 +302,7 @@ for _p in (_TOOLS, _ROOT):
 ### 7.4 遗留不并入架构主线（提交时排除）
 > 2026-12-02 更新：Kotlin 组已在 `:app:compileDebugKotlin` / `:app:assembleDebug` 通过后**单独成组提交**（`fae278f`，含 `strong_leaders_since2008.json`、`LimitLeaderRank.kt`、`LongValueTable.kt`、`StockNameFix.kt` 与强票统计 JSON）；本节仅保留"不要混进 smalltools 重构提交"的含义。
 - **Kotlin 伏击/龙头/安全加固组**（`CommandReceiver.kt`/`CosSigner.kt`/`StockDataService.kt`/`SectorSubDivision.kt`/`StockNameHandler.kt`/`ThemeStockLibrary.kt`/`CandidatePool.kt`/`AmbushFragment.kt`/`AmbushRank.kt`/`DividendWatchFragment.kt`/`ResonanceAmbushKit.kt`/`StockDetailFragment.kt`/`StockSearchResolver.kt`/`AndroidManifest.xml`/`backup_rules.xml`/`data_extraction_rules.xml`/`version_meta.json` 等）：**已单独提交（fae278f）**，后续重构提交不要再带上它们。
-- **运行态 json 不入库**：`data/_live_trade_flags.json`、`data/_stock_fflow_20261201.json`、`data/stats/_wbo_short_bt2008.jsonl`、`data/stats/ambush_leader_fwd5_bt.json` 等。
+- **运行态 json 不入库**：`data/_live_trade_flags.json`、`data/stock_fflow_20261201.json`、`data/stats/_wbo_short_bt2008.jsonl`、`data/stats/ambush_leader_fwd5_bt.json` 等。
 - 未跟踪 Kotlin/资源：`network_security_config.xml`、`smalltools/_ambush_leader_fwd5_bt.py`。
 - EOL 噪声：`_winrate_gate.py`、`dip_rebound_stat.py`。
 

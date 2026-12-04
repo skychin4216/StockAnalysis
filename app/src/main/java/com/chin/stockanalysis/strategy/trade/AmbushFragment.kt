@@ -355,6 +355,32 @@ class AmbushFragment : Fragment() {
     }
 
     /** 19 列各列建议最小宽度（dp）。按列名取，新增/改名列回落默认 56。 */
+    /** 期货只读监控一行（PC 下发 push_latest.futures → filesDir/futures.json）。 */
+    private fun futuresLine(): String = try {
+        val f = java.io.File(requireContext().filesDir, "futures.json")
+        if (!f.exists()) "" else {
+            val o = org.json.JSONObject(f.readText())
+            val idx = (0 until (o.optJSONArray("index_fut")?.length() ?: 0)).mapNotNull { i ->
+                val it = o.optJSONArray("index_fut")!!.optJSONObject(i) ?: return@mapNotNull null
+                val b = it.optDouble("basis_pct", Double.NaN)
+                if (b.isNaN()) null else "%s%s%.1f%%".format(it.optString("code"), if (b < 0) "贴水" else "升水", kotlin.math.abs(b))
+            }
+            val us = (0 until (o.optJSONArray("us_fut")?.length() ?: 0)).mapNotNull { i ->
+                val it = o.optJSONArray("us_fut")!!.optJSONObject(i) ?: return@mapNotNull null
+                val c = it.optDouble("chg_pct", Double.NaN)
+                if (c.isNaN()) null else "%s%+.1f%%".format(it.optString("code"), c)
+            }
+            val cm = (0 until (o.optJSONArray("commodity")?.length() ?: 0)).mapNotNull { i ->
+                val it = o.optJSONArray("commodity")!!.optJSONObject(i) ?: return@mapNotNull null
+                val c = it.optDouble("chg_pct", Double.NaN)
+                if (c.isNaN() || kotlin.math.abs(c) < 1.0) null else "%s%+.1f%%".format(it.optString("code"), c)
+            }
+            val seg = listOf(idx.take(3).joinToString("｜"), us.take(3).joinToString("｜"), cm.take(2).joinToString("｜"))
+                .filter { it.isNotBlank() }
+            if (seg.isEmpty()) "" else "🧭 期货： " + seg.joinToString(" · ")
+        }
+    } catch (e: Exception) { "" }
+
     private fun colWidth(name: String): Int = when (name) {
         "名称" -> 72
         "代码" -> 52
@@ -527,9 +553,11 @@ class AmbushFragment : Fragment() {
         parts.add("低吸 现算")
         val gate = AmbushRank.lastGateNote
         val cnt = AmbushRank.lastCountNote
+        val fut = futuresLine()
         return "输入（全 APK 本机）：" + parts.joinToString(" · ") +
             (if (gate.isNotBlank()) "\n🧭 $gate" else "") +
-            (if (cnt.isNotBlank()) "\n📊 $cnt（雷达固定展示前 ${10} 只，闸门会先剔除熊市/无衰竭票）" else "")
+            (if (cnt.isNotBlank()) "\n📊 $cnt（雷达固定展示前 ${10} 只，闸门会先剔除熊市/无衰竭票）" else "") +
+            (if (fut.isNotBlank()) "\n$fut" else "")
     }
 
     /**

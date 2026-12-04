@@ -22,7 +22,7 @@ index_track.py —— 大盘五指数起点归一化跟踪 + 偏离度 + 选股/
        直接回应「国家队托底→低点买入者砸盘→反T难拉」的盘面。
 
 输出：
-    data/_index_track.json  （供守护推送 / APK 大盘偏离卡片读取）
+    data/index_track.json  （供守护推送 / APK 大盘偏离卡片读取）
     data/review_tables/index_track_归一化.png  （五指数起点归一化折线图，matplotlib）
 CLI：python smalltools/market/index_track.py [--win 120] [--no-chart]
 """
@@ -141,7 +141,7 @@ def track(win=120, make_chart=True):
     # 落盘
     root = os.path.join(TOOLS, "..", "data")
     os.makedirs(root, exist_ok=True)
-    json.dump(out, open(os.path.join(root, "_index_track.json"), "w", encoding="utf-8"),
+    json.dump(out, open(os.path.join(root, "index_track.json"), "w", encoding="utf-8"),
               ensure_ascii=False, indent=2)
     _print_summary(out)
     if make_chart:

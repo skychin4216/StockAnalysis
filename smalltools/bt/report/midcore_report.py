@@ -84,7 +84,7 @@ def main():
 ### 141.1 任务与口径
 用户问题：板块启动时**一直领头拉动**的那只票是谁？跨题材/价值，2024 起，先找连涨票再看信号特征。
 `smalltools/midcore_index.py` → `midcore_detect.py` → `midcore_profile.py` → `midcore_report.py`：
-1. 板块宇宙 = `_board_members.json` 的 496 个题材+行业板块；**板块指数用成分股等权合成**（`_sector_flow_hist.json` 只有 2026-05 起 120 日，覆盖不到 2024）。
+1. 板块宇宙 = `_board_members.json` 的 496 个题材+行业板块；**板块指数用成分股等权合成**（`sector_flow_hist.json` 只有 2026-05 起 120 日，覆盖不到 2024）。
 2. 启动段 = 合成 nav 的 20 日涨幅 ≥25% 且创 60 日新高，40 日去重 → **830 个启动段**。
 3. 中军判据（用户口径，**不设市值/机构/游资门槛，游资连板一视同仁**）：段内收益前 3 + 上涨天数 ≥55% + 最大单日涨幅 ≤ 段内总涨幅 50%（剔一日游）+ 段内最大回撤 <15%（剔脉冲后崩塌）。
    · 早期用"每日收益居前1/3≥60%"，普涨板块里领涨票也轮动休整 → 贵金属/机器人 0 中军；改用"上涨占比+脉冲贡献"后原197只里93%通过，已修正。
@@ -123,7 +123,7 @@ leader 组内按启动前特征三分位的**前向 20 日**收益：
 
 ### 141.5 数据口径与限制
 - 板块成分映射 `_board_members.json` 是当前快照，2024 成分按 2026 名单回测 → 有幸存者偏差（已退市/改名的票不在内）。
-- 机构持仓历史 `_holder_hist.json` 仅 88 只（举例的芒果/金健/中京/赤峰全不在内），`_inst_holdings.json` 仅近 3 期 → **"机构共识"用行为特征代理，无法直接验证持仓**。
+- 机构持仓历史 `holder_hist.json` 仅 88 只（举例的芒果/金健/中京/赤峰全不在内），`_inst_holdings.json` 仅近 3 期 → **"机构共识"用行为特征代理，无法直接验证持仓**。
 - 基本面 `_em_perf_hist.json` 39 期 2017 起，每期 363~711 只，非全池；金健米业/机器人 K 线仅 2025-04 起（扩池晚），覆盖不到 2024。
 - 板块合成为**等权**（非市值加权），小盘票权重被放大；换市值加权需另跑 A/B。
 - 830 启动段中很多是同一板块的连续行情（40 日去重后仍可能重叠），样本非独立，胜率区间偏乐观。
@@ -135,7 +135,7 @@ python smalltools/midcore_detect.py
 python smalltools/midcore_profile.py
 python smalltools/midcore_report.py
 ```
-机器可读：`data/stats/midcore_attribution.json`；逐样本：`data/_midcore_board_index.json`、`data/_midcore_leaders.jsonl`、`data/_midcore_features.jsonl`。
+机器可读：`data/stats/midcore_attribution.json`；逐样本：`data/midcore_board_index.json`、`data/_midcore_leaders.jsonl`、`data/_midcore_features.jsonl`。
 """.format(
         n_all=n_all, n_l=n_l,
         sample_lines="\n".join(sample_lines),
@@ -152,7 +152,7 @@ python smalltools/midcore_report.py
 
 - 四阶段流水线：`midcore_index.py`（496板块从 kline_store 等权合成指数，2024起702日）→ `midcore_detect.py`（830启动段 + 段内持续领涨票，剔一日游/脉冲崩塌）→ `midcore_profile.py`（启动前行为+财务特征归因）→ `midcore_report.py`（落手册 §141）。
 - 判据：段内收益前3 + 上涨天数≥55% + 最大单日涨幅≤总涨幅50% + 段内最大回撤<15%；**不设市值/机构门槛**，段后收益只做验证标签。
-- 产出：`data/_midcore_board_index.json` / `data/_midcore_leaders.jsonl` / `data/_midcore_features.jsonl` / `data/stats/midcore_attribution.json`。
+- 产出：`data/midcore_board_index.json` / `data/_midcore_leaders.jsonl` / `data/_midcore_features.jsonl` / `data/stats/midcore_attribution.json`。
 - 实测：{n_all} 候选 / {n_l} 中军；核心结论=启动前特征无区分度（机构共识事后确认），启动前20日涨幅低档段后+0.29%/胜51% vs 高档−3.96%/胜41% → 不追高。
 """.format(n_all=n_all, n_l=n_l)
     with io.open(SCRIPTS, "a", encoding="utf-8") as f:

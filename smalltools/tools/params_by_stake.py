@@ -7,7 +7,7 @@
 锁定哪一块，再按周期找参数，一眼能找到对应 usecase。
 
 ```
-data/_params_by_stake.json
+data/params_by_stake.json
 {
   "bullish":     { "short": {...}, "mid": {...}, "long": {...} },
   "oscillation": { "short": {...}, "mid": {...}, "long": {...} },
@@ -26,7 +26,7 @@ maxHoldings / holdingPeriod）。
 
 ## 用法
 
-  python smalltools/params_by_stake.py --build     # 生成 data/_params_by_stake.json
+  python smalltools/params_by_stake.py --build     # 生成 data/params_by_stake.json
   python smalltools/params_by_stake.py --show      # 打印当前视图
   python smalltools/params_by_stake.py --look bullish short   # 查某一块
   python smalltools/params_by_stake.py --build --merge-live    # 顺带并入 backtest_params 最新值
@@ -56,7 +56,7 @@ ROOT = _ROOT
 DATA = os.path.join(ROOT, "data")
 UDIR = os.path.join(ROOT, "app", "src", "main", "assets", "usecases")
 
-OUT = os.path.join(DATA, "_params_by_stake.json")
+OUT = os.path.join(DATA, "params_by_stake.json")
 BASE_PARAMS = os.path.join(DATA, "backtest_params.json")
 
 STAKES = ("bullish", "oscillation", "bearish")

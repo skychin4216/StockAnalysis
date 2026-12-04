@@ -7,7 +7,7 @@
 - 农业种植完全不在池内(池内206只,农业0只)→永远选不到
 
 本脚本:
-1. 从 _aug_extra.json 拉入 农业种植/煤炭/创新药 龙头, 合并进缓存
+1. 从 aug_extra.json 拉入 农业种植/煤炭/创新药 龙头, 合并进缓存
 2. 模拟「8/1 起池内已有这些股」, 用现策略(短线)逐日扫描 2026-08
 3. 输出每个板块代表股的最早信号日 & 信号后5日/10日收益
 4. 对比不同过滤配置(SECTOR_FILTER/MAIN_BOARD)对信号的影响
@@ -28,7 +28,7 @@ from screen.pool_filters import extra_filter, set_filters, build_sector_ret_tabl
 from kline import kline_store as _kline_store 
 
 CACHE = _kline_store.store_path()
-EXTRA = os.path.join(ROOT, "data", "_aug_extra.json")
+EXTRA = os.path.join(ROOT, "data", "aug_extra.json")
 INDEXES = ["sh000001", "sz399001", "sz399006"]
 
 # 关注板块代表股

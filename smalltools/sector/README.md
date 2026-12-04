@@ -14,7 +14,7 @@
 | `sector_cycle_probe.py` | 傅里叶能不能判断「板块处在周期的哪一段」？—— 板块指数实证（2026-10-30）。 | `python smalltools/sector/sector_cycle_probe.py` |
 | `sector_entry.py` | 板块行情启动识别器（2026-11-22）—— 基于24科技/26银行启动特征统计。 | `python smalltools/sector/sector_entry.py` |
 | `sector_extra_map.py` | 扩展板块代表股表（2026-11-22）—— 补充行业龙头映射缺失的题材板块。 | `python smalltools/sector/sector_extra_map.py` |
-| `sector_filter_audit.py` | 临时审计 2：把「按名字猜行业」换成 _market_snapshot.json 的真实行业， | `python smalltools/sector/sector_filter_audit.py` |
+| `sector_filter_audit.py` | 临时审计 2：把「按名字猜行业」换成 market_snapshot.json 的真实行业， | `python smalltools/sector/sector_filter_audit.py` |
 | `sector_flow_reverse.py` | 板块资金流「反向排除指标」评估（2026-11-08 新增）。 | `python smalltools/sector/sector_flow_reverse.py` |
 | `sector_flow_strength.py` | 板块资金流强度（三条腿：强度 / 持续性 / 背离），2026-11-08 新增。 | `python smalltools/sector/sector_flow_strength.py` |
 | `sector_fundflow.py` | 板块资金流实时数据源（东财 push2delay，当日实时）。 | `python smalltools/sector/sector_fundflow.py` |

@@ -7,8 +7,8 @@
 合成维度（对应 用户诉求：高控盘 + 主力资金 + 建仓时间 + 趋势 + 买卖点）：
   · 控盘度/性质   ← `_control_identify.classify`（高控盘单主力 / 机构票 / 游资 / 多主力互掐）
   · 主力生命周期   ← `_main_force.detect`（BUILD/PULL/WASH/DUMP，含 conf，即趋势+买卖点）
-  · 主力类型       ← `_holder_signals.json`（国家队/社保/北向 + 建仓时间=最早新进/加仓报告期）
-  · 游资席位级     ← `data/_lhb.json`（机构净买/游资上榜，补足量价代理）
+  · 主力类型       ← `holder_signals.json`（国家队/社保/北向 + 建仓时间=最早新进/加仓报告期）
+  · 游资席位级     ← `data/lhb.json`（机构净买/游资上榜，补足量价代理）
   · 主力资金       ← `_stock_fflow_*.json`（最新主力净额）
 
 输出：data/_main_force_profile.jsonl
@@ -17,7 +17,7 @@
   python main_force_profile.py                  # 候选并集全量合成
   python main_force_profile.py 300308 sz000651 # 指定票
 说明：依赖 kline_store/_market_snapshot/_inst_holdings/_holder_signals（本地，已存在）。
-      _lhb.json 缺失时游资退回量价代理（control_identify 已含）。
+      lhb.json 缺失时游资退回量价代理（control_identify 已含）。
 """
 import glob
 import json
@@ -42,7 +42,7 @@ ROOT = os.path.dirname(HERE)
 
 
 def _load_holder():
-    p = os.path.join(ROOT, "data", "_holder_signals.json")
+    p = os.path.join(ROOT, "data", "holder_signals.json")
     if os.path.exists(p):
         try:
             return json.load(open(p, encoding="utf-8"))
@@ -52,7 +52,7 @@ def _load_holder():
 
 
 def _holder_rec(bare, hsig):
-    """从 `_holder_signals.json` 抽 国家队/社保/北向 类型 + 状态 + 建仓时间。"""
+    """从 `holder_signals.json` 抽 国家队/社保/北向 类型 + 状态 + 建仓时间。"""
     types = []
     states = {}
     build_time = None
@@ -79,7 +79,7 @@ def _holder_rec(bare, hsig):
 
 
 def _load_lhb():
-    p = os.path.join(ROOT, "data", "_lhb.json")
+    p = os.path.join(ROOT, "data", "lhb.json")
     if os.path.exists(p):
         try:
             return json.load(open(p, encoding="utf-8")).get("rows", {})

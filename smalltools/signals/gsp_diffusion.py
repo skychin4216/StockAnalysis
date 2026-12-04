@@ -644,7 +644,7 @@ def _load_universe():
 
 
 def snapshot_all(min_stocks=5, max_stocks=40):
-    """全板块扩散快照，按 relScore 降序返回列表（落 data/_board_diffusion.json）。"""
+    """全板块扩散快照，按 relScore 降序返回列表（落 data/board_diffusion.json）。"""
     groups, bench, dates = _load_universe()
     out = []
     for sec, stocks in groups.items():
@@ -673,7 +673,7 @@ def _main():
     import json
     import os
     ap = argparse.ArgumentParser(description="GSP 板块扩散快照")
-    ap.add_argument("--all", action="store_true", help="扫全部行业并落 data/_board_diffusion.json")
+    ap.add_argument("--all", action="store_true", help="扫全部行业并落 data/board_diffusion.json")
     ap.add_argument("--board", default=None, help="只看单个行业（名称，如 半导体）")
     ap.add_argument("--save", action="store_true", help="与 --all 搭配：写盘")
     args = ap.parse_args()
@@ -702,7 +702,7 @@ def _main():
             x["board"], x["state"], x["breadth"], x["tau"], x["leadShare"],
             x["diffusion"], x["relScore"], x["leaderName"]))
     if args.all and args.save:
-        dst = os.path.join(TOOLS, "..", "data", "_board_diffusion.json")
+        dst = os.path.join(TOOLS, "..", "data", "board_diffusion.json")
         dst = os.path.abspath(dst)
         payload = {"as_of": datetime.date.today().strftime("%Y-%m-%d"), "boards": rows}
         with open(dst, "w", encoding="utf-8") as f:

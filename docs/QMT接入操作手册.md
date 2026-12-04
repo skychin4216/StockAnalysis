@@ -70,7 +70,7 @@ PC exe「雷达 → 共振交易」点下单
 | 轮询间隔(秒) | 10 | QMT 策略多久读一次 orders.json，默认够用 | — |
 | 单笔上限(元) | 30000 | 与半仓 25000 呼应，超过拒单 | — |
 
-保存后落 `data/_qmt_inner_config.json`（原子写）。**密码绝不落盘**。
+保存后落 `data/qmt_inner_config.json`（原子写）。**密码绝不落盘**。
 
 同时，页面上半部分的共振交易参数也要设好（这些与 QMT 无关但影响订单）：
 - 仓位上限 50000、实际使用比例 0.5（半仓→可用 25000）
@@ -166,7 +166,7 @@ PC exe「雷达 → 共振交易」点下单
 - 外部网关（`core/broker_api/qmt.py`）需要 QMT 开启"迅投量化服务端口"，与你文档里的**内置策略**是两条路。内置策略的优势：不用额外端口、回调推送实时；本手册走内置策略。
 
 **Q5：密码会不会泄露？**
-- 不会。配置文件 `data/_qmt_inner_config.json` 只有 `account_id`/`strategy_name` 等非敏感字段，源码里也明确不采集密码。密码只在 QMT 客户端登录时输入。
+- 不会。配置文件 `data/qmt_inner_config.json` 只有 `account_id`/`strategy_name` 等非敏感字段，源码里也明确不采集密码。密码只在 QMT 客户端登录时输入。
 
 ---
 
@@ -175,7 +175,7 @@ PC exe「雷达 → 共振交易」点下单
 | 文件 | 作用 |
 |---|---|
 | `smalltools/qmt/_qmt_inner_config.py` | 配置单一事实源 + orders/fills 读写 |
-| `data/_qmt_inner_config.json` | UI 保存的非敏感配置 |
+| `data/qmt_inner_config.json` | UI 保存的非敏感配置 |
 | `data/qmt_bridge/orders.json` | PC → QMT 的挂单指令 |
 | `data/qmt_bridge/fills.json` | QMT → PC 的成交/状态回写 |
 | `core/qmt/WBO.py` | 要粘贴进 QMT 的内置策略（UTF-8） |

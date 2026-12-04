@@ -10,7 +10,7 @@
 
 数据源
 ------
-- 联邦基金目标利率上限 DFEDTARU：`data/_macro_gold_chain.json`（FRED 缓存，2008-12 起）
+- 联邦基金目标利率上限 DFEDTARU：`data/macro_gold_chain.json`（FRED 缓存，2008-12 起）
 - 美股：新浪美股日 K（.INX 标普500 / .IXIC 纳指 / .DJI 道指），缓存 `data/stats/us_index.json`
 - A 股：`data/kline_store.json` 的上证/深证/创业板/科创50/沪深300/中证500/上证50
 
@@ -61,7 +61,7 @@ US_NAME = {s: n for s, n in US_SYMBOL}
 
 # ── 数据加载 ──────────────────────────────────────────────────────────────
 def load_fed():
-    p = os.path.join(DATA, "_macro_gold_chain.json")
+    p = os.path.join(DATA, "macro_gold_chain.json")
     with open(p, encoding="utf-8") as f:
         d = json.load(f)
     s = (d.get("series") or {}).get("DFEDTARU") or {}

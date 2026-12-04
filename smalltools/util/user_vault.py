@@ -178,8 +178,8 @@ def migrate(force=False):
     """一次性从旧 JSON 迁移到 vault（旧文件保留只读，不再被 GUI 写）。"""
     data = load()
     changed = False
-    # prefs <- _resonance_config.json
-    p = os.path.join(ROOT, "data", "_resonance_config.json")
+    # prefs <- resonance_config.json
+    p = os.path.join(ROOT, "data", "resonance_config.json")
     if os.path.exists(p) and (force or not data["prefs"].get("_migrated")):
         try:
             with open(p, "r", encoding="utf-8") as f:
@@ -192,8 +192,8 @@ def migrate(force=False):
             changed = True
         except Exception:  # noqa: BLE001
             pass
-    # qmt <- _qmt_inner_config.json（account_id 迁到 account 分区）
-    q = os.path.join(ROOT, "data", "_qmt_inner_config.json")
+    # qmt <- qmt_inner_config.json（account_id 迁到 account 分区）
+    q = os.path.join(ROOT, "data", "qmt_inner_config.json")
     if os.path.exists(q) and (force or not data["qmt"].get("_migrated")):
         try:
             with open(q, "r", encoding="utf-8") as f:
@@ -208,8 +208,8 @@ def migrate(force=False):
             changed = True
         except Exception:  # noqa: BLE001
             pass
-    # holdings <- _quant_holdings.json
-    h = os.path.join(ROOT, "data", "_quant_holdings.json")
+    # holdings <- quant_holdings.json
+    h = os.path.join(ROOT, "data", "quant_holdings.json")
     if os.path.exists(h) and (force or not data["holdings"].get("_migrated")):
         try:
             with open(h, "r", encoding="utf-8") as f:

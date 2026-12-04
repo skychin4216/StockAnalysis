@@ -322,7 +322,7 @@ def _cfg_name(t, h, tp, sl):
 
 FUND_POS_TAGS = ("新进", "加仓", "增持")
 HOLDER_HIST_FILE = os.path.normpath(
-    os.path.join(HERE, "..", "data", "_holder_hist.json"))
+    os.path.join(HERE, "..", "data", "holder_hist.json"))
 _fund_holder = {"hh": None}
 
 
@@ -608,7 +608,7 @@ def run_fit(args):
         report["recommended"] = best
         report["recommended_cfg"] = "%d-%d-%d-%d" % bt_key
     os.makedirs(os.path.dirname(REC_DIR), exist_ok=True)
-    fname = ("_etf_top5_fit_report.json" if variant == "base"
+    fname = ("etf_top5_fit_report.json" if variant == "base"
              else "_etf_top5_fit_report_%s.json" % variant)
     out = os.path.normpath(os.path.join(HERE, "..", "data", fname))
     with open(out, "w", encoding="utf-8") as f:

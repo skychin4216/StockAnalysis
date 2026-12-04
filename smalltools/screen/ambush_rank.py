@@ -143,8 +143,8 @@ def collect():
             r["sources"].append(source)
         r["hits"].append((source, reason, bonus))
 
-    # ① 抄底（_dip_rebound_pick.json，跌透反弹候选）
-    j = _read("_dip_rebound_pick.json") or {}
+    # ① 抄底（dip_rebound_pick.json，跌透反弹候选）
+    j = _read("dip_rebound_pick.json") or {}
     for r in (j.get("rows") or []):
         chg20, streak, rsi6 = _f(r.get("chg20")), _f(r.get("streak")), _f(r.get("rsi6"))
         bonus, why = 10.0, "5日%.1f%% 20日%.1f%%" % (_f(r.get("chg5")), chg20)
@@ -205,7 +205,8 @@ def score_of(row):
     #5（2026-11-05）：新增**趋势加分** `row["trend_bonus"]`（均线多头 12 / 均线向上 8 / 站上MA20 5），
     只加分不扣分；仍然只影响雷达排序，不进选股 DAG。
     """
-    score = 50.0 + sum(h[2] for h in row["hits"]) + _f(row.get("trend_bonus"))
+    score = (50.0 + sum(h[2] for h in row["hits"]) + _f(row.get("trend_bonus"))
+             + _f(row.get("limit_delta")))
     extra = len(row["sources"]) - 1           # 多路共振
     if extra > 0:
         score += 8.0 * extra
@@ -220,6 +221,19 @@ def rank(top=10):
         price = r["price"] or prices.get(k)
         t_bonus, t_label = trends.get(k, (0.0, ""))
         r["trend_bonus"] = t_bonus
+        # 2026-12-04：首板质量分（plain +3 / 上行 -1.5 / 缓升 -2.5 / 良性震荡 +2）
+        try:
+            from first_limit import limit_quality as _lq
+            from kline import kline_store as _K
+            _st = _K.load_store_sanitized()[0] if hasattr(_K, "load_store_sanitized") else _K.load_store()
+            _lq._CACHE = getattr(_lq, "_CACHE", {})
+            _sp = _lq._CACHE.get(r["code"])
+            if _sp is None:
+                _sp = ((_st.get(r["code"]) or {}).get("snaps") or [])
+                _lq._CACHE[r["code"]] = _sp
+            r["limit_delta"] = _lq.score_of(_sp, r["code"]).get("delta", 0.0)
+        except Exception:  # noqa: BLE001
+            r["limit_delta"] = 0.0
         reason = " · ".join("%s(%s)" % (src, why) for src, why, _b in r["hits"])
         if t_label:
             reason += " · 趋势+%d(%s)" % (int(t_bonus), t_label)
@@ -255,7 +269,7 @@ def _inputs_meta():
     """各路输入文件的最后修改时间 —— 回答「点重算真的重算了吗」：
     排序每次都会重算，但输入若是几天前的文件，结果当然一样。把时间摊开给用户看。"""
     out = {}
-    for n in ("_dip_rebound_pick.json",
+    for n in ("dip_rebound_pick.json",
               "_etf_holdings.json", "_dividend_watch.json", "_etf_live_picks.json"):
         p = os.path.join(DATA, n)
         out[n] = (time.strftime("%m-%d %H:%M", time.localtime(os.path.getmtime(p)))

@@ -17,7 +17,7 @@
   4. 输出 主仓成本 / 近期成本 / 当前净值 / 浮亏%，而非单一误导数。
 
 价格来源：_etf_share_hist.json 的 d_nav_pct（季度净值变动）反推历史净值，
-          最新季净值锚定实时净值（腾讯 qt.gtimg，缓存 data/_national_team_nav_anchor.json）。
+          最新季净值锚定实时净值（腾讯 qt.gtimg，缓存 data/national_team_nav_anchor.json）。
           反推：nav_{k-1} = nav_k / (1 + d_nav_pct_k/100)。
 
 用法：
@@ -46,7 +46,7 @@ ROOT = _ROOT
 
 DATA_DIR = os.path.join(ROOT, "data")
 HIST_FILE = os.path.join(DATA_DIR, "_etf_share_hist.json")
-ANCHOR_FILE = os.path.join(DATA_DIR, "_national_team_nav_anchor.json")
+ANCHOR_FILE = os.path.join(DATA_DIR, "national_team_nav_anchor.json")
 WINDOWS_FILE = os.path.join(DATA_DIR, "_national_team_windows.json")
 
 # 季度末粒度（period.end 形如 2024-09-30）。窗口两端取季度末。
@@ -239,7 +239,7 @@ def main():
         tot = sum(ns for _, ns in y2026)
         print("\n[备注] 2026 各季度宽基净申赎均为负（合计 %.0f 亿净赎回），季度粒度未见到你提到的"
               % tot)
-        print("  「最近宽基抄底」；若发生在季内（先买后赎抵消），需改用日频 _etf_share_daily.json 做更细窗口。")
+        print("  「最近宽基抄底」；若发生在季内（先买后赎抵消），需改用日频 etf_share_daily.json 做更细窗口。")
 
     print("\n⚠ 单一 all-time VWAP 会系统性低估主仓成本（被近期低价抄底稀释），")
     print("  判断「守不守」必须看 主仓成本（指数化），而非综合。")

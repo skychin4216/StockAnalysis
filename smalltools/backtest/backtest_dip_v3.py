@@ -215,7 +215,7 @@ def main():
                   % (r["label"], r["net"], r["win"]))
 
     # 落盘
-    out_path = os.path.join(os.path.dirname(HERE), "data", "_dip_v3_summary.json")
+    out_path = os.path.join(os.path.dirname(HERE), "data", "dip_v3_summary.json")
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump({"updated": datetime.datetime.now().isoformat(),
                    "n_grid": len(results),

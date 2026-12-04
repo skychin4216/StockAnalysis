@@ -16,8 +16,8 @@
   注意：仅能看到进入十大流通股东后的持仓；看不见前十大之后的仓。
 
 用法：
-  python _holder_signals.py            # 全量更新 data/_holder_signals.json + 摘要
-  python _holder_signals.py --build-hist   # 全史披露日历 data/_holder_hist.json（2008→今，
+  python _holder_signals.py            # 全量更新 data/holder_signals.json + 摘要
+  python _holder_signals.py --build-hist   # 全史披露日历 data/holder_hist.json（2008→今，
                                            # 社保/北向逐季记录含 NOTICE_DATE，共振层拟合用）
   HOLDER_NORTH_ONLY=1 python _holder_signals.py   # 仅刷新摘要显示（复用已存数据）
 """
@@ -40,7 +40,7 @@ from util import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 from screen import etf_holdings as eh # noqa: E402
 
-OUT_FILE = os.path.join(ROOT, "data", "_holder_signals.json")
+OUT_FILE = os.path.join(ROOT, "data", "holder_signals.json")
 PROG = os.path.join(ROOT, "data", "_holder_progress.json")
 PX = {"http": None, "https": None}
 HEAD = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
@@ -156,7 +156,7 @@ def north_trend(recs, name=NORTH_NAME, win=3):
     return {"trend": trend, "latest": latest, "series": last3}
 
 
-HIST_FILE = os.path.join(os.path.dirname(HERE), "data", "_holder_hist.json")
+HIST_FILE = os.path.join(os.path.dirname(HERE), "data", "holder_hist.json")
 FUND_POS = ("新进", "加仓", "增持")
 
 

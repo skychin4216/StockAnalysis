@@ -6,9 +6,9 @@
 价值有限。本模块把分散的信号聚合成一份轻量上下文 dict，供选股评分融合：
 
   1. 板块实时资金流（东财行业板块主力净流入，push2delay）  → 资金共振
-  2. 日热门榜单（data/_daily_hot.json：成交/换手/涨幅/近20日）→ 当日热度共振
-  3. 周/月热门（data/_daily_hot_history.json 连续上榜天数 +
-     _daily_hot.json 的 month_sectors / month_stock_top）      → 持续性共振
+  2. 日热门榜单（data/daily_hot.json：成交/换手/涨幅/近20日）→ 当日热度共振
+  3. 周/月热门（data/daily_hot_history.json 连续上榜天数 +
+     daily_hot.json 的 month_sectors / month_stock_top）      → 持续性共振
   4. Android 实仓（real_positions，来自 COS phone zip 本地镜像）→ 持仓评估输入
   5. exe(AutoQuant) 最近一次 screen_report 命中              → 双端对比输入
 
@@ -35,8 +35,8 @@ from sector import sector_fundflow as _sector_fundflow # noqa: E402  (fetch_boar
 
 ROOT = os.path.dirname(HERE)
 
-DAILY_HOT_FILE = os.path.join(ROOT, "data", "_daily_hot.json")          # 日热门榜单快照
-HIST_FILE = os.path.join(ROOT, "data", "_daily_hot_history.json")        # 多日上榜累计(=周级焦点)
+DAILY_HOT_FILE = os.path.join(ROOT, "data", "daily_hot.json")          # 日热门榜单快照
+HIST_FILE = os.path.join(ROOT, "data", "daily_hot_history.json")        # 多日上榜累计(=周级焦点)
 EXE_REPORT = os.path.join(ROOT, "AutoQuant", "data", "screen_report_latest.json")
 CLOUD_DIR = os.path.join(HERE, "_records", "cloud")                     # COS phone zip 镜像
 
@@ -230,7 +230,7 @@ def flow_rank_of(flow=None):
 
 # ── 2. 日 / 周 / 月热门榜单 ────────────────────────────────────────────
 def load_daily_hot():
-    """读 data/_daily_hot.json。返回 dict 或 None。带 TTL 缓存。"""
+    """读 data/daily_hot.json。返回 dict 或 None。带 TTL 缓存。"""
     got = _cache_get("daily_hot", FILE_TTL)
     if got is not None:
         return got
@@ -245,7 +245,7 @@ def load_daily_hot():
 
 
 def load_hot_history():
-    """读 data/_daily_hot_history.json → {secid: {days, last_date, max_rank_bonus}}。"""
+    """读 data/daily_hot_history.json → {secid: {days, last_date, max_rank_bonus}}。"""
     got = _cache_get("hot_hist", FILE_TTL)
     if got is not None:
         return got

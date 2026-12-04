@@ -264,7 +264,7 @@ def main():
     #    / 短线 → **口径B「维持」**：T+1~T+N 内 ≥ 买入价×1.05 且连续 30 分钟可成交
     #                  （衡量「选股本身的爆发力」，不受 tp/sl 参数干扰）
     #   中线 / 长线 → **口径A「交易」**：日K + tp/sl/maxHold 结算（含风控，贴近实盘）
-    mc = _load_json(os.path.join(ROOT, "data", "_maintain_caliber.json")) or {}
+    mc = _load_json(os.path.join(ROOT, "data", "maintain_caliber.json")) or {}
     lines = ["2008 起 18 年回溯拟合（%d 个月度窗口）" % len(months),
              "口径分流：短线=口径B（T+1~T+5 内 ≥买入价×1.05 且维持 30 分钟）；"
              "中线/长线=口径A（日K tp/sl/maxHold 结算）", ""]

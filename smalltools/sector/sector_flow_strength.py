@@ -17,11 +17,11 @@
     （div_sign：吸筹 +1 / 同步 0 / 派发 -1）
 
 ## 历史数据从哪来（关键）
-`data/_sector_flow_daily.json`（守护每日 15:20 固化）只有零星几天，做不了统计。
+`data/sector_flow_daily.json`（守护每日 15:20 固化）只有零星几天，做不了统计。
 好消息：**东财 push2his 板块资金流日线 2026-11-08 实测已恢复可达**，每板块给最近
 120 个交易日（含主力净流入、各档占比、板块指数收盘与涨跌幅），因此：
-  · `data/_sector_flow_hist.json` = 本次抓取的 120 日历史（merge 只增不删，日后每天补）
-  · `data/_sector_flow_daily.json` = 原有的按日快照，继续由守护维护（互为备份）
+  · `data/sector_flow_hist.json` = 本次抓取的 120 日历史（merge 只增不删，日后每天补）
+  · `data/sector_flow_daily.json` = 原有的按日快照，继续由守护维护（互为备份）
 
 ## 用法
     python sector_flow_strength.py --fetch            # 抓 120 日历史 + 累积 + 出强度
@@ -46,8 +46,8 @@ import time
 
 ROOT = ROOT
 D = os.path.join(ROOT, "data")
-HIST = os.path.join(D, "_sector_flow_hist.json")
-OUT = os.path.join(D, "_sector_flow_strength.json")
+HIST = os.path.join(D, "sector_flow_hist.json")
+OUT = os.path.join(D, "sector_flow_strength.json")
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
       "Referer": "https://quote.eastmoney.com/"}
@@ -332,7 +332,7 @@ def feat_panel(hist, min_rows=11, drop_region=True):
 # ══════════════════════════════════════════════════════════
 
 def load_strength():
-    """读 data/_sector_flow_strength.json（可能不存在 → 空 dict）。"""
+    """读 data/sector_flow_strength.json（可能不存在 → 空 dict）。"""
     if not os.path.exists(OUT):
         return {}
     try:
@@ -466,7 +466,7 @@ def upload(files=None):
         print("COS 未配置，跳过上传")
         return False
     jobs = files or [
-        (os.path.join(D, "_sector_flow_strength.json"),
+        (os.path.join(D, "sector_flow_strength.json"),
          "stockanalysis/quant/sector_flow_strength.json"),
         (os.path.join(D, "_board_pos_map.json"),
          "stockanalysis/quant/board_pos_map.json"),

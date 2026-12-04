@@ -2,7 +2,7 @@
 """给 _holdings.json 每条持仓补股息字段（2026-11-29 §128）。
 
 字段：div_yield(%)/payout(%)/next_ex_date/last_ex_date/dps_next/annual_div_est(预计年收息=市值×div_yield/100)
-数据源：data/_dividend_hold.json（实仓分红卡，优先）、data/picks/_dividend_selection.json（候选池）。
+数据源：data/dividend_hold.json（实仓分红卡，优先）、data/picks/_dividend_selection.json（候选池）。
 幂等：已有字段且值非空不覆盖；匹配不到填 None 并标 div_source='missing'。
 不改 qty/avg/account 等原有字段。
 
@@ -29,7 +29,7 @@ import argparse, io, json, os, sys, time
 
 ROOT = _ROOT
 HOLD = os.path.join(ROOT,'data','_holdings.json')
-DIVH = os.path.join(ROOT,'data','_dividend_hold.json')
+DIVH = os.path.join(ROOT,'data','dividend_hold.json')
 DIVS = os.path.join(ROOT,'data','_dividend_selection.json')
 
 FIELDS = ('div_yield','payout','next_ex_date','last_ex_date','dps_next','annual_div_est','div_source')

@@ -187,7 +187,7 @@ def build_md(seq):
     A("| 9 个 usecase 怎么摆？ | **薄壳入口**：每个 15 行，只声明 `period` + `stake`，"
       "指向对应周期的那条链。真正的结构只有 **3 份** |")
     A("| 参数怎么落盘？ | 嵌套三层 **`{stake}/{period}/{param}`**（大盘在最外层），"
-      "落 `data/_params_by_stake.json`，由 `params_by_stake.py` 从 9 个 usecase 派生。"
+      "落 `data/params_by_stake.json`，由 `params_by_stake.py` 从 9 个 usecase 派生。"
       "**不改** `backtest_params.json`（它是 PC 选股/回测唯一参数源，改了要同步三个消费方） |")
     A("| 三态怎处理？ | 不删。旧 9 条三态链原样保留做对照，新链跑通后再逐条下线 |")
     A("")

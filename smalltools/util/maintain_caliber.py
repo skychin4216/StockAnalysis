@@ -28,7 +28,7 @@
     python maintain_caliber.py --limit 20             # 先试 20 只票
     python maintain_caliber.py                        # 全量（建议后台跑，每票约 1~2 秒）
     python maintain_caliber.py --start 2026-01-01     # 指定信号起点
-    python maintain_caliber.py --json data/_maintain_caliber.json   # 落盘供报告消费
+    python maintain_caliber.py --json data/maintain_caliber.json   # 落盘供报告消费
 
 输出：{period: {n, hit, hit_pct, a_pct, b_pct, avg_max, ...}}
 """
@@ -46,7 +46,7 @@ from collections import defaultdict
 
 ROOT = os.path.dirname(HERE)
 RECORD_DIR = os.path.join(HERE, "_records")
-OUT_JSON = os.path.join(ROOT, "data", "_maintain_caliber.json")
+OUT_JSON = os.path.join(ROOT, "data", "maintain_caliber.json")
 BS_START = "2020-01-01"      # baostock 分钟数据边界（实测）
 
 # 双档规则：(连续 5 分钟K 根数, base 倍数)

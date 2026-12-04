@@ -112,7 +112,7 @@ def score_candidate(code, snaps, item, trend_label, eff_avg, eff_win, eff_n,
     else:
         # 无日期字段时兜底：用文件修改时间判断是否超过7天（当前 _market_snapshot 2026-09-02 陈旧）
         try:
-            mt = os.path.getmtime(os.path.join(ROOT, "data", "_market_snapshot.json"))
+            mt = os.path.getmtime(os.path.join(ROOT, "data", "market_snapshot.json"))
             stale = (time.time() - mt) > 7 * 86400
             snap_asof = dt.datetime.fromtimestamp(mt).strftime("%Y-%m-%d") + "(文件时间)"
         except Exception:  # noqa: BLE001
@@ -138,7 +138,7 @@ def score_candidate(code, snaps, item, trend_label, eff_avg, eff_win, eff_n,
 
 def load_snapshot():
     """读快照并附带时效标记（generator 自述每周更新，>7天视为过期）。"""
-    d = _load(os.path.join(ROOT, "data", "_market_snapshot.json"))
+    d = _load(os.path.join(ROOT, "data", "market_snapshot.json"))
     if isinstance(d, dict):
         d = dict(d)
         d.setdefault("_asof", "")

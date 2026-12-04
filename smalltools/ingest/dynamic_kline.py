@@ -18,7 +18,7 @@
 
 安全约束（外网被墙 / 反爬时绝不拖慢选股）：
   · 单票单次请求、3s 超时、不重试；每轮最多 max_codes 只 + 总预算 budget_sec 秒
-  · 失败按 code 冷却 ttl_h 小时（data/_dynamic_kline_failed.json），避免每轮重复卡网络
+  · 失败按 code 冷却 ttl_h 小时（data/dynamic_kline_failed.json），避免每轮重复卡网络
   · 名称命中 ST / 退 / 北交 直接丢弃；独立库写入前同样过滤（动态清理垃圾票）
 """
 import json
@@ -38,7 +38,7 @@ _HERE = TOOLS
 _ROOT = os.path.normpath(os.path.join(_HERE, ".."))
 SHORT_STORE = os.path.join(_ROOT, "data", "kline_store_short.json")
 CANDIDATE = os.path.join(_ROOT, "data", "picks", "candidate_universe.json")
-FAILED_STATE = os.path.join(_ROOT, "data", "_dynamic_kline_failed.json")
+FAILED_STATE = os.path.join(_ROOT, "data", "dynamic_kline_failed.json")
 
 PROX = {"http": None, "https": None}
 HDR = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",

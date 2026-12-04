@@ -541,7 +541,7 @@ def win_rate(codes):
     return None
 
 
-# 2026-11-18 冗余清理：账户标签统一走 _account_labels（读 data/_holdings_accounts.json），
+# 2026-11-18 冗余清理：账户标签统一走 _account_labels（读 data/holdings_accounts.json），
 # 不再写死 main/quant_auto —— PC 新增账户也能同步显示。
 def account_label(acc):
     try:

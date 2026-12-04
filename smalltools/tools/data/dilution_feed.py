@@ -4,7 +4,7 @@
 # ⚠ 坑：该接口对复合过滤有结果上限（约 2500 条/窗口）。若一次性按「SEO_TYPE=1 + 日期>2019」
 #   拉取，2020 年及更早的票（如兴发集团 2020-10 那次定增）会被截在窗口外、查不到。
 #   故改为【按自然年分窗抓取】，每年定增量远小于上限，避免截断。
-# 产出：data/_dilution_history.json -> {stocks:[{code,name,count,dates}], codes:[bare6...]}
+# 产出：data/dilution_history.json -> {stocks:[{code,name,count,dates}], codes:[bare6...]}
 # 该文件被 _dividend_watch 载入填充 DILUTION_WATCH；网络不可达时不影响运行（仅名单为空）。
 import urllib.request, json, os, sys, time
 
@@ -15,7 +15,7 @@ _ROOT = os.path.dirname(_TOOLS)      # 仓库根
 for _p in (_TOOLS, _ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-OUT = os.path.normpath(os.path.join(_ROOT, "data", "_dilution_history.json"))
+OUT = os.path.normpath(os.path.join(_ROOT, "data", "dilution_history.json"))
 SINCE = "2019-01-01"   # 只统计 2019 年起的定增
 FREQ = 2               # 期内定向增发 >=2 次算「频繁」
 YEARS = list(range(2019, 2027))  # 2019..2026 分年抓取

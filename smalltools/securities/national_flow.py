@@ -627,11 +627,11 @@ def _theme_map():
 
 
 def target_codes(explicit=None):
-    """默认标的池 = _holder_hist.json 的 codes（行业ETF前五重仓，与拟合口径一致）。"""
+    """默认标的池 = holder_hist.json 的 codes（行业ETF前五重仓，与拟合口径一致）。"""
     if explicit:
         return [c.strip().zfill(6) for c in explicit if c.strip()]
     try:
-        with open(os.path.join(DATA_DIR, "_holder_hist.json"), encoding="utf-8") as f:
+        with open(os.path.join(DATA_DIR, "holder_hist.json"), encoding="utf-8") as f:
             d = json.load(f) or {}
         m = {}
         for k in ("ss", "nb"):
@@ -763,7 +763,7 @@ def build(codes=None, resume=True, sources=("free", "blk", "ann"), day=None):
                    "stocks": stocks}, partial=True)
     asof = ""
     try:
-        with open(os.path.join(DATA_DIR, "_holder_hist.json"), encoding="utf-8") as f:
+        with open(os.path.join(DATA_DIR, "holder_hist.json"), encoding="utf-8") as f:
             asof = (json.load(f) or {}).get("asof") or ""
     except (OSError, ValueError):
         pass

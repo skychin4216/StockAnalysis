@@ -50,7 +50,7 @@ from ingest import sources as _S # noqa: E402
 PROXIES = {"http": None, "https": None}
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 FRED_CSV = _S.url("fred")     # https://fred.stlouisfed.org/graph/fredgraph.csv
-CACHE = os.path.join(DATA, "_macro_gold_chain.json")
+CACHE = os.path.join(DATA, "macro_gold_chain.json")
 
 SERIES = {
     "oil": "DCOILWTICO",

@@ -108,22 +108,22 @@ AMOUNT = {"S": 15000.0, "A": 10000.0, "B": 5000.0}
 # · 银行：分红≈左口袋出右口袋进（年年分红转头再融资补资本），且 ROE 高 ROA 低=高杠杆，
 #   地产/地方债/小微坏账看不透 → 诚实标签「银行·分红再融资」+ 限仓（单列、压低建议仓位）。
 #   ⚠ 不再谎称「定增」——银行的稀释来自配股/可转债/永续债等再融资，并非定向增发。
-# · 非银行「频繁定增」：由 data/_dilution_history.json 真实数据驱动（dilution_feed.py 抓东财
+# · 非银行「频繁定增」：由 data/dilution_history.json 真实数据驱动（dilution_feed.py 抓东财
 #   RPT_SEO_DETAIL 定向增发历史，取近 ~7 年 >=2 次的非银行票），命中即「定增频繁」+ 限仓。
 # · 想直接剔除（而非标记+限仓），把 EXCLUDE_DILUTION 改成 True。
 EXCLUDE_DILUTION = False
 DILUTION_WATCH = set()   # 非银行、历史上频繁定增的高息票裸码；由 _load_dilution_watch() 从
-                         # data/_dilution_history.json 自动载入（dilution_feed.py 抓东财定向增发历史生成）。
+                         # data/dilution_history.json 自动载入（dilution_feed.py 抓东财定向增发历史生成）。
 
 
 def _load_dilution_watch():
-    """载入 data/_dilution_history.json（dilution_feed.py 抓东财 RPT_SEO_DETAIL 定向增发历史生成）。
+    """载入 data/dilution_history.json（dilution_feed.py 抓东财 RPT_SEO_DETAIL 定向增发历史生成）。
 
     只取「非银行 + 近 ~7 年定向增发 >=2 次」的票，作为高息精选的稀释风险标记。
     网络不可达时该文件为空/缺失 → 名单为空，不影响扫描运行。
     """
     global DILUTION_WATCH
-    p = os.path.join(TOOLS, "..", "data", "_dilution_history.json")
+    p = os.path.join(TOOLS, "..", "data", "dilution_history.json")
     try:
         with open(p, encoding="utf-8") as f:
             j = json.load(f)
@@ -144,12 +144,12 @@ _load_dilution_watch()
 def _refresh_dilution_feed():
     """每日自动保鲜定增名单（不新建进程——由高息扫描同进程调用）。
 
-    调 _dilution_feed.main() 重抓东财定向增发历史并覆盖 data/_dilution_history.json，
+    调 _dilution_feed.main() 重抓东财定向增发历史并覆盖 data/dilution_history.json，
     成功后再重载 DILUTION_WATCH。网络不可达/失败则保留旧名单，不阻塞本次扫描。
     今日已刷新（JSON 的 generated==今天）则直接跳过，避免一天内多次扫描重复抓东财；
     失败日文件日期仍是旧的，后续扫描会继续重试直到成功。
     """
-    p = os.path.join(TOOLS, "..", "data", "_dilution_history.json")
+    p = os.path.join(TOOLS, "..", "data", "dilution_history.json")
     today = time.strftime("%Y-%m-%d")
     try:
         if os.path.exists(p):
@@ -503,7 +503,7 @@ def scan(capital=100000.0, top=20):
         # 稀释风险标记（2026-11-15 起）：银行结构性「分红≈再融资补资本」+ 非银行「频繁定增」。
         # 2026-11-15 修正：① 银行不再谎称「定增」——其稀释来自配股/可转债/永续债等再融资，
         #   标签改为诚实的「分红再融资」；② 标记仅文字描述、不使用装饰图标；③ 定增标记由
-        #   data/_dilution_history.json 真实数据驱动（dilution_feed.py 抓东财定向增发历史）。
+        #   data/dilution_history.json 真实数据驱动（dilution_feed.py 抓东财定向增发历史）。
         bare6 = code[2:] if len(code) > 6 else code
         is_bank = _is_bank(code, name, sector)
         dilution = is_bank or (bare6 in DILUTION_WATCH)
@@ -686,7 +686,7 @@ def save(res):
 # 用户口径：① 选中太多不行，最多 5 只；② 选中后要观察很久——每隔 10 个交易日统计一次价格，
 #   至少观察一年（250 交易日 ≈ 25+ 次快照）；③ 有更好的才替换，替换必须写记录。
 SEL_FILE = os.path.join(DATA_DIR, "picks", "_dividend_selection.json")
-TRACK_FILE = os.path.join(DATA_DIR, "_dividend_track.json")
+TRACK_FILE = os.path.join(DATA_DIR, "dividend_track.json")
 REPL_LOG = os.path.join(DATA_DIR, "_dividend_replacements.jsonl")
 TOP_SELECT = 5          # 精选组上限（综合分最高，长期跟踪）
 TOP_YIELD = 5           # 最高股息率组上限

@@ -58,8 +58,8 @@ from kline import kline_store as K # noqa: E402
 
 DATA = os.path.join(ROOT, "data")
 OUT_JSON = os.path.join(DATA, "_dragon_head.json")
-META_CACHE = os.path.join(DATA, "_dragon_meta.json")
-SECTOR_CACHE = os.path.join(DATA, "_dragon_sector_map.json")
+META_CACHE = os.path.join(DATA, "dragon_meta.json")
+SECTOR_CACHE = os.path.join(DATA, "dragon_sector_map.json")
 
 INDEX_CODE = "sh000001"
 WARMUP = 120          # 需要 120 根以上日线才参与打分
@@ -117,7 +117,7 @@ def _roll_prior_mean(M: np.ndarray, win: int) -> np.ndarray:
 # ════════════════════════════════════════════════════════════════
 
 def load_sector_map(refresh: bool = False) -> dict:
-    """code -> [板块名]，来源 ETF 成分两处，结果缓存到 data/_dragon_sector_map.json。"""
+    """code -> [板块名]，来源 ETF 成分两处，结果缓存到 data/dragon_sector_map.json。"""
     if not refresh and os.path.isfile(SECTOR_CACHE):
         try:
             with open(SECTOR_CACHE, "r", encoding="utf-8") as f:

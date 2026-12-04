@@ -28,7 +28,7 @@ ROOT = os.path.dirname(HERE)
 DOCS = os.path.join(ROOT, "data", "selection_records", "ledger")
 RECORDS = os.path.join(DOCS, 'records.jsonl')
 STORE = os.path.join(ROOT, 'data', 'kline_store.json')
-SNAP = os.path.join(ROOT, 'data', '_market_snapshot.json')
+SNAP = os.path.join(ROOT, 'data', 'market_snapshot.json')
 DAEMON_LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
 
 _store = None

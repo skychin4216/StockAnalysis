@@ -27,8 +27,8 @@ from sector.sector_quote import quotes as _quotes          # noqa: E402
 from market.board_peg_report import em_perf_map as _emf     # noqa: E402
 
 DATA_DIR = os.path.join(ROOT, "data")
-CAP_CACHE = os.path.join(DATA_DIR, "_fund_cap.json")
-PROFIT_CACHE = os.path.join(DATA_DIR, "_fund_profit.json")
+CAP_CACHE = os.path.join(DATA_DIR, "fund_cap.json")
+PROFIT_CACHE = os.path.join(DATA_DIR, "fund_profit.json")
 
 MIN_MARKET_CAP_YI = 100.0   # 总市值下限（亿）—— 用户要求剔除 < 100亿
 LEADER_TOPN = 10            # 行业内总市值前 N = 龙头（用户说前5/前10，取10覆盖更宽）
@@ -52,7 +52,7 @@ def load_market_cap_map(secids, force=False):
     """{secid: 总市值(亿)}；腾讯批量行情，6 小时缓存。缺失返回空字典对应键。
 
     2026-11-12 修：原「只要文件存在就无限期复用」会拿旧市值做闸门与排序 —— 实测
-    `_fund_cap.json` 里东山精密 3427 亿（实时 1791 亿）、剑桥科技 769 亿（实时 452 亿），
+    `fund_cap.json` 里东山精密 3427 亿（实时 1791 亿）、剑桥科技 769 亿（实时 452 亿），
     直接让「缩量低市值优先」排错序。现加 TTL，过期即重抓并回写。
     """
     cap = {}

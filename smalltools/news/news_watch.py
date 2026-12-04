@@ -33,7 +33,7 @@ import requests  # noqa: E402
 
 sys.path.insert(0, TOOLS)
 SNAP = os.path.join(ROOT, "data", "picks", "_news_watch_snap.json")
-AUTH_SNAP = os.path.join(ROOT, "data", "_news_authoritative.json")
+AUTH_SNAP = os.path.join(ROOT, "data", "news_authoritative.json")
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 PROXIES = {"http": None, "https": None}
 TIMEOUT = 8
@@ -403,7 +403,7 @@ def collect_authoritative(force=False):
 
     返回 {ts, us_finance: [条目…], us_politics: […], …}，每类 ≤AUTH_PER_MAX 条，
     条目 = {title, url, time, src}（**url 保留原文网页**，方便整理）。
-    写 _news_authoritative.json；同时把带 URL 的条目追加进 _records/_news_links.jsonl。
+    写 news_authoritative.json；同时把带 URL 的条目追加进 _records/_news_links.jsonl。
     5 分钟内重复调用直接复用缓存（去重复用，省抓取 + 省上下文）。
     """
     now = time.time()

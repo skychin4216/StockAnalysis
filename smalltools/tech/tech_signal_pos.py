@@ -8,7 +8,7 @@
   ③ 是否只能当展示、不进 pipeline
 
 用法：python smalltools/tech/tech_signal_pos.py --start 2019-01-01 --step 10
-输出：data/_tech_signal_pos.json
+输出：data/tech_signal_pos.json
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ from tech import tech_signal as TS
 from kline.kline_store import load_store
 
 ROOT = os.path.dirname(HERE)
-OUT = os.path.join(ROOT, "data", "_tech_signal_pos.json")
+OUT = os.path.join(ROOT, "data", "tech_signal_pos.json")
 FORWARDS = (5, 10, 20)
 
 

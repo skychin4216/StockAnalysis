@@ -102,7 +102,7 @@ def overnight_gap():
 
 def portfolio_drawdown():
     try:
-        p = os.path.join(ROOT, "data", "_quant_holdings.json")
+        p = os.path.join(ROOT, "data", "quant_holdings.json")
         if not os.path.isfile(p):
             return (False, [])
         d = json.load(open(p, encoding="utf-8"))

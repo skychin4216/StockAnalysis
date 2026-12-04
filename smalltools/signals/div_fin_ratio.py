@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """历史「分红融资比 = 累计现金分红 / 累计股权融资」>1 硬门槛（2026-11-29）。
 
-单一事实源：PC 从东财 datacenter 抓四类报表，算好后落 `data/_div_fin_ratio.json`；
+单一事实源：PC 从东财 datacenter 抓四类报表，算好后落 `data/div_fin_ratio.json`；
 APK 只消费 push_latest 的顶层 `div_fin_ratio` 段（约 5KB），不独立联网。
 
 口径：
@@ -29,7 +29,7 @@ import time
 ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-OUT = os.path.join(ROOT, "data", "_div_fin_ratio.json")
+OUT = os.path.join(ROOT, "data", "div_fin_ratio.json")
 URL = "https://datacenter-web.eastmoney.com/api/data/v1/get"
 HEADERS = {"User-Agent": "Mozilla/5.0", "Referer": "https://data.eastmoney.com/"}
 PAGE = 500

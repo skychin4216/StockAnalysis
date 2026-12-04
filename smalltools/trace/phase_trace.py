@@ -49,7 +49,7 @@ SNAP = {}
 def _load():
     global STORE, SNAP
     STORE = json.load(open(os.path.join(ROOT, 'data', 'kline_store.json'), encoding='utf-8'))
-    p = os.path.join(ROOT, 'data', '_market_snapshot.json')
+    p = os.path.join(ROOT, 'data', 'market_snapshot.json')
     if os.path.exists(p):
         try:
             SNAP = json.load(open(p, encoding='utf-8'))
@@ -63,7 +63,7 @@ def _bare(code):
 SS, NB = {}, {}
 def _load_holders():
     global SS, NB
-    p = os.path.join(ROOT, 'data', '_holder_hist.json')
+    p = os.path.join(ROOT, 'data', 'holder_hist.json')
     if os.path.exists(p):
         d = json.load(open(p, encoding='utf-8'))
         SS, NB = d.get('ss', {}), d.get('nb', {})

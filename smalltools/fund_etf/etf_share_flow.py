@@ -12,7 +12,7 @@
      实测 510300 覆盖 2012→今（近年季度粒度，2012 那段为日粒度）
   ② 东财 push2delay `api/qt/stock/get` 的 f84 = **当日总份额(份)**，f116 = 总规模(元)
      （自检：f116 / f84 ≈ 单位净值，对不上会告警）
-     用于**自建日频序列** —— 每交易日跑一次 `--snap`，追加进 data/_etf_share_daily.json
+     用于**自建日频序列** —— 每交易日跑一次 `--snap`，追加进 data/etf_share_daily.json
   ③ 天天基金 F10「持有人结构」 cyrjg（**半年/年度**粒度）
      → 机构/个人/内部持有**比例** + 期末总份额
      ⇒ 机构持有份额 = 总份额 × 机构比例，可把净赎回**归因到机构 vs 个人**
@@ -47,7 +47,7 @@
   python _etf_share_flow.py --backfill 40  # ★ 回补最近 40 个交易日的沪市宽基份额（可回溯历史）
 产物：
   data/_etf_share_hist.json    份额历史（季度）+ 四象限 + 持有人结构 + 前十名持有人 + 拐点判定
-  data/_etf_share_daily.json   日频份额序列（--snap 累积当日 + --backfill 回补历史）
+  data/etf_share_daily.json   日频份额序列（--snap 累积当日 + --backfill 回补历史）
   data/_etf_share_signal.json  当日拐点信号（供守护读取后推送）
 """
 import argparse
@@ -75,7 +75,7 @@ for _p in (_TOOLS, _ROOT):
 DATA_DIR = os.path.join(_ROOT, "data")
 APK_DATA = os.path.join(_ROOT, "app", "src", "main", "assets", "data")
 HIST_FILE = os.path.join(DATA_DIR, "_etf_share_hist.json")
-DAILY_FILE = os.path.join(DATA_DIR, "_etf_share_daily.json")
+DAILY_FILE = os.path.join(DATA_DIR, "etf_share_daily.json")
 SIGNAL_FILE = os.path.join(DATA_DIR, "_etf_share_signal.json")
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}

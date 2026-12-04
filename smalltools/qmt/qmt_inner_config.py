@@ -10,7 +10,7 @@
   用户信息只存**非敏感项**（资金账号/QMT_PATH/策略名），
   **绝不存密码**——QMT 客户端已登录，内置策略只需 accid + set_account。
 
-配置文件：data/_qmt_inner_config.json
+配置文件：data/qmt_inner_config.json
 """
 from __future__ import print_function
 import json
@@ -28,7 +28,7 @@ for _p in (_TOOLS, _ROOT):
         sys.path.insert(0, _p)
 HERE = _TOOLS
 ROOT = _ROOT
-CFG_PATH = os.path.join(ROOT, "data", "_qmt_inner_config.json")
+CFG_PATH = os.path.join(ROOT, "data", "qmt_inner_config.json")
 BRIDGE_DIR = os.path.join(ROOT, "data", "qmt_bridge")
 ORDERS_PATH = os.path.join(BRIDGE_DIR, "orders.json")
 FILLS_PATH = os.path.join(BRIDGE_DIR, "fills.json")

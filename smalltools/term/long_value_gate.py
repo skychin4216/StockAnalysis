@@ -9,7 +9,7 @@ PC 为单一计算端，APK 镜像 `LongValueGateNode.kt`，两端同阈值、�
   v2（本文件）改用**全市场**明细：
      - 分红：`div_market.py` 抓的 data/cache/_div_market_cache.json（每股税前派息 + 当期总股本）
      - 融资：data/cache/_fin_market_cache.json（IPO/定增/配股/可转债募资额）
-     - 行业：data/_market_snapshot.json 的东财行业（4600 只覆盖）
+     - 行业：data/market_snapshot.json 的东财行业（4600 只覆盖）
      - 行情：ctx.cache 的日线（TTM 股息率 = 近12个月每股派息和 / 当日收盘价）
   TTM 股息率与分红融资比都支持按 asof 重放（回测无未来函数）。
 
@@ -35,9 +35,9 @@ except Exception:
     pass
 DIV_MKT = os.path.join(ROOT, "data", "cache", "_div_market_cache.json")
 FIN_MKT = os.path.join(ROOT, "data", "cache", "_fin_market_cache.json")
-SNAPSHOT = os.path.join(ROOT, "data", "_market_snapshot.json")
+SNAPSHOT = os.path.join(ROOT, "data", "market_snapshot.json")
 
-# 东财行业口径的周期行业（data/_market_snapshot.json 的 industry 共 128 个，这里取 26 个）。
+# 东财行业口径的周期行业（data/market_snapshot.json 的 industry 共 128 个，这里取 26 个）。
 # 建材（水泥/玻璃玻纤/装修建材/非金属材料）单列黑名单：手册 §139.3 实测 1 年 −0.21%/胜率 33.3%。
 CYCLICAL_INDUSTRIES = (
     "煤炭开采", "焦炭Ⅱ", "油气开采Ⅱ", "石油", "化学原料", "化学制品", "化纤",
@@ -108,7 +108,7 @@ def _bare(code):
 
 
 def _snapshot():
-    """{裸码: {name, industry}}（_market_snapshot.json，4600 只覆盖）。"""
+    """{裸码: {name, industry}}（market_snapshot.json，4600 只覆盖）。"""
     if "snap" in _CACHE:
         return _CACHE["snap"]
     snap = _load(SNAPSHOT, {})

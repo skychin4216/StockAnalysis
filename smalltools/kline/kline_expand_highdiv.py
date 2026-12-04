@@ -73,7 +73,7 @@ def _prefixed(code):
 def missing_codes(store=None):
     """store 里缺失的、**真实上市**的高息池票（分红∩融资，且市场快照有记录）。
 
-    市场快照（`data/_market_snapshot.json`，4600 只东财行业+名称）能区分
+    市场快照（`data/market_snapshot.json`，4600 只东财行业+名称）能区分
     「真上市票只是 store 没抓」与「分红明细里的僵尸/退市记录」。
     """
     if store is None:

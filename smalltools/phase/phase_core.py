@@ -129,7 +129,7 @@ def _industry_ext():
     2026-11-01：`_industry_map.build_industry()` 对 kline_store 714 只只覆盖 220 只
     （30.8%），意味着板块层（GSP + 龙头启动）只作用到三成候选。东财接口本机被代理挡住，
     离线兜底来源按优先级：
-      1. `data/_market_snapshot.json` —— 全市场快照，带 `industry`（东财行业口径，覆盖接近全池）
+      1. `data/market_snapshot.json` —— 全市场快照，带 `industry`（东财行业口径，覆盖接近全池）
       2. `data/picks/_hot_sector_pool.json` —— ETF 主题归属（仅补 1 的缺口，名字带 "ETF" 不会串组）
     """
     if _IND_EXT:
@@ -137,7 +137,7 @@ def _industry_ext():
     base = dict(_industry())
 
     try:
-        snap = json.load(open(os.path.join(DATA, "_market_snapshot.json"),
+        snap = json.load(open(os.path.join(DATA, "market_snapshot.json"),
                               encoding="utf-8")) or {}
         for full, info in snap.items():
             code = str(full)[-6:]

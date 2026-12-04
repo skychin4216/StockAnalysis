@@ -58,11 +58,11 @@ HOLD_GRID = [5, 10, 20]
 INDEXES = ["sh000001", "sz399001", "sz399006"]
 STATES = ["BULLISH", "OSCILLATION", "BEARISH", "CRASH"]
 ETF_POOL = os.path.join(ROOT, "data", "_etf_holdings.json")
-ETF_KLINE = os.path.join(ROOT, "data", "_etf_kline.json")
+ETF_KLINE = os.path.join(ROOT, "data", "etf_kline.json")
 
 
 def load_etf_store():
-    """ETF 历史 K 线：优先 data/_etf_kline.json（AKShare 抓取），
+    """ETF 历史 K 线：优先 data/etf_kline.json（AKShare 抓取），
     否则回落 kline_store（通常不含 ETF，会漏）。"""
     if os.path.isfile(ETF_KLINE):
         with open(ETF_KLINE, encoding="utf-8") as f:

@@ -12,10 +12,10 @@
 短线真正该覆盖的是「今天 / 近几天被资金拉起来的票」。本项目已有带日期的热门源：
   ① data/_auction_leaders/YYYY-MM-DD.jsonl   当日竞价龙头 50 只/天（含 asof/code/name）
   ② data/_auction_leaders/leaders_history.jsonl  2019 起 1893 个交易日的真龙头（含 asof/code）
-  ③ data/_daily_intel.json                  当日盘前情报 picks（含 ts + secid）
+  ③ data/daily_intel.json                  当日盘前情报 picks（含 ts + secid）
   ④ data/selection_records/engine_live/_pick_ledger.jsonl  当日/近日选股台账（含 asof + picks）
   ⑤ data/picks/_hot_sector_pool.json              近一年热门板块成分（保底，394 只，带 ts）
-  ⑥ data/_sector_flow_strength.json        板块资金流 top/ambush（仅板块名，用于统计不计入个股）
+  ⑥ data/sector_flow_strength.json        板块资金流 top/ambush（仅板块名，用于统计不计入个股）
 
 `hot_codes(days)` 按「相对最新数据日」取近 N 个自然日的 ①②③④，并可用 ⑤ 兜底，
 返回去重后的 A 股 secid 列表。默认 days=5（约一周），days=1 即「只取当天」。
@@ -44,10 +44,10 @@ DATA = os.path.join(_ROOT, "data")
 A_RE = re.compile(r"^(sh|sz)\d{6}$")
 AUCTION_DIR = os.path.join(DATA, "_auction_leaders")
 LEADER_HIST = os.path.join(AUCTION_DIR, "leaders_history.jsonl")
-DAILY_INTEL = os.path.join(DATA, "_daily_intel.json")
+DAILY_INTEL = os.path.join(DATA, "daily_intel.json")
 PICK_LEDGER = os.path.join(DATA, "selection_records", "engine_live", "_pick_ledger.jsonl")
 HOT_POOL = os.path.join(DATA, "picks", "_hot_sector_pool.json")
-SECTOR_STRENGTH = os.path.join(DATA, "_sector_flow_strength.json")
+SECTOR_STRENGTH = os.path.join(DATA, "sector_flow_strength.json")
 
 
 def _norm(code):

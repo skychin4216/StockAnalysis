@@ -12,7 +12,7 @@
   · A 股指数：_market_regime_stats._snaps ——
       上证 sh000001  ← data/kline_store.json（4555 根，2008→今）
       沪深300/创业板/科创50 ← data/_index_market.json（约 425 根，近 1.7 年）
-  · 宏观：data/_macro_gold_chain.json（FRED 缓存：DCOILWTICO 原油 / DTWEXBGS 美元指数 /
+  · 宏观：data/macro_gold_chain.json（FRED 缓存：DCOILWTICO 原油 / DTWEXBGS 美元指数 /
       DFEDTARU 利率 / CPIAUCSL CPI；GOLDAMGBD228NLBM 伦敦金定盘 当前 0 点 → 沿用旧值）
 
 口径：
@@ -45,7 +45,7 @@ _bs_path.ensure_path()
 from tools import market_regime_stats as MRS # noqa: E402
 
 DOC = os.path.join(_ROOT, "docs", "战争油价黄金美元加息统计.md")
-GCHAIN = os.path.join(_ROOT, "data", "_macro_gold_chain.json")
+GCHAIN = os.path.join(_ROOT, "data", "macro_gold_chain.json")
 
 # 事件： (名称, 日期, 类型)
 EVENTS = [
@@ -292,7 +292,7 @@ def render(rows, macro):
     L.append("- **A 股指数**：上证 sh000001 取自 `data/kline_store.json`（4555 根，2008→今）；"
              "沪深300/创业板/科创50 取自 `data/_index_market.json`（约 425 根，近 1.7 年）。"
              "→ 2022 年事件（俄乌/加息）**只有上证**样本；2025 年事件（美伊）四指数齐全。")
-    L.append("- **宏观**：FRED 缓存 `data/_macro_gold_chain.json` —— 原油 DCOILWTICO / 美元 DTWEXBGS / "
+    L.append("- **宏观**：FRED 缓存 `data/macro_gold_chain.json` —— 原油 DCOILWTICO / 美元 DTWEXBGS / "
              "利率 DFEDTARU / CPI CPIAUCSL 全历史月度；**伦敦金 GOLDAMGBD228NLBM 当前 0 点**（FRED 源 2018 后缺失），"
              "黄金相关 r 值沿用 2026-09-21 实测。")
     L.append("- **无未来函数**：事件收益只用 T±N 收盘，不回看。")

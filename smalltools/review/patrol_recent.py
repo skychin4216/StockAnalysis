@@ -35,7 +35,7 @@ sys.path.insert(0, HERE)
 from util.maintain_caliber import _bs_sid, _shift, check  # noqa: E402  复用同口径判定
 
 RECORDS = os.path.join(HERE, "_records", "_pick_reviews.json")
-OUT_JSON = os.path.join(ROOT, "data", "_patrol_recent.json")
+OUT_JSON = os.path.join(ROOT, "data", "patrol_recent.json")
 RUN_LEN = 6
 
 

@@ -56,7 +56,7 @@ for code in sorted(uniq):
     per = [f"{p}@{d}" for p, d in uniq[code]]
     print("   %s  %s  触发:%s" % (code, cache[code]["name"], " ".join(per)))
 
-out = os.path.join(ROOT, "data", "_august_sigs.json")
+out = os.path.join(ROOT, "data", "august_sigs.json")
 json.dump({p: [{"code": s[0], "name": s[1], "date": s[2], "state": s[3], "src": s[4]}
                for s in rows] for p, rows in all_sigs.items()},
           open(out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)

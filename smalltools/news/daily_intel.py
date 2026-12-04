@@ -71,7 +71,7 @@ SINA_IDX_FALLBACK = {
 APP_CONFIG = os.path.join(ROOT, "app", "src", "main", "assets", "data", "app_config.json")
 # 2026-09-19：统一数据根（exe/smalltools/PC 共用一份，见 data_root.py）
 DATA_DIR = __import__("data_root").data_dir()
-INTEL_JSON = os.path.join(DATA_DIR, "_daily_intel.json")      # 供盘中轮前导展示
+INTEL_JSON = os.path.join(DATA_DIR, "daily_intel.json")      # 供盘中轮前导展示
 TABLE_DIR = review_dir()
 LEDGER = records_dir("engine_live", "_pick_ledger.jsonl")
 REVIEWS = os.path.join(HERE, "_records", "_pick_reviews.json")
@@ -1123,7 +1123,7 @@ def enrich_picks(picks):
 
 
 def _save_json_intel(snap, verd, picks, content, slot):
-    """写 _daily_intel.json（盘中正文前导 + 盘前候选表共用）。
+    """写 daily_intel.json（盘中正文前导 + 盘前候选表共用）。
 
     2026-11-07 两处修复：
       ① 原实现只落 5 个字段，而 `render_pick_table()` 要 10 列 → 7 列必然全「—」；
@@ -1151,7 +1151,7 @@ def _save_json_intel(snap, verd, picks, content, slot):
                        "picks": out_picks,
                        "content": content}, f, ensure_ascii=False, indent=1)
     except OSError as e:
-        print("_daily_intel.json 写入失败: %s" % e)
+        print("daily_intel.json 写入失败: %s" % e)
 
 
 def build_slot(slot, log=print, prefetched=None):

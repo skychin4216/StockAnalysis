@@ -14,7 +14,7 @@
 数据源（全部落盘，跨进程可读）：
   data/_holdings.json              持仓（账户/名称/代码/数量/成本/板块）
   data/hm_monitor_latest.json     监控消息（hm_publish 写，已按票合并）
-  data/_holdings_daily_parts.json 三类片段：advice / tplan / unwind
+  data/holdings_daily_parts.json 三类片段：advice / tplan / unwind
   data/t_plans/*.json             次日做T区间结构化
 
 用法：
@@ -42,7 +42,7 @@ for _p in (HERE, TOOLS):
 from util import bootstrap as _bs_path 
 ROOT = _bs_path.ensure_path()
 DATA = os.path.join(ROOT, "data")
-PARTS = os.path.join(DATA, "_holdings_daily_parts.json")
+PARTS = os.path.join(DATA, "holdings_daily_parts.json")
 MONITOR = os.path.join(DATA, "hm_monitor_latest.json")
 HOLDINGS = os.path.join(DATA, "_holdings.json")
 STATE = os.path.join(DATA, "stats", "_holdings_daily_state.json")

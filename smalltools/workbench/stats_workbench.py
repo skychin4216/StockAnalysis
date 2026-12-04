@@ -123,7 +123,7 @@ def _dividend_summary():
     2026-11-09 用户需求扩展：
     · `top`：命中名单前 10（统计页要「具体选了哪些股」，不再只给命中数）；
     · `picks`：精选 ≤5 只（_dividend_selection.json，入选后长期跟踪）；
-    · `track`：每 10 个交易日一次的价格快照（data/_dividend_track.json，≥1 年 ≈ 25+ 次）；
+    · `track`：每 10 个交易日一次的价格快照（data/dividend_track.json，≥1 年 ≈ 25+ 次）；
     · `replacements`：换仓记录（data/_dividend_replacements.jsonl，最近 10 条）。
     """
     try:
@@ -155,7 +155,7 @@ def _dividend_summary():
                 {"key": "最高派息率", "title": "💸 最高派息率", "sep": True},
             ]
         try:
-            trk = json.load(open(os.path.join(ROOT, "data", "_dividend_track.json"),
+            trk = json.load(open(os.path.join(ROOT, "data", "dividend_track.json"),
                                  encoding="utf-8"))
             d["track"] = (trk.get("snapshots") or [])[-30:]   # 全量保留，统计页只带最近 30 次
             d["track_interval"] = 10

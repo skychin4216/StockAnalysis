@@ -50,7 +50,7 @@ from ingest import sources as _S # noqa: E402
 PROXIES = {"http": None, "https": None}
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 FRED_CSV = _S.url("fred")
-CACHE = os.path.join(DATA, "_macro_env_score.json")
+CACHE = os.path.join(DATA, "macro_env_score.json")
 W = {"tips": 1.2, "usd": 1.2, "oil": 1.0, "oil_hi": 0.5, "tech_tips": 0.8,
      "tech_oil": 0.8}
 

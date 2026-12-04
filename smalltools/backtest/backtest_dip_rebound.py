@@ -35,7 +35,7 @@ from collections import defaultdict
 
 sys.path.insert(0, HERE)
 
-SNAP = os.path.join(os.path.dirname(HERE), "data", "_market_snapshot.json")
+SNAP = os.path.join(os.path.dirname(HERE), "data", "market_snapshot.json")
 CACHE_FILE = os.path.join(ROOT, "data", "_kline_cybc.json")
 FEE_RT = 0.0015  # 一次进出：佣金×2 + 印花税(卖) ≈ 0.15%
 

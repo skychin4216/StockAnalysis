@@ -86,7 +86,7 @@ def export(include_midcap=False, include_all=True):
     # 2026-11-26：跟随exe「仅主板」开关(默认开)过滤QMT要拉的票
     main_only = True
     try:
-        _cfg = os.path.join(ROOT, 'data', '_resonance_config.json')
+        _cfg = os.path.join(ROOT, 'data', 'resonance_config.json')
         if os.path.exists(_cfg):
             main_only = bool(json.load(open(_cfg, encoding='utf-8')).get('main_board_only', True))
     except Exception:

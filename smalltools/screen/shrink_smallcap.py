@@ -139,7 +139,7 @@ def scan(cache=None, asof=None, max_n=MAX_PICKS):
         meta["final_hits"] = 0
         return [], meta
 
-    # 市值走腾讯实时，不吃 _fund_cap.json 日缓存：2026-11-12 实测该缓存曾给出
+    # 市值走腾讯实时，不吃 fund_cap.json 日缓存：2026-11-12 实测该缓存曾给出
     # 东山精密 3427 亿（实时 1791 亿）/ 剑桥科技 769 亿（实时 452 亿），
     # 用旧值会让「缩量低市值优先」排序完全失真。命中票最多 10 只，一批请求即可。
     from sector.sector_quote import quotes as _quotes

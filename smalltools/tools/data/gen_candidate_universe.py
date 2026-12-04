@@ -105,7 +105,7 @@ def main():
     # 2026-12-04：附带名称映射（APK 本地无该票日线时用它显示名称，修「002177 只有代码」）
     names = {}
     try:
-        _snap = os.path.join(ROOT, 'data', '_market_snapshot.json')
+        _snap = os.path.join(ROOT, 'data', 'market_snapshot.json')
         if os.path.isfile(_snap):
             _d = json.load(open(_snap, encoding='utf-8'))
             for _code, _v in (_d or {}).items():

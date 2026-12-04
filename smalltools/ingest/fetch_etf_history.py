@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""抓取 27 只行业/主题 ETF 的日 K 历史（AKShare），写入 data/_etf_kline.json。
+"""抓取 27 只行业/主题 ETF 的日 K 历史（AKShare），写入 data/etf_kline.json。
 
 用途：补足「统一 K 线源(kline_store) 只含股票、不含 ETF」的缺口，使
 _etf_walk_forward.py 能跑样本外验证。
@@ -27,7 +27,7 @@ except ImportError:
 
 from fund_etf.etf_walk_forward import etf_universe  # noqa: E402
 
-OUT = os.path.join(TOOLS, "..", "data", "_etf_kline.json")
+OUT = os.path.join(TOOLS, "..", "data", "etf_kline.json")
 
 
 def fetch_one(code):

@@ -13,9 +13,9 @@
 
 数据来源：
   - 候选并集：data/picks/_inst_pool.json（五段选股产物，含三周期/ETF全行业/ETFtop5）
-              + smalltools/_last_publish.json（prepared/groups/etf_holdings.top）
+              + smalltools/last_publish.json（prepared/groups/etf_holdings.top）
   - K线/量价：data/kline_store.json
-  - 实时市值/换手：data/_market_snapshot.json
+  - 实时市值/换手：data/market_snapshot.json
   - 机构持仓：data/_inst_holdings.json（pool[].n_funds，机构类股东数）
   - 筹码分布：smalltools/_chip_dist.compute（获利盘/套牢盘/主力成本）
 
@@ -46,7 +46,7 @@ INST_NFUND = {}
 
 def _load():
     store = json.load(open(os.path.join(ROOT, "data", "kline_store.json"), encoding="utf-8"))
-    snap = json.load(open(os.path.join(ROOT, "data", "_market_snapshot.json"), encoding="utf-8"))
+    snap = json.load(open(os.path.join(ROOT, "data", "market_snapshot.json"), encoding="utf-8"))
     inst = json.load(open(os.path.join(ROOT, "data", "_inst_holdings.json"), encoding="utf-8"))
     pool = json.load(open(os.path.join(ROOT, "data", "picks", "_inst_pool.json"), encoding="utf-8"))
     # 机构数映射
@@ -186,7 +186,7 @@ def _union_codes():
             seen.add(c)
             codes.append(c)
 
-    lp = os.path.join(ROOT, "smalltools", "_last_publish.json")
+    lp = os.path.join(ROOT, "smalltools", "last_publish.json")
     if os.path.exists(lp):
         try:
             pub = json.load(open(lp, encoding="utf-8"))

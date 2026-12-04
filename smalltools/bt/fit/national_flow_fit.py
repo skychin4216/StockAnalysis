@@ -23,7 +23,7 @@
   python national_flow_fit.py                          # 两个 usecase，2008 起，step5
   python national_flow_fit.py --usecase top5 --step 3
   python national_flow_fit.py --start 2015-01-01 --end 2026-08-31
-产物：data/_national_flow_fit.json
+产物：data/national_flow_fit.json
 """
 import argparse
 import datetime as dt
@@ -49,8 +49,8 @@ from screen import etf_holdings as EH # noqa: E402
 from securities import national_flow as NF # noqa: E402
 
 DATA_DIR = _os.path.join(_ROOT, "data")
-OUT_FILE = _os.path.join(DATA_DIR, "_national_flow_fit.json")
-HOLDER_HIST = _os.path.join(DATA_DIR, "_holder_hist.json")
+OUT_FILE = _os.path.join(DATA_DIR, "national_flow_fit.json")
+HOLDER_HIST = _os.path.join(DATA_DIR, "holder_hist.json")
 
 MAX_H = 120                       # 最长观测窗口（须完整，否则丢弃）
 FLY = ((20, 20.0), (60, 30.0), (120, 50.0))

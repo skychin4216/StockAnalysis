@@ -9,7 +9,7 @@
 
 用法
 ----
-    python data/kline_sanitize.py --check            # 只体检 → data/_kline_health.json
+    python data/kline_sanitize.py --check            # 只体检 → data/kline_health.json
     python data/kline_sanitize.py --check --top 30   # 顺带打印最脏的 30 只
     python data/kline_sanitize.py --fix --apply      # 备份后修复并写回 kline_store
 
@@ -157,7 +157,7 @@ def main():
         "needs_manual": n_man,
         "rows": rows,
     }
-    p = os.path.join(root, "data", "_kline_health.json")
+    p = os.path.join(root, "data", "kline_health.json")
     try:
         with open(p, "w", encoding="utf-8") as f:
             json.dump(out, f, ensure_ascii=False, indent=1)

@@ -45,7 +45,7 @@ sys.path.insert(0, TOOLS)
 from kline import kline_store as K # noqa: E402
 
 DATA_DIR = os.path.join(_ROOT, "data")
-OUT_JSON = os.path.join(DATA_DIR, "_dip_rebound_pick.json")
+OUT_JSON = os.path.join(DATA_DIR, "dip_rebound_pick.json")
 INDEXES = {"sh000001": "上证", "sz399001": "深证", "sz399006": "创业板", "sh000688": "科创50"}
 
 

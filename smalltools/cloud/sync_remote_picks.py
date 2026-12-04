@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
 """把远程当日选股推送并入 pc 精选(quant_auto) 持仓。
 
-源：_publish_candidates 每轮写入的 _last_publish.json（含 groups/prepared/asof），
+源：_publish_candidates 每轮写入的 last_publish.json（含 groups/prepared/asof），
 即为远程推送到 APK「PC 候选」Tab 的同一份数据。无需再拉 COS。
 
 动作：以 asof 当日收盘价为成本(avg)、qty=200，写入 _holdings.json 的 quant_auto 账户，
 替换原有 quant_auto 条目，保留其他账户。统计 Tab「各账户持仓」随即纳入 pc 精选
 （浮盈 = 选出后前向收益，与 by_period 同口径）。
 
-_hook：publish_candidates.py 在 upload_candidates + 写 _last_publish.json 后自动 Popen 调本脚本。
+_hook：publish_candidates.py 在 upload_candidates + 写 last_publish.json 后自动 Popen 调本脚本。
 """
 import os, json, sys
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,7 +22,7 @@ from util import bootstrap as _bs_path
 ROOT = _bs_path.ensure_path()
 from review.review_tools import _Bars
 
-LAST = os.path.join(ROOT, "data", "_last_publish.json")
+LAST = os.path.join(ROOT, "data", "last_publish.json")
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
 ACCT = "quant_auto"
 QTY = 200
@@ -45,7 +45,7 @@ def _entry_price(bars, secid, asof):
 
 def build_entries(dry=False):
     if not os.path.isfile(LAST):
-        print("无 _last_publish.json（远程推送尚未运行），跳过")
+        print("无 last_publish.json（远程推送尚未运行），跳过")
         return None
     data = json.load(open(LAST, encoding="utf-8"))
     asof = data.get("asof") or ""

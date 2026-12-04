@@ -2,13 +2,13 @@
 """阶段1：合成板块指数（2024 起），用于回溯"板块启动段"。
 
 ## 为什么需要合成
-`data/_sector_flow_hist.json` 的板块指数只有 2026-05 起的 120 日，覆盖不到 2024。
+`data/sector_flow_hist.json` 的板块指数只有 2026-05 起的 120 日，覆盖不到 2024。
 本脚本用 `_board_members.json`（496 个题材+行业板块）的成分股，从 `kline_store.json`
 的日线**等权合成**板块净值曲线（每日对当日有数据的成分股收益取均值），
 不含未来函数：第 i 日净值只用 <= i 的收益。
 
 ## 输出
-`data/_midcore_board_index.json` = {板块名: {n_members, dates[], nav[], eff[]}}
+`data/midcore_board_index.json` = {板块名: {n_members, dates[], nav[], eff[]}}
   · eff[i] = 当日参与合成的成分股数量（判断是否有效）
   · 已过滤 close<=0 与 |日涨跌|>21% 的复权坏点（见 AGENTS.md 数据卫生）
 
@@ -33,7 +33,7 @@ from collections import defaultdict
 ROOT = _ROOT
 STORE = os.path.join(ROOT, "data", "kline_store.json")
 BOARD = os.path.join(ROOT, "data", "_board_members.json")
-OUT = os.path.join(ROOT, "data", "_midcore_board_index.json")
+OUT = os.path.join(ROOT, "data", "midcore_board_index.json")
 START = "2024-01-01"
 
 

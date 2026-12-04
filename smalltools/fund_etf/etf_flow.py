@@ -4,7 +4,7 @@
 国家队(承托不拉高)识别：
   主信号 = 宽基ETF 普遍尾盘回收(recover：现价>开盘 或 (现价-最低)/(最高-最低)>0.6)；
            国家队托盘=拉权重ETF且只托不拉，表现为多只宽基ETF 同步从低位拉回。
-  量能信号(次) = ETF 量比 = 今日实时量 / 近20日均值；均值来自本地滚动缓存 data/_etf_vol_avg.json
+  量能信号(次) = ETF 量比 = 今日实时量 / 近20日均值；均值来自本地滚动缓存 data/etf_vol_avg.json
            （首跑无基准→vol_ratio=None，随每日运行自播种，逐日变准）。
 替代：旧的东财 push2his/push2 ETF 资金流（本机不可达，已废弃，改走腾讯实时量）。
 """
@@ -19,7 +19,7 @@ for _p in (HERE, TOOLS):
 from util import bootstrap as _bs_path 
 ROOT = _bs_path.ensure_path()
 DATA_DIR = os.path.join(ROOT, "data")
-CACHE = os.path.join(DATA_DIR, "_etf_vol_avg.json")
+CACHE = os.path.join(DATA_DIR, "etf_vol_avg.json")
 from securities.tencent_q import tencent_q
 
 BROAD_ETFS = {

@@ -7,7 +7,7 @@
 3. 三个月候选门槛拟合：从 `_pick_ledger.jsonl` / `orders.jsonl` 读真实入选价，
    按「止损档 × 每轮 TopK × 来源」网格算 D+5 合格率与盈亏比。
 
-拟合结果默认只落 `data/stats/recent3_fit_*.json` 与 `data/_recent3_gate.json`，
+拟合结果默认只落 `data/stats/recent3_fit_*.json` 与 `data/recent3_gate.json`，
 不写生产 `backtest_params.json`：三个月窗口样本薄，必须先样本外复验。
 """
 import argparse
@@ -29,7 +29,7 @@ if HERE not in sys.path:
 LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
 ORDERS = os.path.join(ROOT, "data", "apk_picks", "orders.jsonl")
 STATS_DIR = os.path.join(ROOT, "data", "stats")
-GATE_OUT = os.path.join(ROOT, "data", "_recent3_gate.json")
+GATE_OUT = os.path.join(ROOT, "data", "recent3_gate.json")
 FIT_SAVE = os.path.join(ROOT, "AutoQuant", "_fit_recent3.json")
 WIN_T = 1.0
 QUA_T = 0.1

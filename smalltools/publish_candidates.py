@@ -115,7 +115,7 @@ def _resolve_app_config():
 
 
 APP_CONFIG = _resolve_app_config()
-LAST_FILE = os.path.join(ROOT, "data", "_last_publish.json")
+LAST_FILE = os.path.join(ROOT, "data", "last_publish.json")
 # 守护模式每日推送去重档案: 记录当日已推送的候选 secid 与板块动量, 相同信息不重复发送
 DIGEST_FILE = os.path.join(ROOT, "data", "_push_digest.json")
 OUT_DEFAULT = os.path.join(ROOT, "AutoQuant", "data", "candidates_quant.json")
@@ -123,14 +123,14 @@ OUT_DEFAULT = os.path.join(ROOT, "AutoQuant", "data", "candidates_quant.json")
 # APK 扫描结果（外部板块信号源）+ APK 上传的全量 K 线库（动态补池数据源）
 APK_SCAN_FILE = os.path.join(ROOT, "data", "_last_scan.json")
 # 每日节奏情报（daily_intel.py 产出：08:00 宏观/美股、09:00 亚太 → 利好利空板块 + 候选）
-DAILY_INTEL_FILE = os.path.join(ROOT, "data", "_daily_intel.json")
+DAILY_INTEL_FILE = os.path.join(ROOT, "data", "daily_intel.json")
 MARKET_DB = os.path.join(ROOT, "data", "market_data.db")
 APK_MIN_SEC_MOM = 10.0  # 2026-11-19: 仅 enrich_cache_from_db 动态补池用，不再做轮动合并
 
-# 2026-09-06 个股基本面画像（逻辑票分档柔性建议）：_holding_thesis.json
+# 2026-09-06 个股基本面画像（逻辑票分档柔性建议）：holding_thesis.json
 #   soft=true  → 有中期逻辑/预期：破 -8% 不机械喊清仓，按 risk_pct(逻辑止损) 分档：
 #                 -8%~risk_pct 区间给「减仓应对/留底仓做T」，破 risk_pct 才「止损警戒」。
-THESIS_FILE = os.path.join(ROOT, "data", "_holding_thesis.json")
+THESIS_FILE = os.path.join(ROOT, "data", "holding_thesis.json")
 
 def _load_thesis():
     """读取个股基本面画像（失败返回 {}，守护不因此中断）。"""
@@ -321,13 +321,13 @@ def _load_mainforce_maps():
                 maps["control"][r["code"]] = r
         except Exception:
             pass
-    hj = os.path.join(base, "_holder_signals.json")
+    hj = os.path.join(base, "holder_signals.json")
     if os.path.exists(hj):
         try:
             maps["holder"] = json.load(open(hj, encoding="utf-8"))
         except Exception:
             maps["holder"] = None
-    lj = os.path.join(base, "_lhb.json")
+    lj = os.path.join(base, "lhb.json")
     if os.path.exists(lj):
         try:
             maps["lhb"] = json.load(open(lj, encoding="utf-8")).get("rows", {})
@@ -412,7 +412,7 @@ def ensure_mainforce_data(asof, max_age_h=6):
         return
     base = os.path.join(ROOT, "data")
     prof = os.path.join(base, "_main_force_profile.jsonl")
-    lhb = os.path.join(base, "_lhb.json")
+    lhb = os.path.join(base, "lhb.json")
 
     def fresh(p):
         return os.path.exists(p) and (time.time() - os.path.getmtime(p)) < max_age_h * 3600
@@ -499,7 +499,7 @@ def assess_positions(ctx, cache, data):
 
     规则（实仓风控为主，不依赖形态回测）：
       - 非逻辑票：盈亏 ≤ -8% 或跌破 MA20 且现价低于成本 → 止损/减仓警戒
-      - 逻辑票(个股画像 _holding_thesis.json soft=true)：-8%~逻辑止损(risk_pct)
+      - 逻辑票(个股画像 holding_thesis.json soft=true)：-8%~逻辑止损(risk_pct)
         区间 → 「减仓应对」柔性建议(留底仓/做T/企稳加回)，破 risk_pct 才真止损
       - 本轮候选命中(超短/短/中/长/轮动/prepared) → 加仓候选/持有
       - 行业资金净流入>0 且盈亏>0 → 持有增强
@@ -1392,12 +1392,12 @@ def upload_candidates(data=None, candidates_key=None):
 
 
 def upload_sector_flow(cfg=None):
-    """上传 data/_sector_flow_daily.json（板块资金流纵向时序）到 COS，供 APK cloud_sync 拉取。"""
+    """上传 data/sector_flow_daily.json（板块资金流纵向时序）到 COS，供 APK cloud_sync 拉取。"""
     cfg = cfg or cos_utils.load_cloud_config()
     if not cos_utils.configured(cfg):
         return False
     here = os.path.dirname(os.path.abspath(__file__))
-    fp = os.path.join(os.path.dirname(here), "data", "_sector_flow_daily.json")
+    fp = os.path.join(os.path.dirname(here), "data", "sector_flow_daily.json")
     if not os.path.exists(fp):
         print("跳过板块资金流上传：%s 不存在（守护尚未固化）" % fp)
         return False
@@ -3211,7 +3211,7 @@ def _pos_advice_lines(data):
 
 # 2026-09-28：账户（「工作台-持仓」各 tab）显示名；未登记的直接用 id（ID1 / D2…）
 def _account_label(acc):
-    """2026-11-06：账户显示名统一走 _account_labels（读 _holdings_accounts.json），       不再写死 main/quant_auto 两个汉字标签，PC 新增账户也能同步。"""
+    """2026-11-06：账户显示名统一走 _account_labels（读 holdings_accounts.json），       不再写死 main/quant_auto 两个汉字标签，PC 新增账户也能同步。"""
     try:
         try:
             from util import account_labels as _AL 
@@ -3475,7 +3475,7 @@ def _macro_events_lines(asof=None):
 def _daily_intel_lines(max_age_min=480):
     """08:00/09:00 每日节奏情报前导：宏观 → 利好利空板块 → 候选（同日有效）。
 
-    数据源 data/_daily_intel.json（daily_intel.py 产出）。只做展示参考，不改选股结果。
+    数据源 data/daily_intel.json（daily_intel.py 产出）。只做展示参考，不改选股结果。
     """
     try:
         with open(DAILY_INTEL_FILE, encoding="utf-8") as f:
@@ -4694,7 +4694,7 @@ def run_once(dry=False, candidates_key=None, timed_push=False, use_ctx=True,
     with open(OUT_DEFAULT, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
     # 2026-11-27 修：候选写盘后立即跑 auto_trader 生成「量化入选/持仓」记账，
-    # 否则 data/_quant_holdings.json 长期不更新 → APK「工作台→持仓」恒空仓。
+    # 否则 data/quant_holdings.json 长期不更新 → APK「工作台→持仓」恒空仓。
     # 仅在非 dry 的真实轮次执行；失败不阻塞推送。
     if not dry:
         try:
@@ -5390,7 +5390,7 @@ def _morning_digest_pre8(dry, log=print, send_at=None):
     """
     from news import daily_intel as di 
     parts = []
-    pre8_light = os.path.join(os.path.dirname(HERE), "data", "_pre8_light_parts.json")
+    pre8_light = os.path.join(os.path.dirname(HERE), "data", "pre8_light_parts.json")
 
     # 2026-11-07 用户口径：8:30 合集取消后，把**还能用的文字/表格**并进 09:00，
     # 图全砍。删掉：sector_*.png / cards_*.png（板块情报已有文字）、
@@ -5440,7 +5440,7 @@ def _morning_digest_pre8(dry, log=print, send_at=None):
     # items.pre8 并上传 COS，APK 08:30 下载即可看到；邮件仍只 09:00 一封。
     try:
         from push import push_bundle as PB 
-        # build() 会自动并入当天 _pre8_light_parts.json；08:30 是时效点，强制上行一次。
+        # build() 会自动并入当天 pre8_light_parts.json；08:30 是时效点，强制上行一次。
         PB.publish_push_bundle("pre8_light", force=True)
         log("✓ 08:30 轻量段已即时同步 push_latest.json items.pre8 → COS")
     except Exception as e:  # noqa: BLE001
@@ -5499,7 +5499,7 @@ def _morning_digest_pre9(dry, log=print):
     # 2026-11-07 用户口径：并入 08:30 的轻量文字/表格段（读落盘，不重复联网、不带图）。
     try:
         import json as _j
-        _f = os.path.join(os.path.dirname(HERE), "data", "_pre8_light_parts.json")
+        _f = os.path.join(os.path.dirname(HERE), "data", "pre8_light_parts.json")
         _d = _j.load(open(_f, encoding="utf-8"))
         if _d.get("date") == datetime.date.today().isoformat():
             for _p in _d.get("parts") or []:
@@ -5782,7 +5782,7 @@ def _etf_share_snap(log=print):
     """15:12 顺带追加一次宽基 ETF 份额快照 —— 自建「日频」国家队（汇金/证金）观测序列。
 
     ★ 免费源（天天基金 gmbd）只给**季度**份额，没有日频历史份额，
-      所以日频序列只能从今天起靠每个交易日追加累积（data/_etf_share_daily.json）。
+      所以日频序列只能从今天起靠每个交易日追加累积（data/etf_share_daily.json）。
       时点选 15:12：收盘后当日份额已定。非阻塞：失败只留痕，不影响守护流程。
     2026-09-13 追加：份额「由升转降 / 由降转升」拐点（或机构主导赎回）出现时，
       再单独推一条微信（见 _etf_share_alert）—— 这是唯一能**当日**看到国家队进出的通道
@@ -5799,7 +5799,7 @@ def _etf_share_snap(log=print):
         for ln in (out or "").strip().splitlines()[-4:]:
             log("  " + ln.rstrip())
         if proc.returncode == 0:
-            log("…份额快照已追加（data/_etf_share_daily.json）")
+            log("…份额快照已追加（data/etf_share_daily.json）")
             _etf_share_alert(log)
             return True
         ops_note("etf_share_snap_fail", "退出码=%d" % proc.returncode)
@@ -5814,13 +5814,13 @@ def _etf_share_snap(log=print):
     return False
 
 
-_ETFSIG_SENT = os.path.join(ROOT, "data", "_etf_share_alert.json")
+_ETFSIG_SENT = os.path.join(ROOT, "data", "etf_share_alert.json")
 
 
 def _etf_share_alert(log=print):
     """读 _etf_share_signal.json：出现份额拐点 / 机构主导赎回 → 单独推一条微信。
 
-    ★ 幂等：以 data/_etf_share_alert.json 记账「已推送的日期」，同一交易日只推一次
+    ★ 幂等：以 data/etf_share_alert.json 记账「已推送的日期」，同一交易日只推一次
       （守护可能重启，故不能只用内存标记）。
     """
     try:
@@ -7086,12 +7086,12 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                                 log("✓ 商品链/港股快照已落库（data/_factor_snap.jsonl）")
                         except Exception as _e2:  # noqa: BLE001
                             log("因子快照落库失败（不阻塞）：" + str(_e2))
-                        # 2026-09-27：收盘后固化「板块资金流」时序（data/_sector_flow_daily.json
+                        # 2026-09-27：收盘后固化「板块资金流」时序（data/sector_flow_daily.json
                         # 按日 key 追加固化，攒够天数后即可做「资金流入后还有多少次流入」纵向统计）
                         try:
                             from sector import sector_heatmap as _sector_heatmap 
                             _n = _sector_heatmap.save_flow_daily()
-                            log("✓ 板块资金流已固化 %d 个板块 → data/_sector_flow_daily.json" % _n)
+                            log("✓ 板块资金流已固化 %d 个板块 → data/sector_flow_daily.json" % _n)
                         except Exception as e:  # noqa: BLE001
                             log("板块资金流固化跳过（不阻塞）：%s %s" % (type(e).__name__, e))
                         # 2026-10-27：复盘结果打包 + 上传 COS（PC 的复盘表格手机端也能看）

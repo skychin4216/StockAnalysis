@@ -7,7 +7,7 @@
   - 只做一只票，必须从候选中选趋势 + 基本面最好的那只；
   - 这些参数 GUI 可改（不改代码）。
 
-落盘 data/_resonance_config.json，缺省值安全（半仓、低股价、单票）。
+落盘 data/resonance_config.json，缺省值安全（半仓、低股价、单票）。
 """
 from __future__ import print_function
 import json
@@ -20,7 +20,7 @@ sys.path.insert(0, TOOLS)
 import tempfile
 
 ROOT = os.path.dirname(HERE)
-PATH = os.path.join(ROOT, "data", "_resonance_config.json")
+PATH = os.path.join(ROOT, "data", "resonance_config.json")
 
 DEFAULTS = {
     "capital_limit": 50000.0,   # 账户分配给该策略的总仓位上限（其余冻结）

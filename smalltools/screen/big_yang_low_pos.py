@@ -8,7 +8,7 @@
 
 ## 口径（无未来函数）
 - 数据：`data/kline_store.json`（714 只日线）+ `data/board_index.json`（industry 概念映射）
-  + `data/_etf_kline.json`（ETF 日线，作板块代理）
+  + `data/etf_kline.json`（ETF 日线，作板块代理）
 - 个股事件 = 当日 `close/prev_close-1 >= 7%` 的阳线（`close>open`、`high>low`，剔除一字板），
   再按 量比 `vol/MA5(vol)` 分 放量(>=1.8) / 缩量
 - 位置 `pos60 = close/max(high[-60:]) - 1`：低位 <=-15% / 中位 (-15%,-5%] / 高位 >-5%
@@ -41,7 +41,7 @@ if HERE not in sys.path:
 
 OUT_JSON = os.path.join(ROOT, "data", "_big_yang_low_pos.json")
 BOARD_JSON = os.path.join(ROOT, "data", "board_index.json")
-ETF_KL = os.path.join(ROOT, "data", "_etf_kline.json")
+ETF_KL = os.path.join(ROOT, "data", "etf_kline.json")
 
 BIG_YANG = 0.07        # 大阳线阈值（个股）
 BIG_YANG_ETF = 0.04    # 大阳线阈值（ETF，波动更小）
@@ -335,7 +335,7 @@ def main():
                      r["dd250"] or 0, r["amp"]))
         print("\n参考胜率（历史 47144 事件）：深跌(≤-30%)+缩量+非涨停 f5 涨率 60.6%/盈亏比 1.79；"
               "低位(≤-15%)+缩量+非涨停 57.8%。放量(量比≥1.8)反而掉到 49%。")
-        out = os.path.join(ROOT, "data", "_big_yang_scan.json")
+        out = os.path.join(ROOT, "data", "big_yang_scan.json")
         with io.open(out, "w", encoding="utf-8") as f:
             json.dump({"asof": asof, "params": vars(args), "rows": rows},
                       f, ensure_ascii=False, indent=1)

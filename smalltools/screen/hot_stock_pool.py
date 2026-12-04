@@ -45,8 +45,8 @@ POOL = os.path.join(DATA, "picks", "hot_stock_pool.json")
 SMALL_POOL = os.path.join(DATA, "picks", "_small_pool.json")
 CANDIDATE = os.path.join(DATA, "picks", "candidate_universe.json")
 AUCTION_DIR = os.path.join(DATA, "_auction_leaders")
-SECTOR_STRENGTH = os.path.join(DATA, "_sector_flow_strength.json")
-DAILY_INTEL = os.path.join(DATA, "_daily_intel.json")
+SECTOR_STRENGTH = os.path.join(DATA, "sector_flow_strength.json")
+DAILY_INTEL = os.path.join(DATA, "daily_intel.json")
 HOT_SECTOR = os.path.join(DATA, "picks", "_hot_sector_pool.json")
 
 A_RE = re.compile(r"^(sh|sz)\d{6}$")
@@ -99,12 +99,12 @@ def _small_pool_map():
     ⚠️ 2026-11-11 修断路：`data/picks/_small_pool.json` 是清理后的 800 只「池外待补清单」
     （生成时剔除了已在 kline_store 的票），而近 N 天热门 99/101 只在主库里 →
     直接拿它做映射会全部落空。故映射层改为**只按市值的全集**：
-      ① 全市场快照 `_market_snapshot.json` 里 20~120 亿且非 ST 的票（主来源）
+      ① 全市场快照 `market_snapshot.json` 里 20~120 亿且非 ST 的票（主来源）
       ② 清理后的 800 只（补充，其字段更规范）
     映射只用于补元数据/圈定中小市值，K 线仍走 kline_store 或按需拉取。
     """
     out = {}
-    snap = load_json(os.path.join(DATA, "_market_snapshot.json"), {})
+    snap = load_json(os.path.join(DATA, "market_snapshot.json"), {})
     for secid, v in (snap.items() if isinstance(snap, dict) else []):
         c = norm_code(secid)
         if not c:

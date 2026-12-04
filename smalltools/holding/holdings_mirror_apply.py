@@ -87,7 +87,7 @@ def _cur_map(cur):
 
 
 def apply(mirror=None, log=print):
-    """把最新手机镜像重建为 `data/_holdings.json` + `data/_holdings_accounts.json`。
+    """把最新手机镜像重建为 `data/_holdings.json` + `data/holdings_accounts.json`。
 
     返回 `(n_positions, msg)`；任何异常都不抛出（守护路径绝不阻塞推送）。
     """

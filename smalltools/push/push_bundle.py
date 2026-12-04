@@ -38,7 +38,7 @@ OUT = os.path.join(ROOT, "data", "push_latest.json")
 PUSH_KEY = "stockanalysis/quant/push_latest.json"
 LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
 TPLAN_DIR = os.path.join(ROOT, "data", "t_plans")
-PRE8_LIGHT = os.path.join(ROOT, "data", "_pre8_light_parts.json")
+PRE8_LIGHT = os.path.join(ROOT, "data", "pre8_light_parts.json")
 PUSH_STATE = os.path.join(ROOT, "data", "_records", "_push_latest_upload.json")
 FALLBACK_PICK_HEADER = ["名称", "代码", "板块", "周期", "来源", "评分", "入选价",
                         "低吸", "高抛", "入选日", "入选理由", "账户", "大盘"]
@@ -194,7 +194,7 @@ def monitor_section():
                              str(h.get("avg") or ""), str(h.get("sector") or ""),
                              "已删除" if al.is_deleted(acc) else "正常"])
             rows.sort(key=lambda r: r[0])
-            note = "PC 持仓按 APK 账户分类（本轮持仓闭环尚未产生监控消息）；账户标签来自 _holdings_accounts.json。"
+            note = "PC 持仓按 APK 账户分类（本轮持仓闭环尚未产生监控消息）；账户标签来自 holdings_accounts.json。"
         except (OSError, ValueError):
             pass
     return {"title": "持仓/板块监控(按账户分类)", "header": hdr, "rows": rows, "note": note}
@@ -310,7 +310,7 @@ def tplan_section():
 
 def accounts_section():
     """账户全景：APK 上行的账户清单 + PC 本地新增账户，供 APK 表格核对。"""
-    acc_path = os.path.join(ROOT, "data", "_holdings_accounts.json")
+    acc_path = os.path.join(ROOT, "data", "holdings_accounts.json")
     hold_path = os.path.join(ROOT, "data", "_holdings.json")
     try:
         with open(acc_path, encoding="utf-8") as f:

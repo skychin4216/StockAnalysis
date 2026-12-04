@@ -38,7 +38,7 @@ import time
 ROOT = _ROOT
 DATA_DIR = os.path.join(ROOT, "data")
 HIST_FILE = os.path.join(DATA_DIR, "_etf_share_hist.json")
-DAILY_FILE = os.path.join(DATA_DIR, "_etf_share_daily.json")
+DAILY_FILE = os.path.join(DATA_DIR, "etf_share_daily.json")
 SIGNAL_FILE = os.path.join(DATA_DIR, "_etf_share_signal.json")
 CSV_FILE = os.path.join(DATA_DIR, "_etf_national_report.csv")
 

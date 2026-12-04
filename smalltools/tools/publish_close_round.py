@@ -32,8 +32,8 @@ from push import push_channel as PC # noqa: E402
 
 def main():
     ap = argparse.ArgumentParser(description="收盘选股完整轮（正文表格，非交易时段跳过）")
-    ap.add_argument("--file", default=os.path.join(_TOOLS, "_last_publish.json"),
-                    help="候选清单 JSON，默认 _last_publish.json")
+    ap.add_argument("--file", default=os.path.join(_TOOLS, "last_publish.json"),
+                    help="候选清单 JSON，默认 last_publish.json")
     ap.add_argument("--dry", action="store_true", help="只打印不推送")
     ap.add_argument("--force", action="store_true", help="绕过非交易时段门控（仅调试）")
     ap.add_argument("--no-pos", action="store_true", help="不推送实仓建议段")

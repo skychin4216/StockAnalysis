@@ -19,6 +19,7 @@ object PushBundleIngest {
     private const val PREFS = "push_bundle_ingest"
     private const val KEY_SIG = "last_sig"
     const val FILE_BOARD_MEMBERS = "board_members.json"
+    const val FILE_FUTURES = "futures.json"
 
     suspend fun ingest(context: Context, force: Boolean = false): Int {
         val ctx = context.applicationContext
@@ -42,6 +43,8 @@ object PushBundleIngest {
             consumeLongValueTable(ctx, text)
             // 2026-12-04：板块成分随包下发（东财限流时龙头页/股池的本地兜底）
             consumeBoardMembers(ctx, text)
+            // 2026-12-04：期货只读监控（股指基差/美股期货/商品）落盘，供雷达页展示
+            consumeFutures(ctx, text)
             CrossTabBus.postHoldingsChanged()
             // 2026-11-07：新推送到达时让后台浮窗立刻重绘（只重绘、不再下载，避免递归）。
             com.chin.stockanalysis.service.PickAlertOverlayService.render(ctx)
@@ -68,6 +71,19 @@ object PushBundleIngest {
             Log.i(TAG, "共振埋伏候选已落盘 ${codes.length()} 只")
         } catch (e: Exception) {
             Log.w(TAG, "共振埋伏落盘失败: ${e.message}")
+        }
+    }
+
+    /** 期货只读监控落盘（PC futures_monitor；push_latest 顶层 futures）。 */
+    fun consumeFutures(ctx: Context, text: String) {
+        try {
+            val f = JSONObject(text).optJSONObject("futures") ?: return
+            ctx.openFileOutput(FILE_FUTURES, Context.MODE_PRIVATE).use {
+                it.write(f.toString().toByteArray())
+            }
+            Log.i(TAG, "期货监控已落盘")
+        } catch (e: Exception) {
+            Log.w(TAG, "期货监控落盘失败: ${e.message}")
         }
     }
 

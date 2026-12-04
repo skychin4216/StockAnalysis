@@ -15,7 +15,7 @@
       streak 连跌(负)/连涨(正)天数
   · 分组 = 成功(fwd5>0) vs 失败(fwd5<=0)，各特征分档看胜率/均值
 
-输出：各特征分档表 + 「失败集中档」剔除规则 + 剔除前后对比。落 data/_fail_mine_short.json
+输出：各特征分档表 + 「失败集中档」剔除规则 + 剔除前后对比。落 data/fail_mine_short.json
 
 用法：python fail_mine_short.py [--period 短线] [--json]
 """
@@ -49,7 +49,7 @@ from kline import kline_store as K # noqa: E402
 ROOT = _ROOT
 LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live",
                       "pick_history_ledger.jsonl")
-OUT = os.path.join(ROOT, "data", "_fail_mine_short.json")
+OUT = os.path.join(ROOT, "data", "fail_mine_short.json")
 
 
 def _snaps(store, code):

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """板块资金流强度 → 未来收益 横截面回测（2026-11-08 新增）。
 
-数据：`data/_sector_flow_hist.json`（`sector_flow_strength.py --fetch` 抓的
+数据：`data/sector_flow_hist.json`（`sector_flow_strength.py --fetch` 抓的
 东财 push2his 120 日板块资金流，含板块指数收盘 close）。
 样本：约 115 个交易日 × ~480 板块（扣除末尾 fwd 窗口）。
 
@@ -364,7 +364,7 @@ def main():
 
     hist = load_hist()
     if not hist:
-        print("无 data/_sector_flow_hist.json，请先跑 sector_flow_strength.py --fetch")
+        print("无 data/sector_flow_hist.json，请先跑 sector_flow_strength.py --fetch")
         return
     panel = feat_panel(hist)
     days = len(panel)
@@ -386,7 +386,7 @@ def main():
     result = {"meta": {
         "asof": max(panel), "days": days, "n_boards": len(hist),
         "n_samples": len(recs), "generated": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "data": "data/_sector_flow_hist.json (东财 push2his 板块资金流 120日)",
+        "data": "data/sector_flow_hist.json (东财 push2his 板块资金流 120日)",
         "note": "板块间成分重叠 → 分档收益只作量级参考，主判据看按日横截面 IC",
     }, "baseline": base, "buckets": {}, "ic": {}, "diverge": {}, "event": {}}
 

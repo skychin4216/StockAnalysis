@@ -36,7 +36,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
-OUT = os.path.join(ROOT, "data", "_dividend_hold.json")
+OUT = os.path.join(ROOT, "data", "dividend_hold.json")
 KEY = "stockanalysis/quant/dividend_hold.json"
 
 # 填权概率（来源 docs/分红填权贴权统计.md 实证，2026-09 批次）
@@ -173,10 +173,10 @@ def build_card(h, divs, today=None, market_weak=None):
         hi = max(vals)
         times_desc = ("每年 %d 次" % hi) if hi >= 2 else "每年 1 次"
 
-    # 板块季节性（读 _sector_season.json；低点高发月/最弱月）
+    # 板块季节性（读 sector_season.json；低点高发月/最弱月）
     season_note = ""
     try:
-        sp = os.path.join(ROOT, "data", "_sector_season.json")
+        sp = os.path.join(ROOT, "data", "sector_season.json")
         if os.path.exists(sp):
             with open(sp, encoding="utf-8") as f:
                 season = (json.load(f) or {}).get("season") or {}

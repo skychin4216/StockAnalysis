@@ -52,7 +52,7 @@ def main():
     ap = argparse.ArgumentParser()
     here = TOOLS
     ap.add_argument("--themes", default=os.path.join(os.path.dirname(here),
-                    "data", "_score_layer_themes.json"))
+                    "data", "score_layer_themes.json"))
     ap.add_argument("--use-llm", default="auto", choices=["auto", "true", "false"])
     ap.add_argument("--max-themes", type=int, default=999)
     ap.add_argument("--fwd", default="20,60")

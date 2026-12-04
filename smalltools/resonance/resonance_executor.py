@@ -51,7 +51,7 @@ from resonance.resonance_pool import pool_codes as _pool_codes           # noqa:
 from tools.proc_lock import try_lock as _try_lock                    # noqa: E402  跨进程下单锁（2026-11-19）
 
 ORDER_LOG = os.path.join(ROOT, "data", "_resonance_orders.jsonl")
-HOLDINGS = os.path.join(ROOT, "data", "_quant_holdings.json")
+HOLDINGS = os.path.join(ROOT, "data", "quant_holdings.json")
 
 
 def holding_days(code, asof=None):
@@ -527,7 +527,7 @@ def candidates(store, max_items=5, min_strong=None):
 # ── 2026-11-23 P0修：统一持仓事实源 ──────────────────────────
 _HOLD_FILES = [
     os.path.join(ROOT, "data", "_holdings.json"),          # QMT成交回写/实仓
-    os.path.join(ROOT, "data", "_quant_holdings.json"),    # auto_trader 旧文件
+    os.path.join(ROOT, "data", "quant_holdings.json"),    # auto_trader 旧文件
 ]
 
 
@@ -996,7 +996,7 @@ def today_bought_count(today=None):
 
 
 def current_holdings_count():
-    """当前持仓只数（_quant_holdings.json positions 中数量>0 的票）；读失败返回0。"""
+    """当前持仓只数（quant_holdings.json positions 中数量>0 的票）；读失败返回0。"""
     try:
         with open(HOLDINGS, "r", encoding="utf-8") as f:
             d = json.load(f)

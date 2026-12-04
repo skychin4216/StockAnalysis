@@ -170,7 +170,7 @@ def _sector_map() -> dict:
 
 def _meta() -> dict:
     try:
-        with open(os.path.join(DATA, "_dragon_meta.json"), encoding="utf-8") as f:
+        with open(os.path.join(DATA, "dragon_meta.json"), encoding="utf-8") as f:
             return json.load(f) or {}
     except Exception:
         return {}

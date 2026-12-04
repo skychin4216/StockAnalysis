@@ -1401,13 +1401,13 @@ def push_tplan(dry=False, log=None):
         return 0
     # 写可同步 JSON（供 APK 直接读，双保险）
     try:
-        _p = os.path.join(ROOT, "data", "_t_plan_advice.json")
+        _p = os.path.join(ROOT, "data", "t_plan_advice.json")
         json.dump(amap, open(_p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         if log:
             log("  [tplan] 已写 %s (%d 只)" % (_p, len(amap)))
     except Exception as e:  # noqa: BLE001
         if log:
-            log("  [tplan] 写 _t_plan_advice.json 失败: %s" % e)
+            log("  [tplan] 写 t_plan_advice.json 失败: %s" % e)
     now = datetime.datetime.now().strftime("%m-%d %H:%M")
     title = "今日做T计划 %s（%d 只）" % (now, len(lines))
     body = "【今日做T计划】\n" + "\n".join(lines)

@@ -9,10 +9,10 @@
         机构+游资共振 / 机构出货（机构净卖）
       并把 机构净额 / 游资上榜次数 / 最近上榜日 交给 `_main_force_profile` 合成主力画像。
 
-输出：data/_lhb.json  {asof, rows:{code:{name,lhb_times,last_date,org_net(亿),
+输出：data/lhb.json  {asof, rows:{code:{name,lhb_times,last_date,org_net(亿),
                                        org_buy_num,org_sell_num,type}}}
 用法：
-  python lhb.py            # 拉最近龙虎榜宇宙，写 data/_lhb.json
+  python lhb.py            # 拉最近龙虎榜宇宙，写 data/lhb.json
 说明：无网络/akshare 缺失时写空 rows 并告警，不阻塞下游（control_identify 量价代理仍生效）。
 """
 import json
@@ -31,7 +31,7 @@ except Exception:  # noqa: BLE001
     AK_OK = False
 
 ROOT = os.path.dirname(HERE)
-OUT = os.path.join(ROOT, "data", "_lhb.json")
+OUT = os.path.join(ROOT, "data", "lhb.json")
 
 
 def _norm(code):

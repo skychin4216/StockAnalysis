@@ -234,7 +234,7 @@ def control_adjust(rec: Dict, env: str = "oscillation") -> Dict:
 
 
 def holder_adjust(rec: Dict, env: str = "oscillation") -> Dict:
-    """把 `_holder_signals.json` 的 国家队/社保/北向 信号转成选股打分。
+    """把 `holder_signals.json` 的 国家队/社保/北向 信号转成选股打分。
 
     rec: {types:[...], states:{type:state}, build_time}（state: 新进/加仓/增持/减持/不变）
     返回 {score_delta, verdict, reasons}
@@ -270,7 +270,7 @@ def holder_adjust(rec: Dict, env: str = "oscillation") -> Dict:
 
 
 def lhb_adjust(rec: Dict, env: str = "oscillation") -> Dict:
-    """把 `data/_lhb.json` 的龙虎榜席位级信号转成选股打分（游资 vs 机构 精确区分）。
+    """把 `data/lhb.json` 的龙虎榜席位级信号转成选股打分（游资 vs 机构 精确区分）。
 
     rec: {type, org_net(亿), lhb_times, last_date}
     返回 {score_delta, verdict, reasons}

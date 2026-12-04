@@ -19,7 +19,7 @@
 用法：
   python nodes_exec_report.py                        # asof = data/kline_store.json 最新交易日
   python nodes_exec_report.py --asof 2026-09-11
-  python nodes_exec_report.py --asof 2026-09-11 --json data/_nodes_exec_report.json
+  python nodes_exec_report.py --asof 2026-09-11 --json data/nodes_exec_report.json
   python nodes_exec_report.py --selfcheck            # 自检模式：精简输出 + 退出码
 
 自检退出码（供 exe / apk / codebuddy 运行完成后判定「这次跑干净了没有」）：
@@ -251,11 +251,11 @@ def selfcheck_code(rep, baseline=None):
 def main():
     ap = argparse.ArgumentParser(description="XML DAG 节点执行核对 / bypass 审计（内部自检，不对外推送）")
     ap.add_argument("--asof", default=None, help="核对日期 YYYY-MM-DD（默认缓存最新交易日）")
-    ap.add_argument("--json", default=os.path.join(ROOT, "data", "_nodes_exec_report.json"),
+    ap.add_argument("--json", default=os.path.join(ROOT, "data", "nodes_exec_report.json"),
                     help="报告输出 json 路径")
     ap.add_argument("--selfcheck", action="store_true",
                     help="自检模式：精简输出 + 退出码（0 无回归 / 1 新增 bypass / 3 有异常）")
-    ap.add_argument("--baseline", default=os.path.join(ROOT, "data", "_nodes_exec_baseline.json"),
+    ap.add_argument("--baseline", default=os.path.join(ROOT, "data", "nodes_exec_baseline.json"),
                     help="自检基线 json（--selfcheck 时据此判定回归）")
     ap.add_argument("--update-baseline", action="store_true",
                     help="把本次结果写为自检基线（确认当前 bypass 都属预期后再执行）")

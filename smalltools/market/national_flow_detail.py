@@ -16,7 +16,7 @@
 用法：
   python national_flow_detail.py --step 40    # 快速试跑（估时）
   python national_flow_detail.py              # 全量 step5
-产物：data/_national_flow_detail.csv（逐笔明细）/ data/_national_flow_detail.json（分层汇总）
+产物：data/_national_flow_detail.csv（逐笔明细）/ data/national_flow_detail.json（分层汇总）
 """
 import argparse
 import csv
@@ -204,7 +204,7 @@ def main():
     ap.add_argument("--end", default=dt.date.today().isoformat())
     ap.add_argument("--step", type=int, default=5)
     ap.add_argument("--csv", default=os.path.join(DATA_DIR, "_national_flow_detail.csv"))
-    ap.add_argument("--out", default=os.path.join(DATA_DIR, "_national_flow_detail.json"))
+    ap.add_argument("--out", default=os.path.join(DATA_DIR, "national_flow_detail.json"))
     a = ap.parse_args()
 
     days_all = NFIT.trading_days(a.start, a.end)

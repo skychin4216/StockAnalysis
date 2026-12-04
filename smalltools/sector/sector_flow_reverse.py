@@ -156,7 +156,7 @@ def main():
 
     hist = load_hist()
     if not hist:
-        print("无 data/_sector_flow_hist.json，请先跑 sector_flow_strength.py --fetch")
+        print("无 data/sector_flow_hist.json，请先跑 sector_flow_strength.py --fetch")
         return
     panel = feat_panel(hist)
     recs = build_records(hist, panel)

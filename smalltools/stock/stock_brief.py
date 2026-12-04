@@ -8,7 +8,7 @@
     python smalltools/stock/stock_brief.py sz002050 sh603893 sz300378
     python smalltools/stock/stock_brief.py            # 缺省 7 只（三花/恒立/瑞芯微/鼎捷/税友/影石/移远）
 
-输出: 控制台表格 + data/_stock_brief.json（逐票字段，供二次分析）
+输出: 控制台表格 + data/stock_brief.json（逐票字段，供二次分析）
 数据源: kline_store/新浪兜底(_review_tools._Bars) + 腾讯实时(_sector_quote) +
         东财业绩当日缓存(_board_peg_report.em_perf_map) + 主力阶段(_main_force.detect)
 """
@@ -28,7 +28,7 @@ if HERE not in sys.path:
 DEFAULT_CODES = ["sz002050", "sh601100", "sh603893", "sz300378",
                  "sh603171", "sh688775", "sh603236"]
 CODES = [(c, "") for c in DEFAULT_CODES]
-OUT = os.path.join(ROOT, "data", "_stock_brief.json")
+OUT = os.path.join(ROOT, "data", "stock_brief.json")
 
 
 def pct(a, b):

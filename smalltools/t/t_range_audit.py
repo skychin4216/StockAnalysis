@@ -19,7 +19,7 @@
   C pc_t_range  ：直接调用 smalltools/_t_range.predict_range（PC 官方口径）
 
 用法：python smalltools/t/t_range_audit.py [--step 5] [--start 2025-01-01] [--limit 0]
-输出：控制台 + data/_t_range_audit.json + data/_t_range_audit.txt
+输出：控制台 + data/t_range_audit.json + data/_t_range_audit.txt
 """
 import argparse
 import json
@@ -262,7 +262,7 @@ def main():
     print(txt)
 
     json.dump({k: agg(k) for k in order},
-              open(os.path.join(ROOT, "data", "_t_range_audit.json"), "w", encoding="utf-8"),
+              open(os.path.join(ROOT, "data", "t_range_audit.json"), "w", encoding="utf-8"),
               ensure_ascii=False, indent=1)
     open(os.path.join(ROOT, "data", "_t_range_audit.txt"), "w", encoding="utf-8").write(txt + "\n")
 

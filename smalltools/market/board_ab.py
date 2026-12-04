@@ -39,7 +39,7 @@
 用法：
     python board_ab.py                    # 默认抽样 12 个月
     python board_ab.py --sample 24        # 多抽样（更慢但更稳）
-    python board_ab.py --json data/_board_ab.json
+    python board_ab.py --json data/board_ab.json
 """
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ sys.path.insert(0, TOOLS)
 
 sys.path.insert(0, HERE)
 
-OUT_JSON = os.path.join(os.path.dirname(HERE), "data", "_board_ab.json")
+OUT_JSON = os.path.join(os.path.dirname(HERE), "data", "board_ab.json")
 
 
 def board_of(code: str) -> str:
