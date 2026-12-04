@@ -128,6 +128,7 @@ interface AiSelectedStockDao {
         com.chin.stockanalysis.conversation.ConversationEntity::class,
         com.chin.stockanalysis.memory.KeyMemoryEntity::class,
         com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity::class,
+        com.chin.stockanalysis.strategy.backtest.DailySnapshotArchiveEntity::class,
         com.chin.stockanalysis.strategy.backtest.StrategyPredictionEntity::class,
         com.chin.stockanalysis.strategy.backtest.StrategyWeightSnapshotEntity::class,
         com.chin.stockanalysis.strategy.backtest.SectorDailyRecordEntity::class,
@@ -156,7 +157,7 @@ interface AiSelectedStockDao {
         PushRecordEntity::class,
         com.chin.stockanalysis.notification.NotifEntity::class
     ],
-    version = 35,
+    version = 36,
     exportSchema = false
 )
 abstract class StockDatabase : RoomDatabase() {
@@ -689,6 +690,25 @@ abstract class StockDatabase : RoomDatabase() {
          * （六维波谷级别 wave_level / 股息档位 dividend_tier / 共振标记 resonance / 共振强度 resonance_strength）。
          * 历史记录默认空/0，弹窗检测到空值自动不展示，不破坏旧台账。
          */
+        /** 2026-12-04：冷热分层 —— 新增日线冷表（与热表同列）。 */
+        private val MIGRATION_35_36 = object : androidx.room.migration.Migration(35, 36) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `daily_snapshot_archive` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `code` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, `date` TEXT NOT NULL, `open` REAL NOT NULL, " +
+                        "`close` REAL NOT NULL, `high` REAL NOT NULL, `low` REAL NOT NULL, " +
+                        "`volume` INTEGER NOT NULL, `amount` REAL NOT NULL, `change_pct` REAL NOT NULL, " +
+                        "`turnover_rate` REAL NOT NULL, `main_net_inflow` REAL NOT NULL, `pe` REAL NOT NULL, " +
+                        "`pb` REAL NOT NULL, `market_cap` REAL NOT NULL, `roe_ttm` REAL NOT NULL, " +
+                        "`gross_margin_ttm` REAL NOT NULL, `debt_to_asset` REAL NOT NULL, " +
+                        "`operating_cash_flow` REAL NOT NULL)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_daily_snapshot_archive_date` ON `daily_snapshot_archive` (`date`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_daily_snapshot_archive_code_date` ON `daily_snapshot_archive` (`code`, `date`)")
+            }
+        }
+
         private val MIGRATION_34_35 = object : androidx.room.migration.Migration(34, 35) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 try {
@@ -722,7 +742,7 @@ abstract class StockDatabase : RoomDatabase() {
                     StockDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35)
+                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36)
                     .fallbackToDestructiveMigration()
                     .addCallback(destructiveCallback)
                     .build()

@@ -162,6 +162,27 @@ interface DailySnapshotDao {
     @Query("SELECT * FROM daily_snapshot WHERE code = :code ORDER BY date DESC LIMIT :limit")
     suspend fun getByCode(code: String, limit: Int = 100): List<DailySnapshotEntity>
 
+    // ── 2026-12-04 冷热分层（HistoryTrim 使用）──────────────────────
+    /** 把 date < cutoff 的行搬进冷表；返回插入行数。 */
+    @Query(
+        "INSERT OR IGNORE INTO daily_snapshot_archive " +
+            "(code,name,date,open,close,high,low,volume,amount,change_pct,turnover_rate," +
+            " main_net_inflow,pe,pb,market_cap,roe_ttm,gross_margin_ttm,debt_to_asset,operating_cash_flow) " +
+            "SELECT code,name,date,open,close,high,low,volume,amount,change_pct,turnover_rate," +
+            " main_net_inflow,pe,pb,market_cap,roe_ttm,gross_margin_ttm,debt_to_asset,operating_cash_flow " +
+            "FROM daily_snapshot WHERE date < :cutoff"
+    )
+    suspend fun archiveBefore(cutoff: String): Long
+
+    @Query("DELETE FROM daily_snapshot WHERE date < :cutoff")
+    suspend fun deleteHotBefore(cutoff: String): Int
+
+    @Query("SELECT COUNT(*) FROM daily_snapshot")
+    suspend fun countHot(): Int
+
+    @Query("SELECT COUNT(*) FROM daily_snapshot_archive")
+    suspend fun countArchive(): Int
+
     /** 获取最近N个交易日的所有数据 */
     @Query("SELECT * FROM daily_snapshot WHERE date IN (SELECT DISTINCT date FROM daily_snapshot ORDER BY date DESC LIMIT :days)")
     suspend fun getRecentDays(days: Int = 100): List<DailySnapshotEntity>
@@ -369,3 +390,37 @@ data class StrategyAccuracyStat(
 ) {
     val accuracy: Float get() = if (total > 0) correct_count.toFloat() / total else 0f
 }
+
+/**
+ * ## 每日行情快照 · 冷表（2026-12-04 冷热分层）
+ *
+ * 与 [DailySnapshotEntity] 列结构完全一致，表名 `daily_snapshot_archive`。
+ * 超过热窗口（默认 3 年）的行由 `storage/HistoryTrim.trim()` 搬进来：
+ * 热表只留近 3 年（回测/选股查询更快），历史仍保留，深回测时可查冷表。
+ */
+@Entity(
+    tableName = "daily_snapshot_archive",
+    indices = [Index(value = ["date"]), Index(value = ["code", "date"], unique = true)]
+)
+data class DailySnapshotArchiveEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "code") val code: String,
+    @ColumnInfo(name = "name") val name: String,
+    @ColumnInfo(name = "date") val date: String,
+    @ColumnInfo(name = "open") val open: Double,
+    @ColumnInfo(name = "close") val close: Double,
+    @ColumnInfo(name = "high") val high: Double,
+    @ColumnInfo(name = "low") val low: Double,
+    @ColumnInfo(name = "volume") val volume: Long,
+    @ColumnInfo(name = "amount") val amount: Double,
+    @ColumnInfo(name = "change_pct") val changePct: Double,
+    @ColumnInfo(name = "turnover_rate") val turnoverRate: Double = 0.0,
+    @ColumnInfo(name = "main_net_inflow") val mainNetInflow: Double = 0.0,
+    @ColumnInfo(name = "pe") val pe: Double = 0.0,
+    @ColumnInfo(name = "pb") val pb: Double = 0.0,
+    @ColumnInfo(name = "market_cap") val marketCap: Double = 0.0,
+    @ColumnInfo(name = "roe_ttm") val roeTTM: Double = 0.0,
+    @ColumnInfo(name = "gross_margin_ttm") val grossMarginTTM: Double = 0.0,
+    @ColumnInfo(name = "debt_to_asset") val debtToAsset: Double = 0.0,
+    @ColumnInfo(name = "operating_cash_flow") val operatingCashFlow: Double = 0.0
+)

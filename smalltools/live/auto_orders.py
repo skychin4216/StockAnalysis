@@ -66,6 +66,20 @@ def generate(max_orders=5, qty=100, require_wbo=False, dry=False, return_orders=
         print('[auto_orders] push asof=%s 非今日，跳过' % asof)
         return 0
     rows = ((push.get('items') or {}).get('picks') or {}).get('rows') or []
+    # 2026-12-04：按表头定位列，避免主表列序调整后索引错位导致「永远不下单」
+    _hdr = ((push.get('items') or {}).get('picks') or {}).get('header') or []
+    def _ci(names, default):
+        for _n in names:
+            if _n in _hdr:
+                return _hdr.index(_n)
+        return default
+    I_NAME, I_CODE, I_SRC, I_BOARD, I_PERIOD = (
+        _ci(['名称'], 0), _ci(['代码', '股票代码'], 1), _ci(['来源', '信号'], 2),
+        _ci(['板块'], 3), _ci(['周期'], 4))
+    I_PRICE = _ci(['低吸区', '买入区', '现价'], 11)
+    # 允许的周期白名单（默认只做短线；AUTO_ORDERS_PERIODS=短线,中线 可放开）
+    _periods = os.environ.get('AUTO_ORDERS_PERIODS', '短线').strip() or '短线'
+    allowed_periods = {x.strip() for x in _periods.split(',') if x.strip()}
     fills = _load(FILLS, {})
     sent = set()
     for r in (fills.get('fills') or []):
@@ -80,8 +94,11 @@ def generate(max_orders=5, qty=100, require_wbo=False, dry=False, return_orders=
     orders = []
     for row in rows:
         if len(row) < 5: continue
-        name, code, src, board, period = row[0], row[1], row[2], row[3], row[4]
-        if period != '短线': continue
+        _mx = max(I_NAME, I_CODE, I_SRC, I_BOARD, I_PERIOD)
+        if len(row) <= _mx: continue
+        name, code = row[I_NAME], row[I_CODE]
+        src, board, period = row[I_SRC], row[I_BOARD], row[I_PERIOD]
+        if period not in allowed_periods: continue
         if require_wbo and 'WBO' not in str(src): continue
         bare = str(code).replace('.SH','').replace('.SZ','')
         if bare in sent: continue
@@ -89,8 +106,8 @@ def generate(max_orders=5, qty=100, require_wbo=False, dry=False, return_orders=
         # QMT策略读 qmt_code + price(必须>0)；价格取候选低吸档首位或实时快照
         px = 0.0
         try:
-            if len(row) > 11 and row[11]:
-                px = float(str(row[11]).split('/')[0])
+            if len(row) > I_PRICE and row[I_PRICE]:
+                px = float(str(row[I_PRICE]).split('/')[0])
         except Exception:
             pass
         if px <= 0:

@@ -108,6 +108,8 @@ object AmbushRank {
         val consolidation: Consolidation? = null,
         /** 2026-12-01：本机热点板块/概念/新闻加分。 */
         val heat: HeatInfo = HeatInfo()
+        , /** 2026-12-04：首板质量分（plain +3 / 上行 -1.5 / 缓升 -2.5 / 良性震荡 +2）。 */
+        val limitDelta: Double = 0.0
     )
 
     /** 指数闸门：主板看上证，科技票看科创50。scale=0 表示整路抄底关闭。 */
@@ -547,6 +549,7 @@ object AmbushRank {
                     code = code, bare = bare, name = bars.last().name, price = last,
                     streak = streak, drop = drop, rsi6 = rsi6(c), pos60 = pos60,
                     trend = tb, trendLabel = tl, exhaust = exhaustOf(bars, streak, c),
+                    limitDelta = com.chin.stockanalysis.strategy.dragon.LimitQualityAlgo.delta(bars, code),
                     resonanceBuy = resonanceBuy,
                     consolidation = consolidation, heat = heat
                 )
@@ -686,7 +689,7 @@ object AmbushRank {
             val m = metrics[a.code.takeLast(6)]
             val rb = m?.resonanceBuy ?: 0
             val lv = levelOf(rb, m?.consolidation != null, (m?.heat?.bonus ?: 0.0) >= 2.0)
-            var score = 50.0 + a.hits.sumOf { it.third } + a.trendBonus
+            var score = 50.0 + a.hits.sumOf { it.third } + a.trendBonus + (m?.limitDelta ?: 0.0)
             val extra = a.sources.size - 1
             if (extra > 0) score += 8.0 * extra
             if (rb >= 3) score += 6.0   // 共振强加分（已 filter，这里拉开档内顺序）
@@ -702,6 +705,7 @@ object AmbushRank {
                         append(" · 趋势+%d(%s)".format(a.trendBonus.toInt(), a.trendLabel))
                     }
                     if (rb >= 3) append(" · 🔥共振%d".format(rb))
+                    if ((m?.limitDelta ?: 0.0) != 0.0) append(" · 首板质量%+.1f".format(m!!.limitDelta))
                 },
                 sources = a.sources,
                 trendBonus = a.trendBonus,

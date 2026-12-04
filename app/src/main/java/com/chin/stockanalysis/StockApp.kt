@@ -38,6 +38,8 @@ class StockApp : Application() {
             runCatching {
                 AppBackgroundRunner.start(this@StockApp, s)
             }
+            // 2026-12-04：日线冷热分层（近 3 年热表，更早搬冷表），每日一次
+            runCatching { com.chin.stockanalysis.storage.HistoryTrim.trim(this@StockApp) }
         }
     }
 }
