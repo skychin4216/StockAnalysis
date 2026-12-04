@@ -1,42 +1,36 @@
 {
- "ts": "2026-12-04 23:23:20",
+ "ts": "2026-12-05 00:00:41",
  "us_finance": [
+  {
+   "title": "哈塞特：美国11月非农就业报告并非令人困惑的数字 这就是充分就业的样子",
+   "url": "https://finance.eastmoney.com/a/202612043948125025.html",
+   "time": "2026-12-04 23:44:30",
+   "src": "eastmoney"
+  },
   {
    "title": "纳斯达克100指数跌幅扩大至2.5% 费城半导体指数现跌6.6%",
    "url": "https://finance.eastmoney.com/a/202612043948107117.html",
    "time": "2026-12-04 23:06:20",
    "src": "eastmoney"
-  },
-  {
-   "title": "CME FedWatch：美联储12月加息预期仍为100% 但50个基点概率明显回落",
-   "url": "https://finance.eastmoney.com/a/202612043948054176.html",
-   "time": "2026-12-04 22:25:30",
-   "src": "eastmoney"
-  },
-  {
-   "title": "美国11月非农意外转负 机构对美联储后续加息路径分歧加大",
-   "url": "https://finance.eastmoney.com/a/202612043948042769.html",
-   "time": "2026-12-04 22:15:58",
-   "src": "eastmoney"
   }
  ],
  "us_politics": [
   {
-   "title": "白宫国家经济委员会主任哈塞特：如果人工智能发展放缓，GDP将略微为负。",
-   "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayurs2166205.d.html",
-   "time": "2026-12-04 23:18:07",
+   "title": "白宫国家经济委员会主任哈塞特：薪资增长可能正开始加速。",
+   "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayyxn5308385.d.html",
+   "time": "2026-12-04 23:55:55",
    "src": "sina"
   },
   {
-   "title": "白宫国家经济委员会主任哈塞特：资本支出正大幅增长。",
-   "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayurs2165926.d.html",
-   "time": "2026-12-04 23:17:04",
+   "title": "白宫国家经济委员会主任哈塞特谈美国总统特朗普对黄仁勋的信任：这属于董事会层面的事。",
+   "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayyxk8530879.d.html",
+   "time": "2026-12-04 23:55:01",
    "src": "sina"
   },
   {
-   "title": "美国中期选举后，民主党在众议院已拿下260个席位。",
-   "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayurs2165759.d.html",
-   "time": "2026-12-04 23:16:27",
+   "title": "白宫国家经济委员会主任哈塞特：财政部可通过扭转操作压低利率，从而减少赤字。",
+   "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayyxf5012329.d.html",
+   "time": "2026-12-04 23:48:44",
    "src": "sina"
   }
  ],
@@ -47,8 +41,27 @@
    "url": "https://finance.eastmoney.com/a/202612043948004685.html",
    "time": "2026-12-04 21:43:28",
    "src": "eastmoney"
+  },
+  {
+   "title": "花旗集团：看空2027年的欧洲利率市场，预计英国国债表现将好于欧洲其他主权债。预计英国央行的降息时间将早于欧洲央行。",
+   "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayyxq2051250.d.html",
+   "time": "2026-12-04 23:55:39",
+   "src": "sina"
+  },
+  {
+   "title": "【高市下周或就防卫费总额表明立场】据日本共同社12月4日报道，相关人士透露，日本首相高市早苗计划最早于下周，就未来五年、也就是2027至20",
+   "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayurs2177209.d.html",
+   "time": "2026-12-04 23:44:40",
+   "src": "sina"
   }
  ],
- "cn_politics": [],
+ "cn_politics": [
+  {
+   "title": "【古巴国家主席谴责飞机侵犯古巴领空】古巴国家主席迪亚斯-卡内尔4日在社交媒体发文，谴责有飞机公然侵犯古巴领空，并飞过人口密集的城市区域。迪亚",
+   "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayyxf5016093.d.html",
+   "time": "2026-12-04 23:56:37",
+   "src": "sina"
+  }
+ ],
  "cn_agency": []
 }

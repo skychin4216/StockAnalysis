@@ -199,6 +199,22 @@ def collect():
     return pool
 
 
+_SN_CACHE = {}
+
+
+def _snaps_of(code):
+    """按需加载全池日线（一次），供 REG/首板质量等逐票判定复用。"""
+    global _SN_CACHE
+    if not _SN_CACHE:
+        try:
+            from kline import kline_store as _K
+            st = _K.load_store_sanitized()[0] if hasattr(_K, "load_store_sanitized") else _K.load_store()
+            _SN_CACHE = {c: (v.get("snaps") or []) for c, v in st.items()}
+        except Exception:  # noqa: BLE001
+            _SN_CACHE = {}
+    return _SN_CACHE.get(code) or []
+
+
 def score_of(row):
     """打分（可解释，改这里就是改权重，不影响任何选股链）。
 
@@ -221,6 +237,15 @@ def rank(top=10):
         price = r["price"] or prices.get(k)
         t_bonus, t_label = trends.get(k, (0.0, ""))
         r["trend_bonus"] = t_bonus
+        # 2026-12-04：REG 监管距离闸（v3.0）：REG2 禁止新开、REG1 只减不加
+        try:
+            from leader import reg_gate as _rg
+            _reg, _ri = _rg.reg_of(_snaps_of(r["code"]), r["code"])
+            r["reg"] = _reg
+            r["reg_label"] = _rg.label_of(_reg)
+        except Exception:  # noqa: BLE001
+            r["reg"] = 0
+            r["reg_label"] = ""
         # 2026-12-04：首板质量分（plain +3 / 上行 -1.5 / 缓升 -2.5 / 良性震荡 +2）
         try:
             from first_limit import limit_quality as _lq

@@ -110,6 +110,9 @@ object AmbushRank {
         val heat: HeatInfo = HeatInfo()
         , /** 2026-12-04：首板质量分（plain +3 / 上行 -1.5 / 缓升 -2.5 / 良性震荡 +2）。 */
         val limitDelta: Double = 0.0
+        , /** 2026-12-04：REG 监管距离（0/1/2；2 禁止新开）。 */
+        val regInfo: com.chin.stockanalysis.strategy.dragon.RegGateAlgo.Info =
+            com.chin.stockanalysis.strategy.dragon.RegGateAlgo.Info(0, 0, null)
     )
 
     /** 指数闸门：主板看上证，科技票看科创50。scale=0 表示整路抄底关闭。 */
@@ -550,6 +553,7 @@ object AmbushRank {
                     streak = streak, drop = drop, rsi6 = rsi6(c), pos60 = pos60,
                     trend = tb, trendLabel = tl, exhaust = exhaustOf(bars, streak, c),
                     limitDelta = com.chin.stockanalysis.strategy.dragon.LimitQualityAlgo.delta(bars, code),
+                    regInfo = com.chin.stockanalysis.strategy.dragon.RegGateAlgo.of(bars, code),
                     resonanceBuy = resonanceBuy,
                     consolidation = consolidation, heat = heat
                 )
@@ -690,6 +694,9 @@ object AmbushRank {
             val rb = m?.resonanceBuy ?: 0
             val lv = levelOf(rb, m?.consolidation != null, (m?.heat?.bonus ?: 0.0) >= 2.0)
             var score = 50.0 + a.hits.sumOf { it.third } + a.trendBonus + (m?.limitDelta ?: 0.0)
+            val _reg = m?.regInfo ?: com.chin.stockanalysis.strategy.dragon.RegGateAlgo.Info(0, 0, null)
+            if (_reg.reg == 1) score -= 8.0
+            if (_reg.reg >= 2) score -= 25.0
             val extra = a.sources.size - 1
             if (extra > 0) score += 8.0 * extra
             if (rb >= 3) score += 6.0   // 共振强加分（已 filter，这里拉开档内顺序）
@@ -706,6 +713,8 @@ object AmbushRank {
                     }
                     if (rb >= 3) append(" · 🔥共振%d".format(rb))
                     if ((m?.limitDelta ?: 0.0) != 0.0) append(" · 首板质量%+.1f".format(m!!.limitDelta))
+                    val _rl = _reg.label()
+                    if (_rl.isNotBlank()) append(" · ").append(_rl)
                 },
                 sources = a.sources,
                 trendBonus = a.trendBonus,

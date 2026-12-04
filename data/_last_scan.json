@@ -1,55 +1,55 @@
 {
- "ts": "2026-12-04 23:22:14",
+ "ts": "2026-12-04 23:54:18",
  "us": [
   {
-   "name": "默沙东",
-   "pct": 2.8,
-   "price": 146.74
-  },
-  {
    "name": "赛富时",
-   "pct": 2.27,
-   "price": 187.03
-  },
-  {
-   "name": "好市多",
-   "pct": 2.02,
-   "price": 1117.37
+   "pct": 2.36,
+   "price": 187.2
   },
   {
    "name": "礼来",
-   "pct": 1.93,
-   "price": 1417.76
+   "pct": 2.28,
+   "price": 1422.66
+  },
+  {
+   "name": "默沙东",
+   "pct": 2.16,
+   "price": 145.84
+  },
+  {
+   "name": "好市多",
+   "pct": 1.71,
+   "price": 1113.99
   },
   {
    "name": "Meta Platforms",
-   "pct": 0.74,
-   "price": 632.13
+   "pct": 0.56,
+   "price": 631.05
   },
   {
    "name": "苹果",
-   "pct": 0.3,
-   "price": 347.9
+   "pct": 0.0,
+   "price": 346.85
   },
   {
    "name": "思科",
-   "pct": -0.25,
-   "price": 108.79
+   "pct": -0.11,
+   "price": 108.94
   },
   {
    "name": "奈飞",
-   "pct": -0.33,
-   "price": 59.58
+   "pct": -0.35,
+   "price": 59.57
   },
   {
    "name": "摩根大通",
-   "pct": -0.53,
-   "price": 319.2
+   "pct": -0.64,
+   "price": 318.86
   },
   {
    "name": "谷歌-A",
-   "pct": -1.54,
-   "price": 287.21
+   "pct": -1.56,
+   "price": 287.15
   }
  ],
  "kr": {
@@ -73,16 +73,12 @@
     "price": 162200.0
    }
   ],
-  "index": {
-   "name": "韩国KOSPI",
-   "last": 5241.55,
-   "pct": -5.01
-  }
+  "index": null
  },
  "rotation": [
   {
    "industry": "银行",
-   "sec_mom": 1.4,
+   "sec_mom": 3.5,
    "catalyst": "全球加息→息差改善、类债高股息",
    "leaders": [
     {
@@ -90,99 +86,39 @@
      "secid": "sh601398"
     },
     {
-     "name": "民生银行",
-     "secid": "sh600016"
-    },
-    {
      "name": "农业银行",
      "secid": "sh601288"
+    },
+    {
+     "name": "民生银行",
+     "secid": "sh600016"
     }
    ],
-   "asof": "2026-11-30"
+   "asof": "2026-12-04"
   },
   {
    "industry": "石油行业",
-   "sec_mom": -8.9,
+   "sec_mom": -2.7,
    "catalyst": "油价破百→上游资源重估",
    "leaders": [
-    {
-     "name": "中国石化",
-     "secid": "sh600028"
-    },
     {
      "name": "海油工程",
      "secid": "sh600583"
     },
     {
-     "name": "中海油服",
-     "secid": "sh601808"
+     "name": "中国石化",
+     "secid": "sh600028"
+    },
+    {
+     "name": "中国石油",
+     "secid": "sh601857"
     }
    ],
-   "asof": "2026-11-30"
-  },
-  {
-   "industry": "化学制品",
-   "sec_mom": -1.7,
-   "catalyst": "",
-   "leaders": [
-    {
-     "name": "彤程新材",
-     "secid": "sh603650"
-    },
-    {
-     "name": "昊华科技",
-     "secid": "sh600378"
-    },
-    {
-     "name": "江苏索普",
-     "secid": "sh600746"
-    }
-   ],
-   "asof": "2026-11-30"
-  },
-  {
-   "industry": "元件",
-   "sec_mom": 12.6,
-   "catalyst": "PCB/AI硬件需求",
-   "leaders": [
-    {
-     "name": "中京电子",
-     "secid": "sz002579"
-    },
-    {
-     "name": "世运电路",
-     "secid": "sh603920"
-    },
-    {
-     "name": "崇达技术",
-     "secid": "sz002815"
-    }
-   ],
-   "asof": "2026-11-30"
-  },
-  {
-   "industry": "航运港口",
-   "sec_mom": -7.0,
-   "catalyst": "红海/霍尔木兹断航→运距拉长、运价飙升",
-   "leaders": [
-    {
-     "name": "中远海控",
-     "secid": "sh601919"
-    },
-    {
-     "name": "招商南油",
-     "secid": "sh601975"
-    },
-    {
-     "name": "中远海发",
-     "secid": "sh601866"
-    }
-   ],
-   "asof": "2026-11-30"
+   "asof": "2026-12-04"
   },
   {
    "industry": "煤炭行业",
-   "sec_mom": -7.3,
+   "sec_mom": -3.5,
    "catalyst": "9月用电需求+高股息防御，机构回补",
    "leaders": [
     {
@@ -194,51 +130,111 @@
      "secid": "sh601898"
     },
     {
-     "name": "平煤股份",
-     "secid": "sh601666"
+     "name": "晋控煤业",
+     "secid": "sh601001"
     }
    ],
-   "asof": "2026-11-30"
+   "asof": "2026-12-04"
   },
   {
-   "industry": "贵金属",
-   "sec_mom": 8.7,
+   "industry": "白色家电",
+   "sec_mom": 11.5,
    "catalyst": "",
    "leaders": [
     {
-     "name": "赤峰黄金",
-     "secid": "sh600988"
+     "name": "四川长虹",
+     "secid": "sh600839"
     },
     {
-     "name": "山金国际",
-     "secid": "sz000975"
+     "name": "石头科技",
+     "secid": "sh688169"
     },
     {
-     "name": "山东黄金",
-     "secid": "sh600547"
+     "name": "格力电器",
+     "secid": "sz000651"
     }
    ],
-   "asof": "2026-11-30"
+   "asof": "2026-12-04"
   },
   {
-   "industry": "消费电子",
-   "sec_mom": 7.6,
+   "industry": "航运港口",
+   "sec_mom": -4.8,
+   "catalyst": "红海/霍尔木兹断航→运距拉长、运价飙升",
+   "leaders": [
+    {
+     "name": "中远海控",
+     "secid": "sh601919"
+    },
+    {
+     "name": "招商南油",
+     "secid": "sh601975"
+    },
+    {
+     "name": "招商轮船",
+     "secid": "sh601872"
+    }
+   ],
+   "asof": "2026-12-04"
+  },
+  {
+   "industry": "化学制品",
+   "sec_mom": -4.2,
    "catalyst": "",
    "leaders": [
     {
-     "name": "立讯精密",
-     "secid": "sz002475"
+     "name": "金浦钛业",
+     "secid": "sz000545"
     },
     {
-     "name": "传音控股",
-     "secid": "sh688036"
+     "name": "彤程新材",
+     "secid": "sh603650"
     },
     {
-     "name": "工业富联",
-     "secid": "sh601138"
+     "name": "昊华科技",
+     "secid": "sh600378"
     }
    ],
-   "asof": "2026-11-30"
+   "asof": "2026-12-04"
+  },
+  {
+   "industry": "燃气",
+   "sec_mom": 6.2,
+   "catalyst": "",
+   "leaders": [
+    {
+     "name": "德龙汇能",
+     "secid": "sz000593"
+    },
+    {
+     "name": "新奥股份",
+     "secid": "sh600803"
+    },
+    {
+     "name": "深圳燃气",
+     "secid": "sh601139"
+    }
+   ],
+   "asof": "2026-12-04"
+  },
+  {
+   "industry": "电力",
+   "sec_mom": 0.8,
+   "catalyst": "",
+   "leaders": [
+    {
+     "name": "华能水电",
+     "secid": "sh600025"
+    },
+    {
+     "name": "长江电力",
+     "secid": "sh600900"
+    },
+    {
+     "name": "华能国际",
+     "secid": "sh600011"
+    }
+   ],
+   "asof": "2026-12-04"
   }
  ],
  "reports": [
@@ -480,6 +476,46 @@
  ],
  "news": [
   {
+   "title": "现货黄金价格涨0.14% 现货白银价格跌0.85%",
+   "time": "2026-12-04 23:52:44",
+   "url": "https://finance.eastmoney.com/a/202612043948128776.html"
+  },
+  {
+   "title": "哈塞特：美国11月非农就业报告并非令人困惑的数字 这就是充分就业的样子",
+   "time": "2026-12-04 23:44:30",
+   "url": "https://finance.eastmoney.com/a/202612043948125025.html"
+  },
+  {
+   "title": "印度政府据悉已下令要求印度廉价航空公司香料航空（SpiceJet）暂停运营数日",
+   "time": "2026-12-04 23:40:24",
+   "url": "https://finance.eastmoney.com/a/202612043948124111.html"
+  },
+  {
+   "title": "AI时代 你的密码还安全吗",
+   "time": "2026-12-04 23:38:37",
+   "url": "https://finance.eastmoney.com/a/202612043948122629.html"
+  },
+  {
+   "title": "甲骨文日内跌幅扩大至8% 创逾三年以来新低",
+   "time": "2026-12-04 23:38:07",
+   "url": "https://finance.eastmoney.com/a/202612043948122991.html"
+  },
+  {
+   "title": "甲骨文2031年到期美元债收益率升至8.47% 创历史新高",
+   "time": "2026-12-04 23:25:36",
+   "url": "https://finance.eastmoney.com/a/202612043948117214.html"
+  },
+  {
+   "title": "英伟达股价跌幅超过9%",
+   "time": "2026-12-04 23:25:10",
+   "url": "https://finance.eastmoney.com/a/202612043948117516.html"
+  },
+  {
+   "title": "美股稀土股短线下挫",
+   "time": "2026-12-04 23:19:52",
+   "url": "https://finance.eastmoney.com/a/202612043948113040.html"
+  },
+  {
    "title": "美股半导体板块集体重挫",
    "time": "2026-12-04 23:17:49",
    "url": "https://finance.eastmoney.com/a/202612043948111178.html"
@@ -488,46 +524,6 @@
    "title": "甲骨文5年期信用违约互换利差升至历史新高",
    "time": "2026-12-04 23:14:45",
    "url": "https://finance.eastmoney.com/a/202612043948108635.html"
-  },
-  {
-   "title": "美国白宫经济顾问哈塞特：Blackwell芯片已经是昨天的新闻了 下一代芯片比Blackwell更快",
-   "time": "2026-12-04 23:13:58",
-   "url": "https://finance.eastmoney.com/a/202612043948108936.html"
-  },
-  {
-   "title": "WTI原油期货跌幅扩大至3%",
-   "time": "2026-12-04 23:11:25",
-   "url": "https://finance.eastmoney.com/a/202612043948108242.html"
-  },
-  {
-   "title": "Anthropic日内跌幅扩大至7%",
-   "time": "2026-12-04 23:07:05",
-   "url": "https://finance.eastmoney.com/a/202612043948107293.html"
-  },
-  {
-   "title": "纳斯达克100指数跌幅扩大至2.5% 费城半导体指数现跌6.6%",
-   "time": "2026-12-04 23:06:20",
-   "url": "https://finance.eastmoney.com/a/202612043948107117.html"
-  },
-  {
-   "title": "英伟达跌幅扩大至8.1%",
-   "time": "2026-12-04 23:04:39",
-   "url": "https://finance.eastmoney.com/a/202612043948103452.html"
-  },
-  {
-   "title": "国内商品期市夜盘收盘多数下跌 能源品跌幅居前",
-   "time": "2026-12-04 23:02:15",
-   "url": "https://finance.eastmoney.com/a/202612043948102478.html"
-  },
-  {
-   "title": "SpaceX日内跌幅扩大至5%",
-   "time": "2026-12-04 23:02:10",
-   "url": "https://finance.eastmoney.com/a/202612043948102162.html"
-  },
-  {
-   "title": "密歇根大学5年通货膨胀率预期为3.3%",
-   "time": "2026-12-04 23:01:41",
-   "url": "https://finance.eastmoney.com/a/202612043948101928.html"
   }
  ],
  "session": {
@@ -586,27 +582,27 @@
   }
  ],
  "ext": {
-  "ts": "2026-12-04 23:23:18",
+  "ts": "2026-12-04 23:55:23",
   "climate": [],
   "world": [
+   "现货黄金价格涨0.14% 现货白银价格跌0.85%",
+   "哈塞特：美国11月非农就业报告并非令人困惑的数字 这就是充分就业的样子",
+   "甲骨文2031年到期美元债收益率升至8.47% 创历史新高",
+   "布伦特原油日内大跌3.00%",
    "美国白宫经济顾问哈塞特：Blackwell芯片已经是昨天的新闻了 下一代芯片比Blackwell更快",
    "WTI原油期货跌幅扩大至3%",
    "纳斯达克100指数跌幅扩大至2.5% 费城半导体指数现跌6.6%",
-   "美国国债收益率延续跌势",
-   "CME FedWatch：美联储12月加息预期仍为100% 但50个基点概率明显回落",
-   "美国11月非农意外转负 机构对美联储后续加息路径分歧加大",
-   "SK海力士旗下子公司Solidigm据悉已放弃在美国纽约州北部建设一座价值450亿美元的NAND闪存工厂的计划",
-   "加密货币交易平台Bullish：11月总交易量为531亿美元 同比下降34%"
+   "美国国债收益率延续跌势"
   ],
   "names": [
+   "英伟达股价跌幅超过9%",
    "Anthropic日内跌幅扩大至7%",
    "英伟达跌幅扩大至8.1%",
    "Anthropic股价盘中创上市新高后迅速转跌 跌幅扩大至5.5%",
    "Anthropic股价连续7个交易日上涨 盘中创上市新高 将于12月21日纳入纳指100",
    "甲骨文股价跌5.8% 因OpenAI据报未达第四季度内部营收目标",
    "Anthropic的IPO给美国加州带来10亿美元税收",
-   "特朗普：英伟达下一代芯片远优于Blackwell",
-   "特朗普：台积电可能会在得州“有所行动”"
+   "特朗普：英伟达下一代芯片远优于Blackwell"
   ],
   "macro_reports": [
    "华鑫证券|宠物品牌行业专题报告：宠物品牌境内销售费用率如何演化",
@@ -615,44 +611,38 @@
   ]
  },
  "auth": {
-  "ts": "2026-12-04 23:23:20",
+  "ts": "2026-12-04 23:55:26",
   "us_finance": [
+   {
+    "title": "哈塞特：美国11月非农就业报告并非令人困惑的数字 这就是充分就业的样子",
+    "url": "https://finance.eastmoney.com/a/202612043948125025.html",
+    "time": "2026-12-04 23:44:30",
+    "src": "eastmoney"
+   },
    {
     "title": "纳斯达克100指数跌幅扩大至2.5% 费城半导体指数现跌6.6%",
     "url": "https://finance.eastmoney.com/a/202612043948107117.html",
     "time": "2026-12-04 23:06:20",
     "src": "eastmoney"
-   },
-   {
-    "title": "CME FedWatch：美联储12月加息预期仍为100% 但50个基点概率明显回落",
-    "url": "https://finance.eastmoney.com/a/202612043948054176.html",
-    "time": "2026-12-04 22:25:30",
-    "src": "eastmoney"
-   },
-   {
-    "title": "美国11月非农意外转负 机构对美联储后续加息路径分歧加大",
-    "url": "https://finance.eastmoney.com/a/202612043948042769.html",
-    "time": "2026-12-04 22:15:58",
-    "src": "eastmoney"
    }
   ],
   "us_politics": [
    {
-    "title": "白宫国家经济委员会主任哈塞特：如果人工智能发展放缓，GDP将略微为负。",
-    "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayurs2166205.d.html",
-    "time": "2026-12-04 23:18:07",
+    "title": "白宫国家经济委员会主任哈塞特谈美国总统特朗普对黄仁勋的信任：这属于董事会层面的事。",
+    "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayyxk8530879.d.html",
+    "time": "2026-12-04 23:55:01",
     "src": "sina"
    },
    {
-    "title": "白宫国家经济委员会主任哈塞特：资本支出正大幅增长。",
-    "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayurs2165926.d.html",
-    "time": "2026-12-04 23:17:04",
+    "title": "白宫国家经济委员会主任哈塞特：财政部可通过扭转操作压低利率，从而减少赤字。",
+    "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayyxf5012329.d.html",
+    "time": "2026-12-04 23:48:44",
     "src": "sina"
    },
    {
-    "title": "美国中期选举后，民主党在众议院已拿下260个席位。",
-    "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayurs2165759.d.html",
-    "time": "2026-12-04 23:16:27",
+    "title": "白宫国家经济委员会主任哈塞特：对经济学家科克伦关于通胀的研究很感兴趣。",
+    "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayyxf5012276.d.html",
+    "time": "2026-12-04 23:48:33",
     "src": "sina"
    }
   ],
@@ -663,6 +653,12 @@
     "url": "https://finance.eastmoney.com/a/202612043948004685.html",
     "time": "2026-12-04 21:43:28",
     "src": "eastmoney"
+   },
+   {
+    "title": "【高市下周或就防卫费总额表明立场】据日本共同社12月4日报道，相关人士透露，日本首相高市早苗计划最早于下周，就未来五年、也就是2027至20",
+    "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayurs2177209.d.html",
+    "time": "2026-12-04 23:44:40",
+    "src": "sina"
    }
   ],
   "cn_politics": [],
@@ -678,35 +674,35 @@
    "value": 5.41
   },
   "usdjpy": {
-   "ts": "23:23:26",
-   "last": 160.47,
+   "ts": "23:55:41",
+   "last": 160.52,
    "pct": null
   },
   "wti": {
    "date": "2026-12-04",
-   "last": 81.768,
+   "last": 82.087,
    "prev": 84.36,
    "name": "纽约原油"
   },
   "wti_days": 9,
   "sox": {
    "name": "费城半导体(SOX)",
-   "last": 9311.0262,
-   "pct": -6.91,
-   "ts": "2026-12-04 23:23:25",
+   "last": 9374.8119,
+   "pct": -6.27,
+   "ts": "2026-12-04 23:55:41",
    "prev": 9478.1859
   },
   "gold": {
-   "last": 3745.22,
+   "last": 3763.94,
    "prev": 3770.9,
-   "pct": -0.6810045347264704,
-   "ts": "23:23:29"
+   "pct": -0.1845713224959522,
+   "ts": "23:55:46"
   },
   "btc": {
-   "last": 51051.15,
+   "last": 51268.5,
    "prev": 52570.0,
-   "pct": -2.8891953585695185,
-   "ts": "23:23:30"
+   "pct": -2.4757466235495573,
+   "ts": "23:55:47"
   },
   "alerts": [
    {
@@ -719,35 +715,35 @@
    },
    {
     "id": "sox",
-    "text": "🚨 ④ 费半隔夜 -6.9% ≤ -3% → 今日A股第一层供应链(光模块/PCB/半导体设备)开盘不追高，可等恐慌低吸"
+    "text": "🚨 ④ 费半隔夜 -6.3% ≤ -3% → 今日A股第一层供应链(光模块/PCB/半导体设备)开盘不追高，可等恐慌低吸"
    }
   ]
  },
  "futures": {
-  "ts": "2026-12-04 23:23:46",
+  "ts": "2026-12-04 23:56:07",
   "index_fut": [
    {
     "code": "IF",
     "last": 3968.8,
-    "spot": 4114.32,
+    "spot": 4005.79,
     "spot_name": "沪深300",
-    "basis_pct": -3.54,
+    "basis_pct": -0.92,
     "chg_pct": 9.31
    },
    {
     "code": "IH",
     "last": 2799.4,
-    "spot": 2850.91,
+    "spot": 2822.7,
     "spot_name": "上证50",
-    "basis_pct": -1.81,
+    "basis_pct": -0.83,
     "chg_pct": 10.77
    },
    {
     "code": "IC",
     "last": 6358.0,
-    "spot": 6572.73,
+    "spot": 6415.04,
     "spot_name": "中证500",
-    "basis_pct": -3.27,
+    "basis_pct": -0.89,
     "chg_pct": 7.77
    },
    {
@@ -762,37 +758,37 @@
   "us_fut": [
    {
     "code": "标普期货",
-    "last": 7326.025,
-    "chg_pct": -1.21
+    "last": 7332.75,
+    "chg_pct": -1.12
    },
    {
     "code": "纳指期货",
-    "last": 26947.86,
-    "chg_pct": -2.56
+    "last": 27002.925,
+    "chg_pct": -2.36
    },
    {
     "code": "道指期货",
-    "last": 51242.41,
-    "chg_pct": 0.01
+    "last": 51259.85,
+    "chg_pct": 0.04
    },
    {
     "code": "富时A50",
-    "last": 12763.49,
-    "chg_pct": 0.23
+    "last": 12790.97,
+    "chg_pct": 0.45
    }
   ],
   "commodity": [
    {
     "code": "铜",
-    "last": 93460.0,
+    "last": 93700.0,
     "sector": "有色/电缆",
-    "chg_pct": 0.38
+    "chg_pct": 0.63
    },
    {
     "code": "铝",
-    "last": 20560.0,
+    "last": 20575.0,
     "sector": "电解铝/有色",
-    "chg_pct": -0.27
+    "chg_pct": -0.19
    },
    {
     "code": "螺纹钢",
@@ -808,21 +804,21 @@
    },
    {
     "code": "原油",
-    "last": 584.4,
+    "last": 586.5,
     "sector": "石化/油服",
-    "chg_pct": -3.56
+    "chg_pct": -3.22
    },
    {
     "code": "黄金",
-    "last": 798.66,
+    "last": 803.18,
     "sector": "黄金股",
-    "chg_pct": -0.46
+    "chg_pct": 0.1
    },
    {
     "code": "白银",
-    "last": 10708.0,
+    "last": 10771.0,
     "sector": "贵金属",
-    "chg_pct": -1.1
+    "chg_pct": -0.52
    }
   ]
  }
