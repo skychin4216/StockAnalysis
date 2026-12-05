@@ -42,6 +42,38 @@ def _norm(c):
     return c
 
 
+def reso_score(snaps, code=''):
+    """共振分（与回测同口径）：MACD 多头 + RSI6<35 + MA5>MA10 + 阳包阴，命中数 0~4。"""
+    c = [float(x.get('close') or 0) for x in snaps]
+    i = len(c) - 1
+    if i < 27:
+        return 0
+    n = 0
+
+    def ema(arr, span):
+        k = 2.0 / (span + 1)
+        e = arr[0]
+        for x in arr[1:]:
+            e = x * k + e * (1 - k)
+        return e
+
+    if ema(c[i - 25:i + 1], 12) > ema(c[i - 25:i + 1], 26):
+        n += 1
+    g = l = 0.0
+    for k in range(i - 5, i + 1):
+        d = c[k] - c[k - 1]
+        g += max(d, 0)
+        l += max(-d, 0)
+    rsi = 100.0 if l == 0 else 100 - 100 / (1 + (g / 6) / (l / 6))
+    if rsi < 35:
+        n += 1
+    if sum(c[i - 4:i + 1]) / 5 > sum(c[i - 9:i + 1]) / 10:
+        n += 1
+    if c[i] > c[i - 1] and c[i - 2] > c[i - 1]:
+        n += 1
+    return n
+
+
 def collect_codes():
     """从各埋伏候选文件里抽取代码（容错：任意层级 list/dict 都扫 'code'/'secid'）。"""
     codes = set()
@@ -71,6 +103,19 @@ def collect_codes():
     return codes
 
 
+def _is_leader(snaps, code=''):
+    """龙头豁免：近 3 日有涨停（连板/首板）→ 不要求共振。"""
+    try:
+        from leader import leader_score as LS
+        for j in range(max(1, len(snaps) - 3), len(snaps)):
+            prev = float(snaps[j - 1].get('close') or 0)
+            if prev > 0 and LS._is_limit(snaps[j], prev, code):
+                return True
+    except Exception:  # noqa: BLE001
+        pass
+    return False
+
+
 def _n_ambush_pool(ctx, node, inputs):
     src = dict((inputs or {}).get('wbo_load') or {})
     store = src.get('store') or {}
@@ -80,6 +125,18 @@ def _n_ambush_pool(ctx, node, inputs):
     min_pool = int(cfg.get('minPool') or 3)
     codes = collect_codes()
     sub = {k: v for k, v in store.items() if k in codes}
+    # 2026-12-05 用户口径：只保留「共振>=3」的票（龙头豁免），保证选出来的票永远有共振买点
+    if str(cfg.get('requireResonance', 'true')).lower() != 'false':
+        _kept, _drop = {}, 0
+        for _c, _v in sub.items():
+            _sn = (_v or {}).get('snaps') or []
+            if (reso_score(_sn, _c) >= 3) or _is_leader(_sn, _c):
+                _kept[_c] = _v
+            else:
+                _drop += 1
+        sub = _kept
+        if _drop:
+            print('  [ambush_pool] 共振不足剔除 %d 只，保留 %d 只（含龙头豁免）' % (_drop, len(sub)))
     if len(sub) < min_pool:
         return dict(src, pool_note='埋伏池仅 %d 只 → 回落全池 %d' % (len(sub), len(store)))
     return dict(src, store=sub, pool_note='埋伏池前置 %d 只' % len(sub))
