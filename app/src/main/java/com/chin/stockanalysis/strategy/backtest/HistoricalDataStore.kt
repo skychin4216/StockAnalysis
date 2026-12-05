@@ -175,6 +175,10 @@ interface DailySnapshotDao {
     suspend fun archiveBefore(cutoff: String): Long
 
     /** 2026-12-05：本机选股统计 —— 某票 from 之后的收盘序列（升序）。 */
+    /** 2026-12-06：有足够 K 线的股票代码（扫描池只要能立即扫描的票）。 */
+    @Query("SELECT code AS code, COUNT(*) AS n FROM daily_snapshot GROUP BY code HAVING n >= 120")
+    suspend fun codesWithKline(): List<CodeCount>
+
     @Query("SELECT date, close, high FROM daily_snapshot WHERE code = :code AND date >= :from ORDER BY date LIMIT :limit")
     suspend fun getClosesAfter(code: String, from: String, limit: Int = 12): List<ClosePoint>
 
@@ -434,4 +438,10 @@ data class ClosePoint(
     @ColumnInfo(name = "date") val date: String,
     @ColumnInfo(name = "close") val close: Double,
     @ColumnInfo(name = "high") val high: Double = 0.0
+)
+
+/** 代码 + K线根数（扫描池过滤用）。 */
+data class CodeCount(
+    @ColumnInfo(name = "code") val code: String,
+    @ColumnInfo(name = "n") val n: Int
 )
