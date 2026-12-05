@@ -116,6 +116,10 @@ object AmbushRank {
         val heat: HeatInfo = HeatInfo()
         , /** 2026-12-04：首板质量分（plain +3 / 上行 -1.5 / 缓升 -2.5 / 良性震荡 +2）。 */
         val limitDelta: Double = 0.0
+        , /** 2026-12-05：ATR 止盈价（3×ATR）。 */
+        val atrTp: Double = 0.0
+        , /** 2026-12-05：ATR 止损价（1.5×ATR）。 */
+        val atrSl: Double = 0.0
         , /** 2026-12-05：A 方案事件仓（plain 首板 + 良性震荡 + 低位）加分。 */
         val eventBonus: Double = 0.0
         , /** 2026-12-04：REG 监管距离（0/1/2；2 禁止新开）。 */
@@ -490,6 +494,25 @@ object AmbushRank {
      * @param mainBoardOnly 2026-11-16：仅主板模式下由 Fragment 传入 —— 最终 take 前剔除
      *   创业板/科创板/北交所，保证凑满 top 只全是主板票（否则 UI 过滤后 TOP 会不满 10）。
      */
+    /** 2026-12-05：ATR 归一化止盈/止损（3×ATR / 1.5×ATR，与 PC atr_exit 同式）。 */
+    private fun atrExit(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>,
+                        tpMult: Double = 3.0, slMult: Double = 1.5): Pair<Double, Double>? {
+        val n = 14
+        if (bars.size < n + 2) return null
+        var sum = 0.0
+        for (k in bars.size - n until bars.size) {
+            val h = bars[k].high
+            val l = bars[k].low
+            val pc = bars[k - 1].close
+            if (h <= 0.0 || l <= 0.0 || pc <= 0.0) return null
+            sum += maxOf(h - l, Math.abs(h - pc), Math.abs(l - pc))
+        }
+        val atr = sum / n
+        val c = bars.last().close
+        if (c <= 0.0) return null
+        return (c + tpMult * atr) to maxOf(0.01, c - slMult * atr)
+    }
+
     suspend fun rank(ctx: Context, top: Int = 10, mainBoardOnly: Boolean = false): List<Row> = withContext(Dispatchers.IO) {
         val db = runCatching { StockDatabase.getInstance(ctx) }.getOrNull()
         val dao = db?.dailySnapshotDao()
@@ -561,6 +584,8 @@ object AmbushRank {
                     streak = streak, drop = drop, rsi6 = rsi6(c), pos60 = pos60,
                     trend = tb, trendLabel = tl, exhaust = exhaustOf(bars, streak, c),
                     limitDelta = com.chin.stockanalysis.strategy.dragon.LimitQualityAlgo.delta(bars, code),
+                    atrTp = atrExit(bars)?.first ?: 0.0,
+                    atrSl = atrExit(bars)?.second ?: 0.0,
                     eventBonus = if (com.chin.stockanalysis.strategy.dragon.LimitQualityAlgo
                             .delta(bars, code) >= 5.0 && pos60 <= -20.0) 10.0 else 0.0,
                     regInfo = com.chin.stockanalysis.strategy.dragon.RegGateAlgo.of(bars, code),
@@ -729,6 +754,7 @@ object AmbushRank {
                     }
                     if (rb >= 3) append(" · 🔥共振%d".format(rb))
                     if ((m?.limitDelta ?: 0.0) != 0.0) append(" · 首板质量%+.1f".format(m!!.limitDelta))
+                    if ((m?.atrTp ?: 0.0) > 0.0) append(" ｜ATR止盈 %.2f / 止损 %.2f".format(m!!.atrTp, m!!.atrSl))
                     if ((m?.eventBonus ?: 0.0) > 0.0) append(" · 🎯事件仓(A)")
                     val _rl = _reg.label()
                     if (_rl.isNotBlank()) append(" · ").append(_rl)
