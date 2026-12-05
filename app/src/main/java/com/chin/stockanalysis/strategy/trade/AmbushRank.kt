@@ -780,6 +780,8 @@ object AmbushRank {
                         level = lv.first, levelRank = lv.second
                     )
                 }
+            // 2026-12-05：出榜即记快照，供本地统计（D+1~D+5）
+            runCatching { RadarLocalStats.record(ctx, picked.map { it.code }) }
             picked + fill
         }
     }
