@@ -174,6 +174,10 @@ interface DailySnapshotDao {
     )
     suspend fun archiveBefore(cutoff: String): Long
 
+    /** 2026-12-05：本机选股统计 —— 某票 from 之后的收盘序列（升序）。 */
+    @Query("SELECT date, close FROM daily_snapshot WHERE code = :code AND date >= :from ORDER BY date LIMIT :limit")
+    suspend fun getClosesAfter(code: String, from: String, limit: Int = 12): List<ClosePoint>
+
     @Query("DELETE FROM daily_snapshot WHERE date < :cutoff")
     suspend fun deleteHotBefore(cutoff: String): Int
 
@@ -423,4 +427,10 @@ data class DailySnapshotArchiveEntity(
     @ColumnInfo(name = "gross_margin_ttm") val grossMarginTTM: Double = 0.0,
     @ColumnInfo(name = "debt_to_asset") val debtToAsset: Double = 0.0,
     @ColumnInfo(name = "operating_cash_flow") val operatingCashFlow: Double = 0.0
+)
+
+/** 2026-12-05：本机选股统计用的轻量投影（date + close）。 */
+data class ClosePoint(
+    @ColumnInfo(name = "date") val date: String,
+    @ColumnInfo(name = "close") val close: Double
 )

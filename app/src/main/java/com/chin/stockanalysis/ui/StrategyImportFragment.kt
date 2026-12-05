@@ -1227,6 +1227,13 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
      * 想更新数据 → 远程页 → 📥 下载 → 「工作台统计」（PC 精选统计、各周期、账户等）。
      */
     private fun fetchWorkbenchStats() {
+        // 2026-12-05：本机选股成绩单（Room 一次查询，不需要 PC 统计文件）
+        lifecycleScope.launch {
+            runCatching {
+                val sum = com.chin.stockanalysis.strategy.pick.LocalPickStats.compute(requireContext())
+                if (isAdded) statsStatusTv.text = sum.line()
+            }
+        }
         val f = java.io.File(requireContext().filesDir, "workbench_stats.json")
         fun done() {
             statsSwipe?.isRefreshing = false
