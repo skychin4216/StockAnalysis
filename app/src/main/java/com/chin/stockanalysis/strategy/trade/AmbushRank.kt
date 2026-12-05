@@ -49,6 +49,9 @@ import kotlin.math.abs
  */
 object AmbushRank {
 
+    /** 2026-12-05 用户口径：抄底必须叠加共振（≥3），候选从几十只砍到个位数。 */
+    const val DIP_REQUIRE_RESO = true
+
     /** 最近一次聚合的指数闸门摘要（供雷达页状态行显示）。 */
     @Volatile
     var lastGateNote: String = ""
@@ -579,6 +582,7 @@ object AmbushRank {
                 (m.streak >= 4 && m.drop >= 8)
         }.sortedBy { it.drop }.take(40)
         for (m in dip) {
+            if (DIP_REQUIRE_RESO && m.resonanceBuy < 3) continue   // 抄底叠加共振
             val g = gateFor(m.bare)
             if (g.scale <= 0.0) continue                       // 熊市阴跌未企稳：整路关闭
             if (g.scale < 1.0 && m.exhaust < 2) continue       // 弱市必须有跌势衰竭

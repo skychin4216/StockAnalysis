@@ -6231,6 +6231,13 @@ def _do_round(slot, dry, use_ctx, log):
     try:
         rc = run_once(dry=dry, candidates_key=None,
                       timed_push=not dry, use_ctx=use_ctx, pos_advice=True)
+        # 2026-12-05：盘中每轮选股后同步刷新雷达 TOP10（只落盘，不重复上传 COS）
+        if not dry:
+            try:
+                from screen import ambush_rank as _ar2
+                _ar2.main(["--save"])
+            except Exception as _e5:  # noqa: BLE001
+                pass
         log("[%s] 整轮完成 rc=%d（耗时 %.0fs）" % (
             datetime.datetime.now().strftime("%H:%M:%S"), rc, time.time() - t0))
         # 2026-11-27：QMT 心跳 TTL 仅30s，必须每轮无条件刷新（即使选股轮异常），
