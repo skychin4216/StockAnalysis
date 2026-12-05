@@ -11,7 +11,7 @@ import kotlinx.coroutines.withContext
  * ## 热门板块动态选股池 v2.0 — AI 驱动
  *
  * App启动时通过 AI 获取当前热门板块 → 展开到子版块 →
- * 每个子版块取前10只股票（5主板 + 5科创/创业），合并去重。
+ * 每个子版块取前6只股票（3主板 + 3科创/创业），合并去重。
  *
  * 覆盖板块由 AI 动态决定（不再硬编码）
  */
@@ -20,9 +20,9 @@ object HotSectorStockPool {
     private const val TAG = "HotSectorStockPool"
 
     /** 每个子版块选取的主板股票数量 */
-    private const val MAIN_BOARD_COUNT = 5
+    private const val MAIN_BOARD_COUNT = 3
     /** 每个子版块选取的科创/创业股票数量 */
-    private const val SCI_TECH_COUNT = 5
+    private const val SCI_TECH_COUNT = 3
 
     /**
      * 构建热门板块选股池
@@ -78,7 +78,7 @@ object HotSectorStockPool {
                         else sciTech.add(code)
                     }
 
-                    // 取前5主板 + 前5科创/创业
+                    // 取前3主板 + 前3科创/创业（2026-12-06：控规模，情绪龙头交给龙头池）
                     val picked = mainBoard.take(MAIN_BOARD_COUNT) + sciTech.take(SCI_TECH_COUNT)
                     pool.addAll(picked)
                     totalPicked += picked.size
