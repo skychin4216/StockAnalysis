@@ -30,6 +30,19 @@ WIN_T = 1.0     # 赚/win 阈值（%）：前向/浮盈收益 >=1% 才算「赚�
 QUA_T = 0.1     # 合格/不亏 阈值（%）：真实交易费≈盈亏平衡0.07%(万1)~0.072%(万0.86)，免5+印花税0.05%单边+过户费万0.1双边；取整0.1%含微滑点
 
 
+
+def _load_ambush_eff():
+    """读 screen/ambush_bt.py 产物；缺文件返回 None（统计页该段自动隐藏）。"""
+    try:
+        p = os.path.join(ROOT, "data", "stats", "ambush_eff_bt.json")
+        if os.path.isfile(p):
+            d = json.load(open(p, encoding="utf-8"))
+            return {"generated": d.get("generated"), "fwd": d.get("fwd"),
+                    "groups": d.get("groups") or {}}
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
 def _avg(xs):
     return sum(xs) / len(xs) if xs else 0.0
 
@@ -464,6 +477,8 @@ def main():
         "by_period": periods,
         "by_account": accounts,
         "ambush": ambush,
+        # 2026-12-05：埋伏三类信号的 16 年回测效益（抄底/共振/叠加），APK 统计页直接展示
+        "ambush_eff": _load_ambush_eff(),
         "signal_types": sig_types,
         "dividend": _dividend_summary(),
         "radar": _radar_section(),
