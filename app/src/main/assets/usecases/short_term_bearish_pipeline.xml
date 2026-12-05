@@ -19,6 +19,11 @@
         <param name="maxItems" value="5" />
       </config>
     </Node>
+    <Node id="n_ambush_pool" name="埋伏池前置（共振/抄底/ETF/高息）" module="ambush_pool">
+      <config>
+        <param name="minPool" value="3" />
+      </config>
+    </Node>
     <Node id="wbo_scan" name="WBO波谷共振判定" module="wbo_scan">
       <config>
         <param name="buyRule" value="trough_and_turn_up" />
@@ -30,7 +35,8 @@
     <Node id="wbo_output" name="候选输出" module="wbo_output" />
   </NodeList>
   <Links>
-    <Link><SourceNodeId>wbo_load</SourceNodeId><TargetNodeId>wbo_scan</TargetNodeId></Link>
+    <Link><SourceNodeId>wbo_load</SourceNodeId><TargetNodeId>n_ambush_pool</TargetNodeId></Link>
+    <Link><SourceNodeId>n_ambush_pool</SourceNodeId><TargetNodeId>wbo_scan</TargetNodeId></Link>
     <Link><SourceNodeId>wbo_scan</SourceNodeId><TargetNodeId>wbo_output</TargetNodeId></Link>
   </Links>
 </DagPipeline>

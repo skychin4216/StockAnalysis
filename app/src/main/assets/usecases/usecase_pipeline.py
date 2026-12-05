@@ -9741,6 +9741,17 @@ def _register_swing_bottom():
 SB_REGISTERED = _register_swing_bottom()
 
 
+def _register_ambush_pool():
+    """2026-12-05：短线链「埋伏池前置」节点（PC 端 smalltools/screen/ambush_pool.py）。"""
+    try:
+        from screen.ambush_pool import _n_ambush_pool
+        @register("ambush_pool")
+        def _run(ctx, node, inputs):
+            return _n_ambush_pool(ctx, node, inputs)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _register_wbo():
     """WBO 短线主战场（2026-11-26）：替换三态短线的三节点 DAG。"""
     try:
@@ -11066,3 +11077,4 @@ def _register_wave_boost():
 
 WAVE_BOOST_REGISTERED = _register_wave_boost()
 
+_register_ambush_pool()

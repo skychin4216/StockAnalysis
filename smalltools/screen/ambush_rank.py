@@ -222,7 +222,7 @@ def score_of(row):
     只加分不扣分；仍然只影响雷达排序，不进选股 DAG。
     """
     score = (50.0 + sum(h[2] for h in row["hits"]) + _f(row.get("trend_bonus"))
-             + _f(row.get("limit_delta")))
+             + _f(row.get("limit_delta")) + _f(row.get("event_bonus")))
     extra = len(row["sources"]) - 1           # 多路共振
     if extra > 0:
         score += 8.0 * extra
@@ -250,6 +250,21 @@ def rank(top=10):
         try:
             from first_limit import limit_quality as _lq
             r["limit_delta"] = _lq.score_of(_snaps_of(r["code"]), r["code"]).get("delta", 0.0)
+            # 2026-12-05 A方案事件仓：低位(r20 后30%) + plain首板 + 良性震荡 = 三重过滤
+            _ev = 0.0
+            try:
+                if r["limit_delta"] >= 5.0:   # plain(+3) + 良性震荡(+2)
+                    _px = prices.get(r["code"]) or r.get("price") or 0
+                    _sn = _snaps_of(r["code"])
+                    if _sn and _px > 0:
+                        _c = [float(x.get("close") or 0) for x in _sn]
+                        _i = len(_c) - 1
+                        _r20 = _c[_i] / _c[_i-20] - 1.0 if _i >= 20 and _c[_i-20] > 0 else 1.0
+                        if _r20 <= -0.20:
+                            _ev = 10.0
+            except Exception:  # noqa: BLE001
+                _ev = 0.0
+            r["event_bonus"] = _ev
         except Exception:  # noqa: BLE001
             r["limit_delta"] = 0.0
         reason = " · ".join("%s(%s)" % (src, why) for src, why, _b in r["hits"])
