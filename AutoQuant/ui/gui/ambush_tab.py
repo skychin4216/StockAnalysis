@@ -150,6 +150,19 @@ class AmbushTab(QWidget):
             self.status.setText("读取失败：%s" % e)
             return
         items = list(data.get("items") or [])
+        # 2026-12-05：与 APK 雷达页同步 —— 顶部显示信号效益（D+1~D+5 最高价口径）
+        try:
+            import sys as _s, os as _o
+            _s.path.insert(0, _o.path.dirname(_o.path.dirname(_o.path.dirname(_o.path.abspath(__file__)))))
+            from smalltools.screen import ambush_rank as _ar
+            _e = getattr(_ar, "_RADAR_EFF_CACHE", None) or _ar.radar_eff()
+            _ar._RADAR_EFF_CACHE = _e
+            _h = (_e or {}).get("5") or (_e or {}).get("3")
+            if _h and _h.get("n"):
+                self.status.setText("📈 信号效益 D+5（n=%d）：最高价胜率 %.0f%%｜均最高 %+.2f%%｜良好 %.0f%%｜优秀 %.0f%%｜收盘 %.0f%%"
+                                    % (_h["n"], _h["high_win%"], _h["high_avg%"], _h["good%"], _h["best%"], _h["close_win%"]))
+        except Exception:  # noqa: BLE001
+            pass
         q = getattr(self, "_query", "")
         # 2026-11-12：与 APK 雷达页同口径的「仅主板 / pos120 / 搜索（含板块名）」
         if getattr(self, "om_cb", None) is not None and self.om_cb.isChecked():

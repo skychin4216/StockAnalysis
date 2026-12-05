@@ -120,3 +120,23 @@ def pool_summary(source="leaders"):
     """UI 展示用：返回 (n_pool, label)。"""
     d = resolve_pool(source)
     return len(d), POOL_LABELS.get(source, source)
+
+def name_of(code, default=None):
+    """2026-12-05：与 APK CandidatePool.nameOf 对齐 —— 备选池缺名时回落 kline_store 名称。"""
+    try:
+        names = _load().get("names") or {}
+    except Exception:  # noqa: BLE001
+        names = {}
+    n = names.get(code) or names.get(str(code)[-6:])
+    if n:
+        return n
+    try:
+        from kline import kline_store as K
+        st = K.load_store()
+        c = code if len(code) > 6 else ("sh" if str(code).startswith("6") else "sz") + str(code)
+        nm = (st.get(c) or {}).get("name")
+        if nm and nm != c[-6:]:
+            return nm
+    except Exception:  # noqa: BLE001
+        pass
+    return default or str(code)

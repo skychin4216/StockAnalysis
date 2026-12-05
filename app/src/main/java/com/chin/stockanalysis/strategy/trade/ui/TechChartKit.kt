@@ -613,6 +613,8 @@ object TechChartKit {
         // 3f（2026-11-13）：每张图各自可双指缩放/横向平移，不与主图联动；竖向滑动仍交外层 ScrollView
         enableIndependentZoom(chart)
         chart.setVisibleXRangeMaximum((bars.size + 2).toFloat())
+        // 2026-12-05：最后一根蜡烛被右边界切一半 —— 给 X 轴两端留半个柱位（spaceMax/Min）
+        runCatching { chart.xAxis.spaceMax = 0.5f; chart.xAxis.spaceMin = 0.5f }
         // 默认全图（边缘对齐、打开即见）；缩放/平移/弹性归位在 attachZoomReveal 统一处理
         val es = ArrayList<CandleEntry>(bars.size)
         // 显示层压平复权离群尖峰：除权日未复权会导致「两根高高的蜡烛」（与主图 buildCandleStick 一致口径）。
@@ -818,6 +820,7 @@ object TechChartKit {
             enableIndependentZoom(chart)
             // 默认全图（边缘对齐、打开即见）；缩放/平移/弹性归位在 attachZoomReveal 统一处理
             chart.setVisibleXRangeMaximum((n + 2).toFloat())
+            runCatching { chart.xAxis.spaceMax = 0.5f; chart.xAxis.spaceMin = 0.5f }
             chart.drawOrder = arrayOf(CombinedChart.DrawOrder.BAR, CombinedChart.DrawOrder.LINE)
             if (plot.bars != null) {
                 val be = ArrayList<BarEntry>(); val cs = ArrayList<Int>()
@@ -860,6 +863,7 @@ object TechChartKit {
             enableIndependentZoom(chart)
             // 默认全图（边缘对齐、打开即见）；缩放/平移/弹性归位在 attachZoomReveal 统一处理
             chart.setVisibleXRangeMaximum((n + 2).toFloat())
+            runCatching { chart.xAxis.spaceMax = 0.5f; chart.xAxis.spaceMin = 0.5f }
             chart.data = lineData
             styleX(chart, bars)
             applyAxis(chart.axisLeft, refs, plot.inverted)
