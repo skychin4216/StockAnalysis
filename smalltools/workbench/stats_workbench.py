@@ -43,6 +43,15 @@ def _load_ambush_eff():
         pass
     return None
 
+
+def _radar_eff():
+    """雷达 TOP10 历史快照的信号效益（D+1~D+5 最高价/收盘双口径）。"""
+    try:
+        from screen import ambush_rank as AR
+        return AR.radar_eff()
+    except Exception:  # noqa: BLE001
+        return None
+
 def _avg(xs):
     return sum(xs) / len(xs) if xs else 0.0
 
@@ -477,6 +486,7 @@ def main():
         "by_period": periods,
         "by_account": accounts,
         "ambush": ambush,
+        "radar_eff": _radar_eff(),
         # 2026-12-05：埋伏三类信号的 16 年回测效益（抄底/共振/叠加），APK 统计页直接展示
         "ambush_eff": _load_ambush_eff(),
         "signal_types": sig_types,

@@ -7128,6 +7128,8 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                         try:
                             from screen import ambush_rank as _ar 
                             _ar.record_history(log=log)
+                            # 2026-12-05：先重算雷达 TOP10 落盘并上传，用户无需手动刷新
+                            _ar.main(["--save", "--upload"])
                         except Exception as _e4:  # noqa: BLE001
                             log("雷达快照失败（不阻塞）：%s %s" % (type(_e4).__name__, _e4))
                         # ③ 重生成工作台统计（APK 统计页读 COS 的 workbench_stats.json）

@@ -239,12 +239,41 @@ class AmbushFragment : Fragment() {
         ))
         bodyBox = inner
 
-        // ── ⑦ PC 推送精选（统一 19 列，item 2 2026-11-08）──
-        addPcPushSection(column)
+        // ── ⑦ 2026-12-05 用户口径：删除「PC 推送精选」（已由远程页承载），
+        //     改为一行「信号效益」统计（D+1~D+5 最高价 良好/优秀 + 收盘口径）──
+        addRadarStatsLine(column)
 
         loadTop5(statusTv!!, inner)
         installSelfHeal()
         return QuantUiKit.swipeWrap(requireContext(), rootScroll, onRefresh = { refreshRadar() })
+    }
+
+    /** 雷达信号效益行（2026-12-05）：PC 下发 push_latest.radar_stats → filesDir/radar_stats.json。 */
+    private fun addRadarStatsLine(parent: LinearLayout) {
+        val ctx = requireContext()
+        val tv = TextView(ctx).apply {
+            textSize = 10f
+            setTextColor(0xFFB0BEC5.toInt())
+            setPadding(6, 6, 6, 6)
+            text = "📈 信号效益：暂无历史样本（收盘段每日快照后累计）"
+        }
+        parent.addView(tv, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+        try {
+            val f = java.io.File(ctx.filesDir, "radar_stats.json")
+            if (f.exists()) {
+                val o = org.json.JSONObject(f.readText())
+                val h5 = o.optJSONObject("5") ?: o.optJSONObject("3") ?: o.optJSONObject("1")
+                if (h5 != null && h5.optInt("n", 0) > 0) {
+                    tv.text = "📈 信号效益（D+5 · n=%d）：最高价胜率 %.0f%%｜均最高 %+.2f%%｜达标良好(≥2%%) %.0f%%｜优秀(≥5%%) %.0f%%｜收盘胜率 %.0f%% / %.2f%%"
+                        .format(h5.optInt("n"), h5.optDouble("high_win%", 0.0),
+                            h5.optDouble("high_avg%", 0.0), h5.optDouble("good%", 0.0),
+                            h5.optDouble("best%", 0.0), h5.optDouble("close_win%", 0.0),
+                            h5.optDouble("close_avg%", 0.0))
+                }
+            }
+        } catch (_: Exception) { }
     }
 
     /** 表体横滑容器（表头与数据行同宽，一起左右拖动）——ETF 页同款。 */

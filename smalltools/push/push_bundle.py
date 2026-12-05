@@ -438,6 +438,16 @@ def build(skip_picks=False):
         "items": items,
         "sections": list(items.values()),
     }
+    # 雷达信号效益（2026-12-05）：TOP10 历史快照 D+1~D+5 最高价/收盘口径
+    try:
+        from screen import ambush_rank as _AR
+        _rk = getattr(_AR, "_RADAR_EFF_CACHE", None)
+        if not _rk:
+            _rk = _AR.radar_eff()
+            _AR._RADAR_EFF_CACHE = _rk
+        doc['radar_stats'] = _rk
+    except Exception:  # noqa: BLE001
+        pass
     # 期货只读监控（2026-12-04）：读哨兵落盘缓存，不额外联网
     try:
         _fut = os.path.join(os.path.dirname(OUT), 'stats', 'futures_monitor.json')

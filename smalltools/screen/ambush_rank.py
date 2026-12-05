@@ -329,6 +329,68 @@ UPLOAD_KEY = "stockanalysis/quant/ambush_top5.json"
 HIST = os.path.join(DATA, "_radar_top10_hist.jsonl")
 
 
+
+def radar_eff(horizons=(1, 2, 3, 5)):
+    """雷达 TOP10 历史快照的「信号效益」（2026-12-05）。
+
+    用户口径：短线只看 D+1~D+5，**期间最高价触及 良好(+2%)/优秀(+5%) 就能卖出**，
+    所以同时给「最高价达标率」与「收盘收益」两套口径。
+
+    返回 {h: {n, high_win%, high_avg%, good%, best%, close_win%, close_avg%, pl}}
+    """
+    from kline import kline_store as K
+    p = HIST
+    if not os.path.isfile(p):
+        return {}
+    store = K.load_store_sanitized()[0] if hasattr(K, 'load_store_sanitized') else K.load_store()
+    recs = []
+    with open(p, encoding='utf-8') as f:
+        for ln in f:
+            ln = ln.strip()
+            if not ln:
+                continue
+            try:
+                recs.append(json.loads(ln))
+            except Exception:  # noqa: BLE001
+                continue
+    out = {}
+    for h in horizons:
+        hi, cl = [], []
+        for r in recs:
+            d0 = str(r.get('date') or '')[:10]
+            for it in (r.get('items') or []):
+                code = it.get('code') or ''
+                sn = (store.get(code) or {}).get('snaps') or []
+                idx = next((i for i, x in enumerate(sn) if str(x.get('date'))[:10] == d0), None)
+                if idx is None or idx + h >= len(sn):
+                    continue
+                base = float(sn[idx].get('close') or 0)
+                if base <= 0:
+                    continue
+                win = sn[idx + 1: idx + 1 + h]
+                highs = [float(x.get('high') or 0) or float(x.get('close') or 0) for x in win]
+                clos = [float(x.get('close') or 0) for x in win]
+                if not highs:
+                    continue
+                hi.append(max(highs) / base - 1.0)
+                cl.append(clos[-1] / base - 1.0)
+        if not hi:
+            out[str(h)] = {'n': 0}
+            continue
+        gw = [x for x in cl if x > 0]
+        gl = [-x for x in cl if x <= 0]
+        out[str(h)] = {
+            'n': len(hi),
+            'high_win%': round(sum(1 for x in hi if x > 0) / len(hi) * 100, 1),
+            'high_avg%': round(sum(hi) / len(hi) * 100, 2),
+            'good%': round(sum(1 for x in hi if x >= 0.02) / len(hi) * 100, 1),
+            'best%': round(sum(1 for x in hi if x >= 0.05) / len(hi) * 100, 1),
+            'close_win%': round(sum(1 for x in cl if x > 0) / len(cl) * 100, 1),
+            'close_avg%': round(sum(cl) / len(cl) * 100, 2),
+            'pl': round((sum(gw) / len(gw)) / (sum(gl) / len(gl)), 2) if gw and gl else None,
+        }
+    return out
+
 def record_history(items=None, log=print):
     """每日一条雷达 TOP10 快照（同日覆盖写）。失败只返回 False，不打断调用方。"""
     if items is None:
@@ -484,6 +546,9 @@ def main(argv=None):
             json.dump(data, f, ensure_ascii=False, indent=1)
         print("已写入 %s（%d 条）" % (OUT, data["total"]))
         record_history(data["items"])   # 2026-11-09：每日 TOP10 快照（同日覆盖）
+    if "--stats" in argv:
+        import json as _j
+        print(_j.dumps(radar_eff(), ensure_ascii=False, indent=1))
     if "--upload" in argv:
         print("上传%s" % ("成功" if upload() else "跳过/失败"))
     for i, r in enumerate(data["items"], 1):

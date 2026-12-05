@@ -45,6 +45,8 @@ object PushBundleIngest {
             consumeBoardMembers(ctx, text)
             // 2026-12-04：期货只读监控（股指基差/美股期货/商品）落盘，供雷达页展示
             consumeFutures(ctx, text)
+            // 2026-12-05：雷达信号效益（D+1~D+5 最高价/收盘口径）落盘
+            consumeJsonFile(ctx, text, "radar_stats", "radar_stats.json")
             CrossTabBus.postHoldingsChanged()
             // 2026-11-07：新推送到达时让后台浮窗立刻重绘（只重绘、不再下载，避免递归）。
             com.chin.stockanalysis.service.PickAlertOverlayService.render(ctx)
@@ -71,6 +73,16 @@ object PushBundleIngest {
             Log.i(TAG, "共振埋伏候选已落盘 ${codes.length()} 只")
         } catch (e: Exception) {
             Log.w(TAG, "共振埋伏落盘失败: ${e.message}")
+        }
+    }
+
+    /** 通用：把 push_latest 顶层某个 JSON 对象落到 filesDir/<fileName>。 */
+    fun consumeJsonFile(ctx: Context, text: String, key: String, fileName: String) {
+        try {
+            val o = JSONObject(text).optJSONObject(key) ?: return
+            ctx.openFileOutput(fileName, Context.MODE_PRIVATE).use { it.write(o.toString().toByteArray()) }
+        } catch (e: Exception) {
+            Log.w(TAG, "$key 落盘失败: ${e.message}")
         }
     }
 
