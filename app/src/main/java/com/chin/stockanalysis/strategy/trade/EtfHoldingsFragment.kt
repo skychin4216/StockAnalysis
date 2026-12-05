@@ -357,6 +357,8 @@ class EtfHoldingsFragment : Fragment() {
                 if (com.chin.stockanalysis.strategy.gate.BoardPosGate.isHigh(requireContext(), scode)) continue
                 val sugg = suggest(ctype, ratio)
                 if (tabMode == 1 && sugg !in listOf("买入", "埋伏", "低吸", "关注")) continue
+                // 2026-12-06：ETF 埋伏 tab 统一叠加当日共振买点（龙头豁免）
+                if (tabMode == 1 && !com.chin.stockanalysis.strategy.techsignal.ResonanceGate.pass(requireContext(), scode)) continue
                 rows.add(HoldingRow(scode, sname, ratio, ctype, cpct, cdate, sugg))
             }
             if (rows.isEmpty()) continue

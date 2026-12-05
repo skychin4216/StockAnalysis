@@ -334,6 +334,10 @@ class DividendWatchFragment : Fragment() {
         val all = ArrayList<JSONObject>(rows.length())
         for (i in 0 until rows.length()) rows.optJSONObject(i)?.let { all.add(it) }
         if (onlyMain) all.retainAll { isMainBoard(it.optString("code")) }
+        // 2026-12-06：可埋伏/精选 tab 统一叠加当日共振买点（龙头豁免）
+        if (mode == 1 || mode == 2) all.retainAll {
+            com.chin.stockanalysis.strategy.techsignal.ResonanceGate.pass(requireContext(), it.optString("code"))
+        }
         // 2026-11-08 用户定稿：pos120 开 = 只留 pos120<0.5（板块高位直接筛掉）
         if (com.chin.stockanalysis.strategy.gate.BoardPosGate.on(requireContext()))
             all.retainAll { !com.chin.stockanalysis.strategy.gate.BoardPosGate.isHigh(requireContext(), it.optString("code")) }

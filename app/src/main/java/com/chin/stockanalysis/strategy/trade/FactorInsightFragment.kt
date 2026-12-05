@@ -714,6 +714,8 @@ private data class FactorPack(
         if (::fiBar.isInitialized) fiBar.mainSwitch.visibility = View.VISIBLE
         // 2026-10-30：仅主板默认打开 → 只统计主板（沪 sh6 / 深 sz0、sz2），排除科创/创业/北交所。
         var all = if (onlyMain) allRows.filter { isMainBoard(it.code) } else allRows
+        // 2026-12-06：因子「埋伏」tab 统一叠加当日共振买点（龙头豁免）
+        if (mode == 1) all = all.filter { com.chin.stockanalysis.strategy.techsignal.ResonanceGate.pass(ctx, it.code) }
         // 2026-11-08 用户定稿：pos120 开 = 只留 pos120<0.5（板块高位直接筛掉）
         if (com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx))
             all = all.filterNot { com.chin.stockanalysis.strategy.gate.BoardPosGate.isHigh(ctx, it.code) }
