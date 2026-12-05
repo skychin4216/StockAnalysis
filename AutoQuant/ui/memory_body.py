@@ -2,7 +2,7 @@
 """🧠 记忆体（2026-11-05）—— 与 APK 对话页「🧠 记忆体」同口径
 
 APK 侧落在 Room `key_memories`（类别 sector=板块 / stock_focus=个股 / direction=方向，权重 0.9），
-由 `StockAIPromptBuilder` 拼进所有 system prompt；PC 侧对应文件 `data/_memory_body.json`，
+由 `StockAIPromptBuilder` 拼进所有 system prompt；PC 侧对应文件 `data/memory_body.json`，
 由本模块读写，`AIAssistant` 每次请求前把 `suffix()` 拼进 system prompt —— 即「前置上下文」。
 
 文件格式（字段与 APK 端同名，方便以后经 COS 双向互通）::
@@ -36,7 +36,7 @@ def data_dir() -> str:
 
 
 def path() -> str:
-    return os.path.join(data_dir(), "_memory_body.json")
+    return os.path.join(data_dir(), "memory_body.json")
 
 
 def load() -> list:

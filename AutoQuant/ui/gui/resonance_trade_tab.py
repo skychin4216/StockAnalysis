@@ -266,7 +266,7 @@ class ResonanceTradeTab(QWidget):
             "max_order_amount": self.qmt_maxamt.value(),
         })
         self._fill_qmt()
-        self.log_lbl.setText("✅ QMT 设置已保存 → data/_qmt_inner_config.json（密码不落盘）")
+        self.log_lbl.setText("✅ QMT 设置已保存 → data/qmt_inner_config.json（密码不落盘）")
 
     def _show_qmt_fills(self):
         fills = QMT.read_fills()
@@ -340,7 +340,7 @@ class ResonanceTradeTab(QWidget):
             "main_board_only": self.cb_main.isChecked(),
         })
         self._fill_cfg()
-        self.log_lbl.setText("✅ 参数已保存 → data/_resonance_config.json（守护下轮生效）")
+        self.log_lbl.setText("✅ 参数已保存 → data/resonance_config.json（守护下轮生效）")
 
     def reload(self):
         self._fill_cfg()
@@ -348,7 +348,7 @@ class ResonanceTradeTab(QWidget):
         self._load_candidates()
 
     def _load_positions(self):
-        path = os.path.join(_data_dir(), "_quant_holdings.json")
+        path = os.path.join(_data_dir(), "quant_holdings.json")
         try:
             with open(path, "r", encoding="utf-8") as f:
                 positions = (json.load(f).get("positions") or [])

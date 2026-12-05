@@ -154,7 +154,7 @@ class KlinePanel(_Runner):
         self.run("kline/kline_rebuild.py", ["--codes"] + txt.split() + ["--apply"], "重建指定票")
 
     def refresh_status(self):
-        """概况用 _kline_health.json + 文件 mtime/size —— 不 json.load 整个 350MB store。"""
+        """概况用 kline_health.json + 文件 mtime/size —— 不 json.load 整个 350MB store。"""
         path = os.path.join(self.data or "", "kline_store.json")
         if not os.path.isfile(path):
             self.status.setText("未找到 %s" % path)
@@ -163,7 +163,7 @@ class KlinePanel(_Runner):
         mb = os.path.getsize(path) / 1048576.0
         mt = time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(path)))
         bits = ["kline_store.json %.0f MB · 更新 %s" % (mb, mt)]
-        hp = os.path.join(self.data or "", "_kline_health.json")
+        hp = os.path.join(self.data or "", "kline_health.json")
         if os.path.isfile(hp):
             try:
                 with open(hp, encoding="utf-8") as f:

@@ -47,7 +47,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 | 当日推送记录 | `Get-Content data\selection_records\引擎实盘\_pick_ledger.jsonl -Tail 20` |
 | 事件库活跃实例 | `python smalltools\event_kb.py 2026-09-17` |
 | 非交易时段新闻池 | `python smalltools\offhour_watch.py --drain` |
-| 六类权威新闻 | `Get-Content smalltools\_news_authoritative.json \| ConvertFrom-Json` |
+| 六类权威新闻 | `Get-Content smalltools\news_authoritative.json \| ConvertFrom-Json` |
 | 归档新闻网址清单 | `python smalltools\news_watch.py --links 20`（全源留档 `smalltools/_records/_news_links.jsonl`） |
 | 看看某只票（**永远实时**） | `python -c "from smalltools._rt_quote import rt_quote; import json; print(json.dumps(rt_quote(['sz002281']),ensure_ascii=False,indent=2))"`（腾讯 qt.gtimg 实时价，**禁止用 kline_store 昨收当现价**） |
 
@@ -301,7 +301,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 - **「最近选了几只票」以实际推送表为准**：`usecase_bt_accuracy.py` 是月度锚点引擎回测（3 个月 3 锚点→2 笔），不代表实际选股数。统计真实推送票走 `smalltools/pick/pick_accuracy_real.py`（吃 `data/round_tables/*.csv` + APK 订单 + 2008 起历史台账），结论见 `docs/量化统计与算法手册.md §49`：最近 3 个月 366 只 D+5 合格率 34.5%/盈亏比 0.78，2008 全历史 26287 条 D+5 48.8%/1.48。
 - **PC/APK 轮间隔已对齐 10 分钟**：`daemon_ctl.py` 的 publish 显式传 `--interval 600`，`publish_candidates.py` CLI 默认 300→600，与 `AutoPickRhythm.DEFAULT_INTERVAL_MS` 及 daemon 时刻表注释一致。`AutoPickRhythm.nextWakeAt()` 唤醒点补齐 09:00/15:00/15:10（对齐 PC `_next_slot_at()`），保留 APK 独有 15:20 afterClose。
 - **maosheng 悬浮设计已移植**：`origin/maosheng` 的 `SsaAlertOverlayService/View` 骨架（授权自检 / 小浮窗 marquee / 展开表格 / 拖拽 / 前台服务 / 退后台才显示）落成 `service/PickAlertOverlay{Service,View}.kt` + `PickAlertStore.kt`；数据改为 PC 主算 `filesDir/push_latest.json` 的 picks/tplan（dev 端无 SSA 体系）。开关与授权按钮在 `SettingsFragment.setupDaemonControls()`，`MainActivity.onStop/onStart` 启停，`PushBundleIngest.ingest()` 成功后调 `render()` 即时重绘（只重绘不下载，避免递归）。
-- **两张大盘图并入黄金**：`index_market_chart.py` 以 `AutoQuant/data/cache/macro_gold.csv`（COMEX GC，OHLC）为第 6 条序列，`_gold_series()` 按 A 股交易日 ffill 对齐（不缩短窗口）；归一化折线图与同轴真实点位日K蜡烛图都带黄金，量级 1000~4000 美元与指数点位接近故共用一根 Y 轴。缓存 `data/_index_gold.json`。
+- **两张大盘图并入黄金**：`index_market_chart.py` 以 `AutoQuant/data/cache/macro_gold.csv`（COMEX GC，OHLC）为第 6 条序列，`_gold_series()` 按 A 股交易日 ffill 对齐（不缩短窗口）；归一化折线图与同轴真实点位日K蜡烛图都带黄金，量级 1000~4000 美元与指数点位接近故共用一根 Y 轴。缓存 `data/index_gold.json`。
 - **盘前 pre_pick 空列已修**：根因是 `_daily_intel._save_json_intel()` 只落 5 个字段而候选表要 10 列，且 09:00 空 picks 覆盖 08:00 结果。现落 `PICK_FIELDS` 全字段 + `enrich_picks()` 用 kline_store 兜底 + 同日空池防覆盖；`_publish_candidates._pre_market_pick_table()` 再空池时回退渲染 `push_latest.json` 的 19 列主表。
 - **四类推送演练**：`smalltools/push/push_drill.py --push`（盘前/盘中选股/盘中总结/收盘总结），非交易日靠 `PUSH_DEBUG=1` 放行门控，结果落 `data/stats/push_drill_YYYYMMDD.json`。
 - **个股详情页导航（2026-12-01）**：详情走独立 `ui/StockDetailActivity` 承载 `StockDetailFragment`；各入口统一用

@@ -4,7 +4,7 @@
 三个子页，全部读 smalltools 落的文件 / 用 smalltools 跑，exe 只做展示：
   ① 正确率基线：`data/backtest/accuracy/history.jsonl`（每次 usecase 回测一行，
      三周期+基金 n/正确率/均收益/盈亏比/累计/回撤，并与上一次对比 Δ）
-  ② 低位大阳线：`data/_big_yang_scan.json`（`big_yang_low_pos.py --scan` 的当日扫描：
+  ② 低位大阳线：`data/big_yang_scan.json`（`big_yang_low_pos.py --scan` 的当日扫描：
      涨≥7% + 量比<1.8 + pos60≤-15% = 历史胜率最高档）
   ③ 中线选股回测：`data/_stats/mid_select_bt.json`（`mid_select_bt.py` 的产物：
      按大盘牛/震荡/熊/崩跌分组，对比五种中线选股思路的 f20 胜率与均收益）
@@ -237,7 +237,7 @@ class StatsTab(QWidget):
                                        "--max-pos", str(self.sp_pos.value())])
 
     def reload_scan(self):
-        path = os.path.join(self.data or "", "_big_yang_scan.json")
+        path = os.path.join(self.data or "", "big_yang_scan.json")
         if not os.path.isfile(path):
             self.scan_status.setText("未找到 %s（点「🔍 扫描当日」）" % path)
             return

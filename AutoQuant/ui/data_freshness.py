@@ -50,7 +50,7 @@ def _log(msg):
 
 
 def _ensure_smalltools_path():
-    """源码模式：smalltools 无 __init__.py，import 前需进 sys.path。"""
+    """源码模式：smalltools 无 _init__.py，import 前需进 sys.path。"""
     here = os.path.dirname(os.path.abspath(__file__))
     st = os.path.normpath(os.path.join(here, "..", "..", "smalltools"))
     if os.path.isdir(st) and st not in sys.path:

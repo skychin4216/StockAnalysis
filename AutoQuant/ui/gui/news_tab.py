@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """热点新闻（2026-10-26 新增，对应 APK「股票 → 热点新闻」）
 
-数据源与 PC 守护完全同一份：`smalltools/_news_authoritative.json`
+数据源与 PC 守护完全同一份：`smalltools/news_authoritative.json`
 （六类权威源：美国 1财经+1政治+1机构 / 中国 1财经+1政治+1机构；由 `_news_watch.collect_authoritative()` 采集）。
 exe 只负责展示；点「重新采集」时 QProcess 调 smalltools 采集一次。
 """
@@ -33,7 +33,7 @@ class NewsTab(QWidget):
         lay.setContentsMargins(6, 6, 6, 6)
 
         top = QHBoxLayout()
-        self.status = QLabel("读 smalltools/_news_authoritative.json")
+        self.status = QLabel("读 smalltools/news_authoritative.json")
         self.status.setStyleSheet("color:#666;")
         top.addWidget(self.status, 1)
         self.reload_btn = QPushButton("重新读取")
@@ -63,13 +63,13 @@ class NewsTab(QWidget):
         st = py_runner.smalltools_dir()
         if not st:
             return ""
-        p = os.path.join(st, "_news_authoritative.json")
+        p = os.path.join(st, "news_authoritative.json")
         return p if os.path.isfile(p) else ""
 
     def reload(self):
         p = self._json_path()
         if not p:
-            self.status.setText("未找到 smalltools/_news_authoritative.json")
+            self.status.setText("未找到 smalltools/news_authoritative.json")
             return
         try:
             with open(p, encoding="utf-8") as f:

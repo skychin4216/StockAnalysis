@@ -68,7 +68,7 @@ class StrategyName(BaseStrategy):
     def sys_prompt(self) -> str:
         """系统提示 + 记忆体（2026-11-05，与 APK 对话页「记忆体」同口径）。
 
-        每次请求前动态读取 data/_memory_body.json，用户刚编辑的记忆体立即生效。
+        每次请求前动态读取 data/memory_body.json，用户刚编辑的记忆体立即生效。
         """
         try:
             from ui import memory_body
@@ -324,7 +324,7 @@ class ChatWidget(QWidget):
         # 记忆体（镜像 APK 对话页「智能体」旁的记忆体入口）
         self.memory_btn = QPushButton("记忆体")
         self.memory_btn.setMaximumHeight(30)
-        self.memory_btn.setToolTip("录入 板块/个股/方向 → 落 data/_memory_body.json → 每次 AI 请求自动带上")
+        self.memory_btn.setToolTip("录入 板块/个股/方向 → 落 data/memory_body.json → 每次 AI 请求自动带上")
         self.memory_btn.clicked.connect(self.open_memory_body)
         bl.addWidget(self.memory_btn)
         layout.addWidget(bottom)
@@ -1364,7 +1364,7 @@ class MainWindow(QMainWindow):
         right_panel.addTab(self.market_hot_tab, "板块热度")
         _mark("自选/抄底/ETF/板块热度")
 
-        # 热点新闻（2026-10-26：对应 APK「股票 → 热点新闻」，读 smalltools/_news_authoritative.json）
+        # 热点新闻（2026-10-26：对应 APK「股票 → 热点新闻」，读 smalltools/news_authoritative.json）
         try:
             from ui.gui.news_tab import NewsTab
             self.news_tab = LazyTab(lambda: NewsTab(), "热点新闻")

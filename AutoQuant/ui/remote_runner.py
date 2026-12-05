@@ -19,7 +19,7 @@ IS_FROZEN = bool(getattr(sys, 'frozen', False))
 
 
 def _ensure_paths():
-    """源码模式：确保 smalltools 目录在 sys.path（smalltools 无 __init__.py，非包）。"""
+    """源码模式：确保 smalltools 目录在 sys.path（smalltools 无 _init__.py，非包）。"""
     if IS_FROZEN:
         return
     st = os.path.normpath(os.path.join(
