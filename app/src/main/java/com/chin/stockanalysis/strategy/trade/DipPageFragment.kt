@@ -575,6 +575,34 @@ class DipPageFragment : Fragment() {
     }
 
     /** 抄底命中标的：按 5 大类别（连跌榜/ETF低吸/热门埋伏/周期埋伏/主力启动）分组，每类一张表格。 */
+    /**
+     * 2026-12-05 用户口径：抄底页（连跌榜等）必须叠加当日共振买点 >=3。
+     * 与雷达/短线链同口径：TechChartKit.barsOf + TechSignalEngine.evaluate + resonanceOf。
+     * 龙头（近 3 日有涨停）豁免 —— 与 n_ambush_pool 的龙头例外一致。
+     */
+    private fun dipResonanceOk(code: String): Boolean {
+        try {
+        val c = if (code.length > 6) code else (if (code.startsWith("6")) "sh$code" else "sz$code")
+        val bars = kotlinx.coroutines.runBlocking {
+            com.chin.stockanalysis.stock.database.StockDatabase.getInstance(requireContext())
+                .dailySnapshotDao().getByCode(c, 90)
+        }.sortedBy { it.date }
+        if (bars.size < 30) return false
+        // 龙头豁免：近 3 根有涨停（换手/涨幅近似 9.8%/19.8%）
+        val recent = bars.takeLast(3)
+        if (recent.any { it.changePct >= (if (c.takeLast(6).startsWith(("6"))) 9.5 else 19.0) }) return true
+        val tb = com.chin.stockanalysis.strategy.trade.ui.TechChartKit.barsOf(bars)
+        val outcome = com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.evaluate(
+            tb, com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Sig.values().toSet())
+            ?: return false
+        val (bm, sm) = com.chin.stockanalysis.strategy.trade.ui.TechChartKit.resonanceOf(outcome, tb.size)
+        val i = tb.size - 1
+            return (bm[i] ?: 0) >= 3 && (sm[i] ?: 0) == 0
+        } catch (_: Exception) {
+            return false
+        }
+    }
+
     private fun renderDipRight() {
         dipRightBox.removeAllViews()
         // 2026-11-05：表格区首屏**同步占位**（与「指标」页 renderIdleHint / 因子页 tableHost 同范式）。
