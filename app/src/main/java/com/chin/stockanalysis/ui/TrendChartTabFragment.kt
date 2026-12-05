@@ -429,15 +429,10 @@ class TrendChartTabFragment : Fragment() {
         hsv.addView(scroll, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
         ))
-        // 下拉刷新 5 分钟节流：手动点「扫描」按钮不受此限制
+        // 2026-12-06：扫描股票池取消下拉刷新（下拉太敏感，手势误触就会重扫）。
+        // 只保留上方「📡 扫描」按钮作为唯一刷新入口。
         val swipe = QuantUiKit.swipeWrap(requireContext(), hsv, onRefresh = {
-            val now = System.currentTimeMillis()
-            if (now - lastPullRefreshAt < 5 * 60 * 1000L) {
-                toast("5 分钟内已刷新过，请稍后再下拉（或点上方「扫描」强制刷新）")
-            } else {
-                lastPullRefreshAt = now
-                scanPoolsAndUpdateTrends()
-            }
+            toast("下拉已停用，请点上方「📡 扫描」按钮刷新")
         })
         // 2026-11-25：表头固定在 swipe 上方，永远可见（用户不用下拉找标题）
         outerRoot.addView(swipe, LinearLayout.LayoutParams(
